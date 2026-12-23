@@ -255,7 +255,7 @@ final class DownloadRecords {
             """
             SELECT item_id, url, kind, listed, download FROM (
               SELECT item_id, url, kind, MAX(listed) AS listed, \(Self.download) AS download, MIN(rowid) AS first FROM files
-              WHERE state = 'pending'\(fileFilter) GROUP BY item_id, url, kind
+              WHERE state = 'pending'\(Self.coverLast)\(fileFilter) GROUP BY item_id, url, kind
               UNION SELECT item_id, url, kind, 0, MAX(pick), MIN(rowid) FROM files
               WHERE pick IS NOT NULL AND pick_error IS NULL\(fileFilter) GROUP BY item_id, url, kind
             ) ORDER BY item_id DESC, first LIMIT ?

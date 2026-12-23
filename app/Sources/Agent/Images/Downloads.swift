@@ -23,10 +23,13 @@ actor Downloads {
         return configuration
     }
 
-    /// network 给检查换成不上网的（只连本机的假图片服务）；wechat 是公众号的视频现取地址的地方（MediaFetcher.WechatVideo）
-    init(library: Library, network: URLSessionConfiguration = Downloads.network, wechat: MediaFetcher.WechatVideo? = nil) {
+    /// network 给检查换成不上网的（只连本机的假图片服务）；wechat 是公众号的视频现取地址的地方（MediaFetcher.WechatVideo）；
+    /// shot 是网页的原版怎么拍成封面（CoverShot；检查换成假的，不开窗口）
+    init(library: Library, network: URLSessionConfiguration = Downloads.network, wechat: MediaFetcher.WechatVideo? = nil,
+         shot: CoverShot.Take? = nil) {
         self.library = library
-        fetcher = MediaFetcher(library: library, network: network, wechat: wechat)
+        let covers = CoverShots(library: library, take: shot ?? { await CoverShot.take($0) })
+        fetcher = MediaFetcher(library: library, network: network, wechat: wechat, covers: covers)
     }
 
     /// 有新活了：收下、重新抓取以后，后台启动时。正在干就干完这轮再看一遍

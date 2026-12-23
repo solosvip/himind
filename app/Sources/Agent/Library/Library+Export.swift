@@ -39,7 +39,8 @@ extension Library {
         guard let raw = try existingRawData(in: folder) else { throw Rejection(status: 409, message: "第 \(id) 条的原始数据已不在文件夹中") }
         let contents = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder))
         let records = Dictionary(try database.downloads.files(of: id).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        var files = contents.files.map { file -> ExportPlan.File in
+        // 列表那张原版截图不是这一条的内容，不导
+        var files = contents.files.filter { !CoverShot.isShot($0.url) }.map { file -> ExportPlan.File in
             let record = records[file.name]
             let stored = Self.mediaFile(file.name, kind: file.kind, in: folder)
             let local = record?.state == .done && FileManager.default.fileExists(atPath: stored.path) ? stored : nil

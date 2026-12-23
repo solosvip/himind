@@ -47,6 +47,8 @@ struct AgentService: Sendable {
     let sharingServer: SharingServer?
     /// 开后台时以前存的收藏补记视频的那一遍（媒体下载第 03 张；检查等它跑完）
     let oldVideos: Task<Void, Never>
+    /// 以前收的网页补拍封面那一遍（ShotBackfill）
+    let oldCovers: Task<Void, Never>
     /// 开后台时看上回导入旧推文要不要接着导的那一下（检查等它读完上回的记录，再自己另开导入器导，见 TestAgent.start）
     let importResumed: Task<Void, Never>
     private let server: HTTPServer
@@ -72,6 +74,7 @@ struct AgentService: Sendable {
     /// stallSwitch：只给检查，开了以后多一条让资料库卡住的接口（StatusRoutes，待定 33）
     /// wechatEndpoints 是公众号原版里的视频现取时文章页去哪取（检查换成本机的假微信，WechatVideos）；
     /// shortLinks 是手机发来的小红书、抖音、Reddit 短链接去哪问跳到哪（检查换成本机的假服务，ShortLinks）
+    /// coverShot 是网页的原版怎么拍成封面（不写就在看不见的窗口里真拍，CoverShot；检查换成假的，不开窗口）
     /// finder 是像在访达里那样双击打开文件、把文件放进废纸篓（排版样式；检查换成假的，不真开编辑器、不往废纸篓里扔）
     /// liveTrial 是会动的网页怎么试放（不写就在看不见的窗口里真放，LiveTrial；检查换成假的，不开窗口）
     /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
@@ -104,14 +107,15 @@ struct AgentService: Sendable {
                       chatgptSecrets: any AISecrets = KeychainSecrets.chatgpt, chatgpt endpoints: ChatGPTEndpoints = .live,
                       sharingPort: UInt16 = 0, programSecrets: any AISecrets = KeychainSecrets.programs,
                       bundledPlugin: String? = PluginHome.bundledVersion(), youtubeReleases: YouTubeToolReleases? = nil,
-                      liveTrial: LivePages.Trial? = nil,
+                      liveTrial: LivePages.Trial? = nil, coverShot: CoverShot.Take? = nil,
                       videoConverter: VideoConverter = .live, answerLimit: Double = HTTPServer.idleSeconds) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
         // 公众号原版里的视频：窗口点了现取、下载工人要下时也找它现取文章页拿新地址（公众号这条线第 20、23 张）
         let wechatVideos = WechatVideos(library: library, network: network, endpoints: wechatEndpoints)
-        let downloads = Downloads(library: library, network: network, wechat: { try await wechatVideos.request(item: $0, video: $1) })
+        let downloads = Downloads(library: library, network: network, wechat: { try await wechatVideos.request(item: $0, video: $1) },
+                                  shot: coverShot)
         // 慢慢下的队伍：补下载和几条一起导出在这里按网站轮流（同一网站一次一个）
         let turns = HostTurns(pace: backfillPace)
         let slow = SlowDownloads(library: library, fetcher: downloads.fetcher, turns: turns)
@@ -177,7 +181,8 @@ struct AgentService: Sendable {
         library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
         library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
-        let pageParts = PageParts(library: library, network: network)
+        // 原版齐了：列表封面用截图的，照它重拍（网页这条线第 10 张）
+        let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
         let livePages = liveTrial.map { LivePages(library: library, trial: $0) } ?? LivePages(library: library)
         let server: HTTPServer
         // 本地接口真在哪个端口（写 0 的服务开起来才知道）：视频详情里 YouTube 中转页的地址照它写
@@ -295,6 +300,8 @@ struct AgentService: Sendable {
         Task { await slow.kick() }
         // 以前存的收藏补记视频（媒体下载第 03 张，只记地址）：一条一条来，中间收件、取列表照常（每条单独进资料库）
         let oldVideos = Task.detached(priority: .utility) { await library.recordOldVideos() }
+        // 以前收的、网页没给封面的，照原版补拍一张（网页这条线第 10 张，只一回）
+        let oldCovers = Task.detached(priority: .utility) { await ShotBackfill.run(library, downloads) }
         // 上回网页的原版还有没补下的：接着补
         Task { await pageParts.resume() }
         Task { await livePages.resume() }
@@ -327,7 +334,7 @@ struct AgentService: Sendable {
                             semanticWorker: semanticWorker, filer: filer, categoryFinder: categoryFinder, localQueue: localQueue,
                             port: server.port, pageParts: pageParts, livePages: livePages,
                             sharing: sharing, sharingServer: sharingServer,
-                            oldVideos: oldVideos, importResumed: importResumed, server: server)
+                            oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
 
     func stop() {
@@ -335,9 +342,11 @@ struct AgentService: Sendable {
         sharingServer?.stop()
         // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
         oldVideos.cancel()
+        oldCovers.cancel()
         Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, filer, categoryFinder,
-                localQueue, pageParts] in
+                localQueue, pageParts, covers = downloads.fetcher.covers] in
             await pageParts.stop()
+            await covers.stop()
             await inbox.stop()
             await bot.stop()
             await scheduler.stop()

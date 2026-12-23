@@ -92,7 +92,7 @@ import Testing
         #expect(try await agent.post("/v1/collect", W.collect(id: "empty.example.com/", raw: empty)).status == 200)
     }
 
-    @Test("列表那一行：标题、简介、网站名、封面；没写封面的用正文第一张图，没写简介的用正文开头；正文里的话搜得到")
+    @Test("列表那一行：标题、简介、网站名、封面；没写封面的排一件原版截图（拍不成退回正文第一张图），没写简介的用正文开头；正文里的话搜得到")
     func list() async throws {
         let agent = try await TestAgent.start()
         defer { agent.stop() }
@@ -104,12 +104,12 @@ import Testing
 
         _ = try await agent.post("/v1/collect", W.collect("refresh", raw: W.page(without: ["description"])))
         row = try #require(try await rows(agent, "source=web").first)
-        #expect(try listed(agent) == ["https://img.example.com/one.png"] && row.summary?.hasPrefix("记笔记要写短") == true)
+        #expect(try listed(agent) == [CoverShot.address(fallback: "https://img.example.com/one.png")] && row.summary?.hasPrefix("记笔记要写短") == true)
         let word = try #require("看得完".addingPercentEncoding(withAllowedCharacters: .alphanumerics))
         #expect(try await rows(agent, "source=web&q=\(word)").count == 1, "正文里的话搜得到")
     }
 
-    @Test("列表那一张关着下载也存一份，正文的图照旧不下；原网站拿不到的照没图的排（防：有的网站不许别处引用，画原地址是一大块空白）")
+    @Test("列表那一张关着下载也存一份，正文的图照旧不下；原网站拿不到、又拍不成、正文没图的照没图的排（防：有的网站不许别处引用，画原地址是一大块空白）")
     func cover() async throws {
         let images = try FakeImageServer.start()
         defer { images.stop() }
@@ -124,7 +124,8 @@ import Testing
         #expect(row.media.first?.thumb?.hasPrefix("himind://files/thumb/") == true, "\(row.media)")
         #expect(images.requests("/photo/640x360.jpg") == 0, "正文的图照旧不下")
 
-        _ = try await agent.post("/v1/collect", W.collect("refresh", raw: page(cover: "/missing.jpg")))
+        let bare = W.page(extra: ["cover": .string(images.url("/missing.jpg")), "content": .string(W.xhtml("<p>只有字</p>"))])
+        _ = try await agent.post("/v1/collect", W.collect("refresh", raw: bare))
         await agent.downloaded()
         row = try #require(try await rows(agent, "source=web").first)
         #expect(row.media.isEmpty, "\(row.media)")

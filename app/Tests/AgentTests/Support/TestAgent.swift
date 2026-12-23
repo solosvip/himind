@@ -35,6 +35,7 @@ struct TestAgent {
     /// semanticSources：语义搜索从哪下（不写是真的那一套，检查不上网，一下就当网断了；下载的检查给 FakeModelServer 的），
     /// 向量服务用假的（工具/全链路检查/假向量服务.py），闲 embeddingIdle 就退出；speechSources、speechIdle 是本地语音识别的那两样
     /// （视频转文字第 03 张，下载的检查给 FakeModelServer.startSpeech 的），语音识别服务用假的（工具/全链路检查/假语音识别服务.py）
+    /// coverShot：网页的原版怎么拍成封面，默认当拍不出封面（不开窗口）；看截图封面的检查给假的
     static func start(library: URL? = nil, clock: TestClock? = nil, eventsHold: Duration = .milliseconds(300),
                       linkEndpoints: XLinkClient.Endpoints = .live, wechatEndpoints: WechatVideos.Endpoints = .live,
                       shortLinks: ShortLinks.Endpoints = .live,
@@ -55,7 +56,8 @@ struct TestAgent {
                       chatgptSecrets: MemorySecrets = MemorySecrets(), chatgpt: ChatGPTEndpoints = .nobody,
                       sharingPort: UInt16 = 0, programSecrets: MemorySecrets = MemorySecrets(),
                       bundledPlugin: String? = nil, youtubeTools: FakeYouTubeTools? = nil,
-                      liveTrial: @escaping LivePages.Trial = { _, _ in nil }) async throws -> TestAgent {
+                      liveTrial: @escaping LivePages.Trial = { _, _ in nil },
+                      coverShot: @escaping CoverShot.Take = { _ in .blank }) async throws -> TestAgent {
         let fresh = library == nil
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
         let clock = clock ?? TestClock()
@@ -80,7 +82,7 @@ struct TestAgent {
                                            // YouTube 工具：不给假的就指着连不上的地址（绝不连真的 GitHub）
                                            youtubeReleases: youtubeTools?.releases ?? YouTubeToolReleases(api: URL(string: "http://127.0.0.1:9")!,
                                                                                                           network: Downloads.offlineNetwork),
-                                           liveTrial: liveTrial,
+                                           liveTrial: liveTrial, coverShot: coverShot,
                                            // 转格式的 ffmpeg：不给假的就哪都找不到（绝不跑真的）
                                            videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []),
                                            // 正式的满 30 秒就断开；检查里比等回话的耐心长，真没回话时由检查自己说「几秒没等到回话」
