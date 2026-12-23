@@ -1,5 +1,6 @@
 """跑Swift测试：修改时间只跟内容走；留在临时文件夹里的认得出。"""
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -29,6 +30,28 @@ class 跑Swift测试(unittest.TestCase):
             跑.还原时间(仓库)
             self.assertEqual(甲.stat().st_mtime, 头一回[0], '内容没变，时间回到原来那个')
             self.assertNotEqual(乙.stat().st_mtime, 头一回[1], '内容变了，时间跟着变，编译器才会重编它')
+
+    def test_每台合起来一组不少_每个文件都有人编(self):
+        """防：测试文件哪一台都没编进去、哪一台都没跑，检查照样全绿。拿仓库里真的测试文件算。"""
+        组们, 份们, _, 每份 = 跑.分好的份(7)
+        self.assertEqual(sorted(sum(份们, [])), sorted(组们))
+        全部 = set(跑.挑.读源码(跑.应用 / 'Tests/AgentTests'))
+        self.assertEqual(set().union(*每份), 全部)
+        self.assertTrue(all(len(一份) < len(全部) * 0.6 for 一份 in 每份), [len(一份) for 一份 in 每份])
+        for i in (1, 2, 3):
+            self.assertEqual({f'AgentTests.{组}' for 组 in 跑.规模.用到的组(i)} - 组们.keys(), set(), '规模那几台要的组都认得出')
+
+    def test_合进主线后存的_正好是PR上每台要取的(self):
+        """防：检查.yml 里改了台数，合并后备料.yml 忘了跟着改，那几台从此每个 PR 都从头编，还没人看得出来。"""
+        查, 备 = (((跑.工具.parent / '.github/workflows' / 名).read_text(encoding='utf-8')) for 名 in ('检查.yml', '合并后备料.yml'))
+        要取的 = []
+        for 段, 组 in (('backend', '后台'), ('backend_scale', '后台规模')):
+            几台 = re.search(rf'\n  {段}:\n.*?\n        share: \[([^\]]+)\]', 查, re.S)[1].split(', ')
+            要取的 += [f'{组} {i}/{len(几台)}' for i in 几台]
+        self.assertEqual(re.search(r'\n        part: \[([^\]]+)\]', 备)[1].split(', '), 要取的)
+        for 一 in 要取的:
+            with mock.patch.object(跑, '只留', lambda 哪份: 哪份):
+                self.assertEqual(跑.主(['只留', *一.split()]), (['规模'] if '规模' in 一 else []) + [一.split()[1]])
 
     def test_留在临时文件夹里的认得出(self):
         with tempfile.TemporaryDirectory() as 夹, mock.patch.dict(os.environ, {'TMPDIR': 夹}):
