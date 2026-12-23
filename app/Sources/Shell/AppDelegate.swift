@@ -70,13 +70,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let managed = AppBuild.isInstalled && options.agentPort == LocalEndpoint.defaultPort
         let prepare: (@MainActor () async throws -> Void)?
         if managed { prepare = { try await lifecycle.ensureReady() } } else { prepare = nil }
-        let watch = AgentWatch(client: client, prepare: prepare) { bridge.agent($0) }
         // 后台进程还在、却卡住不回话（待定 33）：隔一会儿问一回，答不上来告诉网页「正在重启」、叫它重来
         let patience = options.pulse
         let ask: @MainActor @Sendable () async -> AgentPulse.Answer = { await client.pulse(patience: patience) }
         // 屏幕关着时没等到回话不算数（待定 74）；检查版不看这个：半夜屏幕关着也要跑得了「卡住」那一段
         let pulse = AgentPulse(every: .seconds(patience), dark: { managed && CGDisplayIsAsleep(CGMainDisplayID()) != 0 }, ask: ask,
                                rescue: { pid in await AgentRescue.run(pid: pid, managed: managed, wait: .seconds(patience * 2), ask: ask) }) { bridge.stalled($0) }
+        let watch = AgentWatch(client: client, prepare: prepare, met: { pulse.met(pid: $0) }) { bridge.agent($0) }
         // 第一次打开（第 1 段第 36 张）：先在网页里问资料库放哪，定了才登记后台、连上；这一版以前装的后台登记过，不问
         let home = FileManager.default.homeDirectoryForCurrentUser
         if LibrarySetup.needed(managed: managed, home: home) {

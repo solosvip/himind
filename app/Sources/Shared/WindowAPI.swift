@@ -264,12 +264,15 @@ public enum WindowAPI {
         public var changed: [Int64]?
         /// 分类名单也变了，再要一遍；没变不写
         public var categories: Bool?
+        /// 后台的进程号：窗口一连上就知道，后台卡住时信号发给谁（旧后台不说）。只给外框用，不转给网页
+        public var pid: Int32?
 
-        public init(instance: String, seq: Int, changed: [Int64]?, categories: Bool? = nil) {
+        public init(instance: String, seq: Int, changed: [Int64]?, categories: Bool? = nil, pid: Int32? = nil) {
             self.instance = instance
             self.seq = seq
             self.changed = changed
             self.categories = categories
+            self.pid = pid
         }
     }
 
