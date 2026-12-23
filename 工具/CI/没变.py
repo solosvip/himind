@@ -88,8 +88,9 @@ def 许看(事件名, 事件, 第几回):
     if 第几回 != '1':
         return '点了重跑'
     # 外人能在自己的 PR 里先改工作流、存一条假的，再改回来
-    if ((pr.get('head') or {}).get('repo') or {}).get('full_name') != (事件.get('repository') or {}).get('full_name'):
-        return '外人的 PR'
+    谁的 = ((pr.get('head') or {}).get('repo') or {}).get('full_name')
+    if not 谁的 or 谁的 != (事件.get('repository') or {}).get('full_name'):
+        return '外人的 PR，或者说不清是谁的'
     return ''
 
 
