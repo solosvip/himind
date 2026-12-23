@@ -178,7 +178,7 @@ import Testing
         let id = try #require(try await library.storeSplit(first).entries.first)
         _ = try await library.withKnowledge { try $0.change(.init(op: .edit, id: id, field: "title", text: "我起的名字"), at: TestAgent.now).reply }
         // 用户直接打开那个 MD 改说明
-        let folder = library.root.appending(path: "拆解方向")
+        let folder = await library.root.appending(path: "拆解方向")
         let file = try #require(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .first { (try? String(contentsOf: $0, encoding: .utf8))?.contains(first.direction) == true })
         try (String(contentsOf: file, encoding: .utf8) + "\n只挑能照着做的。\n").write(to: file, atomically: true, encoding: .utf8)
