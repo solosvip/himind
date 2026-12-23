@@ -23,10 +23,13 @@ if [[ $OSTYPE != darwin* ]]; then
   printf '⏱ 准备（打包网页、放好后台）用了 %.0f 秒\n' $(( EPOCHREALTIME - from ))
   exit 0
 fi
+swiftc -module-name Language -o $out/应用语言 $here/应用语言.swift 2>$out/应用语言.log &  # 和打包同时编，下面要用
+language_tool=$!
 app=$(zsh $root/工具/打包应用.sh 检查版 $out 2>$out/打包.log | tail -1) || { print -r -- "✗ 检查版 himind 没打出来："; tail -30 $out/打包.log; exit 1; }
 [[ $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist") == com.suxingxing.himind.check ]] || { print -r -- "✗ 检查版的应用编号不对"; exit 1; }
 print -r -- "✓ 打出检查版 himind：应用编号 com.suxingxing.himind.check，和用户在用的 himind 分开，设置、网页数据、系统权限都不混"
-language=$(swift $here/应用语言.swift $app) && [[ $language == zh-Hans ]] || { print -r -- "✗ 检查版 himind 跑起来不是中文：$language"; exit 1; }
+wait $language_tool || { cat $out/应用语言.log; exit 1; }
+language=$($out/应用语言 $app) && [[ $language == zh-Hans ]] || { print -r -- "✗ 检查版 himind 跑起来不是中文：$language"; exit 1; }
 print -r -- "✓ himind 跑起来是中文（防：系统画的右键菜单、存文件的面板是英文，待定第 43 张）"
 cp ${HIMIND_SWIFT_BIN:-$(swift build --package-path $root/app --show-bin-path)}/Shell $out/没装进应用的外框
 printf '⏱ 准备（打包检查版）用了 %.0f 秒\n' $(( EPOCHREALTIME - from ))
