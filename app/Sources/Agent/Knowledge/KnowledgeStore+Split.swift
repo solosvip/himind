@@ -1,6 +1,6 @@
 import Foundation
 
-/// 拆好了一份（后台排着的拆解那一步交来）。原话回全文里逐句核对，原文里没有的不收：一句说法的原话全没了，这句说法也不收。
+/// 拆好了一份（后台排着的拆解那一步交来）。原话先过 KnowledgeSplitCheck 那一道，收下的才写进表里。
 /// 再拆一回时和上回的一份份对上：是同一份的号不变，用户改过的字、标的星、长到树上的几句都还在；
 /// 上回有、这回没有的，用户动过、撑着树上的话的留着，别的收起来。整份都移出去过的，再拆就是用户要它回来。
 extension KnowledgeStore {
@@ -8,10 +8,7 @@ extension KnowledgeStore {
     func split(_ split: Knowledge.Split, item: Int64, text: KnowledgeText, stats: Knowledge.Item.Stats? = nil,
                at: Date) throws -> (reply: Knowledge.SplitReply, turn: KnowledgeTurn) {
         guard try directions.file(split.direction) != nil else { throw Rejection(status: 404, message: "这个拆解方向已经不在了") }
-        guard !split.entries.isEmpty || split.none?.isEmpty == false else { throw Rejection(status: 400, message: "没有条目，也没说为什么没有可拆的") }
-        guard split.entries.allSatisfy({ !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-            throw Rejection(status: 400, message: "有一份条目没写标题")
-        }
+        try KnowledgeSplitCheck.validate(split)
         var reply = Knowledge.SplitReply(entries: [], claims: [], refused: [])
         let turn = try turn(.ai, at: at, model: split.model) { turn in
             let kept = try enroll(item)
@@ -57,19 +54,7 @@ extension KnowledgeStore {
 }
 
 private final class KnowledgeSplitting {
-    /// 这回的一份：核对过、短栏长栏分好了
-    private struct Fresh {
-        let title: String
-        let summary: String
-        let stake: String?
-        let fields: [Knowledge.Field]
-        let body: String
-        let media: [KeptMedia]
-        let quotes: [KeptQuote]
-        let claims: [(claim: Knowledge.Split.Claim, quotes: [KeptQuote])]
-        /// 拿来认是不是同一份：标题、引过的话、头一个网址
-        var said: [String] { (quotes + claims.flatMap(\.quotes)).map { KnowledgeSplitting.squeezed($0.text) } }
-    }
+    private typealias Fresh = KnowledgeSplitCheck.Entry
 
     private struct Old {
         let id: String
@@ -82,18 +67,16 @@ private final class KnowledgeSplitting {
     private let split: Knowledge.Split
     private let item: Int64
     private let text: KnowledgeText
-    private let finder: QuoteFinder
     private var database: SQLite { turn.database }
-    private var refused: [Knowledge.SplitReply.Refused] = []
     private var claims: [String] = []
 
     init(_ turn: KnowledgeTurn, _ split: Knowledge.Split, _ item: Int64, _ text: KnowledgeText) {
         (self.turn, self.split, self.item, self.text) = (turn, split, item, text)
-        finder = QuoteFinder(text.quotable)
     }
 
     func run() throws -> Knowledge.SplitReply {
-        let fresh = split.entries.map(checked)
+        var check = KnowledgeSplitCheck(text)
+        let fresh = split.entries.map { check.entry($0) }
         var old = try before()
         let back = !old.isEmpty && old.allSatisfy(\.removed)
         let pairs = Self.pairs(fresh, old)
@@ -105,58 +88,7 @@ private final class KnowledgeSplitting {
         let used = Set(pairs.values)
         old = old.enumerated().filter { !used.contains($0.offset) }.map(\.element)
         for entry in old where !entry.removed { try retire(entry) }
-        return .init(entries: ids, claims: claims, refused: refused)
-    }
-
-    // MARK: - 核对
-
-    private func checked(_ entry: Knowledge.Split.Entry) -> Fresh {
-        var fields: [Knowledge.Field] = [], body = entry.body.trimmingCharacters(in: .whitespacesAndNewlines)
-        for field in entry.fields {
-            let name = field.name.trimmingCharacters(in: .whitespacesAndNewlines), text = field.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty, !text.isEmpty, !fields.contains(where: { $0.name == name }) else { continue }
-            // 短栏只放得下一行四十个字，长的写进正文
-            if text.count <= Knowledge.Field.limit, !text.contains(where: \.isNewline) { fields.append(.init(name: name, text: text)) } else {
-                body += (body.isEmpty ? "" : "\n\n") + "## \(name)\n\n\(text)"
-            }
-        }
-        let media = (entry.media ?? []).compactMap { one in
-            text.media.first { $0.kind == one.kind && $0.n == one.n }.map { KeptMedia(kind: $0.kind, n: $0.n, url: $0.url, cover: $0.cover) }
-        }
-        let claims = entry.claims.compactMap { claim -> (Knowledge.Split.Claim, [KeptQuote])? in
-            let found = claim.quotes.compactMap(kept)
-            guard found.isEmpty else {
-                for quote in claim.quotes where kept(quote) == nil { refused.append(.init(text: quote, why: Self.missing)) }
-                return (claim, found)
-            }
-            refused.append(.init(text: claim.text, why: claim.quotes.isEmpty ? "没引原话" : Self.missing))
-            return nil
-        }
-        let quotes = entry.quotes.compactMap { quote -> KeptQuote? in
-            if let found = kept(quote) { return found }
-            refused.append(.init(text: quote, why: Self.missing))
-            return nil
-        }
-        let stake = entry.stake?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return .init(title: entry.title.trimmingCharacters(in: .whitespacesAndNewlines), summary: entry.summary.trimmingCharacters(in: .whitespacesAndNewlines),
-                     stake: stake?.isEmpty == false ? stake : nil, fields: fields, body: body, media: media, quotes: quotes, claims: claims)
-    }
-
-    private static let missing = "原文里找不到这句原话"
-
-    /// 原文里的那一句（空白、标点照原文的）；AI 在外面多包了一对引号的，去掉再找
-    private func kept(_ quote: String) -> KeptQuote? {
-        let quote = quote.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !quote.isEmpty else { return nil }
-        var place = finder.exact(quote)
-        if place == nil, quote.count > 2, let pair = ["「」", "“”", "\"\"", "『』", "‘’"].first(where: { quote.first == $0.first && quote.last == $0.last }) {
-            place = finder.exact(String(quote.dropFirst().dropLast()).trimmingCharacters(in: CharacterSet(charactersIn: pair)))
-        }
-        return place.map { KeptQuote(text: $0.text, before: $0.before, after: $0.after) }
-    }
-
-    fileprivate static func squeezed(_ text: String) -> String {
-        String(String.UnicodeScalarView(QuoteFinder.Squeezed(Array(text.unicodeScalars)).letters.compactMap(Unicode.Scalar.init)))
+        return .init(entries: ids, claims: claims, refused: check.refused)
     }
 
     // MARK: - 和上回的对上
@@ -168,7 +100,8 @@ private final class KnowledgeSplitting {
             """, [.integer(item), .text(split.direction)]).map { row in
             let row = OwnedRow(Dictionary(uniqueKeysWithValues: zip(columns, row))), id = row["id"] ?? ""
             let quotes = try database.rows("SELECT quotes FROM kb_sayings WHERE entry = ?", [.text(id)]).map { $0[0] } + [row.row["quotes"] ?? .null]
-            return .init(id: id, row: row, said: quotes.flatMap { KnowledgeStore.read([KeptQuote].self, $0) ?? [] }.map { Self.squeezed($0.text) })
+            let said = quotes.flatMap { KnowledgeStore.read([KeptQuote].self, $0) ?? [] }.map { KnowledgeSplitCheck.squeezed($0.text) }
+            return .init(id: id, row: row, said: said)
         }
     }
 
@@ -176,9 +109,9 @@ private final class KnowledgeSplitting {
     private static func pairs(_ fresh: [Fresh], _ old: [Old]) -> [Int: Int] {
         var scored: [(score: Int, new: Int, old: Int)] = []
         for (n, entry) in fresh.enumerated() {
-            let title = squeezed(entry.title), url = address(entry.fields, entry.body), said = entry.said
+            let title = KnowledgeSplitCheck.squeezed(entry.title), url = address(entry.fields, entry.body), said = entry.said
             for (o, was) in old.enumerated() {
-                let old = squeezed(was.row.row["title"]?.text ?? "")
+                let old = KnowledgeSplitCheck.squeezed(was.row.row["title"]?.text ?? "")
                 var score = title == old ? 40 : QuoteFinder.alike(title, old) >= 0.6 ? 20 : 0
                 score += min(40, 20 * said.count { quote in was.said.contains { $0.contains(quote) || quote.contains($0) } })
                 if let url, url == address(KnowledgeStore.read([Knowledge.Field].self, was.row.row["fields"]) ?? [], was.row.row["body"]?.text ?? "") {
@@ -224,11 +157,11 @@ private final class KnowledgeSplitting {
     /// 条目附带的几句：和上回是同一句的号不变，长在树上的还长着
     private func say(_ entry: Fresh, in id: String) throws {
         var old = try database.rows("SELECT id, text, quotes, state FROM kb_sayings WHERE entry = ? ORDER BY position, id", [.text(id)]).map { row in
-            (id: row[0].text ?? "", text: Self.squeezed(row[1].text ?? ""),
-                said: (KnowledgeStore.read([KeptQuote].self, row[2]) ?? []).map { Self.squeezed($0.text) }, state: row[3].text ?? "")
+            (id: row[0].text ?? "", text: KnowledgeSplitCheck.squeezed(row[1].text ?? ""),
+                said: (KnowledgeStore.read([KeptQuote].self, row[2]) ?? []).map { KnowledgeSplitCheck.squeezed($0.text) }, state: row[3].text ?? "")
         }
         for (index, one) in entry.claims.enumerated() {
-            let text = Self.squeezed(one.claim.text), said = one.quotes.map { Self.squeezed($0.text) }
+            let text = KnowledgeSplitCheck.squeezed(one.claim.text), said = one.quotes.map { KnowledgeSplitCheck.squeezed($0.text) }
             var row: KnowledgeTable.Row = [
                 "position": .integer(Int64(index)), "text": .text(one.claim.text), "kind": .text(one.claim.kind.rawValue),
                     "origin": one.claim.from.map { .text($0.rawValue) } ?? .null,

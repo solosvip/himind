@@ -185,6 +185,8 @@ final class Bridge {
             if ready { send(BridgeMessage.changed(ids)) }
         case .categories:
             if ready { send(BridgeMessage.categories) }
+        case .knowledge(let pages):
+            if ready { send(BridgeMessage.knowledge(pages)) }
         }
     }
 

@@ -9,6 +9,8 @@ final class KnowledgeStore {
     let shape: KnowledgeShape
     /// 条目的封面、小图照列表那一行拿
     let previews: ItemPreviews
+    /// 一回做成了：动到了哪几页（KnowledgeTurn.touched）。资料库挂上，跟开着的窗口说一声
+    var changed: ([String]) -> Void = { _ in }
 
     init(_ database: SQLite, root: URL) {
         self.database = database
@@ -35,6 +37,7 @@ final class KnowledgeStore {
                 return turn
             }
             shape.forget(turn.touched)
+            changed(turn.touched)
             return turn
         } catch {
             directions.restore()

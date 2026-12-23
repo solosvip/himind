@@ -15,6 +15,11 @@ struct KnowledgeText {
     /// 认图的结果放在收藏文件夹里：{"图片/1.webp":"图里的字"}（认图那一步写，没有就是还没认）
     static let seenFile = ".图里的字.json"
 
+    /// 这个收藏文件夹里认过的字；没有、读不懂当没认
+    static func seen(in folder: URL) -> [String: String] {
+        (try? Data(contentsOf: folder.appending(path: seenFile))).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+    }
+
     private(set) var title = ""
     private(set) var body = ""
     private(set) var media: [Medium] = []

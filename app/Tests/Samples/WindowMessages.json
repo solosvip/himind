@@ -1669,6 +1669,10 @@
     "categories": {
       "type": "categories"
     },
+    "kb": {
+      "type": "kb",
+      "ids": ["n0000000301", "e0000000002"]
+    },
     "changed": {
       "type": "changed",
       "ids": [

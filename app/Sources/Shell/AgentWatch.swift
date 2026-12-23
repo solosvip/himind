@@ -6,6 +6,7 @@ import Shared
 //   连不上 → online(false)，网页显示「后台没开」，隔一会儿再试，后台起来后自己恢复
 //   连不上是因为要用户在系统设置的「登录项」里允许（登记开机启动时系统说要允许，待定 07）→ approval，网页说去哪里允许；允许了下一回就连上
 //   后台说记不全了 → changed(nil)，网页全部重取；有新的 → changed([编号])，网页重取那几条；分类名单变了 → categories，网页再要一遍分类
+//   知识库动了哪几页 → knowledge([号])，开着知识库那几页的照着重取
 @MainActor
 final class AgentWatch {
     enum Signal: Equatable {
@@ -15,6 +16,8 @@ final class AgentWatch {
         case changed([Int64]?)
         /// 分类名单变了
         case categories
+        /// 知识库动到的几页
+        case knowledge([String])
     }
 
     private let client: AgentClient
@@ -62,6 +65,7 @@ final class AgentWatch {
                 } else {
                     if events.changed == nil || events.changed?.isEmpty == false { signal(.changed(events.changed)) }
                     if events.categories == true { signal(.categories) }
+                    if let pages = events.knowledge { signal(.knowledge(pages)) }
                 }
                 after = events.seq
                 instance = events.instance
