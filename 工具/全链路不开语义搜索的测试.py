@@ -20,7 +20,7 @@ class 数后台开着的程序测试(unittest.TestCase):
         for _ in range(100):
             子 = subprocess.run(['pgrep', '-P', str(假后台.pid)], capture_output=True, text=True).stdout.split()
             状态 = subprocess.run(['ps', '-o', 'stat=', '-p', 子[0]], capture_output=True, text=True).stdout.strip() if 子 else ''
-            if 状态[:1] in 要的状态:
+            if 状态 and 状态[0] in 要的状态:
                 break
             time.sleep(0.05)
         self.assertTrue(状态 and 状态[0] in 要的状态, f'没等到要的状态：{状态}')
