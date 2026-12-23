@@ -152,15 +152,16 @@ final class HTTPServer: Sendable {
             exchange.taken += 1
             if done { exchange.finish() }
         }
-        watch(exchange)
+        Self.watch(exchange, on: queue, every: idle)
     }
 
     /// 回话写出去以后，对方连着 idle 那么久一点都没收走，断开：不然这条连接和这份回话一直占着。收得慢、一直在收的不算
-    private func watch(_ exchange: Exchange) {
+    /// 不挂在服务器身上：这个闹钟要是攥着服务器，停掉的后台连着它那十几个联网会话，都要等满 idle 才放得掉
+    private static func watch(_ exchange: Exchange, on queue: DispatchQueue, every idle: Double) {
         let before = exchange.taken
-        queue.asyncAfter(deadline: .now() + idle) { [self, weak exchange] in
+        queue.asyncAfter(deadline: .now() + idle) { [weak exchange] in
             guard let exchange else { return }
-            if exchange.taken == before { exchange.finish() } else { watch(exchange) }
+            if exchange.taken == before { exchange.finish() } else { watch(exchange, on: queue, every: idle) }
         }
     }
 
