@@ -12,7 +12,7 @@ crowded="(() => {
 # 出了树那一块的
 outside="(() => {
   const field = document.querySelector('.kt-field').getBoundingClientRect();
-  return [...document.querySelectorAll('.kt-name, .kt-trunk, .kt-date')].filter((el) => el.textContent).filter((el) => {
+  return [...document.querySelectorAll('.kt-name, .kt-trunk, .kt-date, .kt-ask')].filter((el) => el.textContent || el.matches('.kt-ask')).filter((el) => {
     const box = el.getBoundingClientRect();
     return box.left < field.left - 1 || box.right > field.right + 1 || box.top < field.top - 1 || box.bottom > field.bottom + 1;
   }).map((el) => el.textContent);
@@ -32,6 +32,18 @@ check "名字和日期都在树那一块里（防：靠边的被切掉一半）"
 check "侧栏换成知识库自己的：知识树、最近更新、待归类三行，下面是主干" \
   "[...document.querySelectorAll('.sb-fix .nav-row-label')].map((el) => el.textContent).join() === '知识树,最近更新,待归类' \
     && !!document.querySelector('.sb-tree [role=treeitem]')"
+check "左上角写着一共多少、最近更新四个；右上角是图例（防：四周几样漏了）" \
+  "/条收藏 · \\d+ 个主题/.test(document.querySelector('.kt-intro').textContent) && document.querySelectorAll('.kt-intro li').length === 4 \
+    && document.querySelectorAll('.kt-legend li').length === 5"
+# 四周的字不压树上的名字
+covered="(() => {
+  const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li')].map((el) => el.getBoundingClientRect());
+  return [...document.querySelectorAll('.kt-name, .kt-trunk')].filter((el) => el.textContent).filter((el) => {
+    const p = el.getBoundingClientRect();
+    return around.some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1);
+  }).map((el) => el.textContent);
+})()"
+check "树上的名字不钻到四周那几样底下（防：说明盖住主题名）" "JSON.stringify($covered) === '[]'"
 ab screenshot "$shots/知识树-1440.png" >/dev/null 2>&1
 
 # 主干点三角展开，重开还记着
@@ -45,10 +57,11 @@ expect "整页重开：展开过的主干还开着（防：每回打开都要重
 
 ab set viewport 1100 700 >/dev/null
 sleep 0.5
-check "窗口缩小：树照新的大小重排，名字还是不压" "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]'"
+check "窗口缩小：树照新的大小重排，名字还是不压" "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]' && JSON.stringify($covered) === '[]'"
 ab screenshot "$shots/知识树-1100.png" >/dev/null 2>&1
 ab set viewport 520 400 >/dev/null
 sleep 0.5
-check "最小的窗口：名字不硬挤，树比窗口宽、能左右滚（防：小窗口里糊成一团）" \
-  "JSON.stringify($crowded) === '[]' && document.querySelector('.kt').scrollWidth >= document.querySelector('.kt').clientWidth"
+check "最小的窗口：名字不硬挤、也不顶出画面，树比窗口大就滚着看（防：小窗口里只剩几根线，叶子和名字看不见）" \
+  "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]' \
+    && document.querySelector('.kt-scroll').scrollHeight > document.querySelector('.kt-scroll').clientHeight"
 ab screenshot "$shots/知识树-520.png" >/dev/null 2>&1

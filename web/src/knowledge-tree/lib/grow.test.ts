@@ -105,6 +105,19 @@ describe('窗口窄', () => {
   });
 });
 
+describe('窗口矮', () => {
+  const out = grow(SPECS.几十个主题!, { width: 1100, height: 330 });
+
+  it('树不跟着压扁：矮到装不下就保住最低高度，页面上下滚', () => {
+    expect(out.height).toBeGreaterThan(330);
+    for (const stem of out.stems) {
+      expect(stem.nameY).toBeGreaterThan(0);
+      expect(stem.y).toBeLessThan(out.height);
+    }
+    for (const name of out.trunkNames) expect(name.top).toBeGreaterThanOrEqual(0);
+  });
+});
+
 describe('两回排出来一样', () => {
   it('同一棵树、同一个窗口，每根线的位置不变（停下来那一刻不跳）', () => {
     const [a, b] = [grow(SPECS.几十个主题!), grow(SPECS.几十个主题!)];

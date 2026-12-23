@@ -2,6 +2,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { KnowledgeTree } from '../../bridge';
 import { fitCanvas, paint } from '../../strands';
+import { AskBox, Intro, Legend } from './Around';
 import { dateLabels } from './dates';
 import { growTree, type Size } from './grow';
 import { inksFrom, pictureOf, type Inks } from './picture';
@@ -63,49 +64,54 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
   const green = new Set(grown?.plan.stems.filter((stem) => stem.leaves.some((leaf) => leaf.fresh)).map((stem) => stem.key));
 
   return (
-    <div className="kt" ref={ref}>
-      {grown && (
-        <div className="kt-field" style={{ width: grown.width, height: grown.height }}>
-          <canvas className="kt-canvas" ref={canvas} aria-hidden />
-          {grown.stems.map((stem) => {
-            const only = stem.leaves.length === 1 ? stem.leaves[0]! : null;
-            return (
+    <div className="kt">
+      <div className="kt-scroll" ref={ref}>
+        {grown && (
+          <div className="kt-field" style={{ width: grown.width, height: grown.height }}>
+            <canvas className="kt-canvas" ref={canvas} aria-hidden />
+            {grown.stems.map((stem) => {
+              const only = stem.leaves.length === 1 ? stem.leaves[0]! : null;
+              return (
+                <button
+                  key={stem.key}
+                  type="button"
+                  className="kt-name part-focus"
+                  data-fresh={green.has(stem.key) || undefined}
+                  style={{
+                    ...at(stem.x, stem.nameY),
+                    fontSize: grown.nameSize,
+                    '--kt-w': `${stem.radius * 2 + 6}px`,
+                    '--kt-h': `${stem.y - stem.nameY}px`,
+                  } as CSSProperties}
+                  aria-label={only ? only.name : stem.name}
+                  onClick={() => onOpen(only ? only.target : stem.target)}
+                >
+                  {stem.says}
+                </button>
+              );
+            })}
+            {grown.trunkNames.map((trunk) => (
               <button
-                key={stem.key}
+                key={trunk.trunk}
                 type="button"
-                className="kt-name part-focus"
-                data-fresh={green.has(stem.key) || undefined}
-                style={{
-                  ...at(stem.x, stem.nameY),
-                  fontSize: grown.nameSize,
-                  '--kt-w': `${stem.radius * 2 + 6}px`,
-                  '--kt-h': `${stem.y - stem.nameY}px`,
-                } as CSSProperties}
-                aria-label={only ? only.name : stem.name}
-                onClick={() => onOpen(only ? only.target : stem.target)}
+                className="kt-trunk part-focus"
+                style={{ ...at(trunk.x, trunk.bottom), fontSize: grown.trunkSize }}
+                onClick={() => onOpen({ kind: 'node', id: grown.plan.trunks[trunk.trunk]!.id })}
               >
-                {stem.says}
+                {trunk.name}
               </button>
-            );
-          })}
-          {grown.trunkNames.map((trunk) => (
-            <button
-              key={trunk.trunk}
-              type="button"
-              className="kt-trunk part-focus"
-              style={{ ...at(trunk.x, trunk.bottom), fontSize: grown.trunkSize }}
-              onClick={() => onOpen({ kind: 'node', id: grown.plan.trunks[trunk.trunk]!.id })}
-            >
-              {trunk.name}
-            </button>
-          ))}
-          {dateLabels(grown.soil, tree.river.grain).map((label) => (
-            <span key={label.heap} className="kt-date" data-fresh={label.fresh || undefined} style={at(label.x, label.y)}>
-              {label.text}
-            </span>
-          ))}
-        </div>
-      )}
+            ))}
+            {dateLabels(grown.soil, tree.river.grain).map((label) => (
+              <span key={label.heap} className="kt-date" data-fresh={label.fresh || undefined} style={at(label.x, label.y)}>
+                {label.text}
+              </span>
+            ))}
+            <AskBox cx={grown.cx} stone={grown.stone} />
+          </div>
+        )}
+      </div>
+      <Intro tree={tree} now={now} onOpen={onOpen} />
+      {grown && <Legend per={grown.plan.per} grain={grown.plan.grain} heaps={tree.river.grain} capped={grown.plan.capped} />}
     </div>
   );
 }

@@ -47,7 +47,8 @@ const threadTier = ({ fresh, heap }: GrownStrand, newest: number) => (fresh ? 3 
 
 const DAY = 86400000;
 
-function leafTier({ fresh, updatedAt }: PlanLeaf, now: number): 0 | 1 | 2 | 3 {
+/** 叶子从老到新四档：最近更新的、一周内的、一个月内的、更早的 */
+export function leafTier({ fresh, updatedAt }: Pick<PlanLeaf, 'fresh' | 'updatedAt'>, now: number): 0 | 1 | 2 | 3 {
   if (fresh) return 3;
   const age = now - Date.parse(updatedAt);
   return age <= 7 * DAY ? 2 : age <= 30 * DAY ? 1 : 0;

@@ -298,8 +298,12 @@ function lay(plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift:
   return { plan, width: box.width, height: box.height, ground, cx, stone, nameSize, trunkSize, stems, trunkNames, strands, soil };
 }
 
+/** 树最矮多高：再矮，叶子和名字就顶出画布了。窗口比它矮，页面上下滚 */
+const LOWEST = 600;
+
 /** 整棵树。从细到粗挑头一种摆得下的画法；最粗的也摆不下就放宽画布，页面左右滚 */
-export function growTree(tree: KnowledgeTree, box: Size, measure: Measure, since: string): Grown {
+export function growTree(tree: KnowledgeTree, shown: Size, measure: Measure, since: string): Grown {
+  const box = { width: shown.width, height: Math.max(shown.height, LOWEST) };
   let widest = box.width;
   let last: Plan | null = null;
   for (const grain of grainsFor(tree)) {
