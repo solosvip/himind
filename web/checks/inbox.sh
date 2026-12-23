@@ -54,6 +54,11 @@ check "每行写公众号文章、多久以前、从哪发来、链接" "$I.row(
   $I.meta(0).join('|') === '12分钟前|来自 iPhone|${SHORT#https://}' && $I.meta(1)[1] === '来自 Telegram'"
 check "工具栏标题后面写几条，不写推文的条数" "/收件箱\s*2/.test($S.\$('.list-pane .toolbar, .list-pane .tb')?.textContent ?? '')"
 check "数字胶囊不压在图标上、不出侧栏（防：盖住图标看不清）" "$I.badgeClear()"
+# 后台回得比隔几秒问一次的还慢（后台忙、资料库很大时会）：检查里半秒问一次，这里 0.8 秒才回
+ab eval "window.__fakeShell.wait = 800; $P.waiting = [$I.link('FakeArticleIdForCheck3', 1, 'inbox'), ...$P.waiting]" >/dev/null
+expect "后台慢的时候手机又发来一条：照样自己出现（防：每一回都被下一回作废，名单一直停在旧的，待定第 220 张）" "$I.badge()?.textContent === '3'"
+ab eval "window.__fakeShell.wait = 0; $P.waiting = $P.waiting.slice(1)" >/dev/null
+expect "又只剩两条（检查自己的准备）" "$I.badge()?.textContent === '2' && $I.rows().length === 2"
 
 ab eval "$I.row(0).querySelector('.inbox-acts button').click()" >/dev/null
 expect "在 Chrome 中打开：交给外框开的是这一条的链接" "$I.sent('chrome').at(-1)?.url === '$SHORT'"
