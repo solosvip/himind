@@ -47,7 +47,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/备后台机器
+        id: ready
         with: { share: "${{ matrix.part }}", save: 'yes' }
+      # 编译工具换了版本：普通机器、ARM 各由一台重记一份「编的时候用得到哪几段」，以后的机器只读那几段（工具/CI/先读.py）
+      - id: list
+        if: matrix.part == '后台 2/7' || matrix.part == '后台规模 1/3'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/himind-preread
+          key: ${{ steps.ready.outputs.list }}
+          lookup-only: true
+      - id: record
+        if: steps.list.outcome == 'success' && steps.list.outputs.cache-hit != 'true'
+        env: { HIMIND_SWIFT_BUILD_SYSTEM: swiftbuild }
+        run: bash 工具/CI/记先读.sh ~/himind-preread/清单.txt ${{ matrix.part }}
+      - if: steps.record.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/himind-preread
+          key: ${{ steps.ready.outputs.list }}
 
   programs:
     name: 编好的后台程序

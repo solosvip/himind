@@ -17,11 +17,21 @@ outputs:
   bin:
     description: 编好的程序放在哪
     value: ${{ steps.build.outputs.bin }}
+  list:
+    description: 编译工具「先读哪几段」那份清单存的名字，合并后备料照它记
+    value: ${{ steps.tools.outputs.list }}
 runs:
   using: composite
   steps:
+    - id: tools
+      shell: bash
+      run: echo "list=preread-$(uname -m)-$(python3 工具/CI/先读.py 哪一版)" >>"$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/himind-preread
+        key: ${{ steps.tools.outputs.list }}
     - shell: bash
-      run: bash 工具/CI/工具链先读热.sh
+      run: bash 工具/CI/工具链先读热.sh ~/himind-preread/清单.txt
     # 只要程序的机器：程序自己的代码没改（只改了测试也算没改），直接拿编好的那一个，不碰那一大份编译结果
     - id: programs
       if: inputs.what == '程序'
@@ -67,6 +77,7 @@ runs:
           python3 工具/跑Swift测试.py 备料
           python3 工具/跑Swift测试.py 编 ${SHARE:+测试} $WHAT >"$RUNNER_TEMP/编.log" 2>&1 || { grep -E 'error:' "$RUNNER_TEMP/编.log" | sort -u | head -40; tail -20 "$RUNNER_TEMP/编.log"; exit 1; }
           grep '⏱' "$RUNNER_TEMP/编.log"
+          cat "$RUNNER_TEMP/先读.log"
         fi
         [[ -n $SHARE ]] || ls "$bin/Agent" >/dev/null
         echo "bin=$bin" >>"$GITHUB_OUTPUT"
