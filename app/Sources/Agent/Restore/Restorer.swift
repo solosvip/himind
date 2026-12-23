@@ -149,10 +149,10 @@ actor Restorer {
         do {
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
             let (source, password) = try await opened(record)
-            let finished = try await backups.restic.run(["restore", record.snapshot, "--target", staging.path, "--include", "/" + Library.backupSnapshot],
-                                                        target: source.target, password: password) { line in
+            let only = ["restore", record.snapshot, "--target", staging.path, "--include", "/" + Library.backupSnapshot]
+            let finished = try await backups.restic.runPastStaleLock(only, target: source.target, password: password, onlyReading: true, progress: { line in
                 Task { await self.progressed(line) }
-            }
+            })
             if Task.isCancelled { return }
             guard finished.code == 0 else { throw Rejection.badRequest("未能还原数据库：\(Self.explain(finished, source))") }
             let core = staging.appending(path: Library.backupSnapshot).appending(path: CoreDatabase.fileName)
@@ -230,7 +230,8 @@ actor Restorer {
         guard finished.code == 0 else { throw Rejection.badRequest(Self.explain(finished, source)) }
         // 整份清单边读边比（RestoreCheck），不留在内存里（第 44 张）
         let check = RestoreCheck(root: root)
-        let listed = try await backups.restic.run(["ls", record.snapshot], target: source.target, password: password, each: { check.add($0) })
+        let listed = try await backups.restic.runPastStaleLock(["ls", record.snapshot], target: source.target, password: password, onlyReading: true,
+                                                               each: { check.add($0) })
         if Task.isCancelled { return }
         guard listed.code == 0 else { throw Rejection.badRequest(Self.explain(listed, source)) }
         let unloaded = try await RestoreSettle(library: library).run()
@@ -254,7 +255,8 @@ actor Restorer {
     // MARK: 零件
 
     private func restore(_ record: RestoreRecord, _ source: RestoreSource, _ password: String, _ extra: [String]) async throws -> Restic.Finished {
-        try await backups.restic.run(["restore", record.snapshot, "--target", root.path] + extra, target: source.target, password: password)
+        try await backups.restic.runPastStaleLock(["restore", record.snapshot, "--target", root.path] + extra, target: source.target, password: password,
+                                                  onlyReading: true)
     }
 
     /// 记下的备份在哪 + 钥匙串里的备份密码

@@ -33,8 +33,9 @@ import Testing
         return (destination, try BackupTests.files(agent.library.appending(path: "收藏")))
     }
 
-    static func newMac(_ library: URL? = nil, _ secrets: MemorySecrets, _ restarts: Restarts, sftp: Bool = false) async throws -> TestAgent {
-        try await TestAgent.start(library: library, backupSecrets: secrets, restic: try BackupTests.restic(),
+    static func newMac(_ library: URL? = nil, _ secrets: MemorySecrets, _ restarts: Restarts, sftp: Bool = false,
+                       restic: URL? = nil) async throws -> TestAgent {
+        try await TestAgent.start(library: library, backupSecrets: secrets, restic: try restic ?? BackupTests.restic(),
                                   sftpCommand: sftp ? "/usr/libexec/sftp-server" : nil, restart: { restarts.hit() })
     }
 
@@ -72,12 +73,12 @@ import Testing
     }
 
     /// 后台叫重开：关掉，照同一个资料库再开一个（开的时候换上拿回来的数据库）
-    static func reopen(_ agent: TestAgent, _ secrets: MemorySecrets, _ restarts: Restarts, sftp: Bool = false,
+    static func reopen(_ agent: TestAgent, _ secrets: MemorySecrets, _ restarts: Restarts, sftp: Bool = false, restic: URL? = nil,
                        before: (URL) throws -> Void = { _ in }) async throws -> TestAgent {
         agent.stop(keepLibrary: true)
         try await Task.sleep(for: .milliseconds(200))
         try before(agent.library)
-        return try await newMac(agent.library, secrets, restarts, sftp: sftp)
+        return try await newMac(agent.library, secrets, restarts, sftp: sftp, restic: restic)
     }
 
     @Test("换新 Mac：先拿回数据库、后台重开换上，列表马上都在；点开还没下到的那一条先下它；接着从新到旧下完、逐个核对，一字不差；还原期间不备份")
