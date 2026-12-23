@@ -116,23 +116,16 @@ struct ListScaleTests {
         let lookup = stride(from: 0, to: rows.count, by: rows.count / 40).map { rows[$0].id }
         // 审定的统一门槛：本机和 CI 的 Debug 真 HTTP，含查询、编码及收全字节，不含网页。
         // 每路十次样本的 P90；仅约束加索引后的正式路径，无候选索引的一组用于对照回退（平时只量一回）。
-        // 一次取三千条的三路，GitHub 的 Linux 机器（4 核）比照着定门槛的 Mac 慢：2026-12-23 三趟的 P90 是最新 327～418、
-        // 深处 337～359、最旧 439～485 毫秒，代码没变就贴着、超过门槛。所以只在 Linux 上放到 1.5 倍，Mac 的 400、500 不动。
-        #if os(Linux)
-        let slower = 1.5
-        #else
-        let slower = 1.0
-        #endif
         return [
-            Route(name: "newest_3000", path: "/v1/items?source=x&limit=3000", maximumP90: 400 * slower, ids: rows.prefix(3000).map(\.id), start: 0),
+            Route(name: "newest_3000", path: "/v1/items?source=x&limit=3000", maximumP90: 400, ids: rows.prefix(3000).map(\.id), start: 0),
             Route(name: "around_\(at + 1)_3000", path: "/v1/items?source=x&limit=3000&around=\(deep)",
-                  maximumP90: 400 * slower, ids: rows[at - 1499...at + 1500].map(\.id), start: at - 1499),
+                  maximumP90: 400, ids: rows[at - 1499...at + 1500].map(\.id), start: at - 1499),
             Route(name: "around_\(at + 1)_1000", path: "/v1/items?source=x&limit=1000&around=\(deep)",
                   maximumP90: 150, ids: rows[at - 499...at + 500].map(\.id), start: at - 499),
             Route(name: "around_\(at + 1)_50", path: "/v1/items?source=x&limit=50&around=\(deep)",
                   maximumP90: 30, ids: rows[at - 24...at + 25].map(\.id), start: at - 24),
             Route(name: "oldest_3000", path: "/v1/items?source=x&limit=3000&around=\(rows.last!.id)",
-                  maximumP90: 500 * slower, ids: rows.suffix(3000).map(\.id), start: rows.count - 3000),
+                  maximumP90: 500, ids: rows.suffix(3000).map(\.id), start: rows.count - 3000),
             Route(name: "rank_\(at + 1)", path: "/v1/items?source=x&limit=1&around=\(deep)", maximumP90: 25, ids: [deep], start: at),
             Route(name: "counts_365_days", path: "/v1/items/counts?source=x&edges=\(days.map(String.init).joined(separator: ","))", maximumP90: 35, counts: fixture.counts(edges: days)),
             Route(name: "counts_60_months", path: "/v1/items/counts?source=x&edges=\(months.map(String.init).joined(separator: ","))", maximumP90: 35, counts: fixture.counts(edges: months)),

@@ -8,6 +8,7 @@
 - 记着 Swift 测试哪几条「开始了还没跑完」。超过规定的秒数一行输出都没有，就印出这几条的名字，
   先抓一份命令那几个进程里每条线程停在哪（见 抓现场），再把命令连同它起的进程一起停掉，退出码 124；不再干等整套检查的时限。
 - 自己收到取消（CI 取消检查时发的 SIGINT、SIGTERM），先停掉命令再退出，退出码 130。
+- 命令崩了（Swift 印的「Program crashed」），把崩的原因和栈最上面几行另写一份到环境变量 HIMIND_CRASH_NOTE 说的文件里。
 - 别的时候退出码和命令自己的一样。
 """
 import os
@@ -26,6 +27,10 @@ from pathlib import Path
 开始 = re.compile(r'Test (.+?) started\.')
 结束 = re.compile(r'Test (.+?) (?:passed|failed) after|Test (.+?) skipped')
 颜色 = re.compile(r'\x1b\[[0-9;]*m')
+# 「💣 Program crashed: Illegal instruction at 0x…」，前面先印过一句「…: Backtracing from 0x…」，那句不算；栈一行一层：「0 0x… 函数 + 510 in 库」
+崩 = re.compile(r'Program crashed: (?!.*Backtracing)(.+?)(?: at 0x[0-9a-f]+)?\s*$')
+栈 = re.compile(r'^\d+ (?:\[[^\]]+\] )?0x[0-9a-f]+ (.+? in \S+)')
+栈记几层 = 6
 # 停住时抓的现场放这里：和全链路、截图对比的现场一样放在 /tmp/himind-shots/<仓库文件夹名>/ 下，没过时由工作流传成附件
 现场 = os.environ.get('HIMIND_STALL_SCENE') or f'/tmp/himind-shots/{Path(__file__).resolve().parents[1].name}/盯着跑'
 
@@ -134,6 +139,19 @@ def 抓任务(号们):
     return 成了
 
 
+def 认崩(行, 崩了):
+    """崩了：头一样是原因，后面是栈最上面几层。"""
+    if 找到 := 崩.search(行):
+        崩了[:] = [找到[1]]
+    elif 崩了 and len(崩了) <= 栈记几层 and (找到 := 栈.match(行)):
+        崩了.append(找到[1])
+
+
+def 记下崩的(崩了):
+    if 崩了 and (记到 := os.environ.get('HIMIND_CRASH_NOTE')):
+        Path(记到).write_text('\n'.join(崩了), encoding='utf-8')
+
+
 def 跑(限时, 命令):
     # 假终端的两头都由这边拿着：命令往「那头」写，这边从「终端」读。一直拿着那头、看命令退没退，退了把剩下的读干净才关（待定第 118 张）：
     # 最后一个拿着那头的进程关掉它时，系统把还没读走的输出整个丢掉。系统本来会让退出的命令等这边读完，可这一等会被跳过，
@@ -160,6 +178,7 @@ def 跑(限时, 命令):
 
     在跑 = {}  # 名字 → 开始的时刻；dict 记得先后
     半行 = ''
+    崩了 = []
 
     def 收下(块):
         nonlocal 半行
@@ -169,6 +188,7 @@ def 跑(限时, 命令):
         半行 = 行们.pop()
         for 行 in 行们:
             行 = 颜色.sub('', 行)
+            认崩(行, 崩了)
             if 找到 := 结束.search(行):
                 在跑.pop(找到.group(1) or 找到.group(2), None)
             elif 找到 := 开始.search(行):
@@ -182,6 +202,7 @@ def 跑(限时, 命令):
             print(f'\n━━ 盯着跑：{限时:g} 秒一行输出都没有，停下。还没跑完的：{名单}', flush=True)
             抓现场(进程号)
             停掉(进程号)
+            记下崩的(崩了)
             return 卡住的退出码
         # 那头一直拿着，读不到头：隔一会儿看一眼命令退没退
         就绪, _, _ = select.select([终端], [], [], min(剩下, 0.1))
@@ -200,6 +221,7 @@ def 跑(限时, 命令):
         收下(块)
     os.close(终端)
     os.close(那头)
+    记下崩的(崩了)
     return 退出码 if 退出码 >= 0 else 1
 
 

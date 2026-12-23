@@ -29,6 +29,11 @@ class 照真清单挑(unittest.TestCase):
     def test_只改网页_跑网页和全链路(self):
         self.assertEqual(挑('web/src/parts/lib/navRow.css', '版本管理.md'), ['规则', '网页', '全链路', '真窗口'])
 
+    def test_真窗口从不打开的几块网页_不占苹果机器(self):
+        self.assertEqual(挑('web/src/kb/lib/List.tsx', 'web/src/tidy/index.ts'), ['规则', '网页', '全链路'])
+        # 防：和要真窗口看的一起改了，真窗口那一份被漏掉
+        self.assertEqual(挑('web/src/kb/lib/List.tsx', 'web/src/player/index.ts'), ['规则', '网页', '全链路', '真窗口'])
+
     def test_新原型的编造数据_跑网页(self):
         self.assertEqual(挑('新原型/数据.js'), ['规则', '网页'])
 
