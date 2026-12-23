@@ -111,7 +111,7 @@ struct SearchScaleTests {
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
         let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
+        defer { session.finishTasksAndInvalidate() }
         var firstScreens: [Double] = []
         for query in Self.queries {
             let q = SearchRoutesTests.encoded(query)
