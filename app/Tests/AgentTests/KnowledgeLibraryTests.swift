@@ -62,7 +62,7 @@ import Testing
         let checked = try await library.checkSplit(split)
         #expect(checked.entries.map(\.quotes) == [[Self.kept]] && checked.entries.first?.claims.first?.quotes == [Self.kept])
         #expect(checked.refused.map(\.text).contains("冷水泡一夜"))
-        #expect(try await library.withKnowledge { try $0.entries(direction: direction, offset: 0, limit: 10) }.entries.isEmpty)
+        #expect(try await library.withKnowledge { try $0.entries(direction: direction, offset: 0, limit: 10) }.rows.isEmpty)
     }
 
     @Test("拼给 AI 的说明：存着的那份、给了正文就用给的；方向没有又没给正文的报清楚") func instructions() async throws {

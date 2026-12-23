@@ -1,0 +1,224 @@
+import Foundation
+import Testing
+@testable import Agent
+
+// 知识树的几条铁规矩，拿随手乱改来试：树不许断；一步步全退回去和改之前一模一样；用户定过的 AI 一处不动；一回里错一步整回不算。内容全是编的。
+@Suite struct KnowledgeTreeTests {
+    /// 同一个种子出同一串数：查出问题能原样再来一遍
+    struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var mixed = state
+            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+            return mixed ^ (mixed >> 31)
+        }
+    }
+
+    static let lines = ["磨细一点酸味就少了", "水温提两三度味道更厚", "闷蒸三十秒气才排得出来", "滤纸先用热水冲一遍", "豆子烘得浅就偏酸"]
+
+    /// 三条收藏、各拆两份、都长到树上的一棵小树
+    static func tree() async throws -> Library {
+        let library = try KnowledgeLibraryTests.library()
+        let direction = try #require(try await library.knowledgeDirections().directions.first(where: \.settles))
+        for item in 1...3 {
+            let text = lines.map { "第\(item)篇：\($0)。" }.joined()
+            let key = try await KnowledgeLibraryTests.keep(library, "20\(item)", text)
+            let version = try await library.knowledgeText(of: key).version
+            let entries = (1...2).map { number in
+                Knowledge.Split.Entry(title: "第\(item)篇的第\(number)份", summary: "手冲的几个做法", stake: nil, fields: [], body: "", media: nil, quotes: [],
+                                      claims: lines.prefix(3).map { .init(text: $0, kind: .method, from: .author, who: nil, quotes: ["第\(item)篇：\($0)"]) })
+            }
+            _ = try await library.storeSplit(.init(item: key, textVersion: version, direction: direction.id, directionVersion: direction.version,
+                                                   model: "编的模型", entries: entries, none: nil))
+        }
+        var trunks: [String] = []
+        for name in ["冲煮", "器具"] {
+            trunks.append(try await change(library, .init(op: .create, kind: .trunk, name: name)).id ?? "")
+        }
+        for (number, pending) in try await library.knowledgePending(limit: 20).enumerated() {
+            _ = try await library.withKnowledge { try $0.settle(.init(entry: pending.entry, model: "编的模型", ops: grown(pending, number, trunks[number % 2])),
+                                                                 at: TestAgent.now) }
+        }
+        return library
+    }
+
+    static func grown(_ pending: Knowledge.Pending, _ number: Int, _ trunk: String) -> [Knowledge.Settle.Step] {
+        let said = pending.claims.map(\.id)
+        return [
+            .init(op: .branch, to: trunk, name: "分支\(number % 3)", ref: "$b"),
+            .init(op: .topic, to: "$b", name: "主题\(number)", ref: "$t"),
+            .init(op: .facet, topic: "$t", name: "味道", ref: "$f"),
+            .init(op: .facet, topic: "$t", name: "手法", ref: "$g"),
+            .init(op: .claim, facet: "$f", said: said[0], text: lines[0], kind: .method),
+            .init(op: .claim, facet: "$g", said: said[1], text: lines[1], kind: .data),
+            .init(op: .write, facet: "$f", text: "先磨细。"),
+            .init(op: .line, topic: "$t", text: "酸了先磨细"),
+            .init(op: .gap, topic: "$t", text: "还缺水温", why: "没人细说"),
+            .init(op: .wait, claims: [said[2]], name: "闷蒸多久", why: "放不准"),
+        ]
+    }
+
+    @discardableResult
+    static func change(_ library: Library, _ change: Knowledge.Change) async throws -> Knowledge.Changed {
+        try await library.withKnowledge { try $0.change(change, at: TestAgent.now).reply }
+    }
+
+    /// 几张表现在的每一行
+    static func snapshot(_ library: Library) async throws -> Set<String> {
+        try await library.withKnowledge { store in
+            var rows: Set<String> = []
+            for table in KnowledgeTable.allCases where table != .directions {
+                let columns = table.columns
+                for row in try store.database.rows("SELECT \(columns.joined(separator: ", ")) FROM \(table.rawValue)") {
+                    rows.insert(table.rawValue + " " + zip(columns, row).map { "\($0)=\($1)" }.joined(separator: " "))
+                }
+            }
+            return rows
+        }
+    }
+
+    /// 现在树上、库里有哪些号
+    static func ids(_ library: Library) async throws -> [String: [String]] {
+        let asked = [
+            "trunk": "SELECT id FROM kb_nodes WHERE gone_at IS NULL AND kind = 'trunk'",
+            "branch": "SELECT id FROM kb_nodes WHERE gone_at IS NULL AND kind IN ('branch', 'twig')",
+            "topic": "SELECT id FROM kb_nodes WHERE gone_at IS NULL AND kind = 'topic'",
+            "facet": "SELECT id FROM kb_nodes WHERE gone_at IS NULL AND kind = 'facet'",
+            "claim": "SELECT id FROM kb_claims WHERE gone_at IS NULL",
+            "paragraph": "SELECT id FROM kb_paragraphs WHERE gone_at IS NULL",
+            "entry": "SELECT id FROM kb_entries WHERE removed_at IS NULL",
+            "saying": "SELECT id FROM kb_sayings",
+            "waiting": "SELECT id FROM kb_waiting WHERE done_at IS NULL",
+        ]
+        return try await library.withKnowledge { store in
+            try asked.mapValues { try store.database.rows($0 + " ORDER BY id").compactMap { $0[0].text } }
+        }
+    }
+
+    /// 随手挑一个动作、几个对得上或对不上的目标
+    static func random(_ ids: [String: [String]], _ step: Int, _ luck: inout Seeded) -> Knowledge.Change {
+        func one(_ kinds: String...) -> String? { kinds.flatMap { ids[$0] ?? [] }.randomElement(using: &luck) }
+        let text = "改过第\(step)回"
+        switch Int.random(in: 0..<12, using: &luck) {
+        case 0:
+            let id = one("topic", "branch", "claim", "paragraph", "entry", "trunk", "facet") ?? ""
+            let field = switch KnowledgeID.kind(of: id) {
+            case .entry?: ["title", "summary", "body"].randomElement(using: &luck) ?? "title"
+            case .claim?, .paragraph?: "text"
+            default: "name"
+            }
+            return .init(op: .edit, id: id, field: field, text: text)
+        case 1:
+            let id = one("topic", "claim", "entry") ?? ""
+            return .init(op: .reset, id: id, field: KnowledgeID.kind(of: id) == .claim ? "text" : KnowledgeID.kind(of: id) == .entry ? "title" : "name")
+        case 2: return .init(op: .star, id: one("topic", "entry"), on: Bool.random(using: &luck))
+        case 3:
+            let what = one("claim", "facet", "topic", "branch") ?? ""
+            return .init(op: .move, ids: [what], to: one("topic", "branch", "trunk", "facet"))
+        case 4: return .init(op: .merge, ids: one("topic").map { [$0] }, into: one("topic"))
+        case 5: return .init(op: .divide, ids: one("facet").map { [$0] }, name: text)
+        case 6: return .init(op: .create, to: one("trunk", "branch"), kind: .branch, name: text)
+        case 7: return .init(op: .create, to: one("trunk", "branch"), kind: .topic, name: text)
+        case 8: return .init(op: .create, to: one("topic", "facet"), text: text, kind: .paragraph)
+        case 9: return .init(op: .order, ids: (ids[["topic", "branch", "claim", "trunk"].randomElement(using: &luck) ?? "topic"] ?? []).shuffled(using: &luck))
+        case 10: return .init(op: .remove, id: one("claim", "paragraph", "topic", "branch", "entry", "waiting", "saying"))
+        default: return .init(op: .place, id: one("waiting"), to: one("topic", "branch", "trunk"))
+        }
+    }
+
+    static func broken(_ library: Library) async throws -> [String] {
+        try await library.withKnowledge { try KnowledgeCheck.problems($0.database) }
+    }
+
+    @Test("随手乱改几百下：树一下没断过；一步步全退回去，和改之前一模一样", arguments: [UInt64(7), 2026]) func undoAll(seed: UInt64) async throws {
+        let library = try await Self.tree()
+        let before = try await Self.snapshot(library)
+        #expect(try await Self.broken(library) == [])
+        var luck = Seeded(state: seed), turns: [String] = []
+        for step in 0..<400 {
+            let change = Self.random(try await Self.ids(library), step, &luck)
+            do { turns.append(try await Self.change(library, change).turn) } catch is Rejection { continue }
+            try #require(try await Self.broken(library) == [], "第 \(step) 下（\(change.op.rawValue)）把树弄断了：\(change)")
+        }
+        #expect(turns.count > 100, "做成的太少，试不出什么")
+        for turn in turns.reversed() {
+            try await Self.change(library, .init(op: .undo, turn: turn))
+            try #require(try await Self.broken(library) == [], "退回时把树弄断了：\(turn)")
+        }
+        let after = try await Self.snapshot(library)
+        #expect(after.subtracting(before).sorted() == [] && before.subtracting(after).sorted() == [])
+    }
+
+    /// 用户定过的几处现在什么样：改过的字、挪过的位置、拿掉的东西
+    static func mine(_ library: Library) async throws -> [String: String] {
+        try await library.withKnowledge { store in
+            var kept: [String: String] = [:]
+            for (table, place) in [("kb_nodes", "parent"), ("kb_claims", "facet"), ("kb_paragraphs", "topic"), ("kb_entries", "item")] {
+                for row in try store.database.rows("SELECT id, mine, \(place) FROM \(table) WHERE mine IS NOT NULL") {
+                    let fields = KnowledgeTable.mine(row[1].text)
+                    let moved = fields[KnowledgeTurn.place] == nil ? "" : "挪到 \(row[2])"
+                    kept[row[0].text ?? ""] = fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "；") + moved
+                }
+            }
+            for row in try store.database.rows("SELECT id FROM kb_entries WHERE removed_at IS NOT NULL") { kept["移出 " + (row[0].text ?? "")] = "" }
+            return kept
+        }
+    }
+
+    static func randomStep(_ ids: [String: [String]], _ number: Int, _ luck: inout Seeded) -> Knowledge.Settle.Step {
+        func one(_ kinds: String...) -> String? { kinds.flatMap { ids[$0] ?? [] }.randomElement(using: &luck) }
+        let text = "AI 第\(number)回写的"
+        switch Int.random(in: 0..<9, using: &luck) {
+        case 0: return .init(op: .claim, facet: one("facet"), said: one("saying"), text: text, kind: .fact)
+        case 1: return .init(op: .support, claim: one("claim"), said: one("saying"), relation: .adds)
+        case 2: return .init(op: .check, claim: one("claim"), text: text, mark: .confirmed, why: "查过了", checked: [])
+        case 3: return .init(op: .write, facet: one("facet"), text: text)
+        case 4: return .init(op: .line, topic: one("topic"), text: text)
+        case 5: return .init(op: .move, facet: one("facet"), claim: one("claim"))
+        case 6: return .init(op: .topic, to: one("trunk", "branch"), name: text)
+        case 7: return .init(op: .gap, topic: one("topic"), text: text, why: "")
+        default: return .init(op: .wait, claims: one("saying").map { [$0] }, name: text, why: "放不准")
+        }
+    }
+
+    @Test("让 AI 乱改几百下：用户改过的字、挪过的位置、移出的条目一处没变，树没断") func userWins() async throws {
+        let library = try await Self.tree()
+        var luck = Seeded(state: 41)
+        // 先让用户改出一批定过的地方
+        for step in 0..<200 {
+            let change = Self.random(try await Self.ids(library), step, &luck)
+            do { try await Self.change(library, change) } catch is Rejection {}
+        }
+        let kept = try await Self.mine(library)
+        #expect(kept.count > 10, "定过的地方太少，试不出什么")
+        let entries = try #require(try await Self.ids(library)["entry"])
+        var done = 0
+        for number in 0..<400 {
+            let ids = try await Self.ids(library)
+            let step = Self.randomStep(ids, number, &luck), entry = try #require(entries.randomElement(using: &luck))
+            do {
+                _ = try await library.withKnowledge { try $0.settle(.init(entry: entry, model: "编的模型", ops: [step]), at: TestAgent.now) }
+                done += 1
+            } catch is Rejection { continue }
+        }
+        #expect(done > 100, "AI 做成的太少，试不出什么")
+        let after = try await Self.mine(library)
+        for (id, value) in kept { #expect(after[id] == value, "用户定过的被动了：\(id)") }
+        #expect(try await Self.broken(library) == [])
+    }
+
+    @Test("一回里有一步错了，前面几步也不留") func allOrNothing() async throws {
+        let library = try await Self.tree()
+        let before = try await Self.snapshot(library)
+        let ids = try await Self.ids(library)
+        let trunk = try #require(ids["trunk"]?.first), entry = try #require(ids["entry"]?.first)
+        let ops: [Knowledge.Settle.Step] = [.init(op: .topic, to: trunk, name: "先建出来的", ref: "$t"), .init(op: .facet, topic: "$t", name: "一面"),
+                                            .init(op: .line, topic: "n0000000000", text: "没有这个主题")]
+        await #expect(throws: Rejection.self) {
+            _ = try await library.withKnowledge { try $0.settle(.init(entry: entry, model: "编的模型", ops: ops), at: TestAgent.now) }
+        }
+        #expect(try await Self.snapshot(library) == before)
+    }
+}
