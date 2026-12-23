@@ -36,8 +36,9 @@ names() {
   mkdir -p $kept/python
   print -r -- $'import socket\nsocket.getfqdn = lambda name="": name or "localhost"' >$kept/python/sitecustomize.py
 }
-# 系统给硬盘编搜索索引（聚焦搜索），一开机就占掉三个核里的一两个（2026-12-23 量过：还没开 himind，它就吃着 174%）。himind 用不到它，关掉
-index() { sudo mdutil -i off / /System/Volumes/Data; }  # 不写 -a：别的几个卷用不着，光关 Preboot 就要等 17 秒
+# 系统给硬盘编搜索索引（聚焦搜索），一开机就占掉三个核里的一两个（2026-12-23 量过：还没开 himind，它就吃着 174%）。himind 用不到它，关掉。
+# 关这一下有时 4 秒、有时 21 秒才回：放后台关，不等它；没关成只是慢一点，不算没备好
+index() { nohup sudo mdutil -i off / /System/Volumes/Data >$kept/关索引.log 2>&1 & }
 # 后台浏览器：agent-browser 直接链到它的本体（npm 装出来的那个命令每一句都先开一回 Node），Chrome 用机器上自带的那个测试版
 browser() {
   local tool=$kept/browser-tool native
