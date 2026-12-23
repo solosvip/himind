@@ -156,13 +156,15 @@ expect "有没下成的：总表下面「下载状态」里一行写一共几张
   "$T.row('重试')?.querySelector('.set-label').textContent === '3 张图片下载失败' && \
   $T.row('重试').querySelector('.set-desc').textContent === '无法连接网络 2 张，原网站上已没有此文件（404），原内容可能已被删除 1 张' && \
   $T.row('重试').querySelector('.button').textContent === '重试' && $T.group('下载状态').previousElementSibling === $T.group('来源')"
-ab eval "$T.row('重试').querySelector('.button').click()" >/dev/null
+# 后台回得比每秒问一回的还慢（检查里 0.1 秒问一回，这里 0.3 秒才回）：下完了也要读得到，不能一直转（待定第 220 张）
+ab eval "window.__fakeShell.wait = 300; $T.row('重试').querySelector('.button').click()" >/dev/null
 expect "点「重试」：发给后台，按钮转圈，写正在重新下载、还剩几张" \
   "$T.fake().sent.some((m) => m.type === 'request' && m.method === 'POST' && m.path === '/v1/downloads/retry') && \
   $T.row('重试').querySelector('.button').getAttribute('aria-busy') === 'true' && $T.row('重试').textContent.includes('正在重新下载剩余 3 张')"
 ab eval "$T.settings().settleRetry(true)" >/dev/null
 expect "下完了：「重试」那一行收起，右下角说一声「图片已全部下载」" \
   "!$T.row('重试') && [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('图片已全部下载'))"
+ab eval "window.__fakeShell.wait = 0" >/dev/null
 no_page_errors "重试"
 
 # —— 图片清晰度：拖的时候跟手，松手才存；键盘一格存一回；存不上退回去
