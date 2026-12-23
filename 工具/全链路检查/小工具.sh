@@ -1,12 +1,14 @@
 # 全链路检查共用的小工具：跑检查.sh 拼进来（source），每一段都能用。
 # 在窗口的网页里算一个式子，打出结果（JSON 文本）；外框没交回、算出错时返回 1
 toasts_stay=$(<$here/提示条.js)
+zmodload zsh/zselect
+# ev 式子 [问哪儿] [最多等几秒]：后两样不写就是算一回（eval）、40 秒，expect 用 until（算到成立为止，检查口.py）
 ev() {
   local code said=$1
   [[ $1 == himind:* ]] || said="$toasts_stay"$'\n'"$1"  # himind: 开头的是交给检查口的，不是网页里算的
   : >$work/ev.txt  # 没连上时 curl 不写这个文件：不清掉就把上一回的结果当成这回的印出来
-  code=$(curl -s --max-time 40 -o $work/ev.txt -w '%{http_code}' -X POST --data-binary "$said" "http://127.0.0.1:$control_port/eval") || code=000
-  cat $work/ev.txt 2>/dev/null
+  code=$(curl -s --max-time ${3:-40} -o $work/ev.txt -w '%{http_code}' -X POST --data-binary "$said" "http://127.0.0.1:$control_port/${2:-eval}") || code=000
+  print -rn -- "$(<$work/ev.txt)"
   [[ $code == 200 ]] || { ev_failed="回 $code：$(head -c 300 $work/ev.txt 2>/dev/null)"; return 1; }
   ev_failed=""
 }
@@ -19,11 +21,17 @@ check() {
 # 时间花在哪：等窗口变成那样几秒（expect）、等别的几秒（sleep），每段完了印一回（跑检查.sh 的 ⏱），剩下的是真在干活。
 # 一步等了半秒以上的写在它后面：想缩短就从这几步看起
 e2e_waited=0 e2e_slept=0
-sleep() { e2e_slept=$(( e2e_slept + $1 )); command sleep $1; }
-# 等到条件成立（最多 20 秒）；还不成立就和 check 一样报出实际值
+# 等用 zsh 自带的，不另开程序：一秒看十回、几串一起等时，开程序比等还费处理器。到点了它回 1，不是出错
+nap() { local ticks; printf -v ticks '%.0f' $(( $1 * 100 )); zselect -t $ticks || true; }
+sleep() { e2e_slept=$(( e2e_slept + $1 )); nap $1; }
+# 等到条件成立（隔 0.1 秒看一回，最多 200 回，检查口.py 数着）；还不成立就和 check 一样报出实际值。检查口刚开、还没听上时再问
 expect() {
   local from=$EPOCHREALTIME took note=""
-  for _ in {1..200}; do [[ $(ev "($2) === true" 2>/dev/null) == true ]] && break; command sleep 0.1; done
+  for _ in {1..50}; do
+    ev "($2) === true" "until?times=200" 240 >/dev/null 2>&1 && break
+    [[ $ev_failed == "回 000"* ]] || break
+    nap 0.1
+  done
   took=$(( EPOCHREALTIME - from ))
   e2e_waited=$(( e2e_waited + took ))
   if (( took >= 0.5 )); then printf -v note '（等了 %.1f 秒）' $took; fi
@@ -65,12 +73,17 @@ stall_flags=(--stall-switch --sample-limit 180)
 # 没开起来、日志又是空的时候，说它停在哪；硬盘还有多少没写完，读程序也要等它（Linux 上多说几样，Linux上.sh）
 agent_stuck() { ps -o stat=,command= -p $agent_pid || print -r -- "进程已经没了"; }
 disk_backlog() { :; }
+# 回话的是不是刚开的那个后台：它自己说的进程号对得上才算。光看端口上有人回话不行：别的服务占着这个号时也有人回
+agent_answers() { [[ $(curl -s --max-time 1 "http://127.0.0.1:$agent_port/v1/agent/status") == *\"pid\":${agent_pid}[,}]* ]]; }
+agent_stranger=""  # 没开起来时，这个端口上回话的是别人的话，它回了什么
 start_agent() {
   "$app/Contents/MacOS/Agent" --library $library --port $agent_port --offline $stall_flags \
     --telegram http://127.0.0.1:$tg_port --sftp-command /usr/libexec/sftp-server >>$work/后台.log 2>&1 &
   agent_pid=$! agent_since=$EPOCHREALTIME
-  for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$agent_port/" && return; sleep 0.1; done
-  print -r -- "✗ 后台 5 秒内没开起来：$(agent_stuck)"; cat $work/后台.log; return 1
+  for _ in {1..50}; do agent_answers && return; sleep 0.1; done
+  agent_stranger=$(curl -s -i --max-time 1 "http://127.0.0.1:$agent_port/v1/agent/status" | head -c 200) || true
+  [[ $agent_stranger != *\"pid\":${agent_pid}[,}]* ]] || agent_stranger=""  # 是它自己，只是起得慢：照样算没起来，不当成别人占着
+  print -r -- "✗ 后台 5 秒内没开起来：$(agent_stuck)${agent_stranger:+；$agent_port 这个端口上回话的是：$agent_stranger}"; cat $work/后台.log; return 1
 }
 # 经本地接口存一条推文（照插件发的第 2 版的样子，内容是编的；转文字.sh 照第 1 版发，旧插件那条路也在真窗口里走）：编号 作者 正文 [配图地址 动图地址]
 save() {
