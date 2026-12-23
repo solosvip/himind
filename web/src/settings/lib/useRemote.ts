@@ -19,6 +19,9 @@ export interface RemoteHandle<T> {
   set(value: T): void;
 }
 
+/** 隔一会儿再要时，上一回还没回来就先不要；过了这么久（毫秒）还没回，当它丢了，照样再要 */
+const LOST_MS = 10_000;
+
 /** 上次读到的，开着窗口时记着；几处要同一样的共用一份 */
 const memory = new Map<string, unknown>();
 
@@ -29,11 +32,15 @@ export function useRemote<T>(name: string, load: () => Promise<Result<T>>, { onl
   const latest = useRef(load);
   latest.current = load;
   const turn = useRef(0);
+  /** 最近一回什么时候问的；回来了是 null */
+  const asked = useRef<number | null>(null);
 
   const reload = useCallback(async () => {
     const mine = ++turn.current;
+    asked.current = performance.now();
     const result = await latest.current();
     if (mine !== turn.current) return;
+    asked.current = null;
     if (result.ok) memory.set(name, result.value);
     setRemote((before) => {
       if (result.ok) return { state: 'ok', value: result.value };
@@ -45,6 +52,7 @@ export function useRemote<T>(name: string, load: () => Promise<Result<T>>, { onl
   /** 改了以后后台回的新样子，直接换上 */
   const set = useCallback((value: T) => {
     turn.current++;
+    asked.current = null;
     memory.set(name, value);
     setRemote({ state: 'ok', value });
   }, [name]);
@@ -56,7 +64,9 @@ export function useRemote<T>(name: string, load: () => Promise<Result<T>>, { onl
   useEffect(() => {
     if (!every || online === false) return;
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void reload();
+      // 只认最近一回要的：后台回得比 every 还慢时，不等它就再要，每一回都作废，页面一直停在「正在读取」
+      const waiting = asked.current !== null && performance.now() - asked.current < LOST_MS;
+      if (document.visibilityState === 'visible' && !waiting) void reload();
     }, every);
     return () => clearInterval(timer);
   }, [every, online, reload]);
