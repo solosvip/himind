@@ -56,6 +56,13 @@ struct TidyRecords {
     private static let unsure = "SELECT folder FROM backup_differences WHERE kind IN ('gone', 'purged') AND decision IS NOT 'delete'"
     private static let kinds: [TidyAPI.Kind: String] = [.only: "('gone', 'purged')", .broken: "('missing', 'damaged')"]
 
+    // 一条一条地问的几句都要照文件夹找。decision、erasing 前面的加号是不让数据库走它们那份索引：Mac 自带的那一版会挑错，
+    // 每问一条都把定了的全翻一遍，一次选几千条要等好几分钟，这几分钟里资料库谁都用不了（TidyIndexTests 守着）
+    static let wholeWaiting = "SELECT id FROM backup_differences WHERE folder = ? AND file = '' AND +decision = 'restore' AND problem IS NULL"
+    static func begun(_ kinds: String) -> String {
+        "SELECT 1 FROM backup_places JOIN backup_differences ON id = difference WHERE folder = ? AND kind IN \(kinds) AND +erasing = 1"
+    }
+
     // MARK: 列出来
 
     func list(_ kind: TidyAPI.Kind, backedUp: Date?) throws -> [TidyAPI.Item] {
@@ -218,26 +225,29 @@ struct TidyRecords {
     // MARK: 定下来
 
     /// 选不了的说为什么（本机异常只能恢复；已经删到一半的撤不了）；选得了是 nil
-    func refuses(_ kind: TidyAPI.Kind, folder: String, _ choice: TidyAPI.Choice?) throws -> String? {
+    func refuses(_ kind: TidyAPI.Kind, folder: String, _ choice: TidyAPI.Choice?, awaited: Set<String>) throws -> String? {
         guard let kinds = Self.kinds[kind] else { return "\(kind.rawValue) 这一类不用决定" }
         if kind == .broken, choice == .keep { return "本机异常不能只留在备份" }
         if kind == .broken, choice == .delete { return "本机异常不能从备份删除" }
-        let begun = try !database.rows("SELECT 1 FROM backup_places JOIN backup_differences ON id = difference WHERE folder = ? AND kind IN \(kinds) AND erasing = 1", [.text(folder)]).isEmpty
-        if begun { return "已开始从备份删除，无法撤销" }
-        return choice == .delete ? try apart(folder, kinds: kinds) : nil
+        if try !database.rows(Self.begun(kinds), [.text(folder)]).isEmpty { return "已开始从备份删除，无法撤销" }
+        return choice == .delete ? try apart(folder, kinds: kinds, awaited: awaited) : nil
+    }
+
+    /// 旧 Mac 撞了名并过来、还没取回的那几条，在旧 Mac 上原来的文件夹名。要翻一遍整张表，一批决定只问一回
+    func awaited() throws -> Set<String> {
+        Set(try database.rows("SELECT json_extract(record, '$.from_folder') FROM backup_differences WHERE record IS NOT NULL").compactMap { $0[0].text })
     }
 
     /// 旧 Mac 撞了名并过来、还没取回的那一条，和这台跟它原来同名的那一条：照文件夹名删会删到别的文件，选不了（EraseRecords 再挡一道）。
     /// 一批一起记、有一条选不了就一条也不记，话里带上文件名才知道要改哪一条
-    private func apart(_ folder: String, kinds: String) throws -> String? {
+    private func apart(_ folder: String, kinds: String, awaited: Set<String>) throws -> String? {
         let rows = try database.rows("""
-            SELECT json_extract(record, '$.local_files[0].name'), json_extract(record, '$.from_folder') IS NOT NULL,
-              EXISTS (SELECT 1 FROM backup_differences WHERE json_extract(record, '$.from_folder') = ?1)
-            FROM backup_differences WHERE folder = ?1 AND kind IN \(kinds)
+            SELECT json_extract(record, '$.local_files[0].name'), json_extract(record, '$.from_folder') IS NOT NULL
+            FROM backup_differences WHERE folder = ? AND kind IN \(kinds)
             """, [.text(folder)])
         let name = rows.first?[0].text ?? (folder as NSString).lastPathComponent
         if rows.contains(where: { $0[1].integer == 1 }) { return "「\(name)」来自另一台 Mac，无法单独从备份删除" }
-        return rows.first?[2].integer == 1 ? "另一台 Mac 的同名文件尚未取回，取回后才能从备份删除「\(name)」" : nil
+        return !rows.isEmpty && awaited.contains(folder) ? "另一台 Mac 的同名文件尚未取回，取回后才能从备份删除「\(name)」" : nil
     }
 
     func decide(_ kind: TidyAPI.Kind, folder: String, _ choice: TidyAPI.Choice?, due: Date) throws {
@@ -326,6 +336,6 @@ struct TidyRecords {
 
     /// 这个文件夹整条的那一行，定了恢复、还没做也没失败过的
     func wholePending(_ folder: String) throws -> Int64? {
-        try database.rows("SELECT id FROM backup_differences WHERE folder = ? AND file = '' AND decision = 'restore' AND problem IS NULL", [.text(folder)]).first?[0].integer
+        try database.rows(Self.wholeWaiting, [.text(folder)]).first?[0].integer
     }
 }
