@@ -38,7 +38,8 @@ git -C $repo archive $base web | tar -x -C $work/main
 if cmp -s $main_web/package-lock.json $web/package-lock.json; then
   ln -s $web/node_modules $main_web/node_modules
 else
-  (cd $main_web && npm ci --silent --no-audit --no-fund)
+  # 不来数据的 20 秒就重试（npm 自己要等 5 分钟）
+  (cd $main_web && npm ci --silent --no-audit --no-fund --fetch-timeout=20000 --fetch-retries=3)
 fi
 (cd $main_web && node_modules/.bin/vite build --logLevel error)
 # 打包出来和 main 一模一样（只改了网页的检查、小测试、注释这类不进网页的）：两边画出来必定一样，不用一页一页搭（省两分多钟）。

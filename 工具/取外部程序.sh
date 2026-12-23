@@ -19,7 +19,8 @@ if [[ ! -x $program ]]; then
   tmp=$(mktemp -d)
   trap 'rm -rf $tmp' EXIT
   url=https://github.com/restic/restic/releases/download/v$version/restic_${version}_$kind.bz2
-  curl -fsSL --retry 3 -o $tmp/restic.bz2 $url || { printf '%s\n' "没下到 restic：$url" >&2; exit 1; }
+  # 连着却不来数据的（15 秒里每秒不到 1000 字节）停掉重来，不然会一直干等
+  curl -fsSL --connect-timeout 15 --speed-limit 1000 --speed-time 15 --retry 3 -o $tmp/restic.bz2 $url || { printf '%s\n' "没下到 restic：$url" >&2; exit 1; }
   got=$(shasum -a 256 $tmp/restic.bz2)
   got=${got%% *}
   [[ $got == $sha ]] || { printf '%s\n' "下到的 restic 和写死的 SHA256 对不上（下到的是 $got），不用" >&2; exit 1; }

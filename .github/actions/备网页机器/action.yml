@@ -14,6 +14,7 @@ runs:
   steps:
     - id: kept
       uses: actions/cache/restore@v6
+      env: { SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1 }   # 取缓存不来数据，它自己要等 10 分钟才放弃；放弃了当没存过，现装
       with:
         path: |
           ~/himind-kept
