@@ -11,6 +11,8 @@ source=$(find app/Sources/Agent -name '*.swift' | LC_ALL=C sort | head -1)
 suite=$(find app/Tests/AgentTests -name '*Tests.swift' | LC_ALL=C sort | head -1)
 printf '\nenum TouchedForReading { static let one = 1 }\n' >>"$source"
 printf '\nenum TouchedForReadingTests { static let one = 1 }\n' >>"$suite"
+# 开机时那几路「整份读」还没读完的话，清了内存它们又接着往里读，记出来的就不是用到的（多记了一倍）
+while pgrep -x cat >/dev/null; do sleep 0.5; done
 sync
 echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
 python3 工具/跑Swift测试.py 编 测试 >"$RUNNER_TEMP/记先读.log" 2>&1 || { tail -30 "$RUNNER_TEMP/记先读.log"; exit 1; }
