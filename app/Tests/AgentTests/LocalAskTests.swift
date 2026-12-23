@@ -44,7 +44,10 @@ import Testing
         #expect(Set(environment.keys).subtracting(["PWD", "SHLVL", "_", "OLDPWD"])
                 == ["HOME", "USER", "LANG", "PATH", "TMPDIR", "CLAUDE_CODE_DISABLE_CLAUDE_MDS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
                     "CLAUDE_CODE_SKIP_PROMPT_HISTORY"], "防：带上密钥、代理、动态库注入")
-        #expect(environment["USER"] == NSUserName() && environment["HOME"] == "/Users/someone", "防：少了用户名，Claude Code 当成没登录")
+        // 两个分开比、把值印出来：在 Linux 上偶发过一回用户名对不上，合在一句里看不出取到的是什么（2026-12-23）
+        let user = environment["USER"]
+        #expect(user == NSUserName(), "防：少了用户名，Claude Code 当成没登录（带的是「\(user ?? "没有")」，这会儿取到的是「\(NSUserName())」）")
+        #expect(environment["HOME"] == "/Users/someone")
         let work = fake.read("pwd").trimmingCharacters(in: .newlines)
         #expect(fake.read("mode").trimmingCharacters(in: .newlines) == "700", "防：别的用户进得去这一回的文件夹")
         #expect(environment["TMPDIR"]?.hasSuffix("/" + URL(filePath: work).lastPathComponent + "/tmp") == true, "临时文件也落在这一回的文件夹里")
