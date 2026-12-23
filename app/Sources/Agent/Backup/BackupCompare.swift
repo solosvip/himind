@@ -138,7 +138,8 @@ enum BackupCompare {
             guard facts.purged || first else { return nil }
             return Found(place: Place(folder: place.folder, file: ""), kind: .purged, path: "/" + place.folder, from: from.time)
         }
-        if place.file == Library.rawDataFile {
+        // 原始数据、拆解结果：himind 自己从不删，不在了就是本机异常
+        if place.file == Library.rawDataFile || place.file == KnowledgeSplitFile.name {
             return exists(place) ? nil : Found(place: place, kind: .missing, path: path, from: from.time)
         }
         if place.isPagePart { return !exists(place) && uses(place) ? Found(place: place, kind: .missing, path: path, from: from.time) : nil }

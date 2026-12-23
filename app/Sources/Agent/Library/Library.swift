@@ -101,6 +101,7 @@ actor Library {
         semanticIndex = try SemanticIndex(folder: root.appending(path: Area.database.rawValue).appending(path: SemanticIndex.folderName))
         knowledge = database.attachKnowledge(root: root)
         knowledge.changed = { [changes] in changes.recordKnowledge($0) }
+        knowledge.fileSplits()  // 上回没写成的、后来并过的几条
     }
 
     /// 收下一条。已有的：保存答「已存过」、不动它；重新抓取把新内容合进原始数据，阅读状态这些不碰。

@@ -4,6 +4,8 @@ import Foundation
 /// 一回要么全成要么全不成，动过的每一行都记着改前的样子。AI 的两样（+Split、+Settle）和用户改的（+Change）走的是同一个口。
 final class KnowledgeStore {
     let database: SQLite
+    /// 资料库的位置
+    let root: URL
     let directions: DirectionFiles
     /// 树的样子记在内存里，左栏、全景的数照它给
     let shape: KnowledgeShape
@@ -14,6 +16,7 @@ final class KnowledgeStore {
 
     init(_ database: SQLite, root: URL) {
         self.database = database
+        self.root = root
         directions = DirectionFiles(database, root: root)
         shape = KnowledgeShape(database)
         previews = ItemPreviews(database)
@@ -37,6 +40,7 @@ final class KnowledgeStore {
                 return turn
             }
             shape.forget(turn.touched)
+            fileSplits()
             changed(turn.touched)
             return turn
         } catch {
