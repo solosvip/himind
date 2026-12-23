@@ -3,7 +3,7 @@ import { countText } from './countText';
 
 test('一万以上写几万（十万以上不带小数），一千以上加逗号', () => {
   expect(countText(0)).toBe('0');
-  expect(countText(860)).toBe('故意写错');
+  expect(countText(860)).toBe('860');
   expect(countText(5400)).toBe('5,400');
   expect(countText(12_000)).toBe('1.2万');
   expect(countText(20_000)).toBe('2万');
