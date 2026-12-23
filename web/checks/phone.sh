@@ -18,10 +18,11 @@ check "还没打开接收：先不给码，写先打开上面的（防：提醒�
   "!$T.\$('.settings .set-qr-code') && ($T.row('二维码')?.textContent ?? '').includes('开启「从 iPhone 接收」后显示二维码')"
 
 # —— 打开
-ab eval "$P.settle = 600; $P.collected = 0; $switch.click()" >/dev/null
+ab eval "$pace.hold('phone'); $P.collected = 0; $switch.click()" >/dev/null
 expect "点开关：先写在弹窗中选择「允许」（防：第一次读提醒事项系统在弹窗问，页面没反应像是没点上）" \
   "$switch.getAttribute('aria-checked') === 'true' && $line === '正在连接提醒事项，首次开启时请在弹窗中选择「允许」'"
 check "后台记下了" "$P.on === true && $T.sent('request').some((m) => m.method === 'PUT' && m.path === '/v1/phone/inbox' && m.body === JSON.stringify({ on: true }))"
+ab eval "$pace.release('phone')" >/dev/null
 expect "过一会儿：开着，写 iPhone 上存的多久出现在哪" "$line === '已开启，在 iPhone 上保存的内容会在几秒内出现'"
 expect "打开以后出二维码：是图、--qr 那么大的正方形、放大不糊（一格一个像素的图放大用 pixelated；防：码太小、发糊，相机认不出）" "(() => {
   const img = $T.\$('.settings .set-qr-code'), b = img && $T.box(img);
@@ -90,9 +91,10 @@ ab eval "$G.connectReject = { status: 502, error: '无法连接 Telegram，请�
 type_token '123456789:AAEfakefakefakefakefakefakefakefake'
 ab eval "$connect.click()" >/dev/null
 expect "连不上 Telegram：说要开代理，口令还留在框里（防：用户要再贴一遍）" "/中国大陆需使用代理/.test($T.\$('.settings .set-tg-problem')?.textContent ?? '') && $token.value.length > 20"
-# 连着的样子留够 2.5 秒：0.6 秒时机器一慢，来看已经连好、按钮没了（待定第 205 张）
-ab eval "$G.connectReject = null; $G.settle = 2500; $connect.click()" >/dev/null
+# 正在连的样子先停住：机器一慢，来看已经连好、按钮没了（待定第 205 张）
+ab eval "$G.connectReject = null; $pace.hold('telegram'); $connect.click()" >/dev/null
 expect "点「连上」：按钮转圈、框点不了（防：连按几下发好几回）" "$connect.getAttribute('aria-busy') === 'true' && $token.disabled"
+ab eval "$pace.release('telegram')" >/dev/null
 expect "连上了：后台收到的是贴的那串，框清空；前两步打勾，第三步亮着「打开 @机器人」" "$G.token === '123456789:AAEfakefakefakefakefakefakefakefake' && $steps === 'done,done,now' && $bline === '已连接，等待你给 @himind_me_bot 发送第一条消息' && $T.\$('.settings .set-tg-step[data-state=now] button')?.textContent === '打开 @himind_me_bot'"
 check "后台回话里没有口令（口令只进不出）" "!JSON.stringify(window.__fakeShell.sent.filter((m) => m.type === 'response')).includes('AAEfake')"
 ab eval "$T.\$('.settings .set-tg-step[data-state=now] button').click()" >/dev/null

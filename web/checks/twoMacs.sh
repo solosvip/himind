@@ -61,7 +61,7 @@ no_page_errors "两台 Mac：备份页"
 again="Object.assign($B, { chose: null, merged: null,
   destinations: $B.destinations.map((d) => d.id === 't7' ? { ...d, other: { name: 'MacBook Pro', at: $at } } : d) })"
 long_title='独立开发者的第一年：从 0 到 1000 个付费用户，我做对和做错的几件事'
-ab eval "$again; Object.assign($B, { extraWait: 1500, extra: [
+ab eval "$again; $pace.hold('/v1/backup/macs/extra'); Object.assign($B, { extra: [
   { source: 'x', title: '$long_title' }, { source: 'wechat', title: '一文看懂 Mac 上的本地大模型' }, { source: 'xhs', title: '一件大衣的五种搭法' },
   { source: 'x', title: '第四条' }, { source: 'x', title: '第五条' },
 ] })" >/dev/null
@@ -72,6 +72,7 @@ ab eval "($macs_button)('已不用').click()" >/dev/null
 expect "点「已不用」：先读那台的备份，按钮转着、说正在读，还没弹框（防：服务器上的要读一会儿，点了像没反应）" \
   "$macs_desc === '正在读取「MacBook Pro」的备份' && ($macs_button)('已不用').getAttribute('aria-busy') === 'true' && \
   ($macs_button)('还在用').disabled && !($dialog)"
+ab eval "$pace.release('/v1/backup/macs/extra')" >/dev/null
 facts="($dialog)?.querySelector('.facts')"
 items="[...(($dialog)?.querySelectorAll('.facts-item') ?? [])]"
 expect "读完弹框：标题照旧，要点写那台多存了几条，下面一条一行列前三条、右边写来源，没列完的写还有几条，确认就是并入（防：点了以后那几条丢在旧 Mac 上）" \
@@ -100,7 +101,7 @@ check "太长的截掉写「…」，悬停看全名，来源照样看得全（�
       dd.scrollWidth === dd.clientWidth; })()"
 ab eval "[...($dialog).querySelectorAll('button')].find((b) => b.textContent === '取消').click()" >/dev/null
 expect "点取消：什么都不送，这一行还在、照旧标黄" "!($dialog) && $B.chose === null && $macs_desc === '它也在备份到「Samsung T7」，清理已暂停'"
-ab eval "$B.extraWait = 300; ($macs_button)('已不用').click()" >/dev/null
+ab eval "($macs_button)('已不用').click()" >/dev/null
 expect "再点「已不用」" "[...(($dialog)?.querySelectorAll('button') ?? [])].some((b) => b.textContent === '并入这台 Mac')"
 ab eval "[...($dialog).querySelectorAll('button')].find((b) => b.textContent === '并入这台 Mac').click()" >/dev/null
 expect "点「并入这台 Mac」：送了 retired 带并入，这一行没了，说正在并入几条（防：答了却没并）" \
@@ -127,7 +128,7 @@ expect "又有一台在写" "$macs_label === '「MacBook Pro」还在用吗？'"
 ab eval "window.__fakeShell.online = false; ($macs_button)('已不用').click()" >/dev/null
 expect "后台连不上：说操作没完成，不弹框，什么都没送，这一行还在（防：点了没反应）" \
   "$toast.includes('无法连接后台，操作未完成') && !($dialog) && $B.chose === null && $macs_label === '「MacBook Pro」还在用吗？'"
-ab eval "window.__fakeShell.online = true; Object.assign($B, { extra: [], extraWait: 300, destinations: [] })" >/dev/null
+ab eval "window.__fakeShell.online = true; Object.assign($B, { extra: [], destinations: [] })" >/dev/null
 no_page_errors "两台 Mac：并入"
 
 # —— 还原：那里有两台的
@@ -200,7 +201,8 @@ ab set viewport 1440 900 >/dev/null
 
 ab eval "${mac_rows}[1].click()" >/dev/null
 expect "点 Mac mini：勾挪过去" "$checked === 'false|true' && !!${mac_rows}[1].querySelector('.set-mac-check svg')"
-ab eval "window.__beforeReload = true; ($sheet_button)('开始还原').click()" >/dev/null
+# 停在还原的头一步再看送去了什么：接着走的话，还原到一半网页要整页重开，送过什么跟着没了
+ab eval "window.__beforeReload = true; $pace.hold('restoreLibrary'); ($sheet_button)('开始还原').click()" >/dev/null
 expect "开始还原：送去的是挑的那台的资料库，用的是它那一份（防：挑了旧的、还原的是新的）" \
   "$R.sent?.library === 'mini' && $R.snapshot_time === $older"
 # 停下假还原、清掉它记的（不然整页重开后接着还原）
@@ -221,7 +223,7 @@ type_password
 expect "输了密码" "($sheet_button)('查找备份')?.disabled === false"
 ab eval "($sheet_button)('查找备份').click()" >/dev/null
 expect "只有一台的：照旧说是哪一份，没有「Mac」那一行（防：一台也让挑）" "/^已找到：昨天 / .test($form_status) && !($field)('mac') && !!($sheet_button)('开始还原')"
-ab eval "($sheet_button)('开始还原').click()" >/dev/null
+ab eval "$pace.hold('restoreLibrary'); ($sheet_button)('开始还原').click()" >/dev/null
 expect "开始还原：不送挑哪个" "!!window.__fakeShell.backup.restore.sent && !('library' in window.__fakeShell.backup.restore.sent)"
 ab eval "window.__fakeShell.backup.restore.phase = 'idle'; sessionStorage.removeItem('himind.fake.restore')" >/dev/null
 no_page_errors "两台 Mac：还原"

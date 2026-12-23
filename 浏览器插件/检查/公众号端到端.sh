@@ -27,14 +27,13 @@ check "公众号（微信新版排法）：按钮是标题下面那一行的最�
 # 打开的地址带着微信电脑版「在浏览器打开」那样的登录凭据：交给 himind 的不能带
 wechat_open "/s/FakeShortLink01?scene=1&key=SECRET&pass_ticket=SECRET&uin=SECRET"
 wechat_state default
-if [[ -z $real ]]; then  # 假后台记下问的时候带的地址（按钮放好约 0.2 秒后才问，等它最多 5 秒）
+if [[ -z $real ]]; then  # 假后台记下问的时候带的地址（按钮放好约 0.2 秒后才问）
   checked_page="http://127.0.0.1:$wechat_port/s/FakeShortLink01"
-  for _ in {1..50}; do
+  asked_with_page() {
     checked=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[-1])' "$data_dir/checked_pages.json" 2>&1 || true)
-    [[ $checked == "$checked_page" ]] && break
-    sleep 0.1
-  done
-  [[ $checked == "$checked_page" ]] || { print -r -- "✗ 问存过没有时带的这一页的地址不对：$checked"; exit 1; }
+    [[ $checked == "$checked_page" ]]
+  }
+  soon asked_with_page || { print -r -- "✗ 问存过没有时带的这一页的地址不对：$checked"; exit 1; }
   print -r -- "✓ 公众号：问「存过没有」时带上这一页的地址、登录凭据剥掉（防：手机发来的名单划不掉；凭据交给 himind）"
 fi
 placed_note="公众号：保存按钮是标题下面那一行（原创 · 署名 · 公众号名 · 时间）的最后一项，图标离时间的字 10px（和各项之间一样）、和字的中线对齐，"

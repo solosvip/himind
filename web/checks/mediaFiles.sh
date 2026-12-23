@@ -38,7 +38,7 @@ JS
 )" >/dev/null
 D=window.__mf
 expect "外壳画出来了，列表里有几条带图的（检查自己的准备）" "$D.pictured().length >= 2"
-ab eval "window.__m0 = $D.pictured()[0]; window.__m1 = $D.pictured()[1]; $D.M().step = 400; true" >/dev/null
+ab eval "window.__m0 = $D.pictured()[0]; window.__m1 = $D.pictured()[1]; true" >/dev/null
 img_count=$(ab eval "window.__fakeShell.items.find((one) => one.id === window.__m0).media.length")
 
 # —— 一条都没下：「下载全部图片」，跟在「复制路径给 AI」后面、「导出」前面
@@ -49,11 +49,11 @@ expect "右键没下的一条：「复制路径给 AI」下面是「下载全部
 check "打开菜单前问过后台这一条现在怎样（防：照列表那几张猜，和资料库里的对不上）" "$D.asked('/v1/media/state').some((one) => one.ids.length === 1 && one.ids[0] === window.__m0)"
 
 # —— 点了：马上下，先说「正在下载」，下完说「已下载到资料库」
-# 「正在下载」那一下：假外框先停住（held）、看到了再放开，不靠赶上那一下（CI 挤时检查看晚了，待定第 116、127 张那一类）
-ab eval "$D.M().held = true; $D.pick('下载全部图片'); true" >/dev/null
+# 「正在下载」那一下：先停住、看到了再放开，不靠赶上那一下（CI 挤时检查看晚了，待定第 116、127 张那一类）
+ab eval "$pace.hold('mediaFiles'); $D.pick('下载全部图片'); true" >/dev/null
 expect "点「下载全部图片」：叫后台下这一条，右下角「正在下载」（防：点了没动静，不知道下没下）" \
   "$D.asked('/v1/media/download').at(-1)?.ids[0] === window.__m0 && $D.toasts().includes('正在下载')"
-ab eval "$D.M().held = false; true" >/dev/null
+ab eval "$pace.release('mediaFiles')" >/dev/null
 expect "下完：「正在下载」换成「已下载到资料库」（防：一直挂着「正在下载」，不知道下好没有）" "$D.last() === '已下载到资料库' && !$D.toasts().includes('正在下载')"
 ab eval "$D.rightClick(window.__m0); true" >/dev/null
 expect "再右键：没有「下载…」了，换成「删除全部已下载的图片」（防：下好了还让下一遍）" \
@@ -87,7 +87,7 @@ expect "点「重试」：再下一遍没下成的，下好说「已下载到资
 expect "重试只下这一条" "$D.asked('/v1/media/download').at(-1)?.ids.join() === String(window.__m1)"
 
 # —— 排着的：「正在下载」点不了
-ab eval "$D.M().held = true; $D.M().states.delete(window.__m0); $D.M().states.delete(window.__m1); true" >/dev/null
+ab eval "$pace.hold('mediaFiles'); $D.M().states.delete(window.__m0); $D.M().states.delete(window.__m1); true" >/dev/null
 ab eval "$D.rightClick(window.__m0); true" >/dev/null
 ab eval "$D.pick('下载全部图片'); true" >/dev/null
 expect "又点了下载（检查自己的准备）" "$D.toasts().includes('正在下载')"

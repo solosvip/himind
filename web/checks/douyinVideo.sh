@@ -52,13 +52,13 @@ expect "详情说了这个视频叫什么、没下：播放器认得是哪个文
 ab eval "$V.more().click()" >/dev/null
 expect "「⋯」里有「下载视频」「导出视频」，没有「删除已下载的视频」（防：推文、公众号、小红书的视频能下能导，抖音的不能）" \
   "$V.names().includes('下载视频') && $V.names().includes('导出视频') && !$V.names().includes('删除已下载的视频')"
-ab eval "window.__fakeShell.mediaFiles.held = true; $V.item('下载视频').click()" >/dev/null
+ab eval "$pace.hold('mediaFiles'); $V.item('下载视频').click()" >/dev/null
 expect "点「下载视频」：叫后台下这一条里的这个文件，马上写在下" \
   "$V.asked('/v1/media/download') === JSON.stringify({ path: '/v1/media/download', ids: [window.__dvId], file: '2.mp4' }) && $V.state() === 'pending'"
 ab eval "$V.more().click()" >/dev/null
 expect "在下：「⋯」里写「正在下载」、点不了（防：点两回排两回）" "$V.item('正在下载')?.disabled === true && !$V.names().includes('下载视频')"
 ab press Escape >/dev/null
-ab eval "window.__fakeShell.mediaFiles.held = false" >/dev/null
+ab eval "$pace.release('mediaFiles')" >/dev/null
 expect "下好了：后台说这一条变了，详情跟着改成存好了（防：一直写正在下载）" "$V.state() === 'done'"
 ab eval "$V.right()" >/dev/null
 expect "下好的在视频上右键：菜单最前面是带图标的「导出视频」「删除已下载的视频」" \
@@ -116,14 +116,15 @@ expect "先点开另一条（检查自己的准备）" "$V.d('.video-detail') &&
 ab eval "$V.card(window.__dvId).click(); true" >/dev/null
 expect "设好了再打开：文字稿下面一颗「转写」，差什么、「打开设置」都不见了" "$T.phase() === 'none' && $T.label() === '转写' && !$T.dot() && $T.note() === '' && !$T.button('打开设置')"
 
-ab eval "Object.assign($plan, { wait: 1500, held: true }); $T.cap().click(); true" >/dev/null
+ab eval "$pace.hold('transcribe'); $T.cap().click(); true" >/dev/null
 expect "点「转写」：叫后台转这一条的 2.mp4，变灰点「正在排队」（防：点了没反应，又点好几下）" \
   "JSON.stringify($plan.asked.at(-1)) === JSON.stringify({ id: window.__dvId, file: '2.mp4' }) \
    && $T.phase() === 'queued' && $T.dot() === 'waiting' && $T.label() === '正在排队'"
+ab eval "$pace.step('transcribe')" >/dev/null
 expect "在转：呼吸的点、转到几成（防：转得慢时以为卡住了）" "$T.phase() === 'running' && $T.dot() === 'running' && $T.label() === '正在转写 50%'"
 ab eval "window.__dtAsked = $plan.asked.length; $T.cap().click(); true" >/dev/null
 check "在转时点它不算（防：点两次排两回）" "$plan.asked.length === window.__dtAsked && $T.cap().getAttribute('aria-disabled') === 'true'"
-ab eval "$plan.held = false; true" >/dev/null
+ab eval "$pace.release('transcribe')" >/dev/null
 expect "转好了：「文字稿」下面整份五句，没整理过的不出「校对稿｜时间线」，没有「收起」，底下小字写谁转的（防：转好了还要点开；只露一截）" \
   "$T.phase() === 'done' && $T.lines().length === 5 && $T.lines()[0] === '大家好，今天聊聊怎么做笔记。' && !$T.sec().querySelector('.segmented') \
    && !$T.button('收起') && $T.sec().querySelector('.vt-models')?.textContent === '转写：whisper-1'"

@@ -127,13 +127,13 @@ expect "详情说了这个视频叫什么、没下：播放器认得是哪个文
 ab eval "$V.more().click()" >/dev/null
 expect "「⋯」里有「下载视频」「导出视频」，没有「删除已下载的视频」（防：推文、公众号的视频能下能导，小红书的不能）" \
   "$V.names().includes('下载视频') && $V.names().includes('导出视频') && !$V.names().includes('删除已下载的视频')"
-ab eval "window.__fakeShell.mediaFiles.held = true; $V.item('下载视频').click()" >/dev/null
+ab eval "$pace.hold('mediaFiles'); $V.item('下载视频').click()" >/dev/null
 expect "点「下载视频」：叫后台下这一条里的这个文件，马上写在下" \
   "$V.asked('/v1/media/download') === JSON.stringify({ path: '/v1/media/download', ids: [window.__xvId], file: '2.mp4' }) && $V.state() === 'pending'"
 ab eval "$V.more().click()" >/dev/null
 expect "在下：「⋯」里写「正在下载」、点不了（防：点两回排两回）" "$V.item('正在下载')?.disabled === true && !$V.names().includes('下载视频')"
 ab press Escape >/dev/null
-ab eval "window.__fakeShell.mediaFiles.held = false" >/dev/null
+ab eval "$pace.release('mediaFiles')" >/dev/null
 expect "下好了：后台说这一条变了，播放器跟着改成存好了（防：一直写正在下载）" "$V.state() === 'done'"
 ab eval "$V.right()" >/dev/null
 expect "下好的在视频上右键：菜单最前面是带图标的「导出视频」「删除已下载的视频」" \
@@ -185,7 +185,7 @@ ab eval "Object.assign(window.__fakeShell.settings.transcribe, { engine: 'online
 expect "先点开另一篇（检查自己的准备）" "!!$V.d('.note-detail') && !$V.d('.note-trans')"
 ab eval "$V.card(window.__xvId).click(); true" >/dev/null
 expect "设好了再打开：文字稿下面一颗「转写」" "$X.phase() === 'none' && $X.cap()?.textContent === '转写'"
-ab eval "Object.assign($plan, { wait: 300, held: false }); $X.cap().click(); true" >/dev/null
+ab eval "$X.cap().click(); true" >/dev/null
 expect "点「转写」：叫后台转这一篇的 2.mp4，转好了整份五句、没有「收起」（防：点了转的是别的视频；转好了还要点开）" \
   "JSON.stringify($plan.asked.at(-1)) === JSON.stringify({ id: window.__xvId, file: '2.mp4' }) \
    && $X.phase() === 'done' && $X.lines().length === 5 && !$X.button('收起')"

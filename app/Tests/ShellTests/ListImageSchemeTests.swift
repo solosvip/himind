@@ -12,8 +12,7 @@ import WebKit
         let web = WKWebView(frame: .zero)
         let request = SchemeTask()
         scheme.webView(web, start: request)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while ListImageProtocol.peak(port: 18097) == 0, ContinuousClock.now < deadline { await Task.yield() }
+        for _ in Patience() { guard ListImageProtocol.peak(port: 18097) == 0 else { break }; await Task.yield() }
         #expect(ListImageProtocol.peak(port: 18097) == 1)
         scheme.webView(web, stop: request)
         try await Task.sleep(for: .milliseconds(150))

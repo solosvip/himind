@@ -25,8 +25,6 @@ ab eval "window.__gpt = (() => {
   return { row, look, desc, buttons, button, feature, picks, fdesc, menu, heads, items, opened, used, sheetTitle };
 })()" >/dev/null
 G=window.__gpt
-# 点了登录以后 0.3 秒当成在浏览器里登好了
-ab eval "window.__fakeShell.ai.chatgpt.signInWait = 300" >/dev/null
 enter_settings '模型'
 expect "打开设置「模型」：ChatGPT 是「本机 AI 工具」一组的第一行（防：单出一组，或者混进接口模型里）" \
   "$G.row()?.closest('[data-group]')?.dataset.group === '本机 AI 工具' && $G.row() === $T.\$('.settings [data-group=\"本机 AI 工具\"] .set-row')"
@@ -112,7 +110,7 @@ expect "登回来翻译照旧用 GPT-5.5 mini（防：退出一回，选过的�
 ab eval "$signed_out" >/dev/null
 ab eval "$T.tab('模型').click()" >/dev/null
 expect "又没登录了" "$G.look() === 'out'"
-ab eval "window.__fakeShell.ai.chatgpt.signInWait = null; $G.button('使用 ChatGPT 登录').click()" >/dev/null
+ab eval "$pace.hold('chatgpt'); $G.button('使用 ChatGPT 登录').click()" >/dev/null
 expect "一直等着：右边是「重新打开登录页」「取消」" "$G.look() === 'waiting' && JSON.stringify($G.buttons()) === JSON.stringify(['重新打开登录页', '取消'])"
 ab eval "$G.button('重新打开登录页').click()" >/dev/null
 expect "重新打开登录页：再开同一个页（防：重新开始一回，浏览器里先开的那页作废）" \

@@ -7,7 +7,8 @@ expect "只开着本地语音识别：本地处理没有活可排，说语义搜
   "$T.title() === 'AI 功能' && !!$T.\$('.settings [data-row=\"没有活\"]') && \
   $T.\$('.settings [data-row=\"没有活\"] .set-desc').textContent === '语义搜索未开启，开启后在此显示处理进度' && !$T.\$('[data-act=run]')"
 ab eval "Object.assign($L.models.asr, { state: 'none', progress: 0, on: false })" >/dev/null
-ab eval "Object.assign($L.models.semantic, { state: 'ready', progress: 100, on: true, error: null }); \
+# 假队列一直停着：这里看的都是「还没处理完」时的样子，它往前走的话，没等看就全处理完了
+ab eval "$pace.hold('localQueue'); Object.assign($L.models.semantic, { state: 'ready', progress: 100, on: true, error: null }); \
   Object.assign($L.queue, { done: 18240, total: 52000, running: false, perItem: 3.6 }); $T.tab('资料库').click(); $T.tab('AI 功能').click()" >/dev/null
 expect "语义搜索开着：大数字写处理了几条，下面写百分比、还剩几条、约几小时（照后台量的一条 3.6 秒：33,760 条约 34 小时；防：总照 1.4 秒估，说 13 小时其实要一天半）" \
   "$T.title() === 'AI 功能' && $T.\$('.q-num')?.textContent === '18,240 / 52,000 条' \

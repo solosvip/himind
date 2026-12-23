@@ -33,19 +33,32 @@
 set -u
 root=${0:A:h:h}
 cd "$root"
+# 编译和检查留在临时文件夹里的旧东西，在旁边扫一遍，不等它
+nice -n 20 python3 工具/扫旧临时.py >/dev/null 2>&1 &!
 
-# 工具/ 里所有「…的测试.py」：通过时安静，没过时再跑一遍把结果打出来
+# 工具/ 里所有「…的测试.py」，写了名字的只跑那几个：通过时安静，没过的把结果打出来、记一笔
 tool_tests() {
-  local t failed=0 names=() out
-  for t in 工具/*的测试.py; do
+  local t failed=0 names=() out all=(工具/*的测试.py)
+  for t in ${@:-$all}; do
     names+=${t:t:r}
     # 没过就印这一回的输出，不再跑第二回：原来静悄悄重跑一回给人看，偶发的第二回过了，印出来的是过了的那回，
     # 看不出第一回为什么没过（待定第 85 张，2026-12-02 #280）
     # 先清掉 GIT_ 开头的环境变量再跑：git 提交时跑提交前检查，会带上「仓库在哪、暂存区在哪」（GIT_DIR、GIT_INDEX_FILE），
     # 小测试在临时目录里造仓库时被它带偏，git 命令落到真仓库上（2026-12-03 改了主仓库的配置、挪了分支，见 v0.4.322）
-    out=$(unset -m 'GIT_*'; python3 $t 2>&1) || { print -r -- "✗ ${t:t} 没过："; print -r -- $out; failed=1; }
+    out=$(unset -m 'GIT_*'; python3 $t 2>&1) || { print -r -- "✗ ${t:t} 没过："; print -r -- $out; rule_failed $t; failed=1; }
   done
   (( failed == 0 )) && print -r -- "检查脚本的小测试通过：${(j:、:)names}"
+  return failed
+}
+
+# 「规则」：三样都跑完再说哪样没过；没过的记进 $work/规则没过，单独再跑一回时只跑记着的（retry_part）。
+# 原来前面一样没过，后面的就不跑了，重跑又从头来：一条掐时间的小测试没过，要陪着跑两遍全部小测试
+rule_failed() { [[ -z ${work-} ]] || print -r -- $1 >>$work/规则没过; }
+rules() {
+  local failed=0 tests=(${@:#(提交前检查|护栏)})
+  if (( $# == 0 || ${@[(Ie)提交前检查]} )); then python3 工具/提交前检查.py --all || { rule_failed 提交前检查; failed=1; }; fi
+  if (( $# == 0 || $#tests )); then tool_tests $tests || failed=1; fi
+  if (( $# == 0 || ${@[(Ie)护栏]} )); then python3 -B scripts/check.py --base origin/main || { rule_failed 护栏; failed=1; }; fi
   return failed
 }
 
@@ -152,8 +165,8 @@ if [[ ${1-} == 快 ]]; then
 fi
 
 typeset -A command=(
-  规则   "python3 工具/提交前检查.py --all && tool_tests && python3 -B scripts/check.py --base origin/main"
-  插件   "zsh 浏览器插件/检查/跑检查.sh"
+  规则   "rules"
+  插件   "HIMIND_PLUGIN_PASSED=\$work/插件过了 zsh 浏览器插件/检查/跑检查.sh"
   网页   "(cd web && { [[ node_modules/.package-lock.json -nt package-lock.json ]] || npm ci --no-audit --no-fund; } && npm run -s check)"
   网页规模 "web_scale"
   应用   "application_tests"
@@ -161,7 +174,7 @@ typeset -A command=(
   链接补全 "(cd app && swift test --explicit-target-dependency-import-check error --filter XLink)"
   后台规模 "backend_scale"
   百万条 "million"
-  插件连真后台 "zsh 浏览器插件/检查/跑检查.sh 真后台"
+  插件连真后台 "HIMIND_PLUGIN_PASSED=\$work/插件连真后台过了 zsh 浏览器插件/检查/跑检查.sh 真后台"
   全链路 "zsh 工具/全链路检查/跑检查.sh"
   新原型 "zsh 新原型/检查/跑检查.sh"
   原型   "zsh 原型/检查/跑检查.sh"
@@ -237,9 +250,8 @@ work=$(mktemp -d /tmp/himind-run-check.XXXXXX)
 if (( ${parts[(Ie)网页]} )) && [[ -z ${HIMIND_WEB_LANES-} ]]; then export HIMIND_WEB_MORE=$work/别的路跑完了; fi
 # 检查被取消（CI 取消时发 SIGINT、SIGTERM，本机按 Ctrl-C；第1段施工第 48 张）：停掉正在跑的几路连同它们起的进程，后面的不跑了。
 # 各路都放到后台再 wait：zsh 等前台命令时收到信号要等命令跑完才处理，wait 却能马上被打断
-kill_tree() { local p; for p in $(pgrep -P $1); do kill_tree $p; done; kill -TERM $1 2>/dev/null }
+source 工具/停干净.sh
 cancelled=0
-trap 'cancelled=1; : >$work/取消了; for c in $(pgrep -P $$); do kill_tree $c; done' INT TERM
 # 记下这一回过了哪几部分（工具/一起查.py）：全过了连接在里面的分支一起记，没全过的只记这一版自己，重跑时只跑剩下的
 remember_passed() {
   (( $#remember )) || return 0
@@ -248,11 +260,19 @@ remember_passed() {
   (( $#passed )) || return 0
   python3 工具/一起查.py 记下 "${(j: :)remember}" $passed
 }
+# 被停掉时先记下过了的，再停：检查机从头一个信号到强行杀掉一共等 10 秒，停干净就要五六秒
+on_cancel() {
+  (( cancelled )) && return
+  cancelled=1
+  : >$work/取消了
+  remember_passed
+  stop_trees $(pgrep -P $$)
+}
+trap on_cancel INT TERM
 # 被取消时把还没跑完的几路已经写下的记录印出来：CI 到点（检查.yml 的 timeout-minutes）被停掉时，看得出卡在哪
 cancel_exit() {
   local line
   for line in ${(k)line_pid}; do print -r -- "━ 「$line」这一路没跑完，已经印出来的："; cat $work/$line.log; done
-  remember_passed
   print -r -- "━━ 检查被取消：停在「$1」，后面的不跑了"; rm -rf $work; exit 130
 }
 
@@ -290,28 +310,37 @@ run_line() {
 }
 
 # —— 第一回没过的，单独再跑一回（2026-12-02 用户定）：几路同时跑、4 个核全满时，掐时间的检查偶发没过（大约每三四次碰上一回），
-# 一碰上就整次重跑，要再等 9 分多钟。这里只重跑没过的那一段：应用只重跑没过的那几条测试（照 应用-swift-testing.xml），别的部分整段重跑；
+# 一碰上就整次重跑，要再等 9 分多钟。这里只重跑没过的：应用只重跑没过的那几条测试（照 应用-swift-testing.xml），规则只重跑没过的那几个脚本，插件从没过的那一段接着跑，别的部分整段重跑；
 # 网页在它自己里面重跑没过的那几串（web/checks/browserCheck.sh），这里不再整段重跑；Swift 没编成的不是偶发，不重跑。
 # 同时跑的几路都跑完、机器空下来再重跑，量速度的那几样没过就紧接着重跑（还是空着的）。再跑一回过了算过，
 # 但最后大声标出来（⚠；CI 里还在 PR 的检查页挂一条提醒，并留下这回的现场），照规矩记一张待定；两回都没过才算没过
+# 重跑的是哪几条、哪几个脚本、从哪一段起，记进 $work/重跑了（HIMIND_RERAN），写进那条提醒：数偶发时不用下日志就知道是谁
 flaky=()
 retry_part() {
-  local part=$1 filter
+  local part=$1 filter only
+  export HIMIND_RERAN=$work/重跑了
   # 用编好的 Swift 的几部分：拿编好的程序在哪（同时跑时是各路自己拿的，这里在外面，再拿一回）
   (( ${swift_parts[(Ie)$part]} )) && { wait_built || return 1; }
   if [[ $part == (应用|外框) ]]; then
     filter=$(failed_tests_filter $work/$part-swift-testing.xml)
     if [[ -n $filter ]]; then
+      print -r -- ${filter//\\/} >$HIMIND_RERAN
       print -r -- "只重跑没过的：${filter//\\/}"
       (cd app && "${swift_checks[@]}" --filter "$filter")
       return
     fi
+  elif [[ $part == 规则 && -s $work/规则没过 ]]; then
+    only=(${(f)"$(<$work/规则没过)"})
+    print -r -- ${(j:、:)only:t:r} >$HIMIND_RERAN
+    print -r -- "只重跑没过的：${(j:、:)only:t:r}"
+    rules $only
+    return
   fi
   eval "${command[$part]}"
 }
 # 这一部分记在 没过 里，就单独再跑一回：过了从 没过 里拿掉、记进 flaky
 run_again_if_failed() {
-  local part=$1 start code
+  local part=$1 start code which
   grep -qxF -- $part $work/没过 2>/dev/null || return 0
   [[ $part == (网页|编Swift) ]] && return 0
   [[ -e $work/没编成 ]] && (( ${swift_parts[(Ie)$part]} )) && return 0
@@ -319,12 +348,14 @@ run_again_if_failed() {
   mv $work/没过.留下 $work/没过
   print -r -- "━━ $part 第一回没过，单独再跑一回"
   start=$SECONDS
+  rm -f $work/重跑了
   retry_part $part &
   wait $! && code=0 || code=$?
   (( cancelled )) && cancel_exit "重跑 $part"
   print -r -- "⏱ $part 再跑一回用了 $((SECONDS - start)) 秒"
   if (( code == 0 )); then
-    flaky+="$part 第一回没过，单独再跑一回过了"
+    which=$(cat $work/重跑了 2>/dev/null)
+    flaky+="$part${which:+（$which）}第一回没过，单独再跑一回过了"
     print -r -- $part >>$work/过了
   else
     print -r -- $part >>$work/没过

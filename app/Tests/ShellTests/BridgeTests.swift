@@ -137,7 +137,7 @@ import Testing
         bridge.reset()  // 回话还没回来，网页就重新加载了
         bridge.receive(.ready)
         bridge.receive(.request(id: 1, method: "GET", path: "/v1/items?limit=1", body: nil))
-        for _ in 0..<100 where !inbox.types.contains("response") { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in Patience() { guard !inbox.types.contains("response") else { break }; try await Task.sleep(for: .milliseconds(20)) }
         try await Task.sleep(for: .milliseconds(100))
         // 防：新网页的编号又从 1 排起，旧请求的回话被当成新请求的
         #expect(inbox.types.filter { $0 == "response" }.count == 1)
@@ -386,7 +386,8 @@ import Testing
     }
 
     private func waitFor(_ done: () -> Bool) async throws {
-        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard !done() else { break }; try await Task.sleep(for: .milliseconds(10)) }
+        try #require(done(), "\(Patience.ranOut)")
     }
 }
 

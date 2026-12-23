@@ -33,7 +33,8 @@ check "方向二（待定第 35 张）：一句话说能做什么、四格要点
 ab eval "$T.\$('.sheet summary').click()" >/dev/null
 expect "点「详细信息」：展开，列出要下的几样各多大" "$T.\$('.sheet details').open && $T.\$('.sheet .disclosure-body .facts').checkVisibility()"
 check "窗口里要下的几样加起来对得上「需下载 5.4 GB」（防：说一共 5.6 GB、上面写 5.4 GB）" "!!$sheet_button('下载并开启') && $T.\$('.sheet .about-stat dd').textContent === '5.4 GB' && $T.\$('.sheet').textContent.includes('0.1 GB') && $T.\$('.sheet').textContent.includes('1.0 GB') && $T.\$('.sheet').textContent.includes('4.3 GB')"
-ab eval "$sheet_button('下载并开启').click()" >/dev/null
+# 下载自己一步步往下走：停住，看过了再放它走（假后台的 pace.ts），不赶在它下完以前看
+ab eval "$pace.hold('localModel'); $sheet_button('下载并开启').click(); $pace.step('localModel')" >/dev/null
 expect "点了才开始下：后台收到下载，左边是进度圈、右边「暂停」，说明写正在下哪一样" "$asked('download') === 1 && $M?.dataset.state === 'downloading' && $ends === '暂停' && !!$M.querySelector('.status-mark[data-state=progress][role=progressbar]') && $desc.startsWith('正在下载')"
 expect "在下时说明写这一步自己下了多少、约多大、每秒多少、剩余多久（待定第 25 张；防：装 Python 那步网慢时一直写「1%」，看着像卡死）" "/^正在下载 .+ · [\\d.]+ (KB|MB|GB) \\/ 约 [\\d.]+ (MB|GB) · 20 MB\\/秒 · 剩余(约 \\d+ 分钟|不到 1 分钟)$/.test($desc)"
 ab eval "$L.speed = null; true" >/dev/null
@@ -41,10 +42,11 @@ expect "还量不出速度时只写下了多少（不写「每秒 0」吓人）"
 ab eval "$L.speed = 20000000; true" >/dev/null
 ab eval "$press('暂停')" >/dev/null
 expect "暂停：说明写停在多少，按钮「继续」" "$M?.dataset.state === 'paused' && $desc.startsWith('下载已暂停') && $ends === '继续'"
-ab eval "$L.failAt = $L.models.semantic.progress + 8; $press('继续')" >/dev/null
+ab eval "$L.failAt = $L.models.semantic.progress + 8; $press('继续'); $pace.release('localModel')" >/dev/null
 expect "接着下到半路没下成：写停在哪、为什么，按钮「重试」（防：没下成还像在下、看不出为什么）" "$M?.dataset.state === 'failed' && /^下载失败 · \\d+%：未能安装 Python（已尝试全部 2 个下载源）：无法连接网络$/.test($desc) && $ends === '重试'"
-ab eval "$press('重试')" >/dev/null
+ab eval "$pace.hold('localModel'); $press('重试')" >/dev/null
 expect "点「重试」：从停下的地方接着下" "$asked('resume') === 2 && $M?.dataset.state === 'downloading' && $ends === '暂停'"
+ab eval "$pace.release('localModel')" >/dev/null
 expect "下完了：右边是开关、开着，写模型在内存里（防：下好了还要再找地方打开）" "$M?.dataset.state === 'ready' && $toggle?.getAttribute('aria-checked') === 'true' && $desc.includes('正在占用内存')"
 
 ab eval "$toggle.click()" >/dev/null
@@ -61,10 +63,11 @@ expect "选「删掉」：删了模型，右下角说腾出多少，又回到「
 
 ab eval "$M.querySelector('.set-end button').click()" >/dev/null
 expect "再下一回" "!!$sheet_button('下载并开启')"
-ab eval "$sheet_button('下载并开启').click()" >/dev/null
-expect "在下" "$M?.dataset.state === 'downloading'"
+ab eval "$pace.hold('localModel'); $sheet_button('下载并开启').click(); $pace.step('localModel')" >/dev/null
+expect "在下" "$M?.dataset.state === 'downloading' && $L.models.semantic.progress > 0"
 ab eval "$press('暂停')" >/dev/null
 expect "停在半路" "$M?.dataset.state === 'paused'"
+ab eval "$pace.release('localModel')" >/dev/null
 check "停在半路：说明后面有「了解更多」（防：下到一半不想要了，没处删）" "$desc.startsWith('下载已暂停') && !!$M.querySelector('.set-more')"
 ab eval "window.__half = $L.models.semantic.bytes; $M.querySelector('.set-more').click()" >/dev/null
 expect "「了解更多」里能删掉下到一半的，没有「下载」" "!!$sheet_button('删除未下载完的部分') && !$sheet_button('下载并开启')"

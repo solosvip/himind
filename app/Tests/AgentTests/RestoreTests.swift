@@ -52,14 +52,14 @@ import Testing
         ["kind": .string("folder"), "path": .string(path.path), RestoreAPI.backupPassword: .string(password)]
     }
 
-    /// 等到还原的样子合 done 的意（最多 60 秒）
+    /// 等到还原的样子合 done 的意；等不到就把最后看到的交回去
     static func wait(_ agent: TestAgent, until done: (RestoreAPI.Restore) -> Bool) async throws -> RestoreAPI.Restore {
-        let deadline = ContinuousClock.now + .seconds(60)
-        while true {
+        for _ in Patience() {
             let state = try await state(agent)
-            if done(state) || ContinuousClock.now > deadline { return state }
+            if done(state) { return state }
             try await Task.sleep(for: .milliseconds(100))
         }
+        return try await state(agent)
     }
 
     /// 资料库里每条收藏的编号和文件夹，从新到旧

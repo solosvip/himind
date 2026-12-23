@@ -1,11 +1,11 @@
 // 假外框照后台的样子另下一档视频（app/Sources/Agent/Library/Library+Video.swift，媒体下载第 03 张）：
 // 只有检查经 setDetail 编的详情里写了 video 的能下。收到就把那个视频改成「在下」这一档、回它现在的样子，再说这一条变了；
-// video.wait 毫秒以后下好（地址换成本机的 himind://files/item/…，换掉原来那份），再说一遍；video.held 是 true 时一直在下，改回 false 才下好。
+// 过一会儿下好（地址换成本机的 himind://files/item/…，换掉原来那份），再说一遍（要停在「在下」：pace.ts 的 videoDownload）。
 // video.failure 写了就是没下成、写它当原因。
 // 挑的就是已经存好的那档：不再下，照原样回（和后台一样）。
 // 点「转写」（视频转文字第 01 张，app/Sources/Agent/Transcribe/Transcriber.swift）也在这里：服务没设好回 428；
-// 排着 → transcribe.wait 毫秒以后在转、转到一半 → 再过 transcribe.wait 转好（分段是 transcribe.segments），每一步都说这一条变了；
-// transcribe.held 是 true 时停在「在转」，transcribe.failure 写了就是没转成。
+// 排着 → 在转、转到一半 → 转好（分段是 transcribe.segments），每一步都说这一条变了；
+// 要停在哪一步：pace.ts 的 transcribe（接着整理的也是它）。transcribe.failure 写了就是没转成。
 // transcribe.waitingFor 写了是假装内存不够两个本地模型一起跑（本地模型统一管理第 03 张）：和真后台一样，在转（等着装进内存）时写着在等谁，点「转写」、多选转文字的回话里也带；排着（前面还有视频）的不带。
 // 几条一起转（第 04 张，列表多选「更多 → 转写」）：编的详情里还没转好的视频都照上面一样排上，转好的跳过，回排上几个、跳过几个；
 // 没编详情的那几条当没有视频。
@@ -16,7 +16,7 @@
 // 整理（第 05 张）：设置里开着「自动校对」的，转好以后接着排着整理 → 在整理 → 整理好（transcribe.tidied）或没整理成；
 // 没给「校对」分模型时没整理成、写「先在设置「AI 功能」里…」。详情里点「校对」「重试」：没分模型回 428，还没转好 409。
 // 翻译文字稿（待定第 29 张，translate）：和后台一样问完模型才回话（fakeShell 和推文翻译一起等）——没给「外文翻译」分模型回 428，
-// 隔 transcribe.wait 毫秒回翻好的样子：时间线、整理稿每段前面加「译文：」，记下谁翻的；transcribe.translateFailure 写了回 502 说它。
+// 过一会儿回翻好的样子：时间线、整理稿每段前面加「译文：」，记下谁翻的；transcribe.translateFailure 写了回 502 说它。
 // 要出「翻译」的文字稿由检查编详情时写 foreign: true（和后台一样，中文的不写）。
 import { VIDEO_PATH } from '../detailProtocol';
 import {
@@ -29,22 +29,17 @@ import {
 import { NO_MODEL_STATUS } from '../translateProtocol';
 import { YOUTUBE_TOOLS_DOWNLOADING, YOUTUBE_TOOLS_NEED_STATUS } from '../youtubeToolsProtocol';
 import type { FakeReply } from './fakePages';
+import { later } from './pace';
 import { FAKE_YOUTUBE_TOOLS_NEED, fakeYouTubeTools, type FakeYouTubeToolsControls } from './fakeYouTubeTools';
 
 export interface FakeVideoControls {
-  /** 下一档要多久（毫秒） */
-  wait: number;
-  /** 压着不下完（检查要看「在下」时），改回 false 接着下完 */
-  held: boolean;
   /** 写了就当下不成，详情里那个视频写这句原因 */
   failure: string | null;
   /** 叫过另下哪几档（按先后） */
   asked: { id: number; file: string; lines: number }[];
-  /** 转文字：每一步隔多久（毫秒）、停在在转、没转成的原因、转出的分段、叫过转哪几个；
+  /** 转文字：没转成的原因、转出的分段、叫过转哪几个；
    * 整理（第 05 张）：整理好的文字、没整理成的原因、叫过整理哪几个 */
   transcribe: {
-    wait: number;
-    held: boolean;
     failure: string | null;
     segments: TranscriptSegment[];
     asked: { id: number; file: string }[];
@@ -151,11 +146,12 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
   const tools = fakeYouTubeTools(online);
   const controls: FakeVideoControls = {
     youtubeTools: tools.controls,
-    wait: 400,
-    held: false,
     failure: null,
     asked: [],
-    transcribe: { wait: 400, held: false, failure: null, segments: SEGMENTS, asked: [], many: [], tidied: TIDIED, tidyFailure: null, tidyAsked: [], translateFailure: null, translateAsked: [], waitingFor: null },
+    transcribe: {
+      failure: null, segments: SEGMENTS, asked: [], many: [], tidied: TIDIED, tidyFailure: null, tidyAsked: [],
+      translateFailure: null, translateAsked: [], waitingFor: null,
+    },
   };
 
   function transcribe(body: string | undefined): FakeReply {
@@ -195,13 +191,12 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     return { status: 200, body: { queued, skipped, ...(waitingFor && queued > 0 && { waiting_for: waitingFor }) } };
   }
 
-  /** 隔 transcribe.wait 做下一步、说这一条变了；held 时停在在转、在整理 */
-  function step(id: number, video: WireVideo, next: () => void) {
-    setTimeout(function again() {
-      if (controls.transcribe.held && (video.transcript?.state === 'running' || video.transcript?.tidying?.state === 'running')) return void setTimeout(again, 50);
+  /** 做下一步、说这一条变了 */
+  function step(id: number, next: () => void) {
+    later('transcribe', () => {
       next();
       changed([id]);
-    }, controls.transcribe.wait);
+    });
   }
 
   /** 排上一个视频：排着 → 在转一半 → 转好或没转成（开着整理的接着整理），每一步说这一条变了；已经排着、在转的照旧。回它现在的样子 */
@@ -213,9 +208,9 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     const waiting = plan.waitingFor ? { waiting_for: plan.waitingFor } : {};
     video.transcript = { state: fetched ? 'running' : 'queued', progress: 0, segments: before };
     setTimeout(() => changed([id]), 0);
-    step(id, video, () => {
+    step(id, () => {
       video.transcript = { state: 'running', progress: plan.waitingFor ? 0 : 0.5, segments: before, ...waiting };
-      step(id, video, () => {
+      step(id, () => {
         if (plan.failure) video.transcript = { state: 'failed', progress: 0, error: plan.failure, segments: before };
         else {
           const by = speech();
@@ -257,9 +252,9 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
       video.transcript = { ...rest, ...(tidying && { tidying }), ...(tidied !== undefined && { tidied }) };
     };
     set({ state: 'queued' }, done.tidied);
-    step(id, video, () => {
+    step(id, () => {
       set({ state: 'running' }, done.tidied);
-      step(id, video, () => {
+      step(id, () => {
         const failure = !tidyModel() ? FAKE_NO_TIDY_MODEL : controls.transcribe.tidyFailure;
         if (failure) set({ state: 'failed', error: failure }, done.tidied);
         else {
@@ -297,7 +292,7 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     controls.transcribe.translateAsked.push({ id, file });
     const tr = (text: string) => (text.trim() ? `译文：${text}` : '');
     return new Promise((resolve) =>
-      setTimeout(() => {
+      later('translateTranscript', () => {
         const failure = controls.transcribe.translateFailure;
         if (failure) return resolve({ status: 502, body: { error: failure } });
         const tidied = done.tidied?.split(/\n\s*\n/).map(tr).join('\n\n');
@@ -306,7 +301,7 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
         const { translating: _cleared, ...rest } = done;
         video.transcript = { ...rest, translation, models: { ...done.models, translated: name } };
         resolve({ status: 200, body: { ...video.transcript }, changed: [id] });
-      }, controls.transcribe.wait),
+      }),
     );
   }
 
@@ -332,13 +327,11 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     delete video.error;
     // 和后台一样：先回话，再说这一条变了
     setTimeout(() => changed([id]), 0);
-    const finish = () => {
-      if (controls.held) return void setTimeout(finish, 50);
+    later('videoDownload', () => {
       if (controls.failure) Object.assign(video, { state: 'failed', error: controls.failure });
       else Object.assign(video, { state: 'done', src: `himind://files/item/${id}/${file}?v=${lines}p` });
       changed([id]);
-    };
-    setTimeout(finish, controls.wait);
+    });
     return { status: 200, body: { ...video } };
   }
 

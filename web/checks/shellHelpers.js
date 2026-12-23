@@ -48,6 +48,28 @@ window.__shell = (() => {
   const realTimeout = window.setTimeout;
   const holdToasts = () => { window.setTimeout = (run, ms, ...rest) => realTimeout.call(window, run, ms === 4000 ? 60000 : ms, ...rest); return true; };
   const letToastsGo = () => { window.setTimeout = realTimeout; return true; };
+  // 要看「收到一半」的样子：holdMotion 以后起的动画（.animate()）一律停在四成处等着，看完 letMotionGo 放它们走完、以后的照常。
+  // 不靠把动画放慢几倍：电脑一忙检查晚来几秒，慢放的也早收完了（v0.4.675 拖慢着跑抓到的）
+  let heldMotion = null;
+  const holdMotion = () => {
+    const animate = Element.prototype.animate;
+    heldMotion = { animate, runs: [] };
+    Element.prototype.animate = function (...how) {
+      const run = animate.apply(this, how);
+      run.pause();
+      run.currentTime = run.effect.getComputedTiming().activeDuration * 0.4;
+      heldMotion?.runs.push(run);
+      return run;
+    };
+    return true;
+  };
+  const letMotionGo = () => {
+    Element.prototype.animate = heldMotion.animate;
+    // 撤掉的（idle）不再放：放了就又收一遍
+    for (const run of heldMotion.runs) if (run.playState === 'paused') run.play();
+    heldMotion = null;
+    return true;
+  };
   // 页面上还有没放完的动画、过渡（一直循环的不算）。
   // 提示条进出不算：它停 4 秒自己淡出，不碰列表和详情的位置；算上它，「开好了、不在动」会在它淡出那一刻偶发不成立
   // （2026-11-20 PR #109 的 CI：废纸篓「打开整张列表的最后一条」，前面 ⌘Z 的提示条正好收起；见 .scratch/检查/issues/08）
@@ -119,17 +141,29 @@ window.__shell = (() => {
     const r = el.getBoundingClientRect();
     return `${Math.round(r.left + r.width / 2 + dx)} ${Math.round(r.top + r.height / 2)}`;
   };
-  // 接下来 ms 毫秒里每一帧记一笔（看跨过分界的那一下是不是一路滑过去）：data-cover、几栏的样子、详情左边缘在哪、列表多宽、离开始记过了几毫秒
-  const record = (ms = 1000) => {
+  // ms 毫秒里每一帧叫一次 each，记完在 frames 上写 done。from 写 'resize' 的从窗口改大小那一刻才开始记：
+  // 改大小是另一句命令，电脑忙时好几秒才到，马上就记的话早记完了，一帧滑动都没有（v0.4.675 拖慢着跑抓到的）
+  const everyFrame = (ms, from, frames, each) => {
+    const start = () => {
+      const t0 = performance.now();
+      const tick = () => {
+        each(Math.round(performance.now() - t0));
+        if (performance.now() - t0 < ms) requestAnimationFrame(tick);
+        else frames.done = true;
+      };
+      requestAnimationFrame(tick);
+    };
+    if (from) window.addEventListener(from, start, { once: true });
+    else start();
+  };
+  // 每一帧记一笔（看跨过分界的那一下是不是一路滑过去）：data-cover、几栏的样子、详情左边缘在哪、列表多宽、离开始记过了几毫秒
+  const record = (ms = 1000, from = null) => {
     const frames = [];
     window.__frames = frames;
-    const t0 = performance.now();
-    const tick = () => {
-      frames.push({ cover: win().dataset.cover ?? '', mode: detail(), left: Math.round($('.detail-pane').getBoundingClientRect().left), list: Math.round($('.list-pane').getBoundingClientRect().width), t: Math.round(performance.now() - t0) });
-      if (performance.now() - t0 < ms) requestAnimationFrame(tick);
-      else frames.done = true;
-    };
-    requestAnimationFrame(tick);
+    everyFrame(ms, from, frames, (t) => {
+      const left = Math.round($('.detail-pane').getBoundingClientRect().left);
+      frames.push({ cover: win().dataset.cover ?? '', mode: detail(), left, list: Math.round($('.list-pane').getBoundingClientRect().width), t });
+    });
   };
   const frames = () => window.__frames ?? [];
   // 从现在起页面里用 .animate() 放的动画都记一笔：放在谁身上（class）、关键帧。moves：这一段有没有位移（transform，或跨过分界时滑的 --cover）
@@ -192,18 +226,14 @@ window.__shell = (() => {
   // 排第 n 的那一条的编号：照假外框存着的整张列表数，那一行画没画着都问得到
   //（跳到最底下时，底下几行量出真实高度后眼前那条钉住不动，最后一条不一定还在画着的那一截里）
   const idOf = (n) => String(window.__fakeShell.items[n - 1]?.id ?? '');
-  // 接下来 ms 毫秒里每一帧记一笔眼前那一行（「编号@上沿」，没有就记「空」），记完 eyeFrames().done 是 true
-  const watchEye = (ms) => {
+  // ms 毫秒里每一帧记一笔眼前那一行（「编号@上沿」，没有就记「空」），记完 eyeFrames().done 是 true；from 同 record
+  const watchEye = (ms, from = null) => {
     const frames = [];
     window.__eyes = frames;
-    const t0 = performance.now();
-    const tick = () => {
+    everyFrame(ms, from, frames, () => {
       const e = eye();
       frames.push(e ? `${e.id}@${e.top}` : '空');
-      if (performance.now() - t0 < ms) requestAnimationFrame(tick);
-      else frames.done = true;
-    };
-    requestAnimationFrame(tick);
+    });
   };
   const eyeFrames = () => window.__eyes ?? [];
   // 记下的每一帧都是同一行、没有空白，上沿离第一帧不到 1 像素（和 sameEye 一样：滚动位置只能停在整像素上，
@@ -255,6 +285,6 @@ window.__shell = (() => {
   // 不放进下面那一串（那两行已经很长）：检查里用 window.__menuLog()
   window.__menuLog = () => menuEvents.slice();
   return { $, $$, win, px, color, shadow, box, inside, shown, sources, scopeRow, title, detail, rows, sentLast, reported, animating,
-    sampleClip, holdToasts, letToastsGo, moving,
+    sampleClip, holdToasts, letToastsGo, holdMotion, letMotionGo, moving,
     listScroller, eye, sameEye, gaps, requests, pages, countRequests, detailRequests, marks, tallies, idOf, watchEye, eyeFrames, steadyEye, toggleKey, press, hit, hits, selected, at, fullKey, slotKey, navKey, swipe, swiped, center, record, frames, jumped, watchAnimations, animations, moves, watchPeek, peeks, steady, alpha };
 })();

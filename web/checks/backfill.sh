@@ -45,7 +45,7 @@ expect "继续：接着下" "$B.phase === 'running' && $bf_button?.textContent =
 ab eval "$B.phase = 'resting'; $B.restUntil = new Date(Date.now() + 12 * 60000).toISOString()" >/dev/null
 expect "在等：隔一会儿问一次补到哪了，写多久后继续（防：以为卡住了）" "$bf_desc?.startsWith('约 12 分钟后继续')"
 ab eval "$B.phase = 'running'; $B.restUntil = null; $B.perStep = 100000" >/dev/null
-expect "补完：那一行写「已全部下载」，不再一直问" "$bf_desc === '已全部下载' && $B.phase === 'idle'"
+expect "补完：那一行写「已全部下载」，不再一直问" "($bf_desc === '已全部下载' && $B.phase === 'idle') || $bf_desc + ' ' + JSON.stringify($B)"
 
 ab eval "$B.perStep = 1; $switch.click()" >/dev/null
 expect "再关掉：又问删不删" "$dialog?.dataset.tone === 'danger'"

@@ -1,13 +1,12 @@
 // 假外框照后台的样子管 YouTube 工具（app/Sources/Agent/YouTubeTools/YouTubeTools.swift，YouTube这条线第 08 张）：
-// 一开始没下（missing）。设置里点「下载」、详情里答应了再点「转写」都开始下：每隔 wait 毫秒走一截（35% → 70% → 下好），
-// held 是 true 时停在在下，改回 false 接着下完；failure 写了就当没下成（头一回是 failed，已经下好的检查更新没成是 ready 带 error）。
+// 一开始没下（missing）。设置里点「下载」、详情里答应了再点「转写」都开始下：一截一截走（35% → 70% → 下好；
+// 要停在哪一截：pace.ts 的 youtubeTools）；failure 写了就当没下成（头一回是 failed，已经下好的检查更新没成是 ready 带 error）。
 // 点「检查更新」：先停一截「正在检查更新」（progress 0），newer 写了就照下一回换成它，没写照旧、只刷新看过的时间。
 // 转写那边（fakeVideo.ts）用 prepare 等它下好，下到几成交给它写进那一行。
 import type { FakeReply } from './fakePages';
+import { pause } from './pace';
 
 export interface FakeYouTubeToolsControls {
-  wait: number;
-  held: boolean;
   failure: string | null;
   /** 检查更新时 GitHub 上有的新版；null 是已是最新 */
   newer: { ytdlp: string; deno: string } | null;
@@ -23,7 +22,7 @@ export const FAKE_YOUTUBE_TOOLS_NEED = '转写 YouTube 视频要先下载 YouTub
 const PATH = '/v1/youtube-tools';
 
 export function fakeYouTubeTools(online: () => boolean) {
-  const controls: FakeYouTubeToolsControls = { wait: 300, held: false, failure: null, newer: null, asked: [] };
+  const controls: FakeYouTubeToolsControls = { failure: null, newer: null, asked: [] };
   let have: { ytdlp: string; deno: string; checked: string } | null = null;
   let error: string | null = null;
   let progress = 0;
@@ -36,7 +35,6 @@ export function fakeYouTubeTools(online: () => boolean) {
     ...(error && { error }),
     ...(have && { ytdlp: have.ytdlp, deno: have.deno, checked_at: have.checked }),
   });
-  const pause = () => new Promise<void>((resolve) => setTimeout(resolve, controls.wait));
   const advance = (value: number) => {
     progress = value;
     for (const watcher of [...watchers]) watcher(value);
@@ -47,15 +45,14 @@ export function fakeYouTubeTools(online: () => boolean) {
     if (job) return job;
     progress = 0;
     job = (async () => {
-      await pause();
+      await pause('youtubeTools');
       const next = update ? controls.newer : FAKE_YOUTUBE_TOOLS;
       if (next) {
         for (const step of [0.35, 0.7]) {
           advance(step);
-          await pause();
+          await pause('youtubeTools');
         }
       }
-      while (controls.held) await new Promise((resolve) => setTimeout(resolve, 50));
       job = null;
       if (controls.failure) {
         error = controls.failure;

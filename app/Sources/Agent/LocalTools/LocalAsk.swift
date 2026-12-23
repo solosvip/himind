@@ -31,7 +31,7 @@ actor LocalAsk {
     private let run: Run
     private let home: URL
     private let limits: Limits
-    private var turns: [String: Turns] = [:]
+    private(set) var turns: [String: Turns] = [:]
     /// 核对过的程序：路径 → (设备号、文件号、大小、改动时间、属性改动时间, 是不是官方原版)。属性改动时间改不回去，原地改了再把改动时间拨回去也认得出
     private var verified: [String: (stamp: [Int], ok: Bool)] = [:]
 

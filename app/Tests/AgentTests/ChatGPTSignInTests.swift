@@ -26,7 +26,7 @@ import Testing
 
         /// 等这一回登录有了结果（不再是正在等）
         func settled() async throws -> ChatGPTAPI.State {
-            for _ in 0..<400 {
+            for _ in Patience() {
                 let state = try await account.state()
                 if !state.signingIn { return state }
                 try await Task.sleep(for: .milliseconds(25))

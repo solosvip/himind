@@ -22,13 +22,13 @@ expect "旧密码错误：窗口不关，红字说没改成（防：输错了以
 type_pw 0 'correct horse'
 expect "改了旧密码：红字没了" "$pw_status === ''"
 # 换密码、备份那一步先停住（hold），看到了再放开，不靠赶上那一下（待定第 115 张那一类）
-ab eval "$B.passwordWait = 700; $B.hold('password'); $change_done.click()" >/dev/null
+ab eval "$B.hold('password'); $change_done.click()" >/dev/null
 expect "改好：窗口收起，在后面一个个地方换，最上面说换到哪个（防：点了不知道在干嘛）" "!document.querySelector('.sheet') && $B.sent === 'brand new horse' && $B.running?.phase === 'password' && $T.row('立即备份').querySelector('.set-label').textContent === '正在更改备份密码'"
 ab eval "$B.release('password')" >/dev/null
 expect "换完：弹一句 T7 没连上、还是旧密码，连上以后自动换（防：以为全都换好了）" "($toasted)('已更改备份密码；「T7」未连接，仍在使用旧密码，连接后将自动更换') && !$B.running"
 check "T7 那一行、「备份密码」那一行都写着还是旧密码" "$t7_desc.textContent.endsWith('；仍在使用旧密码，连接后将自动更换') && ($desc)('备份密码') === '已设置；「T7」仍在使用旧密码，连接后将自动更换'"
 
-ab eval "$t7.reachable = true; $B.upload = 1200; $B.hold('snapshot'); $now_button.click()" >/dev/null
+ab eval "$t7.reachable = true; $B.hold('snapshot'); $now_button.click()" >/dev/null
 expect "插上 T7、立即备份：正在备份时「更改」点不了（防：备份和换密码撞在一起）" "$B.running && $change_button.disabled === true"
 ab eval "$B.release('snapshot')" >/dev/null
 expect "备份完：T7 也换成新密码了，不再写还是旧密码" \

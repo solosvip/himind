@@ -75,7 +75,7 @@ expect "点「历史版本」：弹出窗口写着是哪个地方的，先说正
 ab eval "$B.release('/v1/backup/history')" >/dev/null
 expect "那里还没有备份：说点立即备份（防：一片空白）" "document.querySelector('.sheet .set-form-status')?.textContent === '尚无备份。点「立即备份」开始第一次备份'"
 close_sheet
-ab eval "$B.upload = 400; $now_button.click()" >/dev/null
+ab eval "$now_button.click()" >/dev/null
 expect "立即备份一次" "($toasted)('备份完成') && ($B.versions[$server.id] ?? []).length === 1"
 ab eval "$B.versions[$server.id].push({ id: 'b7d3e8f0', time: new Date(Date.now() - 86400000).toISOString(), files: 3400, bytes: 1250000000 }, { id: 'c1c2c3c4', time: new Date(2025, 0, 5, 9, 30).toISOString() })" >/dev/null
 ab eval "$history_button.click()" >/dev/null

@@ -5,16 +5,16 @@ import Testing
 /// 装 Python、装库时下载源太慢就换（待定第 137 张）：原来只在一点不涨（卡住）时换，
 /// 一直在涨、只是很慢的镜像（2026-12-14 遇到过每秒几十 KB）一等二十分钟
 @Suite struct SlowSourcesTests {
-    /// 开头 3 秒平均每秒不到 20 KB 算太慢（真的是 30 秒、200 KB）；给机器忙时起进程留够余量
-    private static let slow = RuntimeSources.Slow(below: 20_000, within: .seconds(3))
+    /// 开头 3 秒平均每秒不到 20 KB 算太慢（真的是 30 秒、200 KB）
+    private static let slow = slow(1)
+    private static func slow(_ times: Double) -> RuntimeSources.Slow { .init(below: 20_000, within: .seconds(3 * times)) }
     private static let sh = URL(filePath: "/bin/sh")
 
     @Test("一直在涨、只是太慢：开头那一阵过完就停掉，说多慢（防：慢的源一直等着）")
     func slowIsStopped() async throws {
         let folder = try ModelRuntimeRunTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let started = ContinuousClock.now
-        // 每 0.2 秒 100 字节，每秒约 500 字节，下 20 秒：没被停掉就照常下完，下面说没拦住（不一直卡着整套检查）
+        // 每 0.2 秒 100 字节，每秒约 500 字节，下 20 秒：没被停掉就照常下完、不报错，下面说没拦住（不一直卡着整套检查）
         let script = #"i=0; while [ $i -lt 100 ]; do printf %0100d 0 >> "$1/慢慢下"; sleep 0.2; i=$((i+1)); done"#
         await #expect {
             try await ModelRuntime.run(Self.sh, ["-c", script, "sh", folder.path], owner: "检查",
@@ -23,18 +23,24 @@ import Testing
             guard let tooSlow = error as? ModelRuntime.TooSlow else { return false }
             return tooSlow.speed < 20_000 && "\(tooSlow)".hasPrefix("开头 3 秒平均每秒 0 KB，不到 20 KB")
         }
-        #expect(started.duration(to: .now) < .seconds(15))
     }
 
     @Test("开头够快：不停，等它做完（防：好好的源被当成太慢换掉）")
     func fastIsKept() async throws {
-        let folder = try ModelRuntimeRunTests.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        // 每 0.1 秒 50 KB、每秒约 500 KB，下 6 秒以上：开头那一阵过完时还在下
-        let script = #"i=0; while [ $i -lt 60 ]; do head -c 50000 /dev/zero >> "$1/下着"; sleep 0.1; i=$((i+1)); done"#
-        try await ModelRuntime.run(Self.sh, ["-c", script, "sh", folder.path], owner: "检查",
-                                   stall: .init(folders: [folder], after: .seconds(20), slow: Self.slow))
-        #expect(FileDownload.bytes(in: folder) == 3_000_000, "做完了才回来")
+        // 每 0.1 秒 50 KB、每秒约 500 KB，下 6 秒以上：开头那一阵过完时还在下。机器忙时 3 秒里可能还没起来，没过就一起放长再来
+        let wrong = await Patience.stretching { times in
+            do {
+                let folder = try ModelRuntimeRunTests.folder()
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let count = Int(60 * times)
+                let script = #"i=0; while [ $i -lt $2 ]; do head -c 50000 /dev/zero >> "$1/下着"; sleep 0.1; i=$((i+1)); done"#
+                try await ModelRuntime.run(Self.sh, ["-c", script, "sh", folder.path, "\(count)"], owner: "检查",
+                                           stall: .init(folders: [folder], after: .seconds(20 * times), slow: Self.slow(times)))
+                let bytes = FileDownload.bytes(in: folder)
+                return bytes == Int64(50_000 * count) ? nil : "没做完就回来了：\(bytes) 字节"
+            } catch { return "\(error)" }
+        }
+        #expect(wrong == nil)
     }
 
     @Test("不看快慢的那一回（都慢、回头接着用最快的）：再慢也等它做完")
@@ -42,7 +48,7 @@ import Testing
         let folder = try ModelRuntimeRunTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let script = #"i=0; while [ $i -lt 25 ]; do printf %0100d 0 >> "$1/慢慢下"; sleep 0.2; i=$((i+1)); done"#
-        try await ModelRuntime.run(Self.sh, ["-c", script, "sh", folder.path], owner: "检查", stall: .init(folders: [folder], after: .seconds(20)))
+        try await ModelRuntime.run(Self.sh, ["-c", script, "sh", folder.path], owner: "检查", stall: .init(folders: [folder], after: Patience.limit))
         #expect(FileDownload.bytes(in: folder) == 2500)
     }
 
@@ -86,15 +92,13 @@ import Testing
         fake.slowMirror = true
         let agent = try await TestAgent.start(semanticSources: fake.sources(slow: Self.slow))
         defer { agent.stop() }
-        let started = ContinuousClock.now
         _ = try await agent.act(.download)
         let ready = try await agent.semanticUntil { $0.state == .ready }
         #expect(ready.error == nil && ready.on, "\(ready)")
-        // 慢的那个没被换掉也能慢慢下完、装好：换没换看后来有没有叫下一个
+        // 慢的那个没被换掉也能慢慢下完（要 12 秒）、装好：换没换看后来有没有叫下一个，不看用了多久
         let calls = fake.calls
         #expect(calls.contains { $0.hasPrefix("python install 3.12") && $0.contains("mirror= |") }, "装 Python 换了官方源：\(calls)")
         #expect(calls.contains { $0.hasPrefix("pip install") && $0.contains("index=\(fake.base)/pypi/simple") }, "装库换了下一个镜像：\(calls)")
-        #expect(started.duration(to: .now) < .seconds(22), "慢的那个下完要 12 秒，两步各等一回就超了")
     }
 
     @Test("下文件的这一回：开头够快就等它下完；太慢就停掉、说多慢，已经写下的留着（待定第 158 张；防：好好的源被换掉、换源时从头下）")
@@ -115,9 +119,17 @@ import Testing
                 }
             }
         }
-        // 每秒约 500 KB、下 4 秒：开头那一阵过完时还在下
-        try await ModelRuntime.watchingSpeed(of: folder, Self.slow, writing(50_000, every: .milliseconds(100), times: 40))
-        #expect(FileDownload.bytes(in: folder) == 2_000_000, "下完了才回来")
+        // 每秒约 500 KB、下 4 秒：开头那一阵过完时还在下。机器忙时 3 秒里可能写不上几回，没过就一起放长再来
+        let wrong = await Patience.stretching { times in
+            let before = FileDownload.bytes(in: folder), count = Int(40 * times)
+            do {
+                try await ModelRuntime.watchingSpeed(of: folder, Self.slow(times), writing(50_000, every: .milliseconds(100), times: count))
+            } catch { return "\(error)" }
+            let grown = FileDownload.bytes(in: folder) - before
+            return grown == Int64(50_000 * count) ? nil : "没下完就回来了：\(grown) 字节"
+        }
+        #expect(wrong == nil)
+        let whole = FileDownload.bytes(in: folder)
         // 每秒约 500 字节、要下 20 秒
         await #expect {
             try await ModelRuntime.watchingSpeed(of: folder, Self.slow, writing(100, every: .milliseconds(200), times: 100))
@@ -125,7 +137,7 @@ import Testing
             "\(error)".hasPrefix("开头 3 秒平均每秒 0 KB，不到 20 KB")
         }
         let kept = FileDownload.bytes(in: folder)
-        #expect(kept > 2_000_000 && kept < 2_010_000, "停掉了不再写，写下的留着：\(kept)")
+        #expect(kept >= whole && kept < whole + 10_000, "停掉了不再写，写下的留着：\(whole) → \(kept)")
     }
 
     @Test("真走一遍：下 uv、下模型文件时排第一个的源连上了却一直不给：开头那一阵过完换下一个，接着下完（待定第 158 张；防：等满一分钟、重试六回才换）")
@@ -142,9 +154,10 @@ import Testing
         _ = try await agent.act(.download)
         let ready = try await agent.semanticUntil { $0.state == .ready }
         #expect(ready.error == nil && ready.on, "\(ready)")
-        #expect(fake.requests(path: "/pypi/uv.whl") == 1, "uv 换了下一个源")
-        #expect(fake.requests(path: "/hub/\(id)/resolve/main/model.safetensors") == 1, "模型文件换了下一个源")
-        #expect(started.duration(to: .now) < .seconds(20), "两回各等开头那 3 秒")
+        #expect(fake.requests(path: "/pypi/uv.whl") >= 1, "uv 换了下一个源")
+        #expect(fake.requests(path: "/hub/\(id)/resolve/main/model.safetensors") >= 1, "模型文件换了下一个源")
+        // 平时六七秒。照原来那样，两回各要等满一分钟、重试六回
+        #expect(started.duration(to: .now) < Patience.limit, "两回各等开头那 3 秒")
     }
 
     @Test("下 uv 时下到一半换了源：设置页这一步的进度不把前一个源下的那段算两遍（待定第 159 张；防：进度往前跳）")

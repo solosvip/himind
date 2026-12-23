@@ -109,10 +109,10 @@ import Testing
     }
 
     private func until(_ what: String, _ done: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(10)
-        while !done() {
-            guard ContinuousClock.now < deadline else { Issue.record("10 秒还没：\(what)"); return }
+        for _ in Patience() {
+            if done() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
+        Issue.record("\(Patience.ranOut)：\(what)")
     }
 }

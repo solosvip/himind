@@ -1,19 +1,16 @@
 // 假外框照后台的样子翻译（app/Sources/Agent/Library/Library+Translate.swift，第 1 段第 23 张工单）：
 // 只有检查经 setDetail 编的详情能翻（编的时候给要出「翻译」的那几条写 translatable: true；新原型的编造数据没有语言标记，都不出）。
-// 点「翻译」以后、回话那一刻（等过 wait、held 放开）把这一回要翻的每条在前面加「译文：」存下来，之后回详情时补上 translation；
+// 点「翻译」以后、回话那一刻（pace 放行以后）把这一回要翻的每条在前面加「译文：」存下来，之后回详情时补上 translation；
 // 翻了第一条的，列表那一行换成译文、标「译」。和真后台一样翻完才存：还在翻的时候详情重要一回，拿到的还是原文
 // （待定 88：原来一点就存、只压着回话，这期间后台推来「这条变了」，详情就成了「翻好了」，检查再也等不到「正在翻译」）。
-// 「外文翻译」没分模型（__fakeShell.ai.uses.translate 空着）回 428；translate.fail 写了就回 502 说它；translate.wait 毫秒以后才回；
-// translate.held 是 true 时一直不回，改回 false 才回（看「正在翻译」时用，不用赶在它翻好之前）。
+// 「外文翻译」没分模型（__fakeShell.ai.uses.translate 空着）回 428；translate.fail 写了就回 502 说它；过一会儿才回
+// （要看「正在翻译」：pace.ts 的 translate 停住，看完放开）。
 import { commentIdsOf, NO_MODEL_STATUS, TRANSLATE_MAIN, TRANSLATE_PATH } from '../translateProtocol';
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
+import { pause } from './pace';
 
 export interface FakeTranslateControls {
-  /** 问模型要等多久（毫秒） */
-  wait: number;
-  /** true 时先不回，改回 false 才回 */
-  held: boolean;
   /** 写了就当模型那边没成，502 回这句 */
   fail: string | null;
   /** 问过模型几回（都翻过了不问） */
@@ -49,7 +46,7 @@ const everyone = (list: WireComment[]): WireComment[] => list.flatMap((one) => [
 export function fakeTranslate(state: { items(): WireItem[]; setItems(items: WireItem[]): void; model(): string | undefined }) {
   const done = new Map<string, unknown>();
   const key = (item: number, post: string) => `${item}/${post}`;
-  const controls: FakeTranslateControls = { wait: 300, held: false, fail: null, asked: 0, parts: [] };
+  const controls: FakeTranslateControls = { fail: null, asked: 0, parts: [] };
 
   /** 这一回要翻的：main 是第一条、推文串、作者补充（连它们引用的），别的是那一条评论（连它引用的）；没有这条评论是 null */
   const posts = (detail: WireDetail, part: string): WirePost[] | null => {
@@ -87,10 +84,7 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
   function answer(method: string, path: string, body: string | undefined, detailOf: (id: number) => unknown): Promise<FakeReply & { changed?: number[] }> | null {
     if (path !== TRANSLATE_PATH) return null;
     // 回话那一刻才定回什么（reply 那时才跑）
-    const later = (reply: () => FakeReply & { changed?: number[] }) => new Promise<FakeReply & { changed?: number[] }>((resolve) => {
-      const go = () => (controls.held ? void setTimeout(go, 50) : resolve(reply()));
-      setTimeout(go, controls.wait);
-    });
+    const later = (reply: () => FakeReply & { changed?: number[] }) => pause('translate').then(reply);
     if (method !== 'POST') return Promise.resolve({ status: 405, body: { error: `${path} 不收 ${method}` } });
     let ask: { id?: unknown; part?: unknown };
     try {

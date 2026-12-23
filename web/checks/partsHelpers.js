@@ -117,9 +117,49 @@ window.__parts = (() => {
   // 提示条：还在的那几条（在走的不算）、第 i 条上写着 label 的按钮
   const toasts = () => $$('.toast:not([data-leaving])');
   const toastAction = (i, label) => [...toasts()[i].querySelectorAll('button')].find((b) => b.textContent === label);
+  // 提示条的表由检查拨（v0.4.675；电脑忙时一句命令要好几秒，4 秒的提示条看一眼都来不及）。holdToasts 以后出的，到点了先不走；
+  // skipToasts(ms) 让它以为已经过了这么久；letToastsGo 放开，早该走的马上走。鼠标停着、焦点在上面的会自己停表，放开了还在才是真停住了
+  const clock = { set: window.setTimeout, clear: window.clearTimeout, now: Date.now };
+  const due = new Map();
+  const holdToasts = () => {
+    window.setTimeout = (run, ms, ...rest) => {
+      const id = clock.set.call(window, ms === 4000 ? () => {} : run, ms === 4000 ? 2 ** 30 : ms, ...rest);
+      if (ms === 4000) due.set(id, run);
+      return id;
+    };
+    window.clearTimeout = (id) => { due.delete(id); clock.clear.call(window, id); };
+    return true;
+  };
+  const skipToasts = (ms) => { Date.now = () => clock.now() + ms; return true; };
+  const letToastsGo = () => {
+    Object.assign(window, { setTimeout: clock.set, clearTimeout: clock.clear });
+    Date.now = clock.now;
+    for (const [id, run] of [...due]) { clock.clear.call(window, id); run(); }
+    due.clear();
+    return true;
+  };
+  // 提示条几时走：和另一只 ms 的表比，从它出来那一刻（写了 from 的从那件事）一起开始。两只表在同一页里，电脑卡住时一起晚，差多少才作数
+  const race = {};
+  const raceToasts = (ms, from) => {
+    Object.assign(race, { started: false, timer: 0, gone: 0 });
+    const start = () => { race.started = true; clock.set.call(window, () => { race.timer = clock.now(); }, ms); };
+    const watch = new MutationObserver(() => {
+      if (!from && !race.started && toasts().length) start();
+      if (race.started && !race.gone && !toasts().length) { race.gone = clock.now(); watch.disconnect(); }
+    });
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true });
+    if (from) toasts()[0].addEventListener(from, start, { once: true });
+    return true;
+  };
+  // 比那只表晚走多少毫秒（早走是负的）；还有一头没到是 null
+  const raceGap = () => (race.timer && race.gone ? race.gone - race.timer : null);
   // 确认框：开着的那个（在淡出的不算）、上面写着 label 的按钮
   const dialog = () => $('.confirm-backdrop:not([data-leaving]) [role="alertdialog"]');
   const dialogButton = (label) => [...dialog().querySelectorAll('button')].find((b) => b.textContent === label);
-  return { $, $$, part, token, shadow, px, look, scrolled, center, at, last, box, inside, rows, row, rowBg, lineHeight, radio, switchNamed, searchField, tagButton, clicks, tooSmall, menus, menuItem, lit, contextAt, selectedRow, tip, tipOn, watchTip, tipWait, tipReport, toasts, toastAction, dialog, dialogButton };
+  return {
+    $, $$, part, token, shadow, px, look, scrolled, center, at, last, box, inside, rows, row, rowBg, lineHeight, radio, switchNamed, searchField,
+    tagButton, clicks, tooSmall, menus, menuItem, lit, contextAt, selectedRow, tip, tipOn, watchTip, tipWait, tipReport, toasts, toastAction, dialog,
+    dialogButton, holdToasts, skipToasts, letToastsGo, raceToasts, raceGap,
+  };
 })();
 true;

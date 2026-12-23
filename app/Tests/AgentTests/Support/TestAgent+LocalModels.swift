@@ -29,14 +29,15 @@ extension TestAgent {
         try! JSONEncoder().encode(LocalModelAPI.Request(key: key, action: action))
     }
 
-    /// 隔一会儿看一回，等到条件成立（最多 30 秒）
+    /// 隔一会儿看一回，等到条件成立
     func modelUntil(_ key: LocalModelAPI.Key, _ condition: (LocalModelAPI.Model) -> Bool) async throws -> LocalModelAPI.Model {
         var last = try await model(key)
-        for _ in 0..<600 where !condition(last) {
+        for _ in Patience() {
+            guard !condition(last) else { break }
             try await Task.sleep(for: .milliseconds(50))
             last = try await model(key)
         }
-        guard condition(last) else { throw RawHTTP.Failure(description: "等了 30 秒，\(key) 还是：\(last)") }
+        guard condition(last) else { throw RawHTTP.Failure(description: "\(Patience.ranOut)，\(key) 还是：\(last)") }
         return last
     }
 

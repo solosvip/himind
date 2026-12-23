@@ -23,7 +23,8 @@ import Testing
     }
 
     private func waitFor(_ done: () -> Bool) async throws {
-        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard !done() else { break }; try await Task.sleep(for: .milliseconds(10)) }
+        try #require(done(), "\(Patience.ranOut)")
     }
 
     func home() throws -> URL {

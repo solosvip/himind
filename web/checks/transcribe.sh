@@ -121,12 +121,13 @@ ab eval "document.querySelector('.sb [data-leave]').click(); true" >/dev/null
 expect "设好了点「返回」：差什么、「去设置」都不见了，两个视频各一颗胶囊、标后台数的第几个（防：设好了回来还说没设好；两个视频共用一颗）" "$W.note() === '' && !$W.rowButton('打开设置') && $W.caps().length === 2 && $W.state(0) === 'none' && $W.label(0) === '视频 1 · 转写' && $W.label(1) === '视频 2 · 转写失败 · 重试'"
 
 # —— 点了：正在排队 → 正在转文字几成 → 转好了「视频 1」
-ab eval "Object.assign($plan, { wait: 1500, held: true }); $W.cap(0).click(); true" >/dev/null
+ab eval "$pace.hold('transcribe'); $W.cap(0).click(); true" >/dev/null
 expect "点了：叫后台转这一个，胶囊变灰点「正在排队」，停上去看正在等待其他视频完成（防：点了没反应，又点好几下）" "JSON.stringify($plan.asked.at(-1)) === JSON.stringify({ id: $W.id, file: '2.mp4' }) && $W.state(0) === 'queued' && $W.dot(0) === 'waiting' && $W.label(0) === '视频 1 · 正在排队' && $W.why(0) === '正在等待其他视频完成'"
+ab eval "$pace.step('transcribe')" >/dev/null
 expect "在转：呼吸的点、转到几成（防：转得慢时以为卡住了）" "$W.state(0) === 'running' && $W.dot(0) === 'running' && $W.label(0) === '视频 1 · 正在转写 50%'"
 ab eval "window.__asked = $plan.asked.length; $W.cap(0).click(); true" >/dev/null
 check "在转时点胶囊不算（防：点两次排两回）" "$plan.asked.length === window.__asked && $W.cap(0).getAttribute('aria-disabled') === 'true'"
-ab eval "$plan.held = false; true" >/dev/null
+ab eval "$pace.release('transcribe')" >/dev/null
 expect "转好了：胶囊写「视频 1」、带向下的小箭头，还没展开（防：转好了自己铺开一大片，把评论挤到很下面）" "$W.state(0) === 'done' && $W.label(0) === '视频 1' && $W.cap(0).getAttribute('aria-expanded') === 'false' && !!$W.cap(0).querySelector('.icon') && !$W.card()"
 ab eval "$W.cap(0).click(); true" >/dev/null
 expect "点「视频 1」：这一行下面展开卡片，没整理过的只有时间线、不出两页，展开就是整份五段（防：看不出转好的文字在哪；只露一截还要再点「展开」）" "!!$W.card() && $W.cap(0).getAttribute('aria-expanded') === 'true' && $W.tabs().length === 0 && $W.card().dataset.page === 'timeline' && JSON.stringify($W.lines()) === JSON.stringify(['00:00大家好，今天聊聊怎么做笔记。', '00:07先说为什么要记：记下来的东西才能被找回来。', '00:15再说记什么：别人的观点、自己的想法、要做的事。', '00:22最后说怎么记：一条一件事，写清楚出处。', '00:30好，今天就到这里。'])"
@@ -146,7 +147,7 @@ ab eval "$W.cardButton('收起').click(); true" >/dev/null
 expect "点「收起」：收回成胶囊，焦点回到「视频 1」（防：收起以后焦点丢到页面开头）" "!$W.card() && $W.cap(0).getAttribute('aria-expanded') === 'false' && document.activeElement === $W.cap(0)"
 
 # —— 没转成的重试：先又没成、说新的原因，再成
-ab eval "Object.assign($plan, { wait: 300, failure: '无法连接网络（服务那边没回话）' }); $W.cap(1).click(); true" >/dev/null
+ab eval "$plan.failure = '无法连接网络（服务那边没回话）'; $W.cap(1).click(); true" >/dev/null
 expect "点「重试」又没成：停上去看这回的原因，还能再重试（防：一直显示上回的原因）" "$W.state(1) === 'failed' && $W.why(1) === '无法连接网络（服务那边没回话）' && $W.label(1) === '视频 2 · 转写失败 · 重试' && $plan.asked.at(-1).file === '4.mp4'"
 # 后台说没设好（在别处把服务改掉了）：提示条带「去设置」，那颗照旧是没转成、能重试
 ab eval "$W.ready(false); $W.cap(1).click(); true" >/dev/null
@@ -216,7 +217,7 @@ ab eval "window.__fakeShell.settings.transcribe.tidy = true; delete window.__fak
 ab eval "$W.tidy_id = window.__fakeShell.add({ authorHandle: 'talk_tidy', lead: '要整理的讲话', wire: { media: [ { kind: 'video', width: 1280, height: 720, thumb: $P.pic(1280, 720, '#a6a65b') } ] } }); $W.single($W.tidy_id, '#a6a65b'); true" >/dev/null
 ab eval "$P.openRow($W.tidy_id); true" >/dev/null
 expect "打开要整理的那条（检查自己的准备）" "$W.state(0) === 'none' && $W.label(0) === '转写'"
-ab eval "$plan.wait = 300; $W.cap(0).click(); true" >/dev/null
+ab eval "$W.cap(0).click(); true" >/dev/null
 expect "没分模型：转好以后胶囊照样写「文字稿」（校对失败的原因在卡片里）" "$W.state(0) === 'done' && $W.label(0) === '文字稿'"
 ab eval "$W.cap(0).click(); true" >/dev/null
 expect "打开卡片：出「校对稿｜时间线」，默认校对稿那一页写「校对失败」、原因停上去看、带「重试」（防：只是没整理，看不出为什么）" "JSON.stringify($W.tabs()) === JSON.stringify(['校对稿', '时间线']) \
@@ -232,10 +233,11 @@ ab eval "$W.cardButton('重试').click(); true" >/dev/null
 expect "没分模型点「重试」：提示条说去 AI 功能里选、带「去设置」（防：点了没反应）" "$W.toasts().includes('尚未为「校对」选择模型，请在设置的「AI 功能」中选择') && !!$W.toastButton('打开设置')"
 
 # 分了模型：点「重试」正在排队整理 → 正在整理 → 整理稿
-ab eval "window.__fakeShell.ai.uses.tidyTranscript = 'm00000001'; Object.assign($plan, { wait: 1200, held: true }); $W.cardButton('重试').click(); true" >/dev/null
+ab eval "window.__fakeShell.ai.uses.tidyTranscript = 'm00000001'; $pace.hold('transcribe'); $W.cardButton('重试').click(); true" >/dev/null
 expect "分了模型再点：叫后台整理这一个，校对稿那一页写「正在排队校对」，胶囊写「正在校对」（防：点了没反应）" "JSON.stringify($plan.tidyAsked.at(-1)) === JSON.stringify({ id: $W.tidy_id, file: '2.mp4' }) && $W.tidying() === 'queued' && $W.tidyNote()?.textContent === '正在排队校对' && $W.label(0) === '正在校对' && $W.dot(0) === 'waiting'"
+ab eval "$pace.step('transcribe')" >/dev/null
 expect "在整理：呼吸的点、写「正在校对」，胶囊也是（防：看不出整理到哪了）" "$W.tidying() === 'running' && $W.tidyNote()?.textContent === '正在校对' && $W.dot(0) === 'running' && !$W.cardButton('重试')"
-ab eval "$plan.held = false; true" >/dev/null
+ab eval "$pace.release('transcribe')" >/dev/null
 expect "整理好了：看的是校对稿，两段全露出来，胶囊回到「文字稿」（防：整理好了还停在时间线）" "!$W.tidying() && $W.tab() === '校对稿' && JSON.stringify($W.paras()) === JSON.stringify(['大家好，今天聊聊怎么做笔记。先说为什么要记：记下来的东西才能被找回来。再说记什么：别人的观点、自己的想法、要做的事。', '最后说怎么记：一条一件事，写清楚出处。好，今天就到这里。']) && $W.label(0) === '文字稿'"
 check "卡片底下一行小字写谁转的、谁整理的（待定第 29 张；防：看不出是哪个模型整理的）" "$W.models() === '转写：whisper-1 · 校对：Gemini 轻量'"
 check "校对稿也标成内容（防：写法检查拿 AI 整理的字挑毛病）" "[...$W.card().querySelectorAll('.vt-para')].every((one) => one.hasAttribute('data-content'))"
@@ -280,10 +282,12 @@ ab eval "window.__dropToasts?.()" >/dev/null
 expect "刚才的提示条都收起了（检查自己的准备：下面看的提示条是这一回的）" "$W.toasts().length === 0"
 ab eval "$W.cardButton('翻译').click(); true" >/dev/null
 expect "没给外文翻译选模型：提示条说去选、带「去设置」，按钮写「重试翻译」（防：点了没反应）" "$W.toasts().includes('尚未选择翻译模型，请在设置的「AI 功能」中选择') && !!$W.toastButton('打开设置') && !!$W.cardButton('重试翻译')"
-ab eval "window.__fakeShell.ai.uses.translate = 'm00000001'; Object.assign($plan, { wait: 1500, translateFailure: '模型那边超时了' }); $W.cardButton('重试翻译').click(); true" >/dev/null
+ab eval "window.__fakeShell.ai.uses.translate = 'm00000001'; $pace.hold('translateTranscript'); \
+  $plan.translateFailure = '模型那边超时了'; $W.cardButton('重试翻译').click(); true" >/dev/null
 expect "选了模型再点：按钮在做、等模型回话（防：等的时候看着像没点上，又点好几下）" "$W.cardButton('重试翻译')?.getAttribute('aria-busy') === 'true'"
+ab eval "$pace.release('translateTranscript')" >/dev/null
 expect "模型那边没成：提示条说「翻译失败」和原因，按钮还是「重试翻译」" "$W.toasts().includes('翻译失败：模型那边超时了') && $W.cardButton('重试翻译')?.getAttribute('aria-busy') !== 'true'"
-ab eval "Object.assign($plan, { wait: 400, translateFailure: null }); $W.cardButton('重试翻译').click(); true" >/dev/null
+ab eval "$plan.translateFailure = null; $W.cardButton('重试翻译').click(); true" >/dev/null
 expect "翻好了：右上角「译」小标加「显示原文」，校对稿换成中文（防：翻好了还是英文）" "$W.card().dataset.showing === 'translation' && !!$W.card().querySelector('.vt-card-acts .tw-translated') && JSON.stringify($W.cardButtons()) === JSON.stringify(['显示原文', '收起']) && JSON.stringify($W.paras()) === JSON.stringify(['译文：Hello everyone.', '译文：Why we write.'])"
 check "叫后台翻的是这个视频（防：翻成了别的视频）" "JSON.stringify($plan.translateAsked.at(-1)) === JSON.stringify({ id: $W.en_id, file: '2.mp4' })"
 check "卡片底下写上谁翻的" "$W.models() === '转写：whisper-1 · 校对：Gemini 轻量 · 翻译：Gemini 轻量'"
@@ -314,25 +318,25 @@ ab eval "$W.cap(0).click(); true" >/dev/null
 expect "点开：照样看原文，「翻译」在做" "$W.card()?.dataset.showing === 'original' && $W.cardButton('翻译')?.getAttribute('aria-busy') === 'true'"
 ab eval "$W.auto({ state: 'failed', error: '模型那边超时了' }); true" >/dev/null
 expect "后台没翻成：胶囊回到「文字稿」，卡片按钮写「重试翻译」、原因停上去看（防：没翻成看不出，也不知道为什么）" "$W.label(0) === '文字稿' && $W.cardButton('重试翻译')?.title === '模型那边超时了' && $W.cardButton('重试翻译')?.getAttribute('aria-busy') !== 'true'"
-ab eval "Object.assign($plan, { wait: 300, translateFailure: null }); $W.cardButton('重试翻译').click(); true" >/dev/null
+ab eval "$plan.translateFailure = null; $W.cardButton('重试翻译').click(); true" >/dev/null
 expect "点「重试翻译」：直接翻好，换成译文、「显示原文」（防：没翻成以后只能等后台再排）" "$W.card()?.dataset.showing === 'translation' && $W.lines()[0] === '00:00译文：Notes help us remember.' && !!$W.cardButton('显示原文')"
 
 # —— 内存统筹（本地模型统一管理第 03 张）：本机模型因为内存不够两个本地模型一起跑、要等建索引做完——提示条照实说，胶囊写正在排队、停上去看在等谁
 ab eval "$W.mem_id = window.__fakeShell.add({ authorHandle: 'talk_mem', lead: '等内存的讲话', wire: { media: [ { kind: 'video', width: 1280, height: 720, thumb: $P.pic(1280, 720, '#5ba67f') } ] } }); $W.single($W.mem_id, '#5ba67f'); true" >/dev/null
-ab eval "Object.assign($plan, { wait: 300, held: true, waitingFor: '建立索引' }); $P.openRow($W.mem_id); true" >/dev/null
+ab eval "$pace.hold('transcribe'); $pace.step('transcribe'); $plan.waitingFor = '建立索引'; $P.openRow($W.mem_id); true" >/dev/null
 expect "打开要等内存的那条（检查自己的准备）" "$W.caps().length === 1 && $W.label(0) === '转写'"
 ab eval "$W.cap(0).click(); true" >/dev/null
 expect "点「转写」、内存不够：提示条说建索引正在执行、转写已排进队伍、它做完就接着做（防：看着排着不动，以为坏了）" "$W.toasts().includes('可用内存不足，建立索引正在进行，转写已加入队列，稍后自动开始')"
 expect "胶囊写正在排队、灰点，停上去看在等建索引（后台把在转的也说成在等内存时照样写排队；防：写「正在转写」像卡住了）" "$W.state(0) === 'running' && $W.dot(0) === 'waiting' && $W.label(0) === '正在排队' && $W.why(0) === '正在等待建立索引完成（可用内存不足，无法同时运行）'"
-ab eval "Object.assign($plan, { held: false, waitingFor: null }); true" >/dev/null
+ab eval "$plan.waitingFor = null; $pace.release('transcribe')" >/dev/null
 expect "轮到它了：转好了（防：等完内存没接着转）" "$W.state(0) === 'done'"
 
 # —— 按意思搜让路（本地模型统一管理第 04 张）：内存不够时后台在转的视频给按意思搜让路，后台写在等「搜索」——胶囊写正在排队、停上去看让搜索先用
 ab eval "$W.yield_id = window.__fakeShell.add({ authorHandle: 'talk_yield', lead: '让路的讲话', wire: { media: [ { kind: 'video', width: 1280, height: 720, thumb: $P.pic(1280, 720, '#5ba67f') } ] } }); $W.single($W.yield_id, '#5ba67f'); true" >/dev/null
-ab eval "Object.assign($plan, { wait: 300, held: true, waitingFor: '搜索' }); $P.openRow($W.yield_id); true" >/dev/null
+ab eval "$pace.hold('transcribe'); $pace.step('transcribe'); $plan.waitingFor = '搜索'; $P.openRow($W.yield_id); true" >/dev/null
 expect "打开让路的那条（检查自己的准备）" "$W.caps().length === 1 && $W.label(0) === '转写'"
 ab eval "$W.cap(0).click(); true" >/dev/null
 expect "在转的视频给按意思搜让了路：胶囊写正在排队、灰点，停上去看让搜索先用、搜完接着转（防：写成「等搜索做完」像卡住了，或写「正在转写」）" "$W.state(0) === 'running' && $W.dot(0) === 'waiting' && $W.label(0) === '正在排队' && $W.why(0) === '已暂停，搜索完成后自动继续'"
-ab eval "Object.assign($plan, { held: false, waitingFor: null }); true" >/dev/null
+ab eval "$plan.waitingFor = null; $pace.release('transcribe')" >/dev/null
 expect "搜完轮到它：接着转好了" "$W.state(0) === 'done'"
 no_page_errors "视频转文字（详情）"

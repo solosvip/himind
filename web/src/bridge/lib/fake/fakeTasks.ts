@@ -1,10 +1,9 @@
 // 假外框的侧栏底部任务（第 1 段第 34 张工单，taskProtocol.ts；照新原型 状态.js 的 retry）：收藏上写着 proc（running 还在整理、failed 抓取失败）的就是任务。
-// 重新抓取：先标成还在整理、说这几条变了，1.6 秒后整理好（拿掉 proc），再说一声。只在网址后面加 ?sources=all 时有。
+// 重新抓取：先标成还在整理、说这几条变了，过一会儿整理好（拿掉 proc），再说一声。只在网址后面加 ?sources=all 时有。
 import { RETRY_ITEMS_PATH, TASKS_PATH } from '../taskProtocol';
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
-
-const RETRY_MS = 1600;
+import { later } from './pace';
 
 export interface FakeTasksHooks {
   items(): WireItem[];
@@ -34,10 +33,10 @@ export function fakeTasks(hooks: FakeTasksHooks) {
       const picked = hooks.items().filter((one) => ids.includes(one.id) && one.proc === 'failed').map((one) => one.id);
       hooks.setItems(hooks.items().map((one) => (picked.includes(one.id) ? { ...one, proc: 'running' as const } : one)));
       if (picked.length) {
-        setTimeout(() => {
+        later('retryItems', () => {
           hooks.setItems(hooks.items().map((one) => (picked.includes(one.id) ? without(one) : one)));
           hooks.changed(picked);
-        }, RETRY_MS);
+        });
         setTimeout(() => hooks.changed(picked), 0);
       }
       return { status: 200, body: { retried: picked } };

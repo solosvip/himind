@@ -89,7 +89,7 @@ import Testing
     }
 
     private func waitUntil(_ done: @Sendable () -> Bool) async throws {
-        for _ in 0..<300 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard !done() else { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(done(), "等太久了")
     }
 }

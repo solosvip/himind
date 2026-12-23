@@ -10,10 +10,14 @@ view_h="document.documentElement.clientHeight"
 
 check "设计规范页有「提示条、确认框、弹出窗口」这一节" "!!document.getElementById('ds-feedback')"
 
-# —— 提示条
+# —— 提示条。表由检查拨（partsHelpers.js 的 holdToasts）：先按住再慢慢看、慢慢点，要看它走不走时放开
+corner="Math.abs($P.box($P.toasts()[0]).right - ($view_w - $P.px('--sp-24'))) < 0.5 \
+&& Math.abs($P.box($P.toasts()[0]).bottom - ($view_h - $P.px('--sp-24'))) < 0.5"
 toasts_gone
-mouse_to "$P.part('toast-undo')"; click; sleep 0.4
-check "点「移到废纸篓」：右下角出一条提示条，离窗口右边、下边各 sp-24，写着做成了什么，带「撤销」" "$P.toasts().length === 1 && Math.abs($P.box($P.toasts()[0]).right - ($view_w - $P.px('--sp-24'))) < 0.5 && Math.abs($P.box($P.toasts()[0]).bottom - ($view_h - $P.px('--sp-24'))) < 0.5 && $P.toasts()[0].textContent.startsWith('已将「黄昏街拍的提示词」移到废纸篓') && !!$P.toastAction(0, '撤销')"
+ab eval "$P.holdToasts()" >/dev/null
+mouse_to "$P.part('toast-undo')"; click
+expect "点「移到废纸篓」：右下角出一条提示条，离窗口右边、下边各 sp-24，写着做成了什么，带「撤销」" "$P.toasts().length === 1 && $corner \
+&& $P.toasts()[0].textContent.startsWith('已将「黄昏街拍的提示词」移到废纸篓') && !!$P.toastAction(0, '撤销')"
 check "提示条不抢焦点（还在刚点的按钮上），读屏软件会念出来；不占页面自己状态提示用的 role=status" "document.activeElement === $P.part('toast-undo') && $P.\$('.toasts').getAttribute('aria-live') === 'polite' && !$P.\$('.toasts').hasAttribute('role')"
 check "提示条是浅玻璃：后面糊掉，带浮层的影子；图标不是勾时是灰的" "getComputedStyle($P.toasts()[0]).backdropFilter !== 'none' && getComputedStyle($P.toasts()[0]).boxShadow === $P.shadow('--sh-float') && getComputedStyle($P.toasts()[0].querySelector('.icon')).color === $P.token('--c-icon')"
 mouse_at "$P.toastAction(0, '撤销')"; click
@@ -21,61 +25,46 @@ expect "点「撤销」：撤销了，这一条马上走" "$P.part('toast-result
 toasts_gone
 check "走了的提示条淡出后从页面上拿掉" "document.querySelectorAll('.toast').length === 0"
 
-mouse_to "$P.part('toast-undo')"; click; sleep 0.3
-ab eval "$P.toastAction(0, '撤销').focus()" >/dev/null; sleep 4.5
+mouse_to "$P.part('toast-undo')"; click
+expect "又出来一条" "$P.toasts().length === 1"
+ab eval "$P.toastAction(0, '撤销').focus(); $P.letToastsGo()" >/dev/null; sleep 0.5
 check "用键盘挪到提示条的「撤销」上：过了 4 秒也不走（来得及按）" "$P.toasts().length === 1 && document.activeElement === $P.toastAction(0, '撤销')"
 ab press Enter >/dev/null
 expect "在「撤销」上按 ↩：撤销了，这一条走" "$P.part('toast-result').textContent === '点了：撤销' && $P.toasts().length === 0"
 toasts_gone
 
-mouse_to "$P.part('toast-two')"; click; sleep 0.3
+ab eval "$P.holdToasts()" >/dev/null
+mouse_to "$P.part('toast-two')"; click
+expect "出来一条带两个按钮的" "$P.toasts().length === 1 && !!$P.toastAction(0, '查看')"
 mouse_at "$P.toastAction(0, '查看')"; click
 expect "两个按钮的提示条：点「查看」也算数，这一条走" "$P.part('toast-result').textContent === '点了：查看' && $P.toasts().length === 0"
 toasts_gone
 
-# 出来的那一刻、三条一起开始走的那一刻都在页面里记（待定第 156 张：原来点完再另发一句记时间，机器挤时晚记一秒上下，
-# 到「过了 3 秒」时提示条其实已经过了 4 秒在淡出，或者开始走时算出来还不到 3.8 秒）。没过时印出两个时刻
-ab eval "window.__toastAt = 0; window.__toastsLeft = 0; window.__toastWatch = new MutationObserver(() => { \
-  if (!window.__toastAt && document.querySelector('.toast')) window.__toastAt = Date.now(); \
-  if (window.__toastAt && !window.__toastsLeft && $P.toasts().length === 0) window.__toastsLeft = Date.now(); }); \
-window.__toastWatch.observe(document.body, { childList: true, subtree: true, attributes: true }); true" >/dev/null
 mouse_to "$P.part('toast-many')"; click
-check "一下出四条：最多留三条，最早那条走了，新的在最下面" "$P.toasts().map((t) => t.textContent).join('，') === '第 2 条做完了，第 3 条做完了，第 4 条做完了'"
-ab wait --fn "document.querySelectorAll('.toast').length === 3" >/dev/null 2>&1 || true; sleep 0.5
-check "叠着的三条：一条在一条上面，隔 sp-8，右边对齐" "(() => { const r = $P.toasts().map((t) => t.getBoundingClientRect()); return r.every((b, i) => i === 0 || (Math.abs(b.top - r[i - 1].bottom - $P.px('--sp-8')) < 0.5 && Math.abs(b.right - r[0].right) < 0.5)); })()"
+expect "一下出四条：最多留三条，最早那条走了，新的在最下面" "$P.toasts().map((t) => t.textContent).join('，') === '第 2 条做完了，第 3 条做完了，第 4 条做完了'"
+expect "叠着的三条：一条在一条上面，隔 sp-8，右边对齐" "document.querySelectorAll('.toast').length === 3 \
+&& $P.toasts().map((t) => t.getBoundingClientRect()).every((b, i, r) => i === 0 \
+|| (Math.abs(b.top - r[i - 1].bottom - $P.px('--sp-8')) < 0.5 && Math.abs(b.right - r[0].right) < 0.5))"
 check "图标是勾的：用表示完成的绿色" "getComputedStyle($P.toasts()[0].querySelector('.icon')).color === $P.token('--c-success')"
-ab wait --fn "window.__toastAt > 0 && Date.now() - window.__toastAt > 3000" >/dev/null 2>&1 || true
-check "过了 3 秒还在" "$P.toasts().length === 3 || JSON.stringify({ at: window.__toastAt, left: window.__toastsLeft, now: Date.now() })"
-expect "4 秒左右自己走" "(window.__toastsLeft - window.__toastAt > 3800 && window.__toastsLeft - window.__toastAt < 6000) \
-|| JSON.stringify({ at: window.__toastAt, left: window.__toastsLeft, now: Date.now() })"
-ab eval "window.__toastWatch.disconnect(); true" >/dev/null
+ab eval "$P.letToastsGo()" >/dev/null
+toasts_gone
+# 几时走：和页面里同一刻开始的一只 4 秒表比（待定第 94、156 张：原来由检查掐着看，机器挤时一来一回就是一两秒）
+ab eval "$P.raceToasts(4000)" >/dev/null
+mouse_to "$P.part('toast-many')"; click
+expect "4 秒左右自己走（比 4 秒的表早、晚都不到 1 秒）" "Math.abs($P.raceGap() ?? 9999) < 1000 || '和表差 ' + $P.raceGap() + ' 毫秒'"
 toasts_gone
 
-# 快到点了才停上去：只剩不到 1.5 秒时停上去，离开后该补足 1.5 秒
-# 从提示条真出来那一刻算：页面里盯着，出来就记时间（待定 94：原来点完再另记一回，机器挤时晚记好几百毫秒，
-# 再加上停上去前还要问一回位置，鼠标真停上去时提示条已过 4 秒、走了，「到了 4 秒也不走」没过）。
-# 停上去的位置等它进场画完先量好，到点只挪一下鼠标；2.7 秒停上去，还剩 1.3 秒，离开后照样该补足到 1.5 秒
-ab eval "window.__toastAt = 0; new MutationObserver((_, watch) => { if (document.querySelector('.toast')) { window.__toastAt = Date.now(); watch.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); true" >/dev/null
+# 快到点了才停上去，离开后该补足 1.5 秒：拨到过了 3.8 秒再停上去，只剩 0.2 秒
+ab eval "$P.holdToasts()" >/dev/null
 mouse_to "$P.part('toast-plain')"; click
-ab wait --fn "window.__toastAt > 0 && Date.now() - window.__toastAt > 1000" >/dev/null 2>&1 || true
-toast_xy=$(point "$P.toasts()[0]")
-ab wait --fn "Date.now() - window.__toastAt > 2700" >/dev/null 2>&1 || true
-ab mouse move ${=toast_xy} >/dev/null
-# 停上去它就停住不走；这一句没过是检查停晚了（提示条已经过了 4 秒），不是提示条的毛病
-check "停上去时提示条还在" "$P.toasts().length === 1"
-ab wait --fn "Date.now() - window.__toastAt > 4600" >/dev/null 2>&1 || true
-check "鼠标停在提示条上：到了 4 秒也不走" "$P.toasts().length === 1 && Date.now() - window.__toastAt > 4500"
-# 鼠标真离开的那一刻、提示条开始走的那一刻都在页面里记（待定第 94 张：原来挪开前另发一句记时间、走了以后再问一句算差，
-# 机器挤时这两个来回就占掉一秒多，补足的 1.5 秒对了也算出超过 2.5 秒）。没过时印出两个时刻
-ab eval "window.__toastLeft = 0; window.__toastGone = 0; \
-$P.toasts()[0].addEventListener('mouseleave', () => { window.__toastLeft = Date.now(); }, { once: true }); \
-window.__toastGoneWatch = new MutationObserver(() => { \
-  if (window.__toastLeft && !window.__toastGone && $P.toasts().length === 0) window.__toastGone = Date.now(); }); \
-window.__toastGoneWatch.observe(document.body, { childList: true, subtree: true, attributes: true }); true" >/dev/null
+expect "出来一条没有按钮的，停稳了" "$P.toasts().length === 1 && $corner"
+ab eval "$P.skipToasts(3800)" >/dev/null
+mouse_at "$P.toasts()[0]"
+ab eval "$P.letToastsGo()" >/dev/null; sleep 0.5
+check "鼠标停在提示条上：到了 4 秒也不走" "$P.toasts().length === 1"
+ab eval "$P.raceToasts(1500, 'mouseleave')" >/dev/null
 ab mouse move 4 4 >/dev/null
-expect "鼠标离开时只剩不到 1 秒：补足 1.5 秒再走，来得及看完" "(window.__toastGone > 0 && window.__toastGone - window.__toastLeft > 1400 \
-&& window.__toastGone - window.__toastLeft < 2500) || JSON.stringify({ left: window.__toastLeft, gone: window.__toastGone, now: Date.now() })"
-ab eval "window.__toastGoneWatch.disconnect(); true" >/dev/null
+expect "鼠标离开时只剩不到 1 秒：补足 1.5 秒再走，来得及看完" "Math.abs($P.raceGap() ?? 9999) < 1000 || '和 1.5 秒的表差 ' + $P.raceGap() + ' 毫秒'"
 toasts_gone
 
 # —— 确认框
@@ -198,17 +187,11 @@ check "开菜单、再开下一级：两层都出来了" "$P.menus().length === 
 ab press Escape >/dev/null; ab press Escape >/dev/null; menus_gone
 check "菜单和下一级菜单出现、消失只淡入淡出，不从小放大（防：开了减少动态效果还在弹）" "window.__moved.filter((m) => m.includes('menu')).length === 0" || { moved_report; false; }
 toasts_gone
-# 等两条都出来再往下（机器挤时第二下点了以后半秒还没画出来，只看一眼会误报，待定第 98 张）。
-# 判的是「两条同时在过」（页面里一直数着最多同时几条），不是「判的那一刻还是两条」：一条只停 4 秒，
-# 机器挤时两下点得隔了三秒多，两条只同时在一小会儿，问一回的工夫就错过了（待定第 186 张：most 是 2、now 空）。
-# 没过时印出最多同时有过几条、现在剩的几条写的什么：分得清是第二条没出来，还是第一条走早了
-ab eval "window.__toastMost = 0; window.__toastWatch = new MutationObserver(() => { window.__toastMost = Math.max(window.__toastMost, $P.toasts().length); }); \
-window.__toastWatch.observe(document.body, { childList: true, subtree: true, attributes: true }); true" >/dev/null
-mouse_to "$P.part('toast-undo')"; click; sleep 0.3
-mouse_to "$P.part('toast-plain')"; click; sleep 0.5
-expect "两条提示条叠起来" "Math.max(window.__toastMost, $P.toasts().length) >= 2 || JSON.stringify({ most: window.__toastMost, \
-now: [...document.querySelectorAll('.toast')].map((t) => [t.textContent, t.dataset.leaving ?? '']) })"
-ab eval "window.__toastWatch.disconnect(); true" >/dev/null
+ab eval "$P.holdToasts()" >/dev/null
+mouse_to "$P.part('toast-undo')"; click
+mouse_to "$P.part('toast-plain')"; click
+expect "两条提示条叠起来" "$P.toasts().length === 2 || [...document.querySelectorAll('.toast')].map((t) => t.textContent + (t.dataset.leaving ?? '')).join('，')"
+ab eval "$P.letToastsGo()" >/dev/null
 check "提示条进来时不往上滑，叠起来时前一条不往上挪，只淡入（防：开了减少动态效果还在滑）" "window.__moved.filter((m) => m.includes('toast')).length === 0" || { moved_report; false; }
 # 等它们自己走，不按 Esc：没有菜单、确认框接着 Esc 时，后台浏览器按了 Esc 以后就不再出新的一帧，后面要等帧的一步会卡住（和零件无关，main 上一样）
 toasts_gone

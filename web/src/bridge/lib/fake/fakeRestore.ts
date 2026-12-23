@@ -1,8 +1,9 @@
 // 假外框里的从备份还原（第 1 段第 30 张工单，照后台 app/Sources/Agent/Restore/Restorer.swift 的样子回）。检查经 window.__fakeShell.backup.restore 摆布。
 // 找一找回 checked 摆的那个（不摆是找到了昨天那一份）；开始以后照真后台一步步走：拿回数据库（fraction 一点点涨）→ 后台重开（restart）→
-// 一条条下收藏里的文件（done 涨到 total）→ 逐个核对 → 好了；每一步隔 step 毫秒。暂停了停在那里，接着从那里走。
+// 一条条下收藏里的文件（done 涨到 total）→ 逐个核对 → 好了。暂停了停在那里，接着从那里走。
 // 真后台把进度记在资料库里，后台重开、网页整页重开都接着；这里记在 sessionStorage（检查做完要清掉，见 web/checks/restore.sh），整页重开后接着走。
 import { RESTORE_CHECK_PATH, RESTORE_PATH, RESTORE_PAUSE_PATH, RESTORE_START_PATH, RESTORING } from '../restoreProtocol';
+import { later, paceControls } from './pace';
 
 export const FAKE_RESTORE_KEY = 'himind.fake.restore';
 
@@ -21,8 +22,6 @@ export interface FakeRestoreControls {
   checked: { ok: boolean; message?: string; field?: string; time?: string; files?: number; bytes?: number; macs?: FakeRestoreMac[] } | null;
   /** 网页最后一回送来的正文（检查看送的对不对；真后台不回密码） */
   sent: Record<string, unknown> | null;
-  /** 每一步隔多久（毫秒） */
-  step: number;
 }
 
 export interface FakeRestoreMac {
@@ -37,9 +36,12 @@ type Reply = { status: number; body: unknown };
 
 const YESTERDAY = () => new Date(Date.now() - 86_400_000).toISOString();
 
+/** 重开之前做到哪了；停住的（检查用 pace 停的），重开以后照旧停着 */
 function saved(): Partial<FakeRestoreControls> {
   try {
-    return JSON.parse(sessionStorage.getItem(FAKE_RESTORE_KEY) ?? '{}') as Partial<FakeRestoreControls>;
+    const { held, ...rest } = JSON.parse(sessionStorage.getItem(FAKE_RESTORE_KEY) ?? '{}') as Partial<FakeRestoreControls> & { held?: boolean };
+    if (held) paceControls.hold('restoreLibrary');
+    return rest;
   } catch {
     return {};
   }
@@ -48,35 +50,37 @@ function saved(): Partial<FakeRestoreControls> {
 export function fakeRestore() {
   const controls: FakeRestoreControls = {
     phase: 'idle', blocked: '资料库中已有 12 条收藏。从备份还原仅适用于空资料库（如更换 Mac 时）', snapshot_time: null, done: 0, total: 6, paused: false, message: null,
-    mismatched: null, fraction: null, checked: null, sent: null, step: 300,
+    mismatched: null, fraction: null, checked: null, sent: null,
     ...saved(),
   };
   const keep = () => {
     try {
       const { checked: _checked, sent: _sent, ...rest } = controls;
-      sessionStorage.setItem(FAKE_RESTORE_KEY, JSON.stringify(rest));
+      sessionStorage.setItem(FAKE_RESTORE_KEY, JSON.stringify({ ...rest, held: paceControls.held('restoreLibrary') }));
     } catch {
       // 存不了就不接着
     }
   };
   const state = () => {
-    const { checked: _checked, sent: _sent, step: _step, ...rest } = controls;
+    const { checked: _checked, sent: _sent, ...rest } = controls;
     return Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== null));
   };
   const ok = (): Reply => ({ status: 200, body: state() });
   const no = (status: number, error: string): Reply => ({ status, body: { error } });
 
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  /** 往前走一步（暂停了、做完了不走） */
+  let waiting = false;
+  /** 能往前走：在做、没暂停、没断（message 写着断在哪；检查把它拿掉以后，网页再来问一回就接着走） */
+  const moving = () => !controls.paused && !(controls.phase === 'files' && controls.message) && RESTORING.includes(controls.phase);
+  /** 往前走一步 */
   function tick() {
-    timer = null;
-    if (controls.paused || !RESTORING.includes(controls.phase)) return;
+    waiting = false;
+    if (!moving()) return;
     if (controls.phase === 'database') {
       controls.fraction = Math.min(1, (controls.fraction ?? 0) + 0.25);
       if (controls.fraction >= 1) Object.assign(controls, { phase: 'restart', fraction: null });
     } else if (controls.phase === 'restart') {
       controls.phase = 'files';
-    } else if (controls.phase === 'files' && !controls.message) {
+    } else if (controls.phase === 'files') {
       controls.done = Math.min(controls.total, controls.done + 1);
       if (controls.done >= controls.total) controls.phase = 'verify';
     } else if (controls.phase === 'verify') {
@@ -86,7 +90,9 @@ export function fakeRestore() {
     schedule();
   }
   function schedule() {
-    if (!timer && !controls.paused && RESTORING.includes(controls.phase)) timer = setTimeout(tick, controls.step);
+    if (waiting || !moving()) return;
+    waiting = true;
+    later('restoreLibrary', tick);
   }
   schedule();
 

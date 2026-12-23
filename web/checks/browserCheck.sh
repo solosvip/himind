@@ -142,7 +142,18 @@ settle() {
   local frames="new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done(true))); setTimeout(() => done(false), 2000); })"
   AGENT_BROWSER_SESSION="$session" agent-browser eval "$frames" >/dev/null 2>&1 || true
 }
+# 窗口的界面都带着 ?rush 开：假后台里会自己往下走的活（转文字、下载、备份……）一步不等。要看中间那一步的，先用 __fakeShell.pace 停住，
+# 看完放一步（src/bridge/lib/fake/pace.ts），别靠它在那一步多停一会儿：机器一忙，检查来晚了就看不到（v0.4.675）
+pace=window.__fakeShell.pace
+rushed() {
+  local page=${1%%\#*} rest=""
+  [[ $1 != *\#* ]] || rest="#${1#*\#}"
+  if [[ $page == *\?* ]]; then print -r -- "${page/\?/?rush&}$rest"; else print -r -- "$page?rush$rest"; fi
+}
 ab() {
+  # 找靠赶时间的检查：HIMIND_WEB_SLOW=2 时每一句之前先等 2 秒，照机器很忙时来，不该有一条没过（平时不开，整套要几个小时，点名跑）
+  [[ -z ${HIMIND_WEB_SLOW-} ]] || sleep $HIMIND_WEB_SLOW
+  if [[ $1 == open && ${2-} == */web/index.html* ]]; then set -- open "$(rushed "$2")" "${@:3}"; fi
   AGENT_BROWSER_SESSION="$session" agent-browser "$@" || return
   if [[ $1 == press && $2 == *Escape* ]]; then AGENT_BROWSER_SESSION="$session" agent-browser tab t1 >/dev/null 2>&1 || true; settle; fi
   if [[ $1 == set && $2 == viewport ]]; then settle; fi

@@ -145,7 +145,7 @@ import Testing
     }
 
     private func waitForRequest(_ remote: FakeXServer, after count: Int) async throws {
-        for _ in 0..<200 {
+        for _ in Patience() {
             if remote.requests.count > count { return }
             try await Task.sleep(for: .milliseconds(5))
         }

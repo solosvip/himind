@@ -11,8 +11,8 @@ import Testing
     }
 
     func waitFor(_ signals: Signals, count: Int) async throws {
-        for _ in 0..<200 where signals.all.count < count { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(signals.all.count >= count, "4 秒没等到第 \(count) 个：\(signals.all)")
+        for _ in Patience() { guard signals.all.count < count else { break }; try await Task.sleep(for: .milliseconds(20)) }
+        #expect(signals.all.count >= count, "没等到第 \(count) 个：\(signals.all)")
     }
 
     @Test("连上、有新的、记不全、后台关了又开") func lifecycle() async throws {
@@ -92,7 +92,7 @@ import Testing
         try await waitFor(signals, count: 1)
         #expect(signals.all == [.approval], "防：要允许时只说「后台没开」，用户不知道去哪里点")
         // 等它又试过几回再看（不按固定的时间等：别的测试一起跑、机器忙时 50 毫秒一回会拖慢，待定第 53 张）
-        for _ in 0..<200 where approval.asked < 3 { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in Patience() { guard approval.asked < 3 else { break }; try await Task.sleep(for: .milliseconds(20)) }
         #expect(approval.asked >= 3, "防：要允许以后不再试，允许了也接不上")
         #expect(signals.all == [.approval], "防：一直要允许时每回都说一遍")
 

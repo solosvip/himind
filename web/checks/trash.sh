@@ -54,16 +54,19 @@ ab eval "$T.undo()" >/dev/null
 expect "⌘Z：扔掉的那条回到原来的位置，重新打开（防：撤销了还得自己去找它）" "$T.item(window.__o[1]).trashed === false && JSON.stringify($T.ids().slice(0, 3)) === JSON.stringify(window.__o.slice(0, 3)) && $T.opened() === window.__o[1] && $T.trashCount() === '1'"
 expect "⌘Z 的提示条写着撤的是哪一步、是哪条" "$T.last() === '已撤销：移到废纸篓「' + $T.head(window.__o[1]) + '」'"
 
-# —— 还在收的时候（动画放慢 12 倍，一下收约 3 秒）：列表留着它，不一下子没了；后台说放好了提示条就出来，这时马上 ⌘Z 也撤得了，它放回来
-ab eval "document.documentElement.style.setProperty('--motion-scale', '12'); window.__q = $T.ids()[1]; $T.rowOf(window.__q).click(); true" >/dev/null
-expect "（动画放慢）打开第 2 条" "$T.opened() === window.__q"
-ab eval "$T.del()" >/dev/null
-expect "按 ⌘⌫、后台说放好了：还在收，列表留着它，提示条已经出来（防：收到一半一下子没了、下面的往上跳；提示条等收完才出来，这时 ⌘Z 撤不了）" "$T.item(window.__q).trashed === true && !!$T.rowOf(window.__q) && $T.rowOf(window.__q).getAnimations().some((a) => a.playState === 'running') && $T.last() === '已将「' + $T.head(window.__q) + '」移到废纸篓'"
+# —— 还在收的时候（收到四成停住，看完再放）：列表留着它，不一下子没了；后台说放好了提示条就出来，这时马上 ⌘Z 也撤得了，它放回来
+ab eval "window.__q = $T.ids()[1]; $T.rowOf(window.__q).click(); true" >/dev/null
+expect "打开第 2 条，不在动" "$T.opened() === window.__q && !$S.animating()"
+ab eval "$S.holdToasts(); $S.holdMotion(); $T.del()" >/dev/null
+expect "按 ⌘⌫、后台说放好了：还在收，列表留着它，提示条已经出来（防：收到一半一下子没了、下面的往上跳；提示条等收完才出来，这时 ⌘Z 撤不了）" \
+  "$T.item(window.__q).trashed === true && !!$T.rowOf(window.__q) \
+  && $T.rowOf(window.__q).getAnimations().some((a) => a.playState === 'paused') \
+  && $T.last() === '已将「' + $T.head(window.__q) + '」移到废纸篓'"
 ab eval "$T.undo()" >/dev/null
 expect "还在收就按 ⌘Z：撤回来了，那一行马上放回来、看得清，还开着它" "$T.item(window.__q).trashed === false && !!$T.rowOf(window.__q) && $T.rowOf(window.__q).getAnimations().length === 0 && getComputedStyle($T.rowOf(window.__q)).opacity === '1' && $T.opened() === window.__q"
-sleep 3.5
+ab eval "$S.letMotionGo(); $S.letToastsGo()" >/dev/null
+sleep 0.5
 check "原来那一下该收完的时候过了：它还在列表里，还开着（防：撤了以后收完照样拿掉）" "$T.ids().includes(window.__q) && $T.opened() === window.__q && $T.trashCount() === '1'"
-ab eval "document.documentElement.style.removeProperty('--motion-scale')" >/dev/null
 
 # —— 最后一条：换成上面一条；提示条上的「撤销」也重新打开
 ab eval "window.__end = $T.order().at(-1); window.__above = $T.order().at(-2); $S.listScroller().scrollTop = $S.listScroller().scrollHeight; true" >/dev/null
@@ -190,13 +193,13 @@ expect "松手：那一条进了废纸篓，提示条带撤销" "$T.item(window.
 ab set viewport 1440 900 >/dev/null
 
 # —— 扔进废纸篓马上去废纸篓放回：前一页那几行还没收完，也挡不住这一下（2026-11-19 CI 上抓到：收起还没走完就去点「放回」，这一下被悄悄吞了，什么反应都没有）
-# 动画放慢 20 倍（收起要 4.8 秒），点「放回」时前一页那一条一定还在收
+# 收到四成停住，点「放回」时前一页那一条一定还在收
 ab eval "$S.\$('.sb [data-scope=\"\"]').click()" >/dev/null
 expect "回到全部推文" "$S.title() === '全部推文' && $S.rows().length > 0 && !$S.animating()"
 ab eval "window.__q = $T.ids()[0]; $T.rowOf(window.__q).click(); true" >/dev/null
 expect "打开第一条" "$T.opened() === window.__q && !$S.animating()"
-ab eval "document.documentElement.style.setProperty('--motion-scale', '20'); $T.del(); true" >/dev/null
-expect "放慢动画、按 ⌘⌫：后台已经放进废纸篓，那一行还在收" "$T.item(window.__q).trashed === true && !!$T.rowOf(window.__q)"
+ab eval "$S.holdToasts(); $S.holdMotion(); $T.del()" >/dev/null
+expect "按 ⌘⌫：后台已经放进废纸篓，那一行还在收" "$T.item(window.__q).trashed === true && !!$T.rowOf(window.__q)"
 ab eval "$S.\$('.sb [data-scope=\"废纸篓\"]').click()" >/dev/null
 expect "马上去废纸篓：那一条在里面" "$S.title() === '废纸篓' && !!$T.rowOf(window.__q)"
 ab eval "$T.rowOf(window.__q).querySelector('[data-act=\"restore\"]').click(); true" >/dev/null
@@ -204,7 +207,7 @@ expect "点这一条上的「放回」：放回去了，提示条说放回了（
 # 放回那一下也在收，不等它收完就回全部推文
 ab eval "$S.\$('.sb [data-scope=\"\"]').click()" >/dev/null
 expect "马上回全部推文：放回的那一条在列表里，好好地画着（防：换页时没收完的那一行收成 0 高、看不见）" "$S.title() === '全部推文' && $T.rowOf(window.__q)?.getBoundingClientRect().height > 40 && getComputedStyle($T.rowOf(window.__q)).opacity === '1'"
-ab eval "document.documentElement.style.removeProperty('--motion-scale'); true" >/dev/null
-sleep 5
+ab eval "$S.letMotionGo(); $S.letToastsGo()" >/dev/null
+sleep 1
 check "前一页那两回收完以后也不动列表：那一条还在（防：回到同一页 pageKey 一样，收完把放回来的又从列表里拿掉）" "!!$T.rowOf(window.__q) && $T.rowOf(window.__q).getBoundingClientRect().height > 40"
 no_page_errors "扔进废纸篓马上放回"

@@ -24,15 +24,25 @@ import WebKit
         window.isReleasedWhenClosed = false
         window.contentView = view
         view.loadHTMLString("<script>window.got = []; addEventListener('keydown', (event) => { got.push(event.code + event.metaKey); \(caught ? "event.preventDefault();" : "") }, true)</script>", baseURL: nil)
-        for _ in 0..<250 where (try? await view.evaluateJavaScript("Array.isArray(window.got)") as? Bool) != true { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in Patience() {
+            if (try? await view.evaluateJavaScript("Array.isArray(window.got)") as? Bool) == true { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
         #expect(window.makeFirstResponder(view))
 
         let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime,
                                                   windowNumber: window.windowNumber, context: nil, characters: "q", charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 12))
         #expect(view.performKeyEquivalent(with: event), "键没先交给网页")
-        for _ in 0..<150 where (try? await view.evaluateJavaScript("got.join()") as? String) != "KeyQtrue" { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in Patience() {
+            if (try? await view.evaluateJavaScript("got.join()") as? String) == "KeyQtrue" { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
         #expect(try await view.evaluateJavaScript("got.join()") as? String == "KeyQtrue")
-        if caught { try await Task.sleep(for: .milliseconds(500)) } else { for _ in 0..<150 where counter.times == 0 { try await Task.sleep(for: .milliseconds(20)) } }
+        if caught {
+            try await Task.sleep(for: .milliseconds(500))
+        } else {
+            for _ in Patience() { guard counter.times == 0 else { break }; try await Task.sleep(for: .milliseconds(20)) }
+        }
         #expect(counter.times == (caught ? 0 : 1))
     }
 

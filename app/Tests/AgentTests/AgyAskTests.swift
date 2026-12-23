@@ -115,12 +115,12 @@ import Testing
     @Test("它一动用工具就停掉这一回、说清楚，不等它说完")
     func toolUse() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let fake = try FakeAgy(in: folder, steps: [FakeAgy.initialized(), FakeAgy.opened,
-                                                   FakeAgy.say([FakeAgy.chunk("我先"), FakeAgy.toolCall]) + "\nsleep 30\n" + FakeAgy.say([FakeAgy.done()])])
+        let work = FakeAgy.say([FakeAgy.chunk("我先"), FakeAgy.toolCall]) + "\nsleep \(Patience.stuck)\n" + FakeAgy.say([FakeAgy.done()])
+        let fake = try FakeAgy(in: folder, steps: [FakeAgy.initialized(), FakeAgy.opened, work])
         let start = ContinuousClock.now
         let said = await asker(fake).ask(Self.messages)
         #expect(said.failureMessage == "Antigravity 想动用工具，himind 不允许，已停止", "防：它动用了工具，还把它说的话当成译文")
-        #expect(ContinuousClock.now - start < .seconds(10), "防：等它自己说完")
+        #expect(ContinuousClock.now - start < Patience.limit, "防：等它自己说完")
     }
 
     @Test("出错说成人话：没登录、用量到上限、内容太长、它报的错、回错不带编号、拒绝回答、太长、没回内容、没起来就退了")
@@ -142,11 +142,11 @@ import Testing
             ("没内容", [FakeAgy.initialized(), FakeAgy.opened, FakeAgy.say([FakeAgy.chunk(" "), FakeAgy.done()])], "Antigravity 未返回内容"),
             ("退了", ["echo 'boom: cannot start' >&2; exit 3"], "Antigravity 异常退出（退出码 3）：boom: cannot start"),
             ("退前让登录", ["echo 'Please sign in to use Antigravity' >&2; exit 1"], "Antigravity 未登录或登录已过期，请在终端中运行 agy 登录"),
-            ("一行太长", ["head -c \(ProgramRun.maxLine + 1024) /dev/zero | tr '\\0' a; sleep 30"], "回复过长，超出了 Antigravity 单次回复的上限"),
+            ("一行太长", ["head -c \(ProgramRun.maxLine + 1024) /dev/zero | tr '\\0' a; sleep \(Patience.stuck)"], "回复过长，超出了 Antigravity 单次回复的上限"),
         ]
-        // 都是马上就回的；时限短一点，哪一种没认出来、干等着的，20 秒就报出来
+        // 都是马上就回的；时限比产品里的短，哪一种没认出来、干等着的，不用等二十分钟才报出来
         var limits = LocalAsk.Limits()
-        limits.patience = .init(first: .seconds(20), quiet: .seconds(20), grace: .milliseconds(200))
+        limits.patience = .init(first: Patience.limit, quiet: Patience.limit, grace: .milliseconds(200))
         for (name, steps, expected) in cases {
             let fake = try FakeAgy(in: folder.appending(path: name), steps: steps)
             let got = await asker(fake, limits: limits).ask(Self.messages).failureMessage
@@ -158,27 +158,27 @@ import Testing
     func tooLong() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = try FakeAgy(in: folder, steps: [FakeAgy.initialized(), FakeAgy.opened,
-                                                   FakeAgy.say([FakeAgy.chunk("一二三"), FakeAgy.chunk("四五六")]) + "\nsleep 30"])
+                                                   FakeAgy.say([FakeAgy.chunk("一二三"), FakeAgy.chunk("四五六")]) + "\nsleep \(Patience.stuck)"])
         var limits = LocalAsk.Limits()
         limits.maxText = 4
         let start = ContinuousClock.now
         #expect(await asker(fake, limits: limits).ask(Self.messages).failureMessage == "回复过长，超出了 Antigravity 单次回复的上限")
-        #expect(ContinuousClock.now - start < .seconds(10))
+        #expect(ContinuousClock.now - start < Patience.limit)
     }
 
     @Test("开了会话一直不出字：到点停掉，说没开始回复；只想不出字的也一样（和 Claude Code 一样只认出字）")
     func stalls() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        // 起步的时限从起程序算、包括握手那三问一答，检查一起跑、机器忙时也要来得及：给 5 秒；出字以后的给 1 秒
+        // 起步的时限从起程序算、包括握手那三问一答；机器忙时握手没做完就到点，说的也是这一句。出字以后的给 1 秒
         var limits = LocalAsk.Limits()
         limits.patience = .init(first: .seconds(5), quiet: .seconds(1), grace: .milliseconds(200))
-        let silent = try FakeAgy(in: folder.appending(path: "不出字"), steps: [FakeAgy.initialized(), FakeAgy.opened, "sleep 30"])
+        let silent = try FakeAgy(in: folder.appending(path: "不出字"), steps: [FakeAgy.initialized(), FakeAgy.opened, "sleep \(Patience.stuck)"])
         let start = ContinuousClock.now
         let waited = await asker(silent, limits: limits).ask(Self.messages).failureMessage
         #expect(waited == "Antigravity 响应超时：5 秒内未开始回复，已停止")
-        #expect(ContinuousClock.now - start < .seconds(12), "防：卡住了一直等")
+        #expect(ContinuousClock.now - start < Patience.limit, "防：卡住了一直等")
         let thinking = try FakeAgy(in: folder.appending(path: "想了不说"), steps: [FakeAgy.initialized(), FakeAgy.opened,
-                                                                              FakeAgy.say([FakeAgy.thought]) + "\nsleep 30"])
+                                                                              FakeAgy.say([FakeAgy.thought]) + "\nsleep \(Patience.stuck)"])
         let thought = await asker(thinking, limits: limits).ask(Self.messages).failureMessage
         #expect(thought == "Antigravity 响应超时：5 秒内未开始回复，已停止", "防：一直在想、不出字，到点也不停")
     }

@@ -29,7 +29,6 @@ ab eval "(() => {
     models: ['fable', 'opus', 'sonnet', 'haiku'].map((id) => ({ id, name: id })) };
   window.__claude = claude;
   local.tools = [claude, { id: 'agy', name: 'Antigravity', state: 'not_logged_in', note: '还没登录：在终端里运行 agy 登录', version: '1.5.23', path: '/x/agy', models: [] }];
-  local.findWait = 400;
   local.looked = ['后台的程序搜索路径：/usr/bin、/bin', '登录 shell 的路径：/opt/homebrew/bin'];
 })()" >/dev/null
 enter_settings '模型'
@@ -127,11 +126,12 @@ ab eval "[...$L.find().querySelectorAll('.button')].find((b) => b.textContent ==
 expect "点复制查找记录：找过的地方一行一个进了剪贴板（防：用户说不清 himind 找过哪里）" \
   "window.__fakeShell.sent.filter((one) => one.type === 'copy').at(-1)?.text === '后台的程序搜索路径：/usr/bin、/bin\\n登录 shell 的路径：/opt/homebrew/bin' && $A.last() === \
   '已复制查找记录'"
-ab eval "(() => { const local = window.__fakeShell.ai.local; local.found = [window.__claude]; local.findWait = 1500; })(); \
+ab eval "(() => { const local = window.__fakeShell.ai.local; local.found = [window.__claude]; $pace.hold('localTools'); })(); \
   [...$L.find().querySelectorAll('.button')].find((b) => b.textContent === '重新查找').click()" >/dev/null
 expect "点重新查找：深找一遍，最后一行写正在查找、按钮在忙" \
   "JSON.stringify($L.finds().at(-1)) === JSON.stringify({ deep: true }) && $L.find().querySelector('.set-label').textContent === '正在查找本机的 AI 工具' && \
   $L.find().querySelector('[aria-busy]')?.textContent === '重新查找'"
+ab eval "$pace.release('localTools')" >/dev/null
 expect "找完：装好的 Claude Code 出来了、能测试，最后一行回到「没看到你装的工具？」（防：找完了名单不刷新）" \
   "!!$L.tool('claude')?.querySelector('.set-test') && $L.find().querySelector('.set-label').textContent === '没看到你装的工具？'"
 

@@ -73,7 +73,9 @@ import Testing
         let (agent, servers) = try await Self.ready(memory: Self.tight)
         defer { agent.stop(); servers.stop() }
         let speech = agent.library.appending(path: "模型/Tiny-ASR")
-        try Data("3".utf8).write(to: speech.appending(path: "慢.txt"))
+        // 停在转文字上，下面几样都看完了才放行（原来是慢 3 秒：机器忙时还没看，它已经转完、轮到建索引了，2026-12-23 CI）
+        let gate = speech.appending(path: "卡住-0.txt")
+        try Data().write(to: gate)
         let before = try Self.lines(speech.appending(path: "calls.txt"))  // 下完试转的那一回也记在里面
         #expect(try await agent.startTranscribe().status == 200)
         try await Self.until { try Self.lines(speech.appending(path: "calls.txt")) > before }
@@ -85,7 +87,7 @@ import Testing
         #expect(process.status == 200 && process.body["waiting_for"] == .string(SpeechSetup.work), "点「现在处理」：网页照它弹提示条：\(process.body)")
         #expect(try await LocalQueueTests.change(agent, LocalModelAPI.QueueChange(running: true)).waitingFor == SpeechSetup.work, "点「现在开始」")
 
-        try FileManager.default.removeItem(at: speech.appending(path: "慢.txt"))
+        try FileManager.default.removeItem(at: gate)
         await agent.agent.transcriber.idle()
         try await Self.until { try await agent.agent.library.semanticProgress().left == 0 }
         #expect(try await LocalQueueTests.queue(agent).waitingFor == nil)
@@ -184,13 +186,13 @@ import Testing
         return try String(contentsOf: file, encoding: .utf8).split(separator: "\n").count
     }
 
-    /// 等到条件成立（最多 20 秒）
+    /// 等到条件成立
     static func until(_ condition: @Sendable () async throws -> Bool) async throws {
-        for _ in 0..<400 {
+        for _ in Patience() {
             if try await condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("等了 20 秒还没等到")
+        Issue.record("\(Patience.ranOut)")
         throw CancellationError()
     }
 }

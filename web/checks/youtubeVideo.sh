@@ -99,7 +99,7 @@ expect "简介是中文的（新原型那条「I built a menu bar app…」）�
 
 # —— 没有字幕的转写（第 08 张；2026-12-17 用户在问答台定：YouTube 工具不打进安装包，要用时先问一句再下）
 ab eval "Object.assign(window.__fakeShell.settings.transcribe, { engine: 'online', url: 'https://api.openai.com/v1', model: 'whisper-1', key: 'sk-good' });
-  Object.assign(window.__fakeShell.video.youtubeTools, { wait: 150, held: true });
+  $pace.hold('youtubeTools'); $pace.step('youtubeTools'); $pace.step('youtubeTools'); // 停在下到 70% 那一截
   window.__yvNone2 = $Y.add('fakeVid0004', 'Another video without captions', null); $Y.card(window.__yvNone).click()" >/dev/null
 expect "没有字幕的：文字稿下面是「转写」胶囊，和别的平台一样（防：还写「这个视频没有字幕」，转不了）" \
   "$Y.sec()?.dataset.transcript === 'none' && $Y.cap()?.textContent === '转写'"
@@ -117,7 +117,7 @@ expect "再点「转写」又问（取消过不算答应）" "$Y.dialog()?.query
 ab eval "$Y.dialog().querySelector('[data-answer=yes]').click(); true" >/dev/null
 expect "点「下载并转写」：胶囊是在做、写下到几成，悬停说明写只下一次、下完自动转（防：看不出在等什么，以为卡住了）" \
   "$Y.cap()?.textContent === '正在下载 YouTube 工具 70%' && $Y.cap().title === '只需下载一次，下载完成后自动开始转写' && !!$Y.cap().querySelector('.vt-dot')"
-ab eval "window.__fakeShell.video.youtubeTools.held = false; true" >/dev/null
+ab eval "$pace.release('youtubeTools')" >/dev/null
 expect "下好了接着转：转好的文字稿照常出来（防：下完工具停住不转）" "!$Y.cap() && $Y.lines().length > 0"
 ab eval "$Y.card(window.__yvNone2).click()" >/dev/null
 expect "（检查自己的准备）打开另一条没有字幕的" "$Y.d('.vd-title')?.textContent === 'Another video without captions' && $Y.cap()?.textContent === '转写'"

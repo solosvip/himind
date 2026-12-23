@@ -189,13 +189,13 @@ import Testing
 
     /// 隔一会儿读一次名单，等 searching 变回 false
     private func settled(_ agent: TestAgent) async throws -> AIModelAPI.Models {
-        for _ in 0..<400 {
+        for _ in Patience() {
             let reply = try await agent.get(AIModelAPI.models)
             let models = try WindowAPI.decoder.decode(AIModelAPI.Models.self, from: reply.data)
             if !models.searching { return models }
             try await Task.sleep(for: .milliseconds(50))
         }
-        throw Rejection.badRequest("20 秒还没找完")
+        throw Rejection.badRequest("\(Patience.ranOut)找完")
     }
 }
 

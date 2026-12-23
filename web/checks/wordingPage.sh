@@ -166,7 +166,7 @@ ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 expect "写法：打开知识库，条目和自动打开的第一条画出来了" "document.querySelectorAll('.kb-row').length > 1 && !!document.querySelector('.kb-entry .en-related')"
 ab eval "$wording_js; $W.collect(); $S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "写法：回到 X" "!!$S.selected()"
-ab eval "window.__fakeShell.kbWait.compile = 300; $S.hit('KeyL', 'l')" >/dev/null
+ab eval "$S.hit('KeyL', 'l')" >/dev/null
 expect "写法：按 L，进知识库第 1 步摆好了" "document.querySelectorAll('.ing-field').length === 5"
 ab eval "$W.collect(); document.querySelector('.sheet-foot [data-variant=primary]').click()" >/dev/null
 expect "写法：到第 3 步预览" "!!document.querySelector('.ing-preview .en-title')"

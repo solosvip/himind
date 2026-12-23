@@ -77,7 +77,8 @@ import Testing
         // 防：X 在歇的时候别的网站也跟着干等
         try await until { try agent.rows("SELECT state FROM files WHERE name = '2.webp'") == [[.text("done")]] }
         var resting = try await state(agent)
-        for _ in 0..<200 where resting.phase != .resting {
+        for _ in Patience() {
+            guard resting.phase != .resting else { break }
             try await Task.sleep(for: .milliseconds(25))
             resting = try await state(agent)
         }
@@ -292,7 +293,7 @@ import Testing
     }
 
     func until(_ condition: () throws -> Bool) async throws {
-        for _ in 0..<400 where !(try condition()) { try await Task.sleep(for: .milliseconds(25)) }
+        for _ in Patience() { guard !(try condition()) else { break }; try await Task.sleep(for: .milliseconds(25)) }
         #expect(try condition())
     }
 

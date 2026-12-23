@@ -1,7 +1,8 @@
 // 假外框里的导入旧推文（第 1 段第 35 张工单，照后台 app/Sources/Agent/Import/OldTweetImporter.swift 的样子回）：记在内存里，刷新复原。
 // 检查经 window.__fakeShell.settings.oldTweets 摆布：选文件回 pick 摆的那个（null 是点了取消）；开始时 reject 摆了就照它的原话拒收；
-// 开始以后每隔 step 毫秒过 perStep 个对话，其中 existingEvery 个里有一个是本来就有的，过完 total 个就导完了；暂停了停在那里，接着从那里走。
+// 开始以后一步过 perStep 个对话，其中 existingEvery 个里有一个是本来就有的，过完 total 个就导完了；暂停了停在那里，接着从那里走。
 import { IMPORT_PATH, IMPORT_PAUSE_PATH, IMPORT_START_PATH } from '../importProtocol';
+import { later } from './pace';
 
 export interface FakeImportControls {
   phase: 'idle' | 'running' | 'done' | 'failed';
@@ -17,8 +18,7 @@ export interface FakeImportControls {
   pick: string | null;
   /** 开始时后台回这句错（null 是照常开始），比如选的不是旧推文数据库 */
   reject: string | null;
-  /** 每一步隔多久（毫秒）、过几个对话；每几个里有一个本来就有 */
-  step: number;
+  /** 每一步过几个对话；每几个里有一个本来就有 */
   perStep: number;
   existingEvery: number;
 }
@@ -29,11 +29,11 @@ type Route = (body: string | undefined) => Reply;
 export function fakeImport() {
   const controls: FakeImportControls = {
     phase: 'idle', path: null, done: 0, total: 19_323, added: 0, existing: 0, unreadable: 0, paused: false, message: null,
-    pick: '/Users/me/Documents/旧推文/twitter.db', reject: null, step: 400, perStep: 1_500, existingEvery: 50,
+    pick: '/Users/me/Documents/旧推文/twitter.db', reject: null, perStep: 1_500, existingEvery: 50,
   };
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let waiting = false;
   const state = () => {
-    const { pick: _pick, reject: _reject, step: _step, perStep: _perStep, existingEvery: _every, ...rest } = controls;
+    const { pick: _pick, reject: _reject, perStep: _perStep, existingEvery: _every, ...rest } = controls;
     return Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== null));
   };
   const ok = (): Reply => ({ status: 200, body: state() });
@@ -48,7 +48,7 @@ export function fakeImport() {
   };
 
   const tick = () => {
-    timer = null;
+    waiting = false;
     if (controls.phase !== 'running' || controls.paused) return;
     const step = Math.min(controls.perStep, controls.total - controls.done);
     const existing = Math.floor(step / controls.existingEvery);
@@ -56,10 +56,12 @@ export function fakeImport() {
     controls.existing += existing;
     controls.added += step - existing;
     if (controls.done >= controls.total) controls.phase = 'done';
-    else timer = setTimeout(tick, controls.step);
+    else go();
   };
   const go = () => {
-    if (!timer) timer = setTimeout(tick, controls.step);
+    if (waiting) return;
+    waiting = true;
+    later('importTweets', tick);
   };
 
   const start: Route = (body) => {

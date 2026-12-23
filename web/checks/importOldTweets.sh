@@ -23,9 +23,8 @@ expect "点了、在面板里点了取消：叫外框选的是旧推文数据库
   "$T.sent('pick').at(-1)?.what === 'tweet-database' && $import_starts.length === 0 && $I.phase === 'idle' && $import_button.textContent === '导入'"
 ab eval "Object.assign($I, { pick: '/Users/me/Documents/笔记.db', reject: '此文件不是旧推文数据库：其中没有存放推文的表（tweets）' }); $import_button.click()" >/dev/null
 expect "选的不是旧推文数据库：提示条说为什么，还是没导（防：选错了文件以为在导）" "[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('此文件不是旧推文数据库')) && $I.phase === 'idle'"
-# 先导得慢（一步 200 个，将近 30 秒才导完），点「暂停」前不会先导完：原来一步 2000 个、3 秒导完，机器忙时检查走到「暂停」已经导完了（2026-12-02 本机挤时撞上过）。
-# 点「接着导」时再调快，后面「导完了」照样很快等到
-ab eval "Object.assign($I, { pick: '/Users/me/Documents/旧推文/twitter.db', reject: null, step: 300, perStep: 200, total: 19323 }); $import_button.click()" >/dev/null
+# 停住一步一步放，走到「暂停」时不会已经导完了（2026-12-02 本机挤时撞上过）
+ab eval "Object.assign($I, { pick: '/Users/me/Documents/旧推文/twitter.db', reject: null }); $pace.hold('importTweets'); $import_button.click()" >/dev/null
 expect "选对了：开始导，说几个对话里过了几个、有进度条，按钮变「暂停」" "$I.phase === 'running' && /^正在导入旧推文：[\\d,]+ \\/ 19,323 个对话$/.test($import_label) && !!$import_row.querySelector('[role=progressbar]') && $import_button.textContent === '暂停'"
 import_note="$T.group('导入旧推文').querySelector('.set-info').getAttribute('aria-label')"
 check "说明（标题后面的 ⓘ）写着导的时候图片、头像先不下，头像导完慢慢补、图片在哪点着补（防：以为一导就去 X 下几万张图，或者不知道怎么补）" \
@@ -35,14 +34,17 @@ expect "正在导时去「资料库」：那里照样写着导到哪了、有进
 ab eval "$T.tab('高级').click()" >/dev/null
 expect "回到「高级」" "$T.title() === '高级' && $import_button?.textContent === '暂停'"
 check "送去后台的是选的那个文件（防：网页自己编路径）" "JSON.parse($import_starts.at(-1).body).path === '/Users/me/Documents/旧推文/twitter.db'"
+ab eval "$pace.step('importTweets')" >/dev/null
 expect "导着：添了几条跟着涨，说导的时候照常能用（防：以为导入时不能用）" "$I.done > 0 && /^已添加 [\\d,]+ 条.*；导入期间可正常使用$/.test($import_desc)"
 ab eval "$import_button.click()" >/dev/null
 expect "点「暂停」：说暂停了、怎么接着，按钮变「接着导」（防：暂停了以为卡住了）" "$I.paused === true && $import_desc === '已暂停。点「继续导入」从暂停处继续' && $import_button.textContent === '继续导入'"
 stopped=$(ab eval "$I.done")
+ab eval "$pace.release('importTweets')" >/dev/null
 sleep 1
 check "暂停着：不往下导" "$I.done === $stopped"
-ab eval "$I.perStep = 6000; $import_button.click()" >/dev/null
+ab eval "$pace.hold('importTweets'); $pace.step('importTweets'); $import_button.click()" >/dev/null
 expect "点「接着导」：接着往下" "$I.paused === false && $I.done > $stopped && $import_button.textContent === '暂停'"
+ab eval "$pace.release('importTweets')" >/dev/null
 expect "导完了：说添了几条、几条本来就有，标绿，按钮回到「导入旧推文」，进度条收起" \
   "$I.phase === 'done' && $import_label === '旧推文导入完成' && /^已添加 [\\d,]+ 条，[\\d,]+ 条已在 himind 中，未作改动。旧服务之后保存的内容可再次导入，仅添加新增部分$/.test($import_desc) && \
   $import_tone === 'success' && $import_button.textContent === '导入' && !$import_row.querySelector('[role=progressbar]')"

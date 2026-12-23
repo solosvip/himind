@@ -70,9 +70,19 @@ remote_menu='((text) => [...document.querySelectorAll(".menu:not([data-leaving])
 # 设置「备份」有一个地方、四份历史版本（第 29 张工单）：时间都写死在往年，两边拍的时候差一分钟也一样
 backup_versions='Object.assign(window.__fakeShell.backup, { password: true, destinations: [{ id: "d1", kind: "folder", name: "T7", location: "/Volumes/T7/himind备份", reachable: true }], versions: { d1: [[16, 3, 12, 3456, 1288490188], [15, 3, 10, 3450, 1286000000], [11, 3, 11, 3402, 1250000000], [1, 3, 9, 3300, 1200000000]].map(([day, hour, minute, files, bytes], i) => ({ id: "v" + i, time: new Date(2025, 9, day, hour, minute).toISOString(), files, bytes })) } })'
 # 从备份还原（第 30 张工单）：像刚换了新 Mac（空的资料库、还没设密码），找到的那一份时间写死在往年；还原中那张停在 1,234 / 3,456 条不往下走
+# （拍 main 那一回，它还没有 pace 的话照旧用 step 停；v0.4.675 合并以后可以只留 pace）
 backup_restore='Object.assign(window.__fakeShell.backup, { password: false, destinations: [], pick: "/Volumes/T7" }); Object.assign(window.__fakeShell.backup.restore, { blocked: null, checked: { ok: true, time: new Date(2025, 9, 16, 3, 12).toISOString(), files: 3456, bytes: 1288490188 } })'
 restore_fill='(() => { const box = document.querySelector(".sheet [data-field=backup_password] input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, "correct horse battery"); box.dispatchEvent(new Event("input", { bubbles: true })); })()'
-restore_files='Object.assign(window.__fakeShell.backup, { password: true, destinations: [{ id: "d1", kind: "folder", name: "T7", location: "/Volumes/T7/himind备份", reachable: true }] }); Object.assign(window.__fakeShell.backup.restore, { phase: "files", blocked: null, done: 1234, total: 3456, snapshot_time: new Date(2025, 9, 16, 3, 12).toISOString(), step: 1e9 })'
+restore_files='(() => {
+  const { backup, pace } = window.__fakeShell;
+  const t7 = { id: "d1", kind: "folder", name: "T7", location: "/Volumes/T7/himind备份", reachable: true };
+  Object.assign(backup, { password: true, destinations: [t7] });
+  Object.assign(backup.restore, {
+    phase: "files", blocked: null, done: 1234, total: 3456, snapshot_time: new Date(2025, 9, 16, 3, 12).toISOString(),
+  });
+  if (pace) pace.hold("restoreLibrary");
+  else backup.restore.step = 1e9;
+})()'
 open_library='document.querySelector("[data-tab=\"资料库\"]").click()'
 library_ready='!!document.querySelector(".settings .set-store-legend")'
 # 「收集」：四行入口、总表、「下载状态」里补下载那一行、图片清晰度都读到了

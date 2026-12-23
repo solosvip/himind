@@ -106,7 +106,8 @@ import Testing
         let started = try await agent.send("POST", ChatGPTAPI.signIn, body: Data("{}".utf8), origin: nil)
         try await fake.approve(try #require(started.body["url"].string))
         var state = JSONValue.null
-        for _ in 0..<400 where state["signed_in"] != .bool(true) {
+        for _ in Patience() {
+            guard state["signed_in"] != .bool(true) else { break }
             state = try await agent.get(ChatGPTAPI.state, origin: nil).body
             try await Task.sleep(for: .milliseconds(25))
         }

@@ -22,7 +22,6 @@ ab eval "window.__dm = (() => {
   return { group, rows, row, lines, pick, value, desc, service, confirm, answer, heads, uses, menuItem };
 })()" >/dev/null
 D=window.__dm
-ab eval "window.__fakeShell.ai.testWait = 50" >/dev/null
 enter_settings 'AI 功能'
 expect "「AI 功能」里自动归类写着没选、不会归类" "!!$D.pick('自动归类') && $D.value('自动归类') === '不使用' && $D.desc('自动归类') === '未选择模型，新收藏不会自动归类'"
 to_tab 模型

@@ -28,7 +28,9 @@ import Testing
                     bodies[Int64(n)] = body
                 }
             }
-            for (id, body) in bodies { try database.search.record(item: id, text: body) }
+            // 一起写完再落盘（真后台也是和收藏一起写的）：一条条各自落盘，1500 条要写七千多回硬盘
+            let index = ItemSearch(raw)
+            try raw.transaction { for (id, body) in bodies { try index.record(item: id, text: body) } }
         }
 
         func remove() { try? FileManager.default.removeItem(at: path) }
@@ -63,15 +65,19 @@ import Testing
         #expect(try route("的鲸") == .unigram)
     }
 
-    @Test("搜到的和「原文里包含这个词」逐条一致：几个词都要有，英文不分大小写，顺序从新到旧", arguments: [
-        "鲸", "鲸鹦", "鹦鲸", "鲸鹦研究", "猫", "的", "模型", "代码", "大模型", "提示词工程", "向量检索",
-        "prompt", "prom", "gpt", "GPT", "AI", "ai", "Claude", "claude", "@karpathy", "karpathy", "#大模型", "4o",
-        "Claude 代码", "苹果 Swift", "睡眠 跑步 咖啡", "鲸鹦 模型", "qt", "鲸 AI",
-    ]) func matchesText(_ query: String) throws {
+    // 一份 1500 条的，这些词挨个搜。原来一个词编一份，二十九份一起编，霸着全部线程好一阵：
+    // 忙的时候，同时跑的别的检查要后台回句话，两分钟都轮不到（2026-12-23 CI，SettingsRoutesTests「120 秒没等到回话」）
+    @Test("搜到的和「原文里包含这个词」逐条一致：几个词都要有，英文不分大小写，顺序从新到旧") func matchesText() throws {
         let fixture = try Fixture(count: 1500)
         defer { fixture.remove() }
-        // 防：走索引的漏掉、跨标点连上的多搜，常见的词逐条比对比漏
-        #expect(try fixture.search(query) == fixture.expected(query), "\(query)")
+        for query in [
+            "鲸", "鲸鹦", "鹦鲸", "鲸鹦研究", "猫", "的", "模型", "代码", "大模型", "提示词工程", "向量检索",
+            "prompt", "prom", "gpt", "GPT", "AI", "ai", "Claude", "claude", "@karpathy", "karpathy", "#大模型", "4o",
+            "Claude 代码", "苹果 Swift", "睡眠 跑步 咖啡", "鲸鹦 模型", "qt", "鲸 AI",
+        ] {
+            // 防：走索引的漏掉、跨标点连上的多搜，常见的词逐条比对比漏
+            #expect(try fixture.search(query) == fixture.expected(query), "\(query)")
+        }
     }
 
     @Test("单字索引里挨着、原文里隔着标点的不算：「鼋，鼍」搜「鼋鼍」搜不到") func punctuation() throws {

@@ -128,7 +128,7 @@ slid="((s, down) => { const all = $S.frames(), after = all.find((f) => f.t > s.a
 ab set viewport 1280 800 >/dev/null
 ab eval "$S.rows()[1].click()" >/dev/null
 expect "1280 宽开着详情：两栏，侧栏收着" "$S.detail() === 'split' && $S.win().dataset.sidebar === 'closed' && !$S.win().dataset.cover"
-ab eval "$S.record(1400)" >/dev/null
+ab eval "$S.record(1400, 'resize')" >/dev/null
 ab set viewport 1000 800 >/dev/null
 expect "拖到 1000 宽：详情盖上来，滑完不留盖着的样子" "$S.frames().done === true && $S.detail() === 'overlay' && !$S.win().dataset.cover"
 # 没过时印出记到的滑动帧（几帧、每帧的左边缘和时刻、分界和盖住的位置），好看是帧不够、起点晚了还是真跳了（待定第 103 张）；
@@ -147,14 +147,14 @@ check "一次只显示一栏时详情本来就铺满，没有「铺满窗口阅�
 ab eval "$S.fullKey()" >/dev/null
 sleep 0.2
 check "一次只显示一栏时按 ⇧⌘↩ 不管用" "$S.detail() === 'overlay'"
-ab eval "$S.record(1400)" >/dev/null
+ab eval "$S.record(1400, 'resize')" >/dev/null
 ab set viewport 1280 800 >/dev/null
 expect "拉回 1280 宽：又是两栏，滑完不留盖着的样子" "$S.frames().done === true && $S.detail() === 'split' && !$S.win().dataset.cover"
 check "退回去的那一下：详情的左边缘从左边一路往右滑回列表右边" "(() => { const s = $slide, split = $split_x, over = $over_x; \
 const ok = $slid(s, false) && s[0].left < (split + over) / 2 && $S.frames().at(-1).left === split; \
 return ok || JSON.stringify({ frames: s.length, split, over, left: s.map((f) => f.left), t: s.map((f) => f.t), end: $S.frames().at(-1)?.left }); })()"
 check "退回去时列表在底下先换好 648 宽，露出来时已经排好" "$slide.every((f) => f.list === $S.px('--list-split-w'))"
-ab eval "$S.record(1600)" >/dev/null
+ab eval "$S.record(1600, 'resize')" >/dev/null
 ab set viewport 1000 800 >/dev/null
 ab set viewport 1280 800 >/dev/null
 expect "拖窄又马上拖回去：最后还是两栏" "$S.frames().done === true && $S.detail() === 'split' && !$S.win().dataset.cover"

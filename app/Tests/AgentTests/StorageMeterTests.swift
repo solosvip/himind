@@ -91,13 +91,13 @@ import Testing
         #expect(!after.measuring && after.parts == [.init(name: "items", bytes: 40)] && calls == 2, "防：删掉已下好的以后「已用空间」不变小：\(after)")
     }
 
-    /// 隔一会儿再要，等到条件成立（最多 10 秒）
+    /// 隔一会儿再要，等到条件成立
     func until(_ meter: StorageMeter, _ condition: (SettingsAPI.Storage) -> Bool) async throws -> SettingsAPI.Storage {
-        for _ in 0..<200 {
+        for _ in Patience() {
             let now = await meter.current()
             if condition(now) { return now }
             try await Task.sleep(for: .milliseconds(50))
         }
-        throw RawHTTP.Failure(description: "等了 10 秒还没数完")
+        throw RawHTTP.Failure(description: "\(Patience.ranOut)数完")
     }
 }

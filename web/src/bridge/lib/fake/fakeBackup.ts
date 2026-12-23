@@ -1,14 +1,14 @@
 // 假外框里的备份（第 1 段第 27 张工单，照后台 app/Sources/Agent/Backup/Backups.swift 的样子回）：都记在内存里，刷新复原。
-// 设密码只能一次、至少 8 个字；加文件夹先等 settle 毫秒（真后台要在那里建好备份）；立即备份先拍快照、再一个个目的地慢慢传完，连着的记成功、拔了的记失败。
+// 设密码只能一次、至少 8 个字；加文件夹先等一会儿（真后台要在那里建好备份）；立即备份先拍快照、再一个个目的地慢慢传完，连着的记成功、拔了的记失败。
 // 选文件夹不弹面板：回 pick 摆的那个（null 是点了取消）。检查经 window.__fakeShell.backup 摆布。
 // 服务器、对象存储（第 28 张）：测试连接回 tested 摆的那个（不摆是「连上了：那里还没有备份」）；添加时 tested 摆的是不通的就照它的原话拒收，通的照后台的样子记下。
 // 自动备份（第 29 张）：规矩照存照回（hours 只收 1、2、3、6、12，hour 只收 0～23）；next_at、on_battery 照摆的回；每备份成一回在 versions 里多一份，
 // 历史版本照它回（新的在前），historyReject、scheduleReject 摆了就照它的原话拒收。
 // 从备份还原（第 30 张）在 fakeRestore.ts，经 restore 摆布；还原期间立即备份回 409，拿回的数据库换上以后备份密码、T7 跟着回来。
-// 改备份密码（第 30 张）：旧密码对得上 sent 才改；连着的等 passwordWait 毫秒换好，没连着的记成还是旧密码，下回备份时连着就先换。
-// 另一台 Mac（备份整理第 02、11 张）：多存了哪几条照 extra 回（extraReject 摆了就照它的原话拒收，先等 extraWait 毫秒）；答已不用、带 merge 的，
+// 改备份密码（第 30 张）：旧密码对得上 sent 才改；连着的过一会儿换好，没连着的记成还是旧密码，下回备份时连着就先换。
+// 另一台 Mac（备份整理第 02、11 张）：多存了哪几条照 extra 回（extraReject 摆了就照它的原话拒收，先等一会儿）；答已不用、带 merge 的，
 // 把 extra 记成整理备份里选了恢复的整条收藏，照整理备份的样子一条条取回。
-// 恢复演练（第 30 张）：点了先回正在演练，等 drillWait 毫秒记下结果（drillFail 摆了就照它的原话记成没通过；drillReject 摆了就照它的原话拒收）；不做每月自动的那一回。
+// 恢复演练（第 30 张）：点了先回正在演练，过一会儿记下结果（drillFail 摆了就照它的原话记成没通过；drillReject 摆了就照它的原话拒收）；不做每月自动的那一回。
 import {
   BACKUP_ADD_PATH,
   BACKUP_CHANGE_PASSWORD_PATH,
@@ -31,6 +31,7 @@ import { BACKUP_MACS_EXTRA_PATH, MAC_EXTRA_TITLES } from '../macsProtocol';
 import { RESTORE_PATHS } from '../restoreProtocol';
 import { fakeRestore, type FakeRestoreControls } from './fakeRestore';
 import { fakeTidy, TIDY_PATHS, type FakeTidyControls } from './fakeTidy';
+import { paceControls, pause, type FakePace, type Job } from './pace';
 
 /** 照后台回的样子写的一个目的地（字段名带下划线） */
 export interface FakeDestination {
@@ -71,9 +72,6 @@ export interface FakeBackupControls {
   } | null;
   /** 点「选文件夹」时外框回哪个（null 是点了取消） */
   pick: string | null;
-  /** 加文件夹要等多久、一个目的地传多久（毫秒） */
-  settle: number;
-  upload: number;
   /** 加文件夹时后台回这句错（null 是照常） */
   addReject: string | null;
   /** 网页送过来的密码（检查看是不是用户输的那个；真后台存进钥匙串、从不回给网页） */
@@ -81,10 +79,9 @@ export interface FakeBackupControls {
   /** 网页最后一回答的另一台 Mac 还用不用（retired、separate）、带没带 merge */
   chose: string | null;
   merged: boolean | null;
-  /** 另一台多存的（新存的在前）；问它多存了哪几条时回这句错（null 是照常）、要等多久（毫秒） */
+  /** 另一台多存的（新存的在前）；问它多存了哪几条时回这句错（null 是照常） */
   extra: { source: string; title: string }[];
   extraReject: string | null;
-  extraWait: number;
   /** 测试连接回什么（null 是连上了、那里还没有备份） */
   tested: { ok: boolean; message: string; field?: string } | null;
   /** 网页最后一回送来的服务器、对象存储那几项（检查看送的对不对） */
@@ -94,27 +91,22 @@ export interface FakeBackupControls {
   /** 下次大约几点（ISO 时间，null 不写）、这会儿用不用电池 */
   next_at: string | null;
   on_battery: boolean;
-  /** 每个目的地的历史版本（新的在前）；看历史版本时回这句错（null 是照常）、要等多久（毫秒） */
+  /** 每个目的地的历史版本（新的在前）；看历史版本时回这句错（null 是照常） */
   versions: Record<string, FakeVersion[]>;
   historyReject: string | null;
-  historyWait: number;
   /** 改规矩时后台回这句错（null 是照常） */
   scheduleReject: string | null;
-  /** 恢复演练要多久（毫秒）；没通过时说的那句（null 是通过）；后台不收时回的那句（null 是照常） */
-  drillWait: number;
+  /** 恢复演练没通过时说的那句（null 是通过）；后台不收时回的那句（null 是照常） */
   drillFail: string | null;
   drillReject: string | null;
-  /** 一个目的地换成新密码要多久（毫秒） */
-  passwordWait: number;
   /** 从备份还原 */
   restore: FakeRestoreControls;
   /** 整理备份（备份整理第 04～07 张，fakeTidy.ts） */
   tidy: FakeTidyControls;
-  /** 测试连接、添加、历史版本这几条路先不回，等 release 才照那时的样子回（检查先看「正在…」的样子再放，不靠几百毫秒的空当：机器一忙就看不到，待定第 04 张）；
-   * 后台在做的那几步也能停：'snapshot' 拍快照、'upload' 传、'password' 换密码、'drill' 演练、'restore' 整理里的恢复、'erase' 从备份删，
-   * 停在那一步开头，等 release 再往下走（待定第 115 张：拍快照只停 0.6 秒，机器挤时检查看晚了跳过去） */
-  hold(path: string): void;
-  release(path: string): void;
+  /** 停住、放开（和 __fakeShell.pace 的是同一份，见 pace.ts）：要等一会儿才回的路写路径（测试连接、添加、历史版本、另一台 Mac 多存了哪些），
+   * 后台在做的那几步写 'snapshot' 拍快照、'upload' 传、'password' 换密码、'drill' 演练、'restore' 整理里的恢复、'erase' 从备份删 */
+  hold: FakePace['hold'];
+  release: FakePace['release'];
 }
 
 type Reply = { status: number; body: unknown };
@@ -127,27 +119,20 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
     busy: () => controls.running !== null,
     running: (phase, destination, fraction = 0) => void (controls.running = phase ? { phase, ...(destination ? { destination } : {}), fraction } : null),
     backup: () => perform(),
-    pass: (step, ms) => pass(step, ms),
     reachable: () => controls.destinations.find((one) => one.reachable)?.id ?? null,
     state,
   });
-  const held = new Map<string, (() => void)[]>();
   const controls: FakeBackupControls = {
-    password: false, destinations: [], running: null, pick: '/Volumes/T7', settle: 500, upload: 1600, addReject: null, sent: null, chose: null, merged: null,
-    extra: [], extraReject: null, extraWait: 300,
+    password: false, destinations: [], running: null, pick: '/Volumes/T7', addReject: null, sent: null, chose: null, merged: null,
+    extra: [], extraReject: null,
     tested: null, remote: null,
-    schedule: { mode: 'hours', hours: 1, hour: 12, only_on_power: false }, next_at: null, on_battery: false, versions: {}, historyReject: null, historyWait: 300, scheduleReject: null,
-    drillWait: 1200, drillFail: null, drillReject: null, passwordWait: 400,
+    schedule: { mode: 'hours', hours: 1, hour: 12, only_on_power: false }, next_at: null, on_battery: false,
+    versions: {}, historyReject: null, scheduleReject: null,
+    drillFail: null, drillReject: null,
     restore: restore.controls,
     tidy: tidy.controls,
-    hold(path) {
-      if (!held.has(path)) held.set(path, []);
-    },
-    release(path) {
-      const waiting = held.get(path) ?? [];
-      held.delete(path);
-      for (const go of waiting) go();
-    },
+    hold: paceControls.hold,
+    release: paceControls.release,
   };
   if (restore.swapped()) {
     controls.password = true;
@@ -167,12 +152,6 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
   }
   const ok = (): Reply => ({ status: 200, body: state() });
   const no = (status: number, error: string): Reply => ({ status, body: { error } });
-  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-  /** 停住了的等放行，没停住的等 ms 毫秒（真后台要连、要建的那会儿；后台在做的那几步也走这里，见 hold） */
-  const pass = (path: string, ms: number) => {
-    const waiting = held.get(path);
-    return waiting ? new Promise<void>((go) => waiting.push(go)) : wait(ms);
-  };
   const fields = (raw: string | undefined): Record<string, unknown> => {
     try {
       return JSON.parse(raw ?? '{}') as Record<string, unknown>;
@@ -184,7 +163,7 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
   /** 把一个目的地换成新密码：没连着的记成还是旧密码 */
   async function rekey(target: FakeDestination) {
     controls.running = { phase: 'password', destination: target.id, fraction: 0 };
-    await pass('password', controls.passwordWait);
+    await pause('password');
     const index = controls.destinations.findIndex((one) => one.id === target.id);
     if (index >= 0) controls.destinations[index] = { ...controls.destinations[index]!, old_password: !controls.destinations[index]!.reachable };
   }
@@ -198,13 +177,13 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
   /** 立即备份：拍快照，再一个个目的地传（每 1/8 的时间报一回进度）；还是旧密码、连着的先换 */
   async function perform() {
     controls.running = { phase: 'snapshot', fraction: 0 };
-    await pass('snapshot', controls.upload / 4);
+    await pause('snapshot');
     for (const target of [...controls.destinations]) {
       if (target.old_password && target.reachable) await rekey(target);
       if (target.reachable) {
         for (let step = 0; step <= 8; step++) {
-          controls.running = { phase: 'upload', destination: target.id, fraction: step / 8, seconds_left: Math.round(((8 - step) * controls.upload) / 8000) };
-          await pass('upload', controls.upload / 8);
+          controls.running = { phase: 'upload', destination: target.id, fraction: step / 8, seconds_left: Math.round((8 - step) / 5) };
+          await pause('upload');
         }
       }
       const done = new Date().toISOString();
@@ -224,7 +203,7 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
   /** 恢复演练：等一会儿，照 drillFail 记下通过没有（还原 20 个文件来对） */
   async function performDrill(id: string) {
     controls.running = { phase: 'drill', destination: id, fraction: 0 };
-    await pass('drill', controls.drillWait);
+    await pause('drill');
     const index = controls.destinations.findIndex((one) => one.id === id);
     const at = new Date().toISOString();
     if (index >= 0) {
@@ -251,8 +230,8 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
     return { location: `${host} · ${at}`, name: host };
   }
 
-  async function extra(path: string): Promise<Reply> {
-    await pass(path, controls.extraWait);
+  async function extra(): Promise<Reply> {
+    await pause(BACKUP_MACS_EXTRA_PATH);
     const other = controls.destinations.find((one) => one.other)?.other;
     if (!other) return no(404, '没有别的 Mac 在备份到这里');
     if (controls.extraReject) return no(502, controls.extraReject);
@@ -274,7 +253,7 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
     if (RESTORE_PATHS.includes(path)) return restore.answer(method, path, fields(raw));
     if (TIDY_PATHS.includes(path)) return tidy.answer(method, path, raw, query);
     if (path === BACKUP_PATH) return method === 'GET' ? ok() : no(405, `${path} 不收 ${method}`);
-    if (path === BACKUP_MACS_EXTRA_PATH) return method === 'GET' ? extra(path) : no(405, `${path} 不收 ${method}`);
+    if (path === BACKUP_MACS_EXTRA_PATH) return method === 'GET' ? extra() : no(405, `${path} 不收 ${method}`);
     if (method !== 'POST') return no(405, `${path} 不收 ${method}`);
     const body = fields(raw);
     if (path === BACKUP_PASSWORD_PATH) {
@@ -297,13 +276,13 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
     if (path === BACKUP_TEST_PATH) {
       if (!controls.password) return { status: 200, body: { ok: false, message: '请先设置备份密码' } };
       controls.remote = body;
-      await pass(path, controls.settle);
+      await pause(path as Job);
       return { status: 200, body: controls.tested ?? { ok: true, message: '已连接：此位置尚无备份，添加后将创建备份' } };
     }
     if (path === BACKUP_ADD_PATH && (body.kind === 'sftp' || body.kind === 's3')) {
       if (!controls.password) return no(400, '请先设置备份密码');
       controls.remote = body;
-      await pass(path, controls.settle);
+      await pause(path as Job);
       if (controls.tested && !controls.tested.ok) return no(400, controls.tested.message);
       const { location, name } = placeOf(body);
       const same = controls.destinations.find((one) => one.location === location);
@@ -315,7 +294,7 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
     if (path === BACKUP_ADD_PATH) {
       if (!controls.password) return no(400, '请先设置备份密码');
       const chosen = typeof body.path === 'string' ? body.path : '';
-      await pass(path, controls.settle);
+      await pause(path as Job);
       if (controls.addReject) return no(400, controls.addReject);
       const location = `${chosen}/${BACKUP_FOLDER}`;
       const same = controls.destinations.find((one) => one.location === location);
@@ -343,7 +322,7 @@ export function fakeBackup(hooks: { touched?(folders: readonly string[]): void }
       return ok();
     }
     if (path === BACKUP_HISTORY_PATH) {
-      await pass(path, controls.historyWait);
+      await pause(path as Job);
       const target = controls.destinations.find((one) => one.id === body.id);
       if (!target) return no(404, '此备份位置不存在');
       if (controls.historyReject) return no(400, controls.historyReject);

@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import ImageIO
 import Shared
@@ -274,6 +275,42 @@ import Testing
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect(max(image.width, image.height) == longest, "防：又缩小了截，画面上的小字搜不准")
         #expect(abs(Double(image.width) / Double(image.height) - Double(width) / Double(height)) < 0.01, "防：缩的时候压扁了")
+    }
+
+    @Test("一张都没截出来（系统的解码器一时都占着）：隔一会儿再截，截得出照样算上；一直截不出的说清试了几回、为什么；这台 Mac 解不了的、只有声音的不再试")
+    func framesTriedAgain() async throws {
+        let folder = TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let video = folder.appending(path: "a.mp4")
+        try await FakeImageServer.makeClip(frames: 6, timescale: 1).write(to: video)
+        let source = try #require(CGImageSourceCreateWithData(FakeImageServer.image(64, 48, .jpeg)! as CFData, nil))
+        let picture = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        // 前 failing 下截不出，后面的给那张图；回截了几下
+        func tried(failing: Int, _ code: AVError.Code = .decoderTemporarilyUnavailable) async -> (taken: Int, result: Result<[VideoFrames.Frame], any Error>) {
+            var taken = 0
+            do {
+                let frames = try await VideoFrames.extract(video, into: folder, retries: [.zero, .zero]) { _ in
+                    taken += 1
+                    if taken <= failing { throw AVError(code) }
+                    return picture
+                }
+                return (taken, .success(frames))
+            } catch { return (taken, .failure(error)) }
+        }
+        let whole = await tried(failing: 0)
+        let count = try whole.result.get().count
+        #expect(count == 3 && whole.taken == count, "检查自己的准备：头一遍就截得出的不多截")
+        let second = try await tried(failing: count * 2).result.get()
+        #expect(second.count == count, "防：电脑忙了一阵，这个视频从此按画面搜不到")
+        let never = await tried(failing: .max)
+        #expect(never.taken == count * 3 && "\(never.result)".contains("无法从视频 a.mp4 中截取画面（已尝试 3 次）"), "\(never)")
+        let unsupported = await tried(failing: .max, .decoderNotFound)
+        #expect(unsupported.taken == count && "\(unsupported.result)".contains("已尝试 1 次"), "防：解不了的编码也隔一会儿再来，队伍白等：\(unsupported)")
+
+        let sound = folder.appending(path: "b.mp4")
+        try await FakeTalk.clip.value.write(to: sound)
+        await #expect { try await VideoFrames.extract(sound, into: folder) } throws: { "\($0)" == "视频 b.mp4 只有声音，没有画面" }
     }
 
     // MARK: - 小工具

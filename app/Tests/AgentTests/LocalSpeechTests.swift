@@ -226,7 +226,8 @@ import Testing
         _ = try await agent.modelUntil(.asr) { $0.state == .ready }
         _ = try await agent.saveTranscribe(url: "", model: "", key: nil, engine: .local)
         let model = agent.library.appending(path: "模型/Tiny-ASR")
-        try Data("1".utf8).write(to: model.appending(path: "慢.txt"))
+        let gate = model.appending(path: "卡住-0.txt")  // 停在转文字上，关掉、看完了才放行
+        try Data().write(to: gate)
         _ = try await agent.post("/v1/collect", FakeTweets.collect(root: "100", [TranscribeTests.tweet(images)]))
         await agent.downloaded()
         let starts = { try String(contentsOf: model.appending(path: "starts.txt"), encoding: .utf8).split(separator: "\n").count }
@@ -240,7 +241,7 @@ import Testing
         #expect(stopped?.state == .failed && stopped?.error == LocalSpeech.off.description, "\(String(describing: stopped))")
         #expect(try starts() == before, "防：关掉了，下一段又把服务拉起来")
 
-        try FileManager.default.removeItem(at: model.appending(path: "慢.txt"))
+        try FileManager.default.removeItem(at: gate)
         _ = try await agent.act(.on, .asr)
         #expect(try await agent.startTranscribe().status == 200)
         await agent.agent.transcriber.idle()
@@ -253,13 +254,13 @@ import Testing
             .map { try JSONDecoder().decode(Call.self, from: Data($0.utf8)) }
     }
 
-    /// 等到条件成立（最多 20 秒）
+    /// 等到条件成立
     func until(_ condition: @Sendable () async throws -> Bool) async throws {
-        for _ in 0..<400 {
+        for _ in Patience() {
             if try await condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("等了 20 秒还没等到")
+        Issue.record("\(Patience.ranOut)")
         throw CancellationError()
     }
 }
