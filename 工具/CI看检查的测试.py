@@ -55,6 +55,16 @@ class 看检查(unittest.TestCase):
         self.assertEqual((出[0]['status'], 出[0]['conclusion'], 出[0]['createdAt']), ('COMPLETED', 'SUCCESS', '2026-12-23T10:00:01Z'))
         self.assertIn('2 份，没跑完 0，没过 0', 工具.印一回(出[0])[0])
 
+    def test_闸绿了_停掉的苹果机器不算没过(self):
+        """闸不等没变的那两组，还把排着队的停掉；可它们真没过、或者停掉的是别的组，照样算没过"""
+        def 看(闸的, *别的):
+            return 工具.并成一回([一回(dict(一份('全部检查', 4, 52, 闸的), databaseId=2), *别的)])[0]['conclusion']
+        self.assertEqual(看('SUCCESS', 一份('真窗口 1/1', 5, 6, 'CANCELLED'), 一份('只在Mac', 5, 6, 'CANCELLED')), 'SUCCESS')
+        self.assertEqual(看(None, 一份('真窗口 1/1', 5, 6, 'CANCELLED')), None, '闸还在等别的，也别先印成没过')
+        self.assertEqual(看('SUCCESS', 一份('真窗口 1/1', 5, 6, 'FAILURE')), 'FAILURE')
+        self.assertEqual(看('SUCCESS', 一份('网页 1/1', 5, 6, 'CANCELLED')), 'FAILURE')
+        self.assertEqual(看('FAILURE', 一份('真窗口 1/1', 5, 6, 'CANCELLED')), 'FAILURE')
+
     def test_每步才印几秒的那些(self):
         出 = '\n'.join(工具.印一回(一回(一份('规则', 4, 20, 'SUCCESS', [('NOTICE', '每样几秒', '护栏 14')])), 每步=True))
         self.assertIn('跑检查 16', 出)
