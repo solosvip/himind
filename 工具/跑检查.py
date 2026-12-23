@@ -34,6 +34,8 @@ from pathlib import Path
 py = [sys.executable, '-B']
 # 自己会把没过的单独再跑一回的那几种（网页、Swift），再跑一回过了就印这么一行
 偶发 = re.compile(r'^⚠ 偶发：(.+)$', re.M)
+# 过是过了，可挂了提醒（重跑才过、量不准、测试程序崩过）：这一回不能当「上回过了」用，见 工具/CI/没变.py
+不作数 = re.compile(r'^⚠ 偶发：|::warning', re.M)
 
 
 def 规则(份):
@@ -149,11 +151,12 @@ def 跑一样(名字, 命令, 环境, 边跑边印):
 
 def 跑一份(要跑的, 环境):
     """要跑的几样一样一个进程，互不等。回没过的名字；印每样几秒，想再压时间就看排头的。"""
-    起, 没过, 用时 = time.monotonic(), [], []
+    起, 没过, 用时, 提醒过 = time.monotonic(), [], [], []
     with ThreadPoolExecutor(max_workers=2 * (os.cpu_count() or 4)) as 池:
         for 完 in as_completed([池.submit(跑一样, 名, 命令, 环境, len(要跑的) == 1) for 名, 命令 in 要跑的]):
             名字, 码, 秒, 出 = 完.result()
             用时.append((秒, 名字))
+            提醒过 += 不作数.findall(出)
             for 哪条 in 偶发.findall(出):
                 挂出来('warning', '偶发没过', 哪条)
             if 码:
@@ -166,6 +169,9 @@ def 跑一份(要跑的, 环境):
     if len(要跑的) > 1:
         挂出来('notice', '每样几秒', 各样)
     print('━━ %s（共 %d 秒）' % ('没通过：' + '、'.join(没过) if 没过 else '全部通过', time.monotonic() - 起))
+    if not 没过 and not 提醒过 and os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as 写:
+            写.write('clean=yes\n')
     return 没过
 
 

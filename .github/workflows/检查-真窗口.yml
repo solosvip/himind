@@ -101,15 +101,26 @@ jobs:
         share: [1]
     steps:
       - uses: actions/checkout@v7
+      - id: before
+        name: 没变就不跑
+        uses: ./.github/actions/没变就不跑
+        with: { name: "${{ env.HIMIND_PART }}" }
       - id: ready
+        if: steps.before.outputs.same != 'yes'
         name: 备好机器、编
         uses: ./.github/actions/备苹果机器
         with:
           save: ${{ matrix.share == 1 && 'yes' || 'no' }}
-      - name: 跑检查
+      - id: check
+        name: 跑检查
+        if: steps.before.outputs.same != 'yes'
         run: python3 工具/跑检查.py $HIMIND_PART
         env:
           HIMIND_SWIFT_BIN: ${{ steps.ready.outputs.bin }}
+      - name: 记下一次过
+        if: steps.check.outputs.clean == 'yes' && steps.before.outputs.key != ''
+        uses: ./.github/actions/记下一次过
+        with: { key: "${{ steps.before.outputs.key }}" }
       - name: 收拾没过时的现场
         if: failure()
         run: |

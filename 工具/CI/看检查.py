@@ -26,6 +26,8 @@ from datetime import datetime
     steps(first:30){nodes{name conclusion startedAt completedAt}}
     annotations(first:20){nodes{annotationLevel title message}}}}}}}'''
 
+苹果机器 = ('真窗口', '只在Mac')   # 和 工具/CI/要不要跑.py 里的一样，小测试对着
+
 
 class 问不到(Exception):
     pass
@@ -55,6 +57,9 @@ def 并成一回(套们):
         return 别的
     头 = ([套 for 套 in 检查的 if 套['workflowRun']['workflow']['name'] == '检查'] or 检查的)[-1]
     份们 = {份['name']: 份 for 份 in sorted((份 for 套 in 检查的 for 份 in 套['checkRuns']['nodes']), key=lambda 份: 份['databaseId'])}
+    # 闸绿了，说明苹果机器那两组它没等（要用的文件没变，见 没变.py），还把排着队的停掉了：停掉的不印，也不算没过
+    if (份们.get('全部检查') or {}).get('conclusion') == 'SUCCESS':
+        份们 = {名: 份 for 名, 份 in 份们.items() if not (名.split(' ')[0] in 苹果机器 and 份['conclusion'] == 'CANCELLED')}
     结论 = [份['conclusion'] for 份 in 份们.values()]
     return [{
         'createdAt': min(套['createdAt'] for 套 in 检查的), 'workflowRun': 头['workflowRun'],
