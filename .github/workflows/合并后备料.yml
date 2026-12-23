@@ -35,9 +35,14 @@ jobs:
       - run: bash 工具/CI/装zsh.sh
 
   backend:
-    name: 编好的后台
-    runs-on: ubuntu-24.04
+    name: 编好的后台 ${{ matrix.image }}
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # ARM 的那份给「后台规模 3/3」用
+        image: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/备后台机器
