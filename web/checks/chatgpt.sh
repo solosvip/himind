@@ -42,12 +42,14 @@ to_tab 模型
 expect "回到「模型」（检查自己的准备）" "$G.look() === 'out'"
 
 # —— 登录：交给浏览器打开 OpenAI 的登录页，等着；登上了头一回弹说明
-ab eval "$G.button('使用 ChatGPT 登录').click()" >/dev/null
+# 后台回得比每秒问一回的还慢：检查里 0.1 秒问一回，这里 0.3 秒才回，登好了也要读得到（待定第 220 张）
+ab eval "window.__fakeShell.wait = 300; $G.button('使用 ChatGPT 登录').click()" >/dev/null
 expect "点登录：外框收到打开 OpenAI 登录页（防：只叫后台开始、浏览器里什么都没开）" "$G.opened().some((url) => url.startsWith('https://auth.openai.com/'))"
 expect "登上了：绿勾那一行写账号和未分配功能，右边和 Claude Code 一样只有「测试」，没有「更多」「退出登录」（2026-12-05 用户定）" \
   "$G.look() === 'ready' && $G.desc() === 'someone@example.com · 未分配功能' && JSON.stringify($G.buttons()) === JSON.stringify(['测试']) && \
   !$T.\$('[aria-label=\"更多\"]', $G.row())"
 expect "头一回登上弹「正在使用你的 ChatGPT 订阅」（照 OpenAI 的 UI/UX 建议）" "$G.sheetTitle() === '正在使用你的 ChatGPT 订阅'"
+ab eval "window.__fakeShell.wait = 0" >/dev/null
 check "说明框里只有「知道了」，话里不教人去哪管用量（防：又带回「管理用量」）" \
   "(() => { const sheet = document.querySelector('.sheet:not([data-leaving])'); \
   const foot = [...sheet.querySelectorAll('.sheet-foot .button')].map((b) => b.textContent); \

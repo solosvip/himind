@@ -69,6 +69,10 @@ class 合完收分支(unittest.TestCase):
         清单 = 'worktree /m\nHEAD a\nbranch refs/heads/main\n\nworktree /wt 甲\nHEAD b\nbranch refs/heads/fix/a\n\nworktree /d\nHEAD c\ndetached\n'
         self.assertEqual(工具.占着分支的(清单), {'main': '/m', 'fix/a': '/wt 甲'})
 
+    def test_合并时写明标题(self):
+        # 防：只有一笔提交的 PR，GitHub 拿那笔提交的标题去用，版本号丢了（2026-12-23 合 #18）
+        self.assertIn("'--subject'", Path(工具.__file__).read_text(encoding='utf-8'))
+
     def test_合并命令不带删分支(self):
         # 防：哪天又加回去，gh 连 worktree 一起删
         源码 = Path(工具.__file__).read_text(encoding='utf-8')
@@ -132,6 +136,18 @@ class 合之前(unittest.TestCase):
         看 = (Path(__file__).resolve().parent / 'CI/看检查.py').read_text(encoding='utf-8')
         self.assertIn('\n苹果机器 = %s ' % (工具.苹果机器,), 看)
 
+    def test_主线上苹果机器没过_先补好再合别的(self):
+        """没碰外框的 PR 不等苹果机器就合，后来查出毛病：没人看见，一个接一个合在坏的主线上面"""
+        坏的 = {'真窗口': ('没过', 'feat: 甲 (#7)'), '只在Mac': ('在查', 'feat: 乙 (#8)')}
+        self.assertEqual(len(工具.主线问题(坏的, False)), 1)
+        self.assertIn('#7', 工具.主线问题(坏的, False)[0])
+        self.assertEqual(工具.主线问题(坏的, True), [])
+        self.assertEqual(工具.主线问题({'真窗口': ('说不准', ''), '只在Mac': ('过', '')}, False), [])
+
+    def test_合的时候还在查的那几份说得出来(self):
+        各份 = [{'name': '只在Mac', 'status': 'QUEUED'}, {'name': '真窗口 1/1', 'status': 'COMPLETED'}, {'name': '网页 1/8', 'status': 'QUEUED'}]
+        self.assertEqual(工具.还在查的(各份), ['只在Mac'])
+
     def test_标签已经有了拦住(self):
         self.assertIn('已经有了', 工具.合前问题(开着的PR(), {'v0.4.69'}, 版本管理)[0])
 
@@ -175,26 +191,23 @@ class 补标签(unittest.TestCase):
 
 
 class 合之后(unittest.TestCase):
-    main标题 = 标题 + ' (#70)'
-
     def test_都对放过(self):
-        self.assertEqual(工具.合后问题(合了的PR(), 'abc123', self.main标题, 版本管理), [])
+        self.assertEqual(工具.合后问题(合了的PR(), 'abc123', 版本管理), [])
 
     def test_没合进去拦住(self):
         # 防：合并命令失败了（CI 没过、有冲突），还往下打标签
-        问题 = 工具.合后问题(合了的PR(state='OPEN', mergeCommit=None), 'old999', '上一版 (#69)', 版本管理)
+        问题 = 工具.合后问题(合了的PR(state='OPEN', mergeCommit=None), 'old999', 版本管理)
         self.assertEqual(len(问题), 1)
         self.assertIn('没有合进去', 问题[0])
 
     def test_main上不是这次合并拦住(self):
         # 防：标签打在了上一版的提交上
-        问题 = 工具.合后问题(合了的PR(), 'old999', '上一版 (#69)', 版本管理)
-        self.assertEqual(len(问题), 2)
+        问题 = 工具.合后问题(合了的PR(), 'old999', 版本管理)
+        self.assertEqual(len(问题), 1)
         self.assertIn('不是这次合并出来的', 问题[0])
-        self.assertIn('标题对不上', 问题[1])
 
     def test_main上没有条目拦住(self):
-        self.assertIn('没有这一版的条目', 工具.合后问题(合了的PR(), 'abc123', self.main标题, '# 版本管理\n')[0])
+        self.assertIn('没有这一版的条目', 工具.合后问题(合了的PR(), 'abc123', '# 版本管理\n')[0])
 
 
 if __name__ == '__main__':
