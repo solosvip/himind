@@ -60,8 +60,17 @@ import Testing
         let file = URL(filePath: #filePath).appending(path: "../../../../浏览器插件/manifest.json").standardizedFileURL
         let scripts = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: file)).content_scripts
         let button = try #require(scripts.first { $0.matches.contains("https://*/*") }, "普通网页那一段")
-        let hosts = Set((button.exclude_matches ?? []).map { String($0.split(separator: "/")[1]) })
-        #expect(hosts == PageButton.excluded)
+        // 「https://www.bilibili.com/video/*」对「www.bilibili.com/video/」
+        let pages = Set((button.exclude_matches ?? []).map { String($0.drop { $0 != "/" }.dropFirst(2).dropLast()) })
+        #expect(pages == PageButton.excluded)
+    }
+
+    @Test("同一个网站有的页放小圆钮、有的不放，照插件的来；手机版网址打开会跳到电脑版，算同一个（防：哔哩哔哩的视频记进收件箱，永远划不掉）",
+          arguments: [("https://www.bilibili.com/video/BV1xx411c7mD?p=2", false), ("https://m.bilibili.com/video/BV1xx411c7mD", false),
+                      ("https://live.bilibili.com/22", false), ("https://www.bilibili.com/read/cv1", true), ("https://www.bilibili.com", true),
+                      ("https://m.youtube.com/watch?v=a", false), ("https://x.com", false), ("https://example.com/video/1", true)])
+    func pagesOfOneSite(url: String, shows: Bool) {
+        #expect(PageButton.shows(on: url) == shows)
     }
 
     @Test("收件箱：记发来的那个地址，问它跳到哪，写跳到的网站；同一页换个尾巴再发不记两回；插件存下那一页就划掉；存过的再发不进")

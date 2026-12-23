@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "himind 保存一切",
-  "version": "0.7.5",
-  "description": "将页面已加载的推文、公众号文章、小红书笔记、抖音视频、YouTube 视频、Reddit 帖子、其他网站的网页发送至本机 himind。",
+  "version": "0.7.6",
+  "description": "将页面已加载的推文、公众号文章、小红书笔记、抖音视频、YouTube 视频、哔哩哔哩视频、Reddit 帖子、其他网站的网页发送至本机 himind。",
   "icons": {
     "16": "图标/16.png",
     "32": "图标/32.png",
@@ -120,6 +120,26 @@
       "run_at": "document_end"
     },
     {
+      "matches": ["https://www.bilibili.com/*"],
+      "js": ["平台/哔哩哔哩/页面数据.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.bilibili.com/*"],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/哔哩哔哩/视频数据.js",
+        "平台/哔哩哔哩/视频保存界面.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
       "matches": ["https://www.reddit.com/*"],
       "js": ["平台/Reddit/原文记录.js"],
       "run_at": "document_start"
@@ -149,6 +169,10 @@
         "https://www.douyin.com/*",
         "https://www.youtube.com/*",
         "https://www.reddit.com/*",
+        "https://www.bilibili.com/video/*",
+        "https://www.bilibili.com/bangumi/*",
+        "https://www.bilibili.com/cheese/*",
+        "https://live.bilibili.com/*",
         "http://localhost/*",
         "http://127.0.0.1/*",
         "http://[::1]/*",

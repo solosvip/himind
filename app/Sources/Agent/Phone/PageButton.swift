@@ -4,16 +4,23 @@ import Foundation
 // （浏览器插件/manifest.json 里普通网页那一段的 exclude_matches，测试对着两边）和本机、局域网地址没有。
 // 这些记进收件箱永远划不掉，所以照旧算「别的」，只悄悄记着；短链接跳转时也不许问到本机、局域网里去。
 enum PageButton {
-    /// 和 manifest 里排除的网站一一对应
+    /// 和 manifest 里排除的一一对应，去掉开头的 https:// 和末尾的 *：斜杠后面空着是整个网站，写了字的只是它的这一类页
+    /// （哔哩哔哩的视频、番剧、课程、直播不放，专栏、动态这些页照放）
     static let excluded: Set<String> = [
-        "x.com", "twitter.com", "mp.weixin.qq.com", "www.xiaohongshu.com", "www.douyin.com", "www.youtube.com", "www.reddit.com",
-        "localhost", "127.0.0.1", "[::1]",
+        "x.com/", "twitter.com/", "mp.weixin.qq.com/", "www.xiaohongshu.com/", "www.douyin.com/", "www.youtube.com/", "www.reddit.com/",
+        "www.bilibili.com/video/", "www.bilibili.com/bangumi/", "www.bilibili.com/cheese/", "live.bilibili.com/",
+        "localhost/", "127.0.0.1/", "[::1]/",
     ]
 
     /// 这个网址打开以后有没有小圆钮
     static func shows(on url: String) -> Bool {
-        guard let host = host(url), !isLocal(host) else { return false }
-        return !excluded.contains { bare($0) == bare(host) }
+        guard let parts = URLComponents(string: url, encodingInvalidCharacters: true), let host = parts.host?.lowercased(),
+              !isLocal(host) else { return false }
+        let path = parts.path.isEmpty ? "/" : parts.path
+        return !excluded.contains { one in
+            let slash = one.firstIndex(of: "/") ?? one.endIndex
+            return bare(String(one[..<slash])) == bare(host) && path.hasPrefix(one[slash...])
+        }
     }
 
     /// 本机、局域网里的地址：localhost、没有点的单个名字、.local 这类后缀、内网段的 IPv4 和 IPv6
@@ -24,10 +31,6 @@ enum PageButton {
         var address = in_addr()
         guard inet_aton(name, &address) != 0 else { return !name.contains(".") }
         return isLocal(ipv4: UInt32(bigEndian: address.s_addr))
-    }
-
-    private static func host(_ url: String) -> String? {
-        URLComponents(string: url, encodingInvalidCharacters: true)?.host?.lowercased()
     }
 
     /// 同一个网站的几种开头当成一个：youtube.com、m.youtube.com 打开都会跳到 www.youtube.com

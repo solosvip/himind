@@ -4,7 +4,7 @@
 #   跑检查.sh          插件对着假后台（假后台.py）
 #   跑检查.sh 真后台    插件对着真的 himind 后台（app/ 里的 Agent，先编译），资料库是临时建的；
 #                     要后台故意出错、故意答「已存过」的那两步换成假后台，出错后重发那一下换回真后台，其余都对着真后台
-#   跑检查.sh 假后台 网页   只跑一段（网页、公众号、小红书、抖音、YouTube、Reddit），改哪段时调那段用；交付前还是要整套跑
+#   跑检查.sh 假后台 网页   只跑一段（网页、公众号、小红书、抖音、YouTube、哔哩哔哩、Reddit），改哪段时调那段用；交付前还是要整套跑
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -36,32 +36,18 @@ if [[ -n $real ]]; then
 fi
 extension_copy="$work/extension"
 mkdir -p "$data_dir"
-# 后台（假的或真的）和仿推特页面各挑一个空着的端口，绝不用正式 himind 的 17861：用户开着 himind 时，
+# 后台（假的或真的）和各个仿页面各挑一个空着的端口、互不相同，绝不用正式 himind 的 17861：用户开着 himind 时，
 # 检查的假数据不会交到真资料库里，也不会和它抢端口（检查用的插件副本只连这里挑的端口，见下面改 manifest 那步）。
 free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
-backend_port=$(free_port)
-page_port=$(free_port)
-until [[ $page_port != $backend_port ]]; do page_port=$(free_port); done
-# 仿公众号页面（公众号那一段用）
-wechat_port=$(free_port)
-until [[ $wechat_port != $backend_port && $wechat_port != $page_port ]]; do wechat_port=$(free_port); done
-# 仿小红书页面（小红书那一段用）
-xhs_port=$(free_port)
-until [[ $xhs_port != $backend_port && $xhs_port != $page_port && $xhs_port != $wechat_port ]]; do xhs_port=$(free_port); done
-# 仿抖音页面（抖音那一段用）
-douyin_port=$(free_port)
-until [[ $douyin_port != $backend_port && $douyin_port != $page_port && $douyin_port != $wechat_port && $douyin_port != $xhs_port ]]; do
-  douyin_port=$(free_port)
-done
-# 仿 YouTube 页面（YouTube 那一段用）
-youtube_port=$(free_port)
-until [[ ! " $backend_port $page_port $wechat_port $xhs_port $douyin_port " == *" $youtube_port "* ]]; do youtube_port=$(free_port); done
-# 仿 Reddit 页面（Reddit 那一段用）
-reddit_port=$(free_port)
-until [[ ! " $backend_port $page_port $wechat_port $xhs_port $douyin_port $youtube_port " == *" $reddit_port "* ]]; do reddit_port=$(free_port); done
-# 仿的普通网页（网页那一段用）
-web_port=$(free_port)
-until [[ ! " $backend_port $page_port $wechat_port $xhs_port $douyin_port $youtube_port $reddit_port " == *" $web_port "* ]]; do web_port=$(free_port); done
+taken=" "
+pick_port() {  # $1：放端口的变量名；前面挑走的不再要
+  local port=$(free_port)
+  while [[ $taken == *" $port "* ]]; do port=$(free_port); done
+  taken+="$port "
+  typeset -g "$1=$port"
+}
+# 后台、仿推特页面，和仿公众号、小红书、抖音、YouTube、Reddit、普通网页、哔哩哔哩的页面（各段用各自的）
+for name in backend page wechat xhs douyin youtube reddit web bili; do pick_port ${name}_port; done
 
 backend_pid=""
 page_pid=""
@@ -71,6 +57,7 @@ douyin_pid=""
 youtube_pid=""
 reddit_pid=""
 web_pid=""
+bili_pid=""
 browser_open=""
 source "$here/看页面.sh"
 # agent-browser 只在浏览器启动时装扩展；每轮先关自己的会话，防止沿用上一轮的副本。
@@ -118,6 +105,7 @@ cleanup() {
   [[ -n "$douyin_pid" ]] && { kill "$douyin_pid" 2>/dev/null || true; wait "$douyin_pid" 2>/dev/null || true; }
   [[ -n "$youtube_pid" ]] && { kill "$youtube_pid" 2>/dev/null || true; wait "$youtube_pid" 2>/dev/null || true; }
   [[ -n "$reddit_pid" ]] && { kill "$reddit_pid" 2>/dev/null || true; wait "$reddit_pid" 2>/dev/null || true; }
+  [[ -n "$bili_pid" ]] && { kill "$bili_pid" 2>/dev/null || true; wait "$bili_pid" 2>/dev/null || true; }
   [[ -n "$web_pid" ]] && { kill "$web_pid" 2>/dev/null || true; wait "$web_pid" 2>/dev/null || true; }
   AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
 }
@@ -147,15 +135,15 @@ auto_save_switch() {
 # 这个文件夹里叫「…单元测试.mjs」的都跑，不手写名单（防：新加了一份忘了写进来，谁也不知道它没跑）
 unit_tests=("$here"/*单元测试.mjs)
 node --test "${unit_tests[@]}" >"$work/单元测试.txt" 2>&1 || { cat "$work/单元测试.txt"; exit 1; }
-print -r -- "✓ 单元测试：$(grep -c '^✔' "$work/单元测试.txt") 组全过（抽取、合并、打包、抓取、保存流程、公众号拼包、小红书认编号和拼包、抖音记作品评论和拼包、YouTube 记视频字幕和拼包、自动保存、报到和自己更新、网页认网址和原版、小圆钮让位和关掉）"
+print -r -- "✓ 单元测试：$(grep -c '^✔' "$work/单元测试.txt") 组全过（抽取、合并、打包、抓取、保存流程、公众号拼包、小红书认编号和拼包、抖音记作品评论和拼包、YouTube 记字幕和拼包、哔哩哔哩认视频和拼包、自动保存、报到和自己更新、网页认网址和原版、小圆钮让位和关掉）"
 
 cp -R "$extension_root" "$extension_copy"
 rm -rf "$extension_copy/检查"
 cp "$here/记提示.js" "$extension_copy/"
-node - "$extension_copy" "$backend_port" "$page_port" "$wechat_port" "$xhs_port" "$douyin_port" "$youtube_port" "$reddit_port" "$web_port" <<'NODE'
+node - "$extension_copy" "$backend_port" "$page_port" "$wechat_port" "$xhs_port" "$douyin_port" "$youtube_port" "$reddit_port" "$web_port" "$bili_port" <<'NODE'
 const fs = require("fs");
 const path = require("path");
-const [dir, backendPort, pagePort, wechatPort, xhsPort, douyinPort, youtubePort, redditPort, webPort] = process.argv.slice(2);
+const [dir, backendPort, pagePort, wechatPort, xhsPort, douyinPort, youtubePort, redditPort, webPort, biliPort] = process.argv.slice(2);
 const manifestFile = path.join(dir, "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
 if (manifest.content_scripts.some((entry) => entry.matches.some((m) => m.includes("127.0.0.1")))) {
@@ -191,6 +179,12 @@ const reddit = manifest.content_scripts.filter(isReddit);
 if (reddit.length !== 2 || reddit.some((entry) => JSON.stringify(entry.matches) !== JSON.stringify(["https://www.reddit.com/*"]))) {
   throw new Error("Reddit 应该只放行新版网页，实际 " + JSON.stringify(reddit.map((entry) => entry.matches)));
 }
+// 哔哩哔哩只在主站（www.bilibili.com）起作用：页面那一层一组、插件这一层一组；直播（live.）不装
+const isBili = (entry) => entry.matches.some((m) => m.includes("bilibili.com"));
+const bili = manifest.content_scripts.filter(isBili);
+if (bili.length !== 2 || bili.some((entry) => JSON.stringify(entry.matches) !== JSON.stringify(["https://www.bilibili.com/*"]))) {
+  throw new Error("哔哩哔哩应该只放行主站，实际 " + JSON.stringify(bili.map((entry) => entry.matches)));
+}
 // 普通网页（网页这条线第 02 张）一组，别的平台和本机都排除在外；检查里它只放行仿的普通网页，别的仿页面上照旧没有小圆钮
 const isWeb = (entry) => entry.matches.includes("https://*/*");
 if (manifest.content_scripts.filter(isWeb).length !== 1) throw new Error("普通网页应该只有一组");
@@ -202,7 +196,7 @@ if (JSON.stringify(manifest.host_permissions) !== JSON.stringify(official)) {
 manifest.host_permissions = [`http://127.0.0.1:${backendPort}/*`, `http://127.0.0.1:${webPort}/*`, `http://localhost:${webPort}/*`]; // localhost：仿网页的框
 // 每组脚本放行它自己的仿页面：推特的放行仿推特页面，公众号、小红书、抖音、YouTube、Reddit 的各放行各自的仿页面
 const portOf = (entry) => (isWechat(entry) ? wechatPort : isXhs(entry) ? xhsPort : isDouyin(entry) ? douyinPort
-  : isYoutube(entry) ? youtubePort : isReddit(entry) ? redditPort : isWeb(entry) ? webPort : pagePort);
+  : isYoutube(entry) ? youtubePort : isReddit(entry) ? redditPort : isBili(entry) ? biliPort : isWeb(entry) ? webPort : pagePort);
 for (const entry of manifest.content_scripts) {
   const fake = `http://127.0.0.1:${portOf(entry)}/*`;
   if (isWeb(entry)) {
@@ -231,7 +225,7 @@ const lifetime = "toastActionLifetime: 8000,";
 if (tokens.split(lifetime).length !== 2) throw new Error("通用/视觉令牌.js 里找不到唯一一处 " + lifetime);
 fs.writeFileSync(tokensFile, tokens.replace(lifetime, "toastActionLifetime: 60000,"));
 NODE
-print -r -- "✓ 临时 manifest：正式文件只认 x.com、公众号文章页、小红书、抖音、YouTube、新版 Reddit 的网页版，普通网页一组把这些都排除在外，本机只连 17861；检查用的副本才放行各自的仿页面"
+print -r -- "✓ 临时 manifest：正式文件只认 x.com、公众号文章页、小红书、抖音、YouTube、哔哩哔哩、新版 Reddit 的网页版，普通网页一组把这些都排除在外（哔哩哔哩只排除视频、番剧、课程、直播页），本机只连 17861；检查用的副本才放行各自的仿页面"
 ! grep -rq 17861 "$extension_copy" || { print -r -- "✗ 检查用的插件副本里还有 17861：$(grep -rl 17861 "$extension_copy")"; exit 1; }
 print -r -- "✓ 检查用的插件副本只连检查自己的端口（$backend_port），碰不到正式 himind 的 17861"
 
@@ -472,6 +466,8 @@ source "$here/小红书端到端.sh"
 source "$here/抖音端到端.sh"
 # YouTube 的视频（YouTube这条线第 04 张）：视频页「分享」后面、Shorts 那一列「分享」下面放按钮，换视频跟着走，真点
 source "$here/YouTube端到端.sh"
+# 哔哩哔哩的视频（哔哩哔哩这条线第 03 张）：视频页「分享」后面放按钮，多集、合集、换视频都跟着走，真点
+source "$here/哔哩哔哩端到端.sh"
 # Reddit 的帖子（Reddit这条线第 02 张）：帖子页、版块列表里每一篇「Share」后面放圆钮，存的是原文不是翻译插件的中文，真点
 source "$here/Reddit端到端.sh"
 # 普通网页（网页这条线第 02 张）：右下角小圆钮，取正文，站内跳转，没有正文的网页，真点

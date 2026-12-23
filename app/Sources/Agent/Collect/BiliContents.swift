@@ -1,0 +1,112 @@
+import Foundation
+import Shared
+
+// 每条哔哩哔哩的收藏交给资料库的那一份（Contents，哔哩哔哩这条线第 02 张）：内容.md 给 AI 读。开头两条横线夹住来源、作者、发布、保存、时长、
+// 链接、合集、标签、几个数（没有的不写那一行）；视频接着是标题、封面、简介、分集（多于一集才写，标出存的时候在看哪一集），
+// 图文是标题（动态常没有）、照页面先后的字和图。
+// 视频封面是 图片/1.webp，不管设置都下；图文的图按先后存 图片/1.webp、2.webp……照设置「下载媒体」下，第一张（列表卡片）不管设置都下。
+// 这份由后台生成，收下、重新抓取时重写，手改会被覆盖。
+enum BiliContents {
+    static let summaryLength = 120
+    static let coverName = "1.webp"
+
+    static func render(_ video: BiliVideo, saved: Date, timeZone: TimeZone) -> Contents {
+        var lines = head(author: video.authorName, published: video.published, saved: saved, timeZone: timeZone)
+        if let seconds = video.seconds { lines.append("时长: " + Transcripts.stamp(Double(seconds))) }
+        lines.append("链接: \(video.url)")
+        if let collection = video.collection { lines.append("合集: \(FrontMatter.quoted(collection))") }
+        if !video.tags.isEmpty { lines.append("标签: \(FrontMatter.quoted(video.tags.joined(separator: "、")))") }
+        let stat = video.stat
+        lines += numbers([("播放", stat.views), ("点赞", stat.likes), ("投币", stat.coins), ("收藏", stat.favorites)])
+        lines += ["---", "", "# " + HTMLToMarkdown.escaped(video.title)]
+        let files = video.cover.map { [Contents.File(name: coverName, url: $0, kind: .image, listed: true, poster: true, always: true)] } ?? []
+        if video.cover != nil { lines += ["", "![视频封面](图片/\(coverName))"] }
+        let description = paragraphs(video.description)
+        if !description.isEmpty { lines += [""] + description }
+        if video.parts.count > 1 {
+            lines += ["", "## 分集", ""]
+            lines += video.parts.map { part in
+                let time = part.seconds.map { " " + Transcripts.stamp(Double($0)) } ?? ""
+                let watching = part.page == video.page ? "（存的时候在看）" : ""
+                return "\(part.page). [\(HTMLToMarkdown.escaped(part.title))](\(video.url(page: part.page)))" + time + watching
+            }
+        }
+        var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)
+        let stats = WindowAPI.Stats(replies: stat.replies.map(Int64.init), reposts: stat.shares.map(Int64.init),
+                                    likes: stat.likes.map(Int64.init), views: stat.views.map(Int64.init))
+        let thumb = video.cover == nil ? [] : [ListPreview.Medium(name: coverName, kind: .video, width: video.width, height: video.height)]
+        contents.preview = ListPreview(authorName: video.authorName, media: thumb, stats: stats, summary: lead(video.description) ?? "")
+        contents.preview?.duration = video.seconds
+        contents.avatars = avatars(video.authorId, video.avatar)
+        // 关键词搜索：UP 主、标题、简介、标签、合集、各集的名字。按意思搜：标题连简介一块
+        let names = video.parts.count > 1 ? video.parts.map(\.title) : []
+        contents.search = ([video.authorName, video.title, video.description, video.collection ?? ""] + video.tags + names)
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+        let body = [video.title, video.description].filter { !$0.isEmpty }.joined(separator: "\n")
+        contents.passages = Passages.make(body: [body], comments: []) + Passages.media(files)
+        return contents
+    }
+
+    static func render(_ opus: BiliOpus, saved: Date, timeZone: TimeZone) -> Contents {
+        var lines = head(author: opus.authorName, published: opus.published, saved: saved, timeZone: timeZone)
+        lines.append("链接: \(opus.url)")
+        lines += numbers([("点赞", opus.likes), ("投币", opus.coins), ("收藏", opus.favorites)])
+        lines.append("---")
+        if !opus.title.isEmpty { lines += ["", "# " + HTMLToMarkdown.escaped(opus.title)] }
+        var files: [Contents.File] = []
+        for piece in opus.pieces {
+            switch piece {
+            case .text(let text):
+                lines += [""] + text.components(separatedBy: .newlines).map(HTMLToMarkdown.plainLine)
+            case .image(let image):
+                let name = "\(files.count + 1).webp"
+                files.append(Contents.File(name: name, url: image.url, kind: .image, listed: files.isEmpty, always: files.isEmpty))
+                lines += ["", "![图片 \(files.count)](图片/\(name))"]
+            }
+        }
+        var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)
+        let stats = WindowAPI.Stats(replies: opus.comments.map(Int64.init), reposts: opus.forwards.map(Int64.init),
+                                    likes: opus.likes.map(Int64.init), views: nil)
+        let first = opus.images.first.map { [ListPreview.Medium(name: files[0].name, kind: .image, width: $0.width, height: $0.height)] } ?? []
+        contents.preview = ListPreview(authorName: opus.authorName, media: first, stats: stats)
+        // 没有图的动态也记 0 张：列表照它当图文画，点开是图文那一页
+        contents.preview?.noteCount = opus.images.count
+        contents.avatars = avatars(opus.authorId, opus.avatar)
+        contents.search = [opus.authorName, opus.title, opus.text].filter { !$0.isEmpty }.joined(separator: "\n")
+        let body = [opus.title, opus.text].filter { !$0.isEmpty }.joined(separator: "\n")
+        contents.passages = Passages.make(body: [body], comments: []) + Passages.media(files)
+        return contents
+    }
+
+    private static func head(author: String, published: Date, saved: Date, timeZone: TimeZone) -> [String] {
+        ["---", "来源: " + Source.bili.folder, "作者: \(FrontMatter.quoted(author))",
+         "发布: \(LocalTime.minute(published, timeZone))", "保存: \(LocalTime.minute(saved, timeZone))"]
+    }
+
+    /// 「数据: 播放 3 · 点赞 2」那一行；一个都读不出就不写
+    private static func numbers(_ pairs: [(String, Int?)]) -> [String] {
+        let known = pairs.compactMap { name, count in count.map { "\(name) \($0)" } }
+        return known.isEmpty ? [] : ["数据: " + known.joined(separator: " · ")]
+    }
+
+    private static func avatars(_ author: String, _ url: String?) -> [Contents.Avatar] {
+        url.map { [Contents.Avatar(authorId: author, url: $0)] } ?? []
+    }
+
+    /// 简介照原样一行行写（转义 Markdown 记号，网址照留着）；空行留一个
+    private static func paragraphs(_ text: String) -> [String] {
+        var lines: [String] = []
+        for line in text.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if line.isEmpty { if lines.last?.isEmpty == false { lines.append("") } } else { lines.append(HTMLToMarkdown.plainLine(line)) }
+        }
+        while lines.last?.isEmpty == true { lines.removeLast() }
+        return lines
+    }
+
+    /// 简介开头一段（几行并成一行），截到 summaryLength 个字；没有字的是 nil
+    private static func lead(_ text: String) -> String? {
+        let line = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+        guard !line.isEmpty else { return nil }
+        return line.count > summaryLength ? String(line.prefix(summaryLength)) + "…" : line
+    }
+}

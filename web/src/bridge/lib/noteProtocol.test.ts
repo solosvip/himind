@@ -64,7 +64,9 @@ test('列表里小绿书那一行：补成图文的卡片数据（标题、列�
 });
 
 test('几张图写错的整条读不懂；不写的不是图文；缩略图还没有时没有封面', () => {
-  for (const bad of [0, -1, 1.5, '2', null]) expect(parseItems({ items: [{ ...samples.noteItem, note_count: bad }] })).toBeNull();
+  for (const bad of [-1, 1.5, '2', null]) expect(parseItems({ items: [{ ...samples.noteItem, note_count: bad }] })).toBeNull();
+  // 0 张的是没有图的动态（哔哩哔哩）：读得懂，照图文画
+  expect(parseItems({ items: [{ ...samples.noteItem, note_count: 0, media: [] }] })?.[0]?.note).toMatchObject({ count: 0, cover: null });
   const plain: Record<string, unknown> = { ...samples.noteItem };
   delete plain.note_count;
   expect(parseItems({ items: [plain] })?.[0]?.note).toBeUndefined();

@@ -17,9 +17,12 @@ MAX_BODY_BYTES = 16 * 1024 * 1024  # 同 通用/协议.js 的 MAX_BODY_BYTES，�
 MAX_PAGE_BYTES = 60 * 1024 * 1024  # 同 通用/协议.js 的 MAX_PAGE_BYTES，单元测试核对两边一致。
 VERSION = 2  # 同 通用/协议.js 的 VERSION，单元测试核对两边一致；只收当前这一版，插件发成旧样子就拦下。
 # 收哪些平台、各自收藏的种类：推特一条收藏是推文串，公众号一篇文章一条，小红书一篇笔记一条，抖音一条视频或一篇图文作品一条，YouTube 一个视频一条
-KINDS = {"x": {"tweet"}, "wechat": {"article"}, "xhs": {"note"}, "douyin": {"video", "note"}, "youtube": {"video"}, "reddit": {"post"}, "web": {"article"}}
+KINDS = {"x": {"tweet"}, "wechat": {"article"}, "xhs": {"note"}, "douyin": {"video", "note"}, "youtube": {"video"},
+         "bili": {"video"}, "reddit": {"post"}, "web": {"article"}}
 # 公众号文章的编号：公众号编号_消息编号_第几篇（同后台 WechatArticle）
 WECHAT_KEY = re.compile(r"^[A-Za-z0-9+/]{2,64}={0,2}_\d{1,20}_\d{1,3}$")
+# 哔哩哔哩视频的编号：BV 开头 12 位（同后台 BiliVideo）
+BILI_KEY = re.compile(r"^BV[A-Za-z0-9]{10}$")
 # 小红书笔记的编号：24 位十六进制（同后台 XhsNote）
 XHS_KEY = re.compile(r"^[0-9a-f]{24}$")
 # 抖音作品的编号：一串数字（同后台 DouyinAweme）
@@ -161,6 +164,12 @@ class Handler(BaseHTTPRequestHandler):
         lacking = not post.get("title") or not REDDIT_WORD.match(str(post.get("author") or "")) or not isinstance(post.get("created"), int)
         if source == "reddit" and (not REDDIT_WORD.match(root_id) or post.get("id") != root_id or lacking or wrong_post):
             self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Missing post"})
+            return
+        # 和真后台一样（BiliVideo）：编号对得上，有标题、UP 主、发布时间
+        video = raw.get("videoData") or {}
+        lacking = not video.get("title") or not (video.get("owner") or {}).get("mid") or not isinstance(video.get("pubdate"), int)
+        if source == "bili" and (not BILI_KEY.match(root_id) or video.get("bvid") != root_id or lacking):
+            self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Missing video"})
             return
         if self.store.delay_ms:
             time.sleep(self.store.delay_ms / 1000)

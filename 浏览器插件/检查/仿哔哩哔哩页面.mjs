@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// 检查用的仿哔哩哔哩页面（127.0.0.1:<端口>，端口由 跑检查.sh 挑一个空着的传进来）：视频那一份照 app/Tests/Samples/BiliCollect.json（全是编的）。
+//   /video/<BV 号>、/video/av<数>   视频页：视频下面那一排（.video-toolbar-left-main：点赞、投币、收藏、分享四格，每格 92、隔 8，图标 28），
+//                                  右边一组（.video-toolbar-right：稿件举报、记笔记，214 宽，挤到时换行）。尺寸照 2026-12-23 在真页面上量的。
+//                                  页面自带 window.__INITIAL_STATE__；加 ?mounted=0 时网页一直不接管那一排，检查叫 biliMount() 才接管。
+//   /bangumi/play/ep1              番剧页：长着一样的那一排（不该放按钮）。
+//   /                              首页：几张卡片（不该放按钮）。
+// 换视频不重新载入页面（和真站一样）：biliGo(BV 号, 第几集) 改地址、改标题；页面上那一份过一会儿才换过来（真站上换得比地址慢）。
+// biliWidth(像素) 改工具栏多宽（窗口窄时真站是 668）。页面带安全规则只许从本机拿东西，谁向外面要了都记在 __blocked。只供 跑检查.sh 用。
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+
+const PORT = Number(process.argv[2]);
+const POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'";
+const samples = JSON.parse(readFileSync(new URL("../../app/Tests/Samples/BiliCollect.json", import.meta.url), "utf8"));
+/** BV 号 → 页面上那一份（比插件要的多几样，真页面就是这样） */
+const VIDEOS = Object.fromEntries(["single", "parts", "season"].map((name, index) => {
+  const { videoData, tags } = samples[name].raw;
+  return [videoData.bvid, { videoData: { ...videoData, aid: 100000001 + index, tid: 17 }, tags }];
+}));
+
+const STYLE = `
+:root { --text2: #61666D; --brand_blue: #00AEEC; }
+html { background: #fff; color: #222; font: 12px/28px -apple-system, "PingFang SC", sans-serif; }
+body { margin: 0; padding: 40px 41px; }
+h1 { font-size: 20px; margin: 0 0 16px; }
+.video-toolbar-container { display: flex; justify-content: space-between; width: 978px; min-height: 57px; border-bottom: 1px solid #e3e5e7; }
+.video-toolbar-left, .video-toolbar-left-main { display: flex; align-items: center; height: 28px; position: relative; }
+.toolbar-left-item-wrap { width: 92px; margin-right: 8px; position: relative; }
+.video-toolbar-left-item { display: flex; align-items: center; height: 28px; color: var(--text2); white-space: nowrap;
+  font: 500 13px/28px -apple-system, "PingFang SC", sans-serif; cursor: pointer; }
+.video-toolbar-left-item svg { width: 28px; height: 28px; margin-right: 8px; flex: none; }
+.video-toolbar-right { display: flex; flex: 0 1 214px; height: 28px; color: var(--text2); font-size: 13px; }
+.video-toolbar-right > * { margin-right: 20px; }
+.cards { display: flex; gap: 16px; }
+.bili-video-card { width: 250px; height: 140px; background: #eee; }`;
+
+// 页面自己的脚本：画那一排、接管、换视频
+const PAGE_SCRIPT = `(() => {
+  const VIDEOS = ${JSON.stringify(VIDEOS)};
+  const icon = '<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="11.5" fill="currentColor"/></svg>';
+  const item = (cls, words) => '<div class="toolbar-left-item-wrap"><div class="' + cls + ' video-toolbar-left-item">' + icon
+    + '<span class="video-toolbar-item-text">' + words + '</span></div></div>';
+  const bar = () => '<div id="arc_toolbar_report"><div class="video-toolbar-container"><div class="video-toolbar-left">'
+    + '<div class="video-toolbar-left-main">' + item('video-like', '3.1万') + item('video-coin', '983') + item('video-fav', '5433')
+    + item('video-share-wrap', '803') + '</div></div><div class="video-toolbar-right"><div>稿件举报</div><div>记笔记</div></div></div></div>';
+  const stateFor = (bvid) => structuredClone(VIDEOS[bvid]);
+  window.biliMount = () => {
+    for (const id of ['app', 'arc_toolbar_report']) document.getElementById(id).__vue__ = {};
+    window.biliReady = true;
+    // 真站接管以后页面还在不停地变（弹幕、推荐）
+    document.getElementById('app').append(document.createElement('i'));
+    return true;
+  };
+  window.biliGo = (bvid, p = 1) => {
+    history.pushState({}, '', '/video/' + bvid + (p > 1 ? '?p=' + p : ''));
+    document.querySelector('h1').textContent = VIDEOS[bvid].videoData.title;
+    setTimeout(() => { window.__INITIAL_STATE__ = stateFor(bvid); }, 600);
+    return true;
+  };
+  window.biliWidth = (width) => { document.querySelector('.video-toolbar-container').style.width = width + 'px'; return true; };
+  const path = location.pathname;
+  const id = path.split('/')[2] || '';
+  const bvid = id.startsWith('BV') ? id : Object.keys(VIDEOS).find((one) => 'av' + VIDEOS[one].videoData.aid === id);
+  if (path === '/') {
+    document.body.innerHTML = '<div class="cards">' + Object.keys(VIDEOS).map(() => '<div class="bili-video-card"></div>').join('') + '</div>';
+    window.biliReady = true;
+    return;
+  }
+  const shown = bvid || Object.keys(VIDEOS)[0];
+  window.__INITIAL_STATE__ = stateFor(shown);
+  document.body.innerHTML = '<div id="app"><h1></h1>' + bar() + '</div>';
+  document.querySelector('h1').textContent = VIDEOS[shown].videoData.title;
+  window.biliReady = false;
+  if (!new URLSearchParams(location.search).has('mounted')) window.biliMount();
+})();`;
+
+function page() {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}">
+<title>仿哔哩哔哩</title><style>${STYLE}</style>
+<script>window.__blocked = []; document.addEventListener('securitypolicyviolation', (event) => window.__blocked.push(event.blockedURI));</script>
+</head><body><script src="/page.js"></script></body></html>`;
+}
+
+createServer((request, response) => {
+  const url = new URL(request.url, "http://127.0.0.1");
+  const send = (type, body) => {
+    response.writeHead(200, { "content-type": `${type}; charset=utf-8` });
+    response.end(body);
+  };
+  if (url.pathname === "/page.js") return send("text/javascript", PAGE_SCRIPT);
+  if (url.pathname === "/" || url.pathname === "/bangumi/play/ep1" || /^\/video\/(BV[A-Za-z0-9]{10}|av\d+)\/?$/.test(url.pathname)) {
+    return send("text/html", page());
+  }
+  response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+  response.end("没有这一页");
+}).listen(PORT, "127.0.0.1");
