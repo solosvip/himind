@@ -58,6 +58,8 @@ on:
       - '!工具/打包应用.sh'
       - '!工具/全链路检查/**'
       - '工具/CI/**'
+      - '!工具/CI/重跑.py'
+      - '!工具/CI/看检查.py'
       - '.githooks/**'
       - '.github/**'
     # ↑
@@ -98,13 +100,24 @@ jobs:
         share: [1]
     steps:
       - uses: actions/checkout@v7
+      - id: before
+        name: 没变就不跑
+        uses: ./.github/actions/没变就不跑
+        with: { name: "${{ env.HIMIND_PART }}" }
       - name: 备好机器
+        if: steps.before.outputs.same != 'yes'
         uses: ./.github/actions/备网页机器
         with:
           kind: ${{ startsWith(env.HIMIND_PART, '插件') && '插件' || '网页' }}
           save: ${{ env.HIMIND_PART == '写法' && 'yes' || 'no' }}
-      - name: 跑检查
+      - id: check
+        name: 跑检查
+        if: steps.before.outputs.same != 'yes'
         run: python3 工具/跑检查.py $HIMIND_PART
+      - name: 记下一次过
+        if: steps.check.outputs.clean == 'yes' && steps.before.outputs.key != ''
+        uses: ./.github/actions/记下一次过
+        with: { key: "${{ steps.before.outputs.key }}" }
       - name: 留下没过时的截图
         if: failure()
         uses: actions/upload-artifact@v7

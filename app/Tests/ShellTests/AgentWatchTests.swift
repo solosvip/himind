@@ -8,6 +8,8 @@ import Testing
 @Suite struct AgentWatchTests {
     final class Signals {
         var all: [AgentWatch.Signal] = []
+        /// 听到的进程号
+        var met: [Int32] = []
     }
 
     func waitFor(_ signals: Signals, count: Int) async throws {
@@ -53,6 +55,28 @@ import Testing
         #expect(signals.all.last == .online(true))
         // 防：重连时还拿旧后台的编号来问
         #expect(agent.requests.dropFirst(before).first?.url?.query() == "after=0")
+    }
+
+    @Test("后台一连上就听到它的进程号，重开过的听到新的（防：后台刚重开就卡住，信号发给旧号、谁也收不到，待定 222）")
+    func hearsPid() async throws {
+        let agent = FakeAgent()
+        let signals = Signals()
+        let watch = AgentWatch(client: AgentClient(port: agent.port, configuration: agent.configuration), retry: .milliseconds(50),
+                               met: { signals.met.append($0) }) { signals.all.append($0) }
+        watch.start()
+        defer { watch.stop() }
+        agent.push(.init(instance: "a", seq: 0, changed: nil, pid: 41))
+        try await waitFor(signals, count: 1)
+        #expect(signals.met == [41])
+        agent.setDown(true)
+        try await waitFor(signals, count: 2)
+        agent.setDown(false)
+        agent.push(.init(instance: "b", seq: 0, changed: nil, pid: 42))
+        try await waitFor(signals, count: 3)
+        #expect(signals.met == [41, 42])
+        agent.push(.init(instance: "b", seq: 1, changed: [7]))  // 旧后台不说进程号
+        try await waitFor(signals, count: 4)
+        #expect(signals.met == [41, 42], "没说的不能当成换了号")
     }
 
     /// 登记开机启动时系统说要允许（检查里换成一个开关）

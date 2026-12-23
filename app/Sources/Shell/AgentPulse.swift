@@ -13,6 +13,8 @@ import Shared
 //   这期间还卡着的，交给后台自己那 60 秒。
 // - 屏幕关着时没等到回话不算数（待定 74）：合着盖子，系统隔一阵短暂醒几十秒、马上又睡，问到一半被压住，后台其实好好的；
 //   这时也没人在看。真卡住了有后台自己那 60 秒。
+// - 信号发给最近一回听到的进程号：问状态时后台会说，推送那条一连上也会说（met）。只靠问的话，后台刚重开、还没轮到问就又卡住时，
+//   手里还是旧号，信号谁也收不到，要多等 20 秒才由系统强制重开，也留不下卡在哪（待定 222）。
 // - 卡住以后一直连不上（叫它重来了也没起来）：连着 giveUp 回就不再说正在重启，交给「后台没开」。
 @MainActor
 final class AgentPulse {
@@ -35,8 +37,10 @@ final class AgentPulse {
     private let rescue: @MainActor (Int32?) async -> Void
     private let report: @MainActor (_ stalled: Bool) -> Void
     private var task: Task<Void, Never>?
+    /// 最近一回听到的后台进程号
+    private var pid: Int32?
 
-    /// every：隔多久问一回（问本身等多久在 ask 里定）；rescue：叫卡住的后台重来，带上回知道的进程号；
+    /// every：隔多久问一回（问本身等多久在 ask 里定）；rescue：叫卡住的后台重来，带最近一回听到的进程号；
     /// report：告诉网页卡没卡（真：正在重启；假：不再这么说，连没连上照推送那条说）；dark：屏幕是不是关着
     init(every: Duration = .seconds(10), cooldown: Duration = .seconds(180), giveUp: Int = 3, dark: @escaping @MainActor () -> Bool = { false },
          ask: @escaping @MainActor () async -> Answer, rescue: @escaping @MainActor (Int32?) async -> Void,
@@ -60,8 +64,12 @@ final class AgentPulse {
         task = nil
     }
 
+    /// 推送那条说了后台的进程号（AgentWatch）
+    func met(pid: Int32) {
+        self.pid = pid
+    }
+
     private func run() async {
-        var pid: Int32?
         var stalled = false
         var gone = 0
         var rescuedAt: ContinuousClock.Instant?

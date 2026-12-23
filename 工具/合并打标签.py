@@ -7,10 +7,12 @@
 （撞到过两回）。所以把顺序和每一步的核对写死在这里：
   合之前：PR 还开着；标题末尾写着版本号（「（v0.4.69）」）；这个标签本地和 GitHub 上都还没有；PR 里的 版本管理.md 有这一版的条目；
           「全部检查」最新那一次跑完且通过（之前取消、失败的旧记录不算数）；GitHub 说可以合（CLEAN）。
+          苹果机器那两组没变时闸不等它们，还把排着队的停掉：只剩它们没跑完、被停掉，也算可以合；它们真没过照样不合。
   合之后：PR 变成「已合并」；GitHub 上 main 最新的提交就是这次合并出来的那个、标题是 PR 标题；main 上的 版本管理.md 有这一版的条目。
   合完自己收本地那条分支（GitHub 上的由仓库设置合并后自动删）：没有 PR 以外的提交、没被哪个文件夹占着才删。不用 gh 的 --delete-branch：
           它连占着这条分支的 worktree 文件夹一起删，没提交的东西跟着没了（2026-11-30 合 #236）。
   都对了才打带说明的标签（说明写「版本号 + 版本条目标题」，见 AGENTS.md H 段「回退」）并推上去。任何一条不对就停下，说清哪条不对，不打标签。
+  合进去了、标签没打成（断网、半路停了）：原样再跑一次，不再合，只核对合出来的那个提交，把标签补上。
   最后印出这次 CI 里的偶发（第一回没过、单独再跑一回过了，工具/跑检查.py 挂在检查页上的提醒），提醒记一张待定。
 要兼容 Python 3.9（Mac 自带的那个）。小测试在 工具/合并打标签的测试.py。
 """
@@ -21,6 +23,7 @@ import subprocess
 import sys
 
 检查名 = '全部检查'
+苹果机器 = ('真窗口', '只在Mac')   # 和 工具/CI/要不要跑.py 里的一样，小测试对着
 
 
 def 版本号(标题):
@@ -39,6 +42,14 @@ def 最新检查(rollup, 名字=检查名):
     """同名检查可能有好几次（取消了重跑、推了新提交），只看最后开始的那一次。"""
     同名 = [c for c in rollup if c.get('name') == 名字]
     return max(同名, key=lambda c: c.get('startedAt') or '') if 同名 else None
+
+
+def 只差苹果机器(rollup):
+    """没绿的只有闸不等的那两组，而且只是没跑完、被停掉（工具/CI/闸.py），不是没过。"""
+    没绿的 = [最新检查(rollup, 名) for 名 in {c.get('name') for c in rollup}]
+    没绿的 = [c for c in 没绿的 if c.get('conclusion') not in ('SUCCESS', 'SKIPPED', 'NEUTRAL')]
+    return all(str(c.get('name')).split(' ')[0] in 苹果机器 and (c.get('status') != 'COMPLETED' or c.get('conclusion') == 'CANCELLED')
+               for c in 没绿的)
 
 
 def 合前问题(pr, 已有标签, 版本管理):
@@ -61,7 +72,7 @@ def 合前问题(pr, 已有标签, 版本管理):
         问题.append('「%s」还没跑完（%s），等它跑完：gh pr checks %s --watch' % (检查名, 检查.get('status'), pr.get('number')))
     elif 检查.get('conclusion') != 'SUCCESS':
         问题.append('「%s」最新那次没通过（%s）：%s' % (检查名, 检查.get('conclusion'), 检查.get('detailsUrl', '')))
-    elif pr.get('mergeStateStatus') != 'CLEAN':
+    elif pr.get('mergeStateStatus') != 'CLEAN' and not (pr.get('mergeStateStatus') == 'UNSTABLE' and 只差苹果机器(pr['statusCheckRollup'])):
         问题.append('GitHub 说现在还不能合（%s）；UNKNOWN 多半是刚推完，过几秒再跑一次' % pr.get('mergeStateStatus'))
     return 问题
 
@@ -79,6 +90,16 @@ def 合后问题(pr, main最新, main标题, 版本管理):
         问题.append('main 最新提交的标题对不上：\n      是  %s\n      应是 %s' % (main标题, 应该的标题))
     if 条目标题(版本管理, 版本号(pr.get('title', '')) or '') is None:
         问题.append('main 上的 版本管理.md 没有这一版的条目')
+    return 问题
+
+
+def 补标签问题(pr, 已有标签, 在主线上):
+    """上回合进去了、标签没打成，补之前先核对这两条；提交标题、版本条目照旧由 合后问题 核。"""
+    问题 = []
+    if 版本号(pr.get('title', '')) in 已有标签:
+        问题.append('已经合了，标签也在，没有要补的')
+    if not 在主线上:
+        问题.append('合出来的提交不在 GitHub 的 main 上')
     return 问题
 
 
@@ -135,6 +156,40 @@ def 已有标签():
     return set(本地) | set(远端)
 
 
+def 取主线():
+    """把 GitHub 上的 main 取到本机，回它最新的提交号。
+
+    不更新 origin/main 这个记号（--refmap=）：它是所有工作文件夹共用的，几个窗口同一刻取会撞锁，这里就停在半路，
+    合进去了却没打标签（2026-12-23 合 #10）。"""
+    最新 = 跑('git', 'ls-remote', 'origin', 'refs/heads/main').stdout.split()[0]
+    跑('git', 'fetch', '-q', '--refmap=', 'origin', 最新)
+    return 最新
+
+
+def 打标签(pr, 提交):
+    版本 = 版本号(pr['title'])
+    说明 = '%s %s' % (版本, 条目标题(跑('git', 'show', 提交 + ':版本管理.md').stdout, 版本))
+    跑('git', 'tag', '-a', 版本, 提交, '-m', 说明)
+    跑('git', 'push', '-q', 'origin', 'refs/tags/' + 版本)
+    print('✓ 已打标签并推上去：%s → %s' % (说明, 提交[:7]))
+
+
+def 看提交(提交):
+    """(标题, 这一版的 版本管理.md)"""
+    return 跑('git', 'log', '-1', '--format=%s', 提交).stdout.strip(), 跑('git', 'show', 提交 + ':版本管理.md').stdout
+
+
+def 补标签(pr):
+    主线, 提交 = 取主线(), pr['mergeCommit']['oid']
+    问题 = 补标签问题(pr, 已有标签(), 跑('git', 'merge-base', '--is-ancestor', 提交, 主线, 查=False).returncode == 0)
+    if not 问题:
+        问题 = 合后问题(pr, 提交, *看提交(提交))
+    if 问题:
+        停('没补标签', 问题)
+    print('✓ 上回已经合进 main：%s，标签还没打，补上' % 提交[:7])
+    打标签(pr, 提交)
+
+
 def 停(标题, 问题):
     print('✗ %s：' % 标题)
     for 一条 in 问题:
@@ -147,6 +202,8 @@ def main(参数):
         sys.exit('用法：python3 工具/合并打标签.py <PR 号>')
     号 = 参数[0]
     pr = 查PR(号)
+    if pr.get('state') == 'MERGED':
+        return 补标签(pr)
     跑('git', 'fetch', '-q', 'origin', 'pull/%s/head' % 号)
     问题 = 合前问题(pr, 已有标签(), 跑('git', 'show', 'FETCH_HEAD:版本管理.md').stdout)
     if 问题:
@@ -157,10 +214,8 @@ def main(参数):
     # 合并命令没成功也不马上停：以下面重新查到的为准
     合并 = 跑('gh', 'pr', 'merge', 号, '--squash', 查=False)
     after = 查PR(号)
-    跑('git', 'fetch', '-q', 'origin', 'main')
-    main最新 = 跑('git', 'rev-parse', 'origin/main').stdout.strip()
-    main标题 = 跑('git', 'log', '-1', '--format=%s', 'origin/main').stdout.strip()
-    版本管理 = 跑('git', 'show', 'origin/main:版本管理.md').stdout
+    main最新 = 取主线()
+    main标题, 版本管理 = 看提交(main最新)
     问题 = 合后问题(after, main最新, main标题, 版本管理)
     if 问题:
         if 合并.returncode != 0:
@@ -170,10 +225,7 @@ def main(参数):
     if 合并.returncode != 0:
         print('  （合并命令报了错，但已经合进去了：%s）' % 合并.stderr.strip())
 
-    说明 = '%s %s' % (版本, 条目标题(版本管理, 版本))
-    跑('git', 'tag', '-a', 版本, main最新, '-m', 说明)
-    跑('git', 'push', '-q', 'origin', 'refs/tags/' + 版本)
-    print('✓ 已打标签并推上去：%s → %s' % (说明, main最新[:7]))
+    打标签(after, main最新)
 
     # 这次 CI 里第一回没过、再跑一回过了的：照规矩记一张待定（AGENTS.md H 段「检查」那一条）
     编号 = 检查编号(最新检查(pr.get('statusCheckRollup') or []))
