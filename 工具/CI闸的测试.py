@@ -129,6 +129,9 @@ class 闸(unittest.TestCase):
         with unittest.mock.patch.object(工具, '问', 假的), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(工具.停掉(['只在Mac', '真窗口'], 'abc'), [])
             self.assertEqual(停了, ['actions/runs/1/cancel'])
+            停了.clear()
+            工具.停掉(['真窗口'], 'abc', ('in_progress',))
+            self.assertEqual(停了, ['actions/runs/3/cancel'], '放行时还没完的也停')
             趟们.clear()
             self.assertEqual(工具.停掉(['只在Mac'], 'abc'), ['只在Mac'], '还没列出来的，下一回接着找')
 

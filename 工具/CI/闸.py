@@ -137,9 +137,9 @@ def 不用等的(要等的组, 没变):
     return 出
 
 
-def 停掉(组们, 提交):
+def 停掉(组们, 提交, 哪些=('queued', 'pending', 'waiting', 'requested')):
     """不用等的那几组还排着队的，停掉，把苹果机器让出来。回还没停妥的：刚推上去那几秒，GitHub 还没列出它来。
-    已经开工的不管，它自己几秒就退。"""
+    已经开工的先不管，它自己几秒就退；到放行时还没完的一起停：有分到了机器、几分钟一步都没迈出去的（#16 第二回）。"""
     剩 = []
     for 组 in 组们:
         文件 = 哪份工作流([组])[0]
@@ -147,9 +147,9 @@ def 停掉(组们, 提交):
             趟们 = [趟 for 趟 in 问('actions/runs?per_page=100&head_sha=%s' % 提交)['workflow_runs']
                    if 趟['path'].split('@')[0].endswith('/' + 文件) and 趟['event'] == 'pull_request']
             for 趟 in 趟们:
-                if 趟['status'] in ('queued', 'pending', 'waiting', 'requested'):
+                if 趟['status'] in 哪些:
                     问('actions/runs/%d/cancel' % 趟['id'], 发={})
-                    print('      停掉排着队的 %s' % 文件, flush=True)
+                    print('      停掉 %s' % 文件, flush=True)
             if not 趟们:
                 剩.append(组)
         except (OSError, ValueError, KeyError) as 错:
@@ -190,6 +190,8 @@ def main(参数):
             补过 = True
             补开(没开)
         time.sleep(还在排队时隔几秒 if any(份['status'] == 'queued' for 份 in 各份) or not 各份 else 隔几秒问)
+    if 结论 == '过' and 沿用:
+        停掉(list(沿用), 提交, ('queued', 'pending', 'waiting', 'requested', 'in_progress'))
     这回 = 问('actions/runs/%s' % os.environ['GITHUB_RUN_ID'])
     表 = 用时表([份 for 份 in 各份 or [] if 组名(份['name']) in 要等的组], 几点(这回['run_started_at']))
     没跑的 = {名: 趟 for 各台 in 沿用.values() for 名, 趟 in 各台.items()}
