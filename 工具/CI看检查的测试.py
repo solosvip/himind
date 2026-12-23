@@ -60,6 +60,7 @@ class 看检查(unittest.TestCase):
         def 看(闸的, *别的):
             return 工具.并成一回([一回(dict(一份('全部检查', 4, 52, 闸的), databaseId=2), *别的)])[0]['conclusion']
         self.assertEqual(看('SUCCESS', 一份('真窗口 1/1', 5, 6, 'CANCELLED'), 一份('只在Mac', 5, 6, 'CANCELLED')), 'SUCCESS')
+        self.assertEqual(看(None, 一份('真窗口 1/1', 5, 6, 'CANCELLED')), None, '闸还在等别的，也别先印成没过')
         self.assertEqual(看('SUCCESS', 一份('真窗口 1/1', 5, 6, 'FAILURE')), 'FAILURE')
         self.assertEqual(看('SUCCESS', 一份('网页 1/1', 5, 6, 'CANCELLED')), 'FAILURE')
         self.assertEqual(看('FAILURE', 一份('真窗口 1/1', 5, 6, 'CANCELLED')), 'FAILURE')
