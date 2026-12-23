@@ -63,7 +63,8 @@ expect "原版里那张打不开：盖上「本机文件已丢失」，下面一
     && $tile?.querySelector('.picture-lost button')?.textContent.trim() === '从备份恢复'"
 check "替换图照原图的比例占着正文那一栏的宽（600×400）（防：占成一条线，取回来时下面的字整块跳）" \
   "(() => { const r = $tile.getBoundingClientRect(); return r.width > 300 && Math.abs(r.height - r.width * 2 / 3) <= 1; })()"
-ev "window.__wxTall = $frame.getBoundingClientRect().height; $tile.querySelector('.picture-lost button').click(); true" >/dev/null
+ev "window.__wxTall = $frame.getBoundingClientRect().height; window.__wxHeld = $tile.getBoundingClientRect().width; true" >/dev/null
+ev "$tile.querySelector('.picture-lost button').click(); true" >/dev/null
 for _ in {1..300}; do [[ -e $picture ]] && break; sleep 0.1; done
 cmp -s $picture $work/公众号找回前 || { print -r -- "✗ 点了「从备份恢复」，资料库里那张没回来，或者和丢之前的不一样：$(ls -l $picture 2>&1)"; exit 1; }
 print -r -- "✓ 点了「从备份恢复」：后台从备份盘取回这张，和丢之前一个字节不差（防：只改了界面、后台没去取，或者取错了一份）"
@@ -72,6 +73,7 @@ taller() { ev "Math.round(($frame.getBoundingClientRect().height - window.__wxTa
 wechat_jumped=$(taller)
 [[ $wechat_jumped == (0|1|-1|0.<->|-0.<->) ]] || {
   sleep 1
+  print -r -- "· 占位时图宽 $(ev "window.__wxHeld")，框宽 $(ev "$frame.getBoundingClientRect().width")"
   print -r -- "✗ 取回来以后整篇高了 $wechat_jumped（过 1 秒再量是 $(taller)）：要一样高（防：占位和图不一样大，下面的字整块跳）"; exit 1
 }
 print -r -- "✓ 取回来以后整篇一样高（防：占位和图不一样大，下面的字整块跳）"

@@ -65,7 +65,7 @@ stall_flags=(--stall-switch --sample-limit 180)
 start_agent() {
   "$app/Contents/MacOS/Agent" --library $library --port $agent_port --offline $stall_flags \
     --telegram http://127.0.0.1:$tg_port --sftp-command /usr/libexec/sftp-server >>$work/后台.log 2>&1 &
-  agent_pid=$!
+  agent_pid=$! agent_since=$EPOCHREALTIME
   for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$agent_port/" && return; sleep 0.1; done
   print -r -- "✗ 后台 5 秒内没开起来："; cat $work/后台.log; return 1
 }

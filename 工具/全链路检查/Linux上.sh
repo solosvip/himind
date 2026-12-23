@@ -31,6 +31,9 @@ pasteboard() {
 # 没有真窗口，留给人看的照片不拍
 keep_photo() { :; }
 
+# himind 的窗口里网页自己放视频放得出声，浏览器也让。写在这里不写在桥里：下面拍照也要带同样的参数，不一样的话它另开一个空的浏览器去拍
+export AGENT_BROWSER_ARGS=${AGENT_BROWSER_ARGS:+$AGENT_BROWSER_ARGS,}--autoplay-policy=no-user-gesture-required
+
 # 窗口开好了没有：桥塞进网页的那一段在，就是接上了
 window_opened="window.__himindBridge === true"
 
