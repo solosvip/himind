@@ -1,0 +1,117 @@
+# 几十万条资料时快不快、占多少内存
+name: 检查-后台规模
+
+on:
+  pull_request:
+    branches: [main]
+    # ↓ 照 工具/按改动挑检查.txt 生成的（python3 工具/CI/写触发条件.py），别手改
+    paths:
+      - '**'
+      - '!.gitignore'
+      - '!原型/**'
+      - '!实验/**'
+      - '!.scratch/**'
+      - '!docs/**'
+      - '!**.md'
+      - '!浏览器插件/**'
+      - '!新原型/**'
+      - '!web/**'
+      - '!web/src/**.test.ts'
+      - '!web/tools/**'
+      - '!web/checks/**'
+      - 'app/**'
+      - '!app/Resources/**'
+      - '!app/Tests/ShellTests/**'
+      - '!app/Sources/Shell/**'
+      - '工具/**'
+      - '!工具/画插件图标.sh'
+      - '!工具/分类图标名单.tsv'
+      - '!工具/图标名单.tsv'
+      - '!工具/导出图标.swift'
+      - '!工具/看网页.sh'
+      - '!工具/做快捷指令.py'
+      - '!工具/安装进程.py'
+      - '!工具/升级前备份.py'
+      - '!工具/签名安装检查.py'
+      - '!工具/安装签名检查.sh'
+      - '!工具/安装应用.py'
+      - '!工具/安装应用.sh'
+      - '!工具/合并打标签.py'
+      - '!工具/**的测试.py'
+      - '!工具/生成令牌.py'
+      - '!工具/样式豁免.txt'
+      - '!工具/查插件版本.py'
+      - '!工具/查样式.py'
+      - '!tests/guard/**'
+      - '!scripts/**'
+      - '!.codex/**'
+      - '!.claude/settings.json'
+      - '!工具/提交前检查.py'
+      - '!工具/截图要变的页面.py'
+      - '!工具/盯着跑.py'
+      - '!工具/应用签名.py'
+      - '!工具/取版本号.py'
+      - '!工具/打包应用.sh'
+      - '!工具/全链路检查/**'
+      - '工具/CI/**'
+      - '.githooks/**'
+      - '.github/**'
+    # ↑
+  push:
+    branches: ['try/全套**']
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 闸补开时写的 PR 号，照它取描述；自己手动开的不用填
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 检查-后台规模-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # 后台浏览器照它定语言：界面里的日期、数字写法跟着变，要和 Mac 上一样是中文
+  LANG: C.UTF-8
+  LANGUAGE: zh_CN:zh
+
+jobs:
+  # 量规模和速度的几样单独占机器，机器空着才量得准。五十万条造一遍要几分钟，造好的存着接着用
+  backend_scale:
+    name: 后台规模 ${{ matrix.share }}/${{ strategy.job-total }}
+    # 量快慢的都用 ARM：普通机器一台一个样，慢的那种同一份代码也会超上限；ARM 的好得多（十几台量下来，深处三千条最慢 406 毫秒，上限 400）
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      HIMIND_PART: 后台规模 ${{ matrix.share }}/${{ strategy.job-total }}
+      HIMIND_SCALE_KEEP: ${{ github.workspace }}/规模
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - name: 取回造好的五十万条
+        id: scale
+        if: matrix.share != 3
+        uses: actions/cache/restore@v6
+        with:
+          path: 规模
+          key: scale-${{ hashFiles('app/Tests/AgentTests/SearchScaleTests.swift') }}
+      - name: 备好机器、编
+        uses: ./.github/actions/备后台机器
+        with: { share: "${{ env.HIMIND_PART }}" }
+      - name: 跑检查
+        run: python3 工具/跑检查.py $HIMIND_PART
+      # 造好的由第 2 台留下（见 工具/跑Swift规模.py）
+      - if: matrix.share == 2 && steps.scale.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: 规模
+          key: ${{ steps.scale.outputs.cache-primary-key }}

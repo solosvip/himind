@@ -1,0 +1,100 @@
+# 离不开苹果系统的那几十条 Swift 测试
+name: 检查-只在Mac
+
+on:
+  pull_request:
+    branches: [main]
+    # ↓ 照 工具/按改动挑检查.txt 生成的（python3 工具/CI/写触发条件.py），别手改
+    paths:
+      - '**'
+      - '!.gitignore'
+      - '!原型/**'
+      - '!实验/**'
+      - '!.scratch/**'
+      - '!docs/**'
+      - '!**.md'
+      - '!浏览器插件/**'
+      - '浏览器插件/manifest.json'
+      - '浏览器插件/通用/协议.js'
+      - '!新原型/**'
+      - '!web/**'
+      - '!web/src/**.test.ts'
+      - '!web/tools/**'
+      - '!web/checks/**'
+      - 'web/src/styles/tokens.css'
+      - 'app/**'
+      - '!app/Resources/**'
+      - '工具/**'
+      - '!工具/画插件图标.sh'
+      - '!工具/分类图标名单.tsv'
+      - '!工具/图标名单.tsv'
+      - '!工具/导出图标.swift'
+      - '!工具/看网页.sh'
+      - '!工具/做快捷指令.py'
+      - '!工具/安装进程.py'
+      - '!工具/升级前备份.py'
+      - '!工具/签名安装检查.py'
+      - '!工具/安装签名检查.sh'
+      - '!工具/安装应用.py'
+      - '!工具/安装应用.sh'
+      - '!工具/合并打标签.py'
+      - '!工具/**的测试.py'
+      - '!工具/生成令牌.py'
+      - '!工具/样式豁免.txt'
+      - '!工具/查插件版本.py'
+      - '!工具/查样式.py'
+      - '!tests/guard/**'
+      - '!scripts/**'
+      - '!.codex/**'
+      - '!.claude/settings.json'
+      - '!工具/提交前检查.py'
+      - '!工具/截图要变的页面.py'
+      - '!工具/应用签名.py'
+      - '!工具/取版本号.py'
+      - '!工具/打包应用.sh'
+      - '!工具/全链路检查/**'
+      - '工具/全链路检查/假语音识别服务.py'
+      - '工具/全链路检查/假向量服务.py'
+      - '工具/全链路检查/假S3服务.py'
+      - '工具/CI/**'
+      - '.githooks/**'
+      - '.github/**'
+    # ↑
+  push:
+    branches: ['try/全套**']
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 闸补开时写的 PR 号，照它取描述；自己手动开的不用填
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 检查-只在Mac-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # 后台浏览器照它定语言：界面里的日期、数字写法跟着变，要和 Mac 上一样是中文
+  LANG: C.UTF-8
+  LANGUAGE: zh_CN:zh
+
+jobs:
+  mac_only:
+    name: 只在Mac
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      HIMIND_PART: 只在Mac
+    steps:
+      - uses: actions/checkout@v7
+      - name: 备好机器、编
+        uses: ./.github/actions/备苹果测试机
+        with: { save: 'yes' }
+      - name: 跑检查
+        run: python3 工具/跑检查.py $HIMIND_PART
