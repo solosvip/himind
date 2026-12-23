@@ -2,6 +2,7 @@
 
 每台先把不怕挤的同时跑完，再把量速度的一样样单独量。加一样、挪一样，改下面的「台们」；每样只能在一台上出现。
 """
+import re
 import tempfile
 import threading
 import time
@@ -28,6 +29,11 @@ import 起Swift测试 as 起法
     (['五十万条核对', '备份内存', '抽收藏'], ['三千条']),
     ([], ['十万条列表']),
 ]
+
+
+def 用到的组(第几):
+    """第几台要用的测试组，只编这几组的文件时用。"""
+    return {re.match(r'\w+', 参数[参数.index('--filter') + 1])[0] for 名们 in 台们[第几 - 1] for 名 in 名们 for 参数 in [活[名][0]]}
 
 
 def 跑(第几=None):

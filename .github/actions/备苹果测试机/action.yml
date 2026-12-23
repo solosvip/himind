@@ -15,7 +15,7 @@ runs:
         path: |
           app/.build
           ~/Library/Caches/himind构建
-        key: mac-tests-${{ hashFiles('app/**', '工具/跑Swift测试.py') }}
+        key: mac-tests-${{ hashFiles('app/**', '工具/*Swift*') }}
         restore-keys: mac-tests-
     - shell: bash
       env:
@@ -28,6 +28,7 @@ runs:
         for one in LANG HIMIND_SWIFT_BUILD_SYSTEM DEVELOPER_DIR; do echo "$one=${!one}" >>"$GITHUB_ENV"; done
         zsh 工具/取外部程序.sh
         [[ $SAME != true ]] || exit 0
+        python3 工具/跑Swift测试.py 只留 只在Mac
         python3 工具/跑Swift测试.py 还原时间
         if ! python3 工具/跑Swift测试.py 编 >"$RUNNER_TEMP/编.log" 2>&1; then
           grep -E 'error:' "$RUNNER_TEMP/编.log" | sort -u | head -40
