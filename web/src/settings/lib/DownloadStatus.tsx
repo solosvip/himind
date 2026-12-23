@@ -21,17 +21,12 @@ export function DownloadStatus({ shell, online, backfill, choice }: {
   /** 现在下哪几样；设置还没读回来是 null */
   choice: MediaChoice | null;
 }) {
-  const { remote, reload, set } = useRemote('下载', () => shell.settings.downloads(), { online });
+  /** 重试着：隔一会儿问一次，下载停了就算试完 */
   const [retrying, setRetrying] = useState(false);
+  const { remote, set } = useRemote('下载', () => shell.settings.downloads(), { online, every: retrying ? RETRY_POLL : undefined });
   const downloads = valueOf(remote);
   const busy = retrying || downloads?.busy === true;
 
-  // 重试着：隔一会儿问一次，下载停了就算试完
-  useEffect(() => {
-    if (!retrying) return;
-    const timer = setInterval(() => void reload(), RETRY_POLL);
-    return () => clearInterval(timer);
-  }, [retrying, reload]);
   useEffect(() => {
     if (!retrying || !downloads || downloads.busy) return;
     setRetrying(false);
