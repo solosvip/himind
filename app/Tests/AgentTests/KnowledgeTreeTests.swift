@@ -38,8 +38,8 @@ import Testing
             trunks.append(try await change(library, .init(op: .create, kind: .trunk, name: name)).id ?? "")
         }
         for (number, pending) in try await library.knowledgePending(limit: 20).enumerated() {
-            _ = try await library.withKnowledge { try $0.settle(.init(entry: pending.entry, model: "编的模型", ops: grown(pending, number, trunks[number % 2])),
-                                                                 at: TestAgent.now) }
+            let settle = Knowledge.Settle(entry: pending.entry, model: "编的模型", ops: grown(pending, number, trunks[number % 2]))
+            _ = try await library.withKnowledge { try $0.settle(settle, at: TestAgent.now) }
         }
         return library
     }
@@ -198,8 +198,9 @@ import Testing
         for number in 0..<400 {
             let ids = try await Self.ids(library)
             let step = Self.randomStep(ids, number, &luck), entry = try #require(entries.randomElement(using: &luck))
+            let settle = Knowledge.Settle(entry: entry, model: "编的模型", ops: [step])
             do {
-                _ = try await library.withKnowledge { try $0.settle(.init(entry: entry, model: "编的模型", ops: [step]), at: TestAgent.now) }
+                _ = try await library.withKnowledge { try $0.settle(settle, at: TestAgent.now) }
                 done += 1
             } catch is Rejection { continue }
         }
@@ -216,9 +217,8 @@ import Testing
         let trunk = try #require(ids["trunk"]?.first), entry = try #require(ids["entry"]?.first)
         let ops: [Knowledge.Settle.Step] = [.init(op: .topic, to: trunk, name: "先建出来的", ref: "$t"), .init(op: .facet, topic: "$t", name: "一面"),
                                             .init(op: .line, topic: "n0000000000", text: "没有这个主题")]
-        await #expect(throws: Rejection.self) {
-            _ = try await library.withKnowledge { try $0.settle(.init(entry: entry, model: "编的模型", ops: ops), at: TestAgent.now) }
-        }
+        let settle = Knowledge.Settle(entry: entry, model: "编的模型", ops: ops)
+        await #expect(throws: Rejection.self) { _ = try await library.withKnowledge { try $0.settle(settle, at: TestAgent.now) } }
         #expect(try await Self.snapshot(library) == before)
     }
 }
