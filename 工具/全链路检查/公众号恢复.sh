@@ -5,6 +5,8 @@
 # 框里那一段让它照原图的比例占位，窗口盖上「本机文件已丢失」和「从备份恢复」；点了，后台从备份盘取回，资料库里那张一个字节不差，
 # 框里那张重新要（苹果的内核对要过、没要到的地址会不会再要一回，只有真窗口看得出）、载入了替换图才没——
 # 框是另一个来源，窗口看不到框里面，替换图没了就是图真的回来了；整篇一样高（不跳）。最后列表回到 X、回到设置「备份」，后面几段照旧。
+# 只在真窗口里走：没要到的图，苹果的内核照样按样式给它整栏宽，Chrome 只画一小点，占位就改按原图的宽占，图回来整篇高 43
+# （2026-12-23 在 Linux 上量的：占 600，回来 664）。himind 的窗口用的是苹果的内核，用户碰不到。
 cp $work/图/photo.jpg $work/图/公众号图.jpg
 wechat_restore=$(python3 - "http://127.0.0.1:$media_port/photo.jpg" "http://127.0.0.1:$media_port/公众号图.jpg" <<'PY' \
   | curl -s -o $work/存.txt -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data-binary @- "http://127.0.0.1:$agent_port/v1/collect"

@@ -1,7 +1,10 @@
 # 全链路检查的一段（媒体下载第 01 张）：在设置「收集」里关掉「下载图片和视频」，再存一条带图的；窗口里的图直接从原网站（本机的小网页服务）拿来显示，
-# 资料库里没有这张图，内容.md 写原地址。跑检查.sh 拼进来跑（source），接在 备份到服务器.sh 后面（设置开着）；跑完停在设置「备份」，还原.sh 接着。
+# 资料库里没有这张图，内容.md 写原地址。跑检查.sh 拼进来跑（source），接在哪一段后面都行，但它关了下载、不再打开，后面别放要下图的段；
+# 跑完停在设置「备份」（Linux 上 还原.sh 接着）。
 # 用它的 ev、expect、save、$cell、$rows、$author、$library、$work、$agent_port、$media_port。
 media_switch="document.querySelector('.settings [data-row=下载媒体] [role=switch]')"
+ev "document.querySelector('[data-foot=settings]')?.click(); true" >/dev/null  # 已经在设置里的没有这颗按钮
+expect "设置开着" "!!document.querySelector('.sb [data-tab=收集]')"
 ev "document.querySelector('.sb [data-tab=收集]').click(); true" >/dev/null
 expect "到设置的「收集」：「下载图片和视频」开着（开头经本地接口打开的）" "$media_switch?.getAttribute('aria-checked') === 'true'"
 ev "$media_switch.click(); true" >/dev/null
