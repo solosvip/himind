@@ -43,10 +43,9 @@ enum ClaudePrint {
             let reply = stream.result
             // 出的字超过上限照自己听到的判，不只看停没停着它：它一口气交完就退出时，这边说够了已经停不着它（ProgramRun 只停还在跑的），
             // 后面结果那一行照样读到，只看停没停会把超过上限的回答当正常回答收下（待定第 110 张：机器挤时读得比它退得慢才碰上）
-            if output.stopped == .enough || reply.tooLong { return .failure(.init(message: LocalExchangeWords.tooLong("Claude Code"))) }
+            if output.stopped == .enough || reply.tooLong { return .failure(LocalExchangeWords.tooLong("Claude Code")) }
             if output.status == 0, !reply.failed, let text = reply.text { return LocalExchangeWords.reply(text, "Claude Code") }
-            if let message = ClaudePrint.failure(reply, output) { return .failure(.init(message: message)) }
-            return .failure(LocalExchangeWords.exited("Claude Code", output))
+            return .failure(ClaudePrint.failure(reply, output) ?? LocalExchangeWords.exited("Claude Code", output))
         }
     }
 
@@ -125,36 +124,41 @@ enum ClaudePrint {
     }
 
     /// 出错说成人话；nil 是没认出来（由 LocalAsk 说通用的）
-    static func failure(_ heard: Reply, _ output: ProgramRun.Output) -> String? {
+    static func failure(_ heard: Reply, _ output: ProgramRun.Output) -> AIClient.Failure? {
         let said = heard.said ?? ""
         let lower = said.lowercased()
         if heard.tooLong || heard.error == "max_output_tokens" || lower.contains("exceeded the") && lower.contains("output token") {
             return LocalExchangeWords.tooLong("Claude Code")
         }
         if heard.error == "authentication_failed" || ["not logged in", "/login", "invalid api key", "oauth token has expired"].contains(where: lower.contains) {
-            return "Claude Code 未登录或登录已过期，请在终端中运行 claude auth login"
+            return .init(message: "Claude Code 未登录或登录已过期，请在终端中运行 claude auth login")
         }
         // 用订阅的到了用量上限；用密钥（按用量付费）的是账户里的额度用完了
-        if heard.error == "billing_error" || lower.contains("credit balance") { return "Claude 账户的额度已用完" }
+        if heard.error == "billing_error" || lower.contains("credit balance") { return .init(message: "Claude 账户的额度已用完") }
         if heard.error == "rate_limit" || heard.resetsAt != nil || ["usage limit", "hit your limit", "limit reached"].contains(where: lower.contains) {
-            return "Claude 订阅的用量已达上限" + (resets(heard, said).map { "，将于\($0)恢复" } ?? "")
+            let back = resets(heard, said)
+            return LocalExchangeWords.usedUp("Claude 订阅的用量已达上限" + (back.map { "，将于\(clock($0))恢复" } ?? ""), back: back)
         }
-        if heard.error == "model_not_found" { return LocalExchangeWords.noModel("Claude Code") }
-        if lower.contains("prompt is too long") || lower.contains("input is too long") { return "内容过长，超出了 Claude 单次能处理的长度" }
+        if heard.error == "model_not_found" { return .init(message: LocalExchangeWords.noModel("Claude Code")) }
+        if lower.contains("prompt is too long") || lower.contains("input is too long") {
+            return .init(message: "内容过长，超出了 Claude 单次能处理的长度", reach: .thisOne)
+        }
         if ["connection error", "network", "enotfound", "econnrefused", "econnreset", "fetch failed", "socket hang up"].contains(where: lower.contains) {
-            return "无法连接 Claude，请检查网络"
+            return LocalExchangeWords.offline("Claude")
         }
         let error = output.err.lowercased()
-        if error.contains("unknown option") || error.contains("unknown argument") { return "Claude Code 版本过旧，请在终端中运行 claude update" }
+        if error.contains("unknown option") || error.contains("unknown argument") { return .init(message: "Claude Code 版本过旧，请在终端中运行 claude update") }
         guard let sentence = LocalExchangeWords.firstSentence(said) else { return nil }
-        return "Claude Code 报错：\(sentence)"
+        return .init(message: "Claude Code 报错：\(sentence)", reach: .unsure)
     }
 
     /// 额度什么时候恢复：rate_limit_event 里给的；没有的话老版本原话末尾的「|秒数」
-    private static func resets(_ heard: Reply, _ said: String) -> String? {
-        let date = heard.resetsAt ?? said.split(separator: "|").last.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+    private static func resets(_ heard: Reply, _ said: String) -> Date? {
+        heard.resetsAt ?? said.split(separator: "|").last.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
             .flatMap { $0 > 1_000_000_000 ? Date(timeIntervalSince1970: $0) : nil }
-        guard let date else { return nil }
+    }
+
+    private static func clock(_ date: Date) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "zh_CN")
         format.dateFormat = " M 月 d 日 HH:mm "

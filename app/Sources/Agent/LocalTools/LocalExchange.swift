@@ -18,21 +18,29 @@ protocol LocalExchange: Sendable {
 }
 
 enum LocalExchangeWords {
-    static func tooLong(_ name: String) -> String { "回复过长，超出了 \(name) 单次回复的上限" }
+    static func tooLong(_ name: String) -> AIClient.Failure { .init(message: "回复过长，超出了 \(name) 单次回复的上限", reach: .thisOne) }
+
+    /// 用量到上限了：过一会儿就好，叫它的那件事等着接着问（v0.4.678；原来当成出错，用户得自己回来点）；back 是说了几点恢复的，一到就问
+    static func usedUp(_ message: String, back: Date? = nil) -> AIClient.Failure {
+        // 说的时候已经过了的不作数，照没说的等（不然一秒问一回）
+        .init(message: message, temporary: .busy, wait: back.map(\.timeIntervalSinceNow).flatMap { $0 > 0 ? $0 : nil })
+    }
+
+    static func offline(_ name: String) -> AIClient.Failure { .init(message: "无法连接 \(name)，请检查网络", temporary: .offline) }
 
     /// 选的模型它没有（换了名、下架了）或者这个账号用不了（第 07 张）
     static func noModel(_ name: String) -> String { "\(name) 中没有所选模型，或无权使用此模型" }
 
     /// 回的话；空的说没回内容
     static func reply(_ text: String, _ name: String) -> Result<String, AIClient.Failure> {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .failure(.init(message: "\(name) 未返回内容")) : .success(text)
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .failure(.init(message: "\(name) 未返回内容", reach: .unsure)) : .success(text)
     }
 
     /// 没答完就退了、没起来：照退出码和它说的第一句
     static func exited(_ name: String, _ output: ProgramRun.Output) -> AIClient.Failure {
         guard let status = output.status else { return .init(message: "无法启动 \(name)") }
         let detail = firstSentence(output.err).map { "：\($0)" } ?? ""
-        return .init(message: status == 0 ? "\(name) 未返回内容" : "\(name) 异常退出（退出码 \(status)）\(detail)")
+        return .init(message: status == 0 ? "\(name) 未返回内容" : "\(name) 异常退出（退出码 \(status)）\(detail)", reach: .unsure)
     }
 
     /// 原话的第一句，最多 120 个字

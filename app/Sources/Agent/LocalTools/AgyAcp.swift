@@ -49,7 +49,9 @@ enum AgyAcp {
 
         private enum Outcome {
             case answered
-            case failed(String)
+            case failed(AIClient.Failure)
+
+            static func failed(_ message: String, _ reach: AIClient.Failure.Reach = .everything) -> Outcome { .failed(.init(message: message, reach: reach)) }
         }
 
         /// 这边发出的几句各用一个编号，它回话时照编号认（换模型是后加的，排在最后，发的时候在问之前）
@@ -87,13 +89,12 @@ enum AgyAcp {
                 switch outcome {
                 case .answered:
                     return LocalExchangeWords.reply(text, name)
-                case .failed(let message):
-                    return .failure(.init(message: message))
+                case .failed(let failure):
+                    return .failure(failure)
                 case nil:
                     // 一行长得不换行，ProgramRun 停掉的
-                    if output.stopped == .enough { return .failure(.init(message: LocalExchangeWords.tooLong(name))) }
-                    if let message = recognized(output.err, code: nil) { return .failure(.init(message: message)) }
-                    return .failure(LocalExchangeWords.exited(name, output))
+                    if output.stopped == .enough { return .failure(LocalExchangeWords.tooLong(name)) }
+                    return .failure(recognized(output.err, code: nil) ?? LocalExchangeWords.exited(name, output))
                 }
             }
         }
@@ -126,7 +127,7 @@ enum AgyAcp {
                 characters += piece.count
                 return characters > maxText ? end(.failed(LocalExchangeWords.tooLong(name))) : .progress
             case "tool_call":
-                return end(.failed("\(name) 想动用工具，himind 不允许，已停止"))
+                return end(.failed("\(name) 想动用工具，himind 不允许，已停止", .unsure))
             default:
                 return .nothing
             }
@@ -141,7 +142,8 @@ enum AgyAcp {
                 let code = (error["code"] as? NSNumber)?.intValue
                 if waiting == .setModel, said.localizedCaseInsensitiveContains("unknown model") { return end(.failed(LocalExchangeWords.noModel(name))) }
                 if waiting == .setModel, code == -32601 { return end(.failed("这个版本的 \(name) 不能选模型，请在设置的功能分配里改用默认模型")) }
-                return end(.failed(recognized(said, code: code) ?? "\(name) 报错：\(LocalExchangeWords.firstSentence(said) ?? "没有说原因")"))
+                let words = "\(name) 报错：\(LocalExchangeWords.firstSentence(said) ?? "没有说原因")"
+                return end(.failed(recognized(said, code: code) ?? .init(message: words, reach: .unsure)))
             }
             guard id == waiting.rawValue else { return .nothing }
             let result = message["result"] as? [String: Any] ?? [:]
@@ -190,27 +192,27 @@ enum AgyAcp {
             switch reason {
             case "end_turn": .answered
             case "max_tokens": .failed(LocalExchangeWords.tooLong(name))
-            case "refusal": .failed("\(name) 拒绝回答这一段")
+            case "refusal": .failed("\(name) 拒绝回答这一段", .thisOne)
             case "cancelled": .failed("已取消")
-            case "max_turn_requests": .failed("\(name) 这一回走的步数到了上限，已停止")
-            default: .failed("\(name) 没答完就停了（\(reason ?? "没说原因")）")
+            case "max_turn_requests": .failed("\(name) 这一回走的步数到了上限，已停止", .unsure)
+            default: .failed("\(name) 没答完就停了（\(reason ?? "没说原因")）", .unsure)
             }
         }
 
         /// 认得出的几种错，说法照 Claude Code 的（ClaudePrint.failure）。
         /// 没登录照 ACP 规定的 -32000（要先登录）和它的原话「Authentication required」；
         /// 用量到上限、内容太长、连不上网的原话没录到，照 Google 接口常见的写法认。认不出的回 nil
-        private func recognized(_ said: String, code: Int?) -> String? {
+        private func recognized(_ said: String, code: Int?) -> AIClient.Failure? {
             let lower = said.lowercased()
             if code == -32000 || ["authentication required", "please sign in", "not logged in"].contains(where: lower.contains) {
-                return "\(name) 未登录或登录已过期，请在终端中运行 \(signIn) 登录"
+                return .init(message: "\(name) 未登录或登录已过期，请在终端中运行 \(signIn) 登录")
             }
-            if ["resource_exhausted", "quota", "rate limit"].contains(where: lower.contains) { return "\(name) 的用量已达上限" }
+            if ["resource_exhausted", "quota", "rate limit"].contains(where: lower.contains) { return LocalExchangeWords.usedUp("\(name) 的用量已达上限") }
             if ["exceeds the maximum number of tokens", "input is too long", "prompt is too long"].contains(where: lower.contains) {
-                return "内容过长，超出了 \(name) 单次能处理的长度"
+                return .init(message: "内容过长，超出了 \(name) 单次能处理的长度", reach: .thisOne)
             }
             if ["dial tcp", "no such host", "network is unreachable", "connection refused"].contains(where: lower.contains) {
-                return "无法连接 \(name)，请检查网络"
+                return LocalExchangeWords.offline(name)
             }
             return nil
         }

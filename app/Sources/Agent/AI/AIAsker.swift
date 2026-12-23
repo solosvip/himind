@@ -9,6 +9,13 @@ protocol AIAsker: Sendable {
     var name: String { get }
     /// 问一句，回它说的话；不通时 Failure 里是说成人话的原因
     func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure>
+    /// 问一件长活（拆一条收藏要好几分钟）：等得久些，报了花多少钱的一起回
+    func askLong(_ messages: [AIClient.Message]) async -> Result<AIClient.Reply, AIClient.Failure>
+}
+
+extension AIAsker {
+    /// 本机 AI 工具、订阅账号本来就等得久，也不报花了多少
+    func askLong(_ messages: [AIClient.Message]) async -> Result<AIClient.Reply, AIClient.Failure> { await ask(messages).map { .init(text: $0) } }
 }
 
 /// 网上模型：照设置里填的接口地址、模型名、密钥问
@@ -21,6 +28,10 @@ struct OnlineAsker: AIAsker {
 
     func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> {
         await client.chat(url: url, model: model, key: key, messages: messages)
+    }
+
+    func askLong(_ messages: [AIClient.Message]) async -> Result<AIClient.Reply, AIClient.Failure> {
+        await client.ask(url: url, model: model, key: key, messages: messages, long: true)
     }
 }
 

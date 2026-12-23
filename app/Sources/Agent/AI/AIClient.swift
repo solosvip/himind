@@ -7,13 +7,21 @@ import Shared
 // 检查里后台带 --offline 启动，只连得上本机（检查自己开的假 AI 服务）。
 struct AIClient: Sendable {
     private let session: URLSession
+    /// 问长活用的（拆一条收藏）：最多等 longSeconds
+    private let patient: URLSession
+    /// 一件长活最多等多久（秒）：长文拆成好几份，会想的模型要写好几分钟；和本机 AI 工具起步等的一样（LocalAsk.Limits）
+    static let longSeconds = 20 * 60
 
     init(network: URLSessionConfiguration) {
-        let configuration = network.copy() as? URLSessionConfiguration ?? network
-        // 不一句一句往回送（stream 关着）：模型想得久，回话前一直没有字节，不能照下载图片那样 30 秒没动静就算断了
-        configuration.timeoutIntervalForRequest = TimeInterval(AIModelAPI.timeoutSeconds)
-        configuration.timeoutIntervalForResource = TimeInterval(AIModelAPI.timeoutSeconds * 2)
-        session = URLSession(configuration: configuration)
+        func session(_ seconds: Int) -> URLSession {
+            let configuration = network.copy() as? URLSessionConfiguration ?? network
+            // 不一句一句往回送（stream 关着）：模型想得久，回话前一直没有字节，不能照下载图片那样 30 秒没动静就算断了
+            configuration.timeoutIntervalForRequest = TimeInterval(seconds)
+            configuration.timeoutIntervalForResource = TimeInterval(seconds * 2)
+            return URLSession(configuration: configuration)
+        }
+        self.session = session(AIModelAPI.timeoutSeconds)
+        patient = session(Self.longSeconds)
     }
 
     struct Failure: Error, Equatable {
@@ -23,8 +31,19 @@ struct AIClient: Sendable {
         var brief: String?
         /// 暂时不通、过一会儿多半就好：太频繁或额度满了（429）、服务出错（5xx）、网断了或连不上
         var temporary: Temporary?
-        /// 429 时接口说过几秒再试（RetryAfter）；没说是 nil
+        /// 429 时接口说过几秒再试（RetryAfter）、订阅说几点恢复；没说是 nil
         var wait: Double?
+        /// 不是暂时不通的：换一件事问，还行不行
+        var reach = Reach.everything
+
+        enum Reach: Sendable {
+            /// 都不行：密钥、余额、没这个模型、没登录
+            case everything
+            /// 说不准：接口不收这一问、没回内容、程序自己退了
+            case unsure
+            /// 就这一件不行：太长、没写完、不肯答
+            case thisOne
+        }
 
         enum Temporary: String, Sendable {
             case busy, server, offline
@@ -51,8 +70,20 @@ struct AIClient: Sendable {
         return parts.url
     }
 
+    /// 回的话，连它报的花费
+    struct Reply: Sendable, Equatable {
+        var text: String
+        /// 花了多少钱，一美元的百万分之几；没报的是 nil（走订阅的、多数接口都不报）
+        var cost: Int64?
+    }
+
     /// 问一句，回模型说的话
     func chat(url: String, model: String, key: String?, messages: [Message]) async -> Result<String, Failure> {
+        await ask(url: url, model: model, key: key, messages: messages, long: false).map(\.text)
+    }
+
+    /// 问一句。long 是长活：最多等 20 分钟，回话写到一半就到头了的算没成（少一截的拆出来是残的）
+    func ask(url: String, model: String, key: String?, messages: [Message], long: Bool) async -> Result<Reply, Failure> {
         guard let endpoint = Self.endpoint(url) else {
             return .failure(Failure(message: "接口地址应以 http:// 或 https:// 开头，例如 https://openrouter.ai/api/v1"))
         }
@@ -61,13 +92,16 @@ struct AIClient: Sendable {
             "messages": .array(messages.map { .object(["role": .string($0.role), "content": .string($0.content)]) }),
             "stream": .bool(false),
         ])
-        switch await post(endpoint, headers: Self.bearer(key), body: body) {
+        switch await post(endpoint, headers: Self.bearer(key), body: body, long: long) {
         case .failure(let failure): return .failure(failure)
         case .success(let reply):
             guard let first = reply?["choices"].array?.first else {
                 return .failure(Failure(message: "接口返回的内容不是 OpenAI 兼容格式（缺少 choices），接口地址通常以 /v1 结尾"))
             }
-            return .success(first["message"]["content"].string ?? "")
+            if long, first["finish_reason"].string == "length" { return .failure(Failure(message: "回复过长，超出了所选模型单次回复的上限", reach: .thisOne)) }
+            // OpenRouter 这几家在 usage.cost 里报这一问花了多少美元
+            let cost = (reply?["usage"]["cost"].number).map { Int64(($0 * 1_000_000).rounded()) }
+            return .success(Reply(text: first["message"]["content"].string ?? "", cost: cost))
         }
     }
 
@@ -84,19 +118,25 @@ struct AIClient: Sendable {
     }
 
     /// 把正文发过去、收回话（决策模型的 DecisionClient 也经它）：不是 200 的、连不上的原因说成人话；回的不是 JSON 是 nil
-    func post(_ endpoint: URL, headers: [String: String], body: JSONValue) async -> Result<JSONValue?, Failure> {
+    func post(_ endpoint: URL, headers: [String: String], body: JSONValue, long: Bool = false) async -> Result<JSONValue?, Failure> {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.httpBody = try? body.encoded()
         let host = endpoint.host ?? endpoint.absoluteString
+        let began = Date()
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await (long ? patient : session).data(for: request)
         } catch let error as URLError {
-            return .failure(Failure(message: Self.reason(error, host: host), temporary: Self.offline.contains(error.code) ? .offline : nil))
+            let waited = long ? "\(Self.longSeconds / 60) 分钟" : "\(AIModelAPI.timeoutSeconds) 秒"
+            // 长活等满了二十分钟：不是断网，是这一件写不完，等一等再问还是这样，白花钱
+            let full = long && error.code == .timedOut && Date().timeIntervalSince(began) > Double(Self.longSeconds) * 0.9
+            let offline = Self.offline.contains(error.code) && !full
+            return .failure(Failure(message: Self.reason(error, host: host, waited: waited), temporary: offline ? .offline : nil,
+                                    reach: full ? .unsure : .everything))
         } catch {
             return .failure(Failure(message: error.localizedDescription))
         }
@@ -106,16 +146,25 @@ struct AIClient: Sendable {
             let said = Self.said(reply, data)
             let temporary: Failure.Temporary? = status == 429 ? .busy : (500...599).contains(status) ? .server : nil
             let wait = status == 429 ? RetryAfter.seconds(response as? HTTPURLResponse, reply, body: data) : nil
-            return .failure(Failure(message: Self.reason(status: status, said: said), brief: Self.brief(status: status), temporary: temporary, wait: wait))
+            return .failure(Failure(message: Self.reason(status: status, said: said), brief: Self.brief(status: status), temporary: temporary, wait: wait,
+                                    reach: Self.reach(status: status, said: said)))
         }
         return .success(reply)
     }
 
     // MARK: - 不通的原因
 
-    static func reason(_ error: URLError, host: String) -> String {
+    /// 接口不收的：说太长了就是这一件的事；别的 400、422 说不准（也可能这个模型根本不认我们的写法），剩下的（密钥、余额、地址）换一件也一样
+    static func reach(status: Int, said: String) -> Failure.Reach {
+        guard [400, 413, 422].contains(status) else { return .everything }
+        let lower = said.lowercased()
+        let words = ["context length", "context window", "context_length", "too long", "too many tokens", "maximum number of tokens"]
+        return status == 413 || words.contains(where: lower.contains) ? .thisOne : .unsure
+    }
+
+    static func reason(_ error: URLError, host: String, waited: String = "\(AIModelAPI.timeoutSeconds) 秒") -> String {
         switch error.code {
-        case .timedOut: "接口在 \(AIModelAPI.timeoutSeconds) 秒内没有响应，可能繁忙或地址有误"
+        case .timedOut: "接口在 \(waited)内没有响应，可能繁忙或地址有误"
         case .cannotFindHost, .dnsLookupFailed: "找不到 \(host)，请检查接口地址"
         case .cannotConnectToHost: "无法连接 \(host)，该服务可能未启动（本机模型需先打开）"
         case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed: "网络已断开，无法连接 \(host)"
