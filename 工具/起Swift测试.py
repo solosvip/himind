@@ -5,12 +5,15 @@
 - Mac 上照旧 `swift test`。
 - 结果从「事件」里收：测试程序每开始、跑完一条就往文件里添一行。半路崩了，前面跑完的照样算数，知道崩的时候在跑哪几条；
   还没轮到的接着再起一回跑完，不会一条崩了、后面两百条都成了「没跑到」。
+- 崩了的那一回：印出原因和栈最上面几层，它来不及删的临时文件夹替它删，不停下来等人按键。
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import 分Swift测试 as 分法
@@ -65,7 +68,9 @@ def 起(参数, 环境=None, 写到=None, 模块='AgentTests'):
     程序们 = 测试程序()
     命令 = [str(程序们[模块]), *直接跑] if 程序们 else ['swift', 'test', '--skip-build', '--ignore-lock', *swift参数()]
     命令 = [sys.executable, str(工具 / '盯着跑.py'), '180', '--', *命令, *参数]
-    return subprocess.run(命令, cwd=应用, env={**os.environ, **(环境 or {})}, stdout=写到, stderr=subprocess.STDOUT if 写到 else None).returncode
+    # 崩了照样印栈，只是不停下来问「按空格看详细」：没人按，白等 30 秒
+    不问 = {'SWIFT_BACKTRACE': 'interactive=no'} if 程序们 else {}
+    return subprocess.run(命令, cwd=应用, env={**os.environ, **不问, **(环境 or {})}, stdout=写到, stderr=subprocess.STDOUT if 写到 else None).returncode
 
 
 def 读事件(文字):
@@ -98,20 +103,60 @@ def 读事件(文字):
     return 结果, set(开始) - set(结果)
 
 
+def 没人管的测试夹():
+    """临时文件夹里的 himind-tests-<进程号>（检查自己的临时文件都在里头，TestTemp.root），那个进程已经不在了的。"""
+    夹 = Path(os.environ.get('TMPDIR') or tempfile.gettempdir())
+    return {一 for 一 in 夹.glob('himind-tests-*') if (号 := re.fullmatch(r'himind-tests-(\d+)', 一.name)) and not 还在(int(号[1]))}
+
+
+def 还在(进程号):
+    try:
+        os.kill(进程号, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+def 收走(夹):
+    """检查会把文件夹改成不许写的，先改回来再删；还删不掉就留着，「临时留下的」照样报红。"""
+    夹.chmod(0o700)
+    for 一层, 子们, _ in os.walk(夹):
+        for 子 in 子们:
+            if not os.path.islink(子 := os.path.join(一层, 子)):
+                os.chmod(子, 0o700)
+    shutil.rmtree(夹, ignore_errors=True)
+
+
+def 说崩了(记下的):
+    if not 记下的.exists():
+        return
+    原因, *栈 = 记下的.read_text(encoding='utf-8').splitlines()
+    print('\n   '.join([f'⚠ 测试程序崩了一回：{原因}', *栈]), flush=True)
+    if os.environ.get('GITHUB_ACTIONS'):
+        print(f'::warning title=测试程序崩了::{原因}｜{" ← ".join(栈)}', flush=True)
+
+
 def 跑这些(该跑, 夹, 环境=None, 参数=()):
     """该跑：条的名字（分法.归一 过的）。回 ({条: (过没过, 几秒)}, 程序崩或停下时正在跑的条)。没轮到的接着再起一回，直到都跑过或没有进展。"""
     全, 半路 = {}, set()
     for 模块 in sorted({条.split('.')[0] for 条 in 该跑}) if 测试程序() else ['']:
         剩 = {条 for 条 in 该跑 if 条.startswith(模块 + '.' if 模块 else '')}
         for 第几回 in range(最多几回):
-            文件 = 夹 / f'事件-{模块}-{第几回}.jsonl'
-            起(['--filter', 分法.筛选这些(剩), '--event-stream-output-path', str(文件), *参数], 环境, 模块=模块)
+            文件, 崩的 = 夹 / f'事件-{模块}-{第几回}.jsonl', 夹 / f'崩-{模块}-{第几回}'
+            早有的 = 没人管的测试夹()
+            起(['--filter', 分法.筛选这些(剩), '--event-stream-output-path', str(文件), *参数],
+              {**(环境 or {}), 'HIMIND_CRASH_NOTE': str(崩的)}, 模块=模块)
+            说崩了(崩的)
             结果, 没完 = 读事件(文件.read_text(encoding='utf-8', errors='replace') if 文件.exists() else '')
             全.update(结果)
             没完 &= 剩
             半路 |= 没完
             后来 = 剩 - set(结果) - 没完
             if 没完:
+                for 一 in 没人管的测试夹() - 早有的:
+                    收走(一)
                 print(f'━━ 测试程序半路没了，当时在跑的 {len(没完)} 条等下单独再跑；还没轮到的 {len(后来)} 条接着跑：{"、".join(sorted(没完))}', flush=True)
             if not 后来 or 后来 == 剩:
                 break

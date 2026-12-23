@@ -151,8 +151,7 @@ jobs:
       - name: 备好机器、编
         if: steps.need.outputs.go == 'yes'
         uses: ./.github/actions/备后台机器
-        with:
-          save: ${{ strategy.job-index == 0 && 'yes' || 'no' }}
+        with: { share: "${{ env.HIMIND_PART }}" }
       - name: 跑检查
         if: steps.need.outputs.go == 'yes'
         run: python3 工具/跑检查.py $HIMIND_PART
@@ -160,7 +159,8 @@ jobs:
   # 量规模和速度的几样单独占机器，机器空着才量得准。五十万条造一遍要几分钟，造好的存着接着用
   backend_scale:
     name: 后台规模 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: ubuntu-24.04
+    # 量快慢的都用 ARM：普通机器一台一个样，慢的那种同一份代码也会超上限；ARM 的好得多（十几台量下来，深处三千条最慢 406 毫秒，上限 400）
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     env:
       HIMIND_PART: 后台规模 ${{ matrix.share }}/${{ strategy.job-total }}
@@ -184,6 +184,7 @@ jobs:
       - name: 备好机器、编
         if: steps.need.outputs.go == 'yes'
         uses: ./.github/actions/备后台机器
+        with: { share: "${{ env.HIMIND_PART }}" }
       - name: 跑检查
         if: steps.need.outputs.go == 'yes'
         run: python3 工具/跑检查.py $HIMIND_PART

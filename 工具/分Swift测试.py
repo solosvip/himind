@@ -1,7 +1,7 @@
 """把 Swift 测试照用时分成几份，跑完对一遍有没有漏（跑Swift测试.py 用）。这里只管算，不跑东西。
 
 - 名单：`swift test list` 印的，一行一条「AgentTests.BackupTests/foo()」。一组（@Suite）不拆开。
-- 用时：工具/Swift测试用时.tsv，一行一组：组名、几条、加起来几秒，在 GitHub 的 Mac 上一条一条跑量的。没量过的组按每条的中间值估。
+- 用时：工具/Swift测试用时.tsv，一行一组：组名、几条、加起来几秒，在 GitHub 的 Linux 机器上一条一条跑量的。没量过的组按每条的中间值估。
 - 分法：从最慢的组排起，每回放进手上活最少的那一份。名单和用时一样，哪台机器算出来都一样：一条不漏、一条不重。
 """
 import re
@@ -53,37 +53,18 @@ def 估(组, 几条, 用时):
     return (statistics.median(每条) if 每条 else 1.0) * 几条
 
 
-def 分(名单, 用时, 份数):
-    """回一串，第几个就是第几份的组名；和每份大概几秒。"""
+def 分(名单, 用时, 份数, 另加=None):
+    """回一串，第几个就是第几份的组名；和每份大概几秒。另加(组, 第几份)：这一组放进那一份还要多花几秒（要多编几个文件），要放了才算数时带上 放=True。"""
     手上 = [0.0] * 份数
     份们 = [[] for _ in range(份数)]
     for 秒, 组 in sorted(((估(组, len(条们), 用时), 组) for 组, 条们 in 名单.items()), key=lambda 一: (-一[0], 一[1])):
-        到 = min(range(份数), key=lambda i: (手上[i], i))
-        手上[到] += 秒
+        多花 = [另加(组, i) if 另加 else 0.0 for i in range(份数)]
+        到 = min(range(份数), key=lambda i: (手上[i] + 多花[i], i))
+        手上[到] += 秒 + 多花[到]
         份们[到].append(组)
+        if 另加:
+            另加(组, 到, 放=True)
     return [sorted(份) for 份 in 份们], 手上
-
-
-def 只在Mac(源码):
-    """一个测试文件里圈在 `#if os(macOS)` 里的那几条，写成「组.函数名」。名单从源码认，不另记一份，圈了就算数、放出来就不算。"""
-    找到, 组, 圈 = [], '', []
-    等着 = False
-    for 行 in 源码.splitlines():
-        if 条件 := re.match(r'\s*#(if|else|elseif|endif)\b(.*)', 行):
-            if 条件[1] == 'if':
-                圈.append(条件[2].strip() == 'os(macOS)')
-            elif 条件[1] == 'endif':
-                圈.pop()
-            else:
-                圈[-1] = False
-        elif 名 := re.match(r'(?:@\w+(?:\(.*?\))? )*(?:(?:private|final) )*(?:struct|class|enum|actor|extension) (\w+)', 行):
-            组 = 名[1]
-        if re.search(r'^\s*@Test\b', 行):
-            等着 = any(圈)
-        if 等着 and (函数 := re.search(r'\bfunc (\w+)\(', 行)):
-            找到.append(f'{组}.{函数[1]}')
-            等着 = False
-    return 找到
 
 
 def 筛选这些(条们):

@@ -52,29 +52,6 @@ class 分Swift测试(unittest.TestCase):
                            'AgentTests.TidyTests/deep()', 'ShellTests.alone()', 'ShellTests.alone2()') if 式子.search(名 + 后面)]
         self.assertEqual(认, 要)
 
-    def test_只在Mac的从源码里认(self):
-        源码 = """
-@Suite(.serialized) struct APPTests {
-    @Test("两边都跑") func both() {}
-    #if os(macOS)
-    // 说明
-    @Test("只在 Mac", arguments: [1])
-    func mac(one: Int) async throws {}
-    static func helper() {}
-    #else
-    @Test func other() {}
-    #endif
-    @Test func after() {}
-}
-#if os(macOS)
-@Suite(.serialized)
-struct WholeTests {
-    @Test func whole() {}
-}
-#endif
-"""
-        self.assertEqual(分法.只在Mac(源码), ['APPTests.mac', 'WholeTests.whole'])
-
 
 if __name__ == '__main__':
     unittest.main()
