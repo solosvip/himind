@@ -103,16 +103,20 @@ def 只在Mac(份):
     return [('只在Mac', py + ['工具/跑Swift测试.py', '跑', '只在Mac'])], {}
 
 
+# 造一百万条、造 90 份历史版本，中间一个字都不印：照平时「三分钟没动静就停」，一回都跑不完（2026-12-23）
+闷头算 = {'HIMIND_STALL_SECONDS': '1800'}
+
+
 def 百万条(份):
     # 两样都量快慢，挤在一台上量不准：第一份是后台，第二份是网页
     if 份.startswith('1/'):
-        return [('后台一百万条', py + ['工具/跑Swift测试.py', '跑', '规模'])], {'HIMIND_SCALE_COUNT': '1000000'}
+        return [('后台一百万条', py + ['工具/跑Swift测试.py', '跑', '规模'])], {'HIMIND_SCALE_COUNT': '1000000', **闷头算}
     return [('网页一百万条', ['zsh', 'web/checks/browserCheck.sh'])], {'HIMIND_SCALE': '1000000'}
 
 
 def 备份快慢(份):
     哪组 = {'1/2': 'AgentTests.BackupDifferenceScaleTests', '2/2': 'AgentTests.TidySpeedTests'}[份]
-    return [('备份快慢', py + ['工具/跑Swift测试.py', '跑', '1/1', 哪组])], {'HIMIND_DIFFERENCE_SCALE': '1'}
+    return [('备份快慢', py + ['工具/跑Swift测试.py', '跑', '1/1', 哪组])], {'HIMIND_DIFFERENCE_SCALE': '1', **闷头算}
 
 
 def 真ffmpeg(份):
