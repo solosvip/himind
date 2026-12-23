@@ -4,13 +4,13 @@ import Shared
 import Testing
 @testable import Agent
 
-// 共享给本机其他程序的那个服务收发的规矩（docs/adr/0018，本地模型共享第 02 张）：外来的请求在模型的队里可能排很久，
-// 收全以后一直等回话、不到点就掐；对方等不及断开了，还在排的那一件跟着取消，不再交给模型算。本地接口照原来的规矩不变。
+// 本机两个服务收发的规矩（本地接口 17861；共享给本机其他程序的 17862，docs/adr/0018）：请求收全、交出去以后一直等到有回话，
+// 只有半天没发完的才到点断开。共享的那个多一条：对方等不及断开了，还在排的那一件跟着取消，不再交给模型算。
 @Suite struct SharingServerRulesTests {
-    @Test("收全以后排得再久也等着回话；本地接口照旧到点就断开（防：外来的排在 himind 的活后面超过半分钟，被服务自己掐了）")
+    @Test("收全以后做得再久也等着回话，两个服务都一样；没发完的到点断开（防：电脑忙时保存一条要半分钟以上，插件说没连上，其实存好了）")
     func waitsForSlowAnswer() async throws {
         // idle 是连上以后多久还没收全就断开：留三秒。0.3 秒、1 秒都短过，电脑挤的时候请求还没收全就到点，服务照规矩断开，
-        // 回话是空的（待定第 188 张）；回话要等过 idle 才回，才看得出收全以后不掐。四个请求一起发，一共只等一回
+        // 回话是空的（待定第 188 张）；回话要等过 idle 才回，才看得出收全以后不断。几个请求一起发，一共只等一回
         let slow: HTTPServer.Handler = { _ in
             try? await Task.sleep(for: .seconds(4))
             return .json(.object(["ok": .bool(true)]))
@@ -20,18 +20,68 @@ import Testing
         shared.start()
         local.start()
         defer { shared.stop(); local.stop() }
-        let (sharing, own) = (shared.port, local.port)
-        // 翻译那两个接口例外：长文分几回问模型，过了 idle 也要回得出来（网页这条线第 06 张：原来超过 30 秒就被后台自己掐了）
-        let translating = TranslateAPI.paths.map { path in Task { try await RawHTTP.exchange(port: own, Self.request(path: path), wait: 15) } }
-        async let waited = RawHTTP.exchange(port: sharing, Self.request(), wait: 15)
-        async let cut = RawHTTP.exchange(port: own, Self.request(), wait: 15)
-        let reply = try TestAgent.reply(try await waited)
-        #expect(reply.status == 200, "等过 idle 也照样回")
-        let nothing = try await cut
-        #expect(nothing.isEmpty, "本地接口照旧：到点没回完就断开")
-        for (path, asked) in zip(TranslateAPI.paths, translating) {
-            let translated = try TestAgent.reply(try await asked.value)
-            #expect(translated.status == 200, "\(path) 过了 idle 照样回")
+        try await withThrowingTaskGroup(of: Void.self) { all in
+            for (name, port) in [("共享的服务", shared.port), ("本地接口", local.port)] {
+                all.addTask {
+                    let reply = try TestAgent.reply(try await RawHTTP.exchange(port: port, Self.request(), wait: Patience.seconds))
+                    #expect(reply.status == 200, "\(name)：收全了，过了 idle 照样回")
+                }
+                all.addTask {
+                    let nothing = try await RawHTTP.exchange(port: port, Self.request().dropLast(), wait: Patience.seconds)
+                    #expect(nothing.isEmpty, "\(name)：差一个字没发完，到点断开")
+                }
+            }
+            try await all.waitForAll()
+        }
+    }
+
+    @Test("回话写出去了，对方半天一点都不收：断开；收得慢、一直在收的照样给全（防：请求不断等以后，只连不收的一直占着连接和那份回话）")
+    func dropsWhoNeverTakes() async throws {
+        let size = 48 << 20  // 系统替两头存得下的远没有这么多，对方不收就一定写不完
+        let big: HTTPServer.Handler = { _ in Response(status: 200, body: Data(count: size)) }
+        let strict = try HTTPServer(port: 0, maxBodyBytes: 1024, idle: 0.5, handler: big)
+        let patient = try HTTPServer(port: 0, maxBodyBytes: 1024, idle: 3, handler: big)
+        strict.start()
+        patient.start()
+        defer { strict.stop(); patient.stop() }
+
+        // 收得慢的：每收六兆停一下，加起来停四秒，比 idle 长
+        async let slowly = Self.take(port: patient.port, size: size, pauseEvery: 6 << 20, pause: .milliseconds(500))
+
+        // 半天不收的：过了 idle 再去收，只剩系统早先替它存着的那一点。电脑挤的时候请求没赶在 0.5 秒里收全，一个字都不回，那一回不算，再来
+        var cut = false
+        for _ in Patience() {
+            let got = try await Self.take(port: strict.port, size: size, firstWait: .milliseconds(1500))
+            if got > 0, got < size {
+                cut = true
+                break
+            }
+        }
+        #expect(cut, "对方不收，过了 idle 没断开：\(Patience.ranOut)")
+        #expect(try await slowly > size, "收得慢也要给全")  // 回话的头也算在里面，比正文多一点
+    }
+
+    /// 连上、发一个请求，过 firstWait 才开始收，每收够 pauseEvery 停 pause；返回一共收到几个字节
+    private static func take(port: UInt16, size: Int, firstWait: Duration = .zero, pauseEvery: Int = .max, pause: Duration = .zero) async throws -> Int {
+        let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+        connection.start(queue: .global())
+        defer { connection.cancel() }
+        connection.send(content: request(), completion: .contentProcessed { _ in })
+        try await Task.sleep(for: firstWait)
+        var total = 0, sincePause = 0
+        while true {
+            let (count, done) = await withCheckedContinuation { next in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { data, _, done, error in
+                    next.resume(returning: (data?.count ?? 0, done || error != nil))
+                }
+            }
+            total += count
+            sincePause += count
+            if done { return total }
+            if sincePause >= pauseEvery {
+                sincePause = 0
+                try await Task.sleep(for: pause)
+            }
         }
     }
 
