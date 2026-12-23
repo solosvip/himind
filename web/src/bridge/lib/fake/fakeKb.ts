@@ -6,6 +6,7 @@ import { KB_ADD_PATH, KB_COMPILE_PATH, KB_DIR_PATH, KB_ENTRY_PATH, KB_JUDGE_PATH
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
 import type { FakeState } from './fakeUndo';
+import { pause } from './pace';
 
 type ProtoSection =
   | { kind: 'table'; title: string; head?: string[]; rows: string[][] }
@@ -119,9 +120,6 @@ export function fakeKb(hooks: FakeKbHooks) {
   let next = 1;
   /** 编译好、还没入库的草稿（按收藏的编号） */
   const drafts = new Map<number, WireEntry>();
-  /** 判断、编译要等多久（毫秒；检查想快一点可以改小）；read：要名单等多久（检查演机器慢、名单晚到） */
-  const wait = { judge: 900, compile: 1500, read: 0 };
-  const later = (ms: number, reply: () => FakeReply) => new Promise<FakeReply>((resolve) => setTimeout(() => resolve(reply()), ms));
   const kbBody = () => ({ dirs, types, entries: entries.map(summaryOf) });
 
   /** 读新原型的知识库；tweetIds：新原型里推文的编号（t05）换成假外框的编号。回进了知识库的那几条收藏（编号 → 条目编号） */
@@ -227,7 +225,7 @@ export function fakeKb(hooks: FakeKbHooks) {
 
   function answer(method: string, path: string, params: URLSearchParams, raw: string | undefined): FakeReply | Promise<FakeReply> | null {
     if (!path.startsWith(KB_PATH)) return null;
-    if (method === 'GET' && path === KB_PATH) return wait.read ? later(wait.read, () => ({ status: 200, body: kbBody() })) : { status: 200, body: kbBody() };
+    if (method === 'GET' && path === KB_PATH) return pause('kbRead').then(() => ({ status: 200, body: kbBody() }));
     if (method === 'GET' && path === KB_ENTRY_PATH) {
       const found = entries.find((e) => e.id === Number(params.get('id')));
       return found ? { status: 200, body: found } : { status: 404, body: { error: '没有这一条' } };
@@ -256,10 +254,10 @@ export function fakeKb(hooks: FakeKbHooks) {
     }
     const item = hooks.state().items.find((one) => one.id === asked.item);
     if (!item) return { status: 404, body: { error: '此收藏不存在' } };
-    if (path === KB_JUDGE_PATH) return later(wait.judge, () => ({ status: 200, body: plan(item) }));
+    if (path === KB_JUDGE_PATH) return pause('kbJudge').then(() => ({ status: 200, body: plan(item) }));
     if (typeof asked.title !== 'string' || typeof asked.type !== 'string' || typeof asked.dir !== 'string') return { status: 400, body: { error: '要写标题、类型、分类' } };
     if (path === KB_COMPILE_PATH)
-      return later(wait.compile, () => {
+      return pause('kbCompile').then(() => {
         const made = draft(item, asked);
         drafts.set(item.id, made);
         return { status: 200, body: made };
@@ -268,5 +266,5 @@ export function fakeKb(hooks: FakeKbHooks) {
     return { status: 404, body: { error: `没有这条路：${path}` } };
   }
 
-  return { load, answer, wait, entries: () => entries };
+  return { load, answer, entries: () => entries };
 }

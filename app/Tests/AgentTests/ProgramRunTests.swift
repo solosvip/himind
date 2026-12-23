@@ -13,18 +13,26 @@ import Testing
         try await Task.sleep(for: .milliseconds(500))
         run.cancel()
         #expect(await run.value.stopped == .cancelled)
-        // 强行停掉的进程退干净要一小会儿：两秒里没了就算停干净了；漏掉的会一直在
-        var left = ""
-        for _ in 0..<20 {
-            left = await Self.find(marker)
-            if left.isEmpty { break }
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        _ = await ProgramRun.run(URL(filePath: "/usr/bin/pkill"), ["-9", "-f", marker], environment: [:], in: URL(filePath: "/"), timeout: .seconds(5))
+        let left = await Self.left(marker)
         #expect(left.isEmpty, "防：取消以后它起的进程留在后台：\(left)")
     }
 
-    static func find(_ marker: String) async -> String {
-        await ProgramRun.run(URL(filePath: "/usr/bin/pgrep"), ["-f", marker], environment: [:], in: URL(filePath: "/"), timeout: .seconds(5)).out
+    /// 停掉以后还在的那几个的进程号，都没了是空的；看完把漏掉的收拾掉。marker 是它的命令行里独有的一段（睡好几天的 sleep，秒数是随机的）。
+    /// 强行停掉的进程退干净要一小会儿：等到没了就算停干净了，漏掉的会一直在
+    static func left(_ marker: String) async -> String {
+        var left = await find(marker)
+        for _ in Patience() {
+            if left.isEmpty { return "" }
+            try? await Task.sleep(for: .milliseconds(100))
+            left = await find(marker)
+        }
+        _ = await ProgramRun.run(URL(filePath: "/usr/bin/pkill"), ["-9", "-f", marker], environment: [:], in: URL(filePath: "/"), timeout: .seconds(30))
+        return left
+    }
+
+    /// 查的这一下没跑完不算没有了：机器忙时 pgrep 自己也会超时，那样漏掉的就蒙混过去了
+    private static func find(_ marker: String) async -> String {
+        let found = await ProgramRun.run(URL(filePath: "/usr/bin/pgrep"), ["-f", marker], environment: [:], in: URL(filePath: "/"), timeout: .seconds(30))
+        return found.stopped == nil ? found.out : "pgrep 没跑完"
     }
 }

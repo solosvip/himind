@@ -29,7 +29,7 @@ import Testing
 
     /// 等 restic 走到这一步
     private func reach(_ tool: Tool, _ step: String, _ times: Int = 1) async throws {
-        for _ in 0..<800 where tool.count(step) < times { try await Task.sleep(for: .milliseconds(25)) }
+        for _ in Patience() { guard tool.count(step) < times else { break }; try await Task.sleep(for: .milliseconds(25)) }
         try #require(tool.count(step) >= times)
     }
 

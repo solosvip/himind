@@ -4,6 +4,7 @@
 // 选了从备份删除的记上 7 天后的期限，点了立即删除的先备份一回再删（phase 是 erase）。只有一个连着的备份位置时才做得了，没连着的等着。
 // 和后台一样：整条恢复放不回去的（refuse 里的）记决定那一下就写上原因；删不掉的（eraseFail）不删，原因写在 erase_message，过一会儿再来。
 import { TIDY_DECIDE_PATH, TIDY_ERASE_PATH, TIDY_KINDS, TIDY_PATH, TIDY_REGRET_DAYS, type TidyChoice, type TidyKind } from '../tidyProtocol';
+import { pause } from './pace';
 
 /** 照后台回的样子写的一条（字段名带下划线，没有的不写） */
 export interface FakeTidyItem {
@@ -28,9 +29,6 @@ export interface FakeTidyItem {
 
 export interface FakeTidyControls {
   items: FakeTidyItem[];
-  /** 取回一条、删一批要多久（毫秒） */
-  restoreWait: number;
-  eraseWait: number;
   /** 取回时没成的：文件夹 → 原因 */
   restoreFail: Record<string, string>;
   /** 记决定那一下就不让恢复的（整条收藏又收藏过、有同名文件夹）：文件夹 → 原因 */
@@ -49,12 +47,11 @@ export interface FakeTidyControls {
 
 type Reply = { status: number; body: unknown };
 
-/** 备份那边给的：现在在不在忙、改正在做什么、备份一回、等一步（检查停住了的等放开）、连着的备份位置 */
+/** 备份那边给的：现在在不在忙、改正在做什么、备份一回、连着的备份位置 */
 export interface FakeTidyHost {
   busy(): boolean;
   running(phase: 'restore' | 'erase' | null, destination?: string, fraction?: number): void;
   backup(): Promise<void>;
-  pass(step: 'restore' | 'erase', ms: number): Promise<unknown>;
   reachable(): string | null;
   state(): unknown;
   /** 这几个文件夹的差异动了（定了、取回来了、没成）：详情里那几处跟着换（备份整理第 10 张，fakeDetailBackup.ts） */
@@ -68,8 +65,6 @@ const DAY = 86_400_000;
 export function fakeTidy(host: FakeTidyHost) {
   const controls: FakeTidyControls = {
     items: [],
-    restoreWait: 120,
-    eraseWait: 600,
     restoreFail: {},
     refuse: {},
     message: null,
@@ -112,7 +107,7 @@ export function fakeTidy(host: FakeTidyHost) {
         if (next.length) {
           for (const [index, one] of next.entries()) {
             host.running('restore', place, index / next.length);
-            await host.pass('restore', controls.restoreWait);
+            await pause('restore');
             const why = controls.restoreFail[one.folder];
             if (why) one.problem = why;
             else controls.items = controls.items.filter((each) => each !== one);
@@ -126,7 +121,7 @@ export function fakeTidy(host: FakeTidyHost) {
         eraseAsked = false;
         await host.backup();
         host.running('erase', place, 0);
-        await host.pass('erase', controls.eraseWait);
+        await pause('erase');
         erasePause = controls.eraseFail;
         if (!erasePause) controls.items = controls.items.filter((one) => !due.includes(one));
         host.running(null);

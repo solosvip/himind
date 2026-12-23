@@ -90,12 +90,12 @@ ab eval "$P.key('Escape'); true" >/dev/null
 expect "菜单开着时按 Esc：只关菜单，看大图还开着" "$P.menu().length === 0 && !!$P.qv()"
 ab eval "$S.\$('.qv [data-act=export]').click(); true" >/dev/null
 expect "又打开菜单" "$P.menu().length === 2"
-ab eval "$P.pick('PNG'); true" >/dev/null
+ab eval "$S.holdToasts(); $P.pick('PNG'); true" >/dev/null
 expect "选 PNG：叫外框存第二张，名字是「@账号 发布日期 第几张」.png，存进「下载」" "JSON.stringify(window.__fakeShell.saves.saved) === JSON.stringify(['/Users/me/Downloads/@amu_tools 2026-10-22 2.png'])"
 check "发给外框的是这一张的原图地址、png" "(() => { const save = window.__fakeShell.sent.filter((one) => one.type === 'save').at(-1); return save.format === 'png' && save.src === $P.img().getAttribute('src') && save.name === '@amu_tools 2026-10-22 2'; })()"
 expect "提示条：已导出到「下载」和导成的名字，带「在访达中显示」（防：存完不知道存哪了）" "$P.last() === '已导出到「下载」：@amu_tools 2026-10-22 2.png' && !!$P.toastAction('在访达中显示')"
 check "提示条盖在看大图上面，点得到" "(() => { const r = $P.toastAction('在访达中显示').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === $P.toastAction('在访达中显示'); })()"
-ab eval "$P.toastAction('在访达中显示').click(); true" >/dev/null
+ab eval "$P.toastAction('在访达中显示').click(); $S.letToastsGo()" >/dev/null
 expect "点「在访达中显示」：叫外框在访达里选中存的那个文件" "JSON.stringify(window.__fakeShell.saves.revealed) === JSON.stringify(['/Users/me/Downloads/@amu_tools 2026-10-22 2.png'])"
 ab eval "$S.\$('.qv [data-act=export]').click(); setTimeout(() => window.__qv.pick('WebP'), 100); true" >/dev/null
 expect "再存成 WebP：名字一样、扩展名 .webp" "window.__fakeShell.saves.saved.at(-1) === '/Users/me/Downloads/@amu_tools 2026-10-22 2.webp' && window.__fakeShell.sent.filter((one) => one.type === 'save').at(-1).format === 'webp'"

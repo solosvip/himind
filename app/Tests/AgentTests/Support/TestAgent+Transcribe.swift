@@ -72,15 +72,15 @@ extension TestAgent {
         try await detailVideo(id: id)?.transcript
     }
 
-    /// 等下好视频以后自动排上的转文字转完：库里没有排着、在转的，转文字也闲下来（最多 10 秒）。
+    /// 等下好视频以后自动排上的转文字转完：库里没有排着、在转的，转文字也闲下来。
     /// 下好时当场记上「要转」，叫醒转文字却是另起的小任务（AgentService 里 transcriptionBell）：只等 transcriber.idle()
     /// 会在它被叫醒之前就回来，挤的时候问到的还没转（待定第 191 张）。要的是「排着」「没转」的别用它，等不到会报没过。
     func transcribed() async throws {
-        for _ in 0..<200 {
+        for _ in Patience() {
             await agent.transcriber.idle()
             if try rows("SELECT COUNT(*) FROM transcriptions WHERE state IN ('queued', 'running')") == [[.integer(0)]] { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("10 秒还没转完")
+        Issue.record("\(Patience.ranOut)转完")
     }
 }

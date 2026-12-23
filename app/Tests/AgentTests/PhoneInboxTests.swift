@@ -11,13 +11,13 @@ import Testing
         try await agent.send("PUT", PhoneAPI.inbox, body: Data(#"{"on":\#(on)}"#.utf8), origin: nil)
     }
 
-    /// 最多等 10 秒
+    /// 等到条件成立
     static func waitUntil(_ condition: () async throws -> Bool) async throws {
-        for _ in 0..<200 {
+        for _ in Patience() {
             if try await condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("10 秒还没等到")
+        Issue.record("\(Patience.ranOut)")
     }
 
     @Test("打开以后：X 的链接收下，没处点保存的悄悄记着，都从列表里删掉；没有网址的是用户自己记的，不碰") func collects() async throws {

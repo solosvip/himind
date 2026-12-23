@@ -27,7 +27,7 @@ import Testing
     }
 
     private func wait(until done: @MainActor () -> Bool) async throws {
-        for _ in 0..<400 where !done() { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in Patience() { guard !done() else { break }; try await Task.sleep(for: .milliseconds(5)) }
         #expect(done())
     }
 

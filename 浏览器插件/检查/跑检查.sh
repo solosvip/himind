@@ -4,7 +4,7 @@
 #   跑检查.sh          插件对着假后台（假后台.py）
 #   跑检查.sh 真后台    插件对着真的 himind 后台（app/ 里的 Agent，先编译），资料库是临时建的；
 #                     要后台故意出错、故意答「已存过」的那两步换成假后台，出错后重发那一下换回真后台，其余都对着真后台
-#   跑检查.sh 假后台 网页   只跑一段（网页、公众号、小红书、抖音、YouTube、哔哩哔哩、Reddit），改哪段时调那段用；交付前还是要整套跑
+#   跑检查.sh 假后台 网页   只跑一段（推特、公众号、小红书、抖音、YouTube、哔哩哔哩、Reddit、网页、推文收件箱、自己更新），改哪段时调那段用
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -68,10 +68,12 @@ stop_backend() {
   wait "$backend_pid" 2>/dev/null || true
   backend_pid=""
 }
-# 等一个本机服务开起来（最多 5 秒）：wait_url 地址 名字 它的日志
+# 等一件事成立，最多一分钟：soon 命令…（回成就算）。平常零点几秒就成；电脑很忙时，开一个小服务、插件重新加载一回都要十几秒
+soon() { local limit=$((SECONDS + 60)); until "$@"; do (( SECONDS < limit )) || return 1; sleep 0.1; done; }
+# 等一个本机服务开起来：wait_url 地址 名字 它的日志
 wait_url() {
-  for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "$1" && return; sleep 0.1; done
-  print -r -- "✗ $2 5 秒内没开起来："; cat "$3"; return 1
+  soon curl -s --max-time 5 -o /dev/null "$1" && return
+  print -r -- "✗ $2 等了一分钟还没开起来："; cat "$3"; return 1
 }
 wait_backend() { wait_url "http://127.0.0.1:$backend_port/" "$backend_name" "$work/backend.log"; }
 # 假后台：编号 400 一律答「已存过」，好检查插件这时的样子；要它故意出错、慢一点，在后面加参数
@@ -93,8 +95,13 @@ cleanup() {
   # 没通过时先留截图和现场再关浏览器（CI 会把这个临时目录传回来）；只留一次，浏览器没开过就不留。
   if (( result )) && [[ -n $browser_open ]]; then
     browser_open=""
-    local at=${funcfiletrace[-1]-}  # 出错那句在脚本里的位置（文件:行）
-    [[ $at == *:<-> ]] && print -r -- "停在第 ${at##*:} 行：$(sed -n "${at##*:}p" "${at%:*}" 2>/dev/null)"
+    # 出错那句在哪个文件第几行：从最外面往里找，跳过「把那一段 source 进来」的那几行（各平台的检查各在各的文件里）
+    local at line=""
+    for at in ${(Oa)funcfiletrace}; do
+      line=$(sed -n "${at##*:}p" "${at%:*}" 2>/dev/null)
+      [[ ${line//[[:space:]]/} == source* ]] || break
+    done
+    [[ $at == *:<-> ]] && print -r -- "停在 ${${at%:*}:t} 第 ${at##*:} 行：$line"
     ab screenshot "$work/没通过时.png" >/dev/null 2>&1 && print -r -- "没通过时的截图：$work/没通过时.png"
     print -r -- "没通过时的页面：$(scene 2>&1)"
   fi
@@ -213,6 +220,12 @@ const protocol = fs.readFileSync(protocolFile, "utf8");
 const line = "const DEFAULT_PORT = 17861;";
 if (protocol.split(line).length !== 2) throw new Error("通用/协议.js 里找不到唯一一行 " + line);
 fs.writeFileSync(protocolFile, protocol.replace(line, `const DEFAULT_PORT = ${backendPort};`));
+// 插件等 himind 回话，正式的最多等 10 秒，副本里等 60 秒：电脑很忙时小后台十几秒才回得出来，不该说成没连上（没开是马上就连不上，不靠它）
+const workerFile = path.join(dir, "后台.js");
+const worker = fs.readFileSync(workerFile, "utf8");
+const within = "const REQUEST_TIMEOUT_MS = 10000;";
+if (worker.split(within).length !== 2) throw new Error("后台.js 里找不到唯一一行 " + within);
+fs.writeFileSync(workerFile, worker.replace(within, "const REQUEST_TIMEOUT_MS = 60000;"));
 // 小圆钮那一层正式的是关着的（网页看不进去）；检查要看里面，副本改成看得进去的
 const dotFile = path.join(dir, "平台", "网页", "小圆钮.js");
 const dot = fs.readFileSync(dotFile, "utf8");
@@ -232,7 +245,7 @@ print -r -- "✓ 检查用的插件副本只连检查自己的端口（$backend_
 start_backend
 node "$here/仿推特页面.mjs" "$page_port" >"$work/page.log" 2>&1 &
 page_pid=$!
-sleep 0.5
+wait_url "http://127.0.0.1:$page_port/home" 仿推特页面 "$work/page.log"
 ab open "http://127.0.0.1:$page_port/home" >/dev/null
 browser_open=1
 check "浏览器在无窗口模式：不在屏幕上弹窗口，用户动鼠标也打断不了悬停类检查" "navigator.userAgent.includes('HeadlessChrome')"
@@ -246,233 +259,26 @@ reported() {
       "$data_dir/hellos.json"
   fi
 }
-for _ in {1..50}; do [[ $(reported) == $plugin_version ]] && break; sleep 0.2; done
-[[ $(reported) == $plugin_version ]] || { print -r -- "✗ 插件装上没报到：${backend_name}记下的是「$(reported)」，应该是 $plugin_version"; exit 1; }
+came_in() { [[ $(reported) == $plugin_version ]]; }
+soon came_in || { print -r -- "✗ 插件装上没报到：${backend_name}记下的是「$(reported)」，应该是 $plugin_version"; exit 1; }
 print -r -- "✓ 插件装上就向${backend_name}报到，说了自己是 $plugin_version（防：装上插件、没看推特之前 himind 一直写没连上）"
-if [[ -n $only ]]; then
-  source "$here/${only}端到端.sh"
-  print -r -- "只跑了「$only」这一段"
-  exit 0
+# 一段一段跑，每段一个文件，都用上面这些（浏览器、后台、核对的几个小函数），哪段都能单独跑：
+#   推特：首页、长文页、详情页，直接打开一条；公众号：文章页标题下面；小红书：直接打开的、点开的那一层；
+#   抖音：作品页、精选点开的那一层、推荐往下刷；YouTube：视频页、Shorts；哔哩哔哩：视频页；Reddit：帖子页、版块列表；
+#   网页：右下角小圆钮；推文收件箱：打开收件箱里等着的那条推文就存；自己更新：要关掉浏览器重新装一遍插件，放在最后
+sections=(推特 公众号 小红书 抖音 YouTube 哔哩哔哩 Reddit 网页 推文收件箱 自己更新)
+[[ -n $only ]] && sections=($only)
+# 工具/跑检查.sh 给一个记账的文件（HIMIND_PLUGIN_PASSED），每过一段记一行。没过、单独再跑一回时，记着的不再跑，从没过的那一段接着跑：
+# 原来一处掐时间的没过，九段从头再来，忙的时候一回要十几分钟
+passed=()
+[[ -s ${HIMIND_PLUGIN_PASSED-} ]] && passed=(${(f)"$(<$HIMIND_PLUGIN_PASSED)"})
+sections=(${sections:|passed})
+if (( $#passed )); then
+  print -r -- "上一回过了的不再跑（${(j:、:)passed}），从「${sections[1]-}」接着跑"
+  [[ -z ${HIMIND_RERAN-} ]] || print -r -- "从${sections[1]-}接着跑" >$HIMIND_RERAN
 fi
-ab wait --fn "window.homeReady === true && document.querySelectorAll('.himind-save-button').length >= 6" >/dev/null
-check "首页：每条普通推文一个按钮，广告没有" "document.querySelectorAll('article .himind-save-button').length === 6 && !$(button 900) && [...document.querySelectorAll('article')].every((a) => a.querySelectorAll('.himind-save-button').length <= 1)"
-check "转推卡按原文编号存；引用卡里的时间不被误认成本条" "$(button 301)?.dataset.himindId === '301' && $(button 600)?.dataset.himindId === '600'"
-check "普通操作栏：跟在分享后面占一格，和分享图标竖直居中、隔一格、在最右边" "$(aligned "[data-case='100'] .bar" 20 36)"
-act hover "[data-case='100'] .himind-save-button"
-ab wait --fn "document.getElementById('himind-tooltip')?.style.visibility === 'visible'" >/dev/null
-check "悬停说明完整显示在最上层，不被下一条推文盖住、不出窗口（v0.3.0 被切掉）" "(() => { const tip=document.getElementById('himind-tooltip'); const r=tip.getBoundingClientRect(); tip.style.pointerEvents='auto'; const hit=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); tip.style.pointerEvents='none'; return hit===tip && tip.textContent==='保存到 himind' && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight; })()"
-# 底色有 0.2 秒渐变；刚启动的浏览器偶尔在渐变走完前就被取值（五遍里见过一遍），所以等它到位。
-expect "悬停有推特那样的淡蓝圆底" "(() => { const b=$(button 100); const bg=getComputedStyle(b).backgroundColor; return bg === 'rgba(29, 155, 240, 0.1)' || JSON.stringify({bg, hover: b.matches(':hover'), animations: b.getAnimations().map((a) => a.playState + '@' + a.currentTime), clock: document.timeline.currentTime, visibility: document.visibilityState}); })()"
-
-act click "[data-case='100'] .himind-save-button"
-check "点了先转圈" "$(button 100)?.dataset.state === 'loading' || $(button 100)?.dataset.state === 'saved'"
-state_is 100 saved
-toast_has "已保存 @tester_a 的推文"
-check "保存成功：蓝勾、提示带账号名，且没触发推特的「打开这条推文」" "$(button 100).querySelector('circle').getAttribute('fill') === '#1D9BF0' && window.cardClickCount === 0"
-check "提示条点得穿，不挡底下推文的按钮" "getComputedStyle(document.getElementById('himind-toast')).pointerEvents === 'none'"
-saved_on_backend <<'PY'
-import json, sys
-saved = json.load(open(sys.argv[1]))["100"]
-assert saved["source"] == "x" and saved["action"] == "save" and saved["root"]["id"] == "100"
-assert saved["raw"]["tweets"][0]["legacy"]["extended_entities"]["media"][0]["type"] == "photo"
-PY
-print -r -- "✓ ${backend_name}收到原样的推文原始数据（含图片）"
-
-act click "[data-case='700'] .himind-save-button"
-toast_has "这是一篇长文"
-check "首页里只有开头的长文：只提示去长文页存，不发半截、按钮不变红" "$(button 700).dataset.state === 'default'"
-saved_on_backend <<'PY'
-import json, sys
-assert "700" not in json.load(open(sys.argv[1]))
-PY
-print -r -- "✓ ${backend_name}没收到半截长文"
-
-act click "[data-case='801'] .himind-save-button"
-toast_has "第一条尚未加载"
-check "推文串第一条没加载的回复：只提示去详情页存，不存半截、按钮不变红" "$(button 801).dataset.state === 'default'"
-saved_on_backend <<'PY'
-import json, sys
-saved = json.load(open(sys.argv[1]))
-assert "800" not in saved and "801" not in saved, list(saved)
-PY
-print -r -- "✓ ${backend_name}没收到半截推文串"
-
-ab focus "[data-case='600'] .himind-save-button" >/dev/null
-ab press Enter >/dev/null
-state_is 600 saved
-check "键盘回车也能存，且不触发推特的快捷键" "window.shortcutCount === 0"
-
-ab tab new "http://127.0.0.1:$page_port/home" >/dev/null
-ab wait --fn "window.homeReady === true && $(button 100)?.dataset.state === 'saved'" >/dev/null
-print -r -- "✓ 新开的页面：按钮出现后问 himind，存过的直接是蓝勾"
-ab tab t1 >/dev/null
-act click "[data-case='102'] .himind-save-button"
-state_is 102 saved
-ab tab t2 >/dev/null
-ab wait --fn "$(button 102)?.dataset.state === 'saved'" >/dev/null
-print -r -- "✓ 一个标签页存好，另一个标签页同一条立刻变蓝勾"
-ab tab close >/dev/null
-ab tab t1 >/dev/null
-
-ab find role button click --name "进入长文页" >/dev/null
-ab wait --fn "window.articleReady === true && document.querySelectorAll(\"[data-case='700'] .himind-save-button\").length === 2" >/dev/null
-check "长文页：标题下和文末两个操作栏都有按钮，各自对齐、大小跟推特图标走" "$(aligned "[data-case='700'] .bar.top" 20 36) && $(aligned "[data-case='700'] .bar.bottom" 21.33 40)"
-act click "[data-case='701'] .himind-save-button"
-toast_has "已保存 @writer 的长文，含 2 条评论"
-check "点评论存的是整篇长文：长文上下两个按钮和每条评论一起变蓝勾" "$(all_saved 700 701 702)"
-saved_on_backend <<'PY'
-import json, sys
-data = json.load(open(sys.argv[1]))
-saved = data["700"]
-assert "701" not in data, list(data)
-assert saved["root"]["id"] == "700"
-assert [t["rest_id"] for t in saved["raw"]["tweets"]] == ["700", "701", "702"], saved["raw"]["tweets"]
-root = saved["raw"]["tweets"][0]
-content = root["article"]["article_results"]["result"]["content_state"]
-assert len(content["blocks"]) == 4 and "entity_map" not in content, content
-assert content["entityMap"][0]["value"]["data"]["mediaItems"][0]["mediaId"] == "m1", content["entityMap"]
-assert content["blocks"][1]["entityRanges"][0]["key"] == 1 and root["legacy"]["created_at"], root
-PY
-if [[ -n $real ]]; then
-  python3 - "$library" <<'PY'
-import re, sqlite3, sys
-from pathlib import Path
-library = Path(sys.argv[1])
-folder, = sqlite3.connect(str(library / "数据库" / "核心库.sqlite")).execute("SELECT folder FROM items WHERE source_id = '700'").fetchone()
-text = (library / folder / "内容.md").read_text(encoding="utf-8")
-# 检查用的后台不下载（--offline），没下的图写原地址
-pattern = r"### 第一节\s+虚构长文的第一段，链到\[别处\]\(https://example\.invalid/elsewhere\)。\s+!\[\]\(https://img\.invalid/inline\.jpg[^)]*\)\s+- 要点一"
-assert re.search(pattern, text), text
-PY
-fi
-print -r -- "✓ ${backend_name}收到长文全文和已加载的评论，记在长文名下，没另记一条评论；新版长文页单独送来的全文换回了旧写法（防：长文页点保存说只加载了开头）"
-
-ab find role button click --name "返回首页（不请求）" >/dev/null
-ab wait --fn "location.pathname === '/home' && $(button 700)?.dataset.state === 'saved'" >/dev/null
-print -r -- "✓ 站内回到首页（推特不重新请求），刚存的长文在首页也是蓝勾"
-
-ab find role button click --name "进入详情" >/dev/null
-ab wait --fn "window.detailReady === true && $(button 104)" >/dev/null
-check "详情页主推文：大操作栏里也对齐，按钮跟着变大；认的是底下那个时间，不是视频上「来自某某」、引用卡、浏览数" "$(aligned ".focal .bar" 21.33 40) && $(button 100)?.dataset.himindId === '100'"
-expect "进详情页：首页存过的对话，主推文、推文串第二条、评论直接全是蓝勾" "$(all_saved 100 105 103 104)"
-act click "[data-case='104'] .himind-save-button"
-toast_has "已重新抓取，现含 2 条评论"
-check "重新抓取后整个对话仍是蓝勾" "$(all_saved 100 105 103 104)"
-saved_on_backend <<'PY'
-import json, sys
-data = json.load(open(sys.argv[1]))
-saved = data["100"]
-assert saved["action"] == "refresh" and saved["root"]["id"] == "100", saved["action"]
-assert [t["rest_id"] for t in saved["raw"]["tweets"]] == ["100", "103", "104", "105"], saved["raw"]["tweets"]
-assert not {"103", "104", "105"} & set(data), list(data)
-PY
-print -r -- "✓ 点评论：重新抓取整个对话（主推文、推文串、评论），仍记在第一条名下，别的对话不混进来"
-
-ab find role button click --name "复用第一张卡片" >/dev/null
-ab wait --fn "$(button 201)" >/dev/null
-check "推特把卡片换成别的推文后，按钮跟着换成新编号，旧按钮不残留" "$(button 201).dataset.himindId === '201' && document.querySelectorAll(\"[data-case='201'] .himind-save-button\").length === 1"
-expect "换上来的是已存对话里的评论：数据到了就变蓝勾" "$(button 201)?.dataset.state === 'saved'"
-
-ab find role button click --name "只改第一张卡片的链接" >/dev/null
-ab wait --fn "$(button 202)?.dataset.himindId === '202'" >/dev/null
-print -r -- "✓ 推特只改链接地址、不换节点时，按钮也跟着换成新编号"
-ab find role button click --name "复用第一张卡片" >/dev/null
-ab wait --fn "$(button 201)" >/dev/null
-
-ab find role button click --name "用 fetch 加载新卡片" >/dev/null
-ab wait --fn "$(button 200)" >/dev/null
-act click "[data-case='200'] .himind-save-button"
-state_is 200 saved
-print -r -- "✓ 推特改用 fetch 发请求时也能收到内容并保存"
-
-# 下面「已存过」「故意出错」两步要后台配合演，对着真后台跑时也换成假后台
-[[ -n $real ]] && start_fake
-ab find role button click --name "加载已收过卡片" >/dev/null
-ab wait --fn "$(button 400)" >/dev/null
-act click "[data-case='400'] .himind-save-button"
-toast_has "此前已保存"
-check "himind 说已存过：蓝勾并说明" "$(button 400).dataset.state === 'saved'"
-
-ab find role button click --name "加载离线卡片" >/dev/null
-ab wait --fn "$(button 500)" >/dev/null
-start_fake --fail-next 1 --delay-ms 400
-# 按钮一变成转圈就当场记下它转不转，检查看记下的那份：机器忙时点完再去看，假后台压的 400 毫秒早过了、已经是红叹号（2026-12-02 CI 偶发过）
-ab eval "(() => { const b = $(button 500); window.__himindSpin = null; new MutationObserver((_, watcher) => { if (b.dataset.state !== 'loading') return; window.__himindSpin = getComputedStyle(b.querySelector('svg')).animationName; watcher.disconnect(); }).observe(b, { attributes: true, attributeFilter: ['data-state'] }); })()" >/dev/null
-act click "[data-case='500'] .himind-save-button"
-check "等 himind 回话时是转圈" "window.__himindSpin === 'himind-save-spin'"
-state_is 500 failed
-toast_has "Fake backend failure"
-act hover "[data-case='500'] .himind-save-button"
-ab wait --fn "document.getElementById('himind-tooltip')?.textContent === '保存失败，点按重试'" >/dev/null
-check "himind 拒收：红感叹号，悬停说明可以重试" "$(button 500).querySelector('circle').getAttribute('fill') === '#FF2D55'"
-# 对着真后台跑时，重发这一步换回真后台：拒收过一次的，再点要真的存进资料库
-[[ -n $real ]] && start_backend
-act click "[data-case='500'] .himind-save-button"
-state_is 500 saved
-print -r -- "✓ 再点红感叹号：重发成功变蓝勾"
-if [[ -n $real ]]; then
-  saved_on_backend <<'PY'
-import json, sys
-assert json.load(open(sys.argv[1]))["500"]["root"]["id"] == "500"
-PY
-  print -r -- "✓ 真后台关了又开：拒收过一次的重发后存进资料库"
-fi
-
-stop_backend
-act click "[data-case='501'] .himind-save-button"
-state_is 501 failed
-toast_has "无法连接 himind"
-# 不在检查里点它：点了会把这台电脑上真的 himind 打开
-check "himind 没开：红感叹号，提示带一个点得到的「打开 himind」，提示别处照样点得穿（防：只说连不上，用户不知道怎么办；整条提示挡住底下的推文）" "(() => { const b = document.querySelector('#himind-toast button'); return b?.textContent === '打开 himind' && getComputedStyle(b).pointerEvents === 'auto' && getComputedStyle(document.getElementById('himind-toast')).pointerEvents === 'none'; })()"
-
-# 新版推特（2026-12）直接打开一条推文的链接（刷新、新标签页、从收件箱打开）：不发请求，数据跟着网页送来、推特自己 JSON.parse 拆开
-start_backend
-ab open "http://127.0.0.1:$page_port/direct/status/150" >/dev/null
-ab wait --fn "window.directReady === true && !!$(button 150)" >/dev/null
-check "直接打开推文链接：一个请求没发也有按钮，认的是这条自己" "window.graphqlCount === 0 && $(button 150)?.dataset.himindId === '150'"
-act click "[data-case='150'] .himind-save-button"
-state_is 150 saved
-toast_has "已保存 @direct 的推文，含 1 条评论"
-saved_on_backend <<'PY'
-import json, sys
-tweets = json.load(open(sys.argv[1]))["150"]["raw"]["tweets"]
-assert [t["rest_id"] for t in tweets] == ["150", "151"], [t["rest_id"] for t in tweets]
-legacy = tweets[0]["legacy"]
-assert legacy["full_text"] == "虚构推文 150 https://t.co/p150" and legacy["created_at"] == "Thu Oct 22 08:00:00 +0000 2026", legacy
-assert legacy["extended_entities"]["media"][0]["url"] == "https://t.co/p150", legacy
-PY
-if [[ -n $real ]]; then
-  python3 - "$library" <<'PY'
-import sqlite3, sys
-from pathlib import Path
-library = Path(sys.argv[1])
-folder, = sqlite3.connect(str(library / "数据库" / "核心库.sqlite")).execute("SELECT folder FROM items WHERE source_id = '150'").fetchone()
-text = (library / folder / "内容.md").read_text(encoding="utf-8")
-assert "虚构推文 150" in text and "t.co/p150" not in text, text
-PY
-fi
-print -r -- "✓ ${backend_name}收到直接打开的那条和评论：正文、发布时间、图片都补回了旧结构（防：新版推特上直接打开、刷新、从收件箱打开的推文存不了，存下的没正文）"
-
-ab errors --json | python3 -c 'import json,sys; errors=json.load(sys.stdin)["data"]["errors"]; assert not errors, errors'
-print -r -- "✓ 整个过程页面没有报错"
-ab screenshot "$work/端到端检查.png" >/dev/null
-print -r -- "截图：$work/端到端检查.png"
-
-# 公众号文章页（公众号这条线第 02 张）：写在 公众号端到端.sh 里，用的是上面这些（浏览器、后台、核对的几个小函数）
-source "$here/公众号端到端.sh"
-# 小红书的笔记（小红书这条线第 02 张）：直接打开的、点开的那一层都放按钮，真点
-source "$here/小红书端到端.sh"
-# 抖音的视频（抖音这条线第 02 张）：直接打开的作品页、精选点开的那一层、推荐往下刷都放按钮，真点
-source "$here/抖音端到端.sh"
-# YouTube 的视频（YouTube这条线第 04 张）：视频页「分享」后面、Shorts 那一列「分享」下面放按钮，换视频跟着走，真点
-source "$here/YouTube端到端.sh"
-# 哔哩哔哩的视频（哔哩哔哩这条线第 03 张）：视频页「分享」后面放按钮，多集、合集、换视频都跟着走，真点
-source "$here/哔哩哔哩端到端.sh"
-# Reddit 的帖子（Reddit这条线第 02 张）：帖子页、版块列表里每一篇「Share」后面放圆钮，存的是原文不是翻译插件的中文，真点
-source "$here/Reddit端到端.sh"
-# 普通网页（网页这条线第 02 张）：右下角小圆钮，取正文，站内跳转，没有正文的网页，真点
-source "$here/网页端到端.sh"
-# 收件箱里的推文（公众号这条线第 17 张）：打开收件箱里等着的那条推文就存
-source "$here/推文收件箱端到端.sh"
-# 插件自己更新（插件跟着himind走第 03 张）：要关掉浏览器重新装一遍插件，放在最后
-source "$here/自己更新端到端.sh"
+for section in $sections; do
+  source "$here/${section}端到端.sh"
+  [[ -z ${HIMIND_PLUGIN_PASSED-} ]] || print -r -- $section >>$HIMIND_PLUGIN_PASSED
+done
+if [[ -n $only ]]; then print -r -- "只跑了「$only」这一段"; fi

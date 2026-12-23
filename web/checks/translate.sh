@@ -41,15 +41,15 @@ expect "打开一条外文的：第一条、推文串、作者补充下面都是
 check "中文的评论下面没有「翻译」（防：中文的也出一个点了没用的按钮）" "$R.state('c') === null"
 check "「翻译」是 X 的蓝字，紧跟在正文下面（防：放到配图、引用的下面，长的要滚到底才看得到）" "getComputedStyle($R.button('r')).color === $R.blue() && $R.line('r').previousElementSibling?.classList.contains('tweet-detail-text')"
 
-# 先压着不回（held），看完「正在翻译」再放开：机器慢时也看得到（待定第 55 张）
-ab eval "window.__fakeShell.translate.held = true; $R.button('r').click()" >/dev/null
+# 先压着不回，看完「正在翻译」再放开：机器慢时也看得到（待定第 55 张）
+ab eval "$pace.hold('translate'); $R.button('r').click()" >/dev/null
 expect "点「翻译」：这一组都写「正在翻译」、前面一颗呼吸的点、点不了（防：连点几下问好几回模型）" "$R.state('r') === 'running' && $R.state('t') === 'running' && $R.button('r').getAttribute('aria-disabled') === 'true' && !!$R.button('r').querySelector('.status-dot[data-state=running]')"
 check "发给后台的是这一条、part 是 main" "$R.asks().at(-1) === JSON.stringify({ id: $first.id, part: 'main' })"
 # 还在翻的时候这条又变了（作者又补了一句，后台推来「这条变了」，详情重要一回）：真后台翻完才存译文，这时拿到的还是原文，照样「正在翻译」。
 # 新的作者补充画出来了，就是新要的那回详情画好了（待定 88：假外框原来一点就存译文，这时详情就成了「翻好了」）
 ab eval "window.__fakeShell.setDetail($first.id, $R.conversation($first, true))" >/dev/null
 expect "还在翻的时候这条又变了、详情重要了一回：照样写「正在翻译」（防：没翻完就显示成翻好了，或者变回「翻译」又能点）" "$R.text('e') === '作者又补了一句中文的' && $R.state('r') === 'running' && $R.state('t') === 'running' && $R.state('e') === null"
-ab eval "window.__fakeShell.translate.held = false" >/dev/null
+ab eval "$pace.release('translate')" >/dev/null
 expect "翻好了：第一条、推文串、作者补充换成中文" "$R.text('r') === '译文：Hello world from the author' && $R.text('t') === '译文：Second post in the thread' && $R.text('a') === '译文：Author adds a note'"
 check "引用的那条也翻了（防：引用的外文还留着没翻）" "document.querySelector('.detail-pane .td-quote-text')?.textContent === '译文：こんにちは、引用です'"
 check "翻好的那几条下面是「译」小标和「显示原文」" "['r', 't', 'a'].every((id) => $R.state(id) === 'translated' && $R.line(id).querySelector('.tw-translated')?.textContent === '译' && $R.button(id).textContent === '显示原文')"
@@ -67,7 +67,7 @@ expect "点「显示译文」：又是中文" "$R.text('r') === '译文：Hello 
 # —— 别人的评论各自点
 ab eval "document.querySelector('.replies-toggle')?.click()" >/dev/null
 expect "展开其他人的评论：bob 的还是原文、下面是「翻译」（防：点第一条的「翻译」把别人的评论也翻了）" "$R.text('b') === 'Nice idea from bob' && $R.state('b') === 'idle'"
-ab eval "window.__fakeShell.translate.wait = 50; $R.button('b').click()" >/dev/null
+ab eval "$R.button('b').click()" >/dev/null
 expect "点 bob 那条的「翻译」：只翻它，发给后台的 part 是它的编号" "$R.text('b') === '译文：Nice idea from bob' && $R.asks().at(-1) === JSON.stringify({ id: $first.id, part: 'b' })"
 
 # —— 还没选模型、模型那边没成

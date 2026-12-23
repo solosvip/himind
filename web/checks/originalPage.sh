@@ -195,13 +195,13 @@ expect "后台说了这段叫什么、没下：播放器认得是哪个文件（
 ab eval "$M.more().click()" >/dev/null
 expect "「⋯」里有「下载视频」「导出视频」（防：推文的视频能下能导，公众号的不能）" \
   "$M.names().includes('下载视频') && $M.names().includes('导出视频') && !$M.names().includes('删除已下载的视频')"
-ab eval "window.__fakeShell.mediaFiles.held = true; $M.item('下载视频').click()" >/dev/null
+ab eval "$pace.hold('mediaFiles'); $M.item('下载视频').click()" >/dev/null
 expect "点「下载视频」：叫后台下这一条里的这个文件，马上写在下" \
   "$M.asked('/v1/media/download') === JSON.stringify({ path: '/v1/media/download', ids: [$P.opened()], file: '3.mp4' }) && $M.state() === 'pending'"
 ab eval "$M.more().click()" >/dev/null
 expect "在下：「⋯」里写「正在下载」、点不了（防：点两回排两回）" "$M.item('正在下载')?.disabled === true && !$M.names().includes('下载视频')"
 ab press Escape >/dev/null
-ab eval "window.__fakeShell.mediaFiles.held = false" >/dev/null
+ab eval "$pace.release('mediaFiles')" >/dev/null
 expect "下好了：后台说这一条变了，播放器跟着改成存好了（防：一直写正在下载）" "$M.state() === 'done'"
 ab eval "$M.right()" >/dev/null
 expect "下好的在视频上右键：菜单最前面是带图标的「导出视频」「删除已下载的视频」，后面照旧是这一条的菜单" \

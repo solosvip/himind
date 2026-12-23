@@ -86,16 +86,16 @@ check "从设置回来不重装列表（数据一直装着）" "$S.requests().fi
 
 # —— 窗口变宽变窄：文字重新折行，眼前那条不动
 ab eval "window.__before = { eye: $S.eye() }" >/dev/null
-ab eval "$S.watchEye(1500)" >/dev/null
+ab eval "$S.watchEye(1500, 'resize')" >/dev/null
 ab set viewport 1000 800 >/dev/null
 expect "窗口拉窄到一次只显示一栏（详情盖上来）：眼前那条还在原来的位置" "$S.detail() === 'overlay' && $S.sameEye($S.eye(), window.__before.eye)" || { eye_report; false; }
 ab eval "$S.press('Escape')" >/dev/null
 expect "关上详情" "$S.detail() === 'none'"
 ab eval "window.__before = { eye: $S.eye() }" >/dev/null
-ab eval "$S.watchEye(1500)" >/dev/null
+ab eval "$S.watchEye(1500, 'resize')" >/dev/null
 ab set viewport 700 800 >/dev/null
 expect "再拉窄到 700：文字折成更多行，眼前那条还在原来的位置，画着的几行照样接得上" "$S.listScroller().clientWidth < 500 && $S.sameEye($S.eye(), window.__before.eye) && $S.gaps().length === 0" || { eye_report; false; }
-ab eval "$S.watchEye(1500)" >/dev/null
+ab eval "$S.watchEye(1500, 'resize')" >/dev/null
 ab set viewport 1280 800 >/dev/null
 expect "拉回 1280：眼前那条还在原来的位置" "$S.listScroller().clientWidth > 900 && $S.sameEye($S.eye(), window.__before.eye) && $S.gaps().length === 0" || { eye_report; false; }
 no_page_errors "长列表滚来滚去"

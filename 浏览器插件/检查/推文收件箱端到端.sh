@@ -19,10 +19,15 @@ PY
   [[ $asks == '["301"]' ]] || { print -r -- "✗ 只该问打开的那一条（301），实际问了：$asks"; exit 1; }
   print -r -- "✓ 收件箱里的推文：开关开着、它在收件箱里等着，打开它的页面不用点就存；同一页上别的推文不问也不存（防：从收件箱打开还得自己点；把整页都存了）"
 
+  # 下面要一条存过的：平时推特那一段存过 100，单独跑这一段、从这一段接着跑时先存上
+  if ! grep -q '"100"' "$data_dir/collected.json"; then
+    act click "[data-case='100'] .himind-save-button"
+    state_is 100 saved
+  fi
   rm -f "$data_dir/autosave_asks.json"
   ab open "http://127.0.0.1:$page_port/tester_a/status/100" >/dev/null
   ab wait --fn "window.homeReady === true && $(button 100)?.dataset.state === 'saved'" >/dev/null
-  for _ in {1..50}; do [[ -f $data_dir/autosave_asks.json ]] && break; sleep 0.1; done
+  soon test -f "$data_dir/autosave_asks.json" || true
   [[ $(cat "$data_dir/autosave_asks.json" 2>/dev/null) == '["100"]' ]] || { print -r -- "✗ 打开 100 时没问它在不在收件箱里"; exit 1; }
   sleep 0.5
   toast="document.getElementById('himind-toast')"

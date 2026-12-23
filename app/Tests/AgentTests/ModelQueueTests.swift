@@ -92,13 +92,13 @@ import Testing
 
     private struct Call: Decodable { let texts: [String] }
 
-    /// 等到条件成立（最多 20 秒）
+    /// 等到条件成立
     static func until(_ condition: @Sendable () async throws -> Bool) async throws {
-        for _ in 0..<400 {
+        for _ in Patience() {
             if try await condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("等了 20 秒还没等到")
+        Issue.record("\(Patience.ranOut)")
         throw CancellationError()
     }
 }

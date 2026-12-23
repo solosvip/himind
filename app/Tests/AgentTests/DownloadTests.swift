@@ -332,12 +332,12 @@ import Testing
         return "\(width)x\(height)"
     }
 
-    /// 后台刚开起来时自己去干活，等它干到这一步（最多 10 秒）
+    /// 后台刚开起来时自己去干活，等它干到这一步
     func waitUntil(_ condition: () throws -> Bool) async throws {
-        for _ in 0..<200 {
+        for _ in Patience() {
             if try condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("10 秒还没等到")
+        Issue.record("\(Patience.ranOut)")
     }
 }

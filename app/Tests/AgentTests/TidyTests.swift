@@ -136,7 +136,8 @@ import Testing
         try tool.set(tool.waiting)
         let started = try await mac.backups.decide([(.only, Self.folder("一条"), .restore)])
         #expect(started.running?.phase == .restore && started.tidy == TidyAPI.Counts(restoring: 1), "\(started)")
-        for _ in 0..<200 where tool.count("restore") == 0 { try await Task.sleep(for: .milliseconds(25)) }
+        for _ in Patience() { guard tool.count("restore") == 0 else { break }; try await Task.sleep(for: .milliseconds(25)) }
+        try #require(tool.count("restore") > 0, "\(Patience.ranOut)")
         // 正忙着：备份、演练、换密码、移除都等它
         #expect(try await mac.backups.start().running?.phase == .restore)
         await refused("正在从备份恢复，请在恢复完成后再演练") { _ = try await mac.backups.startDrill(id: "没有") }
@@ -175,7 +176,8 @@ import Testing
         try mac.database.execute("UPDATE backup_differences SET bytes = 9 WHERE folder = ?", [.text(Self.folder("改主意又不对"))])
         try tool.set(tool.waiting)
         _ = try await mac.backups.decide([(.only, Self.folder("改主意"), .restore), (.only, Self.folder("改主意又不对"), .restore), (.only, Self.folder("彻底删"), .restore), (.broken, Self.folder("异常"), .restore)])
-        for _ in 0..<200 where tool.count("restore") == 0 { try await Task.sleep(for: .milliseconds(25)) }
+        for _ in Patience() { guard tool.count("restore") == 0 else { break }; try await Task.sleep(for: .milliseconds(25)) }
+        try #require(tool.count("restore") > 0, "\(Patience.ranOut)")
         _ = try await mac.backups.decide([(.only, Self.folder("改主意"), .keep), (.only, Self.folder("改主意又不对"), .keep)])
         _ = try await mac.library.trash(TrashAPI.Trash(ids: [items[2]], trashed: true))
         _ = try await mac.library.purge(TrashAPI.Purge(ids: [items[2]]))

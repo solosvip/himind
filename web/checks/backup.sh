@@ -66,7 +66,7 @@ ab eval "$B.addReject = null" >/dev/null
 
 # —— 立即备份
 # 拍快照、传这两步先停住（hold），看到了再放开，不靠赶上那几百毫秒（待定第 115 张：拍快照只停 0.6 秒，本机挤时检查看晚了跳过去）
-ab eval "$B.upload = 2400; $B.hold('snapshot'); $B.hold('upload'); $now_button.click()" >/dev/null
+ab eval "$B.hold('snapshot'); $B.hold('upload'); $now_button.click()" >/dev/null
 expect "点立即备份：先说给数据库拍快照，按钮变成「正在备份」点不了" "($desc)('立即备份') === '正在创建数据库快照' && $now_button.textContent === '正在备份' && $now_button.getAttribute('aria-busy') === 'true'"
 ab eval "$B.release('snapshot')" >/dev/null
 expect "传的时候：上面说传到 T7，那一行写几成、左边是进度圈（防：几分钟没动静像卡住）" "($desc)('立即备份') === '正在备份到「T7」' && !!$T.\$('.settings [data-destination] .status-mark[data-state=progress][role=progressbar]') && /^正在备份 · \\d+%/.test($T.\$('.settings [data-destination] .set-desc').textContent)"
@@ -80,7 +80,7 @@ expect "做完：说备份好了、传了几个文件；那一行写刚刚备份
 # —— 硬盘没连着
 ab eval "$B.destinations[0].reachable = false" >/dev/null
 expect "硬盘拔了：那一行补一句现在没连着（防：以为还在照常备份）" "$T.\$('.settings [data-destination] .set-flag')?.textContent === '未连接'"
-ab eval "$B.upload = 400; $now_button.click()" >/dev/null
+ab eval "$now_button.click()" >/dev/null
 expect "这时备份：说没备份成、为什么，红字" \
   "[...document.querySelectorAll('.toast')].some((t) => t.textContent.startsWith('「T7」备份失败：找不到')) && \
   $T.\$('.settings [data-destination] .set-desc[data-tone=error]')?.textContent.includes('外接硬盘未连接') && ($desc)('立即备份').endsWith(' · 1 个备份位置备份失败，详见下方')"

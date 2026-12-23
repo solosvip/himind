@@ -48,11 +48,21 @@ expect "模型那一行回到还没分配" "$A.desc('Gemini 轻量') === 'OpenRo
 check "「测试」平时藏着（一行只留名字和平台）" "$A.opacity($A.\$('.set-test', $A.row('Claude 强'))) === 0"
 ab eval "$A.\$('.set-test', $A.row('Claude 强')).focus({ focusVisible: true })" >/dev/null
 expect "用键盘移到这一行：「测试」露出来（防：只有鼠标的人才找得到它）" "$A.opacity($A.\$('.set-test', $A.row('Claude 强'))) === 1"
-# 一转圈就当场记下，检查看记下的那份：假的测试 0.6 秒就回话，机器忙时点完再去看，圈已经转完了（2026-12-02 本机挤时撞上过）
-ab eval "(() => { window.__spun = false; const watcher = new MutationObserver(() => { if (!$A.\$('.set-test .status-dot', $A.row('Claude 强'))) return; window.__spun = true; watcher.disconnect(); }); watcher.observe(document.body, { childList: true, subtree: true }); })()" >/dev/null
+# 圈转一会儿、「连接正常」亮两秒多，都是一闪而过：让页面自己当场记下，检查看记下的那份，机器忙时点完再去看，都过去了（2026-12-02 撞上过圈，12-23 又撞上字）
+ab eval "(() => {
+  window.__spun = false; window.__passed = null;
+  const watcher = new MutationObserver(() => {
+    const row = $A.row('Claude 强'), text = $A.\$('.set-test', row)?.textContent ?? '';
+    if ($A.\$('.set-test .status-dot', row)) window.__spun = true;
+    if (!text.startsWith('连接正常')) return;
+    window.__passed = { text, tested: row.dataset.tested }; watcher.disconnect();
+  });
+  watcher.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+})()" >/dev/null
 ab eval "$A.\$('.set-test', $A.row('Claude 强')).click()" >/dev/null
 expect "点「测试」：原地转圈" "window.__spun === true"
-expect "通了：按钮上打勾、写多快，带的是存着的那把密钥（网页这边不知道密钥）" "$A.\$('.set-test', $A.row('Claude 强')).textContent === '连接正常 · 0.8 秒' && $A.row('Claude 强').dataset.tested === 'ok' && JSON.stringify($A.posted('/v1/ai/test').at(-1)) === JSON.stringify({ url: 'https://api.anthropic.com/v1', model: 'claude-opus-5-5', id: 'm00000002' })"
+expect "通了：按钮上打勾、写多快，带的是存着的那把密钥（网页这边不知道密钥）" "window.__passed?.text === '连接正常 · 0.8 秒' && window.__passed.tested === 'ok' && \
+  JSON.stringify($A.posted('/v1/ai/test').at(-1)) === JSON.stringify({ url: 'https://api.anthropic.com/v1', model: 'claude-opus-5-5', id: 'm00000002' })"
 expect "过一会儿回到「测试」" "$A.\$('.set-test', $A.row('Claude 强')).textContent === '测试'"
 # 本机那个改成连不上的端口再测（假后台里改了，换一页再回来，页面重新要一次名单）
 ab eval "window.__fakeShell.ai.models[2].url = 'http://127.0.0.1:9/v1'; $T.tab('资料库').click()" >/dev/null

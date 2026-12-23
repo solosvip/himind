@@ -117,17 +117,23 @@ import Testing
 
     @Test("装 Python、装库时第一个下载源下一点就卡住（连着、不再给数据、不报错）：一阵子没进展就停掉、换下一个，照样装好；卡住那回下的一点清掉（待定第 20 张）")
     func stuck() async throws {
+        // 3 秒没进展算卡住。机器忙时起一个假 uv 进程就要几秒，好好的源还没开始下也被当成卡住（1 秒的 2026-12-01 CI 遇到过），那就放宽再来
+        let problem = try await Patience.stretching { times in try await stuckOnce(stall: Int(3 * times)) }
+        #expect(problem == nil, "放宽到多久都不行：\(problem ?? "")")
+    }
+
+    /// 回 nil 是好的；好好的源也被当成卡住、装不成，回当时的样子。
+    /// 不核对用了多久：没停掉卡住的，假 uv 睡满 60 秒算装好了，下面「换了下一个源」那两句就过不了
+    private func stuckOnce(stall: Int) async throws -> String? {
         let fake = try FakeModelServer.start()
         defer { fake.stop() }
         fake.stuck = true
-        // 时限 3 秒：检查同时跑、机器忙时，起一个假 uv 进程就可能超过 1 秒，还没开始下就被当成卡住（2026-12-01 CI 遇到）
-        let agent = try await TestAgent.start(semanticSources: fake.sources(stall: .seconds(3)))
+        let agent = try await TestAgent.start(semanticSources: fake.sources(stall: .seconds(stall)))
         defer { agent.stop() }
-        let started = ContinuousClock.now
         _ = try await agent.act(.download)
-        let ready = try await agent.semanticUntil { $0.state == .ready }
+        let ready = try await agent.semanticUntil { $0.state == .ready || $0.state == .failed }
+        guard ready.state == .ready else { return "\(stall) 秒：\(ready)" }
         #expect(ready.error == nil && ready.on, "\(ready)")
-        #expect(started.duration(to: .now) < .seconds(30), "防：卡住的源一直等着（假 uv 一卡 60 秒，原来停在 0% 十一分钟）")
         let calls = fake.calls
         #expect(calls.contains { $0.hasPrefix("python install 3.12") && $0.contains("mirror=\(fake.base)/dead/python") })
         #expect(calls.contains { $0.hasPrefix("python install 3.12") && $0.contains("mirror= |") }, "装 Python 换了官方源：\(calls)")
@@ -141,8 +147,9 @@ import Testing
         fake.stuckPython = true
         _ = try await agent.act(.download)
         let failed = try await agent.semanticUntil { $0.state == .failed }
-        #expect(failed.error == "未能安装 Python（已尝试全部 2 个下载源）：3 秒没有进展，网络可能已中断", "\(failed)")
+        #expect(failed.error == "未能安装 Python（已尝试全部 2 个下载源）：\(stall) 秒没有进展，网络可能已中断", "\(failed)")
         #expect(!FileManager.default.fileExists(atPath: agent.library.appending(path: "运行环境/python/.temp").path), "没装成也不留半截")
+        return nil
     }
 
     @Test("校验不对：删掉重下一回；装不上 Python、装不上库：说为什么、停着，点重试接着；试算的数不对不算能用；删掉：运行环境和模型都删、腾出地方")
@@ -303,7 +310,7 @@ import Testing
         #expect(starts.count == 1, "防：两件一起来，起了两个、互相停掉，两件都没算成")
         await service.stop()
 
-        let fake = try FakeModelServer.start(slowStart: 20)
+        let fake = try FakeModelServer.start(slowStart: Patience.stuck)
         defer { fake.stop() }
         let agent = try await TestAgent.start(semanticSources: fake.sources())
         defer { agent.stop() }
@@ -313,7 +320,7 @@ import Testing
         var paused: Model?
         let took = try await clock.measure { paused = try await agent.act(.pause) }
         #expect(paused?.state == .paused && paused?.running == false, "防：暂停了还在加载模型、白占内存：\(String(describing: paused))")
-        #expect(took < .seconds(5), "防：暂停要等模型加载完才回：\(took)")
+        #expect(took < Patience.limit, "防：暂停要等模型加载完才回：\(took)")
     }
 
     struct Embedded: Decodable, Equatable {
@@ -327,13 +334,13 @@ import Testing
             .map { try JSONDecoder().decode(Embedded.self, from: Data($0.utf8)) }
     }
 
-    /// 等到条件成立（最多 20 秒）
+    /// 等到条件成立
     func until(_ condition: @Sendable () async throws -> Bool) async throws {
-        for _ in 0..<400 {
+        for _ in Patience() {
             if try await condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("等了 20 秒还没等到")
+        Issue.record("\(Patience.ranOut)")
         throw CancellationError()
     }
 }

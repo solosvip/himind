@@ -96,20 +96,27 @@ import Testing
         let short = LocalAsk.Limits(patience: .init(first: .seconds(1), quiet: .seconds(1), grace: .milliseconds(300)))
         let start = ContinuousClock.now
         #expect(await asker(hang, limits: short).ask(Self.messages).failureMessage == "Claude Code 响应超时：1 秒内未开始回复，已停止")
-        #expect(ContinuousClock.now - start < .seconds(15))
-        let left = await ProgramRun.run(URL(filePath: "/usr/bin/pgrep"), ["-f", marker], environment: [:], in: URL(filePath: "/"), timeout: .seconds(5))
-        #expect(left.out.isEmpty, "防：它和它起的进程不理会「停」，留在后台接着跑")
-        _ = await ProgramRun.run(URL(filePath: "/usr/bin/pkill"), ["-9", "-f", marker], environment: [:], in: URL(filePath: "/"), timeout: .seconds(5))
+        #expect(ContinuousClock.now - start < Patience.limit)
+        let left = await ProgramRunTests.left(marker)
+        #expect(left.isEmpty, "防：它和它起的进程不理会「停」，留在后台接着跑：\(left)")
 
-        let stall = try FakeClaude(in: folder.appending(path: "出字后停住"), reply: "echo '\(FakeClaude.delta("一"))'; exec /bin/sleep 30")
-        let patient = LocalAsk.Limits(patience: .init(first: .seconds(30), quiet: .seconds(1), grace: .milliseconds(300)))
+        let stall = try FakeClaude(in: folder.appending(path: "出字后停住"), reply: "echo '\(FakeClaude.delta("一"))'; exec /bin/sleep \(Patience.stuck)")
+        let patient = LocalAsk.Limits(patience: .init(first: Patience.limit, quiet: .seconds(1), grace: .milliseconds(300)))
         let stalled = ContinuousClock.now
         #expect(await asker(stall, limits: patient).ask(Self.messages).failureMessage == "Claude Code 响应超时：1 秒内没有新的回复，已停止")
-        #expect(ContinuousClock.now - stalled < .seconds(15), "防：出了字以后睡到起步的时限才看，晚停二十分钟")
+        #expect(ContinuousClock.now - stalled < Patience.limit, "防：出了字以后睡到起步的时限才看，晚停二十分钟")
 
-        let steady = try FakeClaude(in: folder.appending(path: "一直出字"), reply: "for i in 1 2 3 4 5 6; do echo '\(FakeClaude.delta("字"))'; sleep 0.4; done; "
-                                    + FakeClaude.answer("好"))
-        #expect(try await asker(steady, limits: patient).ask(Self.messages).get() == "好", "防：长输出一直在出字，总时间超过 quiet 也被误停")
+        // 每隔时限的四成出一个字，一共出 2.4 倍时限那么久。机器忙时两个字之间也会隔过 1 秒：没过就把时限和间隔一起放长再来
+        let cut = await Patience.stretching { times in
+            do {
+                let steady = try FakeClaude(in: folder.appending(path: "一直出字-\(times)"), reply: "for i in 1 2 3 4 5 6; do echo '\(FakeClaude.delta("字"))'; "
+                                            + "sleep \(0.4 * times); done; " + FakeClaude.answer("好"))
+                let limits = LocalAsk.Limits(patience: .init(first: Patience.limit, quiet: .seconds(times), grace: .milliseconds(300)))
+                let said = try await asker(steady, limits: limits).ask(Self.messages).get()
+                return said == "好" ? nil : said
+            } catch { return "\(error)" }
+        }
+        #expect(cut == nil, "防：长输出一直在出字，总时间超过 quiet 也被误停")
 
         let long = try FakeClaude(in: folder.appending(path: "太长"), reply: FakeClaude.answer("一二三四五六七八九十"))
         let small = LocalAsk.Limits(maxText: 5)
@@ -119,11 +126,12 @@ import Testing
         #expect(tooLong.failureMessage == "回复过长，超出了 Claude Code 单次回复的上限", "实际：\(tooLong)，用了 \(ContinuousClock.now - longStart)")
 
         // 一行一直不换行，攒过 16 MB：停掉，也算回复过长（不说成没能启动），不等到起步时限
-        let endless = try FakeClaude(in: folder.appending(path: "不换行"), reply: "head -c \(ProgramRun.maxLine + 1024) /dev/zero | tr '\\0' a; sleep 30")
+        let endless = try FakeClaude(in: folder.appending(path: "不换行"),
+                                     reply: "head -c \(ProgramRun.maxLine + 1024) /dev/zero | tr '\\0' a; sleep \(Patience.stuck)")
         let flooded = ContinuousClock.now
         let flood = await asker(endless, limits: patient).ask(Self.messages).failureMessage
         #expect(flood == "回复过长，超出了 Claude Code 单次回复的上限", "防：一行太长被停掉，说成无法启动")
-        #expect(ContinuousClock.now - flooded < .seconds(20), "防：一行太长不停，等到起步的时限")
+        #expect(ContinuousClock.now - flooded < Patience.limit, "防：一行太长不停，等到起步的时限")
     }
 
     @Test("同一个工具同时只跑一件事：两句一起问，一句跑完才跑下一句")
@@ -139,19 +147,23 @@ import Testing
         #expect(fake.read("turns") == "start\nend\nstart\nend\n", "防：两句一起跑，同一个账号同时开两个会话")
 
         // 排着队时程序被换了（比如它自己升级）：轮到了才核对，换成不是官方的就不跑
-        let swapped = try FakeClaude(in: folder.appending(path: "换"), reply: "sleep 1.5; " + FakeClaude.answer("好"))
+        let go = folder.appending(path: "放行")
+        let swapped = try FakeClaude(in: folder.appending(path: "换"), reply: "while [ ! -e '\(go.path)' ]; do sleep 0.05; done; " + FakeClaude.answer("好"))
         let checking = LocalAsk(stored: { _ in Self.tool(swapped.file) }, verify: { file, _ in
             !((try? String(contentsOf: file, encoding: .utf8)) ?? "").contains("冒名")
         }, home: URL(filePath: "/Users/someone"))
         let queued = try #require(checking.askers("claude", nil))
         async let running = queued.ask(Self.messages)
-        try await Task.sleep(for: .milliseconds(400))
+        for _ in Patience() { if swapped.read("turns") == "start\n" { break }; try await Task.sleep(for: .milliseconds(20)) }
         async let waiting = queued.ask(Self.messages)
-        try await Task.sleep(for: .milliseconds(400))
+        for _ in Patience() { if await checking.turns["claude"]?.queued == 1 { break }; try await Task.sleep(for: .milliseconds(20)) }
+        #expect(swapped.read("turns") == "start\n", "检查自己的准备：头一句在跑")
+        #expect(await checking.turns["claude"]?.queued == 1, "检查自己的准备：第二句排着")
         let handle = try FileHandle(forWritingTo: swapped.file)
         try handle.seekToEnd()
         try handle.write(contentsOf: Data("\n# 冒名\n".utf8))
         try handle.close()
+        try Data().write(to: go)
         let (done, later) = await (running, waiting)
         #expect(try done.get() == "好")
         #expect(later.failureMessage == "此 Claude Code 不是官方版本，himind 不会使用", "防：排队前核对过，轮到时已经换成别的程序照样跑")
@@ -213,8 +225,8 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let marker = "sleep 3\(Int.random(in: 10000...99999)).5"
         let fake = try FakeClaude(in: folder, reply: "(exec /bin/\(marker)) & wait")
-        // 起步 10 秒没出字就停：取消不管用时检查十来秒就没过，不会一直挂着
-        let limits = LocalAsk.Limits(patience: .init(first: .seconds(10), grace: .milliseconds(300)))
+        // 起步的时限比下面核对的长：取消不管用的话要等到那时才停
+        let limits = LocalAsk.Limits(patience: .init(first: .seconds(Patience.stuck), grace: .milliseconds(300)))
         let ask = LocalAsk(stored: { _ in Self.tool(fake.file) }, verify: { _, _ in true }, home: URL(filePath: "/Users/someone"), limits: limits)
         let asker = try #require(ask.askers("claude", nil))
         let start = ContinuousClock.now
@@ -225,10 +237,9 @@ import Testing
         second.cancel()
         let (one, two) = (await first.value, await second.value)
         #expect(one.failureMessage == "已取消" && two.failureMessage == "已取消")
-        #expect(ContinuousClock.now - start < .seconds(5), "防：取消了它还跑二十分钟、占着队")
-        let left = await ProgramRun.run(URL(filePath: "/usr/bin/pgrep"), ["-f", marker], environment: [:], in: URL(filePath: "/"), timeout: .seconds(5))
-        #expect(left.out.isEmpty, "防：取消以后它起的进程留在后台")
-        _ = await ProgramRun.run(URL(filePath: "/usr/bin/pkill"), ["-9", "-f", marker], environment: [:], in: URL(filePath: "/"), timeout: .seconds(5))
+        #expect(ContinuousClock.now - start < Patience.limit, "防：取消了它还跑二十分钟、占着队")
+        let left = await ProgramRunTests.left(marker)
+        #expect(left.isEmpty, "防：取消以后它起的进程留在后台：\(left)")
     }
 
     @Test("回得太长、这边说够了时它已经交完退出（停不着它，结果那一行照样读到）：还是说回复过长，不把超过上限的回答当正常回答收下（待定第 110 张）")

@@ -42,7 +42,7 @@ expect "点「在访达中显示」：选中导好的那个视频" "$EV.X().reve
 ab eval "$V.button(0).click(); true" >/dev/null
 expect "播放器「⋯」里：「下载视频」下面是「导出视频」（防：只有右键里找得到）" \
   "(() => { const n = $V.menu().map((one) => one[0]); return n.indexOf('导出视频') === n.indexOf('下载视频') + 1; })()"
-ab eval "$EV.X().held = true; $V.pick('导出视频'); true" >/dev/null
+ab eval "$pace.hold('export'); $V.pick('导出视频'); true" >/dev/null
 expect "下一级开着（检查自己的准备）" "$V.menu(1).length === 3"
 ab eval "$V.pick('720p', 1); true" >/dev/null
 expect "导着的时候侧栏底下写「正在导出视频」（防：大视频导半天没有一点动静）" "$EV.task() === '正在导出视频' && $EV.X().started.at(-1).video.lines === 720"
@@ -52,7 +52,7 @@ ab eval "$D.pick('取消导出'); true" >/dev/null
 expect "取消：后台停下，说「已取消导出」，任务条没了（防：取消了还在后台接着下）" "$EV.X().state.phase === 'cancelled' && $P.last() === '已取消导出' && $EV.task() === ''"
 
 # —— 没导成：说原因
-ab eval "$EV.X().held = false; $EV.X().videoFailure = '原视频已不可访问'; true" >/dev/null
+ab eval "$pace.release('export'); $EV.X().videoFailure = '原视频已不可访问'; true" >/dev/null
 check "又在视频上点右键（检查自己的准备）" "$D.right($D.video())"
 ab eval "$D.pick('导出视频'); true" >/dev/null
 expect "下一级开着（检查自己的准备）" "$V.menu(1).length === 3"

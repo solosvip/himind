@@ -1,6 +1,6 @@
 // 假外框里 AI 模型那几条（第 1 段第 22 张工单，照后台 app/Sources/Agent/AI/AIModelBook.swift 的样子回）：名单、分配、密钥都记在内存里，刷新复原。
 // 「测试」不真去问，照填的演：地址不像地址、模型名空着照后台那样说；本机 9 号端口是「那边没开着」；网上的没带密钥或密钥里有 wrong 是「密钥不对」；
-// 模型名里有 missing 是「模型名不对」；别的都通，0.8 秒。检查经 window.__fakeShell.ai 摆布：一上来有哪几个模型、外文翻译用哪个、测试等多久、改的时候回什么错。
+// 模型名里有 missing 是「模型名不对」；别的都通，0.8 秒。检查经 window.__fakeShell.ai 摆布：一上来有哪几个模型、外文翻译用哪个、改的时候回什么错。
 // 本机 AI 工具那一栏在 fakeLocalTools（ai.local），一上来一个都没有。用 ChatGPT 订阅在 fakeChatGPT（ai.chatgpt），一上来没登录；
 // 小样写 ?chatgpt=in、limit、expired 时翻译一上来就分给 ChatGPT、用 GPT-5.5 mini。
 import {
@@ -20,6 +20,7 @@ import {
 import { CHATGPT_ID } from '../chatgptProtocol';
 import { chatgptScene, fakeChatGPT, type FakeChatGPTControls } from './fakeChatGPT';
 import { fakeLocalTools, type FakeLocalControls } from './fakeLocalTools';
+import { pause } from './pace';
 
 interface FakeModel {
   id: string;
@@ -39,8 +40,6 @@ export interface FakeAIControls {
   toolModels: Partial<Record<AIFeature, string>>;
   /** 同意过发给谁（域名，或者本机 AI 工具、ChatGPT 的编号） */
   agreed: string[];
-  /** 测试要等多久（毫秒） */
-  testWait: number;
   /** 加、改、删、分配时后台回这句错（null 是照常） */
   reject: string | null;
   /** 收到的正文（路和正文） */
@@ -90,7 +89,6 @@ export function fakeAI(): {
     uses: { translate: onChatGPT ? CHATGPT_ID : 'm00000001' },
     toolModels: onChatGPT ? { translate: 'gpt-5.5-mini' } : {},
     agreed: [],
-    testWait: 600,
     reject: null,
     asked: [],
     local: tools.controls,
@@ -243,8 +241,8 @@ export function fakeAI(): {
       }
       if (method === 'POST') controls.asked.push({ path, body: fields });
       const reply = answerNow(method, path, fields);
-      const wait = path === AI_TEST_PATH ? controls.testWait : 0;
-      return new Promise((resolve) => setTimeout(() => resolve(reply), wait));
+      if (path === AI_TEST_PATH) return pause('aiTest').then(() => reply);
+      return new Promise((resolve) => setTimeout(() => resolve(reply), 0));
     },
   };
 }

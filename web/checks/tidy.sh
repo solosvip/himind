@@ -109,7 +109,7 @@ W="window.__td"
 ab eval "const at = new Date(Date.now() - 3 * 3600e3).toISOString(); Object.assign($B, { password: true, destinations: [
   { id: 'd1', kind: 'folder', name: 'T7', location: '/Volumes/T7/himind备份', reachable: true, last_at: at, last_ok_at: at, last_result: 'ok' },
   { id: 'd2', kind: 's3', name: 'OSS', location: '阿里云 OSS · cn-hangzhou · b/himind', reachable: true, last_at: at, last_ok_at: at, last_result: 'ok' } ] });
-  $D.items = $W.make(); $D.restoreWait = 150" >/dev/null
+  $D.items = $W.make()" >/dev/null
 ab eval "$T.\$('[data-foot=settings]').click()" >/dev/null
 expect "打开设置" "!!$T.tab('备份')"
 ab eval "$T.tab('备份').click()" >/dev/null
@@ -231,7 +231,7 @@ expect "再下一步：还是 7 天后删除" "$W.when('7 天后删除')?.getAtt
 # —— 开始整理（7 天后删）：丢了一张图恢复不成
 # 恢复、备份、从备份删这几步先停住（$B.hold），看到了再放开，不靠赶上那一下（待定第 115 张那一类）
 ab eval "$B.hold('restore')" >/dev/null
-ab eval "$D.restoreWait = 1500; $D.restoreFail = { [$D.items.find((one) => one.title === '丢了一张图').folder]: '备份中没有此文件，可从原网站重新下载' }; $D.sent = []" >/dev/null
+ab eval "$D.restoreFail = { [$D.items.find((one) => one.title === '丢了一张图').folder]: '备份中没有此文件，可从原网站重新下载' }; $D.sent = []" >/dev/null
 ab eval "$W.button('开始整理').click()" >/dev/null
 expect "开始整理：原地变成进度，第 3 步在做，恢复那一行转圈写恢复到第几条；只剩关闭，写着关了也接着做（防：以为关了窗口就停了）" \
   "JSON.stringify($W.steps()) === JSON.stringify(['done', 'done', 'on']) && $W.runMark('恢复到本机') === 'progress' \
@@ -262,7 +262,7 @@ expect "备份页跟着变：一行写有 22 处不同、1 条未能恢复标红
 # —— 关上再开：没成的能重试
 ab eval "$W.button('完成').click()" >/dev/null
 expect "点完成：窗口关上" "!$W.sheet()"
-ab eval "$D.restoreFail = {}; $D.restoreWait = 150; $W.backupRow('整理备份').querySelector('button').click()" >/dev/null
+ab eval "$D.restoreFail = {}; $W.backupRow('整理备份').querySelector('button').click()" >/dev/null
 expect "整理完以后再打开是新的一回：回到第 1 步，仅在备份 29 条，要删的 8 条右边写着从备份删除（防：再打开还停在上一回做完的样子）" \
   "JSON.stringify($W.steps()) === JSON.stringify(['on', '', '']) && $W.kinds()[0] === '仅在备份29' && $W.tag('only 第 1 条收藏') === '从备份删除' \
   && $W.foot() === '尚未选择处理方式'"
@@ -302,7 +302,7 @@ ab eval "$W.act('从备份删除').click()" >/dev/null
 ab eval "$W.button('下一步').click()" >/dev/null
 expect "下一步" "!!$W.when('立即删除')"
 ab eval "$W.when('立即删除').click()" >/dev/null
-ab eval "$B.hold('upload'); $B.hold('erase'); $D.sent = []; $D.eraseWait = 1500; $W.button('开始整理').click()" >/dev/null
+ab eval "$B.hold('upload'); $B.hold('erase'); $D.sent = []; $W.button('开始整理').click()" >/dev/null
 expect "立即删除：先叫后台记下，再叫它马上删这两条（防：只记了 7 天后删）" \
   "$W.sent().map((s) => s.path).join() === '/v1/backup/tidy/decide,/v1/backup/tidy/erase' \
   && JSON.stringify($W.sent()[1].body.folders) === JSON.stringify(['收藏/only/1', '收藏/only/2'])"

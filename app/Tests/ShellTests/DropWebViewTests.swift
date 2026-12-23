@@ -68,11 +68,11 @@ struct DropWebViewTests {
     private static func heard(_ view: WKWebView) async throws -> [String] { try await view.evaluateJavaScript("window.heard") as? [String] ?? [] }
 
     private static func until(_ what: String, _ met: () async throws -> Bool) async throws {
-        for _ in 0..<300 {
+        for _ in Patience() {
             if (try? await met()) == true { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("等了 15 秒，\(what)没等到")
+        Issue.record("\(Patience.ranOut)：\(what)")
         throw CancellationError()
     }
 }

@@ -318,7 +318,8 @@ import Testing
         let again = try await TestAgent.start(library: first.library, speechSecrets: speech, transcribeChunk: 1)
         defer { again.stop() }
         var state = try await again.transcript()
-        for _ in 0..<100 where state?.state != .done {
+        for _ in Patience() {
+            guard state?.state != .done else { break }
             try await Task.sleep(for: .milliseconds(100))
             state = try await again.transcript()
         }

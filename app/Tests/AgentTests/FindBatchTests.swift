@@ -34,9 +34,10 @@ import Testing
         var seconds: [Double] = []
         func add(_ one: Double) { seconds.append(one) }
 
-        /// 等到等过 count 回（CI 里机器忙，最多等 10 秒）
+        /// 等到等过 count 回
         func reach(_ count: Int) async throws {
-            for _ in 0..<1000 where seconds.count < count { try await Task.sleep(for: .milliseconds(10)) }
+            for _ in Patience() { guard seconds.count < count else { break }; try await Task.sleep(for: .milliseconds(10)) }
+            try #require(seconds.count >= count, "\(Patience.ranOut)")
         }
     }
 
@@ -71,7 +72,8 @@ import Testing
         await finder.tune(items: 1)
         desk.fake.holding = true
         try await start(desk, [camping])
-        for _ in 0..<1000 where desk.fake.asked.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard desk.fake.asked.isEmpty else { break }; try await Task.sleep(for: .milliseconds(10)) }
+        try #require(!desk.fake.asked.isEmpty, "\(Patience.ranOut)")
         _ = try await desk.post(FindAPI.stop, #"{"categories":[\#(camping)]}"#)
         desk.fake.holding = false
         await settled(desk)

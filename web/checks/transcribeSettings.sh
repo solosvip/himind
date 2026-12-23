@@ -143,13 +143,14 @@ expect "回到「AI 功能」（检查自己的准备）" "!!$engine"
 ab eval "$engine.click()" >/dev/null
 ab eval "$A.menuItem('不使用').click()" >/dev/null
 expect "改回先不转（检查自己的准备）" "$G.engine === null && $engine.textContent.includes('不使用') && $localButton.textContent === '下载并使用'"
-ab eval "$localButton.click()" >/dev/null
+# 下载只走一步就停着：一直下的话，还没看它就下好了
+ab eval "$pace.hold('localModel'); $localButton.click(); $pace.step('localModel')" >/dev/null
 expect "点「下载并使用」：选上本机模型、叫后台下本地语音识别，提示条说下好就用它转，这一行写下到几成（防：选和下要分两处点，下好了还得再回来选）" \
   "$G.engine === 'local' && \
   $T.sent('request').filter((m) => m.path === '/v1/local/model' && JSON.parse(m.body).key === 'asr' && \
   JSON.parse(m.body).action === 'download').length === 1 && \
   $A.last() === '正在下载本地语音识别（3.1 GB），完成后自动使用' && $local.startsWith('已下载 ')"
-ab eval "$asr.progress = 92" >/dev/null
+ab eval "$asr.progress = 92; $pace.release('localModel')" >/dev/null
 expect "下完了：不用刷新，用什么转那一行变成能转了，本机模型写已下好（防：下好了还说没下好）" \
   "$engineDesc === '在详情的「视频文字」中点「转写」' && $local === '已开启，音频不会上传' && $asr.state === 'ready'"
 ab eval "Object.assign($asr, { state: 'none', progress: 0, on: false, running: false, bytes: 0 })" >/dev/null
@@ -167,19 +168,21 @@ YT=window.__fakeShell.video.youtubeTools
 expect "最后一行是「YouTube 工具」：没下过写多大、用在哪，按钮「下载」（防：不知道转 YouTube 要它、多大）" \
   "$tools === '未下载 · 约 80 MB · 用于转写无字幕的 YouTube 视频' && $toolsButton?.textContent === '下载' \
    && [...$group.querySelectorAll('.set-row')].at(-1)?.dataset.row === 'YouTube 工具'"
-ab eval "Object.assign($YT, { wait: 150, held: true }); $toolsButton.click()" >/dev/null
+# 停在下到 70% 那一截：开头一步、35% 一步先放过去
+stop_at_70="$pace.hold('youtubeTools'); $pace.step('youtubeTools'); $pace.step('youtubeTools')"
+ab eval "$stop_at_70; $toolsButton.click()" >/dev/null
 expect "点「下载」：叫后台下，这一行写下到几成，按钮按不了（防：点了没反应，又连点几回）" \
   "JSON.stringify($YT.asked) === '[\"download\"]' && $tools === '正在下载 70%' && $toolsButton.disabled"
-ab eval "$YT.held = false" >/dev/null
+ab eval "$pace.release('youtubeTools')" >/dev/null
 expect "下好了：写两样的版本、刚刚看过新版，提示条说已下载，按钮换成「检查更新」" \
   "$tools === 'yt-dlp 2026.12.12 · Deno 2.9.9 · 刚刚已检查更新' && $A.last() === 'YouTube 工具已下载' \
    && $toolsButton.textContent === '检查更新' && !$toolsButton.disabled"
 ab eval "$toolsButton.click()" >/dev/null
 expect "点「检查更新」、没有新版：提示条说已是最新，版本不变（防：没新版也不说一声，像没点上）" \
   "$A.last() === 'YouTube 工具已是最新版本' && $tools.startsWith('yt-dlp 2026.12.12 · Deno 2.9.9 · ')"
-ab eval "Object.assign($YT, { newer: { ytdlp: '2026.12.20', deno: '2.9.9' }, held: true }); $toolsButton.click()" >/dev/null
+ab eval "$stop_at_70; $YT.newer = { ytdlp: '2026.12.20', deno: '2.9.9' }; $toolsButton.click()" >/dev/null
 expect "有新版：换的时候写更新到几成、按不了" "$tools === '正在更新 70%' && $toolsButton.disabled"
-ab eval "$YT.held = false" >/dev/null
+ab eval "$pace.release('youtubeTools')" >/dev/null
 expect "换好了：写新的版本，提示条说已更新到最新版本" "$tools.startsWith('yt-dlp 2026.12.20 · Deno 2.9.9 · ') && $A.last() === 'YouTube 工具已更新到最新版本'"
 ab eval "$YT.failure = '无法连接 GitHub'; $toolsButton.click()" >/dev/null
 expect "检查更新没成：提示条说原因，这一行写更新失败、悬停说明是原因，旧的照样写着（防：没成就说下载失败、以为转不了）" \

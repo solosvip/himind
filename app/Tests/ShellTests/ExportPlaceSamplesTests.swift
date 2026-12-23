@@ -32,7 +32,7 @@ extension WindowMessageSamplesTests {
         var replies: [[String: Any]] = []
         let bridge = Bridge(client: AgentClient(port: 1, configuration: .ephemeral), saver: ImageSaver(folder: home)) { replies.append($0) }
         bridge.receive(.place(id: 1, how: .init(purpose: .files, ask: false, folder: "/Volumes/拔掉的盘/导出")))
-        for _ in 0..<200 where replies.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard replies.isEmpty else { break }; try await Task.sleep(for: .milliseconds(10)) }
         var body = try #require(replies.first?["body"] as? [String: Any])
         #expect(body["path"] as? String == Bridge.folderPath(home))
         body["path"] = "/Users/me/Downloads"

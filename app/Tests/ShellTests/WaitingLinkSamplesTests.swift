@@ -31,7 +31,7 @@ extension WindowMessageSamplesTests {
         var replies: [[String: Any]] = []
         let bridge = Bridge(client: AgentClient(port: 1, configuration: .ephemeral), chrome: { _ in ChromeOpener.missing }) { replies.append($0) }
         bridge.receive(.chrome(id: 135, url: link))
-        for _ in 0..<200 where replies.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard replies.isEmpty else { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(try json(try #require(replies.first)) == json(sample("shellToWeb", "chromeMissing")))
     }
 }

@@ -107,7 +107,7 @@ JS
 expect "上一级刚开始放大就点开下一级：都停稳以后，这一级照样不低过上一级的底边（防：照动画里那一刻量，低一两个像素停在那儿）" \
   "window.__vdEarly === 'done' && $V.levels().length === 2 && (() => { const [above, mine] = $V.levels().map((one) => one.getBoundingClientRect().bottom);
     return mine <= above + 0.5 || JSON.stringify({ 这一级底边: mine, 上一级底边: above }); })() || window.__vdEarly"
-ab eval "window.__fakeShell.video.held = true; $V.pick('1080p', 1); true" >/dev/null
+ab eval "$pace.hold('videoDownload'); $V.pick('1080p', 1); true" >/dev/null
 expect "挑 1080p：叫后台下这一档，提示条说下好了换掉原来那份（防：以为会多存一份）" "JSON.stringify(window.__fakeShell.video.asked.at(-1)) === JSON.stringify({ id: $V.id, file: '2.mp4', lines: 1080 }) && $V.toasts().includes('正在下载 1080p，完成后将替换原有版本')"
 expect "在下：时长那里写「正在下载 1080p」，照旧能放原网站那档（防：点了没反应，以为没点上）" "$V.note(0) === '正在下载 1080p' && $V.player(0)?.src === $V.webm"
 at=$(ab eval "$V.player(0).muted = true; $V.player(0).loop = true; $V.xy($V.startButton(0))" | tail -1 | tr -d '"'); ab mouse move ${=at} >/dev/null; ab mouse down >/dev/null; ab mouse up >/dev/null
@@ -117,7 +117,7 @@ ab press Space >/dev/null
 expect "空格：停下，详情还开着（防：空格把详情关了）" "$V.player(0)?.paused === true"
 ab press Space >/dev/null
 expect "视频放起来了（检查自己的准备）" "!$V.player(0).paused"
-ab eval "window.__fakeShell.video.held = false; true" >/dev/null
+ab eval "$pace.release('videoDownload')" >/dev/null
 expect "正放着时下好了：不马上换地址，接着放原网站那份（防：一下好就从头放）" "$V.cells()[0].dataset.video === 'done' && $V.player(0)?.src === $V.webm && !$V.player(0).paused"
 ab eval "$V.player(0).pause(); true" >/dev/null
 expect "停下来再换：换成本机那份，「在下」那句没了（防：下好了还在放原网站的）" "$V.cells()[0].dataset.video === 'done' && $V.player(0)?.src === 'himind://files/item/' + $V.id + '/2.mp4?v=1080p' && $V.note(0) === ''"
@@ -151,7 +151,10 @@ ab eval "$P.openRow($V.two); true" >/dev/null
 expect "两个视频都画出来了（检查自己的准备）" "!!$V.startButton(0) && !!$V.startButton(1) && $V.player(1).readyState >= 1"
 play_one() { local at=$(ab eval "$V.player($1).muted = true; $V.player($1).loop = true; $V.xy($V.startButton($1))" | tail -1 | tr -d '"'); ab mouse move ${=at} >/dev/null; ab mouse down >/dev/null; ab mouse up >/dev/null }
 play_one 0
-expect "第一个放起来了，控制栏也出来了（检查自己的准备：play() 一叫就算在放，控制栏要等下一拍，CI 里慢）" "!$V.player(0).paused && !!$V.cells()[0].querySelector('.player-more')"
+# 鼠标停到控制栏上，它就不收（防：机器慢，两秒没动静它正往下收，菜单照半路的位置摆）
+at=$(ab eval "$V.xy($V.cells()[0].querySelector('.player-bar'))" | tail -1 | tr -d '"'); ab mouse move ${=at} >/dev/null
+expect "第一个放起来了，控制栏也出来了（检查自己的准备：play() 一叫就算在放，控制栏要等下一拍，CI 里慢）" "!$V.player(0).paused && !!$V.cells()[0].querySelector('.player-more') && \
+  $V.cells()[0].querySelector('.player-controls').getAnimations().length === 0"
 ab eval "$V.cells()[0].querySelector('.player-more').click(); true" >/dev/null
 expect "「⋯」点开了（检查自己的准备）" "$V.menu().length > 1"
 check "菜单让开整条控制栏：底边离控制栏 6、右边和控制栏对齐（防：盖住进度条）" "(() => { const m = $V.levels()[0].getBoundingClientRect(), b = $V.cells()[0].querySelector('.player-bar').getBoundingClientRect(); return Math.abs(b.top - m.bottom - 6) < 1 && Math.abs(b.right - m.right) <= 0.1; })()"

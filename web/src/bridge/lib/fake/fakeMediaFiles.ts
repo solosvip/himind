@@ -2,26 +2,22 @@
 // 整条、几条的：一条里有几张图、几个视频照列表那几张数，缩略图是本机的算存好了，原网站的算没下，拿不到的算原网站没有了。
 // 一个文件的（带 file，看大图、图上和视频上的右键）：起先照这一条详情里那个文件写的样子，动过的记下来，回详情时也照它改（dress），
 // 看大图、右键菜单和详情对得上。详情里不写的（公众号原版里的视频，第 23 张）：放的时候说了叫什么（假的公众号视频 file）的，当没下的视频认。
-// 下载：没下的、没下成的排上（waiting），隔 step 毫秒算下完；fail 写了几个，最后那几个算没下成。删除：存好的、排着的改回没下，记撤销。
-// held 是 true 时排上的停在「正在下载」不往下走，改回 false 再过 step 毫秒下完：检查看「正在下载」那一下时先停住、看完放开，
-// 不靠赶在 step 毫秒里看到（CI 挤的时候检查看晚了，待定第 116、127 张）。
+// 下载：没下的、没下成的排上（waiting），过一会儿算下完；fail 写了几个，最后那几个算没下成。删除：存好的、排着的改回没下，记撤销。
+// 检查看「正在下载」那一下时先停住、看完放开（pace.ts 的 mediaFiles）。
 // 检查经 window.__fakeShell.mediaFiles 摆布、看问了哪几条（asked）。
 // 有导出时才现下的 YouTube 视频时带上 converter（这台 Mac 找不找得到 ffmpeg，YouTube这条线第 10 张），照 controls.converter 说，起先 true。
 import { MEDIA_DOWNLOAD_PATH, MEDIA_REMOVE_PATH, MEDIA_STATE_PATH, type FileCounts, type MediaFiles } from '../mediaFilesProtocol';
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
+import { later } from './pace';
 import type { FakeState } from './fakeUndo';
 
 /** 一个文件怎样：和详情里写的一样 */
 type OneState = 'done' | 'pending' | 'failed' | 'remote' | 'gone';
 
 export interface FakeMediaFilesControls {
-  /** 下载排上以后多久下完（毫秒） */
-  step: number;
   /** 下完时几个算没下成 */
   fail: number;
-  /** 停在「正在下载」不往下走，改回 false 再过 step 毫秒下完 */
-  held: boolean;
   /** 收到的：哪条路、哪几条、哪个文件 */
   asked: { path: string; ids: number[]; file?: string }[];
   /** 现在每条怎样（检查直接看、也能直接摆） */
@@ -83,13 +79,8 @@ function eachFile(node: unknown, visit: (one: Listed) => void) {
 }
 
 export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
-  const controls: FakeMediaFilesControls = { step: 600, fail: 0, held: false, asked: [], states: new Map(), files: new Map(), converter: true };
+  const controls: FakeMediaFilesControls = { fail: 0, asked: [], states: new Map(), files: new Map(), converter: true };
 
-  /** 过 step 毫秒办 done；停住（held）的等放开 */
-  function later(done: () => void) {
-    const tick = () => (controls.held ? setTimeout(tick, 50) : done());
-    setTimeout(tick, controls.step);
-  }
   const stateOf = (id: number) => {
     let state = controls.states.get(id);
     if (!state) controls.states.set(id, (state = initial(wiring.items().find((item) => item.id === id))));
@@ -117,7 +108,7 @@ export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
         counts.waiting += counts.remote + counts.failed;
         counts.remote = counts.failed = 0;
       }
-    later(() => finish(ids));
+    later('mediaFiles', () => finish(ids));
   }
 
   function remove(ids: number[]): FakeReply {
@@ -162,7 +153,7 @@ export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
     };
     if (path === MEDIA_DOWNLOAD_PATH && (now === 'remote' || now === 'failed')) {
       put('pending');
-      later(() => put(controls.fail > 0 ? 'failed' : 'done'));
+      later('mediaFiles', () => put(controls.fail > 0 ? 'failed' : 'done'));
     }
     if (path === MEDIA_REMOVE_PATH) {
       if (now !== 'done' && now !== 'pending') return { status: 200, body: { files: 0, bytes: 0 } };

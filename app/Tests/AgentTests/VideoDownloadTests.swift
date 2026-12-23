@@ -417,7 +417,7 @@ import Testing
     }
 
     func until(_ condition: () throws -> Bool) async throws {
-        for _ in 0..<200 where try !condition() { try await Task.sleep(for: .milliseconds(25)) }
+        for _ in Patience() { guard try !condition() else { break }; try await Task.sleep(for: .milliseconds(25)) }
         #expect(try condition())
     }
 }

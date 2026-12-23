@@ -12,6 +12,7 @@ import {
   type TranscribeEngine,
   type TranscribeWhen,
 } from '../transcribeProtocol';
+import { pause } from './pace';
 
 type Reply = { status: number; body: unknown };
 
@@ -26,8 +27,6 @@ export interface FakeTranscribeControls {
   tidy: boolean;
   /** 外文的转完翻成中文（待定第 29 张）：假外框只记着，转完不自己翻（自己翻在后台的检查里查），检查照它编文字稿 */
   translate: boolean;
-  /** 试一下要等多久（毫秒） */
-  testWait: number;
   /** 试过哪几回（按先后） */
   tested: { url: string; model: string; key?: string }[];
 }
@@ -49,7 +48,7 @@ const isWeb = (url: string) => /^https?:\/\/[^/\s]+/i.test(url.trim());
 const no = (status: number, error: string): Reply => ({ status, body: { error } });
 
 export function fakeTranscribe(asr: () => FakeAsr) {
-  const controls: FakeTranscribeControls = { engine: null, url: '', model: '', key: null, when: 'manual', tidy: false, translate: false, testWait: 400, tested: [] };
+  const controls: FakeTranscribeControls = { engine: null, url: '', model: '', key: null, when: 'manual', tidy: false, translate: false, tested: [] };
 
   const wire = (): Reply => {
     const missing = transcribeMissing(controls, asr());
@@ -96,7 +95,7 @@ export function fakeTranscribe(asr: () => FakeAsr) {
     const trial = { url: String(fields.url ?? ''), model: String(fields.model ?? ''), ...(fields.key !== undefined && { key: fields.key }) };
     controls.tested.push(trial);
     const key = trial.key ?? controls.key;
-    const seconds = controls.testWait / 1000;
+    const seconds = 0.4;
     const failed = (field: 'url' | 'model' | 'key', message: string) => ({ ok: false, seconds, message, field });
     const result = !isWeb(trial.url)
       ? failed('url', '接口地址应以 http:// 或 https:// 开头，例如 https://api.openai.com/v1')
@@ -105,7 +104,7 @@ export function fakeTranscribe(asr: () => FakeAsr) {
         : trial.model === 'nope' || !trial.model.trim()
           ? failed('model', `接口地址或模型名有误（404）。接口返回：The model \`${trial.model}\` does not exist`)
           : { ok: true, seconds, message: '' };
-    return new Promise((resolve) => setTimeout(() => resolve({ status: 200, body: result }), controls.testWait));
+    return pause('transcribeTest').then(() => ({ status: 200, body: result }));
   }
 
   return {

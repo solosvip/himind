@@ -15,7 +15,7 @@ ab eval "(() => { const f = window.__fakeShell;
         link: 'https://x.com/file_fan/status/1/video/1',
         video: { file: '3.mp4', state: 'done', lines: 720, src: $V.webm, qualities: $V.qualities } } ] },
     thread: [], comments: [] });
-  f.mediaFiles.step = 400; f.mediaFiles.fail = 0; window.__vfId = id; return true; })()" >/dev/null
+  f.mediaFiles.fail = 0; window.__vfId = id; return true; })()" >/dev/null
 expect "新存的那条在列表里（检查自己的准备）" "!!$P.rowOf(window.__vfId)"
 ab eval "$P.openRow(window.__vfId); true" >/dev/null
 expect "打开它：两张图、一个视频都画出来了（检查自己的准备）" "$P.zooms().length === 2 && !!$D.video()"
@@ -30,11 +30,11 @@ expect "菜单关了（检查自己的准备）" "$D.menus().length === 0"
 check "在没下的那张上点右键（检查自己的准备）" "$D.right($P.zooms()[1])"
 expect "没下的：看大图、下载图片、导出图片（防：没下进资料库的图没法单独下）" \
   "JSON.stringify($D.top().slice(0, 4)) === JSON.stringify(['查看大图', '下载图片', '导出图片', '—'])"
-# 「正在下载」那一下：假外框先停住（held）、看到了再放开，不靠赶上那一下（CI 挤时检查看晚了，待定第 127 张）
-ab eval "window.__fakeShell.mediaFiles.held = true; $D.pick('下载图片'); true" >/dev/null
+# 「正在下载」那一下：先停住、看到了再放开，不靠赶上那一下（CI 挤时检查看晚了，待定第 127 张）
+ab eval "$pace.hold('mediaFiles'); $D.pick('下载图片'); true" >/dev/null
 expect "点「下载图片」：叫后台下这一条里的这个文件，右下角「正在下载」（防：整条都下了，或者点了没动静）" \
   "$(asked download) === JSON.stringify({ path: '/v1/media/download', ids: [window.__vfId], file: '2.jpg' }) && $P.toasts().includes('正在下载')"
-ab eval "window.__fakeShell.mediaFiles.held = false; true" >/dev/null
+ab eval "$pace.release('mediaFiles')" >/dev/null
 expect "下完：「已下载到资料库」（防：一直挂着「正在下载」）" "$P.last() === '已下载到资料库' && !$P.toasts().includes('正在下载')"
 check "再在那张上点右键（检查自己的准备）" "$D.right($P.zooms()[1])"
 expect "那张也成了下好的：删除已下载的图片（防：详情没跟着变，还让再下一遍）" "$D.top().includes('删除已下载的图片') && !$D.top().includes('下载图片')"
@@ -81,10 +81,10 @@ ab eval "window.__vfSeen = [];
 expect "删了以后在看大图里点导出：改从原网站取，先说「正在从原网站获取原图」，导得出来（防：还去资料库找刚删掉的那份，说找不到）" \
   "window.__vfSeen.includes('正在从原网站获取原图') && $P.last() === '已导出到「下载」：@file_fan 2026-10-22 1.png'"
 ab eval "window.__vfToastWatch.disconnect(); true" >/dev/null
-ab eval "window.__fakeShell.mediaFiles.held = true; $(btn download).click(); true" >/dev/null
+ab eval "$pace.hold('mediaFiles'); $(btn download).click(); true" >/dev/null
 expect "点下载：那颗灰着、写「正在下载」（防：下着又能点，排一遍又一遍）" \
   "$(btn download).dataset.state === 'pending' && $(btn download).disabled && $(btn download).getAttribute('aria-label') === '正在下载'"
-ab eval "window.__fakeShell.mediaFiles.held = false; true" >/dev/null
+ab eval "$pace.release('mediaFiles')" >/dev/null
 expect "下好：成勾，说「已下载到资料库」" "$(btn download).dataset.state === 'done' && $P.last() === '已下载到资料库'"
 ab eval "$(btn download).click(); setTimeout(() => window.__qv.pick('删除已下载的图片'), 100); true" >/dev/null
 expect "再删一次（检查自己的准备）" "$(btn download).dataset.state === 'remote'"

@@ -49,7 +49,7 @@ import Testing
         let watch = AgentWatch(client: client, prepare: { try await lifecycle.ensureReady() }) { signals.append($0) }
         watch.start()
         defer { watch.stop(); agent.setDown(true) }
-        for _ in 0..<100 where signals.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard signals.isEmpty else { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(signals == [.online(true)])
         #expect(try await client.buildState() == .build("new"))
     }

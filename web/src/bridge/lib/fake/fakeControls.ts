@@ -19,6 +19,7 @@ import type { FakeTelegramControls } from './fakeTelegram';
 import type { FakeTranslateControls } from './fakeTranslate';
 import type { FakeVideoControls } from './fakeVideo';
 import type { FakeWechatVideoControls } from './fakeWechatVideo';
+import type { FakePace } from './pace';
 
 export interface FakeShellControls {
   /** 编造数据读好了（读不到时 problem 写着为什么） */
@@ -41,6 +42,8 @@ export interface FakeShellControls {
   chromeMissing: boolean;
   /** 外框的回话晚多少毫秒到（检查页面刚进来、数据还没回来的样子） */
   wait: number;
+  /** 会自己往下走的活（转文字、下载、翻译、导出、备份……）：停在这一步、放一步、放开，要看中间那一步的检查都用它（pace.ts 写着有哪些活） */
+  pace: FakePace;
   /** approval：后台没开是因为要用户在系统设置的「登录项」里允许（待定 07） */
   approval: boolean;
   /** how：没连上的是哪一种——要用户允许（待定 07），或者后台卡住了、正在叫它重来（待定 33） */
@@ -72,22 +75,22 @@ export interface FakeShellControls {
   picture(seed: number, width: number, height: number): string;
   /** 设置页那几条 */
   settings: FakeSettingsControls;
-  /** 设置「模型」：名单、密钥（只在假后台里）、测试要等多久、问过什么（第 22 张工单） */
+  /** 设置「模型」：名单、密钥（只在假后台里）、问过什么（第 22 张工单） */
   ai: FakeAIControls;
-  /** 翻译要等多久、模型那边没成时说什么、问过模型几回（第 23 张工单；只有 setDetail 编的、写了 translatable 的能翻） */
+  /** 翻译：模型那边没成时说什么、问过模型几回（第 23 张工单；只有 setDetail 编的、写了 translatable 的能翻） */
   translate: FakeTranslateControls;
-  /** 视频另下一档要多久、下不成时说什么、叫过下哪几档（媒体下载第 03 张；只有 setDetail 编的、写了 video 的能下） */
+  /** 视频另下一档：下不成时说什么、叫过下哪几档（媒体下载第 03 张；只有 setDetail 编的、写了 video 的能下） */
   video: FakeVideoControls;
-  /** 公众号原版里的视频（公众号这条线第 20 张）：取不取得到、多久回、播放器读哪个地址、问过哪几段 */
+  /** 公众号原版里的视频（公众号这条线第 20 张）：取不取得到、播放器读哪个地址、问过哪几段 */
   wechatVideo: FakeWechatVideoControls;
-  /** 单独下载、删除（下载与导出第 03 张）：多久下完、几个没下成、问过哪几条 */
+  /** 单独下载、删除（下载与导出第 03 张）：几个没下成、问过哪几条 */
   mediaFiles: FakeMediaFilesControls;
   /** 设置「收集」：收件箱看完第一眼是什么样、有没有快捷指令的链接（第 25 张工单） */
   phone: FakePhoneControls;
   /** 自动放分类没问通的那几条（快速决策和技能第 12 张） */
   filing: FakeFilingControls;
   telegram: FakeTelegramControls;
-  /** 设置「备份」：设过密码没有、目的地、选文件夹回哪个、传多久（第 27 张工单） */
+  /** 设置「备份」：设过密码没有、目的地、选文件夹回哪个（第 27 张工单） */
   backup: FakeBackupControls;
   /** 本地模型、本地处理一上来是什么样（第 34 张工单） */
   local: FakeLocalControls;
@@ -97,8 +100,6 @@ export interface FakeShellControls {
   statsAI: FakeStatsAI;
   /** 统计页「后台与备份」的后台那一行（统计页第 05 张） */
   statsService: FakeStatsService;
-  /** 知识库判断、编译要等多久（毫秒） */
-  kbWait: { judge: number; compile: number; read: number };
   /** 这一条的详情换成自己编的（照后台回的样子写，app/Tests/Samples/WindowMessages.json 的 detail）；说这一条变了 */
   setDetail(id: number, wire: unknown): void;
   /** 这一条的这几张图、几个视频只在备份里（备份整理第 10 张，fakeDetailBackup.ts）：详情带上，整理备份里记一行；说这一条变了 */

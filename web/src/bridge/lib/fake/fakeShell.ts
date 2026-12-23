@@ -7,6 +7,7 @@
 // 加 ?agent=late：窗口比后台早起来一步，一打开就问的那一串都没连上，过一会儿才说后台在（装好新版后头一回打开就是这样）；
 // 加 ?images=later：头像、缩略图都还没下好（地址是 null），finishImages() 时一起下好、说这几条变了（看占位和第一次出现时淡入）；
 // 加 ?paused：回话一开始就压着，resume() 时才回（看列表第一次到的那一下：自动打开第一条直接摆好）；
+// 加 ?rush：假后台里会自己往下走的活一步不等，检查里开的页都带着；要看中间那一步的用 __fakeShell.pace 停住（pace.ts）；
 // 加 ?authors=many：再读新原型编的一千多位作者、五千多条推文（数据-生成.js，看作者目录、侧栏作者多的时候）。
 // 加 ?sources=all：X 以外的来源也收着（第 31 张起：公众号、Reddit、网页的文章和阅读页，prototypeArticles.ts；第 32 张：小红书、Instagram 的图文和详情，prototypeNotes.ts；
 // 第 33 张：抖音、哔哩哔哩、YouTube、本机视频和 PDF、MD 文件，prototypeMedia.ts，拖进窗口的文件也收，fakeMedia.ts）；这些来源正式版里藏着，
@@ -59,6 +60,7 @@ import { fakeKb } from './fakeKb';
 import { fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
 import { fakeLocal } from './fakeLocal';
 import { fakeTasks } from './fakeTasks';
+import { paceControls } from './pace';
 import { prototypeLater } from './prototypeItems';
 import type { FakeShellControls } from './fakeControls';
 
@@ -171,6 +173,7 @@ export function fakeTransport(): Transport {
     online: true,
     chromeMissing: false,
     wait: 0,
+    pace: paceControls,
     approval: false,
     setOnline(online, how) {
       controls.online = online;
@@ -222,7 +225,6 @@ export function fakeTransport(): Transport {
     articles: new Map(),
     statsAI: fakeStatsAI(),
     statsService: fakeStatsService(),
-    kbWait: kb.wait,
     add({ authorHandle, lead, wire }) {
       const id = Math.max(0, ...controls.items.map((item) => item.id)) + 1;
       const now = new Date().toISOString();

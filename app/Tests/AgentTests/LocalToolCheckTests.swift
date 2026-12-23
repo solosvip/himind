@@ -148,21 +148,19 @@ import Testing
     @Test("跑命令：两路输出分开拿；到点没跑完停掉、算没回话；起不来的也是没回话") func runs() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let both = await ProgramRun.run(URL(filePath: "/bin/sh"), ["-c", "echo 说; echo 错 >&2; exit 3"], environment: [:], in: folder, timeout: .seconds(20))
+        let both = await ProgramRun.run(URL(filePath: "/bin/sh"), ["-c", "echo 说; echo 错 >&2; exit 3"], environment: [:], in: folder, timeout: Patience.limit)
         #expect(both == .init(status: 3, out: "说\n", err: "错\n"))
         let start = ContinuousClock.now
-        let slow = await ProgramRun.run(URL(filePath: "/bin/sleep"), ["30"], environment: [:], in: folder, timeout: .milliseconds(300))
-        #expect(slow.status == nil && ContinuousClock.now - start < .seconds(10))
+        let slow = await ProgramRun.run(URL(filePath: "/bin/sleep"), ["\(Patience.stuck)"], environment: [:], in: folder, timeout: .milliseconds(300))
+        #expect(slow.status == nil && ContinuousClock.now - start < Patience.limit)
         let missing = await ProgramRun.run(URL(filePath: "/没有/这个程序"), [], environment: [:], in: folder, timeout: .seconds(5))
         #expect(missing.status == nil)
         // 到点停掉时它起的子进程一起停：子进程不理会「停」（交互式 zsh、卡住的命令），不能留在后台；秒数是这一回独有的，好认
         let marker = "sleep 3\(Int.random(in: 10000...99999)).5"
         let parent = await ProgramRun.run(URL(filePath: "/bin/sh"), ["-c", "(trap '' TERM; exec /bin/\(marker)) & wait"], environment: [:], in: folder,
                                           timeout: .milliseconds(300))
-        let left = await ProgramRun.run(URL(filePath: "/usr/bin/pgrep"), ["-f", marker], environment: [:], in: folder, timeout: .seconds(5))
-        #expect(parent.status == nil && left.out.isEmpty, "防：子进程留在后台接着跑")
-        // 没拦住时收拾：它不理会「停」，要强行停
-        _ = await ProgramRun.run(URL(filePath: "/usr/bin/pkill"), ["-9", "-f", marker], environment: [:], in: folder, timeout: .seconds(5))
+        let left = await ProgramRunTests.left(marker)
+        #expect(parent.status == nil && left.isEmpty, "防：子进程留在后台接着跑：\(left)")
     }
 
     @Test("逐行听（问本机 AI 时用）：一行分几次到也拼成整行，一次到几行都分开，空行照样交，最后没换行的那一截也交过去，听过的不攒进 out")

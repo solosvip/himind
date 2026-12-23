@@ -6,7 +6,7 @@
   不告诉语言（language 是 null）：照写的回它的语言；告诉了：回告诉的那个（字照写的，不真改）
 每回转往模型文件夹的 calls.txt 记一行 JSON：交来的正文，加上声音有几秒（照文件大小算：16000 Hz 单声道 float32）、文件在不在。
 起来时把端口写进 --port-file；后台没了（--parent）、闲过 --idle 秒自己退出；每起一回往 starts.txt 记一行进程号。
-模型文件夹里有「转不成.txt」时每回转都回 500（检查看语音识别服务出错时后台怎么办）；有「慢.txt」时每回转记完先等它写的秒数再回（检查转到一半关掉）；
+模型文件夹里有「转不成.txt」时每回转都回 500（检查看语音识别服务出错时后台怎么办）；
 有「卡住-N.txt」时转第 N 段（piece，从 0 数）记完先等到这个文件被删掉再回（检查要那一段正好在转的时候做别的事，不靠掐秒数）。
 """
 import argparse
@@ -42,11 +42,6 @@ def transcribe(body):
     seconds = os.path.getsize(path) / 4 / 16000 if os.path.exists(path) else 0
     with open(os.path.join(args.model, "calls.txt"), "a", encoding="utf-8") as f:
         f.write(json.dumps({**body, "seconds": round(seconds, 2), "exists": os.path.exists(path)}, ensure_ascii=False) + "\n")
-    try:
-        with open(os.path.join(args.model, "慢.txt")) as f:
-            time.sleep(float(f.read().strip() or 0))
-    except OSError:
-        pass
     while os.path.exists(os.path.join(args.model, f"卡住-{int(body.get('piece', 0))}.txt")):
         time.sleep(0.05)
     language = body.get("language")

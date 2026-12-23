@@ -43,14 +43,14 @@ ab eval "window.__fakeShell.ai.uses = { translate: 'm00000001' }; window.__fakeS
 expect "打开一条外文评论多的推文：评论区顶上第一颗是「全部翻译」（防：评论只能一条条点）" \
   "$T.label() === '全部翻译' && $S.\$('.detail-pane .replies-acts button') === $T.all() && $T.state('k6') === 'idle'"
 
-# 先压着不回（held），看清翻的时候的样子再放开
-ab eval "window.__fakeShell.translate.held = true; $T.all().click(); true" >/dev/null
+# 先压着不回，看清翻的时候的样子再放开
+ab eval "$pace.hold('translate'); $T.all().click(); true" >/dev/null
 expect "点「全部翻译」：同时要两组，照评论区的先后、一组最多 5 条；中文的、第一条不交（防：一回交全部、等很久才换；中文的也交给模型）" \
   "JSON.stringify($T.parts()) === JSON.stringify(['comments:a,k1,k2,k3,k4', 'comments:k5,k6'])"
 check "按钮写「翻译中 0/7」、前面一颗呼吸的点，悬停说「停止翻译」；在翻的评论各自写「正在翻译」（防：看不出翻到哪了）" \
   "$T.label() === '翻译中 0/7' && !!$T.all().querySelector('.status-dot[data-state=running]') && $T.all().dataset.tip === '停止翻译' \
    && $T.comments().every((id) => $T.state(id) === 'running') && $T.state('c') === null"
-ab eval "window.__fakeShell.translate.held = false; true" >/dev/null
+ab eval "$pace.release('translate')" >/dev/null
 expect "放开以后：评论都换成译文，引用的那条跟着翻，按钮变「全部显示原文」（防：翻好了不换；引用的还是外文）" \
   "$T.comments().every((id) => $T.state(id) === 'translated') && $T.text('k6') === '译文：Plain reply number 6' \
    && $S.\$('.detail-pane [data-post-id=k1] .td-quote-text')?.textContent === '译文：A quoted line' && $T.label() === '全部显示原文'"
@@ -64,7 +64,7 @@ expect "再点「全部显示译文」：都回到中文" "$T.comments().every((
 
 # 换一条从头来（12 条外文）：翻着时再点停下，在翻的两组照样回来、第三组不再要；再点只翻剩下的；没翻成停下、按钮变「重试全部翻译」
 ab eval "const it = window.__fakeShell.items[1]; window.__fakeShell.setDetail(it.id, $T.conversation(it, true)); window.__fakeShell.translate.parts.length = 0;
-  window.__fakeShell.translate.held = true; $S.rows()[1].click(); true" >/dev/null
+  $pace.hold('translate'); $S.rows()[1].click(); true" >/dev/null
 expect "换一条：又是「全部翻译」（检查自己的准备）" "$T.label() === '全部翻译' && $T.state('k11') === 'idle'"
 ab eval "$T.all().click(); true" >/dev/null
 expect "点了以后先要两组、第三组等着（防：一下子全交出去，停不下来）" \
@@ -72,7 +72,7 @@ expect "点了以后先要两组、第三组等着（防：一下子全交出去
       $T.state('k10') === 'idle'"
 ab eval "$T.all().click(); true" >/dev/null
 expect "翻着时再点：停下，按钮回到「全部翻译」（防：停不下来）" "$T.label() === '全部翻译'"
-ab eval "window.__fakeShell.translate.held = false; true" >/dev/null
+ab eval "$pace.release('translate')" >/dev/null
 expect "在翻的两组照样回来换成中文，第三组没再要、还是外文（防：停了还接着翻）" \
   "$T.comments().slice(0, 10).every((id) => $T.state(id) === 'translated') && $T.state('k10') === 'idle' && $T.state('k11') === 'idle' \
    && $T.parts().length === 2 && $T.label() === '全部翻译'"

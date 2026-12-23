@@ -74,7 +74,7 @@ expect "先点开第二篇（检查自己的准备）" "$W.ready() && $W.opened(
 ab eval "$W.rows()[0].click(); true" >/dev/null
 expect "设好了再打开第一篇：两段视频各一颗，标第几个，照原版里的先后（防：几段视频分不出是哪段）" \
   "$W.ready() && $W.opened() === window.__wtFirst && JSON.stringify($W.labels()) === JSON.stringify(['视频 1 · 转写', '视频 2 · 转写'])"
-ab eval "Object.assign($plan, { wait: 300, held: false }); $W.caps()[0].click(); true" >/dev/null
+ab eval "$W.caps()[0].click(); true" >/dev/null
 expect "点「视频 1 · 转写」：叫后台转这一篇的 3.mp4，转好了胶囊写「视频 1」，第二段照旧（防：点了转的是别的视频；转完详情不跟着变）" \
   "JSON.stringify($plan.asked.at(-1)) === JSON.stringify({ id: window.__wtFirst, file: '3.mp4' }) \
    && JSON.stringify($W.labels()) === JSON.stringify(['视频 1', '视频 2 · 转写'])"

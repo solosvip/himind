@@ -106,10 +106,11 @@ import Testing
         await gate.working(.semantic, true)
         await gate.admit(.semantic)
         let waiter = Task { await gate.admit(.asr) }
-        for _ in 0..<200 where await gate.waiting(.asr) == nil { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in Patience() { guard await gate.waiting(.asr) == nil else { break }; try await Task.sleep(for: .milliseconds(5)) }
+        try #require(await gate.waiting(.asr) != nil, "\(Patience.ranOut)")
         await gate.working(.semantic, false)
         await waiter.value
-        for _ in 0..<200 where await heard.all.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in Patience() { guard await heard.all.count < 2 else { break }; try await Task.sleep(for: .milliseconds(5)) }
         #expect(await heard.all == ["语义搜索", nil])
     }
 
@@ -268,13 +269,12 @@ import Testing
         await asr.value
     }
 
-    /// 等的是另起的任务排上、走到那一步（纯排线程）。原来等 5 秒，后台检查几条一起跑、机器又挤时偶尔轮不上（待定第 81 张），
-    /// 放宽到 20 秒（和语义搜索那组检查一样）；真走不到那一步照样报
+    /// 等的是另起的任务排上、走到那一步（纯排线程）；机器挤时偶尔轮不上（待定第 81 张），真走不到那一步照样报
     private func until(_ done: @Sendable () async -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(20)
-        while !(await done()) {
-            guard ContinuousClock.now < deadline else { Issue.record("20 秒还没等到"); return }
+        for _ in Patience() {
+            if await done() { return }
             try await Task.sleep(for: .milliseconds(10))
         }
+        Issue.record("\(Patience.ranOut)")
     }
 }

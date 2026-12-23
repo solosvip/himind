@@ -14,6 +14,7 @@ import { SEMANTIC_MEDIA_PATH, SEMANTIC_PATH } from '../semanticProtocol';
 import type { FakeReply } from './fakePages';
 import { fakeSemanticSearch, type FakeCounts, type FakeHits } from './fakeSemantic';
 import { fakeSharing, sharingScene, type FakeSharingControls } from './fakeSharing';
+import { later } from './pace';
 
 /** 每个模型要下几样（和 settings 模块里列的一样多） */
 const PARTS: Record<ModelKey, number> = { semantic: 3, asr: 3 };
@@ -22,9 +23,7 @@ const BYTES: Record<ModelKey, number> = { semantic: 5_400_000_000, asr: 3_100_00
 /** 干活时约占多少内存（和后台 SemanticSetup.memory、SpeechSetup.memory 一样） */
 const MEMORY: Record<ModelKey, number> = { semantic: 6_000_000_000, asr: 4_500_000_000 };
 const STEP = 4;
-const TICK = 300;
 const QUEUE_STEP = 121;
-const QUEUE_TICK = 400;
 
 export interface FakeLocalControls {
   models: Record<ModelKey, Omit<LocalModel, 'key' | 'part' | 'memory'>>;
@@ -92,8 +91,9 @@ export function fakeLocal() {
     sharing: sharing.controls,
   };
   const semantic = fakeSemanticSearch(() => controls.models.semantic, () => controls.mediaCounts, () => controls.mediaHits, () => controls.searchPauses);
-  let downloading: ReturnType<typeof setInterval> | null = null;
-  let processing: ReturnType<typeof setInterval> | null = null;
+  let downloading = false;
+  /** 停掉排着的下一批 */
+  let stopQueue = () => {};
 
   const body = () => ({
     models: MODEL_KEYS.map((key) => {
@@ -115,7 +115,8 @@ export function fakeLocal() {
 
   function tickDownloads() {
     if (downloading) return;
-    downloading = setInterval(() => {
+    downloading = true;
+    later('localModel', function step() {
       let busy = false;
       for (const key of MODEL_KEYS) {
         const m = controls.models[key];
@@ -127,26 +128,20 @@ export function fakeLocal() {
         else if (m.progress >= 100) Object.assign(m, { state: 'ready', on: true, running: true, bytes: BYTES[key], updating: false });
         else busy = true;
       }
-      if (!busy && downloading) {
-        clearInterval(downloading);
-        downloading = null;
-      }
-    }, TICK);
+      if (busy) later('localModel', step);
+      else downloading = false;
+    });
   }
 
   function tickQueue() {
-    if (processing) clearInterval(processing);
-    processing = null;
+    stopQueue();
     if (!controls.queue.running) return;
-    processing = setInterval(() => {
+    stopQueue = later('localQueue', () => {
       const q = controls.queue;
       q.done = Math.min(q.total, q.done + QUEUE_STEP);
       if (q.done >= q.total) Object.assign(q, { running: false, awake: false });
-      if (!q.running && processing) {
-        clearInterval(processing);
-        processing = null;
-      }
-    }, QUEUE_TICK);
+      tickQueue();
+    });
   }
 
   function answer(method: string, path: string, raw: string | undefined, query?: URLSearchParams, items: readonly WireItem[] = []): FakeReply | Promise<FakeReply> | null {

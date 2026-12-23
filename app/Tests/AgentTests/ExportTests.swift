@@ -231,7 +231,7 @@ import Testing
         #expect(try await agent.send("PUT", SettingsAPI.settings, body: settings, origin: nil).status == 200)
         #expect(try await agent.send("POST", BackfillAPI.start, body: Data(#"{"images": ["x"], "videos": ["x"]}"#.utf8), origin: nil).status == 200)
         let requested = { fixture.images.requests(backfilling) + fixture.images.requests(exporting) }
-        for _ in 0..<300 where requested() == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard requested() == 0 else { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(requested() == 1, "补下载一次只下一个")
         let before = fixture.images.requests(exporting)
 

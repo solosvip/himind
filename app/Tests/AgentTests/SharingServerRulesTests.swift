@@ -95,11 +95,11 @@ import Testing
     }
 
     private static func until(_ condition: @Sendable () async -> Bool) async throws {
-        for _ in 0..<200 {
+        for _ in Patience() {
             if await condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("10 秒没等到")
+        Issue.record("\(Patience.ranOut)")
     }
 
     private actor Seen {

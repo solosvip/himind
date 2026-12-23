@@ -109,7 +109,7 @@ import Testing
 
     /// 等它自己查完（confirm 是真的时间）
     private func settle(_ said: Said) async throws {
-        for _ in 0..<200 where said.all.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in Patience() { guard said.all.isEmpty else { break }; try await Task.sleep(for: .milliseconds(5)) }
     }
 
     @Test("真收到信号、资料库也真卡着：说一回卡住，原因写给的那句（防：信号来了后台直接崩掉，什么都没记下）")
@@ -150,7 +150,7 @@ import Testing
         let clock = Clock()
         let (watch, said) = watch([library], clock: clock, confirm: 0.2)
         watch.report("窗口发现没有响应")
-        for _ in 0..<200 where library.asked == 0 { try await Task.sleep(for: .milliseconds(1)) }
+        for _ in Patience() { guard library.asked == 0 else { break }; try await Task.sleep(for: .milliseconds(1)) }
         clock.seconds = 5
         try await settle(said)
         #expect(said.all == [StallWatch.Stall(part: "窗口发现没有响应", seconds: 5)])

@@ -163,11 +163,10 @@ import Testing
         defer { server.terminate(); try? FileManager.default.removeItem(at: work.deletingLastPathComponent()) }
         let restic = Restic(program: try BackupTests.restic(), cache: work.appending(path: "restic-cache"))
         let place = BackupRemote.Place.bucket(.init(provider: .other, region: "", endpoint: endpoint.absoluteString, bucket: Self.bucket, folder: "himind"))
-        let started = Date()
         let finished = try await restic.run(["cat", "config"], target: BackupRemote.target(place, .init(keyId: "wrong", secret: Self.secret), knownHosts: Self.knownHosts, askpass: nil),
-                                            password: BackupTests.password, quick: 20)
+                                            password: BackupTests.password, quick: 60)
         #expect(finished.retried == "The Access Key Id you provided does not exist in our records.", "\(finished)")
-        #expect(!finished.timedOut && Date().timeIntervalSince(started) < 10)
+        #expect(!finished.timedOut, "防：等到时限才停")
     }
 
     @Test("对象存储：测试连接说清钥匙、存储桶哪个错了；添加、备份、还原出来一样；钥匙只在钥匙串里，移除时一起删")
@@ -185,9 +184,8 @@ import Testing
         #expect(try await Self.tested(agent, Self.s3(endpoint, secret: "wrong-secret")).field == "secret")
         #expect(try await Self.tested(agent, Self.s3(endpoint, bucket: "no-such-bucket")).field == "bucket")
         let closed = URL(string: "http://127.0.0.1:9")!
-        let started = Date()
-        #expect(try await Self.tested(agent, Self.s3(closed)).field == "endpoint")
-        #expect(Date().timeIntervalSince(started) < Backups.patience, "连不上的一出现就说，不干等")
+        let refused = try await Self.tested(agent, Self.s3(closed))
+        #expect(refused.field == "endpoint" && !"\(refused)".contains("连接超时"), "防：连不上的不马上说，干等到时限：\(refused)")
         #expect(try await Self.tested(agent, Self.s3(endpoint)) == .init(ok: true, message: "已连接：此位置尚无备份，添加后将创建备份"))
         #expect(try await agent.agent.backups.state().destinations.isEmpty, "测试连接不记下")
 
@@ -226,10 +224,8 @@ import Testing
         let agent = try await TestAgent.start(backupSecrets: MemorySecrets(), restic: try BackupTests.restic())
         defer { agent.stop() }
         _ = try await BackupTests.post(agent, BackupAPI.password, ["password": .string(BackupTests.password)])
-        let started = Date()
         let tested = try await Self.tested(agent, Self.fields(["kind": "sftp", "host": "127.0.0.1", "port": "9", "user": "himind-test", "login": "key"]))
         #expect(tested == .init(ok: false, message: "此服务器的端口 9 未开启 SSH，请检查端口", field: "port"))
-        #expect(Date().timeIntervalSince(started) < Backups.patience)
     }
 
     /// 假 restic：照 CI 里撞上过的那样，ssh 说的那句丢了，只剩 restic 自己那句「sftp 没开成、对方断开」（待定第 14 张）

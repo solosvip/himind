@@ -253,9 +253,9 @@ class Handler(BaseHTTPRequestHandler):
         if not offer.exists():
             self.reply(HTTPStatus.OK, {"status": "ok", "plugin": plugin})
             return
-        # 等检查放行（写 release）再回：检查先把页面开好，插件重新加载时页面上的按钮才是旧插件留下的。最多等 8 秒（插件那边 10 秒算超时）
+        # 等检查放行（写 release）再回：检查先把页面开好，插件重新加载时页面上的按钮才是旧插件留下的。最多等 50 秒（检查用的插件副本 60 秒算超时）
         release = self.store.path.parent / "release"
-        for _ in range(80):
+        for _ in range(500):
             if release.exists():
                 break
             time.sleep(0.1)

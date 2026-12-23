@@ -12,7 +12,7 @@ extension WindowMessageSamplesTests {
         var revealed: [URL] = [], replies: [[String: Any]] = []
         let bridge = Bridge(client: AgentClient(port: 1, configuration: .ephemeral), reveal: { revealed.append($0) }, plugin: { folder }) { replies.append($0) }
         bridge.receive(.reveal(id: 907, what: .plugin))
-        for _ in 0..<200 where replies.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard replies.isEmpty else { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(revealed == [folder])
         #expect(try json(try #require(replies.first)) == json(sample("shellToWeb", "pluginFolder")))
     }
@@ -22,7 +22,7 @@ extension WindowMessageSamplesTests {
         let bridge = Bridge(client: AgentClient(port: 1, configuration: .ephemeral), reveal: { revealed.append($0) },
                             plugin: { throw PluginHome.Missing(description: "这个 himind 里没带浏览器插件") }) { replies.append($0) }
         bridge.receive(.reveal(id: 3, what: .plugin))
-        for _ in 0..<200 where replies.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard replies.isEmpty else { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(revealed.isEmpty)
         let reply = try #require(replies.first)
         #expect(reply["status"] as? Int == 500)
@@ -37,7 +37,7 @@ extension WindowMessageSamplesTests {
         var opened: [URL] = [], replies: [[String: Any]] = []
         let bridge = Bridge(client: AgentClient(port: 1, configuration: .ephemeral), chrome: { opened.append($0); return nil }) { replies.append($0) }
         bridge.receive(.chrome(id: 908, url: page))
-        for _ in 0..<200 where replies.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard replies.isEmpty else { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(opened == [page])
         #expect(replies.first?["status"] as? Int == 200)
     }

@@ -23,9 +23,10 @@ import Testing
         await desk.agent.agent.categoryFinder.idle()
     }
 
-    /// 等假模型收到第几条（CI 里机器忙，最多等 10 秒）
+    /// 等假模型收到第几条
     private func waitAsked(_ desk: Desk, _ count: Int) async throws {
-        for _ in 0..<1000 where desk.fake.asked.count < count { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { guard desk.fake.asked.count < count else { break }; try await Task.sleep(for: .milliseconds(10)) }
+        try #require(desk.fake.asked.count >= count, "\(Patience.ranOut)")
     }
 
     /// 那一行找到的是哪几条

@@ -63,7 +63,7 @@ expect "「视频 ▸」下一级列这条有的几档，最高 720p 就从 720p
   "JSON.stringify($Y.third()) === JSON.stringify(['720p', '480p', '360p']) && $Y.values().every((one) => one === '')"
 
 # —— 工具没下好：先问一句，取消什么都不导
-ab eval "$Y.X().askTools = true; $Y.X().held = true; $Y.pick('720p', 2); true" >/dev/null
+ab eval "$Y.X().askTools = true; $pace.hold('export'); $Y.pick('720p', 2); true" >/dev/null
 expect "点「视频」：工具没下好先问「先下载 YouTube 工具？」，写多大、按钮「下载并导出」（防：不问就下 80 MB 的工具）" \
   "$Y.dialog()?.dataset.tone === 'choice' && $Y.dialog().querySelector('.confirm-title')?.textContent === '先下载 YouTube 工具？' \
    && /约 80 MB/.test($Y.dialog().textContent) && $Y.dialog().querySelector('[data-answer=yes]')?.textContent === '下载并导出' \
@@ -90,7 +90,7 @@ expect "下视频时跟着走，几成照整数写" "$Y.task() === '正在导出
 ab eval "$S.\$('.sb-task').click(); true" >/dev/null
 expect "点任务条：小标题写在下什么（防：只看到百分比，不知道在下工具还是视频）" \
   "$S.\$('.menu:not([data-leaving]) .menu-head')?.textContent === '正在导出 · 下载 YouTube 视频' && $Y.top().includes('取消导出')"
-ab eval "$Y.esc(); $Y.X().held = false; true" >/dev/null
+ab eval "$Y.esc(); $pace.release('export')" >/dev/null
 expect "导完：任务条没了，右下角说导到哪了" "$Y.task() === '' && $Y.toasts().at(-1) === '已导出到「下载」：收藏 ' + window.__eyId"
 
 # —— 4K 的：列 2160p、1440p，右边写「要转格式」；转格式时任务条写在转
@@ -101,14 +101,14 @@ ab eval "$Y.pick('视频', 1); true" >/dev/null
 expect "4K 的从 2160p 列起，2K、4K 右边写「要转格式」（防：不说一声，用户不知道这两档要多等好一阵）" \
   "JSON.stringify($Y.third()) === JSON.stringify(['2160p（4K）', '1440p（2K）', '1080p', '720p', '480p', '360p']) \
    && JSON.stringify($Y.values()) === JSON.stringify(['要转格式', '要转格式', '', '', '', ''])"
-ab eval "$Y.X().held = true; $Y.X().downloading = { what: 'convert', progress: 0.5 }; $Y.pick('2160p（4K）', 2); true" >/dev/null
+ab eval "$pace.hold('export'); $Y.X().downloading = { what: 'convert', progress: 0.5 }; $Y.pick('2160p（4K）', 2); true" >/dev/null
 expect "挑 2160p：叫后台导 2160p（防：挑了 4K 还照 1080p 导）" \
   "$Y.X().started.at(-1)?.lines === 2160 && $Y.X().started.at(-1)?.ids[0] === window.__eySharp"
 expect "转格式时任务条照样写几成" "$Y.task() === '正在导出 · 50%'"
 ab eval "$S.\$('.sb-task').click(); true" >/dev/null
 expect "点任务条：写在「转换视频格式」（防：下完了还在等，看起来像卡住）" \
   "$S.\$('.menu:not([data-leaving]) .menu-head')?.textContent === '正在导出 · 转换视频格式'"
-ab eval "$Y.esc(); $Y.X().downloading = null; $Y.X().held = false; true" >/dev/null
+ab eval "$Y.esc(); $Y.X().downloading = null; $pace.release('export')" >/dev/null
 expect "导完任务条没了（检查自己的准备）" "$Y.task() === ''"
 
 # —— 这台 Mac 不能转格式：不列 2K、4K

@@ -26,10 +26,10 @@ check "测试浏览器打开了开发者模式" \
   "chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })
     .then(() => chrome.developerPrivate.getProfileConfiguration()).then((c) => c.inDeveloperMode)"
 ab tab close >/dev/null
-ab tab t1 >/dev/null
+soon ab tab t1 >/dev/null
 touch "$data_dir/release"
-for _ in {1..50}; do [[ $(hellos) != 0\ * ]] && break; sleep 0.2; done
-[[ $(hellos) != 0\ * ]] || { print -r -- "✗ 插件没为 himind 带的新版重新加载、或者重新加载以后没报到：报到 $(hellos)（说 stuck 的次数、一共几次）"; exit 1; }
+said_stuck() { [[ $(hellos) != 0\ * ]]; }
+soon said_stuck || { print -r -- "✗ 插件没为 himind 带的新版重新加载、或者重新加载以后没报到：报到 $(hellos)（说 stuck 的次数、一共几次）"; exit 1; }
 sleep 3
 [[ $(hellos) == 1\ * ]] || { print -r -- "✗ 重新加载以后还旧，又试了：报到 $(hellos)（说 stuck 的次数、一共几次）"; exit 1; }
 print -r -- "✓ himind 带的插件比自己新：自己重新加载一回；读到的还旧，报到说 stuck，不再重新加载（防：插件一直跑旧的；从别的文件夹装的每两分钟重新加载一回）"

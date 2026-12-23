@@ -1,8 +1,9 @@
 // 假外框里手机收集那一条（第 1 段第 25 张工单，照后台 app/Sources/Agent/Phone/PhoneInbox.swift 的样子回）：开没开、收件箱怎样都记在内存里，刷新复原。
-// 打开以后先是 checking，过 settle 毫秒变成 state 摆的那样；关着时 state 是 off。
+// 打开以后先是 checking，看完第一眼变成 state 摆的那样；关着时 state 是 off。
 // 收件箱那一页的名单（公众号这条线第 09 张）是 waiting，移出去的记在 removed 里，撤销放回原来的位置。
 // 检查经 window.__fakeShell.phone 摆布：看完第一眼是什么样、收过几条、有没有快捷指令的链接（null 是还没发布，不出二维码）、开关时回什么错。
 import { PHONE_INBOX_PATH, REMOVE_WAITING_PATH, RESTORE_WAITING_PATH, WAITING_PATH } from '../phoneProtocol';
+import { later } from './pace';
 
 export interface FakePhoneControls {
   on: boolean;
@@ -14,8 +15,6 @@ export interface FakePhoneControls {
   /** ISO 8601；还没收过是 null */
   collectedAt: string | null;
   shortcut: string | null;
-  /** 打开以后多久看完第一眼（毫秒） */
-  settle: number;
   /** 开关时后台回这句错（null 是照常） */
   reject: string | null;
   /** 收件箱那一页的名单（后台回的样子）和移出去的那几条的地址；检查往里加、从里拿（存好了） */
@@ -36,13 +35,13 @@ export function fakePhone() {
     collected: 0,
     collectedAt: null,
     shortcut: 'https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef',
-    settle: 400,
     reject: null,
     waiting: [],
     removed: [],
   };
-  let turnedAt = 0;
-  const state = () => (!controls.on ? 'off' : Date.now() - turnedAt < controls.settle ? 'checking' : controls.state);
+  /** 刚打开，还在看第一眼 */
+  let looking = false;
+  const state = () => (!controls.on ? 'off' : looking ? 'checking' : controls.state);
   const inbox = () => ({
     on: controls.on,
     state: state(),
@@ -76,7 +75,10 @@ export function fakePhone() {
     }
     if (typeof on !== 'boolean') return { status: 400, body: { error: 'on 要写 true 或 false' } };
     if (controls.reject) return { status: 500, body: { error: controls.reject } };
-    if (on && !controls.on) turnedAt = Date.now();
+    if (on && !controls.on) {
+      looking = true;
+      later('phone', () => void (looking = false));
+    }
     controls.on = on;
     return { status: 200, body: inbox() };
   }

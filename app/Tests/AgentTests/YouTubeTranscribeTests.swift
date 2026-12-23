@@ -25,12 +25,12 @@ import Testing
 
     /// 等下载、换新版那一回做完（设置里点了以后马上回，进度再问）
     static func settled(_ agent: TestAgent) async throws -> YouTubeToolsAPI.Status {
-        for _ in 0..<600 {
+        for _ in Patience() {
             let now = try await status(agent)
             if now.state != .downloading { return now }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("YouTube 工具 30 秒还没下完")
+        Issue.record("\(Patience.ranOut) YouTube 工具下完")
         return try await status(agent)
     }
 

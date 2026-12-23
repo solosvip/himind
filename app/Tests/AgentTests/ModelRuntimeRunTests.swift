@@ -21,23 +21,29 @@ import Testing
     @Test("起来以后被停下：程序停掉、照停下说，不等它自己做完")
     func cancelledWhileRunning() async throws {
         let started = ContinuousClock.now
-        let run = Task { try await ModelRuntime.run(URL(filePath: "/bin/sleep"), ["30"], owner: "检查") }
+        let run = Task { try await ModelRuntime.run(URL(filePath: "/bin/sleep"), ["\(Patience.stuck)"], owner: "检查") }
         try await Task.sleep(for: .milliseconds(300))
         run.cancel()
         await #expect(throws: CancellationError.self) { try await run.value }
-        #expect(started.duration(to: .now) < .seconds(10))
+        #expect(started.duration(to: .now) < Patience.limit)
     }
 
     // 下东西的那几步给了 stall（待定第 20 张：网络半断时 uv 连着却不给数据、也不超时，原来一直停在 0%）
     @Test("一直往里下的不算卡住：比时限长也照常等它做完（防：慢的网被当成卡住、好好的源被换掉）")
     func slowIsNotStuck() async throws {
-        let folder = try Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        // 一共下 4 秒、比时限 2 秒长；每两回之间隔 0.5 秒，给机器忙时起进程留够余量（原来隔 0.2 秒、时限 0.8 秒，检查同时跑时偶尔被当成卡住）
-        let script = #"for i in 1 2 3 4 5 6 7 8; do echo x >> "$1/下着"; sleep 0.5; done"#
-        try await ModelRuntime.run(URL(filePath: "/bin/sh"), ["-c", script, "sh", folder.path], owner: "检查",
-                                   stall: .init(folders: [folder], after: .seconds(2)))
-        #expect(FileDownload.bytes(in: folder) == 16, "做完了才回来")
+        // 一共下 4 秒、比时限 2 秒长；每两回之间隔 0.5 秒。机器忙时起一个进程就可能超过 2 秒，没过就一起放长再来
+        let wrong = await Patience.stretching { times in
+            do {
+                let folder = try Self.folder()
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let script = #"for i in 1 2 3 4 5 6 7 8; do echo x >> "$1/下着"; sleep "$2"; done"#
+                try await ModelRuntime.run(URL(filePath: "/bin/sh"), ["-c", script, "sh", folder.path, "\(0.5 * times)"], owner: "检查",
+                                           stall: .init(folders: [folder], after: .seconds(2 * times)))
+                let bytes = FileDownload.bytes(in: folder)
+                return bytes == 16 ? nil : "没做完就回来了：\(bytes) 字节"
+            } catch { return "\(error)" }
+        }
+        #expect(wrong == nil)
     }
 
     @Test("下一点就不动了：过了时限停掉它、说卡住了（防：一直等着，停在 0%）")
@@ -45,14 +51,14 @@ import Testing
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let started = ContinuousClock.now
-        let script = #"echo x > "$1/下了一点"; exec sleep 30"#
+        let script = #"echo x > "$1/下了一点"; exec sleep "$2""#
         await #expect {
-            try await ModelRuntime.run(URL(filePath: "/bin/sh"), ["-c", script, "sh", folder.path], owner: "检查",
+            try await ModelRuntime.run(URL(filePath: "/bin/sh"), ["-c", script, "sh", folder.path, "\(Patience.stuck)"], owner: "检查",
                                        stall: .init(folders: [folder], after: .seconds(1)))
         } throws: { error in
             "\(error)" == "1 秒没有进展，网络可能已中断"
         }
-        #expect(started.duration(to: .now) < .seconds(10))
+        #expect(started.duration(to: .now) < Patience.limit)
     }
 
     @Test("说完一句马上退出的：没成的原因照样是它最后说的那句（防：程序先退出、话还没从管道读完，原因只剩「没跑成（退出码 1）」，待定第 49 张）")

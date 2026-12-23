@@ -15,7 +15,7 @@ check "资料库里有收藏：从备份还原排在备份方式下面，说为�
   "$order.includes('|备份方式|从备份还原') && $restore_desc === '仅适用于空资料库，如更换 Mac 时' && $restore_button?.disabled === true"
 
 # —— 像是刚换了新 Mac
-ab eval "Object.assign($R, { blocked: null, step: 400, total: 40 }); Object.assign($B, { password: false, destinations: [], pick: '/Volumes/T7' })" >/dev/null
+ab eval "Object.assign($R, { blocked: null, total: 40 }); Object.assign($B, { password: false, destinations: [], pick: '/Volumes/T7' })" >/dev/null
 expect "空的资料库、还没设密码：从备份还原排最上面，问是不是换了新 Mac（防：换了新 Mac 先去设了个新密码、从头备份）" \
   "$order === '从备份还原|备份密码|备份状态|备份到哪|备份方式' && $restore_label === '更换 Mac 后还原' && $restore_button?.disabled === false"
 ab eval "$restore_button.click()" >/dev/null
@@ -37,10 +37,11 @@ ab eval "[...($field)('kind').querySelectorAll('[role=radio]')].find((b) => b.te
 expect "换回来：选的 T7 还在" "($field)('path').querySelector('button').textContent === '「T7」' && $form_status === ''"
 ab eval "($sheet_button)('查找备份').click()" >/dev/null
 expect "再找一次" "!!($sheet_button)('开始还原')"
-ab eval "window.__beforeReload = true; ($sheet_button)('开始还原').click()" >/dev/null
+ab eval "window.__beforeReload = true; $pace.hold('restoreLibrary'); ($sheet_button)('开始还原').click()" >/dev/null
 expect "开始还原：窗口收起，这一组排到最上面说正在还原列表和设置、有进度条，别的几组变淡点不了（防：还原着又去备份）" "!document.querySelector('.sheet') && $order.startsWith('从备份还原|') && $restore_label === '正在还原列表和设置' && !!$T.row('从备份还原').querySelector('[role=progressbar]') && $T.group('备份到哪').dataset.off !== undefined && $T.group('备份密码').dataset.off !== undefined"
 
-# —— 后台换上拿回来的数据库：整页重开，还落在设置「备份」
+# —— 后台换上拿回来的数据库：整页重开，还落在设置「备份」。放过去六步（拿回数据库四步、后台重开、下好第 1 条），重开以后照旧停着
+ab eval "for (let n = 0; n < 6; n++) $pace.step('restoreLibrary')" >/dev/null
 expect "拿回数据库、后台重开以后：整页重开一次（防：列表、侧栏还是空的资料库的）" "window.__beforeReload === undefined && window.__fakeShell?.loaded === true && !!document.querySelector('.settings [data-row=\"从备份还原\"]')"
 ab eval "$(cat $here/settingsHelpers.js)" >/dev/null
 expect "重开以后还在设置「备份」：接着说下到第几条、有进度条，备份密码、T7 跟着回来了（防：重开以后不知道还原到哪了）" \
@@ -51,19 +52,20 @@ check "还原期间立即备份点不了" "$T.row('立即备份')?.querySelector
 ab eval "$restore_button.click()" >/dev/null
 expect "点「暂停」：说暂停了、怎么接着，按钮变「接着下」（防：暂停了以为卡住了）" "$R.paused === true && $restore_desc === '已暂停。点「继续下载」继续' && $restore_button.textContent === '继续下载'"
 stopped=$(ab eval "$R.done")
+ab eval "$pace.release('restoreLibrary')" >/dev/null
 sleep 1
 check "暂停着：不往下下" "$R.done === $stopped"
-ab eval "$restore_button.click()" >/dev/null
+ab eval "$pace.hold('restoreLibrary'); $pace.step('restoreLibrary'); $restore_button.click()" >/dev/null
 expect "点「接着下」：接着往下" "$R.paused === false && $R.done > $stopped && $restore_button.textContent === '暂停'"
 ab eval "$R.message = '找不到 /Volumes/T7/himind备份：外接硬盘未连接，连接后将继续下载'" >/dev/null
 expect "外接硬盘拔了：标黄说为什么、连上就接着（防：停在那里不知道为什么）" "$restore_desc === '找不到 /Volumes/T7/himind备份：外接硬盘未连接，连接后将继续下载' && $restore_tone === 'warn'"
-ab eval "Object.assign($R, { message: null, step: 40 })" >/dev/null
+ab eval "$R.message = null; $pace.release('restoreLibrary')" >/dev/null
 # 没过时印出现场（待定第 129 张：2026-12-08 本机挤的时候偶发没过，只印了 false，看不出是没下完、没核对完，还是那一组已经不在了）：
 # 假后台走到哪一步、下到第几条、停没停、还有没有那句标黄的话，这一组写的什么，页面上几组的先后，还在不在设置「备份」
 expect "下完、核对完：说用的哪一份、几条都核对过，排回备份方式下面，别的几组能点了" \
   "$restore_label === '还原完成' && /^使用 昨天 \\d+:\\d\\d 的备份：40 条收藏已全部下载并逐一核对$/.test($restore_desc) && $restore_tone === 'success' && \
   $order === '备份状态|备份到哪|备份方式|从备份还原|备份密码' && $T.group('备份到哪').dataset.off === undefined && !$restore_button || \
-  JSON.stringify({ phase: $R.phase, done: $R.done, total: $R.total, paused: $R.paused, message: $R.message, step: $R.step, \
+  JSON.stringify({ phase: $R.phase, done: $R.done, total: $R.total, paused: $R.paused, message: $R.message, \
   label: $restore_label, desc: $restore_desc, tone: $restore_tone, button: !!$restore_button, order: $order, \
   off: $T.group('备份到哪')?.dataset.off ?? null, title: $T.title(), at: location.hash })"
 no_page_errors "从备份还原"

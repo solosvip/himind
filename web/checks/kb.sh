@@ -132,16 +132,16 @@ ab eval "$S.hit('KeyL', 'l')" >/dev/null
 expect "进过知识库的那条按 L：直接去看它的条目，不弹入库窗口" "$S.title().startsWith('全部条目') && $K.open() === window.__src && !$K.sheet()"
 
 # —— 进知识库（照新原型 入库只用键盘.js、入库窗口对齐.js、入库生成的条目.js）
-ab eval "window.__fakeShell.kbWait.judge = 300; window.__fakeShell.kbWait.compile = 300; $S.\$('.sb-nav [data-source=x]').click()" >/dev/null
+ab eval "$S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "回到 X" "$S.title() === '全部推文' && $S.rows().length > 2"
 ab eval "window.__t = window.__fakeShell.items.find((one) => one.source === 'x' && one.kb === undefined && one.lead.startsWith('发现一个宝藏')).id; $K.rowOf(window.__t).scrollIntoView({ block: 'center' }); $K.rowOf(window.__t).click()" >/dev/null
 expect "打开一条没进过的：详情最底下的「进知识库」没按下" "Number($S.selected()?.dataset.itemId) === window.__t \
   && $S.\$('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]')?.getAttribute('aria-pressed') === 'false'"
-# 这一回判断慢一点，好量「正在判断」时窗口多高（给足 6 秒：机器忙时窗口滑下来那一下就要一两秒，判断不能先完）
-ab eval "window.__fakeShell.kbWait.judge = 6000; $S.hit('KeyL', 'l')" >/dev/null
+# 判断先停住，好量「正在判断」时窗口多高
+ab eval "$pace.hold('kbJudge'); $S.hit('KeyL', 'l')" >/dev/null
 expect "按 L：从顶上滑下进知识库的窗口，焦点在窗口里" "!!$K.sheet() && $K.inSheet() && $K.sheetTitle() === '进知识库'"
 expect "先说正在判断（呼吸的点）" "!!$S.\$('.ing-wait') && !$S.animating()"
-ab eval "window.__h0 = $K.foot(); window.__fakeShell.kbWait.judge = 300" >/dev/null
+ab eval "window.__h0 = $K.foot(); $pace.release('kbJudge')" >/dev/null
 expect "第 1 步（判断）：原文是起好的标题（去掉「发现一个宝藏」这类引子）；条目类型、分类、标签、查重、相关都摆出来" "$K.step() === 0 && $S.\$('.ing-src b')?.textContent === '会议录音直接拖进去，3 分钟出纪要和待办清单' && document.querySelectorAll('.ing-field').length === 5"
 check "判断出来窗口不变高，右下角按钮不挪（防：三步窗口忽大忽小）" "$K.foot() === window.__h0"
 # Tab 只在窗口里转
@@ -189,12 +189,17 @@ ab eval "$K.keyOn($K.sheet(), 'Enter')" >/dev/null
 expect "按 ↩ 确认入库：窗口关掉，这条进了知识库，提示条「已入库到「…」」带撤销和查看" "!$K.sheet() && $K.item(window.__t).kb !== undefined && $K.toasts().some((t) => /^已入库到「.+」$/.test(t))"
 check "留在原处没跳走；详情最底下的「进知识库」按下了" \
   "$S.title() === '全部推文' && $S.\$('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]')?.getAttribute('aria-pressed') === 'true'"
-ab eval "window.__z = Date.now(); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ', key: 'z', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
+# 提示条自己 4 秒也会走：量的是撤完马上走，不是等它到点。让页面自己记它几时走的（机器忙时，光两句命令之间就过了 2 秒）
+ab eval "(() => {
+  const at = Date.now(), shown = () => $K.toasts().some((t) => t.startsWith('已入库到'));
+  window.__undoGone = null;
+  const watch = new MutationObserver(() => { if (!shown()) { window.__undoGone = Date.now() - at; watch.disconnect(); } });
+  watch.observe(document.body, { subtree: true, childList: true, attributes: true });
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ', key: 'z', metaKey: true, bubbles: true, cancelable: true }));
+})()" >/dev/null
 expect "⌘Z：撤销入库，这条又没进知识库" "$K.item(window.__t).kb === undefined \
   && $S.\$('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]')?.getAttribute('aria-pressed') === 'false'"
-# 提示条自己 4 秒也会走：量的是撤完马上走，不是等它到点
-ab wait --fn "!$K.toasts().some((t) => t.startsWith('已入库到'))" >/dev/null 2>&1 || true
-check "撤了，那条「已入库到」提示条马上跟着走（防：再点它的「查看」，去的是已经没了的条目）" "Date.now() - window.__z < 2000"
+expect "撤了，那条「已入库到」提示条马上跟着走（防：再点它的「查看」，去的是已经没了的条目）" "window.__undoGone !== null && window.__undoGone < 2000"
 # 再进一遍，用提示条的「查看」
 ab eval "$K.rowOf(window.__t).querySelector('.item-row-menu').click()" >/dev/null
 expect "（行上的「更多」开了）" "$K.menu().length > 0"
@@ -202,13 +207,14 @@ ab eval "$K.pick('进知识库')" >/dev/null
 expect "点行上「更多」里的「进知识库」：也弹这个窗口，判断好了" "!!$K.sheet() && $K.step() === 0 && !!$S.\$('.ing-judge')"
 ab eval "$K.primary().click()" >/dev/null
 expect "确认编译到第 3 步" "$K.step() === 2"
-# 名单晚到一会儿（机器慢时后台说「知识库变了」以后再要名单，点「查看」时还没回来）
-ab eval "window.__fakeShell.kbWait.read = 600; $K.primary().click()" >/dev/null
+# 名单晚到（机器慢时后台说「知识库变了」以后再要名单，点「查看」时还没回来）：先停住，点了「查看」再放
+ab eval "$pace.hold('kbRead'); $K.primary().click()" >/dev/null
 expect "入库" "!$K.sheet() && $K.item(window.__t).kb !== undefined && $K.toasts().some((t) => t.startsWith('已入库到'))"
 ab eval "$K.toastAct('已入库到', '查看')" >/dev/null
+expect "点提示条的「查看」：先到知识库，名单还没回来（检查自己的准备）" "$S.title().startsWith('全部条目')"
+ab eval "$pace.release('kbRead')" >/dev/null
 expect "提示条的「查看」：去知识库，刚入库的在最上面、开着，标题不是半句话（防：名单还没刷新，刚入库的那条一打开就被当成没了关掉）" "$S.title().startsWith('全部条目') && $K.ids()[0] === $K.item(window.__t).kb && $K.open() === $K.ids()[0] && $K.d('.en-title')?.textContent === '会议录音直接拖进去，3 分钟出纪要和待办清单'"
 check "条目的来源是那条推文" "$K.d('.en-source')?.textContent.includes('推文')"
-ab eval "window.__fakeShell.kbWait.read = 0" >/dev/null
 
 # 几条一起进：逐条处理，标题写第几条；取消就都不进了
 ab eval "$S.\$('.sb-nav [data-source=x]').click()" >/dev/null
@@ -297,10 +303,12 @@ expect "先去资料库" "$S.\$('.set-nav [data-tab=\"资料库\"]')?.getAttribu
 ab eval "$S.\$('.set-nav [data-tab=\"AI 功能\"]').click()" >/dev/null
 expect "打开了语义搜索：大数字写已处理的条数（千位逗号），下面写百分比和还剩多少条" "$S.\$('.q-num')?.textContent === '18,240 / 52,000 条' && $S.\$('.q-card .set-desc').textContent.startsWith('35% · 剩余 33,760 条')"
 check "有活可排时才有「立即开始」，「处理时间」能改" "[...document.querySelectorAll('button')].some((b) => b.textContent === '立即开始') && !$S.\$('[data-group=\"什么时候处理\"] .set-card').inert"
-ab eval "$S.\$('[data-act=run]').click()" >/dev/null
+# 只让假队列走一步就停着：一直走的话，还没看它就全处理完了（下面下模型也一样）
+ab eval "$pace.hold('localQueue'); $S.\$('[data-act=run]').click(); $pace.step('localQueue')" >/dev/null
 expect "点「立即开始」：数字往上走，按钮变「暂停」" "$S.\$('[data-act=run]').textContent === '暂停' && $S.\$('.q-num').textContent !== '18,240 / 52,000 条'"
 ab eval "$S.\$('[data-act=run]').click()" >/dev/null
 expect "点「暂停」：停下" "$S.\$('[data-act=run]').textContent !== '暂停'"
+ab eval "$pace.release('localQueue')" >/dev/null
 
 # —— 设置：本地模型（照新原型 本地模型一行一个.js）
 ab eval "Object.assign(window.__fakeShell.local.models.semantic, { state: 'none', progress: 0, on: false }); \
@@ -314,11 +322,12 @@ ab eval "$K.esc()" >/dev/null
 expect "Esc 关掉" "!$S.\$('.sheet')"
 ab eval "$S.\$('[data-model=semantic] .set-end button').click()" >/dev/null
 expect "点「下载」：先弹窗口说清楚要下哪些、一共多大" "!!$S.\$('.sheet') && [...document.querySelectorAll('.sheet button')].some((b) => b.textContent === '下载并开启')"
-ab eval "[...document.querySelectorAll('.sheet button')].find((b) => b.textContent === '下载并开启').click()" >/dev/null
+ab eval "$pace.hold('localModel'); [...document.querySelectorAll('.sheet button')].find((b) => b.textContent === '下载并开启').click(); \
+  $pace.step('localModel')" >/dev/null
 expect "确认了才开始：右边是进度条和「暂停」，说明写正在下哪一样" "$S.\$('[data-model=semantic]')?.dataset.state === 'downloading' && $S.\$('[data-model=semantic] .set-end').textContent.includes('暂停') && $S.\$('[data-model=semantic] .set-desc').textContent.startsWith('正在下载')"
 ab eval "[...document.querySelectorAll('[data-model=semantic] .set-end button')].find((b) => b.textContent === '暂停').click()" >/dev/null
 expect "点「暂停」：说明写停在多少，按钮变「继续」" "$S.\$('[data-model=semantic] .set-desc').textContent.startsWith('下载已暂停') && $S.\$('[data-model=semantic] .set-end').textContent.includes('继续')"
-ab eval "Object.assign(window.__fakeShell.local.models.semantic, { state: 'ready', progress: 100, on: true })" >/dev/null
+ab eval "$pace.release('localModel'); Object.assign(window.__fakeShell.local.models.semantic, { state: 'ready', progress: 100, on: true })" >/dev/null
 expect "下完了：右边是开关，开着" "$S.\$('[data-model=semantic] [role=switch]')?.getAttribute('aria-checked') === 'true'"
 ab eval "$S.\$('[data-model=semantic] .set-more').click()" >/dev/null
 expect "下完了：「了解更多」里能删除模型" "[...document.querySelectorAll('.sheet button')].some((b) => b.textContent === '删除模型')"

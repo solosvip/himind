@@ -124,7 +124,8 @@ import Testing
         defer { again.stop() }
         // 重开时没下成的在后台再试一次（不等就去看，会看到它还在排队）：等它又说「网连不上」，拿不到的那张同一批里要是重排了也早要过了
         let retried: [[SQLite.Value]] = [[.text("failed"), .text("无法连接网络")]]
-        for _ in 0..<200 where try again.rows("SELECT state, error FROM files WHERE name = '2.webp'") != retried {
+        for _ in Patience() {
+            guard try again.rows("SELECT state, error FROM files WHERE name = '2.webp'") != retried else { break }
             try await Task.sleep(for: .milliseconds(50))
         }
         await again.downloaded()
