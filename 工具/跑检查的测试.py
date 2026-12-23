@@ -69,6 +69,11 @@ class 跑检查(unittest.TestCase):
             with self.subTest(参数=参数), self.assertRaises(SystemExit):
                 工具.main(参数)
 
+    def test_闷头算的几样_没动静的时限放宽(self):
+        """防：造一百万条、造 90 份历史版本好几分钟不印字，被当成卡住停掉，搬到 GitHub 以后一回都没跑完过（2026-12-23）。"""
+        for 名, 份 in (('百万条', '1/2'), ('备份快慢', '1/2'), ('备份快慢', '2/2')):
+            self.assertGreaterEqual(int(工具.各组[名](份)[1]['HIMIND_STALL_SECONDS']), 1800, f'{名} {份}')
+
     def test_第几份带进环境里(self):
         with patch.object(工具, '跑一份', return_value=[]) as 跑:
             self.assertEqual(工具.main(['网页', '3/24']), 0)

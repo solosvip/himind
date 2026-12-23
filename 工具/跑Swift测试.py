@@ -253,7 +253,7 @@ def 临时留下的():
     夹 = Path(os.environ.get('TMPDIR') or tempfile.gettempdir())
     留, 没人管 = [], 起法.没人管的测试夹()
     for 一 in 夹.glob('*'):
-        if not re.match(r'(himind|semantic)-', 一.name) or re.match(r'himind-(后台-|检查版)', 一.name):
+        if not re.match(r'(himind|semantic)-', 一.name) or re.match(r'himind-(后台-|检查版|shots$)', 一.name):
             continue
         if re.fullmatch(r'himind-tests-\d+', 一.name) and 一 not in 没人管:
             continue
