@@ -93,6 +93,12 @@ func userName() -> String {
     }
 }
 
+/// Linux 的 Foundation 发请求前先另开一条线程查「以前存过没有」，这时来的取消跟在后面排队。机器忙时轮到它，请求可能已经做完、从名单上划掉了，
+/// 它查不到就整个退出（2026-12-23「后台 6/7」崩过一回）。不带缓存就没有这一步，取消当场就办；后台本来也用不着这份缓存
+extension URLSessionConfiguration {
+    static var ephemeral: URLSessionConfiguration { withoutCache() }
+}
+
 /// 一个文件在硬盘上占多少：Linux 的 totalFileAllocatedSize 大了 8 倍（把 512 字节一块的当成 4096 字节一块的），自己数
 func occupied(_ file: URL) -> Int64 {
     var info = stat()

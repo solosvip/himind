@@ -38,6 +38,8 @@ import Testing
         let agent = try await TestAgent.start()
         defer { agent.stop() }
         #expect(try await agent.get("/v1/agent/status").body["pid"].int == Int64(ProcessInfo.processInfo.processIdentifier))
+        #expect(try await agent.get("/v1/events").body["pid"].int == Int64(ProcessInfo.processInfo.processIdentifier),
+                "推送也说：窗口一连上就知道，不用等问（防：后台刚重开就卡住，信号发给旧号，待定 222）")
     }
 
     @Test("让资料库卡住的接口：只有检查开了才有；开了以后资料库真的卡那么久，卡完照常")

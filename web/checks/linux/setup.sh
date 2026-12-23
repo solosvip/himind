@@ -70,10 +70,20 @@ browser() {
   # 点名用刚装的这一份：机器上自带的正式版 Chrome 不让从命令行装扩展，挑中它的话插件检查一条都过不了；它还跟着机器更新，说变就变
   chrome=$(find "$HOME/.agent-browser/browsers" -type f -name chrome -perm -u+x | sort -V | tail -1)
   [[ -n $chrome ]] || { echo "✗ agent-browser install 装完了，里头却没有 chrome"; return 1; }
+  slim "$(dirname "$chrome")" "$(dirname "$native")"
   if [[ -n ${GITHUB_ENV-} ]]; then echo "AGENT_BROWSER_EXECUTABLE_PATH=$chrome" >>"$GITHUB_ENV"; fi
   # Ubuntu 24.04 默认不让没登记过的程序自己开沙箱，Chrome 起不来；放开它，比叫 Chrome 不要沙箱更像平时的样子
   sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
   echo "$("$tool/agent-browser" --version)，$("$chrome" --version)"
+}
+
+# 存着的每台都要下载一遍，慢的机器要十几秒：检查用不着的不留。每回都清，先取回来的旧的一份也跟着瘦。
+#   agent-browser 给别的系统备的程序；Chrome 里放加密影片的组件、中英文以外的界面文字（网页的语言不看它）
+slim() {
+  local chrome_home=$1 tool_bin=$2
+  find "$tool_bin" -type f -name 'agent-browser-*' ! -name agent-browser-linux-x64 -delete
+  rm -rf "$chrome_home/WidevineCdm"
+  find "$chrome_home/locales" -type f ! -name 'zh-CN*' ! -name 'en-US*' -delete
 }
 
 # —— 网页的依赖和打包。依赖照 package-lock.json 的内容认是不是这一份：取代码时文件时间都是新的，照时间认会每回重装
