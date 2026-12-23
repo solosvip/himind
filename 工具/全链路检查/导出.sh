@@ -3,11 +3,8 @@
 # 点「导出」下的一样不弹面板，直接导进「下载」——检查版的「下载」是外框给的临时文件夹（--save-to $work/存的图），绝不是用户的「下载」。
 # 在详情工具栏的「更多」里点「导出 ▸ HTML 网页」，等提示条说「已导出到「下载」：这条的文件夹」：导出的文件夹里一个 HTML 加 图片/，图和资料库里的一个字节不差；
 # 资料库里这条的文件夹导出前后一样；再用后台浏览器直接打开这个 HTML（file://，不经 himind）：排得出来、样式在、图片显示。
-# 看完删掉导出的那个文件夹。不点「打开文件夹」（不开访达）。每个 ✓ 后面写着它防什么问题。
-# 最后一步要用的后台浏览器开起来要好几秒：先叫它开着，前面几步照走
-export_ab() { AGENT_BROWSER_SESSION=himind-e2e-export agent-browser "$@"; }
-export_ab open about:blank >/dev/null 2>&1 &
-export_warm=$!
+# 头一回开浏览器要十几秒：最后这一步放到后面自己走，别的段照样往下查，过没过由 导出打得开没.sh 在这一串最后看，看完删掉导出的那个文件夹。
+# 不点「打开文件夹」（不开访达）。每个 ✓ 后面写着它防什么问题。
 export_disk=$work/存的图
 viewer=( $library/收藏/X/@e2e_viewer/*(/N) )
 (( ${#viewer} == 1 )) || { print -r -- "✗ 资料库里找不到看大图那条的文件夹（$library/收藏/X/@e2e_viewer/）"; exit 1; }
@@ -37,12 +34,14 @@ print -r -- "✓ 资料库里这条的文件夹导出前后一模一样（防：
 
 # 后台浏览器直接打开导出的 HTML：不经 himind、不经网页服务
 page_url=$(python3 -c "import pathlib, sys; print(pathlib.Path(sys.argv[1]).as_uri())" "$page")
-wait $export_warm || true  # 没开成的话，下一句自己会说
-export_ab open "$page_url" >/dev/null
 shown="(() => { const img = document.querySelector('figure img'), clip = document.querySelector('figure video'); const ok = location.protocol === 'file:' && document.title === '${viewer[1]:t}' && document.querySelector('.who')?.textContent.endsWith('（@e2e_viewer）') === true && getComputedStyle(document.querySelector('article')).maxWidth === '640px' && !!img && img.complete && img.naturalWidth === 600 && img.getAttribute('src') === '图片/1.webp' && clip?.getAttribute('src') === '图片/2.mp4' && clip.loop; return ok || JSON.stringify({ protocol: location.protocol, title: document.title, who: document.querySelector('.who')?.textContent, width: img?.naturalWidth, src: img?.getAttribute('src'), clip: clip?.getAttribute('src') }); })()"
-opened=""
-for _ in {1..100}; do opened=$(export_ab eval "$shown" 2>&1) && [[ $opened == true ]] && break; sleep 0.1; done
-export_ab close >/dev/null 2>&1 &!  # 关它要好几秒，不等
-[[ $opened == true ]] || { print -r -- "✗ 后台浏览器直接打开导出的 HTML：$opened"; exit 1; }
-print -r -- "✓ 浏览器直接打开导出的 HTML（不要 himind）：标题、作者、样式都在，原图显示出来，动图指着旁边的 图片/2.mp4、自己循环放（防：HTML 指着资料库、himind:// 的地址，离开 himind 就是一堆破图）"
-rm -rf -- $exported
+export_opens() {
+  local opened=""
+  export AGENT_BROWSER_SESSION=himind-e2e-export
+  agent-browser open "$page_url" >/dev/null
+  for _ in {1..100}; do opened=$(agent-browser eval "$shown" 2>&1) && [[ $opened == true ]] && break; sleep 0.1; done
+  agent-browser close >/dev/null 2>&1 &!  # 关它要好几秒，不等
+  [[ $opened == true ]] || { print -r -- "✗ 后台浏览器直接打开导出的 HTML：$opened"; return 1; }
+}
+export_opens >$work/导出打得开没.txt 2>&1 &
+export_pid=$!

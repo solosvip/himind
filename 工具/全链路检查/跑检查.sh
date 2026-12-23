@@ -25,7 +25,7 @@ tg_token=123456789:AAEe2ee2ee2ee2ee2ee2ee2ee2ee2ee2ee2
 # 别的段（废纸篓、多选、小红书、收件箱、备份……）只在下面 Linux 那张表里：查的是网页和后台对不对得上，那边两样都是真的，不用再走一遍
 typeset -A window_chains=(
   窗口      "不该开的 自己发现卡住 后台关了再开 卡住 详情 复制路径 不下载 不开语义搜索 本机文件 自己发现卡住了没"
-  原版      "看大图 导出 公众号 网页 会动的网页 外观快捷键 不开语义搜索"
+  原版      "看大图 导出 公众号 网页 会动的网页 外观快捷键 不开语义搜索 导出打得开没"
   收藏      "AI模型 翻译 转文字 备份准备 公众号恢复 不开语义搜索"
 )
 # Linux 机器上：网页、后台都是真的，外框由 桥.mjs 替（Linux上.sh）。非得真窗口才查得出的几段不放这里
@@ -48,7 +48,7 @@ fi
 keyed=(收藏)
 
 # 这个文件夹里的每一段都得在上面哪一串里：新加的忘了写进去，就一直不跑、也没人发现
-e2e_listed=(跑检查 同时跑 准备 开场 小工具 停在哪 等备份 CI钥匙串 Linux上 ${=${(v)window_chains}} ${=${(v)linux_chains}})
+e2e_listed=(跑检查 同时跑 准备 开场 小工具 挑端口 停在哪 等备份 CI钥匙串 Linux上 ${=${(v)window_chains}} ${=${(v)linux_chains}})
 for e2e_file in $here/*.sh; do
   (( ${e2e_listed[(Ie)${e2e_file:t:r}]} )) || { print -r -- "✗ ${e2e_file:t} 不在 跑检查.sh 的哪一串里：新加的一段要写进合适的那一串"; exit 1; }
 done
@@ -76,12 +76,10 @@ work=$(mktemp -d /tmp/himind-e2e-check.XXXXXX)
 library=$work/资料库
 # 留给人看的照片（玻璃透出来的样子）放这里，检查过了也不删；和网页的截图对比放在同一处（web/checks/compareMain.sh）
 shots=/tmp/himind-shots/${here:h:h:t}/全链路
-free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+source $here/挑端口.sh
 agent_port=$(free_port)
 control_port=$(free_port)
-until [[ $control_port != $agent_port ]]; do control_port=$(free_port); done
 tg_port=$(free_port)
-until [[ $tg_port != $agent_port && $tg_port != $control_port ]]; do tg_port=$(free_port); done
 
 agent_pid=""
 shell_pid=""
@@ -92,6 +90,7 @@ tg_pid=""
 s3_pid=""
 hang_pid=""
 alone_pid=""
+export_pid=""
 stop() {
   local pid=$1 from=$EPOCHREALTIME what
   [[ -n $pid ]] || return 0
@@ -131,6 +130,7 @@ cleanup() {
   stop "$s3_pid"; s3_pid=""
   stop "$hang_pid"; hang_pid=""
   stop "$alone_pid"; alone_pid=""
+  stop "$export_pid"; export_pid=""
   # 存钥匙的那两串：检查版存进钥匙串的都删掉（只删检查版自己那几组，用户 himind 的服务名不一样、碰不到），再收起 CI 另建的钥匙串
   if (( ${keyed[(Ie)$e2e_chain]} )); then
     # 检查版存进钥匙串的模型密钥（第 22 张工单）：只删检查版自己那一组，用户 himind 的那一组服务名不一样、碰不到

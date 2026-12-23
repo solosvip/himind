@@ -28,6 +28,20 @@ if [[ $OSTYPE != darwin* ]]; then
   printf '⏱ 准备（打包网页、放好后台）用了 %.0f 秒\n' $(( EPOCHREALTIME - from ))
   exit 0
 fi
+# 系统的采样（sample）先采一回。「卡住」要采两回后台停在哪，刚开机的机器上头一回要 17 秒（系统库里的名字都没读过），之后 1.5 秒
+# （2026-12-23 量的）。和打包同时做，不等它；没采成也不算没过，只是那一段慢一点。用户的 Mac 不是刚开的，不走这里
+warm_sampling() {
+  local place=$(mktemp -d /tmp/himind-e2e-warm.XXXXXX) began=$EPOCHREALTIME pid said=没采成
+  $HIMIND_SWIFT_BIN/Agent --library $place/资料库 --port 20999 --offline >/dev/null 2>&1 &
+  pid=$!
+  sleep 1
+  sample $pid 1 -mayDie -file $place/采样.txt >/dev/null 2>&1 && said=采成了
+  kill $pid 2>/dev/null || true
+  wait $pid 2>/dev/null || true
+  rm -rf -- $place
+  printf '⏱ 先采一回样 用了 %.1f 秒，%s\n' $(( EPOCHREALTIME - began )) $said
+}
+[[ ${GITHUB_ACTIONS-} != true || -z ${HIMIND_SWIFT_BIN-} ]] || warm_sampling &
 swiftc -module-name Language -o $out/应用语言 $here/应用语言.swift 2>$out/应用语言.log &  # 和打包同时编，下面要用
 language_tool=$!
 app=$(zsh $root/工具/打包应用.sh 检查版 $out 2>$out/打包.log | tail -1) || { print -r -- "✗ 检查版 himind 没打出来："; tail -30 $out/打包.log; exit 1; }

@@ -65,12 +65,17 @@ stall_flags=(--stall-switch --sample-limit 180)
 # 没开起来、日志又是空的时候，说它停在哪；硬盘还有多少没写完，读程序也要等它（Linux 上多说几样，Linux上.sh）
 agent_stuck() { ps -o stat=,command= -p $agent_pid || print -r -- "进程已经没了"; }
 disk_backlog() { :; }
+# 回话的是不是刚开的那个后台：它自己说的进程号对得上才算。光看端口上有人回话不行：别的服务占着这个号时也有人回
+agent_answers() { [[ $(curl -s --max-time 1 "http://127.0.0.1:$agent_port/v1/agent/status") == *\"pid\":$agent_pid[,}]* ]]; }
+agent_stranger=""  # 没开起来时，这个端口上回话的是别人的话，它回了什么
 start_agent() {
   "$app/Contents/MacOS/Agent" --library $library --port $agent_port --offline $stall_flags \
     --telegram http://127.0.0.1:$tg_port --sftp-command /usr/libexec/sftp-server >>$work/后台.log 2>&1 &
   agent_pid=$! agent_since=$EPOCHREALTIME
-  for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$agent_port/" && return; sleep 0.1; done
-  print -r -- "✗ 后台 5 秒内没开起来：$(agent_stuck)"; cat $work/后台.log; return 1
+  for _ in {1..50}; do agent_answers && return; sleep 0.1; done
+  agent_stranger=$(curl -s -i --max-time 1 "http://127.0.0.1:$agent_port/v1/agent/status" | head -c 200) || true
+  [[ $agent_stranger != *\"pid\":$agent_pid[,}]* ]] || agent_stranger=""  # 是它自己，只是起得慢：照样算没起来，不当成别人占着
+  print -r -- "✗ 后台 5 秒内没开起来：$(agent_stuck)${agent_stranger:+；$agent_port 这个端口上回话的是：$agent_stranger}"; cat $work/后台.log; return 1
 }
 # 经本地接口存一条推文（照插件发的第 2 版的样子，内容是编的；转文字.sh 照第 1 版发，旧插件那条路也在真窗口里走）：编号 作者 正文 [配图地址 动图地址]
 save() {

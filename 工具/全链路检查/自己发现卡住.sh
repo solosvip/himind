@@ -31,7 +31,7 @@ PY
 }
 
 # —— 后台自己盯着自己（待定 33）：资料库 3 秒没回话（平时 60 秒，检查调短），后台自己记下、退出，等系统再开
-# 它和下面窗口盯着的那一个不相干（各自的资料库、端口），放到后面自己走，两个一起等：最后再看它过没过
+# 它和 卡住.sh 里窗口盯着的那一个不相干，各自的资料库、端口
 stalls_alone() {
   local port=$(free_port) pid
   "$app/Contents/MacOS/Agent" --library $work/卡住的资料库 --port $port --offline $stall_flags --stall-limit 3 >$work/卡住的后台.log 2>&1 &
