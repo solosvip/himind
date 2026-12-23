@@ -189,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3]
+        share: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -213,10 +213,12 @@ jobs:
           fi
           base=$(git rev-parse "$base")
           echo "HIMIND_BASE=$base" >>"$GITHUB_ENV"
-          echo "key=shots-$(zsh web/checks/shotsKey.sh "$base")" >>"$GITHUB_OUTPUT"
+          key=$(zsh web/checks/shotsKey.sh "$base")
+          echo "key=shots-$key" >>"$GITHUB_OUTPUT"
       # 主线那一边拍过的：合进主线以后整份存着；还没存好就现拍，拍了自己存一份，这个 PR 再推时用
       - id: kept
         uses: actions/cache/restore@v6
+        env: { SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1 }
         with:
           path: ~/himind-shots
           key: ${{ steps.main.outputs.key }}-${{ matrix.share }}-${{ strategy.job-total }}
