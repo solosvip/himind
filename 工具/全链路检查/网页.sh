@@ -55,8 +55,6 @@ web_stuck() {
   sleep 1
   print -r -- "  框那会儿：$(ev "({ 高: $web_box?.style.getPropertyValue('--web-room'), 露出来了: $web_box?.hasAttribute('data-shown'), \
     框排多高: $web_box?.querySelector('iframe')?.clientHeight, 窗口多高: innerHeight, 现在: Math.round(performance.now()), 说过: webSaid, 画: webDrawn })" 2>&1)"
-  # 外框没向后台要到的原版里的东西（图没载入时整页就矮一截）
-  grep -F '原版没要到' $work/外框.log 2>/dev/null | tail -5 || true
 }
 ev "document.querySelector('.sb-nav [data-source=web]').click(); true" >/dev/null
 expect "点「网页」：列表一行是这一篇，标题、简介、网站名都对" \

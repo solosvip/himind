@@ -57,6 +57,8 @@ expect "贴着屏幕底的那条挪到整页最后，不压着最后一段（防
   "(() => { const c = $O.at('cookies'), end = $O.doc().defaultView.innerHeight; return Math.abs(c.bottom - end) <= 1 \
   && $O.at('last').bottom <= c.top + 1 || JSON.stringify([c.top, c.bottom, end, $O.at('last').bottom]); })()"
 expect "盖满整屏的弹窗收掉；藏在屏幕底下的抽屉接着藏（防：一开始就被弹窗挡住；框一高抽屉露在正文中间）" "$O.style('modal').display === 'none' && $O.style('drawer').visibility === 'hidden'"
+expect "量到一半才到的内容照样排出来（防：图载得晚一点就被按成 0 高，原版里整张不见）" \
+  "$O.at('late').height === 220 || JSON.stringify([$O.at('late').height, $O.one('late').style.cssText])"
 expect "打不开的图不画裂开的图标，位置留着" \
   "$O.style('broken').visibility === 'hidden' && $O.at('broken').height === 200 \
   || JSON.stringify([$O.style('broken').visibility, $O.at('broken').height, $O.one('broken').complete])"

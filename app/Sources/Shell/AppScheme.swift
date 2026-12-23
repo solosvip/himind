@@ -54,21 +54,9 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
 
     /// 向后台要原版.html，或者它要的一样东西，类型照后台说的；后台没有、连不上都当没有
     private func originalPage(_ page: PageFile) async -> Resource {
-        guard let client else { return .missing }
-        do {
-            let reply = try await client.send("GET", page.requestPath)
-            guard reply.status == 200 else { return notGiven(page, "后台回了 \(reply.status)") }
-            let type = page.target == .page ? "text/html; charset=utf-8" : reply.contentType ?? "application/octet-stream"
-            return Resource(status: 200, headers: ["Content-Type": type, "Content-Length": String(reply.body.count), "Cache-Control": "no-store"],
-                            body: reply.body)
-        } catch { return notGiven(page, "\(error)") }
-    }
-
-    /// 原版里的一样没要到，在外框日志里记一行：窗口里只是少一张图、或者整页空着，不记的话事后查不出是后台没给（待定 228）。
-    /// 网页内核自己不要了的（滚走了）不记
-    private func notGiven(_ page: PageFile, _ why: String) -> Resource {
-        if !Task.isCancelled { FileHandle.standardError.write(Data("himind 外框：原版没要到 \(page.requestPath)：\(why)\n".utf8)) }
-        return .missing
+        guard let client, let reply = try? await client.send("GET", page.requestPath), reply.status == 200 else { return .missing }
+        let type = page.target == .page ? "text/html; charset=utf-8" : reply.contentType ?? "application/octet-stream"
+        return Resource(status: 200, headers: ["Content-Type": type, "Content-Length": String(reply.body.count), "Cache-Control": "no-store"], body: reply.body)
     }
 
     /// 这个网址对应 root 下的哪个文件；不是 himind://app/、跳出 root 的是 nil
