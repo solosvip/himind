@@ -15,6 +15,9 @@ export function loadScript(path: string): Promise<void> {
 /** 公众号原版（公众号这条线第 03 张）、普通网页的原版（网页这条线第 03 张）：检查里各摆着一份假的，每篇都指向它，带着是哪一篇 */
 export const fakePageAddress = (id: number, web: boolean) => new URL(`../pages/${web ? 'web-original' : 'original'}.html?item=${id}`, location.href).href;
 
+/** 会动的网页（网页这条线第 09 张）：检查里都指向同一份假网页，自己动、收得到按键 */
+export const fakeLiveAddress = (address: string) => new URL(`../pages/web-live.html?at=${encodeURIComponent(address)}`, location.href).href;
+
 /** YouTube 的中转页（YouTube这条线第 05 张）：检查里摆着一份假的（不连 YouTube，照真中转页说话），每个 YouTube 视频都指向它 */
 export const fakeYouTubeEmbed = (video: string) => new URL(`../pages/youtube-relay.html?v=${encodeURIComponent(video)}`, location.href).href;
 

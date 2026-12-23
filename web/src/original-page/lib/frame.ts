@@ -34,6 +34,8 @@ import { widgetZoom } from './widgetZoom';
 /** 插件存的时候给每个小部件记了宽度（浏览器插件 平台/公众号/整页.js） */
 const WIDGET = '[data-himind-width]';
 const PIXEL_WIDTH = /(?:^|;)\s*width\s*:\s*([\d.]+)px/i;
+/** 会动的网页那个来源（Shared 的 LiveAddress） */
+const LIVE = 'himind-live:';
 /** 正文里的图 */
 const IMAGES = '#js_content img';
 
@@ -137,6 +139,12 @@ function start(): void {
   // 只管装原版的框：窗口自己的网页、别的框（PDF）都不碰
   if (window.parent === window) return;
   const say = (message: object) => window.parent.postMessage(message, '*');
+  // 会动的网页（网页这条线第 09 张）：它自己排版、自己滚，这里只帮着交回它没用掉的键；它里面再嵌的框不管
+  if (location.protocol === LIVE) {
+    if (window.parent !== window.top) return;
+    passKeys(say);
+    return say(frameHeight(innerHeight, null, null));
+  }
   if (isWebPage()) {
     passKeys(say);
     return startWebPage(say);

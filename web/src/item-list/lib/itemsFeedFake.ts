@@ -27,6 +27,7 @@ export function fakeShell() {
     openOriginal: () => new Promise(() => {}),
     revealItem: async () => ({ ok: false, reason: 'failed', message: '' }),
     pageAddress: (id) => `himind://page/${id}/`,
+    liveAddress: (address) => address,
     wechatVideoAddress: (id, video) => `himind://files/wxvideo/${id}/${video}`,
     wechatVideo: () => new Promise(() => {}),
     pageImage: () => null,

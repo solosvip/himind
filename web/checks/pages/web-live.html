@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- 检查用的会动的网页（网页这条线第 09 张，checks/webLive.sh）：自己数格子、能暂停；照屏幕多高排，框要是跟着内容变高就会越撑越高 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>编的会动的网页</title>
+  <style>
+    body { margin: 0; font: 16px/1.6 -apple-system, sans-serif; background: #fff; color: #222; }
+    #stage { height: calc(100vh + 200px); display: grid; place-content: center; justify-items: center; gap: 16px; }
+    #cells { display: flex; gap: 8px; }
+    #cells i { width: 40px; height: 40px; border-radius: 8px; background: #e6e6ea; }
+    #cells i.on { background: #e5486f; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="cells"><i></i><i></i><i></i><i></i><i></i></div>
+    <button id="pause">暂停</button>
+    <p id="step">0</p>
+  </div>
+  <script>
+    let step = 0, going = true;
+    const cells = [...document.querySelectorAll('#cells i')];
+    setInterval(() => {
+      if (!going) return;
+      step += 1;
+      document.getElementById('step').textContent = step;
+      cells.forEach((cell, n) => cell.classList.toggle('on', n === step % cells.length));
+    }, 100);
+    document.getElementById('pause').addEventListener('click', () => { going = !going; });
+    // 网页自己用掉的键（空格）不归窗口
+    addEventListener('keydown', (event) => { if (event.key === ' ') { event.preventDefault(); going = !going; } });
+  </script>
+</body>
+</html>

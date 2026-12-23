@@ -2409,7 +2409,8 @@
       "byline": "张三",
       "published": "2026-12-15T12:00:00Z",
       "recognized": true,
-      "problem": "too_big"
+      "problem": "too_big",
+      "live": "himind-live://a.com.i7/x"
     }
   },
   "savedArticle": {

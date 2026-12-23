@@ -29,11 +29,13 @@ test('读后台说的这一篇存下了什么；有原版时不带正文也读�
 test('普通网页：开头写的作者、发布时间、认没认出正文，原版没存成是为什么（网页这条线第 02、03 张；防：没写的编一个，没认出正文的不说）', () => {
   expect(parseSavedArticle(samples.savedWebPage)).toEqual({
     original: false, trial: false, text: '# 笔记写短一点\n\n正文。\n', backup: null, links: {}, videos: [],
-    page: { byline: '张三', published: new Date('2026-12-15T12:00:00Z'), recognized: true, problem: 'too_big' },
+    page: { byline: '张三', published: new Date('2026-12-15T12:00:00Z'), recognized: true, problem: 'too_big', live: 'himind-live://a.com.i7/x' },
   });
   const page = (value: unknown) => parseSavedArticle({ ...samples.savedWebPage, page: value })?.page;
-  expect(page({ recognized: false })).toEqual({ byline: null, published: null, recognized: false, problem: null });
-  expect(page({ byline: '', published: '哪天', recognized: true })).toEqual({ byline: null, published: null, recognized: true, problem: null });
+  expect(page({ recognized: false })).toEqual({ byline: null, published: null, recognized: false, problem: null, live: null });
+  expect(page({ byline: '', published: '哪天', recognized: true })).toEqual({ byline: null, published: null, recognized: true, problem: null, live: null });
+  // 会动的网页只从自己那个来源放（防：后台写错了，框里开了别处的网页）
+  for (const live of ['https://a.com/', 'himind://app/index.html', 7]) expect(page({ recognized: true, live })?.live).toBeNull();
   expect(page({ byline: '张三' })).toBeNull();
 });
 

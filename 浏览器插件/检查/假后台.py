@@ -95,6 +95,9 @@ class Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path == "/v1/page":
             self.page(dict(parse_qsl(urlsplit(self.path).query)))
             return
+        if urlsplit(self.path).path == "/v1/live":
+            self.live(dict(parse_qsl(urlsplit(self.path).query)))
+            return
         data = self.payload()
         if data is None:
             return
@@ -196,6 +199,21 @@ class Handler(BaseHTTPRequestHandler):
             (folder / "page.mhtml").write_bytes(body)
         pages = folder / "pages.json"
         pages.write_text(json.dumps((json.loads(pages.read_text()) if pages.exists() else []) + [query]))
+        self.reply(HTTPStatus.OK, {"status": "ok"})
+
+    def live(self, query: dict) -> None:
+        # 同 LivePageRoutes：会动的网页的源代码，拼法见 源代码.js 的 pack。最近一份的目录记在 live.json
+        size = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(size) if size <= MAX_PAGE_BYTES else b""
+        length = int.from_bytes(body[:4], "big")
+        if not self.allowed_origin() or not query.get("item", "").isdigit() or not 0 < length <= len(body) - 4:
+            self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Invalid source"})
+            return
+        head = json.loads(body[4 : 4 + length])
+        if 4 + length + sum(one["size"] for one in head["files"]) != len(body):
+            self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Broken source"})
+            return
+        (self.store.path.parent / "live.json").write_text(json.dumps(head))
         self.reply(HTTPStatus.OK, {"status": "ok"})
 
     def uncollect(self, data: dict) -> None:

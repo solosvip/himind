@@ -173,8 +173,9 @@ import Testing
                            transcript: .init(state: .done, progress: 1, segments: [.init(start: 0, end: 4, text: "这一期讲周末的早餐。")])),
                      .init(video: "wxv_3000000000000000002", file: "6.mp4", number: 2)])
         #expect(try written(reply) == json(sample("savedArticle")))
-        // 普通网页带着自己写的作者、发布时间（网页这条线第 02 张），原版没存成是为什么（第 03 张）
-        let page = SavedArticle.Page(byline: "张三", published: Date(timeIntervalSince1970: 1_797_336_000), recognized: true, problem: "too_big")
+        // 普通网页带着自己写的作者、发布时间（网页这条线第 02 张），原版没存成是为什么（第 03 张），会动的从哪放（第 09 张）
+        let page = SavedArticle.Page(byline: "张三", published: Date(timeIntervalSince1970: 1_797_336_000), recognized: true, problem: "too_big",
+                                     live: "himind-live://a.com.i7/x")
         #expect(try written(SavedArticle.Reply(original: false, trial: false, text: "# 笔记写短一点\n\n正文。\n", page: page)) == json(sample("savedWebPage")))
         #expect(BridgeMessage.parse(try sample("webToShell", "requestArticle")) == .request(id: 909, method: "GET", path: "/v1/items/article?id=7", body: nil))
         #expect(WindowAPI.forwarded.contains(SavedArticle.path))

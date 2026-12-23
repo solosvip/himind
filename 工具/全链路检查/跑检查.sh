@@ -126,10 +126,12 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
 fi
 
 # 在窗口的网页里算一个式子，打出结果（JSON 文本）；外框没交回、算出错时返回 1
+toasts_stay=$(<$here/提示条.js)
 ev() {
-  local code
+  local code said=$1
+  [[ $1 == himind:* ]] || said="$toasts_stay"$'\n'"$1"  # himind: 开头的是交给检查口的，不是网页里算的
   : >$work/ev.txt  # 没连上时 curl 不写这个文件：不清掉就把上一回的结果当成这回的印出来
-  code=$(curl -s --max-time 40 -o $work/ev.txt -w '%{http_code}' -X POST --data-binary "$1" "http://127.0.0.1:$control_port/eval") || code=000
+  code=$(curl -s --max-time 40 -o $work/ev.txt -w '%{http_code}' -X POST --data-binary "$said" "http://127.0.0.1:$control_port/eval") || code=000
   cat $work/ev.txt 2>/dev/null
   [[ $code == 200 ]] || { ev_failed="回 $code：$(head -c 300 $work/ev.txt 2>/dev/null)"; return 1; }
   ev_failed=""
@@ -367,6 +369,7 @@ source $here/公众号正文.sh
 source $here/小红书.sh
 source $here/抖音.sh
 source $here/网页.sh
+source $here/会动的网页.sh
 
 source $here/外观快捷键.sh
 # —— AI 模型（第 22 张工单）：真窗口里加一个指向本机假 AI 服务的模型。密钥真进了钥匙串、资料库里哪个文件都搜不到；

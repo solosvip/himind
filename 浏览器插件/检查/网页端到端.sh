@@ -115,6 +115,34 @@ assert raw["recognized"] is False and "已完成 12" in raw["content"] and raw["
 PY
 print -r -- "✓ 没有正文的看板：照存，存的是整页看得见的字，注明没认出正文"
 
+# 会动的网页（网页这条线第 09 张）：动的是框里那一页，取的是它的源代码。真后台还在看不见的窗口里断网试放，放得动才留下
+ab open "$web_base/framed" >/dev/null
+ab wait --fn "!!$web_button" >/dev/null
+web_asked=$(curl -fsS "$web_base/asked")
+web_click
+web_state saved
+python3 - "$([[ -n $real ]] && print -r -- "$library" || print -r -- "$data_dir/live.json")" "$web_port" <<'PY'
+import json, sys, time
+from pathlib import Path
+place, port = Path(sys.argv[1]), sys.argv[2]
+def found():
+    if place.suffix == ".json":
+        return json.loads(place.read_text()) if place.exists() else None
+    return next((json.loads(one.read_text()) for one in place.glob("收藏/网页/*/*/源代码/目录.json")), None)
+for _ in range(120):
+    if head := found():
+        break
+    time.sleep(0.5)
+assert head, "一分钟了，会动的网页的源代码还没留下"
+files = [one.get("url", one.get("place", "")).removeprefix("http://") for one in head["files"]]
+home = f"localhost:{port}"
+assert head["at"].removeprefix("http://") == home + "/inside" and files[0] == home + "/inside" and head["words"] > 100, head
+assert home + "/move.js" in files and home + "/steps.json" in files, files
+assert not [one for one in files if "/api/" in one or "127.0.0.1" in one], files
+PY
+[[ $(curl -fsS "$web_base/asked") == "$web_asked" ]] || { print -r -- "✗ 网页向网站要数据的那个接口，保存时又替用户请求了一回"; exit 1; }
+print -r -- "✓ 会动的网页：框里那一页的源代码、脚本、数据文件交到了，向网站要数据的接口没有重新请求$([[ -n $real ]] && print -r -- "；${backend_name}断网试放，会动，留下了")"
+
 for framed in framed ad; do
   ab open "$web_base/$framed" >/dev/null
   ab wait --fn "!!$web_button" >/dev/null

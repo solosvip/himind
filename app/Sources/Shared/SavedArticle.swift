@@ -47,12 +47,15 @@ public enum SavedArticle {
         public var recognized: Bool
         /// 原版上回为什么没存成（网页这条线第 03 张）：too_big 太大、not_packed Chrome 没打成包、unreadable 后台拆不开；存成了、没试过（以前存的）是 nil
         public var problem: String?
+        /// 会动的网页（网页这条线第 09 张）：源代码存下了、试放过放得好的，在窗口里从这个地址放（LiveAddress）；别的是 nil
+        public var live: String?
 
-        public init(byline: String?, published: Date?, recognized: Bool, problem: String? = nil) {
+        public init(byline: String?, published: Date?, recognized: Bool, problem: String? = nil, live: String? = nil) {
             self.byline = byline
             self.published = published
             self.recognized = recognized
             self.problem = problem
+            self.live = live
         }
     }
 

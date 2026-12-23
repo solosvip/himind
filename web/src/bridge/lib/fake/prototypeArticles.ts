@@ -74,7 +74,10 @@ export function prototypeArticles(data: unknown): { items: WireItem[]; pages: Ma
       const cover = item.cover ? { width: item.cover.w ?? 960, height: item.cover.h ?? 640 } : null;
       const generating = item.page === '生成中';
       const at = localTime(item.saved);
-      if (source === 'web') pages.set(id, { original: false, text: webText(item), page: { byline: null, published: null, recognized: true, problem: null } });
+      if (source === 'web') {
+        const page = { byline: null, published: null, recognized: true, problem: null, live: null };
+        pages.set(id, { original: false, text: webText(item), page });
+      }
       const url =
         source === 'wechat'
           ? `https://mp.weixin.qq.com/s/${id}`

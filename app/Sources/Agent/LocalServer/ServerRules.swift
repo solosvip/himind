@@ -21,7 +21,7 @@ struct ServerRules: Sendable {
     func waits(for path: String) -> Bool { waitsForAnswer || slowPaths.contains(path) }
 
     /// 本地接口：只收发给本机名字的；网页发来的（带 Origin、又不是插件）拒收；插件的预检直接答；长度写错、没写、太大的拒收。
-    /// maxBodyBytes 是 HTTPServer 收的上限（正式的是 maxPageBytes）：交网页原版的照它，别的再压到 PluginProtocol.maxBodyBytes
+    /// maxBodyBytes 是 HTTPServer 收的上限（正式的是 maxPageBytes）：交网页原版、源代码的照它，别的再压到 PluginProtocol.maxBodyBytes
     static let localAPI = ServerRules(early: { head, maxBodyBytes in
         guard HTTPServer.isLocalName(head.headers["host"]) else { return .rejected("himind 只收发给本机（127.0.0.1）的请求", status: 403) }
         if let origin = head.headers["origin"], !isPlugin(origin) {
@@ -31,9 +31,9 @@ struct ServerRules: Sendable {
         switch head.length {
         case .invalid: return .rejected("请求写的正文长度不对", status: 400)
         case .none where head.method == "POST": return .rejected("请求没写正文有多长", status: 411)
-        case .bytes(let bytes) where head.path == PluginProtocol.Path.page && bytes > maxBodyBytes:
+        case .bytes(let bytes) where PluginProtocol.Path.heavy.contains(head.path) && bytes > maxBodyBytes:
             return .rejected("此网页过大（超过 \(maxBodyBytes >> 20) MB）", status: 413)
-        case .bytes(let bytes) where head.path != PluginProtocol.Path.page && bytes > min(maxBodyBytes, PluginProtocol.maxBodyBytes):
+        case .bytes(let bytes) where !PluginProtocol.Path.heavy.contains(head.path) && bytes > min(maxBodyBytes, PluginProtocol.maxBodyBytes):
             return .rejected("此内容连同评论过大，himind 无法接收", status: 413)
         default: return nil
         }

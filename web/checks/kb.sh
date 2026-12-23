@@ -159,15 +159,27 @@ expect "第 1 步摆稳了" "$S.\$('.ing-stage').getAnimations().length === 0"
 ab eval "window.__rels = [...document.querySelectorAll('.ing-rel-row')].map((r) => r.getAttribute('aria-checked')); document.querySelectorAll('.ing-rel-row')[1].click()" >/dev/null
 expect "点一个相关条目：勾上（AI 只是建议，勾上的才加）" "document.querySelectorAll('.ing-rel-row')[1].getAttribute('aria-checked') === 'true' && window.__rels[1] === 'false'"
 check "改选项是原地换：这一步不整块重新滑进来" "$S.\$('.ing-stage').getAnimations().length === 0"
-ab eval "$K.sheet().focus(); $K.keyOn($K.sheet(), 'Enter')" >/dev/null
-expect "按 ↩：等于点「确认并编译」，到第 2 步，七类内容一行行打勾" "$K.step() === 1 && document.querySelectorAll('.ing-dim').length === 7"
-check "第 2 步窗口一样高，按钮没跳" "$K.foot() === window.__h0"
-ab eval "window.__xs = [...document.querySelectorAll('.ing-dim')].map((d) => { const r = document.createRange(); r.selectNodeContents(d.lastChild); return Math.round(r.getBoundingClientRect().left); })" >/dev/null
-# 没过时印出每行字的左边、每行在哪一步、当时还在动的动画（待定第 97 张：机器挤时偶尔没过，原因还没查清）
-check "打了勾的和还在等的，字的左边对齐（打勾时字不往右跳）" "new Set(window.__xs).size === 1 || JSON.stringify({ xs: window.__xs, \
-states: [...document.querySelectorAll('.ing-dim')].map((d) => d.dataset.state), \
-running: document.getAnimations().map((a) => a.animationName || String(a.effect?.target?.className ?? '')) })"
+# 第 2 步一共两秒多就走完（七行，一行 0.28 秒）。机器挤时一句命令一秒多才到，问的时候已经在第 3 步，一行都量不到
+# （待定第 97 张就是这个：2026-12-23 又碰到，印出来的现场是空的）：让页面自己盯着，每变一下量一回，走完再看
+ab eval "(() => {
+  const left = (d) => { const r = document.createRange(); r.selectNodeContents(d.lastChild); return r.getBoundingClientRect().left; };
+  const seen = window.__step2 = { rows: 0, foot: [], apart: [] };
+  const look = () => {
+    if ($K.step() === 1) {
+      const dims = [...document.querySelectorAll('.ing-dim')], states = dims.map((d) => d.dataset.state), lefts = dims.map(left);
+      seen.rows = Math.max(seen.rows, dims.length);
+      seen.foot.push($K.foot());
+      if (states.includes('done') && states.includes('waiting')) seen.apart.push(Math.max(...lefts) - Math.min(...lefts));
+    }
+    if ($K.step() === 2) watch.disconnect();
+  };
+  const watch = new MutationObserver(look);
+  watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] });
+  $K.sheet().focus(); $K.keyOn($K.sheet(), 'Enter'); return true; })()" >/dev/null
+expect "按 ↩：等于点「确认并编译」，到第 2 步，七类内容一行行打勾" "window.__step2.rows === 7 && window.__step2.apart.length > 0"
 expect "七行勾完、编好了到第 3 步：预览编好的条目（标题、标签、来源、摘要、正文）" "$K.step() === 2 && !!$S.\$('.ing-preview .en-title') && [...document.querySelectorAll('.ing-preview .en-tags span')].some((t) => t.textContent === '#长记忆')"
+check "第 2 步窗口一样高，按钮没跳" "window.__step2.foot.every((y) => y === window.__h0) || JSON.stringify([window.__h0, window.__step2.foot])"
+check "打了勾的和还在等的，字的左边对齐（打勾时字不往右跳）" "Math.max(...window.__step2.apart) < 0.5 || JSON.stringify(window.__step2.apart)"
 check "第 3 步窗口一样高，按钮没跳" "$K.foot() === window.__h0"
 ab eval "[...document.querySelectorAll('.sheet-foot button')].find((b) => b.textContent === '返回修改').click()" >/dev/null
 expect "「返回修改」：回到第 1 步，刚才改的还在" "$K.step() === 0 && [...document.querySelectorAll('.ing-tags .tag')].some((t) => t.textContent.includes('#长记忆'))"

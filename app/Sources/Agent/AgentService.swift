@@ -41,6 +41,7 @@ struct AgentService: Sendable {
     let port: UInt16
     /// 普通网页的原版缺的，存下以后自己补（网页这条线第 03 张）
     let pageParts: PageParts
+    let livePages: LivePages
     /// 共享给本机其他程序（docs/adr/0018）：开关、程序钥匙；那个服务（端口被占着没开起来是 nil）
     let sharing: ModelSharing
     let sharingServer: SharingServer?
@@ -72,6 +73,7 @@ struct AgentService: Sendable {
     /// wechatEndpoints 是公众号原版里的视频现取时文章页去哪取（检查换成本机的假微信，WechatVideos）；
     /// shortLinks 是手机发来的小红书、抖音、Reddit 短链接去哪问跳到哪（检查换成本机的假服务，ShortLinks）
     /// finder 是像在访达里那样双击打开文件、把文件放进废纸篓（排版样式；检查换成假的，不真开编辑器、不往废纸篓里扔）
+    /// liveTrial 是会动的网页怎么试放（不写就在看不见的窗口里真放，LiveTrial；检查换成假的，不开窗口）
     /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
     /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
@@ -101,6 +103,7 @@ struct AgentService: Sendable {
                       chatgptSecrets: any AISecrets = KeychainSecrets.chatgpt, chatgpt endpoints: ChatGPTEndpoints = .live,
                       sharingPort: UInt16 = 0, programSecrets: any AISecrets = KeychainSecrets.programs,
                       bundledPlugin: String? = PluginHome.bundledVersion(), youtubeReleases: YouTubeToolReleases? = nil,
+                      liveTrial: LivePages.Trial? = nil,
                       videoConverter: VideoConverter = .live) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
@@ -174,6 +177,7 @@ struct AgentService: Sendable {
         library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
         let pageParts = PageParts(library: library, network: network)
+        let livePages = liveTrial.map { LivePages(library: library, trial: $0) } ?? LivePages(library: library)
         let server: HTTPServer
         // 本地接口真在哪个端口（写 0 的服务开起来才知道）：视频详情里 YouTube 中转页的地址照它写
         let bound = BoundPort()
@@ -189,6 +193,7 @@ struct AgentService: Sendable {
             let localFiles = LocalFileRoutes(library: library)
             let pages = PageRoutes(library: library, parts: pageParts)
             let packs = PagePackRoutes(library: library, parts: pageParts)
+            let live = LivePageRoutes(library: library, pages: livePages)
             let status = StatusRoutes(library: library, stallSwitch: stallSwitch)
             let storage = StorageMeter(library: library)
             let settings = SettingsRoutes(library: library, downloads: downloads, storage: storage, bundledPlugin: bundledPlugin)
@@ -234,6 +239,7 @@ struct AgentService: Sendable {
                 if request.path == YouTubeEmbed.path { return await youtube.handle(request) }
                 if request.path.hasPrefix(PageFile.prefix + "/") { return await pages.handle(request) }
                 if request.path == PluginProtocol.Path.page { return await packs.handle(request) }
+                if request.path == LiveAddress.prefix || request.path.hasPrefix(LiveAddress.prefix + "/") { return await live.handle(request) }
                 if WindowAPI.paths.contains(request.path) { return await window.handle(request) }
                 if MarkAPI.paths.contains(request.path) { return await marks.handle(request) }
                 if CategoryAPI.paths.contains(request.path) { return await categories.handle(request) }
@@ -290,6 +296,7 @@ struct AgentService: Sendable {
         let oldVideos = Task.detached(priority: .utility) { await library.recordOldVideos() }
         // 上回网页的原版还有没补下的：接着补
         Task { await pageParts.resume() }
+        Task { await livePages.resume() }
         // 上次开着手机收集就接着看收件箱；钥匙串里有机器人的口令就接着等消息
         Task { await inbox.resume() }
         Task { await bot.resume() }
@@ -317,7 +324,7 @@ struct AgentService: Sendable {
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot, backups: backups, scheduler: scheduler,
                             restorer: restorer, importer: importer, exporter: exporter, transcriber: transcriber, semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, filer: filer, categoryFinder: categoryFinder, localQueue: localQueue,
-                            port: server.port, pageParts: pageParts,
+                            port: server.port, pageParts: pageParts, livePages: livePages,
                             sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, importResumed: importResumed, server: server)
     }

@@ -69,6 +69,15 @@
   transform-origin: 0 0;
 }
 
+/* 会动的网页（网页这条线第 09 张，WebLive.tsx）：横跨整个详情，和看得见的那块一样高（--web-live-h），在框里自己滚 */
+.detail-pane .detail-col:has(> .web-live) { max-width: none; padding: 0; }
+.web-live-page {
+  display: block;
+  width: 100%;
+  height: var(--web-live-h, 100vh);
+  border: 0;
+}
+
 /* 原版下面那块 himind 信息（详情交进来的 below）：和正文那一栏左右对齐（框里量的 --page-col-l、--page-col-w），离原版底一段（32），
    底下和别的详情一样留出两个 48。框还没说正文在哪时照读的一组那么宽居中 */
 .original-below {

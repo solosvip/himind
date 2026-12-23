@@ -17,6 +17,7 @@ set -euo pipefail
 here=${0:A:h}
 work=$here
 bundle_id=probe keys_service=probe tg_service=probe control_port=1
+toasts_stay="window.__toastsStay ??= true;"
 agent_pid="" shell_pid="" control_pid="" media_pid="" ai_pid="" tg_pid="" s3_pid="" hang_pid="" cleaned=""
 security() { return 1; }
 defaults() { return 1; }
