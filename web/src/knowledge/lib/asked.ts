@@ -1,0 +1,51 @@
+// 问后台要来的一份知识库数据：存着，回到那一页马上有；知识库变了、后台重新连上时再要一次。要不到时留着上次的。
+import type { Result, Shell } from '../../bridge';
+
+export type Asked<T> =
+  | { phase: 'loading' }
+  | { phase: 'ready'; value: T }
+  | { phase: 'failed'; offline: boolean; message: string };
+
+export interface Ask<T> {
+  get(): Asked<T>;
+  subscribe(listener: () => void): () => void;
+  /** 再要一次 */
+  again(): void;
+}
+
+export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise<Result<T>>): Ask<T> {
+  let state: Asked<T> = { phase: 'loading' };
+  let asked = 0;
+  const listeners = new Set<() => void>();
+  const set = (next: Asked<T>) => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
+  const again = () => {
+    const mine = ++asked;
+    // 上一回没要到的，再要时先回到「正在要」
+    if (state.phase === 'failed') set({ phase: 'loading' });
+    void ask().then((result) => {
+      if (mine !== asked) return;
+      if (result.ok) set({ phase: 'ready', value: result.value });
+      else if (state.phase !== 'ready') set({ phase: 'failed', offline: result.reason === 'offline', message: result.message });
+    });
+  };
+  let online: boolean | null = null;
+  shell.subscribe((event) => {
+    if (event.type === 'kb') again();
+    if (event.type === 'agent') {
+      if (event.online && online === false) again();
+      online = event.online;
+    }
+  });
+  again();
+  return {
+    get: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    again,
+  };
+}
