@@ -17,7 +17,7 @@ import Testing
         let images = try FakeImageServer.start()
         defer { images.stop() }
         let camera = Camera()
-        let agent = try await TestAgent.start(downloadMedia: false, coverShot: camera.take)
+        let agent = try await fresh(coverShot: camera.take)
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", W.collect(raw: W.page(extra: ["content": .string(W.content(image: images.url("/photo/160x90.jpg")))])))
         await agent.downloaded()
@@ -39,7 +39,7 @@ import Testing
         let images = try FakeImageServer.start()
         defer { images.stop() }
         let camera = Camera()
-        let agent = try await TestAgent.start(downloadMedia: false, coverShot: camera.take)
+        let agent = try await fresh(coverShot: camera.take)
         defer { agent.stop() }
         let cover = images.url("/photo/120x63.jpg")
         _ = try await agent.post("/v1/collect", W.collect(raw: W.page(extra: ["cover": .string(cover)])))
@@ -52,7 +52,7 @@ import Testing
     func lostCover() async throws {
         let images = try FakeImageServer.start()
         defer { images.stop() }
-        let agent = try await TestAgent.start(downloadMedia: false, coverShot: Camera().take)
+        let agent = try await fresh(coverShot: Camera().take)
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", W.collect(raw: W.page(extra: ["content": Self.words])))
         try await store(agent)
@@ -70,7 +70,7 @@ import Testing
 
     @Test("没有原版、正文也没有图的：照没图的排，设置里不算没下成")
     func nothingToShow() async throws {
-        let agent = try await TestAgent.start()
+        let agent = try await fresh(downloadMedia: true)
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", W.collect(raw: W.page(extra: ["content": Self.words])))
         await agent.downloaded()
@@ -81,7 +81,7 @@ import Testing
     @Test("以前拿正文第一张图当封面的、没有原版可拍：用本机存着的那张顶，不再去原网站要（防：原网站没了，列表原来有图的变成没图）")
     func storedFallback() async throws {
         let images = try FakeImageServer.start()
-        let first = try await before()
+        let first = try await fresh()
         let address = images.url("/photo/160x90.jpg")
         _ = try await first.post("/v1/collect", W.collect(raw: W.page(extra: ["content": .string(W.content(image: address))])))
         await first.downloaded()
@@ -108,7 +108,7 @@ import Testing
     func missed() async throws {
         let images = try FakeImageServer.start()
         defer { images.stop() }
-        let agent = try await TestAgent.start(downloadMedia: false)
+        let agent = try await fresh()
         _ = try await agent.post("/v1/collect", W.collect(raw: W.page(extra: ["content": .string(W.content(image: images.url("/photo/160x90.jpg")))])))
         try await store(agent)
         let item = try item(agent), library = agent.agent.library
@@ -144,7 +144,7 @@ import Testing
     @Test("画面没画出来、也没有图可以顶的：照没图的排，记着下次再拍；拍成了就有封面")
     func missedWithNothing() async throws {
         let camera = Camera([.missed])
-        let agent = try await TestAgent.start(coverShot: camera.take)
+        let agent = try await fresh(downloadMedia: true, coverShot: camera.take)
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", W.collect(raw: W.page(extra: ["content": Self.words])))
         await agent.downloaded()
@@ -165,7 +165,7 @@ import Testing
 
     @Test("原版到了、还没拍完后台就关了的：拍之前先记着，下次开后台接着拍；拍好了划掉")
     func notedBeforeShot() async throws {
-        let agent = try await TestAgent.start()
+        let agent = try await fresh(downloadMedia: true)
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", W.collect(raw: W.page(extra: ["content": Self.words])))
         await agent.downloaded()
@@ -185,7 +185,7 @@ import Testing
     @Test("用户删掉了下载的图：原版换了一份也不自己拍回来")
     func removedStaysRemoved() async throws {
         let camera = Camera()
-        let agent = try await TestAgent.start(downloadMedia: false, coverShot: camera.take)
+        let agent = try await fresh(coverShot: camera.take)
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", W.collect(raw: W.page(extra: ["content": Self.words])))
         try await store(agent)
@@ -198,7 +198,7 @@ import Testing
 
     @Test("以前收的、网页没给封面的：开后台时照原版补拍，只补这一回")
     func oldOnes() async throws {
-        let first = try await before()
+        let first = try await fresh()
         _ = try await first.post("/v1/collect", W.collect(raw: W.page(extra: ["content": Self.words])))
         try await store(first)
         // 这一版以前收的样子：没有截图那一件，列表没有配图
@@ -223,7 +223,7 @@ import Testing
             let images = try FakeImageServer.start()
             defer { images.stop() }
             let cover = images.url("/photo/120x63.jpg")
-            let first = try await before()
+            let first = try await fresh()
             _ = try await first.post("/v1/collect", W.collect(raw: W.page(extra: ["cover": .string(cover), "content": Self.words])))
             try await store(first)
             try first.sql("UPDATE files SET state = '\(state)'")
@@ -299,10 +299,11 @@ import Testing
         }
     }
 
-    /// 头一个后台，拿它摆出「以前收的」样子。等它自己那趟补拍先做完：机器忙时那趟拖到后面，会把检查删掉的「补过了」又写回去，
-    /// 再开的后台一看补过了，一张都不拍（oldOnes 在 CI 上偶发没过）
-    private func before() async throws -> TestAgent {
-        let agent = try await TestAgent.start(downloadMedia: false)
+    /// 新资料库的后台，等它自己那趟补拍先做完再交出来。机器忙时那趟会拖到后面：
+    /// 把检查刚收的那条又拍一遍（removedStaysRemoved 多拍一张），或者把检查删掉的「补过了」又写回去，
+    /// 再开的后台一看补过了，一张都不拍（oldOnes）。两条都在 CI 上偶发没过
+    private func fresh(downloadMedia: Bool = false, coverShot: @escaping CoverShot.Take = { _ in .blank }) async throws -> TestAgent {
+        let agent = try await TestAgent.start(downloadMedia: downloadMedia, coverShot: coverShot)
         await agent.agent.oldCovers.value
         return agent
     }
