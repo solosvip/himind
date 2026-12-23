@@ -236,7 +236,7 @@ if (( ${parts[(Ie)网页]} )) && [[ -z ${HIMIND_WEB_LANES-} ]]; then export HIMI
 kill_tree() { local p; for p in $(pgrep -P $1); do kill_tree $p; done; kill -TERM $1 2>/dev/null }
 cancelled=0
 trap 'cancelled=1; for c in $(pgrep -P $$); do kill_tree $c; done' INT TERM
-# 被取消时把还没跑完的几路已经写下的记录印出来：CI 到点（40 分钟）被停掉时，看得出卡在哪
+# 被取消时把还没跑完的几路已经写下的记录印出来：CI 到点（检查.yml 的 timeout-minutes）被停掉时，看得出卡在哪
 cancel_exit() {
   local line
   for line in ${(k)line_pid}; do print -r -- "━ 「$line」这一路没跑完，已经印出来的："; cat $work/$line.log; done

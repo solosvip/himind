@@ -24,6 +24,17 @@ def 还活着(进程号):
         return False
 
 
+def 走了(进程号, 最多等=30):
+    """停掉的信号发出去了，系统收走那个进程还要一会儿，没收走的也算在（电脑忙时不止一眨眼，2026-12-23 #669 的 CI 碰到）：
+    等它走，到点还在才是没停掉。"""
+    截止 = time.monotonic() + 最多等
+    while 还活着(进程号):
+        if time.monotonic() > 截止:
+            return False
+        time.sleep(0.1)
+    return True
+
+
 class 盯着跑测试(unittest.TestCase):
     def test_退出码和输出照命令的(self):
         结果 = subprocess.run(盯着跑 + ['5', '--'] + 子命令('print("第一行"); raise SystemExit(3)'),
@@ -105,7 +116,7 @@ class 盯着跑测试(unittest.TestCase):
             停下 = next(行 for 行 in 结果.stdout.splitlines() if '还没跑完的' in 行)
             self.assertIn('"卡住的那条"()', 停下)
             self.assertNotIn('跑完的那条', 停下)
-            self.assertFalse(还活着(int(号码.read_text())), '卡住的命令没被停掉')
+            self.assertTrue(走了(int(号码.read_text())), '卡住的命令没被停掉')
             # 停掉之前抓了现场（待定 92）：抓到了说在哪；抓不到也说一声，照样停
             self.assertTrue(any('各线程停在哪' in 行 for 行 in 结果.stdout.splitlines()), 结果.stdout)
             # 不在 CI 里不叫 sudo（用户自己的 Mac 上不悄悄用管理员身份跑东西）
@@ -140,7 +151,7 @@ class 盯着跑测试(unittest.TestCase):
             输出, _ = 进程.communicate(timeout=30)
             self.assertEqual(进程.returncode, 130)
             self.assertIn('收到取消', 输出)
-            self.assertFalse(还活着(int(号码.read_text())), '取消以后命令还在跑')
+            self.assertTrue(走了(int(号码.read_text())), '取消以后命令还在跑')
 
     def test_正在往外写时收到取消也照样停下(self):
         # 防：取消正赶上盯着跑把命令的输出往外写，处理取消时再写同一个输出口，Python 报「reentrant call」崩掉，
@@ -179,10 +190,10 @@ class 盯着跑测试(unittest.TestCase):
                                 env={**{名: 值 for 名, 值 in os.environ.items() if 名 != 'GITHUB_ACTIONS'}, 'HIMIND_STALL_SCENE': str(Path(临时) / '现场')})
             self.assertEqual(结果.returncode, 124)
             另一组 = int(号码.read_text())
-            活着 = 还活着(另一组)
-            if 活着:
+            停了 = 走了(另一组)
+            if not 停了:
                 os.kill(另一组, signal.SIGKILL)
-            self.assertFalse(活着, '命令另开一组起的进程没跟着停')
+            self.assertTrue(停了, '命令另开一组起的进程没跟着停')
 
 
 if __name__ == '__main__':

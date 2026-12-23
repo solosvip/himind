@@ -26,7 +26,11 @@ extension Library {
     static func redoTranslatedSummaries(_ database: CoreDatabase, root: URL, timeZone: TimeZone, sources: [Source],
                                         log: @escaping (String) -> Void = AgentLog.write) throws {
         try redo(translatedSummariesKey, try database.previews.translated(sources: [Source.reddit.id, Source.youtube.id]), database, root: root,
-                 timeZone: timeZone, sources: sources, log: log) { "第 \($0) 条收藏列表那一行的简介没换成译文，下次开后台再试：\($1)" }
+                 timeZone: timeZone, sources: sources, log: log) {
+            "第 \($0) 条收藏列表那一行的简介没换成译文，下次开后台再试：\($1)"
+        } rest: {
+            "还有 \($0) 条收藏列表那一行的简介也没换成译文，没逐条记，下次开后台再试"
+        }
     }
 
     /// 核心库 settings 里记「一条里 4 张以后的图也进列表了」的那一格
@@ -38,6 +42,8 @@ extension Library {
                                  log: @escaping (String) -> Void = AgentLog.write) throws {
         try redo(fourPicturesKey, try database.previews.withFourPictures(), database, root: root, timeZone: timeZone, sources: sources, log: log) {
             "第 \($0) 条收藏列表里第 4 张以后的图没补上，下次开后台再试：\($1)"
+        } rest: {
+            "还有 \($0) 条收藏列表里第 4 张以后的图也没补上，没逐条记，下次开后台再试"
         }
     }
 
@@ -59,15 +65,21 @@ extension Library {
     static func redoLocalVideoCovers(_ database: CoreDatabase, root: URL, timeZone: TimeZone, sources: [Source],
                                      log: @escaping (String) -> Void = AgentLog.write) throws {
         try redo(localVideoCoversKey, try database.previews.of(source: Source.video.id), database, root: root, timeZone: timeZone,
-                 sources: sources, log: log) { "第 \($0) 条视频的封面没补上，下次开后台再试：\($1)" }
+                 sources: sources, log: log) {
+            "第 \($0) 条视频的封面没补上，下次开后台再试：\($1)"
+        } rest: {
+            "还有 \($0) 条视频的封面也没补上，没逐条记，下次开后台再试"
+        }
     }
 
-    /// 开库时把这几条的列表信息照原始数据重算一回：都成了在 settings 里记一笔，以后不再过；有没成的下次开库再试
+    /// 开库时把这几条的列表信息照原始数据重算一回：都成了在 settings 里记一笔，以后不再过；有没成的下次开库再试。
+    /// 没成的只逐条记前几条（failed 是一条怎么写），其余合成一句（rest），和 backfillPreviews 一样
     private static func redo(_ key: String, _ items: @autoclosure () throws -> [(id: Int64, source: String, folder: String, saved: Date)],
                              _ database: CoreDatabase, root: URL, timeZone: TimeZone, sources: [Source],
-                             log: (String) -> Void = AgentLog.write, failed: (Int64, any Error) -> String) throws {
+                             log: @escaping (String) -> Void, failed: (Int64, any Error) -> String, rest: @escaping (Int) -> String) throws {
         guard try database.setting(key) == nil else { return }
         var all = true
+        var missed = AgentLogBatch(summary: rest, log: log)
         for item in try items() {
             guard let source = sources.first(where: { $0.id == item.source }) else { continue }
             do {
@@ -76,9 +88,10 @@ extension Library {
                 }
             } catch {
                 all = false
-                log(failed(item.id, error))
+                missed.write(failed(item.id, error))
             }
         }
+        missed.finish()
         if all { try database.setSetting(key, "1") }
     }
 

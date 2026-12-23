@@ -72,9 +72,7 @@ youtube_pid=""
 reddit_pid=""
 web_pid=""
 browser_open=""
-# 装扩展时 agent-browser 自己会开有窗口的浏览器：窗口出现在屏幕上，用户的鼠标移过去就打断悬停类检查（本机实测连挂两次）。
-# 把 Chrome 的新无窗口模式（支持扩展）直接交给浏览器，整个检查在后台跑，不占屏幕、不受鼠标影响。
-ab() { AGENT_BROWSER_SESSION="$session" agent-browser --extension "$extension_copy" --args --headless=new "$@"; }
+source "$here/看页面.sh"
 # agent-browser 只在浏览器启动时装扩展；每轮先关自己的会话，防止沿用上一轮的副本。
 AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
 stop_backend() {
@@ -103,10 +101,6 @@ start_backend() {
   backend_pid=$!
   wait_backend
 }
-# 没通过时的页面现场：窗口多大、滚到哪；每个按钮「编号:状态 @离窗口顶多远」，在窗口外的、中心被别的东西盖住的，都标出来。
-scene() {
-  ab eval "JSON.stringify({page: location.pathname, visibility: document.visibilityState, window: innerWidth + 'x' + innerHeight + ' 外框 ' + outerWidth + 'x' + outerHeight + ' 可见 ' + Math.round(visualViewport.width) + 'x' + Math.round(visualViewport.height), scrollY, cardClicks: window.cardClickCount, toast: document.getElementById('himind-toast')?.textContent, buttons: [...document.querySelectorAll('.himind-save-button')].map((b) => { const r=b.getBoundingClientRect(); const shown=r.bottom>0 && r.top<innerHeight; const hit=shown && document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); const note=!shown ? ' 在窗口外' : hit && !b.contains(hit) ? ' 被盖住:' + hit.tagName + (hit.closest('[data-case]') ? '@' + hit.closest('[data-case]').dataset.case : '') : ''; return b.dataset.himindId + ':' + b.dataset.state + ' @' + Math.round(r.top) + note; })})"
-}
 cleanup() {
   local result=$?
   # 没通过时先留截图和现场再关浏览器（CI 会把这个临时目录传回来）；只留一次，浏览器没开过就不留。
@@ -133,12 +127,6 @@ cleanup() {
 exec {scene_out}>&1 {scene_err}>&2
 trap 'cleanup >&$scene_out 2>&$scene_err' EXIT INT TERM
 trap 'cleanup >&$scene_out 2>&$scene_err' ZERR
-check() {
-  local name=$1 expression=$2 output
-  output=$(ab eval "$expression" 2>&1) || { print -r -- "✗ $name：$output"; return 1; }
-  [[ "$output" == "true" ]] || { print -r -- "✗ $name：实际 $output"; return 1; }
-  print -r -- "✓ $name"
-}
 # 后台收到了什么：假后台记在 collected.json；真后台的从临时资料库里整理成同样的样子再核对
 saved_on_backend() {
   local file="$data_dir/collected.json"
@@ -148,33 +136,12 @@ saved_on_backend() {
   fi
   python3 - "$file" "$@"
 }
-button() { print -r -- "document.querySelector(\"[data-case='$1'] .himind-save-button\")"; }
-# 点击、悬停前先把元素滚到窗口正中：agent-browser 只看元素顶边在不在窗口里，按钮只露出一两像素时它不滚动、直接点中心，
-# 就点到窗口外去了（GitHub 上 557 高的窗口里实测，点击丢了、什么都没发生）。
-act() { ab scrollintoview "$2" >/dev/null && ab "$1" "$2" >/dev/null; }
-state_is() { ab wait --fn "$(button $1)?.dataset.state === '$2'" >/dev/null || { print -r -- "✗ 等 $1 变成 $2 超时，实际：$(ab eval "$(button $1)?.dataset.state + ' / ' + document.getElementById('himind-toast')?.textContent")"; cat "$work/backend.log"; return 1; }; }
-# 等到条件成立（结果要正好是 true，返回诊断文字不算）；超时就和 check 一样报出实际值。
-expect() { ab wait --fn "($2) === true" >/dev/null 2>&1 || true; check "$1" "$2"; }
-# 这几条推文的按钮全是蓝勾（长文上下两个操作栏各一个，都要是）。
-all_saved() { print -r -- "[$(printf "'%s'," "$@")].every((id) => { const found=document.querySelectorAll(\"[data-case='\" + id + \"'] .himind-save-button\"); return found.length > 0 && [...found].every((b) => b.dataset.state === 'saved'); })"; }
-toast_has() { ab wait --fn "document.getElementById('himind-toast')?.style.visibility === 'visible' && document.getElementById('himind-toast').textContent.includes('$1')" >/dev/null || { print -r -- "✗ 等提示「$1」超时，实际：$(ab eval "document.getElementById('himind-toast')?.textContent + ' / ' + document.getElementById('himind-toast')?.style.visibility")"; return 1; }; }
 # 拨 himind 设置里某个来源的自动保存（抖音、YouTube、Reddit 那几段用）：假后台照资料目录里的 auto_save.json，真后台照设置接口拨 <来源>_auto_save
 auto_save_switch() {
   if [[ -z $real ]]; then print -r -- "{\"$1\": $2}" >"$data_dir/auto_save.json"; return; fi
   local code=$(curl -s -o "$work/拨开关.txt" -w '%{http_code}' -X PUT -H 'Content-Type: application/json' \
     --data "{\"$1_auto_save\": $2}" "http://127.0.0.1:$backend_port/v1/settings")
   [[ $code == 200 ]] || { print -r -- "✗ 真后台拨 $1 自动保存没成（$code）：$(cat "$work/拨开关.txt")"; return 1; }
-}
-# 新版推特（2026-12）那一排：按钮跟在分享后面、在同一格里，图标和分享的竖直居中对齐、中心隔一个方格（$3，推特自己图标的间距），
-# 按钮那格的右边就是操作栏的右边，图标 $2 px。
-aligned() {
-  print -r -- "(() => { const bar=document.querySelector(\"$1\"); const share=bar.querySelector('[data-engagement-action=share]');
-    const mine=share.parentElement.lastElementChild; if (!mine?.classList.contains('himind-save-button')) return 'not-last';
-    const s=share.querySelector('svg').getBoundingClientRect(), icon=mine.querySelector('svg').getBoundingClientRect(), box=mine.getBoundingClientRect();
-    const dy=Math.abs((icon.top+icon.height/2)-(s.top+s.height/2)), dx=(icon.left+icon.width/2)-(s.left+s.width/2);
-    const edge=bar.getBoundingClientRect().right-box.right;
-    const fine=dy<0.5 && Math.abs(dx-$3)<0.5 && Math.abs(edge)<0.5 && Math.abs(icon.width-$2)<0.01 && box.width===$3;
-    return fine ? true : JSON.stringify({dy,dx,edge,w:icon.width,box:box.width}); })()"
 }
 
 # 这个文件夹里叫「…单元测试.mjs」的都跑，不手写名单（防：新加了一份忘了写进来，谁也不知道它没跑）
@@ -184,6 +151,7 @@ print -r -- "✓ 单元测试：$(grep -c '^✔' "$work/单元测试.txt") 组�
 
 cp -R "$extension_root" "$extension_copy"
 rm -rf "$extension_copy/检查"
+cp "$here/记提示.js" "$extension_copy/"
 node - "$extension_copy" "$backend_port" "$page_port" "$wechat_port" "$xhs_port" "$douyin_port" "$youtube_port" "$reddit_port" "$web_port" <<'NODE'
 const fs = require("fs");
 const path = require("path");
@@ -242,6 +210,9 @@ for (const entry of manifest.content_scripts) {
     delete entry.exclude_matches;
   } else entry.matches.push(fake);
 }
+// 记提示.js：每个仿页面上一开始就记着提示说过什么、按钮变过什么样
+const fakes = [...new Set(manifest.content_scripts.flatMap((entry) => entry.matches.filter((one) => one.startsWith("http://127.0.0.1:"))))];
+manifest.content_scripts.push({ matches: fakes, js: ["记提示.js"], run_at: "document_start", world: "MAIN" });
 fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2));
 const protocolFile = path.join(dir, "通用", "协议.js");
 const protocol = fs.readFileSync(protocolFile, "utf8");
@@ -253,6 +224,12 @@ const dotFile = path.join(dir, "平台", "网页", "小圆钮.js");
 const dot = fs.readFileSync(dotFile, "utf8");
 if (dot.split('mode: "closed"').length !== 2) throw new Error("小圆钮那一层应该是关着的（closed），只写一处");
 fs.writeFileSync(dotFile, dot.replace('mode: "closed"', 'mode: "open"'));
+// 带按钮的提示正式的留 8 秒，副本里留 60 秒：电脑忙时，从提示出来到点上「撤销」中间那几句命令就要十几秒
+const tokensFile = path.join(dir, "通用", "视觉令牌.js");
+const tokens = fs.readFileSync(tokensFile, "utf8");
+const lifetime = "toastActionLifetime: 8000,";
+if (tokens.split(lifetime).length !== 2) throw new Error("通用/视觉令牌.js 里找不到唯一一处 " + lifetime);
+fs.writeFileSync(tokensFile, tokens.replace(lifetime, "toastActionLifetime: 60000,"));
 NODE
 print -r -- "✓ 临时 manifest：正式文件只认 x.com、公众号文章页、小红书、抖音、YouTube、新版 Reddit 的网页版，普通网页一组把这些都排除在外，本机只连 17861；检查用的副本才放行各自的仿页面"
 ! grep -rq 17861 "$extension_copy" || { print -r -- "✗ 检查用的插件副本里还有 17861：$(grep -rl 17861 "$extension_copy")"; exit 1; }

@@ -19,5 +19,6 @@ export default defineConfig({
       output: { entryFileNames: (chunk) => (chunk.name === 'page-frame' ? 'page-frame.js' : 'assets/[name]-[hash].js') },
     },
   },
-  test: { include: ['src/**/*.test.ts', 'src/**/*.test.tsx'] },
+  // 一条最多跑 60 秒（默认 5 秒）：平时一条不到 1 秒，电脑很忙时造十万条假数据的那几条要十几秒（2026-12-23 #669 的 CI）；真停住的 60 秒也停
+  test: { include: ['src/**/*.test.ts', 'src/**/*.test.tsx'], testTimeout: 60_000, hookTimeout: 60_000 },
 });

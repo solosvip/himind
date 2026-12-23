@@ -49,7 +49,7 @@ do {
     let restarts = RestartLog(root: options.library)
     // 隔多久问一回：平时 10 秒；检查把 limit 调短时跟着短（limit 的一半），不然要等到下一回问才看得出
     let watch = StallWatch(probes: [.mainThread, .library(agent.library)], every: min(10, options.stallLimit / 2), limit: options.stallLimit) { stall in
-        let entry = restarts.write(stall, at: Date(), sample: RestartLog.sampleSelf)
+        let entry = restarts.write(stall, at: Date()) { RestartLog.sampleSelf(into: $0, limit: options.sampleLimit) }
         AgentLog.write("\(stall.part)：\(stall.seconds) 秒没有回话，记下了（\(entry.sample ?? "各条线停在哪没采到")），退出等系统再开")
         exit(3)
     }

@@ -161,8 +161,11 @@ exits_at_once() {
   [[ $code == 2 ]] && grep -q "$reason" $work/拒绝.log || { print -r -- "✗ $name：没照规矩退出（$code）：$(cat $work/拒绝.log)"; return 1; }
 }
 # 后台的 Telegram 机器人一直连本机的假 Telegram（第 26 张工单），绝不连真的；备份到服务器时不开 ssh，用系统自带的 sftp-server 当服务器（第 28 张）
+# 卡住.sh 用的：让资料库卡住的接口；采「各条线停在哪」最多等 60 秒（平时 10 秒，虚拟机里几路一起跑时偶发采不完，待定 130）
+stall_flags=(--stall-switch --sample-limit 180)
 start_agent() {
-  "$app/Contents/MacOS/Agent" --library $library --port $agent_port --offline --telegram http://127.0.0.1:$tg_port --sftp-command /usr/libexec/sftp-server --stall-switch >>$work/后台.log 2>&1 &
+  "$app/Contents/MacOS/Agent" --library $library --port $agent_port --offline $stall_flags \
+    --telegram http://127.0.0.1:$tg_port --sftp-command /usr/libexec/sftp-server >>$work/后台.log 2>&1 &
   agent_pid=$!
   for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$agent_port/" && return; sleep 0.1; done
   print -r -- "✗ 后台 5 秒内没开起来："; cat $work/后台.log; return 1
