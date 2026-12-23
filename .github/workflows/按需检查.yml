@@ -2,6 +2,7 @@
 # 或者 gh workflow run 按需检查.yml -f what=百万条（加 --ref 分支名 就是查那条分支）。
 #   百万条    列表、搜索、时间轴装着一百万条还快不快：发布前必跑，改了列表、搜索、时间轴、长列表时也跑一次
 #   备份快慢  造 90 份历史版本、10 万个文件，量头一回比、日常一回比、整理要多久：改了备份比差异、留存版本时跑一次
+#   真ffmpeg  装上真的 ffmpeg，看假视频骗不骗得它去联网、正常的视频取不取得出声音：改了取声音那一步、发布前跑一次
 #   原型      两版定稿的界面原型打开还好不好
 name: 按需检查
 
@@ -12,7 +13,7 @@ on:
         description: 跑哪一样
         type: choice
         required: true
-        options: [百万条, 备份快慢, 原型]
+        options: [百万条, 备份快慢, 真ffmpeg, 原型]
 
 permissions:
   contents: read
@@ -28,7 +29,7 @@ env:
 jobs:
   backend:
     name: ${{ inputs.what }} ${{ matrix.part }}
-    if: inputs.what != '原型'
+    if: inputs.what == '百万条' || inputs.what == '备份快慢'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -46,6 +47,17 @@ jobs:
         env:
           WHAT: ${{ inputs.what }}
           PART: ${{ matrix.part }}
+
+  ffmpeg:
+    name: 真ffmpeg
+    if: inputs.what == '真ffmpeg'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install --quiet ffmpeg
+      - uses: ./.github/actions/备苹果测试机
+      - run: python3 工具/跑检查.py 真ffmpeg
 
   prototypes:
     name: 原型

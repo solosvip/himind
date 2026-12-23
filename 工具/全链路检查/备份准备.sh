@@ -14,7 +14,7 @@ ask_backup password "{\"password\":\"$backup_pw\"}"
 security find-generic-password -s $bundle_id.backup -a password >/dev/null 2>&1 || { print -r -- "✗ 钥匙串里没有备份密码（服务名 $bundle_id.backup）"; exit 1; }
 ask_backup destinations "{\"kind\":\"folder\",\"path\":\"$backup_disk\"}"
 ask_backup run '{}'
-for _ in {1..300}; do [[ -n $(backup_newest) ]] && break; sleep 0.1; done
+for _ in {1..900}; do [[ -n $(backup_files) ]] && break; sleep 0.1; done
 [[ -n $(backup_newest) ]] || { print -r -- "✗ 叫后台立即备份，备份盘里没有一份：$(ls $backup_disk) $(tail -3 $work/后台.log)"; exit 1; }
 print -r -- "✓ 后台用应用里带的 restic 在备份盘里备了一份，密码进了钥匙串（防：打包漏了 restic，或者带进去的开不动）"
 ev "document.querySelector('[data-foot=settings]')?.click(); true" >/dev/null

@@ -6,6 +6,7 @@ import importlib.util
 import io
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -45,6 +46,19 @@ class 跑检查(unittest.TestCase):
         没过, 出 = self.跑(('网页', 印('⚠ 偶发：网页（notes）第一回没过，单独再跑一回过了')))
         self.assertEqual(没过, [])
         self.assertIn('::warning title=偶发没过::网页（notes）第一回没过，单独再跑一回过了', 出)
+
+    def test_一次就过的才留话说能沿用(self):
+        """防：重跑才过、量不准的也记成过了，下回不跑，那条毛病再也露不了面"""
+        for 几样, 要 in (([('甲', 印('甲'))], 'clean=yes\n'),
+                       ([('甲', 印('甲')), ('乙', 印('乙', 1))], ''),
+                       ([('甲', 印('⚠ 偶发：甲第一回没过'))], ''),
+                       ([('甲', 印('::warning title=量不准::这台机器慢'))], '')):
+            with tempfile.TemporaryDirectory() as 夹:
+                文件 = Path(夹) / '出'
+                文件.touch()
+                with patch.dict(os.environ, {'GITHUB_OUTPUT': str(文件)}):
+                    self.跑(*几样)
+                self.assertEqual(文件.read_text(encoding='utf-8'), 要, 几样)
 
     def test_不在GitHub上不印那几行记号(self):
         self.assertNotIn('::error', self.跑(('甲', 印('甲', 1)), 在GitHub上='')[1])
