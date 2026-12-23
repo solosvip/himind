@@ -26,6 +26,11 @@ describe('读令牌里的颜色', () => {
     expect(inks.paper).toEqual([255, 255, 255]);
   });
 
+  it('打包压短的三位写法照样读对', () => {
+    expect(hexInk('#fff')).toEqual([255, 255, 255]);
+    expect(hexInk('#1a2')).toEqual([17, 170, 34]);
+  });
+
   it('别的写法、没有这个令牌：当场报错，不画成黑的', () => {
     expect(() => hexInk('rgb(0,0,0)')).toThrow();
     expect(() => inksFrom(() => '')).toThrow();

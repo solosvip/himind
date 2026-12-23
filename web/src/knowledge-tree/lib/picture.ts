@@ -15,11 +15,12 @@ export interface Inks {
   paper: Ink;
 }
 
-/** 「#RRGGBB」读成红绿蓝；令牌里写别的写法是写错了 */
+/** 「#RRGGBB」读成红绿蓝（打包时会把 #FFFFFF 压成 #fff，三位的也认）；别的写法是写错了 */
 export function hexInk(text: string): Ink {
-  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(text.trim());
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim())?.[1];
   if (!hex) throw new Error(`颜色要写成 #RRGGBB：${text}`);
-  return [parseInt(hex[1]!, 16), parseInt(hex[2]!, 16), parseInt(hex[3]!, 16)];
+  const full = hex.length === 3 ? [...hex].map((one) => one + one).join('') : hex;
+  return [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16)) as unknown as Ink;
 }
 
 /** read 给令牌名（不带 --），回它的值 */
