@@ -110,7 +110,7 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
           </div>
         )}
       </div>
-      <Intro tree={tree} now={now} onOpen={onOpen} />
+      <Intro tree={tree} now={now} since={since} onOpen={onOpen} />
       {grown && <Legend per={grown.plan.per} grain={grown.plan.grain} heaps={tree.river.grain} capped={grown.plan.capped} />}
     </div>
   );

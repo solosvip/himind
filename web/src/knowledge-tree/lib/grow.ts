@@ -239,10 +239,11 @@ function clearLine(strands: readonly GrownStrand[], names: readonly TrunkName[],
 }
 
 /** 照这一种画法排；这个窗口里摆不下回 needs（要多宽） */
-function lay(plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift: number, pass: number): Grown | { needs: number } {
+function lay(plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift: number, pass: number, bare: boolean): Grown | { needs: number } {
   const { scale, ground, nameSize, trunkSize, stone } = frameOf(box);
   const nameLine = ground - 226 * scale + 8 - lift;
-  const corners = { left: { width: 400, height: 236 }, right: { width: 190, height: 222 } };
+  // 窗口窄时四周的说明收起来了（knowledgeTree.css），不给它们留地方
+  const corners = bare ? null : { left: { width: 400, height: 236 }, right: { width: 190, height: 222 } };
   const land: Ground = { ground, scale, pad: 34, nameSize, trunkSize, nameLine, corners };
   const placed = arrange(plan, box, land, measure);
   if ('needs' in placed) return placed;
@@ -292,7 +293,7 @@ function lay(plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift:
 
   const need = clearLine(strands, trunkNames, nameLine, trunkSize);
   if (need < nameLine - 0.5 && pass < 6) {
-    const again = lay(plan, tree, box, measure, lift + (nameLine - need), pass + 1);
+    const again = lay(plan, tree, box, measure, lift + (nameLine - need), pass + 1, bare);
     if (!('needs' in again)) return again;
   }
   return { plan, width: box.width, height: box.height, ground, cx, stone, nameSize, trunkSize, stems, trunkNames, strands, soil };
@@ -300,20 +301,23 @@ function lay(plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift:
 
 /** 树最矮多高：再矮，叶子和名字就顶出画布了。窗口比它矮，页面上下滚 */
 const LOWEST = 600;
+/** 窗口窄到这个数，四周的说明收起 */
+const NARROW = 760;
 
 /** 整棵树。从细到粗挑头一种摆得下的画法；最粗的也摆不下就放宽画布，页面左右滚 */
 export function growTree(tree: KnowledgeTree, shown: Size, measure: Measure, since: string): Grown {
   const box = { width: shown.width, height: Math.max(shown.height, LOWEST) };
+  const bare = shown.width <= NARROW;
   let widest = box.width;
   let last: Plan | null = null;
   for (const grain of grainsFor(tree)) {
     last = planOf(tree, grain, since);
-    const out = lay(last, tree, box, measure, 0, 0);
+    const out = lay(last, tree, box, measure, 0, 0, bare);
     if (!('needs' in out)) return out;
     widest = out.needs;
   }
   for (let width = Math.ceil(widest); ; width = Math.ceil(width * 1.15)) {
-    const out = lay(last!, tree, { width, height: box.height }, measure, 0, 0);
+    const out = lay(last!, tree, { width, height: box.height }, measure, 0, 0, bare);
     if (!('needs' in out)) return out;
   }
 }

@@ -24,10 +24,12 @@ const PER_HEAP: Record<River['grain'], string> = { week: '一周', month: '一�
 interface IntroProps {
   tree: KnowledgeTree;
   now: string;
+  /** 从什么时候起算「最近更新」 */
+  since: string;
   onOpen(target: Target): void;
 }
 
-export function Intro({ tree, now, onOpen }: IntroProps) {
+export function Intro({ tree, now, since, onOpen }: IntroProps) {
   const { items, topics, written } = tree.totals;
   const today = Date.parse(now);
   return (
@@ -44,7 +46,7 @@ export function Intro({ tree, now, onOpen }: IntroProps) {
               return (
                 <li key={topic.id}>
                   <button type="button" className="part-focus" onClick={() => onOpen({ kind: 'topic', id: topic.id })}>
-                    <Leaflet tier={leafTier({ fresh: false, updatedAt: topic.updatedAt }, today)} />
+                    <Leaflet tier={leafTier({ fresh: topic.updatedAt >= since, updatedAt: topic.updatedAt }, today)} />
                     <span>
                       {topic.name}
                       <small>{`${day.getMonth() + 1}.${day.getDate()}`}</small>
@@ -114,7 +116,7 @@ export function AskBox({ cx, stone }: { cx: number; stone: Stone }) {
       <Icon name="search" size="md" />
       <input type="text" aria-label="向知识库提问" placeholder="向知识库提问" autoComplete="off" spellCheck={false} />
       <button type="submit" className="part-focus" aria-label="提问">
-        <Icon name="up" size="md" />
+        <Icon name="arrowLeft" size="md" />
       </button>
     </form>
   );

@@ -27,6 +27,8 @@ ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || 
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 expect "打开知识库：整棵树画出来了（防：接线接漏了，一片空白）" "document.querySelectorAll('.kt-name').length > 10 && document.querySelector('.kt-canvas').width > 0"
 check "线和叶子真画到画布上了（防：颜色读不出来，画布是空的）" "$painted"
+check "标题靠着内容区的左上角（防：按居中的那一栏排，标题悬在半当中）" \
+  "document.querySelector('.list-pane .tb-h').getBoundingClientRect().left - document.querySelector('.kt').getBoundingClientRect().left < 80"
 check "树上的名字彼此不压（防：主题一多就叠成一团）" "JSON.stringify($crowded) === '[]'"
 check "名字和日期都在树那一块里（防：靠边的被切掉一半）" "JSON.stringify($outside) === '[]'"
 check "侧栏换成知识库自己的：知识树、最近更新、待归类三行，下面是主干" \
