@@ -62,8 +62,29 @@ class Process: Foundation.Process, @unchecked Sendable {
         return fcntl(null, F_DUPFD_CLOEXEC, min(getdtablesize(), 4096) - 1)
     }()
 
+    /// 系统的 Process 起程序时，给自己挂了一个抓着自己的记号，只有 waitUntilExit() 拆得开；我们靠 terminationHandler 收尾、不叫它，
+    /// 程序对象连同交给它的管道就一直不放，读的那头一直开着。开着的号过了一千三百多个，起程序会读过界、整个检查程序崩掉
+    /// （2026-12-23「后台 6/7」）。所以程序一结束就自己叫一回：这时已经结束，马上返回
+    private static let cleanup = NSLock()
+
+    override func waitUntilExit() {
+        while isRunning { usleep(10_000) }
+        Self.cleanup.lock()
+        defer { Self.cleanup.unlock() }  // 调用方也在等的话，两边别同时拆
+        super.waitUntilExit()
+    }
+
     override func run() throws {
         _ = Self.highest
+        // 开着的号太多就在这儿停，说清楚为什么：不然是过一阵在系统库里崩一下，看不出是谁没关
+        let spare = open("/dev/null", O_RDONLY | O_CLOEXEC)
+        close(spare)
+        precondition(spare < 1000, "开着的号太多（新开一个拿到的是 \(spare)），先查谁没关：过了一千三百个，起程序会让整个进程崩掉")
+        let after = terminationHandler
+        terminationHandler = { done in
+            done.waitUntilExit()
+            after?(done)
+        }
         var none = sigset_t(), before = sigset_t()
         sigemptyset(&none)
         pthread_sigmask(SIG_SETMASK, &none, &before)
