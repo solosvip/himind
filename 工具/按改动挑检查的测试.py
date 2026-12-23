@@ -122,7 +122,7 @@ class 只跑规则的工具没被别的检查用上(unittest.TestCase):
         for 检查 in 检查们:
             for 行 in 检查.read_text(encoding='utf-8', errors='replace').splitlines():
                 正文 = 行.strip()
-                if 正文.startswith(('#', '//')):
+                if 正文.startswith(('#', '//', "- '")):   # 「- '…'」是工作流开头照这份清单生成的 paths，不是真的用到
                     continue
                 用到 += ['%s 用到 %s' % (检查.relative_to(根), 位置) for 位置 in 只规则 if Path(位置).name in 正文]
         self.assertEqual(用到, [])
