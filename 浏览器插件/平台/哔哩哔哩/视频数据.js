@@ -1,0 +1,129 @@
+(() => {
+  "use strict";
+
+  // 哔哩哔哩视频（哔哩哔哩这条线第 03 张）：认地址里的视频编号和第几集、拿这一条的数据、拼收件请求。
+  // 交给 himind 的 raw 是 { videoData, tags, page }，用哔哩哔哩自己的字段名（后台 BiliVideo 开头写着），videoData 只留下用得上的几样。
+  // 数据先问页面那一层要（页面数据.js）；换了视频以后页面上那一份可能还是上一条的，就等它换过来；一直不换就自己向哔哩哔哩要一次
+  // （公开的读接口，页面自己也用它）。不从界面上扒字。一个 BV 号一条，不管几集；存的时候记下正在看第几集。
+  const protocol = globalThis.HimindProtocol;
+  const SOURCE = "bili";
+  const HOST = "https://www.bilibili.com";
+  const API = "https://api.bilibili.com/x";
+  const ASK = "himind-bili-ask";
+  const ANSWER = "himind-bili-answer";
+  /** 等页面换过来最多等多久、隔多久看一次 */
+  const WAIT = 2400;
+  const STEP = 300;
+  const TEXT = Object.freeze({ missing: "这个视频还没读到，稍等一下再点；一直不行就刷新页面" });
+
+  /** 视频页地址里的编号和第几集：/video/BV…（老链接是 /video/av…）；别的页面（番剧、课程、首页）是 null */
+  function directOf(url) {
+    try {
+      const parsed = new URL(url);
+      const id = parsed.pathname.match(/^\/video\/(BV[A-Za-z0-9]{10}|av\d{1,18})\/?$/)?.[1];
+      if (!id) return null;
+      const page = Number(parsed.searchParams.get("p"));
+      const old = id.startsWith("av");
+      return { bvid: old ? "" : id, aid: old ? Number(id.slice(2)) : 0, page: Number.isSafeInteger(page) && page > 1 ? page : 1 };
+    } catch {
+      return null;
+    }
+  }
+
+  const watchUrl = (bvid) => `${HOST}/video/${bvid}`;
+
+  /** 问存过没有、收件时带上的这一页的地址：只留编号和第几集，跟踪参数不带 */
+  function pageUrl(url) {
+    const found = directOf(url);
+    if (!found) return "";
+    const base = watchUrl(found.bvid || `av${found.aid}`);
+    return found.page > 1 ? `${base}?p=${found.page}` : base;
+  }
+
+  let asks = 0;
+  /** 问页面那一层，当场回；full 要整份视频数据。没人答是 null */
+  function ask(doc, { full = false } = {}) {
+    asks += 1;
+    const mine = asks;
+    let reply = null;
+    const listen = (event) => {
+      try {
+        const got = JSON.parse(String(event.detail));
+        if (got?.ask === mine) reply = got;
+      } catch {
+        // 不是我们的回话
+      }
+    };
+    doc.addEventListener(ANSWER, listen);
+    doc.dispatchEvent(new CustomEvent(ASK, { detail: JSON.stringify({ ask: mine, full }) }));
+    doc.removeEventListener(ANSWER, listen);
+    return reply;
+  }
+
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function get(fetcher, path) {
+    const response = await fetcher(`${API}${path}`, { credentials: "include" });
+    const body = await response.json();
+    return body?.code === 0 ? body.data : null;
+  }
+
+  /** 这一条的 { videoData, tags }：页面上那一份编号对得上就用；等不到自己要一次。都拿不到是 null */
+  async function read(doc, bvid, { fetcher = globalThis.fetch.bind(globalThis), wait = WAIT, step = STEP } = {}) {
+    for (let waited = 0; ; waited += step) {
+      const reply = ask(doc, { full: true });
+      if (reply?.videoData && reply.bvid === bvid) return { videoData: reply.videoData, tags: reply.tags };
+      if (waited >= wait) break;
+      await pause(step);
+    }
+    try {
+      const query = `?bvid=${encodeURIComponent(bvid)}`;
+      const videoData = await get(fetcher, `/web-interface/view${query}`);
+      if (videoData?.bvid !== bvid) return null;
+      // 标签要不到不耽误存视频
+      const tags = await get(fetcher, `/tag/archive/tags${query}`).catch(() => null);
+      return { videoData, tags: tags || [] };
+    } catch {
+      return null;
+    }
+  }
+
+  const pick = (from, keys) => Object.fromEntries(keys.filter((key) => from?.[key] !== undefined && from[key] !== null).map((key) => [key, from[key]]));
+  const SIZE = ["width", "height", "rotate"];
+
+  /** 只留后台用得上的几样（BiliVideo 开头那一张单子） */
+  function trimmed(video) {
+    const out = pick(video, ["bvid", "title", "desc", "pubdate", "duration", "pic", "redirect_url"]);
+    out.owner = pick(video.owner, ["mid", "name", "face"]);
+    out.stat = pick(video.stat, ["view", "danmaku", "reply", "like", "coin", "favorite", "share"]);
+    out.dimension = pick(video.dimension, SIZE);
+    out.pages = (Array.isArray(video.pages) ? video.pages : []).map((page) => {
+      const part = pick(page, ["cid", "page", "part", "duration"]);
+      if (page?.dimension) part.dimension = pick(page.dimension, SIZE);
+      return part;
+    });
+    if (video.ugc_season) out.ugc_season = pick(video.ugc_season, ["id", "title"]);
+    return out;
+  }
+
+  /** 交给保存流程的：拿到的这一条拼成收件请求；拿不到的说清怎么办 */
+  function prepare(data, bvid, action, url, capturedAt) {
+    const video = data?.videoData;
+    if (!video || video.bvid !== bvid) return { problem: TEXT.missing };
+    const tags = (Array.isArray(data.tags) ? data.tags : []).map((tag) => ({ tag_name: String(tag?.tag_name || "") })).filter((tag) => tag.tag_name);
+    const found = directOf(url);
+    const raw = { videoData: trimmed(video), tags, page: found?.page ?? 1 };
+    const name = String(video.owner?.name || "").trim();
+    return {
+      key: bvid,
+      memberIds: [bvid],
+      payload: protocol.makeCollect({
+        source: SOURCE, kind: "video", action, pageUrl: pageUrl(url), rootId: bvid, rootUrl: watchUrl(bvid), raw, capturedAt,
+      }),
+      savedText: name ? `已保存「${name}」的视频` : "已保存这个视频",
+      updatedText: "已重新抓取这个视频",
+    };
+  }
+
+  globalThis.HimindBiliVideo = Object.freeze({ SOURCE, TEXT, ask, directOf, pageUrl, prepare, read, watchUrl });
+})();

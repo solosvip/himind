@@ -1,0 +1,119 @@
+{
+  "说明": "插件交给后台的哔哩哔哩收件请求（POST /v1/collect），全是编的，字段名照哔哩哔哩页面自己的数据。后台检查和插件检查都照它，改一边要改两边",
+  "single": {
+    "version": 2,
+    "source": "bili",
+    "action": "save",
+    "root": { "kind": "video", "id": "BV1Fake00001", "url": "https://www.bilibili.com/video/BV1Fake00001" },
+    "page_url": "https://www.bilibili.com/video/BV1Fake00001",
+    "captured_at": "2026-11-10T01:00:00.000Z",
+    "raw": {
+      "videoData": {
+        "bvid": "BV1Fake00001",
+        "title": "山顶看一夜星星（延时）",
+        "desc": "第一次拍 *星轨*，\n在山顶守了一整夜。",
+        "pubdate": 1794139200,
+        "duration": 229,
+        "pic": "http://i0.hdslb.com/bfs/archive/fake-cover-1.jpg",
+        "owner": { "mid": 100000001, "name": "虚构的观星人", "face": "http://i0.hdslb.com/bfs/face/fake-face-1.jpg" },
+        "stat": { "view": 123456, "danmaku": 999, "reply": 321, "like": 8000, "coin": 2000, "favorite": 3000, "share": 500 },
+        "dimension": { "width": 3840, "height": 2160, "rotate": 0 },
+        "pages": [
+          { "cid": 1001, "page": 1, "part": "山顶看一夜星星（延时）", "duration": 229, "dimension": { "width": 3840, "height": 2160, "rotate": 0 } }
+        ]
+      },
+      "tags": [{ "tag_name": "星空" }, { "tag_name": "延时摄影" }],
+      "page": 1
+    }
+  },
+  "parts": {
+    "version": 2,
+    "source": "bili",
+    "action": "save",
+    "root": { "kind": "video", "id": "BV1Fake00002", "url": "https://www.bilibili.com/video/BV1Fake00002" },
+    "page_url": "https://www.bilibili.com/video/BV1Fake00002?p=2",
+    "captured_at": "2026-11-10T01:00:00.000Z",
+    "raw": {
+      "videoData": {
+        "bvid": "BV1Fake00002",
+        "title": "虚构的木工入门课",
+        "desc": "",
+        "pubdate": 1794139200,
+        "duration": 1500,
+        "pic": "https://i0.hdslb.com/bfs/archive/fake-cover-2.jpg",
+        "owner": { "mid": 100000002, "name": "虚构的木匠", "face": "" },
+        "stat": { "view": 5000, "danmaku": 10, "reply": 0, "like": 300, "coin": 100, "favorite": 200, "share": 20 },
+        "dimension": { "width": 1920, "height": 1080, "rotate": 0 },
+        "pages": [
+          { "cid": 2001, "page": 1, "part": "认识刨子", "duration": 600, "dimension": { "width": 1920, "height": 1080, "rotate": 0 } },
+          { "cid": 2002, "page": 2, "part": "开榫 [上]", "duration": 500, "dimension": { "width": 1080, "height": 1920, "rotate": 0 } },
+          { "cid": 2003, "page": 3, "part": "开榫 [下]", "duration": 400, "dimension": { "width": 1920, "height": 1080, "rotate": 0 } }
+        ]
+      },
+      "tags": [],
+      "page": 2
+    }
+  },
+  "season": {
+    "version": 2,
+    "source": "bili",
+    "action": "save",
+    "root": { "kind": "video", "id": "BV1Fake00003", "url": "https://www.bilibili.com/video/BV1Fake00003" },
+    "page_url": "https://www.bilibili.com/video/BV1Fake00003",
+    "captured_at": "2026-11-10T01:00:00.000Z",
+    "raw": {
+      "videoData": {
+        "bvid": "BV1Fake00003",
+        "title": "高铁为什么这么稳",
+        "desc": "合集第三期。",
+        "pubdate": 1794139200,
+        "duration": 120,
+        "pic": "https://i0.hdslb.com/bfs/archive/fake-cover-3.jpg",
+        "owner": { "mid": 100000003, "name": "虚构的铁道迷", "face": "https://i0.hdslb.com/bfs/face/fake-face-3.jpg" },
+        "stat": { "view": 800, "danmaku": 0, "reply": 2, "like": 60, "coin": 0, "favorite": 8, "share": 1 },
+        "dimension": { "width": 1920, "height": 1080, "rotate": 0 },
+        "pages": [
+          { "cid": 3001, "page": 1, "part": "高铁为什么这么稳", "duration": 120, "dimension": { "width": 1920, "height": 1080, "rotate": 0 } }
+        ],
+        "ugc_season": { "id": 5001, "title": "虚构的高铁科普" }
+      },
+      "tags": [{ "tag_name": "高铁" }],
+      "page": 1
+    }
+  },
+  "opus": {
+    "version": 2,
+    "source": "bili",
+    "action": "save",
+    "root": { "kind": "note", "id": "900000000000000001", "url": "https://www.bilibili.com/opus/900000000000000001" },
+    "page_url": "https://www.bilibili.com/opus/900000000000000001",
+    "captured_at": "2026-11-10T01:00:00.000Z",
+    "raw": {
+      "opus": {
+        "id_str": "900000000000000001",
+        "modules": [
+          { "module_type": "MODULE_TYPE_TITLE", "module_title": { "text": "想和星空合个影" } },
+          {
+            "module_type": "MODULE_TYPE_AUTHOR",
+            "module_author": { "mid": 100000001, "name": "虚构的观星人", "face": "http://i0.hdslb.com/bfs/face/fake-face-1.jpg", "pub_ts": "1794139200" }
+          },
+          {
+            "module_type": "MODULE_TYPE_CONTENT",
+            "module_content": {
+              "paragraphs": [
+                { "para_type": 1, "text": { "nodes": [{ "type": "TEXT_NODE_TYPE_WORD", "word": { "words": "一、拍摄时间：" } }, { "type": "TEXT_NODE_TYPE_WORD", "word": { "words": "凌晨两点" } }] } },
+                { "para_type": 2, "pic": { "pics": [{ "url": "http://i0.hdslb.com/bfs/article/fake-pic-1.jpg", "width": 3314, "height": 2480 }] } },
+                { "para_type": 1, "text": { "nodes": [{ "type": "TEXT_NODE_TYPE_RICH", "rich": { "text": "@虚构的朋友", "orig_text": "@虚构的朋友" } }, { "type": "TEXT_NODE_TYPE_WORD", "word": { "words": " 借的三脚架 [笑哭]" } }] } },
+                { "para_type": 2, "pic": { "pics": [{ "url": "https://i0.hdslb.com/bfs/article/fake-pic-2.jpg", "width": 1080, "height": 1440 }] } }
+              ]
+            }
+          },
+          {
+            "module_type": "MODULE_TYPE_STAT",
+            "module_stat": { "like": { "count": 4 }, "coin": { "count": 0 }, "favorite": { "count": 2 }, "forward": { "count": 1 }, "comment": { "count": 3 } }
+          }
+        ]
+      }
+    }
+  }
+}

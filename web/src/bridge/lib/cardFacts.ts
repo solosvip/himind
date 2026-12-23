@@ -91,7 +91,8 @@ function backendVideo(title: string, duration: unknown, media: Media[], file: Vi
 
 /** 后台给的图文那一行（公众号的小绿书）：几张图读不懂是 undefined；封面是列表那张缩略图，详情要到全部的图以前先照它画 */
 function backendNote(title: string, count: unknown, media: Media[], likes: number | null, duration: unknown): NoteFacts | undefined {
-  if (!isInteger(count) || count < 1 || (duration !== undefined && typeof duration !== 'string')) return undefined;
+  // 0 张的是没有图的动态（哔哩哔哩，哔哩哔哩这条线第 02 张）：照图文画，卡片上没有封面
+  if (!isInteger(count) || count < 0 || (duration !== undefined && typeof duration !== 'string')) return undefined;
   const first = media[0];
   // 视频笔记：配图头一样是视频（封面当它的缩略图），时长写在那一行的 duration（小红书这条线第 06 张）
   const video = first?.kind === 'video' ? { duration: duration ?? null } : null;

@@ -215,7 +215,8 @@ export function VideoBody({ item, shell, source, info, onAuthor, onSettings, tex
             clock={clock}
           />
         </div>
-      ) : media && (
+      ) : media && !(source?.id === 'bili' && media.lines.length === 0) && (
+        // 哔哩哔哩的视频还没接下载、视频文字（哔哩哔哩这条线第 06、08 张）：没有字时这一块整个不摆，免得说成「本地语音识别未就绪」
         <section className="vd-trans">
           <h2>文字稿</h2>
           {media.lines.length > 0 ? (

@@ -11,6 +11,9 @@
   // tonal 是 YouTube 那种灰圆钮（YouTube这条线第 02 张）：箭头圆放在一个有底色的圆里，指上去底色深一点；label 是圆下面那行字（Shorts 写「himind」），
   // 不写就没有字。圆多大、底色、字的样子由平台照旁边那一项现量了写在按钮的 --himind-… 上（YouTube 跟着窗口大小、深浅色换），没写用 视觉令牌.js 的 tonal…。
   // round 是放在一排胶囊里的圆钮（Reddit 帖子下面那一排，Reddit这条线第 01 张）：和那几颗胶囊一样高，不留边距，离旁边那一颗靠那一排自己的间距。
+  // row 是哔哩哔哩视频下面那一排（哔哩哔哩这条线第 03 张）：图标右边带「保存」，和旁边几项一样大，指上去、存好了整项变蓝；
+  // 贴在那一组的后面浮着、不占排版位置（网页看见那一组变宽会把别的项藏起来）。格子多高多宽、图标多大、字的样子由平台现量了写在
+  // --himind-… 上；data-bare 是放不下字时只留图标。
   // dot 是普通网页右下角那颗小圆钮（网页这条线第 02 张）：白圆带阴影，自己一颗、不跟着网页的哪一排；悬停说明出在它左边。
   // root 是按钮要放进的那一层（小圆钮自己的 shadow）：样式只放进那一层，不往网页里加。
   // 按钮放进别人组件的 shadow 里时（Reddit 那一排在帖子的 shadow 里），网页的样式表进不去：平台先用 adopt(那个 shadow) 把样式放进去，
@@ -78,6 +81,17 @@
       ${SELF}[data-place="tonal"] svg{width:${T.tonalIcon};height:${T.tonalIcon}}
       ${SELF}[data-place="tonal"] .himind-save-caption{margin-top:var(--himind-caption-gap,${T.tonalCaptionGap});
         font:var(--himind-caption-font,${T.tonalCaptionFont});color:var(--himind-caption-color,${T.tonalCaptionText})}
+      ${SELF}[data-place="row"]{position:absolute;left:100%;top:var(--himind-top,0);justify-content:flex-start;width:var(--himind-width,${T.lineWidth});
+        height:var(--himind-height,${T.lineHeight});margin:0;border-radius:0;color:${T.lineText};font:var(--himind-font,${T.lineFont});
+        transition:color ${T.hoverDuration}}
+      ${SELF}[data-place="row"]:hover:not([data-state="loading"]),
+      ${SELF}[data-place="row"][data-state="saved"]{background-color:transparent;color:${T.lineActive}}
+      ${SELF}[data-place="row"]:focus-visible{outline-color:${T.lineActive};outline-offset:2px;border-radius:6px}
+      ${SELF}[data-place="row"] svg{width:var(--himind-icon,${T.lineIcon});height:var(--himind-icon,${T.lineIcon});
+        margin:0 var(--himind-icon-gap,${T.lineIconGap}) 0 0}
+      ${SELF}[data-place="row"][data-bare]{width:var(--himind-icon,${T.lineIcon})}
+      ${SELF}[data-place="row"][data-bare] svg{margin:0}
+      ${SELF}[data-place="row"][data-bare] .himind-save-caption{display:none}
       @keyframes himind-save-spin{to{transform:rotate(360deg)}}
     `;
   }
@@ -111,6 +125,22 @@
     return found;
   }
 
+  /** 哔哩哔哩那一排的图标：实心圆和投币一样大（28 的格子里直径 23）；平常那一态跟着字色走（指上去一起变蓝），存好了是哔哩哔哩的蓝 */
+  function rowIcon(state) {
+    const open = '<svg viewBox="-0.174 -0.174 24.348 24.348" aria-hidden="true">';
+    const stroke = (d, width) => `<path d="${d}" fill="none" stroke="${T.badgeMark}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const disc = (fill) => `<circle cx="12" cy="12" r="10" ${fill}/>`;
+    if (state === "loading") {
+      return `${open}<circle cx="12" cy="12" r="8.9" fill="none" stroke="${T.lineSpinnerTrack}" stroke-width="2.2"/>`
+        + `<path d="M12 3.1a8.9 8.9 0 0 1 8.9 8.9" fill="none" stroke="${T.lineSpinnerArc}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    }
+    if (state === "saved") return `${open}${disc(`style="fill:${T.lineActive}"`)}${stroke("M8.5 12.2l2.1 2.1 4.9-4.9", 2)}</svg>`;
+    if (state === "failed") {
+      return `${open}${disc(`fill="${T.badgeFailed}"`)}${stroke("M12 7.3v5.6", 2.2)}<circle cx="12" cy="16.4" r="1.25" fill="${T.badgeMark}"/></svg>`;
+    }
+    return `${open}${disc('fill="currentColor"')}${stroke("M12 7.2v6.1M8.9 12.2 12 15.3l3.1-3.1", 1.9)}</svg>`;
+  }
+
   /** dark：黑底网页上的样子，默认那一态换成白圆黑箭头、转圈换成白的；存好了、没存上和别处一样 */
   function icon(state, dark = false) {
     const open = '<svg viewBox="0 0 24 24" aria-hidden="true">';
@@ -137,7 +167,7 @@
 
   /** 照状态、深浅画里面：灰圆钮的箭头圆放在 .himind-save-disc 里；带字的（抖音的「保存」、Shorts 的 label）字在后面 */
   function render(button) {
-    const mark = icon(button.dataset.state, button.dataset.tone === "dark");
+    const mark = button.dataset.place === "row" ? rowIcon(button.dataset.state) : icon(button.dataset.state, button.dataset.tone === "dark");
     const words = button.dataset.label ?? (button.dataset.caption ? CAPTION : "");
     const caption = document.createElement("span");
     caption.className = "himind-save-caption";
@@ -169,8 +199,8 @@
     event.stopPropagation();
   }
 
-  function create(id, { large = false, inline = false, tight = false, cell = false, tonal = false, round = false, dot = false, root = null,
-    label = null, dark = false, caption = null, onActivate }) {
+  function create(id, { large = false, inline = false, tight = false, cell = false, tonal = false, round = false, dot = false, row = false,
+    root = null, label = null, dark = false, caption = null, onActivate }) {
     if (root) adopt(root);
     else installStyle();
     const button = document.createElement("button");
@@ -184,6 +214,8 @@
     else if (tonal) button.dataset.place = "tonal";
     else if (round) button.dataset.place = "round";
     else if (dot) button.dataset.place = "dot";
+    else if (row) button.dataset.place = "row";
+    if (row) button.dataset.label = CAPTION;
     if (dot) {
       button.dataset.himindTipSide = "left";
       // 点它不把网页里正打着的字、选中的字弄没

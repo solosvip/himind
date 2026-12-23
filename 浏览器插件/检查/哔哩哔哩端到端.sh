@@ -1,0 +1,138 @@
+# 插件检查的哔哩哔哩那一段（哔哩哔哩这条线第 03 张；跑检查.sh 在 YouTube 那一段后面 source 进来，用它的浏览器、后台和 check、act、
+# toast_has、saved_on_backend 这些小函数）。仿哔哩哔哩视频页上真点：视频下面那一排「分享」后面一格「保存」，和那四个一样大、一样的间距
+# （用户在小样里定的）；窄得放不下带字的一格时只留图标。点了交给后台的是页面上那一份里用得上的几样（和 app/Tests/Samples/BiliCollect.json 一样）。
+# 单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页、首页不放。
+node "$here/仿哔哩哔哩页面.mjs" "$bili_port" >"$work/bili-page.log" 2>&1 &
+bili_pid=$!
+wait_url "http://127.0.0.1:$bili_port/" 仿哔哩哔哩页面 "$work/bili-page.log"
+bili_samples="$repo/app/Tests/Samples/BiliCollect.json"
+bili_one=BV1Fake00001
+bili_parts=BV1Fake00002
+bili_season=BV1Fake00003
+bili_row='.video-toolbar-left-main > .himind-save-button'
+bili_open() {
+  ab open "http://127.0.0.1:$bili_port$1" >/dev/null
+  ab wait --fn "window.biliReady !== undefined" >/dev/null
+}
+bili_state() {
+  ab wait --fn "document.querySelector('$bili_row')?.dataset.state === '$1'" >/dev/null || {
+    local got
+    got=$(ab eval "document.querySelector('$bili_row')?.dataset.state + ' / ' + document.getElementById('himind-toast')?.textContent")
+    print -r -- "✗ 等哔哩哔哩的按钮变成 $1 超时，实际：$got"
+    return 1
+  }
+}
+bili_on() { ab wait --fn "document.querySelector('$bili_row')?.dataset.himindId === '$1'" >/dev/null }
+# 带字的一格：紧跟在分享后面，和分享那一格一样宽（92）、隔 8、一样高、顶对齐；图标 28、贴着格子左边、离字 8；字是「保存」，
+# 字体、基线和旁边那几项的数一样；颜色是 $1（没存过的和旁边一样灰，存过的是哔哩哔哩的蓝）
+bili_aligned() {
+  print -r -- "(() => { const share = document.querySelector('.video-share-wrap').parentElement; const mine = share.nextElementSibling;
+  if (!mine?.classList.contains('himind-save-button')) return 'not-after-share';
+  const fav = share.previousElementSibling.getBoundingClientRect(), a = share.getBoundingClientRect(), b = mine.getBoundingClientRect();
+  const icon = mine.querySelector('svg').getBoundingClientRect(), words = mine.querySelector('.himind-save-caption');
+  const theirs = document.querySelector('.video-like .video-toolbar-item-text'), w = words.getBoundingClientRect(), t = theirs.getBoundingClientRect();
+  const got = { width: [b.width, a.width], gap: [b.left - a.right, a.left - fav.right], top: b.top - a.top, height: [b.height, a.height],
+    icon: [icon.width, icon.height, icon.left - b.left, w.left - icon.right], words: words.textContent, text: [w.top - t.top, w.height - t.height],
+    font: getComputedStyle(words).font === getComputedStyle(theirs).font, color: getComputedStyle(words).color };
+  const near = (x, y) => Math.abs(x - y) < 0.5;
+  return (got.width.every((one) => one === 92) && got.gap.every((one) => near(one, 8)) && near(got.top, 0) && got.height.every((one) => one === 28)
+    && got.icon[0] === 28 && got.icon[1] === 28 && near(got.icon[2], 0) && near(got.icon[3], 8) && got.words === '保存'
+    && got.text.every((one) => near(one, 0)) && got.font && got.color === '$1') || JSON.stringify(got); })()"
+}
+
+# 一、首页、番剧页不放
+bili_open "/"
+check "哔哩哔哩：首页的卡片上没有按钮（封面上的按钮是第 04 张）" "!document.querySelector('.himind-save-button')"
+bili_open "/bangumi/play/ep1"
+sleep 1
+check "哔哩哔哩：番剧页长着一样的那一排，不放按钮（防：点了才说不收）" "!document.querySelector('.himind-save-button')"
+
+# 二、网页还没接管那一排：不往里插；接管了才放
+bili_open "/video/$bili_one?mounted=0"
+sleep 1
+check "哔哩哔哩：网页还没接管那一排时不放（防：抢在前面插东西，整页错乱）" "!document.querySelector('.himind-save-button')"
+ab eval "window.biliMount()" >/dev/null
+bili_on "$bili_one"
+check "哔哩哔哩：接管以后按钮在「分享」后面，只放一个" "document.querySelectorAll('.himind-save-button').length === 1"
+check "哔哩哔哩：左边那一组还是四格那么宽（防：真站缩窗时看它变宽，就把「稿件举报」「记笔记」藏起来）" \
+  "document.querySelector('.video-toolbar-left').getBoundingClientRect().width === 400"
+check "哔哩哔哩：按钮和旁边四个一样：格子一样宽、隔 8、顶对齐，图标 28、离字 8，字是「保存」、字体颜色基线和旁边的数一样" "$(bili_aligned 'rgb(97, 102, 109)')"
+act hover "$bili_row"
+ab wait --fn "document.getElementById('himind-tooltip')?.style.visibility === 'visible'" >/dev/null
+sleep 0.3  # 颜色 0.2 秒变过去
+check "哔哩哔哩：指上去图标和字变哔哩哔哩的蓝、没有底色，悬停说明「保存到 himind」" \
+  "getComputedStyle(document.querySelector('$bili_row')).color === 'rgb(0, 174, 236)'
+    && getComputedStyle(document.querySelector('$bili_row')).backgroundColor === 'rgba(0, 0, 0, 0)'
+    && document.getElementById('himind-tooltip').textContent === '保存到 himind'"
+
+# 三、单个视频点保存
+act click "$bili_row"
+bili_state saved
+toast_has "已保存「虚构的观星人」的视频"
+saved_on_backend "$bili_one" "$bili_samples" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1]))[sys.argv[2]]
+sample = json.load(open(sys.argv[3]))["single"]
+assert saved["source"] == "bili" and saved["action"] == "save" and saved["root"]["id"] == sys.argv[2], ("防：编号对不上", saved["root"])
+assert saved["raw"] == sample["raw"], ("防：交上去的和后台样例不一样", saved["raw"])
+PY
+print -r -- "✓ 哔哩哔哩：点保存变蓝勾，提示带 UP 主名字；${backend_name}收到的和样例一样（页面上多出来的字段没带）"
+ab eval "document.activeElement?.blur(); true" >/dev/null
+act hover "h1"
+sleep 0.3
+check "哔哩哔哩：存好了，鼠标移开整项也是蓝的（和那一排点过赞的一个样子），圆里是勾" \
+  "getComputedStyle(document.querySelector('$bili_row')).color === 'rgb(0, 174, 236)' && document.querySelector('$bili_row circle').style.fill !== ''"
+check "哔哩哔哩：存的时候没向外面要任何东西（防：页面上有的东西还去问哔哩哔哩）" "window.__blocked.length === 0 || JSON.stringify(window.__blocked)"
+
+# 四、换视频（不重新载入）：按钮跟着换；页面上那一份慢一拍，点得快也存眼前这一条；第 2 集记下在看第几集
+ab eval "window.biliGo('$bili_parts', 2)" >/dev/null
+bili_on "$bili_parts"
+check "哔哩哔哩：换了视频，按钮跟着换到新的那一条、还没存，只放一个" \
+  "document.querySelectorAll('.himind-save-button').length === 1 && document.querySelector('$bili_row').dataset.state === 'default'"
+act click "$bili_row"
+bili_state saved
+saved_on_backend "$bili_parts" "$bili_samples" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1])).get(sys.argv[2])
+sample = json.load(open(sys.argv[3]))["parts"]
+assert saved, "防：换视频以后点保存，没存上眼前这一条"
+assert saved["raw"] == sample["raw"], ("防：存成上一个视频、第几集记错", saved["raw"])
+PY
+print -r -- "✓ 哔哩哔哩：换视频后马上点保存，存下的是眼前这个多集视频（3 集、记着正在看第 2 集）"
+
+# 五、合集里的一条
+ab eval "window.biliGo('$bili_season')" >/dev/null
+bili_on "$bili_season"
+act click "$bili_row"
+bili_state saved
+saved_on_backend "$bili_season" "$bili_samples" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1])).get(sys.argv[2])
+sample = json.load(open(sys.argv[3]))["season"]
+assert saved and saved["raw"] == sample["raw"], ("防：合集里的一条存错、合集名没带", saved and saved["raw"])
+PY
+print -r -- "✓ 哔哩哔哩：合集里的一条存下的是这一条，带着合集名"
+
+# 六、存过的打开就是蓝勾；老的 av 号链接认成同一条
+bili_open "/video/av100000001"
+bili_on "$bili_one"
+bili_state saved
+print -r -- "✓ 哔哩哔哩：老的 av 号链接认成同一条，存过的打开就是蓝勾"
+
+# 七、窗口窄：那一排放不下带字的一格，只留图标，右边那一组不换行；宽回来字也回来
+ab eval "window.biliWidth(668)" >/dev/null
+ab wait --fn "document.querySelector('$bili_row').hasAttribute('data-bare')" >/dev/null
+check "哔哩哔哩：窄窗口只留图标（28），和分享隔 8，右边那一组没被挤换行（防：「稿件举报」被挤成两行）" \
+  "(() => { const b = document.querySelector('$bili_row'), share = b.previousElementSibling.getBoundingClientRect(), r = b.getBoundingClientRect();
+    const right = document.querySelector('.video-toolbar-right');
+    const got = { width: r.width, gap: r.left - share.right, caption: getComputedStyle(b.querySelector('.himind-save-caption')).display,
+      right: [right.getBoundingClientRect().width, right.getBoundingClientRect().height] };
+    return (got.width === 28 && Math.abs(got.gap - 8) < 0.5 && got.caption === 'none'
+      && got.right[0] === 214 && got.right[1] === 28) || JSON.stringify(got); })()"
+ab eval "window.biliWidth(978)" >/dev/null
+ab wait --fn "!document.querySelector('$bili_row').hasAttribute('data-bare')" >/dev/null
+check "哔哩哔哩：窗口宽回来，字也回来（这一条存过，整项是蓝的）" "$(bili_aligned 'rgb(0, 174, 236)')"
+
+kill "$bili_pid" 2>/dev/null || true
+wait "$bili_pid" 2>/dev/null || true
+bili_pid=""

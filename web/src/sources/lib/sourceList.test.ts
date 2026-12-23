@@ -26,3 +26,9 @@ describe('小绿书（公众号这条线第 19 张）', () => {
     expect(sourceById('wxnote')?.keys.split(' ')).toEqual(expect.arrayContaining(['xls', 'xiaolvshu']));
   });
 });
+
+describe('哔哩哔哩（哔哩哔哩这条线第 02 张）', () => {
+  test('侧栏里露出来了，照视频一张张卡片画（防：收下了却哪里都看不到）', () => {
+    expect(sourceById('bili')).toMatchObject({ name: '哔哩哔哩', look: 'video', live: true });
+  });
+});

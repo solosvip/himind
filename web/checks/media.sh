@@ -144,6 +144,10 @@ check "一张卡片：16:9 的封面、右下角时长胶囊、两行以内的�
   && c.querySelector('.card-who').textContent === $M.item($y1).author_name && !!c.querySelector('.card-meta .avatar') && !!c.querySelector('.card-time'); })()"
 check "播放的圆平时藏着，只是提示这是视频（点卡片任何地方都是打开）" "getComputedStyle($S.\$('.list-pane [data-item-id=\"$y1\"] .card-play')).opacity === '0' \
   && getComputedStyle($S.\$('.list-pane [data-item-id=\"$y1\"] .card-play')).pointerEvents === 'none'"
+ab eval "$M.goSource('bili')" >/dev/null
+# 简介出来了才算要到了详情（.vd-trans 在详情没到时本来就没有）
+expect "哔哩哔哩还没接下载和视频文字：没有文字稿时「文字稿」那一块整个不摆（防：说成「本地语音识别未就绪」）" \
+  "!!$M.d('.vd-sum') && !$M.d('.vd-trans') && !$M.d('.vd-callout') || JSON.stringify({ sum: !!$M.d('.vd-sum'), trans: !!$M.d('.vd-trans') })"
 ab eval "$M.goSource('douyin')" >/dev/null
 expect "抖音是竖屏：封面竖着（3:4）、列窄一些（170～210）" "(() => { const c = $M.cards()[0]?.querySelector('.card-img')?.getBoundingClientRect(); return !!c \
   && Math.abs(c.width / c.height - 3 / 4) < 0.02 && $M.cards()[0].getBoundingClientRect().width <= $M.px('--video-tall-col-max') + 0.5; })()"

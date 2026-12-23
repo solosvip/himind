@@ -11,8 +11,8 @@ ab set viewport 1440 900 >/dev/null
 # —— 正式版里藏着
 open_shell "?sources=all&live&photos=3"
 expect "照正式版的样子（?live）：X 的列表照常" "$S.rows().length > 0"
-sources_live='["x","reddit","youtube","wechat","xhs","douyin","video","image","web","file"]'
-expect "后台收着公众号、Reddit、YouTube、网页、小红书、抖音、Instagram、视频、图片、文件，侧栏只列接上的（没接上的 Instagram 不露）" \
+sources_live='["x","reddit","youtube","wechat","xhs","douyin","bili","video","image","web","file"]'
+expect "后台收着公众号、Reddit、YouTube、网页、小红书、抖音、哔哩哔哩、Instagram、视频、图片、文件，侧栏只列接上的（没接上的 Instagram 不露）" \
   "JSON.stringify($S.sources()) === '$sources_live'"
 ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
 palette_type="(text) => { const el = document.querySelector('.command-input'); \

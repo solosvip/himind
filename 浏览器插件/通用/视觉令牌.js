@@ -94,6 +94,19 @@
     // 那一排每颗胶囊 32 高、每颗隔 12（那一排自己的间距，2026-12-17 在真页面上量的）；圆钮和胶囊一样高，图标照旧 buttonIcon，指上去淡蓝圆底。
     roundBox: "32px",
 
+    // 哔哩哔哩视频页（哔哩哔哩这条线第 03 张，2026-12-23 用户在小样里选的 A：「分享」后面，圆箭头带「保存」，和那四个一样大）。
+    // 格子多宽、图标格多大、字的样子平台照旁边现量（平台/哔哩哔哩/视频保存界面.js，跟着窗口大小变），量不到用下面这几个
+    // （2026-12-23 在 1440 宽的真页面上量的）。字色、蓝色用网页自己的变量，跟着它的深浅色走。
+    lineWidth: "92px", // 每一格的宽。
+    lineHeight: "28px",
+    lineIcon: "28px", // 图标那一格；圆画 23px，和投币一样大。
+    lineIconGap: "8px", // 图标到字。
+    lineFont: "500 13px/28px -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+    lineText: "var(--text2, #61666D)",
+    lineActive: "var(--brand_blue, #00AEEC)", // 指上去、存好了：图标和字都是哔哩哔哩的蓝。
+    lineSpinnerTrack: "rgba(97, 102, 109, .22)",
+    lineSpinnerArc: "#61666D",
+
     // 悬停说明：照推特自己的黑色小胶囊。
     tipBackground: "rgba(0, 0, 0, .8)",
     tipText: "#FFFFFF",

@@ -13,7 +13,8 @@ describe('sourceCounts', () => {
   it('正式版：只有接上的（X、公众号）算收过，Instagram 这些后台给了条数也不列（防没接好的页面露出来）', () => {
     const counts = sourceCounts(tallies, { source: 'x', listed: 5, preview: false });
     expect([...counts.collected].sort()).toEqual(['wechat', 'x']);
-    expect([...counts.totals.keys()].sort()).toEqual(['wechat', 'x']);
+    // 接上了的（哔哩哔哩）零条也带着数，只是不算收过
+    expect([...counts.totals.keys()].sort()).toEqual(['bili', 'wechat', 'x']);
   });
 
   it('检查里（preview）：收过的都列，全扔进废纸篓了的也列，一条都没有的、名单里没有的不列', () => {
