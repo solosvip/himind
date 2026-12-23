@@ -64,9 +64,11 @@ actor PhoneInbox {
         loop = Task { [weak self, list, every] in
             // 变动和到点都按同一个铃，一眼看完才看下一眼；看的时候按了几回也只再看一眼
             let (rings, bell) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+            // 先登记「有变动叫我」再看第一眼：反过来的话，看完、还没登记上的那一下手机正好记了一条，这声就漏了，要等下一个到点
+            let changes = list.changes()
             bell.yield()
             await withTaskGroup(of: Void.self) { group in
-                group.addTask { for await _ in list.changes() { bell.yield() } }
+                group.addTask { for await _ in changes { bell.yield() } }
                 group.addTask {
                     while !Task.isCancelled {
                         try? await Task.sleep(for: every)
