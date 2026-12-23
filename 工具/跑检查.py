@@ -14,7 +14,7 @@
   python3 工具/跑检查.py 只在Mac           苹果机器：外框的 Swift 测试，和后台里离不开苹果系统的那二十几条
   python3 工具/跑检查.py 后台 3/7          后台的 Swift 测试（先用 工具/跑Swift测试.py 编好）
   python3 工具/跑检查.py 后台规模 1/3      后台量规模和速度的那几样：十万条列表、五十万条搜索，哪台量什么见 工具/跑Swift规模.py
-按需跑的（GitHub 上手动开「按需检查」，平时的 PR 不跑）：百万条 1/2、备份快慢 1/2、原型（两版定稿的界面原型还好不好）
+按需跑的（GitHub 上手动开「按需检查」，平时的 PR 不跑）：百万条 1/2、备份快慢 1/2、真ffmpeg（苹果机器）、原型（两版定稿的界面原型还好不好）
 
 一条都不在用户的电脑上跑（用户 2026-12-23 定）：GitHub 上几十台机器同一刻开工，一台跑一份，见 .github/workflows/检查*.yml；
 推一条 try/全套… 的分支上去就是跑一整套。哪个 PR 要跑哪几组，照 工具/按改动挑检查.txt。
@@ -34,6 +34,8 @@ from pathlib import Path
 py = [sys.executable, '-B']
 # 自己会把没过的单独再跑一回的那几种（网页、Swift），再跑一回过了就印这么一行
 偶发 = re.compile(r'^⚠ 偶发：(.+)$', re.M)
+# 过是过了，可挂了提醒（重跑才过、量不准、测试程序崩过）：这一回不能当「上回过了」用，见 工具/CI/没变.py
+不作数 = re.compile(r'^⚠ 偶发：|::warning', re.M)
 
 
 def 规则(份):
@@ -113,6 +115,10 @@ def 备份快慢(份):
     return [('备份快慢', py + ['工具/跑Swift测试.py', '跑', '1/1', 哪组])], {'HIMIND_DIFFERENCE_SCALE': '1'}
 
 
+def 真ffmpeg(份):
+    return [('真ffmpeg', py + ['工具/跑Swift测试.py', '跑', '1/1', 'AgentTests.RealFFmpegTests'])], {'HIMIND_REAL_FFMPEG': '1'}
+
+
 def 原型(份):
     return [('新原型', ['新原型/检查/跑检查.sh']), ('原型', ['原型/检查/跑检查.sh'])], {}
 
@@ -120,8 +126,8 @@ def 原型(份):
 # 每一组：给它第几份，回（同时跑的几样，另外带的环境变量）
 各组 = {'规则': 规则, '写法': 写法, '网页': 网页, '网页规模': 网页规模, '插件': 插件, '插件连真后台': 插件连真后台, '后台': 后台, '后台规模': 后台规模,
       '截图': 截图, '主线截图': 主线截图, '全链路': 全链路, '真窗口': 真窗口, '只在Mac': 只在Mac,
-      '百万条': 百万条, '备份快慢': 备份快慢, '原型': 原型}
-不分份 = ('规则', '写法', '网页规模', '主线截图', '只在Mac', '原型')
+      '百万条': 百万条, '备份快慢': 备份快慢, '真ffmpeg': 真ffmpeg, '原型': 原型}
+不分份 = ('规则', '写法', '网页规模', '主线截图', '只在Mac', '真ffmpeg', '原型')
 
 
 def 挂出来(级别, 标题, 话):
@@ -149,11 +155,12 @@ def 跑一样(名字, 命令, 环境, 边跑边印):
 
 def 跑一份(要跑的, 环境):
     """要跑的几样一样一个进程，互不等。回没过的名字；印每样几秒，想再压时间就看排头的。"""
-    起, 没过, 用时 = time.monotonic(), [], []
+    起, 没过, 用时, 提醒过 = time.monotonic(), [], [], []
     with ThreadPoolExecutor(max_workers=2 * (os.cpu_count() or 4)) as 池:
         for 完 in as_completed([池.submit(跑一样, 名, 命令, 环境, len(要跑的) == 1) for 名, 命令 in 要跑的]):
             名字, 码, 秒, 出 = 完.result()
             用时.append((秒, 名字))
+            提醒过 += 不作数.findall(出)
             for 哪条 in 偶发.findall(出):
                 挂出来('warning', '偶发没过', 哪条)
             if 码:
@@ -166,6 +173,9 @@ def 跑一份(要跑的, 环境):
     if len(要跑的) > 1:
         挂出来('notice', '每样几秒', 各样)
     print('━━ %s（共 %d 秒）' % ('没通过：' + '、'.join(没过) if 没过 else '全部通过', time.monotonic() - 起))
+    if not 没过 and not 提醒过 and os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as 写:
+            写.write('clean=yes\n')
     return 没过
 
 

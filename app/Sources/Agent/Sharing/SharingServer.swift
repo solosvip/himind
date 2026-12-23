@@ -27,7 +27,7 @@ final class SharingServer: Sendable {
             return OpenAIReply.error("正文太大：\(most)", status: 413)
         default: return nil
         }
-    }, reject: { message, status in OpenAIReply.error(message, status: status) }, waitsForAnswer: true, cancelsOnHangUp: true)
+    }, reject: { message, status in OpenAIReply.error(message, status: status) }, cancelsOnHangUp: true)
 
     let port: UInt16
     private let server: HTTPServer

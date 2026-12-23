@@ -3,6 +3,7 @@ export { agoText, dateText, fullTimeText } from './lib/dateText';
 export { countText } from './lib/countText';
 export { clockText } from './lib/clockText';
 export { sizeText } from './lib/sizeText';
+export { newest } from './lib/newest';
 export { oneSwipe } from './lib/oneSwipe';
 export { PENDING_NOTE, pendingTitle } from './lib/pendingText';
 export { pangu } from './lib/pangu';
