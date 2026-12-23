@@ -12,8 +12,6 @@ for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$s3_por
 type_into='(name, value) => { const box = document.querySelector(".sheet [data-field=" + name + "] input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, value); box.dispatchEvent(new Event("input", { bubbles: true })); }'
 menu_item='(text) => [...document.querySelectorAll(".menu:not([data-leaving]) [role^=menuitem]")].find((m) => m.textContent.includes(text))'
 sheet_button='(label) => [...document.querySelectorAll(".sheet button")].find((b) => b.textContent === label)'
-# 连服务器、建备份、传三个地方要 restic 算几回密码的钥匙，虚拟机里忙时比 expect 的 20 秒久：先多等一会儿（最多 90 秒），再照常 expect
-wait_long() { for _ in {1..900}; do [[ $(ev "($1) === true" 2>/dev/null) == true ]] && return; sleep 0.1; done; }
 add_remote() {
   ev "document.querySelector('.settings [data-group=备份到哪] .set-add').click(); true" >/dev/null
   expect "点「添加备份的地方」：菜单里有「$1」" "!!($menu_item)('$1')"
@@ -59,11 +57,14 @@ expect "点「添加」：后台连上（假的 SFTP 服务器）、在那里建
 # —— 立即备份：三个地方
 expect "还没备份过两个新加的：最上面说一个好了、两个还没有（防：说「均已完成」，下面等它就等了个空，待定第 161 张）" \
   "document.querySelector('.settings [data-row=立即备份] .set-desc')?.textContent.endsWith(' · 1 个备份位置已完成，2 个尚未备份') === true"
+expect "上一回备份做完了，「立即备份」点得了（检查自己的准备）" "$backup_idle"
 ev "document.querySelector('.settings [data-row=立即备份] button').click(); true" >/dev/null
 wait_long "document.querySelector('.settings [data-row=立即备份] .set-desc')?.textContent.endsWith(' · 3 个备份位置均已完成') === true"
 expect "点「立即备份」：硬盘、对象存储、服务器三个地方都备份好了（防：只传了第一个、或者服务器那种起不来）" \
   "document.querySelector('.settings [data-row=立即备份] .set-desc')?.textContent.endsWith(' · 3 个备份位置均已完成') === true && \
   [...document.querySelectorAll('.settings [data-destination] .set-desc')].every((d) => d.textContent.startsWith('上次备份：刚刚'))"
+wait_long "$backup_idle"
+expect "三个地方的比对、清理也做完了，按钮又能点（检查自己的准备）" "$backup_idle"
 s3_restored=$work/从对象存储还原
 AWS_ACCESS_KEY_ID=e2e-key-id AWS_SECRET_ACCESS_KEY=$s3_secret RESTIC_PASSWORD=$backup_pw "$app/Contents/MacOS/restic" --repo s3:http://127.0.0.1:$s3_port/himind-e2e/himind \
   --cache-dir $work/restic缓存 restore latest --target $s3_restored >$work/还原S3.log 2>&1 || { print -r -- "✗ 从对象存储还原不出来：$(tail -3 $work/还原S3.log)"; exit 1; }

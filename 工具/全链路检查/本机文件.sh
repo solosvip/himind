@@ -115,32 +115,21 @@ expect "放不了的格式照收进来：播放区写「系统不支持播放此
 
 # —— 拖进来的文件归备份整理管（第 05 张）：备份一回；资料库里那份 PDF 原件在访达里删掉，再备份一回比出来；
 # 设置「备份」的「整理备份」里列出这一个，开始整理以后原样回来。备份盘、密码是前面几段设好的（还原.sh 换了资料库，跟着拿回来了）
-# 忙着的按钮不标 disabled（焦点要留在上面），照公众号恢复.sh 看 aria-busy 和字；newest（备份盘里最新那一份的时间）也是那一段的。
-# 不数有几份：清旧版本时同一个钟头里只留最新一份，备份完份数可能不变
-local_ready="(() => { const b = document.querySelector('.settings [data-row=立即备份] button');
-  return !!b && !b.disabled && b.getAttribute('aria-busy') !== 'true' && b.textContent.trim() === '立即备份'; })()"
+# 点「立即备份」、等它真的做完用 等备份.sh 的 backup_now（几段共用）
 local_backup() {
-  local before
   # 第二回来时已经在设置里，左下角那颗按钮不在
   ev "document.querySelector('[data-foot=settings]')?.click(); true" >/dev/null
   expect "回到设置" "!!document.querySelector('.sb [data-tab=备份]')"
   ev "document.querySelector('.sb [data-tab=备份]').click(); true" >/dev/null
-  expect "「立即备份」能点" "$local_ready"
-  before=$(newest)
-  ev "document.querySelector('.settings [data-row=立即备份] button').click(); true" >/dev/null
-  for _ in {1..200}; do [[ $(newest) > $before ]] && break; sleep 0.1; done
-  [[ $(newest) > $before ]] || { print -r -- "✗ 点了「立即备份」，备份盘里没出新的一份（最新的还是 $before）"; exit 1; }
-  # 三个备份位置一个个来：备份盘里出了新的一份，别的位置还在传
-  expect "这一轮备份做完了" "$local_ready"
+  backup_now "$1"
 }
 local_row="document.querySelector('.settings [data-row=整理备份]')"
 local_sheet="document.querySelector('.sheet[aria-label=\"整理备份\"]:not([data-leaving])')"
 local_in_sheet="(label) => [...$local_sheet.querySelectorAll('button')].find((one) => one.textContent.trim().startsWith(label))"
-local_backup
-expect "拖进来的几个文件备份进去了" "$local_ready"
+local_backup "拖进来的几个文件备份进去"
 local_lost="${local_pdf_kept[1]}/全链路三百页.pdf"
 rm "$local_lost"
-local_backup
+local_backup "原件在访达里删了以后再备份一回"
 expect "原件在访达里删了、再备份一回：整理备份那一行写本机异常（防：拖进来的文件丢了不说）" \
   "/本机异常 \\d+ 条/.test($local_row?.querySelector('.set-desc')?.textContent ?? '')"
 ev "$local_row.querySelector('button').click(); true" >/dev/null
