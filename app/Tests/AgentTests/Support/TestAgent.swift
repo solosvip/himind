@@ -231,7 +231,19 @@ enum RawHTTP {
             ? "（没限同时跑几条：整套一起跑要用 工具/跑Swift测试.py，直接敲 swift test 几百条同时跑，假后台抢不到线程就会成片超时）" : ""
     }
 
+    /// 等满默认的耐心还没回话：说出是哪一句，再另问一句，分得出是这一句自己卡住、还是整个后台都没在回话
     static func exchange(port: UInt16, _ request: Data, wait: Double = patience) async throws -> Data {
+        do {
+            return try await once(port: port, request, wait: wait)
+        } catch let failure as Failure where wait >= patience {
+            let line = String(decoding: request.prefix { $0 != UInt8(ascii: "\r") }, as: UTF8.self)
+            let other = try? await once(port: port, Data("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\n\r\n".utf8), wait: 5)
+            let rest = other?.isEmpty == false ? "这时另问一句马上回了：是这一句自己卡住" : "这时另问一句，5 秒也没回：整个后台没在回话"
+            throw Failure(description: "\(failure)：\(line)（\(rest)）")
+        }
+    }
+
+    private static func once(port: UInt16, _ request: Data, wait: Double) async throws -> Data {
         let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
         let finished = Once<Data>()  // 收完、连接失败、超时，只算先到的那个
         return try await withCheckedThrowingContinuation { continuation in

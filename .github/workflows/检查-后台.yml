@@ -102,7 +102,6 @@ jobs:
       - uses: actions/checkout@v7
       - name: 备好机器、编
         uses: ./.github/actions/备后台机器
-        with:
-          save: ${{ strategy.job-index == 0 && 'yes' || 'no' }}
+        with: { share: "${{ env.HIMIND_PART }}" }
       - name: 跑检查
         run: python3 工具/跑检查.py $HIMIND_PART

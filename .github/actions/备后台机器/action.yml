@@ -1,13 +1,17 @@
 # 在 Linux 机器上编好后台：上回编好的取回来，只编这次改了的。app/ 一个字没改时连编都不用，直接用取回来的。
 # 检查-后台.yml 这几份和 合并后备料.yml 用的都是这一段，存和取的名字才对得上。
+# ARM 机器存的名字以 arm- 开头：编好的程序换一种机器跑不了，放在开头，普通机器照「swift-linux-」找上一份时才不会拿到它的。
 name: 备后台机器
 description: 在 Linux 机器上备好后台检查要的几样，编好后台
 inputs:
   what:
     description: 写「程序」只编后台程序（不跑 Swift 测试的机器用）；不写就连测试一起编
     default: ''
+  share:
+    description: 只跑测试的机器写自己的名字，比如「后台 3/7」「后台规模 1/3」：只编它要跑的那几个测试文件，编好的也一台存一份；不写就全编
+    default: ''
   save:
-    description: 写 yes 就把编好的存起来给别的机器用；几台用的是同一份，只要一台存
+    description: 写 yes 就把编好的存起来给以后的机器用。只在合并后备料里写：PR 上存要多等几秒，存了也只有那个 PR 自己看得到
     default: 'no'
 outputs:
   bin:
@@ -16,6 +20,8 @@ outputs:
 runs:
   using: composite
   steps:
+    - shell: bash
+      run: bash 工具/CI/工具链先读热.sh
     # 只要程序的机器：程序自己的代码没改（只改了测试也算没改），直接拿编好的那一个，不碰那一大份编译结果
     - id: programs
       if: inputs.what == '程序'
@@ -25,7 +31,7 @@ runs:
           ~/himind-programs
           ~/himind-zsh
           ~/Library/Caches/himind构建
-        key: linux-programs-${{ hashFiles('app/Sources/**', 'app/Linux/**', 'app/Package.swift', 'app/Package.resolved', '工具/起Swift测试.py') }}
+        key: ${{ runner.arch == 'ARM64' && 'arm-' || '' }}linux-programs-${{ hashFiles('app/Sources/**', 'app/Linux/**', 'app/Package.swift', 'app/Package.resolved', '工具/起Swift测试.py') }}
     - id: built
       if: steps.programs.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v6
@@ -34,12 +40,15 @@ runs:
           app/.build
           ~/himind-zsh
           ~/Library/Caches/himind构建
-        key: swift-linux-${{ hashFiles('app/**', '工具/跑Swift测试.py') }}
-        restore-keys: swift-linux-
+        key: ${{ runner.arch == 'ARM64' && 'arm-' || '' }}swift-linux-${{ inputs.share || '全' }}-${{ hashFiles('app/**', '工具/*Swift*') }}
+        restore-keys: |
+          ${{ runner.arch == 'ARM64' && 'arm-' || '' }}swift-linux-${{ inputs.share || '全' }}-
+          ${{ runner.arch == 'ARM64' && 'arm-' || '' }}swift-linux-
     - id: build
       shell: bash
       env:
         WHAT: ${{ inputs.what }}
+        SHARE: ${{ inputs.share }}
         READY: ${{ steps.programs.outputs.cache-hit }}
         SAME: ${{ steps.built.outputs.cache-hit }}
         HIMIND_SWIFT_BUILD_SYSTEM: swiftbuild
@@ -49,27 +58,28 @@ runs:
         bash 工具/CI/装zsh.sh
         bash 工具/备Linux机器.sh
         zsh 工具/取外部程序.sh
-        bin=$PWD/app/.build/out/Products/Debug-linux-x86_64
+        bin=$PWD/app/.build/out/Products/Debug-linux-$(uname -m)
         if [[ $READY == true ]]; then
           bin=$HOME/himind-programs
         elif [[ $SAME != true ]]; then
+          [[ -z $SHARE ]] || python3 工具/跑Swift测试.py 只留 $SHARE
           python3 工具/跑Swift测试.py 还原时间
           python3 工具/跑Swift测试.py 备料
-          python3 工具/跑Swift测试.py 编 $WHAT >"$RUNNER_TEMP/编.log" 2>&1 || { grep -E 'error:' "$RUNNER_TEMP/编.log" | sort -u | head -40; tail -20 "$RUNNER_TEMP/编.log"; exit 1; }
+          python3 工具/跑Swift测试.py 编 ${SHARE:+测试} $WHAT >"$RUNNER_TEMP/编.log" 2>&1 || { grep -E 'error:' "$RUNNER_TEMP/编.log" | sort -u | head -40; tail -20 "$RUNNER_TEMP/编.log"; exit 1; }
           grep '⏱' "$RUNNER_TEMP/编.log"
         fi
-        ls "$bin/Agent" >/dev/null
+        [[ -n $SHARE ]] || ls "$bin/Agent" >/dev/null
         echo "bin=$bin" >>"$GITHUB_OUTPUT"
-        if [[ $READY != true ]]; then mkdir -p ~/himind-programs && cp "$bin/Agent" ~/himind-programs/; fi
-    - if: inputs.save == 'yes' && steps.built.outputs.cache-hit != 'true'
+        if [[ $READY != true && -z $SHARE ]]; then mkdir -p ~/himind-programs && cp "$bin/Agent" ~/himind-programs/; fi
+    - if: inputs.save == 'yes' && inputs.what == '程序' && steps.programs.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: |
           ~/himind-programs
           ~/himind-zsh
           ~/Library/Caches/himind构建
-        key: linux-programs-${{ hashFiles('app/Sources/**', 'app/Linux/**', 'app/Package.swift', 'app/Package.resolved', '工具/起Swift测试.py') }}
-    - if: inputs.save == 'yes' && steps.built.outputs.cache-hit != 'true'
+        key: ${{ runner.arch == 'ARM64' && 'arm-' || '' }}linux-programs-${{ hashFiles('app/Sources/**', 'app/Linux/**', 'app/Package.swift', 'app/Package.resolved', '工具/起Swift测试.py') }}
+    - if: inputs.save == 'yes' && inputs.what != '程序' && steps.built.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: |
