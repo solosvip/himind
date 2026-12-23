@@ -1,5 +1,5 @@
 # zsh、中文字体、后台浏览器、网页的依赖和打包：上回存着的取回来（几秒），没有的由 web/checks/linux/setup.sh 现装。
-# 换了依赖或改了 setup.sh，先拿旧的那份来，只补变了的。检查.yml 和 合并后备料.yml 用的都是这一段，存和取的名字才对得上。
+# 换了依赖或改了 setup.sh，先拿旧的那份来，只补变了的。检查-网页.yml、检查-插件.yml 这几份和 合并后备料.yml 用的都是这一段，存和取的名字才对得上。
 name: 备网页机器
 description: 在 Linux 机器上备好网页、插件检查要的几样
 inputs:
@@ -14,6 +14,7 @@ runs:
   steps:
     - id: kept
       uses: actions/cache/restore@v6
+      env: { SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1 }   # 取缓存不来数据，它自己要等 10 分钟才放弃；放弃了当没存过，现装
       with:
         path: |
           ~/himind-kept

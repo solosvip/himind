@@ -44,6 +44,17 @@ class 看检查(unittest.TestCase):
             ('FAILURE', '网页 没过', 话), ('FAILURE', '', 'Process completed with exit code 1.'), ('NOTICE', '每样几秒', '网页 40')])))
         self.assertEqual(出[2:], ['       〔网页 没过〕', '         ✗ 导出一张图：提示条没出来'])
 
+    def test_几份工作流并成一回看_重跑过的只留最新(self):
+        def 套(名, 号, *份们):
+            return dict(一回(*份们), createdAt='2026-12-23T10:00:%02dZ' % 号, workflowRun={'databaseId': 号, 'workflow': {'name': 名}})
+        旧 = dict(一份('网页 1/1', 5, 45, 'FAILURE'), databaseId=3)
+        新 = dict(一份('网页 1/1', 5, 50, 'SUCCESS'), databaseId=8)
+        闸 = dict(一份('全部检查', 4, 52, 'SUCCESS'), databaseId=2)
+        出 = 工具.并成一回([套('检查-网页', 2, 新, 旧), 套('检查', 1, 闸), 套('合并后备料', 9, 一份('网页的依赖', 1, 5, 'SUCCESS'))])
+        self.assertEqual([x['workflowRun']['databaseId'] for x in 出], [1, 9])
+        self.assertEqual((出[0]['status'], 出[0]['conclusion'], 出[0]['createdAt']), ('COMPLETED', 'SUCCESS', '2026-12-23T10:00:01Z'))
+        self.assertIn('2 份，没跑完 0，没过 0', 工具.印一回(出[0])[0])
+
     def test_每步才印几秒的那些(self):
         出 = '\n'.join(工具.印一回(一回(一份('规则', 4, 20, 'SUCCESS', [('NOTICE', '每样几秒', '护栏 14')])), 每步=True))
         self.assertIn('跑检查 16', 出)
