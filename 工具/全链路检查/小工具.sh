@@ -62,12 +62,15 @@ exits_at_once() {
 # 后台的 Telegram 机器人一直连本机的假 Telegram（第 26 张工单），绝不连真的；备份到服务器时不开 ssh，用系统自带的 sftp-server 当服务器（第 28 张）
 # 卡住.sh 用的：让资料库卡住的接口；采「各条线停在哪」最多等 60 秒（平时 10 秒，虚拟机里几路一起跑时偶发采不完，待定 130）
 stall_flags=(--stall-switch --sample-limit 180)
+# 没开起来、日志又是空的时候，说它停在哪；硬盘还有多少没写完，后台开资料库也要写盘（Linux 上多说几样，Linux上.sh）
+agent_stuck() { ps -o stat=,command= -p $agent_pid || print -r -- "进程已经没了"; }
+disk_backlog() { :; }
 start_agent() {
   "$app/Contents/MacOS/Agent" --library $library --port $agent_port --offline $stall_flags \
     --telegram http://127.0.0.1:$tg_port --sftp-command /usr/libexec/sftp-server >>$work/后台.log 2>&1 &
   agent_pid=$! agent_since=$EPOCHREALTIME
   for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$agent_port/" && return; sleep 0.1; done
-  print -r -- "✗ 后台 5 秒内没开起来："; cat $work/后台.log; return 1
+  print -r -- "✗ 后台 5 秒内没开起来：$(agent_stuck)"; cat $work/后台.log; return 1
 }
 # 经本地接口存一条推文（照插件发的第 2 版的样子，内容是编的；转文字.sh 照第 1 版发，旧插件那条路也在真窗口里走）：编号 作者 正文 [配图地址 动图地址]
 save() {
