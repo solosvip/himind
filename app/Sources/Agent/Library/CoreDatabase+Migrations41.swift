@@ -63,7 +63,7 @@ extension CoreDatabase {
         ALTER TABLE backup_places ADD COLUMN last_time TEXT;
         ALTER TABLE backup_places ADD COLUMN bad INTEGER NOT NULL DEFAULT 0;
         """,
-        // 知识库（v0.4.677，docs/adr/0021）：拆出来的条目、知识树、一回一回的改动。表多，另放一个文件；一样只加不改
+        // 知识库（v0.4.677，docs/adr/0022）：拆出来的条目、知识树、一回一回的改动。表多，另放一个文件；一样只加不改
         KnowledgeTables.step,
     ]
 }
