@@ -221,4 +221,19 @@ import Testing
         await #expect(throws: Rejection.self) { _ = try await library.withKnowledge { try $0.settle(settle, at: TestAgent.now) } }
         #expect(try await Self.snapshot(library) == before)
     }
+
+    @Test("树重新整理：两个主题并成一个、分支挪到别的主干下，旧的号还找得到，说法和来处一句不少") func regrouped() async throws {
+        let library = try await Self.tree()
+        let ids = try await Self.ids(library)
+        let topics = try #require(ids["topic"]), branch = try #require(ids["branch"]?.first), trunk = try #require(ids["trunk"]?.last)
+        let kept = topics[0], gone = topics[1]
+        var before = 0
+        for topic in [kept, gone] { before += try await library.knowledgeTopic(topic).claims.flatMap(\.supports).count }
+        try await Self.change(library, .init(op: .merge, ids: [gone], into: kept))
+        try await Self.change(library, .init(op: .move, ids: [branch], to: trunk))
+        let page = try await library.knowledgeTopic(kept)
+        #expect(before > 0 && page.claims.flatMap(\.supports).count == before)
+        #expect(try await library.knowledgeTopic(gone).claims.map(\.id) == page.claims.map(\.id), "旧的号照样找得到")
+        #expect(try await Self.broken(library) == [])
+    }
 }

@@ -170,4 +170,32 @@ import Testing
         #expect(try await agent.post(KnowledgeAPI.tree, .object([:]), origin: nil).status == 405)
         agent.stop()
     }
+
+    @Test("拆解方向改了再拆：同一份号不变、用户改过的字还在，这回没有又没人动过的收起来") func directionChanged() async throws {
+        let library = try Self.library()
+        let key = try await Self.keep(library, "101", Self.text)
+        let first = try await Self.split(library, key)
+        let id = try #require(try await library.storeSplit(first).entries.first)
+        _ = try await library.withKnowledge { try $0.change(.init(op: .edit, id: id, field: "title", text: "我起的名字"), at: TestAgent.now).reply }
+        // 用户直接打开那个 MD 改说明
+        let folder = library.root.appending(path: "拆解方向")
+        let file = try #require(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .first { (try? String(contentsOf: $0, encoding: .utf8))?.contains(first.direction) == true })
+        try (String(contentsOf: file, encoding: .utf8) + "\n只挑能照着做的。\n").write(to: file, atomically: true, encoding: .utf8)
+        var again = try await Self.split(library, key)
+        #expect(again.directionVersion != first.directionVersion)
+        #expect(try await library.storeSplit(again).entries == [id])
+        #expect(try await library.knowledgeEntry(id).first.title == "我起的名字")
+        again.entries = []
+        again.none = "这一版不收这种"
+        /// 现在收起来了没有
+        func aside() async throws -> Bool {
+            try await library.withKnowledge { try $0.database.rows("SELECT aside_at IS NOT NULL FROM kb_entries WHERE id = ?", [.text(id)])[0][0].integer == 1 }
+        }
+        _ = try await library.storeSplit(again)
+        #expect(try await aside() == false, "用户改过的不收起来")
+        _ = try await library.withKnowledge { try $0.change(.init(op: .reset, id: id, field: "title"), at: TestAgent.now).reply }
+        _ = try await library.storeSplit(again)
+        #expect(try await aside(), "没人动过的收起来")
+    }
 }
