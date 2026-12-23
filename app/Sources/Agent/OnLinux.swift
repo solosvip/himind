@@ -54,7 +54,16 @@ extension XHTML {
 /// Linux 上后台干活的线程都挡着「停下」这类信号，系统的 Process 起程序时不还原，起出来的程序也跟着挡着，terminate() 就叫不停；
 /// 起之前放开、起完还原。这个模块里写的 Process 都是它
 class Process: Foundation.Process, @unchecked Sendable {
+    /// 系统的 Process 起程序时，先数到这会儿开着的最大的号，叫新程序把这些一个个关掉；数完到起来之间，别的线程新开的连接、管道不在里面，
+    /// 就被带走了：这边关了也断不开，问话的、读输出的一直等到那个程序退出。先占住一个很大的号，每回都关到那里，新开的号小，都在里面
+    private static let highest: Int32 = {
+        let null = open("/dev/null", O_RDONLY | O_CLOEXEC)
+        defer { close(null) }
+        return fcntl(null, F_DUPFD_CLOEXEC, min(getdtablesize(), 4096) - 1)
+    }()
+
     override func run() throws {
+        _ = Self.highest
         var none = sigset_t(), before = sigset_t()
         sigemptyset(&none)
         pthread_sigmask(SIG_SETMASK, &none, &before)
