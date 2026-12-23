@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """工具/CI/闸.py 的小测试：各份跑到不同的地步时，那道闸是接着等、放行，还是报红。"""
 
+import contextlib
 import importlib.util
+import io
 import unittest
+import unittest.mock
 from datetime import datetime
 from pathlib import Path
 
@@ -51,6 +54,37 @@ class 闸(unittest.TestCase):
     def test_这次用不着的那组不等也不管(self):
         """防：只改文档的 PR 也得排队等一台 Mac 开出来"""
         self.assertEqual(self.判(份('规则'), 份('Swift 1/3', 'queued'), 份('窗口 1/2', 结论='cancelled'), 要等=('规则',))[0], '过')
+
+    def test_同一份跑过几回的只看最新一回(self):
+        """防：没过的重跑过了，或者闸补开了一份，还照着旧的那回报红"""
+        各份 = [dict(份('网页 1/1', 结论='failure'), id=3), dict(份('网页 1/1'), id=8), dict(份('全部检查', 'in_progress'), id=9), dict(份('规则'), id=1)]
+        留 = 工具.只留最新(各份, '全部检查')
+        self.assertEqual({x['name']: x['id'] for x in 留}, {'网页 1/1': 8, '规则': 1})
+        self.assertEqual(self.判(*留)[0], '过')
+
+    def test_该跑没开出来的_找得到是哪份工作流(self):
+        """「全跑」和一次改三百多个文件的 PR，GitHub 不会自己开全，靠闸照组名补开"""
+        self.assertEqual(工具.哪份工作流(['网页', '写法', '后台规模']), ['检查-后台规模.yml', '检查-网页.yml'])
+        要不要跑 = importlib.util.module_from_spec(需 := importlib.util.spec_from_file_location('needed', str(位置.parent / '要不要跑.py')))
+        需.loader.exec_module(要不要跑)
+        for 组 in 要不要跑.组:
+            self.assertEqual(len(工具.哪份工作流([组])), 1, 组)
+
+    def test_补开的写法(self):
+        """开在这个 PR 的分支上，带着 PR 号：截图那几台要照它取描述；一份没开成不耽误别的"""
+        发过 = []
+
+        def 假的(路径, 发=None):
+            发过.append((路径, 发))
+            if len(发过) == 1:
+                raise OSError('403')
+        for 名, 值 in (('问', 假的), ('哪份工作流', lambda 组们: ['检查-插件.yml', 'b.yml'])):
+            self.addCleanup(setattr, 工具, 名, getattr(工具, 名))
+            setattr(工具, 名, 值)
+        with unittest.mock.patch.dict('os.environ', {'HIMIND_HEAD_REF': 'fix/甲', 'HIMIND_PR': '12'}), contextlib.redirect_stdout(io.StringIO()) as 印的:
+            工具.补开(['插件'])
+        self.assertEqual(发过[1], ('actions/workflows/b.yml/dispatches', {'ref': 'fix/甲', 'inputs': {'pr': '12'}}))
+        self.assertIn('检查-插件.yml 没成', 印的.getvalue())
 
     def test_用时表最晚跑完的排最前(self):
         起 = datetime(2026, 12, 23, 9, 0, 0)

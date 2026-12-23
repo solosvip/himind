@@ -53,8 +53,10 @@ class 跑Swift测试(unittest.TestCase):
         self.assertIn('没有名字以「AgentTests.没有这组」开头的测试', 印的.getvalue())
 
     def test_合进主线后存的_正好是PR上每台要取的(self):
-        """防：检查.yml 里改了台数，合并后备料.yml 忘了跟着改，那几台从此每个 PR 都从头编，还没人看得出来。"""
-        查, 备 = (((跑.工具.parent / '.github/workflows' / 名).read_text(encoding='utf-8')) for 名 in ('检查.yml', '合并后备料.yml'))
+        """防：检查-后台.yml 里改了台数，合并后备料.yml 忘了跟着改，那几台从此每个 PR 都从头编，还没人看得出来。"""
+        工作流 = 跑.工具.parent / '.github/workflows'
+        查 = '\n'.join(份.read_text(encoding='utf-8') for 份 in sorted(工作流.glob('检查*.yml')))
+        备 = (工作流 / '合并后备料.yml').read_text(encoding='utf-8')
         要取的 = []
         for 段, 组 in (('backend', '后台'), ('backend_scale', '后台规模')):
             几台 = re.search(rf'\n  {段}:\n.*?\n        share: \[([^\]]+)\]', 查, re.S)[1].split(', ')
