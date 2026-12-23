@@ -65,6 +65,7 @@ export function TrunkTree({ trunks, page, folds }: TrunkTreeProps) {
             {more && (
               <RowButton
                 className="sb-fold"
+                size="sm"
                 icon="chevronR"
                 label={open ? `收起「${node.name}」` : `展开「${node.name}」`}
                 tabIndex={-1}

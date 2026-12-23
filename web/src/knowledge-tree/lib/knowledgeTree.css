@@ -15,7 +15,6 @@
 }
 .kt-name { min-width: 1px; }
 .kt-name::after { content: ""; position: absolute; top: 100%; left: 50%; width: var(--kt-w); height: var(--kt-h); translate: -50% 0; }
-.kt-name[data-fresh] { color: var(--c-kb-green-text); }
 .kt-trunk { font-weight: 900; line-height: 1.15; letter-spacing: .02em; }
 
 .kt-date {
@@ -26,13 +25,13 @@
 
 /* 左上角：一共多少、最近更新 */
 .kt-intro { position: absolute; top: var(--sp-8); left: var(--sp-24); width: 340px; font: var(--type-ui); color: var(--c-text-2); }
-.kt-intro p { margin: 0 0 var(--sp-8); }
+.kt-intro p { margin: 0 0 var(--sp-12); }
 .kt-intro b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--c-text); }
-.kt-intro h2 { margin: 0 0 var(--sp-2); font: var(--type-ui-strong); color: var(--c-kb-green-text); }
+.kt-intro h2 { margin: 0 0 var(--sp-4); font: var(--type-ui-strong); color: var(--c-kb-green-text); }
 .kt-intro ol { margin: 0; padding: 0; list-style: none; }
 .kt-intro button {
   display: grid; grid-template-columns: var(--sp-16) auto; gap: var(--sp-8); align-items: start;
-  margin-left: calc(-1 * var(--sp-6)); padding: var(--sp-2) var(--sp-8) var(--sp-2) var(--sp-6);
+  margin-left: calc(-1 * var(--sp-6)); padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-6);
   border: 0; border-radius: var(--r-side); background: none; appearance: none; cursor: pointer;
   text-align: left; font: var(--type-ui); color: var(--c-text);
 }
@@ -71,9 +70,8 @@
 .kt-ask input::placeholder { color: var(--c-text-2); }
 .kt-ask:focus-within { box-shadow: 0 0 0 1px var(--c-accent), var(--sh-float); }
 .kt-ask button {
-  display: grid; flex: none; place-items: center; width: var(--sp-32); height: var(--sp-32); padding: 0;
-  border: 0; border-radius: var(--r-full); background: var(--c-fill); appearance: none; cursor: pointer;
+  display: grid; flex: none; place-items: center; width: var(--h-kb-go); height: var(--h-kb-go); padding: 0;
+  border: 0; border-radius: var(--r-full); background: var(--c-fill); appearance: none; color: var(--c-text-2); cursor: pointer;
 }
-.kt-ask:focus-within button { background: var(--c-accent); color: var(--c-block); }
-/* 「发出去」的箭头：现成的向左箭头转一下朝上 */
-.kt-ask button > .icon { rotate: 90deg; }
+/* 框里有字了才亮成主色 */
+.kt-ask:has(input:not(:placeholder-shown)) button { background: var(--c-accent); color: var(--c-block); }

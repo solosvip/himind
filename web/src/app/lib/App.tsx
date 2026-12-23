@@ -24,7 +24,7 @@
 // 知识库（藏着：Shell.later）是专门的一页（nav 的 KB），整栏铺开，没有详情那一栏：画什么在 KnowledgePages.tsx。
 // 收藏那一套（useBrowse、标记、废纸篓……）这时看到的是「没开着哪一条」。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { AuthorDirectory, AuthorProfile, DirectorySortControl, useAuthors, useProfile } from '../../authors';
+import { AuthorDirectory, AuthorProfile, useAuthors, useProfile } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
 import { shownCategories, useCategories, withChildren } from '../../categories';
 import { CommandPalette, openCommandPalette } from '../../command-palette';
@@ -33,6 +33,7 @@ import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../it
 import { InboxPage, useInbox } from '../../inbox';
 import { IntakeSheet } from '../../intake';
 import { goEntry, useKb } from '../../kb';
+import { useTopicTotal } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
 import {
   authorPage,
@@ -55,7 +56,7 @@ import {
 import { usePaperLook } from '../../paper';
 import { BLANK, closeSearch, openSearch, queryHere, SearchAuthors, SearchPanel, searchWords } from '../../search';
 import { useKeyText } from '../../shortcuts';
-import { Avatar, Capsule, CapButton, PartsLayer, Segmented } from '../../parts';
+import { Avatar, PartsLayer } from '../../parts';
 import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, settingsTitle, SettingsPage, tabByName, useAdvanced } from '../../settings';
 import { Sidebar } from '../../sidebar';
 import { TimeRail, type TimeRailHandle } from '../../time-rail';
@@ -67,7 +68,6 @@ import { findNotes } from './FindNote';
 import { useTrash } from './useTrash';
 import { DetailPane } from './DetailPane';
 import { Divider, useDividerWant } from './Divider';
-import { FileSortControl } from './fileSort';
 import { itemActions } from './itemActions';
 import { listEmpty } from './ListEmpty';
 import { ListLeft } from './ListLeft';
@@ -75,7 +75,7 @@ import { retryItems } from './retry';
 import { SideFoot } from './SideFoot';
 import { toKb } from './toKb';
 import { KnowledgePages } from './KnowledgePages';
-import { PickedStack, PickedTools } from './Picked';
+import { PickedStack } from './Picked';
 import { computeLayout } from './layout';
 import { Pane } from './Pane';
 import { pageTitle } from './pageTitle';
@@ -98,7 +98,8 @@ import { useWindowCommands } from './useWindowCommands';
 import { useListPage } from './useListPage';
 import { useSearchData } from './useSearchData';
 import { OfflineNote } from './OfflineNote';
-import { filterOptions, type FilterChoice } from './listFilters';
+import type { FilterChoice } from './listFilters';
+import { paneTools } from './paneTools';
 import { useUnreadCount } from './useUnreadCount';
 import './shell.css';
 
@@ -285,7 +286,8 @@ export function App({ shell }: { shell: WindowShell }) {
 
   const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, directory };
   const listCount = listed && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
-  const counts = { inbox: inbox.links.length, kb: undefined, directory: authors.list?.length, list: listCount };
+  const kbTotal = useTopicTotal(shell, kbHere && !nav.page.path.length);
+  const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, list: listCount };
   const pane = paneOf(at, source.look, counts);
   const titleHere = !listed || collected.size > 0 || trash || category !== null || author !== null || search ? titleOf(nav.page) : '';
 
@@ -384,25 +386,10 @@ export function App({ shell }: { shell: WindowShell }) {
             )
           }
           count={pane.count}
-          right={
-            listed && picked.length ? (
-              <PickedTools items={picked} run={pickedRun} />
-            ) : directory ? (
-              <DirectorySortControl />
-            ) : (
-              listed &&
-              !trash &&
-              collected.size > 0 && (
-                <>
-                  <Segmented options={filterOptions(shell.later, unreadHere)} value={filter ?? 'all'} onChange={chooseFilter} label={`筛选${source.word}`} />
-                  {source.look === 'file' && <FileSortControl />}
-                  <Capsule>
-                    <CapButton icon="search" label={search ? '修改搜索条件' : '在此页中搜索'} shortcut={key('find')} pressed={search !== null} onClick={find} />
-                  </Capsule>
-                </>
-              )
-            )
-          }
+          right={paneTools({
+            listed, picked, pickedRun, kb: kbHere, directory, filtering: !trash && collected.size > 0, source, later: shell.later, unread: unreadHere,
+            filter, onFilter: chooseFilter, searching: search !== null, findKey: key('find'), onFind: find,
+          })}
           left={<ListLeft nav={nav} settings={settings !== null} titleOf={titleOf} onSidebar={toggleSidebar} />}
         >
           {online === false && !settings && <OfflineNote shell={shell} />}

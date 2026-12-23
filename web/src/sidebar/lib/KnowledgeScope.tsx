@@ -15,7 +15,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
   const shut = useRemembered('himind.kb.shut');
   const value = tree.phase === 'ready' ? tree.value : null;
   const at = page.path[0] ?? '';
-  const row = (path: string, icon: 'library' | 'clock' | 'inbox', label: string, count?: number) => (
+  const row = (path: string, icon: 'ginkgo' | 'clock' | 'inbox', label: string, count?: number) => (
     <NavRow
       icon={icon}
       label={label}
@@ -28,7 +28,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
   return (
     <>
       <div className="sb-fix">
-        {row('', 'library', '知识树', value?.totals.topics)}
+        {row('', 'ginkgo', '知识树', value?.totals.topics)}
         {row('recent', 'clock', '最近更新', value?.recent.length)}
         {row('waiting', 'inbox', '待归类', value?.waiting)}
       </div>

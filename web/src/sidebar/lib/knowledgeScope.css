@@ -4,7 +4,9 @@
 .sb-fix + .sb-scope { padding-top: 0; scroll-padding-block: var(--h-row); }
 
 .sb-pack { width: 100%; border: 0; background: none; appearance: none; cursor: pointer; border-radius: var(--r-side); }
-.sb-pack > .icon { transition: rotate var(--dur-control) var(--ease-control); }
+/* 组名右边的三角：平时不露，停上去、键盘走到、收着的时候才露 */
+.sb-pack > .icon { opacity: 0; transition: rotate var(--dur-control) var(--ease-control), opacity var(--dur-fast) linear; }
+.sb-pack:hover > .icon, .sb-pack:focus-visible > .icon, .sb-pack[aria-expanded='false'] > .icon { opacity: 1; }
 .sb-pack[aria-expanded='true'] > .icon { rotate: 90deg; }
 
 .sb-lv .nav-row { padding-left: calc(var(--row-pad) + var(--lv) * (var(--lead-w) + var(--lead-gap))); }

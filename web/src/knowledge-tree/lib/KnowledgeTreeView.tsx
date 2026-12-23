@@ -61,7 +61,6 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
     paint(fitCanvas(canvas.current!, grown.width, grown.height), pictureOf(grown, inks.current, now));
   }, [grown, now]);
 
-  const green = new Set(grown?.plan.stems.filter((stem) => stem.leaves.some((leaf) => leaf.fresh)).map((stem) => stem.key));
 
   return (
     <div className="kt">
@@ -76,7 +75,6 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
                   key={stem.key}
                   type="button"
                   className="kt-name part-focus"
-                  data-fresh={green.has(stem.key) || undefined}
                   style={{
                     ...at(stem.x, stem.nameY),
                     fontSize: grown.nameSize,

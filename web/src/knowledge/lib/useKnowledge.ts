@@ -36,6 +36,17 @@ export function useTree(shell: WindowShell): { tree: Asked<KnowledgeTree>; again
   return { tree: useSyncExternalStore(ask.subscribe, ask.get), again: ask.again };
 }
 
+const nothing = () => () => {};
+
+/** 一共几个主题（工具栏标题后面那个数）；active 是假的时候不去要 */
+export function useTopicTotal(shell: WindowShell, active: boolean): number | undefined {
+  const ask = active ? treeOf(shell) : null;
+  return useSyncExternalStore(ask ? ask.subscribe : nothing, () => {
+    const tree = ask?.get();
+    return tree?.phase === 'ready' ? tree.value.totals.topics : undefined;
+  });
+}
+
 /** 一个主干、分支、下级分支的页 */
 export function useBranch(shell: WindowShell, id: string): { branch: Asked<KnowledgeBranch>; again(): void } {
   const ask = branchOf(shell, id);

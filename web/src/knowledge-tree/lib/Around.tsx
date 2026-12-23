@@ -105,6 +105,9 @@ export function Legend({ per, grain, heaps, capped }: LegendProps) {
   );
 }
 
+/** 把光标放进提问框（右上角那颗放大镜） */
+export const focusAsk = () => document.querySelector<HTMLInputElement>('.kt-ask input')?.focus();
+
 /** 提问的框：树的根从它两边淌下去。接上「找」以前，打字回车什么都不发生（整条线走通以前这一页本来就藏着） */
 export function AskBox({ cx, stone }: { cx: number; stone: Stone }) {
   return (
@@ -116,7 +119,7 @@ export function AskBox({ cx, stone }: { cx: number; stone: Stone }) {
       <Icon name="search" size="md" />
       <input type="text" aria-label="向知识库提问" placeholder="向知识库提问" autoComplete="off" spellCheck={false} />
       <button type="submit" className="part-focus" aria-label="提问">
-        <Icon name="arrowLeft" size="md" />
+        <Icon name="up" size="sm" />
       </button>
     </form>
   );
