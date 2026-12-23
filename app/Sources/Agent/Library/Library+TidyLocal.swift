@@ -24,25 +24,10 @@ extension Library {
         return try !database.tidy.items(folders: [folder]).isEmpty
     }
 
-    /// 并过来的这一个（取回来在 staged），这台已经有了：现在就有一样的，或者这台彻底删除过它。hash 是 hashStaged 先算好的
-    func alreadyHere(_ id: Int64, record: String, staged: URL, hash: String?) throws -> Bool {
-        if try database.purged.recollected(record) || addedAgain(record, staged: staged) { return true }
+    /// 并过来的这一个，这台已经有了：现在就有一样的，或者这台彻底删除过它。same、hash 是 readStaged 先读好的
+    func alreadyHere(_ id: Int64, record: String, same: [Int64: Bool], hash: String?) throws -> Bool {
+        if try database.purged.recollected(record) || addedAgain(record, same: same) { return true }
         guard let hash else { return false }
         return try database.purged.holds(sha256: hash, except: id)
-    }
-
-    /// 并过来的拖进来的文件里，这台彻底删除过一样大的那几个：先把取回来那一份的校验值算好。几个 G 的要算好几秒，
-    /// 放到资料库那条线外面算（和 discardLater 一样），窗口这时照常问得到。回：第几条 → 校验值
-    func hashStaged(_ taken: [(id: Int64, file: URL)]) async throws -> [Int64: String] {
-        // 刚彻底删除的，它的校验值可能还在后台算着
-        await finishDiscarding()
-        var hashes: [Int64: String] = [:]
-        for (id, file) in taken {
-            guard case .whole(let record, _)? = try database.tidy.spot(id)?.place, MergeRecords.isMerge(record),
-                  let saved = try database.purged.original(record), try database.purged.holds(bytes: saved.bytes, except: id) else { continue }
-            let staged = file.appending(path: saved.name)
-            hashes[id] = await Task.detached(priority: .utility) { try? FileDownload.hash(staged) }.value
-        }
-        return hashes
     }
 }

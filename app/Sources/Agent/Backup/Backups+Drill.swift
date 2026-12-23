@@ -70,7 +70,7 @@ extension Backups {
             if Task.isCancelled { return (0, nil) }
             guard restored.code == 0 else { return (0, "未能还原抽查的文件：\(restored.said.isEmpty ? "restic 退出码 \(restored.code)" : restored.said)") }
             let wrong = picked.filter { path in
-                !FileManager.default.contentsEqual(atPath: folder.appending(path: path).path, andPath: library.root.appending(path: path).path)
+                !FileContents.equal(folder.appending(path: path), library.root.appending(path: path))
             }
             guard wrong.isEmpty else {
                 let names = wrong.prefix(3).joined(separator: "、") + (wrong.count > 3 ? " 等" : "")

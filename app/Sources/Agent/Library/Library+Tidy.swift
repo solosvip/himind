@@ -40,8 +40,13 @@ extension Library {
     /// 取回来、核对过的几处放进资料库：原来有一份的整个换掉，改成存好的，内容.md 改回本地路径，排进语义搜索。回放好了几处；放不了的记下为什么。
     /// 彻底删除的整条收藏（file 是取回来的整个文件夹）：文件夹挪回原处、核心库照另存的那份写回，列表信息和要搜的字照原始数据补
     func takeBack(_ taken: [(id: Int64, file: URL)]) async throws -> Int {
-        // 先算完再动手：下面这一段中间不让出资料库
-        let hashes = try await hashStaged(taken)
+        // 要整个读的先在外面读好（Library+TidyRead）
+        let reads = try await readStaged(taken)
+        return try putTaken(taken, reads: reads)
+    }
+
+    /// 放这一步中间不让出资料库
+    func putTaken(_ taken: [(id: Int64, file: URL)], reads: [Int64: TidyRead]) throws -> Int {
         var done = 0, items: Set<Int64> = [], revived = false, failed: [Int64] = []
         for (id, file) in taken {
             guard let spot = try database.tidy.spot(id) else { continue }
@@ -68,11 +73,13 @@ extension Library {
                     items.insert(item)
                 case .original(let item):
                     let target = folder.appending(path: spot.file)
+                    // 读过以后本机这份又变了：这一回不动，下一回重来
+                    guard let read = reads[id], read.local == Stamp(target) else { continue }
                     // 本机这份还在：修改时间一样、内容不一样是坏了，换回备份里那一份；别的留本机的
-                    if FileManager.default.fileExists(atPath: target.path) {
-                        if !Self.sameTime(target, file) {
+                    if read.local != nil {
+                        if !read.sameTime {
                             // 记下以后又改过。改过、又读不出的盖不得，也不能当办完了
-                            if (try? FileDownload.hash(target)) != nil {
+                            if read.readable {
                                 try database.tidy.forget(id)
                             } else {
                                 try database.tidy.fail(id, "本机这份无法读取，与备份中的不是同一版本，请先移走")
@@ -80,15 +87,15 @@ extension Library {
                             }
                             continue
                         }
-                        if FileManager.default.contentsEqual(atPath: target.path, andPath: file.path) {
-                            try rememberOriginal(target, item: item)
+                        if read.equal {
+                            try rememberOriginal(read.hash, item: item)
                             try database.tidy.forget(id)
                             continue
                         }
                     }
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                     try Self.place(file, at: target, moving: true)
-                    try rememberOriginal(target, item: item)
+                    try rememberOriginal(read.hash, item: item)
                     try database.tidy.forget(id)
                     // 坏的时候做过小图的话，下回照换回来的重做
                     try? FileManager.default.removeItem(at: thumbnailFolder(item: item))
@@ -102,7 +109,7 @@ extension Library {
                     try database.tidy.took(spot, item: item, names: names, at: now())
                     items.insert(item)
                 case .whole(let record, let at):
-                    guard let item = try putBack(id, spot, record: record, at: at, from: file, hash: hashes[id]) else { continue }
+                    guard let item = try putBack(id, spot, record: record, at: at, from: file, read: reads[id]) else { continue }
                     items.insert(item)
                     revived = true
                 }
@@ -131,11 +138,11 @@ extension Library {
     }
 
     /// 整条恢复放不回去的原因（没留下记录、又收藏过、本机有同名文件夹且里面有东西）；放得回去、不是整条的是 nil
-    func wholeRefusal(_ spot: TidyRecords.Spot, staged: URL? = nil) throws -> String? {
+    func wholeRefusal(_ spot: TidyRecords.Spot, same: [Int64: Bool] = [:]) throws -> String? {
         switch spot.place {
         case .none(let why): return why
         case .whole(let record, _):
-            if try database.purged.recollected(record) || addedAgain(record, staged: staged) { return "此收藏已重新收藏，资料库中已有" }
+            if try database.purged.recollected(record) || addedAgain(record, same: same) { return "此收藏已重新收藏，资料库中已有" }
             // 拖进来的文件换个名字放回去（putBack）
             if try database.purged.original(record) != nil { return nil }
             // 别的来源：彻底删除时没删掉的、用户自己放了东西的，不拿备份里的盖掉
@@ -146,37 +153,31 @@ extension Library {
     }
 
     /// 拖进来的文件每收一回编号都是新的，照编号认不出是不是又收过：看内容。两边都记过校验值的当场认得出；
-    /// 别的等取回来以后（staged）和一样大的那几份逐字节比
-    func addedAgain(_ record: String, staged: URL?) throws -> Bool {
+    /// 别的等取回来以后和一样大的那几份逐字节比（same，readStaged 在资料库外面比好的）
+    func addedAgain(_ record: String, same: [Int64: Bool]) throws -> Bool {
         guard let saved = try database.purged.original(record) else { return false }
         return try database.localFiles.sameSize(saved.bytes).contains { row in
             if let mine = saved.sha256, let theirs = row.sha256 { return mine == theirs }
-            guard let staged else { return false }
-            return FileManager.default.contentsEqual(atPath: staged.appending(path: saved.name).path, andPath: url(of: row).path)
+            return same[row.item] == true
         }
     }
 
     /// 本机这份就是备份里好的那一份了：记下它的校验值。下一回备份比出它「内容变了」（和坏的那份比）时认得出是换回来的
-    private func rememberOriginal(_ file: URL, item: Int64) throws {
-        if let hash = try? FileDownload.hash(file) { try database.localFiles.setHash(hash, item: item) }
-    }
-
-    /// 两个文件的修改时间是同一个时间
-    private nonisolated static func sameTime(_ local: URL, _ backup: URL) -> Bool {
-        let time = { (file: URL) in (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date }
-        guard let mine = time(local), let theirs = time(backup) else { return false }
-        return BackupCompare.sameTime(mine, theirs)
+    private func rememberOriginal(_ hash: String?, item: Int64) throws {
+        if let hash { try database.localFiles.setHash(hash, item: item) }
     }
 
     /// 整条收藏：取回来的文件夹挪回原处、核心库照另存的那份写回，两样一起成；回它的编号。放不回去的记下为什么、回 nil
-    private func putBack(_ id: Int64, _ spot: TidyRecords.Spot, record: String, at: String, from staged: URL, hash: String?) throws -> Int64? {
-        let local = try database.purged.original(record) != nil
+    private func putBack(_ id: Int64, _ spot: TidyRecords.Spot, record: String, at: String, from staged: URL, read: TidyRead?) throws -> Int64? {
+        let local = try database.purged.original(record) != nil, same = read?.same ?? [:]
+        // 要比内容的得都比过了（读的时候还没收进来的不算）：没有就下一回重来
+        if try uncompared(record).contains(where: { same[$0.item] == nil }) { return nil }
         // 旧 Mac 并过来的拖进来的文件，内容这台已经有了：算已经有了，不多出一条，也不用问
-        if local, MergeRecords.isMerge(record), try alreadyHere(id, record: record, staged: staged, hash: hash) {
+        if local, MergeRecords.isMerge(record), try alreadyHere(id, record: record, same: same, hash: read?.hash) {
             try database.tidy.forget(id)
             return nil
         }
-        if let why = try wholeRefusal(spot, staged: staged) {
+        if let why = try wholeRefusal(spot, same: same) {
             try database.tidy.fail(id, why)
             return nil
         }
