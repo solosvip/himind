@@ -52,7 +52,9 @@ alone_pid=$!
 
 # —— 后台卡住（待定 33）：进程还在、资料库占着不回话，推送那条连接照样挂着。窗口隔 5 秒问一回（--pulse 5），5 秒没回音就说正在重新启动、
 # 给后台发信号；后台记下卡在哪再退出。系统照 KeepAlive 再开（检查版没登记自启，这里自己再开），窗口自己接上
-# 后台这时刚重开过（前一段 后台关了再开），窗口多半还没轮到问它：防信号发给旧的进程号、谁也收不到（待定 222）。所以这里不等，接着就叫它卡住
+# 先关了再开，开好马上叫它卡住：窗口多半还没轮到问它，手里是旧的进程号，防信号发给旧的那个、谁也收不到（待定 222）
+stop "$agent_pid"; agent_pid=""
+start_agent
 stall $agent_port 120
 expect "后台卡住不回话：窗口说正在重新启动，列表留着（防：2026-11-27 后台卡住时窗口一片空白、什么都不说）" "document.querySelector('.app-offline[data-restarting]')?.textContent.trim() === '后台没有响应，正在重新启动' && $rows.length === 4"
 exits_stalled $agent_pid "窗口发了信号的后台" || { tail -5 $work/后台.log; exit 1; }
