@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { pointOn, POINTS } from '../../strands';
+import { growTree, type Grown } from './grow';
+import { NO_HEAP } from './plan';
+import { SINCE, testTree, type TreeSpec } from './testTree';
+
+/** 照「一个汉字一个字号宽、字母半个」量：真浏览器里量出来差不多 */
+const measure = (text: string, size: number) => [...text].reduce((sum, c) => sum + (c > '\u00ff' ? size : size * 0.55), 0);
+
+const DESK = { width: 1440, height: 900 };
+const grow = (spec: TreeSpec, box = DESK) => growTree(testTree(spec), box, measure, SINCE);
+
+const SPECS: Record<string, TreeSpec> = {
+  只有几个主题: { trunks: [2, 2], topics: [2, 1], heaps: 4 },
+  几十个主题: { trunks: [3, 3, 2], topics: [6, 4, 8], heaps: 6 },
+  分支里挤: { trunks: [4, 4, 4], topics: [18], twigs: 4, items: 9, heaps: 8 },
+  主题太多只给数: { trunks: [5, 6, 5], topics: [40], unlisted: true, items: 12, heaps: 8, grain: 'month' },
+};
+
+const numbers = (out: Grown) => [
+  ...out.strands.flatMap((strand) => [...strand.path]),
+  ...out.stems.flatMap((stem) => [stem.x, stem.y, stem.nameY]),
+  ...out.soil.dots.flatMap((dot) => [dot.x, dot.y]),
+];
+
+interface Span {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+const overlap = (a: Span, b: Span) => a.left < b.right - 0.01 && b.left < a.right - 0.01 && a.top < b.bottom - 0.01 && b.top < a.bottom - 0.01;
+
+/** 竖着写的那些名字各占哪一块 */
+const names = (out: Grown): Span[] => [
+  ...out.stems.filter((stem) => stem.says).map((stem) => ({
+    left: stem.x - out.nameSize * 0.56, right: stem.x + out.nameSize * 0.56, top: stem.nameY - stem.length, bottom: stem.nameY,
+  })),
+  ...out.trunkNames.map((name) => ({ left: name.x - out.trunkSize * 0.56, right: name.x + out.trunkSize * 0.56, top: name.top, bottom: name.bottom })),
+];
+
+describe.each(Object.entries(SPECS))('%s', (_label, spec) => {
+  const out = grow(spec);
+
+  it('窗口里摆得下：每个数都算得出来，线都是 POINTS 个点', () => {
+    expect(out.width).toBe(DESK.width);
+    expect(out.strands.every((strand) => strand.path.length === POINTS * 2)).toBe(true);
+    expect(numbers(out).every(Number.isFinite)).toBe(true);
+  });
+
+  it('线和叶子一样多地长：每片叶子至少一根，一屏几百根', () => {
+    const leaves = out.stems.flatMap((stem) => stem.leaves);
+    const grown = new Set(out.strands.map((strand) => strand.leaf));
+    expect(leaves.every((leaf) => grown.has(leaf.key))).toBe(true);
+    expect(out.strands.length).toBeLessThanOrEqual(Math.max(700, leaves.length * 2));
+  });
+
+  it('线从土里的点长上来，长到叶子底下', () => {
+    const dots = new Map(out.soil.dots.map((dot) => [dot.key, dot]));
+    const stems = new Map(out.stems.map((stem) => [stem.key, stem]));
+    for (const strand of out.strands) {
+      const [first, last] = [[strand.path[0]!, strand.path[1]!], [strand.path.at(-2)!, strand.path.at(-1)!]];
+      const stem = stems.get(strand.stem)!;
+      expect(last[0]).toBeCloseTo(stem.x, 5);
+      if (strand.heap === NO_HEAP) continue;
+      const dot = dots.get(strand.dot!)!;
+      expect(dot.heap).toBe(strand.heap);
+      expect(first).toEqual([dot.x, dot.y]);
+    }
+  });
+
+  it('名字谁也不压谁，都在画布里', () => {
+    const spans = names(out);
+    for (let i = 0; i < spans.length; i++) {
+      expect(spans[i]!.left).toBeGreaterThanOrEqual(0);
+      expect(spans[i]!.right).toBeLessThanOrEqual(out.width);
+      expect(spans[i]!.top).toBeGreaterThanOrEqual(0);
+      for (let j = i + 1; j < spans.length; j++) expect(overlap(spans[i]!, spans[j]!), `${i} 压着 ${j}`).toBe(false);
+    }
+  });
+
+  it('主干的名字底下不穿线', () => {
+    for (const name of out.trunkNames) {
+      const span = { left: name.x - out.trunkSize * 0.5, right: name.x + out.trunkSize * 0.5, top: name.top, bottom: name.bottom };
+      for (const strand of out.strands) {
+        for (let i = 7; i < 14; i++) {
+          for (let q = 0; q < 8; q++) {
+            const [x, y] = pointOn(strand.path, i, q / 8);
+            expect(x > span.left && x < span.right && y > span.top && y < span.bottom).toBe(false);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('窗口窄', () => {
+  const out = grow(SPECS.分支里挤!, { width: 520, height: 400 });
+
+  it('摆不下就放宽画布左右滚，不把名字压在一起', () => {
+    expect(out.width).toBeGreaterThanOrEqual(520);
+    expect(numbers(out).every(Number.isFinite)).toBe(true);
+    const spans = names(out);
+    for (let i = 0; i < spans.length; i++) for (let j = i + 1; j < spans.length; j++) expect(overlap(spans[i]!, spans[j]!)).toBe(false);
+  });
+});
+
+describe('两回排出来一样', () => {
+  it('同一棵树、同一个窗口，每根线的位置不变（停下来那一刻不跳）', () => {
+    const [a, b] = [grow(SPECS.几十个主题!), grow(SPECS.几十个主题!)];
+    expect(numbers(a)).toEqual(numbers(b));
+  });
+});
