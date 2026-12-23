@@ -75,6 +75,16 @@ web/src/styles/tokens.css 网页 全链路 真窗口 应用
 web/checks/        网页
 web/tools/         网页
 web/src/*.test.ts  网页
+# 这几块真窗口那几串一次都不打开（工具/全链路检查/跑检查.sh 的 window_chains），占一台苹果机器什么也查不到；Linux 上的全链路照走
+web/src/kb/        网页 全链路
+web/src/intake/    网页 全链路
+web/src/inbox/     网页 全链路
+web/src/reasons/   网页 全链路
+web/src/search/    网页 全链路
+web/src/command-palette/ 网页 全链路
+web/src/tidy/      网页 全链路
+web/src/reddit-detail/ 网页 全链路
+web/src/design-spec/ 网页 全链路
 web/               网页 全链路 真窗口
 # 新原型里编的数据，网页检查接的假外框从这里读
 新原型/             网页

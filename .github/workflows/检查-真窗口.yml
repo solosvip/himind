@@ -16,6 +16,15 @@ on:
       - '!浏览器插件/**'
       - '!新原型/**'
       - 'web/**'
+      - '!web/src/design-spec/**'
+      - '!web/src/reddit-detail/**'
+      - '!web/src/tidy/**'
+      - '!web/src/command-palette/**'
+      - '!web/src/search/**'
+      - '!web/src/reasons/**'
+      - '!web/src/inbox/**'
+      - '!web/src/intake/**'
+      - '!web/src/kb/**'
       - '!web/src/**.test.ts'
       - '!web/tools/**'
       - '!web/checks/**'
@@ -89,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2]
+        share: [1]
     steps:
       - uses: actions/checkout@v7
       - id: ready

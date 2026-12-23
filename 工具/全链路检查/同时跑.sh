@@ -1,7 +1,7 @@
 #!/bin/zsh
 # GitHub 的机器上跑全链路的几串：苹果机器上在真窗口里走，Linux 上由桥替外框（跑检查.sh）。一台机器上几路同时跑，一路里的几串挨个跑。插件连真后台在 Linux 上跑，不在这里。
 #   工具/全链路检查/同时跑.sh 1/2          两台里的第一台：跑下面 machines 第一行写的
-#   工具/全链路检查/同时跑.sh 窗口 备份     调的时候用：自己写这台跑哪几路（写法同 machines）
+#   工具/全链路检查/同时跑.sh 窗口 收藏     调的时候用：自己写这台跑哪几路（写法同 machines）
 # 编 Swift、打包检查版、编检查用的图，一台只做一回（编好的外框、后台在哪可以由 HIMIND_SWIFT_BIN 给）。
 # 哪一份先跑完，先把它的记录整段印出来，不和别的混在一起。
 # 没过的等各路都跑完、机器空下来再单独跑一回：过了算过，但大声标出来（⚠）；两回都没过才算没过。
@@ -15,12 +15,9 @@ cd $root
 # —— 几台机器怎么分：一行一台，一路一路用空格隔开，一路里挨个跑的几份用 + 连着。照量的用时摆（⏱ 那几行），让两台差不多同时完。
 # 一份是全链路的一串（跑检查.sh 的 chains）。
 # 每一份在哪台只写在这里，工作流只说「第几台」；下面 whole 核对一份不多一份不少，新加了一串忘了摆进来，每台都停下来说。
-machines=(
-  "窗口 AI和手机"
-  "备份 各来源"
-)
+machines=("窗口 原版 收藏")
 # Linux 上一台四个核，几串多半在等，能同时跑三四路；三串备份各自先备一回份，是为了能同时跑
-[[ $OSTYPE == darwin* ]] || machines=("资料 AI和手机" "备份恢复 备份网页 备份到服务器")
+[[ $OSTYPE == darwin* ]] || machines=("资料 AI和手机 备份文件" "备份恢复 备份网页 备份到服务器")
 
 whole() {
   local all=(${(s:+:)${(j:+:)${=machines}}}) want=() one
@@ -32,23 +29,13 @@ whole() {
   for one in $all; do (( ${want[(Ie)$one]} )) || wrong+="没有「$one」这一份"; done
   (( ! $#wrong )) || { print -r -- "✗ 工具/全链路检查/同时跑.sh 的 machines 摆得不对（每一份要正好摆一回）：${(j:；:)wrong}"; return 1; }
 }
-(( $# )) || { print -r -- "用法：工具/全链路检查/同时跑.sh 1/2，或者自己写几路：窗口 AI和手机"; exit 2; }
+(( $# )) || { print -r -- "用法：工具/全链路检查/同时跑.sh 1/2，或者自己写几路：窗口 收藏"; exit 2; }
 if [[ $# == 1 && $1 == <1->/<1-> ]]; then
   whole || exit 1
   [[ ${1#*/} == $#machines ]] || { print -r -- "✗ 工作流开了 ${1#*/} 台，machines 里摆的是 $#machines 台：两边要一样，不然有几份没人跑"; exit 1; }
   (( ${1%/*} <= $#machines )) || { print -r -- "✗ 没有第 ${1%/*} 台"; exit 1; }
   set -- ${=machines[${1%/*}]}
 fi
-# 苹果机器上这两对都不能分在同时跑的两路里（为什么见 跑检查.sh「存钥匙的」）
-apart=("AI和手机 备份" "窗口 各来源")
-[[ $OSTYPE == darwin* ]] || apart=()
-for pair in $apart; do
-  holders=()
-  for lane in "$@"; do
-    for part in ${(s:+:)lane}; do (( ${${=pair}[(Ie)$part]} )) && { holders+=$lane; break; }; done
-  done
-  (( $#holders < 2 )) || { print -r -- "✗ 「${pair/ /」和「}」不能同时在一台机器上跑：放进同一路，或者分到两台"; exit 2; }
-done
 
 work=$(mktemp -d /tmp/himind-e2e-machine.XXXXXX)
 export HIMIND_E2E_READY=$work/备好的

@@ -53,8 +53,8 @@ extension Backups {
     /// 那里的几份（还原挑哪一份见 RestoreMacs）；打不开说为什么（BackupRemote.Invalid）
     func versions(_ source: RestoreSource, password: String) async throws -> [Restic.Snapshot] {
         let fail = { (field: String?, message: String) in BackupRemote.Invalid(field: field, message: message) }
-        let finished = try await restic.run(["snapshots"] + Self.everyLibrary, target: source.target, password: password,
-                                            keep: true, quick: source.place == nil ? nil : Self.patience)
+        let finished = try await restic.runPastStaleLock(["snapshots"] + Self.everyLibrary, target: source.target, password: password,
+                                                         keep: true, quick: source.place == nil ? nil : Self.patience, onlyReading: true)
         if let place = source.place {
             if let retried = finished.retried { throw BackupRemote.explain(retried, place) }
             if finished.timedOut { throw BackupRemote.tooSlow(place, seconds: Int(Self.patience)) }

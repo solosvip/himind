@@ -438,7 +438,7 @@ if (( ! $#changed )); then
   return 0
 fi
 # 试跑的分支没有 PR 描述，写不了要变哪几页：只报出来
-if [[ -z ${HIMIND_PR_BODY+x} || ${GITHUB_EVENT_NAME-pull_request} != pull_request ]]; then
+if [[ -z ${HIMIND_PR_BODY+x} ]]; then
   print -r -- "✓ 截图对比（不是 PR，只报不拦）：和 $base 比，样子变了的页面：${(j:、:)changed}（两边的截图和标出不同的图在 $shots/）"
   [[ -z ${GITHUB_ACTIONS-} ]] || print -r -- "::notice title=截图::样子变了的页面：${(j:、:)changed}"
   return 0
