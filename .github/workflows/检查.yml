@@ -159,7 +159,8 @@ jobs:
   # 量规模和速度的几样单独占机器，机器空着才量得准。五十万条造一遍要几分钟，造好的存着接着用
   backend_scale:
     name: 后台规模 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: ${{ matrix.image || 'ubuntu-24.04' }}
+    # 量快慢的都用 ARM：普通机器一台一个样，慢的那种同一份代码也会超上限；ARM 的只用到上限的七成以内
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     env:
       HIMIND_PART: 后台规模 ${{ matrix.share }}/${{ strategy.job-total }}
@@ -168,8 +169,6 @@ jobs:
       fail-fast: false
       matrix:
         share: [1, 2, 3]
-        # 第 3 台量十万条列表的快慢：普通机器一台一个样，慢的那种每路都超上限；ARM 的只用到上限的七成以内，20 秒查完
-        include: [{ share: 3, image: ubuntu-24.04-arm }]
     steps:
       - *checkout
       - id: need

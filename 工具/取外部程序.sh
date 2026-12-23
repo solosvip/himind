@@ -19,7 +19,7 @@ if [[ ! -x $program ]]; then
   tmp=$(mktemp -d)
   trap 'rm -rf $tmp' EXIT
   url=https://github.com/restic/restic/releases/download/v$version/restic_${version}_$kind.bz2
-  curl -fsSL --connect-timeout 10 --retry 3 -o $tmp/restic.bz2 $url || { printf '%s\n' "没下到 restic：$url" >&2; exit 1; }
+  curl -fsSL --retry 3 -o $tmp/restic.bz2 $url || { printf '%s\n' "没下到 restic：$url" >&2; exit 1; }
   got=$(shasum -a 256 $tmp/restic.bz2)
   got=${got%% *}
   [[ $got == $sha ]] || { printf '%s\n' "下到的 restic 和写死的 SHA256 对不上（下到的是 $got），不用" >&2; exit 1; }
