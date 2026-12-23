@@ -59,6 +59,8 @@ on:
       - '工具/全链路检查/假向量服务.py'
       - '工具/全链路检查/假S3服务.py'
       - '工具/CI/**'
+      - '!工具/CI/重跑.py'
+      - '!工具/CI/看检查.py'
       - '.githooks/**'
       - '.github/**'
     # ↑
@@ -100,8 +102,19 @@ jobs:
         share: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v7
+      - id: before
+        name: 没变就不跑
+        uses: ./.github/actions/没变就不跑
+        with: { name: "${{ env.HIMIND_PART }}" }
       - name: 备好机器、编
+        if: steps.before.outputs.same != 'yes'
         uses: ./.github/actions/备后台机器
         with: { share: "${{ env.HIMIND_PART }}" }
-      - name: 跑检查
+      - id: check
+        name: 跑检查
+        if: steps.before.outputs.same != 'yes'
         run: python3 工具/跑检查.py $HIMIND_PART
+      - name: 记下一次过
+        if: steps.check.outputs.clean == 'yes' && steps.before.outputs.key != ''
+        uses: ./.github/actions/记下一次过
+        with: { key: "${{ steps.before.outputs.key }}" }

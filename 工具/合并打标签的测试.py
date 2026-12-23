@@ -115,6 +115,23 @@ class 合之前(unittest.TestCase):
     def test_GitHub说还不能合拦住(self):
         self.assertIn('不能合', 工具.合前问题(开着的PR(mergeStateStatus='BLOCKED'), set(), 版本管理)[0])
 
+    def test_只差闸不等的苹果机器_可以合_别的都不行(self):
+        """防：苹果机器那组真没过、或者别的组被停掉了，也放过去"""
+        def 问题(*别的, 状态='UNSTABLE'):
+            各份 = [检查()] + [{'name': 名, 'status': 跑到, 'conclusion': 果, 'startedAt': '2026-12-23T10:00:00Z'} for 名, 跑到, 果 in 别的]
+            return 工具.合前问题(开着的PR(mergeStateStatus=状态, statusCheckRollup=各份), set(), 版本管理)
+        self.assertEqual(问题(('真窗口 1/1', 'COMPLETED', 'CANCELLED'), ('只在Mac', 'QUEUED', ''), ('规则', 'COMPLETED', 'SUCCESS')), [])
+        self.assertTrue(问题(('真窗口 1/1', 'COMPLETED', 'FAILURE')))
+        self.assertTrue(问题(('网页 1/8', 'COMPLETED', 'CANCELLED')))
+        self.assertTrue(问题(('只在Mac', 'QUEUED', ''), 状态='BEHIND'))
+
+    def test_苹果机器那两组几处写的一样(self):
+        """「没变就不等」的那两组，闸、合并、看检查三处要认同样的名字"""
+        文字 = (Path(__file__).resolve().parent / 'CI/要不要跑.py').read_text(encoding='utf-8')
+        self.assertIn('\n苹果机器 = %s\n' % (工具.苹果机器,), 文字)
+        看 = (Path(__file__).resolve().parent / 'CI/看检查.py').read_text(encoding='utf-8')
+        self.assertIn('\n苹果机器 = %s ' % (工具.苹果机器,), 看)
+
     def test_标签已经有了拦住(self):
         self.assertIn('已经有了', 工具.合前问题(开着的PR(), {'v0.4.69'}, 版本管理)[0])
 
