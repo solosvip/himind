@@ -115,9 +115,9 @@ struct EraseRecords {
                              [.text(CoreDatabase.timestamp(erased.at)), .integer(Int64(erased.files)), erased.bytes.map { .integer($0) } ?? .null, .text(destination)])
     }
 
-    /// 立即删除：期限改成现在
+    /// 立即删除：期限改成现在。decision 前面的加号见 TidyRecords.wholeWaiting
+    static let dueNow = "UPDATE backup_differences SET due = ? WHERE folder = ? AND kind IN ('gone', 'purged') AND +decision = 'delete'"
     func now(_ folder: String, at time: Date) throws {
-        try database.execute("UPDATE backup_differences SET due = ? WHERE folder = ? AND kind IN ('gone', 'purged') AND decision = 'delete'",
-                             [.text(CoreDatabase.timestamp(time)), .text(folder)])
+        try database.execute(Self.dueNow, [.text(CoreDatabase.timestamp(time)), .text(folder)])
     }
 }

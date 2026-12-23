@@ -84,22 +84,26 @@ function float(places: readonly Place[], screen: number): Place[] {
   return kept;
 }
 
-/** 框从一屏变成两屏，跟着变了的照一屏时的大小、位置定住 */
-function pin(before: readonly Place[], screen: number): void {
-  const after = before.map(({ element }) => {
-    const { top, height } = getComputedStyle(element);
-    return { top, height };
-  });
+/** 这几样这会儿放在哪、多高 */
+const sizes = (found: readonly Place[]) => found.map(({ element }) => {
+  const { top, height } = getComputedStyle(element);
+  return { top, height };
+});
+
+/** 跟着屏幕走的照一屏时的大小、位置定住。跟着屏幕走 = 框拉成两屏时变了（doubled），缩回一屏又变回去了（now）：
+ *  只比头两回不行，量到一半图才载完的高也变了，照载完之前的定住它就一直是 0 高 */
+function pin(before: readonly Place[], doubled: ReturnType<typeof sizes>, now: ReturnType<typeof sizes>, screen: number): void {
   before.forEach(({ element, placed, top, height, least }, k) => {
     const set = (name: string, value: string) => element.style.setProperty(name, value, 'important');
-    if (placed && top !== after[k]!.top && top.endsWith('px')) {
-      set('top', top);
+    const two = doubled[k]!, one = now[k]!;
+    if (placed && top !== two.top && one.top !== two.top && one.top.endsWith('px')) {
+      set('top', one.top);
       set('bottom', 'auto');
     }
-    if (height === after[k]!.height) return;
+    if (height === two.height || one.height === two.height) return;
     // 写的是「至少一屏高」的：内容多了还要能长，只定最矮多高
     if (least.endsWith('%')) set('min-height', `${(parseFloat(least) / 100) * screen}px`);
-    else set('height', height);
+    else set('height', one.height);
   });
 }
 
@@ -193,8 +197,10 @@ export function startWebPage(say: (message: object) => void): void {
     await resized(screen);
     const before = float(places(), screen);
     await resized(screen * 2);
-    pin(before, screen);
+    const doubled = sizes(before);
     await resized(screen);
+    // 框没排回来（等够了也没应）的，这会儿量的还是两屏时的，只好照头一回的定
+    pin(before, doubled, Math.abs(innerHeight - screen) < 1 ? sizes(before) : before, screen);
     extra = Math.max(0, document.documentElement.scrollHeight - Math.max(flowBottom(), innerHeight));
     ready = true;
     tell();
