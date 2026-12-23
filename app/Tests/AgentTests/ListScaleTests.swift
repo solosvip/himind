@@ -44,7 +44,7 @@ struct ListScaleTests {
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 30
         let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
+        defer { session.finishTasksAndInvalidate() }
         var original: [String: Data] = [:]
         for phase in ["saved_only", "source_saved"] {
             if phase == "source_saved" { try database.execute(ListScaleFixture.indexSQL) }
