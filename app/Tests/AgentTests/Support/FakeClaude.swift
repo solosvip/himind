@@ -17,7 +17,7 @@ struct FakeClaude {
         for a in "$@"; do printf '%s\\n' "$a"; done > '\(log).args'
         env > '\(log).env'
         pwd -P > '\(log).pwd'
-        stat -f %Lp . > '\(log).mode'
+        { stat -c %a . 2>/dev/null || stat -f %Lp .; } > '\(log).mode'
         prev=; for a in "$@"; do [ "$prev" = --append-system-prompt-file ] && cat "$a" > '\(log).system'; prev=$a; done
         cat > '\(log).stdin'
         echo start >> '\(log).turns'

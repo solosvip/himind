@@ -170,16 +170,20 @@ import Testing
     func stalls() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         // 起步的时限从起程序算、包括握手那三问一答；机器忙时握手没做完就到点，说的也是这一句。出字以后的给 1 秒
+        // 到点是真等出来的：只等 2 秒，两种一起等
         var limits = LocalAsk.Limits()
-        limits.patience = .init(first: .seconds(5), quiet: .seconds(1), grace: .milliseconds(200))
-        let silent = try FakeAgy(in: folder.appending(path: "不出字"), steps: [FakeAgy.initialized(), FakeAgy.opened, "sleep \(Patience.stuck)"])
+        limits.patience = .init(first: .seconds(2), quiet: .seconds(1), grace: .milliseconds(200))
+        let silent = asker(try FakeAgy(in: folder.appending(path: "不出字"), steps: [
+            FakeAgy.initialized(), FakeAgy.opened, "sleep \(Patience.stuck)",
+        ]), limits: limits)
+        let thinking = asker(try FakeAgy(in: folder.appending(path: "想了不说"), steps: [
+            FakeAgy.initialized(), FakeAgy.opened, FakeAgy.say([FakeAgy.thought]) + "\nsleep \(Patience.stuck)",
+        ]), limits: limits)
         let start = ContinuousClock.now
-        let waited = await asker(silent, limits: limits).ask(Self.messages).failureMessage
-        #expect(waited == "Antigravity 响应超时：5 秒内未开始回复，已停止")
+        async let waited = silent.ask(Self.messages).failureMessage
+        async let thought = thinking.ask(Self.messages).failureMessage
+        #expect(await waited == "Antigravity 响应超时：2 秒内未开始回复，已停止")
+        #expect(await thought == "Antigravity 响应超时：2 秒内未开始回复，已停止", "防：一直在想、不出字，到点也不停")
         #expect(ContinuousClock.now - start < Patience.limit, "防：卡住了一直等")
-        let thinking = try FakeAgy(in: folder.appending(path: "想了不说"), steps: [FakeAgy.initialized(), FakeAgy.opened,
-                                                                              FakeAgy.say([FakeAgy.thought]) + "\nsleep \(Patience.stuck)"])
-        let thought = await asker(thinking, limits: limits).ask(Self.messages).failureMessage
-        #expect(thought == "Antigravity 响应超时：5 秒内未开始回复，已停止", "防：一直在想、不出字，到点也不停")
     }
 }

@@ -12,7 +12,7 @@ import json, sys
 cover, picture = sys.argv[1:3]
 biz, mid, idx = "MzkxMjM0NTY3OA==", "2247480002", "1"
 paragraphs = lambda first, last: "".join(f"<p>第 {n} 段：全链路检查的正文。</p>" for n in range(first, last))
-# 正文中间一张图，照微信记着原图的高宽比和宽（编图.swift 编的是 600×400）；整页按 XHTML 读，图要自闭合
+# 正文中间一张图，照微信记着原图的高宽比和宽（图/photo.jpg 是 600×400）；整页按 XHTML 读，图要自闭合
 body = paragraphs(1, 6) + f'<p><img src="{picture}" data-ratio="0.6666666666666666" data-w="600" style="width: 100%;"/></p>' + paragraphs(6, 21)
 page = ('<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body id="activity-detail" class="zh_CN"><div id="img-content" class="rich_media_wrp">'
         '<h1 class="rich_media_title" id="activity-name">全链路检查：图从备份找回的公众号文章</h1>'

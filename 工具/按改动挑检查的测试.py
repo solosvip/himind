@@ -2,7 +2,7 @@
 """工具/按改动挑检查.py 的小测试：照真的那份清单，每一类改动挑对部分；对不上的、写了「全跑」的全跑；清单写错要报错。
 
 用法（在仓库根目录运行）：python3 工具/按改动挑检查的测试.py
-工具/跑检查.sh 的「规则」和「快」会跑 工具/ 里所有「…的测试.py」。要兼容 Python 3.9（CI 虚拟机里是 3.9）。
+工具/跑检查.py 的「规则」会跑 工具/ 里所有「…的测试.py」。要兼容 Python 3.9（苹果系统自带的是 3.9）。
 """
 
 import re
@@ -27,7 +27,7 @@ class 照真清单挑(unittest.TestCase):
         self.assertEqual(挑('版本管理.md', '.scratch/第1段施工/issues/41-长列表.md', 'docs/adr/0010.md', 'DESIGN.md'), ['规则'])
 
     def test_只改网页_跑网页和全链路(self):
-        self.assertEqual(挑('web/src/parts/lib/navRow.css', '版本管理.md'), ['规则', '网页', '全链路'])
+        self.assertEqual(挑('web/src/parts/lib/navRow.css', '版本管理.md'), ['规则', '网页', '全链路', '真窗口'])
 
     def test_新原型的编造数据_跑网页(self):
         self.assertEqual(挑('新原型/数据.js'), ['规则', '网页'])
@@ -36,33 +36,36 @@ class 照真清单挑(unittest.TestCase):
         self.assertEqual(挑('浏览器插件/内容脚本.js'), ['规则', '插件', '插件连真后台'])
 
     def test_网页加插件_合在一起(self):
-        self.assertEqual(挑('web/src/a.ts', '浏览器插件/b.js'), ['规则', '插件', '网页', '插件连真后台', '全链路'])
+        self.assertEqual(挑('web/src/a.ts', '浏览器插件/b.js'), ['规则', '插件', '网页', '插件连真后台', '全链路', '真窗口'])
 
     def test_Swift_工具_检查配置_全跑(self):
         # 防：动了两边共用的消息样例、检查脚本自己，只跑了一部分
-        for 文件 in ('app/Tests/Samples/WindowMessages.json', 'app/Package.swift', '工具/跑检查.sh',
+        for 文件 in ('app/Tests/Samples/WindowMessages.json', 'app/Package.swift', '工具/跑检查.py',
                    '工具/按改动挑检查.txt', '.github/workflows/检查.yml', '.githooks/pre-commit'):
             self.assertEqual(挑('web/src/a.ts', 文件), 全部, 文件)
 
     def test_只改后台_不跑网页和插件(self):
         # 网页的检查接假外框、插件的检查接假后台，碰不到 Swift；省下网页那 14 分钟
         self.assertEqual(挑('app/Sources/Agent/Backup/Backups.swift', 'app/Sources/Shared/TidyAPI.swift', '版本管理.md'),
-                         ['规则', '应用', '后台规模', '插件连真后台', '全链路'])
+                         ['规则', '应用', '后台规模', '插件连真后台', '全链路', '真窗口'])
 
-    def test_只改外框_只跑外框的检查和全链路(self):
-        self.assertEqual(挑('app/Sources/Shell/MainWindow.swift'), ['规则', '外框', '全链路'])
-        self.assertEqual(挑('app/Sources/Shell/MainWindow.swift', 'app/Tests/ShellTests/MainWindowTests.swift'), ['规则', '外框', '全链路'])
+    def test_只在Linux上用的零件_不占苹果机器(self):
+        self.assertEqual(挑('app/Linux/Security/Keychain.swift'), ['规则', '应用', '后台规模', '插件连真后台', '全链路'])
+
+    def test_只改外框_只跑外框的检查和真窗口(self):
+        self.assertEqual(挑('app/Sources/Shell/MainWindow.swift'), ['规则', '外框', '真窗口'])
+        self.assertEqual(挑('app/Sources/Shell/MainWindow.swift', 'app/Tests/ShellTests/MainWindowTests.swift'), ['规则', '外框', '真窗口'])
         self.assertEqual(挑('app/Tests/ShellTests/MainWindowTests.swift'), ['规则', '外框'])
 
     def test_外框加后台_跑整个应用_不另跑外框(self):
-        self.assertEqual(挑('app/Sources/Shell/MainWindow.swift', 'app/Sources/Agent/x.swift'), ['规则', '应用', '后台规模', '插件连真后台', '全链路'])
+        self.assertEqual(挑('app/Sources/Shell/MainWindow.swift', 'app/Sources/Agent/x.swift'), ['规则', '应用', '后台规模', '插件连真后台', '全链路', '真窗口'])
         self.assertEqual(挑('app/Tests/ShellTests/a.swift', 'app/Tests/AgentTests/b.swift'), ['规则', '应用', '后台规模'])
 
     def test_只改后台的检查_跑应用和后台规模(self):
         self.assertEqual(挑('app/Tests/AgentTests/SearchScaleTests.swift'), ['规则', '应用', '后台规模'])
 
     def test_后台加网页_网页那套也跑(self):
-        self.assertEqual(挑('app/Sources/Agent/x.swift', 'web/src/a.ts'), ['规则', '网页', '应用', '后台规模', '插件连真后台', '全链路'])
+        self.assertEqual(挑('app/Sources/Agent/x.swift', 'web/src/a.ts'), ['规则', '网页', '应用', '后台规模', '插件连真后台', '全链路', '真窗口'])
 
     def test_只改提交前检查_只跑规则(self):
         # 原来「工具/」一律全跑：只改了提交前检查也要等 9 分钟（2026-12-02 #284）
@@ -71,8 +74,8 @@ class 照真清单挑(unittest.TestCase):
 
     def test_工具脚本只跑用得到它的部分(self):
         self.assertEqual(挑('工具/截图要变的页面.py'), ['规则', '网页'])
-        self.assertEqual(挑('工具/全链路检查/跑检查.sh'), ['规则', '全链路'])
-        self.assertEqual(挑('工具/打包应用.sh', '工具/应用签名.py'), ['规则', '全链路'])
+        self.assertEqual(挑('工具/全链路检查/跑检查.sh'), ['规则', '全链路', '真窗口'])
+        self.assertEqual(挑('工具/打包应用.sh', '工具/应用签名.py'), ['规则', '真窗口'])
         self.assertEqual(挑('工具/盯着跑.py'), ['规则', '应用'])
 
     def test_工具里新加的没列的_全跑(self):
@@ -83,7 +86,7 @@ class 照真清单挑(unittest.TestCase):
         # 它们不打进应用，检查版 himind 的真窗口里看不到，不用跑全链路
         self.assertEqual(挑('web/checks/listPage.sh', 'web/src/item-list/lib/listCache.test.ts', 'web/tools/checkBoundaries.mjs'),
                          ['规则', '网页'])
-        self.assertEqual(挑('web/src/item-list/lib/listCache.ts', 'web/checks/listPage.sh'), ['规则', '网页', '全链路'])
+        self.assertEqual(挑('web/src/item-list/lib/listCache.ts', 'web/checks/listPage.sh'), ['规则', '网页', '全链路', '真窗口'])
 
     def test_清单里没有的文件_全跑(self):
         # 防：新加了一个顶层文件夹，没人记得补清单，结果什么都不查

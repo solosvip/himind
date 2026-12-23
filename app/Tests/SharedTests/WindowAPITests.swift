@@ -80,4 +80,11 @@ import Testing
             // 拖进窗口时蒙层要知道现在收哪几种（电脑上的文件第 01 张）；收文件那条（add）外框自己叫后台，不转
             .union(["/v1/local-files/kinds"]))
     }
+
+    @Test("网页能要的路，和 Linux 上全链路检查照着放行的那份一样（防：加了一条路，那边还拦着，或者放过了外框不转的）") func forwardedSample() throws {
+        let sample = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Samples/ForwardedPaths.json")
+        let listed = try JSONDecoder().decode([String].self, from: Data(contentsOf: sample))
+        let now = WindowAPI.forwarded.sorted()
+        #expect(listed == now, "app/Tests/Samples/ForwardedPaths.json 要改成：\(now)")
+    }
 }

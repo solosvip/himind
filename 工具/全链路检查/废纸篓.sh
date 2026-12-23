@@ -1,7 +1,6 @@
 # 全链路检查的一段：废纸篓和撤销（第 15 张工单）。跑检查.sh 拼进来跑（source），接在「详情」那段后面：带图的那条开着，列表 5 条。
-# 用它的 ev、expect、stop、start_agent、$rows、$author、$offline、$agent_pid、$agent_port；这里定的 $press、$binned 后面「多选」那段接着用。
+# 用它的 ev、expect、stop、start_agent、$rows、$author、$offline、$agent_pid、$agent_port；$press。
 # ⌘⌫ 移到废纸篓、⌘Z 撤回来；后台重启以后还在废纸篓里；彻底删了重启以后也没了。
-press="(code, key) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key, metaKey: true, bubbles: true, cancelable: true }))"
 binned="(document.querySelector('.sb [data-scope=\"废纸篓\"] .nav-row-count')?.textContent ?? '')"
 media_row="$rows.some((row) => ($author)(row) === '@e2e_media')"
 ev "($press)('Backspace', 'Backspace'); true" >/dev/null

@@ -2,17 +2,25 @@
 # 同一份编造数据（新原型/）、同样的窗口大小：把 main 上现在的网页现场打包，和这次的各画一遍，一页一页比，列出这次改了哪几页的样子。
 # PR 描述里写一行「截图要变的页面：窗口-废纸篓、设计规范页」（这次不改样子就写「截图要变的页面：无」），页面名照下面 shot_scenes 的第一栏；
 # 括号里的是说明、不算页面名（怎么读那一行在 工具/截图要变的页面.py）。
-# CI 里（检查配置把 PR 描述放进 HIMIND_PR_BODY）样子变了、却没写进这一行的页面算 ✗；本机跑只报出来、不拦。
+# 查 PR 时（检查配置把 PR 描述放进 HIMIND_PR_BODY）样子变了、却没写进这一行的页面算 ✗；别的时候只报出来、不拦。
 # 截图不存、不进仓库：变了的那几页，两边的截图和标出不同的图放在 /tmp/himind-shots/<仓库文件夹名>/<页面>/ 里看，每次跑先清掉
 # （按仓库文件夹分开：几个 worktree 同时跑检查时不互相清掉）。
+# 几个浏览器同时画（HIMIND_SHOTS_LANES，默认 3），一页的两边总在同一个浏览器里挨着画。分到几台机器上：HIMIND_SHOTS_PART=2/3 只比三份里的第二份。
 # 和哪一版比：HIMIND_BASE，默认 origin/main（本机比之前先 git fetch；CI 里检查配置先取一份 main）。网页和它一样、或者打包出来和它逐字节一样，就不比。
+# 主线那一边拍过的可以存着（HIMIND_SHOTS_KEPT=放哪个文件夹，CI 里存进缓存）：同一版主线不用每个 PR 重拍，省一半时间。存着的只用来说「没变」，
+# 和它不一样时当场再拍一回主线的，那一回说变了才算变了：隔了一天、换了台机器画得不一样，都不会报错。
+# HIMIND_SHOTS_ONLY_KEEP=1 只拍主线的存起来，不比（合并以后在 main 上跑）。
 
 shots=/tmp/himind-shots/${repo:t}
 rm -rf -- $shots
 base=${HIMIND_BASE:-origin/main}
 git -C $repo rev-parse -q --verify "$base^{commit}" >/dev/null || { print -r -- "✗ 截图对比：找不到要比的那一版 $base（本机先 git fetch；CI 里看检查配置有没有先取 main）"; return 1; }
 
-if git -C $repo diff --quiet $base -- web && [[ -z $(git -C $repo ls-files --others --exclude-standard -- web) ]]; then
+only_keep=${HIMIND_SHOTS_ONLY_KEEP-} kept=""
+[[ -z ${HIMIND_SHOTS_KEPT-} ]] || kept=$HIMIND_SHOTS_KEPT/$(zsh $here/shotsKey.sh $base)
+[[ -z $only_keep || -n $kept ]] || { print -r -- "✗ 截图对比：只拍主线的存起来，要用 HIMIND_SHOTS_KEPT 说放哪"; return 1; }
+
+if [[ -z $only_keep ]] && git -C $repo diff --quiet $base -- web && [[ -z $(git -C $repo ls-files --others --exclude-standard -- web) ]]; then
   print -r -- "✓ 截图对比：网页和 $base 一样，样子不会变，不用比"
   return 0
 fi
@@ -29,7 +37,7 @@ fi
 (cd $main_web && node_modules/.bin/vite build --logLevel error)
 # 打包出来和 main 一模一样（只改了网页的检查、小测试、注释这类不进网页的）：两边画出来必定一样，不用一页一页搭（省两分多钟）。
 # 打包是确定的：同一份代码在不同文件夹、不同时候打出来逐字节一样（2026-12-02 试过）；两边用的编造数据、各页的做法本来就是同一份
-if diff -rq $web/dist $main_web/dist >/dev/null 2>&1; then
+if [[ -z $only_keep ]] && diff -rq $web/dist $main_web/dist >/dev/null 2>&1; then
   print -r -- "✓ 截图对比：这次打包出来的网页和 $base 的逐字节一样，样子不会变，不用比"
   return 0
 fi
@@ -271,10 +279,8 @@ stage_scene() {
   browser_open=1
   wait_for "$ready" || return 1
   # 一打开就自动开着的那一条也先等它标成读过：下面几步点得快慢不一样，「未读」后面的数会差一（待定第 57 张）。每回等之前忘掉上回看到的数
-  ab eval "window.__unreadSeen = undefined" >/dev/null
+  ab eval "window.__unreadSeen = undefined; $no_motion; $steady_glass" >/dev/null
   wait_for "$read_settled" || return 1
-  ab eval "$no_motion" >/dev/null
-  ab eval "$steady_glass" >/dev/null
   # 鼠标先放到右下角不碰按钮的地方，免得停在哪个按钮上冒出悬停说明
   ab mouse move $((w - 2)) $((h - 2)) >/dev/null
   for step in ${(s:;;:)act}; do
@@ -287,8 +293,11 @@ stage_scene() {
     sleep 0.3
   done
   wait_for "$after" || return 1
-  ab eval "window.__unreadSeen = undefined" >/dev/null
-  wait_for "$read_settled" || return 1
+  # 什么都没做的页，上面已经等过一回了
+  if [[ -n $act ]]; then
+    ab eval "window.__unreadSeen = undefined" >/dev/null
+    wait_for "$read_settled" || return 1
+  fi
   ab eval "$settle_js" >/dev/null
   wait_for 'window.__settled === true' || return 1
 }
@@ -304,67 +313,137 @@ except Exception:
     print(-1)'
 }
 
-# 截图单开一个浏览器，不用显卡画图（只用 CPU 画；合成照旧用显卡，透明、模糊不变）：显卡画圆角、矢量小图标的毛边有两种画法，
+# 截图另开浏览器，不用显卡画图（只用 CPU 画；合成照旧用显卡，透明、模糊不变）：显卡画圆角、矢量小图标的毛边有两种画法，
 # 机器一挤就随机换一种，main 和这次各截一回就可能一边一种（待定第 119、131 张：在 CI 虚拟机里压着 CPU 截同一页 20 回，
-# 默认 3～4 回换了样；只用 CPU 画，压着和不压一共 30 回全一样）。没过、被打断时由 browserCheck.sh 的 cleanup 关掉它
+# 默认 3～4 回换了样；只用 CPU 画，压着和不压一共 30 回全一样）。外面给浏览器的参数（Linux 上要的）接着带上
 shot_session=$session-shots
-ab() { AGENT_BROWSER_SESSION=$shot_session AGENT_BROWSER_ARGS=--disable-gpu-rasterization agent-browser "$@"; }
-ab close >/dev/null 2>&1 || true
-# 关掉以后紧接着的头一句偶尔收到 EOF、没做成（2026-12-10 虚拟机里碰到，窗口大小没设上），先开一页空白垫一下
-ab open about:blank >/dev/null 2>&1 || ab open about:blank >/dev/null
+shot_args=${AGENT_BROWSER_ARGS:+$AGENT_BROWSER_ARGS,}--disable-gpu-rasterization
+ab() { AGENT_BROWSER_SESSION=$shot_session AGENT_BROWSER_ARGS=$shot_args agent-browser "$@"; }
 
-changed=()
-# 每页差了多少：没过时连同截图另存的地方一起印（待定第 119 张：设计规范页偶发「变了」，单独再跑一回把截图清掉了，看不到差在哪）
-typeset -A how
-for scene in $shot_scenes; do
-  parts=("${(@s:|:)scene}")
-  name=$parts[1]
-  full=""
-  [[ $parts[3] == design.html ]] && full=1
-  mkdir -p $shots/$name
-  main_ok=1
-  if stage_scene main/web "${(@)parts[2,6]}"; then
-    ab screenshot ${full:+--full} $shots/$name/main.png >/dev/null
-  else
-    main_ok=""
-  fi
-  stage_scene web "${(@)parts[2,6]}" || { print -r -- "✗ 截图对比：这次的「$name」搭不起来（等不到：$parts[4] / $parts[6]）"; return 1; }
-  if [[ -z $main_ok ]]; then
+# 这一份比哪几页：写了 HIMIND_SHOTS_PART=第几份/共几份 的，隔几页取一页；没写就全比
+if [[ -n ${HIMIND_SHOTS_PART-} ]]; then
+  [[ $HIMIND_SHOTS_PART == <1->/<1-> ]] && (( ${HIMIND_SHOTS_PART%/*} <= ${HIMIND_SHOTS_PART#*/} )) \
+    || { print -r -- "✗ 截图对比：HIMIND_SHOTS_PART 要写成「第几份/共几份」，现在是 $HIMIND_SHOTS_PART"; return 1; }
+  picked_scenes=()
+  for (( i = ${HIMIND_SHOTS_PART%/*}; i <= $#shot_scenes; i += ${HIMIND_SHOTS_PART#*/} )); do picked_scenes+=("$shot_scenes[i]"); done
+  shot_scenes=("${picked_scenes[@]}")
+fi
+
+# 搭出主线的这一页拍下来，要存的存一份。下面三个都用 compare_scene 里的 parts、full、dir、said、how
+shoot_main() {
+  stage_scene main/web "${(@)parts[2,6]}" || return 1
+  ab screenshot ${full:+--full} $dir/main.png >/dev/null
+  [[ -z $kept ]] || { mkdir -p $kept; cp $dir/main.png $kept/$parts[1].写着; mv $kept/$parts[1].写着 $kept/$parts[1].png; }
+}
+# 两边比一回：主线那一边用 存着的 | 当场拍
+compare_pair() {
+  local count
+  said=变了 how=""
+  if [[ $1 == 存着的 ]]; then
+    cp $kept/$parts[1].png $dir/main.png
+  elif ! shoot_main; then
     # 算这页变了，但说清是 main 上搭不起来、没有 main 的截图可比（不然看着像真的变了，查半天）
-    print -r -- "  截图对比：main 上「$name」搭不起来（等不到：$parts[4] / $parts[6]），算这页变了"
-    count=-1
-    how[$name]="main 上搭不起来"
-  else
+    how="main 上搭不起来（等不到：$parts[4] / $parts[6]）"
+  fi
+  if ! stage_scene web "${(@)parts[2,6]}"; then
+    said=搭不起来 how="等不到：$parts[4] / $parts[6]"
+    ab screenshot $dir/搭不起来.png >/dev/null 2>&1 || true
+  elif [[ -z $how ]]; then
     # 差得明显的一个点都不许有；浅灰变白、淡淡的细线这种差得浅的（4/255 以上），满 100 点才算：
     # 整页截图时浏览器把圆角的边画成两种样子之一，设计规范页有 56 个点时有时无（待定第 72 张）
     # （第 72 张和第 119、131 张多半是同一个根子：显卡画图有两种毛边。现在截图只用 CPU 画，这条放宽先留着，看一阵不再碰到再收）
-    count=$(diff_count $shots/$name/main.png $shots/$name/不同.png "$full" 0.1)
-    how[$name]="差得明显的 $count 点"
+    count=$(diff_count $dir/main.png $dir/不同.png "$full" 0.1)
+    how="差得明显的 $count 点"
     if [[ $count == 0 ]]; then
-      count=$(diff_count $shots/$name/main.png $shots/$name/不同.png "$full" 0.015)
-      how[$name]="差得浅的 $count 点"
-      (( count > 0 && count < 100 )) && count=0
+      count=$(diff_count $dir/main.png $dir/不同.png "$full" 0.015)
+      how="差得浅的 $count 点"
+      (( count >= 0 && count < 100 )) && said=没变
     fi
   fi
-  if [[ $count == 0 ]]; then
-    rm -rf -- $shots/$name
+}
+# 比一页，结果写进 $work/截图/结果/<第几页>：头一行 没变 | 变了 | 搭不起来，第二行差了多少，第三行几秒，第四行主线那一边是哪来的
+compare_scene() {
+  local parts=("${(@s:|:)2}") full="" said="" how="" from=$EPOCHREALTIME main_from=当场拍
+  local dir=$shots/$parts[1]
+  [[ $parts[3] == design.html ]] && full=1
+  mkdir -p $dir
+  if [[ -n $only_keep ]]; then
+    said=没变
+    [[ -s $kept/$parts[1].png ]] || shoot_main || said=搭不起来 how="等不到：$parts[4] / $parts[6]"
+  elif [[ -n $kept && -s $kept/$parts[1].png ]]; then
+    main_from=存着的
+    compare_pair 存着的
+    [[ $said == 没变 ]] || { main_from="重拍的（和存着的比：$how）"; compare_pair 当场拍; }
   else
-    ab screenshot ${full:+--full} $shots/$name/这次.png >/dev/null
-    changed+=($name)
+    compare_pair 当场拍
   fi
+  if [[ $said == 没变 ]]; then rm -rf -- $dir
+  elif [[ $said == 变了 ]]; then ab screenshot ${full:+--full} $dir/这次.png >/dev/null; fi
+  printf '%s\n%s\n%.1f\n%s\n' $said "$how" $(( EPOCHREALTIME - from )) "$main_from" >$work/截图/结果/$1.写着
+  mv $work/截图/结果/$1.写着 $work/截图/结果/$1
+}
+# 一路：单开一个浏览器，领一页比一页；完了、出错了都关掉它
+shot_lane() {
+  shot_session=$session-shots-$1
+  trap 'ab close >/dev/null 2>&1 || true' EXIT
+  local i
+  ab close >/dev/null 2>&1 || true
+  # 关掉以后紧接着的头一句偶尔收到 EOF、没做成（2026-12-10 虚拟机里碰到，窗口大小没设上），先开一页空白垫一下
+  ab open about:blank >/dev/null 2>&1 || ab open about:blank >/dev/null
+  for i in {1..$#shot_scenes}; do
+    mkdir $work/截图/领走/$i 2>/dev/null || continue
+    compare_scene $i "$shot_scenes[i]"
+  done
+}
+zmodload zsh/datetime
+mkdir -p $work/截图/领走 $work/截图/结果
+shot_pids=()
+for i in {1..${HIMIND_SHOTS_LANES:-3}}; do ( shot_lane $i ) & shot_pids+=$!; done
+for i in $shot_pids; do wait $i || true; done
+
+changed=() broken=() spent=() from_kept=0 shot_again=()
+# 每页差了多少：没过时连同截图另存的地方一起印（待定第 119 张：设计规范页偶发「变了」，单独再跑一回把截图清掉了，看不到差在哪）
+typeset -A how
+for i in {1..$#shot_scenes}; do
+  name=${shot_scenes[i]%%\|*}
+  if [[ ! -s $work/截图/结果/$i ]]; then broken+="$name（比到一半停了）"; continue; fi
+  said=("${(@f)$(<$work/截图/结果/$i)}")
+  spent+="$name $said[3]"
+  how[$name]=$said[2]
+  case $said[4] in 存着的) (( ++from_kept )) ;; 重拍的*) shot_again+="$name$said[4]" ;; esac
+  case $said[1] in
+    变了) changed+=($name); [[ $said[2] == main* ]] && print -r -- "  截图对比：「$name」$said[2]，算这页变了" ;;
+    搭不起来) broken+="$name（$said[2]）" ;;
+  esac
 done
-ab close >/dev/null 2>&1 || true
+print -r -- "  截图对比每页几秒：${(j:、:)spent}"
+if [[ -n $kept && -z $only_keep ]]; then
+  print -r -- "  主线那一边：$from_kept 页用存着的"
+  (( ! $#shot_again )) || print -r -- "  和存着的不一样、当场又拍了的 $#shot_again 页：${(j:、:)shot_again}"
+fi
+if (( $#broken )); then
+  print -r -- "✗ 截图对比：这次的这几页搭不起来：${(j:；:)broken}（截图在 $shots/）"
+  return 1
+fi
+
+if [[ -n $only_keep ]]; then
+  rm -rf -- $shots
+  print -r -- "✓ 截图对比：主线的 $#shot_scenes 页拍好存下了"
+  return 0
+fi
 
 if (( ! $#changed )); then
   rm -rf -- $shots
   print -r -- "✓ 截图对比：和 $base 比，$#shot_scenes 页的样子都没变"
   return 0
 fi
-if [[ -z ${HIMIND_PR_BODY+x} ]]; then
-  print -r -- "✓ 截图对比（本机只报、不拦）：和 $base 比，样子变了的页面：${(j:、:)changed}（两边的截图和标出不同的图在 $shots/）"
+# 试跑的分支没有 PR 描述，写不了要变哪几页：只报出来
+if [[ -z ${HIMIND_PR_BODY+x} || ${GITHUB_EVENT_NAME-pull_request} != pull_request ]]; then
+  print -r -- "✓ 截图对比（不是 PR，只报不拦）：和 $base 比，样子变了的页面：${(j:、:)changed}（两边的截图和标出不同的图在 $shots/）"
+  [[ -z ${GITHUB_ACTIONS-} ]] || print -r -- "::notice title=截图::样子变了的页面：${(j:、:)changed}"
   return 0
 fi
-# 没过时把这一回的截图另存一份：入口照规矩单独再跑一回时先清掉 $shots，原来那份就没了；另存的不清（虚拟机关机时跟着 /tmp 没了）
+# 没过时把这一回的截图另存一份：入口照规矩单独再跑一回时先清掉 $shots，原来那份就没了；另存的不清（跟着附件一起传走）
 keep_shots() {
   local keep=${shots}-没过/$(date +%m%d-%H%M%S) said=() one
   for one in $changed; do said+="$one ${how[$one]}"; done

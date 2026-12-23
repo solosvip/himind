@@ -6,6 +6,7 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -13,6 +14,11 @@ from pathlib import Path
 
 
 def 进程路径(编号: int) -> str:
+    if sys.platform != 'darwin':   # 只有 GitHub 的 Linux 机器跑小测试时走这里：系统自己记着每个进程开的是哪个文件
+        try:
+            return os.readlink(f'/proc/{编号}/exe')
+        except OSError:
+            return ''
     库 = ctypes.CDLL('/usr/lib/libproc.dylib')
     库.proc_pidpath.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
     库.proc_pidpath.restype = ctypes.c_int

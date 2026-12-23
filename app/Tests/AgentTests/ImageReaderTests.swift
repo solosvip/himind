@@ -60,10 +60,16 @@ import UniformTypeIdentifiers
         return (try #require(properties[kCGImagePropertyPixelWidth] as? Int), try #require(properties[kCGImagePropertyPixelHeight] as? Int))
     }
 
-    static let types: [UTType] = [.jpeg, .png, .webP, .gif, .heic, UTType("public.avif")!]
+    @Test("JPG、PNG、WebP 读得出宽高，原图一个字节不改", arguments: [UTType.jpeg, .png, .webP])
+    func sizes(type: UTType) async throws { try await reads(type) }
 
-    @Test("六种格式都读得出宽高，原图一个字节不改", arguments: types)
-    func sizes(type: UTType) async throws {
+    #if os(macOS)
+    // 只在 Mac 上：Linux 上造不出这三种图
+    @Test("GIF、HEIC、AVIF 读得出宽高，原图一个字节不改", arguments: [UTType.gif, .heic, UTType("public.avif")!])
+    func appleSizes(type: UTType) async throws { try await reads(type) }
+    #endif
+
+    private func reads(_ type: UTType) async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = try Self.make(320, 200, type, in: folder)
@@ -75,6 +81,8 @@ import UniformTypeIdentifiers
         #expect(try Self.digest(file) == before)
     }
 
+    #if os(macOS)
+    // 只在 Mac 上：照片里记的方向要靠系统的图片框架写进去、转回来
     @Test("照片里记着竖着拍的：宽高按转正以后报，小图也是正的", arguments: [UTType.jpeg, .heic])
     func turned(type: UTType) async throws {
         let folder = try Self.folder()
@@ -88,6 +96,7 @@ import UniformTypeIdentifiers
         #expect(try Self.pixel(thumb, x: 260, y: 40).red > 200)
         #expect(try Self.pixel(thumb, x: 40, y: 40).blue > 200)
     }
+    #endif
 
     @Test("小图整张缩小、不裁：很大的照片也出得来，长截图只限高")
     func wall() throws {
@@ -100,6 +109,8 @@ import UniformTypeIdentifiers
         #expect(try Self.size(ImageCoder.wallThumbnail(of: Self.make(900, 20000, .png, in: folder))) == (369, 8192))
     }
 
+    #if os(macOS)
+    // 只在 Mac 上：Linux 上没有 HEIC、AVIF 的编码
     @Test("按画面搜：HEIC、AVIF 换成转正的 JPEG 交给模型，算完删掉；JPG 照原样交", arguments: [UTType.heic, UTType("public.avif")!])
     func model(type: UTType) async throws {
         let folder = try Self.folder()
@@ -138,6 +149,7 @@ import UniformTypeIdentifiers
             }
         }
     }
+    #endif
 
     @Test("打不开的文件说打不开")
     func broken() async throws {

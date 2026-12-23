@@ -1,0 +1,82 @@
+# 真窗口的检查要的几样：像用户的 Mac 的系统设置、后台浏览器、网页的依赖，编好的外框和后台。上回存着的取回来，没有的现做。
+# 检查.yml 和 合并后备料.yml 用的都是这一段，存和取的名字才对得上。
+name: 备苹果机器
+description: 在苹果机器上备好真窗口检查要的几样，编好外框和后台
+inputs:
+  save:
+    description: 写 yes 就把装好的、编好的存起来给别的机器用；几台用的是同一份，只要一台存
+    default: 'no'
+outputs:
+  bin:
+    description: 编好的外框、后台放在哪（HIMIND_SWIFT_BIN 要的文件夹）
+    value: ${{ steps.build.outputs.bin }}
+runs:
+  using: composite
+  steps:
+    - id: kept
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/himind-kept
+          ~/Library/Caches/himind构建
+          web/node_modules
+        key: mac-window-${{ hashFiles('web/package-lock.json', '工具/云端机器/*', '工具/取外部程序.sh') }}
+        restore-keys: mac-window-
+    # app/ 里一个字没改就直接拿编好的两个程序；改了才把上回编到一半的也取回来（大得多），只编变了的
+    - id: programs
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/himind-programs
+        key: mac-programs-${{ hashFiles('app/Sources/**', 'app/Package.swift', 'app/Package.resolved', '工具/跑Swift测试.py') }}
+    - id: built
+      if: steps.programs.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: app/.build
+        key: mac-build-${{ hashFiles('app/Sources/**', 'app/Package.swift', 'app/Package.resolved', '工具/跑Swift测试.py') }}
+        restore-keys: mac-build-
+    - id: build
+      shell: bash
+      env:
+        SAME: ${{ steps.programs.outputs.cache-hit }}
+        LANG: en_US.UTF-8
+        HIMIND_SWIFT_BUILD_SYSTEM: native
+        DEVELOPER_DIR: /Applications/Xcode_26.6.app
+      run: |
+        # 后面几步要用同一种编法、同一份 Xcode，语言也一样
+        for one in LANG HIMIND_SWIFT_BUILD_SYSTEM DEVELOPER_DIR; do echo "$one=${!one}" >>"$GITHUB_ENV"; done
+        # 备机器和编程序互不相干，同时做
+        zsh 工具/云端机器/备好Mac.sh >"$RUNNER_TEMP/备机器.log" 2>&1 & ready=$!
+        if [[ $SAME != true ]]; then
+          python3 工具/跑Swift测试.py 还原时间
+          if ! python3 工具/跑Swift测试.py 编 程序 >"$RUNNER_TEMP/编.log" 2>&1; then
+            grep -E 'error:' "$RUNNER_TEMP/编.log" | sort -u | head -40
+            tail -20 "$RUNNER_TEMP/编.log"
+            exit 1
+          fi
+          grep '⏱' "$RUNNER_TEMP/编.log" | cut -c1-200
+          built=$(tail -1 "$RUNNER_TEMP/编.log")
+          mkdir -p ~/himind-programs
+          cp "$built/Shell" "$built/Agent" ~/himind-programs/
+        fi
+        wait $ready || { cat "$RUNNER_TEMP/备机器.log"; exit 1; }
+        cat "$RUNNER_TEMP/备机器.log"
+        echo "bin=$HOME/himind-programs" >>"$GITHUB_OUTPUT"
+    - if: inputs.save == 'yes' && steps.programs.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/himind-programs
+        key: ${{ steps.programs.outputs.cache-primary-key }}
+    - if: inputs.save == 'yes' && steps.programs.outputs.cache-hit != 'true' && steps.built.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: app/.build
+        key: ${{ steps.built.outputs.cache-primary-key }}
+    - if: inputs.save == 'yes' && steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/himind-kept
+          ~/Library/Caches/himind构建
+          web/node_modules
+        key: ${{ steps.kept.outputs.cache-primary-key }}

@@ -86,6 +86,7 @@ import Testing
     func keepsOriginal() throws {
         let saver = ImageSaver(folder: folder())
         let original = folder().appending(path: "IMG_0001.JPG")
+        defer { for one in [saver.folder, original.deletingLastPathComponent()] { try? FileManager.default.removeItem(at: one) } }
         try FileManager.default.createDirectory(at: original.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("不是真的图".utf8).write(to: original)
         let first = try saver.keep(original, name: "IMG_0001")

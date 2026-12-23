@@ -1,18 +1,21 @@
-# 网页检查的设计规范页，接着 partsFloat.sh 在同一页上跑（browserCheck.sh 拼进来，第 1 段第 07 张工单）：
+# 网页检查的设计规范页（browserCheck.sh 拼进来跑，自己开页，第 1 段第 07 张工单）：
 # 提示条、确认框、弹出窗口（第 34 张工单加的，还有勾选框、进度条），用真鼠标、真键盘走一遍；末尾开着「减少动态效果」把菜单、提示条、确认框和会滑的零件再看一遍（第 40 张工单）。每个 ✓ 后面写着它防什么问题。
-# 用 partsFloat.sh 里的 mouse_at、click（提示条、确认框是浮在页面上的，挪鼠标不滚页面）。
+# 提示条、确认框是浮在页面上的：挪鼠标用 mouse_at，不滚页面。
+open_design_page  # 开页、鼠标的几个动作在 lib/designPage.zsh
 
 # 提示条、确认框走了以后淡出画完、从页面上拿掉
 toasts_gone() { ab wait --fn "document.querySelectorAll('.toast').length === 0" >/dev/null 2>&1 || true; }
 dialogs_gone() { ab wait --fn "!document.querySelector('.confirm-backdrop')" >/dev/null 2>&1 || true; }
 view_w="document.documentElement.clientWidth"
 view_h="document.documentElement.clientHeight"
+# 第一条提示条停在右下角了（刚出来时在往上滑，这时去点会点个空）
+corner="Math.abs($P.box($P.toasts()[0]).right - ($view_w - $P.px('--sp-24'))) < 0.5 \
+&& Math.abs($P.box($P.toasts()[0]).bottom - ($view_h - $P.px('--sp-24'))) < 0.5"
 
+if section 1 提示条; then
 check "设计规范页有「提示条、确认框、弹出窗口」这一节" "!!document.getElementById('ds-feedback')"
 
 # —— 提示条。表由检查拨（partsHelpers.js 的 holdToasts）：先按住再慢慢看、慢慢点，要看它走不走时放开
-corner="Math.abs($P.box($P.toasts()[0]).right - ($view_w - $P.px('--sp-24'))) < 0.5 \
-&& Math.abs($P.box($P.toasts()[0]).bottom - ($view_h - $P.px('--sp-24'))) < 0.5"
 toasts_gone
 ab eval "$P.holdToasts()" >/dev/null
 mouse_to "$P.part('toast-undo')"; click
@@ -26,7 +29,7 @@ toasts_gone
 check "走了的提示条淡出后从页面上拿掉" "document.querySelectorAll('.toast').length === 0"
 
 mouse_to "$P.part('toast-undo')"; click
-expect "又出来一条" "$P.toasts().length === 1"
+expect "又出来一条，停稳了" "$P.toasts().length === 1 && $corner"
 ab eval "$P.toastAction(0, '撤销').focus(); $P.letToastsGo()" >/dev/null; sleep 0.5
 check "用键盘挪到提示条的「撤销」上：过了 4 秒也不走（来得及按）" "$P.toasts().length === 1 && document.activeElement === $P.toastAction(0, '撤销')"
 ab press Enter >/dev/null
@@ -35,11 +38,15 @@ toasts_gone
 
 ab eval "$P.holdToasts()" >/dev/null
 mouse_to "$P.part('toast-two')"; click
-expect "出来一条带两个按钮的" "$P.toasts().length === 1 && !!$P.toastAction(0, '查看')"
+expect "出来一条带两个按钮的，停稳了" "$P.toasts().length === 1 && !!$P.toastAction(0, '查看') && $corner"
 mouse_at "$P.toastAction(0, '查看')"; click
 expect "两个按钮的提示条：点「查看」也算数，这一条走" "$P.part('toast-result').textContent === '点了：查看' && $P.toasts().length === 0"
 toasts_gone
 
+no_page_errors "零件：提示条"
+fi
+
+if section 2 提示条几时走; then
 mouse_to "$P.part('toast-many')"; click
 expect "一下出四条：最多留三条，最早那条走了，新的在最下面" "$P.toasts().map((t) => t.textContent).join('，') === '第 2 条做完了，第 3 条做完了，第 4 条做完了'"
 expect "叠着的三条：一条在一条上面，隔 sp-8，右边对齐" "document.querySelectorAll('.toast').length === 3 \
@@ -67,6 +74,10 @@ ab mouse move 4 4 >/dev/null
 expect "鼠标离开时只剩不到 1 秒：补足 1.5 秒再走，来得及看完" "Math.abs($P.raceGap() ?? 9999) < 1000 || '和 1.5 秒的表差 ' + $P.raceGap() + ' 毫秒'"
 toasts_gone
 
+no_page_errors "零件：提示条几时走"
+fi
+
+if section 3 确认框; then
 # —— 确认框
 confirm_button="$P.part('confirm-button')"
 mouse_to "$confirm_button"; click; sleep 0.3
@@ -118,6 +129,11 @@ ab eval "$P.part('confirm-button').click()" >/dev/null; sleep 0.3
 check "已经开着一个时又弹一个：前一个算取消，只剩新的那个" "$P.part('confirm-result').textContent === '选了：取消' && document.querySelectorAll('.confirm-backdrop:not([data-leaving])').length === 1"
 ab press Escape >/dev/null; dialogs_gone
 
+no_page_errors "零件：确认框"
+fi
+
+if section 4 选择框、弹出窗口、勾选框; then
+confirm_button="$P.part('confirm-button')"
 # —— 选择框（媒体下载第 02 张：两样都行、得选一个，样子和按键照确认框，换成强调色）
 mouse_to "$P.part('choice-button')"; click; sleep 0.3
 check "点「打开下载」：弹出选择框，确认的按钮是强调色、不是红的（防：补下载也画成要删东西的样子）" "$P.dialog()?.dataset.tone === 'choice' && $P.dialogButton('开始下载').dataset.variant === 'primary'"
@@ -175,6 +191,10 @@ check "在做的进度圈就是这一行的进度：读屏念几成，强调色�
 check "几种标记占的那一格一样宽（设置里一列对齐）" "$P.\$\$('.status-mark').length === 6 && $P.\$\$('.status-mark').every((m) => Math.round(m.getBoundingClientRect().width) === $P.px('--status-mark'))"
 mouse_away
 
+no_page_errors "零件：选择框、弹出窗口、勾选框"
+fi
+
+if section 5 减少动态效果; then
 # —— 减少动态效果（第 1 段第 40 张工单，DESIGN.md「动效」：位移一律改成淡入淡出）：零件出现、消失、挪位置时只变透明度，没有位移和缩放。
 # 从这里起页面上每放一个动画（CSS 动画、过渡、.animate()）都看一眼关键帧，看里面有没有 transform；会滑的过渡（悬停说明、分段的滑块、开关的圆点）看过渡里有没有位移
 ab set media light reduced-motion >/dev/null
@@ -208,4 +228,5 @@ check "开关的白圆点不滑过去，直接换到另一头（底色照样渐�
 ab set media light >/dev/null
 expect "检查完关掉「减少动态效果」，后面的检查照常有动效" "!matchMedia('(prefers-reduced-motion: reduce)').matches"
 check "关掉以后：菜单照常从小放大（防：减少动态效果的那份漏到平时）" "(() => { const el = document.createElement('div'); el.className = 'menu'; el.dataset.placed = ''; document.body.append(el); const name = getComputedStyle(el).animationName; el.remove(); return name === 'menu-in'; })()"
-no_page_errors "设计规范页"
+no_page_errors "零件：减少动态效果"
+fi

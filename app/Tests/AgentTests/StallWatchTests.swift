@@ -123,8 +123,12 @@ import Testing
         // 检查里用 SIGUSR2，不和正式的 SIGUSR1 混
         let source = watch.reportOnSignal(SIGUSR2, part: "窗口发现没有响应")
         defer { source.cancel() }
-        kill(getpid(), SIGUSR2)
-        try await settle(said)
+        // 系统登记「听这个信号」要一小会儿，登记好以前发的就丢了（Linux 上回回丢）：没听到就再发一回，听到几回也只说一回
+        for _ in Patience() {
+            guard said.all.isEmpty else { break }
+            kill(getpid(), SIGUSR2)
+            try await Task.sleep(for: .milliseconds(50))
+        }
         #expect(said.all.map(\.part) == ["窗口发现没有响应"])
     }
 

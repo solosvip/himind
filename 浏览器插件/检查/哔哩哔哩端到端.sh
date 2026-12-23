@@ -22,6 +22,8 @@ bili_state() {
     return 1
   }
 }
+# 按钮的颜色 0.2 秒变过去：存好、停上去以后要量颜色的，等它变完（机器快时几步走下来还没变完，量到的是半路的蓝）
+bili_settled() { ab wait --fn "document.querySelector('$bili_row').getAnimations({ subtree: true }).length === 0" >/dev/null }
 bili_on() { ab wait --fn "document.querySelector('$bili_row')?.dataset.himindId === '$1'" >/dev/null }
 # 带字的一格：紧跟在分享后面，和分享那一格一样宽（92）、隔 8、一样高、顶对齐；图标 28、贴着格子左边、离字 8；字是「保存」，
 # 字体、基线和旁边那几项的数一样；颜色是 $1（没存过的和旁边一样灰，存过的是哔哩哔哩的蓝）
@@ -59,7 +61,7 @@ check "哔哩哔哩：左边那一组还是四格那么宽（防：真站缩窗�
 check "哔哩哔哩：按钮和旁边四个一样：格子一样宽、隔 8、顶对齐，图标 28、离字 8，字是「保存」、字体颜色基线和旁边的数一样" "$(bili_aligned 'rgb(97, 102, 109)')"
 act hover "$bili_row"
 ab wait --fn "document.getElementById('himind-tooltip')?.style.visibility === 'visible'" >/dev/null
-sleep 0.3  # 颜色 0.2 秒变过去
+bili_settled
 check "哔哩哔哩：指上去图标和字变哔哩哔哩的蓝、没有底色，悬停说明「保存到 himind」" \
   "getComputedStyle(document.querySelector('$bili_row')).color === 'rgb(0, 174, 236)'
     && getComputedStyle(document.querySelector('$bili_row')).backgroundColor === 'rgba(0, 0, 0, 0)'
@@ -79,7 +81,7 @@ PY
 print -r -- "✓ 哔哩哔哩：点保存变蓝勾，提示带 UP 主名字；${backend_name}收到的和样例一样（页面上多出来的字段没带）"
 ab eval "document.activeElement?.blur(); true" >/dev/null
 act hover "h1"
-sleep 0.3
+bili_settled
 check "哔哩哔哩：存好了，鼠标移开整项也是蓝的（和那一排点过赞的一个样子），圆里是勾" \
   "getComputedStyle(document.querySelector('$bili_row')).color === 'rgb(0, 174, 236)' && document.querySelector('$bili_row circle').style.fill !== ''"
 check "哔哩哔哩：存的时候没向外面要任何东西（防：页面上有的东西还去问哔哩哔哩）" "window.__blocked.length === 0 || JSON.stringify(window.__blocked)"
@@ -131,6 +133,7 @@ check "哔哩哔哩：窄窗口只留图标（28），和分享隔 8，右边那
       && got.right[0] === 214 && got.right[1] === 28) || JSON.stringify(got); })()"
 ab eval "window.biliWidth(978)" >/dev/null
 ab wait --fn "!document.querySelector('$bili_row').hasAttribute('data-bare')" >/dev/null
+bili_settled
 check "哔哩哔哩：窗口宽回来，字也回来（这一条存过，整项是蓝的）" "$(bili_aligned 'rgb(0, 174, 236)')"
 
 kill "$bili_pid" 2>/dev/null || true

@@ -12,9 +12,8 @@
     "test": "vitest run",
     "lint:boundaries": "node tools/checkBoundaries.mjs",
     "build": "vite build",
-    "check": "zsh checks/check.sh",
     "check:browser": "zsh checks/browserCheck.sh",
-    "test:tools": "node --test tools/checkBoundaries.test.mjs"
+    "test:tools": "node --test \"tools/*.test.mjs\""
   },
   "dependencies": {
     "@videojs/react": "10.7.0",

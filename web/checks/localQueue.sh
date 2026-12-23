@@ -33,7 +33,8 @@ expect "只是新存的在算：按钮也是「暂停」，不说电脑不会睡
 # 后台没开始（刚好都算完了）：不弹「已开始处理」
 ab eval "Object.assign($L.queue, { running: false, done: 51990 }); true" >/dev/null
 expect "不足一小时写分钟、不足一分钟照实写（防：一律写约 1 小时）" "$T.\$('.q-card .set-desc')?.textContent === '99% · 剩余 10 条，不到 1 分钟' && $T.\$('[data-act=run]')?.textContent === '立即开始'"
-expect "前面的提示条自己收起了（检查自己的准备）" "![...document.querySelectorAll('.toast:not([data-leaving]) .toast-message')].some((t) => t.textContent.startsWith('已开始处理'))"
+ab eval "window.__dropToasts()" >/dev/null
+expect "前面的提示条收起了（检查自己的准备）" "![...document.querySelectorAll('.toast:not([data-leaving]) .toast-message')].some((t) => t.textContent.startsWith('已开始处理'))"
 ab eval "$L.refuseStart = true; $T.\$('[data-act=run]').click(); true" >/dev/null
 expect "后台没开始：不说已开始（检查自己的准备：发出去了）" "$T.sent('request').filter((m) => m.path === '/v1/local/queue').at(-1).body.includes('true')"
 check "后台没开始：右下角不弹「已开始处理」（防：什么都没做，却说期间电脑不会睡眠）" "![...document.querySelectorAll('.toast:not([data-leaving]) .toast-message')].some((t) => t.textContent.startsWith('已开始处理'))"

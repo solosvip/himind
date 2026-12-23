@@ -80,6 +80,8 @@ import Testing
         #expect(broken.state == .broken && broken.note == "查不了登录状态：没有回话（超时或者没跑起来）")
     }
 
+    #if os(macOS)
+    // 这两条只在 Mac 上：系统的沙箱、苹果的签名，Linux 上都没有
     @Test("沙箱真跑（用系统自带的程序）：写不了文件，读不到主目录里、主目录外的文件和偏好设置，列不了文件夹，只读得到 agy 要的状态文件，跑不了别的程序")
     func sandboxBlocks() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -144,6 +146,7 @@ import Testing
         try handle.close()
         #expect(!CodeSignature.satisfies(copy, "anchor apple"))
     }
+    #endif
 
     @Test("跑命令：两路输出分开拿；到点没跑完停掉、算没回话；起不来的也是没回话") func runs() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }

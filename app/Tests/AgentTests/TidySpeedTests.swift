@@ -5,7 +5,7 @@ import Testing
 
 // 「整理备份」碰到大资料库（备份整理第 05、06 张）：1 万条收藏、每条 10 个文件全删了，10 万处差异。
 // 备份页开着时每几秒问一回各有几条，列清单、记决定都在资料库里做，慢了窗口跟着卡。
-// 量时间按需跑：cd app && HIMIND_DIFFERENCE_SCALE=1 swift test --filter TidySpeedTests（结果记在 .scratch/备份整理/issues/05）
+// 量时间按需跑：GitHub 上手动开「按需检查」选「备份快慢」（结果记在 .scratch/备份整理/issues/05）
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["HIMIND_DIFFERENCE_SCALE"] == "1", "按需跑，见文件开头"))
 struct TidySpeedTests {
     @Test("10 万处：数、列、全选恢复、列要取回的、全选删除、挑要删的、改账，各多久")

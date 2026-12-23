@@ -147,7 +147,8 @@ import Testing
 
         let again = try await TestAgent.start(library: agent.library)
         defer { again.stop() }
-        await again.downloaded()
+        // 开后台以后过一小会儿才去补，这时问「下完没有」会当成没活、马上就回：等到它真的出来
+        try await PhoneInboxTests.waitUntil { try await rows(again, "source=web").first?.media.first?.thumb != nil }
         #expect(try await rows(again, "source=web").first?.media.first?.thumb?.hasPrefix("himind://files/thumb/") == true)
         #expect(try again.rows("SELECT value FROM settings WHERE key = 'web_covers_stored'") == [[.text("1")]])
     }

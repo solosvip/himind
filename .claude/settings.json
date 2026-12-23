@@ -27,7 +27,7 @@
           },
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/工具/Swift测试走入口.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/工具/本机不跑测试.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\"",
             "timeout": 10
           }
         ]

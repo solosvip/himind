@@ -3,7 +3,7 @@
 //   Shell  外框：窗口、红绿灯、底板玻璃、菜单栏、和网页之间的桥
 //   Agent  常驻后台：资料库、本地接口、收件、处理队列、备份
 //   Shared 两边都要的：本地接口的消息格式
-// 外框和后台互相不引用，只经 Shared 说话。靠下面写的依赖关系，加上检查入口（工具/跑检查.sh 的「应用」）里
+// 外框和后台互相不引用，只经 Shared 说话。靠下面写的依赖关系，加上检查入口（工具/跑检查.py 的「应用」）里
 // swift test 带的 --explicit-target-dependency-import-check error 守着：不带这个开关，SwiftPM 会悄悄放过
 // 没写依赖的 import Agent，照样编译通过。
 //
@@ -25,6 +25,36 @@ let package = Package(
                           exclude: ["Semantic/embedding_service.py", "Transcribe/speech_service.py"]),
         .testTarget(name: "SharedTests", dependencies: ["Shared"]),
         .testTarget(name: "ShellTests", dependencies: ["Shell"]),
-        .testTarget(name: "AgentTests", dependencies: ["Agent"]),
+        // 备份的检查用的小工具（把 restic 的钥匙换成最轻的），检查跑的时候照路径叫，不进编译
+        .testTarget(name: "AgentTests", dependencies: ["Agent"], exclude: ["Support/cheap_key.py"]),
     ]
 )
+
+// 下面这段只在 Linux 上生效：GitHub 的 Linux 机器多、开得快，后台的检查在那边跑（苹果的机器一次只有 5 台）。
+// 苹果的框架在 Linux 上没有，用 Linux/ 里同名的替身顶上，应用代码不用改；Mac 上编 himind 用不到它们，一个也不编进去。
+// 外框离不开窗口，Linux 上不编。
+#if os(Linux)
+func standIn(_ name: String, _ needs: [Target.Dependency] = ["LinuxGaps"]) -> Target {
+    .target(name: name, dependencies: needs, path: "Linux/\(name)", swiftSettings: [.swiftLanguageMode(.v5)])
+}
+let webP = Target.Dependency.product(name: "libwebp", package: "libwebp-Xcode")
+let shells: [Target] = ["SQLite3", "Darwin", "IOKit", "CoreImage"].map { .systemLibrary(name: $0, path: "Linux/\($0)") }
+let standIns: [Target] = shells + [
+    // stb 的两个文件由 工具/跑Swift测试.py 备料 取到 .build 里
+    .target(name: "CLinux", path: "Linux/CLinux",
+            cSettings: [.headerSearchPath("../../.build/himind-linux/stb"), .unsafeFlags(["-O2"])],
+            linkerSettings: [.linkedLibrary("crypto"), .linkedLibrary("m")]),
+    standIn("LinuxGaps", ["CLinux"]), standIn("CryptoKit", ["CLinux"]), standIn("Security", ["CLinux", "LinuxGaps"]),
+    standIn("Compression", ["CLinux", "LinuxGaps"]), standIn("UniformTypeIdentifiers"), standIn("Network"), standIn("os"),
+    standIn("CoreGraphics", ["CLinux", "LinuxGaps"]), standIn("ImageIO", ["CLinux", "CoreGraphics", webP]),
+    standIn("AVFoundation", ["CoreGraphics", "LinuxGaps"]), standIn("CoreText", ["CoreGraphics", "LinuxGaps"]),
+    standIn("CoreImageParts", ["CoreGraphics", "LinuxGaps"]), standIn("AppKit", ["CoreGraphics", "ImageIO", "LinuxGaps"]),
+    standIn("WebKit", ["AppKit", "LinuxGaps"]), standIn("PDFKit"), standIn("EventKit"), standIn("UserNotifications"),
+    standIn("ServiceManagement"), standIn("SystemConfiguration"),
+]
+package.targets.removeAll { ["Shell", "ShellTests"].contains($0.name) }
+for target in package.targets { target.dependencies += standIns.filter { $0.name != "CLinux" }.map { .target(name: $0.name) } }
+// 测试框架看见 CoreGraphics 会自动去找一个只有 Mac 才装的配套模块，关掉
+package.targets.first { $0.name == "AgentTests" }?.swiftSettings = [.unsafeFlags(["-Xfrontend", "-disable-cross-import-overlays"])]
+package.targets += standIns
+#endif

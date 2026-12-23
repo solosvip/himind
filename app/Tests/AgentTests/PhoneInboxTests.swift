@@ -124,7 +124,9 @@ import Testing
         #expect(try await agent.send("POST", PhoneAPI.inbox, body: Data("{}".utf8), origin: nil).status == 405)
     }
 
-    @Test("二维码：相机扫出来就是那个链接，四周留着白边") func qr() throws {
+    #if os(macOS)
+    // 只在 Mac 上：画二维码、认二维码都靠系统的图片框架
+    @Test("二维码：相机扫出来就是那个链接，四周留着白边；网页拿得到") func qr() async throws {
         let link = "https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef"
         let url = try #require(ShortcutQR.dataURL(link))
         #expect(url.hasPrefix("data:image/png;base64,"))
@@ -134,14 +136,19 @@ import Testing
         let found = detector.features(in: image).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
         #expect(found == [link])
         #expect(ShortcutQR.dataURL(nil) == nil && ShortcutQR.dataURL("") == nil)
+        let agent = try await TestAgent.start()
+        defer { agent.stop() }
+        let shown = try #require(try await agent.get(PhoneAPI.inbox, origin: nil).body["qr"].string)
+        #expect(shown == ShortcutQR.dataURL(PhoneAPI.shortcutLink))
     }
+    #endif
 
-    @Test("应用里填的那个链接是 iCloud 的快捷指令，网页拿得到二维码（防：链接贴错、漏填，设置里扫不了）") func link() async throws {
+    @Test("应用里填的那个链接是 iCloud 的快捷指令，网页拿得到（防：链接贴错、漏填，设置里扫不了）") func link() async throws {
         let link = try #require(PhoneAPI.shortcutLink)
         #expect(link.wholeMatch(of: /https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}/) != nil)
         let agent = try await TestAgent.start()
         defer { agent.stop() }
         let inbox = try await agent.get(PhoneAPI.inbox, origin: nil).body
-        #expect(inbox["shortcut"].string == link && inbox["qr"].string == ShortcutQR.dataURL(link))
+        #expect(inbox["shortcut"].string == link)
     }
 }

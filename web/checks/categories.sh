@@ -48,6 +48,7 @@ mouse_off() { ab mouse move 700 880 >/dev/null; }
 # 点菜单里的一项：先等菜单开出来、有这一项（慢的机器上点了「⋯」菜单晚一点才出来）
 menu_pick() { expect "菜单里有「$1」" "$C.menu().includes('$1')" && ab eval "$C.pick('$1')" >/dev/null; }
 
+if section 1 侧栏、放进分类、新建改名删除; then
 # —— 侧栏的分类
 check "「全部推文」下面是小标题「分类」和各个分类，照后台的顺序（各来源共用一套），再隔开是废纸篓" "$S.\$('.sb-sec-cat')?.textContent === '分类' && JSON.stringify($C.names()) === JSON.stringify(window.__fakeShell.categories.map((c) => c.name)) && $S.scopeRow('').compareDocumentPosition($C.rows()[0]) === Node.DOCUMENT_POSITION_FOLLOWING && $C.rows().at(-1).compareDocumentPosition($S.scopeRow('废纸篓')) === Node.DOCUMENT_POSITION_FOLLOWING"
 expect "每个分类右边是这个来源里有几条（条数和分类分开要，晚一点到；防：写的是各来源加起来的，或者全是 0）" "$C.names().every((n) => $C.count(n) === ($C.inside(n) ? String($C.inside(n)) : ''))"
@@ -199,7 +200,10 @@ expect "删掉「Skill」：侧栏没了它，原来在里面的那几条还在�
 expect "提示条「已删除分类「Skill」」带撤销" "$C.toasts().includes('已删除分类「Skill」')"
 check "点得到提示条上的「撤销」（提示条还没走）" "$C.undo('已删除分类「Skill」')"
 expect "点「撤销」：「Skill」回到原来的位置，原来在里面的都回到里面，数字也回来" "JSON.stringify($C.names()) === window.__before && JSON.stringify(window.__fakeShell.items.filter((i) => (i.categories ?? []).includes($C.cat('Skill')?.id)).map((i) => i.id).sort()) === JSON.stringify(window.__skillIn) && $C.count('Skill') === String(window.__skillIn.filter((id) => $C.item(id).source === 'x').length)"
+no_page_errors "分类：侧栏、放进分类、新建改名删除"
+fi
 
+if section 2 拖动; then
 # —— 拖动排序（照新原型 拖动排序.js、拖动的影子.js）
 sort_drag() { # 第几个分类，往下拖几像素（负的往上），拖着时要查的（可空）
   local from=$(ab eval "$C.xy($C.rows().at($1), -40)"); from=${from//\"/}
@@ -296,4 +300,5 @@ expect "这时外面删了一个：那一行没了，写到一半的字还在、
   "$C.names().filter((name) => name).join() === window.__names0 && $C.edit()?.value === '正在写' && document.activeElement === $C.edit()"
 ab press Enter >/dev/null
 expect "回车建好：只多一个，不重复（防：名单变了和新建的回话各加一次）" "$C.names().filter((name) => name === '正在写').length === 1"
-no_page_errors "分类"
+no_page_errors "分类：拖动"
+fi

@@ -1,47 +1,8 @@
-# 网页检查：详情里点右键（待定第 48 张；browserCheck.sh 拼进来跑，接在 videoDownload.sh 后面，用 imageViewer.sh 的 $P、videoDownload.sh 的 $V 和 $S）。
+# 网页检查：详情里点右键（待定第 48 张；browserCheck.sh 拼进来跑，自己开页：lib/viewerPage.zsh，用它的 $P、$V、$D 和 $S）。
 # 没选中字的地方出这一条的菜单（和右上角「更多」同一个）；图上最前面多「看大图」「导出图片 ▸ WebP / PNG」，视频上多「下载视频 ▸ 各档」「导出视频 ▸ 各档」（导出在 exportVideo.sh 查，删除已下载的在 viewerFiles.sh 查）；
 # 链接上、选中的字上照旧是系统的（右键事件不拦、不出 himind 的菜单）。macOS 右键时浏览器先选上点到的那个词再出菜单，这里也照样模拟。
 # 每个 ✓ 后面写着它防什么问题。
-ab eval "$(cat <<'JS'
-window.__dm = (() => {
-  const S = window.__shell, P = window.__qv;
-  const detail = () => P.detail();
-  const menus = () => S.$$('.menu:not([data-leaving])');
-  // 菜单里的一项项，分隔线写成「—」
-  const names = (menu) => [...(menu?.querySelectorAll('.menu-item .menu-name, .menu-sep') ?? [])].map((one) => (one.classList.contains('menu-sep') ? '—' : one.textContent));
-  const top = () => names(menus()[0]);
-  const sub = () => names(menus()[1]);
-  const pick = (label, level = 0) => [...(menus()[level]?.querySelectorAll('.menu-item') ?? [])].find((one) => one.querySelector('.menu-name')?.textContent === label)?.click();
-  const esc = () => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
-  const text = () => detail()?.querySelector('.tweet-detail-text');
-  const link = () => text()?.querySelector('a[href]');
-  const image = () => P.zooms()[0];
-  const video = () => detail()?.querySelector('.player-video');
-  // 正文第一段字里从第 from 个字起选 n 个
-  const select = (from = 0, n = 4) => {
-    const walker = document.createTreeWalker(text(), NodeFilter.SHOW_TEXT);
-    let node = walker.nextNode();
-    while (node && node.textContent.trim().length < from + n) node = walker.nextNode();
-    const range = document.createRange();
-    range.setStart(node, from); range.setEnd(node, from + n);
-    getSelection().removeAllRanges(); getSelection().addRange(range);
-    return range.getBoundingClientRect();
-  };
-  const selected = () => getSelection().toString();
-  // 在 el 上点右键：先按下右键（webkit 为真时：再像 macOS 那样把点到的词选上），再出菜单；点在 x、y（窗口里的位置，不写是 el 正中）。
-  // 返回出菜单那一下拦没拦（true：拦了、出 himind 的菜单；false：照旧出系统的）
-  const right = (el, x, y, webkit = false) => {
-    const r = el.getBoundingClientRect();
-    const at = { bubbles: true, cancelable: true, button: 2, clientX: x ?? r.left + r.width / 2, clientY: y ?? r.top + r.height / 2 };
-    el.dispatchEvent(new MouseEvent('mousedown', at));
-    if (webkit) select();
-    return !el.dispatchEvent(new MouseEvent('contextmenu', at));
-  };
-  return { detail, menus, top, sub, pick, esc, text, link, image, video, select, selected, right };
-})();
-JS
-)" >/dev/null
-D=window.__dm
+open_viewer
 
 ab eval "(() => { const f = window.__fakeShell;
   const id = f.add({ authorHandle: 'menu_fan', lead: '图、视频、链接各一个', wire: { published_at: '2026-10-22T08:00:00.000Z' } });

@@ -53,7 +53,9 @@ import Testing
         let first = try await agent.get(SettingsAPI.storage)
         let database = { (reply: TestAgent.Reply) in (reply.body["parts"].array ?? []).first { $0["name"].string == "database" }?["bytes"].int }
         #expect(first.body["measuring"] == .bool(false) && first.body["semantic_index"].int != nil, "\(first.body)")
-        let disk = try agent.library.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+        // 「可用」里算上系统能腾出来的，只有 Mac 分得出；Linux 上就是空着的
+        let values = try agent.library.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        let disk = values.volumeAvailableCapacityForImportantUsage ?? values.volumeAvailableCapacity.map(Int64.init)
         let free = try #require(first.body["free"].int)
         // 量的时候别的程序也在写盘：差几百 MB 以内算一样
         #expect(free > 0 && abs(Int64(free) - (disk ?? 0)) < 500_000_000, "\(free) \(String(describing: disk))")

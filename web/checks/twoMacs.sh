@@ -205,8 +205,9 @@ expect "点 Mac mini：勾挪过去" "$checked === 'false|true' && !!${mac_rows}
 ab eval "window.__beforeReload = true; $pace.hold('restoreLibrary'); ($sheet_button)('开始还原').click()" >/dev/null
 expect "开始还原：送去的是挑的那台的资料库，用的是它那一份（防：挑了旧的、还原的是新的）" \
   "$R.sent?.library === 'mini' && $R.snapshot_time === $older"
-# 停下假还原、清掉它记的（不然整页重开后接着还原）
-ab eval "$R.phase = 'idle'; sessionStorage.removeItem('himind.fake.restore')" >/dev/null
+# 停下假还原、清掉它记的（不然整页重开后接着还原）。拨到「没成」，不拨到「没在还原」：后一样设置页会当成数据库换好了，
+# 记下「回到备份页」再整页重开，正好和下面自己开页撞上，开出来的已经在设置里、没有齿轮可点（2026-12-23）
+ab eval "$R.phase = 'failed'; sessionStorage.removeItem('himind.fake.restore')" >/dev/null
 
 # —— 只有一台的：不多这一行
 open_settings_page
@@ -225,5 +226,5 @@ ab eval "($sheet_button)('查找备份').click()" >/dev/null
 expect "只有一台的：照旧说是哪一份，没有「Mac」那一行（防：一台也让挑）" "/^已找到：昨天 / .test($form_status) && !($field)('mac') && !!($sheet_button)('开始还原')"
 ab eval "$pace.hold('restoreLibrary'); ($sheet_button)('开始还原').click()" >/dev/null
 expect "开始还原：不送挑哪个" "!!window.__fakeShell.backup.restore.sent && !('library' in window.__fakeShell.backup.restore.sent)"
-ab eval "window.__fakeShell.backup.restore.phase = 'idle'; sessionStorage.removeItem('himind.fake.restore')" >/dev/null
+ab eval "window.__fakeShell.backup.restore.phase = 'failed'; sessionStorage.removeItem('himind.fake.restore')" >/dev/null
 no_page_errors "两台 Mac：还原"

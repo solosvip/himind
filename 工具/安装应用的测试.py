@@ -40,7 +40,8 @@ class 安装事务测试(unittest.TestCase):
         # 平台自带的 /bin/sleep 带有系统路径限制，不能搬进临时应用运行；用现有编译器编一个无副作用的小进程。
         # 它一跑起来先往外写一个字，「运行」等到这个字才往下走。
         self.样本 = self.根 / '进程样本'
-        subprocess.run(['xcrun', 'clang', '-x', 'c', '-o', str(self.样本), '-'],
+        编译器 = ['xcrun', 'clang'] if shutil.which('xcrun') else ['cc']  # GitHub 的 Linux 上没有 xcrun
+        subprocess.run([*编译器, '-x', 'c', '-o', str(self.样本), '-'],
                        input='#include <unistd.h>\nint main(void) { write(1, "r", 1); for (;;) pause(); }\n', text=True, check=True)
         self.来源 = self.建应用('待安装.app', 'new')
         self.目标 = self.建应用('已安装.app', 'old')

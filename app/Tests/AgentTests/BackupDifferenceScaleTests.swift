@@ -4,7 +4,7 @@ import Testing
 @testable import Agent
 
 // 比差异碰到大资料库要多久、多占多少空间（备份整理第 03 张）：10 万个文件、90 份历史版本、一次删掉 5 万个。restic 是真的，备份到临时文件夹。
-// 造 90 份要几分钟，按需跑：cd app && HIMIND_DIFFERENCE_SCALE=1 swift test --filter BackupDifferenceScaleTests（结果记在 .scratch/备份整理/issues/03）。
+// 造 90 份要几分钟，按需跑：GitHub 上手动开「按需检查」选「备份快慢」（结果记在 .scratch/备份整理/issues/03）。
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["HIMIND_DIFFERENCE_SCALE"] == "1", "按需跑，见文件开头"))
 struct BackupDifferenceScaleTests {
     static let items = 10_000, filesEach = 10, versions = 90

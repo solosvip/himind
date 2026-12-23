@@ -240,6 +240,8 @@ import Testing
         }
     }
 
+    #if os(macOS)
+    // 只在 Mac 上：真开一个网页窗口拍
     @Test("真拍一张：第一屏 1280×672，字拍进去了；原版里指着网上的图一次都不去要，网页的程序不跑；几乎什么都没有的不算数")
     @MainActor
     func realShot() async throws {
@@ -274,6 +276,7 @@ import Testing
             return
         }
     }
+    #endif
 
     // MARK: - 小工具
 

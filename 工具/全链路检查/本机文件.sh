@@ -10,6 +10,11 @@ local_add="himind:add-files:[\"$local_from/全链路小视频.mp4\",\"$local_fro
 local_toasts="[...document.querySelectorAll('.toast')].map((one) => one.textContent).join(' // ')"
 local_cards="document.querySelectorAll('.list-pane .video-card').length"
 
+# 「转写」能点，要先选好识别方式。这里只看按钮在不在，不真转：填一个本机没人听的地址（别的段选过的不算数，这一段自己先选好）
+code=$(curl -s -o $work/设置.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+  --data '{"engine":"online","url":"http://127.0.0.1:9/v1","model":"e2e-asr"}' "http://127.0.0.1:$agent_port/v1/transcribe/settings")
+[[ $code == 200 ]] || { print -r -- "✗ 没能选好识别方式（$code）：$(cat $work/设置.json)"; exit 1; }
+
 ev "$local_add" >/dev/null || { print -r -- "✗ 检查口没收下拖进来的文件"; exit 1; }
 local_title="document.querySelector('.vd-title')?.textContent === '全链路小视频'"
 local_said="($local_toasts).includes('已添加「全链路小视频.mp4」') && ($local_toasts).includes('「素材包.zip」无法添加：仅支持视频、图片、PDF、MD、Word 和 TXT')"

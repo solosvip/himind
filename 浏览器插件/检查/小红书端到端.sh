@@ -14,7 +14,7 @@ xhs_button="#noteContainer .engage-bar .buttons > .himind-save-button"
 xhs_now="document.querySelector('$xhs_button')?.dataset.state + ' / ' + document.getElementById('himind-toast')?.textContent"
 xhs_state() {
   ab wait --fn "document.querySelector('$xhs_button')?.dataset.state === '$1'" >/dev/null \
-    || { print -r -- "✗ 等小红书的按钮变成 $1 超时，实际：$(ab eval "$xhs_now")"; return 1; }
+    || { print -r -- "✗ 等小红书的按钮变成 $1 超时，实际：$(ab eval "$xhs_now")"; tail -n 8 "$work/backend.log"; return 1; }
 }
 # 点发现页上的一张卡片（页面自己换网址、盖上那一层），等那一层画好
 xhs_card() {

@@ -1,0 +1,71 @@
+// 只在 Linux 上跑检查时有用，Mac 上这个文件是空的：把「Mac 上写 import Foundation 就有、Linux 上要另外引」的几样
+// 一次引进来，整个模块都看得见，别的文件不用改。替身在 app/Linux/（说法见 LinuxGaps/CoreTypes.swift）。
+#if os(Linux)
+@_exported import CoreImageParts
+import Foundation
+import Glibc
+@_exported import FoundationNetworking
+@_exported import FoundationXML
+@_exported import LinuxGaps
+
+/// StallWatch 里写的是全名 Darwin.signal
+enum Darwin {
+    static func signal(_ number: Int32, _ handler: @escaping @convention(c) (Int32) -> Void) { _ = Glibc.signal(number, handler) }
+}
+
+/// Mac 上系统认 async 写法的跳转回调，Linux 上只认带 completionHandler 的那种，不接一下就悄悄跟着跳了
+extension StayHere {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        Task { completionHandler(await urlSession(session, task: task, willPerformHTTPRedirection: response, newRequest: request)) }
+    }
+}
+
+/// Linux 的 data(for:delegate:) 收了 delegate 却不问它跳不跳，自己就跳过去了；照 bytes(for:) 那份（会问）收完
+extension URLSession {
+    func data(for request: URLRequest, delegate: StayHere) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await bytes(for: request, delegate: delegate)
+        var data = Data()
+        for try await byte in bytes { data.append(byte) }
+        return (data, response)
+    }
+}
+
+/// 网页带着默认命名空间时，Linux 的 attribute(forName:) 到那个命名空间里去找，一个都找不到；没写前缀的属性不属于任何命名空间，照名字找
+extension XMLElement {
+    func attribute(forName name: String) -> XMLNode? { attributes?.first { $0.name == name } }
+}
+
+extension XHTML {
+    /// Linux 的 XMLDocument 读到写坏的也照收，能读多少算多少；先用会记下错的那个读一遍。
+    /// 它读到一半没了（标签没关上）也说读成了，所以还要看 parserError；不给它 delegate 时错连记都不记
+    static func check(_ xhtml: String) throws {
+        let listener = Listener()
+        let parser = XMLParser(data: Data(xhtml.utf8))
+        parser.delegate = listener
+        guard parser.parse(), parser.parserError == nil else {
+            throw Unreadable(description: "正文不是完整的 XHTML：\(parser.parserError?.localizedDescription ?? "读不下去")")
+        }
+    }
+
+    private final class Listener: NSObject, XMLParserDelegate {}
+}
+
+/// Linux 上后台干活的线程都挡着「停下」这类信号，系统的 Process 起程序时不还原，起出来的程序也跟着挡着，terminate() 就叫不停；
+/// 起之前放开、起完还原。这个模块里写的 Process 都是它
+class Process: Foundation.Process, @unchecked Sendable {
+    override func run() throws {
+        var none = sigset_t(), before = sigset_t()
+        sigemptyset(&none)
+        pthread_sigmask(SIG_SETMASK, &none, &before)
+        defer { pthread_sigmask(SIG_SETMASK, &before, nil) }
+        try super.run()
+    }
+}
+
+/// 一个文件在硬盘上占多少：Linux 的 totalFileAllocatedSize 大了 8 倍（把 512 字节一块的当成 4096 字节一块的），自己数
+func occupied(_ file: URL) -> Int64 {
+    var info = stat()
+    return stat(file.path, &info) == 0 ? Int64(info.st_blocks) * 512 : 0
+}
+#endif

@@ -1,0 +1,4 @@
+module Darwin [system] {
+  header "empty.h"
+  export *
+}

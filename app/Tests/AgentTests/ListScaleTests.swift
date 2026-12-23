@@ -4,7 +4,7 @@ import Testing
 @testable import Agent
 
 /// 单独启动，避免和应用的小测试争 CPU、重复造十万条。条数见 ListScaleFixture.count（按需跑一百万条）。
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["HIMIND_LIST_SCALE"] == "1", "用 工具/跑检查.sh 后台规模 跑"))
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["HIMIND_LIST_SCALE"] == "1", "量规模那台才跑：工具/跑Swift测试.py 跑 规模"))
 struct ListScaleTests {
     private struct Route {
         let name: String
@@ -61,12 +61,14 @@ struct ListScaleTests {
                 } else {
                     original[route.name] = warm
                 }
-                // 超了先等一等再量：这台 Mac 忙的时候虚拟机整个跟着慢，代码没变也会超（待定第 05 张，八回都是）。
+                // 超了先等一等再量：跑检查的机器偶尔整个慢一阵，代码没变也会超（待定第 05 张，八回都是）。
                 // 连量四回都超才算没过，门槛不变：真变慢了，哪一回都过不了。
                 var p90 = Double.infinity
                 for wait in phase == "source_saved" ? Self.waits : [0] {
                     try await Task.sleep(for: .seconds(wait))
-                    let values = try await Self.measure(url, on: session, expecting: warm, route: route)
+                    // 没加索引的那组只作对照、不判快慢：平时各量一回，专门跑一百万条时才也量十回
+                    let runs = phase == "source_saved" || ListScaleFixture.count > 100_000 ? 10 : 1
+                    let values = try await Self.measure(url, on: session, expecting: warm, route: route, runs: runs)
                     let count = values.count
                     p90 = values[Int(ceil(Double(count) * 0.9)) - 1]
                     let record: [String: Any] = [
@@ -90,10 +92,10 @@ struct ListScaleTests {
     /// 第一回马上量；超了等这么多秒再量
     private static let waits = [0, 10, 30, 60]
 
-    /// 同一个地址连问十次，每次多少毫秒，从小到大排好
-    private static func measure(_ url: URL, on session: URLSession, expecting warm: Data, route: Route) async throws -> [Double] {
+    /// 同一个地址连问 runs 次，每次多少毫秒，从小到大排好
+    private static func measure(_ url: URL, on session: URLSession, expecting warm: Data, route: Route, runs: Int) async throws -> [Double] {
         var elapsed: [Double] = []
-        for _ in 0..<10 {
+        for _ in 0..<runs {
             let started = ContinuousClock.now
             let (data, response) = try await session.data(from: url)
             elapsed.append(milliseconds(started.duration(to: .now)))
@@ -113,17 +115,24 @@ struct ListScaleTests {
         let months = ListScaleFixture.edges(component: .month)
         let lookup = stride(from: 0, to: rows.count, by: rows.count / 40).map { rows[$0].id }
         // 审定的统一门槛：本机和 CI 的 Debug 真 HTTP，含查询、编码及收全字节，不含网页。
-        // 每路十次样本的 P90；仅约束加索引后的正式路径，无候选索引的一组用于对照回退。
+        // 每路十次样本的 P90；仅约束加索引后的正式路径，无候选索引的一组用于对照回退（平时只量一回）。
+        // 一次取三千条的三路，GitHub 的 Linux 机器（4 核）比照着定门槛的 Mac 慢：2026-12-23 三趟的 P90 是最新 327～418、
+        // 深处 337～359、最旧 439～485 毫秒，代码没变就贴着、超过门槛。所以只在 Linux 上放到 1.5 倍，Mac 的 400、500 不动。
+        #if os(Linux)
+        let slower = 1.5
+        #else
+        let slower = 1.0
+        #endif
         return [
-            Route(name: "newest_3000", path: "/v1/items?source=x&limit=3000", maximumP90: 400, ids: rows.prefix(3000).map(\.id), start: 0),
+            Route(name: "newest_3000", path: "/v1/items?source=x&limit=3000", maximumP90: 400 * slower, ids: rows.prefix(3000).map(\.id), start: 0),
             Route(name: "around_\(at + 1)_3000", path: "/v1/items?source=x&limit=3000&around=\(deep)",
-                  maximumP90: 400, ids: rows[at - 1499...at + 1500].map(\.id), start: at - 1499),
+                  maximumP90: 400 * slower, ids: rows[at - 1499...at + 1500].map(\.id), start: at - 1499),
             Route(name: "around_\(at + 1)_1000", path: "/v1/items?source=x&limit=1000&around=\(deep)",
                   maximumP90: 150, ids: rows[at - 499...at + 500].map(\.id), start: at - 499),
             Route(name: "around_\(at + 1)_50", path: "/v1/items?source=x&limit=50&around=\(deep)",
                   maximumP90: 30, ids: rows[at - 24...at + 25].map(\.id), start: at - 24),
             Route(name: "oldest_3000", path: "/v1/items?source=x&limit=3000&around=\(rows.last!.id)",
-                  maximumP90: 500, ids: rows.suffix(3000).map(\.id), start: rows.count - 3000),
+                  maximumP90: 500 * slower, ids: rows.suffix(3000).map(\.id), start: rows.count - 3000),
             Route(name: "rank_\(at + 1)", path: "/v1/items?source=x&limit=1&around=\(deep)", maximumP90: 25, ids: [deep], start: at),
             Route(name: "counts_365_days", path: "/v1/items/counts?source=x&edges=\(days.map(String.init).joined(separator: ","))", maximumP90: 35, counts: fixture.counts(edges: days)),
             Route(name: "counts_60_months", path: "/v1/items/counts?source=x&edges=\(months.map(String.init).joined(separator: ","))", maximumP90: 35, counts: fixture.counts(edges: months)),

@@ -51,6 +51,8 @@ import Testing
         #expect(kinds.flatMap(\.extensions) == ["pdf", "markdown", "md", "docx", "txt"])
     }
 
+    #if os(macOS)
+    // 只在 Mac 上：造 PDF、读 PDF 都靠系统的 PDF 框架
     @Test("PDF：进「收藏/文件/」，内容.md 按页分开，列表写页数，详情给能直接显示的地址，里面的字搜得到") func pdfDocument() async throws {
         let agent = try await TestAgent.start()
         defer { agent.stop() }
@@ -81,6 +83,15 @@ import Testing
         #expect(detail.trouble == "文件中没有可识别的文字（可能是扫描件），其内容无法搜索。" && detail.pageCount == 2)
         #expect(try await Self.content(agent, scanned.id).text.contains("其内容无法搜索"))
     }
+
+    @Test("列表那一行：PDF 不带正文第一句（不然详情里冒出「一句话概括」）") func pdfRowSummary() async throws {
+        let agent = try await TestAgent.start()
+        defer { agent.stop() }
+        _ = try await Self.added(agent, "讲义.pdf", try Self.pdf([["第一页。"]]))
+        let item = try #require(try await Self.items(agent).first)
+        #expect(item.file?.name == "讲义.pdf" && item.file?.summary == nil && item.summary == nil)
+    }
+    #endif
 
     @Test("MD：详情给原文（旁边的图留着原样，阅读页自己写成占位），里面的字搜得到") func markdownDocument() async throws {
         let agent = try await TestAgent.start()
@@ -129,18 +140,15 @@ import Testing
         #expect(names(middle) == ["报告.md", "笔记2.md", "笔记10.md"] && middle.start == 1)
     }
 
-    @Test("列表那一行：MD 带正文第一句（跳过属性区、标题、列表、引用、代码、图，去掉写法记号）；PDF 不带（不然详情里冒出「一句话概括」）") func rowSummary() async throws {
+    @Test("列表那一行：MD 带正文第一句（跳过属性区、标题、列表、引用、代码、图，去掉写法记号）") func rowSummary() async throws {
         let agent = try await TestAgent.start()
         defer { agent.stop() }
         let text = "---\ntags: [a]\n---\n\n# 标题\n\n> 引用的话\n\n- 清单\n\n```\ncode\n```\n\n![图](a.png)\n![[b.png]]\n\n"
             + "今天定了**三件事**：先做[目录](http://example.com)，再看 [[周报模板|模板]] 和 ==重点==，`x_y` 不动。\n\n第二段。\n"
         _ = try await Self.added(agent, "周会.md", Data(text.replacingOccurrences(of: "\n", with: "\r\n").utf8))
-        _ = try await Self.added(agent, "讲义.pdf", try Self.pdf([["第一页。"]]))
-        let items = try await Self.items(agent)
-        let summaries = Dictionary(uniqueKeysWithValues: items.map { ($0.file?.name ?? "", $0.file?.summary) })
-        #expect(summaries["周会.md"] == "今天定了三件事：先做目录，再看 模板 和 重点，x_y 不动。")
-        #expect(summaries["讲义.pdf"] == .some(nil))
-        #expect(items.allSatisfy { $0.summary == nil })
+        let item = try #require(try await Self.items(agent).first)
+        #expect(item.file?.name == "周会.md" && item.file?.summary == "今天定了三件事：先做目录，再看 模板 和 重点，x_y 不动。")
+        #expect(item.summary == nil)
         #expect(LocalSummary.firstParagraph(String(repeating: "长", count: 200)) == String(repeating: "长", count: 120) + "…")
         #expect(LocalSummary.firstParagraph("# 只有标题\n\n- 和清单") == nil)
     }

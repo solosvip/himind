@@ -1,8 +1,8 @@
-# 网页检查：一张图、一个视频的单独下载和删除（下载与导出第 03 张；browserCheck.sh 拼进来跑，接在 detailMenu.sh 后面，
-# 用 imageViewer.sh 的 $P、videoDownload.sh 的 $V、detailMenu.sh 的 $D 和 $S）。
+# 网页检查：一张图、一个视频的单独下载和删除（下载与导出第 03 张；browserCheck.sh 拼进来跑，自己开页：lib/viewerPage.zsh，用它的 $P、$V、$D 和 $S）。
 # 图上右键：没下的「下载图片」，下好的「删除已下载的图片」；看大图右上角「下载」「导出」两颗，下好的那颗是勾、点了出「删除已下载的图片」，
 # 删了能撤销、撤了勾回来；删了以后导出改从原网站取；翻图时按钮照那一张的样子、不闪上一张的；没下成说「图片下载失败」带「重试」。
 # 视频：右键和播放器「⋯」里，存好了的多「删除已下载的视频」，删了换成原网站那档。假外框照后台的样子回（fakeMediaFiles.ts）。每个 ✓ 后面写着它防什么问题。
+open_viewer
 ab eval "(() => { const f = window.__fakeShell;
   const id = f.add({ authorHandle: 'file_fan', lead: '两张图、一个视频', wire: { published_at: '2026-10-22T08:00:00.000Z' } });
   const it = f.items.find((one) => one.id === id);

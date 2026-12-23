@@ -10,6 +10,14 @@ import Testing
         return url
     }
 
+    /// 顶替 sample 的小脚本；叫它时的第 5 个参数是写到哪个文件
+    private func script(_ name: String, _ body: String, in root: URL) throws -> URL {
+        let file = root.appending(path: name)
+        try Data("#!/bin/sh\n\(body)\n".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        return file
+    }
+
     @Test("每回卡住记一行；读回来照记的先后，数得出最近几天几次")
     func records() throws {
         let root = try folder()
@@ -71,11 +79,14 @@ import Testing
         let root = try folder()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appending(path: "停在哪.txt")
-        #expect(RestartLog.sampleSelf(into: file, limit: 0.1, now: { 0 }), "采一秒，钟没走：防止睡着的那段也算，醒来把快采好的删了")
-        #expect(FileManager.default.fileExists(atPath: file.path))
+        // 换成假的：真的采一回这个装着全部检查的程序要十几秒，Linux 上也没有。真的那个由全链路的「卡住」跑
+        let slow = try script("慢的sample.sh", "sleep 0.4; echo 采好了 > \"$5\"", in: root)
+        #expect(RestartLog.sampleSelf(into: file, limit: 0.1, now: { 0 }, tool: slow), "要采 0.4 秒，钟没走：防止睡着的那段也算，醒来把快采好的删了")
+        #expect(try String(contentsOf: file, encoding: .utf8) == "采好了\n", "写进给它的那个文件")
         var clock: TimeInterval = 0
         var said: [String] = []
-        #expect(!RestartLog.sampleSelf(into: file, limit: 1, now: { clock += 1; return clock }, say: { said.append($0) }), "防止采样卡住时一直等下去")
+        let stuck = try script("卡住的sample.sh", "exec sleep \(Patience.stuck)", in: root)
+        #expect(!RestartLog.sampleSelf(into: file, limit: 1, now: { clock += 1; return clock }, say: { said.append($0) }, tool: stuck), "防止采样卡住时一直等下去")
         #expect(said == ["各条线停在哪没采到：sample 1 秒还没采完，停掉了"], "防止没采成只知道没采到、不知道是超时（待定第 130 张）")
     }
 
@@ -85,9 +96,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appending(path: "停在哪.txt")
         // 换成一个先说两句、再报错退出的小脚本
-        let failing = root.appending(path: "假的sample.sh")
-        try Data("#!/bin/sh\necho '开始采' >&2\necho 'sample cannot examine process' >&2\nexit 2\n".utf8).write(to: failing)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: failing.path)
+        let failing = try script("假的sample.sh", "echo '开始采' >&2\necho 'sample cannot examine process' >&2\nexit 2", in: root)
         var said: [String] = []
         #expect(!RestartLog.sampleSelf(into: file, now: StallWatch.awakeSeconds, say: { said.append($0) }, tool: failing))
         #expect(said == ["各条线停在哪没采到：sample 退出码 2，sample cannot examine process"], "防止只说没采到：要有退出码和它报的最后一句")

@@ -82,7 +82,7 @@ import Testing
         let first = try await TestAgent.start(semanticSources: semantic.sources(), speechSources: speechSources)
         _ = try await first.act(.download)
         _ = try await first.modelUntil(.semantic) { $0.state == .ready }
-        // 装 uv 的是语义搜索那边：它的假 uv 装库先等几秒，好在装库这一步暂停
+        // 装 uv 的是语义搜索那边：它的假 uv 装库停住不动，好在装库这一步暂停
         semantic.slowPackages = true
         _ = try await first.act(.download, .asr)
         _ = try await first.modelUntil(.asr) { $0.state == .downloading && $0.part == 1 }

@@ -32,7 +32,7 @@
   python3 工具/提交前检查.py          查这次要提交的文件（git add 过的），内容也按要提交的版本查
   python3 工具/提交前检查.py --all    手动体检：查仓库里所有受 git 管的文件，连同还没 git add 的新文件
 
-自动运行：仓库里的 .githooks/pre-commit 先跑护栏套件，再经 工具/跑检查.sh 快 调用本脚本（scripts/guard/guard.json 的 pre_commit_commands）。
+自动运行：仓库里的 .githooks/pre-commit 先跑护栏套件，再经 工具/跑检查.py 快 调用本脚本（scripts/guard/guard.json 的 pre_commit_commands）。
 启用一次即可（在仓库根目录运行）：git config core.hooksPath .githooks（开 Claude Code 会话时自动启用）
 """
 

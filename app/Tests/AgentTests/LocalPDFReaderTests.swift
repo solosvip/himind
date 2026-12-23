@@ -6,6 +6,8 @@ import Testing
 @Suite(.serialized) struct LocalPDFReaderTests {
     private let reader = PDFFileReader()
 
+    #if os(macOS)
+    // 从这里到「三百页的书」只在 Mac 上：造 PDF、读 PDF 都靠系统的 PDF 框架
     private func read(_ pages: [[String]]) async throws -> LocalFileReading {
         try await reader.read(try TestPDF.make(pages))
     }
@@ -45,12 +47,6 @@ import Testing
         #expect(reading.trouble == nil)
     }
 
-    @Test("打不开的（不是 PDF）：抛错，不当成收下了") func broken() async throws {
-        let file = TestTemp.root.appending(path: "himind-broken-\(UUID().uuidString).pdf")
-        try Data("这不是 PDF".utf8).write(to: file)
-        await #expect(throws: (any Error).self) { try await reader.read(file) }
-    }
-
     /// 一页的字（只看第一页）
     private func firstPage(_ lines: [String]) async throws -> String {
         try #require(try await read([lines]).sections.first).text
@@ -88,10 +84,6 @@ import Testing
         #expect(text == "文件，人工！长门file")
     }
 
-    @Test("取出来混着控制字符（字库坏的 PDF）：丢掉，不让它把后面的字截断") func controlCharacters() {
-        #expect(PDFText.clean("前\u{0}半\u{1}句\n后半句") == "前半句\n后半句")
-    }
-
     @Test("三百页的书几秒内读完") func manyPages() async throws {
         let page = (1 ... 30).map { "第 \($0) 行：这是一本很厚的书里的一行字，用来量读完要多久。" }
         let file = try TestPDF.make(Array(repeating: page, count: 300))
@@ -102,5 +94,16 @@ import Testing
         #expect(reading.sections.count == 300)
         #expect(took < .seconds(10), "读三百页用了 \(took)")
         print("读三百页用了 \(took)")
+    }
+    #endif
+
+    @Test("打不开的（不是 PDF）：抛错，不当成收下了") func broken() async throws {
+        let file = TestTemp.root.appending(path: "himind-broken-\(UUID().uuidString).pdf")
+        try Data("这不是 PDF".utf8).write(to: file)
+        await #expect(throws: (any Error).self) { try await reader.read(file) }
+    }
+
+    @Test("取出来混着控制字符（字库坏的 PDF）：丢掉，不让它把后面的字截断") func controlCharacters() {
+        #expect(PDFText.clean("前\u{0}半\u{1}句\n后半句") == "前半句\n后半句")
     }
 }

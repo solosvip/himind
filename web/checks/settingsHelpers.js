@@ -52,19 +52,46 @@ window.__set = (() => {
   // 「收集」里点进去的三页：浏览器插件、iPhone、Telegram（点那一行的「设置」「管理」）
   const ENTRANCES = ['浏览器插件', 'iPhone', 'Telegram'];
   const enter = (name) => $('.set-end button', row(name))?.click();
+  // 点进去以后工具栏上写的页名（侧栏里的页就写自己的名字）
+  const TITLES = { 浏览器插件: 'Chrome 插件「保存一切」', iPhone: 'iPhone 快捷指令', Telegram: 'Telegram 机器人' };
+  // 等这一页画好、停稳：页名对上，要的数据都回来了（产品自己标的 data-waiting 没了），有尽头的动画放完，字和高低连着 6 帧没变。
+  // 10 秒还没停稳就报出来
+  const settled = async (name) => {
+    const frame = () => new Promise((done) => { requestAnimationFrame(() => done()); setTimeout(done, 50); });
+    const moving = (one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity;
+    const look = () => {
+      const page = $('.settings');
+      if (!page || title() !== name || page.hasAttribute('data-waiting') || document.getAnimations().some(moving)) return null;
+      return `${page.textContent}|${page.scrollHeight}|${page.clientWidth}`;
+    };
+    let same = 0, last = null;
+    for (const end = performance.now() + 10000; same < 6;) {
+      if (performance.now() > end) throw new Error(`设置「${name}」10 秒还没停稳，现在是「${title()}」`);
+      await frame();
+      const now = look();
+      same = now !== null && now === last ? same + 1 : 0;
+      last = now;
+    }
+  };
+  // 等到成立为止，最多 10 秒；等不到也往下走，让后面的检查说哪里不对
+  const until = async (ok) => {
+    for (const end = performance.now() + 10000; performance.now() < end && !ok();) await new Promise((done) => setTimeout(done, 30));
+  };
+  // 换到一页（侧栏里的，或「收集」里点进去的三页），等它画好、停稳
+  const goPage = async (name) => {
+    if (TITLES[name]) {
+      tab('收集').click();
+      await settled('收集');
+      enter(name);
+    } else tab(name).click();
+    await settled(TITLES[name] ?? name);
+    return true;
+  };
   // 一页一页点开看：侧栏的每一页，再加上「收集」里点进去的三页；每一页画好以后叫一回 see(页名)
   const eachPage = async (see) => {
-    const settle = () => new Promise((done) => setTimeout(done, 700));
-    for (const one of $$('[data-tab]').filter((el) => el.tagName === 'BUTTON')) {
-      one.click();
-      await settle();
-      see(one.dataset.tab);
-    }
-    for (const name of ENTRANCES) {
-      tab('收集').click();
-      await settle();
-      enter(name);
-      await settle();
+    const tabs = $$('[data-tab]').filter((el) => el.tagName === 'BUTTON').map((el) => el.dataset.tab);
+    for (const name of [...tabs, ...ENTRANCES]) {
+      await goPage(name);
       see(name);
     }
   };
@@ -202,7 +229,7 @@ window.__set = (() => {
   };
   return {
     listLook, $, $$, px, box, color, bg, shadow, css, visible, span, rgba, over, ratio, fake, settings, sent, puts, slider,
-    title, row, group, tab, enter, eachPage, navGroups, key, search,
+    title, row, group, tab, enter, until, goPage, eachPage, navGroups, key, search,
     tight, groupGaps, headToCard, headProblems, glassText, overflow, dropped, watch, animations, moves, thumbRule, center, at,
   };
 })();

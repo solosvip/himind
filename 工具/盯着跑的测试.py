@@ -124,7 +124,7 @@ class 盯着跑测试(unittest.TestCase):
 
     def test_CI里卡住时再抓一份各任务在等什么(self):
         # 待定 155：线程一条没在干活、二十几条检查一起停住，sample 看不出卡在哪个 await；
-        # CI 虚拟机里免密 sudo，叫 swift-inspect 印出每个任务等在哪、排队那个 actor 什么状态。这里用假 sudo 记下叫了什么
+        # GitHub 的机器上免密 sudo，叫 swift-inspect 印出每个任务等在哪、排队那个 actor 什么状态。这里用假 sudo 记下叫了什么
         with tempfile.TemporaryDirectory() as 临时:
             假的 = Path(临时) / 'bin'
             假的.mkdir()

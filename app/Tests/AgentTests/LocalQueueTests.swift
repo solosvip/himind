@@ -114,14 +114,14 @@ import Testing
     func urgentFirstAndFailures() async throws {
         let clock = TestClock()
         let machine = TestMachine(clock: clock)
-        let ready = try await Ready.start(clock: clock, machine: machine, queueSlowPause: .seconds(2))
+        let ready = try await Ready.start(clock: clock, machine: machine, queueSlowPause: .milliseconds(200))
         defer { ready.stop() }
         let agent = ready.agent
         let library = agent.agent.library
         try await Self.later(agent, clock, ["400": "慢慢算的第一条", "500": "慢慢算的第二条", "600": "慢慢算的第三条"])
         // 不急的头一条正算着时让假向量服务先别回（见 工具/全链路检查/假向量服务.py），这会儿存一条新的、等它进了队伍再放：
         // 它一定在头一条算完、歇完以前排上了，下一条就该先算它。原来是等头一条算完、赶在真的 2 秒歇着里存，
-        // CI 挤时存晚了，歇完先拿了第二条不急的（待定第 117 张）
+        // CI 挤时存晚了，歇完先拿了第二条不急的（待定第 117 张）。所以歇多久都一样，歇 0.2 秒就够
         let hold = ready.model.appending(path: "先别回.txt")
         try Data().write(to: hold)
         _ = try await Self.change(agent, LocalModelAPI.QueueChange(mode: .now, slow: true))

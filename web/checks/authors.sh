@@ -7,7 +7,6 @@
 # 从行上的头像和名字、详情里的名字、菜单的「打开作者页」点进去有「‹」、作者目录（筛选、排法、最常收藏、字母条跳、点进去再回来）、作者页的时间轴照发布时间数。
 # 每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
-open_shell ""
 authors_js=$(cat <<'JS'
 window.__au = (() => {
   const S = window.__shell, F = () => window.__fakeShell, $ = S.$, $$ = S.$$;
@@ -48,9 +47,11 @@ window.__au = (() => {
 true
 JS
 )
-ab eval "$authors_js" >/dev/null
 A=window.__au
 
+if section 1 作者不多; then
+open_shell ""
+ab eval "$authors_js" >/dev/null
 # —— 侧栏作者那一节：只列置顶的，别的都在「全部作者」里（界面整理第 04 张）
 expect "侧栏分类下面、废纸篓上面：先是置顶的作者，再一行「全部作者」" "$A.rows().length > 0 && $A.every()?.querySelector('.nav-row-label').textContent === '全部作者' \
   && [$S.\$('.sb-sec-cat'), $A.rows()[0], $A.every(), $S.scopeRow('废纸篓')].every((el, k, all) => k === 0 \
@@ -144,7 +145,9 @@ expect "「更多」菜单里有「打开作者页」，在原帖下面" "$A.men
 ab eval "$A.pick('打开作者页')" >/dev/null
 expect "点「打开作者页」：去作者页" "$A.profile()?.querySelector('.profile-name').textContent === window.__who.author_name && !!$A.back()"
 no_page_errors "作者（作者不多）"
+fi
 
+if section 2 作者多; then
 # —— 作者多（新原型编的一千多位）：侧栏只列置顶的几个，其余去作者目录
 open_shell "?authors=many"
 ab eval "$authors_js" >/dev/null
@@ -206,3 +209,4 @@ ab set viewport 1000 820 >/dev/null
 expect "窄窗口：内容右边让出字母条的位置，不压在一起" "(() => { const ix = $S.\$('.dir-index').getBoundingClientRect().left, right = Math.max(...$S.\$\$('.dir-row .dir-meta, .dir-hero-row').map((e) => e.getBoundingClientRect().right)); return right <= ix - 6; })()"
 ab set viewport 1440 900 >/dev/null
 no_page_errors "作者（作者多）"
+fi

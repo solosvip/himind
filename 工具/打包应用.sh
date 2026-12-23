@@ -53,14 +53,14 @@ build_swift() {
   return 1
 }
 if [[ -n ${HIMIND_SWIFT_BIN-} && $configuration == debug ]]; then
-  # 工具/跑检查.sh 已经统一编好（同时跑的后台检查一直锁着编译目录，再叫 swift build 要等它全跑完）
+  # 工具/跑检查.py 已经统一编好（同时跑的后台检查一直锁着编译目录，再叫 swift build 要等它全跑完）
   bin=$HIMIND_SWIFT_BIN
 else
   build_swift --package-path $root/app -c $configuration --product Shell
   build_swift --package-path $root/app -c $configuration --product Agent
   bin=$(swift build --package-path $root/app -c $configuration --show-bin-path)
 fi
-# 网页打包到自己的临时文件夹，不碰 web/dist：CI 里全链路和网页检查同时跑，网页检查正开着 web/dist 里的那份（工具/跑检查.sh）
+# 网页打包到自己的临时文件夹，不碰 web/dist：CI 里全链路和网页检查同时跑，网页检查正开着 web/dist 里的那份（工具/跑检查.py）
 web_built=$(mktemp -d /tmp/himind-pack-web.XXXXXX)
 (cd $root/web && { [[ node_modules/.package-lock.json -nt package-lock.json ]] || npm ci --no-audit --no-fund >&2; } && npm run -s build -- --outDir $web_built --emptyOutDir >&2)
 

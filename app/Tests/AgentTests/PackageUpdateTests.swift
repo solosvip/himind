@@ -78,6 +78,7 @@ import Testing
         #expect(try await agent.startTranscribe().status == 200)
         try await LocalMemoryTests.until { try await agent.transcript()?.updating == true }  // 视频下面写在更新库
         #expect(try await agent.model(.asr).updating)
+        speech.slowPackages = false
         await agent.agent.transcriber.idle()
         let failed = try await agent.transcript()
         #expect(failed?.state == .failed && failed?.updating == nil && failed?.error?.hasPrefix("本地语音识别的组件更新失败") == true
@@ -85,7 +86,6 @@ import Testing
         let row = try await agent.model(.asr)
         #expect(row.state == .failed && row.error?.contains("No solution found") == true && row.updating, "\(row)")
 
-        speech.slowPackages = false
         let tries = speech.calls.filter { $0.hasPrefix("pip install") }.count
         let again = try await agent.startTranscribe()
         #expect(again.status == TranscribeAPI.noEngineStatus && again.body["error"].string?.hasPrefix("本地语音识别的组件更新失败") == true, "\(again.body)")

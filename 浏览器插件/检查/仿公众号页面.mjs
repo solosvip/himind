@@ -19,7 +19,8 @@ const SCRIPTS = {
 };
 // 页面引的样式表（真页面引的是微信的，插件只记地址、不去要它）。标题下面那一行照 2026-12 微信样式表里的规则排（新版排法是 open_redesign_style），
 // 连微信给整页设的字距一起（字号 0 的那一行里，空白也吃到这半像素）；保存按钮在这一行里排得齐不齐照它量。
-// 短文、小绿书正文后面时间那一行照 2026-12-15 两篇真页面引的样式表抄（share_content_page 下面那几条、读屏用的 weui-hidden_abs）
+// 短文、小绿书正文后面时间那一行照 2026-12-15 两篇真页面引的样式表抄（share_content_page 下面那几条、读屏用的 weui-hidden_abs）；
+// 字体写明是苹方：不写的话 Chrome 照机器的语言挑默认字体，英文的机器上换成 Times，字的中线低半像素，按钮就对不上了（云端检查第 02 张）
 const SHEET = `body { letter-spacing: 0.034em; }
 .rich_media_wrp { padding: 0 20px; }
 .rich_media_meta_list { margin-bottom: 22px; line-height: 20px; font-size: 0; }
@@ -28,6 +29,7 @@ const SHEET = `body { letter-spacing: 0.034em; }
 .rich_media_meta.appmsg_title_tag { margin-right: 8px; }
 body.open_redesign_style #meta_content.rich_media_meta_list .rich_media_meta { margin-right: 12px; margin-bottom: 10px; font-size: 15px; line-height: 1.45; }
 body.page_share_common { letter-spacing: normal; }
+.share_content_page { font-family: "PingFang SC", sans-serif; }
 .share_content_page .rich_media_meta_list { margin-bottom: 8px; font-size: 15px; }
 .share_content_page .rich_media_meta_list .rich_media_meta { font-size: 15px; margin: 0 8px 4px 0; }
 .share_content_page .rich_media_meta_list .rich_media_meta:last-child { margin-right: 0; }
