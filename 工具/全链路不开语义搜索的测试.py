@@ -25,6 +25,8 @@ class 数后台开着的程序测试(unittest.TestCase):
             time.sleep(0.05)
         self.assertTrue(状态 and 状态[0] in 要的状态, f'没等到要的状态：{状态}')
         with tempfile.TemporaryDirectory() as 资料库:
+            for 空的 in ('模型', '运行环境'):  # 真的资料库里一直有这两个，没下载时是空的
+                (Path(资料库) / 空的).mkdir()
             结果 = subprocess.run(['zsh', '-c', f'set -euo pipefail; library={资料库} app=/没有这个应用 agent_pid={假后台.pid}; source {这一段}'],
                                 capture_output=True, text=True, timeout=30)
         return 结果.returncode, 结果.stdout + 结果.stderr
