@@ -67,7 +67,7 @@ ci_keychain_close
 class 换钥匙串测试(unittest.TestCase):
     def 跑(self, 名单, 默认, 另有=()):
         """名单、默认里写 '登录'、'旧的' 这些代号；另有：要先摆出来的文件（代号）。回：(退出码, 输出, 开着时, 换回后, 代号表)"""
-        目录 = tempfile.TemporaryDirectory()  # CI 虚拟机的 python3 是 3.9，没有 enterContext
+        目录 = tempfile.TemporaryDirectory()  # Mac 自带的 python3 是 3.9，没有 enterContext
         self.addCleanup(目录.cleanup)
         临时 = Path(目录.name)
         家 = 临时 / '家'

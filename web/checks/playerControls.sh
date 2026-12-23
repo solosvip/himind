@@ -1,5 +1,10 @@
-# 网页检查：视频播放器的控制栏什么时候收（待定第 26 张，2026-11-30 用户定；browserCheck.sh 拼进来跑，接在 videoDownload.sh 后面，用它的 $V、play_one，开着的是那条有两个视频的）。
+# 网页检查：视频播放器的控制栏什么时候收（待定第 26 张，2026-11-30 用户定；browserCheck.sh 拼进来跑，自己开页：lib/viewerPage.zsh，用它的 $V、play_one；开着的是一条有两个视频的）。
 # 放着：鼠标一动就出来，停两秒收起，移出画面马上收；正在用（指着控制栏或音量条、拖着、菜单开着、用 Tab 走在里面）不收，停着一直在；收就收干净、不接鼠标；全屏里鼠标箭头跟着藏。
+open_viewer
+ab eval "$V.addTwo(); true" >/dev/null
+expect "那条在列表里（检查自己的准备）" "!!$P.rowOf($V.two)"
+ab eval "$P.openRow($V.two); true" >/dev/null
+expect "两个视频都画出来了（检查自己的准备）" "!!$V.startButton(0) && !!$V.startButton(1) && $V.player(1).readyState >= 1"
 ab eval "$(cat <<'JS'
 window.__pc = (() => {
   const box = () => window.__vd.cells()[0].querySelector('.player');
@@ -64,9 +69,10 @@ window.__pc = (() => {
     fade: () => {
       const frames = (window.__pcFade = []), begin = performance.now(), end = begin + 3000;
       const top = (q) => box().querySelector(q).getBoundingClientRect().top;
+      const sinking = () => box().querySelector('.player-volume-box').getAnimations().some((one) => one.transitionProperty === 'translate');
       const step = () => {
         const parts = [+at('.player-bar', '::before').opacity, +at('.player-btn').opacity, +at('.player-volume-box').opacity];
-        frames.push({ t: performance.now() - begin, parts, y: top('.player-volume-box') - top('.player-bar') });
+        frames.push({ t: performance.now() - begin, parts, y: top('.player-volume-box') - top('.player-bar'), sinking: sinking() });
         if (performance.now() < end) requestAnimationFrame(step);
       };
       step();
@@ -85,11 +91,14 @@ window.__pc = (() => {
     // 玻璃还没开始淡的那几帧（收起的头一帧也在里面），音量条没先往下跳：挪了不到收起时一共要沉的一半。
     // 要拦的是一帧就沉到底、再淡。机器忙时沉会比淡早一两帧起步、每帧挪不到 1 像素，眼睛看不出，不拦：
     // 原来要求一点不挪，CI 里偶发没过；沉和淡挪到同一个元素上（v0.4.565）也一样早一两帧（待定第 164 张）。
-    // 没过时印出这几帧和紧接着的三帧：开始记以后第几毫秒，玻璃、按钮、音量条各淡到几成，音量条离控制栏顶多远，一共沉了多少
+    // GitHub 的机器挤时一帧要 50 毫秒，早那两帧就沉过了一半（2026-12-23）：挪过一半的，要正照过渡往下走、早的不超过两帧才放过；
+    // 一下跳到底的没有过渡，画得快的机器上早两帧也沉不到一半，拦得和原来一样。
+    // 没过时印出这几帧和紧接着的三帧：开始记以后第几毫秒，玻璃、按钮、音量条各淡到几成，音量条离控制栏顶多远、在不在过渡，一共沉了多少
     still: () => {
       const f = window.__pcFade, held = f.filter(({ parts }) => parts[0] === 1), sink = f.at(-1).y - f[0].y;
-      if (held.every(({ y }) => Math.abs(y - f[0].y) < Math.max(0.5, sink / 2))) return true;
-      const frame = ({ t, parts, y }) => ({ t: Math.round(t), parts: parts.map((one) => +one.toFixed(3)), y: +y.toFixed(1) });
+      const gone = held.map(({ y, sinking }) => ({ far: Math.abs(y - f[0].y), sinking })).filter(({ far }) => far >= 0.5);
+      if (gone.every(({ far }) => far < Math.max(0.5, sink / 2)) || (gone.length <= 2 && gone.every((one) => one.sinking))) return true;
+      const frame = ({ t, parts, y, sinking }) => ({ t: Math.round(t), parts: parts.map((one) => +one.toFixed(3)), y: +y.toFixed(1), sinking });
       return JSON.stringify({ sink: +sink.toFixed(1), held: held.length, frames: f.slice(0, held.length + 3).map(frame) });
     },
     // 没过时印的现场（待定第 109 张：CI 机器忙时这几条偶发没过，只印 false 看不出原因）：
@@ -111,6 +120,8 @@ pc_hand() { local at=$(ab eval "$C.hand()" | tail -1 | tr -d '"'); ab mouse move
 play_one 0
 expect "放起来了（检查自己的准备）" "!$V.player(0).paused && $C.visible()"
 check "盯着控制栏什么时候收（检查自己的准备）" "$C.watch()"
+
+if section 1 什么时候收; then
 pc_at "$C.box()"
 expect "放着，鼠标停在画面上两秒：收起来，按钮、进度、时间、垫底的玻璃一块不剩（防：按钮没了，深色的玻璃条还留在画面上）" "!$C.visible() && $C.all('0')"
 check "收了就不接鼠标：点那块等于点画面（防：误碰看不见的按钮）" "$C.takes() === 'none'"
@@ -129,6 +140,10 @@ expect "从控制栏移到画面上：重新数两秒再收（防：一移开就
 pc_at "$C.q('.player-bar')"; expect "出来了（检查自己的准备）" "$C.visible()"
 pc_away
 expect "从控制栏上直接移出画面：马上收（防：人走了它还占着画面）" "$C.soon('pointerout') || $C.scene('pointerout')"
+no_page_errors "视频播放器的控制栏：什么时候收"
+fi
+
+if section 2 淡出、拖进度; then
 # 一起淡：从喇叭上移出画面，逐帧记下玻璃、按钮、音量条各淡到几成，音量条离控制栏顶多远
 pc_fade() { pc_at "$C.q('.player-volume .player-btn')"; expect "音量条出来了（检查自己的准备）" "$C.pop() === '1'"; ab eval "$C.fade()" >/dev/null }
 pc_fade; pc_away
@@ -142,6 +157,10 @@ pc_at "$C.q('.player-slider')"; ab mouse down >/dev/null; pc_at "$C.q('.player-p
 check "按着拖进度拖到画面上：没松手就不收（防：拖到一半没了）" "$C.visible() && $C.all('1')"
 pc_away; ab mouse up >/dev/null
 expect "在画面外松手：马上收（防：松手以后还要等）" "$C.soon('pointerup') || $C.scene('pointerup')"
+no_page_errors "视频播放器的控制栏：淡出、拖进度"
+fi
+
+if section 3 菜单、键盘; then
 # 菜单
 pc_at "$C.box()"; pc_click "$C.q('.player-more')"
 expect "「⋯」点开了（检查自己的准备）" "$V.levels().length === 1"
@@ -164,6 +183,10 @@ ab eval "$C.box().focus(); true" >/dev/null; ab press Tab >/dev/null; sleep 2.8
 check "用 Tab 走进控制栏：一直在（防：走到一半没了，不知道焦点在哪）" "$C.visible() && $C.all('1') && $C.q('.player-bar').contains(document.activeElement)"
 ab eval "document.activeElement.blur(); true" >/dev/null
 expect "走出来：数两秒收起（防：从此不收）" "!$C.visible() && $C.all('0')"
+no_page_errors "视频播放器的控制栏：菜单、键盘"
+fi
+
+if section 4 停着、全屏; then
 # 停着
 pc_at "$C.box()"; ab eval "$V.player(0).pause(); true" >/dev/null; pc_away; sleep 2.8
 check "停着、鼠标在画面外：一直在（防：要晃一下鼠标才看得到进度、接着放）" "$C.visible() && $C.all('1') && $C.takes() === 'auto'"
@@ -182,4 +205,5 @@ pc_at "$C.box()"
 expect "窗口里收起时箭头不藏（防：要去点别处时找不到箭头）" "!$C.visible() && getComputedStyle($C.box()).cursor !== 'none'"
 ab eval "document.querySelectorAll('video.player-video').forEach((one) => one.pause()); true" >/dev/null
 pc_away
-no_page_errors "视频播放器的控制栏"
+no_page_errors "视频播放器的控制栏：停着、全屏"
+fi

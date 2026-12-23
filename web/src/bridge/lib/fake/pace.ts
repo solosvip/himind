@@ -10,6 +10,8 @@
 // 为什么不写「这一步摆 1.5 秒」：电脑一忙，检查来晚了，那一步早过去了，白判没过。带着 ?rush，忘了先停住的那条写的时候就红，
 // 不会等到哪天机器忙了才冒出来。
 
+import { quickenPolls } from './quickPolls';
+
 /** 有哪些活：平时隔多久走一步（毫秒）、各走哪几步。停住时名字写错当场报错（写错了等于没停，检查又回到碰运气） */
 const JOBS = {
   transcribe: [400, '转文字：排着 → 在转 → 转好；接着校对的，再排着校对 → 在校对 → 校对好'],
@@ -113,6 +115,8 @@ export function createPace(rush: boolean) {
   return { controls, later, /** 等到能做下一步 */ pause: (job: Job) => new Promise<void>((go) => later(job, go)) };
 }
 
-const pace = createPace(new URLSearchParams(globalThis.location?.search ?? '').has('rush'));
+const rush = new URLSearchParams(globalThis.location?.search ?? '').has('rush');
+if (rush) quickenPolls(window);
+const pace = createPace(rush);
 export const { later, pause } = pace;
 export const paceControls = pace.controls;

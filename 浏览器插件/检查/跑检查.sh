@@ -5,10 +5,13 @@
 #   跑检查.sh 真后台    插件对着真的 himind 后台（app/ 里的 Agent，先编译），资料库是临时建的；
 #                     要后台故意出错、故意答「已存过」的那两步换成假后台，出错后重发那一下换回真后台，其余都对着真后台
 #   跑检查.sh 假后台 网页   只跑一段（推特、公众号、小红书、抖音、YouTube、哔哩哔哩、Reddit、网页、推文收件箱、自己更新），改哪段时调那段用
+#   HIMIND_PLUGIN_SHARE=2/4 跑检查.sh   几台机器一起跑（GitHub 上）：只跑四份里的第二份，照 各段秒数.txt 分匀（web/checks/lib/shares.zsh）
+#   再加 HIMIND_PLUGIN_LANES=3：一台机器上同时开三个浏览器跑（几份同时跑.sh）
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 
 here=${0:A:h}
+(( ${HIMIND_PLUGIN_LANES:-1} == 1 )) || exec zsh "$here/几份同时跑.sh" "$@"
 extension_root=${here:h}
 repo=${extension_root:h}
 real=""
@@ -25,10 +28,15 @@ work=$(mktemp -d /tmp/himind-plugin-check.XXXXXX)
 data_dir="$work/data"
 library="$work/资料库"
 backend_name=假后台
+# 后台里断网试放会动的网页、照原版拍封面要苹果的网页引擎：Linux 上的后台做不到，靠它的那几步只在 Mac 上查
+apple=""
+[[ $OSTYPE != darwin* ]] || apple=1
+# Linux 上没有钥匙串，后台的替身把钥匙存在这个文件里（app/Linux/Security）；Mac 上没人看它
+export HIMIND_LINUX_KEYCHAIN="$work/钥匙"
 if [[ -n $real ]]; then
   backend_name=真后台
   if [[ -n ${HIMIND_SWIFT_BIN-} ]]; then
-    agent="$HIMIND_SWIFT_BIN/Agent"  # 工具/跑检查.sh 已经统一编好（同时跑的后台检查一直锁着编译目录）
+    agent="$HIMIND_SWIFT_BIN/Agent"  # 工具/跑检查.py 已经统一编好（同时跑的后台检查一直锁着编译目录）
   else
     swift build --package-path "$repo/app" --product Agent >"$work/编译后台.txt" 2>&1 || { cat "$work/编译后台.txt"; exit 1; }
     agent="$(swift build --package-path "$repo/app" --show-bin-path)/Agent"
@@ -38,7 +46,19 @@ extension_copy="$work/extension"
 mkdir -p "$data_dir"
 # 后台（假的或真的）和各个仿页面各挑一个空着的端口、互不相同，绝不用正式 himind 的 17861：用户开着 himind 时，
 # 检查的假数据不会交到真资料库里，也不会和它抢端口（检查用的插件副本只连这里挑的端口，见下面改 manifest 那步）。
-free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+# 一台机器上同时跑几份时（几份同时跑.sh）每份从自己那一段里挑（HIMIND_PLUGIN_PORTS 起的一百个），不会两份挑中同一个
+free_port() {
+  python3 -c '
+import socket, sys
+start, taken = int(sys.argv[1]), sys.argv[2].split()
+for port in (range(start, start + 100) if start else [0]):
+    if str(port) in taken: continue
+    try:
+        with socket.socket() as s: s.bind(("127.0.0.1", port)); print(s.getsockname()[1])
+        break
+    except OSError: pass
+' ${HIMIND_PLUGIN_PORTS:-0} "$taken"
+}
 taken=" "
 pick_port() {  # $1：放端口的变量名；前面挑走的不再要
   local port=$(free_port)
@@ -140,9 +160,15 @@ auto_save_switch() {
 }
 
 # 这个文件夹里叫「…单元测试.mjs」的都跑，不手写名单（防：新加了一份忘了写进来，谁也不知道它没跑）
+# 一台机器上同时跑几份时只有第一份跑它（HIMIND_PLUGIN_UNITS=no 是不跑）；
+# 对着真后台、又只跑其中一份的也不跑：这些不碰后台，假后台那边跑过了
 unit_tests=("$here"/*单元测试.mjs)
-node --test "${unit_tests[@]}" >"$work/单元测试.txt" 2>&1 || { cat "$work/单元测试.txt"; exit 1; }
-print -r -- "✓ 单元测试：$(grep -c '^✔' "$work/单元测试.txt") 组全过（抽取、合并、打包、抓取、保存流程、公众号拼包、小红书认编号和拼包、抖音记作品评论和拼包、YouTube 记字幕和拼包、哔哩哔哩认视频和拼包、自动保存、报到和自己更新、网页认网址和原版、小圆钮让位和关掉）"
+if [[ ${HIMIND_PLUGIN_UNITS:-yes} == yes && ( -z $real || -z ${HIMIND_PLUGIN_SHARE-} ) ]]; then
+  node --test "${unit_tests[@]}" >"$work/单元测试.txt" 2>&1 || { cat "$work/单元测试.txt"; exit 1; }
+  unit_names="抽取、合并、打包、抓取、保存流程、公众号拼包、\
+小红书认编号和拼包、抖音记作品评论和拼包、YouTube 记字幕和拼包、哔哩哔哩认视频和拼包、自动保存、报到和自己更新、网页认网址和原版、小圆钮让位和关掉"
+  print -r -- "✓ 单元测试：$(grep -c '^✔' "$work/单元测试.txt") 组全过（$unit_names）"
+fi
 
 cp -R "$extension_root" "$extension_copy"
 rm -rf "$extension_copy/检查"
@@ -268,7 +294,14 @@ print -r -- "✓ 插件装上就向${backend_name}报到，说了自己是 $plug
 #   网页：右下角小圆钮；推文收件箱：打开收件箱里等着的那条推文就存；自己更新：要关掉浏览器重新装一遍插件，放在最后
 sections=(推特 公众号 小红书 抖音 YouTube 哔哩哔哩 Reddit 网页 推文收件箱 自己更新)
 [[ -n $only ]] && sections=($only)
-# 工具/跑检查.sh 给一个记账的文件（HIMIND_PLUGIN_PASSED），每过一段记一行。没过、单独再跑一回时，记着的不再跑，从没过的那一段接着跑：
+# 只跑其中一份：段的先后照上面的不变（自己更新照旧最后）。每一段都在某一份里：名单只有上面这一处，几份由机器数定
+if [[ -n ${HIMIND_PLUGIN_SHARE-} ]]; then
+  source "$repo/web/checks/lib/shares.zsh"
+  my_share $HIMIND_PLUGIN_SHARE "$here/各段秒数.txt" $sections || exit 1
+  sections=(${sections:*shared})
+  print -r -- "第 $HIMIND_PLUGIN_SHARE 份：${(j:、:)sections}，照上回的用时合起来约 $shared_seconds 秒"
+fi
+# 工具/跑检查.py 给一个记账的文件（HIMIND_PLUGIN_PASSED），每过一段记一行。没过、单独再跑一回时，记着的不再跑，从没过的那一段接着跑：
 # 原来一处掐时间的没过，九段从头再来，忙的时候一回要十几分钟
 passed=()
 [[ -s ${HIMIND_PLUGIN_PASSED-} ]] && passed=(${(f)"$(<$HIMIND_PLUGIN_PASSED)"})
@@ -277,8 +310,12 @@ if (( $#passed )); then
   print -r -- "上一回过了的不再跑（${(j:、:)passed}），从「${sections[1]-}」接着跑"
   [[ -z ${HIMIND_RERAN-} ]] || print -r -- "从${sections[1]-}接着跑" >$HIMIND_RERAN
 fi
+zmodload zsh/datetime
 for section in $sections; do
+  section_from=$EPOCHREALTIME
   source "$here/${section}端到端.sh"
+  printf '⏱ 插件·%s 用了 %.1f 秒\n' $section $(( EPOCHREALTIME - section_from ))  # takeSeconds.py 照这一行记
   [[ -z ${HIMIND_PLUGIN_PASSED-} ]] || print -r -- $section >>$HIMIND_PLUGIN_PASSED
 done
 if [[ -n $only ]]; then print -r -- "只跑了「$only」这一段"; fi
+(( ${missed:-0} == 0 )) || { print -r -- "✗ 有 $missed 条没过（往上找 ✗）"; exit 1; }

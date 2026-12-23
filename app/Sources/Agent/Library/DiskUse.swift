@@ -52,7 +52,11 @@ enum DiskUse {
     private static func walk(_ url: URL, _ add: (Int64, URL, Bool) -> Int64) -> Int64 {
         func one(_ file: URL) -> Int64 {
             guard let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { return 0 }
+            #if os(Linux)
+            let size = occupied(file)
+            #else
             let size = Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
+            #endif
             return size == 0 ? 0 : add(size, file, values.mayShareFileContent == true)
         }
         guard (try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]))?.isDirectory == true else { return one(url) }

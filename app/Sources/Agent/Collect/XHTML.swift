@@ -19,6 +19,9 @@ enum XHTML {
         // XMLSerializer 把不换行空格写成 &nbsp;，XML 不认这个名字
         let prepared = xhtml.replacingOccurrences(of: mark, with: "").replacingOccurrences(of: "&nbsp;", with: "&#160;")
             .replacing(/>(\s+)</) { ">" + mark + $0.output.1 + "<" }
+        #if os(Linux)
+        try check(prepared)
+        #endif
         let document: XMLDocument
         do {
             document = try XMLDocument(xmlString: prepared, options: [.nodePreserveWhitespace, .nodeLoadExternalEntitiesNever])

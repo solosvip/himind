@@ -10,7 +10,7 @@ import Foundation
 //   /dead/…                                        一律 500（看换源）
 // 假 uv：python install 建个文件夹；venv 建 bin/python（转给系统的 python3）；pip install 不真装，只假装下库的缓存：要装的每样（名字==版本）
 //   缓存里没有就建一个它的文件夹（里面放 200 KB，看进度算没算别人的）、记「下 名字」，有了记「缓存里有 名字」（看两个模型共用缓存）；cache clean 删掉整个缓存。装 Python、装库时下载源的名字里带 dead
-//   就当下不动；failPython、failPackages 打开时装 Python、装库一律不成（看没下成、重试），slowPackages 打开时装库先等 5 秒；
+//   就当下不动；failPython、failPackages 打开时装 Python、装库一律不成（看没下成、重试），slowPackages 打开时装库一直等着、关掉才接着装；
 //   slowMirror 打开时装 Python、装库排第一个的源很慢；stuck 打开时带 dead 的源不是马上不成，而是下一点就卡住（连着、不再给数据、不报错，待定第 20 张），要靠 sources(stall:) 给的时限停掉；
 //   stuckPython 打开时装 Python 不管哪个源都这样。装 Python 时 python/.temp 已经在（上一回卡住留下的半截没清），记一行「装 Python 时 .temp 在」。每回被叫都往 calls 记一行，检查看换没换源、装了哪些库、缓存在哪。
 // 假模型：config.json、model.safetensors（64 KB）、1_Pooling/config.json，还有 dims.txt（假向量服务照它回几个数，见 工具/全链路检查/假向量服务.py）。
@@ -134,7 +134,7 @@ final class FakeModelServer: @unchecked Sendable {
         set { flag("装不上Python", newValue) }
     }
 
-    /// 打开时假 uv 装库先等 5 秒（看装到这一步时暂停、补装时那一行的样子；下不动的源照样马上不成）
+    /// 打开时假 uv 装库停在这一步，关掉才往下装（看装到这一步时暂停、补装时那一行的样子；下不动的源照样马上不成）
     var slowPackages: Bool {
         get { flag("装库慢") }
         set { flag("装库慢", newValue) }
@@ -267,17 +267,18 @@ final class FakeModelServer: @unchecked Sendable {
         let stuck = folder.appending(path: "下一点就卡住").path
         let stuckPython = folder.appending(path: "Python都卡住").path
         let slow = folder.appending(path: "下载源慢").path
-        // 慢慢下：每 0.2 秒 100 字节，下 12 秒
-        let trickle = #"i=0; while [ $i -lt 60 ]; do printf %0100d 0 >> "$1/慢慢下"; sleep 0.2; i=$((i+1)); done"#
+        // 慢慢下：每 0.2 秒 100 字节，下 12 秒。写成函数、不另起一个 sh：叫停时另起的那个不跟着停，还占着输出，后台要等满 12 秒才换源
+        let trickle = #"trickle() { i=0; while [ $i -lt 60 ]; do printf %0100d 0 >> "$1/慢慢下"; sleep 0.2; i=$((i+1)); done; }"#
         let uv = """
         #!/bin/sh
+        \(trickle)
         echo "$* | index=${UV_DEFAULT_INDEX:-} | mirror=${UV_PYTHON_INSTALL_MIRROR:-} | cache=${UV_CACHE_DIR:-} | link=${UV_LINK_MODE:-}" >> '\(calls)'
         case "$1" in
           python)
             if [ -f '\(flag)' ]; then echo "error: Failed to install cpython-3.12" >&2; exit 1; fi
             if [ -d "$UV_PYTHON_INSTALL_DIR/.temp" ]; then echo "装 Python 时 .temp 在" >> '\(calls)'; fi
             case "${UV_PYTHON_INSTALL_MIRROR:-}" in *dead*) if [ -f '\(slow)' ]; then mkdir -p "$UV_PYTHON_INSTALL_DIR/.temp"
-              sh -c '\(trickle)' sh "$UV_PYTHON_INSTALL_DIR/.temp"; mkdir -p "$UV_PYTHON_INSTALL_DIR/cpython-3.12-fake"; exit 0; fi;; esac
+              trickle "$UV_PYTHON_INSTALL_DIR/.temp"; mkdir -p "$UV_PYTHON_INSTALL_DIR/cpython-3.12-fake"; exit 0; fi;; esac
             case "${UV_PYTHON_INSTALL_MIRROR:-}" in *dead*) [ -f '\(stuck)' ] && touch '\(stuckPython)-这回';; esac
             if [ -f '\(stuckPython)' ] || [ -f '\(stuckPython)-这回' ]; then rm -f '\(stuckPython)-这回'
               mkdir -p "$UV_PYTHON_INSTALL_DIR/.temp"; head -c 3000 /dev/zero > "$UV_PYTHON_INSTALL_DIR/.temp/下了一点"; exec sleep 60; fi
@@ -290,9 +291,9 @@ final class FakeModelServer: @unchecked Sendable {
           pip)
             case "${UV_DEFAULT_INDEX:-}" in *dead*) if [ -f '\(stuck)' ]; then
               mkdir -p "$UV_CACHE_DIR"; head -c 3000 /dev/zero > "$UV_CACHE_DIR/下了一点"; exec sleep 60; fi;; esac
-            case "${UV_DEFAULT_INDEX:-}" in *dead*) if [ -f '\(slow)' ]; then mkdir -p "$UV_CACHE_DIR"; sh -c '\(trickle)' sh "$UV_CACHE_DIR"
+            case "${UV_DEFAULT_INDEX:-}" in *dead*) if [ -f '\(slow)' ]; then mkdir -p "$UV_CACHE_DIR"; trickle "$UV_CACHE_DIR"
               else echo "error: Failed to fetch $UV_DEFAULT_INDEX" >&2; exit 1; fi;; esac
-            if [ -f '\(slowPackages)' ]; then sleep 5; fi
+            while [ -f '\(slowPackages)' ]; do sleep 0.05; done
             if [ -f '\(noPackages)' ]; then echo "error: No solution found when resolving dependencies" >&2; exit 1; fi
             for one in "$@"; do
               case "$one" in *==*)

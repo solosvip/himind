@@ -68,9 +68,10 @@
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
 #   kb.sh       再接着：知识库（正式版里藏着；知识库页、侧栏的分类和条目类型、条目页、进知识库的三步、撤销、几条一起进、拖到侧栏、⌘K、后台任务、本地模型和本地处理）（第 1 段第 34 张工单）
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
-#   partsFloat.sh 接着在设计规范页上：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
-#   partsFeedback.sh 再接着：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
+#   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
+#   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
 #   settingsPage.sh 设置：侧栏分组、每一页的留白和写法、资料库、关于（第 1 段第 21 张工单；分组照界面整理第 07 张）
+#   settingsWidths.sh 设置：各种窗口宽度、侧栏收起和浮出、灰底上的控件、减少动态效果、外框重开网页落回原来那一页（从上面那个分出来的）
 #   collectPage.sh 设置「收集」：从哪里存进来、来源总表里打开就存、没下成的重试、图片清晰度（界面整理第 07 张）
 #   webDotSettings.sh 设置「收集」里的网页圆钮（网页这条线第 04 张）
 #   settingsFirstLook.sh 接着：设置的一页刚进来（数据回来再露、再进来照上次的画、后台慢时先露、不误弹「备份完成」）（待定第 76 张）
@@ -108,10 +109,10 @@
 #   firstRun.sh   第一次打开 himind（?first）：只问资料库放哪，默认「文稿」、换位置、网盘劝阻、点「继续」进主界面（第 1 段第 36 张）
 #   pluginGuide.sh 安装浏览器插件的引导：第一次打开的第二屏（一步一步装好、稍后再装），设置里打开、关上，要重装时，最小窗口，减少动态效果（插件跟着himind走第 04 张）
 #   listScale.sh  X 列表接 10 万条：快速滚动不露白不卡、时间轴跳到第 9 万多条 0.09 秒内到位且不跳、一路滚到最早一条、滚得再远也只装着一段（同一张工单第五段）；
-#                 量的是速度，不在下面那几串里：工具/跑检查.sh 的「网页规模」等机器空下来单独跑它（HIMIND_SCALE=100000）
+#                 量的是速度，不在下面那几串里：工具/跑检查.py 的「网页规模」等机器空下来单独跑它（HIMIND_SCALE=100000）
 #   compareMain.sh 最后：截图对比，和 main 上的正式版比，列出这次改了哪几页的样子（docs/adr/0010，第 08 张工单）
 # 先 npm run build；npm run check 会先打包再跑它。临时文件只在 /tmp，通过了就删；没通过时留一张截图在那里。
-# HIMIND_SCALE=条数：只跑 listScale.sh，假外框接这么多条（工具/跑检查.sh 的网页规模是 100000；百万条是 1000000，按需跑、发布前必跑，第 1 段第 38 张工单）。
+# HIMIND_SCALE=条数：只跑 listScale.sh，假外框接这么多条（工具/跑检查.py 的网页规模是 100000；百万条是 1000000，按需跑、发布前必跑，第 1 段第 38 张工单）。
 set -euo pipefail
 
 here=${0:A:h}
@@ -121,16 +122,7 @@ repo=${web:h}
 # 后台浏览器的名字带上工作区的名字：几个工作区同时跑，用同一个名字会互相抢页面、成片没过（2026-12-22 撞到过）
 session=${AGENT_BROWSER_SESSION:-himind-web-${${repo:t}#himind-}}
 work=$(mktemp -d /tmp/himind-web-check.XXXXXX)
-# 照假外框认的位置摆：打包好的网页在 /web/，新原型在 /新原型/（src/bridge/lib/fake/fakeShell.ts 从 ../新原型/ 读）
-site=$work/site
-mkdir -p $site
-ln -s $web/dist $site/web
-ln -s $repo/新原型 $site/新原型
-ln -s $web/checks/pages $site/pages  # 公众号的假原版（src/bridge/lib/fake/checkFiles.ts）
-free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
-port=$(free_port)
-
-server_pid=""
+source $here/lib/serve.zsh
 browser_open=""
 # 按了 Esc 就把页面叫回前台：这个无界面的浏览器里，Esc 没有哪里接住时，系统会把窗口藏起来，页面从此一直算在后台、不再画新的一帧，
 # 同一个浏览器里后面几串也跟着：看得见才去问后台的不问了，动画停着不走完（待定第 143 张，2026-12-14）
@@ -158,7 +150,10 @@ ab() {
   if [[ $1 == press && $2 == *Escape* ]]; then AGENT_BROWSER_SESSION="$session" agent-browser tab t1 >/dev/null 2>&1 || true; settle; fi
   if [[ $1 == set && $2 == viewport ]]; then settle; fi
 }
-AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
+# 管排队的自己不开浏览器；分给几台机器跑时（GitHub 上）机器是新的，没有上回留下的，也不比截图（compareMain）：用不着关的不去关，每关一回要零点几秒
+drives=""
+[[ -z ${HIMIND_SCALE-}${HIMIND_WEB_QUEUE-} ]] || drives=1
+[[ -z $drives || -n ${HIMIND_WEB_SHARE-} ]] || AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
 cleaned=""
 cleanup() {
   local result=$?
@@ -190,8 +185,9 @@ cleanup() {
     failure_scene "$work/没通过时.png"
   fi
   [[ -n $server_pid ]] && { kill $server_pid 2>/dev/null || true; wait $server_pid 2>/dev/null || true; }
-  AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
-  AGENT_BROWSER_SESSION="$session-shots" agent-browser close >/dev/null 2>&1 || true  # compareMain.sh 截图单开的那个
+  [[ -z $drives ]] || AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
+  # compareMain.sh 截图单开的那个
+  [[ -z $drives || -n ${HIMIND_WEB_SHARE-} ]] || AGENT_BROWSER_SESSION="$session-shots" agent-browser close >/dev/null 2>&1 || true
   # 通过了就不留临时文件（里面只有指向 dist、新原型的链接和服务器日志）；没通过的、有串第一回没过的（偶发）留着看截图和记录
   (( result )) || [[ -e $work/有没过的 ]] || [[ $work != /tmp/himind-web-check.* ]] || rm -rf -- $work
 }
@@ -207,27 +203,43 @@ trap cleanup EXIT
 trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM
 trap cleanup ZERR
+zmodload zsh/datetime
+# 过了一条。HIMIND_WEB_CLOCK=1：后面写离上一条隔了几秒，找慢在哪一步用
+passed_at=$EPOCHREALTIME
+passed() {
+  if [[ -n ${HIMIND_WEB_CLOCK-} ]]; then printf '✓ %s［%.1f 秒］\n' "$1" $(( EPOCHREALTIME - passed_at )); passed_at=$EPOCHREALTIME; else print -r -- "✓ $1"; fi
+}
+# 没过一条：这一串就停在这里（后面的多半接着它）。HIMIND_WEB_KEEP_GOING=6：印了 ✗ 接着往下走，第 6 条才停，
+# 换机器、换浏览器时一趟看全哪些没过，每条留一张截图；印过 ✗ 的那一串照样算没过
+missed=0
+miss() {
+  print -r -- "✗ $1"
+  (( ++missed < ${HIMIND_WEB_KEEP_GOING:-1} )) || return 1
+  ab screenshot "$HIMIND_WEB_SHOTS/没过-${queue:t}-$web_chain_id-$missed.png" >/dev/null 2>&1 && print -r -- "  截图：没过-${queue:t}-$web_chain_id-$missed.png"
+  return 0
+}
 check() {
   local name=$1 expression=$2 output
-  output=$(ab eval "$expression" 2>&1) || { print -r -- "✗ $name：$output"; return 1; }
-  [[ "$output" == "true" ]] || { print -r -- "✗ $name：实际 $output"; return 1; }
-  print -r -- "✓ $name"
+  output=$(ab eval "$expression" 2>&1) || { miss "$name：$output" && return 0; return 1; }
+  [[ "$output" == "true" ]] || { miss "$name：实际 $output" && return 0; return 1; }
+  passed "$name"
 }
 # 等到条件成立（结果要正好是 true）；超时就和 check 一样报出实际值。
 # 刚开页、刚点过、要等后台回话才画出来的（侧栏的来源和作者那一节等计数和作者名单回来，阅读页各段等阅读页回来）一律用 expect：
 # 本机快、check 也过，CI 虚拟机慢会先查到半截（2026-11-18 第 31 张工单的 PR 连着撞了三回）。check 只查当下就定了的。
-# 等到了再查一遍；查的那一下又不成立了，接着等，前后最多 25 秒（ab wait 自己一回最多也等 25 秒）。
-# 机器慢时条件会先成立一瞬：按下键、状态已经换了，动画晚一拍才开始，ab wait 正好在那一瞬回来，紧接着查就看到动画在放
+# 等到了再查一遍（页面自己盯，隔两帧查第二遍，见 lib/checks.zsh 的 watched）；第二遍又不成立了，接着等，前后最多 25 秒。
+# 机器慢时条件会先成立一瞬：按下键、状态已经换了，动画晚一拍才开始，正好在那一瞬看到，紧接着查就看到动画在放
 # （2026-11-19 PR #96 的 CI：「退出铺满」等完 0.03 秒就报没成立）。本来就不该成立的，照旧等满再报
 # 两回都成立就算过，不再让 check 查第三回：第三回只会撞上刚开始动的别的东西（待定第 06 张：前面一步弹的提示条停满 4 秒，
 # 正好在两回之后那 0.1 秒里开始淡出，「页面停稳了」那一下又不成立，等了 1 秒多就报没过）。等满了还不成立，才让 check 印出实际值
 expect() {
   local deadline=$((SECONDS + 25))
-  until ab wait --fn "($2) === true" >/dev/null 2>&1 && [[ $(ab eval "($2) === true" 2>/dev/null) == true ]]; do
+  watched "$2"
+  until [[ $(ab eval "$REPLY" 2>/dev/null) == true ]]; do
     (( SECONDS < deadline )) || { check "$1" "$2"; return; }
     sleep 0.1
   done
-  print -r -- "✓ $1"
+  passed "$1"
 }
 
 # 等一个值连着 0.6 秒不变再往下走（前一步慢半拍的请求都发完了、动画和焦点都停稳了），最多等 25 秒，等不到也往下走、让后面的检查报。
@@ -243,8 +255,8 @@ page_errors() { ab --json errors | python3 -c 'import json, sys; print("\n".join
 no_page_errors() {
   local errors
   errors=$(page_errors)
-  [[ -z $errors ]] || { print -r -- "✗ $1：页面报错了：$errors"; return 1; }
-  print -r -- "✓ $1：页面没报错"
+  [[ -z $errors ]] || { miss "$1：页面报错了：$errors" && return 0; return 1; }
+  passed "$1：页面没报错"
 }
 # 提示条平时停 4 秒就走。电脑忙时一句命令要好几秒才回，去看时它已经走了，再等也等不到（待定第 217 张：近一周 11 回）。
 # 检查里从下面两个函数开的页让它停 15 秒，产品照旧 4 秒；量它自己几时走的在零件页（partsFeedback.sh），不从这里开。
@@ -265,6 +277,11 @@ open_shell() {
   ab eval "$long_toasts$(cat $here/shellHelpers.js)" >/dev/null
 }
 S=window.__shell
+source $here/lib/designPage.zsh
+source $here/lib/viewerPage.zsh
+source $here/lib/shares.zsh
+source $here/lib/sections.zsh
+source $here/lib/checks.zsh
 # 打开设置要用的界面，装上设置的小工具（$T）。设置相关的脚本分在不同的路里，各自从这里开页，不靠前一个脚本留下的
 open_settings_page() {
   ab open "http://127.0.0.1:$port/web/index.html" >/dev/null
@@ -286,81 +303,73 @@ enter_entrance() {
   ab eval "$T.enter('$1')" >/dev/null
 }
 
-# —— 分串、几个浏览器同时跑（2026-12-01 起分三路；2026-12-02 用户要求极致优化 CI，从写死的三路改成分串排队）。
+# —— 分串、几个浏览器同时跑（2026-12-01 起分三路；2026-12-02 用户要求极致优化 CI，从写死的三路改成分串排队；2026-12-23 起还能分给几台机器）。
 # 一串是必须连着跑的几个脚本：后面的用前面留下的页面、小工具、变量（不自己开页的、文件头写「接着」的）；串和串互不相干，各自从开页起。
-# 几个浏览器（默认 3 个，HIMIND_WEB_LANES 改：工具/跑检查.sh 不跑 Swift 那几部分时给 6；本机想看得清楚些写 1）同时跑，谁跑完一串谁领下一串：先发长的、短的最后填空，
-# 截图对比跳没跳过都分得匀。没过的接着跑别的串，全跑完只把没过的那几串再跑一回（原来整路从头重跑，要两到六分钟）。
+# 几个浏览器（默认 3 个，HIMIND_WEB_LANES 改：工具/跑检查.py 不跑 Swift 那几部分时给 6；本机想看得清楚些写 1）同时跑，谁跑完一串谁领下一串：先发长的、短的最后填空。
+# 没过的接着跑别的串，全跑完只把没过的那几串再跑一回（原来整路从头重跑，要两到六分钟）。
 # 每串在自己的子进程里跑，变量不串门，哪串偷用了别串的东西当场报出来；开跑前把窗口摆回 1280×800、清掉这个网址存下的
-# （快捷键、纸、整页重开落回哪页），不靠前一串留下什么。chains 照量的用时（⏱ 那几行，2026-12-02 #290 的 CI，秒数写在后面）从长到短排；
-# 新加的脚本：自己开页、不用别的脚本的东西的单独成一串，接着别的的放进那一串，按用时插到该在的位置。
-# 只跑其中几串（本机改了哪几个脚本时）：HIMIND_WEB_ONLY="partsFloat importOldTweets"，跑含这些脚本的那几串。
-# 半路加开：HIMIND_WEB_MORE 写着一个文件，那个文件一出现（工具/跑检查.sh 在别的几路都跑完、机器空出来时写），
+# （快捷键、纸、整页重开落回哪页），不靠前一串留下什么。
+# 名单里谁先谁后不用管：长短照 seconds.txt 排（takeSeconds.py 照 GitHub 上的记录写，没量过的按 20 秒算）。
+# 新加的脚本：自己开页、不用别的脚本的东西的单独成一串，接着别的的放进那一串。能不接就不接：最长的一串有多长，再多机器也快不过它。
+# 一个脚本长了就在里面分段（怎么写见 lib/sections.zsh）：每一段自动成一串，名单里照旧只写脚本名。
+# 几台机器一起跑（GitHub 上）：HIMIND_WEB_SHARE=3/14 只跑十四份里的第三份，怎么分见 lib/shares.zsh；截图对比要拿 main 比，单独一台，不分在里头。
+# 看每份是哪些、约几秒：HIMIND_WEB_PLAN=14（只看不跑）。
+# 只跑其中几串（改了哪几个脚本时）：HIMIND_WEB_ONLY="partsFloat importOldTweets"，跑含这些脚本的那几串。
+# 半路加开：HIMIND_WEB_MORE 写着一个文件，那个文件一出现（工具/跑检查.py 在别的几路都跑完、机器空出来时写），
 # 还有没人领的串，就加开浏览器到 HIMIND_WEB_MORE_LANES 个（默认 6）去领；已经在跑的串不动。
 chains=(
-  "compareMain"                                                                  # 152
-  "partsPage partsFloat partsFeedback"                                           # 127
-  "imageViewer lostMedia videoDownload playerControls detailMenu exportImage exportVideo viewerFiles transcribe"  # 122（viewerFiles 本机 11 秒、exportImage 还没量）
-  "backup backupRemote backupSchedule backupDrill backupPassword restore"        # 71
-  "shellPage" "settingsPage" "shortcuts" "notes" "kb" "trash" "phone"            # 62～34
-  "categories" "media" "settingsFirstLook importOldTweets mediaDownload backfill exportPlace" "readState" "localModels localQueue"  # 28～21（exportPlace 还没量）
-  "multiSelect" "aiModels transcribeSettings" "searchPanel semanticSearch semanticMedia" "longList" "articles" "commandPalette" "authors" "comments"  # 19～14
-  "listBrowse" "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt"  # 13～8（originalPage、localTools、chatgpt 还没量）
-  "decisionModels"  # 9
-  "sharing"                                                                      # 8（本机单跑 8 秒）
-  "wordingPage" "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun"  # 7～0.4（mediaFiles 还没量）
-  "articleText" "categoryIcons categoryNote" "subcategories autoFiling reasons finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox"  # 还没量
-  "photoWall"      # 还没量
-  "xhsVideo"       # 还没量
-  "douyinVideo"    # 还没量
-  "douyinPhotos"   # 还没量
-  "youtubeVideo"   # 还没量
-  "exportYouTube"  # 还没量
-  "redditDetail"   # 还没量
-  "translateAll"   # 还没量
-  "noteRestore"    # 还没量
-  "restoreDetail"  # 还没量
-  "restoreArticle"  # 还没量
-  "wechatVideoText"  # 还没量
-  "livePhoto"      # 还没量
-  "twoMacs"        # 还没量
-  "infoBar"        # 还没量
-  "imeKeys"        # 还没量
-  "webOriginal"    # 还没量
-  "webDotSettings"  # 还没量
-  "collectPage"    # 还没量
-  "webShared"      # 还没量
-  "webLive"        # 还没量
-  "sourceGrid"     # 还没量
+  "compareMain" "partsPage" "partsFloat" "partsFeedback"
+  "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
+  "backup backupRemote backupSchedule backupDrill backupPassword restore" "shellPage" "settingsPage" "settingsWidths" "shortcuts" "notes" "kb" "trash" "phone"
+  "categories" "media" "settingsFirstLook importOldTweets mediaDownload backfill exportPlace" "readState" "localModels localQueue" "multiSelect"
+  "aiModels transcribeSettings" "searchPanel semanticSearch semanticMedia" "longList" "articles" "commandPalette" "authors" "comments" "listBrowse"
+  "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"
+  "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
+  "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "xhsVideo" "douyinVideo"
+  "douyinPhotos" "youtubeVideo" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail" "restoreArticle" "wechatVideoText"
+  "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
 )
 browsers=${HIMIND_WEB_LANES:-3}
-zmodload zsh/datetime
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
   # 这一个只管排队、收结果：每串的记录先写进临时文件夹，哪串先跑完先把它整段印出来，不和别的串的混在一起
   # 这个文件夹里的检查脚本都得在 chains 里：新加的忘了写进去，就一直不跑、也没人发现。
   # 不算的：入口自己、npm run check 的入口 check.sh、网页规模单跑的 listScale.sh
   listed=(${=chains})
   for f in $here/*.sh(N); do
-    [[ ${f:t:r} == (browserCheck|check|listScale) ]] && continue
+    [[ ${f:t:r} == (browserCheck|check|listScale|shotsKey) ]] && continue
     (( ${listed[(Ie)${f:t:r}]} )) || { print -r -- "✗ ${f:t} 不在 browserCheck.sh 的 chains 里：新加的脚本要写进去（自己开页的单独一串，接着别的的放进那一串），不然一直不跑"; rm -rf -- $work; exit 1; }
   done
+  split_sections "${chains[@]}" || { rm -rf -- $work; exit 1; }
+  chains=("${split_chains[@]}")
+  if [[ -n ${HIMIND_WEB_PLAN-} ]]; then print_shares $HIMIND_WEB_PLAN $here/seconds.txt "${(@)chains:#compareMain}"; rm -rf -- $work; exit 0; fi
   # 后台浏览器是什么样子：屏幕倍数、语言、一秒画几帧、画图用显卡还是软画（browserLook.js；云端检查第 02 张）
-  look=$(AGENT_BROWSER_SESSION=$session-look agent-browser open about:blank >/dev/null 2>&1 \
-    && AGENT_BROWSER_SESSION=$session-look agent-browser eval "$(cat $here/browserLook.js)" 2>/dev/null | tail -1)
-  AGENT_BROWSER_SESSION=$session-look agent-browser close >/dev/null 2>&1 || true
-  print -r -- "后台浏览器：${${look#\"}%\"}"
+  # 分给几台机器时只在第一份里看：机器都一样，别的省下开这一回的两秒
+  if [[ ${HIMIND_WEB_SHARE:-1/1} == 1/* ]]; then
+    look=$(AGENT_BROWSER_SESSION=$session-look agent-browser open about:blank >/dev/null 2>&1 \
+      && AGENT_BROWSER_SESSION=$session-look agent-browser eval "$(cat $here/browserLook.js)" 2>/dev/null | tail -1)
+    AGENT_BROWSER_SESSION=$session-look agent-browser close >/dev/null 2>&1 || true
+    print -r -- "后台浏览器：${${look#\"}%\"}"
+  fi
   picked=()
   only=(${=${HIMIND_WEB_ONLY-}})
   for chain in $chains; do
     if (( $#only == 0 )); then picked+=$chain; continue; fi
-    for member in ${=chain}; do (( ${only[(Ie)$member]} )) && { picked+=$chain; break; }; done
+    # 点名一个脚本就是它的每一段；只要一段写 脚本名.第几段
+    for member in ${=chain}; do (( ${only[(Ie)$member]} || ${only[(Ie)${member%.<->}]} )) && { picked+=$chain; break; }; done
   done
   (( $#picked )) || { print -r -- "✗ HIMIND_WEB_ONLY 写的脚本一串都对不上：$only"; rm -rf -- $work; exit 1; }
+  # 分份、排长短：不分给几台机器时就是一份，长的在前
+  [[ -z ${HIMIND_WEB_SHARE-} ]] || picked=("${(@)picked:#compareMain}")
+  my_share ${HIMIND_WEB_SHARE:-1/1} $here/seconds.txt "${picked[@]}" || { rm -rf -- $work; exit 1; }
+  picked=("${shared[@]}")
+  [[ -z ${HIMIND_WEB_SHARE-} ]] || print -r -- "第 $HIMIND_WEB_SHARE 份：$#picked 串，照上回的用时合起来约 $shared_seconds 秒"
+  (( $#picked )) || { print -r -- "✓ 网页这一份是空的：机器比串还多"; rm -rf -- $work; exit 0; }
   typeset -A web_pid
   added=0  # 半路加开过几个（最后那句印出来）
   # 起第 $2 个浏览器去领 $1 那一批的串
   start_browser() {
     local started
-    HIMIND_WEB_QUEUE=$dir HIMIND_WEB_WORKER=$2 HIMIND_WEB_SHOTS=$work AGENT_BROWSER_SESSION=$session-$1-$2 \
+    HIMIND_WEB_SITE=$site HIMIND_WEB_PORT=$port HIMIND_WEB_QUEUE=$dir HIMIND_WEB_WORKER=$2 HIMIND_WEB_SHOTS=$work AGENT_BROWSER_SESSION=$session-$1-$2 \
       zsh $here/browserCheck.sh >$dir/浏览器$2.log 2>&1 &
     started=$!  # zsh 里直接写 web_pid[$2]=$! 存进去的是「$!」这两个字，要先过一道普通变量
     web_pid[$2]=$started
@@ -400,7 +409,7 @@ if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
         (( code == 0 )) || { failed_chains+="$members"; failed_logs+=$dir/记录/$id; }
       done
       (( alive )) || break
-      sleep 0.5
+      sleep 0.2
     done
     for k in ${(k)web_pid}; do wait ${web_pid[$k]} 2>/dev/null || true; done
     web_pid=()
@@ -413,8 +422,9 @@ if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
       failed_chains+="$members"; failed_logs+=$dir/记录/$id
     done
   }
+  serve
   run_chains 第一回 $picked
-  # 没过的那几串单独再跑一回（2026-12-02 用户定，见 工具/跑检查.sh「第一回没过的，单独再跑一回」）：同时跑时机器挤，掐时间的检查偶发没过。
+  # 没过的那几串单独再跑一回（2026-12-02 用户定，见 工具/跑检查.py「第一回没过的，单独再跑一回」）：同时跑时机器挤，掐时间的检查偶发没过。
   # 串里接着上一个的脚本用它留下的页面和小工具，拆不开，只能整串从头跑。再跑一回过了算过，印一行「⚠ 偶发：」（跑检查.sh 收起来在最后标出）；
   # 两回都没过才算没过。只想跑一回：HIMIND_WEB_NO_RETRY=1
   if (( $#failed_chains )); then
@@ -422,7 +432,7 @@ if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
     if [[ -z ${HIMIND_WEB_NO_RETRY-} ]]; then
       first=("${failed_chains[@]}") why=()
       for f in $failed_logs; do why+="${${$(grep -m1 '^✗' $f 2>/dev/null || true)#✗ }[1,100]}"; done
-      print -r -- "━ 网页有 $#first 串第一回没过，单独从头再跑一回：${(j:；:)${first// /、}}"
+      print -r -- "━ 网页有 $#first 串第一回没过，单独从头再跑一回：${(j:；:)${(@)first// /、}}"
       run_chains 再跑 $first
       still=("${failed_chains[@]}")
       for i in {1..$#first}; do
@@ -432,7 +442,7 @@ if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
       failed_chains=("${still[@]}")
     fi
   fi
-  (( $#failed_chains == 0 )) || { print -r -- "✗ 网页这几串没过：${(j:；:)${failed_chains// /、}}（往上翻那一串的记录找 ✗）"; exit 1; }
+  (( $#failed_chains == 0 )) || { print -r -- "✗ 网页这几串没过：${(j:；:)${(@)failed_chains// /、}}（往上翻那一串的记录找 ✗）"; exit 1; }
   if (( added )); then
     print -r -- "✓ 网页 $#picked 串都过了（$browsers 个浏览器同时跑，别的几路跑完后又加开 $added 个）"
   else
@@ -441,9 +451,7 @@ if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
   exit 0
 fi
 
-python3 -m http.server --bind 127.0.0.1 --directory $site $port >$work/server.log 2>&1 &
-server_pid=$!
-for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$port/web/index.html" && break; sleep 0.1; done
+serve
 
 if [[ -n ${HIMIND_SCALE-} ]]; then
   source $here/listScale.sh
@@ -463,11 +471,19 @@ while :; do
   ab eval "try { localStorage.clear(); sessionStorage.clear(); } catch {} true" >/dev/null 2>&1 || true
   web_chain_from=$EPOCHREALTIME
   # 脚本是 source 进来的，循环用的名字起得生僻，免得和脚本里的撞上
-  ( lap_from=$EPOCHREALTIME; for web_lane_script in ${=$(<$queue/领走/$web_chain_id)}; do source $here/$web_lane_script.sh; lap $web_lane_script; done ) \
-    >$queue/记录/$web_chain_id 2>&1 &
+  (
+    lap_from=$EPOCHREALTIME
+    passed_at=$lap_from
+    for web_lane_script in ${=$(<$queue/领走/$web_chain_id)}; do
+      source_section $web_lane_script
+      lap $web_lane_script
+    done
+  ) >$queue/记录/$web_chain_id 2>&1 &
   chain_pid=$!
   wait $chain_pid && web_chain_code=0 || web_chain_code=$?
   chain_pid=
   (( web_chain_code == 0 )) || failure_scene "$HIMIND_WEB_SHOTS/没通过-${queue:t}-$web_chain_id.png" >>$queue/记录/$web_chain_id 2>&1
-  printf '%d %s %.0f\n' $web_chain_code $HIMIND_WEB_WORKER $(( EPOCHREALTIME - web_chain_from )) >$queue/结果/$web_chain_id
+  # 写好了再换上去：外面一看见结果就读，直接往里写会读到刚建好、还空着的那一下（2026-12-23 一份机器因此停过）
+  printf '%d %s %.0f\n' $web_chain_code $HIMIND_WEB_WORKER $(( EPOCHREALTIME - web_chain_from )) >$queue/结果/.$web_chain_id
+  mv $queue/结果/.$web_chain_id $queue/结果/$web_chain_id
 done

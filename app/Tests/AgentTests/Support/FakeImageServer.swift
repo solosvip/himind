@@ -200,6 +200,14 @@ final class FakeImageServer: @unchecked Sendable {
     /// width×height、frames 帧，第 n 帧在 n/timescale 秒；fill 给每一帧涂色（BGRA），不给是一帧比一帧亮的灰
     static func makeClip(width: Int = 64, height: Int = 48, frames: Int = 3, timescale: Int32 = 10,
                                  fill: (@Sendable (Int, UnsafeMutablePointer<UInt8>, Int) -> Void)? = nil) async throws -> Data {
+        #if os(Linux)
+        // Linux 上编不出真视频：造一个外壳一样、每帧只记颜色的（app/Linux/AVFoundation/ClipShell.swift）
+        return ClipShell.picture(width: width, height: height, frames: frames, perSecond: Int(timescale)) { frame in
+            var pixel = [UInt8](repeating: UInt8(truncatingIfNeeded: 80 * frame + 40), count: 4)
+            fill?(frame, &pixel, 4)
+            return (pixel[2], pixel[1], pixel[0])
+        }
+        #else
         let file = TestTemp.root.appending(path: "himind-fake-clip-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: file) }
         let writer = try AVAssetWriter(outputURL: file, fileType: .mp4)
@@ -232,5 +240,6 @@ final class FakeImageServer: @unchecked Sendable {
         writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: timescale))
         await writer.finishWriting()
         return try Data(contentsOf: file)
+        #endif
     }
 }

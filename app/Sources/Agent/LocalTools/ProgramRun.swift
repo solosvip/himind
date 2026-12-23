@@ -207,7 +207,7 @@ private final class RunningChild: @unchecked Sendable {
 
     /// 不再盯着；正在停的等它停完
     func finish() async {
-        let (watcher, stopping) = lock.withLock { (watcher, stopping) }
+        let (watcher, stopping) = lock.withLock { (self.watcher, self.stopping) }
         watcher?.cancel()
         await stopping?.value
     }

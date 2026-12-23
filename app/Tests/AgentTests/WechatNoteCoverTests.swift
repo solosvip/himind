@@ -55,6 +55,8 @@ import Testing
         let agent = try await TestAgent.start(library: library)
         defer { agent.stop() }
         try await PhoneInboxTests.waitUntil { try !agent.rows("SELECT 1 FROM settings WHERE key = 'wechat_note_covers'").isEmpty }
+        // 换好以后才去补做缩略图：等它做出来（这时问「下完没有」，还没开始做也会当成没活）
+        try await PhoneInboxTests.waitUntil { try !agent.rows("SELECT 1 FROM files WHERE url = '\(pictures[0])' AND thumbnail = 1").isEmpty }
         await agent.downloaded()
         #expect(try agent.rows("SELECT name, url, state FROM files ORDER BY name").map { $0.map(\.text) }
                 == [["1.webp", pictures[0], "done"], ["2.webp", pictures[1], "done"]], "防：方块封面还记着、图对不上号")

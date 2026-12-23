@@ -18,6 +18,17 @@ window.__parts = (() => {
     const s = getComputedStyle(el, pseudo);
     return [s.backgroundColor, s.backgroundImage, s.color, s.textDecorationLine, s.boxShadow, s.opacity].join(' | ');
   };
+  // 一直量到合格、又连着三次（隔 50 毫秒）一样为止，最多 3 秒；到点还不合格就交出最后量到的
+  const lookUntil = async (find, ok) => {
+    let now = look(find()), same = 1;
+    for (const end = performance.now() + 3000; performance.now() < end && !(same >= 3 && ok(now));) {
+      await new Promise((done) => setTimeout(done, 50));
+      const next = look(find());
+      same = next === now ? same + 1 : 1;
+      now = next;
+    }
+    return now;
+  };
   // 滚到窗口中间，等两帧（页面报完「滚了」），返回正中的坐标「x y」（给真鼠标用）。
   // 不等的话，机器忙时「滚了」可能晚于鼠标到：页面上的悬停说明照规矩一滚就收，鼠标又不再动，说明就一直不出
   const scrolled = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
@@ -157,7 +168,7 @@ window.__parts = (() => {
   const dialog = () => $('.confirm-backdrop:not([data-leaving]) [role="alertdialog"]');
   const dialogButton = (label) => [...dialog().querySelectorAll('button')].find((b) => b.textContent === label);
   return {
-    $, $$, part, token, shadow, px, look, scrolled, center, at, last, box, inside, rows, row, rowBg, lineHeight, radio, switchNamed, searchField,
+    $, $$, part, token, shadow, px, look, lookUntil, scrolled, center, at, last, box, inside, rows, row, rowBg, lineHeight, radio, switchNamed, searchField,
     tagButton, clicks, tooSmall, menus, menuItem, lit, contextAt, selectedRow, tip, tipOn, watchTip, tipWait, tipReport, toasts, toastAction, dialog,
     dialogButton, holdToasts, skipToasts, letToastsGo, raceToasts, raceGap,
   };

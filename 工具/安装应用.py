@@ -48,6 +48,14 @@ def 要先问放哪(检查端口: int | None, 有旧版: bool, 记录: Path | No
     return 检查端口 is None and not 有旧版 and 记录 is not None and not 记录.exists()
 
 
+def 拷应用(来源, 去处):
+    """照苹果自带的 ditto 拷：权限、链接、扩展属性原样。没有它的机器（GitHub 的 Linux，只跑小测试）照着链接拷一份。"""
+    if Path('/usr/bin/ditto').exists():
+        subprocess.run(['/usr/bin/ditto', str(来源), str(去处)], check=True)
+    else:
+        shutil.copytree(来源, 去处, symlinks=True)
+
+
 def 安装(来源: Path, 目标: Path, 资料库: Path, 检查端口: int | None = None, 记录: Path | None = None) -> bool:
     来源, 目标, 资料库 = 来源.resolve(), 目标.resolve(), 资料库.resolve()
     编号 = 检查编号 if 检查端口 is not None else 正式编号
@@ -72,7 +80,7 @@ def 安装(来源: Path, 目标: Path, 资料库: Path, 检查端口: int | None
         try:
             新 = 临时 / 目标.name
             旧 = 临时 / 'old.app'
-            subprocess.run(['/usr/bin/ditto', str(来源), str(新)], check=True)
+            拷应用(来源, 新)
             验证(新, 编号)
             有旧版 = 目标.exists()
             新已放入 = False

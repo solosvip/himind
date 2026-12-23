@@ -1,7 +1,7 @@
 import Foundation
 @testable import Agent
 
-/// 十万条编造的 X 收藏（HIMIND_SCALE_COUNT 可改条数：工具/跑检查.sh 百万条 用一百万）；不建收藏文件夹，列表必须只从核心库取资料。
+/// 十万条编造的 X 收藏（HIMIND_SCALE_COUNT 可改条数：按需跑的「百万条」用一百万）；不建收藏文件夹，列表必须只从核心库取资料。
 /// 五年里每天条数不均匀，同一刻也会有多条；Swift 里的清单是 HTTP 回话的独立核对依据。
 struct ListScaleFixture {
     struct Row {

@@ -63,7 +63,7 @@ struct TestAgent {
         let clock = clock ?? TestClock()
         // 本地处理队列看的这台电脑：默认插着电、一直有人在用；自己不每分钟看（检查里叫 tick），时间跟着假时钟（默认白天 9 点）
         let machine = machine ?? TestMachine(clock: clock)
-        // 内存统筹：默认当成内存很多（1000 GB），不看跑检查的这台机器还剩多少（不然 CI 虚拟机内存少时两个本地模型的检查会排队）；内存统筹的检查写小的
+        // 内存统筹：默认当成内存很多（1000 GB），不看跑检查的这台机器还剩多少（不然机器内存少时两个本地模型的检查会排队）；内存统筹的检查写小的
         let agent = try AgentService.start(library: library, port: 0, now: { clock.date }, timeZone: TimeZone(identifier: "Asia/Shanghai")!,
                                            network: Downloads.offlineNetwork, eventsHold: eventsHold,
                                            linkEndpoints: linkEndpoints, wechatEndpoints: wechatEndpoints, shortLinks: shortLinks,
@@ -112,7 +112,7 @@ struct TestAgent {
     /// 默认 120 秒：只是「后台有没有回话」的耐心，没有检查拿它判对错，真卡死的照样抓得到，只是晚一点报。原来 10 秒、后来 30 秒，
     /// CI 里几路同时跑、这台 Mac 也忙的时候，假后台抢不到线程就过线（2026-12-02 #284、2026-12-23 #669）。
     /// 两头都要放宽：后台自己平时满 30 秒就断开连接（HTTPServer.idleSeconds），检查里一起放长（start 里的 answerLimit）。
-    /// 别放到 180 秒：一行输出都没有满 180 秒，整段就被停掉了（工具/跑检查.sh 的盯着跑），看不出是哪一条
+    /// 别放到 180 秒：一行输出都没有满 180 秒，整段就被停掉了（工具/跑检查.py 的盯着跑），看不出是哪一条
     func post(_ path: String, _ body: JSONValue, origin: String? = pluginOrigin, wait: Double = RawHTTP.patience) async throws -> Reply {
         try await send("POST", path, body: try body.encoded(), origin: origin, wait: wait)
     }
@@ -225,10 +225,10 @@ enum RawHTTP {
     static let patience: Double = 120
 
     /// 没限同时跑几条时，超时多半是这个原因：直接敲 swift test，几百条一起跑，各自的假后台抢不到线程，成片超时，看着像代码坏了
-    /// （2026-12-03 撞到过，docs/事故档案.md「Swift 全套直接跑成片超时」）。检查入口（工具/跑检查.sh 应用）限同时 6 条
+    /// （2026-12-03 撞到过，docs/事故档案.md「Swift 全套直接跑成片超时」）。工具/跑Swift测试.py 限着同时跑几条
     static var unlimitedHint: String {
         ProcessInfo.processInfo.environment["SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH"] == nil
-            ? "（没限同时跑几条：整套一起跑要用 工具/跑检查.sh 应用，直接敲 swift test 几百条同时跑，假后台抢不到线程就会成片超时）" : ""
+            ? "（没限同时跑几条：整套一起跑要用 工具/跑Swift测试.py，直接敲 swift test 几百条同时跑，假后台抢不到线程就会成片超时）" : ""
     }
 
     static func exchange(port: UInt16, _ request: Data, wait: Double = patience) async throws -> Data {

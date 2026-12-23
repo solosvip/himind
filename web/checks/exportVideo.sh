@@ -1,7 +1,7 @@
-# 网页检查：导出一个视频的一档（下载与导出第 04 张；browserCheck.sh 拼进来跑，接在 exportImage.sh 后面，用 detailMenu.sh 的 $D、
-# videoDownload.sh 的 $V、imageViewer.sh 的 $P）。视频上右键、播放器「⋯」里「下载视频」下面是「导出视频 ▸」，下一级是各档、各写多大、不打勾；
+# 网页检查：导出一个视频的一档（下载与导出第 04 张；browserCheck.sh 拼进来跑，自己开页：lib/viewerPage.zsh，用它的 $D、$V、$P）。视频上右键、播放器「⋯」里「下载视频」下面是「导出视频 ▸」，下一级是各档、各写多大、不打勾；
 # 挑一档就照导出放哪叫后台导（名字照这条推文起「@账号 发布日期」），侧栏底下的任务条写「正在导出视频」、能取消；
 # 导完右下角照导出一张图那样说导到哪、叫什么，「在访达中显示」选中它；没导成说原因。假外框照后台的样子导（fakeExport.ts）。每个 ✓ 后面写着它防什么问题。
+open_viewer
 ab eval "window.__ev = (() => {
   const S = window.__shell, X = () => window.__fakeShell.settings.exports;
   const task = () => S.\$('.sb-task-row[data-task=export]')?.textContent ?? '';

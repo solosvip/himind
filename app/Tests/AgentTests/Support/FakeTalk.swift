@@ -13,6 +13,10 @@ enum FakeTalk {
 
     private static let rate = 44_100
 
+    #if os(Linux)
+    /// Linux 上编不出真声音：造一个外壳一样、只记哪几段不出声的（app/Linux/AVFoundation/ClipShell.swift）
+    private static func make(seconds: Int, quiet: [Range<Double>] = []) async throws -> Data { ClipShell.sound(seconds: Double(seconds), quiet: quiet) }
+    #else
     private static func make(seconds: Int, quiet: [Range<Double>] = []) async throws -> Data {
         let file = TestTemp.root.appending(path: "himind-fake-talk-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: file) }
@@ -60,6 +64,7 @@ enum FakeTalk {
                                                              packetDescriptions: nil, sampleBufferOut: &sample)
         return sample
     }
+    #endif
 
     struct Failure: Error {}
 }

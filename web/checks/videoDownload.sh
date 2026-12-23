@@ -1,46 +1,10 @@
-# 网页检查：详情里的视频（媒体下载第 03 张；browserCheck.sh 拼进来跑，接在 lostMedia.sh 后面，用 imageViewer.sh 的 $P、lostMedia.sh 的 $L 和 $S）。
+# 网页检查：详情里的视频（媒体下载第 03 张；browserCheck.sh 拼进来跑，自己开页：lib/viewerPage.zsh，用它的 $P、$V 和 $S）。
 # 视频在窗口里直接放，用 himind 自己的播放器（待定第 26 张）：没下的放原网站那一档（在线放），原网站拿不来、后台记着拿不到了的画「原视频已不可访问」；
 # 没放时封面、正中的播放按钮，鼠标移上去右下角出「⋯」；放起来换成控制栏，「⋯」里是播放速度、清晰度（一行里直接挑）、下载视频、导出视频、在 X 上查看；喇叭上面竖着的音量条。
 # 下载挑一档另下：先写「正在下载」，下好换成本机那份（正放着的等停下来再换）、那档打勾；没下成写原因。换清晰度接着放；同一时间只放一个；列表里原地放。
 # 「原网站」能放的那段是 checks/pages/clip.webm，拿不来的是本机网页服务上没有的 missing.mp4。每个 ✓ 后面写着它防什么问题。
-ab eval "$(cat <<'JS'
-window.__vd = (() => {
-  const S = window.__shell;
-  const qualities = [
-    { lines: 360, width: 640, height: 360, bytes: 1040000 },
-    { lines: 720, width: 1280, height: 720, bytes: 17000000 },
-    { lines: 1080, width: 1920, height: 1080 },
-  ];
-  const cells = () => [...(S.$('.detail-pane .detail-body:not(.detail-ghost) .tweet-detail[data-phase=ready]')?.querySelectorAll('.tw-media-stack > .tw-media-cell') ?? [])];
-  const player = (n) => cells()[n]?.querySelector('video.player-video') ?? null;
-  const button = (n) => cells()[n]?.querySelector('.player-cover-more, .player-more') ?? null;
-  const startButton = (n) => cells()[n]?.querySelector('.player-start') ?? null;
-  const note = (n) => cells()[n]?.querySelector('.player-duration[role=status], .player-note')?.textContent ?? '';
-  const xy = (el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.left + r.width / 2)} ${Math.round(r.top + r.height / 2)}`; };
-  const levels = () => [...document.querySelectorAll('.menu:not([data-leaving])')];
-  const items = (level) => [...(levels()[level]?.querySelectorAll('.menu-item') ?? [])];
-  const menu = (level = 0) => items(level).map((one) => [one.querySelector('.menu-name')?.textContent, one.querySelector('.menu-value')?.textContent ?? '', one.getAttribute('aria-checked')]);
-  const pick = (label, level = 0) => items(level).find((one) => one.querySelector('.menu-name')?.textContent === label)?.click();
-  // 一行里直接挑的：[名字, [每样, 选着没有]…]
-  const rows = () => [...(levels()[0]?.querySelectorAll('.menu-choices') ?? [])];
-  const choices = () => rows().map((row) => [row.querySelector('.menu-name').textContent, ...[...row.querySelectorAll('.menu-choice')].map((one) => one.textContent + (one.ariaChecked === 'true' ? ' ✓' : ''))]);
-  const choose = (label) => rows().flatMap((row) => [...row.querySelectorAll('.menu-choice')]).find((one) => one.textContent === label)?.click();
-  // 两样东西在不在同一行（中线差不过 1 像素）
-  const level = (a, b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return Math.abs(p.top + p.height / 2 - q.top - q.height / 2) <= 1; };
-  const toasts = () => S.$$('.toast:not([data-leaving]) .toast-message').map((one) => one.textContent);
-  // 播放标记看得见（替换图上它在、但藏着）
-  const play = (cell) => { const mark = cell?.querySelector('.tw-play'); return !!mark && getComputedStyle(mark).display !== 'none'; };
-  return { qualities, cells, player, button, startButton, note, xy, levels, items, menu, rows, choices, choose, level, pick, toasts, play };
-})();
-// 要一小段能放的视频，当「原网站给的那档」（shellHelpers.js 的 sampleClip）
-window.__shell.sampleClip().then((src) => {
-  window.__vd.webm = src;
-  window.__vd.qualities.forEach((one) => { one.src = one.lines === 360 ? src + '#360' : src + '#' + one.lines; });
-});
-true
-JS
-)" >/dev/null
-V=window.__vd
+open_viewer
+L="({ missing: 'http://127.0.0.1:$port/remote/missing.jpg' })"
 expect "拿到了一小段能放的视频（检查自己的准备）" "typeof $V.webm === 'string'"
 
 # —— 列表：视频封面画播放标记；原网站拿不来的写「原视频已不可访问」，不写「原图」
@@ -137,20 +101,11 @@ expect "没下成：写哪档没下成、为什么（防：一直写「正在下
 ab eval "window.__fakeShell.video.failure = null; true" >/dev/null
 
 # —— 换清晰度、同一时间只放一个、列表里原地放
-ab eval "(() => { const f = window.__fakeShell;
-  $V.two = f.add({ authorHandle: 'two_videos', lead: '两个都能放', wire: { media: [
-    { kind: 'video', width: 1280, height: 720, thumb: $P.pic(1280, 720, '#5b7fa6') }, { kind: 'video', width: 1280, height: 720, thumb: $P.pic(1280, 720, '#a65b7f') } ] } });
-  const it = f.items.find((one) => one.id === $V.two);
-  const video = (file, color) => ({ kind: 'video', width: 1280, height: 720, src: $P.pic(1280, 720, color), state: 'done', link: 'https://x.com/two_videos/status/1/video/1',
-    video: { file, state: 'remote', lines: 720, src: $V.webm, qualities: $V.qualities } });
-  f.setDetail(it.id, { id: it.id, source: 'x', url: it.url, saved_at: it.saved_at, file: '/Users/me/himind资料库/收藏/X/@two_videos/内容.md',
-    root: { id: '2', url: it.url, author_handle: it.author_handle, author_name: it.author_name, text: '两个都能放', published_at: it.published_at, quote: [],
-      media: [video('2.mp4', '#5b7fa6'), video('4.mp4', '#a65b7f')] }, thread: [], comments: [] });
-  return true; })()" >/dev/null
+ab eval "$V.addTwo()" >/dev/null
 ab eval "$P.openRow($V.two); true" >/dev/null
 expect "两个视频都画出来了（检查自己的准备）" "!!$V.startButton(0) && !!$V.startButton(1) && $V.player(1).readyState >= 1"
-play_one() { local at=$(ab eval "$V.player($1).muted = true; $V.player($1).loop = true; $V.xy($V.startButton($1))" | tail -1 | tr -d '"'); ab mouse move ${=at} >/dev/null; ab mouse down >/dev/null; ab mouse up >/dev/null }
 play_one 0
+expect "控制栏画出来了（检查自己的准备：点了播放才有）" "!!$V.cells()[0].querySelector('.player-bar')"
 # 鼠标停到控制栏上，它就不收（防：机器慢，两秒没动静它正往下收，菜单照半路的位置摆）
 at=$(ab eval "$V.xy($V.cells()[0].querySelector('.player-bar'))" | tail -1 | tr -d '"'); ab mouse move ${=at} >/dev/null
 expect "第一个放起来了，控制栏也出来了（检查自己的准备：play() 一叫就算在放，控制栏要等下一拍，CI 里慢）" "!$V.player(0).paused && !!$V.cells()[0].querySelector('.player-more') && \

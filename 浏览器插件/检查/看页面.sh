@@ -40,10 +40,13 @@ scene() {
       cardClicks: window.cardClickCount, toast: document.getElementById('himind-toast')?.textContent, buttons });
   })()"
 }
+# 没过一条就停。HIMIND_PLUGIN_KEEP_GOING=6：印了 ✗ 接着往下走，第 6 条才停，换机器、换浏览器时一趟看全哪些没过（最后照样算没过，见 跑检查.sh 末尾）
+missed=0
+miss() { print -r -- "✗ $1"; (( ++missed < ${HIMIND_PLUGIN_KEEP_GOING:-1} )); }
 check() {
   local name=$1 expression=$2 output
-  output=$(look "$expression") || { print -r -- "✗ $name：$output"; return 1; }
-  [[ "$output" == "true" ]] || { print -r -- "✗ $name：实际 $output"; return 1; }
+  output=$(look "$expression") || { miss "$name：$output" && return 0; return 1; }
+  [[ "$output" == "true" ]] || { miss "$name：实际 $output" && return 0; return 1; }
   print -r -- "✓ $name"
 }
 button() { print -r -- "document.querySelector(\"[data-case='$1'] .himind-save-button\")"; }

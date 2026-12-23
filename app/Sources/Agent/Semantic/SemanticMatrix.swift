@@ -108,6 +108,7 @@ struct SemanticMatrix: Sendable {
             let out = UnsafeMutableSendable(out)
             vectors.withUnsafeBufferPointer { stored in
                 query.withUnsafeBufferPointer { asked in
+                    nonisolated(unsafe) let stored = stored, asked = asked  // 只读，几条线一起读没事
                     DispatchQueue.concurrentPerform(iterations: parts) { part in
                         let range = (part * size)..<min(count, (part + 1) * size)
                         for index in range {

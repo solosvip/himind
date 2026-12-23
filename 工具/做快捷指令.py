@@ -12,7 +12,7 @@ iPhone 上在 X 里点分享，再点「存到 himind」：快捷指令只把分
 签好的在 Mac 上双击加进快捷指令 App，先真跑一遍再往下走（步骤对不代表跑得通，2026-12-14 存出来全是空文件）：
   printf 'https://example.com/' > 链接.txt; shortcuts run "存到 himind" --input-path 链接.txt
 看提醒事项的「himind」列表里多出来的那条是不是那个网址，看完删掉。再在它的「共享 › 拷贝 iCloud 链接」拿到链接，填进 PhoneAPI.shortcutLink，设置里就出二维码。
-小测试是 工具/做快捷指令的测试.py。要兼容 Python 3.9（CI 虚拟机里是 3.9）。
+小测试是 工具/做快捷指令的测试.py。要兼容 Python 3.9（Mac 自带的那个）。
 """
 
 import plistlib

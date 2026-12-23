@@ -166,14 +166,25 @@ import Testing
         #expect(try await second.post("/v1/collect", T.collect(root: "100", [T.tweet("100")])).body["status"].string == "already_collected")
     }
 
-    @Test("资料库最外层照规格，能重建的不进时间机器") func libraryLayout() async throws {
+    static let areas = ["收藏", "数据库", "模型", "运行环境", "缓存", "排版样式"]
+
+    @Test("资料库最外层照规格") func libraryLayout() async throws {
         let agent = try await TestAgent.start()
         defer { agent.stop() }
-        for area in ["收藏", "数据库", "模型", "运行环境", "缓存", "排版样式"] {
-            let url = agent.library.appending(path: area)
-            #expect(FileManager.default.fileExists(atPath: url.path))
-            let excluded = try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+        for area in Self.areas {
+            #expect(FileManager.default.fileExists(atPath: agent.library.appending(path: area).path), "\(area)")
+        }
+    }
+
+    #if os(macOS)
+    // 只在 Mac 上：时间机器的记号
+    @Test("能重建的不进时间机器") func notInTimeMachine() async throws {
+        let agent = try await TestAgent.start()
+        defer { agent.stop() }
+        for area in Self.areas {
+            let excluded = try agent.library.appending(path: area).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
             #expect(excluded == ["模型", "运行环境", "缓存"].contains(area), "\(area)")
         }
     }
+    #endif
 }

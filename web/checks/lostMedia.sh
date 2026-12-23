@@ -1,7 +1,8 @@
-# 网页检查：不下载的图和拿不到的图（媒体下载第 01 张；browserCheck.sh 拼进来跑，接在 imageViewer.sh 后面，用它的 $P 和 $S）。
+# 网页检查：不下载的图和拿不到的图（媒体下载第 01 张；browserCheck.sh 拼进来跑，自己开页：lib/viewerPage.zsh，用它的 $P 和 $S）。
 # 不下载的只记原地址：列表、详情、看大图都从原网站拿来显示；原网站拿不到了（后台记着的，或者从原网站拿不来的）画白底灰字的替换图，
 # 按原图的比例占位置，图片写「原图已不可访问」、视频写「原视频已不可访问」，不写「没下成」。
 # 「原网站」是这次检查的本机网页服务：remote/photo.svg 拿得到，remote/missing.jpg 拿不到（404）。每个 ✓ 后面写着它防什么问题。
+open_viewer
 mkdir -p $site/remote
 print -r -- '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="100%" height="100%" fill="#7f9bb8"/></svg>' >$site/remote/photo.svg
 ab eval "window.__lost = { photo: 'http://127.0.0.1:$port/remote/photo.svg', missing: 'http://127.0.0.1:$port/remote/missing.jpg' }; true" >/dev/null

@@ -1,0 +1,8 @@
+module CoreImage [system] {
+  header "empty.h"
+  export *
+  explicit module CIFilterBuiltins {
+    header "builtins.h"
+    export *
+  }
+}

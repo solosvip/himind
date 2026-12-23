@@ -3,12 +3,12 @@ import Foundation
 import Testing
 @testable import Agent
 
-// 备份、还原碰到大资料库时内存不跟着涨（第 1 段第 44 张工单；工具/跑检查.sh 后台规模 跑）。量的是整个测试进程占的内存，
+// 备份、还原碰到大资料库时内存不跟着涨（第 1 段第 44 张工单；工具/跑Swift测试.py 跑 规模）。量的是整个测试进程占的内存，
 // 所以要单独一个进程跑（--filter BackupScaleTests）：和列表、搜索的规模检查一起跑，它们造几十万条的内存会算进来（实测涨到近 700 MB）。
 // ① 还原完逐个核对：一个假 restic 印一百万行文件清单，边读边比（RestoreCheck），内存涨不过 48 MB；
 //    对照：同一份清单照旧写法整份留着，涨得超过这条线（证明量得出来，不是怎么写都过）。
 // ② 恢复演练抽收藏：一百万条的核心库里抽 40 条，0.05 秒内（按编号直接找几行，不扫整个库）。
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["HIMIND_LIST_SCALE"] == "1", "用 工具/跑检查.sh 后台规模 跑"))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["HIMIND_LIST_SCALE"] == "1", "量规模那台才跑：工具/跑Swift测试.py 跑 规模"))
 struct BackupScaleTests {
     static let lines = 1_000_000
     static let limit: Int64 = 48 << 20

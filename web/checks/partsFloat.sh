@@ -1,24 +1,14 @@
-# 网页检查的设计规范页，接着 partsPage.sh 在同一页上跑（browserCheck.sh 拼进来，第 1 段第 07 张工单）：
+# 网页检查的设计规范页（browserCheck.sh 拼进来跑，自己开页，第 1 段第 07 张工单）：
 # 菜单、右键菜单、下拉选择、悬停说明，用真鼠标、真键盘走一遍。每个 ✓ 后面写着它防什么问题。
 # 菜单开着时页面一滚它就关：菜单开着时挪鼠标用 mouse_at（不滚页面），mouse_to 只在菜单关着时用。
 
-mouse_at() {
-  local xy
-  xy=$(ab eval "$P.at($1)")
-  xy=${xy//\"/}
-  ab mouse move ${=xy} >/dev/null
-  sleep 0.2
-}
-click() { ab mouse down >/dev/null; ab mouse up >/dev/null; }
-right_click() { ab mouse down right >/dev/null; ab mouse up right >/dev/null; }
-# 关掉的菜单淡出画完、从页面上拿掉
-menus_gone() { ab wait --fn "document.querySelectorAll('.menu').length === 0" >/dev/null 2>&1 || true; }
-# 取某一点的坐标，先不挪鼠标（两步要连着挪、中间不能停的时候用）
-point() { local xy; xy=$(ab eval "$P.at($1)"); print -r -- ${xy//\"/}; }
+open_design_page  # 开页、鼠标的几个动作在 lib/designPage.zsh
 more="$P.part('menu-button')"
 menu0="$P.menus()[0]"
 menu1="$P.menus()[1]"
 
+
+if section 1 菜单用键盘; then
 check "设计规范页有「菜单和悬停说明」这一节" "!!document.getElementById('ds-float')"
 
 # —— 「更多」菜单：点开在按钮下方，键盘走得动
@@ -61,12 +51,17 @@ expect "按 ↩：执行「标星」，菜单关掉，焦点还给「更多」" 
 menus_gone
 check "关掉的菜单淡出后从页面上拿掉" "document.querySelectorAll('.menu').length === 0"
 
+no_page_errors "零件：菜单用键盘"
+fi
+
+if section 2 菜单用鼠标; then
 # —— 鼠标：停一会儿开下一级，斜着往下一级走不关
 mouse_to "$more"; click; sleep 0.3
+ab eval "window.__said = $P.part('menu-result').textContent" >/dev/null
 mouse_at "$P.menuItem('放进分类')"
 check "鼠标停在灰掉的项上：不高亮" "$P.lit() === null"
 click
-check "点灰掉的「放进分类」：没反应，菜单还开着" "$P.menus().length === 1 && $P.part('menu-result').textContent === '选了：标星'"
+check "点灰掉的「放进分类」：没反应，菜单还开着" "$P.menus().length === 1 && $P.part('menu-result').textContent === window.__said"
 mouse_at "$P.menuItem('排序方式')"; sleep 0.4
 check "鼠标停在「排序方式」上：一会儿开出下一级（不用点）" "$P.menus().length === 2 && $P.lit() === '排序方式' && $P.menuItem('排序方式').hasAttribute('data-open')"
 # 往下一级斜着走：先落到下面一项的右头，马上进下一级（两步中间不停：停够宽限就算换了，宽限是 Menu.tsx 的 GRACE_MS）。
@@ -113,6 +108,10 @@ check "鼠标开出的下一级还开着时按 Esc：先收下一级，菜单还
 ab press Escape >/dev/null
 expect "再按 Esc：菜单关掉，焦点还给「更多」" "$P.menus().length === 0 && document.activeElement === $more"
 
+no_page_errors "零件：菜单用鼠标"
+fi
+
+if section 3 菜单怎么关、靠边、右键、下拉选择; then
 # —— 怎么关：点外面、再点一下按钮；同一时间只开一个
 menus_gone
 mouse_to "$more"; click; sleep 0.3
@@ -134,7 +133,8 @@ mouse_at "$P.menuItem('排序方式')"; sleep 0.4
 check "靠右边时下一级翻到左边，也不出窗口" "$P.menus().length === 2 && $P.box($menu1).right <= $P.box($menu0).left + $P.px('--sp-4') + 0.5 && $P.inside($menu1, $P.px('--sp-8'))"
 
 # —— 右键列表的行：没选中的那条画一圈框，选中不变
-ab press Escape >/dev/null; menus_gone
+# 下一级还开着：第一下 Esc 收下一级，第二下才关菜单（少按一下的话，下面这句要白等满 25 秒）
+ab press Escape >/dev/null; ab press Escape >/dev/null; menus_gone
 mouse_to "$P.row(3)"
 ab eval "window.__selectedBefore = JSON.stringify($P.rows().map((r) => r.getAttribute('data-selected')))" >/dev/null
 right_click; sleep 0.2
@@ -161,6 +161,10 @@ mouse_to "$off"; click; sleep 0.3
 check "用不上的下拉选择：点不开，字是灰的" "$P.menus().length === 0 && $off.disabled && getComputedStyle($off).color === $P.token('--c-text-3')"
 mouse_away
 
+no_page_errors "零件：菜单怎么关、靠边、右键、下拉选择"
+fi
+
+if section 4 悬停说明; then
 # —— 悬停说明（原型的「提示框看得见」改写过来）
 tipA="$P.part('tip-a')"
 tipB="$P.part('tip-b')"
@@ -194,6 +198,10 @@ check "菜单开着时：停在按钮上也不出说明" "$P.menus().length === 
 ab press Escape >/dev/null; menus_gone
 mouse_away
 
+no_page_errors "零件：悬停说明"
+fi
+
+if section 5 小面板和搜索面板; then
 # —— 小面板（第 13 张工单）：贴着按钮展开，一打开焦点就在输入框里；点外面、Esc 关掉，焦点回到按钮；再点一下按钮收起
 panelBtn="$P.part('panel-button')"
 ab eval "$panelBtn.scrollIntoView({ block: 'center', behavior: 'instant' }); $panelBtn.click()" >/dev/null
@@ -225,3 +233,5 @@ check "组名是一行灰色小字；⌘K 那种一行：名字下面一行灰�
 ab eval "(() => { const wrap = document.querySelector('.palette-wrap'); window.__leaving = false; const watch = new MutationObserver(() => { if (wrap.dataset.leaving === undefined) return; window.__leaving = getComputedStyle(wrap).pointerEvents === 'none'; watch.disconnect(); }); watch.observe(wrap, { attributes: true, attributeFilter: ['data-leaving'] }); wrap.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()" >/dev/null
 expect "点面板外面：开始淡出，不再接点击（防：关了还挡着背后的页面）" "window.__leaving === true"
 expect "淡出画完拿掉" "!document.querySelector('.palette-wrap')"
+no_page_errors "零件：小面板和搜索面板"
+fi

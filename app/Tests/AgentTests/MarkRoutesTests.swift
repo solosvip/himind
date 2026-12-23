@@ -101,8 +101,11 @@ import Testing
             let plan = try database.rows("EXPLAIN QUERY PLAN SELECT id FROM items WHERE \(scope.sql) ORDER BY saved_at DESC, id DESC LIMIT 50", scope.values)
             #expect(plan.contains { ($0.last?.text ?? "").contains(index) }, "\(filter)：\(plan)")
         }
+        #if os(macOS)
+        // 只在 Mac 上：几个索引都能用时挑哪个，各版 SQLite 不一样；用户用的是 Mac 系统带的那份
         let tally = try database.rows("EXPLAIN QUERY PLAN SELECT source, COUNT(*) FROM items WHERE read_state = 'unread' AND trashed_at IS NULL GROUP BY source")
         #expect(tally.contains { ($0.last?.text ?? "").contains("items_unread") }, "\(tally)")
+        #endif
     }
 
     @Test("插件重新抓取不改读过和星标；关掉后台再开还在") func survives() async throws {

@@ -9,10 +9,15 @@ web_pid=$!
 wait_url "$web_base/post" "仿网页" "$work/web.log"
 # 点小圆钮的正中（它在隔开的那一层里，按选择器点不到）
 web_click() {
-  local at
-  at=$(ab eval "((r) => Math.round(r.left + r.width / 2) + ' ' + Math.round(r.top + r.height / 2))($web_button.getBoundingClientRect())")
-  at=${at//\"/}
-  ab mouse move ${=at} >/dev/null
+  local at n
+  # 鼠标真停在它上面了再按：刚打开的网页，底下是别家的框时，头一下会落进框里，按了没反应（2026-12-23）。来回挪 1 像素，挪动了才重新算停在谁上面
+  for n in {1..50}; do
+    at=$(ab eval "((r) => Math.round(r.left + r.width / 2 + $(( n % 2 ))) + ' ' + Math.round(r.top + r.height / 2))($web_button.getBoundingClientRect())")
+    at=${at//\"/}
+    ab mouse move ${=at} >/dev/null
+    [[ $(ab eval "$web_button.matches(':hover')") != true ]] || break
+    sleep 0.1
+  done
   ab mouse down >/dev/null
   ab mouse up >/dev/null
 }
@@ -121,6 +126,9 @@ ab wait --fn "!!$web_button" >/dev/null
 web_asked=$(curl -fsS "$web_base/asked")
 web_click
 web_state saved
+if [[ -n $real && -z $apple ]]; then
+  print -r -- "· 这台机器没有苹果的网页引擎：真后台断网试放、照原版拍封面这两步不查，Mac 上查（全链路「会动的网页」、HiddenPageTests、WebCoverShotTests）"
+else
 python3 - "$([[ -n $real ]] && print -r -- "$library" || print -r -- "$data_dir/live.json")" "$web_port" <<'PY'
 import json, sys, time
 from pathlib import Path
@@ -140,8 +148,10 @@ assert head["at"].removeprefix("http://") == home + "/inside" and files[0] == ho
 assert home + "/move.js" in files and home + "/steps.json" in files, files
 assert not [one for one in files if "/api/" in one or "127.0.0.1" in one], files
 PY
+fi
 [[ $(curl -fsS "$web_base/asked") == "$web_asked" ]] || { print -r -- "✗ 网页向网站要数据的那个接口，保存时又替用户请求了一回"; exit 1; }
-print -r -- "✓ 会动的网页：框里那一页的源代码、脚本、数据文件交到了，向网站要数据的接口没有重新请求$([[ -n $real ]] && print -r -- "；${backend_name}断网试放，会动，留下了")"
+[[ -n $real && -z $apple ]] || \
+  print -r -- "✓ 会动的网页：框里那一页的源代码、脚本、数据文件交到了，向网站要数据的接口没有重新请求$([[ -n $real ]] && print -r -- "；${backend_name}断网试放，会动，留下了")"
 
 for framed in framed ad; do
   ab open "$web_base/$framed" >/dev/null
@@ -159,7 +169,7 @@ assert "frame" not in raw and raw["cover"] == "", raw
 assert "未经核实" in ad["content"] and "框里第一段" not in ad["content"], ad
 PY
 print -r -- "✓ 内容在另一个来源的框里：正文读框里的；分享用的标题、简介、封面全站一个样的不用，标题照标签页上的；自称广告的框不读"
-if [[ -n $real ]]; then
+if [[ -n $real && -n $apple ]]; then
   # 网页没给封面：真后台照存下的原版，在看不见的窗口里拍一张。后台挂主线程的办法改回 dispatchMain()，这里一开窗口它就崩
   # 拍一张一两秒；检查用的后台没优化过，电脑忙时转成 WebP 要几十秒，没画出来的隔 1 分钟再拍：最多等两分钟
   for i in {1..600}; do

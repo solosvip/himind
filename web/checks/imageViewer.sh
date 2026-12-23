@@ -1,40 +1,9 @@
-# 网页检查：看大图（browserCheck.sh 拼进来跑，接在 export.sh 后面、用 browserCheck.sh 里的 open_shell 和 $S；第 1 段第 20 张工单）。
+# 网页检查：看大图（browserCheck.sh 拼进来跑，自己开页：lib/viewerPage.zsh，用它的 $P 和 $S；第 1 段第 20 张工单）。
 # 照新原型 推特.js 的 viewer 和 新原型/检查/看大图.js 改写：点详情里的图放大来看，比例不变，红绿灯那一角不被盖住；
 # 几张图左右翻（按钮、← →、两指轻扫一次一张），到头停住不绕回；Esc、空格、点深色关掉；导出图片选 WebP、PNG，
 # 提示条带「在访达中显示」；开着时别的键不往下交；图打不开时说一句、能重试。存了什么看假外框的 saves（fakeSaves.ts）。
 # 每个 ✓ 后面写着它防什么问题。
-ab set viewport 1440 900 >/dev/null
-open_shell ""
-ab eval "$(cat <<'JS'
-window.__qv = (() => {
-  const S = window.__shell, F = () => window.__fakeShell;
-  // 一张纯色的图，宽高照给的（假外框的图是 data: 地址，看大图里照样画）
-  const pic = (w, h, color) => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><rect width="100%" height="100%" fill="' + color + '"/></svg>');
-  const image = (w, h, color) => ({ kind: 'image', width: w, height: h, thumb: pic(w, h, color) });
-  const rowOf = (id) => S.$('.item-row[data-item-id="' + id + '"]');
-  const openRow = (id) => rowOf(id)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-  const detail = () => S.$('.detail-pane .detail-body:not(.detail-ghost) .tweet-detail[data-phase=ready]');
-  const zooms = () => [...(detail()?.querySelectorAll('.tw-media-zoom') ?? [])];
-  const qv = () => S.$('.qv:not([data-leaving])');
-  const img = () => S.$('.qv:not([data-leaving]) .qv-img');
-  const count = () => S.$('.qv .qv-count')?.textContent ?? '';
-  const nav = (side) => S.$('.qv .qv-nav[data-side="' + side + '"]');
-  const key = (k, mods = {}) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true, cancelable: true, ...mods }));
-  // 两指横划：一串横着的滚轮（dx 正是往左划，看下一张）
-  const swipe = (dx, n = 8) => { for (let k = 0; k < n; k += 1) setTimeout(() => qv()?.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: 0, bubbles: true, cancelable: true })), k * 16); return true; };
-  const toasts = () => S.$$('.toast:not([data-leaving]) .toast-message').map((one) => one.textContent);
-  const last = () => toasts().at(-1) ?? '';
-  // 找最新那条上的按钮：提示条最多叠三条，前面留下的那条（同样带「在访达中显示」「撤销」）可能还没走，机器慢时更常见
-  const toastAction = (label) => S.$$('.toast:not([data-leaving]) button').findLast((one) => one.textContent === label);
-  const menu = () => S.$$('.menu:not([data-leaving]) .menu-item').map((one) => [one.querySelector('.menu-name')?.textContent, one.querySelector('.menu-key')?.textContent ?? '']);
-  const heading = () => S.$('.menu:not([data-leaving]) .menu-head')?.textContent ?? '';
-  const pick = (label) => S.$$('.menu:not([data-leaving]) .menu-item').find((one) => one.querySelector('.menu-name')?.textContent === label)?.click();
-  const ratio = (el) => { const r = el.getBoundingClientRect(); return r.width / r.height; };
-  return { pic, image, rowOf, openRow, detail, zooms, qv, img, count, nav, key, swipe, toasts, last, toastAction, menu, heading, pick, ratio };
-})();
-JS
-)" >/dev/null
-P=window.__qv
+open_viewer
 ab eval "window.__qvMany = window.__fakeShell.add({ authorHandle: 'amu_tools', lead: '三张图：横的、竖的、方的', wire: { media: [$P.image(1600, 900, '#5b7fa6'), $P.image(600, 1200, '#a65b7f'), $P.image(800, 800, '#7fa65b')], published_at: '2026-10-22T08:00:00.000Z' } }); window.__qvOne = window.__fakeShell.add({ authorHandle: 'solo_pic', lead: '只有一张小图', wire: { media: [$P.image(320, 200, '#888888')] } }); true" >/dev/null
 expect "新存的两条在列表最上面" "!!$P.rowOf(window.__qvMany) && !!$P.rowOf(window.__qvOne)"
 ab eval "$P.openRow(window.__qvMany); true" >/dev/null

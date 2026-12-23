@@ -1,4 +1,7 @@
 import Foundation
+#if os(Linux)
+@preconcurrency import Dispatch  // Linux 的 Dispatch 没标哪些能跨线程用
+#endif
 import Shared
 
 // 本地接口：只听本机（Shared 的 LocalEndpoint.host）的小 HTTP 服务（规格「本地接口」）。收发的规矩照 ServerRules，本地接口的那一套（localAPI）：

@@ -7,18 +7,8 @@
 # 等后台回话才画出来的一律用 expect。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 
-# —— 正式版里藏着
-open_shell "?sources=all&live"
-expect "照正式版的样子（?live）：列表照常" "$S.rows().length > 0 && !!$S.selected()"
-check "侧栏没有知识库、底部没有任务、行上没有「进知识库」、筛选没有「已入库」（防：只有编造数据的知识库露到正式版里）" "!$S.\$('.sb-nav [data-kb]') && !$S.\$('.sb-tasks') && !$S.\$('.list-pane [data-act=kb]') && !$S.\$('.detail-pane [data-act=kb]') && $S.\$\$('.list-pane .segmented-option').map((b) => b.textContent.trim()).join() === '全部,未读,星标'"
-ab eval "$S.hit('KeyL', 'l')" >/dev/null
-sleep 0.4
-check "按 L：什么都不弹" "!$S.\$('.sheet')"
-ab eval "$S.\$('[data-foot=settings]').click()" >/dev/null
-expect "设置里本地模型、本地处理照常有（搜索第 04、06 张起一直有，接的是后台真的语义搜索和处理队列）" "!!$S.\$('.set-nav [data-tab]') && !!$S.\$('.set-nav [data-tab=\"模型\"]') \
-  && !!$S.\$('.set-nav [data-tab=\"AI 功能\"]')"
-
-# —— 检查里露出来
+# 检查里露出来的那种页，装上知识库的小工具（$K）。每一段自己开
+open_kb() {
 open_shell "?sources=all"
 ab eval "$(cat <<'JS'
 window.__k = (() => {
@@ -60,6 +50,25 @@ true
 JS
 )" >/dev/null
 K=window.__k
+}
+
+if section 1 知识库页和条目页; then
+# —— 正式版里藏着
+open_shell "?sources=all&live"
+expect "照正式版的样子（?live）：列表照常" "$S.rows().length > 0 && !!$S.selected()"
+check "侧栏没有知识库、底部没有任务、行上没有「进知识库」、筛选没有「已入库」（防：只有编造数据的知识库露到正式版里）" \
+  "!$S.\$('.sb-nav [data-kb]') && !$S.\$('.sb-tasks') \
+    && !$S.\$('.list-pane [data-act=kb]') && !$S.\$('.detail-pane [data-act=kb]') \
+    && $S.\$\$('.list-pane .segmented-option').map((b) => b.textContent.trim()).join() === '全部,未读,星标'"
+ab eval "$S.hit('KeyL', 'l')" >/dev/null
+sleep 0.4
+check "按 L：什么都不弹" "!$S.\$('.sheet')"
+ab eval "$S.\$('[data-foot=settings]').click()" >/dev/null
+expect "设置里本地模型、本地处理照常有（搜索第 04、06 张起一直有，接的是后台真的语义搜索和处理队列）" "!!$S.\$('.set-nav [data-tab]') && !!$S.\$('.set-nav [data-tab=\"模型\"]') \
+  && !!$S.\$('.set-nav [data-tab=\"AI 功能\"]')"
+
+# —— 检查里露出来
+open_kb
 expect "侧栏最上面是「知识库」，在「收藏」那一节上面，图标是强调色" "!!$K.lead() && $K.lead().compareDocumentPosition($S.\$('.sb-nav [data-source=x]')) === Node.DOCUMENT_POSITION_FOLLOWING && getComputedStyle($K.lead().querySelector('.nav-row-lead')).color === $S.color('--c-accent')"
 expect "侧栏底部写着后台在做的：AI 正在整理几条、几条抓取失败" "(() => { const t = [...document.querySelectorAll('.sb-task-row')].map((r) => r.textContent); return t.length === 2 && /^AI 正在整理 \d+ 条$/.test(t[0]) && /^\d+ 条抓取失败$/.test(t[1]); })()"
 
@@ -130,7 +139,11 @@ check "那条收藏的详情最底下的书本按下了，悬停写着入了哪�
   return b?.getAttribute('aria-pressed') === 'true' && b.dataset.tip.startsWith('已入库 · 查看「'); })()"
 ab eval "$S.hit('KeyL', 'l')" >/dev/null
 expect "进过知识库的那条按 L：直接去看它的条目，不弹入库窗口" "$S.title().startsWith('全部条目') && $K.open() === window.__src && !$K.sheet()"
+no_page_errors "知识库：知识库页和条目页"
+fi
 
+if section 2 进知识库; then
+open_kb
 # —— 进知识库（照新原型 入库只用键盘.js、入库窗口对齐.js、入库生成的条目.js）
 ab eval "$S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "回到 X" "$S.title() === '全部推文' && $S.rows().length > 2"
@@ -215,7 +228,11 @@ expect "点提示条的「查看」：先到知识库，名单还没回来（检
 ab eval "$pace.release('kbRead')" >/dev/null
 expect "提示条的「查看」：去知识库，刚入库的在最上面、开着，标题不是半句话（防：名单还没刷新，刚入库的那条一打开就被当成没了关掉）" "$S.title().startsWith('全部条目') && $K.ids()[0] === $K.item(window.__t).kb && $K.open() === $K.ids()[0] && $K.d('.en-title')?.textContent === '会议录音直接拖进去，3 分钟出纪要和待办清单'"
 check "条目的来源是那条推文" "$K.d('.en-source')?.textContent.includes('推文')"
+no_page_errors "知识库：进知识库"
+fi
 
+if section 3 几条一起进、拖、命令面板、文章; then
+open_kb
 # 几条一起进：逐条处理，标题写第几条；取消就都不进了
 ab eval "$S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "回到 X" "$S.title() === '全部推文' && $K.fresh().length >= 2"
@@ -277,7 +294,12 @@ ab eval "$K.rowOf(window.__a).querySelector('.item-row-menu').click()" >/dev/nul
 expect "那一行「更多」里是「查看知识库条目」，不再是「进知识库」（防：同一篇又进一回）" "$K.menu().includes('查看知识库条目') && !$K.menu().includes('进知识库')"
 ab eval "$K.pick('查看知识库条目')" >/dev/null
 expect "点「查看知识库条目」：去看它的条目" "$S.title().startsWith('全部条目') && $K.open() === $K.item(window.__a).kb"
+no_page_errors "知识库：几条一起进、拖、命令面板、文章"
+fi
 
+if section 4 后台任务和设置; then
+open_kb
+expect "侧栏底部的任务出来了（检查自己的准备）" "!!$S.\$('.sb-task')"
 # —— 后台任务（照新原型 后台任务.js）
 ab eval "$S.\$('.sb-task').click()" >/dev/null
 expect "点侧栏底部的任务：弹出列表写是哪几条（不直接跳去设置）" "$K.menu().length >= 4 && $K.menu().includes('重新抓取') && $K.menu().includes('本地处理设置')"
@@ -332,4 +354,5 @@ expect "下完了：右边是开关，开着" "$S.\$('[data-model=semantic] [rol
 ab eval "$S.\$('[data-model=semantic] .set-more').click()" >/dev/null
 expect "下完了：「了解更多」里能删除模型" "[...document.querySelectorAll('.sheet button')].some((b) => b.textContent === '删除模型')"
 ab eval "$K.esc()" >/dev/null
-no_page_errors "知识库"
+no_page_errors "知识库：后台任务和设置"
+fi

@@ -78,6 +78,7 @@ import Testing
         let second = try await Self.added(agent, "二.mp4", talk + box + box)
         let queued = try agent.rows("SELECT item FROM transcriptions ORDER BY rowid").compactMap { $0.first?.integer }
         #expect(queued == [first, second], "防：拖进来没排上，或先后乱了")
+        ai.hold = 0
         await agent.agent.transcriber.idle()
         for id in [first, second] { #expect(try await Self.detail(agent, id).transcript?.state == .done) }
 

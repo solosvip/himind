@@ -35,7 +35,15 @@ window.__keys = (() => {
   };
   // 点一行、按一组键、走完一遍，每一步都量一回；回出问题的是哪几步
   const walk = async (name) => {
-    const wait = () => new Promise((done) => setTimeout(done, 260));
+    // 等这一步画完：先 0.12 秒（假后台回话比它快），有尽头的动画放完，再两帧。原来每步死等 0.26 秒，十五趟下来 43 秒
+    const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+    const moving = (one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity;
+    const wait = async () => {
+      await new Promise((done) => setTimeout(done, 120));
+      for (const end = performance.now() + 3000; performance.now() < end && document.getAnimations().some(moving);) await frame();
+      await frame();
+      await frame();
+    };
     row(name).scrollIntoView({ block: 'center', behavior: 'instant' });
     await wait();
     keep();

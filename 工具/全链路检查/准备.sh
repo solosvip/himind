@@ -1,0 +1,32 @@
+#!/bin/zsh
+# 全链路检查开跑前备好的东西：检查版 himind、没装进应用的外框、检查用的图。一台机器上只做一回，几串各拷一份去用。
+#   工具/全链路检查/准备.sh <放在哪个空文件夹>
+# HIMIND_SWIFT_BIN 写着编好的外框、后台在哪时直接用；没写就自己编。
+set -euo pipefail
+here=${0:A:h}
+root=${here:h:h}
+out=${1:A}
+[[ -d $out ]] || { print -r -- "没有这个文件夹：$out"; exit 2; }
+zmodload zsh/datetime
+from=$EPOCHREALTIME
+# 图、动图、只有声音的视频：编的（渐变、一格格变亮的灰、440Hz 的音），两边机器用同一份
+cp -R $here/图 $out/图
+if [[ $OSTYPE != darwin* ]]; then
+  # Linux 上没有 himind 的窗口：照应用里的摆法放好后台、restic、网页，外框那个位置放桥（桥.mjs），别的脚本照旧叫它们
+  app="$out/himind 检查版.app/Contents"
+  mkdir -p $app/MacOS $app/Resources
+  cp $HIMIND_SWIFT_BIN/Agent $(zsh $root/工具/取外部程序.sh) $app/MacOS/
+  (cd $root/web && npm run -s build -- --outDir $app/Resources/web --emptyOutDir) >$out/打包.log 2>&1 \
+    || { print -r -- "✗ 网页没打包成："; tail -30 $out/打包.log; exit 1; }
+  print -rl -- '#!/bin/sh' "exec node ${(qq)here}/桥.mjs --web \"\${0%/MacOS/*}/Resources/web\" --copied \"\$HIMIND_BRIDGE_COPIED\" \"\$@\"" >$app/MacOS/Shell
+  chmod +x $app/MacOS/Shell
+  printf '⏱ 准备（打包网页、放好后台）用了 %.0f 秒\n' $(( EPOCHREALTIME - from ))
+  exit 0
+fi
+app=$(zsh $root/工具/打包应用.sh 检查版 $out 2>$out/打包.log | tail -1) || { print -r -- "✗ 检查版 himind 没打出来："; tail -30 $out/打包.log; exit 1; }
+[[ $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist") == com.suxingxing.himind.check ]] || { print -r -- "✗ 检查版的应用编号不对"; exit 1; }
+print -r -- "✓ 打出检查版 himind：应用编号 com.suxingxing.himind.check，和用户在用的 himind 分开，设置、网页数据、系统权限都不混"
+language=$(swift $here/应用语言.swift $app) && [[ $language == zh-Hans ]] || { print -r -- "✗ 检查版 himind 跑起来不是中文：$language"; exit 1; }
+print -r -- "✓ himind 跑起来是中文（防：系统画的右键菜单、存文件的面板是英文，待定第 43 张）"
+cp ${HIMIND_SWIFT_BIN:-$(swift build --package-path $root/app --show-bin-path)}/Shell $out/没装进应用的外框
+printf '⏱ 准备（打包检查版）用了 %.0f 秒\n' $(( EPOCHREALTIME - from ))

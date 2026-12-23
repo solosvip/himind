@@ -1,0 +1,116 @@
+# 每合进主线一次，把几样装好、编好的存一份：下一个 PR 几十台机器一开工就取这份，不用各自从头装、从头编。
+# PR 存的只有它自己看得到，主线上存的谁都取得到，所以在这里存。没变的那几样认名字跳过，一台几秒就完。
+# 这里不查对错：能合进来的都在 PR 上查过了（合并前要求先同步最新的 main）。
+name: 合并后备料
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 合并后备料
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  web:
+    name: 网页的依赖
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/备网页机器
+        with: { kind: 网页, save: 'yes' }
+      - uses: actions/cache@v6
+        with:
+          path: ~/himind-zsh
+          key: zsh-ubuntu-24.04
+      - run: bash 工具/CI/装zsh.sh
+
+  backend:
+    name: 编好的后台
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/备后台机器
+        with: { save: 'yes' }
+
+  # 量搜索快慢要五十万条，造一遍要一两分钟：造法没改就一直用这一份，只有造法改了才重造（量它的那几台见 检查.yml 的「后台规模」）
+  scale:
+    name: 造好的五十万条
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HIMIND_SCALE_KEEP: ${{ github.workspace }}/规模
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache/restore@v6
+        with:
+          path: 规模
+          key: scale-${{ hashFiles('app/Tests/AgentTests/SearchScaleTests.swift') }}
+          lookup-only: true
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: ./.github/actions/备后台机器
+      # 造好的由第 2 台留下，见 工具/跑Swift规模.py
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: python3 工具/跑检查.py 后台规模 2/3
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: 规模
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+
+  # 截图对比要拿主线那一边当底子：这里整份拍好，PR 上只拍自己这一边。主线的网页没变就认名字跳过
+  shots:
+    name: 主线截图
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - id: main
+        run: |
+          bash 工具/CI/装zsh.sh
+          echo "key=shots-$(zsh web/checks/shotsKey.sh HEAD)-all" >>"$GITHUB_OUTPUT"
+      - id: kept
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/himind-shots
+          key: ${{ steps.main.outputs.key }}
+          lookup-only: true
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: ./.github/actions/备网页机器
+        with: { kind: 网页 }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: python3 工具/跑检查.py 主线截图
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/himind-shots
+          key: ${{ steps.main.outputs.key }}
+
+  window:
+    name: 编好的外框和后台（苹果机器）
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/备苹果机器
+        with: { save: 'yes' }
+
+  mac_only:
+    name: 编好的测试（苹果机器）
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/备苹果测试机
+        with: { save: 'yes' }

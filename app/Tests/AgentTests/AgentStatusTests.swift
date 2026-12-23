@@ -51,8 +51,8 @@ import Testing
         #expect(try await agent.send("POST", "/v1/agent/stall?seconds=999", origin: nil).status == 400)
         // 从叫它卡住之前算起：接口等资料库卡上了才回话，紧跟着要的状态一定等卡完；回话在路上耽搁多久都不影响（同时跑的检查多时会耽搁）
         let start = Date()
-        #expect(try await agent.send("POST", "/v1/agent/stall?seconds=3", origin: nil).status == 200)
+        #expect(try await agent.send("POST", "/v1/agent/stall?seconds=1", origin: nil).status == 200)
         #expect(try await agent.get("/v1/agent/status").status == 200)
-        #expect(Date().timeIntervalSince(start) > 2.9, "防止开关说卡了其实没卡，检查以为后台能发现卡住")
+        #expect(Date().timeIntervalSince(start) > 0.9, "防止开关说卡了其实没卡，检查以为后台能发现卡住")
     }
 }

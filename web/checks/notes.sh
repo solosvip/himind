@@ -61,17 +61,26 @@ window.__nt = (() => {
 JS
 )" >/dev/null
 N=window.__nt
-expect "侧栏照来源名单的顺序列出收过的：小红书、Instagram 也在名单的位置上（X、Reddit、Instagram、YouTube、公众号、小红书……）" "JSON.stringify($S.sources()) === JSON.stringify(['x', 'reddit', 'ins', 'youtube', 'wechat', 'xhs', 'douyin', 'bili', 'video', 'web', 'file']) || JSON.stringify($S.sources())"
+# 几段都要的几条：四张图的、两张图的、只有一张的（没有是 0）
+x4=$(ab eval "$N.counted('xhs', 4).id" | tr -d '"')
+x2=$(ab eval "$N.counted('xhs', 2).id" | tr -d '"')
+x1=$(ab eval "$N.counted('xhs', 1)?.id ?? 0" | tr -d '"')
+# 点侧栏进小红书，自动开着第一张，等停稳（检查自己的准备）
+to_xhs() {
+  ab eval "$N.goSource('xhs')" >/dev/null
+  expect "到小红书，开着第一张、停稳了（检查自己的准备）" "$S.title().startsWith('全部笔记') && $S.detail() === 'split' && $N.cards().length > 0 && $N.still()"
+}
 
-# —— 卡片墙
+if section 1 卡片墙; then
+expect "侧栏照来源名单的顺序列出收过的：小红书、Instagram 也在名单的位置上（X、Reddit、Instagram、YouTube、公众号、小红书……）" \
+  "JSON.stringify($S.sources()) === JSON.stringify(['x', 'reddit', 'ins', 'youtube', 'wechat', 'xhs', 'douyin', 'bili', 'video', 'web', 'file']) \
+|| JSON.stringify($S.sources())"
 ab eval "$N.goSource('xhs')" >/dev/null
 expect "点侧栏的小红书：列表的标题叫「全部笔记」，是一张张卡片（不是一行行）" "$S.title().startsWith('全部笔记') && $N.cards().length > 0 && !$S.rows().length"
 expect "进小红书自动打开第一张：右边是它的详情" "$S.detail() === 'split' && $N.d('.note-title')?.textContent === $N.item($N.cards().find((c) => c.getAttribute('aria-posinset') === '1').dataset.itemId).note.title"
 expect "小红书的侧栏里也有「全部作者」那一行" "$S.scopeRow('作者')?.querySelector('.nav-row-label')?.textContent === '全部作者'"
 expect "卡片几列一样宽、互不重叠（防估的高和画出来的不一样时叠在一起）" "$N.cards().length > 1 && new Set($N.cards().map((c) => Math.round(c.getBoundingClientRect().width))).size === 1 && !$N.overlap()"
 expect "按新到旧从左到右：第一排从左到右是第一、第二张" "(() => { const [a, b] = ['1', '2'].map((n) => $N.cards().find((c) => c.getAttribute('aria-posinset') === n).getBoundingClientRect()); return Math.abs(a.top - b.top) < 1 && a.left < b.left; })()"
-x4=$(ab eval "$N.counted('xhs', 4).id" | tr -d '"')
-x1=$(ab eval "$N.counted('xhs', 1)?.id ?? 0" | tr -d '"')
 expect "一张卡片：图（比例夹在 3:4 和 4:3 之间）、几张图时左上角「1/4」、两行以内的标题（15、不加粗）、头像 · 作者 · 收藏时间，时间齐到图的右边" "(() => {
   const c = $N.card($x4), box = (one) => c.querySelector(one).getBoundingClientRect(), img = box('.card-img');
   const t = c.querySelector('.card-title'), look = getComputedStyle(t);
@@ -104,6 +113,15 @@ expect "关上详情：列表变宽，卡片墙照新的宽多排几列，还是
   overlap: $N.overlap(), pane: (({ left, right }) => [Math.round(left), Math.round(right)])($S.\$('.list-pane').getBoundingClientRect()), \
   right: Math.round(Math.max(...$N.cards().map((c) => c.getBoundingClientRect().right))) })"
 
+no_page_errors "图文：卡片墙"
+fi
+
+if section 2 卡片墙重排和上下键; then
+to_xhs
+expect "分栏时卡片墙停稳了，才数几列（检查自己的准备）" "!$S.animating() || $S.moving()"
+two=$(ab eval "$N.cols()")
+ab eval "$S.press('Escape')" >/dev/null
+expect "关上详情，卡片墙多排几列（检查自己的准备）" "$S.detail() === 'none' && $N.cols() > $two && $N.still()"
 # —— 关上详情马上又打开，变宽还没开始就被拦回去：卡片墙照真的宽重排（2026-11-26 CI 上偶发「按 ↓（第 2 下）」没过，待定第 15 张）
 # 慢的机器上下一帧来得晚：按 Esc 以后卡片墙已经照变宽以后的宽排好、浏览器也报过一次大小，宽度却还没动，这时又打开，变宽被拦回去，
 # 宽度一下没变、不会再报大小。照这个顺序造：变宽先停在等待期（宽度不动），排好、等三帧，再不留过渡地打开
@@ -128,6 +146,11 @@ expect "按 ↑：回到同一列上面那张" "(() => { const s = $N.selected()
 ab eval "window.__pos = Number($N.selected().getAttribute('aria-posinset')); $S.hit('KeyJ', 'j')" >/dev/null
 expect "按 J：照旧是按时间的下一张" "Number($N.selected()?.getAttribute('aria-posinset')) === window.__pos + 1"
 
+no_page_errors "图文：卡片墙重排和上下键"
+fi
+
+if section 3 详情两种排法; then
+to_xhs
 # —— 详情两种排法（新原型 图文两种排法.js、图文作者切换排法.js）
 # 上面按键让墙滚了，四张图的那张可能滚出去、被长列表收掉了（CI 上偶发点它时它不在页面上）：滚回顶上、等它画出来再点
 ab eval "$S.listScroller().scrollTop = 0" >/dev/null
@@ -189,11 +212,25 @@ expect "整页往下滚：图跟着上去，右边一栏停在原位（防：图
 ab eval "$N.page().scrollTop = 0; $N.d('.note-nav[data-side=left]').click(); true" >/dev/null
 expect "滚回顶上、翻回第一张" "$N.page().scrollTop === 0 && $N.at() === '1/4' && $N.still()"
 ab eval "$N.panel().scrollTop = $N.panel().scrollHeight; true" >/dev/null
-ab eval "window.__right = { f: $N.frame().getBoundingClientRect().right, s: $N.panel().getBoundingClientRect().left, bar: $N.page().offsetWidth - $N.page().clientWidth }" >/dev/null
+expect "右边一栏又滑到底，工具栏写着作者（退出铺满前的样子）" "$N.titleOn()"
 ab eval "$S.fullKey()" >/dev/null
 expect "退出铺满：回到图在上、字在下；作者那一行重新露出来，工具栏的作者马上收起（不用再滑一下）" "!$N.side() && $S.detail() === 'split' && $N.box($N.frame()).w === $N.box($N.detail()).w && $N.shown() && !$N.titleOn()"
+no_page_errors "图文：详情两种排法"
+fi
+
+if section 4 两种排法换着条看; then
+# 四张图那条铺满时两栏在哪，记下来给别的条比：正文换成很长的，和第 3 段量的时候一样
+to_xhs
+ab eval "$N.open($x4)" >/dev/null
+expect "打开四张图那条（检查自己的准备）" "$N.d('.note-title')?.textContent === $N.item($x4).note.title && !!$N.frame()"
+ab eval "window.__fakeShell.patchNote($x4, { text: '这条检查用的正文足够长，右边那一栏可以一直往下滑。'.repeat(80) })" >/dev/null
+ab eval "$S.fullKey()" >/dev/null
+expect "铺满、停稳了，右边一栏自己能滑（检查自己的准备）" "$N.side() && $N.still() && $N.panel().scrollHeight > $N.panel().clientHeight + 100"
+ab eval "window.__right = { f: $N.frame().getBoundingClientRect().right,
+  s: $N.panel().getBoundingClientRect().left, bar: $N.page().offsetWidth - $N.page().clientWidth }" >/dev/null
+ab eval "$S.fullKey()" >/dev/null
+expect "退出铺满（检查自己的准备）" "!$N.side() && $S.detail() === 'split'"
 ins_sq=$(ab eval "$N.notes('ins').find((one) => one.note.cover && one.note.cover.width === one.note.cover.height)?.id ?? 0" | tr -d '"')
-x2=$(ab eval "$N.counted('xhs', 2).id" | tr -d '"')
 for one in "xhs:$x2" "ins:$ins_sq"; do
   src=${one%%:*}; id=${one#*:}
   ab eval "$N.goSource('$src')" >/dev/null
@@ -215,7 +252,11 @@ expect "Instagram：右边滑过作者那一行，工具栏淡入作者" "$N.tit
 ab eval "$S.fullKey()" >/dev/null
 expect "Instagram 退出铺满：回到图在上、字在下；作者那一行重新露出来，工具栏的作者马上收起" "!$N.side() && $S.detail() === 'split' && $N.shown() && !$N.titleOn()"
 
+no_page_errors "图文：两种排法换着条看"
+fi
+
 # —— 轮播（新原型 轮播一次一张.js）
+if section 5 轮播; then
 ab eval "$N.goSource('xhs')" >/dev/null
 expect "回到小红书" "!!$N.card($x4)"
 ab eval "$N.open($x4)" >/dev/null
@@ -226,6 +267,11 @@ ab eval "$N.flick(1)" >/dev/null
 expect "再轻扫一次，第三张；翻页点跟着走" "$N.at() === '3/4' && $N.dd('.note-dots > i')[2].hasAttribute('data-on')"
 ab eval "$N.flick(-1)" >/dev/null
 expect "往前轻扫一次，回到第二张" "$N.at() === '2/4'"
+no_page_errors "图文：轮播"
+fi
+
+if section 6 轮播连着划、两张图; then
+to_xhs
 x5=$(ab eval "$N.counted('xhs', 5).id" | tr -d '"')
 ab eval "$N.open($x5)" >/dev/null
 expect "打开五张图的那条" "$N.at() === '1/5'"
@@ -254,6 +300,10 @@ expect "两张图：往后轻扫一次到第二张，不自己滑回第一张" "
 ab eval "$N.flick(1)" >/dev/null
 expect "最后一张再往后轻扫：停在最后一张，不绕回第一张" "$N.at() === '2/2'"
 
+no_page_errors "图文：轮播连着划、两张图"
+fi
+
+if section 7 图片框自己接横划; then
 # 图片框横着划永远自己接：到头、单图都不漏给窗口的返回前进；框外的正文照样能返回
 ab eval "$N.goSource('x')" >/dev/null
 expect "先去 X" "$S.title().startsWith('全部推文')"
@@ -282,9 +332,14 @@ fi
 ab eval "(() => { const el = $N.d('.note-title'); const go = async () => { for (let k = 0; k < 10; k++) { el.dispatchEvent(new WheelEvent('wheel', { deltaX: -20, deltaY: 0, bubbles: true, cancelable: true })); await $N.wait(16); } }; go(); return true; })()" >/dev/null
 expect "在图外面（标题上）横着划：照样返回上一页（图片框没把整个详情的手势都拦掉）" "$S.title().startsWith('全部推文')"
 
-# —— 详情里的别的
 ab eval "$S.navKey('forward')" >/dev/null
 expect "⌘] 回到小红书" "$S.title().startsWith('全部笔记')"
+no_page_errors "图文：图片框自己接横划"
+fi
+
+# —— 详情里的别的
+if section 8 详情里的别的; then
+to_xhs
 ab eval "$N.open($x4)" >/dev/null
 expect "打开四张图那条" "$N.at() === '1/4'"
 ab eval "$N.dd('.note-zoom')[0].click()" >/dev/null
@@ -319,3 +374,5 @@ ab eval "window.__open = $N.d('.note-title')?.textContent; $N.card($x4).querySel
 expect "卡片上点作者名：去这位作者的作者页（有「‹」回来）" "$S.title().includes($N.item($x4).author_name) && !!$S.\$('.list-pane .tb [aria-label^=\"返回\"]')"
 ab eval "$S.navKey('back')" >/dev/null
 expect "⌘[ 回来" "$S.title().startsWith('全部笔记')"
+no_page_errors "图文：详情里的别的"
+fi

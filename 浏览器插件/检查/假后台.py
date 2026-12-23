@@ -300,7 +300,9 @@ class Handler(BaseHTTPRequestHandler):
             path = self.store.path.parent / "checked_pages.json"
             pages = json.loads(path.read_text()) if path.exists() else []
             path.write_text(json.dumps(pages + [data["page_url"]], ensure_ascii=False))
-        self.reply(HTTPStatus.OK, {"status": "ok", "collected_ids": [str(i) for i in ids if str(i) in members]})
+        found = [str(i) for i in ids if str(i) in members]
+        print("问存没存", source, ids, "存过的", found, flush=True)  # 按钮没变蓝时看这一行：是没问到，还是问到了说没存过
+        self.reply(HTTPStatus.OK, {"status": "ok", "collected_ids": found})
 
 
 def main() -> None:

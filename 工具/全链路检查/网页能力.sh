@@ -2,6 +2,7 @@
 # 备份盘加好了、设置开在「备份」、本机的假 AI 服务还开着，用它的 ev、check、expect、backup_now、save 那一套。
 # 真窗口、真后台、真 restic 走一遍：原版里丢了的图能「从备份恢复」；外文网页在「正文」里点「翻译」；列表右键、详情「更多」、⌘K、快捷键
 # 对网页一样能用；设置「下载媒体」里有「网页」一行。每个 ✓ 后面写着它防什么问题；几处拍一张真窗口的照，留给人看。
+fake_ai  # 下面「翻译」要问它
 cap_url="https://blog.example.com/e2e/english"
 cap_saved=$(python3 - "$cap_url" <<'PY' \
   | curl -s -o $work/存-网页能力.txt -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data-binary @- "http://127.0.0.1:$agent_port/v1/collect"

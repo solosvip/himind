@@ -1,0 +1,59 @@
+# 平时的 PR 不跑、要的时候才开的几样：GitHub 网页上「Actions → 按需检查 → Run workflow」选一样，
+# 或者 gh workflow run 按需检查.yml -f what=百万条（加 --ref 分支名 就是查那条分支）。
+#   百万条    列表、搜索、时间轴装着一百万条还快不快：发布前必跑，改了列表、搜索、时间轴、长列表时也跑一次
+#   备份快慢  造 90 份历史版本、10 万个文件，量头一回比、日常一回比、整理要多久：改了备份比差异、留存版本时跑一次
+#   原型      两版定稿的界面原型打开还好不好
+name: 按需检查
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 跑哪一样
+        type: choice
+        required: true
+        options: [百万条, 备份快慢, 原型]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  LANG: C.UTF-8
+  LANGUAGE: zh_CN:zh
+
+jobs:
+  backend:
+    name: ${{ inputs.what }} ${{ matrix.part }}
+    if: inputs.what != '原型'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['1/2', '2/2']
+    steps:
+      - uses: actions/checkout@v7
+      - if: inputs.what == '备份快慢' || matrix.part == '1/2'
+        uses: ./.github/actions/备后台机器
+      - if: inputs.what == '百万条' && matrix.part == '2/2'
+        uses: ./.github/actions/备网页机器
+        with: { kind: 网页 }
+      - run: python3 工具/跑检查.py "$WHAT" "$PART"
+        env:
+          WHAT: ${{ inputs.what }}
+          PART: ${{ matrix.part }}
+
+  prototypes:
+    name: 原型
+    if: inputs.what == '原型'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/备网页机器
+        with: { kind: 插件 }
+      - run: python3 工具/跑检查.py 原型

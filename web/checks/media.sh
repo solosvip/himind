@@ -101,6 +101,7 @@ window.__md = (() => {
     return out;
   };
   // 作者那一行看不见了（钻到停住的视频底下，或滚过工具栏）就淡入，露出来就藏起来——一点点往下滚、再滚回来，每一步都对得上
+  const drawn = () => Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), wait(200)]);
   const author = async () => {
     const sc = page(), bad = [], down = [...Array(61).keys()].map((n) => n * 15);
     const seen = () => {
@@ -108,12 +109,13 @@ window.__md = (() => {
       return { edge: Math.abs(hd.bottom - line) < 2, gone: hd.bottom < line };
     };
     for (const want of [...down, ...[...down].reverse()]) {
-      sc.scrollTop = want; await wait(50);
-      // 等页面跟上这一下滚动：机器忙时滚动事件、重画会晚过 50 毫秒，量到的还是上一下的（待定第 10 张）；等够一秒还对不上才算错
+      sc.scrollTop = want; await drawn();
+      // 等页面跟上这一下滚动：机器忙时滚动事件、重画会晚过两帧，量到的还是上一下的（待定第 10 张）；等够一秒还对不上才算错
       let now = seen();
       for (let n = 0; n < 20 && !now.edge && now.gone !== titleOn(); n++) { await wait(50); now = seen(); }
       if (now.edge) continue;
       if (now.gone !== titleOn()) bad.push(`滚 ${Math.round(sc.scrollTop)}：作者那一行${now.gone ? '看不见了' : '还看得见'}，工具栏${titleOn() ? '写着' : '没写'}作者`);
+      if (bad.length === 3) break;  // 每处要等满一秒：全错时一百多处等下来，会报成「命令超时」，看不出错在哪
     }
     sc.scrollTop = 0;
     return bad;
@@ -130,6 +132,7 @@ window.__md = (() => {
 JS
 )" >/dev/null
 M=window.__md
+if section 1 视频网格、浮在顶上; then
 expect "侧栏照来源名单的顺序列出收过的：YouTube、抖音、哔哩哔哩、视频、文件也在名单的位置上（X 在最上面，文件在最后）" "JSON.stringify($S.sources()) === JSON.stringify(['x', 'reddit', 'ins', 'youtube', 'wechat', 'xhs', 'douyin', 'bili', 'video', 'web', 'file']) || JSON.stringify($S.sources())"
 
 # —— 视频网格
@@ -166,7 +169,10 @@ check "抖音铺满：一样停在工具栏下面、跟着缩" "(async () => { c
 ab eval "$M.full(false)" >/dev/null
 # 没过时印出是没退出来（detail 还是 full），还是有动画没停（待定第 06 张：PR #137、#138 两回都卡在这一句）
 expect "退出铺满" "($S.detail() === 'split' && $M.still()) || JSON.stringify({ detail: $S.detail(), moving: $M.moving(), focus: document.activeElement?.className ?? null })"
+no_page_errors "视频和文件页：视频网格、浮在顶上"
+fi
 
+if section 2 播放区、信息行、本机的视频; then
 # —— 播放区角上的胶囊、信息行、点封面和文字稿（YouTube）
 # YouTube 嵌着放（YouTube这条线第 05 张）：假桥给每个 YouTube 视频指向检查摆着的假中转页（checks/pages/youtube-relay.html，和窗口同一个来源），
 # localStorage 的 fakeYoutube 叫它说 YouTube 不给放（blocked）、没联网（offline）。先看不给放时换回的封面，再看没联网、再试一回、嵌着放
@@ -234,7 +240,10 @@ ab eval "[...document.querySelectorAll('[role=menuitem]')].find((one) => one.tex
 expect "「更多」里还有「在访达中显示」，点了在访达里选中它（防：改叫法以后访达的入口没了）" "window.__fakeShell.revealed.at(-1) === $lv"
 ab eval "$M.page().scrollTop = 0; $M.d('.vd-poster').click()" >/dev/null
 expect "样例里的本机视频没有真文件：点播放说一声找不到文件，不是没反应" "$M.lastToast().includes('未找到此视频文件')"
+no_page_errors "视频和文件页：播放区、信息行、本机的视频"
+fi
 
+if section 3 文件、PDF、MD、目录; then
 # —— 文件一行、按文件名排
 ab eval "$M.goSource('file')" >/dev/null
 expect "点侧栏的「文件」：一行一个，7 个都在，进来打开第一个" "$M.files().length === 7 && !!$M.d('.file-detail')"
@@ -305,7 +314,12 @@ expect "再按：又展开" "!!$M.d('.toc-side') && $M.d('.tb .toc-button').getA
 ab eval "$M.full(false)" >/dev/null
 # 没过时印出是没退出来（detail 还是 full），还是有动画没停（待定第 06 张：PR #137、#138 两回都卡在这一句）
 expect "退出铺满" "($S.detail() === 'split' && $M.still()) || JSON.stringify({ detail: $S.detail(), moving: $M.moving(), focus: document.activeElement?.className ?? null })"
+no_page_errors "视频和文件页：文件、PDF、MD、目录"
+fi
 
+if section 4 拖文件进窗口; then
+ab eval "$M.goSource('file')" >/dev/null
+expect "到「文件」（检查自己的准备）" "$M.files().length === 7 && !!$M.d('.file-detail')"
 # —— 拖文件进窗口
 expect "还没拖：没有蒙层" "!$M.veil()"
 ab eval "window.__drag = $M.dt(new File(['# 会议记录'], '会议记录.md')); $M.fire('dragenter', window.__drag)" >/dev/null
@@ -437,3 +451,4 @@ live_fire dragenter
 expect "后台晚一步起来：从访达拖文件进窗口照样蒙一层（防：没问到能收哪几种，从此拖什么都没反应）" \
   "document.querySelector('.drop-veil')?.hasAttribute('data-on') === true && document.querySelector('.drop-note').textContent.includes('PDF')"
 no_page_errors "后台晚一步起来"
+fi

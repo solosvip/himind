@@ -8,6 +8,10 @@
 ab set viewport 1440 900 >/dev/null
 open_shell ""
 expect "外壳画出来了，列表接上了假外框" "$S.rows().length > 0"
+# 工具栏那一条的中线，几段都要
+mid="$S.px('--win-inset') + $S.px('--block-inset') + $S.px('--tb-band') / 2"
+
+if section 1 侧栏、纸和工具栏; then
 expect "字照 Mac 默认的画法：哪儿都没把字画成细的（细的在 1 倍的外接屏上，设置页那些小字发虚）" "$S.\$\$('*').every((el) => getComputedStyle(el).webkitFontSmoothing !== 'antialiased')"
 
 # —— 侧栏与来源
@@ -60,13 +64,16 @@ ab eval "$S.\$('.list-pane .scroller').scrollTop = 0" >/dev/null
 expect "滚回顶上，玻璃又看不出来" "getComputedStyle($edge).opacity === '0'"
 
 # —— 工具栏在各栏的顶上，中线和红绿灯、侧栏顶上那一行对齐；红绿灯和按钮区报给外框
-mid="$S.px('--win-inset') + $S.px('--block-inset') + $S.px('--tb-band') / 2"
 check "圆角套着同心（待定第 46 张）：侧栏 = 窗口 − 离边，侧栏里的灰块 = 侧栏 − 离边，列表的灰块 = 白块 − 离边（防：改了一处，里外的圆角不配，看着尖）" "(() => { const r = (el, pseudo) => parseFloat(getComputedStyle(el, pseudo).borderTopLeftRadius); return r($S.\$('.sb')) === $S.px('--r-win') - $S.px('--win-inset') && r($S.\$('.sb .nav-row'), '::before') === r($S.\$('.sb')) - ($S.box($S.\$('.sb .nav-row')).left - $S.box($S.\$('.sb')).left) && $S.px('--r-row') === $S.px('--r-block') - $S.px('--row-inset'); })()"
 check "网页告诉外框把红绿灯摆在哪：离左边 traffic-x，高在工具栏那一条的中线" "JSON.stringify($S.sentLast('traffic')) === JSON.stringify({ type: 'traffic', x: $S.px('--traffic-x'), y: $mid })"
 check "列表工具栏那一条的中线、侧栏顶上「隐藏侧栏」的中线都和红绿灯一样高" "$S.box($S.\$('.list-pane .tb')).mid === $mid && $S.box($S.\$('.sb-top button')).mid === $mid"
 check "列表工具栏的标题在列表那一栏里，贴着内容的左线" "$S.inside($S.box($S.\$('.list-pane .tb-h')), $S.box($S.\$('.list-pane'))) && $S.box($S.\$('.list-pane .tb-h')).left === $S.box($S.rows()[0]).left + $S.px('--row-x')"
 expect "「隐藏侧栏」报给了外框：点它是点，不是拖窗口" "$S.reported($S.\$('.sb-top button'))"
 
+no_page_errors "外壳：侧栏、纸和工具栏"
+fi
+
+if section 2 详情开关、窗口变窄让位; then
 # —— 详情：点一行打开，Esc、关闭按钮关上
 ab eval "$S.rows()[1].click()" >/dev/null
 expect "点第二条：详情在右边打开，写着这一条的作者，列表这一栏 648 宽（1440 宽时侧栏、列表、详情三栏放得下）" "$S.detail() === 'split' && $S.win().dataset.sidebar === 'open' \
@@ -110,6 +117,10 @@ expect "关上盖着的详情：它往右滑出去，回到铺满的列表，列
 ab set viewport 1440 900 >/dev/null
 expect "拉回 1440 宽：侧栏自己回来（收起是窗口窄了，不是你收的）" "$S.win().dataset.sidebar === 'open' && getComputedStyle($S.\$('.sb')).visibility === 'visible'"
 
+no_page_errors "外壳：详情开关、窗口变窄让位"
+fi
+
+if section 3 拖窗口跨过分界、窄窗口; then
 # —— 拖窗口跨过两栏 ⇄ 一栏的分界（新原型 slideCover）：详情的左边缘一路滑过去盖住列表、或退回去露出列表，
 #    滑的途中列表不在底下重新折行；拖到一半又拖回去，从当时的位置往回滑，不跳
 stage_x="$S.box($S.\$('.stage')).left"
@@ -188,6 +199,10 @@ expect "520 宽（最窄）：侧栏还收着，列表铺满" "$S.win().dataset.
 ab set viewport 1440 900 >/dev/null
 expect "拉回 1440：侧栏自己回来" "$S.win().dataset.sidebar === 'open'"
 
+no_page_errors "外壳：拖窗口跨过分界、窄窗口"
+fi
+
+if section 4 分隔线; then
 # —— 分隔线（新原型 外壳.js）：按住拖改列表的宽度、详情吃掉剩下的；列表最窄 list-min-w，详情最窄 detail-min-w；双击回到 648
 ab eval "$S.rows()[1].click()" >/dev/null
 expect "1440 宽开着详情：三栏" "$S.detail() === 'split' && $S.win().dataset.sidebar === 'open' && $S.box($S.\$('.list-pane')).width === $S.px('--list-split-w')"
@@ -255,6 +270,12 @@ ab eval "$S.\$('.divider').focus()" >/dev/null
 ab press Enter >/dev/null
 expect "按 ↩：列表回到 648（和双击一样）" "$S.box($S.\$('.list-pane')).width === $S.px('--list-split-w')"
 
+no_page_errors "外壳：分隔线"
+fi
+
+if section 5 铺满窗口阅读; then
+ab eval "$S.rows()[1].click()" >/dev/null
+expect "分栏开着第二条、停稳了（检查自己的准备）" "$S.detail() === 'split' && $S.rows()[1].hasAttribute('data-selected') && !$S.animating()"
 # —— 铺满窗口阅读（新原型「铺满阅读」「详情宽度」）：⇧⌘↩ 铺满，Esc 先退回分栏（和系统里退出全屏一样），再按一次才关
 # 铺满前开着的是第几条（铺满时列表藏着、不一定画着它）
 ab eval "window.__from = Number($S.\$('.item-row[data-selected]').getAttribute('aria-posinset'))" >/dev/null
@@ -292,6 +313,12 @@ expect "再点开一条：是分栏，不是铺满" "$S.detail() === 'split'"
 ab eval "$S.press('Escape')" >/dev/null
 expect "关上" "$S.detail() === 'none'"
 
+no_page_errors "外壳：铺满窗口阅读"
+fi
+
+if section 6 侧栏收起、浮出来; then
+ab eval "$S.press('Escape')" >/dev/null
+expect "关上详情（检查自己的准备）" "$S.detail() === 'none' && $S.win().dataset.sidebar === 'open'"
 # —— 侧栏收起（⌥⌘S）、浮出来（docs/adr/0009：盖在列表上时用网页自己的毛玻璃）
 ab eval "$S.toggleKey()" >/dev/null
 expect "按 ⌥⌘S：侧栏收起" "$S.win().dataset.sidebar === 'closed' && getComputedStyle($S.\$('.sb')).visibility === 'hidden'"
@@ -341,12 +368,13 @@ ab set viewport 1440 900 >/dev/null
 ab eval "$S.scopeRow('').click()" >/dev/null
 
 check "窗口里的界面根上挂着公用零件的那一层（提示条、菜单、悬停说明、确认框画在它里面）" "!!document.querySelector('body > .toasts')"
-no_page_errors "窗口里的界面的外壳"
+no_page_errors "外壳：侧栏收起、浮出来"
+fi
 
 # —— 前进后退（新原型「两指横划返回」「一次划动共用」）：⌘[ ⌘]、两指横划、菜单栏「显示」里的返回前进走同一条路。
 #    换一个页面记一步（从侧栏切过去也算，但不出「‹」），同一个列表里换着看哪一条不算；划够了才算，竖着滚为主的不算。
 #    「‹」只在从内容里点进去的页面出（作者、分类），跟着第 13、14 张工单检查；一次划动怎么切有小测试（shared 的 oneSwipe）
-open_shell ""
+if section 7 前进后退; then
 menu="$S.sentLast('menu')"
 expect "一打开：没有可退的，菜单栏的「返回」「前进」是灰的，写「隐藏侧栏」，快捷键是现在这一套；自动开着第一条，「铺满窗口阅读」能点" "(({ keys, ...rest }) => keys.back === 'cmd+BracketLeft' && JSON.stringify(rest) === JSON.stringify({ type: 'menu', sidebar: true, full: false, canFull: true, back: false, forward: false }))($menu)"
 ab eval "$S.swipe(-20, 10)" >/dev/null
@@ -396,8 +424,11 @@ ab eval "window.__fakeShell.command('toggleSidebar')" >/dev/null
 expect "再点：侧栏回来" "$S.win().dataset.sidebar === 'open' && $menu.sidebar === true"
 no_page_errors "前进后退"
 
+fi
+
+if section 8 工具栏底下、减少动态效果、一条都没收过; then
 # —— 滚到工具栏那一条底下的内容是隔着毛玻璃看见的，那一截照样是拖窗口的地方（和 Mac 自带的应用一样），不报给外框
-# 刚才退出铺满时列表滚到了开着的第 3 条：先回到最顶上，新存的才出现在最上面
+# 列表在最顶上，新存的才出现在最上面
 ab eval "$S.\$('.list-pane .scroller').scrollTop = 0" >/dev/null
 ab eval "window.__fakeShell.add({ authorHandle: 'long_one', lead: '很长的一条。'.repeat(200) + ' https://example.com/long' })" >/dev/null
 expect "收进一条很长的推文" "$S.rows()[0]?.querySelector('.item-row-name').title === '@long_one'"
@@ -449,3 +480,4 @@ check "一条都没收过：⌘1 不管用（侧栏里还没有来源）" "$S.so
 ab eval "window.__fakeShell.add({ authorHandle: 'first_one', lead: '收进来的第一条' })" >/dev/null
 expect "收进第一条推文：侧栏里 X 那一行出现，列表里有了这一条" "JSON.stringify($S.sources()) === '[\"x\"]' && $S.title() === '全部推文' && $S.rows().length === 1"
 no_page_errors "一条都没收过的窗口"
+fi

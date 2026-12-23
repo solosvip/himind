@@ -205,6 +205,7 @@ import Testing
         try Data(count: 300_000).write(to: agent.library.appending(path: "随手放的.bin"))
 
         #expect(try await agent.get(SettingsAPI.library).body["path"].string == agent.library.path)
+        let databaseBefore = try du(agent.library.appending(path: "数据库"))
         let reply = try await agent.get(SettingsAPI.storage)
         #expect(reply.status == 200)
         // 小的资料库等一小会儿就数完（第 1 段第 46 张）：给的是刚数的，不是「正在数」
@@ -214,8 +215,9 @@ import Testing
         // 防：数成文件里有几个字节（和访达「磁盘上」对不上），或漏了隐藏文件
         let items = try du(agent.library.appending(path: "收藏"))
         #expect(parts["items"] == items)
-        let database = try du(agent.library.appending(path: "数据库"))
-        #expect(parts["database"] == database)
+        // 后台数完把这回的数记进核心库，数据库自己又长一点：和数之前、之后的哪一回一样都对
+        let database = [databaseBefore, try du(agent.library.appending(path: "数据库"))]
+        #expect(parts["database"].map { database.contains($0) } == true, "\(parts)，du：\(database)")
         let cache = try du(agent.library.appending(path: "缓存"))
         #expect(parts["cache"] == cache)
         let other = try du(agent.library.appending(path: "随手放的.bin"))
@@ -225,6 +227,8 @@ import Testing
         #expect(parts["items"].map { $0 > 0 } == true)
     }
 
+    #if os(macOS)
+    // 只在 Mac 上：几个文件共用硬盘上同一份（克隆），Linux 的硬盘格式没有
     @Test("下库的缓存算在本地模型里，和运行环境共用的同一份只算一次（待定第 60 张；防：写成「缓存（缩略图）1.2 GB」，装一份库算两遍，已用空间虚高一大截）")
     func storageCountsClonesOnce() async throws {
         let agent = try await TestAgent.start()
@@ -250,6 +254,7 @@ import Testing
         let others = try du(agent.library.appending(path: "缓存")) - one
         #expect(parts["cache"] == others && others >= thumbnail, "缓存里不算下库的：\(parts)")
     }
+    #endif
 
     @Test("没下成的图片：几张、什么原因；联网后重试能下好") func failedDownloads() async throws {
         let agent = try await TestAgent.start()
@@ -359,16 +364,16 @@ import Testing
         .object(["type": .string("photo"), "url": .string("https://t.co/p"), "media_url_https": .string(url)])
     }
 
-    /// du -sk 数的（按块算），换成字节
+    /// du 数的（按块算），换成字节。只数文件：Linux 上每个文件夹自己也占一块，Mac 上不占
     func du(_ url: URL) throws -> Int64 {
         let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/du")
-        process.arguments = ["-sk", url.path]
+        process.executableURL = URL(filePath: "/bin/sh")
+        process.arguments = ["-c", #"find "$1" -type f -exec du -k {} + | awk '{ all += $1 } END { print all + 0 }'"#, "du", url.path]
         let pipe = Pipe()
         process.standardOutput = pipe
         try process.run()
         process.waitUntilExit()
         let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        return (Int64(text.split(separator: "\t").first ?? "") ?? -1) * 1024
+        return (Int64(text.trimmingCharacters(in: .whitespacesAndNewlines)) ?? -1) * 1024
     }
 }

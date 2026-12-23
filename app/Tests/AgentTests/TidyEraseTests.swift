@@ -71,7 +71,7 @@ import Testing
         // 删的两个和一个 15 MB 的挤在同一个包里，不到半成：restic 平常不清这种包，选了删除的要真清掉
         let item = try await mac.save("一条", ["图片/1.webp", "图片/2.webp", "视频/3.mp4"], bytes: 50_000)
         var big = Data(count: 15_000_000)
-        big.withUnsafeMutableBytes { arc4random_buf($0.baseAddress, $0.count) }
+        big.withUnsafeMutableBytes { arc4random_buf($0.baseAddress!, $0.count) }
         try big.write(to: mac.root.appending(path: "\(Self.folder("一条"))/大.bin"))
         for _ in 0..<3 { try await mac.backUp() }
         _ = try await mac.library.removeMedia(MediaAPI.Target(ids: [item], file: "1.webp"))

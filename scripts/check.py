@@ -161,7 +161,7 @@ def check_project_commands():
         found, _ = run_command(name, command)
         errors += found
     if not PROJECT_CHECKS:
-        notes.append('himind 不加：插件、网页、应用、全链路这些检查都在 工具/跑检查.sh 里，'
+        notes.append('himind 不加：插件、网页、应用、全链路这些检查都在 工具/跑检查.py 里，'
                      '本入口是它「规则」那一段最后调过来的，这里再调回去会兜圈子')
     return errors, notes
 

@@ -37,14 +37,19 @@ import Testing
         try FileManager.default.removeItem(at: agent.library.appending(path: folder).appending(path: Library.rawDataFile))
         let url = URL(string: "http://127.0.0.1:\(agent.agent.port)/v1/items?limit=3000")!
         var elapsed: [Double] = []
-        var size = 0
+        var first = Data()
         for _ in 0..<4 {
             let began = ContinuousClock.now
             let (data, response) = try await TestHTTP.session.data(from: url)
             let duration = began.duration(to: .now).components
             elapsed.append(Double(duration.seconds) * 1000 + Double(duration.attoseconds) / 1e15)
-            size = data.count
             #expect((response as? HTTPURLResponse)?.statusCode == 200)
+            // 内容逐条核对头一回的；后面几回和它一个字节不差就行（拆开核对一回要两秒多，比量速度本身还久）
+            guard first.isEmpty else {
+                #expect(data == first)
+                continue
+            }
+            first = data
             let items = try #require(JSONValue.parse(data)["items"].array)
             #expect(items.count == 3000)
             #expect(items.allSatisfy { item in
@@ -53,7 +58,7 @@ import Testing
             })
         }
         let steady = elapsed.dropFirst().sorted()
-        print("列表 3000 条：稳态中位数 \(steady[1]) ms，回话 \(size) bytes，全部 \(elapsed)")
+        print("列表 3000 条：稳态中位数 \(steady[1]) ms，回话 \(first.count) bytes，全部 \(elapsed)")
         #expect(steady[1] < 2000, "这里只守不失控；具体速度及同基线比较另记，严格门槛留第五段规模检查")
     }
 }

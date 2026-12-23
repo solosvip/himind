@@ -8,6 +8,20 @@ ab eval "localStorage.removeItem('himind.shortcuts'); $(cat $here/settingsHelper
 T=window.__set
 K=window.__keys
 expect "X 的列表开着一条" "!!$K.\$('.item-row[data-selected]')"
+# 按「?」到快捷键页（检查自己的准备）
+to_keys() {
+  ab eval "$K.press('shift+Slash')" >/dev/null
+  expect "到快捷键页（检查自己的准备）" "$T.title() === '快捷键' && $K.\$\$('.key-row').length > 0"
+}
+# 把「$1」的键换成 $2，换好以后格子里写着 $3（检查自己的准备）
+rekey() {
+  ab eval "$K.open('$1')" >/dev/null
+  expect "点开「$1」（检查自己的准备）" "$K.step('$1') === 'recording'"
+  ab eval "$K.press('$2')" >/dev/null
+  expect "「$1」换成 $3（检查自己的准备）" "$K.keys('$1') === '$3'"
+}
+
+if section 1 打开、有哪些; then
 check "没改过：行上的星星写着 S，菜单栏照默认的键" "$K.starTip() === 'S' && $K.menuKey('find') === 'cmd+KeyF' && $K.menuKey('toggleSidebar') === 'alt+cmd+KeyS'"
 
 # —— 「?」打开
@@ -30,6 +44,11 @@ ab eval "$T.search('键盘')" >/dev/null
 expect "搜「键盘」：只剩快捷键" "JSON.stringify($T.\$\$('.set-nav [data-tab]').map((r) => r.dataset.tab)) === '[\"快捷键\"]'"
 ab eval "$T.search('')" >/dev/null
 
+no_page_errors "快捷键：打开、有哪些"
+fi
+
+if section 2 换一组键; then
+to_keys
 # —— 换一组键
 ab eval "$K.row('标星或取消标星').scrollIntoView({ block: 'center', behavior: 'instant' }); $K.keep(); $K.open('标星或取消标星')" >/dev/null
 expect "点标星的 S：变成「请按下新的快捷键」，左边写怎么取消，下面的行不动" "$K.step('标星或取消标星') === 'recording' && $K.asking('标星或取消标星') === '请按下新的快捷键' && $K.hint('标星或取消标星') === '按 Esc 取消' && $K.still()"
@@ -63,6 +82,12 @@ check "按 S 不再标星" "$K.starred() === window.__star"
 ab eval "$K.press('KeyG'); $K.press('shift+Slash')" >/dev/null
 expect "再回到快捷键页" "$T.title() === '快捷键'"
 
+no_page_errors "快捷键：换一组键"
+fi
+
+if section 3 撞键、误触; then
+to_keys
+rekey 标星或取消标星 KeyG G
 # —— 撞了别的操作：先问
 ab eval "$K.row('标星或取消标星').scrollIntoView({ block: 'center', behavior: 'instant' }); $K.keep(); $K.open('标星或取消标星')" >/dev/null
 expect "点开标星" "$K.step('标星或取消标星') === 'recording'"
@@ -102,6 +127,14 @@ expect "按 ⌃G：打开搜索面板" "!!$K.\$('.search-panel')"
 ab eval "$K.press('Escape')" >/dev/null
 expect "关上搜索面板" "!$K.\$('.search-panel')"
 
+no_page_errors "快捷键：撞键、误触"
+fi
+
+if section 4 输入框里的撤销、没存上、全部恢复; then
+to_keys
+rekey 标星或取消标星 KeyG G
+rekey 放进分类 KeyS S
+rekey 搜索全部内容 ctrl+KeyG '⌃ G'
 # —— 输入框里 ⌘Z 永远归输入框
 ab eval "$K.open('撤销')" >/dev/null
 expect "点开撤销" "$K.step('撤销') === 'recording'"
@@ -133,13 +166,34 @@ expect "撤销：四个又是改过的" "$K.keys('标星或取消标星') === '�
 ab eval "$K.button('恢复所有快捷键', '全部恢复默认').click()" >/dev/null
 expect "再全部恢复默认" "$K.last() === '{}' && $K.button('恢复所有快捷键', '全部恢复默认').disabled"
 
+no_page_errors "快捷键：输入框里的撤销、没存上、全部恢复"
+fi
+
 # —— 哪一步都不跳：几种窗口宽度各走一遍（2026-11-30 用户定）
-for w in 1600 1280 1000 800 700; do
-  ab set viewport $w 900 >/dev/null
-  for name in 标星或取消标星 在浏览器中打开原帖 上一条; do
-    check "窗口宽 $w，改「$name」走完每一步：下面的行一像素都不动，键、按钮都在一条线上、不压着不伸出去" "$K.walk('$name').then((one) => one === 'ok' || one)"
+walk_at() {
+  local w name
+  for w in "$@"; do
+    ab set viewport $w 900 >/dev/null
+    for name in 标星或取消标星 在浏览器中打开原帖 上一条; do
+      check "窗口宽 $w，改「$name」走完每一步：下面的行一像素都不动，键、按钮都在一条线上、不压着不伸出去" \
+        "$K.walk('$name').then((one) => one === 'ok' || one)"
+    done
   done
-done
-ab set viewport 1440 900 >/dev/null
-ab eval "localStorage.removeItem('himind.shortcuts'); true" >/dev/null
-no_page_errors "设置「快捷键」"
+}
+if section 5 宽窗口里哪一步都不跳; then
+to_keys
+walk_at 1600 1280
+no_page_errors "快捷键：宽窗口里哪一步都不跳"
+fi
+
+if section 6 窄窗口里哪一步都不跳; then
+to_keys
+walk_at 1000 800
+no_page_errors "快捷键：窄窗口里哪一步都不跳"
+fi
+
+if section 7 最窄的窗口里哪一步都不跳; then
+to_keys
+walk_at 700
+no_page_errors "快捷键：最窄的窗口里哪一步都不跳"
+fi

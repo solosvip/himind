@@ -31,6 +31,9 @@ final class WordNode {
         let parser = XMLParser(data: data)
         parser.delegate = builder
         guard parser.parse(), let root = builder.root else { throw ZipArchive.Failure.broken }
+        #if os(Linux)
+        guard parser.parserError == nil else { throw ZipArchive.Failure.broken }  // 标签没关上文件就没了，Linux 也说读成了
+        #endif
         return root
     }
 

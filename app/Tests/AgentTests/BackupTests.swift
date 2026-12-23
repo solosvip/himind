@@ -10,7 +10,7 @@ import Testing
     typealias T = FakeTweets
     static let password = "correct horse battery"
 
-    /// 工具/取外部程序.sh 下的 restic（没下过就先下，核对过 SHA256），外面包一层 slowKeys
+    /// 工具/取外部程序.sh 下的 restic（没下过就先下，核对过 SHA256），外面包一层 quickKeys
     static func restic() throws -> URL {
         try #require(fast, "没拿到 restic：先跑 zsh 工具/取外部程序.sh")
     }
@@ -18,7 +18,8 @@ import Testing
     private static let fast: URL? = {
         let script = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../工具/取外部程序.sh").standardizedFileURL
         let process = Process()
-        process.executableURL = URL(filePath: "/bin/zsh")
+        // GitHub 的 Linux 机器上没有 zsh，那几行 bash 也认
+        process.executableURL = URL(filePath: FileManager.default.isExecutableFile(atPath: "/bin/zsh") ? "/bin/zsh" : "/bin/bash")
         process.arguments = [script.path]
         let out = Pipe()
         process.standardOutput = out
@@ -26,63 +27,77 @@ import Testing
         let printed = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
         let path = printed.split(separator: "\n").last.map(String.init) ?? ""
-        guard process.terminationStatus == 0, FileManager.default.isExecutableFile(atPath: path), !path.contains("'") else { return nil }
+        let cheap = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Support/cheap_key.py").path
+        guard process.terminationStatus == 0, FileManager.default.isExecutableFile(atPath: path), !(path + cheap).contains("'") else { return nil }
         let wrapper = TestTemp.root.appending(path: "restic-检查用.sh")
-        let text = slowKeys.replacingOccurrences(of: "@RESTIC@", with: path)
+        let text = quickKeys.replacingOccurrences(of: "@RESTIC@", with: path).replacingOccurrences(of: "@CHEAP@", with: cheap)
             .replacingOccurrences(of: "@TEMPLATES@", with: TestTemp.root.appending(path: "restic-空备份").path)
         guard (try? text.write(to: wrapper, atomically: true, encoding: .utf8)) != nil,
               (try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: wrapper.path)) != nil else { return nil }
         return wrapper
     }()
 
-    /// restic 建钥匙（init、改密码）时先量这台机器多快，定一个「核对一次密码要半秒」的强度，以后每回打开备份都要花这半秒；
-    /// 一条备份的检查要开它二三十回，CI 一轮多出十来分钟（待定第 78 张）。restic 没有开关调它，所以只在检查里：
-    /// 建钥匙那一下让它跑 5 毫秒停 45 毫秒，它以为机器很慢，定出最低的强度（scrypt 的 p 从 8、9 降到 1），每回打开从 0.7 秒降到 0.3 秒。
-    /// 别的命令原样交给 restic；停、超时的信号转给它；输入原样给它（改密码从输入读新密码）。不碰应用，备份的内容和真的一样。
-    /// 用 bash 不用 zsh：zsh 等一个被停停走走过的程序，拿到的退出码总是 19。起 restic 那一下打开作业控制（set -m）：
-    /// 不然放到后面跑的程序不理会「叫停」（INT），外框叫停、超时都停不下它
+    /// restic 从密码算出钥匙时故意算很久，每回打开备份都要花这一下；一条备份的检查要开它二三十回，CI 一轮多出十来分钟（待定第 78 张）。
+    /// 算多重写在备份的钥匙文件里，restic 没有开关调它，所以只在检查里：建钥匙的两样（新建备份、改密码）照旧由 restic 真做，
+    /// 做完把那把钥匙换成最轻的（Support/cheap_key.py：密码、总钥匙、备份的内容都不变，密码错了照样打不开）。
+    /// 2026-12-23 量的：打开一回从 0.53 秒降到 0.06 秒。换不成就算没过，不悄悄变慢。
+    /// 别的命令原样交给 restic；建钥匙的要等它做完再换，停、超时的信号转给它，输入原样给它（改密码从输入读新密码）。
+    /// 起 restic 那一下打开作业控制（set -m）：不然放到后面跑的程序不理会「叫停」（INT），外框叫停、超时都停不下它
     ///
     /// 还有两样只在检查里，省的都是 restic 白等的时间（2026-12-02 本机量的：最慢那条整理备份的检查单独跑 41 秒降到 23 秒，
     /// 两组整理备份的检查同时 6 条跑 105 秒降到 48 秒）：
     /// - 等锁：restic 每回加锁以后故意等 0.2 秒，再看有没有别的程序同时在加锁。只读的几样（列旧版本、列文件、找文件、比差异、数大小、读设置），
     ///   备份在本机文件夹、里面一把锁都没有时不加锁（restic 自带的 --no-lock）：每条检查用自己的临时备份，没有外人来抢，加锁必定成功，这一等是白等。
     ///   里面有锁（检查故意留下的、被叫停的程序留下的、应用自己正在写的）照旧加锁，应用碰到锁怎么办照样测得到。写的命令一律照旧。
-    /// - 新建：上面停停走走的办法会让整个新建慢十倍（一次 4.6 秒）。在本机文件夹新建时，同一个密码只真建一回、留一份空备份当模子
-    ///  （照旧停停走走，钥匙强度一样），以后复制模子（几十毫秒）。这样同一轮检查里各个备份的编号一样：应用不用这个编号，
+    /// - 新建：在本机文件夹新建时，同一个密码只真建一回、留一份空备份当模子，以后复制模子（几十毫秒）。
+    ///   这样同一轮检查里各个备份的编号一样：应用不用这个编号，
     ///   restic 只拿它给缓存分文件夹：同一个资料库里两个地方编号一样时共用一份缓存，restic 把对方的当成过期删掉，最多多读一回备份；
-    ///   缓存里的都按内容取名、读时核对，读不错。服务器上的、文件夹里已经有东西的照旧真建
-    static let slowKeys = #"""
+    ///   缓存里的都按内容取名、读时核对，读不错。服务器上的、文件夹里已经有东西的照旧真建（服务器上的建完也换成轻钥匙）
+    static let quickKeys = #"""
         #!/bin/bash
         restic='@RESTIC@'
-        slow() {
+        run() {
           set -m; "$restic" "$@" <&0 &
-          pid=$! stop=; set +m
-          trap 'stop=1; kill -CONT $pid 2>/dev/null; kill -INT $pid 2>/dev/null' INT
-          trap 'stop=1; kill -CONT $pid 2>/dev/null; kill -TERM $pid 2>/dev/null' TERM
-          while [ -z "$stop" ] && kill -0 $pid 2>/dev/null; do
-            kill -STOP $pid 2>/dev/null; sleep 0.045; kill -CONT $pid 2>/dev/null; sleep 0.005
-          done
+          pid=$!; set +m
+          trap 'kill -INT $pid 2>/dev/null' INT
+          trap 'kill -TERM $pid 2>/dev/null' TERM
           while :; do wait $pid; code=$?; kill -0 $pid 2>/dev/null || return $code; done
         }
+        cheap() { RESTIC_PASSWORD="$1" /usr/bin/python3 -I '@CHEAP@' "$restic" "$2" "$3" || { echo "检查用的轻钥匙没换成" >&2; exit 1; }; }
         repo= prev=
         for a in "$@"; do [ "$prev" = --repo ] && repo=$a; prev=$a; done
+        # 假的备份服务器就在这台机器上：它的文件夹也直接看得到
+        here=${repo#sftp:server:}
         case "$1" in
           snapshots|ls|find|diff|stats|cat)
-            [ -n "$repo" ] && [ -d "$repo/locks" ] && [ -z "$(ls -A "$repo/locks")" ] && exec "$restic" "$1" --no-lock "${@:2}" ;;
+            [ -n "$here" ] && [ -d "$here/locks" ] && [ -z "$(ls -A "$here/locks")" ] && exec "$restic" "$1" --no-lock "${@:2}" ;;
           init)
+            if [ "$here" != "$repo" ]; then
+              run "$@" || exit $?
+              [ ! -d "$here/keys" ] || cheap "$RESTIC_PASSWORD" "$here" "$(ls "$here/keys")"
+              exit 0
+            fi
             if [ "${repo#/}" != "$repo" ] && { [ ! -e "$repo" ] || [ -z "$(ls -A "$repo")" ]; }; then
               mkdir -p '@TEMPLATES@'
               from="@TEMPLATES@/$(printf %s "$RESTIC_PASSWORD" | /usr/bin/shasum -a 256 | cut -c1-16)"
               if [ ! -d "$from" ]; then
                 made="$from.$$" args=() prev=
                 for a in "$@"; do if [ "$prev" = --repo ]; then args+=("$made"); else args+=("$a"); fi; prev=$a; done
-                slow "${args[@]}" >/dev/null || exit $?
+                run "${args[@]}" >/dev/null || exit $?
+                cheap "$RESTIC_PASSWORD" "$made" "$(ls "$made/keys")"
                 ln -s "$made" "$from" 2>/dev/null || from=$made
               fi
               mkdir -p "$repo" && cp -R "$from/." "$repo/" && exit 0
-            fi
-            slow "$@"; exit $? ;;
-          key) slow "$@"; exit $? ;;
+            fi ;;
+          key)
+            if [ -d "$here/keys" ]; then
+              before=$(ls "$here/keys") new=$(cat)
+              run "$@" <<<"$new" || exit $?
+              for name in $(ls "$here/keys"); do
+                case "$before" in *"$name"*) ;; *) cheap "$new" "$here" "$name" ;; esac
+              done
+              exit 0
+            fi ;;
         esac
         exec "$restic" "$@"
         """#

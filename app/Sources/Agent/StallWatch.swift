@@ -112,7 +112,7 @@ final class StallWatch: @unchecked Sendable {
     private func send(_ probe: Probe) {
         let name = probe.name
         waiting[name] = now()
-        probe.ask { [weak self] in self?.queue.async { self?.waiting[name] = nil } }
+        probe.ask { [weak self] in self?.queue.async { [weak self] in self?.waiting[name] = nil } }
     }
 
     private func say(_ stall: Stall) {

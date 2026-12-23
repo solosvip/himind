@@ -1,16 +1,11 @@
 # 网页检查：设置（browserCheck.sh 拼进来跑，第 1 段第 21 张工单）。
 # 新原型里这四条检查改写过来：设置纵向留白、设置的底子、设置侧栏分组、设置分组的写法（按「收进来、沉淀、发出去、himind」分组，界面整理第 07 张）。
 # 还有：齿轮、⌘,、菜单栏「设置」打开设置；搜设置；空间数字；在访达中显示；后台没开；Tab 的顺序和读屏念的名字；
-# 各种窗口宽度、侧栏收起和浮出；减少动态效果。「收集」那一页在 collectPage.sh。每个 ✓ 后面写着它防什么问题。
-ab set viewport 1440 900 >/dev/null  # 自己设窗口大小：分几路跑时，前一个脚本可能改过（原来进来时是 1440×900）
-move_to() { local xy; xy=$(ab eval "$1"); xy=${xy//\"/}; ab mouse move ${=xy} >/dev/null; }
+# 各种窗口宽度、侧栏收起和浮出、减少动态效果在 settingsWidths.sh，「收集」那一页在 collectPage.sh。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 open_settings_page
 
-# 到一页：侧栏里的页，或者「收集」里点进去的三页；页名在工具栏上怎么写
-go_page() { case $1 in 浏览器插件|iPhone|Telegram) enter_entrance $1;; *) ab eval "$T.tab('$1').click()" >/dev/null;; esac; }
-page_title() { case $1 in 浏览器插件) print 'Chrome 插件「保存一切」';; iPhone) print 'iPhone 快捷指令';; Telegram) print 'Telegram 机器人';; *) print -r -- $1;; esac; }
-
+if section 1 打开设置、搜设置、藏着的高级; then
 # —— 打开设置：侧栏底部的齿轮、⌘,、菜单栏「设置」
 check "齿轮那颗按钮写着「设置」" "$T.\$('[data-foot=settings]').getAttribute('aria-label') === '设置'"
 ab eval "window.__listBefore = $T.listLook(); window.__openBefore = $T.\$('.win').dataset.detail + '|' + $T.\$('.item-row[data-selected]')?.dataset.itemId; $T.\$('[data-foot=settings]').click()" >/dev/null
@@ -77,34 +72,58 @@ expect "回到「关于」" "$T.title() === '关于'"
 ab eval "$T.tab('资料库').click()" >/dev/null
 expect "点侧栏的「资料库」：换到资料库" "$T.title() === '资料库' && !!$T.\$('.settings .set-store-legend')"
 
+no_page_errors "设置：打开、搜设置、藏着的高级"
+fi
+
 # —— 设置纵向留白、设置的底子、设置分组的写法（新原型的检查），每一页都看
+if section 2 每一页的样子; then
+enter_settings 收集
+expect "进了设置（检查自己的准备）" "$T.title() === '收集'"
+# 右边比一行还高的（外观的纸样）照它撑开，上下留白照这一行的
+set_h="((r) => $T.px(r.dataset.two === undefined ? '--h-set-row' : '--h-set-row-2'))"
+out_h="((c) => $T.box(c).height + parseFloat($T.css(c, 'marginTop')) + parseFloat($T.css(c, 'marginBottom')))"
+end_h="((r) => Math.max(0, ...[...(r.querySelector('.set-end')?.children ?? [])].map((c) => Math.round(($out_h)(c)))))"
+pad_h="((r) => parseFloat($T.css(r, 'paddingTop')) + parseFloat($T.css(r, 'paddingBottom')))"
+row_h="((r) => Math.max(($set_h)(r), ($end_h)(r) + ($pad_h)(r)))"
+bad_rows="$T.\$\$('.settings .set-row').filter((r) => Math.round($T.box(r).height) !== ($row_h)(r)) \
+  .map((r) => [r.dataset.row, $T.box(r).height, ($row_h)(r)])"
+# 防：说明里有小一号的字（路径）把那一行撑高 1 像素，名字跟着偏半像素
+plain_rows="$T.\$\$('.settings .set-row[data-two]').filter((r) => Math.round($T.box(r).height) === ($set_h)(r))"
+label_top="$plain_rows.map((r) => $T.box(r.querySelector('.set-label')).top - $T.box(r).top)"
+drawn="$T.\$\$('.settings .set-card').length > 0 && !$T.\$('.settings').textContent.includes('正在')"
 for page in 收集 浏览器插件 iPhone Telegram 'AI 功能' 模型 资料库 '给其他 AI 用' 外观 关于; do
-  go_page $page
-  expect "$page：画出来了" "$T.title() === '$(page_title $page)' && $T.\$\$('.settings .set-card').length > 0 && !$T.\$('.settings').textContent.includes('正在')"
-  check "$page：每个分组块里第一行、最后一行的字离块边至少 12（块不另加边距，留白是行自己的，和行与行之间一样）" "$T.tight().length === 0 || (console.log($T.tight()), false)"
-  check "$page：组与组隔 32，组标题的字到分组块 12" "$T.groupGaps().every((x) => x === 32) && $T.headToCard().every((x) => x === 12)"
-  check "$page：组标题半粗深色（设置页的字那档，比别处大一号），和行里的字对齐；整组的说明收在标题后面的 ⓘ 里，和标题在一条线上" "$T.headProblems().length === 0"
-  check "$page：组下面没有小字（说明都在标题下面；这几页没有要提醒的话）" "$T.\$\$('.settings .set-foot').length === 0"
-  check "$page：分组块是浅灰、没有阴影，直接放在纸上（中间不垫白板）" "$T.\$\$('.settings .set-card').every((c) => $T.css(c, 'backgroundColor') === $T.bg('--c-group') && $T.css(c, 'boxShadow') === 'none') && $T.css($T.\$('.settings'), 'backgroundColor') === 'rgba(0, 0, 0, 0)' && $T.css($T.\$('.list-pane .scroller'), 'backgroundColor') === 'rgba(0, 0, 0, 0)'"
-  check "$page：纸上的次要小字都用玻璃上那档灰" "$T.glassText().every((x) => $T.css(x, 'color') === $T.color('--c-text-2-glass'))"
-  check "$page：窗口 1440 宽时分组块 800 宽（新原型量的），居中在列表那一栏里" "$T.\$\$('.settings .set-card').every((c) => Math.round($T.box(c).width) === 800)"
-  # 右边比一行还高的（外观的纸样）照它撑开，上下留白照这一行的
-  set_h="((r) => $T.px(r.dataset.two === undefined ? '--h-set-row' : '--h-set-row-2'))"
-  out_h="((c) => $T.box(c).height + parseFloat($T.css(c, 'marginTop')) + parseFloat($T.css(c, 'marginBottom')))"
-  end_h="((r) => Math.max(0, ...[...(r.querySelector('.set-end')?.children ?? [])].map((c) => Math.round(($out_h)(c)))))"
-  pad_h="((r) => parseFloat($T.css(r, 'paddingTop')) + parseFloat($T.css(r, 'paddingBottom')))"
-  row_h="((r) => Math.max(($set_h)(r), ($end_h)(r) + ($pad_h)(r)))"
-  bad_rows="$T.\$\$('.settings .set-row').filter((r) => Math.round($T.box(r).height) !== ($row_h)(r)) \
-    .map((r) => [r.dataset.row, $T.box(r).height, ($row_h)(r)])"
-  check "$page：一行 48 高、带说明的 68（令牌 h-set-row、h-set-row-2）" "$bad_rows.length === 0 || JSON.stringify($bad_rows)"
-  # 防：说明里有小一号的字（路径）把那一行撑高 1 像素，名字跟着偏半像素
-  plain_rows="$T.\$\$('.settings .set-row[data-two]').filter((r) => Math.round($T.box(r).height) === ($set_h)(r))"
-  label_top="$plain_rows.map((r) => $T.box(r.querySelector('.set-label')).top - $T.box(r).top)"
-  check "$page：带说明的每一行（没被右边撑高的），名字离行顶一样远，不差半像素" "new Set($label_top).size <= 1 || JSON.stringify($label_top)"
+  checks "await $T.goPage('$page'); await $T.until(() => $drawn)" \
+    "$page：画出来了" "$drawn" \
+    "$page：每个分组块里第一行、最后一行的字离块边至少 12（块不另加边距，留白是行自己的，和行与行之间一样）" \
+    "$T.tight().length === 0 || JSON.stringify($T.tight())" \
+    "$page：组与组隔 32，组标题的字到分组块 12" \
+    "$T.groupGaps().every((x) => x === 32) && $T.headToCard().every((x) => x === 12)" \
+    "$page：组标题半粗深色（设置页的字那档，比别处大一号），和行里的字对齐；整组的说明收在标题后面的 ⓘ 里，和标题在一条线上" \
+    "$T.headProblems().length === 0 || JSON.stringify($T.headProblems())" \
+    "$page：组下面没有小字（说明都在标题下面；这几页没有要提醒的话）" \
+    "$T.\$\$('.settings .set-foot').length === 0" \
+    "$page：分组块是浅灰、没有阴影，直接放在纸上（中间不垫白板）" \
+    "$T.\$\$('.settings .set-card').every((c) => $T.css(c, 'backgroundColor') === $T.bg('--c-group') \
+      && $T.css(c, 'boxShadow') === 'none') \
+      && $T.css($T.\$('.settings'), 'backgroundColor') === 'rgba(0, 0, 0, 0)' \
+      && $T.css($T.\$('.list-pane .scroller'), 'backgroundColor') === 'rgba(0, 0, 0, 0)'" \
+    "$page：纸上的次要小字都用玻璃上那档灰" \
+    "$T.glassText().every((x) => $T.css(x, 'color') === $T.color('--c-text-2-glass'))" \
+    "$page：窗口 1440 宽时分组块 800 宽（新原型量的），居中在列表那一栏里" \
+    "$T.\$\$('.settings .set-card').every((c) => Math.round($T.box(c).width) === 800)" \
+    "$page：一行 48 高、带说明的 68（令牌 h-set-row、h-set-row-2）" \
+    "$bad_rows.length === 0 || JSON.stringify($bad_rows)" \
+    "$page：带说明的每一行（没被右边撑高的），名字离行顶一样远，不差半像素" \
+    "new Set($label_top).size <= 1 || JSON.stringify($label_top)"
 done
 check "次要小字在白纸上的分组块里过 4.5:1" "$T.ratio($T.rgba($T.color('--c-text-2-glass')), $T.over($T.rgba($T.bg('--c-group')), [255, 255, 255])) >= 4.5"
 no_page_errors "设置的每一页"
 
+fi
+
+if section 3 资料库、后台没开、关于、Tab 的顺序; then
+enter_settings 关于
+expect "进了设置（检查自己的准备）" "$T.title() === '关于'"
 # —— 资料库：位置、在访达中显示、空间
 ab eval "$T.tab('资料库').click()" >/dev/null
 expect "位置写着资料库文件夹的完整路径" "$T.row('位置').querySelector('.set-mono').textContent === $T.settings().libraryPath"
@@ -120,7 +139,7 @@ expect "后台在重数：先显示上回数的，下面写「3分钟前的结�
 ab eval "window.__asked = $storage_asked; $T.settings().storage.items += 1e9; Object.assign($T.settings().storageCount, { measuring: false, measuredAt: new Date().toISOString() })" >/dev/null
 expect "重数完了：隔一会儿自己再要，换成新的数，那一句不见了（防：一直显示几分钟前的数）" "$storage_asked > window.__asked && !$T.row('已用空间').querySelector('[data-note=重数]') && $T.row('已用空间').querySelector('.set-val').textContent === '3.1 GB'"
 ab eval "window.__asked = $storage_asked" >/dev/null
-ab wait 2500 >/dev/null
+ab wait 800 >/dev/null  # 检查里隔 0.2 秒问一次（假后台的 quickPolls.ts），这么久够它问四回
 check "数完了就不再隔一会儿要（防：设置页开着一直叫后台数）" "$storage_asked === window.__asked"
 ab eval "Object.assign($T.settings().storageCount, { measuring: true, measuredAt: null }); $reopen_library" >/dev/null
 expect "一回都没数过、还没数完：写「正在计算」，不画分段条" "$T.row('已用空间')?.querySelector('.set-val')?.textContent === '正在计算' && $T.\$\$('.set-store-bar > i').length === 0"
@@ -163,134 +182,5 @@ check "再按 Tab 到「导出到」的下拉框（照从上到下的顺序）" 
 ab eval "$T.\$('.set-nav input').focus()" >/dev/null
 ab press Tab >/dev/null
 check "侧栏里 Tab 从「搜索设置」挪到分页那几行（第一行收集）" "document.activeElement?.dataset.tab === '收集'"
-
-# —— 各种窗口宽度、侧栏收起和浮出
-for width in 1280 1000 720; do
-  ab set viewport $width 800 >/dev/null
-  for page in 收集 浏览器插件 资料库 关于; do
-    go_page $page
-    sleep 0.3
-    check "$width 宽、$page：不横着滚，字和按钮不伸出卡片、不叠在一起" "$T.overflow().length === 0 || (console.log(JSON.stringify($T.overflow())), false)"
-  done
-done
-# 窄到侧栏开着放不下设置那一栏（settings-min-w，2026-12-05 用户定 600）：侧栏自己收起，宽回来自己出来（待定第 77 张）
-pages=(收集 浏览器插件 iPhone Telegram 'AI 功能' 模型 资料库 备份 统计 '给其他 AI 用' 外观 快捷键 关于)
-fits=$(ab eval "$T.px('--win-inset') + $T.px('--sidebar-w') + $T.px('--panel-gap') + $T.px('--block-inset') + $T.px('--settings-min-w')")
-ab set viewport $fits 800 >/dev/null
-expect "$fits 宽：侧栏开着、设置那一栏正好是设置最窄（settings-min-w）" "$T.\$('.win').dataset.sidebar === 'open' && $T.box($T.\$('.list-pane')).width === $T.px('--settings-min-w')"
-for page in 'AI 功能' 模型; do
-  ab eval "$T.tab('$page').click()" >/dev/null
-  sleep 0.3
-  check "设置那一栏最窄时，$page：选模型的下拉框、「使用 ChatGPT 登录」还在文字右边（防：挤到 400 时掉到文字下面，说明折成三行）" \
-    "!$T.dropped().some((name) => /翻译|校对|ChatGPT/.test(name)) || (console.log(JSON.stringify($T.dropped())), false)"
-done
-for page in $pages; do
-  go_page $page
-  sleep 0.3
-  check "侧栏开着时设置那一栏最窄、$page：不横着滚，字、按钮、下拉框不伸出卡片、不叠在一起" "$T.overflow().length === 0 || (console.log(JSON.stringify($T.overflow())), false)"
-done
-ab set viewport $((fits - 1)) 800 >/dev/null
-expect "再窄 1：侧栏自己收起，设置铺满那一栏（防：设置挤成一格一格）" "$T.\$('.win').dataset.sidebar === 'closed' && $T.box($T.\$('.list-pane')).width > $T.px('--settings-min-w')"
-ab set viewport 520 800 >/dev/null
-card="$T.box($T.\$('.settings .set-card')).width"
-expect "520 宽（最窄）：侧栏还收着，设置铺满那一栏" "$T.\$('.win').dataset.sidebar === 'closed' && $card >= 520 - 2 * $T.px('--sp-32') - 3 * $T.px('--win-inset')"
-for page in $pages; do
-  go_page $page
-  sleep 0.3
-  check "520 宽、侧栏收着、$page：不横着滚，字、按钮、下拉框不伸出卡片、不叠在一起" "$T.overflow().length === 0 || (console.log(JSON.stringify($T.overflow())), false)"
-done
-check "侧栏收着时「‹ 返回」挪到工具栏，写着回哪一页" "$T.visible($T.\$('.tb-setback button')) && $T.\$('.tb-setback button').getAttribute('aria-label') === '返回 全部推文'"
-ab eval "$T.key('KeyS', 'ß', { altKey: true })" >/dev/null
-expect "放不下时按 ⌥⌘S：侧栏浮在上面，里面是设置的分页" "$T.\$('.win').dataset.sidebar === 'closed' && $T.\$('.win').dataset.peek === 'in' && $T.navGroups().length === 4"
-ab eval "$T.tab('模型').click()" >/dev/null
-expect "在浮着的侧栏里选一页：到那一页，侧栏收回" "$T.title() === '模型' && !$T.\$('.win').dataset.peek"
-move_to "'480 400'"
-move_to "'2 400'"
-expect "侧栏收起时鼠标停在窗口最左边：浮出来的侧栏里也是设置的分页" "$T.\$('.win').dataset.peek === 'in' && $T.navGroups().length === 4"
-move_to "'480 400'"
-expect "鼠标离开：浮出来的侧栏收回" "!$T.\$('.win').dataset.peek"
-ab set viewport 1440 900 >/dev/null
-expect "拉回 1440：侧栏自己回来（收起是窗口窄了，不是你收的），分组块照样 800 宽" "$T.\$('.win').dataset.sidebar === 'open' && Math.round($T.box($T.\$('.settings .set-card')).width) === 800"
-ab eval "$T.key('KeyS', 'ß', { altKey: true })" >/dev/null
-expect "1440 宽按 ⌥⌘S 收起侧栏：分组块照样 800 宽" "$T.\$('.win').dataset.sidebar === 'closed' && Math.round($T.box($T.\$('.settings .set-card')).width) === 800"
-ab set viewport 680 800 >/dev/null
-ab set viewport 1440 900 >/dev/null
-expect "自己收的拉窄再拉回来：侧栏还收着（防：把你收起的当成窗口窄了收的，宽回来又冒出来）" "$T.\$('.win').dataset.sidebar === 'closed'"
-ab eval "$T.key('KeyS', 'ß', { altKey: true })" >/dev/null
-expect "再按 ⌥⌘S 侧栏回来，分组块还是 800 宽" "$T.\$('.win').dataset.sidebar === 'open' && Math.round($T.box($T.\$('.settings .set-card')).width) === 800"
-
-# —— 灰色分组块里的控件（待定第 70 张）：一页一页看。下拉框、输入框、次要按钮都是白底带轻影（DESIGN.md「骨架」：灰上不叠灰）；下拉框的箭头贴右边
-ab eval "(async () => {
-  const white = (el) => { const s = getComputedStyle(el); return s.backgroundColor === 'rgb(255, 255, 255)' && s.boxShadow === $T.shadow('--sh-control'); };
-  const seen = window.__ingroup = { wrong: [], arrow: [], select: 0, input: 0 };
-  await $T.eachPage((page) => {
-  const at = (el) => page + '：' + (el.closest('[data-row]')?.dataset.row ?? el.textContent);
-  for (const el of $T.\$\$('.set-card .select, .set-card .text-input, .set-card .button[data-variant=secondary]')) {
-  if (!el.getBoundingClientRect().width) continue;
-  if (!white(el)) seen.wrong.push(at(el));
-  if (el.matches('.text-input')) seen.input += 1;
-  if (!el.matches('.select')) continue; seen.select += 1;
-  const gap = el.getBoundingClientRect().right - el.querySelector('.icon').getBoundingClientRect().right;
-  if (Math.abs(gap - $T.px('--sp-8')) > 0.5) seen.arrow.push(at(el) + ' ' + gap); } });
-  return true; })()" >/dev/null
-ingroup_report() { print -r -- "  当时：$(ab eval 'JSON.stringify(window.__ingroup)')"; }
-check "每一页都看到了下拉框、输入框（检查自己的准备）" "window.__ingroup.select >= 5 && window.__ingroup.input >= 2" || { ingroup_report; false; }
-check "灰块里的下拉框、输入框、次要按钮都是白底带轻影（防：灰上叠灰，看不出是能点的）" "window.__ingroup.wrong.length === 0" || { ingroup_report; false; }
-check "下拉框的箭头都贴右边（防：跟着文字走，一列箭头对不齐）" "window.__ingroup.arrow.length === 0" || { ingroup_report; false; }
-# 行间细线画在自己那一行的顶上（待定第 71 张）：一页一页量，画线的那一段要自己定位，不然线跑到页面最顶上；接着上一行说的（滑块、三步）不画
-ab eval "(async () => {
-  const seen = window.__lines = { wrong: [], plain: [], count: 0 };
-  await $T.eachPage((page) => {
-  for (const el of $T.\$\$('.set-card > * + *, .set-source + .set-source')) {
-  if (!el.getBoundingClientRect().width) continue;
-  if (getComputedStyle(el, '::before').content === 'none') { seen.plain.push(page + '：' + el.className); continue; }
-  seen.count += 1;
-  if (getComputedStyle(el).position === 'static') seen.wrong.push(page + '：' + (el.dataset.row ?? el.className)); } });
-  return true; })()" >/dev/null
-check "每一页都看到了行间细线（检查自己的准备）" "window.__lines.count >= 10" || { print -r -- "  当时：$(ab eval 'JSON.stringify(window.__lines)')"; false; }
-check "每一段的细线都画在自己顶上（防：Telegram 三步的那条线跑到页面最顶上）" \
-  "window.__lines.wrong.length === 0" || { print -r -- "  当时：$(ab eval 'JSON.stringify(window.__lines)')"; false; }
-check "滑块、Telegram 的三步上面不画线（防：线从滑块的圆钮上穿过去）" "window.__lines.plain.length >= 3 && window.__lines.plain.every((name) => /set-slider|set-tg/.test(name))" || { print -r -- "  当时：$(ab eval 'JSON.stringify(window.__lines)')"; false; }
-enter_entrance Telegram
-expect "到 Telegram 那一页（检查自己的准备）" "$T.title() === 'Telegram 机器人' && !!$T.\$('.set-tg-form .button')"
-check "「连接」按钮和左边的输入框中线对齐（防：高低差 2 像素）" "(() => { const mid = (el) => { const r = $T.box(el); return (r.top + r.bottom) / 2; }; return Math.abs(mid($T.\$('.set-tg-form .button')) - mid($T.\$('.set-tg-form .text-input'))) < 0.25; })()"
-ab eval "$T.tab('AI 功能').click()" >/dev/null
-expect "到 AI 功能（检查自己的准备）" "$T.title() === 'AI 功能' && !!$T.row('翻译')?.querySelector('.select')"
-pick="$T.row('翻译').querySelector('.select')"
-over="getComputedStyle($pick).backgroundImage"
-move_to "$T.center($pick)"
-expect "鼠标放上去（检查自己的准备）" "$pick.matches(':hover') && $over.includes($T.color('--c-hover'))"
-ab mouse down >/dev/null
-expect "灰块里的下拉框按下比悬停再深一层（防：按了没反馈）" "$pick.matches(':active') && $over.includes($T.color('--c-press'))"
-ab mouse up >/dev/null
-expect "松开就打开菜单（检查自己的准备）" "$pick.getAttribute('aria-expanded') === 'true'"
-ab press Escape >/dev/null
-expect "Esc 收起菜单（检查自己的准备）" "$pick.getAttribute('aria-expanded') !== 'true'"
-ab mouse move 4 4 >/dev/null
-
-# —— 减少动态效果：空间条不滑
-ab set media light reduced-motion >/dev/null
-expect "后台浏览器照系统开了「减少动态效果」来" "matchMedia('(prefers-reduced-motion: reduce)').matches"
-ab eval "$T.tab('资料库').click()" >/dev/null
-expect "空间的分段条变宽变窄不带动画" "!!$T.\$('.set-store-bar > i') && $T.css($T.\$('.set-store-bar > i'), 'transitionDuration') === '0s'"
-ab set media light >/dev/null
-expect "检查完关掉「减少动态效果」" "!matchMedia('(prefers-reduced-motion: reduce)').matches"
-no_page_errors "设置"
-
-# —— 网页进程被系统关掉（内存紧的时候），外框带 ?reopened 重开网页（待定第 144 张）：回到原来那一页、设置的同一栏；平常打开照旧是首页
-ab eval "$T.tab('快捷键').click()" >/dev/null
-expect "到设置「快捷键」" "$T.title() === '快捷键'"
-ab open "http://127.0.0.1:$port/web/index.html?reopened" >/dev/null
-ab wait --fn "window.__fakeShell?.loaded === true && !!document.querySelector('.win')" >/dev/null 2>&1 || true
-ab eval "$(cat $here/settingsHelpers.js)" >/dev/null
-expect "外框重开网页：还在设置「快捷键」（防：正在设置里，忽然回到推文列表）" "$T.title() === '快捷键' && !!$T.\$('.settings[data-tab=\"快捷键\"]')"
-check "地址里的 ?reopened 读完就去掉（防：以后再整页重开也当成外框重开的，落不回首页）" "!new URLSearchParams(location.search).has('reopened')"
-ab eval "$T.\$('.sb [data-leave]').click()" >/dev/null
-expect "重开以后点「返回」：回到首页的推文列表（防：没有上一页可退，卡在设置里）" "!document.querySelector('.settings') && !!$T.\$('.item-row')"
-ab eval "$T.\$('[data-foot=settings]').click()" >/dev/null
-expect "又进设置" "!!document.querySelector('.settings')"
-ab open "http://127.0.0.1:$port/web/index.html" >/dev/null
-ab wait --fn "window.__fakeShell?.loaded === true && !!document.querySelector('.win')" >/dev/null 2>&1 || true
-ab eval "$(cat $here/settingsHelpers.js)" >/dev/null
-expect "平常打开（不带 ?reopened）：照旧落在首页的推文列表（防：himind 重新打开也回到上回那一页）" "!document.querySelector('.settings') && !!$T.\$('.item-row')"
-no_page_errors "外框重开网页"
+no_page_errors "设置：资料库、关于、Tab 的顺序"
+fi

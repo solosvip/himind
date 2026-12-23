@@ -1,0 +1,12 @@
+module IOKit [system] {
+  header "empty.h"
+  export *
+  explicit module ps {
+    header "ps.h"
+    export *
+  }
+  explicit module pwr_mgt {
+    header "pwr_mgt.h"
+    export *
+  }
+}

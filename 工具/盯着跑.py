@@ -26,7 +26,7 @@ from pathlib import Path
 开始 = re.compile(r'Test (.+?) started\.')
 结束 = re.compile(r'Test (.+?) (?:passed|failed) after|Test (.+?) skipped')
 颜色 = re.compile(r'\x1b\[[0-9;]*m')
-# 停住时抓的现场放这里：和全链路、截图对比的现场一样放在 /tmp/himind-shots/<仓库文件夹名>/ 下，CI 没过或有偶发时整个留在虚拟机里
+# 停住时抓的现场放这里：和全链路、截图对比的现场一样放在 /tmp/himind-shots/<仓库文件夹名>/ 下，没过时由工作流传成附件
 现场 = os.environ.get('HIMIND_STALL_SCENE') or f'/tmp/himind-shots/{Path(__file__).resolve().parents[1].name}/盯着跑'
 
 
@@ -93,7 +93,8 @@ def 抓现场(进程号):
         shutil.rmtree(现场, ignore_errors=True)
         os.makedirs(现场)
         抓 = []
-        for 号 in 号们:
+        # Linux 上没有 sample：各线程的那份抓不了，各任务在等什么照抓
+        for 号 in 号们 if shutil.which('sample') else []:
             名字 = subprocess.run(['ps', '-o', 'comm=', '-p', str(号)], capture_output=True, text=True, timeout=5).stdout.strip()
             文件 = os.path.join(现场, f'{os.path.basename(名字) or "进程"}-{号}.txt')
             抓.append(subprocess.Popen(['sample', str(号), '3', '-file', 文件], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
@@ -104,9 +105,9 @@ def 抓现场(进程号):
     except (OSError, subprocess.SubprocessError) as 错:
         print(f'━━ 盯着跑：没抓到各线程停在哪：{错}', flush=True)
         return
-    还有 = f'、各任务在等什么（swift-inspect，{任务} 个进程）' if 任务 else ''
-    if 抓到:
-        print(f'━━ 盯着跑：停掉之前抓了一份各线程停在哪（sample，{len(抓到)} 个进程）{还有}：{现场}', flush=True)
+    几样 = ([f'各线程停在哪（sample，{len(抓到)} 个进程）'] if 抓到 else []) + ([f'各任务在等什么（swift-inspect，{任务} 个进程）'] if 任务 else [])
+    if 几样:
+        print(f'━━ 盯着跑：停掉之前抓了一份{"、".join(几样)}：{现场}', flush=True)
     else:
         print(f'━━ 盯着跑：没抓到各线程停在哪（sample 一个都没抓成，{len(号们)} 个进程）', flush=True)
 
@@ -115,7 +116,7 @@ def 抓任务(号们):
     """只在 CI 里：sample 抓完以后，再用 swift-inspect 把每个进程里 Swift 的任务等在哪、actor 什么状态印下来，一个进程一个「-任务.txt」。
     待定 155：停住时测试进程里一条干活的线程都没有，二十几条互不相干的检查一起不动，sample 看不出它们卡在哪个 await；
     这份能看出每条用例是在 Swift Testing 的排队里等位置（resume function 是 _runTestCases）还是在检查里等一个回话，排队那个 actor 有没有活压着。
-    swift-inspect 要管理员身份才读得了别的进程：CI 虚拟机里 sudo 免密；用户自己的 Mac 上不叫（不悄悄用管理员身份跑东西）。
+    swift-inspect 要管理员身份才读得了别的进程：GitHub 的机器上 sudo 免密；用户自己的 Mac 上不叫（不悄悄用管理员身份跑东西）。
     回抓成了几个；抓不成的写进文件里，不挡着停。"""
     if not os.environ.get('GITHUB_ACTIONS'):
         return 0

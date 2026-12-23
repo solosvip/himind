@@ -1,0 +1,11 @@
+# 插件检查每一段上回用了几秒：几台机器一起跑时照它分匀（web/checks/lib/shares.zsh）。不手改，由 web/checks/takeSeconds.py 照 GitHub 上的记录写
+Reddit 10.7
+YouTube 4.9
+公众号 14.5
+哔哩哔哩 5.6
+小红书 4.6
+抖音 4.7
+推文收件箱 1.1
+推特 4.2
+网页 5.6
+自己更新 5.7

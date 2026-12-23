@@ -206,7 +206,7 @@ import Testing
         try writer.seek(toOffset: UInt64(before.st_size - 2))
         try writer.write(contentsOf: Data("X".utf8))
         try writer.close()
-        var times = [before.st_atimespec, before.st_mtimespec]
+        var times = [before.st_mtimespec, before.st_mtimespec]  // 头一个是读取时间，拨成几点都行
         #expect(utimensat(AT_FDCWD, fake.file.path, &times, 0) == 0)
         var after = stat()
         #expect(stat(fake.file.path, &after) == 0)
