@@ -19,6 +19,8 @@ extension Library {
     func document(_ id: Int64) throws -> MediaDetail.Document? {
         guard let item = try database.detailItem(id), item.source == Source.file.id else { return nil }
         let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
-        return try existingRawData(in: folder).flatMap { LocalFileAdapter().document($0, id: id) }
+        guard var reply = try existingRawData(in: folder).flatMap({ LocalFileAdapter().document($0, id: id) }) else { return nil }
+        reply.backup = try database.tidy.detail(folder: item.folder, item: id)
+        return reply
     }
 }

@@ -51,8 +51,9 @@ function Viewer({ viewing, shell }: { viewing: Viewing; shell: Shell }) {
   const moved = useRef<-1 | 1 | null>(null);
   const image = images[index]!;
   const many = images.length > 1;
-  const backup = useHeldBackup(image.file?.item);
-  const restore = image.file && backup && restorable(backup, { image: image.file.name }) ? <RestoreAction item={image.file.item} backup={backup} /> : undefined;
+  const held = image.file?.item ?? image.original;
+  const backup = useHeldBackup(held);
+  const restore = held !== undefined && backup && restorable(backup, { image: image.file?.name }) ? <RestoreAction item={held} backup={backup} /> : undefined;
 
   const chrome = () => [...(root.current?.querySelectorAll<HTMLElement>('.qv-bar, .qv-nav') ?? [])];
   const flip = (delta: -1 | 1) => {

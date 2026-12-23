@@ -14,12 +14,12 @@ export function saveEntries(shell: Shell, image: ViewImage, onGone: () => void):
   return [{ kind: 'heading', label: '导出图片' }, ...formatEntries(shell, image, onGone)];
 }
 
-/** 两种格式那两项（详情里右键的「导出图片 ▸」下一级就是它们） */
+/** 两种格式那两项（详情里右键的「导出图片 ▸」下一级就是它们）；电脑上拖进来的不是 WebP，第一项是原文件 */
 export function formatEntries(shell: Shell, image: ViewImage, onGone: () => void): MenuEntry[] {
-  return [
-    { label: 'WebP', shortcut: '体积小', onSelect: () => void saveImage(shell, image, 'webp', onGone) },
-    { label: 'PNG', shortcut: '兼容性好', onSelect: () => void saveImage(shell, image, 'png', onGone) },
-  ];
+  const first: MenuEntry = image.src?.startsWith('himind://files/local/')
+    ? { label: '原文件', shortcut: '不转换', onSelect: () => void saveImage(shell, image, 'original', onGone) }
+    : { label: 'WebP', shortcut: '体积小', onSelect: () => void saveImage(shell, image, 'webp', onGone) };
+  return [first, { label: 'PNG', shortcut: '兼容性好', onSelect: () => void saveImage(shell, image, 'png', onGone) }];
 }
 
 export async function saveImage(shell: Shell, image: ViewImage, format: ImageFormat, onGone: () => void) {

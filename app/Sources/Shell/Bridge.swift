@@ -105,6 +105,13 @@ final class Bridge {
                 let reply = await saveOriginal(id: id, src: src, format: format, name: name, into: saver)
                 if asked == generation { send(reply) }
             }
+        case .saveDragged(let id, let item, let name, let folder):
+            guard let saver = exportSaver(folder) else { return send(BridgeMessage.response(id: id, status: 400, body: Self.error(Self.unknownFolder))) }
+            let asked = generation
+            Task {
+                let reply = await saveDragged(id: id, item: item, name: name, into: saver)
+                if asked == generation { send(reply) }
+            }
         case .refused(let id, let reason):
             send(BridgeMessage.response(id: id, status: 400, body: Self.error(reason)))
         case .open(let url):
@@ -342,10 +349,23 @@ final class Bridge {
         return await store(id: id, data: reply.body, format: format, name: name, into: saver ?? self.saver)
     }
 
+    /// 把一条电脑上的图片的原件照原样拷进导出到的文件夹
+    func saveDragged(id: Int, item: Int64, name: String, into saver: ImageSaver) async -> [String: Any] {
+        switch await originalFile(id: id, item) {
+        case .failed(let reply): return reply
+        case .at(let original): return await store(id: id) { try saver.keep(original, name: name) }
+        }
+    }
+
     /// 交给 ImageSaver 存进导出到的文件夹，记下存了哪个（之后只给在访达里显示这些）
     private func store(id: Int, data: Data, format: ImageSaver.Format, name: String, into saver: ImageSaver) async -> [String: Any] {
+        await store(id: id) { try saver.save(data, as: format, name: name) }
+    }
+
+    /// 在后台线程写一个文件，记下存到哪、回给网页
+    private func store(id: Int, _ write: @escaping @Sendable () throws -> URL) async -> [String: Any] {
         do {
-            let file = try await Task.detached { try saver.save(data, as: format, name: name) }.value
+            let file = try await Task.detached { try write() }.value
             let path = file.path(percentEncoded: false)
             saved.insert(path)
             return BridgeMessage.response(id: id, status: 200, body: Self.path(path))

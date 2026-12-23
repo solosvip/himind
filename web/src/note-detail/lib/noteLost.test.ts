@@ -8,5 +8,6 @@ describe('图文详情里打不开的图、视频写什么（待定第 163 张�
     expect(lostLabel('video', { src: 'himind://files/item/7/2.mp4?v=1', state: 'gone' }, false)).toBe('原视频已不可访问');
     expect(lostLabel('image', { src: 'himind://files/item/7/1.webp?v=1', state: 'done' }, true)).toBe('本机文件已丢失');
     expect(lostLabel('image', { src: 'himind://files/item/7/1.webp?v=1', state: 'done' }, false)).toBeUndefined();
+    expect(lostLabel('image', { src: 'himind://files/local/7?v=1', state: 'done' }, true, true)).toBe('本机文件已损坏');
   });
 });

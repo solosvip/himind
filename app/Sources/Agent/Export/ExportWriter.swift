@@ -17,7 +17,7 @@ struct ExportWriter: Sendable {
     }
 
     struct Written: Sendable {
-        /// 这条导成的文件夹
+        /// 这条导成的文件夹；电脑上拖进来的导原件时是那个文件
         let folder: URL
         /// 拿不到的图片视频几个
         let missing: Int
@@ -32,10 +32,15 @@ struct ExportWriter: Sendable {
     func write(_ plan: Library.ExportPlan, as format: ExportAPI.Format, into parent: URL, quality: Int, lines: Int? = nil, gate: @escaping Gate,
                step: @escaping @Sendable (ExportAPI.Step) -> Void = { _ in }) async throws -> Written {
         let fm = FileManager.default
+        // 电脑上拖进来的导「视频」「图片」「文件」：就那一份原件，给文件本身、不套文件夹
+        if format == .media, plan.files.isEmpty, let original = plan.original { return try Self.copy(original, into: parent) }
         // 藏起来的那个用固定的短名字：不管这条的名字多长都建得出来
         let draft = parent.appending(path: ".himind-导出-\(UUID().uuidString)", directoryHint: .isDirectory)
         try fm.createDirectory(at: draft, withIntermediateDirectories: false)
         do {
+            // 原件丢了的拿不到：和原网站没有了的一样，算一个
+            var lost = 0
+            if let original = plan.original, (try? fm.copyItem(at: original, to: draft.appending(path: original.lastPathComponent))) == nil { lost = 1 }
             var remote: [String: String] = [:]
             var fetching: [String: [(file: Library.ExportPlan.File, target: URL)]] = [:]
             var online: [(file: Library.ExportPlan.File, target: URL)] = []
@@ -81,9 +86,24 @@ struct ExportWriter: Sendable {
             }
             // 取消了就不改成正式的名字（防：取消时刚好下完，留下一个不算在「导好的」里的文件夹）
             try Task.checkCancellation()
-            return Written(folder: try Self.settle(draft, as: plan.name, in: parent), missing: remote.count)
+            return Written(folder: try Self.settle(draft, as: plan.name, in: parent), missing: remote.count + lost)
         } catch {
             try? fm.removeItem(at: draft)
+            throw error
+        }
+    }
+
+    /// 原件照原名拷进 parent，重名的加「 2」「 3」
+    private static func copy(_ original: URL, into parent: URL) throws -> Written {
+        guard FileManager.default.fileExists(atPath: original.path) else { throw Rejection(status: 410, message: "本机文件已丢失") }
+        let ending = original.pathExtension.isEmpty ? "" : "." + original.pathExtension
+        let draft = parent.appending(path: ".himind-导出-\(UUID().uuidString)\(ending)", directoryHint: .notDirectory)
+        do {
+            try FileManager.default.copyItem(at: original, to: draft)
+            try Task.checkCancellation()
+            return Written(folder: try settle(draft, as: original.deletingPathExtension().lastPathComponent, ending: ending, in: parent), missing: 0)
+        } catch {
+            try? FileManager.default.removeItem(at: draft)
             throw error
         }
     }

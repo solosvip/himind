@@ -13,6 +13,10 @@ extension ItemDetail {
         public var videos: [String]
         /// 普通网页的原版里只在备份里的那几样，原版/ 里的文件名（网页这条线第 06 张）；没有不写
         public var pages: [String]?
+        /// 电脑上拖进来的原件只在备份里（丢了、坏了）；不是不写
+        public var original: Bool?
+        /// 那份原件还在、但坏了（详情里写「已损坏」不写「已丢失」）；不是不写
+        public var damaged: Bool?
         /// 在哪几个备份位置（编号，和 BackupAPI 的一样）；删了还没备份过一回的是空的：哪个位置都可能有
         public var places: [String]
         /// 都定了恢复（在整理备份里、详情里点的），还没取回来
@@ -21,7 +25,7 @@ extension ItemDetail {
         public var problem: String?
 
         public init(folder: String, kinds: [TidyAPI.Kind], images: [String], videos: [String], places: [String], restoring: Bool, problem: String? = nil,
-                    pages: [String]? = nil) {
+                    pages: [String]? = nil, original: Bool? = nil, damaged: Bool? = nil) {
             self.folder = folder
             self.kinds = kinds
             self.images = images
@@ -30,6 +34,8 @@ extension ItemDetail {
             self.places = places
             self.restoring = restoring
             self.problem = problem
+            self.original = original
+            self.damaged = damaged
         }
     }
 }

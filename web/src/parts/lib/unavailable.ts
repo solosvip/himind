@@ -4,3 +4,6 @@ export const unavailableLabel = (kind: 'image' | 'clip' | 'video') => (kind === 
 
 /** 存好了、本机的文件却打不开（丢了、坏了），备份里还有（备份整理第 10 张） */
 export const LOCAL_LOST_LABEL = '本机文件已丢失';
+
+/** 电脑上拖进来的原件另分得出「还在、但坏了」（后台详情里带着） */
+export const localLostLabel = (damaged: boolean | undefined) => (damaged ? '本机文件已损坏' : LOCAL_LOST_LABEL);

@@ -109,6 +109,7 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
       name: names[i] ?? '',
       ...(fromSite(one.src) ? { remote: true } : {}),
       ...(one.file ? { file: { item: restore.item, name: one.file, state: one.state } } : {}),
+      ...(restore.backup?.original ? { original: restore.item } : {}),
     }));
   const view = (k: number, from: HTMLElement) => viewImages(list(), k, from);
 
@@ -124,7 +125,7 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
                 <Picture
                   src={one.src}
                   edge={false}
-                  lostLabel={lostLabel('image', one, action !== null)}
+                  lostLabel={lostLabel('image', one, action !== null, restore.backup?.damaged)}
                   action={action}
                   data-fit={!follow && Math.abs(own - ratio) / ratio > 0.08 ? 'contain' : undefined}
                 />

@@ -37,6 +37,16 @@ describe('整条、几条的下载和导出', () => {
     expect(waiting[0]).toMatchObject({ disabled: true });
   });
 
+  test('电脑上拖进来的没有下载记录：导出里照样有原件那一项（防：只给 MD、网页，原件导不出来）', () => {
+    const exported: string[] = [];
+    const entries = itemFileEntries(files({}), 1, { ...run(), export: (format) => exported.push(format) }, true, [], { label: '文件', icon: 'doc' });
+    expect(exportsOf(entries)).toEqual(['文件', 'MD 文档', 'HTML 网页']);
+    const [exporting] = entries;
+    const first = exporting && 'submenu' in exporting ? exporting.submenu![0] : undefined;
+    if (first && 'onSelect' in first) first.onSelect!();
+    expect(exported).toEqual(['media']);
+  });
+
   test('原网站已经没有了的不算：只剩拿不到的时没有下载、删除，导出也不给「图片和视频」', () => {
     const gone = itemFileEntries(files({ gone: 2 }), 1, run());
     expect(labels(gone)).toEqual(['导出']);

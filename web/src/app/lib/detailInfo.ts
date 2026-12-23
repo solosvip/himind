@@ -8,6 +8,8 @@ import { shownReasons } from '../../reasons';
 import type { Filing } from './useFiling';
 
 export interface DetailInfoActions {
+  /** 拖进来的原件丢了、坏了（开着的详情交来的备份信息说的）：「处理」那行不写存了几张原图 */
+  originalLost: boolean;
   /** 侧栏的分类（照侧栏的顺序；还没要到是 null） */
   categories: Pick<Categories, 'list'>;
   /** 知识库（找进过的条目的标题）；还没读出来是 null */
@@ -47,6 +49,6 @@ export function detailInfo(shown: Item, actions: DetailInfoActions): { bar: Info
       reveal: () => actions.onReveal(shown),
       kb: onKb && { title: shown.kb === undefined ? null : (entryById(actions.kb, shown.kb)?.title ?? '知识库条目'), open: () => onKb(shown) },
     },
-    rows: { proc: onKb && { state: shown.proc ?? null, images: shown.media.length, retry: () => actions.onRetry(shown) } },
+    rows: { proc: onKb && { state: shown.proc ?? null, images: actions.originalLost ? 0 : shown.media.length, retry: () => actions.onRetry(shown) } },
   };
 }

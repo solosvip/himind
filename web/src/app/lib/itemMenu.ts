@@ -5,7 +5,7 @@
 // 转文字（视频转文字第 04 张：选着的里有带视频的推文才有，几条一起排上），现在处理（搜索第 06 张：打开了语义搜索才有，插到本地处理队列最前面），隔一条线，移到废纸篓（⌘⌫，第 15 张；废纸篓里的换成「从废纸篓放回」「彻底删除」）。
 // 进知识库（L，第 34 张；就一条且进过的是「查看知识库条目」）跟着知识库藏着：run.kb 不给就没有这一项。
 import type { Item, ItemExportFormat, MediaFiles } from '../../bridge';
-import { exportTiers, itemFileEntries } from '../../media-files';
+import { exportTiers, itemFileEntries, type Originals } from '../../media-files';
 import type { MenuEntry } from '../../parts';
 import { keyText } from '../../shortcuts';
 import { originalLabel, sourceById } from '../../sources';
@@ -48,6 +48,14 @@ const TRANSCRIBED: readonly string[] = ['x', 'douyin', 'xhs', 'reddit'];
  *  电脑上拖进来的视频本身就是（「视频」这一栏） */
 const hasVideo = (item: Item) => item.source === 'video' || (TRANSCRIBED.includes(item.source) && item.media.some((one) => one.kind === 'video'));
 
+/** 选着的里有电脑上拖进来的：都是一种写它的名字，混着写「原文件」 */
+function originalsOf(items: readonly Item[]): Originals | undefined {
+  const local = items.flatMap((item) => sourceById(item.source) ?? []).filter((source) => source.local);
+  const [first] = local;
+  if (!first) return undefined;
+  return local.every((source) => source.id === first.id) ? { label: first.word, icon: first.icon } : { label: '原文件', icon: 'doc' };
+}
+
 export function itemMenu(items: readonly Item[], run: ItemMenuRun): MenuEntry[] {
   const [one] = items;
   if (!one) return [];
@@ -78,7 +86,7 @@ export function itemMenu(items: readonly Item[], run: ItemMenuRun): MenuEntry[] 
       download: () => run.download(items),
       remove: () => run.removeFiles(items),
       export: (format, lines) => run.export(items, format, lines),
-    }, !binned, exportTiers(items, run.files.converter === true)),
+    }, !binned, exportTiers(items, run.files.converter === true), originalsOf(items)),
     ...(!binned && items.some(hasVideo) ? [{ label: '转写', icon: 'video', onSelect: () => run.transcribe(items) } as const] : []),
     ...(run.process && !binned ? [{ label: '立即处理', icon: 'moon', onSelect: () => run.process!(items) } as const] : []),
     { kind: 'separator' },

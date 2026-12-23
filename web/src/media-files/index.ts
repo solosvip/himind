@@ -4,7 +4,7 @@
 // 导出这件活（整条收藏、一个视频的一档：进度、取消、导完说一句）也在这里。
 // 只在备份里的图片、视频「从备份恢复」（备份整理第 10 张）：详情里替换图上那一行、右键菜单那一项也在这里。
 // 对外只有这一个入口。
-export { imageFileEntries, itemFileEntries, kindsText, videoFileEntries, videoRemoveEntries } from './lib/menus';
+export { imageFileEntries, itemFileEntries, kindsText, videoFileEntries, videoRemoveEntries, type Originals } from './lib/menus';
 export { exportTiers } from './lib/exportTiers';
 export type { ItemFileRun, OneFileRun } from './lib/menus';
 export { downloadItems, filesOf, guessFiles, removeItemFiles } from './lib/itemFiles';

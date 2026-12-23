@@ -51,12 +51,36 @@ struct ImageSaver {
         } catch {
             throw Self.failure(error)
         }
+        return try place(name, ending: format.rawValue) { try body.write(to: $0, options: [.withoutOverwriting]) }
+    }
+
+    /// 电脑上拖进来的图片存「原文件」：照原样拷一份，扩展名跟着原件
+    func keep(_ original: URL, name: String) throws(Failure) -> URL {
+        guard FileManager.default.fileExists(atPath: original.path) else { throw Failure(description: "本机文件已丢失") }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            throw Self.failure(error)
+        }
+        // 先拷成临时名字再改名（和 ExportWriter.copy 一样）：中途硬盘满了、拔了，不在正式名字上留半个文件
+        let draft = folder.appending(path: ".himind-导出-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: draft) }
+        do {
+            try FileManager.default.copyItem(at: original, to: draft)
+        } catch {
+            throw Self.failure(error)
+        }
+        return try place(name, ending: original.pathExtension) { try FileManager.default.moveItem(at: draft, to: $0) }
+    }
+
+    /// 一个个试：已经有了就换下一个名字（不盖掉的那一下写成了才算数，不会两次存成同一个）
+    private func place(_ name: String, ending: String, write: (URL) throws -> Void) throws(Failure) -> URL {
         let base = Self.clean(name)
-        // 一个个试：已经有了就换下一个名字（.withoutOverwriting 写的那一下才算数，不会两次存成同一个）
         for n in 1...1000 {
-            let file = folder.appending(path: (n == 1 ? base : "\(base) \(n)") + "." + format.rawValue)
+            let numbered = n == 1 ? base : "\(base) \(n)"
+            let file = folder.appending(path: ending.isEmpty ? numbered : "\(numbered).\(ending)")
             do {
-                try body.write(to: file, options: [.withoutOverwriting])
+                try write(file)
                 return file
             } catch CocoaError.fileWriteFileExists {
                 continue
@@ -86,7 +110,7 @@ struct ImageSaver {
 
     /// 系统读得懂的图（WebP、JPEG……）写成 PNG，原尺寸
     static func png(_ data: Data) throws(Failure) -> Data {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = upright(source) else {
             throw Failure(description: "无法读取此图片")
         }
         let out = NSMutableData()
@@ -96,6 +120,14 @@ struct ImageSaver {
         CGImageDestinationAddImage(destination, image, nil)
         guard CGImageDestinationFinalize(destination) else { throw Failure(description: "无法转换为 PNG") }
         return out as Data
+    }
+
+    /// 照片里记着「要转着看」的（拖进来的手机照片），按转好的样子取：PNG 不认那个记号
+    private static func upright(_ source: CGImageSource) -> CGImage? {
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        guard (properties?[kCGImagePropertyOrientation] as? Int ?? 1) != 1 else { return CGImageSourceCreateImageAtIndex(source, 0, nil) }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
     /// 没有权限（系统设置里没让 himind 用「下载」文件夹）时说清楚去哪里开
