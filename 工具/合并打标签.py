@@ -7,6 +7,7 @@
 （撞到过两回）。所以把顺序和每一步的核对写死在这里：
   合之前：PR 还开着；标题末尾写着版本号（「（v0.4.69）」）；这个标签本地和 GitHub 上都还没有；PR 里的 版本管理.md 有这一版的条目；
           「全部检查」最新那一次跑完且通过（之前取消、失败的旧记录不算数）；GitHub 说可以合（CLEAN）。
+          苹果机器那两组没变时闸不等它们，还把排着队的停掉：只剩它们没跑完、被停掉，也算可以合；它们真没过照样不合。
   合之后：PR 变成「已合并」；GitHub 上 main 最新的提交就是这次合并出来的那个、标题是 PR 标题；main 上的 版本管理.md 有这一版的条目。
   合完自己收本地那条分支（GitHub 上的由仓库设置合并后自动删）：没有 PR 以外的提交、没被哪个文件夹占着才删。不用 gh 的 --delete-branch：
           它连占着这条分支的 worktree 文件夹一起删，没提交的东西跟着没了（2026-11-30 合 #236）。
@@ -22,6 +23,7 @@ import subprocess
 import sys
 
 检查名 = '全部检查'
+苹果机器 = ('真窗口', '只在Mac')   # 和 工具/CI/要不要跑.py 里的一样，小测试对着
 
 
 def 版本号(标题):
@@ -40,6 +42,14 @@ def 最新检查(rollup, 名字=检查名):
     """同名检查可能有好几次（取消了重跑、推了新提交），只看最后开始的那一次。"""
     同名 = [c for c in rollup if c.get('name') == 名字]
     return max(同名, key=lambda c: c.get('startedAt') or '') if 同名 else None
+
+
+def 只差苹果机器(rollup):
+    """没绿的只有闸不等的那两组，而且只是没跑完、被停掉（工具/CI/闸.py），不是没过。"""
+    没绿的 = [最新检查(rollup, 名) for 名 in {c.get('name') for c in rollup}]
+    没绿的 = [c for c in 没绿的 if c.get('conclusion') not in ('SUCCESS', 'SKIPPED', 'NEUTRAL')]
+    return all(str(c.get('name')).split(' ')[0] in 苹果机器 and (c.get('status') != 'COMPLETED' or c.get('conclusion') == 'CANCELLED')
+               for c in 没绿的)
 
 
 def 合前问题(pr, 已有标签, 版本管理):
@@ -62,7 +72,7 @@ def 合前问题(pr, 已有标签, 版本管理):
         问题.append('「%s」还没跑完（%s），等它跑完：gh pr checks %s --watch' % (检查名, 检查.get('status'), pr.get('number')))
     elif 检查.get('conclusion') != 'SUCCESS':
         问题.append('「%s」最新那次没通过（%s）：%s' % (检查名, 检查.get('conclusion'), 检查.get('detailsUrl', '')))
-    elif pr.get('mergeStateStatus') != 'CLEAN':
+    elif pr.get('mergeStateStatus') != 'CLEAN' and not (pr.get('mergeStateStatus') == 'UNSTABLE' and 只差苹果机器(pr['statusCheckRollup'])):
         问题.append('GitHub 说现在还不能合（%s）；UNKNOWN 多半是刚推完，过几秒再跑一次' % pr.get('mergeStateStatus'))
     return 问题
 

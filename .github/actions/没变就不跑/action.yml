@@ -1,0 +1,40 @@
+# 每台取好代码以后第一件事：这一份要用的文件一个字没变、上回又是一次就过的，后面的步子都不跑，几秒内绿着退出。
+# 什么算没变、什么时候不许看上回的，见 工具/CI/没变.py。用法（后面每一步都带上 if）：
+#   - id: before
+#     uses: ./.github/actions/没变就不跑
+#     with: { name: "${{ env.HIMIND_PART }}" }
+#   - if: steps.before.outputs.same != 'yes'
+# 过了以后用 记下一次过 存一条，下回才有得看。
+name: 没变就不跑
+description: 上回一次就过、要用的文件一个字没变的，这回不跑
+inputs:
+  name:
+    description: 这一台的名字，比如「后台 3/7」
+    required: true
+outputs:
+  same:
+    description: 写 yes 就是不用跑了
+    value: ${{ steps.found.outputs.cache-matched-key != '' && 'yes' || 'no' }}
+  key:
+    description: 这一份的钥匙，交给 记下一次过；空的就是每回都跑、不记
+    value: ${{ steps.key.outputs.key }}
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env: { NAME: "${{ inputs.name }}" }
+      run: python3 工具/CI/没变.py 看 "$NAME"
+    # 只问有没有，不下载：是哪一趟写在名字最后一段。名字对不上全的，照开头找最新的一条
+    - id: found
+      if: steps.key.outputs.read == 'yes'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/himind-passed
+        key: ${{ steps.key.outputs.key }}none
+        restore-keys: ${{ steps.key.outputs.key }}
+        lookup-only: true
+    - if: steps.found.outputs.cache-matched-key != ''
+      shell: bash
+      env: { FOUND: "${{ steps.found.outputs.cache-matched-key }}" }
+      run: python3 工具/CI/没变.py 说 "$FOUND"
