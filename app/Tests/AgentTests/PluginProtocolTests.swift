@@ -27,6 +27,7 @@ import Testing
         let pageLimit = value(#"const MAX_PAGE_BYTES = ([\d *]+);"#)?
             .split(separator: "*").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }.reduce(1, *)
         #expect(pageLimit == PluginProtocol.maxPageBytes)
+        #expect(value(#"const MAX_LIVE_FILES = (\d+);"#) == String(LivePack.mostFiles))
     }
 
     @Test("路径和状态") func pathsAndStatuses() {
@@ -36,6 +37,7 @@ import Testing
         #expect(value(#"uncollect: "([^"]+)""#) == PluginProtocol.Path.uncollect)
         #expect(value(#"hello: "([^"]+)""#) == PluginProtocol.Path.hello)
         #expect(value(#"page: "([^"]+)""#) == PluginProtocol.Path.page)
+        #expect(value(#"live: "([^"]+)""#) == PluginProtocol.Path.live)
         #expect(value(#"webDot: "([^"]+)""#) == PluginProtocol.Path.webDot)
         #expect(value(#"tooBig: "([^"]+)""#) == PagePack.Problem.tooBig.rawValue)
         #expect(value(#"notPacked: "([^"]+)""#) == PagePack.Problem.notPacked.rawValue)

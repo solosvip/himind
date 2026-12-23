@@ -53,6 +53,7 @@ extension Library {
               let raw = try existingRawData(in: root.appending(path: folder, directoryHint: .isDirectory)) else { return nil }
         var page = WebAdapter.facts(in: raw)
         page?.problem = pageProblem(folder: folder)?.rawValue
+        page?.live = try liveShelf(item: item).flatMap { LiveAddress(item: item, place: $0.catalog.at).url?.absoluteString }
         return page
     }
 

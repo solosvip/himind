@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 // 浏览器插件和后台之间的约定。唯一来源是 浏览器插件/通用/协议.js，这里照抄；
 // 两边对不对得上由 PluginProtocolTests 核对（它直接读 协议.js）。
@@ -23,6 +24,10 @@ enum PluginProtocol {
         static let hello = "/v1/hello"
         /// 普通网页的原版（网页这条线第 03 张，PagePackRoutes）：正文存好以后接着交，正文是 Chrome 的整页打包，不是 JSON。只收插件发来的
         static let page = "/v1/page"
+        /// 会动的网页的源代码（网页这条线第 09 张，LivePageRoutes）：原版交完以后接着交，拼法见 LivePack，不是 JSON。只收插件发来的
+        static let live = LiveAddress.prefix
+        /// 正文是一整个网页的那两样：多大照 maxPageBytes，别的照 maxBodyBytes
+        static let heavy: Set<String> = [page, live]
         /// 普通网页的小圆钮（网页这条线第 04 张）：hide 是用户刚在网页上右键关掉的网站（没有就空着）；
         /// 回 {"status": "ok", "on": 整个出不出现, "hidden": [关了的网站]}。恢复、总开关只在 himind 的设置里。只收插件发来的
         static let webDot = "/v1/dot"

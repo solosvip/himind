@@ -24,6 +24,9 @@
     // 普通网页的原版（网页这条线第 03 张）：正文收下以后接着交，正文是 Chrome 的整页打包（不是 JSON），地址后面写哪一条、网页当时多宽多高（pagePath）；
     // 打不成包、太大没交的，写上为什么（PAGE_PROBLEMS），不带正文。回 { status: "ok" }。只收插件发来的
     page: "/v1/page",
+    // 会动的网页的源代码（网页这条线第 09 张，源代码.js）：原版交完以后接着交，拼法见 源代码.js 的 pack，地址后面写哪一条（livePath）。
+    // 回 { status: "ok" } 只是收下了，放不放得动 himind 自己断网试。只收插件发来的
+    live: "/v1/live",
   });
   // POST /v1/collect 成功时只会返回其中一个状态，带 item_id（这一条在 himind 里的编号，「在 himind 里看」照它定位）；
   // accepted、restored 还带 undo（撤销凭证，见 API.uncollect）；拒绝时返回 rejected + error。
@@ -45,6 +48,8 @@
   const MAX_BODY_BYTES = 16 * 1024 * 1024;
   // 一页的原版最多多大，后台也按这个数拒收
   const MAX_PAGE_BYTES = 60 * 1024 * 1024;
+  // 一份源代码里最多几个文件，后台也按这个数拒收；多大照 MAX_PAGE_BYTES
+  const MAX_LIVE_FILES = 600;
   // 原版没交成是为什么：太大、Chrome 没打成包。himind 记下来，详情里照它说
   const PAGE_PROBLEMS = Object.freeze({ tooBig: "too_big", notPacked: "not_packed" });
 
@@ -114,15 +119,23 @@
     return `${API.page}?${new URLSearchParams(problem ? { item, problem } : { item, width, height })}`;
   }
 
+  /** 交源代码的地址：item 是收件回话里的编号 */
+  function livePath(item) {
+    if (!Number.isSafeInteger(item) || item <= 0) throw new Error("Missing item id");
+    return `${API.live}?item=${item}`;
+  }
+
   globalThis.HimindProtocol = Object.freeze({
     API,
     COLLECT_STATUS,
     DEFAULT_PORT,
     KINDS,
     MAX_BODY_BYTES,
+    MAX_LIVE_FILES,
     MAX_PAGE_BYTES,
     PAGE_PROBLEMS,
     VERSION,
+    livePath,
     localUrl,
     makeCollect,
     makeCollectedQuery,

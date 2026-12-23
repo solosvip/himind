@@ -188,11 +188,12 @@ export interface Shell extends LocalFilesApi {
   /** 侧栏底部的任务（第 34 张工单，taskProtocol.ts）：还在整理、抓取失败的是哪几条；重新抓取，回真的重抓了的那几条 */
   tasks(): Promise<Result<Tasks>>;
   retry(ids: number[]): Promise<Result<number[]>>;
-  /** 一条收藏在访达中显示、选中它的 内容.md（详情下面「文件路径」那一行、菜单里本机文件的那一项，公众号这条线第 21 张）：
-   * 只给编号，外框问后台在哪；挪走了、只存了链接、后台没开 message 说为什么 */
+  /** 在访达中显示一条收藏、选中它的 内容.md（公众号这条线第 21 张）：只给编号，外框问后台在哪；挪走了、只存了链接、后台没开 message 说为什么 */
   revealItem(id: number): Promise<Result<{ path: string }>>;
   /** 公众号原版的地址（公众号这条线第 03 张）：详情里装原版的框打开它 */
   pageAddress(id: number): string;
+  /** 会动的网页放在框里的地址（网页这条线第 09 张）：后台给的那个；检查里换成一份假网页 */
+  liveAddress(address: string): string;
   /** 公众号原版里一段视频的播放地址（公众号这条线第 20 张）：后台按段去微信现取 */
   wechatVideoAddress(id: number, video: string): string;
   /** 问后台这段视频取不取得到：取不到 message 说为什么（删了、原文改了、连不上微信） */
@@ -213,10 +214,8 @@ export interface Shell extends LocalFilesApi {
   transcribe: TranscribeApi;
   /** 后台在不在、有新东西、窗口在不在前台。后台在不在、窗口在不在前台已经知道的，一订上就先告诉一遍 */
   subscribe(listener: (event: ShellEvent) => void): () => void;
-  /**
-   * 外框叫网页到哪一页、打开哪一条（插件提示里的「在 himind 里看」）。只办一回：himind 刚打开、主界面还没来听时先记着，
-   * 第一个来听的拿走（不像 subscribe 那样谁来都再说一遍，免得以后重新挂上时又跳一回）
-   */
+  /** 外框叫网页到哪一页、打开哪一条（插件提示里的「在 himind 里看」）。只办一回：himind 刚打开、主界面还没来听时先记着，
+   * 第一个来听的拿走（不像 subscribe 那样谁来都再说一遍，免得以后重新挂上时又跳一回） */
   onShow(listener: (show: ShowItem) => void): () => void;
   /** 窗口最上面那一条里的按钮在哪（外框拿其余的空白拖窗口） */
   reportControls(rects: Rect[]): void;
@@ -434,6 +433,7 @@ export function createShell(transport: Transport): WindowShell {
     }),
     revealItem: async (item) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'item', item })), parseSaved, '文件位置'),
     pageAddress: (id) => transport.pageAddress?.(id) ?? `himind://page/${id}/${encodeURIComponent('原版.html')}`,
+    liveAddress: (address) => transport.liveAddress?.(address) ?? address,
     wechatVideoAddress: (id, video) => transport.wechatVideoAddress?.(id, video) ?? wechatVideoAddress(id, video),
     wechatVideo: (id, video) => send('POST', WECHAT_VIDEO_PATH, wechatVideoBody(id, video), parseWechatVideo, '公众号视频'),
     pageImage: (id, src) => (transport.pageImage ? transport.pageImage(id, src) : pageImageFile(id, src)),

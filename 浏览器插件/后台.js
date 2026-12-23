@@ -2,8 +2,8 @@
 
 // 插件后台：网页里的按钮不能直接连本机 himind，由这里转交。只转发，不存任何收藏的内容；
 // 只记两样，himind 没开时照它们走：哪些来源开着自动保存（autoSaveOf），普通网页的小圆钮在哪些网站上关了（小圆钮设置.js）。
-// 自己向 himind 报到、比 himind 带的那份旧就自己重新加载：在 报到.js。
-importScripts("通用/协议.js", "报到.js", "小圆钮设置.js");
+// 自己向 himind 报到、比 himind 带的那份旧就自己重新加载：在 报到.js。会动的网页的源代码怎么取：在 源代码.js。
+importScripts("通用/协议.js", "报到.js", "小圆钮设置.js", "源代码.js");
 
 const protocol = globalThis.HimindProtocol;
 const REQUEST_TIMEOUT_MS = 10000;
@@ -83,8 +83,8 @@ const originOf = (address) => {
   }
 };
 
-/** 内容在框里的网页（网页这条线第 07 张）：问一遍各个框多大，找到外层说的那一个，放进去读。找不到、读不到回 null */
-async function readFrame(tabId, { src, width, height, title }) {
+/** 内容在框里的网页（网页这条线第 07 张）：问一遍各个框多大，找到外层说的那一个。回它的编号；找不到是 null */
+async function findFrame(tabId, { src, width, height }) {
   const sizes = await chrome.scripting.executeScript({
     target: { tabId, allFrames: true },
     func: () => ({ href: location.href, width: innerWidth, height: innerHeight }),
@@ -92,8 +92,14 @@ async function readFrame(tabId, { src, width, height, title }) {
   const near = (one, other) => Math.abs(one - other) <= FRAME_SLACK;
   const same = sizes.filter(({ frameId, result }) => frameId !== 0 && result && near(result.width, width) && near(result.height, height));
   const match = same.find(({ result }) => originOf(result.href) === originOf(src)) || same[0];
-  if (!match) return null;
-  const target = { tabId, frameIds: [match.frameId] };
+  return match ? match.frameId : null;
+}
+
+/** 放进那个框里读正文。找不到、读不到回 null */
+async function readFrame(tabId, { title, ...frame }) {
+  const frameId = await findFrame(tabId, frame);
+  if (frameId === null) return null;
+  const target = { tabId, frameIds: [frameId] };
   await chrome.scripting.executeScript({ target, files: WEB_READER });
   const [read] = await chrome.scripting.executeScript({ target, func: (named) => globalThis.HimindWebPage.readFrame(named), args: [title] });
   return read?.result || null;
@@ -129,6 +135,17 @@ async function sendPage(tabId, { item, width, height }) {
   return problem ? { kind: "problem", problem } : result;
 }
 
+// 会动的网页（网页这条线第 09 张）：原版交完、按钮已经变蓝勾了，再接着取源代码，不让用户多等。
+// 正文是从框里读的（frame），动的也是那个框，取它的。没取成不出声：详情照旧看原版
+async function sendSource(tabId, item, frame) {
+  try {
+    const frameId = frame ? await findFrame(tabId, frame) : 0;
+    if (frameId !== null) await globalThis.HimindWebSource.send(tabId, frameId, item, post);
+  } catch {
+    // 标签页关了、这一页不许放程序进去
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "himind:webReader") {
     chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [0] }, files: WEB_READER })
@@ -142,7 +159,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true; // 异步回复。
   }
   if (message?.type === "himind:page") {
-    sendPage(sender.tab.id, message.payload || {}).then(sendResponse, () => sendResponse({ kind: "connection" }));
+    const { frame = null, ...page } = message.payload || {};
+    sendPage(sender.tab.id, page).then((result) => {
+      sendResponse(result);
+      if (result.kind !== "connection") sendSource(sender.tab.id, page.item, frame);
+    }, () => sendResponse({ kind: "connection" }));
     return true; // 异步回复。
   }
   if (message?.type === "himind:webDot") {

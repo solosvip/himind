@@ -26,6 +26,7 @@ final class WebController: NSViewController, WKScriptMessageHandler, WKNavigatio
         agentPort = client?.port
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(scheme, forURLScheme: AppAddress.scheme)
+        config.setURLSchemeHandler(LiveScheme(client: client), forURLScheme: LiveAddress.scheme)
         config.preferences.isElementFullscreenEnabled = true  // 视频全屏（网页里的播放器，待定第 26 张）
         config.mediaTypesRequiringUserActionForPlayback = []  // 列表里点了播放，先向后台要地址、再放：那时已不算用户刚点的那一下
         if forChecks {
@@ -41,7 +42,7 @@ final class WebController: NSViewController, WKScriptMessageHandler, WKNavigatio
         if let frame = PageFrame.script(root: root) { config.userContentController.addUserScript(frame) }
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        if forChecks { keepRenderingWhenCovered() }
+        if forChecks { webView.keepRenderingWhenCovered() }
     }
 
     required init?(coder: NSCoder) { fatalError("不从界面文件建") }
@@ -101,6 +102,14 @@ final class WebController: NSViewController, WKScriptMessageHandler, WKNavigatio
     /// 嵌着的框另外只许开 YouTube 的中转页和它里面官方的播放器（视频详情里放 YouTube，YouTubeEmbed）
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
+        // 会动的网页那一关在最前面：它自己的程序跳去哪都归这里管，himind 自己的界面也不许它开
+        let from = action.sourceFrame.request.url
+        if url.scheme == LiveAddress.scheme || from?.scheme == LiveAddress.scheme {
+            let step = LiveScheme.step(to: url, from: from, mainFrame: action.targetFrame?.isMainFrame ?? false,
+                                       clicked: action.navigationType == .linkActivated)
+            if case .leave(let site) = step { NSWorkspace.shared.open(site) }
+            return step == .stay ? .allow : .cancel
+        }
         if url.scheme == AppAddress.scheme { return .allow }
         if let frame = action.targetFrame, !frame.isMainFrame, let agentPort, YouTubeEmbed.allowsFrame(url, agentPort: agentPort) { return .allow }
         if ["http", "https"].contains(url.scheme), action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
@@ -112,7 +121,12 @@ final class WebController: NSViewController, WKScriptMessageHandler, WKNavigatio
     /// 要开新窗口的（嵌着的 YouTube 播放器里点了标题、YouTube 的标）：网上的用浏览器打开，窗口里不另开
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url, ["http", "https"].contains(url.scheme) { NSWorkspace.shared.open(url) }
+        guard let url = action.request.url else { return nil }
+        // 会动的网页（LiveScheme）自己的程序也会要开新窗口：人点了链接的才算
+        let live = action.sourceFrame.request.url?.scheme == LiveAddress.scheme, clicked = action.navigationType == .linkActivated
+        guard !live || clicked else { return nil }
+        if ["http", "https"].contains(url.scheme) { NSWorkspace.shared.open(url) }
+        if let place = LiveAddress(url: url)?.place, let site = URL(string: "https://" + place) { NSWorkspace.shared.open(site) }
         return nil
     }
 
@@ -127,13 +141,6 @@ final class WebController: NSViewController, WKScriptMessageHandler, WKNavigatio
     func killContentProcess() {
         guard let pid = (webView.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value, pid > 0 else { return }
         kill(pid, SIGKILL)
-    }
-
-    /// 检查用：窗口被别的窗口完全挡住时网页照常排版、跑动画。默认挡住就当「看不见」，动画帧停掉，后台截图和检查会卡住。
-    /// 用的是 WebKit 没写进文档的开关（实验/外壳验证/外框/网页.swift 里试过），正式打开 himind 时不用
-    private func keepRenderingWhenCovered() {
-        guard webView.responds(to: Selector(("_setWindowOcclusionDetectionEnabled:"))) else { return }
-        webView.setValue(false, forKey: "windowOcclusionDetectionEnabled")
     }
 }
 

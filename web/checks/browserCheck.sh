@@ -62,6 +62,7 @@
 #   articles.sh 再打开几遍：文章页（公众号、Reddit、网页：正式版里藏着、检查里露出来，文章一行、阅读页、重新生成、网页没有作者、铺满时按 J 翻）（第 1 段第 31 张工单）
 #   webOriginal.sh 再打开一遍：普通网页的原版（钉住的顶栏底栏、盖满屏的弹窗、比详情宽的整个缩小、「原版 | 正文」切换、没存成的说为什么、打不开的图、视频、按键）（网页这条线第 03 张）
 #   webShared.sh 再打开一遍：网页的翻译（只在「正文」里）和原版里只在备份里的图（占位、「从备份恢复」、缩小着时位置对不对）（网页这条线第 06 张）
+#   webLive.sh 再打开一遍：会动的网页（一打开自己动、能暂停、框和详情一样高、放不动的照旧看定格的）（网页这条线第 09 张）
 #   sourceGrid.sh 再打开两遍：侧栏最上面那几格来源（一排四格、对齐、悬停说明、键盘、没收过的不占格）和分类那几行平时收着的数字（界面整理第 04 张）
 #   notes.sh    再接着：图文页（小红书、Instagram：卡片墙、↑↓ 按眼睛看到的走、详情两种排法、轮播一次一张、看大图、评论）（第 1 段第 32 张工单）
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
@@ -234,6 +235,15 @@ no_page_errors() {
   [[ -z $errors ]] || { print -r -- "✗ $1：页面报错了：$errors"; return 1; }
   print -r -- "✓ $1：页面没报错"
 }
+# 提示条平时停 4 秒就走。电脑忙时一句命令要好几秒才回，去看时它已经走了，再等也等不到（待定第 217 张：近一周 11 回）。
+# 检查里从下面两个函数开的页让它停 15 秒，产品照旧 4 秒；量它自己几时走的在零件页（partsFeedback.sh），不从这里开。
+# 要等上一批都收起来再往下看的，叫一声 window.__dropToasts()，不干等
+long_toasts="(() => { const real = window.setTimeout, due = [];
+  window.setTimeout = (run, ms, ...rest) => {
+    if (ms === 4000) due.push(run);
+    return real.call(window, run, ms === 4000 ? 15000 : ms, ...rest);
+  };
+  window.__dropToasts = () => { due.splice(0).forEach((run) => run()); return true; }; })();"
 # 打开窗口里的界面（index.html 后面接的是假外框认的参数，见 src/bridge/lib/fake/fakeShell.ts），等假外框装好数据，装上检查用的小工具（$S）
 open_shell() {
   ab open "http://127.0.0.1:$port/web/index.html$1" >/dev/null
@@ -241,7 +251,7 @@ open_shell() {
   ab wait --fn "window.__fakeShell?.loaded === true && !!document.querySelector('.win')" >/dev/null 2>&1 || true
   # 全部来源都放出来的那种页：侧栏的来源等计数回来才列全，抢着去点会点个空
   [[ ${1-} != *sources=all* ]] || ab wait --fn "document.querySelectorAll('.sb-nav [data-source]').length > 1" >/dev/null 2>&1 || true
-  ab eval "$(cat $here/shellHelpers.js)" >/dev/null
+  ab eval "$long_toasts$(cat $here/shellHelpers.js)" >/dev/null
 }
 S=window.__shell
 # 打开设置要用的界面，装上设置的小工具（$T）。设置相关的脚本分在不同的路里，各自从这里开页，不靠前一个脚本留下的
@@ -249,7 +259,7 @@ open_settings_page() {
   ab open "http://127.0.0.1:$port/web/index.html" >/dev/null
   browser_open=1
   ab wait --fn "window.__fakeShell?.loaded === true && !!document.querySelector('.item-row')" >/dev/null 2>&1 || true
-  ab eval "$(cat $here/settingsHelpers.js)" >/dev/null
+  ab eval "$long_toasts$(cat $here/settingsHelpers.js)" >/dev/null
   T=window.__set
 }
 # 点侧栏底部的齿轮进设置，再到写着的那一页（侧栏换成设置的以后才点得到，分两回）
@@ -308,6 +318,7 @@ chains=(
   "webDotSettings"  # 还没量
   "collectPage"    # 还没量
   "webShared"      # 还没量
+  "webLive"        # 还没量
   "sourceGrid"     # 还没量
 )
 browsers=${HIMIND_WEB_LANES:-3}

@@ -54,7 +54,8 @@ struct TestAgent {
                       finder: FinderActions = FakeFinder().actions, localTools: LocalToolSearch.Tools? = nil,
                       chatgptSecrets: MemorySecrets = MemorySecrets(), chatgpt: ChatGPTEndpoints = .nobody,
                       sharingPort: UInt16 = 0, programSecrets: MemorySecrets = MemorySecrets(),
-                      bundledPlugin: String? = nil, youtubeTools: FakeYouTubeTools? = nil) async throws -> TestAgent {
+                      bundledPlugin: String? = nil, youtubeTools: FakeYouTubeTools? = nil,
+                      liveTrial: @escaping LivePages.Trial = { _, _ in nil }) async throws -> TestAgent {
         let fresh = library == nil
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
         let clock = clock ?? TestClock()
@@ -79,6 +80,7 @@ struct TestAgent {
                                            // YouTube 工具：不给假的就指着连不上的地址（绝不连真的 GitHub）
                                            youtubeReleases: youtubeTools?.releases ?? YouTubeToolReleases(api: URL(string: "http://127.0.0.1:9")!,
                                                                                                           network: Downloads.offlineNetwork),
+                                           liveTrial: liveTrial,
                                            // 转格式的 ffmpeg：不给假的就哪都找不到（绝不跑真的）
                                            videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []))
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）

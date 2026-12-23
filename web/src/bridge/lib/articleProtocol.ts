@@ -32,6 +32,8 @@ export interface ArticlePageFacts {
   recognized: boolean;
   /** 原版上回为什么没存成（网页这条线第 03 张，后台的 PagePack.Problem）；存成了、没试过是 null */
   problem: string | null;
+  /** 会动的网页从哪个地址放（网页这条线第 09 张）；不会动的、放不好的是 null，看定格的原版 */
+  live: string | null;
 }
 
 /** 原版里的一段视频：转写、校对照文件名；点了文字稿里的时间，照视频编号在原版里找到那一段、从那一秒放 */
@@ -85,6 +87,7 @@ function parsePage(raw: unknown): ArticlePageFacts | null {
     published: at && !Number.isNaN(at.getTime()) ? at : null,
     recognized: raw.recognized,
     problem: typeof raw.problem === 'string' ? raw.problem : null,
+    live: typeof raw.live === 'string' && raw.live.startsWith('himind-live://') ? raw.live : null,
   };
 }
 

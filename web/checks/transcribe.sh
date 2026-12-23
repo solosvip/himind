@@ -201,6 +201,7 @@ expect "多选工具栏的「更多」里有「转写」，排在导出后面" "
 ab eval "$W.pick('转写'); true" >/dev/null
 expect "点「转写」：叫后台把这两条一起排上（防：只排了右键的那一条）" "[...($plan.many.at(-1) ?? [])].sort().join() === [$W.id, $W.more_id].sort().join()"
 expect "提示条说排上 1 个视频、2 个转过了跳过（防：转过的又从头转、多花一回钱；排没排上看不出来）" "$W.toasts().includes('已将 1 个视频加入转写队列；2 个此前已完成，已跳过')"
+ab eval "window.__dropToasts?.()" >/dev/null
 expect "刚才的提示条都收起了（检查自己的准备：下面看的提示条是这一回的）" "$W.toasts().length === 0"
 ab eval "$W.ready(false); $W.more(); true" >/dev/null
 expect "再开「更多」（检查自己的准备）" "$W.menu().includes('转写')"
@@ -225,6 +226,7 @@ ab eval "$W.pickTab('时间线'); true" >/dev/null
 expect "切到时间线：原文照样能看（防：没整理成，原文也不给看）" "$W.tab() === '时间线' && $W.lines().length === 5"
 ab eval "$W.pickTab('校对稿'); true" >/dev/null
 expect "切回校对稿（检查自己的准备）" "$W.tab() === '校对稿' && !!$W.cardButton('重试')"
+ab eval "window.__dropToasts?.()" >/dev/null
 expect "刚才的提示条都收起了（检查自己的准备：下面看的提示条是这一回的）" "$W.toasts().length === 0"
 ab eval "$W.cardButton('重试').click(); true" >/dev/null
 expect "没分模型点「重试」：提示条说去 AI 功能里选、带「去设置」（防：点了没反应）" "$W.toasts().includes('尚未为「校对」选择模型，请在设置的「AI 功能」中选择') && !!$W.toastButton('打开设置')"
@@ -274,6 +276,7 @@ ab eval "$P.openRow($W.en_id); true" >/dev/null
 expect "打开英文的那条（检查自己的准备）" "$W.state(0) === 'done' && $W.label(0) === '文字稿'"
 ab eval "$W.cap(0).click(); true" >/dev/null
 expect "外文的卡片：右上角有「翻译」，看的是原文（防：英文的看不懂，也没处翻）" "JSON.stringify($W.cardButtons()) === JSON.stringify(['翻译', '收起']) && $W.card().dataset.showing === 'original' && $W.paras()[0] === 'Hello everyone.'"
+ab eval "window.__dropToasts?.()" >/dev/null
 expect "刚才的提示条都收起了（检查自己的准备：下面看的提示条是这一回的）" "$W.toasts().length === 0"
 ab eval "$W.cardButton('翻译').click(); true" >/dev/null
 expect "没给外文翻译选模型：提示条说去选、带「去设置」，按钮写「重试翻译」（防：点了没反应）" "$W.toasts().includes('尚未选择翻译模型，请在设置的「AI 功能」中选择') && !!$W.toastButton('打开设置') && !!$W.cardButton('重试翻译')"

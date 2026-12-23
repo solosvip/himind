@@ -7,7 +7,7 @@ import type { Item, Shell } from '../../bridge';
 import type { IconName } from '../../icons';
 import { ItemInfo, type ItemInfoProps } from '../../item-info';
 import { holdBackup } from '../../media-files';
-import { useSavedArticle, WebOriginal } from '../../original-page';
+import { useSavedArticle, WebLive, WebOriginal } from '../../original-page';
 import { setWebView, useWebView } from './webView';
 import { WebText } from './WebText';
 import './webDetail.css';
@@ -49,6 +49,9 @@ export function WebDetail({ item, shell, siteIcon, info, onAuthor, onOpen, onPic
     return () => clearTimeout(timer);
   }, []);
   if (!answer && !late) return null;
+  if (saved?.page?.live && view !== 'text') {
+    return <WebLive item={item} shell={shell} address={saved.page.live} below={info.proc && <ItemInfo {...info} />} />;
+  }
   if (saved?.original && view !== 'text') {
     return <WebOriginal item={item} shell={shell} onOpen={onOpen} backup={backup} below={info.proc && <ItemInfo {...info} />} />;
   }

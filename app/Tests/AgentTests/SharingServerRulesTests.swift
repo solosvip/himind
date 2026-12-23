@@ -9,27 +9,28 @@ import Testing
 @Suite struct SharingServerRulesTests {
     @Test("收全以后排得再久也等着回话；本地接口照旧到点就断开（防：外来的排在 himind 的活后面超过半分钟，被服务自己掐了）")
     func waitsForSlowAnswer() async throws {
-        // idle 是连上以后多久还没收全就断开：留一秒。原来 0.3 秒，CI 虚拟机挤的时候请求还没收全就到点，服务照规矩断开，
-        // 回话是空的（待定第 188 张）；回话要等过 idle 才回，才看得出收全以后不掐
+        // idle 是连上以后多久还没收全就断开：留三秒。0.3 秒、1 秒都短过，电脑挤的时候请求还没收全就到点，服务照规矩断开，
+        // 回话是空的（待定第 188 张）；回话要等过 idle 才回，才看得出收全以后不掐。四个请求一起发，一共只等一回
         let slow: HTTPServer.Handler = { _ in
-            try? await Task.sleep(for: .milliseconds(1800))
+            try? await Task.sleep(for: .seconds(4))
             return .json(.object(["ok": .bool(true)]))
         }
-        let shared = try HTTPServer(port: 0, maxBodyBytes: 1024, rules: SharingServer.rules, idle: 1, handler: slow)
+        let shared = try HTTPServer(port: 0, maxBodyBytes: 1024, rules: SharingServer.rules, idle: 3, handler: slow)
+        let local = try HTTPServer(port: 0, maxBodyBytes: 1024, idle: 3, handler: slow)
         shared.start()
-        defer { shared.stop() }
-        let reply = try TestAgent.reply(try await RawHTTP.exchange(port: shared.port, Self.request(), wait: 10))
-        #expect(reply.status == 200, "等过 idle 也照样回")
-
-        let local = try HTTPServer(port: 0, maxBodyBytes: 1024, idle: 1, handler: slow)
         local.start()
-        defer { local.stop() }
-        let cut = try await RawHTTP.exchange(port: local.port, Self.request(), wait: 10)
-        #expect(cut.isEmpty, "本地接口照旧：到点没回完就断开")
-
+        defer { shared.stop(); local.stop() }
+        let (sharing, own) = (shared.port, local.port)
         // 翻译那两个接口例外：长文分几回问模型，过了 idle 也要回得出来（网页这条线第 06 张：原来超过 30 秒就被后台自己掐了）
-        for path in TranslateAPI.paths {
-            let translated = try TestAgent.reply(try await RawHTTP.exchange(port: local.port, Self.request(path: path), wait: 10))
+        let translating = TranslateAPI.paths.map { path in Task { try await RawHTTP.exchange(port: own, Self.request(path: path), wait: 15) } }
+        async let waited = RawHTTP.exchange(port: sharing, Self.request(), wait: 15)
+        async let cut = RawHTTP.exchange(port: own, Self.request(), wait: 15)
+        let reply = try TestAgent.reply(try await waited)
+        #expect(reply.status == 200, "等过 idle 也照样回")
+        let nothing = try await cut
+        #expect(nothing.isEmpty, "本地接口照旧：到点没回完就断开")
+        for (path, asked) in zip(TranslateAPI.paths, translating) {
+            let translated = try TestAgent.reply(try await asked.value)
             #expect(translated.status == 200, "\(path) 过了 idle 照样回")
         }
     }

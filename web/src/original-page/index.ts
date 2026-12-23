@@ -6,5 +6,7 @@ export type { ArticlePageProps } from './lib/ArticlePage';
 export { articleLinks } from './lib/articleLinks';
 export { useSavedArticle } from './lib/useSavedArticle';
 // 普通网页的原版（网页这条线第 03 张）
+export { WebLive } from './lib/WebLive';
+export type { WebLiveProps } from './lib/WebLive';
 export { WebOriginal } from './lib/WebOriginal';
 export type { WebOriginalProps } from './lib/WebOriginal';

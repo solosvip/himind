@@ -187,6 +187,11 @@ final class CoreDatabase {
     /// 一次写：里面的几样要么都成、要么都不成
     func together<T>(_ body: () throws -> T) throws -> T { try database.transaction(body) }
 
+    /// 一个来源的全部收藏（废纸篓里的也算），从旧到新
+    func items(from source: Source) throws -> [Int64] {
+        try database.rows("SELECT id FROM items WHERE source = ? ORDER BY id", [.text(source.id)]).compactMap { $0[0].integer }
+    }
+
     /// 手机可能先存了几条单独的链接；拿到整段对话以后才知道它们是一条收藏。最早保存的留下。
     func overlappingItems(source: String, members: [String]) throws -> [Item] {
         guard !members.isEmpty else { return [] }

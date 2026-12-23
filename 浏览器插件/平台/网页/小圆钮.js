@@ -67,21 +67,22 @@
     return globalThis.HimindWebPage ? null : UNREADABLE;
   }
 
-  /** 取这一页；内容在框里的请后台读那个框，读到了用框里的正文，读不到照外层的 */
+  /** 取这一页；内容在框里的请后台读那个框，读到了用框里的正文（frame 是哪个框），读不到照外层的 */
   async function readPage(link) {
     const { frame, ...raw } = globalThis.HimindWebPage.read(link);
-    if (!frame) return raw;
+    if (!frame) return { raw };
     try {
       const reply = await chrome.runtime.sendMessage({ type: "himind:webFrame", payload: { ...frame, title: raw.title } });
-      return { ...raw, ...reply?.inside };
+      return reply?.inside ? { raw: { ...raw, ...reply.inside }, frame } : { raw };
     } catch {
-      return raw;
+      return { raw };
     }
   }
 
   /** 接着存原版；存好了是 null，没存成是给用户看的话 */
-  async function savePage(item, action) {
-    const result = await chrome.runtime.sendMessage({ type: "himind:page", payload: { item, width: innerWidth, height: innerHeight } });
+  async function savePage(item, action, frame) {
+    const payload = { item, width: innerWidth, height: innerHeight, ...(frame && { frame }) };
+    const result = await chrome.runtime.sendMessage({ type: "himind:page", payload });
     if (result?.kind === "ok") return null;
     const why = PAGE_PROBLEMS[result?.problem] || (result?.kind === "rejected" ? result.error : "无法连接 himind");
     return `${action === "refresh" ? "已重新抓取正文，未更新原版" : "已保存正文，未保存原版"}：${why}`;
@@ -93,13 +94,13 @@
     const link = linkOf(location.href);
     // 等的那一下网页换了一篇：存哪篇说不清，让用户再点一次
     if (!link || link.key !== key) return { problem: "页面已切换，请重新点按" };
-    const raw = await readPage(link);
+    const { raw, frame } = await readPage(link);
     return {
       key,
       payload: protocol.makeCollect({ source: SOURCE, kind: "article", action, pageUrl: link.url, rootId: key, rootUrl: link.url, raw }),
       savedText: raw.site ? `已保存「${raw.site}」的网页` : "已保存此网页",
       updatedText: "已重新抓取此网页",
-      follow: (item) => savePage(item, action),
+      follow: (item) => savePage(item, action, frame),
     };
   }
 

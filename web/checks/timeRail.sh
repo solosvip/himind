@@ -42,9 +42,10 @@ check "有轴时藏起系统滚动条（它就是这个列表的滚动条，不�
 check "停在最上面：「你在这里」是第一根，深一点、长一点" "$here_k === 0 && ${ticks}[0].getBoundingClientRect().width === $S.px('--rail-tick-here') && ${ticks}[1].getBoundingClientRect().width === $S.px('--rail-tick')"
 rail_seen="getComputedStyle($S.\$('.time-rail')).opacity"
 expect "平时收着，看不见一排横线（界面整理第 02 张，防：列表右边老竖着一排短线，和图、时间挤在一起）" "$rail_seen === '0'"
-# 只出来一会儿，机器慢时问的那一下可能已经收了：让页面自己记最深到过多少
-ab eval "window.__rail = 0; window.__railWatch = setInterval(() => { window.__rail = Math.max(window.__rail, Number($rail_seen)); }, 30); \
-  $sc.scrollTop += 300; true" >/dev/null
+# 只出来一会儿，机器慢时问的那一下可能已经收了：让页面自己记最深到过多少。
+# 照人滚的样子一直滚着，到全露出来才停手：只滚一下的话，机器卡住的那会儿它还没淡入完就开始收，永远到不了 1（2026-12-23 #670 的 CI）
+ab eval "window.__rail = 0; window.__railWatch = setInterval(() => { window.__rail = Math.max(window.__rail, Number($rail_seen)); \
+  if (window.__rail < 1) $sc.scrollTop += 10; }, 30); $sc.scrollTop += 300; true" >/dev/null
 expect "滚起来：跟着浮出的日期一起出来（防：收着以后找不到它）" "window.__rail === 1"
 expect "停下一会儿：又收起来" "$rail_seen === '0'"
 ab eval "clearInterval(window.__railWatch); true" >/dev/null
@@ -142,8 +143,12 @@ expect "后台浏览器照系统开了「减少动态效果」来" "matchMedia('
 still="(el) => getComputedStyle(el).transitionProperty.includes('transform') ? null : new DOMMatrix(getComputedStyle(el).transform)"
 check "收着时：日期浮条已经在显示时的位置（只差透明度），过渡里没有位移" "(() => { const m = ($still)($S.\$('.date-chip')); return !!m && m.f === 0; })()"
 check "收着时：时间轴旁的浮条已经在显示时的位置，过渡里没有位移" "(() => { const m = ($still)($S.\$('.time-rail-tip')); return !!m && m.e === 0; })()"
-ab eval "$sc.scrollTop += 1200" >/dev/null
-expect "滚动时日期照样浮出来，位置不变（只变透明度）" "$S.\$('.date-chip').classList.contains('on') && new DOMMatrix(getComputedStyle($S.\$('.date-chip')).transform).f === 0"
+# 浮条停下 1.1 秒就收，电脑忙时问到已经收了（2026-12-23 本机）：滚之前就盯着，每变一下，亮着的就记下它离原位多远
+ab eval "{ const c = $S.\$('.date-chip'); window.__chipY = [];
+  new MutationObserver(() => { if (c.classList.contains('on')) window.__chipY.push(new DOMMatrix(getComputedStyle(c).transform).f); })
+    .observe(c, { attributes: true }); $sc.scrollTop += 1200; } true" >/dev/null
+expect "滚动时日期照样浮出来，位置不变（只变透明度）" "window.__chipY.length > 0"
+check "浮出来的那一路都在原位，没有上下滑" "window.__chipY.every((y) => y === 0) || JSON.stringify(window.__chipY)"
 ab set media light >/dev/null
 expect "检查完关掉「减少动态效果」，后面的检查照常有动效" "!matchMedia('(prefers-reduced-motion: reduce)').matches"
 
@@ -191,12 +196,12 @@ ab eval "(() => { const w = () => document.querySelector('.win'), width = () => 
   window.__steady = (f) => f[0] !== null && f[1] === 'split' && f[2] === window.__before[2] && f[3] === window.__before[3] && f[4];
   const f = () => { window.__frames.push(window.__was()); if (window.__recording) requestAnimationFrame(f); };
   requestAnimationFrame(f); return true; })()" >/dev/null
-ab eval "window.__fakeShell.pause()" >/dev/null
-pick_filter 未读
-sleep 0.2
-# 看完马上放行，一起做：等过 1 秒（useSteadyList 的 HOLD_MS）就照实摆「还在装」了，那一段下面另看
+# 压着、点、等 0.2 秒、看、放行都在页面里一口气做完：等过 1 秒（useSteadyList 的 HOLD_MS）就照实摆「还在装」了，那一段下面另看。
+# 分成几句命令的话，电脑忙时光命令之间就过了一秒多，看到的已经是「还在装」（2026-12-23 #670 的 CI）
 check "回话还压着：列表还是原来那些、详情开着、侧栏和那一栏没变、时间轴还在（防：空一下、详情关一下，列表左右跳）" \
-  "(() => { const same = JSON.stringify(window.__was()) === JSON.stringify(window.__before);
+  "(async () => { window.__fakeShell.pause(); $S.\$\$('.list-pane .segmented-option').find((b) => b.textContent.trim().startsWith('未读')).click();
+    await new Promise((done) => setTimeout(done, 200));
+    const same = JSON.stringify(window.__was()) === JSON.stringify(window.__before);
     window.__fakeShell.resume(); return same; })()"
 expect "放行：换成未读的那份，详情照旧开着" \
   "$S.requests().some((p) => p.includes('filter=unread')) && $S.rows().length > 0 && document.querySelector('.win').dataset.detail === 'split'"

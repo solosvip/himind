@@ -6,6 +6,7 @@
 //   /corner   右下角自己带着一列按钮，过一会儿还会再冒出来一颗
 //   /feed.xml 不是网页，不该有小圆钮
 //   /framed   内容在框里的网页（claude.ai 的 Artifact 这类）：分享用的标题、简介是全站通用的，外层只有一句话，大框是另一个来源的 /inside；
+//             那个框自己会动（/move.js），还取一份数据文件（/steps.json）、向网站要一回数据（/api/next，/asked 说要过几回）（第 09 张）
 //   /ad       和 /framed 一样，只是那个大框自称是广告，里面的字不算正文
 import http from "node:http";
 
@@ -82,7 +83,19 @@ const FRAMED = (id) => head("编的示意图", `
   + `<body><header>编的示意图</header><p>内容由用户生成且未经核实。</p>
 <iframe id="${id}" src="http://localhost:${PORT}/inside" style="display:block;width:100%;height:80vh;border:0"></iframe></body></html>`;
 
-const INSIDE = head("框里的一页") + `<body><article><h1>编的框里大标题</h1><p>${long("框里第一段")}</p><p>${long("框里第二段")}</p></article></body></html>`;
+const INSIDE = head("框里的一页") + `<body><article><h1>编的框里大标题</h1><p>${long("框里第一段")}</p><p>${long("框里第二段")}</p></article>
+<script src="/move.js"></script></body></html>`;
+
+const MOVE = `
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:0;bottom:0;width:240px;height:240px;background:#e5486f';
+  document.body.append(box);
+  let step = 0;
+  setInterval(() => { step += 1; box.style.transform = 'translateX(' + step % 5 * 120 + 'px)'; }, 100);
+  fetch('/steps.json');
+  fetch('/api/next');
+`;
+let asked = 0;
 
 http.createServer((request, response) => {
   const { pathname } = new URL(request.url, "http://x");
@@ -93,6 +106,10 @@ http.createServer((request, response) => {
   if (pathname === "/framed") return send("text/html; charset=utf-8", FRAMED("frame-content"));
   if (pathname === "/ad") return send("text/html; charset=utf-8", FRAMED("google_ads_1"));
   if (pathname === "/inside") return send("text/html; charset=utf-8", INSIDE);
+  if (pathname === "/move.js") return send("text/javascript; charset=utf-8", MOVE);
+  if (pathname === "/steps.json") return send("application/json", "[1,2,3]");
+  if (pathname === "/api/next") return send("application/json", `{"asked":${(asked += 1)}}`);
+  if (pathname === "/asked") return send("text/plain", String(asked));
   if (pathname === "/feed.xml") return send("text/xml; charset=utf-8", "<rss><channel><title>不是网页</title></channel></rss>");
   if (pathname.endsWith(".png")) return send("image/png", PIXEL);
   response.writeHead(404).end();

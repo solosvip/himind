@@ -65,7 +65,8 @@ do {
             withExtendedLifetime(delegate) { application.run() }
         } else {
             // 裸后台、检查版不登记登录项。
-            dispatchMain()
+            // 不能用 dispatchMain()：看不见的网页（HiddenPage，拍封面、试放会动的网页）要在跑着 RunLoop 的主线程上开，那样挂着一开就崩
+            CFRunLoopRun()
         }
     }
 } catch {

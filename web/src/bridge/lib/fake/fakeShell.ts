@@ -56,7 +56,7 @@ import { fakeTelegram } from './fakeTelegram';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeKb } from './fakeKb';
-import { fakePageAddress, fakePageImage, loadScript } from './checkFiles';
+import { fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
 import { fakeLocal } from './fakeLocal';
 import { fakeTasks } from './fakeTasks';
 import { prototypeLater } from './prototypeItems';
@@ -464,6 +464,7 @@ export function fakeTransport(): Transport {
     preview: !params.has('live'),
     later: later && !params.has('live'),
     pageAddress: (id) => fakePageAddress(id, controls.items.some((one) => one.id === id && one.source === 'web')),
+    liveAddress: fakeLiveAddress,
     wechatVideoAddress: (id, video) => wechatVideos.address(id, video),
     pageImage: fakePageImage,
     takeFiles: fakeImport({ controls, media, putNote: (note) => notes.put(note), deliver }),
