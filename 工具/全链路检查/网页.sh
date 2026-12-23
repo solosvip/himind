@@ -46,6 +46,18 @@ PY
 [[ $web_saved == 200 ]] || { print -r -- "✗ 交网页的原版没存上（$web_saved）：$(cat $work/存-原版.txt)"; exit 1; }
 
 expect "存了一篇网页：侧栏「收藏」里出现「网页」（防：正式版里网页还藏着，存进去看不到）" "!!document.querySelector('.sb-nav [data-source=web]')"
+# 框里那一段量一步说一句：排成一屏高、两屏高、一屏高（screen），量完说总高（height）。打开之前就记着，
+# 头一回打开、切回来没过时都印出来，分得清是停在哪一步没说完，还是说了别的数（待定 228）；画：再要一回画面，一秒里画了没有
+ev "window.webSaid = []; addEventListener('message', (e) => e.data?.type === 'himind-page' \
+  && webSaid.push([Math.round(performance.now()), e.data.kind, e.data.height ?? e.data.width ?? ''].join(' '))); true" >/dev/null
+web_stuck() {
+  ev "window.webDrawn = false; requestAnimationFrame(() => { webDrawn = true; }); true" >/dev/null || true
+  sleep 1
+  print -r -- "  框那会儿：$(ev "({ 高: $web_box?.style.getPropertyValue('--web-room'), 露出来了: $web_box?.hasAttribute('data-shown'), \
+    框排多高: $web_box?.querySelector('iframe')?.clientHeight, 窗口多高: innerHeight, 现在: Math.round(performance.now()), 说过: webSaid, 画: webDrawn })" 2>&1)"
+  # 外框没向后台要到的原版里的东西（图没载入时整页就矮一截）
+  grep -F '原版没要到' $work/外框.log 2>/dev/null | tail -5 || true
+}
 ev "document.querySelector('.sb-nav [data-source=web]').click(); true" >/dev/null
 expect "点「网页」：列表一行是这一篇，标题、简介、网站名都对" \
   "document.querySelectorAll('[data-row=article]').length === 1 && document.querySelector('.item-row-lead')?.textContent === '全链路检查的网页' \
@@ -54,23 +66,14 @@ web_box="document.querySelector('.detail-pane .web-original')"
 expect "自动打开这一篇：先看原版，框的地址是外框认的 himind://page/<编号>/原版.html" \
   "$web_box?.querySelector('iframe')?.getAttribute('src') === 'himind://page/$web_item/' + encodeURIComponent('原版.html')"
 expect "原版照样排出来、一样高：样式表、图都读到了，贴屏幕底的那条挪到最后（防：外框不认 原版/ 里的东西，网页是光秃秃的字；不对时印出说了多高）" \
-  "($web_box.hasAttribute('data-shown') && $web_box.style.getPropertyValue('--web-room') === '2760px') || $web_box.style.getPropertyValue('--web-room')"
+  "($web_box.hasAttribute('data-shown') && $web_box.style.getPropertyValue('--web-room') === '2760px') || $web_box.style.getPropertyValue('--web-room')" \
+  || { web_stuck; false; }
 expect "网页写死 1500 宽，比详情宽：框照 1500 排、整个缩小到放得下（防：右边切掉；不对时印出框排多宽、看得见多宽、详情多宽）" \
   "(() => { const f = $web_box.querySelector('iframe'), seen = f.getBoundingClientRect().width, room = $web_box.clientWidth; \
   return (f.clientWidth === 1500 && room < 1500 && Math.abs(seen - room) <= 1) || [f.clientWidth, seen, room].join(); })()"
 web_pick="(name) => [...document.querySelectorAll('.detail-pane .tb .segmented [role=radio]')].find((one) => one.textContent === name)"
 ev "($web_pick)('正文').click(); true" >/dev/null
 expect "切到「正文」：是存下来的正文" "!$web_box && document.querySelector('.detail-pane .md-body')?.textContent.includes('全链路检查的网页正文')"
-# 框里那一段量一步说一句：排成一屏高、两屏高、一屏高（screen），量完说总高（height）。切之前就记着，
-# 没过时印出来，分得清是停在哪一步没说完，还是说了别的数（待定 228）；画：再要一回画面，一秒里画了没有
-ev "window.webSaid = []; addEventListener('message', (e) => e.data?.type === 'himind-page' \
-  && webSaid.push([Math.round(performance.now()), e.data.kind, e.data.height ?? e.data.width ?? ''].join(' '))); true" >/dev/null
-web_stuck() {
-  ev "window.webDrawn = false; requestAnimationFrame(() => { webDrawn = true; }); true" >/dev/null || true
-  sleep 1
-  print -r -- "  框那会儿：$(ev "({ 高: $web_box?.style.getPropertyValue('--web-room'), 露出来了: $web_box?.hasAttribute('data-shown'), \
-    框排多高: $web_box?.querySelector('iframe')?.clientHeight, 窗口多高: innerHeight, 现在: Math.round(performance.now()), 说过: webSaid, 画: webDrawn })" 2>&1)"
-}
 ev "webSaid.push(Math.round(performance.now()) + ' 点了原版'); ($web_pick)('原版').click(); true" >/dev/null
 expect "切回「原版」：照样画得出" "$web_box?.style.getPropertyValue('--web-room') === '2760px'" || { web_stuck; false; }
 ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
