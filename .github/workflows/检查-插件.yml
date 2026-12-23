@@ -19,6 +19,7 @@ on:
       - '!web/src/**.test.ts'
       - '!web/tools/**'
       - '!web/checks/**'
+      - 'web/checks/lib/shares.zsh'
       - 'app/**'
       - '!app/Resources/**'
       - '!app/Linux/**'

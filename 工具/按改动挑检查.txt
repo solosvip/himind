@@ -78,6 +78,8 @@ app/               全跑
 # 令牌：导出的网页（ExportPage.swift）、外框里另抄了一份，应用的测试拿它们和这份比
 # （2026-12-22 PR #657 改了标题那一档，没挑到应用这一段，带着红合进了主线）
 web/src/styles/tokens.css 网页 全链路 真窗口 应用
+# 分份的办法，插件也用它（浏览器插件/检查/跑检查.sh）
+web/checks/lib/shares.zsh 网页 插件 插件连真后台
 web/checks/        网页
 web/tools/         网页
 web/src/*.test.ts  网页
