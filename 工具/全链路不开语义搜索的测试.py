@@ -14,7 +14,8 @@ from pathlib import Path
 class 数后台开着的程序测试(unittest.TestCase):
     def 跑(self, 子进程, 要的状态):
         """假后台开一个子进程、不收它，等它到了要的状态再跑这一段。回：(退出码, 输出)"""
-        假后台 = subprocess.Popen([sys.executable, '-c', f'import subprocess, time; subprocess.Popen({子进程!r}); time.sleep(30)'])
+        # 子进程要拿在手里：不拿着，Python 丢掉它时顺手就收了（机器忙时它已经退出），「退出了、没收走」那一种就摆不出来
+        假后台 = subprocess.Popen([sys.executable, '-c', f'import subprocess, time; held = subprocess.Popen({子进程!r}); time.sleep(30)'])
         self.addCleanup(假后台.wait)
         self.addCleanup(假后台.kill)
         for _ in range(100):
