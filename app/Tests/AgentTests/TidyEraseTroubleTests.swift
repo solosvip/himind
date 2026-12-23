@@ -182,7 +182,7 @@ import Testing
         #expect(try await counts(mac) == nil)
     }
 
-    @Test("断电、强行杀掉：锁着的先放掉；新的写好、旧的没去掉的那份先去掉再重来")
+    @Test("断电、强行杀掉：锁着的先放掉，当回就从备份删除、清旧版本；新的写好、旧的没去掉的那份先去掉再重来")
     func crashed() async throws {
         let tool = try Tool()
         let (disk, mac, _) = try await ready(tool)
@@ -207,7 +207,8 @@ import Testing
         try killed.run()
         var held: [(String, Data)] = []
         while held.isEmpty, killed.isRunning {
-            for name in (try? FileManager.default.contentsOfDirectory(atPath: locks.path)) ?? [] {
+            // 只拷写好的锁：restic 先写成「编号-tmp-…」再改名，拷到临时的那个放回去它不认，等于没有锁、什么都没查到
+            for name in (try? FileManager.default.contentsOfDirectory(atPath: locks.path)) ?? [] where name.count == 64 {
                 if let data = try? Data(contentsOf: locks.appending(path: name)) { held.append((name, data)) }
             }
             try await Task.sleep(for: .milliseconds(1))
@@ -216,10 +217,19 @@ import Testing
         while killed.isRunning { try await Task.sleep(for: .milliseconds(10)) }
         try #require(!held.isEmpty, "（检查自己的准备：没拷到锁）")
         for (name, data) in held { try data.write(to: locks.appending(path: name)) }
+        let released = tool.count("unlock")
         try await erase(mac, ["一条"])
-        #expect(try await gone(disk))
+        #expect(tool.count("unlock") == released + 1, "真碰上了锁、放掉了一回")
+        #expect(try await gone(disk), "防：备份成了，这一回却不从备份删除")
         let same = try await D.versions(disk).filter { $0.time == old.time && !$0.kept }
         #expect(same.count == 1 && same[0].files.contains("\(Self.folder("别的"))/图片/1.webp"), "防：留下的是改到一半的那份，里面少了不该少的")
+        // 又留下一把旧锁，这回正好满一周：清旧版本照做
+        #expect(try await mac.library.backupDestinations().first?.prunedAt == nil)
+        for (name, data) in held { try data.write(to: locks.appending(path: name)) }
+        mac.clock.pass(days: 8)
+        try await mac.backUp()
+        #expect(tool.count("unlock") == released + 2)
+        #expect(try await mac.library.backupDestinations().first?.prunedAt != nil, "防：备份成了，这一回却不清旧版本")
         try await intact(disk)
     }
 

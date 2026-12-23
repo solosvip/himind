@@ -42,12 +42,7 @@ extension Backups {
             }
         }
         do {
-            var checked = try await restic.run(["check", "--read-data-subset=\(BackupAPI.drillSubset)"], target: target, password: password)
-            if checked.code == Restic.Code.locked {
-                // 上次没退干净留下的锁：只放掉已经没人用的，再来一次（和备份一样）
-                _ = try await restic.run(["unlock"], target: target, password: password)
-                checked = try await restic.run(["check", "--read-data-subset=\(BackupAPI.drillSubset)"], target: target, password: password)
-            }
+            let checked = try await restic.runPastStaleLock(["check", "--read-data-subset=\(BackupAPI.drillSubset)"], target: target, password: password)
             if Task.isCancelled { return (0, nil) }
             guard checked.code == 0 else { return (0, Self.checkFailed(checked)) }
 

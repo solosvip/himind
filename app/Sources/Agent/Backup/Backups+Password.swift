@@ -80,11 +80,7 @@ extension Backups {
         }
         do {
             let arguments = ["key", "passwd", "--new-password-file", "/dev/stdin"]
-            var finished = try await restic.run(arguments, target: target, password: old, input: new)
-            if finished.code == Restic.Code.locked {
-                _ = try await restic.run(["unlock"], target: target, password: old)
-                finished = try await restic.run(arguments, target: target, password: old, input: new)
-            }
+            let finished = try await restic.runPastStaleLock(arguments, target: target, password: old, input: new)
             if finished.code == 0 { return nil }
             if finished.code == Restic.Code.wrongPassword {
                 let opened = try await restic.run(["cat", "config"], target: target, password: new)
