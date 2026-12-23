@@ -50,4 +50,6 @@ struct XhsAdapter: SourceAdapter {
     }
 
     func authorURL(id: String, handle: String) -> String { XhsNote.host + "/user/profile/" + id }
+
+    func saves(in raw: JSONValue) -> Int? { (try? XhsNote(raw["raw"], imageHost: imageHost))?.collects }
 }

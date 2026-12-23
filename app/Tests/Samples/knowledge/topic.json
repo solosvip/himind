@@ -1,0 +1,449 @@
+{
+  "_说明": "一个主题的一页：GET /v1/knowledge/topic?id=。内容全是编的",
+  "id": "n0000000301",
+  "name": "手冲发酸怎么调",
+  "line": "先磨细一点，再把水温提高两三度；两样都试过还酸，多半是豆子烘得浅，本来就这个味道。",
+  "items": 4,
+  "written": true,
+  "starred": true,
+  "marks": {
+    "confirmed": 3,
+    "single": 2,
+    "disputed": 1,
+    "wrong": 1,
+    "opinion": 1
+  },
+  "facets": [
+    {
+      "id": "f0000000001",
+      "name": "先调哪样",
+      "updated_at": "2026-12-09T11:20:00Z"
+    },
+    {
+      "id": "f0000000002",
+      "name": "水温",
+      "updated_at": "2026-12-09T11:20:00Z"
+    },
+    {
+      "id": "f0000000003",
+      "name": "时间",
+      "updated_at": "2026-12-20T02:31:00Z"
+    },
+    {
+      "id": "f0000000004",
+      "name": "豆子本身",
+      "updated_at": "2026-12-02T03:40:00Z"
+    }
+  ],
+  "updated_at": "2026-12-20T02:31:00Z",
+  "path": [
+    {
+      "id": "n0000000001",
+      "name": "咖啡"
+    },
+    {
+      "id": "n0000000011",
+      "name": "冲煮"
+    },
+    {
+      "id": "n0000000111",
+      "name": "手冲"
+    }
+  ],
+  "sources": [
+    {
+      "key": "x/9000000000000000101",
+      "id": 101,
+      "source": "x",
+      "source_id": "9000000000000000101",
+      "author": "豆子记录员",
+      "title": "手冲总是酸，我只改了一样就好了",
+      "saved_at": "2026-12-02T03:20:00Z",
+      "url": "https://x.com/bean_notes/status/9000000000000000101",
+      "state": "here",
+      "stats": {
+        "views": 52000,
+        "saves": 1300
+      }
+    },
+    {
+      "key": "youtube/sample00001",
+      "id": 102,
+      "source": "youtube",
+      "source_id": "sample00001",
+      "author": "Brew Notes",
+      "title": "Water temperature, explained with twelve cups",
+      "saved_at": "2026-12-09T11:05:00Z",
+      "url": "https://www.youtube.com/watch?v=sample00001",
+      "state": "here",
+      "stats": {
+        "views": 88000
+      }
+    },
+    {
+      "key": "xhs/6900000000000000000000a1",
+      "source": "xhs",
+      "source_id": "6900000000000000000000a1",
+      "author": "楼下咖啡",
+      "title": "咖啡太酸？加一点盐就行",
+      "saved_at": "2026-12-11T14:40:00Z",
+      "url": "https://www.xiaohongshu.com/explore/6900000000000000000000a1",
+      "state": "deleted",
+      "stats": {
+        "saves": 210
+      }
+    },
+    {
+      "key": "wechat/2247480001_1",
+      "id": 104,
+      "source": "wechat",
+      "source_id": "2247480001_1",
+      "author": "每日一杯",
+      "title": "十五克豆子，两分半：一张表看懂手冲",
+      "saved_at": "2026-12-20T02:10:00Z",
+      "url": "https://mp.weixin.qq.com/s/sample-brew-table",
+      "state": "here"
+    }
+  ],
+  "voices": 4,
+  "edited_fields": [
+    "name"
+  ],
+  "ai": {
+    "name": "咖啡发酸"
+  },
+  "claims": [
+    {
+      "id": "s0000000001",
+      "facet": "f0000000001",
+      "kind": "做法",
+      "text": "发酸先把豆子磨细一点",
+      "mark": "confirmed",
+      "why": "两条收藏都这么说，冲煮协会的说明也是这个道理",
+      "supports": [
+        {
+          "claim": "c0000000011",
+          "entry": "e0000000001",
+          "title": "手冲发酸，先磨细一格",
+          "item": "x/9000000000000000101",
+          "relation": "same",
+          "text": "手冲发酸，先把豆子磨细一格，别的先别动",
+          "from": "self",
+          "quotes": [
+            {
+              "text": "酸就先磨细一格，别的先别动",
+              "state": "found"
+            }
+          ]
+        },
+        {
+          "claim": "c0000000042",
+          "entry": "e0000000004",
+          "title": "一张表：多少豆子、多少水、滴多久",
+          "item": "wechat/2247480001_1",
+          "relation": "same",
+          "text": "两分钟就滴完的，磨细一点",
+          "from": "author",
+          "quotes": [
+            {
+              "text": "两分钟就滴完的，磨细一点再来",
+              "state": "found"
+            }
+          ]
+        }
+      ],
+      "checked": [
+        {
+          "url": "https://example.org/brewing/extraction",
+          "says": "磨得越细，水带出来的东西越多",
+          "on": "2026-12-20"
+        }
+      ],
+      "edited_fields": []
+    },
+    {
+      "id": "s0000000002",
+      "facet": "f0000000001",
+      "kind": "做法",
+      "text": "一次只动一样，冲一杯尝一杯",
+      "mark": "single",
+      "why": "只有豆子记录员这么说，没找到别的出处",
+      "supports": [
+        {
+          "claim": "c0000000012",
+          "entry": "e0000000001",
+          "title": "手冲发酸，先磨细一格",
+          "item": "x/9000000000000000101",
+          "relation": "same",
+          "text": "调手冲一次只动一样，冲一杯尝一杯",
+          "from": "self",
+          "quotes": [
+            {
+              "text": "一次只拧一格，冲一杯尝一杯，两样一起改你就不知道是谁起的作用",
+              "state": "found"
+            }
+          ]
+        }
+      ],
+      "checked": [],
+      "edited_fields": []
+    },
+    {
+      "id": "s0000000003",
+      "facet": "f0000000002",
+      "kind": "数据",
+      "text": "浅烘的豆子，水温到九十二度以上才不酸",
+      "mark": "confirmed",
+      "why": "他拿十二杯对着喝过；另一家的说明写的是九十到九十六度",
+      "supports": [
+        {
+          "claim": "c0000000021",
+          "entry": "e0000000002",
+          "title": "水温：十二杯对着喝的结果",
+          "item": "youtube/sample00001",
+          "relation": "same",
+          "text": "浅烘的豆子，水温到九十二度以上才不酸",
+          "from": "self",
+          "stake": "视频里用的壶是厂家送的。",
+          "quotes": [
+            {
+              "text": "Below ninety-two, every light roast on this table tasted sour.",
+              "state": "found"
+            }
+          ]
+        }
+      ],
+      "checked": [
+        {
+          "url": "https://example.org/brewing/temperature",
+          "says": "推荐九十到九十六度",
+          "on": "2026-12-09"
+        }
+      ],
+      "edited_fields": []
+    },
+    {
+      "id": "s0000000004",
+      "facet": "f0000000002",
+      "kind": "观点",
+      "text": "浅烘要用刚烧开的水",
+      "mark": "disputed",
+      "why": "豆子记录员说要，Brew Notes 冲到九十六度就发苦",
+      "supports": [
+        {
+          "claim": "c0000000013",
+          "entry": "e0000000001",
+          "title": "手冲发酸，先磨细一格",
+          "item": "x/9000000000000000101",
+          "relation": "same",
+          "text": "浅烘的豆子，直接用刚烧开的水冲",
+          "from": "author",
+          "quotes": [
+            {
+              "text": "浅烘别怕，刚烧开的水直接冲",
+              "state": "found"
+            }
+          ]
+        },
+        {
+          "claim": "c0000000023",
+          "entry": "e0000000002",
+          "title": "水温：十二杯对着喝的结果",
+          "item": "youtube/sample00001",
+          "relation": "against",
+          "text": "九十六度冲浅烘会发苦",
+          "from": "author",
+          "stake": "视频里用的壶是厂家送的。",
+          "quotes": [
+            {
+              "text": "At ninety-six it turns bitter for me.",
+              "state": "changed",
+              "now": "At ninety-six it starts to turn bitter for me."
+            }
+          ]
+        }
+      ],
+      "checked": [],
+      "edited_fields": []
+    },
+    {
+      "id": "s0000000005",
+      "facet": "f0000000003",
+      "kind": "数据",
+      "text": "十五克豆子、二百五十克水，两分半到三分钟滴完",
+      "mark": "single",
+      "why": "只有每日一杯这张表",
+      "supports": [
+        {
+          "claim": "c0000000041",
+          "entry": "e0000000004",
+          "title": "一张表：多少豆子、多少水、滴多久",
+          "item": "wechat/2247480001_1",
+          "relation": "same",
+          "text": "十五克豆子、二百五十克水，两分半到三分钟滴完",
+          "from": "author",
+          "quotes": [
+            {
+              "text": "15 克｜250 克｜2:30～3:00",
+              "state": "found"
+            }
+          ]
+        }
+      ],
+      "checked": [],
+      "edited_fields": []
+    },
+    {
+      "id": "s0000000006",
+      "facet": "f0000000001",
+      "kind": "做法",
+      "text": "加一点盐就不酸了",
+      "mark": "wrong",
+      "why": "盐盖得住苦味，盖不住酸；他没给试过的记录",
+      "supports": [
+        {
+          "claim": "c0000000031",
+          "entry": "e0000000003",
+          "title": "咖啡里加盐能不能去酸",
+          "item": "xhs/6900000000000000000000a1",
+          "relation": "same",
+          "text": "咖啡太酸，加一点盐就不酸了",
+          "from": "author",
+          "quotes": [
+            {
+              "text": "太酸就捏一点盐进去",
+              "state": "found"
+            }
+          ]
+        }
+      ],
+      "checked": [
+        {
+          "url": "https://example.org/taste/salt-and-bitterness",
+          "says": "盐压的是苦味",
+          "on": "2026-12-11"
+        }
+      ],
+      "edited_fields": []
+    },
+    {
+      "id": "s0000000008",
+      "facet": "f0000000001",
+      "kind": "事实",
+      "text": "盐压得住苦味，去不了酸",
+      "mark": "confirmed",
+      "why": "讲味道的那一页写得很清楚，没有收藏这么说过",
+      "supports": [],
+      "checked": [
+        {
+          "url": "https://example.org/taste/salt-and-bitterness",
+          "says": "盐压的是苦味",
+          "on": "2026-12-11",
+          "quote": "Salt suppresses bitterness; it does not remove sourness."
+        }
+      ],
+      "edited_fields": []
+    },
+    {
+      "id": "s0000000007",
+      "facet": "f0000000004",
+      "kind": "观点",
+      "text": "有酸味才是好豆子",
+      "mark": "opinion",
+      "why": "口味的事，没有对错",
+      "supports": [
+        {
+          "claim": "c0000000014",
+          "entry": "e0000000001",
+          "title": "手冲发酸，先磨细一格",
+          "item": "x/9000000000000000101",
+          "relation": "same",
+          "text": "有酸味才是好豆子",
+          "from": "author",
+          "quotes": [
+            {
+              "text": "说到底，一点酸都没有的豆子我不买",
+              "state": "found"
+            }
+          ]
+        }
+      ],
+      "checked": [],
+      "edited_fields": [
+        "mark"
+      ]
+    }
+  ],
+  "paragraphs": [
+    {
+      "id": "p0000000001",
+      "facet": "f0000000001",
+      "by": "ai",
+      "text": "**先磨细，别的先别动。** 水流得太快，好味道还没出来，只剩酸[^s0000000001]。一次只拧一格，冲一杯尝一杯；两样一起改，不知道是谁起的作用[^s0000000002]。"
+    },
+    {
+      "id": "p0000000002",
+      "facet": "f0000000002",
+      "by": "ai",
+      "text": "**再把水温往上提。** 浅烘的豆子要九十二度以上[^s0000000003]。要不要用刚烧开的水，两边说法不一样：一个说直接冲，一个冲到九十六度就发苦[^s0000000004]。"
+    },
+    {
+      "id": "p0000000003",
+      "facet": "f0000000003",
+      "by": "ai",
+      "text": "**看总共滴了多久。** 十五克豆子配二百五十克水，两分半到三分钟滴完算正常[^s0000000005]。"
+    },
+    {
+      "id": "p0000000004",
+      "by": "user",
+      "text": "自己的记录：埃塞那包，磨到第 14 格就不酸了。"
+    }
+  ],
+  "gaps": [
+    {
+      "id": "g0000000001",
+      "text": "磨豆机没有刻度怎么办",
+      "why": "四条收藏用的都是带刻度的"
+    }
+  ],
+  "related": [
+    {
+      "topic": {
+        "id": "n0000000302",
+        "name": "水温多少合适"
+      },
+      "why": "水温单独讲得更细",
+      "by": "ai"
+    },
+    {
+      "topic": {
+        "id": "n0000000305",
+        "name": "豆子放多久还能喝"
+      },
+      "why": "放久了的豆子也会发酸",
+      "by": "user"
+    }
+  ],
+  "history": [
+    {
+      "turn": "r0000000004",
+      "at": "2026-12-20T02:31:00Z",
+      "text": "补充「时间」；「先磨细」又有一条收藏这么说"
+    },
+    {
+      "turn": "r0000000003",
+      "at": "2026-12-11T14:58:00Z",
+      "text": "更正：加盐去不了酸"
+    },
+    {
+      "turn": "r0000000002",
+      "at": "2026-12-09T11:20:00Z",
+      "text": "补充「水温」；要不要用刚烧开的水，出现不同说法"
+    },
+    {
+      "turn": "r0000000001",
+      "at": "2026-12-02T03:40:00Z",
+      "text": "新建主题"
+    }
+  ]
+}

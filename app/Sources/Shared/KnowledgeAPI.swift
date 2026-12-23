@@ -1,0 +1,31 @@
+import Foundation
+
+// 知识库（收藏 → 知识库 → 知识树）：收藏照用户挑的「拆解方向」拆成一份份条目，这是知识库；条目里的说法沉淀到一棵树上，这是知识树。
+// 网页经外框转过来，后台只收不带 Origin 的。读的几条都是 GET；改只有一个门：POST change（用户改了什么都走它，每改一次算一回，能退）。
+// 每条回什么，照 app/Tests/Samples/knowledge/ 里同名的那份样例；类型在后台的 Agent/Knowledge/Messages（只有后台写它，外框原样转）。
+public enum KnowledgeAPI {
+    /// 全部拆解方向，照用户排的先后
+    public static let directions = "/v1/knowledge/directions"
+    /// 整棵树：左栏和全景用
+    public static let tree = "/v1/knowledge/tree"
+    /// ?id=&rows= 一个主干、分支、下级分支的那一页：下一层各是什么、各给前几个主题
+    public static let branch = "/v1/knowledge/branch"
+    /// ?id=&offset=&limit= 一处底下的主题，一段一段要
+    public static let topics = "/v1/knowledge/topics"
+    /// ?id= 一个主题的一页
+    public static let topic = "/v1/knowledge/topic"
+    /// ?direction=&group=&offset=&limit= 一个方向下的条目
+    public static let entries = "/v1/knowledge/entries"
+    /// ?id= 一个条目
+    public static let entry = "/v1/knowledge/entry"
+    /// ?key=来源/平台编号 一条收藏拆出了什么、长进了哪几个主题
+    public static let item = "/v1/knowledge/item"
+    /// ?offset=&limit= 待归类
+    public static let waiting = "/v1/knowledge/waiting"
+    /// ?offset=&limit= 最近更新
+    public static let recent = "/v1/knowledge/recent"
+    /// 用户改一样东西，正文照样例 changes.json
+    public static let change = "/v1/knowledge/change"
+
+    public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, waiting, recent, change]
+}

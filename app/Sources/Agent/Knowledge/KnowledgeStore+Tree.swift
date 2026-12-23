@@ -1,0 +1,160 @@
+import Foundation
+
+// 读：整棵树（左栏和全景都照它）、一个分支的页、一段一段的主题。数都照 KnowledgeShape 记着的算，不现查库。
+extension KnowledgeStore {
+    func tree(_ timeZone: TimeZone) throws -> Knowledge.Tree {
+        let topics = try shape.all(.topic), saved = try shape.savedDates()
+        let river = KnowledgeRiver(saved, timeZone), listed = topics.count < Knowledge.Tree.listLimit
+        var flows: [Knowledge.River.Flow] = [], grown = ItemBits(), facets: [String: Int] = [:]
+        if listed {
+            for row in try database.rows("SELECT parent, COUNT(*) FROM kb_nodes WHERE kind = 'facet' AND gone_at IS NULL GROUP BY parent") {
+                if let topic = row[0].text { facets[topic] = Int(row[1].integer ?? 0) }
+            }
+        }
+        func node(_ spot: KnowledgeShape.Spot) throws -> (node: Knowledge.Node, items: ItemBits) {
+            let below = try shape.children(of: spot.id), here = below.filter { $0.kind == .topic }
+            var items = ItemBits(), direct = ItemBits(), children: [Knowledge.Node] = [], latest = here.map(\.updatedAt).max(), count = here.count
+            for topic in here { direct.insert(topic.items) }
+            items.formUnion(direct)
+            for child in below where child.kind != .topic {
+                let inside = try node(child)
+                items.formUnion(inside.items)
+                children.append(inside.node)
+                count += inside.node.topics
+                latest = [latest, inside.node.updatedAt].compactMap { $0 }.max()
+            }
+            // 河流到分支为止；直接挂在主干上的主题算流到主干
+            if spot.kind == .branch || spot.kind == .trunk {
+                for (heap, many) in river.heaps(of: spot.kind == .trunk ? direct : items) { flows.append(.init(node: spot.id, heap: heap, items: many)) }
+            }
+            let list = listed ? here.map { topic -> Knowledge.Leaf in
+                var from = ItemBits()
+                from.insert(topic.items)
+                return .init(id: topic.id, name: topic.name, items: topic.items.count, facets: facets[topic.id] ?? 0, written: topic.written,
+                    updatedAt: topic.updatedAt,
+                             heaps: river.heaps(of: from).map { [$0, $1] })
+            } : nil
+            return (.init(id: spot.id, kind: spot.kind, name: spot.name, takes: spot.takes.flatMap { $0.isEmpty ? nil : $0 },
+                excludes: spot.excludes.flatMap { $0.isEmpty ? nil : $0 },
+                          topics: count, items: items.count, updatedAt: latest, children: spot.kind == .twig ? nil : children, list: list), items)
+        }
+        let trunks = try shape.children(of: nil).filter { $0.kind == .trunk }.map { trunk in
+            let whole = try node(trunk)
+            grown.formUnion(whole.items)
+            return whole.node
+        }
+        let entries = try database.rows("SELECT COUNT(*) FROM kb_entries WHERE aside_at IS NULL AND removed_at IS NULL")[0][0].integer ?? 0
+        let waiting = try database.rows("SELECT COUNT(*) FROM kb_waiting WHERE done_at IS NULL AND kind = 'claims'")[0][0].integer ?? 0
+        let recent = topics.sorted { ($1.updatedAt, $0.id) < ($0.updatedAt, $1.id) }.prefix(5)
+        return .init(totals: .init(items: saved.count, entries: Int(entries), topics: topics.count, written: topics.count(where: \.written)),
+                     waiting: Int(waiting),
+                     recent: recent.map { .init(id: $0.id, name: $0.name, items: $0.items.count, written: $0.written, updatedAt: $0.updatedAt) },
+                     trunks: trunks,
+                     river: .init(grain: river.grain, heaps: river.counted(loose: grown), flows: flows))
+    }
+
+    /// 主干、分支、下级分支里的一处和它的数，不带下一层
+    private func node(_ spot: KnowledgeShape.Spot) throws -> (node: Knowledge.Node, topics: [KnowledgeShape.Spot]) {
+        let topics = try shape.topics(under: spot.id)
+        return (Self.node(spot, topics), topics)
+    }
+
+    private static func node(_ spot: KnowledgeShape.Spot, _ topics: [KnowledgeShape.Spot]) -> Knowledge.Node {
+        var items = ItemBits()
+        for topic in topics { items.insert(topic.items) }
+        return .init(id: spot.id, kind: spot.kind, name: spot.name, takes: spot.takes.flatMap { $0.isEmpty ? nil : $0 },
+            excludes: spot.excludes.flatMap { $0.isEmpty ? nil : $0 },
+                     topics: topics.count, items: items.count, updatedAt: topics.map(\.updatedAt).max())
+    }
+
+    /// 一个分支的页：下一层一处一组，各给前几个主题；直接挂着的主题自成一组
+    func branch(_ asked: String, rows: Int) throws -> Knowledge.Branch {
+        let spot = try standing(asked), below = try shape.children(of: spot.id), here = below.filter { $0.kind == .topic }
+        var groups: [Knowledge.Branch.Group] = []
+        if !here.isEmpty { groups.append(.init(node: Self.node(spot, here), topics: here.count, rows: try topicRows(Array(here.prefix(rows))))) }
+        for child in below where child.kind != .topic {
+            let inside = try node(child)
+            groups.append(.init(node: inside.node, topics: inside.topics.count, rows: try topicRows(Array(inside.topics.prefix(rows)))))
+        }
+        return .init(node: try node(spot).node, path: try shape.path(to: spot.id).map { .init(id: $0.id, name: $0.name) }, groups: groups)
+    }
+
+    func topics(under asked: String, offset: Int, limit: Int) throws -> Knowledge.Topics {
+        let spot = try standing(asked), whole = try node(spot)
+        return .init(node: whole.node, path: try shape.path(to: spot.id).map { .init(id: $0.id, name: $0.name) }, total: whole.topics.count, offset: offset,
+                     rows: try topicRows(Array(whole.topics.dropFirst(offset).prefix(limit))))
+    }
+
+    private func standing(_ asked: String) throws -> KnowledgeShape.Spot {
+        guard let id = try home(asked), let spot = try shape[id], spot.kind != .topic else { throw Rejection(status: 404, message: "这一处已经不在树上了") }
+        return spot
+    }
+}
+
+/// 收藏流到树上的那条河：照存下的日子分成几组，最多八组；放不下就换大一号的
+struct KnowledgeRiver {
+    static let most = 8
+
+    let grain: Knowledge.River.Grain
+    private let starts: [String]
+    /// 收藏（kb_items 的编号）在第几组
+    private let heap: [Int64: Int]
+    private let totals: [Int]
+
+    init(_ saved: [Int64: Date], _ timeZone: TimeZone) {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = timeZone
+        guard let first = saved.values.min(), let last = saved.values.max() else {
+            (grain, starts, heap, totals) = (.week, [], [:], [])
+            return
+        }
+        var picked = Knowledge.River.Grain.year, days: [Date] = []
+        for grain in Knowledge.River.Grain.allCases {
+            days = Self.starts(grain, from: first, to: last, calendar)
+            picked = grain
+            if days.count <= Self.most { break }
+        }
+        // 八年还放不下：更早的都归进头一组
+        if days.count > Self.most { days.removeSubrange(1..<(days.count - Self.most + 1)) }
+        grain = picked
+        starts = days.map { LocalTime.day($0, timeZone) }
+        var heap: [Int64: Int] = [:], totals = [Int](repeating: 0, count: days.count)
+        for (item, date) in saved {
+            let index = max(0, (days.firstIndex { $0 > date } ?? days.count) - 1)
+            heap[item] = index
+            totals[index] += 1
+        }
+        (self.heap, self.totals) = (heap, totals)
+    }
+
+    /// 从 first 那一组起，一组一组的头一天，到 last 那一组
+    private static func starts(_ grain: Knowledge.River.Grain, from first: Date, to last: Date, _ calendar: Calendar) -> [Date] {
+        let months = switch grain { case .week: 0; case .month: 1; case .quarter: 3; case .half: 6; case .year: 12 }
+        var start: Date
+        if grain == .week { start = calendar.dateInterval(of: .weekOfYear, for: first)?.start ?? first } else {
+            let parts = calendar.dateComponents([.year, .month], from: first), month = ((parts.month ?? 1) - 1) / months * months + 1
+            start = calendar.date(from: DateComponents(year: parts.year, month: month, day: 1)) ?? first
+        }
+        var found: [Date] = []
+        // 数得出够不够八组就行，不用把几十年的星期都列出来
+        while start <= last, found.count < 200 {
+            found.append(start)
+            start = (grain == .week ? calendar.date(byAdding: .day, value: 7, to: start) : calendar.date(byAdding: .month, value: months, to: start))
+                ?? .distantFuture
+        }
+        return found
+    }
+
+    /// 这批收藏从哪几组来、各几条
+    func heaps(of items: ItemBits) -> [(heap: Int, items: Int)] {
+        var counts = [Int](repeating: 0, count: starts.count)
+        items.forEach { if let index = heap[$0] { counts[index] += 1 } }
+        return counts.enumerated().filter { $0.element > 0 }.map { ($0.offset, $0.element) }
+    }
+
+    func counted(loose grown: ItemBits) -> [Knowledge.River.Heap] {
+        var up = [Int](repeating: 0, count: starts.count)
+        grown.forEach { if let index = heap[$0] { up[index] += 1 } }
+        return starts.enumerated().map { .init(start: $1, items: totals[$0], loose: totals[$0] - up[$0]) }
+    }
+}

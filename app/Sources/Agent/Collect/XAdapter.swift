@@ -27,6 +27,8 @@ struct XAdapter: SourceAdapter {
 
     func authorURL(id: String, handle: String) -> String { "https://x.com/\(handle)" }
 
+    func saves(in raw: JSONValue) -> Int? { XThread(raw: raw)?.root.bookmarks.map(Int.init) }
+
     /// 翻译（第 1 段第 23 张工单）：哪些推文、怎么拆段、怎么拼回去都照 XTranslation
     func translationUnits(in raw: JSONValue, part: String) throws -> [TranslationUnit] {
         guard let conversation = XThread(raw: raw) else { throw Rejection(status: 409, message: "此收藏的原始数据读不懂，无法翻译") }

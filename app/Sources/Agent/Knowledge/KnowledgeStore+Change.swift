@@ -1,0 +1,334 @@
+import Foundation
+
+/// 用户改一样东西：一个动作一回，回话里的 turn 拿去就能退。不在了、放错了层、名字空着的，整回不做，说清楚。
+extension KnowledgeStore {
+    func change(_ change: Knowledge.Change, at: Date) throws -> (reply: Knowledge.Changed, turn: KnowledgeTurn) {
+        if change.op == .undo {
+            guard let id = change.turn else { throw Rejection(status: 400, message: "没说退回哪一回") }
+            let done = try undo(id, at: at)
+            return (try reply(done.turn, kept: done.kept), done.turn)
+        }
+        var made: String?
+        let turn = try turn(.user, at: at) { made = try KnowledgeEditing($0).run(change) }
+        return (try reply(turn, made: made), turn)
+    }
+
+    private func reply(_ turn: KnowledgeTurn, made: String? = nil, kept: [String] = []) throws -> Knowledge.Changed {
+        let nodes = turn.touched.filter { $0 != made && KnowledgeID.kind(of: $0) == .node }
+        var topics: Set<String> = []
+        for chunk in Self.chunks(nodes) {
+            for row in try database.rows("SELECT id FROM kb_nodes WHERE kind = 'topic' AND id IN (\(Self.marks(chunk.count)))", chunk.map(SQLite.Value.text)) {
+                if let id = row[0].text { topics.insert(id) }
+            }
+        }
+        return .init(turn: turn.id, topics: nodes.filter(topics.contains), id: made, kept: kept.isEmpty ? nil : kept)
+    }
+}
+
+/// 用户的一个动作怎么落到各行上。挪、并、分、拿掉在 KnowledgeEditing+Moves
+final class KnowledgeEditing {
+    typealias Change = Knowledge.Change
+    typealias Level = Knowledge.Level
+
+    let turn: KnowledgeTurn
+    var database: SQLite { turn.database }
+
+    init(_ turn: KnowledgeTurn) { self.turn = turn }
+
+    /// 回新建的那个的号
+    func run(_ change: Change) throws -> String? {
+        switch change.op {
+        case .edit: try edit(change)
+        case .reset: try reset(change)
+        case .star: try star(change)
+        case .move: try move(change)
+        case .merge: try merge(change)
+        case .divide: return try divide(change)
+        case .create: return try create(change)
+        case .order: try order(change)
+        case .remove: try remove(change)
+        case .place: return try place(change)
+        case .accept: return try accept(change)
+        case .undo: break
+        }
+        return nil
+    }
+
+    // MARK: - 改一栏
+
+    private func edit(_ change: Change) throws {
+        let id = try needed(change.id, "改哪一个"), field = try needed(change.field, "改哪一栏")
+        if id == DirectionFiles.words { return try editWords(field, change) }
+        switch KnowledgeID.kind(of: id) {
+        case .node?, .facet?: try editNode(id, field, try written(change, empty: field != "name"))
+        case .claim?: try editClaim(id, field, try written(change))
+        case .paragraph?: try editParagraph(id, field, try written(change))
+        case .entry?: try editEntry(id, field, try written(change, empty: field != "title"))
+        case .direction?: try editDirection(id, field, change)
+        default: throw Rejection(status: 400, message: "这一样改不了：\(id)")
+        }
+    }
+
+    private func editNode(_ id: String, _ field: String, _ text: String) throws {
+        let there = try turn.node(id, Set(Level.allCases), "这一处")
+        let fields: Set<String> = switch there.kind {
+        case .topic: ["name", "line"]
+        case .facet: ["name"]
+        case .trunk, .branch, .twig: ["name", "takes", "excludes"]
+        }
+        guard fields.contains(field) else { throw Rejection(status: 400, message: "这一处没有「\(field)」这一栏") }
+        let old = KnowledgeTurn.shown(there.row, field)
+        guard old != text else { return }
+        try turn.own(.nodes, there.id, field, text, written: there.row[field]?.text)
+        switch there.kind {
+        case .topic:
+            try turn.bump(topic: there.id)
+            try field == "name" ? turn.did(there.id, .rename, "「\(old)」改成「\(text)」") : turn.did(there.id, .edit, "改了开头那一句话")
+        case .facet:
+            try turn.bump(facet: there.id)
+            if let topic = there.row["parent"]?.text { try turn.did(topic, .rename, "「\(old)」改成「\(text)」") }
+        default: break
+        }
+    }
+
+    static let marks: [Knowledge.Mark: String] = [.confirmed: "已证实", .single: "单一来源", .disputed: "有争议", .wrong: "有误", .opinion: "观点"]
+
+    private func editClaim(_ id: String, _ field: String, _ text: String) throws {
+        let there = try turn.claim(id), old = KnowledgeTurn.shown(there.row, field)
+        guard old != text else { return }
+        let said: String
+        switch field {
+        case "text": said = "改了一句说法"
+        case "kind":
+            guard Knowledge.Kind(rawValue: text) != nil else { throw Rejection(status: 400, message: "没有「\(text)」这个类别") }
+            said = "\(KnowledgeTurn.brief(KnowledgeTurn.shown(there.row)))归到「\(text)」"
+        case "mark":
+            guard let mark = Knowledge.Mark(rawValue: text), let name = Self.marks[mark] else { throw Rejection(status: 400, message: "没有「\(text)」这个标记") }
+            said = "\(KnowledgeTurn.brief(KnowledgeTurn.shown(there.row)))标成\(name)"
+        default: throw Rejection(status: 400, message: "说法没有「\(field)」这一栏")
+        }
+        try turn.own(.claims, id, field, text, written: there.row[field]?.text)
+        try turn.update(.claims, id, ["updated_at": .text(turn.stamp)])
+        try turn.stale(citing: id, onPageOf: there.facet)
+        try turn.bump(facet: there.facet)
+        if let topic = try turn.topic(ofFacet: there.facet) { try turn.did(topic, .edit, said) }
+    }
+
+    private func editParagraph(_ id: String, _ field: String, _ text: String) throws {
+        guard field == "text" else { throw Rejection(status: 400, message: "一段只能改它的字") }
+        let row = try paragraph(id)
+        guard KnowledgeTurn.shown(row) != text else { return }
+        try turn.own(.paragraphs, id, "text", text, written: row["text"]?.text)
+        try turn.update(.paragraphs, id, ["stale": .integer(0), "updated_at": .text(turn.stamp)])
+        try touched(paragraph: row, .edit, "改了")
+    }
+
+    func paragraph(_ id: String) throws -> KnowledgeTable.Row {
+        guard let row = try turn.row(.paragraphs, id), row["gone_at"] ?? .null == .null else { throw Rejection(status: 404, message: "这一段已经不在了") }
+        return row
+    }
+
+    func touched(paragraph row: KnowledgeTable.Row, _ what: Knowledge.Recent.Did, _ did: String) throws {
+        guard let topic = row["topic"]?.text else { return }
+        let facet = row["facet"]?.text, own = row["text"]?.text?.isEmpty ?? true
+        if let facet { try turn.bump(facet: facet) } else { try turn.bump(topic: topic) }
+        try turn.did(topic, what, own ? did + "自己写的一段" : did + "「\(try facet.map(turn.name(of:)) ?? "")」那一段")
+    }
+
+    private func editEntry(_ id: String, _ field: String, _ text: String) throws {
+        let row = try entry(id)
+        let key: String, written: String?
+        if KnowledgeStore.entryFields.contains(field) { (key, written) = (field, row[field]?.text) } else {
+            guard !text.contains(where: \.isNewline), text.count <= Knowledge.Field.limit else {
+                throw Rejection(status: 400, message: "「\(field)」是短栏，只放得下一行、\(Knowledge.Field.limit) 个字")
+            }
+            (key, written) = (KnowledgeStore.column + field, KnowledgeStore.read([Knowledge.Field].self, row["fields"])?.first { $0.name == field }?.text)
+        }
+        try turn.own(.entries, id, key, text, written: written)
+        try turn.update(.entries, id, ["updated_at": .text(turn.stamp)])
+        try turn.regroup(id)
+    }
+
+    func entry(_ id: String) throws -> KnowledgeTable.Row {
+        guard let row = try turn.row(.entries, id), row["removed_at"] ?? .null == .null else { throw Rejection(status: 404, message: "这个条目已经不在了") }
+        return row
+    }
+
+    private func editDirection(_ id: String, _ field: String, _ change: Change) throws {
+        guard let row = try turn.row(.directions, id) else { throw Rejection(status: 404, message: "这个拆解方向已经不在了") }
+        var key = field
+        let value: SQLite.Value
+        switch field {
+        case "on", "preset", "settles":
+            guard let on = change.on else { throw Rejection(status: 400, message: "没说开还是关") }
+            value = .integer(on ? 1 : 0)
+        case "name", "body", "icon": value = .text(try written(change))
+        case "use":
+            value = .text(try written(change))
+            guard Knowledge.Direction.Use(rawValue: value.text!) != nil else { throw Rejection(status: 400, message: "没有「\(value.text!)」这种用法") }
+        case "when", "when_not", "group":
+            let text = try written(change, empty: true)
+            value = text.isEmpty && field != "when" ? .null : .text(text)
+        default:
+            key = DirectionFile.blank + field
+            guard row[key] != nil else { throw Rejection(status: 400, message: "拆解方向没有「\(field)」这一栏") }
+            let text = try written(change, empty: true)
+            value = text.isEmpty ? .null : .text(text)
+        }
+        try turn.update(.directions, id, [key: value])
+        if field == "group" { try turn.regroup(direction: id) }
+    }
+
+    /// 词表里的一张单子：写成「列清单、摆数字、别的」；没有这张就新添一张
+    private func editWords(_ name: String, _ change: Change) throws {
+        guard !name.contains(where: { $0.isNewline || ":：>#".contains($0) }) else { throw Rejection(status: 400, message: "单子的名字里不能有冒号") }
+        let text = try written(change).components(separatedBy: CharacterSet(charactersIn: "、\n")).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: "、")
+        try turn.update(.directions, DirectionFiles.words, [WordLists.list + name: .text(text)])
+    }
+
+    // MARK: - 换回 AI 写的、标星
+
+    private func reset(_ change: Change) throws {
+        var id = try needed(change.id, "换回哪一个")
+        let field = try needed(change.field, "换回哪一栏"), table: KnowledgeTable, row: KnowledgeTable.Row
+        var key = field
+        switch KnowledgeID.kind(of: id) {
+        case .node?, .facet?:
+            let there = try turn.node(id, Set(Level.allCases), "这一处")
+            (id, table, row) = (there.id, .nodes, there.row)
+        case .claim?: (table, row) = (.claims, try turn.claim(id).row)
+        case .paragraph?: (table, row) = (.paragraphs, try paragraph(id))
+        case .entry?:
+            (table, row) = (.entries, try entry(id))
+            if !KnowledgeStore.entryFields.contains(field) { key = KnowledgeStore.column + field }
+        case .direction?:
+            guard field == "body", let builtIn = BuiltInDirections.all.first(where: { $0.id == id }) else { throw Self.neverWritten }
+            try turn.update(.directions, id, ["body": .text(DirectionFile(text: builtIn.text, url: turn.directions.folder)?.body ?? "")])
+            return
+        default: throw Rejection(status: 400, message: "这一样换不了：\(id)")
+        }
+        guard KnowledgeTable.mine(row["mine"]?.text)[key] != nil else { return }
+        let written = key == field ? row[field]?.text : KnowledgeStore.read([Knowledge.Field].self, row["fields"])?.first { $0.name == field }?.text
+        guard let written, !written.isEmpty else { throw Self.neverWritten }
+        try turn.disown(table, id, key)
+        switch table {
+        case .entries:
+            try turn.update(.entries, id, ["updated_at": .text(turn.stamp)])
+            try turn.regroup(id)
+        case .claims:
+            guard let facet = row["facet"]?.text, let topic = try turn.topic(ofFacet: facet) else { return }
+            try turn.stale(citing: id, onPageOf: facet)
+            try turn.did(topic, .edit, "\(KnowledgeTurn.brief(written))换回 AI 写的")
+        case .paragraphs:
+            // 用户改着的时候说法可能又变过：那一段记成要重写
+            let later = try database.rows("SELECT 1 FROM kb_claims WHERE facet IS ? AND gone_at IS NULL AND updated_at > ? LIMIT 1",
+                [row["facet"] ?? .null, row["updated_at"] ?? .null])
+            if !later.isEmpty { try turn.update(.paragraphs, id, ["stale": .integer(1)]) }
+            if let topic = row["topic"]?.text { try turn.did(topic, .edit, "一段换回 AI 写的") }
+        default:
+            if row["kind"]?.text == Level.topic.rawValue { try turn.did(id, .edit, field == "name" ? "名字换回「\(written)」" : "开头那一句话换回 AI 写的") }
+        }
+    }
+
+    private static let neverWritten = Rejection(status: 409, message: "这一栏 AI 没写过，没有可换回的")
+
+    private func star(_ change: Change) throws {
+        let id = try needed(change.id, "哪一个")
+        guard let on = change.on else { throw Rejection(status: 400, message: "没说标上还是去掉") }
+        switch KnowledgeID.kind(of: id) {
+        case .node?: try turn.update(.nodes, try turn.node(id, [.topic], "主题").id, ["starred": .integer(on ? 1 : 0)])
+        case .entry?:
+            _ = try entry(id)
+            try turn.update(.entries, id, ["starred": .integer(on ? 1 : 0)])
+        default: throw Rejection(status: 400, message: "只有主题和条目能标星")
+        }
+    }
+
+    // MARK: - 新建、排先后
+
+    private func create(_ change: Change) throws -> String {
+        guard let kind = change.kind else { throw Rejection(status: 400, message: "没说新建什么") }
+        switch kind {
+        case .trunk: return try add(.trunk, under: nil, change)
+        case .branch:
+            let above = try turn.node(try needed(change.to, "放在哪"), [.trunk, .branch], "上一层")
+            return try add(above.kind == .trunk ? .branch : .twig, under: above.id, change)
+        case .topic:
+            let id = try add(.topic, under: try turn.node(try needed(change.to, "放在哪"), [.trunk, .branch, .twig], "上一层").id, change)
+            try turn.did(id, .newTopic, "新建主题")
+            return id
+        case .paragraph:
+            let to = try turn.node(try needed(change.to, "加在哪个主题"), [.topic, .facet], "主题"), text = try written(change)
+            guard let topic = to.kind == .topic ? to.id : to.row["parent"]?.text else { throw Rejection(status: 404, message: "主题已经不在树上了") }
+            let id = KnowledgeID.new(.paragraph)
+            let last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_paragraphs WHERE topic = ?", [.text(topic)])[0][0]
+            let row: KnowledgeTable.Row = ["id": .text(id), "topic": .text(topic), "facet": to.kind == .facet ? .text(to.id) : .null, "position": last,
+                "text": .text(""),
+                                           "mine": .text(KnowledgeTable.json(["text": text])!), "updated_at": .text(turn.stamp)]
+            try turn.insert(.paragraphs, row)
+            try touched(paragraph: row, .add, "加了")
+            return id
+        case .direction:
+            let id = KnowledgeID.new(.direction), name = try named(change.name)
+            guard try !turn.directions.list().contains(where: { $0.name == name }) else { throw Rejection(status: 409, message: "已经有一个叫「\(name)」的拆解方向了") }
+            try turn.insert(.directions, [
+                "id": .text(id), "name": .text(name), "icon": .text("list"), "when": .text(change.when ?? ""), "use": .text((change.use ?? .read).rawValue),
+                "on": .integer(1), "preset": .integer(0), "settles": .integer(0), "body": .text(try written(change)),
+            ])
+            return id
+        }
+    }
+
+    private func add(_ kind: Level, under parent: String?, _ change: Change) throws -> String {
+        let name = try named(change.name)
+        guard try turn.child(of: parent, kind, named: name) == nil else { throw Rejection(status: 409, message: "这里已经有一个叫「\(name)」的了") }
+        let words = [change.takes, change.excludes].map { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.map { $0?.isEmpty == true ? nil : $0 }
+        return try turn.grow(kind, under: parent, name: name, takes: words[0], excludes: words[1])
+    }
+
+    /// 只给了几个的，没给的照旧排在后面
+    private func order(_ change: Change) throws {
+        let ids = change.ids ?? []
+        guard let first = ids.first, Set(ids).count == ids.count else { throw Rejection(status: 400, message: "没给新的先后") }
+        switch KnowledgeID.kind(of: first) {
+        case .direction?:
+            let all = try turn.directions.list().compactMap(\.id)
+            guard Set(ids).isSubset(of: all) else { throw Rejection(status: 409, message: "拆解方向刚变过，刷新一下再排") }
+            for (index, id) in (ids + all.filter { !ids.contains($0) }).enumerated() { try turn.update(.directions, id, ["position": .integer(Int64(index))]) }
+        case .node?, .facet?:
+            let parent = try turn.node(first, Set(Level.allCases), "这一处").row["parent"]?.text, all = try turn.children(of: parent)
+            guard Set(ids).isSubset(of: all.map(\.id)) else { throw Rejection(status: 409, message: "只能排同一层里的；刚挪过的，刷新一下再排") }
+            for (index, id) in (ids + all.map(\.id).filter { !ids.contains($0) }).enumerated() {
+                try turn.update(.nodes, id, ["position": .integer(Int64(index))])
+            }
+        case .paragraph?:
+            let topic = try paragraph(first)["topic"] ?? .null
+            let all = try database.rows("SELECT id FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL ORDER BY position, id", [topic]).compactMap {
+                $0[0].text
+            }
+            guard Set(ids).isSubset(of: all) else { throw Rejection(status: 409, message: "只能排同一个主题里的段") }
+            for (index, id) in (ids + all.filter { !ids.contains($0) }).enumerated() { try turn.update(.paragraphs, id, ["position": .integer(Int64(index))]) }
+        default: throw Rejection(status: 400, message: "这一样排不了先后")
+        }
+    }
+
+    // MARK: - 小件
+
+    func needed(_ value: String?, _ what: String) throws -> String {
+        guard let value, !value.isEmpty else { throw Rejection(status: 400, message: "没说" + what) }
+        return value
+    }
+
+    func written(_ change: Change, empty: Bool = false) throws -> String {
+        guard let text = change.text?.trimmingCharacters(in: .whitespacesAndNewlines) else { throw Rejection(status: 400, message: "没说改成什么") }
+        guard empty || !text.isEmpty else { throw Rejection(status: 400, message: "不能空着") }
+        return text
+    }
+
+    func named(_ name: String?) throws -> String {
+        let name = name?.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces) ?? ""
+        guard !name.isEmpty else { throw Rejection(status: 400, message: "名字不能空着") }
+        return name
+    }
+}

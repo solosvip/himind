@@ -74,17 +74,8 @@ final class ItemPreviews {
                let width = row[2].integer, let height = row[3].integer {
                 let state = row[7].text.flatMap(DownloadRecords.State.init(rawValue:))
                 if storedOnly.contains(id), let state, state != .done, state != .pending { continue }
-                let thumb: String? = switch state {
-                case .done where row[6].integer == 1:
-                    row[5].text.flatMap { version in
-                        row[4].text.flatMap { ListImage(path: "/thumb/\(id)/\(Self.thumbnailName($0))", version: version)?.string }
-                    }
-                // 不下载的（媒体下载第 01 张）、排着慢慢下还没下到的（第 02 张）：列表从原网站拿小一档的；动图只能拿它的静态图，没有就空着
-                case .remote, .slow: row[8].text ?? (kind != .clip ? row[9].text : nil)
-                // 电脑上的文件没有下载记录：小图取的时候现做
-                case nil: row[10].integer.flatMap { LocalThumbnails.address(item: id, bytes: $0) }
-                default: nil
-                }
+                let thumb = Self.thumb(id, state, name: row[4].text, version: row[6].integer == 1 ? row[5].text : nil, preview: row[8].text,
+                                       url: kind != .clip ? row[9].text : nil, bytes: row[10].integer)
                 media[id, default: []].append(.init(kind: kind, width: Int(width), height: Int(height), thumb: thumb, gone: state == .gone))
             }
         }
@@ -103,6 +94,53 @@ final class ItemPreviews {
             }
             item.media = media[item.id] ?? []
             return item
+        }
+    }
+
+    /// 一张小图的地址；没有是 nil。version 是缩略图的版本，没做好的没有
+    private static func thumb(_ item: Int64, _ state: DownloadRecords.State?, name: String?, version: String?, preview: String?, url: String?,
+                              bytes: Int64?) -> String? {
+        switch state {
+        case .done: version.flatMap { version in name.flatMap { ListImage(path: "/thumb/\(item)/\(thumbnailName($0))", version: version)?.string } }
+        // 不下载的（媒体下载第 01 张）、排着慢慢下还没下到的（第 02 张）：列表从原网站拿小一档的；动图只能拿它的静态图，没有就空着
+        case .remote, .slow: preview ?? url
+        // 电脑上的文件没有下载记录：小图取的时候现做
+        case nil: bytes.flatMap { LocalThumbnails.address(item: item, bytes: $0) }
+        default: nil
+        }
+    }
+
+    /// 这几条收藏各自的封面和它的宽、高：列表那一行里的头一张小图；没有的不写（知识库的条目，v0.4.677）
+    func covers(_ items: [Int64]) throws -> [Int64: (url: String, size: [Int])] {
+        guard !items.isEmpty else { return [:] }
+        let marks = Array(repeating: "?", count: items.count).joined(separator: ",")
+        var covers: [Int64: (url: String, size: [Int])] = [:]
+        for row in try database.rows("""
+            SELECT p.item_id, i.source, p.kind, p.name, f.state, f.thumbnail, f.thumbnail_version, f.preview, f.url, l.bytes, p.width, p.height
+            FROM preview_media p JOIN items i ON i.id = p.item_id LEFT JOIN files f ON f.item_id = p.item_id AND f.name = p.name
+              LEFT JOIN local_files l ON l.item_id = p.item_id
+            WHERE p.item_id IN (\(marks)) ORDER BY p.item_id, p.position
+            """, items.map(SQLite.Value.integer)) {
+            let state = row[4].text.flatMap(DownloadRecords.State.init(rawValue:))
+            guard let id = row[0].integer, covers[id] == nil, row[1].text != Source.web.id || state == .done else { continue }
+            covers[id] = Self.thumb(id, state, name: row[3].text, version: row[5].integer == 1 ? row[6].text : nil, preview: row[7].text,
+                                    url: row[2].text != WindowAPI.Media.Kind.clip.rawValue ? row[8].text : nil, bytes: row[9].integer)
+                .map { ($0, [Int(row[10].integer ?? 0), Int(row[11].integer ?? 0)]) }
+        }
+        return covers
+    }
+
+    /// 一条收藏里这几张图（照下载地址认）的小图，条目写着讲的是第几张图时画（v0.4.677）
+    func thumbs(item: Int64, urls: [String]) throws -> [String: String] {
+        guard !urls.isEmpty else { return [:] }
+        return try database.rows("""
+            SELECT url, name, state, thumbnail, thumbnail_version, preview, kind FROM files
+            WHERE item_id = ? AND url IN (\(urls.map { _ in "?" }.joined(separator: ",")))
+            """, [.integer(item)] + urls.map(SQLite.Value.text)).reduce(into: [:]) { found, row in
+            guard let url = row[0].text, let state = row[2].text.flatMap(DownloadRecords.State.init(rawValue:)) else { return }
+            let image = row[6].text == Contents.File.Kind.image.rawValue
+            found[url] = Self.thumb(item, state, name: row[1].text, version: row[3].integer == 1 ? row[4].text : nil, preview: row[5].text,
+                url: image ? url : nil, bytes: nil)
         }
     }
 
@@ -195,7 +233,8 @@ final class ItemPreviews {
         for start in stride(from: 0, to: ids.count, by: 500) {
             let chunk = ids[start ..< min(start + 500, ids.count)]
             let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
-            for row in try database.rows("SELECT DISTINCT item_id, kind FROM files WHERE state = 'done' AND item_id IN (\(marks))", chunk.map { .integer($0) }) {
+            for row in try database.rows("SELECT DISTINCT item_id, kind FROM files WHERE state = 'done' AND item_id IN (\(marks))",
+                chunk.map { .integer($0) }) {
                 guard let item = row[0].integer, let kind = row[1].text.flatMap(Contents.File.Kind.init(rawValue:)) else { continue }
                 found[Contents.Media.Kind(kind), default: []].insert(item)
             }

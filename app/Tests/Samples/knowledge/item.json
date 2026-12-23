@@ -1,0 +1,105 @@
+{
+  "_说明": "一条收藏拆出了什么：GET /v1/knowledge/item?key=。内容全是编的",
+  "item": {
+    "key": "wechat/2247480001_1",
+    "id": 104,
+    "source": "wechat",
+    "source_id": "2247480001_1",
+    "author": "每日一杯",
+    "title": "十五克豆子，两分半：一张表看懂手冲",
+    "saved_at": "2026-12-20T02:10:00Z",
+    "url": "https://mp.weixin.qq.com/s/sample-brew-table",
+    "state": "here"
+  },
+  "entries": [
+    {
+      "id": "e0000000004",
+      "title": "一张表：多少豆子、多少水、滴多久",
+      "direction": {
+        "id": "d0000000001",
+        "name": "知识点",
+        "icon": "quote"
+      },
+      "made_at": "2026-12-20T02:28:00Z",
+      "outdated": false
+    },
+    {
+      "id": "e0000000007",
+      "title": "一人份手冲",
+      "direction": {
+        "id": "d0000000006",
+        "name": "配方",
+        "icon": "list"
+      },
+      "made_at": "2026-12-20T02:29:00Z",
+      "outdated": false
+    },
+    {
+      "id": "e0000000009",
+      "title": "一张表撑起一篇",
+      "direction": {
+        "id": "d0000000003",
+        "name": "写作方法",
+        "icon": "pencil"
+      },
+      "made_at": "2026-12-20T02:30:00Z",
+      "outdated": true
+    },
+    {
+      "id": "e0000000010",
+      "title": "冲煮计时小程序",
+      "direction": {
+        "id": "d0000000005",
+        "name": "工具",
+        "icon": "toolbox"
+      },
+      "made_at": "2026-12-20T02:30:30Z",
+      "outdated": false
+    },
+    {
+      "id": "e0000000012",
+      "title": "上班前五分钟，冲得好一杯吗",
+      "direction": {
+        "id": "d0000000004",
+        "name": "选题",
+        "icon": "lightbulb"
+      },
+      "made_at": "2026-12-20T02:30:40Z",
+      "outdated": false
+    }
+  ],
+  "none": [
+    {
+      "direction": {
+        "id": "d0000000002",
+        "name": "提示词",
+        "icon": "sparkles"
+      },
+      "why": "没有能直接拿去用的提示词",
+      "at": "2026-12-20T02:29:30Z"
+    }
+  ],
+  "topics": [
+    {
+      "id": "n0000000301",
+      "name": "手冲发酸怎么调",
+      "path": [
+        "咖啡",
+        "冲煮",
+        "手冲"
+      ],
+      "claims": 2
+    },
+    {
+      "id": "n0000000303",
+      "name": "闷蒸要不要做",
+      "path": [
+        "咖啡",
+        "冲煮",
+        "手冲"
+      ],
+      "claims": 1
+    }
+  ],
+  "waiting": 2
+}

@@ -1,0 +1,197 @@
+{
+  "_说明": "待归类：GET /v1/knowledge/waiting?offset=&limit=。内容全是编的",
+  "total": 3,
+  "offset": 0,
+  "trunks": [
+    {
+      "id": "w0000000002",
+      "name": "写作",
+      "takes": "怎么写、怎么讲清楚一件事",
+      "excludes": "发到哪、怎么涨粉",
+      "why": "讲的是怎么写一篇教程，三根主干里没有收它的地方",
+      "rows": 2,
+      "added_at": "2026-12-20T02:34:00Z"
+    }
+  ],
+  "rows": [
+    {
+      "id": "w0000000004",
+      "name": "教程的开头怎么写",
+      "why": "一句话撑不起一页；再来一条讲开头的就能新建",
+      "added_at": "2026-12-20T02:34:00Z",
+      "sources": [
+        {
+          "key": "wechat/2247480001_1",
+          "id": 104,
+          "source": "wechat",
+          "source_id": "2247480001_1",
+          "author": "每日一杯",
+          "title": "十五克豆子，两分半：一张表看懂手冲",
+          "saved_at": "2026-12-20T02:10:00Z",
+          "url": "https://mp.weixin.qq.com/s/sample-brew-table",
+          "state": "here"
+        }
+      ],
+      "claims": [
+        {
+          "id": "c0000000092",
+          "text": "教程一开头就给结论，急着用的人看一行就够",
+          "kind": "观点",
+          "from": "author",
+          "state": "waiting",
+          "quotes": [
+            {
+              "text": "先说结论，急的人看一行就走",
+              "state": "found"
+            }
+          ],
+          "waiting": "w0000000004",
+          "entry": {
+            "id": "e0000000009",
+            "title": "一张表撑起一篇"
+          },
+          "item": "wechat/2247480001_1"
+        }
+      ],
+      "near": [],
+      "trunk": "w0000000002"
+    },
+    {
+      "id": "w0000000003",
+      "name": "教程的结尾怎么收",
+      "why": "一句话撑不起一页；再来一条讲结尾的就能新建",
+      "added_at": "2026-12-20T02:34:00Z",
+      "sources": [
+        {
+          "key": "wechat/2247480001_1",
+          "id": 104,
+          "source": "wechat",
+          "source_id": "2247480001_1",
+          "author": "每日一杯",
+          "title": "十五克豆子，两分半：一张表看懂手冲",
+          "saved_at": "2026-12-20T02:10:00Z",
+          "url": "https://mp.weixin.qq.com/s/sample-brew-table",
+          "state": "here"
+        }
+      ],
+      "claims": [
+        {
+          "id": "c0000000091",
+          "text": "教程的结尾只留一个动作，照着做的人最多",
+          "kind": "观点",
+          "from": "author",
+          "state": "waiting",
+          "quotes": [
+            {
+              "text": "结尾别列十条，只留一个动作",
+              "state": "found"
+            }
+          ],
+          "waiting": "w0000000003",
+          "entry": {
+            "id": "e0000000009",
+            "title": "一张表撑起一篇"
+          },
+          "item": "wechat/2247480001_1"
+        }
+      ],
+      "near": [],
+      "trunk": "w0000000002"
+    },
+    {
+      "id": "w0000000001",
+      "name": "咖啡渣能不能当花肥",
+      "why": "一半讲咖啡，一半讲种菜，两边都沾一点；再来一条讲一盆放多少的就能新建",
+      "added_at": "2026-12-12T08:17:00Z",
+      "sources": [
+        {
+          "key": "x/9000000000000000101",
+          "id": 101,
+          "source": "x",
+          "source_id": "9000000000000000101",
+          "author": "豆子记录员",
+          "title": "手冲总是酸，我只改了一样就好了",
+          "saved_at": "2026-12-02T03:20:00Z",
+          "url": "https://x.com/bean_notes/status/9000000000000000101",
+          "state": "here",
+          "stats": {
+            "views": 52000,
+            "saves": 1300
+          }
+        },
+        {
+          "key": "xhs/6900000000000000000000b2",
+          "id": 105,
+          "source": "xhs",
+          "source_id": "6900000000000000000000b2",
+          "author": "三楼阳台",
+          "title": "朝北阳台种了一年，活下来的只有这五样",
+          "saved_at": "2026-12-12T08:00:00Z",
+          "url": "https://www.xiaohongshu.com/explore/6900000000000000000000b2",
+          "state": "here",
+          "stats": {
+            "saves": 460
+          }
+        }
+      ],
+      "claims": [
+        {
+          "id": "c0000000017",
+          "text": "湿的咖啡渣直接铺在土面上，几天就长毛",
+          "kind": "事实",
+          "from": "self",
+          "state": "waiting",
+          "quotes": [
+            {
+              "text": "湿渣直接铺盆里，三天就长毛",
+              "state": "found"
+            }
+          ],
+          "waiting": "w0000000001",
+          "entry": {
+            "id": "e0000000001",
+            "title": "手冲发酸，先磨细一格"
+          },
+          "item": "x/9000000000000000101"
+        },
+        {
+          "id": "c0000000051",
+          "text": "咖啡渣晒干了混进土里，薄荷长得快",
+          "kind": "做法",
+          "from": "self",
+          "state": "waiting",
+          "quotes": [
+            {
+              "text": "咖啡渣晒干，一盆两勺，薄荷疯长",
+              "state": "found"
+            }
+          ],
+          "waiting": "w0000000001",
+          "entry": {
+            "id": "e0000000005",
+            "title": "朝北阳台活下来的五样"
+          },
+          "item": "xhs/6900000000000000000000b2"
+        }
+      ],
+      "near": [
+        {
+          "id": "n0000000307",
+          "name": "叶子发黄，是水多还是水少",
+          "path": [
+            "阳台种菜",
+            "浇水"
+          ]
+        },
+        {
+          "id": "n0000000305",
+          "name": "豆子放多久还能喝",
+          "path": [
+            "咖啡",
+            "豆子"
+          ]
+        }
+      ]
+    }
+  ]
+}
