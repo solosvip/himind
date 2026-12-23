@@ -1,4 +1,6 @@
 """跑Swift测试：修改时间只跟内容走；留在临时文件夹里的认得出。"""
+import contextlib
+import io
 import os
 import re
 import subprocess
@@ -52,6 +54,19 @@ class 跑Swift测试(unittest.TestCase):
         for 一 in 要取的:
             with mock.patch.object(跑, '只留', lambda 哪份: 哪份):
                 self.assertEqual(跑.主(['只留', *一.split()]), (['规模'] if '规模' in 一 else []) + [一.split()[1]])
+
+    def test_一个下载源连不上_马上换另一个(self):
+        """防：一台机器连不上头一个源，干等几分钟，整轮检查陪着它等。"""
+        问过 = []
+
+        def 开(地址, timeout):
+            问过.append((地址.split('/')[2], timeout))
+            if len(问过) == 1:
+                raise TimeoutError('timed out')
+            return io.BytesIO(b'ok')
+        with mock.patch.object(跑.urllib.request, 'urlopen', 开), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(跑.下('stb_image.h'), b'ok')
+        self.assertEqual(问过, [('raw.githubusercontent.com', 5), ('cdn.jsdelivr.net', 5)])
 
     def test_留在临时文件夹里的认得出(self):
         with tempfile.TemporaryDirectory() as 夹, mock.patch.dict(os.environ, {'TMPDIR': 夹}):

@@ -59,7 +59,8 @@ def 还原时间(仓库=仓库):
 
 
 # stb：公有领域的单文件小库，Linux 上读写图片用（app/Linux/CLinux/images.c）。升级时三行一起换
-图片库 = 'https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7/'
+图片库的版本 = '21866938dc8288aec83f31bb02e655a0d3847cd7'
+图片库 = [f'https://raw.githubusercontent.com/nothings/stb/{图片库的版本}/', f'https://cdn.jsdelivr.net/gh/nothings/stb@{图片库的版本}/']
 图片库的文件 = {'stb_image.h': 'dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020',
           'stb_image_write.h': '5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b'}
 
@@ -71,11 +72,21 @@ def 备料():
         文件 = 放哪 / 名
         if 文件.exists() and hashlib.sha256(文件.read_bytes()).hexdigest() == 该是:
             continue
-        with urllib.request.urlopen(图片库 + 名, timeout=60) as 回:
-            内容 = 回.read()
+        内容 = 下(名)
         if hashlib.sha256(内容).hexdigest() != 该是:
             raise SystemExit(f'下到的 {名} 和写死的 SHA256 对不上，不用')
         文件.write_bytes(内容)
+
+
+def 下(名):
+    """两个源轮着试，连不上 5 秒就换。有一台机器连不上头一个源，等满 60 秒也不换，四分多钟没往下走（2026-12-23）。"""
+    for 源 in 图片库 * 3:
+        try:
+            with urllib.request.urlopen(源 + 名, timeout=5) as 回:
+                return 回.read()
+        except OSError as 错:
+            print(f'下 {源 + 名} 没成，换一个源：{错}', flush=True)
+    raise SystemExit(f'{名} 两个源各试了三回都没下到')
 
 
 def 干净环境():
