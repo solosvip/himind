@@ -5,7 +5,10 @@
 工具/跑检查.py 的「规则」会跑 工具/ 里所有「…的测试.py」。要兼容 Python 3.9（苹果系统自带的是 3.9）。
 """
 
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -138,6 +141,37 @@ class 合之前(unittest.TestCase):
 
     def test_已经合了或关了拦住(self):
         self.assertIn('不是开着的', 工具.合前问题(开着的PR(state='CLOSED'), set(), 版本管理)[0])
+
+
+class 补标签(unittest.TestCase):
+    def test_合了还没打的能补_已经有的说一声_不在主线上的不补(self):
+        # 防：合进去了、标签没打成，再跑一次只会说「不是开着的」，只好手敲标签（2026-12-23 合 #10）
+        self.assertEqual(工具.补标签问题(合了的PR(), {'v0.4.68'}, True), [])
+        self.assertIn('标签也在', 工具.补标签问题(合了的PR(), {'v0.4.69'}, True)[0])
+        self.assertIn('不在', 工具.补标签问题(合了的PR(), set(), False)[0])
+
+    def test_别的窗口占着主线的记号_照样取得到最新的(self):
+        # 防：几个窗口同一刻取主线，撞锁停在半路，合了没打标签
+        def git(在哪, *参数):
+            return subprocess.run(['git', '-C', str(在哪), '-c', 'user.name=a', '-c', 'user.email=a@example.com', *参数],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+        原来在 = os.getcwd()
+        with tempfile.TemporaryDirectory() as 临时:
+            远, 近 = Path(临时, '远'), Path(临时, '近')
+            远.mkdir()
+            git(远, 'init', '-q', '-b', 'main')
+            git(远, 'commit', '-q', '--allow-empty', '-m', '第一笔')
+            git(临时, 'clone', '-q', str(远), str(近))
+            git(远, 'commit', '-q', '--allow-empty', '-m', '第二笔')
+            锁 = 近 / '.git/refs/remotes/origin/main.lock'
+            锁.parent.mkdir(parents=True, exist_ok=True)
+            锁.touch()
+            os.chdir(近)
+            try:
+                self.assertEqual(工具.取主线(), git(远, 'rev-parse', 'main'))
+                self.assertEqual(git(近, 'log', '-1', '--format=%s', git(远, 'rev-parse', 'main')), '第二笔')
+            finally:
+                os.chdir(原来在)
 
 
 class 合之后(unittest.TestCase):
