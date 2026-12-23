@@ -47,6 +47,13 @@ class 跑Swift测试(unittest.TestCase):
             条们 = {条.split('.')[-1] for 条 in 组们[f'AgentTests.{组}']}
             self.assertTrue(not 函数 or 函数 in 条们, f'规模要量的 {组}.{函数} 改名了，再跑就是一条都没跑')
 
+    def test_写死的分工_台数对得上也还匀(self):
+        """防：改了台数忘了重分，表里写死的全不认，又变回加一条测试全员重排；或者早就分得一头沉了没人管。"""
+        工作流 = (跑.工具.parent / '.github/workflows/检查-后台.yml').read_text(encoding='utf-8')
+        几台 = len(re.search(r'\n        share: \[([^\]]+)\]', 工作流)[1].split(', '))
+        self.assertGreater(len(跑.分法.读分台(跑.表文件.read_text(encoding='utf-8'), 几台)), 200, f'先跑：跑Swift测试.py 重分 {几台}')
+        self.assertFalse(跑.分得不匀(跑.分好的份(几台)[2]), f'先跑：跑Swift测试.py 重分 {几台}')
+
     def test_一条都没挑到_不算过(self):
         with mock.patch.object(跑, '名单', lambda 开头: {}), contextlib.redirect_stdout(io.StringIO()) as 印的:
             self.assertEqual(跑.跑外框的('AgentTests.没有这组'), 1)
