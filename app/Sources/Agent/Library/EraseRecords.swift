@@ -12,6 +12,8 @@ struct EraseRecords {
         var spared: [String: [String]] = [:]
         /// 核心库看来里面的全要删的文件夹（本机那个文件夹空不空另看）
         var whole: Set<String> = []
+        /// 要删的里面拖进来的文件：收藏文件夹 → 它的唯一编号（同名的要照它认，见 Backups.draggedCopies）
+        var dragged: [String: String] = [:]
         /// 这会儿不能删，为什么
         var blocked: String?
     }
@@ -80,6 +82,13 @@ struct EraseRecords {
             whole.remove(BackupErase.Target(id: id, folder: folder, file: file, time: "").parent)
         }
         work.whole = whole
+        let local = """
+            SELECT folder, json_extract(record, '$.items[0].source_id') FROM backup_differences
+            WHERE kind = 'purged' AND file = '' AND json_extract(record, '$.local_files[0].name') IS NOT NULL
+            """
+        for row in try database.rows(local) {
+            if let folder = row[0].text, let id = row[1].text, folders.contains(folder) { work.dragged[folder] = id }
+        }
         let others = "SELECT d.id, d.folder, d.file, COALESCE(p.last_time, p.time) FROM backup_places AS p JOIN backup_differences AS d ON d.id = p.difference"
         for row in try database.rows(others + " WHERE p.destination = ?", [.text(destination)]) {
             guard let id = row[0].integer, let folder = row[1].text, let file = row[2].text, let time = row[3].text, folders.contains(folder), !ids.contains(id) else { continue }
