@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tree } from '../knowledge/tree';
+import { branch, tree } from '../knowledge/tree';
 import { answerKnowledge } from './fakeKnowledge';
 
 describe('假外框的知识树', () => {
@@ -22,6 +22,16 @@ describe('假外框的知识树', () => {
 
   it('每次要都是同一棵', () => {
     expect(answerKnowledge('GET', '/v1/knowledge/tree')).toEqual(answer);
+  });
+
+  it('一层的页：页面读得懂，每组的数和树上对得上；没有的号说不在了', () => {
+    const trunk = read.trunks[0]!;
+    const page = branch(answerKnowledge('GET', '/v1/knowledge/branch', new URLSearchParams(`id=${trunk.id}&rows=200`))!.body)!;
+    expect(page.node.name).toBe(trunk.name);
+    expect(page.groups.map((group) => group.node.name)).toEqual(trunk.children.map((child) => child.name));
+    expect(page.groups.reduce((sum, group) => sum + group.topics, 0)).toBe(trunk.topics);
+    expect(page.groups.every((group) => group.rows.length === group.topics)).toBe(true);
+    expect(answerKnowledge('GET', '/v1/knowledge/branch', new URLSearchParams('id=n9999999999'))!.status).toBe(404);
   });
 
   it('别的路不接', () => {

@@ -1,15 +1,32 @@
 // 页面用的那一层：一扇窗口里同一份数据只要一回。
 import { useSyncExternalStore } from 'react';
-import type { KnowledgeTree, WindowShell } from '../../bridge';
+import type { KnowledgeBranch, KnowledgeTree, TreeNode, WindowShell } from '../../bridge';
 import { createAsk, type Ask, type Asked } from './asked';
+import { wholeBranch } from './wholeBranch';
 
-const trees = new WeakMap<WindowShell, Ask<KnowledgeTree>>();
+interface Held {
+  tree?: Ask<KnowledgeTree>;
+  branches: Map<string, Ask<KnowledgeBranch>>;
+}
 
-function treeOf(shell: WindowShell): Ask<KnowledgeTree> {
-  const found = trees.get(shell);
+const windows = new WeakMap<WindowShell, Held>();
+
+function heldOf(shell: WindowShell): Held {
+  const found = windows.get(shell);
   if (found) return found;
-  const made = createAsk(shell, () => shell.knowledge.tree());
-  trees.set(shell, made);
+  const made: Held = { branches: new Map() };
+  windows.set(shell, made);
+  return made;
+}
+
+const treeOf = (shell: WindowShell): Ask<KnowledgeTree> => (heldOf(shell).tree ??= createAsk(shell, () => shell.knowledge.tree()));
+
+function branchOf(shell: WindowShell, id: string): Ask<KnowledgeBranch> {
+  const { branches } = heldOf(shell);
+  const found = branches.get(id);
+  if (found) return found;
+  const made = createAsk(shell, () => wholeBranch(shell.knowledge, id));
+  branches.set(id, made);
   return made;
 }
 
@@ -17,4 +34,29 @@ function treeOf(shell: WindowShell): Ask<KnowledgeTree> {
 export function useTree(shell: WindowShell): { tree: Asked<KnowledgeTree>; again(): void } {
   const ask = treeOf(shell);
   return { tree: useSyncExternalStore(ask.subscribe, ask.get), again: ask.again };
+}
+
+/** 一个主干、分支、下级分支的页 */
+export function useBranch(shell: WindowShell, id: string): { branch: Asked<KnowledgeBranch>; again(): void } {
+  const ask = branchOf(shell, id);
+  return { branch: useSyncExternalStore(ask.subscribe, ask.get), again: ask.again };
+}
+
+function inTree(nodes: readonly TreeNode[], id: string): string | undefined {
+  for (const node of nodes) {
+    if (node.id === id) return node.name;
+    const below = node.topicList?.find((topic) => topic.id === id)?.name ?? inTree(node.children, id);
+    if (below !== undefined) return below;
+  }
+  return undefined;
+}
+
+/** 已经要来的数据里，这个号叫什么（工具栏的标题、「返回 …」用）；还没见过的回 undefined */
+export function knownName(shell: WindowShell, id: string): string | undefined {
+  const { tree, branches } = heldOf(shell);
+  const whole = tree?.get();
+  const found = whole?.phase === 'ready' ? inTree(whole.value.trunks, id) : undefined;
+  if (found !== undefined) return found;
+  const page = branches.get(id)?.get();
+  return page?.phase === 'ready' ? page.value.node.name : undefined;
 }

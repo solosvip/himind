@@ -32,10 +32,16 @@ export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise
     });
   };
   let online: boolean | null = null;
+  // 没有页面在看的那几份，变了先记着，等有人看再要：翻过几十页以后，改一下不至于几十份一起要
+  let stale = false;
+  const changed = () => {
+    if (listeners.size) again();
+    else stale = true;
+  };
   shell.subscribe((event) => {
-    if (event.type === 'kb') again();
+    if (event.type === 'kb') changed();
     if (event.type === 'agent') {
-      if (event.online && online === false) again();
+      if (event.online && online === false) changed();
       online = event.online;
     }
   });
@@ -44,6 +50,10 @@ export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise
     get: () => state,
     subscribe(listener) {
       listeners.add(listener);
+      if (stale) {
+        stale = false;
+        again();
+      }
       return () => void listeners.delete(listener);
     },
     again,

@@ -37,7 +37,7 @@ describe('要一份知识库数据', () => {
 
   it('知识库变了、后台重新连上：再要一回', async () => {
     const back = backend();
-    createAsk(back.shell, back.ask);
+    createAsk(back.shell, back.ask).subscribe(() => {});
     back.say({ type: 'kb' });
     expect(back.asks()).toBe(2);
     back.say({ type: 'agent', online: true });
@@ -47,9 +47,24 @@ describe('要一份知识库数据', () => {
     expect(back.asks()).toBe(3);
   });
 
+  it('没有页面在看的那一份：变了先记着，有人看了才要（防：翻过几十页以后改一下几十份一起要）', async () => {
+    const back = backend();
+    const asked = createAsk(back.shell, back.ask);
+    const leave = asked.subscribe(() => {});
+    await back.reply(0, ok(1));
+    leave();
+    back.say({ type: 'kb' });
+    back.say({ type: 'kb' });
+    expect(back.asks()).toBe(1);
+    asked.subscribe(() => {});
+    expect(back.asks()).toBe(2);
+    expect(asked.get()).toEqual({ phase: 'ready', value: 1 });
+  });
+
   it('早先那一回来得晚，不盖掉后来的', async () => {
     const back = backend();
     const asked = createAsk(back.shell, back.ask);
+    asked.subscribe(() => {});
     back.say({ type: 'kb' });
     await back.reply(1, ok(2));
     await back.reply(0, ok(1));

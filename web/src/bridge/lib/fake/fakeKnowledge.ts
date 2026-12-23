@@ -1,5 +1,5 @@
 // 假外框的知识库树：照后台回的样子编一棵够大的树（四个主干、几十个主题），题目全是编的日常小事。
-import { KNOWLEDGE_TREE_PATH } from '../knowledge/api';
+import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
 
 /** 一处底下：再分几处，或直接是一串主题 */
 type Below = { [name: string]: Below | string };
@@ -100,8 +100,53 @@ function fakeTree() {
   };
 }
 
+type Place = ReturnType<typeof fakeTree>['trunks'][number];
+type Held = { id: string; name: string; items: number; written: boolean; updated_at: string; facets: number };
+
+const FACETS = ['先看什么', '怎么做', '多久一次', '常见的错', '换个办法'];
+
+/** 主题列表里的一行：几个方面、各种标记几句，照它的号编，每回一样 */
+function row(topic: Held, at: number) {
+  const seed = Number(topic.id.slice(1));
+  return {
+    id: topic.id, name: topic.name, items: topic.items, written: topic.written, starred: seed % 7 === 0, updated_at: topic.updated_at,
+    ...(topic.written ? { line: `${topic.name}：先试最省事的那一样，不行再换下一样，记下哪回管用。` } : {}),
+    marks: { confirmed: topic.written ? 1 + (seed % 4) : 0, single: seed % 3, disputed: 0, wrong: at % 5 === 2 ? 1 : 0, opinion: 0 },
+    facets: FACETS.slice(seed % 3, (seed % 3) + topic.facets).map((name) => ({ name, updated_at: topic.updated_at })),
+  };
+}
+
+/** 一处和它上面几层 */
+function find(places: readonly Place[], id: string, above: Place[] = []): { place: Place; path: Place[] } | null {
+  for (const place of places) {
+    if (place.id === id) return { place, path: above };
+    const below = find(place.children as Place[], id, [...above, place]);
+    if (below) return below;
+  }
+  return null;
+}
+
+const under = (place: Place): Held[] => [...(place.list as Held[]), ...(place.children as Place[]).flatMap(under)];
+
+function fakeBranch(id: string, rows: number) {
+  const found = find(fakeTree().trunks as Place[], id);
+  if (!found) return null;
+  const { place, path } = found;
+  const node = ({ id, kind, name, topics, items, updated_at }: Place) => ({ id, kind, name, topics, items, updated_at });
+  const group = (from: Place, topics: Held[]) => ({ node: node(from), topics: topics.length, rows: topics.slice(0, rows).map(row) });
+  const own = place.list as Held[];
+  return {
+    node: node(place),
+    path: path.map(({ id, name }) => ({ id, name })),
+    groups: [...(own.length ? [group(place, own)] : []), ...(place.children as Place[]).map((child) => group(child, under(child)))],
+  };
+}
+
 /** 不是知识库的路回 null */
-export function answerKnowledge(method: string, path: string): { status: number; body: unknown } | null {
-  if (method !== 'GET' || path !== KNOWLEDGE_TREE_PATH) return null;
-  return { status: 200, body: fakeTree() };
+export function answerKnowledge(method: string, path: string, query = new URLSearchParams()): { status: number; body: unknown } | null {
+  if (method !== 'GET') return null;
+  if (path === KNOWLEDGE_TREE_PATH) return { status: 200, body: fakeTree() };
+  if (path !== KNOWLEDGE_BRANCH_PATH) return null;
+  const page = fakeBranch(query.get('id') ?? '', Number(query.get('rows') ?? 6));
+  return page ? { status: 200, body: page } : { status: 404, body: { error: '这一处已经不在树上了' } };
 }
