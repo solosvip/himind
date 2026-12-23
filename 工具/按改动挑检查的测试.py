@@ -5,6 +5,7 @@
 工具/跑检查.sh 的「规则」和「快」会跑 工具/ 里所有「…的测试.py」。要兼容 Python 3.9（CI 虚拟机里是 3.9）。
 """
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -122,6 +123,32 @@ class 只跑规则的工具没被别的检查用上(unittest.TestCase):
                     continue
                 用到 += ['%s 用到 %s' % (检查.relative_to(根), 位置) for 位置 in 只规则 if Path(位置).name in 正文]
         self.assertEqual(用到, [])
+
+
+class 应用的测试读外面的文件(unittest.TestCase):
+    """app/Tests 里有几条直接读 app/ 外面的文件来比（令牌、插件的协议、假服务）：改了那些文件，也得挑到跑它们的那一段。
+
+    防：2026-12-22 PR #657 改了 tokens.css，只挑了网页和全链路，「导出网页里抄的令牌」没跑，带着红合进了主线。
+    """
+
+    def test_改了它们_挑得到跑它们的那一段(self):
+        根 = Path(__file__).resolve().parent.parent
+        读到 = {}
+        for 测试 in sorted((根 / 'app/Tests').rglob('*.swift')):
+            要 = '外框' if 'ShellTests' in 测试.parts else '应用'
+            for 后半 in re.findall(r'"(?:\.\./)+([^"]+)"', 测试.read_text(encoding='utf-8')):
+                # 「../../Sources/…」是 app/ 里面的，归 app/ 那几行管
+                if (根 / 后半).is_file():
+                    读到.setdefault(后半, set()).add(要)
+        # 一个都没找到，多半是测试里换了写法，这条在空转
+        self.assertIn('web/src/styles/tokens.css', 读到)
+        漏了 = []
+        for 文件, 要跑 in sorted(读到.items()):
+            挑到 = set(挑(文件))
+            if '应用' in 挑到:
+                挑到.add('外框')  # 「应用」包含外框那块
+            漏了 += ['改了 %s 挑不到「%s」' % (文件, 一段) for 一段 in sorted(要跑 - 挑到)]
+        self.assertEqual(漏了, [])
 
 
 class 清单写错(unittest.TestCase):
