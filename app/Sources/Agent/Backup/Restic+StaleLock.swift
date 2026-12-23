@@ -11,4 +11,10 @@ extension Restic {
         _ = try await run(["unlock"], target: target, password: password)
         return try await run(arguments, target: target, password: password, in: folder, keep: keep, input: input, progress: progress)
     }
+
+    /// 打开看一眼：那里有没有备份、密码对不对（退出码 0 打得开、noRepository、wrongPassword）。
+    /// 只读 config 一个文件、什么都不写，所以不加锁（--no-lock）：加了反而会被旧锁挡住，好好的备份当成打不开
+    func peek(_ target: Target, password: String, quick limit: Double? = nil) async throws -> Finished {
+        try await run(["cat", "config", "--no-lock"], target: target, password: password, quick: limit)
+    }
 }

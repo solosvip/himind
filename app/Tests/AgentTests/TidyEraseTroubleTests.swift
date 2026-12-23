@@ -197,26 +197,9 @@ import Testing
         try #require(rewritten.code == 0)
         try saved.write(to: snapshots.appending(path: old.id))
         #expect(try await D.versions(disk).filter { $0.time == old.time && !$0.kept }.count == 2, "（检查自己的准备）")
-        // 被杀掉的那回还留着独占的锁：趁 prune 拿着锁时把锁拷下来，它做完以后放回去
-        let locks = disk.appending(path: "\(BackupAPI.folderName)/locks")
-        let killed = Process()
-        killed.executableURL = try BackupTests.restic()
-        killed.arguments = ["prune", "--repo", repository, "--no-cache"]
-        killed.environment = ["RESTIC_PASSWORD": BackupTests.password, "HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
-        killed.standardOutput = FileHandle.nullDevice
-        try killed.run()
-        var held: [(String, Data)] = []
-        while held.isEmpty, killed.isRunning {
-            // 只拷写好的锁：restic 先写成「编号-tmp-…」再改名，拷到临时的那个放回去它不认，等于没有锁、什么都没查到
-            for name in (try? FileManager.default.contentsOfDirectory(atPath: locks.path)) ?? [] where name.count == 64 {
-                if let data = try? Data(contentsOf: locks.appending(path: name)) { held.append((name, data)) }
-            }
-            try await Task.sleep(for: .milliseconds(1))
-        }
-        // 不用 waitUntilExit：上面 await 过，这里多半换了一条线程，它在这条线程上等「退出了」的消息，可能永远等不到（待定 80，本机卡过 40 分钟）
-        while killed.isRunning { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(!held.isEmpty, "（检查自己的准备：没拷到锁）")
-        for (name, data) in held { try data.write(to: locks.appending(path: name)) }
+        // 被杀掉的那回还留着独占的锁
+        let lock = try await StaleLock.take(from: disk.appending(path: BackupAPI.folderName))
+        try lock.put()
         let released = tool.count("unlock")
         try await erase(mac, ["一条"])
         #expect(tool.count("unlock") == released + 1, "真碰上了锁、放掉了一回")
@@ -225,7 +208,7 @@ import Testing
         #expect(same.count == 1 && same[0].files.contains("\(Self.folder("别的"))/图片/1.webp"), "防：留下的是改到一半的那份，里面少了不该少的")
         // 又留下一把旧锁，这回正好满一周：清旧版本照做
         #expect(try await mac.library.backupDestinations().first?.prunedAt == nil)
-        for (name, data) in held { try data.write(to: locks.appending(path: name)) }
+        try lock.put()
         mac.clock.pass(days: 8)
         try await mac.backUp()
         #expect(tool.count("unlock") == released + 2)

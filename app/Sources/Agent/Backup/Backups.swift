@@ -109,7 +109,7 @@ actor Backups {
             throw Rejection.badRequest("此文件夹已添加为备份位置「\(same.name)」")
         }
         if Self.isRepository(location) {
-            let checked = try await restic.run(["cat", "config"], repository: location.path, password: password)
+            let checked = try await restic.peek(Restic.Target(repository: location.path), password: password)
             guard checked.code != Restic.Code.wrongPassword else { throw Rejection.badRequest("此位置已有一份 himind 备份，但它的备份密码与当前设置的不同") }
             guard checked.code == 0 else { throw Rejection.badRequest("此位置已有一份备份，但无法打开：\(checked.said)") }
         } else {
@@ -190,7 +190,7 @@ actor Backups {
     /// 连一下看看（restic cat config：要备份密码，那里有备份就顺带核对了密码）；连不上、钥匙不对的一出现就停，最多等 patience 秒
     func reach(_ target: Restic.Target, _ place: BackupRemote.Place, password: String) async -> Reached {
         do {
-            let finished = try await restic.run(["cat", "config"], target: target, password: password, quick: Self.patience)
+            let finished = try await restic.peek(target, password: password, quick: Self.patience)
             if let retried = finished.retried { return .failed(BackupRemote.explain(retried, place)) }
             if finished.timedOut { return .failed(BackupRemote.tooSlow(place, seconds: Int(Self.patience))) }
             switch finished.code {
