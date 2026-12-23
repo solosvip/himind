@@ -17,7 +17,14 @@ defaults write -g AppleLanguages -array zh-Hans-US en-US
 defaults write -g AppleLocale zh-Hans_US
 
 fonts() { HIMIND_PINGFANG=$kept/苹方.zip node $here/装苹方.mjs; }
-screen() { swift $here/调大屏幕.swift; }
+# 现编要十几秒：编好的跟着 $kept 存起来，写法变了（名字里带着它的校验值）才重编
+screen() {
+  local sum tool
+  sum=$(shasum -a 256 $here/调大屏幕.swift)
+  tool=$kept/调大屏幕-${sum[1,12]}
+  [[ -x $tool ]] || swiftc -module-name Screen -o $tool $here/调大屏幕.swift
+  $tool
+}
 # GitHub 的苹果机器开着「减弱动态效果」「降低透明度」：开着时动图照规矩不自己放、玻璃画成实色，照一般人的 Mac 关掉
 looks() {
   defaults write com.apple.universalaccess reduceMotion -bool false
@@ -29,8 +36,9 @@ names() {
   mkdir -p $kept/python
   print -r -- $'import socket\nsocket.getfqdn = lambda name="": name or "localhost"' >$kept/python/sitecustomize.py
 }
-# 系统给硬盘编搜索索引（聚焦搜索），一开机就占掉三个核里的一两个（2026-12-23 量过：还没开 himind，它就吃着 174%）。himind 用不到它，关掉
-index() { sudo mdutil -a -i off; }
+# 系统给硬盘编搜索索引（聚焦搜索），一开机就占掉三个核里的一两个（2026-12-23 量过：还没开 himind，它就吃着 174%）。himind 用不到它，关掉。
+# 关这一下有时 4 秒、有时 21 秒才回：放后台关，不等它；没关成只是慢一点，不算没备好
+index() { nohup sudo mdutil -i off / /System/Volumes/Data >$kept/关索引.log 2>&1 & }
 # 后台浏览器：agent-browser 直接链到它的本体（npm 装出来的那个命令每一句都先开一回 Node），Chrome 用机器上自带的那个测试版
 browser() {
   local tool=$kept/browser-tool native

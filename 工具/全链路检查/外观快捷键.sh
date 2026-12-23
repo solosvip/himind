@@ -11,15 +11,8 @@ ev "(() => { const s = document.querySelector('.set-slider .slider-input'); \
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, '80'); \
   s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()" >/dev/null
 expect "拖到 80%：真窗口里纸变透、窗口标着纸透出玻璃（防：苹果的网页引擎认不得混色的写法，纸一下全没了）" "document.querySelector('[data-row=\"不透明度\"] .set-num')?.textContent === '80%' && document.querySelector('.win').hasAttribute('data-paper-see') && /(\/ 0\.8\)|, 0\.8\))/.test(getComputedStyle(document.querySelector('.win')).backgroundImage)"
-# 纸调到 80%：给真窗口拍一张照，留给人看玻璃透出来的样子（看起来怎样自动测不了；透出玻璃要的外框那三样由 WindowGlassTests 守着）。
-# 这台机器不让截窗口（没给录屏权限）就说一声跳过，不算没过
-mkdir -p $shots
-window_id=$(swift $here/窗口编号.swift $shell_pid 2>/dev/null || true)
-if [[ -n $window_id ]] && screencapture -x -o -l $window_id $shots/玻璃透出-80.png 2>/dev/null && [[ -s $shots/玻璃透出-80.png ]]; then
-  print -r -- "✓ 纸调到 80% 的真窗口拍了一张照，留给人看玻璃透出来的样子：$shots/玻璃透出-80.png"
-else
-  print -r -- "· 纸调到 80% 的真窗口没拍成照（这台机器不让截窗口），跳过"
-fi
+# 纸调到 80%：拍一张照留给人看玻璃透出来的样子（透出玻璃要的外框那三样由 WindowGlassTests 守着）
+keep_photo 玻璃透出-80
 for _ in {1..30}; do curl -s --max-time 2 "http://127.0.0.1:$agent_port/v1/settings" >$work/设置.json && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d['paper']=='mi' and d['paper_alpha'].get('mi')==80 else 1)" $work/设置.json && break; sleep 0.2; done
 python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d['paper']=='mi' and d['paper_alpha'].get('mi')==80 and 'menu_bar_icon' not in d else 1)" $work/设置.json || { print -r -- "✗ 后台记着的外观不对：$(cat $work/设置.json)"; exit 1; }
 print -r -- "✓ 后台记下了：米灰、米灰调到 80%，设置里不再有菜单栏图标（防：只在窗口里变了，没存进资料库）"

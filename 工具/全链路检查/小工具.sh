@@ -32,6 +32,20 @@ expect() {
 # 窗口开好了没有：网页是从应用里带的那份打开的，接的是真外框（Linux 上换一种问法，Linux上.sh）
 window_opened="location.href.startsWith('himind://app/') && !!window.webkit?.messageHandlers?.himind && !window.__fakeShell"
 window_photo() { :; }  # 没过时拍网页一张：只有 Linux 上拍（Linux上.sh）
+# 给真窗口拍一张照留给人看（看起来怎样自动测不了），检查过了也不删。GitHub 的机器上没人看，不拍；
+# 这台机器不让截窗口（没给录屏权限）就说一声跳过，不算没过
+keep_photo() {
+  [[ ${GITHUB_ACTIONS-} != true ]] || return 0
+  local id
+  mkdir -p $shots
+  id=$(swift $here/窗口编号.swift $shell_pid 2>/dev/null || true)
+  sleep 0.6  # 等出场动画走完
+  if [[ -n $id ]] && screencapture -x -o -l $id $shots/$1.png 2>/dev/null && [[ -s $shots/$1.png ]]; then
+    print -r -- "· 拍照：$shots/$1.png"
+  else
+    print -r -- "· $1 没拍成照，跳过"
+  fi
+}
 # 窗口里看得见的、高按比例定的块，高都对得上比例（式子和为什么见 比例.js）
 ratios_ok=$(<$here/比例.js)
 
@@ -48,12 +62,15 @@ exits_at_once() {
 # 后台的 Telegram 机器人一直连本机的假 Telegram（第 26 张工单），绝不连真的；备份到服务器时不开 ssh，用系统自带的 sftp-server 当服务器（第 28 张）
 # 卡住.sh 用的：让资料库卡住的接口；采「各条线停在哪」最多等 60 秒（平时 10 秒，虚拟机里几路一起跑时偶发采不完，待定 130）
 stall_flags=(--stall-switch --sample-limit 180)
+# 没开起来、日志又是空的时候，说它停在哪；硬盘还有多少没写完，读程序也要等它（Linux 上多说几样，Linux上.sh）
+agent_stuck() { ps -o stat=,command= -p $agent_pid || print -r -- "进程已经没了"; }
+disk_backlog() { :; }
 start_agent() {
   "$app/Contents/MacOS/Agent" --library $library --port $agent_port --offline $stall_flags \
     --telegram http://127.0.0.1:$tg_port --sftp-command /usr/libexec/sftp-server >>$work/后台.log 2>&1 &
-  agent_pid=$!
+  agent_pid=$! agent_since=$EPOCHREALTIME
   for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$agent_port/" && return; sleep 0.1; done
-  print -r -- "✗ 后台 5 秒内没开起来："; cat $work/后台.log; return 1
+  print -r -- "✗ 后台 5 秒内没开起来：$(agent_stuck)"; cat $work/后台.log; return 1
 }
 # 经本地接口存一条推文（照插件发的第 2 版的样子，内容是编的；转文字.sh 照第 1 版发，旧插件那条路也在真窗口里走）：编号 作者 正文 [配图地址 动图地址]
 save() {

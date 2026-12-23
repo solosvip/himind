@@ -10,7 +10,7 @@
   python3 工具/跑检查.py 截图 1/3          和主线比样子，列出这次变了的页面；主线拍过的放在 ~/himind-shots，存着就不用重拍
   python3 工具/跑检查.py 主线截图          只拍主线的存进 ~/himind-shots，合并以后在主线上跑
   python3 工具/跑检查.py 全链路 1/2        真网页、真后台，没有窗口：外框由 工具/全链路检查/桥.mjs 替（编好的在 HIMIND_SWIFT_BIN）
-  python3 工具/跑检查.py 真窗口 1/2        苹果机器：打包检查版 himind，在真窗口里走全链路（编好的在 HIMIND_SWIFT_BIN）
+  python3 工具/跑检查.py 真窗口 1/1        苹果机器：打包检查版 himind，在真窗口里走全链路（编好的在 HIMIND_SWIFT_BIN）
   python3 工具/跑检查.py 只在Mac           苹果机器：外框的 Swift 测试，和后台里离不开苹果系统的那二十几条
   python3 工具/跑检查.py 后台 3/7          后台的 Swift 测试（先用 工具/跑Swift测试.py 编好）
   python3 工具/跑检查.py 后台规模 1/3      后台量规模和速度的那几样：十万条列表、五十万条搜索，哪台量什么见 工具/跑Swift规模.py
