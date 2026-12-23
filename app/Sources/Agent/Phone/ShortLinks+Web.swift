@@ -51,7 +51,7 @@ extension ShortLinks {
         // 照浏览器问：不带 himind 的名字，也少被当成机器人挡去验证页
         request.setValue(WechatVideos.userAgent, forHTTPHeaderField: "User-Agent")
         let session = URLSession(configuration: network)
-        defer { session.invalidateAndCancel() }
+        defer { session.invalidateAndCancel() }  // 只读了回话头，网页还没读完：要掐断，不能等它做完
         do {
             let (_, response) = try await session.bytes(for: request, delegate: StayHere())
             guard let http = response as? HTTPURLResponse, (300..<400).contains(http.statusCode),
