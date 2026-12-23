@@ -64,10 +64,11 @@ def 列名单():
 
 
 def 起(参数, 环境=None, 写到=None, 模块='AgentTests'):
-    """经「盯着跑」跑一段：三分钟一行输出都没有就印出卡在哪条、停掉。写到：同时跑的几路先写进文件，完了再整段印。"""
+    """经「盯着跑」跑一段：三分钟一行输出都没有就印出卡在哪条、停掉（按需跑的几样要闷头算很久，跑检查.py 用 HIMIND_STALL_SECONDS 放宽）。
+    写到：同时跑的几路先写进文件，完了再整段印。"""
     程序们 = 测试程序()
     命令 = [str(程序们[模块]), *直接跑] if 程序们 else ['swift', 'test', '--skip-build', '--ignore-lock', *swift参数()]
-    命令 = [sys.executable, str(工具 / '盯着跑.py'), '180', '--', *命令, *参数]
+    命令 = [sys.executable, str(工具 / '盯着跑.py'), os.environ.get('HIMIND_STALL_SECONDS') or '180', '--', *命令, *参数]
     # 崩了照样印栈，只是不停下来问「按空格看详细」：没人按，白等 30 秒
     不问 = {'SWIFT_BACKTRACE': 'interactive=no'} if 程序们 else {}
     return subprocess.run(命令, cwd=应用, env={**os.environ, **不问, **(环境 or {})}, stdout=写到, stderr=subprocess.STDOUT if 写到 else None).returncode
