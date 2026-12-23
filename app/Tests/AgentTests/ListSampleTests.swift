@@ -5,6 +5,7 @@ import Testing
 
 @Suite struct ListSampleTests {
     @Test("真收件后的列表和 lookup 照三方共用样例：有头像和两图、缺省值两种") func replies() async throws {
+        #expect(Bool(false))
         let images = try FakeImageServer.start()
         defer { images.stop() }
         let clock = TestClock()
