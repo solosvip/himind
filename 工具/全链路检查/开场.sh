@@ -17,6 +17,7 @@ python3 $here/假Telegram服务.py $tg_port $work/Telegram.log >$work/Telegram�
 tg_pid=$!
 for _ in {1..50}; do curl -s --max-time 1 -o /dev/null -X POST "http://127.0.0.1:$tg_port/" && break; sleep 0.1; done
 start_agent
+printf '· 后台头一回起来用了 %.1f 秒%s\n' $(( EPOCHREALTIME - agent_since )) "$(disk_backlog)"
 # 媒体下载第 01 张：新的资料库默认不下图。下面看详情、动图、看大图的几段要图在资料库里，先经本地接口打开；关着的样子在最后一段看
 code=$(curl -s -o $work/设置.json -w '%{http_code}' -X PUT -H 'Content-Type: application/json' \
   --data '{"media_download":{"enabled":true,"images":["x"],"videos":["x"]}}' "http://127.0.0.1:$agent_port/v1/settings")

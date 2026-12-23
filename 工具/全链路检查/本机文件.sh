@@ -1,6 +1,8 @@
-# 全链路检查的一段：拖进来的文件（电脑上的文件第 01 张）。跑检查.sh 拼进来跑（source），接在最后（还原.sh 后面）：窗口开着、停在列表。
+# 全链路检查的一段：拖进来的文件（电脑上的文件第 01 张；备份进去、丢了再恢复在 本机文件恢复.sh）。
+# 跑检查.sh 拼进来跑（source），接在哪一段后面都行：设置开着就先回到列表。
 # 真的拖要动鼠标，不占用户的键鼠：用检查口的「himind:add-files:」当作松手拖进了这几个文件，往后全是正式的那条路——
 # 外框问后台收什么、拷进资料库的暂存处、后台核对挪进「收藏/视频/」、网页跳过去打开、能放。
+ev "document.querySelector('.sb [data-leave]')?.click(); true" >/dev/null
 local_from=$work/拖进来的
 mkdir -p $local_from
 cp $work/图/clip.mp4 "$local_from/全链路小视频.mp4"
@@ -29,13 +31,7 @@ local_video="document.querySelector('.vd-player video')"
 expect "详情里这个视频放得出来（防：本机的地址外框不转、按段要读不回）" \
   "$local_video?.duration > 1.5 && $local_video?.videoWidth === 64"
 expect "这个视频能点「转写」（防：本机视频没接上转文字，详情里没有这一块）" "document.querySelector('.video-detail .vt-cap')?.textContent === '转写'"
-local_shot() {
-  local id
-  id=$(swift $here/窗口编号.swift $shell_pid 2>/dev/null || true)
-  sleep 0.6
-  [[ -n $id ]] && screencapture -x -o -l $id $shots/本机文件-$1.png 2>/dev/null && print -r -- "· 拍照：$shots/本机文件-$1.png" || print -r -- "· 本机文件-$1 没拍成照，跳过"
-}
-local_shot 视频
+keep_photo 本机文件-视频
 
 local_kept=( $library/收藏/视频/*全链路小视频(N/) )
 (( ${#local_kept} == 1 )) && cmp -s "${local_kept[1]}/全链路小视频.mp4" "$local_from/全链路小视频.mp4" && [[ -f ${local_kept[1]}/内容.md ]] \
@@ -79,7 +75,7 @@ local_pdf_row="$local_rows.some((one) => one.textContent.includes('全链路三�
 local_md_row="$local_rows.some((one) => one.textContent.includes('全链路笔记.md') && one.textContent.includes('按意思搜得到的一句话。'))"
 expect "列表里 PDF 写着 300 页，MD 带正文第一句（防：后台的页数、摘要没传到窗口）" "$local_pdf_row && $local_md_row"
 # 系统的预览在另一个来源的框里，网页里看不进去：留一张照给人看
-local_shot PDF
+keep_photo 本机文件-PDF
 local_pdf_kept=( $library/收藏/文件/*全链路三百页(N/) )
 (( ${#local_pdf_kept} == 1 )) && cmp -s "${local_pdf_kept[1]}/全链路三百页.pdf" "$local_pdf_file" && grep -q '^## 第 300 页$' "${local_pdf_kept[1]}/内容.md" \
   || { print -r -- "✗ 资料库里没有原样的 PDF，或者 内容.md 里没按页分开：$(ls -R $library/收藏/文件 2>&1)"; exit 1; }
@@ -88,7 +84,7 @@ print -r -- "✓ 资料库里是原样的 PDF，内容.md 一页一节"
 ev "$local_rows.find((one) => one.textContent.includes('全链路笔记.md')).click()" >/dev/null
 local_md="document.querySelector('.file-title')?.textContent === '全链路笔记' && document.querySelector('.md-img-gone')?.textContent.includes('未找到图片')"
 expect "点开 MD：排成阅读页，旁边那张没拷进来的图写成「未找到图片」" "$local_md"
-local_shot MD
+keep_photo 本机文件-MD
 
 # —— 拖进来的图片（第 02 张）：一张 JPG、一张苹果的 HEIC
 cp $work/图/photo.jpg "$local_from/全链路照片.jpg"
@@ -103,7 +99,7 @@ local_note="document.querySelector('.detail-pane .detail-body:not(.detail-ghost)
 local_named="$local_note?.querySelector('.note-title')?.textContent === '全链路苹果照片' && !$local_note.querySelector('.note-author')"
 local_big="[...$local_note.querySelectorAll('img')].some((one) => one.naturalWidth === 600)"
 expect "点开 HEIC 那张：详情画的是原件（窗口画得出 HEIC），没有作者那一行" "$local_named && $local_big"
-local_shot 图片
+keep_photo 本机文件-图片
 local_kept=( $library/收藏/图片/*全链路苹果照片(N/) )
 (( ${#local_kept} == 1 )) && [[ $(shasum -a 256 "${local_kept[1]}/全链路苹果照片.heic") == ${local_heic_sum%% *}* ]] \
   || { print -r -- "✗ 资料库里的 HEIC 不是原样的那一份：$(ls -R $library/收藏/图片 2>&1)"; exit 1; }
@@ -117,34 +113,3 @@ ev "himind:add-files:[\"$local_from/老录像.avi\"]" >/dev/null || { print -r -
 local_cannot="document.querySelector('.video-detail .vd-lost')?.textContent ?? ''"
 expect "放不了的格式照收进来：播放区写「系统不支持播放此格式」、下面「用默认程序打开」（防：当坏文件拒收，或者点开一片空白）" \
   "document.querySelector('.vd-title')?.textContent === '老录像' && ($local_cannot).includes('系统不支持播放此格式') && ($local_cannot).includes('用默认程序打开')"
-
-# —— 拖进来的文件归备份整理管（第 05 张）：备份一回；资料库里那份 PDF 原件在访达里删掉，再备份一回比出来；
-# 设置「备份」的「整理备份」里列出这一个，开始整理以后原样回来。备份盘、密码是前面几段设好的（还原.sh 换了资料库，跟着拿回来了）
-# 点「立即备份」、等它真的做完用 等备份.sh 的 backup_now（几段共用）
-local_backup() {
-  # 第二回来时已经在设置里，左下角那颗按钮不在
-  ev "document.querySelector('[data-foot=settings]')?.click(); true" >/dev/null
-  expect "回到设置" "!!document.querySelector('.sb [data-tab=备份]')"
-  ev "document.querySelector('.sb [data-tab=备份]').click(); true" >/dev/null
-  backup_now "$1"
-}
-local_row="document.querySelector('.settings [data-row=整理备份]')"
-local_sheet="document.querySelector('.sheet[aria-label=\"整理备份\"]:not([data-leaving])')"
-local_in_sheet="(label) => [...$local_sheet.querySelectorAll('button')].find((one) => one.textContent.trim().startsWith(label))"
-local_backup "拖进来的几个文件备份进去"
-local_lost="${local_pdf_kept[1]}/全链路三百页.pdf"
-rm "$local_lost"
-local_backup "原件在访达里删了以后再备份一回"
-expect "原件在访达里删了、再备份一回：整理备份那一行写本机异常（防：拖进来的文件丢了不说）" \
-  "/本机异常 \\d+ 条/.test($local_row?.querySelector('.set-desc')?.textContent ?? '')"
-ev "$local_row.querySelector('button').click(); true" >/dev/null
-expect "点「整理备份」：弹出窗口" "!!$local_sheet"
-ev "($local_in_sheet)('本机异常').click(); true" >/dev/null
-local_listed="[...$local_sheet.querySelectorAll('.tidy-row')].find((one) => one.textContent.includes('全链路三百页'))"
-expect "本机异常里列着这一个，写着是 1 个文件" "!!($local_listed) && ($local_listed).textContent.includes('文件 1 个')"
-ev "($local_in_sheet)('下一步').click(); true" >/dev/null
-expect "下一步：到确认" "!!($local_in_sheet)('开始整理')"
-ev "($local_in_sheet)('开始整理').click(); true" >/dev/null
-for _ in {1..300}; do [[ -f $local_lost ]] && break; sleep 0.1; done
-cmp -s "$local_lost" "$local_pdf_file" || { print -r -- "✗ 开始整理以后原件没回来，或者和原来的不一样：$(ls -l "$local_lost" 2>&1)"; exit 1; }
-print -r -- "✓ 从备份恢复：拖进来的 PDF 原样回来了"

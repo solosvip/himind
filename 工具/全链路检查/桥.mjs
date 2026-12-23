@@ -221,10 +221,8 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
-// —— 开浏览器：窗口多大照 himind 的（MainWindow）；himind 的窗口里网页自己放视频放得出声，这里也让
-// 外面已经给了浏览器参数的，接在后面，不盖掉
-const args = [process.env.AGENT_BROWSER_ARGS, '--autoplay-policy=no-user-gesture-required'].filter(Boolean).join(',');
-const env = { ...process.env, AGENT_BROWSER_SESSION: `himind-e2e-${process.pid}`, AGENT_BROWSER_ARGS: args };
+// —— 开浏览器：窗口多大照 himind 的（MainWindow）；给浏览器的参数由 Linux上.sh 定（AGENT_BROWSER_ARGS）
+const env = { ...process.env, AGENT_BROWSER_SESSION: `himind-e2e-${process.pid}` };
 const browser = (...what) => promisify(execFile)('agent-browser', what, { env });
 /** 叫浏览器关，不等它关完：开过网页原版的那几串，agent-browser 要半分钟才关得上（为什么没查到）。这台机器跑完就扔，留它自己慢慢关 */
 function close() {
