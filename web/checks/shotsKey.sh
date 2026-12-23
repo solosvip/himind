@@ -4,9 +4,12 @@
 # compareMain.sh 拿它当文件夹名，检查配置拿它当缓存的名字。
 set -euo pipefail
 repo=${0:A:h:h:h}
+browsers=(~/.agent-browser/browsers/chrome-*(N:t))
+# 少了浏览器版本也算得出一个名字，可和别处算的永远对不上，存着的等于白存：宁可在这里停下
+(( $#browsers )) || { print -ru2 -- "✗ 浏览器还没备好，算不了主线截图存的名字：先备好机器再算"; exit 1; }
 {
   git -C $repo rev-parse "${1:-origin/main}:web"
   git -C $repo ls-files -s -- 新原型 web/checks/pages web/checks/compareMain.sh web/checks/linux/setup.sh
   git -C $repo diff -- 新原型 web/checks/pages web/checks/compareMain.sh
-  print -r -- $OSTYPE ~/.agent-browser/browsers/chrome-*(N:t)
+  print -r -- $OSTYPE $browsers
 } | git hash-object --stdin | cut -c1-16

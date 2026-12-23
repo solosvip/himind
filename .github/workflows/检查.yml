@@ -59,6 +59,7 @@ jobs:
         with:
           fetch-depth: 0   # 护栏从分叉起逐个提交和它的上一个比，要带着历史
       - uses: actions/cache@v6
+        env: { SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1 }   # 取存着的不来数据，它自己要等 10 分钟才放弃；放弃了当没存过
         with:
           path: ~/himind-zsh
           key: zsh-ubuntu-24.04

@@ -7,7 +7,7 @@
   python3 工具/跑检查.py 网页规模          网页：列表接十万条，快速滚动、跳到深处多快
   python3 工具/跑检查.py 插件 2/3          浏览器插件：装进后台浏览器，在仿的页面上点一遍，对着假后台
   python3 工具/跑检查.py 插件连真后台 1/2  同一套点击，对着真的 himind 后台（先编好，位置写在 HIMIND_SWIFT_BIN）
-  python3 工具/跑检查.py 截图 1/3          和主线比样子，列出这次变了的页面；主线拍过的放在 ~/himind-shots，存着就不用重拍
+  python3 工具/跑检查.py 截图 1/2          和主线比样子，列出这次变了的页面；主线拍过的放在 ~/himind-shots，存着就不用重拍
   python3 工具/跑检查.py 主线截图          只拍主线的存进 ~/himind-shots，合并以后在主线上跑
   python3 工具/跑检查.py 全链路 1/2        真网页、真后台，没有窗口：外框由 工具/全链路检查/桥.mjs 替（编好的在 HIMIND_SWIFT_BIN）
   python3 工具/跑检查.py 真窗口 1/1        苹果机器：打包检查版 himind，在真窗口里走全链路（编好的在 HIMIND_SWIFT_BIN）
@@ -67,9 +67,9 @@ def 插件连真后台(份):
 
 
 def 截图(份, **另带):
-    # 一台 4 个核：开 8 个浏览器，4 个核刚好占满（2026-12-23 量过：12 个反而慢）
+    # 一台 4 个核开 5 个浏览器：同一台机器上 4、5、6、8 个量下来差不到两秒（2026-12-23），取中间的
     return [('截图', ['zsh', 'web/checks/browserCheck.sh'])], {
-        'HIMIND_WEB_ONLY': 'compareMain', 'HIMIND_SHOTS_PART': 份, 'HIMIND_SHOTS_LANES': '8',
+        'HIMIND_WEB_ONLY': 'compareMain', 'HIMIND_SHOTS_PART': 份, 'HIMIND_SHOTS_LANES': '5',
         'HIMIND_SHOTS_KEPT': str(Path.home() / 'himind-shots'), **另带}
 
 
