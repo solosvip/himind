@@ -42,6 +42,15 @@ class 跑Swift测试(unittest.TestCase):
         self.assertTrue(all(len(一份) < len(全部) * 0.6 for 一份 in 每份), [len(一份) for 一份 in 每份])
         for i in (1, 2, 3):
             self.assertEqual({f'AgentTests.{组}' for 组 in 跑.规模.用到的组(i)} - 组们.keys(), set(), '规模那几台要的组都认得出')
+        for 参数, _ in 跑.规模.活.values():
+            组, _, 函数 = 参数[参数.index('--filter') + 1].replace('.', '/').partition('/')
+            条们 = {条.split('.')[-1] for 条 in 组们[f'AgentTests.{组}']}
+            self.assertTrue(not 函数 or 函数 in 条们, f'规模要量的 {组}.{函数} 改名了，再跑就是一条都没跑')
+
+    def test_一条都没挑到_不算过(self):
+        with mock.patch.object(跑, '名单', lambda 开头: {}), contextlib.redirect_stdout(io.StringIO()) as 印的:
+            self.assertEqual(跑.跑外框的('AgentTests.没有这组'), 1)
+        self.assertIn('没有名字以「AgentTests.没有这组」开头的测试', 印的.getvalue())
 
     def test_合进主线后存的_正好是PR上每台要取的(self):
         """防：检查.yml 里改了台数，合并后备料.yml 忘了跟着改，那几台从此每个 PR 都从头编，还没人看得出来。"""
