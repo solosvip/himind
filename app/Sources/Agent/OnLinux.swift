@@ -72,6 +72,19 @@ class Process: Foundation.Process, @unchecked Sendable {
     }
 }
 
+/// Linux 的 NSUserName 几条线程一起取，偶尔取出别人的名字、半截密码文件（2026-12-23 在 GitHub 的机器上量过，12.8 万次里错 24～116 次）；
+/// 自己问系统要，同样的取法一次没错。Mac 上系统的那份也一次没错
+func NSUserName() -> String { userName() }
+
+/// 另起一个名字给检查用：检查里写 Agent.NSUserName() 编不过，说分不清是哪一个
+func userName() -> String {
+    withUnsafeTemporaryAllocation(of: CChar.self, capacity: 1 << 14) { space in
+        var entry = passwd(), found: UnsafeMutablePointer<passwd>?
+        guard getpwuid_r(geteuid(), &entry, space.baseAddress!, space.count, &found) == 0, found != nil else { return "" }
+        return String(cString: entry.pw_name)
+    }
+}
+
 /// 一个文件在硬盘上占多少：Linux 的 totalFileAllocatedSize 大了 8 倍（把 512 字节一块的当成 4096 字节一块的），自己数
 func occupied(_ file: URL) -> Int64 {
     var info = stat()
