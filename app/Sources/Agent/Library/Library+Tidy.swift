@@ -17,8 +17,9 @@ extension Library {
     /// 记下决定：有一条选不了就一条也不记。整条恢复放不回去的（又收藏过、没留下记录、本机有同名文件夹）当场写明，不白取一回
     func tidyDecide(_ decisions: [(kind: TidyAPI.Kind, folder: String, choice: TidyAPI.Choice?)]) throws {
         try database.together {
+            let awaited = decisions.contains { $0.choice == .delete } ? try database.tidy.awaited() : []
             for one in decisions {
-                if let why = try database.tidy.refuses(one.kind, folder: one.folder, one.choice) { throw Rejection.badRequest(why) }
+                if let why = try database.tidy.refuses(one.kind, folder: one.folder, one.choice, awaited: awaited) { throw Rejection.badRequest(why) }
                 try database.tidy.decide(one.kind, folder: one.folder, one.choice, due: now().addingTimeInterval(TidyAPI.regret))
             }
             for one in decisions where one.choice == .restore {

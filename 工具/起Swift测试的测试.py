@@ -75,6 +75,15 @@ class 起Swift测试(unittest.TestCase):
             起法.起([], {'别的': '1'})
         self.assertEqual({名: 跑.call_args.kwargs['env'].get(名) for 名 in ('SWIFT_BACKTRACE', '别的')}, {'SWIFT_BACKTRACE': 'interactive=no', '别的': '1'})
 
+    def test_多久没动静就停_按需跑的放宽(self):
+        几秒, 干净 = [], {名: 值 for 名, 值 in os.environ.items() if 名 != 'HIMIND_STALL_SECONDS'}
+        for 带着 in ({}, {'HIMIND_STALL_SECONDS': '1800'}):
+            with mock.patch.object(起法, '测试程序', lambda: {'AgentTests': '程序'}), mock.patch.object(起法.subprocess, 'run') as 跑, \
+                    mock.patch.dict(os.environ, {**干净, **带着}, clear=True):
+                起法.起([])
+            几秒.append(跑.call_args.args[0][2])
+        self.assertEqual(几秒, ['180', '1800'])
+
     def test_一整组的事件和别的行不当成一条(self):
         行们 = [{'kind': 'test', 'payload': {'id': 'AgentTests.甲/a()/F.swift:1:2'}},
               {'kind': 'event', 'payload': {'kind': 'testStarted', 'testID': 'AgentTests.甲', 'instant': {'absolute': 0}}},

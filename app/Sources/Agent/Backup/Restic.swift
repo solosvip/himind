@@ -198,19 +198,20 @@ struct Restic: Sendable {
         return try? decoder.decode([Snapshot].self, from: Data(line.utf8))
     }
 
-    /// restic 写的时间：「2026-11-19T22:12:00.123456789+08:00」，秒后面最多 9 位（系统的读法只认 3 位，多的截掉）
+    /// restic 写的时间：「2026-11-19T22:12:00.123456789+08:00」，秒后面最多 9 位（只留 3 位，多的截掉）。
+    /// 比差异、从备份删除时，几万处都要和某一份的时间比，一处读一两回：读一回要几微秒。不用 ISO8601DateFormatter，
+    /// 它每造一个要 0.3 毫秒，几万处就是十几秒（ResticTimeTests 守着）
     static func time(_ text: String) -> Date? {
         var trimmed = text
         if let dot = text.firstIndex(of: "."), let zone = text[dot...].firstIndex(where: { $0 == "+" || $0 == "-" || $0 == "Z" }) {
             let digits = text[text.index(after: dot)..<zone]
             trimmed = String(text[..<dot]) + "." + String(digits.prefix(3)).padding(toLength: 3, withPad: "0", startingAt: 0) + String(text[zone...])
         }
-        let reader = ISO8601DateFormatter()
-        reader.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = reader.date(from: trimmed) { return date }
-        reader.formatOptions = [.withInternetDateTime]
-        return reader.date(from: text)
+        guard let date = (try? fraction.parse(trimmed)) ?? (try? whole.parse(text)) else { return nil }
+        // 取整到毫秒：系统这种读法的尾数差千万分之一秒，别处要拿它和核心库里记的时刻比
+        return Date(timeIntervalSince1970: (date.timeIntervalSince1970 * 1000).rounded() / 1000)
     }
+    private static let fraction = Date.ISO8601FormatStyle(includingFractionalSeconds: true), whole = Date.ISO8601FormatStyle()
 
     /// restic 的 -o 是按 CSV 拆的：带逗号、引号的整个包在双引号里，里面的双引号写两遍
     static func option(_ text: String) -> String {

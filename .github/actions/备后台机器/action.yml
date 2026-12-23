@@ -36,6 +36,8 @@ runs:
     - id: programs
       if: inputs.what == '程序'
       uses: actions/cache/restore@v6
+      # 下载卡住的，1 分钟就放弃、自己编（不写要干等 10 分钟）
+      env: { SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1 }
       with:
         path: |
           ~/himind-programs
@@ -45,6 +47,7 @@ runs:
     - id: built
       if: steps.programs.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v6
+      env: { SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1 }
       with:
         path: |
           app/.build
