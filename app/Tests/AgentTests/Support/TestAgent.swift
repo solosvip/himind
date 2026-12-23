@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import Shared
+import Synchronization
 @testable import Agent
 
 // 每个检查自己开一个后台：临时资料库、系统挑的空端口（绝不用 17861），时间固定、时区固定为上海，不上网（只连本机）。
@@ -59,6 +60,7 @@ struct TestAgent {
                       liveTrial: @escaping LivePages.Trial = { _, _ in nil },
                       coverShot: @escaping CoverShot.Take = { _ in .blank }) async throws -> TestAgent {
         let fresh = library == nil
+        if let library { try await waitForLast(on: library) }
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
         let clock = clock ?? TestClock()
         // 本地处理队列看的这台电脑：默认插着电、一直有人在用；自己不每分钟看（检查里叫 tick），时间跟着假时钟（默认白天 9 点）
@@ -97,8 +99,31 @@ struct TestAgent {
     static let fakeSpeech = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../工具/全链路检查/假语音识别服务.py").standardizedFileURL
 
     func stop(keepLibrary: Bool = false) {
-        agent.stop()
-        if !keepLibrary { try? FileManager.default.removeItem(at: library) }
+        let stopping = agent.stop()
+        if keepLibrary {
+            Self.leaving.withLock { $0[library] = stopping }
+        } else {
+            try? FileManager.default.removeItem(at: library)
+        }
+    }
+
+    /// 停了、还在收尾的后台，按资料库记着
+    private static let leaving = Mutex<[URL: Task<Void, Never>]>([:])
+
+    /// 同一个资料库上再开一个之前，等旧的真停完：真用的时候旧的整个退了才开新的。不等的话，旧的收尾时把下到一半的文件改成正式名字，
+    /// 新的正往里写，就再也接不上（待定第 233 张）。满 30 秒还没停完就不等了，说一句，后面照旧
+    private static func waitForLast(on library: URL) async throws {
+        guard let stopping = leaving.withLock({ $0.removeValue(forKey: library) }) else { return }
+        let stopped = Mutex(false)
+        Task {
+            await stopping.value
+            stopped.withLock { $0 = true }
+        }
+        let from = ContinuousClock.now
+        while !stopped.withLock({ $0 }) {
+            if ContinuousClock.now - from > .seconds(30) { return print("⚠ 旧的后台 30 秒还没停完，不等了：\(library.lastPathComponent)") }
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     /// 窗口用的接口：外框转过来的请求不带 Origin
