@@ -24,8 +24,8 @@ def 份(名字, 状态='completed', 结论='success'):
 
 
 class 闸(unittest.TestCase):
-    def 判(self, *各份, 要等=('规则', '网页'), 过了几秒=10):
-        return 工具.判(list(各份), list(要等), 过了几秒)
+    def 判(self, *各份, 要等=('规则', '网页'), 过了几秒=10, 随后=()):
+        return 工具.判(list(各份), list(要等), 过了几秒, 随后)
 
     def test_都过了才放行(self):
         self.assertEqual(self.判(份('规则'), 份('网页 1/2'), 份('网页 2/2'))[0], '过')
@@ -58,6 +58,20 @@ class 闸(unittest.TestCase):
     def test_这次用不着的那组不等也不管(self):
         """防：只改文档的 PR 也得排队等一台 Mac 开出来"""
         self.assertEqual(self.判(份('规则'), 份('Swift 1/3', 'queued'), 份('窗口 1/2', 结论='cancelled'), 要等=('规则',))[0], '过')
+
+    def test_没碰外框的_苹果机器开出来就放行_不等它跑完(self):
+        """防：一台没开出来也放行，合了以后没有人在查；已经没过了还放行"""
+        别的 = [份('规则'), 份('网页 1/1')]
+        self.assertEqual(self.判(*别的, 份('真窗口 1/1', 'queued'), 随后=['真窗口'])[0], '过')
+        self.assertEqual(self.判(*别的, 份('真窗口 1/1', 结论='cancelled'), 随后=['真窗口'])[0], '过')
+        self.assertEqual(self.判(*别的, 随后=['真窗口'])[0], '等')
+        self.assertEqual(self.判(*别的, 份('真窗口 1/2', 'queued'), 随后=['真窗口'])[0], '等')
+        self.assertEqual(self.判(*别的, 份('真窗口 1/1', 结论='failure'), 随后=['真窗口']), ('没过', '没通过：真窗口 1/1'))
+
+    def test_哪几组不等_照改的文件算(self):
+        self.assertEqual(没变.要不要跑.随后查的(['规则', '应用', '真窗口']), ['真窗口', '只在Mac'])
+        self.assertEqual(没变.要不要跑.随后查的(['规则', '网页']), [])
+        self.assertEqual(没变.要不要跑.随后查的(['规则', '外框', '真窗口', '等苹果机器']), [])
 
     def test_同一份跑过几回的只看最新一回(self):
         """防：没过的重跑过了，或者闸补开了一份，还照着旧的那回报红"""

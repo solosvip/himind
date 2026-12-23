@@ -8,6 +8,7 @@
 一次改了 300 个以上的文件，GitHub 只看前 300 个）由它补开，补不开就报红，不会悄悄放过去。
 过没过之外还印一张表：每一份几点开工、跑了几秒，从慢到快。想再压时间，就看排头的是谁。
 苹果机器排队最久：那两组要用的文件没变、上回一次就过的，闸不等它们，还把排着队的那趟停掉（没变.py）。
+变了、可是没碰窗口外框的（清单里没写「等苹果机器」），也不等：开出来就行，合了以后接着查，查得怎么样看 苹果机器.py。已经知道没过的照样报红。
 别的组没变时自己几秒就绿着退出，闸照样等，表里写明「没变，沿用哪一趟」，不写成跑过。
 要的权限：checks: read；补开、停掉要 actions: write。要兼容 Python 3.9。小测试在 工具/CI闸的测试.py。
 """
@@ -27,6 +28,7 @@ from pathlib import Path
 最多等 = 40 * 60
 多久还不见就算没有 = 90   # 开工这么久，还没有该跑的那一份：名字对不上、补开也没开出来，别傻等
 多久不见就补开 = 12       # 几份工作流是同一刻开的，差不出几秒；闸开工这么久还不见，就是没开
+真没过 = ('failure', 'timed_out', 'startup_failure', 'action_required')   # 被停掉的不算
 工作流 = Path(__file__).resolve().parent.parent.parent / '.github' / 'workflows'
 
 
@@ -42,13 +44,19 @@ def 缺哪几份(名字们):
     return 缺
 
 
-def 判(各份, 要等的组, 过了几秒):
-    """各份：[{'name', 'status', 'conclusion'}]，不含闸自己。回 ('等'|'过'|'没过', 说明)。"""
+def 没开的(组们, 各份):
+    return [组 for 组 in 组们 if 组 not in {组名(份['name']) for 份 in 各份}]
+
+
+def 判(各份, 要等的组, 过了几秒, 随后的组=()):
+    """各份：[{'name', 'status', 'conclusion'}]，不含闸自己。随后的组：开出来就行，不等它跑完。回 ('等'|'过'|'没过', 说明)。"""
     要的 = [份 for 份 in 各份 if 组名(份['name']) in 要等的组]
+    随后的 = [份 for 份 in 各份 if 组名(份['name']) in 随后的组]
     坏 = [份['name'] for 份 in 要的 if 份['status'] == 'completed' and 份['conclusion'] != 'success']
+    坏 += [份['name'] for 份 in 随后的 if 份['conclusion'] in 真没过]
     if 坏:
         return '没过', '没通过：' + '、'.join(坏)
-    没见到 = [组 for 组 in 要等的组 if 组 not in {组名(份['name']) for 份 in 要的}] + 缺哪几份([份['name'] for 份 in 要的])
+    没见到 = 没开的([*要等的组, *随后的组], 各份) + 缺哪几份([份['name'] for 份 in 要的 + 随后的])
     if 没见到:
         if 过了几秒 > 多久还不见就算没有:
             return '没过', '该跑却没开出来：' + '、'.join(没见到)
@@ -169,15 +177,18 @@ def main(参数):
     起, 上回, 补过 = time.monotonic(), '', False
     沿用 = 不用等的(要等的组, 没变)
     要停的 = list(沿用)
-    要等的组 = [组 for 组 in 要等的组 if 组 not in 沿用]
+    随后的组 = [组 for 组 in 要不要跑.随后查的(部分) if 组 not in 沿用]
+    要等的组 = [组 for 组 in 要等的组 if 组 not in 沿用 and 组 not in 随后的组]
     if 沿用:
         print('      没变、上回一次就过，不等：%s' % '、'.join(沿用), flush=True)
+    if 随后的组:
+        print('      没碰窗口外框，不等：%s' % '、'.join(随后的组), flush=True)
     while True:
         要停的 = 停掉(要停的, 提交) if 要停的 else []
         过了 = time.monotonic() - 起
         try:
             各份 = 只留最新(问('commits/%s/check-runs?per_page=100' % 提交)['check_runs'], 自己)
-            结论, 说明 = 判(各份, 要等的组, 过了)
+            结论, 说明 = 判(各份, 要等的组, 过了, 随后的组)
         except (OSError, ValueError, KeyError) as 错:   # 问一回没问到不算什么，下一回再问
             各份, 结论, 说明 = None, '等', '没问到（%s）' % 错
         if 说明 != 上回:
@@ -185,7 +196,7 @@ def main(参数):
             上回 = 说明
         if 结论 != '等' or 过了 > 最多等:
             break
-        没开 = [组 for 组 in 要等的组 if 组 not in {组名(份['name']) for 份 in 各份}] if 各份 is not None else []
+        没开 = 没开的(要等的组 + 随后的组, 各份) if 各份 is not None else []
         if 没开 and not 补过 and 过了 > 多久不见就补开:
             补过 = True
             补开(没开)
@@ -208,6 +219,8 @@ def main(参数):
             print('%6d｜%s｜%d｜%d%s' % (完, 名, 开, 跑, '' if 果 == 'success' else '｜✗ ' + str(果)))
     for 名, 趟 in sorted(没跑的.items()):
         print('没跑｜%s｜没变，沿用 %s' % (名, 趟))
+    for 组 in 随后的组:
+        print('没等｜%s｜没碰窗口外框，合了以后接着查：python3 工具/CI/苹果机器.py' % 组)
     print('━━ ' + 说明)
     return 0 if 结论 == '过' else 1
 
