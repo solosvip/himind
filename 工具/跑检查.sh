@@ -174,12 +174,7 @@ if [[ ${1-} == 按改动 ]]; then
   parts=(${=picked[1]})
   (( $#parts )) || { print -r -- "按改动挑没挑出东西：${(j:；:)picked}"; exit 2; }
   print -r -- "━━ 按改动挑（和 $base 比）：跑 ${(j:、:)parts}（${(j:；:)picked[2,-1]}）"
-  # 几件接成一串、最后那条已经整个查过的：内容一个字不差就只跑规则（工具/一起查.py）。只在 CI 里认；全过了在最后记下这一版
-  if [[ -n ${GITHUB_ACTIONS-} ]]; then
-    remember=($parts)
-    together=$(python3 工具/一起查.py 查过 $parts) && { parts=(规则); remember=(); }
-    [[ -z $together ]] || print -r -- "━━ $together"
-  fi
+  [[ -n ${GITHUB_ACTIONS-} ]] && remember=($parts)
 else
   parts=("$@")
   (( $#parts )) || parts=(规则 插件 网页 应用 后台规模 插件连真后台 全链路)
@@ -209,6 +204,15 @@ command[规模准备]="scale_prepare"
 (( ${parts[(Ie)后台规模]} )) && parts+=(规模准备)
 # 「网页」带着它量速度的那一样（网页规模，见 web_scale）
 (( ${parts[(Ie)网页]} && ! ${parts[(Ie)网页规模]} )) && parts+=(网页规模)
+# 内容一个字不差、已经过了的部分不跑第二遍（工具/一起查.py）：几件接成一串一起查过的，和没过、到点被停掉以后原样重跑的。
+# 只在 CI 里认；每一回过了哪几部分在最后记下（remember_passed）
+if (( $#remember )); then
+  remember=($parts)
+  left=("${(@f)$(python3 工具/一起查.py 还要跑 $parts)}")
+  parts=(${=left[1]})
+  (( $#parts )) || { print -r -- "✗ 一起查.py 没说还要跑哪几部分"; exit 2; }
+  (( $#left > 1 )) && print -r -- "━━ ${(j:；:)left[2,-1]}"
+fi
 # 用到编出来的 Swift 的几部分。SwiftPM 编、跑检查时一直锁着编译目录（app/.build），swift test 跑多久就锁多久：
 # 同时跑的几路各自去编，就得排队等后台检查全跑完（2026-12-02 CI 里全链路、插件连真后台因此从 2 分钟拖到 7 分钟）。
 # 所以分路以后「后台」那一路先统一编一次（外框、后台、检查都编好），编好了写下程序在哪；
@@ -235,11 +239,20 @@ if (( ${parts[(Ie)网页]} )) && [[ -z ${HIMIND_WEB_LANES-} ]]; then export HIMI
 # 各路都放到后台再 wait：zsh 等前台命令时收到信号要等命令跑完才处理，wait 却能马上被打断
 kill_tree() { local p; for p in $(pgrep -P $1); do kill_tree $p; done; kill -TERM $1 2>/dev/null }
 cancelled=0
-trap 'cancelled=1; for c in $(pgrep -P $$); do kill_tree $c; done' INT TERM
+trap 'cancelled=1; : >$work/取消了; for c in $(pgrep -P $$); do kill_tree $c; done' INT TERM
+# 记下这一回过了哪几部分（工具/一起查.py）：全过了连接在里面的分支一起记，没全过的只记这一版自己，重跑时只跑剩下的
+remember_passed() {
+  (( $#remember )) || return 0
+  local passed=(${(u)${(f)"$(cat $work/过了 2>/dev/null)"}}) lost=(${(f)"$(cat $work/没过 2>/dev/null)"})
+  passed=(${${passed:|lost}:#编Swift})  # 编Swift 不是一部分检查，用到时每回都编
+  (( $#passed )) || return 0
+  python3 工具/一起查.py 记下 "${(j: :)remember}" $passed
+}
 # 被取消时把还没跑完的几路已经写下的记录印出来：CI 到点（检查.yml 的 timeout-minutes）被停掉时，看得出卡在哪
 cancel_exit() {
   local line
   for line in ${(k)line_pid}; do print -r -- "━ 「$line」这一路没跑完，已经印出来的："; cat $work/$line.log; done
+  remember_passed
   print -r -- "━━ 检查被取消：停在「$1」，后面的不跑了"; rm -rf $work; exit 130
 }
 
@@ -267,7 +280,11 @@ run_line() {
       print -r -- "✗ Swift 没编成（看「后台」那一路的「编Swift」），$part 没跑"; print -r -- $part >>$work/没过; continue
     fi
     start=$SECONDS
-    eval "${command[$part]}" || print -r -- $part >>$work/没过
+    if ! eval "${command[$part]}"; then
+      print -r -- $part >>$work/没过
+    elif [[ ! -e $work/取消了 ]]; then  # 被停掉的那几段不管退出码是几，都不算过
+      print -r -- $part >>$work/过了
+    fi
     print -r -- "⏱ $part 用了 $((SECONDS - start)) 秒"
   done
 }
@@ -308,6 +325,7 @@ run_again_if_failed() {
   print -r -- "⏱ $part 再跑一回用了 $((SECONDS - start)) 秒"
   if (( code == 0 )); then
     flaky+="$part 第一回没过，单独再跑一回过了"
+    print -r -- $part >>$work/过了
   else
     print -r -- $part >>$work/没过
   fi
@@ -364,6 +382,7 @@ done
 for part in 应用 外框; do (( ${parts[(Ie)$part]} )) && { temporary_left || print -r -- $part >>$work/没过; }; done
 
 failed=(${(u)${(f)"$(cat $work/没过 2>/dev/null)"}})
+remember_passed
 rm -rf $work
 if (( $#flaky )); then
   print -r -- "━━ ⚠ 有 $#flaky 处偶发：第一回没过、单独再跑一回过了（照规矩记一张待定）："
@@ -378,5 +397,4 @@ if (( $#failed )); then
   print -r -- "━━ 没通过：${(j:、:)failed}"
   exit 1
 fi
-(( ${#remember} )) && python3 工具/一起查.py 记下 $remember
 print -r -- "━━ 全部通过：${(j:、:)parts}（共 $SECONDS 秒${flaky:+，其中 $#flaky 处偶发，见上面的 ⚠}）"
