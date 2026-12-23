@@ -1,11 +1,12 @@
 # 每个 PR 自动查一遍：几十台 GitHub 的机器在推上去那一刻同时开工，一台只跑一份，一轮的时间等于最慢的那一台
 # （2026-12-23 用户定：仓库暂时公开，检查全放 GitHub 的机器上，本机不跑，时间压到最短）。
 # 每一份是什么、本机不跑为什么，见 工具/跑检查.py。能在 Linux 上查的都在 Linux：Mac 一共只有 5 台、几个项目合用，忙时要排队。
-# 每台开头先问「这次改的用不用我跑」（工具/CI/要不要跑.py，照 工具/按改动挑检查.txt），用不着的几秒就退。
-# 名字的头一个词是组名，那道闸照它认哪几份要等，改名要和 要不要跑.py 里的「组」一起改。
+# 分成几份工作流（检查*.yml）：改了哪些文件才开哪一份，GitHub 照每份开头的 paths 判，用不着的一台机器都不开。
+# 那几段 paths 是照 工具/按改动挑检查.txt 生成的（工具/CI/写触发条件.py）。这一份每回都开。
+# 每台名字的头一个词是组名，那道闸照它认哪几份要等，改名要和 工具/CI/要不要跑.py 里的「组」一起改。
 # 「全部检查」是 main 的合并必过项（scripts/github/main-protection.json 按这个名字认），名字不要改。它和别的同时开工，
-# 盯着这一回的每一份：都过了马上过，有一份没过马上报红。为什么不用 needs 等，见 工具/CI/闸.py。
-# 没过的重跑：gh run rerun <这一回的编号> --failed，过了的不再跑。想不开 PR 就试一整套：推一条 try/全套… 的分支。
+# 盯着这一版的每一份：都过了马上过，有一份没过马上报红；该跑却没开出来的由它补开。见 工具/CI/闸.py。
+# 没过的重跑：python3 工具/CI/重跑.py <分支>，过了的不再跑。想不开 PR 就试一整套：推一条 try/全套… 的分支。
 name: 检查
 
 on:
@@ -17,9 +18,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
-  checks: read
-  pull-requests: read
 
 concurrency:
   group: 检查-${{ github.ref }}
@@ -31,24 +29,26 @@ defaults:
 
 env:
   HIMIND_PR_BODY: ${{ github.event.pull_request.body }}
-  # 后台浏览器照它定语言：界面里的日期、数字写法跟着变，要和 Mac 上一样是中文
-  LANG: C.UTF-8
-  LANGUAGE: zh_CN:zh
 
 jobs:
   gate:
     name: 全部检查
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
+      actions: write   # 补开该跑没开出来的
     steps:
-      - &checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2   # 带上一层：和它比就是这个 PR 改了什么
       - run: python3 工具/CI/闸.py 全部检查
         env:
           GITHUB_TOKEN: ${{ github.token }}
           HIMIND_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HIMIND_HEAD_REF: ${{ github.head_ref || github.ref_name }}
+          HIMIND_PR: ${{ github.event.pull_request.number }}
 
   rules:
     name: 规则
@@ -64,328 +64,3 @@ jobs:
           key: zsh-ubuntu-24.04
       - run: bash 工具/CI/装zsh.sh
       - run: python3 工具/跑检查.py 规则
-
-  static:
-    name: 写法
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    env:
-      HIMIND_PART: 写法
-    steps: &web_steps
-      - *checkout
-      - id: need
-        name: 这次用不用跑
-        run: python3 工具/CI/要不要跑.py "$HIMIND_PART" >> "$GITHUB_OUTPUT"
-      - name: 备好机器
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备网页机器
-        with:
-          kind: ${{ startsWith(env.HIMIND_PART, '插件') && '插件' || '网页' }}
-          save: ${{ env.HIMIND_PART == '写法' && 'yes' || 'no' }}
-      - name: 跑检查
-        if: steps.need.outputs.go == 'yes'
-        run: python3 工具/跑检查.py $HIMIND_PART
-      - &leftovers
-        name: 留下没过时的截图
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: 截图-${{ github.job }}-${{ strategy.job-index }}
-          path: |
-            /tmp/himind-web-check.*/*.png
-            /tmp/himind-plugin-check.*/*.png
-            /tmp/himind-plugin-check.*/*.log
-          if-no-files-found: ignore
-          retention-days: 3
-
-  scale:
-    name: 网页规模
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    env:
-      HIMIND_PART: 网页规模
-    steps: *web_steps
-
-  # 分成几台：照着往下加数字就行，每台跑哪几段照 web/checks/seconds.txt 里量过的用时自己分匀。
-  # 40 台几个项目合用，台数多了自己就排队：一台多开几个浏览器，比多开几台划算
-  pages:
-    name: 网页 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    env:
-      HIMIND_PART: 网页 ${{ matrix.share }}/${{ strategy.job-total }}
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-    steps: *web_steps
-
-  plugin:
-    name: 插件 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    env:
-      HIMIND_PART: 插件 ${{ matrix.share }}/${{ strategy.job-total }}
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2]
-    steps: *web_steps
-
-  # 后台在 Linux 上编：苹果的几个框架用同名的替身顶上（app/Linux/）。离不开苹果系统的那几十条在 Mac 那份里
-  backend:
-    name: 后台 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      HIMIND_PART: 后台 ${{ matrix.share }}/${{ strategy.job-total }}
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2, 3, 4, 5, 6, 7]
-    steps:
-      - *checkout
-      - id: need
-        name: 这次用不用跑
-        run: python3 工具/CI/要不要跑.py "$HIMIND_PART" >> "$GITHUB_OUTPUT"
-      - name: 备好机器、编
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备后台机器
-        with: { share: "${{ env.HIMIND_PART }}" }
-      - name: 跑检查
-        if: steps.need.outputs.go == 'yes'
-        run: python3 工具/跑检查.py $HIMIND_PART
-
-  # 量规模和速度的几样单独占机器，机器空着才量得准。五十万条造一遍要几分钟，造好的存着接着用
-  backend_scale:
-    name: 后台规模 ${{ matrix.share }}/${{ strategy.job-total }}
-    # 量快慢的都用 ARM：普通机器一台一个样，慢的那种同一份代码也会超上限；ARM 的好得多（十几台量下来，深处三千条最慢 406 毫秒，上限 400）
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
-    env:
-      HIMIND_PART: 后台规模 ${{ matrix.share }}/${{ strategy.job-total }}
-      HIMIND_SCALE_KEEP: ${{ github.workspace }}/规模
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2, 3]
-    steps:
-      - *checkout
-      - id: need
-        name: 这次用不用跑
-        run: python3 工具/CI/要不要跑.py "$HIMIND_PART" >> "$GITHUB_OUTPUT"
-      - name: 取回造好的五十万条
-        id: scale
-        if: steps.need.outputs.go == 'yes' && matrix.share != 3
-        uses: actions/cache/restore@v6
-        with:
-          path: 规模
-          key: scale-${{ hashFiles('app/Tests/AgentTests/SearchScaleTests.swift') }}
-      - name: 备好机器、编
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备后台机器
-        with: { share: "${{ env.HIMIND_PART }}" }
-      - name: 跑检查
-        if: steps.need.outputs.go == 'yes'
-        run: python3 工具/跑检查.py $HIMIND_PART
-      # 造好的由第 2 台留下（见 工具/跑Swift规模.py）
-      - if: steps.need.outputs.go == 'yes' && matrix.share == 2 && steps.scale.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: 规模
-          key: ${{ steps.scale.outputs.cache-primary-key }}
-
-  # 插件那套点击再对着真的后台走一遍：后台用 Linux 上编的那一份
-  plugin_real:
-    name: 插件连真后台 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    env:
-      HIMIND_PART: 插件连真后台 ${{ matrix.share }}/${{ strategy.job-total }}
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2]
-    steps:
-      - *checkout
-      - id: need
-        name: 这次用不用跑
-        run: python3 工具/CI/要不要跑.py "$HIMIND_PART" >> "$GITHUB_OUTPUT"
-      - name: 备好机器
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备网页机器
-        with: { kind: 插件 }
-      - id: built
-        name: 编后台
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备后台机器
-        with: { what: 程序 }
-      - name: 跑检查
-        if: steps.need.outputs.go == 'yes'
-        run: python3 工具/跑检查.py $HIMIND_PART
-        env:
-          HIMIND_SWIFT_BIN: ${{ steps.built.outputs.bin }}
-      - *leftovers
-
-  # 样子和主线比：没写进 PR 描述「截图要变的页面」的变了就算没过
-  shots:
-    name: 截图 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    env:
-      HIMIND_PART: 截图 ${{ matrix.share }}/${{ strategy.job-total }}
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2, 3]
-    steps:
-      - *checkout
-      - id: need
-        name: 这次用不用跑
-        run: python3 工具/CI/要不要跑.py "$HIMIND_PART" >> "$GITHUB_OUTPUT"
-      - name: 备好机器
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备网页机器
-        with: { kind: 网页 }
-      # PR 的这一版是「主线＋这个 PR」合出来的，上一层就是主线；别的分支现取一回主线
-      - id: main
-        name: 和哪一版比
-        if: steps.need.outputs.go == 'yes'
-        env:
-          PR: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-            base=HEAD^1
-            # 描述现取：补写了「截图要变的页面」那一行，重跑没过的这几台就照新的认。结尾的记号现编：描述是别人也写得了的字，不能让它冒充
-            end=$(openssl rand -hex 12)
-            { echo "HIMIND_PR_BODY<<$end"; gh pr view "$PR" --json body --jq .body; echo "$end"; } >>"$GITHUB_ENV"
-          else
-            git fetch -q --depth=1 origin main; base=FETCH_HEAD
-          fi
-          base=$(git rev-parse "$base")
-          echo "HIMIND_BASE=$base" >>"$GITHUB_ENV"
-          echo "key=shots-$(zsh web/checks/shotsKey.sh "$base")" >>"$GITHUB_OUTPUT"
-      # 主线那一边拍过的：合进主线以后整份存着；还没存好就现拍，拍了自己存一份，这个 PR 再推时用
-      - id: kept
-        if: steps.need.outputs.go == 'yes'
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/himind-shots
-          key: ${{ steps.main.outputs.key }}-${{ matrix.share }}-${{ strategy.job-total }}
-          restore-keys: ${{ steps.main.outputs.key }}-all
-      - name: 跑检查
-        if: steps.need.outputs.go == 'yes'
-        run: python3 工具/跑检查.py $HIMIND_PART
-      - if: ${{ !cancelled() && steps.need.outputs.go == 'yes' && !steps.kept.outputs.cache-matched-key }}
-        uses: actions/cache/save@v6
-        with:
-          path: ~/himind-shots
-          key: ${{ steps.kept.outputs.cache-primary-key }}
-      - name: 留下变了的那几页
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: 变了的页面-${{ matrix.share }}
-          path: /tmp/himind-shots
-          if-no-files-found: ignore
-          retention-days: 3
-
-  # 全链路：网页、后台都是真的，外框由一段小程序替（工具/全链路检查/桥.mjs），把用户会做的事走一遍
-  chain:
-    name: 全链路 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    env:
-      HIMIND_PART: 全链路 ${{ matrix.share }}/${{ strategy.job-total }}
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2]
-    steps:
-      - *checkout
-      - id: need
-        name: 这次用不用跑
-        run: python3 工具/CI/要不要跑.py "$HIMIND_PART" >> "$GITHUB_OUTPUT"
-      - name: 备好机器
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备网页机器
-        with: { kind: 网页 }
-      - id: built
-        name: 编后台
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备后台机器
-        with: { what: 程序 }
-      - name: 跑检查
-        if: steps.need.outputs.go == 'yes'
-        run: python3 工具/跑检查.py $HIMIND_PART
-        env:
-          HIMIND_SWIFT_BIN: ${{ steps.built.outputs.bin }}
-      - &scene
-        name: 收拾没过时的现场
-        if: failure()
-        run: |
-          mkdir -p "$RUNNER_TEMP/现场"
-          for one in /tmp/himind-e2e-machine.* /tmp/himind-e2e-check.* /tmp/himind-shots; do
-            [ -e "$one" ] || continue
-            # 应用、资料库又大又用不着：只留日志、截图和小文件
-            rsync -a --prune-empty-dirs --exclude '*.app' --max-size 3m \
-              --include '*/' --include '*.log' --include '*.txt' --include '*.json' --include '*.png' --exclude '*' "$one" "$RUNNER_TEMP/现场/" || true
-          done
-      - &scene_kept
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: 现场-${{ github.job }}-${{ matrix.share }}
-          path: ${{ runner.temp }}/现场
-          if-no-files-found: ignore
-          retention-days: 3
-
-  # 只有苹果机器上才查得了的两样。苹果的机器几个项目合起来一次只有 5 台，能放 Linux 的都不放这里
-  window:
-    name: 真窗口 ${{ matrix.share }}/${{ strategy.job-total }}
-    runs-on: macos-26
-    timeout-minutes: 20
-    env:
-      HIMIND_PART: 真窗口 ${{ matrix.share }}/${{ strategy.job-total }}
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1]
-    steps:
-      - *checkout
-      - id: need
-        name: 这次用不用跑
-        run: python3 工具/CI/要不要跑.py "$HIMIND_PART" >> "$GITHUB_OUTPUT"
-      - id: ready
-        name: 备好机器、编
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备苹果机器
-        with:
-          save: ${{ matrix.share == 1 && 'yes' || 'no' }}
-      - name: 跑检查
-        if: steps.need.outputs.go == 'yes'
-        run: python3 工具/跑检查.py $HIMIND_PART
-        env:
-          HIMIND_SWIFT_BIN: ${{ steps.ready.outputs.bin }}
-      - *scene
-      - *scene_kept
-
-  mac_only:
-    name: 只在Mac
-    runs-on: macos-26
-    timeout-minutes: 20
-    env:
-      HIMIND_PART: 只在Mac
-    steps:
-      - *checkout
-      - id: need
-        name: 这次用不用跑
-        run: python3 工具/CI/要不要跑.py "$HIMIND_PART" >> "$GITHUB_OUTPUT"
-      - name: 备好机器、编
-        if: steps.need.outputs.go == 'yes'
-        uses: ./.github/actions/备苹果测试机
-        with: { save: 'yes' }
-      - name: 跑检查
-        if: steps.need.outputs.go == 'yes'
-        run: python3 工具/跑检查.py $HIMIND_PART

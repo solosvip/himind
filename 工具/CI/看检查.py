@@ -47,8 +47,24 @@ def 要紧的(话):
     return [行[:300] for 行 in (红[:14] or 行们[-6:])]
 
 
+def 并成一回(套们):
+    """检查分在几份工作流里（检查*.yml），看的时候并成一回；同一份跑过不止一次的（重跑过、闸补开的）只留最新一次。别的工作流照旧各是一回。"""
+    检查的 = [套 for 套 in 套们 if re.match(r'检查(-|$)', 套['workflowRun']['workflow']['name'])]
+    别的 = [套 for 套 in 套们 if 套 not in 检查的]
+    if not 检查的:
+        return 别的
+    头 = ([套 for 套 in 检查的 if 套['workflowRun']['workflow']['name'] == '检查'] or 检查的)[-1]
+    份们 = {份['name']: 份 for 份 in sorted((份 for 套 in 检查的 for 份 in 套['checkRuns']['nodes']), key=lambda 份: 份['databaseId'])}
+    结论 = [份['conclusion'] for 份 in 份们.values()]
+    return [{
+        'createdAt': min(套['createdAt'] for 套 in 检查的), 'workflowRun': 头['workflowRun'],
+        'status': 'COMPLETED' if all(份['status'] == 'COMPLETED' for 份 in 份们.values()) else 'IN_PROGRESS',
+        'conclusion': None if None in 结论 else 'SUCCESS' if set(结论) <= {'SUCCESS', 'SKIPPED', 'NEUTRAL'} else 'FAILURE',
+        'checkRuns': {'nodes': list(份们.values())}}] + 别的
+
+
 def 印一回(套, 每步=False):
-    """一回检查（一个工作流）的几行字。"""
+    """一回检查的几行字。"""
     份们 = 套['checkRuns']['nodes']
     坏的 = ('FAILURE', 'CANCELLED', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED')
     坏 = [份 for 份 in 份们 if 份['conclusion'] in 坏的]
@@ -158,6 +174,7 @@ def main(参数):
         time.sleep(隔几秒问)
     if not 套们:
         sys.exit('这一版还没有检查在跑')
+    套们 = 并成一回(套们)
     for 套 in 套们:
         print('\n'.join(印一回(套, '每步' in 参数)))
     sys.exit(0 if all(套['conclusion'] == 'SUCCESS' for 套 in 套们) else 1)
