@@ -140,12 +140,14 @@ import Testing
         for step in 0..<400 {
             let change = Self.random(try await Self.ids(library), step, &luck)
             do { turns.append(try await Self.change(library, change).turn) } catch is Rejection { continue }
-            try #require(try await Self.broken(library) == [], "第 \(step) 下（\(change.op.rawValue)）把树弄断了：\(change)")
+            let broken = try await Self.broken(library)
+            try #require(broken == [], "第 \(step) 下（\(change.op.rawValue)）把树弄断了 \(broken)：\(change)")
         }
         #expect(turns.count > 100, "做成的太少，试不出什么")
         for turn in turns.reversed() {
             try await Self.change(library, .init(op: .undo, turn: turn))
-            try #require(try await Self.broken(library) == [], "退回时把树弄断了：\(turn)")
+            let broken = try await Self.broken(library)
+            try #require(broken == [], "退回时把树弄断了 \(broken)：\(turn)")
         }
         let after = try await Self.snapshot(library)
         #expect(after.subtracting(before).sorted() == [] && before.subtracting(after).sorted() == [])
@@ -190,6 +192,8 @@ import Testing
         for step in 0..<200 {
             let change = Self.random(try await Self.ids(library), step, &luck)
             do { try await Self.change(library, change) } catch is Rejection {}
+            let broken = try await Self.broken(library)
+            try #require(broken == [], "用户第 \(step) 下把树弄断了 \(broken)：\(change)")
         }
         let kept = try await Self.mine(library)
         #expect(kept.count > 10, "定过的地方太少，试不出什么")
@@ -203,6 +207,8 @@ import Testing
                 _ = try await library.withKnowledge { try $0.settle(settle, at: TestAgent.now) }
                 done += 1
             } catch is Rejection { continue }
+            let broken = try await Self.broken(library)
+            try #require(broken == [], "AI 第 \(number) 回把树弄断了 \(broken)：\(step)")
         }
         #expect(done > 100, "AI 做成的太少，试不出什么")
         let after = try await Self.mine(library)

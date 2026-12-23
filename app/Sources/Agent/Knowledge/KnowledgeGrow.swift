@@ -229,11 +229,28 @@ extension KnowledgeTurn {
         try update(.nodes, facet, ["gone_at": .text(stamp), "gone_to": into.map(SQLite.Value.text) ?? .null])
     }
 
-    /// 面都走了、用户又没在上面写过什么的主题收掉
+    /// 面都走了、用户又没在上面写过什么的主题收掉。into：东西去了哪个主题，还缺的、连着的跟过去
     func sweep(topic: String, into: String? = nil) throws {
         guard let row = try row(.nodes, topic), row["gone_at"] ?? .null == .null, row["name"]?.text?.isEmpty == false else { return }
         guard try children(of: topic).isEmpty,
               try database.rows("SELECT 1 FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL LIMIT 1", [.text(topic)]).isEmpty else { return }
         try update(.nodes, topic, ["gone_at": .text(stamp), "gone_to": into.map(SQLite.Value.text) ?? .null])
+        if let into { try follow(topic: topic, into: into) }
+    }
+
+    /// 一个主题整个去了另一个（并进去、分出去、挪空了）：它还缺的、和别处连着的跟过去，不留在一个不在的主题上
+    func follow(topic from: String, into: String) throws {
+        for found in try database.rows("SELECT id FROM kb_gaps WHERE topic = ? ORDER BY position, id", [.text(from)]) {
+            guard let id = found[0].text else { continue }
+            let last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_gaps WHERE topic = ?", [.text(into)])[0][0]
+            try update(.gaps, id, ["topic": .text(into), "position": last])
+        }
+        for row in try database.rows("SELECT a, b, why, hand FROM kb_related WHERE a = ?1 OR b = ?1", [.text(from)]) {
+            guard let a = row[0].text, let b = row[1].text else { continue }
+            try delete(.related, key: [a, b])
+            let pair = [a == from ? into : a, b == from ? into : b].sorted()
+            guard try pair[0] != pair[1] && self.row(.related, key: pair) == nil else { continue }
+            try insert(.related, ["a": .text(pair[0]), "b": .text(pair[1]), "why": row[2], "hand": row[3]])
+        }
     }
 }

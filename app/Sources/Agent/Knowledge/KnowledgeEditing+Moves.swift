@@ -116,20 +116,12 @@ extension KnowledgeEditing {
                 guard let id = found[0].text, let row = try turn.row(.nodes, id) else { continue }
                 if found[1] == .null { try carry(id, row, to: into) } else { try turn.update(.nodes, id, ["parent": .text(into)]) }
             }
-            for table in [KnowledgeTable.paragraphs, .gaps] {
-                for found in try database.rows("SELECT id FROM \(table.rawValue) WHERE topic = ? ORDER BY position, id", [.text(from)]) {
-                    guard let id = found[0].text else { continue }
-                    let last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM \(table.rawValue) WHERE topic = ?", [.text(into)])[0][0]
-                    try turn.update(table, id, ["topic": .text(into), "position": last])
-                }
+            for found in try database.rows("SELECT id FROM kb_paragraphs WHERE topic = ? ORDER BY position, id", [.text(from)]) {
+                guard let id = found[0].text else { continue }
+                let last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_paragraphs WHERE topic = ?", [.text(into)])[0][0]
+                try turn.update(.paragraphs, id, ["topic": .text(into), "position": last])
             }
-            for row in try database.rows("SELECT a, b, why, hand FROM kb_related WHERE a = ?1 OR b = ?1", [.text(from)]) {
-                guard let a = row[0].text, let b = row[1].text else { continue }
-                try turn.delete(.related, key: [a, b])
-                let pair = [a == from ? into : a, b == from ? into : b].sorted()
-                guard try pair[0] != pair[1] && turn.row(.related, key: pair) == nil else { continue }
-                try turn.insert(.related, ["a": .text(pair[0]), "b": .text(pair[1]), "why": row[2], "hand": row[3]])
-            }
+            try turn.follow(topic: from, into: into)
             try turn.update(.nodes, from, ["gone_at": .text(turn.stamp), "gone_to": .text(into)])
             try turn.did(into, .merge, "并进来「\(name)」")
         }

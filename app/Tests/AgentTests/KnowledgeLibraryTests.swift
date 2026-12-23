@@ -48,7 +48,7 @@ import Testing
         split.entries[0].claims.append(.init(text: "冷水也行", kind: .method, from: .author, who: nil, quotes: ["冷水泡一夜"]))
         let reply = try await library.storeSplit(split)
         #expect(reply.entries.count == 1 && reply.claims.count == 1)
-        #expect(reply.refused.map(\.text) == ["冷水泡一夜", "冷水也行"])
+        #expect(reply.refused.map(\.text) == ["冷水也行"], "原话全没了的那一句整句记一笔")
         let entry = try await library.knowledgeEntry(reply.entries[0])
         #expect(entry.rest.quotes.map(\.text) == [Self.kept] && entry.rest.claims.count == 1)
     }
