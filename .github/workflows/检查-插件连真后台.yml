@@ -1,0 +1,120 @@
+# 浏览器插件对着真的后台点一遍
+name: 检查-插件连真后台
+
+on:
+  pull_request:
+    branches: [main]
+    # ↓ 照 工具/按改动挑检查.txt 生成的（python3 工具/CI/写触发条件.py），别手改
+    paths:
+      - '**'
+      - '!.gitignore'
+      - '!原型/**'
+      - '!实验/**'
+      - '!.scratch/**'
+      - '!docs/**'
+      - '!**.md'
+      - '浏览器插件/**'
+      - '!新原型/**'
+      - '!web/**'
+      - '!web/src/**.test.ts'
+      - '!web/tools/**'
+      - '!web/checks/**'
+      - 'app/**'
+      - '!app/Resources/**'
+      - '!app/Tests/**'
+      - '!app/Sources/Shell/**'
+      - 'app/Tests/Samples/**'
+      - '工具/**'
+      - '!工具/画插件图标.sh'
+      - '!工具/分类图标名单.tsv'
+      - '!工具/图标名单.tsv'
+      - '!工具/导出图标.swift'
+      - '!工具/看网页.sh'
+      - '!工具/做快捷指令.py'
+      - '!工具/安装进程.py'
+      - '!工具/升级前备份.py'
+      - '!工具/签名安装检查.py'
+      - '!工具/安装签名检查.sh'
+      - '!工具/安装应用.py'
+      - '!工具/安装应用.sh'
+      - '!工具/合并打标签.py'
+      - '!工具/**的测试.py'
+      - '!工具/生成令牌.py'
+      - '!工具/样式豁免.txt'
+      - '!工具/查插件版本.py'
+      - '!工具/查样式.py'
+      - '!tests/guard/**'
+      - '!scripts/**'
+      - '!.codex/**'
+      - '!.claude/settings.json'
+      - '!工具/提交前检查.py'
+      - '!工具/截图要变的页面.py'
+      - '!工具/盯着跑.py'
+      - '!工具/应用签名.py'
+      - '!工具/取版本号.py'
+      - '!工具/打包应用.sh'
+      - '!工具/全链路检查/**'
+      - '工具/CI/**'
+      - '.githooks/**'
+      - '.github/**'
+    # ↑
+  push:
+    branches: ['try/全套**']
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 闸补开时写的 PR 号，照它取描述；自己手动开的不用填
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 检查-插件连真后台-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # 后台浏览器照它定语言：界面里的日期、数字写法跟着变，要和 Mac 上一样是中文
+  LANG: C.UTF-8
+  LANGUAGE: zh_CN:zh
+
+jobs:
+  # 插件那套点击再对着真的后台走一遍：后台用 Linux 上编的那一份
+  plugin_real:
+    name: 插件连真后台 ${{ matrix.share }}/${{ strategy.job-total }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      HIMIND_PART: 插件连真后台 ${{ matrix.share }}/${{ strategy.job-total }}
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - name: 备好机器
+        uses: ./.github/actions/备网页机器
+        with: { kind: 插件 }
+      - id: built
+        name: 编后台
+        uses: ./.github/actions/备后台机器
+        with: { what: 程序 }
+      - name: 跑检查
+        run: python3 工具/跑检查.py $HIMIND_PART
+        env:
+          HIMIND_SWIFT_BIN: ${{ steps.built.outputs.bin }}
+      - name: 留下没过时的截图
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: 截图-${{ github.job }}-${{ strategy.job-index }}
+          path: |
+            /tmp/himind-web-check.*/*.png
+            /tmp/himind-plugin-check.*/*.png
+            /tmp/himind-plugin-check.*/*.log
+          if-no-files-found: ignore
+          retention-days: 3

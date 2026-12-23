@@ -39,7 +39,7 @@ class 截图存的名字(unittest.TestCase):
 
     def test_工作流里都是先备好机器再算名字(self):
         算过 = 0
-        for 哪份 in ('检查.yml', '合并后备料.yml'):
+        for 哪份 in ('检查-网页.yml', '合并后备料.yml'):
             全文 = (仓库 / '.github/workflows' / 哪份).read_text(encoding='utf-8')
             for 一件活 in re.split(r'\n(?=  \w+:\n)', 全文):
                 if 'shotsKey.sh' in 一件活:
