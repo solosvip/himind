@@ -62,7 +62,7 @@ exits_at_once() {
 # 后台的 Telegram 机器人一直连本机的假 Telegram（第 26 张工单），绝不连真的；备份到服务器时不开 ssh，用系统自带的 sftp-server 当服务器（第 28 张）
 # 卡住.sh 用的：让资料库卡住的接口；采「各条线停在哪」最多等 60 秒（平时 10 秒，虚拟机里几路一起跑时偶发采不完，待定 130）
 stall_flags=(--stall-switch --sample-limit 180)
-# 没开起来、日志又是空的时候，说它停在哪；硬盘还有多少没写完，后台开资料库也要写盘（Linux 上多说几样，Linux上.sh）
+# 没开起来、日志又是空的时候，说它停在哪；硬盘还有多少没写完，读程序也要等它（Linux 上多说几样，Linux上.sh）
 agent_stuck() { ps -o stat=,command= -p $agent_pid || print -r -- "进程已经没了"; }
 disk_backlog() { :; }
 start_agent() {

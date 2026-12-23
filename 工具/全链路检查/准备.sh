@@ -13,6 +13,10 @@ from=$EPOCHREALTIME
 cp -R $here/图 $out/图
 if [[ $OSTYPE != darwin* ]]; then
   # Linux 上没有 himind 的窗口：照应用里的摆法放好后台、restic、网页，外框那个位置放桥（桥.mjs），别的脚本照旧叫它们
+  # 后台和它要用的系统库先整个读进内存。刚开机的机器上这些都没读过，后台头一回起来时从硬盘一小块一小块地读，要等 1～4 秒，
+  # 慢的机器 5 秒都起不来（2026-12-23 一台机器上三串一起停在这里）。先等硬盘写完（sync）不管用：等了 5 秒，起来还要 2 秒
+  ldd $HIMIND_SWIFT_BIN/Agent | awk '$3 ~ /^\// { print $3 }' | xargs cat $HIMIND_SWIFT_BIN/Agent >/dev/null &
+  warmed=$!
   app="$out/himind 检查版.app/Contents"
   mkdir -p $app/MacOS $app/Resources
   cp $HIMIND_SWIFT_BIN/Agent $(zsh $root/工具/取外部程序.sh) $app/MacOS/
@@ -20,6 +24,7 @@ if [[ $OSTYPE != darwin* ]]; then
     || { print -r -- "✗ 网页没打包成："; tail -30 $out/打包.log; exit 1; }
   print -rl -- '#!/bin/sh' "exec node ${(qq)here}/桥.mjs --web \"\${0%/MacOS/*}/Resources/web\" --copied \"\$HIMIND_BRIDGE_COPIED\" \"\$@\"" >$app/MacOS/Shell
   chmod +x $app/MacOS/Shell
+  wait $warmed || { print -r -- "✗ 后台要用的系统库没读成"; exit 1; }
   printf '⏱ 准备（打包网页、放好后台）用了 %.0f 秒\n' $(( EPOCHREALTIME - from ))
   exit 0
 fi
