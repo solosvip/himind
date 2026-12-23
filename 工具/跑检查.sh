@@ -167,12 +167,19 @@ typeset -A command=(
   原型   "zsh 原型/检查/跑检查.sh"
   安装签名 "zsh 工具/安装签名检查.sh"
 )
+remember=()
 if [[ ${1-} == 按改动 ]]; then
   base=${2:-origin/main}
   picked=("${(@f)$(python3 工具/按改动挑检查.py $base)}")
   parts=(${=picked[1]})
   (( $#parts )) || { print -r -- "按改动挑没挑出东西：${(j:；:)picked}"; exit 2; }
   print -r -- "━━ 按改动挑（和 $base 比）：跑 ${(j:、:)parts}（${(j:；:)picked[2,-1]}）"
+  # 几件接成一串、最后那条已经整个查过的：内容一个字不差就只跑规则（工具/一起查.py）。只在 CI 里认；全过了在最后记下这一版
+  if [[ -n ${GITHUB_ACTIONS-} ]]; then
+    remember=($parts)
+    together=$(python3 工具/一起查.py 查过 $parts) && { parts=(规则); remember=(); }
+    [[ -z $together ]] || print -r -- "━━ $together"
+  fi
 else
   parts=("$@")
   (( $#parts )) || parts=(规则 插件 网页 应用 后台规模 插件连真后台 全链路)
@@ -371,4 +378,5 @@ if (( $#failed )); then
   print -r -- "━━ 没通过：${(j:、:)failed}"
   exit 1
 fi
+(( ${#remember} )) && python3 工具/一起查.py 记下 $remember
 print -r -- "━━ 全部通过：${(j:、:)parts}（共 $SECONDS 秒${flaky:+，其中 $#flaky 处偶发，见上面的 ⚠}）"
