@@ -28,8 +28,8 @@ pasteboard() {
   if [[ $1 == *clearContents* ]]; then : >$HIMIND_BRIDGE_COPIED; else cat $HIMIND_BRIDGE_COPIED; fi
 }
 
-# 截窗口留给人看的那几张不拍：先问窗口编号（窗口编号.swift），问不到就跳过
-swift() { return 1; }
+# 没有真窗口，留给人看的照片不拍
+keep_photo() { :; }
 
 # 窗口开好了没有：桥塞进网页的那一段在，就是接上了
 window_opened="window.__himindBridge === true"

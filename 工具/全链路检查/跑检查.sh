@@ -21,12 +21,12 @@ keys_service=$bundle_id.ai-model-keys
 tg_service=$bundle_id.telegram-bot
 tg_token=123456789:AAEe2ee2ee2ee2ee2ee2ee2ee2ee2ee2ee2
 
-# 苹果机器上：在 himind 真的窗口里走
+# 苹果机器上：在 himind 真的窗口里走。只放非真窗口不可的段：苹果的网页内核画的、外框自己干的、系统的剪贴板和钥匙串。
+# 别的段（废纸篓、多选、小红书、收件箱、备份……）只在下面 Linux 那张表里：查的是网页和后台对不对得上，那边两样都是真的，不用再走一遍
 typeset -A window_chains=(
-  窗口      "不该开的 后台关了再开 卡住 详情 废纸篓 多选 复制路径 看大图 导出 不开语义搜索"
-  各来源    "公众号 公众号正文 小红书 抖音 网页 会动的网页 外观快捷键 不开语义搜索"
-  AI和手机  "AI模型 翻译 转文字 手机收件箱 Telegram机器人 不开语义搜索"
-  备份      "备份 备份管理 详情恢复 公众号恢复 网页能力 备份到服务器 不下载 不开语义搜索 还原 本机文件"
+  窗口      "不该开的 后台关了再开 卡住 详情 复制路径 看大图 导出 不开语义搜索"
+  原版      "公众号 网页 会动的网页 外观快捷键 不开语义搜索"
+  收藏      "AI模型 翻译 转文字 备份准备 公众号恢复 不下载 不开语义搜索 本机文件"
 )
 # Linux 机器上：网页、后台都是真的，外框由 桥.mjs 替（Linux上.sh）。非得真窗口才查得出的几段不放这里
 typeset -A linux_chains=(
@@ -35,16 +35,17 @@ typeset -A linux_chains=(
   备份恢复  "备份 备份管理 详情恢复 不下载 不开语义搜索 还原"
   备份网页  "备份 网页能力"
   备份到服务器 "备份 备份到服务器"
+  备份文件  "备份准备 本机文件恢复 公众号恢复"
 )
 typeset -A chains
 if [[ $OSTYPE == darwin* ]]; then
-  chains=("${(@kv)window_chains}") chain_order=(窗口 各来源 AI和手机 备份)
+  chains=("${(@kv)window_chains}") chain_order=(窗口 原版 收藏)
 else
-  chains=("${(@kv)linux_chains}") chain_order=(资料 AI和手机 备份恢复 备份网页 备份到服务器)
+  chains=("${(@kv)linux_chains}") chain_order=(资料 AI和手机 备份恢复 备份网页 备份到服务器 备份文件)
 fi
-# 存钥匙的：密钥、口令、备份密码进钥匙串的两串。检查版只有一个应用编号、一个默认钥匙串，这两串不能同时在一台机器上跑；
-# 「窗口」和「各来源」都用检查版那块剪贴板，也不能同时在一台上跑（Linux 上各用各的文件，没有这两条）
-keyed=(AI和手机 备份)
+# 苹果机器上存钥匙的那一串：密钥、备份密码进真的钥匙串。检查版只有一个应用编号、一个默认钥匙串、一块剪贴板：
+# 要存钥匙的段都放进这一串，要用剪贴板的段都放进「窗口」那一串，几串才能同时在一台上跑（Linux 上各用各的文件，没有这两条）
+keyed=(收藏)
 
 # 这个文件夹里的每一段都得在上面哪一串里：新加的忘了写进去，就一直不跑、也没人发现
 e2e_listed=(跑检查 同时跑 准备 开场 小工具 停在哪 等备份 CI钥匙串 Linux上 ${=${(v)window_chains}} ${=${(v)linux_chains}})
@@ -90,6 +91,7 @@ ai_pid=""
 tg_pid=""
 s3_pid=""
 hang_pid=""
+alone_pid=""
 stop() {
   local pid=$1 from=$EPOCHREALTIME what
   [[ -n $pid ]] || return 0
@@ -128,6 +130,7 @@ cleanup() {
   stop "$tg_pid"; tg_pid=""
   stop "$s3_pid"; s3_pid=""
   stop "$hang_pid"; hang_pid=""
+  stop "$alone_pid"; alone_pid=""
   # 存钥匙的那两串：检查版存进钥匙串的都删掉（只删检查版自己那几组，用户 himind 的服务名不一样、碰不到），再收起 CI 另建的钥匙串
   if (( ${keyed[(Ie)$e2e_chain]} )); then
     # 检查版存进钥匙串的模型密钥（第 22 张工单）：只删检查版自己那一组，用户 himind 的那一组服务名不一样、碰不到

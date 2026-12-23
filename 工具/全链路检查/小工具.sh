@@ -32,6 +32,20 @@ expect() {
 # 窗口开好了没有：网页是从应用里带的那份打开的，接的是真外框（Linux 上换一种问法，Linux上.sh）
 window_opened="location.href.startsWith('himind://app/') && !!window.webkit?.messageHandlers?.himind && !window.__fakeShell"
 window_photo() { :; }  # 没过时拍网页一张：只有 Linux 上拍（Linux上.sh）
+# 给真窗口拍一张照留给人看（看起来怎样自动测不了），检查过了也不删。GitHub 的机器上没人看，不拍；
+# 这台机器不让截窗口（没给录屏权限）就说一声跳过，不算没过
+keep_photo() {
+  [[ ${GITHUB_ACTIONS-} != true ]] || return 0
+  local id
+  mkdir -p $shots
+  id=$(swift $here/窗口编号.swift $shell_pid 2>/dev/null || true)
+  sleep 0.6  # 等出场动画走完
+  if [[ -n $id ]] && screencapture -x -o -l $id $shots/$1.png 2>/dev/null && [[ -s $shots/$1.png ]]; then
+    print -r -- "· 拍照：$shots/$1.png"
+  else
+    print -r -- "· $1 没拍成照，跳过"
+  fi
+}
 # 窗口里看得见的、高按比例定的块，高都对得上比例（式子和为什么见 比例.js）
 ratios_ok=$(<$here/比例.js)
 
