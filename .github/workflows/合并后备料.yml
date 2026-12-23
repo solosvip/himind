@@ -35,18 +35,33 @@ jobs:
       - run: bash 工具/CI/装zsh.sh
 
   backend:
-    name: 编好的后台
+    name: 编好的${{ matrix.part }}
+    # 哪台用 ARM，和 检查-后台规模.yml 里一样
+    runs-on: ${{ startsWith(matrix.part, '后台规模') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 检查-后台.yml、检查-后台规模.yml 里每台各编各的，这里也一台存一份；和那边对不上，工具/跑Swift测试的测试.py 会报
+        part: [后台 1/7, 后台 2/7, 后台 3/7, 后台 4/7, 后台 5/7, 后台 6/7, 后台 7/7, 后台规模 1/3, 后台规模 2/3, 后台规模 3/3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/备后台机器
+        with: { share: "${{ matrix.part }}", save: 'yes' }
+
+  programs:
+    name: 编好的后台程序
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/备后台机器
-        with: { save: 'yes' }
+        with: { what: 程序, save: 'yes' }
 
-  # 量搜索快慢要五十万条，造一遍要一两分钟：造法没改就一直用这一份，只有造法改了才重造（量它的那几台见 检查.yml 的「后台规模」）
+  # 量搜索快慢要五十万条，造一遍要一两分钟：造法没改就一直用这一份，只有造法改了才重造（量它的那几台见 检查-后台规模.yml）
   scale:
     name: 造好的五十万条
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     env:
       HIMIND_SCALE_KEEP: ${{ github.workspace }}/规模
@@ -60,6 +75,7 @@ jobs:
           lookup-only: true
       - if: steps.kept.outputs.cache-hit != 'true'
         uses: ./.github/actions/备后台机器
+        with: { share: 后台规模 2/3 }
       # 造好的由第 2 台留下，见 工具/跑Swift规模.py
       - if: steps.kept.outputs.cache-hit != 'true'
         run: python3 工具/跑检查.py 后台规模 2/3
@@ -76,19 +92,19 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      # 名字里带着浏览器版本：先备好机器再算，和 PR 那边算的才一样
+      - uses: ./.github/actions/备网页机器
+        with: { kind: 网页 }
       - id: main
         run: |
-          bash 工具/CI/装zsh.sh
-          echo "key=shots-$(zsh web/checks/shotsKey.sh HEAD)-all" >>"$GITHUB_OUTPUT"
+          key=$(zsh web/checks/shotsKey.sh HEAD)
+          echo "key=shots-$key-all" >>"$GITHUB_OUTPUT"
       - id: kept
         uses: actions/cache/restore@v6
         with:
           path: ~/himind-shots
           key: ${{ steps.main.outputs.key }}
           lookup-only: true
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: ./.github/actions/备网页机器
-        with: { kind: 网页 }
       - if: steps.kept.outputs.cache-hit != 'true'
         run: python3 工具/跑检查.py 主线截图
       - if: steps.kept.outputs.cache-hit != 'true'

@@ -35,17 +35,26 @@ PY
 }
 
 # —— 后台自己盯着自己（待定 33）：资料库 3 秒没回话（平时 60 秒，检查调短），后台自己记下、退出，等系统再开
-self_port=$(free_port)
-"$app/Contents/MacOS/Agent" --library $work/卡住的资料库 --port $self_port --offline $stall_flags --stall-limit 3 >$work/卡住的后台.log 2>&1 &
-self_pid=$!
-for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$self_port/" && break; sleep 0.1; done
-# 这个后台不归跑检查.sh 的收尾管：没过时自己关掉它再退出
-{ stall $self_port 60 && exits_stalled $self_pid "资料库卡住的后台"; } || { stop $self_pid; cat $work/卡住的后台.log; exit 1; }
-restart_logged $work/卡住的资料库 资料库 || { print -r -- "那个后台的日志："; tail -5 $work/卡住的后台.log; exit 1; }
-print -r -- "✓ 后台的资料库卡住不回话：后台自己发现，记下卡在资料库、各条线停在哪，退出等系统再开（防：卡住了进程还在，系统不管，窗口一直空白）"
+# 它和下面窗口盯着的那一个不相干（各自的资料库、端口），放到后面自己走，两个一起等：最后再看它过没过
+stalls_alone() {
+  local port=$(free_port) pid
+  "$app/Contents/MacOS/Agent" --library $work/卡住的资料库 --port $port --offline $stall_flags --stall-limit 3 >$work/卡住的后台.log 2>&1 &
+  pid=$!
+  trap "kill $pid 2>/dev/null; exit 143" TERM  # 别的段没过、收尾关它时，把这个后台一起带走
+  for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.1; done
+  { stall $port 60 && exits_stalled $pid "资料库卡住的后台" && restart_logged $work/卡住的资料库 资料库; } && return
+  kill $pid 2>/dev/null
+  print -r -- "那个后台的日志："; tail -5 $work/卡住的后台.log
+  return 1
+}
+stalls_alone >$work/自己发现卡住.txt 2>&1 &
+alone_pid=$!
 
 # —— 后台卡住（待定 33）：进程还在、资料库占着不回话，推送那条连接照样挂着。窗口隔 5 秒问一回（--pulse 5），5 秒没回音就说正在重新启动、
 # 给后台发信号；后台记下卡在哪再退出。系统照 KeepAlive 再开（检查版没登记自启，这里自己再开），窗口自己接上
+# 先关了再开，开好马上叫它卡住：窗口多半还没轮到问它，手里是旧的进程号，防信号发给旧的那个、谁也收不到（待定 222）
+stop "$agent_pid"; agent_pid=""
+start_agent
 stall $agent_port 120
 expect "后台卡住不回话：窗口说正在重新启动，列表留着（防：2026-11-27 后台卡住时窗口一片空白、什么都不说）" "document.querySelector('.app-offline[data-restarting]')?.textContent.trim() === '后台没有响应，正在重新启动' && $rows.length === 4"
 exits_stalled $agent_pid "窗口发了信号的后台" || { tail -5 $work/后台.log; exit 1; }
@@ -55,3 +64,8 @@ print -r -- "✓ 窗口给卡住的后台发了信号：后台记下是窗口发
 expect "后台退出到再开起来那几秒：还说正在重新启动，不跳成「后台没开」" "!!document.querySelector('.app-offline[data-restarting]')"
 start_agent
 expect "后台再开起来：那一行自己消失，列表还是 4 条（防：后台重开了窗口还挂着提示、不再接上）" "!document.querySelector('[role=status]') && $rows.length === 4 && ($author)(${rows}[0]) === '@e2e_fourth'"
+
+wait $alone_pid && code=0 || code=$?
+alone_pid=""
+(( code == 0 )) || { cat $work/自己发现卡住.txt; exit 1; }
+print -r -- "✓ 后台的资料库卡住不回话：后台自己发现，记下卡在资料库、各条线停在哪，退出等系统再开（防：卡住了进程还在，系统不管，窗口一直空白）"

@@ -29,6 +29,11 @@ class 照真清单挑(unittest.TestCase):
     def test_只改网页_跑网页和全链路(self):
         self.assertEqual(挑('web/src/parts/lib/navRow.css', '版本管理.md'), ['规则', '网页', '全链路', '真窗口'])
 
+    def test_真窗口从不打开的几块网页_不占苹果机器(self):
+        self.assertEqual(挑('web/src/kb/lib/List.tsx', 'web/src/tidy/index.ts'), ['规则', '网页', '全链路'])
+        # 防：和要真窗口看的一起改了，真窗口那一份被漏掉
+        self.assertEqual(挑('web/src/kb/lib/List.tsx', 'web/src/player/index.ts'), ['规则', '网页', '全链路', '真窗口'])
+
     def test_新原型的编造数据_跑网页(self):
         self.assertEqual(挑('新原型/数据.js'), ['规则', '网页'])
 
@@ -122,7 +127,7 @@ class 只跑规则的工具没被别的检查用上(unittest.TestCase):
         for 检查 in 检查们:
             for 行 in 检查.read_text(encoding='utf-8', errors='replace').splitlines():
                 正文 = 行.strip()
-                if 正文.startswith(('#', '//')):
+                if 正文.startswith(('#', '//', "- '")):   # 「- '…'」是工作流开头照这份清单生成的 paths，不是真的用到
                     continue
                 用到 += ['%s 用到 %s' % (检查.relative_to(根), 位置) for 位置 in 只规则 if Path(位置).name in 正文]
         self.assertEqual(用到, [])

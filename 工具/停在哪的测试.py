@@ -11,7 +11,7 @@ from pathlib import Path
 小工具脚本 = 这里 / '全链路检查' / '小工具.sh'
 停在哪脚本 = 这里 / '全链路检查' / '停在哪.sh'
 
-# 收场要用的变量照全链路检查的样子先设空，跑的是存钥匙的那一串；钥匙串、设置那几条命令换成假的；
+# 收场要用的变量照全链路检查的样子先设空（台子() 从真脚本里取那几行，这里不另抄一份），跑的是存钥匙的那一串；钥匙串、设置那几条命令换成假的；
 # 假 curl：照 fake_code、fake_body 回（默认网页算出错）；000 是没连上，不写结果文件
 开头 = r'''
 set -euo pipefail
@@ -21,7 +21,6 @@ work=$here
 bundle_id=probe keys_service=probe tg_service=probe control_port=1
 keyed=(备份) e2e_chain=备份
 toasts_stay="window.__toastsStay ??= true;"
-agent_pid="" shell_pid="" control_pid="" media_pid="" ai_pid="" tg_pid="" s3_pid="" hang_pid="" cleaned=""
 security() { return 1; }
 defaults() { return 1; }
 ci_keychain_close() { print -r -- "（收场）"; }
@@ -40,7 +39,8 @@ def 台子():
         return re.search(rf'^{名字}\(\) \{{\n.*?^\}}', 文本, re.M | re.S).group(0)
 
     钩子 = [行 for 行 in 文本.splitlines() if 行.startswith(('exec {scene_out}', "trap 'cleanup"))]
-    return '\n'.join([开头, f'source {停在哪脚本}', 函数('stop'), 函数('cleanup'), *钩子, 函数('ev'), 'source $here/片段.sh', ''])
+    先设空的 = re.findall(r'^\w+=""$', 全链路脚本.read_text(), re.M)
+    return '\n'.join([开头, *先设空的, f'source {停在哪脚本}', 函数('stop'), 函数('cleanup'), *钩子, 函数('ev'), 'source $here/片段.sh', ''])
 
 
 class 停下时印什么测试(unittest.TestCase):

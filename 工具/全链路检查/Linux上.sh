@@ -28,11 +28,22 @@ pasteboard() {
   if [[ $1 == *clearContents* ]]; then : >$HIMIND_BRIDGE_COPIED; else cat $HIMIND_BRIDGE_COPIED; fi
 }
 
-# 截窗口留给人看的那几张不拍：先问窗口编号（窗口编号.swift），问不到就跳过
-swift() { return 1; }
+# 没有真窗口，留给人看的照片不拍
+keep_photo() { :; }
+
+# himind 的窗口里网页自己放视频放得出声，浏览器也让。写在这里不写在桥里：下面拍照也要带同样的参数，不一样的话它另开一个空的浏览器去拍
+export AGENT_BROWSER_ARGS=${AGENT_BROWSER_ARGS:+$AGENT_BROWSER_ARGS,}--autoplay-policy=no-user-gesture-required
 
 # 窗口开好了没有：桥塞进网页的那一段在，就是接上了
 window_opened="window.__himindBridge === true"
+
+# 硬盘还有多少没写完：刚解开一大包存好的东西就开跑时会有
+disk_backlog() { awk '/^(Dirty|Writeback):/ { kb += $2 } END { printf "，硬盘还有 %d MB 没写完", kb / 1024 }' /proc/meminfo; }
+# 后台每条线在等什么（D 是在等硬盘）
+agent_stuck() {
+  ps -L -o stat=,wchan:28= -p $agent_pid | sort | uniq -c | tr -s ' \n' ' ' || print -rn -- "进程已经没了"
+  disk_backlog
+}
 
 # 没过时把网页那会儿的样子拍下来，跟现场一起留着
 window_photo() { AGENT_BROWSER_SESSION=himind-e2e-$shell_pid agent-browser screenshot $work/没通过时.png >/dev/null 2>&1 || true; }

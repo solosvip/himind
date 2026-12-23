@@ -53,6 +53,11 @@ let standIns: [Target] = shells + [
     standIn("ServiceManagement"), standIn("SystemConfiguration"),
 ]
 package.targets.removeAll { ["Shell", "ShellTests"].contains($0.name) }
+// 只跑测试的机器：后台当普通模块编一遍就够。照程序编的话，SwiftPM 会编两遍（一遍做程序、一遍给测试引用），改一处多等 4 秒
+if Context.environment["HIMIND_TESTS_ONLY"] != nil, let at = package.targets.firstIndex(where: { $0.name == "Agent" }) {
+    let agent = package.targets[at]
+    package.targets[at] = .target(name: "Agent", dependencies: agent.dependencies, exclude: agent.exclude + ["main.swift"])
+}
 for target in package.targets { target.dependencies += standIns.filter { $0.name != "CLinux" }.map { .target(name: $0.name) } }
 // 测试框架看见 CoreGraphics 会自动去找一个只有 Mac 才装的配套模块，关掉
 package.targets.first { $0.name == "AgentTests" }?.swiftSettings = [.unsafeFlags(["-Xfrontend", "-disable-cross-import-overlays"])]

@@ -1,5 +1,5 @@
 # 在苹果机器上连测试一起编好外框、后台：给「只在Mac」那一台用。上回编好的取回来，只编这次改了的；app/ 一个字没改就不编。
-# 检查.yml 和 合并后备料.yml 用的都是这一段，存和取的名字才对得上。只要两个程序、不跑 Swift 测试的用 备苹果机器。
+# 检查-只在Mac.yml 和 合并后备料.yml 用的都是这一段，存和取的名字才对得上。只要两个程序、不跑 Swift 测试的用 备苹果机器。
 name: 备苹果测试机
 description: 在苹果机器上连测试一起编好外框、后台
 inputs:
@@ -15,7 +15,7 @@ runs:
         path: |
           app/.build
           ~/Library/Caches/himind构建
-        key: mac-tests-${{ hashFiles('app/**', '工具/跑Swift测试.py') }}
+        key: mac-tests-${{ hashFiles('app/**', '工具/*Swift*') }}
         restore-keys: mac-tests-
     - shell: bash
       env:
@@ -28,6 +28,7 @@ runs:
         for one in LANG HIMIND_SWIFT_BUILD_SYSTEM DEVELOPER_DIR; do echo "$one=${!one}" >>"$GITHUB_ENV"; done
         zsh 工具/取外部程序.sh
         [[ $SAME != true ]] || exit 0
+        python3 工具/跑Swift测试.py 只留 只在Mac
         python3 工具/跑Swift测试.py 还原时间
         if ! python3 工具/跑Swift测试.py 编 >"$RUNNER_TEMP/编.log" 2>&1; then
           grep -E 'error:' "$RUNNER_TEMP/编.log" | sort -u | head -40

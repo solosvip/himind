@@ -47,14 +47,6 @@ cap_pictures=( $cap_folder/原版/*.jpg(N) )
 cap_picture=${cap_pictures[1]}
 cp $cap_picture $work/网页找回前
 
-# 拍一张真窗口的照（这台机器不让截窗口就跳过，不算没过）
-cap_shot() {
-  local id
-  id=$(swift $here/窗口编号.swift $shell_pid 2>/dev/null || true)
-  sleep 0.6  # 等出场动画走完
-  [[ -n $id ]] && screencapture -x -o -l $id $shots/网页-$1.png 2>/dev/null && print -r -- "· 拍照：$shots/网页-$1.png" || print -r -- "· 网页-$1 没拍成照，跳过"
-}
-
 backup_now "存了带原版的网页再备份一回"
 rm $cap_picture
 backup_now "原版里那张没了再备份一回"
@@ -75,13 +67,13 @@ cap_tile="$cap_body?.querySelector('.original-lost-image')"
 expect "打开它：原版里那张打不开的地方盖上「本机文件已丢失」和「从备份恢复」（防：真窗口里框说的位置收不到，原版里空一块什么都没有）" \
   "$cap_tile?.querySelector('.picture-lost [role=img]')?.textContent === '本机文件已丢失'
     && $cap_tile?.querySelector('.picture-lost button')?.textContent.trim() === '从备份恢复'"
-cap_shot 原版丢图
+keep_photo 网页-原版丢图
 ev "$cap_tile.querySelector('.picture-lost button').click(); true" >/dev/null
 for _ in {1..300}; do [[ -e $cap_picture ]] && break; sleep 0.1; done
 cmp -s $cap_picture $work/网页找回前 || { print -r -- "✗ 点了「从备份恢复」，原版里那张没回来，或者和丢之前的不一样：$(ls -l $cap_picture 2>&1)"; exit 1; }
 print -r -- "✓ 点了「从备份恢复」：后台从备份盘取回原版里这张，和丢之前一个字节不差（防：只改了界面、后台没去取）"
 expect "框里那张重新载入了，替换图撤掉" "!$cap_tile"
-cap_shot 原版恢复后
+keep_photo 网页-原版恢复后
 
 # —— 翻译：设置里那一套前面查过了，这里经本地接口分一个本机的假模型给外文翻译
 cap_model=$(curl -s -X POST -H 'Content-Type: application/json' \
@@ -94,7 +86,7 @@ cap_pick="(name) => [...document.querySelectorAll('.detail-pane .tb .segmented [
 ev "($cap_pick)('正文').click(); true" >/dev/null
 cap_line="$cap_body?.querySelector('.web-detail > .td-translate')"
 expect "切到「正文」：大标题下面一行「翻译」（防：网页没有这一行）" "$cap_line?.querySelector('button')?.textContent === '翻译'"
-cap_shot 翻译前
+keep_photo 网页-翻译前
 ev "$cap_line.querySelector('button').click(); true" >/dev/null
 expect "点「翻译」：标题和正文换成中文、标「译」（防：外框不转、后台说「暂不支持」、长文等不到回话）" \
   "$cap_body?.querySelector('.web-detail h1')?.textContent === '译文：A made-up post about small tools'
@@ -110,7 +102,7 @@ expect "列表那一行换成译文标题" "$cap_row?.querySelector('.item-row-l
 grep -qF '## 译文' $cap_folder/内容.md && grep -qF '译文：Write less, read more.' $cap_folder/内容.md \
   || { print -r -- "✗ 内容.md 里没有译文：$(tail -8 $cap_folder/内容.md)"; exit 1; }
 print -r -- "✓ 内容.md 末尾多了「译文」一节"
-cap_shot 翻译后
+keep_photo 网页-翻译后
 curl -s -o /dev/null -X POST -H 'Content-Type: application/json' --data "{\"id\": \"$cap_model\"}" "http://127.0.0.1:$agent_port/v1/ai/models/delete"
 
 # —— 菜单、⌘K、快捷键
@@ -123,19 +115,19 @@ ev "(() => { const r = $cap_row.getBoundingClientRect(); $cap_row.dispatchEvent(
 expect "列表里右键这一篇：打开原文、标星、放进分类、复制路径给 AI、移到废纸篓都在" \
   "['打开', '标星', '放进分类', '复制路径给 AI', '移到废纸篓'].every((word) => $cap_items.includes(word))"
 print -r -- "· 列表右键菜单：$(ev "$cap_items")"
-cap_shot 右键菜单
+keep_photo 网页-右键菜单
 ev "$cap_escape" >/dev/null
 expect "Esc 收起菜单" "$cap_items === ''"
 cap_more="[...document.querySelectorAll('.detail-pane .tb-right .cap-button')].find((one) => one.getAttribute('aria-label') === '更多')"
 ev "$cap_more.click(); true" >/dev/null
 expect "详情工具栏的「更多」：有「导出」" "$cap_items.includes('导出')"
 print -r -- "· 详情「更多」菜单：$(ev "$cap_items")"
-cap_shot 更多菜单
+keep_photo 网页-更多菜单
 ev "$cap_escape" >/dev/null
 expect "Esc 收起菜单" "$cap_items === ''"
 ev "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', metaKey: true, bubbles: true, cancelable: true })); true" >/dev/null
 expect "⌘K 对开着的这篇网页能做事：有标星" "document.querySelector('.command-palette')?.textContent.includes('标星') === true"
-cap_shot 命令面板
+keep_photo 网页-命令面板
 ev "$cap_escape" >/dev/null
 expect "Esc 收起 ⌘K" "!document.querySelector('.command-palette .command-input')"
 ev "window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', bubbles: true, cancelable: true })); true" >/dev/null
@@ -154,7 +146,7 @@ expect "打开设置" "!!document.querySelector('.sb [data-tab=收集]')"
 ev "document.querySelector('.sb [data-tab=收集]').click(); true" >/dev/null
 expect "设置「收集」的来源总表里有「网页」一行" "document.querySelector('.settings [data-source=web] .set-label')?.textContent === '网页'"
 ev "document.querySelector('.settings [data-source=web]').scrollIntoView({ block: 'center' }); true" >/dev/null
-cap_shot 下载媒体一行
+keep_photo 网页-下载媒体一行
 
 # 回到后面几段开头要的样子：列表回到 X，设置开在「备份」
 ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null

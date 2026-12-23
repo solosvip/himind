@@ -153,7 +153,8 @@ ab() {
 # 管排队的自己不开浏览器；分给几台机器跑时（GitHub 上）机器是新的，没有上回留下的，也不比截图（compareMain）：用不着关的不去关，每关一回要零点几秒
 drives=""
 [[ -z ${HIMIND_SCALE-}${HIMIND_WEB_QUEUE-} ]] || drives=1
-[[ -z $drives || -n ${HIMIND_WEB_SHARE-} ]] || AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
+fresh=${HIMIND_WEB_SHARE-}${HIMIND_SHOTS_PART-}
+[[ -z $drives || -n $fresh ]] || AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
 cleaned=""
 cleanup() {
   local result=$?
@@ -185,9 +186,9 @@ cleanup() {
     failure_scene "$work/没通过时.png"
   fi
   [[ -n $server_pid ]] && { kill $server_pid 2>/dev/null || true; wait $server_pid 2>/dev/null || true; }
-  [[ -z $drives ]] || AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
+  [[ -z $drives || -n ${HIMIND_SHOTS_PART-} ]] || AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
   # compareMain.sh 截图单开的那个
-  [[ -z $drives || -n ${HIMIND_WEB_SHARE-} ]] || AGENT_BROWSER_SESSION="$session-shots" agent-browser close >/dev/null 2>&1 || true
+  [[ -z $drives || -n $fresh ]] || AGENT_BROWSER_SESSION="$session-shots" agent-browser close >/dev/null 2>&1 || true
   # 通过了就不留临时文件（里面只有指向 dist、新原型的链接和服务器日志）；没通过的、有串第一回没过的（偶发）留着看截图和记录
   (( result )) || [[ -e $work/有没过的 ]] || [[ $work != /tmp/himind-web-check.* ]] || rm -rf -- $work
 }
@@ -305,7 +306,7 @@ enter_entrance() {
 
 # —— 分串、几个浏览器同时跑（2026-12-01 起分三路；2026-12-02 用户要求极致优化 CI，从写死的三路改成分串排队；2026-12-23 起还能分给几台机器）。
 # 一串是必须连着跑的几个脚本：后面的用前面留下的页面、小工具、变量（不自己开页的、文件头写「接着」的）；串和串互不相干，各自从开页起。
-# 几个浏览器（默认 3 个，HIMIND_WEB_LANES 改：工具/跑检查.py 不跑 Swift 那几部分时给 6；本机想看得清楚些写 1）同时跑，谁跑完一串谁领下一串：先发长的、短的最后填空。
+# 几个浏览器（默认 3 个，HIMIND_WEB_LANES 改：GitHub 上由 工具/跑检查.py 给；想看得清楚些写 1）同时跑，谁跑完一串谁领下一串：先发长的、短的最后填空。
 # 没过的接着跑别的串，全跑完只把没过的那几串再跑一回（原来整路从头重跑，要两到六分钟）。
 # 每串在自己的子进程里跑，变量不串门，哪串偷用了别串的东西当场报出来；开跑前把窗口摆回 1280×800、清掉这个网址存下的
 # （快捷键、纸、整页重开落回哪页），不靠前一串留下什么。
@@ -344,7 +345,7 @@ if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
   if [[ -n ${HIMIND_WEB_PLAN-} ]]; then print_shares $HIMIND_WEB_PLAN $here/seconds.txt "${(@)chains:#compareMain}"; rm -rf -- $work; exit 0; fi
   # 后台浏览器是什么样子：屏幕倍数、语言、一秒画几帧、画图用显卡还是软画（browserLook.js；云端检查第 02 张）
   # 分给几台机器时只在第一份里看：机器都一样，别的省下开这一回的两秒
-  if [[ ${HIMIND_WEB_SHARE:-1/1} == 1/* ]]; then
+  if [[ ${HIMIND_WEB_SHARE:-1/1} == 1/* && -z ${HIMIND_SHOTS_PART-} ]]; then
     look=$(AGENT_BROWSER_SESSION=$session-look agent-browser open about:blank >/dev/null 2>&1 \
       && AGENT_BROWSER_SESSION=$session-look agent-browser eval "$(cat $here/browserLook.js)" 2>/dev/null | tail -1)
     AGENT_BROWSER_SESSION=$session-look agent-browser close >/dev/null 2>&1 || true
@@ -467,8 +468,11 @@ while :; do
   web_chain_id=
   for f in $queue/排队/*(N); do mv $f $queue/领走/ 2>/dev/null && { web_chain_id=${f:t}; break; }; done
   [[ -n $web_chain_id ]] || break
-  ab set viewport 1280 800 >/dev/null 2>&1 || true
-  ab eval "try { localStorage.clear(); sessionStorage.clear(); } catch {} true" >/dev/null 2>&1 || true
+  # 截图对比自己另开浏览器，这一个用不着
+  if [[ $(<$queue/领走/$web_chain_id) != compareMain ]]; then
+    ab set viewport 1280 800 >/dev/null 2>&1 || true
+    ab eval "try { localStorage.clear(); sessionStorage.clear(); } catch {} true" >/dev/null 2>&1 || true
+  fi
   web_chain_from=$EPOCHREALTIME
   # 脚本是 source 进来的，循环用的名字起得生僻，免得和脚本里的撞上
   (

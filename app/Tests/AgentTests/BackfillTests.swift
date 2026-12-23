@@ -169,6 +169,7 @@ import Testing
         let again = try await TestAgent.start(library: agent.library)
         defer { again.stop() }
         try await until { try again.rows("SELECT DISTINCT state FROM files") == [[.text("done")]] }
+        await again.backfilled()  // 先记下好了、再改 内容.md：等它停下来才读，忙的机器上差这一步就读到没改的
         #expect(paths.map { images.requests($0) } == [1, 1], "下好的不重下")
         let text = try again.contents(try #require(try again.items().first?["folder"]?.text))
         #expect(text.contains("](图片/1.webp)") && text.contains("](图片/2.webp)"))

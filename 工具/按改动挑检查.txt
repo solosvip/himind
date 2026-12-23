@@ -1,4 +1,5 @@
 # PR 的 CI 按这份挑要跑哪几部分检查：看这个 PR 改了哪些文件，每个文件从上往下找第一行对得上的，把挑出来的部分合在一起跑（读法见 工具/按改动挑检查.py）。
+# 改完跑一遍 python3 工具/CI/写触发条件.py：GitHub 照每份工作流开头的 paths 决定开不开机器，那几段是照这份生成的。
 # 一个文件哪一行都对不上，就全跑；PR 描述里单独写一行「全跑」，也全跑。「规则」只要改了东西就跑（不到 10 秒）。
 # 每行：位置，空几格，要跑的部分（空格分开，哪几组机器跑它见 工具/CI/要不要跑.py 的「组」；写「全跑」就是全部）。
 # 位置以 / 结尾的是这个文件夹里（含子文件夹）；写成 *.md 的是任何地方的 .md 文件；
@@ -74,6 +75,16 @@ web/src/styles/tokens.css 网页 全链路 真窗口 应用
 web/checks/        网页
 web/tools/         网页
 web/src/*.test.ts  网页
+# 这几块真窗口那几串一次都不打开（工具/全链路检查/跑检查.sh 的 window_chains），占一台苹果机器什么也查不到；Linux 上的全链路照走
+web/src/kb/        网页 全链路
+web/src/intake/    网页 全链路
+web/src/inbox/     网页 全链路
+web/src/reasons/   网页 全链路
+web/src/search/    网页 全链路
+web/src/command-palette/ 网页 全链路
+web/src/tidy/      网页 全链路
+web/src/reddit-detail/ 网页 全链路
+web/src/design-spec/ 网页 全链路
 web/               网页 全链路 真窗口
 # 新原型里编的数据，网页检查接的假外框从这里读
 新原型/             网页

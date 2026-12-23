@@ -137,6 +137,20 @@ class 测试里读地址(unittest.TestCase):
                                                                        "TestHTTP.session.data(from: u)\n"), [])
 
 
+class 作废网络会话(unittest.TestCase):
+    def test_用了的拦住并说出哪行(self):
+        # 防：Linux 上收尾时去数没做完的任务，和正在划掉的撞上，检查程序整个崩掉（待定第 226 张）。撞上全看运气，跑测试撞不出来，只能拦写法
+        问题 = 提交前检查.核对作废会话('app/Sources/Agent/a.swift', 'ok\n        defer { session.invalidateAndCancel() }\n')
+        self.assertEqual(len(问题), 1)
+        self.assertIn('第 2 行', 问题[0])
+        self.assertIn('finishTasksAndInvalidate', 问题[0])
+
+    def test_注释和写了例外的不查(self):
+        self.assertEqual(提交前检查.核对作废会话('app/Sources/Agent/a.swift', '    // 不用 invalidateAndCancel：会崩\n'
+                                                                      'defer { s.invalidateAndCancel() }  // 作废例外：要掐断没读完的\n'
+                                                                      'defer { s.finishTasksAndInvalidate() }\n'), [])
+
+
 class 界面文字不带省略号(unittest.TestCase):
     def test_文字后面带的拦住并说出哪行(self):
         # 防：照苹果的老规矩又给按钮、菜单、状态加上省略号（2026-12-01 用户定一律不带）

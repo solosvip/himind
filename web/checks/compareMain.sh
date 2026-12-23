@@ -10,9 +10,15 @@
 # 主线那一边拍过的可以存着（HIMIND_SHOTS_KEPT=放哪个文件夹，CI 里存进缓存）：同一版主线不用每个 PR 重拍，省一半时间。存着的只用来说「没变」，
 # 和它不一样时当场再拍一回主线的，那一回说变了才算变了：隔了一天、换了台机器画得不一样，都不会报错。
 # HIMIND_SHOTS_ONLY_KEEP=1 只拍主线的存起来，不比（合并以后在 main 上跑）。
+# 主线那一边存着的截图照这个文件认（shotsKey.sh）：这里动一个字就全部重拍。怎么比、怎么报在 lib/shotCompare.zsh，改那边不用重拍。
 
 shots=/tmp/himind-shots/${repo:t}
 rm -rf -- $shots
+# 时间花在哪：做完一步记一笔，最后照名字合起来印一行（几个浏览器同时画，合计比真过去的时间长）
+zmodload zsh/datetime
+mkdir -p $work/截图/花在哪
+shot_at=$EPOCHREALTIME
+spent_on() { print -r -- "$1 $(( EPOCHREALTIME - shot_at ))" >>$work/截图/花在哪/${shot_session:-备}; shot_at=$EPOCHREALTIME; }
 base=${HIMIND_BASE:-origin/main}
 git -C $repo rev-parse -q --verify "$base^{commit}" >/dev/null || { print -r -- "✗ 截图对比：找不到要比的那一版 $base（本机先 git fetch；CI 里看检查配置有没有先取 main）"; return 1; }
 
@@ -32,7 +38,8 @@ git -C $repo archive $base web | tar -x -C $work/main
 if cmp -s $main_web/package-lock.json $web/package-lock.json; then
   ln -s $web/node_modules $main_web/node_modules
 else
-  (cd $main_web && npm ci --silent --no-audit --no-fund)
+  # 不来数据的 20 秒就重试（npm 自己要等 5 分钟）
+  (cd $main_web && npm ci --silent --no-audit --no-fund --fetch-timeout=20000 --fetch-retries=3)
 fi
 (cd $main_web && node_modules/.bin/vite build --logLevel error)
 # 打包出来和 main 一模一样（只改了网页的检查、小测试、注释这类不进网页的）：两边画出来必定一样，不用一页一页搭（省两分多钟）。
@@ -41,6 +48,7 @@ if [[ -z $only_keep ]] && diff -rq $web/dist $main_web/dist >/dev/null 2>&1; the
   print -r -- "✓ 截图对比：这次打包出来的网页和 $base 的逐字节一样，样子不会变，不用比"
   return 0
 fi
+spent_on 打包主线
 mkdir -p $site/main
 ln -s $main_web/dist $site/main/web
 ln -s $repo/新原型 $site/main/新原型
@@ -165,7 +173,9 @@ guide_here='window.__fakeShell.settings.plugin = { seenAt: new Date().toISOStrin
 # 电脑上的视频（第 01 张）：照正式版的样子（?live）拖进一个苹果系统放不了的，等替换图和按钮画好、右下角那句话收起来
 drop_avi='(() => { const d = new DataTransfer(), at = document.querySelector(".list-pane .scroller"); d.items.add(new File(["a"], "老录像.avi"));'
 drop_avi+=' for (const t of ["dragenter", "drop"]) at.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); })()'
-cannot_ready='!!document.querySelector(".video-detail .vd-lost button") && !document.querySelector(".toast")'
+# 右下角的提示条要待满 4 秒才走，拍的是没有它的样子：先藏起来，不干等
+drop_avi+=';;document.querySelector(".toasts").style.visibility = "hidden"'
+cannot_ready='!!document.querySelector(".video-detail .vd-lost button")'
 shot_scenes=(
   "窗口-列表|1440x900|index.html|$win_ready||true"
   "窗口-详情|1440x900|index.html|$win_ready|$open_row|$has_detail"
@@ -230,11 +240,12 @@ read_settled='(() => {
   if (!it) return true;
   if (!it.read) return false;
   // 「未读」后面的数要等它跟上（侧栏来源旁写的是一共几条，不跟着变，待定第 151 张）：这一页数的是哪几个来源不一定，
-  // 不去算该是几，等它 0.8 秒不再变
+  // 不去算该是几，等它不再变：标成读过以后 0.12 秒去问（useUnreadCount 的 SETTLE_MS），假外框当场就答。
+  // 守 0.4 秒、至少看过 8 眼：机器卡住的那一会儿不算数，卡完页面先把欠着的做了，才轮到这里再看
   const seg = [...document.querySelectorAll(".list-pane .segmented-option")].find((b) => b.textContent.trim() === "未读");
   const now = seg?.dataset.count ?? "";
-  if (window.__unreadSeen !== now) { window.__unreadSeen = now; window.__unreadSince = Date.now(); return false; }
-  return Date.now() - window.__unreadSince > 800;
+  if (window.__unreadSeen !== now) { window.__unreadSeen = now; window.__unreadSince = performance.now(); window.__unreadLooks = 0; return false; }
+  return ++window.__unreadLooks >= 8 && performance.now() - window.__unreadSince > 400;
 })()'
 
 # 等页面停稳：字体和图片到齐、会停下来的动画都走完，一直转的（呼吸的小点）取消掉、显示它本来的样子（就是开头那一帧），焦点拿掉（不画闪烁的光标）。
@@ -252,54 +263,76 @@ settle_js='window.__settled = false; (async () => {
   }
   document.getAnimations().forEach((a) => { if (a.effect?.getComputedTiming().iterations === Infinity) a.cancel(); });
   // 脚本推着动的（浮出的侧栏、详情跟着排，不是 CSS 动画，上面看不到）：侧栏、列表、详情几块的位置连着 3 帧不变才算停稳（待定第 08 张：「窗口-浮出侧栏」偶发截到详情的字错开一点）
-  const boxes = () => [...document.querySelectorAll(".sb, .list-pane, .detail-pane, .detail-col")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 2)).join(","); }).join("|");
+  const place = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 2)).join(","); };
+  const boxes = () => [...document.querySelectorAll(".sb, .list-pane, .detail-pane, .detail-col")].map(place).join(" ");
   for (let same = 0, last = boxes(), n = 0; same < 3 && n < 120; n++) { await frame(); const now = boxes(); same = now === last ? same + 1 : 0; last = now; }
   document.activeElement?.blur?.();
   await new Promise((r) => setTimeout(r, 150));
   await frame();
-  window.__settled = true;
+  return (window.__settled = true);
 })()'
 
-# 等到条件成立，最多 8 秒；成立回 0
+# 等到条件成立，最多 20 秒；成立回 0。由页面自己盯（checks.zsh 的 watched）：成立了、再画两帧还成立才算。$2 是盯之前先在页面里做的一句
 wait_for() {
-  local i
-  for i in {1..80}; do
-    [[ $(ab eval "!!($1)" 2>/dev/null) == true ]] && return 0
+  local until=$(( EPOCHREALTIME + 20 )) look REPLY
+  watched "!!($1)"
+  look="${2:+$2; }$REPLY"
+  while (( EPOCHREALTIME < until )); do
+    [[ $(ab eval "$look" 2>/dev/null) == true ]] && return 0
+    look=$REPLY
     sleep 0.1
   done
   return 1
 }
 
+# 点了一下以后等页面不再动：0.1 秒里什么都没改就往下走，最多等 0.3 秒（后面还有这一页自己的条件和停稳要等）
+quiet='new Promise((done) => {
+  const from = performance.now(); let last = from, turns = 0;
+  const eye = new MutationObserver(() => { last = performance.now(); });
+  eye.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  const look = () => {
+    const now = performance.now();
+    if (now - from < 300 && (now - last < 100 || ++turns < 4)) return setTimeout(look, 20);
+    eye.disconnect(); done(true);
+  };
+  look();
+})'
+
 # 搭出一页：打开、等、做、再等、停稳；搭不起来回 1
+staged_size=""
 stage_scene() {
   local root=$1 size=$2 page=$3 ready=$4 act=$5 after=$6 w h step
   w=${size%x*} h=${size#*x}
-  ab set viewport $w $h >/dev/null
+  [[ $size == $staged_size ]] || { ab set viewport $w $h >/dev/null; staged_size=$size; }
   ab open "http://127.0.0.1:$port/$root/$page" >/dev/null
   browser_open=1
+  spent_on 打开
   wait_for "$ready" || return 1
+  spent_on 等画出来
   # 一打开就自动开着的那一条也先等它标成读过：下面几步点得快慢不一样，「未读」后面的数会差一（待定第 57 张）。每回等之前忘掉上回看到的数
-  ab eval "window.__unreadSeen = undefined; $no_motion; $steady_glass" >/dev/null
-  wait_for "$read_settled" || return 1
+  wait_for "$read_settled" "window.__unreadSeen = undefined; $no_motion; $steady_glass" || return 1
+  spent_on 等标成读过
   # 鼠标先放到右下角不碰按钮的地方，免得停在哪个按钮上冒出悬停说明
   ab mouse move $((w - 2)) $((h - 2)) >/dev/null
   for step in ${(s:;;:)act}; do
     if [[ $step == 'mouse '* ]]; then
       step=${step#mouse }
       ab mouse move ${step%,*} ${step#*,} >/dev/null
+      sleep 0.3  # 鼠标停一会儿才出来的，页面这时候什么都不改，看不出它在等
     else
-      ab eval "$step" >/dev/null 2>&1 || return 1
+      ab eval "$step; $quiet" >/dev/null 2>&1 || return 1
     fi
-    sleep 0.3
   done
+  spent_on 点那几步
   wait_for "$after" || return 1
+  spent_on 等摆好
   # 什么都没做的页，上面已经等过一回了
   if [[ -n $act ]]; then
-    ab eval "window.__unreadSeen = undefined" >/dev/null
-    wait_for "$read_settled" || return 1
+    wait_for "$read_settled" "window.__unreadSeen = undefined" || return 1
+    spent_on 等标成读过
   fi
-  ab eval "$settle_js" >/dev/null
-  wait_for 'window.__settled === true' || return 1
+  [[ $(ab eval "$settle_js" 2>/dev/null) == true ]] || wait_for 'window.__settled === true' || return 1
+  spent_on 停稳
 }
 
 # 两张图有几个点不一样；比不了（大小不一样）回 -1。第四个是容差：差到多少才算一个点
@@ -320,148 +353,4 @@ shot_session=$session-shots
 shot_args=${AGENT_BROWSER_ARGS:+$AGENT_BROWSER_ARGS,}--disable-gpu-rasterization
 ab() { AGENT_BROWSER_SESSION=$shot_session AGENT_BROWSER_ARGS=$shot_args agent-browser "$@"; }
 
-# 这一份比哪几页：写了 HIMIND_SHOTS_PART=第几份/共几份 的，隔几页取一页；没写就全比
-if [[ -n ${HIMIND_SHOTS_PART-} ]]; then
-  [[ $HIMIND_SHOTS_PART == <1->/<1-> ]] && (( ${HIMIND_SHOTS_PART%/*} <= ${HIMIND_SHOTS_PART#*/} )) \
-    || { print -r -- "✗ 截图对比：HIMIND_SHOTS_PART 要写成「第几份/共几份」，现在是 $HIMIND_SHOTS_PART"; return 1; }
-  picked_scenes=()
-  for (( i = ${HIMIND_SHOTS_PART%/*}; i <= $#shot_scenes; i += ${HIMIND_SHOTS_PART#*/} )); do picked_scenes+=("$shot_scenes[i]"); done
-  shot_scenes=("${picked_scenes[@]}")
-fi
-
-# 搭出主线的这一页拍下来，要存的存一份。下面三个都用 compare_scene 里的 parts、full、dir、said、how
-shoot_main() {
-  stage_scene main/web "${(@)parts[2,6]}" || return 1
-  ab screenshot ${full:+--full} $dir/main.png >/dev/null
-  [[ -z $kept ]] || { mkdir -p $kept; cp $dir/main.png $kept/$parts[1].写着; mv $kept/$parts[1].写着 $kept/$parts[1].png; }
-}
-# 两边比一回：主线那一边用 存着的 | 当场拍
-compare_pair() {
-  local count
-  said=变了 how=""
-  if [[ $1 == 存着的 ]]; then
-    cp $kept/$parts[1].png $dir/main.png
-  elif ! shoot_main; then
-    # 算这页变了，但说清是 main 上搭不起来、没有 main 的截图可比（不然看着像真的变了，查半天）
-    how="main 上搭不起来（等不到：$parts[4] / $parts[6]）"
-  fi
-  if ! stage_scene web "${(@)parts[2,6]}"; then
-    said=搭不起来 how="等不到：$parts[4] / $parts[6]"
-    ab screenshot $dir/搭不起来.png >/dev/null 2>&1 || true
-  elif [[ -z $how ]]; then
-    # 差得明显的一个点都不许有；浅灰变白、淡淡的细线这种差得浅的（4/255 以上），满 100 点才算：
-    # 整页截图时浏览器把圆角的边画成两种样子之一，设计规范页有 56 个点时有时无（待定第 72 张）
-    # （第 72 张和第 119、131 张多半是同一个根子：显卡画图有两种毛边。现在截图只用 CPU 画，这条放宽先留着，看一阵不再碰到再收）
-    count=$(diff_count $dir/main.png $dir/不同.png "$full" 0.1)
-    how="差得明显的 $count 点"
-    if [[ $count == 0 ]]; then
-      count=$(diff_count $dir/main.png $dir/不同.png "$full" 0.015)
-      how="差得浅的 $count 点"
-      (( count >= 0 && count < 100 )) && said=没变
-    fi
-  fi
-}
-# 比一页，结果写进 $work/截图/结果/<第几页>：头一行 没变 | 变了 | 搭不起来，第二行差了多少，第三行几秒，第四行主线那一边是哪来的
-compare_scene() {
-  local parts=("${(@s:|:)2}") full="" said="" how="" from=$EPOCHREALTIME main_from=当场拍
-  local dir=$shots/$parts[1]
-  [[ $parts[3] == design.html ]] && full=1
-  mkdir -p $dir
-  if [[ -n $only_keep ]]; then
-    said=没变
-    [[ -s $kept/$parts[1].png ]] || shoot_main || said=搭不起来 how="等不到：$parts[4] / $parts[6]"
-  elif [[ -n $kept && -s $kept/$parts[1].png ]]; then
-    main_from=存着的
-    compare_pair 存着的
-    [[ $said == 没变 ]] || { main_from="重拍的（和存着的比：$how）"; compare_pair 当场拍; }
-  else
-    compare_pair 当场拍
-  fi
-  if [[ $said == 没变 ]]; then rm -rf -- $dir
-  elif [[ $said == 变了 ]]; then ab screenshot ${full:+--full} $dir/这次.png >/dev/null; fi
-  printf '%s\n%s\n%.1f\n%s\n' $said "$how" $(( EPOCHREALTIME - from )) "$main_from" >$work/截图/结果/$1.写着
-  mv $work/截图/结果/$1.写着 $work/截图/结果/$1
-}
-# 一路：单开一个浏览器，领一页比一页；完了、出错了都关掉它
-shot_lane() {
-  shot_session=$session-shots-$1
-  trap 'ab close >/dev/null 2>&1 || true' EXIT
-  local i
-  ab close >/dev/null 2>&1 || true
-  # 关掉以后紧接着的头一句偶尔收到 EOF、没做成（2026-12-10 虚拟机里碰到，窗口大小没设上），先开一页空白垫一下
-  ab open about:blank >/dev/null 2>&1 || ab open about:blank >/dev/null
-  for i in {1..$#shot_scenes}; do
-    mkdir $work/截图/领走/$i 2>/dev/null || continue
-    compare_scene $i "$shot_scenes[i]"
-  done
-}
-zmodload zsh/datetime
-mkdir -p $work/截图/领走 $work/截图/结果
-shot_pids=()
-for i in {1..${HIMIND_SHOTS_LANES:-3}}; do ( shot_lane $i ) & shot_pids+=$!; done
-for i in $shot_pids; do wait $i || true; done
-
-changed=() broken=() spent=() from_kept=0 shot_again=()
-# 每页差了多少：没过时连同截图另存的地方一起印（待定第 119 张：设计规范页偶发「变了」，单独再跑一回把截图清掉了，看不到差在哪）
-typeset -A how
-for i in {1..$#shot_scenes}; do
-  name=${shot_scenes[i]%%\|*}
-  if [[ ! -s $work/截图/结果/$i ]]; then broken+="$name（比到一半停了）"; continue; fi
-  said=("${(@f)$(<$work/截图/结果/$i)}")
-  spent+="$name $said[3]"
-  how[$name]=$said[2]
-  case $said[4] in 存着的) (( ++from_kept )) ;; 重拍的*) shot_again+="$name$said[4]" ;; esac
-  case $said[1] in
-    变了) changed+=($name); [[ $said[2] == main* ]] && print -r -- "  截图对比：「$name」$said[2]，算这页变了" ;;
-    搭不起来) broken+="$name（$said[2]）" ;;
-  esac
-done
-print -r -- "  截图对比每页几秒：${(j:、:)spent}"
-if [[ -n $kept && -z $only_keep ]]; then
-  print -r -- "  主线那一边：$from_kept 页用存着的"
-  (( ! $#shot_again )) || print -r -- "  和存着的不一样、当场又拍了的 $#shot_again 页：${(j:、:)shot_again}"
-fi
-if (( $#broken )); then
-  print -r -- "✗ 截图对比：这次的这几页搭不起来：${(j:；:)broken}（截图在 $shots/）"
-  return 1
-fi
-
-if [[ -n $only_keep ]]; then
-  rm -rf -- $shots
-  print -r -- "✓ 截图对比：主线的 $#shot_scenes 页拍好存下了"
-  return 0
-fi
-
-if (( ! $#changed )); then
-  rm -rf -- $shots
-  print -r -- "✓ 截图对比：和 $base 比，$#shot_scenes 页的样子都没变"
-  return 0
-fi
-# 试跑的分支没有 PR 描述，写不了要变哪几页：只报出来
-if [[ -z ${HIMIND_PR_BODY+x} || ${GITHUB_EVENT_NAME-pull_request} != pull_request ]]; then
-  print -r -- "✓ 截图对比（不是 PR，只报不拦）：和 $base 比，样子变了的页面：${(j:、:)changed}（两边的截图和标出不同的图在 $shots/）"
-  [[ -z ${GITHUB_ACTIONS-} ]] || print -r -- "::notice title=截图::样子变了的页面：${(j:、:)changed}"
-  return 0
-fi
-# 没过时把这一回的截图另存一份：入口照规矩单独再跑一回时先清掉 $shots，原来那份就没了；另存的不清（跟着附件一起传走）
-keep_shots() {
-  local keep=${shots}-没过/$(date +%m%d-%H%M%S) said=() one
-  for one in $changed; do said+="$one ${how[$one]}"; done
-  # 这一串开着 set -e：另存没成只说一声，照样印、照样算没过
-  { mkdir -p ${keep:h} && cp -R $shots $keep } || keep="（另存没成）"
-  print -r -- "  截图对比：差了多少——${(j:；:)said}；这一回的截图另存在 $keep（单独再跑不清）"
-}
-# CI 里：PR 描述里写了哪几页要变
-declared=("${(@f)$(HIMIND_PR_BODY=$HIMIND_PR_BODY python3 $repo/工具/截图要变的页面.py)}")
-if [[ ${declared[1]-} == 没写 ]]; then
-  print -r -- "✗ 截图对比：样子变了的页面：${(j:、:)changed}；PR 描述里没有「截图要变的页面：」这一行，写上这次要变哪几页（不改样子写「无」）"
-  keep_shots
-  return 1
-fi
-unexpected=(${changed:|declared})
-if (( $#unexpected )); then
-  print -r -- "✗ 截图对比：这几页的样子变了，PR 描述的「截图要变的页面」里没写：${(j:、:)unexpected}（两边的截图和标出不同的图在检查现场的 $shots/）"
-  keep_shots
-  return 1
-fi
-print -r -- "✓ 截图对比：和 $base 比，样子变了的页面都是 PR 描述里写了要变的：${(j:、:)changed}"
+source $here/lib/shotCompare.zsh
