@@ -327,7 +327,7 @@ chains=(
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"
   "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "xhsVideo" "douyinVideo"
-  "douyinPhotos" "youtubeVideo" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail" "restoreArticle" "wechatVideoText"
+  "douyinPhotos" "youtubeVideo" "knowledge" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail" "restoreArticle" "wechatVideoText"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
 )
 browsers=${HIMIND_WEB_LANES:-3}

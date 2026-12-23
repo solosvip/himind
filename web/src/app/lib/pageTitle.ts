@@ -15,7 +15,7 @@ const NO_NAMES: TitleNames = { category: () => undefined, author: () => undefine
 
 export function pageTitle(page: Page, names: TitleNames = NO_NAMES): string {
   // 知识库（第 34 张工单）：全部条目、一个分类、一种条目类型（path 里写的就是名字）
-  if (inKb(page)) return page.path[1] ?? '全部条目';
+  if (inKb(page)) return '知识树';
   if (inInbox(page)) return INBOX;
   if (inTrash(page)) return '废纸篓';
   if (inUnsorted(page)) return UNSORTED;

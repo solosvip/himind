@@ -21,8 +21,8 @@
 // 搜索（第 18 张工单）：⌘F、工具栏的放大镜在这一页里搜，⇧⌘F、侧栏的「搜索全部内容」搜全部，都是打开搜索面板（search 模块）；
 // 回车以后到搜索结果页（path ['搜索', 条件]）：列表照条件要（useListPage）、搜到的词标黄，最上面是对得上的作者，工具栏标题写着条件，条数数好了才写。
 // 收件箱（公众号这条线第 09 张，nav 的 INBOX）是专门的一页：手机发来、要在 Chrome 里打开才存得了的链接，入口在侧栏齿轮右边。
-// 知识库（第 34 张工单，藏着：Shell.later）是专门的一页（nav 的 KB）：列表那一栏是条目（KbRows），详情那一栏是一条条目（KbDetail.tsx），
-// 换着看、自动打开第一条、回到原文在 useKbPage；这一页里 nav 的 detail 是条目的编号，收藏那一套（useBrowse、标记、废纸篓……）这时看到的是「没开着哪一条」。
+// 知识库（藏着：Shell.later）是专门的一页（nav 的 KB），整栏铺开，没有详情那一栏：画什么在 KnowledgePages.tsx。
+// 收藏那一套（useBrowse、标记、废纸篓……）这时看到的是「没开着哪一条」。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { AuthorDirectory, AuthorProfile, DirectorySortControl, useAuthors, useProfile } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
@@ -32,7 +32,7 @@ import { DropVeil } from '../../drop';
 import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../item-list';
 import { InboxPage, useInbox } from '../../inbox';
 import { IntakeSheet } from '../../intake';
-import { entryById, goEntry, KbRows, useKb } from '../../kb';
+import { goEntry, useKb } from '../../kb';
 import { forgetPlace } from '../../long-list';
 import {
   authorPage,
@@ -74,7 +74,7 @@ import { ListLeft } from './ListLeft';
 import { retryItems } from './retry';
 import { SideFoot } from './SideFoot';
 import { toKb } from './toKb';
-import { useKbPage } from './useKbPage';
+import { KnowledgePages } from './KnowledgePages';
 import { PickedStack, PickedTools } from './Picked';
 import { computeLayout } from './layout';
 import { Pane } from './Pane';
@@ -169,8 +169,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const detailItem = findItem(items, itemNav.detail);
   // 详情开着的那条交给数据留着：列表接着装、它滑出装着的这一段，详情也不关；换了筛选、新的那份还没装到它时先用正摆着的这条
   useEffect(() => feed.hold(itemNav.detail, detailItem), [feed, itemNav.detail]);
-  const kbEntry = kbHere ? (entryById(kb.kb, nav.detail) ?? null) : null;
-  const opened = detailItem ?? kbEntry;
+  const opened = detailItem;
   const original = listed && (source.original === true || source.wide === true);
   const layoutWith = (sidebar: boolean, detailOpen = opened !== null) =>
     computeLayout({ width, sizes: layoutSizes(), sidebarWanted: sidebar, detailOpen, full: full && detailOpen, ...wanted, original, settings: !!settings });
@@ -215,7 +214,6 @@ export function App({ shell }: { shell: WindowShell }) {
   const pickModel = () => navGo(settingsTab('AI 功能', shell.later), { root: true });
   const splitFits = layoutWith(sidebarWanted, true).mode === 'split';
   const browse = useBrowse({ feed, items: fresh, nav: itemNav, here, listed, splitFits, mode: layout.mode, motion, closeDetail });
-  const kbView = useKbPage({ shell, on: kbHere, kb, nav, open: kbEntry, splitFits, motion, close: closeDetail, reach: browse.reach });
   const picking = usePicking({ items, here, listed, detail: itemNav.detail, browse });
   const picked = picking.picked;
   useMarquee(listScroller, listed ? here : null, picking.box);
@@ -264,7 +262,9 @@ export function App({ shell }: { shell: WindowShell }) {
   const find = () => openSearch(queryHere(nav.page) ?? BLANK);
   const findAll = () => openSearch(BLANK);
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
-  const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(), openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape, list: kbHere ? kbView.listKey : listKey };
+  const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
+    openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
+    list: kbHere ? () => {} : listKey };
   useWindowCommands(shell, { ...run, reach: browse.reach }, {
     sidebar: sidebarShown,
     full: layout.mode === 'full',
@@ -285,7 +285,7 @@ export function App({ shell }: { shell: WindowShell }) {
 
   const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, directory };
   const listCount = listed && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
-  const counts = { inbox: inbox.links.length, kb: kb.kb ? kbView.entries.length : undefined, directory: authors.list?.length, list: listCount };
+  const counts = { inbox: inbox.links.length, kb: undefined, directory: authors.list?.length, list: listCount };
   const pane = paneOf(at, source.look, counts);
   const titleHere = !listed || collected.size > 0 || trash || category !== null || author !== null || search ? titleOf(nav.page) : '';
 
@@ -326,7 +326,7 @@ export function App({ shell }: { shell: WindowShell }) {
         dragOver={filing.dragOver}
         authors={authors}
         kb={kb}
-        kbOpen={kbEntry?.id ?? null}
+        shell={shell}
         inbox={inbox.links.length}
         tasks={<SideFoot shell={shell} advanced={advanced} reach={browse.reach} pickModel={pickModel} />}
         onToggle={toggleSidebar}
@@ -411,7 +411,7 @@ export function App({ shell }: { shell: WindowShell }) {
           ) : inboxHere ? (
             <InboxPage shell={shell} inbox={inbox} />
           ) : kbHere ? (
-            <KbRows entries={kbView.entries} openId={kbEntry?.id ?? null} quiet={inDetail && kbEntry !== null} onOpen={kbView.choose} />
+            <KnowledgePages shell={shell} />
           ) : directory ? (
             <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(sourceId, one.id))} />
           ) : (
@@ -464,7 +464,7 @@ export function App({ shell }: { shell: WindowShell }) {
           pane={motion.pane}
           inner={motion.inner}
           open={opened !== null}
-          kb={{ kb: kb.kb, onSource: kbView.toSource, onOpenEntry: (id) => navOpen(id) }}
+          kb={kb.kb}
           mode={layout.mode}
           canFull={canFull}
           categories={categories}

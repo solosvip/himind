@@ -1,0 +1,52 @@
+// 知识库那一页侧栏的下半截（藏着：Shell.later）：知识树、最近更新、待归类三行不跟着滚；下面是主干。
+import type { WindowShell } from '../../bridge';
+import { useTree } from '../../knowledge';
+import { kbPage, navGo, type Page } from '../../nav';
+import { Icon } from '../../icons';
+import { NavRow } from '../../parts';
+import { useRemembered } from './remembered';
+import { TrunkTree } from './TrunkTree';
+import './knowledgeScope.css';
+
+export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page }) {
+  const { tree } = useTree(shell);
+  // 主干展开过哪些、哪一组整组收起了
+  const folds = useRemembered('himind.kb.open');
+  const shut = useRemembered('himind.kb.shut');
+  const value = tree.phase === 'ready' ? tree.value : null;
+  const at = page.path[0] ?? '';
+  const row = (path: string, icon: 'library' | 'clock' | 'inbox', label: string, count?: number) => (
+    <NavRow
+      icon={icon}
+      label={label}
+      count={count || undefined}
+      selected={at === path}
+      data-kb-row={path || 'tree'}
+      onClick={() => navGo(kbPage(path ? [path] : []), { root: true })}
+    />
+  );
+  return (
+    <>
+      <div className="sb-fix">
+        {row('', 'library', '知识树', value?.totals.topics)}
+        {row('recent', 'clock', '最近更新', value?.recent.length)}
+        {row('waiting', 'inbox', '待归类', value?.waiting)}
+      </div>
+      <div className="sb-scope">
+        {value && value.trunks.length > 0 && (
+          <>
+            <button type="button" className="sb-sec sb-sec-cat sb-pack part-focus" aria-expanded={!shut.has('trunks')} onClick={() => shut.toggle('trunks')}>
+              <span>主干</span>
+              <Icon name="chevronR" size="sm" />
+            </button>
+            <div className="sb-kids" data-open={!shut.has('trunks') || undefined}>
+              <div inert={shut.has('trunks')}>
+                <TrunkTree trunks={value.trunks} page={page} folds={folds} />
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

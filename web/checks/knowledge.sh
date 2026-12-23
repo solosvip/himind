@@ -1,0 +1,54 @@
+# 网页检查：知识库的知识树和左栏（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
+# 树画出来没有、名字压不压、窄窗口能不能左右滚、主干点开合上记不记得住。每个 ✓ 后面写着它防什么问题。
+# 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪），改样子时拿来看。
+shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
+mkdir -p $shots
+# 名字两两之间有没有压在一起的（压过 1 像素以上才算）
+crowded="(() => {
+  const boxes = [...document.querySelectorAll('.kt-name, .kt-trunk')].filter((el) => el.textContent).map((el) => [el.textContent, el.getBoundingClientRect()]);
+  return boxes.flatMap(([a, p], i) => boxes.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1
+    && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1).map(([b]) => a + '×' + b));
+})()"
+# 出了树那一块的
+outside="(() => {
+  const field = document.querySelector('.kt-field').getBoundingClientRect();
+  return [...document.querySelectorAll('.kt-name, .kt-trunk, .kt-date')].filter((el) => el.textContent).filter((el) => {
+    const box = el.getBoundingClientRect();
+    return box.left < field.left - 1 || box.right > field.right + 1 || box.top < field.top - 1 || box.bottom > field.bottom + 1;
+  }).map((el) => el.textContent);
+})()"
+# 画布上画了东西
+painted="(() => { const c = document.querySelector('.kt-canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 2000; })()"
+
+ab set viewport 1440 900 >/dev/null
+open_shell "?sources=all"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+expect "打开知识库：整棵树画出来了（防：接线接漏了，一片空白）" "document.querySelectorAll('.kt-name').length > 10 && document.querySelector('.kt-canvas').width > 0"
+check "线和叶子真画到画布上了（防：颜色读不出来，画布是空的）" "$painted"
+check "树上的名字彼此不压（防：主题一多就叠成一团）" "JSON.stringify($crowded) === '[]'"
+check "名字和日期都在树那一块里（防：靠边的被切掉一半）" "JSON.stringify($outside) === '[]'"
+check "侧栏换成知识库自己的：知识树、最近更新、待归类三行，下面是主干" \
+  "[...document.querySelectorAll('.sb-fix .nav-row-label')].map((el) => el.textContent).join() === '知识树,最近更新,待归类' \
+    && !!document.querySelector('.sb-tree [role=treeitem]')"
+ab screenshot "$shots/知识树-1440.png" >/dev/null 2>&1
+
+# 主干点三角展开，重开还记着
+ab eval "document.querySelector('.sb-tree .sb-fold').click()" >/dev/null
+expect "点主干前面的三角：下面的分支出来了" "document.querySelector('.sb-tree [role=treeitem]').getAttribute('aria-expanded') === 'true'"
+ab screenshot "$shots/知识树-展开.png" >/dev/null 2>&1
+open_shell "?sources=all"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+expect "整页重开：展开过的主干还开着（防：每回打开都要重新点）" "document.querySelector('.sb-tree [role=treeitem]')?.getAttribute('aria-expanded') === 'true'"
+
+ab set viewport 1100 700 >/dev/null
+sleep 0.5
+check "窗口缩小：树照新的大小重排，名字还是不压" "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]'"
+ab screenshot "$shots/知识树-1100.png" >/dev/null 2>&1
+ab set viewport 520 400 >/dev/null
+sleep 0.5
+check "最小的窗口：名字不硬挤，树比窗口宽、能左右滚（防：小窗口里糊成一团）" \
+  "JSON.stringify($crowded) === '[]' && document.querySelector('.kt').scrollWidth >= document.querySelector('.kt').clientWidth"
+ab screenshot "$shots/知识树-520.png" >/dev/null 2>&1

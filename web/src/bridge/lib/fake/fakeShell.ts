@@ -57,6 +57,7 @@ import { fakeTelegram } from './fakeTelegram';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeKb } from './fakeKb';
+import { answerKnowledge } from './fakeKnowledge';
 import { fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
 import { fakeLocal } from './fakeLocal';
 import { fakeTasks } from './fakeTasks';
@@ -424,7 +425,12 @@ export function fakeTransport(): Transport {
       return;
     }
     // 后几段才接的（第 34 张工单）只在 ?sources=all 时有，不然和后台一样不认；本地模型（搜索第 04 张）一直有，语义搜索和本地语音识别两行
-    const after = local && !setting ? ((later ? (kb.answer(message.method, url.pathname, url.searchParams, message.body) ?? tasks.answer(message.method, url.pathname, message.body)) : null) ?? models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items)) : null;
+    const lateOnes = () =>
+      kb.answer(message.method, url.pathname, url.searchParams, message.body) ??
+      answerKnowledge(message.method, url.pathname) ??
+      tasks.answer(message.method, url.pathname, message.body);
+    const own = () => models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items);
+    const after = local && !setting ? ((later ? lateOnes() : null) ?? own()) : null;
     if (after) {
       if (!controls.online) return reply(0, { error: '无法连接后台' });
       void Promise.resolve(after).then(({ status, body }) => reply(status, body));

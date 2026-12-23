@@ -2,7 +2,7 @@
 // 最上面一行让开红绿灯、右边是「隐藏侧栏」；下面是长得像搜索框的「搜索全部内容」（第 18 张工单，点了弹出搜索面板，⇧⌘F 也是）；然后是收藏的来源，一个一格、一排四个（SourceGrid；只列收过东西的，正看着的那个就算空了也留着）；
 // 再下面是选中那个来源的全部、尚未归类（待定第 31 张）、分类（第 13 张工单）、作者（第 14 张）、废纸篓（ScopeColumn）。这一栏以后还要放的：
 // 知识库（第 34 张工单，藏着：外框说后几段的也露出来时才有）：一行放在来源上面（收藏的来源再多也不会把它挤下去），进去以后下面那一栏换成
-// 知识库自己的全部条目、分类、条目类型（KbScope）；⌘1 是它，来源往后挪一个。底部正在进行的任务（AI 正在整理、抓取失败）由外壳放进来（tasks）。
+// 知识库自己的知识树、最近更新、待归类和主干（KnowledgeScope）；⌘1 是它，来源往后挪一个。底部正在进行的任务（AI 正在整理、抓取失败）由外壳放进来（tasks）。
 // 底部是设置（第 21 张）：齿轮，点了到设置（⌘, 也是）。设置是专门的一页（2026-11-18 用户定）：进了设置，整个侧栏换成设置自己的——
 // 顶上一行「‹ 返回」（回到进设置之前那一页，⌘[、Esc 也是），下面是搜索设置和分好组的各页（SettingsNav）；来源、底部的齿轮都不出现。
 // 侧栏是最上一层：从这里切过去不出「‹」返回按钮。点正在看的来源，回到它的全部；已经在它的全部了，什么都不变。
@@ -19,11 +19,12 @@ import { SearchEntry } from '../../search';
 import { settingsHome, SettingsNav, tabByName } from '../../settings';
 import { useKeyText } from '../../shortcuts';
 import { SOURCES, sourceById } from '../../sources';
-import { KbScope } from './KbScope';
+import { KnowledgeScope } from './KnowledgeScope';
 import { useOpenBranches } from './openBranches';
 import { ScopeColumn } from './ScopeColumn';
 import { SourceGrid } from './SourceGrid';
 import { slotFor } from './slotKey';
+import type { WindowShell } from '../../bridge';
 import './sidebar.css';
 
 const NONE: ReadonlyMap<number, number> = new Map();
@@ -49,9 +50,10 @@ export interface SidebarProps {
   dragOver?: string | null;
   /** 现在这个来源的作者 */
   authors: Authors;
-  /** 知识库（藏着时 shown 是 false）；kbOpen 是知识库里右边开着的那一条 */
+  /** 知识库那一页的下半截自己问它要数据 */
+  shell: WindowShell;
+  /** 知识库（藏着时 shown 是 false） */
   kb: KbStore;
-  kbOpen: number | null;
   /** 收件箱里还有几条 */
   inbox: number;
   /** 底部设置上面那几块（「开始使用」清单、正在进行的任务）；没有是 null */
@@ -64,7 +66,7 @@ export interface SidebarProps {
 
 export function Sidebar(props: SidebarProps) {
   const { page, collected, totals, trashed, unsorted, categories, categoryCounts, dragging = false, dragOver = null, authors } = props;
-  const { kb, kbOpen, inbox, tasks, onToggle, ref } = props;
+  const { shell, kb, inbox, tasks, onToggle, ref } = props;
   const key = useKeyText();
   const branchesOpen = useOpenBranches(categories.list ?? [], categoryOf(page));
   // 收进第一条时那一行出现；正看着它时，就算里面的都删光了也留着（不在眼前消失）
@@ -112,7 +114,7 @@ export function Sidebar(props: SidebarProps) {
           )}
         </div>
       )}
-      {inside && kb.kb && <KbScope page={page} kb={kb.kb} store={kb} openId={kbOpen} />}
+      {inside && <KnowledgeScope shell={shell} page={page} />}
       {source && (
         <ScopeColumn
           page={page}
