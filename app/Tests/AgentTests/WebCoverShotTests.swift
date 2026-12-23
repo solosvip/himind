@@ -81,7 +81,7 @@ import Testing
     @Test("以前拿正文第一张图当封面的、没有原版可拍：用本机存着的那张顶，不再去原网站要（防：原网站没了，列表原来有图的变成没图）")
     func storedFallback() async throws {
         let images = try FakeImageServer.start()
-        let first = try await TestAgent.start(downloadMedia: false)
+        let first = try await before()
         let address = images.url("/photo/160x90.jpg")
         _ = try await first.post("/v1/collect", W.collect(raw: W.page(extra: ["content": .string(W.content(image: address))])))
         await first.downloaded()
@@ -198,7 +198,7 @@ import Testing
 
     @Test("以前收的、网页没给封面的：开后台时照原版补拍，只补这一回")
     func oldOnes() async throws {
-        let first = try await TestAgent.start(downloadMedia: false)
+        let first = try await before()
         _ = try await first.post("/v1/collect", W.collect(raw: W.page(extra: ["content": Self.words])))
         try await store(first)
         // 这一版以前收的样子：没有截图那一件，列表没有配图
@@ -223,7 +223,7 @@ import Testing
             let images = try FakeImageServer.start()
             defer { images.stop() }
             let cover = images.url("/photo/120x63.jpg")
-            let first = try await TestAgent.start(downloadMedia: false)
+            let first = try await before()
             _ = try await first.post("/v1/collect", W.collect(raw: W.page(extra: ["cover": .string(cover), "content": Self.words])))
             try await store(first)
             try first.sql("UPDATE files SET state = '\(state)'")
@@ -297,6 +297,14 @@ import Testing
                 }
             }
         }
+    }
+
+    /// 头一个后台，拿它摆出「以前收的」样子。等它自己那趟补拍先做完：机器忙时那趟拖到后面，会把检查删掉的「补过了」又写回去，
+    /// 再开的后台一看补过了，一张都不拍（oldOnes 在 CI 上偶发没过）
+    private func before() async throws -> TestAgent {
+        let agent = try await TestAgent.start(downloadMedia: false)
+        await agent.agent.oldCovers.value
+        return agent
     }
 
     private func item(_ agent: TestAgent) throws -> Int64 {
