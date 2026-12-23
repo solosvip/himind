@@ -39,7 +39,7 @@ check "左上角写着一共多少、最近更新四个；右上角是图例（�
     && document.querySelectorAll('.kt-legend li').length === 5"
 # 四周的字不压树上的名字
 covered="(() => {
-  const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li')].map((el) => el.getBoundingClientRect());
+  const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li, .kt-ask')].map((el) => el.getBoundingClientRect());
   return [...document.querySelectorAll('.kt-name, .kt-trunk')].filter((el) => el.textContent).filter((el) => {
     const p = el.getBoundingClientRect();
     return around.some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1);
@@ -83,3 +83,20 @@ check "最小的窗口：名字不硬挤、也不顶出画面，树比窗口大�
   "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]' \
     && document.querySelector('.kt-scroll').scrollHeight > document.querySelector('.kt-scroll').clientHeight"
 ab screenshot "$shots/知识树-520.png" >/dev/null 2>&1
+
+# 换两棵大的：根多、分支多、名字长短中英混着；主题三千个时叶子换成一片一个下级分支。三种大小都不许压
+for kind in big huge; do
+  ab set viewport 1440 900 >/dev/null
+  open_shell "?sources=all&kbtree=$kind"
+  ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+  ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+  expect "大树（$kind）画出来了：八根主干（防：名字一多就画不出）" "document.querySelectorAll('.kt-trunk').length === 8"
+  for size in 1440x900 1100x700 520x400; do
+    ab set viewport ${size%x*} ${size#*x} >/dev/null
+    sleep 0.6
+    echo "  压着的、出界的、钻到说明底下的：$(ab eval "JSON.stringify([$crowded, $outside, $covered])" 2>/dev/null)"
+    check "大树（$kind，$size）：名字之间不压、不出画面、不钻到四周那几样底下（防：根多名长时叠成一团）" \
+      "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]' && JSON.stringify($covered) === '[]'"
+    ab screenshot "$shots/知识树-$kind-$size.png" >/dev/null 2>&1
+  done
+done

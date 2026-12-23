@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { branch, tree } from '../knowledge/tree';
-import { answerKnowledge } from './fakeKnowledge';
+import { answerKnowledge, fakeTree } from './fakeKnowledge';
 
 describe('假外框的知识树', () => {
   const answer = answerKnowledge('GET', '/v1/knowledge/tree')!;
@@ -32,6 +32,20 @@ describe('假外框的知识树', () => {
     expect(page.groups.reduce((sum, group) => sum + group.topics, 0)).toBe(trunk.topics);
     expect(page.groups.every((group) => group.rows.length === group.topics)).toBe(true);
     expect(answerKnowledge('GET', '/v1/knowledge/branch', new URLSearchParams('id=n9999999999'))!.status).toBe(404);
+  });
+
+  it('换着看的两棵：八根主干三十六个分支；六十个主题带名字，三千个只给数、分下级分支', () => {
+    const shape = (kind: 'big' | 'huge') => {
+      const made = tree(fakeTree(kind))!;
+      return { made, branches: made.trunks.flatMap((trunk) => trunk.children) };
+    };
+    const big = shape('big');
+    expect([big.made.trunks.length, big.branches.length, big.made.totals.topics]).toEqual([8, 36, 60]);
+    expect(big.branches.every((branch) => branch.topicList!.length === branch.topics)).toBe(true);
+    const huge = shape('huge');
+    expect([huge.made.trunks.length, huge.branches.length, huge.made.totals.topics]).toEqual([8, 36, 3000]);
+    expect(huge.branches.every((branch) => branch.topicList === null && branch.children.length === 3)).toBe(true);
+    expect(huge.made.river.flows.length).toBeGreaterThan(36);
   });
 
   it('别的路不接', () => {
