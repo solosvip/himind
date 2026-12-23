@@ -3,6 +3,7 @@
 import { clamp, mix, pointOn, POINTS } from '../../strands';
 import type { KnowledgeTree } from '../../bridge';
 import { arrange, type Ground, type Measure, type Stem, type StemLeaf, type TrunkName } from './arrange';
+import { aroundOf, type Around } from './corners';
 import { hash, seeded } from './seeded';
 import { grainsFor, NO_HEAP, planOf, type Plan, type PlanLine } from './plan';
 import { soilOf, type Soil, type SoilDot } from './soil';
@@ -42,6 +43,8 @@ export interface Grown extends Size {
   trunkNames: TrunkName[];
   strands: GrownStrand[];
   soil: Soil;
+  /** 四周的说明放得下几样 */
+  around: Around;
 }
 
 type Point = [number, number];
@@ -296,7 +299,8 @@ function lay(plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift:
     const again = lay(plan, tree, box, measure, lift + (nameLine - need), pass + 1, bare);
     if (!('needs' in again)) return again;
   }
-  return { plan, width: box.width, height: box.height, ground, cx, stone, nameSize, trunkSize, stems, trunkNames, strands, soil };
+  const around = aroundOf(stems, trunkNames, { width: box.width, nameSize, trunkSize });
+  return { plan, width: box.width, height: box.height, ground, cx, stone, nameSize, trunkSize, stems, trunkNames, strands, soil, around };
 }
 
 /** 树最矮多高：再矮，叶子和名字就顶出画布了。窗口比它矮，页面上下滚 */

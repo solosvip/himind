@@ -94,9 +94,10 @@ for kind in big huge; do
   for size in 1440x900 1100x700 520x400; do
     ab set viewport ${size%x*} ${size#*x} >/dev/null
     sleep 0.6
+    # 图先存下，没过也看得到是什么样
+    ab screenshot "$shots/知识树-$kind-$size.png" >/dev/null 2>&1
     echo "  压着的、出界的、钻到说明底下的：$(ab eval "JSON.stringify([$crowded, $outside, $covered])" 2>/dev/null)"
     check "大树（$kind，$size）：名字之间不压、不出画面、不钻到四周那几样底下（防：根多名长时叠成一团）" \
       "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]' && JSON.stringify($covered) === '[]'"
-    ab screenshot "$shots/知识树-$kind-$size.png" >/dev/null 2>&1
   done
 done

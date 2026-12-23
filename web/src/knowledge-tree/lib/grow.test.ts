@@ -118,6 +118,22 @@ describe('窗口矮', () => {
   });
 });
 
+describe('四周的说明', () => {
+  it('留着全套的时候，左上角那一块里没有任何名字和叶子；排进去了就收起来（防：大树的长名字钻到说明底下）', () => {
+    for (const [name, spec] of Object.entries(SPECS)) {
+      for (const box of [DESK, { width: 820, height: 630 }]) {
+        const out = grow(spec, box);
+        if (out.around.intro !== 'full') continue;
+        const tops = [
+          ...out.trunkNames.map((one) => ({ x: one.x, top: one.top })),
+          ...out.stems.map((stem) => ({ x: stem.x, top: stem.says ? stem.nameY - stem.length : stem.y - stem.tall })),
+        ];
+        expect(tops.filter((one) => one.x < 364 && one.top < 186), `${name} ${box.width}`).toEqual([]);
+      }
+    }
+  });
+});
+
 describe('两回排出来一样', () => {
   it('同一棵树、同一个窗口，每根线的位置不变（停下来那一刻不跳）', () => {
     const [a, b] = [grow(SPECS.几十个主题!), grow(SPECS.几十个主题!)];

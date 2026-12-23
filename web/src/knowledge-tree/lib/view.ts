@@ -1,0 +1,46 @@
+// 树页和一层的页都要的几样：读令牌、量字多长、这一块有多大、从什么时候起算「最近更新」。
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { Measure } from './arrange';
+import type { Size } from './grow';
+import { inksFrom, type Inks } from './picture';
+
+/** 最近几天更新的算「最近更新」 */
+const RECENT_DAYS = 3;
+const DAY = 86400000;
+
+export const sinceOf = (now: string) => new Date(Date.parse(now) - RECENT_DAYS * DAY).toISOString();
+
+const tokenOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
+
+let read: Inks | null = null;
+/** 画布上的颜色（从令牌读一次） */
+export const inks = (): Inks => (read ??= inksFrom(tokenOf));
+
+/** 量宋体的字有多长 */
+export function useMeasure(): Measure {
+  return useMemo(() => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    const family = tokenOf('font-serif');
+    return (text, size, strong) => {
+      ctx.font = `${strong ? 900 : 400} ${size}px ${family}`;
+      return ctx.measureText(text).width;
+    };
+  }, []);
+}
+
+/** 这一块现在多大；窗口一变跟着变 */
+export function useSize() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<Size | null>(null);
+  useLayoutEffect(() => {
+    const box = ref.current!;
+    const look = () => setSize({ width: box.clientWidth, height: box.clientHeight });
+    look();
+    const watch = new ResizeObserver(look);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+export const at = (x: number, y: number): CSSProperties => ({ left: x, top: y });

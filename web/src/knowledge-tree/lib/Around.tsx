@@ -26,10 +26,12 @@ interface IntroProps {
   now: string;
   /** 从什么时候起算「最近更新」 */
   since: string;
+  /** 树上的名字排得高，只留第一行 */
+  short: boolean;
   onOpen(target: Target): void;
 }
 
-export function Intro({ tree, now, since, onOpen }: IntroProps) {
+export function Intro({ tree, now, since, short, onOpen }: IntroProps) {
   const { items, topics, written } = tree.totals;
   const today = Date.parse(now);
   return (
@@ -37,7 +39,7 @@ export function Intro({ tree, now, since, onOpen }: IntroProps) {
       <p>
         <b>{items}</b> 条收藏 · <b>{topics}</b> 个主题 · 已写好 <b>{written}</b> 个
       </p>
-      {tree.recent.length > 0 && (
+      {!short && tree.recent.length > 0 && (
         <>
           <h2>最近更新</h2>
           <ol>

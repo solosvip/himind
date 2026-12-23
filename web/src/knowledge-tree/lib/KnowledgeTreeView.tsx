@@ -1,17 +1,14 @@
 // 知识树那一页：整个知识库一棵树。线、叶子、点画在画布上；能点能停的名字是按钮，叠在上面。
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import type { KnowledgeTree } from '../../bridge';
 import { fitCanvas, paint } from '../../strands';
 import { AskBox, Intro, Legend } from './Around';
 import { dateLabels } from './dates';
-import { growTree, type Size } from './grow';
-import { inksFrom, pictureOf, type Inks } from './picture';
+import { growTree } from './grow';
+import { pictureOf } from './picture';
 import type { Target } from './plan';
+import { at, inks, sinceOf, useMeasure, useSize } from './view';
 import './knowledgeTree.css';
-
-/** 最近几天更新的算「最近更新」 */
-const RECENT_DAYS = 3;
-const DAY = 86400000;
 
 export interface KnowledgeTreeViewProps {
   tree: KnowledgeTree;
@@ -19,48 +16,17 @@ export interface KnowledgeTreeViewProps {
   onOpen(target: Target): void;
 }
 
-const tokenOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
-
-/** 量竖写的名字有多长 */
-function measurer() {
-  const ctx = document.createElement('canvas').getContext('2d')!;
-  const family = tokenOf('font-serif');
-  return (text: string, size: number, strong: boolean) => {
-    ctx.font = `${strong ? 900 : 400} ${size}px ${family}`;
-    return ctx.measureText(text).width;
-  };
-}
-
-function useSize() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<Size | null>(null);
-  useLayoutEffect(() => {
-    const box = ref.current!;
-    const look = () => setSize({ width: box.clientWidth, height: box.clientHeight });
-    look();
-    const watch = new ResizeObserver(look);
-    watch.observe(box);
-    return () => watch.disconnect();
-  }, []);
-  return [ref, size] as const;
-}
-
-const at = (x: number, y: number): CSSProperties => ({ left: x, top: y });
-
 export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps) {
   const [ref, size] = useSize();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const inks = useRef<Inks>(null);
-  const measure = useMemo(measurer, []);
-  const since = new Date(Date.parse(now) - RECENT_DAYS * DAY).toISOString();
+  const measure = useMeasure();
+  const since = sinceOf(now);
   const grown = useMemo(() => (size && size.width > 0 ? growTree(tree, size, measure, since) : null), [tree, size, measure, since]);
 
   useLayoutEffect(() => {
     if (!grown) return;
-    inks.current ??= inksFrom(tokenOf);
-    paint(fitCanvas(canvas.current!, grown.width, grown.height), pictureOf(grown, inks.current, now));
+    paint(fitCanvas(canvas.current!, grown.width, grown.height), pictureOf(grown, inks(), now));
   }, [grown, now]);
-
 
   return (
     <div className="kt">
@@ -108,8 +74,10 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
           </div>
         )}
       </div>
-      <Intro tree={tree} now={now} since={since} onOpen={onOpen} />
-      {grown && <Legend per={grown.plan.per} grain={grown.plan.grain} heaps={tree.river.grain} capped={grown.plan.capped} />}
+      {grown && grown.around.intro !== 'none' && (
+        <Intro tree={tree} now={now} since={since} short={grown.around.intro === 'line'} onOpen={onOpen} />
+      )}
+      {grown?.around.legend && <Legend per={grown.plan.per} grain={grown.plan.grain} heaps={tree.river.grain} capped={grown.plan.capped} />}
     </div>
   );
 }
