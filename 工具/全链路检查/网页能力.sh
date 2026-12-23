@@ -58,7 +58,6 @@ backup_now "存了带原版的网页再备份一回"
 rm $cap_picture
 backup_now "原版里那张没了再备份一回"
 cap_missing="select count(*) from backup_differences where kind = 'missing' and folder = (select folder from items where id = $cap_id)"
-for _ in {1..100}; do (( $(sqlite3 "file:$library/数据库/核心库.sqlite?mode=ro" $cap_missing) > 0 )) && break; sleep 0.1; done
 (( $(sqlite3 "file:$library/数据库/核心库.sqlite?mode=ro" $cap_missing) > 0 )) \
   || { print -r -- "✗ 原版里那张没了，备份完后台没比出来只剩备份里有"; exit 1; }
 print -r -- "✓ 原版里的图在本机丢了，备份比得出来（防：原版/ 里的文件不在比对范围里，丢了没人知道）"

@@ -2,10 +2,6 @@
 # 用它的 ev、check、expect、save、$cell、$rows、$author、$app、$work、$library、$backup_disk、$backup_pw、$media_port。
 # 真窗口、真后台、真 restic 走一遍用户会做的：存一条带图的、立即备份；原网站上这张图没了；删了已下载的（同右键「删除已下载的图片」），
 # 那一格换成「原图已不可访问」，下面一颗「从备份恢复」；点了，后台从备份盘取回这张，详情当场换成资料库里那张，资料库里的文件一个字节不差。
-snapshots() {
-  RESTIC_PASSWORD=$backup_pw "$app/Contents/MacOS/restic" --repo $backup_disk/himind备份 --cache-dir $work/restic缓存 snapshots --json 2>/dev/null \
-    | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))'
-}
 cp $work/图/photo.jpg $work/图/找回.jpg
 save 9020 e2e_restore "全链路检查：删了以后从备份找回的一条" "http://127.0.0.1:$media_port/找回.jpg" "http://127.0.0.1:$media_port/clip.mp4"
 # 只认图：同一条的视频也在下，正在下的临时文件（2.mp4.sb-…）会一闪而过，别把它当成图（2026-12-15 #507 的 CI 碰到过：拷它时它已经改了名）
@@ -14,13 +10,7 @@ for _ in {1..100}; do kept=( $library/收藏/X/@e2e_restore/*/图片/*.(jpg|jpeg
   exit 1; }
 picture=${kept[1]}
 cp $picture $work/找回前.jpg
-before=$(snapshots)
-ev "document.querySelector('.settings [data-row=立即备份] button').click(); true" >/dev/null
-for _ in {1..200}; do (( $(snapshots) > before )) && break; sleep 0.1; done
-(( $(snapshots) > before )) || { print -r -- "✗ 存了带图的那条再点「立即备份」，备份盘里没多出一份"; exit 1; }
-expect "又备份了一回：写已完成（这条的图进了备份）" \
-  "document.querySelector('.settings [data-row=立即备份] .set-desc')?.textContent.endsWith(' · 已完成') === true
-    && !document.querySelector('.settings [data-row=立即备份] button')?.disabled"
+backup_now "存了带图的那条再备份一回"
 rm $work/图/找回.jpg
 
 ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null

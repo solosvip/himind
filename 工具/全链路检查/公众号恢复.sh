@@ -45,28 +45,10 @@ picture=${kept[1]}
 cp $picture $work/公众号找回前
 
 # 两回备份：头一回带着这张图；第二回之前本机这张没了（不是在 himind 里删的），比出来只剩备份里有
-# 最新那份是什么时候做的（清旧版本会让总份数不增，看最新那份换没换）
-newest() {
-  RESTIC_PASSWORD=$backup_pw "$app/Contents/MacOS/restic" --repo $backup_disk/himind备份 --cache-dir $work/restic缓存 snapshots --json 2>/dev/null \
-    | python3 -c 'import json, sys; print(max((one["time"] for one in json.load(sys.stdin)), default=""))'
-}
-backup_now() {
-  # 前一段从备份恢复完，后台自己接着备份一回，比对、清旧版本时按钮在忙、点了不算：等它空下来
-  expect "$1：上一回备份做完了，「立即备份」点得了（检查自己的准备）" \
-    "(() => { const b = document.querySelector('.settings [data-row=立即备份] button');
-      return !!b && !b.disabled && b.getAttribute('aria-busy') !== 'true' && b.textContent.trim() === '立即备份'; })()"
-  local before=$(newest)
-  ev "document.querySelector('.settings [data-row=立即备份] button').click(); true" >/dev/null
-  for _ in {1..200}; do [[ $(newest) > $before ]] && break; sleep 0.1; done
-  [[ $(newest) > $before ]] || { print -r -- "✗ $1：点「立即备份」，备份盘里没多出新的一份（最新的还是 $before）"; exit 1; }
-  expect "$1：写已完成" "document.querySelector('.settings [data-row=立即备份] .set-desc')?.textContent.endsWith(' · 已完成') === true
-    && !document.querySelector('.settings [data-row=立即备份] button')?.disabled"
-}
 backup_now "存了带图的公众号再备份一回"
 rm $picture
 backup_now "本机那张没了再备份一回"
 missing="select count(*) from backup_differences where kind = 'missing' and folder = (select folder from items where id = $article_id)"
-for _ in {1..100}; do (( $(sqlite3 "file:$library/数据库/核心库.sqlite?mode=ro" $missing) > 0 )) && break; sleep 0.1; done
 (( $(sqlite3 "file:$library/数据库/核心库.sqlite?mode=ro" $missing) > 0 )) || { print -r -- "✗ 本机那张没了，备份完后台没比出来只剩备份里有"; exit 1; }
 
 ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null

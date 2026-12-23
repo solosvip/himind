@@ -6,6 +6,7 @@
 backup_pw=e2e-backup-pass-1
 backup_disk=$work/备份盘
 mkdir -p $backup_disk
+source $here/等备份.sh
 ev "document.querySelector('[data-foot=settings]').click(); true" >/dev/null
 expect "打开设置" "!!document.querySelector('.sb [data-tab=备份]')"
 ev "document.querySelector('.sb [data-tab=备份]').click(); true" >/dev/null
@@ -34,6 +35,7 @@ ev "document.querySelector('.settings [data-row=立即备份] button').click(); 
 expect "点「立即备份」：拍快照、传完，写刚刚备份过（防：后台叫不动应用里带的 restic）" \
   "/^上次备份：刚刚/.test(document.querySelector('.settings [data-destination] .set-desc')?.textContent ?? '') && \
   document.querySelector('.settings [data-row=立即备份] .set-desc')?.textContent.endsWith(' · 已完成') === true"
+expect "比对、清理也做完了，按钮又能点（检查自己的准备）" "$backup_idle"
 [[ ! -e $library/.备份快照 ]] || { print -r -- "✗ 备份完，拍快照用的临时文件夹还留在资料库里"; exit 1; }
 print -r -- "✓ 拍快照用的临时文件夹备份完就删了"
 
