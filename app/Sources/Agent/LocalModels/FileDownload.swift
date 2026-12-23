@@ -123,7 +123,8 @@ private final class RangeFetch: NSObject, URLSessionDataDelegate, @unchecked Sen
         if offset > 0 { request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
         let session = URLSession(configuration: network, delegate: self, delegateQueue: nil)
         defer {
-            session.invalidateAndCancel()
+            // 走到这里它唯一的任务已经做完或取消了。不用 invalidateAndCancel：Linux 上它去数没做完的任务，和正在划掉的撞上就崩
+            session.finishTasksAndInvalidate()
             try? handle.close()
         }
         try await withTaskCancellationHandler {

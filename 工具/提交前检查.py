@@ -27,6 +27,9 @@
   十二、行宽：改由护栏套件查（scripts/guard/，数字在 scripts/guard/guard.json；提交前由 .githooks/pre-commit 先跑它），这里不再查。
   十三、插件版本：浏览器插件/ 里（不算 检查/）有文件改了，manifest.json 的 version 要比原来大，不然 Chrome 里的插件不会自己更新。
       怎么查的在 工具/查插件版本.py（比的对象和十一一样），它的小测试是 工具/查插件版本的测试.py。
+  十四、作废网络会话：app/ 里不用 invalidateAndCancel，用 finishTasksAndInvalidate（先等任务做完、或自己取消掉）。
+      Linux 的 invalidateAndCancel 去数没做完的任务，和正在划掉的撞上，整个检查程序就崩（偶发，待定第 226 张）。
+      注释行不查；确实要用的，在那一行写「作废例外：原因」。
 
 用法（在仓库根目录运行）：
   python3 工具/提交前检查.py          查这次要提交的文件（git add 过的），内容也按要提交的版本查
@@ -242,6 +245,28 @@ def 核对共用会话(path, text):
     return 问题
 
 
+# ———— 十四、作废网络会话 ————
+
+def 查作废会话(全量, 改动):
+    候选 = _受管文件() if 全量 else [p for s, p, _o in 改动 if s != 'D']
+    读 = _读硬盘 if 全量 else _读暂存区
+    问题 = []
+    for path in 候选:
+        if path.startswith('app/') and path.endswith('.swift'):
+            问题 += 核对作废会话(path, 读(path) or '')
+    return 问题
+
+
+def 核对作废会话(path, text):
+    """一个 Swift 文件里用 invalidateAndCancel 的地方；不读文件，小测试在 工具/提交前检查的测试.py。"""
+    问题 = []
+    for 行号, 行 in enumerate(text.splitlines(), 1):
+        if 'invalidateAndCancel' in 行 and not 行.lstrip().startswith('//') and '作废例外：' not in 行:
+            问题.append('%s 第 %d 行：用 invalidateAndCancel 作废网络会话，Linux 上偶尔把整个检查程序弄崩。\n'
+                      '    怎么改：任务都做完了、或自己取消掉了，换成 finishTasksAndInvalidate；确实要用的，在那一行写「作废例外：原因」。' % (path, 行号))
+    return 问题
+
+
 # ———— 九、界面文字不带省略号 ————
 
 省略号查的地方 = ('web/src/', 'app/Sources/', '浏览器插件/')
@@ -367,6 +392,7 @@ def main(argv):
             ('快捷键写法', 查快捷键(全量, 改动)),
             ('检查里找菜单项', 查菜单项(全量, 改动)),
             ('测试里读地址', 查共用会话(全量, 改动)),
+            ('作废网络会话', 查作废会话(全量, 改动)),
             ('界面文字不带省略号', 查省略号(全量, 改动)),
             ('合并冲突没合完', 查冲突标记(全量, 改动)),
             ('版本管理的旧条目', 查版本条目(全量, 改动)),
