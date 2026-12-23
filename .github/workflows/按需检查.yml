@@ -30,7 +30,8 @@ jobs:
   backend:
     name: ${{ inputs.what }} ${{ matrix.part }}
     if: inputs.what == '百万条' || inputs.what == '备份快慢'
-    runs-on: ubuntu-24.04
+    # 量后台快慢的用 ARM，和平时的「后台规模」一样，数才比得了；「百万条 2/2」量的是网页，要开浏览器，用普通机器
+    runs-on: ${{ inputs.what == '百万条' && matrix.part == '2/2' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false

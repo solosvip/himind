@@ -38,7 +38,7 @@ enum BackupErase {
     /// only：只在这几份里去掉的那几处，路径 → 那几份的编号（拖进来的文件：别的几份里同名的是另一个文件）
     static func steps(_ targets: [Target], spared: [String: [String]], whole: Set<String>, only: [String: Set<String>] = [:],
                       snapshots: [Restic.Snapshot]) -> [Step] {
-        // 几十万处只有几十个时间：一个时间只读一回，读一回要零点几毫秒
+        // 几十万处只有几十个时间：一个时间只读一回。下面都用 date，不用 Restic.Snapshot.date（那个每问一次重读一遍）
         let times = Set(snapshots.map(\.time) + targets.map(\.time) + spared.values.joined())
         let dates = Dictionary(uniqueKeysWithValues: times.map { ($0, Restic.time($0) ?? .distantPast) })
         let date = { (time: String) in dates[time] ?? .distantPast }
@@ -57,12 +57,14 @@ enum BackupErase {
         let cuts = Set(spans.map(\.after) + spans.map(\.upTo)).sorted()
         let picked = only.keys.sorted()
         let groups = Dictionary(grouping: snapshots) { snapshot -> [Int] in
-            [cuts.firstIndex { $0 >= snapshot.date } ?? cuts.count] + picked.indices.filter { only[picked[$0]]?.contains(snapshot.id) == true }
+            let at = date(snapshot.time)
+            return [cuts.firstIndex { $0 >= at } ?? cuts.count] + picked.indices.filter { only[picked[$0]]?.contains(snapshot.id) == true }
         }
         return groups.sorted { $0.key.lexicographicallyPrecedes($1.key) }.compactMap { _, some in
             guard let one = some.first else { return nil }
-            let paths = spans.filter { $0.after < one.date && one.date <= $0.upTo && only[$0.path]?.contains(one.id) != false }.map(\.path)
-            return paths.isEmpty ? nil : Step(snapshots: some.sorted { $0.date < $1.date }, paths: paths.sorted())
+            let at = date(one.time)
+            let paths = spans.filter { $0.after < at && at <= $0.upTo && only[$0.path]?.contains(one.id) != false }.map(\.path)
+            return paths.isEmpty ? nil : Step(snapshots: some.sorted { date($0.time) < date($1.time) }, paths: paths.sorted())
         }
     }
 

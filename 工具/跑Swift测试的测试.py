@@ -88,7 +88,9 @@ class 跑Swift测试(unittest.TestCase):
 
     def test_留在临时文件夹里的认得出(self):
         with tempfile.TemporaryDirectory() as 夹, mock.patch.dict(os.environ, {'TMPDIR': 夹}):
-            for 名 in ('himind-search-scale-1', 'semantic-x', 'himind-检查版-1', 'himind-后台-2', f'himind-tests-{os.getpid()}', 'himind-tests-99999999', '别人的'):
+            # himind-shots 是「盯着跑」停掉时抓的现场：防卡住的那一回再多报一样「留下了临时文件」，看的人以为有两处毛病
+            for 名 in ('himind-search-scale-1', 'semantic-x', 'himind-检查版-1', 'himind-后台-2', f'himind-tests-{os.getpid()}', 'himind-tests-99999999',
+                      '别人的', 'himind-shots'):
                 (Path(夹) / 名).mkdir()
             self.assertEqual(跑.临时留下的(), ['himind-search-scale-1', 'himind-tests-99999999', 'semantic-x'])
 
