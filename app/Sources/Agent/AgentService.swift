@@ -79,7 +79,6 @@ struct AgentService: Sendable {
     /// liveTrial 是会动的网页怎么试放（不写就在看不见的窗口里真放，LiveTrial；检查换成假的，不开窗口）
     /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
     /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
-    /// answerLimit 是一个连接从连上起最多开几秒，到点还没回完就断开（检查放长：电脑忙时后台抢不到线程，答得慢不算坏）
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
@@ -108,7 +107,7 @@ struct AgentService: Sendable {
                       sharingPort: UInt16 = 0, programSecrets: any AISecrets = KeychainSecrets.programs,
                       bundledPlugin: String? = PluginHome.bundledVersion(), youtubeReleases: YouTubeToolReleases? = nil,
                       liveTrial: LivePages.Trial? = nil, coverShot: CoverShot.Take? = nil,
-                      videoConverter: VideoConverter = .live, answerLimit: Double = HTTPServer.idleSeconds) throws -> AgentService {
+                      videoConverter: VideoConverter = .live) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
@@ -239,7 +238,7 @@ struct AgentService: Sendable {
             // 从备份还原另给 restore、导入旧推文另给 imports；各自再查是谁来的），翻译给 translate，视频另下一档给 videos，导出给 exports，
             // 转文字给 transcribe，本地模型给 local，「开始使用」清单给 startList，设置的「统计」给 stats，
             // 窗口里放 YouTube 嵌的中转页给 youtube，别的都没有
-            server = try HTTPServer(port: port, maxBodyBytes: PluginProtocol.maxPageBytes, idle: answerLimit) { request in
+            server = try HTTPServer(port: port, maxBodyBytes: PluginProtocol.maxPageBytes) { request in
                 if request.path == AgentStatus.path || request.path == AgentStatus.stallPath { return await status.handle(request) }
                 if request.path.hasPrefix(ListImage.prefix + "/") { return await images.handle(request) }
                 if request.path == YouTubeEmbed.path { return await youtube.handle(request) }

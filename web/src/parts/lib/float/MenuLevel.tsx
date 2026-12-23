@@ -114,7 +114,7 @@ function place(el: HTMLElement, menu: OpenMenu, level: number, from: number, box
   if (level === 0) {
     if (menu.at instanceof HTMLElement && menu.above) {
       // 横着贴按钮，竖着让开整条控制栏
-      const button = rect(menu.at), edge = rect(menu.above);
+      const button = resting(menu.at), edge = resting(menu.above);
       return placeAbove({ ...edge, left: button.left, width: edge.left + edge.width - button.left }, size, view, { align: 'end', gap: tokenPx('--sp-6'), margin });
     }
     return menu.at instanceof HTMLElement
@@ -141,6 +141,26 @@ function settled(el: HTMLElement): Box {
   // offsetWidth、offsetHeight 凑成整数，量出来的带小数（菜单是 border-box，宽高就是外框）
   const size = getComputedStyle(el);
   return { left, top, width: parseFloat(size.width), height: parseFloat(size.height) };
+}
+
+// 滑到头以后在哪：它或外面几层可能正在滑（播放器的控制栏从底下 8 像素处滑上来），照这一刻量到的摆，它滑到位了菜单不跟着挪，
+// 中间那道缝就没了（待定第 218 张）。正在滑的那几层，把这一刻挪了多少换成滑到头挪多少
+function resting(el: HTMLElement): Box {
+  const box = rect(el);
+  for (let at: HTMLElement | null = el; at; at = at.parentElement) {
+    const slide = at.getAnimations().find((one) => one instanceof CSSTransition && one.transitionProperty === 'translate');
+    if (!(slide?.effect instanceof KeyframeEffect)) continue;
+    const now = shift(getComputedStyle(at).translate), end = shift(slide.effect.getKeyframes().at(-1)?.translate);
+    box.left += end.x - now.x;
+    box.top += end.y - now.y;
+  }
+  return box;
+}
+
+/** 「0px 8px」挪了多少；「none」、没写的是没挪 */
+function shift(translate: unknown): { x: number; y: number } {
+  const [x, y] = String(translate).split(' ').map((one) => parseFloat(one) || 0);
+  return { x: x ?? 0, y: y ?? 0 };
 }
 
 const rect = (el: Element): Box => {
