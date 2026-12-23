@@ -41,24 +41,29 @@ extension Library {
 
     // MARK: - 带原话的几页：看到以前先对
 
+    /// 哪几条收藏的原话要对：等着沉淀的、这个条目的、这个主题引到的。都照号找（KnowledgeIndexTests 守着）
+    static let pendingSources = "JOIN kb_entries e ON e.item = k.id JOIN kb_sayings s ON s.entry = e.id WHERE s.state = 'pending'"
+    static let entrySources = "JOIN kb_entries e ON e.item = k.id WHERE e.id = ?"
+    static let topicSources = """
+        JOIN kb_entries e ON e.item = k.id JOIN kb_sayings s ON s.entry = e.id JOIN kb_supports u ON u.saying = s.id
+        JOIN kb_claims c ON c.id = u.claim JOIN kb_nodes f ON f.id = c.facet WHERE f.parent = ?
+        """
+
     /// 全部拆解方向（带正文和版本）、词表
     func knowledgeDirections() throws -> Knowledge.Directions { try knowledge.directionList() }
 
     func knowledgePending(limit: Int) throws -> [Knowledge.Pending] {
-        try catchUpKnowledge("JOIN kb_entries e ON e.item = k.id JOIN kb_sayings s ON s.entry = e.id WHERE s.state = 'pending'", [])
+        try catchUpKnowledge(Self.pendingSources, [])
         return try knowledge.pending(limit: limit)
     }
 
     func knowledgeEntry(_ id: String) throws -> Knowledge.Entry {
-        try catchUpKnowledge("JOIN kb_entries e ON e.item = k.id WHERE e.id = ?", [.text(id)])
+        try catchUpKnowledge(Self.entrySources, [.text(id)])
         return try knowledge.entry(id)
     }
 
     func knowledgeTopic(_ asked: String) throws -> Knowledge.Topic {
-        try catchUpKnowledge("""
-            JOIN kb_entries e ON e.item = k.id JOIN kb_sayings s ON s.entry = e.id JOIN kb_supports u ON u.saying = s.id
-            JOIN kb_claims c ON c.id = u.claim JOIN kb_nodes f ON f.id = c.facet WHERE f.parent = ?
-            """, [.text(knowledge.home(asked) ?? asked)])
+        try catchUpKnowledge(Self.topicSources, [.text(knowledge.home(asked) ?? asked)])
         return try knowledge.topic(asked)
     }
 

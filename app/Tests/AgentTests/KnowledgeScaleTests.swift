@@ -1,0 +1,100 @@
+import Foundation
+import Testing
+@testable import Agent
+
+// 三万条收藏、各拆一份、长成八百个主题的假库：开一个主题、列一个方向、左栏和全景的数，各有时限。内容全是编的。
+@Suite(.serialized) struct KnowledgeScaleTests {
+    static let count = 30_000, topics = 800
+    static let trunk = "n0000000001", branch = "n0000000101", topic = "n0000001001", direction = "d0000000001"
+
+    /// 直接写表造出来：走一遍拆和沉淀要造很久
+    static func seed(_ database: SQLite) throws {
+        let numbered = { (most: Int) in "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < \(most))" }
+        let at = "'2026-10-22T08:00:00.000Z'"
+        try database.transaction {
+            try database.execute("""
+                \(numbered(count))
+                INSERT INTO items (id, source, source_id, url, author_id, author_handle, published_at, saved_at, updated_at, folder, lead, needs_completion)
+                SELECT i, 'x', 'big-' || i, 'https://x.com/big/status/' || i, 'u' || (i % 500), 'big' || (i % 500), \(at),
+                       strftime('%Y-%m-%dT%H:%M:%fZ', 1609430400 + i * 5000, 'unixepoch'), \(at), '收藏/X/规模/' || i, '编造的收藏', 0 FROM n
+                """)
+            try database.execute("""
+                INSERT INTO kb_items (id, item_id, source, source_id, author, title, url, saved_at, checked, filed)
+                SELECT id, id, source, source_id, author_handle, lead, url, saved_at, 'v', 1 FROM items
+                """)
+            try database.execute("""
+                INSERT INTO kb_splits (item, direction, direction_version, text_version, model, at)
+                SELECT id, '\(direction)', 'v', 'v', '编的', saved_at FROM items
+                """)
+            try database.execute("""
+                INSERT INTO kb_entries (id, item, direction, position, title, summary, fields, body, quotes, direction_version, model, made_at, updated_at)
+                SELECT printf('e%010d', id), id, '\(direction)', 0, '第 ' || id || ' 份', '一句摘要', '[]', '', '[]', 'v', '编的', saved_at, saved_at FROM items
+                """)
+            try database.execute("""
+                \(numbered(8)) INSERT INTO kb_nodes (id, kind, position, name, created_at, updated_at)
+                SELECT printf('n%010d', i), 'trunk', i, '主干' || i, \(at), \(at) FROM n
+                """)
+            try database.execute("""
+                \(numbered(40)) INSERT INTO kb_nodes (id, kind, parent, position, name, created_at, updated_at)
+                SELECT printf('n%010d', 100 + i), 'branch', printf('n%010d', (i - 1) % 8 + 1), i, '分支' || i, \(at), \(at) FROM n
+                """)
+            try database.execute("""
+                \(numbered(topics)) INSERT INTO kb_nodes (id, kind, parent, position, name, line, created_at, updated_at)
+                SELECT printf('n%010d', 1000 + i), 'topic', printf('n%010d', 100 + (i - 1) % 40 + 1), i, '主题' || i, '一句话', \(at), \(at) FROM n
+                """)
+            try database.execute("""
+                \(numbered(topics * 2)) INSERT INTO kb_nodes (id, kind, parent, position, name, created_at, updated_at)
+                SELECT printf('f%010d', i), 'facet', printf('n%010d', 1000 + (i - 1) % \(topics) + 1), i, '面' || i, \(at), \(at) FROM n
+                """)
+            try database.execute("""
+                \(numbered(topics * 6)) INSERT INTO kb_claims (id, facet, position, text, kind, mark, why, checked, updated_at)
+                SELECT printf('s%010d', i), printf('f%010d', (i - 1) % \(topics * 2) + 1), i, '一句说法', '做法', 'single', '', '[]', \(at) FROM n
+                """)
+            try database.execute("""
+                INSERT INTO kb_sayings (id, entry, position, text, kind, quotes, state)
+                SELECT printf('c%010d', item), id, 0, '他说的一句', '做法', '[]', 'settled' FROM kb_entries
+                """)
+            try database.execute("""
+                INSERT INTO kb_supports (saying, claim, relation, at)
+                SELECT printf('c%010d', id), printf('s%010d', (id - 1) % \(topics * 6) + 1), 'same', \(at) FROM items
+                """)
+            try database.execute("""
+                \(numbered(topics * 2)) INSERT INTO kb_paragraphs (id, topic, facet, position, text, stale, updated_at)
+                SELECT printf('p%010d', i), printf('n%010d', 1000 + (i - 1) % \(topics) + 1), printf('f%010d', i), i, '一段话。', 0, \(at) FROM n
+                """)
+        }
+    }
+
+    @Test("三万条时：开一个主题、列一个方向、一个主干的页、左栏和全景，都不让人等") func limits() async throws {
+        let library = try KnowledgeLibraryTests.library()
+        _ = try await library.knowledgeDirections()
+        try await library.withKnowledge { try Self.seed($0.database) }
+        let zone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let ruler = try MachineRuler()
+        /// 连量五回取中间那回，照这台机器的快慢折算上限
+        func within(_ limit: Double, _ name: String, _ work: @escaping @Sendable (KnowledgeStore) throws -> Void) async throws {
+            var took: [Double] = []
+            for _ in 0..<5 {
+                let start = ContinuousClock.now
+                try await library.withKnowledge(work)
+                took.append(Double((ContinuousClock.now - start) / .milliseconds(1)))
+            }
+            let median = took.sorted()[2]
+            print("KNOWLEDGE_SCALE \(name) \(median) ms")
+            if case .slow(let allowed) = MachineRuler.judge(median, limit: limit, ruler: try ruler.measure()) {
+                Issue.record("\(name) 要 \(median) ms，照这台机器的快慢折算后上限 \(allowed) ms")
+            }
+        }
+        // 开库后头一回要把树数一遍
+        try await within(3000, "头一回看树") { store in
+            store.shape.reset()
+            _ = try store.tree(zone)
+        }
+        try await within(500, "左栏和全景") { _ = try $0.tree(zone) }
+        try await within(300, "开一个主题") { _ = try $0.topic(Self.topic) }
+        try await within(300, "列一个方向") { _ = try $0.entries(direction: Self.direction, offset: 0, limit: 50) }
+        try await within(400, "列到很后面") { _ = try $0.entries(direction: Self.direction, offset: 25_000, limit: 50) }
+        try await within(400, "一个主干的页") { _ = try $0.branch(Self.trunk, rows: 6) }
+        try await within(400, "各方向几条") { _ = try $0.directionList() }
+    }
+}

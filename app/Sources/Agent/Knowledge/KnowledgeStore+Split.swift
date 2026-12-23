@@ -47,8 +47,12 @@ extension KnowledgeStore {
     }
 
     /// 这几条收藏里，原文动过、原话还没照新的对过的（kb_items 的编号和收藏的编号）
+    static func uncheckedSQL(_ filter: String) -> String {
+        "SELECT DISTINCT k.id, k.item_id FROM kb_items k \(filter) AND k.checked IS NULL AND k.item_id IS NOT NULL"
+    }
+
     func unchecked(_ filter: String, _ values: [SQLite.Value]) throws -> [(kept: Int64, item: Int64)] {
-        try database.rows("SELECT DISTINCT k.id, k.item_id FROM kb_items k \(filter) AND k.checked IS NULL AND k.item_id IS NOT NULL", values)
+        try database.rows(Self.uncheckedSQL(filter), values)
             .compactMap { row in row[0].integer.flatMap { kept in row[1].integer.map { (kept, $0) } } }
     }
 }
