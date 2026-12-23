@@ -44,9 +44,9 @@ enum BackupErase {
         let date = { (time: String) in dates[time] ?? .distantPast }
         var spans: [Span] = [], folders: [String: Date] = [:]
         for target in targets {
-            let upTo = date(target.time)
-            if whole.contains(target.parent) {
-                folders[target.parent] = max(folders[target.parent] ?? .distantPast, upTo)
+            let upTo = date(target.time), parent = target.parent  // 十万处，在哪个文件夹只算一遍
+            if whole.contains(parent) {
+                folders[parent] = max(folders[parent] ?? .distantPast, upTo)
             } else {
                 let after = (spared[target.path] ?? []).map(date).filter { $0 <= upTo }.max()
                 spans.append(Span(path: target.path, after: after ?? .distantPast, upTo: upTo))
