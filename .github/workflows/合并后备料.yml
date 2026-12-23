@@ -76,19 +76,19 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      # 名字里带着浏览器版本：先备好机器再算，和 PR 那边算的才一样
+      - uses: ./.github/actions/备网页机器
+        with: { kind: 网页 }
       - id: main
         run: |
-          bash 工具/CI/装zsh.sh
-          echo "key=shots-$(zsh web/checks/shotsKey.sh HEAD)-all" >>"$GITHUB_OUTPUT"
+          key=$(zsh web/checks/shotsKey.sh HEAD)
+          echo "key=shots-$key-all" >>"$GITHUB_OUTPUT"
       - id: kept
         uses: actions/cache/restore@v6
         with:
           path: ~/himind-shots
           key: ${{ steps.main.outputs.key }}
           lookup-only: true
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: ./.github/actions/备网页机器
-        with: { kind: 网页 }
       - if: steps.kept.outputs.cache-hit != 'true'
         run: python3 工具/跑检查.py 主线截图
       - if: steps.kept.outputs.cache-hit != 'true'

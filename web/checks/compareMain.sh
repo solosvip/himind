@@ -173,7 +173,9 @@ guide_here='window.__fakeShell.settings.plugin = { seenAt: new Date().toISOStrin
 # 电脑上的视频（第 01 张）：照正式版的样子（?live）拖进一个苹果系统放不了的，等替换图和按钮画好、右下角那句话收起来
 drop_avi='(() => { const d = new DataTransfer(), at = document.querySelector(".list-pane .scroller"); d.items.add(new File(["a"], "老录像.avi"));'
 drop_avi+=' for (const t of ["dragenter", "drop"]) at.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); })()'
-cannot_ready='!!document.querySelector(".video-detail .vd-lost button") && !document.querySelector(".toast")'
+# 右下角的提示条要待满 4 秒才走，拍的是没有它的样子：先藏起来，不干等
+drop_avi+=';;document.querySelector(".toasts").style.visibility = "hidden"'
+cannot_ready='!!document.querySelector(".video-detail .vd-lost button")'
 shot_scenes=(
   "窗口-列表|1440x900|index.html|$win_ready||true"
   "窗口-详情|1440x900|index.html|$win_ready|$open_row|$has_detail"
