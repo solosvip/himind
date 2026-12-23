@@ -68,7 +68,15 @@ class Process: Foundation.Process, @unchecked Sendable {
         sigemptyset(&none)
         pthread_sigmask(SIG_SETMASK, &none, &before)
         defer { pthread_sigmask(SIG_SETMASK, &before, nil) }
+        for _ in 0..<200 {
+            do { return try super.run() } catch where Self.busy(error) { usleep(5000) }
+        }
         try super.run()
+    }
+
+    /// 刚写好的脚本马上跑，Linux 偶尔说「正被占着」：写它的那一下别的程序正好在起，换上自己之前也攥着写它的口子。等一下再起就行
+    private static func busy(_ error: any Error) -> Bool {
+        ((error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError)?.code == Int(ETXTBSY)
     }
 }
 
