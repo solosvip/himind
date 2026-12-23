@@ -3,7 +3,9 @@ import Foundation
 // 每个网页交给资料库的那一份（Contents，网页这条线第 02 张）：内容.md 给 AI 读。开头两条横线夹住来源、网站、作者、发布、保存、链接
 // （网页没写的不写那一行）；没认出正文的写明下面是整页的字；再下面是标题和正文（HTMLToMarkdown 从插件交来的正文转）。
 // 图按在正文里出现的先后编号，照设置「下载媒体」网页那一行下，没存好的写原地址（Source.remoteUntilStored）。
-// 列表那一行：标题、网页自己的简介（没写的是正文开头）、网站的名字和图标；右边的缩略图用网页的封面，没写封面的用正文第一张图。
+// 列表那一行：标题、网页自己的简介（没写的是正文开头）、网站的名字和图标；右边的缩略图用网页的封面。
+// 没写封面的、封面是全站统一宣传图的（插件不交）、写了可取不到的，用存好的原版拍第一屏（CoverShot，网页这条线第 10 张）；
+// 原版没有、拍不成的才退回正文第一张图，再没有就没有图。
 // 那一张是列表的样子，不管「下载媒体」勾没勾都存一份（Contents.File.always，网页这条线第 07 张）：有的网站不许别处直接引用它的图，
 // 照原地址画是一块空白。
 // 封面不在正文里的不写进 内容.md，也不算进按意思搜图片（多半是网站统一的宣传图），只给列表用。
@@ -22,9 +24,11 @@ enum WebContents {
         let body = try converted(page, images)
         let article = WebTranslation.Article(title: page.title, blocks: MarkdownBlocks.split(body.lines))
         let translations = annotations.translations
-        let listed = page.cover ?? images.first
-        let inBody = listed.map(images.contains) ?? false
-        let cover = listed.map(images.name)
+        // 网页自己给的封面取不到的当没给
+        let own = page.cover == annotations.lostCover ? nil : page.cover
+        let listed = own ?? CoverShot.address(fallback: images.first)
+        let inBody = images.contains(listed)
+        let cover = images.name(listed)
 
         var lines = ["---", "来源: " + Source.web.folder, "网站: \(FrontMatter.quoted(page.site))"]
         if !page.byline.isEmpty { lines.append("作者: \(FrontMatter.quoted(page.byline))") }
@@ -43,8 +47,7 @@ enum WebContents {
         let translated = WebTranslation.blocks(article, translations).map(MarkdownPlain.text).filter { !$0.isEmpty }
         let summary = !translated.isEmpty ? lead(translated.joined(separator: "\n")) : page.summary.isEmpty ? lead(body.plain) : lead(page.summary)
         contents.translatedLead = WebTranslation.title(article, translations)
-        contents.preview = ListPreview(authorName: page.site,
-                                       media: cover.map { [.init(name: $0, kind: .image, width: coverSize.width, height: coverSize.height)] } ?? [],
+        contents.preview = ListPreview(authorName: page.site, media: [.init(name: cover, kind: .image, width: coverSize.width, height: coverSize.height)],
                                        summary: summary.isEmpty ? nil : summary)
         contents.avatars = page.icon.map { [Contents.Avatar(authorId: page.link.siteId, url: $0)] } ?? []
         // 关键词搜索：网站的名字和域名、作者、标题、简介、正文；按意思搜：标题连正文一块（长的由 Passages 切），图另算

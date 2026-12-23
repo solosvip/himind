@@ -88,7 +88,8 @@ import Testing
         #expect(try await window(agent, MediaAPI.remove, #"{"ids":[\#(item)]}"#).status == 200)
         try agent.sql("INSERT INTO backup_places (difference, destination, time) SELECT id, 't7', '2026-12-01T00:00:00Z' FROM backup_differences")
         let found = try #require(try await saved(agent, item).backup)
-        #expect(found.folder == Self.folder && found.kinds == [.only] && found.places == ["t7"] && found.images == ["1.webp"], "\(found)")
+        #expect(found.folder == Self.folder && found.kinds == [.only] && found.places == ["t7"], "\(found)")
+        #expect(found.images == ["1.webp", "2.webp"], "2.webp 是列表那一张：没有原版可拍，拿正文第一张图顶的。\(found)")
     }
 
     @Test("原版里的图丢了：比差异时记成本机异常、详情带着名字能从备份恢复；重新抓取换下来的那些不算")

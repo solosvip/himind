@@ -6,6 +6,7 @@ import Foundation
 // 别的（记成没下成；回成功但给的是占位图的也算，Placeholders）。出了错怎么记在 record 里，两条队伍共用。
 // 公众号的视频（公众号这条线第 23 张）记的不是能直接要的地址（WechatVideoFile）：下的时候先叫 wechat 现取文章页拿新地址和要带的来路，再照常下。
 // Reddit 的视频（Reddit这条线第 04 张）记的是 DASH 清单：先要清单，挑一档画面、一档声音各下一份，再原样合成一个 mp4（DashVideo）。
+// 网页列表那一张是原版截图的（CoverShot，网页这条线第 10 张）：不上网，照存好的原版拍（CoverShots）；网页自己给的封面取不到的，记一笔换成它。
 struct MediaFetcher: Sendable {
     /// 公众号的一段视频现在去哪要：回带好来路的请求（WechatVideos.request）；取不到抛 Rejection
     typealias WechatVideo = @Sendable (_ item: Int64, _ video: String) async throws -> URLRequest
@@ -14,10 +15,12 @@ struct MediaFetcher: Sendable {
     private let session: URLSession
     private let videos: URLSession
     private let wechat: WechatVideo?
+    let covers: CoverShots
     private let converting = OneAtATime()
 
-    init(library: Library, network: URLSessionConfiguration, wechat: WechatVideo? = nil) {
+    init(library: Library, network: URLSessionConfiguration, wechat: WechatVideo? = nil, covers: CoverShots) {
         self.library = library
+        self.covers = covers
         session = URLSession(configuration: network)
         videos = URLSession(configuration: Self.videoNetwork(network))
         self.wechat = wechat
@@ -35,10 +38,10 @@ struct MediaFetcher: Sendable {
     /// 下好、转好、存好（资料库按还等着的名字写，下载途中被重新抓取去掉了的不写）
     func fetchAndStore(_ job: DownloadRecords.Job, quality: Int) async throws {
         switch job.kind {
+        case .image where CoverShot.isShot(job.url):
+            try await takeCover(job, quality: quality)
         case .image:
-            let data = try await fetch(job)
-            let encoded = try await converting.run { try ImageCoder.webp(data, quality: quality, thumbnail: job.listed) }
-            try await library.store(job, file: encoded.file, thumbnail: encoded.thumbnail, quality: quality)
+            try await storeImage(try await fetch(job), job, quality: quality)
         case .clip:
             let written = try await library.store(job, file: try await fetch(job), thumbnail: nil, quality: nil)
             if job.listed, case .file(let item, let url) = job.target, let file = written.first {
@@ -47,6 +50,36 @@ struct MediaFetcher: Sendable {
         case .video:
             try await fetchVideo(job)
         }
+    }
+
+    private func storeImage(_ data: Data, _ job: DownloadRecords.Job, quality: Int) async throws {
+        let encoded = try await converting.run { try ImageCoder.webp(data, quality: quality, thumbnail: job.listed) }
+        try await library.store(job, file: encoded.file, thumbnail: encoded.thumbnail, quality: quality)
+    }
+
+    /// 照原版拍；没有原版、拍不成的退回正文第一张图，那张也没有就记成拿不到（列表照没图的排，不算没下成）
+    private func takeCover(_ job: DownloadRecords.Job, quality: Int) async throws {
+        guard case .file(let item, _) = job.target else { throw Failure(description: "地址无效：\(job.url)") }
+        let shot = try await covers.shoot(item)
+        if case .picture(let data) = shot { return try await storeImage(data, job, quality: quality) }
+        if let fallback = CoverShot.fallback(in: job.url) {
+            do {
+                try await storeImage(try await firstImage(fallback, item: item), job, quality: quality)
+                if let shot { try await library.noteCover(item: item, shot) }
+                return
+            } catch where error is ImageCoder.Failure || (error as? Failure).map({ $0.kind != .retryLater }) == true {
+                AgentLog.write("第 \(item) 条网页的封面没拍成，正文第一张图也用不了：\(error)")
+            }
+        }
+        if case .missed = shot { throw Failure(description: DownloadRecords.coverMissed, kind: .gone) }
+        throw Failure(description: "原版拍不出封面", kind: .gone)
+    }
+
+    /// 正文第一张图：本机存着就用存着的，原网站可能早就没了
+    private func firstImage(_ url: String, item: Int64) async throws -> Data {
+        if let stored = try await library.storedImage(item: item, url: url), let data = try? Data(contentsOf: stored) { return data }
+        let referer = await library.referer(of: .file(item: item, url: url))
+        return try await Self.get(url, kind: .image, { try await session.data(for: Self.request($0, referer: referer)) }, discard: { _ in })
     }
 
     /// 缩略图做不出来只记日志：丢了能重建，不算这件下载失败
@@ -97,6 +130,8 @@ struct MediaFetcher: Sendable {
                 AgentLog.write("存 \(job.url) 时出错：\(error)")
                 try await library.failed(job, reason: "保存时出错，详细信息已记录在后台日志中")
             }
+            // 网页自己给的封面取不到（不是过一会儿就好的那种）：列表那一张换成原版的截图
+            if (error as? Failure)?.kind != .retryLater { await library.standInForCover(job) }
             return true
         } catch {
             AgentLog.write("\(job.url) 的下载结果没记上：\(error)")

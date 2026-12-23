@@ -3,16 +3,19 @@ import Foundation
 /// 把原版缺的字体、还没滚到的图补下来（网页这条线第 03 张）：整页打包不带字体，也不带没载入的图。
 /// 收下就开始，一次几样一起；带上来路（和浏览器里看那一页时一样，不然不少网站不给）。下不下来的不再要，框里那一处留空（webPage.ts）。
 /// 窗口这时就来看的，等正在下的那一样（part），不用重开。
+/// 一条补完了（没有缺的也算）叫一声 done：原版齐了，列表封面的截图照它重拍（CoverShots.add）。
 actor PageParts {
     static let atOnce = 6
     static let mostBytes = 20 << 20
 
     private let library: Library
     private let session: URLSession
+    private let done: @Sendable (Int64) async -> Void
     private var running: [String: Task<Data?, Never>] = [:]
     private var waiting: [Int64: Task<Void, Never>] = [:]
 
-    init(library: Library, network: URLSessionConfiguration) {
+    init(library: Library, network: URLSessionConfiguration, done: @escaping @Sendable (Int64) async -> Void = { _ in }) {
+        self.done = done
         self.library = library
         session = URLSession(configuration: network)
     }
@@ -23,6 +26,7 @@ actor PageParts {
         waiting[item] = Task {
             await before?.value
             await work(item)
+            if !Task.isCancelled { await done(item) }
         }
     }
 

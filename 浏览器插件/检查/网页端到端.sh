@@ -155,10 +155,22 @@ saved, site = json.load(open(sys.argv[1])), sys.argv[2]
 raw, ad = saved[site + "/framed"]["raw"], saved[site + "/ad"]["raw"]
 assert raw["title"] == "编的示意图" and raw["site"] == "" and raw["description"] == "", raw
 assert "框里第一段" in raw["content"] and "框里第二段" in raw["content"] and "未经核实" not in raw["content"] and raw["recognized"] is True, raw
-assert "frame" not in raw and raw["cover"].endswith("/cover.png"), raw
+assert "frame" not in raw and raw["cover"] == "", raw
 assert "未经核实" in ad["content"] and "框里第一段" not in ad["content"], ad
 PY
-print -r -- "✓ 内容在另一个来源的框里：正文读框里的；分享用的标题、简介全站一个样的不用，标题照标签页上的；自称广告的框不读"
+print -r -- "✓ 内容在另一个来源的框里：正文读框里的；分享用的标题、简介、封面全站一个样的不用，标题照标签页上的；自称广告的框不读"
+if [[ -n $real ]]; then
+  # 网页没给封面：真后台照存下的原版，在看不见的窗口里拍一张。后台挂主线程的办法改回 dispatchMain()，这里一开窗口它就崩
+  # 拍一张一两秒；检查用的后台没优化过，电脑忙时转成 WebP 要几十秒，没画出来的隔 1 分钟再拍：最多等两分钟
+  for i in {1..600}; do
+    shot=("$library"/收藏/网页/*/*编的示意图*/图片/*.webp(N))
+    (( $#shot )) && break
+    kill -0 "$backend_pid" 2>/dev/null || break
+    sleep 0.2
+  done
+  (( $#shot )) && kill -0 "$backend_pid" || { print -r -- "✗ 真后台没拍出原版的封面"; cat "$work/backend.log"; return 1; }
+  print -r -- "✓ 网页没给封面：真后台照原版拍了一张当封面，拍完还开着（防：一开看不见的窗口后台就崩）"
+fi
 
 ab eval "document.querySelector('himind-dot').remove()" >/dev/null
 ab wait --fn "!!document.querySelector('himind-dot')" >/dev/null

@@ -215,10 +215,10 @@
       site,
       author: author === site ? "" : author,
       published: published(found?.published),
-      // 网站给的标题是全站通用的，简介也是：不要，列表写正文开头
+      // 网站给的标题是全站通用的，简介、封面也是：不要，列表写正文开头、拿原版的截图当封面
       description: generic ? "" : line(found?.description),
       icon: icon(),
-      cover: absolute(meta("og:image", "twitter:image")) || "",
+      cover: generic ? "" : absolute(meta("og:image", "twitter:image")) || "",
       content,
       recognized,
       ...(frame && { frame }),
