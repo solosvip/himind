@@ -28,7 +28,7 @@ import Testing
         config.httpMaximumConnectionsPerHost = 64
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
+        defer { session.finishTasksAndInvalidate() }
         let start = ContinuousClock.now
         let completed = try await withThrowingTaskGroup(of: Bool.self, returning: Int.self) { group in
             for url in urls {
