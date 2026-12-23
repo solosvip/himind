@@ -8,6 +8,8 @@ import Shared
 // 还有 --sftp-command <命令>：备份到服务器时不开 ssh，用这条命令当 SFTP 服务器（本机的 /usr/libexec/sftp-server）；同样只许和 --library 一起写。
 // --memory <GB>：假装这台 Mac 一个本地模型都没装着时可用内存只有这么多（本机真跑看内存统筹排队，本地模型统一管理第 03 张）；同样只许和 --library 一起写。
 // --stall-limit <秒>：主线程或资料库多久没回话算卡住（平时 60 秒，待定 33；检查调短）；--stall-switch：多一条让资料库卡住的接口（StatusRoutes）。都只许和 --library 一起写。
+// --sample-limit <秒>：卡住退出前采「各条线停在哪」最多等多久（平时 10 秒，RestartLog）。检查调长：虚拟机里几路一起跑时
+// 10 秒会采不完（待定 130），等久一点只是检查慢一点；用户那边不变。同样只许和 --library 一起写。
 // --sharing-port <端口>：共享给本机其他程序的那个服务听哪个端口（docs/adr/0018）。用户的正式资料库固定 17862、不许写；
 // 写了 --library 没写它时由系统挑一个空的（检查、检查版绝不开 17862）。
 struct AgentOptions {
@@ -27,6 +29,7 @@ struct AgentOptions {
         case sftpCommand = "--sftp-command"
         case memory = "--memory"
         case stallLimit = "--stall-limit"
+        case sampleLimit = "--sample-limit"
         case sharingPort = "--sharing-port"
     }
 
@@ -52,6 +55,8 @@ struct AgentOptions {
     var memory: MemoryGate.Reading = .system(SystemMemory.available)
     /// 主线程或资料库多久没回话算卡住（StallWatch）
     var stallLimit: TimeInterval = 60
+    /// 卡住退出前采「各条线停在哪」最多等多久
+    var sampleLimit: TimeInterval = RestartLog.sampleLimit
     /// 检查用：开一条让资料库卡住的接口
     var stallSwitch = false
 
@@ -103,6 +108,11 @@ struct AgentOptions {
             guard !usesUserLibrary else { throw BadArgument(description: "--stall-limit 只给检查用，要和 --library 一起写") }
             guard let seconds = TimeInterval(limit), seconds >= 1 else { throw BadArgument(description: "--stall-limit 后面写几秒（至少 1）：\(limit)") }
             stallLimit = seconds
+        }
+        if let limit = values[.sampleLimit] {
+            guard !usesUserLibrary else { throw BadArgument(description: "--sample-limit 只给检查用，要和 --library 一起写") }
+            guard let seconds = TimeInterval(limit), seconds >= 1 else { throw BadArgument(description: "--sample-limit 后面写几秒（至少 1）：\(limit)") }
+            sampleLimit = seconds
         }
         if stallSwitch, usesUserLibrary { throw BadArgument(description: "--stall-switch 只给检查用，要和 --library 一起写") }
     }

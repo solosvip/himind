@@ -8,6 +8,7 @@ enum TestHTTP {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = RawHTTP.patience  // 和 TestAgent.get、post 一样有耐心（系统默认 60 秒）
         return URLSession(configuration: configuration)
     }()
 }

@@ -112,6 +112,15 @@ import Shared
         #expect(throws: AgentOptions.BadArgument.self) { try AgentOptions(arguments: ["--library", "/tmp/x", "--stall-limit", "0"], home: home) }
     }
 
+    @Test("--sample-limit：检查把采「各条线停在哪」最多等多久调长（待定 130）；用户的 himind 只等 10 秒（防：真卡住时没反应的时间被拖长）")
+    func sampleLimit() throws {
+        let home = URL(filePath: "/Users/someone")
+        #expect(try AgentOptions(arguments: [], home: home).sampleLimit == 10)
+        #expect(try AgentOptions(arguments: ["--library", "/tmp/x", "--sample-limit", "60"], home: home).sampleLimit == 60)
+        #expect(throws: AgentOptions.BadArgument.self) { try AgentOptions(arguments: ["--sample-limit", "60"], home: home) }
+        #expect(throws: AgentOptions.BadArgument.self) { try AgentOptions(arguments: ["--library", "/tmp/x", "--sample-limit", "0"], home: home) }
+    }
+
     @Test("不认识的参数报错") func unknownArgumentThrows() {
         #expect(throws: AgentOptions.BadArgument.self) {
             try AgentOptions(arguments: ["--libary", "/tmp/x"], home: URL(filePath: "/Users/someone"))

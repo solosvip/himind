@@ -1,5 +1,6 @@
 # 全链路检查的一段：后台卡住（待定 33，docs/adr/0013）。跑检查.sh 拼进来跑（source），接在「后台重启以后再存一条」后面，
-# 用它的 ev、expect、stop、start_agent、free_port、$app、$work、$library、$agent_port、$agent_pid、$rows、$author。列表这时是 4 条，最上面 @e2e_fourth。
+# 用它的 ev、expect、stop、start_agent、free_port、$app、$work、$library、$agent_port、$agent_pid、$rows、$author、$stall_flags。
+# 列表这时是 4 条，最上面 @e2e_fourth。
 # 两层：
 # - 后台自己盯着自己：另开一个后台（自己的临时资料库、空端口），叫它的资料库卡住，后台 3 秒（平时 60 秒）没等到回话就自己记下、退出（退出码 3）。
 # - 窗口盯着：叫正在用的后台卡住，外框隔 5 秒问一回（--pulse 5），没回音就让网页说正在重新启动、给后台发信号；后台记下是窗口发现的再退出。
@@ -13,11 +14,11 @@ stall() {
   code=$(curl -s -o $work/卡住.txt -w '%{http_code}' --data '' "http://127.0.0.1:$1/v1/agent/stall?seconds=$2")
   [[ $code == 200 ]] || { print -r -- "✗ 没能叫后台卡住（$code）：$(cat $work/卡住.txt)"; return 1; }
 }
-# 等后台自己退出（最多 30 秒），要它的退出码是 3（卡住了退出）：进程号 名字
+# 等后台自己退出（最多 240 秒：采样最多等 180 秒，见 $stall_flags），要它的退出码是 3（卡住了退出）：进程号 名字
 exits_stalled() {
   local pid=$1 name=$2 code=0
-  for _ in {1..300}; do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
-  if kill -0 $pid 2>/dev/null; then print -r -- "✗ $name：30 秒还没退出"; return 1; fi
+  for _ in {1..2400}; do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
+  if kill -0 $pid 2>/dev/null; then print -r -- "✗ $name：240 秒还没退出"; return 1; fi
   wait $pid || code=$?
   [[ $code == 3 ]] || { print -r -- "✗ $name：退出码是 $code，不是卡住退出的 3"; return 1; }
 }
@@ -35,7 +36,7 @@ PY
 
 # —— 后台自己盯着自己（待定 33）：资料库 3 秒没回话（平时 60 秒，检查调短），后台自己记下、退出，等系统再开
 self_port=$(free_port)
-"$app/Contents/MacOS/Agent" --library $work/卡住的资料库 --port $self_port --offline --stall-switch --stall-limit 3 >$work/卡住的后台.log 2>&1 &
+"$app/Contents/MacOS/Agent" --library $work/卡住的资料库 --port $self_port --offline $stall_flags --stall-limit 3 >$work/卡住的后台.log 2>&1 &
 self_pid=$!
 for _ in {1..50}; do curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$self_port/" && break; sleep 0.1; done
 # 这个后台不归跑检查.sh 的收尾管：没过时自己关掉它再退出

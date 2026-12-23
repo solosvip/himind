@@ -82,7 +82,9 @@ struct TestAgent {
                                                                                                           network: Downloads.offlineNetwork),
                                            liveTrial: liveTrial,
                                            // 转格式的 ffmpeg：不给假的就哪都找不到（绝不跑真的）
-                                           videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []))
+                                           videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []),
+                                           // 正式的满 30 秒就断开；检查里比等回话的耐心长，真没回话时由检查自己说「几秒没等到回话」
+                                           answerLimit: RawHTTP.patience + 30)
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）
         await agent.importResumed.value
         if fresh, downloadMedia { try await agent.library.setMediaDownload(.init(enabled: true, sources: [Source.x.id])) }
@@ -105,8 +107,10 @@ struct TestAgent {
     }
 
     /// wait：最多等几秒回话（备份要等 restic 算密码的钥匙，电脑忙时一次要好几秒，备份的检查等久一点）。
-    /// 默认 30 秒：只是「后台有没有回话」的耐心，没有检查拿它判对错。原来 10 秒，CI 里几路同时跑、4 个核全满时，
-    /// 假后台偶尔 10 秒抢不到线程（2026-12-02 #284：「按编号再要几条」10 秒没等到回话）；真卡死的照样抓得到，只是晚 20 秒报
+    /// 默认 120 秒：只是「后台有没有回话」的耐心，没有检查拿它判对错，真卡死的照样抓得到，只是晚一点报。原来 10 秒、后来 30 秒，
+    /// CI 里几路同时跑、这台 Mac 也忙的时候，假后台抢不到线程就过线（2026-12-02 #284、2026-12-23 #669）。
+    /// 两头都要放宽：后台自己平时满 30 秒就断开连接（HTTPServer.idleSeconds），检查里一起放长（start 里的 answerLimit）。
+    /// 别放到 180 秒：一行输出都没有满 180 秒，整段就被停掉了（工具/跑检查.sh 的盯着跑），看不出是哪一条
     func post(_ path: String, _ body: JSONValue, origin: String? = pluginOrigin, wait: Double = RawHTTP.patience) async throws -> Reply {
         try await send("POST", path, body: try body.encoded(), origin: origin, wait: wait)
     }
@@ -216,7 +220,7 @@ enum RawHTTP {
     struct Failure: Error, CustomStringConvertible { let description: String }
 
     /// 等后台回话的默认耐心（秒），见 TestAgent.post 的说明
-    static let patience: Double = 30
+    static let patience: Double = 120
 
     /// 没限同时跑几条时，超时多半是这个原因：直接敲 swift test，几百条一起跑，各自的假后台抢不到线程，成片超时，看着像代码坏了
     /// （2026-12-03 撞到过，docs/事故档案.md「Swift 全套直接跑成片超时」）。检查入口（工具/跑检查.sh 应用）限同时 6 条

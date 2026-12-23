@@ -179,7 +179,7 @@ wechat_open /s/Auto2247481001
 if [[ -z $real ]]; then
   toast_has "正在保存"
   check "公众号自动保存：打开文章不用点就存，存的时候提示「正在保存」、按钮转圈（防：自动存的时候页面上没动静）" \
-    "document.querySelector('$wechat_button').dataset.state === 'loading'"
+    "himindSeen.states.includes('loading') || JSON.stringify(himindSeen.states)"
 fi
 wechat_state saved
 toast_has "已保存「虚构公众号」的文章"

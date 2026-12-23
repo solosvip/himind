@@ -78,14 +78,15 @@ struct RestartLog: Sendable {
     /// 从 date 起自动重启过几次
     func count(since date: Date) -> Int { entries().filter { $0.at >= date }.count }
 
-    /// 系统自带的 sample 采这个进程一秒，各条线停在哪写进 file；最多等 10 秒（窗口那边发信号后等 20 秒就强制重开）。
+    /// 最多等采样多久：窗口那边发信号后等 20 秒就强制重开，后台自己先查 5 秒（StallWatch 的 confirm），要赶在那之前
+    static let sampleLimit: TimeInterval = 10
+
+    /// 系统自带的 sample 采这个进程一秒，各条线停在哪写进 file；最多等 limit。
     /// 睡着的那段不算（待定 74）：采到一半电脑睡了 12 秒，醒来当成超时，把快采好的删了。
     /// 没采成时把为什么写进 say（待定第 130 张：CI 里偶发没采到，只知道没采到，不知道是起不来、超时还是 sample 报了错）
-    static func sampleSelf(into file: URL) -> Bool { sampleSelf(into: file, now: StallWatch.awakeSeconds) }
-
     /// tool：检查换成一个会报错的小脚本，看报错时说的对不对
-    static func sampleSelf(into file: URL, limit: TimeInterval = 10, now: () -> TimeInterval, say: (String) -> Void = AgentLog.write,
-                           tool: URL = URL(filePath: "/usr/bin/sample")) -> Bool {
+    static func sampleSelf(into file: URL, limit: TimeInterval = RestartLog.sampleLimit, now: () -> TimeInterval = StallWatch.awakeSeconds,
+                           say: (String) -> Void = AgentLog.write, tool: URL = URL(filePath: "/usr/bin/sample")) -> Bool {
         let process = Process()
         process.executableURL = tool
         process.arguments = [String(ProcessInfo.processInfo.processIdentifier), "1", "-mayDie", "-file", file.path]
