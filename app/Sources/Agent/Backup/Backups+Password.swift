@@ -83,7 +83,7 @@ extension Backups {
             let finished = try await restic.runPastStaleLock(arguments, target: target, password: old, input: new)
             if finished.code == 0 { return nil }
             if finished.code == Restic.Code.wrongPassword {
-                let opened = try await restic.run(["cat", "config"], target: target, password: new)
+                let opened = try await restic.peek(target, password: new)
                 return opened.code == 0 ? nil : "旧密码和新密码均无法打开此位置的备份"
             }
             return finished.said.isEmpty ? "restic 退出码 \(finished.code)" : finished.said
