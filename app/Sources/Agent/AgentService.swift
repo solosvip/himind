@@ -336,13 +336,15 @@ struct AgentService: Sendable {
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
 
-    func stop() {
+    /// 只有检查用（正式的后台是整个进程退掉）。各样是一件件停的，回的这件活做完才真停了
+    @discardableResult
+    func stop() -> Task<Void, Never> {
         server.stop()
         sharingServer?.stop()
         // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
         oldVideos.cancel()
         oldCovers.cancel()
-        Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, filer, categoryFinder,
+        return Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, filer, categoryFinder,
                 localQueue, pageParts, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
