@@ -11,8 +11,10 @@ import Shared
 //   · 别的 Origin：网页发来的，一律拒收（浏览器插件/通用/协议.js 的约定）。
 // 另外只收发给本机名字（Host 是 127.0.0.1 或 localhost）的请求：别的网站把自己的域名临时指到 127.0.0.1（DNS 重绑定），
 // 它网页里发的同源请求不带 Origin，但 Host 是它自己的域名，靠这一条拦下，读不到收藏。
-// 请求体超过上限的，头一到就拒收，不先把它收进内存；连上了半天不发完的，到时间就断开。
-// 共享给本机其他程序的那个服务（docs/adr/0018）照另一套：只收不带 Origin 的、收全以后一直等回话（排队可能很久）、对方断开就取消那一件。
+// 请求体超过上限的，头一到就拒收，不先把它收进内存；连上了半天不发完的，到时间就断开。收全交出去了的一直等到有回话：
+// 活已经在做，这时断开，对方只当没成，himind 这边却照样做完了（电脑忙时保存一条要半分钟以上，插件说没连上，其实存好了）。
+// 回话写出去了，对方半天一点都不收的，也断开。
+// 共享给本机其他程序的那个服务（docs/adr/0018）照另一套：只收不带 Origin 的、对方断开就取消那一件。
 //
 // 用系统的 socket 听，不用 Network 框架的 NWListener：刚停掉的后台（或检查里的假后台）回过话的连接还在
 // 系统里留半分钟（TIME_WAIT），NWListener 这时听同一个端口会失败（实测，开了 allowLocalEndpointReuse 也一样），
@@ -104,10 +106,8 @@ final class HTTPServer: Sendable {
         setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))  // 对方先断开时不让整个后台被系统杀掉
         let exchange = Exchange(DispatchIO(type: .stream, fileDescriptor: client, queue: queue) { _ in close(client) })
         exchange.io.setLimit(lowWater: 1)
-        // 到点还没收全的断开；等回话的规矩下，收全交出去了就不断（交出去时 task 已经有了）
-        queue.asyncAfter(deadline: .now() + idle) { [rules] in
-            if exchange.task == nil || !rules.waits(for: exchange.head?.path ?? "") { exchange.finish() }
-        }
+        // 到点还没收全的断开；收全交出去了就不断（交出去时 task 已经有了）
+        queue.asyncAfter(deadline: .now() + idle) { if exchange.task == nil { exchange.finish() } }
         exchange.io.read(offset: 0, length: .max, queue: queue) { [weak self] done, data, _ in
             guard let self else { return }
             guard !exchange.answered else {
@@ -148,7 +148,20 @@ final class HTTPServer: Sendable {
         exchange.answered = true
         exchange.sent = true
         let bytes = rules.decorate(response, origin).serialized().withUnsafeBytes { DispatchData(bytes: $0) }
-        exchange.io.write(offset: 0, data: bytes, queue: queue) { done, _, _ in if done { exchange.finish() } }
+        exchange.io.write(offset: 0, data: bytes, queue: queue) { done, _, _ in
+            exchange.taken += 1
+            if done { exchange.finish() }
+        }
+        watch(exchange)
+    }
+
+    /// 回话写出去以后，对方连着 idle 那么久一点都没收走，断开：不然这条连接和这份回话一直占着。收得慢、一直在收的不算
+    private func watch(_ exchange: Exchange) {
+        let before = exchange.taken
+        queue.asyncAfter(deadline: .now() + idle) { [self, weak exchange] in
+            guard let exchange else { return }
+            if exchange.taken == before { exchange.finish() } else { watch(exchange) }
+        }
     }
 
     /// Host 头写的是本机：127.0.0.1、localhost，后面可以带端口
@@ -185,6 +198,8 @@ private final class Exchange: @unchecked Sendable {
     var answered = false
     /// 回话已经开始写出去了（这之后读到头是自己断开的，不算对方断开）
     var sent = false
+    /// 对方收走过几回（回话是一段一段写出去的，对方不收就写不动）
+    var taken = 0
     /// 收全以后交给处理的那一件
     var task: Task<Void, Never>?
     private var finished = false

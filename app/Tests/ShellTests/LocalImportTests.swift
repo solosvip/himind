@@ -125,9 +125,25 @@ import Testing
         #expect(heard.added["unsupported"] as? [String] == ["素材.zip", "文件夹.mp4"])
         #expect(heard.added["accepts"] as? [String] == ["视频"] && heard.added["cancelled"] as? Bool == false)
         let progress = heard.messages.filter { $0["type"] as? String == "adding" }
-        #expect(progress.first?["total"] as? Int == 4 && progress.contains { ($0["progress"] as? Double ?? 0) > 0 && ($0["progress"] as? Double ?? 0) < 1 })
+        // 只认拷到头那一下，它一定送得到；中间几下机器忙时会合成最后这一下（见下一条）
+        #expect(progress.first?["total"] as? Int == 4 && progress.contains { $0["progress"] as? Double == 1 })
         #expect(Self.staged(folder).isEmpty)
         #expect(FileManager.default.fileExists(atPath: first.path) && FileManager.default.fileExists(atPath: zip.path))
+    }
+
+    // 进度只留最新一下。拷贝已经开工、主线程还没开始等的那一瞬，机器忙得把主线程挤下去，9 MB 的三下就合成最后一下，看不到中间的
+    // （2026-12-23 量过：处理器占满时 150 回里 1 回）。这不算错，所以一遍遍拷，看到一回中间的就算过
+    @MainActor @Test("拷到一半也报到几成，不是等拷完才动")
+    func halfway() async throws {
+        let (importer, _, heard, folder) = try Self.start()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = try Self.write(folder, "a.mp4")
+        for _ in Patience() {
+            importer.add([file])
+            await importer.running?.value
+            if heard.messages.contains(where: { 0.01..<1 ~= $0["progress"] as? Double ?? 0 }) { return }
+        }
+        Issue.record("一次中间的进度都没报：\(Patience.ranOut)")
     }
 
     @MainActor @Test("老的 .doc：单独说那一句（几个也只说一回），不叫后台收；和别的收不了的混着各说各的")

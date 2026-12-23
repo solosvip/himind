@@ -84,9 +84,7 @@ struct TestAgent {
                                                                                                           network: Downloads.offlineNetwork),
                                            liveTrial: liveTrial, coverShot: coverShot,
                                            // 转格式的 ffmpeg：不给假的就哪都找不到（绝不跑真的）
-                                           videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []),
-                                           // 正式的满 30 秒就断开；检查里比等回话的耐心长，真没回话时由检查自己说「几秒没等到回话」
-                                           answerLimit: RawHTTP.patience + 30)
+                                           videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []))
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）
         await agent.importResumed.value
         if fresh, downloadMedia { try await agent.library.setMediaDownload(.init(enabled: true, sources: [Source.x.id])) }
@@ -111,7 +109,6 @@ struct TestAgent {
     /// wait：最多等几秒回话（备份要等 restic 算密码的钥匙，电脑忙时一次要好几秒，备份的检查等久一点）。
     /// 默认 120 秒：只是「后台有没有回话」的耐心，没有检查拿它判对错，真卡死的照样抓得到，只是晚一点报。原来 10 秒、后来 30 秒，
     /// CI 里几路同时跑、这台 Mac 也忙的时候，假后台抢不到线程就过线（2026-12-02 #284、2026-12-23 #669）。
-    /// 两头都要放宽：后台自己平时满 30 秒就断开连接（HTTPServer.idleSeconds），检查里一起放长（start 里的 answerLimit）。
     /// 别放到 180 秒：一行输出都没有满 180 秒，整段就被停掉了（工具/跑检查.py 的盯着跑），看不出是哪一条
     func post(_ path: String, _ body: JSONValue, origin: String? = pluginOrigin, wait: Double = RawHTTP.patience) async throws -> Reply {
         try await send("POST", path, body: try body.encoded(), origin: origin, wait: wait)

@@ -118,6 +118,28 @@ expect "挑 2 倍：马上换，菜单不关，选着的换过来（防：要重
 ab eval "$V.choose('1080p'); true" >/dev/null
 expect "挑 1080p：换成那一档的地址、接着放，不叫后台下（防：换清晰度从头放、把存着的换掉了）" "$V.player(0).src === $V.webm + '#1080' && !$V.player(0).paused && $V.player(0).playbackRate === 2 && window.__fakeShell.video.asked.every((one) => one.id !== $V.two)"
 ab press Escape >/dev/null
+# 控制栏还在从底下滑上来就点「⋯」：把滑的那一下停在刚开始再点，点开了再放它滑到头（待定 218：照滑到一半的摆，它滑到位菜单不跟着挪）
+expect "菜单收了（检查自己的准备）" "$V.levels().length === 0"
+ab eval --stdin >/dev/null <<JS
+(() => {
+  const bar = $V.cells()[0].querySelector('.player-controls');
+  Object.assign(bar.style, { transition: 'none', translate: '0 8px' });
+  void bar.offsetHeight;
+  Object.assign(bar.style, { transition: '', translate: '' });
+  void bar.offsetHeight;
+  window.__vdSlide = bar.getAnimations().find((one) => one.transitionProperty === 'translate');
+  window.__vdSlide.pause();
+  window.__vdSlide.currentTime = 0;
+  $V.cells()[0].querySelector('.player-more').click();
+  return true;
+})()
+JS
+expect "「⋯」点开了，控制栏还停在底下 8 像素（检查自己的准备）" "$V.menu().length > 1 && getComputedStyle($V.cells()[0].querySelector('.player-controls')).translate === '0px 8px'"
+ab eval "window.__vdSlide.finish(); true" >/dev/null
+expect "控制栏还在往上滑时点「⋯」：它滑到位以后，菜单底边离它还是 6（防：点得快，菜单压在控制栏上）" "(() => {
+  const menu = $V.levels()[0].getBoundingClientRect().bottom, bar = $V.cells()[0].querySelector('.player-bar').getBoundingClientRect().top;
+  return Math.abs(bar - menu - 6) < 1 || JSON.stringify({ 菜单底边: menu, 控制栏上沿: bar }); })()"
+ab press Escape >/dev/null
 # 音量：指着喇叭，上面竖着浮出来；拖的时候跟手，拖出去没松手不收，松了手鼠标不在上面才收
 V_pop="$V.cells()[0].querySelector('.player-volume-pop')"; V_slide="$V.cells()[0].querySelector('.player-volume-slider')"
 ab eval "$V.player(0).volume = 0.5; $V.player(0).muted = false; true" >/dev/null
