@@ -110,7 +110,7 @@ final class ItemPreviews {
         }
     }
 
-    /// 这几条收藏各自的封面和它的宽、高：列表那一行里的头一张小图；没有的不写（知识库的条目，v0.4.677）
+    /// 这几条收藏各自的封面和它的宽、高：列表那一行里的头一张小图；没有的不写（知识库的条目，v0.4.719）
     func covers(_ items: [Int64]) throws -> [Int64: (url: String, size: [Int])] {
         guard !items.isEmpty else { return [:] }
         let marks = Array(repeating: "?", count: items.count).joined(separator: ",")
@@ -130,7 +130,7 @@ final class ItemPreviews {
         return covers
     }
 
-    /// 一条收藏里这几张图（照下载地址认）的小图，条目写着讲的是第几张图时画（v0.4.677）
+    /// 一条收藏里这几张图（照下载地址认）的小图，条目写着讲的是第几张图时画（v0.4.719）
     func thumbs(item: Int64, urls: [String]) throws -> [String: String] {
         guard !urls.isEmpty else { return [:] }
         return try database.rows("""

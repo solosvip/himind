@@ -110,7 +110,7 @@ protocol SourceAdapter: Sendable {
     func onlineVideo(in raw: JSONValue) -> OnlineVideo?
     /// 这条自带的视频文字（YouTube 的字幕，Source.captions）：存、重新抓取时资料库写进 .视频文字.json；没有字幕、原始数据读不懂是空的
     func captions(in raw: JSONValue) -> [VideoCaptions]
-    /// 多少人存了（X 的书签、小红书和抖音的收藏）：知识库拆一条时记下来（v0.4.677）；平台没给、原始数据读不懂是 nil
+    /// 多少人存了（X 的书签、小红书和抖音的收藏）：知识库拆一条时记下来（v0.4.719）；平台没给、原始数据读不懂是 nil
     func saves(in raw: JSONValue) -> Int?
     /// 翻译（TranslateAPI）这一回要翻的几条：part 是正文那一回（TranslateAPI.Request.main）或一条评论的编号；
     /// 只列外文、有字的（翻过的也列，资料库自己跳过）。这个来源不能翻抛 400，part 说的评论不在抛 404
