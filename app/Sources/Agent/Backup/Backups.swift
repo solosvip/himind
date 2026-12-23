@@ -408,12 +408,7 @@ actor Backups {
             let arguments = ["backup", ".", "--host", Self.host, "--tag", Self.himindTag, "--tag", try await ownTag(), "--tag", mac.tag,
                              "--group-by", "host,paths,tags"] + (look?.parent.map { ["--parent", $0] } ?? [])
                 + library.notBackedUp.flatMap { ["--exclude", Self.pattern($0)] }
-            var finished = try await restic.run(arguments, target: target, password: password, in: library.root, progress: send)
-            if finished.code == Restic.Code.locked {
-                // 上次没退干净（电脑断电、后台被强行关掉）留下的锁：只放掉已经没人用的，再来一次
-                _ = try await restic.run(["unlock"], target: target, password: password)
-                finished = try await restic.run(arguments, target: target, password: password, in: library.root, progress: send)
-            }
+            let finished = try await restic.runPastStaleLock(arguments, target: target, password: password, in: library.root, progress: send)
             return (Self.outcome(finished, root: library.realRoot), finished, look)
         } catch {
             return (.init(result: .failed, message: "\(error)"), nil, look)

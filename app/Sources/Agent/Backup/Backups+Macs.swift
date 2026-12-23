@@ -45,7 +45,7 @@ extension Backups {
     }
 
     private func snapshots(_ destination: BackupRecords.Destination, _ target: Restic.Target, password: String) async throws -> [Restic.Snapshot] {
-        let listed = try await restic.run(["snapshots"] + (try await ownFilter()), target: target, password: password, keep: true)
+        let listed = try await restic.runPastStaleLock(["snapshots"] + (try await ownFilter()), target: target, password: password, keep: true)
         guard listed.code == 0, let all = Restic.snapshots(listed.output) else { throw Failed("restic 没列成", listed) }
         return all
     }
