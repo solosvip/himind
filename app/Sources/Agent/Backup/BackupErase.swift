@@ -34,8 +34,10 @@ enum BackupErase {
         var upTo: Date
     }
 
-    /// spared：没要删的几处，名字 → 最后在哪几份；whole：里面的全要删的文件夹（写一行就够，快得多）
-    static func steps(_ targets: [Target], spared: [String: [String]], whole: Set<String>, snapshots: [Restic.Snapshot]) -> [Step] {
+    /// spared：没要删的几处，名字 → 最后在哪几份；whole：里面的全要删的文件夹（写一行就够，快得多）；
+    /// only：只在这几份里去掉的那几处，路径 → 那几份的编号（拖进来的文件：别的几份里同名的是另一个文件）
+    static func steps(_ targets: [Target], spared: [String: [String]], whole: Set<String>, only: [String: Set<String>] = [:],
+                      snapshots: [Restic.Snapshot]) -> [Step] {
         // 几十万处只有几十个时间：一个时间只读一回，读一回要零点几毫秒
         let times = Set(snapshots.map(\.time) + targets.map(\.time) + spared.values.joined())
         let dates = Dictionary(uniqueKeysWithValues: times.map { ($0, Restic.time($0) ?? .distantPast) })
@@ -53,10 +55,13 @@ enum BackupErase {
         spans += folders.map { Span(path: $0.key, upTo: $0.value) }
         // 两份之间没有哪一处的范围变了，要去掉的就一样，一起做
         let cuts = Set(spans.map(\.after) + spans.map(\.upTo)).sorted()
-        let groups = Dictionary(grouping: snapshots) { snapshot in cuts.firstIndex { $0 >= snapshot.date } ?? cuts.count }
-        return groups.sorted { $0.key < $1.key }.compactMap { _, some in
-            guard let one = some.first?.date else { return nil }
-            let paths = spans.filter { $0.after < one && one <= $0.upTo }.map(\.path)
+        let picked = only.keys.sorted()
+        let groups = Dictionary(grouping: snapshots) { snapshot -> [Int] in
+            [cuts.firstIndex { $0 >= snapshot.date } ?? cuts.count] + picked.indices.filter { only[picked[$0]]?.contains(snapshot.id) == true }
+        }
+        return groups.sorted { $0.key.lexicographicallyPrecedes($1.key) }.compactMap { _, some in
+            guard let one = some.first else { return nil }
+            let paths = spans.filter { $0.after < one.date && one.date <= $0.upTo && only[$0.path]?.contains(one.id) != false }.map(\.path)
             return paths.isEmpty ? nil : Step(snapshots: some.sorted { $0.date < $1.date }, paths: paths.sorted())
         }
     }

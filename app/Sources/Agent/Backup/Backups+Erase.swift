@@ -99,9 +99,14 @@ extension Backups {
             try await must(["forget"] + half, target, place, password: password)
             all.removeAll { half.contains($0.id) }
         }
+        // 拖进来的文件另认是哪几份；认不准的这一回整条不删，别的照删，删完说出来
+        let dragged = try await draggedCopies(work.dragged, in: all, target, password: password)
+        let targets = work.targets.filter { !dragged.unknown.contains($0.folder) }
+        let unsure: Failed? = dragged.unknown.isEmpty ? nil : Failed("有 \(dragged.unknown.count) 条收藏无法确认备份中的同名文件，暂不从备份删除")
+        if targets.isEmpty, let unsure { throw unsure }
         let before = await size(target, password: password)
-        let steps = BackupErase.steps(work.targets, spared: work.spared, whole: work.whole, snapshots: all)
-        let total = max(steps.reduce(0) { $0 + $1.snapshots.count }, 1), ids = work.targets.map(\.id)
+        let steps = BackupErase.steps(targets, spared: work.spared, whole: work.whole, only: dragged.mine, snapshots: all)
+        let total = max(steps.reduce(0) { $0 + $1.snapshots.count }, 1), ids = targets.map(\.id)
         var done = 0
         for kept in [false, true] {
             if kept { try await library.eraseBegan(ids, destination: destination.id) }
@@ -115,7 +120,7 @@ extension Backups {
             }
         }
         mark(BackupAPI.Running(phase: .erase, destination: destination.id, fraction: 1))
-        let checked = try await verify(work.targets, target, password: password)
+        let checked = try await verify(targets, target, password: password)
         try await must(["prune", "--max-unused", "0"], target, place, password: password)
         let after = await size(target, password: password)
         let freed = before.flatMap { before in after.map { max(before - $0, 0) } }
@@ -123,6 +128,7 @@ extension Backups {
         AgentLog.write("「\(destination.name)」从备份删除了 \(ids.count) 个文件")
         // 里面已经没人要的留存版本顺手去掉（核对时列的那份接着用：prune 只清数据，不动旧版本列表）；没去成的下回清旧版本时再去
         try? await forgetUnwantedKept(destination, target, password: password, listed: checked)
+        if let unsure { throw unsure }
     }
 
     /// 这几份里去掉这几处：新的写好了才去掉旧的，时间、标签照旧
