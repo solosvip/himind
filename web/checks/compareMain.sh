@@ -13,6 +13,11 @@
 
 shots=/tmp/himind-shots/${repo:t}
 rm -rf -- $shots
+# 时间花在哪：做完一步记一笔，最后照名字合起来印一行（几个浏览器同时画，合计比真过去的时间长）
+zmodload zsh/datetime
+mkdir -p $work/截图/花在哪
+shot_at=$EPOCHREALTIME
+spent_on() { print -r -- "$1 $(( EPOCHREALTIME - shot_at ))" >>$work/截图/花在哪/${shot_session:-备}; shot_at=$EPOCHREALTIME; }
 base=${HIMIND_BASE:-origin/main}
 git -C $repo rev-parse -q --verify "$base^{commit}" >/dev/null || { print -r -- "✗ 截图对比：找不到要比的那一版 $base（本机先 git fetch；CI 里看检查配置有没有先取 main）"; return 1; }
 
@@ -41,6 +46,7 @@ if [[ -z $only_keep ]] && diff -rq $web/dist $main_web/dist >/dev/null 2>&1; the
   print -r -- "✓ 截图对比：这次打包出来的网页和 $base 的逐字节一样，样子不会变，不用比"
   return 0
 fi
+spent_on 打包主线
 mkdir -p $site/main
 ln -s $main_web/dist $site/main/web
 ln -s $repo/新原型 $site/main/新原型
@@ -277,10 +283,13 @@ stage_scene() {
   ab set viewport $w $h >/dev/null
   ab open "http://127.0.0.1:$port/$root/$page" >/dev/null
   browser_open=1
+  spent_on 打开
   wait_for "$ready" || return 1
+  spent_on 等画出来
   # 一打开就自动开着的那一条也先等它标成读过：下面几步点得快慢不一样，「未读」后面的数会差一（待定第 57 张）。每回等之前忘掉上回看到的数
   ab eval "window.__unreadSeen = undefined; $no_motion; $steady_glass" >/dev/null
   wait_for "$read_settled" || return 1
+  spent_on 等标成读过
   # 鼠标先放到右下角不碰按钮的地方，免得停在哪个按钮上冒出悬停说明
   ab mouse move $((w - 2)) $((h - 2)) >/dev/null
   for step in ${(s:;;:)act}; do
@@ -292,14 +301,18 @@ stage_scene() {
     fi
     sleep 0.3
   done
+  spent_on 点那几步
   wait_for "$after" || return 1
+  spent_on 等摆好
   # 什么都没做的页，上面已经等过一回了
   if [[ -n $act ]]; then
     ab eval "window.__unreadSeen = undefined" >/dev/null
     wait_for "$read_settled" || return 1
+    spent_on 等标成读过
   fi
   ab eval "$settle_js" >/dev/null
   wait_for 'window.__settled === true' || return 1
+  spent_on 停稳
 }
 
 # 两张图有几个点不一样；比不了（大小不一样）回 -1。第四个是容差：差到多少才算一个点
@@ -333,6 +346,7 @@ fi
 shoot_main() {
   stage_scene main/web "${(@)parts[2,6]}" || return 1
   ab screenshot ${full:+--full} $dir/main.png >/dev/null
+  spent_on 拍主线
   [[ -z $kept ]] || { mkdir -p $kept; cp $dir/main.png $kept/$parts[1].写着; mv $kept/$parts[1].写着 $kept/$parts[1].png; }
 }
 # 两边比一回：主线那一边用 存着的 | 当场拍
@@ -359,6 +373,7 @@ compare_pair() {
       how="差得浅的 $count 点"
       (( count >= 0 && count < 100 )) && said=没变
     fi
+    spent_on 比
   fi
 }
 # 比一页，结果写进 $work/截图/结果/<第几页>：头一行 没变 | 变了 | 搭不起来，第二行差了多少，第三行几秒，第四行主线那一边是哪来的
@@ -384,18 +399,18 @@ compare_scene() {
 }
 # 一路：单开一个浏览器，领一页比一页；完了、出错了都关掉它
 shot_lane() {
-  shot_session=$session-shots-$1
+  shot_session=$session-shots-$1 shot_at=$EPOCHREALTIME
   trap 'ab close >/dev/null 2>&1 || true' EXIT
   local i
   ab close >/dev/null 2>&1 || true
   # 关掉以后紧接着的头一句偶尔收到 EOF、没做成（2026-12-10 虚拟机里碰到，窗口大小没设上），先开一页空白垫一下
   ab open about:blank >/dev/null 2>&1 || ab open about:blank >/dev/null
+  spent_on 开浏览器
   for i in {1..$#shot_scenes}; do
     mkdir $work/截图/领走/$i 2>/dev/null || continue
     compare_scene $i "$shot_scenes[i]"
   done
 }
-zmodload zsh/datetime
 mkdir -p $work/截图/领走 $work/截图/结果
 shot_pids=()
 for i in {1..${HIMIND_SHOTS_LANES:-3}}; do ( shot_lane $i ) & shot_pids+=$!; done
@@ -417,6 +432,8 @@ for i in {1..$#shot_scenes}; do
   esac
 done
 print -r -- "  截图对比每页几秒：${(j:、:)spent}"
+print -r -- "  时间花在哪（各浏览器合计）：$(cat $work/截图/花在哪/* | awk '{ s[$1] += $2; n[$1]++; if (n[$1] == 1) o[++k] = $1 }
+  END { for (i = 1; i <= k; i++) printf "%s%s %.1f 秒（%d 回）", (i > 1 ? "、" : ""), o[i], s[o[i]], n[o[i]] }')"
 if [[ -n $kept && -z $only_keep ]]; then
   print -r -- "  主线那一边：$from_kept 页用存着的"
   (( ! $#shot_again )) || print -r -- "  和存着的不一样、当场又拍了的 $#shot_again 页：${(j:、:)shot_again}"
