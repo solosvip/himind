@@ -10,7 +10,7 @@ import Testing
 @Suite struct SpawnBusyTests {
     @Test("刚写好的脚本马上跑，别的线程同时在起程序：回回都跑得起来（防：假程序偶尔说「正被占着」，检查白判没过）")
     func freshScripts() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "himind-busy-\(UUID().uuidString)")
+        let folder = TestTemp.root.appending(path: "himind-busy-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let others = Others()
