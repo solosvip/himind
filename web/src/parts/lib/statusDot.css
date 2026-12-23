@@ -1,0 +1,34 @@
+/* 状态小点：处理中会呼吸（减少动态效果时只变淡、不缩放），失败是红点，排着队是灰点 */
+.status-dot {
+  display: inline-block;
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--r-full);
+  background: var(--c-text-3);
+}
+
+.status-dot[data-state='running'] {
+  background: var(--c-accent);
+  animation: status-dot-breathe var(--dur-breathe) ease-in-out infinite;
+}
+
+.status-dot[data-state='failed'] {
+  background: var(--c-danger);
+}
+
+@keyframes status-dot-breathe {
+  50% {
+    opacity: var(--breathe-dim);
+    transform: scale(var(--breathe-scale));
+  }
+}
+
+/* 减少动态效果（第 40 张工单）：只变淡，关键帧里不写缩放 */
+@keyframes status-dot-fade {
+  50% { opacity: var(--breathe-dim); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-dot[data-state='running'] { animation-name: status-dot-fade; }
+}

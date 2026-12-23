@@ -1,0 +1,9 @@
+// 导航模块：现在在哪一页、详情开着哪条、前进后退（DESIGN.md「交互」返回）。对外只有这一个入口。
+export {
+  AUTHOR, authorOf, authorPage, CATEGORY, canGo, categoryOf, categoryPage, directoryPage, INBOX, inboxPage,
+  inDirectory, inInbox, inKb, inSearch, inSettings, inTrash, KB, KB_TYPE, kbPage, pageKey, SEARCH,
+  searchPage, searchText, SETTINGS, sourcePage, TRASH, UNSORTED, inUnsorted, unsortedPage,
+} from './lib/history';
+export type { NavState, Page } from './lib/history';
+export { navBack, navForward, navGo, navLeaveSettings, navOpen, navReload, useNav } from './lib/navStore';
+export { reachItem } from './lib/reachItem';

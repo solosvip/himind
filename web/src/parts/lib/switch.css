@@ -1,0 +1,36 @@
+/* 开关：38×22，关着是浅灰、开着是强调色；白圆点滑过去用控件的动法（0.24 秒、带一点回弹） */
+.switch {
+  position: relative;
+  flex: none;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-fill-press);
+  cursor: default;
+  transition: background-color var(--dur-control), opacity var(--dur-fast);
+}
+
+.switch-knob {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  width: var(--switch-knob);
+  height: var(--switch-knob);
+  border-radius: var(--r-full);
+  background: var(--c-block);
+  box-shadow: var(--sh-control);
+  transition: left var(--dur-control) var(--ease-control), width var(--dur-fast);
+}
+
+.switch:enabled:active .switch-knob { width: var(--switch-h); }
+.switch[aria-checked='true'] { background: var(--c-accent); }
+.switch[aria-checked='true'] .switch-knob { left: calc(var(--switch-w) - var(--switch-knob) - var(--sp-2)); }
+.switch[aria-checked='true']:enabled:active .switch-knob { left: calc(var(--switch-w) - var(--switch-h) - var(--sp-2)); }
+.switch:disabled { opacity: var(--disabled-opacity); }
+
+/* 减少动态效果（第 40 张工单）：白圆点不滑、按住时不拉长地过渡，直接换到另一头；底色照样渐变 */
+@media (prefers-reduced-motion: reduce) {
+  .switch-knob { transition: none; }
+}

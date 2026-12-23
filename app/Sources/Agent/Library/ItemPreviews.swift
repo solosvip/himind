@@ -1,0 +1,238 @@
+import Foundation
+import Shared
+
+/// 列表的派生信息和可用图片版本；和 items 一起写入。列表整段只查核心库，不打开收藏文件夹。
+final class ItemPreviews {
+    private struct Details {
+        let name: String
+        let stats: WindowAPI.Stats
+        let author: String
+        let version: String?
+        let summary: String?
+        let noteCount: Int?
+        let duration: Int?
+        let place: String?
+    }
+    private let database: SQLite
+    init(_ database: SQLite) { self.database = database }
+
+    /// 启动补旧收藏时没有收件事务；整条一起落库，失败仍算缺失，下次启动可重试。
+    func backfill(item: Int64, preview: ListPreview) throws {
+        try database.transaction { try record(item: item, preview: preview) }
+    }
+
+    func record(item: Int64, preview: ListPreview) throws {
+        let stats = preview.stats
+        try database.execute("""
+            INSERT INTO item_previews (item_id, author_name, replies, reposts, likes, views, summary, note_count, duration, place)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (item_id) DO UPDATE SET author_name = excluded.author_name, replies = excluded.replies,
+              reposts = excluded.reposts, likes = excluded.likes, views = excluded.views, summary = excluded.summary, note_count = excluded.note_count,
+              duration = excluded.duration, place = excluded.place
+            """, [.integer(item), .text(preview.authorName)] + [stats?.replies, stats?.reposts, stats?.likes, stats?.views].map(Self.number)
+                + [preview.summary.map(SQLite.Value.text) ?? .null, Self.number(preview.noteCount.map(Int64.init)),
+                   Self.number(preview.duration.map(Int64.init)), preview.place.map(SQLite.Value.text) ?? .null])
+        try database.execute("DELETE FROM preview_media WHERE item_id = ?", [.integer(item)])
+        for (position, media) in preview.media.prefix(ListPreview.mostMedia).enumerated() {
+            try database.execute("INSERT INTO preview_media (item_id, position, name, kind, width, height) VALUES (?, ?, ?, ?, ?, ?)",
+                                 [.integer(item), .integer(Int64(position)), .text(media.name), .text(media.kind.rawValue),
+                                  .integer(Int64(media.width)), .integer(Int64(media.height))])
+        }
+    }
+
+    func enrich(_ items: [WindowAPI.Item]) throws -> [WindowAPI.Item] {
+        guard !items.isEmpty else { return [] }
+        let marks = Array(repeating: "?", count: items.count).joined(separator: ",")
+        let ids = items.map { SQLite.Value.integer($0.id) }
+        let rows = try database.rows("""
+            SELECT p.item_id, p.author_name, p.replies, p.reposts, p.likes, p.views, a.version, i.author_id, p.summary, p.note_count, p.duration,
+              p.place
+            FROM item_previews p JOIN items i ON i.id = p.item_id
+            LEFT JOIN avatars a ON a.source = i.source AND a.author_id = i.author_id AND a.state = 'done'
+            WHERE p.item_id IN (\(marks))
+            """, ids)
+        var details: [Int64: Details] = [:]
+        for row in rows {
+            if let id = row[0].integer, let name = row[1].text, let author = row[7].text {
+                details[id] = Details(name: name, stats: WindowAPI.Stats(replies: row[2].integer, reposts: row[3].integer,
+                                                                      likes: row[4].integer, views: row[5].integer),
+                                      author: author, version: row[6].text, summary: row[8].text, noteCount: row[9].integer.map(Int.init),
+                                      duration: row[10].integer.map(Int.init), place: row[11].text)
+            }
+        }
+        let mediaRows = try database.rows("""
+            SELECT p.item_id, p.kind, p.width, p.height, p.name, f.thumbnail_version, f.thumbnail, f.state, f.preview, f.url, l.bytes
+            FROM preview_media p LEFT JOIN files f ON f.item_id = p.item_id AND f.name = p.name LEFT JOIN local_files l ON l.item_id = p.item_id
+            WHERE p.item_id IN (\(marks)) ORDER BY p.item_id, p.position
+            """, ids)
+        var media: [Int64: [WindowAPI.Media]] = [:]
+        // 网页列表那一张只画本机存着的（还在下的先占着位）：取不到、用户删掉了的照没图的排。
+        // 有的网站不许别处直接引用它的图，照原地址画是一大块空白（网页这条线第 07 张）
+        let storedOnly = Set(items.filter { $0.source == Source.web.id }.map(\.id))
+        for row in mediaRows {
+            if let id = row[0].integer, let kind = row[1].text.flatMap(WindowAPI.Media.Kind.init(rawValue:)),
+               let width = row[2].integer, let height = row[3].integer {
+                let state = row[7].text.flatMap(DownloadRecords.State.init(rawValue:))
+                if storedOnly.contains(id), let state, state != .done, state != .pending { continue }
+                let thumb: String? = switch state {
+                case .done where row[6].integer == 1:
+                    row[5].text.flatMap { version in
+                        row[4].text.flatMap { ListImage(path: "/thumb/\(id)/\(Self.thumbnailName($0))", version: version)?.string }
+                    }
+                // 不下载的（媒体下载第 01 张）、排着慢慢下还没下到的（第 02 张）：列表从原网站拿小一档的；动图只能拿它的静态图，没有就空着
+                case .remote, .slow: row[8].text ?? (kind != .clip ? row[9].text : nil)
+                // 电脑上的文件没有下载记录：小图取的时候现做
+                case nil: row[10].integer.flatMap { LocalThumbnails.address(item: id, bytes: $0) }
+                default: nil
+                }
+                media[id, default: []].append(.init(kind: kind, width: Int(width), height: Int(height), thumb: thumb, gone: state == .gone))
+            }
+        }
+        return items.map { original in
+            var item = original
+            if let detail = details[item.id] {
+                item.authorName = detail.name.isEmpty ? item.authorHandle : detail.name
+                item.stats = detail.stats.hasValues ? detail.stats : nil
+                item.summary = detail.summary
+                item.noteCount = detail.noteCount
+                item.duration = detail.duration.map(Self.durationText)
+                item.place = detail.place
+                item.avatar = detail.version.flatMap { version in
+                    ListImage(path: "/avatar/\(item.source)/\(detail.author)", version: version)?.string
+                }
+            }
+            item.media = media[item.id] ?? []
+            return item
+        }
+    }
+
+    /// 卡片上写的时长：「0:15」「1:56」「1:02:03」
+    static func durationText(_ seconds: Int) -> String {
+        let h = seconds / 3600, m = seconds / 60 % 60, s = seconds % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+
+    /// 每条只补一次；原文件缺失或坏了的留下，下一次启动仍可重试。
+    func missing() throws -> [(id: Int64, source: String, folder: String, saved: Date)] {
+        try database.rows("""
+            SELECT id, source, folder, saved_at FROM items LEFT JOIN item_previews ON item_id = id WHERE item_id IS NULL
+            """).compactMap { row in
+            guard let id = row[0].integer, let source = row[1].text, let folder = row[2].text,
+                  let saved = row[3].text.flatMap(CoreDatabase.date(from:)) else { return nil }
+            return (id, source, folder, saved)
+        }
+    }
+
+    /// 这几个来源里翻过的（列表那一行换成了译文的）；只存了链接、还没补全的没有译文，不在里面
+    func translated(sources: [String]) throws -> [(id: Int64, source: String, folder: String, saved: Date)] {
+        let marks = Array(repeating: "?", count: sources.count).joined(separator: ", ")
+        return try database.rows("""
+            SELECT id, source, folder, saved_at FROM items WHERE lead_translated IS NOT NULL AND source IN (\(marks)) ORDER BY id
+            """, sources.map(SQLite.Value.text)).compactMap { row in
+            guard let id = row[0].integer, let source = row[1].text, let folder = row[2].text,
+                  let saved = row[3].text.flatMap(CoreDatabase.date(from:)) else { return nil }
+            return (id, source, folder, saved)
+        }
+    }
+
+    /// 这个来源收着的全部
+    func of(source: String) throws -> [(id: Int64, source: String, folder: String, saved: Date)] {
+        try database.rows("SELECT id, folder, saved_at FROM items WHERE source = ? ORDER BY id", [.text(source)]).compactMap { row in
+            guard let id = row[0].integer, let folder = row[1].text, let saved = row[2].text.flatMap(CoreDatabase.date(from:)) else { return nil }
+            return (id, source, folder, saved)
+        }
+    }
+
+    /// 列表里正好 4 张图的推文：以前一条最多记 4 张，后面的可能没记上（Library.redoFourPictures）
+    func withFourPictures() throws -> [(id: Int64, source: String, folder: String, saved: Date)] {
+        try database.rows("""
+            SELECT id, source, folder, saved_at FROM items
+            WHERE source = ? AND (SELECT COUNT(*) FROM preview_media WHERE item_id = id) = 4 ORDER BY id
+            """, [.text(Source.x.id)]).compactMap { row in
+            guard let id = row[0].integer, let source = row[1].text, let folder = row[2].text,
+                  let saved = row[3].text.flatMap(CoreDatabase.date(from:)) else { return nil }
+            return (id, source, folder, saved)
+        }
+    }
+
+    private static func number(_ value: Int64?) -> SQLite.Value { value.map(SQLite.Value.integer) ?? .null }
+    static func thumbnailName(_ name: String) -> String { (name as NSString).deletingPathExtension + ".webp" }
+
+    /// 已有的图片只补版本，不重下；生成后一直保留，到下一次真正换图或重做才变。
+    func backfillVersions() throws {
+        try database.execute("UPDATE files SET thumbnail_version = lower(hex(randomblob(16))) WHERE thumbnail = 1 AND thumbnail_version IS NULL")
+        try database.execute("UPDATE avatars SET version = lower(hex(randomblob(16))) WHERE state = 'done' AND version IS NULL")
+    }
+
+    private func localBytes(_ item: Int64) throws -> Int64? {
+        try database.rows("SELECT bytes FROM local_files WHERE item_id = ?", [.integer(item)]).first?[0].integer
+    }
+
+    private func localThumbnail(_ item: Int64) throws -> String? {
+        try localBytes(item).flatMap { LocalThumbnails.address(item: item, bytes: $0) }
+    }
+
+    /// 列表那一行里画 shown 这个文件的是第几张（video：是视频的封面，那一张要照视频画），和一张小图：
+    /// 有缩略图用缩略图，没有就用原图（只有图片能用原图，动图的原文件是 MP4）；没存好的没有（搜索第 07 张）
+    func hitPlace(item: Int64, shown: String, video: Bool) throws -> (tile: Int?, thumb: String?) {
+        let tiles = try database.rows("SELECT name, kind FROM preview_media WHERE item_id = ? ORDER BY position", [.integer(item)])
+        let tile = tiles.firstIndex { $0[0].text == shown && (!video || $0[1].text == WindowAPI.Media.Kind.video.rawValue) }
+        guard let file = try database.rows(
+            "SELECT thumbnail, thumbnail_version, updated_at, kind FROM files WHERE item_id = ? AND name = ? AND state = 'done'",
+            [.integer(item), .text(shown)]).first else { return (tile, try localThumbnail(item)) }
+        if file[0].integer == 1, let version = file[1].text {
+            return (tile, ListImage(path: "/thumb/\(item)/\(Self.thumbnailName(shown))", version: version)?.string)
+        }
+        guard file[3].text == Contents.File.Kind.image.rawValue, let updated = file[2].text else { return (tile, nil) }
+        return (tile, ListImage(path: "/item/\(item)/\(shown)", version: Self.originalVersion(updated))?.string)
+    }
+
+    /// 这几条里本机有下好的图片、视频（动图算视频）的各是哪几条（搜索面板说「还在算」还是「没下载」，搜索第 07 张）。
+    /// 视频的封面也是下好的图片：只有视频、还排着的那几条也数进图片（排完就不数了）
+    func storedMedia(items: Set<Int64>) throws -> [Contents.Media.Kind: Set<Int64>] {
+        var found: [Contents.Media.Kind: Set<Int64>] = [:]
+        let ids = Array(items)
+        for start in stride(from: 0, to: ids.count, by: 500) {
+            let chunk = ids[start ..< min(start + 500, ids.count)]
+            let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+            for row in try database.rows("SELECT DISTINCT item_id, kind FROM files WHERE state = 'done' AND item_id IN (\(marks))", chunk.map { .integer($0) }) {
+                guard let item = row[0].integer, let kind = row[1].text.flatMap(Contents.File.Kind.init(rawValue:)) else { continue }
+                found[Contents.Media.Kind(kind), default: []].insert(item)
+            }
+        }
+        return found
+    }
+
+    /// 详情里的原文件是哪种（在 图片/ 还是 视频/）；核心库里没有这个名字是 nil
+    func originalKind(item: Int64, name: String) throws -> Contents.File.Kind? {
+        try database.rows("SELECT kind FROM files WHERE item_id = ? AND name = ?", [.integer(item), .text(name)])
+            .first?[0].text.flatMap(Contents.File.Kind.init(rawValue:))
+    }
+
+    func version(of target: ListImage.Target) throws -> String? {
+        switch target {
+        case .thumb(let item, let name):
+            let clipName = (name as NSString).deletingPathExtension + ".mp4"
+            return try database.rows("""
+                SELECT thumbnail_version FROM files WHERE item_id = ? AND (name = ? OR name = ?) AND thumbnail = 1 AND state = 'done'
+                """, [.integer(item), .text(name), .text(clipName)]).first?[0].text ?? localBytes(item).map(LocalThumbnails.version)
+        case .avatar(let source, let author):
+            return try database.rows("SELECT version FROM avatars WHERE source = ? AND author_id = ? AND state = 'done'",
+                                     [.text(source), .text(author)]).first?[0].text
+        case .original(let item, let name):
+            return try database.rows("SELECT updated_at FROM files WHERE item_id = ? AND name = ? AND state = 'done'",
+                                     [.integer(item), .text(name)]).first?[0].text.map(Self.originalVersion)
+        case .wechatVideo, .local:
+            return nil
+        }
+    }
+
+    /// 原尺寸图片的版本：存好的那一刻（files.updated_at），去掉地址里不收的冒号、点
+    static func originalVersion(_ updatedAt: String) -> String {
+        String(updatedAt.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "-" }.map(Character.init))
+    }
+
+    func itemsWithAvatar(source: String, author: String) throws -> [Int64] {
+        try database.rows("SELECT id FROM items WHERE source = ? AND author_id = ? ORDER BY id", [.text(source), .text(author)]).compactMap { $0[0].integer }
+    }
+}

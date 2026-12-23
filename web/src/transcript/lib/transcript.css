@@ -1,0 +1,151 @@
+/* 推文详情属性表里「视频文字」那一行（视频转文字待定第 29 张）：胶囊是 parts 的小号次要按钮（和「复制路径」一样），
+   点开的卡片浅灰底、圆角，时间线照视频详情的文字稿（左边一列时间，video-time-w）。只引用令牌（DESIGN.md 令牌区） */
+.vt {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+/* 胶囊里的点照自己的颜色（parts 的按钮把直接放进去的点染成字色，那是「在做」的点） */
+.vt-dot { display: inline-flex; }
+.vt-cap > .icon { color: var(--c-text-2); }
+
+.vt-note {
+  margin: 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.vt-card {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  margin-top: var(--sp-6);
+  padding: var(--sp-12) var(--sp-16) var(--sp-16);
+  border-radius: var(--r-float);
+  background: var(--c-fill);
+}
+
+.vt-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: var(--h-btn-sm);
+  margin-bottom: var(--sp-12);
+}
+
+.vt-card-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-left: auto;
+}
+
+.vt-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-12);
+  margin-top: var(--sp-12);
+}
+
+/* 谁转的、谁整理的：小字放在左边，「收起」照旧在右边 */
+.vt-models {
+  margin: 0 auto 0 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+/* 整理稿：一段一段，段和段之间空一点 */
+.vt-para {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--c-text);
+}
+
+.vt-para + .vt-para { margin-top: var(--sp-8); }
+
+/* 整理稿那一页上面的整理到哪了 */
+.vt-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  min-height: var(--h-btn-sm);
+  margin-bottom: var(--sp-8);
+}
+
+.vt-line .vt-note { font: var(--type-ui); }
+
+/* 时间线：左边一列时间（点了从那一秒放），右边那一段说的话 */
+.vt-seg {
+  display: grid;
+  grid-template-columns: var(--video-time-w) minmax(0, 1fr);
+  gap: var(--sp-12);
+  margin: 0 calc(-1 * var(--sp-8));
+  padding: var(--sp-2) var(--sp-8);
+  border-radius: var(--r-now);
+  font: var(--type-body);
+  color: var(--c-text);
+  transition: background-color var(--dur-control) var(--ease-out);
+}
+
+/* 每一句上下各让出 sp-2 给正在说时的底：两句之间还是 sp-4，整块的上下沿也照旧（外面那一层往回收 sp-2） */
+.vt-text[data-text='timeline'] { margin: calc(-1 * var(--sp-2)) 0; }
+
+/* 正在说的那一句（跟着放到哪亮，2026-12-17 用户在小样里选「浅蓝底」）：垫很浅的强调色底、时间变蓝，字不挪；
+   底比字左右各宽出 sp-8、上下各 sp-2，圆角 r-now */
+.vt-seg[data-now] { background: var(--c-now); }
+.vt-seg[data-now] .vt-at { color: var(--c-accent); }
+
+.vt-at {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  font: var(--type-mono);
+  line-height: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+  cursor: default;
+  transition: color var(--dur-control) var(--ease-out);
+}
+
+.vt-at:hover { color: var(--c-accent); text-decoration: underline; text-underline-offset: var(--sp-2); }
+.vt-at:active { color: var(--c-accent-press); }
+
+/* 视频详情里当正文（抖音这条线第 07 张）：没有底色；头一行左边「文字稿」，和原型视频详情的小标题一样大，
+   离「校对稿｜时间线」比按钮之间远一点；下面的字离头一行和原型的小标题离第一句一样近。
+   头一行一直和白块里的分段切换一样高（h-control-in），转好、校对好出了切换时「文字稿」不往下跳 */
+.vt-body .vt-card-head { min-height: var(--h-control-in); margin-bottom: var(--sp-8); }
+
+.vt-heading {
+  margin: 0 var(--sp-4) 0 0;
+  font: var(--type-body-strong);
+  color: var(--c-text);
+}
+
+/* 「回到正在说的」（BackToNow）：贴着详情这一栏的底边浮着（文字稿还在眼前时；滚过文字稿以后停在它末尾），左右在文字稿正中。
+   外面那一层不占地方（高 0），胶囊从它往上长 */
+.vt-back {
+  position: sticky;
+  bottom: var(--sp-16);
+  z-index: var(--z-sticky);
+  height: 0;
+}
+
+.vt-back > .capsule {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  animation: vt-back-in var(--dur-control) var(--ease-out);
+}
+
+@keyframes vt-back-in { from { opacity: 0; transform: translateY(var(--sp-8)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes vt-back-in { from { opacity: 0; } }
+}

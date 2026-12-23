@@ -1,0 +1,32 @@
+/* 「收集」页的来源总表（界面整理第 07 张）：左边图标、名字、小字，右边三列勾，列头一行小字。三列一样宽，勾都居中对着列头 */
+.set-sources { position: relative; }
+
+.set-source {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, var(--set-source-col));
+  align-items: center;
+  min-height: var(--h-set-row-2);
+  padding: 0 var(--sp-16);
+}
+
+.set-source + .set-source::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--sp-16) auto;
+  height: var(--line-box);
+  box-shadow: var(--sh-line-top);
+}
+
+.set-source-head { min-height: var(--h-set-row); font: var(--type-caption); color: var(--c-text-2-glass); text-align: center; }
+.set-source-name { display: flex; align-items: center; gap: var(--sp-12); min-width: 0; color: var(--c-icon); }
+.set-source-cell { display: flex; align-items: center; justify-content: center; }
+
+/* 只有一个勾、没有字：点得到的地方占满那一格，勾还在正中 */
+.set-source-cell .check-row { justify-content: center; width: 100%; min-height: var(--h-set-row); padding: 0; }
+
+/* 做不到的那一格 */
+.set-source-cell i { width: var(--sp-8); height: var(--line-box); background: var(--c-hairline-strong); }
+
+/* 点进「管理」以后最上面回「收集」的那一行 */
+.set-back { display: flex; margin-bottom: var(--sp-20); }

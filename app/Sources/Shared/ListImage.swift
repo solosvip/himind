@@ -1,0 +1,104 @@
+import Foundation
+
+/// 窗口可读的图片和原文件。只认几种固定地址，网页经外框转取，不暴露资料库里的路径：
+/// 列表的缩略图、头像，和详情里的原尺寸图片（图片/ 里的 1.webp，动图是 1.mp4；第 10 张工单）；
+/// 公众号原版里的视频（公众号这条线第 20 张）：不在资料库里，后台点了现取、转给播放器；
+/// 还有电脑上的文件那一条的原文件（电脑上的文件第 01 张，视频能放、图片能看大图、PDF 能翻页都读它）。
+public struct ListImage: Sendable, Equatable {
+    public enum Target: Sendable, Equatable {
+        case thumb(item: Int64, name: String)
+        case avatar(source: String, author: String)
+        /// 收藏文件夹 图片/ 里的那一份
+        case original(item: Int64, name: String)
+        /// 公众号原版里的一段视频（微信给的编号 wxv_…）：后台去微信现取（WechatVideos）
+        case wechatVideo(item: Int64, video: String)
+        /// 电脑上的文件那一条拷进资料库的原文件：地址里只有编号，文件名后台自己查
+        case local(item: Int64)
+    }
+
+    public static let prefix = "/v1/files"
+    public let target: Target
+    public let version: String?
+    private let path: String
+
+    public init?(path: String, version: String? = nil) {
+        guard version == nil || Self.component(version!) else { return nil }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 4, parts[0].isEmpty else { return nil }
+        switch parts[1] {
+        case "thumb":
+            guard let item = Self.item(parts[2]), Self.numbered(parts[3], extensions: [".webp"]) else { return nil }
+            target = .thumb(item: item, name: parts[3])
+        case "item":
+            guard let item = Self.item(parts[2]), Self.numbered(parts[3], extensions: [".webp", ".mp4"]) else { return nil }
+            target = .original(item: item, name: parts[3])
+        case "avatar":
+            guard Self.component(parts[2]), Self.component(parts[3]) else { return nil }
+            target = .avatar(source: parts[2], author: parts[3])
+        case "wxvideo":
+            guard let item = Self.item(parts[2]), Self.wechatVideo(parts[3]) else { return nil }
+            target = .wechatVideo(item: item, video: parts[3])
+        case "local":
+            guard let item = Self.item(parts[2]), parts[3] == "original" else { return nil }
+            target = .local(item: item)
+        default: return nil
+        }
+        self.path = path
+        self.version = version
+    }
+
+    public init?(url: URL) {
+        guard url.scheme == "himind", url.host() == "files", url.user == nil, url.password == nil, url.port == nil,
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.fragment == nil else { return nil }
+        let query = parts.queryItems ?? []
+        guard query.count <= 1, query.allSatisfy({ $0.name == "v" && $0.value != nil }) else { return nil }
+        self.init(path: url.path(percentEncoded: false), version: query.first?.value)
+    }
+
+    /// 已在构造时核对各段，写进整段列表时直接用文字，避免几千次建立、再拆开 URL。
+    public var string: String { "himind://files" + path + suffix }
+    public var url: URL { URL(string: string)! }
+    public var requestPath: String { Self.prefix + path + suffix }
+    public var cacheControl: String { version == nil ? "no-store" : "private, max-age=31536000, immutable" }
+    private var suffix: String { version.map { "?v=" + $0 } ?? "" }
+
+    /// 图片按什么类型回给网页
+    public var contentType: String {
+        switch target {
+        case .original(_, let name) where name.hasSuffix(".mp4"): return "video/mp4"
+        case .wechatVideo: return "video/mp4"
+        default: return "image/webp"
+        }
+    }
+
+    /// 电脑上的文件那一条的原文件
+    public static func local(item: Int64) -> ListImage { ListImage(path: "/local/\(item)/original")! }
+
+    /// 公众号原版里的一段视频的地址（公众号这条线第 20 张）
+    public static func wechatVideo(item: Int64, video: String) -> ListImage? {
+        ListImage(path: "/wxvideo/\(item)/\(video)")
+    }
+
+    /// 微信给视频的编号：wxv_ 后面一串数字
+    public static func wechatVideo(_ id: String) -> Bool {
+        id.hasPrefix("wxv_") && id.count > 4 && id.utf8.count <= 64 && id.utf8.dropFirst(4).allSatisfy { (48...57).contains($0) }
+    }
+
+    private static func item(_ text: String) -> Int64? {
+        guard text.utf8.allSatisfy({ (48...57).contains($0) }), let item = Int64(text), item > 0 else { return nil }
+        return item
+    }
+
+    /// 「编号.扩展名」，编号从 1 起
+    private static func numbered(_ name: String, extensions: [String]) -> Bool {
+        guard let ext = extensions.first(where: name.hasSuffix) else { return false }
+        let number = name.dropLast(ext.count)
+        return !number.isEmpty && number.utf8.allSatisfy({ (48...57).contains($0) }) && (Int64(number) ?? 0) > 0
+    }
+
+    private static func component(_ value: String) -> Bool {
+        !value.isEmpty && value.utf8.count <= 128 && value.utf8.allSatisfy {
+            (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
+        }
+    }
+}

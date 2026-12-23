@@ -1,0 +1,73 @@
+// 设置「AI 功能」里本机 AI 工具写什么（本机 AI 工具第 03、04、07、10 张）：每行下面那句；功能分配的下拉框分段（本机 AI 工具、接口模型），
+// 分给本机工具时第二个框列它的哪些模型；功能分到的工具用不了时那一行怎么说。
+import { CHATGPT_ID, type AIFeature, type AILocalState, type AILocalTool, type AIModels } from '../../bridge';
+import type { SelectHeading, SelectOption } from '../../parts';
+import { usedBy } from './aiFeatures';
+
+/** 能找出来的有哪几家（「重新查找」那一行写给用户看；后台的名单在 LocalToolCatalog） */
+export const SUPPORTED = 'Claude Code、Antigravity';
+
+/** 用不了时下拉框里那一项右边的短话（「还没登录」）；收着的框里只写名字，原因写在功能那一行下面 */
+const SHORT: Record<Exclude<AILocalState, 'ready'>, string> = {
+  missing: '找不到了',
+  not_logged_in: '还没登录',
+  too_old: '版本太旧',
+  not_official: '不是官方原版',
+  broken: '无法使用',
+};
+
+/** 一行下面那句：能用的写用的是什么订阅、用在哪；用不了的写原因和怎么办；找不到了的写找不到了、用在哪 */
+export function localDesc(ai: AIModels, tool: AILocalTool) {
+  const uses = usedBy(ai, tool.id);
+  const used = uses.length ? `用于${uses.join('、')}` : '未分配功能';
+  return tool.state === 'ready' || tool.state === 'missing' ? `${tool.note} · ${used}` : tool.note;
+}
+
+/** 这个功能分给的本机 AI 工具（分给接口模型的、没分的回 undefined；编号撞了先认接口模型，和后台一样） */
+export function toolFor(ai: AIModels, id: string | undefined): AILocalTool | undefined {
+  if (!id || ai.models.some((one) => one.id === id)) return undefined;
+  return ai.local.find((one) => one.id === id);
+}
+
+/** 功能那一行第二个框，用这个工具的哪个模型：默认模型，再是读到的名单；选过名单里没有的（名单不全）照样列在最前面 */
+export function modelOptions(tool: AILocalTool, chosen: string | undefined): SelectOption<string>[] {
+  const listed = tool.models.some((one) => one.id === chosen);
+  return [
+    { value: '', label: '默认模型' },
+    ...(chosen && !listed ? [{ value: chosen, label: chosen }] : []),
+    ...tool.models.map((one) => ({ value: one.id, label: one.name })),
+  ];
+}
+
+/** 功能分配的下拉框：不使用，再分几段——快速决策的先列决策模型（只有它能用），别的功能不列；
+ * 本机 AI 工具（最前面是 ChatGPT，account 是 chatgptOption 给的；再是能用的命令行工具，加上这个功能正用着、眼下用不了的那个）、接口模型；哪段一个都没有就不出那段 */
+export function featureOptions(
+  ai: AIModels,
+  feature: AIFeature,
+  chosen: string,
+  account: SelectOption<string> | null = null,
+): (SelectOption<string> | SelectHeading)[] {
+  const local = ai.local
+    .filter((tool) => tool.state === 'ready' || tool.id === chosen)
+    .map((tool) => ({ value: tool.id, label: tool.name, ...(tool.state === 'ready' ? {} : { note: SHORT[tool.state] }) }));
+  const tools = account ? [account, ...local] : local;
+  const deciders = feature === 'quickDecide' ? ai.models.filter((model) => model.format) : [];
+  const models = ai.models.filter((model) => !model.format);
+  const named = (list: typeof models) => list.map((model) => ({ value: model.id, label: model.name }));
+  return [
+    { value: '', label: '不使用' },
+    ...(deciders.length ? [{ heading: '决策模型' }, ...named(deciders)] : []),
+    ...(tools.length ? [{ heading: '本机 AI 工具' }, ...tools] : []),
+    ...(models.length ? [{ heading: '接口模型' }, ...named(models)] : []),
+  ];
+}
+
+/** 这个功能分到的那一个叫什么（接口模型的名字、本机 AI 工具的名字、ChatGPT）；没分是 null */
+export const nameOf = (ai: AIModels, id: string | undefined) =>
+  (id && (ai.models.find((one) => one.id === id)?.name ?? ai.local.find((one) => one.id === id)?.name ?? (id === CHATGPT_ID ? 'ChatGPT' : null))) || null;
+
+/** 分到的本机 AI 工具眼下用不了：功能那一行下面说为什么（「Antigravity 还没登录：在终端里运行 agy 登录」） */
+export function featureProblem(ai: AIModels, id: string | undefined) {
+  const tool = ai.local.find((one) => one.id === id);
+  return tool && tool.state !== 'ready' ? `${tool.name} ${tool.note}` : null;
+}

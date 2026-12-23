@@ -1,0 +1,81 @@
+/* 侧栏的一行：图标在 20 宽的一列里居中，文字从同一条线开始，数字右对齐、不写千位逗号 */
+/* 灰块画在 ::before 上，上下各缩进 row-gap-y：挨着的两行（悬停的和选中的）中间留一道缝，不拼成一大块；用键盘挪到时那一圈也画在灰块上 */
+.nav-row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--lead-gap);
+  width: 100%;
+  height: var(--h-row);
+  margin: 0;
+  padding: 0 var(--row-pad);
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: var(--type-ui);
+  text-align: left;
+  cursor: default;
+}
+
+.nav-row::before {
+  content: '';
+  position: absolute;
+  z-index: -1; /* 样式例外：零件里面的前后（灰块垫在行里的字下面），不是页面上谁盖住谁 */
+  inset: var(--row-gap-y) 0;
+  border-radius: var(--r-side);
+  background: transparent;
+  pointer-events: none;
+  transition: background-color var(--dur-fast);
+}
+
+.nav-row:hover::before { background-color: var(--c-hover); }
+.nav-row[data-selected]::before { background-color: var(--c-select); }
+.nav-row[data-selected='quiet']::before { background-color: var(--c-select-quiet); }
+.nav-row[data-pressed]::before { background-color: var(--c-select); transition: none; }
+.nav-row.part-focus:focus-visible { outline: none; }
+.nav-row:focus-visible::before { outline: var(--focus-w) solid var(--c-focus); }
+
+.nav-row-lead {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--lead-w);
+  color: var(--c-icon);
+}
+
+.nav-row[data-selected] .nav-row-lead { color: var(--c-text); }
+/* 导航的图标是强调色、选中也不变；窗口在后台时变灰（和访达一样） */
+.nav-row[data-tone='accent'] .nav-row-lead { color: var(--c-accent); }
+.win[data-inactive] .nav-row[data-tone='accent'] .nav-row-lead { color: var(--c-icon); }
+
+.nav-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-row-count {
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2-glass);
+}
+
+/* 下面还有一层的：小箭头紧跟在名字后面，数字照样靠右 */
+.nav-row[aria-expanded] .nav-row-label { flex: 0 1 auto; }
+.nav-row-fold {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--icon-sm); /* 正方形的格子：朝右、朝下离名字一样远 */
+  height: var(--icon-sm);
+  margin: 0 auto 0 calc(var(--sp-4) - var(--lead-gap));
+  color: var(--c-icon);
+  transition: rotate var(--dur-control) var(--ease-control);
+}
+.nav-row[aria-expanded='true'] .nav-row-fold { rotate: 90deg; }
+
+/* 数字位置上的图标（「全部作者」的 ›）：图标灰 */
+.nav-row-trail { display: grid; place-items: center; color: var(--c-icon); }

@@ -1,0 +1,15 @@
+/* 列表那一栏的提示（后台没开、要在系统设置里允许）：和阅读宽度对齐，小字、次要文字的颜色；要允许时右边一个按钮 */
+.app-offline {
+  max-width: var(--reading-w);
+  margin: 0 auto;
+  padding: var(--sp-8) var(--row-x) 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.app-offline[data-approval] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-12);
+}

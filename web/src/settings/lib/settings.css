@@ -1,0 +1,183 @@
+/* 设置（DESIGN.md「八、零件」设置）：一组组浅灰分组块直接放在纸上，没有边框和阴影；
+   只有三档字：组标题 15 半粗，每行的名字 14 加粗，名字下面一行灰字 13。行高 48、带一行说明的 68，行和行之间、第一行上面、最后一行下面留的一样宽；
+   组与组隔 32、组标题到块 12。纸上的次要小字都用玻璃上那一档灰。 */
+.list-pane.settings-pane { --col-w: calc(var(--settings-w) + 2 * var(--sp-32)); --col-pad: var(--sp-32); }
+
+.settings {
+  box-sizing: border-box;
+  max-width: var(--col-w);
+  margin: 0 auto;
+  padding: var(--sp-32) var(--col-pad) calc(var(--sp-48) * 2);
+}
+
+/* 头一次进来、数据还没回来：先不露，东西换上去时不带动画（firstLook.ts） */
+.settings[data-waiting] { visibility: hidden; }
+.settings[data-waiting] *, .settings[data-waiting] *::before, .settings[data-waiting] *::after { transition: none !important; }
+
+.set-offline {
+  margin: 0 var(--sp-16) var(--sp-16);
+  font: var(--type-caption);
+  color: var(--c-text-2-glass);
+}
+
+.set-group { margin-bottom: var(--sp-32); }
+.set-group:last-child { margin-bottom: 0; }
+
+.set-group-h { display: flex; align-items: center; padding: 0 var(--sp-16) var(--sp-12); }
+.set-group-t { font: var(--type-ui-strong); color: var(--c-text); }
+/* 整组的说明：标题后面的 ⓘ，悬停才看；不撑高标题那一行 */
+.set-info { margin: calc(-1 * var(--sp-4)) 0; }
+
+.set-card { overflow: hidden; border-radius: var(--r-group); background: var(--c-group); }
+
+/* 窗口窄了，先折左边的字；字这一列不到 set-text-min 宽了，右边的按钮才排到下一行 */
+.set-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); min-height: var(--h-set-row); padding: var(--sp-6) var(--sp-16); box-sizing: border-box; }
+.set-row[data-two] { min-height: var(--h-set-row-2); padding-block: var(--sp-12); }
+/* 行间细线从字的左边开始、到和字一样远的右边为止；滑块、Telegram 的三步接着上面那一行说，上面不画线 */
+.set-card > * + *::before { content: ''; position: absolute; top: 0; left: var(--sp-16); right: var(--sp-16); height: var(--line-box); box-shadow: var(--sh-line-top); }
+.set-card > :is(.set-slider, .set-tg)::before { content: none; }
+
+.set-text { flex: 1 1 var(--set-text-min); min-width: 0; }
+/* 左边有状态标记的行：字和标记放不进一行时字自己折行，不把标记单独留在上一行（待定第 77 张：设置那一栏最窄时 ChatGPT 那一行） */
+.set-row > .status-mark + .set-text { max-width: calc(100% - var(--status-ring) - var(--sp-12)); }
+.set-label { font: var(--type-ui-medium); color: var(--c-text); }
+.set-desc { margin-top: var(--sp-4); font: var(--type-caption); color: var(--c-text-2-glass); }
+.settings [data-tone='error'] { color: var(--c-danger-text); }
+.set-end { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-8); margin-left: auto; }
+/* 路径比旁边的字小一号：照基线对齐会把这一行撑高 1px、名字跟着偏半像素，贴着行顶放 */
+.set-mono { font: var(--type-mono); color: var(--c-text-2-glass); overflow-wrap: anywhere; vertical-align: top; }
+.set-val { display: inline-flex; align-items: center; gap: var(--sp-6); font: var(--type-ui); font-variant-numeric: tabular-nums; color: var(--c-text-2-glass); white-space: nowrap; }
+.set-num { font: var(--type-ui-medium); font-variant-numeric: tabular-nums; color: var(--c-text); }
+.set-foot { margin: var(--sp-8) var(--sp-16) 0; font: var(--type-caption); color: var(--c-text-2-glass); }
+.set-ok { display: inline-flex; color: var(--c-success); }
+.set-dot { flex: none; width: var(--dot); height: var(--dot); border-radius: var(--r-full); background: var(--c-success); }
+.set-link { font: var(--type-ui); color: var(--c-accent); text-decoration: none; border-radius: var(--r-xs); }
+.set-link:hover { text-decoration: underline; }
+
+/* 滑块那一行：左右和行里的字对齐 */
+.set-slider { padding: 0 var(--sp-16) var(--sp-16); }
+.set-slider .slider-ends { color: var(--c-text-2-glass); }
+
+/* 资料库：存储空间分段条（照系统设置） */
+.set-store { position: relative; padding: var(--sp-12) var(--sp-16) var(--sp-16); }
+.set-store-top { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-12); }
+.set-store-top .set-val { font: var(--type-caption); }
+.set-store-bar { display: flex; gap: var(--sp-2); height: var(--h-store-bar); overflow: hidden; border-radius: var(--r-full); background: var(--c-fill); }
+.set-store-bar > i { display: block; min-width: var(--sp-4); transition: flex-grow var(--dur-layout) var(--ease-layout); }
+.set-store-legend { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-16); margin: var(--sp-12) 0 0; padding: 0; list-style: none; font: var(--type-caption); color: var(--c-text-2-glass); }
+.set-store-legend li { display: inline-flex; align-items: center; gap: var(--sp-6); }
+.set-store-legend i { flex: none; width: var(--dot); height: var(--dot); border-radius: var(--r-full); }
+.set-store-legend b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--c-text); }
+.set-store [data-part='items'] { background: var(--c-store-items); }
+.set-store [data-part='database'] { background: var(--c-store-database); }
+.set-store [data-part='cache'] { background: var(--c-store-cache); }
+.set-store [data-part='models'] { background: var(--c-store-models); }
+.set-store [data-part='other'] { background: var(--c-store-other); }
+@media (prefers-reduced-motion: reduce) {
+  .set-store-bar > i { transition: none; }
+}
+
+/* 浏览器插件：怎么装，一步一行 */
+.set-steps { margin: 0; padding: var(--sp-16) var(--sp-16) var(--sp-16) calc(var(--sp-16) + var(--sp-20)); font: var(--type-ui); color: var(--c-text); }
+.set-steps li + li { margin-top: var(--sp-8); }
+.set-steps code { font: var(--type-mono); }
+/* 手机收集：左边快捷指令的二维码（图里自带白边，放大不糊），右边几步怎么扫 */
+.set-qr { display: flex; align-items: center; gap: var(--sp-16); padding: var(--sp-16); }
+.set-qr-code { flex: none; width: var(--qr); height: var(--qr); border-radius: var(--r-xs); image-rendering: pixelated; }
+.set-qr .set-steps { padding: 0 0 0 var(--sp-20); }
+/* 手机收集：Telegram 机器人的三步。左边一个圆（第几步，做完了换成勾），该做的那一步圆是强调色、字是深色，还没到的那一步标题换成次要色、按钮点不了 */
+.set-tg { margin: 0; padding: var(--sp-8) var(--sp-16) var(--sp-16); list-style: none; }
+.set-tg-step { display: flex; gap: var(--sp-12); padding-top: var(--sp-12); }
+.set-tg-step[data-state="later"] .set-tg-t { color: var(--c-text-2-glass); }
+.set-tg-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--step-mark); height: var(--step-mark); border-radius: 50%; font: var(--type-caption-strong); color: var(--c-text-2-glass); background: var(--c-fill); transition: background-color var(--t-swap) ease-out, color var(--t-swap) ease-out; }
+.set-tg-step[data-state="now"] .set-tg-mark { color: var(--c-on-accent); background: var(--c-accent); }
+.set-tg-step[data-state="done"] .set-tg-mark { color: var(--c-accent); background: var(--c-accent-soft); }
+.set-tg-body { flex: 1; min-width: 0; }
+.set-tg-t { font: var(--type-ui-medium); color: var(--c-text); }
+.set-tg-d { margin-top: var(--sp-4); font: var(--type-caption); color: var(--c-text-2-glass); }
+.set-tg-act { margin-top: var(--sp-8); }
+.set-tg-form { display: flex; align-items: center; gap: var(--sp-8); }
+.set-tg-form .text-input { flex: 1; min-width: 0; font: var(--type-mono); }
+.set-tg-problem { margin: var(--sp-4) 0 0; font: var(--type-caption); }
+
+/* 侧栏下半截换成设置的分页：顶上「搜索设置」，下面分组列 */
+.set-nav { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.set-nav-top { flex: none; padding: var(--sp-12) var(--sb-pad) 0; }
+.set-nav-list { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-12) var(--sb-pad) var(--sp-24); }
+.set-nav-sec { display: flex; align-items: center; height: var(--h-row); margin-top: var(--sp-12); padding: 0 var(--sp-4) 0 var(--row-pad); font: var(--type-ui-strong); color: var(--c-text-2-glass); }
+.set-nav-sec:first-child { margin-top: 0; }
+.set-nav-empty { padding: var(--sp-16) var(--sp-8); font: var(--type-caption); color: var(--c-text-2-glass); }
+
+/* 本地模型、本地处理（第 34 张工单，新原型 样式-设置.css 的 q-card、set-time、set-group.off；「了解更多」窗口在 aboutModel.css） */
+/* 「了解更多」：一段字里的按钮，和字一样高 */
+.set-desc .set-more { min-height: 0; margin-left: var(--sp-8); font: var(--type-caption); }
+.set-sheet-lead { margin: 0 0 var(--sp-20); font: var(--type-ui); color: var(--c-text-2); }
+/* 处理进度：大数字、一行说明、右边开始或暂停，下面一条粗的进度条 */
+.q-card { padding: var(--sp-16); }
+.q-top { display: flex; align-items: center; gap: var(--sp-16); margin-bottom: var(--sp-12); }
+.q-num { margin: var(--sp-4) 0 var(--sp-2); font: var(--type-title); font-variant-numeric: tabular-nums; color: var(--c-text); }
+.q-card .progress { display: flex; }
+.set-time { display: flex; align-items: center; gap: var(--sp-8); font: var(--type-ui); color: var(--c-text-2-glass); }
+.set-time .text-input { width: var(--time-input-w); font-variant-numeric: tabular-nums; text-align: center; }
+/* 眼下用不上的一组（没有要处理的内容时的时间设置）：整组变灰、点不了，标题和说明照常能读 */
+.set-group[data-off] :is(.set-card, .set-foot) { opacity: var(--disabled-opacity); transition: opacity var(--dur-fast); }
+
+/* ===== 外观（第 37 张工单，照新原型 样式-设置.css 的 set-paper）：一排纸样 ===== */
+/* 一排纸样：最右边那块的边贴着别的行按钮的右边，选中那一圈画在纸样里面，选没选中右边都对齐 */
+.set-papers { display: flex; flex-wrap: wrap; gap: var(--sp-12); margin: var(--sp-4) calc((var(--paper-swatch-w) - var(--paper-pick-w)) / 2) 0 0; }
+
+.set-paper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-8);
+  width: var(--paper-pick-w);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  cursor: default;
+}
+
+.set-paper > i {
+  width: var(--paper-swatch-w);
+  height: var(--paper-swatch-h);
+  border-radius: var(--r-row);
+  background: var(--demo-paper);
+  box-shadow: var(--sh-outline);
+  outline: var(--paper-pick-ring) solid transparent;
+  outline-offset: calc(-1 * var(--paper-pick-ring));
+  transition: outline-color var(--dur-fast);
+}
+
+.set-paper[aria-checked='true'] { color: var(--c-text); }
+.set-paper[aria-checked='true'] > i { outline-color: var(--c-accent); }
+.set-paper:disabled { opacity: var(--disabled-opacity); }
+
+/* 备份（第 27 张工单）：要留意的那几个字（未连接）深橙，别的照旧灰字；正在传的那一行字下面一条进度 */
+.settings :is([data-tone='warn'], .set-flag) { color: var(--c-warn-text); }
+.set-text > .progress { margin-top: var(--sp-6); }
+/* 设备份密码的窗口：密码丢了打不开的提醒放在淡红底上；「我已经抄下来了」整行都能点 */
+.set-pw-warn {
+  margin: var(--sp-16) 0 0; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-row);
+  background: var(--c-danger-soft); font: var(--type-caption); color: var(--c-danger-text);
+}
+.set-check { margin: var(--sp-8) 0 0 calc(-1 * var(--sp-8)); }
+/* 添加服务器、对象存储（第 28 张工单）：测试连接说是哪一项填错了，那一项的名字也变红（框本身由 TextInput 标红边） */
+.set-form-row[data-invalid] > span { color: var(--c-danger-text); }
+/* 表里的下拉选择、分段切换照自己的宽度靠左，不撑满一行（撑满时字和箭头挤在左边，像一个没填完的框） */
+.set-form-row > :is(.select, .segmented) { justify-self: start; }
+/* 下载媒体（媒体下载第 01 张）：每个来源一行，左边图标和名字，右边「图片」「视频」两个勾（待定第 59 张）；
+   总开关关着、这个来源两样都下不了时名字跟着变淡（两个勾自己变淡） */
+.set-media { color: var(--c-icon); }
+.set-media .set-end { gap: var(--sp-4); margin-right: calc(-1 * var(--sp-8)); }
+.set-media[data-off] > :is(.icon, .set-label) { opacity: var(--disabled-opacity); }
+.set-media-note { margin-right: var(--sp-8); font: var(--type-caption); color: var(--c-text-2-glass); }
+/* 组里的按钮和下拉一样大：14 号字、26 高 */
+.settings .set-card .button[data-size='sm']:not([data-variant='plain']) { font: var(--type-ui); }
+/* 删了回不去的：平时只是红字，不垫红底 */
+.settings .set-danger { color: var(--c-danger-text); }
+/* 左边的状态标记贴着字的左边 */
+.settings .set-row > .status-mark { width: var(--status-ring); }

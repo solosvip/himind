@@ -1,0 +1,74 @@
+// 设置「AI 功能」的「功能分配」一组（第 1 段第 22 张；本机 AI 工具第 07、10 张）：每样功能一行，先选用哪个——下拉框分两段，本机 AI 工具、接口模型；
+// 快速决策（快速决策和技能第 10 张）多一段决策模型排在最前面，选的不是决策模型时写一句准确度不如它。
+// 选的是本机 AI 工具时，右边多一个框选用它的哪个模型（2026-12-04 用户定：模型跟着功能走，翻译用 haiku、校对用 opus 各选各的）；
+// 换了工具，模型回到默认。接口模型用哪个模型是添加时填好的，没有第二个框。分到的本机工具眼下用不了，这一行下面红字说为什么。
+// ChatGPT（本机 AI 工具第 05、11 张）排在本机 AI 工具那一段的最前面，选了它也多一个框选模型；能用时下面写「使用 ChatGPT 订阅中的额度」
+//（OpenAI 的 UI/UX 建议写在选模型的地方；不带「管理用量」，2026-12-05 用户定），用不了（没登录、登录过期）红字说去「本机 AI 工具」里登录，选模型的框先收起来（没登录读不到能用哪些；
+// 选过的记着，登回来照旧）。
+import { CHATGPT_ID, type AIFeature, type AIModels, type ChatGPTState } from '../../bridge';
+import { Select } from '../../parts';
+import { FEATURES } from './aiFeatures';
+import { chatgptModels, chatgptOption, chatgptProblem, PLAN_NOTE } from './chatgpt';
+import './chatgpt.css';
+import { Group, Row } from './Group';
+import { featureOptions, featureProblem, modelOptions, toolFor } from './localTools';
+
+const ROUGH = '新收藏自动归类，准确度不如专门的决策模型';
+const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
+
+export function FeatureGroup({ ai, chatgpt, disabled, onUse }: {
+  ai: AIModels | undefined;
+  /** ChatGPT 的登录状态（还没读到是 undefined） */
+  chatgpt: ChatGPTState | undefined;
+  disabled: boolean;
+  /** id 是 null：这个功能先不用；toolModel：分给本机 AI 工具时用它的哪个模型（空的是默认） */
+  onUse(feature: AIFeature, id: string | null, toolModel?: string): void;
+}) {
+  return (
+    <Group title="功能分配" note="为各项功能选择使用的模型或本机 AI 工具。" data-group="功能分配">
+      {FEATURES.map((feature) => {
+        const chosen = ai?.uses[feature.key] ?? '';
+        const options = ai ? featureOptions(ai, feature.key, chosen, chatgptOption(chatgpt, chosen)) : [];
+        const onPlan = chosen === CHATGPT_ID;
+        const problem = !ai ? null : onPlan ? chatgptProblem(chatgpt) : featureProblem(ai, chosen);
+        const tool = ai ? toolFor(ai, chosen) : undefined;
+        const toolModel = ai?.toolModels[feature.key];
+        const rough = feature.key === 'quickDecide' && !!ai && !ai.models.find((one) => one.id === chosen)?.format;
+        const idle = options.length > 1 ? (!chosen ? feature.unset : rough ? ROUGH : feature.desc) : NONE;
+        const desc = problem ? <span data-tone="error">{problem}</span> : onPlan ? PLAN_NOTE : idle;
+        return (
+          <Row key={feature.key} label={feature.name} desc={desc} data-row={feature.name}>
+            <Select
+              value={chosen}
+              options={options}
+              label={`${feature.name}使用的模型`}
+              disabled={disabled || options.length <= 1}
+              className="set-pick"
+              onChange={(id) => onUse(feature.key, id || null)}
+            />
+            {tool && (
+              <Select
+                value={toolModel ?? ''}
+                options={modelOptions(tool, toolModel)}
+                label={`${feature.name}使用的 ${tool.name} 模型`}
+                disabled={disabled}
+                className="set-pick"
+                onChange={(model) => onUse(feature.key, tool.id, model)}
+              />
+            )}
+            {onPlan && !problem && (
+              <Select
+                value={toolModel ?? ''}
+                options={chatgptModels(chatgpt, toolModel)}
+                label={`${feature.name}使用的 ChatGPT 模型`}
+                disabled={disabled}
+                className="set-pick"
+                onChange={(model) => onUse(feature.key, CHATGPT_ID, model)}
+              />
+            )}
+          </Row>
+        );
+      })}
+    </Group>
+  );
+}

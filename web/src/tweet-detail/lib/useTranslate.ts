@@ -1,0 +1,162 @@
+// 详情里点「翻译」（第 1 段第 23 张工单）：一组正在翻、上回没翻成，这次看时哪几条切回了原文（不存，换一条、关掉再开都回到译文）。
+// 翻好了后台回重算好的详情，直接换上（put）；后台接着也会说这一条变了，再要一次也是同一份。
+// 没给「外文翻译」选模型：提示条说清，带「去设置」（onPickModel，到设置 › AI 功能）；那一行还是「翻译」，选好了回来再点。
+// 模型那边没成、后台没开：提示条说原因，那一行变「重试翻译」。
+// 评论区的「全部翻译」（translateGroups.ts）：几条一组接着要，在翻的那几条各自那一行也写「正在翻译」；一组没翻成就停下、按钮变「重试全部翻译」。
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
+import { translateComments, type Detail, type Post, type Result, type Shell } from '../../bridge';
+import { showToast } from '../../parts';
+import { commentPosts, groups, IN_FLIGHT, type AllLine } from './translateGroups';
+import { hasTranslation, inChinese, mainIds, needsTranslation, partOf } from './translation';
+
+export type LineState = 'idle' | 'running' | 'failed' | 'translated' | 'original';
+
+export interface Translating {
+  /** 这一条现在画成什么样：有译文、没切回原文的画成中文 */
+  view(post: Post): Post;
+  /** 这一条下面那一行是什么；不能翻、也没译文的没有这一行 */
+  line(post: Post): LineState | null;
+  /** 点了那一行：翻译、重试，或者在译文和原文之间切 */
+  act(post: Post): void;
+  /** 评论区的「全部翻译」那颗按钮；评论都不能翻、也没翻过的没有这颗 */
+  all(): AllLine | null;
+  /** 点了它：全部翻、翻着时停下、翻完在全部译文和全部原文之间切 */
+  actAll(): void;
+}
+
+interface State {
+  item: number;
+  running: ReadonlySet<string>;
+  failed: ReadonlySet<string>;
+  original: ReadonlySet<string>;
+  /** 「全部翻译」在翻：点下去那一刻要翻的那几条 */
+  planned: readonly string[] | null;
+  /** 「全部翻译」上回停在没翻成 */
+  allFailed: boolean;
+}
+
+/** 一回「全部翻译」：还没交的几组、停没停、有几组在翻 */
+interface AllRun {
+  item: number;
+  queue: string[][];
+  stopped: boolean;
+  active: number;
+}
+
+const fresh = (item: number): State => ({ item, running: new Set(), failed: new Set(), original: new Set(), planned: null, allFailed: false });
+const plus = (set: ReadonlySet<string>, ...more: string[]) => new Set([...set, ...more]);
+const minus = (set: ReadonlySet<string>, ...less: string[]) => new Set([...set].filter((other) => !less.includes(other)));
+
+export const TranslatingContext = createContext<Translating | null>(null);
+export const useTranslating = () => useContext(TranslatingContext);
+
+export function useTranslate(shell: Shell, item: number, detail: Detail | null, put: (detail: Detail) => void, onPickModel?: () => void): Translating | null {
+  const [stored, setStored] = useState(() => fresh(item));
+  const state = stored.item === item ? stored : fresh(item);
+  const current = useRef(item);
+  current.current = item;
+  const main = useMemo(() => (detail ? mainIds(detail) : new Set<string>()), [detail]);
+  const comments = useMemo(() => (detail ? commentPosts(detail) : []), [detail]);
+  const allRun = useRef<AllRun | null>(null);
+  // 只改这一条的；换了一条以后才回来的那次不算
+  const change = (of: number, next: (now: State) => State) => setStored((now) => next(now.item === of ? now : fresh(of)));
+  // 这一条在翻：它那一组（各自点的、作者补充跟着 main）或者「全部翻译」交出去的那几条里有它
+  const busy = (post: Post) => state.running.has(partOf(main, post)) || state.running.has(post.id);
+
+  async function run(part: string) {
+    const of = item;
+    change(of, (now) => ({ ...now, running: plus(now.running, part), failed: minus(now.failed, part) }));
+    const result = await shell.translate(of, part);
+    if (current.current !== of) return;
+    change(of, (now) => ({ ...now, running: minus(now.running, part), failed: result.ok || result.reason === 'unset' ? now.failed : plus(now.failed, part) }));
+    if (result.ok) return put(result.value);
+    tellFailed(result);
+  }
+
+  function tellFailed(result: Extract<Result<Detail>, { ok: false }>) {
+    if (result.reason === 'unset') {
+      showToast(result.message, { icon: 'alert', actions: onPickModel ? [{ label: '打开设置', onClick: onPickModel }] : [] });
+      return;
+    }
+    showToast(`翻译失败：${result.reason === 'offline' ? '无法连接后台' : result.message}`, { icon: 'alert' });
+  }
+
+  function startAll() {
+    // 别的在翻的（各自点的、上一回停下时还没回来的）不再交
+    const todo = comments.filter((post) => needsTranslation(post) && !busy(post));
+    if (todo.length === 0) return;
+    const run: AllRun = { item, queue: groups(todo), stopped: false, active: 0 };
+    allRun.current = run;
+    change(item, (now) => ({ ...now, planned: todo.map((post) => post.id), allFailed: false }));
+    for (let k = 0; k < IN_FLIGHT; k++) void nextGroup(run);
+  }
+
+  async function nextGroup(run: AllRun) {
+    const ids = run.stopped || current.current !== run.item ? undefined : run.queue.shift();
+    if (!ids) {
+      if (run.active === 0 && allRun.current === run) {
+        allRun.current = null;
+        change(run.item, (now) => ({ ...now, planned: null }));
+      }
+      return;
+    }
+    run.active += 1;
+    change(run.item, (now) => ({ ...now, running: plus(now.running, ...ids) }));
+    const result = await shell.translate(run.item, translateComments(ids));
+    run.active -= 1;
+    if (current.current !== run.item) return;
+    change(run.item, (now) => ({ ...now, running: minus(now.running, ...ids) }));
+    if (result.ok) put(result.value);
+    else if (!run.stopped) {
+      run.stopped = true;
+      if (result.reason !== 'unset') change(run.item, (now) => ({ ...now, allFailed: true }));
+      tellFailed(result);
+    }
+    return nextGroup(run);
+  }
+
+  function stopAll() {
+    if (allRun.current) allRun.current.stopped = true;
+    allRun.current = null;
+    change(item, (now) => ({ ...now, planned: null }));
+  }
+
+  function allLine(): AllLine | null {
+    if (state.planned) {
+      const left = new Set(comments.filter(needsTranslation).map((post) => post.id));
+      return { state: 'running', done: state.planned.filter((id) => !left.has(id)).length, total: state.planned.length };
+    }
+    if (comments.some(needsTranslation)) return { state: state.allFailed ? 'failed' : 'idle', done: 0, total: 0 };
+    const translated = comments.filter(hasTranslation);
+    if (translated.length === 0) return null;
+    return { state: translated.every((post) => state.original.has(post.id)) ? 'original' : 'translated', done: 0, total: 0 };
+  }
+
+  if (!detail) return null;
+  return {
+    view: (post) => (hasTranslation(post) && !state.original.has(post.id) ? inChinese(post) : post),
+    line(post) {
+      const part = partOf(main, post);
+      if (needsTranslation(post)) return busy(post) ? 'running' : state.failed.has(part) ? 'failed' : 'idle';
+      if (hasTranslation(post)) return state.original.has(post.id) ? 'original' : 'translated';
+      return null;
+    },
+    act(post) {
+      if (needsTranslation(post)) {
+        const part = partOf(main, post);
+        if (!busy(post)) void run(part);
+        return;
+      }
+      change(item, (now) => ({ ...now, original: now.original.has(post.id) ? minus(now.original, post.id) : plus(now.original, post.id) }));
+    },
+    all: allLine,
+    actAll() {
+      const line = allLine();
+      if (!line) return;
+      if (line.state === 'running') return stopAll();
+      if (line.state === 'idle' || line.state === 'failed') return startAll();
+      const ids = comments.filter(hasTranslation).map((post) => post.id);
+      change(item, (now) => ({ ...now, original: line.state === 'translated' ? plus(now.original, ...ids) : minus(now.original, ...ids) }));
+    },
+  };
+}

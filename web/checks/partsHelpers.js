@@ -1,0 +1,125 @@
+// 设计规范页上检查用的小工具：partsPage.sh 打开页面后把这一整段交给页面算一次，之后的式子用 window.__parts 里的函数。
+window.__parts = (() => {
+  const $ = (selector) => document.querySelector(selector);
+  const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const part = (name) => $(`[data-part="${name}"]`);
+  // 令牌算出来的颜色（和 getComputedStyle 读出来的写法一样，好直接比）
+  const token = (name) => {
+    const probe = document.createElement('div');
+    probe.style.background = `var(${name})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  };
+  const px = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  // 一个零件看上去的样子：底色、盖的那层、字色、下划线、阴影、透明度
+  const look = (el, pseudo) => {
+    const s = getComputedStyle(el, pseudo);
+    return [s.backgroundColor, s.backgroundImage, s.color, s.textDecorationLine, s.boxShadow, s.opacity].join(' | ');
+  };
+  // 滚到窗口中间，等两帧（页面报完「滚了」），返回正中的坐标「x y」（给真鼠标用）。
+  // 不等的话，机器忙时「滚了」可能晚于鼠标到：页面上的悬停说明照规矩一滚就收，鼠标又不再动，说明就一直不出
+  const scrolled = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
+  const center = async (el) => {
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await scrolled();
+    const r = el.getBoundingClientRect();
+    return `${Math.round(r.left + r.width / 2)} ${Math.round(r.top + r.height / 2)}`;
+  };
+  const rows = () => $$('[data-part="list-row"]');
+  const row = (i) => rows()[i];
+  const rowBg = (i) => getComputedStyle(row(i), '::before').backgroundColor;
+  const lineHeight = (el) => parseFloat(getComputedStyle(el).backgroundSize.split(' ').pop()) || 0;
+  const radio = (group, text) => [...$(`[role="radiogroup"][aria-label="${group}"]`).querySelectorAll('[role="radio"]')].find((b) => b.textContent === text);
+  const switchNamed = (label) => $(`[role="switch"][aria-label="${label}"]`);
+  const searchField = () => part('search').closest('.search-field');
+  // 页面上能点、能聚焦的东西里，比 hit-min 小的（看得见的才算）
+  const tooSmall = () => {
+    const min = px('--hit-min');
+    return $$('button, [role="switch"], [role="radio"], input')
+      .filter((el) => el.offsetParent)
+      .map((el) => [el, el.getBoundingClientRect()])
+      .filter(([, r]) => r.width < min - 0.01 || r.height < min - 0.01)
+      .map(([el, r]) => `${el.getAttribute('aria-label') || el.textContent} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  };
+  const tagButton = (text) => $$('button.tag').find((b) => b.textContent === text);
+  // 按钮那一节写着的「点了 N 次」
+  const clicks = () => Number(part('button-clicks').textContent.match(/\d+/)[0]);
+  // 令牌算出来的阴影（和 getComputedStyle 读出来的写法一样）
+  const shadow = (name) => {
+    const probe = document.createElement('div');
+    probe.style.boxShadow = `var(${name})`;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return value;
+  };
+  const box = (el) => el.getBoundingClientRect();
+  // 不滚页面，返回 el 上某一点的坐标「x y」（fx、fy 是从左上角算起的几成；菜单开着时页面一滚它就关）；最后一次的坐标记在 last 里
+  const state = { last: [0, 0] };
+  const at = (el, fx = 0.5, fy = 0.5) => {
+    const r = el.getBoundingClientRect();
+    state.last = [Math.round(r.left + r.width * fx), Math.round(r.top + r.height * fy)];
+    return state.last.join(' ');
+  };
+  const last = () => state.last;
+  // 整个在窗口里，离四边至少 margin
+  const inside = (el, margin) => {
+    const r = el.getBoundingClientRect();
+    const w = document.documentElement.clientWidth;
+    const h = document.documentElement.clientHeight;
+    return r.left >= margin - 0.5 && r.top >= margin - 0.5 && r.right <= w - margin + 0.5 && r.bottom <= h - margin + 0.5;
+  };
+  // 菜单：开着的那几层（淡出中的不算）、第 level 层里名字是 text 的那一项、高亮的那一项的名字
+  const menus = () => $$('.menu:not([data-leaving])');
+  const menuItem = (text, level = 0) => [...(menus()[level]?.querySelectorAll('.menu-item') ?? [])].find((b) => b.querySelector('.menu-name').textContent === text);
+  const lit = (level = 0) => menus()[level]?.querySelector('.menu-item[data-highlighted] .menu-name')?.textContent ?? null;
+  // 在右键菜单那一块上、窗口里的 (x, y) 那一点叫出右键菜单（真鼠标到不了窗口最角上，那里也不是这一块）
+  const contextAt = (x, y) => part('context-area').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }));
+  const selectedRow = () => rows().find((r) => r.getAttribute('data-selected') === '');
+  const tip = () => $('.tooltip');
+  const tipOn = () => tip().hasAttribute('data-on');
+  // 悬停说明没按预期出来时看当时发生了什么：从 watchTip() 起记下会让说明收起或换掉的事（鼠标进出哪个按钮、滚动、按键、按下、失去焦点）
+  const tipEvents = [];
+  const watching = { t0: 0, on: false };
+  const watchTip = () => {
+    tipEvents.length = 0;
+    watching.t0 = performance.now();
+    if (watching.on) return;
+    watching.on = true;
+    const name = (node) => (node instanceof Element ? node.closest('[data-part]')?.getAttribute('data-part') ?? node.tagName.toLowerCase() : String(node));
+    const note = (event) => tipEvents.push(`${Math.round(performance.now() - watching.t0)}ms ${event.type} ${name(event.target)}`);
+    for (const type of ['pointerover', 'pointerout', 'pointerdown', 'keydown', 'scroll']) document.addEventListener(type, note, true);
+    window.addEventListener('blur', note);
+    // 说明出来的那一刻也记一笔（tipWait 拿它和鼠标停上去的那一刻比）
+    new MutationObserver(() => tipOn() && tipEvents.push(`${Math.round(performance.now() - watching.t0)}ms tip-on`)).observe(tip(), { attributes: true, attributeFilter: ['data-on'] });
+  };
+  // 从 watchTip() 起鼠标第一次停到 part 上，过了多少毫秒说明才出来；还没出来是 null（鼠标在按钮里的图标上挪一下还会再记一笔，所以取第一次）。
+  // 判「不是一碰就冒」比这个时间差，不看检查那一刻说明在不在：机器忙时检查去看已经过了 0.6 秒，说明早该出来了（2026-12-02 CI 偶发过）
+  const tipWait = (part) => {
+    const at = (line) => Number(line.split('ms')[0]);
+    const over = tipEvents.find((line) => line.endsWith(`pointerover ${part}`));
+    const on = over && tipEvents.find((line) => line.endsWith('tip-on') && at(line) >= at(over));
+    return on ? at(on) - at(over) : null;
+  };
+  const tipReport = (anchor) => JSON.stringify({
+    on: tipOn(),
+    text: tip().firstChild?.textContent ?? null,
+    key: tip().querySelector('kbd')?.textContent ?? null,
+    keyColor: tip().querySelector('kbd') ? getComputedStyle(tip().querySelector('kbd')).color : null,
+    keyToken: token('--c-tip-key'),
+    tip: box(tip()),
+    anchor: box(anchor),
+    focused: document.hasFocus(),
+    events: tipEvents,
+  });
+  // 提示条：还在的那几条（在走的不算）、第 i 条上写着 label 的按钮
+  const toasts = () => $$('.toast:not([data-leaving])');
+  const toastAction = (i, label) => [...toasts()[i].querySelectorAll('button')].find((b) => b.textContent === label);
+  // 确认框：开着的那个（在淡出的不算）、上面写着 label 的按钮
+  const dialog = () => $('.confirm-backdrop:not([data-leaving]) [role="alertdialog"]');
+  const dialogButton = (label) => [...dialog().querySelectorAll('button')].find((b) => b.textContent === label);
+  return { $, $$, part, token, shadow, px, look, scrolled, center, at, last, box, inside, rows, row, rowBg, lineHeight, radio, switchNamed, searchField, tagButton, clicks, tooSmall, menus, menuItem, lit, contextAt, selectedRow, tip, tipOn, watchTip, tipWait, tipReport, toasts, toastAction, dialog, dialogButton };
+})();
+true;

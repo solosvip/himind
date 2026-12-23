@@ -1,0 +1,24 @@
+/* 图片墙（电脑上的文件第 02 张）：横竖一样的间距。选中的一圈、右上角、角标在 wallCard.css，这里只写图片墙自己的。
+   高在 photoHeight.ts 里算，改了样子两边一起改 */
+.card-wall[data-photos] { --wall-vgap: var(--sp-16); }
+
+/* 宽钉死在一列：不写的话，垫了最小高以后浏览器照比例反过来把宽撑大，扁图压到隔壁那一列 */
+.photo-card-img {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--photo-min-h);
+}
+
+/* 整张缩在里面：比例正好时和铺满一样，扁到垫了最小高的不裁 */
+.card-img.photo-card-img > .picture > img { object-fit: contain; }
+
+.photo-card-tag { bottom: var(--sp-8); left: var(--sp-8); }
+
+.photo-card-name {
+  margin-top: var(--sp-8);
+  overflow: hidden;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

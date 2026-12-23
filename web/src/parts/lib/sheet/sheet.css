@@ -1,0 +1,71 @@
+/* 弹出窗口（新原型 样式-浮层.css 的 sheet）：背后压暗的那层铺满窗口，窗口挂在工具栏那一条下面、左右居中；
+   最高到窗口底下也留出工具栏那么高。定了高度的（几步换着显示的），中间那块撑满、内容多了自己滚，底下的按钮钉在原处 */
+.sheet-wrap {
+  position: fixed;
+  z-index: var(--z-sheet);
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: var(--tb-band);
+  background: var(--c-backdrop);
+}
+
+.sheet-wrap[data-leaving] { pointer-events: none; }
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(var(--sheet-w), var(--sheet-max-w));
+  max-height: calc(100vh - 2 * var(--tb-band));
+  overflow: hidden;
+  border-radius: var(--r-group);
+  background: var(--c-block);
+  box-shadow: var(--sh-dialog);
+  outline: none;
+}
+
+.sheet[data-width='narrow'] { width: min(var(--sheet-w-narrow), var(--sheet-max-w)); }
+.sheet[data-width='wide'] { width: min(var(--sheet-w-wide), var(--sheet-max-w)); }
+.sheet[data-steps] { height: min(var(--sheet-h-steps), calc(100vh - 2 * var(--tb-band))); }
+
+/* 页头：标题和右边的步骤条在同一行上下居中；有没有步骤条，页头都一样高（sheet-head-h） */
+.sheet-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-8);
+  box-sizing: content-box;
+  min-height: var(--sheet-head-h);
+  padding: var(--sp-20) var(--sp-24) var(--sp-4);
+}
+
+.sheet-title { flex: 1; min-width: 0; font: var(--type-title-sm); color: var(--c-text); }
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--sp-8) var(--sp-24) var(--sp-16);
+  overflow: auto;
+}
+
+.sheet-foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-12) var(--sp-24) var(--sp-20);
+}
+
+/* 几步换着显示的（steps）里的一步：撑满窗口里的高；换一步时新的一步从右边滑进来（照新原型 入库.js），同一步里改选项不重画、不滑 */
+.sheet-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: sheet-stage-in var(--dur-swap) var(--ease-out); }
+@keyframes sheet-stage-in { from { opacity: 0; transform: translateX(var(--swap-in-x)); } }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-stage { animation-name: sheet-stage-fade; }
+  @keyframes sheet-stage-fade { from { opacity: 0; } }
+}
+
+/* 底下左边的一句淡字（「确认后 AI 开始编译」）把按钮挤到右边 */
+.sheet-note { flex: 1; min-width: 0; font: var(--type-ui); color: var(--c-text-2); }
+.sheet-gap { flex: 1; }

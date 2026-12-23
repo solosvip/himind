@@ -1,0 +1,73 @@
+/* 收件箱（公众号这条线第 09 张，样子照第 12 张看定的）：侧栏底部的按钮和它自己那一页，只引用令牌 */
+
+/* 侧栏底部：挨着齿轮，条数是一颗强调色的小胶囊，中心在图标右上角外侧一点，不压图标上的箭头和托盘 */
+.inbox-foot { position: relative; display: inline-flex; margin-left: var(--sp-4); }
+
+.inbox-count {
+  position: absolute;
+  top: calc(-1 * var(--sp-6));
+  left: calc(50% + var(--sp-6));
+  min-width: var(--h-count);
+  height: var(--h-count);
+  padding: 0 var(--sp-4);
+  box-sizing: border-box;
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+  font: var(--type-micro-strong);
+  line-height: var(--h-count);
+  color: var(--c-on-accent);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.win[data-inactive] .inbox-count { background: var(--c-icon); }
+
+/* 那一页：比列表宽一些（一条后面跟着两颗按钮），工具栏的标题跟着它的左线 */
+.list-pane.inbox-pane { --col-w: var(--inbox-w); }
+
+.inbox-list,
+.inbox-empty {
+  max-width: var(--inbox-w);
+  margin: 0 auto;
+  padding: var(--list-top) 0 var(--sp-24);
+}
+
+.inbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  padding: var(--sp-12) var(--row-x);
+}
+
+.inbox-site { flex: none; display: grid; place-items: center; width: var(--lead-w); color: var(--c-icon); }
+
+.inbox-body { flex: 1; min-width: 0; }
+
+.inbox-title {
+  overflow: hidden;
+  font: var(--type-body-strong);
+  color: var(--c-text-2); /* 写的是「公众号文章」，不是文章自己的标题：淡一档 */
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 只露一行：链接放不下时换到第二行，被裁掉（不剩「mp…」几个字） */
+.inbox-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+  margin-top: var(--sp-2);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.inbox-meta > span { flex: none; }
+.inbox-meta > .inbox-link { flex: 1 1 var(--inbox-link-min); min-width: var(--inbox-link-min); overflow: hidden; text-overflow: ellipsis; }
+.inbox-meta > span + span::before { content: '·'; margin-right: var(--sp-6); }
+
+.inbox-acts { display: flex; flex: none; align-items: center; gap: var(--sp-4); }

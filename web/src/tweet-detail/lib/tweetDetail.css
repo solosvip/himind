@@ -1,0 +1,366 @@
+/* 推文详情（照新原型 样式-推特.css「推文详情」「himind 信息」「评论区」）：字直接写在纸上，正文是读的一组那么宽（外壳的 .detail-col）。
+   头像离详情顶 20，和左边列表第一条的头像在同一条横线上（列表一条上下留白 20，第一条贴着工具栏那条线）。正文和列表一样 15（点进去字不变大，DESIGN.md「字」） */
+.tweet-detail {
+  padding: var(--sp-20) 0 calc(var(--sp-48) * 2);
+}
+
+.td-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+}
+
+.td-who { min-width: 0; }
+
+.td-name,
+.tweet-detail-author {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 名字、@账号两行正好和头像一样高（各占一半）：头像顶离详情顶 20，和左边列表第一条的头像对齐，不被两行字撑得往下挪 */
+.td-name { font: var(--type-body-strong); line-height: calc(var(--avatar-md) / 2); color: var(--c-text); }
+/* 头像、名字点了去作者页（第 14 张工单）：手指形状，名字悬停时下面一条线（新原型 td-av、tw-name） */
+.td-head [data-author-link] { cursor: pointer; }
+.td-name[data-author-link]:hover { text-decoration: underline; text-underline-offset: var(--sp-2); }
+.tweet-detail-author { font: var(--type-ui); line-height: calc(var(--avatar-md) / 2); color: var(--c-text-2); }
+/* 待补全的只有一行：认得的 @账号（或「X 推文」）当名字写 */
+.td-name.tweet-detail-author { font: var(--type-body-strong); line-height: calc(var(--avatar-md) / 2); color: var(--c-text); }
+
+/* 主推文里各块之间 16 */
+.tweet-detail-text {
+  margin: var(--sp-16) 0 0;
+  font: var(--type-body);
+  color: var(--c-text);
+}
+
+.tweet-detail > :is(.tw-media, .td-article, .td-quote) { margin-top: var(--sp-16); }
+/* 推文串、评论里的：长文、引用和上面隔 12（和配图一样） */
+.tw-body > :is(.td-article, .td-quote) { margin-top: var(--sp-12); }
+
+/* 待补全：全文的位置写一句浅色说明，下面打开原帖 */
+.tweet-detail-pending { color: var(--c-text-2); text-wrap: pretty; }
+.td-actions { margin-top: var(--sp-16); }
+
+/* 日期和查看、转帖、喜欢、回复一行（样子是公用的数字那一行，countsLine.css）：离推文 16 */
+.td-time { margin-top: var(--sp-16); }
+
+/* 读不出推文串和评论时的一句说明 */
+.td-note {
+  margin: var(--sp-32) 0 0;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+/* ===== 推文串、评论里的一条：左边头像，右边名字一行和内容 ===== */
+.tw {
+  position: relative;
+  display: flex;
+  gap: var(--sp-12);
+}
+
+.tw-avatar { flex: none; width: var(--avatar-md); }
+.tw-body { flex: 1; min-width: 0; }
+
+/* 名字、@账号 · 说明：一行 13 灰，和列表里的一样，先看见的是说了什么（界面整理第 03 张）；放不下时 @账号那段从后面省略 */
+.tw-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.tw-name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tw-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.tw-text {
+  margin: var(--sp-2) 0 0;
+  font: var(--type-body);
+  color: var(--c-text);
+}
+
+/* 一串里下面还接着一条：从这一条头像下方 4 画到下一条头像上方 4，正文多长都刚好连上；
+   线宽 1（比 X 的 2 细，看着轻），往左挪半像素压在头像中线上、在高清屏上不发虚 */
+.tw[data-continues]::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--avatar-md) / 2 - var(--thread-line) / 2);
+  top: calc(var(--row-pad) + var(--avatar-md) + var(--sp-4));
+  bottom: calc(var(--sp-4) - var(--row-pad));
+  width: var(--thread-line);
+  background: var(--c-x-line);
+}
+
+/* 推文串：统计行到推文串 32（主推文里面各块之间是 16），每条上下 20 */
+.thread { padding-top: var(--sp-12); }
+.thread-item { --row-pad: var(--sp-20); padding: var(--row-pad) 0; }
+
+/* ===== 评论区：和上面的内容隔 12（标题那一条自己有 48 高，字上面还空着一截）；顶上那一条往下滚时停在工具栏下面，
+   垫的是和详情一模一样的纸面（钉在窗口上画，和底下的纸对得严丝合缝）。纸调透明以后这一条怎么垫跟第 37 张工单 ===== */
+.replies { margin-top: var(--sp-12); }
+.thread + .replies { margin-top: 0; }
+
+.replies-bar {
+  position: sticky;
+  z-index: var(--z-sticky);
+  /* 从滚动区让给工具栏的那截（padding-top）往下算，0 就是紧贴工具栏底下 */
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--h-section-bar);
+  margin: 0 calc(-1 * var(--col-pad));
+  padding: 0 var(--col-pad);
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  /* 纸透出玻璃时把滚到底下的字糊掉（paper-veil，纸不透时是 none） */
+  backdrop-filter: var(--paper-veil);
+}
+/* 停在工具栏下面时才有细线：和工具栏算一条，线由工具栏那一条画（shell.css 的 .edge），通到两边 */
+
+/* 分区小标题全应用一种样式：15 半粗、正文色（新原型「分区小标题一种样式」） */
+.replies-t { margin: 0; font: var(--type-body-strong); color: var(--c-text); }
+.replies-n { font: var(--type-caption); color: var(--c-text-2); }
+
+/* 一条 16 上 12 下；一段对话和一段对话之间一条细线，左右和正文、图对齐，同一段里回来回去的几条之间不画 */
+.reply { --row-pad: var(--sp-16); isolation: isolate; padding: var(--row-pad) 0 var(--sp-12); }
+.reply-group + .reply-group,
+.replies-others .reply-group { box-shadow: var(--sh-line-top); }
+/* 「其他人的评论」整行悬停变灰、垫到这一栏的边：线单独画，照样和正文对齐 */
+.reply-group + .replies-toggle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: var(--col-pad);
+  left: var(--col-pad);
+  height: var(--line-box);
+  box-shadow: var(--sh-line-top);
+}
+
+/* 删评论（第 11 张工单）：顶上那一组按钮靠右；每条名字那一行最右边的垃圾桶平时藏着，悬停这一条、用键盘挪到时出来 */
+.replies-acts { display: flex; align-items: center; gap: var(--sp-8); margin-left: auto; }
+/* 只是几个字，不垫底（选着评论时的「取消」「删除 N 条」还是按钮） */
+.replies-acts > .button[data-variant='plain'] { min-height: var(--h-btn-sm); padding: 0 var(--sp-4); font: var(--type-ui); color: var(--c-text-2); }
+.replies-acts > .button[data-variant='plain']:enabled:not([aria-disabled='true']):hover { color: var(--c-text); text-decoration: none; }
+/* 三个点的笔画和正文右边对齐（按钮比笔画大一圈） */
+.replies-more { margin-right: calc(-1 * (var(--sp-8) + var(--line-box))); }
+/* 「全部翻译」翻着时写「翻译中 3/12」：数字一样宽，数着时按钮不跟着抖 */
+.replies-translate { font-variant-numeric: tabular-nums; }
+.tw-action { display: flex; margin: calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6)) auto; align-self: center; }
+/* 垃圾桶的笔画也和正文右边对齐 */
+.reply-delete { margin-right: calc(-1 * (var(--sp-2) + var(--line-box))); }
+.reply-delete { opacity: 0; transition: opacity var(--dur-fast); }
+.reply:hover .reply-delete,
+.reply-delete:focus-visible { opacity: 1; }
+
+/* 选着评论的时候：点哪里都是选，指针是普通的箭头；选上的垫一层淡红（往两边各多出 sp-8，圆角） */
+.replies[data-picking] .reply { cursor: default; }
+.reply[data-picked]::before {
+  content: '';
+  position: absolute;
+  z-index: -1; /* 样式例外：零件里面的前后（淡红垫在这一条的字下面），不是页面上谁盖住谁 */
+  inset: 0 calc(-1 * var(--sp-8));
+  border-radius: var(--r-row);
+  background: var(--c-danger-soft);
+}
+
+.self-badge {
+  flex: none;
+  align-self: center;
+  margin-left: var(--sp-2);
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  font: var(--type-micro);
+  line-height: var(--h-badge);
+  color: var(--c-text-2);
+}
+
+/* 「翻译」和喜欢数排在同一行（中间夹着图时各占一行），都是灰的：翻不翻、几个人喜欢都是旁边的话 */
+.reply :is(.td-translate, .reply-like) { display: inline-flex; min-height: var(--hit-min); margin: var(--sp-6) var(--sp-16) 0 0; vertical-align: top; }
+.reply .td-translate .tw-text-button:not(:disabled, [aria-disabled='true']) { color: var(--c-text-2); }
+.reply .td-translate .tw-text-button:not(:disabled, [aria-disabled='true']):hover { color: var(--c-text); }
+/* 评论开头的「@谁」是在回谁，退成灰的；真的网址还是链接色 */
+.reply span.tw-link { color: var(--c-text-2); }
+
+.reply-like {
+  align-items: center;
+  gap: var(--sp-4);
+  font: var(--type-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+
+.reply-like > .icon { color: var(--c-icon); }
+
+/* 「其他人的评论 · N 条」：字和评论的正文同一条线，箭头在头像那一格正中；整行悬停变浅灰；点了下面用布局的弹簧展开 */
+.replies-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  width: calc(100% + 2 * var(--col-pad));
+  height: var(--h-section-bar);
+  margin: 0 calc(-1 * var(--col-pad));
+  padding: 0 var(--col-pad);
+  border: 0;
+  background: none;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  text-align: left;
+  cursor: default;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+
+.replies-toggle:hover { background: var(--c-hover); color: var(--c-text); }
+
+.replies-toggle-ic {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--avatar-md);
+  color: var(--c-icon);
+  transition: transform var(--dur-control) var(--ease-control);
+}
+
+.replies-toggle-ic[data-open] { transform: rotate(90deg); }
+
+.replies-others {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-layout) var(--ease-layout);
+}
+
+/* 只裁上下：选上的那条垫的淡红一直到这一栏的边，不被裁掉 */
+.replies-others > div { min-height: 0; overflow: visible clip; }
+.replies-others[data-open] { grid-template-rows: 1fr; }
+
+.replies-empty {
+  margin: 0;
+  padding: var(--sp-32) 0;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+/* ===== 引用的那条：细边圆角的卡片，悬停变浅灰，点了去浏览器看 ===== */
+.td-quote {
+  display: block;
+  padding: var(--sp-12) var(--sp-16);
+  border-radius: var(--r-block);
+  box-shadow: var(--sh-outline);
+  cursor: pointer;
+  transition: background var(--dur-fast);
+}
+
+.td-quote:hover { background: var(--c-hover); }
+
+.td-quote-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  font: var(--type-ui);
+  white-space: nowrap;
+}
+
+.td-quote-name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  font: var(--type-ui-strong);
+  text-overflow: ellipsis;
+  color: var(--c-text);
+}
+
+.td-quote-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--c-text-2); }
+
+.td-quote-text {
+  margin: var(--sp-4) 0 0;
+  font: var(--type-body);
+  color: var(--c-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.td-quote .tw-media { margin-top: var(--sp-8); }
+
+/* ===== X 的长文 ===== */
+.td-article { font: var(--type-body); color: var(--c-text); }
+.td-article > .tw-media:first-child { margin-top: 0; }
+.td-article-title { margin: var(--sp-16) 0 0; font: var(--type-title); }
+.td-article > :first-child.td-article-title { margin-top: 0; }
+.td-article-h { margin: var(--sp-24) 0 0; font: var(--type-title-sm); }
+.td-article-h2 { margin: var(--sp-20) 0 0; font: var(--type-body-strong); }
+
+.td-article-p,
+.td-article-list,
+.td-article-quote,
+.td-article-code { margin: var(--sp-12) 0 0; }
+
+.td-article-p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.td-article-list { padding-left: var(--sp-20); }
+.td-article-list > li + li { margin-top: var(--sp-4); }
+
+.td-article-quote {
+  padding-left: var(--sp-16);
+  box-shadow: var(--sh-quote-bar);
+  color: var(--c-text-2);
+  white-space: pre-wrap;
+}
+
+.td-article-code {
+  padding: var(--sp-16);
+  overflow-x: auto;
+  border-radius: var(--r-float);
+  background: var(--c-code-bg);
+  font: var(--type-mono);
+  color: var(--c-code-text);
+  white-space: pre-wrap;
+}
+
+.td-article-tweet {
+  display: block;
+  margin-top: var(--sp-12);
+  padding: var(--sp-12) var(--sp-16);
+  border-radius: var(--r-block);
+  box-shadow: var(--sh-outline);
+  font: var(--type-ui);
+  color: var(--c-x-blue);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.td-article-tweet:hover { background: var(--c-hover); }
+
+.td-article-hr {
+  height: var(--line-box);
+  margin: var(--sp-24) 0 0;
+  border: 0;
+  box-shadow: var(--sh-line-top);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replies-others,
+  .replies-toggle-ic { transition: none; }
+}
+
+/* 详情下面那一块 himind 信息（item-info 模块）：推文串下面、评论区上面，离上面 16 */
+.tweet-detail > .item-info { margin-top: var(--sp-16); }
+
+/* ===== 正文下面「翻译」那一行（第 23 张工单）：X 的蓝字，像正文里的链接；「译」小标在前面 ===== */
+.td-translate {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  margin-top: var(--sp-6);
+}
+
+.td-translate .tw-translated { margin-left: 0; }

@@ -1,0 +1,64 @@
+/* PROTOTYPE — 浮起来的东西：菜单（自己画的，照 Craft）、小面板、悬停说明、右下角提示条、确认框、弹出窗口。
+   都是同一种浅色玻璃（--glass-float）加同一档影子（--sh-float），只有确认框和弹出窗口是白的、影子更重 */
+
+/* ===== 菜单 ===== */
+/* 浅玻璃、灰色高亮（不用强调色）、左边图标、分组分隔线；有下一级的项在名字下面写当前是什么 */
+.menu { position: fixed; z-index: 3000; min-width: 200px; max-height: calc(100vh - 2 * var(--sp-8)); overflow-y: auto; padding: var(--sp-6); border-radius: var(--r-float); background: var(--glass-float); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--sh-float); outline: none; }
+.menu-item { display: flex; align-items: center; gap: var(--sp-8); width: 100%; min-height: var(--h-menu-item); padding: 0 var(--sp-8); border: 0; border-radius: var(--r-row); background: none; font: var(--type-ui); color: var(--c-text); text-align: left; cursor: default; }
+.menu-item > .ic { display: grid; place-items: center; flex: none; width: var(--lead-w); color: var(--c-icon); }   /* 图标宽窄不一，放进一样宽的一列，名字才对得齐（和侧栏图标那一列同宽） */
+.menu-item.hi { background: var(--c-select); }
+.menu-item.hi > .ic { color: var(--c-text); }
+.menu-item.danger { color: var(--c-danger-text); }
+.menu-item.danger > .ic { color: var(--c-danger-text); }
+.menu-item.danger.hi { background: var(--c-danger-soft); }
+.menu-item:disabled { color: var(--c-text-3); }
+.menu-item:disabled > .ic { color: var(--c-text-3); }
+.menu-check { display: grid; place-items: center; flex: none; width: var(--icon-md); color: var(--c-text); }
+.menu-label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.menu-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-value { font: var(--type-caption); color: var(--c-text-2); }
+.menu-item.has-value { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+.menu-key { font: var(--type-ui); color: var(--c-text-3); letter-spacing: .5px; }
+.menu-sub-ic { display: grid; color: var(--c-icon); }
+.menu-item.open { background: var(--c-select-quiet); }
+.menu-head { padding: var(--sp-6) var(--sp-8) var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+.menu-head.indent { padding-left: calc(2 * var(--sp-8) + var(--icon-md)); }   /* 有勾选那一列时，小标题和名字对齐 */
+.menu-sep { height: 1px; margin: var(--sp-6) var(--sp-8); box-shadow: inset 0 .5px 0 var(--c-hairline); }
+
+/* ===== 小面板（选分类、作者名片、目录） ===== */
+.popover { position: fixed; z-index: 2900; padding: var(--sp-6); border-radius: var(--r-float); background: var(--glass-float); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--sh-float); }
+
+/* ===== 悬停说明 ===== */
+/* 深灰小条，出在按钮正下方；快捷键用更淡的字跟在后面，不画键帽；很长的（文件路径）折行 */
+.tooltip { position: fixed; z-index: 6000; left: 0; top: 0; max-width: 360px; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-row); background: var(--c-tip-bg); box-shadow: inset 0 0 0 .5px var(--c-tip-edge), var(--sh-tip); font: var(--type-caption); color: var(--c-tip-text); overflow-wrap: anywhere; pointer-events: none; opacity: 0; transform: translateY(-2px); transition: opacity var(--dur-fast), transform var(--dur-fast); }
+.tooltip.above { transform: translateY(2px); }
+.tooltip.on { opacity: 1; transform: none; }
+.tooltip kbd { display: inline; min-width: 0; height: auto; margin-left: var(--sp-8); padding: 0; box-shadow: none; font: var(--type-caption); color: var(--c-tip-key); }
+
+/* ===== 玻璃浮条：右下角的提示条、滚动时浮出来的日期，同一种 ===== */
+.float-bar { display: inline-flex; align-items: center; gap: var(--sp-8); border-radius: var(--r-full); background: var(--glass-float); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--sh-float); font: var(--type-ui); color: var(--c-text); }
+/* 提示条：东西不见了、挪去别处时才出（进废纸篓、放进分类、进知识库、批量操作），带「撤销」或「去看看」，几秒后自己走；鼠标停在上面时不走 */
+.toasts { position: fixed; z-index: 4000; right: var(--sp-24); bottom: var(--sp-24); display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-8); pointer-events: none; }
+.toast { max-width: 440px; min-height: 40px; padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-12); pointer-events: auto; }
+.toast:not(:has(.toast-act)) { padding-right: var(--sp-16); }
+.toast-ic { display: grid; place-items: center; flex: none; color: var(--c-icon); }
+.toast-ic.ok { color: var(--c-success); }
+.toast-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast-act { flex: none; height: var(--h-control-in); padding: 0 var(--sp-12); border: 0; border-radius: var(--r-full); background: var(--c-fill); font: var(--type-ui-strong); color: var(--c-text); cursor: default; transition: background var(--dur-fast); }
+.toast-act:hover { background: var(--c-fill-press); }
+
+/* ===== 确认框：只有「彻底删除」用它 ===== */
+.dialog-wrap { position: fixed; inset: 0; z-index: 2100; display: grid; place-items: center; background: var(--c-backdrop); }
+.dialog { width: 300px; padding: var(--sp-24) var(--sp-20) var(--sp-20); border-radius: var(--r-group); background: var(--c-block); box-shadow: var(--sh-dialog); text-align: center; }
+.dialog-ic { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto var(--sp-12); border-radius: var(--r-full); background: var(--c-danger-soft); color: var(--c-danger-text); }
+.dialog-t { font: var(--type-title-sm); color: var(--c-text); overflow-wrap: anywhere; }
+.dialog-s { margin-top: var(--sp-6); font: var(--type-ui); color: var(--c-text-2); }
+.dialog-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); margin-top: var(--sp-20); }
+
+/* ===== 弹出窗口（入库清单、快捷键一览）：照 Mac 的 sheet，从窗口顶部滑下来，背后压暗 ===== */
+.sheet-wrap { position: fixed; inset: 0; z-index: 2000; display: flex; justify-content: center; align-items: flex-start; padding-top: var(--tb-band); }
+.sheet { display: flex; flex-direction: column; max-height: calc(100vh - 2 * var(--tb-band)); overflow: hidden; border-radius: var(--r-group); background: var(--c-block); box-shadow: var(--sh-dialog); outline: none; }
+.sheet-head { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-20) var(--sp-24) var(--sp-4); }
+.sheet-title { flex: 1; font: var(--type-title-sm); }
+.sheet-body { flex: 1 1 auto; min-height: 0; padding: var(--sp-8) var(--sp-24) var(--sp-16); overflow: auto; }   /* 窗口定了高度时，中间这块撑满、内容多了自己滚，底下的按钮钉在原处 */
+.sheet-foot { display: flex; justify-content: flex-end; align-items: center; gap: var(--sp-8); padding: var(--sp-12) var(--sp-24) var(--sp-20); }

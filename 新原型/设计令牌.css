@@ -1,0 +1,227 @@
+/* 这个文件由 工具/生成令牌.py 从 DESIGN.md 的令牌区生成，别手改：改 DESIGN.md，再运行 python3 工具/生成令牌.py */
+
+:root {
+  /* 字体 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif; /* 系统字体 */
+  --font-serif: ui-serif, "New York", "Songti SC", "STSong", serif; /* 知识库和长文的大标题 */
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace; /* 代码、路径 */
+
+  /* 字号 */
+  --type-micro: 400 11px/14px var(--font-sans); /* 11 小标注：角标、图上的数字 */
+  --type-caption: 400 12px/16px var(--font-sans); /* 12 说明：时间、条数、行下面的小字 */
+  --type-ui: 400 13px/18px var(--font-sans); /* 13 界面：侧栏、菜单、按钮、表单 */
+  --type-ui-strong: 600 13px/18px var(--font-sans); /* 13 半粗：分组标题、作者名 */
+  --type-body: 400 15px/24px var(--font-sans); /* 15 正文：列表里的推文、摘要 */
+  --type-body-strong: 600 15px/22px var(--font-sans); /* 15 半粗：列表里的文章标题、卡片标题、详情里的分区小标题（评论区、文字稿，正文色） */
+  --type-reading: 400 17px/28px var(--font-sans); /* 17 详情正文 */
+  --type-title-sm: 600 17px/24px var(--font-sans); /* 17 半粗：工具栏标题、弹窗标题 */
+  --type-title: 700 22px/30px var(--font-sans); /* 22 粗：文章、笔记的标题 */
+  --type-display: 700 30px/40px var(--font-serif); /* 30 粗衬线：知识库和长文的大标题 */
+  --type-mono: 400 12px/18px var(--font-mono); /* 代码、文件路径 */
+
+  /* 文字和图标的颜色 */
+  --c-text: #1D1D1F; /* 主文字 */
+  --c-text-2: #6E6E73; /* 次要文字：时间、条数、说明（白底上 5.1:1） */
+  --c-text-2-glass: #636368; /* 玻璃上的次要文字（侧栏玻璃上也过 4.5:1）；详情直接写在纸上时也用它（纸可能透出玻璃） */
+  --c-text-3: #AEAEB2; /* 最淡：只给占位字、禁用 */
+  --c-icon: #86868B; /* 图标灰（选中、悬停时换成主文字色） */
+  --c-on-accent: #FFFFFF; /* 强调色上的字 */
+
+  /* 强调色和状态色 */
+  --c-accent: #0087FF; /* 强调色：正式版跟系统设置走，原型默认用 #0087FF（比系统蓝亮一点，2026-10-22 定） */
+  --c-accent-press: #0071D6; /* 按下时（强调色按原来的比例加深） */
+  --c-accent-soft: rgba(0, 135, 255, .12); /* 选字的底、框选 */
+  --c-danger: #FF3B30; /* 危险：失败的点、删除 */
+  --c-danger-text: #D70015; /* 红字（淡红底上也过 4.5:1） */
+  --c-danger-soft: rgba(255, 59, 48, .1); /* 危险按钮的淡红底 */
+  --c-success: #34C759; /* 完成 */
+  --c-warning: #FF9F0A; /* 提醒 */
+  --c-star: #FFB000; /* 标星 */
+  --c-mark: rgba(255, 204, 0, .4); /* 搜索命中的字底下垫的黄 */
+
+  /* 面和填充 */
+  --c-block: #FFFFFF; /* 白块：列表 */
+  --c-group: rgba(0, 0, 0, .025); /* 设置的分组块：玻璃内容板上只比底稍深一点（照 Craft），没有边框和阴影 */
+  --c-fill: rgba(118, 118, 128, .1); /* 浅灰填充：次要按钮、白块上的输入框、标签胶囊 */
+  --c-fill-press: rgba(118, 118, 128, .18); /* 浅灰填充按下时 */
+  --c-hover: rgba(0, 0, 0, .035); /* 悬停：比选中再浅一档 */
+  --c-select: rgba(0, 0, 0, .065); /* 选中（焦点在这一栏时） */
+  --c-select-quiet: rgba(0, 0, 0, .045); /* 选中（焦点在别的栏时） */
+  --c-press: rgba(0, 0, 0, .09); /* 按住不放时 */
+  --c-hairline: rgba(0, 0, 0, .08); /* 分隔线 */
+  --c-hairline-strong: rgba(0, 0, 0, .14); /* 输入框聚焦时的细边 */
+  --c-scrim: rgba(20, 20, 22, .42); /* 压在图片上的深色半透明底（张数、时长） */
+  --c-on-scrim: #FFFFFF; /* 深色半透明底上的字 */
+  --c-backdrop: rgba(0, 0, 0, .18); /* 确认框、弹出窗口背后压暗 */
+  --c-viewer: rgba(12, 12, 14, .86); /* 看大图、看视频时铺满窗口的深色底 */
+  --c-on-viewer-fill: rgba(255, 255, 255, .14); /* 深色底上的圆按钮 */
+  --c-on-viewer-fill-press: rgba(255, 255, 255, .26); /* 深色底上的圆按钮，悬停 */
+  --c-on-viewer-2: rgba(255, 255, 255, .8); /* 深色底上的次要字（第几张） */
+  --c-code-bg: #1C1C1E; /* 代码块的深底 */
+  --c-code-text: #E5E5EA; /* 代码块里的字 */
+
+  /* 悬停说明 */
+  --c-tip-bg: #3D4146; /* 深灰小条 */
+  --c-tip-edge: #2E3134; /* 小条的描边 */
+  --c-tip-text: #EEEFF0; /* 小条上的字 */
+  --c-tip-key: rgba(238, 239, 240, .55); /* 快捷键（更淡） */
+
+  /* 头像底色 */
+  --tone-0: linear-gradient(#A7AEBA, #858C99); /* 没有照片的单字头像，六种低饱和底色轮着用 */
+  --tone-1: linear-gradient(#A9B6A6, #869483);
+  --tone-2: linear-gradient(#BFAE9C, #9C8B79);
+  --tone-3: linear-gradient(#B3A6BD, #8F829B);
+  --tone-4: linear-gradient(#9FB3BE, #7C909C);
+  --tone-5: linear-gradient(#BCA4A8, #997F84);
+
+  /* 窗口按钮 */
+  --c-traffic-close: #FF5F57; /* 原型里画的红黄绿（正式版是系统的） */
+  --c-traffic-min: #FEBC2E;
+  --c-traffic-zoom: #28C840;
+
+  /* 来源原色 */
+  --c-x-blue: #1D9BF0; /* 只用在推文内容里：链接、话题 */
+  --c-x-line: #CFD9DE; /* 推文串的连线 */
+  --c-xhs-red: #FF2442; /* 小红书翻页点 */
+  --c-ig-blue: #0095F6; /* Instagram 翻页点 */
+
+  /* 玻璃 */
+  --wallpaper: radial-gradient(90% 70% at 8% 0%, #C9D9F6 0%, rgba(201, 217, 246, 0) 70%), radial-gradient(80% 60% at 92% 12%, #DCD3F3 0%, rgba(220, 211, 243, 0) 70%), radial-gradient(90% 60% at 30% 62%, #F6D6E2 0%, rgba(246, 214, 226, 0) 70%), radial-gradient(100% 60% at 70% 105%, #D2EDCF 0%, rgba(210, 237, 207, 0) 72%), #E6E6EE; /* 原型用的桌面（正式版是真桌面） */
+  --wallpaper-blue: radial-gradient(90% 80% at 10% 0%, #6E8FE8 0%, rgba(110, 143, 232, 0) 70%), radial-gradient(80% 70% at 95% 30%, #A07CE0 0%, rgba(160, 124, 224, 0) 70%), radial-gradient(100% 70% at 40% 110%, #3B5BC4 0%, rgba(59, 91, 196, 0) 70%), #5C6FC9; /* 对照用的桌面：蓝紫 */
+  --wallpaper-warm: radial-gradient(90% 80% at 0% 0%, #F7C59F 0%, rgba(247, 197, 159, 0) 70%), radial-gradient(80% 70% at 100% 20%, #F29E9E 0%, rgba(242, 158, 158, 0) 70%), radial-gradient(100% 70% at 50% 110%, #E9D8A6 0%, rgba(233, 216, 166, 0) 72%), #EFC9B0; /* 对照用的桌面：暖橙 */
+  --wallpaper-dark: radial-gradient(90% 80% at 15% 10%, #2E3A55 0%, rgba(46, 58, 85, 0) 70%), radial-gradient(80% 70% at 90% 80%, #3A2E4A 0%, rgba(58, 46, 74, 0) 70%), #1B1D24; /* 对照用的桌面：深色 */
+  --glass-lum: #E2E2E8; /* 玻璃底下的桌面先拉到这个亮度、只留颜色，再盖下面三层白：桌面换成深色、鲜艳的，玻璃也一样亮 */
+  --glass-base: rgba(240, 240, 243, .66); /* 底板：整个窗口，透出约三成桌面 */
+  --glass-side: rgba(244, 244, 246, .8); /* 侧栏：实一点 */
+  --glass-content: rgba(248, 248, 250, .52); /* 内容板：透一点 */
+  --glass-float: rgba(250, 250, 251, .82); /* 浮起来的东西（菜单、提示条、浮条） */
+  --glass-blur: saturate(180%) blur(24px); /* 浮起来的玻璃把后面糊掉 */
+  --bar-mix: 60%; /* 工具栏那一条的毛玻璃：底下那块（白块、纸）的颜色留多少，其余透出滚过去的内容（照 Craft） */
+  --bar-blur: saturate(180%) blur(8px); /* 工具栏毛玻璃糊得轻：滚过去的字糊成一团团、还看得出是字；糊到 20 以上字就整个化没了 */
+  --glass-edge: inset 0 .5px 0 rgba(255, 255, 255, .75), inset 0 0 0 .5px rgba(255, 255, 255, .28), 0 0 0 .5px rgba(0, 0, 0, .06); /* 玻璃板的亮边和细描边 */
+  --paper-mi: #F4F4EC; /* 纸色（收藏和知识库共用）：米灰（默认） */
+  --paper-white: #FFFFFF; /* 纸色：白 */
+  --paper-side: #F0F0F3; /* 纸色：侧栏色，和侧栏看上去一样的灰（侧栏的玻璃盖在拉平亮度的桌面上就是这个色；窗口在后台时跟着侧栏变，见下一组） */
+  --paper-blue-top: #CDE3EE; /* 纸色：淡蓝（渐变，顶上这个蓝往下淡成透明） */
+  --paper-blue-bottom: transparent; /* 淡蓝纸往下淡到透明，透出桌面（窗口在后台时换成灰，见下一组） */
+
+  /* 间距 */
+  --sp-2: 2px; /* 只在零件内部微调 */
+  --sp-4: 4px;
+  --sp-6: 6px; /* 只在零件内部微调 */
+  --sp-8: 8px;
+  --sp-12: 12px;
+  --sp-16: 16px;
+  --sp-20: 20px;
+  --sp-24: 24px;
+  --sp-32: 32px;
+  --sp-48: 48px;
+
+  /* 圆角 */
+  --r-xs: 4px; /* 很小的东西：键帽、勾选框 */
+  --r-row: 8px; /* 行、菜单项、选中块 */
+  --r-float: 12px; /* 菜单、弹出层、提示条、图片 */
+  --r-panel: 14px; /* 玻璃板：侧栏、内容板 */
+  --r-block: 16px; /* 白块：列表、设置 */
+  --r-group: 18px; /* 设置的分组块 */
+  --r-full: 999px; /* 按钮、胶囊 */
+
+  /* 阴影 */
+  --sh-control: 0 0 0 .5px rgba(0, 0, 0, .05), 0 1px 2px rgba(0, 0, 0, .07), 0 2px 8px rgba(0, 0, 0, .04); /* 玻璃上的白按钮：很轻、贴身 */
+  --sh-block: 0 0 0 .5px rgba(0, 0, 0, .05), 0 1px 2px rgba(0, 0, 0, .03), 0 6px 20px rgba(0, 0, 0, .05); /* 白块 */
+  --sh-float: 0 0 0 .5px rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .07), 0 18px 44px rgba(0, 0, 0, .13); /* 菜单、提示条、悬停说明 */
+  --sh-dialog: 0 0 0 .5px rgba(0, 0, 0, .08), 0 24px 72px rgba(0, 0, 0, .24); /* 确认框、弹出窗口 */
+  --sh-drag: 0 0 0 .5px rgba(0, 0, 0, .08), 0 14px 36px rgba(0, 0, 0, .18); /* 拖动中 */
+  --sh-panel: 0 0 0 .5px rgba(0, 0, 0, .04), 0 8px 28px rgba(0, 0, 0, .06); /* 玻璃板的影子 */
+  --sh-tip: 0 4px 12px rgba(0, 0, 0, .18); /* 悬停说明（深灰小条） */
+  --sh-push: -18px 0 40px rgba(0, 0, 0, .07); /* 详情从右边推进来的那一下，左边缘一层很淡的影子 */
+  --sh-page: 0 0 0 .5px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06), 0 8px 24px rgba(0, 0, 0, .07); /* PDF 每一页：浮在纸上的白纸，比白块的影子深一档才显得出纸边 */
+
+  /* 图标 */
+  --icon-sm: 11px; /* 小：行里的小按钮、标签胶囊、说明旁 */
+  --icon-md: 13px; /* 中：侧栏、菜单、列表 */
+  --icon-lg: 15px; /* 大：工具栏 */
+  --icon-xl: 22px; /* 只给空状态、确认框上面那个大图标 */
+
+  /* 头像 */
+  --avatar-xs: 20px; /* 一行小字旁 */
+  --avatar-sm: 38px; /* 工具栏里（和按钮一样高） */
+  --avatar-md: 40px; /* 名字加 @账号两行 */
+  --avatar-lg: 56px; /* 作者卡 */
+  --avatar-xl: 88px; /* 作者主页 */
+
+  /* 零件尺寸 */
+  --h-control: 38px; /* 玻璃上的按钮、胶囊组、分段切换 */
+  --h-control-in: 30px; /* 胶囊组里每一格、分段切换的灰色小胶囊 */
+  --h-row: 30px; /* 侧栏、分类树的行 */
+  --h-menu-item: 26px; /* 菜单项 */
+  --h-set-row: 44px; /* 设置里的一行 */
+  --h-set-row-2: 60px; /* 设置里带一行说明的行 */
+  --h-prop-row: 40px; /* 属性表、浮层里的一行：详情的 himind 信息、快捷键一览、入库窗口的相关条目 */
+  --h-field: 30px; /* 搜索框、表单框 */
+  --h-tag: 24px; /* 标签胶囊 */
+  --h-btn: 30px; /* 主要、次要、危险按钮 */
+  --h-btn-sm: 26px; /* 行里、卡片里的小按钮 */
+  --h-row-btn: 28px; /* 行里只有图标的小按钮（悬停出浅灰圆） */
+  --check-size: 16px; /* 勾选框 */
+
+  /* 动效 */
+  --motion-scale: 1; /* 整体快慢（减少动态效果时变小） */
+  --t-layout: 460; /* 布局：临界阻尼的弹簧，起步柔和、不回弹 */
+  --t-control: 240; /* 控件 */
+  --t-celebrate: 420; /* 庆祝（标星时轻弹一下） */
+  --t-swap: 180; /* 换内容 */
+  --t-fast: 120; /* 悬停 */
+  --ease-layout: linear(0, .059, .185, .328, .463, .582, .68, .758, .819, .866, .902, .928, .948, .962, .973, .981, .986, .99, .993, .995, 1);
+  --ease-control: cubic-bezier(.34, 1.25, .6, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-layout: calc(var(--t-layout) * var(--motion-scale) * 1ms);
+  --dur-control: calc(var(--t-control) * var(--motion-scale) * 1ms);
+  --dur-swap: calc(var(--t-swap) * var(--motion-scale) * 1ms);
+  --dur-fast: calc(var(--t-fast) * var(--motion-scale) * 1ms);
+
+  /* 骨架 */
+  --win-inset: 8px; /* 玻璃板离窗口边 */
+  --panel-gap: 8px; /* 侧栏和内容板之间 */
+  --block-inset: 8px; /* 白块离内容板边、白块和白块之间 */
+  --tb-band: 54px; /* 工具栏那一条（上下各留 8，中间 38 高的按钮） */
+  --sidebar-w: 272px; /* 侧栏宽 */
+  --sb-pad: 8px; /* 侧栏里的行离侧栏边 */
+  --row-pad: 8px; /* 行里图标离行的左边 */
+  --lead-w: 20px; /* 侧栏图标那一列 */
+  --lead-gap: 8px; /* 图标和字之间 */
+  --row-inset: 8px; /* 列表里选中块离白块边 */
+  --row-x: 28px; /* 列表里内容离白块边 */
+  --list-top: 12px; /* 列表第一条离白块顶 */
+  --card-plate: 8px; /* 卡片（小红书、视频封面）悬停和选中时垫的灰块比卡片四边各大多少；灰块圆角 = 卡片圆角 + 它，同心 */
+  --reading-w: 600px; /* 推文那一栏 */
+  --list-split-w: 648px; /* 开着详情时列表白块的宽（推文那一栏 + 两边各 24） */
+  --list-min-w: 400px;
+  --detail-min-w: 460px; /* 详情最窄（13 寸屏 1440 宽时侧栏、列表、详情三栏放得下） */
+  --detail-read-w: 640px; /* 读的一组正文宽（X、Reddit、公众号、网页、文件、知识库） */
+  --detail-media-w: 720px; /* 看的一组正文宽（小红书、Instagram、抖音、哔哩哔哩、YouTube、视频） */
+  --detail-gutter: 28px; /* 详情比正文窄时两边留的 */
+  --paper-pad: 72px; /* 铺满阅读时正文那一栏每边多留的宽 */
+  --toc-w: 200px; /* 长文目录那一栏 */
+  --toc-gap: 32px;
+  --note-img-w: 600px; /* 小红书、Instagram 左右排时图那一栏 */
+  --note-side-w: 400px; /* 右边作者正文评论那一栏 */
+  --vd-title-room: 144px; /* 竖屏视频一打开时，播放区下面至少给标题、作者留这么高（播放区最高＝看得见的高度减它） */
+}
+
+/* 窗口在后台 */
+.win[data-inactive] {
+  --glass-base: #EDEDEF; /* 窗口不在前台：玻璃都变平、不透 */
+  --glass-side: #E6E6E9;
+  --glass-content: #F2F2F4;
+  --glass-edge: 0 0 0 .5px rgba(0, 0, 0, .06);
+  --paper-blue-bottom: #E4E5E5; /* 淡蓝纸在后台时往下淡成这个灰 */
+  --paper-side: #E6E6E9; /* 侧栏色的纸在后台时和侧栏一样变成这个灰 */
+}
+
+/* 减少动态效果 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-scale: .35;
+  }
+}

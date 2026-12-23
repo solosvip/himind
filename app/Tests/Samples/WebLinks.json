@@ -1,0 +1,16 @@
+{
+  "说明": "普通网页认同一条的样例（网页这条线第 02 张）：后台的 WebLink.swift 和插件的 平台/网页/网址.js 都照它核对。key、url、host 都是 null 的是不收的。改认法先改这里，两边的检查一起变红",
+  "links": [
+    { "address": "https://sspai.com/post/12345", "key": "sspai.com/post/12345", "url": "https://sspai.com/post/12345", "host": "sspai.com" },
+    { "address": "https://sspai.com/post/12345?utm_source=weibo&UTM_medium=share#comments", "key": "sspai.com/post/12345", "url": "https://sspai.com/post/12345", "host": "sspai.com" },
+    { "address": "http://WWW.Example.com:80", "key": "www.example.com/", "url": "http://www.example.com/", "host": "example.com" },
+    { "address": "https://example.com/a?id=7&fbclid=abc&page=2&spm=1.2.3", "key": "example.com/a?id=7&page=2", "url": "https://example.com/a?id=7&page=2", "host": "example.com" },
+    { "address": "https://app.example.com/#/doc/9?from=x", "key": "app.example.com/#/doc/9?from=x", "url": "https://app.example.com/#/doc/9?from=x", "host": "app.example.com" },
+    { "address": "https://old.example.com/page#!/news/3", "key": "old.example.com/page#!/news/3", "url": "https://old.example.com/page#!/news/3", "host": "old.example.com" },
+    { "address": "https://example.com:8443/x?", "key": "example.com:8443/x", "url": "https://example.com:8443/x", "host": "example.com:8443" },
+    { "address": "https://zh.wikipedia.org/wiki/%E7%BD%91%E9%A1%B5?a=%E4%B8%80", "key": "zh.wikipedia.org/wiki/%E7%BD%91%E9%A1%B5?a=%E4%B8%80", "url": "https://zh.wikipedia.org/wiki/%E7%BD%91%E9%A1%B5?a=%E4%B8%80", "host": "zh.wikipedia.org" },
+    { "address": "https://name:secret@example.com/a", "key": "example.com/a", "url": "https://example.com/a", "host": "example.com" },
+    { "address": "file:///tmp/a.html", "key": null, "url": null, "host": null },
+    { "address": "chrome://settings/", "key": null, "url": null, "host": null }
+  ]
+}

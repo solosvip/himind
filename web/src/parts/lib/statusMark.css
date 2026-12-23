@@ -1,0 +1,28 @@
+/* 状态标记：设置里一行左边那一格（status-mark 宽），标记在里面居中 */
+.status-mark { display: grid; flex: none; place-items: center; width: var(--status-mark); height: var(--status-mark); }
+.status-mark[data-state='done'] { color: var(--c-success); }
+.status-mark[data-state='done'] .icon { color: inherit; }
+
+.status-mark-dot { width: var(--dot); height: var(--dot); border-radius: var(--r-full); background: var(--c-text-3); }
+.status-mark[data-state='attention'] .status-mark-dot { background: var(--c-warning); }
+.status-mark[data-state='failed'] .status-mark-dot { background: var(--c-danger); }
+.status-mark[data-state='busy'] .status-mark-dot { background: var(--c-accent); animation: status-mark-breathe var(--dur-breathe) ease-in-out infinite; }
+
+/* 进度圈：浅灰的圈上，强调色从十二点钟方向顺时针走；变的时候滑过去 */
+.status-ring { width: var(--status-ring); height: var(--status-ring); transform: rotate(-90deg); }
+.status-ring circle { fill: none; stroke-width: var(--status-ring-w); }
+.status-ring-track { stroke: var(--c-fill-press); }
+.status-ring-done { stroke: var(--c-accent); stroke-linecap: round; transition: stroke-dasharray var(--dur-control) var(--ease-out); }
+
+@keyframes status-mark-breathe {
+  50% { opacity: var(--breathe-dim); transform: scale(var(--breathe-scale)); }
+}
+
+@keyframes status-mark-fade {
+  50% { opacity: var(--breathe-dim); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-mark[data-state='busy'] .status-mark-dot { animation-name: status-mark-fade; }
+  .status-ring-done { transition: none; }
+}

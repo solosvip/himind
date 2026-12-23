@@ -1,0 +1,94 @@
+/* 拖起来的小卡片（新原型 样式-列表.css「拖放」）：白卡、拖动中的影子，一叠时后面两张错开一点、斜一点；
+   右上角红底数字是几条；下面一条深灰小字说松手会怎样，指到落点上才出来。整块不接鼠标（下面的落点才认得出光标在哪） */
+.drag-token {
+  position: fixed;
+  z-index: var(--z-drag);
+  left: 0;
+  top: 0;
+  width: var(--drag-card-w);
+  pointer-events: none;
+  will-change: transform;
+}
+.drag-token-in { position: relative; animation: drag-in var(--dur-control) var(--ease-control); }
+.drag-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--drag-card-w);
+  padding: var(--sp-12);
+  border-radius: var(--r-float);
+  background: var(--c-block);
+  box-shadow: var(--sh-drag);
+  box-sizing: border-box;
+  color: var(--c-text);
+}
+/* 第一张在最上面；后面的往右下错开 drag-stack、斜一点 */
+.drag-card[data-i='0'] { position: relative; z-index: 3; /* 样式例外：一叠卡片里面谁在上（不是页面上谁盖住谁） */ }
+.drag-card[data-i='1'] { z-index: 2; /* 样式例外：同上 */ transform: translate(var(--drag-stack), var(--drag-stack)) rotate(2deg); }
+.drag-card[data-i='2'] { z-index: 1; /* 样式例外：同上 */ transform: translate(calc(2 * var(--drag-stack)), calc(2 * var(--drag-stack))) rotate(4deg); }
+.drag-card-head { display: flex; align-items: center; gap: var(--sp-6); font: var(--type-ui-strong); }
+.drag-card-head > b { min-width: 0; overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.drag-card-text {
+  display: -webkit-box;
+  margin-top: var(--sp-4);
+  overflow: hidden;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.drag-badge {
+  position: absolute;
+  z-index: 5; /* 样式例外：压在一叠卡片上面（不是页面上谁盖住谁） */
+  left: calc(var(--drag-card-w) - var(--sp-16));
+  top: calc(-1 * var(--sp-8));
+  min-width: var(--h-tag);
+  height: var(--h-tag);
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-danger);
+  box-shadow: var(--sh-control);
+  box-sizing: border-box;
+  font: var(--type-ui-strong);
+  line-height: var(--h-tag);
+  color: var(--c-on-accent);
+  text-align: center;
+}
+.drag-label {
+  position: absolute;
+  z-index: 5; /* 样式例外：同上 */
+  left: 0;
+  top: var(--drag-label-top);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  height: var(--h-tag);
+  padding: 0 var(--sp-12) 0 var(--sp-8);
+  border-radius: var(--r-full);
+  background: var(--c-tip-bg);
+  box-shadow: var(--sh-tip);
+  font: var(--type-caption);
+  color: var(--c-tip-text);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--sp-4)));
+  transition: opacity var(--dur-fast), transform var(--dur-fast);
+}
+.drag-token[data-target] .drag-label { opacity: 1; transform: none; }
+.drag-token[data-many] .drag-label { top: calc(var(--drag-label-top) + 2 * var(--drag-stack)); }
+
+/* 拖着的那几条在列表里淡下去；在正文上按住到能拖时，那一行轻轻缩一下、浮起来。
+   阴影不画在整行的方框上（比灰块大一圈，浮起来像一块带白边的方块，待定第 30 张）：列表的行把它画在灰块上（listRow.css 的 data-lifting） */
+[data-drag-src] { opacity: .4; }
+[data-lifting] { transform: scale(.985); transition: transform var(--dur-control) var(--ease-control); }
+
+/* 拖着时整页不选字、光标是箭头；落点变色要有过渡 */
+html[data-dragging],
+html[data-dragging] * { cursor: default !important; user-select: none !important; }
+html[data-dragging] [data-drop] { transition: background-color var(--dur-fast), box-shadow var(--dur-fast); }
+
+@keyframes drag-in { from { opacity: 0; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) {
+  .drag-token-in { animation-name: drag-fade-in; }
+}
+@keyframes drag-fade-in { from { opacity: 0; } }

@@ -1,0 +1,144 @@
+// 前进后退（DESIGN.md「交互」返回）：和浏览器一样，换一个页面记一步（从侧栏切过去也算），同一个列表里换着看哪一条不算。
+// 每个页面记着离开时开着哪一条，怎么回来都摆回原样。⌘[ ⌘]、两指横划、工具栏的「‹」都走这里。
+// 设置是专门的一页（2026-11-18 用户定）：在设置里换着看哪一页不记步，「返回」一下就回到进设置之前那一页。
+// 这里只有纯函数：给一个样子、做一件事，回一个新样子；画面和按键在 navStore 和用它的地方。
+
+/** 一个页面：哪个来源，来源里的哪一部分（[] 是全部；[TRASH]；[UNSORTED]；['分类', 编号]；['作者', 账号]）；设置也是一页（SETTINGS） */
+export interface Page {
+  source: string;
+  path: readonly string[];
+}
+
+/** 废纸篓那一页在 path 里的写法 */
+export const TRASH = '废纸篓';
+
+export const inTrash = (page: Page) => page.path[0] === TRASH;
+
+/** 一个分类那一页在 path 里的写法：[CATEGORY, 编号]（第 13 张工单） */
+export const CATEGORY = '分类';
+
+/** 这一页是哪个分类的（不是分类的页是 null） */
+export function categoryOf(page: Page): number | null {
+  if (page.path[0] !== CATEGORY || page.path.length !== 2) return null;
+  const id = Number(page.path[1]);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export const categoryPage = (source: string, id: number): Page => ({ source, path: [CATEGORY, String(id)] });
+
+/** 尚未归类那一页在 path 里的写法（待定第 31 张）：[UNSORTED]。它不是一个真的分类，是照「一个分类都没进」筛出来的，各来源各算各的 */
+export const UNSORTED = '尚未归类';
+export const inUnsorted = (page: Page) => page.path[0] === UNSORTED && page.path.length === 1;
+export const unsortedPage = (source: string): Page => ({ source, path: [UNSORTED] });
+
+/** 作者那几页在 path 里的写法（第 14 张工单）：作者目录 [AUTHOR]，一个作者的作者页 [AUTHOR, 作者编号] */
+export const AUTHOR = '作者';
+
+/** 作者页是哪个作者的；不是作者页是 null */
+export function authorOf(page: Page): string | null {
+  return page.path[0] === AUTHOR && page.path.length === 2 && page.path[1] ? page.path[1] : null;
+}
+
+export const inDirectory = (page: Page) => page.path[0] === AUTHOR && page.path.length === 1;
+export const authorPage = (source: string, id: string): Page => ({ source, path: [AUTHOR, id] });
+export const directoryPage = (source: string): Page => ({ source, path: [AUTHOR] });
+
+/** 搜索结果那一页在 path 里的写法（第 18 张工单）：[SEARCH, 条件]。条件怎么写是搜索模块的事（search 的 writeQuery），这里只当一串字存着；
+ *  换了条件是换了一页（记一步，「‹」退回上一组条件） */
+export const SEARCH = '搜索';
+
+export const inSearch = (page: Page) => page.path[0] === SEARCH && page.path.length === 2;
+/** 搜索结果页的条件那一串；不是搜索结果页是 null */
+export const searchText = (page: Page): string | null => (inSearch(page) ? page.path[1]! : null);
+export const searchPage = (source: string, text: string): Page => ({ source, path: [SEARCH, text] });
+
+/** 点侧栏的另一个来源（⌘数字也是）去哪：正在看某个分类、尚未归类、废纸篓时，到新来源的同一个分类、尚未归类、废纸篓（分类各来源共用，新原型 外壳.js 的 goSource）；
+ *  别的（作者页这种只属于一个来源的）到新来源的全部。点的就是正在看的来源：回到它的全部 */
+export function sourcePage(current: Page, source: string): Page {
+  const keep = current.source !== source && current.source !== SETTINGS && current.source !== KB && (categoryOf(current) !== null || inUnsorted(current) || (inTrash(current) && current.path.length === 1));
+  return { source, path: keep ? current.path : [] };
+}
+
+/** 设置不是哪个来源，自己算一页：{ source: SETTINGS, path: [第几页的名字] }（第 21 张工单） */
+export const SETTINGS = '设置';
+
+export const inSettings = (page: Page) => page.source === SETTINGS;
+
+/** 收件箱也不是哪个来源，自己算一页（公众号这条线第 09 张）：{ source: INBOX, path: [] } */
+export const INBOX = '收件箱';
+
+export const inInbox = (page: Page) => page.source === INBOX;
+export const inboxPage = (): Page => ({ source: INBOX, path: [] });
+
+/** 知识库也不是哪个来源，自己算一页（第 34 张工单）：{ source: KB, path: [] 全部条目 | [CATEGORY, 分类名] | [KB_TYPE, 条目类型] }。
+ *  知识库的分类和收藏的分类是两套（一个条目只在一个分类里），path 里写分类的名字 */
+export const KB = '知识库';
+export const KB_TYPE = '类型';
+
+export const inKb = (page: Page) => page.source === KB;
+export const kbPage = (path: readonly string[] = []): Page => ({ source: KB, path });
+
+interface Step {
+  page: Page;
+  deep: boolean;
+}
+
+export interface NavState {
+  page: Page;
+  /** 详情里开着哪一条（没开是 null） */
+  detail: number | null;
+  /** 从内容里点进来的（点作者、#分类……）：工具栏最左边出「‹」。从侧栏切过来的不出（侧栏是最上一层） */
+  deep: boolean;
+  /** 「‹」退回到哪一页（没有可退的是 null） */
+  backTo: Page | null;
+  past: readonly Step[];
+  ahead: readonly Step[];
+  /** 每个页面离开时开着哪一条 */
+  memory: ReadonlyMap<string, number | null>;
+  /** 这一页是第一次来、还没说定开不开哪一条：进列表自动打开第一条只在这时做（DESIGN.md「交互」）。开一条、关上都算说定了 */
+  fresh: boolean;
+}
+
+const MAX_STEPS = 200;
+
+export const pageKey = (page: Page) => [page.source, ...page.path].join('/');
+export const samePage = (a: Page, b: Page) => pageKey(a) === pageKey(b);
+
+export function start(page: Page): NavState {
+  return { page, detail: null, deep: false, backTo: null, past: [], ahead: [], memory: new Map(), fresh: true };
+}
+
+/** 到一个页面。root：从侧栏切过去的 */
+export function go(state: NavState, page: Page, { root = false }: { root?: boolean }): NavState {
+  if (samePage(state.page, page)) return state;
+  if (inSettings(state.page) && inSettings(page)) return { ...state, page };
+  const past = [...state.past, here(state)].slice(-MAX_STEPS);
+  return arrive(state, page, !root, past, []);
+}
+
+export function back(state: NavState): NavState | null {
+  const to = state.past.at(-1);
+  if (!to) return null;
+  return arrive(state, to.page, to.deep, state.past.slice(0, -1), [...state.ahead, here(state)]);
+}
+
+export function forward(state: NavState): NavState | null {
+  const to = state.ahead.at(-1);
+  if (!to) return null;
+  return arrive(state, to.page, to.deep, [...state.past, here(state)], state.ahead.slice(0, -1));
+}
+
+export const canGo = (state: NavState, dir: 'back' | 'forward') => (dir === 'back' ? state.past : state.ahead).length > 0;
+
+/** 在这一页里开一条、换一条、关掉（id 是 null）：不记步。新来的页面没开就说不开，也是 open(null) */
+export function open(state: NavState, detail: number | null): NavState {
+  return detail === state.detail && !state.fresh ? state : { ...state, detail, fresh: false };
+}
+
+const here = (state: NavState): Step => ({ page: state.page, deep: state.deep });
+
+function arrive(state: NavState, page: Page, deep: boolean, past: readonly Step[], ahead: readonly Step[]): NavState {
+  const memory = new Map(state.memory).set(pageKey(state.page), state.detail);
+  const key = pageKey(page);
+  return { page, detail: memory.get(key) ?? null, deep, backTo: past.at(-1)?.page ?? null, past, ahead, memory, fresh: !memory.has(key) };
+}

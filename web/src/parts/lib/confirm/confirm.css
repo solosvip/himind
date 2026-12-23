@@ -1,0 +1,45 @@
+/* 确认框：背后压暗（c-backdrop），正中一块白（确认框那一档影子）；靠左的宽框（待定第 35 张）：标题、要点块、补充一句，按钮靠右，不放图标。
+   出来时背后淡入、白块从小一点弹到原样；关的时候整个淡出 */
+.confirm-backdrop {
+  position: fixed;
+  z-index: var(--z-dialog);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--c-backdrop);
+  animation: confirm-fade-in var(--dur-control) var(--ease-out);
+}
+
+.confirm-backdrop[data-leaving] { pointer-events: none; animation: confirm-fade-out var(--dur-fast) var(--ease-out) forwards; }
+
+.confirm {
+  width: var(--dialog-w);
+  max-width: calc(100vw - 2 * var(--sp-24));
+  padding: var(--sp-24);
+  box-sizing: border-box;
+  border-radius: var(--r-group);
+  background: var(--c-block);
+  box-shadow: var(--sh-dialog);
+  animation: confirm-in var(--dur-control) var(--ease-control);
+}
+
+@keyframes confirm-fade-in { from { opacity: 0; } }
+@keyframes confirm-fade-out { to { opacity: 0; } }
+@keyframes confirm-in { from { transform: scale(var(--dialog-in-scale)); } }
+
+.confirm-title { margin: 0; font: var(--type-title-sm); color: var(--c-text); overflow-wrap: anywhere; }
+.confirm .facts { margin-top: var(--sp-16); }
+.confirm-detail { margin: var(--sp-6) 0 0; font: var(--type-ui); color: var(--c-text-2); }
+.confirm .facts + .confirm-detail { margin-top: var(--sp-12); font: var(--type-caption); }
+.confirm-detail p { margin: 0; }
+.confirm-detail p + p { margin-top: var(--sp-6); }
+/* 按钮上面的勾：勾的左边和标题、补充那句对齐（这一行自己左右各留着 sp-8 的边，往左伸出去这么多） */
+.confirm-check { display: flex; margin: var(--sp-12) 0 0 calc(-1 * var(--sp-8)); }
+.confirm-check + .confirm-actions { margin-top: var(--sp-16); }
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-8); margin-top: var(--sp-24); }
+.confirm-actions > .button { min-width: var(--dialog-btn-min-w); }
+
+/* 减少动态效果（第 40 张工单）：白块不从小弹到原样，跟着背后一起淡入 */
+@media (prefers-reduced-motion: reduce) {
+  .confirm { animation: none; }
+}

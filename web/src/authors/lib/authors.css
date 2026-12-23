@@ -1,0 +1,306 @@
+/* 作者目录和作者页的资料卡（照新原型 样式-列表.css「作者目录」、样式-推特.css「作者页」）。只引用令牌 */
+
+/* ===== 作者目录 ===== */
+/* 工具栏的标题、右边的排法贴着目录这一栏的内容线（行里的字从 row-x 开始） */
+.list-pane.dir-pane { --col-w: var(--dir-w); --col-pad: var(--row-x); }
+
+/* 筛选框自己上面还留 --filter-top（吸在顶上时用），合起来离工具栏 list-top；字母标题吸在筛选框下面 */
+.dir {
+  --filter-top: var(--sp-8);
+  --filter-h: calc(var(--filter-top) + var(--h-field) + var(--sp-12));
+  max-width: var(--dir-w);
+  margin: 0 auto;
+  padding: calc(var(--list-top) - var(--filter-top)) var(--row-inset) calc(var(--sp-48) * 2);
+}
+
+/* 窄的时候右边让出字母条的位置；两边空出来的够了就不用让（原来 900 宽时字母条压在内容上） */
+.list-pane:has(> .dir-index) .dir {
+  padding-right: max(var(--row-inset), calc(var(--sp-32) + var(--sp-4) - max(0px, (100% - var(--dir-w)) / 2)));
+}
+
+/* 吸在顶上时是实心的纸：和下面吸顶的字母标题无缝接上，中间不漏出滚过去的半行；字母标题被推上去时从它下面过 */
+.dir-filter {
+  position: sticky;
+  top: 0;
+  z-index: calc(var(--z-sticky) + 1);
+  padding: var(--filter-top) 0 var(--sp-12);
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  /* 纸透出玻璃时把滚到底下的字糊掉（paper-veil，纸不透时是 none） */
+  backdrop-filter: var(--paper-veil);
+}
+
+.dir-h {
+  margin: var(--sp-6) 0 var(--sp-12);
+  padding: 0 calc(var(--row-x) - var(--row-inset));
+  font: var(--type-ui-strong);
+  color: var(--c-text-2);
+}
+
+.dir-hero { padding-bottom: var(--sp-12); box-shadow: var(--sh-line-bottom); }
+
+/* 右边放不下的那张淡出去，看得出还能往右滑（遮罩只看不透明度） */
+.dir-hero-row {
+  display: flex;
+  gap: var(--sp-4);
+  overflow-x: auto;
+  padding-bottom: var(--sp-8);
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, var(--c-text) calc(100% - var(--sp-32)), transparent);
+}
+
+.dir-hero-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-6);
+  width: var(--dir-card-w);
+  padding: var(--sp-12) var(--sp-4);
+  border: 0;
+  border-radius: var(--r-float);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  transition: background var(--dur-fast);
+}
+
+.dir-hero-card:hover { background: var(--c-hover); }
+/* 按下就有反馈，不等松手 */
+.dir-hero-card:active { background: var(--c-select); transition: none; }
+
+.dir-hero-card b {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--type-ui-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dir-hero-card span { font: var(--type-caption); color: var(--c-text-2); }
+
+/* 看不见的那几节先不排版，照几行占好位置 */
+.dir-sec {
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--dir-rows) * var(--h-dir-row));
+}
+
+.dir-sec[data-lettered] { contain-intrinsic-size: auto calc(var(--dir-rows) * var(--h-dir-row) + var(--sp-32) + var(--sp-8)); }
+
+.dir-letter {
+  position: sticky;
+  top: var(--filter-h);
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-8);
+  margin: 0;
+  padding: var(--sp-12) calc(var(--row-x) - var(--row-inset)) var(--sp-6);
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  /* 纸透出玻璃时把滚到底下的字糊掉（paper-veil，纸不透时是 none） */
+  backdrop-filter: var(--paper-veil);
+  font: var(--type-body-strong);
+}
+
+.dir-letter span { font: var(--type-caption); color: var(--c-text-2); }
+
+.dir-list { margin: 0; padding: 0; list-style: none; }
+
+/* 一行：整行是一颗按钮（点了去作者页）；置顶按钮叠在它上面、几条左边（同一格里，后画的在上） */
+.dir-row { display: grid; }
+
+.dir-open {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--sp-12);
+  width: 100%;
+  height: var(--h-dir-row);
+  padding: 0 calc(var(--row-x) - var(--row-inset));
+  border: 0;
+  border-radius: var(--r-float);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background var(--dur-fast);
+}
+
+.dir-row:hover .dir-open { background: var(--c-hover); }
+.dir-open:active { background: var(--c-select); transition: none; }
+
+/* 名字放不下从后面省略，让出置顶按钮的位置 */
+.dir-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding-right: calc(var(--h-row-btn) + var(--sp-12));
+}
+
+.dir-name,
+.dir-handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-name { font: var(--type-ui-strong); }
+.dir-name mark { border-radius: var(--r-xs); background: var(--c-mark); color: inherit; }
+.dir-handle { font: var(--type-caption); color: var(--c-text-2); }
+
+/* 放得下最长的日期：左边的置顶按钮每行在同一条竖线上，不随日期长短左右跳 */
+.dir-meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-2);
+  min-width: var(--dir-meta-w);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.dir-meta b { font: inherit; }
+
+.dir-pin {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: end;
+  margin-right: calc(var(--row-x) - var(--row-inset) + var(--dir-meta-w) + var(--sp-12));
+  opacity: 0;
+}
+
+.dir-row:hover .dir-pin,
+.dir-pin[aria-pressed='true'],
+.dir-pin:focus-visible { opacity: 1; }
+
+/* 右边的字母条：贴着白块右边、上下居中，不跟着滚；点、按住上下拖跳到那一组 */
+.dir-index {
+  position: absolute;
+  z-index: calc(var(--z-sticky) + 2);
+  top: 50%;
+  right: var(--sp-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--sp-6) var(--sp-2);
+  border-radius: var(--r-full);
+  cursor: default;
+  user-select: none;
+  touch-action: none;
+  transform: translateY(-50%);
+  transition: background var(--dur-fast);
+}
+
+.dir-index:hover,
+.dir-index[data-drag] { background: var(--c-fill); }
+
+.dir-idx {
+  display: grid;
+  place-items: center;
+  width: var(--dir-idx);
+  height: var(--dir-idx);
+  font: var(--type-micro-strong);
+  color: var(--c-accent);
+  transition: transform var(--dur-fast) var(--ease-control);
+}
+
+.dir-idx[data-off] { color: var(--c-text-3); }
+.dir-idx[data-hot] { transform: scale(var(--dir-idx-scale)); }
+
+/* ===== 作者页的资料卡 ===== */
+/* 横幅贴着白块顶，列表不再空出第一条上面那一截 */
+.item-list:has(.profile) { padding-top: 0; }
+
+/* 底线和推文之间的分隔线画法一样，只画到内容线；第一条推文悬停、选中、按下、右键点着时藏掉，不压在灰块上 */
+.profile {
+  background: linear-gradient(transparent 50%, var(--c-hairline) 50%) center bottom / calc(100% - 2 * var(--row-x)) var(--line-box) no-repeat;
+}
+
+.item-list:has(.row-list > .list-row:first-child:is([data-selected], [data-pressed], [data-context], :hover)) .profile { background-size: 0 0; }
+
+/* 下面是通栏直角的推文（界面整理第 02 张）：横幅、底线也铺到这一栏两边、直角，底线一直在，和推文之间的那条是同一种 */
+.post-list .profile {
+  position: relative;
+  background: none;
+}
+
+.post-list .profile::after {
+  content: '';
+  position: absolute;
+  inset: auto calc(-1 * var(--flush-r)) 0 calc(-1 * var(--flush));
+  height: var(--line-box);
+  background: linear-gradient(transparent 50%, var(--c-hairline) 50%);
+  pointer-events: none;
+}
+
+/* 横幅像一张卡片，四角圆、离白块顶和两边各 row-inset，不和白块的圆角打架 */
+.profile-banner {
+  position: relative;
+  height: var(--banner-h);
+  margin: var(--row-inset) var(--row-inset) 0;
+  overflow: hidden;
+  border-radius: var(--r-float);
+}
+
+.post-list .profile-banner {
+  margin: 0 calc(-1 * var(--flush-r)) 0 calc(-1 * var(--flush));
+  border-radius: 0;
+}
+
+.profile-banner[data-tone='0'] { background: var(--tone-0); }
+.profile-banner[data-tone='1'] { background: var(--tone-1); }
+.profile-banner[data-tone='2'] { background: var(--tone-2); }
+.profile-banner[data-tone='3'] { background: var(--tone-3); }
+.profile-banner[data-tone='4'] { background: var(--tone-4); }
+.profile-banner[data-tone='5'] { background: var(--tone-5); }
+
+.profile-banner-blur {
+  position: absolute;
+  inset: calc(-1 * var(--sp-48));
+  background: none;
+  filter: var(--banner-blur);
+}
+
+.profile-body { position: relative; padding: var(--sp-12) var(--row-x) var(--sp-20); }
+
+/* 大头像压在横幅上，外面一圈纸色 */
+.profile-avatar {
+  position: absolute;
+  top: calc(-1 * var(--sp-48));
+  left: calc(var(--row-x) - var(--sp-4));
+  padding: var(--sp-4);
+  border-radius: var(--r-full);
+  background: var(--paper-layer);
+  background-attachment: fixed;
+}
+
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--sp-8);
+  height: var(--profile-actions-h);
+}
+
+.profile-name { margin: var(--sp-6) 0 0; font: var(--type-title); }
+.profile-handle { font: var(--type-body); color: var(--c-text-2); }
+.profile-bio { margin: var(--sp-12) 0; font: var(--type-body); white-space: pre-line; overflow-wrap: anywhere; }
+.profile-handle + .profile-stats { margin-top: var(--sp-12); }
+
+/* 条数照 X 主页的写法：数字粗、大一号，后面跟两个字；按文字底线对齐 */
+.profile-stats {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-24);
+  font: var(--type-body);
+  color: var(--c-text-2);
+}
+
+.profile-stats b {
+  margin-right: var(--sp-4);
+  font: var(--type-title-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+
+.profile-last { font: var(--type-ui); }

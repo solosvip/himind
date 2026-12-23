@@ -1,0 +1,20 @@
+/* 本地模型的「了解更多」（待定第 35 张第三块，方向二）：一句话、四格要点、三个数字、收起来的详细信息 */
+.about-lead { margin: 0; font: var(--type-ui); color: var(--c-text-2); }
+
+.about-feats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); margin: var(--sp-16) 0 0; padding: 0; list-style: none; }
+.about-feat { padding: var(--sp-12); border-radius: var(--r-float); background: var(--c-fill); }
+.about-feat b { display: block; font: var(--type-ui-strong); color: var(--c-text); }
+.about-feat span { display: block; margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+
+/* 三个数字：数字在上、说明在下，上下一条细线，中间竖线隔开 */
+.about-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: var(--sp-16) 0 0; padding: var(--sp-12) 0; box-shadow: var(--sh-line-top), var(--sh-line-bottom); }
+.about-stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.about-stat + .about-stat { padding-left: var(--sp-16); box-shadow: var(--sh-line-left); }
+.about-stat dd { margin: 0; font: var(--type-title-sm); color: var(--c-text); font-variant-numeric: tabular-nums; }
+.about-stat dt { font: var(--type-caption); color: var(--c-text-2); }
+
+.about-more { margin-top: var(--sp-12); }
+.about-details { display: grid; grid-template-columns: var(--facts-key-w) 1fr; gap: var(--sp-6) var(--sp-12); margin: var(--sp-12) 0 0; font: var(--type-caption); }
+.about-details > div { display: contents; }
+.about-details dt { color: var(--c-text-2); }
+.about-details dd { margin: 0; color: var(--c-text); }

@@ -1,0 +1,65 @@
+/* 列表的一行。灰块是 ::before（左右缩进 row-inset、圆角 r-row），压在行的字下面；
+   分隔线画成 1 高（line-box）的背景条、上半透明下半是线色：直接写 0.5 高时，行的下边落在整数位置上浏览器就不画 */
+.row-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-row {
+  position: relative;
+  isolation: isolate;
+  padding: var(--sp-12) var(--row-x);
+  background: linear-gradient(transparent 50%, var(--c-hairline) 50%) center bottom / calc(100% - 2 * var(--row-x)) var(--line-box) no-repeat;
+}
+
+.list-row::before {
+  content: '';
+  position: absolute;
+  z-index: -1; /* 样式例外：零件里面的前后（灰块垫在行里的字下面），不是页面上谁盖住谁 */
+  inset: var(--row-gap-y) var(--row-inset); /* 上下各缩一点：挨着的两行都有灰块时中间留一道缝 */
+  border-radius: var(--r-row);
+  background: transparent;
+  pointer-events: none;
+  transition: background-color var(--dur-fast);
+}
+
+.list-row:hover::before { background-color: var(--c-hover); }
+.list-row[data-selected]::before { background-color: var(--c-select); }
+.list-row[data-selected='quiet']::before { background-color: var(--c-select-quiet); }
+.list-row[data-pressed]::before { background-color: var(--c-select); transition: none; }
+/* 在正文上按住到能拖时（drag 模块加 data-lifting）：浮起来的是这块灰色圆角，阴影落在它上面，四周的白边不跟着浮（待定第 30 张） */
+.list-row[data-lifting]::before { background-color: var(--c-select); box-shadow: var(--sh-float); transition: box-shadow var(--dur-control); }
+/* 多选时连着选中的几行连成一整块（DESIGN.md「选中和悬停」，和访达、邮件一样）：上一行的灰块伸到下沿、下一行的伸到上沿，
+   挨着的那两个角不圆；只有一行选着、或者悬停的挨着选中的，照旧各是各的、中间留缝 */
+.list-row[data-selected]:has(+ .list-row[data-selected])::before { bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.list-row[data-selected] + .list-row[data-selected]::before { top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+/* 右键没选中的那条：选中不变，只在它灰块的位置画一圈强调色的框，菜单关掉就没（菜单开着时写着 data-context）；
+   右键的是选中的那条，选中的灰块就是它，不画框 */
+.list-row[data-context]:not([data-selected])::before { box-shadow: var(--sh-context); }
+
+/* 分隔线正好在两块灰块之间的缝里：悬停、选中、按下、右键点着的那一行，它自己底下的线和上一行底下的线都藏掉 */
+.list-row:is([data-selected], [data-pressed], [data-context], :hover),
+.list-row:has(+ .list-row:is([data-selected], [data-pressed], [data-context], :hover)) { background-size: 0 0; }
+
+/* 通栏的行（ListRow 的 flush，界面整理第 02 张）：一层淡灰、直角，和细线一起铺到这一栏两边；左右各伸出去多少由列表写在 --flush、--flush-r 上。
+   线一直在，悬停、选中也不藏：灰底正好从一条线铺到下一条线 */
+.list-row[data-flush],
+.list-row[data-flush]:is([data-selected], [data-pressed], [data-context], :hover) { background: none; }
+
+.list-row[data-flush]::before { inset: 0 calc(-1 * var(--flush-r, 0px)) 0 calc(-1 * var(--flush, 0px)); border-radius: 0; }
+
+.list-row[data-flush]::after {
+  content: '';
+  position: absolute;
+  inset: auto calc(-1 * var(--flush-r, 0px)) 0 calc(-1 * var(--flush, 0px));
+  height: var(--line-box);
+  background: linear-gradient(transparent 50%, var(--c-hairline) 50%);
+  pointer-events: none;
+}
+
+.list-row[data-flush]:hover::before { background-color: var(--c-row-hover); }
+.list-row[data-flush]:is([data-selected], [data-pressed])::before { background-color: var(--c-row-select); }
+.list-row[data-flush][data-selected='quiet']::before { background-color: var(--c-row-select-quiet); }
+/* 浮起来拖走时还是一张圆角卡片，不是横贯整栏的一条 */
+.list-row[data-flush][data-lifting]::before { inset: var(--row-gap-y) var(--row-inset); border-radius: var(--r-row); }

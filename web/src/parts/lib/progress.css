@@ -1,0 +1,19 @@
+.progress {
+  display: block;
+  flex: none;
+  width: var(--progress-w);
+  height: var(--h-progress);
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+}
+
+.progress[data-size='lg'] { width: auto; height: var(--h-progress-lg); }
+
+.progress > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-accent);
+  transition: width var(--dur-control) var(--ease-out);
+}

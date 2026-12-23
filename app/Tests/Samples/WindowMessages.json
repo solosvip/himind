@@ -1,0 +1,4375 @@
+{
+  "_说明": "窗口那条线的消息样例（第 1 段第 05 张工单）：后台回的列表、网页和外框之间的消息都长这样。Swift 那边（ShellTests/WindowMessageSamplesTests）照它核对后台和外框写出来的，网页那边（web/src/bridge 的小测试）照它核对读得懂、写出来的一样。改格式先改这里，两边的检查一起变红。 红绿灯（traffic）、按钮区（controls）两条由第 08 张工单的网页外壳发。 菜单栏那两条（menu、command）由第 08 张工单的第三段加：网页说「显示」那几项怎么写、点不点得了，外框说点了哪一项。 第 09 张工单第一段把列表改成按段取：后台回一段（page：这一段的几条、排第几、一共几条），加了按编号再要几条（lookup）、时间轴的条数（counts）；网页发的这三种请求（request、requestLookup、requestCounts）后台读得懂（AgentTests/WindowPagesTests）。 第 09 张第三段给列表加作者名、头像、配图原尺寸及互动数；第一条展示有图与计数，第二条展示缺省值，旧消息缺这些字段仍能读。 第 21 张工单加了设置页那几条：后台回的设置（settings）、资料库在哪（library）、空间（storage）、下载情况（downloads）、插件情况（plugin）；网页发的读设置、改设置、重试（requestSettings、saveSettings、retryDownloads，带正文）和在访达中显示（reveal）；外框说点了「设置」（commandSettings）。待定第 37 张：设置多一项 advanced（露不露「高级」那一页）；外框说按住 ⌥ 点了「高级设置」或按了 ⌥⌘,（commandAdvanced）。 2026-11-18 设置里图片清晰度改成「约为原图的多少」：image_ratios 改成每档约是原图的几分之几，去掉 typical_image_bytes（不再按存过的图估每张多大）。 第 10 张工单加了一条的详情（detail）：第一条、推文串、评论（by_author 是第一条的作者自己写的，回复挂在 replies 里）；图片有 src 的是下好了（state done），没下好、没下成的不给地址，没下成写 error；视频没下载，link 是去 X 上看的地址；长文在 article 里一段段排（kind 决定用哪几个字段）；引用是 quote，没有是空数组；值是空的字段不写。网页发的要详情（requestDetail）外框转给后台（ItemDetailTests）；推文里的链接、原帖用浏览器打开（open，只认 http、https，外框不回话）。 第 12 张工单：列表里每条带 read（读过没有）、starred（标没标星）；列表和时间轴能加 filter=unread|starred 只要未读、标星的（requestUnread）；标几条（requestMark，正文 ids 加 read、starred 至少一样）回真的变了的那几条（marked）；各来源各几条（requestTallies）回 tallies。 第 13 张工单：列表里每条带 categories（在哪几个分类里，编号照侧栏的顺序）；分类全部（requestCategories）回 categories，新建（createCategory）、改名（renameCategory）回那一个（category），删掉（removeCategory）回原来在里面的几条（removed），排顺序（orderCategories，要全部分类的编号）回 categories；几条放进、移出（fileItems，add 是 true、false）回 marked；列表和时间轴能加 category=<编号>（requestCategory）；tallies 加各来源每个分类几条（categories）。待定第 31 张：列表和时间轴写 category=none 是尚未归类，一个分类都没进的（requestUnsorted）；tallies 里各来源多一个 unsorted（尚未归类几条，废纸篓里的不算）。这几条请求照顺序发给一个已有「AI 工具」（1）、「生图提示词」（2）的后台都成。 第 14 张工单：列表里每条带 author_id（作者编号，点名字去作者页；只存了链接、还不知道是谁的是空的）；全部作者（requestAuthors）回 authors（initials 是名字每个字拼音的头一个字母，letter 是作者目录里分在哪个字母下，别的写 #），一个作者的资料卡（requestProfile）回 profile，置顶、取消置顶（pinAuthor）回那一个（author）；列表和时间轴能加 author=<作者编号>（requestAuthor，要和 source 一起写；作者页按发布时间排）。 第 11 张工单：删评论（deleteComments，comments 是评论在平台上的编号）、仅保留作者本人的（keepAuthor，keep 只能是 author），回真删掉的那几条（deleted，按编号先后）；立即彻底删，不能撤销。 第 15 张工单：能撤的操作（标记、放进移出分类、新建删除分类、放进废纸篓、放回）的回话多一个 undo（撤销编号，什么都没变的没有；undoable 是标星回的那样）；打开一条自己算读过的标记带 quiet（markQuiet），不记撤销。几条放进废纸篓、放回（trashItems）回 undoable 那样；彻底删除几条（purgeItems）、清空一个来源的废纸篓（emptyTrash）回 purged；撤一步（undo）回 undone（categories 是 true 时网页重新要一遍分类），撤过了回 410。列表、时间轴默认不要废纸篓里的，加 trash=1 只要废纸篓里的（requestTrash）；按编号再要时废纸篓里的照样回，写着 trashed（trashedLookup），不在废纸篓里的不写；tallies 里各来源多一个 trashed（废纸篓里几条，别的数字都不算它们）。 第 16 张工单：外框说点了编辑菜单的「全选」（commandSelectAll）。 第 17 张工单：复制路径给 AI——网页要几条的 内容.md 在哪（requestPaths，回 paths，按问的先后，没有了的、文件不在的不在里面），拼好字叫外框放进剪贴板（copy，不回话）；详情多一个 file（内容.md 的完整路径，「给 AI」那一行写着）。 第 20 张工单：看大图里存原尺寸图片——网页叫外框把资料库里那张原图存进「下载」（save，src 只认 himind://files/item/ 下的原图，format 是 webp 或 png，name 不带扩展名），外框回存成的完整路径（saved）；「在访达中显示」带着这个路径叫外框（revealSaved，外框只认它这次存过的）。 第 18 张工单：关键词搜索——列表一段、时间轴条数都能带 q（几个词，空格隔开，都要有）、from、to（收藏时间，毫秒，from 含 to 不含）（requestSearch）；写了 q 时一段的回话里不写 total（searchPage），一共几条另外用 counts 数；外框说点了编辑菜单的「在此页中搜索」「搜索全部内容」（commandFind、commandFindAll）。 第 19 张工单：⌘K——分类多一个 initials（名字每个字拼音的头一个字母，和作者的一个算法），⌘K 里打首字母找得到；外框说点了编辑菜单的「查找或执行操作」（commandPalette）。 第 22 张工单：AI 模型——模型名单和功能分配（requestAIModels，回 aiModels：has_key 是钥匙串里有没有它的密钥，密钥本身从不回给网页；uses 是功能 → 模型的 id，没分配的不写）；加一个（addAIModel，回 aiModels，新的排在最后）、复制一份（copyAIModel，key_from 是密钥照哪个抄）、改（editAIModel，不写 key 是密钥不动）、删（removeAIModel，分给它的功能空出来）、外文翻译换用哪个（useAIModel，model 写 null 是先不用）都回 aiModels；试一下（testAIModel，不写 key 用 id 那个存着的）回 tested，不通也回 200、原因在 message（testFailed）。这几条照顺序发给一个空的后台都成（样例里的 m1a2b3c4d 换成加出来的那个）。 第 23 张工单：详情里外文、有字的推文带 translatable: true（中文和没字的不写），翻过的带 translation（text 对着正文；长文的 article 里 title 和 blocks，blocks 按长文段的下标、没翻的段是 null）；网页发的翻译（translate，part 是 main 或一条评论的推文编号）回重算好的详情（translated）；还没给外文翻译选模型回 428。列表里第一条翻过的带 translated: true，lead 是译文。手机收集（第 25 张工单）：要收件箱现在怎样（requestPhoneInbox）、打开关掉（turnPhoneInbox，正文 on）都回 phoneInbox（state 是 off、checking、watching、waiting、no_icloud、denied、failed 之一；others 是收件箱里留着的别的网站的链接有几个；shortcut、qr 是快捷指令的 iCloud 链接和照它画的二维码，还没有链接时不写）；在访达里显示收件箱（revealInbox，外框问后台它在哪）；拒绝过读 iCloud 云盘时打开系统设置的「文件和文件夹」（openPrivacy，外框只认这一个系统设置的地址）。 Telegram 机器人（第 26 张工单）：要机器人现在怎样（requestTelegram）、贴口令连上（connectTelegram，正文 token；后台先问 Telegram 对不对，不对 400、连不上 502）、换一个账号（rebindTelegram）、断开（removeTelegram，口令从钥匙串删掉）都回 telegramBot（state 是 off、waiting、bound、unreachable、bad_token、failed 之一；bot 是机器人的用户名，off 时不写；user 是认的账号，还没认不写；message 是 failed 时 Telegram 的原话）；口令只进不出，从不回给网页。打开 BotFather、机器人的对话用 open（https 的 t.me 地址）。 备份（第 27 张工单）：要备份现在怎样（requestBackup）、设备份密码（setBackupPassword，只能设一次，设过了 409）、添加外接硬盘或文件夹（addBackupFolder，kind 这一版只有 folder，path 是选的文件夹，name 不写照文件夹起）、移除（removeBackupFolder，那里的备份文件不删）、立即备份（runBackup，马上回，running 里是进度）都回 backup（password 只说设过没有，密码本身从不回给网页；location 是那份备份的完整路径，reachable 是现在连着没有；last_result 是 ok、partial、failed 之一，last_added 是上次传了多少字节、last_files 是新增和变了的文件几个，还没备份过都不写；running 的 phase 是 snapshot 或 upload，fraction 是传到几成）；选文件夹（pickFolder，what 只能是 folder）外框弹系统的面板，回 pickedFolder（点了取消 path 是 null）。 备份到服务器、对象存储（第 28 张工单）：目的地多了 kind sftp（自己的服务器或 NAS）、s3（对象存储），location 是给人看的在哪，reachable 一直是 true；测试连接（testBackupRemote，正文和添加一样，只看连不连得上、那里有没有备份，不建不记）回 backupTested（ok、message，field 是填错的那一项，说不准是哪一项不写）；添加服务器或对象存储（addBackupRemote，每种只送它要的几项，name 没填不送）回 backup；服务器密码、对象存储的钥匙只进不出，存在钥匙串里。 自动备份（第 29 张工单）：backup 多了 schedule（mode 是 hours、daily、idle、manual 之一，hours 是每隔几小时，hour 是每天几点，only_on_power 是只在插电时）、next_at（下次大约什么时候自动备份，只手动的、没有连着的目的地时不写）、on_battery（这会儿用着电池）；目的地多了 last_ok_at（上次备份成的时间）、stale（3 天没备份成了）；running 的 phase 多了 prune（正在清过期的旧版本）。改什么时候自动备份（setBackupSchedule，四项都要写）回 backup；看一个目的地的历史版本（requestBackupHistory）回 backupHistory（versions 新的在前，id 是 restic 的短编号，files、bytes 是那时候一共多少文件多大，读不出来不写）。 第 30 张工单加了改备份密码：目的地多了 old_password（改密码时没连着、还是旧密码，连上以后自动换；总写），running 的 phase 多了 password；网页发的改备份密码（changeBackupPassword，正文是旧密码、新密码）回 backup。第 30 张工单还加了恢复演练：目的地多了 drill（上回演练什么时候做完的、ok 通过没有、files 还原了几个文件来对、没通过时 message 说为什么；还没演练过不写），running 的 phase 多了 drill；网页发的恢复演练（drillBackup，正文是哪个目的地）回 backup。第 30 张工单还加了从备份还原：后台回的还原到哪了（restore：phase 是哪一步，下文件时 done / total 条、断了 message 说为什么）、找一找的结果（restoreChecked：找到了是最近那一份什么时候的、多少文件多大）；网页发的要还原到哪了（requestRestore）、找一找（checkRestore，正文是备份在哪加 backup_password）、开始（startRestore，服务器那几项不带名字）、暂停（pauseRestore）。 第 35 张工单加了导入旧推文：后台回的导到哪了（oldTweetsImport：phase 是 idle、running、done、failed 之一，path 是导的哪个文件，done / total 是过了几个对话、一共几个，added、existing、unreadable 是新添的、himind 里本来就有的、读不懂没导的，paused 是暂停着，停住了 message 说为什么；没有的不写）；网页叫外框选旧推文数据库文件（pickTweetDatabase，what 是 tweet-database，回的和 pickedFolder 一样），要导到哪了（requestImport）、开始（startImport，正文是选的文件）、暂停（pauseImport）。 媒体下载第 01 张：设置多了下不下媒体（media_download：总开关、勾着的来源）和勾选名单（media_sources：每个来源能不能下图片、视频），网页改它发 saveMediaDownload；列表的配图不下载时 thumb 是原网站的地址，原网站拿不到了多写 gone；详情里媒体的 state 多了 remote（不下载，src 是原网站的地址）和 gone（原网站拿不到了）。 媒体下载第 02 张：补下载——后台回的补到哪了（backfill：phase 是 idle、running、resting、paused 之一，done / total 是这一轮补了几件、一共几件，seconds 是按慢速约还要几秒，在歇的时候 rest_until 是什么时候接着，不在歇不写；missing 是勾着的来源里还没下的，和 backfillPlan 一样）、要补多少（backfillPlan：images 图片几张，含没下的头像；videos 视频几个；bytes 约多大；seconds 按慢速约几秒补完）、已经下好的占多少（localMedia：bytes、files，删掉时回的是腾出了多少）；网页发的要补到哪了（requestBackfill）、要补多少（planBackfill）、开始补（startBackfill）、暂停（pauseBackfill）、量已经下好的（measureLocalMedia）、删掉已经下好的、改回原网址（removeLocalMedia），sources 是来源编号。 媒体下载第 03 张：详情里 X 给了各档地址的视频多一个 video（视频本身；外面的 src、state 是它的封面）：file 是 视频/ 里的文件名，src 是能放的地址（存好了是本机的，没下的是原网站那一档的，原网站拿不到了不写），state 和图片的一样，lines 是现在这份是几 p，qualities 是 X 给的各档（lines 几 p，竖着的视频按短边算；width、height；bytes 按时长和码率估的大小，估不出不写），从小到大（videos 是存好了的和没下的各一个）；网页发的另下一档（downloadVideo，正文是收藏编号、文件名、要几 p）回这个视频现在的样子（videoDownload，在下）。列表的配图 kind 多一种 video（视频的封面：画播放标记，原网站拿不到写「原视频已不可访问」；page 里第一条的最后一张）。 媒体下载第 04 张加了导出整条收藏：选导出到哪（pickExport，外框弹面板）、导出现在怎样（requestExport，回 export）、开始（startExport）、取消（cancelExport）、在访达里显示导出好的（revealExported，只认用户这次选过的导出文件夹里面的）。 视频转文字第 01 张：详情里每个视频的 video 带 transcript（转到哪了：queued 排着、running 在转带 progress、done 转好了带 segments、failed 没转成带 error；没转过不写），样例在 transcripts；设置「视频转文字」回 transcribeSettings（has_key 只说钥匙串里有没有密钥，密钥本身从不回），试一下回 transcribeTested、transcribeTestFailed（field 说哪一项不对）；网页发的读设置、存设置、试一下、点「转文字」（requestTranscribeSettings、saveTranscribeSettings、testTranscribe、startTranscribe）后台读得懂（AgentTests/TranscribeTests）。 本地模型（搜索第 04 张）：localModels 是设置「模型」那一页要的（这一段只有语义搜索），localModelStates 是一个模型的几种样子（没下、在下、暂停、没下成、下好了起着），requestLocalModels、downloadSemantic、turnSemanticOff 是网页发的（读本地模型、点「下载」、关掉）。第 1 段第 46 张：空间（storage）多了 measured_at（什么时候数的）、measuring（正在重数：大的资料库数一遍要几分钟，先给上回数的，数完再要就是新的）；storageCounting 是重数时先给的上回的，storageFirst 是一回都没数过、还没数完（parts 是空的，不写 measured_at）。 第 1 段第 36 张：第一次打开 himind 时资料库放哪——外框叫网页出第一屏（shellToWeb 的 setup，library 是先给的「文稿」里那个：path 完整路径、shown 给人看的写法、cloud 在网盘同步的文件夹里时是网盘的名字，不在是 null）；网页叫外框弹面板换一个位置（pickLibrary，回 libraryOffer，点了取消回 null）、就放这里（useLibrary，只认外框给网页看过的位置，回 {path}；定好了再发回 409）。 「开始使用」清单（第 1 段第 36 张第二件）：start 是侧栏下面那一行要的（六件照顺序、做没做、关没关掉），requestStart、hideStart 是网页发的（读清单、关闭清单）。 按意思搜（搜索第 05 张）：semanticResults 是打开了语义搜索时搜索结果页要的一串（排好的，最像的在前；hits 和 items 一条对一条：part、text 是意思上最像的那一段，正文 body 或评论 comment；exact 是关键词也搜得到），semanticExactOnly 是只有一字不差搜到的（不写 part、text），semanticPreparing 是向量服务还没起来时先回的（这一回没搜），requestSemantic、requestSemanticWait 是网页发的（含评论、收藏时间；等向量服务起来再搜）。 搜图片、视频画面（搜索第 07 张）：semanticPictures 的 hit 多写 media（画面上最像的是哪个文件、视频第几秒、是不是评论里的；字和画面都对上时 part、text 也写），semanticMediaCounts 是搜索面板要的有几条收藏的图片、视频能搜（waiting_images、waiting_videos 是范围里还排着没算完、本机有下好的图片、视频的几条）；网页发的搜图片（requestSemanticPictures，what 是 text、image、video、all，不写是 text）、要能搜的数（requestSemanticMedia，范围和搜索一样，不带 q）。第二段（网页）：hit 的 media 多写 tile（列表那一行第几张图就是它，视频认封面；行里没有不写）、thumb（一张小图，视频是封面）；详情里每张图多写 file（图片/ 里的文件名，视频是封面的），点开搜索结果时照它找到命中的那张。 后台要用户在系统设置的「登录项」里允许（待定 07）：外框说后台没开时多写 approval: true（agentApproval，不是这种不写）；网页的按钮打开系统设置的「登录项与扩展」（openLoginItems，外框只认这一个和 openPrivacy 那一个系统设置的地址）。本地模型正在做的那一步另写 current（这一步下了多少 done、约多大 total、每秒多少 speed，量得还不够久时没有 speed；待定第 25 张）。 公众号这条线第 02 张：文章（公众号）那一行多一个 summary（摘要，标题下面那两行；标题是 lead，封面是 media 的第一张），推文没有、不写，样例在 articlePage。 公众号这条线第 10 张：设置「排版样式」的列表（typesetStyles：每种样式的名字 name、文件开头那句说明 summary，默认的那种 default_style，没设不写），导入的回话多写 imported（导进来以后叫什么，重名的加「 2」，typesetImported）；网页发的新建、导入（path 是外框的选文件面板选的 md）、用默认的编辑器打开、改名、设默认（name 写 null 是不设）、删除（进废纸篓）几条见 requestTypesetStyles 到 removeTypesetStyle。 本机 AI 工具第 07 张（2026-12-04 改成模型跟着功能走）：aiModels 多一个 tool_models（功能 → 分给本机 AI 工具时用它的哪个模型，用默认的、分给网上模型的不写），本机工具那一行不写 model，models 是从工具里读到的名单；网页把功能分给本机工具时一起写 tool_model（useLocalTool，不写是用它自己的默认）。 本机 AI 工具第 05 张加了用 ChatGPT 订阅那几条：后台回的登录状态（chatgpt：登录着、读到了这个账号能用的模型；chatgptProblem：没登录，problem 说为什么，登录凭证从不回给网页）、开始登录回的登录页地址和那时的状态（chatgptStarted，signing_in 是正在等浏览器那边登录）；网页发的看状态、登录、不等了、退出登录（chatgptState、chatgptSignIn、chatgptCancel、chatgptSignOut，正文写 {}）；功能分给 ChatGPT、选它的哪个模型和本机工具一样写（useChatGPT，model 是 chatgpt）。 下载与导出「导出放哪」：设置多了 export_ask（每次询问）、export_folder（导出到的文件夹，空字是「下载」），网页改它发 saveExportPlace；选导出到哪换成 place（placeExport：for 是 items、files、setting，ask、folder 照设置），外框回 placed（path；downloads 是不是「下载」那个文件夹，网页照它写「下载」、记成空字；设置里的文件夹找不到、退回「下载」时 fell_back 是 true；点了取消 path 是 null）；导出一张图带 folder（saveInto，只认 place 给过的），不写是「下载」。 公众号这条线第 05 张：插件提示里的「在 himind 里看」打开 himind://open?source=…&item=…，外框把窗口拿到前面、叫网页到那个来源打开这一条（shellToWeb 的 show；网页还没准备好时外框先记着，网页说 ready 以后再说）。 公众号这条线第 20 张：原版里点了一段视频，网页发 playWechatVideo（id 收藏编号、video 微信给的编号 wxv_…），后台回 wechatVideo（src 是播放器的地址 himind://files/wxvideo/<编号>/<wxv_…>，后台按段去微信取；width、height、duration 是挑的那档的宽高和秒数）。 抖音这条线第 02 张：抖音那一条（douyinItem）不写 note_count、写 duration，网页照它当视频卡片画（标题是 lead、封面是配图头一样）；打开时网页发 requestMedia，后台回 douyinMedia（play 是能放的地址，下好的是本机那一份；ratio 是画面宽高；summary 是标题后面那些，没有不写）。 Reddit这条线第 02 张：Reddit 帖子的详情（redditDetail）原帖照长文给（标题、一段段 Markdown），root 多一项 reddit（board 版块、flair 帖子标签、upvote_ratio 赞同比例 0～1、link 链接帖指向的网址，没有的不写）；评论的字是 Markdown，more 是页面上没展开的回复还有几条（没有不写）。",
+  "page": {
+    "items": [
+      {
+        "author_handle": "amu_tools",
+        "id": 7,
+        "lead": "第一行\n第二行",
+        "needs_completion": false,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/amu_tools/status/1",
+        "author_id": "123456",
+        "author_name": "工具箱阿木",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "media": [
+          {
+            "kind": "image",
+            "width": 1200,
+            "height": 800,
+            "thumb": "himind://files/thumb/7/1.webp?v=1731301234"
+          },
+          {
+            "kind": "clip",
+            "width": 720,
+            "height": 720,
+            "thumb": null
+          },
+          {
+            "kind": "image",
+            "width": 1600,
+            "height": 900,
+            "thumb": "https://pbs.twimg.com/media/fake-2.jpg?name=small"
+          },
+          {
+            "kind": "image",
+            "width": 640,
+            "height": 480,
+            "thumb": null,
+            "gone": true
+          },
+          {
+            "kind": "video",
+            "width": 1280,
+            "height": 720,
+            "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+          }
+        ],
+        "stats": {
+          "replies": 128,
+          "reposts": 860,
+          "likes": 5400,
+          "views": 410000
+        },
+        "read": true,
+        "starred": true,
+        "categories": [
+          2
+        ]
+      },
+      {
+        "author_handle": "quiet",
+        "author_name": "quiet",
+        "avatar": null,
+        "id": 9,
+        "lead": "没有配图的旧收藏",
+        "media": [],
+        "stats": null,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-09T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/quiet/status/2",
+        "author_id": "u-quiet",
+        "needs_completion": false,
+        "read": false,
+        "starred": false,
+        "categories": []
+      }
+    ],
+    "start": 3,
+    "total": 9
+  },
+  "articlePage": {
+    "items": [
+      {
+        "id": 12,
+        "source": "wechat",
+        "url": "https://mp.weixin.qq.com/s/FakeShortLink01",
+        "author_id": "3912345678",
+        "author_handle": "虚构公众号",
+        "author_name": "虚构公众号",
+        "avatar": "himind://files/avatar/wechat/3912345678?v=1731301234",
+        "lead": "虚构的公众号文章",
+        "summary": "一句话摘要",
+        "media": [
+          {
+            "kind": "image",
+            "width": 900,
+            "height": 383,
+            "thumb": "https://mmbiz.qpic.cn/fake/cover.jpg"
+          }
+        ],
+        "stats": null,
+        "published_at": "2026-12-02T02:00:00Z",
+        "saved_at": "2026-12-03T01:00:00Z",
+        "needs_completion": false,
+        "read": false,
+        "starred": false,
+        "categories": []
+      }
+    ],
+    "start": 0,
+    "total": 1
+  },
+  "lookup": {
+    "items": [
+      {
+        "author_handle": "amu_tools",
+        "id": 7,
+        "lead": "第一行\n第二行",
+        "needs_completion": false,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/amu_tools/status/1",
+        "author_id": "123456",
+        "author_name": "工具箱阿木",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "media": [
+          {
+            "kind": "image",
+            "width": 1200,
+            "height": 800,
+            "thumb": "himind://files/thumb/7/1.webp?v=1731301234"
+          },
+          {
+            "kind": "clip",
+            "width": 720,
+            "height": 720,
+            "thumb": null
+          },
+          {
+            "kind": "image",
+            "width": 1600,
+            "height": 900,
+            "thumb": "https://pbs.twimg.com/media/fake-2.jpg?name=small"
+          },
+          {
+            "kind": "image",
+            "width": 640,
+            "height": 480,
+            "thumb": null,
+            "gone": true
+          },
+          {
+            "kind": "video",
+            "width": 1280,
+            "height": 720,
+            "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+          }
+        ],
+        "stats": {
+          "replies": 128,
+          "reposts": 860,
+          "likes": 5400,
+          "views": 410000
+        },
+        "read": true,
+        "starred": true,
+        "categories": [
+          2
+        ]
+      },
+      {
+        "author_handle": "quiet",
+        "author_name": "quiet",
+        "avatar": null,
+        "id": 9,
+        "lead": "没有配图的旧收藏",
+        "media": [],
+        "stats": null,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-09T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/quiet/status/2",
+        "author_id": "u-quiet",
+        "needs_completion": false,
+        "read": false,
+        "starred": false,
+        "categories": []
+      }
+    ]
+  },
+  "pendingPage": {
+    "items": [
+      {
+        "author_handle": "",
+        "id": 8,
+        "lead": "https://x.com/i/status/2",
+        "needs_completion": true,
+        "published_at": "2010-11-04T01:42:54Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/i/status/2",
+        "author_id": "",
+        "author_name": "",
+        "avatar": null,
+        "media": [],
+        "stats": null,
+        "read": false,
+        "starred": false,
+        "categories": []
+      }
+    ],
+    "start": 0,
+    "total": 1
+  },
+  "stuckFilings": {
+    "items": [
+      {
+        "author_handle": "amu_tools",
+        "id": 7,
+        "lead": "帐篷怎么搭",
+        "needs_completion": false,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/amu_tools/status/1",
+        "author_id": "123456",
+        "author_name": "工具箱阿木",
+        "media": [],
+        "read": true,
+        "starred": false,
+        "categories": [1, 2],
+        "ai_categories": [2]
+      }
+    ],
+    "problem": "密钥无效或已过期"
+  },
+  "finds": {
+    "finds": [
+      { "category": 3, "state": "offered", "asked": 0, "total": 134, "found": [] },
+      { "category": 4, "state": "finding", "asked": 40, "total": 134, "found": [],
+        "waiting": { "until": "2026-12-15T08:00:00Z", "why": "busy" } },
+      { "category": 5, "state": "stopped", "asked": 12, "total": 134, "found": [], "problem": "所选模型的密钥不对或没有权限，请到设置的「模型」里检查" },
+      {
+        "category": 6,
+        "state": "done",
+        "asked": 134,
+        "total": 134,
+        "found": [
+          {
+            "author_handle": "amu_tools",
+            "id": 7,
+            "lead": "帐篷怎么搭",
+            "needs_completion": false,
+            "published_at": "2026-10-22T08:00:00Z",
+            "saved_at": "2026-11-10T01:00:00Z",
+            "source": "x",
+            "url": "https://x.com/amu_tools/status/1",
+            "author_id": "123456",
+            "author_name": "工具箱阿木",
+            "media": [],
+            "read": true,
+            "starred": false,
+            "categories": [],
+            "maybe_categories": [6]
+          }
+        ]
+      }
+    ]
+  },
+  "counts": {
+    "counts": [
+      0,
+      1
+    ],
+    "newest": "2026-11-10T01:00:00Z",
+    "oldest": "2026-10-22T08:00:00Z",
+    "total": 9
+  },
+  "webToShell": {
+    "cancelAdding": {
+      "type": "cancelAdding"
+    },
+    "ready": {
+      "type": "ready"
+    },
+    "request": {
+      "type": "request",
+      "id": 1,
+      "method": "GET",
+      "path": "/v1/items?source=x&limit=3&before=7"
+    },
+    "requestLookup": {
+      "type": "request",
+      "id": 2,
+      "method": "GET",
+      "path": "/v1/items/lookup?ids=7,9"
+    },
+    "requestCounts": {
+      "type": "request",
+      "id": 3,
+      "method": "GET",
+      "path": "/v1/items/counts?source=x&edges=1794240000000,1794326400000"
+    },
+    "controls": {
+      "type": "controls",
+      "rects": [
+        {
+          "x": 12,
+          "y": 8,
+          "w": 38,
+          "h": 38
+        }
+      ]
+    },
+    "traffic": {
+      "type": "traffic",
+      "x": 26,
+      "y": 27
+    },
+    "menu": {
+      "type": "menu",
+      "sidebar": true,
+      "full": false,
+      "canFull": true,
+      "back": true,
+      "forward": false,
+      "keys": {
+        "selectAll": "cmd+KeyA",
+        "undo": "cmd+KeyZ",
+        "find": "cmd+KeyF",
+        "findAll": "shift+cmd+KeyF",
+        "commandPalette": "cmd+KeyK",
+        "toggleSidebar": "alt+cmd+KeyS",
+        "toggleFull": "shift+cmd+Enter",
+        "back": "cmd+BracketLeft",
+        "forward": "cmd+BracketRight",
+        "openSettings": "cmd+Comma"
+      }
+    },
+    "requestSettings": {
+      "type": "request",
+      "id": 4,
+      "method": "GET",
+      "path": "/v1/settings"
+    },
+    "saveSettings": {
+      "type": "request",
+      "id": 5,
+      "method": "PUT",
+      "path": "/v1/settings",
+      "body": "{\"image_quality\":90}"
+    },
+    "savePaper": {
+      "type": "request",
+      "id": 35,
+      "method": "PUT",
+      "path": "/v1/settings",
+      "body": "{\"paper\":\"mi\",\"paper_alpha\":{\"mi\":40}}"
+    },
+    "retryDownloads": {
+      "type": "request",
+      "id": 6,
+      "method": "POST",
+      "path": "/v1/downloads/retry",
+      "body": "{}"
+    },
+    "reveal": {
+      "type": "reveal",
+      "id": 7,
+      "what": "library"
+    },
+    "requestDetail": {
+      "type": "request",
+      "id": 8,
+      "method": "GET",
+      "path": "/v1/items/detail?id=7"
+    },
+    "open": {
+      "type": "open",
+      "url": "https://x.com/amu_tools/status/1"
+    },
+    "requestUnread": {
+      "type": "request",
+      "id": 9,
+      "method": "GET",
+      "path": "/v1/items?source=x&limit=3000&filter=unread"
+    },
+    "requestMark": {
+      "type": "request",
+      "id": 10,
+      "method": "POST",
+      "path": "/v1/items/mark",
+      "body": "{\"ids\":[7],\"starred\":true}"
+    },
+    "requestTallies": {
+      "type": "request",
+      "id": 11,
+      "method": "GET",
+      "path": "/v1/items/tallies"
+    },
+    "requestCategories": {
+      "type": "request",
+      "id": 12,
+      "method": "GET",
+      "path": "/v1/categories"
+    },
+    "createCategory": {
+      "type": "request",
+      "id": 13,
+      "method": "POST",
+      "path": "/v1/categories",
+      "body": "{\"name\":\"写作方法\"}"
+    },
+    "renameCategory": {
+      "type": "request",
+      "id": 14,
+      "method": "POST",
+      "path": "/v1/categories/rename",
+      "body": "{\"id\":3,\"name\":\"写作\"}"
+    },
+    "fileItems": {
+      "type": "request",
+      "id": 15,
+      "method": "POST",
+      "path": "/v1/items/file",
+      "body": "{\"ids\":[7],\"category\":2,\"add\":true}"
+    },
+    "requestCategory": {
+      "type": "request",
+      "id": 16,
+      "method": "GET",
+      "path": "/v1/items?source=x&limit=3000&category=2"
+    },
+    "requestUnsorted": {
+      "type": "request",
+      "id": 16,
+      "method": "GET",
+      "path": "/v1/items?source=x&limit=3000&category=none"
+    },
+    "orderCategories": {
+      "type": "request",
+      "id": 17,
+      "method": "POST",
+      "path": "/v1/categories/order",
+      "body": "{\"ids\":[2,1,3]}"
+    },
+    "removeCategory": {
+      "type": "request",
+      "id": 18,
+      "method": "POST",
+      "path": "/v1/categories/delete",
+      "body": "{\"id\":3}"
+    },
+    "requestAuthors": {
+      "type": "request",
+      "id": 19,
+      "method": "GET",
+      "path": "/v1/authors?source=x"
+    },
+    "requestProfile": {
+      "type": "request",
+      "id": 20,
+      "method": "GET",
+      "path": "/v1/authors/profile?source=x&id=123456"
+    },
+    "pinAuthor": {
+      "type": "request",
+      "id": 21,
+      "method": "POST",
+      "path": "/v1/authors/pin",
+      "body": "{\"source\":\"x\",\"id\":\"123456\",\"pinned\":true}"
+    },
+    "requestAuthor": {
+      "type": "request",
+      "id": 22,
+      "method": "GET",
+      "path": "/v1/items?source=x&limit=3000&author=123456"
+    },
+    "deleteComments": {
+      "type": "request",
+      "id": 23,
+      "method": "POST",
+      "path": "/v1/items/comments/delete",
+      "body": "{\"id\":7,\"comments\":[\"104\",\"105\"]}"
+    },
+    "keepAuthor": {
+      "type": "request",
+      "id": 24,
+      "method": "POST",
+      "path": "/v1/items/comments/delete",
+      "body": "{\"id\":7,\"keep\":\"author\"}"
+    },
+    "trashItems": {
+      "type": "request",
+      "id": 25,
+      "method": "POST",
+      "path": "/v1/items/trash",
+      "body": "{\"ids\":[7],\"trashed\":true}"
+    },
+    "purgeItems": {
+      "type": "request",
+      "id": 26,
+      "method": "POST",
+      "path": "/v1/items/purge",
+      "body": "{\"ids\":[7]}"
+    },
+    "emptyTrash": {
+      "type": "request",
+      "id": 27,
+      "method": "POST",
+      "path": "/v1/items/purge",
+      "body": "{\"source\":\"x\"}"
+    },
+    "undo": {
+      "type": "request",
+      "id": 28,
+      "method": "POST",
+      "path": "/v1/undo",
+      "body": "{\"undo\":3}"
+    },
+    "requestTrash": {
+      "type": "request",
+      "id": 29,
+      "method": "GET",
+      "path": "/v1/items?source=x&limit=3000&trash=1"
+    },
+    "markQuiet": {
+      "type": "request",
+      "id": 30,
+      "method": "POST",
+      "path": "/v1/items/mark",
+      "body": "{\"ids\":[7],\"read\":true,\"quiet\":true}"
+    },
+    "requestArticle": {
+      "type": "request",
+      "id": 909,
+      "method": "GET",
+      "path": "/v1/items/article?id=7"
+    },
+    "requestNote": {
+      "type": "request",
+      "id": 931,
+      "method": "GET",
+      "path": "/v1/items/note?id=12"
+    },
+    "requestMedia": {
+      "type": "request",
+      "id": 933,
+      "method": "GET",
+      "path": "/v1/items/media?id=15"
+    },
+    "requestPaths": {
+      "type": "request",
+      "id": 31,
+      "method": "GET",
+      "path": "/v1/items/paths?ids=7,9"
+    },
+    "copy": {
+      "type": "copy",
+      "text": "- 工具箱阿木（@amu_tools）「一个好用的小工具」：/Users/me/himind资料库/收藏/X/@amu_tools/2026-10-22 一个好用的小工具/内容.md"
+    },
+    "save": {
+      "type": "save",
+      "id": 32,
+      "src": "himind://files/item/7/1.webp?v=2026-11-10T010000000Z",
+      "format": "png",
+      "name": "@amu_tools 2026-10-22 1"
+    },
+    "revealSaved": {
+      "type": "reveal",
+      "id": 33,
+      "what": "saved",
+      "path": "/Users/me/Downloads/@amu_tools 2026-10-22 1.png"
+    },
+    "requestSearch": {
+      "type": "request",
+      "id": 34,
+      "method": "GET",
+      "path": "/v1/items?source=x&limit=50&q=%E6%8F%90%E7%A4%BA%E8%AF%8D%20Prompt&from=1794240000000&to=1794326400000"
+    },
+    "requestAIModels": {
+      "type": "request",
+      "id": 36,
+      "method": "GET",
+      "path": "/v1/ai/models"
+    },
+    "addAIModel": {
+      "type": "request",
+      "id": 37,
+      "method": "POST",
+      "path": "/v1/ai/models",
+      "body": "{\"key\":\"sk-or-v1-0000\",\"model\":\"google/gemini-2.5-flash-lite\",\"name\":\"Gemini 轻量\",\"url\":\"https://openrouter.ai/api/v1\"}"
+    },
+    "copyAIModel": {
+      "type": "request",
+      "id": 38,
+      "method": "POST",
+      "path": "/v1/ai/models",
+      "body": "{\"key_from\":\"m1a2b3c4d\",\"model\":\"google/gemini-2.5-flash-lite\",\"name\":\"Gemini 轻量 副本\",\"url\":\"https://openrouter.ai/api/v1\"}"
+    },
+    "editAIModel": {
+      "type": "request",
+      "id": 39,
+      "method": "POST",
+      "path": "/v1/ai/models/edit",
+      "body": "{\"id\":\"m1a2b3c4d\",\"model\":\"google/gemini-2.5-flash\",\"name\":\"Gemini 快\",\"url\":\"https://openrouter.ai/api/v1\"}"
+    },
+    "useAIModel": {
+      "type": "request",
+      "id": 40,
+      "method": "POST",
+      "path": "/v1/ai/uses",
+      "body": "{\"feature\":\"translate\",\"model\":\"m1a2b3c4d\"}"
+    },
+    "useLocalTool": {
+      "type": "request",
+      "id": 40,
+      "method": "POST",
+      "path": "/v1/ai/uses",
+      "body": "{\"feature\":\"tidyTranscript\",\"model\":\"claude\",\"tool_model\":\"haiku\"}"
+    },
+    "addDecisionModel": {
+      "type": "request",
+      "id": 37,
+      "method": "POST",
+      "path": "/v1/ai/models",
+      "body": "{\"format\":\"typesafe\",\"key\":\"sk-0000\",\"model\":\"decision-model\",\"name\":\"百炼\",\"url\":\"https://ws-1.cn-beijing.maas.aliyuncs.com/compatible-mode/v1\"}"
+    },
+    "useQuickDecide": {
+      "type": "request",
+      "id": 40,
+      "method": "POST",
+      "path": "/v1/ai/uses",
+      "body": "{\"agree\":true,\"feature\":\"quickDecide\",\"model\":\"m1a2b3c4d\"}"
+    },
+    "testDecisionModel": {
+      "type": "request",
+      "id": 41,
+      "method": "POST",
+      "path": "/v1/ai/test",
+      "body": "{\"format\":\"google\",\"id\":\"m9c8d7e6f\",\"model\":\"gemini-decision-1\",\"url\":\"https://generativelanguage.googleapis.com/v1beta\"}"
+    },
+    "testAIModel": {
+      "type": "request",
+      "id": 41,
+      "method": "POST",
+      "path": "/v1/ai/test",
+      "body": "{\"id\":\"m1a2b3c4d\",\"model\":\"google/gemini-2.5-flash\",\"url\":\"https://openrouter.ai/api/v1\"}"
+    },
+    "removeAIModel": {
+      "type": "request",
+      "id": 42,
+      "method": "POST",
+      "path": "/v1/ai/models/delete",
+      "body": "{\"id\":\"m1a2b3c4d\"}"
+    },
+    "translate": {
+      "type": "request",
+      "id": 43,
+      "method": "POST",
+      "path": "/v1/items/translate",
+      "body": "{\"id\":7,\"part\":\"main\"}"
+    },
+    "requestPhoneInbox": {
+      "type": "request",
+      "id": 44,
+      "method": "GET",
+      "path": "/v1/phone/inbox"
+    },
+    "turnPhoneInbox": {
+      "type": "request",
+      "id": 45,
+      "method": "PUT",
+      "path": "/v1/phone/inbox",
+      "body": "{\"on\":true}"
+    },
+    "openPrivacy": {
+      "type": "open",
+      "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders"
+    },
+    "openLoginItems": {
+      "type": "open",
+      "url": "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
+    },
+    "requestTelegram": {
+      "type": "request",
+      "id": 47,
+      "method": "GET",
+      "path": "/v1/phone/telegram"
+    },
+    "connectTelegram": {
+      "type": "request",
+      "id": 48,
+      "method": "POST",
+      "path": "/v1/phone/telegram/token",
+      "body": "{\"token\":\"123456789:AAEfakefakefakefakefakefakefakefake\"}"
+    },
+    "rebindTelegram": {
+      "type": "request",
+      "id": 49,
+      "method": "POST",
+      "path": "/v1/phone/telegram/rebind",
+      "body": "{}"
+    },
+    "removeTelegram": {
+      "type": "request",
+      "id": 50,
+      "method": "POST",
+      "path": "/v1/phone/telegram/remove",
+      "body": "{}"
+    },
+    "openBotFather": {
+      "type": "open",
+      "url": "https://t.me/BotFather"
+    },
+    "requestBackup": {
+      "type": "request",
+      "id": 51,
+      "method": "GET",
+      "path": "/v1/backup"
+    },
+    "setBackupPassword": {
+      "type": "request",
+      "id": 52,
+      "method": "POST",
+      "path": "/v1/backup/password",
+      "body": "{\"password\":\"correct horse battery\"}"
+    },
+    "pickFolder": {
+      "type": "pick",
+      "id": 53,
+      "what": "folder"
+    },
+    "addBackupFolder": {
+      "type": "request",
+      "id": 54,
+      "method": "POST",
+      "path": "/v1/backup/destinations",
+      "body": "{\"kind\":\"folder\",\"path\":\"/Volumes/T7\",\"name\":\"T7\"}"
+    },
+    "removeBackupFolder": {
+      "type": "request",
+      "id": 55,
+      "method": "POST",
+      "path": "/v1/backup/destinations/remove",
+      "body": "{\"id\":\"e5f6a7b8\"}"
+    },
+    "runBackup": {
+      "type": "request",
+      "id": 56,
+      "method": "POST",
+      "path": "/v1/backup/run",
+      "body": "{}"
+    },
+    "testBackupRemote": {
+      "type": "request",
+      "id": 57,
+      "method": "POST",
+      "path": "/v1/backup/destinations/test",
+      "body": "{\"kind\":\"sftp\",\"host\":\"nas.local\",\"port\":\"22\",\"user\":\"alice\",\"login\":\"key\",\"folder\":\"himind\"}"
+    },
+    "addBackupRemote": {
+      "type": "request",
+      "id": 58,
+      "method": "POST",
+      "path": "/v1/backup/destinations",
+      "body": "{\"kind\":\"s3\",\"provider\":\"aliyun\",\"region\":\"cn-hangzhou\",\"bucket\":\"my-bucket\",\"folder\":\"himind\",\"key_id\":\"LTAI5tFakeKeyId\",\"secret\":\"fake-secret\",\"name\":\"阿里云 OSS\"}"
+    },
+    "setBackupSchedule": {
+      "type": "request",
+      "id": 59,
+      "method": "POST",
+      "path": "/v1/backup/schedule",
+      "body": "{\"mode\":\"daily\",\"hours\":1,\"hour\":3,\"only_on_power\":true}"
+    },
+    "requestBackupHistory": {
+      "type": "request",
+      "id": 60,
+      "method": "POST",
+      "path": "/v1/backup/history",
+      "body": "{\"id\":\"a1b2c3d4\"}"
+    },
+    "requestRestore": {
+      "type": "request",
+      "id": 61,
+      "method": "GET",
+      "path": "/v1/backup/restore"
+    },
+    "checkRestore": {
+      "type": "request",
+      "id": 62,
+      "method": "POST",
+      "path": "/v1/backup/restore/check",
+      "body": "{\"kind\":\"folder\",\"path\":\"/Volumes/T7\",\"backup_password\":\"correct horse battery\"}"
+    },
+    "startRestore": {
+      "type": "request",
+      "id": 63,
+      "method": "POST",
+      "path": "/v1/backup/restore/start",
+      "body": "{\"kind\":\"sftp\",\"host\":\"nas.local\",\"port\":\"22\",\"user\":\"alice\",\"login\":\"key\",\"folder\":\"himind\",\"backup_password\":\"correct horse battery\"}"
+    },
+    "pauseRestore": {
+      "type": "request",
+      "id": 64,
+      "method": "POST",
+      "path": "/v1/backup/restore/pause",
+      "body": "{\"paused\":true}"
+    },
+    "drillBackup": {
+      "type": "request",
+      "id": 65,
+      "method": "POST",
+      "path": "/v1/backup/drill",
+      "body": "{\"id\":\"a1b2c3d4\"}"
+    },
+    "changeBackupPassword": {
+      "type": "request",
+      "id": 66,
+      "method": "POST",
+      "path": "/v1/backup/password/change",
+      "body": "{\"old\":\"correct horse battery\",\"new\":\"brand new horse staple\"}"
+    },
+    "pickTweetDatabase": {
+      "type": "pick",
+      "id": 70,
+      "what": "tweet-database"
+    },
+    "requestImport": {
+      "type": "request",
+      "id": 71,
+      "method": "GET",
+      "path": "/v1/import/tweets"
+    },
+    "startImport": {
+      "type": "request",
+      "id": 72,
+      "method": "POST",
+      "path": "/v1/import/tweets/start",
+      "body": "{\"path\":\"/Users/someone/旧服务/twitter.db\"}"
+    },
+    "pauseImport": {
+      "type": "request",
+      "id": 73,
+      "method": "POST",
+      "path": "/v1/import/tweets/pause",
+      "body": "{\"paused\":true}"
+    },
+    "saveMediaDownload": {
+      "type": "request",
+      "id": 74,
+      "method": "PUT",
+      "path": "/v1/settings",
+      "body": "{\"media_download\":{\"enabled\":false,\"images\":[\"x\"],\"videos\":[]}}"
+    },
+    "requestBackfill": {
+      "type": "request",
+      "id": 75,
+      "method": "GET",
+      "path": "/v1/downloads/backfill"
+    },
+    "planBackfill": {
+      "type": "request",
+      "id": 76,
+      "method": "POST",
+      "path": "/v1/downloads/backfill/plan",
+      "body": "{\"images\":[\"x\"],\"videos\":[\"x\"]}"
+    },
+    "startBackfill": {
+      "type": "request",
+      "id": 77,
+      "method": "POST",
+      "path": "/v1/downloads/backfill/start",
+      "body": "{\"images\":[\"x\"],\"videos\":[\"x\"]}"
+    },
+    "pauseBackfill": {
+      "type": "request",
+      "id": 78,
+      "method": "POST",
+      "path": "/v1/downloads/backfill/pause",
+      "body": "{\"paused\":true}"
+    },
+    "measureLocalMedia": {
+      "type": "request",
+      "id": 79,
+      "method": "POST",
+      "path": "/v1/downloads/local",
+      "body": "{\"images\":[\"x\"],\"videos\":[\"x\"]}"
+    },
+    "removeLocalMedia": {
+      "type": "request",
+      "id": 80,
+      "method": "POST",
+      "path": "/v1/downloads/local/remove",
+      "body": "{\"images\":[\"x\"],\"videos\":[\"x\"]}"
+    },
+    "removeLocalMediaWithSingles": {
+      "type": "request",
+      "id": 153,
+      "method": "POST",
+      "path": "/v1/downloads/local/remove",
+      "body": "{\"images\":[\"x\"],\"videos\":[\"x\"],\"singles\":true}"
+    },
+    "setCategoryIcon": {
+      "type": "request",
+      "id": 154,
+      "method": "POST",
+      "path": "/v1/categories/icon",
+      "body": "{\"id\":3,\"icon\":\"note\"}"
+    },
+    "autoCategoryIcon": {
+      "type": "request",
+      "id": 155,
+      "method": "POST",
+      "path": "/v1/categories/icon",
+      "body": "{\"id\":3,\"icon\":null}"
+    },
+    "setCategoryNote": {
+      "type": "request",
+      "id": 914,
+      "method": "POST",
+      "path": "/v1/categories/note",
+      "body": "{\"id\":3,\"note\":\"收怎么写的，不收写好的文章\"}"
+    },
+    "clearCategoryNote": {
+      "type": "request",
+      "id": 915,
+      "method": "POST",
+      "path": "/v1/categories/note",
+      "body": "{\"id\":3,\"note\":null}"
+    },
+    "createSubcategory": {
+      "type": "request",
+      "id": 910,
+      "method": "POST",
+      "path": "/v1/categories",
+      "body": "{\"name\":\"标题\",\"parent\":3}"
+    },
+    "moveCategory": {
+      "type": "request",
+      "id": 911,
+      "method": "POST",
+      "path": "/v1/categories/move",
+      "body": "{\"id\":4,\"parent\":3}"
+    },
+    "liftCategory": {
+      "type": "request",
+      "id": 912,
+      "method": "POST",
+      "path": "/v1/categories/move",
+      "body": "{\"id\":4,\"parent\":null}"
+    },
+    "removeCategoryTree": {
+      "type": "request",
+      "id": 913,
+      "method": "POST",
+      "path": "/v1/categories/delete",
+      "body": "{\"id\":3,\"children\":true}"
+    },
+    "downloadVideo": {
+      "type": "request",
+      "id": 81,
+      "method": "POST",
+      "path": "/v1/items/video",
+      "body": "{\"id\":7,\"file\":\"2.mp4\",\"lines\":1080}"
+    },
+    "playWechatVideo": {
+      "type": "request",
+      "id": 932,
+      "method": "POST",
+      "path": "/v1/items/wechat-video",
+      "body": "{\"id\":7,\"video\":\"wxv_4800000000000000001\"}"
+    },
+    "placeExport": {
+      "type": "place",
+      "id": 90,
+      "for": "items",
+      "ask": true,
+      "folder": "/Users/someone/导出 收藏"
+    },
+    "requestStats": {
+      "type": "request",
+      "id": 157,
+      "method": "GET",
+      "path": "/v1/stats"
+    },
+    "requestTidy": {
+      "type": "request",
+      "id": 158,
+      "method": "GET",
+      "path": "/v1/backup/tidy?kind=only"
+    },
+    "decideTidy": {
+      "type": "request",
+      "id": 159,
+      "method": "POST",
+      "path": "/v1/backup/tidy/decide",
+      "body": "{\"decisions\":[{\"kind\":\"only\",\"folder\":\"收藏/X/@tester/2026-11-02 虚构推文\",\"choice\":\"restore\"},{\"kind\":\"broken\",\"folder\":\"收藏/小红书/虚构作者/2026-11-10 虚构笔记\",\"choice\":null}]}"
+    },
+    "eraseTidy": {
+      "type": "request",
+      "id": 160,
+      "method": "POST",
+      "path": "/v1/backup/tidy/erase",
+      "body": "{\"folders\":[\"收藏/YouTube/虚构频道/2026-10-15 虚构视频\"]}"
+    },
+    "saveWechatLook": {
+      "type": "request",
+      "id": 156,
+      "method": "PUT",
+      "path": "/v1/settings",
+      "body": "{\"wechat_look\":\"cards\"}"
+    },
+    "saveWechatAutoSave": {
+      "type": "request",
+      "id": 906,
+      "method": "PUT",
+      "path": "/v1/settings",
+      "body": "{\"wechat_auto_save\":true}"
+    },
+    "saveExportPlace": {
+      "type": "request",
+      "id": 150,
+      "method": "PUT",
+      "path": "/v1/settings",
+      "body": "{\"export_ask\":true,\"export_folder\":\"/Users/someone/导出 收藏\"}"
+    },
+    "saveInto": {
+      "type": "save",
+      "id": 151,
+      "src": "himind://files/item/7/1.webp?v=2026-11-10T010000000Z",
+      "format": "webp",
+      "name": "@amu_tools 2026-10-22 1",
+      "folder": "/Users/someone/导出 收藏"
+    },
+    "requestExport": {
+      "type": "request",
+      "id": 91,
+      "method": "GET",
+      "path": "/v1/exports"
+    },
+    "startExport": {
+      "type": "request",
+      "id": 92,
+      "method": "POST",
+      "path": "/v1/exports/start",
+      "body": "{\"ids\":[7,9],\"format\":\"markdown\",\"folder\":\"/Users/someone/导出 收藏\"}"
+    },
+    "startExportTools": {
+      "type": "request",
+      "id": 960,
+      "method": "POST",
+      "path": "/v1/exports/start",
+      "body": "{\"ids\":[7],\"format\":\"media\",\"folder\":\"/Users/someone/导出 收藏\",\"tools\":true}"
+    },
+    "startExportLines": {
+      "type": "request",
+      "id": 961,
+      "method": "POST",
+      "path": "/v1/exports/start",
+      "body": "{\"ids\":[7],\"format\":\"media\",\"folder\":\"/Users/someone/导出 收藏\",\"lines\":2160}"
+    },
+    "startExportVideo": {
+      "type": "request",
+      "id": 152,
+      "method": "POST",
+      "path": "/v1/exports/start",
+      "body": "{\"ids\":[7],\"format\":\"video\",\"folder\":\"/Users/someone/导出 收藏\",\"video\":{\"file\":\"2.mp4\",\"lines\":1080,\"name\":\"@amu_tools 2026-10-22\"}}"
+    },
+    "cancelExport": {
+      "type": "request",
+      "id": 93,
+      "method": "POST",
+      "path": "/v1/exports/cancel",
+      "body": "{}"
+    },
+    "revealExported": {
+      "type": "reveal",
+      "id": 94,
+      "what": "exported",
+      "path": "/Users/someone/导出 收藏/2026-11-20 小明 一条推文"
+    },
+    "requestTranscribeSettings": {
+      "type": "request",
+      "id": 95,
+      "method": "GET",
+      "path": "/v1/transcribe/settings"
+    },
+    "saveTranscribeSettings": {
+      "type": "request",
+      "id": 96,
+      "method": "POST",
+      "path": "/v1/transcribe/settings",
+      "body": "{\"engine\":\"online\",\"url\":\"https://api.openai.com/v1\",\"model\":\"whisper-1\",\"key\":\"sk-test-0000\"}"
+    },
+    "testTranscribe": {
+      "type": "request",
+      "id": 97,
+      "method": "POST",
+      "path": "/v1/transcribe/test",
+      "body": "{\"url\":\"https://api.openai.com/v1\",\"model\":\"whisper-1\"}"
+    },
+    "startTranscribe": {
+      "type": "request",
+      "id": 98,
+      "method": "POST",
+      "path": "/v1/items/transcribe",
+      "body": "{\"id\":7,\"file\":\"2.mp4\"}"
+    },
+    "saveTranscribeWhen": {
+      "type": "request",
+      "id": 99,
+      "method": "POST",
+      "path": "/v1/transcribe/settings",
+      "body": "{\"engine\":\"online\",\"url\":\"https://api.openai.com/v1\",\"model\":\"whisper-1\",\"when\":\"downloaded\"}"
+    },
+    "startManyTranscribe": {
+      "type": "request",
+      "id": 100,
+      "method": "POST",
+      "path": "/v1/items/transcribe/many",
+      "body": "{\"ids\":[7,8]}"
+    },
+    "saveTranscribeTidy": {
+      "type": "request",
+      "id": 101,
+      "method": "POST",
+      "path": "/v1/transcribe/settings",
+      "body": "{\"engine\":\"online\",\"url\":\"https://api.openai.com/v1\",\"model\":\"whisper-1\",\"tidy\":true}"
+    },
+    "tidyTranscript": {
+      "type": "request",
+      "id": 102,
+      "method": "POST",
+      "path": "/v1/items/transcribe/tidy",
+      "body": "{\"id\":7,\"file\":\"2.mp4\"}"
+    },
+    "requestLocalModels": {
+      "type": "request",
+      "id": 103,
+      "method": "GET",
+      "path": "/v1/local"
+    },
+    "downloadSemantic": {
+      "type": "request",
+      "id": 104,
+      "method": "POST",
+      "path": "/v1/local/model",
+      "body": "{\"key\":\"semantic\",\"action\":\"download\"}"
+    },
+    "turnSemanticOff": {
+      "type": "request",
+      "id": 105,
+      "method": "POST",
+      "path": "/v1/local/model",
+      "body": "{\"key\":\"semantic\",\"action\":\"off\"}"
+    },
+    "startLocalQueue": {
+      "type": "request",
+      "id": 125,
+      "method": "POST",
+      "path": "/v1/local/queue",
+      "body": "{\"running\":true}"
+    },
+    "processNow": {
+      "type": "request",
+      "id": 126,
+      "method": "POST",
+      "path": "/v1/local/process",
+      "body": "{\"ids\":[1,2]}"
+    },
+    "pickLibrary": {
+      "type": "library",
+      "id": 106,
+      "action": "pick"
+    },
+    "useLibrary": {
+      "type": "library",
+      "id": 107,
+      "action": "use",
+      "path": "/Users/someone/Documents/himind资料库"
+    },
+    "requestStuckFilings": {
+      "type": "request",
+      "id": 163,
+      "method": "GET",
+      "path": "/v1/filing/stuck"
+    },
+    "retryFilings": {
+      "type": "request",
+      "id": 164,
+      "method": "POST",
+      "path": "/v1/filing/retry",
+      "body": "{}"
+    },
+    "refuseFiling": {
+      "type": "request",
+      "id": 916,
+      "method": "POST",
+      "path": "/v1/filing/refuse",
+      "body": "{\"id\":7,\"category\":3}"
+    },
+    "startFind": {
+      "type": "request",
+      "id": 917,
+      "method": "POST",
+      "path": "/v1/finds/start",
+      "body": "{\"categories\":[3],\"again\":true}"
+    },
+    "requestReasons": {
+      "type": "request",
+      "id": 917,
+      "method": "GET",
+      "path": "/v1/reasons"
+    },
+    "createReason": {
+      "type": "request",
+      "id": 918,
+      "method": "POST",
+      "path": "/v1/reasons",
+      "body": "{\"name\":\"送人用\"}"
+    },
+    "renameReason": {
+      "type": "request",
+      "id": 919,
+      "method": "POST",
+      "path": "/v1/reasons/rename",
+      "body": "{\"id\":3,\"name\":\"趁手的工具\"}"
+    },
+    "orderReasons": {
+      "type": "request",
+      "id": 920,
+      "method": "POST",
+      "path": "/v1/reasons/order",
+      "body": "{\"ids\":[2,1,3,4,5,6,7]}"
+    },
+    "markReason": {
+      "type": "request",
+      "id": 921,
+      "method": "POST",
+      "path": "/v1/reasons/mark",
+      "body": "{\"id\":7,\"reason\":3,\"add\":true}"
+    },
+    "fillReasons": {
+      "type": "request",
+      "id": 922,
+      "method": "POST",
+      "path": "/v1/reasons/filling",
+      "body": "{\"on\":true,\"agree\":true}"
+    },
+    "removeReason": {
+      "type": "request",
+      "id": 923,
+      "method": "POST",
+      "path": "/v1/reasons/remove",
+      "body": "{\"id\":3}"
+    },
+    "requestStart": {
+      "type": "request",
+      "id": 110,
+      "method": "GET",
+      "path": "/v1/start"
+    },
+    "hideStart": {
+      "type": "request",
+      "id": 111,
+      "method": "PUT",
+      "path": "/v1/start",
+      "body": "{\"hidden\":true}"
+    },
+    "requestSemantic": {
+      "type": "request",
+      "id": 120,
+      "method": "GET",
+      "path": "/v1/items/semantic?source=x&q=%E8%AE%B2%E9%95%BF%E8%AE%B0%E5%BF%86%20%E7%9A%84%E9%82%A3%E7%AF%87&from=1794240000000&to=1794326400000&comments=1"
+    },
+    "requestSemanticWait": {
+      "type": "request",
+      "id": 121,
+      "method": "GET",
+      "path": "/v1/items/semantic?source=x&q=%E8%AE%B2%E9%95%BF%E8%AE%B0%E5%BF%86&wait=1"
+    },
+    "requestSemanticPictures": {
+      "type": "request",
+      "id": 122,
+      "method": "GET",
+      "path": "/v1/items/semantic?source=x&q=%E6%B5%B7%E8%BE%B9%E7%9A%84%E6%97%A5%E8%90%BD&what=image&comments=1"
+    },
+    "requestSemanticMedia": {
+      "type": "request",
+      "id": 123,
+      "method": "GET",
+      "path": "/v1/items/semantic/media?source=x&from=1794240000000&to=1794326400000&comments=1"
+    },
+    "requestTypesetStyles": {
+      "type": "request",
+      "id": 127,
+      "method": "GET",
+      "path": "/v1/typeset/styles"
+    },
+    "createTypesetStyle": {
+      "type": "request",
+      "id": 128,
+      "method": "POST",
+      "path": "/v1/typeset/styles",
+      "body": "{\"name\":\"杂志感\"}"
+    },
+    "importTypesetStyle": {
+      "type": "request",
+      "id": 129,
+      "method": "POST",
+      "path": "/v1/typeset/styles/import",
+      "body": "{\"path\":\"/Users/me/Downloads/design.md\"}"
+    },
+    "openTypesetStyle": {
+      "type": "request",
+      "id": 130,
+      "method": "POST",
+      "path": "/v1/typeset/styles/open",
+      "body": "{\"name\":\"杂志感\"}"
+    },
+    "renameTypesetStyle": {
+      "type": "request",
+      "id": 131,
+      "method": "POST",
+      "path": "/v1/typeset/styles/rename",
+      "body": "{\"name\":\"杂志感\",\"to\":\"杂志\"}"
+    },
+    "defaultTypesetStyle": {
+      "type": "request",
+      "id": 132,
+      "method": "POST",
+      "path": "/v1/typeset/styles/default",
+      "body": "{\"name\":\"杂志\"}"
+    },
+    "removeTypesetStyle": {
+      "type": "request",
+      "id": 133,
+      "method": "POST",
+      "path": "/v1/typeset/styles/delete",
+      "body": "{\"name\":\"杂志\"}"
+    },
+    "requestWaiting": {
+      "type": "request",
+      "id": 134,
+      "method": "GET",
+      "path": "/v1/phone/waiting"
+    },
+    "removeWaiting": {
+      "type": "request",
+      "id": 161,
+      "method": "POST",
+      "path": "/v1/phone/waiting/remove",
+      "body": "{\"url\":\"https://mp.weixin.qq.com/s/AbCdEf_GhIjKlMnOpQrStU\"}"
+    },
+    "restoreWaiting": {
+      "type": "request",
+      "id": 162,
+      "method": "POST",
+      "path": "/v1/phone/waiting/restore",
+      "body": "{\"url\":\"https://mp.weixin.qq.com/s/AbCdEf_GhIjKlMnOpQrStU\"}"
+    },
+    "openInChrome": {
+      "type": "chrome",
+      "id": 135,
+      "url": "https://mp.weixin.qq.com/s/AbCdEf_GhIjKlMnOpQrStU"
+    },
+    "revealPlugin": {
+      "type": "reveal",
+      "id": 907,
+      "what": "plugin"
+    },
+    "revealItem": {
+      "type": "reveal",
+      "id": 950,
+      "what": "item",
+      "item": 7
+    },
+    "openOriginal": {
+      "type": "reveal",
+      "id": 952,
+      "what": "original",
+      "item": 7
+    },
+    "requestMacsExtra": {
+      "type": "request",
+      "id": 951,
+      "method": "GET",
+      "path": "/v1/backup/macs/extra"
+    },
+    "mergeOldMac": {
+      "type": "request",
+      "id": 952,
+      "method": "POST",
+      "path": "/v1/backup/macs",
+      "body": "{\"choice\":\"retired\",\"merge\":true}"
+    },
+    "openExtensions": {
+      "type": "chrome",
+      "id": 908,
+      "url": "chrome://extensions"
+    },
+    "findLocalAI": {
+      "type": "request",
+      "id": 136,
+      "method": "POST",
+      "path": "/v1/ai/local/find",
+      "body": "{\"deep\":true}"
+    },
+    "chatgptState": {
+      "type": "request",
+      "id": 137,
+      "method": "GET",
+      "path": "/v1/ai/chatgpt"
+    },
+    "chatgptSignIn": {
+      "type": "request",
+      "id": 138,
+      "method": "POST",
+      "path": "/v1/ai/chatgpt/sign-in",
+      "body": "{}"
+    },
+    "chatgptCancel": {
+      "type": "request",
+      "id": 139,
+      "method": "POST",
+      "path": "/v1/ai/chatgpt/sign-in/cancel",
+      "body": "{}"
+    },
+    "chatgptSignOut": {
+      "type": "request",
+      "id": 140,
+      "method": "POST",
+      "path": "/v1/ai/chatgpt/sign-out",
+      "body": "{}"
+    },
+    "useChatGPT": {
+      "type": "request",
+      "id": 141,
+      "method": "POST",
+      "path": "/v1/ai/uses",
+      "body": "{\"feature\":\"translate\",\"model\":\"chatgpt\",\"tool_model\":\"gpt-5.5-mini\"}"
+    }
+,
+    "requestSharing": {
+      "type": "request",
+      "id": 142,
+      "method": "GET",
+      "path": "/v1/local/sharing"
+    },
+    "turnSharingOn": {
+      "type": "request",
+      "id": 143,
+      "method": "POST",
+      "path": "/v1/local/sharing/change",
+      "body": "{\"on\":true}"
+    },
+    "addProgram": {
+      "type": "request",
+      "id": 144,
+      "method": "POST",
+      "path": "/v1/local/sharing/change",
+      "body": "{\"add\":\"记忆系统\"}"
+    },
+    "removeProgram": {
+      "type": "request",
+      "id": 145,
+      "method": "POST",
+      "path": "/v1/local/sharing/change",
+      "body": "{\"remove\":\"5f0c2a7e-9b1d-4c3e-8a6f-2d4b7e1c9a30\"}"
+    },
+    "requestProgramKey": {
+      "type": "request",
+      "id": 146,
+      "method": "POST",
+      "path": "/v1/local/sharing/key",
+      "body": "{\"id\":\"5f0c2a7e-9b1d-4c3e-8a6f-2d4b7e1c9a30\"}"
+    },
+    "requestMediaState": {
+      "type": "request",
+      "id": 147,
+      "method": "POST",
+      "path": "/v1/media/state",
+      "body": "{\"ids\":[7,8]}"
+    },
+    "downloadMedia": {
+      "type": "request",
+      "id": 148,
+      "method": "POST",
+      "path": "/v1/media/download",
+      "body": "{\"ids\":[7]}"
+    },
+    "removeMedia": {
+      "type": "request",
+      "id": 149,
+      "method": "POST",
+      "path": "/v1/media/remove",
+      "body": "{\"ids\":[7],\"file\":\"2.jpg\"}"
+    },
+    "startTranscribeTools": {
+      "type": "request",
+      "id": 150,
+      "method": "POST",
+      "path": "/v1/items/transcribe",
+      "body": "{\"id\":7,\"file\":\"fakeVid0001\",\"tools\":true}"
+    },
+    "youtubeToolsStatus": {
+      "type": "request",
+      "id": 151,
+      "method": "GET",
+      "path": "/v1/youtube-tools"
+    },
+    "youtubeToolsUpdate": {
+      "type": "request",
+      "id": 152,
+      "method": "POST",
+      "path": "/v1/youtube-tools",
+      "body": "{\"action\":\"update\"}"
+    }
+  },
+  "shellToWeb": {
+    "adding": {
+      "type": "adding",
+      "done": 1,
+      "total": 3,
+      "progress": 0.42,
+      "name": "旅行 vlog.mov"
+    },
+    "added": {
+      "type": "added",
+      "added": [
+        {
+          "id": 41,
+          "source": "video",
+          "name": "旅行 vlog.mov"
+        }
+      ],
+      "existed": [
+        {
+          "id": 12,
+          "source": "video",
+          "name": "片头.mp4"
+        }
+      ],
+      "failed": [
+        {
+          "name": "很大的录屏.mp4",
+          "reason": "磁盘空间不足"
+        }
+      ],
+      "unsupported": [
+        "素材包.zip"
+      ],
+      "hints": [
+        "不支持旧版 .doc 格式，请用 Word 另存为 .docx 后重新添加"
+      ],
+      "cancelled": false,
+      "accepts": [
+        "视频"
+      ]
+    },
+    "response": {
+      "type": "response",
+      "id": 1,
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "author_handle": "amu_tools",
+            "id": 7,
+            "lead": "第一行\n第二行",
+            "needs_completion": false,
+            "published_at": "2026-10-22T08:00:00Z",
+            "saved_at": "2026-11-10T01:00:00Z",
+            "source": "x",
+            "url": "https://x.com/amu_tools/status/1",
+            "author_id": "123456",
+            "author_name": "工具箱阿木",
+            "avatar": "himind://files/avatar/x/123456?v=1731301234",
+            "media": [
+              {
+                "kind": "image",
+                "width": 1200,
+                "height": 800,
+                "thumb": "himind://files/thumb/7/1.webp?v=1731301234"
+              },
+              {
+                "kind": "clip",
+                "width": 720,
+                "height": 720,
+                "thumb": null
+              },
+              {
+                "kind": "image",
+                "width": 1600,
+                "height": 900,
+                "thumb": "https://pbs.twimg.com/media/fake-2.jpg?name=small"
+              },
+              {
+                "kind": "image",
+                "width": 640,
+                "height": 480,
+                "thumb": null,
+                "gone": true
+              },
+              {
+                "kind": "video",
+                "width": 1280,
+                "height": 720,
+                "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+              }
+            ],
+            "stats": {
+              "replies": 128,
+              "reposts": 860,
+              "likes": 5400,
+              "views": 410000
+            },
+            "read": true,
+            "starred": true,
+            "categories": [
+              2
+            ]
+          },
+          {
+            "author_handle": "quiet",
+            "author_name": "quiet",
+            "avatar": null,
+            "id": 9,
+            "lead": "没有配图的旧收藏",
+            "media": [],
+            "stats": null,
+            "published_at": "2026-10-22T08:00:00Z",
+            "saved_at": "2026-11-09T01:00:00Z",
+            "source": "x",
+            "url": "https://x.com/quiet/status/2",
+            "author_id": "u-quiet",
+            "needs_completion": false,
+            "read": false,
+            "starred": false,
+            "categories": []
+          }
+        ],
+        "start": 3,
+        "total": 9
+      }
+    },
+    "offline": {
+      "type": "response",
+      "id": 2,
+      "status": 0,
+      "body": {
+        "error": "无法连接后台"
+      }
+    },
+    "agentOffline": {
+      "type": "agent",
+      "online": false
+    },
+    "agentApproval": {
+      "type": "agent",
+      "online": false,
+      "approval": true
+    },
+    "categories": {
+      "type": "categories"
+    },
+    "changed": {
+      "type": "changed",
+      "ids": [
+        7,
+        9
+      ]
+    },
+    "changedAll": {
+      "type": "changed",
+      "ids": null
+    },
+    "active": {
+      "type": "active",
+      "active": true
+    },
+    "command": {
+      "type": "command",
+      "name": "back"
+    },
+    "commandSettings": {
+      "type": "command",
+      "name": "openSettings"
+    },
+    "commandAdvanced": {
+      "type": "command",
+      "name": "openAdvanced"
+    },
+    "commandSelectAll": {
+      "type": "command",
+      "name": "selectAll"
+    },
+    "commandFind": {
+      "type": "command",
+      "name": "find"
+    },
+    "commandFindAll": {
+      "type": "command",
+      "name": "findAll"
+    },
+    "commandPalette": {
+      "type": "command",
+      "name": "commandPalette"
+    },
+    "setup": {
+      "type": "setup",
+      "library": {
+        "path": "/Users/someone/Documents/himind资料库",
+        "shown": "文稿 › himind资料库",
+        "cloud": null
+      }
+    },
+    "pluginFolder": {
+      "type": "response",
+      "id": 907,
+      "status": 200,
+      "body": {
+        "path": "/Users/someone/Library/Application Support/himind/浏览器插件"
+      }
+    },
+    "itemFile": {
+      "type": "response",
+      "id": 950,
+      "status": 200,
+      "body": {
+        "path": "/Users/someone/himind资料库/收藏/公众号/@某号/2026-12-01 一篇文章/内容.md"
+      }
+    },
+    "chromeMissing": {
+      "type": "response",
+      "id": 135,
+      "status": 409,
+      "body": {
+        "error": "没有找到 Google Chrome。himind 的浏览器插件装在 Chrome 里，请先安装 Chrome 和插件，再在 Chrome 里打开"
+      }
+    },
+    "show": {
+      "type": "show",
+      "source": "wechat",
+      "item": 42
+    }
+  },
+  "settings": {
+    "advanced": true,
+    "export_ask": true,
+    "export_folder": "/Users/me/图片导出",
+    "wechat_look": "cards",
+    "wechat_auto_save": true,
+    "inbox_tweet_auto_save": true,
+    "xhs_auto_save": true,
+    "douyin_auto_save": true,
+    "reddit_auto_save": true,
+    "youtube_auto_save": true,
+    "web_dot": false,
+    "web_dot_hidden": ["juejin.cn", "sspai.com"],
+    "image_quality": 90,
+    "image_quality_max": 95,
+    "image_quality_min": 70,
+    "image_ratios": [
+      0.119,
+      0.121,
+      0.122,
+      0.124,
+      0.126,
+      0.128,
+      0.132,
+      0.137,
+      0.144,
+      0.148,
+      0.156,
+      0.162,
+      0.172,
+      0.182,
+      0.19,
+      0.201,
+      0.212,
+      0.232,
+      0.246,
+      0.278,
+      0.309,
+      0.323,
+      0.379,
+      0.422,
+      0.468,
+      0.528
+    ],
+    "paper": "mi",
+    "paper_alpha": {
+      "mi": 40,
+      "white": 80
+    },
+    "media_download": {
+      "enabled": true,
+      "images": [
+        "x"
+      ],
+      "videos": []
+    },
+    "media_sources": [
+      {
+        "id": "x",
+        "images": true,
+        "videos": false
+      },
+      {
+        "id": "xhs",
+        "images": false,
+        "videos": false
+      },
+      {
+        "id": "douyin",
+        "images": false,
+        "videos": false
+      },
+      {
+        "id": "youtube",
+        "images": false,
+        "videos": false,
+        "online": true
+      },
+      {
+        "id": "ins",
+        "images": false,
+        "videos": false
+      }
+    ],
+    "shortcuts": {
+      "find": "",
+      "star": "ctrl+alt+KeyG"
+    }
+  },
+  "library": {
+    "path": "/Users/me/himind资料库"
+  },
+  "storage": {
+    "free": 412000000000,
+    "measured_at": "2026-11-10T01:00:00Z",
+    "measuring": false,
+    "media": [
+      {
+        "bytes": 620000000,
+        "name": "image"
+      },
+      {
+        "bytes": 40000000,
+        "name": "clip"
+      },
+      {
+        "bytes": 900000000,
+        "name": "video"
+      },
+      {
+        "bytes": 3000000,
+        "name": "avatar"
+      }
+    ],
+    "parts": [
+      {
+        "bytes": 1620000000,
+        "name": "items"
+      },
+      {
+        "bytes": 86000000,
+        "name": "database"
+      },
+      {
+        "bytes": 214000000,
+        "name": "cache"
+      },
+      {
+        "bytes": 0,
+        "name": "models"
+      },
+      {
+        "bytes": 0,
+        "name": "runtimes"
+      },
+      {
+        "bytes": 2000000,
+        "name": "other"
+      }
+    ],
+    "semantic_index": 52000000,
+    "total": 1922000000
+  },
+  "storageCounting": {
+    "free": 412000000000,
+    "measured_at": "2026-11-10T00:42:00Z",
+    "measuring": true,
+    "media": [
+      {
+        "bytes": 620000000,
+        "name": "image"
+      },
+      {
+        "bytes": 40000000,
+        "name": "clip"
+      },
+      {
+        "bytes": 900000000,
+        "name": "video"
+      },
+      {
+        "bytes": 3000000,
+        "name": "avatar"
+      }
+    ],
+    "parts": [
+      {
+        "bytes": 1620000000,
+        "name": "items"
+      },
+      {
+        "bytes": 86000000,
+        "name": "database"
+      },
+      {
+        "bytes": 214000000,
+        "name": "cache"
+      },
+      {
+        "bytes": 0,
+        "name": "models"
+      },
+      {
+        "bytes": 0,
+        "name": "runtimes"
+      },
+      {
+        "bytes": 2000000,
+        "name": "other"
+      }
+    ],
+    "total": 1922000000
+  },
+  "storageFirst": {
+    "measuring": true,
+    "media": [],
+    "parts": [],
+    "total": 0
+  },
+  "downloads": {
+    "busy": false,
+    "failed": 3,
+    "reasons": [
+      {
+        "count": 2,
+        "reason": "无法连接网络"
+      },
+      {
+        "count": 1,
+        "reason": "下载时原网站出错（500）"
+      }
+    ],
+    "waiting": 0
+  },
+  "plugin": {
+    "bundled": "0.4.6",
+    "saved_at": "2026-11-10T00:42:00Z",
+    "seen_at": "2026-11-10T01:00:00Z",
+    "stuck": true,
+    "version": "0.4.5"
+  },
+  "detail": {
+    "backup": {
+      "folder": "收藏/X/@amu_tools/2026-10-22 一个好用的小工具",
+      "images": [
+        "3.webp"
+      ],
+      "kinds": [
+        "only",
+        "broken"
+      ],
+      "places": [
+        "t7"
+      ],
+      "problem": "备份中没有此文件",
+      "restoring": true,
+      "videos": [
+        "5.mp4"
+      ]
+    },
+    "comments": [
+      {
+        "by_author": true,
+        "post": {
+          "author_handle": "amu_tools",
+          "author_name": "工具箱阿木",
+          "avatar": "himind://files/avatar/x/123456?v=1731301234",
+          "id": "3",
+          "media": [],
+          "published_at": "2026-10-22T08:00:00Z",
+          "quote": [],
+          "text": "作者补充",
+          "url": "https://x.com/amu_tools/status/3"
+        },
+        "replies": []
+      },
+      {
+        "by_author": false,
+        "post": {
+          "author_handle": "bob",
+          "author_name": "bob",
+          "id": "4",
+          "media": [],
+          "published_at": "2026-10-22T08:00:00Z",
+          "quote": [],
+          "text": "别人的评论",
+          "url": "https://x.com/bob/status/4"
+        },
+        "replies": [
+          {
+            "by_author": true,
+            "post": {
+              "author_handle": "amu_tools",
+              "author_name": "工具箱阿木",
+              "avatar": "himind://files/avatar/x/123456?v=1731301234",
+              "id": "6",
+              "media": [],
+              "published_at": "2026-10-22T08:00:00Z",
+              "quote": [],
+              "text": "作者回他",
+              "url": "https://x.com/amu_tools/status/6"
+            },
+            "replies": []
+          }
+        ]
+      }
+    ],
+    "file": "/Users/me/himind资料库/收藏/X/@amu_tools/2026-10-22 一个好用的小工具/内容.md",
+    "id": 7,
+    "root": {
+      "author_handle": "amu_tools",
+      "author_name": "工具箱阿木",
+      "avatar": "himind://files/avatar/x/123456?v=1731301234",
+      "id": "1",
+      "media": [
+        {
+          "file": "1.webp",
+          "height": 800,
+          "kind": "image",
+          "src": "himind://files/item/7/1.webp?v=2026-11-10T010000000Z",
+          "state": "done",
+          "width": 1200
+        },
+        {
+          "error": "无法连接网络",
+          "file": "2.mp4",
+          "height": 720,
+          "kind": "clip",
+          "state": "failed",
+          "width": 720
+        },
+        {
+          "height": 0,
+          "kind": "video",
+          "link": "https://x.com/amu_tools/status/1/video/1",
+          "state": "pending",
+          "width": 0
+        }
+      ],
+      "published_at": "2026-10-22T08:00:00Z",
+      "quote": [
+        {
+          "author_handle": "quiet",
+          "author_name": "quiet",
+          "id": "5",
+          "media": [
+            {
+              "height": 900,
+              "kind": "image",
+              "src": "https://pbs.twimg.com/media/fake-5.jpg?name=orig",
+              "state": "remote",
+              "width": 1600
+            },
+            {
+              "error": "原网站上已没有此文件（404），原内容可能已被删除",
+              "height": 480,
+              "kind": "clip",
+              "state": "gone",
+              "width": 480
+            }
+          ],
+          "quote": [],
+          "text": "被引用的那条",
+          "url": "https://x.com/quiet/status/5"
+        }
+      ],
+      "stats": {
+        "likes": 5400,
+        "replies": 128,
+        "reposts": 860,
+        "views": 410000
+      },
+      "text": "第一行\n第二行 https://example.com",
+      "url": "https://x.com/amu_tools/status/1"
+    },
+    "saved_at": "2026-11-10T01:00:00Z",
+    "source": "x",
+    "thread": [
+      {
+        "article": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 1,
+              "text": "小标题"
+            },
+            {
+              "kind": "paragraph",
+              "text": "一段话"
+            },
+            {
+              "kind": "media",
+              "medium": {
+                "height": 600,
+                "kind": "image",
+                "state": "pending",
+                "width": 800
+              }
+            },
+            {
+              "kind": "tweet",
+              "url": "https://x.com/i/status/9"
+            },
+            {
+              "kind": "divider"
+            }
+          ],
+          "title": "长文标题"
+        },
+        "author_handle": "amu_tools",
+        "author_name": "工具箱阿木",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "id": "2",
+        "media": [],
+        "published_at": "2026-10-22T08:00:00Z",
+        "quote": [],
+        "text": "推文串第二条",
+        "url": "https://x.com/amu_tools/status/2"
+      }
+    ],
+    "url": "https://x.com/amu_tools/status/1"
+  },
+  "redditDetail": {
+    "comments": [
+      {
+        "by_author": false,
+        "post": {
+          "author_handle": "made_up_reader",
+          "author_name": "made_up_reader",
+          "id": "c1",
+          "media": [],
+          "published_at": "2026-12-15T09:00:00Z",
+          "quote": [],
+          "stats": {
+            "replies": null,
+            "reposts": null,
+            "likes": 42,
+            "views": null
+          },
+          "text": "Works fine on **my** laptop.",
+          "translatable": true,
+          "url": "https://www.reddit.com/r/LocalLLaMA/comments/1fake01/a_made_up_post/c1/"
+        },
+        "replies": [
+          {
+            "by_author": true,
+            "more": 3,
+            "post": {
+              "author_handle": "made_up_user",
+              "author_name": "made_up_user",
+              "id": "c2",
+              "media": [],
+              "published_at": "2026-12-15T09:00:00Z",
+              "quote": [],
+              "stats": {
+                "replies": null,
+                "reposts": null,
+                "likes": 7,
+                "views": null
+              },
+              "text": "Which one?",
+              "translatable": true,
+              "url": "https://www.reddit.com/r/LocalLLaMA/comments/1fake01/a_made_up_post/c2/"
+            },
+            "replies": []
+          }
+        ]
+      }
+    ],
+    "file": "/Users/me/himind资料库/收藏/Reddit/@made_up_user/2026-12-15 A made up post/内容.md",
+    "id": 21,
+    "root": {
+      "article": {
+        "blocks": [
+          {
+            "kind": "markdown",
+            "text": "First paragraph with **bold**."
+          },
+          {
+            "kind": "markdown",
+            "text": "- one\n- two"
+          }
+        ],
+        "title": "A made up post"
+      },
+      "author_handle": "made_up_user",
+      "author_name": "made_up_user",
+      "avatar": "himind://files/avatar/reddit/made_up_user?v=1",
+      "id": "1fake01",
+      "media": [],
+      "published_at": "2026-12-15T08:00:00Z",
+      "quote": [],
+      "reddit": {
+        "board": "r/LocalLLaMA",
+        "flair": "Discussion",
+        "upvote_ratio": 0.75
+      },
+      "stats": {
+        "replies": 610,
+        "reposts": null,
+        "likes": 1700,
+        "views": null
+      },
+      "text": "",
+      "translatable": true,
+      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1fake01/a_made_up_post/"
+    },
+    "saved_at": "2026-12-17T01:00:00Z",
+    "source": "reddit",
+    "thread": [],
+    "url": "https://www.reddit.com/r/LocalLLaMA/comments/1fake01/a_made_up_post/"
+  },
+  "marked": {
+    "changed": [
+      7
+    ]
+  },
+  "undoable": {
+    "changed": [
+      7
+    ],
+    "undo": 3
+  },
+  "purged": {
+    "purged": [
+      7
+    ]
+  },
+  "undone": {
+    "changed": [
+      7,
+      5
+    ],
+    "categories": true
+  },
+  "trashedLookup": {
+    "items": [
+      {
+        "author_handle": "quiet",
+        "author_name": "quiet",
+        "avatar": null,
+        "id": 9,
+        "lead": "没有配图的旧收藏",
+        "media": [],
+        "stats": null,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-09T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/quiet/status/2",
+        "author_id": "u-quiet",
+        "needs_completion": false,
+        "read": false,
+        "starred": false,
+        "categories": [],
+        "trashed": true
+      }
+    ]
+  },
+  "tallies": {
+    "sources": [
+      {
+        "source": "x",
+        "total": 9,
+        "unread": 3,
+        "starred": 1,
+        "trashed": 2,
+        "unsorted": 5
+      }
+    ],
+    "categories": [
+      {
+        "category": 2,
+        "source": "x",
+        "count": 4
+      }
+    ]
+  },
+  "categories": {
+    "categories": [
+      {
+        "id": 2,
+        "name": "生图提示词",
+        "initials": "sttsc"
+      },
+      {
+        "id": 1,
+        "name": "AI 工具",
+        "initials": "agj"
+      }
+    ]
+  },
+  "category": {
+    "id": 3,
+    "name": "写作方法",
+    "initials": "xzff"
+  },
+  "removed": {
+    "items": [
+      7,
+      5
+    ]
+  },
+  "authors": {
+    "authors": [
+      {
+        "id": "123456",
+        "name": "工具箱阿木",
+        "handle": "amu_tools",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "initials": "gjxam",
+        "letter": "G",
+        "count": 2,
+        "last_saved": "2026-11-10T01:00:00Z",
+        "pinned": true
+      },
+      {
+        "id": "u-quiet",
+        "name": "quiet",
+        "handle": "quiet",
+        "initials": "quiet",
+        "letter": "Q",
+        "count": 1,
+        "last_saved": "2026-11-09T01:00:00Z",
+        "pinned": false
+      }
+    ]
+  },
+  "profile": {
+    "author": {
+      "id": "123456",
+      "name": "工具箱阿木",
+      "handle": "amu_tools",
+      "avatar": "himind://files/avatar/x/123456?v=1731301234",
+      "initials": "gjxam",
+      "letter": "G",
+      "count": 2,
+      "last_saved": "2026-11-10T01:00:00Z",
+      "pinned": true
+    },
+    "bio": "每天分享一个能直接用的免费工具",
+    "url": "https://x.com/amu_tools"
+  },
+  "author": {
+    "id": "123456",
+    "name": "工具箱阿木",
+    "handle": "amu_tools",
+    "avatar": "himind://files/avatar/x/123456?v=1731301234",
+    "initials": "gjxam",
+    "letter": "G",
+    "count": 2,
+    "last_saved": "2026-11-10T01:00:00Z",
+    "pinned": true
+  },
+  "deleted": {
+    "deleted": [
+      "104",
+      "105"
+    ]
+  },
+  "paths": {
+    "paths": [
+      {
+        "id": 7,
+        "path": "/Users/me/himind资料库/收藏/X/@amu_tools/2026-10-22 一个好用的小工具/内容.md"
+      },
+      {
+        "id": 9,
+        "path": "/Users/me/himind资料库/收藏/X/@quiet/2026-10-20 另一条/内容.md"
+      }
+    ]
+  },
+  "savedWebPage": {
+    "original": false,
+    "trial": false,
+    "text": "# 笔记写短一点\n\n正文。\n",
+    "page": {
+      "byline": "张三",
+      "published": "2026-12-15T12:00:00Z",
+      "recognized": true,
+      "problem": "too_big"
+    }
+  },
+  "savedArticle": {
+    "original": false,
+    "trial": true,
+    "text": "# 一篇文章\n\n正文。\n\n![](himind://files/item/7/2.webp?v=9)\n",
+    "backup": {
+      "folder": "收藏/公众号/虚构公众号/2026-12-01 一篇文章",
+      "images": [
+        "3.webp",
+        "4.webp"
+      ],
+      "kinds": [
+        "broken",
+        "only"
+      ],
+      "places": [
+        "t7"
+      ],
+      "restoring": false,
+      "videos": []
+    },
+    "links": {
+      "4.webp": "https://mmbiz.qpic.cn/fake/body-4.jpg"
+    },
+    "videos": [
+      {
+        "file": "5.mp4",
+        "number": 1,
+        "transcript": {
+          "progress": 1,
+          "segments": [
+            {
+              "end": 4,
+              "start": 0,
+              "text": "这一期讲周末的早餐。"
+            }
+          ],
+          "state": "done"
+        },
+        "video": "wxv_3000000000000000001"
+      },
+      {
+        "file": "6.mp4",
+        "number": 2,
+        "video": "wxv_3000000000000000002"
+      }
+    ]
+  },
+  "noteItem": {
+    "author_handle": "fakeaccount",
+    "author_id": "MzkxMjM0NTY3OA==",
+    "author_name": "虚构公众号",
+    "avatar": null,
+    "categories": [],
+    "id": 12,
+    "lead": "周末",
+    "media": [
+      {
+        "height": 1440,
+        "kind": "image",
+        "thumb": "himind://files/thumb/12/1.webp?v=9",
+        "width": 1080
+      }
+    ],
+    "needs_completion": false,
+    "note_count": 2,
+    "published_at": "2026-12-02T02:00:00Z",
+    "read": false,
+    "saved_at": "2026-12-15T01:00:00Z",
+    "source": "wechat",
+    "starred": false,
+    "stats": null,
+    "summary": "周末去看海。 第二行",
+    "url": "https://mp.weixin.qq.com/s/FakePicture01"
+  },
+  "note": {
+    "comments": [],
+    "id": 12,
+    "images": [
+      {
+        "file": "1.webp",
+        "height": 1440,
+        "src": "himind://files/item/12/1.webp?v=9",
+        "state": "done",
+        "width": 1080
+      },
+      {
+        "file": "2.webp",
+        "height": 1440,
+        "src": "https://mmbiz.qpic.cn/fake/pic-2.jpg",
+        "state": "remote",
+        "width": 1080
+      }
+    ],
+    "text": "周末去看海。\n第二行"
+  },
+  "xhsNoteItem": {
+    "author_handle": "虚构的博主",
+    "author_id": "5f0000000000000000000001",
+    "author_name": "虚构的博主",
+    "avatar": null,
+    "categories": [],
+    "id": 13,
+    "lead": "虚构的海边日落",
+    "media": [
+      {
+        "height": 1350,
+        "kind": "image",
+        "thumb": "https://sns-img-qc.xhscdn.com/notes_pre_post/1040g0000000000000000001",
+        "width": 1080
+      }
+    ],
+    "needs_completion": false,
+    "note_count": 2,
+    "published_at": "2026-12-15T12:00:00Z",
+    "read": false,
+    "saved_at": "2026-12-16T01:00:00Z",
+    "source": "xhs",
+    "starred": false,
+    "stats": {
+      "likes": 34000,
+      "replies": 2,
+      "reposts": null,
+      "views": null
+    },
+    "url": "https://www.xiaohongshu.com/explore/6a0000000000000000000001"
+  },
+  "xhsNote": {
+    "comments": [
+      {
+        "avatar": "https://sns-avatar-qc.xhscdn.com/avatar/c1",
+        "likes": 12000,
+        "name": "看海的人",
+        "self": false,
+        "text": "在哪个海边？",
+        "time": "2026-12-15 上海"
+      },
+      {
+        "name": "虚构的博主",
+        "self": true,
+        "text": "青岛的，傍晚去",
+        "time": "2026-12-15 上海"
+      }
+    ],
+    "backup": {
+      "folder": "收藏/小红书/虚构的博主/2026-12-15 虚构的海边日落",
+      "images": ["1.webp"],
+      "kinds": ["only"],
+      "places": ["t7"],
+      "restoring": false,
+      "videos": []
+    },
+    "id": 13,
+    "images": [
+      {
+        "file": "1.webp",
+        "height": 1350,
+        "src": "https://sns-img-qc.xhscdn.com/notes_pre_post/1040g0000000000000000001",
+        "state": "remote",
+        "width": 1080
+      },
+      {
+        "file": "2.webp",
+        "height": 1440,
+        "live": {
+          "file": "3.mp4",
+          "src": "https://sns-bak-v1.xhscdn.com/stream/fake/live-2.mp4",
+          "state": "remote"
+        },
+        "src": "https://sns-img-qc.xhscdn.com/notes_pre_post/1040g0000000000000000002",
+        "state": "remote",
+        "width": 1080
+      }
+    ],
+    "text": "周末去海边拍日落。\n#海边日落 #周末去哪"
+  },
+  "saved": {
+    "path": "/Users/me/Downloads/@amu_tools 2026-10-22 1.png"
+  },
+  "searchPage": {
+    "items": [
+      {
+        "author_handle": "amu_tools",
+        "id": 7,
+        "lead": "第一行\n第二行",
+        "needs_completion": false,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/amu_tools/status/1",
+        "author_id": "123456",
+        "author_name": "工具箱阿木",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "media": [
+          {
+            "kind": "image",
+            "width": 1200,
+            "height": 800,
+            "thumb": "himind://files/thumb/7/1.webp?v=1731301234"
+          },
+          {
+            "kind": "clip",
+            "width": 720,
+            "height": 720,
+            "thumb": null
+          },
+          {
+            "kind": "image",
+            "width": 1600,
+            "height": 900,
+            "thumb": "https://pbs.twimg.com/media/fake-2.jpg?name=small"
+          },
+          {
+            "kind": "image",
+            "width": 640,
+            "height": 480,
+            "thumb": null,
+            "gone": true
+          },
+          {
+            "kind": "video",
+            "width": 1280,
+            "height": 720,
+            "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+          }
+        ],
+        "stats": {
+          "replies": 128,
+          "reposts": 860,
+          "likes": 5400,
+          "views": 410000
+        },
+        "read": true,
+        "starred": true,
+        "categories": [
+          2
+        ]
+      }
+    ],
+    "start": 0
+  },
+  "aiModels": {
+    "models": [
+      {
+        "has_key": true,
+        "id": "m1a2b3c4d",
+        "model": "google/gemini-2.5-flash-lite",
+        "name": "Gemini 轻量",
+        "url": "https://openrouter.ai/api/v1"
+      },
+      {
+        "has_key": false,
+        "id": "m5e6f7a8b",
+        "model": "auto",
+        "name": "Freetoken 免费",
+        "url": "http://127.0.0.1:8317/v1"
+      },
+      {
+        "format": "google",
+        "has_key": true,
+        "id": "m9c8d7e6f",
+        "model": "gemini-decision-1",
+        "name": "谷歌决策",
+        "url": "https://generativelanguage.googleapis.com/v1beta"
+      }
+    ],
+    "to_agree": [
+      "m1a2b3c4d",
+      "claude"
+    ],
+    "uses": {
+      "quickDecide": "m9c8d7e6f",
+      "translate": "m1a2b3c4d",
+      "tidyTranscript": "codex"
+    },
+    "tool_models": {
+      "tidyTranscript": "gpt-5.5"
+    },
+    "local": [
+      {
+        "id": "claude",
+        "models": [
+          { "id": "fable", "name": "fable" },
+          { "id": "opus", "name": "opus" },
+          { "id": "sonnet", "name": "sonnet" },
+          { "id": "haiku", "name": "haiku" }
+        ],
+        "name": "Claude Code",
+        "note": "用你的 Claude 订阅",
+        "path": "/Users/someone/.local/share/claude/versions/2.1.336",
+        "state": "ready",
+        "version": "2.1.336"
+      },
+      {
+        "id": "agy",
+        "models": [],
+        "name": "Antigravity",
+        "note": "还没登录：在终端里运行 agy 登录",
+        "path": "/Users/someone/.local/bin/agy",
+        "state": "not_logged_in",
+        "version": "1.5.23"
+      },
+      {
+        "id": "codex",
+        "models": [],
+        "name": "Codex",
+        "note": "找不到了，可能已卸载或移动",
+        "path": "",
+        "state": "missing"
+      }
+    ],
+    "searching": false,
+    "looked": [
+      "程序搜索路径和常见安装目录：/usr/bin、/bin、/usr/sbin、/sbin、/Users/someone/.local/bin、/Users/someone/.bun/bin、/Users/someone/.npm-global/bin、/Users/someone/.cargo/bin、/opt/homebrew/bin、/usr/local/bin",
+      "Claude Code · 程序搜索路径和常见安装目录里：/Users/someone/.local/share/claude/versions/2.1.336",
+      "Claude Code · 核对 /Users/someone/.local/share/claude/versions/2.1.336：2.1.336，用你的 Claude 订阅",
+      "Antigravity · 程序搜索路径和常见安装目录里：/Users/someone/.local/bin/agy",
+      "Antigravity · 核对 /Users/someone/.local/bin/agy：1.5.23，还没登录：在终端里运行 agy 登录"
+    ]
+  },
+  "tested": {
+    "message": "",
+    "ok": true,
+    "seconds": 0.8
+  },
+  "testFailed": {
+    "message": "密钥无效或没有权限（401）。接口返回：Incorrect API key provided",
+    "ok": false,
+    "seconds": 0.25
+  },
+  "sharing": {
+    "on": true,
+    "address": "http://127.0.0.1:17862/v1",
+    "programs": [
+      {
+        "id": "5f0c2a7e-9b1d-4c3e-8a6f-2d4b7e1c9a30",
+        "name": "记忆系统",
+        "added": "2026-12-04 21:05",
+        "last_used": "2026-12-04 21:50",
+        "today": { "requests": 128, "texts": 3412, "seconds": 0 }
+      },
+      {
+        "id": "a81d4f02-6c3b-4e9a-b7d5-0f2e8c6a4b19",
+        "name": "Obsidian 插件",
+        "added": "2026-12-01 09:30",
+        "today": { "requests": 0, "texts": 0, "seconds": 0 }
+      }
+    ],
+    "models": [
+      { "name": "Qwen3-VL-Embedding-2B", "kind": "embedding" }
+    ]
+  },
+  "sharingAdded": {
+    "on": true,
+    "address": "http://127.0.0.1:17862/v1",
+    "programs": [
+      {
+        "id": "5f0c2a7e-9b1d-4c3e-8a6f-2d4b7e1c9a30",
+        "name": "记忆系统",
+        "added": "2026-12-04 21:05",
+        "today": { "requests": 0, "texts": 0, "seconds": 0 }
+      }
+    ],
+    "models": [
+      { "name": "Qwen3-VL-Embedding-2B", "kind": "embedding" },
+      { "name": "Qwen3-ASR-1.7B-8bit", "kind": "transcription" }
+    ],
+    "added": { "id": "5f0c2a7e-9b1d-4c3e-8a6f-2d4b7e1c9a30", "key": "hm-c2FtcGxlLWtleS1mb3ItdGhlLXdpbmRvdy1zYW1wbGVz" }
+  },
+  "sharingTaken": {
+    "on": true,
+    "address": "http://127.0.0.1:17862/v1",
+    "programs": [],
+    "models": [],
+    "error": "端口 17862 被别的程序占着，别的程序暂时用不了 himind 的本地模型"
+  },
+  "programKey": { "id": "5f0c2a7e-9b1d-4c3e-8a6f-2d4b7e1c9a30", "key": "hm-c2FtcGxlLWtleS1mb3ItdGhlLXdpbmRvdy1zYW1wbGVz" },
+  "chatgpt": {
+    "signed_in": true,
+    "email": "someone@example.com",
+    "plan_off": false,
+    "signing_in": false,
+    "models": [
+      { "id": "gpt-5.5", "name": "GPT-5.5" },
+      { "id": "gpt-5.5-mini", "name": "GPT-5.5 mini" }
+    ]
+  },
+  "chatgptProblem": {
+    "signed_in": false,
+    "plan_off": false,
+    "signing_in": false,
+    "problem": "ChatGPT 的登录过期了，请到设置「模型」里重新登录",
+    "models": []
+  },
+  "chatgptStarted": {
+    "url": "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=abc",
+    "state": {
+      "signed_in": false,
+      "plan_off": false,
+      "signing_in": true,
+      "models": []
+    }
+  },
+  "translated": {
+    "comments": [
+      {
+        "by_author": false,
+        "post": {
+          "author_handle": "bob",
+          "author_name": "bob",
+          "id": "4",
+          "media": [],
+          "published_at": "2026-10-22T08:00:00Z",
+          "quote": [],
+          "text": "Nice idea",
+          "url": "https://x.com/bob/status/4",
+          "translatable": true
+        },
+        "replies": []
+      }
+    ],
+    "file": "/Users/me/himind资料库/收藏/X/@alice/2026-10-22 Hello/内容.md",
+    "id": 7,
+    "root": {
+      "author_handle": "alice",
+      "author_name": "alice",
+      "id": "1",
+      "media": [],
+      "published_at": "2026-10-22T08:00:00Z",
+      "quote": [],
+      "text": "Hello world",
+      "url": "https://x.com/alice/status/1",
+      "translatable": true,
+      "translation": {
+        "text": "你好，世界"
+      }
+    },
+    "saved_at": "2026-11-10T01:00:00Z",
+    "source": "x",
+    "thread": [
+      {
+        "author_handle": "alice",
+        "author_name": "alice",
+        "id": "2",
+        "media": [],
+        "published_at": "2026-10-22T08:00:00Z",
+        "quote": [],
+        "text": "https://x.com/i/article/1",
+        "url": "https://x.com/alice/status/2",
+        "article": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "First"
+            },
+            {
+              "kind": "code",
+              "text": "npm test"
+            }
+          ],
+          "title": "Title"
+        },
+        "translatable": true,
+        "translation": {
+          "article": {
+            "blocks": [
+              "第一段",
+              null
+            ],
+            "title": "标题"
+          },
+          "text": "https://x.com/i/article/1"
+        }
+      }
+    ],
+    "url": "https://x.com/alice/status/1"
+  },
+  "phoneInbox": {
+    "collected": 2,
+    "collected_at": "2026-11-19T02:00:00Z",
+    "on": true,
+    "qr": "data:image/png;base64,iVBORw0KGgo=",
+    "shortcut": "https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef",
+    "state": "watching"
+  },
+  "telegramBot": {
+    "bot": "himind_me_bot",
+    "collected": 3,
+    "collected_at": "2026-11-19T02:00:00Z",
+    "state": "bound",
+    "user": "@me"
+  },
+  "backup": {
+    "destinations": [
+      {
+        "drill": {
+          "at": "2026-11-19T02:00:00Z",
+          "files": 20,
+          "ok": true
+        },
+        "id": "a1b2c3d4",
+        "kind": "folder",
+        "last_added": 4404019,
+        "last_at": "2026-11-19T02:00:00Z",
+        "last_files": 23,
+        "last_ok_at": "2026-11-19T02:00:00Z",
+        "last_result": "ok",
+        "location": "/Volumes/T7/himind备份",
+        "name": "T7",
+        "old_password": false,
+        "other": {
+          "at": "2026-11-19T01:00:00Z",
+          "name": "MacBook Pro"
+        },
+        "reachable": true,
+        "stale": false
+      },
+      {
+        "drill": {
+          "at": "2026-11-18T02:00:00Z",
+          "files": 20,
+          "message": "随机还原的 20 个文件中，有 1 个与本机不一致：收藏/X/@tester/2026-11-18 虚构推文/图片/1.webp",
+          "ok": false
+        },
+        "id": "e5f6a7b8",
+        "kind": "folder",
+        "last_at": "2026-11-18T02:00:00Z",
+        "last_message": "找不到 /Volumes/旧硬盘/himind备份：外接硬盘未连接，或文件夹已被移走",
+        "last_result": "failed",
+        "location": "/Volumes/旧硬盘/himind备份",
+        "name": "旧硬盘",
+        "old_password": true,
+        "reachable": false,
+        "stale": true
+      },
+      {
+        "id": "c9d0e1f2",
+        "kind": "s3",
+        "location": "阿里云 OSS · cn-hangzhou · my-bucket/himind",
+        "name": "阿里云 OSS",
+        "old_password": false,
+        "reachable": true,
+        "stale": false
+      }
+    ],
+    "next_at": "2026-11-19T03:00:00Z",
+    "on_battery": false,
+    "password": true,
+    "running": {
+      "destination": "a1b2c3d4",
+      "fraction": 0.5,
+      "phase": "upload",
+      "seconds_left": 12
+    },
+    "schedule": {
+      "hour": 12,
+      "hours": 1,
+      "mode": "hours",
+      "only_on_power": false
+    }
+  },
+  "pickedFolder": {
+    "path": "/Volumes/T7"
+  },
+  "placed": {
+    "path": "/Users/me/Downloads",
+    "downloads": true,
+    "fell_back": true
+  },
+  "backupTested": {
+    "field": "secret",
+    "message": "AccessKey Secret 无效：与 AccessKey ID 不匹配",
+    "ok": false
+  },
+  "backupHistory": {
+    "versions": [
+      {
+        "bytes": 1288490188,
+        "files": 3456,
+        "id": "4f9a2c1e",
+        "time": "2026-11-19T02:00:00Z"
+      },
+      {
+        "id": "b7d3e8f0",
+        "time": "2026-11-18T02:00:00Z"
+      }
+    ]
+  },
+  "restore": {
+    "done": 1234,
+    "message": "找不到 /Volumes/T7/himind备份：外接硬盘未连接，连接后将继续下载",
+    "paused": false,
+    "phase": "files",
+    "snapshot_time": "2026-11-19T02:00:00Z",
+    "total": 3456
+  },
+  "restoreChecked": {
+    "bytes": 1288490188,
+    "files": 3456,
+    "macs": [
+      {
+        "bytes": 1288490188,
+        "files": 3456,
+        "library": "1f2e3d4c5b6a7980",
+        "name": "MacBook Pro",
+        "time": "2026-11-19T02:00:00Z"
+      },
+      {
+        "bytes": 734003200,
+        "files": 2101,
+        "library": "",
+        "time": "2026-11-18T02:00:00Z"
+      }
+    ],
+    "ok": true,
+    "time": "2026-11-19T02:00:00Z"
+  },
+  "oldTweetsImport": {
+    "added": 1200,
+    "done": 1234,
+    "existing": 30,
+    "path": "/Users/someone/旧服务/twitter.db",
+    "paused": false,
+    "phase": "running",
+    "total": 19323,
+    "unreadable": 4
+  },
+  "backfill": {
+    "done": 1000,
+    "missing": {
+      "bytes": 0,
+      "images": 0,
+      "seconds": 0,
+      "videos": 0
+    },
+    "phase": "resting",
+    "rest_until": "2026-11-21T08:30:00Z",
+    "seconds": 9800,
+    "total": 4230
+  },
+  "backfillPlan": {
+    "bytes": 969000000,
+    "images": 3230,
+    "seconds": 11690,
+    "videos": 0
+  },
+  "localMedia": {
+    "bytes": 1739000000,
+    "files": 5120
+  },
+  "localMediaWithSingles": {
+    "bytes": 1739000000,
+    "files": 5120,
+    "singles": {
+      "bytes": 48000000,
+      "files": 6
+    }
+  },
+  "categoryTree": {
+    "categories": [
+      {
+        "id": 3,
+        "name": "写作方法",
+        "initials": "xzff"
+      },
+      {
+        "id": 4,
+        "name": "标题",
+        "initials": "bt",
+        "parent": 3
+      }
+    ]
+  },
+  "categoryWithIcon": {
+    "id": 3,
+    "name": "写作方法",
+    "initials": "xzff",
+    "icon": "note"
+  },
+  "reasonTable": {
+    "reasons": [
+      { "id": 1, "name": "写作参考", "items": 12 },
+      { "id": 3, "name": "好工具", "items": 0 }
+    ],
+    "filling": false,
+    "to_agree": "m1"
+  },
+  "maybeItem": {
+    "id": 7,
+    "source": "x",
+    "url": "https://x.com/amu_tools/status/1",
+    "author_id": "123456",
+    "author_handle": "amu_tools",
+    "author_name": "工具箱阿木",
+    "lead": "一个能写代码、也能出图的新软件",
+    "media": [],
+    "saved_at": "2026-11-10T01:00:00Z",
+    "published_at": "2026-10-22T08:00:00Z",
+    "needs_completion": false,
+    "read": true,
+    "starred": false,
+    "categories": [],
+    "maybe_categories": [3, 1],
+    "reasons": [1, 3]
+  },
+  "categoryWithNote": {
+    "id": 3,
+    "name": "写作方法",
+    "initials": "xzff",
+    "note": "收怎么写的，不收写好的文章"
+  },
+  "videos": [
+    {
+      "height": 1080,
+      "kind": "video",
+      "link": "https://x.com/amu_tools/status/1/video/1",
+      "src": "himind://files/item/7/1.webp?v=2026-11-10T010000000Z",
+      "state": "done",
+      "video": {
+        "file": "2.mp4",
+        "lines": 720,
+        "qualities": [
+          {
+            "bytes": 1040000,
+            "height": 360,
+            "lines": 360,
+            "src": "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/640x360/a.mp4",
+            "width": 640
+          },
+          {
+            "bytes": 2720000,
+            "height": 720,
+            "lines": 720,
+            "src": "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/1280x720/a.mp4",
+            "width": 1280
+          },
+          {
+            "height": 1080,
+            "lines": 1080,
+            "width": 1920
+          }
+        ],
+        "src": "himind://files/item/7/2.mp4?v=2026-11-10T010000000Z",
+        "state": "done"
+      },
+      "width": 1920
+    },
+    {
+      "height": 1080,
+      "kind": "video",
+      "link": "https://x.com/amu_tools/status/1/video/1",
+      "src": "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg",
+      "state": "remote",
+      "video": {
+        "file": "2.mp4",
+        "lines": 720,
+        "qualities": [
+          {
+            "bytes": 1040000,
+            "height": 360,
+            "lines": 360,
+            "src": "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/640x360/a.mp4",
+            "width": 640
+          },
+          {
+            "bytes": 2720000,
+            "height": 720,
+            "lines": 720,
+            "src": "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/1280x720/a.mp4",
+            "width": 1280
+          },
+          {
+            "height": 1080,
+            "lines": 1080,
+            "width": 1920
+          }
+        ],
+        "src": "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/1280x720/a.mp4",
+        "state": "remote",
+        "transcript": {
+          "progress": 1,
+          "segments": [
+            {
+              "end": 4.5,
+              "start": 0,
+              "text": "大家好，今天聊聊怎么做笔记。"
+            },
+            {
+              "end": 9.25,
+              "start": 4.5,
+              "text": "先说为什么要记。"
+            }
+          ],
+          "state": "done"
+        },
+        "number": 2
+      },
+      "width": 1920
+    }
+  ],
+  "videoDownload": {
+    "file": "2.mp4",
+    "lines": 1080,
+    "qualities": [
+      {
+        "bytes": 1040000,
+        "height": 360,
+        "lines": 360,
+        "src": "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/640x360/a.mp4",
+        "width": 640
+      },
+      {
+        "bytes": 2720000,
+        "height": 720,
+        "lines": 720,
+        "src": "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/1280x720/a.mp4",
+        "width": 1280
+      },
+      {
+        "height": 1080,
+        "lines": 1080,
+        "width": 1920
+      }
+    ],
+    "src": "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/1920x1080/a.mp4",
+    "state": "pending"
+  },
+  "export": {
+    "phase": "running",
+    "format": "markdown",
+    "folder": "/Users/someone/导出 收藏",
+    "total": 3,
+    "done": 1,
+    "missing": 2,
+    "saved": [
+      "/Users/someone/导出 收藏/2026-11-20 小明 一条推文"
+    ],
+    "failures": []
+  },
+  "exportStep": {
+    "phase": "running",
+    "format": "media",
+    "folder": "/Users/someone/导出 收藏",
+    "total": 1,
+    "done": 0,
+    "missing": 0,
+    "saved": [],
+    "failures": [],
+    "step": {
+      "what": "video",
+      "progress": 0.35
+    }
+  },
+  "exportConvertStep": {
+    "phase": "running",
+    "format": "media",
+    "folder": "/Users/someone/导出 收藏",
+    "total": 1,
+    "done": 0,
+    "missing": 0,
+    "saved": [],
+    "failures": [],
+    "step": {
+      "what": "convert",
+      "progress": 0.6
+    }
+  },
+  "transcribeSettings": {
+    "engine": "online",
+    "has_key": true,
+    "model": "whisper-1",
+    "ready": true,
+    "url": "https://api.openai.com/v1",
+    "when": "downloaded",
+    "tidy": true,
+    "translate": true
+  },
+  "transcribeSettingsLocal": {
+    "engine": "local",
+    "has_key": false,
+    "missing": "本地语音识别尚未下载，请在设置的「模型」中下载",
+    "model": "",
+    "ready": false,
+    "url": "",
+    "when": "manual",
+    "tidy": false,
+    "translate": false
+  },
+  "transcribeTested": {
+    "message": "",
+    "ok": true,
+    "seconds": 1.5
+  },
+  "transcribeTestFailed": {
+    "field": "key",
+    "message": "密钥无效或没有权限（401）。接口返回：Incorrect API key provided",
+    "ok": false,
+    "seconds": 0.5
+  },
+  "transcribeQueued": {
+    "queued": 2,
+    "skipped": 1,
+    "waiting_for": "建立索引"
+  },
+  "transcripts": [
+    {
+      "progress": 0,
+      "segments": [],
+      "state": "queued"
+    },
+    {
+      "progress": 0.4,
+      "segments": [],
+      "state": "running"
+    },
+    {
+      "models": {
+        "transcribed": "Qwen3-ASR 1.7B（本机）"
+      },
+      "progress": 1,
+      "segments": [
+        {
+          "end": 4.5,
+          "start": 0,
+          "text": "大家好，今天聊聊怎么做笔记。"
+        },
+        {
+          "end": 9.25,
+          "start": 4.5,
+          "text": "先说为什么要记。"
+        }
+      ],
+      "state": "done"
+    },
+    {
+      "error": "原视频已不可访问",
+      "progress": 0,
+      "segments": [],
+      "state": "failed"
+    },
+    {
+      "models": {
+        "tidied": "DeepSeek-V3",
+        "transcribed": "whisper-1"
+      },
+      "progress": 1,
+      "segments": [
+        {
+          "end": 4.5,
+          "start": 0,
+          "text": "大家好，今天聊聊怎么做笔记。"
+        },
+        {
+          "end": 9.25,
+          "start": 4.5,
+          "text": "先说为什么要记。"
+        }
+      ],
+      "state": "done",
+      "tidied": "大家好，今天聊聊怎么做笔记。\n\n先说为什么要记。"
+    },
+    {
+      "progress": 1,
+      "segments": [
+        {
+          "end": 4.5,
+          "start": 0,
+          "text": "大家好，今天聊聊怎么做笔记。"
+        },
+        {
+          "end": 9.25,
+          "start": 4.5,
+          "text": "先说为什么要记。"
+        }
+      ],
+      "state": "done",
+      "tidying": {
+        "state": "running"
+      }
+    },
+    {
+      "progress": 1,
+      "segments": [
+        {
+          "end": 4.5,
+          "start": 0,
+          "text": "大家好，今天聊聊怎么做笔记。"
+        },
+        {
+          "end": 9.25,
+          "start": 4.5,
+          "text": "先说为什么要记。"
+        }
+      ],
+      "state": "done",
+      "tidying": {
+        "error": "尚未为「校对」选择模型，请在设置的「AI 功能」中选择",
+        "state": "failed"
+      }
+    },
+    {
+      "state": "running",
+      "progress": 0,
+      "segments": [],
+      "waiting_for": "建立索引"
+    },
+    {
+      "state": "running",
+      "progress": 0,
+      "segments": [],
+      "waiting_for": "搜索"
+    },
+    {
+      "state": "running",
+      "progress": 0,
+      "segments": [],
+      "updating": true
+    }
+  ],
+  "translateFailedTranscript": {
+    "foreign": true,
+    "progress": 1,
+    "segments": [
+      {
+        "end": 2.5,
+        "start": 0,
+        "text": "Hello everyone, today we talk about notes."
+      }
+    ],
+    "state": "done",
+    "translating": {
+      "error": "尚未选择翻译模型，请在设置的「AI 功能」中选择",
+      "state": "failed"
+    }
+  },
+  "translatedTranscript": {
+    "foreign": true,
+    "models": {
+      "transcribed": "whisper-1",
+      "translated": "Gemini 轻量"
+    },
+    "progress": 1,
+    "segments": [
+      {
+        "end": 2.5,
+        "start": 0,
+        "text": "Hello everyone, today we talk about notes."
+      },
+      {
+        "end": 5,
+        "start": 2.5,
+        "text": " "
+      }
+    ],
+    "state": "done",
+    "translation": {
+      "segments": [
+        "大家好，今天聊聊笔记。",
+        ""
+      ]
+    }
+  },
+  "localModels": {
+    "models": [
+      {
+        "bytes": 5371000000,
+        "key": "semantic",
+        "on": true,
+        "part": 2,
+        "progress": 100,
+        "running": false,
+        "state": "ready",
+        "memory": 6000000000,
+        "updating": false
+      },
+      {
+        "bytes": 1180000000,
+        "key": "asr",
+        "on": false,
+        "part": 2,
+        "progress": 40,
+        "running": false,
+        "state": "downloading",
+        "memory": 4500000000,
+        "updating": false,
+        "current": {
+          "done": 52000000,
+          "total": 2500000000
+        }
+      }
+    ],
+    "queue": {
+      "done": 18240,
+      "total": 52000,
+      "running": true,
+      "finishing": false,
+      "awake": true,
+      "mode": "night",
+      "from": "23:00",
+      "to": "08:00",
+      "plug": true,
+      "slow": false,
+      "per_item": 1.5,
+      "waiting_for": "转写"
+    }
+  },
+  "localModelStates": [
+    {
+      "bytes": 0,
+      "key": "semantic",
+      "on": false,
+      "part": 0,
+      "progress": 0,
+      "running": false,
+      "state": "none",
+      "memory": 6000000000,
+      "updating": false
+    },
+    {
+      "bytes": 1084000000,
+      "key": "semantic",
+      "on": false,
+      "part": 2,
+      "progress": 37,
+      "running": false,
+      "state": "downloading",
+      "memory": 6000000000,
+      "updating": false
+,
+      "current": {
+        "done": 898000000,
+        "total": 4300000000,
+        "speed": 62000000
+      }
+    },
+    {
+      "bytes": 1084000000,
+      "key": "semantic",
+      "on": false,
+      "part": 2,
+      "progress": 37,
+      "running": false,
+      "state": "paused",
+      "memory": 6000000000,
+      "updating": false
+    },
+    {
+      "bytes": 14433723,
+      "error": "未能安装 Python（已尝试全部 2 个下载源）：error: Failed to install cpython-3.12",
+      "key": "semantic",
+      "on": false,
+      "part": 0,
+      "progress": 2,
+      "running": false,
+      "state": "failed",
+      "memory": 6000000000,
+      "updating": false
+    },
+    {
+      "bytes": 5371000000,
+      "key": "semantic",
+      "on": true,
+      "part": 2,
+      "progress": 100,
+      "running": true,
+      "state": "ready",
+      "memory": 6000000000,
+      "updating": false
+    },
+    {
+      "bytes": 5371000000,
+      "key": "semantic",
+      "on": false,
+      "part": 1,
+      "progress": 12,
+      "running": false,
+      "state": "downloading",
+      "memory": 6000000000,
+      "updating": true
+    }
+  ],
+  "processed": {
+    "queued": 2,
+    "waiting_for": "转写"
+  },
+  "libraryOffer": {
+    "path": "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/himind资料库",
+    "shown": "iCloud 云盘 › himind资料库",
+    "cloud": "iCloud 云盘"
+  },
+  "start": {
+    "items": [
+      {
+        "done": true,
+        "key": "plugin"
+      },
+      {
+        "done": false,
+        "key": "phone"
+      },
+      {
+        "done": false,
+        "key": "backup"
+      },
+      {
+        "done": true,
+        "key": "ai"
+      },
+      {
+        "done": false,
+        "key": "old_tweets"
+      },
+      {
+        "done": false,
+        "key": "semantic"
+      }
+    ],
+    "hidden": false
+  },
+  "semanticResults": {
+    "preparing": false,
+    "items": [
+      {
+        "author_handle": "quiet",
+        "author_name": "quiet",
+        "avatar": null,
+        "id": 9,
+        "lead": "没有配图的旧收藏",
+        "media": [],
+        "stats": null,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-09T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/quiet/status/2",
+        "author_id": "u-quiet",
+        "needs_completion": false,
+        "read": false,
+        "starred": false,
+        "categories": []
+      },
+      {
+        "author_handle": "amu_tools",
+        "id": 7,
+        "lead": "第一行\n第二行",
+        "needs_completion": false,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/amu_tools/status/1",
+        "author_id": "123456",
+        "author_name": "工具箱阿木",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "media": [
+          {
+            "kind": "image",
+            "width": 1200,
+            "height": 800,
+            "thumb": "himind://files/thumb/7/1.webp?v=1731301234"
+          },
+          {
+            "kind": "clip",
+            "width": 720,
+            "height": 720,
+            "thumb": null
+          },
+          {
+            "kind": "image",
+            "width": 1600,
+            "height": 900,
+            "thumb": "https://pbs.twimg.com/media/fake-2.jpg?name=small"
+          },
+          {
+            "kind": "image",
+            "width": 640,
+            "height": 480,
+            "thumb": null,
+            "gone": true
+          },
+          {
+            "kind": "video",
+            "width": 1280,
+            "height": 720,
+            "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+          }
+        ],
+        "stats": {
+          "replies": 128,
+          "reposts": 860,
+          "likes": 5400,
+          "views": 410000
+        },
+        "read": true,
+        "starred": true,
+        "categories": [
+          2
+        ]
+      }
+    ],
+    "hits": [
+      {
+        "id": 9,
+        "part": "body",
+        "text": "讲大模型怎么记住很久以前的对话：把旧的对话压成几句摘要，要用时再找回来",
+        "exact": false
+      },
+      {
+        "id": 7,
+        "part": "comment",
+        "text": "这个长记忆的思路和我们组用的一样\n摘要放在最前面",
+        "exact": true
+      }
+    ]
+  },
+  "semanticExactOnly": {
+    "preparing": false,
+    "items": [
+      {
+        "author_handle": "amu_tools",
+        "id": 7,
+        "lead": "第一行\n第二行",
+        "needs_completion": false,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/amu_tools/status/1",
+        "author_id": "123456",
+        "author_name": "工具箱阿木",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "media": [
+          {
+            "kind": "image",
+            "width": 1200,
+            "height": 800,
+            "thumb": "himind://files/thumb/7/1.webp?v=1731301234"
+          },
+          {
+            "kind": "clip",
+            "width": 720,
+            "height": 720,
+            "thumb": null
+          },
+          {
+            "kind": "image",
+            "width": 1600,
+            "height": 900,
+            "thumb": "https://pbs.twimg.com/media/fake-2.jpg?name=small"
+          },
+          {
+            "kind": "image",
+            "width": 640,
+            "height": 480,
+            "thumb": null,
+            "gone": true
+          },
+          {
+            "kind": "video",
+            "width": 1280,
+            "height": 720,
+            "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+          }
+        ],
+        "stats": {
+          "replies": 128,
+          "reposts": 860,
+          "likes": 5400,
+          "views": 410000
+        },
+        "read": true,
+        "starred": true,
+        "categories": [
+          2
+        ]
+      }
+    ],
+    "hits": [
+      {
+        "id": 7,
+        "exact": true
+      }
+    ]
+  },
+  "semanticPreparing": {
+    "preparing": true,
+    "items": [],
+    "hits": []
+  },
+  "semanticUpdating": {
+    "preparing": true,
+    "updating": true,
+    "items": [],
+    "hits": []
+  },
+  "semanticPaused": {
+    "preparing": true,
+    "paused": "转写",
+    "items": [],
+    "hits": []
+  },
+  "semanticPictures": {
+    "preparing": false,
+    "items": [
+      {
+        "author_handle": "amu_tools",
+        "id": 7,
+        "lead": "第一行\n第二行",
+        "needs_completion": false,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/amu_tools/status/1",
+        "author_id": "123456",
+        "author_name": "工具箱阿木",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "media": [
+          {
+            "kind": "image",
+            "width": 1200,
+            "height": 800,
+            "thumb": "himind://files/thumb/7/1.webp?v=1731301234"
+          },
+          {
+            "kind": "clip",
+            "width": 720,
+            "height": 720,
+            "thumb": null
+          },
+          {
+            "kind": "image",
+            "width": 1600,
+            "height": 900,
+            "thumb": "https://pbs.twimg.com/media/fake-2.jpg?name=small"
+          },
+          {
+            "kind": "image",
+            "width": 640,
+            "height": 480,
+            "thumb": null,
+            "gone": true
+          },
+          {
+            "kind": "video",
+            "width": 1280,
+            "height": 720,
+            "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+          }
+        ],
+        "stats": {
+          "replies": 128,
+          "reposts": 860,
+          "likes": 5400,
+          "views": 410000
+        },
+        "read": true,
+        "starred": true,
+        "categories": [
+          2
+        ]
+      }
+    ],
+    "hits": [
+      {
+        "id": 7,
+        "part": "body",
+        "text": "这个长记忆的思路和我们组用的一样",
+        "exact": false,
+        "media": {
+          "kind": "video",
+          "name": "6.mp4",
+          "second": 64,
+          "comment": false,
+          "tile": 4,
+          "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+        }
+      }
+    ]
+  },
+  "semanticMediaCounts": {
+    "images": 120,
+    "videos": 0,
+    "waiting_images": 3,
+    "waiting_videos": 0
+  },
+  "tidyList": {
+    "items": [
+      {
+        "at": "2026-11-28T09:12:00Z",
+        "bytes": 3145728,
+        "choice": "keep",
+        "files": 0,
+        "folder": "收藏/X/@tester/2026-11-02 虚构推文",
+        "id": 812,
+        "images": 4,
+        "kind": "only",
+        "lost": false,
+        "places": ["a1b2c3d4", "c9d0e1f2"],
+        "source": "x",
+        "title": "虚构推文：用一张白板讲清楚向量搜索",
+        "videos": 0,
+        "whole": false
+      },
+      {
+        "at": "2026-11-20T03:00:00Z",
+        "bytes": 52428800,
+        "choice": "delete",
+        "due": "2026-12-08T10:00:00Z",
+        "files": 0,
+        "folder": "收藏/YouTube/虚构频道/2026-10-15 虚构视频",
+        "images": 0,
+        "kind": "only",
+        "lost": true,
+        "places": ["a1b2c3d4"],
+        "source": "youtube",
+        "title": "虚构视频：一个人做播客的设备清单",
+        "videos": 1,
+        "whole": true
+      },
+      {
+        "at": "2026-11-18T08:00:00Z",
+        "choice": "restore",
+        "files": 0,
+        "folder": "收藏/小红书/虚构作者/2026-11-10 虚构笔记",
+        "id": 905,
+        "images": 2,
+        "kind": "broken",
+        "lost": false,
+        "places": [],
+        "problem": "备份中没有此文件，可从原网站重新下载",
+        "source": "xhs",
+        "title": "虚构笔记：厨房收纳改造前后",
+        "videos": 0,
+        "whole": false
+      }
+    ]
+  },
+  "tidyCounts": {
+    "broken": 2,
+    "deleting": 1,
+    "due": "2026-12-08T10:00:00Z",
+    "erase_message": "「NAS」：此位置不允许删除文件，可能已开启防删除保护",
+    "failed": 1,
+    "kept": 3,
+    "message": "「旧硬盘」未连接，连接后接着恢复",
+    "only": 12,
+    "restoring": 4
+  },
+  "typesetStyles": {
+    "default_style": "简洁",
+    "styles": [
+      {
+        "name": "简洁",
+        "summary": "白底黑字、留白多，适合长文"
+      },
+      {
+        "name": "杂志感",
+        "summary": "大标题、首字下沉，像翻杂志"
+      }
+    ]
+  },
+  "typesetImported": {
+    "imported": "design 2",
+    "styles": [
+      {
+        "name": "design",
+        "summary": "calm and precise"
+      },
+      {
+        "name": "design 2",
+        "summary": "calm and precise"
+      }
+    ]
+  },
+  "mediaState": {
+    "converter": true,
+    "images": {
+      "done": 3,
+      "export_only": 0,
+      "failed": 1,
+      "gone": 0,
+      "remote": 2,
+      "waiting": 0
+    },
+    "videos": {
+      "done": 0,
+      "export_only": 2,
+      "failed": 0,
+      "gone": 1,
+      "remote": 1,
+      "waiting": 1
+    }
+  },
+  "mediaRemoved": {
+    "bytes": 4404019,
+    "files": 3,
+    "undo": 12
+  },
+  "stats": {
+    "ai": {
+      "failed": 6,
+      "proofread": 355,
+      "seconds": 138000,
+      "semantic": {
+        "indexed": 4102,
+        "remaining": 131
+      },
+      "transcribed": 412,
+      "translated": 1284,
+      "waiting": 3
+    },
+    "media": {
+      "kinds": [
+        {
+          "name": "image",
+          "stored": 18240,
+          "remote": 312,
+          "failed": 46
+        },
+        {
+          "name": "clip",
+          "stored": 402,
+          "remote": 18,
+          "failed": 3
+        },
+        {
+          "name": "video",
+          "stored": 1136,
+          "remote": 529,
+          "failed": 37
+        },
+        {
+          "name": "avatar",
+          "stored": 326,
+          "remote": 0,
+          "failed": 5
+        }
+      ],
+      "videos_this_month": 64
+    },
+    "saved": {
+      "today": 12,
+      "week": 86,
+      "month": 342,
+      "year": 2918,
+      "all": 4286
+    },
+    "days": [
+      8,
+      14,
+      6,
+      11,
+      22,
+      17,
+      9,
+      4,
+      13,
+      19,
+      25,
+      31,
+      12,
+      7,
+      5,
+      16,
+      21,
+      18,
+      27,
+      10,
+      3,
+      9,
+      15,
+      38,
+      24,
+      13,
+      20,
+      11,
+      17,
+      12
+    ],
+    "service": {
+      "restarts": 1,
+      "started_at": "2026-11-06T19:30:00Z"
+    },
+    "sources": [
+      {
+        "source": "x",
+        "saved": {
+          "today": 9,
+          "week": 61,
+          "month": 248,
+          "year": 2101,
+          "all": 3102
+        }
+      },
+      {
+        "source": "wechat",
+        "saved": {
+          "today": 3,
+          "week": 25,
+          "month": 94,
+          "year": 817,
+          "all": 1184
+        }
+      }
+    ],
+    "tidy": {
+      "unread": 1204,
+      "starred": 187,
+      "unsorted": 963,
+      "trashed": 24,
+      "categories": 14,
+      "authors": 326
+    },
+    "top_authors": [
+      {
+        "source": "x",
+        "author": {
+          "id": "123456",
+          "name": "工具箱阿木",
+          "handle": "amu_tools",
+          "avatar": "himind://files/avatar/x/123456?v=1731301234",
+          "initials": "gjxam",
+          "letter": "G",
+          "count": 214,
+          "last_saved": "2026-11-10T01:00:00Z",
+          "pinned": true
+        }
+      },
+      {
+        "source": "wechat",
+        "author": {
+          "id": "gh_quiet",
+          "name": "纸上谈兵",
+          "handle": "gh_quiet",
+          "initials": "zstb",
+          "letter": "Z",
+          "count": 121,
+          "last_saved": "2026-11-09T01:00:00Z",
+          "pinned": false
+        }
+      }
+    ]
+  },
+  "waiting": {
+    "links": [
+      {
+        "received_at": "2026-11-19T02:00:00Z",
+        "source": "wechat",
+        "url": "https://mp.weixin.qq.com/s/AbCdEf_GhIjKlMnOpQrStU",
+        "via": "telegram"
+      },
+      {
+        "received_at": "2026-11-18T02:00:00Z",
+        "source": "wechat",
+        "url": "https://mp.weixin.qq.com/s?__biz=MzkxMjM0NTY3OA%3D%3D&mid=2650000001&idx=1&sn=0123456789abcdef0123456789abcdef",
+        "via": "inbox"
+      },
+      {
+        "received_at": "2026-11-17T02:00:00Z",
+        "source": "x",
+        "url": "https://x.com/tool_amu/status/1880000000000000001",
+        "via": "telegram"
+      },
+      {
+        "received_at": "2026-11-16T02:00:00Z",
+        "site": "blog.example.com",
+        "source": "web",
+        "url": "https://s.example.com/t/abc",
+        "via": "inbox"
+      }
+    ]
+  },
+  "macExtra": {
+    "name": "MacBook Pro",
+    "count": 5,
+    "items": [
+      { "source": "x", "title": "虚构推文：独立开发者的第一年，我做对和做错的几件事" },
+      { "source": "wechat", "title": "虚构文章：一文看懂 Mac 上的本地大模型" },
+      { "source": "xhs", "title": "虚构笔记：一件大衣的五种搭法" }
+    ]
+  },
+  "wechatVideo": {
+    "src": "himind://files/wxvideo/7/wxv_4800000000000000001",
+    "width": 1280,
+    "height": 720,
+    "duration": 120,
+    "file": "3.mp4",
+    "state": "remote"
+  },
+  "xhsVideoItem": {
+    "author_handle": "虚构的博主",
+    "author_id": "5f0000000000000000000001",
+    "author_name": "虚构的博主",
+    "avatar": null,
+    "categories": [],
+    "duration": "0:15",
+    "id": 14,
+    "lead": "虚构的视频笔记",
+    "media": [
+      { "height": 1280, "kind": "video", "thumb": "https://sns-img-qc.xhscdn.com/notes_pre_post/1040g0000000000000000009", "width": 720 }
+    ],
+    "needs_completion": false,
+    "note_count": 1,
+    "published_at": "2026-12-15T12:00:00Z",
+    "read": false,
+    "saved_at": "2026-12-16T01:00:00Z",
+    "source": "xhs",
+    "starred": false,
+    "stats": { "likes": 34000, "replies": 2, "reposts": null, "views": null },
+    "url": "https://www.xiaohongshu.com/explore/6a0000000000000000000002"
+  },
+  "xhsVideoNote": {
+    "comments": [],
+    "id": 14,
+    "images": [
+      { "file": "1.webp", "height": 1280, "src": "https://sns-img-qc.xhscdn.com/notes_pre_post/1040g0000000000000000009", "state": "remote", "width": 720 }
+    ],
+    "text": "傍晚六点的那十五秒。",
+    "video": {
+      "file": "2.mp4",
+      "height": 1280,
+      "src": "https://sns-bak-v1.xhscdn.com/stream/fake/hevc-720.mp4",
+      "state": "remote",
+      "transcript": { "progress": 0.5, "segments": [], "state": "running" },
+      "width": 720
+    }
+  },
+  "douyinItem": {
+    "author_handle": "虚构的博主",
+    "author_id": "MS4wLjABAAAAfakeAuthor0000000000000000000000001",
+    "author_name": "虚构的博主",
+    "avatar": null,
+    "categories": [],
+    "duration": "12:29",
+    "id": 15,
+    "lead": "虚构的山里露营",
+    "media": [{ "height": 2160, "kind": "video", "thumb": "himind://files/thumb/15/1.webp?v=3", "width": 1618 }],
+    "needs_completion": false,
+    "published_at": "2026-12-15T12:00:00Z",
+    "read": false,
+    "saved_at": "2026-12-17T01:00:00Z",
+    "source": "douyin",
+    "starred": false,
+    "stats": { "likes": 34000, "replies": 2637, "reposts": 55, "views": null },
+    "url": "https://www.douyin.com/video/7700000000000000001"
+  },
+  "douyinMedia": {
+    "file": "2.mp4",
+    "id": 15,
+    "kind": "video",
+    "play": "https://www.douyin.com/aweme/v1/play/?video_id=v0200fg10000fake0000000000000001",
+    "ratio": { "height": 1920, "width": 1080 },
+    "state": "remote",
+    "summary": "第一次带猫去露营，*它* 比我还兴奋。\n第二行 #露营 #带猫出门",
+    "transcript": {
+      "progress": 1,
+      "segments": [
+        {
+          "end": 3.5,
+          "start": 0,
+          "text": "今天带猫去山里露营。"
+        },
+        {
+          "end": 8,
+          "start": 3.5,
+          "text": "它比我还兴奋。"
+        }
+      ],
+      "state": "done"
+    }
+  },
+  "youtubeMedia": {
+    "embed": "http://127.0.0.1:17861/v1/youtube/play?v=fakeVid0001",
+    "file": "fakeVid0001",
+    "id": 16,
+    "kind": "video",
+    "play": "",
+    "ratio": { "height": 720, "width": 1280 },
+    "state": "remote",
+    "summary": "How I take notes with *tiny* models.\n\n# Links\nhttps://example.com/notes",
+    "transcript": {
+      "foreign": true,
+      "models": { "transcribed": "YouTube 人工字幕（en）" },
+      "progress": 1,
+      "segments": [{ "end": 3.2, "start": 0, "text": "Small models are fine for notes." }],
+      "state": "done"
+    }
+  },
+  "youtubeTools": {
+    "checked_at": "2026-12-18T02:30:00Z",
+    "deno": "2.9.9",
+    "progress": 0,
+    "state": "ready",
+    "ytdlp": "2026.12.12"
+  },
+  "youtubeToolsDownloading": {
+    "progress": 0.42,
+    "state": "downloading"
+  },
+  "youtubeToolsKept": {
+    "checked_at": "2026-12-18T02:30:00Z",
+    "deno": "2.9.9",
+    "error": "deno-aarch64-apple-darwin.zip 两次下载均未通过校验，下载源的文件可能已损坏",
+    "progress": 0,
+    "state": "ready",
+    "ytdlp": "2026.12.12"
+  },
+  "localKinds": {
+    "staging": "/Users/someone/Documents/himind资料库/缓存/添加中",
+    "kinds": [
+      {
+        "source": "video",
+        "label": "视频",
+        "name": "视频",
+        "extensions": [
+          "avi",
+          "m4v",
+          "mkv",
+          "mov",
+          "mp4",
+          "webm"
+        ]
+      }
+    ],
+    "hints": {
+      "doc": "不支持旧版 .doc 格式，请用 Word 另存为 .docx 后重新添加"
+    }
+  },
+  "localVideoItem": {
+    "author_handle": "",
+    "author_id": "",
+    "author_name": "",
+    "avatar": null,
+    "categories": [],
+    "duration": "0:02",
+    "file": {
+      "ext": "MP4",
+      "name": "旅行 vlog.mp4",
+      "size": "2 KB"
+    },
+    "id": 41,
+    "lead": "旅行 vlog",
+    "media": [],
+    "needs_completion": false,
+    "published_at": "2026-11-10T01:00:00Z",
+    "read": false,
+    "saved_at": "2026-11-10T01:00:00Z",
+    "source": "video",
+    "starred": false,
+    "stats": null,
+    "url": "himind-local:00000000-0000-0000-0000-000000000041"
+  },
+  "localPdfDetail": {
+    "id": 42,
+    "kind": "pdf",
+    "page_count": 320,
+    "trouble": "文件中没有可识别的文字（可能是扫描件），其内容无法搜索。",
+    "view": "himind://files/local/42/original"
+  },
+  "localMdDetail": {
+    "id": 43,
+    "kind": "md",
+    "text": "# 读书笔记\n\n![图](配图/a.png)\n\n关键是复利思维。"
+  }
+}

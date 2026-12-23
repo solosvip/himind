@@ -1,0 +1,50 @@
+/* 提示条：右下角一条浅色玻璃浮条（和菜单同一种玻璃、同一档影子），左边图标、中间一句话、右边「撤销」「查看」；
+   多条往上叠、新的在最下面。出来时从下面滑上来、淡入，走的时候淡出；上面几条落下来补位在 ToastLayer 里 */
+.toasts {
+  position: fixed;
+  z-index: var(--z-toast);
+  right: var(--sp-24);
+  bottom: var(--sp-24);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-8);
+  pointer-events: none;
+}
+
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  max-width: var(--toast-max-w);
+  min-height: var(--h-toast);
+  padding: var(--sp-4) var(--sp-16) var(--sp-4) var(--sp-12);
+  box-sizing: border-box;
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  /* 带 -webkit- 的写在前面（原因见菜单 menu.css） */
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  font: var(--type-ui);
+  color: var(--c-text);
+  pointer-events: auto;
+  animation: toast-in var(--dur-control) var(--ease-out);
+}
+
+.toast[data-actions] { padding-right: var(--sp-4); }
+.toast[data-leaving] { pointer-events: none; animation: toast-out var(--dur-control) var(--ease-out) forwards; }
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(var(--sp-16)); } }
+@keyframes toast-out { to { opacity: 0; } }
+
+.toast-icon { flex: none; color: var(--c-icon); }
+.toast-done { color: var(--c-success); }
+.toast-message { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast-action { flex: none; }
+
+/* 减少动态效果（第 40 张工单）：进来时只淡入，不往上滑；叠起来时前几条直接换到新位置（ToastLayer.tsx） */
+@keyframes toast-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation-name: toast-fade-in; }
+}

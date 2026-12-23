@@ -1,0 +1,10 @@
+/* 设置「模型」里 ChatGPT 订阅（本机 AI 工具第 05、11 张）。 */
+
+/* 「用 ChatGPT 登录」：OpenAI 规定的黑底白字、带 ChatGPT 标识（DESIGN.md「登录按钮」）；大小、圆角和这一行别的小按钮一样。
+   黑底上盖一层灰看不出来，悬停、按下直接换一档颜色 */
+.button.chatgpt-btn[data-variant='primary'] { --button-bg: var(--c-chatgpt); color: var(--c-on-chatgpt); }
+.button.chatgpt-btn[data-variant='primary']:enabled:not([aria-disabled='true']):hover { --button-bg: var(--c-chatgpt-hover); --button-over: transparent; }
+.button.chatgpt-btn[data-variant='primary']:enabled:not([aria-disabled='true']):active { --button-bg: var(--c-chatgpt-press); --button-over: transparent; }
+
+/* 头一回登上的说明（照 OpenAI 的 UI/UX 建议）：和「了解更多」开头那句一样的字 */
+.chatgpt-welcome { margin: 0; font: var(--type-ui); color: var(--c-text-2); }

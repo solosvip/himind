@@ -1,0 +1,49 @@
+/* 勾几个的小面板（CheckPicker；新原型 样式-列表.css「选分类的小面板」）：上面搜索框，下面一列；亮着的那一行是灰块（不用强调色），勾选框打了勾是强调色 */
+.pick-field { margin: var(--sp-2) var(--sp-2) var(--sp-6); }
+.pick-list { max-height: var(--pick-list-max-h); overflow: auto; }
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  width: 100%;
+  height: var(--h-row);
+  padding: 0 var(--sp-8);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: var(--type-ui);
+  color: var(--c-text);
+  text-align: left;
+  cursor: default;
+}
+/* 子分类：往里缩一格，勾选框对着上一层的图标 */
+.pick-row[data-sub] { padding-left: calc(var(--sp-8) + var(--check-size) + var(--sp-8)); }
+/* 图标占固定的一列、在里面居中（和侧栏一样）：宽窄不一时名字也对得齐 */
+.pick-row > .icon { display: grid; place-items: center; flex: none; width: var(--lead-w); color: var(--c-icon); }
+.pick-row[data-hi] { background: var(--c-select); }
+.pick-row[data-hi] > .icon { color: var(--c-text); }
+.pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--check-size);
+  height: var(--check-size);
+  border-radius: var(--r-xs);
+  background: var(--c-block);
+  box-shadow: var(--sh-field);
+  color: var(--c-on-accent);
+}
+.pick-check[data-state='on'], .pick-check[data-state='mixed'] { background: var(--c-accent); box-shadow: none; }
+/* 只有一部分在里面：一道短横线 */
+.pick-check[data-state='mixed'] > i { width: var(--sp-8); height: var(--sp-2); border-radius: var(--r-full); background: var(--c-on-accent); }
+.pick-check[data-state='new'] { background: none; box-shadow: none; color: var(--c-accent); }
+.pick-n { flex: none; font: var(--type-caption); color: var(--c-text-2); }
+.pick-none { margin: 0; padding: var(--sp-6) var(--sp-8); font: var(--type-caption); color: var(--c-text-2); }
+.pick-foot {
+  margin: var(--sp-4) 0 0;
+  padding: var(--sp-8) var(--sp-8) var(--sp-2);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  box-shadow: var(--sh-line-top);
+}

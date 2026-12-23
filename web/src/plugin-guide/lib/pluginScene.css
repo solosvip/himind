@@ -1,0 +1,232 @@
+/* 安装插件那一屏的示意图（PluginScene）：画的是 Chrome 和访达，用它们自己的颜色（DESIGN.md「安装引导示意图」一组，单独的颜色卡 guideIllustration.css），不用 himind 的零件样子——
+   一眼看得出是「图」不是能点的界面；himind 自己的东西（强调色、红绿灯、纸、字体）照旧引用 himind 的令牌。
+   字号写在画里（跟着图缩）；这里管颜色、字重和动作。动作里的坐标是画里的坐标（viewBox 960×540）。 */
+.ill {
+  --ill-loop: 6.4s;
+  --ill-loop-drop: 7.6s;
+
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ill .ill-t { font-family: var(--font-sans); fill: var(--ill-ink); }
+.ill .ill-t-app { font-weight: 700; }
+.ill .ill-t-head { font-weight: 500; }
+.ill .ill-t-hint { fill: var(--ill-ink-2); }
+.ill .ill-t-btn { font-weight: 500; fill: var(--ill-chrome-blue); }
+.ill .ill-t-link { font-weight: 500; fill: var(--ill-chrome-blue); }
+.ill .ill-t-name { font-weight: 600; }
+.ill .ill-t-small { fill: var(--ill-ink-2); }
+.ill .ill-t-tiny { font-weight: 600; fill: var(--ill-ink-3); }
+.ill .ill-t-title { font-weight: 700; }
+.ill .ill-t-label { font-weight: 500; fill: var(--c-on-accent); }
+.ill .ill-t-drop { font-weight: 600; fill: var(--ill-chrome-blue); }
+
+.ill-menubar rect { fill: var(--ill-menubar); }
+.ill-light-close { fill: var(--c-traffic-close); }
+.ill-light-min { fill: var(--c-traffic-min); }
+.ill-light-zoom { fill: var(--c-traffic-zoom); }
+.ill-surface, .ill-card { fill: var(--paper-white); }
+.ill-card { stroke: var(--ill-hairline); stroke-width: 1; }
+.ill-frame { fill: var(--ill-chrome-frame); }
+.ill-field { fill: var(--ill-chrome-field); }
+.ill-page { fill: var(--ill-chrome-page); }
+.ill-hair { fill: var(--ill-hairline); }
+.ill-edge { fill: none; stroke: var(--ill-edge); stroke-width: 1; }
+.ill-line, .ill-icon { fill: none; stroke: var(--ill-ink-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ill-line-off { stroke: var(--ill-ink-3); }
+.ill-dot { fill: var(--ill-ink-2); }
+.ill-avatar { fill: var(--ill-avatar); }
+.ill-btn { fill: none; stroke: var(--ill-hairline); stroke-width: 1.2; }
+.ill-bar { fill: var(--ill-bar); }
+.ill-bar-2 { fill: var(--ill-bar-2); }
+.ill-bar-3 { fill: var(--ill-bar-3); }
+.ill-tone-0 { fill: var(--ill-tone-0); }
+.ill-tone-1 { fill: var(--ill-tone-1); }
+.ill-tone-2 { fill: var(--ill-tone-2); }
+.ill-tone-3 { fill: var(--ill-tone-3); }
+.ill-tone-4 { fill: var(--ill-tone-4); }
+.ill-track { fill: var(--ill-off); }
+.ill-track[data-on] { fill: var(--ill-chrome-blue); }
+.ill-knob, .ill-knob-sm { fill: var(--paper-white); }
+.ill-knob { filter: var(--ill-knob-shadow); }
+.ill-knob[data-on] { transform: translateX(16px); }
+
+/* 访达 */
+.ill-sidebar { fill: var(--ill-sidebar); }
+.ill-side-ic { fill: var(--ill-side-icon); }
+.ill-select { fill: var(--ill-select); }
+.ill-finder .ill-edge { stroke: var(--ill-edge-finder); }
+.ill-label { fill: var(--c-accent); }
+.ill-folder-back { fill: var(--ill-folder-back); }
+.ill-folder-front { fill: url(#ill-folder-front); }
+.ill-folder-top { stop-color: var(--ill-folder-top); }
+.ill-folder-bottom { stop-color: var(--ill-folder-bottom); }
+
+/* himind 的插件卡片（照插件图标画） */
+.ill-brand { fill: var(--ill-brand); }
+.ill-brand-back { fill: var(--ill-brand-back); }
+.ill-brand-sheet { fill: var(--ill-brand-sheet); }
+.ill-brand-line { fill: var(--ill-brand-line); }
+.ill-brand-pic { fill: var(--ill-brand-pic); }
+.ill-brand-ribbon { fill: var(--ill-brand-ribbon); }
+.ill-mine-ring { fill: none; stroke: var(--c-accent); stroke-width: 2.5; opacity: 0; }
+.ill-mine[data-done] .ill-mine-ring { opacity: 1; }
+.ill-check { fill: var(--c-success); stroke: var(--paper-white); stroke-width: 2.5; }
+.ill-check-mark { fill: none; stroke: var(--c-on-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 这一步要看的地方：强调色的圈、浅底 */
+.ill-ring { fill: none; stroke: var(--c-accent); stroke-width: 2.5; }
+.ill-halo { fill: var(--c-accent-soft); stroke: var(--c-accent); stroke-width: 2; }
+.ill-ripple { fill: var(--c-accent-soft); stroke: var(--c-accent); stroke-width: 2; opacity: 0; }
+.ill-veil { opacity: 0; }
+.ill-veil-bg { fill: var(--ill-veil); }
+.ill-veil-edge { fill: none; stroke: var(--ill-chrome-blue); stroke-width: 2; stroke-dasharray: 8 7; }
+.ill-cursor { fill: var(--ill-cursor); stroke: var(--ill-cursor-edge); stroke-width: 1.1; stroke-linejoin: round; }
+.ill-hand { opacity: 0; }
+
+/* —— 动起来 —— */
+
+/* 第 1 步：Chrome 窗口弹出来（只一次），地址栏的圈一直轻轻呼吸 */
+.ill[data-mode='open'] .ill-win { transform-origin: 360px 230px; animation: ill-win-in 700ms var(--ease-out) 150ms both; }
+.ill[data-mode='open'] .ill-ring { animation: ill-breathe 2.2s ease-in-out 900ms infinite both; }
+
+/* 第 2 步：鼠标移到右上角、点一下，开关打开，多出一行按钮、卡片往下让 */
+.ill[data-mode='toggle'] .ill-hand { animation: ill-hand-toggle var(--ill-loop) infinite; }
+.ill[data-mode='toggle'] .ill-press { animation: ill-press-toggle var(--ill-loop) infinite; }
+.ill[data-mode='toggle'] .ill-ripple { animation: ill-ripple-toggle var(--ill-loop) infinite; }
+.ill[data-mode='toggle'] .ill-halo { animation: ill-halo-toggle var(--ill-loop) infinite; }
+.ill[data-mode='toggle'] .ill-knob { animation: ill-knob-toggle var(--ill-loop) infinite; }
+.ill[data-mode='toggle'] .ill-track { animation: ill-track-toggle var(--ill-loop) infinite; }
+.ill[data-mode='toggle'] .ill-devrow { animation: ill-devrow-toggle var(--ill-loop) infinite; }
+.ill[data-mode='toggle'] .ill-cards { animation: ill-cards-toggle var(--ill-loop) infinite; }
+
+/* 第 3 步：鼠标去访达里按住文件夹，拖到 Chrome 上，页面盖上「拖放以安装」，松手，多出 himind 的卡片 */
+.ill[data-mode='drop'] .ill-hand { animation: ill-hand-drop var(--ill-loop-drop) infinite; }
+.ill[data-mode='drop'] .ill-press { animation: ill-press-drop var(--ill-loop-drop) infinite; }
+.ill[data-mode='drop'] .ill-ghost { animation: ill-ghost-drop var(--ill-loop-drop) infinite; }
+.ill[data-mode='drop'] .ill-veil { animation: ill-veil-drop var(--ill-loop-drop) infinite; }
+.ill[data-mode='drop'] .ill-mine { animation: ill-mine-drop var(--ill-loop-drop) infinite; }
+.ill[data-mode='drop'] .ill-mine-ring { animation: ill-ring-drop var(--ill-loop-drop) infinite; }
+
+/* 已连接：卡片轻轻弹一下 */
+.ill[data-mode='done'] .ill-mine { animation: ill-pop 600ms var(--ease-out) 200ms both; }
+
+@keyframes ill-win-in {
+  from { opacity: 0; transform: translateY(18px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ill-breathe {
+  0%, 100% { opacity: .35; }
+  50% { opacity: 1; }
+}
+
+@keyframes ill-hand-toggle {
+  0% { opacity: 0; transform: translate(540px, 440px); }
+  6% { opacity: 1; transform: translate(540px, 440px); animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+  38% { transform: translate(786px, 159px); }
+  50% { transform: translate(786px, 159px); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  60% { transform: translate(804px, 198px); }
+  84% { opacity: 1; transform: translate(804px, 198px); }
+  90%, 100% { opacity: 0; transform: translate(804px, 198px); }
+}
+
+@keyframes ill-press-toggle {
+  0%, 41% { transform: scale(1); }
+  44% { transform: scale(.82); }
+  48%, 100% { transform: scale(1); }
+}
+
+@keyframes ill-ripple-toggle {
+  0%, 43% { opacity: 0; transform: scale(.3); }
+  45% { opacity: 1; }
+  62%, 100% { opacity: 0; transform: scale(1.5); }
+}
+
+@keyframes ill-halo-toggle {
+  0%, 8% { opacity: 0; }
+  14%, 42% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes ill-knob-toggle {
+  0%, 44% { transform: translateX(0); }
+  50%, 90% { transform: translateX(16px); }
+  97%, 100% { transform: translateX(0); }
+}
+
+@keyframes ill-track-toggle {
+  0%, 44% { fill: var(--ill-off); }
+  50%, 90% { fill: var(--ill-chrome-blue); }
+  97%, 100% { fill: var(--ill-off); }
+}
+
+@keyframes ill-devrow-toggle {
+  0%, 46% { opacity: 0; transform: translateY(-8px); }
+  56%, 90% { opacity: 1; transform: none; }
+  97%, 100% { opacity: 0; transform: translateY(-8px); }
+}
+
+@keyframes ill-cards-toggle {
+  0%, 46% { transform: translateY(0); }
+  56%, 90% { transform: translateY(44px); animation-timing-function: ease-in-out; }
+  97%, 100% { transform: translateY(0); }
+}
+
+@keyframes ill-hand-drop {
+  0% { opacity: 0; transform: translate(300px, 456px); }
+  5% { opacity: 1; transform: translate(300px, 456px); animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+  18% { transform: translate(234px, 347px); }
+  25% { transform: translate(234px, 347px); animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
+  56% { opacity: 1; transform: translate(796px, 424px); }
+  60% { opacity: 1; transform: translate(796px, 424px); }
+  66%, 100% { opacity: 0; transform: translate(812px, 446px); }
+}
+
+@keyframes ill-press-drop {
+  0%, 19% { transform: scale(1); }
+  21%, 57% { transform: scale(.88); }
+  60%, 100% { transform: scale(1); }
+}
+
+@keyframes ill-ghost-drop {
+  0%, 21% { opacity: 0; transform: scale(1); }
+  25%, 56% { opacity: .82; transform: scale(1); }
+  61%, 100% { opacity: 0; transform: scale(.6); }
+}
+
+@keyframes ill-veil-drop {
+  0%, 38% { opacity: 0; }
+  44%, 57% { opacity: 1; }
+  63%, 100% { opacity: 0; }
+}
+
+@keyframes ill-mine-drop {
+  0%, 59% { opacity: 0; transform: scale(.9); }
+  67% { opacity: 1; transform: scale(1.02); }
+  71%, 88% { opacity: 1; transform: none; }
+  95%, 100% { opacity: 0; transform: none; }
+}
+
+@keyframes ill-ring-drop {
+  0%, 66% { opacity: 0; }
+  72%, 86% { opacity: 1; }
+  92%, 100% { opacity: 0; }
+}
+
+@keyframes ill-pop {
+  from { opacity: 0; transform: scale(.92); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 不要动画时：停在「做完了」的那一帧 */
+@media (prefers-reduced-motion: reduce) {
+  .ill * { animation-play-state: paused !important; }
+  .ill[data-mode='toggle'] * { animation-delay: calc(var(--ill-loop) * -.7) !important; }
+  .ill[data-mode='drop'] * { animation-delay: calc(var(--ill-loop-drop) * -.78) !important; }
+  .ill[data-mode='open'] *, .ill[data-mode='done'] * { animation: none !important; }
+}

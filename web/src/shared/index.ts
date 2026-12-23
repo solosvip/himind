@@ -1,0 +1,14 @@
+// 各模块都要用的纯工具（不碰页面、不碰外框）。对外只有这一个入口。
+export { agoText, dateText, fullTimeText } from './lib/dateText';
+export { countText } from './lib/countText';
+export { clockText } from './lib/clockText';
+export { sizeText } from './lib/sizeText';
+export { oneSwipe } from './lib/oneSwipe';
+export { PENDING_NOTE, pendingTitle } from './lib/pendingText';
+export { pangu } from './lib/pangu';
+export { markParts } from './lib/markParts';
+export { memoryQueuedText, memorySize, memoryWaitText, memoryYieldText, SEARCH_WORK, UPDATE_ONCE } from './lib/memoryText';
+export type { MarkPart } from './lib/markParts';
+// 多选里选了哪几条（列表和评论共用，待定第 41 张）：picking.pickOne、picking.toggle、picking.range……
+export * as picking from './lib/picking';
+export type { Picked } from './lib/picking';

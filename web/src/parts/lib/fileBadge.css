@@ -1,0 +1,16 @@
+/* 文件的类型角标：列表一条左边那一格，和头像一样大、方一点（界面整理第 05 张）；详情头上的（data-big）是竖着的一张小卡片 */
+.file-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+  border-radius: var(--r-avatar-icon);
+  background: var(--c-fill);
+  box-shadow: var(--sh-image-edge);
+  font: var(--type-micro-strong);
+  color: var(--c-text-2);
+}
+.file-badge[data-ext='pdf'] { background: var(--c-danger-soft); color: var(--c-danger-text); }
+.file-badge[data-ext='md'] { background: var(--c-accent-soft); color: var(--c-accent); }
+.file-badge[data-big] { width: var(--file-badge-big-w); height: var(--file-badge-big-h); border-radius: var(--r-row); font: var(--type-caption-strong); }

@@ -1,0 +1,4 @@
+/* 详情里搜到的词（detailHits.ts，待定第 44 张）：和列表里的 mark 一样垫淡黄 */
+::highlight(search-hit) {
+  background-color: var(--c-mark);
+}

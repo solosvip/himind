@@ -1,0 +1,120 @@
+/* 时间轴和滚动时浮出的日期（DESIGN.md「十二」，照新原型 样式-推特.css 的 .scrub、.date-chip）。
+   都摆在列表那一栏上（不随列表滚）；离栏顶多远由外壳定（app 的 shell.css），这里只管自己的样子。 */
+
+/* 时间轴占的那一条：栏的右边，宽是窄道加往左多出的可碰范围；一根根横线整组在这一条里上下居中 */
+.time-rail {
+  position: absolute;
+  top: 0;
+  bottom: var(--sp-20);
+  right: 0;
+  display: flex;
+  align-items: center;
+  width: calc(var(--lane) + var(--rail-reach));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-control);
+}
+
+/* 平时收着，和系统的滚动条一样：滚起来（日期浮出来时）、鼠标到了右边那条、用键盘挪上去时才在（界面整理第 02 张）。
+   收着时照样碰得到：鼠标一到就出来 */
+.date-chip.on ~ .time-rail,
+.time-rail:has(> .time-rail-bar:is(:hover, :focus-visible, .drag, .tip-on)) { opacity: 1; }
+
+.time-rail-bar {
+  position: relative;
+  width: 100%;
+  border-radius: var(--r-xs);
+  outline: none;
+  touch-action: none;
+  cursor: default;
+  pointer-events: auto;
+}
+
+/* 用键盘挪过来的画一圈焦点；鼠标点过以后焦点也在轴上（好接着按 ↑↓），不画 */
+.time-rail-bar:focus-visible:not(.by-pointer) {
+  outline: var(--focus-w) solid var(--c-focus);
+}
+
+/* 一根横线一段时间：平时很淡，「你在这里」那根深一点、长一点；鼠标放上去时长短深浅由脚本按离指针的距离写 */
+.time-rail-tick {
+  position: absolute;
+  right: var(--rail-tick-x);
+  width: var(--rail-tick);
+  height: var(--rail-tick-h);
+  border-radius: var(--rail-tick-h);
+  background: var(--c-text);
+  opacity: var(--rail-fade);
+  translate: 0 -50%;
+  transition: width var(--dur-tick) var(--ease-out), opacity var(--dur-tick) var(--ease-out);
+}
+
+.time-rail-tick.here {
+  width: var(--rail-tick-here);
+  opacity: var(--rail-fade-here);
+}
+
+/* 鼠标在轴上时跟手、不过渡：带过渡时放大会落在指针后面，滑得越快落得越远；离开轴时才缓缓缩回 */
+.time-rail-bar:hover .time-rail-tick,
+.time-rail-bar.drag .time-rail-tick {
+  transition: none;
+}
+
+/* 旁边的玻璃浮条：这一段的时间和条数 */
+.time-rail-tip,
+.date-chip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: var(--h-btn-sm);
+  padding: 0 var(--sp-12);
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  font: var(--type-caption-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.time-rail-tip {
+  right: calc(var(--lane) + var(--sp-4));
+  transform: translate(var(--sp-4), -50%);
+  transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control);
+}
+
+.time-rail-tip em {
+  margin-left: var(--sp-6);
+  font: var(--type-caption);
+  font-style: normal;
+  color: var(--c-text-2);
+}
+
+.time-rail-bar.tip-on .time-rail-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* 滚动时浮出的日期：内容区正中（左右让出的窄道一样宽，栏的正中就是内容的正中） */
+.date-chip {
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, calc(-1 * var(--sp-6)));
+  transition: opacity var(--dur-control), transform var(--dur-control) var(--ease-control);
+}
+
+.date-chip.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 减少动态效果（DESIGN.md「动效」：位移一律改成淡入淡出）：两个浮条收起时也停在显示时的位置，只变透明度；
+   横线缩回时不再拉长缩短地过渡（鼠标在轴上时跟手放大是手在动，照旧） */
+@media (prefers-reduced-motion: reduce) {
+  .time-rail-tip { transform: translate(0, -50%); transition: opacity var(--dur-fast); }
+  .date-chip { transform: translate(-50%, 0); transition: opacity var(--dur-control); }
+  .time-rail-tick { transition: opacity var(--dur-tick) var(--ease-out); }
+}

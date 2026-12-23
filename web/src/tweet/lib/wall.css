@@ -1,0 +1,64 @@
+/* 列表那一行、引用卡片里的配图（怎么排在 wall.ts，DESIGN.md「十、布局」推文配图）：都占满这一栏，比例由 TweetMedia.tsx 写上 */
+.tw-media[data-wall] {
+  display: flex;
+  gap: var(--sp-4);
+}
+
+.tw-media[data-wall] > .tw-media-cell { flex: 1 1 0; }
+
+/* 裁掉一截的（长截图、并排的手机截图）留上面那段 */
+.tw-media:is([data-wall], .tw-slide) .picture > img { object-position: 50% var(--crop-y); }
+
+/* 左右滑（MediaSlide.tsx）：滑动条往两边伸出去（--bleed-l、--bleed-r，不给就不伸），里面留一样宽的空，第一张还是和字对齐；
+   几张的宽按这一栏的几成写，伸出去多少都不影响 */
+.tw-slide-strip {
+  position: absolute;
+  inset: 0 calc(-1 * var(--bleed-r, 0px)) 0 calc(-1 * var(--bleed-l, 0px));
+  display: flex;
+  gap: var(--sp-6);
+  padding: 0 var(--bleed-r, 0px) 0 var(--bleed-l, 0px);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding: 0 var(--bleed-r, 0px) 0 var(--bleed-l, 0px);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.tw-slide-strip::-webkit-scrollbar { display: none; }
+
+.tw-slide-strip > .tw-media-cell {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+/* 两颗圆箭头压在图的左右边里面，平时不在；鼠标放到图上、用键盘挪到它时才出来 */
+.tw-slide-go {
+  position: absolute;
+  top: calc(50% - var(--h-slide-go) / 2);
+  z-index: 1; /* 样式例外：零件里面的前后（箭头压在滑动的图上面），不是页面上谁盖住谁 */
+  display: grid;
+  place-items: center;
+  width: var(--h-slide-go);
+  height: var(--h-slide-go);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-scrim-hover);
+  backdrop-filter: var(--scrim-blur);
+  color: var(--c-on-scrim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast), scale var(--dur-control) var(--ease-control);
+}
+
+.tw-slide-go[data-way='back'] { left: var(--sp-8); }
+.tw-slide-go[data-way='on'] { right: var(--sp-8); }
+
+.tw-slide:hover > .tw-slide-go:not(:disabled),
+.tw-slide-go:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tw-slide-go:hover { scale: var(--play-hover-scale); }
+.tw-slide-go:active { scale: var(--play-press-scale); }

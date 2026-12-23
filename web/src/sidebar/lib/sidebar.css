@@ -1,0 +1,196 @@
+/* 侧栏：浮在纸上的一块（docs/adr/0009）。自己不铺底，只靠一圈细边和一圈淡影子从纸上浮起来；
+   收起、浮出来的样子由外壳管（web/src/app/lib/shell.css 的 .sb 那几条） */
+.sb {
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-w);
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  box-shadow: var(--glass-edge), var(--sh-panel);
+}
+
+/* 顶上一行：左边让给红绿灯，「隐藏侧栏」在右边；中线和工具栏那一条、红绿灯对齐 */
+.sb-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  height: calc(2 * (var(--block-inset) + var(--tb-band) / 2));
+  padding: 0 var(--sp-12) 0 var(--sp-20);
+}
+
+/* 「搜索全部内容」：在最上面那一行下面、「收藏」上面（新原型 样式-搜索.css 的 sb-search） */
+.sb-search {
+  flex: none;
+  padding: var(--sp-2) var(--sb-pad) var(--sp-12);
+}
+
+.sb-nav {
+  flex: none;
+  padding: 0 var(--sb-pad) var(--sp-2);
+}
+
+/* 分组小标题（「分类」）：和行一样高，半粗灰字 */
+.sb-sec {
+  display: flex;
+  align-items: center;
+  height: var(--h-row);
+  padding: 0 var(--sp-4) 0 var(--row-pad);
+  font: var(--type-ui-strong);
+  color: var(--c-text-2-glass);
+}
+
+/* 下半截（选中那个来源的各部分）自己能滚 */
+.sb-scope {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--sp-12) var(--sb-pad) var(--sp-24);
+}
+
+.sb-scope-gap { margin-top: var(--sp-12); }
+
+/* 右边的数字平时收着（界面整理第 04 张）：一直看得见的只有「全部」「尚未归类」和正看着的那一行；
+   鼠标到了这一栏、用键盘在里面挪、拖着东西时都出来。读屏一直念得到 */
+.sb-scope .nav-row-count { opacity: 0; transition: opacity var(--dur-fast); }
+.sb-scope:is(:hover, :has(:focus-visible), [data-dragging], [data-sorting]) .nav-row-count,
+.sb-scope :is([data-scope=''], [data-scope='尚未归类'], [aria-current]) .nav-row-count { opacity: 1; }
+
+/* 底部：设置（以后还有正在进行的任务）。齿轮的中线和上面各行的图标对齐 */
+.sb-foot {
+  display: flex;
+  flex: none;
+  margin-top: auto;
+  padding: var(--sp-8) var(--sb-pad) var(--sp-12) calc(var(--sb-pad) + var(--row-pad) + (var(--lead-w) - var(--h-row-btn)) / 2);
+}
+
+.sb-foot .row-button[aria-current='page'] { background-color: var(--c-select); color: var(--c-text); }
+
+/* ===== 分类（第 13 张工单，新原型 样式-列表.css 的 scope-sec、scope-more、scope-edit、拖放的落点、拖动排序） ===== */
+/* 小标题「分类」：上面空出一截，右边一颗「＋」（和下面各行的「⋯」右边对齐） */
+.sb-sec-cat {
+  justify-content: space-between;
+  margin-top: var(--sp-12);
+  padding-right: var(--sp-2);
+}
+
+/* 一个分类一行：「⋯」平时藏着，悬停（或用键盘挪到它、菜单开着）时出现在数字的位置 */
+.sb-cat { position: relative; border-radius: var(--r-side); }
+.sb-more {
+  position: absolute;
+  right: var(--sp-2);
+  top: 50%;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+.sb-cat:hover .sb-more,
+.sb-more:focus-visible,
+.sb-more[aria-expanded='true'] { opacity: 1; }
+.sb-cat:hover .nav-row-count,
+.sb-cat:has(.sb-more:focus-visible, .sb-more[aria-expanded='true']) .nav-row-count { visibility: hidden; }
+/* 拖着内容、拖着排顺序时不出「⋯」 */
+.sb-scope[data-dragging] .sb-more,
+.sb-scope[data-sorting] .sb-more { visibility: hidden; }
+.sb-scope[data-dragging] .sb-cat:hover .nav-row-count,
+.sb-scope[data-sorting] .sb-cat:hover .nav-row-count { visibility: visible; }
+
+/* 改名、新建：原地变成白底输入框，字和别的行对齐 */
+.sb-edit {
+  display: block;
+  width: 100%;
+  height: var(--h-row);
+  margin: 0;
+  padding: 0 var(--row-pad) 0 calc(var(--row-pad) + var(--lead-w) + var(--lead-gap));
+  border: 0;
+  border-radius: var(--r-side);
+  background: var(--c-block);
+  box-shadow: var(--sh-field), var(--sh-control);
+  outline: none;
+  color: var(--c-text);
+  font: var(--type-ui);
+  box-sizing: border-box;
+}
+.sb-edit::placeholder { color: var(--c-text-3); }
+
+/* 子分类收着时高是 0，展开、收起都是下面的行平滑让开；两边各让出 sb-pad：拖到上面弹的那一下、键盘挪到时那一圈不被裁掉 */
+.sb-kids {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-control) var(--ease-layout);
+}
+.sb-kids[data-open] { grid-template-rows: 1fr; }
+.sb-kids > div { min-height: 0; overflow: hidden; margin: 0 calc(-1 * var(--sb-pad)); padding: 0 var(--sb-pad); }
+/* 拖着排顺序、写名字时，浮起来的影子和输入框的影子要完整 */
+.sb-scope[data-sorting] .sb-kids[data-open] > div,
+.sb-kids > div:has(.sb-edit) { overflow: visible; }
+
+/* 子分类：往里缩一格，图标那一列对着上一层的字 */
+.sb-cat[data-sub] .nav-row { padding-left: calc(var(--row-pad) + var(--lead-w) + var(--lead-gap)); }
+.sb-edit[data-sub] { padding-left: calc(var(--row-pad) + 2 * (var(--lead-w) + var(--lead-gap))); }
+
+/* 拖放的落点：拖到上面时出灰色选中块（和选中一样），不用彩色描边；「拖到此处新建分类」只在拖着时有，淡字、一圈细边 */
+.sb-drop-new { box-shadow: var(--sh-outline); }
+.sb-drop-new .nav-row { color: var(--c-text-2-glass); }
+.sb-cat[data-drop-hover] .nav-row::before,
+.sb-trash[data-drop-hover] .nav-row::before { background-color: var(--c-select); }
+.sb-cat[data-drop-hover] .nav-row-lead,
+.sb-trash[data-drop-hover] .nav-row-lead { color: var(--c-text); }
+
+/* 拖动排序（sortable.ts）：拖着的那一行浮起来（白底、拖动中的影子）跟着手走，别的行平滑让开，松手滑进新位置 */
+.sb-scope[data-sorting] { user-select: none; }
+/* 换位置时鼠标路过的行不变亮：只能换在同一层里，亮了像是能放进去 */
+.sb-scope[data-sorting] .nav-row:not([data-selected]):hover::before { background-color: transparent; }
+.sb-cat.sort-lift,
+.sb-cat.sort-settle {
+  z-index: 1; /* 样式例外：这一栏里面的前后（拖着的那一行盖住让开的那几行），不是页面上谁盖住谁 */
+  background: var(--c-block);
+  box-shadow: var(--sh-drag);
+}
+.sb-cat.sort-lift .nav-row::before,
+.sb-cat.sort-settle .nav-row::before { background-color: transparent; }
+.sb-cat.sort-shift,
+.sb-cat.sort-settle { transition: transform var(--dur-control) var(--ease-layout); }
+
+/* ===== 知识库（第 34 张工单，新原型 样式-列表.css 的 tree-tog、scope-row.leaf） ===== */
+/* 「知识库」那一行在来源上面，中间空出一截 */
+.sb-nav > .nav-row + .sb-sources { margin-top: var(--sp-8); }
+/* 拖着收藏经过「知识库」：和拖到分类上一样出灰块 */
+.sb-nav > .nav-row[data-drop-hover]::before { background-color: var(--c-select); }
+.sb-nav > .nav-row[data-drop-hover] .nav-row-lead { color: var(--c-text); }
+/* 分类右边的小箭头：悬停或展开着时出现在数字的位置，展开着朝下 */
+.sb-tog > .icon { transition: rotate var(--dur-fast); }
+.sb-tog[aria-expanded='true'] > .icon { rotate: 90deg; }
+.sb-cat[data-expanded] .sb-tog { opacity: 1; }
+.sb-cat[data-expanded] .nav-row-count { visibility: hidden; }
+.sb-tog:disabled { visibility: hidden; }
+/* 展开以后下面一条一行：小一号的淡字，和分类的名字对齐；右边开着的那一条是主文字色 */
+.sb-kb-leaf {
+  display: block;
+  width: 100%;
+  height: var(--h-row-btn);
+  padding: 0 var(--row-pad) 0 calc(var(--row-pad) + var(--lead-w) + var(--lead-gap));
+  border: 0;
+  border-radius: var(--r-side);
+  background: none;
+  font: var(--type-caption);
+  color: var(--c-text-2-glass);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+.sb-kb-leaf:hover { background-color: var(--c-hover); }
+.sb-kb-leaf[aria-current] { color: var(--c-text); }
+/* 拖动排序：有子分类的、知识库里展开着的，连着下面那几行一起浮起来 */
+.sb-branch { position: relative; border-radius: var(--r-side); }
+.sb-branch.sort-lift,
+.sb-branch.sort-settle {
+  z-index: 1; /* 样式例外：这一栏里面的前后（拖着的那一块盖住让开的那几块），不是页面上谁盖住谁 */
+  background: var(--c-block);
+  box-shadow: var(--sh-drag);
+}
+.sb-branch.sort-lift .nav-row::before,
+.sb-branch.sort-settle .nav-row::before { background-color: transparent; }
+.sb-branch.sort-shift,
+.sb-branch.sort-settle { transition: transform var(--dur-control) var(--ease-layout); }

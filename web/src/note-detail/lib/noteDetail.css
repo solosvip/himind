@@ -1,0 +1,275 @@
+/* 图文的详情（小红书、Instagram，第 32 张工单，照新原型 样式-卡片.css「小红书、Instagram 详情」「评论」「详情够宽时左右排」）。只引用令牌。
+   上下排：图铺满这一栏的宽，高照眼下这张图自己的比例（--r，待定第 182 张：张张画满、不留灰边，翻页时跟着变高变矮）；图顶和左边卡片墙第一排卡片顶对齐 */
+.note-detail { padding: calc(var(--list-top) + var(--wall-top)) 0 calc(var(--sp-48) * 2); }
+
+/* 量自己多宽（inline-size）：框的高照它算，才能跟着翻页平滑地变（aspect-ratio 变了不会动画） */
+.note-media { margin-bottom: var(--sp-16); container-type: inline-size; }
+
+.note-frame {
+  position: relative;
+  width: 100%;
+  height: calc(100cqi / var(--r));
+  overflow: hidden;
+  border-radius: var(--r-block);
+  background: var(--c-fill);
+  transition: height var(--dur-layout) var(--ease-layout);
+}
+
+.note-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--sh-image-edge);
+  pointer-events: none;
+}
+
+.note-track {
+  display: flex;
+  height: 100%;
+}
+
+.note-slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+}
+
+/* 整张图是一颗看不见的按钮，点了看大图（和推文详情的 tw-media-zoom 一样）；「从备份恢复」那一行盖在它上面 */
+.note-zoom {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.note-zoom.part-focus:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+
+.note-slide > .picture {
+  width: 100%;
+  height: 100%;
+  background: none;
+}
+
+/* 打不开的（待定第 163 张）：和推文详情的替换图一样的底 */
+.note-slide > .picture[data-phase='lost'],
+.note-video > .picture[data-phase='lost'] { background: var(--c-block); }
+
+.note-video > .picture {
+  width: 100%;
+  height: 100%;
+}
+
+.note-slide > .picture[data-fit='contain'] > img { object-fit: contain; }
+
+/* 右上角「2/5」：和卡片上的同一种胶囊，离边 12 */
+.note-count {
+  position: absolute;
+  top: var(--sp-12);
+  right: var(--sp-12);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-on-scrim);
+}
+
+/* 两边的箭头：悬停在图上才出来；到头了那一边没有下一张，藏起来 */
+.note-nav {
+  position: absolute;
+  top: calc(50% - var(--h-btn) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--h-btn);
+  height: var(--h-btn);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-control);
+  color: var(--c-text);
+  opacity: 0;
+  transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control), background-color var(--dur-fast);
+}
+
+/* 从里面往外滑出来一点 */
+.note-nav[data-side='left'] { left: var(--sp-12); transform: translateX(calc(-1 * var(--sp-6))); }
+.note-nav[data-side='right'] { right: var(--sp-12); transform: translateX(var(--sp-6)); }
+.note-frame:hover .note-nav { opacity: 1; transform: none; }
+.note-nav:hover { background: var(--c-block); }
+.note-frame[data-first] .note-nav[data-side='left'],
+.note-frame[data-last] .note-nav[data-side='right'] { display: none; }
+
+/* 翻页点：各平台自己的颜色（小红书红、Instagram 蓝） */
+.note-dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-6);
+  margin-top: var(--sp-12);
+}
+
+.note-dots > i {
+  width: var(--sp-6);
+  height: var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-fill-press);
+  transition: background-color var(--dur-fast), transform var(--dur-control) var(--ease-control);
+}
+
+.note-dots > i[data-on] { background: var(--c-xhs-red); transform: scale(var(--dot-on-scale)); }
+.note-media[data-tone='ins'] .note-dots > i[data-on] { background: var(--c-ig-blue); }
+.note-media[data-tone='wxnote'] .note-dots > i[data-on] { background: var(--c-wechat-green); }
+.note-media[data-tone='douyin'] .note-dots > i[data-on] { background: var(--c-douyin-red); }
+.note-media[data-tone='reddit'] .note-dots > i[data-on] { background: var(--c-reddit-orange); }
+
+.note-author {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  margin: var(--sp-8) 0 var(--sp-12);
+}
+
+.note-av,
+.note-name {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.note-av { display: inline-flex; border-radius: var(--r-full); }
+.note-name { border-radius: var(--r-xs); font: var(--type-ui-strong); color: var(--c-text); }
+.note-name:hover:not(:disabled) { text-decoration: underline; text-underline-offset: var(--sp-2); }
+
+.note-title {
+  margin: 0 0 var(--sp-8);
+  font: var(--type-title);
+  color: var(--c-text);
+}
+
+.note-text {
+  font: var(--type-body);
+  color: var(--c-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-topic { color: var(--c-text-2); }
+
+/* 收藏于哪天 · 点赞数：正文下面一行小字。不再自带上边线——下面紧跟着 himind 信息那张表，两条线夹着这一行像表里多了一行没名字的 */
+.note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-12);
+  margin-top: var(--sp-16);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.note-likes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-likes .icon { color: var(--c-icon); }
+
+/* 详情下面那一块 himind 信息（item-info 模块）：收藏于哪天那一行下面，和推文一样离 16 */
+.note-side > .item-info { margin-top: var(--sp-16); }
+
+/* 评论：像小红书——头像、灰色名字、正文，下面时间和点赞；作者自己回的，名字后面标「作者」。
+   分区小标题全应用一种（和推文详情的「评论区」一样） */
+/* 视频笔记的文字稿（小红书这条线第 08 张）：和评论区一样离上面 32，和抖音的视频详情一样 */
+.note-trans { margin-top: var(--sp-32); }
+.note-cmts { margin-top: var(--sp-32); }
+.note-cmts-h { margin: 0 0 var(--sp-4); font: var(--type-body-strong); color: var(--c-text); }
+
+.note-cmt {
+  display: flex;
+  gap: var(--sp-12);
+  padding: var(--sp-8) 0;
+}
+
+.note-cmt-body { flex: 1; min-width: 0; }
+.note-cmt-name { display: flex; align-items: center; gap: var(--sp-6); font: var(--type-ui); color: var(--c-text-2); }
+.note-cmt-text { font: var(--type-body); color: var(--c-text); overflow-wrap: anywhere; }
+
+.note-cmt-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  margin-top: var(--sp-4);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.note-failed { margin-top: var(--sp-24); font: var(--type-ui); color: var(--c-text-2); }
+
+/* 左右排：左边一栏图、右边一栏作者正文评论，右边自己上下滑。
+   图那一栏宽不变、高照眼下这张图自己的比例（待定第 182 张：不再限到一屏、不收窄，张张画满）；右边一栏和图一样高，
+   最高到白块底下留一截（--note-room：NoteDetail.tsx 量的、从栏顶到白块底下留 detail-gutter 的那么高）。
+   图比这一截还高时整页往下滚看图，右边一栏停在原来的位置（sticky，--note-top 是它本来在哪，从滚动区去掉上面留白的内边量起）、不跟着走。
+   右边一栏的位置每条都一样，翻下一条时字不跳 */
+.detail-pane:has(.note-detail[data-side]) { --col-w: calc(var(--note-img-w) + var(--note-side-w) + 3 * var(--detail-gutter)); }
+
+.note-detail[data-side] {
+  --note-h: calc(var(--note-img-w) / var(--r));
+  display: grid;
+  grid-template-columns: var(--note-img-w) var(--note-side-w);
+  align-items: start;
+  column-gap: var(--detail-gutter);
+  padding-bottom: var(--detail-gutter);
+}
+
+.note-detail[data-side] .note-media {
+  position: relative;
+  margin: 0;
+}
+
+/* 圆点压在图的下沿：白点，浅色图上靠一圈细边看得见 */
+.note-detail[data-side] .note-dots {
+  position: absolute;
+  right: 0;
+  bottom: var(--sp-12);
+  left: 0;
+  margin: 0;
+}
+
+.note-detail[data-side] .note-dots > i { background: var(--c-dot-on-image); box-shadow: var(--sh-image-edge); }
+.note-detail[data-side] .note-dots > i[data-on] { background: var(--c-on-scrim); }
+
+.note-detail[data-side] .note-side {
+  position: sticky;
+  top: var(--note-top, 0px);
+  height: min(var(--note-room, 100vh), var(--note-h));
+  overflow: auto;
+  overscroll-behavior: contain;
+  transition: height var(--dur-layout) var(--ease-layout);
+}
+
+.note-detail[data-side] .note-author { margin-top: 0; }
+
+/* 作者自己回的评论，名字后面的小标（和推文详情的「作者补充」同一种样子） */
+.note-self {
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  font: var(--type-micro);
+  line-height: var(--h-badge);
+  color: var(--c-text-2);
+}
+
+/* 视频笔记（NoteVideo.tsx）：视频在停在顶上的播放区里（PinnedStage，和视频详情一样：一打开铺满这一栏、往下滚停在顶上跟着缩），
+   顶上的留白归停住那一层；视频和作者那一行之间空 sp-16，和图文的图下面一样（和作者那一行自己的 sp-8 上边距叠成一个，取大的），
+   停住那一层下沿淡出的那一截正好落在这段空白里，不蒙在头像上 */
+.note-detail[data-video] { padding-top: 0; }
+.note-detail[data-video] .note-side { margin-top: var(--sp-16); }
+.note-video { position: absolute; inset: 0; }
+.note-video .picture { position: absolute; inset: 0; width: 100%; height: 100%; }
+.note-video .picture img { object-fit: cover; }

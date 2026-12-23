@@ -1,0 +1,7 @@
+/* 搜到的词：字底下垫一层淡黄（新原型 样式-外壳.css 的 mark） */
+mark {
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-xs);
+  background: var(--c-mark);
+  color: inherit;
+}

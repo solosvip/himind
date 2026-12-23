@@ -1,0 +1,5 @@
+/* 设置「收藏原因」：原因那一行是一排胶囊，放不下折行，上下留白和别的行的字一样宽 */
+.set-reasons { gap: var(--sp-8); padding-block: var(--sp-12); }
+/* 写名字的小面板：框和「完成」一排，没存上为什么写在下面、和框里的字左对齐 */
+.reason-name { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-8); padding: var(--sp-6); }
+.reason-name > p { grid-column: 1 / -1; margin: 0; padding: 0 var(--sp-12) var(--sp-2); font: var(--type-caption); color: var(--c-danger-text); }

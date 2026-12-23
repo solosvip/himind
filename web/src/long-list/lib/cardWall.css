@@ -1,0 +1,16 @@
+/* 卡片墙：卡片一张张绝对定位摆在 card-wall-box 里（CardWall.tsx 算好写上 left、top、width），box 的高是整面墙的高。
+   和长列表一样，浏览器自己的「滚动锚定」不要碰这里：眼前那张由卡片墙自己钉回去 */
+/* 列宽的范围（CardWall.tsx 读）：默认是图文卡片的，视频网格改成自己的（videoCard.css） */
+.card-wall {
+  --wall-col-min: var(--card-col-min);
+  --wall-col-w: var(--card-col-w);
+  --wall-col-max: var(--card-col-max);
+  overflow-anchor: none;
+}
+
+.card-wall-box {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

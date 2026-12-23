@@ -1,0 +1,36 @@
+/* 侧栏最上面那几格来源（SourceGrid）：一排四格，图标在上、名字在下，格子和下面各行两边对齐。只引用令牌（DESIGN.md 令牌区） */
+.sb-sources {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.sb-source {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  height: var(--h-source);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-side);
+  background: transparent;
+  color: var(--c-text-2-glass);
+  cursor: default;
+  transition: background-color var(--dur-fast);
+}
+
+/* 图标高矮不一，都放进一样高的一格：同一排的图标中线、名字才在一条线上。这一格要比最高的图标还高，矮了图标就贴着顶、居不了中 */
+.sb-source-icon { display: grid; place-items: center; height: var(--sp-20); color: var(--c-accent); }
+.win[data-inactive] .sb-source-icon { color: var(--c-icon); }
+.sb-source:hover { background: var(--c-hover); }
+.sb-source[aria-current] { background: var(--c-select-quiet); color: var(--c-text); }
+
+.sb-source-name {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--type-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

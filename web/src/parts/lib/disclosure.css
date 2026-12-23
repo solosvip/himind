@@ -1,0 +1,21 @@
+/* 展开收起：强调色的字、后面一个小箭头，展开时箭头转到朝下 */
+.disclosure-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  min-height: var(--h-btn-sm);
+  border-radius: var(--r-xs);
+  font: var(--type-ui);
+  color: var(--c-accent);
+  list-style: none;
+  cursor: default;
+}
+.disclosure-label::-webkit-details-marker { display: none; }
+.disclosure-label .icon { color: inherit; transition: transform var(--dur-control) var(--ease-out); }
+.disclosure[open] > .disclosure-label .icon { transform: rotate(90deg); }
+.disclosure-label:hover { color: var(--c-accent-press); }
+.disclosure-body { margin-top: var(--sp-8); }
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure-label .icon { transition: none; }
+}

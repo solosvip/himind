@@ -1,0 +1,24 @@
+/* 整行是一个勾：左边勾选框，后面这一行的字；铺满放它的那一栏，悬停浅灰，禁用变淡 */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  width: 100%;
+  min-height: var(--h-prop-row);
+  box-sizing: border-box;
+  padding: 0 var(--sp-8);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: var(--type-ui);
+  color: var(--c-text);
+  text-align: left;
+  cursor: default;
+  transition: background var(--dur-fast);
+}
+
+.check-row:enabled:hover { background: var(--c-hover); }
+.check-row:disabled { opacity: var(--disabled-opacity); }
+
+/* 一行里并排的几个勾：只占勾和字那么宽，字照这一行的字色 */
+.check-row[data-kind='inline'] { width: auto; min-height: var(--h-btn-sm); color: var(--c-text); }

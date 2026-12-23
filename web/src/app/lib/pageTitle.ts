@@ -1,0 +1,31 @@
+// 列表工具栏的标题（DESIGN.md「布局」：只有一行）：这个来源的全部叫「全部推文」，废纸篓就叫「废纸篓」，尚未归类就叫「尚未归类」，一个分类就是分类的名字
+// （删掉了的分类叫「分类」，第 13 张工单）；作者目录叫「全部作者」，一个作者的作者页是他的名字（还不知道是谁时叫「作者」，第 14 张）；
+// 搜索结果页把条件都写出来：搜索「词」 · 分类 · 作者 · 本周收藏的（第 18 张，「‹ 返回 …」也照它写）；全部来源一起搜的最后写「全部来源」（侧栏哪个来源都不亮，搜索第 08 张）。
+// 知识库的几页写分类、条目类型的名字。
+import { authorOf, categoryOf, INBOX, inDirectory, inInbox, inKb, inTrash, inUnsorted, searchText, UNSORTED, type Page } from '../../nav';
+import { readQuery, searchTitle } from '../../search';
+import { ALL_SOURCES, allTitle, directoryTitle, sourceById } from '../../sources';
+
+export interface TitleNames {
+  category(id: number): string | undefined;
+  author(id: string): string | undefined;
+}
+
+const NO_NAMES: TitleNames = { category: () => undefined, author: () => undefined };
+
+export function pageTitle(page: Page, names: TitleNames = NO_NAMES): string {
+  // 知识库（第 34 张工单）：全部条目、一个分类、一种条目类型（path 里写的就是名字）
+  if (inKb(page)) return page.path[1] ?? '全部条目';
+  if (inInbox(page)) return INBOX;
+  if (inTrash(page)) return '废纸篓';
+  if (inUnsorted(page)) return UNSORTED;
+  const search = searchText(page);
+  if (search !== null) return page.source === ALL_SOURCES.id ? `${searchTitle(readQuery(search), names)} · ${ALL_SOURCES.name}` : searchTitle(readQuery(search), names);
+  const category = categoryOf(page);
+  if (category !== null) return names.category(category) ?? '分类';
+  const source = sourceById(page.source);
+  const author = authorOf(page);
+  if (author !== null) return names.author(author) ?? '作者';
+  if (inDirectory(page)) return (source && directoryTitle(source)) ?? '作者';
+  return source ? allTitle(source) : '';
+}

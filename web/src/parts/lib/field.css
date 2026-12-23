@@ -1,0 +1,89 @@
+/* 搜索框和表单框：高 30；白块、纸上浅灰底，玻璃上、灰色分组块里白底带轻影；聚焦时一律白底加一条细边（sh-field），不要彩色光圈 */
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  height: var(--h-field);
+  padding: 0 var(--sp-6) 0 var(--sp-12);
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  color: var(--c-text-2);
+  box-sizing: border-box;
+  transition: background-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.search-field[data-surface='glass'] { background: var(--c-block); box-shadow: var(--sh-control); }
+.search-field:focus-within { background: var(--c-block); box-shadow: var(--sh-field), var(--sh-control); color: var(--c-text); }
+
+.search-field > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font: var(--type-ui);
+  color: var(--c-text);
+  appearance: none;
+}
+.search-field > input::placeholder { color: var(--c-text-3); }
+/* 浏览器自带的清除小叉不要，用下面这颗 */
+.search-field > input::-webkit-search-cancel-button,
+.search-field > input::-webkit-search-decoration { appearance: none; }
+
+.search-field-key { padding-right: var(--sp-6); font: var(--type-caption); color: var(--c-text-3); }
+.search-field:focus-within .search-field-key { display: none; }
+
+.search-field-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  color: var(--c-text-3);
+  cursor: default;
+  transition: color var(--dur-fast);
+}
+.search-field-clear:hover { color: var(--c-icon); }
+.search-field-clear:active { color: var(--c-text-2); }
+
+/* 表单框 */
+.text-input {
+  width: 100%;
+  height: var(--h-field);
+  padding: 0 var(--sp-12);
+  border: 0;
+  border-radius: var(--r-row);
+  background: var(--c-fill);
+  outline: none;
+  font: var(--type-ui);
+  color: var(--c-text);
+  box-sizing: border-box;
+  transition: background-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.text-input::placeholder { color: var(--c-text-3); }
+/* 灰色分组块里（外面那层写 data-surface="group"）：灰上不叠灰 */
+[data-surface='group'] .text-input { background: var(--c-block); box-shadow: var(--sh-control); }
+.text-input:focus { background: var(--c-block); box-shadow: var(--sh-field); }
+.text-input[aria-invalid='true'] { box-shadow: var(--sh-field-error); }
+.text-input:disabled { color: var(--c-text-3); }
+/* 能写几行的：高照写的行数，写多了在里面滚 */
+.text-area { display: block; height: auto; padding: var(--sp-8) var(--sp-12); resize: none; }
+
+/* 大字输入行 */
+.big-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font: var(--type-input-big);
+  color: var(--c-text);
+}
+.big-input::placeholder { color: var(--c-text-3); }

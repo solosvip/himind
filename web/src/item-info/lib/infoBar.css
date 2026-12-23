@@ -1,0 +1,62 @@
+/* 详情最底下那一条（InfoBar.tsx）：两格标签加右边几颗小按钮，全是 h-row-btn 高，一行排完。
+   地方不够时两格标签一起让，各自在里面左右滑；名字、「＋」、右边的按钮不让。 */
+.info-bar { display: flex; align-items: center; gap: var(--sp-16); height: 100%; font: var(--type-ui); }
+.info-bar-group { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; }
+.info-bar-k { flex: none; color: var(--c-text-2); }
+.info-bar-group > .row-button { flex: none; color: var(--c-text-2); }
+.info-bar-k + .row-button { margin-left: var(--sp-2); }
+
+.info-bar-tags {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--sp-6);
+  min-width: 0;
+  margin: 0 var(--sp-2) 0 var(--sp-8);
+  border-radius: var(--r-full);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* 滑得动时两头淡出，看得出后面还有；放得下时时间线不走，两头都是实的 */
+  -webkit-mask-image: /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(to right, transparent, #000 var(--bar-fade-l), #000 calc(100% - var(--bar-fade-r)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  mask-image: /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(to right, transparent, #000 var(--bar-fade-l), #000 calc(100% - var(--bar-fade-r)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  /* 时长随便写一个不是 0 的：跟着滚动走，不看时间；写 0 会一上来就停在最后一帧 */
+  animation: bar-fade-l 1s linear both, bar-fade-r 1s linear both;
+  animation-timeline: scroll(self x);
+  animation-range: 0 var(--sp-24), calc(100% - var(--sp-24)) 100%;
+}
+.info-bar-tags::-webkit-scrollbar { display: none; }
+/* 两格一起让的时候谁也不会被挤没：几颗的那一格至少露这么宽；原因只有一颗（名字都短）就不让 */
+.info-bar-tags:has(> .tag + .tag) { min-width: calc(2 * var(--sp-32)); }
+.info-bar-group[data-row='reasons']:not(:has(.tag + .tag)) { flex-shrink: 0; }
+@property --bar-fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --bar-fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes bar-fade-l { from { --bar-fade-l: 0px; } to { --bar-fade-l: var(--sp-24); } }
+@keyframes bar-fade-r { from { --bar-fade-r: var(--sp-24); } to { --bar-fade-r: 0px; } }
+
+/* 胶囊和两边的小按钮一样高；名字写全，放不下的靠滑，不截成「提…」 */
+.info-bar .tag { max-width: none; height: var(--h-row-btn); padding: 0 var(--sp-12); font: var(--type-ui); }
+.info-bar .tag:has([data-mark]) { padding-right: var(--sp-6); }
+.info-bar .tag[data-unsure] { padding-right: var(--sp-4); }
+/* × 平时不在，指到、用键盘走到才盖在名字右头，名字在它底下淡掉：胶囊不变宽，旁边的不动；AI 放的那颗，× 在标记左边。
+   「可能是 …」等着用户答，× 一直在 */
+.info-bar .tag[data-has-x]:not([data-unsure]) { position: relative; }
+.info-bar .tag[data-has-x]:not([data-unsure]) > .tag-x:not([data-mark]) { position: absolute; right: var(--sp-4); margin: 0; opacity: 0; }
+.info-bar .tag[data-has-x]:not([data-unsure]):has([data-mark]) > .tag-x:not([data-mark]) { right: calc(var(--sp-6) + var(--hit-min)); }
+.info-bar .tag[data-has-x]:not([data-unsure]):is(:hover, :focus-within) > .tag-x:not([data-mark]) { opacity: 1; }
+.info-bar .tag[data-has-x]:not([data-unsure]):is(:hover, :focus-within) .tag-label {
+  -webkit-mask-image: linear-gradient(to left, transparent var(--sp-12), #000 var(--sp-24)); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  mask-image: linear-gradient(to left, transparent var(--sp-12), #000 var(--sp-24)); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+}
+
+/* 右边几颗的图标对着正文的右边线：圆比图标大出来的那一圈让到外面 */
+.info-bar-acts { display: flex; flex: none; gap: var(--sp-4); margin-left: auto; margin-right: calc((var(--icon-lg) - var(--h-row-btn)) / 2); }
+
+/* 详情最窄的时候：胶囊两头、两格之间都收一点，一般的一两个分类加两个原因还放得下 */
+@container foot (max-width: 479px) {
+  .info-bar { gap: var(--sp-8); }
+  .info-bar .tag:not([data-unsure], :has([data-mark])) { padding: 0 var(--sp-8); }
+  .info-bar .tag:is([data-unsure], :has([data-mark])) { padding-left: var(--sp-8); }
+}

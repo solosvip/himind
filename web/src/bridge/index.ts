@@ -1,0 +1,107 @@
+// 桥模块：网页经外框向后台要东西、听外框说话（docs/adr/0007）。对外只有这一个入口。
+export { connectShell } from './lib/connect';
+export { MAX_LIMIT } from './lib/protocol';
+export type { ArticleFacts, Command, Counts, FileFacts, Item, Media, MenuState, NoteFacts, Page, Rect, Stats, VideoFacts } from './lib/protocol';
+export type { MediaDetail, MediaFile, TranscriptLine } from './lib/mediaProtocol';
+export type { Note, NoteComment, NoteFileState, NoteImage, NoteLive, NoteVideo } from './lib/noteProtocol';
+export type {
+  AIApi, AuthorApi, KbApi, PageQuery, Position, Result, SearchFilter, SemanticQuery, SettingsApi, Shell, ShellEvent, TakeFile, TranscribeApi, WindowShell,
+} from './lib/shell';
+export type { CategoryApi } from './lib/categoryApi';
+export type { Adding, AddedFile, AddSummary, LocalKind } from './lib/localFilesProtocol';
+export type { MediaCounts, SemanticHit, SemanticMedia, SemanticResults, SemanticWhat } from './lib/semanticProtocol';
+export { stamp, TRANSCRIBE_ENGINES, TRANSCRIBE_MAX_FIELD, TRANSCRIBE_UNSET } from './lib/transcribeProtocol';
+export { YOUTUBE_TOOLS_DOWNLOADING, type YouTubeToolsStatus } from './lib/youtubeToolsProtocol';
+export type {
+  Transcript,
+  TranscriptSegment,
+  TranscriptModels,
+  TranscriptTranslation,
+  TranscriptTidying,
+  TranscribeDraft,
+  TranscribeEngine,
+  TranscribeQueued,
+  TranscribeSettings,
+  TranscribeTested,
+  TranscribeTrial,
+  TranscribeWhen,
+} from './lib/transcribeProtocol';
+export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME } from './lib/aiProtocol';
+export type { AIDraft, AIFeature, AILocalState, AILocalTool, AIModel, AIModelChoice, AIModels, AITested, AITrial, DecisionFormat } from './lib/aiProtocol';
+export { CHATGPT_ID } from './lib/chatgptProtocol';
+export type { ChatGPTStarted, ChatGPTState } from './lib/chatgptProtocol';
+export { DUP_CHOICES } from './lib/kbProtocol';
+export type { DupChoice, Kb, KbEntry, KbFull, KbPlan } from './lib/kbProtocol';
+export { MODEL_KEYS } from './lib/localProtocol';
+export type { Local, LocalModel, LocalProcessed, LocalQueue, ModelAction, ModelKey, QueueChange, QueueMode } from './lib/localProtocol';
+export type { ProgramKey, Sharing, SharingChange,
+  SharingModel, SharingProgram, SharingUsage } from './lib/sharingProtocol';
+export type { Tasks } from './lib/taskProtocol';
+export type { FilingApi, StuckFilings } from './lib/filingProtocol';
+export type { Find, FindApi, FindState, FindWaiting } from './lib/findProtocol';
+export { MAX_REASON } from './lib/reasonProtocol';
+export type { Reason, ReasonApi, Reasons } from './lib/reasonProtocol';
+export { isPaperName, STORAGE_MEDIA } from './lib/settingsProtocol';
+export type {
+  Downloads, MediaChoice, MediaDownload, MediaSource, PluginStatus, Settings, SettingsChange, Storage, StorageMedia, StoragePart, WechatLook,
+} from './lib/settingsProtocol';
+export type { Article, Block, Comment, Detail, DetailMedium, DetailVideo, Post, Translation, VideoQuality } from './lib/detailProtocol';
+export { isWechatVideoId } from './lib/wechatVideoProtocol';
+export type { WechatVideo } from './lib/wechatVideoProtocol';
+export type { DetailBackup } from './lib/detailBackup';
+export { TRANSLATE_MAIN, translateComments } from './lib/translateProtocol';
+export type { Filter, Mark, Tallies, Tally } from './lib/markProtocol';
+export { MAX_NAME, MAX_NOTE } from './lib/categoryProtocol';
+export type { Category, CategoryTally } from './lib/categoryProtocol';
+export type { Author, Profile } from './lib/authorProtocol';
+export { MAX_COMMENTS } from './lib/commentProtocol';
+export type { CommentPick } from './lib/commentProtocol';
+export type { PurgePick, Undoable, Undone } from './lib/trashProtocol';
+export type { ArticleVideo, SavedArticle } from './lib/articleProtocol';
+export type { ContentPath } from './lib/pathProtocol';
+export type { ImageFormat } from './lib/saveProtocol';
+export type { BotState, InboxState, PhoneApi, PhoneInbox, TelegramBot, WaitingLink } from './lib/phoneProtocol';
+export { BOT_FATHER, botLink } from './lib/phoneProtocol';
+export { BACKUP_FOLDER, DRILL_FILES, EVERY_HOURS, MAX_DEST_NAME, MAX_PASSWORD, MIN_PASSWORD, REMOTE_FOLDER, STANDARD_SCHEDULE } from './lib/backupProtocol';
+export type {
+  Backup,
+  BackupApi,
+  BackupDestination,
+  BackupDrill,
+  BackupOther,
+  BackupResult,
+  BackupRunning,
+  BackupSchedule,
+  BackupTested,
+  BackupVersion,
+  BucketFields,
+  DestinationKind,
+  MacChoice,
+  RemoteFields,
+  ServerFields,
+} from './lib/backupProtocol';
+export { MAC_EXTRA_TITLES } from './lib/macsProtocol';
+export type { MacExtra } from './lib/macsProtocol';
+export { RESTORING } from './lib/restoreProtocol';
+export type { Restore, RestoreApi, RestoreChecked, RestoreFrom, RestoreMac, RestorePhase } from './lib/restoreProtocol';
+export { TIDY_CHOICES, TIDY_KINDS, TIDY_REGRET_DAYS } from './lib/tidyProtocol';
+export type { TidyApi, TidyChoice, TidyCounts, TidyDecision, TidyItem, TidyKind } from './lib/tidyProtocol';
+export type { ImportApi, ImportPhase, OldTweetsImport } from './lib/importProtocol';
+export type { LibraryOffer } from './lib/protocol';
+export type { SetupApi } from './lib/setupApi';
+export type {
+  ExportApi,
+  ExportFormat,
+  ExportPhase,
+  ExportPlace,
+  ExportPurpose,
+  ExportState,
+  ExportStep,
+  ExportVideo,
+  ItemExportFormat,
+  PlaceAsk,
+} from './lib/exportProtocol';
+export type { StartApi, StartKey, StartState } from './lib/startProtocol';
+export { STATS_DAYS, type LibraryStats, type Periods, type StatsAI, type StatsApi, type StatsMedia, type StatsService } from './lib/statsProtocol';
+export type { Backfill, BackfillApi, BackfillPhase, BackfillPlan, LocalMedia } from './lib/backfillProtocol';
+export type { FileCounts, FileTarget, MediaFiles, MediaFilesApi, RemovedFiles } from './lib/mediaFilesProtocol';

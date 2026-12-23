@@ -1,0 +1,378 @@
+# 网页检查：截图对比——和 main 上的正式版自己比（docs/adr/0010，第 1 段第 08 张工单）。browserCheck.sh 最后拼进来跑。
+# 同一份编造数据（新原型/）、同样的窗口大小：把 main 上现在的网页现场打包，和这次的各画一遍，一页一页比，列出这次改了哪几页的样子。
+# PR 描述里写一行「截图要变的页面：窗口-废纸篓、设计规范页」（这次不改样子就写「截图要变的页面：无」），页面名照下面 shot_scenes 的第一栏；
+# 括号里的是说明、不算页面名（怎么读那一行在 工具/截图要变的页面.py）。
+# CI 里（检查配置把 PR 描述放进 HIMIND_PR_BODY）样子变了、却没写进这一行的页面算 ✗；本机跑只报出来、不拦。
+# 截图不存、不进仓库：变了的那几页，两边的截图和标出不同的图放在 /tmp/himind-shots/<仓库文件夹名>/<页面>/ 里看，每次跑先清掉
+# （按仓库文件夹分开：几个 worktree 同时跑检查时不互相清掉）。
+# 和哪一版比：HIMIND_BASE，默认 origin/main（本机比之前先 git fetch；CI 里检查配置先取一份 main）。网页和它一样、或者打包出来和它逐字节一样，就不比。
+
+shots=/tmp/himind-shots/${repo:t}
+rm -rf -- $shots
+base=${HIMIND_BASE:-origin/main}
+git -C $repo rev-parse -q --verify "$base^{commit}" >/dev/null || { print -r -- "✗ 截图对比：找不到要比的那一版 $base（本机先 git fetch；CI 里看检查配置有没有先取 main）"; return 1; }
+
+if git -C $repo diff --quiet $base -- web && [[ -z $(git -C $repo ls-files --others --exclude-standard -- web) ]]; then
+  print -r -- "✓ 截图对比：网页和 $base 一样，样子不会变，不用比"
+  return 0
+fi
+
+# —— 把 main 上的网页现场打包：依赖没变就借这边装好的，变了才另装一份
+main_web=$work/main/web
+mkdir -p $work/main
+git -C $repo archive $base web | tar -x -C $work/main
+if cmp -s $main_web/package-lock.json $web/package-lock.json; then
+  ln -s $web/node_modules $main_web/node_modules
+else
+  (cd $main_web && npm ci --silent --no-audit --no-fund)
+fi
+(cd $main_web && node_modules/.bin/vite build --logLevel error)
+# 打包出来和 main 一模一样（只改了网页的检查、小测试、注释这类不进网页的）：两边画出来必定一样，不用一页一页搭（省两分多钟）。
+# 打包是确定的：同一份代码在不同文件夹、不同时候打出来逐字节一样（2026-12-02 试过）；两边用的编造数据、各页的做法本来就是同一份
+if diff -rq $web/dist $main_web/dist >/dev/null 2>&1; then
+  print -r -- "✓ 截图对比：这次打包出来的网页和 $base 的逐字节一样，样子不会变，不用比"
+  return 0
+fi
+mkdir -p $site/main
+ln -s $main_web/dist $site/main/web
+ln -s $repo/新原型 $site/main/新原型
+# 公众号的假原版也是两边同一份（main 那一边原来没摆，公众号那一页在 main 上搭不起来，凡是网页有改动都报它变了）；
+# 假原版里框里那一段写的是相对地址，两边各用各的 page-frame.js
+ln -s $web/checks/pages $site/main/pages
+
+# —— 比哪几页：名字｜窗口宽x高｜打开哪一页｜先等到什么样｜然后做什么｜再等到什么样
+# 「然后做什么」用 ;; 隔开一步一步做：写成 mouse x,y 的是把鼠标挪到那里，别的是页面里跑的一句。
+# 两边用同一套做法，main 上搭不起来的算这页变了。
+win_ready='window.__fakeShell?.loaded === true && !!document.querySelector(".item-row, .empty-state")'
+open_row='document.querySelectorAll(".item-row")[1].click()'
+has_detail='!!document.querySelector(".tweet-detail")'
+# 废纸篓：main 上那份空着（写着「废纸篓为空」），有东西时等最上面的说明和自动打开的第一条都画好（分隔字段的是 |，这里不能写 ||）
+trash_ready='!!document.querySelector(".list-pane .empty-state, .list-pane .trash-note") && !!document.querySelector(".list-pane .empty-state, .tweet-detail")'
+# 设置（第 21 张工单）：点侧栏底部的齿轮，再点侧栏里的那一页（分组照界面整理第 07 张）
+open_settings='document.querySelector("[data-foot=settings]").click()'
+open_collect='document.querySelector("[data-tab=收集]").click()'
+# 「收集」里点进 iPhone 那一页：二维码打开接收以后才有（第 1 段第 25 张）
+open_phone="$open_settings;;$open_collect;;document.querySelector('.settings [data-row=iPhone] .set-end button').click()"
+open_phone+=";;document.querySelector('.settings [data-row=\"从 iPhone 收\"] [role=switch]').click()"
+phone_shown="!!document.querySelector('.settings .set-qr-code')?.complete && !!document.querySelector('.settings [data-group=快捷指令] .set-desc')"
+# 设置「模型」打开就快找一遍本机 AI 工具（假外框要 1.6 秒）：等假外框真找过一遍、找完，页面也不在转了再截，
+# 免得一边截到「正在查找」、一边截到还没开始找或已经找完，报成样子变了。
+# 条件里不能有竖线（这一页的几段用竖线隔开）。最下面「本地模型」那两行也要画出来
+models_ready='!!document.querySelector(".settings [data-model] .set-label") && !!document.querySelector(".settings [data-model=asr]")'
+models_ready+=' && window.__fakeShell.ai.asked.some((one) => one.path === "/v1/ai/local/find")'
+models_ready+=' && !window.__fakeShell.ai.local.searching && !document.querySelector(".settings [aria-busy]")'
+# 设置「AI 功能」：功能分配、收藏原因、视频转写、处理进度四样都读到了
+features_ready='!!document.querySelector(".settings [data-row=翻译] .select") && !!document.querySelector(".settings [data-group=收藏原因] .set-row")'
+features_ready+=' && !!document.querySelector(".settings [data-row=什么时候转] .select")'
+features_ready+=' && !!document.querySelector(".settings [data-group=处理进度] .set-label, .settings .q-card")'
+# 设置「备份」里「添加备份位置」弹出的菜单：点写着 text 的那一种（第 28 张工单）
+remote_menu='((text) => [...document.querySelectorAll(".menu:not([data-leaving]) [role=menuitem]")].find((m) => m.textContent.includes(text)).click())'
+# 设置「备份」有一个地方、四份历史版本（第 29 张工单）：时间都写死在往年，两边拍的时候差一分钟也一样
+backup_versions='Object.assign(window.__fakeShell.backup, { password: true, destinations: [{ id: "d1", kind: "folder", name: "T7", location: "/Volumes/T7/himind备份", reachable: true }], versions: { d1: [[16, 3, 12, 3456, 1288490188], [15, 3, 10, 3450, 1286000000], [11, 3, 11, 3402, 1250000000], [1, 3, 9, 3300, 1200000000]].map(([day, hour, minute, files, bytes], i) => ({ id: "v" + i, time: new Date(2025, 9, day, hour, minute).toISOString(), files, bytes })) } })'
+# 从备份还原（第 30 张工单）：像刚换了新 Mac（空的资料库、还没设密码），找到的那一份时间写死在往年；还原中那张停在 1,234 / 3,456 条不往下走
+backup_restore='Object.assign(window.__fakeShell.backup, { password: false, destinations: [], pick: "/Volumes/T7" }); Object.assign(window.__fakeShell.backup.restore, { blocked: null, checked: { ok: true, time: new Date(2025, 9, 16, 3, 12).toISOString(), files: 3456, bytes: 1288490188 } })'
+restore_fill='(() => { const box = document.querySelector(".sheet [data-field=backup_password] input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, "correct horse battery"); box.dispatchEvent(new Event("input", { bubbles: true })); })()'
+restore_files='Object.assign(window.__fakeShell.backup, { password: true, destinations: [{ id: "d1", kind: "folder", name: "T7", location: "/Volumes/T7/himind备份", reachable: true }] }); Object.assign(window.__fakeShell.backup.restore, { phase: "files", blocked: null, done: 1234, total: 3456, snapshot_time: new Date(2025, 9, 16, 3, 12).toISOString(), step: 1e9 })'
+open_library='document.querySelector("[data-tab=\"资料库\"]").click()'
+library_ready='!!document.querySelector(".settings .set-store-legend")'
+# 「收集」：四行入口、总表、「下载状态」里补下载那一行、图片清晰度都读到了
+collect_ready='!!document.querySelector(".settings [data-row=浏览器插件][data-state=on]") && !!document.querySelector(".settings [data-source=x]")'
+collect_ready+=' && !!document.querySelector(".settings [data-row=补下载]")'
+collect_ready+=' && /约为原图的/.test(document.querySelector(".settings [data-row=图片清晰度]")?.textContent ?? "")'
+# 文章页（第 31 张工单）：公众号这一段藏着，?sources=all 才露出来；等阅读页各段和封面、头像都下好（还在下的是 loading；淡入由下面停稳那一步等）。
+# 公众号点开是原版（公众号这条线第 03 张）：等框说了多高、假原版读完；main 上还是阅读页，等哪个都行
+open_wechat='document.querySelector(".sb-nav [data-source=wechat]").click()'
+# 侧栏的来源等计数回来才列全：公众号那一行出来了再点
+wechat_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=wechat]\")"
+article_shown='((el) => !!el && (el.tagName !== "IFRAME" ? true : el.contentDocument?.readyState === "complete"))'
+article_shown="$article_shown(document.querySelector(\".reading .rd-sec, .original-page[data-sized]\"))"
+article_ready="$article_shown && [...document.querySelectorAll(\".picture\")].every((p) => p.dataset.phase !== \"loading\")"
+# 图文页（第 32 张工单）：小红书这一段藏着，?sources=all 才露出来；等卡片墙摆好、详情的评论画出来、图都下好
+open_xhs='document.querySelector(".sb-nav [data-source=xhs]").click()'
+xhs_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=xhs]\")"
+note_ready='!!document.querySelector(".note-detail .note-cmts") && document.querySelectorAll(".note-card").length > 1 && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
+# Reddit 帖子的详情（Reddit这条线第 02 张）：等原帖、评论画出来，图都下好；main 上 Reddit 点开还是 AI 的阅读页，等阅读页各段也算。
+# 「Reddit评论」再往下滚到评论区（一层层、楼主、没展开的那一句）：等评论区出来再滚，阅读页没有评论区就不滚（这一步不写「||」，见上面）
+open_reddit='document.querySelector(".sb-nav [data-source=reddit]").click()'
+reddit_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=reddit]\")"
+reddit_shown='(!!document.querySelector(".reddit-detail .rdc-row") ? true : !!document.querySelector(".reading .rd-sec"))
+  && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
+to_comments='new Promise((ok) => { const t = Date.now(); const go = () => { const r = document.querySelector(".detail-pane .replies");
+  if (r ? true : !!document.querySelector(".reading .rd-sec") ? true : Date.now() - t > 8000) { r?.scrollIntoView({ block: "start" }); ok(true); }
+  else setTimeout(go, 50); }; go(); })'
+# 视频、文件页（第 33 张工单）：这一段藏着，?sources=all 才露出来；YouTube 等封面下好、文字稿画出来、嵌着的播放器（假中转页）说能放了，
+# 文件等 MD 排好、目录登记好
+open_youtube='document.querySelector(".sb-nav [data-source=youtube]").click()'
+youtube_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=youtube]\")"
+# YouTube 的详情另外要（标题简介的翻译、数字那一行，YouTube这条线第 05 张），晚一拍才添上数字那一行：等它出来再拍
+video_ready='!!document.querySelector(".video-detail .vd-line") && document.querySelectorAll(".video-card").length > 1
+  && !!document.querySelector(".video-detail .vd-counts") && document.querySelector(".vd-yt")?.dataset.phase === "ready"
+  && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
+open_files='document.querySelector(".sb-nav [data-source=file]").click()'
+files_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=file]\")"
+file_ready='!!document.querySelector(".file-detail .md-table") && !!document.querySelector(".detail-pane .toc-button")
+  && document.querySelectorAll("[data-row=file]").length > 1 && [...document.querySelectorAll(".md-img")].every((i) => i.complete)'
+# 知识库（第 34 张工单）：这一段藏着，?sources=all 才露出来；等条目列表和自动打开的第一条（相关、目录按钮）都画好
+open_kb='document.querySelector(".sb-nav [data-kb]").click()'
+kb_ready="$win_ready && !!document.querySelector(\".sb-nav [data-kb]\")"
+entry_ready='document.querySelectorAll(".kb-row").length > 1 && !!document.querySelector(".kb-entry .en-related") && !!document.querySelector(".detail-pane .toc-button")'
+# 进知识库的窗口：打开第一条推文按 L，等判断回来（第 1 步的五项都摆好）
+press_l='window.dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", bubbles: true, cancelable: true }))'
+judge_ready='document.querySelectorAll(".ing-field").length === 5 && !!document.querySelector(".ing-rel-row")'
+# 全部来源一起搜（搜索第 08 张）：?sources=all 收着几种来源，点侧栏「搜索全部内容」、搜「的」回车（main 上这一页还是只搜 X）；
+# 等结果列出来、自动打开的那一条画好（文章等阅读页各段）、图都下好
+search_all='document.querySelector(".sb-search .search-entry").click();;(() => { const box = document.querySelector(".search-panel .search-input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, "的"); box.dispatchEvent(new Event("input", { bubbles: true })); })();;document.querySelector(".search-panel .search-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))'
+all_ready='document.querySelectorAll(".list-pane .item-row").length > 1
+  && (document.querySelector(".detail-pane .reading") ? !!document.querySelector(".reading .rd-sec") : true)
+  && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
+# 外观（第 37 张工单）：到设置的外观，等纸样能点（读到后台记着的）；纸透的样子：选米灰、拉到 40%、回到列表
+open_look='document.querySelector("[data-tab=\"外观\"]").click()'
+look_ready='!!document.querySelector(".settings .set-paper:enabled")'
+# 统计（统计页第 01、02 张）：「收藏最多的作者」画上了（统计读到了），媒体表里的占用空间也写上了（已用空间另要一份），不截半截「—」
+stats_media='[...document.querySelectorAll(".settings [data-group=媒体] .stat-cell")].every((c) => c.textContent !== "—")'
+stats_ready="!!document.querySelector(\".settings [data-group=作者]\") && $stats_media"
+mi_set='const s = document.querySelector(".set-slider .slider-input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(s, "40");'
+mi_fire='s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true }));'
+mi_40="document.querySelector(\".set-paper[data-paper=mi]\").click();;(() => { $mi_set $mi_fire })();;document.querySelector(\".sb [data-leave]\").click()"
+full_key='window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", metaKey: true, shiftKey: true, bubbles: true, cancelable: true }))'
+sharing_ready='!!document.querySelector(".settings [data-group=给本机其他程序用] [role=switch]")'
+# 安装插件的引导（插件跟着himind走第 04 张）：插件从没装过，设置「收集」里点进插件那一页、点「安装引导」，再一步步点到第几步；
+# 示意图里一直转的动作截图前取消掉（settle_js），截的是每一步不动时的样子
+guide_never='window.__fakeShell.settings.plugin = { seenAt: null, savedAt: null, bundled: "0.4.6" }'
+guide_tab="$open_collect;;document.querySelector('.settings [data-row=浏览器插件] .set-end button').click()"
+guide_open="$guide_never;;$open_settings;;$guide_tab;;document.querySelector('.settings [data-row=插件] button').click()"
+guide_press() { print -r -- "[...document.querySelectorAll(\".guide button\")].find((b) => b.textContent === \"$1\").click()"; }
+guide_at() { print -r -- "document.querySelector(\".guide\")?.dataset.step === \"$1\""; }
+guide_here='window.__fakeShell.settings.plugin = { seenAt: new Date().toISOString(), savedAt: null, version: "0.4.6", bundled: "0.4.6" }'
+# 电脑上的视频（第 01 张）：照正式版的样子（?live）拖进一个苹果系统放不了的，等替换图和按钮画好、右下角那句话收起来
+drop_avi='(() => { const d = new DataTransfer(), at = document.querySelector(".list-pane .scroller"); d.items.add(new File(["a"], "老录像.avi"));'
+drop_avi+=' for (const t of ["dragenter", "drop"]) at.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); })()'
+cannot_ready='!!document.querySelector(".video-detail .vd-lost button") && !document.querySelector(".toast")'
+shot_scenes=(
+  "窗口-列表|1440x900|index.html|$win_ready||true"
+  "窗口-详情|1440x900|index.html|$win_ready|$open_row|$has_detail"
+  "窗口-侧栏收起|1280x800|index.html|$win_ready|$open_row|$has_detail"
+  "窗口-一栏|1000x800|index.html|$win_ready|$open_row|$has_detail"
+  "窗口-铺满|1440x900|index.html|$win_ready|$open_row;;$full_key|document.querySelector(\".win\")?.dataset.detail === \"full\""
+  "窗口-废纸篓|1440x900|index.html|$win_ready|document.querySelector('.sb-scope [data-scope=\"废纸篓\"]').click()|$trash_ready"
+  "窗口-没收过|1440x900|index.html?empty|$win_ready||true"
+  "窗口-公众号|1440x900|index.html?sources=all|$wechat_ready|$open_wechat|$article_ready"
+  "窗口-小红书|1440x900|index.html?sources=all|$xhs_ready|$open_xhs|$note_ready"
+  "窗口-YouTube|1440x900|index.html?sources=all|$youtube_ready|$open_youtube|$video_ready"
+  "窗口-Reddit|1440x900|index.html?sources=all|$reddit_ready|$open_reddit|$reddit_shown"
+  "窗口-Reddit评论|1440x900|index.html?sources=all|$reddit_ready|$open_reddit;;$to_comments|$reddit_shown"
+  "窗口-文件|1440x900|index.html?sources=all|$files_ready|$open_files|$file_ready"
+  "窗口-视频放不了|1440x900|index.html?sources=all&live|$win_ready|$drop_avi|$cannot_ready"
+  "窗口-知识库|1440x900|index.html?sources=all|$kb_ready|$open_kb|$entry_ready"
+  "窗口-搜索全部来源|1440x900|index.html?sources=all|$wechat_ready|$search_all|$all_ready"
+  "窗口-进知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$judge_ready"
+  "窗口-浮出侧栏|1280x800|index.html|$win_ready|$open_row;;mouse 600,400;;mouse 2,400|document.querySelector(\".win\")?.dataset.peek === \"in\""
+  "设计规范页|1440x900|design.html|document.readyState === \"complete\" && !!document.querySelector(\"[data-part]\")||true"
+  "设置-资料库|1440x900|index.html|$win_ready|$open_settings;;$open_library|$library_ready"
+  "设置-收集|1440x900|index.html|$win_ready|$open_settings;;$open_collect|$collect_ready"
+  "设置-收集-iPhone|1440x900|index.html|$win_ready|$open_phone|$phone_shown"
+  "设置-AI功能|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=\"AI 功能\"]').click()|$features_ready"
+  "设置-模型|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=模型]').click()|$models_ready"
+  "设置-关于|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=\"关于\"]').click()|!!document.querySelector(\".settings [data-group=开源软件]\")"
+  "设置-备份|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=\"备份\"]').click()|!!document.querySelector(\".settings [data-row=备份密码] button\")"
+  "设置-备份-服务器|1440x900|index.html|$win_ready|window.__fakeShell.backup.password = true;;$open_settings;;document.querySelector('[data-tab=\"备份\"]').click();;document.querySelector('.settings .set-add').click();;$remote_menu('服务器')|!!document.querySelector(\".sheet [data-field=login]\")"
+  "设置-备份-对象存储|1440x900|index.html|$win_ready|window.__fakeShell.backup.password = true;;$open_settings;;document.querySelector('[data-tab=\"备份\"]').click();;document.querySelector('.settings .set-add').click();;$remote_menu('对象存储')|!!document.querySelector(\".sheet [data-field=key_id]\")"
+  "设置-备份-历史版本|1440x900|index.html|$win_ready|$backup_versions;;$open_settings;;document.querySelector('[data-tab=\"备份\"]').click();;document.querySelector('.settings [data-row=历史版本] button').click()|document.querySelectorAll('.sheet [data-versions] .set-row').length === 4"
+  "设置-备份-从备份还原|1440x900|index.html|$win_ready|$backup_restore;;$open_settings;;document.querySelector('[data-tab=\"备份\"]').click();;document.querySelector('.settings [data-row=从备份还原] .set-end button').click();;document.querySelector('.sheet [data-field=path] button').click();;$restore_fill;;[...document.querySelectorAll('.sheet button')].find((b) => b.textContent === '查找备份').click()|!!document.querySelector(\".sheet [data-act=start]\")"
+  "设置-备份-还原中|1440x900|index.html|$win_ready|$restore_files;;$open_settings;;document.querySelector('[data-tab=\"备份\"]').click()|document.querySelector(\".settings [data-row=从备份还原]\")?.dataset.phase === \"files\""
+  "设置-给其他AI用|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=\"给其他 AI 用\"]').click()|$sharing_ready"
+  "设置-窄窗口|720x800|index.html|$win_ready|$open_settings;;$open_collect|$collect_ready"
+  "设置-外观|1440x900|index.html|$win_ready|$open_settings;;$open_look|$look_ready"
+  "设置-快捷键|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=\"快捷键\"]').click()|!!document.querySelector(\".settings .key-field:enabled\")"
+  "设置-统计|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=\"统计\"]').click()|$stats_ready"
+  "窗口-纸透|1440x900|index.html|$win_ready|$open_settings;;$open_look;;$mi_40|!!document.querySelector(\".win[data-paper-see]\") && $has_detail"
+  "安装引导-打开扩展程序页|1440x900|index.html|$win_ready|$guide_open|$(guide_at 0)"
+  "安装引导-开发者模式|1440x900|index.html|$win_ready|$guide_open;;$(guide_press 打开扩展程序页)|$(guide_at 1)"
+  "安装引导-拖入|1440x900|index.html|$win_ready|$guide_open;;$(guide_press 打开扩展程序页);;$(guide_press 下一步)|$(guide_at 2)"
+  "安装引导-已连接|1440x900|index.html|$win_ready|$guide_open;;$guide_here|$(guide_at done)"
+  "安装引导-小窗口|520x400|index.html|$win_ready|$guide_open;;$(guide_press 打开扩展程序页);;$(guide_press 下一步)|$(guide_at 2)"
+)
+# 动画调到几乎没有（--motion-scale，DESIGN.md 令牌区）：带着位移的动画放过以后，那一块的字在不同次里会落在差零点几个像素的地方，
+# 截出来每次都不一样（2026-11-10 实测：同一页搭两遍，详情里的英文字差几百个点）。写 0 不行：网页读到 0 当成没写、按 1 算
+no_motion='document.documentElement.style.setProperty("--motion-scale", "0.001")'
+# 工具栏那一条毛玻璃（.edge）截图前单独成一层（待定第 181 张）：不这样的话后台的 Chrome 每打开一回页面随机定一回糊不糊它底下滚上去的东西，
+# 同一页搭十回四六开两种（「窗口-Reddit评论」关闭按钮底下露不露出评论头像的顶，差 110 点），定了以后再截、挪动都不变；
+# 页面的样子、滚到哪、透明度一模一样，去掉遮罩也照样两种。单独成层以后连搭 24 回都是糊的那一种（本来的样子）。只在截图时加，himind 里不用（苹果的内核没这毛病）
+# 图上的深色小角标（动图的「GIF」、几张、时长）截图时不糊底下（--scrim-blur）：糊的时候浏览器给它单独画一层，规范页一万多像素高，
+# 窗口外面那一层偶尔没画完就截了，只剩一个方块、没有字和圆角（2026-12-22 连着两张单子报「设计规范页」变了，其实没变）
+steady_glass='(() => { const st = document.createElement("style");
+  st.textContent = ".edge { will-change: transform; } :root { --scrim-blur: none !important; }";
+  document.head.append(st); return true; })()'
+
+# 开着的那一条停 0.7 秒才算读过（useMarks 的 READ_AFTER_MS），侧栏那个来源的未读数跟着少一：截图前等它标好、数字跟上。
+# 不等的话截到「22」还是「21」看哪边快（2026-11-19 PR #95：外观让网页一打开多读一回设置，慢了一点就截早了）
+read_settled='(() => {
+  const id = Number(document.querySelector("[data-item-id][data-selected]")?.dataset.itemId);
+  const it = window.__fakeShell?.items.find((one) => one.id === id);
+  if (!it) return true;
+  if (!it.read) return false;
+  // 「未读」后面的数要等它跟上（侧栏来源旁写的是一共几条，不跟着变，待定第 151 张）：这一页数的是哪几个来源不一定，
+  // 不去算该是几，等它 0.8 秒不再变
+  const seg = [...document.querySelectorAll(".list-pane .segmented-option")].find((b) => b.textContent.trim() === "未读");
+  const now = seg?.dataset.count ?? "";
+  if (window.__unreadSeen !== now) { window.__unreadSeen = now; window.__unreadSince = Date.now(); return false; }
+  return Date.now() - window.__unreadSince > 800;
+})()'
+
+# 等页面停稳：字体和图片到齐、会停下来的动画都走完，一直转的（呼吸的小点）取消掉、显示它本来的样子（就是开头那一帧），焦点拿掉（不画闪烁的光标）。
+# 一直转的不能「暂停在开头」：截整页时浏览器重画，暂停着的那几个小点大多画成没有、偶尔又画出来，两边截图就时有时无（.scratch/检查/issues/06）
+settle_js='window.__settled = false; (async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await document.fonts.ready;
+  await Promise.all([...document.images].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+  for (let round = 0; round < 20; round++) {
+    await frame();
+    const moving = document.getAnimations().filter((a) => a.playState === "running" && a.timeline === document.timeline
+      && a.effect?.getComputedTiming().iterations !== Infinity);
+    if (!moving.length) break;
+    await Promise.race([Promise.all(moving.map((a) => a.finished.catch(() => 0))), new Promise((r) => setTimeout(r, 2000))]);
+  }
+  document.getAnimations().forEach((a) => { if (a.effect?.getComputedTiming().iterations === Infinity) a.cancel(); });
+  // 脚本推着动的（浮出的侧栏、详情跟着排，不是 CSS 动画，上面看不到）：侧栏、列表、详情几块的位置连着 3 帧不变才算停稳（待定第 08 张：「窗口-浮出侧栏」偶发截到详情的字错开一点）
+  const boxes = () => [...document.querySelectorAll(".sb, .list-pane, .detail-pane, .detail-col")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 2)).join(","); }).join("|");
+  for (let same = 0, last = boxes(), n = 0; same < 3 && n < 120; n++) { await frame(); const now = boxes(); same = now === last ? same + 1 : 0; last = now; }
+  document.activeElement?.blur?.();
+  await new Promise((r) => setTimeout(r, 150));
+  await frame();
+  window.__settled = true;
+})()'
+
+# 等到条件成立，最多 8 秒；成立回 0
+wait_for() {
+  local i
+  for i in {1..80}; do
+    [[ $(ab eval "!!($1)" 2>/dev/null) == true ]] && return 0
+    sleep 0.1
+  done
+  return 1
+}
+
+# 搭出一页：打开、等、做、再等、停稳；搭不起来回 1
+stage_scene() {
+  local root=$1 size=$2 page=$3 ready=$4 act=$5 after=$6 w h step
+  w=${size%x*} h=${size#*x}
+  ab set viewport $w $h >/dev/null
+  ab open "http://127.0.0.1:$port/$root/$page" >/dev/null
+  browser_open=1
+  wait_for "$ready" || return 1
+  # 一打开就自动开着的那一条也先等它标成读过：下面几步点得快慢不一样，「未读」后面的数会差一（待定第 57 张）。每回等之前忘掉上回看到的数
+  ab eval "window.__unreadSeen = undefined" >/dev/null
+  wait_for "$read_settled" || return 1
+  ab eval "$no_motion" >/dev/null
+  ab eval "$steady_glass" >/dev/null
+  # 鼠标先放到右下角不碰按钮的地方，免得停在哪个按钮上冒出悬停说明
+  ab mouse move $((w - 2)) $((h - 2)) >/dev/null
+  for step in ${(s:;;:)act}; do
+    if [[ $step == 'mouse '* ]]; then
+      step=${step#mouse }
+      ab mouse move ${step%,*} ${step#*,} >/dev/null
+    else
+      ab eval "$step" >/dev/null 2>&1 || return 1
+    fi
+    sleep 0.3
+  done
+  wait_for "$after" || return 1
+  ab eval "window.__unreadSeen = undefined" >/dev/null
+  wait_for "$read_settled" || return 1
+  ab eval "$settle_js" >/dev/null
+  wait_for 'window.__settled === true' || return 1
+}
+
+# 两张图有几个点不一样；比不了（大小不一样）回 -1。第四个是容差：差到多少才算一个点
+diff_count() {
+  ab --json diff screenshot --threshold "$4" --baseline "$1" --output "$2" ${3:+--full} 2>/dev/null | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)["data"]
+    print(data["differentPixels"])
+except Exception:
+    print(-1)'
+}
+
+# 截图单开一个浏览器，不用显卡画图（只用 CPU 画；合成照旧用显卡，透明、模糊不变）：显卡画圆角、矢量小图标的毛边有两种画法，
+# 机器一挤就随机换一种，main 和这次各截一回就可能一边一种（待定第 119、131 张：在 CI 虚拟机里压着 CPU 截同一页 20 回，
+# 默认 3～4 回换了样；只用 CPU 画，压着和不压一共 30 回全一样）。没过、被打断时由 browserCheck.sh 的 cleanup 关掉它
+shot_session=$session-shots
+ab() { AGENT_BROWSER_SESSION=$shot_session AGENT_BROWSER_ARGS=--disable-gpu-rasterization agent-browser "$@"; }
+ab close >/dev/null 2>&1 || true
+# 关掉以后紧接着的头一句偶尔收到 EOF、没做成（2026-12-10 虚拟机里碰到，窗口大小没设上），先开一页空白垫一下
+ab open about:blank >/dev/null 2>&1 || ab open about:blank >/dev/null
+
+changed=()
+# 每页差了多少：没过时连同截图另存的地方一起印（待定第 119 张：设计规范页偶发「变了」，单独再跑一回把截图清掉了，看不到差在哪）
+typeset -A how
+for scene in $shot_scenes; do
+  parts=("${(@s:|:)scene}")
+  name=$parts[1]
+  full=""
+  [[ $parts[3] == design.html ]] && full=1
+  mkdir -p $shots/$name
+  main_ok=1
+  if stage_scene main/web "${(@)parts[2,6]}"; then
+    ab screenshot ${full:+--full} $shots/$name/main.png >/dev/null
+  else
+    main_ok=""
+  fi
+  stage_scene web "${(@)parts[2,6]}" || { print -r -- "✗ 截图对比：这次的「$name」搭不起来（等不到：$parts[4] / $parts[6]）"; return 1; }
+  if [[ -z $main_ok ]]; then
+    # 算这页变了，但说清是 main 上搭不起来、没有 main 的截图可比（不然看着像真的变了，查半天）
+    print -r -- "  截图对比：main 上「$name」搭不起来（等不到：$parts[4] / $parts[6]），算这页变了"
+    count=-1
+    how[$name]="main 上搭不起来"
+  else
+    # 差得明显的一个点都不许有；浅灰变白、淡淡的细线这种差得浅的（4/255 以上），满 100 点才算：
+    # 整页截图时浏览器把圆角的边画成两种样子之一，设计规范页有 56 个点时有时无（待定第 72 张）
+    # （第 72 张和第 119、131 张多半是同一个根子：显卡画图有两种毛边。现在截图只用 CPU 画，这条放宽先留着，看一阵不再碰到再收）
+    count=$(diff_count $shots/$name/main.png $shots/$name/不同.png "$full" 0.1)
+    how[$name]="差得明显的 $count 点"
+    if [[ $count == 0 ]]; then
+      count=$(diff_count $shots/$name/main.png $shots/$name/不同.png "$full" 0.015)
+      how[$name]="差得浅的 $count 点"
+      (( count > 0 && count < 100 )) && count=0
+    fi
+  fi
+  if [[ $count == 0 ]]; then
+    rm -rf -- $shots/$name
+  else
+    ab screenshot ${full:+--full} $shots/$name/这次.png >/dev/null
+    changed+=($name)
+  fi
+done
+ab close >/dev/null 2>&1 || true
+
+if (( ! $#changed )); then
+  rm -rf -- $shots
+  print -r -- "✓ 截图对比：和 $base 比，$#shot_scenes 页的样子都没变"
+  return 0
+fi
+if [[ -z ${HIMIND_PR_BODY+x} ]]; then
+  print -r -- "✓ 截图对比（本机只报、不拦）：和 $base 比，样子变了的页面：${(j:、:)changed}（两边的截图和标出不同的图在 $shots/）"
+  return 0
+fi
+# 没过时把这一回的截图另存一份：入口照规矩单独再跑一回时先清掉 $shots，原来那份就没了；另存的不清（虚拟机关机时跟着 /tmp 没了）
+keep_shots() {
+  local keep=${shots}-没过/$(date +%m%d-%H%M%S) said=() one
+  for one in $changed; do said+="$one ${how[$one]}"; done
+  # 这一串开着 set -e：另存没成只说一声，照样印、照样算没过
+  { mkdir -p ${keep:h} && cp -R $shots $keep } || keep="（另存没成）"
+  print -r -- "  截图对比：差了多少——${(j:；:)said}；这一回的截图另存在 $keep（单独再跑不清）"
+}
+# CI 里：PR 描述里写了哪几页要变
+declared=("${(@f)$(HIMIND_PR_BODY=$HIMIND_PR_BODY python3 $repo/工具/截图要变的页面.py)}")
+if [[ ${declared[1]-} == 没写 ]]; then
+  print -r -- "✗ 截图对比：样子变了的页面：${(j:、:)changed}；PR 描述里没有「截图要变的页面：」这一行，写上这次要变哪几页（不改样子写「无」）"
+  keep_shots
+  return 1
+fi
+unexpected=(${changed:|declared})
+if (( $#unexpected )); then
+  print -r -- "✗ 截图对比：这几页的样子变了，PR 描述的「截图要变的页面」里没写：${(j:、:)unexpected}（两边的截图和标出不同的图在检查现场的 $shots/）"
+  keep_shots
+  return 1
+fi
+print -r -- "✓ 截图对比：和 $base 比，样子变了的页面都是 PR 描述里写了要变的：${(j:、:)changed}"

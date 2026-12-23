@@ -1,0 +1,151 @@
+/* 「要不要找一找」那一块（FindCard.tsx；DESIGN.md「「要不要找一找」卡片」）：光晕卡片——白底上左上角一团淡蓝、右下角一团淡紫，
+   一圈淡蓝细边（2026-12-15 用户在三种小样里挑的）。
+   在文章列表最上面（list）：卡的左右边就是列表行灰块的左右边（--row-inset），里面左右留白让圆贴着头像那一列、按钮贴着内容线（--row-x） */
+.find-card {
+  --find-x: calc(var(--row-x) - var(--row-inset));
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-12);
+  padding: var(--sp-16) var(--find-x);
+  border-radius: var(--r-float);
+  background: var(--c-find-glow-blue), var(--c-find-glow-lilac), var(--c-block);
+  box-shadow: var(--sh-find);
+}
+
+.find-card[data-where='list'] {
+  margin: 0 var(--row-inset) var(--sp-12);
+}
+
+/* 推文列表里和一条推文同一副骨架（界面整理第 02 张）：通栏直角、没有框，光直接打在纸上；和第一条之间的细线是列表开头那条（itemList.css），
+   几张挨着时中间也是一条细线。伸到两边多少（--flush、--flush-r）是列表算好的 */
+.post-list .find-card[data-where='list'] {
+  position: relative;
+  margin: 0 calc(-1 * var(--flush-r)) 0 calc(-1 * var(--flush));
+  padding: var(--sp-20) calc(var(--flush-r) + var(--row-x)) var(--sp-20) calc(var(--flush) + var(--row-x));
+  border-radius: 0;
+  background: var(--c-find-glow-blue), var(--c-find-glow-lilac);
+  box-shadow: none;
+}
+
+.post-list .find-card[data-where='list'] + .find-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--line-box);
+  background: linear-gradient(var(--c-hairline) 50%, transparent 50%);
+}
+
+/* 一个分类那一页空着时：在空状态那段话下面占满一行，卡本身窄一些、居中，里面的字照样靠左 */
+.empty-state-acts > .find-notes {
+  flex-basis: 100%;
+}
+
+.find-card[data-where='page'] {
+  --find-x: var(--sp-20);
+  width: min(100%, var(--drop-card-w));
+  box-sizing: border-box;
+  margin: var(--sp-8) auto 0;
+  text-align: left;
+}
+
+/* 圆和列表里的头像一样大：蓝到紫的渐变里一颗白色小星；找完是绿底白对勾，停下是灰底灰暂停 */
+.find-card-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+  border-radius: var(--r-full);
+  background: var(--c-find-badge);
+  color: var(--c-on-accent);
+}
+
+.find-card[data-find='done'] .find-card-badge {
+  background: var(--c-success);
+}
+
+.find-card[data-find='stopped'] .find-card-badge {
+  background: var(--c-fill);
+  color: var(--c-icon);
+}
+
+.find-card-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 标题至少和圆一样高、字竖着居中：一行的标题正好对着圆心。字包在一个 span 里，名字跟着字一起排 */
+.find-card-title {
+  display: flex;
+  align-items: center;
+  min-height: var(--avatar-md);
+  margin: 0;
+  font: var(--type-ui-strong);
+  color: var(--c-text);
+  text-wrap: pretty;
+}
+
+.find-card-name {
+  white-space: nowrap;
+}
+
+.find-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-6);
+  margin-top: var(--sp-4);
+}
+
+.find-card-more {
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+/* 进度条铺满，右边写查到第几条（数字等宽，走的时候不左右跳） */
+.find-card-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  margin-top: var(--sp-8);
+}
+
+.find-card-progress .progress {
+  flex: 1;
+}
+
+.find-card-count {
+  flex: none;
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+
+/* 没问通的原因：接口回来的话可能很长，最多两行，悬停看全文 */
+/* 正等着接口缓过来：小钟和一句话，和进度条左边对齐 */
+.find-card-note {
+  display: flex;
+  gap: var(--sp-6);
+  align-items: center;
+  margin: var(--sp-8) 0 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.find-card-problem {
+  display: -webkit-box;
+  margin: var(--sp-8) 0 0;
+  overflow: hidden;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.find-card-acts {
+  display: flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: var(--sp-8);
+}

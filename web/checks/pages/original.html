@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!-- 网页检查用的假原版（公众号这条线第 03 张，originalPage.sh）：照微信电脑版文章页最要紧的几层摆（版面 677 宽、两边留 20、正文在 #js_content），
+     里面一个视频小部件写死 677 宽（比正文那一栏宽，要等比缩小）；正文里几张图（「图片」文件夹里编的纯色图）：两张大图能看大图，
+     小图标、细分隔线、带链接的那张不算；三张照微信记着原图的高宽比和宽（data-ratio、data-w），只在备份里时照它占位（restoreArticle.sh）。真的原版不许跑程序、框里那一段由外框放进去；
+     这里检查服务直接用 script 引打包好的 page-frame.js 代替。假外框给每篇的地址都指向这一份（src/bridge/lib/fake/checkFiles.ts）。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:">
+  <title>假原版</title>
+  <style>
+    body { margin: 0; background: #fff; color: #333; font-family: -apple-system, sans-serif; }
+    .rich_media_area_primary_inner { max-width: 677px; margin: 0 auto; padding: 32px 20px 40px; box-sizing: border-box; }
+    #activity-name { margin: 0 0 14px; font-size: 22px; line-height: 1.4; }
+    #meta_content { margin: 0 0 22px; color: #999; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div class="rich_media_area_primary_inner">
+    <h1 id="activity-name">假原版：检查用的公众号文章</h1>
+    <div id="meta_content">原创 · 检查用的公众号</div>
+    <div id="js_content">
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 1 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 2 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 3 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <section style="margin: 0 0 24px;"><img src="图片/1.webp" alt="" style="display: block; width: 100%;"></section>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 4 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 5 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <section style="margin: 0 0 24px;"><img src="图片/3.webp" alt="" data-ratio="1" data-w="32" style="width: 32px;"></section>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 6 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <section style="margin: 0 0 24px;"><img src="图片/4.webp" alt="" data-ratio="0.015625" data-w="640" style="display: block; width: 100%;"></section>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 7 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 8 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <section style="margin: 0 0 24px;"><a href="https://example.com/photo"><img src="图片/1.webp" alt="" style="display: block; width: 100%;"></a></section>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 9 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 10 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <section style="margin: 0 0 24px;">
+        <img src="图片/2.webp" alt="" data-ratio="0.4166666666666667" data-w="1200" style="display: block; width: 100%;">
+      </section>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 11 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 12 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 13 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 14 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 15 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 16 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 17 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 18 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 19 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 20 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 21 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 22 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 23 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <p style="margin: 0 0 24px; font-size: 17px; line-height: 1.75;">第 24 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。</p>
+      <section class="video_iframe" data-himind-width="677" style="display: block; width: 677px; height: 380px; background: #222; color: #fff;">视频</section>
+      <!-- 视频号卡片这类：写死的宽在小部件自己的隐藏层里（微信的程序存的时候画好的） -->
+      <mp-common-videosnap data-himind-width="677" style="display: block; margin-top: 24px;">
+        <template shadowrootmode="open">
+          <div style="width: 677px; height: 300px; background: #333; color: #fff;">视频号</div>
+        </template>
+      </mp-common-videosnap>
+      <!-- 公众号自己的视频（公众号这条线第 20 张）：外面一层是插件记了宽度的小部件，里面那层的 id 带着微信给的编号 -->
+      <span data-himind-width="677" style="display: block; width: 677px; height: 380px; margin-top: 24px; background: #111; color: #fff;">
+        <div id="js_mpvedio_wrapper_wxv_4800000000000000001" style="position: relative; height: 100%;">公众号视频</div>
+      </span>
+      <p style="margin: 24px 0 0;"><a href="https://example.com/">原版里的一个链接</a></p>
+    </div>
+  </div>
+  <!-- 相对地址：截图对比时 main 那一边的假原版在 /main/pages/，用 main 自己打包的这一段 -->
+  <script src="../web/page-frame.js"></script>
+</body>
+</html>

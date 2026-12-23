@@ -1,0 +1,18 @@
+/* PROTOTYPE — 纸：收藏各来源和知识库的内容板上铺一张纸（名单和每种纸的不透明度在 纸.js，设置「外观」里换，全应用共用一种）。
+   列表是纸上的一块白，详情不垫白块、字直接写在纸上。设置和设计规范页不铺纸，就是玻璃内容板（照 Craft）。
+   只换底色，字和按钮的颜色不跟着变。只引用令牌 */
+
+/* 纸面：桌面先拉到同一个亮度、盖内容板那层玻璃，最上面再盖纸（--paper-layer：不透明度已经算进颜色里，「透明」是一层透明）。
+   内容板和所有要跟内容板一模一样的地方都照这一份画、都钉在窗口上（fixed）：吸顶的回复栏、停住的播放区、盖在列表上的详情、工具栏毛玻璃底下那层、设置里的纸样和样张。
+   所以纸透的时候也和内容板对得严丝合缝，看不出一条色带，底下滚过去的字也透不出来 */
+.stage, .win[data-detail="overlay"] .detail-scroll, .win[data-cover] .detail-scroll, .replies-bar, .vd-stage, .vd-stage::after, .detail-inner > .edge::before, .set-paper i, .set-paper-demo {
+  background: var(--paper-layer, linear-gradient(transparent, transparent)), linear-gradient(var(--glass-content), var(--glass-content)), linear-gradient(var(--glass-lum), var(--glass-lum)), var(--wallpaper);
+  background-blend-mode: normal, normal, luminosity; background-attachment: fixed; }
+.win:is([data-ws="设置"], [data-ws="设计"]) .stage { --paper-layer: linear-gradient(transparent, transparent); }
+
+/* 详情直接写在纸上，纸可能透出底下的玻璃（透明、淡蓝往下、调透了的纸）：次要的小字一律用玻璃上那档灰，每种纸上都过 4.5:1 */
+.win:not([data-ws="设置"], [data-ws="设计"]) .detail-pane { --c-text-2: var(--c-text-2-glass); }
+
+/* 详情：不垫白块，字直接在纸上（外壳给详情的滚动区标了 bare）。工具栏那一条的毛玻璃：底下垫一层同样的纸面、留六成，其余透出糊开的内容 */
+.detail-inner > .edge { background: none; }
+.detail-inner > .edge::before { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: var(--bar-mix); }

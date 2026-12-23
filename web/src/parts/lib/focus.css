@@ -1,0 +1,6 @@
+/* 用键盘挪到的零件外面一圈强调色（DESIGN.md「零件」）；鼠标点的不画（:focus-visible）。
+   输入框不用它：聚焦时一律白底加一条细边，不要彩色光圈 */
+.part-focus:focus-visible {
+  outline: var(--focus-w) solid var(--c-focus);
+  outline-offset: 0;
+}

@@ -1,0 +1,57 @@
+/* 文件详情（照新原型 样式-文件.css）：和公众号、MD 这些读的内容一样宽、一样离顶 */
+.file-detail { padding: calc(var(--list-top) + var(--sp-16)) 0 calc(var(--sp-48) * 2); }
+/* 详情下面那一块 himind 信息（item-info 模块）：正文最下面，隔一段（32） */
+.file-detail > .item-info { margin-top: var(--sp-32); }
+
+/* 头：角标、标题、文件名和大小 */
+.file-head { display: flex; align-items: center; gap: var(--sp-16); margin-bottom: var(--sp-12); }
+.file-head-text { min-width: 0; }
+/* 和知识库条目一样用长文的大标题：MD 里的小节标题是 22，文档标题也是 22 的话两级分不出来 */
+.file-title { margin: 0; font: var(--type-title); color: var(--c-text); overflow-wrap: anywhere; }
+.file-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-6); margin-top: var(--sp-2); font: var(--type-ui); color: var(--c-text-2); }
+.file-fact { min-width: 0; overflow-wrap: anywhere; }
+.file-fact + .file-fact::before { content: '·'; margin-right: var(--sp-6); }
+
+/* 「一句话看懂」：一圈细边的块 */
+.file-abstract { padding: var(--sp-16) var(--sp-20); border-radius: var(--r-float); box-shadow: var(--sh-outline); }
+.file-abstract-label { font: var(--type-caption-strong); color: var(--c-text-2); }
+.file-abstract p { margin: var(--sp-6) 0 0; font: var(--type-body); color: var(--c-text); }
+
+/* PDF：一页一页往下排，每页和上面的标题一样宽，是一张白纸，靠一圈阴影从纸上显出来，外面不另垫灰底 */
+.pdf-pages { display: flex; flex-direction: column; gap: var(--sp-24); margin-top: var(--sp-24); }
+/* 样例的 PDF 页：字小一号，像缩小了的纸 */
+.pdf-page {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--pdf-page-ratio);
+  padding: 9% 10%;
+  box-sizing: border-box;
+  background: var(--c-block);
+  box-shadow: var(--sh-page);
+  font: var(--type-caption);
+  font-family: var(--font-serif);
+  color: var(--c-text);
+}
+.pdf-h { margin-bottom: var(--sp-12); font: var(--type-title-sm); font-family: var(--font-serif); }
+.pdf-page p { margin: 0 0 var(--sp-12); }
+.pdf-no { position: absolute; right: 0; bottom: 5%; left: 0; font: var(--type-caption); color: var(--c-text-2); text-align: center; }
+.pdf-more { font: var(--type-ui); color: var(--c-text-2); text-align: center; }
+/* 真 PDF：外面这一层定大小、裁圆角，里面是系统的预览（窄了整个缩小，见 PdfFrame.tsx） */
+.pdf-box {
+  height: calc(100vh - var(--pdf-frame-room) - var(--h-foot));
+  min-height: var(--pdf-frame-min);
+  margin-top: var(--sp-24);
+  overflow: hidden;
+  border-radius: var(--r-float);
+}
+.pdf-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--c-fill);
+  transform-origin: 0 0;
+}
+
+.file-note,
+.file-failed { margin-top: var(--sp-16); font: var(--type-ui); color: var(--c-text-2); }

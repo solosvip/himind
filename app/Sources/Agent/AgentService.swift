@@ -1,0 +1,350 @@
+import Foundation
+import Shared
+
+// 常驻后台跑起来的样子：打开资料库，开始听本地接口。main 和检查都经这里启动，检查走的就是用户用的那一套。
+struct AgentService: Sendable {
+    let library: Library
+    let downloads: Downloads
+    /// 慢慢下的队伍：补下载、导入以后补头像（媒体下载第 02 张）
+    let slow: SlowDownloads
+    let links: XLinkCollector
+    /// AI 模型名单（设置「AI 功能」，翻译要用哪个模型也问它）
+    let ai: AIModelBook
+    /// iPhone 快捷指令的收件箱（设置「收集」）
+    let inbox: PhoneInbox
+    /// Telegram 机器人（设置「收集」）
+    let bot: TelegramBot
+    /// 备份（设置「备份」）
+    let backups: Backups
+    /// 到时候自动备份、好久没备份成发通知（第 29 张）
+    let scheduler: BackupScheduler
+    /// 从备份还原（第 30 张）
+    let restorer: Restorer
+    /// 导入旧推文数据库（第 35 张）
+    let importer: OldTweetImporter
+    /// 导出整条收藏（媒体下载第 04 张）
+    let exporter: Exporter
+    /// 视频转文字的队伍（视频转文字第 01 张）
+    let transcriber: Transcriber
+    /// 本地模型：语义搜索的下载、向量服务（搜索第 04 张）
+    let semantic: SemanticSetup
+    /// 本地模型：本地语音识别的下载、语音识别服务（视频转文字第 03 张）
+    let speech: SpeechSetup
+    /// 新存的马上算向量（搜索第 05 张）
+    let semanticWorker: SemanticWorker
+    /// 新收藏自动放分类（快速决策和技能第 12 张）
+    let filer: AutoFiler
+    /// 新建分类以后在「尚未归类」里找一遍（快速决策和技能第 15 张）
+    let categoryFinder: CategoryFinder
+    /// 不急的什么时候算（本地处理队列，搜索第 06 张）
+    let localQueue: LocalQueue
+    let port: UInt16
+    /// 普通网页的原版缺的，存下以后自己补（网页这条线第 03 张）
+    let pageParts: PageParts
+    /// 共享给本机其他程序（docs/adr/0018）：开关、程序钥匙；那个服务（端口被占着没开起来是 nil）
+    let sharing: ModelSharing
+    let sharingServer: SharingServer?
+    /// 开后台时以前存的收藏补记视频的那一遍（媒体下载第 03 张；检查等它跑完）
+    let oldVideos: Task<Void, Never>
+    /// 开后台时看上回导入旧推文要不要接着导的那一下（检查等它读完上回的记录，再自己另开导入器导，见 TestAgent.start）
+    let importResumed: Task<Void, Never>
+    private let server: HTTPServer
+
+    struct PortTaken: Error, CustomStringConvertible {
+        let port: UInt16
+        var description: String { "端口 \(port) 已经有程序在听，可能已经开着一个 himind 后台" }
+    }
+
+    /// port 写 0 由系统挑一个空着的（检查用，绝不碰 17861）。now、timeZone 给检查固定时间和时区，network 给检查换成不上网的，
+    /// eventsHold 给检查把推送的等待调短，secrets 给检查换成记在内存里的（不碰钥匙串）；
+    /// phoneList 是手机发来的放在哪：只有用户的正式资料库才给提醒事项，不写就是资料库里的一个文件夹（碰不到用户的提醒事项），phoneEvery 隔多久看一眼；
+    /// telegramSecrets 是机器人口令的那一组钥匙串（检查换成记在内存里的），telegramBase 是 Telegram 的接口（检查换成本机的假 Telegram），telegramRetry 连不上时隔多久再试；
+    /// backupSecrets 是备份密码的那一组钥匙串（检查换成记在内存里的），speechSecrets 是语音识别密钥的那一组（同上），transcribeChunk 转文字时声音每几秒切一段（检查调短），restic 是备份程序在哪（应用里带的；检查给 工具/取外部程序.sh 下的），
+    /// sftpCommand 给检查用：备份到服务器时不开 ssh，用这条命令当 SFTP 服务器；
+    /// backupNotifier 是好久没备份成时怎么通知（只有装好的 himind 用系统通知），backupEvery 隔多久看一回该不该自动备份；
+    /// restart 是从备份还原拿回数据库以后怎么重开后台（main 里退出，系统马上拉起；检查里另起一个），restoreRetry 还原断了隔多久再试；
+    /// semanticSources 是语义搜索的运行环境和模型从哪下（检查换成本机的假下载源），embeddingScript 是向量服务的脚本（应用里带的；检查换成假的），
+    /// embeddingIdle 向量服务闲多久叫它退出，semanticRetry 下载断了隔多久再要（本地语音识别也照它）；
+    /// speechSources、speechScript、speechIdle 是本地语音识别的那三样（视频转文字第 03 张，同上）；
+    /// machine 是本地处理队列看的这台电脑现在怎样（多久没人动、插没插电；检查换成假的），queueEvery 本地处理队列隔多久看一回，queueSlowPause 慢速时每条之间歇多久；
+    /// memory 是两个本地模型的内存统筹从哪看可用内存（这台 Mac 的；检查版本机真跑写 --memory 假装少，检查里换成假的）
+    /// stallSwitch：只给检查，开了以后多一条让资料库卡住的接口（StatusRoutes，待定 33）
+    /// wechatEndpoints 是公众号原版里的视频现取时文章页去哪取（检查换成本机的假微信，WechatVideos）；
+    /// shortLinks 是手机发来的小红书、抖音、Reddit 短链接去哪问跳到哪（检查换成本机的假服务，ShortLinks）
+    /// finder 是像在访达里那样双击打开文件、把文件放进废纸篓（排版样式；检查换成假的，不真开编辑器、不往废纸篓里扔）
+    /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
+    /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
+    /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
+    /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
+    static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
+                      network: URLSessionConfiguration = Downloads.network,
+                      eventsHold: Duration = .seconds(WindowAPI.holdSeconds),
+                      linkEndpoints: XLinkClient.Endpoints = .live, wechatEndpoints: WechatVideos.Endpoints = .live,
+                      shortLinks: ShortLinks.Endpoints = .live,
+                      secrets: any AISecrets = KeychainSecrets.live,
+                      phoneList: PhoneList? = nil, phoneEvery: Duration = .seconds(10),
+                      telegramSecrets: any AISecrets = KeychainSecrets.telegram, telegramBase: URL = TelegramBot.live,
+                      telegramRetry: Duration = .seconds(30), backupSecrets: any AISecrets = KeychainSecrets.backup,
+                      speechSecrets: any AISecrets = KeychainSecrets.transcribe, transcribeChunk: Double = 600,
+                      restic: URL? = Restic.bundled, sftpCommand: String? = nil,
+                      backupNotifier: any BackupNotifier = SilentNotifier(), backupEvery: Duration = .seconds(60),
+                      restart: @escaping @Sendable () -> Void = {}, restoreRetry: Duration = Restorer.retryAfter,
+                      backfillPace: BackfillPace = .live,
+                      semanticSources: SemanticSources = .live, embeddingScript: URL? = EmbeddingService.bundledScript,
+                      embeddingIdle: Duration = .seconds(600), semanticRetry: Duration = .seconds(5),
+                      speechSources: ModelDownloads = SpeechSources.live, speechScript: URL? = SpeechSetup.bundledScript, speechIdle: Duration = .seconds(600),
+                      machine: (@Sendable () -> BackupSchedule.Machine)? = nil, queueEvery: Duration = .seconds(60),
+                      queueSlowPause: Duration = .seconds(3), memory: MemoryGate.Reading = .system(SystemMemory.available),
+                      searchHold: HoldTimer = .after(MemoryGate.searchHold), stallSwitch: Bool = false,
+                      sources: [Source] = Source.all, localAskers: @escaping LocalAskers = { _, _ in nil },
+                      finder: FinderActions = .system, localTools: LocalToolSearch.Tools? = nil,
+                      chatgptSecrets: any AISecrets = KeychainSecrets.chatgpt, chatgpt endpoints: ChatGPTEndpoints = .live,
+                      sharingPort: UInt16 = 0, programSecrets: any AISecrets = KeychainSecrets.programs,
+                      bundledPlugin: String? = PluginHome.bundledVersion(), youtubeReleases: YouTubeToolReleases? = nil,
+                      videoConverter: VideoConverter = .live) throws -> AgentService {
+        // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
+        RestoreRecord.swapIfPending(root)
+        let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
+        // 公众号原版里的视频：窗口点了现取、下载工人要下时也找它现取文章页拿新地址（公众号这条线第 20、23 张）
+        let wechatVideos = WechatVideos(library: library, network: network, endpoints: wechatEndpoints)
+        let downloads = Downloads(library: library, network: network, wechat: { try await wechatVideos.request(item: $0, video: $1) })
+        // 慢慢下的队伍：补下载和几条一起导出在这里按网站轮流（同一网站一次一个）
+        let turns = HostTurns(pace: backfillPace)
+        let slow = SlowDownloads(library: library, fetcher: downloads.fetcher, turns: turns)
+        // 本机 AI 工具：和找一样只在装好的 himind 里接上（检查、检查版不跑真的 claude，检查里给假的问法）
+        let localAsk = localTools.map { _ in
+            LocalAsk(stored: { id in try await library.localToolInUse(id) }, home: FileManager.default.homeDirectoryForCurrentUser)
+        }
+        // 用 ChatGPT 订阅（第 05 张）：登录存在钥匙串，问的时候直接问 OpenAI 的接口
+        let chatgpt = ChatGPTAccount(secrets: chatgptSecrets, endpoints: endpoints, network: network, now: now)
+        let ai = AIModelBook(library: library, secrets: secrets, client: AIClient(network: network), localTools: localAsk?.askers ?? localAskers,
+                             localSearch: localTools.map { LocalToolSearch(library: library, tools: $0) }, accounts: { chatgpt.askers($0, $1) })
+        // 手机发来的公众号链接、拿不全的推文：快捷指令、Telegram 记进收件箱的名单，插件存下那一条就划掉（公众号这条线第 09、17 张）
+        let waiting = WaitingLinks(library: library, short: ShortLinks(network: network, endpoints: shortLinks))
+        let links = XLinkCollector(library: library, downloads: downloads, client: XLinkClient(network: network, endpoints: linkEndpoints), waiting: waiting)
+        let inbox = PhoneInbox(library: library, collector: links, waiting: waiting,
+                               list: phoneList ?? .folder(root.appending(path: "手机发来的")), every: phoneEvery)
+        let bot = TelegramBot(library: library, collector: links, waiting: waiting, secrets: telegramSecrets, base: telegramBase,
+                              network: network, retry: telegramRetry)
+        let backups = Backups(library: library, secrets: backupSecrets, program: restic ?? URL(filePath: "/没有/restic"), sftpCommand: sftpCommand)
+        let scheduler = BackupScheduler(backups: backups, notifier: backupNotifier, every: backupEvery)
+        let restorer = Restorer(library: library, backups: backups, restart: restart, retry: restoreRetry)
+        let importer = OldTweetImporter(library: library, downloads: downloads, slow: slow)
+        // 没有字幕的 YouTube 视频转文字、导出 YouTube 视频要的两样小工具，放在资料库的运行环境里（YouTube这条线第 08、09 张；检查换成本机的假 GitHub）
+        let youtubeTools = YouTubeTools(runtimes: library.folder(.runtimes), releases: youtubeReleases ?? .live(network: network),
+                                        download: FileDownload(network: network, retryAfter: semanticRetry), now: library.now)
+        let exporter = Exporter(library: library, fetcher: downloads.fetcher, turns: turns,
+                                youtube: YouTubeVideoFile(download: YouTubeDownload(tools: youtubeTools, browser: "chrome"), converter: videoConverter))
+        // 本地模型（语义搜索、本地语音识别）共用的 uv、Python 一次只让一个装
+        let modelDownload = FileDownload(network: network, retryAfter: semanticRetry)
+        let runtimeTurns = RuntimeTurns()
+        // 两个本地模型要把模型装进内存前都问它：内存够一起跑，不够先卸闲着的、再不够排队（docs/adr/0012）
+        // 按意思搜要用内存时后台在做的让路，搜完向量模型留 searchHold（一分钟）再让回去（第 04 张）
+        let memoryGate = MemoryGate(memory, hold: searchHold)
+        let speech = SpeechSetup(library: library, downloads: speechSources, download: modelDownload, turns: runtimeTurns, idle: speechIdle, script: speechScript,
+                                 memory: memoryGate)
+        let speechSettings = SpeechSettings(library: library, secrets: speechSecrets, network: network, local: speech)
+        let translator = Translator()
+        let transcriber = Transcriber(library: library, settings: speechSettings, fetcher: downloads.fetcher, tidier: TranscriptTidier(),
+                                      translator: translator,
+                                      models: ai, youtube: YouTubeAudio(tools: youtubeTools, browser: "chrome"), chunk: transcribeChunk,
+                                      converter: videoConverter)
+        let semantic = SemanticSetup(library: library, sources: semanticSources, download: modelDownload, turns: runtimeTurns,
+                                     service: EmbeddingService(idle: embeddingIdle, memory: memoryGate), script: embeddingScript)
+        let localQueue = LocalQueue(library: library, setup: semantic, machine: machine ?? MachineState.live(now: library.now),
+                                    calendar: library.backupCalendar, every: queueEvery, slowPause: queueSlowPause)
+        let semanticWorker = SemanticWorker(library: library, setup: semantic, queue: localQueue)
+        let filer = AutoFiler(library: library, models: ai)
+        let categoryFinder = CategoryFinder(library: library, models: ai)
+        // 共享给本机其他程序（docs/adr/0018）：下好、开着的本地模型照 OpenAI 的写法给别的程序用；端口被占着时后台照常开，设置里说为什么
+        let sharing = ModelSharing(library: library, secrets: programSecrets)
+        let shared: [any SharedModel] = [SemanticShare(setup: semantic, sources: semanticSources), SpeechShare(setup: speech, sources: speechSources)]
+        var sharingServer: SharingServer?
+        var sharingError: String?
+        do {
+            sharingServer = try SharingServer(port: sharingPort, sharing: sharing, models: shared)
+        } catch {
+            sharingError = "端口 \(sharingPort) 被别的程序占着，别的程序暂时用不了 himind 的本地模型（\(error)）"
+            AgentLog.write("共享给本机其他程序：\(sharingError ?? "")")
+        }
+        // 视频下好了、选了马上转：资料库排上以后叫它接着转（开本地接口之前接上，收进来的第一条也不漏）；新存的排进语义索引，叫它接着算
+        library.transcriptionBell.listen { [weak transcriber] in Task { await transcriber?.wake() } }
+        library.semanticBell.listen { [weak semanticWorker] in Task { await semanticWorker?.wake() } }
+        library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
+        library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
+        // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
+        let pageParts = PageParts(library: library, network: network)
+        let server: HTTPServer
+        // 本地接口真在哪个端口（写 0 的服务开起来才知道）：视频详情里 YouTube 中转页的地址照它写
+        let bound = BoundPort()
+        do {
+            let plugin = PluginRoutes(library: library, downloads: downloads, undo: SaveUndo(now: library.now),
+                                      afterCollect: waiting.collected, afterCheck: waiting.seen, isWaiting: waiting.isWaiting,
+                                      bundled: bundledPlugin)
+            let window = WindowRoutes(library: library, hold: eventsHold, hurry: { await restorer.hurry($0) },
+                                      semantic: SemanticSearch(library: library, setup: semantic, hold: eventsHold), port: bound)
+            let youtube = YouTubeEmbedRoutes()
+            let images = ListImageRoutes(library: library, wechatVideos: wechatVideos)
+            let wechatVideoRoutes = WechatVideoRoutes(videos: wechatVideos)
+            let localFiles = LocalFileRoutes(library: library)
+            let pages = PageRoutes(library: library, parts: pageParts)
+            let packs = PagePackRoutes(library: library, parts: pageParts)
+            let status = StatusRoutes(library: library, stallSwitch: stallSwitch)
+            let storage = StorageMeter(library: library)
+            let settings = SettingsRoutes(library: library, downloads: downloads, storage: storage, bundledPlugin: bundledPlugin)
+            let marks = MarkRoutes(library: library)
+            let categories = CategoryRoutes(library: library)
+            let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)
+            let authors = AuthorRoutes(library: library)
+            let comments = CommentRoutes(library: library)
+            let filing = FilingRoutes(library: library)
+            let finds = FindRoutes(library: library)
+            let reasons = ReasonRoutes(library: library)
+            let models = AIModelRoutes(book: ai)
+            let chatgptRoutes = ChatGPTRoutes(account: chatgpt)
+            let translate = TranslateRoutes(library: library, book: ai, translator: translator)
+            let phone = PhoneRoutes(inbox: inbox, bot: bot, waiting: waiting)
+            let backup = BackupRoutes(backups: backups)
+            let restore = RestoreRoutes(restorer: restorer)
+            let imports = ImportRoutes(importer: importer)
+            let backfill = BackfillRoutes(library: library, slow: slow, storage: storage)
+            let videos = VideoRoutes(library: library, downloads: downloads)
+            let media = MediaRoutes(library: library, downloads: downloads, slow: slow, storage: storage, converter: videoConverter)
+            let originals = OriginalRoutes(library: library, fetcher: downloads.fetcher)
+            let exports = ExportRoutes(exporter: exporter)
+            let transcribe = TranscribeRoutes(settings: speechSettings, transcriber: transcriber)
+            let youtubeToolRoutes = YouTubeToolsRoutes(tools: youtubeTools)
+            let local = LocalModelRoutes(semantic: semantic, speech: speech, queue: localQueue, storage: storage)
+            let startList = StartRoutes(library: library, ai: ai, importer: importer, semantic: semantic)
+            let stats = StatsRoutes(library: library)
+            // 设置「排版样式」（公众号这条线第 10 张）另给 typeset
+            let typeset = TypesetStyleRoutes(styles: TypesetStyles(library: library, finder: finder))
+            // 设置「模型」里「给本机其他程序用」那一块
+            let sharingRoutes = SharingRoutes(sharing: sharing, address: LocalEndpoint.sharingAddress(port: sharingServer?.port ?? sharingPort),
+                                              models: shared, error: sharingError)
+            // 列表的图给 images，公众号、网页原版的框要的给 pages，插件交来的网页原版给 packs；
+            // 插件的两条路给插件，窗口的给窗口（标记另给 marks、分类另给 categories、作者另给 authors、废纸篓和撤销另给 trash、删评论另给 comments），
+            // 设置页的给设置（AI 模型另给 models、ChatGPT 登录另给 chatgptRoutes、手机收集（收件箱、Telegram 机器人）另给 phone、备份另给 backup、
+            // 从备份还原另给 restore、导入旧推文另给 imports；各自再查是谁来的），翻译给 translate，视频另下一档给 videos，导出给 exports，
+            // 转文字给 transcribe，本地模型给 local，「开始使用」清单给 startList，设置的「统计」给 stats，
+            // 窗口里放 YouTube 嵌的中转页给 youtube，别的都没有
+            server = try HTTPServer(port: port, maxBodyBytes: PluginProtocol.maxPageBytes) { request in
+                if request.path == AgentStatus.path || request.path == AgentStatus.stallPath { return await status.handle(request) }
+                if request.path.hasPrefix(ListImage.prefix + "/") { return await images.handle(request) }
+                if request.path == YouTubeEmbed.path { return await youtube.handle(request) }
+                if request.path.hasPrefix(PageFile.prefix + "/") { return await pages.handle(request) }
+                if request.path == PluginProtocol.Path.page { return await packs.handle(request) }
+                if WindowAPI.paths.contains(request.path) { return await window.handle(request) }
+                if MarkAPI.paths.contains(request.path) { return await marks.handle(request) }
+                if CategoryAPI.paths.contains(request.path) { return await categories.handle(request) }
+                if TrashAPI.paths.contains(request.path) { return await trash.handle(request) }
+                if AuthorAPI.paths.contains(request.path) { return await authors.handle(request) }
+                if CommentAPI.paths.contains(request.path) { return await comments.handle(request) }
+                if FilingAPI.paths.contains(request.path) { return await filing.handle(request) }
+                if FindAPI.paths.contains(request.path) { return await finds.handle(request) }
+                if ReasonAPI.paths.contains(request.path) { return await reasons.handle(request) }
+                if SettingsAPI.paths.contains(request.path) { return await settings.handle(request) }
+                if AIModelAPI.paths.contains(request.path) { return await models.handle(request) }
+                if ChatGPTAPI.paths.contains(request.path) { return await chatgptRoutes.handle(request) }
+                if TranslateAPI.paths.contains(request.path) { return await translate.handle(request) }
+                if PhoneAPI.paths.contains(request.path) || TelegramAPI.paths.contains(request.path) { return await phone.handle(request) }
+                if BackupAPI.paths.contains(request.path) || TidyAPI.paths.contains(request.path) { return await backup.handle(request) }
+                if RestoreAPI.paths.contains(request.path) { return await restore.handle(request) }
+                if ImportAPI.paths.contains(request.path) { return await imports.handle(request) }
+                if BackfillAPI.paths.contains(request.path) { return await backfill.handle(request) }
+                if VideoAPI.paths.contains(request.path) { return await videos.handle(request) }
+                if WechatVideoAPI.paths.contains(request.path) { return await wechatVideoRoutes.handle(request) }
+                if LocalFilesAPI.paths.contains(request.path) { return await localFiles.handle(request) }
+                if MediaAPI.paths.contains(request.path) { return await media.handle(request) }
+                if OriginalAPI.paths.contains(request.path) { return await originals.handle(request) }
+                if ExportAPI.paths.contains(request.path) { return await exports.handle(request) }
+                if TranscribeAPI.paths.contains(request.path) { return await transcribe.handle(request) }
+                if YouTubeToolsAPI.paths.contains(request.path) { return await youtubeToolRoutes.handle(request) }
+                if LocalModelAPI.paths.contains(request.path) { return await local.handle(request) }
+                if ModelSharingAPI.paths.contains(request.path) { return await sharingRoutes.handle(request) }
+                if StartAPI.paths.contains(request.path) { return await startList.handle(request) }
+                if TypesetStyleAPI.paths.contains(request.path) { return await typeset.handle(request) }
+                if StatsAPI.paths.contains(request.path) { return await stats.handle(request) }
+                return await plugin.handle(request)
+            }
+        } catch let failure as HTTPServer.Failure where failure.portTaken {
+            sharingServer?.stop()
+            throw PortTaken(port: port)
+        }
+        bound.set(server.port)
+        server.start()
+        // 上次没下完的接着下，失败过的再试一次；缓存被清了就重做缩略图
+        Task {
+            try? await library.retryFailedDownloads()
+            // 小绿书列表那张图换成第一张图（只一回，Library+WechatNoteCovers）：放在 kick 前，新的第一张图的缩略图这一轮就补做
+            await library.redoWechatNoteCovers()
+            // 以前存的小红书，内容.md 里没下的图改写成转好 JPG 的地址（只一回，Library+XhsContentsLinks）
+            await library.relinkXhsContentsOnce()
+            // 之前收进来的本机视频补上画面搜索（只一回，Library+LocalScenes）
+            await library.queueLocalScenesOnce()
+            await downloads.kick()
+        }
+        // 上回补下载没补完、没暂停：接着慢慢下（下好的不重下）
+        Task { await slow.kick() }
+        // 以前存的收藏补记视频（媒体下载第 03 张，只记地址）：一条一条来，中间收件、取列表照常（每条单独进资料库）
+        let oldVideos = Task.detached(priority: .utility) { await library.recordOldVideos() }
+        // 上回网页的原版还有没补下的：接着补
+        Task { await pageParts.resume() }
+        // 上次开着手机收集就接着看收件箱；钥匙串里有机器人的口令就接着等消息
+        Task { await inbox.resume() }
+        Task { await bot.resume() }
+        // 自动备份：每隔 backupEvery 看一回到没到时候；「整理备份」里定了恢复、上回没做完的也在这里接着做
+        Task {
+            await backups.whenRestored { await downloads.kick() }
+            await scheduler.resume()
+        }
+        // 上回从备份还原没做完、没暂停：接着下
+        Task { await restorer.resume() }
+        // 上回导入旧推文没导完、没暂停：接着导
+        let importResumed = Task { await importer.resume() }
+        // 上回转文字没转完：在转的改回排着，接着转
+        Task { await transcriber.resume() }
+        // 上回点了「下载」语义搜索还没下好、没暂停：接着下；排着马上算的接着算
+        Task { await semantic.resume() }
+        Task { await semanticWorker.wake() }
+        Task { await filer.wake() }
+        // 上回点了「查找」还没找完、没停下：接着找
+        Task { await categoryFinder.wake() }
+        // 上回点了「下载」本地语音识别还没下好、没暂停：接着下
+        Task { await speech.resume() }
+        // 本地处理队列每分钟看一回：能用了补队伍，到时段了按门铃
+        Task { await localQueue.resume() }
+        return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot, backups: backups, scheduler: scheduler,
+                            restorer: restorer, importer: importer, exporter: exporter, transcriber: transcriber, semantic: semantic, speech: speech,
+                            semanticWorker: semanticWorker, filer: filer, categoryFinder: categoryFinder, localQueue: localQueue,
+                            port: server.port, pageParts: pageParts,
+                            sharing: sharing, sharingServer: sharingServer,
+                            oldVideos: oldVideos, importResumed: importResumed, server: server)
+    }
+
+    func stop() {
+        server.stop()
+        sharingServer?.stop()
+        // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
+        oldVideos.cancel()
+        Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, filer, categoryFinder,
+                localQueue, pageParts] in
+            await pageParts.stop()
+            await inbox.stop()
+            await bot.stop()
+            await scheduler.stop()
+            await backups.stop()
+            await restorer.stop()
+            await importer.stop()
+            await slow.stop()
+            await exporter.stop()
+            await transcriber.stop()
+            await localQueue.stop()
+            await semanticWorker.stop()
+            await filer.stop()
+            await categoryFinder.stop()
+            await semantic.stop()
+            await speech.stop()
+        }
+    }
+}

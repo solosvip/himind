@@ -1,0 +1,73 @@
+/* 分段切换。玻璃上：白胶囊，选中的那一格垫灰色小胶囊、换选中时滑过去（控件的动法：0.24 秒、带一点回弹）；
+   白块里面：灰底胶囊，选中的那一格是白的 */
+.segmented {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: var(--h-control);
+  padding: var(--sp-4);
+  border-radius: var(--r-full);
+  background: var(--c-block);
+  box-shadow: var(--sh-control);
+  box-sizing: border-box;
+}
+
+.segmented-option {
+  position: relative;
+  z-index: 1; /* 样式例外：零件里面的前后（字在滑动的小胶囊上面），不是页面上谁盖住谁 */
+  height: var(--h-control-in);
+  padding: 0 var(--sp-12);
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  white-space: nowrap;
+  cursor: default;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+
+.segmented-option:enabled:hover,
+.segmented-option[aria-checked='true'] { color: var(--c-text); }
+.segmented-option[aria-checked='false']:enabled:active { background-color: var(--c-hover); }
+.segmented-option:disabled { color: var(--c-text-3); }
+
+/* 字后面的浅灰数字（「未读 3」）：数字等宽，选中时字变黑、数字照旧浅灰 */
+.segmented-option[data-count]::after {
+  content: attr(data-count);
+  margin-left: var(--sp-4);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+
+.segmented-lens {
+  position: absolute;
+  top: var(--sp-4);
+  left: 0;
+  width: var(--lens-w);
+  height: var(--h-control-in);
+  border-radius: var(--r-full);
+  background: var(--c-fill-press);
+  transform: translateX(var(--lens-x));
+  transition: transform var(--dur-control) var(--ease-control), width var(--dur-control) var(--ease-control);
+}
+
+.segmented[data-surface='block'] {
+  gap: var(--sp-2);
+  height: auto;
+  padding: var(--sp-2);
+  background: var(--c-fill);
+  box-shadow: none;
+}
+
+.segmented[data-surface='block'] .segmented-option { height: var(--h-btn-sm); }
+.segmented[data-surface='block'] .segmented-option[aria-checked='true'] {
+  background: var(--c-block);
+  box-shadow: var(--sh-control);
+}
+
+/* 减少动态效果（第 40 张工单）：滑块不滑过去，直接换到点的那一格 */
+@media (prefers-reduced-motion: reduce) {
+  .segmented-lens { transition: none; }
+}

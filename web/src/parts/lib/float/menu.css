@@ -1,0 +1,146 @@
+/* 菜单：浅玻璃（glass-float）把后面糊掉、菜单那一档影子；高亮是灰块（不用强调色）；
+   出现时从贴着锚点的那一角轻轻放大、淡入（控件的动法：0.24 秒、带一点回弹，DESIGN.md「动效」），关的时候淡出（悬停那一档的快慢） */
+.menu {
+  position: fixed;
+  z-index: var(--z-menu);
+  left: 0;
+  top: 0;
+  min-width: var(--menu-min-w);
+  max-width: var(--menu-max-w);
+  max-height: calc(100vh - 2 * var(--sp-8));
+  overflow-y: auto;
+  padding: var(--sp-6);
+  border-radius: var(--r-float);
+  background: var(--glass-float);
+  /* 带 -webkit- 的写在前面：写在后面时，打包压缩会当它盖掉了不带前缀的那一行、把那一行删掉，检查用的浏览器就糊不了 */
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  box-sizing: border-box;
+  outline: none;
+  visibility: hidden;
+}
+
+.menu[data-placed] { visibility: visible; animation: menu-in var(--dur-control) var(--ease-control); }
+.menu[data-leaving] { pointer-events: none; animation: menu-out var(--dur-fast) var(--ease-out) forwards; }
+
+/* 淡入只用前一小段，后面是放大到原样时那一点回弹 */
+@keyframes menu-in { from { opacity: 0; transform: scale(var(--float-in-scale)); } 40% { opacity: 1; } }
+@keyframes menu-out { to { opacity: 0; } }
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  width: 100%;
+  min-height: var(--h-menu-item);
+  padding: 0 var(--sp-8);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: var(--type-ui);
+  color: var(--c-text);
+  text-align: left;
+  cursor: default;
+}
+
+/* 图标宽窄不一，放进一样宽的一列，名字才对得齐（和侧栏图标那一列同宽） */
+.menu-icon { width: var(--lead-w); color: var(--c-icon); }
+.menu-item[data-highlighted] { background: var(--c-select); }
+.menu-item[data-highlighted] > .menu-icon { color: var(--c-text); }
+.menu-item[data-open]:not([data-highlighted]) { background: var(--c-select-quiet); }
+.menu-item[data-danger],
+.menu-item[data-danger] > .menu-icon { color: var(--c-danger-text); }
+.menu-item[data-danger][data-highlighted] { background: var(--c-danger-soft); }
+.menu-item:disabled,
+.menu-item:disabled > .menu-icon,
+.menu-item:disabled > .menu-key { color: var(--c-text-3); }
+.menu-item[data-has-detail] { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+
+.menu-check { display: grid; place-items: center; flex: none; width: var(--icon-md); color: var(--c-text); }
+.menu-label { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.menu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-detail { font: var(--type-caption); color: var(--c-text-2); }
+/* 同一行右边的短字；现在选的是什么装在小胶囊里 */
+.menu-value { flex: none; font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.menu-value[data-pill] { margin-right: calc(-1 * var(--sp-4)); padding: 0 var(--sp-8); border-radius: var(--r-full); background: var(--c-fill); }
+.menu-key { font: var(--type-ui); color: var(--c-text-2); }
+.menu-sub-icon { color: var(--c-icon); }
+
+.menu-head { padding: var(--sp-6) var(--sp-8) var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+.menu-head[data-indent] { padding-left: calc(2 * var(--sp-8) + var(--icon-md)); }
+.menu-sep { height: var(--line-box); margin: var(--sp-6) var(--sp-8); box-shadow: var(--sh-line-top); }
+
+/* 一行里直接挑的几样：名字在左，小胶囊在右，几样一样宽，选着的垫亮块、换的时候滑过去 */
+.menu-choices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-20);
+  min-height: var(--h-menu-choices);
+  padding: 0 var(--sp-8);
+  border-radius: var(--r-row);
+  font: var(--type-ui);
+  color: var(--c-text);
+}
+.menu-choices-set {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: var(--menu-choices-w);
+  box-sizing: border-box;
+  padding: var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+}
+.menu-choices-lens {
+  position: absolute;
+  inset: var(--sp-2) auto var(--sp-2) var(--sp-2);
+  width: calc((100% - 2 * var(--sp-2)) / var(--count));
+  border-radius: var(--r-full);
+  background: var(--c-block);
+  box-shadow: var(--sh-control);
+  translate: calc(100% * var(--at)) 0;
+  transition: translate var(--dur-control) var(--ease-control);
+}
+.menu-choice {
+  position: relative;
+  height: var(--h-menu-choice);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+  white-space: nowrap;
+  cursor: default;
+  transition: color var(--dur-fast);
+}
+.menu-choice:is(:hover, [aria-checked='true']) { color: var(--c-text); }
+.menu-choices[data-highlighted] .menu-choices-set { box-shadow: 0 0 0 var(--focus-w) var(--c-focus); }
+
+/* 浮在视频上的：和控制栏同一种深色玻璃，白字 */
+.menu[data-tone='dark'] {
+  background: var(--c-player-bar);
+  -webkit-backdrop-filter: var(--player-blur);
+  backdrop-filter: var(--player-blur);
+  box-shadow: var(--sh-player-panel);
+}
+.menu[data-tone='dark'] :is(.menu-item, .menu-check, .menu-choices) { color: var(--c-on-scrim); }
+.menu[data-tone='dark'] :is(.menu-value, .menu-detail, .menu-sub-icon, .menu-icon, .menu-choice) { color: var(--c-player-dim); }
+.menu[data-tone='dark'] .menu-choice:is(:hover, [aria-checked='true']) { color: var(--c-on-scrim); }
+.menu[data-tone='dark'] .menu-item[data-highlighted] { background: var(--c-on-viewer-fill); }
+.menu[data-tone='dark'] .menu-item[data-open]:not([data-highlighted]) { background: var(--c-player-fill); }
+.menu[data-tone='dark'] :is(.menu-choices-set, .menu-value[data-pill]) { background: var(--c-player-fill); }
+.menu[data-tone='dark'] .menu-choices-lens { background: var(--c-on-viewer-fill-press); box-shadow: none; }
+.menu[data-tone='dark'] .menu-sep { box-shadow: var(--sh-player-line); }
+
+/* 减少动态效果（DESIGN.md「动效」：位移一律改成淡入淡出；第 40 张工单）：菜单、下一级菜单出现时只淡入，不从小放大 */
+@keyframes menu-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .menu[data-placed] { animation-name: menu-fade-in; }
+  .menu-choices-lens { transition: none; }
+}

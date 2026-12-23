@@ -1,0 +1,92 @@
+/* 设计规范页自己的排法：落在纸上，一节一节往下；零件之外的东西也只用令牌 */
+html,
+body {
+  margin: 0;
+  background: var(--paper-white);
+  color: var(--c-text);
+  font: var(--type-ui);
+  /* 和窗口里一样：折行时不让最后一行只剩一两个字 */
+  text-wrap: pretty;
+}
+
+.ds {
+  max-width: var(--detail-media-w);
+  padding: var(--sp-32);
+}
+
+.ds-head { margin-bottom: var(--sp-32); }
+.ds-h1 { margin: 0; font: var(--type-title); }
+.ds-title { margin: 0; font: var(--type-title-sm); }
+.ds-note { margin: var(--sp-6) 0 0; font: var(--type-ui); color: var(--c-text-2-glass); }
+.ds-caption { margin: 0; font: var(--type-caption); color: var(--c-text-2-glass); }
+
+.ds-section { margin-top: var(--sp-48); }
+.ds-rows { display: grid; gap: var(--sp-16); margin-top: var(--sp-16); }
+
+/* 左边一栏写这是什么，右边摆零件 */
+.ds-row { display: grid; grid-template-columns: 1fr 4fr; align-items: center; gap: var(--sp-16); }
+.ds-row-name { font: var(--type-caption); color: var(--c-text-2-glass); }
+.ds-row-parts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); min-width: 0; }
+.ds-inline { display: inline-flex; align-items: center; gap: var(--sp-6); }
+/* 勾选框那一行（整行能点，和入库窗口的相关条目一样）、铺满一行的大进度条 */
+/* 规范页里的「整行是一个勾」（公用零件 CheckRow）：和旁边「没勾」的样子并排，只占字那么宽 */
+.check-row.ds-check { display: inline-flex; width: auto; min-height: var(--hit-min); padding: 0; }
+.ds-wide { flex: 1 1 0; min-width: 0; }
+
+/* 示意图片：一张推文配图那么圆、16:9 */
+.ds-picture { width: calc(2 * var(--avatar-xl)); aspect-ratio: 16 / 9; border-radius: var(--r-block); }
+
+/* 图片墙在这里排成一排看各种卡片（墙上是几列错开排的） */
+/* 图片墙的样子：两列瀑布，列宽是真墙最窄的那一档，间距和真墙一样 */
+.ds-photos {
+  columns: 2; column-gap: var(--sp-16); width: calc(var(--card-col-min) * 2 + var(--sp-16));
+  margin: 0 0 calc(-1 * var(--sp-16)); padding: 0; list-style: none;
+}
+.ds-photos > .list-row.note-card.photo-card { position: relative; width: 100%; break-inside: avoid; margin-bottom: var(--sp-16); }
+
+/* 玻璃上的零件垫在一块浅灰上看（glass-sample：白胶囊、白搜索框靠影子从底上浮起来） */
+.ds-glass {
+  display: grid;
+  gap: var(--sp-16);
+  padding: var(--sp-16);
+  border-radius: var(--r-panel);
+  background: var(--glass-sample);
+}
+
+.ds-row-list { max-width: var(--reading-w); }
+.ds-nav-rows { width: var(--sidebar-w); padding: var(--sb-pad); }
+.ds-list-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); font: var(--type-body); }
+
+.ds-icons {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--sp-8);
+  margin: var(--sp-16) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-icon {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-6);
+  padding: var(--sp-8) 0;
+  font: var(--type-micro);
+  color: var(--c-text-2-glass);
+}
+.ds-icon > .icon { color: var(--c-text); }
+
+/* 右键菜单那一块：浅灰底的一片，点右键在这里出菜单 */
+.ds-context {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: var(--h-set-row-2);
+  border-radius: var(--r-row);
+  background: var(--c-fill);
+  font: var(--type-caption);
+  color: var(--c-text-2-glass);
+}
+
+/* 滑块那一行：两条各占一半 */
+.ds-slider { flex: 1 1 0; min-width: 0; }

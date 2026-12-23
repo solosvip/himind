@@ -1,0 +1,5 @@
+/* 侧栏底部的「开始使用」（StartFoot，第 1 段第 36 张第二件）：和正在进行的任务一样的浅灰一块（taskFoot.css），一行：
+   左边的勾和侧栏的图标一列、强调色（窗口在后台时变灰，和侧栏导航的图标一样），右边写做完了几件，颜色字号照侧栏行尾的数字 */
+.sb-task-row > .icon { margin: 0 calc((var(--lead-w) - var(--icon-md)) / 2); color: var(--c-accent); }
+.win[data-inactive] .sb-task-row > .icon { color: var(--c-icon); }
+.sb-task-count { margin-left: auto; font-variant-numeric: tabular-nums; }

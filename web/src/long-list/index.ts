@@ -1,0 +1,7 @@
+// 长列表模块：几千行的列表只画看得见的几十行，换批、变宽、量出真实高度时眼前那一行不动，换页回来摆回看到的地方；能把某一行滚进眼里（reveal）。
+// 卡片墙（CardWall，第 32 张工单）是它的瀑布流版：几列错开排，也只画看得见的那些，↑↓ 按眼睛看到的走（vertical）。对外只有这一个入口。
+export { LongList } from './lib/LongList';
+export type { LongListHandle, LongListProps } from './lib/LongList';
+export { CardWall } from './lib/CardWall';
+export type { CardWallHandle, CardWallProps } from './lib/CardWall';
+export { forget as forgetPlace } from './lib/memory';

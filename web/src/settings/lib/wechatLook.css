@@ -1,0 +1,15 @@
+/* 设置「外观」里「公众号列表」的两个小样图（WechatLookGroup.tsx）：框子和纸样一样（.set-paper），里面是白底上画的示意 */
+.set-look > i {
+  display: grid;
+  background: var(--c-block);
+}
+
+.set-look svg {
+  width: 100%;
+  height: 100%;
+}
+
+.set-look .sk-title { fill: var(--c-icon); }
+.set-look .sk-text { fill: var(--c-fill-press); }
+.set-look .sk-avatar { fill: var(--c-text-3); }
+.set-look .sk-cover { fill: var(--c-accent-soft); }

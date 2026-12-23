@@ -1,0 +1,12 @@
+# 检查正在搬到 GitHub 的机器上，搬好的那一版在后面的提交里；这里先占个位置，不会自己跑。
+name: 检查
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: 全部检查
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "还没搬好"

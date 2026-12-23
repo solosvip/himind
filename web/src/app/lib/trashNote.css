@@ -1,0 +1,10 @@
+/* 废纸篓最上面那一行说明：和列表的内容对齐（--row-x），小字、次要文字的颜色，「清空…」靠右 */
+.trash-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-12);
+  padding: var(--sp-4) var(--row-x) var(--sp-12);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}

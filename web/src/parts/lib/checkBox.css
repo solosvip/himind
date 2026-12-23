@@ -1,0 +1,15 @@
+.check-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--check-size);
+  height: var(--check-size);
+  border-radius: var(--r-xs);
+  background: var(--c-block);
+  box-shadow: var(--sh-field);
+  color: var(--c-on-accent);
+  transition: background var(--dur-fast);
+}
+
+.check-box[data-on] { background: var(--c-accent); box-shadow: none; }
+.check-box > .icon { color: inherit; }

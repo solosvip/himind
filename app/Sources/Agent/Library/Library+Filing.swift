@@ -1,0 +1,189 @@
+import CryptoKit
+import Foundation
+import Shared
+
+// AI 自动放分类在资料库这边的几步（快速决策和技能第 12 张，规格「什么时候问」「怎么记」；问模型、定放不放在 AutoFiler）：
+// 什么时候排上、给它看哪些文字、问哪几道、答完放进去。
+// - 排上：选好模型以后新存的；它们重新抓取了、补全了、视频转出文字了再问一次。没给「快速决策」选模型、一个分类都没有时不排；
+//   已经有分类的、在废纸篓里的不问。
+// - 为什么收（第 14 张）和分类一回问完：原因表上每个一道，用户亲手放进分类的也问，用户动过原因的不问；没同意过发原因的（Library+Reasons）一道都不问。
+// - 发出去的照选模型时用户同意的那句（web 的 settings/lib/decision.ts 的 agreement）：标题、正文、文字稿和分类的名字、说明、原因的名字，多一样都不行——
+//   作者、来源不发，以前的收藏不发。要多发一样，先改那句、让用户重新同意。评论不算这条的内容，图片、视频画面不看。一个字都没有的先放着，有了再问。
+// - 内容和上回问的时候一样、几个分类都问过了，不再问（重新抓取常常什么都没变）。
+extension Library {
+    /// 要问的一条
+    struct FilingWork: Sendable {
+        struct Question: Sendable, Equatable {
+            var category: Int64
+            var parent: Int64?
+            var text: String
+        }
+        /// 一个原因一道
+        struct Why: Sendable, Equatable {
+            var reason: Int64
+            var text: String
+        }
+        let job: FilingRecords.Job
+        let material: String
+        let questions: [Question]
+        var whys: [Why] = []
+
+        /// 给它看的文字的指纹
+        var fingerprint: String { SHA256.hash(data: Data(material.utf8)).map { String(format: "%02x", $0) }.joined() }
+    }
+
+    /// 判断记录，带着现在问不问原因
+    private func filingRecords() throws -> FilingRecords {
+        var filing = database.categories.filing
+        filing.reasons = try storedAIModels().fillsReasons
+        return filing
+    }
+
+    /// 设置里给「快速决策」选了模型
+    func usesQuickDecide() throws -> Bool { try storedAIModels().uses[AIModelAPI.Feature.quickDecide.rawValue] != nil }
+
+    /// changed 是 false：刚新存的；true：以前存的内容变了（只有选好模型以后存的才再问）。排不上只记日志，不挡着存收藏
+    func queueFiling(_ ids: [Int64], changed: Bool = false) {
+        do {
+            let filing = try filingRecords()
+            guard try usesQuickDecide(), try filing.reasons || !database.categories.all().isEmpty else { return }
+            if try (changed ? filing.again(ids, at: now()) : filing.enqueue(ids, at: now())) > 0 { filingBell.ring() }
+        } catch {
+            AgentLog.write("自动放分类：第 \(ids.map(String.init).joined(separator: "、")) 条没排上：\(error)")
+        }
+    }
+
+    /// 设置里「快速决策」选的模型变了（换了一个、改了地址和密钥、不用了）：不用了就都不问了，不然以前没问通的从头再试
+    func filingModelChanged() {
+        do {
+            let filing = database.categories.filing
+            let using = try usesQuickDecide()
+            changes.record(using ? try filing.retry(at: now()) : try filing.clear(), content: false)
+            if using { filingBell.ring() }
+        } catch {
+            AgentLog.write("自动放分类：换模型以后没重新排好：\(error)")
+        }
+    }
+
+    /// 到时候了的下一条；没字可看的先放着、内容没变的从队伍里拿掉，接着看下一条；原始数据读不出来的记成没问通
+    func nextFiling(retry delays: [TimeInterval]) throws -> FilingWork? {
+        let filing = try filingRecords()
+        while let job = try filing.next(at: now()) {
+            do {
+                guard let material = try filingMaterial(job.item) else {
+                    try filing.park(job.item)
+                    continue
+                }
+                let work = FilingWork(job: job, material: material, questions: try filing.open(job.item) ? try filingQuestions(job.item) : [],
+                                      whys: filing.reasons ? try filingWhys(job.item) : [])
+                if try filing.judged(job.item, material: work.fingerprint, categories: work.questions.map(\.category), reasons: work.whys.map(\.reason)) {
+                    try filing.finish(job.item)
+                    continue
+                }
+                return work
+            } catch {
+                AgentLog.write("自动放分类：第 \(job.item) 条的内容读不出来：\(error)")
+                try failFiling(job, "读不出这条收藏的内容", retry: delays)
+            }
+        }
+        return nil
+    }
+
+    /// 每个分类一道，写了说明的带上说明；用户从里面移出去过的不问
+    private func filingQuestions(_ item: Int64) throws -> [FilingWork.Question] {
+        let refused = try database.categories.filing.refused(item)
+        return try filingQuestions { !refused.contains($0) }
+    }
+
+    /// 这几个分类各一道（新建分类以后找一遍也问这一道，Library+Finding）
+    func filingQuestions(_ asks: (Int64) -> Bool) throws -> [FilingWork.Question] {
+        let all = try database.categories.all()
+        let places = Self.filingPlaces(all)
+        return all.filter { asks($0.id) }.compactMap { one in
+            guard let place = places[one.id] else { return nil }
+            let note = place.note.map { "分类说明：" + $0 } ?? ""
+            return .init(category: one.id, parent: one.parent, text: "这条收藏的内容适合放进\(place.place)这个分类吗？\(note)")
+        }
+    }
+
+    /// 每个分类在题目里怎么写：「父」下面的「子」，说明的换行收成空格（会写字的模型看的是一行一道题；找一遍一次问一批也用，FindBatch）
+    static func filingPlaces(_ all: [CategoryAPI.Category]) -> [Int64: FindBatch.Place] {
+        let names = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0.name) })
+        return Dictionary(uniqueKeysWithValues: all.map { one in
+            let place = one.parent.flatMap { names[$0] }.map { "「\($0)」下面的「\(one.name)」" } ?? "「\(one.name)」"
+            return (one.id, FindBatch.Place(place: place, note: one.note.map { $0.split(whereSeparator: \.isNewline).joined(separator: " ") }))
+        })
+    }
+
+    /// 每个原因一道；用户动过原因的不问
+    private func filingWhys(_ item: Int64) throws -> [FilingWork.Why] {
+        guard try !database.reasons.touched(item) else { return [] }
+        return try database.reasons.all().map { .init(reason: $0.id, text: "一个人收藏这条内容，原因会是「\($0.name)」吗？") }
+    }
+
+    func filingMaterial(_ id: Int64) throws -> String? {
+        guard let item = try database.detailItem(id), !item.needsCompletion, let source = self.source(item.source) else { return nil }
+        let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
+        guard let raw = try existingRawData(in: folder) else { return nil }
+        let contents = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder))
+        let text = contents.passages.filter { !$0.comment && $0.media == nil }.map(\.text).joined(separator: "\n")
+        guard !text.isEmpty else { return nil }
+        return Self.headAndTail(text, most: Self.filingLength)
+    }
+
+    /// 一条最多给它看多少字：说什么的多半开头就看得出来，太长了慢、也贵
+    private static let filingLength = 4000
+
+    /// 太长的留开头三分之二、结尾三分之一
+    static func headAndTail(_ text: String, most: Int) -> String {
+        guard text.count > most else { return text }
+        let head = most * 2 / 3
+        return text.prefix(head) + "\n……\n" + text.suffix(most - head)
+    }
+
+    /// 答完了（answers 先是每个分类的，接着是每个原因的）：记下判断，放进有把握的几个分类、记上有把握的几个原因；
+    /// 问的那会儿用户动过它就不改（FilingRecords.settle）
+    func settleFiling(_ work: FilingWork, by model: String, answers: [Double?]) throws {
+        let chances = Array(answers.prefix(work.questions.count)), why = Array(answers.dropFirst(work.questions.count))
+        try database.categories.filing.settle(
+            work.job.item, by: model, material: work.fingerprint,
+            chances: zip(work.questions, chances).map { .init(id: $0.category, chance: $1) }, into: AutoFiler.chosen(work.questions, chances),
+            why: zip(work.whys, why).map { .init(id: $0.reason, chance: $1) }, because: AutoFiler.because(work.whys, why), at: now())
+        // 放了、没放都告诉窗口：没放的，「可能是」哪几个也变了
+        changes.record([work.job.item], content: false)
+    }
+
+    /// 没问通：过一会儿再试；delays 用完了不再自己试，侧栏底部说一句、能点重试
+    func failFiling(_ job: FilingRecords.Job, _ problem: String, retry delays: [TimeInterval]) throws {
+        let due = job.attempts < delays.count ? now().addingTimeInterval(delays[job.attempts]) : nil
+        try database.categories.filing.fail(job, problem, due: due)
+        if due == nil { changes.record([job.item], content: false) }
+    }
+
+    /// 最早的一条还有多久到时候；没有排着的是 nil
+    func filingWait() throws -> TimeInterval? {
+        try database.categories.filing.nextDue().map { max(0, $0.timeIntervalSince(now())) }
+    }
+
+    /// 一直没问通的那几条（侧栏底部）
+    func stuckFilings() throws -> FilingAPI.Stuck {
+        let stuck = try database.categories.filing.stuck()
+        return FilingAPI.Stuck(items: try database.pages.lookup(stuck.map(\.item)), problem: stuck.first?.problem)
+    }
+
+    /// 「可能是」那颗上的「不是」：这一条以后不再提这个分类，能撤销。已经在里面的不归这里管（移出走 file）
+    func refuseFiling(_ refusal: FilingAPI.Refusal) throws -> Undoable<MarkAPI.Marked> {
+        guard try database.categories.filing.deny(refusal.id, in: refusal.category, at: now()) else {
+            return Undoable(MarkAPI.Marked(changed: []), undo: nil)
+        }
+        changes.record([refusal.id], content: false)
+        return Undoable(MarkAPI.Marked(changed: [refusal.id]), undo: undoLog.record(.denied(category: refusal.category, item: refusal.id)))
+    }
+
+    func retryFilings() throws -> FilingAPI.Retried {
+        let retried = try database.categories.filing.retry(at: now())
+        changes.record(retried, content: false)
+        filingBell.ring()
+        return FilingAPI.Retried(retried: retried)
+    }
+}

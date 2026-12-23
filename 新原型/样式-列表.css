@@ -1,0 +1,155 @@
+/* PROTOTYPE — 侧栏里的范围（全部、分类、作者、废纸篓）、作者目录、⌘K、拖放、框选、多选、选分类、快捷键一览、知识库的分类树。只引用令牌 */
+
+/* ===== 侧栏里的范围：和来源列表同一套行 ===== */
+.scope-list { padding: 0 var(--sb-pad) var(--sp-24); }
+.scope-row { position: relative; display: flex; align-items: center; gap: var(--lead-gap); height: var(--h-row); padding: 0 var(--row-pad); border-radius: var(--r-row); cursor: default; transition: background var(--dur-fast); }
+.scope-row:hover { background: var(--c-hover); }
+.scope-row.on { background: var(--c-select); }
+.scope-row.press { background: var(--c-select); transition: none; }   /* 按下就是选中的样子，不等松手 */
+.scope-lead { display: grid; place-items: center; flex: none; width: var(--lead-w); color: var(--c-icon); }
+.scope-row.on .scope-lead { color: var(--c-text); }
+.scope-label { flex: 1; min-width: 0; overflow: hidden; font: var(--type-ui); text-overflow: ellipsis; white-space: nowrap; }
+.scope-count { font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2-glass); }
+/* 范围栏最上面的搜索框（搜索设置）：和侧栏最上面的搜索框同一种白框，左右和各行对齐 */
+.scope-top { flex: none; padding: var(--sp-12) var(--sb-pad) 0; }
+/* 悬停才冒出来的按钮（分类的「⋯」、作者的置顶），出现在数字的位置 */
+.scope-more { position: absolute; right: var(--sp-2); top: 50%; display: grid; place-items: center; width: var(--h-tag); height: var(--h-tag); padding: 0; border: 0; border-radius: var(--r-full); background: none; color: var(--c-icon); opacity: 0; transform: translateY(-50%); cursor: default; transition: background var(--dur-fast), color var(--dur-fast); }
+.scope-row:hover .scope-more { opacity: 1; }
+.scope-more:hover { background: var(--c-fill-press); color: var(--c-text); }
+.scope-row.has-more:hover .scope-count, .scope-row.author:hover .scope-count { visibility: hidden; }
+.scope-row.all-authors .scope-label { color: var(--c-text-2-glass); }
+.scope-row.all-authors > .ic:last-child { color: var(--c-icon); }
+/* 分组标题（分类、X 作者）：13 半粗、灰，右边可以带「＋」 */
+.scope-sec { display: flex; align-items: center; gap: var(--sp-4); height: var(--h-row); margin-top: var(--sp-12); padding: 0 var(--sp-2) 0 var(--row-pad); font: var(--type-ui-strong); color: var(--c-text-2-glass); }
+.scope-list > .scope-sec:first-child { margin-top: 0; }   /* 一开头就是分组标题（设置的「AI」）：不再空出一截，和搜索框之间就是平常那一点空 */
+.scope-sec-n { margin-right: calc(var(--row-pad) - var(--sp-2)); font: var(--type-caption); }   /* 和下面各行的数字右边对齐 */
+.scope-sec-btn { display: grid; place-items: center; width: var(--h-tag); height: var(--h-tag); padding: 0; border: 0; border-radius: var(--r-full); background: none; color: var(--c-icon); cursor: default; transition: background var(--dur-fast), color var(--dur-fast); }
+.scope-sec-btn:hover { background: var(--c-fill-press); color: var(--c-text); }
+.scope-sub { padding: var(--sp-6) var(--row-pad) var(--sp-2); font: var(--type-caption); color: var(--c-text-2-glass); }
+.scope-gap { height: var(--sp-12); }
+/* 改名、新建分类：原地变成白底输入框，字和别的行对齐 */
+.scope-edit { display: block; width: 100%; height: var(--h-row); margin: 0; padding: 0 var(--row-pad) 0 calc(var(--row-pad) + var(--lead-w) + var(--lead-gap)); border: 0; border-radius: var(--r-row); background: var(--c-block); box-shadow: inset 0 0 0 1px var(--c-hairline-strong), var(--sh-control); outline: none; font: var(--type-ui); }
+
+/* ===== 拖放的落点：拖到上面时出灰色选中块（和选中一样），不用彩色描边 ===== */
+body:not(.dragging) .scope-row.drop-only { display: none; }
+.scope-row.drop-only { color: var(--c-text-2-glass); box-shadow: inset 0 0 0 .5px var(--c-hairline-strong); }
+body.dragging [data-drop] { transition: background var(--dur-fast), box-shadow var(--dur-fast); }
+.drop-hover { background: var(--c-select) !important; }
+.drop-hover .sb-lead, .drop-hover .scope-lead { color: var(--c-text); }
+body.dragging, body.dragging * { cursor: default !important; user-select: none !important; }
+
+/* ===== 作者目录 ===== */
+/* 筛选框自己上面还留 --filter-top（吸在顶上时用），合起来离工具栏 --list-top；字母标题吸在筛选框下面 */
+.dir { --filter-top: var(--sp-8); --filter-h: calc(var(--filter-top) + var(--h-field) + var(--sp-12)); --dir-w: 760px; max-width: var(--dir-w); margin: 0 auto; padding: calc(var(--list-top) - var(--filter-top)) var(--row-inset) calc(var(--sp-48) * 2); }
+/* 窄的时候右边让出字母条的位置（字母条贴着白块右边，宽 20 左右）：两边空出来的够了就不用让（原来 900 宽时字母条压在内容上） */
+.list-pane:has(> .dir-index:not(:empty)) .dir { padding-right: max(var(--row-inset), calc(var(--sp-32) + var(--sp-4) - max(0px, (100% - var(--dir-w)) / 2))); }
+.dir-filter { position: sticky; top: 0; z-index: 4; padding: var(--filter-top) 0 var(--sp-12); background: var(--c-block); }   /* 不透明：和下面吸顶的字母标题无缝接上，中间不漏出滚过去的半行 */
+.dir-h { margin: var(--sp-6) 0 var(--sp-12); padding: 0 calc(var(--row-x) - var(--row-inset)); font: var(--type-ui-strong); color: var(--c-text-2); }
+.dir-hero { padding-bottom: var(--sp-12); box-shadow: inset 0 -.5px 0 var(--c-hairline); }
+.dir-hero-row { display: flex; gap: var(--sp-4); overflow-x: auto; padding-bottom: var(--sp-8); scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-32)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-32)), transparent); }   /* 样式例外：遮罩只看不透明度。右边放不下的那张淡出去，看得出还能往右滑 */
+.dir-hero-card { display: flex; flex: none; flex-direction: column; align-items: center; gap: var(--sp-6); width: 96px; padding: var(--sp-12) var(--sp-4); border: 0; border-radius: var(--r-float); background: none; cursor: default; transition: background var(--dur-fast); }
+.dir-hero-card:hover { background: var(--c-hover); }
+.dir-hero-card b { max-width: 100%; overflow: hidden; font: var(--type-ui-strong); text-overflow: ellipsis; white-space: nowrap; }
+.dir-hero-card span { font: var(--type-caption); color: var(--c-text-2); }
+.dir-sec { content-visibility: auto; }
+.dir-letter { position: sticky; top: var(--filter-h); z-index: 2; display: flex; align-items: baseline; gap: var(--sp-8); padding: var(--sp-12) calc(var(--row-x) - var(--row-inset)) var(--sp-6); background: var(--c-block); font: var(--type-body-strong); }
+.dir-letter span { font: var(--type-caption); color: var(--c-text-2); }
+.dir-row { display: flex; align-items: center; gap: var(--sp-12); height: 52px; padding: 0 calc(var(--row-x) - var(--row-inset)); border-radius: var(--r-float); cursor: default; transition: background var(--dur-fast); }
+.dir-row:hover { background: var(--c-hover); }
+.dir-row.press, .dir-hero-card.press { background: var(--c-select); transition: none; }   /* 按下就有反馈，不等松手 */
+.dir-name { font: var(--type-ui-strong); }
+.dir-handle { font: var(--type-caption); color: var(--c-text-2); }
+.dir-meta { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); min-width: 96px;   /* 放得下最长的「2025年6月19日」：左边的「置顶」按钮每行在同一条竖线上，不随日期长短左右跳 */
+  font: var(--type-caption); color: var(--c-text-2); }
+.dir-meta b { font-weight: 400; color: var(--c-text-2); }
+.dir-pin { display: grid; place-items: center; width: var(--h-row-btn); height: var(--h-row-btn); padding: 0; border: 0; border-radius: var(--r-full); background: none; color: var(--c-icon); opacity: 0; cursor: default; transition: background var(--dur-fast); }
+.dir-row:hover .dir-pin, .dir-pin.on { opacity: 1; }
+.dir-pin.on { color: var(--c-accent); }
+.dir-pin:hover { background: var(--c-fill); }
+.dir-index { position: absolute; z-index: 11; right: var(--sp-6); top: 50%; display: flex; flex-direction: column; align-items: center; padding: var(--sp-6) var(--sp-2); border-radius: var(--r-full); user-select: none; transform: translateY(-50%); cursor: default; transition: background var(--dur-fast); }
+.dir-index:hover, .dir-index.drag { background: var(--c-fill); }
+.dir-idx { display: grid; place-items: center; width: 16px; height: 16px; font: var(--type-micro); font-weight: 600; color: var(--c-accent); transition: transform var(--dur-fast) var(--ease-control); }
+.dir-idx.off { color: var(--c-text-3); }
+.dir-idx.hi { transform: scale(1.5); }
+
+/* ===== ⌘K：到处找、直接执行。和菜单同一种浅玻璃、灰色高亮 ===== */
+.palette-wrap { position: fixed; inset: 0; z-index: 3200; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; }
+.palette { width: min(640px, 92vw); overflow: hidden; border-radius: var(--r-group); background: var(--glass-float); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--sh-dialog); }
+.palette-top { display: flex; align-items: center; gap: var(--sp-12); height: 56px; padding: 0 var(--sp-20); color: var(--c-icon); box-shadow: inset 0 -.5px 0 var(--c-hairline); }
+.palette-input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: var(--type-reading); color: var(--c-text); }
+.palette-input::placeholder { color: var(--c-text-3); }
+.palette-list { max-height: min(440px, 56vh); overflow: auto; padding: var(--sp-6); }
+.palette-h { overflow: hidden; padding: var(--sp-12) var(--sp-12) var(--sp-4); font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap; }   /* 组名可能是一条内容的标题：一行，太长截断 */
+.palette-row { display: flex; align-items: center; gap: var(--sp-12); width: 100%; min-height: 44px; padding: var(--sp-6) var(--sp-12); border: 0; border-radius: var(--r-float); background: none; text-align: left; cursor: default; }
+.palette-row.hi { background: var(--c-select); }
+.palette-ic { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--r-row); background: var(--c-fill); color: var(--c-text-2); }
+.palette-row.hi .palette-ic { color: var(--c-text); }
+.palette-ic.av, .palette-row.hi .palette-ic.av { background: none; }   /* 作者行：头像放在同样大的格子里、不垫底色 */
+.palette-row .grow { display: flex; flex-direction: column; }
+.palette-t { overflow: hidden; font: var(--type-ui); text-overflow: ellipsis; white-space: nowrap; }
+.palette-sub { font: var(--type-caption); color: var(--c-text-2); }
+.palette-empty { padding: var(--sp-32); font: var(--type-ui); color: var(--c-text-2); text-align: center; }
+.palette-foot { display: flex; align-items: center; gap: var(--sp-16); padding: var(--sp-8) var(--sp-20); font: var(--type-caption); color: var(--c-text-2); box-shadow: inset 0 .5px 0 var(--c-hairline); }
+.palette-foot kbd { margin-right: var(--sp-2); }
+
+/* ===== 拖起来：缩成一张小卡片跟着手，多选是一叠带数字 ===== */
+.drag-token { position: fixed; z-index: 5000; left: 0; top: 0; width: 264px; pointer-events: none; will-change: transform; }
+.dt-card { position: absolute; left: 0; top: 0; width: 264px; padding: var(--sp-12); border-radius: var(--r-float); background: var(--c-block); box-shadow: var(--sh-drag); transform: translate(calc(var(--i, 0) * 5px), calc(var(--i, 0) * 5px)) rotate(calc(var(--i, 0) * 2deg)); }
+.dt-card:nth-child(1) { z-index: 3; } .dt-card:nth-child(2) { z-index: 2; } .dt-card:nth-child(3) { z-index: 1; }
+.dt-head { display: flex; align-items: center; gap: var(--sp-6); font: var(--type-ui-strong); }
+.dt-text { display: -webkit-box; margin-top: var(--sp-4); overflow: hidden; font: var(--type-ui); color: var(--c-text-2); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dt-badge { position: absolute; z-index: 5; left: 248px; top: calc(-1 * var(--sp-8)); min-width: var(--h-tag); height: var(--h-tag); padding: 0 var(--sp-6); border-radius: var(--r-full); background: var(--c-danger); box-shadow: var(--sh-control); font: var(--type-ui-strong); line-height: var(--h-tag); color: var(--c-on-accent); text-align: center; }
+/* 拖到落点上时卡片下面写要放到哪（「放进 生图提示词」）：和悬停说明同一种深色小条 */
+.dt-label { position: absolute; z-index: 5; left: 0; top: 74px; display: inline-flex; align-items: center; gap: var(--sp-6); height: var(--h-tag); padding: 0 var(--sp-12) 0 var(--sp-8); border-radius: var(--r-full); background: var(--c-tip-bg); box-shadow: var(--sh-tip); font: var(--type-caption); color: var(--c-tip-text); white-space: nowrap; opacity: 0; transform: translateY(-4px); transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control); }
+.drag-token.has-target .dt-label { opacity: 1; transform: none; }
+.drag-token.many .dt-label { top: 84px; }
+
+/* 框选 */
+.marquee { position: fixed; z-index: 4500; border-radius: var(--r-xs); background: var(--c-accent-soft); box-shadow: inset 0 0 0 1px var(--c-accent); pointer-events: none; }
+
+/* ===== 选了多条：详情里叠起来的卡片 ===== */
+.stack { display: flex; flex-direction: column; align-items: center; padding: var(--sp-48) var(--sp-32); text-align: center; }
+.stack-cards { position: relative; width: 300px; height: 150px; margin: var(--sp-24) 0 var(--sp-32); }
+.stack-card { position: absolute; left: 0; right: 0; top: calc(var(--i) * 10px); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-block); background: var(--c-block); box-shadow: var(--sh-float); text-align: left; transform: rotate(calc((var(--i) - 1) * -2.5deg)) scale(calc(1 - var(--i) * .03)); }
+.stack-head { display: flex; align-items: center; gap: var(--sp-6); font: var(--type-caption); color: var(--c-text-2); }
+.stack-head b { font-weight: 600; color: var(--c-text); }
+.stack-text { display: -webkit-box; margin-top: var(--sp-6); overflow: hidden; font: var(--type-ui); color: var(--c-text); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.stack-t { font: var(--type-title); }
+.stack-s { margin-top: var(--sp-6); font: var(--type-ui); color: var(--c-text-2); }
+.stack-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-8); margin-top: var(--sp-24); }
+
+/* ===== 选分类的小面板：灰色高亮，勾选框 ===== */
+.pick-field { margin: var(--sp-2) var(--sp-2) var(--sp-6); }
+.pick-list { max-height: 260px; overflow: auto; }
+.pick-row { display: flex; align-items: center; gap: var(--sp-8); width: 100%; height: var(--h-row); padding: 0 var(--sp-8); border: 0; border-radius: var(--r-row); background: none; font: var(--type-ui); color: var(--c-text); text-align: left; cursor: default; }
+.pick-row > .ic { color: var(--c-icon); }
+.pick-row.hi { background: var(--c-select); }
+.pick-row.hi > .ic { color: var(--c-text); }
+.pick-check { display: grid; place-items: center; flex: none; width: var(--check-size); height: var(--check-size); border-radius: var(--r-xs); background: var(--c-block); box-shadow: inset 0 0 0 1px var(--c-hairline-strong); color: var(--c-on-accent); }
+.pick-check.on, .pick-check.mixed { background: var(--c-accent); box-shadow: none; }
+.pick-check.mixed i { width: 8px; height: 2px; border-radius: 1px; background: var(--c-on-accent); }
+.pick-row.new .pick-check { background: none; box-shadow: none; color: var(--c-accent); }
+.pick-n { font: var(--type-caption); color: var(--c-text-2); }
+.pick-foot { margin-top: var(--sp-4); padding: var(--sp-8) var(--sp-8) var(--sp-2); font: var(--type-caption); color: var(--c-text-2); box-shadow: inset 0 .5px 0 var(--c-hairline); }
+
+/* ===== 快捷键一览 ===== */
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-32); }
+.keys-k { display: inline-flex; flex: none; align-items: center; gap: var(--sp-4); }
+.keys-word { font: var(--type-caption); color: var(--c-text-2); }
+.keys-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); min-height: var(--h-prop-row); padding: var(--sp-4) 0; font: var(--type-ui); box-shadow: inset 0 -.5px 0 var(--c-hairline); }
+
+/* ===== 知识库的分类树：分类可以展开看条目；展开按钮和「⋯」一样，悬停或展开时出现在数字的位置 ===== */
+.tree-tog { position: absolute; right: var(--sp-2); top: 0; bottom: 0; display: grid; place-items: center; width: var(--h-tag); height: var(--h-tag); margin: auto 0; padding: 0; border: 0; border-radius: var(--r-full); background: none; color: var(--c-icon); opacity: 0; cursor: default; transition: rotate var(--dur-control) var(--ease-control), opacity var(--dur-fast), background var(--dur-fast); }
+.tree-tog:hover { background: var(--c-fill-press); }
+.tree-tog.open { rotate: 90deg; }
+.kb-dir:hover .tree-tog:not(:disabled), .kb-dir.expanded .tree-tog { opacity: 1; }
+.kb-dir:hover:has(.tree-tog:not(:disabled)) .scope-count, .kb-dir.expanded .scope-count { visibility: hidden; }
+.scope-row.leaf { height: var(--h-row-btn); padding-left: calc(var(--row-pad) + var(--lead-w) + var(--lead-gap)); }
+.scope-row.leaf .scope-label { font: var(--type-caption); color: var(--c-text-2-glass); }
+.scope-row.leaf.on .scope-label { color: var(--c-text); }
+.ds-toc-n { font: var(--type-micro); font-family: var(--font-mono); color: var(--c-text-2); }
+
+/* ===== 拖动排序（拖动排序.js）：按住分类那一行拖，它浮起来（白底、阴影）跟着手走，别的行平滑让开，松手滑进新位置 ===== */
+.sorting { user-select: none; }
+.sort-lift, .sort-settle { z-index: 2; background: var(--c-block) !important; box-shadow: var(--sh-drag); }   /* 拖动中的影子全应用一种（和拖卡片一样） */
+.sort-shift, .sort-settle { transition: transform var(--dur-control) var(--ease-layout); }

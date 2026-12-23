@@ -1,0 +1,161 @@
+/* 图墙里的一张（WallCard.tsx，界面整理第 06 张）。摆在哪由卡片墙给（left、top、width）；几列、缝多宽在 CardWall.tsx。
+   不垫灰底块：选中是图外面一圈（和图之间隔一道缝），指到时图轻轻放大、右上角出按钮。改了样子，cardHeight.ts 里估的高照着改 */
+
+/* 视频的墙一排排对齐，列宽、比例是自己的；抖音这种竖屏的列窄一些 */
+.card-wall.video-list {
+  --wall-col-min: var(--video-col-min);
+  --wall-col-w: var(--video-col-max);
+  --wall-col-max: var(--video-col-max);
+  --video-ratio: 16 / 9;
+}
+
+.card-wall.video-list[data-tall] {
+  --wall-col-min: var(--video-tall-col-min);
+  --wall-col-w: var(--video-tall-col-max);
+  --wall-col-max: var(--video-tall-col-max);
+  --video-ratio: 3 / 4;
+}
+
+.list-row.note-card {
+  position: absolute;
+  padding: 0;
+  background: none;
+}
+
+/* 灰底块只在浮起来拖走的时候有：卡片四边各大一截，圆角同心 */
+.list-row.note-card:not([data-lifting])::before { display: none; }
+
+.list-row.note-card[data-lifting]::before {
+  inset: calc(-1 * var(--sp-8));
+  border-radius: calc(var(--r-float) + var(--sp-8));
+}
+
+.card-img {
+  position: relative;
+  aspect-ratio: var(--video-ratio);
+  overflow: hidden;
+  border-radius: var(--r-float);
+  outline: var(--card-ring) solid transparent;
+  outline-offset: var(--card-ring);
+  background: var(--c-fill);
+}
+
+/* 右键没选中的那一张：强调色的一圈，菜单关掉就没 */
+.note-card[data-context] > .card-img { outline-color: var(--c-accent); }
+.note-card:is([data-selected], [data-pressed]) > .card-img { outline-color: var(--c-text); }
+.note-card[data-selected='quiet'] > .card-img { outline-color: var(--c-icon); }
+
+.card-img > .picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.card-img > .picture > img { object-fit: cover; transition: transform var(--dur-layout) var(--ease-out); }
+.note-card:hover > .card-img > .picture > img { transform: scale(var(--card-hover-scale)); }
+/* 自己拖进来的竖拍视频：整幅露出，两侧是图位置的底色 */
+.card-img[data-fit='contain'] > .picture > img { object-fit: contain; }
+
+/* 压在图上的小角标（几张、时长、星）：深色半透明底，离边 8 */
+.card-tag {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--h-card-tag);
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-on-scrim);
+}
+
+.card-count { top: var(--sp-8); left: var(--sp-8); }
+.card-dur { right: var(--sp-8); bottom: var(--sp-8); }
+.card-star { top: var(--sp-8); right: var(--sp-8); width: var(--h-card-tag); padding: 0; color: var(--c-star); }
+
+/* 指到这一张（或者键盘挪到按钮上、它的菜单开着）时，星让给一颗浮着的玻璃胶囊 */
+.card-acts {
+  position: absolute;
+  top: var(--sp-8);
+  right: var(--sp-8);
+  display: flex;
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-control);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast);
+}
+
+.note-card:is(:hover, [data-context]) .card-acts,
+.card-acts:focus-within { opacity: 1; pointer-events: auto; }
+.note-card:is(:hover, [data-context]) .card-star,
+.card-star:has(+ .card-acts:focus-within) { visibility: hidden; }
+
+/* 悬停时中间浮出来的播放圆（只是告诉你这是视频，点卡片任何地方都是打开） */
+.card-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: var(--video-play-card);
+  height: var(--video-play-card);
+  margin: auto;
+  padding-left: var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  color: var(--c-text);
+  opacity: 0;
+  transform: scale(var(--pop-in-scale));
+  pointer-events: none;
+  transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control);
+}
+
+.note-card:hover .card-play { opacity: 1; transform: none; }
+
+.card-title {
+  display: -webkit-box;
+  margin: var(--sp-8) 0 var(--sp-4);
+  overflow: hidden;
+  font: var(--type-body-tight);
+  color: var(--c-text);
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 谁和什么时候：13 灰，名字放不下时从后面省略，时间齐到图的右边 */
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  height: var(--avatar-xs);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.card-who {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+button.card-who:hover:not(:disabled) { color: var(--c-text); }
+.card-time { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }

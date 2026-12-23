@@ -1,0 +1,38 @@
+/* 设置「模型」（第 1 段第 22 张工单，照新原型 样式-设置.css 的 set-test、set-add、set-popup、set-form）。 */
+
+/* 「测试」悬停这一行才出现；在问、刚测完、用键盘移到它上面时一直在。通了只把勾画成绿的，字照常（绿字在纸上不够清楚） */
+.set-test { opacity: 0; transition: opacity var(--dur-fast) var(--ease-control); }
+.set-row:hover .set-test, .set-row:focus-within .set-test, .set-test[data-shown] { opacity: 1; }
+.set-test[data-ok] > .icon { color: var(--c-success); }
+
+/* 块里最后一行「添加接口模型」「添加备份的地方…」：不放图标（待定第 35 张），字和上面的名字对齐 */
+.set-add {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  width: 100%;
+  min-height: var(--h-set-row);
+  padding: var(--sp-6) var(--sp-16);
+  border: 0;
+  border-radius: var(--r-group);
+  background: none;
+  box-sizing: border-box;
+  font: var(--type-ui);
+  color: var(--c-accent);
+  text-align: left;
+}
+.set-add:hover:not(:disabled) { background: var(--c-hover); }
+.set-add:disabled { opacity: var(--disabled-opacity); }
+
+/* 功能分配的下拉一样宽，右边一列整齐 */
+.set-pick { width: var(--set-pick-w); }
+
+/* 编辑窗口：左边一列字，右边是框；框下面一行写测试、存不上的结果（空着也占着这一行，结果出来时窗口不变高） */
+.set-form { display: flex; flex-direction: column; gap: var(--sp-12); }
+.set-form-row {
+  display: grid; min-height: var(--h-field); grid-template-columns: var(--form-label-w) 1fr; align-items: center; gap: var(--sp-12);
+  font: var(--type-ui-medium); color: var(--c-text);
+}
+.set-form-status { min-height: var(--form-status-h); margin: var(--sp-12) 0 0; font: var(--type-caption); color: var(--c-text-2); }
+.set-form-status[data-tone='error'] { color: var(--c-danger-text); }

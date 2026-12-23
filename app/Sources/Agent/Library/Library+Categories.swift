@@ -1,0 +1,71 @@
+import Foundation
+import Shared
+
+// 分类（CategoryAPI，第 1 段第 13 张工单）：放进、移出、删掉分类以后，变了的那几条推给窗口（列表那一行、侧栏的数字跟着变）。
+// 推的时候记成「只是标记」：和标星一样，不让收件写回时以为内容被改过。改了分类名单本身（新建、改名、图标、说明、删掉、排顺序、挪上一层）另推一句
+//   「名单变了」，开着的窗口都再要一遍：从窗口外面改的也马上看得到（待定第 140 张）。
+// 能撤销（第 15 张工单，照新原型 状态.js）：新建、删掉分类，放进、移出分类；改名、换图标、改说明、排顺序、挪上一层不记。
+extension Library {
+    func categories() throws -> CategoryAPI.Categories {
+        CategoryAPI.Categories(categories: try database.categories.all())
+    }
+
+    func createCategory(_ name: String, under parent: Int64? = nil) throws -> Undoable<CategoryAPI.Category> {
+        let made = try database.categories.create(name, under: parent, at: now())
+        offerFind(made.id)
+        changes.recordCategories()
+        return Undoable(made, undo: undoLog.record(.created(category: made.id)))
+    }
+
+    func renameCategory(_ id: Int64, to name: String) throws -> CategoryAPI.Category {
+        try listed { try database.categories.rename(id, to: name) }
+    }
+
+    func setCategoryIcon(_ id: Int64, to icon: String?) throws -> CategoryAPI.Category {
+        try listed { try database.categories.setIcon(id, to: icon) }
+    }
+
+    /// 只管以后新存的怎么判，已经放好的不动；尚未归类的问用户要不要照新说明找一遍（规格「什么时候问」，Library+Finding）
+    func setCategoryNote(_ id: Int64, to note: String?) throws -> CategoryAPI.Category {
+        let was = try database.categories.all().first { $0.id == id }?.note
+        let saved = try listed { try database.categories.setNote(id, to: note) }
+        if saved.note != was { reofferFind(id) }
+        return saved
+    }
+
+    /// children：连子分类一起删；不然子分类升到最上层
+    func removeCategory(_ id: Int64, children: Bool = false) throws -> Undoable<CategoryAPI.Removed> {
+        let snapshot = try database.categories.snapshot(id, children: children)
+        let had = try database.categories.remove(id, children: children)
+        changes.record(had, content: false)
+        changes.recordCategories()
+        return Undoable(CategoryAPI.Removed(items: had), undo: undoLog.record(.removed(snapshot)))
+    }
+
+    func orderCategories(_ ids: [Int64]) throws -> CategoryAPI.Categories {
+        CategoryAPI.Categories(categories: try listed { try database.categories.order(ids) })
+    }
+
+    /// 挪到 parent 下面，nil 是挪回最上层
+    func moveCategory(_ id: Int64, under parent: Int64?) throws -> CategoryAPI.Categories {
+        CategoryAPI.Categories(categories: try listed { try database.categories.move(id, under: parent) })
+    }
+
+    /// 改成了才说名单变了
+    private func listed<Value>(_ change: () throws -> Value) rethrows -> Value {
+        let value = try change()
+        changes.recordCategories()
+        return value
+    }
+
+    func file(_ filing: CategoryAPI.Filing) throws -> Undoable<MarkAPI.Marked> {
+        // 移出之前记下那几条是什么时候放进来的，撤的时候照原来的时间放回去
+        let added = filing.add ? [:] : try database.categories.addedAt(category: filing.category, items: filing.ids)
+        let changed = try database.categories.file(filing, at: now())
+        changes.record(changed, content: false)
+        guard !changed.isEmpty else { return Undoable(MarkAPI.Marked(changed: changed), undo: nil) }
+        let step: UndoLog.Step = filing.add ? .filed(category: filing.category, items: changed)
+            : .unfiled(category: filing.category, members: added.filter { changed.contains($0.key) })
+        return Undoable(MarkAPI.Marked(changed: changed), undo: undoLog.record(step))
+    }
+}

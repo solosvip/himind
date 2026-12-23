@@ -1,0 +1,54 @@
+/* 读的那一页（Reddit 帖子、普通网页的详情）：直接写在纸上，正文是读的一组那么宽（详情那一栏的 detail-col 管宽和居中）。
+   铺满窗口阅读时正文那一栏每边多留 paper-pad（DESIGN.md「布局」：文章正文排成居中的一栏）。只引用令牌 */
+.reading { padding: calc(var(--list-top) + var(--sp-16)) 0 calc(var(--sp-48) * 2); }
+.win[data-detail='full'] .detail-col:has(> .reading) { max-width: calc(var(--col-w) + 2 * var(--paper-pad)); padding-inline: calc(var(--col-pad) + var(--paper-pad)); }
+
+/* 每一样前面带着自己的「·」（占 sp-16），放不下时整样折到下一行；整行往左挪出这一格、再把这一格裁掉，折到行首的那一样就不露点，行尾也不挂点 */
+.rd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: var(--sp-6);
+  margin-left: calc(-1 * var(--sp-16));
+  clip-path: inset(calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4)) var(--sp-12));
+  font: var(--type-ui);
+  color: var(--c-text-2-glass);
+}
+
+.rd-who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  padding-left: var(--sp-16);
+}
+
+.rd-dot {
+  display: inline-block;
+  width: var(--sp-16);
+  text-align: center;
+}
+
+.rd-src {
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  font: var(--type-ui);
+  color: var(--c-text-2-glass);
+  cursor: pointer;
+}
+
+.rd-src:hover:not(:disabled) {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-2);
+}
+
+.rd-src:disabled { cursor: default; }
+
+.rd-title {
+  margin: var(--sp-12) 0 var(--sp-20);
+  font: var(--type-title);
+  color: var(--c-text);
+  text-wrap: balance;
+}

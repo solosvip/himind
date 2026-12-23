@@ -1,0 +1,8 @@
+/* 推文里写成一段字的按钮（TextButton）：parts 的 Button plain 换成推文蓝、13 号字。只引用令牌（DESIGN.md 令牌区） */
+.button[data-variant='plain'].tw-text-button {
+  font: var(--type-ui);
+  color: var(--c-x-blue);
+}
+.button[data-variant='plain'].tw-text-button:enabled:not([aria-disabled='true']):active { color: var(--c-x-blue-press); }
+.button[data-variant='plain'].tw-text-button[aria-disabled='true'],
+.button[data-variant='plain'].tw-text-button:disabled { color: var(--c-text-2); }

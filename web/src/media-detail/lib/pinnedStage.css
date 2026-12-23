@@ -1,0 +1,56 @@
+/* 停在顶上的播放区（PinnedStage，照新原型 样式-卡片.css「视频详情」）：往下滚时停在工具栏下面跟着缩（usePinnedPlayer 写 --vd-w、--vd-h），
+   停住那一层垫和内容板一样的纸，左右盖到这一栏外面那一截、上面盖住工具栏那一条，钻到它底下的字看不见、点不到。
+   视频详情和小红书视频笔记的详情（小红书这条线第 06 张，用户选「和抖音、视频文件一样」）共用 */
+.vd-stage {
+  position: sticky;
+  /* 停住的位置从滚动区的内边距（工具栏那一条）下沿算起，0 就是和一打开时一样：播放区和列表第一张卡片顶对齐 */
+  top: 0;
+  z-index: var(--z-sticky);
+  margin: 0 calc(-1 * var(--col-pad));
+  padding: calc(var(--list-top) + var(--wall-top)) var(--col-pad) 0;
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  /* 纸透出玻璃时把滚到底下的字糊掉（paper-veil，纸不透时是 none） */
+  backdrop-filter: var(--paper-veil);
+}
+/* 往上盖住工具栏那一条（也挡住点击：藏在底下的字点不到） */
+.vd-stage::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--pane-top);
+  background: inherit;
+}
+/* 停住那一层自己盖着工具栏那一条，工具栏底下那层毛玻璃不再蒙在视频的上沿 */
+.detail-body:has(.vd-stage) > .edge { display: none; }
+
+/* 下沿一截淡出：字是慢慢钻进去的，不是一刀切 */
+.vd-stage::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--sp-16);
+  background: inherit;
+  -webkit-mask-image: linear-gradient(var(--c-text), transparent);
+  mask-image: linear-gradient(var(--c-text), transparent);
+  pointer-events: none;
+}
+
+.vd-player {
+  position: relative;
+  width: var(--vd-w, 100%);
+  height: var(--vd-h, auto);
+  margin: 0 auto;
+  aspect-ratio: var(--r);
+  overflow: hidden;
+  border-radius: var(--r-block);
+  background: var(--c-text);
+}
+.vd-player[data-live] { background: var(--c-code-bg); }
+.vd-player video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vd-player .picture { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vd-player .picture img { object-fit: cover; transition: transform var(--dur-layout) var(--ease-out); }

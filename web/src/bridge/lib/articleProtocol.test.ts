@@ -1,0 +1,72 @@
+// 公众号详情问这一篇存下了什么（公众号这条线第 18 张；只在备份里的图，待定第 154 张）：和后台对着同一份样例。
+import { expect, test } from 'vitest';
+import samples from '../../../../app/Tests/Samples/WindowMessages.json';
+import { parseSavedArticle } from './articleProtocol';
+import { parseTranscript } from './transcribeProtocol';
+import { createShell } from './shell';
+import type { Transport } from './transport';
+
+test('读后台说的这一篇存下了什么；有原版时不带正文也读得懂（防：字段对不上，试读的不标、没有原版的一块空白）', () => {
+  expect(parseSavedArticle(samples.savedArticle)).toEqual({
+    original: false,
+    trial: true,
+    text: '# 一篇文章\n\n正文。\n\n![](himind://files/item/7/2.webp?v=9)\n',
+    backup: {
+      folder: '收藏/公众号/虚构公众号/2026-12-01 一篇文章', kinds: ['broken', 'only'], images: ['3.webp', '4.webp'], videos: [], places: ['t7'],
+      restoring: false, problem: null,
+    },
+    links: { '4.webp': 'https://mmbiz.qpic.cn/fake/body-4.jpg' },
+    videos: [
+      { video: 'wxv_3000000000000000001', file: '5.mp4', number: 1, transcript: parseTranscript(samples.savedArticle.videos[0]!.transcript) },
+      { video: 'wxv_3000000000000000002', file: '6.mp4', number: 2, transcript: null },
+    ],
+    page: null,
+  });
+  expect(parseSavedArticle({ original: true, trial: false }))
+    .toEqual({ original: true, trial: false, text: null, backup: null, links: {}, videos: [], page: null });
+});
+
+test('普通网页：开头写的作者、发布时间、认没认出正文，原版没存成是为什么（网页这条线第 02、03 张；防：没写的编一个，没认出正文的不说）', () => {
+  expect(parseSavedArticle(samples.savedWebPage)).toEqual({
+    original: false, trial: false, text: '# 笔记写短一点\n\n正文。\n', backup: null, links: {}, videos: [],
+    page: { byline: '张三', published: new Date('2026-12-15T12:00:00Z'), recognized: true, problem: 'too_big' },
+  });
+  const page = (value: unknown) => parseSavedArticle({ ...samples.savedWebPage, page: value })?.page;
+  expect(page({ recognized: false })).toEqual({ byline: null, published: null, recognized: false, problem: null });
+  expect(page({ byline: '', published: '哪天', recognized: true })).toEqual({ byline: null, published: null, recognized: true, problem: null });
+  expect(page({ byline: '张三' })).toBeNull();
+});
+
+test('备份那份、原地址那份读不懂：当没有，原版照旧画（防：后台多写了一样，整篇打不开）', () => {
+  expect(parseSavedArticle({ original: true, trial: false, backup: { folder: 3 } }))
+    .toEqual({ original: true, trial: false, text: null, backup: null, links: {}, videos: [], page: null });
+  const backup = samples.savedArticle.backup;
+  for (const links of [3, { '4.webp': 3 }, Object.fromEntries(Array.from({ length: 1001 }, (_, n) => [`${n}.webp`, 'x']))]) {
+    expect(parseSavedArticle({ original: true, trial: false, backup, links })?.links).toEqual({});
+  }
+});
+
+test('视频那份有一段读不懂：整份当没有，原版照旧画（防：几段里漏一段、编号对不上；后台多写了一样，整篇打不开）', () => {
+  const [done, fresh] = samples.savedArticle.videos;
+  expect(parseSavedArticle({ original: true, trial: false, videos: [fresh] })?.videos).toEqual([{ ...fresh, transcript: null }]);
+  const wrong = [3, [{ ...fresh, video: '../x' }], [done, { ...fresh, file: '' }], [{ ...fresh, number: 0 }], [{ ...fresh, transcript: { state: 'gone' } }]];
+  for (const bad of wrong) {
+    expect(parseSavedArticle({ original: true, trial: false, videos: bad })?.videos).toEqual([]);
+  }
+  expect(parseSavedArticle({ original: true, trial: false, videos: [done, fresh] })?.videos.map((one) => one.number)).toEqual([1, 2]);
+});
+
+test('写错的不认', () => {
+  for (const bad of [null, {}, { original: true }, { original: 'yes', trial: false }, { original: false, trial: false, text: 3 }]) {
+    expect(parseSavedArticle(bad)).toBeNull();
+  }
+});
+
+test('网页问的和样例一样（防：外框转不过去，详情等不到回话）', () => {
+  const sent: unknown[] = [];
+  const transport: Transport = { post: (message) => sent.push(message), listen: () => {} };
+  void createShell(transport).savedArticle(7);
+  // 第一条是外框一接上就说的 ready；编号是这一个外框里第几回问的
+  const [, asked] = sent as { id?: number }[];
+  expect({ ...asked, id: 909 }).toEqual(samples.webToShell.requestArticle);
+});

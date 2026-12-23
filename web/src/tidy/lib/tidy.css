@@ -1,0 +1,126 @@
+/* 整理备份的弹出窗口（备份整理第 04 张，照用户点过头的小样）：三步都撑满窗口里的高，列表自己滚，底下那一排和按钮不动。只引用令牌。 */
+.sheet-body.tidy { display: flex; flex-direction: column; }
+/* 还在读、没读到：一块占满 */
+.sheet-body.tidy > .empty-state { flex: 1; }
+/* 一步一块：parts 的 sheet-stage（撑满、换一步时滑进来） */
+
+/* 第 1 步：四类一排，下面一行说明（一行放得下），再是全选和两个筛选 */
+.tidy-stage > .segmented { align-self: flex-start; flex: none; }
+.tidy-note { flex: none; margin: var(--sp-8) 0 0; font: var(--type-caption); color: var(--c-text-2); }
+.tidy-tools { display: flex; flex: none; align-items: center; gap: var(--sp-8); min-height: var(--h-btn-sm); margin: var(--sp-12) 0 var(--sp-8); }
+.tidy-all { margin-left: var(--sp-4); }
+.tidy-total { padding: 0 var(--sp-12); font: var(--type-ui); color: var(--c-text-2); }
+.tidy-gap { flex: 1; }
+
+/* 列表：一块浅灰，一条收藏一行，悬停、勾上整行变色；只画看得见的几十行（长列表）。
+   至少露两行半（半行提示能往下滚）：窗口矮到放不下时整块内容滚，列表不被挤没 */
+.tidy-list {
+  flex: 1;
+  min-height: calc(var(--h-tidy-row) * 2.5 + 2 * var(--sp-4));
+  overflow: auto;
+  padding: var(--sp-4);
+  border-radius: var(--r-float);
+  background: var(--c-group);
+  box-sizing: border-box;
+}
+.tidy-list > .empty-state { height: 100%; }
+.tidy-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-row);
+  transition: background var(--dur-fast);
+}
+.tidy-row:hover:has(.tidy-row-main:not([data-readonly])) { background: var(--c-hover); }
+.tidy-row[data-picked] { background: var(--c-accent-soft); }
+.tidy-row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-8);
+  min-width: 0;
+  min-height: var(--h-tidy-row);
+  box-sizing: border-box;
+  padding: 0 var(--sp-8);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  color: var(--c-text);
+  text-align: left;
+  cursor: default;
+}
+/* 来源图标占的宽和上面三件事的序号一样，两块里的字对成一条线 */
+.tidy-row-main > .icon { width: var(--step-dot); margin-right: var(--sp-4); color: var(--c-icon); }
+/* 整行都点得到（右边标签上的 × 在它上面）；键盘的焦点圈画在整行里面，不然被行裁掉半边 */
+button.tidy-row-main::before { content: ''; position: absolute; inset: 0; border-radius: var(--r-row); }
+button.tidy-row-main:focus-visible { outline: none; }
+button.tidy-row-main:focus-visible::before { box-shadow: inset 0 0 0 var(--focus-w) var(--c-focus); }
+.tidy-row-text { flex: 1; min-width: 0; }
+.tidy-row-title,
+.tidy-row-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tidy-row-title { font: var(--type-ui); color: var(--c-text); }
+.tidy-row-line { margin-top: var(--sp-2); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.tidy-lost { margin-left: var(--sp-8); color: var(--c-danger-text); }
+.tidy-choice { position: relative; display: flex; flex: none; padding-right: var(--sp-8); }
+.tidy-choice .tag { background: var(--c-block); }
+.tidy-choice .tag > .icon,
+.tidy-plan > .icon { width: var(--sp-16); }
+.tidy-choice[data-choice='delete'] .tag > .icon,
+.tidy-choice[data-choice='failed'] .tag > .icon { color: var(--c-danger-text); }
+
+/* 列表下面那一排：左边选了几条，右边怎么办 */
+.tidy-bar { display: flex; flex: none; align-items: center; gap: var(--sp-8); min-height: var(--h-btn-sm); margin-top: var(--sp-12); }
+.tidy-bar-text { flex: 1; min-width: 0; padding-left: var(--sp-12); font: var(--type-ui); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+
+/* 第 2、3 步：上面三件事一行一件（没开始写第几件，开始了换成状态标记），下面是要处理的每一条 */
+.tidy-run-list { flex: none; border-radius: var(--r-float); background: var(--c-group); }
+.tidy-run-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: var(--h-set-row-2);
+  padding: var(--sp-8) var(--sp-12);
+  box-sizing: border-box;
+}
+.tidy-run-row + .tidy-run-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--sp-12);
+  right: var(--sp-12);
+  height: var(--line-box);
+  background: var(--c-hairline);
+}
+.tidy-run-no,
+.tidy-run-row > .status-mark { flex: none; width: var(--step-dot); height: var(--step-dot); }
+.tidy-run-no {
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-full);
+  background: var(--c-fill-press);
+  font: var(--type-micro-strong);
+  color: var(--c-text-2);
+}
+.tidy-run-text { flex: 1; min-width: 0; }
+.tidy-run-name { font: var(--type-ui); color: var(--c-text); }
+.tidy-run-sum { margin-left: var(--sp-8); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.tidy-run-row[data-none] .tidy-run-name { color: var(--c-text-2); }
+/* 窗口窄时折成两行，不截断（「之后从所有备份版本中删除」这种话不能只露一半） */
+.tidy-run-desc { margin-top: var(--sp-2); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.tidy-warn { flex: none; margin: var(--sp-8) 0 0; padding: 0 var(--sp-12); font: var(--type-caption); color: var(--c-danger-text); }
+.tidy-plan {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-4);
+  padding-right: var(--sp-8);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+.tidy-plan > .icon { color: inherit; }
+.tidy-plan[data-choice='delete']:not([data-done]) > .icon { color: var(--c-danger-text); }
+.tidy-plan[data-done='done'] > .icon { color: var(--c-success); }
+.tidy-plan[data-done='failed'] { color: var(--c-danger-text); }
+.tidy-run-desc[data-tone='error'] { color: var(--c-danger-text); }
+.tidy-run-desc[data-tone='warn'] { color: var(--c-warn-text); }

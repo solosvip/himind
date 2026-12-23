@@ -1,0 +1,45 @@
+/* 头像：圆的，五档大小；单字头像是低饱和的渐变底、白字，一个字的大一点、两个字母的小一点；没有作者的是方一点的浅灰图标块 */
+.avatar {
+  --avatar-size: var(--avatar-md);
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: var(--r-full);
+}
+
+.avatar[data-size='xs'] { --avatar-size: var(--avatar-xs); }
+.avatar[data-size='sm'] { --avatar-size: var(--avatar-sm); }
+.avatar[data-size='lg'] { --avatar-size: var(--avatar-lg); }
+.avatar[data-size='xl'] { --avatar-size: var(--avatar-xl); }
+
+.avatar-mono {
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  font: var(--type-ui-strong);
+  font-size: calc(var(--avatar-size) * .44);
+  line-height: 1;
+  letter-spacing: .02em;
+  color: var(--c-on-accent);
+  user-select: none;
+}
+
+.avatar-mono[data-letters='2'] { font-size: calc(var(--avatar-size) * .36); }
+.avatar-mono[data-tone='0'] { background: var(--tone-0); }
+.avatar-mono[data-tone='1'] { background: var(--tone-1); }
+.avatar-mono[data-tone='2'] { background: var(--tone-2); }
+.avatar-mono[data-tone='3'] { background: var(--tone-3); }
+.avatar-mono[data-tone='4'] { background: var(--tone-4); }
+.avatar-mono[data-tone='5'] { background: var(--tone-5); }
+
+/* 没有作者：方一点的浅灰块，中间一个次要文字色的图标，外圈一条极细的边（照新原型 .avatar-ic）。
+   图标的点号和单字头像的字一样跟着块的大小走（新原型 IC_PX：40 那档 18、88 那档 36），最小那档也不小于 icon-sm */
+.avatar-icon {
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-avatar-icon);
+  background: var(--c-fill);
+  box-shadow: var(--sh-image-edge);
+  color: var(--c-text-2);
+}
+.avatar-icon > .icon[data-size] { --icon-pt: max(var(--icon-sm), calc(var(--avatar-size) * .44)); }

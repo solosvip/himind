@@ -1,0 +1,74 @@
+/* PROTOTYPE — 文件（文件.js）和拖文件进窗口的蒙层（收文件.js） */
+
+/* 列表：和文章列表同一种行，左边多一个类型角标 */
+.fr { align-items: flex-start; }
+.fl-badge { flex: none; display: grid; place-items: center; width: 34px; height: 42px; margin-top: 2px; border-radius: var(--radius-sm); font: 700 10px/1 var(--font-sans); letter-spacing: .4px;
+  color: var(--color-on-surface-variant); background: var(--color-fill); box-shadow: inset 0 0 0 .5px var(--color-hairline); }
+.fl-badge.pdf { color: var(--color-error); background: color-mix(in srgb, var(--color-error) 9%, var(--color-surface)); }
+.fl-badge.md { color: var(--color-primary); background: var(--color-primary-soft); }
+.fl-badge.big { width: 44px; height: 54px; border-radius: var(--radius-md); font-size: 12px; }
+/* 排法按钮：「排序」的箭头 + 现在怎么排的图标。后面那个往后让一点：时钟的圆几乎撑满它的框，挨着放会贴上箭头（按笔画算留约 6 的空）；
+   两种状态让得一样多，按钮一样宽，换排法时左边的按钮不跟着挪 */
+.cap-btn.fl-sort { display: inline-flex; align-items: center; padding: 0 var(--space-sm); }
+.fl-sort .fl-sort-now { margin-left: calc(var(--space-xs) / 2); }
+
+/* 详情头：角标、标题、文件名和大小，下面是分类和一句话看懂 */
+.fl-head { display: flex; align-items: center; gap: var(--space-lg); margin-bottom: var(--space-md); }
+.fl-title { margin: 0; font: var(--type-headline-md); color: var(--color-on-surface); }
+.fl-facts { margin-top: 2px; font: var(--type-body-sm); color: var(--color-on-surface-variant); }
+.fl-tags { display: flex; flex-wrap: wrap; gap: 2px var(--space-md); margin-bottom: var(--space-md); }
+.fl-tags:empty { display: none; }
+.entry code { padding: 1px 5px; border-radius: var(--radius-xs); background: var(--color-fill); font: 13px/1 var(--font-mono); -webkit-box-decoration-break: clone; box-decoration-break: clone; }   /* 折到下一行时两截各自有圆角 */
+
+/* MD 正文（MD排版.js）：照 Obsidian 的写法排。段落、列表下面空 12；表格、代码块、提示框上下空 16；引用、提示框里面一段一段之间空 8 */
+.md-body p, .md-list { margin: 0 0 var(--space-md); }
+.md-list .md-list { margin: 0; }
+.md-body .en-code, .md-table, .md-callout { margin: var(--space-lg) 0; }
+.md-body .en-quote p, .md-callout p { margin: 0; }
+.md-body .en-quote > * + *, .md-callout > * + * { margin-top: var(--space-sm); }
+.md-body .en-quote > :last-child, .md-callout > :last-child { margin-bottom: 0; }
+.md-h4 { margin: var(--space-lg) 0 var(--space-xs); font: var(--type-label-md); color: var(--color-on-surface-variant); }
+.md-body hr { height: 0; margin: var(--space-xxl) 0; border: 0; border-top: .5px solid var(--color-hairline); }
+.md-body mark { border-radius: var(--radius-xs); background: color-mix(in srgb, var(--color-star) 30%, transparent); color: inherit; }
+.md-body s { color: var(--color-on-surface-variant); }
+/* 链接：网址和收过的笔记是强调色，指到鼠标下面出下划线；没收过的笔记是灰字加虚下划线 */
+.md-link, .md-wiki { color: var(--color-primary); text-decoration: none; cursor: pointer; }
+.md-link:hover, .md-wiki:hover { text-decoration: underline; }
+.md-wiki.gone { color: var(--color-on-surface-variant); text-decoration: underline dotted var(--color-on-surface-faint); }
+/* 表格太宽时自己左右滑；待办用和别处一样的勾选框，打了勾的字变灰、划掉 */
+.md-table { overflow-x: auto; }
+.md-list:has(> .md-task) { padding-left: calc(var(--check-size) + var(--space-sm)); }
+.md-task { position: relative; list-style: none; }
+.md-task > .check-box { position: absolute; left: calc(-1 * (var(--check-size) + var(--space-sm))); top: calc((1lh - var(--check-size)) / 2); }   /* 和第一行字上下居中 */
+.md-task.done > .md-task-t { color: var(--color-on-surface-variant); text-decoration: line-through; text-decoration-color: var(--color-on-surface-faint); }
+/* 图片：网上的铺满这一栏宽（窄图按原大小）；找不到的留一块浅灰的位置，写着找不到哪张 */
+.md-img { display: block; max-width: 100%; height: auto; margin: var(--space-sm) 0; border-radius: var(--radius-lg); }
+.md-img-gone { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); margin: var(--space-sm) 0; padding: var(--space-xl) var(--space-lg);
+  border-radius: var(--radius-lg); background: var(--color-surface-sunken); font: var(--type-body-sm); color: var(--color-on-surface-variant); }
+.md-img-gone .ic { color: var(--color-on-surface-faint); }
+
+/* PDF：一页一页往下排，每页和上面的标题一样宽（正文那一栏），白纸靠一圈阴影从底色上显出来，外面不另垫灰底；真拖进来的用系统的预览直接显示 */
+.fl-doc { max-width: var(--col-w); margin: 0 auto; padding: 18px var(--col-pad) 96px; }   /* 和 MD、公众号这些读的内容一样宽 */
+.pdf-pages { display: flex; flex-direction: column; gap: var(--space-xl); margin-top: var(--space-xl); }
+.pdf-page { position: relative; width: 100%; aspect-ratio: 1 / 1.414; padding: 9% 10%; background: var(--color-surface); box-shadow: var(--page-shadow); font: 12.5px/22px var(--font-serif); color: var(--color-on-surface); }
+.pdf-h { margin-bottom: 14px; font: 650 17px/26px var(--font-sans); }
+.pdf-page p { margin: 0 0 10px; }
+.pdf-no { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; font: var(--type-caption); color: var(--color-on-surface-variant); }
+.pdf-more { text-align: center; font: var(--type-body-sm); color: var(--color-on-surface-variant); }
+.pdf-frame { display: block; width: 100%; height: calc(100vh - 220px); min-height: 480px; margin-top: var(--space-xl); border: 0; border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
+.win[data-detail="full"] .fl-doc { padding-top: 28px; }
+/* 铺满窗口时 PDF 也不垫灰底，每一页自己就是纸（文件里的 MD 铺满时是一张纸，外壳给整个来源标了「有纸」）；工具栏照分栏时那样贴着正文 */
+.win[data-detail="full"] .detail-pane.has-paper:has(.detail-box .fl-doc) { background: var(--color-surface); }
+.win[data-detail="full"] .detail-pane.has-paper:has(.detail-box .fl-doc) .tb-detail { --col-w: calc(var(--detail-read-w) + 2 * var(--detail-gutter)); --col-pad: var(--detail-gutter); }
+
+/* 拖文件进窗口：整个窗口蒙一层浅色，中间一张虚线框的卡片说松手会收到哪 */
+.drop-in { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: var(--space-xl); pointer-events: none; opacity: 0;
+  background: color-mix(in srgb, var(--color-surface) 72%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: opacity var(--dur-fast); }
+.drop-in.on { opacity: 1; }
+.drop-in-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); width: min(520px, 100%); padding: 44px var(--space-xl); border-radius: var(--radius-xl);
+  border: 2px dashed color-mix(in srgb, var(--color-primary) 55%, transparent); background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface)); text-align: center;
+  transform: scale(.97); transition: transform var(--dur-control) var(--ease-out); }
+.drop-in.on .drop-in-card { transform: none; }
+.drop-in-ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary); }
+.drop-in-t { margin-top: var(--space-sm); font: var(--type-headline-sm); color: var(--color-on-surface); }
+.drop-in-s { font: var(--type-body-sm); color: var(--color-on-surface-variant); }

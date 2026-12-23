@@ -1,0 +1,88 @@
+# 网页检查：按意思搜（搜索第 05 张；browserCheck.sh 拼进来跑，接在 searchPanel.sh 后面，用它的 $P 和 browserCheck.sh 里的 $S）。
+# 看：没打开语义搜索时面板里没有「文字 / 图片 / 视频 / 全部」那一排（只有关键词搜索）；打开了（本地模型下好、开着）才有，先选着「文字」，「含评论」默认不勾
+# （图片、视频后面的数和灰着在 semanticMedia.sh）；
+# 回车后第一次要加载模型，列表写「正在准备语义搜索」，好了换上后台排好的一串（照它的顺序，不按时间），没有时间轴；
+# 勾上「含评论」问的时候带着、标题写着；一条都没有时说「没有和…意思相近的」；关掉语义搜索又回到关键词搜索。假后台在 fakeSemantic.ts、fakeLocal.ts。每个 ✓ 后面写着它防什么问题。
+L=window.__fakeShell.local
+ab eval "$(cat <<'JS'
+window.__ss = (() => {
+  const S = window.__shell, F = () => window.__fakeShell;
+  const row = () => S.$('.search-panel .search-meaning');
+  // 每一格：字，选中的带 *，灰着的带 -
+  const whats = () => S.$$('.search-panel .search-meaning [role=radio]').map((b) => b.textContent + (b.getAttribute('aria-checked') === 'true' ? '*' : '') + (b.disabled ? '-' : ''));
+  // 只看哪几种、选着哪个（图片、视频后面的数照收藏、后台数没数好会变）
+  const kinds = () => whats().map((one) => one.replace(/[ *-].*$/, '') + (one.includes('*') ? '*' : ''));
+  const comments = () => S.$('.search-panel .search-comments');
+  const asked = () => F().sent.filter((m) => m.type === 'request' && /^\/v1\/items(\/semantic)?\?/.test(m.path)).map((m) => decodeURIComponent(m.path));
+  const semantic = () => asked().filter((one) => one.startsWith('/v1/items/semantic?'));
+  const rail = () => !!S.$('.list-pane .time-rail');
+  const empty = () => S.$('.list-pane .empty-state-title')?.textContent ?? null;
+  const ids = () => S.rows().map((one) => Number(one.dataset.itemId));
+  // 照假后台的排法：打的字里有几个字（英文按词）在正文或名字里，多的在前，一样多的新的在前
+  const ranked = (q) => {
+    const terms = [...new Set(q.toLowerCase().match(/[a-z0-9]+|[^\s\p{P}a-z0-9]/gu) ?? [])];
+    return F().items.filter((one) => one.source === 'x' && !one.trashed)
+      .map((one) => ({ one, score: terms.filter((t) => (one.lead + '\n' + (one.author_name ?? '')).toLowerCase().includes(t)).length }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score || Date.parse(b.one.saved_at) - Date.parse(a.one.saved_at) || b.one.id - a.one.id)
+      .slice(0, 200).map((x) => x.one.id);
+  };
+  const byTime = (list) => list.map((id) => F().items.find((one) => one.id === id)).sort((a, b) => b.saved_at.localeCompare(a.saved_at) || b.id - a.id).map((one) => one.id);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const toasts = () => S.$$('.toast:not([data-leaving]) .toast-message').map((one) => one.textContent);
+  return { row, whats, kinds, comments, asked, semantic, rail, empty, ids, ranked, byTime, same, toasts };
+})();
+JS
+)" >/dev/null
+Q=window.__ss
+q='提示词 写作'
+
+# —— 没打开语义搜索：面板和以前一样
+ab eval "$P.mag().click()" >/dev/null
+expect "（打开搜索面板）" "!!$P.panel()"
+check "没下模型、没开语义搜索：面板里没有「文字 / 图片 / 视频 / 全部」那一排（防：点了按意思搜，后台只会关键词搜索，结果对不上）" "!$Q.row()"
+ab eval "$P.key('Escape')" >/dev/null
+expect "（关掉）" "!$P.panel()"
+
+# —— 打开了（本地模型下好、开着，模型还没加载）：窗口回到前台时网页再问一回
+# 假装内存不够：模型装进内存时后台在转的转文字停下让路（本地模型统一管理第 04 张）
+ab eval "Object.assign($L.models.semantic, { state: 'ready', on: true, running: false, progress: 100 }); $L.holdPrepare = true; $L.searchPauses = '转写'; window.__fakeShell.setActive(true)" >/dev/null
+ab eval "$P.mag().click()" >/dev/null
+expect "打开了语义搜索：框下面多一排「文字 / 图片 / 视频 / 全部」，先选着「文字」（防：一打开就搜图片，搜文字的人搜不到）" "$Q.same($Q.kinds(), ['文字*', '图片', '视频', '全部'])"
+check "「含评论」默认不勾（防：评论区里随口一句把正文挤下去）" "$Q.comments()?.getAttribute('aria-checked') === 'false'"
+ab eval "$P.type('$q')" >/dev/null
+ab eval "window.__ssBefore = $Q.semantic().length; $P.key('Enter')" >/dev/null
+expect "回车：问的是按意思搜（不是关键词那条路），标题写着搜的是什么" "!$P.panel() && $Q.semantic().length === window.__ssBefore + 2 && $S.title() === '搜索「$q」'"
+check "第一次要加载模型：后台先说「正在准备」，网页马上带 wait 再问一回；不含评论" "(() => { const [first, again] = $Q.semantic().slice(-2); return !first.includes('wait=') && again.includes('wait=1') && !again.includes('comments=') && again.includes('q=$q'); })()"
+expect "模型加载的这一会儿，列表写「正在准备语义搜索」（防：一片空白，以为什么都没搜到）" "$Q.empty() === '正在准备语义搜索' && $Q.ids().length === 0"
+expect "内存不够、后台的转文字让了路：右下角提示条说转写先暂停、让搜索先用（防：视频转着转着停了，不知道为什么）" "$Q.toasts().includes('可用内存不足，转写已暂停，搜索完成后自动继续')"
+ab eval "$L.searchPauses = null; $L.releasePrepare()" >/dev/null
+expect "加载好了直接换上后台排好的一串（防：网页又按收藏时间重排，最像的那条沉到下面）" "$Q.ids().length > 0 && $Q.same($Q.ids(), $Q.ranked('$q').slice(0, $Q.ids().length))"
+check "（这一串确实不是按时间排的，上面那条才查得出来）" "!$Q.same($Q.ids(), $Q.byTime($Q.ids()))"
+check "按意思排好的没有时间轴（防：拖时间轴跳到某一天，跳到的和排好的顺序对不上）" "!$Q.rail()"
+
+# —— 勾上「含评论」
+ab eval "$P.mag().click()" >/dev/null
+expect "从结果页再打开面板：还选着「文字」，字还在" "$Q.same($Q.kinds(), ['文字*', '图片', '视频', '全部']) && $P.input().value === '$q'"
+ab eval "$Q.comments().click()" >/dev/null
+check "点「含评论」勾上" "$Q.comments()?.getAttribute('aria-checked') === 'true'"
+ab eval "window.__ssBefore = $Q.semantic().length; $P.key('Enter')" >/dev/null
+expect "回车：问的时候带着含评论，标题写着「含评论」；模型已经在内存里，不再先说正在准备（防：每搜一回都等一次加载）" "$S.title() === '搜索「$q」 · 含评论' && $Q.semantic().length === window.__ssBefore + 1 && $Q.semantic().at(-1).includes('comments=1') && !$Q.semantic().at(-1).includes('wait=')"
+expect "结果照样排好" "$Q.ids().length > 0 && $Q.empty() === null"
+ab eval "$P.mag().click()" >/dev/null
+expect "（再打开面板）" "!!$P.panel()"
+ab eval "$P.type('ㄅㄆ'); $P.key('Enter')" >/dev/null
+expect "一条意思相近的都没有：说「没有和「…」意思相近的推文」、劝换个说法（防：照关键词搜索说「没有包含」，像是没按意思搜）" "$Q.empty() === '没有与「ㄅㄆ」含义相近的推文' && $S.\$('.list-pane .empty-state-note')?.textContent.includes('更换说法')"
+
+# —— 关掉语义搜索：又是关键词搜索
+ab eval "$L.models.semantic.on = false; window.__fakeShell.setActive(true)" >/dev/null
+ab eval "$P.mag().click()" >/dev/null
+expect "关掉语义搜索以后再打开面板：那一排没了" "!!$P.panel() && !$Q.row()"
+# 换一个关键词搜得到的词（「提示词 写作」两个词都有的推文编的数据里没有）
+ab eval "$P.type('提示词'); window.__ssBefore = $Q.semantic().length; $P.key('Enter')" >/dev/null
+expect "回车是关键词搜索：问的是列表那条路，标题不写含评论，有时间轴（防：关掉了还去问按意思搜）" "$S.title() === '搜索「提示词」' && $Q.semantic().length === window.__ssBefore && $Q.asked().at(-1).startsWith('/v1/items?') && $Q.rail()"
+expect "结果和关键词搜到的一样（从新到旧）" "$Q.same($Q.ids(), $P.expected('提示词').slice(0, $Q.ids().length)) && $Q.ids().length > 0"
+
+ab eval "Object.assign($L.models.semantic, { state: 'none', on: false, running: false, progress: 0 }); $S.\$('[data-source=x]').click()" >/dev/null
+expect "回到全部推文" "$S.title() === '全部推文'"
+no_page_errors "按意思搜"

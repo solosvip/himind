@@ -1,0 +1,11 @@
+/* 圆底大图标：浅灰圆底、灰图标，在下面那段话上面居中 */
+.icon-badge {
+  display: grid;
+  place-items: center;
+  width: var(--empty-badge);
+  height: var(--empty-badge);
+  margin: 0 auto var(--sp-16);
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  color: var(--c-icon);
+}

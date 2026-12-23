@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1F95FF"/>
+      <stop offset="1" stop-color="#0072E6"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(512 516.97) scale(1.366) translate(-512 -512.47)">
+    <path d="M620 232H684V350L652 326L620 350Z" fill="url(#ribbon)"/>
+  </g>
+</svg>

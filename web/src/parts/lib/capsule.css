@@ -1,0 +1,60 @@
+/* 玻璃上的白按钮：.capsule 是一颗白胶囊（里面一个按钮就是 38 的圆按钮，几个就是图标胶囊组）。
+   白、不透明、很轻的贴身阴影；里面每一格 30 高，悬停出浅灰圆，按住再深一点；放图标的格子是正圆 */
+.capsule {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: var(--h-control);
+  padding: var(--sp-4);
+  border-radius: var(--r-full);
+  background: var(--c-block);
+  box-shadow: var(--sh-control);
+  box-sizing: border-box;
+}
+
+.capsule-sep {
+  flex: none;
+  width: var(--line-box);
+  height: var(--sp-16);
+  margin: 0 var(--sp-4);
+  box-shadow: var(--sh-sep);
+}
+
+.cap-button {
+  --cap-over: transparent;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-6);
+  min-width: var(--h-control-in);
+  height: var(--h-control-in);
+  padding: 0 var(--sp-4);
+  border: 0;
+  border-radius: var(--r-full);
+  background: linear-gradient(var(--cap-over), var(--cap-over)) transparent;
+  font: var(--type-ui);
+  color: var(--c-text);
+  white-space: nowrap;
+  cursor: default;
+  box-sizing: border-box;
+  transition: background-color var(--dur-fast), color var(--dur-fast), opacity var(--dur-fast);
+}
+
+.cap-button:enabled:not([aria-disabled='true']):hover { --cap-over: var(--c-hover); }
+.cap-button:enabled:not([aria-disabled='true']):active { --cap-over: var(--c-press); }
+.cap-button > .status-dot[data-state] { background: currentColor; }
+.cap-button:disabled { color: var(--c-text-3); }
+.cap-button[aria-pressed='true'] { color: var(--c-accent); }
+.cap-button[data-tone='star'][aria-pressed='true'] { color: var(--c-star); }
+
+/* 带第二个图标的格子（文件的排法）：后面那个放进一样宽的格子里居中（时钟、A–Z 宽窄不一），换了按钮不变宽、左边的按钮不跟着挪 */
+.cap-button[data-trail] { padding: 0 var(--sp-6); }
+.cap-trail { display: inline-flex; justify-content: center; width: calc(2 * var(--icon-md)); }
+
+/* 写字的格子 */
+.cap-button[data-text] { padding: 0 var(--sp-12); }
+.cap-button[data-variant='primary'] { background-color: var(--c-accent); color: var(--c-on-accent); }
+.cap-button[data-variant='primary']:enabled:not([aria-disabled='true']):active { --cap-over: transparent; background-color: var(--c-accent-press); }
+.cap-button[data-variant='primary']:disabled { opacity: var(--disabled-opacity); }

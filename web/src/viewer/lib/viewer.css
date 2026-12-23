@@ -1,0 +1,128 @@
+/* ===== 看大图（照新原型 样式-推特.css「看大图」）：像「快速查看」，从缩略图放大出来，背后铺深色 ===== */
+.qv {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-viewer);
+  display: grid;
+  place-items: center;
+  outline: none;
+}
+
+/* 关到一半时后面的界面已经能点 */
+.qv[data-leaving] { pointer-events: none; }
+
+/* 深色底和把后面糊掉的那一层：单独一块，打开、关掉时只变透明度 */
+.qv-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--c-viewer);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.qv-img {
+  position: relative;
+  max-width: var(--viewer-max-w);
+  max-height: var(--viewer-max-h);
+  border-radius: var(--r-float);
+  box-shadow: var(--sh-dialog);
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 知道原图多大：按它的比例占好位置，比窗口小的照原大小，不放大 */
+.qv-img[style] {
+  width: min(var(--iw), var(--viewer-max-w), calc(var(--viewer-max-h) * var(--ratio)));
+  height: auto;
+  aspect-ratio: var(--ratio);
+}
+
+/* 原网站拿不到的：白底灰字（Picture 的替换图），占的位置和那张图一样；不知道多大时照 viewer-lost-ratio */
+.qv-lost {
+  width: var(--viewer-fail-w);
+  aspect-ratio: var(--viewer-lost-ratio);
+  border-radius: var(--r-float);
+  box-shadow: var(--sh-dialog);
+}
+
+.qv-lost[style] {
+  width: min(var(--iw), var(--viewer-max-w), calc(var(--viewer-max-h) * var(--ratio)));
+  aspect-ratio: var(--ratio);
+}
+
+.qv-nav,
+.qv-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-on-viewer-fill);
+  color: var(--c-on-scrim);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  transition: background var(--dur-fast), opacity var(--dur-fast);
+}
+
+.qv-nav:hover,
+.qv-btn:hover,
+.qv-btn[aria-expanded="true"] { background: var(--c-on-viewer-fill-press); }
+
+.qv-btn:disabled { opacity: .4; }
+
+.qv-nav {
+  position: absolute;
+  top: calc(50% - var(--viewer-nav) / 2);
+  width: var(--viewer-nav);
+  height: var(--viewer-nav);
+}
+
+.qv-nav[data-side="l"] { left: var(--sp-32); }
+.qv-nav[data-side="r"] { right: var(--sp-32); }
+
+/* 到头了那一边的按钮藏起来（不绕回） */
+.qv-nav:disabled { opacity: 0; pointer-events: none; }
+
+/* 右上那一排：和工具栏那一条同高、同一条中线，右边对着内容的右线 */
+.qv-bar {
+  position: absolute;
+  top: calc(var(--win-inset) + var(--block-inset));
+  right: calc(var(--win-inset) + var(--block-inset) + var(--sp-12));
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--tb-band);
+}
+
+.qv-btn {
+  width: var(--h-control);
+  height: var(--h-control);
+}
+
+.qv-count {
+  margin-right: var(--sp-8);
+  font: var(--type-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-on-viewer-2);
+}
+
+.qv-fail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-8);
+  width: var(--viewer-fail-w);
+  padding: var(--sp-32) var(--sp-24);
+  border-radius: var(--r-block);
+  background: var(--c-on-viewer-fill);
+  font: var(--type-ui);
+  color: var(--c-on-viewer-2);
+  text-align: center;
+}
+
+.qv-fail b {
+  font: var(--type-ui-strong);
+  color: var(--c-on-scrim);
+}

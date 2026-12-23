@@ -1,0 +1,101 @@
+/* 第一次打开 himind 那一屏（第 1 段第 36 张）：白纸铺满窗口，中间一栏：大图标、标题、一段说明，
+   一块浅灰分组块写资料库放哪（和设置的分组块一个样子，DESIGN.md「骨架」；里面的次要按钮白底带轻影，在按钮零件里），网盘劝阻、出错的话，主按钮。只引用令牌。 */
+.first-run {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: calc(var(--win-inset) + var(--block-inset) + var(--tb-band)) var(--sp-24) var(--sp-48);
+  background: var(--paper-white);
+}
+
+.first-run-box {
+  width: 100%;
+  max-width: var(--first-run-w);
+  text-align: center;
+}
+
+.first-run-title {
+  margin: 0;
+  font: var(--type-title);
+  color: var(--c-text);
+}
+
+.first-run-lead {
+  margin: var(--sp-8) 0 var(--sp-24);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+/* 资料库放哪：左边文件夹图标，中间给人看的写法和完整路径，右边「更换位置…」 */
+.first-run-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: var(--h-set-row-2);
+  padding: var(--sp-8) var(--sp-16);
+  border-radius: var(--r-group);
+  background: var(--c-group);
+  text-align: left;
+}
+
+.first-run-folder {
+  display: inline-flex;
+  flex: none;
+  color: var(--c-accent);
+}
+
+.first-run-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.first-run-shown {
+  font: var(--type-ui-strong);
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.first-run-path {
+  margin-top: var(--sp-2);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+}
+
+/* 网盘劝阻：提醒橙的小图标加一段说明（语义色只用在小图标上） */
+.first-run-warn {
+  display: flex;
+  gap: var(--sp-8);
+  margin: var(--sp-12) var(--sp-16) 0;
+  font: var(--type-caption);
+  color: var(--c-text);
+  text-align: left;
+}
+
+.first-run-warn-icon {
+  display: inline-flex;
+  flex: none;
+  padding-top: var(--sp-2);
+  color: var(--c-warning);
+}
+
+.first-run-problem {
+  margin: var(--sp-12) var(--sp-16) 0;
+  font: var(--type-caption);
+  color: var(--c-danger-text);
+  text-align: left;
+}
+
+.first-run-acts {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--sp-24);
+}
+
+.first-run-foot {
+  margin: var(--sp-16) 0 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}

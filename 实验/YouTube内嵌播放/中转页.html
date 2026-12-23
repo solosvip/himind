@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><body style=margin:0>
+<script>
+  const v = new URLSearchParams(location.search).get('v');
+  const f = document.createElement('iframe');
+  f.width = 256; f.height = 144; f.style.border = 0; f.allow = 'autoplay; encrypted-media'; f.allowFullscreen = true;
+  f.src = `https://www.youtube.com/embed/${encodeURIComponent(v)}?origin=${encodeURIComponent(location.origin)}`;
+  document.body.append(f);
+</script>

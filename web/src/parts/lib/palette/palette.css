@@ -1,0 +1,125 @@
+/* 搜索面板、⌘K 共用的框（新原型 样式-列表.css 的 palette）：上方正中一块浮起来的玻璃，背后不压暗。
+   顶上一行（大图标 + 大字输入行）、下面一列（一行一个，↑↓ 挑着的垫灰）、底下一行按键说明 */
+.palette-wrap {
+  position: fixed;
+  z-index: var(--z-palette);
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: var(--palette-drop);
+}
+
+.palette-wrap[data-leaving] { pointer-events: none; }
+
+.palette {
+  width: min(var(--palette-w), var(--palette-max-w));
+  overflow: hidden;
+  border-radius: var(--r-group);
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-dialog);
+  animation: palette-in var(--dur-control) var(--ease-control);
+}
+
+.palette-wrap[data-leaving] > .palette { animation: palette-out var(--dur-fast) var(--ease-out) forwards; }
+
+@keyframes palette-in { from { opacity: 0; transform: translateY(var(--palette-in-y)) scale(var(--float-in-scale)); } }
+@keyframes palette-out { to { opacity: 0; transform: scale(var(--float-in-scale)); } }
+
+.palette-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: var(--h-palette-top);
+  padding: 0 var(--sp-20);
+  box-sizing: border-box;
+  color: var(--c-icon);
+  box-shadow: inset 0 -.5px 0 var(--c-hairline);
+}
+
+.palette-list {
+  max-height: min(var(--palette-list-max-h), var(--palette-list-max-vh));
+  overflow: auto;
+  padding: var(--sp-6);
+}
+
+.palette-list:empty { display: none; }
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  width: 100%;
+  min-height: var(--h-palette-row);
+  padding: var(--sp-6) var(--sp-12);
+  border: 0;
+  border-radius: var(--r-float);
+  background: none;
+  text-align: left;
+  color: var(--c-text);
+  cursor: default;
+  box-sizing: border-box;
+}
+
+.palette-row[data-hi] { background: var(--c-select); }
+
+.palette-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--palette-ic);
+  height: var(--palette-ic);
+  border-radius: var(--r-row);
+  background: var(--c-fill);
+  color: var(--c-text-2);
+}
+
+.palette-row[data-hi] .palette-ic { color: var(--c-text); }
+/* 一组的名字：一行，太长截掉（⌘K 里可能是一条内容的开头） */
+.palette-h { overflow: hidden; padding: var(--sp-12) var(--sp-12) var(--sp-4); font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap; }
+
+/* 作者：头像放在同样大的格子里、不垫底色 */
+.palette-ic[data-avatar] { background: none; }
+
+.palette-t { flex: 1; min-width: 0; overflow: hidden; font: var(--type-ui); text-overflow: ellipsis; white-space: nowrap; }
+.palette-sub { flex: none; font: var(--type-caption); color: var(--c-text-2); }
+/* 名字下面一行灰字：和名字一起占满中间 */
+.palette-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.palette-text > .palette-t { flex: none; }
+.palette-note { overflow: hidden; font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.palette-row > .keycap { flex: none; margin-right: 0; }
+.palette-empty { padding: var(--sp-32); font: var(--type-ui); color: var(--c-text-2); text-align: center; }
+
+.palette-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-16);
+  padding: var(--sp-8) var(--sp-20);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  box-shadow: inset 0 .5px 0 var(--c-hairline);
+}
+
+.palette-foot > .grow { flex: 1; }
+
+.keycap {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--keycap);
+  height: var(--keycap);
+  margin-right: var(--sp-2);
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-xs);
+  box-shadow: inset 0 0 0 .5px var(--c-hairline-strong);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  box-sizing: border-box;
+}
+
+/* 减少动态效果：不落下来、不放大，只淡入淡出 */
+@media (prefers-reduced-motion: reduce) {
+  .palette { animation-name: palette-fade-in; }
+  @keyframes palette-fade-in { from { opacity: 0; } }
+}

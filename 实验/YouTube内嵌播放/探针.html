@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf-8>
+<!-- YouTube 官方播放器在一个网页里放不放得起来（YouTube这条线第 05 张，2026-12-17）：用官方的 IFrame Player API 建播放器、静音叫它放，
+     把播放器报的事（ready、state、error 的号）一条条写在页面最上面，网页视图里还会递给 webkit.messageHandlers.probe。
+     用法：放在本机随便一个 http 服务下打开，?v=<视频编号> 换视频；或者在后台浏览器里先打开一个 https 网页，再把这一段放进去（来源就是那个网页）。
+     error 150、101：不许在别处放，或者 YouTube 要先登录确认不是机器人（看播放器那一屏写的字分清）；153：没带来源（Referer）。 -->
+<div id=log>开始</div><div id=player></div>
+<script>
+const id = new URLSearchParams(location.search).get('v') || 'iG9CE55wbtY';
+const log = (text) => {
+  const line = `${(performance.now() / 1000).toFixed(1)}s ${text}`;
+  document.getElementById('log').textContent += ' | ' + line;
+  try { window.webkit?.messageHandlers?.probe?.postMessage(line); } catch {}
+};
+window.onYouTubeIframeAPIReady = () => {
+  const player = new YT.Player('player', {
+    width: 640, height: 360, videoId: id, playerVars: { autoplay: 1, mute: 1, playsinline: 1 },
+    events: {
+      onReady: () => { log('ready'); player.mute(); player.playVideo(); },
+      onStateChange: (e) => log('state ' + e.data + (e.data === 1 ? ' 在放 ' + player.getCurrentTime().toFixed(1) : '')),
+      onError: (e) => log('error ' + e.data),
+    },
+  });
+  setInterval(() => { try { if (player.getPlayerState?.() === 1) log('在放 ' + player.getCurrentTime().toFixed(1)); } catch {} }, 3000);
+};
+const tag = document.createElement('script');
+tag.src = 'https://www.youtube.com/iframe_api';
+document.head.append(tag);
+</script>

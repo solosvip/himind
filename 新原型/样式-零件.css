@@ -1,0 +1,148 @@
+/* PROTOTYPE — 公用零件：按钮七种、胶囊两种、输入框三种、开关、行、选中块、菜单、浮层、悬停说明、提示条、确认框、空状态、状态小点、头像。
+   规矩写在 DESIGN.md「零件」一节；这里只引用 设计令牌.css 里的令牌 */
+
+/* ===== 按钮 ===== */
+/* ①② 玻璃上的白按钮：.cap 是一颗白胶囊（里面一个按钮就是 38 的圆按钮，几个就是图标胶囊组）。
+   白、不透明、很轻的贴身阴影；里面每一格 30 高，悬停出浅灰圆，按住再深一点；
+   放图标的格子是正圆，侧栏那种扁宽的图标也不把它撑成椭圆（两边只留 4） */
+.cap { position: relative; display: inline-flex; align-items: center; flex: none; height: var(--h-control); padding: var(--sp-4); border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-control); }
+.cap-btn { position: relative; display: inline-grid; place-items: center; min-width: var(--h-control-in); height: var(--h-control-in); padding: 0 var(--sp-4); border: 0; border-radius: var(--r-full); background: none; color: var(--c-text); cursor: default; transition: background var(--dur-fast), color var(--dur-fast); }
+.cap-btn:hover { background: var(--c-hover); }
+.cap-btn:active { background: var(--c-press); }
+.cap-btn:disabled { color: var(--c-text-3); background: none; }
+.cap-btn.on { color: var(--c-accent); }
+.cap-btn.star.on { color: var(--c-star); }
+.cap-btn.done { color: var(--c-success); }
+/* ③ 文字胶囊按钮：白胶囊里写字（可以带图标、头像）。作者胶囊就是它带头像的样子 */
+.cap-btn.txt { gap: var(--sp-6); padding: 0 var(--sp-12); font: var(--type-ui); }
+.cap-btn.txt.has-av { padding-left: var(--sp-2); }
+.cap-btn.txt.primary { background: var(--c-accent); color: var(--c-on-accent); }
+.cap-btn.txt.primary:active { background: var(--c-accent-press); }
+/* 胶囊组里的竖分隔：只在两组按钮管不同的事时用 */
+.cap-sep { flex: none; width: 1px; height: var(--sp-16); margin: 0 var(--sp-4); box-shadow: inset .5px 0 0 var(--c-hairline-strong); }
+
+/* ④ 分段切换：白胶囊，选中的那一格垫一块灰色小胶囊，换选中时小胶囊滑过去 */
+.seg { gap: 0; }
+.seg button { position: relative; z-index: 1; height: var(--h-control-in); padding: 0 var(--sp-12); border: 0; border-radius: var(--r-full); background: none; font: var(--type-ui); color: var(--c-text-2); cursor: default; white-space: nowrap; transition: color var(--dur-fast); }
+.seg button:hover:not(.on) { color: var(--c-text); }
+.seg button.on { color: var(--c-text); }
+.seg-lens { position: absolute; left: var(--sp-4); top: var(--sp-4); height: var(--h-control-in); border-radius: var(--r-full); background: var(--c-fill-press); transition: transform var(--dur-control) var(--ease-control), width var(--dur-control) var(--ease-control); }
+/* 白块里面用的分段切换（不在玻璃上）：灰底胶囊，选中的那一格是白的 */
+.seg-plain { display: inline-flex; padding: var(--sp-2); gap: var(--sp-2); border-radius: var(--r-full); background: var(--c-fill); }
+.seg-plain button { height: var(--h-btn-sm); padding: 0 var(--sp-12); border: 0; border-radius: var(--r-full); background: none; font: var(--type-ui); color: var(--c-text-2); cursor: default; transition: background var(--dur-fast), color var(--dur-fast); }
+.seg-plain button:hover:not(.on) { color: var(--c-text); }
+.seg-plain button.on { background: var(--c-block); color: var(--c-text); box-shadow: var(--sh-control); }
+
+/* ⑤ 行里的小按钮：只有图标，平时是图标灰，悬停出浅灰圆、图标变深 */
+.btn-row, .icon-btn { display: inline-grid; place-items: center; flex: none; width: var(--h-row-btn); height: var(--h-row-btn); padding: 0; border: 0; border-radius: var(--r-full); background: none; color: var(--c-icon); cursor: default; transition: background var(--dur-fast), color var(--dur-fast); }
+.btn-row:hover, .icon-btn:hover { background: var(--c-fill); color: var(--c-text); }
+.btn-row:active, .icon-btn:active { background: var(--c-fill-press); }
+.icon-btn.sm { width: var(--h-tag); height: var(--h-tag); }
+
+/* ⑥ 主要、次要按钮（⑦ 危险）：胶囊形，13 号字。次要是浅灰底黑字，主要是强调色底白字，危险是淡红底红字 */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-6); height: var(--h-btn); padding: 0 var(--sp-16); border: 0; border-radius: var(--r-full); background: var(--c-fill); font: var(--type-ui); color: var(--c-text); cursor: default; white-space: nowrap; transition: background var(--dur-fast), color var(--dur-fast), opacity var(--dur-fast); }
+.btn .ic { color: var(--c-text-2); }
+.btn:hover:not(:disabled) { background: var(--c-fill-press); }
+.btn:active:not(:disabled) { background: var(--c-fill-press); box-shadow: inset 0 0 0 99px var(--c-hover); }
+.btn:disabled { color: var(--c-text-3); }
+.btn:disabled .ic { color: var(--c-text-3); }
+.btn.sm { height: var(--h-btn-sm); padding: 0 var(--sp-12); font: var(--type-caption); }
+.btn.primary { background: var(--c-accent); color: var(--c-on-accent); }
+.btn.primary .ic { color: var(--c-on-accent); }
+.btn.primary:hover:not(:disabled) { background: var(--c-accent); box-shadow: inset 0 0 0 99px var(--c-hover); }
+.btn.primary:active:not(:disabled) { background: var(--c-accent-press); }
+.btn.primary:disabled { opacity: .45; color: var(--c-on-accent); }
+.btn.danger, .btn.destructive { background: var(--c-danger-soft); color: var(--c-danger-text); }
+.btn.danger .ic, .btn.destructive .ic { color: var(--c-danger-text); }
+.btn.danger:hover:not(:disabled), .btn.destructive:hover:not(:disabled) { background: var(--c-danger-soft); box-shadow: inset 0 0 0 99px var(--c-hover); }
+/* 白块上写成一段字的按钮（「去看看」「全部展开」）：强调色字，不垫底 */
+.btn.plain, .link { height: auto; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: var(--c-accent); cursor: pointer; text-align: left; }
+.btn.plain:hover:not(:disabled), .link:hover { background: none; box-shadow: none; text-decoration: underline; text-underline-offset: var(--sp-2); }
+
+/* ===== 胶囊 ===== */
+/* 标签胶囊：分类、搜索条件、「＋ 标签」都是它。浅灰底、高 24，左边可以带头像或图标，右边可以带 × */
+.tag { display: inline-flex; align-items: center; gap: var(--sp-4); flex: none; max-width: 100%; height: var(--h-tag); padding: 0 var(--sp-8); border: 0; border-radius: var(--r-full); background: var(--c-fill); font: var(--type-caption); color: var(--c-text); white-space: nowrap; cursor: default; transition: background var(--dur-fast); }
+.tag > .ic { color: var(--c-text-2); }
+.tag.has-av { padding-left: var(--sp-2); }
+.tag.has-x { padding-right: var(--sp-2); }
+button.tag:hover, .tag.link-tag:hover { background: var(--c-fill-press); }
+.tag-name { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }   /* 胶囊里能点的名字（点了去看这个分类） */
+.tag-name:hover { text-decoration: underline; text-underline-offset: var(--sp-2); }
+.tag-x { display: grid; place-items: center; flex: none; width: var(--avatar-xs); height: var(--avatar-xs); padding: 0; border: 0; border-radius: var(--r-full); background: none; color: var(--c-text-2); cursor: default; }
+.tag-x:hover { background: var(--c-fill-press); color: var(--c-text); }
+/* 「＋ 标签」：同一个胶囊，虚一点 */
+.tag.add { background: none; box-shadow: inset 0 0 0 .5px var(--c-hairline-strong); color: var(--c-text-2); }
+.tag.add:hover { background: var(--c-fill); color: var(--c-text); }
+input.tag { width: 92px; outline: none; }
+input.tag::placeholder { color: var(--c-text-2); }
+
+/* 数字胶囊：白底上是浅灰底灰字；压在图片上是深色半透明底白字。侧栏和列表里的数字不包胶囊，只写淡字 */
+.count { display: inline-block; flex: none; min-width: 20px; padding: 0 var(--sp-6); border-radius: var(--r-full); background: var(--c-fill); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); text-align: center; }
+.count:empty { display: none; }
+.count.on-image { background: var(--c-scrim); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--c-on-scrim); font: var(--type-micro); line-height: 18px; }
+
+/* ===== 输入框 ===== */
+/* 搜索框（左边放大镜）和表单框一样高 30。放在玻璃上用白底、放在白块上用浅灰底；聚焦时一律白底加一条细边，不要彩色光圈 */
+.field { display: flex; align-items: center; gap: var(--sp-6); height: var(--h-field); padding: 0 var(--sp-8) 0 var(--sp-12); border-radius: var(--r-full); background: var(--c-fill); color: var(--c-text-2); transition: background var(--dur-fast), box-shadow var(--dur-fast); }
+.on-glass .field, .field.on-glass, .sb .field { background: var(--c-block); box-shadow: var(--sh-control); }
+.field:focus-within { background: var(--c-block); box-shadow: inset 0 0 0 1px var(--c-hairline-strong), var(--sh-control); color: var(--c-text); }
+.field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; outline: none; font: var(--type-ui); color: var(--c-text); }
+.field input::placeholder { color: var(--c-text-3); }
+.field .kbd { font: var(--type-caption); color: var(--c-text-3); }
+.field:focus-within .kbd { display: none; }
+.field-clear { display: grid; place-items: center; flex: none; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--r-full); background: var(--c-text-3); color: var(--c-on-accent); cursor: default; }
+.input { width: 100%; height: var(--h-field); padding: 0 var(--sp-12); border: 0; border-radius: var(--r-row); background: var(--c-fill); outline: none; font: var(--type-ui); color: var(--c-text); transition: background var(--dur-fast), box-shadow var(--dur-fast); }
+.input::placeholder { color: var(--c-text-3); }
+.input:focus { background: var(--c-block); box-shadow: inset 0 0 0 1px var(--c-hairline-strong); }
+/* 大字输入行：搜索面板、⌘K 顶上那一行，没有框 */
+.big-input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: var(--type-reading); color: var(--c-text); }
+.big-input::placeholder { color: var(--c-text-3); }
+
+/* 开关：Mac 的样子，开着是强调色 */
+.switch { position: relative; flex: none; width: 38px; height: 22px; padding: 0; border: 0; border-radius: var(--r-full); background: var(--c-fill-press); cursor: default; transition: background var(--dur-control); }
+.switch i { position: absolute; top: var(--sp-2); left: var(--sp-2); width: 18px; height: 18px; border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-control); transition: left var(--dur-control) var(--ease-control), width var(--dur-fast); }
+.switch:active i { width: 22px; }
+.switch.on { background: var(--c-accent); } .switch.on i { left: 18px; } .switch.on:active i { left: 14px; }
+/* 下拉选择（设置里）：白块上的浅灰胶囊，右边上下箭头 */
+.select { display: inline-flex; align-items: center; gap: var(--sp-6); height: var(--h-btn-sm); padding: 0 var(--sp-8) 0 var(--sp-12); border: 0; border-radius: var(--r-full); background: var(--c-fill); font: var(--type-ui); color: var(--c-text); text-align: left; cursor: default; }
+.select:hover { background: var(--c-fill-press); }
+.select .ic { color: var(--c-text-2); }
+
+/* ===== 状态小点 ===== */
+/* 处理中会呼吸，失败是红点，完成就消失 */
+.proc-dot { flex: none; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--c-text-3); }
+.proc-dot.running { background: var(--c-accent); animation: breathe 1.4s ease-in-out infinite; }
+.proc-dot.failed { background: var(--c-danger); }
+@keyframes breathe { 50% { opacity: .3; transform: scale(.75); } }
+/* 不用转圈、不用骨架屏：在做的事一律是这颗呼吸的点 */
+
+/* ===== 勾选框 ===== */
+.check-box { display: grid; place-items: center; flex: none; width: var(--check-size); height: var(--check-size); border-radius: var(--r-xs); background: var(--c-block); box-shadow: inset 0 0 0 1px var(--c-hairline-strong); color: var(--c-on-accent); }
+.check-box.on { background: var(--c-accent); box-shadow: none; }
+
+/* ===== 空状态 ===== */
+/* 一个灰图标 + 一句说明 + 下一步怎么做。整页出错也用它，换成出错的说法加「重试」 */
+.meta-part { white-space: nowrap; }   /* HM.facts 拼的一串说明：每段不拆开，折行只在「·」处 */
+.empty { padding: var(--sp-48) var(--sp-24) var(--sp-48); margin-top: var(--sp-48); text-align: center; }
+/* 列表空着时，空状态在列表区上下居中（和系统的「没有内容」一样），不贴在上面三分之一 */
+.list-scroll:has(> .empty) { display: flex; flex-direction: column; }
+.list-scroll > .empty { margin: auto 0; }
+.empty-ic { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto var(--sp-16); border-radius: var(--r-full); background: var(--c-fill); color: var(--c-icon); }
+.empty-t { font: var(--type-title-sm); color: var(--c-text); }
+.empty-s { max-width: 320px; margin: var(--sp-6) auto 0; font: var(--type-ui); color: var(--c-text-2); }
+.empty .btn { margin-top: var(--sp-16); }
+.empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-8); margin-top: var(--sp-16); }
+.empty-acts .btn { margin-top: 0; }
+.empty-acts .btn .muted { margin-left: var(--sp-2); }
+
+/* ===== 头像 ===== */
+/* 照片是圆的；没有照片时用低饱和的单字头像（Apple 通讯录的做法）；没有作者的内容放一个方一点的图标块 */
+.avatar { display: inline-block; flex: none; border-radius: var(--r-full); object-fit: cover; background: var(--c-fill); box-shadow: inset 0 0 0 .5px var(--c-hairline); }
+.avatar.mono { display: inline-grid; place-items: center; color: var(--c-on-accent); font-weight: 600; letter-spacing: .3px; box-shadow: none; }
+.avatar-ic { display: inline-grid; place-items: center; border-radius: 28%; color: var(--c-text-2); }
+.avatar.mono.t0, .profile-banner.t0 { background: var(--tone-0); } .avatar.mono.t1, .profile-banner.t1 { background: var(--tone-1); }
+.avatar.mono.t2, .profile-banner.t2 { background: var(--tone-2); } .avatar.mono.t3, .profile-banner.t3 { background: var(--tone-3); }
+.avatar.mono.t4, .profile-banner.t4 { background: var(--tone-4); } .avatar.mono.t5, .profile-banner.t5 { background: var(--tone-5); }
+
+/* 键帽（快捷键一览、⌘K 底下）：只描一圈细边 */
+kbd { display: inline-grid; flex: none; place-items: center; white-space: nowrap; min-width: 20px; height: 20px; padding: 0 var(--sp-6); border-radius: var(--r-xs); box-shadow: inset 0 0 0 .5px var(--c-hairline-strong); font: var(--type-caption); color: var(--c-text-2); }

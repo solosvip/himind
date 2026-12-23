@@ -1,0 +1,27 @@
+/* 小面板：和菜单同一种浅玻璃、同一档影子和圆角，出现、消失也一样动（menu.css 的 menu-in、menu-out） */
+.panel {
+  position: fixed;
+  z-index: var(--z-menu);
+  left: 0;
+  top: 0;
+  width: var(--panel-w);
+  max-height: calc(100vh - 2 * var(--sp-8));
+  overflow: hidden;
+  padding: var(--sp-6);
+  border-radius: var(--r-float);
+  background: var(--glass-float);
+  /* 带 -webkit- 的写在前面，理由见 menu.css */
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  box-sizing: border-box;
+  outline: none;
+  visibility: hidden;
+}
+
+.panel[data-placed] { visibility: visible; animation: menu-in var(--dur-control) var(--ease-control); }
+.panel[data-leaving] { pointer-events: none; animation: menu-out var(--dur-fast) var(--ease-out) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel[data-placed] { animation-name: menu-fade-in; }
+}

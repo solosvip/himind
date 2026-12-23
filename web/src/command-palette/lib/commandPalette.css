@@ -1,0 +1,3 @@
+/* ⌘K（第 19 张工单，新原型 样式-列表.css 的 palette）：框是公用的 Palette，这里只有顶上右边的 esc 键帽。只引用令牌 */
+.command-input { flex: 1; }
+.command-palette .palette-top > .keycap { flex: none; margin: 0; }

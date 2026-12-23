@@ -1,0 +1,17 @@
+/* 数字那一行（CountsLine：推文、Reddit、YouTube 一个样子）：数和字一样灰（旁边的话不抢正文，界面整理第 03 张）；「·」两边一样宽，挤不下时只在「·」处折行 */
+.counts-line {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--sp-4);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+.counts-line b {
+  margin-right: var(--sp-4);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.counts-part { white-space: nowrap; }
+.counts-dot { margin: 0 var(--sp-6); }

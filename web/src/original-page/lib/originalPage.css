@@ -1,0 +1,109 @@
+/* 公众号原版（公众号这条线第 03 张）：框横跨原版那一栏（detail-page-w，微信正文 640 两边照微信各留 20，不另留白），
+   和框里说的原版一样高（还没说之前先占一屏），详情整个一起滚。
+   工具栏的标题和按钮照微信正文的边（两边各让 20），不贴着那一栏的边 */
+.detail-pane[data-kind='page'] { --col-w: var(--detail-page-w); --col-pad: calc((var(--detail-page-w) - var(--detail-read-w)) / 2); }
+.detail-pane[data-kind='page'] .detail-col { padding: 0; }
+/* 底下那一条（分类、为什么收）和原版里的字左右对齐：微信自己那一栏比框窄一点点，停在框正中。
+   没存下原版、改看正文时不收，和正文、工具栏对齐 */
+.detail-pane[data-kind='page']:not(:has(.detail-body:not(.detail-ghost) .article-text)) .pane-foot { --col-w: var(--wechat-col-w); }
+/* 底色会换成文章自己的，次要文字一律用纸上那一档（深一些，pageColor 照它算多深的底色不跟） */
+.detail-pane[data-kind='page'] { --c-text-2: var(--c-text-2-glass); }
+/* 铺满：整个详情的底色跟着这一篇标题背后的颜色（OriginalPage 写在 .detail-pane 上，工具栏的毛玻璃也跟着），没写的照窗口的纸 */
+.detail-pane[data-kind='page'] .scroller { background: var(--page-bg, transparent); transition: background-color var(--dur-swap) ease-out; }
+/* 分隔线画在一条缝的正中，缝的右半边也归详情：底色往左多盖半条缝，线画在它上面（--z-divider）（不然线和底色之间露一道纸） */
+.win[data-detail='split'] .detail-pane[data-kind='page'] {
+  box-shadow: calc(var(--block-inset) / -2) 0 var(--page-bg, transparent);
+  transition: margin-left var(--dur-layout) var(--ease-layout), box-shadow var(--dur-swap) ease-out;
+}
+
+.original-frame { position: relative; }
+
+.original-page {
+  display: block;
+  width: 100%;
+  height: var(--page-h, 100vh);
+  border: 0;
+}
+
+/* 只在备份里的图（待定第 154 张）：替换图盖在框里那张占好的位置上（框里量的 --lost-*）。原版的底多半是白的，
+   替换图垫一层比底稍灰的（c-lost-page，照用户选的小样），不用列表里那种白底；字跟这一栏的次要字 */
+.original-lost { position: absolute; inset: 0; pointer-events: none; }
+/* 原版里点了的那段视频（公众号这条线第 20 张）：播放器盖住整个小部件（框里量的 --video-*），底是播放器的黑，
+   等数据时不露出微信自己的封面和播放按钮 */
+.original-video {
+  position: absolute;
+  left: var(--video-l);
+  top: var(--video-t);
+  width: var(--video-w);
+  height: var(--video-h);
+  background: var(--c-player);
+}
+/* 放不下字的小图标只有这一块底，和大图那块同一种灰 */
+.original-lost-image,
+.original-lost-image[data-phase='lost'] {
+  position: absolute;
+  left: var(--lost-l);
+  top: var(--lost-t);
+  width: var(--lost-w);
+  height: var(--lost-h);
+  background: var(--c-lost-page);
+  pointer-events: auto;
+}
+
+/* 普通网页的原版（网页这条线第 03 张，WebOriginal.tsx）：横跨整个详情，不留边；网页要的比详情宽时照它要的宽（--web-w）排，
+   整个缩小（--web-scale）到放得下，外面这一层跟着缩过的高。量好之前看不见，先占一屏 */
+.detail-pane .detail-col:has(> .web-original) { max-width: none; padding: 0; }
+.web-original {
+  position: relative;
+  height: calc(var(--web-room, 100vh) * var(--web-scale, 1));
+  overflow: hidden;
+  opacity: 0;
+}
+.web-original[data-shown] { opacity: 1; transition: opacity var(--dur-swap) ease-out; }
+.web-original-page {
+  display: block;
+  width: var(--web-w, 100%);
+  height: var(--web-h, 100vh);
+  border: 0;
+  transform: scale(var(--web-scale, 1));
+  transform-origin: 0 0;
+}
+
+/* 原版下面那块 himind 信息（详情交进来的 below）：和正文那一栏左右对齐（框里量的 --page-col-l、--page-col-w），离原版底一段（32），
+   底下和别的详情一样留出两个 48。框还没说正文在哪时照读的一组那么宽居中 */
+.original-below {
+  width: min(100%, var(--detail-read-w));
+  margin: var(--sp-32) auto 0;
+  padding-bottom: calc(var(--sp-48) * 2);
+}
+
+.original-below[data-placed] {
+  width: var(--page-col-w);
+  margin-left: var(--page-col-l);
+}
+
+/* 原版上面那一行浅色的字（有要说的才有）：左边和正文那一栏对齐（同上，框里量的）；框还没说、没有原版时照工具栏的边 */
+.original-above {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-16);
+  min-height: var(--h-control);
+  padding: var(--sp-8) var(--col-pad) 0;
+}
+
+.original-above[data-placed] { padding-left: var(--page-col-l); }
+
+.original-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  font: var(--type-ui);
+  color: var(--c-text-2-glass);
+}
+
+/* 没有原版时的正文：左右和工具栏对齐，标题、小字照文件详情 */
+.article-text { padding: var(--sp-16) var(--col-pad) calc(var(--sp-48) * 2); }
+.article-text-title { margin: 0; font: var(--type-title); color: var(--c-text); overflow-wrap: anywhere; }
+.article-text-facts { margin: var(--sp-2) 0 var(--sp-24); font: var(--type-ui); color: var(--c-text-2-glass); overflow-wrap: anywhere; }
+.article-text-below { margin-top: var(--sp-32); }

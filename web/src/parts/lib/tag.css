@@ -1,0 +1,93 @@
+/* 标签胶囊：浅灰底、高 24、12 号字；整颗能点的悬停深一点；× 和能点的名字，点的范围都不小于 hit-min */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex: none;
+  max-width: 100%;
+  height: var(--h-tag);
+  padding: 0 var(--sp-8);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  font: var(--type-caption);
+  color: var(--c-text);
+  white-space: nowrap;
+  cursor: default;
+  box-sizing: border-box;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+
+.tag > .icon { color: var(--c-text-2); }
+.tag[data-has-x] { padding-right: var(--sp-2); }
+.tag-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+button.tag:enabled:hover { background-color: var(--c-fill-press); }
+button.tag:enabled:active { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-fill-press); }
+
+.tag-name {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: var(--hit-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.tag-name:hover { text-decoration: underline; text-underline-offset: var(--sp-2); }
+
+.tag-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-text-2);
+  cursor: default;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.tag-x:hover { background-color: var(--c-fill-press); color: var(--c-text); }
+.tag-x:active { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-fill-press); color: var(--c-text); }
+
+/* 名字后面的小标记（「AI 放的」）和 × 挨着，两颗中间不再隔开：挨着才看得出都是管这颗胶囊的 */
+.tag-x[data-mark] + .tag-x { margin-left: calc(-1 * var(--sp-4)); }
+
+/* 还没定的（「可能是 …」）：不垫底、描一圈虚线、字淡一档；悬停名字是要做一件事，不画下划线，字变黑 */
+.tag[data-unsure] {
+  background: transparent;
+  outline: var(--tag-edge-w) dashed var(--c-tag-edge);
+  outline-offset: calc(-1 * var(--tag-edge-w));
+  color: var(--c-text-2);
+}
+.tag[data-unsure] .tag-name:hover { color: var(--c-text); text-decoration: none; }
+.tag[data-unsure]:has(.tag-name:hover) { background: var(--c-fill); }
+
+/* 「＋ 标签」 */
+.tag[data-add] { background: transparent; box-shadow: var(--sh-outline); color: var(--c-text-2); }
+.tag[data-add] > .icon { color: inherit; }
+.tag[data-add]:enabled:hover { background-color: var(--c-fill); color: var(--c-text); }
+.tag[data-add]:enabled:active { background-color: var(--c-fill-press); color: var(--c-text); }
+.tag[data-add][aria-pressed='true'] { background-color: var(--c-select); box-shadow: none; color: var(--c-text); }
+/* 头像放在图标的位置上：左边少留一点，圆头像贴着胶囊的圆边 */
+.tag[data-lead='avatar'] { padding-left: var(--sp-2); }
+
+/* 数字胶囊 */
+.count {
+  display: inline-block;
+  flex: none;
+  min-width: var(--count-min-w);
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+  text-align: center;
+  box-sizing: border-box;
+}

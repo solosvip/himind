@@ -1,0 +1,22 @@
+/* 替换图上「从备份恢复」那一行（备份整理第 10 张）：盖在整格那颗看大图的透明按钮上面，点得到 */
+.restore-actions,
+.restore-note {
+  position: relative;
+  z-index: 1; /* 样式例外：一格里面的前后（这一行盖在看大图那颗透明按钮上面），不是页面上谁盖住谁 */
+  display: flex;
+  align-items: center;
+}
+
+.restore-actions {
+  gap: var(--sp-8);
+}
+
+.restore-note {
+  gap: var(--sp-6);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.restore-note[data-tone='error'] .icon {
+  color: var(--c-danger);
+}

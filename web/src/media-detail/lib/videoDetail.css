@@ -1,0 +1,104 @@
+/* 视频详情（照新原型 样式-卡片.css「视频详情」）：停在顶上的播放区在 pinnedStage.css（PinnedStage，小红书视频笔记的详情也用它） */
+.video-detail { padding: 0 0 calc(var(--sp-48) * 2); }
+
+/* 平台的视频：整块是一颗按钮，点了用浏览器打开原视频播 */
+.vd-poster { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.vd-poster:hover .picture img { transform: scale(var(--card-hover-scale)); }
+/* 放不出来（待定第 163 张）：替换图铺满播放区，和图文详情视频笔记那一块一样的底 */
+.vd-lost { position: absolute; inset: 0; border-radius: inherit; }
+.vd-lost > .picture { width: 100%; height: 100%; border-radius: inherit; }
+.vd-lost > .picture[data-phase='lost'] { background: var(--c-block); }
+/* 格式放不了（电脑上的视频）：整块浅灰底，和白纸分得开；播放区的深色底一起换掉，圆角边上不露深色的弧 */
+.vd-player:has(> .vd-lost[data-format]) { background: var(--c-group); }
+.vd-lost[data-format] > .picture[data-phase='lost'] { background: none; }
+.vd-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: var(--video-play);
+  height: var(--video-play);
+  margin: auto;
+  padding-left: var(--sp-4);
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  color: var(--c-text);
+  transition: transform var(--dur-control) var(--ease-control);
+}
+.vd-poster:hover .vd-play { transform: scale(var(--play-hover-scale)); }
+.vd-poster:active .vd-play { transform: scale(var(--play-press-scale)); }
+
+/* 左下「YouTube · 在线播放」、右下时长：同一种胶囊、离边都是 12，底下不叠渐变 */
+.vd-cap {
+  position: absolute;
+  bottom: var(--sp-12);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-on-scrim);
+}
+.vd-src { left: var(--sp-12); }
+
+/* YouTube（YouTube这条线第 05 张）：嵌着的官方播放器铺满播放区；YouTube 说能放以前框透明、先露封面，说能放了框淡出来 */
+.vd-yt { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.vd-yt-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity var(--dur-control) var(--ease-control); }
+.vd-yt[data-phase='ready'] .vd-yt-frame { opacity: 1; }
+.vd-dur { right: var(--sp-12); }
+
+.vd-title { margin: var(--sp-20) 0 var(--sp-8); font: var(--type-title); color: var(--c-text); overflow-wrap: anywhere; }
+
+/* 信息行：头像（本机的是一个方图标）和第一段字同一行开头；放不下时一段一段折行，每段之间一个「·」 */
+/* 每行和头像一样高：头像和字的第一行中线对齐，折出来的行也是这么高 */
+.vd-meta { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--sp-6); font: var(--type-ui); line-height: var(--avatar-xs); color: var(--c-text-2); }
+/* 每段不拆开（太长的才截断），折行只在「·」处 */
+.vd-fact { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-av,
+.vd-name { padding: 0; border: 0; border-radius: var(--r-xs); background: none; font: var(--type-ui-strong); line-height: inherit; color: var(--c-text); }
+.vd-av { display: flex; border-radius: var(--r-full); }
+/* 名字很长时在自己那一块里折行，不整个掉到头像下一行 */
+.vd-name { max-width: calc(100% - var(--avatar-xs) - var(--sp-6)); text-align: left; overflow-wrap: anywhere; }
+.vd-name:hover:not(:disabled) { text-decoration: underline; }
+.vd-file-ic { display: grid; flex: none; place-items: center; width: var(--avatar-xs); height: var(--avatar-xs); border-radius: var(--r-xs); background: var(--c-fill); color: var(--c-icon); }
+
+
+.vd-sum { margin: var(--sp-12) 0 0; font: var(--type-body); color: var(--c-text-2); white-space: pre-wrap; }
+
+/* 文字稿：一句一行，左边时间；指着那一句垫浅灰、时间变蓝，点了跳过去 */
+/* 详情下面那一块 himind 信息（item-info 模块）：简介下面、文字稿上面，和推文一样离上面 16 */
+.video-detail > .item-info { margin-top: var(--sp-16); }
+.vd-trans { margin-top: var(--sp-32); }
+/* 只管原型样例那种文字稿自己的小标题；资料库记着的视频（抖音）的标题在 transcript 模块里 */
+.vd-trans > h2 { margin: 0 0 var(--sp-8); font: var(--type-body-strong); color: var(--c-text); }
+.vd-line {
+  display: grid;
+  grid-template-columns: var(--video-time-w) minmax(0, 1fr);
+  gap: var(--sp-12);
+  width: calc(100% + 2 * var(--sp-12));
+  margin: 0 calc(-1 * var(--sp-12));
+  padding: var(--sp-8) var(--sp-12);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: var(--type-body);
+  color: var(--c-text);
+  text-align: left;
+  cursor: default;
+  transition: background var(--dur-fast);
+}
+.vd-line:hover:not(:disabled) { background: var(--c-hover); }
+.vd-line:disabled { color: var(--c-text); }
+.vd-t { font: var(--type-mono); line-height: inherit; font-variant-numeric: tabular-nums; color: var(--c-text-2); transition: color var(--dur-fast); }
+.vd-line:hover:not(:disabled) .vd-t { color: var(--c-accent); }
+.vd-callout { padding: var(--sp-12) var(--sp-16); border-radius: var(--r-float); background: var(--c-fill); }
+.vd-callout-t { font: var(--type-ui-strong); color: var(--c-text); }
+.vd-callout-s { margin-top: var(--sp-2); font: var(--type-ui); color: var(--c-text-2); }
+
+.vd-failed { margin-top: var(--sp-16); font: var(--type-ui); color: var(--c-text-2); }
+
+/* YouTube（YouTube这条线第 05 张）：简介下面「翻译」那一行（离简介 6，tweet-detail 的 td-translate），再下面数字那一行离 16，和推文一样 */
+.vd-counts { margin-top: var(--sp-16); }

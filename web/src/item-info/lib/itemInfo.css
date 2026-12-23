@@ -1,0 +1,14 @@
+/* 详情下面那一块 himind 信息（ItemInfo.tsx，新原型 样式-推特.css「himind 信息」）：不垫灰底，像一张属性表：每行 40，上下和行间一条细线。
+   离上面多远由放它的地方定（各详情自己的样式表） */
+.item-info { box-shadow: var(--sh-line-top), var(--sh-line-bottom); }
+.item-info-row { display: flex; align-items: center; gap: var(--sp-12); min-height: var(--h-prop-row); padding: var(--sp-6) 0; box-sizing: border-box; }
+.item-info-row + .item-info-row { box-shadow: var(--sh-line-top); }
+.item-info-k { flex: none; width: var(--prop-key-w); font: var(--type-ui); color: var(--c-text-2); }
+.item-info-v { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--sp-6); min-width: 0; font: var(--type-ui); }
+/* 处理那一行：点或对勾放进图标那么宽的格子里 */
+.item-info-ok { display: inline-flex; align-items: center; gap: var(--sp-6); margin-right: var(--sp-6); color: var(--c-text); }
+.item-info-ok > .status-dot { margin: 0 calc((var(--icon-md) - var(--dot)) / 2); }
+.item-info-ok[data-done] > .icon { color: var(--c-success); }
+/* 视频文字那一行（视频转文字待定第 29 张）：卡片展开时这一行变高，左边的「视频文字」对着胶囊那一排，不跑到中间 */
+.item-info-row[data-row='video-text'] { align-items: flex-start; }
+.item-info-row[data-row='video-text'] > .item-info-k { line-height: var(--h-btn-sm); }

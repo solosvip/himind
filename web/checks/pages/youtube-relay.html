@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>假的 YouTube 中转页</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f0f0f; color: #f1f1f1; font: 14px/20px -apple-system, sans-serif; }
+  body { display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<p id="said">假的 YouTube 播放器（检查用）</p>
+<script>
+  // 检查用的假中转页（YouTube这条线第 05 张；真的是后台的 YouTubeEmbedRoutes）：不连 YouTube，照真中转页的样子和窗口说话。
+  // 和窗口同一个来源，localStorage 里 fakeYoutube 写 blocked 就说 YouTube 不给放（错号 150），写 offline 就说播放器程序要不来，
+  // 写 silent 什么都不说（等到窗口自己算没联网）；不写就说能放。窗口叫它跳过去：记进 window.seeks，回一句在放、放到那一秒。
+  // 检查叫 window.play(秒)：照真中转页在放时那样报一句在放、放到第几秒（文字稿跟着亮照它看）。
+  (() => {
+    const tell = (message) => parent.postMessage({ himind: 'youtube', ...message }, '*');
+    window.seeks = [];
+    const mode = localStorage.getItem('fakeYoutube');
+    if (mode === 'blocked') tell({ type: 'error', code: 150 });
+    else if (mode === 'offline') tell({ type: 'offline' });
+    else if (mode !== 'silent') tell({ type: 'ready', duration: 754 });
+    // 一打开就报一回 0 秒、没在放（真中转页播放器还没开始放时的 state -1）：这时文字稿不该亮
+    if (!mode) tell({ type: 'state', state: -1 });
+    if (!mode) tell({ type: 'time', at: 0 });
+    window.play = (at) => {
+      tell({ type: 'state', state: 1 });
+      tell({ type: 'time', at });
+      return true;
+    };
+    addEventListener('message', (event) => {
+      const message = event.data;
+      if (event.source !== parent || message?.himind !== 'youtube' || message.type !== 'seek') return;
+      window.seeks.push(message.at);
+      document.getElementById('said').textContent = `跳到第 ${message.at} 秒`;
+      tell({ type: 'state', state: 1 });
+      tell({ type: 'time', at: message.at });
+    });
+  })();
+</script>
+</body>
+</html>

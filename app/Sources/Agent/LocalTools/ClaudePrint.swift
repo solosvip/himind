@@ -1,0 +1,163 @@
+import Foundation
+
+// 用 Claude Code 的无界面模式问一句（本机 AI 工具第 04 张，规格 .scratch/本机AI工具/spec.md「Claude Code」）：开关和环境变量是第 01 张实测
+// 能关干净的那一组（用户的 CLAUDE.md、技能、插件、钩子、外接工具、claude.ai 账号里接的连接器都不带进来，不存会话），只多一处：
+// himind 的系统提示写进这一回的文件夹、用 --append-system-prompt-file 给（视频文字的要求里有推文原文，不能放进别的程序看得到的参数）。
+// 输出是一行一个 JSON（stream-json）：出字算有进展；最后一行 result 是回的话；出错时那一行带 error（机器认的种类，比英文原话可靠）。
+// 2026-12-03 用 2.1.336 故意填错模型名（不花额度）录过真的几行，检查里照它编。
+enum ClaudePrint {
+    /// model 是用户选的模型（第 07 张），没选不带 --model，用它自己的默认
+    static func arguments(systemFile: URL?, model: String? = nil) -> [String] {
+        ["--setting-sources", "", "--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--include-hook-events",
+         "--no-session-persistence", "--effort", "low"]
+            + (systemFile.map { ["--append-system-prompt-file", $0.path] } ?? [])
+            + ["--safe-mode", "--exclude-dynamic-system-prompt-sections", "--disable-slash-commands", "--allowedTools", "", "--tools", "",
+               "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}"]
+            + (model.map { ["--model", $0] } ?? [])
+    }
+
+    /// 白名单之外再关掉 CLAUDE.md、自动记忆、输入历史（第 01 张）
+    static let environment = ["CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1"]
+
+    /// 问 Claude Code 一问一答（LocalAsk 照它跑）：系统提示写进这一回的文件夹（只有自己读得到），问的话一开始就从标准输入给齐
+    final class Exchange: LocalExchange {
+        let arguments: [String]
+        let environment = ClaudePrint.environment
+        let feed: ProgramRun.Feed
+        private let stream: Stream
+
+        init(system: String, question: String, model: String?, folder: URL, maxText: Int) throws {
+            let systemFile = folder.appending(path: "himind-system.txt")
+            try Data(system.utf8).write(to: systemFile)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: systemFile.path)
+            arguments = ClaudePrint.arguments(systemFile: systemFile, model: model)
+            feed = ProgramRun.Feed(Data(question.utf8))
+            stream = Stream(maxText: maxText)
+        }
+
+        func hear(_ line: String) -> ProgramRun.LineVerdict { stream.hear(line) }
+
+        var started: Bool { stream.result.characters > 0 }
+
+        func finish(_ output: ProgramRun.Output) -> Result<String, AIClient.Failure> {
+            let reply = stream.result
+            // 出的字超过上限照自己听到的判，不只看停没停着它：它一口气交完就退出时，这边说够了已经停不着它（ProgramRun 只停还在跑的），
+            // 后面结果那一行照样读到，只看停没停会把超过上限的回答当正常回答收下（待定第 110 张：机器挤时读得比它退得慢才碰上）
+            if output.stopped == .enough || reply.tooLong { return .failure(.init(message: LocalExchangeWords.tooLong("Claude Code"))) }
+            if output.status == 0, !reply.failed, let text = reply.text { return LocalExchangeWords.reply(text, "Claude Code") }
+            if let message = ClaudePrint.failure(reply, output) { return .failure(.init(message: message)) }
+            return .failure(LocalExchangeWords.exited("Claude Code", output))
+        }
+    }
+
+    /// 它回的：回的话、出错的种类和原话、额度什么时候恢复、出了多少字
+    struct Reply: Sendable, Equatable {
+        var text: String?
+        var failed = false
+        /// assistant 那一行的 error：authentication_failed、rate_limit、billing_error、max_output_tokens、model_not_found、invalid_request……
+        var error: String?
+        /// 出错时它说的原话
+        var said: String?
+        var resetsAt: Date?
+        var characters = 0
+        var tooLong = false
+    }
+
+    /// 边出边听；出的字超过 maxText 个就说够了
+    final class Stream: @unchecked Sendable {
+        private let lock = NSLock()
+        private let maxText: Int
+        private var heard = Reply()
+
+        init(maxText: Int) {
+            self.maxText = maxText
+        }
+
+        var result: Reply { lock.withLock { heard } }
+
+        func hear(_ line: String) -> ProgramRun.LineVerdict {
+            guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return .nothing }
+            return lock.withLock { take(object) }
+        }
+
+        private func take(_ object: [String: Any]) -> ProgramRun.LineVerdict {
+            switch object["type"] as? String {
+            case "stream_event":
+                let event = object["event"] as? [String: Any], delta = event?["delta"] as? [String: Any]
+                guard event?["type"] as? String == "content_block_delta", delta?["type"] as? String == "text_delta",
+                      let text = delta?["text"] as? String else { return .nothing }
+                heard.characters += text.count
+                guard heard.characters <= maxText else {
+                    heard.tooLong = true
+                    return .enough
+                }
+                return .progress
+            case "assistant":
+                guard let error = object["error"] as? String else { return .nothing }
+                heard.error = error
+                heard.said = Self.text(of: object["message"]) ?? heard.said
+                return .nothing
+            case "rate_limit_event":
+                let info = object["rate_limit_info"] as? [String: Any]
+                if info?["status"] as? String == "rejected", let seconds = info?["resetsAt"] as? Double {
+                    heard.resetsAt = Date(timeIntervalSince1970: seconds)
+                }
+                return .nothing
+            case "result":
+                let text = object["result"] as? String
+                if object["is_error"] as? Bool == true {
+                    heard.failed = true
+                    heard.said = heard.said ?? text
+                } else {
+                    heard.text = text
+                }
+                return .nothing
+            default:
+                return .nothing
+            }
+        }
+
+        private static func text(of message: Any?) -> String? {
+            let content = (message as? [String: Any])?["content"] as? [[String: Any]]
+            let texts = (content ?? []).compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
+            return texts.isEmpty ? nil : texts.joined(separator: "\n")
+        }
+    }
+
+    /// 出错说成人话；nil 是没认出来（由 LocalAsk 说通用的）
+    static func failure(_ heard: Reply, _ output: ProgramRun.Output) -> String? {
+        let said = heard.said ?? ""
+        let lower = said.lowercased()
+        if heard.tooLong || heard.error == "max_output_tokens" || lower.contains("exceeded the") && lower.contains("output token") {
+            return LocalExchangeWords.tooLong("Claude Code")
+        }
+        if heard.error == "authentication_failed" || ["not logged in", "/login", "invalid api key", "oauth token has expired"].contains(where: lower.contains) {
+            return "Claude Code 未登录或登录已过期，请在终端中运行 claude auth login"
+        }
+        // 用订阅的到了用量上限；用密钥（按用量付费）的是账户里的额度用完了
+        if heard.error == "billing_error" || lower.contains("credit balance") { return "Claude 账户的额度已用完" }
+        if heard.error == "rate_limit" || heard.resetsAt != nil || ["usage limit", "hit your limit", "limit reached"].contains(where: lower.contains) {
+            return "Claude 订阅的用量已达上限" + (resets(heard, said).map { "，将于\($0)恢复" } ?? "")
+        }
+        if heard.error == "model_not_found" { return LocalExchangeWords.noModel("Claude Code") }
+        if lower.contains("prompt is too long") || lower.contains("input is too long") { return "内容过长，超出了 Claude 单次能处理的长度" }
+        if ["connection error", "network", "enotfound", "econnrefused", "econnreset", "fetch failed", "socket hang up"].contains(where: lower.contains) {
+            return "无法连接 Claude，请检查网络"
+        }
+        let error = output.err.lowercased()
+        if error.contains("unknown option") || error.contains("unknown argument") { return "Claude Code 版本过旧，请在终端中运行 claude update" }
+        guard let sentence = LocalExchangeWords.firstSentence(said) else { return nil }
+        return "Claude Code 报错：\(sentence)"
+    }
+
+    /// 额度什么时候恢复：rate_limit_event 里给的；没有的话老版本原话末尾的「|秒数」
+    private static func resets(_ heard: Reply, _ said: String) -> String? {
+        let date = heard.resetsAt ?? said.split(separator: "|").last.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            .flatMap { $0 > 1_000_000_000 ? Date(timeIntervalSince1970: $0) : nil }
+        guard let date else { return nil }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "zh_CN")
+        format.dateFormat = " M 月 d 日 HH:mm "
+        return format.string(from: date)
+    }
+}

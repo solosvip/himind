@@ -1,0 +1,17 @@
+/* 图标：画出来的宽高 = 这一档的点号（令牌 --icon-sm 这些）× 图标在点号 1 时的宽高（Icon.tsx 写在 svg 上） */
+.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.icon[data-size='sm'] { --icon-pt: var(--icon-sm); }
+.icon[data-size='md'] { --icon-pt: var(--icon-md); }
+.icon[data-size='lg'] { --icon-pt: var(--icon-lg); }
+.icon[data-size='xl'] { --icon-pt: var(--icon-xl); }
+
+.icon > svg {
+  display: block;
+  width: calc(var(--icon-pt) * var(--icon-w));
+  height: calc(var(--icon-pt) * var(--icon-h));
+}

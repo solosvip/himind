@@ -1,0 +1,129 @@
+import Foundation
+import Shared
+
+// 收件箱（公众号这条线第 09、17 张）：手机发来、要在 Chrome 里打开才存得了的链接——收件箱里的小文件（PhoneInbox）、Telegram 的消息（TelegramBot）——
+// 记进这份名单：公众号的文章、小红书的笔记、抖音的视频、Reddit 的帖子、YouTube 的视频、普通网页都进来（himind 自己不去取）；
+// X 的推文只有 himind 拿不全的进来（XLinkCollector）。
+// 插件存下那一条（PluginRoutes 存下以后叫 collected），或者问「存过没有」时这一条早就存下了（叫 seen），就划掉。
+// 名单记在核心库（WaitingRecords），界面上是侧栏齿轮右边的收件箱那一页（PhoneAPI.waiting），用户能把哪一条移出去、撤销放回来。
+struct WaitingLinks: Sendable {
+    let library: Library
+    /// 小红书、抖音、Reddit 的短链接、普通网页的地址问它跳到哪（小红书这条线、抖音这条线第 05 张，Reddit这条线第 06 张，网页这条线第 05 张）
+    var short = ShortLinks()
+
+    /// 收下手机发来的一段字之前：里面的普通网页先问跳到哪，跳到支持的网站的归进那个来源（ShortLinks.follow）
+    func follow(_ found: LinkText.Found) async -> LinkText.Found {
+        await short.follow(found)
+    }
+
+    /// 一起记进名单；回每条怎样（照 links 的顺序）
+    func record(_ links: [WaitingRecords.Link], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
+        guard !links.isEmpty else { return [] }
+        return try await library.addWaiting(links, via: via)
+    }
+
+    /// 小红书的笔记链接：短链接先问到是哪篇再记（问不到的照短链接记）
+    func record(xhs links: [XhsLink], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
+        guard !links.isEmpty else { return [] }
+        return try await record(await short.resolve(links).map(WaitingRecords.Link.xhs), via: via)
+    }
+
+    /// 抖音的视频链接：短链接先问到是哪条再记（问不到的照短链接记）
+    func record(douyin links: [DouyinLink], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
+        guard !links.isEmpty else { return [] }
+        return try await record(await short.resolve(links).map(WaitingRecords.Link.douyin), via: via)
+    }
+
+    /// Reddit 的帖子链接：App 的短链接先问到是哪篇再记（问不到的照短链接记）
+    func record(reddit links: [RedditLink], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
+        guard !links.isEmpty else { return [] }
+        return try await record(await short.resolve(links).map(WaitingRecords.Link.reddit), via: via)
+    }
+
+    /// YouTube 的视频链接：链接里都写着视频编号，不用问（YouTube这条线第 07 张）
+    func record(youtube links: [YouTubeLink], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
+        guard !links.isEmpty else { return [] }
+        return try await record(links.map(WaitingRecords.Link.youtube), via: via)
+    }
+
+    /// 普通网页的链接（网页这条线第 05 张）：跳到哪已经在 follow 里问过了
+    func record(web links: [LinkText.Web], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
+        guard !links.isEmpty else { return [] }
+        return try await record(links.map(WaitingRecords.Link.web), via: via)
+    }
+
+    /// 插件存下了一条收藏（存过的也算：从名单里打开的那一条正好是它），名单里对得上的划掉。出错只记日志，不耽误这次存
+    /// - 公众号：长链接按文章编号，短链接按这一页的地址、文章给的链接；
+    /// - 推文：整串里哪一条对得上都算（手机发来的可能是串里的一条回复）；
+    /// - 小红书、抖音、Reddit、YouTube：按笔记编号、作品编号、帖子编号、视频编号（短链接收下时已经问到了是哪条）；
+    /// - 网页：认出的那一页对得上，或者发来的那个地址对得上
+    func collected(_ capture: Capture, _ request: CollectRequest) async {
+        switch capture.source {
+        // 小绿书存进自己的来源（第 19 张），收件箱里记的还是公众号的链接
+        case .wechat, .wechatNote: await crossOff(.wechat, [capture.sourceId], addresses: [request.pageURL, request.rootURL, capture.url])
+        case .x: await crossOff(.x, capture.memberIds, addresses: [])
+        case .xhs, .douyin, .reddit, .youtube: await crossOff(capture.source, [capture.sourceId], addresses: [])
+        case .web: await crossOff(.web, [capture.sourceId] + [request.pageURL].compactMap { WebLink($0)?.key }, addresses: [])
+        default: return
+        }
+    }
+
+    /// himind 自己拿全存下了一条推文（手机又发来一回，这回拿到了）：收件箱里整串对得上的划掉
+    func saved(_ capture: Capture) async {
+        guard capture.source == .x else { return }
+        await crossOff(.x, capture.memberIds, addresses: [])
+    }
+
+    /// 插件问「存过没有」，这几条早就存下了（从名单里打开、自动保存关着只打勾；或者早就存过、手机又发来别的链接）：一样划掉。
+    /// 公众号的短链接按插件带来的这一页的地址，只在问的正好是一篇时对（几篇一起问，说不清这一页是哪篇）
+    func seen(_ source: Source, articles: [String], pageURL: String?) async {
+        switch source {
+        case .wechat: for article in articles { await crossOff(.wechat, [article], addresses: articles.count == 1 ? [pageURL ?? ""] : []) }
+        case .x, .xhs, .douyin, .reddit, .youtube, .web: await crossOff(source, articles, addresses: [])
+        default: return
+        }
+    }
+
+    /// 这条推文在收件箱里等着（插件打开它时问要不要自动存，第 17 张）。出错当不在，不自动存
+    func isWaiting(_ source: Source, _ article: String) async -> Bool {
+        (try? await library.isWaiting(source, article)) ?? false
+    }
+
+    /// 名单里这几条划掉（公众号的短链接只认 addresses 里对得上的）。出错只记日志，不耽误插件这一回
+    private func crossOff(_ source: Source, _ articles: [String], addresses: [String]) async {
+        let short = addresses.compactMap(WechatLink.init).filter { $0.article == nil }.map(\.url)
+        do { try await library.crossOffWaiting(source, articles: articles, addresses: short) } catch {
+            AgentLog.write("\(source.folder) 的收藏存下了，划掉手机发来的链接时出错：\(error)")
+        }
+    }
+
+    func list() async throws -> PhoneAPI.Waiting {
+        PhoneAPI.Waiting(links: try await library.waitingLinks().map {
+            // 网页写是哪个网站：照认出的那一页（短链接写跳到的网站，不写短链接的域名）
+            let site = $0.source == Source.web.id ? $0.article.flatMap { WebLink("https://" + $0)?.host } : nil
+            return PhoneAPI.WaitingLink(source: $0.source, url: $0.url, receivedAt: $0.receivedAt, via: $0.via, site: site)
+        })
+    }
+
+    /// 移出收件箱、撤销；回改完的名单。名单里没有这一条（刚存好了）也照常回名单
+    func setRemoved(_ url: String, _ removed: Bool) async throws -> PhoneAPI.Waiting {
+        _ = try await library.setWaitingRemoved(url, removed)
+        return try await list()
+    }
+}
+
+extension Library {
+    func addWaiting(_ links: [WaitingRecords.Link], via: PhoneAPI.Via) throws -> [WaitingRecords.Added] {
+        try database.waiting.add(links, via: via, at: now())
+    }
+
+    func waitingLinks() throws -> [WaitingRecords.Row] { try database.waiting.waiting() }
+
+    func isWaiting(_ source: Source, _ article: String) throws -> Bool { try database.waiting.isWaiting(source: source, article: article) }
+
+    func setWaitingRemoved(_ url: String, _ removed: Bool) throws -> Bool { try database.waiting.setRemoved(url, removed, at: now()) }
+
+    func crossOffWaiting(_ source: Source, articles: [String], addresses: [String]) throws {
+        try database.waiting.crossOff(source: source, articles: articles, addresses: addresses, at: now())
+    }
+}

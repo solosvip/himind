@@ -1,0 +1,289 @@
+/* 视频播放器：铺满放它的那一格；没开始放时是封面和正中的播放按钮，放起来以后底下浮一条深色玻璃的控制栏 */
+.player {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--c-fill);
+  outline: none;
+  container-type: size;
+}
+/* 画面和这一格比例不一样才垫黑底：比例一样的不垫，圆角边上不露一丝黑 */
+.player[data-started] { background: none; }
+.player[data-started][data-bars], .player:fullscreen { background: var(--c-player); }
+.player:focus-visible { box-shadow: inset 0 0 0 var(--focus-w) var(--c-focus); }
+.player-video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.player:fullscreen { border-radius: 0; }
+/* 全屏里鼠标箭头跟着控制栏藏；窗口里不藏，随时要移去点别处 */
+.player:fullscreen:has(> .player-controls:not([data-visible])) { cursor: none; }
+
+.player-poster { position: absolute; inset: 0; }
+.player-poster > * { width: 100%; height: 100%; }
+
+/* 正中的播放按钮；详情里整个画面都是它（data-cover），列表里只有这个圆 */
+.player-start {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  color: var(--c-on-scrim);
+  translate: -50% -50%;
+}
+.player-start[data-cover] { inset: 0; border-radius: inherit; translate: none; }
+.player-start-mark {
+  display: grid;
+  place-items: center;
+  width: var(--h-play);
+  height: var(--h-play);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  transition: scale var(--dur-control) var(--ease-control), background-color var(--dur-fast);
+}
+.player-start:hover > .player-start-mark { scale: var(--play-hover-scale); background: var(--c-scrim-hover); }
+.player-start:active > .player-start-mark { scale: var(--play-press-scale); }
+
+.player-duration {
+  position: absolute;
+  left: var(--sp-8);
+  bottom: var(--sp-8);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-on-scrim);
+  pointer-events: none;
+  max-width: calc(100% - 4 * var(--sp-8) - var(--h-row-btn));
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 没开始放时右下角的「⋯」：鼠标移上来才出，键盘走到它、菜单开着时也在 */
+.player-cover-more {
+  position: absolute;
+  right: var(--sp-8);
+  bottom: var(--sp-8);
+  display: grid;
+  place-items: center;
+  width: var(--h-row-btn);
+  height: var(--h-row-btn);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  color: var(--c-on-scrim);
+  opacity: 0;
+  transform: scale(var(--pop-in-scale));
+  transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control), background-color var(--dur-fast);
+}
+.player:hover > .player-cover-more, .player-cover-more:is(:focus-visible, [aria-expanded='true']) { opacity: 1; transform: none; }
+.player-cover-more:is(:hover, [aria-expanded='true']) { background: var(--c-scrim-hover); }
+.player-cover-more:active { transform: scale(var(--play-press-scale)); }
+
+/* 控制栏：离画面边 sp-8；鼠标移开、不动两秒收起（往下沉一点淡出），停着、正在用（HoldControls）时一直在。
+   出来快、收起慢一点；收了就不接鼠标，点那块等于点画面 */
+.player-controls {
+  --fade: var(--dur-fast);
+  position: absolute;
+  inset: auto var(--sp-8) var(--sp-8);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-6);
+  pointer-events: none;
+  transition: translate var(--dur-swap) var(--ease-control);
+}
+.player-controls[data-visible] > * { pointer-events: auto; }
+.player-controls:not([data-visible]) { --fade: var(--dur-control); translate: 0 var(--sp-8); transition-duration: var(--dur-control); }
+/* 淡出落在里面每一块上，不落在整层上：整层变淡时玻璃糊不到画面，会先闪一下清楚的。
+   垫底的玻璃（::before）不能写进 :is() 里，写进去那一截整个不作数，玻璃会留在画面上 */
+.player-note, .player-time, .player-slider, .player-bar::before { transition: opacity var(--fade); }
+.player-controls:not([data-visible]) :is(.player-note, .player-time, .player-slider, .player-btn) { opacity: 0; }
+.player-controls:not([data-visible]) > .player-bar::before { opacity: 0; }
+
+.player-note {
+  max-width: 100%;
+  overflow: hidden;
+  padding: var(--sp-2) var(--sp-8);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  color: var(--c-on-scrim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: var(--h-control);
+  box-sizing: border-box;
+  padding: 0 var(--sp-6);
+  position: relative;
+  z-index: 0; /* 样式例外：零件里面的前后（玻璃垫在按钮下面），不是页面上谁盖住谁 */
+  color: var(--c-on-scrim);
+}
+/* 玻璃画在垫底的一层上：画在控制栏自己身上，里面浮出来的音量条就糊不到画面了 */
+.player-bar::before {
+  content: '';
+  position: absolute;
+  z-index: -1; /* 样式例外：同上 */
+  inset: 0;
+  border-radius: var(--r-full);
+  background: var(--c-player-bar);
+  -webkit-backdrop-filter: var(--player-blur);
+  backdrop-filter: var(--player-blur);
+  box-shadow: var(--sh-player-bar);
+}
+
+.player-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--h-row-btn);
+  height: var(--h-row-btn);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  color: inherit;
+  transition: background-color var(--dur-fast), scale var(--dur-control) var(--ease-control), opacity var(--fade);
+}
+.player-btn:is(:hover, [aria-expanded='true']) { background: var(--c-on-viewer-fill); }
+.player-btn:active { scale: var(--play-press-scale); }
+.player-btn:focus-visible { outline: var(--focus-w) solid var(--c-focus); }
+
+/* 两头的时间一样宽（照总时长几位数留），放着放着多出一位时进度条不动 */
+.player-time { flex: none; min-width: calc(var(--digits) * 1ch); padding: 0 var(--sp-8) 0 var(--sp-2); font: var(--type-micro-strong); font-variant-numeric: tabular-nums; text-align: end; }
+.player-total { padding: 0 var(--sp-2) 0 var(--sp-8); color: var(--c-player-dim); text-align: start; }
+
+/* 进度、音量：一条细轨，走过的是白的；指着时出白圆钮 */
+.player-slider { position: relative; display: flex; flex: 1 1 auto; align-items: center; min-width: var(--sp-24); height: var(--h-row-btn); outline: none; }
+.player-track { position: relative; flex: 1; height: var(--player-track); overflow: hidden; border-radius: var(--r-full); background: var(--c-player-track); }
+.player-buffer, .player-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; }
+.player-buffer { width: var(--media-slider-buffer); background: var(--c-player-track); }
+.player-fill { width: var(--media-slider-fill); background: var(--c-on-scrim); }
+.player-slider[data-dragging] .player-fill { width: var(--media-slider-pointer); }
+.player-thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--media-slider-fill);
+  width: var(--player-thumb);
+  height: var(--player-thumb);
+  border-radius: var(--r-full);
+  background: var(--c-on-scrim);
+  translate: -50% -50%;
+  scale: 0;
+  outline: none;
+  transition: scale var(--dur-control) var(--ease-control);
+}
+.player-slider[data-dragging] .player-thumb { left: var(--media-slider-pointer); }
+.player-slider:is(:hover, [data-dragging]) .player-thumb, .player-thumb:focus-visible { scale: 1; }
+.player-thumb:focus-visible { box-shadow: 0 0 0 var(--focus-w) var(--c-focus); }
+
+.player-preview {
+  position: absolute;
+  bottom: calc(100% + (var(--h-control) - var(--h-row-btn)) / 2 + var(--sp-6));
+  left: var(--media-slider-pointer);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-scrim-hover);
+  font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-on-scrim);
+  opacity: 0;
+  translate: -50% 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast);
+}
+.player-slider[data-pointing] .player-preview { opacity: 1; }
+
+/* 音量：平时只有一颗喇叭，指着时上面浮出竖着的音量条；胶囊和喇叭一样宽、对得正，中间那道缝也算在里面（鼠标走过去不收） */
+.player-volume { position: relative; flex: none; }
+.player-volume-pop {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding-bottom: calc((var(--h-control) - var(--h-row-btn)) / 2 + var(--sp-6));
+  visibility: hidden;
+  translate: -50% 0;
+  /* 收的时候等一下：手滑出去一点马上回来，不闪 */
+  transition: visibility 0s calc(var(--dur-fast) + var(--dur-tick));
+}
+/* 鼠标出了画面，控制栏跟着就收（HoldControls）：音量条照收起那样走，不等、和控制栏一样快（下面「控制栏收起时」那两条）。
+   不能先按上面「手滑出去」那套走：落到手形箭头上（字按钮、链接）时，Chrome 在控制栏收起之前先单独算一回样式，
+   那一下已经按「等 90 毫秒」开走，控制栏收起时同样是收到 0，改不了它，音量条就慢半拍（待定第 145 张）。写在指着那条前面，打开时照它 */
+.player:not(:hover) .player-volume-pop { transition: visibility 0s var(--dur-control); }
+.player-volume:is(:hover, :has(:focus-visible, [data-dragging])) > .player-volume-pop { visibility: visible; transition-delay: 0s; }
+.player-volume-box {
+  width: var(--h-row-btn);
+  /* 画面矮的短一些，不顶出画面 */
+  height: min(var(--player-volume-h), calc(100cqh - var(--h-control) - 2 * var(--sp-8) - var(--sp-6)));
+  box-sizing: border-box;
+  padding: var(--sp-12) 0;
+  border-radius: var(--r-full);
+  background: var(--c-player-bar);
+  -webkit-backdrop-filter: var(--player-blur);
+  backdrop-filter: var(--player-blur);
+  box-shadow: var(--sh-player-panel);
+  /* 收着时往下沉一点、淡掉。沉和淡落在胶囊这同一个元素上，两样同一帧起步：沉原来落在外面那层（.player-volume-pop）上，
+     机器忙时浏览器给淡排得晚一两帧，沉先走、淡还没动（待定第 164 张）。外面那层不动，指着时够得着的那一块（连中间那道缝）也就不跟着挪 */
+  opacity: 0;
+  translate: 0 var(--sp-4);
+  transition: opacity var(--dur-fast) var(--dur-tick), translate var(--dur-control) var(--ease-control) var(--dur-tick);
+}
+.player:not(:hover) .player-volume-box { transition: opacity var(--dur-control), translate var(--dur-control) var(--ease-control); }
+.player-volume:is(:hover, :has(:focus-visible, [data-dragging])) > .player-volume-pop > .player-volume-box {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity var(--dur-fast), translate var(--dur-control) var(--ease-control);
+}
+/* 控制栏收起时跟着一起淡，不另等；往下沉那一点也照样过渡，不在还没淡的那一帧先跳下去 */
+.player-controls:not([data-visible]) .player-volume > .player-volume-pop { visibility: hidden; transition: visibility 0s var(--fade); }
+.player-controls:not([data-visible]) .player-volume > .player-volume-pop > .player-volume-box {
+  opacity: 0;
+  transition: opacity var(--fade), translate var(--fade) var(--ease-control);
+}
+.player-volume-slider { position: relative; display: flex; justify-content: center; height: 100%; outline: none; }
+.player-volume-slider > .player-track { flex: none; width: var(--player-track); height: 100%; }
+.player-volume-slider .player-fill { inset: auto 0 0; width: auto; height: var(--media-slider-fill); }
+.player-volume-slider[data-dragging] .player-fill { height: var(--media-slider-pointer); }
+.player-volume-slider > .player-thumb { top: auto; bottom: var(--media-slider-fill); left: 50%; translate: -50% 50%; scale: 1; }
+.player-volume-slider[data-dragging] > .player-thumb { bottom: var(--media-slider-pointer); }
+
+.player-waiting {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--player-spinner);
+  height: var(--player-spinner);
+  border: var(--player-track) solid var(--c-player-track);
+  border-top-color: var(--c-on-scrim);
+  border-radius: var(--r-full);
+  translate: -50% -50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast);
+}
+.player-waiting[data-visible] { opacity: 1; animation: player-turn 1s linear infinite; }
+@keyframes player-turn { to { rotate: 1turn; } }
+
+/* 列表里还没放时，整块交给那一行（点别处打开详情），只有正中的圆和「⋯」接鼠标 */
+.player:not([data-started]) > .player-video { pointer-events: none; }
+
+/* 窄的（列表里两个并排）：收掉时间和喇叭，留播放、进度、「⋯」（里面多一项静音）、全屏；指着进度条照样浮出是几分几秒 */
+.player[data-narrow] :is(.player-time, .player-volume) { display: none; }
+.player[data-narrow] .player-slider { margin: 0 var(--sp-4); }

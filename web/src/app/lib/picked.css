@@ -1,0 +1,95 @@
+/* 选了几条时详情里那一叠卡片（照新原型 样式-列表.css 的 stack）和列表空白处拖出来的框选框。只引用令牌 */
+.picked-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--sp-48) var(--sp-32);
+  text-align: center;
+}
+
+.picked-cards {
+  position: relative;
+  width: min(var(--stack-w), 100%);
+  height: var(--stack-h);
+  margin: var(--sp-24) 0 var(--sp-32);
+}
+
+/* --i 是往后数第几张（0 在最上面）：一张比一张往下错开、小一点，斜的方向一张比一张往左转 */
+.picked-card {
+  position: absolute;
+  top: calc(var(--i) * var(--stack-step));
+  left: 0;
+  right: 0;
+  padding: var(--sp-12) var(--sp-16);
+  border-radius: var(--r-block);
+  background: var(--c-block);
+  box-shadow: var(--sh-float);
+  text-align: left;
+  transform: rotate(calc((1 - var(--i)) * var(--stack-tilt))) scale(calc(1 - var(--i) * var(--stack-shrink)));
+}
+
+.picked-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  min-width: 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.picked-card-name {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--type-caption-strong);
+  color: var(--c-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picked-card-time { flex: none; }
+
+.picked-card-text {
+  display: -webkit-box;
+  margin: var(--sp-6) 0 0;
+  overflow: hidden;
+  font: var(--type-ui);
+  color: var(--c-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.picked-title {
+  margin: 0;
+  font: var(--type-title);
+  color: var(--c-text);
+}
+
+.picked-note {
+  margin: var(--sp-6) 0 0;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+.picked-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-8);
+  margin-top: var(--sp-24);
+}
+
+.picked-hint {
+  margin: var(--sp-16) 0 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+/* 框选框：跟着手指画在最上面（盖住列表），不挡点 */
+.marquee {
+  position: fixed;
+  z-index: var(--z-drag);
+  border-radius: var(--r-xs);
+  background: var(--c-accent-soft);
+  box-shadow: var(--sh-marquee);
+  pointer-events: none;
+}

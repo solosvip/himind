@@ -1,0 +1,82 @@
+/* 设置「快捷键」（待定第 40 张）。一颗键一个键帽；能改的白底带轻影，固定的只描一圈细边。右边那一列键帽的右边和行里的字对齐 */
+.settings .keys { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.settings .key {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--key);
+  height: var(--key);
+  border-radius: var(--r-key);
+  font: var(--type-caption);
+  color: var(--c-text-2-glass);
+  box-shadow: var(--sh-outline);
+  white-space: nowrap;
+}
+.settings [data-glyph] { display: block; }
+.settings [data-glyph='top'] { translate: 0 var(--sp-2); }
+.settings [data-glyph='high'] { translate: 0 var(--key-glyph-shift); }
+.settings [data-glyph='low'] { translate: 0 calc(-1 * var(--key-bracket-shift)); }
+.settings .key[data-wide] { width: auto; padding: 0 var(--sp-8); }
+.settings .how { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sp-6); font: var(--type-caption); color: var(--c-text-2-glass); }
+
+/* 字不从中间断开，放不下时整段换行 */
+.settings .how-word { white-space: nowrap; }
+
+/* 能改的一组键：整组是一颗按钮，悬停、按下在白底上盖一层灰 */
+.settings .key-field { position: relative; display: inline-flex; padding: 0; border: 0; border-radius: var(--r-key); background: none; cursor: default; }
+/* 点的范围比键帽大一圈 */
+.settings .key-field::after { content: ''; position: absolute; inset: calc(-1 * var(--sp-8)) calc(-1 * var(--sp-8)); }
+.settings .key-field .key {
+  color: var(--c-text);
+  background: linear-gradient(var(--key-over, transparent), var(--key-over, transparent)) var(--c-block);
+  box-shadow: var(--sh-control);
+}
+.settings .key-field:disabled .key { color: var(--c-text-2-glass); }
+.settings .key-field:hover:enabled .key { --key-over: var(--c-hover); }
+.settings .key-field:active:enabled .key { --key-over: var(--c-press); }
+.settings .key-none { display: inline-grid; place-items: center; height: var(--key); padding: 0 var(--sp-8); border-radius: var(--r-key); font: var(--type-caption); color: var(--c-text-2-glass); background: linear-gradient(var(--key-over, transparent), var(--key-over, transparent)) var(--c-block); box-shadow: var(--sh-control); }
+.settings .key-field:hover:enabled .key-none { --key-over: var(--c-hover); }
+
+/* 等按键 */
+.settings .key-ask { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--key-ask-w); height: var(--key); border-radius: var(--r-key); font: var(--type-caption); color: var(--c-text-2-glass); background: var(--c-block); box-shadow: var(--sh-key-ask); }
+.settings .key-ask[data-held] { gap: var(--sp-2); color: var(--c-text); }
+/* 撞键时问的那组键：还没换上，字深一点，和改不了的分开 */
+.settings .key-row[data-step='taken'] .key { color: var(--c-text); }
+/* 换状态：新的淡入，从右边展开一点 */
+.settings .key-row:not([data-step='idle']) .set-end > *,
+.settings .key-row[data-step='idle'] .row-button { animation: key-in var(--dur-control) var(--ease-out); transform-origin: right center; }
+@keyframes key-in { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes key-in { from { opacity: 0; } }
+}
+.settings .key-hint { font: var(--type-caption); color: var(--c-text-2-glass); white-space: nowrap; }
+.settings .key-hint[data-tone='error'] { color: var(--c-danger-text); }
+
+/* 一步都不许跳：改键的每一步都在这一行里，行高和没点的时候一样。键、等按键的那一格、按钮比行矮，撑不高它 */
+.settings .key-row { container: key-row / inline-size; }
+.settings .key-row .set-end { flex-wrap: nowrap; height: var(--key); min-width: 0; }
+.settings .key-row:not([data-step='idle'], [data-fixed]) { flex-wrap: nowrap; }
+.settings .key-row:not([data-step='idle'], [data-fixed]) .set-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings .key-row .set-end > * { flex: none; }
+/* 窄到放不下：先不写刚按下的那组键；说为什么不能用时不画等按键的那一格；再不写「按 Esc 取消」；最窄时连名字也不写，整行给它 */
+@container key-row (max-width: 559px) {
+  .settings .key-row[data-step='taken'] .set-end > .keys { display: none; }
+}
+@container key-row (max-width: 479px) {
+  .settings .key-row[data-step='recording'] .key-hint[data-tone] + .key-ask { display: none; }
+}
+@container key-row (max-width: 379px) {
+  .settings .key-row[data-step='recording'] .key-hint:not([data-tone]) { display: none; }
+  .settings .key-row[data-step='taken'] .set-text { display: none; }
+  .settings .key-row[data-step='taken'] .set-end { flex: auto; }
+  .settings .key-row[data-step='taken'] .key-hint { flex: 0 1 auto; margin-right: auto; overflow: hidden; text-overflow: ellipsis; }
+}
+/* 最窄：名字和键一律分两行（有的分有的不分，改过的多一个「恢复默认」就会跳）；改的时候整行给它，「取消」用 Esc 或点别处 */
+@container key-row (max-width: 299px) {
+  .settings .key-row .set-text { flex-basis: 100%; }
+  .settings .key-row:not([data-step='idle'], [data-fixed]) .set-text { display: none; }
+  .settings .key-row:not([data-step='idle'], [data-fixed]) .set-end { flex: auto; }
+  .settings .key-row .key-ask { flex: 0 1 auto; }
+  .settings .key-row .key-hint { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+  .settings .key-row[data-step='taken'] .key-cancel { display: none; }
+}

@@ -1,0 +1,115 @@
+/* PROTOTYPE — 设计令牌：与当时的 设计方向.md 一一对应（那份已删，git 标签 v0.1.0 里还有）。页面样式只引用这些变量 */
+:root {
+  /* 强调色：正式版跟随系统设置注入（系统强调色），原型默认系统蓝；设计规范页可以切换预览 */
+  --color-primary: #007AFF;
+  --color-primary-hover: #0068DA;
+  --color-primary-soft: rgba(0, 122, 255, .12);
+  --color-primary-tint: rgba(0, 122, 255, .08);
+  --color-on-primary: #FFFFFF;
+
+  /* 中性色：界面只用这一套灰 */
+  --color-surface: #FFFFFF;
+  --color-surface-column: #F7F7F9;
+  --color-surface-sunken: #F4F4F6;
+  --color-canvas: #EDEDF0;
+  --color-window: #E9E9EC;
+  --color-on-surface: #1D1D1F;
+  --color-on-surface-variant: #6E6E73;
+  --color-on-surface-faint: #AEAEB2;
+  --color-hairline: rgba(0, 0, 0, .1);
+  --color-fill: rgba(118, 118, 128, .12);
+  --color-fill-strong: rgba(118, 118, 128, .2);
+  --color-row-hover: rgba(0, 0, 0, .028);
+  --color-row-selected: rgba(0, 0, 0, .052);
+  --color-error: #FF3B30;
+  --color-success: #34C759;
+  --color-warning: #FF9F0A;
+  --color-star: #FFB000;
+
+  /* 来源原色：只用在内容内部（推文里的链接和话题、推文串的连线、小红书翻页点） */
+  --x-blue: #1D9BF0;
+  --x-line: #CFD9DE;
+  --xhs-red: #FF2442;
+
+  /* 玻璃：正式版由系统提供，原型仿出近似效果；只用在外框，不压在正文上 */
+  --glass-bg: rgba(255, 255, 255, .66);
+  --glass-bg-strong: rgba(255, 255, 255, .86);
+  --glass-blur: saturate(180%) blur(22px);
+  --glass-edge: inset 0 .5px 0 rgba(255, 255, 255, .95), 0 0 0 .5px rgba(0, 0, 0, .09);
+  --glass-shadow: 0 6px 20px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
+  /* 选中托盘：选中的卡片、列表行下面垫一块白（亮边 + 细描边 + 柔投影），比卡片四边各大 pad、圆角同心；焦点不在列表时投影收淡 */
+  --sel-plate-pad: 8px;
+  --sel-plate-bg: var(--color-surface);
+  --sel-plate-shadow: inset 0 .5px 0 rgba(255, 255, 255, .95), 0 0 0 .5px rgba(0, 0, 0, .08), 0 6px 20px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .07);
+  --sel-plate-shadow-quiet: inset 0 .5px 0 rgba(255, 255, 255, .95), 0 0 0 .5px rgba(0, 0, 0, .08), 0 2px 8px rgba(0, 0, 0, .06);
+  /* PDF 的每一页：一圈细描边 + 柔投影，白底上也看得出是一张一张的纸 */
+  --page-shadow: 0 0 0 .5px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06), 0 8px 24px rgba(0, 0, 0, .07);
+  --sidebar-tint: rgba(248, 248, 251, .7);
+  --wallpaper: radial-gradient(120% 70% at 0% 0%, #D9E4FA 0%, rgba(217, 228, 250, 0) 62%), radial-gradient(90% 60% at 0% 100%, #F7D9E6 0%, rgba(247, 217, 230, 0) 66%), radial-gradient(80% 60% at 100% 40%, #E4DDF7 0%, rgba(228, 221, 247, 0) 62%), #ECEEF5;
+
+  /* 字体 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  --font-serif: ui-serif, "New York", "Songti SC", "STSong", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --type-headline-lg: 700 30px/38px var(--font-serif);
+  --type-headline-md: 700 22px/28px var(--font-sans);
+  --type-headline-sm: 650 17px/24px var(--font-sans);
+  --type-body-lg: 400 17px/28px var(--font-sans);
+  --type-body-md: 400 15px/24px var(--font-sans);
+  --type-body-sm: 400 13px/18px var(--font-sans);
+  --type-label-md: 600 13px/16px var(--font-sans);
+  --type-label-sm: 600 11px/14px var(--font-sans);
+  --type-caption: 400 12px/16px var(--font-sans);
+
+  /* 间距：4 的倍数阶梯 */
+  --space-xs: 4px; --space-sm: 8px; --space-md: 12px; --space-lg: 16px; --space-xl: 24px; --space-xxl: 32px; --space-xxxl: 48px;
+
+  /* 头像：按旁边是什么只用五档——一行小字旁 20、工具栏里 34（和工具栏的圆形按钮、胶囊一样高）、名字加 @账号两行 40、作者卡 56、作者主页 88 */
+  --avatar-xs: 20px; --avatar-sm: 34px; --avatar-md: 40px; --avatar-lg: 56px; --avatar-xl: 88px;
+
+  /* 勾选框：入库清单、MD 里的待办都是这么大；待办的字往右让「勾选框 + 8」 */
+  --check-size: 18px;
+
+  /* 圆角：按元素大小递增；外框与胶囊按钮是全圆 */
+  --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px; --radius-window: 18px; --radius-full: 9999px;
+
+  /* 层次：默认是平的，浮起来的只有菜单、提示条、弹出窗口和拖动中的卡片 */
+  --elevation-menu: 0 0 0 .5px rgba(0, 0, 0, .12), 0 12px 32px rgba(0, 0, 0, .16), 0 2px 6px rgba(0, 0, 0, .06);
+  --elevation-sheet: 0 0 0 .5px rgba(0, 0, 0, .1), 0 24px 70px rgba(0, 0, 0, .22);
+  --elevation-control: 0 0 0 .5px rgba(0, 0, 0, .14), 0 1px 1.5px rgba(0, 0, 0, .08);
+  --elevation-thumb: 0 1px 3px rgba(0, 0, 0, .16), 0 0 0 .5px rgba(0, 0, 0, .06);
+  --elevation-drag: 0 14px 36px rgba(0, 0, 0, .2), 0 0 0 .5px rgba(0, 0, 0, .1);
+
+  /* 动效：三种动法 + 两个辅助。数字是毫秒；--motion-scale 调整体快慢（设计规范页可调，减少动态效果时变小） */
+  --motion-scale: 1;
+  /* 布局用临界阻尼的弹簧：起步柔和、不回弹，前 0.1 秒只走约三成，不会「啪」一下出来 */
+  --t-layout: 460; --t-control: 240; --t-celebrate: 420; --t-swap: 180; --t-fast: 120;
+  --ease-layout: linear(0, .059, .185, .328, .463, .582, .68, .758, .819, .866, .902, .928, .948, .962, .973, .981, .986, .99, .993, .995, 1);
+  --ease-control: cubic-bezier(.34, 1.25, .6, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-layout: calc(var(--t-layout) * var(--motion-scale) * 1ms);
+  --dur-control: calc(var(--t-control) * var(--motion-scale) * 1ms);
+  --dur-swap: calc(var(--t-swap) * var(--motion-scale) * 1ms);
+  --dur-fast: calc(var(--t-fast) * var(--motion-scale) * 1ms);
+
+  /* 布局 */
+  --sidebar-w: 272px; --sidebar-inset: 8px; --toolbar-h: 52px;
+  /* 侧栏网格：所有行、搜索框、分组标题共用同一组边距——行底色离侧栏边 10，图标列从 18 开始、宽 22，文字列从 50 开始，数字右对齐到 254 */
+  --sb-pad: 10px; --row-pad: 8px; --lead-w: 22px; --lead-gap: 10px;
+  /* 列表网格：选中块离面板边 8，内容离面板边 28（左右对称）；工具栏的标题和右边的控件也对齐到这两条线 */
+  --row-inset: 8px; --row-x: 28px;
+  /* 列表最上面第一样东西离工具栏多远（量到选中托盘的顶边）：所有列表都一样；键盘、时间轴把某一条滚进来时，也停在这个位置 */
+  --list-top: 16px;
+  /* 开着详情时列表栏 648 = 推文那一栏 600 + 两边各 24（选中的灰块离两边都是 32，右边那 32 里放时间轴），窗口变窄也不动；详情最窄 500（13 寸屏 1440 宽时三栏放得下） */
+  --reading-w: 600px; --list-split-w: 648px; --list-min-w: 400px; --detail-min-w: 500px;
+  /* 详情多宽：只有两档，同一种内容一样宽，分栏和铺满窗口也一样宽；详情比这窄时就占满详情、两边留 --detail-gutter。
+     读的一组（X、Reddit、公众号、网页、文件、知识库）正文 640，15 号字一行约 42 个汉字；看的一组（小红书、Instagram、抖音、哔哩哔哩、YouTube、视频）720 */
+  --detail-read-w: 640px; --detail-media-w: 720px; --detail-gutter: 28px;
+  /* 铺满窗口阅读时垫的那张纸，比正文每边宽 72；目录是正文（或纸）左边单独一栏，200 宽、离正文 32 */
+  --paper-pad: 72px; --toc-w: 200px; --toc-gap: 32px;
+  /* 小红书、Instagram 的详情够宽时左右排（第二档宽）：左边一栏图 600、右边一栏作者正文评论 400，中间隔 --detail-gutter；放不下就图在上、字在下（720 那档） */
+  --note-img-w: 600px; --note-side-w: 400px;
+}
+
+/* 系统开了「减少动态效果」：动效变短，位移由脚本改成淡入淡出 */
+@media (prefers-reduced-motion: reduce) { :root { --motion-scale: .35; } }

@@ -1,0 +1,101 @@
+名字	SF Symbol 名	用在哪
+reply	bubble.left	推文下面的「回复数」；推文里「作者补充 N 条」的小标记
+repost	arrow.2.squarepath	推文下面的「转帖数」
+like	heart	推文的「喜欢数」；小红书笔记和评论的点赞数
+upvote	arrowshape.up	Reddit 评论的赞数（Reddit 自己那个朝上的箭头）
+views	chart.bar	推文的「查看数」；推文大图没加载出来时的占位图
+tag	tag	「放进分类」按钮；范围栏里每个分类前面；搜索里的分类建议
+book	book	「进知识库」按钮；推文上的「已入库」；笔记里的「例子」提示框
+bookFill	book.fill	已经进了知识库的那条，「进知识库」按钮换成这个实心的
+link	link	知识库条目里的「来源」「回到原文」
+more	ellipsis	「更多」按钮（三个点），点开是菜单
+back	chevron.left	工具栏的「‹」返回；看大图、翻页时的「上一张」；触控板左右滑的提示
+forward	chevron.right	看大图、翻页时的「下一张」
+arrowLeft	arrow.left	列表里多图左右滑：左边圆按钮「上一张」
+up	chevron.up	朝上的小箭头（视频文字展开后的「收起」；「回到正在说的」那一句在上面时）
+down	chevron.down	朝下的小箭头（「回到正在说的」那一句在下面时）
+search	magnifyingglass	搜索框；搜不到东西时空白页上的大图标
+plus	plus	「新建分类」这类加号按钮
+check	checkmark	打勾、完成；笔记里的「待办」「完成」提示框
+chevronR	chevron.right	「查看全部 ›」这类往下一层走的小箭头；知识库目录的展开
+chevronD	chevron.down	下拉菜单按钮右边的小箭头
+updown	chevron.up.chevron.down	下拉选择框右边的上下箭头（比如入库时选文件夹）
+close	xmark	关闭按钮；笔记里的「失败」提示框
+gear	gearshape	侧栏底部的「设置」；命令面板里的「设置」
+x	自画	X（推特）来源的标志
+wechat	自画	公众号来源的标志
+wxnote	自画	小绿书来源的标志（一本翻开的书）
+redbook	自画	小红书来源的标志
+video	film	「视频」来源（自己拖进来的视频文件）
+reddit	自画	Reddit 来源的标志
+instagram	自画	Instagram 来源的标志
+douyin	自画	抖音来源的标志
+bilibili	自画	哔哩哔哩来源的标志
+youtube	自画	YouTube 来源的标志
+chatgpt	自画	「用 ChatGPT 登录」按钮上的标识（OpenAI 的原样）
+globe	globe	「网页」来源；「开始使用」里的「安装浏览器插件」
+library	books.vertical	知识库（侧栏、搜索结果、知识库目录里的「全部条目」）
+folder	folder	资料库和文件夹；「在访达里显示」；知识库的「GitHub 项目档案」类型
+doc	doc.text	「文件」来源；知识库的「深度参考」类型；笔记默认的提示框
+chip	cpu	设置里的「模型」
+stack	square.stack	范围栏最上面的「全部」
+sort	arrow.up.arrow.down	文件列表的「排序」按钮
+az	textformat.abc	文件按文件名排（A 到 Z）
+copy	doc.on.doc	「复制给 AI」「复制」按钮
+external	arrow.up.right.square	「在浏览器打开」原帖、原文、作者主页
+download	arrow.down.to.line	菜单里、看大图右上角的「下载」（存进资料库）
+export	square.and.arrow.up	菜单里、看大图右上角的「导出」（存到电脑上的其他位置）
+play	play.fill	视频卡片和视频详情上的播放按钮
+pause	pause.fill	视频控制栏：暂停
+volume	speaker.wave.2	视频控制栏：声音
+volumeOff	自画	视频控制栏：静音着
+star	star	「标星」按钮（还没标星时）
+starFill	star.fill	已经标星了
+spark	sparkles	设置里的「AI 功能」；知识库的「概念档案」类型；笔记里的「提示」「重要」提示框
+cloud	cloud	设置里的「备份」和云盘类的备份位置；知识库的「产品档案」类型
+inbox	tray	列表还空着时空白页上的大图标
+swatch	swatchpalette	侧栏底部的「设计规范」（原型专用）
+sidebar	sidebar.left	显示、隐藏侧栏的按钮
+expand	arrow.up.left.and.arrow.down.right	详情「铺满窗口阅读」
+shrink	arrow.down.right.and.arrow.up.left	铺满以后「恢复分栏」
+pin	pin	作者的「置顶 / 取消置顶」
+trash	trash	「移到废纸篓」；废纸篓
+retry	arrow.clockwise	「重试」；撤销以后弹出的提示
+info	info.circle	一般的提示消息；笔记里的「信息」提示框
+clock	clock	按时间筛选；按添加时间排序
+people	person.2	范围栏的「全部作者」；搜索里的作者条件
+person	person	单个人（现在没用到，备用）
+command	command	设计规范页「系统提供（Swift 原生）」那一栏
+keyboard	keyboard	「键盘快捷键」按钮
+enter	return	回车键（现在没用到，备用）
+grid	square.grid.2x2	网格（现在没用到，备用）
+filter	line.3.horizontal.decrease	筛选（现在没用到，备用）
+quote	quote.opening	笔记里的「引用」提示框
+toc	list.bullet	「跳到某一节」目录；笔记里的「摘要」提示框
+eye	eye	设计规范页「标出系统提供的部分」
+image	photo	笔记里图片找不到时的占位；设置里的「图片」
+alert	exclamationmark.triangle	笔记里的「注意」「危险」「缺陷」提示框
+help	questionmark.circle	笔记里的「问题」提示框
+undo	arrow.uturn.backward	撤销（以后用）
+checkCircle	checkmark.circle.fill	成功、做完了，圆底打勾（以后用）
+xCircle	xmark.circle.fill	失败、清空输入，圆底打叉（以后用）
+bell	bell	通知、提醒（以后用）
+paintbrush	paintbrush	外观、样式（以后用）
+sun	sun.max	浅色模式（以后用）
+moon	moon	深色模式（以后用）；菜单里的「立即处理」
+list	list.bullet	列表视图（以后用；和 toc 是同一个符号）
+rows	rectangle.grid.1x2	上下两块的布局（以后用）
+columns	rectangle.split.2x1	左右分栏的布局（以后用）
+squareSplit	square.split.2x1	方形的左右分栏（以后用）
+hand	hand.draw	手势、触控板操作的提示（以后用）
+sliders	slider.horizontal.3	调整、参数设置（以后用）
+arrowRight	arrow.right	朝右的箭头：右键菜单里的「移到」；列表里多图左右滑的「下一张」
+minus	minus	减号、去掉一项（以后用）
+lock	lock	加密、密码、锁定（以后用）
+dot	circle.fill	实心小圆点，状态点（以后用）
+pencil	pencil	分类、知识库分类菜单里的「重命名」
+unread	circlebadge	菜单里的「标为未读 / 已读」
+phone	iphone	「开始使用」里的「手机收集」
+puzzle	puzzlepiece.extension	第一次打开的「安装浏览器插件」那一屏
+inboxIn	tray.and.arrow.down	侧栏底部的收件箱（手机发来、要在 Chrome 里打开才存得了的链接）；收件箱空着时的大图标
+live	livephoto	图文详情里实况图左上角的「实况」标（小红书、抖音图文里会动的那几张图）

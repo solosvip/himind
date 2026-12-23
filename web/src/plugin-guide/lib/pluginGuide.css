@@ -1,0 +1,109 @@
+/* 安装浏览器插件那一屏（PluginGuide），一步一屏，铺满窗口盖住后面的界面。只引用令牌（尺寸是 DESIGN.md 的 guide- 那几个）。
+   整屏一栏：顶上步骤条（右边「稍后再装」），中间 16:9 的大示意图，下面左边写这一步、右边这一步的按钮；示意图跟着窗口大小缩，窗口高度不够时按高度缩。
+   顶上留出红绿灯那一条（和第一次打开那一屏一样），那一条里没有按钮，整条拿来拖窗口。 */
+.guide {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-guide);
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: calc(var(--win-inset) + var(--block-inset) + var(--tb-band)) var(--sp-24) var(--sp-48);
+  background: var(--paper-white);
+  outline: none;
+}
+
+.guide-box {
+  container: guide / inline-size;
+  width: min(100%, var(--guide-stage-max), max(var(--guide-stage-min), calc((100vh - var(--guide-room)) * 16 / 9)));
+}
+
+/* 顶上一行：步骤条和下面的示意图、标题左边对齐，「稍后再装」靠右 */
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-16);
+  margin-bottom: var(--sp-20);
+}
+
+/* 示意图：一块桌面，圆角、一圈极细的边，浮在纸上 */
+.guide-stage {
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-group);
+  background: var(--wallpaper);
+  box-shadow: var(--sh-image-edge), var(--sh-panel);
+}
+
+.guide-cap {
+  display: flex;
+  align-items: flex-start;
+  min-height: var(--guide-cap-h);
+  justify-content: space-between;
+  gap: var(--sp-32);
+  margin-top: var(--sp-24);
+  text-align: left;
+}
+
+.guide-text {
+  min-width: 0;
+}
+
+.guide-eyebrow {
+  margin: 0;
+  font: var(--type-caption-strong);
+  color: var(--c-accent);
+}
+
+.guide-title {
+  margin: var(--sp-4) 0 0;
+  font: var(--type-title);
+  color: var(--c-text);
+}
+
+.guide-desc {
+  margin: var(--sp-6) 0 0;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+/* 等待那一行：状态标记的格子比小点宽，往左让半格差，小点和上面的字左边对齐 */
+.guide-wait .status-mark {
+  width: var(--dot);
+  height: var(--dot);
+  margin-right: var(--sp-4);
+}
+
+/* 没办成（没装 Chrome、插件文件夹没放好）：原因写在说明下面，红字 */
+.guide-problem {
+  margin: var(--sp-8) 0 0;
+  font: var(--type-caption);
+  color: var(--c-danger-text);
+}
+
+.guide-wait {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin: var(--sp-8) 0 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+/* 按钮和标题顶齐：让过小标题那一行（12 号字的行高 16 + 间距 4） */
+.guide-acts {
+  display: flex;
+  flex: none;
+  gap: var(--sp-8);
+  margin-top: var(--sp-20);
+}
+
+/* 窄（窗口小，示意图缩到 600 以下）：三步只写正在的那一步的名字，别的留圆和勾，和「稍后再装」排得下一行；
+   下面的字占满一栏，按钮挪到字下面靠右，说明不被按钮挤成窄窄一条 */
+@container guide (max-width: 599px) {
+  .guide-head .step-bar-step:not([data-state='on']) .step-bar-name { display: none; }
+  .guide-cap { flex-direction: column; gap: var(--sp-16); }
+  .guide-acts { align-self: flex-end; margin-top: 0; }
+}

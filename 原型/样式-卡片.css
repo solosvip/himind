@@ -1,0 +1,162 @@
+/* PROTOTYPE — 小红书瀑布流、视频网格、两者的详情。只引用 设计令牌.css 里的变量；压在图片上的深色由 on-surface 调出来 */
+
+/* —— 卡片共用：悬停浮出的标星、附注、选中的白托盘（未读不打点，只看侧栏的数字） */
+.card-star { position: absolute; z-index: 2; top: var(--space-sm); right: var(--space-sm); width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-full);
+  display: grid; place-items: center; color: var(--color-on-surface); background: var(--glass-bg-strong); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-shadow); opacity: 0; transform: scale(.88); cursor: default;
+  transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control), color var(--dur-fast); }
+.xn:hover .card-star, .vc:hover .card-star, .card-star.on { opacity: 1; transform: none; }
+.card-star:hover { color: var(--color-on-surface); background: var(--color-surface); }
+.card-star.on { color: var(--color-star); }
+.card-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-sm); margin: 6px 0 0; font: var(--type-caption); color: var(--color-on-surface-variant); }
+.card-kb { display: inline-flex; align-items: center; gap: 3px; }
+/* 选中：卡片下面垫一块白托盘（四边各大 --sel-plate-pad，圆角＝图片圆角＋pad，和卡片同心），像浮起来托着它；焦点不在列表时投影收淡。不画彩色圈 */
+.win[data-focus] .xn[data-id].sel, .win[data-focus] .xn[data-id].open, .win[data-focus] .vc[data-id].sel, .win[data-focus] .vc[data-id].open { background: none; }
+.xn, .vc { isolation: isolate; }
+.xn::before, .vc::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--sel-plate-pad)); border-radius: calc(var(--radius-lg) + var(--sel-plate-pad));
+  background: var(--sel-plate-bg); box-shadow: var(--sel-plate-shadow); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast), box-shadow var(--dur-fast); }
+.xn.sel::before, .xn.open::before, .vc.sel::before, .vc.open::before { opacity: 1; }
+.win[data-focus="detail"] .xn::before, .win[data-focus="detail"] .vc::before, .xn.open:not(.sel)::before, .vc.open:not(.sel)::before { box-shadow: var(--sel-plate-shadow-quiet); }
+.xn.drag-src, .vc.drag-src { opacity: .4; }
+
+/* —— 作者页顶上一小块 */
+.card-author { display: flex; align-items: center; gap: var(--space-lg); margin: 0 var(--space-xl) var(--space-lg); padding: 14px var(--space-lg); border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
+.card-author-name { font: var(--type-headline-sm); }
+.card-author-sub { margin-top: 2px; font: var(--type-body-sm); color: var(--color-on-surface-variant); }
+.card-author-sub b { margin-right: var(--space-xs); font: var(--type-label-md); color: var(--color-on-surface); font-variant-numeric: tabular-nums; }
+
+/* —— 小红书：瀑布流 */
+.xm-wrap { padding: var(--list-top) 0 140px; }   /* 和一行一行的列表一样，最上面留 --list-top；瀑布流自己再留托盘多出的那一圈（图文.js 的 top） */
+.xm { position: relative; overflow-x: clip; }   /* 只裁左右（让位时滑出去的卡片）；上下不裁，第一排托盘的投影才不被切 */
+.xn { position: absolute; left: 0; top: 0; width: 240px; padding-bottom: 2px; border-radius: var(--radius-lg); cursor: default; }
+.xn-img { position: relative; overflow: hidden; border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
+.xn-img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .5px var(--color-hairline); pointer-events: none; }
+.xn-img img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-layout) var(--ease-out), filter var(--dur-fast); }
+.xn:hover .xn-img img { transform: scale(1.02); filter: brightness(.97); }
+.xn-count { position: absolute; top: var(--space-sm); left: var(--space-sm); padding: 2px 7px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-on-surface) 38%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--color-on-primary); font: 600 11px/16px var(--font-sans); font-variant-numeric: tabular-nums; }
+.xn-title { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 6px; font: 600 14px/20px var(--font-sans); color: var(--color-on-surface); }
+.xn-title-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.xn-meta { display: flex; align-items: center; gap: 6px; margin: 0; font: var(--type-caption); color: var(--color-on-surface-variant); }
+.xn-author { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.xn-author:hover { color: var(--color-on-surface); }
+.xn-likes { display: inline-flex; align-items: center; gap: 3px; color: var(--color-on-surface-variant); font-variant-numeric: tabular-nums; }
+
+/* —— 视频：封面网格 */
+.vg-wrap { padding: var(--list-top) 0 140px; }
+.vg { display: grid; gap: var(--space-xl) var(--space-lg); padding: var(--sel-plate-pad) var(--row-x) 0; }   /* 第一排上面只留托盘多出的那一圈，和瀑布流一样 */
+.vc { position: relative; min-width: 0; border-radius: var(--radius-lg); cursor: default; }
+.vc-cover { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
+.vg.tall .vc-cover { aspect-ratio: 3 / 4; }   /* 抖音这种竖屏视频：封面竖着、列窄一些（视频.js） */
+.vc-cover::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .5px var(--color-hairline); pointer-events: none; }
+.vc-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-layout) var(--ease-out), filter var(--dur-fast); }
+.vc:hover .vc-cover img { transform: scale(1.02); filter: brightness(.92); }
+.vc-play { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; display: grid; place-items: center; padding-left: 2px;
+  color: var(--color-on-surface); background: var(--glass-bg-strong); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow);
+  opacity: 0; transform: scale(.85); transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control); pointer-events: none; }
+.vc:hover .vc-play { opacity: 1; transform: none; }
+.vc-dur { position: absolute; right: var(--space-sm); bottom: var(--space-sm); padding: 2px 6px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--color-on-surface) 62%, transparent); color: var(--color-on-primary); font: 600 11px/1.35 var(--font-sans); font-variant-numeric: tabular-nums; }
+.vc-title { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 4px; font: 600 14px/20px var(--font-sans); color: var(--color-on-surface); }
+.vc-title-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vc-meta { margin: 0; font: var(--type-caption); color: var(--color-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* —— 小红书、Instagram 详情：图片轮播 + 作者、标题、正文、评论。不够宽时图在上、字在下：图铺满这一栏的宽，高按第一张图的比例（--r，竖的最高 3:4，横的最矮 4:3）一起放大 */
+.xd { padding: var(--space-md) var(--col-pad) 96px; }
+.xd-media { margin-bottom: var(--space-lg); }
+.xd-frame { position: relative; width: 100%; aspect-ratio: var(--r); overflow: hidden; border-radius: var(--radius-xl); background: var(--color-surface-sunken); }
+.xd-frame::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .5px var(--color-hairline); pointer-events: none; }
+.xd-track { display: flex; height: 100%; }
+.xd-slide { flex: 0 0 100%; height: 100%; }
+.xd-slide img { width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.xd-slide img.contain { object-fit: contain; }
+.xd-count { position: absolute; z-index: 2; top: var(--space-md); right: var(--space-md); padding: 2px 8px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-on-surface) 38%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--color-on-primary); font: 600 11.5px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+.xd-nav { position: absolute; z-index: 2; top: calc(50% - 17px); width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--color-on-surface);
+  background: var(--glass-bg-strong); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow);
+  opacity: 0; transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control); cursor: default; }
+.xd-nav.l { left: var(--space-md); transform: translateX(-6px); } .xd-nav.r { right: var(--space-md); transform: translateX(6px); }
+.xd-frame:hover .xd-nav { opacity: 1; transform: none; }
+.xd-nav:hover { background: var(--color-surface); }
+.xd-frame.at-first .xd-nav.l, .xd-frame.at-last .xd-nav.r { display: none; }   /* 到头了那一边没有下一张，箭头藏起来 */
+.xd-dots { display: flex; justify-content: center; gap: 6px; margin-top: var(--space-md); }
+.xd-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-fill-strong); transition: background var(--dur-fast), transform var(--dur-control) var(--ease-control); }
+.xd-dots i.on { background: var(--xhs-red); transform: scale(1.15); }
+.xd-author { display: flex; align-items: center; gap: 10px; margin: var(--space-sm) 0 var(--space-md); }
+.xd-av { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; display: inline-flex; }
+.xd-name { padding: 0; border: 0; background: none; font: 600 14px/20px var(--font-sans); color: var(--color-on-surface); cursor: pointer; }
+.xd-name.sm { font: 500 13px/18px var(--font-sans); }
+.xd-name:hover { text-decoration: underline; }
+.xd-title { margin: 0 0 var(--space-sm); font: var(--type-headline-sm); color: var(--color-on-surface); }
+.xd-text { font: var(--type-body-md); color: var(--color-on-surface); white-space: pre-wrap; overflow-wrap: anywhere; }
+.xd-topic { font-weight: 500; color: var(--color-on-surface-variant); }
+.xd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); margin-top: var(--space-lg); padding-top: var(--space-md); box-shadow: inset 0 .5px 0 var(--color-hairline); font: var(--type-caption); color: var(--color-on-surface-variant); }
+.xd-likes { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.xd-cat { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font: var(--type-caption); color: var(--color-on-surface-variant); cursor: pointer; }
+.xd-cat:hover { color: var(--color-on-surface); }
+
+/* 评论（收藏时存下的）：像小红书——头像、灰色名字、正文，下面时间和点赞；作者自己回的，名字后面标「作者」 */
+.xd-cmts { margin-top: var(--space-xl); }
+.xd-cmts-h { margin-bottom: var(--space-xs); font: var(--type-body-sm); color: var(--color-on-surface-variant); }
+.xd-cmt { display: flex; gap: var(--space-md); padding: var(--space-sm) 0; }
+.xd-cmt-name { display: flex; align-items: center; font: var(--type-body-sm); color: var(--color-on-surface-variant); }
+.xd-cmt-text { font: var(--type-body-md); color: var(--color-on-surface); overflow-wrap: anywhere; }
+.xd-cmt-meta { display: flex; align-items: center; gap: var(--space-md); margin-top: var(--space-xs); font: var(--type-caption); color: var(--color-on-surface-variant); }
+
+/* 详情够宽时左右排（图文.js 量了详情宽得下，给笔记加上 side）：左边一栏图、右边一栏作者正文评论，两栏一样高，右边自己上下滑、图不动。
+   高按第一张图的比例，最高到窗口底下留一截；和这一栏比例不一样的图整张放进去（露出浅灰底），不裁 */
+@property --note-wide-w { syntax: '<length>'; inherits: true; initial-value: 0px; }   /* 左右排要多宽（含两边留白）；登记成长度，图文.js 才读得到算好的像素 */
+.detail-pane { --note-wide-w: calc(var(--note-img-w) + var(--note-side-w) + 3 * var(--detail-gutter)); }
+.detail-pane:has(.detail-box .xd.side) { --col-w: var(--note-wide-w); }   /* 详情换成这一档宽，工具栏跟着框住两栏 */
+.xd.side { --note-h: min(calc(100vh - var(--toolbar-h) - var(--space-md) - var(--detail-gutter)), calc(var(--note-img-w) / var(--r)));
+  display: grid; grid-template-columns: var(--note-img-w) var(--note-side-w); column-gap: var(--detail-gutter); align-items: start; padding-bottom: var(--detail-gutter); }
+.xd.side .xd-media { position: relative; margin: 0; }
+.xd.side .xd-frame { height: var(--note-h); aspect-ratio: auto; }
+.xd.side .xd-slide img { object-fit: contain; }
+.xd.side .xd-dots { position: absolute; left: 0; right: 0; bottom: var(--space-md); margin: 0; }   /* 圆点压在图的下沿：白点，浅色图上靠一圈细边看得见 */
+.xd.side .xd-dots i { background: color-mix(in srgb, var(--color-on-primary) 55%, transparent); box-shadow: 0 0 0 .5px var(--color-hairline); }
+.xd.side .xd-dots i.on { background: var(--color-on-primary); }
+.xd.side .xd-side { height: var(--note-h); overflow: auto; overscroll-behavior: contain; }
+.xd.side .xd-author { margin-top: 0; }
+
+/* —— 视频详情：播放区、标题、简介、文字稿 */
+.vd { padding: 0 var(--col-pad) 96px; }
+/* 播放区和小红书的图一样铺满这一栏的宽，高按视频的比例（--r）一起放大：横屏 16:9，抖音这种竖屏 9:16，真拖进来的按视频自己的比例（视频.js）；一上来不按窗口高缩窄。
+   往下滚时停在工具栏下面、跟着缩小（视频.js 的 pinPlayer 给 --vd-w、--vd-h）：宽高按比例一起缩、居中，两边露出页面的白底，不垫深色 */
+.vd-player { position: relative; width: var(--vd-w, 100%); height: var(--vd-h, auto); margin: 0 auto; aspect-ratio: var(--r, 16 / 9); overflow: hidden; border-radius: var(--radius-xl); background: var(--color-on-surface); cursor: pointer; }
+/* 停住的那一层：连同播放区上面空的一条都是白底，左右盖到这一栏的边，文字稿从它底下滚过去；再往上补一截工具栏高的白，滚上去的字不从工具栏底下露出来
+   （外壳那层「内容滚进工具栏底下」的渐隐就用不着了，关掉，免得在视频上沿蒙一层白）；下沿一小段渐隐，字是慢慢没进去的，不是一刀切 */
+.vd-stage { position: sticky; top: 0; z-index: 2; margin: 0 calc(-1 * var(--col-pad)); padding: var(--space-md) var(--col-pad) 0; background: var(--color-surface); }
+.vd-stage::before, .vd-stage::after { content: ''; position: absolute; left: 0; right: 0; }
+.vd-stage::before { bottom: 100%; height: var(--toolbar-h); background: inherit; }   /* 也挡住点击：藏在底下的字点不到 */
+.vd-stage::after { top: 100%; height: var(--space-lg); background: linear-gradient(var(--color-surface), transparent); pointer-events: none; }   /* 渐隐那一段的字还看得见，照样点得到 */
+.detail-inner:has(.vd-stage) > .edge { display: none; }
+.vd-player.tall { --r: 9 / 16; }
+.vd-player.live { cursor: default; background: #000; }   /* 真拖进来的视频：系统播放器直接播 */
+.vd-player.live::before { display: none; }
+.vd-player video { width: 100%; height: 100%; object-fit: contain; }
+.vd-player img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-layout) var(--ease-out), filter var(--dur-fast); }
+.vd-player::before { content: ''; position: absolute; z-index: 1; inset: 0; background: linear-gradient(transparent 55%, color-mix(in srgb, var(--color-on-surface) 45%, transparent)); pointer-events: none; }
+.vd-player:hover img { transform: scale(1.015); filter: brightness(.95); }
+.vd-play { position: absolute; z-index: 2; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; padding-left: 3px; border-radius: 50%; display: grid; place-items: center; color: var(--color-on-surface);
+  background: var(--glass-bg-strong); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), 0 10px 30px color-mix(in srgb, var(--color-on-surface) 25%, transparent);
+  transition: transform var(--dur-control) var(--ease-control); }
+.vd-player:hover .vd-play { transform: scale(1.06); }
+.vd-player:active .vd-play { transform: scale(.96); }
+.vd-src { position: absolute; z-index: 2; left: var(--space-lg); bottom: var(--space-md); font: 500 12px/16px var(--font-sans); color: var(--color-on-primary); }
+.vd-dur { z-index: 2; right: var(--space-md); bottom: var(--space-md); }
+.vd-title { margin: 18px 0 var(--space-sm); font: var(--type-headline-md); color: var(--color-on-surface); }
+.vd-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font: var(--type-body-sm); color: var(--color-on-surface-variant); }
+.vd-tags-slot:empty { display: none; }
+.vd-tags { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); margin-top: var(--space-sm); }
+.vd-tags:empty { display: none; }
+.vd-sum { margin: var(--space-md) 0 0; font: var(--type-body-md); color: var(--color-on-surface-variant); }
+.vd-trans { margin-top: var(--space-xxl); }
+.vd-trans h2 { margin: 0 0 var(--space-sm); font: var(--type-headline-sm); }
+.vd-line { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: var(--space-md); padding: var(--space-sm) 10px; margin: 0 -10px; border-radius: var(--radius-md); font: var(--type-body-md); cursor: default; transition: background var(--dur-fast); }
+.vd-line:hover { background: var(--color-row-hover); }
+.vd-t { font: 500 12.5px/24px var(--font-mono); color: var(--color-on-surface-variant); font-variant-numeric: tabular-nums; transition: color var(--dur-fast); }
+.vd-line:hover .vd-t { color: var(--color-primary); }
+.vd-callout { display: flex; align-items: center; gap: var(--space-lg); padding: 14px var(--space-lg); border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
+.vd-callout-t { font: var(--type-label-md); color: var(--color-on-surface); }
+.vd-callout-s { margin-top: 2px; font: var(--type-body-sm); color: var(--color-on-surface-variant); }
+
+/* 笔记和视频详情一样宽（看的一组，详情栏的 --col-w）：窗口很宽、铺满时也居中 */
+.xd, .vd { max-width: var(--col-w); margin-left: auto; margin-right: auto; }

@@ -1,0 +1,279 @@
+import Foundation
+import Shared
+
+// AI 模型名单（第 1 段第 22 张工单，Shared 的 AIModelAPI）：加、改、删、复制一份，每个功能用哪个，试一下通不通；
+// 也是统一的问 AI 入口（本机 AI 工具第 02 张，AIAsker）：翻译、整理视频文字这些向它要某个功能分到的那一个（asker），问它一句。
+// 名单和分配记在资料库（Library+AIModels），密钥在钥匙串（AISecrets）；网上模型以外的问法（本机 AI 工具）按编号从 localTools 认；
+// 同一个编号先看网上模型名单，名单里没有才问本机工具（分配、读名单、测试、取用都照这个先后）。
+// 回名单时带上找到的本机 AI 工具、在不在找（LocalToolSearch，第 03 张；没给的——检查、检查版——不找，本机那一栏是空的）；
+// 分给了本机 AI 工具、上回没找到它的，补一行「找不到了」（第 04 张）。分给本机 AI 工具时一起选用它的哪个模型（第 07 张；2026-12-04 用户定
+// 模型跟着功能走，翻译用 haiku、整理用 opus 各选各的），记在资料库的 toolModels，问的时候交给那个工具。
+// 用订阅账号登录的（ChatGPT，第 05 张，docs/adr/0017）按编号从 accounts 认：不是本机 AI 工具，找不到了那一行不补它；分配、测试、取用和本机工具一样。
+// 决策模型（快速决策和技能第 10 张）和接口模型记在同一份名单里，多记一样「照哪家的写法问」（format）；只能分给快速决策，测试时问两道是非题（DecisionClient）。
+// 快速决策会自己把新收藏的文字发出去，所以选给它以前要用户同意发给这一家：没同意过的回 409，同意过的记住、换回来不再问；内容不出这台电脑的不用同意。
+// 写错了回 Rejection（400），原话说清哪里不对；钥匙串存不进去回 500，原话里带钥匙串说的。
+actor AIModelBook {
+    private let library: Library
+    private let secrets: any AISecrets
+    private let client: AIClient
+    private let localTools: LocalAskers
+    private let localSearch: LocalToolSearch?
+    private let accounts: LocalAskers
+
+    init(library: Library, secrets: any AISecrets, client: AIClient, localTools: @escaping LocalAskers = { _, _ in nil },
+         localSearch: LocalToolSearch? = nil, accounts: @escaping LocalAskers = { _, _ in nil }) {
+        self.library = library
+        self.secrets = secrets
+        self.client = client
+        self.localTools = localTools
+        self.localSearch = localSearch
+        self.accounts = accounts
+    }
+
+    /// 本机 AI 工具或订阅账号里认得这个编号的那一个
+    private nonisolated func other(_ id: String, _ model: String?) -> (any AIAsker)? { accounts(id, model) ?? localTools(id, model) }
+
+    typealias Stored = Library.StoredAIModel
+
+    func list() async throws -> AIModelAPI.Models {
+        try await present(try await library.storedAIModels())
+    }
+
+    /// 叫后台找一遍本机 AI 工具（正在找就不再起一回），先回名单：本机那一栏是上次找到的，searching 是 true。
+    /// 打开设置「模型」时快找；点「重新找」时 deep，找得更深。读名单（list）不起
+    func findLocal(deep: Bool) async throws -> AIModelAPI.Models {
+        await localSearch?.start(deep: deep)
+        return try await list()
+    }
+
+    /// 加一个，排在最后
+    func add(_ draft: AIModelAPI.Draft) async throws -> AIModelAPI.Models {
+        let fields = try Self.cleaned(draft)
+        let copied = try draft.key == nil ? draft.keyFrom.flatMap { from in try keychain { try secrets.key(for: from) } } : nil
+        let stored = try await library.updateAIModels { stored in
+            let taken = Set(stored.models.map(\.id))
+            var id = Self.newID()
+            while taken.contains(id) { id = Self.newID() }
+            stored.models.append(Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format))
+        }
+        guard let id = stored.models.last?.id else { return try await present(stored) }
+        if let key = fields.key ?? copied, !key.isEmpty { try keychain { try secrets.setKey(key, for: id) } }
+        return try await present(stored)
+    }
+
+    func edit(_ draft: AIModelAPI.Draft) async throws -> AIModelAPI.Models {
+        guard let id = draft.id else { throw Rejection.badRequest("id 要模型的编号") }
+        let fields = try Self.cleaned(draft)
+        let stored = try await library.updateAIModels { stored in
+            guard let at = stored.models.firstIndex(where: { $0.id == id }) else { throw Self.gone }
+            guard (stored.models[at].format == nil) == (draft.format == nil) else { throw Rejection.badRequest("接口模型和决策模型不能互相改，请另外添加一个") }
+            stored.models[at] = Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format)
+            // 改成了另一家、还没同意发给它：快速决策先空出来，网页接着问一句再选上
+            let decide = AIModelAPI.Feature.quickDecide.rawValue
+            if stored.uses[decide] == id, stored.needsAgreement(for: id, in: stored.agreed) { stored.uses[decide] = nil }
+        }
+        if let key = fields.key {
+            try keychain { key.isEmpty ? try secrets.removeKey(for: id) : try secrets.setKey(key, for: id) }
+        }
+        await library.filingModelChanged()
+        return try await present(stored)
+    }
+
+    /// 选的模型名：两头的空格去掉，空的是默认。会照原样交给工具当参数，所以不许以「-」开头（会被当成别的开关）、不许有空格
+    static func localModel(_ text: String) throws(Rejection) -> String? {
+        let model = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !model.isEmpty else { return nil }
+        guard model.count <= AIModelAPI.maxField, !model.hasPrefix("-"), !model.contains(where: \.isWhitespace) else {
+            throw .badRequest("模型名不能以「-」开头，也不能有空格、换行")
+        }
+        return model
+    }
+
+    /// 删掉；分给它的功能空出来，钥匙串里它的密钥一起删
+    func remove(_ id: String) async throws -> AIModelAPI.Models {
+        let stored = try await library.updateAIModels { stored in
+            guard stored.models.contains(where: { $0.id == id }) else { throw Self.gone }
+            stored.models.removeAll { $0.id == id }
+            stored.uses = stored.uses.filter { $0.value != id }
+            stored.toolModels = stored.toolModels.filter { stored.uses[$0.key] != nil }
+        }
+        try keychain { try secrets.removeKey(for: id) }
+        await library.filingModelChanged()
+        return try await present(stored)
+    }
+
+    /// 分给本机 AI 工具时 toolModel 一起记（写空是用它自己的默认）。工具里的模型名单里没有的也照记——名单可能不全，
+    /// 工具真没有这个模型时问的那一刻它自己会说，那时报「没有所选模型」（别的软件踩过：名单读不全就当成模型没了、替用户换掉）
+    func use(_ use: AIModelAPI.Use) async throws -> AIModelAPI.Models {
+        guard AIModelAPI.Feature(rawValue: use.feature) != nil else { throw Rejection.badRequest("不认识的功能：\(use.feature)") }
+        let toolModel = try Self.localModel(use.toolModel ?? "")
+        let stored = try await library.updateAIModels { stored in
+            guard let model = use.model else {
+                stored.uses[use.feature] = nil
+                stored.toolModels[use.feature] = nil
+                return
+            }
+            let online = stored.models.first(where: { $0.id == model })
+            guard online != nil || other(model, nil) != nil else { throw Self.gone }
+            if use.feature == AIModelAPI.Feature.quickDecide.rawValue {
+                if use.agree, let recipient = stored.recipient(model), !stored.agreed.contains(recipient) { stored.agreed.append(recipient) }
+                // 选的时候弹的那句里写着收藏原因（第 14 张），一起同意了
+                if use.agree { stored.agreeReasons(to: model) }
+                guard !stored.needsAgreement(for: model, in: stored.agreed) else {
+                    throw Rejection(status: 409, message: "自动归类会把新收藏的文字发给它，需要你先同意")
+                }
+            } else if online?.format != nil {
+                throw Rejection.badRequest("决策模型只能用于自动归类")
+            }
+            stored.uses[use.feature] = model
+            stored.toolModels[use.feature] = online == nil ? toolModel : nil
+        }
+        if use.feature == AIModelAPI.Feature.quickDecide.rawValue { await library.filingModelChanged() }
+        return try await present(stored)
+    }
+
+    /// 照填的问一句（经问 AI 的入口，和翻译一样问）；编号不在网上模型名单里、是本机 AI 工具的就问它。
+    /// 填得不对（地址不像地址、没写模型名）也回 Tested，和连不上一样在原处说原因
+    func test(_ trial: AIModelAPI.Trial) async throws -> AIModelAPI.Tested {
+        let asker: any AIAsker
+        // 本机 AI 工具的「测试」只看接没接通、能不能用：用它自己的默认模型问
+        if let id = trial.id, try await !library.storedAIModels().models.contains(where: { $0.id == id }), let local = other(id, nil) {
+            asker = local
+        } else {
+            let url = trial.url.trimmingCharacters(in: .whitespacesAndNewlines)
+            let model = trial.model.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let problem = Self.unfilled(url) { return AIModelAPI.Tested(ok: false, seconds: 0, message: problem) }
+            if AIClient.endpoint(url) == nil { return AIModelAPI.Tested(ok: false, seconds: 0, message: Self.badURL) }
+            if model.isEmpty { return AIModelAPI.Tested(ok: false, seconds: 0, message: Self.noModel) }
+            let typed = trial.key?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = try typed.flatMap { $0.isEmpty ? nil : $0 } ?? trial.id.flatMap { id in try keychain { try secrets.key(for: id) } }
+            if let format = trial.format {
+                return await DecisionClient(client: client).tryOut(.init(format: format, url: url, model: model, key: key))
+            }
+            asker = OnlineAsker(client: client, name: model, url: url, model: model, key: key)
+        }
+        let start = ContinuousClock.now
+        let result = await asker.ask([.init(role: "user", content: Self.testQuestion)])
+        let seconds = AIClient.seconds(since: start)
+        switch result {
+        case .success: return AIModelAPI.Tested(ok: true, seconds: seconds, message: "")
+        case .failure(let failure): return AIModelAPI.Tested(ok: false, seconds: seconds, message: failure.message)
+        }
+    }
+
+    /// 问 AI 的入口：这个功能分到的那一个（没分配、分的那个删了、不认得了回 nil）。网上模型照名单里填的问，名单里没有的照 localTools 认，
+    /// 带上这个功能选的、用它的哪个模型
+    func asker(for feature: AIModelAPI.Feature) async throws -> (any AIAsker)? {
+        let stored = try await library.storedAIModels()
+        guard let id = stored.uses[feature.rawValue] else { return nil }
+        if let model = stored.models.first(where: { $0.id == id }) {
+            // 决策模型不会回一段话，用不了这个入口
+            guard model.format == nil else { return nil }
+            return OnlineAsker(client: client, name: model.name, url: model.url, model: model.model, key: try keychain { try secrets.key(for: id) })
+        }
+        return other(id, stored.toolModels[feature.rawValue])
+    }
+
+    /// 问快速决策的入口（快速决策和技能第 12 张）：没选、选的那个删了、不认得了回 nil，那就一条都不问。
+    /// 选上时已经同意过发给它（use 那里拦着）；同意以后地址改成了另一家的，改的时候就空出来了（edit）
+    func decider() async throws -> (any DecisionAsker)? {
+        let stored = try await library.storedAIModels()
+        guard let id = stored.uses[AIModelAPI.Feature.quickDecide.rawValue] else { return nil }
+        guard let model = stored.models.first(where: { $0.id == id }), let format = model.format else {
+            return try await asker(for: .quickDecide).map { WrittenDecision(asker: $0) }
+        }
+        let key = try keychain { try secrets.key(for: id) }
+        return OnlineDecision(label: model.name, client: DecisionClient(client: client),
+                              target: .init(format: format, url: model.url, model: model.model, key: key))
+    }
+
+    // MARK: - 小零件
+
+    private static let gone = Rejection(status: 404, message: "此模型不存在，可能已被删除")
+    static let badURL = "接口地址应以 http:// 或 https:// 开头，例如 https://openrouter.ai/api/v1"
+    private static let noModel = "请填写模型名，例如 google/gemini-2.5-flash-lite"
+    /// 分给了的本机 AI 工具上回没找到时，名单里那一行的说明
+    static let missingNote = "找不到了，可能已卸载或移动"
+
+    /// 「开始使用」里 AI 那一项：加了网上模型，或者有功能分给了认得的本机 AI 工具（卸掉了分配还在的也算：清单问的是设没设，不是现在能不能用，
+    /// 和网上模型密钥填错了照样算设了一样）
+    func configured() async throws -> Bool {
+        let stored = try await library.storedAIModels()
+        return stored.models.contains { $0.format == nil } || stored.uses.values.contains { other($0, nil) != nil }
+    }
+    /// 设置里点「测试」问的那一句
+    static let testQuestion = "这是 himind 在试能不能连上，回一个字：好"
+
+    private func present(_ stored: Library.StoredAIModels) async throws -> AIModelAPI.Models {
+        let models = try stored.models.map { model in
+            AIModelAPI.Model(id: model.id, name: model.name, url: model.url, model: model.model,
+                             hasKey: try keychain { try secrets.hasKey(for: model.id) }, format: model.format)
+        }
+        let known = Set(stored.models.map(\.id))
+        let uses = stored.uses.filter { known.contains($0.value) || other($0.value, nil) != nil }
+        // 选的模型只给分给本机 AI 工具的功能写
+        let toolModels = stored.toolModels.filter { feature, _ in uses[feature].map { !known.contains($0) } ?? false }
+        var result = AIModelAPI.Models(models: models, uses: uses, toolModels: toolModels)
+        guard let localSearch else { return withAgreements(result, stored) }
+        (result.local, result.searching, result.looked) = try await localSearch.current()
+        // 分给了本机 AI 工具、上回没找到它（卸掉了、挪走了）：分配照样留着，名单里补一行「找不到了」（规格「名单、分配和接口」），
+        // 网页照这一行认得这个编号是本机工具。不找的（检查、检查版）不补：没找过不能说找不到
+        for id in Set(result.uses.values).sorted() where !known.contains(id) && !result.local.contains(where: { $0.id == id }) {
+            guard let asker = localTools(id, nil) else { continue }
+            result.local.append(.init(id: id, name: asker.name, state: .missing, note: Self.missingNote, version: nil, path: ""))
+        }
+        return withAgreements(result, stored)
+    }
+
+    /// 补上选给快速决策以前还要问用户一句的有哪几个（名单里的、找到的本机 AI 工具、ChatGPT 订阅）
+    private func withAgreements(_ models: AIModelAPI.Models, _ stored: Library.StoredAIModels) -> AIModelAPI.Models {
+        var models = models
+        let account = accounts(ChatGPTAPI.id, nil) == nil ? [] : [ChatGPTAPI.id]
+        models.toAgree = (models.models.map(\.id) + models.local.map(\.id) + account).filter { stored.needsAgreement(for: $0, in: stored.agreed) }
+        return models
+    }
+
+    /// 钥匙串出错换成给人看的话
+    private func keychain<T>(_ work: () throws -> T) throws -> T {
+        do { return try work() } catch {
+            AgentLog.write("钥匙串出错：\(error)")
+            throw Rejection(status: 500, message: "无法访问钥匙串：\(error)")
+        }
+    }
+
+    private static func newID() -> String {
+        "m" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8).lowercased()
+    }
+
+    struct Fields: Sendable {
+        var name: String
+        var url: String
+        var model: String
+        /// nil：不动；空：删掉
+        var key: String?
+    }
+
+    /// 阿里云百炼这类地址里有一段要换成用户自己的（{WorkspaceId}），还没换就说清楚；都换好了回 nil
+    private static func unfilled(_ url: String) -> String? {
+        guard let open = url.firstIndex(of: "{"), let close = url[open...].firstIndex(of: "}") else { return nil }
+        return "请将接口地址中的 \(url[open...close]) 换成你自己的"
+    }
+
+    /// 两头的空格、换行去掉；名称空着用模型名
+    static func cleaned(_ draft: AIModelAPI.Draft) throws(Rejection) -> Fields {
+        let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let url = trim(draft.url), model = trim(draft.model), key = draft.key.map(trim)
+        guard !url.isEmpty else { throw .badRequest("请填写接口地址，例如 https://openrouter.ai/api/v1") }
+        if let problem = unfilled(url) { throw .badRequest(problem) }
+        guard url.count <= AIModelAPI.maxField, !url.contains(where: \.isNewline), AIClient.endpoint(url) != nil else { throw .badRequest(badURL) }
+        guard !model.isEmpty else { throw .badRequest(noModel) }
+        guard model.count <= AIModelAPI.maxField, !model.contains(where: \.isNewline) else { throw .badRequest("模型名不能包含换行") }
+        let typed = trim(draft.name)
+        guard typed.count <= AIModelAPI.maxName else { throw .badRequest("名称最多 \(AIModelAPI.maxName) 个字") }
+        let name = typed.isEmpty ? String(model.prefix(AIModelAPI.maxName)) : typed
+        if let key {
+            guard key.count <= AIModelAPI.maxField, !key.contains(where: \.isNewline) else { throw .badRequest("密钥不能包含换行") }
+        }
+        return Fields(name: name, url: url, model: model, key: key)
+    }
+}

@@ -1,0 +1,250 @@
+// 假外框里 AI 模型那几条（第 1 段第 22 张工单，照后台 app/Sources/Agent/AI/AIModelBook.swift 的样子回）：名单、分配、密钥都记在内存里，刷新复原。
+// 「测试」不真去问，照填的演：地址不像地址、模型名空着照后台那样说；本机 9 号端口是「那边没开着」；网上的没带密钥或密钥里有 wrong 是「密钥不对」；
+// 模型名里有 missing 是「模型名不对」；别的都通，0.8 秒。检查经 window.__fakeShell.ai 摆布：一上来有哪几个模型、外文翻译用哪个、测试等多久、改的时候回什么错。
+// 本机 AI 工具那一栏在 fakeLocalTools（ai.local），一上来一个都没有。用 ChatGPT 订阅在 fakeChatGPT（ai.chatgpt），一上来没登录；
+// 小样写 ?chatgpt=in、limit、expired 时翻译一上来就分给 ChatGPT、用 GPT-5.5 mini。
+import {
+  AI_EDIT_PATH,
+  AI_FEATURES,
+  AI_FIND_LOCAL_PATH,
+  AI_MAX_NAME,
+  AI_MODELS_PATH,
+  AI_PATHS,
+  AI_REMOVE_PATH,
+  AI_TEST_PATH,
+  AI_USE_PATH,
+  DECISION_FORMATS,
+  type AIFeature,
+  type DecisionFormat,
+} from '../aiProtocol';
+import { CHATGPT_ID } from '../chatgptProtocol';
+import { chatgptScene, fakeChatGPT, type FakeChatGPTControls } from './fakeChatGPT';
+import { fakeLocalTools, type FakeLocalControls } from './fakeLocalTools';
+
+interface FakeModel {
+  id: string;
+  name: string;
+  url: string;
+  model: string;
+  /** 决策模型照哪家的写法（接口模型没有） */
+  format?: DecisionFormat;
+}
+
+export interface FakeAIControls {
+  models: FakeModel[];
+  /** 模型的 id → 钥匙串里的密钥 */
+  keys: Record<string, string>;
+  uses: Partial<Record<AIFeature, string>>;
+  /** 分给本机 AI 工具的功能用它的哪个模型（用默认的不写） */
+  toolModels: Partial<Record<AIFeature, string>>;
+  /** 同意过发给谁（域名，或者本机 AI 工具、ChatGPT 的编号） */
+  agreed: string[];
+  /** 测试要等多久（毫秒） */
+  testWait: number;
+  /** 加、改、删、分配时后台回这句错（null 是照常） */
+  reject: string | null;
+  /** 收到的正文（路和正文） */
+  asked: { path: string; body: unknown }[];
+  /** 本机 AI 工具 */
+  local: FakeLocalControls;
+  /** 用 ChatGPT 订阅 */
+  chatgpt: FakeChatGPTControls;
+}
+
+type Reply = { status: number; body: unknown };
+
+const BAD_URL = '接口地址应以 http:// 或 https:// 开头，例如 https://openrouter.ai/api/v1';
+const NO_MODEL = '请填写模型名，例如 google/gemini-2.5-flash-lite';
+const GONE: Reply = { status: 404, body: { error: '此模型不存在，可能已被删除' } };
+
+const isURL = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname !== '';
+  } catch {
+    return false;
+  }
+};
+const isLocal = (url: string) => /\/\/(127\.0\.0\.1|localhost)([:/]|$)/.test(url);
+
+export function fakeAI(): {
+  controls: FakeAIControls;
+  /** 这里回的几条路：AI 模型的，加上 ChatGPT 订阅的 */
+  paths: readonly string[];
+  /** 翻译分给了谁、能不能问（分给 ChatGPT 的，没登录当成没分） */
+  translator(): string | undefined;
+  answer(method: string, path: string, body: string | undefined): Promise<Reply> | null;
+} {
+  const tools = fakeLocalTools();
+  const scene = chatgptScene(location.search);
+  const chatgpt = fakeChatGPT(scene);
+  const onChatGPT = scene === 'in' || scene === 'limit' || scene === 'expired';
+  // 和新原型一样的三个：网上两个带密钥，本机一个不带；外文翻译用第一个
+  const controls: FakeAIControls = {
+    models: [
+      { id: 'm00000001', name: 'Gemini 轻量', url: 'https://openrouter.ai/api/v1', model: 'google/gemini-2.5-flash-lite' },
+      { id: 'm00000002', name: 'Claude 强', url: 'https://api.anthropic.com/v1', model: 'claude-opus-5-5' },
+      { id: 'm00000003', name: 'Freetoken 免费', url: 'http://127.0.0.1:8317/v1', model: 'auto' },
+    ],
+    keys: { m00000001: 'sk-or-fake-1', m00000002: 'sk-ant-fake-2' },
+    uses: { translate: onChatGPT ? CHATGPT_ID : 'm00000001' },
+    toolModels: onChatGPT ? { translate: 'gpt-5.5-mini' } : {},
+    agreed: [],
+    testWait: 600,
+    reject: null,
+    asked: [],
+    local: tools.controls,
+    chatgpt: chatgpt.controls,
+  };
+  // ChatGPT 和后台一样一直认得（没登录也能分给它，问的时候再说没登录）
+  const known = (id: string) => controls.models.some((one) => one.id === id) || tools.knows(id) || id === CHATGPT_ID;
+  const onTool = (feature: string) => {
+    const id = controls.uses[feature as AIFeature];
+    return id !== undefined && !controls.models.some((one) => one.id === id) && (tools.knows(id) || id === CHATGPT_ID);
+  };
+  let next = 4;
+  /** 选给快速决策以前还要同意的（和后台一样：开在这台电脑上的不用） */
+  const needsAgreement = (id: string) => {
+    const model = controls.models.find((one) => one.id === id);
+    const to = !model ? id : isLocal(model.url) ? null : new URL(model.url).hostname;
+    return to !== null && !controls.agreed.includes(to);
+  };
+
+  const present = (): Reply => {
+    const found = tools.present(Object.values(controls.uses).filter((id) => id !== CHATGPT_ID && !controls.models.some((one) => one.id === id)) as string[]);
+    const everyone = [...controls.models.map((one) => one.id), ...found.local.map((one) => one.id), CHATGPT_ID];
+    const body = {
+      models: controls.models.map((one) => ({ ...one, has_key: controls.keys[one.id] !== undefined })),
+      uses: Object.fromEntries(Object.entries(controls.uses).filter(([, id]) => known(id!))),
+      // 选的模型只给分给本机 AI 工具的功能写
+      tool_models: Object.fromEntries(Object.entries(controls.toolModels).filter(([feature]) => onTool(feature))),
+      ...found,
+      to_agree: everyone.filter(needsAgreement),
+    };
+    return { status: 200, body };
+  };
+  const bad = (error: string): Reply => ({ status: 400, body: { error } });
+
+  /** 和后台一样整理一遍：两头的空格去掉，名称空着用模型名 */
+  function cleaned(fields: Record<string, unknown>): { model: FakeModel } | { refused: Reply } {
+    const url = String(fields.url ?? '').trim();
+    const model = String(fields.model ?? '').trim();
+    const typed = String(fields.name ?? '').trim();
+    const refused = (error: string) => ({ refused: bad(error) });
+    if (!url) return refused('请填写接口地址，例如 https://openrouter.ai/api/v1');
+    if (!isURL(url)) return refused(BAD_URL);
+    if (!model) return refused(NO_MODEL);
+    if (typed.length > AI_MAX_NAME) return refused(`名称最多 ${AI_MAX_NAME} 个字`);
+    if (typeof fields.key === 'string' && /\n/.test(fields.key.trim())) return refused('密钥不能包含换行');
+    const format = DECISION_FORMATS.find((one) => one === fields.format);
+    return { model: { id: String(fields.id ?? ''), name: typed || model.slice(0, AI_MAX_NAME), url, model, ...(format && { format }) } };
+  }
+
+  function test(fields: Record<string, unknown>): Reply {
+    const url = String(fields.url ?? '').trim();
+    const model = String(fields.model ?? '').trim();
+    const fail = (message: string, seconds = 0.3): Reply => ({ status: 200, body: { ok: false, seconds, message } });
+    if (!isURL(url)) return fail(BAD_URL, 0);
+    if (!model) return fail(NO_MODEL, 0);
+    const host = new URL(url).hostname;
+    if (/:9(\/|$)/.test(url)) return fail(`无法连接 ${host}，该服务可能未启动（本机模型需先打开）`);
+    const typed = typeof fields.key === 'string' ? fields.key.trim() : '';
+    const key = typed || (typeof fields.id === 'string' ? controls.keys[fields.id] : undefined);
+    if (!isLocal(url) && (!key || key.includes('wrong'))) return fail('密钥无效或没有权限（401）。接口返回：Incorrect API key provided');
+    if (model.includes('missing')) return fail(`接口地址或模型名有误（404）。接口返回：The model \`${model}\` does not exist`);
+    return { status: 200, body: { ok: true, seconds: 0.8, message: '' } };
+  }
+
+  function answerNow(method: string, path: string, fields: Record<string, unknown>): Reply {
+    if (method === 'GET' && path === AI_MODELS_PATH) return present();
+    if (method !== 'POST') return { status: 405, body: { error: `${path} 不收 ${method}` } };
+    const local = typeof fields.id === 'string' && !controls.models.some((one) => one.id === fields.id) && tools.knows(fields.id) ? fields.id : null;
+    if (path === AI_TEST_PATH && fields.id === CHATGPT_ID) return { status: 200, body: chatgpt.test() };
+    if (path === AI_TEST_PATH) return local ? { status: 200, body: tools.test(local) } : test(fields);
+    if (path === AI_FIND_LOCAL_PATH) {
+      tools.find();
+      return present();
+    }
+    if (controls.reject) return { status: 500, body: { error: controls.reject } };
+    if (path === AI_MODELS_PATH || path === AI_EDIT_PATH) {
+      const result = cleaned(fields);
+      if ('refused' in result) return result.refused;
+      const { model } = result;
+      const key = typeof fields.key === 'string' ? fields.key.trim() : undefined;
+      if (path === AI_MODELS_PATH) {
+        const id = `m${String(next++).padStart(8, '0')}`;
+        controls.models = [...controls.models, { ...model, id }];
+        const copied = key === undefined && typeof fields.key_from === 'string' ? controls.keys[fields.key_from] : undefined;
+        if (key || copied) controls.keys = { ...controls.keys, [id]: (key || copied)! };
+        return present();
+      }
+      if (!controls.models.some((one) => one.id === model.id)) return GONE;
+      controls.models = controls.models.map((one) => (one.id === model.id ? model : one));
+      if (controls.uses.quickDecide === model.id && needsAgreement(model.id)) delete controls.uses.quickDecide;
+      if (key !== undefined) {
+        const { [model.id]: _, ...rest } = controls.keys;
+        controls.keys = key ? { ...rest, [model.id]: key } : rest;
+      }
+      return present();
+    }
+    if (path === AI_REMOVE_PATH) {
+      const id = String(fields.id ?? '');
+      if (!controls.models.some((one) => one.id === id)) return GONE;
+      controls.models = controls.models.filter((one) => one.id !== id);
+      const { [id]: _, ...rest } = controls.keys;
+      controls.keys = rest;
+      controls.uses = Object.fromEntries(Object.entries(controls.uses).filter(([, one]) => one !== id));
+      return present();
+    }
+    if (path === AI_USE_PATH) {
+      const feature = AI_FEATURES.find((one) => one === fields.feature);
+      if (!feature) return bad(`不认识的功能：${String(fields.feature)}`);
+      const model = fields.model;
+      const toolModel = tools.model(fields.tool_model);
+      if (toolModel === undefined) return bad('模型名不能以「-」开头，也不能有空格、换行');
+      const { [feature]: _, ...others } = controls.toolModels;
+      controls.toolModels = others;
+      if (model === null || model === undefined) {
+        const { [feature]: __, ...rest } = controls.uses;
+        controls.uses = rest;
+      } else {
+        const id = String(model);
+        if (!known(id)) return GONE;
+        if (feature !== 'quickDecide' && controls.models.find((one) => one.id === id)?.format) return bad('决策模型只能用于自动归类');
+        if (feature === 'quickDecide' && needsAgreement(id)) {
+          if (fields.agree !== true) return { status: 409, body: { error: '自动归类会把新收藏的文字发给它，需要你先同意' } };
+          const to = controls.models.find((one) => one.id === id);
+          controls.agreed = [...controls.agreed, to ? new URL(to.url).hostname : id];
+        }
+        controls.uses = { ...controls.uses, [feature]: id };
+        if (toolModel && onTool(feature)) controls.toolModels = { ...controls.toolModels, [feature]: toolModel };
+      }
+      return present();
+    }
+    return { status: 404, body: { error: `没有这个接口：${path}` } };
+  }
+
+  return {
+    controls,
+    paths: [...AI_PATHS, ...chatgpt.paths],
+    translator() {
+      const id = controls.uses.translate;
+      return id === CHATGPT_ID ? (chatgpt.ready() ? id : undefined) : controls.models.find((one) => one.id === id)?.id;
+    },
+    answer(method, path, raw) {
+      if (chatgpt.paths.includes(path)) return Promise.resolve(chatgpt.answer(method, path));
+      if (!AI_PATHS.includes(path)) return null;
+      let fields: Record<string, unknown> = {};
+      try {
+        const parsed: unknown = raw ? JSON.parse(raw) : {};
+        if (typeof parsed === 'object' && parsed !== null) fields = parsed as Record<string, unknown>;
+      } catch {
+        return Promise.resolve(bad('正文不是合法的 JSON'));
+      }
+      if (method === 'POST') controls.asked.push({ path, body: fields });
+      const reply = answerNow(method, path, fields);
+      const wait = path === AI_TEST_PATH ? controls.testWait : 0;
+      return new Promise((resolve) => setTimeout(() => resolve(reply), wait));
+    },
+  };
+}

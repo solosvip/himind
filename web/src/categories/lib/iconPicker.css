@@ -1,0 +1,21 @@
+/* 换分类图标的小面板：八列格子，格子是正方形、悬停和选中的灰块照列表那一套；现在用的那个是强调色的图标垫淡强调色的底 */
+.panel:has(> .icon-pick) { width: calc(8 * var(--icon-cell) + 2 * var(--sp-6)); }
+.icon-pick-list { height: var(--icon-pick-h); overflow: auto; scrollbar-width: none; }
+/* 上下还有没露出来的：那一边淡出一截，看得出还能滚（遮罩只看不透明度，用文字色只是取个不透明的颜色） */
+.icon-pick-list[data-more='below'] { mask-image: linear-gradient(var(--c-text) calc(100% - var(--sp-32)), transparent); }
+.icon-pick-list[data-more='above'] { mask-image: linear-gradient(transparent, var(--c-text) var(--sp-32)); }
+.icon-pick-list[data-more='both'] { mask-image: linear-gradient(transparent, var(--c-text) var(--sp-32) calc(100% - var(--sp-32)), transparent); }
+.icon-pick-h { padding: var(--sp-8) var(--sp-8) var(--sp-4); font: var(--type-caption); color: var(--c-text-2); }
+.icon-grid { display: grid; grid-template-columns: repeat(8, var(--icon-cell)); }
+.icon-cell {
+  display: grid; place-items: center; width: var(--icon-cell); height: var(--icon-cell); padding: 0;
+  border: 0; border-radius: var(--r-row); background: none; color: var(--c-icon); cursor: default;
+}
+.icon-cell:hover { background: var(--c-hover); color: var(--c-text); }
+.icon-cell[data-hi] { background: var(--c-select); color: var(--c-text); }
+.icon-cell[aria-pressed='true'] { background: var(--c-accent-soft); color: var(--c-accent); }
+.icon-pick-foot {
+  display: flex; align-items: center; justify-content: space-between; min-height: var(--h-btn-sm);
+  margin-top: var(--sp-4); padding: var(--sp-8) var(--sp-8) var(--sp-2);
+  font: var(--type-caption); color: var(--c-text-2); box-shadow: var(--sh-line-top);
+}

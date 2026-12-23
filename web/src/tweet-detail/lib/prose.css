@@ -1,0 +1,14 @@
+/* 详情里的正文（Prose.tsx）：段和段隔 sp-12（半行），不照原文空一整行；带记号的行，换行后和字对齐 */
+.prose { overflow-wrap: anywhere; }
+.prose-para, .prose-line { display: block; }
+.prose-para + .prose-para { margin-top: var(--sp-12); }
+.prose-line { white-space: pre-wrap; }
+.prose-line[data-mark] { --hang: var(--sp-16); padding-left: var(--hang); text-indent: calc(-1 * var(--hang)); }
+.prose-line[data-mark='num'] { --hang: var(--sp-20); }
+.prose-line[data-mark='wide'] { --hang: var(--prose-hang-wide); }
+.prose-line[data-deep] { margin-left: var(--sp-20); }
+.prose-line[data-mark] + .prose-line[data-mark] { margin-top: var(--sp-4); }
+/* 主推文最要紧的那句：和列表里露的同一句、同样半粗，点进来接得上 */
+.prose-lead { font: var(--type-body-strong); }
+/* 记号自己占一格：比格子窄的补齐，比格子宽的（两位数加顿号）照自己的宽 */
+.prose-mark { display: inline-block; min-width: var(--hang); text-indent: 0; white-space: pre; color: var(--c-text-2); }

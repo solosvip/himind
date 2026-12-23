@@ -1,0 +1,174 @@
+{
+  "manifest_version": 3,
+  "name": "himind 保存一切",
+  "version": "0.7.3",
+  "description": "将页面已加载的推文、公众号文章、小红书笔记、抖音视频、YouTube 视频、Reddit 帖子、其他网站的网页发送至本机 himind。",
+  "icons": {
+    "16": "图标/16.png",
+    "32": "图标/32.png",
+    "48": "图标/48.png",
+    "128": "图标/128.png"
+  },
+  "minimum_chrome_version": "111",
+  "permissions": ["storage", "alarms", "scripting", "pageCapture"],
+  "host_permissions": [
+    "http://127.0.0.1:17861/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "后台.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["平台/推特/换成旧结构.js", "平台/推特/抽取响应.js", "平台/推特/抓取页面数据.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/推特/推文数据.js",
+        "平台/推特/推文保存界面.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://mp.weixin.qq.com/s*", "http://mp.weixin.qq.com/s*"],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/公众号/页面脚本.js",
+        "平台/公众号/短文.js",
+        "平台/公众号/小绿书.js",
+        "平台/公众号/文章数据.js",
+        "平台/公众号/整页.js",
+        "平台/公众号/读文章页.js",
+        "平台/公众号/文章保存界面.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://www.xiaohongshu.com/*"],
+      "js": ["平台/小红书/页面数据.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.xiaohongshu.com/*"],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/小红书/笔记数据.js",
+        "平台/小红书/笔记保存界面.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://www.douyin.com/*"],
+      "js": ["平台/抖音/页面流.js", "平台/抖音/页面数据.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.douyin.com/*"],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/抖音/作品数据.js",
+        "平台/抖音/作品保存界面.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["平台/YouTube/页面数据.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/YouTube/视频数据.js",
+        "平台/YouTube/视频保存界面.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://www.reddit.com/*"],
+      "js": ["平台/Reddit/原文记录.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.reddit.com/*"],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/Reddit/帖子数据.js",
+        "平台/Reddit/帖子保存界面.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "exclude_matches": [
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://mp.weixin.qq.com/*",
+        "http://mp.weixin.qq.com/*",
+        "https://www.xiaohongshu.com/*",
+        "https://www.douyin.com/*",
+        "https://www.youtube.com/*",
+        "https://www.reddit.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "http://[::1]/*",
+        "https://localhost/*",
+        "https://127.0.0.1/*"
+      ],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/网页/网址.js",
+        "平台/网页/位置.js",
+        "平台/网页/拖动.js",
+        "平台/网页/菜单.js",
+        "平台/网页/小圆钮.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

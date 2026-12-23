@@ -1,0 +1,180 @@
+/* 一条一条的列表（推文、文章、文件、一起搜的结果；界面整理第 02、05 张）：一条怎么排看 TweetRow.tsx、ArticleRow.tsx 开头。直接写在纸上，照 reading-w 居中；
+   行是通栏直角的（parts 的 ListRow flush）：灰底、细线铺到这一栏两边，左右各伸出去多少（--flush、--flush-r，开着详情时右边多到竖线为止）在这里算。
+   配图在 tweet 模块（wall.css）。改了行的样子，rowHeight.ts 里估一行多高照着改 */
+.item-list {
+  max-width: var(--reading-w);
+  margin: 0 auto;
+  padding: var(--list-top) 0 var(--sp-24);
+}
+
+/* 100cqi 是列表那一栏除去两边窄道的宽（shell.css 的 lane-pane） */
+.item-list.post-list {
+  --flush: calc(max(0px, (100cqi - var(--reading-w)) / 2) + var(--lane));
+  --flush-r: calc(var(--flush) + var(--to-line, 0px));
+  min-height: 100%;
+  padding-top: 0;
+}
+
+/* 第一条上面是一行字的（废纸篓的说明）离工具栏照旧留一截；「要不要找一找」和作者页的横幅是通栏的，贴着工具栏 */
+.post-list > .long-list-header:not(:empty, :has(.profile)) { position: relative; }
+.post-list > .long-list-header:not(:empty, :has(.profile, .find-card)) { padding-top: var(--list-top); }
+
+/* 它和第一条之间也是那条通到两边的细线 */
+.post-list > .long-list-header:not(:empty, :has(.profile))::after {
+  content: '';
+  position: absolute;
+  inset: auto calc(-1 * var(--flush-r)) 0 calc(-1 * var(--flush));
+  height: var(--line-box);
+  background: linear-gradient(transparent 50%, var(--c-hairline) 50%);
+  pointer-events: none;
+}
+
+/* 窗口宽、没开详情：收成居中一栏，灰底、细线只到这一栏，两边各一条竖线（772 是那一栏加两边各看得出是空白的 86） */
+@container (min-width: 772px) {
+  .item-list.post-list {
+    --flush: 0px;
+    --flush-r: 0px;
+  }
+
+  /* 一条都没有时不画竖线 */
+  .item-list.post-list:has(.list-row) { box-shadow: var(--sh-line-sides); }
+}
+
+.item-row.list-row {
+  display: flex;
+  gap: var(--sp-12);
+  padding-block: var(--sp-20);
+}
+
+/* 左右滑的图伸到灰底的两边 */
+.item-row {
+  --bleed-r: calc(var(--flush-r) + var(--row-x));
+  --bleed-l: calc(var(--flush) + var(--row-x) + var(--avatar-md) + var(--sp-12));
+}
+
+.item-row-body {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 谁和什么时候：13 灰，名字放不下时从后面省略 */
+.item-row-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.item-row-who {
+  display: flex;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+.item-row-name,
+.item-row-after {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 名字后面接着的（版块、来源，来源带一个小图标）：前面一个点隔开；地方不够时两样各省略一点 */
+.item-row-after { display: flex; align-items: center; gap: var(--sp-6); }
+.item-row-after::before { content: '·'; }
+.item-row-after > .icon { flex: none; margin-right: calc(-1 * var(--sp-2)); }
+.item-row-after > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 头像、名字点了去作者页（第 14 张工单）：手指形状，名字悬停时变深 */
+.item-row [data-author-link] { cursor: pointer; }
+.item-row-name[data-author-link]:hover { color: var(--c-text); }
+
+.item-row-facts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-8);
+  max-width: 60%;
+  margin-left: auto;
+}
+
+.item-row-star { flex: none; color: var(--c-star); }
+.item-row-busy { display: inline-flex; align-items: center; gap: var(--sp-6); }
+.item-row-cat { display: flex; min-width: 0; white-space: pre; }
+.item-row-cat > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.item-row-time { flex: none; font-variant-numeric: tabular-nums; }
+
+/* 按钮平时透明，指到这一条（或者键盘挪到按钮上、它的菜单开着）时换掉分类和时间；最右那颗的图标和行里的字右边对齐 */
+.item-row-acts {
+  position: absolute;
+  top: 50%;
+  right: calc(-1 * var(--sp-8));
+  display: flex;
+  gap: var(--sp-4);
+  translate: 0 -50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.item-row:is(:hover, [data-context]) .item-row-acts,
+.item-row-acts:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.item-row:is(:hover, [data-context]) .item-row-facts:not([data-stay]),
+.item-row-facts:has(+ .item-row-acts:focus-within) { visibility: hidden; }
+
+/* 别人的字：中英文之间自动留缝，开头的标点不缩进 */
+.item-row :is(.item-row-lead, .item-row-rest) {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: var(--sp-4) 0 0;
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.item-row-lead { font: var(--type-body-strong); color: var(--c-text); }
+.item-row-rest { font: var(--type-body-tight); color: var(--c-text-soft); }
+.item-row .item-row-rest[data-lines='3'] { -webkit-line-clamp: 3; }
+
+.item-row-links {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin: var(--sp-8) 0 0;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.item-row-links > .icon { flex: none; color: var(--c-accent); }
+.item-row-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--c-accent); }
+.item-row-links-more { flex: none; margin-left: var(--sp-4); }
+
+/* 搜索结果里露出来的字里没有搜到的词时，多出的那句（SearchSnippet.tsx，待定第 44 张）：小字、灰色、左边一条竖线，最多两行 */
+.item-row-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: var(--sp-6) 0 0;
+  padding-left: var(--sp-8);
+  box-shadow: var(--sh-quote-bar);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 待补全（PendingTweet.tsx）：接着的话那里写一句说明（himind 自己说的，比别人的话淡一档），下面「打开原帖」 */
+.item-row-pending { color: var(--c-text-2); text-wrap: pretty; }
+.item-row-open { margin-top: var(--sp-8); font: var(--type-ui); }
+
+/* 图文的卡片墙（第 32 张工单）铺满列表这一栏，左右留白由卡片墙自己算（row-x）；最下面多留一截 */
+.item-list.wall-list { max-width: none; padding-bottom: calc(var(--sp-48) * 3); }

@@ -1,0 +1,22 @@
+/* 侧栏底部正在进行的任务（第 34 张工单，新原型 样式-外壳.css 的 sb-task）：浅灰的一块，悬停深一档；一行一件，点放在图标那一列正中。
+   它压在侧栏的底部、设置的齿轮上面（没有下半截那一栏时也压到底）；「开始使用」（startFoot.css）也是这样一块，两块叠着时不再隔开 */
+.sb-tasks { flex: none; margin-top: auto; padding: var(--sp-8) var(--sb-pad) 0; }
+.sb-tasks + .sb-foot,
+.sb-tasks + .sb-tasks { margin-top: 0; }
+.sb-task {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--sp-8) var(--row-pad);
+  border: 0;
+  border-radius: var(--r-side);
+  background: var(--c-hover);
+  text-align: left;
+  cursor: default;
+  transition: background var(--dur-fast);
+}
+.sb-task:hover { background: var(--c-select-quiet); }
+.sb-task-row { display: flex; align-items: center; gap: var(--lead-gap); font: var(--type-caption); color: var(--c-text-2-glass); }
+.sb-task-row > .status-dot { margin: 0 calc((var(--lead-w) - var(--dot)) / 2); }

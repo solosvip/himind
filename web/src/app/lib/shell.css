@@ -1,0 +1,490 @@
+/* 整扇窗口（DESIGN.md「骨架」「布局」，docs/adr/0008、0009）：一张纸铺满窗口，侧栏浮在纸上，列表和详情直接写在纸上。
+   纸默认白色拉满（--paper-layer）；设置「外观」换了纸，外壳照 paper 模块写在 .win 上（第 37 张工单），纸透的地方露出外框垫的底板玻璃。
+   几栏多宽由 layout.ts 算好写在 .win 上（--list-w、--detail-w），这里只摆位置、管动画。只引用令牌。 */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  font: var(--type-ui);
+  color: var(--c-text);
+  /* 字照 Mac 默认的画法，和访达一样粗细；不写 -webkit-font-smoothing: antialiased：那样字画得细，1 倍的外接屏上 12、13 号的小字发虚（2026-11-26 设置页） */
+  /* 折行时不让最后一行只剩一两个字（DESIGN.md「字」：正文处理孤字） */
+  text-wrap: pretty;
+}
+
+.win {
+  /* 工具栏那一条离窗口顶：中线和侧栏顶上那一行、红绿灯对齐；内容从它下面开始 */
+  --bar-top: calc(var(--win-inset) + var(--block-inset));
+  --pane-top: calc(var(--bar-top) + var(--tb-band));
+  --paper-layer: linear-gradient(var(--paper-white), var(--paper-white));
+  /* 工具栏左边给红绿灯让的位置（侧栏收起、详情盖上来或铺满时） */
+  --traffic-room: calc(var(--sp-12) + var(--traffic-w) + var(--sp-16));
+  position: fixed;
+  inset: 0;
+  display: flex;
+  gap: var(--panel-gap);
+  padding: var(--win-inset) 0 var(--win-inset) var(--win-inset);
+  background: var(--paper-layer);
+  background-attachment: fixed;
+}
+
+/* ===== 侧栏：收起时整块往左滑出窗口（和系统侧栏一样），后面的列表跟着它的右边走 ===== */
+.win > .sb {
+  flex: none;
+  transition: margin-left var(--dur-layout) var(--ease-layout), visibility 0s;
+}
+
+.win[data-sidebar='closed'] > .sb {
+  margin-left: calc(-1 * (var(--sidebar-w) + var(--panel-gap)));
+  visibility: hidden;
+  pointer-events: none;
+  transition: margin-left var(--dur-layout) var(--ease-layout), visibility 0s var(--dur-layout);
+}
+
+/* 侧栏浮出来（收起时鼠标停在窗口最左边、点「显示侧栏」却放不下）：盖在列表上，用网页自己的毛玻璃糊住底下的字（docs/adr/0009）。
+   进出都是整块从窗口左边外面滑进滑出 */
+.win[data-peek] > .sb {
+  position: fixed;
+  z-index: var(--z-peek);
+  top: var(--win-inset);
+  bottom: var(--win-inset);
+  left: var(--win-inset);
+  margin: 0;
+  visibility: visible;
+  pointer-events: auto;
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--sh-float);
+  transition: none;
+  animation: peek-in var(--dur-layout) var(--ease-layout);
+}
+
+.win[data-peek='out'] > .sb {
+  pointer-events: none;
+  animation: peek-out var(--dur-layout) var(--ease-layout) forwards;
+}
+
+@keyframes peek-in { from { transform: translateX(calc(-100% - 2 * var(--sp-48))); } }
+@keyframes peek-out { to { transform: translateX(calc(-100% - 2 * var(--sp-48))); } }
+@keyframes peek-fade-in { from { opacity: 0; } }
+@keyframes peek-fade-out { to { opacity: 0; } }
+
+/* 减少动态效果（DESIGN.md「动效」：位移一律改成淡入淡出）：侧栏收起时先淡出、再一下让出位置；展开时先让好位置、再淡入；
+   浮出、收回也只淡入淡出。详情的进出、跨过分界的那一下在网页代码里换（parts 的 animate、useCoverSlide.ts） */
+@media (prefers-reduced-motion: reduce) {
+  .win > .sb { transition: opacity var(--dur-layout), margin-left 0s, visibility 0s; }
+  .win[data-sidebar='closed'] > .sb {
+    opacity: 0;
+    transition: opacity var(--dur-layout), margin-left 0s var(--dur-layout), visibility 0s var(--dur-layout);
+  }
+  .win[data-peek] > .sb { opacity: 1; animation-name: peek-fade-in; }
+  .win[data-peek='out'] > .sb { animation-name: peek-fade-out; }
+}
+
+/* 侧栏收起时窗口最左边一条看不见的感应带：鼠标停上去侧栏浮出来 */
+.sb-edge {
+  display: none;
+  position: fixed;
+  z-index: var(--z-peek);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sp-6);
+}
+
+.win[data-sidebar='closed']:not([data-peek]) > .sb-edge { display: block; }
+
+/* ===== 列表 | 详情：从窗口顶铺到底，工具栏浮在顶上 ===== */
+.stage {
+  /* 纸上的次要小字（时间、条数、说明）一律用玻璃上那一档灰：纸可能透出玻璃（DESIGN.md「纸」） */
+  --c-text-2: var(--c-text-2-glass);
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin-block: calc(-1 * var(--win-inset));
+  padding-left: var(--block-inset);
+}
+
+.pane {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-top: var(--pane-top);
+  /* 内容里停在顶上的那一层（评论那一条、视频的播放区）层级再高，也只在滚动区里比：工具栏永远在它们上面 */
+  isolation: isolate;
+}
+
+/* 列表这一栏：开着详情时是阅读的最佳宽度，详情吃掉剩下的全部；只在点出来的变化（开关详情）时带动画，拖窗口时直接到位 */
+.list-pane {
+  flex: none;
+  width: var(--list-w, 100%);
+  transition: width var(--dur-layout) var(--ease-layout), opacity var(--dur-layout);
+}
+
+/* 拖窗口、自动打开第一条（直接摆好）时列表的宽度直接到位 */
+.win[data-resizing] .list-pane,
+.win[data-placing] .list-pane { transition: opacity var(--dur-layout); }
+/* 工具栏下面那条线、键盘把某一条滚进来时离底边多远（长列表照这两个钉） */
+.list-pane .scroller { scroll-padding-top: calc(var(--pane-top) + var(--list-top)); scroll-padding-bottom: var(--list-top); }
+
+/* X 的列表：右边让出一条窄道给时间轴（它就是这个列表的滚动条），左边也让出一样宽，内容左右对称；
+   窗口够宽、两边本来就空着时，让出的那一截落在空白里，看不出来。有轴时藏起系统的滚动条 */
+/* 没有时间轴的（文章、文件、一起搜的结果）两边不用让 */
+.list-pane.lane-none { --lane: 0px; }
+.list-pane.lane-pane .scroller { padding-inline: var(--lane); overflow-x: hidden; container-type: inline-size; }
+/* 开着详情：滚动区往右多伸半条缝，通栏的灰底、细线、滑出去的图正好顶到竖线，不留一道白缝；内容让回来，还在原处 */
+.win[data-detail='split'] .lane-pane { --to-line: calc(var(--block-inset) / 2); }
+.win[data-detail='split'] .lane-pane .scroller { right: calc(-1 * var(--to-line)); padding-right: calc(var(--lane) + var(--to-line)); }
+.win[data-detail='split'] .lane-pane > .edge { right: calc(-1 * var(--to-line)); }
+/* 推文列表的行是通栏的，第一条贴着工具栏那一条 */
+.list-pane.lane-pane .scroller { scroll-padding-block: var(--pane-top) 0; }
+.list-pane:has(.time-rail-bar) .scroller { scrollbar-width: none; }
+.list-pane:has(.time-rail-bar) .scroller::-webkit-scrollbar { display: none; }
+/* 时间轴从第一条的位置往下排；浮出的日期在工具栏下面 12 */
+.list-pane .time-rail { top: calc(var(--pane-top) + var(--list-top)); }
+.list-pane .date-chip { top: calc(var(--pane-top) + var(--sp-12)); }
+
+/* 列表和详情之间的缝，中间一条细线：画 1 像素宽再横着压成一半（用渐变画半格时，后台浏览器里一截一截地断开）。
+   拖它改列表的宽度，双击回到 648（公众号原版也改列表的宽度、单独记，双击一样回到 648；Divider.tsx）；拖的时候整扇窗口都是左右箭头、不选中字 */
+.divider {
+  position: relative;
+  z-index: var(--z-divider);
+  flex: none;
+  width: var(--block-inset);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* 用键盘挪到分隔线上：和零件一样外面一圈强调色（DESIGN.md「零件」），鼠标点的不画 */
+.divider:focus { outline: none; }
+.divider:focus-visible { outline: var(--focus-w) solid var(--c-focus); }
+
+.win[data-dragging],
+.win[data-dragging] * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+/* 拖的时候鼠标划进公众号原版的框：框先不接鼠标，拖照样跟手、还是左右箭头（不然框里照原版自己的样子画鼠标，分隔线也可能收不到移动） */
+.win[data-dragging] iframe { pointer-events: none; }
+
+.divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--line-box) / 2);
+  width: var(--line-box);
+  background: var(--c-hairline);
+  transform: scaleX(.5);
+}
+
+/* 详情的两条横线都接到竖线上：顶上那一条的下沿（滚起来才有）、底下那一条（Pane 的 foot）的上沿。
+   竖线画在这一格正中，剩下的半格由这里补：这一块正好从顶上那条线到底下那条线 */
+.divider:has(+ .detail-pane :is([data-foot], [data-scrolled]))::after {
+  content: '';
+  position: absolute;
+  top: var(--pane-top);
+  right: 0;
+  bottom: var(--h-foot);
+  left: 50%;
+  pointer-events: none;
+}
+.divider:has(+ .detail-pane [data-foot])::after { box-shadow: var(--sh-line-below); }
+.divider:has(+ .detail-pane [data-scrolled]):not(:has(+ .detail-pane .vd-stage))::after { box-shadow: var(--sh-line-top); }
+.divider:has(+ .detail-pane [data-foot][data-scrolled]):not(:has(+ .detail-pane .vd-stage))::after { box-shadow: var(--sh-line-top), var(--sh-line-below); }
+.divider:has(+ .detail-pane [data-stuck])::after { top: calc(var(--pane-top) + var(--h-section-bar)); }
+
+.win:not([data-detail='split']) .divider { display: none; }
+
+/* 详情：按算好的宽度排（滑进来的那一下也是最终的宽度，内容不边滑边折行）；正文是读的一组那么宽、居中 */
+.detail-pane {
+  --col-w: calc(var(--detail-read-w) + 2 * var(--detail-gutter));
+  --col-pad: var(--detail-gutter);
+  flex: 1 1 0;
+  overflow: hidden;
+}
+
+.detail-inner {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--detail-w, 100%);
+}
+
+/* 换一条时旧的那份（useDetailMotion 的 swap）：盖在原处淡出，新的在它上面淡入；点不到 */
+.detail-ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 看的一组（小红书、Instagram，第 32 张工单）正文宽一些 */
+.detail-pane[data-kind='media'] { --col-w: calc(var(--detail-media-w) + 2 * var(--detail-gutter)); }
+
+/* 最宽 col-w 连两边留的一起算（和工具栏对齐内容左线时一样算） */
+.detail-col {
+  box-sizing: border-box;
+  max-width: var(--col-w);
+  margin: 0 auto;
+  padding: 0 var(--col-pad);
+}
+
+.win[data-detail='none'] .detail-pane {
+  visibility: hidden;
+  transition: visibility 0s var(--dur-layout);
+}
+
+/* 一次只显示一栏：详情盖在列表上面铺满、带浮起来的影子，底下照同一份纸面画；列表的工具栏跟着让开。
+   拖窗口跨过分界时（data-cover，useCoverSlide.ts）也是这个样子，只是左边缘从列表右边滑过来、或滑回去 */
+.win[data-detail='overlay'] .detail-pane,
+.win[data-cover='slide'] .detail-pane {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  /* 从窗口最左边铺起（这一栏本来离窗口边 win-inset）：左边不留一道空隙，正文在窗口正中 */
+  left: calc(-1 * var(--win-inset));
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  box-shadow: var(--sh-float);
+}
+
+.scrim {
+  position: absolute;
+  inset: 0 0 0 calc(-1 * var(--win-inset));
+  background: var(--c-backdrop);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-layout);
+}
+
+.win[data-detail='overlay'] .scrim { opacity: 1; pointer-events: auto; }
+.list-pane .tb { transition: opacity var(--dur-layout); }
+
+/* 藏起来的工具栏连里面的按钮一起藏（淡完才藏）：点不到，也不报给外框当按钮 */
+.win[data-detail='overlay'] .list-pane .tb,
+.win[data-cover='slide'] .list-pane .tb {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--dur-layout), visibility 0s var(--dur-layout);
+}
+
+.win[data-uncovering] .list-pane .tb { opacity: 1; visibility: visible; transition: opacity var(--dur-layout); }
+
+/* 纸透出玻璃时（设置「外观」往回拉过不透明度）：盖上来的详情滑完，底下的列表藏起来，纸透着也看不见底下的字；
+   一开始往回滑就露出来。拖窗口跨过分界、详情跟着手滑的那一下不藏（列表还露着一截） */
+.win[data-paper-see][data-detail='overlay']:not([data-cover]) .list-pane {
+  visibility: hidden;
+  transition: visibility 0s var(--dur-layout);
+}
+
+.win[data-paper-see][data-uncovering] .list-pane { visibility: visible; transition: none; }
+
+/* 跨过分界的那一下：滑的距离登记成长度才能一帧帧地变；列表拿住原来的宽度，滑完换宽度时不带动画 */
+@property --cover {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+.win[data-cover='slide'] .detail-pane { left: var(--cover); }
+.win[data-cover] .list-pane { transition: none; }
+.win[data-cover='slide'] .list-pane { width: var(--held-list-w, var(--list-w, 100%)); }
+.win[data-cover='slide'] .divider { display: none; }
+
+/* 铺满窗口阅读（⇧⌘↩）：侧栏和列表让开，详情铺满；正文还是读的一组那么宽、居中，工具栏的按钮跟着正文的左线。
+   详情往左伸到窗口最左边（这一栏本来离窗口边 win-inset + block-inset），正文在窗口正中，跟着侧栏、列表让开一起滑过去 */
+.detail-pane { transition: margin-left var(--dur-layout) var(--ease-layout); }
+.win[data-detail='full'] .detail-pane { margin-left: calc(-1 * (var(--win-inset) + var(--block-inset))); }
+
+.win[data-detail='full'] .list-pane {
+  opacity: 0;
+  visibility: hidden;
+  transition: width var(--dur-layout) var(--ease-layout), opacity var(--dur-layout), visibility 0s var(--dur-layout);
+}
+
+/* ===== 工具栏那一条的毛玻璃（照 Craft）：内容滚上去时从它底下过，半透明的纸面加一点模糊，最下面 16 淡出；没滚动时看不出来 ===== */
+.edge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--pane-top) + var(--sp-16));
+  -webkit-backdrop-filter: var(--bar-blur);
+  backdrop-filter: var(--bar-blur);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--sp-16)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  mask-image: linear-gradient(#000 calc(100% - var(--sp-16)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast);
+}
+
+.edge::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  opacity: var(--bar-mix);
+}
+
+/* 每个来源的列表、图墙、详情：几乎不透，下面一条细线收住，不淡出（图多字多，透出来就花） */
+:is(.lane-pane, .gallery-pane, .video-pane, .detail-body) > .edge {
+  height: var(--pane-top);
+  -webkit-mask-image: none;
+  mask-image: none;
+  box-shadow: var(--sh-line-below);
+}
+:is(.lane-pane, .gallery-pane, .video-pane, .detail-body) > .edge::before { opacity: var(--bar-mix-flush); }
+/* 详情那条细线单独画：有小标题停在它下面时（评论区那一行），两行算一条，线挪到标题下沿 */
+.detail-body > .edge { box-shadow: none; }
+.detail-body > .edge::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--line-box);
+  box-shadow: var(--sh-line-top);
+}
+.detail-body:has([data-stuck]) > .edge::after { top: calc(100% + var(--h-section-bar)); }
+
+/* 钉在最底下的那一条（item-info 的 InfoBar，界面整理第 03 张）：滚动区到它上沿为止，内容不从它底下过；上沿一条细线，两边对着正文的左右线 */
+.pane[data-foot] > .scroller { bottom: var(--h-foot); }
+/* 底下有这一条时提示条抬到它上面，不盖住按钮 */
+body:has(.detail-pane .pane[data-foot]) .toasts { bottom: calc(var(--h-foot) + var(--sp-12)); }
+.pane-foot {
+  --col-l: calc(max(0px, (100% - var(--col-w, 100%)) / 2) + var(--col-pad, var(--sp-12)));
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--h-foot);
+  padding: 0 var(--col-l);
+  box-sizing: border-box;
+  box-shadow: var(--sh-line-top);
+  container: foot / inline-size;
+}
+
+/* ===== 工具栏：没有底色，标题贴内容的左线，按钮成组装进白胶囊、贴内容的右线 ===== */
+.tb {
+  --col-l: calc(max(0px, (100% - var(--col-w, 100%)) / 2) + var(--col-pad, var(--sp-12)));
+  position: absolute;
+  top: var(--bar-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--tb-band);
+  padding: 0 var(--col-l) 0 max(var(--tb-min-l, var(--sp-12)), var(--col-l));
+  pointer-events: none;
+}
+
+.tb > * { pointer-events: auto; }
+
+.tb-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-width: 0;
+}
+
+/* 只有字的标题挤不下时以「…」结尾 */
+.tb-h {
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  font: var(--type-title-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 标题是头像加名字（详情的作者）：一行排开，名字挤不下时以「…」结尾 */
+.tb-h:has(> .tb-h-name) { display: flex; align-items: center; gap: var(--sp-8); }
+.tb-h > .tb-h-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 作者那一行还看得见时工具栏先不写作者，滚到工具栏底下了再淡入、往上挪回原位（Pane.tsx） */
+.tb[data-title] .tb-title { transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control); }
+.tb[data-title='later'] .tb-title { opacity: 0; transform: translateY(var(--sp-4)); pointer-events: none; }
+
+/* 右边那一组靠右 */
+.tb-right { display: flex; flex: none; gap: var(--sp-8); margin-left: auto; }
+
+/* 列表这一栏的内容线：推文那一栏居中，行里的字离它两边各 row-x */
+.list-pane { --col-w: var(--reading-w); --col-pad: var(--row-x); }
+/* 图墙都铺满这一栏（第 32 张工单；视频的界面整理第 06 张起也是）：工具栏的标题对着图墙的左线（row-x） */
+.list-pane:is(.gallery-pane, .video-pane) { --col-w: 100%; }
+
+/* 侧栏收起时：「显示侧栏」挪到列表工具栏左边、红绿灯后面（Mac 的做法）；红绿灯只有一份、钉在窗口左上角，这里只给它留位置 */
+.tb-sbback {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--sp-12);
+  align-items: center;
+  gap: var(--sp-16);
+  padding-left: calc(var(--traffic-w) + var(--sp-16));
+}
+
+.win[data-sidebar='closed'] .tb-sbback { display: flex; }
+/* 设置里的「‹ 返回」：侧栏开着时在侧栏顶上，这里不出；侧栏收着（浮出来也算）时出在「显示侧栏」后面 */
+.tb-setback { display: contents; }
+.win:not([data-sidebar='closed']) .tb-setback { display: none; }
+.win[data-sidebar='closed'] .list-pane .tb { --tb-min-l: calc(var(--traffic-room) + var(--h-control) + var(--sp-8)); }
+/* 详情盖上来、铺满时，左边让给红绿灯，关闭按钮落在「显示侧栏」原来的地方；
+   跨过分界滑的途中，关闭按钮跟着详情走，快碰到红绿灯时才被推开 */
+.win[data-detail='overlay'] .detail-pane .tb,
+.win[data-detail='full'] .detail-pane .tb { --tb-min-l: calc(var(--traffic-room) + var(--win-inset) + var(--block-inset)); }
+.win[data-cover='slide'] .detail-pane .tb { --tb-min-l: calc(var(--traffic-room) + var(--block-inset) - var(--cover)); }
+
+/* ===== 两指横划的箭头（SwipeNav.tsx）：划的时候从窗口边上探出来，跟着手指走（--p 是划了多少，0 到 1），划够了变实心 ===== */
+.swipe-nav {
+  --tip-hidden: calc(var(--h-control) + var(--sp-6));
+  position: fixed;
+  z-index: var(--z-peek);
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  margin-top: calc(-1 * var(--h-control) / 2);
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--sh-float);
+  color: var(--c-text-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-control), transform var(--dur-control) var(--ease-out), background var(--dur-fast), color var(--dur-fast);
+}
+
+.swipe-nav[data-dir='back'] { left: 0; transform: translateX(calc((var(--p, 0) - 1) * var(--tip-hidden) + var(--p, 0) * var(--sp-16))); }
+.swipe-nav[data-dir='forward'] { right: 0; transform: translateX(calc((1 - var(--p, 0)) * var(--tip-hidden) - var(--p, 0) * var(--sp-16))); }
+.swipe-nav[data-on] { opacity: 1; transition: background var(--dur-fast), color var(--dur-fast); }
+/* 减少动态效果：没划够时箭头直接淡掉，不往回滑（跟着手指走的那一段是手在动，照旧） */
+@media (prefers-reduced-motion: reduce) {
+  .swipe-nav { transition: opacity var(--dur-control), background var(--dur-fast), color var(--dur-fast); }
+}
+.swipe-nav[data-armed] { background: var(--c-text); color: var(--c-on-accent); }
+.swipe-nav > span { display: grid; }
+.swipe-nav:not([data-dir='back']) .swipe-nav-back,
+.swipe-nav[data-dir='back'] .swipe-nav-forward { display: none; }

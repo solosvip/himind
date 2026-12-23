@@ -1,0 +1,54 @@
+/* 一张图：浅灰底，图铺满、按比例裁；外圈细边画在最上面。第一次出现时淡入（换内容的快慢），出现过的直接画 */
+.picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--c-fill);
+}
+
+.picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--sh-image-edge);
+  pointer-events: none;
+}
+
+.picture[data-edge='none']::after { content: none; }
+/* 按意思搜命中的就是这张（搜索第 07 张）：细边换成一圈强调色的框 */
+.picture[data-hit]::after { content: ''; box-shadow: var(--sh-hit); }
+
+.picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+
+.picture[data-phase='fading'] > img { opacity: 1; transition: opacity var(--dur-swap) var(--ease-out); }
+.picture[data-phase='shown'] > img { opacity: 1; }
+
+/* 拿不到了（媒体下载第 01 张）：白底、灰字写在正中，大小照外面按原图比例占好的位置 */
+.picture[data-phase='lost'] { background: var(--c-block); }
+
+.picture-lost {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-8);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  text-align: center;
+}
+
+/* 字下面再放一行（「从备份恢复」）：两行一起居中 */
+.picture-lost[data-action] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-12);
+}

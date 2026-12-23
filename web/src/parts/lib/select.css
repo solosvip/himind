@@ -1,0 +1,32 @@
+/* 下拉选择：26 高的浅灰胶囊，右边上下箭头；灰色分组块里（外面那层写 data-surface="group"）白底带轻影，和按钮一样自己认 */
+.select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  height: var(--h-btn-sm);
+  padding: 0 var(--sp-8) 0 var(--sp-12);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  font: var(--type-ui);
+  color: var(--c-text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+  transition: background-color var(--dur-fast);
+}
+
+.select > .icon { color: var(--c-text-2); }
+.select:disabled,
+.select:disabled > .icon { color: var(--c-text-3); }
+.select:enabled:hover,
+.select[aria-expanded='true'] { background-color: var(--c-fill-press); }
+.select:enabled:active { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-fill-press); }
+[data-surface='group'] .select { background: var(--c-block); box-shadow: var(--sh-control); }
+[data-surface='group'] .select:enabled:hover,
+[data-surface='group'] .select[aria-expanded='true'] { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-block); }
+[data-surface='group'] .select:enabled:active { background: linear-gradient(var(--c-press), var(--c-press)) var(--c-block); }
+/* 占满剩下的宽：定宽的下拉框里箭头也贴右边，一列对得齐 */
+.select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 还没选：灰字，和输入框里的占位字一样 */
+.select-value[data-empty] { color: var(--c-text-3); }

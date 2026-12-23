@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!-- 网页检查用的假网页原版（网页这条线第 03 张，webOriginal.sh）：照后台拆出来的样子（<html> 上记着存的那一刻屏幕高 900），内容全是编的。
+     钉在屏幕上的顶栏、底栏、盖满整屏的弹窗、藏在屏幕底下的抽屉各一样；开头写着占满一屏（不定住的话跟着框一起越撑越高）；正文 1100 宽，不会自己变窄；一张打不开的图、一段没存片源的视频。
+     真的原版不许跑程序、框里那一段由外框放进去；这里直接用 script 引打包好的 page-frame.js 代替。 -->
+<html lang="zh-CN" data-himind-original="900">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:">
+  <title>假网页原版</title>
+  <style>
+    html, body { height: 100%; margin: 0; background: #fff; color: #222; font: 16px/1.7 -apple-system, sans-serif; }
+    .shell { min-height: 100%; }
+    #top { position: fixed; top: 0; left: 0; right: 0; z-index: 5; height: 56px; background: #20304a; color: #fff; line-height: 56px; padding: 0 24px; }
+    #hero { position: absolute; top: 0; left: 0; right: 0; height: 100%; }
+    #hero { box-sizing: border-box; padding: 120px 48px 0; background: linear-gradient(#e8eef8, #f8f4ec); }
+    #hero h1 { margin: 0; font-size: 44px; }
+    #hero-room { height: 900px; }
+    #wide { width: 1100px; margin: 0 auto; padding: 40px 0; }
+    #wide p { height: 220px; margin: 0 0 24px; padding: 24px; background: #f2f4f7; box-sizing: border-box; }
+    #cookies { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; height: 64px; background: #fff7d6; line-height: 64px; padding: 0 24px; }
+    #modal { position: fixed; inset: 0; z-index: 9; background: rgba(0, 0, 0, .6); color: #fff; }
+    #drawer { position: fixed; top: 900px; left: 0; right: 0; z-index: 7; height: 200px; background: #333; color: #fff; }
+    #broken { display: block; }
+    video { width: 480px; height: 270px; background: #000; display: block; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header id="top">编的网站</header>
+    <div id="hero-room"><section id="hero"><h1>一篇编出来的网页</h1><p>开头占满一屏。</p></section></div>
+    <main id="wide">
+      <p>第一段，宽 1100，不会自己变窄。</p>
+      <img id="broken" src="没有这张.png" width="300" height="200" alt="打不开的图">
+      <video id="video" controls></video>
+      <p>第二段。</p>
+      <p id="last">最后一段。</p>
+    </main>
+  </div>
+  <div id="drawer">藏着的抽屉</div>
+  <div id="modal">订阅我们的新闻信</div>
+  <div id="cookies">本站使用 Cookie</div>
+  <script src="../web/page-frame.js"></script>
+</body>
+</html>

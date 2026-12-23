@@ -1,0 +1,21 @@
+/* 网站的图标：最小那档头像那么大的一格，图标是方一点的 */
+.site-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  color: var(--c-icon);
+}
+
+.site-icon > .picture {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-xs);
+}
+
+.site-tile > .picture {
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  border-radius: var(--r-xs);
+}

@@ -1,0 +1,31 @@
+/* 空状态：灰图标、一句标题、一句淡字说明，居中 */
+.empty-state {
+  padding: var(--sp-48) var(--sp-24);
+  text-align: center;
+}
+
+.empty-state-title {
+  margin: 0;
+  font: var(--type-title-sm);
+  color: var(--c-text);
+}
+
+.empty-state-note {
+  max-width: var(--empty-note-w);
+  margin: var(--sp-6) auto 0;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  /* 居中的短说明照中文标题那样折（DESIGN.md「字」）：只在标点和空格处折，不把「按钮」拆到两行，
+     两行差不多长、不让第二行只挂两三个字；一整句没有标点放不下时才在字中间折 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.empty-state-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-8);
+  margin-top: var(--sp-16);
+}

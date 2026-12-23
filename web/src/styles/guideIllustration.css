@@ -1,0 +1,42 @@
+/* 这个文件由 工具/生成令牌.py 从 DESIGN.md 的令牌区生成，别手改：改 DESIGN.md，再运行 python3 工具/生成令牌.py */
+
+:root {
+  /* 安装引导示意图：安装插件的引导（plugin-guide 的 PluginScene）画的 Mac 桌面：Chrome 和访达用它们自己的颜色，一眼看得出是图、不是能点的界面；himind 自己的东西（强调色、红绿灯、纸）照旧用别的组。只这一处用，单独成一张颜色卡，不进 tokens.css */
+  --ill-chrome-frame: #DDE3EA; /* Chrome 的标签条 */
+  --ill-chrome-blue: #0B57D0; /* Chrome 的蓝：打开的开关、按钮上的字、拖放的虚线框 */
+  --ill-chrome-field: #EDF1F5; /* Chrome 的地址栏、搜索框 */
+  --ill-chrome-page: #F3F6F9; /* 扩展程序页的底 */
+  --ill-ink: #1F1F1F; /* 画里的字 */
+  --ill-ink-2: #5F6368; /* 画里的次要字、线条图标 */
+  --ill-ink-3: #9AA0A6; /* 画里更淡的字、点不了的箭头 */
+  --ill-hairline: rgba(0, 0, 0, .09); /* 画里的分隔线、卡片的边 */
+  --ill-edge: rgba(0, 0, 0, .12); /* Chrome 窗口外沿那一圈 */
+  --ill-edge-finder: rgba(0, 0, 0, .1); /* 访达窗口外沿那一圈 */
+  --ill-bar: rgba(0, 0, 0, .2); /* 别的扩展程序卡片上代替字的条：名字 */
+  --ill-bar-2: rgba(0, 0, 0, .1); /* 代替字的条：版本、侧栏的项 */
+  --ill-bar-3: rgba(0, 0, 0, .065); /* 代替字的条：说明 */
+  --ill-off: #C9CED6; /* 关着的开关 */
+  --ill-knob-shadow: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); /* 开关圆钮下的影 */
+  --ill-avatar: #C7D7F5; /* 地址栏右边的头像 */
+  --ill-menubar: rgba(255, 255, 255, .55); /* 屏幕顶上的菜单栏 */
+  --ill-sidebar: #EEF1F5; /* 访达的侧栏 */
+  --ill-side-icon: rgba(0, 135, 255, .35); /* 访达侧栏的小图标 */
+  --ill-select: rgba(0, 0, 0, .07); /* 访达里选中的那一格 */
+  --ill-folder-back: #4AA3EC; /* 文件夹的后片 */
+  --ill-folder-top: #A6D8FC; /* 文件夹前片渐变的上端 */
+  --ill-folder-bottom: #73BAF5; /* 文件夹前片渐变的下端 */
+  --ill-veil: rgba(255, 255, 255, .9); /* 拖到扩展程序页上时盖住整页的那层 */
+  --ill-tone-0: #E9B7A9; /* 别的扩展程序的图标（只画色块） */
+  --ill-tone-1: #ADD2BB;
+  --ill-tone-2: #EFD18F;
+  --ill-tone-3: #BDB8EC;
+  --ill-tone-4: #A9CBE3;
+  --ill-brand: #0A84F5; /* 「himind 保存一切」卡片上的插件图标（照插件图标「一叠纸」画）：底 */
+  --ill-brand-back: #E3EAF3; /* 插件图标：后面两张纸 */
+  --ill-brand-sheet: #FFFFFF; /* 插件图标：最上面那张纸 */
+  --ill-brand-line: #B5BCC6; /* 插件图标：纸上的一行字 */
+  --ill-brand-pic: #BFD8F2; /* 插件图标：纸上的图 */
+  --ill-brand-ribbon: #0087FF; /* 插件图标：书签条 */
+  --ill-cursor: #000000; /* 鼠标箭头 */
+  --ill-cursor-edge: #FFFFFF; /* 鼠标箭头的白边 */
+}

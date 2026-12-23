@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<!-- 对照.sh 用：照 himind 详情里装原版的框，一个 680 宽（detail-page-w）的框，# 后面写原版的地址 -->
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>原版的框</title></head>
+<body style="margin: 0">
+  <iframe id="himind-frame" style="display: block; width: 680px; height: 100vh; border: 0"></iframe>
+  <script>document.getElementById("himind-frame").src = location.hash.slice(1);</script>
+</body>
+</html>

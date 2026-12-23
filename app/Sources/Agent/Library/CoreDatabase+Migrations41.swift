@@ -1,0 +1,67 @@
+import Foundation
+
+// 核心库的结构第 41 步起（CoreDatabase+Migrations.swift 把几段接起来）：新步骤只加在这一段的末尾，已经发出去的不改、不删。
+// 这个文件快到 300 行时另开一段（CoreDatabase+Migrations<下一步的号>.swift），接在 CoreDatabase+Migrations.swift 里 migrations 的最后。
+extension CoreDatabase {
+    static let steps41 = [
+        // 待定第 150 张（2026-12-15 用户定）：不同的上一层下面可以有同名的子分类（「提示词 › 写作」「Skill › 写作」），同一层里照旧不重名。
+        // 原来整张表名字不重（name 上的 UNIQUE），去不掉，只能照 SQLite 说的办法重建这张表：栏和先后照旧，编号照旧，连着它的几张表不动。
+        // 这一步外键先关着跑（rebuildSteps）：开着时删旧表会连带删掉放进分类的记录。名字不重改由唯一索引管：同一个上一层（最上层算 0）里不重
+        """
+        CREATE TABLE categories_rebuilt (
+          id INTEGER PRIMARY KEY,
+          name TEXT NOT NULL,
+          position INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          icon TEXT,
+          parent_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+          note TEXT
+        );
+        INSERT INTO categories_rebuilt (id, name, position, created_at, icon, parent_id, note)
+          SELECT id, name, position, created_at, icon, parent_id, note FROM categories;
+        DROP TABLE categories;
+        ALTER TABLE categories_rebuilt RENAME TO categories;
+        CREATE UNIQUE INDEX categories_name_in_level ON categories(COALESCE(parent_id, 0), name);
+        """,
+        // 备份整理第 02 张：两台 Mac 往同一个位置写同一个资料库时分得清。每个备份位置记着看到哪一刻为止（seen_at，比它新、别的 Mac 写的就是另一台在写）、
+        // 另一台叫什么、最新一份什么时候（other_name、other_at，有就停着清理等用户答）、这台换了新编号还没把自己写的几份改标过去（moving）
+        """
+        ALTER TABLE backup_destinations ADD COLUMN seen_at TEXT;
+        ALTER TABLE backup_destinations ADD COLUMN other_name TEXT;
+        ALTER TABLE backup_destinations ADD COLUMN other_at TEXT;
+        ALTER TABLE backup_destinations ADD COLUMN moving INTEGER NOT NULL DEFAULT 0;
+        """,
+        // 公众号这条线第 08 张：图文（小绿书）有几张图，列表照它告诉窗口这一条照图文画；别的是空的。旧收藏开后台补列表信息时照样写
+        """
+        ALTER TABLE item_previews ADD COLUMN note_count INTEGER;
+        """,
+        // 小红书这条线第 06 张：视频笔记多长（秒），卡片右下角写；别的是空的
+        """
+        ALTER TABLE item_previews ADD COLUMN duration INTEGER;
+        """,
+        // Reddit这条线第 02 张：帖子在哪个版块（r/…），文章那一行作者后面写；别的是空的
+        """
+        ALTER TABLE item_previews ADD COLUMN place TEXT;
+        """,
+        // 电脑上的文件第 01 张：拖进来的文件原样拷在那一条收藏的文件夹里，这里记它叫什么、多大（认重复先比大小，一样大的才算校验值）。
+        // PDF 几页列表要写，一起记着
+        """
+        CREATE TABLE local_files (
+          item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          bytes INTEGER NOT NULL,
+          sha256 TEXT,
+          pages INTEGER
+        );
+        CREATE INDEX local_files_by_bytes ON local_files(bytes);
+        """,
+        // 备份整理第 12 张：broken_at 哪天发现坏的（之后在应用里删了、改记成用户删的也还记着），老库里已有的本机异常照记下的时间补上；
+        // 备份位置那一行里 time 是从哪一份取回，last_time 是最后在哪一份（从备份删除删到这儿），bad 是这个位置里存的都是坏了以后的（不从这儿取、删时一起删）
+        """
+        ALTER TABLE backup_differences ADD COLUMN broken_at TEXT;
+        UPDATE backup_differences SET broken_at = at WHERE kind IN ('missing', 'damaged');
+        ALTER TABLE backup_places ADD COLUMN last_time TEXT;
+        ALTER TABLE backup_places ADD COLUMN bad INTEGER NOT NULL DEFAULT 0;
+        """,
+    ]
+}

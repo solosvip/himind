@@ -1,0 +1,38 @@
+// 「收集」页那张总表要算的（界面整理第 07 张）：一个来源一行，存些什么、打开就存归哪个开关管。
+// 图片、视频下不下照后台给的名单和 mediaDownload.ts 算；这里只有「打开就存」和那一行的说明。
+import type { MediaSource, Settings } from '../../bridge';
+
+/** 打开就存的开关（在资料库的设置里，插件打开网页时来要） */
+export type AutoSaveKey = 'wechatAutoSave' | 'xhsAutoSave' | 'douyinAutoSave' | 'redditAutoSave' | 'youtubeAutoSave' | 'inboxTweetAutoSave';
+
+interface About {
+  /** 存些什么 */
+  saves: string;
+  /** 哪个开关管它打开就存；没有的（X、网页、小绿书）只能点按钮存 */
+  auto?: AutoSaveKey;
+  /** 开着时要说清的：会存到哪些 */
+  when?: string;
+}
+
+const ABOUT: Record<string, About> = {
+  x: { saves: '推文、推文串、评论、原图' },
+  wechat: { saves: '文章的原版和正文', auto: 'wechatAutoSave' },
+  wxnote: { saves: '图和文字' },
+  xhs: { saves: '图文、视频、显示出来的评论', auto: 'xhsAutoSave' },
+  douyin: { saves: '视频、图文、显示出来的评论', auto: 'douyinAutoSave', when: '推荐页里刷到的每一条都会保存' },
+  reddit: { saves: '帖子、图和视频、评论', auto: 'redditAutoSave', when: '列表中浏览过的帖子不会保存' },
+  youtube: { saves: '标题、简介、章节、字幕，视频在线播放', auto: 'youtubeAutoSave', when: 'Shorts 里刷到的每一条都会保存' },
+  web: { saves: '原版和正文' },
+};
+
+export const autoKeyOf = (id: string): AutoSaveKey | null => ABOUT[id]?.auto ?? null;
+
+/** 那一行的小字：平时说存些什么；打开就存开着、又有要说清的，改说会存到哪些 */
+export function sourceDesc(id: string, settings: Pick<Settings, AutoSaveKey>): string {
+  const about = ABOUT[id];
+  if (!about) return '';
+  return about.when && about.auto && settings[about.auto] ? about.when : about.saves;
+}
+
+/** 表里列哪些：什么都还不能存的（后台先列了名字的）不列 */
+export const listedSources = (sources: readonly MediaSource[]) => sources.filter((one) => one.id in ABOUT);

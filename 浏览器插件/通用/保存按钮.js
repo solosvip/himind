@@ -1,0 +1,228 @@
+(() => {
+  "use strict";
+
+  // 保存按钮长什么样：四种状态的图标、悬停说明、尺寸、两种摆法。不管保存流程，点了只回调 onActivate。
+  // 摆法：默认放在推特那样的一排图标里（弹性布局的一项）；inline 是排在一行字里，当这一行的一项（公众号标题下面那一行；
+  // 写 "share" 是短文、小绿书正文后面时间那一行，每项下边空得少；上下左右的数照微信那一行的排法定，见 视觉令牌.js，别的网站要用先在那里量过）；
+  // tight 是放在一排只有图标高的图标里，圆底上下探出去、不把那一排撑高（小红书笔记底下那一排）。
+  // cell 是新版推特（2026-12 起）那一排：每个图标占一个方格、格子挨着不留空，按钮也占一格（large 是详情页主推文的大格）。
+  // dark 是黑底网页上的样子（白圆黑箭头）；caption 是像抖音那几项一样带一行字「保存」：below 字在图标下面（视频右边那一列），
+  // after 字在图标右边（视频下面那一行），整项都能点（抖音这条线第 01 张）。
+  // tonal 是 YouTube 那种灰圆钮（YouTube这条线第 02 张）：箭头圆放在一个有底色的圆里，指上去底色深一点；label 是圆下面那行字（Shorts 写「himind」），
+  // 不写就没有字。圆多大、底色、字的样子由平台照旁边那一项现量了写在按钮的 --himind-… 上（YouTube 跟着窗口大小、深浅色换），没写用 视觉令牌.js 的 tonal…。
+  // round 是放在一排胶囊里的圆钮（Reddit 帖子下面那一排，Reddit这条线第 01 张）：和那几颗胶囊一样高，不留边距，离旁边那一颗靠那一排自己的间距。
+  // dot 是普通网页右下角那颗小圆钮（网页这条线第 02 张）：白圆带阴影，自己一颗、不跟着网页的哪一排；悬停说明出在它左边。
+  // root 是按钮要放进的那一层（小圆钮自己的 shadow）：样式只放进那一层，不往网页里加。
+  // 按钮放进别人组件的 shadow 里时（Reddit 那一排在帖子的 shadow 里），网页的样式表进不去：平台先用 adopt(那个 shadow) 把样式放进去，
+  // all()、forId() 也连这些 shadow 里的一起找。
+  // 外形沿用旧油猴按钮：黑圆白箭头 → 转圈 → 蓝圆白勾 / 红圆感叹号。
+  const T = globalThis.HimindVisualTokens;
+  const CLASS = "himind-save-button";
+  // 插件加进网页的东西编号、类名都以 himind- 开头：存公众号原版时照这个认出来去掉（平台/公众号/整页.js）
+  const STYLE_ID = "himind-save-button-style";
+  const STATES = Object.freeze({
+    default: "保存到 himind",
+    loading: "正在保存",
+    saved: "已保存，点按可重新抓取",
+    failed: "保存失败，点按重试",
+  });
+  const CAPTION = "保存";
+  let styleInstalled = false;
+  // adopt 过的 shadow：按钮可能在这些里面
+  const roots = new Set();
+
+  // 选择器故意写得比网页自己的「某某 button」「某某 svg」这类规则更具体，免得被网页样式改掉边距和大小。
+  const SELF = `button.${CLASS}[data-himind-id]`;
+
+  function styleText() {
+    return `
+      ${SELF}{all:unset;box-sizing:border-box;flex:0 0 auto;align-self:center;display:flex;align-items:center;justify-content:center;width:${T.buttonBox};height:${T.buttonBox};margin:0 ${T.buttonOverhang} 0 ${T.buttonGap};padding:0;border:0;border-radius:9999px;background:transparent;cursor:pointer;transition:background-color ${T.hoverDuration};-webkit-tap-highlight-color:transparent}
+      ${SELF}[data-size="large"]{width:${T.buttonBoxLarge};height:${T.buttonBoxLarge}}
+      ${SELF}[data-place="inline"]{display:inline-flex;vertical-align:middle;margin:${T.inlineButtonRise} 0 ${T.inlineButtonFoot} ${T.inlineButtonLead}}
+      ${SELF}[data-place="tight"]{margin-top:${T.tightRowRise};margin-bottom:${T.tightRowRise}}
+      ${SELF}[data-place="inline"][data-line="share"]{margin-top:${T.inlineShareRise};margin-bottom:${T.inlineShareFoot}}
+      ${SELF}[data-place="cell"]{width:${T.cellBox};height:${T.cellBox};margin:0}
+      ${SELF}[data-place="cell"][data-size="large"]{width:${T.cellBoxLarge};height:${T.cellBoxLarge}}
+      ${SELF}[data-place="round"]{width:${T.roundBox};height:${T.roundBox};margin:0}
+      ${SELF}[data-place="dot"]{width:${T.dotBox};height:${T.dotBox};margin:0;background-color:${T.dotFill};box-shadow:${T.dotShadow};
+        transition:box-shadow ${T.dotDuration},transform ${T.dotDuration}}
+      ${SELF}:hover:not([data-state="loading"]){background-color:${T.buttonHoverBackground}}
+      ${SELF}[data-place="dot"]:hover:not([data-state="loading"]){background-color:${T.dotFill};box-shadow:${T.dotShadowHover}}
+      ${SELF}[data-place="dot"]:active{transform:scale(${T.dotPress})}
+      ${SELF}:focus-visible{outline:2px solid ${T.buttonFocus};outline-offset:-2px}
+      ${SELF}[data-state="loading"]{cursor:progress}
+      ${SELF} svg{display:block;flex:none;width:${T.buttonIcon};height:${T.buttonIcon};margin:0;pointer-events:none}
+      ${SELF}[data-size="large"] svg{width:${T.buttonIconLarge};height:${T.buttonIconLarge}}
+      ${SELF}[data-place="dot"]:focus-visible{outline-offset:2px}
+      ${SELF}[data-place="dot"] svg{width:${T.dotIcon};height:${T.dotIcon}}
+      ${SELF}[data-place="cell"][data-size="large"] svg{width:${T.cellIconLarge};height:${T.cellIconLarge}}
+      ${SELF}[data-state="loading"] svg{animation:himind-save-spin ${T.spinnerDuration} linear infinite}
+      ${SELF}[data-caption]{width:auto;height:auto;margin:0;border-radius:0;color:${T.captionText};font:${T.captionFont};transition:opacity ${T.hoverDuration}}
+      ${SELF}[data-caption]:hover:not([data-state="loading"]){background-color:transparent;opacity:${T.captionHoverOpacity}}
+      ${SELF}[data-caption="below"]{flex-direction:column;width:${T.columnWidth};padding-top:${T.columnTop}}
+      ${SELF}[data-caption="below"] svg{width:${T.columnIcon};height:${T.columnIcon};margin-bottom:${T.columnCaptionGap}}
+      ${SELF}[data-caption="below"][data-compact]{padding-top:${T.columnCompactTop};font-size:${T.columnCompactCaption}}
+      ${SELF}[data-caption="below"][data-compact] svg{width:${T.columnCompactIcon};height:${T.columnCompactIcon};margin-bottom:${T.columnCompactGap}}
+      ${SELF}[data-caption="after"]{height:${T.rowHeight};margin-left:${T.rowLead};font-weight:${T.rowCaptionWeight}}
+      ${SELF}[data-caption="after"] svg{width:${T.rowIcon};height:${T.rowIcon};margin:calc((${T.rowBox} - ${T.rowIcon}) / 2)}
+      ${SELF} .himind-save-caption{display:block;white-space:nowrap;pointer-events:none}
+      ${SELF}[data-place="tonal"]{flex-direction:column;justify-content:flex-start;width:auto;height:var(--himind-item-height,auto);
+        margin:var(--himind-margin,0 0 0 ${T.tonalLead});border-radius:0}
+      ${SELF}[data-place="tonal"]:hover:not([data-state="loading"]){background-color:transparent}
+      ${SELF}[data-place="tonal"]:focus-visible{outline:none}
+      ${SELF} .himind-save-disc{display:flex;flex:none;align-items:center;justify-content:center;pointer-events:none;
+        width:var(--himind-box,${T.tonalBox});height:var(--himind-box,${T.tonalBox});border-radius:9999px;
+        background-color:var(--himind-fill,${T.tonalFill});transition:background-color ${T.hoverDuration}}
+      ${SELF}[data-place="tonal"]:hover:not([data-state="loading"]) .himind-save-disc{background-color:var(--himind-fill-hover,${T.tonalFillHover})}
+      ${SELF}[data-place="tonal"]:focus-visible .himind-save-disc{outline:2px solid ${T.buttonFocus};outline-offset:2px}
+      ${SELF}[data-place="tonal"] svg{width:${T.tonalIcon};height:${T.tonalIcon}}
+      ${SELF}[data-place="tonal"] .himind-save-caption{margin-top:var(--himind-caption-gap,${T.tonalCaptionGap});
+        font:var(--himind-caption-font,${T.tonalCaptionFont});color:var(--himind-caption-color,${T.tonalCaptionText})}
+      @keyframes himind-save-spin{to{transform:rotate(360deg)}}
+    `;
+  }
+
+  function makeStyle() {
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = styleText();
+    return style;
+  }
+
+  function installStyle() {
+    if (styleInstalled) return;
+    styleInstalled = true;
+    (document.head || document.documentElement).append(makeStyle());
+  }
+
+  /** 按钮要放进这个 shadow：把样式放进去一份（放过的不再放；别人重画掉了的再放），以后 all()、forId() 也找这里面的 */
+  function adopt(root) {
+    roots.add(root);
+    if (!root.getElementById(STYLE_ID)) root.append(makeStyle());
+  }
+
+  /** 页面上和 adopt 过的 shadow 里合起来找；宿主已经不在页面上的 shadow 不再找 */
+  function find(selector) {
+    const found = [...document.querySelectorAll(selector)];
+    for (const root of roots) {
+      if (!root.host?.isConnected) roots.delete(root);
+      else found.push(...root.querySelectorAll(selector));
+    }
+    return found;
+  }
+
+  /** dark：黑底网页上的样子，默认那一态换成白圆黑箭头、转圈换成白的；存好了、没存上和别处一样 */
+  function icon(state, dark = false) {
+    const open = '<svg viewBox="0 0 24 24" aria-hidden="true">';
+    if (dark && state === "loading") {
+      return `${open}<circle cx="12" cy="12" r="9" fill="none" stroke="${T.darkSpinnerTrack}" stroke-width="2.5"/>`
+        + `<path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="${T.darkSpinnerArc}" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+    }
+    if (dark && state !== "saved" && state !== "failed") {
+      return `${open}<circle cx="12" cy="12" r="10" fill="${T.darkBadgeDefault}"/>`
+        + `<path d="M12 7.2v6.1M8.9 12.2 12 15.3l3.1-3.1" fill="none" stroke="${T.darkBadgeMark}" stroke-width="1.9"`
+        + ' stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+    if (state === "saved") {
+      return `${open}<circle cx="12" cy="12" r="10" fill="${T.badgeSaved}"/><path d="M8.5 12.2l2.1 2.1 4.9-4.9" fill="none" stroke="${T.badgeMark}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+    if (state === "failed") {
+      return `${open}<circle cx="12" cy="12" r="10" fill="${T.badgeFailed}"/><path d="M12 7.3v5.6" fill="none" stroke="${T.badgeMark}" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.4" r="1.25" fill="${T.badgeMark}"/></svg>`;
+    }
+    if (state === "loading") {
+      return `${open}<circle cx="12" cy="12" r="9" fill="none" stroke="${T.spinnerTrack}" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="${T.spinnerArc}" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+    }
+    return `${open}<circle cx="12" cy="12" r="10" fill="${T.badgeDefault}"/><path d="M12 7.2v6.1M8.9 12.2 12 15.3l3.1-3.1" fill="none" stroke="${T.badgeMark}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+
+  /** 照状态、深浅画里面：灰圆钮的箭头圆放在 .himind-save-disc 里；带字的（抖音的「保存」、Shorts 的 label）字在后面 */
+  function render(button) {
+    const mark = icon(button.dataset.state, button.dataset.tone === "dark");
+    const words = button.dataset.label ?? (button.dataset.caption ? CAPTION : "");
+    const caption = document.createElement("span");
+    caption.className = "himind-save-caption";
+    caption.textContent = words;
+    button.innerHTML = (button.dataset.place === "tonal" ? `<span class="himind-save-disc">${mark}</span>` : mark) + (words ? caption.outerHTML : "");
+  }
+
+  function setState(button, state) {
+    const next = STATES[state] ? state : "default";
+    if (button.dataset.state === next) return;
+    button.dataset.state = next;
+    button.setAttribute("aria-label", STATES[next]);
+    button.setAttribute("aria-busy", String(next === "loading"));
+    button.dataset.himindTip = STATES[next];
+    render(button);
+    globalThis.HimindTooltip.refresh(button);
+  }
+
+  /** 网页换了深浅色（YouTube 能在设置里换）：箭头圆跟着换 */
+  function setTone(button, dark) {
+    if ((button.dataset.tone === "dark") === dark) return;
+    if (dark) button.dataset.tone = "dark";
+    else delete button.dataset.tone;
+    render(button);
+  }
+
+  // 只拦住自己的点击，不让推特把这次点击当成「打开这条推文」；推特自己的按钮不受影响。
+  function stop(event) {
+    event.stopPropagation();
+  }
+
+  function create(id, { large = false, inline = false, tight = false, cell = false, tonal = false, round = false, dot = false, root = null,
+    label = null, dark = false, caption = null, onActivate }) {
+    if (root) adopt(root);
+    else installStyle();
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = CLASS;
+    button.dataset.himindId = String(id);
+    if (large) button.dataset.size = "large";
+    if (inline) button.dataset.place = "inline";
+    else if (tight) button.dataset.place = "tight";
+    else if (cell) button.dataset.place = "cell";
+    else if (tonal) button.dataset.place = "tonal";
+    else if (round) button.dataset.place = "round";
+    else if (dot) button.dataset.place = "dot";
+    if (dot) {
+      button.dataset.himindTipSide = "left";
+      // 点它不把网页里正打着的字、选中的字弄没
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+    }
+    if (tonal && label) button.dataset.label = label;
+    if (inline === "share") button.dataset.line = "share";
+    if (dark) button.dataset.tone = "dark";
+    if (caption === "below" || caption === "after") button.dataset.caption = caption;
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onActivate(button);
+    }, true);
+    button.addEventListener("auxclick", stop, true);
+    // 回车、空格只给按钮自己用，别让推特的快捷键接着处理。
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") stop(event);
+    });
+    globalThis.HimindTooltip.attach(button);
+    setState(button, "default");
+    return button;
+  }
+
+  function forId(id) {
+    return find(`.${CLASS}[data-himind-id="${CSS.escape(String(id))}"]`);
+  }
+
+  function within(root) {
+    return root.querySelectorAll(`.${CLASS}`);
+  }
+
+  function childOf(parent) {
+    return parent.querySelector(`:scope > .${CLASS}`);
+  }
+
+  function all() {
+    return find(`.${CLASS}`);
+  }
+
+  globalThis.HimindSaveButton = Object.freeze({ adopt, all, childOf, create, forId, setState, setTone, within });
+})();

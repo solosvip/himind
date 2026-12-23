@@ -1,0 +1,366 @@
+# 分类图标：给用户的分类挑图标用（界面自己用的图标在 图标名单.tsv，两份分开）。一行一个，四栏用 Tab 隔开：分组、名字、SF Symbol 名、中文关键词（空格隔开）。
+# 关键词两处用：新建分类时照名字自动配（名字里有哪个词就用哪个图标，词长的优先），换图标时搜。前面带 ~ 的是泛词：名字里没有别的词时才算它。
+# 同一个词只写在一个图标上。改完跑 swift 工具/导出图标.swift 。名字写进资料库，加图标随便加；改名、删掉以后，选过它的分类改回自动配。
+分组	名字	SF Symbol 名	关键词
+学习与知识	book	book	读书 阅读 书 书籍 书单 看书 图书
+学习与知识	bookClosed	text.book.closed	~教程 ~教材 课本 ~手册 ~指南 ~入门 ~攻略
+学习与知识	books	books.vertical	~资料 文献 书架 ~合集 ~资源 ~参考
+学习与知识	graduation	graduationcap	~学习 教育 课程 大学 留学 考试 学校 考研 论文
+学习与知识	note	note.text	笔记 随笔 ~记录 备忘 摘抄
+学习与知识	bulb	lightbulb	想法 灵感 创意 点子 思考 洞察 启发 ~技巧 ~方法
+学习与知识	brain	brain	思维 认知 心理 心理学 大脑 神经 心智
+学习与知识	quote	quote.bubble	金句 语录 名言 观点 引用 摘录
+学习与知识	newspaper	newspaper	新闻 ~资讯 时事 热点 快讯 日报 周报 ~动态 杂志 专栏 期刊
+学习与知识	translate	character.bubble	翻译 外语 英语 日语 语言 口语 单词
+学习与知识	atom	atom	物理 原子 量子 科学
+学习与知识	flask	flask	化学 实验 研究 试验
+学习与知识	function	function	数学 公式 函数 算法 统计
+学习与知识	history	scroll	历史 往事 回顾 考古 复盘
+学习与知识	question	questionmark.circle	~问题 问答 疑问 为什么 答疑
+学习与知识	novel	book.pages	小说 文学 网文 散文
+学习与知识	dictionary	character.book.closed	词典 字典 词汇 生词
+学习与知识	lecture	person.and.background.dotted	讲座 课堂 培训 讲课 公开课
+学习与知识	student	studentdesk	学生 作业 上课 小学 中学 高考
+学习与知识	abc	abc	字母 拼音 启蒙 识字
+学习与知识	biology	testtube.2	生物 基因 实验室 细胞
+学习与知识	philosophy	brain.head.profile	哲学 思辨 反思 自省
+学习与知识	closeRead	text.magnifyingglass	精读 拆解 研读 解读
+学习与知识	discuss	bubble.left.and.bubble.right	讨论 对话 聊天 评论 辩论
+学习与知识	biography	person.bust	传记 人物故事 人生
+学习与知识	certificate	rosette	证书 资格证 认证 考证
+学习与知识	practice	list.bullet.clipboard	题库 刷题 练习 习题 真题
+学习与知识	globeDesk	globe.desk	地球仪 地理课 人文
+学习与知识	explore	binoculars	探索 远眺 观景 发现之旅
+工作与商业	briefcase	briefcase	工作 职场 商务 求职 招聘 简历 面试
+工作与商业	chartLine	chart.line.uptrend.xyaxis	增长 ~趋势 ~数据 运营 业绩 流量
+工作与商业	chartPie	chart.pie	~分析 ~报告 调研 行业 市场
+工作与商业	chartBar	chart.bar.xaxis	报表 指标 图表 看板
+工作与商业	megaphone	megaphone	营销 推广 广告 宣传 品牌 公关
+工作与商业	target	target	目标 ~计划 ~规划 战略 定位
+工作与商业	lightning	bolt	效率 快捷 自动化 提效 习惯
+工作与商业	checklist	checklist	~清单 待办 ~任务 ~流程 ~步骤 ~案例
+工作与商业	calendar	calendar	日程 日历 ~活动 会议 ~安排
+工作与商业	building	building.2	公司 企业 创业 商业 组织 机构
+工作与商业	person	person	~人物 大佬 名人 ~个人 创始人
+工作与商业	people	person.2	团队 管理 协作 社群 社区 朋友 人脉 社交 交友 合作 客户 销售
+工作与商业	mail	envelope	邮件 通讯 来信 订阅
+工作与商业	doc	doc.text	~文档 ~文件 ~文章 报告模板 合同
+工作与商业	folder	folder	档案 归档 存档 ~项目 ~其他
+工作与商业	tray	tray	收集 收件 待处理 稍后 待看 待读
+工作与商业	pin	pin	重要 置顶 重点 精选
+工作与商业	flag	flag	里程碑 旗帜 跟进 关注
+工作与商业	downtrend	chart.line.downtrend.xyaxis	下跌 衰退 亏损 风险预警
+工作与商业	hr	person.crop.circle	入职 人事 员工
+工作与商业	department	person.3	部门 大家 全员 组织架构
+工作与商业	proposal	doc.richtext	方案 提案 策划 企划
+工作与商业	table	tablecells	表格 excel 电子表格 多维表格
+工作与商业	settings	slider.horizontal.3	设置 参数 调整 配置 调参
+工作与商业	graph	point.3.connected.trianglepath.dotted	关系图 知识图谱 连接 脉络
+工作与商业	growth	arrow.up.right	成长 上升 晋升 进步
+工作与商业	call	phone	电话 客服 沟通 通话
+工作与商业	outreach	paperplane	发送 投稿 外联 私信
+工作与商业	message	bubble.left	消息 留言 回复 评论区
+工作与商业	minutes	clipboard	纪要 会议纪要 周会 例会
+工作与商业	worktime	deskclock	加班 作息 工时 下班
+工作与商业	earnings	chart.bar.doc.horizontal	财报 年报 季报
+工作与商业	percent	percent	百分比 利率 比例 占比
+工作与商业	competitor	scope	竞品 瞄准 竞争对手 调查
+工作与商业	funnel	line.3.horizontal.decrease.circle	筛选 转化 漏斗 过滤
+工作与商业	iterate	arrow.clockwise	循环 迭代 更新 改版
+工作与商业	gauge	gauge.with.needle	性能 仪表盘 速度 kpi
+工作与商业	namecard	person.text.rectangle	名片 个人品牌 履历
+工作与商业	signature	signature	签名 签约 签字
+设计与创作	paintbrush	paintbrush	设计 美术 视觉 ~风格 审美
+设计与创作	palette	paintpalette	配色 色彩 颜色 绘画 插画 画画 艺术
+设计与创作	photo	photo	~图片 生图 图像 壁纸 配图 封面 海报
+设计与创作	camera	camera	摄影 拍照 相机 照片
+设计与创作	pencil	pencil	写作 文案 ~文字 ~创作 ~写 书法 手绘 公众号 选题
+设计与创作	ruler	ruler	排版 尺寸 测量 规范
+设计与创作	textformat	textformat	字体 文本 ~标题 字
+设计与创作	sparkles	sparkles	~生成 特效 魔法 亮点 提示词 prompt prompts
+设计与创作	wand	wand.and.stars	修图 美化 滤镜 后期 改图
+设计与创作	cube	cube	三维 3d 建模 模型
+设计与创作	square	square.on.square	~模板 组件 ~素材 样式
+设计与创作	layout	rectangle.3.group	界面 ui 交互 ux 原型 网页设计
+设计与创作	scissors	scissors	剪辑 剪纸 手工 裁剪
+设计与创作	scribble	scribble.variable	线条 动效 动画 动态设计
+设计与创作	theater	theatermasks	戏剧 话剧 表演 喜剧
+设计与创作	pencilTip	pencil.tip	绘图 钢笔 速写
+设计与创作	brushPointed	paintbrush.pointed	水彩 油画 国画 水墨
+设计与创作	album	photo.on.rectangle.angled	相册 图集 作品集
+设计与创作	aperture	camera.aperture	光圈 镜头 摄像 人像
+设计与创作	storyboard	film.stack	分镜 剧本 编剧
+设计与创作	lineart	pencil.and.outline	线稿 描线 勾线
+设计与创作	pattern	circle.hexagongrid	图案 纹样 花纹
+设计与创作	swatch	swatchpalette	色卡 配色方案 色板
+设计与创作	eyedropper	eyedropper	取色 吸管
+设计与创作	crop	crop	构图 裁切 画幅
+设计与创作	layers	square.3.layers.3d	图层 分层 层级
+设计与创作	slides	rectangle.on.rectangle.angled	幻灯片 ppt 演示 keynote 卡片
+设计与创作	handwriting	pencil.line	练字 写字 钢笔字
+设计与创作	compose	music.quarternote.3	作曲 编曲 音乐制作
+设计与创作	gallery	photo.artframe	画廊 艺术品 名画 美术馆
+设计与创作	grade	slider.vertical.3	调色 色调 胶片
+设计与创作	draw	hand.draw	涂鸦 手势 简笔画
+设计与创作	lasso	lasso	抠图 选区 去背景
+设计与创作	contrast	circle.lefthalf.filled	对比度 明暗 黑白 光影
+设计与创作	grid	square.grid.2x2	九宫格 网格 宫格 拼贴
+技术与 AI	cpu	cpu	芯片 硬件 算力 显卡 gpu
+技术与 AI	ai	sparkle	ai 人工智能 大模型 智能 机器学习 gpt claude
+技术与 AI	robot	gearshape.2	机器人 智能体 agent 机械 工作流
+技术与 AI	code	chevron.left.forwardslash.chevron.right	代码 编程 开发 程序 前端 后端 python 接口 api
+技术与 AI	terminal	terminal	终端 命令行 脚本 linux 运维 服务器
+技术与 AI	branch	arrow.triangle.branch	开源 github git ~版本 分支
+技术与 AI	bug	ladybug	调试 bug ~测试 错误 排错
+技术与 AI	database	cylinder.split.1x2	数据库 存储 sql
+技术与 AI	server	server.rack	部署 云 主机 机房
+技术与 AI	network	network	网络 互联网 代理 节点 路由 宽带
+技术与 AI	shield	shield	安全 隐私 防护 加密 权限
+技术与 AI	key	key	密钥 密码 登录
+技术与 AI	lock	lock	私密 锁 保密
+技术与 AI	puzzle	puzzlepiece.extension	插件 扩展 技能 skill skills 集成 mcp
+技术与 AI	wrench	wrench.and.screwdriver	~工具 ~软件 维修 装机 神器
+技术与 AI	app	app.badge	~应用 app 小程序 ~产品
+技术与 AI	desktop	desktopcomputer	电脑 桌面 mac windows ~系统 键盘 快捷键 办公
+技术与 AI	phone	iphone	手机 iphone 安卓 移动 手表 数码 小红书
+技术与 AI	globe	globe	~网站 ~网页 浏览器 海外 国际 世界
+技术与 AI	link	link	~链接 网址 导航
+技术与 AI	cloud	cloud	云端 同步 备份
+技术与 AI	magnifier	magnifyingglass	搜索 检索 查找 seo
+技术与 AI	memory	memorychip	内存 嵌入式 单片机 电子
+技术与 AI	drive	externaldrive	硬盘 nas 移动硬盘 扩容
+技术与 AI	wifi	wifi	无线 信号 wifi 网速
+技术与 AI	antenna	antenna.radiowaves.left.and.right	通信 5g 卫星 基站
+技术与 AI	qrcode	qrcode	扫码 条码 二维码
+技术与 AI	laptop	laptopcomputer	笔记本电脑 macbook 笔记本
+技术与 AI	tablet	ipad	平板 ipad 电子书
+技术与 AI	watch	applewatch	智能手表 穿戴 手环
+技术与 AI	keyboard	keyboard	打字 输入法 机械键盘
+技术与 AI	printer	printer	打印 打印机 复印
+技术与 AI	cursor	cursorarrow.rays	点击 操作 鼠标 触控板
+技术与 AI	display	display	显示器 屏幕 外接屏
+技术与 AI	scatter	chart.dots.scatter	数据科学 可视化 数据可视化
+技术与 AI	braces	curlybraces	json yaml 配置文件
+技术与 AI	hammer	hammer	搭建 diy 动手 构建
+技术与 AI	gear	gearshape	齿轮 机制 原理 机械原理
+技术与 AI	warning	exclamationmark.triangle	漏洞 风险 故障 宕机
+技术与 AI	voice	waveform	语音 声纹 语音识别 tts
+技术与 AI	ocr	text.viewfinder	ocr 文字识别 识别
+技术与 AI	vr	cube.transparent	元宇宙 vr 虚拟现实
+技术与 AI	download	arrow.down.circle	下载 安装 资源下载
+技术与 AI	apple	apple.logo	苹果 apple ios macos
+家与生活	house	house	家居 家 房子 装修 租房 买房 ~生活 家具 家电 清洁
+家与生活	bed	bed.double	睡眠 卧室 睡觉 休息
+家与生活	tshirt	tshirt	穿搭 衣服 时尚 服装 搭配
+家与生活	comb	comb	美妆 护肤 发型 化妆 美容
+家与生活	baby	figure.and.child.holdinghands	育儿 亲子 孩子 家庭 教养
+家与生活	pet	pawprint	宠物 动物
+家与生活	gift	gift	礼物 节日 福利 羊毛
+家与生活	heart	heart	喜欢 情感 恋爱 感情 关系 最爱
+家与生活	smile	face.smiling	心情 快乐 段子 搞笑 幽默 表情 梗
+家与生活	trash	arrow.3.trianglepath	环保 回收 断舍离
+家与生活	sofa	sofa	客厅 沙发 软装
+家与生活	lamp	lamp.desk	书房 台灯 灯具 灯光
+家与生活	washer	washer	洗衣 家务 洗衣机
+家与生活	fridge	refrigerator	冰箱 囤货 保鲜
+家与生活	bath	bathtub	浴室 洗澡 卫生间 泡澡
+家与生活	stroller	stroller	婴儿 母婴 宝宝 新生儿 怀孕 孕期
+家与生活	family	figure.2.and.child.holdinghands	父母 家人 亲情 爸妈
+家与生活	cat	cat	猫 猫咪 养猫 撸猫
+家与生活	dog	dog	狗 狗狗 养狗 遛狗
+家与生活	teddy	teddybear	玩具 童年 玩偶 毛绒
+家与生活	balloon	balloon.2	派对 聚会 庆祝 生日会
+家与生活	popper	party.popper	纪念日 惊喜 开业 新年 过年 春节
+家与生活	hug	figure.2.arms.open	拥抱 陪伴 治愈
+家与生活	move	door.left.hand.open	搬家 出门 入住
+家与生活	plumbing	spigot	水电 水管 维修工
+家与生活	plug	powerplug	充电 插座 电器 用电
+家与生活	fan	fan	风扇 空调 夏日
+家与生活	heater	heater.vertical	取暖 暖气 供暖
+家与生活	basket	basket	买菜 超市 菜篮子 日用品
+家与生活	hanger	hanger	衣柜 晾衣 收纳衣物
+家与生活	shoe	shoe	鞋 球鞋 运动鞋 鞋子
+家与生活	glasses	eyeglasses	眼镜 配镜 近视
+家与生活	sunglasses	sunglasses	墨镜 防晒
+家与生活	mustache	mustache	胡子 男士 理容 剃须
+家与生活	countdown	calendar.badge.clock	倒数日 纪念 周年
+家与生活	toiletry	bubbles.and.sparkles	洗护 洗漱 沐浴 洗发
+家与生活	drop	drop	补水 水分 保湿
+家与生活	umbrella	umbrella	雨伞 保险 保障
+家与生活	thermometer	thermometer.medium	温度 发烧 体温
+吃喝	fork	fork.knife	美食 菜谱 做饭 餐厅 食谱 吃 料理 探店 食材
+吃喝	cup	cup.and.saucer	咖啡 茶 饮品 下午茶
+吃喝	wine	wineglass	酒 红酒 酒吧
+吃喝	cake	birthday.cake	甜品 烘焙 蛋糕 生日
+吃喝	carrot	carrot	蔬菜 素食 胡萝卜 轻食
+吃喝	takeout	takeoutbag.and.cup.and.straw	外卖 快餐 奶茶 打包
+吃喝	mug	mug	早餐 热饮 马克杯
+吃喝	bottle	waterbottle	喝水 水杯 补水杯
+吃喝	pan	frying.pan	炒菜 厨艺 下厨 家常菜
+吃喝	oven	oven	烤箱 烧烤 烤肉
+吃喝	cooktop	cooktop	厨房 灶台 炖煮
+吃喝	microwave	microwave	微波炉 速食 预制菜
+吃喝	westernFood	fork.knife.circle	西餐 牛排 意面
+吃喝	soup	cup.and.heat.waves	汤 煲汤 暖胃
+吃喝	popcorn	popcorn	零食 爆米花 小吃 夜宵
+健康运动	run	figure.run	运动 跑步 健身 锻炼 马拉松 减肥
+健康运动	dumbbell	dumbbell	力量 举铁 健身房 撸铁 增肌
+健康运动	yoga	figure.mind.and.body	瑜伽 冥想 正念 拉伸
+健康运动	soccer	soccerball	足球 球 世界杯
+健康运动	trophy	trophy	比赛 竞赛 冠军 体育 奖
+健康运动	medal	medal	成就 荣誉 ~排名 ~榜单
+健康运动	health	heart.text.square	健康 医疗 养生保健 体检 疾病
+健康运动	pill	pills	药 药品 用药
+健康运动	stethoscope	stethoscope	医生 看病 医院 医学
+健康运动	eye	eye	眼睛 视力 观察 看点
+健康运动	walk	figure.walk	散步 走路 步数 通勤
+健康运动	swim	figure.pool.swim	游泳 泳池 潜水
+健康运动	basketball	figure.basketball	篮球 nba 打球
+健康运动	tennis	tennis.racket	网球 羽毛球 匹克球
+健康运动	pingpong	figure.table.tennis	乒乓球 国球
+健康运动	ski	figure.skiing.downhill	滑雪 单板 双板 雪场
+健康运动	climb	figure.climbing	攀岩 抱石
+健康运动	boxing	figure.boxing	拳击 格斗 搏击
+健康运动	dance	figure.dance	舞蹈 跳舞 街舞 芭蕾
+健康运动	martial	figure.martial.arts	武术 太极 功夫 八段锦
+健康运动	golf	figure.golf	高尔夫
+健康运动	cooldown	figure.cooldown	恢复 放松 理疗 按摩
+健康运动	bandage	bandage	受伤 急救 创可贴
+健康运动	medkit	cross.case	药箱 医保 常备药
+健康运动	syringe	syringe	疫苗 打针 注射
+健康运动	allergens	allergens	过敏 花粉
+健康运动	lungs	lungs	呼吸 肺 戒烟
+健康运动	ear	ear	耳朵 听力 耳鸣
+健康运动	teeth	mouth	牙齿 口腔 牙医 正畸
+健康运动	nap	zzz	失眠 午睡 打盹 熬夜
+健康运动	posture	figure.stand	体态 站姿 久坐
+健康运动	heartrate	waveform.path.ecg	心率 心电 心脏 血压
+健康运动	emergency	staroflife	急诊 救护
+健康运动	accessible	figure.roll	无障碍 轮椅 残障 康复
+自然与旅行	airplane	airplane	旅行 旅游 出行 机票 度假 攻略旅行
+自然与旅行	suitcase	suitcase	行李 出差 酒店
+自然与旅行	map	map	地图 路线 城市 地理
+自然与旅行	mappin	mappin.and.ellipse	地点 打卡 位置 本地
+自然与旅行	car	car	汽车 车 自驾 驾驶 新能源车
+自然与旅行	bike	bicycle	骑行 自行车 单车
+自然与旅行	tram	tram	地铁 火车 高铁 交通
+自然与旅行	tent	tent	露营 户外 徒步
+自然与旅行	mountain	mountain.2	山 登山 爬山 风景
+自然与旅行	tree	tree	树 自然 森林 园艺 植物
+自然与旅行	leaf	leaf	绿色 环境 生态 养生 中医
+自然与旅行	flower	camera.macro	花 花艺 鲜花
+自然与旅行	sun	sun.max	晴天 夏天 阳光
+自然与旅行	moon	moon	夜 月亮 晚安 星座
+自然与旅行	flame	flame	热门 爆款 火 热榜
+自然与旅行	bird	bird	鸟 观鸟
+自然与旅行	globeAsia	globe.asia.australia	环球 全球 亚洲 环游
+自然与旅行	beach	beach.umbrella	海边 海滩 沙滩 海岛
+自然与旅行	sailboat	sailboat	帆船 航海 游艇
+自然与旅行	ferry	ferry	轮渡 邮轮 坐船
+自然与旅行	bus	bus	公交 大巴 巴士
+自然与旅行	fuel	fuelpump	加油 油价 加油站
+自然与旅行	charger	ev.charger	充电桩 电车
+自然与旅行	scooter	scooter	电动车 滑板车 小电驴
+自然与旅行	motorcycle	motorcycle	摩托 机车 摩旅
+自然与旅行	parking	parkingsign	停车 停车场 车位
+自然与旅行	signpost	signpost.right	指路 方向 路标 岔路口
+自然与旅行	compass	location.north.circle	指北 方位 指南针
+自然与旅行	lodge	house.lodge	民宿 小屋 别墅 度假屋
+自然与旅行	weather	cloud.sun	天气 气象 预报 多云
+自然与旅行	rain	cloud.rain	下雨 雨 雨天 梅雨
+自然与旅行	snow	snowflake	冬天 雪 冰雪 滑冰 下雪
+自然与旅行	wind	wind	空气 通风 刮风
+自然与旅行	tornado	tornado	台风 灾害 自然灾害 龙卷风
+自然与旅行	rainbow	rainbow	彩虹 lgbt 多元
+自然与旅行	sunrise	sunrise	早起 日出 早晨 清晨
+自然与旅行	sunset	sunset	日落 黄昏 傍晚
+自然与旅行	stars	moon.stars	星空 天文 宇宙 观星
+自然与旅行	waves	water.waves	大海 冲浪 河流
+自然与旅行	fish	fish	鱼 钓鱼 水族 海鲜
+自然与旅行	hare	hare	兔子
+自然与旅行	tortoise	tortoise	乌龟 慢生活
+自然与旅行	ant	ant	昆虫 虫子 蚂蚁
+自然与旅行	lizard	lizard	爬宠 蜥蜴 爬行动物
+自然与旅行	finish	flag.checkered	终点 赛车 f1 赛道
+自然与旅行	takeoff	airplane.departure	起飞 航班 航空 飞行
+影音娱乐	film	film	电影 影视 短片 影评
+影音娱乐	tv	tv	电视剧 综艺 追剧 节目 动漫 番剧
+影音娱乐	video	video	~视频 拍摄 短视频 直播 口播
+影音娱乐	play	play.circle	播放 教学视频 油管
+影音娱乐	music	music.note	音乐 歌 乐器 歌曲 乐队
+影音娱乐	headphones	headphones	耳机 播客 有声书 听书
+影音娱乐	mic	mic	录音 配音 演讲 访谈 播音 声音 音频
+影音娱乐	game	gamecontroller	游戏 电竞 手游 抽奖
+影音娱乐	puzzlePiece	puzzlepiece	拼图 益智 积木 乐高
+影音娱乐	ticket	ticket	演出 门票 展览 看展 娱乐 八卦
+影音娱乐	karaoke	music.mic	唱歌 k歌 ktv
+影音娱乐	guitar	guitars	吉他 民谣 弹唱
+影音娱乐	piano	pianokeys	钢琴 弹琴 键盘乐器
+影音娱乐	playlist	music.note.list	歌单 playlist 曲库
+影音娱乐	radio	radio	收音机 电台 广播
+影音娱乐	disc	opticaldisc	唱片 黑胶 专辑
+影音娱乐	speaker	hifispeaker	音响 音箱 hifi
+影音娱乐	dice	dice	桌游 骰子 运气 狼人杀 剧本杀
+影音娱乐	cards	suit.club	扑克 纸牌 卡牌
+影音娱乐	chess	checkerboard.rectangle	棋 象棋 围棋 国际象棋 下棋
+影音娱乐	series	rectangle.stack	系列 连载 剧集 合辑
+影音娱乐	arcade	arcade.stick	街机 怀旧 复古游戏
+影音娱乐	livephoto	livephoto	实况 动态照片
+影音娱乐	debate	bubble.left.and.exclamationmark.bubble.right	吐槽 争议 骂战 撕
+影音娱乐	chatroom	person.2.wave.2	群聊 闲聊 聊天室
+影音娱乐	child	figure.child	儿童 小朋友 少儿
+钱与购物	yen	yensign.circle	钱 赚钱 变现 收入 财务 财富 搞钱 副业
+钱与购物	dollar	dollarsign.circle	美元 外汇 出海 外贸 汇率 换汇
+钱与购物	bitcoin	bitcoinsign.circle	比特币 加密货币 币圈 区块链 web3
+钱与购物	creditcard	creditcard	支付 信用卡 银行 ~消费
+钱与购物	banknote	banknote	现金 工资 薪资 预算 省钱 记账
+钱与购物	wallet	wallet.bifold	钱包 理财 存钱
+钱与购物	stocks	chart.xyaxis.line	股票 投资 基金 金融 经济
+钱与购物	cart	cart	购物 买 电商 种草 双十一
+钱与购物	bag	bag	网购 淘宝 包 奢侈品
+钱与购物	tagPrice	tag	优惠 价格 折扣 标签
+钱与购物	storefront	storefront	店铺 开店 门店 零售
+钱与购物	shipping	shippingbox	快递 物流 仓库 供应链 包裹
+钱与购物	scale	scalemass	对比 测评 评测 选购
+钱与购物	law	building.columns	法律 政策 政府 法规 税 制度
+钱与购物	euro	eurosign.circle	欧元 欧洲 欧洲市场
+钱与购物	giftcard	giftcard	卡券 礼品卡 积分 兑换
+钱与购物	wishlist	cart.badge.plus	加购 想买 心愿单 种草清单
+钱与购物	receipt	receipt	发票 账单 小票 报销
+钱与购物	refund	arrow.uturn.left.circle	退款 返现 退货
+钱与购物	genuine	checkmark.seal	正品 官方 靠谱 认证过
+钱与购物	scam	exclamationmark.shield	诈骗 骗局 反诈 防骗
+钱与购物	membercard	wallet.pass	会员卡 卡包 票夹
+钱与购物	vote	hand.raised	投票 举手 表决
+符号	star	star	~收藏 星标 ~推荐 必看 精华
+符号	bookmark	bookmark	书签 备用
+符号	bell	bell	提醒 通知 公告
+符号	exclamation	exclamationmark.circle	避坑 警告 注意 踩坑 教训
+符号	info	info.circle	~说明 ~介绍 科普
+符号	checkmark	checkmark.circle	完成 已看 已读 结论
+符号	clock	clock	~时间 稍后看 时间管理
+符号	hourglass	hourglass	等待 长期 进度
+符号	at	at	账号 博主 作者
+符号	diamond	diamond	钻石 高级 珍藏
+符号	crown	crown	皇冠 顶级 会员
+符号	hand	hand.thumbsup	点赞 好评 赞
+符号	circle	circle	~默认 ~通用 ~普通
+符号	hashtag	number	话题 井号 标签页
+符号	paperclip	paperclip	附件 回形针
+符号	archive	archivebox	封存 过期 旧物
+符号	xmark	xmark.circle	不推荐 放弃 失败
+符号	edit	square.and.pencil	编辑 修改 改写
+符号	draft	circle.dotted	未完成 半成品 待完善 草稿
+符号	rewatch	arrow.uturn.backward	回看 重温 二刷 再看
+符号	repeat	repeat	重复 每天 每周 例行
+符号	discover	sparkle.magnifyingglass	新发现 宝藏 冷门
+符号	hide	eye.slash	隐藏 不想看 屏蔽
+符号	thumbsdown	hand.thumbsdown	差评 踩雷 不好用 避雷
+符号	wave	hand.wave	你好 问候 打招呼
+符号	infinity	infinity	无限 永久 长期主义
+符号	seal	seal	印章 盖章
+符号	alarm	light.beacon.max	紧急 警报 加急
+符号	versus	flag.2.crossed	对决 竞争
+符号	thanks	hands.sparkles	感谢 谢谢 感恩
+符号	guide	hand.point.up.left	指引 新手 上手
+符号	cheer	bolt.heart	激励 鼓励 正能量 动力

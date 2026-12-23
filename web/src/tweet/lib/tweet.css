@@ -1,0 +1,161 @@
+/* 一条推文的零件：列表那一行和详情共用。改了配图的样子，列表 rowHeight.ts 里估的高照着改 */
+
+.tw-link { color: var(--c-x-blue); text-decoration: none; }
+a.tw-link:hover { text-decoration: underline; text-underline-offset: var(--sp-2); }
+
+/* 配图：列表和引用卡片里怎么排在 wall.css，详情里一张接一张往下排（下面的 tw-media-stack）。
+   每一张各自圆角、各画一圈极细的边，盖在图上面 */
+.tw-media {
+  position: relative;
+  width: 100%;
+  min-height: 0; /* 高只照写上的比例：不写这句，苹果的内核会让裁掉一截的图（长图、公众号封面）把框撑回原图的高，网页检查的浏览器没这个毛病 */
+  margin-top: var(--sp-12);
+}
+
+.tw-media-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r-float);
+  background: var(--c-fill);
+}
+
+.tw-media-cell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--sh-image-edge);
+  pointer-events: none;
+}
+
+/* 详情里每张铺满宽度，高度按它自己的比例；之间隔 sp-8，一眼看出是几张（待定第 28 张：连成一整块时以为是一张） */
+.tw-media-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+
+.tw-media-stack > .tw-media-cell { border-radius: var(--r-block); }
+
+/* 每张自己裁圆角：放大镜的焦点框画在格子里面，不被裁掉 */
+.tw-media-stack .tw-media-zoom.part-focus:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+
+.tw-media-cell > .picture,
+.tw-video > .picture,
+.tw-clip {
+  width: 100%;
+  height: 100%;
+}
+
+.tw-clip {
+  display: block;
+  object-fit: cover;
+  background: var(--c-fill);
+}
+
+.tw-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  cursor: pointer;
+}
+
+/* 详情里下好了的图片：整张是一颗看不见的按钮，点了看大图；鼠标是放大镜，不用解释就知道能点开 */
+.tw-media-zoom {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: zoom-in;
+}
+
+/* 动图：左下角一个深色半透明的小角标 */
+.tw-media-badge {
+  position: absolute;
+  left: var(--sp-8);
+  bottom: var(--sp-8);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  color: var(--c-on-scrim);
+  pointer-events: none;
+}
+
+/* 按意思搜命中的那一格（搜索第 07 张）：那圈细边换成强调色的框；视频、动图右下角写命中的那一秒 */
+.tw-media-cell[data-hit]::after { box-shadow: var(--sh-hit); }
+
+.tw-media-time { left: auto; right: var(--sp-8); }
+
+/* 命中的不在行里：配图下面一行，一小张框着的图加一句话 */
+.tw-hit-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-top: var(--sp-8);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.tw-hit-thumb {
+  flex: none;
+  width: var(--hit-thumb);
+  height: var(--hit-thumb);
+  border-radius: var(--r-row);
+}
+
+/* 视频：正中一个深色半透明的圆，里面白三角 */
+.tw-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--h-play);
+  height: var(--h-play);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  color: var(--c-on-scrim);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+/* 封面从原网站拿不来、换成了替换图：播放标记不画（替换图上只有「原视频已不可访问」） */
+.picture[data-phase='lost'] ~ .tw-play { display: none; }
+
+/* 列表里的：真能点，在这一格里放（和详情里没开始放时的那颗一个样子） */
+.tw-play-here { padding: 0; border: 0; pointer-events: auto; transition: scale var(--dur-control) var(--ease-control), background-color var(--dur-fast); }
+.tw-play-here:hover { scale: var(--play-hover-scale); background: var(--c-scrim-hover); }
+.tw-play-here:active { scale: var(--play-press-scale); }
+
+/* 没下成：灰底上居中一句原因 */
+.tw-media-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-16);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+/* 「译」小标：和「作者补充」一样的灰底小胶囊 */
+.tw-translated {
+  flex: none;
+  align-self: center;
+  margin-left: var(--sp-2);
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  font: var(--type-micro);
+  line-height: var(--h-badge);
+  color: var(--c-text-2);
+}

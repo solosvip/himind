@@ -1,0 +1,23 @@
+/* 行里的小按钮：28 的正圆（小号 24），平时图标灰，悬停浅灰圆、图标变深，按住再深一点 */
+.row-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-row-btn);
+  height: var(--h-row-btn);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-icon);
+  cursor: default;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+
+.row-button[data-size='sm'] { width: var(--h-tag); height: var(--h-tag); }
+.row-button:enabled:not([aria-disabled='true']):hover { background-color: var(--c-fill); color: var(--c-text); }
+.row-button:enabled:not([aria-disabled='true']):active { background-color: var(--c-fill-press); color: var(--c-text); }
+.row-button:disabled { color: var(--c-text-3); }
+.row-button > .status-dot[data-state] { background: currentColor; }
+.row-button[aria-pressed='true'] { color: var(--c-accent); }
+.row-button[data-tone='star'][aria-pressed='true'] { color: var(--c-star); }

@@ -1,0 +1,37 @@
+/* 拖文件进窗口（照新原型 样式-文件.css「拖文件进窗口」）：整个窗口蒙一层浅色，中间一张虚线框的卡片说松手会收到哪；点不到，松手由窗口接 */
+.drop-veil {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drop);
+  display: grid;
+  place-items: center;
+  padding: var(--sp-24);
+  background: var(--c-drop-veil);
+  backdrop-filter: var(--drop-blur);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur-fast), visibility var(--dur-fast);
+}
+.drop-veil[data-on] { opacity: 1; visibility: visible; }
+
+.drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-8);
+  width: min(var(--drop-card-w), 100%);
+  padding: var(--sp-48) var(--sp-24);
+  border: var(--drop-edge-w) dashed var(--c-drop-edge);
+  border-radius: var(--r-group);
+  background: var(--c-drop-card);
+  text-align: center;
+  transform: scale(var(--drop-in-scale));
+  transition: transform var(--dur-control) var(--ease-out);
+}
+.drop-veil[data-on] .drop-card { transform: none; }
+
+.drop-icon { display: grid; place-items: center; width: var(--drop-icon); height: var(--drop-icon); border-radius: var(--r-full); background: var(--c-accent); color: var(--c-on-accent); }
+.drop-icon .icon { color: var(--c-on-accent); }
+.drop-title { margin-top: var(--sp-8); font: var(--type-title-sm); color: var(--c-text); }
+.drop-note { font: var(--type-ui); color: var(--c-text-2); }

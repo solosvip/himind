@@ -1,0 +1,33 @@
+{
+  "name": "himind-web",
+  "private": true,
+  "version": "0.0.0",
+  "description": "himind 窗口里的全部界面（React + TypeScript），打包后装进 himind.app",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint:boundaries": "node tools/checkBoundaries.mjs",
+    "build": "vite build",
+    "check": "zsh checks/check.sh",
+    "check:browser": "zsh checks/browserCheck.sh",
+    "test:tools": "node --test tools/checkBoundaries.test.mjs"
+  },
+  "dependencies": {
+    "@videojs/react": "10.7.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "dependency-cruiser": "18.7.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.7",
+    "vitest": "5.1.0"
+  }
+}

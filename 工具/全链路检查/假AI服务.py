@@ -1,0 +1,71 @@
+# 全链路检查用的假 AI 服务（第 1 段第 22 张工单）：照 OpenAI 通用格式回话，不调真接口。
+# 用法：python3 假AI服务.py <端口> <记录文件>
+#   POST /v1/chat/completions：带着「Bearer sk-e2e-good」、模型名是 fake-model 才回话，别的照真接口那样回 401、404。
+#   每问一回往记录文件里追加一行：带的 Authorization 和模型名（检查看密钥是不是从钥匙串里拿出来带上的）。
+#   翻译（第 23 张工单）：用户说的是一段 [{"id", "text"}] 的 JSON，就照同样格式回，每段前面加「译文：」（标题的 # 留在最前面，和真模型照要求保留记号一样）；别的回「好」。
+#   POST /v1/audio/transcriptions（视频转文字第 01 张，转文字.sh）：带着「Bearer sk-e2e-speech」、模型名是 fake-whisper 才回话，
+#   照 OpenAI 的 verbose_json 回一段「全链路检查转出的话」（0～1.5 秒）；记录文件里一样记一行带的 Authorization 和模型名。
+import json
+import re
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+KEY = "sk-e2e-good"
+MODEL = "fake-model"
+SPEECH_KEY = "sk-e2e-speech"
+SPEECH_MODEL = "fake-whisper"
+SAID = "全链路检查转出的话"
+port, log = int(sys.argv[1]), sys.argv[2]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, status, body):
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def note(self, auth, model):
+        with open(log, "a", encoding="utf-8") as out:
+            out.write(json.dumps({"authorization": auth, "model": model}) + "\n")
+
+    def speech(self, raw, auth):
+        # 表单里 name="model" 那一格的值（multipart/form-data，各格之间是 \r\n）
+        form = raw.decode("utf-8", "replace").split("\r\n")
+        model = next((form[n + 2] for n, line in enumerate(form) if 'name="model"' in line and n + 2 < len(form)), None)
+        self.note(auth, model)
+        if auth != f"Bearer {SPEECH_KEY}":
+            return self.reply(401, {"error": {"message": "Incorrect API key provided"}})
+        if model != SPEECH_MODEL:
+            return self.reply(404, {"error": {"message": f"The model `{model}` does not exist"}})
+        self.reply(200, {"task": "transcribe", "duration": 2.0, "text": SAID, "segments": [{"id": 0, "start": 0.0, "end": 1.5, "text": SAID}]})
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        auth = self.headers.get("Authorization", "")
+        if self.path == "/v1/audio/transcriptions":
+            return self.speech(raw, auth)
+        body = json.loads(raw or b"{}")
+        self.note(auth, body.get("model"))
+        if self.path != "/v1/chat/completions":
+            return self.reply(404, {"error": "Not Found"})
+        if auth != f"Bearer {KEY}":
+            return self.reply(401, {"error": {"message": "Incorrect API key provided"}})
+        if body.get("model") != MODEL:
+            return self.reply(404, {"error": {"message": f"The model `{body.get('model')}` does not exist"}})
+        said = (body.get("messages") or [{}])[-1].get("content", "")
+        try:
+            pieces = json.loads(said)
+            content = json.dumps([{"id": one["id"], "text": re.sub(r"^(#{1,6} )?", lambda m: (m.group(1) or "") + "译文：", one["text"], count=1)}
+                                  for one in pieces], ensure_ascii=False)
+        except (ValueError, TypeError, KeyError):
+            content = "好"
+        self.reply(200, {"choices": [{"index": 0, "message": {"role": "assistant", "content": content}}]})
+
+    def log_message(self, *args):
+        pass
+
+
+HTTPServer(("127.0.0.1", port), Handler).serve_forever()

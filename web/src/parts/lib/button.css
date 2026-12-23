@@ -1,0 +1,74 @@
+/* 主要、次要、危险按钮：胶囊形、13 号字；小号 26 高、12 号字。写成一段字的按钮：强调色字，不垫底。
+   悬停、按下是在底色上再盖一层灰（--button-over），不换掉底色；不能点的、在做的不跟着鼠标变 */
+.button {
+  --button-bg: var(--c-fill);
+  --button-over: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-6);
+  height: var(--h-btn);
+  padding: 0 var(--sp-16);
+  border: 0;
+  border-radius: var(--r-full);
+  background: linear-gradient(var(--button-over), var(--button-over)) var(--button-bg);
+  font: var(--type-ui);
+  color: var(--c-text);
+  white-space: nowrap;
+  cursor: default;
+  transition: background-color var(--dur-fast), color var(--dur-fast), opacity var(--dur-fast);
+}
+
+.button > .icon { color: var(--c-text-2); }
+.button > .status-dot[data-state] { background: currentColor; }
+.button:enabled:not([aria-disabled='true']):hover { --button-bg: var(--c-fill-press); }
+.button:enabled:not([aria-disabled='true']):active { --button-bg: var(--c-fill-press); --button-over: var(--c-hover); }
+.button:disabled,
+.button:disabled > .icon { color: var(--c-text-3); }
+
+.button[data-size='sm'] {
+  height: var(--h-btn-sm);
+  padding: 0 var(--sp-12);
+  font: var(--type-caption);
+}
+
+/* 主要：强调色底白字 */
+.button[data-variant='primary'] { --button-bg: var(--c-accent); color: var(--c-on-accent); }
+.button[data-variant='primary'] > .icon { color: inherit; }
+.button[data-variant='primary']:enabled:not([aria-disabled='true']):hover { --button-bg: var(--c-accent); --button-over: var(--c-hover); }
+.button[data-variant='primary']:enabled:not([aria-disabled='true']):active { --button-bg: var(--c-accent-press); --button-over: transparent; }
+.button[data-variant='primary']:disabled { color: var(--c-on-accent); opacity: var(--disabled-opacity); }
+
+/* 浅灰分组块里（外面那层写 data-surface="group"：设置的分组块、第一次打开那一屏）：次要按钮白底带一层轻影，灰上不叠灰；
+   悬停、按下照样在白底上盖一层灰（DESIGN.md「骨架」） */
+[data-surface='group'] .button[data-variant='secondary'] { --button-bg: var(--c-block); box-shadow: var(--sh-control); }
+[data-surface='group'] .button[data-variant='secondary']:enabled:not([aria-disabled='true']):hover { --button-bg: var(--c-block); --button-over: var(--c-hover); }
+[data-surface='group'] .button[data-variant='secondary']:enabled:not([aria-disabled='true']):active { --button-bg: var(--c-block); --button-over: var(--c-press); }
+
+/* 危险：淡红底红字 */
+.button[data-variant='danger'] { --button-bg: var(--c-danger-soft); color: var(--c-danger-text); }
+.button[data-variant='danger'] > .icon { color: inherit; }
+.button[data-variant='danger']:enabled:not([aria-disabled='true']):hover { --button-bg: var(--c-danger-soft); --button-over: var(--c-hover); }
+.button[data-variant='danger']:enabled:not([aria-disabled='true']):active { --button-bg: var(--c-danger-soft); --button-over: var(--c-press); }
+.button[data-variant='danger']:disabled,
+.button[data-variant='danger']:disabled > .icon { color: var(--c-text-3); }
+
+/* 写成一段字的按钮（「查看」「全部展开」）：强调色字，悬停加下划线；点的范围不小于 hit-min */
+.button[data-variant='plain'] {
+  --button-bg: transparent;
+  height: auto;
+  min-height: var(--hit-min);
+  padding: 0;
+  border-radius: 0;
+  font: inherit;
+  color: var(--c-accent);
+  cursor: pointer;
+}
+.button[data-variant='plain'] > .icon { color: inherit; }
+.button[data-variant='plain']:enabled:not([aria-disabled='true']):hover {
+  --button-bg: transparent;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-2);
+}
+.button[data-variant='plain']:enabled:not([aria-disabled='true']):active { --button-bg: transparent; --button-over: transparent; color: var(--c-accent-press); }
+.button[data-variant='plain']:disabled { color: var(--c-text-3); cursor: default; }

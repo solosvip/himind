@@ -1,0 +1,32 @@
+/* 悬停说明：深灰小条，12 号字，快捷键用更淡的字跟在后面（不画键帽）；很长的（文件路径）折行。
+   出来、收起都是淡入淡出加一点点位移（悬停那一档的快慢），不挡鼠标。
+   新原型踩过的坑：知识库正文里的提示框（蓝的「和我的关系」）原来和悬停说明同名，整块被当成悬停说明藏到了窗口左上角。
+   以后做知识库正文时，提示框别用 tooltip 这个名字，并把 新原型/检查/提示框看得见.js 的前一半（提示框排在正文里、看得见）搬过来 */
+.tooltip {
+  position: fixed;
+  z-index: var(--z-tip);
+  left: 0;
+  top: 0;
+  max-width: var(--tip-max-w);
+  padding: var(--sp-4) var(--sp-8);
+  border-radius: var(--r-row);
+  background: var(--c-tip-bg);
+  box-shadow: var(--sh-tip-edge), var(--sh-tip);
+  font: var(--type-caption);
+  color: var(--c-tip-text);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--sp-2)));
+  transition: opacity var(--dur-fast), transform var(--dur-fast);
+}
+
+.tooltip[data-side='above'] { transform: translateY(var(--sp-2)); }
+.tooltip[data-on] { opacity: 1; transform: none; }
+.tooltip-key { margin-left: var(--sp-8); font: var(--type-caption); color: var(--c-tip-key); }
+
+/* 减少动态效果（第 40 张工单）：收着时就在出来的位置，只淡入淡出 */
+@media (prefers-reduced-motion: reduce) {
+  .tooltip,
+  .tooltip[data-side='above'] { transform: none; transition: opacity var(--dur-fast); }
+}

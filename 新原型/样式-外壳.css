@@ -1,0 +1,203 @@
+/* PROTOTYPE — 窗口骨架：底板 | 侧栏 | 内容板（上面放白块：列表、详情）。规矩写在 DESIGN.md「骨架」；这里只引用令牌。
+   三层都是玻璃：底板透出约三成桌面，侧栏实一点，内容板透一点；窗口不在前台时都变平、不透（令牌里「窗口在后台」那一组）。
+   原型里的「桌面」是令牌 --wallpaper；每层玻璃 = 自己的颜色叠在同一张桌面上（background-attachment: fixed），不靠一层层 backdrop-filter 套着糊，哪个浏览器都一样 */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--wallpaper); background-attachment: fixed; font: var(--type-ui); color: var(--c-text); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; text-wrap: pretty; }
+h1, h2, h3, .ar-title, .kb-row-title { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+button, input, textarea { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+img { display: block; }
+code { font: var(--type-mono); }
+mark { padding: 0 var(--sp-2); border-radius: var(--r-xs); background: var(--c-mark); color: inherit; }
+::selection { background: var(--c-accent-soft); }
+.ic { display: inline-grid; place-items: center; flex: none; }
+.grow { flex: 1; min-width: 0; }
+.row { display: flex; align-items: center; gap: var(--sp-8); }
+.muted { color: var(--c-text-2); } .faint { color: var(--c-text-3); }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.no-anim, .no-anim * { transition: none !important; }
+
+/* 工具栏盖在各自那块白的顶上（照 Craft：按钮跟着自己那一块走，一眼看得出管哪块）：白块从内容板顶上留一圈边开始，工具栏那一条在白块里面 */
+.win { --toolbar-h: var(--tb-band); --stage-top: var(--block-inset); --traffic-y: calc(var(--block-inset) + var(--tb-band) / 2); --block-gap: var(--block-inset); }
+
+/* ===== 底板：整个窗口 =====
+   三块玻璃都是「桌面 → 拉到 glass-lum 的亮度、只留颜色（luminosity）→ 盖一层白」：深色、鲜艳的桌面上玻璃也一样亮 */
+.win { position: fixed; inset: 0; display: flex; gap: var(--panel-gap); padding: var(--win-inset); background: linear-gradient(var(--glass-base), var(--glass-base)), linear-gradient(var(--glass-lum), var(--glass-lum)), var(--wallpaper); background-blend-mode: normal, luminosity, normal; background-attachment: fixed; }
+
+/* ===== 侧栏：实一点的玻璃板，一栏装下全部导航 =====
+   收起时整块往左滑出窗口（和系统侧栏一样），后面的内容板跟着它的右边走 */
+.sb { position: relative; z-index: 3; flex: none; width: var(--sidebar-w); overflow: hidden; border-radius: var(--r-panel); background: linear-gradient(var(--glass-side), var(--glass-side)), linear-gradient(var(--glass-lum), var(--glass-lum)), var(--wallpaper); background-blend-mode: normal, luminosity, normal; background-attachment: fixed; box-shadow: var(--glass-edge), var(--sh-panel); transition: margin-left var(--dur-layout) var(--ease-layout), visibility 0s; }
+.sb-inner { display: flex; flex-direction: column; width: var(--sidebar-w); height: 100%; }
+.win[data-scope="closed"] .sb { margin-left: calc(-1 * (var(--sidebar-w) + var(--panel-gap))); visibility: hidden; pointer-events: none; transition: margin-left var(--dur-layout) var(--ease-layout), visibility 0s var(--dur-layout); }
+/* 侧栏浮出来：拖东西时、鼠标停在窗口最左边时、点「显示侧栏」却放不下时；用完收回。进出都是整块从窗口左边外面滑进滑出 */
+.win[data-peek] .sb { position: fixed; z-index: 40; top: var(--win-inset); bottom: var(--win-inset); left: var(--win-inset); margin: 0; visibility: visible; pointer-events: auto; box-shadow: var(--glass-edge), var(--sh-float); transition: none; animation: peek-in var(--dur-layout) var(--ease-layout); }
+.win[data-peek="out"] .sb { pointer-events: none; animation: peek-out var(--dur-layout) var(--ease-layout) forwards; }
+@keyframes peek-in { from { transform: translateX(calc(-100% - 2 * var(--sp-48))); } }
+@keyframes peek-out { to { transform: translateX(calc(-100% - 2 * var(--sp-48))); } }
+/* 侧栏收起时，窗口最左边一条看不见的感应带：鼠标停上去侧栏浮出来 */
+.sb-edge { display: none; position: fixed; z-index: 35; left: 0; top: 0; bottom: 0; width: 6px; }
+.win[data-scope="closed"]:not([data-peek]) .sb-edge { display: block; }
+/* 顶上一行：窗口按钮和「隐藏侧栏」，中线和工具栏上的按钮对齐 */
+.sb-top { display: flex; flex: none; align-items: center; height: calc(2 * var(--traffic-y)); padding: 0 var(--sp-12) 0 var(--sp-20); }
+.sb-top .btn-row { margin-left: auto; }
+/* 窗口按钮：整个窗口一份，钉在左上角、浮在侧栏和详情上面；中线和工具栏上的按钮对齐。列表工具栏里那份（room）只占位置 */
+.traffic { display: flex; flex: none; gap: var(--sp-8); }
+.win > .traffic { position: absolute; z-index: 50; left: calc(var(--win-inset) + var(--sp-20)); top: calc(var(--win-inset) + var(--traffic-y)); transform: translateY(-50%); pointer-events: none; }
+.traffic.room { visibility: hidden; }
+.traffic i { width: 12px; height: 12px; border-radius: var(--r-full); background: var(--c-traffic-close); box-shadow: inset 0 0 0 .5px var(--c-hairline); }
+.traffic i:nth-child(2) { background: var(--c-traffic-min); } .traffic i:nth-child(3) { background: var(--c-traffic-zoom); }
+.win[data-inactive] .traffic i { background: var(--c-fill-press); }
+
+/* 来源列表、分类、作者：同一套行。图标在 20 宽的一列里居中，文字从同一条线开始，数字右对齐 */
+.sb-nav { flex: none; padding: 0 var(--sb-pad) var(--sp-2); }
+.sb-sec { display: flex; align-items: center; gap: var(--sp-4); height: var(--h-row); margin-top: var(--sp-8); padding: 0 var(--sp-4) 0 var(--row-pad); font: var(--type-ui-strong); color: var(--c-text-2-glass); }
+.sb-sec:first-child { margin-top: 0; }
+.sb-row { display: flex; align-items: center; gap: var(--lead-gap); height: var(--h-row); padding: 0 var(--row-pad); border-radius: var(--r-row); cursor: default; transition: background var(--dur-fast); }
+.sb-row:hover { background: var(--c-hover); }
+.sb-row.on { background: var(--c-select); }
+.sb-row.press { background: var(--c-select); transition: none; }   /* 按下的那一刻就是选中的样子，不等松手（和访达侧栏一样）；press 由 基础.js 的「按下反馈」加 */
+.sb:has(.scope-row.on) .sb-row.on { background: var(--c-select-quiet); }   /* 下面分类栏里已经有一行选着（看的是这个来源的哪一部分）：来源这一行退成浅一档，侧栏里只有一处是实的 */
+.sb-row[hidden] { display: none; }   /* 还没收过东西的来源不列（外壳.js） */
+/* 侧栏导航（知识库、各来源）的图标是强调色，选中也不变（和访达一样，满屏灰太单调）；窗口在后台时变灰。下面那一栏（分类、作者、设置目录）的图标照旧是灰的 */
+.sb-lead { display: grid; place-items: center; flex: none; width: var(--lead-w); color: var(--c-accent); }
+.win[data-inactive] .sb-lead { color: var(--c-icon); }
+.sb-label { flex: 1; min-width: 0; overflow: hidden; font: var(--type-ui); text-overflow: ellipsis; white-space: nowrap; }
+.sb-count { font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2-glass); }
+.sb-scope { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.sb-scope > .scope-list { flex: 1; min-height: 0; overflow: auto; }
+/* 侧栏下半截（分类、作者）自己能滚：上下还有东西时那一头淡出去，看得出还能滚，不在一行字中间硬切；滚到头那一头就不淡。
+   跟着滚动位置走（滚动驱动的动画），放得下不用滚时两头都不淡 */
+@property --fade-top { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes scroll-fade { 0% { --fade-top: 0px; --fade-bottom: var(--sp-24); } 6%, 94% { --fade-top: var(--sp-24); --fade-bottom: var(--sp-24); } 100% { --fade-top: var(--sp-24); --fade-bottom: 0px; } }
+.sb-scope > .scope-list { -webkit-mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); animation: scroll-fade linear both; animation-timeline: scroll(self); }   /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+/* 底部：正在进行的任务，和设置、设计规范、快捷键 */
+.sb-foot { display: flex; flex: none; flex-direction: column; gap: var(--sp-6); padding: var(--sp-8) var(--sb-pad) var(--sp-12); }
+.sb-task { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-8) var(--row-pad); border: 0; border-radius: var(--r-row); background: var(--c-hover); text-align: left; cursor: default; transition: background var(--dur-fast); }
+.sb-task:hover { background: var(--c-select-quiet); }
+.sb-task-row { display: flex; align-items: center; gap: var(--lead-gap); font: var(--type-caption); color: var(--c-text-2-glass); }
+.sb-task-row .proc-dot { margin: 0 var(--sp-6); }   /* 8 的点放进 20 宽的图标列正中 */
+.sb-foot-row { display: flex; gap: var(--sp-2); padding-left: calc(var(--row-pad) + (var(--lead-w) - var(--h-row-btn)) / 2); }
+
+/* 侧栏收起时：「显示侧栏」挪到列表工具栏左边、窗口按钮后面；铺满阅读、窗口窄到只显示一栏时，详情工具栏左边给窗口按钮让出位置，关闭按钮落在「显示侧栏」原来的地方 */
+.tb-sbback { display: none; position: absolute; left: var(--sp-12); top: 0; bottom: 0; align-items: center; gap: var(--sp-16); }
+.win[data-scope="closed"]:not([data-detail="full"]) .tb-sbback { display: flex; }
+.win[data-scope="closed"]:not([data-detail="full"]) .tb-list { --tb-min-l: 126px; }   /* 窗口按钮 + 「显示侧栏」后面隔 8，和按钮之间一样 */
+/* 侧栏收起又开着详情时列表最窄、工具栏最挤：左边已经让给窗口按钮，右边的按钮也不再退到内容线，贴着白块边留 12，地方留给标题 */
+.win[data-scope="closed"][data-detail="split"] .tb-list { padding-right: calc(var(--sp-12) + var(--sbw, 0px)); }
+.win[data-detail="full"] .tb-detail, .win[data-detail="overlay"] .tb-detail { --tb-min-l: 80px; }
+.win[data-detail="overlay"] .cap-full { display: none; }   /* 一次只显示一栏时详情本来就铺满，不再有「铺满阅读」按钮 */
+
+/* ===== 内容板：透一点的玻璃板，上面放白块（收藏和知识库盖一层纸、详情不垫白块；玻璃和纸的底色都在 样式-纸.css） ===== */
+.stage { position: relative; display: flex; flex: 1; min-width: 0; padding: var(--stage-top) var(--block-inset) var(--block-inset); border-radius: var(--r-panel); box-shadow: var(--glass-edge), var(--sh-panel); }
+.pane { position: relative; min-width: 0; height: 100%; }
+/* 白块：每一栏的滚动区就是一块白，顶到头、工具栏浮在上面（上面的内边距让开它）。里面吸顶的东西 top 从 0 算——浏览器算吸顶位置时已经扣掉这段内边距，再加 --toolbar-h 就多让出一截 */
+.scroller { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: auto; overscroll-behavior: contain; padding-top: var(--toolbar-h); border-radius: var(--r-block); background: var(--c-block); box-shadow: var(--sh-block); }
+/* 设置的内容直接写在内容板玻璃上；这是工作区属性，离开设置便恢复普通列表的白块。 */
+.list-scroll.on-glass { background: none; box-shadow: none; }
+/* 列表栏定宽（开着详情时 648），详情吃掉剩下的全部：拖窗口、侧栏滑进滑出时多出来少掉的宽度都落在详情上。
+   列表的宽度只在点出来的变化（开关详情、铺满）时带动画；拖窗口的那几帧直接到位 */
+.list-pane { z-index: 1; flex: none; width: var(--list-cur, 100%); transition: opacity var(--dur-layout), width var(--dur-layout) var(--ease-layout); }
+.win.win-resize .list-pane { transition: opacity var(--dur-layout); }
+/* 有时间轴的列表：右边让出一条窄道给它（像滚动条一样），左边也让出一样宽，内容左右对称（每个白块只有两条竖线）；
+   窗口够宽、两边本来就空着时，让出的那一截落在空白里，看不出来 */
+.list-scroll { padding-inline: var(--lane, 0px); scroll-padding-top: calc(var(--toolbar-h) + var(--list-top)); }   /* 滚进视线的那一条停在第一条的位置，不钻到工具栏下面 */
+.list-scroll.has-rail { scrollbar-width: none; }
+.list-scroll.has-rail::-webkit-scrollbar { display: none; }
+.win[data-detail="full"] .list-pane { opacity: 0; pointer-events: none; }
+.detail-pane { z-index: 2; flex: 1 1 0; }
+/* 详情的内容跟着详情的宽度实时排；只有从右边推进来、退出去的那一下按最终宽度排好（内容整块滑进来，不边滑边折行） */
+.detail-inner { position: relative; width: 100%; height: 100%; }
+.detail-pane.sliding .detail-inner { width: var(--detail-target, 600px); }
+.win[data-detail="none"] .detail-pane { visibility: hidden; transition: visibility 0s var(--dur-layout); }
+/* 详情多宽：读的一组、看的一组各一档，外壳按来源给详情栏标上 data-kind；正文和工具栏都按这个 --col-w 居中、对齐 */
+.detail-pane { --col-pad: var(--detail-gutter); --col-w: calc(var(--detail-read-w) + 2 * var(--detail-gutter)); }
+.detail-pane[data-kind="media"] { --col-w: calc(var(--detail-media-w) + 2 * var(--detail-gutter)); }
+/* 铺满阅读：侧栏和列表让开，读的那一组正文排成居中的一栏（正文 + 两边各 --paper-pad）；滚动区照样铺满整块纸，在两边空白处也滚得动 */
+.win[data-detail="full"] .detail-pane.has-paper { --paper-w: calc(var(--detail-read-w) + 2 * var(--paper-pad)); }
+.win[data-detail="full"] .detail-pane.has-paper .tb-detail { --col-w: var(--paper-w); --col-pad: 0px; }
+.detail-pane .scroller { transition: left var(--dur-layout) var(--ease-layout), right var(--dur-layout) var(--ease-layout); }
+.win.win-resize .detail-pane .scroller { transition: none; }
+
+/* 分隔线：就是两块白之间那条玻璃缝，拖它改列表宽度，双击恢复 */
+.divider { position: relative; z-index: 20; flex: none; width: var(--block-gap); }
+.divider::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--block-gap) / 2 - var(--sp-4)); width: var(--sp-8); cursor: col-resize; }
+.win[data-detail="none"] .divider, .win[data-detail="overlay"] .divider, .win[data-detail="full"] .divider, .win[data-cover] .divider { display: none; }
+.resizing, .resizing * { cursor: col-resize !important; user-select: none; }
+
+/* 一次只显示一栏：详情盖在列表上面铺满。拖窗口跨过分界时（data-cover）详情的左边缘滑过去盖住列表、或退回去露出列表 */
+.win[data-detail="overlay"] .detail-pane, .win[data-cover] .detail-pane { position: absolute; z-index: 30; top: var(--stage-top); right: var(--block-inset); bottom: var(--block-inset); left: var(--block-inset); }
+.win[data-detail="overlay"] .detail-pane .scroller, .win[data-cover] .detail-pane .scroller { box-shadow: var(--sh-float); }
+@property --cover { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.win[data-cover] .detail-pane { left: var(--cover); transition: --cover var(--dur-layout) var(--ease-layout); }
+/* 盖过去、退回来的途中，关闭按钮跟着详情走，快碰到窗口按钮时才被推开 */
+.win[data-cover] .tb-detail { --tb-min-l: calc(var(--block-inset) + 80px - var(--cover)); }
+.scrim { position: absolute; inset: var(--stage-top) var(--block-inset) var(--block-inset); z-index: 25; border-radius: var(--r-block); background: var(--c-backdrop); opacity: 0; pointer-events: none; transition: opacity var(--dur-layout); }
+.win[data-detail="overlay"] .scrim { opacity: 1; pointer-events: auto; }
+/* 详情盖住列表时，列表的工具栏（标题、筛选、放大镜）跟着让开：只压暗列表那块白，工具栏那一条留给详情的按钮，不叠两层 */
+.tb-list { transition: opacity var(--dur-layout); }
+.win[data-detail="overlay"] .tb-list, .win[data-cover] .tb-list { opacity: 0; pointer-events: none; }
+.win[data-detail="overlay"].uncovering .tb-list { opacity: 1; }   /* 详情退出去的同时列表工具栏就淡回来，不等滑完 */
+/* 详情滑动的过程中，左边缘带一层很淡的影子，看得出它是从右边推进来的 */
+.detail-pane.moving .scroller { box-shadow: var(--sh-block), var(--sh-push); }
+
+/* 白块顶上工具栏那一条是毛玻璃（照 Craft）：内容滚上去时从它底下过，字糊成一团团透出来，最下面 16 淡出、不是一刀切。
+   底色是底下那块的颜色（--edge-c，平时是白块，知识库盖上来的条目是纸色）留 bar-mix */
+.edge { position: absolute; z-index: 9; top: 0; left: 0; right: 0; height: calc(var(--tb-band) + var(--sp-16)); border-radius: var(--r-block) var(--r-block) 0 0; background: color-mix(in srgb, var(--edge-c, var(--c-block)) var(--bar-mix), transparent); backdrop-filter: var(--bar-blur); -webkit-backdrop-filter: var(--bar-blur); -webkit-mask-image: linear-gradient(#000 calc(100% - var(--sp-16)), transparent); mask-image: linear-gradient(#000 calc(100% - var(--sp-16)), transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast); }   /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+
+/* ===== 工具栏：没有底色，标题贴内容的左线，按钮成组装进白胶囊、贴内容的右线 ===== */
+.tb { position: absolute; z-index: 10; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: var(--sp-8); height: var(--tb-band); pointer-events: none;
+  --col-l: calc(var(--lane, 0px) + max(0px, (100% - var(--sbw, 0px) - 2 * var(--lane, 0px) - var(--col-w, 100%)) / 2) + var(--col-pad, var(--sp-12)));
+  padding: 0 calc(var(--col-l) + var(--sbw, 0px)) 0 max(var(--tb-min-l, var(--sp-12)), var(--col-l)); }
+.tb > * { pointer-events: auto; }
+.tb > .grow { pointer-events: none; }
+.tb-left { display: contents; }   /* 左槽不占位：窗口按钮是绝对定位的，空槽也不该多出一个间距把标题往右推 */
+.tb-right { display: flex; align-items: center; gap: var(--sp-8); }
+.tb-title { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; }
+/* 工具栏里的作者（详情、作者页）：页面里已经有作者那一行时先不写，那一行看不见了才淡入（外壳.js 的 watchHead） */
+.tb.title-later .tb-title { opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control); }
+.tb.title-later.title-on .tb-title, .tb.title-later.sel-mode .tb-title { opacity: 1; transform: none; pointer-events: auto; }
+.tb-h { display: flex; align-items: center; gap: var(--sp-8); overflow: hidden; font: var(--type-title-sm); white-space: nowrap; text-overflow: ellipsis; }
+/* 列表最上面一行淡淡的说明（废纸篓不会自动清空……），和正文贴同一条内容线 */
+.list-note { padding: var(--sp-4) var(--row-x) var(--sp-12); font: var(--type-caption); color: var(--c-text-2); }
+.trash-note { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); }
+
+/* 不垫白块、直接放在底下那块板上的滚动区（详情）：工具栏那一条的毛玻璃换成底下那块板的颜色（--edge-c） */
+.scroller.bare { background: none; box-shadow: none; }
+.detail-pane.moving .scroller.bare { box-shadow: none; }   /* 滑进来的途中也不带影子：没有白块，影子会画出一个看不见的框 */
+/* ===== 列表里的选中、悬停：全应用同一种灰色圆角块（左右各缩进 8），焦点在列表时深一点、在详情时浅一点；不用彩色 ===== */
+.tw, .ar, .kb-row, .sr { isolation: isolate; }
+.tw::before, .ar::before, .kb-row::before, .sr::before { content: ''; position: absolute; z-index: -1; inset: 0 var(--row-inset); border-radius: var(--r-float); background: transparent; transition: background var(--dur-fast); pointer-events: none; }
+.tw:hover::before, .ar:hover::before, .kb-row:hover::before, .sr:hover::before { background: var(--c-hover); }
+.tw.sel::before, .tw.open::before, .ar.sel::before, .ar.open::before, .kb-row.sel::before, .kb-row.open::before, .sr.sel::before, .sr.open::before { background: var(--c-select); }
+:is(.tw, .ar, .kb-row, .sr).press::before { background: var(--c-select); transition: none; }   /* 按下就变成选中的灰块，不等松手 */
+.win[data-focus="detail"] :is(.tw, .ar, .kb-row, .sr).sel::before, :is(.tw, .ar, .kb-row, .sr).open:not(.sel)::before { background: var(--c-select-quiet); }
+/* 右键没选中的那条：灰块的位置画一圈强调色的框（不是选中，菜单关掉就没了；卡片的灰块也是 ::before，一起管） */
+:is(.tw, .ar, .xn, .vc).ctx::before { box-shadow: inset 0 0 0 2px var(--c-accent); }
+/* 每条之间的分隔线：只从正文左边线画到右边线（不顶到白块边），和头像、文字对齐。
+   灰块上下边正好落在分隔线的位置，悬停和选中时上下两条线都藏掉——不然是「圆角块、一条缝、一条线」，看着乱。
+   线画成 1 高的背景条、上半透明下半是线色：直接写 0.5 高时，行的下边落在整数位置上浏览器就不画（公众号、知识库列表的线全没了） */
+.tw, .ar, .kb-row, .sr { background: linear-gradient(transparent 50%, var(--c-hairline) 50%) center bottom / calc(100% - 2 * var(--row-x)) 1px no-repeat; }
+:is(.tw, .ar, .kb-row, .sr):is(.sel, .open, .ctx, :hover), :is(.tw, .ar, .kb-row, .sr):has(+ :is(.tw, .ar, .kb-row, .sr):is(.sel, .open, .ctx, :hover)) { background-size: 0 0; }
+
+/* 两指横划返回/前进：窗口边上的圆形箭头，跟着手指冒出来（跟手时不带过渡），划够了变实心；松手后滑回边外 */
+.swipe-nav { position: fixed; z-index: 60; top: 50%; display: grid; place-items: center; width: 40px; height: 40px; margin-top: -20px; border-radius: var(--r-full); background: var(--glass-float); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--sh-float); color: var(--c-text-2); opacity: 0; pointer-events: none; transition: opacity var(--dur-control), transform var(--dur-control) var(--ease-out), background var(--dur-fast), color var(--dur-fast); }
+.swipe-nav.back { left: 0; transform: translateX(calc(-44px + var(--p, 0) * 60px)); }
+.swipe-nav.forward { right: 0; transform: translateX(calc(44px - var(--p, 0) * 60px)); }
+.swipe-nav.on { opacity: 1; transition: background var(--dur-fast), color var(--dur-fast); }
+.swipe-nav.armed { background: var(--c-text); color: var(--c-block); }
+.swipe-nav.back .sn-fwd, .swipe-nav.forward .sn-back { display: none; }
+.swipe-nav span { display: grid; }
+
+/* 标出「正式版由系统提供」的部分（设计规范页里打开） */
+body.show-native [data-native] { outline: 1.5px dashed var(--c-warning); outline-offset: -2px; }
+body.show-native [data-native]::before { content: attr(data-native) '·系统提供'; position: absolute; z-index: 99; left: var(--sp-8); bottom: var(--sp-6); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-xs); background: var(--c-warning); color: var(--c-on-accent); font: var(--type-micro); pointer-events: none; }
+
+/* 对照面板（临时，对照.js）：换桌面看玻璃 */
+body[data-wall="蓝紫"] { --wallpaper: var(--wallpaper-blue); }
+body[data-wall="暖橙"] { --wallpaper: var(--wallpaper-warm); }
+body[data-wall="深色"] { --wallpaper: var(--wallpaper-dark); }
+.cmp-h { padding: var(--sp-6) var(--sp-8) var(--sp-8); font: var(--type-ui-strong); }
+.cmp-row { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-4) var(--sp-8); }
+.cmp-k { flex: none; width: 44px; font: var(--type-caption); color: var(--c-text-2); }

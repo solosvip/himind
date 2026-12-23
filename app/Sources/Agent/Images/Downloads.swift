@@ -1,0 +1,85 @@
+import Foundation
+
+// 后台的下载工人（马上下的队伍）：收下、重新抓取以后，把排队的图片、动图、头像从网上下下来，转好交给资料库写（规格「收件与处理流水线」）。
+// 不挡收件：插件的那一下早就回话了，这里在后面慢慢下。一次最多同时下 4 个；下、转、存在 MediaFetcher（和慢慢下的队伍共用一个）。
+// 每件失败都记原因，重开后台时再试。补下载走慢慢下的队伍（SlowDownloads，媒体下载第 02 张），不在这里排。
+actor Downloads {
+    static let parallel = 4
+
+    private let library: Library
+    /// 下、转、存（转 WebP 一次只转一张，两条队伍一起排）
+    let fetcher: MediaFetcher
+    private var running = false
+    private var again = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    /// 这次开着的时候缩略图做不出来的：不在同一张上反复试，下次开后台再试
+    private var thumbnailFailures: Set<DownloadRecords.StoredFile> = []
+
+    /// 不存 cookie、不留缓存：图片地址本来就公开
+    static var network: URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 120
+        return configuration
+    }
+
+    /// network 给检查换成不上网的（只连本机的假图片服务）；wechat 是公众号的视频现取地址的地方（MediaFetcher.WechatVideo）
+    init(library: Library, network: URLSessionConfiguration = Downloads.network, wechat: MediaFetcher.WechatVideo? = nil) {
+        self.library = library
+        fetcher = MediaFetcher(library: library, network: network, wechat: wechat)
+    }
+
+    /// 有新活了：收下、重新抓取以后，后台启动时。正在干就干完这轮再看一遍
+    func kick() {
+        if running { again = true; return }
+        running = true
+        Task { await run() }
+    }
+
+    /// 正在下（设置的资料库页：点了「重试」以后，等它停下来才算试完）
+    var busy: Bool { running }
+
+    /// 等手上的活都干完（检查用）
+    func idle() async {
+        guard running else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    private func run() async {
+        repeat {
+            again = false
+            await makeMissingThumbnails()
+            // 存不进去、连失败都记不上的（磁盘满了、核心库坏了）：这一轮不再领，不在同一件上打转
+            var stuck: Set<DownloadRecords.Job.Target> = []
+            while let batch = try? await library.pendingDownloads(limit: Self.parallel, skipping: stuck), !batch.isEmpty {
+                let quality = (try? await library.imageQuality()) ?? Library.defaultQuality
+                await withTaskGroup(of: DownloadRecords.Job.Target?.self) { group in
+                    for job in batch { group.addTask { await self.download(job, quality: quality) ? nil : job.target } }
+                    for await target in group { if let target { stuck.insert(target) } }
+                }
+            }
+        } while again
+        running = false
+        for waiter in waiters { waiter.resume() }
+        waiters = []
+    }
+
+    /// 下一件，存好或记下失败原因。两样都没做成（这件还在排队）返回 false
+    private nonisolated func download(_ job: DownloadRecords.Job, quality: Int) async -> Bool {
+        do {
+            try await fetcher.fetchAndStore(job, quality: quality)
+            return true
+        } catch {
+            // 原网站说没有了：收藏里的文件记成拿不到、不再试，内容.md 改写原地址（媒体下载第 01 张）；别的记成没下成
+            return await fetcher.record(job, error)
+        }
+    }
+
+    /// 缓存被清掉了、上次没做成的：照存好的图重做列表要的缩略图，不重新下载
+    private func makeMissingThumbnails() async {
+        guard let missing = try? await library.thumbnailsToMake() else { return }
+        for (file, source) in missing where !thumbnailFailures.contains(file) {
+            if !(await fetcher.makeThumbnail(file, from: source)) { thumbnailFailures.insert(file) }
+        }
+    }
+}

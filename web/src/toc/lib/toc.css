@@ -1,0 +1,67 @@
+/* 目录（照新原型 样式-阅读.css「目录」）：放得下时正文左边单独一栏，正文永远在中间（右边空一栏一样宽的），目录开着关着正文都不挪；
+   跟着文章停在上面，太长时自己上下滑。放不下时这一栏藏起来，工具栏的目录按钮改成弹出小目录 */
+.toc-wrap[data-open] {
+  display: grid;
+  grid-template-columns: var(--toc-w) minmax(0, var(--col-w)) var(--toc-w);
+  justify-content: center;
+  column-gap: var(--toc-gap);
+}
+.toc-wrap[data-open] > .toc-main { grid-column: 2; grid-row: 1; width: 100%; }
+
+.toc-side {
+  position: sticky;
+  top: var(--sp-16);
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2 * var(--tb-band) - var(--h-foot));
+  overflow: auto;
+  padding: calc(var(--tb-band) + var(--sp-24)) 0 var(--sp-24);
+  scrollbar-width: none;
+  animation: toc-in var(--dur-layout) var(--ease-layout);
+}
+@keyframes toc-in {
+  from { opacity: 0; transform: translateX(calc(-1 * var(--sp-12))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toc-side { animation-name: toc-fade; }
+  @keyframes toc-fade { from { opacity: 0; } }
+}
+.toc-side-title { padding: 0 var(--sp-12) var(--sp-8); font: var(--type-caption-strong); color: var(--c-text-2); }
+
+/* 一串：左边一条细轨，亮着的那一节旁边一截蓝条滑过去 */
+.toc-list { position: relative; display: flex; flex-direction: column; box-shadow: var(--sh-sep); }
+.toc-link {
+  display: block;
+  width: 100%;
+  padding: var(--sp-4) var(--sp-12);
+  border: 0;
+  border-radius: 0 var(--r-row) var(--r-row) 0;
+  background: transparent;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  text-align: left;
+  cursor: default;
+  transition: color var(--dur-fast), background var(--dur-fast);
+}
+.toc-link[data-lv='2'] { padding-left: var(--sp-24); }
+.toc-link:hover { background: var(--c-hover); color: var(--c-text); }
+.toc-link[data-on] { font: var(--type-caption-strong); color: var(--c-text); }
+.toc-ind {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--sp-2);
+  height: var(--h, 0);
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+  opacity: 0;
+  transform: translateY(var(--y, 0));
+  transition: transform var(--dur-control) var(--ease-layout), height var(--dur-control) var(--ease-layout);
+}
+.toc-ind[data-on] { opacity: 1; }
+
+/* 工具栏弹出的小目录 */
+.toc-pop { width: var(--toc-pop-w); max-height: 60vh; overflow: auto; padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-8); }

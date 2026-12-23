@@ -1,0 +1,21 @@
+/* 弹出窗口页头的步骤条：在页头里和标题同一行、上下居中。只引用令牌。 */
+.step-bar,
+.step-bar-wrap,
+.step-bar-step { display: inline-flex; align-items: center; gap: var(--sp-8); }
+.step-bar-step { font: var(--type-ui-strong); color: var(--c-text-2); }
+.step-bar-step i {
+  display: grid;
+  place-items: center;
+  width: var(--step-dot);
+  height: var(--step-dot);
+  border-radius: var(--r-full);
+  box-shadow: inset 0 0 0 var(--line-box) var(--c-hairline-strong);
+  font: var(--type-micro-strong);
+  font-style: normal;
+  transition: background var(--dur-control), box-shadow var(--dur-control);
+}
+.step-bar-step[data-state='on'] { color: var(--c-text); }
+.step-bar-step[data-state='on'] i { background: var(--c-text); box-shadow: none; color: var(--c-on-accent); }
+.step-bar-step[data-state='done'] i { background: var(--c-success); box-shadow: none; color: var(--c-on-accent); }
+.step-bar-step[data-state='done'] i > .icon { color: inherit; }
+.step-bar-line { width: var(--step-line); height: var(--line-box); background: var(--c-hairline-strong); }
