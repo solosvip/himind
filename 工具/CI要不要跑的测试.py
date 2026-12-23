@@ -65,9 +65,9 @@ class 要不要跑(unittest.TestCase):
 
     def test_组里写的都是认得的部分_每一部分都有机器跑(self):
         """防：按改动挑检查.py 里多了一部分，工作流里却没有机器跑它"""
-        全部 = 工具.挑检查().全部
+        挑 = 工具.挑检查()
         写了的 = {p for 几部分 in 工具.组.values() for p in 几部分}
-        self.assertLessEqual(set(全部), 写了的)
+        self.assertLessEqual(set(挑.全部) - {挑.等苹果}, 写了的)   # 「等苹果机器」不是哪一部分检查
         self.assertLessEqual(写了的, set(工具.挑检查().认得))
 
 
