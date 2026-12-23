@@ -12,6 +12,10 @@ export interface DetailBackup {
   videos: string[];
   /** 普通网页的原版里只在备份里的那几样，原版/ 里的文件名（网页这条线第 06 张）；没有不带 */
   pages?: string[];
+  /** 电脑上拖进来的原件只在备份里（丢了、坏了）；不是不带 */
+  original?: boolean;
+  /** 那份原件还在、但坏了 */
+  damaged?: boolean;
   /** 在哪几个备份位置（编号）；空的是删了还没备份过一回：哪个位置都可能有 */
   places: string[];
   /** 都定了恢复（整理备份里、详情里点的），还没取回来 */
@@ -37,6 +41,8 @@ export function parseDetailBackup(raw: unknown): DetailBackup | null {
     images: raw.images,
     videos: raw.videos,
     ...(pages.length > 0 ? { pages } : {}),
+    ...(raw.original === true ? { original: true } : {}),
+    ...(raw.damaged === true ? { damaged: true } : {}),
     places: raw.places,
     restoring: raw.restoring,
     problem,

@@ -2,12 +2,14 @@
 // 头上是类型角标、标题、文件名和大小（标题就是文件名时不再写一遍）、几页、添加于哪天；正文下面是处理到哪了那一行（item-info）。
 // PDF：「一句话看懂」，下面一页一页往下看——每页和上面的标题一样宽，是一张白纸、靠一圈阴影从纸上显出来；真文件交给系统的 PDF 预览直接显示。
 // MD：照 Obsidian 的写法排成阅读页（markdown 模块），够宽时左边有目录（toc 模块，和以后的知识库同一套），正文自己就从摘要说起，不另放「一句话看懂」。
+// 原件丢了、坏了而备份里有（电脑上的文件第 05 张）：标题下面写「本机文件已丢失」、给「从备份恢复」（右键里也有）；PDF 的那几页放不出来，不放。
 // MD 里的链接：网址用浏览器打开；「#某一节」滑过去；双链按文件名打开收过的那篇（没收过、在废纸篓里的淡一些，点了说一声）。
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Item, Shell } from '../../bridge';
 import { ItemInfo, type ItemInfoProps } from '../../item-info';
+import { holdBackup, restoreEntries, RestoreAction } from '../../media-files';
 import { MarkdownBody, parseMarkdown, TITLE_ID, type MarkdownLinks } from '../../markdown';
-import { FileBadge, showToast } from '../../parts';
+import { addContextEntries, FileBadge, localLostLabel, showToast } from '../../parts';
 import { dateText } from '../../shared';
 import { jumpToSection, TocLayout, type TocItem } from '../../toc';
 import { PdfFrame } from './PdfFrame';
@@ -35,6 +37,16 @@ export function FileDetail({ item, shell, info, findFile, onOpenFile }: FileDeta
   const name = facts?.name ?? item.lead;
   const md = media?.kind === 'md' ? media.text : null;
   const doc = useMemo(() => (md === null ? null : parseMarkdown(md)), [md]);
+  // 交给 media-files 记着：点了「从备份恢复」的样子、右键有没有这一项都照它
+  const backup = media && media.kind !== 'video' ? (media.backup ?? null) : null;
+  useEffect(() => holdBackup(item.id, backup), [item.id, backup]);
+  useEffect(() => () => holdBackup(item.id, null), [item.id]);
+  const lost = backup?.original ? (
+    <div className="file-lost" role="group" onContextMenu={(event) => addContextEntries(event, restoreEntries(item.id, {}))}>
+      <span>{localLostLabel(backup.damaged)}</span>
+      <RestoreAction item={item.id} backup={backup} />
+    </div>
+  ) : null;
   const title = doc?.title ?? bare(name);
   const below = <ItemInfo {...info} />;
   // 搜不到里面的字（扫描件、加了密码）、只取了前面一部分：后台写好的一句，放在标题下面
@@ -86,6 +98,7 @@ export function FileDetail({ item, shell, info, findFile, onOpenFile }: FileDeta
           <article className="file-detail" data-kind="md">
             {head}
             {trouble}
+            {lost}
             <MarkdownBody doc={doc} links={links} />
             {below}
           </article>
@@ -99,13 +112,14 @@ export function FileDetail({ item, shell, info, findFile, onOpenFile }: FileDeta
     <article className="file-detail" data-kind="pdf" data-phase={state.phase}>
       {head}
       {trouble}
+      {lost}
       {pdf && facts?.summary && (
         <div className="file-abstract">
           <div className="file-abstract-label">一句话概括</div>
           <p data-content="">{facts.summary}</p>
         </div>
       )}
-      {pdf?.view ? (
+      {lost ? null : pdf?.view ? (
         <PdfFrame src={pdf.view} title={name} />
       ) : (
         pdf && (

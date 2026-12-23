@@ -421,4 +421,23 @@ import Testing
         #expect(reply["status"] as? Int == 404 && (reply["body"] as? [String: Any])?["error"] as? String == "资料库中的原文件已丢失")
         #expect(opened.count == 1)
     }
+
+    @MainActor @Test("在访达中显示一条电脑上的文件：选中原件本身；别的收藏、原件丢了的照旧选中 内容.md")
+    func revealsTheOriginal() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "himind-reveal-original-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let text = root.appending(path: "内容.md")
+        try Data("说明".utf8).write(to: text)
+        let agent = FakeAgent()
+        var revealed: [String] = []
+        let bridge = Bridge(client: AgentClient(port: agent.port, configuration: agent.configuration),
+                            reveal: { revealed.append($0.path(percentEncoded: false)) }) { _ in }
+        agent.setContentPath(7, text.path(percentEncoded: false))
+        agent.setOriginalFile(200, #"{"path":"/库/收藏/文件/a/报告.pdf"}"#)
+        #expect(await bridge.showItem(id: 1, 7)["status"] as? Int == 200)
+        agent.setOriginalFile(404, #"{"error":"资料库中的原文件已丢失"}"#)
+        #expect(await bridge.showItem(id: 2, 7)["status"] as? Int == 200)
+        #expect(revealed == ["/库/收藏/文件/a/报告.pdf", text.path(percentEncoded: false)])
+    }
 }

@@ -52,3 +52,10 @@ test('只在备份里：图片照 图片/ 里的名字，视频照封面或 视�
   expect(restorable(backup(), { image: null, video: '6.mp4' })).toBe(false);
   expect(restorable(null, { image: '1.webp' })).toBe(false);
 });
+
+test('电脑上拖进来的原件只在备份里：整条就一份，不看名字（图片不给文件名、视频照原文件名、文件什么都不给，都算）', () => {
+  const dragged = backup({ images: [], videos: [], original: true });
+  expect(restorable(dragged, { image: null })).toBe(true);
+  expect(restorable(dragged, { video: '老录像.avi' })).toBe(true);
+  expect(restorable(dragged, {})).toBe(true);
+});

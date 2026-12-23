@@ -42,8 +42,8 @@ export type MediaDetail =
       backup: DetailBackup | null;
     }
   /** view：真文件交给系统的 PDF 预览直接显示的地址；pages：还没有文件时（样例）排好的前几页，每页第一行是这页的标题 */
-  | { kind: 'pdf'; id: number; view: string | null; pages: string[][]; pageCount: number; trouble?: string }
-  | { kind: 'md'; id: number; text: string; trouble?: string };
+  | { kind: 'pdf'; id: number; view: string | null; pages: string[][]; pageCount: number; trouble?: string; backup?: DetailBackup }
+  | { kind: 'md'; id: number; text: string; trouble?: string; backup?: DetailBackup };
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 const FILE_STATES: readonly string[] = ['done', 'pending', 'failed', 'remote', 'gone'] satisfies NoteFileState[];
@@ -79,12 +79,15 @@ export function parseMedia(body: unknown): MediaDetail | null {
   // 搜不到里面的字之类，写给用户看的一句话（电脑上的文件第 03 张）；没有不写
   const trouble = body.trouble === undefined ? {} : isString(body.trouble) ? { trouble: body.trouble } : undefined;
   if (trouble === undefined) return null;
+  // 原件只在备份里（电脑上的文件第 05 张）；读不懂只是没有「从备份恢复」
+  const original = body.backup === undefined ? null : parseDetailBackup(body.backup);
+  const lost = original ? { backup: original } : {};
   if (body.kind === 'pdf') {
     const pages = body.pages === undefined ? [] : body.pages;
     const view = body.view === undefined ? null : isString(body.view) ? body.view : undefined;
     if (!Array.isArray(pages) || !pages.every((page) => Array.isArray(page) && page.every(isString)) || !isCount(body.page_count) || view === undefined) return null;
-    return { kind: 'pdf', id, view, pages: pages as string[][], pageCount: body.page_count, ...trouble };
+    return { kind: 'pdf', id, view, pages: pages as string[][], pageCount: body.page_count, ...trouble, ...lost };
   }
-  if (body.kind === 'md' && isString(body.text)) return { kind: 'md', id, text: body.text, ...trouble };
+  if (body.kind === 'md' && isString(body.text)) return { kind: 'md', id, text: body.text, ...trouble, ...lost };
   return null;
 }

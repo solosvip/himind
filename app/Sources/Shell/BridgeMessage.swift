@@ -62,6 +62,8 @@ enum BridgeMessage {
         case save(id: Int, image: ListImage, format: ImageSaver.Format, name: String, folder: String?)
         /// 存只记了原地址的图或动图（媒体下载关着的来源，待定第 42 张）：src 是详情里那张的原网站地址，交给后台核对、下
         case saveOriginal(id: Int, src: String, format: ImageSaver.Format, name: String, folder: String?)
+        /// 电脑上拖进来的图片存「原文件」（电脑上的文件第 05 张）：原件在哪问后台
+        case saveDragged(id: Int, item: Int64, name: String, folder: String?)
         /// 带着编号、但外框不照办的（存图片给的不是资料库里的原图……）：回一条 response 说为什么，网页不会一直等着
         case refused(id: Int, reason: String)
         case open(URL)
@@ -201,6 +203,10 @@ enum BridgeMessage {
             if src.scheme == "https" || src.scheme == "http", src.host() != nil {
                 guard let format, let name else { return .refused(id: id, reason: "存成什么格式、叫什么没写对") }
                 return .saveOriginal(id: id, src: text, format: format, name: name, folder: folder)
+            }
+            if let image = ListImage(url: src), case .local(let item) = image.target, let name {
+                if message["format"] as? String == "original" { return .saveDragged(id: id, item: item, name: name, folder: folder) }
+                if format == .png { return .save(id: id, image: image, format: .png, name: name, folder: folder) }
             }
             guard let image = ListImage(url: src), case .original(_, let file) = image.target, file.hasSuffix(".webp") || file.hasSuffix(".mp4") else {
                 return .refused(id: id, reason: "原图尚未载入，暂时无法保存")

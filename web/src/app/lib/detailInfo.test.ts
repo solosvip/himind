@@ -13,6 +13,7 @@ const actions = (over: Partial<DetailInfoActions> = {}): DetailInfoActions => ({
   onCopy: vi.fn(),
   onReveal: vi.fn(),
   onRetry: vi.fn(),
+  originalLost: false,
   ...over,
 });
 
@@ -83,6 +84,12 @@ describe('详情下面那一块 himind 信息', () => {
     expect(detailInfo(item(), actions({ kb, onKb })).bar.kb?.title).toBeNull();
     const info = detailInfo(item({ proc: 'failed', media: [{}, {}] as Item['media'] }), actions({ kb, onKb }));
     expect(info.rows.proc).toMatchObject({ state: 'failed', images: 2 });
+  });
+
+  it('拖进来的原件丢了、坏了：「处理」那一行不写存了几张原图（防：上面说本机文件已丢失、下面说原图已保存）', () => {
+    const one = item({ source: 'image', media: [{}] as Item['media'] });
+    expect(detailInfo(one, actions({ onKb: vi.fn() })).rows.proc?.images).toBe(1);
+    expect(detailInfo(one, actions({ onKb: vi.fn(), originalLost: true })).rows.proc?.images).toBe(0);
   });
 
   it('底下那一条的「在访达中显示」显示的是这一条（公众号这条线第 21 张；防：点了显示的是上一条、别的条）', () => {

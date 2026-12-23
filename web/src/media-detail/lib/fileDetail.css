@@ -14,6 +14,19 @@
 
 /* 「一句话看懂」：一圈细边的块 */
 .file-abstract { padding: var(--sp-16) var(--sp-20); border-radius: var(--r-float); box-shadow: var(--sh-outline); }
+.file-lost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-12);
+  margin: var(--sp-16) 0;
+  padding: var(--sp-12) var(--sp-20);
+  border-radius: var(--r-float);
+  box-shadow: var(--sh-outline);
+  font: var(--type-ui);
+  color: var(--c-text);
+}
 .file-abstract-label { font: var(--type-caption-strong); color: var(--c-text-2); }
 .file-abstract p { margin: var(--sp-6) 0 0; font: var(--type-body); color: var(--c-text); }
 

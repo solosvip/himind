@@ -41,6 +41,26 @@ import Testing
         #expect(left.isEmpty, "防：换回来的好文件又被当成坏了，下一回恢复就拿坏的那份盖掉它 \(left)")
     }
 
+    @Test("原件丢了、坏了：这一条的详情说原件只在备份里（电脑上的文件第 05 张），坏了的另标出来，纯文本一样有；恢复回来就不说了")
+    func detailSaysLost() async throws {
+        let disk = try BackupTests.temporary("T7")
+        let mac = try await D.mac()
+        _ = try await mac.add(disk)
+        let one = try await drag(mac, "丢了的.md", Data("# 要找回来的\n".utf8))
+        let two = try await drag(mac, "坏了的.txt", Data("纯文本也一样\n".utf8))
+        try await mac.backUp()
+        #expect(try await mac.library.document(one.id)?.backup == nil)
+        try mac.delete(one.path)
+        try damage(mac, two.path)
+        try await mac.backUp()
+        let lost = try await mac.library.document(one.id)?.backup, broken = try await mac.library.document(two.id)?.backup
+        #expect(lost?.original == true && lost?.damaged == nil)
+        #expect(broken?.original == true && broken?.damaged == true, "防：坏了的也写成已丢失")
+        try await decide(mac, [(.broken, one.folder, .restore), (.broken, two.folder, .restore)])
+        #expect(try await mac.library.document(one.id)?.backup == nil)
+        #expect(try await mac.library.document(two.id)?.backup == nil)
+    }
+
     @Test("记下坏了以后自己又改过：恢复时本机这份不被备份里的盖掉")
     func editedAfterDamage() async throws {
         let disk = try BackupTests.temporary("T7")

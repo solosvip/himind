@@ -94,6 +94,8 @@ public enum MediaDetail {
         public var text: String?
         /// 搜不到里面的字之类，写给用户看的一句话
         public var trouble: String?
+        /// 原件只在备份里（丢了、坏了）：详情里写「本机文件已丢失」、给「从备份恢复」；没有不写
+        public var backup: ItemDetail.Backup?
 
         public init(id: Int64, pdf view: String, pages: Int, trouble: String?) {
             kind = "pdf"

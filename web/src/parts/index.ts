@@ -34,7 +34,7 @@ export type { AvatarProps, AvatarSize } from './lib/Avatar';
 export { SiteIcon } from './lib/SiteIcon';
 export type { SiteIconProps } from './lib/SiteIcon';
 export { Picture } from './lib/Picture';
-export { LOCAL_LOST_LABEL, unavailableLabel } from './lib/unavailable';
+export { LOCAL_LOST_LABEL, localLostLabel, unavailableLabel } from './lib/unavailable';
 export { FileBadge } from './lib/FileBadge';
 export { TextLink } from './lib/TextLink';
 export { Marked } from './lib/Marked';

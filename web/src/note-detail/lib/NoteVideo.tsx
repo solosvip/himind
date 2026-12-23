@@ -44,7 +44,7 @@ export function NoteVideo({ shell, item, video, cover, ratio, tone, label, name,
   const [broken, setBroken] = useState<string | null>(null);
   const files = { video: video?.file, image: cover?.file };
   const action = restoreAction(restore, files);
-  const lost = video && (video.state === 'gone' || broken === video.src) ? lostLabel('video', video, action !== null) : undefined;
+  const lost = video && (video.state === 'gone' || broken === video.src) ? lostLabel('video', video, action !== null, restore.backup?.damaged) : undefined;
   const one = video ? { item, name: video.file } : undefined;
   const [state, setState] = useFileState(shell, one, video?.state ?? 'remote');
   const run = one && {
@@ -64,7 +64,7 @@ export function NoteVideo({ shell, item, video, cover, ratio, tone, label, name,
       {/* data-state：下没下，检查照它看 */}
       <div className="note-video" data-tone={tone} data-state={run ? state : undefined}>
         {lost ? (
-          <Picture src={null} edge={false} lostLabel={lost} action={action} />
+          <Picture src={null} lostLabel={lost} action={action} />
         ) : video && run ? (
           <VideoPlayer
             src={video.src}

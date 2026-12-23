@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { DetailBackup, MediaFile } from '../../bridge';
 import { holdBackup, restorable, restoreEntries, RestoreAction } from '../../media-files';
-import { LOCAL_LOST_LABEL, unavailableLabel, type MenuEntry } from '../../parts';
+import { localLostLabel, unavailableLabel, type MenuEntry } from '../../parts';
 
 export interface VideoRestore {
   /** 放不出来时替换图上的字；放得出来、本机打不开备份里也没有的是 undefined（照旧是播放器） */
@@ -29,6 +29,7 @@ export function useVideoRestore(item: number, play: string | null, file: MediaFi
   const files = { video: file?.name ?? null };
   const action = backup && restorable(backup, files) ? <RestoreAction item={item} backup={backup} /> : null;
   const failed = play !== null && (file?.state === 'gone' || broken === play);
-  const label = !failed ? undefined : file?.state === 'gone' || fromSite(play) ? unavailableLabel('video') : action ? LOCAL_LOST_LABEL : undefined;
+  const local = action ? localLostLabel(backup?.damaged) : undefined;
+  const label = !failed ? undefined : file?.state === 'gone' || fromSite(play) ? unavailableLabel('video') : local;
   return { label, action, onError: () => setBroken(play), entries: () => restoreEntries(item, files) };
 }

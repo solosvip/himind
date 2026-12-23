@@ -18,7 +18,7 @@ export function imageEntries(shell: Shell, { images, index }: ViewFrom, from: HT
   const image = images[index];
   if (!image) return [];
   const view: MenuEntry = { label: '查看大图', icon: 'expand', onSelect: () => viewImages(images, index, from) };
-  const restore = restoreEntries(image.file?.item, { image: image.file?.name });
+  const restore = restoreEntries(image.file?.item ?? image.original, { image: image.file?.name });
   if (image.src === null) return [view, ...restore];
   const exporting: MenuEntry = image.clip
     ? { label: '导出动图', icon: 'export', onSelect: () => void saveImage(shell, image, 'mp4', stay) }

@@ -18,6 +18,9 @@ extension TidyRecords {
             """, [.integer(item), .text(folder)])
         var kinds: Set<TidyAPI.Kind> = [], images: [String] = [], videos: [String] = [], pages: [String] = [], places: Set<String> = []
         var anywhere = false, decided = 0, problem: String?
+        // 拖进来的原件不在 图片/、视频/ 里，另认
+        let dragged = try LocalFileRecords(database).path(of: item)?.name
+        var original = false, damaged = false
         for row in rows {
             guard let file = row[0].text, let kind = row[1].text else { continue }
             kinds.insert(kind == "gone" ? .only : .broken)
@@ -31,6 +34,11 @@ extension TidyRecords {
                 pages.append(String(file.dropFirst(PagePack.folder.count + 1)))
                 continue
             }
+            if file == dragged {
+                original = true
+                damaged = kind == "damaged"
+                continue
+            }
             let video = file.hasPrefix("视频/")
             guard video || file.hasPrefix("图片/") else { continue }
             let names = [String(file.dropFirst(3))] + (row[4].text?.split(separator: "\n").map(String.init) ?? [])
@@ -39,11 +47,11 @@ extension TidyRecords {
                 if !video, !images.contains(name) { images.append(name) }
             }
         }
-        guard !images.isEmpty || !videos.isEmpty || !pages.isEmpty else { return nil }
+        guard !images.isEmpty || !videos.isEmpty || !pages.isEmpty || original else { return nil }
         let restoring = decided == rows.count
         return ItemDetail.Backup(folder: folder, kinds: TidyAPI.Kind.allCases.filter(kinds.contains), images: images, videos: videos,
                                  places: anywhere ? [] : places.sorted(), restoring: restoring, problem: restoring ? problem : nil,
-                                 pages: pages.isEmpty ? nil : pages)
+                                 pages: pages.isEmpty ? nil : pages, original: original ? true : nil, damaged: damaged ? true : nil)
     }
 
     /// 这几个文件夹现在是哪几条收藏（整理备份里定了、没做成时推送「这条变了」，开着的详情跟着换）

@@ -68,6 +68,46 @@ import Testing
         #expect(ImageSaver.clean(String(repeating: "字", count: 200)).count == ImageSaver.longestName)
     }
 
+    @Test("手机照片记着「要转着看」的：转成 PNG 是转好的样子（PNG 不认那个记号，不转就横过来了）")
+    func pngTurns() throws {
+        let saver = ImageSaver(folder: folder())
+        defer { try? FileManager.default.removeItem(at: saver.folder) }
+        let context = try #require(CGContext(data: nil, width: 4, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let photo = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(photo, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try #require(context.makeImage()), [kCGImagePropertyOrientation: 6] as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
+        let file = try saver.save(photo as Data, as: .png, name: "竖着拍的")
+        #expect(try #require(size(file)) == (2, 4))
+    }
+
+    @Test("电脑上拖进来的图片存原文件：逐字节一样、扩展名跟着原件、重名不盖掉；原件丢了说得出来")
+    func keepsOriginal() throws {
+        let saver = ImageSaver(folder: folder())
+        let original = folder().appending(path: "IMG_0001.JPG")
+        try FileManager.default.createDirectory(at: original.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("不是真的图".utf8).write(to: original)
+        let first = try saver.keep(original, name: "IMG_0001")
+        #expect(first.lastPathComponent == "IMG_0001.JPG")
+        #expect(try Data(contentsOf: first) == Data("不是真的图".utf8))
+        #expect(try saver.keep(original, name: "IMG_0001").lastPathComponent == "IMG_0001 2.JPG")
+        try FileManager.default.removeItem(at: original)
+        #expect(throws: ImageSaver.Failure(description: "本机文件已丢失")) { try saver.keep(original, name: "IMG_0001") }
+    }
+
+    @Test("原件拷到一半没成：导出到的文件夹里什么都不留") func leavesNothingHalfway() throws {
+        let saver = ImageSaver(folder: folder()), from = folder()
+        defer { for one in [saver.folder, from] { try? FileManager.default.removeItem(at: one) } }
+        // 装样子：里面有一个读不了的文件，拷到它那儿就停下
+        let original = from.appending(path: "照片.jpg", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: original, withIntermediateDirectories: true)
+        for name in ["a", "b"] { try Data("半个".utf8).write(to: original.appending(path: name)) }
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: original.appending(path: "b").path)
+        #expect(throws: ImageSaver.Failure.self) { try saver.keep(original, name: "照片") }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: saver.folder.path) == [])
+    }
+
     @Test("不是图：存 WebP 说不是 WebP，存 PNG 说读不出来，什么都不留") func rejectsGarbage() throws {
         let saver = ImageSaver(folder: folder())
         defer { try? FileManager.default.removeItem(at: saver.folder) }

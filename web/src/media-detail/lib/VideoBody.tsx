@@ -19,7 +19,8 @@ import type { Item, Shell } from '../../bridge';
 import { Icon } from '../../icons';
 import { ItemInfo, type ItemInfoProps } from '../../item-info';
 import { TranscriptSection, useTranscribeActions, videoClock } from '../../transcript';
-import { addContextEntries, Avatar, Button, Picture, showToast } from '../../parts';
+import { addContextEntries, Avatar, Button, localLostLabel, Picture, showToast, type MenuEntry } from '../../parts';
+import { exportItems } from '../../media-files';
 import { VideoPlayer } from '../../player';
 import { dateText } from '../../shared';
 import type { Source } from '../../sources';
@@ -87,6 +88,9 @@ export function VideoBody({ item, shell, source, info, onAuthor, onSettings, tex
   };
   const canJump = Boolean(media?.play) || !local;
   const saved = useVideoFile(shell, item, local ? null : (media?.file ?? null));
+  // 电脑上拖进来的没有下载、删除可言：播放器的「⋯」和右键只给导出原件
+  const dragged = (withIcon: boolean): MenuEntry[] =>
+    local ? [{ label: '导出视频', ...(withIcon ? { icon: 'export' as const } : {}), onSelect: () => exportItems([item], 'media') }] : [];
   const restore = useVideoRestore(item.id, media?.play ?? null, media?.file ?? null, media?.backup ?? null);
   const act = useTranscribeActions(shell, item.id, Boolean(media?.file), onSettings);
   const seek = (second: number) => {
@@ -104,16 +108,16 @@ export function VideoBody({ item, shell, source, info, onAuthor, onSettings, tex
       <PinnedStage ratio={ratio} live={Boolean(media?.play) || embedded}>
         {media?.play && restore.label ? (
           <div className="vd-lost">
-            <Picture src={null} edge={false} lostLabel={restore.label} action={restore.action} />
+            <Picture src={null} lostLabel={restore.label} action={restore.action} />
           </div>
         ) : media?.play ? (
           <VideoPlayer
             src={media.play}
             video={video}
             poster={<Picture src={facts?.cover?.src ?? null} edge={false} />}
-            menu={saved?.menu}
+            menu={local ? () => dragged(false) : saved?.menu}
             onContextMenu={(event) => {
-              addContextEntries(event, restore.entries());
+              addContextEntries(event, [...restore.entries(), ...dragged(true)]);
               saved?.onContextMenu(event);
             }}
             events={{
@@ -130,11 +134,13 @@ export function VideoBody({ item, shell, source, info, onAuthor, onSettings, tex
             <Picture
               src={null}
               edge={false}
-              lostLabel={CANNOT_DECODE}
+              lostLabel={restore.action ? localLostLabel(media?.backup?.damaged) : CANNOT_DECODE}
               action={
-                <Button size="sm" onClick={() => void openFile(shell, item.id)}>
-                  用默认程序打开
-                </Button>
+                restore.action ?? (
+                  <Button size="sm" onClick={() => void openFile(shell, item.id)}>
+                    用默认程序打开
+                  </Button>
+                )
               }
             />
           </div>

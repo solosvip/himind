@@ -31,7 +31,8 @@ export function fakeSaves(placed: (folder: string) => boolean) {
         if (state.gone.includes(src)) return { status: 410, body: { error: '原图已不可访问' } };
       }
       let n = 1;
-      const file = () => `${folder}/${n === 1 ? name : `${name} ${n}`}.${format}`;
+      const ending = format === 'original' ? 'jpg' : format;
+      const file = () => `${folder}/${n === 1 ? name : `${name} ${n}`}.${ending}`;
       while (state.saved.includes(file())) n += 1;
       state.saved.push(file());
       return { status: 200, body: { path: file() } };

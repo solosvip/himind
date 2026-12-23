@@ -26,6 +26,11 @@ describe('详情里图上右键多的几项', () => {
     expect(labels(postImageEntries(shell, post([medium({ file: '1.webp' })]), 0, null))).toEqual(['查看大图', '导出图片']);
   });
 
+  it('电脑上拖进来的图（电脑上的文件第 05 张）：导出给原文件和 PNG（防：写着 WebP，点了说原图尚未载入）', () => {
+    const entries = postImageEntries(shell, post([medium({ src: 'himind://files/local/7/original' })]), 0, null);
+    expect(sub(entries, 1)).toEqual(['原文件', 'PNG']);
+  });
+
   it('下好了的图（下载与导出第 03 张）：看大图、导出图片、删除已下载的图片（防：下好了还写「下载」，或删不掉）', () => {
     expect(labels(postImageEntries(shell, post([medium({ file: '1.webp' })]), 0, null, 7))).toEqual(['查看大图', '导出图片', '删除已下载的图片']);
   });

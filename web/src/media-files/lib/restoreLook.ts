@@ -22,9 +22,9 @@ export function restoreLook(backup: DetailBackup, asked: boolean, places: readon
   return { phase: 'waiting', places: mine.map((one) => one.name) };
 }
 
-/** 这个文件只在备份里：image 是 图片/ 里的名字（视频封面也是），video 是 视频/ 里的 */
+/** 这个文件只在备份里：image 是 图片/ 里的名字（视频封面也是），video 是 视频/ 里的；电脑上拖进来的整条就一份原件，不看名字 */
 export const restorable = (backup: DetailBackup | null | undefined, files: { image?: string | null; video?: string | null }) =>
-  !!backup && ((!!files.image && backup.images.includes(files.image)) || (!!files.video && backup.videos.includes(files.video)));
+  !!backup && (!!backup.original || (!!files.image && backup.images.includes(files.image)) || (!!files.video && backup.videos.includes(files.video)));
 
 export const waitingText = (places: readonly string[]) => `连接${places.map((one) => `「${one}」`).join('')}后自动恢复`;
 export const failedText = (problem: string) => `未能恢复：${problem}`;

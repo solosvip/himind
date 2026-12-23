@@ -23,6 +23,7 @@ import { RedditDetail } from '../../reddit-detail';
 import { InfoBar, ItemInfo } from '../../item-info';
 import { ArticlePage } from '../../original-page';
 import { WebDetail, WebViewSwitch } from '../../web-detail';
+import { useHeldBackup } from '../../media-files';
 import { useReasons } from '../../reasons';
 import { useDetailHits } from '../../search';
 import { useKeyText } from '../../shortcuts';
@@ -95,9 +96,10 @@ export function DetailPane(props: DetailPaneProps) {
   /** 分类点了去这一条自己那个来源的分类（全部来源一起搜时也一样，搜索第 08 张） */
   const toCategory = (id: number) => shown && props.onCategory(id, shown);
   const reasons = useReasons(props.shell);
+  const held = useHeldBackup(shown?.id);
   // 我记的那几样：所有来源照同一份画（detailInfo.ts）
   const onReveal = (item: Item) => revealInFinder(props.shell, item);
-  const info = shown && detailInfo(shown, { ...props, reasons, kb: props.kb.kb, openCategory: toCategory, onReveal });
+  const info = shown && detailInfo(shown, { ...props, reasons, kb: props.kb.kb, openCategory: toCategory, onReveal, originalLost: !!held?.original });
   return (
     <section
       ref={props.pane}

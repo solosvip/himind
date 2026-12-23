@@ -4,7 +4,7 @@
 # 点了几张一起「正在恢复」、照整理备份的记法发一回，取回来当场换成图；视频笔记的视频本机读不出、只在备份里也一样（打开就换成替换图）；
 # 抖音视频的详情（视频详情那一份）也一样，原网站已经拿不到的写「原视频已不可访问」。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
-open_shell "?sources=all"
+open_shell "?sources=all&photos=4"
 ab eval "$(cat <<'JS'
 window.__nr = (() => {
   const S = window.__shell, F = () => window.__fakeShell, $ = S.$;
@@ -130,6 +130,8 @@ video="$R.d('.note-video')"
 expect "视频读不出来：换成「本机文件已丢失」，字下面一颗「从备份恢复」，铺满视频那一块、居中（防：点了播放才发现放不了，播放器转着圈一直等）" \
   "!!$video && $R.label($video) === '本机文件已丢失' && $R.buttons($video).join() === '从备份恢复' && $R.centered($video) === true"
 check "按钮点得到" "$R.reachable($video)"
+check "视频笔记这块一样：播放区的深色底换掉了、有一圈细边" \
+  "getComputedStyle($video.parentElement).backgroundColor === 'rgb(255, 255, 255)' && !$video.querySelector('.picture').hasAttribute('data-edge')"
 
 # —— 抖音视频的详情（视频详情那一份）：视频本机读不出、只在备份里；原网站已经拿不到的
 ab eval "$R.vid = (() => { const F = window.__fakeShell, base = F.items.find((one) => one.source === 'douyin' && !one.trashed);
@@ -149,7 +151,23 @@ lost_video="$R.d('.video-detail .vd-lost')"
 expect "抖音视频读不出来：换成「本机文件已丢失」，字下面一颗「从备份恢复」，铺满播放区、居中（防：只在备份里的抖音视频放不出来、没处恢复）" \
   "!!$lost_video && $R.label($lost_video) === '本机文件已丢失' && $R.buttons($lost_video).join() === '从备份恢复' && $R.centered($lost_video) === true"
 check "按钮点得到" "$R.reachable($lost_video)"
+check "占位和图片的一个样：白底、一圈细边，播放区的深色底换掉了（防：圆角边上露出深色的弧、整块和白纸分不开）" \
+  "getComputedStyle($lost_video.parentElement).backgroundColor === 'rgb(255, 255, 255)' && !$lost_video.querySelector('.picture').hasAttribute('data-edge')"
 ab eval "$R.card($R.vid.gone).click(); true" >/dev/null
 expect "原网站已经拿不到的：写「原视频已不可访问」，没有「从备份恢复」（防：写成本机文件丢了、给一颗恢复不了的按钮）" \
   "!!$lost_video && $R.label($lost_video) === '原视频已不可访问' && $R.buttons($lost_video).length === 0"
+
+# —— 拖进来的图片原件丢了：「处理」那一行不再写存了几张原图（和上面「本机文件已丢失」打架）
+ab eval "$R.pics = (() => { const F = window.__fakeShell, two = F.items.filter((one) => one.source === 'image' && !one.trashed).slice(1, 3);
+  F.patchNote(two[1].id, { images: [{ src: '/没有这个/1.png', width: 1200, height: 900, file: '照片.png', state: 'done', live: null }],
+    backup: { folder: '收藏/图片/' + two[1].id, kinds: ['broken'], images: [], videos: [], original: true, places: [], restoring: false, problem: null } });
+  return { ok: two[0].id, lost: two[1].id }; })(); true" >/dev/null
+ab eval "$S.\$('.sb-nav [data-source=\"image\"]').click(); true" >/dev/null
+expect "图片那一页有这两条（检查自己的准备）" "!!$R.card($R.pics.ok) && !!$R.card($R.pics.lost)"
+ab eval "$R.card($R.pics.ok).click(); true" >/dev/null
+proc="$R.d('.item-info [data-row=\"proc\"]')"
+expect "原件在的图片：「处理」那一行写存了几张原图（检查自己的准备）" "!!$proc?.textContent.includes('张原图')"
+ab eval "$R.card($R.pics.lost).click(); true" >/dev/null
+expect "原件丢了的图片：写着「本机文件已丢失」，「处理」那一行不写存了原图（防：上面说丢了、下面说存好了）" \
+  "!!$R.d('.picture-lost') && !!$proc && !$proc.textContent.includes('张原图')"
 no_page_errors "图文详情里从备份恢复"

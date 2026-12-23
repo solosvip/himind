@@ -4,6 +4,7 @@
 // 一条写「全部」（图上、视频上的右键菜单里还有那一张的「下载图片」，两项不重名），几条写「N 条的」。
 // 菜单的字不带省略号（和别的菜单一样，导出时要不要选放哪也一样）。
 import type { ItemExportFormat, MediaFiles } from '../../bridge';
+import type { IconName } from '../../icons';
 import type { MenuEntry } from '../../parts';
 import { STANDARD_LINES, tierName } from './exportTiers';
 import type { FileState } from './oneFile';
@@ -18,7 +19,13 @@ export interface ItemFileRun {
 /** 「图片」「视频」「图片和视频」 */
 export const kindsText = (images: number, videos: number) => (images && videos ? '图片和视频' : videos ? '视频' : '图片');
 
-const EXPORTS: readonly { format: ItemExportFormat; label: string; icon: 'image' | 'doc' | 'globe' }[] = [
+/** 选着的是电脑上拖进来的：导出里那一项导原件，写什么、画什么图标 */
+export interface Originals {
+  label: string;
+  icon: IconName;
+}
+
+const EXPORTS: readonly { format: ItemExportFormat; label: string; icon: IconName }[] = [
   { format: 'media', label: '图片和视频', icon: 'image' },
   { format: 'markdown', label: 'MD 文档', icon: 'doc' },
   { format: 'html', label: 'HTML 网页', icon: 'globe' },
@@ -35,8 +42,11 @@ export function fileTally({ images, videos }: MediaFiles) {
 }
 
 /** 整条、几条的那几项；count 是选着几条。change 是 false（废纸篓里的）只有导出：不往资料库里下、也不删。
- *  tiers 不空（exportTiers：选着的全是 YouTube 视频）时「视频」那一项有下一级，列几档、挑哪档导哪档，要转格式的那几档右边写一句 */
-export function itemFileEntries(files: MediaFiles, count: number, run: ItemFileRun, change = true, tiers: readonly number[] = []): MenuEntry[] {
+ *  tiers 不空（exportTiers：选着的全是 YouTube 视频）时「视频」那一项有下一级，列几档、挑哪档导哪档，要转格式的那几档右边写一句。
+ *  originals：选着的有电脑上拖进来的、别的没有图片视频可导时，导原件那一项写它（「视频」「图片」「文件」） */
+export function itemFileEntries(
+  files: MediaFiles, count: number, run: ItemFileRun, change = true, tiers: readonly number[] = [], originals?: Originals,
+): MenuEntry[] {
   const { images, videos } = fileTally(files);
   const many = count > 1;
   const download: MenuEntry[] =
@@ -51,11 +61,13 @@ export function itemFileEntries(files: MediaFiles, count: number, run: ItemFileR
       ? [{ label: many ? `删除 ${count} 条已下载的${removing}` : `删除全部已下载的${removing}`, icon: 'trash', onSelect: run.remove }]
       : [];
   const media = images.all + videos.all > 0;
-  const exports = EXPORTS.filter((one) => one.format !== 'media' || media).map(({ format, label, icon }): MenuEntry =>
-    format === 'media' && tiers.length > 0 && images.all === 0
+  const exports = EXPORTS.filter((one) => one.format !== 'media' || media || originals).map(({ format, label, icon }): MenuEntry => {
+    if (format !== 'media') return { label, icon, onSelect: () => run.export(format) };
+    if (!media && originals) return { ...originals, onSelect: () => run.export(format) };
+    return tiers.length > 0 && images.all === 0
       ? { label: kindsText(images.all, videos.all), icon, submenu: tierEntries(tiers, run) }
-      : { label: format === 'media' ? kindsText(images.all, videos.all) : label, icon, onSelect: () => run.export(format) },
-  );
+      : { label: kindsText(images.all, videos.all), icon, onSelect: () => run.export(format) };
+  });
   const exporting: MenuEntry = { label: many ? `导出 ${count} 条` : '导出', icon: 'export', submenu: exports };
   return change ? [...download, ...remove, exporting] : [exporting];
 }

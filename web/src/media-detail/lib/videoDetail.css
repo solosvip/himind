@@ -8,7 +8,9 @@
 .vd-lost { position: absolute; inset: 0; border-radius: inherit; }
 .vd-lost > .picture { width: 100%; height: 100%; border-radius: inherit; }
 .vd-lost > .picture[data-phase='lost'] { background: var(--c-block); }
-/* 格式放不了（电脑上的视频）：整块浅灰底，和白纸分得开；播放区的深色底一起换掉，圆角边上不露深色的弧 */
+/* 盖着替换图时（视频详情、视频笔记都是这块播放区）：深色底换成白的，圆角边上不露深色的弧；白底靠替换图那圈细边和纸分开，和图片的一样 */
+.vd-player:has(.picture[data-phase='lost']) { background: var(--c-block); }
+/* 格式放不了（电脑上的视频）：整块浅灰底，和白纸分得开 */
 .vd-player:has(> .vd-lost[data-format]) { background: var(--c-group); }
 .vd-lost[data-format] > .picture[data-phase='lost'] { background: none; }
 .vd-play {

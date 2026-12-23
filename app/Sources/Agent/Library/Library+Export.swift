@@ -28,6 +28,8 @@ extension Library {
         /// 照原始数据现写的 内容.md：图片视频都写本地路径（图片/1.webp、视频/2.mp4）
         let text: String
         let files: [File]
+        /// 电脑上的文件收进来的那一份原件（内容.md 链着它，导出时和它放在一起）；别的来源是 nil
+        var original: URL?
     }
 
     /// 没有这条（彻底删了）、只存了链接还没内容、原始数据不在了：说清楚为什么导不了
@@ -53,7 +55,7 @@ extension Library {
             text = text.replacingOccurrences(of: video.embed(video.page), with: video.embed(Contents.File.Kind.video.folder + "/" + name))
             files.append(ExportPlan.File(name: name, kind: .video, local: nil, remote: video.page, gone: false, online: true, portrait: video.portrait))
         }
-        return ExportPlan(item: id, name: folder.lastPathComponent, text: text, files: files)
+        return ExportPlan(item: id, name: folder.lastPathComponent, text: text, files: files, original: try localOriginal(id))
     }
 
     /// 导出时现下的 YouTube 视频叫什么（视频/ 里）

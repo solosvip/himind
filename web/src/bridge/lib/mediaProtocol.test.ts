@@ -30,6 +30,11 @@ test('本机文件的详情（拖进来的 PDF、MD）：PDF 是原文件的地�
   const trouble = '文件中没有可识别的文字（可能是扫描件），其内容无法搜索。';
   expect(parseMedia(samples.localPdfDetail)).toEqual({ kind: 'pdf', id: 42, view: 'himind://files/local/42/original', pages: [], pageCount: 320, trouble });
   expect(parseMedia(samples.localMdDetail)).toEqual({ kind: 'md', id: 43, text: '# 读书笔记\n\n![图](配图/a.png)\n\n关键是复利思维。' });
+  // 原件只在备份里的带着那一份（电脑上的文件第 05 张）；读不懂只是没有「从备份恢复」，正文照旧
+  const backup = { folder: '收藏/文件/2026-12-22 读书笔记', kinds: ['broken'], images: [], videos: [], places: ['t7'], restoring: false, original: true };
+  expect(parseMedia({ ...samples.localMdDetail, backup })).toMatchObject({ backup: { original: true, problem: null } });
+  expect(parseMedia({ ...samples.localMdDetail, backup: { ...backup, damaged: true } })).toMatchObject({ backup: { damaged: true } });
+  expect(parseMedia({ ...samples.localMdDetail, backup: { ...backup, kinds: ['别的'] } })).not.toHaveProperty('backup');
   expect(parseMedia({ ...samples.localMdDetail, trouble: 3 })).toBeNull();
 });
 

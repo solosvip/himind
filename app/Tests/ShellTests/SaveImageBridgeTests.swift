@@ -11,6 +11,34 @@ import Testing
         FileManager.default.temporaryDirectory.appending(path: "himind-save-bridge-\(UUID().uuidString)", directoryHint: .isDirectory)
     }
 
+    @Test("电脑上拖进来的图片（电脑上的文件第 05 张）：原文件问后台在哪、照原样拷，PNG 照别的图存；别的格式不认")
+    func parsesDragged() throws {
+        let src = "himind://files/local/7/original"
+        let image = try #require(ListImage(url: URL(string: src)!))
+        let message = { (format: String) -> [String: Any] in ["type": "save", "id": 9, "src": src, "format": format, "name": "IMG_0001"] }
+        #expect(BridgeMessage.parse(message("original")) == .saveDragged(id: 9, item: 7, name: "IMG_0001", folder: nil))
+        #expect(BridgeMessage.parse(message("png")) == .save(id: 9, image: image, format: .png, name: "IMG_0001", folder: nil))
+        #expect(BridgeMessage.parse(message("webp")) == .refused(id: 9, reason: "原图尚未载入，暂时无法保存"))
+    }
+
+    @Test("存拖进来那张图的原文件：后台说在哪就从哪拷、扩展名跟着原件；后台说没有就回原话")
+    func savesDragged() async throws {
+        let home = folder(), mine = folder()
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mine, withIntermediateDirectories: true)
+        defer { [home, mine].forEach { try? FileManager.default.removeItem(at: $0) } }
+        let original = home.appending(path: "IMG_0001.heic")
+        try Data("原件".utf8).write(to: original)
+        let agent = FakeAgent()
+        let bridge = Bridge(client: AgentClient(port: agent.port, configuration: agent.configuration)) { _ in }
+        agent.setOriginalFile(200, #"{"path":"\#(original.path(percentEncoded: false))"}"#)
+        let saver = ImageSaver(folder: mine)
+        #expect(await bridge.saveDragged(id: 1, item: 7, name: "IMG_0001", into: saver)["status"] as? Int == 200)
+        #expect(try Data(contentsOf: mine.appending(path: "IMG_0001.heic")) == Data("原件".utf8))
+        agent.setOriginalFile(404, #"{"error":"没有"}"#)
+        #expect(await bridge.saveDragged(id: 2, item: 7, name: "IMG_0001", into: saver)["status"] as? Int == 404)
+    }
+
     @Test("读得懂存图片：只认资料库里的原图和动图（不是缩略图、头像、网上的地址），图片存 webp、png，动图只存 mp4，名字不空不太长") func parsesSave() throws {
         let image = try #require(ListImage(url: URL(string: "himind://files/item/7/1.webp?v=3")!))
         let good: [String: Any] = ["type": "save", "id": 9, "src": "himind://files/item/7/1.webp?v=3", "format": "png", "name": "@amu 2026-10-22 1"]
