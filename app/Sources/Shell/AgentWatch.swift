@@ -20,15 +20,17 @@ final class AgentWatch {
     private let client: AgentClient
     private let retry: Duration
     private let signal: @MainActor (Signal) -> Void
+    private let met: @MainActor (Int32) -> Void
     private let prepare: (@MainActor () async throws -> Void)?
     private var task: Task<Void, Never>?
 
-    /// retry：连不上时隔多久再试（检查里调短）
+    /// retry：连不上时隔多久再试（检查里调短）；met：后台每回答话带的进程号，后台重开过就是新的那个（AgentPulse 发信号要用）
     init(client: AgentClient, retry: Duration = .seconds(1), prepare: (@MainActor () async throws -> Void)? = nil,
-         signal: @escaping @MainActor (Signal) -> Void) {
+         met: @escaping @MainActor (Int32) -> Void = { _ in }, signal: @escaping @MainActor (Signal) -> Void) {
         self.client = client
         self.retry = retry
         self.signal = signal
+        self.met = met
         self.prepare = prepare
     }
 
@@ -52,6 +54,7 @@ final class AgentWatch {
             do {
                 if online != true { try await prepare?() }
                 let events = try await client.events(after: after, instance: instance)
+                if let pid = events.pid { met(pid) }
                 if online != true {
                     online = true
                     down = nil

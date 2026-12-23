@@ -9,4 +9,12 @@
 
 /// 测试里起的程序也要停得下来（见 Agent 的 OnLinux.swift）
 typealias Process = Agent.Process
+
+/// 照后台那份取，系统的几条线程一起取会取错（见 Agent 的 OnLinux.swift）
+func NSUserName() -> String { userName() }
+
+/// 和后台用一样的网络配置（见 Agent 的 OnLinux.swift）
+extension URLSessionConfiguration {
+    static var ephemeral: URLSessionConfiguration { withoutCache() }
+}
 #endif

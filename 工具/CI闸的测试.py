@@ -4,8 +4,10 @@
 import contextlib
 import importlib.util
 import io
+import sys
 import unittest
 import unittest.mock
+import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
@@ -13,6 +15,8 @@ from pathlib import Path
 规格 = importlib.util.spec_from_file_location('gate', str(位置))
 工具 = importlib.util.module_from_spec(规格)
 规格.loader.exec_module(工具)
+sys.path.insert(0, str(位置.parent))
+import 没变  # noqa: E402
 
 
 def 份(名字, 状态='completed', 结论='success'):
@@ -20,8 +24,8 @@ def 份(名字, 状态='completed', 结论='success'):
 
 
 class 闸(unittest.TestCase):
-    def 判(self, *各份, 要等=('规则', '网页'), 过了几秒=10):
-        return 工具.判(list(各份), list(要等), 过了几秒)
+    def 判(self, *各份, 要等=('规则', '网页'), 过了几秒=10, 随后=()):
+        return 工具.判(list(各份), list(要等), 过了几秒, 随后)
 
     def test_都过了才放行(self):
         self.assertEqual(self.判(份('规则'), 份('网页 1/2'), 份('网页 2/2'))[0], '过')
@@ -55,6 +59,20 @@ class 闸(unittest.TestCase):
         """防：只改文档的 PR 也得排队等一台 Mac 开出来"""
         self.assertEqual(self.判(份('规则'), 份('Swift 1/3', 'queued'), 份('窗口 1/2', 结论='cancelled'), 要等=('规则',))[0], '过')
 
+    def test_没碰外框的_苹果机器开出来就放行_不等它跑完(self):
+        """防：一台没开出来也放行，合了以后没有人在查；已经没过了还放行"""
+        别的 = [份('规则'), 份('网页 1/1')]
+        self.assertEqual(self.判(*别的, 份('真窗口 1/1', 'queued'), 随后=['真窗口'])[0], '过')
+        self.assertEqual(self.判(*别的, 份('真窗口 1/1', 结论='cancelled'), 随后=['真窗口'])[0], '过')
+        self.assertEqual(self.判(*别的, 随后=['真窗口'])[0], '等')
+        self.assertEqual(self.判(*别的, 份('真窗口 1/2', 'queued'), 随后=['真窗口'])[0], '等')
+        self.assertEqual(self.判(*别的, 份('真窗口 1/1', 结论='failure'), 随后=['真窗口']), ('没过', '没通过：真窗口 1/1'))
+
+    def test_哪几组不等_照改的文件算(self):
+        self.assertEqual(没变.要不要跑.随后查的(['规则', '应用', '真窗口']), ['真窗口', '只在Mac'])
+        self.assertEqual(没变.要不要跑.随后查的(['规则', '网页']), [])
+        self.assertEqual(没变.要不要跑.随后查的(['规则', '外框', '真窗口', '等苹果机器']), [])
+
     def test_同一份跑过几回的只看最新一回(self):
         """防：没过的重跑过了，或者闸补开了一份，还照着旧的那回报红"""
         各份 = [dict(份('网页 1/1', 结论='failure'), id=3), dict(份('网页 1/1'), id=8), dict(份('全部检查', 'in_progress'), id=9), dict(份('规则'), id=1)]
@@ -85,6 +103,51 @@ class 闸(unittest.TestCase):
             工具.补开(['插件'])
         self.assertEqual(发过[1], ('actions/workflows/b.yml/dispatches', {'ref': 'fix/甲', 'inputs': {'pr': '12'}}))
         self.assertIn('检查-插件.yml 没成', 印的.getvalue())
+
+    def 不用等的(self, 条们, 要等=('规则', '真窗口', '只在Mac'), 不许看=''):
+        """条们：{这一份: 存过的那几条}"""
+        def 假的(路径, 发=None):
+            名 = urllib.parse.unquote(路径.split('key=')[1])[len('没变-'):-1]
+            if 条们.get(名) == '问不到':
+                raise OSError('503')
+            return {'actions_caches': 条们.get(名, [])}
+        with unittest.mock.patch.object(工具, '问', 假的), unittest.mock.patch.object(没变, '算', lambda 名, 文件: 'aa'), \
+                unittest.mock.patch.object(没变, '文件们', list), unittest.mock.patch.object(没变, '这回许看', lambda: 不许看), \
+                unittest.mock.patch.dict('os.environ', {'GITHUB_REF': 'refs/pull/1/merge'}), contextlib.redirect_stdout(io.StringIO()):
+            return 工具.不用等的(list(要等), 没变)
+
+    def test_苹果机器那两组没变就不等_说不清的照等(self):
+        """防：文件变了、问不到、写了「全跑」，闸也不等苹果机器，带着没查过的合进去"""
+        def 条(名, 串='aa'):
+            return {'key': '没变-%s-%s-macos26_ARM64_1-77' % (名, 串), 'ref': 'refs/pull/1/merge'}
+        两组 = {'只在Mac': [条('只在Mac')], '真窗口 1/1': [条('真窗口 1/1')]}
+        self.assertEqual(set(self.不用等的(两组)), {'只在Mac', '真窗口'})
+        self.assertTrue(self.不用等的(两组)['只在Mac']['只在Mac'].endswith('/runs/77'))
+        self.assertEqual(set(self.不用等的({**两组, '只在Mac': [条('只在Mac', 'bb')]})), {'真窗口'})
+        self.assertEqual(set(self.不用等的({**两组, '真窗口 1/1': '问不到'})), {'只在Mac'})
+        self.assertEqual(self.不用等的(两组, 不许看='PR 描述里写了「全跑」'), {})
+        self.assertEqual(self.不用等的(两组, 要等=('规则', '网页')), {})
+
+    def test_只停排着队的那趟(self):
+        """防：把别的组、已经在跑的也停了"""
+        趟们 = [{'id': 1, 'path': '.github/workflows/检查-只在Mac.yml', 'event': 'pull_request', 'status': 'queued'},
+              {'id': 2, 'path': '.github/workflows/检查-只在Mac.yml', 'event': 'push', 'status': 'queued'},
+              {'id': 3, 'path': '.github/workflows/检查-真窗口.yml', 'event': 'pull_request', 'status': 'in_progress'},
+              {'id': 4, 'path': '.github/workflows/检查-网页.yml', 'event': 'pull_request', 'status': 'queued'}]
+        停了 = []
+
+        def 假的(路径, 发=None):
+            if 发 is not None:
+                停了.append(路径)
+            return {'workflow_runs': 趟们}
+        with unittest.mock.patch.object(工具, '问', 假的), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(工具.停掉(['只在Mac', '真窗口'], 'abc'), [])
+            self.assertEqual(停了, ['actions/runs/1/cancel'])
+            停了.clear()
+            工具.停掉(['真窗口'], 'abc', ('in_progress',))
+            self.assertEqual(停了, ['actions/runs/3/cancel'], '放行时还没完的也停')
+            趟们.clear()
+            self.assertEqual(工具.停掉(['只在Mac'], 'abc'), ['只在Mac'], '还没列出来的，下一回接着找')
 
     def test_用时表最晚跑完的排最前(self):
         起 = datetime(2026, 12, 23, 9, 0, 0)

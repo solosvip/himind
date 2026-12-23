@@ -1,0 +1,17 @@
+# 跑检查那一步一次就过（没有重跑才过的、没有量不准的）以后，记一条，下回要用的文件没变就不用再跑，见 没变就不跑。
+# 存的东西是空的，有用的是名字：哪一台、文件算出来的一串、机器系统的版本、哪一趟。
+name: 记下一次过
+description: 记下这一份一次就过了
+inputs:
+  key:
+    description: 没变就不跑 给的钥匙
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: mkdir -p ~/himind-passed && date -u >~/himind-passed/几点
+    - uses: actions/cache/save@v6
+      with:
+        path: ~/himind-passed
+        key: ${{ inputs.key }}${{ github.run_id }}

@@ -126,7 +126,9 @@ struct WindowRoutes: Sendable {
 
     private func events(_ query: [String: String]) async throws -> Response {
         let after = try Self.number(query, "after", default: 0, in: 0...Int.max, "after 要不小于 0 的整数")
-        return .encoded(await library.changes.next(after: after, instance: query["instance"], hold: hold))
+        var fresh = await library.changes.next(after: after, instance: query["instance"], hold: hold)
+        fresh.pid = ProcessInfo.processInfo.processIdentifier
+        return .encoded(fresh)
     }
 
     // MARK: - 读参数

@@ -14,6 +14,8 @@ import Testing
         /// 问之前、问之后屏幕是不是关着（照问的先后）；没写的是开着
         var dark: [Int: Bool] = [:]
         private var looked = 0
+        /// 第几回问的时候顺带做什么
+        var onAsk: @MainActor (Int) -> Void = { _ in }
 
         func pulse(cooldown: Duration = .zero) -> AgentPulse {
             AgentPulse(every: .milliseconds(5), cooldown: cooldown, dark: {
@@ -21,6 +23,7 @@ import Testing
                 return self.dark[self.looked] ?? false
             }, ask: {
                 self.asked += 1
+                self.onAsk(self.asked)
                 return self.answers.isEmpty ? .alive(pid: 42) : self.answers.removeFirst()
             }, rescue: { pid in self.rescued.append(pid) }) { stalled in self.said.append(stalled) }
         }
@@ -144,6 +147,18 @@ import Testing
         try await wait { agent.said.count == 2 }
         pulse.stop()
         #expect(agent.said == [true, false])
+    }
+
+    @Test("后台重开了、还没轮到问就又卡住：信号发给推送里听到的新进程号（防：发给旧号，谁也收不到，待定 222）")
+    func signalsTheNewPid() async throws {
+        let agent = Agent()
+        agent.answers = [.alive(pid: 41), .noAnswer]
+        let pulse = agent.pulse()
+        agent.onAsk = { if $0 == 2 { pulse.met(pid: 42) } }  // 头一回问到的是 41；第二回问之前后台重开过，推送说了 42
+        pulse.start()
+        try await wait { agent.said.count == 2 }
+        pulse.stop()
+        #expect(agent.rescued == [42])
     }
 
     @Test("一开始就答不上来、还不知道进程号：也说正在重启，叫重来时不带进程号")

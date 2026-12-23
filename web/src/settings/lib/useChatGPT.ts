@@ -29,7 +29,7 @@ const rememberWelcomed = () => {
 export type ChatGPTLogin = ReturnType<typeof useChatGPT>;
 
 export function useChatGPT(shell: WindowShell, online: boolean | null) {
-  const { remote, reload, set } = useRemote('ChatGPT 登录', () => shell.chatgpt.state(), { online });
+  const { remote, set } = useRemote('ChatGPT 登录', () => shell.chatgpt.state(), { online, every: (now) => (now?.signingIn ? WAIT_POLL : undefined) });
   const state = valueOf(remote);
   /** 这回点登录时 OpenAI 的登录页（浏览器里关掉了能再打开）；从别处进来时在等的没有它 */
   const [url, setUrl] = useState<string | null>(null);
@@ -37,12 +37,6 @@ export function useChatGPT(shell: WindowShell, online: boolean | null) {
   /** 是在这一页点的登录：等完了才说一声 */
   const started = useRef(false);
   const waiting = state?.signingIn === true;
-
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => void reload(), WAIT_POLL);
-    return () => clearInterval(timer);
-  }, [waiting, reload]);
 
   useEffect(() => {
     if (waiting || !started.current || !state) return;

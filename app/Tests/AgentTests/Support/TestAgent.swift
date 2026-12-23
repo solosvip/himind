@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import Shared
+import Synchronization
 @testable import Agent
 
 // 每个检查自己开一个后台：临时资料库、系统挑的空端口（绝不用 17861），时间固定、时区固定为上海，不上网（只连本机）。
@@ -59,6 +60,7 @@ struct TestAgent {
                       liveTrial: @escaping LivePages.Trial = { _, _ in nil },
                       coverShot: @escaping CoverShot.Take = { _ in .blank }) async throws -> TestAgent {
         let fresh = library == nil
+        if let library { try await waitForLast(on: library) }
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
         let clock = clock ?? TestClock()
         // 本地处理队列看的这台电脑：默认插着电、一直有人在用；自己不每分钟看（检查里叫 tick），时间跟着假时钟（默认白天 9 点）
@@ -84,9 +86,7 @@ struct TestAgent {
                                                                                                           network: Downloads.offlineNetwork),
                                            liveTrial: liveTrial, coverShot: coverShot,
                                            // 转格式的 ffmpeg：不给假的就哪都找不到（绝不跑真的）
-                                           videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []),
-                                           // 正式的满 30 秒就断开；检查里比等回话的耐心长，真没回话时由检查自己说「几秒没等到回话」
-                                           answerLimit: RawHTTP.patience + 30)
+                                           videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []))
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）
         await agent.importResumed.value
         if fresh, downloadMedia { try await agent.library.setMediaDownload(.init(enabled: true, sources: [Source.x.id])) }
@@ -99,8 +99,31 @@ struct TestAgent {
     static let fakeSpeech = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../工具/全链路检查/假语音识别服务.py").standardizedFileURL
 
     func stop(keepLibrary: Bool = false) {
-        agent.stop()
-        if !keepLibrary { try? FileManager.default.removeItem(at: library) }
+        let stopping = agent.stop()
+        if keepLibrary {
+            Self.leaving.withLock { $0[library] = stopping }
+        } else {
+            try? FileManager.default.removeItem(at: library)
+        }
+    }
+
+    /// 停了、还在收尾的后台，按资料库记着
+    private static let leaving = Mutex<[URL: Task<Void, Never>]>([:])
+
+    /// 同一个资料库上再开一个之前，等旧的真停完：真用的时候旧的整个退了才开新的。不等的话，旧的收尾时把下到一半的文件改成正式名字，
+    /// 新的正往里写，就再也接不上（待定第 233 张）。满 30 秒还没停完就不等了，说一句，后面照旧
+    private static func waitForLast(on library: URL) async throws {
+        guard let stopping = leaving.withLock({ $0.removeValue(forKey: library) }) else { return }
+        let stopped = Mutex(false)
+        Task {
+            await stopping.value
+            stopped.withLock { $0 = true }
+        }
+        let from = ContinuousClock.now
+        while !stopped.withLock({ $0 }) {
+            if ContinuousClock.now - from > .seconds(30) { return print("⚠ 旧的后台 30 秒还没停完，不等了：\(library.lastPathComponent)") }
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     /// 窗口用的接口：外框转过来的请求不带 Origin
@@ -111,7 +134,6 @@ struct TestAgent {
     /// wait：最多等几秒回话（备份要等 restic 算密码的钥匙，电脑忙时一次要好几秒，备份的检查等久一点）。
     /// 默认 120 秒：只是「后台有没有回话」的耐心，没有检查拿它判对错，真卡死的照样抓得到，只是晚一点报。原来 10 秒、后来 30 秒，
     /// CI 里几路同时跑、这台 Mac 也忙的时候，假后台抢不到线程就过线（2026-12-02 #284、2026-12-23 #669）。
-    /// 两头都要放宽：后台自己平时满 30 秒就断开连接（HTTPServer.idleSeconds），检查里一起放长（start 里的 answerLimit）。
     /// 别放到 180 秒：一行输出都没有满 180 秒，整段就被停掉了（工具/跑检查.py 的盯着跑），看不出是哪一条
     func post(_ path: String, _ body: JSONValue, origin: String? = pluginOrigin, wait: Double = RawHTTP.patience) async throws -> Reply {
         try await send("POST", path, body: try body.encoded(), origin: origin, wait: wait)

@@ -5,18 +5,52 @@
     外框：GET /next 领一个（等 10 秒没有就回 204）；POST /result 交回 {"id", "json"} 或 {"id", "error"}
     检查：POST /eval，内容是一个 JS 式子；回 200 和结果的 JSON 文本（undefined 写成 undefined），算出错回 500，
           外框 30 秒没交回来回 504
+          POST /until?times=200：同一个式子隔 0.1 秒算一回，算出 true 就回 true，最多算这么多回、三分钟，回最后一回的结果。
+          隔在这里等、不在检查脚本里等：脚本每问一回要开三四个小程序，几串一起等时，苹果机器的处理器就耗在开程序上
 """
 
 import json
 import queue
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 jobs = queue.Queue()
 waiting = {}
 lock = threading.Lock()
 counter = [0]
+
+
+def ask(expression):
+    """交给外框在网页里算一回。回：(状态码, 结果的文本)"""
+    with lock:
+        counter[0] += 1
+        job_id = counter[0]
+        slot = waiting[job_id] = {'done': threading.Event()}
+    jobs.put({'id': job_id, 'expression': expression})
+    finished = slot['done'].wait(timeout=30)
+    with lock:
+        waiting.pop(job_id, None)
+    if not finished:
+        return 504, '外框 30 秒没交回结果（窗口没开起来，或者网页卡住了）'
+    answer = slot['answer']
+    if 'error' in answer:
+        return 500, str(answer['error'])
+    result = answer.get('json')
+    return 200, 'undefined' if result is None else result
+
+
+def ask_until(expression, times):
+    began = time.monotonic()
+    for turn in range(times):
+        if turn:
+            time.sleep(0.1)
+        said = ask(expression)
+        if said == (200, 'true') or time.monotonic() - began > 180:
+            break
+    return said
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -51,21 +85,10 @@ class Handler(BaseHTTPRequestHandler):
                 slot['done'].set()
             return self.reply(200, '{}')
         if self.path == '/eval':
-            with lock:
-                counter[0] += 1
-                job_id = counter[0]
-                slot = waiting[job_id] = {'done': threading.Event()}
-            jobs.put({'id': job_id, 'expression': body})
-            finished = slot['done'].wait(timeout=30)
-            with lock:
-                waiting.pop(job_id, None)
-            if not finished:
-                return self.reply(504, '外框 30 秒没交回结果（窗口没开起来，或者网页卡住了）')
-            answer = slot['answer']
-            if 'error' in answer:
-                return self.reply(500, str(answer['error']))
-            result = answer.get('json')
-            return self.reply(200, 'undefined' if result is None else result)
+            return self.reply(*ask(body))
+        where = urlparse(self.path)
+        if where.path == '/until':
+            return self.reply(*ask_until(body, int(parse_qs(where.query)['times'][0])))
         self.reply(404)
 
 

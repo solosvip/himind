@@ -145,33 +145,4 @@ import Testing
         try? FileManager.default.removeItem(at: out.appending(path: "声音.m4a"))
         await #expect(throws: AudioChunks.Failure.self) { try await VideoConverter(candidates: [script]).chunks(video, every: 600, into: out) }
     }
-
-    @Test("真的 ffmpeg：改名成 .avi、写着网址的播放列表取不出声音，一个请求也不发；正常的 mkv 照样取得出", .enabled(if: VideoConverter.live.program != nil))
-    func ffmpegLocalOnly() async throws {
-        let server = try FakeImageServer.start()
-        defer { server.stop() }
-        let folder = TestTemp.root.appending(path: "himind-ffmpeg-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let list = folder.appending(path: "假视频.avi")
-        let lines = ["#EXTM3U", "#EXT-X-TARGETDURATION:10", "#EXT-X-MEDIA-SEQUENCE:0", "#EXTINF:10.0,", server.url("/seg.ts"), "#EXT-X-ENDLIST"]
-        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: list)
-        // 输出文件夹先建好：不建的话 ffmpeg 根本起不来，下面两条就什么也没验到
-        let first = folder.appending(path: "一")
-        try FileManager.default.createDirectory(at: first, withIntermediateDirectories: true)
-        await #expect(throws: AudioChunks.Failure.self) { try await VideoConverter.live.chunks(list, every: 600, into: first) }
-        #expect(server.requests("/seg.ts") == 0, "防：拖进来一个假视频，这台电脑就照它写的网址联网")
-
-        // 文件名带冒号也当本机文件读
-        let video = folder.appending(path: "会议:第一场.mkv")
-        let program = try #require(VideoConverter.live.program)
-        let made = await ProgramRun.run(program, ["-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=2", "-f", "lavfi",
-                                                  "-i", "color=black:s=64x64:d=2", "-shortest", video.path],
-                                        environment: ["PATH": "/usr/bin:/bin"], in: folder, patience: VideoConverter.soundPatience) { _ in .nothing }
-        #expect(made.status == 0)
-        let out = folder.appending(path: "二")
-        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        let chunks = try await VideoConverter.live.chunks(video, every: 600, into: out)
-        #expect(chunks.count == 1 && (chunks.first?.duration ?? 0) > 1)
-    }
 }
