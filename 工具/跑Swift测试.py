@@ -14,6 +14,8 @@
   跑 只在Mac         Linux 上跑不了的那些：外框的全部，和后台测试里圈在 #if os(macOS) 里的（名单从源码里认）
   跑 1/1 ShellTests  只跑名字这样开头的（只改了外框时）
   量用时 1/2         一条一条跑这一份，印出每组几秒，拿来更新 Swift测试用时.tsv
+  重分 7             每组归哪台是写死在 Swift测试用时.tsv 里的，台数变了、分得不匀了才重算一回写回去（只算，不跑测试）。
+                     重分以后头一趟每台都要多编半分钟
 
 环境变量：HIMIND_SWIFT_BUILD_SYSTEM 用哪种编译方式（不写照这台 Xcode 的默认）；HIMIND_TEST_WIDTH 同时跑几条
 （默认 Linux 10、Mac 6：第 1 份在 4 个核的 Linux 上 4 条 41 秒、6 条 39、10 条 26、16 条 32；Mac 上还没比过）；
@@ -120,16 +122,19 @@ def 名单(开头=''):
     return {组: 条们 for 组, 条们 in 留.items() if 条们}
 
 
+表文件 = 工具 / 'Swift测试用时.tsv'
+
+
 def 用时表():
-    return 分法.读用时((工具 / 'Swift测试用时.tsv').read_text(encoding='utf-8'))
+    return 分法.读用时(表文件.read_text(encoding='utf-8'))
 
 
-def 照源码():
+def 照源码(系统='Linux' if sys.platform == 'linux' else 'macOS'):
     """后台、共用两组测试，不用编就从源码里列出来。回（{组: [条, …]}，{组: {文件, …}}，后台测试的 {文件: 源码}）。"""
     组们, 在哪, 认不全 = {}, {}, []
     后台 = 挑.读源码(应用 / 'Tests/AgentTests')
     for 模块, 源码们 in (('AgentTests', 后台), ('SharedTests', 挑.读源码(应用 / 'Tests/SharedTests'))):
-        几组, 哪几个, 不全 = 挑.认条(源码们, 模块, 'Linux' if sys.platform == 'linux' else 'macOS')
+        几组, 哪几个, 不全 = 挑.认条(源码们, 模块, 系统)
         组们.update(几组)
         在哪.update(哪几个)
         认不全 += 不全
@@ -141,7 +146,25 @@ def 照源码():
 def 分好的份(共几):
     """每台机器各自算，算出来都一样。回（{组: [条, …]}，每份的组，每份大概几秒，每份的后台测试文件）。"""
     组们, 在哪, 后台 = 照源码()
-    return 组们, *挑.分份(组们, 在哪, 后台, 用时表(), 共几)
+    return 组们, *挑.分份(组们, 在哪, 后台, 用时表(), 共几, 分法.读分台(表文件.read_text(encoding='utf-8'), 共几))
+
+
+def 重分(共几):
+    """照 Linux 上跑的那些分（这几台都是 Linux）。表里原来的几条、几秒不动，只写最后一列；没量过的组添在后面，几秒写「-」。"""
+    组们, 在哪, 后台 = 照源码('Linux')
+    份们, 手上, _ = 挑.分份(组们, 在哪, 后台, 用时表(), 共几)
+    归 = {组: f'{第几}/{共几}' for 第几, 份 in enumerate(份们, 1) for 组 in 份}
+    行们 = 表文件.read_text(encoding='utf-8').splitlines()
+    新的 = [行 if 行.startswith('#') else '\t'.join(行.split('\t')[:3] + [归.pop(行.split('\t')[0], '-')]) for 行 in 行们]
+    新的 += [f'{组}\t{len(组们[组])}\t-\t{台}' for 组, 台 in sorted(归.items())]
+    表文件.write_text('\n'.join(新的) + '\n', encoding='utf-8')
+    print('分好了，每台大概几格秒：' + '、'.join(f'{秒:.0f}' for 秒 in 手上))
+    return 0
+
+
+def 分得不匀(手上):
+    """最忙的一台比平均多出三成以上：新加的测试把写死的分工压偏了，该重分了。"""
+    return max(手上) > sum(手上) / len(手上) * 1.3
 
 
 def 只留(哪份):
@@ -169,6 +192,8 @@ def 跑一份(第几, 共几):
     该跑 = {条 for 组 in 我的 for 条 in 编出来的.get(组, [])}
     print(f'━━ 第 {第几}/{共几} 份：{len(我的)} 组 {len(该跑)} 条（全部 {len(组们)} 组 {sum(map(len, 组们.values()))} 条；'
           f'估 {"、".join(f"{秒:.0f}" for 秒 in 手上)} 格秒）', flush=True)
+    if 第几 == 1 and 分得不匀(手上) and 在CI:
+        print('::warning title=后台分得不匀::最忙的一台比平均多三成以上，跑一回 python3 工具/跑Swift测试.py 重分 ' + str(共几))
     没认出来 = [f'{组}：编好的程序里有，照源码没认出来' for 组 in sorted(编出来的.keys() - 组们.keys()) if not 组.startswith('ShellTests')]
     没过, 偶发 = 跑一段测试(该跑)
     return 收尾(没认出来 + [错 for 错 in 挑.对名单(我的, 编出来的) if not re.search(量速度的, 错)] + 没过, 偶发)
@@ -264,6 +289,8 @@ def 主(参数):
     if 参数[:1] == ['还原时间']:
         print(f'{还原时间()} 个文件的修改时间照内容定好了')
         return 0
+    if len(参数) == 2 and 参数[0] == '重分' and 参数[1].isdigit() and int(参数[1]) > 0:
+        return 重分(int(参数[1]))
     if 参数 == ['备料']:
         备料()
         return 0
