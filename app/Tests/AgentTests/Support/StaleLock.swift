@@ -10,6 +10,15 @@ struct StaleLock {
 
     static func take(from repository: URL, password: String = BackupTests.password) async throws -> StaleLock {
         let folder = repository.appending(path: "locks")
+        // prune 做得太快、一眼都没看到锁，就再来一回；三回都没有才算没过
+        var held: [(name: String, data: Data)] = []
+        for _ in 0..<3 where held.isEmpty { held = try await locks(during: repository, folder: folder, password: password) }
+        try #require(!held.isEmpty, "（检查自己的准备：没拷到锁）")
+        return StaleLock(folder: folder, files: held)
+    }
+
+    /// 跑一回 prune，趁它拿着锁时拷下来
+    private static func locks(during repository: URL, folder: URL, password: String) async throws -> [(name: String, data: Data)] {
         let killed = Process()
         killed.executableURL = try BackupTests.restic()
         killed.arguments = ["prune", "--repo", repository.path, "--no-cache"]
@@ -26,8 +35,7 @@ struct StaleLock {
         }
         // 不用 waitUntilExit：上面 await 过，这里多半换了一条线程，它在这条线程上等「退出了」的消息，可能永远等不到（待定 80，本机卡过 40 分钟）
         while killed.isRunning { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(!held.isEmpty, "（检查自己的准备：没拷到锁）")
-        return StaleLock(folder: folder, files: held)
+        return held
     }
 
     func put() throws {
