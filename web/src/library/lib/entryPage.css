@@ -24,6 +24,8 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   padding: var(--sp-4) 0; font: var(--type-kb-tally); color: var(--c-text);
 }
 .kb-en-src li .icon { justify-self: center; margin-top: var(--sp-2); color: var(--c-icon); }
+/* 相关主题前面那片小叶子：比格子宽一点，左右各让出去 2；颜色跟这条收藏的新旧走 */
+.kb-en-leaf { width: var(--sp-20); height: var(--sp-20); margin: 0 calc(-1 * var(--sp-2)); fill: var(--kb-leaf); }
 .kb-en-src li button > span {
   display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere;
 }

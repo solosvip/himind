@@ -1,11 +1,12 @@
 // 一个条目的页。左边是它从哪条收藏来、同一条收藏还拆出了什么、进了哪个主题，从来源那个点上牵着线；中间是它自己，照它拿来做什么摆；
 // 右边是知识点进了的主题、提示词的配图、写作方法的几个数。↑↓ 换上一条、下一条。
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { Direction, Entry, SourceItem, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { neighbours, useDirections, useEntry } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import { Button, EmptyState, Picture } from '../../parts';
+import { LeafMark } from '../../strands';
 import { ageOf } from './age';
 import { directionIcon } from './directionIcon';
 import { drawWeave } from './drawWeave';
@@ -144,7 +145,7 @@ function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { ent
                 {topics.map((one) => (
                   <li key={one.id}>
                     <button type="button" className="part-focus" data-limb="" onClick={() => navGo(kbPage(['topic', one.id]))}>
-                      <Icon name="book" size="sm" />
+                      <LeafMark className="kb-en-leaf" style={{ '--kb-leaf': `var(--c-kb-leaf-${ageOf(item.savedAt) + 1})` } as CSSProperties} />
                       <span>{one.name}</span>
                     </button>
                   </li>

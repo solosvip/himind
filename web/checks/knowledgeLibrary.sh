@@ -235,4 +235,10 @@ expect "工具条目页：题目左边有首字那一格，从来源牵来的线
   const middle = face.top + face.height / 2;
   return Math.abs(line.right - (face.left - 12)) < 2 && Math.min(Math.abs(line.top - middle), Math.abs(line.bottom - middle)) < 2;
 })()"
+expect "工具条目页：「相关主题」每一行前面是一片小叶子，颜色跟这条收藏的新旧走（防：画成书、叶子没上色）" "(() => {
+  const rows = [...document.querySelectorAll('.kb-en-src button')].filter((b) => b.querySelector('.kb-en-leaf'));
+  if (!rows.length) return false;
+  return rows.every((b) => /var\(--c-kb-leaf-[1-4]\)/.test(b.querySelector('.kb-en-leaf').getAttribute('style'))
+    && getComputedStyle(b.querySelector('.kb-en-leaf')).fill !== 'rgb(0, 0, 0)');
+})()"
 no_page_errors "知识库：工具条目页"
