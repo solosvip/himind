@@ -79,7 +79,7 @@ for name in 米灰 白 淡蓝; do
     ab eval "$P.measure()" >/dev/null
   done
 done
-check "次要小字在每种纸上（拉满和最透、前台和后台、窗口后面白和黑、选中的那一行）对比度都过 4.5:1（防：纸往回拉以后时间、条数这些小字看不清）" "$P.count() > 0 && $P.bad.length === 0 || (console.log($P.bad), false)"
+check "小字、红字在每种纸上（拉满和最透、前台和后台、窗口后面白和黑，选中的行、分组块、淡红底的按钮上）对比度都过 4.5:1（防：纸往回拉以后看不清）" "$P.count() > 0 && $P.bad.length === 0 || (console.log($P.bad), false)"
 
 # —— 纸透出玻璃时：吸顶的条把底下的字糊掉；详情盖在列表上时，底下的列表藏起来
 ab eval "$P.pick('米灰')" >/dev/null

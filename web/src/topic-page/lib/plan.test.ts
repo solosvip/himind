@@ -16,6 +16,7 @@ test('正文提到的排进句子里，没提到的跟在它那一面最后一�
   expect(plan.parts.map((part) => part.more.map((one) => one.id))).toEqual([[], [], ['s2']]);
   expect(plan.loose).toEqual([]);
   expect(plan.parts.map((part) => part.facet)).toEqual(['f1', 'f2', null]);
+  expect(plan.order).toEqual(['s1', 's3', 's2']);
   expect(plan.first).toBe('s1');
 });
 

@@ -69,6 +69,8 @@ export interface DetailPaneProps {
   hits?: ReadonlyMap<number, SemanticMedia>;
   /** 关键词搜索的结果里：搜的词（详情里标黄、滚到第一处）；不在搜索结果里不给 */
   marks?: readonly string[];
+  /** marks 是从知识库点过来的一句原话，不是搜的词：只标它自己那一处 */
+  quoted?: boolean;
   /** 选了几条：几条、里面画什么（叠起来的卡片）；没有多选是 null */
   picked: { count: number; body: ReactNode } | null;
   /** MD 里的双链指向的那篇：按文件名（不带后缀）在列表装着的文件里找；点了打开它 */
@@ -83,7 +85,7 @@ export function DetailPane(props: DetailPaneProps) {
   const { mode } = props;
   const { shown } = props;
   const scroller = useRef<HTMLDivElement>(null);
-  useDetailHits(scroller, shown && !props.picked ? props.marks : undefined, shown?.id);
+  useDetailHits(scroller, shown && !props.picked ? props.marks : undefined, shown?.id, props.quoted);
   const menu = useDetailMenu((at, extra) => shown && props.onMenu(shown, at, extra));
   const source = shown ? sourceById(shown.source) : undefined;
   // 图文的详情：小红书、Instagram 整个来源都是；公众号里只有小绿书是（列表那一条带着图文的卡片数据，公众号这条线第 08 张）；

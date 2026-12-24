@@ -22,6 +22,8 @@ export interface TopicPlan {
   /** 没写进正文的：后台给了原因，单列一组 */
   unused: readonly Claim[];
   byId: ReadonlyMap<string, Claim>;
+  /** 页上从上到下一句一句的先后 */
+  order: readonly string[];
   /** 一打开先选哪一句：有误的第一句，没有就是正文里第一句 */
   first: string | null;
 }
@@ -58,5 +60,8 @@ export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs'>): TopicPla
     more: more[i]!,
   }));
   const first = wrong[0]?.id ?? blocks.flatMap((one) => one.blocks.flatMap(cited)).find((id) => byId.has(id)) ?? loose[0]?.id ?? null;
-  return { parts, wrong, loose, unused, byId, first };
+  const ids = (claims: readonly Claim[]) => claims.map((claim) => claim.id);
+  const body = parts.flatMap((part) => [...part.blocks.flatMap(cited).filter((id) => byId.has(id)), ...ids(part.more)]);
+  const order = [...new Set([...ids(wrong), ...body, ...ids(loose), ...ids(unused)])];
+  return { parts, wrong, loose, unused, byId, order, first };
 }

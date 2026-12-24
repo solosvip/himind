@@ -118,6 +118,16 @@ expect "退回来：右边一栏还滚在原处（防：每回都从头看起）
   "$groups.length === 6 && window.__top > 0 && Math.abs(document.querySelector('.kb-fd-side').scrollTop - window.__top) < 2"
 ab eval "document.querySelector('.kb-fd-say').click()" >/dev/null
 expect "点一句说法：进它那个主题" "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调'"
+ab eval "$back" >/dev/null
+expect "（退回来）" "$groups.length === 6 && !document.querySelector('.kb-walk')"
+ask 豆子
+expect "（换一句搜）" "document.querySelector('.kb-fd-say')?.dataset.row === 's0000000008'"
+ab eval "document.querySelector('.kb-fd-say').click()" >/dev/null
+expect "这一句在主题页靠下的地方：一打开就滚到眼前，点着它、线牵到右边的依据（防：点了一句，看到的是开头，那句还得自己往下翻）" "(() => {
+  const on = document.querySelector('.tp-listed button[aria-pressed=true]'), box = document.querySelector('.tp-scroll');
+  if (on?.dataset.claim !== 's0000000008' || !document.querySelector('.tp-thread path')) return false;
+  const at = on.getBoundingClientRect(), view = box.getBoundingClientRect();
+  return box.scrollTop > 0 && at.top > view.top + 70 && at.bottom < view.top + view.height * 0.6; })()"
 no_page_errors "知识库：找到的，点进去再退回来"
 fi
 

@@ -38,8 +38,11 @@
 .stat-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--c-accent); }
 .stat-num { flex: none; width: var(--sp-48); text-align: right; font: var(--type-ui); font-variant-numeric: tabular-nums; color: var(--c-text); }
 
-/* 占用空间（统计页第 04 张）：和「资料库」页的已用空间同一种分段条；名字和大小三个一行，蓝的是你存的，灰的是 himind 自己用的 */
-.stat-legend { display: grid; grid-template-columns: repeat(3, 1fr); }
+/* 占用空间（统计页第 04 张）：和「资料库」页的已用空间同一种分段条；名字和大小三个一行（窄了两个一行，名字和大小不折开），蓝的是你存的，灰的是 himind 自己用的 */
+.stat-legend {
+  display: grid; white-space: nowrap;
+  grid-template-columns: repeat(auto-fill, minmax(max(var(--stat-legend-min), calc((100% - 2 * var(--sp-16)) / 3)), 1fr));
+}
 .stat-again { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); margin-top: var(--sp-12); }
 .stat-again .set-desc { margin-top: 0; }
 .set-store [data-part='video'] { background: var(--c-store-items); }

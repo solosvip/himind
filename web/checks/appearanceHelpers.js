@@ -68,8 +68,9 @@ window.__look = (() => {
   const listHidden = () => css($('.list-pane'), 'visibility') === 'hidden';
   const inactive = (yes) => (yes ? (win().dataset.inactive = '') : delete win().dataset.inactive);
 
-  // 纸上次要小字的对比度：底下是真窗口里量的底板玻璃（DESIGN.md「骨架」，量法在 实验/纸调透/）——窗口在前台时取后面是白的、
-  // 黑的两头，在后台时是系统变平的那个灰——再盖纸；选中的那一行再垫一层 c-select。不照「玻璃把桌面拉到一样亮」模拟：真窗口不是这样。
+  // 纸上次要小字、红字的对比度：底下是真窗口里量的底板玻璃（DESIGN.md「骨架」，量法在 实验/纸调透/）——窗口在前台时取后面是白的、
+  // 黑的两头，在后台时是系统变平的那个灰——再盖纸；小字量到选中的那一行（再垫一层 c-select），
+  // 红字量到设置的分组块、分组块上淡红底的按钮（鼠标停上去的样子）。不照「玻璃把桌面拉到一样亮」模拟：真窗口不是这样。
   const GLASS = { front: { 后面白: [0xde, 0xdb, 0xda, 1], 后面黑: [0x8c, 0x88, 0x87, 1] }, back: { 后台: [0xdd, 0xda, 0xd9, 1] } };
   const bad = [];
   let measured = 0;
@@ -77,15 +78,23 @@ window.__look = (() => {
     for (const back of [false, true]) {
       inactive(back);
       // 量列表、详情、设置里真用的那一档（.stage 里换成了玻璃上那档灰）
-      const muted = rgba(probe('color', 'var(--c-text-2)', $('.stage')));
-      const select = tok('--c-select');
+      const inks = [
+        ['小字', '--c-text-2', { 纸上: [], 选中的那一行: ['--c-select'] }],
+        ['红字', '--c-danger-text', { 纸上: [], 分组块: ['--c-group'], 淡红底的按钮: ['--c-group', '--c-danger-soft', '--c-hover'] }],
+      ].map(([what, ink, grounds]) => ({
+        what,
+        color: rgba(probe('color', `var(${ink})`, $('.stage'))),
+        grounds: Object.entries(grounds).map(([where, names]) => ({ where, layers: names.map(tok) })),
+      }));
       for (const [behind, glass] of Object.entries(back ? GLASS.back : GLASS.front)) {
         for (const c of colorsOf(win())) {
           measured += 1;
           const paper = over(c, glass);
-          for (const [where, under] of [['纸上', paper], ['选中的那一行', over(select, paper)]]) {
-            const r = ratio(muted, under);
-            if (r < 4.5) bad.push(`${on()} ${shown()} ${behind} ${where}：${r}`);
+          for (const { what, color, grounds } of inks) {
+            for (const { where, layers } of grounds) {
+              const r = ratio(color, layers.reduce((under, layer) => over(layer, under), paper));
+              if (r < 4.5) bad.push(`${on()} ${shown()} ${behind} ${what} ${where}：${r}`);
+            }
           }
         }
       }

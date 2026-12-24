@@ -1,12 +1,13 @@
 // 一个主题那一页：左边是它从哪几条收藏来，中间是正文，点哪句，旁边摆出哪句的依据。
 // 窗口宽三栏（很宽、平常、挤一挤三档尺寸）；窄一档来源挪到题目下面；再窄依据也放到段落下面。
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { AskBox, inks, useSize } from '../../knowledge-tree';
 import { navBeforeChange } from '../../nav';
 import { EMPTY_SCENE, fitCanvas, paint, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
+import { aimDone, aimOf, showClaim } from './aim';
 import { Article } from './Article';
 import { ClaimTools } from './ClaimTools';
 import { From } from './From';
@@ -54,7 +55,9 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
   const fit = columns < 3 ? undefined : width >= WIDE ? 'wide' : width < TIGHT ? 'tight' : undefined;
   const ready = width > 0;
   const plan = useMemo(() => planTopic(topic), [topic]);
-  const [chosen, setChosen] = useState<string | null>(() => picks.get(topic.id) ?? null);
+  // 从哪一句走来的，先点中它
+  const [aim] = useState(() => aimOf(topic.id, plan));
+  const [chosen, setChosen] = useState<string | null>(() => aim ?? picks.get(topic.id) ?? null);
   const pick = (claim: string) => {
     picks.set(topic.id, claim);
     setChosen(claim);
@@ -72,13 +75,19 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
   const [thread, setThread] = useState<{ d: string; x: number; y: number; height: number } | null>(null);
   const [askAt, setAskAt] = useState<number | null>(null);
 
-  // 正文排出来了才滚得过去：滚回上次看到的地方，换页前一刻记下
+  useEffect(() => {
+    aimDone();
+    if (aim) picks.set(topic.id, aim);
+  }, [topic.id, aim]);
+
+  // 正文排出来了才滚得过去：滚到走来的那一句，不是从哪一句来的滚回上次看到的地方；换页前一刻记下
   useLayoutEffect(() => {
     if (!ready) return;
     const box = scroller.current!;
-    box.scrollTop = scrolled.get(topic.id) ?? 0;
+    box.scrollTop = aim ? 0 : (scrolled.get(topic.id) ?? 0);
+    if (aim) showClaim(box, aim);
     return navBeforeChange(() => scrolled.set(topic.id, box.scrollTop));
-  }, [topic.id, ready]);
+  }, [topic.id, ready, aim]);
 
   // 量页面、画左边那束线、摆右边的依据和牵过去的那根线
   useLayoutEffect(() => {

@@ -73,7 +73,8 @@ function Line({ runs, byId, picked, onPick, onOpenUrl }: LineProps) {
       className: 'tp-say',
       'data-mark': first.mark,
       'data-on': claims.some((claim) => claim.id === picked) || undefined,
-      'data-claim': first.id,
+      // 几个记号跟着同一句的，几个编号都写上：点中后面那个，线也牵得到这一句
+      'data-claim': claims.map((claim) => claim.id).join(' '),
       onClick: () => onPick(first.id),
     };
     return (
