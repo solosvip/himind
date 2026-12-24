@@ -36,6 +36,8 @@ struct AgentService: Sendable {
     let knowledgeFinder: KnowledgeFinder
     /// 新收藏自动放分类（快速决策和技能第 12 张）
     let filer: AutoFiler
+    /// 图片照画面归类
+    let photoFiler: PhotoFiler
     /// 新建分类以后在「尚未归类」里找一遍（快速决策和技能第 15 张）
     let categoryFinder: CategoryFinder
     /// 知识库的「拆」（知识库第 02 张）
@@ -73,7 +75,7 @@ struct AgentService: Sendable {
     /// backupNotifier 是好久没备份成时怎么通知（只有装好的 himind 用系统通知），backupEvery 隔多久看一回该不该自动备份；
     /// restart 是从备份还原拿回数据库以后怎么重开后台（main 里退出，系统马上拉起；检查里另起一个），restoreRetry 还原断了隔多久再试；
     /// semanticSources 是语义搜索的运行环境和模型从哪下（检查换成本机的假下载源），embeddingScript 是向量服务的脚本（应用里带的；检查换成假的），
-    /// embeddingIdle 向量服务闲多久叫它退出，semanticRetry 下载断了隔多久再要（本地语音识别也照它）；
+    /// embeddingIdle 向量服务闲多久叫它退出，photoCalm 图片照画面归类叫了以后等多久才判（PhotoFiler），semanticRetry 下载断了隔多久再要（本地语音识别也照它）；
     /// speechSources、speechScript、speechIdle 是本地语音识别的那三样（视频转文字第 03 张，同上）；
     /// machine 是本地处理队列看的这台电脑现在怎样（多久没人动、插没插电；检查换成假的），queueEvery 本地处理队列隔多久看一回，queueSlowPause 慢速时每条之间歇多久；
     /// memory 是两个本地模型的内存统筹从哪看可用内存（这台 Mac 的；检查版本机真跑写 --memory 假装少，检查里换成假的）
@@ -103,7 +105,7 @@ struct AgentService: Sendable {
                       restart: @escaping @Sendable () -> Void = {}, restoreRetry: Duration = Restorer.retryAfter,
                       backfillPace: BackfillPace = .live,
                       semanticSources: SemanticSources = .live, embeddingScript: URL? = EmbeddingService.bundledScript,
-                      embeddingIdle: Duration = .seconds(600), semanticRetry: Duration = .seconds(5),
+                      embeddingIdle: Duration = .seconds(600), photoCalm: Duration = .seconds(2), semanticRetry: Duration = .seconds(5),
                       speechSources: ModelDownloads = SpeechSources.live, speechScript: URL? = SpeechSetup.bundledScript, speechIdle: Duration = .seconds(600),
                       machine: (@Sendable () -> BackupSchedule.Machine)? = nil, queueEvery: Duration = .seconds(60),
                       queueSlowPause: Duration = .seconds(3), memory: MemoryGate.Reading = .system(SystemMemory.available),
@@ -171,6 +173,7 @@ struct AgentService: Sendable {
         // 知识库里「找」用的索引和向量：知识库一改就跟上
         let knowledgeFinder = KnowledgeFinder(library: library, setup: semantic, hold: eventsHold)
         let filer = AutoFiler(library: library, models: ai)
+        let photoFiler = PhotoFiler(library: library, setup: semantic, calm: photoCalm)
         let categoryFinder = CategoryFinder(library: library, models: ai)
         // 知识库的「拆」：照队伍一件一件做；视频没转过文字的先排给转文字那件活
         let extractor = Extractor(library: library, models: ai, transcribe: { [transcriber] ids in _ = try await transcriber.startMany(ids) })
@@ -191,7 +194,13 @@ struct AgentService: Sendable {
         }
         // 视频下好了、选了马上转：资料库排上以后叫它接着转（开本地接口之前接上，收进来的第一条也不漏）；新存的排进语义索引，叫它接着算
         library.transcriptionBell.listen { [weak transcriber] in Task { await transcriber?.wake() } }
-        library.semanticBell.listen { [weak semanticWorker] in Task { await semanticWorker?.wake() } }
+        library.semanticBell.listen { [weak semanticWorker, weak photoFiler] in
+            Task {
+                await semanticWorker?.wake()
+                await photoFiler?.wake()
+            }
+        }
+        library.photoBell.listen { [weak photoFiler] in Task { await photoFiler?.wake() } }
         library.knowledgeBell.listen { [weak knowledgeFinder] in Task { await knowledgeFinder?.wake() } }
         library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
         library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
@@ -353,6 +362,7 @@ struct AgentService: Sendable {
         Task { await semanticWorker.wake() }
         Task { await knowledgeFinder.wake() }
         Task { await filer.wake() }
+        Task { await photoFiler.wake() }
         Task { await extractor.resume() }
         Task { await settler.resume() }
         // 上回点了「查找」还没找完、没停下：接着找
@@ -364,8 +374,9 @@ struct AgentService: Sendable {
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot, backups: backups,
                             scheduler: scheduler, restorer: restorer, importer: importer, exporter: exporter, transcriber: transcriber,
                             semantic: semantic, speech: speech,
-                            semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, categoryFinder: categoryFinder,
-                            extractor: extractor, settler: settler, localQueue: localQueue, port: server.port, pageParts: pageParts, livePages: livePages,
+                            semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
+                            categoryFinder: categoryFinder, extractor: extractor, settler: settler,
+                            localQueue: localQueue, port: server.port, pageParts: pageParts, livePages: livePages,
                             sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
@@ -379,7 +390,7 @@ struct AgentService: Sendable {
         oldVideos.cancel()
         oldCovers.cancel()
         return Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, knowledgeFinder,
-                filer, categoryFinder, localQueue, pageParts, extractor, settler, covers = downloads.fetcher.covers] in
+                filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -395,6 +406,7 @@ struct AgentService: Sendable {
             await semanticWorker.stop()
             await knowledgeFinder.stop()
             await filer.stop()
+            await photoFiler.stop()
             await extractor.stop()
             await settler.stop()
             await categoryFinder.stop()

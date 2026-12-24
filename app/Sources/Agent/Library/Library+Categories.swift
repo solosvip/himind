@@ -14,7 +14,7 @@ extension Library {
     func createCategory(_ name: String, under parent: Int64? = nil, for source: String? = nil) throws -> Undoable<CategoryAPI.Category> {
         let made = try database.categories.create(name, under: parent, in: source.flatMap(CategoryAPI.set(of:)), at: now())
         offerFind(made)
-        changes.recordCategories()
+        categoriesChanged()
         return Undoable(made, undo: undoLog.record(.created(category: made.id)))
     }
 
@@ -38,7 +38,7 @@ extension Library {
     func startCategories(for source: String) {
         guard source == Source.image.id else { return }
         do {
-            if try database.startImageCategories(at: now()) { changes.recordCategories() }
+            if try database.startImageCategories(at: now()) { categoriesChanged() }
         } catch {
             AgentLog.write("图片的分类没建上：\(error)")
         }
@@ -49,7 +49,7 @@ extension Library {
         let snapshot = try database.categories.snapshot(id, children: children)
         let had = try database.categories.remove(id, children: children)
         changes.record(had, content: false)
-        changes.recordCategories()
+        categoriesChanged()
         return Undoable(CategoryAPI.Removed(items: had), undo: undoLog.record(.removed(snapshot)))
     }
 
@@ -62,10 +62,16 @@ extension Library {
         CategoryAPI.Categories(categories: try listed { try database.categories.move(id, under: parent) })
     }
 
+    /// 分类名单变了：告诉窗口，还尚未归类的图片照新的再判一回（Library+PhotoFiling）
+    func categoriesChanged() {
+        changes.recordCategories()
+        photoBell.ring()
+    }
+
     /// 改成了才说名单变了
     private func listed<Value>(_ change: () throws -> Value) rethrows -> Value {
         let value = try change()
-        changes.recordCategories()
+        categoriesChanged()
         return value
     }
 

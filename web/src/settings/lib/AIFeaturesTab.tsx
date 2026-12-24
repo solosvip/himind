@@ -5,6 +5,7 @@ import type { WindowShell } from '../../bridge';
 import './aiModels.css';
 import { FeatureGroup } from './FeatureGroup';
 import { LocalQueueTab } from './LocalQueueTab';
+import { PhotoFilingRow } from './PhotoFilingRow';
 import { ReasonsGroup } from './ReasonsGroup';
 import { TranscribeGroup } from './TranscribeGroup';
 import { useAIModels } from './useAIModels';
@@ -15,7 +16,13 @@ export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: b
   const login = useChatGPT(shell, online);
   return (
     <>
-      <FeatureGroup ai={ai} chatgpt={login.state} disabled={off} onUse={(feature, id, toolModel) => void use(feature, id, toolModel)} />
+      <FeatureGroup
+        ai={ai}
+        chatgpt={login.state}
+        disabled={off}
+        photos={<PhotoFilingRow shell={shell} online={online} />}
+        onUse={(feature, id, toolModel) => void use(feature, id, toolModel)}
+      />
       <ReasonsGroup shell={shell} online={online} />
       <TranscribeGroup shell={shell} online={online} tidyModel={usedName('tidyTranscript')} translateModel={usedName('translate')} />
       <LocalQueueTab shell={shell} online={online} />

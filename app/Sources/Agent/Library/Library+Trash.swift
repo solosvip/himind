@@ -64,7 +64,7 @@ extension Library {
         }
         undoLog.drop(request.undo)
         changes.record(undone.changed, content: false)
-        if undone.categories { changes.recordCategories() }
+        if undone.categories { categoriesChanged() }
         return undone
     }
 }

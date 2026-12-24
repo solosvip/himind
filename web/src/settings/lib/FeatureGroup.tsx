@@ -5,6 +5,7 @@
 // ChatGPT（本机 AI 工具第 05、11 张）排在本机 AI 工具那一段的最前面，选了它也多一个框选模型；能用时下面写「使用 ChatGPT 订阅中的额度」
 //（OpenAI 的 UI/UX 建议写在选模型的地方；不带「管理用量」，2026-12-05 用户定），用不了（没登录、登录过期）红字说去「本机 AI 工具」里登录，选模型的框先收起来（没登录读不到能用哪些；
 // 选过的记着，登回来照旧）。
+import { Fragment, type ReactNode } from 'react';
 import { CHATGPT_ID, type AIFeature, type AIModels, type ChatGPTState } from '../../bridge';
 import { Select } from '../../parts';
 import { chosenDesc, FEATURES } from './aiFeatures';
@@ -15,11 +16,13 @@ import { featureOptions, featureProblem, modelOptions, SEARCHING, toolFor } from
 
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
 
-export function FeatureGroup({ ai, chatgpt, disabled, onUse }: {
+export function FeatureGroup({ ai, chatgpt, disabled, photos, onUse }: {
   ai: AIModels | undefined;
   /** ChatGPT 的登录状态（还没读到是 undefined） */
   chatgpt: ChatGPTState | undefined;
   disabled: boolean;
+  /** 接在「自动归类」下面的一行：图片照画面归，不用选模型（PhotoFilingRow） */
+  photos: ReactNode;
   /** id 是 null：这个功能先不用；toolModel：分给本机 AI 工具时用它的哪个模型（空的是默认） */
   onUse(feature: AIFeature, id: string | null, toolModel?: string): void;
 }) {
@@ -37,36 +40,39 @@ export function FeatureGroup({ ai, chatgpt, disabled, onUse }: {
         const idle = options.length <= 1 ? none : ai && chosen ? chosenDesc(feature, ai) : feature.unset;
         const desc = problem ? <span data-tone="error">{problem}</span> : onPlan ? PLAN_NOTE : idle;
         return (
-          <Row key={feature.key} label={feature.name} desc={desc} data-row={feature.name}>
-            <Select
-              value={chosen}
-              options={options}
-              label={`${feature.name}使用的模型`}
-              disabled={disabled || options.length <= 1}
-              className="set-pick"
-              onChange={(id) => onUse(feature.key, id || null)}
-            />
-            {tool && (
+          <Fragment key={feature.key}>
+            <Row label={feature.name} desc={desc} data-row={feature.name}>
               <Select
-                value={toolModel ?? ''}
-                options={modelOptions(tool, toolModel)}
-                label={`${feature.name}使用的 ${tool.name} 模型`}
-                disabled={disabled}
+                value={chosen}
+                options={options}
+                label={`${feature.name}使用的模型`}
+                disabled={disabled || options.length <= 1}
                 className="set-pick"
-                onChange={(model) => onUse(feature.key, tool.id, model)}
+                onChange={(id) => onUse(feature.key, id || null)}
               />
-            )}
-            {onPlan && !problem && (
-              <Select
-                value={toolModel ?? ''}
-                options={chatgptModels(chatgpt, toolModel)}
-                label={`${feature.name}使用的 ChatGPT 模型`}
-                disabled={disabled}
-                className="set-pick"
-                onChange={(model) => onUse(feature.key, CHATGPT_ID, model)}
-              />
-            )}
-          </Row>
+              {tool && (
+                <Select
+                  value={toolModel ?? ''}
+                  options={modelOptions(tool, toolModel)}
+                  label={`${feature.name}使用的 ${tool.name} 模型`}
+                  disabled={disabled}
+                  className="set-pick"
+                  onChange={(model) => onUse(feature.key, tool.id, model)}
+                />
+              )}
+              {onPlan && !problem && (
+                <Select
+                  value={toolModel ?? ''}
+                  options={chatgptModels(chatgpt, toolModel)}
+                  label={`${feature.name}使用的 ChatGPT 模型`}
+                  disabled={disabled}
+                  className="set-pick"
+                  onChange={(model) => onUse(feature.key, CHATGPT_ID, model)}
+                />
+              )}
+            </Row>
+            {feature.key === 'quickDecide' && photos}
+          </Fragment>
         );
       })}
     </Group>

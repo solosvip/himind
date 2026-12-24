@@ -49,6 +49,8 @@ export interface Settings {
   /** 普通网页右下角的小圆钮出不出现（网页这条线第 04 张）；webDotHidden 是在网页上右键关掉了的网站（域名），后关的在前。旧后台不写算出现、没关过 */
   webDot: boolean;
   webDotHidden: string[];
+  /** 图片照画面自动归类（图片页第 02 张），默认开着；没开语义搜索时不归 */
+  photoFiling: boolean;
 }
 
 export type WechatLook = 'rows' | 'cards';
@@ -94,6 +96,7 @@ export interface SettingsChange {
   webDot?: boolean;
   /** 要恢复小圆钮的那一个网站（域名） */
   webDotRestore?: string;
+  photoFiling?: boolean;
 }
 
 /** 纸的名字的写法（和后台 SettingsAPI.isPaperName 一样）：小写字母、数字、连字符，1～32 个 */
@@ -167,15 +170,15 @@ export function parseSettings(body: unknown): Settings | null {
   if (wechatLook !== 'rows' && wechatLook !== 'cards') return null;
   const { wechat_auto_save: wechatAutoSave = false, inbox_tweet_auto_save: inboxTweetAutoSave = false, xhs_auto_save: xhsAutoSave = false } = body;
   const { douyin_auto_save: douyinAutoSave = false, reddit_auto_save: redditAutoSave = false, youtube_auto_save: youtubeAutoSave = false } = body;
-  const { web_dot: webDot = true, web_dot_hidden: webDotHidden = [] } = body;
+  const { web_dot: webDot = true, web_dot_hidden: webDotHidden = [], photo_filing: photoFiling = true } = body;
   if (typeof wechatAutoSave !== 'boolean' || typeof inboxTweetAutoSave !== 'boolean' || typeof xhsAutoSave !== 'boolean') return null;
   if (typeof douyinAutoSave !== 'boolean' || typeof redditAutoSave !== 'boolean' || typeof youtubeAutoSave !== 'boolean') return null;
-  if (typeof webDot !== 'boolean' || !isTexts(webDotHidden)) return null;
+  if (typeof webDot !== 'boolean' || !isTexts(webDotHidden) || typeof photoFiling !== 'boolean') return null;
   return {
     imageQuality: quality, imageQualityMin: min, imageQualityMax: max, imageRatios: ratios,
     paper, paperAlpha: { ...(alphas as Record<string, number>) }, mediaDownload, mediaSources, advanced, shortcuts: { ...(shortcuts as Record<string, string>) },
     exportAsk, exportFolder, wechatLook, wechatAutoSave, inboxTweetAutoSave, xhsAutoSave, douyinAutoSave, redditAutoSave, youtubeAutoSave,
-    webDot, webDotHidden,
+    webDot, webDotHidden, photoFiling,
   };
 }
 
@@ -217,6 +220,7 @@ export function settingsChangeBody(change: SettingsChange): Record<string, unkno
     ...(change.youtubeAutoSave !== undefined && { youtube_auto_save: change.youtubeAutoSave }),
     ...(change.webDot !== undefined && { web_dot: change.webDot }),
     ...(change.webDotRestore !== undefined && { web_dot_restore: change.webDotRestore }),
+    ...(change.photoFiling !== undefined && { photo_filing: change.photoFiling }),
   };
 }
 

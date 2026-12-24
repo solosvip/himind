@@ -414,6 +414,13 @@ final class SemanticIndex {
     static func encode(_ vector: [Float]) -> Data {
         vector.map { Float16($0) }.withUnsafeBufferPointer { Data(buffer: $0) }
     }
+
+    /// 反过来：照字节拷出来（库里读出来的不一定按半精度对齐）
+    static func decode(_ data: Data) -> [Float] {
+        var half = [Float16](repeating: 0, count: data.count / MemoryLayout<Float16>.size)
+        _ = half.withUnsafeMutableBytes { data.copyBytes(to: $0) }
+        return half.map(Float.init)
+    }
 }
 
 extension Contents.Media.Kind {

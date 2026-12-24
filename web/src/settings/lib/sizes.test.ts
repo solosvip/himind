@@ -6,7 +6,7 @@ import { estimateText, qualityRatio } from './sizes';
 const settings: Settings = { imageQuality: 80, imageQualityMin: 70, imageQualityMax: 95, imageRatios: samples.settings.image_ratios, paper: 'white', paperAlpha: {},
   mediaDownload: { enabled: true, images: ['x'], videos: ['x'] }, mediaSources: [{ id: 'x', images: true, videos: false }], advanced: false, shortcuts: {},
   exportAsk: false, exportFolder: '', wechatLook: 'rows', wechatAutoSave: false, inboxTweetAutoSave: false, xhsAutoSave: false,
-  douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, webDot: true, webDotHidden: [] };
+  douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, webDot: true, webDotHidden: [], photoFiling: true };
 
 describe('图片清晰度：约为原图的多少', () => {
   it('和原图比，取整到 5%', () => {
