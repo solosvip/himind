@@ -6,11 +6,10 @@
 // 删掉一条以后回它的那几条放哪，两边不一样（推文挂到上一层，Reddit 照后台挪到最外层），由用的地方给（prune）。
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { Comment, CommentPick } from '../../bridge';
-import { animate, Button, layerOpen, openMenu, RowButton, tokenMs, tokenText } from '../../parts';
+import { animate, Button, layerOpen, openMenu, RowButton, SectionBar, tokenMs, tokenText } from '../../parts';
 import { picking as selection, type Picked } from '../../shared';
 import { commentIds } from './conversation';
 import { TranslateAll } from './TranslateAll';
-import { useStuck } from './useStuck';
 
 export interface CommentDeleteOptions {
   comments: readonly Comment[];
@@ -141,13 +140,15 @@ export function useCommentDelete({ comments, onDelete, prune, row }: CommentDele
  *  和「⋯」；一条都没有写「没有评论」 */
 export function CommentsSection({ del, total, keep, children }: { del: CommentDelete; total: number; keep: string; children: ReactNode }) {
   const { picking, chosen, busy, others } = del;
-  const { mark, stuck } = useStuck();
   return (
     <section ref={del.box} className="replies" aria-label="评论区" data-picking={picking ? '' : undefined} data-no-hits="">
-      <div ref={mark} aria-hidden />
-      <div className="replies-bar" data-stuck={stuck ? '' : undefined}>
+      <SectionBar className="replies-bar">
         <h2 className="replies-t">评论区</h2>
-        {picking ? <span className="replies-n">点按要删除的评论</span> : total > 0 && <span className="replies-n">共 {total} 条</span>}
+        {picking ? (
+          <span className="replies-n section-bar-note">点按要删除的评论</span>
+        ) : (
+          total > 0 && <span className="replies-n section-bar-note">共 {total} 条</span>
+        )}
         <span className="replies-acts">
           {picking ? (
             <>
@@ -172,7 +173,7 @@ export function CommentsSection({ del, total, keep, children }: { del: CommentDe
             )
           )}
         </span>
-      </div>
+      </SectionBar>
       {children}
       {total === 0 && <p className="replies-empty">没有评论</p>}
     </section>

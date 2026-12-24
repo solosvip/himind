@@ -364,6 +364,7 @@ body {
   box-shadow: var(--sh-line-top);
 }
 .detail-body:has([data-stuck]) > .edge::after { top: calc(100% + var(--h-section-bar)); }
+.detail-body:has([data-stuck]) > .edge::before { opacity: 1; } /* 两行都是实的纸：图从底下过时不分成一截有颜色、一截没有 */
 
 /* 钉在最底下的那一条（item-info 的 InfoBar，界面整理第 03 张）：滚动区到它上沿为止，内容不从它底下过；上沿一条细线，两边对着正文的左右线 */
 .pane[data-foot] > .scroller { bottom: var(--h-foot); }
@@ -441,7 +442,6 @@ body:has(.detail-pane .pane[data-foot]) .toasts { bottom: calc(var(--h-foot) + v
 .list-pane.gallery-pane { --rail-reach: var(--sp-4); }
 .gallery-pane .date-chip { top: calc(var(--pane-top) + (var(--photo-head-h) - var(--h-btn-sm)) / 2); }
 .gallery-pane:has(.row-wall-head[data-stuck]) > .edge { box-shadow: none; }
-
 /* 侧栏收起时：「显示侧栏」挪到列表工具栏左边、红绿灯后面（Mac 的做法）；红绿灯只有一份、钉在窗口左上角，这里只给它留位置 */
 .tb-sbback {
   display: none;

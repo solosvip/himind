@@ -22,8 +22,9 @@ enum HTMLToMarkdown {
     }
 
     /// 已经读好的一块（整页里的正文区）。deeper：正文里的小标题往下降几级，文章标题占了 #，平时降一级
-    static func convert(_ root: XMLElement, deeper: Int = 1, image: @escaping (String) -> String) -> Result {
-        let walker = Walker(deeper: deeper, image: image)
+    /// jumps：页内跳转（#某一节）的链接也留着，平时只留字
+    static func convert(_ root: XMLElement, deeper: Int = 1, jumps: Bool = false, image: @escaping (String) -> String) -> Result {
+        let walker = Walker(deeper: deeper, jumps: jumps, image: image)
         walker.walk(root)
         walker.flush()
         return Result(lines: walker.lines, plain: walker.plain.joined(separator: "\n"))
@@ -47,6 +48,7 @@ enum HTMLToMarkdown {
         }
 
         let deeper: Int
+        let jumps: Bool
         let image: (String) -> String
         private(set) var lines: [String] = []
         private(set) var plain: [String] = []
@@ -66,8 +68,9 @@ enum HTMLToMarkdown {
         /// 正在写的链接：包在链接里的图写成带链接的图
         private var linkTarget: String?
 
-        init(deeper: Int, image: @escaping (String) -> String) {
+        init(deeper: Int, jumps: Bool, image: @escaping (String) -> String) {
             self.deeper = deeper
+            self.jumps = jumps
             self.image = image
         }
 
@@ -182,7 +185,8 @@ enum HTMLToMarkdown {
         private func link(_ element: XMLElement) {
             let start = pieces.count, flushed = flushes
             let href = element.attribute(forName: "href")?.stringValue?.trimmingCharacters(in: .whitespaces) ?? ""
-            let target = href.hasPrefix("http://") || href.hasPrefix("https://") || href.hasPrefix("mailto:") ? HTMLToMarkdown.linkTarget(href) : nil
+            let known = ["http://", "https://", "mailto:"] + (jumps ? ["#"] : [])
+            let target = known.contains(where: href.hasPrefix) ? HTMLToMarkdown.linkTarget(href) : nil
             let outer = linkTarget
             linkTarget = target ?? outer
             children(element)
@@ -358,7 +362,7 @@ enum HTMLToMarkdown {
 
         /// 一个格子写成一行：里面分的段、换的行都并成空格，竖线转义，图照样编号
         private func cell(_ element: XMLElement) -> (markdown: String, plain: String) {
-            let inner = Walker(deeper: deeper, image: image)
+            let inner = Walker(deeper: deeper, jumps: jumps, image: image)
             inner.children(element)
             inner.flush()
             let markdown = inner.lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")

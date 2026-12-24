@@ -1,5 +1,6 @@
 // 整篇排成什么（照新原型 MD排版.js）：第一行是 # 标题的，标题放到文件头上；文档里最大的一级标题算「一节」（目录第一级），
 // 下一级是节里的小标题（目录第二级），再小的不进目录；同名的两节，后一节记成「名字 2」。
+// 一级标题只有一个、又不在第一行的（说明书开头爱先放一张图）是整篇的名字：它和下一级一起算「节」，不然别的全成了它的小标题。
 // 引用、提示框里面的标题不分节、不进目录。> [!类型] 是提示框，按类型配颜色、图标；没写标题的用类型的中文名。
 // 列表按缩进排成几层；同一层里有编号的、没编号的分开排；- [ ] / - [x] 是待办（只看不改：改要改你自己的文件）。
 // 这里只出数据（好测），排成元素在 MarkdownBody。
@@ -159,7 +160,9 @@ export function parseMarkdown(text: string): MdDoc {
     heads.push({ t: title, id: TITLE_ID });
   }
   const levels = toks.flatMap((t) => (t.k === 'h' && t.text ? [t.lv] : []));
-  const top = levels.length ? Math.min(...levels) : 0;
+  const inner = levels.filter((one) => one > 1);
+  const named = inner.length > 0 && inner.length === levels.length - 1;
+  const top = named ? Math.min(...inner) : levels.length ? Math.min(...levels) : 0;
   const used = new Set([TITLE_ID]);
   const uniq = (id: string) => {
     let u = id;
@@ -183,7 +186,7 @@ export function parseMarkdown(text: string): MdDoc {
     }
     if (!t.text) continue;
     const txt = plain(t.text);
-    if (t.lv === top) {
+    if (t.lv <= top) {
       const id = uniq(txt);
       cur = txt;
       sections.push({ id, heading: inline(t.text), body: [] });
@@ -200,19 +203,29 @@ export function parseMarkdown(text: string): MdDoc {
   return { title, toc, heads, lead, sections };
 }
 
-// 「#某一节」怎么对上小标题：不管大小写和标点，空格当连字符（Obsidian 写原样的标题，别的编辑器写 my-heading 这样的）
+// 「#某一节」怎么对上小标题：不管大小写和标点，空格当连字符（Obsidian 写原样的标题，别的编辑器写 my-heading 这样的）。
+// 连着几个连字符算一个、两头的不算：GitHub 把「安装 & 使用」写成 安装--使用，把开头的表情写成一个连字符
 const slug = (s: string) =>
   s
     .trim()
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, '')
-    .replace(/\s+/g, '-');
+    .replace(/[\s-]+/g, '-')
+    .replace(/^-|-$/g, '');
 
-/** 「#某一节」指的是哪个标题（[[#一节#节里的小标题]] 指的是最后那一级）；这篇里没有是 null */
-export function findHead(doc: MdDoc, name: string): string | null {
+/** 「#某一节」指的是第几个标题（[[#一节#节里的小标题]] 指的是最后那一级）；这篇里没有是 -1。
+ *  同名的几节，GitHub 从第二个起写成 名字-1、名字-2 */
+export function headIndex(doc: MdDoc, name: string): number {
   const k = slug(name.split('#').pop() ?? '');
-  return doc.heads.find((x) => slug(x.t) === k)?.id ?? null;
+  const all = doc.heads.map((x) => slug(x.t));
+  const at = all.indexOf(k);
+  const again = k.match(/^(.+)-(\d+)$/);
+  if (at >= 0 || !again) return at;
+  return all.flatMap((one, n) => (one === again[1] ? [n] : []))[Number(again[2])] ?? -1;
 }
+
+/** 「#某一节」指的是哪个标题的编号；这篇里没有是 null */
+export const findHead = (doc: MdDoc, name: string): string | null => doc.heads[headIndex(doc, name)]?.id ?? null;
 
 /** 拖进来的 MD 没写摘要：取正文第一段（跳过属性区、标题、列表、引用），去掉写法记号，最多 80 个字 */
 export function mdSummary(text: string): string {

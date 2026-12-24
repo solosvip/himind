@@ -32,7 +32,31 @@ struct GitHubAdapter: SourceAdapter {
     }
 
     func contents(_ raw: JSONValue, saved: Date, timeZone: TimeZone, annotations: Annotations) throws -> Contents {
-        try GitHubContents.render(try GitHubProject(raw["raw"]), saved: saved, timeZone: timeZone)
+        try GitHubContents.render(try GitHubProject(raw["raw"]), saved: saved, timeZone: timeZone, translations: annotations.translations)
+    }
+
+    /// 翻译（第 04 张）：原简介、说明书按段翻，和网页正文同一套（WebTranslation）
+    func translationUnits(in raw: JSONValue, part: String) throws -> [TranslationUnit] {
+        try WebTranslation.units(try GitHubContents.article(try GitHubProject(raw["raw"])), part: part)
+    }
+
+    /// 详情要翻译时照它画：标题是原简介，正文是按段分好的说明书，翻过的带着译文。窗口平时照「存下了什么」（SavedArticle）画，不走这里
+    func detail(_ raw: JSONValue, saved: Date, lookup: DetailLookup, avatars: ([String]) throws -> [String: String]) throws -> DetailParts? {
+        let project = try GitHubProject(raw["raw"])
+        let article = try GitHubContents.article(project)
+        let root = ItemDetail.Post(id: project.id, url: project.link.url, authorHandle: project.link.owner, authorName: project.link.owner,
+                                   avatar: try avatars([project.ownerId])[project.ownerId], text: "", publishedAt: nil, stats: nil, media: [],
+                                   article: WebTranslation.shown(article, lookup),
+                                   translatable: WebTranslation.translatable(article) ? true : nil,
+                                   translation: WebTranslation.shownTranslation(article, lookup).map { .init(text: "", article: $0) })
+        return DetailParts(root: root)
+    }
+
+    /// 详情上半截写的几样，加上说明书（图写 图片/<n>.webp）；原始数据读不懂是 nil
+    static func page(in raw: JSONValue) -> (facts: SavedArticle.Project, readme: String?)? {
+        guard let project = try? GitHubProject(raw["raw"]), let article = try? GitHubContents.article(project) else { return nil }
+        let facts = SavedArticle.Project(topics: project.topics, website: project.website, license: project.license, archived: project.archived)
+        return (facts, article.blocks.isEmpty ? nil : article.blocks.joined(separator: "\n\n") + "\n")
     }
 
     func authorURL(id: String, handle: String) -> String { "https://github.com/" + handle }

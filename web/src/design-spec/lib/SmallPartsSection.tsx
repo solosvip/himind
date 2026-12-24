@@ -1,7 +1,9 @@
 // 行里的小按钮、标签胶囊（搜索条件里带头像的作者、正在挑的「＋」）、搜到的词标黄、数字胶囊、文件的类型角标、状态小点、
-// 勾选框、进度条、状态标记（设置里有状态的行左边，待定第 35 张）、空状态
+// 勾选框、进度条、状态标记（设置里有状态的行左边，待定第 35 张）、分区标题条（评论区、说明书）、空状态
 import { useState } from 'react';
-import { AddTag, Avatar, CheckBox, CheckRow, Count, EmptyState, FileBadge, Marked, Progress, RowButton, StatusDot, StatusMark, Tag } from '../../parts';
+import {
+  AddTag, Avatar, Button, CheckBox, CheckRow, Count, EmptyState, FileBadge, Marked, Progress, RowButton, SectionBar, StatusDot, StatusMark, Tag,
+} from '../../parts';
 import { Row, Section } from './Section';
 
 export function SmallPartsSection() {
@@ -105,6 +107,15 @@ export function SmallPartsSection() {
         <span className="ds-inline">
           <StatusMark state="idle" /> 未下载
         </span>
+      </Row>
+      <Row name="分区标题条">
+        <div className="ds-section-bar" data-part="section-bar">
+          <SectionBar>
+            <h2>说明书</h2>
+            <span className="section-bar-note">约 6 分钟读完</span>
+            <Button variant="plain">翻译</Button>
+          </SectionBar>
+        </div>
       </Row>
       <Row name="空状态">
         <div data-part="empty-state">

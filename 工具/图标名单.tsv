@@ -63,6 +63,7 @@ expand	arrow.up.left.and.arrow.down.right	详情「铺满窗口阅读」
 shrink	arrow.down.right.and.arrow.up.left	铺满以后「恢复分栏」
 pin	pin	作者的「置顶 / 取消置顶」
 trash	trash	「移到废纸篓」；废纸篓
+archive	archivebox	GitHub 项目「已归档，作者不再维护」
 retry	arrow.clockwise	「重试」；撤销以后弹出的提示
 info	info.circle	一般的提示消息；笔记里的「信息」提示框
 clock	clock	按时间筛选；按添加时间排序

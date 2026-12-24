@@ -22,6 +22,17 @@ export interface SavedArticle {
   videos: ArticleVideo[];
   /** 普通网页才有（网页这条线第 02 张）：开头写的作者、发布时间，认没认出正文；别的来源、读不懂是 null */
   page: ArticlePageFacts | null;
+  /** GitHub 的项目才有（GitHub这条线第 04 张）：详情上半截写的几样；这时 text 只有说明书。别的来源、读不懂是 null */
+  project: ProjectPageFacts | null;
+}
+
+/** 一个 GitHub 项目自己写的几样，没写的是 null（名字、作者、简介、语言、星数在列表那一行里） */
+export interface ProjectPageFacts {
+  topics: string[];
+  website: string | null;
+  license: string | null;
+  /** 已归档，作者不再维护 */
+  archived: boolean;
 }
 
 /** 普通网页自己写的几样，没写的是 null（不编） */
@@ -91,6 +102,17 @@ function parsePage(raw: unknown): ArticlePageFacts | null {
   };
 }
 
+function parseProject(raw: unknown): ProjectPageFacts | null {
+  if (!isFields(raw) || typeof raw.archived !== 'boolean' || !Array.isArray(raw.topics)) return null;
+  const said = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  return {
+    topics: raw.topics.filter((one): one is string => typeof one === 'string' && one !== ''),
+    website: said(raw.website),
+    license: said(raw.license),
+    archived: raw.archived,
+  };
+}
+
 /** 没有的正文、都在本机时的备份、没有的原地址、没有的视频后台不写这一项 */
 export function parseSavedArticle(body: unknown): SavedArticle | null {
   if (!isFields(body) || typeof body.original !== 'boolean' || typeof body.trial !== 'boolean') return null;
@@ -105,5 +127,6 @@ export function parseSavedArticle(body: unknown): SavedArticle | null {
     links: backup ? parseLinks(body.links) : {},
     videos: parseVideos(body.videos),
     page: parsePage(body.page),
+    project: parseProject(body.project),
   };
 }

@@ -44,6 +44,7 @@ export type { PictureProps } from './lib/Picture';
 export type { DotState } from './lib/StatusDot';
 export { ListRow, RowList } from './lib/ListRow';
 export { NavRow } from './lib/NavRow';
+export { SectionBar } from './lib/SectionBar';
 export type { NavRowProps } from './lib/NavRow';
 export { Select } from './lib/Select';
 export type { SelectHeading, SelectOption } from './lib/Select';

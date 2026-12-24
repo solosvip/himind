@@ -1,0 +1,74 @@
+/* 点开一个 GitHub 项目：和视频、图文一副骨架（看的一组那么宽，detail-media-w）。只引用令牌 */
+.project-detail { padding: calc(var(--list-top) + var(--wall-top)) 0 calc(var(--sp-48) * 2); }
+
+/* 封面和墙上是同一张，2:1 */
+.project-detail-cover > .picture { display: block; width: 100%; aspect-ratio: 2 / 1; border-radius: var(--r-float); overflow: hidden; }
+.project-detail-cover img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 名字用等宽字，和墙上、GitHub 上一样 */
+.project-detail-name { margin: var(--sp-20) 0 var(--sp-8); font: var(--type-project-title); color: var(--c-text); overflow-wrap: anywhere; }
+
+/* 作者、星数、语言、许可证排一行，中间一个点；窗口窄时放不下才折 */
+.project-detail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font: var(--type-ui);
+  line-height: var(--avatar-xs);
+  color: var(--c-text-2);
+}
+.project-detail-facts > * + *::before { content: '·'; margin: 0 var(--sp-6); }
+.project-detail-owner { display: inline-flex; align-items: center; gap: var(--sp-6); min-width: 0; }
+.project-detail-owner > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--type-ui-strong);
+  color: var(--c-text);
+}
+.project-detail-owner > button:enabled:hover { text-decoration: underline; text-underline-offset: var(--sp-2); }
+.project-detail-stars { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.project-detail-stars > .icon { margin-right: var(--sp-4); }
+.project-detail-facts > .project-language { gap: 0; }
+.project-detail-facts > .project-language > i { margin-right: var(--sp-6); }
+
+.project-detail-line { margin: var(--sp-16) 0 0; font: var(--type-title-sm); color: var(--c-text); text-wrap: pretty; }
+
+.project-detail-archived {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  margin: var(--sp-12) 0 0;
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+.project-detail-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); margin-top: var(--sp-20); }
+.project-detail-acts > .td-translate { margin: 0 0 0 var(--sp-8); }
+.project-detail-topics { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-top: var(--sp-20); }
+.project-detail-failed { margin: var(--sp-24) 0 0; font: var(--type-ui); color: var(--c-text-2); }
+
+/* 说明书：标题条往下滚时停在工具栏下面，「翻译」靠右，读到哪都点得着 */
+.project-readme { margin-top: var(--sp-24); }
+.project-readme > .section-bar { margin-bottom: var(--sp-8); }
+.project-readme > .section-bar > .td-translate { margin: 0 0 0 auto; }
+.project-readme-title { margin: var(--sp-8) 0 var(--sp-16); font: var(--type-title); color: var(--c-text); overflow-wrap: anywhere; }
+.project-readme .md-body > .md-sec:first-child { margin-top: var(--sp-8); }
+/* 跳到一节时停在标题条下面，不钻到它后面 */
+.project-readme .md-body [id^='sec-'] { scroll-margin-top: calc(var(--h-section-bar) + var(--sp-16)); }
+/* 长代码不折行，在自己框里横着滑：说明书里常有对齐过的目录树、字符画。一直铺到框的右边，到边上淡出去（看得出后面还有）；
+   第一行右边是「复制」，那一行早一些淡出，字不从按钮底下过；滑到头时最后几个字让开它 */
+.project-readme .md-code { overflow: hidden; }
+.project-readme .md-code pre {
+  --copy-room: calc(var(--sp-48) * 2);
+  --fade: linear-gradient(to left, transparent, black var(--sp-32));
+  margin: 0 calc(-1 * var(--sp-16));
+  padding: 0 var(--copy-room) 0 var(--sp-16);
+  overflow-x: auto;
+  white-space: pre;
+  mask:
+    linear-gradient(to left, transparent var(--copy-room), black calc(var(--copy-room) + var(--sp-32))) top / 100% 1lh no-repeat,
+    var(--fade) bottom / 100% calc(100% - 1lh) no-repeat;
+}
+/* 左上角写着语言的，代码从下一行起，碰不到「复制」 */
+.project-readme .md-code-lang + pre { padding-right: var(--sp-32); mask: var(--fade); }

@@ -3,7 +3,7 @@
 export { parseBlocks } from './lib/blocks';
 export type { Block as MdBlock } from './lib/blocks';
 export { BARE_URL } from './lib/inline';
-export { findHead, mdSummary, parseMarkdown, TITLE_ID } from './lib/document';
+export { findHead, headIndex, mdSummary, parseMarkdown, TITLE_ID } from './lib/document';
 export type { MdDoc, TocEntry } from './lib/document';
 export { MarkdownBody, sectionDomId } from './lib/MarkdownBody';
 export type { MarkdownBodyProps, MarkdownLinks } from './lib/MarkdownBody';

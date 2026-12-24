@@ -49,19 +49,12 @@ struct WebAdapter: SourceAdapter {
     func detail(_ raw: JSONValue, saved: Date, lookup: DetailLookup, avatars: ([String]) throws -> [String: String]) throws -> DetailParts? {
         let page = try WebPage(raw["raw"])
         let article = try WebContents.article(page)
-        let files = lookup.files.compactMapValues { $0.src ?? $0.url }
-        let shown = { (text: String) in Library.linking(text, remote: files) }
-        let translation = WebTranslation.translation(article, lookup.translations).map { found in
-            var linked = found
-            linked.blocks = found.blocks.map { $0.map(shown) }
-            return linked
-        }
         let site = page.link.siteId
         let root = ItemDetail.Post(id: page.link.key, url: page.link.url, authorHandle: page.link.host, authorName: page.site,
                                    avatar: try avatars([site])[site], text: "", publishedAt: page.published, stats: nil, media: [],
-                                   article: .init(title: article.title, cover: nil, blocks: article.blocks.map { .init(kind: .markdown, text: shown($0)) }),
+                                   article: WebTranslation.shown(article, lookup),
                                    translatable: WebTranslation.translatable(article) ? true : nil,
-                                   translation: translation.map { .init(text: "", article: $0) })
+                                   translation: WebTranslation.shownTranslation(article, lookup).map { .init(text: "", article: $0) })
         return DetailParts(root: root)
     }
 

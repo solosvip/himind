@@ -21,15 +21,17 @@ test('读后台说的这一篇存下了什么；有原版时不带正文也读�
       { video: 'wxv_3000000000000000002', file: '6.mp4', number: 2, transcript: null },
     ],
     page: null,
+    project: null,
   });
   expect(parseSavedArticle({ original: true, trial: false }))
-    .toEqual({ original: true, trial: false, text: null, backup: null, links: {}, videos: [], page: null });
+    .toEqual({ original: true, trial: false, text: null, backup: null, links: {}, videos: [], page: null, project: null });
 });
 
 test('普通网页：开头写的作者、发布时间、认没认出正文，原版没存成是为什么（网页这条线第 02、03 张；防：没写的编一个，没认出正文的不说）', () => {
   expect(parseSavedArticle(samples.savedWebPage)).toEqual({
     original: false, trial: false, text: '# 笔记写短一点\n\n正文。\n', backup: null, links: {}, videos: [],
     page: { byline: '张三', published: new Date('2026-12-15T12:00:00Z'), recognized: true, problem: 'too_big', live: 'himind-live://a.com.i7/x' },
+    project: null,
   });
   const page = (value: unknown) => parseSavedArticle({ ...samples.savedWebPage, page: value })?.page;
   expect(page({ recognized: false })).toEqual({ byline: null, published: null, recognized: false, problem: null, live: null });
@@ -39,9 +41,19 @@ test('普通网页：开头写的作者、发布时间、认没认出正文，�
   expect(page({ byline: '张三' })).toBeNull();
 });
 
+test('GitHub 项目：话题、官网、许可证、归没归档（GitHub这条线第 04 张；防：没写的编一个，归了档不说）', () => {
+  expect(parseSavedArticle(samples.savedProject)?.project).toEqual({
+    topics: ['lamp', 'command-line'], website: 'https://lamp.example.com', license: 'MIT', archived: true,
+  });
+  const project = (value: unknown) => parseSavedArticle({ ...samples.savedProject, project: value })?.project;
+  expect(project({ topics: [], archived: false })).toEqual({ topics: [], website: null, license: null, archived: false });
+  expect(project({ topics: ['a', 3, ''], archived: false, website: '' })).toEqual({ topics: ['a'], website: null, license: null, archived: false });
+  expect(project({ archived: false })).toBeNull();
+});
+
 test('备份那份、原地址那份读不懂：当没有，原版照旧画（防：后台多写了一样，整篇打不开）', () => {
   expect(parseSavedArticle({ original: true, trial: false, backup: { folder: 3 } }))
-    .toEqual({ original: true, trial: false, text: null, backup: null, links: {}, videos: [], page: null });
+    .toEqual({ original: true, trial: false, text: null, backup: null, links: {}, videos: [], page: null, project: null });
   const backup = samples.savedArticle.backup;
   for (const links of [3, { '4.webp': 3 }, Object.fromEntries(Array.from({ length: 1001 }, (_, n) => [`${n}.webp`, 'x']))]) {
     expect(parseSavedArticle({ original: true, trial: false, backup, links })?.links).toEqual({});

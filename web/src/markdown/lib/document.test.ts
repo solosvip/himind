@@ -1,6 +1,6 @@
 // MD 照 Obsidian 的写法排（新原型 MD写法.js 查的那些，拿新原型的「Obsidian 写法示例」）：每条断言写着防什么问题
 import { describe, expect, it } from 'vitest';
-import { findHead, mdSummary, parseMarkdown, TITLE_ID, type ListGroup, type MdNode } from './document';
+import { findHead, headIndex, mdSummary, parseMarkdown, TITLE_ID, type ListGroup, type MdNode } from './document';
 import { inline, plain, type Inline } from './inline';
 
 const SAMPLE = `---
@@ -107,6 +107,18 @@ describe('整篇', () => {
     expect(d.sections[0]!.body).toContainEqual(expect.objectContaining({ k: 'h', level: 4, id: '做法/细节' }));
   });
 
+  it('只有一个一级标题、又不在第一行的，是整篇的名字：它和二级标题都算一节（防说明书开头放了张图，目录里别的全缩成它的小标题）', () => {
+    const doc = parseMarkdown('![](a.png)\n\n# 小台灯\n\n## 怎么装\n\n### 源码\n\n## 用法\n');
+    expect(doc.toc.map((one) => [one.t, one.lv])).toEqual([['小台灯', 1], ['怎么装', 1], ['源码', 2], ['用法', 1]]);
+    expect(parseMarkdown('一句\n\n# 一\n\n## 二\n\n# 三\n').toc.map((one) => one.lv)).toEqual([1, 2, 1]);
+  });
+  it('GitHub 写的「#某一节」：& 两边的空格成了两个连字符，同名的第二节后面加 -1（防说明书里的目录点了没反应）', () => {
+    const doc = parseMarkdown('## Install & Use\n\n## 🚀 Quick start\n\n## Usage\n\n## Usage\n\n## Step 2\n');
+    expect(findHead(doc, 'install--use')).toBe('Install & Use');
+    expect(findHead(doc, '-quick-start')).toBe('🚀 Quick start');
+    expect([headIndex(doc, 'usage'), headIndex(doc, 'usage-1'), headIndex(doc, 'usage-2')]).toEqual([2, 3, -1]);
+    expect(headIndex(doc, 'step-2')).toBe(4);
+  });
   it('「#某一节」不管大小写、标点，空格当连字符；这篇里没有是 null（防点了链接没反应也不说）', () => {
     expect(findHead(doc, '表格')).toBe('表格');
     expect(findHead(parseMarkdown('## My Heading!\n'), 'my-heading')).toBe('My Heading!');

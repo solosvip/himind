@@ -46,6 +46,9 @@ const ROWS: readonly Row[] = [
   ],
 ];
 
+/** 一轮有几个不一样的 */
+export const PROJECT_KINDS = ROWS.length;
+
 export function fakeProjects(count: number, now = new Date()): WireItem[] {
   return Array.from({ length: count }, (_, index) => {
     const [name, owner, category, stars, language, cover, line] = ROWS[index % ROWS.length]!;

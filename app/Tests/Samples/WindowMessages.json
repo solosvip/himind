@@ -2431,6 +2431,17 @@
       "live": "himind-live://a.com.i7/x"
     }
   },
+  "savedProject": {
+    "original": false,
+    "trial": false,
+    "text": "# 小台灯\n\n先看[怎么装](#怎么装)。\n\n## 怎么装\n\n开灯。\n",
+    "project": {
+      "topics": ["lamp", "command-line"],
+      "website": "https://lamp.example.com",
+      "license": "MIT",
+      "archived": true
+    }
+  },
   "savedArticle": {
     "original": false,
     "trial": true,
