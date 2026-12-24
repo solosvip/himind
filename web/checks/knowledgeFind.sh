@@ -40,6 +40,9 @@ written="[...document.querySelectorAll('.kb-fd-tree :is(.kt-name, .kt-trunk, .kt
 crowded="(() => { const all = $written; return all.flatMap(([a, p], i) => all.slice(i + 1)
   .filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1)
   .map(([b]) => a + '×' + b)); })()"
+# 有线从上面压过去的名字
+crossed="(() => { const ink = $ink; return [...document.querySelectorAll('.kb-fd-tree :is(.kt-name, .kt-trunk)')]
+  .filter((el) => el.textContent && ink(el.getBoundingClientRect())).map((el) => el.textContent); })()"
 outside="(() => { const f = document.querySelector('.kb-fd-tree').getBoundingClientRect(); return $written.filter(([, b]) =>
   b.left < f.left - 1 || b.right > f.right + 1 || b.top < f.top - 1 || b.bottom > f.bottom + 1).map(([a]) => a); })()"
 
@@ -99,8 +102,6 @@ check "一个主题一根绿线：从树上的叶子出来，落在它名字前�
   return knots.length === 6 && knots.every((knot) => { const b = knot.getBoundingClientRect();
     const tip = document.querySelector('[data-tip=\"' + knot.dataset.knot + '\"]')?.getBoundingClientRect();
     return ink(around(b.left, b.top, 2)) && ink(around(b.left - 10, b.top, 3)) && !!tip && ink(around(tip.left, tip.top, 2)); }); })()"
-check "线不从树上写着的字上压过去（防：绿线横穿名字，字看不清）" "(() => { const ink = $ink;
-  return [...document.querySelectorAll('.kb-fd-tree .kt-name')].filter((el) => el.textContent).every((el) => !ink(el.getBoundingClientRect())); })()"
 check "土里的线、日期都退下去：不知道是哪几条收藏（防：亮错几条）" \
   "!document.querySelector('.kb-fd .kt-date[data-lit]') && !document.querySelector('.kb-fd [data-seat]')"
 
@@ -300,12 +301,17 @@ for size in 1440x900 1100x700 520x400; do
     check "滚到底，最后一行不压在框底下（防：最后一条点不着）" \
       "$rows.at(-1).getBoundingClientRect().bottom <= document.querySelector('.kt-ask').getBoundingClientRect().top"
   else
-    echo "  压着的、伸出去的：$(ab eval "JSON.stringify([$crowded, $outside])" 2>/dev/null)"
+    echo "  压着的、伸出去的、线压过去的：$(ab eval "JSON.stringify([$crowded, $outside, $crossed])" 2>/dev/null)"
     check "找到的（$size）：树上的字谁也不压谁，不钻到右栏底下（防：名字叠成一团）" "$crowded.length === 0 && $outside.length === 0"
+    check "找到的（$size）：线不从树上写着的字上压过去，淡下去的主干名也绕开（防：绿线横穿名字）" "$crossed.length === 0"
     ab screenshot "$shots/知识库-找到的-$size.png" >/dev/null 2>&1
   fi
 done
-# 大窗口、两倍屏：右边一栏放宽，线那张画布跟着变密
+no_page_errors "知识库：找到的，几种窗口"
+fi
+
+if section 9 大窗口和减弱动态效果; then
+# 两倍屏：右边一栏放宽，线那张画布跟着变密
 ab set viewport 1920 1080 2 >/dev/null
 open_tree
 ask 手冲发酸
@@ -315,7 +321,8 @@ check "大窗口（两倍屏）：右边一栏放宽（防：宽屏上还挤成�
 check "大窗口（两倍屏）：线那张画布和这一页一样大、像素是两倍（防：线发虚，或者放大一倍、和点对不上）" "(() => {
   const c = document.querySelector('.kb-fd-threads'), b = c.getBoundingClientRect(), p = document.querySelector('.kb-fd').getBoundingClientRect();
   return Math.abs(b.width - p.width) < 1 && Math.abs(c.width - b.width * 2) < 2; })()"
-check "大窗口（两倍屏）：树上的字谁也不压谁" "$crowded.length === 0 && $outside.length === 0"
+echo "  压着的、伸出去的、线压过去的：$(ab eval "JSON.stringify([$crowded, $outside, $crossed])" 2>/dev/null)"
+check "大窗口（两倍屏）：树上的字谁也不压谁，线也不从字上压过去" "$crowded.length === 0 && $outside.length === 0 && $crossed.length === 0"
 ab screenshot "$shots/知识库-找到的-1920x1080.png" >/dev/null 2>&1
 ab set viewport 1440 900 1 >/dev/null
 open_tree
@@ -326,5 +333,5 @@ ask 手冲发酸
 expect "开了「减弱动态效果」：线直接摆好，不一点点长（防：看着晕的人被晃）" "$groups.length === 6 && window.__play === 0 &&
   (() => { const b = document.querySelector('[data-knot]').getBoundingClientRect(); return $ink($around(b.left - 10, b.top, 3)); })()"
 ab set media light >/dev/null
-no_page_errors "知识库：找到的，几种窗口"
+no_page_errors "知识库：找到的，大窗口和减弱动态效果"
 fi

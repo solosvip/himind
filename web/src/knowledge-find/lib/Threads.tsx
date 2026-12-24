@@ -30,7 +30,8 @@ export function Threads({ play }: { play: string }) {
     const side = place(page.querySelector('.kb-fd-side')!);
     if (tree.right <= tree.left) return;
     const inside = ({ left, top }: Bar) => left > tree.left && left < tree.right && top > tree.top && top < tree.bottom;
-    const bars = [...page.querySelectorAll<HTMLElement>('.kt-name:not(:empty), .kt-trunk:not([data-dim])')].map((name): Bar => {
+    // 退下去的主干名也绕开：它淡，还是看得见
+    const bars = [...page.querySelectorAll<HTMLElement>('.kt-name:not(:empty), .kt-trunk')].map((name): Bar => {
       const { left, right, top, bottom } = place(name);
       const leaves = parseFloat(name.style.getPropertyValue('--kt-h')) || 0;
       return { left, right, top: top - OVER, bottom: bottom + leaves + UNDER };
