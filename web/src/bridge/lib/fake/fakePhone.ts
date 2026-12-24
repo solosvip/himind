@@ -22,7 +22,7 @@ export interface FakePhoneControls {
     source: string;
     url: string;
     received_at: string;
-    via: 'inbox' | 'telegram';
+    via: 'inbox' | 'telegram' | 'stars';
     /** himind 自己去收的走到哪了（GitHub 的项目） */
     fetch?: { state: string; why?: string; until?: string; can_retry: boolean };
   }[];

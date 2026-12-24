@@ -5,7 +5,7 @@ import Security
 // 一个模型一条「通用密码」，在「钥匙串访问」里叫「himind AI 模型密钥」，账户名是模型的 id。
 // 正式版、检查版、裸跑的后台各用各的一组（服务名带应用编号）：检查碰不到用户 himind 存的密钥。
 // Telegram 机器人的口令（第 26 张工单）也用它存，另一组：「himind Telegram 机器人口令」，账户名是 TelegramBot.account。
-// 备份密码（第 27 张工单）也是，再一组：「himind 备份密码」，账户名是 Backups.account。
+// 备份密码（第 27 张工单）、看 GitHub 星标用的只读钥匙（GitHub这条线第 07 张）也是，各一组。
 protocol AISecrets: Sendable {
     func key(for id: String) throws -> String?
     /// 有没有（只看有没有这一条，不读密钥本身：签名换了也不会弹窗问用户）
@@ -28,6 +28,11 @@ struct KeychainSecrets: AISecrets {
     /// Telegram 机器人的口令那一组
     static var telegram: KeychainSecrets {
         KeychainSecrets(service: "\(Bundle.main.bundleIdentifier ?? "com.suxingxing.himind.bare").telegram-bot", label: "himind Telegram 机器人口令")
+    }
+
+    /// 看 GitHub 星标用的只读钥匙那一组（GitHub这条线第 07 张）：账户名是 StarFollower.account
+    static var gitHubStars: KeychainSecrets {
+        KeychainSecrets(service: "\(Bundle.main.bundleIdentifier ?? "com.suxingxing.himind.bare").github-stars", label: "himind GitHub 只读密钥")
     }
 
     /// 备份密码那一组（第 27 张工单）：账户名是 Backups.account

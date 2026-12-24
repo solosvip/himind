@@ -52,7 +52,7 @@ import Testing
         // 自动分类没成的有几条、再试一次（技能这条线第 12 张）、收藏原因（第 14 张）、图文的详情（公众号这条线第 08 张，小绿书）也转
         // 公众号原版里点了一段视频（公众号这条线第 20 张）、平台视频的详情（抖音这条线第 02 张）也转
         // YouTube 工具下好没有、检查更新（YouTube这条线第 08 张）也转
-        // 知识库看和改的几条（知识库第 01 张）也转
+        // 知识库看和改的几条（知识库第 01 张）也转；跟着 GitHub 星标的几条（GitHub这条线第 07 张）也转
         #expect(WindowAPI.forwarded == Set(["/v1/items", "/v1/items/lookup", "/v1/items/counts", "/v1/items/detail", "/v1/items/paths",
                                                 "/v1/items/article", "/v1/items/note", "/v1/items/media", "/v1/items/mark", "/v1/items/tallies",
                                             "/v1/categories", "/v1/categories/rename", "/v1/categories/icon", "/v1/categories/note", "/v1/categories/delete",
@@ -64,6 +64,8 @@ import Testing
             .union(["/v1/backup/tidy", "/v1/backup/tidy/decide", "/v1/backup/tidy/erase"])
             .union(["/v1/import/tweets", "/v1/import/tweets/start", "/v1/import/tweets/pause"]).union(BackfillAPI.paths).union(VideoAPI.paths)
             .union(["/v1/items/wechat-video"])
+            .union(["/v1/github/stars", "/v1/github/stars/user", "/v1/github/stars/start", "/v1/github/stars/look", "/v1/github/stars/key",
+                    "/v1/github/stars/remove"])
             .union(["/v1/media/state", "/v1/media/download", "/v1/media/remove"])
             .union(["/v1/exports", "/v1/exports/start", "/v1/exports/cancel"])
             .union(["/v1/transcribe/settings", "/v1/transcribe/test", "/v1/items/transcribe", "/v1/items/transcribe/many", "/v1/items/transcribe/tidy"])

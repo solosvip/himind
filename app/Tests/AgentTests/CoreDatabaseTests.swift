@@ -63,6 +63,7 @@ import Testing
         "0c23bf08f901855d196b1e9b92f8f97aa22e764e707689b98afdc4b2d755315f",  // 第 52 步：知识库问 AI 花了多少的账本（v0.4.745）
         "6275d3f042fb51d4a2542b26b3b8824c8457eb59ad58523957a174eaa67cab18",  // 第 53 步：图片、GitHub 各有自己的一套分类（v0.4.758）
         "0386fe98467e73207b8321d7f3bec68f7000f92f751689af700da03cbfde610b",  // 第 54 步：手机发来的 GitHub 项目没收成的原因（v0.4.766）
+        "772e21a3d45fad4cdc76964c19e4ed04a413f1a3c10d3977ee3e29e187c177fb",  // 第 55 步：点过星的 GitHub 项目、后来问到的星数（v0.4.768）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

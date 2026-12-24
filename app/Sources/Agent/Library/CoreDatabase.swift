@@ -70,6 +70,8 @@ final class CoreDatabase {
     /// 收件箱的名单：还没存的公众号文章、拿不全的推文（公众号这条线第 09、17 张）
     let waiting: WaitingRecords
     let keptLinks: KeptLinkRecords
+    /// 点过星的 GitHub 项目（GitHub这条线第 07 张）
+    var stars: StarRecords { StarRecords(database) }
     /// 知识库（Knowledge/KnowledgeStore）：和这里用同一个库。拆解方向是资料库里的文件，要资料库的位置，开库以后由资料库挂上来；
     /// 两条收藏并成一条时它跟着挪（refresh）
     private(set) var knowledge: KnowledgeStore?

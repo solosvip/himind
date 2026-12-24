@@ -1,8 +1,9 @@
 import Foundation
 import Shared
 
-/// 手机发来的 GitHub 项目，himind 自己去收（GitHub这条线第 05 张）：记在收件箱的名单里（WaitingRecords），一个一个打开公开主页存下，存好的划掉。
-/// 排着的都在名单里，后台中途退了、电脑关了，下回接着收，不漏。
+/// 手机发来的（GitHub这条线第 05 张）、跟着星标收的（第 07 张）GitHub 项目，himind 自己去收：手机发来的记在收件箱的名单里（WaitingRecords），
+/// 点过星的记在 StarRecords，手机发来的先收。一个一个打开公开主页存下，存好的划掉。
+/// 排着的都记在资料库里，后台中途退了、电脑关了，下回接着收，不漏。
 /// - 一次只取一个，中间歇几秒。
 /// - 对方说太快了：停到它说的时间，中间发来的排着；停到几点记在资料库里，后台重开也照它等。
 /// - 连不上、GitHub 自己出错：歇一会儿自己再来，越歇越久，最多五分钟。
@@ -24,6 +25,20 @@ actor GitHubCollector {
         case failed(String)
         /// 还排着
         case waiting
+    }
+
+    /// 要收的一个
+    private enum Errand {
+        /// 手机发来的，名单里记着的地址
+        case sent(String)
+        case star(StarRecords.Waiting)
+
+        var url: String {
+            switch self {
+            case .sent(let url): url
+            case .star(let star): star.link.url
+            }
+        }
     }
 
     /// 整队停着：为什么、停到什么时候
@@ -99,35 +114,41 @@ actor GitHubCollector {
         return .init(state: .queued)
     }
 
+    /// 整队停着的话，为什么、到几点接着
+    func pause() -> (why: String, until: Date)? { rest.map { ($0.why, $0.until) } }
+
     private func step() async -> StepLoop.Next {
         let wait = max(notBefore, rest?.wake ?? notBefore) - .now
         if wait > .zero { return .rest(wait / .seconds(1)) }
         rest = nil
-        guard let url = await nextUp(), let link = GitHubLink(url) else { return .rest(nil) }
-        current = url
+        guard let errand = await nextUp(), let link = GitHubLink(errand.url) else { return .rest(nil) }
+        current = errand.url
         defer {
             current = nil
             notBefore = .now + .seconds(pace.gap)
         }
         do {
             let (now, raw) = try await client.project(link)
-            let status = try await save(now, raw, sent: link)
-            (stumbles, errors[url]) = (0, nil)
+            let status = try await save(now, raw, for: errand, sent: link)
+            (stumbles, errors[errand.url]) = (0, nil)
             tell(link, .saved(status))
         } catch let trouble as GitHubClient.Trouble {
             guard !Task.isCancelled else { return .rest(nil) }
-            await stumble(on: link, listed: url, trouble)
+            await stumble(on: link, errand, trouble)
         } catch {
             guard !Task.isCancelled else { return .rest(nil) }
             AgentLog.write("GitHub 项目 \(link.fullName) 没存下：\(error)")
-            await giveUp(link, listed: url, (error as? Rejection)?.message ?? "保存时出错，详细信息已记录在后台日志中")
+            await giveUp(link, errand, (error as? Rejection)?.message ?? "保存时出错，详细信息已记录在后台日志中")
         }
         return .more
     }
 
-    private func nextUp() async -> String? {
-        do { return try await library.nextGitHub() } catch {
-            AgentLog.write("手机发来的 GitHub 项目没读出来：\(error)")
+    private func nextUp() async -> Errand? {
+        do {
+            if let url = try await library.nextGitHub() { return .sent(url) }
+            return try await library.nextStar().map(Errand.star)
+        } catch {
+            AgentLog.write("排着的 GitHub 项目没读出来：\(error)")
             return nil
         }
     }
@@ -137,36 +158,44 @@ actor GitHubCollector {
     }
 
     /// 走插件存下时的同一条路：同一份读法、同一套规矩
-    private func save(_ link: GitHubLink, _ raw: JSONValue, sent: GitHubLink) async throws -> PluginProtocol.Status {
+    private func save(_ link: GitHubLink, _ raw: JSONValue, for errand: Errand, sent: GitHubLink) async throws -> PluginProtocol.Status {
         let request = CollectRequest(kind: .project, rootId: raw["id"].string ?? "", rootURL: link.url, pageURL: link.url,
                                      capturedAt: CoreDatabase.timestamp(library.now()), raw: raw)
-        let status = try await library.collect(try Source.github.adapter.capture(request))
+        let capture = try Source.github.adapter.capture(request)
+        let status = switch errand {
+        case .sent: try await library.collect(capture)
+        case .star(let star): try await library.collectStar(star, capture)
+        }
         if status != .alreadyCollected { await downloads.kick() }
         try await library.crossOffGitHub([sent, link])
         return status
     }
 
-    private func stumble(on link: GitHubLink, listed url: String, _ trouble: GitHubClient.Trouble) async {
+    private func stumble(on link: GitHubLink, _ errand: Errand, _ trouble: GitHubClient.Trouble) async {
         switch trouble {
-        case .gone: await giveUp(link, listed: url, "项目不存在，或已设为私密")
-        case .blocked: await giveUp(link, listed: url, "GitHub 已停用这个项目")
-        case .elsewhere: await giveUp(link, listed: url, "链接跳转到了其他网站")
-        case .unreadable: await giveUp(link, listed: url, "未能读取项目内容，可在 Chrome 中打开后保存")
+        case .gone: await giveUp(link, errand, "项目不存在，或已设为私密")
+        case .blocked: await giveUp(link, errand, "GitHub 已停用这个项目")
+        case .elsewhere: await giveUp(link, errand, "链接跳转到了其他网站")
+        case .unreadable: await giveUp(link, errand, "未能读取项目内容，可在 Chrome 中打开后保存")
         case .tooFast(let seconds):
             hold(Self.tooFast, seconds: max(seconds ?? Self.next(pace.tooFast, stumbles), pace.gap), patient: true)
             try? await library.setGitHubRest(rest?.until)
         case .offline: hold("无法连接 GitHub", seconds: Self.next(pace.offline, stumbles), patient: false)
         case .down:
-            errors[url, default: 0] += 1
-            if errors[url, default: 0] >= pace.givesUp { return await giveUp(link, listed: url, "GitHub 暂时无法打开这个项目") }
+            errors[errand.url, default: 0] += 1
+            if errors[errand.url, default: 0] >= pace.givesUp { return await giveUp(link, errand, "GitHub 暂时无法打开这个项目") }
             hold("GitHub 暂时无法访问", seconds: Self.next(pace.offline, stumbles), patient: false)
         }
     }
 
-    /// url 是名单里记着的那个地址
-    private func giveUp(_ link: GitHubLink, listed url: String, _ why: String) async {
-        errors[url] = nil
-        do { try await library.setWaitingProblem(url, why) } catch {
+    private func giveUp(_ link: GitHubLink, _ errand: Errand, _ why: String) async {
+        errors[errand.url] = nil
+        do {
+            switch errand {
+            case .sent(let url): try await library.setWaitingProblem(url, why)
+            case .star(let star): try await library.failStar(star.link, why)
+            }
+        } catch {
             // 没记上的话它还排在头一个：歇一会儿，别对着同一个一直取
             AgentLog.write("GitHub 项目没收成的原因没记上：\(error)")
             hold("保存时出错", seconds: Self.next(pace.offline, stumbles), patient: false)
@@ -195,6 +224,7 @@ extension Library {
     /// 一个项目存下了：手机发来的那个名字、它现在的名字，名单里都划掉
     func crossOffGitHub(_ links: [GitHubLink]) throws {
         try database.waiting.crossOff(source: .github, articles: links.map(\.key), addresses: [], at: now())
+        try crossOffStars(links)
     }
 
     /// GitHub 说太快了，停到几点；没停着是 nil

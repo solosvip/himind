@@ -31,11 +31,12 @@ export interface Tab {
 export const TABS: readonly [Tab, ...Tab[]] = [
   {
     name: '收集',
-    was: ['浏览器插件', '手机收集', 'iPhone', 'Telegram'],
+    was: ['浏览器插件', '手机收集', 'iPhone', 'Telegram', 'GitHub 星标'],
     icon: 'inbox',
-    summary: '连接 Chrome 插件、iPhone 和 Telegram，设置每个来源是否自动保存、下载图片和视频。',
+    summary: '连接 Chrome 插件、iPhone、Telegram 和 GitHub 星标，设置每个来源是否自动保存、下载图片和视频。',
     keywords: '浏览器插件 chrome 保存 连接 安装 X 推特 公众号 小红书 抖音 reddit youtube 网页 github 圆钮 自动保存 '
       + '手机收集 iphone 快捷指令 分享 二维码 扫码 icloud 云盘 收件箱 机器人 botfather 口令 '
+      + '星标 star 点星 用户名 只读密钥 私密 '
       + '下载媒体 图片 质量 清晰度 压缩 webp 高清 节省空间 失败 重试',
     group: '收进来',
   },

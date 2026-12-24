@@ -145,11 +145,14 @@ ab eval "window.__ibGit = (name, fetch) => ({ source: 'github', url: 'https://gi
   via: 'telegram', fetch }); \
   $P.waiting = [window.__ibGit('one', { state: 'running', can_retry: false }), window.__ibGit('two', { state: 'queued', can_retry: false }), \
   window.__ibGit('three', { state: 'paused', why: 'GitHub 限制了访问频率', until: new Date(new Date().setHours(23, 59, 0, 0)).toISOString(), can_retry: false }), \
-  window.__ibGit('four', { state: 'failed', why: '项目不存在，或已设为私密', can_retry: true }), $I.link('FakeArticleIdForCheck1', 12, 'inbox')]" >/dev/null
+  { ...window.__ibGit('four', { state: 'failed', why: '项目不存在，或已设为私密', can_retry: true }), via: 'stars' }, \
+  $I.link('FakeArticleIdForCheck1', 12, 'inbox')]" >/dev/null
 expect "GitHub 的项目：标题写名字；小字写正在收取、等待收取、停着的为什么和几点自动继续、没收成的为什么（防：看不出在等还是丢了）" \
   "$I.rows().slice(0, 4).map((row, n) => row.querySelector('.inbox-title').textContent + '|' + $I.meta(n)[0]).join() === [ \
   'GitHub 项目 · one|正在收取', 'GitHub 项目 · two|等待收取', 'GitHub 项目 · three|GitHub 限制了访问频率，23:59 自动继续', \
   'GitHub 项目 · four|项目不存在，或已设为私密'].join() || JSON.stringify($I.rows().map((_, n) => $I.meta(n)))"
+check "跟着星标没收成的写「来自 GitHub 星标」（防：没从手机发过，不知道哪来的）" \
+  "$I.meta(3).includes('来自 GitHub 星标') || JSON.stringify($I.meta(3))"
 check "只有没收成的那一行有「重试」；himind 自己收的不摆「在 Chrome 中打开」，要去 Chrome 里存的照旧摆着（防：点了去 Chrome，这边又收一遍）" \
   "$I.rows().map((row) => [...row.querySelectorAll('.inbox-acts button')].map((one) => one.textContent.trim()).filter(Boolean).join()).join('|') \
   === '|||重试|在 Chrome 中打开'"

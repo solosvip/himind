@@ -68,6 +68,7 @@ struct WaitingLinks: Sendable {
     /// 用户点了「重试」；回改完的名单
     func retry(_ url: String) async throws -> PhoneAPI.Waiting {
         try await library.setWaitingProblem(url, nil)
+        if let link = GitHubLink(url) { try await library.retryStar(link) }
         await github?.retry()
         return try await list()
     }
@@ -127,7 +128,9 @@ struct WaitingLinks: Sendable {
     }
 
     private func crossOffGitHub(_ addresses: String?...) async {
-        await crossOff(.github, addresses.compactMap { $0.flatMap(GitHubLink.init)?.key }, addresses: [])
+        let links = addresses.compactMap { $0.flatMap(GitHubLink.init) }
+        do { try await library.crossOffStars(links) } catch { AgentLog.write("GitHub 的收藏存下了，划掉点过星没收成的时出错：\(error)") }
+        await crossOff(.github, links.map(\.key), addresses: [])
         await crossOff(.web, Self.pages(addresses), addresses: [])
     }
 
@@ -144,12 +147,19 @@ struct WaitingLinks: Sendable {
             let fetch = row.source == Source.github.id ? await github?.fetch(row.url, problem: row.problem) : nil
             links.append(.init(source: row.source, url: row.url, receivedAt: row.receivedAt, via: row.via, site: site, fetch: fetch))
         }
-        return PhoneAPI.Waiting(links: links)
+        // 跟着 GitHub 星标没收成的（GitHub这条线第 07 张）也列在这里，照没收成的时间插进去；手机也发来过的只列一行
+        let sent = Set(links.compactMap { GitHubLink($0.url)?.key })
+        for star in try await library.failedStars() where !sent.contains(star.link.key) {
+            let fetch = await github?.fetch(star.link.url, problem: star.problem)
+            links.append(.init(source: Source.github.id, url: star.link.url, receivedAt: star.at, via: .stars, fetch: fetch))
+        }
+        return PhoneAPI.Waiting(links: links.sorted { $0.receivedAt > $1.receivedAt })
     }
 
     /// 移出收件箱、撤销；回改完的名单。名单里没有这一条（刚存好了）也照常回名单
     func setRemoved(_ url: String, _ removed: Bool) async throws -> PhoneAPI.Waiting {
         _ = try await library.setWaitingRemoved(url, removed)
+        if let link = GitHubLink(url) { try await library.dropStar(link, removed) }
         // 放回来的可能是还没收的 GitHub 项目
         if !removed { await github?.wake() }
         return try await list()

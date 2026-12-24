@@ -2,6 +2,7 @@
 import type { WindowShell } from '../../bridge';
 import { Button } from '../../parts';
 import type { Entrance } from './entrances';
+import { GitHubStarsGroup } from './GitHubStarsGroup';
 import { PhoneGroups } from './PhoneGroups';
 import { PluginGroup } from './PluginGroup';
 import { TelegramGroup } from './TelegramGroup';
@@ -22,6 +23,7 @@ export function EntrancePage({ shell, online, which, onBack }: {
       {which === '浏览器插件' && <PluginGroup shell={shell} online={online} />}
       {which === 'iPhone' && <PhoneGroups shell={shell} online={online} />}
       {which === 'Telegram' && <TelegramGroup shell={shell} online={online} />}
+      {which === 'GitHub 星标' && <GitHubStarsGroup shell={shell} online={online} />}
     </>
   );
 }

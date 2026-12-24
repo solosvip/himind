@@ -127,11 +127,19 @@ actor Library {
         if more { store.unfiled() }
     }
 
+    /// 保存时间不照现在的：at 是哪天；old 是以前的一大批（不马上算、不自动归类）
+    struct Dated: Sendable {
+        let at: Date
+        let old: Bool
+    }
+
     /// 收下一条。已有的：保存答「已存过」、不动它；重新抓取把新内容合进原始数据，阅读状态这些不碰。
     /// 内容.md 里的图片、头像同时记进核心库排队，下载工人在后面慢慢下
     /// imported：从旧推文数据库导进来的（第 35 张工单），是它在旧库里第一次抓到的时间，记成这条的保存时间。
     /// 导入只添新的：himind 里已经有这个对话的（在废纸篓里的也算）一概不动，答「已存过」
-    func collect(_ incoming: Capture, ifUnchanged snapshot: CollectionSnapshot? = nil, imported: Date? = nil) throws -> PluginProtocol.Status {
+    /// dated：保存时间不照现在的（跟着 GitHub 星标收的照点星的时间，GitHub这条线第 07 张）
+    func collect(_ incoming: Capture, ifUnchanged snapshot: CollectionSnapshot? = nil, imported: Date? = nil,
+                 dated: Dated? = nil) throws -> PluginProtocol.Status {
         let capture = try skippingDeleted(incoming)
         // 同一平台的另一个来源里已经有这一篇（小绿书以前存在公众号里、还没挪过来，Library+WechatNotes）：不另存一份
         for other in family(of: capture.source) where other != capture.source {
@@ -163,7 +171,7 @@ actor Library {
         }
         let relative = try newFolder(for: capture)
         let folder = root.appending(path: relative, directoryHint: .isDirectory)
-        let saved = imported ?? now()
+        let saved = imported ?? dated?.at ?? now()
         // 导入的（第 35 张）先什么都不下，头像也不下（媒体下载第 01 张）；平时照设置「下载媒体」
         let rule = DownloadRecords.Rule(download: try imported == nil ? downloadsMedia(capture.source) : [], avatars: imported == nil)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -176,11 +184,12 @@ actor Library {
             throw error
         }
         changes.record([id])
-        // 导入的那一大批不马上算：排成不急的，本地处理队列夜里分批算（搜索第 06 张）
-        if let imported { queueSemantic([id], later: [id: CoreDatabase.timestamp(imported)]) } else { queueSemantic([id]) }
+        // 导入的、以前点过星的那一大批不马上算：排成不急的，本地处理队列夜里分批算（搜索第 06 张）
+        let old = imported != nil || dated?.old == true
+        if old { queueSemantic([id], later: [id: CoreDatabase.timestamp(saved)]) } else { queueSemantic([id]) }
         startCategories(for: capture.source.id)
-        // 导入的以前的收藏不自动判断该放哪个分类（规格「什么时候问」）
-        if imported == nil { queueFiling([id]) }
+        // 以前的收藏一大批进来，不自动判断该放哪个分类（规格「什么时候问」）
+        if !old { queueFiling([id]) }
         try queueCaptions(item: id, source: capture.source)
         return .accepted
     }

@@ -1,7 +1,7 @@
 # 网页检查：设置「收集」（browserCheck.sh 拼进来跑，界面整理第 07 张）。自己开页，用 $T。
-# 看：「从哪里存进来」四行各写连没连上、点进去是它自己那一页、「‹ 收集」回来；插件连上、断开、是哪一版；
+# 看：「从哪里存进来」五行各写连没连上、点进去是它自己那一页、「‹ 收集」回来；插件连上、断开、是哪一版；
 # 「来源」总表里打开就存那一列、收件箱里的推文；没下成的图片和重试；图片清晰度的滑块跟手、松手和键盘才存、存不上退回去；Tab 的顺序。
-# 下载图片、下载视频那两列在 mediaDownload.sh，网页圆钮在 webDotSettings.sh，iPhone 和 Telegram 各自那一页在 phone.sh。每个 ✓ 后面写着它防什么问题。
+# 下载图片、下载视频那两列在 mediaDownload.sh，网页圆钮在 webDotSettings.sh，iPhone 和 Telegram 各自那一页在 phone.sh，GitHub 星标那一页在 githubStars.sh。每个 ✓ 后面写着它防什么问题。
 move_to() { local xy; xy=$(ab eval "$1"); xy=${xy//\"/}; ab mouse move ${=xy} >/dev/null; }
 ab set viewport 1440 900 >/dev/null
 open_settings_page
@@ -17,12 +17,13 @@ expect "三组从上到下：从哪里存进来、来源、图片（防：找一
 expect "插件连着：左边绿勾、写已连接和上次存是什么时候，右边「管理」（防：要点进去才知道连没连上）" \
   "$(in_row 浏览器插件)?.dataset.state === 'on' && $(in_row 浏览器插件).querySelector('.status-mark')?.dataset.state === 'done' && \
   $(in_desc 浏览器插件)?.startsWith('已连接 · ') && $(in_button 浏览器插件)?.textContent === '管理'"
-expect "iPhone、Telegram 还没设：左边灰点、写现在怎样，右边「设置」，读屏念得出设的是哪一个" \
-  "['iPhone', 'Telegram'].every((name) => $T.row(name)?.dataset.state === 'off' && $T.row(name).querySelector('.status-mark')?.dataset.state === 'idle') && \
-  $(in_desc iPhone)?.startsWith('已关闭') && $(in_desc Telegram) === '未设置' && \
+expect "iPhone、Telegram、GitHub 星标还没设：左边灰点、写现在怎样，右边「设置」，读屏念得出设的是哪一个" \
+  "['iPhone', 'Telegram', 'GitHub 星标'].every((name) => $T.row(name)?.dataset.state === 'off' \
+  && $T.row(name).querySelector('.status-mark')?.dataset.state === 'idle') && \
+  $(in_desc iPhone)?.startsWith('已关闭') && $(in_desc Telegram) === '未设置' && $(in_desc 'GitHub 星标') === '未设置' && \
   $(in_button iPhone)?.textContent === '设置' && $(in_button iPhone).getAttribute('aria-label') === '设置 iPhone 快捷指令'"
-check "四行的名字上下对齐，右边的按钮和开关右边也对齐（防：一行一个样）" \
-  "(() => { const rows = ['浏览器插件', 'iPhone', 'Telegram', '网页圆钮'].map((name) => $T.row(name)); \
+check "五行的名字上下对齐，右边的按钮和开关右边也对齐（防：一行一个样）" \
+  "(() => { const rows = ['浏览器插件', 'iPhone', 'Telegram', 'GitHub 星标', '网页圆钮'].map((name) => $T.row(name)); \
   const same = (list) => new Set(list.map((x) => Math.round(x))).size === 1; \
   return same(rows.map((r) => $T.box(r.querySelector('.set-label')).left)) && same(rows.map((r) => $T.box(r.querySelector('.set-end')).right)); })()"
 ab eval "Object.assign($T.fake().phone, { on: true, state: 'denied' })" >/dev/null
@@ -209,7 +210,7 @@ ab eval "$T.settings().rejectChange = null" >/dev/null
 ab press ArrowRight >/dev/null
 expect "再挪一格存上了：红字没了" "$T.settings().imageQuality === 71 && !$T.row('图片清晰度').querySelector('[data-tone=error]')"
 ab eval "$T.fake().setOnline(false)" >/dev/null
-expect "后台没开：顶上说一句，四行都写看不到状态，滑块、勾、开关都点不了" \
+expect "后台没开：顶上说一句，几行都写看不到状态，滑块、勾、开关都点不了" \
   "$T.\$('.settings .set-offline')?.textContent.includes('无法连接后台') === true && $T.slider().disabled && $(in_desc Telegram) === '无法连接后台，无法显示状态' && \
   $T.\$\$('.settings :is([role=checkbox], [role=switch])').every((one) => one.disabled)"
 ab eval "$T.fake().setOnline(true)" >/dev/null
@@ -222,6 +223,7 @@ check "能按的都有名字（读屏念得出来），都能用 Tab 挪到" \
 ab eval "$T.row('Telegram').querySelector('.set-end button').focus()" >/dev/null
 at="(document.activeElement?.closest('[data-source]')?.dataset.source ?? '') + ':' + (document.activeElement?.dataset.kindOf ?? '')"
 next() { ab press Tab >/dev/null; check "再按 Tab 到$1" "$2"; }
+next "「GitHub 星标」那一行的按钮" "document.activeElement === $(in_button 'GitHub 星标')"
 next "网页圆钮的开关" "document.activeElement === $T.row('网页圆钮')?.querySelector('[role=switch]')"
 next "「来源」标题后面的 ⓘ（键盘也读得到说明）" "document.activeElement === $T.group('来源')?.querySelector('.set-info')"
 next "「下载图片和视频」的开关（照从上到下的顺序）" "document.activeElement === $T.row('下载媒体')?.querySelector('[role=switch]')"

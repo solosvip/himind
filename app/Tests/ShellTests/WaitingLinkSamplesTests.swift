@@ -20,6 +20,8 @@ extension WindowMessageSamplesTests {
                   via: .telegram, fetch: .init(state: .failed, why: "项目不存在，或已设为私密", canRetry: true)),
             .init(source: "github", url: "https://github.com/made-up-author/second-lamp", receivedAt: Date(timeIntervalSince1970: 1_794_621_600),
                   via: .inbox, fetch: .init(state: .paused, why: "GitHub 限制了访问频率", until: Date(timeIntervalSince1970: 1_795_058_400))),
+            .init(source: "github", url: "https://github.com/made-up-author/third-lamp", receivedAt: Date(timeIntervalSince1970: 1_794_535_200),
+                  via: .stars, fetch: .init(state: .failed, why: "项目不存在，或已设为私密", canRetry: true)),
         ])
         #expect(try written(waiting) == json(sample("waiting")))
         #expect(BridgeMessage.parse(try sample("webToShell", "requestWaiting")) == .request(id: 134, method: "GET", path: PhoneAPI.waiting, body: nil))

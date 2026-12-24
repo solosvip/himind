@@ -9,8 +9,8 @@ ab eval --stdin >/dev/null <<'JS'
 (() => {
   const S = window.__set;
   const group = () => S.$('.set-group[data-group="从哪里存进来"]');
-  // 前三行是插件、iPhone、Telegram
-  const rows = () => [...group().querySelectorAll('[data-row]')].map((row) => row.dataset.row).slice(3).join();
+  // 前四行是插件、iPhone、Telegram、GitHub 星标
+  const rows = () => [...group().querySelectorAll('[data-row]')].map((row) => row.dataset.row).slice(4).join();
   const row = (name) => group()?.querySelector(`[data-row="${name}"]`);
   const all = () => row('网页圆钮')?.querySelector('[role=switch]');
   const desc = (name) => row(name)?.querySelector('.set-desc')?.textContent;

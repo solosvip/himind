@@ -14,8 +14,10 @@ struct AgentService: Sendable {
     let inbox: PhoneInbox
     /// Telegram 机器人（设置「收集」）
     let bot: TelegramBot
-    /// 手机发来的 GitHub 项目自己去收（GitHub这条线第 05 张）
+    /// 手机发来的、点过星的 GitHub 项目自己去收（GitHub这条线第 05 张）
     let gitHubCollector: GitHubCollector
+    /// 跟着 GitHub 星标（设置「收集」，GitHub这条线第 07 张）
+    let stars: StarFollower
     /// 备份（设置「备份」）
     let backups: Backups
     /// 到时候自动备份、好久没备份成发通知（第 29 张）
@@ -84,7 +86,8 @@ struct AgentService: Sendable {
     /// stallSwitch：只给检查，开了以后多一条让资料库卡住的接口（StatusRoutes，待定 33）
     /// wechatEndpoints 是公众号原版里的视频现取时文章页去哪取（检查换成本机的假微信，WechatVideos）；
     /// shortLinks 是手机发来的小红书、抖音、Reddit 短链接去哪问跳到哪（检查换成本机的假服务，ShortLinks）
-    /// gitHub 是手机发来的 GitHub 项目去哪取主页（检查换成本机的假 GitHub，GitHubClient），gitHubPace 是取一个歇多久、出错了等多久
+    /// gitHub 是手机发来的 GitHub 项目去哪取主页（检查换成本机的假 GitHub，GitHubClient），gitHubPace 是取一个歇多久、出错了等多久；
+    /// starPace 是隔多久看一眼点了哪些星，starSecrets 是看星标的只读钥匙那一组钥匙串（检查换成记在内存里的）
     /// coverShot 是网页的原版怎么拍成封面（不写就在看不见的窗口里真拍，CoverShot；检查换成假的，不开窗口）
     /// finder 是像在访达里那样双击打开文件、把文件放进废纸篓（排版样式；检查换成假的，不真开编辑器、不往废纸篓里扔）
     /// liveTrial 是会动的网页怎么试放（不写就在看不见的窗口里真放，LiveTrial；检查换成假的，不开窗口）
@@ -98,6 +101,7 @@ struct AgentService: Sendable {
                       eventsHold: Duration = .seconds(WindowAPI.holdSeconds),
                       linkEndpoints: XLinkClient.Endpoints = .live, wechatEndpoints: WechatVideos.Endpoints = .live,
                       shortLinks: ShortLinks.Endpoints = .live, gitHub: GitHubClient.Endpoints = .live, gitHubPace: GitHubCollector.Pace = .init(),
+                      starPace: StarFollower.Pace = .init(), starSecrets: any AISecrets = KeychainSecrets.gitHubStars,
                       secrets: any AISecrets = KeychainSecrets.live,
                       phoneList: PhoneList? = nil, phoneEvery: Duration = .seconds(10),
                       telegramSecrets: any AISecrets = KeychainSecrets.telegram, telegramBase: URL = TelegramBot.live,
@@ -140,8 +144,9 @@ struct AgentService: Sendable {
                              localSearch: localTools.map { LocalToolSearch(library: library, tools: $0) }, accounts: { chatgpt.askers($0, $1) })
         // 手机发来的公众号链接、拿不全的推文：快捷指令、Telegram 记进收件箱的名单，插件存下那一条就划掉（公众号这条线第 09、17 张）
         // GitHub 的项目 himind 自己去收（GitHub这条线第 05 张）
-        let gitHubCollector = GitHubCollector(library: library, downloads: downloads, client: GitHubClient(network: network, endpoints: gitHub),
-                                              pace: gitHubPace)
+        let gitHubClient = GitHubClient(network: network, endpoints: gitHub)
+        let gitHubCollector = GitHubCollector(library: library, downloads: downloads, client: gitHubClient, pace: gitHubPace)
+        let stars = StarFollower(library: library, client: gitHubClient, collector: gitHubCollector, secrets: starSecrets, pace: starPace)
         let waiting = WaitingLinks(library: library, short: ShortLinks(network: network, endpoints: shortLinks), github: gitHubCollector)
         let links = XLinkCollector(library: library, downloads: downloads, client: XLinkClient(network: network, endpoints: linkEndpoints), waiting: waiting)
         let inbox = PhoneInbox(library: library, collector: links, waiting: waiting,
@@ -256,6 +261,7 @@ struct AgentService: Sendable {
             let chatgptRoutes = ChatGPTRoutes(account: chatgpt)
             let translate = TranslateRoutes(library: library, book: ai, translator: translator)
             let phone = PhoneRoutes(inbox: inbox, bot: bot, waiting: waiting)
+            let starRoutes = StarRoutes(follower: stars)
             let backup = BackupRoutes(backups: backups)
             let restore = RestoreRoutes(restorer: restorer)
             let imports = ImportRoutes(importer: importer)
@@ -276,7 +282,7 @@ struct AgentService: Sendable {
                                               models: shared, error: sharingError)
             // 列表的图给 images，公众号、网页原版的框要的给 pages，插件交来的网页原版给 packs；
             // 插件的两条路给插件，窗口的给窗口（标记另给 marks、分类另给 categories、作者另给 authors、废纸篓和撤销另给 trash、删评论另给 comments），
-            // 设置页的给设置（AI 模型另给 models、ChatGPT 登录另给 chatgptRoutes、手机收集（收件箱、Telegram 机器人）另给 phone、备份另给 backup、
+            // 设置页的给设置（AI 模型另给 models、ChatGPT 登录另给 chatgptRoutes、手机收集（收件箱、Telegram 机器人）另给 phone、GitHub 星标另给 starRoutes、备份另给 backup、
             // 从备份还原另给 restore、导入旧推文另给 imports；各自再查是谁来的），翻译给 translate，视频另下一档给 videos，导出给 exports，
             // 转文字给 transcribe，本地模型给 local，「开始使用」清单给 startList，设置的「统计」给 stats，
             // 窗口里放 YouTube 嵌的中转页给 youtube，别的都没有
@@ -304,6 +310,7 @@ struct AgentService: Sendable {
                 if ChatGPTAPI.paths.contains(request.path) { return await chatgptRoutes.handle(request) }
                 if TranslateAPI.paths.contains(request.path) { return await translate.handle(request) }
                 if PhoneAPI.paths.contains(request.path) || TelegramAPI.paths.contains(request.path) { return await phone.handle(request) }
+                if GitHubStarsAPI.paths.contains(request.path) { return await starRoutes.handle(request) }
                 if BackupAPI.paths.contains(request.path) || TidyAPI.paths.contains(request.path) { return await backup.handle(request) }
                 if RestoreAPI.paths.contains(request.path) { return await restore.handle(request) }
                 if ImportAPI.paths.contains(request.path) { return await imports.handle(request) }
@@ -350,7 +357,10 @@ struct AgentService: Sendable {
         Task { await pageParts.resume() }
         Task { await livePages.resume() }
         // 上次开着手机收集就接着看收件箱；钥匙串里有机器人的口令就接着等消息
-        Task { await gitHubCollector.resume() }
+        Task {
+            await gitHubCollector.resume()
+            await stars.resume()
+        }
         Task { await inbox.resume() }
         Task { await bot.resume() }
         // 自动备份：每隔 backupEvery 看一回到没到时候；「整理备份」里定了恢复、上回没做完的也在这里接着做
@@ -379,7 +389,7 @@ struct AgentService: Sendable {
         // 本地处理队列每分钟看一回：能用了补队伍，到时段了按门铃
         Task { await localQueue.resume() }
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot,
-                            gitHubCollector: gitHubCollector, backups: backups, scheduler: scheduler, restorer: restorer, importer: importer,
+                            gitHubCollector: gitHubCollector, stars: stars, backups: backups, scheduler: scheduler, restorer: restorer, importer: importer,
                             exporter: exporter, transcriber: transcriber, semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler,
@@ -396,12 +406,14 @@ struct AgentService: Sendable {
         // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
         oldVideos.cancel()
         oldCovers.cancel()
-        return Task { [inbox, bot, gitHubCollector, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker,
-                knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler, covers = downloads.fetcher.covers] in
+        return Task { [inbox, bot, gitHubCollector, stars, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech,
+                semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
+                covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
             await bot.stop()
+            await stars.stop()
             await gitHubCollector.stop()
             await scheduler.stop()
             await backups.stop()
