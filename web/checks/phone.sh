@@ -1,4 +1,4 @@
-# 网页检查：设置「收集」里 iPhone、Telegram 各自那一页（browserCheck.sh 拼进来跑，第 1 段第 25 张工单；用 browserCheck.sh 的 open_settings_page 开页、它装的 $T）。
+# 网页检查：设置「收集」里 iPhone、Telegram 各自那一页（browserCheck.sh 拼进来跑，第 1 段第 25 张工单；用 lib/settingsPage.zsh 的 open_settings_page 开页、它装的 $T）。
 # 看：从「收集」点进来；打开开关先写在弹窗里允许、再写开着；关着写清楚存进去的不会丢；iCloud 没开提醒事项、拒绝过权限各说去哪里改，
 # 拒绝过的带「打开系统设置」（外框只开提醒事项那一页）；
 # 二维码清楚、够大、旁边写怎么扫；没打开接收、还没有快捷指令的链接时不出码，各说为什么；存不上说原因、开关回到原样；后台没开点不了。

@@ -62,6 +62,7 @@
 #   articles.sh 再打开几遍：文章页（公众号、Reddit、网页：文章一行、阅读页、重新生成、网页没有作者、铺满时按 J 翻）（第 1 段第 31 张工单）
 #   webOriginal.sh 再打开一遍：普通网页的原版（钉住的顶栏底栏、盖满屏的弹窗、比详情宽的整个缩小、「原版 | 正文」切换、没存成的说为什么、打不开的图、视频、按键）（网页这条线第 03 张）
 #   webShared.sh 再打开一遍：网页的翻译（只在「正文」里）和原版里只在备份里的图（占位、「从备份恢复」、缩小着时位置对不对）（网页这条线第 06 张）
+#   originalMarks.sh 再打开一遍：从搜索结果点开公众号、网页，原版里搜到的词标黄、滚到头一处（图没到齐先不滚、自己滚走了不拽回来）（待定第 242 张）
 #   webLive.sh 再打开一遍：会动的网页（一打开自己动、能暂停、框和详情一样高、放不动的照旧看定格的）（网页这条线第 09 张）
 #   sourceGrid.sh 再打开两遍：侧栏最上面那几格来源（一排四格、对齐、悬停说明、键盘、没收过的不占格）和分类那几行平时收着的数字（界面整理第 04 张）
 #   notes.sh    再接着：图文页（小红书、Instagram：卡片墙、↑↓ 按眼睛看到的走、详情两种排法、轮播一次一张、看大图、评论）（第 1 段第 32 张工单）
@@ -289,29 +290,10 @@ open_shell() {
 S=window.__shell
 source $here/lib/designPage.zsh
 source $here/lib/viewerPage.zsh
+source $here/lib/settingsPage.zsh
 source $here/lib/shares.zsh
 source $here/lib/sections.zsh
 source $here/lib/checks.zsh
-# 打开设置要用的界面，装上设置的小工具（$T）。设置相关的脚本分在不同的路里，各自从这里开页，不靠前一个脚本留下的
-open_settings_page() {
-  ab open "http://127.0.0.1:$port/web/index.html" >/dev/null
-  browser_open=1
-  ab wait --fn "window.__fakeShell?.loaded === true && !!document.querySelector('.item-row')" >/dev/null 2>&1 || true
-  ab eval "$long_toasts$(cat $here/settingsHelpers.js)" >/dev/null
-  T=window.__set
-}
-# 点侧栏底部的齿轮进设置，再到写着的那一页（侧栏换成设置的以后才点得到，分两回）
-enter_settings() {
-  ab eval "$T.\$('[data-foot=settings]').click()" >/dev/null
-  ab eval "$T.tab('$1').click()" >/dev/null
-}
-# 在设置里换一页（点侧栏那一行）
-to_tab() { ab eval "$T.tab('$1').click()" >/dev/null; }
-# 到「收集」里点进去的那一页：浏览器插件、iPhone、Telegram
-enter_entrance() {
-  ab eval "$T.tab('收集').click()" >/dev/null
-  ab eval "$T.enter('$1')" >/dev/null
-}
 
 # —— 分串、几个浏览器同时跑（2026-12-01 起分三路；2026-12-02 用户要求极致优化 CI，从写死的三路改成分串排队；2026-12-23 起还能分给几台机器）。
 # 一串是必须连着跑的几个脚本：后面的用前面留下的页面、小工具、变量（不自己开页的、文件头写「接着」的）；串和串互不相干，各自从开页起。
@@ -340,7 +322,7 @@ chains=(
   "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeFirst" "knowledgeTopic knowledgeEdit" "knowledgeMove" "knowledgeWalk" "knowledgeStates"
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail"
-  "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
+  "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

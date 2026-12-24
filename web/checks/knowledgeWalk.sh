@@ -1,5 +1,5 @@
 # 网页检查：知识库里一路走过去、一路退回来（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
-# 主题页的一句 → 知识库里那一份 → 收藏里那句原话，一步步返回都回到原处；从知识点列表走一遍也一样。
+# 主题页的一句 → 知识库里那一份 → 收藏里那句原话，一步步返回都回到原处；从知识点列表走一遍也一样；原话在公众号、网页里的，原版里也标着。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
@@ -160,4 +160,35 @@ expect "小窗开着按 Esc：只关小窗，还在这一条（防：关窗顺�
 ab press Escape >/dev/null
 expect "再按一下：退回列表" "!document.querySelector('.kb-en') && !!document.querySelector('.kb-op')"
 no_page_errors "知识库：Esc 和小窗"
+fi
+
+if section 5 原话在公众号和网页的原版里; then
+ab set viewport 1440 900 >/dev/null
+# 原版装在单独的框里，标黄由框里那一段做（original-page 的 frameMarks.ts）；假原版和窗口同源，看得到框里面
+framed="[...(document.querySelector('.detail-pane .detail-body:not(.detail-ghost) iframe')?.contentWindow.CSS.highlights.get('himind-mark') ?? [])]"
+framed="$framed.map(String).join()"
+spot="document.querySelector('.detail-pane .detail-body:not(.detail-ghost) [data-hit]')?.getBoundingClientRect()"
+in_sight="(() => { const at = $spot; return !!at && at.height > 0 && at.top >= $S.px('--pane-top') && at.bottom < innerHeight - 60 || JSON.stringify(at); })()"
+quote="document.querySelector('.tp-proof blockquote p .tp-go')"
+from_wechat="window.__fakeShell.items.find((item) => item.source === 'wechat')"
+# 主题页一开始点着的那一句，原话来自公众号：换成假原版里靠下的一段
+to_topic '&kbquotes=real' "$from_wechat.lead = '第 20 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的。'"
+expect "依据里的原话是公众号那一段（检查自己的准备）" "$quote?.textContent.startsWith('第 20 段')"
+ab eval "$quote.click()" >/dev/null
+expect "去公众号：原版里标黄的就是那一整句，别的段不标（防：原版里看不出是哪一句）" \
+  "$framed === '第 20 段：检查用的假原版，照微信电脑版文章页的几层摆，字和图都是编的' || $framed"
+expect "一打开就滚到眼前（防：要自己从头找）" "$in_sight"
+no_page_errors "知识库：原话在公众号里"
+
+# 那一条临时换成会动的网页，原话收在网页自己的「展开看」里
+to_topic '&kbquotes=real' "$from_wechat.lead = '收在里头的一句，砂糖橘放在竹篮子里。'"
+expect "依据里的原话是收起来的那一句（检查自己的准备）" "$quote?.textContent.startsWith('收在里头')"
+ab eval "(() => { const F = window.__fakeShell, one = $from_wechat, page = F.items.find((item) => item.source === 'web'), was = F.articles.get(page.id); \
+  one.source = 'web'; one.article = page.article; \
+  F.articles.set(one.id, { ...was, original: true, page: { ...was.page, live: 'himind-live://example.com.i1/' } }); })()" >/dev/null
+ab eval "$quote.click()" >/dev/null
+expect "去会动的网页：看的是定格的那一版，收起来的那一块自己展开、标上那一句（防：动的那一版里标不了；收着的看不见，以为没有这句话）" \
+  "$framed === '收在里头的一句，砂糖橘放在竹篮子里' || $framed"
+expect "也滚到眼前" "$in_sight"
+no_page_errors "知识库：原话在网页里"
 fi

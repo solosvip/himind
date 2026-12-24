@@ -1,11 +1,11 @@
 // 框里那一小段（frame.ts）说话的写法、读外面说的哪几组键归窗口；外面的网页按 pageMessages.ts 读、写，两边由 pageMessages.test.ts 对着。
-// 只给 frame.ts 用：它单独打包，窗口那边不能引用这里（见 pageMessages.ts 开头）。
+// 只给框里那一段用，窗口那边照 pageMessages.ts。
 import { lostList, type LostList } from './frameLost';
 
 export const FRAME_MESSAGE = 'himind-page';
 
 type FrameImage = { src: string; width: number; height: number };
-type FrameBox = { left: number; top: number; width: number; height: number };
+export type FrameBox = { left: number; top: number; width: number; height: number };
 
 /** 正文那一栏在框里的左边和宽（原版下面那块 himind 信息照它摆） */
 export type FrameColumn = { left: number; width: number };
@@ -46,6 +46,31 @@ export const frameLost = (lost: { name: string; box: FrameBox }[]) => ({ type: F
 export const frameVideos = (videos: { video: string; box: FrameBox }[]) => ({ type: FRAME_MESSAGE, kind: 'videos', videos });
 /** 点了原版里的一段视频：外面就在那一块放 */
 export const frameVideo = (video: string) => ({ type: FRAME_MESSAGE, kind: 'video', video });
+
+/** 要标黄的那几处：搜的词，或者知识库点过来的一句原话（quoted，一行一行的）；ask 是外面第几回问，color 是窗口里标黄用的颜色 */
+export interface FrameMarks {
+  ask: number;
+  words: string[];
+  quoted: boolean;
+  color: string;
+}
+
+/** 最多几行、一行最长多长；颜色只认写得出来的那几种字，要拼进样式里 */
+const MAX_WORDS = 1000;
+const MAX_WORD = 10_000;
+const COLOR = /^[\w#(),.%/ ]{1,64}$/;
+
+/** 外面说要标哪几处（pageMessages 的 pageMarks 写的），一处都不标是空的；读不懂是 null */
+export function parseFrameMarks(data: unknown): FrameMarks | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { type, kind, ask, words, quoted, color } = data as Record<string, unknown>;
+  if (type !== FRAME_MESSAGE || kind !== 'marks' || typeof ask !== 'number' || !Array.isArray(words) || words.length > MAX_WORDS) return null;
+  if (typeof quoted !== 'boolean' || typeof color !== 'string' || !COLOR.test(color)) return null;
+  return words.every((one) => typeof one === 'string' && one.length <= MAX_WORD) ? { ask, words: words as string[], quoted, color } : null;
+}
+
+/** 第几回问的标好了，该看的是框里哪一块（搜的词是头一处，一句原话是整句）；这一篇里没有是 null。width 是量的时候框多宽：换了宽就不作数了 */
+export const frameMarked = (ask: number, box: FrameBox | null, width: number) => ({ type: FRAME_MESSAGE, kind: 'marked', ask, box, width });
 
 /** 外面说哪几张只在备份里、写着原地址的是哪个地址（pageMessages 的 pageBackup 写的）；读不懂是 null */
 export function parseFrameBackup(data: unknown): LostList | null {

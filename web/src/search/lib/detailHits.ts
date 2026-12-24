@@ -4,26 +4,15 @@
 // 里面要标的一小块写 data-hits，比如视频文字稿）。详情的字是陆续画出来的（全文、推文串、文字稿后到），跟着变化重画；
 // 第一次有一处看得见的词时滚过去（已经在眼前的不动），只滚一回，自己滚了就不再滚。滚之前等这一栏排版连着几帧不变再量：
 // 搜索那一下详情这一栏会有一两帧排得乱（内容一下子高出好几倍），那时量的位置不准，会滚到不相干的地方（2026-11-28 截图对比查出来的）。
-// 从知识库点原话过来的（quoted）标的是一句话：只标它自己那一处（quotePlace.ts），不像搜的词那样处处都标。
+// 从知识库点原话过来的（quoted）标的是一句话：只标它自己那一处，不像搜的词那样处处都标。哪几处要标归 marks 模块找。
+// 公众号、普通网页的原版装在单独的框里，这里看不进去：框里那一段自己标（original-page 的 frameMarks），在那一处放一个看不见的记号
+// （data-hit），滚的时候和这里找到的一起算；它还没说在哪时（data-hit-late）先等着。
 import { useEffect, type RefObject } from 'react';
-import { markParts } from '../../shared';
-import { placeOf, type Spot } from './quotePlace';
-import { rangeOf, textRuns } from './textRuns';
+import { findMarks } from '../../marks';
 import './detailHits.css';
 
 /** detailHits.css 里 ::highlight() 用的名字 */
 const NAME = 'search-hit';
-
-/** 一段字里搜到的词在哪：[起, 止)（照 markParts：英文不分大小写，长的词先认） */
-export function hitSpans(text: string, words: readonly string[]): [number, number][] {
-  const spans: [number, number][] = [];
-  let at = 0;
-  for (const part of markParts(text, words)) {
-    if (part.hit) spans.push([at, at + part.text.length]);
-    at += part.text.length;
-  }
-  return spans;
-}
 
 /** 这一处要不要标：离它最近的 data-no-hits / data-hits 是哪一个 */
 function wanted(node: Node): boolean {
@@ -42,6 +31,10 @@ export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: re
     let settling = 0;
     /** 最近一次画的那几处 */
     let ranges: Range[] = [];
+    /** 看得见的那几处，从上到下：这里画的，连同原版框里标的 */
+    const seen = () => [...ranges, ...root.querySelectorAll('[data-hit]')].filter(shown).sort((a, b) => topOf(a) - topOf(b));
+    /** 原版框里的还没说在哪：先等它，说了这一块会变，再来 */
+    const late = () => root.querySelector('[data-hit-late]') !== null;
     // 排版连着 STEADY 帧不变（内容多高、这一栏多宽多高）再滚；一直在变的，等满 SETTLE_MAX 帧也滚
     const settle = (last = '', same = 0, waited = 0) => {
       settling = requestAnimationFrame(() => {
@@ -49,20 +42,17 @@ export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: re
         if (scrolled) return;
         const now = `${root.scrollHeight}/${root.clientWidth}/${root.clientHeight}`;
         if ((now !== last || same < STEADY) && waited < SETTLE_MAX) return settle(now, now === last ? same + 1 : 0, waited + 1);
-        const seen = ranges.filter(shown);
-        if (!seen.length) return;
+        const places = seen();
+        if (!places.length || late()) return;
         scrolled = true;
-        reveal(root, seen[0]!, quoted ? seen.at(-1)! : seen[0]!);
+        reveal(root, places[0]!, quoted ? places.at(-1)! : places[0]!);
       });
     };
     const paint = () => {
       frame = 0;
-      const runs = textRuns(root, wanted);
-      const every = (): Spot[] => runs.flatMap(({ text }, run) => hitSpans(text, words).map(([from, to]) => ({ run, from, to })));
-      const spots = quoted ? placeOf(runs.map((run) => run.text), words) : every();
-      ranges = spots.map(({ run, from, to }) => rangeOf(runs[run]!, from, to));
+      ranges = findMarks(root, { words, quoted }, wanted);
       registry.set(NAME, new Highlight(...ranges));
-      if (!scrolled && !settling && ranges.some(shown)) settle();
+      if (!scrolled && !settling && !late() && seen().length) settle();
     };
     const watch = new MutationObserver(() => {
       frame ||= requestAnimationFrame(paint);
@@ -89,13 +79,15 @@ export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: re
 const STEADY = 2;
 const SETTLE_MAX = 60;
 
+type Place = Range | Element;
+const topOf = (place: Place) => place.getBoundingClientRect().top;
 /** 这一处画出来了（藏着的、收起来的量出来是 0 高） */
-const shown = (range: Range) => range.getBoundingClientRect().height > 0;
+const shown = (place: Place) => place.getBoundingClientRect().height > 0;
 
 /** 从 first 到 last 不都在眼前（工具栏下面一截到底下一截之间）就滚到正中；太长、正中放不下的，开头停在靠上的地方 */
-function reveal(scroller: HTMLElement, first: Range, last: Range) {
+function reveal(scroller: HTMLElement, first: Place, last: Place) {
   const view = scroller.getBoundingClientRect();
-  const top = first.getBoundingClientRect().top, bottom = last.getBoundingClientRect().bottom;
+  const top = topOf(first), bottom = last.getBoundingClientRect().bottom;
   const above = view.height * 0.2;
   if (top >= view.top + above && bottom <= view.bottom - view.height * 0.1) return;
   const room = Math.max(above, (view.height - (bottom - top)) / 2);
