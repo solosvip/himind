@@ -37,6 +37,12 @@ final class SQLite {
     }
 
     private let handle: OpaquePointer
+    /// 准备好了、眼下没在用的句子。同一句话从头看一遍要的时间是真跑它的好几倍，一回动几千行时大半花在这上面
+    private var ready: [String: OpaquePointer] = [:]
+    /// 从头准备过几句（检查看它）
+    private(set) var prepared = 0
+    /// 最多留几句，满了全放掉重来；比这长的（一长串编号拼进去的）不留，下回多半不是同一句
+    static let mostReady = 200, longestReady = 2000
 
     /// readOnly：只读打开别人的库（导入旧推文数据库，第 35 张工单）：照 SQLite 的 mode=ro 打开，写不进去、也不建文件；
     /// 那个库开着 WAL 时 SQLite 照它的规矩用旁边的 -wal、-shm，库文件本身一个字节都不动
@@ -53,7 +59,10 @@ final class SQLite {
         self.handle = handle
     }
 
-    deinit { sqlite3_close(handle) }
+    deinit {
+        for statement in ready.values { sqlite3_finalize(statement) }
+        sqlite3_close(handle)
+    }
 
     /// file: 网址里路径的 ? # % 要转义，不然被当成参数
     private static func readOnlyURI(_ path: String) -> String {
@@ -74,9 +83,8 @@ final class SQLite {
 
     /// 一行一行地交给 row，不攒成一整串（语义索引整块读进内存时，几百 MB 的向量不在这里先放一份）
     func each(_ sql: String, _ values: [Value] = [], _ row: ([Value]) throws -> Void) throws {
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { throw failure(sql) }
-        defer { sqlite3_finalize(statement) }
+        let statement = try take(sql)
+        defer { giveBack(statement, sql) }
         for (index, value) in values.enumerated() {
             let position = Int32(index + 1)
             switch value {
@@ -93,6 +101,32 @@ final class SQLite {
             default: throw failure(sql)
             }
         }
+    }
+
+    /// 拿走一句准备好的。拿走了就不在 ready 里：这一句还没走完、里头又问同一句的，另准备一份。
+    /// 表改过了也不用管，SQLite 自己会重新准备
+    private func take(_ sql: String) throws -> OpaquePointer? {
+        if let kept = ready.removeValue(forKey: sql) { return kept }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { throw failure(sql) }
+        prepared += 1
+        return statement
+    }
+
+    /// 用完还回来：退到开头、填的都清掉，不占着库。只留查和写的：改设置的（PRAGMA）有的在准备那一下就跑了，留着下回等于没跑
+    private func giveBack(_ statement: OpaquePointer?, _ sql: String) {
+        guard let statement, ready[sql] == nil, sql.utf8.count <= Self.longestReady,
+              ["SELECT", "INSERT", "UPDATE", "DELETE", "WITH"].contains(where: sql.hasPrefix) else {
+            sqlite3_finalize(statement)
+            return
+        }
+        sqlite3_reset(statement)
+        sqlite3_clear_bindings(statement)
+        if ready.count >= Self.mostReady {
+            for old in ready.values { sqlite3_finalize(old) }
+            ready = [:]
+        }
+        ready[sql] = statement
     }
 
     /// 跑几句用分号隔开的 SQL（建表这类，不带参数）

@@ -71,20 +71,28 @@ import Testing
             try store.database.execute("UPDATE kb_entries SET direction = 'd0000000002' WHERE id <= 'e0000005000'")
             try store.database.execute("UPDATE kb_splits SET direction = 'd0000000002' WHERE item <= 5000")
         }
-        func once(_ limit: Double, _ name: String, _ change: Knowledge.Change) async throws -> String {
+        var took: [String: [Double]] = [:]
+        func once(_ name: String, _ change: Knowledge.Change) async throws -> String {
             let start = ContinuousClock.now
             let turn = try await library.withKnowledge { try $0.change(change, at: TestAgent.now).reply.turn }
-            let took = Double((ContinuousClock.now - start) / .milliseconds(1))
-            if case .slow(let allowed) = MachineRuler.judge(took, limit: limit, ruler: try ruler.measure()) {
-                Issue.record("\(name) 要 \(took) ms，照这台机器的快慢折算后上限 \(allowed) ms")
-            }
+            took[name, default: []].append(Double((ContinuousClock.now - start) / .milliseconds(1)))
             return turn
         }
         let renaming = Knowledge.Change(op: .edit, id: Self.topic, field: "name", text: "改个名")
-        let small = try await library.withKnowledge { try $0.change(renaming, at: TestAgent.now).reply.turn }
-        _ = try await once(500, "撤回一回小的", .init(op: .undo, turn: small))
-        let gone = try await once(2000, "删掉有五千份条目的方向", .init(op: .remove, id: "d0000000002"))
-        _ = try await once(2000, "撤回删方向", .init(op: .undo, turn: gone))
+        // 各做三回取中间那回：只量一回的话，机器一时忙不过来就超了
+        for _ in 0..<3 {
+            let small = try await library.withKnowledge { try $0.change(renaming, at: TestAgent.now).reply.turn }
+            _ = try await once("撤回一回小的", .init(op: .undo, turn: small))
+            let gone = try await once("删掉有五千份条目的方向", .init(op: .remove, id: "d0000000002"))
+            _ = try await once("撤回删方向", .init(op: .undo, turn: gone))
+        }
+        for (name, limit) in [("撤回一回小的", 500.0), ("删掉有五千份条目的方向", 2000), ("撤回删方向", 2000)] {
+            let median = try #require(took[name]?.sorted()[1])
+            print("KNOWLEDGE_SCALE \(name) \(median) ms")
+            if case .slow(let allowed) = MachineRuler.judge(median, limit: limit, ruler: try ruler.measure()) {
+                Issue.record("\(name) 要 \(median) ms，照这台机器的快慢折算后上限 \(allowed) ms")
+            }
+        }
     }
 
     @Test("三万条时：开一个主题、列一个方向、一个主干的页、左栏和全景，都不让人等") func limits() async throws {
