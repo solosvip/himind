@@ -128,7 +128,7 @@ final class KnowledgeTurn {
     func remove(entriesOf direction: String) throws -> [Row] {
         guard hand == .user else { throw Misuse(what: "AI 不拿掉东西") }
         let table = KnowledgeTable.entries, live = "direction = ? AND removed_at IS NULL", one = [SQLite.Value.text(direction)]
-        let rows = try database.rows("SELECT \(table.columns.joined(separator: ", ")) FROM kb_entries WHERE \(live) ORDER BY made_at, id", one)
+        let rows = try database.rows("SELECT \(table.columns.joined(separator: ", ")) FROM \(table.rawValue) WHERE \(live) ORDER BY made_at, id", one)
             .map { Dictionary(uniqueKeysWithValues: zip(table.columns, $0)) }
         // 主题页上写着撑着它的条目叫什么、移出去没有
         let pages = try database.rows("""
@@ -144,7 +144,7 @@ final class KnowledgeTurn {
             if let item = row["item"]?.integer { items.insert(item) }
             for found in topics[id] ?? [] { found[1].text.map(touch) }
         }
-        try database.execute("UPDATE kb_entries SET removed_at = ? WHERE \(live)", [.text(stamp)] + one)
+        try database.execute("UPDATE \(table.rawValue) SET removed_at = ? WHERE \(live)", [.text(stamp)] + one)
         try database.execute("DELETE FROM kb_entry_groups WHERE direction = ?", one)
         return rows
     }
