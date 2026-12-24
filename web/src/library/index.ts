@@ -3,10 +3,11 @@ export { LibraryPage } from './lib/LibraryPage';
 export { EntrySheet } from './lib/EntryPage';
 export { ListTools } from './lib/ListTools';
 export { EntryTools } from './lib/EntryTools';
-export { DirectionRows } from './lib/DirectionRows';
+export { DirectionRows, useDirectionAt } from './lib/DirectionRows';
 export { directionIcon } from './lib/directionIcon';
-export { useSourceMarks } from './lib/sourceMark';
+export { markSource, useSourceMarks } from './lib/sourceMark';
 export { stepEntry } from './lib/step';
-// 待归类、最近更新那两页（knowledge-updates）用：知识库页的滚动区和提问框，一条收藏是谁、哪天
+// 知识库别的页也用：没要到时那一屏；滚动区和提问框，一条收藏是谁、哪天（待归类、最近更新）
+export { Failed } from './lib/Failed';
 export { Sheet } from './lib/Sheet';
 export { Source, reachable } from './lib/Source';

@@ -68,9 +68,9 @@
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
 #   tasks.sh    后台任务、本地模型和本地处理（正式版里知识库藏着时侧栏没有任务）（第 1 段第 34 张工单）
 #   knowledge.sh 知识库那几页（正式版里藏着；知识树、分支页、左栏，三种窗口大小，名字压不压、走进去走回来）；knowledgeFirst.sh 还一个主题都没有时的那一页
-#   knowledgeTopic.sh、knowledgeEdit.sh 主题页（点句子换依据、点来源去收藏再返回）和在页上改内容（标星、改名、改段落和句子、撤回）
-#   knowledgeSave.sh 存到知识库（小窗里勾哪几样、侧栏进度、进度窗口、做完说一声）；knowledgeSettings.sh 设置里的拆解方向
-#   knowledgeLibrary.sh 知识库的五种列表和条目页；knowledgeUpdates.sh 待归类和最近更新；knowledgeFind.sh 在知识库里找、⌘K 里的主题和条目
+#   knowledgeTopic.sh、knowledgeEdit.sh、knowledgeMove.sh 主题页（点句子换依据、点来源去收藏再返回）和在页上改内容（标星、改名、改段落和句子、移动、合并、撤回）
+#   knowledgeSave.sh 存到知识库；knowledgeSettings.sh 拆解方向；knowledgeKeys.sh 只用键盘；knowledgePaper.sh 每种纸上看不看得清；knowledgeText.sh 字压不压、线穿不穿
+#   knowledgeLibrary.sh 列表和条目页；knowledgeUpdates.sh 待归类和最近更新；knowledgeFind.sh 找；knowledgeWalk.sh 走过去退回来；knowledgeStates.sh 没开、在取、空着
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
 #   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
@@ -337,19 +337,19 @@ chains=(
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"
   "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "xhsVideo" "douyinVideo"
-  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeFirst" "knowledgeTopic knowledgeEdit"
-  "knowledgeLibrary" "knowledgeUpdates" "knowledgeFind" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail"
-  "restoreArticle" "wechatVideoText"
+  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeFirst" "knowledgeTopic knowledgeEdit" "knowledgeMove" "knowledgeWalk" "knowledgeStates"
+  "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail"
+  "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
   # 这一个只管排队、收结果：每串的记录先写进临时文件夹，哪串先跑完先把它整段印出来，不和别的串的混在一起
   # 这个文件夹里的检查脚本都得在 chains 里：新加的忘了写进去，就一直不跑、也没人发现。
-  # 不算的：入口自己、npm run check 的入口 check.sh、网页规模单跑的 listScale.sh
+  # 不算的：入口自己、npm run check 的入口 check.sh、网页规模单跑的 listScale.sh、knowledgeScale.sh
   listed=(${=chains})
   for f in $here/*.sh(N); do
-    [[ ${f:t:r} == (browserCheck|check|listScale|shotsKey) ]] && continue
+    [[ ${f:t:r} == (browserCheck|check|listScale|knowledgeScale|shotsKey) ]] && continue
     (( ${listed[(Ie)${f:t:r}]} )) || { print -r -- "✗ ${f:t} 不在 browserCheck.sh 的 chains 里：新加的脚本要写进去（自己开页的单独一串，接着别的的放进那一串），不然一直不跑"; rm -rf -- $work; exit 1; }
   done
   split_sections "${chains[@]}" || { rm -rf -- $work; exit 1; }
@@ -467,7 +467,7 @@ fi
 serve
 
 if [[ -n ${HIMIND_SCALE-} ]]; then
-  source $here/listScale.sh
+  source $here/listScale.sh; source $here/knowledgeScale.sh
   exit 0
 fi
 

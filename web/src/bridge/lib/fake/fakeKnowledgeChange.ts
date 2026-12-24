@@ -45,12 +45,16 @@ export function heldTopic(id: string, make: () => object | null): HeldTopic | nu
   return topic;
 }
 
-/** 检查用：沉淀在后台把最后打开的那个主题的每一段都重写了（换了字、换了记号）、名字也改了。回段落原来的字，按段落号 */
+/** 沉淀来重写过几遍 */
+let rewrites = 0;
+
+/** 检查用：沉淀在后台把最后打开的那个主题重写了一遍：AI 写的每一段换了字、换了记号，名字也改了；人改过的照后台的规矩不动。回段落原来的字，按段落号 */
 export function rewriteParagraphs(): Record<string, string> {
   const topic = held.get(last)!;
   const was = Object.fromEntries(topic.paragraphs.map((one) => [one.id, one.text]));
-  for (const one of topic.paragraphs) one.text = `这一段刚被重写过。[^${topic.claims.at(-1)!.id}]`;
-  topic.name = `${topic.name}（后台改过）`;
+  rewrites += 1;
+  for (const one of topic.paragraphs) if (one.by === 'ai') one.text = `这一段重写了第 ${rewrites} 遍。[^${topic.claims.at(-1)!.id}]`;
+  if (!topic.edited_fields.includes('name')) topic.name = `${topic.name}（后台改过）`;
   return was;
 }
 

@@ -6,6 +6,7 @@ import type { Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
 import { tokenPx } from '../../parts';
 import { leafPath } from '../../strands';
+import { Words } from '../../topic-page';
 import { shelved } from './Shelved';
 import { Source } from './Source';
 import { big, savedRate } from './text';
@@ -39,7 +40,9 @@ function Entry({ row, onOpen }: { row: EntryRow; onOpen(id: string): void }) {
   return (
     <div className="kb-op-in">
       <button type="button" className="kb-op-open part-focus" onClick={() => onOpen(row.id)}>
-        <q>{row.take?.text ?? row.summary}</q>
+        <q>
+          <Words text={row.take?.text ?? row.summary} />
+        </q>
         {rate !== null && <Rate rate={rate} />}
         <span className="kb-op-why">{row.title}</span>
       </button>

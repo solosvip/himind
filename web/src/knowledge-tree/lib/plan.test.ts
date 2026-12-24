@@ -70,6 +70,32 @@ describe('一根茎、一片叶子代表什么', () => {
   });
 });
 
+describe('一根茎底下一共几个', () => {
+  it('主题比一打多：叶子只画十二片，数还是真的（防：小卡和读屏把二十个说成十二个）', () => {
+    const [stem] = planOf(testTree({ trunks: [1], topics: [20] }), 'topic', SINCE).stems;
+    expect(stem!.leaves).toHaveLength(12);
+    expect(stem!.holds).toEqual({ what: 'topic', count: 20 });
+  });
+  it('没分到下级分支里的主题合成一片「其他」，它不算一个下级分支', () => {
+    const tree = testTree({ trunks: [1], topics: [18], twigs: 3 });
+    const branch = tree.trunks[0]!.children[0]!;
+    const loose = { ...branch, topics: branch.topics + 1, topicList: [branch.children[0]!.topicList![0]!] };
+    const [stem] = planOf({ ...tree, trunks: [{ ...tree.trunks[0]!, children: [loose] }] }, 'twig', SINCE).stems;
+    expect(stem!.leaves.map((leaf) => leaf.name).at(-1)).toBe('其他');
+    expect(stem!.leaves).toHaveLength(4);
+    expect(stem!.holds).toEqual({ what: 'twig', count: 3 });
+  });
+  it('主题太多、后台没逐个给时，照它说的数', () => {
+    const [stem] = planOf(testTree({ trunks: [1], topics: [160], unlisted: true }), 'topic', SINCE).stems;
+    expect(stem!.leaves).toHaveLength(1);
+    expect(stem!.holds).toEqual({ what: 'topic', count: 160 });
+  });
+  it('窗口窄、一根主干一根茎：数分支；一根茎一个主题：数方面', () => {
+    expect(planOf(small, 'branch', SINCE).stems.map((stem) => stem.holds)).toEqual([{ what: 'branch', count: 2 }, { what: 'branch', count: 1 }]);
+    expect(planOf(small, 'facet', SINCE).stems.every((stem) => stem.holds.what === 'facet' && stem.holds.count === stem.leaves.length)).toBe(true);
+  });
+});
+
 describe('最近更新', () => {
   it('最近动过、又有新收藏来的，叶子和最新那几根线是绿的', () => {
     const plan = planOf(small, 'topic', SINCE);

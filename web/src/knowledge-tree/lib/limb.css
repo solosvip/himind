@@ -10,11 +10,13 @@
     var(--kt-bundle),
     linear-gradient(transparent, black var(--sp-48), black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
 }
+/* 用键盘走到的那一行停在上下淡出的两段中间，不躲到提问框底下 */
+.kt-limb .kt-scroll { scroll-padding-block: var(--sp-48) calc(var(--sp-48) + var(--sp-48) + var(--sp-24)); }
 .kt-tile { position: absolute; left: 0; display: block; pointer-events: none; }
 
-/* 这一处的名字，竖着写在左边 */
+/* 这一处的名字，竖着写在左边。读屏先念它，所以写在会滚的那一块前面，画的时候浮在上面 */
 .kt-limb-name {
-  position: absolute; top: var(--sp-16); left: var(--sp-24); max-height: calc(100% - var(--sp-48)); overflow: hidden; margin: 0;
+  position: absolute; z-index: var(--z-sticky); top: var(--sp-16); left: var(--sp-24); max-height: calc(100% - var(--sp-48)); overflow: hidden; margin: 0;
   writing-mode: vertical-rl; font: var(--type-kb-limb); color: var(--c-text); white-space: nowrap; pointer-events: none;
 }
 .kt-limb-name[data-long] { font: var(--type-kb-h1); }
@@ -44,6 +46,9 @@
   border-radius: var(--r-side);
 }
 .kt-row:hover::before, .kt-row:focus-visible::before { background: var(--c-fill); }
+/* 键盘走到时那一圈画在底色外面，不贴着字 */
+.kt-row.part-focus:focus-visible { outline: none; }
+.kt-row.part-focus:focus-visible::before { outline: var(--focus-w) solid var(--c-focus); }
 .kt-row > * { position: relative; }
 .kt-row-text { min-width: 0; }
 .kt-row b { display: block; overflow: hidden; font: var(--type-kb-item); white-space: nowrap; text-overflow: ellipsis; }

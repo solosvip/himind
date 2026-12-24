@@ -90,8 +90,10 @@ const topicAt = (t: number) => topicNamed(TOPICS[t]!);
 /** 这扇窗口里用户改过的：标星、改字、移出知识库 */
 const changes = new Map<string, { starred?: boolean; edited?: Record<string, string>; removed?: boolean }>();
 
-/** 哪几条是视频提示词（带时长和切点）。第一张垫的是全白的图，也带上：白图上的刻度看不看得清才看得出来 */
-const filmed = (i: number) => (i === 0 || i % PROMPTS.length === 1 ? { seconds: 15, cuts: [4, 9] } : {});
+/** 头一组的头两张：垫着全白的图、很花的图 */
+const [WHITE, BUSY] = [0, GROUPS.copy!.length];
+/** 哪几条是视频提示词（带时长和切点）。那两张也带上：图再亮再花，底下的刻度看不看得清才看得出来 */
+const filmed = (i: number) => (i === WHITE || i === BUSY || i % PROMPTS.length === 1 ? { seconds: 15, cuts: [4, 9] } : {});
 
 /** 一个方向的第 i 条。知识点是两三条一条收藏，别的一条一条收藏 */
 function row(d: Direction, i: number, items: readonly WireItem[]) {
@@ -99,7 +101,7 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
   const group = 'group' in d ? GROUPS[d.use]![i % GROUPS[d.use]!.length]! : undefined;
   const long = PROMPTS[i % PROMPTS.length]!;
   const [w, h] = pick(SHAPES, i);
-  const cover = d.use === 'copy' && i % 3 !== 2 ? (i === 0 ? white(w, h) : i === 1 ? busy(w, h) : picture(i, w, h)) : undefined;
+  const cover = d.use === 'copy' && i % 3 !== 2 ? (i === WHITE ? white(w, h) : i === BUSY ? busy(w, h) : picture(i, w, h)) : undefined;
   const title = pick(TITLES[d.use], i);
   const fields = {
     look: [],

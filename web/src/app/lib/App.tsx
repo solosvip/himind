@@ -57,7 +57,7 @@ import {
 import { usePaperLook } from '../../paper';
 import { BLANK, closeSearch, openSearch, queryHere, SearchAuthors, SearchPanel, searchWords } from '../../search';
 import { useKeyText } from '../../shortcuts';
-import { Avatar, PartsLayer } from '../../parts';
+import { Avatar, layerOpen, PartsLayer } from '../../parts';
 import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, settingsTitle, SettingsPage, tabByName, useAdvanced } from '../../settings';
 import { Sidebar } from '../../sidebar';
 import { SOURCES } from '../../sources';
@@ -207,14 +207,18 @@ export function App({ shell }: { shell: WindowShell }) {
   const toggleFull = () => {
     if (canFull) setFull(!full);
   };
-  // Esc 一层层退：浮着的侧栏、铺满（和系统里退出全屏一样）、详情、设置（回到进来之前那一页）、列表里选中的灰块
+  // Esc 一层层退：浮着的侧栏、铺满（和系统里退出全屏一样）、详情、设置（回到进来之前那一页）、
+  // 知识库里走进去的那一页（整棵树是头一页，不退；框里打着字先离开框，开着小窗、菜单、⌘K 先归它们）、列表里选中的灰块
   const escape = () => {
     if (peek.state === 'in') peek.hide();
     else if (picking.cancel()) return;
     else if (layout.mode === 'full') setFull(false);
     else if (opened) closeDetail();
     else if (inSettings(nav.page)) navLeaveSettings();
-    else browse.clear();
+    else if (kbHere && nav.page.path.length) {
+      if (focusOf(document.activeElement) === 'typing') (document.activeElement as HTMLElement).blur();
+      else if (!layerOpen()) navBack();
+    } else browse.clear();
   };
   const openSettings = () => navGo(settingsHome(shell.later), { root: true });
   const openTab = (tab: string) => navGo(settingsTab(tab, shell.later), { root: true });

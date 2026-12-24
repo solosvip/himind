@@ -42,6 +42,12 @@ export interface PlanLeaf {
   lines: readonly PlanLine[];
 }
 
+/** 一根茎底下一共几个什么：没画成叶子的也算（一根茎顶多画一打），小卡、读屏说的数照它，不数叶子 */
+export interface Holds {
+  what: Grain;
+  count: number;
+}
+
 export interface PlanStem {
   key: string;
   target: Target;
@@ -51,6 +57,7 @@ export interface PlanStem {
   branch: number;
   /** 一根茎就是一个主题 */
   single: boolean;
+  holds: Holds;
   leaves: readonly PlanLeaf[];
 }
 
@@ -142,13 +149,18 @@ function stemsOf(tree: KnowledgeTree, grain: Grain, flows: ReadonlyMap<string, S
     const at = { trunk: trunkAt, branch: 0 };
     if (grain === 'branch') {
       const leaves = branches.map(({ node }): Draft => nodeLeaf(node, [trunk.id], flows.get(node.id) ?? []));
-      return leaves.length ? [{ key: `stem:${trunk.id}`, target: toNode(trunk), name: '', single: false, ...at, leaves }] : [];
+      const holds: Holds = { what: 'branch', count: branches.filter(({ direct }) => !direct).length };
+      return leaves.length ? [{ key: `stem:${trunk.id}`, target: toNode(trunk), name: '', single: false, holds, ...at, leaves }] : [];
     }
     return branches.flatMap(({ node, direct }, branch): DraftStem[] => {
       const kin = direct ? [trunk.id] : [node.id, trunk.id];
       if (grain === 'facet') return topicsIn(node).map((topic) => facetStem(topic, kin, { trunk: trunkAt, branch }));
-      const leaves = grain === 'twig' && node.children.length ? twigLeaves(node, kin, flows.get(node.id) ?? []) : topicLeaves(node, kin, flows);
-      return [{ key: node.id, target: toNode(node), name: direct ? '其他' : node.name, single: false, trunk: trunkAt, branch, leaves }];
+      const byTwig = grain === 'twig' && node.children.length > 0;
+      const leaves = byTwig ? twigLeaves(node, kin, flows.get(node.id) ?? []) : topicLeaves(node, kin, flows);
+      const holds: Holds = byTwig
+        ? { what: 'twig', count: node.children.filter((twig) => twig.topics > 0).length }
+        : { what: 'topic', count: topicsIn(node).length || node.topics };
+      return [{ key: node.id, target: toNode(node), name: direct ? '其他' : node.name, single: false, holds, trunk: trunkAt, branch, leaves }];
     });
   });
 }
@@ -195,7 +207,7 @@ function facetStem(topic: TreeTopic, kin: readonly string[], at: { trunk: number
     const mine = heaps.filter((_heap, line) => line % many === i).map((heap): Share => [heap, 1]);
     return { ...topicLeaf(topic, kin), key: `${topic.id}/${i}`, shares: joined([mine]), items: mine.length, weight: 3 };
   });
-  return { key: topic.id, target: toTopic(topic), name: topic.name, single: true, ...at, leaves };
+  return { key: topic.id, target: toTopic(topic), name: topic.name, single: true, holds: { what: 'facet', count: many }, ...at, leaves };
 }
 
 // ————— 最近更新 —————

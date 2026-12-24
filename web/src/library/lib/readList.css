@@ -12,9 +12,10 @@
 
 .kb-op { position: absolute; box-sizing: border-box; container-type: inline-size; }
 .kb-op-in { display: grid; grid-template-columns: minmax(0, var(--kb-quote-w)) var(--kb-aside-w); column-gap: var(--kb-aside-gap); }
+/* 按钮往左多出一截，挂在字外面的「也在里头：键盘走到时那一圈绕着它走，不从它身上穿过去 */
 .kb-op-open {
-  display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text);
-  text-align: left; cursor: pointer;
+  display: block; width: calc(100% + var(--sp-16)); margin: 0 0 0 calc(-1 * var(--sp-16)); padding: 0 0 0 var(--sp-16); border: 0; border-radius: var(--r-row);
+  background: none; appearance: none; font: inherit; color: var(--c-text); text-align: left; cursor: pointer;
 }
 .kb-op q { display: block; position: relative; quotes: none; font: var(--type-kb-op); text-wrap: pretty; overflow-wrap: anywhere; }
 .kb-op q::before { content: '「'; position: absolute; right: 100%; }

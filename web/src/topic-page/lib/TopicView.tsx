@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { AskBox, inks, useSize } from '../../knowledge-tree';
+import { navBeforeChange } from '../../nav';
 import { EMPTY_SCENE, fitCanvas, paint, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
 import { Article } from './Article';
@@ -12,6 +13,8 @@ import { From } from './From';
 import { nearbyOf } from './nearby';
 import { planTopic } from './plan';
 import { Proof } from './Proof';
+import { quoteIn } from './quoteIn';
+import { threadStart } from './thread';
 import { vineScene, type VineSource } from './vine';
 import { useChange } from './useChange';
 import './topicPage.css';
@@ -25,19 +28,24 @@ const TIGHT = 1140;
 const ASK = { half: 170, height: 44, fromBottom: 66 };
 /** 每一页滚到哪了：回到这一页时还在原处 */
 const scrolled = new Map<string, number>();
+/** 每个主题点着哪一句：走出去再回来，右边列的还是它的依据 */
+const picks = new Map<string, string>();
 
 interface TopicViewProps {
   shell: WindowShell;
   topic: Topic;
   now: string;
   onOpenTopic(id: string): void;
-  onOpenItem(item: SourceItem): void;
+  /** quote：到了那条收藏，标哪一句 */
+  onOpenItem(item: SourceItem, quote?: string): void;
+  /** 去知识库里那一份 */
+  onOpenEntry(id: string): void;
   onOpenUrl(url: string): void;
 }
 
 const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]!;
 
-export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUrl }: TopicViewProps) {
+export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEntry, onOpenUrl }: TopicViewProps) {
   const run = useChange(shell);
   const [ref, size] = useSize();
   const width = size?.width ?? 0;
@@ -45,7 +53,11 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
   const fit = columns < 3 ? undefined : width >= WIDE ? 'wide' : width < TIGHT ? 'tight' : undefined;
   const ready = width > 0;
   const plan = useMemo(() => planTopic(topic), [topic]);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(() => picks.get(topic.id) ?? null);
+  const pick = (claim: string) => {
+    picks.set(topic.id, claim);
+    setChosen(claim);
+  };
   // 选中的那句改没了、挪走了：回到默认那一句
   const picked = chosen && plan.byId.has(chosen) ? chosen : plan.first;
   const today = useMemo(() => new Date(now), [now]);
@@ -59,12 +71,12 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
   const [thread, setThread] = useState<{ d: string; x: number; y: number; height: number } | null>(null);
   const [askAt, setAskAt] = useState<number | null>(null);
 
-  // 正文排出来了才滚得过去：滚回上次看到的地方，离开时记下
+  // 正文排出来了才滚得过去：滚回上次看到的地方，换页前一刻记下
   useLayoutEffect(() => {
     if (!ready) return;
     const box = scroller.current!;
     box.scrollTop = scrolled.get(topic.id) ?? 0;
-    return () => void scrolled.set(topic.id, box.scrollTop);
+    return navBeforeChange(() => scrolled.set(topic.id, box.scrollTop));
   }, [topic.id, ready]);
 
   // 量页面、画左边那束线、摆右边的依据和牵过去的那根线
@@ -124,15 +136,14 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
       }
 
       const panel = proof.current;
-      const said = picked ? art.querySelector(`[data-claim="${picked}"]`) : null;
-      if (columns === 1 || !panel || !said) return setThread(null);
-      const first = said.getClientRects()[0]!;
-      const y = first.top - origin.top + first.height / 2;
+      const start = picked && columns > 1 ? threadStart(art, picked) : null;
+      if (!panel || !start) return setThread(null);
+      const y = start.y - origin.top;
       const view = scroller.current!;
       const lowest = view.scrollTop + view.clientHeight - 96 - panel.offsetHeight;
       const top = Math.max(view.scrollTop + 16, Math.min(y - 11, lowest));
       panel.style.top = `${top}px`;
-      const from = first.right - origin.left + 6, to = at(panel).x - 13, bend = Math.max(from + 10, artBox.right + 14);
+      const from = start.x - origin.left, to = at(panel).x - 13, bend = Math.max(from + 10, artBox.right + 14);
       const end = top + 11;
       const d =
         Math.abs(end - y) < 2
@@ -158,13 +169,15 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
   const said = picked ? plan.byId.get(picked) : undefined;
   const fromItems = new Set(said?.supports.map((one) => one.item));
   const fromSites = new Set(said?.checked.map((one) => host(one.url)));
+  // 来源那一行点进去：标选中那句在这条收藏里的原话
+  const openSource = (item: SourceItem) => onOpenItem(item, quoteIn([said, ...topic.claims], item.key));
   const list = (
     <>
       <h4>{`来自 ${topic.sources.length} 条收藏`}</h4>
       <ol>
         {topic.sources.map((item) => (
           <li key={item.key} data-src={item.key} data-on={fromItems.has(item.key) || undefined}>
-            <From item={item} now={today} onOpen={onOpenItem} />
+            <From item={item} now={today} onOpen={openSource} />
           </li>
         ))}
       </ol>
@@ -187,7 +200,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
   );
   const panel = (claim: Claim) => {
     const head = <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />;
-    return <Proof claim={claim} sources={sources} now={today} head={head} onOpenItem={onOpenItem} onOpenUrl={onOpenUrl} />;
+    return <Proof claim={claim} sources={sources} now={today} head={head} onOpenItem={onOpenItem} onOpenEntry={onOpenEntry} onOpenUrl={onOpenUrl} />;
   };
   const current = picked ? plan.byId.get(picked) : undefined;
 
@@ -198,29 +211,31 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
           <div className="tp-in" ref={page}>
             {columns === 3 && <canvas className="tp-vine" ref={canvas} aria-hidden />}
             {columns === 3 && <aside className="tp-src">{list}</aside>}
+            {/* 写在正文前面：段落右边那颗「更多」盖在线上 */}
+            {thread && columns > 1 && (
+              <svg className="tp-thread" style={{ height: thread.height } as CSSProperties} aria-hidden="true">
+                <path d={thread.d} />
+                <circle cx={thread.x} cy={thread.y} r={2.4} />
+              </svg>
+            )}
             <Article
               topic={topic}
               run={run}
               plan={plan}
               now={today}
               picked={picked}
-              onPick={setChosen}
+              onPick={pick}
               inline={columns === 1 ? (claim) => <aside className="tp-proof">{panel(claim)}</aside> : null}
               below={columns < 3 && <div className="tp-src-below">{list}</div>}
               onOpenTopic={onOpenTopic}
-              onOpenItem={onOpenItem}
+              onOpenItem={openSource}
+              onOpenEntry={onOpenEntry}
               onOpenUrl={onOpenUrl}
             />
             {columns > 1 && current && (
               <aside className="tp-proof" ref={proof} key={current.id}>
                 {panel(current)}
               </aside>
-            )}
-            {thread && columns > 1 && (
-              <svg className="tp-thread" style={{ height: thread.height } as CSSProperties} aria-hidden="true">
-                <path d={thread.d} />
-                <circle cx={thread.x} cy={thread.y} r={2.4} />
-              </svg>
             )}
           </div>
         )}

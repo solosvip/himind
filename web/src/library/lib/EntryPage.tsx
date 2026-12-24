@@ -5,19 +5,19 @@ import type { Direction, Entry, SourceItem, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { neighbours, useDirections, useEntry } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
-import { Button, EmptyState, Picture } from '../../parts';
+import { Button, Picture } from '../../parts';
 import { LeafMark } from '../../strands';
 import { ageOf } from './age';
 import { directionIcon } from './directionIcon';
-import { drawWeave } from './drawWeave';
+import { drawWeaves } from './drawWeave';
 import { useEditing } from './editing';
 import { EntryBody } from './EntryBody';
 import { EntryEdit } from './EntryEdit';
+import { Failed } from './Failed';
 import { Phrased } from './Phrased';
 import { canResplit, turnTo, type Resplit } from './EntryTools';
 import { Sheet } from './Sheet';
 import { reachable, Source } from './Source';
-import { markSource } from './sourceMark';
 import { onStep } from './step';
 import { big, field, initial } from './text';
 import { drawVine } from './vine';
@@ -29,8 +29,8 @@ const scrolled = new Map<string, number>();
 interface Props {
   shell: WindowShell;
   id: string;
-  /** 去那条收藏所在的来源页打开它 */
-  onOpenItem(item: SourceItem): void;
+  /** 去那条收藏所在的来源页打开它；quote：到了标哪一句 */
+  onOpenItem(item: SourceItem, quote?: string): void;
   onResplit: Resplit;
 }
 
@@ -38,15 +38,7 @@ export function EntryPage({ shell, id, onOpenItem, onResplit }: Props) {
   const { entry, again } = useEntry(shell, id);
   const { directions } = useDirections(shell);
   if (entry.phase === 'loading' || !directions || directions.phase === 'loading') return null;
-  if (entry.phase === 'failed') {
-    return (
-      <EmptyState icon="alert" title={entry.offline ? '无法连接后台' : '无法打开这个条目'} note={entry.message}>
-        <Button size="sm" onClick={again}>
-          重试
-        </Button>
-      </EmptyState>
-    );
-  }
+  if (entry.phase === 'failed') return <Failed title="无法打开这个条目" offline={entry.offline} message={entry.message} again={again} />;
   const value = entry.value;
   const direction = directions.phase === 'ready' ? directions.value.directions.find((one) => one.id === value.direction.id) : undefined;
   return <View key={id} shell={shell} entry={value} direction={direction} onOpenItem={onOpenItem} onResplit={onResplit} />;
@@ -73,8 +65,9 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
   const draw = () => {
     const el = box.current!;
     el.style.minHeight = '';
-    if (use === 'look') drawWeave(el, entry.claims.map((one) => (one.topic ? topics.findIndex((topic) => topic.id === one.topic!.id) : undefined)));
-    else drawVine(el);
+    if (use === 'look') {
+      drawWeaves([{ box: el, topicOfSay: entry.claims.map((one) => (one.topic ? topics.findIndex((topic) => topic.id === one.topic!.id) : undefined)) }]);
+    } else drawVine(el);
     // 左右两栏是摆上去的：比中间长的时候也滚得到
     const low = [...el.querySelectorAll<HTMLElement>(':scope > aside')].map((one) => one.offsetTop + one.offsetHeight);
     if (Math.max(...low) > el.offsetHeight) el.style.minHeight = `${Math.max(...low)}px`;
@@ -95,12 +88,7 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
   }, [entry.id]);
 
   const item = entry.item;
-  const to = reachable(item)
-    ? (quote?: string) => {
-        markSource(item.id!, quote);
-        onOpenItem(item);
-      }
-    : null;
+  const to = reachable(item) ? (quote?: string) => onOpenItem(item, quote) : null;
   const first = entry.quotes[0] ?? entry.claims[0]?.quotes[0];
   const group = direction?.group ? field(entry.fields, direction.group) : undefined;
   const said = use === 'read' ? entry.take?.text : undefined;

@@ -42,7 +42,7 @@ interface Walk {
   frame: number;
 }
 let going: Walk | null = null;
-let watching = false;
+let unwatch: (() => void) | null = null;
 
 const idOf = (at: Page) => at.path[1] ?? '';
 
@@ -96,7 +96,13 @@ function stop() {
   going = null;
 }
 
-/** 换页前一刻（画面还是旧的那一页） */
+/**
+ * 走进来的那一页没有画、只有一句话（没要到、还没有内容）：它一出来就叫，旧页的画马上撤掉，不盖在字上等到超时。
+ * 半路又换了别的页、系统设了减弱动态，这里自己会处理，不用叫
+ */
+export const dropWalk = stop;
+
+/** 换页前一刻（画面还是旧的那一页）。先量完、画好，最后才往页面上放：放上去以后再量，浏览器要把整扇窗口重算一遍 */
 function leave(from: Page, to: Page) {
   stop();
   const ms = duration();
@@ -110,17 +116,17 @@ function leave(from: Page, to: Page) {
   canvas.height = Math.round(corner.height * ratio);
   Object.assign(canvas.style, { left: `${corner.left}px`, top: `${corner.top}px`, width: `${corner.width}px`, height: `${corner.height}px` });
   const before = shot(page, idOf(to), corner);
-  document.body.append(canvas);
   // 先停在旧页的样子上
   draw(canvas, tween(before.scene, before.scene, { letters: [...before.names.values()].map((one) => [one, one]) }), 0);
+  document.body.append(canvas);
   document.documentElement.dataset.kbWalking = '';
   going = { from: before, to: idOf(to), ms, canvas, corner, timer: window.setTimeout(stop, WAIT_MS), frame: 0 };
 }
 
 /** 新页好了：画布挪进它那一栏，垫在字和提问框下面 */
 function tuckUnder({ canvas, corner }: Walk, host: Element) {
-  host.append(canvas);
   const at = host.getBoundingClientRect();
+  host.append(canvas);
   canvas.dataset.under = '';
   canvas.style.left = `${corner.left - at.left}px`;
   canvas.style.top = `${corner.top - at.top}px`;
@@ -133,8 +139,8 @@ function arrive() {
   // 等一帧：这一页滚回原处、字都排好了再拍
   walk.frame = requestAnimationFrame((start) => {
     if (!page) return stop();
-    tuckUnder(walk, page.root.parentElement!);
     const after = shot(page, walk.from.id, walk.corner);
+    tuckUnder(walk, page.root.parentElement!);
     const way = wayOf(walk.from.focus, after.focus);
     const move = tween(walk.from.scene, after.scene, { ...way, letters: nameMoves(walk.from.names, after.names, way) });
     const step = (now: number) => {
@@ -149,11 +155,10 @@ function arrive() {
 
 /** 一页画好了（或者重画了）交过来；返回的那个在这一页撤掉时叫 */
 export function showWalkPage(next: WalkPage): () => void {
-  if (!watching) {
-    watching = true;
-    navBeforeChange(leave);
-    window.addEventListener('resize', stop);
-  }
+  if (!unwatch) window.addEventListener('resize', stop);
+  // 每回都重新排到最后：新页自己也要在换页前一刻记点东西（滚到哪了），它先量完，这里才往页面上放画布
+  unwatch?.();
+  unwatch = navBeforeChange(leave);
   page = next;
   arrive();
   return () => {

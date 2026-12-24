@@ -42,7 +42,8 @@
 .kb-cuts u { position: absolute; top: 0; width: 1px; height: var(--kb-card-cuts); background: var(--c-kb-silk-2); text-decoration: none; }
 .kb-cuts[data-picture] {
   position: absolute; left: 0; right: 0; bottom: 0; padding: var(--kb-s30) var(--kb-s14) var(--sp-12);
-  background: linear-gradient(transparent, var(--c-kb-shade));
+  /* 到刻度顶上就暗够了：整条白线和刻度都压在最暗的那一截上，图是全白的也看得清 */
+  background: linear-gradient(transparent, var(--c-kb-shade) var(--kb-s30));
 }
 .kb-cuts[data-picture] > span::before, .kb-cuts[data-picture] > span::after, .kb-cuts[data-picture] u { background: var(--c-on-scrim); }
 
@@ -57,4 +58,5 @@
 }
 .kb-card:hover .kb-copy, .kb-card:focus-within .kb-copy, .kb-copy[data-done] { opacity: 1; }
 .kb-copy[data-done] { color: var(--c-kb-green-text); }
-.kb-copy:hover { background: var(--c-kb-tpl); }
+/* 淡底是半透明的，按钮压在图上，底下还得垫一层白 */
+.kb-copy:hover { background: linear-gradient(var(--c-kb-tpl), var(--c-kb-tpl)), var(--c-block); }

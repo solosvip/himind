@@ -232,8 +232,8 @@ function clearLine(strands: readonly GrownStrand[], names: readonly TrunkName[],
   for (const name of names) {
     for (const { path } of strands) {
       for (let i = 7; i < 14; i++) {
-        const xs = [path[i * 2 - 2]!, path[i * 2]!, path[i * 2 + 2]!, path[i * 2 + 4]!];
-        if (Math.max(...xs) < name.x - wide || Math.min(...xs) > name.x + wide) continue;
+        const [a, b, c, d] = [path[i * 2 - 2]!, path[i * 2]!, path[i * 2 + 2]!, path[i * 2 + 4]!];
+        if (Math.max(a, b, c, d) < name.x - wide || Math.min(a, b, c, d) > name.x + wide) continue;
         for (let q = 0; q < 8; q++) {
           const [x, y] = pointOn(path, i, q / 8);
           if (Math.abs(x - name.x) < wide && y > name.top && y < need + 9) need = y - 9;

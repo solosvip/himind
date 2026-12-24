@@ -75,19 +75,22 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   display: inline-flex; gap: var(--sp-6); align-items: center; flex: none; height: var(--sp-32); padding: 0 var(--kb-s14) 0 var(--sp-12);
   border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-control); font: var(--type-ui-medium); color: var(--c-text);
 }
-.kb-en .kb-take:hover { background: var(--c-kb-tpl); }
+.kb-en .kb-take:hover { background: linear-gradient(var(--c-kb-tpl), var(--c-kb-tpl)), var(--c-block); }
 .kb-en .kb-take[data-main] { background: var(--c-accent); color: var(--c-on-accent); }
 .kb-en .kb-take[data-main]:hover { background: var(--c-accent-press); }
 .kb-en .kb-take[data-main] .icon { color: inherit; }
 
-/* 能整段复制的全文：往下读的时候头上那一条留在顶上 */
-.kb-full { margin: calc(var(--sp-32) + var(--sp-12)) 0 0; }
+/* 能整段复制的全文：往下读的时候头上那一条留在顶上，紧贴工具栏底下（从滚动区让开的那一截往下算） */
+.kb-full { margin: calc(var(--sp-32) + var(--sp-12)) 0 0; view-timeline: --kb-full; }
 .kb-full > header {
-  position: sticky; top: calc(-1 * var(--sp-20)); z-index: var(--z-sticky); display: flex; gap: var(--sp-12); align-items: center;
+  position: sticky; top: calc(var(--pane-top) - var(--kb-page-top)); z-index: var(--z-sticky); display: flex; gap: var(--sp-12); align-items: center;
   margin: 0 calc(-1 * var(--kb-s22)); padding: var(--kb-s10) var(--kb-s22);
   /* 和纸同一层底，滚过去的字从下面走；纸透出玻璃时再糊掉 */
   background: var(--paper-layer); background-attachment: fixed; backdrop-filter: var(--paper-veil);
+  /* 停住了才垫：没停住时后面就是纸，再垫一层，调透的纸上这一条比四周亮 */
+  animation: kb-full-rest linear both; animation-timeline: --kb-full; animation-range: exit-crossing 0% exit-crossing 1px;
 }
+@keyframes kb-full-rest { from { background: none; backdrop-filter: none; } }
 .kb-en-art .kb-full h2 { margin: 0; }
 .kb-full > header > span { font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
 .kb-full > header > .kb-take { margin-left: auto; }
@@ -143,7 +146,6 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
 
 /* ————— 内容区不宽 ————— */
 @container (max-width: 1399px) {
-  .kb-en-in { width: min(1140px, 100%); }
   .kb-en-src { width: var(--kb-src-w); }
   .kb-en-art { margin-left: var(--kb-art-left); width: var(--kb-art-mid); font: var(--type-kb-body-mid); }
   .kb-en-art h1 { font: var(--type-kb-h1-mid); }
@@ -152,7 +154,11 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   .kb-en-says > li > p { font: var(--type-kb-pt-mid); }
   .kb-en-art .kb-quote { font: var(--type-kb-orig-mid); }
   .kb-en-art .kb-op-rate { grid-template-columns: minmax(0, calc(var(--kb-rate-w) - var(--kb-s30) - var(--kb-s30))) auto; }
-  .kb-en-side { left: calc(var(--kb-art-left) + var(--kb-art-mid) + var(--sp-48) + var(--sp-6)); width: var(--kb-proof-narrow); }
+  /* 右边和工具栏最右边那颗按钮对齐 */
+  .kb-en-side {
+    left: calc(var(--kb-art-left) + var(--kb-art-mid) + var(--sp-48) + var(--sp-6));
+    width: min(var(--kb-proof-w), 100% - var(--kb-art-left) - var(--kb-art-mid) - var(--sp-48) - var(--sp-6) - var(--sp-16));
+  }
   .kb-en-side dd { font: var(--type-kb-num-mid); }
   .kb-en .kb-en-tops button { font: var(--type-kb-entry-mid); }
 }

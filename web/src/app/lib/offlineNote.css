@@ -13,3 +13,59 @@
   justify-content: space-between;
   gap: var(--sp-12);
 }
+
+/* ===== 知识库那几页（kb-pane） =====
+   这一行不占高，写在工具栏下面本来就空着的那一截正中，和底下的提问框一条中线：它来了、走了，页面里的东西都不动，提问框一直整个露着。
+   往下滚时，字到它跟前先淡掉（--kb-lid，主题页、列表页的滚动区照它淡） */
+.kb-pane .app-offline {
+  position: absolute;
+  z-index: var(--z-sticky);
+  top: var(--pane-top);
+  right: 0;
+  left: 0;
+  max-width: none;
+  padding: 0 var(--sp-24);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.kb-pane:has(.app-offline) { --kb-lid: var(--sp-16); }
+
+/* 画着树和线的那几页，那一截两头写着字：挪到工具栏那一条的正中，让开左边的标题、右边的按钮 */
+.kb-pane:has(.kt, .kb-rc) .app-offline {
+  top: var(--bar-top);
+  display: grid;
+  align-content: center;
+  height: var(--tb-band);
+  padding: 0 calc(var(--sp-48) * 3);
+}
+
+/* 要允许的那一句长，栏窄一点就折成两行：写在工具栏下面时起笔往上提一点，上下匀开，不贴着底下的标题 */
+.kb-pane .app-offline[data-approval] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: calc(-1 * var(--sp-4));
+}
+
+.kb-pane:has(.kt, .kb-rc) .app-offline[data-approval] { margin-top: 0; padding-right: calc(var(--sp-24) * 3); }
+
+/* 窄了：左边的标题、路径伸到了正中，工具栏那一条放不下，画树和线的那几页也写在工具栏下面 */
+@container kbpane (max-width: 759px) {
+  .kb-pane:has(.kt, .kb-rc) .app-offline {
+    top: var(--pane-top);
+    display: block;
+    height: auto;
+    padding: 0 var(--sp-24);
+  }
+  .kb-pane:has(.kt, .kb-rc) .app-offline[data-approval] { display: flex; margin-top: calc(-1 * var(--sp-4)); padding-right: var(--sp-24); }
+  /* 主干页左边竖着写着大字，两边让开它（只这一页：折得越多行越往下压） */
+  .kb-pane:has(.kt-limb) .app-offline, .kb-pane:has(.kt-limb) .app-offline[data-approval] { padding-inline: calc(var(--sp-48) + var(--sp-16)); }
+  /* 最近更新这时只剩一栏，原来顶着工具栏：和知识库别的页一样从 --kb-page-top 起。一直留着，这一行来了走了页面不动；
+     头上那道细线会划过这一行的字，这一行在的时候不画 */
+  .kb-pane .kb-rc-side { padding-top: calc(var(--kb-page-top) - var(--pane-top)); }
+  .kb-pane:has(.app-offline) .kb-feed > li:first-child:not(:last-child) { box-shadow: none; }
+}
+
+/* 页面自己已经说了连不上（library 的 Failed）：平常那一句不再说一遍，读屏念页面那一句；要去允许的、正在重新启动的照旧写着 */
+.kb-pane .scroller:has([data-offline]) > .app-offline:not([data-approval], [data-restarting]) { display: none; }

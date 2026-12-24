@@ -34,6 +34,19 @@ function sourcesOf(items: readonly WireItem[]) {
   });
 }
 
+/**
+ * 一处原话照页面地址里的 kbquotes 换样子：real 换成那条收藏里现成的头一句（去那条收藏能标亮）；
+ * old 是头一处后来改过、第二处在原文里找不到了，说法相反的那一份也移出了知识库；不带就是编的那一句
+ */
+const quotesAsked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbquotes');
+function quoteShown(quote: string, nth: number, item: WireItem | undefined) {
+  const asked = quotesAsked();
+  if (asked === 'old' && nth === 0) return { text: quote, state: 'changed', now: `${quote}（后来改过）` };
+  if (asked === 'old' && nth === 1) return { text: quote, state: 'missing' };
+  const own = asked === 'real' ? item?.lead.split(/[\n。！？!?]/).find((part) => part.trim().length >= 6) : undefined;
+  return { text: own?.trim().slice(0, 60) ?? quote, state: 'found' };
+}
+
 interface Said {
   id: string;
   facet: number;
@@ -110,14 +123,15 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
     why: said.why,
     supports: said.by
       .filter(([i]) => i < sources.length)
-      .map(([i, quote, against]) => ({
+      .map(([i, quote, against], nth) => ({
         claim: `c${said.id.slice(1)}${i}`,
         entry: entries[i]!.id,
         title: entries[i]!.title,
         item: sources[i]!.key,
         relation: against ? 'against' : 'same',
         text: said.text,
-        quotes: [{ text: quote, state: 'found' }],
+        quotes: [quoteShown(quote, nth, items.find((item) => item.id === sources[i]!.id))],
+        ...(against && quotesAsked() === 'old' ? { removed: true } : {}),
       })),
     checked: (said.checked ?? []).map(([url, says]) => ({ url, says, on: '2026-12-20' })),
     edited_fields: [],

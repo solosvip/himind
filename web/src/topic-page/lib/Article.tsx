@@ -9,6 +9,7 @@ import { History } from './History';
 import type { Part, TopicPlan } from './plan';
 import { cited, type Block, type Piece, type Run } from './prose';
 import { TitleInput } from './TitleInput';
+import { Words } from './Words';
 import type { Run as Change } from './useChange';
 
 export interface Picking {
@@ -27,6 +28,7 @@ interface ArticleProps extends Picking {
   below: ReactNode;
   onOpenTopic(id: string): void;
   onOpenItem(item: SourceItem): void;
+  onOpenEntry(id: string): void;
   onOpenUrl(url: string): void;
 }
 
@@ -189,7 +191,9 @@ export function Article(props: ArticleProps) {
       {editing?.kind === 'title' && editing.id === topic.id ? (
         <TitleInput value={topic.name} draft={editing.draft} onSave={(name) => void rename(name)} onCancel={() => stopEditing(topic.id)} />
       ) : (
-        <h1 data-walk={topic.id}>{topic.name}</h1>
+        <h1 data-walk={topic.id}>
+          <Words text={topic.name} />
+        </h1>
       )}
       <p className="tp-gist">{topic.line ?? (topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。')}</p>
       <div className="tp-tally">
@@ -213,7 +217,13 @@ export function Article(props: ArticleProps) {
           <ul className="tp-wrong">
             {plan.wrong.map((claim) => (
               <li key={claim.id}>
-                <button type="button" className="part-focus" aria-pressed={picked === claim.id} onClick={() => onPick(claim.id)}>
+                <button
+                  type="button"
+                  className="part-focus"
+                  aria-pressed={picked === claim.id}
+                  aria-label={`${MARK_WORDS.wrong}：${claim.text}，${claim.why}`}
+                  onClick={() => onPick(claim.id)}
+                >
                   {/* 绿底和牵线只跟着字 */}
                   <s data-claim={claim.id}>{claim.text}</s>
                   <span>{claim.why}</span>
@@ -294,7 +304,11 @@ export function Article(props: ArticleProps) {
           <h2>知识库里的相关条目</h2>
           <ul className="tp-entries">
             {entries.map(([id, title]) => (
-              <li key={id}>{title}</li>
+              <li key={id}>
+                <button type="button" className="tp-go part-focus" onClick={() => props.onOpenEntry(id)}>
+                  {title}
+                </button>
+              </li>
             ))}
           </ul>
         </>

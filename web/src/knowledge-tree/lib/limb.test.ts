@@ -77,6 +77,8 @@ describe('一层那一页', () => {
   it('组名坐在自己那股线的上面，没有分出组的不写组名（防：线从字上穿过去）', () => {
     const out = lay(page(2, [3, 8]));
     expect(out.names.map((one) => one.node.id)).toEqual(['g0', 'g1']);
+    // 键盘和读屏照它排先后：组名记着自己那一组的头一行
+    expect(out.names.map((one) => one.first)).toEqual(['g0-2', 'g1-7']);
     for (const name of out.names) {
       // 字占的那一块：左边让出 8 的内边距，从落脚处往上 8 到 32
       const from = name.left + 8, to = from + measure(name.node.name, 18), top = name.y - 32, bottom = name.y - 8;

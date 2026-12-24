@@ -8,6 +8,7 @@ export { oneSwipe } from './lib/oneSwipe';
 export { PENDING_NOTE, pendingTitle } from './lib/pendingText';
 export { pangu } from './lib/pangu';
 export { markParts } from './lib/markParts';
+export { wordChunks } from './lib/wordChunks';
 export { memoryQueuedText, memorySize, memoryWaitText, memoryYieldText, SEARCH_WORK, UPDATE_ONCE } from './lib/memoryText';
 export type { MarkPart } from './lib/markParts';
 // 多选里选了哪几条（列表和评论共用，待定第 41 张）：picking.pickOne、picking.toggle、picking.range……

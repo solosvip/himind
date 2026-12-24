@@ -5,6 +5,9 @@ import { tokenPx } from '../../parts';
 import { leafPath } from '../../strands';
 import { bend, converge } from './waiting';
 
+/** 线头那个小圈的半径 */
+const SEED = 3;
+
 export function Converge({ count, state }: { count: number; state: 'open' | 'done' | 'gone' }) {
   const [ref, size] = useSize();
   const pitch = { row: tokenPx('--kb-wt-row'), gap: tokenPx('--sp-16'), head: tokenPx('--sp-20') };
@@ -16,8 +19,9 @@ export function Converge({ count, state }: { count: number; state: 'open' | 'don
     <div className="kb-wt-mid" ref={ref} data-state={state} aria-hidden="true">
       {size && size.width > 0 && (
         <svg width={size.width} height={height}>
+          {/* 小圈是空心的、透出纸：线从圈边上起，不从圈里穿过去 */}
           {from.map((y) => (
-            <path key={y} className="kb-wt-line" d={bend(start, y, end, leaf)} />
+            <path key={y} className="kb-wt-line" d={bend(start + SEED, y, end, leaf)} />
           ))}
           {state !== 'gone' && (
             <g transform={`translate(${end} ${leaf}) rotate(90)`}>
@@ -25,7 +29,7 @@ export function Converge({ count, state }: { count: number; state: 'open' | 'don
             </g>
           )}
           {from.map((y) => (
-            <circle key={y} className="kb-wt-seed" cx={start} cy={y} r={3} />
+            <circle key={y} className="kb-wt-seed" cx={start} cy={y} r={SEED} />
           ))}
         </svg>
       )}

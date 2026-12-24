@@ -1,24 +1,26 @@
 // 知识库那几页（藏着：Shell.later）：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, type ReactNode } from 'react';
 import type { SourceItem, WindowShell } from '../../bridge';
 import { useBranch, useFind, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';
 import { FindPage } from '../../knowledge-find';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
-import { EntrySheet, EntryTools, LibraryPage, ListTools } from '../../library';
+import { EntrySheet, EntryTools, Failed, LibraryPage, ListTools, markSource } from '../../library';
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
 import { kbPage, navGo, pageKey, searchPage } from '../../nav';
-import { Button, CapButton, Capsule, EmptyState } from '../../parts';
+import { CapButton, Capsule, EmptyState } from '../../parts';
 import { openSaveToLibrary } from '../../save-to-library';
 import { NO_QUERY, writeQuery } from '../../search';
 import { ALL_SOURCES } from '../../sources';
 import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
+import { dropWalk } from '../../walk';
 import { BlankTree } from './BlankTree';
 
 /** 让 page 那一页打开 id 这一条 */
 type Reach = (page: string, id: number) => void;
 
-/** 点来源：去那条收藏所在的来源页打开它；工具栏有「‹」回到原来那一页 */
-const toItem = (reach: Reach) => (item: SourceItem) => {
+/** 点来源、原话：去那条收藏所在的来源页打开它，那一句标出来；工具栏有「‹」回到原来那一页 */
+const toItem = (reach: Reach) => (item: SourceItem, quote?: string) => {
+  markSource(item.id!, quote);
   const page = { source: item.source, path: [] };
   reach(pageKey(page), item.id!);
   navGo(page);
@@ -31,14 +33,10 @@ const resplit = (item: SourceItem, direction: string) =>
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
 
-function Failed({ offline, message, again }: { offline: boolean; message: string; again(): void }) {
-  return (
-    <EmptyState icon="alert" title={offline ? '无法连接后台' : '无法读取知识库'} note={message}>
-      <Button size="sm" onClick={again}>
-        重试
-      </Button>
-    </EmptyState>
-  );
+/** 走进来不接走动过渡的（没要到、还没有内容）：旧页留着等走过来的那张画马上撤掉 */
+function Plain({ children }: { children: ReactNode }) {
+  useLayoutEffect(dropWalk, []);
+  return children;
 }
 
 function TreePage({ shell, items }: { shell: WindowShell; items: string }) {
@@ -46,9 +44,19 @@ function TreePage({ shell, items }: { shell: WindowShell; items: string }) {
   // 「现在」跟着数据走：数据没变就不重排
   const now = useMemo(() => new Date().toISOString(), [tree]);
   if (tree.phase === 'loading') return null;
-  if (tree.phase === 'failed') return <Failed offline={tree.offline} message={tree.message} again={again} />;
+  if (tree.phase === 'failed') {
+    return (
+      <Plain>
+        <Failed offline={tree.offline} message={tree.message} again={again} />
+      </Plain>
+    );
+  }
   if (!tree.value.totals.topics) {
-    return <BlankTree shell={shell} tree={tree.value} items={items} />;
+    return (
+      <Plain>
+        <BlankTree shell={shell} tree={tree.value} items={items} />
+      </Plain>
+    );
   }
   return <KnowledgeTreeView tree={tree.value} now={now} onOpen={open} topicPeek={(id) => <TopicPeek shell={shell} id={id} />} />;
 }
@@ -58,9 +66,19 @@ function LevelPage({ shell, id }: { shell: WindowShell; id: string }) {
   const { branch, again } = useBranch(shell, id);
   const now = useMemo(() => new Date().toISOString(), [branch]);
   if (branch.phase === 'loading') return null;
-  if (branch.phase === 'failed') return <Failed offline={branch.offline} message={branch.message} again={again} />;
+  if (branch.phase === 'failed') {
+    return (
+      <Plain>
+        <Failed title="无法打开这个分支" offline={branch.offline} message={branch.message} again={again} />
+      </Plain>
+    );
+  }
   if (!branch.value.groups.some((group) => group.topics)) {
-    return <EmptyState icon="book" title={`「${branch.value.node.name}」下还没有主题`} />;
+    return (
+      <Plain>
+        <EmptyState icon="book" title={`「${branch.value.node.name}」下还没有主题`} />
+      </Plain>
+    );
   }
   return <LimbView key={id} page={branch.value} now={now} onOpen={open} />;
 }
@@ -70,7 +88,13 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
   const { topic, again } = useTopic(shell, id);
   const now = useMemo(() => new Date().toISOString(), [topic]);
   if (topic.phase === 'loading') return null;
-  if (topic.phase === 'failed') return <Failed offline={topic.offline} message={topic.message} again={again} />;
+  if (topic.phase === 'failed') {
+    return (
+      <Plain>
+        <Failed title="无法打开这个主题" offline={topic.offline} message={topic.message} again={again} />
+      </Plain>
+    );
+  }
   return (
     <TopicView
       key={id}
@@ -79,6 +103,7 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
       now={now}
       onOpenTopic={(next) => navGo(kbPage(['topic', next]))}
       onOpenItem={toItem(reach)}
+      onOpenEntry={(entry) => navGo(kbPage(['entry', entry]))}
       onOpenUrl={(url) => shell.openLink(url)}
     />
   );

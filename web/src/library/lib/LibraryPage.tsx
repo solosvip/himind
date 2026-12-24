@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo } from 'react';
 import type { Direction, WindowShell } from '../../bridge';
 import { useDirections, useEntryList, type Listing, type Pages } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
-import { Button, EmptyState } from '../../parts';
+import { EmptyState } from '../../parts';
+import { Failed } from './Failed';
 import { STARRED, useFilter, type Filter } from './filter';
 import { PickList } from './PickList';
 import { PromptWall } from './PromptWall';
@@ -17,16 +18,6 @@ import './library.css';
 
 /** 看到离要来的末尾还剩这么多张就接着要 */
 const AHEAD = 60;
-
-function Failed({ offline, message, again }: { offline: boolean; message: string; again(): void }) {
-  return (
-    <EmptyState icon="alert" title={offline ? '无法连接后台' : '无法读取知识库'} note={message}>
-      <Button size="sm" onClick={again}>
-        重试
-      </Button>
-    </EmptyState>
-  );
-}
 
 const open = (id: string) => navGo(kbPage(['entry', id]));
 

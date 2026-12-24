@@ -1,9 +1,12 @@
 /* 主题页：知识库里拿来读的那一页，正文用宋体；两边的出处和依据用系统字。 */
 .tp { position: relative; width: 100%; height: 100%; }
-/* 底下淡出：提问框在那儿 */
+/* 底下淡出：提问框在那儿。顶上平时不淡；后台没开、那儿多写一行字时（--kb-lid，app 的 offlineNote.css）到它跟前先淡掉 */
 .tp-scroll {
   position: absolute; inset: 0; overflow-y: auto;
-  mask-image: linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
+  mask-image: linear-gradient(
+    transparent var(--kb-lid, 0px), black calc(var(--kb-lid, 0px) * 1.5),
+    black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48))
+  );
   /* 滚到某处时也让开这一截：编辑框、焦点不躲到提问框后面 */
   scroll-padding-bottom: calc(var(--sp-48) + var(--sp-48) + var(--sp-24));
 }
@@ -91,6 +94,10 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-link, .tp-mkb, .tp-listed button, .tp-wrong button, .tp-related button {
   margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
+/* 字就是按钮的那几样，键盘走到时那一圈是圆角的，离字留一点空（写在句子里的链接两边紧挨着别的字，没处留） */
+.tp-link, .tp-wrong button { border-radius: var(--r-xs); }
+:is(.tp-from, .tp-listed button, .tp-go, .tp-undo).part-focus:focus-visible { outline-offset: var(--sp-2); }
+.tp-wrong button.part-focus:focus-visible { outline-offset: var(--sp-4); }
 .tp-link { text-decoration: underline; text-underline-offset: 4px; }
 /* 写在句子里的长网址填满这一行再换，不然两端对齐会把前面几个字拉散 */
 .tp-link[data-bare] { word-break: break-all; }
@@ -165,10 +172,21 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-proof header span { color: var(--c-text-2); }
 .tp-proof h4 { margin: var(--kb-s18) 0 var(--sp-8); font: var(--type-caption); font-weight: 500; color: var(--c-text-2); }
 .tp-proof blockquote { margin: 0 0 var(--sp-16); }
-.tp-proof blockquote[data-removed] { opacity: .6; }
-.tp-entry { display: block; margin-bottom: var(--sp-4); font: var(--type-kb-entry-mid); text-wrap: pretty; }
+/* 移出知识库的那一份退成说明的灰：整块变淡的话字就读不清了 */
+.tp-proof blockquote[data-removed], .tp-proof blockquote[data-removed] p { color: var(--c-text-2); }
+/* 后面的标签（补充、相反、已移出知识库）整个放得下才跟在标题后面，放不下另起一行、从最左边写起 */
+.tp-entry {
+  display: flex; flex-wrap: wrap; column-gap: var(--sp-8); align-items: baseline; margin-bottom: var(--sp-4);
+  font: var(--type-kb-entry-mid); text-wrap: pretty;
+}
+/* 点得进去的字（那一份的标题、原话）：平时就是字，停上去变绿 */
+.tp-go {
+  margin: 0; padding: 0; border: 0; border-radius: var(--r-xs); background: none; appearance: none;
+  font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+}
+.tp-go:hover { color: var(--c-kb-green-text); }
 .tp[data-fit='wide'] .tp-entry { font: var(--type-kb-entry); }
-.tp-entry small { margin-left: var(--sp-8); font: var(--type-caption); color: var(--c-text-2); }
+.tp-entry small { font: var(--type-caption); color: var(--c-text-2); white-space: nowrap; }
 .tp-entry small[data-relation='against'] { color: var(--c-kb-red); }
 .tp-proof blockquote p { margin: 0 0 var(--kb-s10); font: var(--type-kb-quote-mid); color: var(--c-kb-quote); overflow-wrap: anywhere; }
 .tp[data-fit='wide'] .tp-proof blockquote p { font: var(--type-kb-quote); }

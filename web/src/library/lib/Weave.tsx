@@ -1,13 +1,13 @@
 // 知识点（拿来查的方向）：一条收藏一组，左边是哪条收藏，中间是它拆出的每一句，右边是进了哪个主题，线连着。
 // 停在一句或一个主题上，它那几根线亮起来。线只画摆在页面上的这几组（卡片墙只摆看得见的）。窗口窄了不画线，主题写在下面。
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { EntryRow } from '../../bridge';
 import type { Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
 import { kbPage, navGo } from '../../nav';
 import { tokenPx } from '../../parts';
 import { ageOf } from './age';
-import { drawWeave } from './drawWeave';
+import { keepWoven } from './keepWoven';
 import { Source } from './Source';
 import './weave.css';
 
@@ -40,19 +40,22 @@ function light(box: HTMLElement, target: Element | null) {
   for (const el of box.querySelectorAll(`g[data-t="${topic}"], button[data-t="${topic}"]`)) el.setAttribute('data-on', '');
 }
 
-function Group({ row, q, onOpen }: { row: EntryRow; q: string; onOpen(id: string): void }) {
+interface GroupProps {
+  row: EntryRow;
+  q: string;
+  /** 卡片墙给它多宽：换了宽要重画 */
+  width: CSSProperties['width'];
+  onOpen(id: string): void;
+}
+
+/** 没变的那几组滚动时不重来：重来一遍就要重量一遍 */
+const Group = memo(function Group({ row, q, width, onOpen }: GroupProps) {
   const box = useRef<HTMLDivElement>(null);
   const claims = row.claims ?? [];
   const topics = topicsOf(row);
   const says = claims.map((one) => (one.topic ? topics.findIndex((topic) => topic.id === one.topic!.id) : undefined));
-  // 每回画出来都照现在的位置重画（在卡片墙量高之前）
-  useLayoutEffect(() => drawWeave(box.current!, says));
-  useLayoutEffect(() => {
-    const el = box.current!;
-    const watch = new ResizeObserver(() => drawWeave(el, says));
-    watch.observe(el.querySelector('[data-weave-says]')!);
-    return () => watch.disconnect();
-  }, [row.id, claims.length]);
+  // 主题多的组画完线会变高，所以要赶在卡片墙量高之前画
+  useLayoutEffect(() => keepWoven(box.current!), [row, q, width]);
   return (
     <div
       className="kb-wv-in"
@@ -87,7 +90,7 @@ function Group({ row, q, onOpen }: { row: EntryRow; q: string; onOpen(id: string
       </div>
     </div>
   );
-}
+});
 
 /** 一张没画出来以前多高：每句照字数折行 */
 function estimate(row: EntryRow, width: number): number {
@@ -117,7 +120,7 @@ export function Weave({ listing, rows, q, onOpen, onView }: Props) {
       onView={onView}
       renderCard={(row, _, at) => (
         <li key={at.key} className="kb-wv" style={at.style} data-card-key={at.key}>
-          <Group row={row} q={q} onOpen={onOpen} />
+          <Group row={row} q={q} width={at.style.width} onOpen={onOpen} />
         </li>
       )}
     />

@@ -14,9 +14,9 @@ export function useDirectionAt(shell: WindowShell, page: Page): string | undefin
 
 export const listed = (directions: readonly Direction[]) => directions.filter((one) => one.on || one.entries > 0);
 
-export function DirectionRows({ shell, page }: { shell: WindowShell; page: Page }) {
+/** at：现在在哪个方向上 */
+export function DirectionRows({ shell, at }: { shell: WindowShell; at: string | undefined }) {
   const { directions } = useDirections(shell);
-  const at = useDirectionAt(shell, page);
   if (directions?.phase !== 'ready') return null;
   return (
     <>

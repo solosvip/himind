@@ -2,12 +2,13 @@
 import { useEffect, useRef } from 'react';
 import type { WindowShell } from '../../bridge';
 import { useTopicPath, useTree } from '../../knowledge';
-import { DirectionRows } from '../../library';
+import { DirectionRows, useDirectionAt } from '../../library';
 import { kbPage, navGo, type Page } from '../../nav';
 import { Icon } from '../../icons';
-import { NavRow } from '../../parts';
+import { NavRow, tokenMs } from '../../parts';
 import { settingsTab } from '../../settings';
 import { useRemembered } from './remembered';
+import { reveal } from './reveal';
 import { aboveOf } from './trunkPath';
 import { TrunkTree } from './TrunkTree';
 import './knowledgeScope.css';
@@ -29,6 +30,26 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
     followed.current = here;
     folds.open(aboveOf(value.trunks, here));
   }, [here, value, folds]);
+  // 列表页、条目页在哪个拆解方向上
+  const direction = useDirectionAt(shell, page);
+  const scope = useRef<HTMLDivElement>(null);
+  // 走到哪，那一行就滚到看得见的地方：等主干画出来、上面那几层展开完
+  const drawn = value !== null;
+  useEffect(() => {
+    if (!drawn || (!here && !direction)) return;
+    let wait = 0;
+    // 读令牌会逼浏览器当场把整扇窗口的样式算完：等到画这一帧时再读，反正那时要算
+    const frame = requestAnimationFrame(() => {
+      wait = window.setTimeout(() => {
+        const row = scope.current?.querySelector<HTMLElement>('[aria-current]');
+        if (row) reveal(row);
+      }, tokenMs('--dur-control') * 1.5);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(wait);
+    };
+  }, [drawn, here, direction]);
   const row = (path: string, icon: 'ginkgo' | 'clock' | 'inbox', label: string, count?: number) => (
     <NavRow
       icon={icon}
@@ -47,7 +68,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
         {row('recent', 'clock', '最近更新', value?.totals.recent)}
         {row('waiting', 'inbox', '待归类', value?.waiting)}
       </div>
-      <div className="sb-scope">
+      <div className="sb-scope" ref={scope}>
         {value && value.trunks.length > 0 && (
           <>
             <button type="button" className="sb-sec sb-sec-cat sb-pack part-focus" aria-expanded={!shut.has('trunks')} onClick={() => shut.toggle('trunks')}>
@@ -67,7 +88,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
         </button>
         <div className="sb-kids" data-open={!shut.has('library') || undefined}>
           <div inert={shut.has('library')}>
-            <DirectionRows shell={shell} page={page} />
+            <DirectionRows shell={shell} at={direction} />
             <NavRow icon="sliders" label="管理拆解方向" data-kb-manage="" onClick={() => navGo(settingsTab('知识库', true), { root: true })} />
           </div>
         </div>

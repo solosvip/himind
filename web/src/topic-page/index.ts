@@ -6,3 +6,4 @@ export { TopicView } from './lib/TopicView';
 export { Editor } from './lib/Editor';
 export { TitleInput } from './lib/TitleInput';
 export { useChange } from './lib/useChange';
+export { Words } from './lib/Words';

@@ -55,6 +55,10 @@ entry_fits() {
     sleep 0.6
     check "$parts[2]条目页（$size）：几栏互相不压、左右不出页面（防：窄了叠在一起）" \
       "JSON.stringify($kb_columns) === '[0,0]' && document.querySelector('.kb-lib-scroll').scrollWidth <= document.querySelector('.kb-lib-scroll').clientWidth"
+    [[ $size != 1440x900 ]] || check "$parts[2]条目页（$size）：右边那一栏离窗口边 16（防：三栏挤在中间，右边空一大截）" "(() => {
+      const side = document.querySelector('.kb-en-side:not(:empty)'), page = document.querySelector('.kb-lib-scroll');
+      return !side || Math.round(page.getBoundingClientRect().left + page.clientWidth - side.getBoundingClientRect().right) === 16;
+    })()"
     ab screenshot "$shots/知识库-$parts[2]条目-$size.png" >/dev/null 2>&1
   done
 }
@@ -132,6 +136,12 @@ for size in 1440x900 1100x700; do
   sleep 0.6
   check "知识点（$size）：从来源出来的圆点上下对成一条线（防：来源那一行收着字宽，圆点东一个西一个）" \
     "new Set([...document.querySelectorAll('.kb-wv .kb-wv-seed')].map((dot) => Math.round(dot.getBoundingClientRect().left))).size === 1"
+  check "知识点（$size）：每一组的头一句和来源名那一行一样高（防：两栏一高一低，差两三个像素）" "(() => {
+    const middle = (el) => { const all = new Range(); all.selectNodeContents(el); const line = all.getClientRects()[0]; return line.top + line.height / 2; };
+    const off = [...document.querySelectorAll('.kb-wv')].map((one) =>
+      Math.abs(middle(one.querySelector('.kb-from')) - middle(one.querySelector('.kb-wv-says button'))));
+    return Math.max(...off) <= 1 || '差 ' + Math.max(...off);
+  })()"
   check "知识点（$size）：工具栏上那几组一样高、上下对齐（防：「查找说法」比旁边矮一截）" "(() => {
     const all = [...document.querySelectorAll('.list-pane .tb-right :is(.search-field, .segmented, .capsule)')];
     const boxes = all.map((el) => el.getBoundingClientRect()).filter((box) => box.width);
@@ -149,6 +159,7 @@ open_list d0000000001
 check "知识点（520x400）：「只看」收成一颗按钮（防：一整排把别的挤出屏幕）" \
   "getComputedStyle(document.querySelector('.kb-only-wide')).display === 'none'
     && document.querySelector('.kb-only-narrow button').getBoundingClientRect().width > 0"
+settle # 刚开出列表：晚到的「改大小、滚动」落在刚开的菜单上会把它关掉
 ab eval "document.querySelector('.kb-only-narrow button').click()" >/dev/null
 ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) button')" >/dev/null 2>&1 || true
 ab eval "[...document.querySelectorAll('.menu:not([data-leaving]) button')].find((b) => b.textContent.includes('数据')).click()" >/dev/null
@@ -162,6 +173,19 @@ check "知识点：一组里右边的主题名互相不压（防：两个主题�
   const boxes = [...group.querySelectorAll('.kb-wv-tops button')].map((el) => el.getBoundingClientRect());
   return boxes.every((a, i) => boxes.slice(i + 1).every((b) => a.bottom <= b.top + 1 || b.bottom <= a.top + 1));
 })"
+# 线是量着字画的，只有新摆上来的、换了大小的几组才画：窗口一变，每一组都要跟着重画
+for size in 1100x700 1440x900; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  sleep 0.6
+  expect "知识点：窗口变成 $size，每片叶子还在它那个主题左边、组和组不压（防：线停在原来的地方，和字对不上）" "[...document.querySelectorAll('.kb-wv')].every((group) => {
+    const middle = (box) => box.top + box.height / 2;
+    return [...group.querySelectorAll('.kb-wv-tops button')].every((button) => {
+      const leaf = group.querySelector('g[data-t=\"' + button.dataset.t + '\"] .kb-wv-leaf').getBoundingClientRect();
+      const name = button.getBoundingClientRect();
+      return Math.abs(leaf.left - button.parentElement.getBoundingClientRect().left) < 2 && Math.abs(middle(leaf) - middle(name)) < 2;
+    });
+  }) && JSON.stringify($(kb_crowded .kb-wv)) === '[0,0]'"
+done
 
 open_list d0000000001
 ab wait --fn "!!document.querySelector('.kb-wv-tops button')" >/dev/null 2>&1 || true
@@ -229,6 +253,10 @@ expect "工具条目页：「相关主题」每一行前面是一片小叶子，
   return rows.every((b) => /var\(--c-kb-leaf-[1-4]\)/.test(b.querySelector('.kb-en-leaf').getAttribute('style'))
     && getComputedStyle(b.querySelector('.kb-en-leaf')).fill !== 'rgb(0, 0, 0)');
 })()"
+ab eval "window.__at = (names) => names.map((css) => Math.round(document.querySelector(css)?.getBoundingClientRect().left ?? -1)).join();
+  window.__cols = window.__at(['.kb-en-src', '.kb-en-art']);
+  [...document.querySelectorAll('.kb-en-src button')].find((b) => b.querySelector('.kb-en-leaf')).click()" >/dev/null
+expect "从条目页走到它的主题：左栏和正文的左边都没挪（防：两种页看着一套，翻过去整页往旁边一跳）" "window.__at(['.tp-src', '.tp-art']) === window.__cols"
 no_page_errors "知识库：工具条目页"
 
 ab set viewport 1440 900 >/dev/null
@@ -237,8 +265,16 @@ ab wait --fn "!!document.querySelector('.kb-open')" >/dev/null 2>&1 || true
 ab eval "document.querySelector('.kb-open').click()" >/dev/null
 expect "提示词条目页：全文只出现一遍，带「复制」（防：正文里那一栏又排一遍）" \
   "document.querySelectorAll('.kb-full').length === 1 && !!document.querySelector('.kb-full .kb-take') && !document.querySelector('.kb-en-art .md-code')"
+bar="getComputedStyle(document.querySelector('.kb-full > header'))"
+check "提示词条目页：「全文」那一行没滚到顶时不垫底色（防：调透的纸上，这一条比四周亮一截）" "$bar.backgroundImage === 'none' && $bar.backdropFilter === 'none'"
 check "视频提示词条目页：有一根时间线，末尾写着整条几秒（防：只剩一行字，看不出哪里换镜头）" \
   "document.querySelector('.kb-beat em:last-child') !== null && document.querySelector('.kb-beat').textContent.includes('15 秒')"
+ab eval "window.__gap = () => ((bar, page) => bar.top - page.top)(
+    ...['.kb-full > header', '.kb-lib-scroll'].map((css) => document.querySelector(css).getBoundingClientRect()));
+  document.querySelector('.kb-lib-scroll').scrollTop += window.__gap() + 40" >/dev/null
+expect "提示词条目页：滚到顶，「全文」那一行停在工具栏正下面、垫上底色（防：停低了，上面那道缝里露着滚过去的字）" \
+  "Math.abs(window.__gap()) < 1 && $bar.backgroundImage !== 'none'"
+ab screenshot "$shots/知识库-提示词条目-停住.png" >/dev/null 2>&1
 
 open_list d0000000003
 ab wait --fn "!!document.querySelector('.kb-op-open')" >/dev/null 2>&1 || true

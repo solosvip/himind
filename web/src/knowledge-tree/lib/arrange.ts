@@ -3,6 +3,7 @@
 import { clamp, mix } from '../../strands';
 import type { Plan, PlanLeaf, PlanStem } from './plan';
 import { hash, seeded } from './seeded';
+import { standing, type Taken } from './standing';
 
 export interface Box {
   width: number;
@@ -99,15 +100,6 @@ function shapeOf(plan: PlanStem, { scale, nameSize }: Ground, measure: Measure, 
   return { ...plan, leaves, says, length, radius, tall: leaves[last]!.up + radius + 3, thick, x: 0, y: 0, nameY: 0 };
 }
 
-/** 占着的一块地方：左右、上下，和挨着它要空几倍的空当 */
-interface Taken {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  loose: number;
-}
-
 export interface Arranged {
   stems: Stem[];
   trunkNames: TrunkName[];
@@ -131,27 +123,35 @@ export function arrange(plan: Plan, box: Box, ground: Ground, measure: Measure, 
   const stems = plan.stems.map((stem) => shapeOf(stem, ground, measure, squeeze));
   const lively = new Set(stems.filter((stem) => stem.says).map((stem) => stem.trunk));
   const trunkLengths = new Map(plan.trunks.map(({ name }, i) => [i, measure(name, trunkSize, true)]));
+  // 一根茎的三截各一半多宽：叶子、茎、竖着写的名字
+  const leafHalf = (stem: Stem) => stem.radius + 1.5;
+  const stalkHalf = (stem: Stem) => stem.thick / 2 + 1;
+  const nameHalf = nameSize * 0.56;
+  const widest = Math.max(nameHalf, ...stems.map((stem) => Math.max(leafHalf(stem), stalkHalf(stem))));
+  const seeds = new Map(stems.map((stem) => [stem, hash(stem.key)]));
 
-  const place = (gap: number, luck: number): { right: number; trunkNames: TrunkName[] } => {
-    const taken: Taken[] = [];
+  /** 照这个空当、这种高矮排一回。已经比 most 宽了就不用排完：要的只是「超没超过」 */
+  const place = (gap: number, luck: number, most = Infinity): { right: number; trunkNames: TrunkName[] } => {
+    const row = standing(gap, widest);
     const trunkNames: TrunkName[] = [];
     let edge = 0;
     const take = (one: Taken) => {
-      taken.push(one);
+      row.take(one);
       if (one.right > edge) edge = one.right;
     };
     let x = pad;
     let before: Stem | null = null;
     let trunk = -1;
     for (const stem of stems) {
-      const random = seeded(hash(stem.key) + luck * 7919);
+      if (edge > most) break;
+      const random = seeded(seeds.get(stem)! + luck * 7919);
       if (stem.trunk !== trunk) {
         const half = trunkSize * 0.56;
         const at = trunk < 0 ? pad + half : edge + half + gap * 2.4 + 5;
         if (!squeeze.fewTrunks || lively.has(stem.trunk)) {
           const length = trunkLengths.get(stem.trunk)!;
           trunkNames.push({ trunk: stem.trunk, name: plan.trunks[stem.trunk]!.name, x: at, top: nameLine - length, bottom: nameLine });
-          take({ left: at - half, right: at + half, top: nameLine - length - 22, bottom: nameLine + 400, loose: 1.25 });
+          take({ right: at + half, top: nameLine - length - 22, bottom: nameLine + 400, loose: 1.25 });
           x = at;
         } else {
           x = trunk < 0 ? pad : x + gap * 2;
@@ -159,31 +159,27 @@ export function arrange(plan: Plan, box: Box, ground: Ground, measure: Measure, 
         before = null;
       }
       const extra = before && stem.trunk === trunk && stem.branch !== before.branch ? gap * 0.8 : 0;
-      const leafHalf = stem.radius + 1.5;
-      const nameHalf = nameSize * 0.56;
-      let best: { cost: number; x: number; y: number; nameY: number } | null = null;
+      const [foot, roof] = [floor(x + 14), ceiling(x + 14)];
+      const [leafWide, stalkWide] = [leafHalf(stem), stalkHalf(stem)];
+      const from = x + 3;
+      row.sweep(from);
+      let cheapest = Infinity;
       for (let level = 0; level < LEVELS; level++) {
-        const y = floor(x + 14) - level * LEVEL_STEP - (random() - 0.5) * 9;
+        const y = foot - level * LEVEL_STEP - (random() - 0.5) * 9;
         const nameY = y - stem.tall - 5;
-        if (nameY - stem.length < ceiling(x + 14) && level > 0) continue;
-        const parts: [half: number, top: number, bottom: number][] = [
-          [leafHalf, y - stem.tall, y + 5],
-          [stem.thick / 2 + 1, y, box.height],
-        ];
-        if (stem.says) parts.push([nameHalf, nameY - stem.length, nameY]);
-        let at = x + 3;
-        for (const [half, top, bottom] of parts) {
-          for (const one of taken) if (one.top < bottom && one.bottom > top) at = Math.max(at, one.right + half + one.loose * gap);
-        }
+        // 一档比一档高：这一档顶出去了，后面的都顶出去；再高的一档怎么都不会更省，也不用试了
+        if (level > 0 && (nameY - stem.length < roof || from + extra + level * 0.1 >= cheapest)) break;
+        let at = row.clear(from, leafWide, y - stem.tall, y + 5);
+        at = row.clear(at, stalkWide, y, box.height);
+        if (stem.says) at = row.clear(at, nameHalf, nameY - stem.length, nameY);
         at += extra;
         const cost = at + (before ? Math.max(0, 70 - Math.abs(before.y - y)) * 0.03 : 0) + level * 0.1 + random() * 5;
-        if (!best || cost < best.cost) best = { cost, x: at, y, nameY };
+        if (cost < cheapest) [cheapest, stem.x, stem.y, stem.nameY] = [cost, at, y, nameY];
       }
-      Object.assign(stem, { x: best!.x, y: best!.y, nameY: best!.nameY });
       const { x: at, y, nameY } = stem;
-      take({ left: at - leafHalf, right: at + leafHalf, top: y - stem.tall, bottom: y + 5, loose: 1 });
-      take({ left: at - stem.thick / 2 - 1, right: at + stem.thick / 2 + 1, top: y, bottom: box.height, loose: 1 });
-      if (stem.says) take({ left: at - nameHalf, right: at + nameHalf, top: nameY - stem.length, bottom: nameY, loose: 1 });
+      take({ right: at + leafHalf(stem), top: y - stem.tall, bottom: y + 5, loose: 1 });
+      take({ right: at + stem.thick / 2 + 1, top: y, bottom: box.height, loose: 1 });
+      if (stem.says) take({ right: at + nameHalf, top: nameY - stem.length, bottom: nameY, loose: 1 });
       x = Math.max(x, at - 9);
       trunk = stem.trunk;
       before = stem;
@@ -194,14 +190,14 @@ export function arrange(plan: Plan, box: Box, ground: Ground, measure: Measure, 
   const room = width - pad;
   let [best, luck] = [Infinity, 0];
   for (let i = 0; i < TRIES; i++) {
-    const { right } = place(LEAST_GAP, i);
+    const { right } = place(LEAST_GAP, i, best);
     if (right < best) [best, luck] = [right, i];
   }
   if (best > room) return { needs: best + pad };
   let [low, high] = [LEAST_GAP, MOST_GAP];
   for (let i = 0; i < 15; i++) {
     const gap = (low + high) / 2;
-    if (place(gap, luck).right > room) high = gap;
+    if (place(gap, luck, room).right > room) high = gap;
     else low = gap;
   }
   const { right, trunkNames } = place(low, luck);

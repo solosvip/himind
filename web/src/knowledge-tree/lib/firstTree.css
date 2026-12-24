@@ -12,9 +12,10 @@
   text-align: center; text-wrap: balance; font: var(--type-caption); color: var(--c-text-2);
 }
 .kt-sends p { margin: 0; }
-/* 窗口窄了左上角这几句还要：不看它不知道怎么开始 */
+/* 窗口窄了左上角这几句还要：不看它不知道怎么开始。后台没开时那一行这时写在工具栏下面（app 的 offlineNote.css），
+   从知识库别的页起笔的地方写起，一直给它留着；树苗照 sapling.ts 的 NARROW 让开 */
 @container (max-width: 760px) {
-  .kt-first .kt-intro { display: block; }
+  .kt-first .kt-intro { display: block; top: calc(var(--kb-page-top) - var(--pane-top)); }
 }
 @container (max-width: 560px) {
   .kt-next { font: var(--type-ui); text-wrap: balance; }

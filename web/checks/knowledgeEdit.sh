@@ -93,10 +93,13 @@ expect "改到一半后台把这一段重写了：存回去的记号还是点「
 ab eval "document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
 pick 改名
 ab wait --fn "!!document.querySelector('.tp-title-input')" >/dev/null 2>&1 || true
-ab eval "window.__fakeShell.rewriteTopic()" >/dev/null
+ab eval "window.__mine = $part.textContent; window.__fakeShell.rewriteTopic()" >/dev/null
 sleep 0.4
 ab press Enter >/dev/null
 expect "改名框开着时后台改了名：没动字就回车，不把后台的新名字盖回去" "!document.querySelector('.tp-title-input') && $title.textContent.endsWith('（后台改过）')"
+expect "后台又重写了一遍：我改过的那一段一个字没变、还写着「已编辑」，AI 写的那几段换成了新的（防：AI 把人写的盖掉）" \
+  "$part.textContent === window.__mine && $part.querySelector('.tp-tag')?.textContent.includes('已编辑')
+   && [...document.querySelectorAll('.tp-part')].some((one) => one.textContent.includes('重写了第 2 遍'))"
 
 ab eval "window.__fakeShell.online = false; window.__name = $title.textContent; document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
 pick 改名

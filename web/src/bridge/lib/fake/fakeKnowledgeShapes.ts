@@ -1,11 +1,12 @@
 // 假外框知识树的几个样子：平时那棵；刚长出来、只有一个和三个主题的（kbtree=one、few）；根多分支多、名字长短中英混着的大树（页面地址带 kbtree=big）；
-// 同样的根和分支、三千个主题（kbtree=huge，每个分支再分下级分支）。题目全是编的日常小事。
+// 同样的根和分支、三千个主题（kbtree=huge，每个分支再分下级分支）；一根主干分六十处、每处五个，走进去一页三百行（kbtree=long）；
+// 平时那棵上有一处直接挂着二十个主题、不分下级分支（kbtree=flat）；kbtree=none 一个主题都没有。题目全是编的日常小事。
 
 /** 一处底下：再分几处，或直接是一串主题（一个字符串照空格分开） */
 export type Below = { [name: string]: Below | string | readonly string[] };
 
 /** none 是一个主题都还没有 */
-export const FAKE_KINDS = ['usual', 'big', 'huge', 'none', 'one', 'few'] as const;
+export const FAKE_KINDS = ['usual', 'big', 'huge', 'long', 'flat', 'none', 'one', 'few'] as const;
 export type FakeKind = (typeof FAKE_KINDS)[number];
 
 const ONE: Below = { 咖啡: { 冲煮: '手冲发酸怎么调' } };
@@ -74,13 +75,14 @@ function huge(): Below {
   );
 }
 
-export function shapeOf(kind: FakeKind): Below {
-  switch (kind) {
-    case 'none': return {};
-    case 'one': return ONE;
-    case 'few': return FEW;
-    case 'big': return big();
-    case 'huge': return huge();
-    case 'usual': return USUAL;
-  }
+/** 一处五个，全列出来，不收成「还有几个」 */
+function long(): Below {
+  const pots = Array.from({ length: 60 }, (_, i) => `第 ${i + 1} 盆`);
+  return { 阳台种花: Object.fromEntries(pots.map((pot) => [pot, asked(pot, 5)])) };
 }
+
+/** 一处直接挂着的主题比叶子画得下的多 */
+const flat = (): Below => ({ ...USUAL, 咖啡: { ...(USUAL.咖啡 as Below), 冲煮: asked('冲煮', 20) } });
+
+const SHAPES: Record<FakeKind, () => Below> = { usual: () => USUAL, big, huge, long, flat, none: () => ({}), one: () => ONE, few: () => FEW };
+export const shapeOf = (kind: FakeKind): Below => SHAPES[kind]();
