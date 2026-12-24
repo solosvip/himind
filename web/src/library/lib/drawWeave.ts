@@ -1,9 +1,23 @@
 // 照页面上摆出来的样子量一遍，画知识点的线、把主题摆到它那几句旁边（知识点列表的每一组、知识点条目页都用）。
 // 页面上要有：来源那一行（.kb-from）、每一句（[data-say]，末尾一个空的 <i>）、主题那一栏（[data-weave-tops]，里面一个主题一个按钮）和一张 svg.kb-lines。
 import { tokenPx } from '../../parts';
-import { leafPath } from '../../strands';
+import { leafPath, veinPath } from '../../strands';
 import { limbs } from './vine';
 import { weaveLines, type Sentence } from './weaveLines';
+
+/** 挖叶脉用的遮罩一片一个，名字不能撞 */
+let masks = 0;
+
+/** 一个主题的叶子：这一组里说到它的句子越多越大；叶脉是把叶子挖掉一点、露出底下的纸，换哪种纸都对 */
+function topicLeaf(topic: number, x: number, y: number, says: number): string {
+  const r = 12 + Math.min(6, says) * 0.7;
+  const id = `kb-veins-${++masks}`;
+  const box = `x="${-r * 1.2}" y="${-r * 1.2}" width="${r * 2.4}" height="${r * 1.4}"`;
+  // 遮罩只认明暗：白的留下，黑的挖掉，挖多深看 stroke-opacity
+  const veins = `<path d="${veinPath(r, 7)}" fill="none" stroke="black" stroke-opacity=".34" stroke-width=".5"/>`;
+  const mask = `<mask id="${id}" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="white"/>${veins}</mask>`;
+  return `<g data-t="${topic}" transform="translate(${x} ${y}) rotate(90)">${mask}<path class="kb-wv-leaf" mask="url(#${id})" d="${leafPath(r)}"/></g>`;
+}
 
 export function drawWeave(box: HTMLElement, topicOfSay: readonly (number | undefined)[]): void {
   const svg = box.querySelector('svg.kb-lines')!;
@@ -35,11 +49,10 @@ export function drawWeave(box: HTMLElement, topicOfSay: readonly (number | undef
   if (woven.bottom > box.offsetHeight) box.style.minHeight = `${Math.ceil(woven.bottom)}px`;
   svg.setAttribute('width', String(Math.round(at.width)));
   svg.setAttribute('height', String(Math.ceil(Math.max(box.offsetHeight, woven.bottom))));
-  const leaf = leafPath(12);
   svg.innerHTML =
     // 知识点的条目页：左边还有同一条收藏的其他条目，也从那个点上牵过去
     limbs(box, seed).join('') +
     woven.paths.map((one) => `<path class="kb-wv-line" data-k="${one.say}"${one.topic === undefined ? '' : ` data-t="${one.topic}"`} d="${one.d}"/>`).join('') +
-    woven.tops.map((y, i) => `<g data-t="${i}" transform="translate(${leafX} ${y}) rotate(90)"><path class="kb-wv-leaf" d="${leaf}"/></g>`).join('') +
+    woven.tops.map((y, i) => topicLeaf(i, leafX, y, topicOfSay.filter((topic) => topic === i).length)).join('') +
     `<circle class="kb-wv-seed" cx="${seed.x}" cy="${seed.y}" r="2.8"/>`;
 }

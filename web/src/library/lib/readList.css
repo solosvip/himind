@@ -21,8 +21,8 @@
 .kb-op q::after { content: '」'; }
 .kb-op-open:hover q { color: var(--c-kb-green-text); }
 
-.kb-op-rate { display: grid; grid-template-columns: var(--kb-rate-w) auto; align-items: center; gap: var(--kb-s14); margin-top: var(--kb-s14); }
-.kb-op-rate em { font: var(--type-kb-tally); font-style: normal; font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.kb-op-rate { display: grid; grid-template-columns: minmax(0, var(--kb-rate-w)) auto; align-items: center; gap: var(--kb-s14); margin-top: var(--kb-s14); }
+.kb-op-rate em { white-space: nowrap; font: var(--type-kb-tally); font-style: normal; font-variant-numeric: tabular-nums; color: var(--c-text-2); }
 .kb-op-rate em b { font-weight: 600; color: var(--c-text); }
 .kb-rate { display: flex; align-items: center; height: var(--sp-16); }
 /* 一根线从一个点起，末尾一片叶子 */
@@ -31,7 +31,7 @@
   content: ''; position: absolute; left: 0; top: calc(50% - var(--kb-s5) / 2); width: var(--kb-s5); height: var(--kb-s5); border-radius: 50%;
   background: inherit;
 }
-.kb-rate svg { flex: none; width: var(--kb-s14); height: var(--sp-8); rotate: 90deg; margin-left: calc(var(--kb-s5) / -2); fill: var(--c-kb-leaf-3); }
+.kb-rate svg { flex: none; width: var(--kb-s14); height: var(--kb-s14); rotate: 90deg; margin-left: calc(-1 * var(--sp-2)); fill: var(--c-kb-leaf-3); }
 
 .kb-op-why { display: block; margin-top: var(--sp-12); font: var(--type-kb-raw); text-wrap: pretty; }
 .kb-op aside { padding-top: var(--sp-8); }
@@ -42,6 +42,18 @@
 .kb-op dt { color: var(--c-text-2); }
 .kb-op dd { margin: 0; }
 
+/* 几档照内容区宽算（kblib 是整张列表那一块） */
+@container kblib (min-width: 1400px) {
+  .kb-read[data-sections] .kb-op-in { margin-left: var(--sp-8); }
+}
+@container kblib (max-width: 1399px) {
+  .kb-op-in { grid-template-columns: minmax(0, var(--kb-quote-w)) var(--kb-aside-mid); column-gap: var(--kb-aside-gap-mid); }
+}
+@container kblib (max-width: 1139px) {
+  .kb-op-in { grid-template-columns: minmax(0, var(--kb-quote-tight)) var(--kb-aside-tight); column-gap: var(--kb-aside-gap-tight); }
+  .kb-op q { font: var(--type-kb-op-tight); }
+  .kb-op-rate { grid-template-columns: minmax(0, var(--kb-rate-tight)) auto; }
+}
 /* 窄了：来源和数挪到下面 */
 @container (max-width: 620px) {
   .kb-op-in { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-12); }

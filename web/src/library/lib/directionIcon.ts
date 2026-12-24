@@ -4,7 +4,6 @@ import { iconNames, type IconName } from '../../icons';
 const KNOWN: Record<string, IconName> = {
   sparkles: 'spark',
   lightbulb: 'cat-bulb',
-  toolbox: 'cat-wrench',
 };
 
 export function directionIcon(name: string): IconName {

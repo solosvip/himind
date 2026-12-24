@@ -1,8 +1,8 @@
 /* 知识点（定稿 走向一.html 的「查」那一页）：三栏，线画在字底下。线和叶子跟着树上的绿。 */
 .kb-weave {
   --wall-col-min: var(--kb-card-col);
-  --wall-col-w: var(--kb-pick-w);
-  --wall-col-max: var(--kb-pick-w);
+  --wall-col-w: var(--kb-wv-w);
+  --wall-col-max: var(--kb-wv-w);
   --wall-cols-max: 1;
   --wall-vgap: var(--kb-read-gap);
   --wall-pad: var(--sp-24);
@@ -13,7 +13,6 @@
 .kb-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .kb-wv button { margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text); text-align: left; cursor: pointer; }
 .kb-wv .kb-wv-src { position: relative; align-self: start; display: block; width: 100%; }
-.kb-wv-src .kb-from { display: inline-grid; max-width: calc(100% - var(--sp-24)); }
 .kb-wv-src b { display: block; margin-top: var(--sp-4); font: var(--type-kb-entry); text-wrap: pretty; overflow-wrap: anywhere; }
 .kb-wv-says { position: relative; margin: calc(-1 * var(--sp-6)) 0 0; padding: 0 var(--kb-wv-clear) 0 0; list-style: none; }
 .kb-wv-says li + li { margin-top: var(--sp-8); }
@@ -45,11 +44,15 @@
 .kb-wv-in[data-hot] g:not([data-on]) { opacity: .35; }
 .kb-wv-line[data-on] { stroke: var(--c-kb-silk-3); stroke-opacity: 1; stroke-width: 1.6; }
 
-@container (max-width: 1100px) {
-  .kb-wv-in { grid-template-columns: var(--kb-wv-side-mid) minmax(0, 1fr) var(--kb-wv-side-mid); column-gap: var(--sp-48); }
+/* 三档照内容区宽算（kblib 是整张列表那一块） */
+@container kblib (max-width: 1399px) {
+  .kb-wv-in { grid-template-columns: var(--kb-wv-src-mid) minmax(0, 1fr) var(--kb-wv-tops-mid); column-gap: var(--kb-wv-gap-mid); }
   .kb-wv .kb-wv-says button { font: var(--type-kb-say-mid); }
   .kb-wv-src b { font: var(--type-kb-entry-mid); }
-  .kb-wv .kb-wv-tops button { font: var(--type-kb-leaf-mid); left: var(--sp-20); }
+  .kb-wv .kb-wv-tops button { font: var(--type-kb-leaf-mid); }
+}
+@container kblib (max-width: 1099px) {
+  .kb-wv-in { grid-template-columns: var(--kb-wv-side-tight) minmax(0, 1fr) var(--kb-wv-side-tight); column-gap: var(--kb-wv-gap-tight); }
 }
 /* 窄了：一栏，不画线，主题写在句子下面 */
 @container (max-width: 660px) {

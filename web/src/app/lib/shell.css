@@ -432,6 +432,7 @@ body:has(.detail-pane .pane[data-foot]) .toasts { bottom: calc(var(--h-foot) + v
 /* 知识库那几页铺满：工具栏左 24、右 16（定稿），不收成读一栏的宽 */
 .list-pane.kb-pane { --col-w: 100%; --col-pad: var(--sp-24); }
 .kb-pane .tb { padding-right: var(--sp-16); container: kbbar / inline-size; }
+.kb-pane .tb-right { gap: var(--sp-12); }
 /* 图墙都铺满这一栏（第 32 张工单；视频的界面整理第 06 张起也是）：工具栏的标题对着图墙的左线（row-x） */
 .list-pane:is(.gallery-pane, .video-pane) { --col-w: 100%; }
 
