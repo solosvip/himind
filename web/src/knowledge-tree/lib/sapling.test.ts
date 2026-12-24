@@ -66,8 +66,10 @@ describe('知识树还空着时的小树苗', () => {
 
   it('窗口窄了，叶子也不压着左上角那几句（说明占到 362、三步占到 272 宽，底下到 156）', () => {
     for (const size of Object.values(SIZES)) {
+      // 窄窗口里那几句往下让了 18，顶上留给后台没开时的那一行
+      const down = size.width <= 760 ? 18 : 0;
       for (const leaf of saplingOf(size, heapsOf([12], [72])).leaves) {
-        const [left, top] = [leaf.x - leaf.radius, leaf.y - leaf.radius * 1.1];
+        const [left, top] = [leaf.x - leaf.radius, leaf.y - leaf.radius * 1.1 - down];
         expect(left > 362 || top > 43).toBe(true);
         expect(left > 272 || top > 156).toBe(true);
       }

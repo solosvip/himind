@@ -48,6 +48,8 @@ const BARE = 9;
 
 /** 左上角那几句占到哪（说明两行、底下三步）：叶子不碰它们 */
 const INTRO = [{ right: 376, bottom: 60 }, { right: 296, bottom: 172 }] as const;
+/** 窗口窄到这么宽，那几句往下让这么多，顶上留给后台没开时的那一行（firstTree.css） */
+const NARROW = { width: 760, down: 18 };
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -80,11 +82,11 @@ export const SAPLING_LOWEST = 500;
 const SHORTEST = 110;
 
 /** 有没有哪片叶子伸进了左上角那几句：叶子当一个圆，圆心在叶柄往上半片多一点 */
-function touches(leaves: readonly SaplingLeaf[]): boolean {
+function touches(leaves: readonly SaplingLeaf[], down: number): boolean {
   return leaves.some(({ x, y, radius, turn }) => {
     const angle = (turn * Math.PI) / 180;
     const [left, top] = [x + Math.sin(angle) * radius * 0.6 - radius * 0.95, y - Math.cos(angle) * radius * 0.6 - radius * 0.6];
-    return INTRO.some((block) => left < block.right && top < block.bottom);
+    return INTRO.some((block) => left < block.right && top < block.bottom + down);
   });
 }
 
@@ -115,8 +117,9 @@ export function saplingOf(shown: Size, heaps: River['heaps']): Sapling {
     return { top, tall, leaves };
   };
   // 能长多高长多高：碰到左上角那几句就矮一点再试
+  const down = shown.width <= NARROW.width ? NARROW.down : 0;
   let { top, tall, leaves } = sized(84 * scale);
-  while (touches(leaves) && foot - top > SHORTEST) ({ top, tall, leaves } = sized(top + 6));
+  while (touches(leaves, down) && foot - top > SHORTEST) ({ top, tall, leaves } = sized(top + 6));
   // 茎微微往右摆一下，不是一根直棍
   const stemX = (h: number) => cx + Math.sin(h * Math.PI * 1.15) * 7 * scale;
   const narrow = (h: number) => mix(1, 0.3, smooth(clamp(h / 0.8, 0, 1)));
