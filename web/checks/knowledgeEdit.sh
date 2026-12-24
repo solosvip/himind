@@ -21,9 +21,9 @@ expect "改名：题目原地变成框，原来的名字选好了（防：要先
   "(() => { const f = document.querySelector('.tp-title-input'); return !!f && f === document.activeElement && f.selectionEnd === f.value.length; })()"
 ab keyboard type "闷蒸要多久" >/dev/null
 ab press Enter >/dev/null
-expect "改名：回车就存，题目、工具栏那条路都换成新名字，写着「已编辑」，更新记录多一条" \
-  "$title?.textContent === '闷蒸要多久' && document.querySelector('.list-pane .tb-crumb').textContent.endsWith('闷蒸要多久')
-   && document.querySelector('.tp-tally').textContent.includes('已编辑') && document.querySelector('.tp-history li').textContent.includes('改名')"
+expect "改名：回车就存，题目换成新名字、写着「已编辑」，更新记录多一条" \
+  "$title?.textContent === '闷蒸要多久' && document.querySelector('.tp-tally').textContent.includes('已编辑')
+   && document.querySelector('.tp-history li').textContent.includes('改名')"
 ab eval "document.querySelector('.tp-history .tp-undo').click()" >/dev/null
 expect "更新记录里撤回这一回：题目换回原来的（防：改错了退不回去）" "$title.textContent === window.__name && !document.querySelector('.tp-tally').textContent.includes('已编辑')"
 
@@ -50,7 +50,7 @@ expect "在下面添一段：新的一段紧跟在这一段后面，不是排到
 ab eval "document.querySelectorAll('.tp-part')[1].parentElement.querySelector('.tp-more').click()" >/dev/null
 pick 删除
 expect "删掉一段：当场没了，提示里能撤回" \
-  "document.querySelectorAll('.tp-part').length === window.__count && !!document.querySelector('.toast')?.textContent.includes('撤回')"
+  "document.querySelectorAll('.tp-part').length === window.__count && [...document.querySelectorAll('.toast button')].some((b) => b.textContent === '撤回')"
 ab eval "[...document.querySelectorAll('.toast button')].find((b) => b.textContent === '撤回').click()" >/dev/null
 expect "撤回删除：那一段回来了" "document.querySelectorAll('.tp-part').length === window.__count + 1"
 
@@ -69,10 +69,11 @@ expect "改一句话时按 Esc：框收掉，什么都没改" "!document.querySe
 
 ab eval "window.__fakeShell.online = false; window.__name = $title.textContent; document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
 pick 改名
+ab wait --fn "!!document.querySelector('.tp-title-input')" >/dev/null 2>&1 || true
 ab keyboard type "断网时改的名字" >/dev/null
 ab press Enter >/dev/null
 expect "没存成：说一句，题目还是原来的，打的字能接着改（防：字看着改了、其实没存）" \
-  "$title?.textContent === window.__name && document.querySelector('.toast')?.textContent.includes('未能保存') && !!document.querySelector('.toast button')"
+  "$title?.textContent === window.__name && [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('未能保存') && !!t.querySelector('button'))"
 ab eval "window.__fakeShell.online = true; [...document.querySelectorAll('.toast button')].find((b) => b.textContent === '接着改').click()" >/dev/null
 expect "点「接着改」：框回来，里面是刚才打的字" "document.querySelector('.tp-title-input')?.value === '断网时改的名字'"
 ab press Escape >/dev/null

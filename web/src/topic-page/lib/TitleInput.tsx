@@ -3,7 +3,15 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { isComposing } from '../../parts';
 import { fitHeight } from './Editor';
 
-export function TitleInput({ value, onSave, onCancel }: { value: string; onSave(text: string): void; onCancel(): void }) {
+interface TitleInputProps {
+  value: string;
+  /** 上次没存成时打的字 */
+  draft?: string;
+  onSave(text: string): void;
+  onCancel(): void;
+}
+
+export function TitleInput({ value, draft, onSave, onCancel }: TitleInputProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
   const end = (text: string | null) => {
@@ -35,7 +43,7 @@ export function TitleInput({ value, onSave, onCancel }: { value: string; onSave(
         className="tp-title-input"
         aria-label="主题名称"
         rows={1}
-        defaultValue={value}
+        defaultValue={draft ?? value}
         onInput={fit}
         onKeyDown={key}
         onBlur={(event) => end(event.currentTarget.value)}

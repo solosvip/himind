@@ -176,7 +176,7 @@ export function Article(props: ArticleProps) {
   const { topic, plan, now, run, picked, onPick, inline, below } = props;
   const editing = useEditing();
   const rename = async (name: string) => {
-    await run({ op: 'edit', id: topic.id, field: 'name', text: name }, { label: '接着改', run: () => startEditing({ kind: 'title', id: topic.id }) });
+    await run({ op: 'edit', id: topic.id, field: 'name', text: name }, { label: '接着改', run: () => startEditing({ kind: 'title', id: topic.id, draft: name }) });
     stopEditing(topic.id);
   };
   const current = picked ? plan.byId.get(picked) : undefined;
@@ -187,7 +187,7 @@ export function Article(props: ArticleProps) {
   return (
     <article className="tp-art">
       {editing?.kind === 'title' && editing.id === topic.id ? (
-        <TitleInput value={topic.name} onSave={(name) => void rename(name)} onCancel={() => stopEditing(topic.id)} />
+        <TitleInput value={topic.name} draft={editing.draft} onSave={(name) => void rename(name)} onCancel={() => stopEditing(topic.id)} />
       ) : (
         <h1>{topic.name}</h1>
       )}
