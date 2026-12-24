@@ -56,6 +56,7 @@ import { fakeDetailBackup } from './fakeDetailBackup';
 import { fakeTelegram } from './fakeTelegram';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
+import { fakeDirections } from './fakeDirections';
 import { fakeExtract } from './fakeExtract';
 import { answerKnowledge } from './fakeKnowledge';
 import { rewriteParagraphs } from './fakeKnowledgeChange';
@@ -132,6 +133,7 @@ export function fakeTransport(): Transport {
   const wechatVideos = fakeWechatVideo((id, file) => mediaFiles.oneState(id, file));
   const setItems = (items: WireItem[]) => void (controls.items = items);
   const extract = fakeExtract({ items: () => controls.items, push: (ids) => controls.online && deliver({ type: 'kb', ids }) });
+  const directions = fakeDirections();
   const detailBackups = fakeDetailBackup({ items: () => controls.items, setItems, custom, tidy: () => backup.controls.tidy, changed });
   const mediaFiles = fakeMediaFiles(
     {
@@ -423,6 +425,7 @@ export function fakeTransport(): Transport {
     }
     // 后几段才接的（第 34 张工单）只在 ?sources=all 时有，不然和后台一样不认；本地模型（搜索第 04 张）一直有，语义搜索和本地语音识别两行
     const lateOnes = () =>
+      directions.answer(message.method, url.pathname, url.searchParams, message.body) ??
       extract.answer(message.method, url.pathname, url.searchParams, message.body) ??
       answerKnowledge(message.method, url.pathname, url.searchParams, controls.items, message.body) ??
       tasks.answer(message.method, url.pathname, message.body);

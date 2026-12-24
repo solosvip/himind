@@ -1,11 +1,12 @@
 // 知识库里改东西只有一个门（后台那边是 KnowledgeChangeMessages.swift）：每改一次算一回，能撤回。
 // 这里只列窗口里用得到的几种；每种的样子见 app/Tests/Samples/knowledge/changes.json。
+import type { EntryUse } from './entry';
 import { list, maybe, record, text, type Read } from './reader';
 
 /** 只有拆解方向有的两种（设置「拆解方向」那一页）：几个开关，新建一个方向（名称、给 AI 的说明、适用内容） */
 export type DirectionChange =
   | { op: 'edit'; id: string; field: 'on' | 'preset' | 'settles'; on: boolean }
-  | { op: 'create'; kind: 'direction'; name: string; text: string; when: string };
+  | { op: 'create'; kind: 'direction'; name: string; text: string; when: string; use: EntryUse };
 
 export type KnowledgeChange =
   /** 改一栏字：主题的名称、简介，一段正文，一句说法和标记，条目的栏，拆解方向的栏（词表是 id = 'words'、field = 单子名） */

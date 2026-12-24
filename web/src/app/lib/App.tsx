@@ -479,7 +479,7 @@ export function App({ shell }: { shell: WindowShell }) {
       <SwipeNav can={(dir) => canGo(nav, dir)} go={(dir) => (dir === 'back' ? navBack() : navForward())} />
       {filing.dragLayer}
       <ImageViewer shell={shell} />
-      {shell.later && <SaveSheet shell={shell} openSettings={pickModel} />}
+      {shell.later && <SaveSheet shell={shell} openSettings={pickModel} openDirections={() => navGo(settingsTab('知识库', true), { root: true })} />}
       {shell.later && <ProgressSheet shell={shell} openSettings={pickModel} />}
       <SearchPanel shell={shell} data={searchData.data} names={searchData.names} fallbackSource={sourceId} />
       <CommandPalette

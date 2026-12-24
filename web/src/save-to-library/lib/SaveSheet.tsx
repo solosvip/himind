@@ -14,10 +14,12 @@ import './saveSheet.css';
 
 const titleOf = (item: Item) => item.lead.split('\n')[0]?.trim() || '（无文字）';
 
-export function SaveSheet({ shell, openSettings }: {
+export function SaveSheet({ shell, openSettings, openDirections }: {
   shell: WindowShell;
-  /** 去设置（没选模型、没有开着的方向时） */
+  /** 去设置里选模型 */
   openSettings(): void;
+  /** 一个开着的方向都没有时，去设置里开 */
+  openDirections(): void;
 }) {
   const items = useSyncExternalStore(saving.subscribe, saving.get);
   const directions = useSaveDirections(shell, items !== null);
@@ -57,7 +59,7 @@ export function SaveSheet({ shell, openSettings }: {
   };
   const settings = () => {
     closeSave();
-    openSettings();
+    (none ? openDirections : openSettings)();
   };
 
   if (!shown) return null;

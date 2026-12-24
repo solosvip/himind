@@ -71,6 +71,7 @@
 #   knowledgeTopic.sh 知识库的主题页（三种窗口大小，点句子换依据、点来源去收藏再返回）
 #   knowledgeEdit.sh 再接着：主题页上改内容（标星、改名、改段落和句子、撤回、没存成）
 #   knowledgeSave.sh 存到知识库（详情那颗按钮、L、几条一起、拖到侧栏、小窗里勾哪几样、侧栏进度、进度窗口、做完说一声）
+#   knowledgeSettings.sh 设置「知识库」里的拆解方向（开关、拖动排序、管理窗口、新建删除、试跑）
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
 #   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
@@ -326,7 +327,7 @@ chains=(
   "compareMain" "partsPage" "partsFloat" "partsFeedback"
   "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
   "backup backupRemote backupSchedule backupDrill backupPassword restore" "shellPage" "settingsPage" "settingsWidths" "shortcuts" "notes"
-  "tasks" "knowledgeSave" "trash" "phone"
+  "tasks" "knowledgeSave" "knowledgeSettings" "trash" "phone"
   "categories" "media" "settingsFirstLook importOldTweets mediaDownload backfill exportPlace" "readState" "localModels localQueue" "multiSelect"
   "aiModels transcribeSettings" "searchPanel semanticSearch semanticMedia" "longList" "articles" "commandPalette" "authors" "comments" "listBrowse"
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"

@@ -50,6 +50,14 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     group: '沉淀',
   },
   {
+    name: '知识库',
+    icon: 'library',
+    summary: '设置收藏按哪些方向拆解、存进知识库。',
+    keywords: '知识库 拆解 方向 知识点 提示词 写作方法 选题 工具 词表 试跑 沉淀 知识树',
+    group: '沉淀',
+    later: true,
+  },
+  {
     name: '模型',
     was: ['AI 模型', '本地模型'],
     icon: 'chip',
