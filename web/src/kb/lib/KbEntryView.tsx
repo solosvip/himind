@@ -10,7 +10,7 @@ import { MarkdownBody, parseMarkdown, type MarkdownLinks } from '../../markdown'
 import { showToast, Tag } from '../../parts';
 import { jumpToSection, TocLayout, type TocItem } from '../../toc';
 import { dayText } from './dayText';
-import { typeIcon } from './kbList';
+import { typeIcon } from './typeIcon';
 import './kb.css';
 
 export interface KbEntryViewProps {

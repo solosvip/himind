@@ -1,0 +1,151 @@
+// 假外框的知识库树：照后台回的样子编一棵够大的树（四个主干、几十个主题），题目全是编的日常小事。
+import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
+import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
+
+/** 存下的时间分成几组：八个星期 */
+const WEEKS = ['11-02', '11-09', '11-16', '11-23', '11-30', '12-07', '12-14', '12-21'].map((day) => `2026-${day}`);
+
+const DAY = 86400000;
+const NOW = Date.parse('2026-12-23T09:00:00Z');
+/** 主题到这么多，树上只给数、不列名字（后台那边是 listLimit） */
+const LIST_LIMIT = 400;
+
+/** 页面地址里要的是哪棵（检查里换着看） */
+function kindAsked(): FakeKind {
+  const kind = new URLSearchParams(globalThis.location?.search ?? '').get('kbtree');
+  return kind === 'big' || kind === 'huge' ? kind : 'usual';
+}
+
+/** 整棵树；full 是真时主题再多也带着名单（一层的页要从里面取） */
+export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
+  let made = 0;
+  let step = 0;
+  /** 每回要一个，顺序固定，每次开都一样 */
+  const roll = (below: number) => (step = (step * 137 + 71) % 1009) % below;
+  const id = () => `n${String(++made).padStart(10, '0')}`;
+  const heaped = WEEKS.map(() => ({ items: 0, loose: 0 }));
+
+  const topic = (name: string) => {
+    const items = 1 + roll(roll(5) === 0 ? 12 : 5);
+    const newest = roll(8) === 0 ? 7 : roll(WEEKS.length);
+    const heaps = new Map<number, number>();
+    for (let i = 0; i < items; i++) {
+      const heap = Math.max(0, newest - roll(3));
+      heaps.set(heap, (heaps.get(heap) ?? 0) + 1);
+      heaped[heap]!.items++;
+    }
+    const at = Math.min(NOW - roll(20) * 3600000, Date.parse(`${WEEKS[newest]}T08:00:00Z`) + roll(3) * DAY);
+    return {
+      id: id(), name, items, facets: 1 + roll(3), written: roll(4) !== 0, updated_at: new Date(at).toISOString(),
+      heaps: [...heaps].sort((a, b) => a[0] - b[0]),
+    };
+  };
+
+  type Made = Record<string, unknown> & { topics: number; items: number; updated_at: string };
+  const place = (name: string, below: Below | string | readonly string[], depth: number): Made => {
+    const self = { id: id(), kind: ['trunk', 'branch', 'twig'][depth]!, name };
+    const names = typeof below === 'string' ? below.split(' ') : Array.isArray(below) ? (below as readonly string[]) : null;
+    const list = names ? names.map(topic) : [];
+    const children = names ? [] : Object.entries(below as Below).map(([child, under]) => place(child, under, depth + 1));
+    const parts = [...list.map((one) => ({ topics: 1, items: one.items, updated_at: one.updated_at })), ...children];
+    return {
+      ...self,
+      topics: parts.reduce((sum, one) => sum + one.topics, 0),
+      items: parts.reduce((sum, one) => sum + one.items, 0),
+      updated_at: parts.map((one) => one.updated_at).sort().at(-1)!,
+      children,
+      list,
+    };
+  };
+
+  const trunks = Object.entries(shapeOf(kind)).map(([name, below]) => place(name, below, 0));
+  const flat: ReturnType<typeof topic>[] = [];
+  const walk = (node: Record<string, unknown>) => {
+    flat.push(...(node.list as ReturnType<typeof topic>[]));
+    (node.children as Record<string, unknown>[]).forEach(walk);
+  };
+  trunks.forEach(walk);
+  heaped[WEEKS.length - 1]!.loose = 4;
+  heaped[WEEKS.length - 1]!.items += 4;
+  const items = heaped.reduce((sum, one) => sum + one.items, 0);
+  // 每个分支从哪几组点流来几条：后台不管列不列名字都给
+  const flows: { node: string; heap: number; items: number }[] = [];
+  const listed = (node: Record<string, unknown>): ReturnType<typeof topic>[] =>
+    [...((node.list ?? []) as ReturnType<typeof topic>[]), ...(node.children as Record<string, unknown>[]).flatMap(listed)];
+  for (const trunk of trunks) {
+    for (const branch of trunk.children as Record<string, unknown>[]) {
+      const shares = new Map<number, number>();
+      for (const one of listed(branch)) for (const [heap, many] of one.heaps) shares.set(heap!, (shares.get(heap!) ?? 0) + many!);
+      for (const [heap, many] of shares) flows.push({ node: branch.id as string, heap, items: many });
+    }
+  }
+  // 主题太多：不列名字
+  if (flat.length >= LIST_LIMIT && !full) {
+    const strip = (node: Record<string, unknown>) => {
+      delete node.list;
+      (node.children as Record<string, unknown>[]).forEach(strip);
+    };
+    trunks.forEach(strip);
+  }
+  return {
+    totals: { items, entries: items * 2, topics: flat.length, written: flat.filter((one) => one.written).length },
+    waiting: 3,
+    recent: [...flat]
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+      .slice(0, 4)
+      .map(({ id, name, items, written, updated_at }) => ({ id, name, items, written, updated_at })),
+    trunks,
+    river: { grain: 'week', heaps: WEEKS.map((start, i) => ({ start, ...heaped[i]! })), flows },
+  };
+}
+
+type Place = ReturnType<typeof fakeTree>['trunks'][number];
+type Held = { id: string; name: string; items: number; written: boolean; updated_at: string; facets: number };
+
+const FACETS = ['先看什么', '怎么做', '多久一次', '常见的错', '换个办法'];
+
+/** 主题列表里的一行：几个方面、各种标记几句，照它的号编，每回一样 */
+function row(topic: Held, at: number) {
+  const seed = Number(topic.id.slice(1));
+  return {
+    id: topic.id, name: topic.name, items: topic.items, written: topic.written, starred: seed % 7 === 0, updated_at: topic.updated_at,
+    ...(topic.written ? { line: `${topic.name}：先试最省事的那一样，不行再换下一样，记下哪回管用。` } : {}),
+    marks: { confirmed: topic.written ? 1 + (seed % 4) : 0, single: seed % 3, disputed: 0, wrong: at % 5 === 2 ? 1 : 0, opinion: 0 },
+    facets: FACETS.slice(seed % 3, (seed % 3) + topic.facets).map((name) => ({ name, updated_at: topic.updated_at })),
+  };
+}
+
+/** 一处和它上面几层 */
+function find(places: readonly Place[], id: string, above: Place[] = []): { place: Place; path: Place[] } | null {
+  for (const place of places) {
+    if (place.id === id) return { place, path: above };
+    const below = find(place.children as Place[], id, [...above, place]);
+    if (below) return below;
+  }
+  return null;
+}
+
+const under = (place: Place): Held[] => [...(place.list as Held[]), ...(place.children as Place[]).flatMap(under)];
+
+function fakeBranch(id: string, rows: number) {
+  const found = find(fakeTree(kindAsked(), true).trunks as Place[], id);
+  if (!found) return null;
+  const { place, path } = found;
+  const node = ({ id, kind, name, topics, items, updated_at }: Place) => ({ id, kind, name, topics, items, updated_at });
+  const group = (from: Place, topics: Held[]) => ({ node: node(from), topics: topics.length, rows: topics.slice(0, rows).map(row) });
+  const own = place.list as Held[];
+  return {
+    node: node(place),
+    path: path.map(({ id, name }) => ({ id, name })),
+    groups: [...(own.length ? [group(place, own)] : []), ...(place.children as Place[]).map((child) => group(child, under(child)))],
+  };
+}
+
+/** 不是知识库的路回 null */
+export function answerKnowledge(method: string, path: string, query = new URLSearchParams()): { status: number; body: unknown } | null {
+  if (method !== 'GET') return null;
+  if (path === KNOWLEDGE_TREE_PATH) return { status: 200, body: fakeTree() };
+  if (path !== KNOWLEDGE_BRANCH_PATH) return null;
+  const page = fakeBranch(query.get('id') ?? '', Number(query.get('rows') ?? 6));
+  return page ? { status: 200, body: page } : { status: 404, body: { error: '找不到这个分支，可能已被删除' } };
+}

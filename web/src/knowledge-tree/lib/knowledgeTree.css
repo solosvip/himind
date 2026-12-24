@@ -1,0 +1,78 @@
+/* 知识树那一页：画布铺底，名字和日期叠在上面；四周几样浮在上面不跟着滚。树比窗口宽、比窗口高时滚。 */
+.kt { position: relative; width: 100%; height: 100%; container-type: inline-size; }
+/* 树铺满整栏：工具栏的标题也靠左上角，不跟着居中的那一栏 */
+.pane:has(.kt) { --col-w: 100%; --col-pad: var(--sp-24); }
+.kt-scroll { position: absolute; inset: 0; overflow: auto; }
+.kt-field { position: relative; }
+/* 画布的像素数照屏幕的精细程度给（视网膜屏是两倍），画出来多大要在这里定死，不然整棵树跟着放大 */
+.kt-canvas { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+
+/* 名字竖着写，底边对着自己那一枝；能点的地方连着下面那一串叶子 */
+.kt-name,
+.kt-trunk {
+  appearance: none; position: absolute; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
+  writing-mode: vertical-rl; translate: -50% -100%; white-space: nowrap;
+  color: var(--c-text); font-family: var(--font-serif); line-height: 1.25;
+}
+.kt-name { min-width: 1px; }
+.kt-name::after { content: ""; position: absolute; top: 100%; left: 50%; width: var(--kt-w); height: var(--kt-h); translate: -50% 0; }
+.kt-trunk { font-weight: 900; line-height: 1.15; letter-spacing: .02em; }
+
+.kt-date {
+  position: absolute; translate: -50% 0; white-space: nowrap; pointer-events: none;
+  font: var(--type-micro); font-variant-numeric: tabular-nums; color: var(--c-text-2);
+}
+.kt-date[data-fresh] { color: var(--c-kb-green-text); }
+
+/* 左上角：一共多少、最近更新 */
+.kt-intro { position: absolute; top: var(--sp-8); left: var(--sp-24); width: 340px; font: var(--type-ui); color: var(--c-text-2); }
+.kt-intro p { margin: 0 0 var(--sp-12); }
+.kt-intro b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--c-text); }
+.kt-intro h2 { margin: 0 0 var(--sp-4); font: var(--type-ui-strong); color: var(--c-kb-green-text); }
+.kt-intro ol { margin: 0; padding: 0; list-style: none; }
+.kt-intro button {
+  display: grid; grid-template-columns: var(--sp-16) auto; gap: var(--sp-8); align-items: start;
+  margin-left: calc(-1 * var(--sp-6)); padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-6);
+  border: 0; border-radius: var(--r-side); background: none; appearance: none; cursor: pointer;
+  text-align: left; font: var(--type-ui); color: var(--c-text);
+}
+.kt-intro button:hover { background: var(--c-fill); }
+.kt-intro small { margin-left: var(--sp-8); font: var(--type-caption); color: var(--c-text-2); }
+
+/* 右上角：这张图怎么看 */
+.kt-legend {
+  position: absolute; top: var(--sp-12); right: var(--sp-24); margin: 0; padding: 0; list-style: none;
+  display: grid; gap: var(--sp-6); justify-items: end; font: var(--type-caption); color: var(--c-text-2); pointer-events: none;
+}
+.kt-legend li { display: grid; grid-template-columns: auto 22px; gap: var(--sp-8); align-items: center; }
+.kt-legend svg { justify-self: center; width: 22px; height: 12px; }
+.kt-leaf { width: var(--sp-16); height: var(--sp-16); fill: var(--kt-leaf); }
+.kt-intro .kt-leaf { margin-top: var(--sp-2); }
+.kt-legend .kt-leaf { width: var(--sp-16); height: var(--sp-16); }
+.kt-thread { fill: none; stroke: var(--c-kb-ink); stroke-width: 1; }
+.kt-dot { fill: var(--c-kb-ink); }
+.kt-hollow { fill: none; stroke: var(--c-text-3); }
+
+/* 窗口窄了，四周的说明让给树 */
+@container (max-width: 760px) {
+  .kt-intro, .kt-legend { display: none; }
+}
+
+/* 树底下提问的框 */
+.kt-ask {
+  position: absolute; display: flex; align-items: center; gap: var(--sp-12); margin: 0; box-sizing: border-box;
+  padding: 0 var(--sp-8) 0 var(--sp-20); border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-float);
+  color: var(--c-text-2);
+}
+.kt-ask input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; outline: none; appearance: none;
+  font: var(--type-body); color: var(--c-text); text-overflow: ellipsis;
+}
+.kt-ask input::placeholder { color: var(--c-text-2); }
+.kt-ask:focus-within { box-shadow: 0 0 0 1px var(--c-accent), var(--sh-float); }
+.kt-ask button {
+  display: grid; flex: none; place-items: center; width: var(--h-kb-go); height: var(--h-kb-go); padding: 0;
+  border: 0; border-radius: var(--r-full); background: var(--c-fill); appearance: none; color: var(--c-text-2); cursor: pointer;
+}
+/* 框里有字了才亮成主色 */
+.kt-ask:has(input:not(:placeholder-shown)) button { background: var(--c-accent); color: var(--c-block); }

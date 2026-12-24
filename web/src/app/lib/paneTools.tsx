@@ -1,0 +1,46 @@
+// 列表那一栏工具栏右边那一组：挑了几条时对它们的操作；知识库的放大镜；作者目录的排法；列表的筛选、文件排法、在此页中搜索。
+// 哪样都没有的时候回 false：那一组整个不出现。
+import type { ReactNode } from 'react';
+import { DirectorySortControl } from '../../authors';
+import type { Item } from '../../bridge';
+import { CapButton, Capsule, Segmented } from '../../parts';
+import type { Source } from '../../sources';
+import { FileSortControl } from './fileSort';
+import { KbTools } from './KnowledgePages';
+import { filterOptions, type FilterChoice } from './listFilters';
+import { PickedTools, type PickedRun } from './Picked';
+
+interface PaneToolsOptions {
+  /** 这一页有列表 */
+  listed: boolean;
+  picked: readonly Item[];
+  pickedRun: PickedRun;
+  kb: boolean;
+  directory: boolean;
+  /** 列表的筛选那几样：废纸篓里、一条都没收过时没有 */
+  filtering: boolean;
+  source: Source;
+  later: boolean;
+  unread: number | null;
+  filter: FilterChoice | null | undefined;
+  onFilter(choice: FilterChoice): void;
+  searching: boolean;
+  findKey: string | undefined;
+  onFind(): void;
+}
+
+export function paneTools(o: PaneToolsOptions): ReactNode {
+  if (o.listed && o.picked.length) return <PickedTools items={o.picked} run={o.pickedRun} />;
+  if (o.kb) return <KbTools />;
+  if (o.directory) return <DirectorySortControl />;
+  if (!o.listed || !o.filtering) return false;
+  return (
+    <>
+      <Segmented options={filterOptions(o.later, o.unread)} value={o.filter ?? 'all'} onChange={o.onFilter} label={`筛选${o.source.word}`} />
+      {o.source.look === 'file' && <FileSortControl />}
+      <Capsule>
+        <CapButton icon="search" label={o.searching ? '修改搜索条件' : '在此页中搜索'} shortcut={o.findKey} pressed={o.searching} onClick={o.onFind} />
+      </Capsule>
+    </>
+  );
+}
