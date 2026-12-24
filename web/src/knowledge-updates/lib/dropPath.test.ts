@@ -9,6 +9,8 @@ describe('最近更新那根线的形状', () => {
     const way = points(dropPath([1080, 100], 1068, [400, 800]));
     expect(way).toHaveLength(POINTS);
     expect(way[0]).toEqual([1080, 100]);
+    // 一出来就往左走，不先往右拱
+    expect(way[1]![0]).toBeLessThan(1080);
     expect(way.at(-1)).toEqual([400, 800]);
     // 前一大半贴着栏边，不横穿整棵树
     for (const [x] of way.slice(1, 8)) expect(x).toBeGreaterThan(980);

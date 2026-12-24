@@ -15,7 +15,8 @@ export function dropPath([x0, y0]: Point, border: number, [x, y]: Point): number
     const t = i / (POINTS - 9);
     return [mix(edge - 8, mix(edge, x, 0.12), t), mix(from, end, t)];
   });
-  const way: Point[] = [[x0, y0], [edge + 10, y0], [edge - 6, bend], ...down,
+  // 第二点一定在起点左边：起点离栏边近时，照定稿那个数会先往右拱一下
+  const way: Point[] = [[x0, y0], [Math.min(edge + 10, x0 - 5), y0], [edge - 6, bend], ...down,
     [mix(edge, x, 0.3), y - 66], [mix(edge, x, 0.72), y - 46], [x + 5, y - 30], [x, y - 14], [x, y]];
   return way.flat();
 }
