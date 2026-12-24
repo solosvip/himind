@@ -1,0 +1,272 @@
+// 主题页中间那一栏：题目、一句总结、各种标记几句、查下来有误的、正文、待补充、相关主题、相关条目、更新记录。
+import { Fragment, type ReactNode } from 'react';
+import type { Claim, SourceItem, Topic } from '../../bridge';
+import { fullTimeText } from '../../shared';
+import { ClaimMarkIcon, MARK_TIPS, MARK_WORDS, MARKS } from './ClaimMark';
+import { From } from './From';
+import type { Part, TopicPlan } from './plan';
+import type { Piece, Run } from './prose';
+
+export interface Picking {
+  picked: string | null;
+  onPick(claim: string): void;
+}
+
+interface ArticleProps extends Picking {
+  topic: Topic;
+  plan: TopicPlan;
+  now: Date;
+  /** 窗口窄、依据没地方放旁边时，放在点中那一句所在的段落下面 */
+  inline: ((claim: Claim) => ReactNode) | null;
+  /** 左边那一栏放不下时，来源列在题目下面 */
+  below: ReactNode;
+  onOpenTopic(id: string): void;
+  onOpenItem(item: SourceItem): void;
+  onOpenUrl(url: string): void;
+}
+
+function Pieces({ pieces, onOpenUrl }: { pieces: readonly Piece[]; onOpenUrl(url: string): void }) {
+  return pieces.map((piece, i) => {
+    if (piece.style === 'bold') return <b key={i}>{piece.text}</b>;
+    if (piece.style === 'code') return <code key={i}>{piece.text}</code>;
+    if (piece.style === 'link') {
+      return (
+        <button key={i} type="button" className="tp-link part-focus" title={piece.url} onClick={() => onOpenUrl(piece.url!)}>
+          {piece.text}
+        </button>
+      );
+    }
+    return <Fragment key={i}>{piece.text}</Fragment>;
+  });
+}
+
+interface LineProps extends Picking {
+  runs: readonly Run[];
+  byId: ReadonlyMap<string, Claim>;
+  onOpenUrl(url: string): void;
+}
+
+/** 一行：出处记号前面那一句带着标记的样子，点句子或点记号都是选它 */
+function Line({ runs, byId, picked, onPick, onOpenUrl }: LineProps) {
+  return runs.map((run, i) => {
+    const claims = run.claims?.flatMap((id) => byId.get(id) ?? []) ?? [];
+    const first = claims[0];
+    if (!first) return <Pieces key={i} pieces={[...run.body, ...run.tail]} onOpenUrl={onOpenUrl} />;
+    const say = {
+      className: 'tp-say',
+      'data-mark': first.mark,
+      'data-on': claims.some((claim) => claim.id === picked) || undefined,
+      'data-claim': first.id,
+      onClick: () => onPick(first.id),
+    };
+    return (
+      <Fragment key={i}>
+        <span {...say}>
+          <Pieces pieces={run.body} onOpenUrl={onOpenUrl} />
+        </span>
+        <span className="tp-nb">
+          <span {...say}>
+            <Pieces pieces={run.tail} onOpenUrl={onOpenUrl} />
+          </span>
+          {claims.map((claim) => (
+            <button
+              key={claim.id}
+              type="button"
+              className="tp-mkb part-focus"
+              data-mark={claim.mark}
+              aria-pressed={picked === claim.id}
+              aria-label={`${MARK_WORDS[claim.mark]}：${claim.text}`}
+              onClick={() => onPick(claim.id)}
+            >
+              <ClaimMarkIcon mark={claim.mark} />
+            </button>
+          ))}
+        </span>
+      </Fragment>
+    );
+  });
+}
+
+/** 说法一条一条列出来的样子：正文没提到的、没写进正文的（后面带原因）、还没写成正文时的全部 */
+function Listed({ claims, picked, onPick }: Picking & { claims: readonly Claim[] }) {
+  return (
+    <ul className="tp-listed">
+      {claims.map((claim) => (
+        <li key={claim.id} data-mark={claim.mark}>
+          <button type="button" className="part-focus" aria-pressed={picked === claim.id} data-claim={claim.id} onClick={() => onPick(claim.id)}>
+            <ClaimMarkIcon mark={claim.mark} />
+            <span>
+              {claim.text}
+              {claim.unused && <small>{claim.unused}</small>}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Paragraph({ part, plan, picked, onPick, onOpenUrl }: Picking & { part: Part; plan: TopicPlan; onOpenUrl(url: string): void }) {
+  const { block } = part;
+  const line = (runs: readonly Run[]) => <Line runs={runs} byId={plan.byId} picked={picked} onPick={onPick} onOpenUrl={onOpenUrl} />;
+  const tags = (part.by === 'user' || part.stale) && (
+    <small className="tp-tag">{[part.by === 'user' && '已编辑', part.stale && '原文后来改过'].filter(Boolean).join(' · ')}</small>
+  );
+  return (
+    <div className="tp-part" data-facet={part.facet ?? undefined}>
+      {block.kind === 'p' && (
+        <p>
+          {block.lead && <b className="tp-lead">{block.lead}</b>}
+          {line(block.lines[0]!)}
+        </p>
+      )}
+      {block.kind === 'list' && (
+        <ul>
+          {block.lines.map((runs, i) => (
+            <li key={i}>{line(runs)}</li>
+          ))}
+        </ul>
+      )}
+      {block.kind === 'quote' && (
+        <blockquote>
+          {block.lines.map((runs, i) => (
+            <p key={i}>{runs.length ? line(runs) : ' '}</p>
+          ))}
+        </blockquote>
+      )}
+      {tags}
+      {part.more.length > 0 && <Listed claims={part.more} picked={picked} onPick={onPick} />}
+    </div>
+  );
+}
+
+export function Article(props: ArticleProps) {
+  const { topic, plan, now, picked, onPick, inline, below } = props;
+  const current = picked ? plan.byId.get(picked) : undefined;
+  const panel = (claims: readonly string[]) => inline && current && claims.includes(current.id) && inline(current);
+  const entries = [
+    ...new Map(topic.claims.flatMap((claim) => claim.supports.filter((one) => !one.removed).map((one) => [one.entry, one.title]))),
+  ];
+  return (
+    <article className="tp-art">
+      <h1>{topic.name}</h1>
+      <p className="tp-gist">{topic.line ?? (topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。')}</p>
+      <div className="tp-tally">
+        {MARKS.map((mark) => {
+          const many = topic.claims.filter((claim) => claim.mark === mark).length;
+          return (
+            many > 0 && (
+              <span key={mark} title={MARK_TIPS[mark]} data-mark={mark}>
+                <ClaimMarkIcon mark={mark} />
+                {MARK_WORDS[mark]} <b>{many}</b>
+              </span>
+            )
+          );
+        })}
+        {topic.voices === 1 && <span className="tp-lone">只有 1 条收藏讲过</span>}
+      </div>
+      {below}
+      {plan.wrong.length > 0 && (
+        <>
+          <ul className="tp-wrong">
+            {plan.wrong.map((claim) => (
+              <li key={claim.id}>
+                <button type="button" className="part-focus" aria-pressed={picked === claim.id} data-claim={claim.id} onClick={() => onPick(claim.id)}>
+                  <s>{claim.text}</s>
+                  <span>{claim.why}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {panel(plan.wrong.map((claim) => claim.id))}
+        </>
+      )}
+      {topic.trouble && <p className="tp-trouble">{`上次更新未完成：${topic.trouble}`}</p>}
+      <div className="tp-rule" />
+      {plan.parts.map((part) => (
+        <Fragment key={part.id}>
+          <Paragraph part={part} plan={plan} picked={picked} onPick={onPick} onOpenUrl={props.onOpenUrl} />
+          {panel([...part.block.lines.flatMap((runs) => runs.flatMap((run) => run.claims ?? [])), ...part.more.map((claim) => claim.id)])}
+        </Fragment>
+      ))}
+      {plan.loose.length > 0 && (
+        <>
+          <h2>说法</h2>
+          <Listed claims={plan.loose} picked={picked} onPick={onPick} />
+          {panel(plan.loose.map((claim) => claim.id))}
+        </>
+      )}
+      {plan.unused.length > 0 && (
+        <>
+          <h2>未写入正文</h2>
+          <Listed claims={plan.unused} picked={picked} onPick={onPick} />
+          {panel(plan.unused.map((claim) => claim.id))}
+        </>
+      )}
+      {!topic.written && topic.sources.length > 0 && (
+        <>
+          <h2>相关收藏</h2>
+          <ul className="tp-raw">
+            {topic.sources.map((item) => (
+              <li key={item.key}>
+                <From item={item} now={now} onOpen={props.onOpenItem} />
+                <p>{item.title}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {topic.gaps.length > 0 && (
+        <>
+          <h2>待补充</h2>
+          <ul className="tp-gaps">
+            {topic.gaps.map((gap) => (
+              <li key={gap.id}>
+                <b>{gap.text}</b>
+                <span>{gap.why}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {topic.related.length > 0 && (
+        <>
+          <h2>相关主题</h2>
+          <ul className="tp-related">
+            {topic.related.map((one) => (
+              <li key={one.topic.id}>
+                <button type="button" className="part-focus" onClick={() => props.onOpenTopic(one.topic.id)}>
+                  <b>{one.topic.name}</b>
+                  <span>{one.why}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {entries.length > 0 && (
+        <>
+          <h2>知识库里的相关条目</h2>
+          <ul className="tp-entries">
+            {entries.map(([id, title]) => (
+              <li key={id}>{title}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {topic.history.length > 0 && (
+        <>
+          <h2>更新记录</h2>
+          <ol className="tp-history">
+            {topic.history.map((turn) => (
+              <li key={turn.turn}>
+                <time title={fullTimeText(new Date(turn.at))}>{`${new Date(turn.at).getMonth() + 1}.${new Date(turn.at).getDate()}`}</time>
+                <div>{turn.text}</div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </article>
+  );
+}

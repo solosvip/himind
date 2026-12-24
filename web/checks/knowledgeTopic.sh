@@ -1,0 +1,63 @@
+# 网页检查：知识库的主题页（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
+# 三种窗口大小：题目、来源、依据摆得下、互不压；点句子换依据；点来源去那条收藏、返回回到原处；没写成正文的先列说法。
+# 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪），改样子时拿来看。每个 ✓ 后面写着它防什么问题。
+shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
+mkdir -p $shots
+
+# 从整棵树走进「咖啡」，点开头一个写成了正文的主题（参数是 [data-soft] 时点没写成的）
+open_topic() {
+  open_shell "?sources=all"
+  ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+  ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+  ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
+  ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click()" >/dev/null
+  ab wait --fn "document.querySelectorAll('.kt-limb .kt-row').length > 3" >/dev/null 2>&1 || true
+  ab eval "document.querySelector('.kt-limb .kt-row${1:-:not([data-soft])}:not(.kt-more)').click()" >/dev/null
+  ab wait --fn "!!document.querySelector('.tp-art h1')" >/dev/null 2>&1 || true
+}
+# 三栏两两压着的、左右出了页面的
+tp_crowded="(() => {
+  const page = document.querySelector('.tp').getBoundingClientRect();
+  const boxes = ['.tp-src', '.tp-art', '.tp > .tp-scroll > .tp-in > .tp-proof']
+    .map((at) => [at, document.querySelector(at)?.getBoundingClientRect()]).filter(([, box]) => box);
+  const meet = boxes.flatMap(([a, p], i) => boxes.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1
+    && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1).map(([b]) => a + '×' + b));
+  return [...meet, ...boxes.filter(([, box]) => box.left < page.left - 1 || box.right > page.right + 1).map(([at]) => at)];
+})()"
+
+for size in 1440x900 1100x700 520x400; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_topic
+  expect "主题页（$size）：题目、正文、这一句的依据都摆出来了（防：点开主题一片空白）" \
+    "!!document.querySelector('.tp-art h1')?.textContent && document.querySelectorAll('.tp-say').length > 1 && !!document.querySelector('.tp-proof header b')"
+  echo "  压着的、出界的：$(ab eval "JSON.stringify($tp_crowded)" 2>/dev/null | head -c 300)"
+  check "主题页（$size）：来源、正文、依据左右不压、不出页面（防：窗口一窄三栏叠在一起）" "JSON.stringify($tp_crowded) === '[]'"
+  ab screenshot "$shots/知识库-主题页-$size.png" >/dev/null 2>&1
+  ab eval "window.__before = document.querySelector('.tp-proof').textContent; \
+    [...document.querySelectorAll('.tp-say')].find((el) => !el.hasAttribute('data-on')).click()" >/dev/null
+  expect "主题页（$size）：点另一句，依据换成那一句的（防：点了没反应、两边对不上号）" \
+    "document.querySelector('.tp-proof').textContent !== window.__before && !!document.querySelector('.tp-say[data-on]')"
+done
+
+ab set viewport 1440 900 >/dev/null
+open_topic
+check "宽窗口：左边那束线画出来了、亮着的那一句和依据之间牵着线（防：来源和正文之间一片空白）" \
+  "(() => { const c = document.querySelector('.tp-vine'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+     let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 500 && !!document.querySelector('.tp-thread path'); })()"
+check "标题写成一条路，从知识树到它挂着的那一层（防：走进来不知道在哪）" \
+  "document.querySelector('.list-pane .tb-crumb')?.textContent.startsWith('知识树咖啡')"
+check "左边写着几条收藏，列的就是那么多条（防：数和名单对不上）" \
+  "document.querySelector('.tp-src h4').textContent === '来自 ' + document.querySelectorAll('.tp-src ol:first-of-type li').length + ' 条收藏'"
+ab eval "(() => { const s = document.querySelector('.tp-scroll'); s.scrollTop = 120; window.__top = s.scrollTop; })()" >/dev/null
+ab eval "document.querySelector('.tp-src li button.tp-from').click()" >/dev/null
+expect "点左边的来源：去那条收藏，打开它（防：看得到出处、点不进去）" \
+  "!document.querySelector('.tp') && !!document.querySelector('.list-pane [data-item-id][data-selected]')"
+ab eval "document.querySelector('.list-pane [data-act=back], .list-pane .tb button[aria-label^=返回]').click()" >/dev/null
+expect "按「返回」回到主题页，还停在刚才滚到的地方（防：看完原文回来要从头找）" \
+  "!!document.querySelector('.tp-art') && Math.abs(document.querySelector('.tp-scroll').scrollTop - window.__top) < 2"
+
+open_topic '[data-soft]'
+expect "还没写成正文的主题：先列说法和相关收藏（防：点开新主题一片空白）" \
+  "document.querySelectorAll('.tp-listed li').length > 1 && document.querySelectorAll('.tp-raw li').length > 0"
+ab screenshot "$shots/知识库-主题页-还没写成.png" >/dev/null 2>&1
+no_page_errors "知识库：主题页"

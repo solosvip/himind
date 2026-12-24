@@ -1,0 +1,62 @@
+// 主题页排哪些东西：正文每段切开；正文里没提到的说法跟在它那一面最后一段后面；有误的单拎到开头；
+// 每一面从哪一段开始（左边的线接到那一段上）。
+import type { Claim, Topic } from '../../bridge';
+import { cited, readBlock, type Block } from './prose';
+
+export interface Part {
+  id: string;
+  block: Block;
+  /** 这一面从这一段开始 */
+  facet: string | null;
+  by: 'ai' | 'user';
+  stale: boolean;
+  /** 这一段后面补列的说法 */
+  more: readonly Claim[];
+}
+
+export interface TopicPlan {
+  parts: readonly Part[];
+  wrong: readonly Claim[];
+  /** 正文一段都没有时，说法全列在这里 */
+  loose: readonly Claim[];
+  /** 没写进正文的：后台给了原因，单列一组 */
+  unused: readonly Claim[];
+  byId: ReadonlyMap<string, Claim>;
+  /** 一打开先选哪一句：有误的第一句，没有就是正文里第一句 */
+  first: string | null;
+}
+
+export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs'>): TopicPlan {
+  const byId = new Map(topic.claims.map((claim) => [claim.id, claim]));
+  const blocks = topic.paragraphs.map((paragraph) => ({ paragraph, block: readBlock(paragraph.text) }));
+  const inBody = new Set(blocks.flatMap((one) => cited(one.block)));
+  const wrong = topic.claims.filter((claim) => claim.mark === 'wrong');
+  const unused = topic.claims.filter((claim) => claim.unused && claim.mark !== 'wrong' && !inBody.has(claim.id));
+
+  // 每一面的第一段和最后一段
+  const opens = new Map<string, number>(), closes = new Map<string, number>();
+  blocks.forEach(({ paragraph, block }, i) => {
+    const facet = paragraph.facet ?? byId.get(cited(block)[0] ?? '')?.facet;
+    if (!facet) return;
+    if (!opens.has(facet)) opens.set(facet, i);
+    closes.set(facet, i);
+  });
+  const more = blocks.map(() => [] as Claim[]);
+  const loose: Claim[] = [];
+  for (const claim of topic.claims) {
+    if (inBody.has(claim.id) || claim.mark === 'wrong' || claim.unused) continue;
+    const at = closes.get(claim.facet) ?? blocks.length - 1;
+    (more[at] ?? loose).push(claim);
+  }
+
+  const parts = blocks.map(({ paragraph, block }, i): Part => ({
+    id: paragraph.id,
+    block,
+    facet: [...opens].find(([, at]) => at === i)?.[0] ?? null,
+    by: paragraph.by,
+    stale: paragraph.stale ?? false,
+    more: more[i]!,
+  }));
+  const first = wrong[0]?.id ?? blocks.flatMap((one) => cited(one.block)).find((id) => byId.has(id)) ?? loose[0]?.id ?? null;
+  return { parts, wrong, loose, unused, byId, first };
+}

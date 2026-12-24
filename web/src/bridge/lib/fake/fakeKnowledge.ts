@@ -1,6 +1,8 @@
 // 假外框的知识库树：照后台回的样子编一棵够大的树（四个主干、几十个主题），题目全是编的日常小事。
-import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
+import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
+import type { WireItem } from '../protocol';
 import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
+import { fakeTopicPage } from './fakeKnowledgeTopic';
 
 /** 存下的时间分成几组：八个星期 */
 const WEEKS = ['11-02', '11-09', '11-16', '11-23', '11-30', '12-07', '12-14', '12-21'].map((day) => `2026-${day}`);
@@ -141,10 +143,40 @@ function fakeBranch(id: string, rows: number) {
   };
 }
 
+/** 一个主题挂在哪：它自己和上面几层 */
+function findTopic(places: readonly Place[], id: string, above: Place[] = []): { held: Held; path: Place[] } | null {
+  for (const place of places) {
+    const path = [...above, place];
+    const held = (place.list as Held[]).find((one) => one.id === id);
+    if (held) return { held, path };
+    const below = findTopic(place.children as Place[], id, path);
+    if (below) return below;
+  }
+  return null;
+}
+
+function fakeTopic(id: string, items: readonly WireItem[]) {
+  const found = findTopic(fakeTree(kindAsked(), true).trunks as Place[], id);
+  if (!found) return null;
+  const siblings = (found.path.at(-1)!.list as Held[]).filter((one) => one.id !== id);
+  // 树上的一处和一个主题都带着号和名字
+  const named = (one: object) => ({ id: (one as Held).id, name: (one as Held).name });
+  return fakeTopicPage({ ...found.held, path: found.path.map(named), siblings: siblings.map(named) }, items);
+}
+
 /** 不是知识库的路回 null */
-export function answerKnowledge(method: string, path: string, query = new URLSearchParams()): { status: number; body: unknown } | null {
+export function answerKnowledge(
+  method: string,
+  path: string,
+  query = new URLSearchParams(),
+  items: readonly WireItem[] = [],
+): { status: number; body: unknown } | null {
   if (method !== 'GET') return null;
   if (path === KNOWLEDGE_TREE_PATH) return { status: 200, body: fakeTree() };
+  if (path === KNOWLEDGE_TOPIC_PATH) {
+    const topic = fakeTopic(query.get('id') ?? '', items);
+    return topic ? { status: 200, body: topic } : { status: 404, body: { error: '找不到这个主题，可能已被删除' } };
+  }
   if (path !== KNOWLEDGE_BRANCH_PATH) return null;
   const page = fakeBranch(query.get('id') ?? '', Number(query.get('rows') ?? 6));
   return page ? { status: 200, body: page } : { status: 404, body: { error: '找不到这个分支，可能已被删除' } };
