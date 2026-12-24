@@ -63,7 +63,7 @@ const saidBrief = record(brief);
 export type SaidBrief = Read<typeof saidBrief>;
 
 const settled = record({ claim: text, relation: oneOf('same', 'add', 'against') });
-const said = record({ ...brief, quotes: list(quote), settled: maybe(settled), waiting: maybe(text), why: maybe(text) });
+export const said = record({ ...brief, quotes: list(quote), settled: maybe(settled), waiting: maybe(text), why: maybe(text) });
 export type Said = Read<typeof said>;
 
 /** 列表和条目页里每个样子都有的几样 */

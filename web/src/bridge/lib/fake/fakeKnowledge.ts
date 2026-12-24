@@ -5,6 +5,7 @@ import { answerChange, heldTopic } from './fakeKnowledgeChange';
 import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage } from './fakeKnowledgeTopic';
 import { answerLibrary } from './fakeLibrary';
+import { fakeRecords } from './fakeRecords';
 
 /** 存下的时间分成几组：八个星期 */
 const WEEKS = ['11-02', '11-09', '11-16', '11-23', '11-30', '12-07', '12-14', '12-21'].map((day) => `2026-${day}`);
@@ -178,6 +179,8 @@ function pathTo(node: string) {
   return found ? [...found.path, found.place].map((one) => ({ id: String(one.id), name: String(one.name) })) : [];
 }
 
+const records = fakeRecords();
+
 /** 不是知识库的路回 null */
 export function answerKnowledge(
   method: string,
@@ -186,6 +189,8 @@ export function answerKnowledge(
   items: readonly WireItem[] = [],
   body?: string,
 ): { status: number; body: unknown } | null {
+  const kept = records(method, path, query, items, body);
+  if (kept) return kept;
   const library = answerLibrary(method, path, query, items, body);
   if (library) return library;
   if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return answerChange(body, pathTo);

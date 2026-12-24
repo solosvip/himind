@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { Changed, Directions, Entry, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
 import { createAsk, type Ask, type Asked } from './asked';
 import { createPages, type Listing, type Pages } from './entryPages';
+import { refreshRecords } from './useRecords';
 import { wholeBranch } from './wholeBranch';
 
 interface Held {
@@ -150,6 +151,7 @@ export async function changeKnowledge(shell: WindowShell, change: KnowledgeChang
   const done = await shell.knowledge.change(change);
   if (!done.ok) return done;
   const held = heldOf(shell);
+  refreshRecords(shell);
   for (const id of done.value.topics) held.topics.get(id)?.again();
   // 改的是条目：它那一页、摆着它的列表也重要一遍
   if ('id' in change) {
