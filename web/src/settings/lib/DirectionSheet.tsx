@@ -137,7 +137,7 @@ export function DirectionSheet({ open, direction, directions, shell, onClose, on
           <span>使用方式</span>
           <Select value={form.use} options={USE_OPTIONS} label="使用方式" onChange={(use) => edit({ use })} />
         </div>
-        {flag('默认选中', 'preset', '打开「存到知识库」时默认勾上')}
+        {flag('默认选中', 'preset', '打开「存到知识库」时默认选中')}
         {flag('沉淀', 'settles', '将拆出的说法写入知识树')}
         {area('说明', 'body', 10, '供 AI 参照的拆解要求和产出内容')}
         {direction?.builtin && (

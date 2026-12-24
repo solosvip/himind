@@ -158,6 +158,15 @@ check "点得过去的行和小窗里勾选的行一样高，图标、正文左�
   return $S.\$\$('.sheet .save-go').every((b) => Math.abs(x(b.firstElementChild) - want) < 0.5 && b.offsetHeight === 40); })()"
 expect "右下角说「已补充到「…」」，带「查看」" "$K.toasts().some((t) => t.startsWith('已补充到「')) && !!$S.\$('.toast .toast-action')"
 snap save-progress-done-1440
+for size in 1100x700 520x400; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  check "$size：进度窗口那几行不撑出窗口，长的用省略号（防：窄了横着能拖）" \
+    "(() => { const s = document.querySelector('.sheet'), b = s.querySelector('.sheet-body'), r = s.getBoundingClientRect(); \
+    return b.scrollWidth <= b.clientWidth && r.left >= 0 && r.right <= innerWidth && \
+    s.querySelector('.sheet-foot button').getBoundingClientRect().bottom <= innerHeight; })()"
+  snap save-progress-done-${size%x*}
+done
+ab set viewport 1440 900 >/dev/null
 ab eval "$K.esc()" >/dev/null
 expect "关掉进度窗口：侧栏不再写拆解" "!$K.sheet() && $K.tasks() === ''"
 expect "详情底下那颗按下了，悬停写拆出了几条" "$K.button().getAttribute('aria-pressed') === 'true' && $K.button().dataset.tip.startsWith('已拆出 5 条')"

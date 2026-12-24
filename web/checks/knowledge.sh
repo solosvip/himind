@@ -40,6 +40,9 @@ check "侧栏换成知识库自己的：知识树、最近更新、待归类三�
 check "左上角写着一共多少、最近更新四个；右上角是图例（防：四周几样漏了）" \
   "/条收藏 · \\d+ 个主题/.test(document.querySelector('.kt-intro').textContent) && document.querySelectorAll('.kt-intro li').length === 4 \
     && document.querySelectorAll('.kt-legend li').length === 5"
+check "字旁边的小叶子整片画在框里（防：两边被切掉，看着像一颗心）" \
+  "[...document.querySelectorAll('.kt-leaf')].every((s) => { const b = s.querySelector('path').getBBox(), v = s.viewBox.baseVal; \
+  return b.x >= v.x && b.y >= v.y && b.x + b.width <= v.x + v.width && b.y + b.height <= v.y + v.height; }) && !!document.querySelector('.kt-leaf')"
 # 四周的字不压树上的名字
 covered="(() => {
   const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li, .kt-ask')].map((el) => el.getBoundingClientRect());

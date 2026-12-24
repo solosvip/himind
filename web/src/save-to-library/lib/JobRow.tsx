@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ExtractJob, Result, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { Button, Disclosure, showToast, StatusDot, type DotState } from '../../parts';
-import { leafPath } from '../../strands';
+import { LeafMark } from '../../strands';
 import { isRunning, isStuck, resultLines, settingsFor, stateLine, type ResultLine } from './progress';
 
 const dotOf = (job: ExtractJob): DotState | null =>
@@ -34,13 +34,7 @@ function Result({ line, openTopic, openWaiting }: { line: ResultLine; openTopic(
   return (
     <li>
       <button type="button" className="save-go part-focus" data-go={line.kind} onClick={() => (topic ? openTopic(line.id) : openWaiting())}>
-        {topic ? (
-          <svg className="save-leaf" viewBox="-8 -14 16 16" aria-hidden>
-            <path d={leafPath(12)} />
-          </svg>
-        ) : (
-          <Icon name="inbox" size="sm" />
-        )}
+        {topic ? <LeafMark className="save-leaf" /> : <Icon name="inbox" />}
         <span className="save-go-name">{topic ? line.name : `${line.count} 句待归类`}</span>
         {topic && <span className="save-go-note">{line.did}</span>}
       </button>
