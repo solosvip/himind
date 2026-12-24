@@ -66,7 +66,8 @@ sleep 0.5
 ev "document.querySelector('.search-panel input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); \
   true" >/dev/null
 expect "从搜索结果点开公众号：原版自己滚到搜的那个词，在工具栏和最底下那一条中间（防：原版装在单独的框里，搜到的词不标、不滚，要自己从头翻）" \
-  "(() => { const pane = '.detail-pane .detail-body:not(.detail-ghost) '; const at = document.querySelector(pane + '[data-hit]')?.getBoundingClientRect(); \
+  "(() => { const pane = '.detail-pane .detail-body:not(.detail-ghost) '; \
+  const at = document.querySelector(pane + '[data-mark-spot]')?.getBoundingClientRect(); \
   const bar = document.querySelector(pane + '.info-bar')?.getBoundingClientRect(); if (!at || !bar) return 'none'; \
   return document.querySelector(pane + '.scroller').scrollTop > 0 && at.width > 0 && at.top > 60 && at.bottom < bar.top \
     || JSON.stringify([at.left, at.top, at.width, at.height, bar.top]); })()"
