@@ -1,5 +1,5 @@
 // 走过去怎么个走法：从哪一点放大缩小、哪些名字飞过去、哪些淡出淡进。只有计算。
-import type { Page } from '../../nav';
+import { inKb, type Page } from '../../nav';
 import type { Letter } from '../../strands';
 
 export type Point = readonly [number, number];
@@ -7,7 +7,7 @@ export type Point = readonly [number, number];
 export type Names = ReadonlyMap<string, readonly Letter[]>;
 
 /** 整棵树、一处（主干、分支、下级分支）、主题这三种页画得出线和名字。知识库里别的页直接换，不然旧画白盖着等到超时 */
-export const walkable = ({ source, path }: Page) => source === 'kb' && (path.length === 0 || path[0] === 'node' || path[0] === 'topic');
+export const walkable = (page: Page) => inKb(page) && (page.path.length === 0 || page.path[0] === 'node' || page.path[0] === 'topic');
 
 export interface Way {
   away?: (x: number, y: number) => Point;

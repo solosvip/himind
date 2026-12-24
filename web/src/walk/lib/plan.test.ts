@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Letter } from '../../strands';
+import { kbPage } from '../../nav';
 import { nameMoves, walkable, wayOf, type Names } from './plan';
 
 const word = (text: string, x: number): Letter[] =>
@@ -41,7 +42,8 @@ describe('名字怎么飞', () => {
 });
 
 describe('哪几种页走得过去', () => {
-  const kb = (...path: string[]) => ({ source: 'kb', path });
+  // 用现成的造页函数：知识库的来源名是什么以导航为准，不在这里另写一份
+  const kb = (...path: string[]) => kbPage(path);
   it('整棵树、一处、主题走；待归类、最近更新、列表、条目和知识库外面的直接换（防：旧画在新页上多盖半秒多）', () => {
     expect([kb(), kb('node', 'n1'), kb('topic', 'n2')].every(walkable)).toBe(true);
     expect([kb('waiting'), kb('recent'), kb('direction', 'd1'), kb('entry', 'e1'), { source: 'x', path: [] }].some(walkable)).toBe(false);
