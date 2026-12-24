@@ -1,8 +1,8 @@
 // 换页时的过渡。换页前一刻把旧页的线、叶子和名字拍下来，画在盖住整扇窗口的一张画布上；新页画好了，从旧的走到新的，走完撤掉画布。
 // 系统开了「减弱动态效果」、新页迟迟没画出来、走到一半窗口变了：直接换页。
-import { inKb, navBeforeChange, type Page } from '../../nav';
+import { navBeforeChange, type Page } from '../../nav';
 import { measureLetters, movedScene, tween, type Letter, type Scene, type Tween } from '../../strands';
-import { nameMoves, wayOf, type Names, type Point } from './plan';
+import { nameMoves, walkable, wayOf, type Names, type Point } from './plan';
 import './walk.css';
 
 export interface WalkPage {
@@ -100,7 +100,7 @@ function stop() {
 function leave(from: Page, to: Page) {
   stop();
   const ms = duration();
-  if (!page || !inKb(from) || !inKb(to) || ms < LEAST_MS) return;
+  if (!page || !walkable(from) || !walkable(to) || ms < LEAST_MS) return;
   // 换页时整栏都重建，新页画好以前画布先盖在原处
   const corner = page.root.getBoundingClientRect();
   const canvas = document.createElement('canvas');

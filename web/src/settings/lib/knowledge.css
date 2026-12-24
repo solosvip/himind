@@ -1,0 +1,49 @@
+/* 设置「知识库」：拆解方向一行一个，图标一列、名字和适用内容一列、右边「管理」和开关；按住一行直接拖排先后。
+   「管理」窗口接着用设置里的表单（aiModels.css 的 set-form），下面是试跑。 */
+.set-dir { flex-wrap: nowrap; }
+.set-dir > .icon { flex: none; width: var(--lead-w); justify-content: center; color: var(--c-text-2-glass); }
+.set-dir > .set-text { flex: 1 1 0; min-width: 0; }
+.set-dir .set-desc { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 行间细线、最后一行「新建方向」的字都和名字对齐（让开图标那一列） */
+.set-dirs .set-card > * + *::before { left: calc(var(--sp-16) + var(--lead-w) + var(--sp-12)); }
+.set-dirs .set-add { padding-left: calc(var(--sp-16) + var(--lead-w) + var(--sp-12)); }
+.set-dir-note { margin: 0; padding: var(--sp-12) var(--sp-16); font: var(--type-caption); color: var(--c-text-2-glass); }
+/* 拖着的那一行浮起来，别的行让开 */
+.set-dirs[data-sorting] { user-select: none; }
+.set-dir.sort-lift,
+.set-dir.sort-settle {
+  z-index: 1; /* 样式例外：这一组里面的前后（拖着的那一行盖住让开的那几行），不是页面上谁盖住谁 */
+  border-radius: var(--r-row); background: var(--c-block); box-shadow: var(--sh-drag);
+}
+.set-dirs .set-card > .set-dir:is(.sort-lift, .sort-settle)::before,
+.set-dirs .set-card > .set-dir:is(.sort-lift, .sort-settle) + *::before { content: none; }
+.set-dir.sort-shift,
+.set-dir.sort-settle { transition: transform var(--dur-control) var(--ease-layout); }
+
+/* 「管理」窗口：写几行的那几项，左边的字和框里第一行对齐 */
+.set-form-row[data-tall] { align-items: start; }
+.set-form-row[data-tall] > span { padding-top: var(--sp-8); }
+.set-dir-flag { display: flex; min-width: 0; align-items: center; gap: var(--sp-12); }
+.set-dir-flag > small { font: var(--type-caption); color: var(--c-text-2); }
+/* 框下面的话、按钮：和框左边对齐 */
+.set-dir-under {
+  justify-self: start; margin: calc(-1 * var(--sp-8)) 0 0 calc(var(--form-label-w) + var(--sp-12)); font: var(--type-caption); color: var(--c-text-2);
+}
+
+.set-trial { margin-top: var(--sp-12); padding-top: var(--sp-16); box-shadow: var(--sh-line-top); }
+.set-trial h3 { margin: 0; font: var(--type-ui-strong); color: var(--c-text); }
+.set-trial p { margin: var(--sp-6) 0 0; font: var(--type-caption); color: var(--c-text-2); }
+.set-trial p[data-tone='error'] { color: var(--c-danger-text); }
+.set-trial-pick { display: flex; align-items: center; gap: var(--sp-8); margin-top: var(--sp-12); }
+.set-trial-pick > :first-child { flex: 1 1 auto; min-width: 0; }
+.set-trial-entry { margin-top: var(--sp-12); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-row); background: var(--c-fill); }
+.set-trial-entry h4 { margin: 0; font: var(--type-ui-strong); color: var(--c-text); }
+.set-trial-entry p { color: var(--c-text); white-space: pre-wrap; }
+.set-trial-entry dl { margin: var(--sp-6) 0 0; font: var(--type-caption); }
+.set-trial-entry dl > div { display: flex; gap: var(--sp-8); }
+.set-trial-entry dt { flex: none; color: var(--c-text-2); }
+.set-trial-entry dd { margin: 0; color: var(--c-text); }
+.set-trial-entry ul { margin: var(--sp-6) 0 0; padding-left: var(--sp-16); font: var(--type-caption); color: var(--c-text); }
+.set-trial-entry blockquote {
+  margin: var(--sp-6) 0 0; padding-left: var(--sp-12); box-shadow: inset var(--sp-2) 0 0 var(--c-hairline); font: var(--type-caption); color: var(--c-text-2);
+}

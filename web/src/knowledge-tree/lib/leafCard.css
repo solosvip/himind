@@ -15,11 +15,12 @@
 .kt-peek h3 { margin: 0; font: var(--type-kb-group); text-wrap: balance; color: var(--c-text); }
 .kt-peek h3 span { margin-left: var(--sp-8); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
 .kt-peek[data-list] { padding: var(--kb-s14) var(--sp-8) var(--sp-8); }
-.kt-peek[data-list] h3 { padding: 0 var(--kb-s10); }
+/* 名单上头那根线画在名字底下，左右缩进和下面那两根一样，三根对齐 */
+.kt-peek[data-list] h3 { margin: 0 var(--kb-s10); padding-bottom: var(--sp-8); border-bottom: 1px solid var(--c-kb-line); }
 /* 地方不够时缩的是名单 */
 .kt-peek > .kt-peek-list {
-  flex: 0 1 auto; min-height: var(--sp-48); max-height: var(--kb-peek-list); margin: var(--sp-8) 0 0; padding: var(--sp-6) 0 0; overflow-y: auto;
-  list-style: none; border-top: 1px solid var(--c-kb-line);
+  flex: 0 1 auto; min-height: var(--sp-48); max-height: var(--kb-peek-list); margin: 0; padding: var(--sp-6) 0 0; overflow-y: auto;
+  list-style: none;
 }
 .kt-peek-list button {
   display: grid; grid-template-columns: var(--sp-16) 1fr; gap: var(--kb-s9); align-items: start; width: 100%; margin: 0;

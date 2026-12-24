@@ -14,13 +14,12 @@ import type { Authors } from '../../authors';
 import type { Category } from '../../bridge';
 import { branches, categoryIcon, childIds, homesFor, openIconPicker, openNotePanel, type Categories } from '../../categories';
 import { categoryOf, categoryPage, navGo, pageKey, TRASH, UNSORTED, unsortedPage, type Page } from '../../nav';
-import { NavRow, openMenu, RowButton, type MenuEntry } from '../../parts';
+import { NavRow, openMenu, RowButton, useSortable, type MenuEntry } from '../../parts';
 import { allTitle, type Source } from '../../sources';
 import { AuthorRows } from './AuthorRows';
 import { useDragPeek } from './dragPeek';
 import { NameEdit } from './NameEdit';
 import type { OpenBranches } from './openBranches';
-import { useSortable } from './sortable';
 
 export interface ScopeColumnProps {
   page: Page;

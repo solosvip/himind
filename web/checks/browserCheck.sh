@@ -66,10 +66,10 @@
 #   sourceGrid.sh 再打开两遍：侧栏最上面那几格来源（一排四格、对齐、悬停说明、键盘、没收过的不占格）和分类那几行平时收着的数字（界面整理第 04 张）
 #   notes.sh    再接着：图文页（小红书、Instagram：卡片墙、↑↓ 按眼睛看到的走、详情两种排法、轮播一次一张、看大图、评论）（第 1 段第 32 张工单）
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
-#   kb.sh       再接着：进知识库（正式版里藏着；进知识库的三步、撤销、几条一起进、拖到侧栏、⌘K、后台任务、本地模型和本地处理）（第 1 段第 34 张工单）
+#   tasks.sh    后台任务、本地模型和本地处理（正式版里知识库藏着时侧栏没有任务）（第 1 段第 34 张工单）
 #   knowledge.sh 知识库那几页（正式版里藏着；知识树、分支页、左栏，三种窗口大小，名字压不压、走进去走回来）
-#   knowledgeTopic.sh 知识库的主题页（三种窗口大小，点句子换依据、点来源去收藏再返回）
-#   knowledgeEdit.sh 再接着：主题页上改内容（标星、改名、改段落和句子、撤回、没存成）
+#   knowledgeTopic.sh、knowledgeEdit.sh 主题页（点句子换依据、点来源去收藏再返回）和在页上改内容（标星、改名、改段落和句子、撤回）
+#   knowledgeSave.sh 存到知识库（小窗里勾哪几样、侧栏进度、进度窗口、做完说一声）；knowledgeSettings.sh 设置里的拆解方向
 #   knowledgeLibrary.sh 知识库的五种列表和条目页
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
@@ -325,7 +325,8 @@ enter_entrance() {
 chains=(
   "compareMain" "partsPage" "partsFloat" "partsFeedback"
   "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
-  "backup backupRemote backupSchedule backupDrill backupPassword restore" "shellPage" "settingsPage" "settingsWidths" "shortcuts" "notes" "kb" "trash" "phone"
+  "backup backupRemote backupSchedule backupDrill backupPassword restore" "shellPage" "settingsPage" "settingsWidths" "shortcuts" "notes"
+  "tasks" "knowledgeSave" "knowledgeSettings" "trash" "phone"
   "categories" "media" "settingsFirstLook importOldTweets mediaDownload backfill exportPlace" "readState" "localModels localQueue" "multiSelect"
   "aiModels transcribeSettings" "searchPanel semanticSearch semanticMedia" "longList" "articles" "commandPalette" "authors" "comments" "listBrowse"
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"

@@ -77,7 +77,7 @@ import Testing
                                           "/v1/reasons", "/v1/reasons/rename", "/v1/reasons/remove",
                                           "/v1/reasons/order", "/v1/reasons/mark", "/v1/reasons/filling",
                                           "/v1/finds", "/v1/finds/start", "/v1/finds/stop", "/v1/finds/close"])
-            .union(["/v1/youtube-tools"]).union(KnowledgeAPI.paths)
+            .union(["/v1/youtube-tools"]).union(KnowledgeAPI.paths).union(KnowledgeAPI.extracts)
             // 拖进窗口时蒙层要知道现在收哪几种（电脑上的文件第 01 张）；收文件那条（add）外框自己叫后台，不转
             .union(["/v1/local-files/kinds"]))
     }

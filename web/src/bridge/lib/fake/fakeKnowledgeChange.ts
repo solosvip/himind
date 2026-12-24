@@ -1,5 +1,5 @@
 // 假外框的「改内容」：主题页要过一回就留一份，改动记在这份上；撤回换回改之前的样子。只做页面用得到的几样。
-import type { KnowledgeChange } from '../knowledge/change';
+import type { DirectionChange, KnowledgeChange } from '../knowledge/change';
 
 interface Own {
   edited_fields: string[];
@@ -45,6 +45,15 @@ export function heldTopic(id: string, make: () => object | null): HeldTopic | nu
   return topic;
 }
 
+/** 检查用：沉淀在后台把最后打开的那个主题的每一段都重写了（换了字、换了记号）、名字也改了。回段落原来的字，按段落号 */
+export function rewriteParagraphs(): Record<string, string> {
+  const topic = held.get(last)!;
+  const was = Object.fromEntries(topic.paragraphs.map((one) => [one.id, one.text]));
+  for (const one of topic.paragraphs) one.text = `这一段刚被重写过。[^${topic.claims.at(-1)!.id}]`;
+  topic.name = `${topic.name}（后台改过）`;
+  return was;
+}
+
 /** 记下用户改的一栏：第一次改时把原来的存起来 */
 function keep(one: Own, fields: Record<string, unknown>, field: string, text: string) {
   if (!one.edited_fields.includes(field)) {
@@ -54,8 +63,11 @@ function keep(one: Own, fields: Record<string, unknown>, field: string, text: st
   fields[field] = text;
 }
 
+/** 这里只管主题页上的改动；拆解方向的归 fakeDirections.ts */
+type TopicChange = Exclude<KnowledgeChange, DirectionChange>;
+
 /** 回记进更新记录的那句话；null 是没找到要改的那一样 */
-function apply(change: KnowledgeChange, topic: HeldTopic, pathTo: (node: string) => HeldTopic['path']): { said: string; id?: string } | null {
+function apply(change: TopicChange, topic: HeldTopic, pathTo: (node: string) => HeldTopic['path']): { said: string; id?: string } | null {
   const claim = (id: string) => topic.claims.find((one) => one.id === id);
   const part = (id: string) => topic.paragraphs.find((one) => one.id === id);
   switch (change.op) {
@@ -119,7 +131,7 @@ function apply(change: KnowledgeChange, topic: HeldTopic, pathTo: (node: string)
 }
 
 export function answerChange(body: string | undefined, pathTo: (node: string) => HeldTopic['path']): { status: number; body: unknown } {
-  const change = JSON.parse(body ?? '{}') as KnowledgeChange;
+  const change = JSON.parse(body ?? '{}') as TopicChange;
   const turn = `r9${String(++made).padStart(9, '0')}`;
   if (change.op === 'undo') {
     const old = before.get(change.turn);

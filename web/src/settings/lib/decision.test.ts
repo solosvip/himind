@@ -1,7 +1,7 @@
 // 决策模型的添加窗口和同意那一句（快速决策和技能第 10 张）
 import { describe, expect, it } from 'vitest';
 import type { AIModels } from '../../bridge';
-import { agreement, fillFor, formatOf, SERVICE_OPTIONS, serviceOf, urlHint } from './decision';
+import { agreement, fillFor, formatOf, reasonAgreement, SERVICE_OPTIONS, serviceOf, urlHint } from './decision';
 import { featureOptions } from './localTools';
 
 const ai: AIModels = {
@@ -40,8 +40,20 @@ describe('决策模型', () => {
 
   it('同意那一句写的是发给谁：模型写服务商，本机 AI 工具、ChatGPT 写名字', () => {
     // 防：弹出来写着一串编号，看不出发给谁
-    const who = ['m1', 'm2', 'claude', 'chatgpt'].map((id) => /「(.*)」/.exec(agreement(ai, id).title)?.[1]);
+    const who = ['m1', 'm2', 'claude', 'chatgpt'].map((id) => /「(.*)」/.exec(agreement(ai, id, false).title)?.[1]);
     expect(who).toEqual(['OpenRouter', '阿里云百炼', 'Claude Code', 'ChatGPT']);
+  });
+
+  it('知识库露出来以后，两句都写明挑拆解方向也会发、不再说不发以前的收藏；还藏着的时候照旧', () => {
+    const facts = (later: boolean) => agreement(ai, 'm1', later).facts!.map(([name, value]) => `${name}｜${value}`);
+    expect(facts(false)).toEqual(['发送｜标题、正文、文字稿', '一同发送｜分类的名称和说明、收藏原因的名称', '不发送｜图片、视频、以前的收藏']);
+    expect(facts(true)).toEqual([
+      '发送｜标题、正文、文字稿、图片中的文字', '一同发送｜分类的名称和说明、收藏原因的名称、拆解方向的说明', '不发送｜图片、视频',
+    ]);
+    expect(agreement(ai, 'm1', true).title).toBe('允许将收藏发送给「OpenRouter」？');
+    expect(agreement(ai, 'm1', true).detail).toContain('点「存到知识库」时，用这条收藏的开头（最多 4000 字）');
+    expect(reasonAgreement(ai, 'm1', false).facts!.at(-1)).toEqual(['不发送', '图片、视频、以前的收藏']);
+    expect(reasonAgreement(ai, 'm1', true).facts!.at(-1)).toEqual(['不发送', '图片、视频']);
   });
 
   it('决策模型只在快速决策的下拉框里，排在最前面；翻译里没有', () => {

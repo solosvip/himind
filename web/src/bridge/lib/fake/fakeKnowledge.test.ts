@@ -49,6 +49,7 @@ describe('假外框的知识树', () => {
   });
 
   it('别的路不接', () => {
+    expect(answerKnowledge('GET', '/v1/knowledge/extract')).toBeNull();
     expect(answerKnowledge('GET', '/v1/knowledge/search')).toBeNull();
     expect(answerKnowledge('PUT', '/v1/knowledge/tree')).toBeNull();
   });

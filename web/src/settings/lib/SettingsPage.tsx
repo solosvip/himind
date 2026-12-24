@@ -10,6 +10,7 @@ import { AIFeaturesTab } from './AIFeaturesTab';
 import { AppearanceTab } from './AppearanceTab';
 import { BackupTab } from './BackupTab';
 import { CollectTab } from './CollectTab';
+import { KnowledgeTab } from './KnowledgeTab';
 import { useFirstLook } from './firstLook';
 import { LibraryTab } from './LibraryTab';
 import { ModelsTab } from './ModelsTab';
@@ -44,6 +45,7 @@ export function SettingsPage({ shell, tab, page, online }: { shell: WindowShell;
         />
       )}
       {tab.name === 'AI 功能' && <AIFeaturesTab shell={shell} online={online} />}
+      {tab.name === '知识库' && <KnowledgeTab shell={shell} online={online} />}
       {tab.name === '模型' && <ModelsTab shell={shell} online={online} />}
       {tab.name === '给其他 AI 用' && <SharingGroup shell={shell} online={online} />}
       {tab.name === '统计' && <StatsTab shell={shell} online={online} />}

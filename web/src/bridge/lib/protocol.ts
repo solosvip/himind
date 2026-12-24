@@ -99,7 +99,7 @@ export type Incoming =
   | { type: 'agent'; online: boolean; approval?: true; restarting?: true }
   | { type: 'changed'; ids: number[] | null }
   /** 知识库变了（第 34 张工单，这一段只有检查里的假外框说）；分类名单变了（待定第 140 张：新建、改名、图标、说明、删掉、顺序、挪上一层） */
-  | { type: 'kb' } | { type: 'categories' }
+  | { type: 'kb'; ids?: string[] } | { type: 'categories' }
   | { type: 'active'; active: boolean }
   | { type: 'command'; name: Command }
   /** 资料库还没定放哪（第一次打开，第 1 段第 36 张）：出第一屏，先给「文稿」里那个（选到一半网页重新加载了，给最后看到的那个） */
@@ -124,6 +124,8 @@ export interface LibraryOffer {
 export interface Item {
   id: number;
   source: string;
+  /** 来源里这一条的平台编号（知识库认收藏用「来源/编号」）；旧后台不给 */
+  sourceId?: string;
   url: string;
   /** 作者编号（第 14 张工单，authorProtocol.ts：点名字去作者页）；只存了链接、还不知道是谁的是空的 */
   authorId: string;
@@ -167,8 +169,6 @@ export interface Item {
   video?: VideoFacts;
   /** 文件（自己拖进来的 PDF、MD，第 33 张工单）一行要的 */
   file?: FileFacts;
-  /** 进了知识库的哪一条（第 34 张工单，kbProtocol.ts）；没进是不写。这一段只有检查里的假外框给 */
-  kb?: number;
   /** 后台还在整理、抓取失败了（第 34 张工单，侧栏底部的任务）；整理好了是不写。这一段只有检查里的假外框给 */
   proc?: 'running' | 'failed';
 }
@@ -254,6 +254,7 @@ export interface Counts {
 export interface WireItem {
   id: number;
   source: string;
+  source_id?: string;
   url: string;
   author_handle: string;
   lead: string;
@@ -293,8 +294,7 @@ export interface WireItem {
   /** 第 33 张加的：视频、文件才写（这一段只有假外框给） */
   video?: { title: string; cover?: { src: string; width: number; height: number }; duration?: string; file?: { ext: string; size: string } };
   file?: { name: string; ext: string; size: string; pages?: number; summary?: string };
-  /** 第 34 张加的：进了知识库才写条目编号；还在整理、抓取失败才写 proc（这一段只有假外框给） */
-  kb?: number;
+  /** 第 34 张加的：还在整理、抓取失败才写 proc（这一段只有假外框给） */
   proc?: 'running' | 'failed';
 }
 
@@ -320,6 +320,8 @@ export function parseIncoming(raw: unknown): Incoming | null {
       if (raw.ids === null) return { type: 'changed', ids: null };
       return Array.isArray(raw.ids) && raw.ids.every(isInteger) ? { type: 'changed', ids: raw.ids } : null;
     case 'kb':
+      // 带着号的照着分：有的页只管内容的号，拆解进度只管 j 开头的号；不是一串字的当没带
+      return Array.isArray(raw.ids) && raw.ids.every((one) => typeof one === 'string') ? { type: 'kb', ids: raw.ids } : { type: 'kb' };
     case 'categories':
       return { type: raw.type };
     case 'active':
@@ -391,6 +393,8 @@ function parseItem(raw: unknown): Item | null {
   const categories = raw.categories === undefined ? [] : raw.categories;
   const authorId = raw.author_id === undefined ? '' : raw.author_id;
   const trashed = raw.trashed === undefined ? false : raw.trashed;
+  const sourceId = raw.source_id;
+  if (sourceId !== undefined && typeof sourceId !== 'string') return null;
   const translated = raw.translated === undefined ? false : raw.translated;
   const snippet = raw.snippet === undefined ? '' : raw.snippet;
   if (typeof authorId !== 'string' || typeof trashed !== 'boolean' || typeof translated !== 'boolean' || typeof snippet !== 'string') return null;
@@ -403,14 +407,18 @@ function parseItem(raw: unknown): Item | null {
   const facts = cardFacts(raw, lead, media);
   if (!facts) return null;
   const { article, note, video, file } = facts;
-  const kb = raw.kb === undefined ? null : isInteger(raw.kb) && raw.kb > 0 ? raw.kb : undefined;
   const proc = raw.proc === undefined ? null : raw.proc === 'running' || raw.proc === 'failed' ? raw.proc : undefined;
-  if (kb === undefined || proc === undefined) return null;
+  if (proc === undefined) return null;
   const item: Item = { id: raw.id, source, url, authorId, authorHandle: author_handle, authorName: authorName || author_handle, avatar, lead, media, stats, needsCompletion, read, starred, categories, trashed, savedAt, publishedAt };
   if ((aiCategories as number[]).length) item.aiCategories = aiCategories as number[];
   if ((maybeCategories as number[]).length) item.maybeCategories = maybeCategories as number[];
   if ((reasons as number[]).length) item.reasons = reasons as number[];
-  return { ...item, ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}), ...(article ? { article } : {}), ...(note ? { note } : {}), ...(video ? { video } : {}), ...(file ? { file } : {}), ...(kb ? { kb } : {}), ...(proc ? { proc } : {}) };
+  return {
+    ...item,
+    ...(sourceId ? { sourceId } : {}), ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}),
+    ...(article ? { article } : {}), ...(note ? { note } : {}), ...(video ? { video } : {}), ...(file ? { file } : {}),
+    ...(proc ? { proc } : {}),
+  };
 }
 
 const MEDIA_KINDS = ['image', 'clip', 'video'] as const;

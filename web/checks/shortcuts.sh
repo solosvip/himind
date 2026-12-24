@@ -36,7 +36,7 @@ expect "再按「?」" "$T.title() === '快捷键'"
 
 # —— 有哪些
 check "从上到下是浏览、整理、搜索、窗口、鼠标和触控板、视频、图片、恢复默认" "JSON.stringify($K.\$\$('.settings > .set-group').map((g) => g.dataset.group)) === JSON.stringify(['浏览', '整理', '搜索', '窗口', '鼠标和触控板', '视频', '图片', '恢复默认'])"
-check "知识库藏着：不列「进知识库」（防：露出还没做好的）" "!$K.row('进知识库')"
+check "知识库藏着：不列「存到知识库」（防：露出还没做好的）" "!$K.row('存到知识库')"
 check "能改的都写着键，没有一行是空的" "$K.\$\$('.key-row:not([data-fixed])').length === 21 && $K.\$\$('.key-row:not([data-fixed])').every((one) => $K.keys(one.dataset.row) !== '')"
 check "「上一条」两种写法：↑ 固定，K 能改；「查看快捷键」写「?」" "$K.row('上一条').textContent === '上一条↑或K' && $K.keys('上一条') === 'K' && $K.keys('查看快捷键') === '?'"
 check "没改过：没有「恢复默认」的小按钮，「全部恢复默认」点不了" "!$K.\$('.key-row .row-button') && $K.button('恢复所有快捷键', '全部恢复默认').disabled && $K.row('恢复所有快捷键').textContent.includes('当前均为默认设置')"

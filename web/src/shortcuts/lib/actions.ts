@@ -22,7 +22,7 @@ export const ACTIONS = [
   { id: 'star', name: '标星或取消标星', group: '整理', combo: 'KeyS', scope: 'list' },
   { id: 'read', name: '标为已读或未读', group: '整理', combo: 'KeyU', scope: 'list' },
   { id: 'file', name: '放进分类', group: '整理', combo: 'KeyT', scope: 'list' },
-  { id: 'kb', name: '进知识库', group: '整理', combo: 'KeyL', scope: 'list' },
+  { id: 'kb', name: '存到知识库', group: '整理', combo: 'KeyL', scope: 'list' },
   { id: 'copy', name: '复制路径给 AI', group: '整理', combo: 'cmd+KeyC', scope: 'list' },
   { id: 'trash', name: '移到废纸篓', group: '整理', combo: 'cmd+Backspace', scope: 'list' },
   { id: 'selectAll', name: '全选', group: '整理', combo: 'cmd+KeyA', scope: 'window' },
@@ -44,6 +44,6 @@ export const ADVANCED_KEY: Combo = 'alt+cmd+Comma';
 export type ActionId = (typeof ACTIONS)[number]['id'];
 export type ListAction = Extract<(typeof ACTIONS)[number], { scope: 'list' }>['id'];
 export type WindowAction = Extract<(typeof ACTIONS)[number], { scope: 'window' }>['id'];
-/** 这扇窗口里有的操作：知识库藏着时（later 是 false）没有「进知识库」 */
+/** 这扇窗口里有的操作：知识库藏着时（later 是 false）没有「存到知识库」 */
 export const actionsIn = (later: boolean): readonly (Action & { id: ActionId })[] => ACTIONS.filter((one) => later || one.id !== 'kb');
 export const actionById = (id: ActionId): Action => ACTIONS.find((one) => one.id === id)!;

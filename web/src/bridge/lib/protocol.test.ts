@@ -11,6 +11,7 @@ describe('外框发来的样例网页都读得懂', () => {
   const item = {
     id: 7,
     source: 'x',
+    sourceId: '1',
     url: 'https://x.com/amu_tools/status/1',
     authorId: '123456',
     authorHandle: 'amu_tools',
@@ -40,6 +41,7 @@ describe('外框发来的样例网页都读得懂', () => {
   const quiet = {
     id: 9,
     source: 'x',
+    sourceId: '2',
     url: 'https://x.com/quiet/status/2',
     authorId: 'u-quiet',
     authorHandle: 'quiet',
@@ -80,6 +82,12 @@ describe('外框发来的样例网页都读得懂', () => {
     expect(parseItems({ items: [{ ...reddit, place: 3 }] })).toBeNull();
   });
 
+  test('平台编号带得进来（知识库认收藏用「来源/编号」）；不是字整条算读不懂', () => {
+    const known = { ...samples.articlePage.items[0]!, source_id: '2247480001_1' };
+    expect(parseItems({ items: [known] })?.[0]?.sourceId).toBe('2247480001_1');
+    expect(parseItems({ items: [{ ...known, source_id: 7 }] })).toBeNull();
+  });
+
   test('按编号再要的几条、时间轴的条数', () => {
     expect(parseItems(samples.lookup)).toEqual([item, quiet]);
     expect(parseCounts(samples.counts)).toEqual({ total: 9, newest: new Date('2026-11-10T01:00:00Z'), oldest: new Date('2026-10-22T08:00:00Z'), counts: [0, 1] });
@@ -99,6 +107,9 @@ describe('外框发来的样例网页都读得懂', () => {
     // 防：「全部重取」的 null 被当成读不懂丢掉，列表就一直停在旧的
     expect(parseIncoming(toWeb.changedAll)).toEqual({ type: 'changed', ids: null });
     expect(parseIncoming(toWeb.categories)).toEqual({ type: 'categories' });
+    // 知识库动了哪几页的号带进来；不是一串字的当没带，不当读不懂丢掉
+    expect(parseIncoming(toWeb.kb)).toEqual({ type: 'kb', ids: ['n0000000301', 'e0000000002'] });
+    expect(parseIncoming({ type: 'kb', ids: [7] })).toEqual({ type: 'kb' });
     expect(parseIncoming(toWeb.active)).toEqual({ type: 'active', active: true });
     expect(parseIncoming(toWeb.offline)).toMatchObject({ type: 'response', id: 2, status: 0 });
   });

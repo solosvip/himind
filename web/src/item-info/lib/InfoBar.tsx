@@ -33,8 +33,8 @@ export interface InfoBarProps {
   copy(): void;
   /** 在访达中显示、选中 内容.md */
   reveal(): void;
-  /** 知识库：进过的条目标题（没进过是 null），点了进知识库或去看条目；知识库藏着时不给 */
-  kb?: { title: string | null; open(): void };
+  /** 知识库：这一条拆出过几份（没拆过是 0），点了开「存到知识库」的小窗；知识库藏着时不给 */
+  kb?: { entries: number; open(): void };
 }
 
 export function InfoBar(props: InfoBarProps) {
@@ -85,11 +85,11 @@ export function InfoBar(props: InfoBarProps) {
       <div className="info-bar-acts" data-row="ai">
         {kb && (
           <RowButton
-            icon={kb.title === null ? 'book' : 'bookFill'}
+            icon={kb.entries ? 'bookFill' : 'book'}
             iconSize="md"
-            pressed={kb.title !== null}
-            label={kb.title === null ? '进知识库' : `已入库 · 查看「${kb.title}」`}
-            shortcut={kb.title === null ? key('kb') : undefined}
+            pressed={kb.entries > 0}
+            label={kb.entries ? `已拆出 ${kb.entries} 条 · 存到知识库` : '存到知识库'}
+            shortcut={key('kb')}
             data-act="kb"
             onClick={kb.open}
           />

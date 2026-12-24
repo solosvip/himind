@@ -102,10 +102,10 @@ test('不许用的：系统占着的、himind 固定的；搜索、窗口、全�
   expect(refusal(actionById('find'), 'ctrl+KeyG')).toBeNull();
 });
 
-test('撞了谁；知识库藏着时不算「进知识库」，列不出来的没法说撞了它', () => {
+test('撞了谁；知识库藏着时不算「存到知识库」，列不出来的没法说撞了它', () => {
   expect(takenBy(DEFAULTS, 'star', 'cmd+KeyF', true)?.name).toBe('在此页中搜索');
   expect(takenBy(DEFAULTS, 'star', 'KeyS', true)).toBeNull();
-  expect(takenBy(DEFAULTS, 'star', 'KeyL', true)?.name).toBe('进知识库');
+  expect(takenBy(DEFAULTS, 'star', 'KeyL', true)?.name).toBe('存到知识库');
   expect(takenBy(DEFAULTS, 'star', 'KeyL', false)).toBeNull();
   expect(actionsIn(false).some((one) => one.id === 'kb')).toBe(false);
 });

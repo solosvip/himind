@@ -4,7 +4,7 @@
 // - 拖到侧栏的分类上：放进去，提示条「已把「…」放进「AI 工具」」带撤销（撤的是这一下新放进去的那几条；本来都在里面就没什么可撤）；
 //   拖到「拖到这里新建分类」上：建一个「新分类」（有了就「新分类 2」）放进去，侧栏那一行马上变成输入框让人起名。
 //   拖到「废纸篓」上：移到废纸篓（第 15 张工单，onTrash，和 ⌘⌫ 一样）。
-//   拖到侧栏的「知识库」上：进知识库（第 34 张，onKb），和点「进知识库」一样。
+//   拖到侧栏的「知识库」上：开「存到知识库」的小窗（onKb）。
 // - 详情里分类那一行的 ×：从这个分类移出；AI 放的带小标记，点了确认（confirm，快速决策和技能第 12 张）；
 //   「可能是」的点了就是放进去（file），× 是「不是」（refuse，第 13 张），出提示条带撤销：点错了那颗已经不在了。
 // - 详情里「为什么收」那一行（第 14 张）：whyActions，跟着这一份一起交给详情。
@@ -42,7 +42,7 @@ export function useFiling({
   onPeek(on: boolean): void;
   /** 拖到废纸篓上：移到废纸篓 */
   onTrash(items: readonly Item[]): void;
-  /** 拖到侧栏的知识库上：进知识库 */
+  /** 拖到侧栏的知识库上：开「存到知识库」的小窗 */
   onKb(items: readonly Item[]): void;
   /** 尚未归类那一页：放进分类的那几条交给它拿走（useTrash 的 take）；别的页不写 */
   away?: Take;
@@ -164,7 +164,7 @@ export function useFiling({
       if (drop.startsWith('cat:')) return { icon: categoryIcon(categories.byId.get(Number(drop.slice(4)))), text: `放进「${target.dataset.dropName ?? ''}」` };
       if (drop === 'newcat') return { icon: 'plus', text: '新建分类并放入' };
       if (drop === 'trash') return { icon: 'trash', text: '移到废纸篓' };
-      if (drop === 'kb') return { icon: 'book', text: '进知识库' };
+      if (drop === 'kb') return { icon: 'book', text: '存到知识库' };
       return null;
     },
     onDrop: (drop, ids) => {

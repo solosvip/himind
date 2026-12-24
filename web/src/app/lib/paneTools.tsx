@@ -36,7 +36,7 @@ export function paneTools(o: PaneToolsOptions): ReactNode {
   if (!o.listed || !o.filtering) return false;
   return (
     <>
-      <Segmented options={filterOptions(o.later, o.unread)} value={o.filter ?? 'all'} onChange={o.onFilter} label={`筛选${o.source.word}`} />
+      <Segmented options={filterOptions(o.unread)} value={o.filter ?? 'all'} onChange={o.onFilter} label={`筛选${o.source.word}`} />
       {o.source.look === 'file' && <FileSortControl />}
       <Capsule>
         <CapButton icon="search" label={o.searching ? '修改搜索条件' : '在此页中搜索'} shortcut={o.findKey} pressed={o.searching} onClick={o.onFind} />

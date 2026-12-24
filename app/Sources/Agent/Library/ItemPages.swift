@@ -289,15 +289,17 @@ final class ItemPages {
     func items(_ rest: String, _ values: [SQLite.Value]) throws -> [WindowAPI.Item] {
         let items = try database.rows("""
             SELECT id, source, url, author_handle, COALESCE(lead_translated, lead), saved_at, published_at, needs_completion, read_state, starred, author_id,
-                   trashed_at IS NOT NULL, lead_translated IS NOT NULL FROM items \(rest)
+                   trashed_at IS NOT NULL, lead_translated IS NOT NULL, source_id FROM items \(rest)
             """, values).map { row in
             guard let id = row[0].integer, let source = row[1].text, let url = row[2].text, let handle = row[3].text, let lead = row[4].text,
                   let saved = row[5].text.flatMap(CoreDatabase.date(from:)), let published = row[6].text.flatMap(CoreDatabase.date(from:)) else {
                 throw SQLite.Failure(description: "核心库里第 \(row[0].integer ?? 0) 条收藏这一行坏了")
             }
-            return WindowAPI.Item(id: id, source: source, url: url, authorHandle: handle, lead: lead, savedAt: saved, publishedAt: published,
-                                  authorId: row[10].text ?? "", needsCompletion: row[7].integer == 1, read: row[8].text == "read", starred: row[9].integer == 1,
-                                  trashed: row[11].integer == 1, translated: row[12].integer == 1)
+            var item = WindowAPI.Item(id: id, source: source, url: url, authorHandle: handle, lead: lead, savedAt: saved, publishedAt: published,
+                                      authorId: row[10].text ?? "", needsCompletion: row[7].integer == 1, read: row[8].text == "read",
+                                      starred: row[9].integer == 1, trashed: row[11].integer == 1, translated: row[12].integer == 1)
+            item.sourceId = row[13].text
+            return item
         }
         let filed = try categories.of(items.map(\.id)), byAI = try categories.filing.byAI(items.map(\.id))
         let maybe = try categories.filing.maybe(items.filter { !$0.trashed && filed[$0.id] == nil }.map(\.id))

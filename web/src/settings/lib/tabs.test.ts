@@ -32,8 +32,8 @@ describe('设置有哪几页', () => {
     expect(names('其他程序')).toEqual(['给其他 AI 用']);
     expect(names('透明')).toEqual(['外观']);
     expect(names('找不到的设置')).toEqual([]);
-    // 「高级」平常藏着，不算在里面
-    expect(names('')).toHaveLength(TABS.length - 1);
+    // 「高级」平常藏着、还没亮的也不算在里面
+    expect(names('')).toHaveLength(TABS.filter((tab) => !tab.later && !tab.advanced).length);
   });
 
   it.each([

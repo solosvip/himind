@@ -12,7 +12,7 @@
 // 加 ?sources=all：X 以外的来源也收着（第 31 张起：公众号、Reddit、网页的文章和阅读页，prototypeArticles.ts；第 32 张：小红书、Instagram 的图文和详情，prototypeNotes.ts；
 // 第 33 张：抖音、哔哩哔哩、YouTube、本机视频和 PDF、MD 文件，prototypeMedia.ts，拖进窗口的文件也收，fakeMedia.ts）；这些来源正式版里藏着，
 // 假外框说能看（Transport.preview）；再加 ?live 就照正式版的样子不让看（看它们真藏起来了）。
-// ?sources=all 时后几段才接的也有（第 34 张，Transport.later）：知识库（fakeKb.ts，读新原型 数据-知识库.js）、侧栏底部的任务（fakeTasks.ts）、本地模型和本地处理（fakeLocal.ts）。
+// ?sources=all 时后几段才接的也有（第 34 张，Transport.later）：知识库的拆解（fakeExtract.ts）、侧栏底部的任务（fakeTasks.ts）、本地模型和本地处理（fakeLocal.ts）。
 import { CATEGORIES_PATH, FILE_PATH, REMOVE_PATH } from '../categoryProtocol';
 import { MARK_PATH } from '../markProtocol';
 import type { Outgoing, WireItem } from '../protocol';
@@ -56,8 +56,10 @@ import { fakeDetailBackup } from './fakeDetailBackup';
 import { fakeTelegram } from './fakeTelegram';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
-import { fakeKb } from './fakeKb';
+import { fakeDirections } from './fakeDirections';
+import { fakeExtract } from './fakeExtract';
 import { answerKnowledge } from './fakeKnowledge';
+import { rewriteParagraphs } from './fakeKnowledgeChange';
 import { fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
 import { fakeLocal } from './fakeLocal';
 import { fakeTasks } from './fakeTasks';
@@ -70,8 +72,6 @@ export type { FakeShellControls };
 const DATA = '../新原型/数据-收藏.js';
 /** 自己拖进来的视频和文件的样例（接在收藏那一份后面读，它往同一份里加） */
 const FILES = '../新原型/数据-文件.js';
-/** 知识库的样例（第 34 张工单；放在 window.HMK 上） */
-const KB_DATA = '../新原型/数据-知识库.js';
 /** 浏览器插件的固定文件夹、没装 Chrome 时外框回的（插件跟着himind走第 01 张；和 app/Tests/Samples/WindowMessages.json 的 pluginFolder、chromeMissing 一样） */
 const PLUGIN_FOLDER = '/Users/someone/Library/Application Support/himind/浏览器插件';
 const CHROME_MISSING = { status: 409, body: { error: '没有找到 Google Chrome。himind 的浏览器插件装在 Chrome 里，请先安装 Chrome 和插件，再在 Chrome 里打开' } };
@@ -132,14 +132,8 @@ export function fakeTransport(): Transport {
   // 公众号原版里的视频（第 23 张）：放的时候说叫什么、下没下，单独下载那边认这个文件；两边互相要，用到时才找对方
   const wechatVideos = fakeWechatVideo((id, file) => mediaFiles.oneState(id, file));
   const setItems = (items: WireItem[]) => void (controls.items = items);
-  const kb = fakeKb({
-    state: () => ({ items: controls.items, categories: controls.categories }),
-    setItems,
-    changed,
-    kbChanged: () => controls.online && deliver({ type: 'kb' }),
-    recordUndo: (custom) => undos.recordCustom(custom),
-    categoryName: (id) => controls.categories.find((one) => one.id === id)?.name,
-  });
+  const extract = fakeExtract({ items: () => controls.items, push: (ids) => controls.online && deliver({ type: 'kb', ids }) });
+  const directions = fakeDirections();
   const detailBackups = fakeDetailBackup({ items: () => controls.items, setItems, custom, tidy: () => backup.controls.tidy, changed });
   const mediaFiles = fakeMediaFiles(
     {
@@ -223,6 +217,12 @@ export function fakeTransport(): Transport {
     telegram: telegram.controls,
     backup: backup.controls,
     local: models.controls,
+    extract: extract.controls,
+    rewriteTopic: () => {
+      const was = rewriteParagraphs();
+      deliver({ type: 'kb', ids: [] });
+      return was;
+    },
     articles: new Map(),
     statsAI: fakeStatsAI(),
     statsService: fakeStatsService(),
@@ -286,10 +286,9 @@ export function fakeTransport(): Transport {
         photos.notes.forEach((one) => notes.put(one));
         const more = [articles, cards, videos, photos].flatMap((one) => one.items);
         controls.items = [...controls.items, ...more].sort((a, b) => b.saved_at.localeCompare(a.saved_at));
-        // 后几段才接的：哪几条进了知识库、还在整理、抓取失败
-        const { ids, proc } = prototypeLater(window.HMC);
-        const filed = kb.load(window.HMK, ids);
-        controls.items = controls.items.map((item) => ({ ...item, ...(filed.has(item.id) ? { kb: filed.get(item.id) } : {}), ...(proc.has(item.id) ? { proc: proc.get(item.id) } : {}) }));
+        // 后几段才接的：哪几条还在整理、抓取失败
+        const proc = prototypeLater(window.HMC);
+        controls.items = controls.items.map((item) => (proc.has(item.id) ? { ...item, proc: proc.get(item.id) } : item));
       }
       if (params.get('images') === 'later') {
         waiting = controls.items.filter((item) => item.avatar || item.media?.length);
@@ -426,7 +425,8 @@ export function fakeTransport(): Transport {
     }
     // 后几段才接的（第 34 张工单）只在 ?sources=all 时有，不然和后台一样不认；本地模型（搜索第 04 张）一直有，语义搜索和本地语音识别两行
     const lateOnes = () =>
-      kb.answer(message.method, url.pathname, url.searchParams, message.body) ??
+      directions.answer(message.method, url.pathname, url.searchParams, message.body) ??
+      extract.answer(message.method, url.pathname, url.searchParams, message.body) ??
       answerKnowledge(message.method, url.pathname, url.searchParams, controls.items, message.body) ??
       tasks.answer(message.method, url.pathname, message.body);
     const own = () => models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items);
@@ -489,10 +489,11 @@ export function fakeTransport(): Transport {
 /** many：再读编出来的一千多位作者（接在收藏那一份后面读，它往同一份里加） */
 async function loadPrototype(many: boolean, files: boolean): Promise<WireItem[]> {
   await loadScript(DATA);
-  if (files) await Promise.all([loadScript(FILES), loadScript(KB_DATA)]);
+  if (files) await loadScript(FILES);
   if (many) {
     window.HM ??= { num: (n) => n };
     await loadScript(MANY_AUTHORS);
   }
-  return prototypeItems(window.HMC);
+  // 平台编号：知识库认收藏用「来源/编号」，假数据里拿行号当编号
+  return prototypeItems(window.HMC).map((item) => ({ source_id: String(item.id), ...item }));
 }

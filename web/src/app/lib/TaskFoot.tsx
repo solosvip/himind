@@ -2,15 +2,17 @@
 // 「● AI 正在整理 N 条」（呼吸的点）、「● N 条抓取失败」（红点）。点开列出是哪几条（点一条去它那个来源打开它）；
 // 失败的能直接在这里重新抓取（「全部重新抓取（N 条）」），抓完说一声；最下面去设置里的「本地处理」。
 // 跟着知识库藏着（Shell.later）；后台说哪条变了、重新连上时再问一次是哪几条。
+// 知识库的拆解（save-to-library 的 useSplitTasks）：「● 正在拆解 N 条」「● 拆解已暂停」「● N 条拆解失败」，点开进进度窗口。
 // 正在导出（媒体下载第 04 张，media-files 的 useExportJob）也在这里一行：「● 正在导出 3/10 条」「● 正在导出视频」，点开能取消；
 // 它不跟着知识库藏。现下 YouTube 视频（和先下的 YouTube 工具，YouTube这条线第 09 张）时后面写到几成：「● 正在导出 · 35%」，点开的那一行写在下什么。
 // 正在收拖进来的文件（电脑上的文件第 01 张，drop 的 useAdding）也在这里一行：「● 正在添加 1/3 · 42%」，点开能取消。
 import { useEffect, useState } from 'react';
-import type { ExportState, ExportStep, Item, Shell, Tasks } from '../../bridge';
+import type { ExportState, ExportStep, Item, Shell, Tasks, WindowShell } from '../../bridge';
 import { useAdding } from '../../drop';
 import { cancelExport, useExportJob } from '../../media-files';
 import { navGo, reachItem, SETTINGS } from '../../nav';
 import { openMenu, StatusDot, type MenuEntry } from '../../parts';
+import { useSplitTasks } from '../../save-to-library';
 import { sourceById } from '../../sources';
 import { retryItems } from './retry';
 import './taskFoot.css';
@@ -39,12 +41,18 @@ export function useTasks(shell: Shell): Tasks | null {
 
 const firstLine = (item: Item) => item.lead.split('\n')[0]?.trim() || '（无文字）';
 
-export function TaskFoot({ shell, tasks, reach }: { shell: Shell; tasks: Tasks | null; reach(page: string, id: number): void }) {
+export function TaskFoot({ shell, tasks, reach, pickModel }: {
+  shell: WindowShell;
+  tasks: Tasks | null;
+  reach(page: string, id: number): void;
+  pickModel(): void;
+}) {
   const adding = useAdding();
   const exporting = useExportJob();
   const exportingNow = exporting?.phase === 'running' ? exporting : null;
   const { running, failed } = tasks ?? { running: [], failed: [] };
-  if (!running.length && !failed.length && !exportingNow && !adding) return null;
+  const split = useSplitTasks(shell, pickModel);
+  if (!running.length && !failed.length && !exportingNow && !adding && !split.rows.length) return null;
   const addingText = adding && `正在添加${adding.total > 1 ? ` ${adding.done + 1}/${adding.total}` : ''} · ${Math.floor(adding.progress * 100)}%`;
   const exportText = exportingNow && exportLine(exportingNow, percent);
   const exportHead = exportingNow && exportLine(exportingNow, stepText);
@@ -79,6 +87,8 @@ export function TaskFoot({ shell, tasks, reach }: { shell: Shell; tasks: Tasks |
             { label: '本地处理设置', icon: 'gear' as const, onSelect: () => navGo({ source: SETTINGS, path: ['AI 功能', '处理进度'] }, { root: true }) },
           ]
         : []),
+      ...(split.menu.length && (adding || exportHead || running.length || failed.length) ? [{ kind: 'separator' as const }] : []),
+      ...split.menu,
     ]);
   return (
     <div className="sb-tasks">
@@ -107,6 +117,12 @@ export function TaskFoot({ shell, tasks, reach }: { shell: Shell; tasks: Tasks |
             {`${failed.length} 条抓取失败`}
           </span>
         )}
+        {split.rows.map((row) => (
+          <span key={row.text} className="sb-task-row" data-task="split">
+            <StatusDot state={row.state} />
+            {row.text}
+          </span>
+        ))}
       </button>
     </div>
   );
