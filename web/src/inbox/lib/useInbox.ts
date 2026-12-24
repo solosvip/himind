@@ -13,6 +13,8 @@ export interface InboxHandle {
   remove(url: string): Promise<Result<unknown>>;
   /** 撤销移出，放回原来的位置 */
   restore(url: string): Promise<Result<unknown>>;
+  /** 没收成的、停着的再试一回 */
+  retry(url: string): Promise<Result<unknown>>;
 }
 
 export function useInbox(shell: WindowShell): InboxHandle {
@@ -42,5 +44,10 @@ export function useInbox(shell: WindowShell): InboxHandle {
       off();
     };
   }, [shell, turns]);
-  return { links, remove: (url) => take(shell.phone.removeWaiting(url)), restore: (url) => take(shell.phone.restoreWaiting(url)) };
+  return {
+    links,
+    remove: (url) => take(shell.phone.removeWaiting(url)),
+    restore: (url) => take(shell.phone.restoreWaiting(url)),
+    retry: (url) => take(shell.phone.retryWaiting(url)),
+  };
 }

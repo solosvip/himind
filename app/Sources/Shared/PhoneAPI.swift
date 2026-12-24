@@ -13,7 +13,9 @@ public enum PhoneAPI {
     /// POST 移出收件箱、撤销（放回去）：正文 {"url": "…"}，回改完的 Waiting
     public static let removeWaiting = "/v1/phone/waiting/remove"
     public static let restoreWaiting = "/v1/phone/waiting/restore"
-    public static let paths: Set<String> = [inbox, waiting, removeWaiting, restoreWaiting]
+    /// POST 没收成的、停着的再试一回（只有 himind 自己去收的有，GitHub这条线第 05 张）：正文 {"url": "…"}，回改完的 Waiting
+    public static let retryWaiting = "/v1/phone/waiting/retry"
+    public static let paths: Set<String> = [inbox, waiting, removeWaiting, restoreWaiting, retryWaiting]
 
     /// 提醒事项里放链接的那个列表叫什么：后台建它、看它，快捷指令（工具/做快捷指令.py）往里加
     public static let listName = "himind"
@@ -74,9 +76,37 @@ public enum PhoneAPI {
         case telegram
     }
 
+    /// himind 自己去收的一条走到哪了（GitHub这条线第 05 张：GitHub 的项目）
+    public struct Fetch: Codable, Sendable, Equatable {
+        public enum State: String, Codable, Sendable {
+            /// 排着
+            case queued
+            /// 正在收
+            case running
+            /// 整队停着，到 until 自己接着
+            case paused
+            /// 没收成，等用户点「重试」
+            case failed
+        }
+
+        public var state: State
+        /// 为什么停着、为什么没收成
+        public var why: String?
+        public var until: Date?
+        /// 点「重试」有没有用：GitHub 说了等到几点的，提前去也是白去
+        public var canRetry: Bool
+
+        public init(state: State, why: String? = nil, until: Date? = nil, canRetry: Bool = false) {
+            self.state = state
+            self.why = why
+            self.until = until
+            self.canRetry = canRetry
+        }
+    }
+
     /// 收件箱那一页的一条
     public struct WaitingLink: Codable, Sendable, Equatable {
-        /// 哪个来源（Source.id）：公众号的文章、X 的推文、小红书的笔记、抖音的视频、Reddit 的帖子、YouTube 的视频、网页
+        /// 哪个来源（Source.id）：公众号的文章、X 的推文、小红书的笔记、抖音的视频、Reddit 的帖子、YouTube 的视频、GitHub 的项目、网页
         public var source: String
         /// 在 Chrome 里打开的地址（只留认得出是哪篇、打得开的几项）
         public var url: String
@@ -84,13 +114,16 @@ public enum PhoneAPI {
         public var via: Via
         /// 哪个网站（只有网页有：发来的可能是短链接，写的是它跳到的网站）
         public var site: String?
+        /// 走到哪了（只有 himind 自己去收的有）
+        public var fetch: Fetch?
 
-        public init(source: String, url: String, receivedAt: Date, via: Via, site: String? = nil) {
+        public init(source: String, url: String, receivedAt: Date, via: Via, site: String? = nil, fetch: Fetch? = nil) {
             self.source = source
             self.url = url
             self.receivedAt = receivedAt
             self.via = via
             self.site = site
+            self.fetch = fetch
         }
     }
 

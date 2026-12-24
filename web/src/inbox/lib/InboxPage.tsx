@@ -1,12 +1,14 @@
 // 收件箱那一页（公众号这条线第 09、17 张，样子照第 12 张 2026-12-09 看定的）：列表那一栏一条一行，左边是哪个来源的图标，中间是「公众号文章」
 // 或「@账号 的推文」、「网页 · 网站名」（手机只发来链接，标题要打开才知道；推文是 himind 拿不全的那几条），下面一行小字是什么时候从哪儿发来的、链接；
 // 右边「在 Chrome 中打开」和「更多」（拷贝链接、移出收件箱）。
+// GitHub 的项目 himind 自己去收（GitHub这条线第 05 张）：小字最前面写走到哪了（FetchNote），没收成的写为什么，右边是「重试」；「在 Chrome 中打开」收进「更多」。
 // 插件存好了，那一行自己移走。空着时写清楚这里放什么。没处点保存的地址不进来，哪儿都不提。
 import type { WaitingLink, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { Button, EmptyState, ListRow, openMenu, RowButton, RowList, showToast } from '../../parts';
 import { agoText } from '../../shared';
 import { sourceById } from '../../sources';
+import { FetchNote } from './FetchNote';
 import type { InboxHandle } from './useInbox';
 import './inbox.css';
 
@@ -14,7 +16,7 @@ const linkText = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '');
 
 /**
  * 这一行的标题：公众号写「公众号文章」，小红书「小红书笔记」，抖音「抖音视频」，Reddit「Reddit 帖子」，YouTube「YouTube 视频」；
- * 推文写「@账号 的推文」，链接里没有账号的（x.com/i/status/…）写「推文」；普通网页写「网页 · 网站名」
+ * 推文写「@账号 的推文」，链接里没有账号的（x.com/i/status/…）写「推文」；GitHub 写「GitHub 项目 · 名字」；普通网页写「网页 · 网站名」
  */
 export function waitingTitle(one: Pick<WaitingLink, 'source' | 'url' | 'site'>): string {
   if (one.source === 'wechat') return '公众号文章';
@@ -23,6 +25,7 @@ export function waitingTitle(one: Pick<WaitingLink, 'source' | 'url' | 'site'>):
   if (one.source === 'douyin') return one.url.startsWith('https://www.douyin.com/note/') ? '抖音图文' : '抖音视频';
   if (one.source === 'reddit') return 'Reddit 帖子';
   if (one.source === 'youtube') return 'YouTube 视频';
+  if (one.source === 'github') return `GitHub 项目 · ${one.url.split('/').pop() ?? ''}`;
   if (one.source === 'web') return one.site ? `网页 · ${one.site}` : '网页';
   if (one.source === 'x') {
     const handle = /^https:\/\/x\.com\/([A-Za-z0-9_]{1,15})\/status\//.exec(one.url)?.[1];
@@ -36,7 +39,7 @@ export function InboxPage({ shell, inbox }: { shell: WindowShell; inbox: InboxHa
   if (inbox.links.length === 0)
     return (
       <div className="inbox-empty">
-        <EmptyState icon="inboxIn" title="收件箱是空的" note="手机发来的链接需要在 Chrome 中打开才能保存时，会放在这里，保存后自动移出。" />
+        <EmptyState icon="inboxIn" title="收件箱是空的" note="手机发来、尚未保存的链接会放在这里，保存后自动移出。" />
       </div>
     );
 
@@ -49,6 +52,10 @@ export function InboxPage({ shell, inbox }: { shell: WindowShell; inbox: InboxHa
     const result = await inbox.restore(one.url);
     if (!result.ok) fail('未能撤销', result.message);
   };
+  const retry = async (one: WaitingLink) => {
+    const result = await inbox.retry(one.url);
+    if (!result.ok) fail('未能重试', result.message);
+  };
   const remove = async (one: WaitingLink) => {
     const result = await inbox.remove(one.url);
     if (!result.ok) return fail('未能移出收件箱', result.message);
@@ -58,6 +65,7 @@ export function InboxPage({ shell, inbox }: { shell: WindowShell; inbox: InboxHa
     openMenu(
       at,
       [
+        ...(one.fetch ? [{ label: '在 Chrome 中打开', onSelect: () => void open(one) }] : []),
         { label: '拷贝链接', onSelect: () => (shell.copyText(one.url), showToast('已拷贝链接')) },
         { label: '移出收件箱', onSelect: () => void remove(one) },
       ],
@@ -74,6 +82,7 @@ export function InboxPage({ shell, inbox }: { shell: WindowShell; inbox: InboxHa
             <div className="inbox-body">
               <div className="inbox-title">{waitingTitle(one)}</div>
               <div className="inbox-meta">
+                {one.fetch && <FetchNote fetch={one.fetch} now={now} />}
                 <span>{agoText(one.receivedAt, now)}</span>
                 <span>来自 {one.from}</span>
                 <span className="inbox-link" data-content="">
@@ -82,9 +91,16 @@ export function InboxPage({ shell, inbox }: { shell: WindowShell; inbox: InboxHa
               </div>
             </div>
             <div className="inbox-acts">
-              <Button size="sm" onClick={() => void open(one)}>
-                在 Chrome 中打开
-              </Button>
+              {!one.fetch && (
+                <Button size="sm" onClick={() => void open(one)}>
+                  在 Chrome 中打开
+                </Button>
+              )}
+              {one.fetch?.canRetry && (
+                <Button size="sm" onClick={() => void retry(one)}>
+                  重试
+                </Button>
+              )}
               <RowButton icon="more" label="更多" aria-haspopup="menu" onClick={(event) => more(one, event.currentTarget)} />
             </div>
           </ListRow>

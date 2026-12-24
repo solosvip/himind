@@ -47,8 +47,8 @@ security find-generic-password -s $tg_service -a bot >/dev/null 2>&1 && { print 
 print -r -- "✓ 断开以后钥匙串里机器人的口令也删了"
 ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null
 expect "回到列表：Telegram 发来的那条没存成半截的，别的账号发的也没存" "!!${rows}[0] && ![...${rows}].some((row) => /e2e_tg|e2e_stranger/.test(row.textContent))"
-expect "收件箱里多一行「@e2e_tg 的推文」，来自 Telegram（手机收件箱那一段留下推文、小红书、抖音、Reddit、YouTube、网页六行，这是第 7 行）；别的账号发的不在" \
-  "document.querySelector('.inbox-count')?.textContent === '7' && document.querySelector('[data-foot=inbox]')?.getAttribute('aria-label') === '收件箱：7 条'"
+expect "收件箱里多一行「@e2e_tg 的推文」，来自 Telegram（手机收件箱那一段留下推文、小红书、抖音、Reddit、YouTube、GitHub、网页七行，这是第 8 行）；别的账号发的不在" \
+  "document.querySelector('.inbox-count')?.textContent === '8' && document.querySelector('[data-foot=inbox]')?.getAttribute('aria-label') === '收件箱：8 条'"
 ev "document.querySelector('[data-foot=inbox]').click(); true" >/dev/null
 expect "点开收件箱：Telegram 发来的推文在最上面" \
   "/^@e2e_tg 的推文.*来自 Telegram/.test(document.querySelector('.inbox-row')?.textContent ?? '') \

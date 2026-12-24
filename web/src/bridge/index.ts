@@ -69,7 +69,7 @@ export type { PurgePick, Undoable, Undone } from './lib/trashProtocol';
 export type { ArticleVideo, SavedArticle } from './lib/articleProtocol';
 export type { ContentPath } from './lib/pathProtocol';
 export type { ImageFormat } from './lib/saveProtocol';
-export type { BotState, InboxState, PhoneApi, PhoneInbox, TelegramBot, WaitingLink } from './lib/phoneProtocol';
+export type { BotState, InboxState, PhoneApi, PhoneInbox, TelegramBot, WaitingFetch, WaitingLink } from './lib/phoneProtocol';
 export { BOT_FATHER, botLink } from './lib/phoneProtocol';
 export { BACKUP_FOLDER, DRILL_FILES, EVERY_HOURS, MAX_DEST_NAME, MAX_PASSWORD, MIN_PASSWORD, REMOTE_FOLDER, STANDARD_SCHEDULE } from './lib/backupProtocol';
 export type {

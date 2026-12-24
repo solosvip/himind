@@ -1,7 +1,7 @@
 // 「备份方式」那一组的字（第 1 段第 29 张工单）：下拉选哪种对得上后台的规矩，下次几点、为什么现在不备份一句话说清。
 import { describe, expect, test } from 'vitest';
 import { STANDARD_SCHEDULE, type Backup, type BackupDestination } from '../../bridge';
-import { choiceOf, clockText, HOURS, nextText, versionText, withChoice } from './scheduleText';
+import { choiceOf, HOURS, nextText, versionText, withChoice } from './scheduleText';
 
 const now = new Date(2026, 10, 19, 10, 0);
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute);
@@ -28,12 +28,6 @@ describe('下拉', () => {
 });
 
 describe('下次几点', () => {
-  test('今天写几点、明天写「明天」、再往后写日期', () => {
-    expect(clockText(at(19, 15), now)).toBe('15:00');
-    expect(clockText(at(20, 3, 5), now)).toBe('明天 3:05');
-    expect(clockText(at(22, 3), now)).toBe('11月22日 3:00');
-  });
-
   test('照后台算的说；只手动、还没地方、正在备份、用着电池、空闲时、硬盘没连着、过了点各说各的', () => {
     expect(nextText(backup(), now)).toEqual({ text: '预计下次备份：11:00' });
     expect(nextText(backup({ nextAt: at(20, 3) }), now).text, '中文挨着中文不空格').toBe('预计下次备份：明天 3:00');

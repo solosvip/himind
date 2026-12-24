@@ -8,6 +8,8 @@ import Shared
 // - 抖音的视频（抖音这条线第 05 张）：和小红书一样，按作品编号对。
 // - Reddit 的帖子（Reddit这条线第 06 张）：和小红书一样，按帖子编号对。
 // - YouTube 的视频（YouTube这条线第 07 张）：链接里都写着视频编号，按视频编号对。
+// - GitHub 的项目（GitHub这条线第 05 张）：himind 自己去收（GitHubCollector），排着的就是名单里还没划掉的；按「作者/名字」对，不分大小写。
+//   没收成的在 problem 里写着为什么，等用户点「重试」；别的来源不写这一列。
 // - 普通网页（网页这条线第 05 张）：记发来的那个地址和认出的那一页（跳转的记跳到的那一页，WebLink 的 key），两样哪个对上都算。
 // 划掉是记下存下的时间和编号、不删这一行：短链接要打开才知道是哪篇，以后再发来照它认出存过了；
 // 那篇后来删了（废纸篓里的、彻底删除的），再发来照新的记。用户移出收件箱的也只记时间（撤销就是去掉它），再发来重新进名单。
@@ -27,6 +29,7 @@ final class WaitingRecords {
         static func douyin(_ link: DouyinLink) -> Link { Link(source: .douyin, url: link.url, article: link.aweme) }
         static func reddit(_ link: RedditLink) -> Link { Link(source: .reddit, url: link.url, article: link.post) }
         static func youtube(_ link: YouTubeLink) -> Link { Link(source: .youtube, url: link.url, article: link.video) }
+        static func github(_ link: GitHubLink) -> Link { Link(source: .github, url: link.url, article: link.key) }
         static func web(_ page: LinkText.Web) -> Link { Link(source: .web, url: page.url, article: page.key) }
     }
 
@@ -36,6 +39,8 @@ final class WaitingRecords {
         let article: String?
         let receivedAt: Date
         let via: PhoneAPI.Via
+        /// himind 自己去收、没收成的，为什么
+        var problem: String?
     }
 
     /// 记一条的结果
@@ -64,13 +69,26 @@ final class WaitingRecords {
     /// 还没存、没移出的，最近收到的在前
     func waiting() throws -> [Row] {
         let sql = """
-            SELECT source, url, article, received_at, via FROM wechat_pending WHERE saved_at IS NULL AND removed_at IS NULL ORDER BY received_at DESC, url
+            SELECT source, url, article, received_at, via, problem FROM wechat_pending
+              WHERE saved_at IS NULL AND removed_at IS NULL ORDER BY received_at DESC, url
             """
         return try database.rows(sql).compactMap { row in
             guard let source = row[0].text, let url = row[1].text, let time = row[3].text.flatMap(CoreDatabase.date(from:)),
                   let via = row[4].text.flatMap(PhoneAPI.Via.init(rawValue:)) else { return nil }
-            return Row(source: source, url: url, article: row[2].text, receivedAt: time, via: via)
+            return Row(source: source, url: url, article: row[2].text, receivedAt: time, via: via, problem: row[5].text)
         }
+    }
+
+    /// 一个来源里最早发来、还等着收的那一条的地址；没收成的不算
+    func next(_ source: Source) throws -> String? {
+        try database.rows("""
+            SELECT url FROM wechat_pending WHERE source = ? AND saved_at IS NULL AND removed_at IS NULL AND problem IS NULL ORDER BY received_at, url LIMIT 1
+            """, [.text(source.id)]).first?[0].text
+    }
+
+    /// 没收成，记下为什么；nil 是重新排上
+    func setProblem(_ url: String, _ problem: String?) throws {
+        try database.execute("UPDATE wechat_pending SET problem = ? WHERE url = ?", [problem.map(SQLite.Value.text) ?? .null, .text(url)])
     }
 
     /// 这一条（来源、编号）在名单里等着：还没存、没移出（插件问要不要自动存时用，第 17 张）
@@ -117,7 +135,11 @@ final class WaitingRecords {
         let same = "url = ? OR (source = ? AND article IS NOT NULL AND article = ?)"
         let known = try database.rows("SELECT url, article, saved_at IS NULL AND removed_at IS NULL FROM wechat_pending WHERE \(same)",
                                       [.text(link.url), .text(link.source.id), link.article.map(SQLite.Value.text) ?? .null])
-        if known.contains(where: { $0[2].integer == 1 }) { return .listed }
+        if known.contains(where: { $0[2].integer == 1 }) {
+            // 上回没收成的又发来一回：重新排上
+            for row in known { try database.execute("UPDATE wechat_pending SET problem = NULL WHERE url = ?", [row[0]]) }
+            return .listed
+        }
         // 网页发来的地址自己认出的那一页也算：跳到别处的，Chrome 里打开可能存的是原来这一页
         let own = link.source == .web ? WebLink(link.url)?.key : nil
         let articles = Set(([link.article, own] + known.map { $0[1].text }).compactMap { $0 })
@@ -133,7 +155,9 @@ final class WaitingRecords {
     /// 资料库里有这一条（废纸篓里的、只有链接的半截不算）：编号对得上整串里的哪一条（长链接自己带的、划掉时记下的），或者存下时记的原文链接就是它
     private func inLibrary(_ source: Source, articles: Set<String>, url: String) throws -> Bool {
         let marks = articles.map { _ in "?" }.joined(separator: ", ")
-        let match = "url = ?" + (articles.isEmpty ? "" : " OR id IN (SELECT item_id FROM item_members WHERE member_id IN (\(marks)))")
+        // GitHub 的编号是一串数字，手机上只有名字：照地址认，不分大小写
+        let match = (source == .github ? "url = ? COLLATE NOCASE" : "url = ?")
+            + (articles.isEmpty ? "" : " OR id IN (SELECT item_id FROM item_members WHERE member_id IN (\(marks)))")
         return try !database.rows("SELECT 1 FROM items WHERE source = ? AND trashed_at IS NULL AND needs_completion = 0 AND (\(match)) LIMIT 1",
                                   [.text(source.id), .text(url)] + articles.sorted().map(SQLite.Value.text)).isEmpty
     }

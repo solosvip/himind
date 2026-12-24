@@ -127,5 +127,9 @@ extension CoreDatabase {
         DROP INDEX categories_name_in_level;
         CREATE UNIQUE INDEX categories_name_in_level ON categories(COALESCE(source, ''), COALESCE(parent_id, 0), name);
         """,
+        // GitHub这条线第 05 张（v0.4.766）：手机发来的 GitHub 项目 himind 自己去收，没收成的写着为什么，等用户点「重试」；空着的是还排着
+        """
+        ALTER TABLE wechat_pending ADD COLUMN problem TEXT;
+        """,
     ]
 }

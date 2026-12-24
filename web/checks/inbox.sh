@@ -140,6 +140,34 @@ expect "普通网页：标题写「网页 · 网站名」（短链接写跳到�
 check "网页那一行有自己的图标，不是别的来源的（防：没有图标、拿成别的来源的）" \
   "!!$I.row(0).querySelector('.inbox-site svg')?.innerHTML && ![$S.\$('.sb [data-source=x] svg')?.innerHTML, window.__ibXhsIcon, \
   window.__ibDouyinIcon, window.__ibRedditIcon, window.__ibYouTubeIcon].includes($I.row(0).querySelector('.inbox-site svg').innerHTML)"
+# 手机发来的 GitHub 项目 himind 自己去收（GitHub这条线第 05 张）：小字最前面写走到哪了，没收成的写为什么、能点「重试」，在 Chrome 中打开收进「更多」
+ab eval "window.__ibGit = (name, fetch) => ({ source: 'github', url: 'https://github.com/made-up-author/' + name, received_at: new Date().toISOString(), \
+  via: 'telegram', fetch }); \
+  $P.waiting = [window.__ibGit('one', { state: 'running', can_retry: false }), window.__ibGit('two', { state: 'queued', can_retry: false }), \
+  window.__ibGit('three', { state: 'paused', why: 'GitHub 限制了访问频率', until: new Date(new Date().setHours(23, 59, 0, 0)).toISOString(), can_retry: false }), \
+  window.__ibGit('four', { state: 'failed', why: '项目不存在，或已设为私密', can_retry: true }), $I.link('FakeArticleIdForCheck1', 12, 'inbox')]" >/dev/null
+expect "GitHub 的项目：标题写名字；小字写正在收取、等待收取、停着的为什么和几点自动继续、没收成的为什么（防：看不出在等还是丢了）" \
+  "$I.rows().slice(0, 4).map((row, n) => row.querySelector('.inbox-title').textContent + '|' + $I.meta(n)[0]).join() === [ \
+  'GitHub 项目 · one|正在收取', 'GitHub 项目 · two|等待收取', 'GitHub 项目 · three|GitHub 限制了访问频率，23:59 自动继续', \
+  'GitHub 项目 · four|项目不存在，或已设为私密'].join() || JSON.stringify($I.rows().map((_, n) => $I.meta(n)))"
+check "只有没收成的那一行有「重试」；himind 自己收的不摆「在 Chrome 中打开」，要去 Chrome 里存的照旧摆着（防：点了去 Chrome，这边又收一遍）" \
+  "$I.rows().map((row) => [...row.querySelectorAll('.inbox-acts button')].map((one) => one.textContent.trim()).filter(Boolean).join()).join('|') \
+  === '|||重试|在 Chrome 中打开'"
+check "状态小点和那句话一条中线，没收成的是红点（防：点歪了、颜色一样分不出）" \
+  "(() => { const [dot, word] = [...$I.row(3).querySelector('.inbox-fetch').children].map($S.box); \
+  return Math.abs(dot.top + dot.bottom - word.top - word.bottom) <= 1 && $I.row(3).querySelector('.status-dot').dataset.state === 'failed'; })()"
+ab eval "[...$I.row(3).querySelectorAll('.inbox-acts button')].find((one) => one.textContent === '重试').click()" >/dev/null
+expect "点「重试」：又去收了，那一行写「正在收取」（防：点了没反应）" "$I.meta(3)[0] === '正在收取'"
+ab eval "$I.row(3).querySelector('[aria-label=更多]').click()" >/dev/null
+expect "「更多」里多一项在 Chrome 中打开" "!!$I.item('在 Chrome 中打开') && !!$I.item('拷贝链接') && !!$I.item('移出收件箱')"
+ab eval "$I.item('在 Chrome 中打开').click()" >/dev/null
+expect "交给外框开的是这个项目的主页" "$I.sent('chrome').at(-1)?.url === 'https://github.com/made-up-author/four'"
+ab eval "$P.waiting = [window.__ibGit('odd', { state: 'failed', why: '未能读取项目内容，可在 Chrome 中打开后保存', can_retry: true })]" >/dev/null
+ab set viewport 720 520 >/dev/null
+expect "窗口很窄：原因放不下就在末尾省略，不把「重试」顶出去（防：按钮出了这一栏）" \
+  "(() => { const word = $I.row(0)?.querySelector('.inbox-fetch-text'), act = $I.row(0)?.querySelector('.inbox-acts'); \
+  return $I.rows().length === 1 && word.scrollWidth > word.clientWidth && $S.box(word).right <= $S.box(act).left \
+  && $S.box(act).right <= innerWidth; })()"
 ab eval "$P.waiting = Array.from({ length: 120 }, (_, n) => $I.link('many' + n, n + 1, 'inbox'))" >/dev/null
 expect "超过 99 条写 99+" "$I.badge()?.textContent === '99+'"
 check "胶囊还在侧栏里面（防：数字长了伸到列表上）" "$S.box($I.badge()).right <= $S.box($S.\$('.sb')).right"
