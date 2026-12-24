@@ -113,15 +113,15 @@ import Testing
     }
 
     @Test("收不了的说清差在哪", arguments: [
-        (answer.replacingOccurrences(of: "S2\n", with: ""), "S2", "漏了 S2 这一段"),
-        (answer.replacingOccurrences(of: "记号：有误", with: "记号：大概不对"), "S3", "「记号」写的是「大概不对」"),
-        (answer.replacingOccurrences(of: "记号：有误\n", with: ""), "S3", "没写「记号」"),
-        (answer.replacingOccurrences(of: "为什么：说明书写的是三十到四十秒\n", with: ""), "S3", "没写「为什么」"),
-        (answer.replacingOccurrences(of: "改成：闷蒸三十到四十秒就够", with: ""), "S3", "要写「改成」"),
-        (answer.replacingOccurrences(of: "查过：https://example.org/shop｜「滤杯（一只）129 元」\n", with: ""), "S2", "没有核得到的网页"),
-        (answer.replacingOccurrences(of: "查过：https://example.org/manual｜「Bloom for 30 to 40 seconds」｜闷蒸三十到四十秒\n", with: ""), "S3", "要有一个写得不一样的原始出处"),
-        (answer.replacingOccurrences(of: "记号：已证实\n为什么：两个", with: "记号：有争议\n为什么：两个"), "S1", "另一边是谁说的没写"),
-        (answer.replacingOccurrences(of: "记号：已证实\n为什么：官网", with: "记号：没查\n为什么：官网"), "S2", "写了没查，又给了查过的网页"),
+        (answer.swapping("S2\n", ""), "S2", "漏了 S2 这一段"),
+        (answer.swapping("记号：有误", "记号：大概不对"), "S3", "「记号」写的是「大概不对」"),
+        (answer.swapping("记号：有误\n", ""), "S3", "没写「记号」"),
+        (answer.swapping("为什么：说明书写的是三十到四十秒\n", ""), "S3", "没写「为什么」"),
+        (answer.swapping("改成：闷蒸三十到四十秒就够", ""), "S3", "要写「改成」"),
+        (answer.swapping("查过：https://example.org/shop｜「滤杯（一只）129 元」\n", ""), "S2", "没有核得到的网页"),
+        (answer.swapping("查过：https://example.org/manual｜「Bloom for 30 to 40 seconds」｜闷蒸三十到四十秒\n", ""), "S3", "要有一个写得不一样的原始出处"),
+        (answer.swapping("记号：已证实\n为什么：两个", "记号：有争议\n为什么：两个"), "S1", "另一边是谁说的没写"),
+        (answer.swapping("记号：已证实\n为什么：官网", "记号：没查\n为什么：官网"), "S2", "写了没查，又给了查过的网页"),
     ]) func refused(answer: String, code: String, said: String) {
         let read = Self.read(answer)
         #expect(Array(read.must.keys) == [code] && read.must[code]?.contains { $0.contains(said) } == true, "\(read.must)")
@@ -140,19 +140,19 @@ import Testing
         let missing = Self.read(Self.answer, [Self.shop: .missing, Self.manual: .there])
         #expect(missing.lost["S2"]?.first?.contains("https://example.org/shop 那一页上没有「滤杯（一只）129 元」") == true && missing.verdicts["S2"] == nil)
         #expect(Self.read(Self.answer, [Self.manual: .there]).lost["S2"]?.first?.contains("打不开") == true)
-        #expect(Self.read(Self.answer.replacingOccurrences(of: "滤杯（一只）129 元」", with: "129」")).lost["S2"]?.first?.contains("太短") == true)
+        #expect(Self.read(Self.answer.swapping("滤杯（一只）129 元」", "129」")).lost["S2"]?.first?.contains("太短") == true)
         let two = Self.answer.replacingOccurrences(of: "查过：https://example.org/shop",
                                                    with: "查过：https://example.org/old｜「旧的价钱 99 元」\n查过：https://example.org/shop")
         let kept = Self.read(two)
         #expect(kept.lost.isEmpty && kept.verdicts["S2"]?.checked.map(\.url) == ["https://example.org/shop"])
-        let enough = Self.read(Self.answer.replacingOccurrences(of: "试出来了\n", with: "试出来了\n查过：https://example.org/old｜「水温要高一点」\n"))
+        let enough = Self.read(Self.answer.swapping("试出来了\n", "试出来了\n查过：https://example.org/old｜「水温要高一点」\n"))
         #expect(enough.again.codes == ["S1"] && enough.verdicts["S1"]?.mark == .confirmed && enough.verdicts["S1"]?.checked == [])
     }
 
     @Test("话里露的号换成那一句；「改成」和原来一样的不算改；太长、写了「他」、外文没说意思的，不为它单独退") func wording() {
         let long = "他和 S3 的老周都试过，水温一提上去，酸味马上就轻了，前前后后一共冲了二十来杯，换了三种豆子，换了两个磨豆机，结果都一样，没有一杯是例外的"
-        let read = Self.read(Self.answer.replacingOccurrences(of: "两个互不相干的人都试出来了", with: long + "\n改成：水温从88度提到92度，酸味会轻。")
-            .replacingOccurrences(of: "」｜闷蒸三十到四十秒", with: "」"), [Self.shop: .there, .init(url: Self.manual.url, quote: Self.manual.quote): .there])
+        let read = Self.read(Self.answer.swapping("两个互不相干的人都试出来了", long + "\n改成：水温从88度提到92度，酸味会轻。")
+            .swapping("」｜闷蒸三十到四十秒", "」"), [Self.shop: .there, .init(url: Self.manual.url, quote: Self.manual.quote): .there])
         #expect(read.verdicts["S1"]?.why.hasPrefix("他和「闷蒸要够一分钟」的老周都试过") == true && read.verdicts["S1"]?.text == nil)
         #expect(read.again.codes.isEmpty && read.better["S1"]?.count == 2 && read.better["S3"]?.first?.contains("是外文") == true, "\(read.better)")
     }
@@ -339,7 +339,7 @@ import Testing
 
     @Test("放哪：不对的退一回，说清错在哪；第二回还不行的整份放着；头一回只是不够好、第二回写坏了的照头一回") func placer() async throws {
         let pending = SettlePlaceTests.pending(SettlePlaceTests.said), good = SettlePlaceTests.answer
-        let bad = good.replacingOccurrences(of: "同一句 S1", with: "同一句 S8"), poor = good.replacingOccurrences(of: "为什么：过了周末就没用了", with: "")
+        let bad = good.swapping("同一句 S1", "同一句 S8"), poor = good.swapping("为什么：过了周末就没用了", "")
         func place(_ answers: [String]) async throws -> (plan: SettlePlan, asked: [(question: String, online: Bool)]) {
             let script = Script(answers)
             let plan = try await Placer(ask: { try await script.next($0, $1) }).place(pending, on: SettlePlaceTests.ground).plan

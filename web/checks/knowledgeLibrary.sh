@@ -1,5 +1,7 @@
 # 网页检查：知识库的五种列表和条目页（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪），改样子时拿来和定稿并排看。每个 ✓ 后面写着它防什么问题。
+# 要开四十来回页面，连成一串要一百来秒，拖住整份网页检查（2026-12-23）；所以切成几段（lib/sections.zsh），分给几台机器同时跑。
+# 再加检查放进短的那几段，一段别超过二十秒。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
 
@@ -10,7 +12,8 @@ open_list() {
   ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
   ab wait --fn "!!document.querySelector('[data-kb-row=$1]')" >/dev/null 2>&1 || true
   ab eval "document.querySelector('[data-kb-row=$1]').click()" >/dev/null
-  ab wait --fn "!!document.querySelector('.kb-lib')" >/dev/null 2>&1 || true
+  # 一条都没有时没有 .kb-lib，是一句说明（.empty-state）：只等前一样，每回白等满二十五秒（2026-12-23）
+  ab wait --fn "!!document.querySelector('.kb-lib, .list-pane .empty-state')" >/dev/null 2>&1 || true
 }
 # $1 选中的这些东西里，两两压着的几个、伸出滚动区左右的几个
 kb_crowded() {
@@ -23,6 +26,44 @@ kb_crowded() {
 })()"
 }
 
+# 三种窗口大小各开一回：$1 是「方向号 叫法 摆出来的是什么」
+list_fits() {
+  local -a parts; parts=(${=1})
+  local size
+  for size in 1440x900 1100x700 520x400; do
+    ab set viewport ${size%x*} ${size#*x} >/dev/null
+    open_list $parts[1]
+    expect "$parts[2]（$size）：摆出来了（防：点开一片空白）" "document.querySelectorAll('$parts[3]').length > 2"
+    sleep 0.6
+    check "$parts[2]（$size）：一条一条不压、不出页面（防：高度估错，叠在一起）" "JSON.stringify($(kb_crowded $parts[3])) === '[0,0]'"
+    check "$parts[2]（$size）：工具栏右边那一组不出窗口（防：窄了按钮被挤到屏幕外）" \
+      "document.querySelector('.list-pane .tb-right').getBoundingClientRect().right <= innerWidth"
+    ab screenshot "$shots/知识库-$parts[2]-$size.png" >/dev/null 2>&1
+  done
+}
+
+# 三种窗口大小各开一回：$1 是「方向号 叫法 从列表点哪里进去」
+entry_fits() {
+  local -a parts; parts=(${=1})
+  local size
+  for size in 1440x900 1100x700 520x400; do
+    ab set viewport ${size%x*} ${size#*x} >/dev/null
+    open_list $parts[1]
+    ab wait --fn "!!document.querySelector('$parts[3]')" >/dev/null 2>&1 || true
+    ab eval "document.querySelector('$parts[3]').click()" >/dev/null
+    expect "$parts[2]条目页（$size）：点一条进得去（防：点了没反应）" "!!document.querySelector('.kb-en h1')"
+    sleep 0.6
+    check "$parts[2]条目页（$size）：几栏互相不压、左右不出页面（防：窄了叠在一起）" \
+      "JSON.stringify($kb_columns) === '[0,0]' && document.querySelector('.kb-lib-scroll').scrollWidth <= document.querySelector('.kb-lib-scroll').clientWidth"
+    ab screenshot "$shots/知识库-$parts[2]条目-$size.png" >/dev/null 2>&1
+  done
+}
+
+kb_menu="((text) => [...document.querySelectorAll('.menu:not([data-leaving]) [role=menuitem]')].find((m) => m.textContent.includes(text)))"
+# 右边三样（来源、正文、旁边那一栏）两两压着几对
+kb_columns="$(kb_crowded '.kb-en-src, .kb-en-art, .kb-en-side:not(:empty)')"
+
+if section 1 提示词墙; then
 for size in 1440x900 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   open_list d0000000002
@@ -45,7 +86,11 @@ expect "键盘走到「复制」时它露出来（防：只用键盘的人看不
 ab eval "(() => { const s = document.querySelector('.kb-lib-scroll'); s.scrollTop = s.scrollHeight; })()" >/dev/null
 sleep 0.5
 ab screenshot "$shots/知识库-提示词墙-到底.png" >/dev/null 2>&1
+no_page_errors "知识库：提示词墙"
+fi
 
+if section 2 条数很多和一条没有; then
+ab set viewport 1440 900 >/dev/null
 open_list d0000000002 '&kbentries=30000'
 expect "三万条：打开就有卡片（防：等几万张一起画）" "document.querySelectorAll('.kb-card').length > 3"
 check "三万条：页面上只画看得见的那些（防：几万张全画出来，滚不动）" "document.querySelectorAll('.kb-card').length < 120"
@@ -63,23 +108,22 @@ ab screenshot "$shots/知识库-提示词墙-空.png" >/dev/null 2>&1
 open_list d0000000004 '&kbentries=0'
 expect "选题一个都没有：说清怎么开始，没有占位（防：空白一片）" \
   "document.querySelector('.list-pane').textContent.includes('还没有选题') && !document.querySelector('.kb-pi')"
+no_page_errors "知识库：条数很多和一条没有"
+fi
 
-# ————— 另外四种列表 —————
-# 一行一种：方向号、叫法、摆出来的是什么
-for one in 'd0000000001 知识点 .kb-wv' 'd0000000003 写作方法 .kb-op' 'd0000000004 选题 .kb-pi' 'd0000000005 工具 .kb-tool'; do
-  parts=(${=one})
-  for size in 1440x900 1100x700 520x400; do
-    ab set viewport ${size%x*} ${size#*x} >/dev/null
-    open_list $parts[1]
-    expect "$parts[2]（$size）：摆出来了（防：点开一片空白）" "document.querySelectorAll('$parts[3]').length > 2"
-    sleep 0.6
-    check "$parts[2]（$size）：一条一条不压、不出页面（防：高度估错，叠在一起）" "JSON.stringify($(kb_crowded $parts[3])) === '[0,0]'"
-    check "$parts[2]（$size）：工具栏右边那一组不出窗口（防：窄了按钮被挤到屏幕外）" \
-      "document.querySelector('.list-pane .tb-right').getBoundingClientRect().right <= innerWidth"
-    ab screenshot "$shots/知识库-$parts[2]-$size.png" >/dev/null 2>&1
-  done
-done
+if section 3 知识点和写作方法的列表; then
+list_fits 'd0000000001 知识点 .kb-wv'
+list_fits 'd0000000003 写作方法 .kb-op'
+no_page_errors "知识库：知识点和写作方法的列表"
+fi
 
+if section 4 选题和工具的列表; then
+list_fits 'd0000000004 选题 .kb-pi'
+list_fits 'd0000000005 工具 .kb-tool'
+no_page_errors "知识库：选题和工具的列表"
+fi
+
+if section 5 列表里能点的; then
 # ————— 照定稿量过的几处 —————
 for size in 1440x900 1100x700; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
@@ -138,28 +182,18 @@ expect "选题：工具栏上能只看已标星的（防：挑过的找不回来
 ab eval "[...document.querySelectorAll('.list-pane .tb button, .list-pane .tb [role=radio]')].find((b) => b.textContent.includes('已标星')).click()" >/dev/null
 expect "选题：点「已标星」只剩标星的那几个（防：按了没变化）" \
   "document.querySelectorAll('.kb-pi').length > 0 && document.querySelectorAll('.kb-pi').length < 6"
-no_page_errors "知识库：列表页"
+no_page_errors "知识库：列表里能点的"
+fi
 
-# ————— 条目页 —————
-kb_menu="((text) => [...document.querySelectorAll('.menu:not([data-leaving]) [role=menuitem]')].find((m) => m.textContent.includes(text)))"
-# 右边三样（来源、正文、旁边那一栏）两两压着几对
-kb_columns="$(kb_crowded '.kb-en-src, .kb-en-art, .kb-en-side:not(:empty)')"
-# 一行一种：方向号、叫法、从列表点哪里进去
-for one in 'd0000000001 知识点 .kb-wv-src' 'd0000000002 提示词 .kb-open' 'd0000000003 写作方法 .kb-op-open' \
-  'd0000000004 选题 .kb-pi-open' 'd0000000005 工具 .kb-tool-open'; do
-  parts=(${=one})
-  for size in 1440x900 1100x700 520x400; do
-    ab set viewport ${size%x*} ${size#*x} >/dev/null
-    open_list $parts[1]
-    ab wait --fn "!!document.querySelector('$parts[3]')" >/dev/null 2>&1 || true
-    ab eval "document.querySelector('$parts[3]').click()" >/dev/null
-    expect "$parts[2]条目页（$size）：点一条进得去（防：点了没反应）" "!!document.querySelector('.kb-en h1')"
-    sleep 0.6
-    check "$parts[2]条目页（$size）：几栏互相不压、左右不出页面（防：窄了叠在一起）" \
-      "JSON.stringify($kb_columns) === '[0,0]' && document.querySelector('.kb-lib-scroll').scrollWidth <= document.querySelector('.kb-lib-scroll').clientWidth"
-    ab screenshot "$shots/知识库-$parts[2]条目-$size.png" >/dev/null 2>&1
-  done
-done
+if section 6 知识点和提示词的条目页; then
+entry_fits 'd0000000001 知识点 .kb-wv-src'
+entry_fits 'd0000000002 提示词 .kb-open'
+no_page_errors "知识库：知识点和提示词的条目页"
+fi
+
+if section 7 写作方法和选题的条目页; then
+entry_fits 'd0000000003 写作方法 .kb-op-open'
+entry_fits 'd0000000004 选题 .kb-pi-open'
 
 ab set viewport 1100 700 >/dev/null
 open_list d0000000003
@@ -172,6 +206,30 @@ check "写作方法条目页（1100x700）：来源那个点和第一句的前�
   const said = document.querySelector('.kb-en-said').getBoundingClientRect();
   return said.left - parseFloat(getComputedStyle(document.querySelector('.kb-en-said')).fontSize) - dot.right >= 8;
 })()"
+no_page_errors "知识库：写作方法和选题的条目页"
+fi
+
+if section 8 工具的条目页和条目页里能点的; then
+entry_fits 'd0000000005 工具 .kb-tool-open'
+
+ab set viewport 1440 900 >/dev/null
+open_list d0000000005
+ab wait --fn "!!document.querySelector('.kb-tool-open')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kb-tool-open').click()" >/dev/null
+expect "工具条目页：题目左边有首字那一格，从来源牵来的线停在它左边正中（防：线接到空处、压到格子上）" "(() => {
+  const face = document.querySelector('.kb-en-head .kb-face')?.getBoundingClientRect();
+  const line = document.querySelector('.kb-en-main')?.getBoundingClientRect();
+  if (!face || !line) return false;
+  const middle = face.top + face.height / 2;
+  return Math.abs(line.right - (face.left - 12)) < 2 && Math.min(Math.abs(line.top - middle), Math.abs(line.bottom - middle)) < 2;
+})()"
+expect "工具条目页：「相关主题」每一行前面是一片小叶子，颜色跟这条收藏的新旧走（防：画成书、叶子没上色）" "(() => {
+  const rows = [...document.querySelectorAll('.kb-en-src button')].filter((b) => b.querySelector('.kb-en-leaf'));
+  if (!rows.length) return false;
+  return rows.every((b) => /var\(--c-kb-leaf-[1-4]\)/.test(b.querySelector('.kb-en-leaf').getAttribute('style'))
+    && getComputedStyle(b.querySelector('.kb-en-leaf')).fill !== 'rgb(0, 0, 0)');
+})()"
+no_page_errors "知识库：工具条目页"
 
 ab set viewport 1440 900 >/dev/null
 open_list d0000000002
@@ -223,22 +281,5 @@ ab wait --fn "!!$kb_menu('移出知识库')" >/dev/null 2>&1 || true
 ab eval "$kb_menu('移出知识库').click()" >/dev/null
 expect "条目页：移出知识库后回到列表，右下角能撤销（防：删了没得反悔）" \
   "!document.querySelector('.kb-en') && !!document.querySelector('.kb-op') && document.body.textContent.includes('已移出知识库')"
-no_page_errors "知识库：条目页"
-
-open_list d0000000005
-ab wait --fn "!!document.querySelector('.kb-tool-open')" >/dev/null 2>&1 || true
-ab eval "document.querySelector('.kb-tool-open').click()" >/dev/null
-expect "工具条目页：题目左边有首字那一格，从来源牵来的线停在它左边正中（防：线接到空处、压到格子上）" "(() => {
-  const face = document.querySelector('.kb-en-head .kb-face')?.getBoundingClientRect();
-  const line = document.querySelector('.kb-en-main')?.getBoundingClientRect();
-  if (!face || !line) return false;
-  const middle = face.top + face.height / 2;
-  return Math.abs(line.right - (face.left - 12)) < 2 && Math.min(Math.abs(line.top - middle), Math.abs(line.bottom - middle)) < 2;
-})()"
-expect "工具条目页：「相关主题」每一行前面是一片小叶子，颜色跟这条收藏的新旧走（防：画成书、叶子没上色）" "(() => {
-  const rows = [...document.querySelectorAll('.kb-en-src button')].filter((b) => b.querySelector('.kb-en-leaf'));
-  if (!rows.length) return false;
-  return rows.every((b) => /var\(--c-kb-leaf-[1-4]\)/.test(b.querySelector('.kb-en-leaf').getAttribute('style'))
-    && getComputedStyle(b.querySelector('.kb-en-leaf')).fill !== 'rgb(0, 0, 0)');
-})()"
-no_page_errors "知识库：工具条目页"
+no_page_errors "知识库：条目页里能点的"
+fi

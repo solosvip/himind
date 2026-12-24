@@ -28,6 +28,7 @@ on:
       - '!app/Sources/Shared/**'
       - '!app/Sources/Agent/**'
       - 'app/Tests/Samples/**'
+      - '!app/Tests/Samples/knowledge/**'
       - '工具/**'
       - '!工具/画插件图标.sh'
       - '!工具/分类图标名单.tsv'

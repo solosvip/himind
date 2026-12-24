@@ -93,4 +93,24 @@ import Testing
         #expect(Set(after.topics.map(\.id)) == Set(before.topics.map(\.id)) && Set(after.claims.map(\.id)) == Set(before.claims.map(\.id))
                 && Set(after.entries.map(\.id)) == Set(before.entries.map(\.id)))
     }
+
+    @Test("停后台时建索引不等它建完：每批之间看一眼取消")
+    func stopsBetweenBatches() async {
+        actor Steps {
+            var done = 0
+            func one() -> Bool {
+                done += 1
+                return done < 100
+            }
+        }
+        let steps = Steps()
+        let task = Task {
+            try await KnowledgeFinder.follow {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return await steps.one()
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(await steps.done == 1)
+    }
 }

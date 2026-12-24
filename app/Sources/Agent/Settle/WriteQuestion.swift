@@ -134,10 +134,13 @@ struct WriteQuestion: Sendable {
 
     /// 材料里就有的网址：给它看过的几段话
     func given(_ url: String) -> [String] {
-        page.facets.flatMap(\.claims).flatMap { claim in
-            claim.checked.filter { SettleSource.same($0.url, url) }.flatMap { [$0.quote ?? "", $0.says] }
-                + claim.sources.map(\.from).filter { SettleSource.same($0.url, url) }.flatMap { $0.quotes + [$0.text] }
+        // 不写成一整串接起来的式子：那样编译器认它就要一两秒
+        var said: [String] = []
+        for claim in page.facets.flatMap(\.claims) {
+            for one in claim.checked where SettleSource.same(one.url, url) { said += [one.quote ?? "", one.says] }
+            for one in claim.sources.map(\.from) where SettleSource.same(one.url, url) { said += one.quotes + [one.text] }
         }
+        return said
     }
 
     // MARK: - 材料

@@ -6,6 +6,7 @@ import { DirectionRows } from '../../library';
 import { kbPage, navGo, type Page } from '../../nav';
 import { Icon } from '../../icons';
 import { NavRow } from '../../parts';
+import { settingsTab } from '../../settings';
 import { useRemembered } from './remembered';
 import { aboveOf } from './trunkPath';
 import { TrunkTree } from './TrunkTree';
@@ -67,6 +68,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
         <div className="sb-kids" data-open={!shut.has('library') || undefined}>
           <div inert={shut.has('library')}>
             <DirectionRows shell={shell} page={page} />
+            <NavRow icon="sliders" label="管理拆解方向" data-kb-manage="" onClick={() => navGo(settingsTab('知识库', true), { root: true })} />
           </div>
         </div>
       </div>

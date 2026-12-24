@@ -7,6 +7,7 @@ import { EntrySheet, EntryTools, LibraryPage, ListTools } from '../../library';
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
 import { kbPage, navGo, pageKey } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
+import { openSaveToLibrary } from '../../save-to-library';
 import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
 
 /** 让 page 那一页打开 id 这一条 */
@@ -18,6 +19,10 @@ const toItem = (reach: Reach) => (item: SourceItem) => {
   reach(pageKey(page), item.id!);
   navGo(page);
 };
+
+/** 照现在的说明把这一份重新拆一回：开「存到知识库」那个小窗，只勾着它那个方向 */
+const resplit = (item: SourceItem, direction: string) =>
+  openSaveToLibrary([{ source: item.source, sourceId: item.sourceId, trashed: false, lead: item.title || item.author }], direction);
 
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
@@ -102,14 +107,14 @@ export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; pat
   if (kind === 'waiting') return <Waiting shell={shell} reach={reach} />;
   if (kind === 'recent') return <Updates shell={shell} />;
   if (kind === 'list' && id) return <LibraryPage shell={shell} id={id} />;
-  if (kind === 'entry' && id) return <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} />;
+  if (kind === 'entry' && id) return <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} onResplit={resplit} />;
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} />;
 }
 
 /** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条；别的页是提问（放大镜，把光标放进底下的提问框），列表页前面还有挑和找 */
 export function KbTools({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
   if (path[0] === 'topic' && path[1]) return <TopicTools shell={shell} id={path[1]} />;
-  if (path[0] === 'entry' && path[1]) return <EntryTools shell={shell} id={path[1]} />;
+  if (path[0] === 'entry' && path[1]) return <EntryTools shell={shell} id={path[1]} onResplit={resplit} />;
   return (
     <>
       {path[0] === 'list' && path[1] && <ListTools shell={shell} id={path[1]} />}

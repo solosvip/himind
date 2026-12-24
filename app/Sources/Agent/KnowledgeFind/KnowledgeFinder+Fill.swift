@@ -29,6 +29,8 @@ extension KnowledgeFinder {
             again = false
             do {
                 try await catchUp()
+            } catch is CancellationError {
+                break
             } catch {
                 AgentLog.write("知识库的索引没跟上：\(error)")
                 break

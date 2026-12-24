@@ -57,6 +57,7 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
 .kb-en-lead { margin: var(--kb-s22) 0 0; text-wrap: pretty; }
 .kb-en-note { margin: var(--kb-s14) 0 0; font: var(--type-kb-note); color: var(--c-text-2); text-align: left; }
 .kb-en-note[data-stake] { color: var(--c-kb-red); }
+.kb-en-note .button { margin-left: var(--sp-8); vertical-align: baseline; }
 .kb-en-facts { margin: var(--kb-s14) 0 0; font: var(--type-kb-tally); font-variant-numeric: tabular-nums; color: var(--c-text-2); text-align: left; }
 .kb-en-go {
   display: flex; gap: var(--sp-12); align-items: center; margin: var(--sp-24) 0 0; text-align: left;

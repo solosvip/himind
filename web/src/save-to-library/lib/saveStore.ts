@@ -2,12 +2,21 @@
 import type { Item } from '../../bridge';
 import { createStore } from '../../parts';
 
-export const saving = createStore<readonly Item[] | null>(null);
+/** 小窗认一条收藏只要这几样：列表、详情给的是整条，知识库条目页只有来处这几样 */
+export type Savable = Pick<Item, 'source' | 'sourceId' | 'trashed' | 'lead'>;
+
+export interface Asking {
+  items: readonly Savable[];
+  /** 只勾这一个方向：照现在的说明把它重新拆一回。不带就照默认的和快速决策 */
+  only?: string;
+}
+
+export const saving = createStore<Asking | null>(null);
 
 /** 最近删除里的不进；没有平台编号的认不出来（旧后台） */
-export function openSaveToLibrary(items: readonly Item[]) {
+export function openSaveToLibrary(items: readonly Savable[], only?: string) {
   const usable = items.filter((item) => !item.trashed && item.sourceId);
-  if (usable.length) saving.set(usable);
+  if (usable.length) saving.set({ items: usable, only });
 }
 
 export const closeSave = () => saving.set(null);

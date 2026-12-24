@@ -82,10 +82,13 @@ struct VerifyQuestion: Sendable {
 
     /// 材料里就有的网址：那条收藏里给它看过的几段话
     func given(_ url: String) -> [String] {
-        claims.flatMap { claim in
-            (claim.supports + claim.against).filter { SettleSource.same($0.url, url) }.flatMap { $0.quotes + [$0.text] }
-                + claim.elsewhere.filter { SettleSource.same($0.url, url) }.map(\.text)
+        // 不写成一整串接起来的式子：那样编译器认它就要一两秒
+        var said: [String] = []
+        for claim in claims {
+            for one in claim.supports + claim.against where SettleSource.same(one.url, url) { said += one.quotes + [one.text] }
+            for one in claim.elsewhere where SettleSource.same(one.url, url) { said.append(one.text) }
         }
+        return said
     }
 }
 

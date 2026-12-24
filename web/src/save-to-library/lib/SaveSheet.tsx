@@ -1,30 +1,32 @@
 // 存到知识库的小窗：方向已经勾好，灰字一句为什么；点「开始」就关掉，进度到侧栏底下看。
-// 详情最底下那颗「知识库」、右键、快捷键 L 都开它，选中几条能一起。
+// 详情最底下那颗「知识库」、右键、快捷键 L 都开它，选中几条能一起。知识库条目页的「重新拆解」也开它，只勾着那一个方向。
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { Item, WindowShell } from '../../bridge';
+import type { WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { Button, CheckRow, Sheet, StatusDot } from '../../parts';
 import { sourceById } from '../../sources';
 import { expectJobs } from './announce';
 import { emptyChoice, isChecked, picked, suggest, toggle } from './choose';
 import { needsSettings, settingsFor } from './progress';
-import { closeSave, keyOf, saving } from './saveStore';
+import { closeSave, keyOf, saving, type Savable } from './saveStore';
 import { usePlan } from './usePlan';
 import { useSaveDirections } from './useSaveDirections';
 import './saveSheet.css';
 
-const titleOf = (item: Item) => item.lead.split('\n')[0]?.trim() || '（无文字）';
+const titleOf = (item: Savable) => item.lead.split('\n')[0]?.trim() || '（无文字）';
 
 export function SaveSheet({ shell, openSettings }: {
   shell: WindowShell;
   /** 去设置里的一页：选模型、开拆解方向 */
   openSettings(tab: string): void;
 }) {
-  const items = useSyncExternalStore(saving.subscribe, saving.get);
+  const asking = useSyncExternalStore(saving.subscribe, saving.get);
+  const items = asking?.items ?? null;
   // 收上去的那几帧还照原来的画
-  const last = useRef(items);
-  if (items) last.current = items;
-  const shown = last.current;
+  const last = useRef(asking);
+  if (asking) last.current = asking;
+  const shown = last.current?.items ?? null;
+  const only = last.current?.only;
   const directions = useSaveDirections(shell, shown !== null);
   const [choice, setChoice] = useState(emptyChoice);
   const [starting, setStarting] = useState(false);
@@ -32,7 +34,7 @@ export function SaveSheet({ shell, openSettings }: {
   /** 点过几回「重试」 */
   const [turn, setTurn] = useState(0);
   /** 这一回开出来过了：重新要方向的那一会儿窗口不收 */
-  const opened = useRef<readonly Item[] | null>(null);
+  const opened = useRef<readonly Savable[] | null>(null);
   const { plan, error } = usePlan(shell, items, turn);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function SaveSheet({ shell, openSettings }: {
     setRefused(null);
   }, [items]);
   useEffect(() => {
-    if (plan) setChoice((now) => suggest(now, plan.checked));
+    if (plan) setChoice((now) => suggest(now, only ? [only] : plan.checked));
   }, [plan]);
 
   const open = directions.list?.filter((one) => one.on) ?? [];
@@ -78,7 +80,7 @@ export function SaveSheet({ shell, openSettings }: {
     <Sheet
       open={items !== null && opened.current === items}
       onClose={closeSave}
-      title="存到知识库"
+      title={only ? '重新拆解' : '存到知识库'}
       width="narrow"
       foot={
         <>
@@ -127,7 +129,9 @@ export function SaveSheet({ shell, openSettings }: {
       </div>
       {/* 这一行一开始就占着位置：「为什么」是后来才有的 */}
       <p className="save-line" data-line="why" aria-live="polite">
-        {plan?.thinking ? (
+        {only ? (
+          '你改过的内容和星标会保留'
+        ) : plan?.thinking ? (
           <>
             <StatusDot state="running" />
             正在挑选方向
