@@ -79,7 +79,9 @@ export function measureLetters(element: HTMLElement): Letter[] {
   const style = getComputedStyle(element);
   const size = parseFloat(style.fontSize);
   const vertical = style.writingMode.startsWith('vertical');
-  const font = (px: number) => `${style.fontWeight} ${px}px ${style.fontFamily}`;
+  // 量的这一刻就记下来：这份样式是现查的，那一页撤掉以后什么都查不到，画字时就沿用了上一个字号
+  const { fontWeight, fontFamily, color } = style;
+  const font = (px: number) => `${fontWeight} ${px}px ${fontFamily}`;
   ruler ??= document.createElement('canvas').getContext('2d')!;
   ruler.font = font(size);
   const ascent = ruler.measureText('国').fontBoundingBoxAscent;
@@ -98,7 +100,7 @@ export function measureLetters(element: HTMLElement): Letter[] {
       if (!box.width && !box.height) continue;
       const lying = vertical && !UPRIGHT.test(text);
       const drop = vertical ? (lying ? ascent - box.width / 2 : size * 0.38) : ascent - box.height / 2;
-      out.push({ text, x: box.left + box.width / 2, y: box.top + box.height / 2, size, turn: lying ? Math.PI / 2 : 0, drop, font, color: style.color, alpha });
+      out.push({ text, x: box.left + box.width / 2, y: box.top + box.height / 2, size, turn: lying ? Math.PI / 2 : 0, drop, font, color, alpha });
     }
   }
   return out;

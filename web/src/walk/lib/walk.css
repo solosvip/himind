@@ -1,5 +1,5 @@
 /* 知识库换页的过渡：走着的时候线、叶子和名字画在盖住窗口的画布上，新页里的那一份先藏着，别的字淡进来。 */
-.kb-walk { position: fixed; inset: 0; z-index: var(--z-sticky); width: 100vw; height: 100vh; pointer-events: none; }
+.kb-walk { position: absolute; top: 0; left: 0; z-index: var(--z-walk); width: 100%; height: 100%; pointer-events: none; }
 [data-kb-walking] .kt-canvas, [data-kb-walking] .kt-tile, [data-kb-walking] .tp-vine, [data-kb-walking] [data-walk] { visibility: hidden; }
 [data-kb-walking] :is(.kt-intro, .kt-legend, .kt-date, .kt-say, .kt-row-text i, .kt-row-count, .kt-group small, .kt-more),
 [data-kb-walking] :is(.tp-src, .tp-art, .tp-proof, .tp-thread) {

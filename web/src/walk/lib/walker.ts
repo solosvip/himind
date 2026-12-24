@@ -43,23 +43,33 @@ function duration(): number {
   return parseFloat(style.getPropertyValue('--t-walk')) * parseFloat(style.getPropertyValue('--motion-scale')) || 0;
 }
 
-/** 拍下一页现在的样子（坐标换成窗口的），顺带找 wanted 在哪儿 */
-function shot(at: WalkPage, wanted: string): Shot {
-  const { left, top } = at.origin.getBoundingClientRect();
+/** 拍下一页现在的样子（坐标换成画布的），顺带找 wanted 在哪儿 */
+function shot(at: WalkPage, wanted: string, canvas: HTMLCanvasElement): Shot {
+  const corner = canvas.getBoundingClientRect();
+  const origin = at.origin.getBoundingClientRect();
+  const [left, top] = [origin.left - corner.left, origin.top - corner.top];
+  const moved = (x: number, y: number): Point => [x - corner.left, y - corner.top];
   const names = new Map<string, Letter[]>();
   let named: Point | null = null;
   for (const element of at.root.querySelectorAll<HTMLElement>('[data-walk]')) {
     const id = element.dataset.walk!;
     const box = element.getBoundingClientRect();
-    if (id === wanted && !named) named = [box.left + box.width / 2, box.top + box.height / 2];
+    if (id === wanted && !named) named = moved(box.left + box.width / 2, box.top + box.height / 2);
     // 滚出窗口的名字看不见，不用飞
     if (names.has(id) || box.bottom < 0 || box.top > window.innerHeight) continue;
-    const letters = measureLetters(element);
+    // 被省略号截掉的那几个字原来看不见：先透明着，飞起来才淡出来
+    const cut = element.scrollWidth > element.clientWidth && element.clientWidth ? box.right : Infinity;
+    const letters = measureLetters(element).map((letter) => {
+      const [x, y] = moved(letter.x, letter.y);
+      return { ...letter, x, y, alpha: letter.x + letter.size > cut ? 0 : letter.alpha };
+    });
     if (letters.length) names.set(id, letters);
   }
   const spot = at.spot?.(wanted);
   const focus: Point | null = spot ? [spot[0] + left, spot[1] + top] : named;
-  return { id: at.id, scene: movedScene(at.scene, left, top), names, focus, pane: at.root.getBoundingClientRect() };
+  const box = at.root.getBoundingClientRect();
+  const pane = new DOMRect(box.left - corner.left, box.top - corner.top, box.width, box.height);
+  return { id: at.id, scene: movedScene(at.scene, left, top), names, focus, pane };
 }
 
 function draw(canvas: HTMLCanvasElement, pane: DOMRect, move: Tween, t: number) {
@@ -89,14 +99,16 @@ function stop() {
 function leave(from: Page, to: Page) {
   stop();
   const ms = duration();
-  if (!page || !inKb(from) || !inKb(to) || ms < LEAST_MS) return;
-  const before = shot(page, idOf(to));
+  // 画布放进装页面的那一层：换页时页面换掉、它不换
+  const host = page?.root.parentElement;
+  if (!page || !host || !inKb(from) || !inKb(to) || ms < LEAST_MS) return;
   const canvas = document.createElement('canvas');
   const ratio = window.devicePixelRatio || 1;
   canvas.className = 'kb-walk';
-  canvas.width = Math.round(window.innerWidth * ratio);
-  canvas.height = Math.round(window.innerHeight * ratio);
-  document.body.append(canvas);
+  canvas.width = Math.round(host.clientWidth * ratio);
+  canvas.height = Math.round(host.clientHeight * ratio);
+  host.append(canvas);
+  const before = shot(page, idOf(to), canvas);
   // 新页画出来以前，先停在旧页的样子上
   draw(canvas, before.pane, tween(before.scene, before.scene, { letters: [...before.names.values()].map((one) => [one, one]) }), 0);
   document.documentElement.dataset.kbWalking = '';
@@ -110,7 +122,7 @@ function arrive() {
   // 等一帧：这一页滚回原处、字都排好了再拍
   walk.frame = requestAnimationFrame((start) => {
     if (!page) return stop();
-    const after = shot(page, walk.from.id);
+    const after = shot(page, walk.from.id, walk.canvas);
     const way = wayOf(walk.from.focus, after.focus);
     const move = tween(walk.from.scene, after.scene, { ...way, letters: nameMoves(walk.from.names, after.names, way) });
     const step = (now: number) => {
