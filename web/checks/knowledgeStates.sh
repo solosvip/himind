@@ -168,34 +168,45 @@ steady_offline() {
   ab set viewport 1440 900 >/dev/null
 }
 
-if section 6 看着时断开的树和更新; then
+if section 6 看着时断开的树、分支和找到的; then
 to_kb "" knowledgeTextHelpers.js
 steady_offline 知识树
 to_page "$tree" "$level"
 steady_offline 分支页
-to_page '[data-kb-row=recent]' "$recent"
-steady_offline 最近更新
-to_page '[data-kb-row=waiting]' "$waiting"
-steady_offline 待归类
 ab eval "document.querySelector('$tree') || document.querySelector('$door').click()" >/dev/null
 ab wait --fn "!!document.querySelector('$tree') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
 ab eval "document.querySelector('.kt-ask input').focus()" >/dev/null
 ab keyboard type 豆子 >/dev/null
 to_page '.kt-ask button' '.kb-fd-side [data-row]'
 steady_offline 找到的
-no_page_errors "知识库：看着时断开的树和更新"
+no_page_errors "知识库：看着时断开的树、分支和找到的"
 fi
 
-if section 7 看着时断开的主题和列表; then
+if section 7 看着时断开的更新和待归类; then
+to_kb "" knowledgeTextHelpers.js
+to_page '[data-kb-row=recent]' "$recent"
+steady_offline 最近更新
+to_page '[data-kb-row=waiting]' "$waiting"
+steady_offline 待归类
+no_page_errors "知识库：看着时断开的更新和待归类"
+fi
+
+if section 8 看着时断开的主题和知识点; then
 to_kb "" knowledgeTextHelpers.js
 to_page "$tree" "$level"
 to_page "$line" "$topic"
 steady_offline 主题页
 to_page '[data-kb-row=d0000000001]' .kb-wv
 steady_offline 知识点
+no_page_errors "知识库：看着时断开的主题和知识点"
+fi
+
+if section 9 看着时断开的条目页和提示词; then
+to_kb "" knowledgeTextHelpers.js
+to_page '[data-kb-row=d0000000001]' .kb-wv
 to_page .kb-wv-src "$entry"
 steady_offline 条目页
 to_page '[data-kb-row=d0000000002]' .kb-card
 steady_offline 提示词
-no_page_errors "知识库：看着时断开的主题和列表"
+no_page_errors "知识库：看着时断开的条目页和提示词"
 fi

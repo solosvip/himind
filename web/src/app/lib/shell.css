@@ -433,6 +433,8 @@ body:has(.detail-pane .pane[data-foot]) .toasts { bottom: calc(var(--h-foot) + v
 .list-pane.kb-pane { --col-w: 100%; --col-pad: var(--sp-24); }
 .kb-pane .tb { padding-right: var(--sp-16); container: kbbar / inline-size; }
 .kb-pane .tb-right { gap: var(--sp-12); }
+/* 这几页按自己这一栏的宽窄排（后台没开那一行放哪，offlineNote.css），不按整扇窗口：侧栏开着关着宽度不一样 */
+.kb-pane .scroller { container: kbpane / inline-size; }
 /* 图墙都铺满这一栏（第 32 张工单；视频的界面整理第 06 张起也是）：工具栏的标题对着图墙的左线（row-x） */
 .list-pane:is(.gallery-pane, .video-pane) { --col-w: 100%; }
 

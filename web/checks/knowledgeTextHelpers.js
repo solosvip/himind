@@ -130,7 +130,8 @@ window.__text = (() => {
   const crossed = (list, lines) => lines.flatMap((line) => {
     const roll = line.closest(ROLLS);
     if (!roll) return [];
-    const view = roll.getBoundingClientRect();
+    // 顶上淡没了的那一截看不见，线从那儿过不算穿过上面浮着的字
+    const view = cutOf(roll) ?? roll.getBoundingClientRect();
     const points = outline(line);
     return list.filter((one) => !one.layer).filter((one) => {
       if (one.roll?.el === roll) return points.some((point) => inside(one.ink, point));

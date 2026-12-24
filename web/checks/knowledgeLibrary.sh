@@ -159,6 +159,7 @@ open_list d0000000001
 check "知识点（520x400）：「只看」收成一颗按钮（防：一整排把别的挤出屏幕）" \
   "getComputedStyle(document.querySelector('.kb-only-wide')).display === 'none'
     && document.querySelector('.kb-only-narrow button').getBoundingClientRect().width > 0"
+settle # 刚开出列表：晚到的「改大小、滚动」落在刚开的菜单上会把它关掉
 ab eval "document.querySelector('.kb-only-narrow button').click()" >/dev/null
 ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) button')" >/dev/null 2>&1 || true
 ab eval "[...document.querySelectorAll('.menu:not([data-leaving]) button')].find((b) => b.textContent.includes('数据')).click()" >/dev/null

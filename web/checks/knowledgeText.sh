@@ -3,6 +3,7 @@
 # 图只在 HIMIND_KN_SHOTS 指了地方时存。每个 ✓ 后面写着它防什么问题。
 X=window.__text
 source $here/lib/knowledgePages.zsh
+[[ -z ${HIMIND_KN_SHOTS:-} ]] || mkdir -p $HIMIND_KN_SHOTS
 
 # 现在开着的这一页叫 $1：三种窗口大小各看一遍；$2 是怎么看，不写就是停稳了看一眼
 fits() {
@@ -49,7 +50,8 @@ fits 原文变了的主题 eachClaim
 no_page_errors "知识库：主题页另外几种的字和线"
 fi
 
-if section 4 五种列表; then
+# 五种分两串跑：一串三种、一串两种（一串别超过二十秒）
+if section 4 知识点、提示词、写作方法三张列表; then
 to_kb "" knowledgeTextHelpers.js
 to_page '[data-kb-row=d0000000001]' .kb-wv
 fits 知识点
@@ -57,14 +59,19 @@ to_page '[data-kb-row=d0000000002]' .kb-card
 fits 提示词
 to_page '[data-kb-row=d0000000003]' .kb-op
 fits 写作方法
+no_page_errors "知识库：知识点、提示词、写作方法三张列表的字和线"
+fi
+
+if section 5 选题、工具两张列表; then
+to_kb "" knowledgeTextHelpers.js
 to_page '[data-kb-row=d0000000004]' .kb-pi
 fits 选题
 to_page '[data-kb-row=d0000000005]' .kb-tool
 fits 工具
-no_page_errors "知识库：五种列表的字和线"
+no_page_errors "知识库：选题、工具两张列表的字和线"
 fi
 
-if section 5 五种条目页; then
+if section 6 知识点、提示词、写作方法的条目页; then
 to_kb "" knowledgeTextHelpers.js
 to_page '[data-kb-row=d0000000001]' .kb-wv
 to_page .kb-wv-src '.kb-en h1'
@@ -75,11 +82,16 @@ fits 提示词的条目页
 to_page '[data-kb-row=d0000000003]' .kb-op
 to_page .kb-op-open '.kb-en h1'
 fits 写作方法的条目页
+no_page_errors "知识库：知识点、提示词、写作方法三种条目页的字和线"
+fi
+
+if section 7 选题、工具的条目页; then
+to_kb "" knowledgeTextHelpers.js
 to_page '[data-kb-row=d0000000004]' .kb-pi
 to_page .kb-pi-open '.kb-en h1'
 fits 选题的条目页
 to_page '[data-kb-row=d0000000005]' .kb-tool
 to_page .kb-tool-open '.kb-en h1'
 fits 工具的条目页
-no_page_errors "知识库：五种条目页的字和线"
+no_page_errors "知识库：选题、工具两种条目页的字和线"
 fi
