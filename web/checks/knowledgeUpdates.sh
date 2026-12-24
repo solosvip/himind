@@ -12,6 +12,8 @@ open_updates() {
   ab wait --fn "!!document.querySelector('[data-kb-row=$1]')" >/dev/null 2>&1 || true
   ab eval "document.querySelector('[data-kb-row=$1]').click()" >/dev/null
 }
+# 开着的那个小面板（关掉的那个淡出时还在页面上，不能算进来）
+open_panel='.panel:not([data-leaving])'
 # 第 $1 项里写着 $2 的那颗按钮
 press() {
   ab eval "[...document.querySelectorAll('.kb-wt')[$1].querySelectorAll('button')].find((b) => b.textContent === '$2').click()" >/dev/null
@@ -59,20 +61,21 @@ expect "撤销：变回原来那样（防：撤销了还写着已归入）" "doc
 
 press 0 新建主题
 expect "新建主题：问放在哪，相近主题那一支排在最前（防：要在一长列里自己找）" \
-  "document.querySelector('.pick .pick-row .pick-name')?.textContent === '手冲'"
+  "document.querySelector('$open_panel .pick-row .pick-name')?.textContent === '手冲'"
 ab screenshot "$shots/知识库-待归类-放在哪.png" >/dev/null 2>&1
-ab eval "document.querySelector('.pick .pick-row').click()" >/dev/null
+ab eval "document.querySelector('$open_panel .pick-row').click()" >/dev/null
 expect "点一个分支：写着新建在哪下面（防：不知道建到哪去了）" "$(row_text 0).includes('已在「手冲」下新建主题')"
 
 press 1 移动到
-expect "移动到：列出主题（防：面板是空的）" "document.querySelectorAll('.pick .pick-row').length > 3"
-ab eval "(() => { const i = document.querySelector('.pick input');
+expect "移动到：列出主题（防：面板是空的）" "document.querySelectorAll('$open_panel .pick-row').length > 3"
+ab eval "(() => { const i = document.querySelector('$open_panel input');
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '浇水');
   i.dispatchEvent(new Event('input', { bubbles: true })); })()" >/dev/null
 expect "打字筛：只剩对得上的（防：打了字没反应）" \
-  "[...document.querySelectorAll('.pick .pick-row')].every((r) => r.textContent.includes('浇水')) && document.querySelectorAll('.pick .pick-row').length > 0"
-ab eval "document.querySelector('.pick input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))" >/dev/null
-expect "回车：挑中亮着的那一个（防：只能用鼠标点）" "$(row_text 1).includes('已移到「') && !document.querySelector('.pick')"
+  "[...document.querySelectorAll('$open_panel .pick-row')].every((r) => r.textContent.includes('浇水')) &&
+  document.querySelectorAll('$open_panel .pick-row').length > 0"
+ab eval "document.querySelector('$open_panel input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))" >/dev/null
+expect "回车：挑中亮着的那一个（防：只能用鼠标点）" "$(row_text 1).includes('已移到「') && !document.querySelector('$open_panel')"
 
 press 2 不归类
 expect "不归类：这一项变淡、叶子收起来（防：看着和没办一样）" \
