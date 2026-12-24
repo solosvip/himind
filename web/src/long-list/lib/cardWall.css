@@ -14,3 +14,7 @@
   padding: 0;
   list-style: none;
 }
+
+/* 分段的名字那一栏：不占地方地压在墙上面一层，每段一条，名字在自己这一条里停在顶上 */
+.card-wall-rails { position: relative; height: 0; }
+.card-wall-rail { position: absolute; left: var(--wall-pad, var(--row-x)); width: var(--wall-lead, 0px); }

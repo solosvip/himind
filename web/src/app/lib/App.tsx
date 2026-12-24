@@ -32,7 +32,8 @@ import { DropVeil } from '../../drop';
 import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../item-list';
 import { InboxPage, useInbox } from '../../inbox';
 import { openSaveToLibrary, ProgressSheet, SaveSheet, useAnnounceDone } from '../../save-to-library';
-import { knownName, useTopicTotal } from '../../knowledge';
+import { stepEntry, useSourceMarks } from '../../library';
+import { knownName, useKbCount } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
 import {
   authorPage,
@@ -178,6 +179,8 @@ export function App({ shell }: { shell: WindowShell }) {
   const layout = layoutWith(sidebarWanted);
   const peek = usePeek(() => sidebar.current, layout.sidebar === 'closed');
   const motion = useDetailMotion(layout.mode, opened, here);
+  // 从知识库条目点原话过来的：详情里标黄的是那一句
+  const detailMarks = useSourceMarks(motion.shown?.id) ?? searchMarks;
   useCoverSlide(win, motion.pane, layout.mode, layout.list);
 
   // 在浮出来的侧栏里选了一项：收回；换了一页、详情没了：退出铺满
@@ -267,7 +270,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
   const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
     openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
-    list: kbHere ? () => {} : listKey };
+    list: kbHere ? stepEntry : listKey };
   useWindowCommands(shell, { ...run, reach: browse.reach }, {
     sidebar: sidebarShown,
     full: layout.mode === 'full',
@@ -288,7 +291,7 @@ export function App({ shell }: { shell: WindowShell }) {
 
   const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, directory };
   const listCount = listed && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
-  const kbTotal = useTopicTotal(shell, kbHere && !nav.page.path.length);
+  const kbTotal = useKbCount(shell, kbHere, nav.page.path);
   const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, list: listCount };
   const pane = paneOf(at, source.look, counts);
   const titleHere = !listed || collected.size > 0 || trash || category !== null || author !== null || search ? titleOf(nav.page) : '';
@@ -375,7 +378,7 @@ export function App({ shell }: { shell: WindowShell }) {
               `已选 ${picked.length} 条`
             ) : settings ? (
               settingsTitle(nav.page, settings)
-            ) : kbHere && nav.page.path[1] ? (
+            ) : kbHere && nav.page.path[1] && nav.page.path[0] !== 'list' ? (
               <KnowledgeCrumbs shell={shell} path={nav.page.path} />
             ) : listed && viewedAuthor ? (
               <>
@@ -451,7 +454,7 @@ export function App({ shell }: { shell: WindowShell }) {
           shell={shell}
           shown={motion.shown}
           hits={items.hits}
-          marks={searchMarks}
+          marks={detailMarks}
           pane={motion.pane}
           inner={motion.inner}
           open={opened !== null}

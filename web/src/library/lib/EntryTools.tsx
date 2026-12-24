@@ -1,0 +1,69 @@
+// 条目页工具栏右边：上一条、下一条；星标、更多（改标题和摘要、移出知识库）。
+import type { Entry, WindowShell } from '../../bridge';
+import { changeKnowledge, neighbours, useDirections, useEntry, useEntryList } from '../../knowledge';
+import { kbPage, navBack, navReplace } from '../../nav';
+import { CapButton, Capsule, openMenu, showToast } from '../../parts';
+import { useKeyText } from '../../shortcuts';
+import { setEditing } from './editing';
+
+export const turnTo = (id: string) => navReplace(kbPage(['entry', id]));
+
+async function remove(shell: WindowShell, entry: Entry): Promise<void> {
+  const done = await changeKnowledge(shell, { op: 'remove', id: entry.id });
+  if (!done.ok) return void showToast(`无法移出知识库：${done.message}`, { icon: 'alert' });
+  navBack();
+  const undo = () => void changeKnowledge(shell, { op: 'undo', turn: done.value.turn });
+  showToast('已移出知识库', { actions: [{ label: '撤销', onClick: undo }] });
+}
+
+async function star(shell: WindowShell, entry: Entry): Promise<void> {
+  const done = await changeKnowledge(shell, { op: 'star', id: entry.id, on: !entry.starred });
+  if (!done.ok) showToast(`无法${entry.starred ? '取消星标' : '标星'}：${done.message}`, { icon: 'alert' });
+}
+
+/** 前后两条照那个方向的列表：要先有那一份（从主题页直接进来的也翻得动） */
+function Turn({ shell, entry, grouped }: { shell: WindowShell; entry: Entry; grouped: boolean }) {
+  useEntryList(shell, entry.direction.id, grouped);
+  const { prev, next } = neighbours(shell, entry.direction.id, entry.id);
+  const key = useKeyText();
+  return (
+    <Capsule>
+      <CapButton icon="up" label="上一条" shortcut={key('prev')} disabled={!prev} onClick={() => prev && turnTo(prev)} />
+      <CapButton icon="down" label="下一条" shortcut={key('next')} disabled={!next} onClick={() => next && turnTo(next)} />
+    </Capsule>
+  );
+}
+
+export function EntryTools({ shell, id }: { shell: WindowShell; id: string }) {
+  const { entry } = useEntry(shell, id);
+  const { directions } = useDirections(shell);
+  if (entry.phase !== 'ready' || directions?.phase !== 'ready') return null;
+  const value = entry.value;
+  const direction = directions.value.directions.find((one) => one.id === value.direction.id);
+  const more = (event: { currentTarget: HTMLElement }) =>
+    openMenu(
+      event.currentTarget,
+      [
+        { label: '改标题', onSelect: () => setEditing({ id, field: 'title' }) },
+        { label: '改摘要', onSelect: () => setEditing({ id, field: 'summary' }) },
+        { kind: 'separator' },
+        { label: '移出知识库', danger: true, onSelect: () => void remove(shell, value) },
+      ],
+      { align: 'end' },
+    );
+  return (
+    <>
+      {direction && <Turn shell={shell} entry={value} grouped={direction.use === 'copy' || direction.use === 'read' || direction.use === 'open'} />}
+      <Capsule>
+        <CapButton
+          icon={value.starred ? 'starFill' : 'star'}
+          tone="star"
+          label={value.starred ? '取消星标' : '标星'}
+          pressed={value.starred}
+          onClick={() => void star(shell, value)}
+        />
+        <CapButton icon="more" label="更多" aria-haspopup="menu" onClick={more} />
+      </Capsule>
+    </>
+  );
+}

@@ -68,10 +68,9 @@
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
 #   tasks.sh    后台任务、本地模型和本地处理（正式版里知识库藏着时侧栏没有任务）（第 1 段第 34 张工单）
 #   knowledge.sh 知识库那几页（正式版里藏着；知识树、分支页、左栏，三种窗口大小，名字压不压、走进去走回来）
-#   knowledgeTopic.sh 知识库的主题页（三种窗口大小，点句子换依据、点来源去收藏再返回）
-#   knowledgeEdit.sh 再接着：主题页上改内容（标星、改名、改段落和句子、撤回、没存成）
-#   knowledgeSave.sh 存到知识库（详情那颗按钮、L、几条一起、拖到侧栏、小窗里勾哪几样、侧栏进度、进度窗口、做完说一声）
-#   knowledgeSettings.sh 设置「知识库」里的拆解方向（开关、拖动排序、管理窗口、新建删除、试跑）
+#   knowledgeTopic.sh、knowledgeEdit.sh 主题页（点句子换依据、点来源去收藏再返回）和在页上改内容（标星、改名、改段落和句子、撤回）
+#   knowledgeSave.sh 存到知识库（小窗里勾哪几样、侧栏进度、进度窗口、做完说一声）；knowledgeSettings.sh 设置里的拆解方向
+#   knowledgeLibrary.sh 知识库的五种列表和条目页
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
 #   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
@@ -333,7 +332,8 @@ chains=(
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"
   "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "xhsVideo" "douyinVideo"
-  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeTopic knowledgeEdit" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail"
+  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeTopic knowledgeEdit"
+  "knowledgeLibrary" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail"
   "restoreArticle" "wechatVideoText"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
 )

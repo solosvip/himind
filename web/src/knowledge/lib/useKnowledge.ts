@@ -1,7 +1,8 @@
 // 页面用的那一层：一扇窗口里同一份数据只要一回。
 import { useSyncExternalStore } from 'react';
-import type { Changed, Directions, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
+import type { Changed, Directions, Entry, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
 import { createAsk, type Ask, type Asked } from './asked';
+import { createPages, type Listing, type Pages } from './entryPages';
 import { wholeBranch } from './wholeBranch';
 
 interface Held {
@@ -9,6 +10,8 @@ interface Held {
   branches: Map<string, Ask<KnowledgeBranch>>;
   topics: Map<string, Ask<Topic>>;
   directions?: Ask<Directions>;
+  lists: Map<string, Pages>;
+  entries: Map<string, Ask<Entry>>;
 }
 
 const windows = new WeakMap<WindowShell, Held>();
@@ -16,7 +19,7 @@ const windows = new WeakMap<WindowShell, Held>();
 function heldOf(shell: WindowShell): Held {
   const found = windows.get(shell);
   if (found) return found;
-  const made: Held = { branches: new Map(), topics: new Map() };
+  const made: Held = { branches: new Map(), topics: new Map(), lists: new Map(), entries: new Map() };
   windows.set(shell, made);
   return made;
 }
@@ -43,10 +46,23 @@ function topicOf(shell: WindowShell, id: string): Ask<Topic> {
 
 const directionsOf = (shell: WindowShell): Ask<Directions> => (heldOf(shell).directions ??= createAsk(shell, () => shell.knowledge.directions()));
 
-/** 拆解方向（左栏一个方向一行、列表照它排）；active 是假的时候不去要 */
-export function useDirections(shell: WindowShell, active = true): { directions: Asked<Directions> | undefined; again(): void } {
-  const ask = active ? directionsOf(shell) : null;
-  return { directions: useSyncExternalStore(ask ? ask.subscribe : nothing, () => ask?.get()), again: () => ask?.again() };
+function listOf(shell: WindowShell, direction: string, grouped: boolean): Pages {
+  const { lists } = heldOf(shell);
+  const key = `${direction}${grouped ? ' grouped' : ''}`;
+  const found = lists.get(key);
+  if (found) return found;
+  const made = createPages(shell, (offset, group) => shell.knowledge.entries(direction, offset, group), grouped);
+  lists.set(key, made);
+  return made;
+}
+
+function entryOf(shell: WindowShell, id: string): Ask<Entry> {
+  const { entries } = heldOf(shell);
+  const found = entries.get(id);
+  if (found) return found;
+  const made = createAsk(shell, () => shell.knowledge.entry(id));
+  entries.set(id, made);
+  return made;
 }
 
 /** 整棵树 */
@@ -64,6 +80,15 @@ export function useTopicTotal(shell: WindowShell, active: boolean): number | und
     const tree = ask?.get();
     return tree?.phase === 'ready' ? tree.value.totals.topics : undefined;
   });
+}
+
+/** 工具栏标题后面那个数：知识树是一共几个主题，一个方向的列表是拆出了几个条目；别的页不写 */
+export function useKbCount(shell: WindowShell, active: boolean, path: readonly string[]): number | undefined {
+  const [kind, id] = path;
+  const topics = useTopicTotal(shell, active && !path.length);
+  const { directions } = useDirections(shell, active && kind === 'list');
+  if (kind !== 'list') return topics;
+  return directions?.phase === 'ready' ? directions.value.directions.find((one) => one.id === id)?.entries : undefined;
 }
 
 /** 一个主题挂在哪几层下面（左栏跟着走用）；不在主题页时不去要 */
@@ -85,11 +110,57 @@ export function useTopic(shell: WindowShell, id: string): { topic: Asked<Topic>;
   return { topic: useSyncExternalStore(ask.subscribe, ask.get), again: ask.again };
 }
 
+/** 拆解方向（左栏一个方向一行、列表照它排）；active 是假的时候不去要 */
+export function useDirections(shell: WindowShell, active = true): { directions: Asked<Directions> | undefined; again(): void } {
+  const ask = active ? directionsOf(shell) : null;
+  return { directions: useSyncExternalStore(ask ? ask.subscribe : nothing, () => ask?.get()), again: () => ask?.again() };
+}
+
+/** 一个方向下的条目 */
+export function useEntryList(shell: WindowShell, direction: string, grouped: boolean): { list: Asked<Listing>; pages: Pages } {
+  const pages = listOf(shell, direction, grouped);
+  return { list: useSyncExternalStore(pages.subscribe, pages.get), pages };
+}
+
+/** 一个条目的页 */
+export function useEntry(shell: WindowShell, id: string): { entry: Asked<Entry>; again(): void } {
+  const ask = entryOf(shell, id);
+  return { entry: useSyncExternalStore(ask.subscribe, ask.get), again: ask.again };
+}
+
+/** 一个条目是哪个方向的（左栏那一行亮着用）；不在条目页时不去要 */
+export function useEntryDirection(shell: WindowShell, id: string | undefined): string | undefined {
+  const ask = id ? entryOf(shell, id) : null;
+  const held = useSyncExternalStore(ask ? ask.subscribe : nothing, () => ask?.get());
+  return held?.phase === 'ready' ? held.value.direction.id : undefined;
+}
+
+/** 同一个方向里排在它前面、后面的那一条（↑↓ 换着看），照列表要过的那些算 */
+export function neighbours(shell: WindowShell, direction: string, id: string): { prev?: string; next?: string } {
+  const lists = heldOf(shell).lists;
+  const held = (lists.get(direction) ?? lists.get(`${direction} grouped`))?.get();
+  if (held?.phase !== 'ready') return {};
+  const rows = held.value.sections.flatMap((section) => section.rows);
+  const at = rows.findIndex((row) => row.id === id);
+  return at < 0 ? {} : { prev: rows[at - 1]?.id, next: rows[at + 1]?.id };
+}
+
 /** 改一样东西。改成了把动到的主题重新要一次（后台随后也会说知识库变了）；没改成原样交回原因 */
 export async function changeKnowledge(shell: WindowShell, change: KnowledgeChange): Promise<Result<Changed>> {
   const done = await shell.knowledge.change(change);
-  if (done.ok) for (const id of done.value.topics) heldOf(shell).topics.get(id)?.again();
+  if (!done.ok) return done;
+  const held = heldOf(shell);
+  for (const id of done.value.topics) held.topics.get(id)?.again();
+  // 改的是条目：它那一页、摆着它的列表也重要一遍
+  if ('id' in change) {
+    held.entries.get(change.id)?.again();
+    for (const pages of held.lists.values()) if (holds(pages.get(), change.id)) pages.again();
+  }
   return done;
+}
+
+function holds(list: Asked<Listing>, id: string): boolean {
+  return list.phase === 'ready' && list.value.sections.some((section) => section.rows.some((row) => row.id === id));
 }
 
 function inTree(nodes: readonly TreeNode[], id: string): string | undefined {
@@ -103,7 +174,12 @@ function inTree(nodes: readonly TreeNode[], id: string): string | undefined {
 
 /** 已经要来的数据里，这个号叫什么（工具栏的标题、「返回 …」用）；还没见过的回 undefined */
 export function knownName(shell: WindowShell, id: string): string | undefined {
-  const { tree, branches, topics } = heldOf(shell);
+  const { tree, branches, topics, entries, directions } = heldOf(shell);
+  const read = entries.get(id)?.get();
+  if (read?.phase === 'ready') return read.value.title;
+  const named = directions?.get();
+  const direction = named?.phase === 'ready' ? named.value.directions.find((one) => one.id === id) : undefined;
+  if (direction) return direction.name;
   const open = topics.get(id)?.get();
   if (open?.phase === 'ready') return open.value.name;
   const whole = tree?.get();

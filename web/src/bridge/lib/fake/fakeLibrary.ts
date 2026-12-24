@@ -1,7 +1,7 @@
 // 假外框的知识库条目：照后台回的样子编（样例在 app/Tests/Samples/knowledge/ 的 directions、entries、entry）。
 // 第几条是照号算出来的，编多少条都一样快；每个方向默认几十条，页面地址写 ?kbentries=30000 就每个方向编三万条，?kbentries=0 看空着的样子。
 import type { WireItem } from '../protocol';
-import { KNOWLEDGE_DIRECTIONS_PATH, KNOWLEDGE_ENTRIES_PATH, KNOWLEDGE_ENTRY_PATH } from '../knowledge/api';
+import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_DIRECTIONS_PATH, KNOWLEDGE_ENTRIES_PATH, KNOWLEDGE_ENTRY_PATH } from '../knowledge/api';
 import { AUTHORS, CLAIMS, DIRECTIONS, GROUPS, LINES, PROMPTS, TITLES, TOPICS, type FakeUse } from './fakeLibraryWords';
 import { picture } from './pictures';
 
@@ -78,6 +78,12 @@ function claimsOf(d: Direction, i: number) {
   });
 }
 
+/** 这扇窗口里用户改过的：标星、改字、移出知识库 */
+const changes = new Map<string, { starred?: boolean; edited?: Record<string, string>; removed?: boolean }>();
+
+/** 哪几条是视频提示词（带时长和切点）。第一张垫的是全白的图，也带上：白图上的刻度看不看得清才看得出来 */
+const filmed = (i: number) => (i === 0 || i % PROMPTS.length === 1 ? { seconds: 15, cuts: [4, 9] } : {});
+
 /** 一个方向的第 i 条。知识点是两三条一条收藏，别的一条一条收藏 */
 function row(d: Direction, i: number, items: readonly WireItem[]) {
   const seed = d.use === 'look' ? Math.floor(i / 2) * 3 + 1 : i * 3 + Number(d.id.slice(-1));
@@ -89,18 +95,19 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
   const fields = {
     look: [],
     copy: [{ name: '用途', text: group }, ...(i % 2 ? [{ name: '适用模型', text: pick(['图像模型', '视频模型', '对话模型'], i) }] : [])],
-    read: [{ name: '招数', text: group }],
+    read: [{ name: '内容类型', text: group }],
     pick: [{ name: '目标读者', text: pick(['早上赶时间的人', '第一次养植物的人', '周末自己修车的人'], i) }, { name: '时效', text: pick(['一直能写', '这个季节', '这周'], i) }],
     open: [{ name: '用途', text: group }, { name: '价格', text: pick(['免费', '买断', '按月'], i) }],
   }[d.use];
   const take = {
     look: undefined,
-    copy: { text: long.slice(0, 300), more: long.length > 300, ...(i % PROMPTS.length === 1 ? { seconds: 15, cuts: [4, 9] } : {}) },
+    copy: { text: long.slice(0, 300), more: long.length > 300, ...filmed(i) },
     read: { text: `${quoteOf(seed, items)}` },
     pick: undefined,
     open: { url: `https://example.com/tool-${i % 40}` },
   }[d.use];
   const claims = d.use === 'look' ? claimsOf(d, i) : undefined;
+  const mine = changes.get(idOf(d, i));
   return {
     id: idOf(d, i),
     title,
@@ -111,11 +118,12 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
     item: itemOf(seed, items),
     made_at: at(i),
     updated_at: at(i),
-    edited: false,
-    starred: i % 9 === 4,
+    edited: !!mine?.edited,
+    starred: mine?.starred ?? i % 9 === 4,
     outdated: i % 23 === 7,
     topics: claims ? [...new Map(claims.flatMap((one) => (one.topic ? [[one.topic.id, one.topic]] : []))).values()] : [],
     ...(claims ? { claims } : {}),
+    ...mine?.edited,
   };
 }
 
@@ -150,10 +158,35 @@ const BODY: Record<FakeUse, string> = {
   open: '## 适用场景\n\n一只手拿着壶，腾不出手记时间的时候。\n\n## 上手步骤\n\n打开网页，点开始，照常冲。\n\n## 使用条件\n\n手机或电脑上有浏览器。\n\n## 缺点\n\n记录只存在本机，换一台就没有了。',
 };
 
-function page(id: string, items: readonly WireItem[]) {
+/** 和后台拆出来的一样：提示词全文在「提示词」那一栏的代码块里，写作方法的头一栏是第一句原话 */
+function bodyOf(use: FakeUse, text: string, quote: string): string {
+  if (use === 'copy') return `## 提示词\n\n\`\`\`\n${text}\n\`\`\`\n\n${BODY.copy}`;
+  return use === 'read' ? `## 第一句\n\n> ${quote}\n\n${BODY.read}` : BODY[use];
+}
+
+/** 号对应哪个方向的第几条；不是编出来的号回 null */
+function placeOf(id: string): { d: Direction; i: number } | null {
   const d = DIRECTIONS.find((one) => one.id.endsWith(id.slice(1, 2)));
   const i = Number(id.slice(2));
-  if (!d || !Number.isInteger(i) || i >= countOf(d.use) || id !== idOf(d, i)) return null;
+  return d && Number.isInteger(i) && i < countOf(d.use) && id === idOf(d, i) && !changes.get(id)?.removed ? { d, i } : null;
+}
+
+/** 改一个条目；不是条目回 null（那是树上的东西） */
+function change(body: string | undefined): { status: number; body: unknown } | null {
+  const want = JSON.parse(body ?? '{}') as { op?: string; id?: string; field?: string; text?: string; on?: boolean };
+  if (!want.id || !placeOf(want.id)) return null;
+  const mine = changes.get(want.id) ?? {};
+  if (want.op === 'star') changes.set(want.id, { ...mine, starred: !!want.on });
+  else if (want.op === 'edit') changes.set(want.id, { ...mine, edited: { ...mine.edited, [want.field ?? '']: want.text ?? '' } });
+  else if (want.op === 'remove') changes.set(want.id, { ...mine, removed: true });
+  else return null;
+  return { status: 200, body: { turn: 'r0000000001', topics: [] } };
+}
+
+function page(id: string, items: readonly WireItem[]) {
+  const found = placeOf(id);
+  if (!found) return null;
+  const { d, i } = found;
   const head = row(d, i, items);
   const quote = quoteOf(d.use === 'look' ? Math.floor(i / 2) * 3 + 1 : i * 3 + Number(d.id.slice(-1)), items);
   const said = (head.claims ?? []).map((one, k) => ({
@@ -162,13 +195,13 @@ function page(id: string, items: readonly WireItem[]) {
     ...(one.state === 'settled' ? { settled: { claim: `s${pad(i * 4 + k)}`, relation: 'same' } } : {}),
     ...(one.state === 'waiting' ? { waiting: 'w0000000001' } : {}),
   }));
-  const full = d.use === 'copy' ? { text: PROMPTS[i % PROMPTS.length]!, ...(i % PROMPTS.length === 1 ? { seconds: 15, cuts: [4, 9] } : {}) } : head.take;
+  const full = d.use === 'copy' ? { text: PROMPTS[i % PROMPTS.length]!, ...filmed(i) } : head.take;
   const other = DIRECTIONS.filter((one) => one !== d && i < countOf(one.use)).slice(0, 2);
   return {
     ...head,
     ...(full ? { take: full } : {}),
     direction: ref(d),
-    body: BODY[d.use],
+    body: bodyOf(d.use, full?.text ?? '', quote),
     quotes: d.use === 'look' ? [] : [{ text: quote, state: 'found' }],
     claims: said,
     made: { direction_version: 'a1b2c3d4e5f6', current: !head.outdated, model: '示例模型', at: head.made_at },
@@ -180,7 +213,14 @@ function page(id: string, items: readonly WireItem[]) {
   };
 }
 
-export function answerLibrary(method: string, path: string, query: URLSearchParams, items: readonly WireItem[] = []): { status: number; body: unknown } | null {
+export function answerLibrary(
+  method: string,
+  path: string,
+  query: URLSearchParams,
+  items: readonly WireItem[] = [],
+  sent?: string,
+): { status: number; body: unknown } | null {
+  if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return change(sent);
   if (method !== 'GET') return null;
   if (path === KNOWLEDGE_DIRECTIONS_PATH) {
     const directions = DIRECTIONS.map((d) => ({

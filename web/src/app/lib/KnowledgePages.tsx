@@ -1,14 +1,22 @@
 // 知识库那几页（藏着：Shell.later）：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
 import { useMemo } from 'react';
-import type { WindowShell } from '../../bridge';
+import type { SourceItem, WindowShell } from '../../bridge';
 import { useBranch, useTopic, useTree } from '../../knowledge';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
+import { EntrySheet, EntryTools, LibraryPage, ListTools } from '../../library';
 import { kbPage, navGo, pageKey } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
 import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
 
 /** 让 page 那一页打开 id 这一条 */
 type Reach = (page: string, id: number) => void;
+
+/** 点来源：去那条收藏所在的来源页打开它；工具栏有「‹」回到原来那一页 */
+const toItem = (reach: Reach) => (item: SourceItem) => {
+  const page = { source: item.source, path: [] };
+  reach(pageKey(page), item.id!);
+  navGo(page);
+};
 
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
@@ -60,12 +68,7 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
       topic={topic.value}
       now={now}
       onOpenTopic={(next) => navGo(kbPage(['topic', next]))}
-      // 点来源：去那条收藏所在的来源页打开它；工具栏有「‹」回到这个主题
-      onOpenItem={(item) => {
-        const page = { source: item.source, path: [] };
-        reach(pageKey(page), item.id!);
-        navGo(page);
-      }}
+      onOpenItem={toItem(reach)}
       onOpenUrl={(url) => shell.openLink(url)}
     />
   );
@@ -74,16 +77,21 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
 export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; path: readonly string[]; reach: Reach }) {
   const [kind, id] = path;
   if (kind === 'topic' && id) return <TopicPage shell={shell} id={id} reach={reach} />;
+  if (kind === 'list' && id) return <LibraryPage shell={shell} id={id} />;
+  if (kind === 'entry' && id) return <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} />;
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} />;
 }
 
-/** 工具栏右边那颗：放大镜，把光标放进底下的提问框 */
-/** 工具栏右边那一组：主题页是星标和更多，别的页是提问 */
+/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条；别的页是提问（放大镜，把光标放进底下的提问框），列表页前面还有挑和找 */
 export function KbTools({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
   if (path[0] === 'topic' && path[1]) return <TopicTools shell={shell} id={path[1]} />;
+  if (path[0] === 'entry' && path[1]) return <EntryTools shell={shell} id={path[1]} />;
   return (
-    <Capsule>
-      <CapButton icon="search" label="向知识库提问" onClick={focusAsk} />
-    </Capsule>
+    <>
+      {path[0] === 'list' && path[1] && <ListTools shell={shell} id={path[1]} />}
+      <Capsule>
+        <CapButton icon="search" label="向知识库提问" onClick={focusAsk} />
+      </Capsule>
+    </>
   );
 }

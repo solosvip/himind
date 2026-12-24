@@ -1,0 +1,12 @@
+/* 视频提示词的时间线（定稿 条目页）：一根横线、换镜头处一道竖道、下面是秒数。 */
+.kb-beat { position: relative; height: calc(var(--sp-32) + var(--sp-6)); margin: var(--kb-s34) 0 0; text-align: left; }
+.kb-beat > i { position: absolute; left: 0; right: 0; top: var(--sp-8); height: 1px; background: var(--c-kb-silk-2); }
+.kb-beat > span { position: absolute; top: var(--sp-2); width: 1px; height: calc(var(--sp-12) + 1px); background: var(--c-kb-silk-2); }
+/* 头一道的秒数靠左、末一道的靠右，别的居中，才不伸出这根线 */
+.kb-beat > span[data-end] { translate: -100% 0; }
+.kb-beat em {
+  position: absolute; top: calc(var(--sp-16) + var(--sp-2)); left: 0; translate: -50% 0; white-space: nowrap;
+  font: var(--type-caption); font-style: normal; font-variant-numeric: tabular-nums; color: var(--c-text-2);
+}
+.kb-beat > span:first-of-type em { translate: none; }
+.kb-beat > span[data-end] em { left: 1px; translate: -100% 0; }

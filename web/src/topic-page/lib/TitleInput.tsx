@@ -2,16 +2,19 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { isComposing } from '../../parts';
 import { fitHeight } from './Editor';
+import './topicEdit.css';
 
 interface TitleInputProps {
   value: string;
   /** 上次没存成时打的字 */
   draft?: string;
+  /** 改的是什么（读屏念的） */
+  label?: string;
   onSave(text: string): void;
   onCancel(): void;
 }
 
-export function TitleInput({ value, draft, onSave, onCancel }: TitleInputProps) {
+export function TitleInput({ value, draft, label = '主题名称', onSave, onCancel }: TitleInputProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
   // 打开框那一刻的名字：有没有改过照它算。后台这时改了名，没动字就回车不把新名字盖回去
@@ -43,7 +46,7 @@ export function TitleInput({ value, draft, onSave, onCancel }: TitleInputProps) 
       <textarea
         ref={field}
         className="tp-title-input"
-        aria-label="主题名称"
+        aria-label={label}
         rows={1}
         defaultValue={draft ?? value}
         onInput={fit}

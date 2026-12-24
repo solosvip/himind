@@ -6,6 +6,7 @@
 // 列宽的范围从卡片墙自己的样式里读（--wall-col-min、--wall-col-w、--wall-col-max，cardWall.css 默认是图文卡片的，视频网格改成自己的；
 // 上下两张隔多远 --wall-vgap，图片墙改小）；
 // aligned 是一排排对齐（视频网格，第 33 张工单），不写是错开排。
+// sections 是分段：每段左边一栏放它的名字（知识库的提示词墙照用途分组），左边空出多宽读 --wall-lead。
 import { Fragment, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { reducedMotion, RowList, scrollParent, tokenMs, tokenPx, tokenText } from '../../parts';
 import type { RowKey } from './heights';
@@ -41,6 +42,8 @@ export interface CardWallProps<R> {
   header?: ReactNode;
   /** 一排排对齐（视频网格）；不写是错开排（瀑布流） */
   aligned?: boolean;
+  /** 分段：from 是这一段第一张在 rows 里排第几（从小到大），head 画在这一段左边 */
+  sections?: readonly { key: string; from: number; head: ReactNode }[];
   /** 放在卡片墙最外面那一层上的（竖屏视频的 data-tall） */
   data?: Record<`data-${string}`, string | undefined>;
   ref?: Ref<CardWallHandle>;
@@ -55,12 +58,20 @@ export interface CardWallHandle extends LongListHandle {
 /** 列宽从卡片墙自己的样式里读（还没画出来时读图文卡片的令牌） */
 const specOf = (self: HTMLElement | null, aligned: boolean): WallSpec => {
   const style = self ? getComputedStyle(self) : null;
-  const col = (name: string, token: string) => parseFloat(style?.getPropertyValue(name) ?? '') || tokenPx(token);
+  const set = (name: string) => {
+    const value = parseFloat(style?.getPropertyValue(name) ?? '');
+    return Number.isFinite(value) ? value : undefined;
+  };
+  const col = (name: string, token: string) => set(name) ?? tokenPx(token);
   return {
-    gap: tokenPx('--sp-16'),
+    gap: col('--wall-gap', '--sp-16'),
     vgap: col('--wall-vgap', '--sp-24'),
-    pad: tokenPx('--row-x'),
+    pad: col('--wall-pad', '--row-x'),
     top: tokenPx('--wall-top'),
+    lead: set('--wall-lead'),
+    least: set('--wall-cols-min'),
+    most: set('--wall-cols-max'),
+    apart: set('--wall-apart'),
     min: col('--wall-col-min', '--card-col-min'),
     ideal: col('--wall-col-w', '--card-col-w'),
     max: col('--wall-col-max', '--card-col-max'),
@@ -99,23 +110,33 @@ export function CardWall<R>(props: CardWallProps<R>) {
   const coming = useRef<RowKey | null>(null);
   const reported = useRef<{ rows: readonly R[]; index: number } | null>(null);
   /** 上一次摆好时每张在哪、照多宽摆的：宽度变了让卡片从那里滑过去 */
-  const laid = useRef<{ width: number; at: Map<RowKey, { x: number; y: number }> } | null>(null);
+  const laid = useRef<{ width: number; spots: Wall['spots']; order: ReadonlyMap<string, number> } | null>(null);
+  /** 每张排第几（画着的卡片上写的键是一串字）。几万张时滚一下找几十回，不能一张张比 */
+  const order = useRef<{ rows: readonly R[]; at: ReadonlyMap<string, number> } | null>(null);
+  if (order.current?.rows !== rows) order.current = { rows, at: new Map(rows.map((row, i) => [String(rowKey(row)), i])) };
   /** 工具栏下面那条线离滚动区顶多远 */
   const line = useRef(0);
 
+  const breaks = props.sections?.map((one) => one.from).join(' ');
   const wall = useMemo(
     () =>
-      layoutWall(rows.length, width, spec, (i, colW) => {
-        const row = rows[i]!;
-        const seen = measured.current.get(rowKey(row));
-        return seen && Math.abs(seen.w - colW) < 0.5 ? seen.h : latest.current.estimate(row, colW);
-      }),
+      layoutWall(
+        rows.length,
+        width,
+        spec,
+        (i, colW) => {
+          const row = rows[i]!;
+          const seen = measured.current.get(rowKey(row));
+          return seen && Math.abs(seen.w - colW) < 0.5 ? seen.h : latest.current.estimate(row, colW);
+        },
+        breaks ? new Set(breaks.split(' ').map(Number)) : undefined,
+      ),
     // version：量出新的高以后重算（measured 是可变的）
-    [rows, rowKey, width, spec, version],
+    [rows, rowKey, width, spec, version, breaks],
   );
   const act = useRef({ wall });
   act.current.wall = wall;
-  const indexOf = (key: RowKey) => latest.current.rows.findIndex((row) => latest.current.rowKey(row) === key);
+  const indexOf = (key: RowKey | undefined) => order.current!.at.get(String(key)) ?? -1;
 
   // 换了一批（等着的那张来了就钉它，停在第一条的位置）
   const seen = useRef(rows);
@@ -159,12 +180,12 @@ export function CardWall<R>(props: CardWallProps<R>) {
     if (root.current && follow(root.current) && Math.abs(widthNow.current - width) >= 0.5) return;
     let changed = false;
     for (const el of list.children) {
-      const key = Number((el as HTMLElement).dataset.cardKey);
-      const spot = wall.spots[indexOf(key)];
+      const i = indexOf((el as HTMLElement).dataset.cardKey);
+      const spot = wall.spots[i];
       if (!spot) continue;
       const h = (el as HTMLElement).offsetHeight;
       if (Math.abs(h - spot.h) > 0.5) {
-        measured.current.set(key, { w: wall.colW, h });
+        measured.current.set(latest.current.rowKey(latest.current.rows[i]!), { w: wall.colW, h });
         changed = true;
       }
     }
@@ -229,18 +250,17 @@ export function CardWall<R>(props: CardWallProps<R>) {
   /** 宽度变了：画着的卡片从上一次摆的位置滑到新位置 */
   function slide(list: HTMLOListElement) {
     const before = laid.current;
-    const at = new Map<RowKey, { x: number; y: number }>();
-    wall.spots.forEach((one, i) => at.set(latest.current.rowKey(latest.current.rows[i]!), { x: one.x, y: one.y }));
-    laid.current = { width, at };
+    laid.current = { width, spots: wall.spots, order: order.current!.at };
     if (!before || before.width === width || reducedMotion()) return;
     const ms = tokenMs('--dur-layout');
     if (ms < 1) return;
     for (const el of list.children) {
-      const key = Number((el as HTMLElement).dataset.cardKey);
-      const from = before.at.get(key);
-      const to = at.get(key);
+      const key = (el as HTMLElement).dataset.cardKey!;
+      const from = before.spots[before.order.get(key) ?? -1];
+      const to = wall.spots[indexOf(key)];
       if (!from || !to || (Math.abs(from.x - to.x) < 0.5 && Math.abs(from.y - to.y) < 0.5)) continue;
-      el.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: 'none' }], { duration: ms, easing: tokenText('--ease-layout') });
+      const slid = [{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: 'none' }];
+      el.animate(slid, { duration: ms, easing: tokenText('--ease-layout') });
     }
   }
 
@@ -276,7 +296,7 @@ export function CardWall<R>(props: CardWallProps<R>) {
       eyeOffset: () => calls.current.eyeOffset(),
       vertical: (key, dir) => {
         const all = latest.current.rows;
-        const i = all.findIndex((row) => latest.current.rowKey(row) === key);
+        const i = indexOf(key);
         const to = i < 0 ? null : vertical(act.current.wall, i, dir);
         return to === null ? null : latest.current.rowKey(all[to]!);
       },
@@ -327,6 +347,20 @@ export function CardWall<R>(props: CardWallProps<R>) {
   return (
     <div ref={root} className={props.className ? `card-wall ${props.className}` : 'card-wall'} {...props.data}>
       {props.header}
+      {width > 0 && props.sections && (
+        <div className="card-wall-rails">
+          {props.sections.map((section, k) => {
+            const inside = wall.spots.slice(section.from, props.sections![k + 1]?.from);
+            if (!inside.length) return null;
+            const top = inside[0]!.y;
+            return (
+              <div key={section.key} className="card-wall-rail" style={{ top, height: Math.max(...inside.map((one) => one.y + one.h)) - top }}>
+                {section.head}
+              </div>
+            );
+          })}
+        </div>
+      )}
       <RowList ref={box} className="card-wall-box" aria-label={props.label} style={{ height: wall.height }}>
         {shown.map((i) => {
           const row = rows[i]!;
