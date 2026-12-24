@@ -14,6 +14,8 @@
 
 .tp-editor { margin: 0 0 var(--kb-s22); text-align: left; }
 .tp-editor .text-area { font: inherit; overflow: hidden; }
+/* 原地改一段：框往上多出它自己那圈内边距，字不挪地方，左边那片叶子照旧对着第一行 */
+.tp-part > .tp-editor { margin-top: calc(-1 * var(--sp-8)); }
 .tp-proof .tp-editor { margin: var(--sp-8) 0 0; }
 .tp-proof .tp-editor .text-area { font: var(--type-kb-quote-mid); }
 .tp-editor-foot { display: flex; gap: var(--sp-8); align-items: center; justify-content: flex-end; margin-top: var(--sp-8); }

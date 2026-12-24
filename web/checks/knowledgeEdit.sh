@@ -63,6 +63,7 @@ expect "换一句的标记：依据栏、句子、题目下面那排数一起换
 ab eval "document.querySelector('.tp-proof .tp-claim-more').click()" >/dev/null
 pick 改这句
 ab wait --fn "!!document.querySelector('.tp-proof .tp-editor textarea')" >/dev/null 2>&1 || true
+sleep 0.4
 ab screenshot "$shots/知识库-主题页-改一句.png" >/dev/null 2>&1
 ab press Escape >/dev/null
 expect "改一句话时按 Esc：框收掉，什么都没改" "!document.querySelector('.tp-editor')"
@@ -84,8 +85,11 @@ ab screenshot "$shots/知识库-主题页-段落按钮.png" >/dev/null 2>&1
 ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
 sleep 0.4
 ab screenshot "$shots/知识库-主题页-段落菜单.png" >/dev/null 2>&1
+ab eval "window.__top = $part.querySelector('p').getBoundingClientRect().top" >/dev/null
 pick 编辑
 ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
+expect "改一段时字不挪地方：框里第一行和原来那一行同高（防：一点编辑整段往下跳、叶子对不齐）" \
+  "Math.abs($part.querySelector('textarea').getBoundingClientRect().top + 8 - window.__top) <= 1"
 sleep 0.4
 ab screenshot "$shots/知识库-主题页-改一段.png" >/dev/null 2>&1
 ab press Escape >/dev/null
