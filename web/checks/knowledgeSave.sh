@@ -349,14 +349,16 @@ check "那一行和标题左边对齐" \
 snap save-progress-many-1440
 ab eval "$K.esc()" >/dev/null
 expect "两件没成的都列出来过了：侧栏不再红" "$K.tasks() === '正在拆解 23 条'"
+expect "（进度窗口收好了）" "!$S.\$('.sheet')"
 
 ab eval "$S.\$('.sb-task').click()" >/dev/null
 ab eval "$K.pick('查看拆解进度')" >/dev/null
 expect "（进度窗口又开着）" "!!$S.\$('.sheet .save-job-rest button')"
-ab eval "window.__fakeShell.setOnline(false); $S.\$('.sheet .save-job-rest button').click()" >/dev/null
+# 停不成：后台那边悄悄找不到排着的那几件了（不说一声，页面上还列着）
+ab eval "window.__held = $K.fake().jobs; $K.fake().jobs = window.__held.filter((job) => job.state !== 'queued'); \
+  $S.\$('.sheet .save-job-rest button').click()" >/dev/null
 expect "全部停止没停成：说一句有几条（防：点了像没反应）" "$K.toasts().some((t) => t.includes('有 22 条未能停止'))"
-ab eval "window.__fakeShell.setOnline(true)" >/dev/null
-ab eval "$S.\$('.sheet .save-job-rest button').click()" >/dev/null
+ab eval "$K.fake().jobs = window.__held; $S.\$('.sheet .save-job-rest button').click()" >/dev/null
 expect "全部停止：排着的都停了、那一行收掉，正在做的不动（防：几十条只能一件件等）" \
   "!$S.\$('.sheet .save-job-rest') && $S.\$('.sheet .save-job').dataset.state === 'splitting'"
 ab eval "$K.esc()" >/dev/null

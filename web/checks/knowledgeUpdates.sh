@@ -149,6 +149,7 @@ ab eval "[...document.querySelectorAll('.kb-feed > li > .kb-feed-it')].find((b) 
 expect "自己改的那一回：只亮叶子，不引线、日期都退下去（防：线落在不相干的一天）" \
   "$played && !document.querySelector('.kt-seat') && !document.querySelector('.kt-date[data-lit]') && !!document.querySelector('.kt-date[data-dim]')"
 ab eval "document.querySelectorAll('.kb-feed > li > .kb-feed-it')[2].click()" >/dev/null
+expect "（那一幕放完了）" "$played && !!document.querySelector('.kt-date[data-lit]')"
 ab screenshot "$shots/知识库-最近更新-换一回.png" >/dev/null 2>&1
 ab eval "[...document.querySelectorAll('.kb-feed > li[data-on] footer button')].find((b) => b.textContent === '撤回').click()" >/dev/null
 expect "撤回：这一回写着已撤回、不能再撤一次（防：撤了还看不出来）" \
