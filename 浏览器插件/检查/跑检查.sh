@@ -166,7 +166,12 @@ auto_save_switch() {
 # 对着真后台、又只跑其中一份的也不跑：这些不碰后台，假后台那边跑过了
 unit_tests=("$here"/*单元测试.mjs)
 if [[ ${HIMIND_PLUGIN_UNITS:-yes} == yes && ( -z $real || -z ${HIMIND_PLUGIN_SHARE-} ) ]]; then
-  node --test "${unit_tests[@]}" >"$work/单元测试.txt" 2>&1 || { cat "$work/单元测试.txt"; exit 1; }
+  node --test "${unit_tests[@]}" >"$work/单元测试.txt" 2>&1 || {
+    cat "$work/单元测试.txt"
+    # node 给没过的画 ✖，检查页上只挂带 ✗ 的行：没过的每条另写一行
+    sed -n '/failing tests:$/d; s/^✖ /✗ 单元测试没过：/p' "$work/单元测试.txt" | sort -u
+    exit 1
+  }
   unit_names="抽取、合并、打包、抓取、保存流程、公众号拼包、\
 小红书认编号和拼包、抖音记作品评论和拼包、YouTube 记字幕和拼包、哔哩哔哩认视频和拼包、自动保存、报到和自己更新、网页认网址和原版、小圆钮让位和关掉"
   print -r -- "✓ 单元测试：$(grep -c '^✔' "$work/单元测试.txt") 组全过（$unit_names）"
