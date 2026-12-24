@@ -21,8 +21,9 @@
 .kb-wt-mid { align-self: stretch; min-width: 0; }
 .kb-wt-mid > svg { display: block; overflow: visible; }
 .kb-wt-line { fill: none; stroke: var(--c-kb-ink); stroke-width: 1; opacity: .5; }
-.kb-wt-leaf { fill: var(--c-block); stroke: var(--c-kb-say); stroke-width: 1; stroke-dasharray: 3 2; }
-.kb-wt-seed { fill: var(--c-block); stroke: var(--c-kb-mark-ok); stroke-width: 1; }
+/* 还没定的叶子、线头的小圈是空心的，里头透出纸：填白的话，米灰、淡蓝的纸上是一块白 */
+.kb-wt-leaf { fill: none; stroke: var(--c-kb-say); stroke-width: 1; stroke-dasharray: 3 2; }
+.kb-wt-seed { fill: none; stroke: var(--c-kb-mark-ok); stroke-width: 1; }
 .kb-wt-mid[data-state='done'] .kb-wt-line { stroke: var(--c-kb-silk-2); opacity: .9; }
 .kb-wt-mid[data-state='done'] .kb-wt-seed { fill: var(--c-kb-silk-2); stroke: none; }
 .kb-wt-mid[data-state='done'] .kb-wt-leaf {

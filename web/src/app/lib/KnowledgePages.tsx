@@ -1,14 +1,15 @@
 // 知识库那几页（藏着：Shell.later）：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, type ReactNode } from 'react';
 import type { SourceItem, WindowShell } from '../../bridge';
 import { useBranch, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
-import { EntrySheet, EntryTools, LibraryPage, ListTools, markSource } from '../../library';
+import { EntrySheet, EntryTools, Failed, LibraryPage, ListTools, markSource } from '../../library';
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
 import { kbPage, navGo, pageKey } from '../../nav';
-import { Button, CapButton, Capsule, EmptyState } from '../../parts';
+import { CapButton, Capsule, EmptyState } from '../../parts';
 import { openSaveToLibrary } from '../../save-to-library';
 import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
+import { dropWalk } from '../../walk';
 
 /** 让 page 那一页打开 id 这一条 */
 type Reach = (page: string, id: number) => void;
@@ -28,15 +29,10 @@ const resplit = (item: SourceItem, direction: string) =>
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
 
-/** 没要到：后台没开说后台，别的说清是哪一样打不开（主题、分支可能是被删掉、并走了） */
-function Failed({ offline, message, again, title = '无法读取知识库' }: { offline: boolean; message: string; again(): void; title?: string }) {
-  return (
-    <EmptyState icon="alert" title={offline ? '无法连接后台' : title} note={message}>
-      <Button size="sm" onClick={again}>
-        重试
-      </Button>
-    </EmptyState>
-  );
+/** 走进来只有一句话的（没要到、还没有内容）：旧页留着等走过来的那张画马上撤掉 */
+function Plain({ children }: { children: ReactNode }) {
+  useLayoutEffect(dropWalk, []);
+  return children;
 }
 
 function TreePage({ shell }: { shell: WindowShell }) {
@@ -44,9 +40,19 @@ function TreePage({ shell }: { shell: WindowShell }) {
   // 「现在」跟着数据走：数据没变就不重排
   const now = useMemo(() => new Date().toISOString(), [tree]);
   if (tree.phase === 'loading') return null;
-  if (tree.phase === 'failed') return <Failed offline={tree.offline} message={tree.message} again={again} />;
+  if (tree.phase === 'failed') {
+    return (
+      <Plain>
+        <Failed offline={tree.offline} message={tree.message} again={again} />
+      </Plain>
+    );
+  }
   if (!tree.value.totals.topics) {
-    return <EmptyState icon="book" title="知识库暂无内容" note="在任意一条收藏下方点「存到知识库」，拆解出的内容会按主题排列在这里。" />;
+    return (
+      <Plain>
+        <EmptyState icon="book" title="知识库暂无内容" note="在任意一条收藏下方点「存到知识库」，拆解出的内容会按主题排列在这里。" />
+      </Plain>
+    );
   }
   return <KnowledgeTreeView tree={tree.value} now={now} onOpen={open} topicPeek={(id) => <TopicPeek shell={shell} id={id} />} />;
 }
@@ -56,9 +62,19 @@ function LevelPage({ shell, id }: { shell: WindowShell; id: string }) {
   const { branch, again } = useBranch(shell, id);
   const now = useMemo(() => new Date().toISOString(), [branch]);
   if (branch.phase === 'loading') return null;
-  if (branch.phase === 'failed') return <Failed title="无法打开这个分支" offline={branch.offline} message={branch.message} again={again} />;
+  if (branch.phase === 'failed') {
+    return (
+      <Plain>
+        <Failed title="无法打开这个分支" offline={branch.offline} message={branch.message} again={again} />
+      </Plain>
+    );
+  }
   if (!branch.value.groups.some((group) => group.topics)) {
-    return <EmptyState icon="book" title={`「${branch.value.node.name}」下还没有主题`} />;
+    return (
+      <Plain>
+        <EmptyState icon="book" title={`「${branch.value.node.name}」下还没有主题`} />
+      </Plain>
+    );
   }
   return <LimbView key={id} page={branch.value} now={now} onOpen={open} />;
 }
@@ -68,7 +84,13 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
   const { topic, again } = useTopic(shell, id);
   const now = useMemo(() => new Date().toISOString(), [topic]);
   if (topic.phase === 'loading') return null;
-  if (topic.phase === 'failed') return <Failed title="无法打开这个主题" offline={topic.offline} message={topic.message} again={again} />;
+  if (topic.phase === 'failed') {
+    return (
+      <Plain>
+        <Failed title="无法打开这个主题" offline={topic.offline} message={topic.message} again={again} />
+      </Plain>
+    );
+  }
   return (
     <TopicView
       key={id}

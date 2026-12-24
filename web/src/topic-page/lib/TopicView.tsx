@@ -13,6 +13,7 @@ import { nearbyOf } from './nearby';
 import { planTopic } from './plan';
 import { Proof } from './Proof';
 import { quoteIn } from './quoteIn';
+import { threadStart } from './thread';
 import { vineScene, type VineSource } from './vine';
 import { useChange } from './useChange';
 import './topicPage.css';
@@ -134,15 +135,14 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
       }
 
       const panel = proof.current;
-      const said = picked ? art.querySelector(`[data-claim="${picked}"]`) : null;
-      if (columns === 1 || !panel || !said) return setThread(null);
-      const first = said.getClientRects()[0]!;
-      const y = first.top - origin.top + first.height / 2;
+      const start = picked && columns > 1 ? threadStart(art, picked) : null;
+      if (!panel || !start) return setThread(null);
+      const y = start.y - origin.top;
       const view = scroller.current!;
       const lowest = view.scrollTop + view.clientHeight - 96 - panel.offsetHeight;
       const top = Math.max(view.scrollTop + 16, Math.min(y - 11, lowest));
       panel.style.top = `${top}px`;
-      const from = first.right - origin.left + 6, to = at(panel).x - 13, bend = Math.max(from + 10, artBox.right + 14);
+      const from = start.x - origin.left, to = at(panel).x - 13, bend = Math.max(from + 10, artBox.right + 14);
       const end = top + 11;
       const d =
         Math.abs(end - y) < 2
@@ -210,6 +210,13 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
           <div className="tp-in" ref={page}>
             {columns === 3 && <canvas className="tp-vine" ref={canvas} aria-hidden />}
             {columns === 3 && <aside className="tp-src">{list}</aside>}
+            {/* 写在正文前面：段落右边那颗「更多」盖在线上 */}
+            {thread && columns > 1 && (
+              <svg className="tp-thread" style={{ height: thread.height } as CSSProperties} aria-hidden="true">
+                <path d={thread.d} />
+                <circle cx={thread.x} cy={thread.y} r={2.4} />
+              </svg>
+            )}
             <Article
               topic={topic}
               run={run}
@@ -228,12 +235,6 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
               <aside className="tp-proof" ref={proof} key={current.id}>
                 {panel(current)}
               </aside>
-            )}
-            {thread && columns > 1 && (
-              <svg className="tp-thread" style={{ height: thread.height } as CSSProperties} aria-hidden="true">
-                <path d={thread.d} />
-                <circle cx={thread.x} cy={thread.y} r={2.4} />
-              </svg>
             )}
           </div>
         )}

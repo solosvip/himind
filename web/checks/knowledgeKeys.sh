@@ -5,22 +5,10 @@
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
 K=window.__keys
+source $here/lib/knowledgePages.zsh
 
 # 打开知识库，装上小工具；$1 是页面地址里多带的参数
-to_kb() {
-  ab set viewport 1440 900 >/dev/null
-  open_shell "?sources=all${1:-}"
-  ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
-  ab eval "$(cat $here/knowledgeKeysHelpers.js)" >/dev/null
-  to_page '.sb-nav [data-kb]' .kt-trunk
-}
-# 点 $1，等 $2 出来、走动的过渡放完、页面停稳
-to_page() {
-  ab wait --fn "!!document.querySelector('$1')" >/dev/null 2>&1 || true
-  ab eval "document.querySelector('$1').click()" >/dev/null
-  ab wait --fn "!!document.querySelector('$2') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
-  steady "document.getElementsByTagName('*').length"
-}
+by_keys() { to_kb "${1:-}" knowledgeTextHelpers.js knowledgeKeysHelpers.js; }
 # 从 $2 那一块最前头起一路按 Tab，走出去为止；$1 是这一页叫什么，$3 是从前到后有哪几块（写法见 knowledgeKeysHelpers.js 的 jumps）。
 # 名单很长的写 $4，走这么多下就停。走到一半拍一张，看得见那一圈画成什么样
 tab_through() {
@@ -32,7 +20,8 @@ tab_through() {
   ab screenshot "$shots/键盘-$name.png" >/dev/null 2>&1
   # 最后几下之前停一停：树上离开一根茎，它的小卡要过一小会儿才收
   ab batch --bail "${(@)steps[left / 2 * 2 + 1,-9]}" "wait 300" "${(@)steps[-8,-1]}" >/dev/null
-  check "$name：一路按 Tab，每一处都看得见走到了、念得出名字（防：不知道走到哪了；走到了却在提问框底下；读屏停在上面不出声）" "$K.fine($K.wrong())"
+  check "$name：一路按 Tab，每一处都看得见走到了、念得出名字，外面那一圈是圆角的、不压着字（防：不知道走到哪了；走到了却在提问框底下；读屏停在上面不出声）" \
+    "$K.fine($K.wrong())"
   check "$name：一处不漏，先后和眼睛看的一样（防：有的点只有鼠标够得着；走着走着跳回前面）" "$K.fine([...$K.missed(), ...$K.jumps('$3')])"
   (( most )) || check "$name：走到头就出去了（防：焦点困在这一页里）" "$K.walk.out"
 }
@@ -48,7 +37,7 @@ heard() {
 }
 
 if section 1 左栏和知识树; then
-to_kb
+by_keys
 tab_through 左栏 .sb '.sb-top, .sb-search, .sb-nav, .sb-fix, .sb-scope, .sb-tasks, .sb-foot >'
 tab_through 知识树 .list-pane '.kt-intro, .kt-name >, .kt-trunk >, .kt-ask >, .tb >'
 check "每根茎念得出它上面的叶子，合起来和左栏写的主题数一样多（防：只念分支的名字，不知道上面有什么）" \
@@ -59,12 +48,16 @@ ab eval "document.querySelector('.kt-trunk').focus()" >/dev/null
 ab press Enter >/dev/null
 ab wait --fn "!!document.querySelector('.kt-limb .kt-row') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
 ab press Tab >/dev/null
-check "按 Enter 走进一处，再按 Tab 从新的这一页接着走（防：焦点丢了，得从侧栏头一个重新按起）" "!!document.activeElement.closest('.list-pane')"
+check "按 Enter 走进一处，再按 Tab 从新的这一页接着走（防：左栏跟着滚到那一行，把下一个 Tab 也带到左栏去）" \
+  "(() => { const at = document.activeElement; return !!at.closest('.list-pane') || '停在 ' + at.className + '「' + at.textContent.slice(0, 12) + '」'; })()"
+expect "左栏跟着滚到走进去的那一行，上下各多看得见一行（防：左栏停在原处，看不出自己在哪）" \
+  "(() => { const [box, row] = ['.sb-scope', '.sb-tree [aria-current]'].map((css) => document.querySelector(css)?.getBoundingClientRect());
+     return !!row && row.top - row.height >= box.top - 1 && row.bottom + row.height <= box.bottom + 1; })()"
 no_page_errors "知识库：只用键盘走左栏和知识树"
 fi
 
 if section 2 分支页和主题页; then
-to_kb
+by_keys
 to_page .kt-trunk '.kt-limb .kt-row'
 tab_through 分支页 .list-pane '.kt-group|.kt-row, .kt-ask >, .tb >'
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
@@ -76,7 +69,7 @@ fi
 
 if section 3 三百行的一页; then
 # 各行只画滚到附近的那一截：一路按到底，新的一截得接得上
-to_kb '&kbtree=long'
+by_keys '&kbtree=long'
 to_page .kt-trunk '.kt-limb .kt-row'
 ab eval "$K.enter('.kt-field')" >/dev/null
 steps=()
@@ -94,7 +87,7 @@ no_page_errors "知识库：只用键盘走三百行的一页"
 fi
 
 if section 4 五种列表; then
-to_kb
+by_keys
 # 名单都有几十条、只画看得见的：各走头二十几处
 to_page '[data-kb-row=d0000000001]' .kb-wv
 tab_through 知识点 .list-pane '.kb-wv-src|.kb-wv-says|.kb-wv-tops, .kt-ask >, .tb >' 26
@@ -110,7 +103,7 @@ no_page_errors "知识库：只用键盘走五种列表"
 fi
 
 if section 5 条目页和小窗; then
-to_kb
+by_keys
 to_page '[data-kb-row=d0000000001]' .kb-wv
 to_page .kb-wv-src '.kb-en h1'
 tab_through 条目页-知识点 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'

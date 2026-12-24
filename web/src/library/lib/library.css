@@ -1,11 +1,14 @@
 /* 知识库的几种列表和条目页：和知识树是同一张纸。读的字用宋体，按钮、标注、数字用系统字。 */
 .kb-lib { position: relative; width: 100%; height: 100%; container: kblib / inline-size; }
-/* 和主题页一样：滚动区铺到顶，从工具栏下面钻过去；底下淡出，提问框在那儿 */
+/* 和主题页一样：滚动区铺到顶，从工具栏下面钻过去；底下淡出，提问框在那儿；顶上后台没开时才淡（--kb-lid） */
 .kb-lib-scroll {
   position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
   padding: calc(var(--kb-page-top) - var(--pane-top)) 0 var(--kb-page-foot);
   scroll-padding-block: calc(var(--kb-page-top) - var(--pane-top)) var(--kb-page-foot);
-  mask-image: linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
+  mask-image: linear-gradient(
+    transparent var(--kb-lid, 0px), black calc(var(--kb-lid, 0px) * 1.5),
+    black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48))
+  );
 }
 
 /* 一组的名字竖着写在左边，往下滚时停在顶上一直看得见（停的位置从滚动区让开的那一截往下算） */
@@ -17,6 +20,14 @@
   margin-top: var(--kb-s10); text-combine-upright: all; -webkit-text-combine: horizontal;
   font: var(--type-caption); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--c-text-2);
 }
+
+/*
+ * 字就是按钮的那几样（一个题目、一个名字、一行来源），键盘走到时那一圈是圆角的，离字留一点空，不压着笔画。
+ * 只有画那一圈时才往外让，按钮自己多大不变：线是照它们的位置牵的。一行挨着一行的只让 2，不碰上下那两行的字
+ */
+.kb-pi-open, .kb-wv-src, .kb-wv-tops button { border-radius: var(--r-row); }
+:is(.kb-open, .kb-op-open, .kb-pi-open, .kb-wv-src, .kb-wv-tops button, .kb-en-tops button).part-focus:focus-visible { outline-offset: var(--sp-4); }
+:is(.kb-en-from, .kb-en-src li button, .kb-quote button).part-focus:focus-visible { outline-offset: var(--sp-2); }
 
 /* 大标题里标点之间的一段整段不拆开 */
 .kb-ph { display: inline-block; }

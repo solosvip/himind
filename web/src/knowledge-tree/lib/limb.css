@@ -46,6 +46,9 @@
   border-radius: var(--r-side);
 }
 .kt-row:hover::before, .kt-row:focus-visible::before { background: var(--c-fill); }
+/* 键盘走到时那一圈画在底色外面，不贴着字 */
+.kt-row.part-focus:focus-visible { outline: none; }
+.kt-row.part-focus:focus-visible::before { outline: var(--focus-w) solid var(--c-focus); }
 .kt-row > * { position: relative; }
 .kt-row-text { min-width: 0; }
 .kt-row b { display: block; overflow: hidden; font: var(--type-kb-item); white-space: nowrap; text-overflow: ellipsis; }

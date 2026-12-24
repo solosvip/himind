@@ -46,6 +46,13 @@ limb_out="(() => {
     .map((el) => el.textContent.slice(0, 8));
 })()"
 crumb="document.querySelector('.list-pane .tb-crumb')?.textContent"
+# 「冲煮」那根茎最上面一片叶子在哪：名字下面那一截
+leaf="(() => { const r = [...document.querySelectorAll('.kt-name')].find((el) => el.textContent === '冲煮').getBoundingClientRect();
+  return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.bottom + 18); })()"
+# 小卡整张在树那一块里，不压着提问的框
+card_fits="(() => { const c = document.querySelector('.kt-peek').getBoundingClientRect(), f = document.querySelector('.kt-field').getBoundingClientRect(),
+  a = document.querySelector('.kt-ask').getBoundingClientRect();
+  return c.left >= f.left && c.right <= f.right && c.top >= f.top && c.bottom <= a.top; })()"
 
 if section 1 整棵树; then
 ab set viewport 1440 900 >/dev/null
@@ -212,8 +219,6 @@ open_shell "?sources=all"
 ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 ab wait --fn "document.querySelectorAll('.kt-name').length > 10" >/dev/null 2>&1 || true
-leaf="(() => { const r = [...document.querySelectorAll('.kt-name')].find((el) => el.textContent === '冲煮').getBoundingClientRect();
-  return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.bottom + 18); })()"
 at=$(ab eval "$leaf"); ab mouse move ${=at//\"/} >/dev/null
 expect "停在叶子上：出小卡，上面是这根茎的主题名单，指着的那一个写着一句话和收藏（防：非得点进去才知道是什么）" \
   "!!document.querySelector('.kt-peek[data-list] li[data-on]') && !!document.querySelector('.kt-peek-one .tp-from')"
@@ -221,10 +226,7 @@ check "别的名字退下去，指着的那根留着（防：看不出卡说的�
   "getComputedStyle(document.querySelector('.kt-name[data-hot]')).opacity === '1' \
     && [...document.querySelectorAll('.kt-name:not([data-hot])')].every((el) => getComputedStyle(el).opacity === '0.26')"
 sleep 0.4
-check "卡在树那一块里、不盖住提问的框（防：卡半截在外面，框点不着）" \
-  "(() => { const c = document.querySelector('.kt-peek').getBoundingClientRect(), f = document.querySelector('.kt-field').getBoundingClientRect(),
-     a = document.querySelector('.kt-ask').getBoundingClientRect();
-     return c.left >= f.left && c.right <= f.right && c.top >= f.top && c.bottom <= a.top; })()"
+check "卡在树那一块里、不盖住提问的框（防：卡半截在外面，框点不着）" "$card_fits"
 check "名单上头那根线和下面那根左右对齐（防：一长两短）" \
   "(() => { const h = document.querySelector('.kt-peek[data-list] h3').getBoundingClientRect(),
      o = document.querySelector('.kt-peek-one').getBoundingClientRect(); return h.left === o.left && h.right === o.right; })()"
@@ -273,4 +275,36 @@ ab set media light >/dev/null
 ab eval "document.querySelector('[data-kb-row=waiting]').click(); window.__walking = !!document.querySelector('.kb-walk')" >/dev/null
 check "换到待归类：当场没有画布（防：那一页不交自己的样子，旧页的画白盖着等超时）" "window.__walking === false"
 no_page_errors "知识库：走进去走回来"
+fi
+
+if section 6 一处挂着二十个主题和树只排一回; then
+ab set viewport 1440 900 >/dev/null
+open_shell "?sources=all&kbtree=flat"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+# 数整棵树画了几回：画一回先擦一回
+ab eval "(() => { const pen = CanvasRenderingContext2D.prototype, wipe = pen.clearRect; window.__drawn = 0;
+  pen.clearRect = function (...at) { if (this.canvas.matches('.kt-canvas')) window.__drawn++; return wipe.apply(this, at); }; })()" >/dev/null
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+expect "有一处直接挂着二十个主题：树画出来了" "document.querySelectorAll('.kt-name').length > 10"
+steady "window.__drawn"
+check "打开知识树：同样的大小浏览器报两回，树只排一回、只画一回（防：整棵树白排一遍，打开慢一倍）" "window.__drawn === 1 || '画了 ' + window.__drawn + ' 回'"
+ab set viewport 1240 800 >/dev/null
+expect "窗口真变了大小才重排（防：省过了头，树还是原来的大小）" \
+  "window.__drawn > 1 && document.querySelector('.kt-field').offsetWidth === document.querySelector('.kt-scroll').clientWidth"
+ab set viewport 1440 900 >/dev/null
+steady "document.querySelector('.kt-field').offsetWidth + window.__drawn"
+at=$(ab eval "$leaf"); ab mouse move ${=at//\"/} >/dev/null
+expect "叶子只画十二片，小卡说的是真的总数，列不下的另写一句（防：二十个主题说成十二个）" \
+  "(() => { const card = document.querySelector('.kt-peek[data-list]'); if (!card?.querySelector('.kt-peek-one .tp-from')) return false;
+     const said = [card.querySelector('h3 span'), card.querySelector(':scope > small')].map((el) => el?.textContent).join('，');
+     return (said === '20 个主题，还有 8 个' && card.querySelectorAll('.kt-peek-list li').length === 12) || said; })()"
+check "读屏念的也是真的总数" "document.querySelector('.kt-name[data-hot]').getAttribute('aria-label').endsWith('等 20 个主题')"
+sleep 0.4
+check "名单长、又多一句的卡也整张在里面、不压着提问的框" "$card_fits"
+check "「还有几个」和上下两根线左右对齐（防：一行歪在边上）" \
+  "(() => { const card = document.querySelector('.kt-peek');
+     const [a, b, c] = ['h3', ':scope > small', '.kt-peek-one'].map((css) => card.querySelector(css).getBoundingClientRect());
+     return a.left === b.left && b.left === c.left && a.bottom < b.top && b.bottom < c.top; })()"
+ab screenshot "$shots/知识树-小卡-二十个.png" >/dev/null 2>&1
+no_page_errors "知识库：一处挂着二十个主题"
 fi

@@ -96,6 +96,12 @@ function stop() {
   going = null;
 }
 
+/**
+ * 走进来的那一页没有画、只有一句话（没要到、还没有内容）：它一出来就叫，旧页的画马上撤掉，不盖在字上等到超时。
+ * 半路又换了别的页、系统设了减弱动态，这里自己会处理，不用叫
+ */
+export const dropWalk = stop;
+
 /** 换页前一刻（画面还是旧的那一页） */
 function leave(from: Page, to: Page) {
   stop();

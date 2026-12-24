@@ -1,18 +1,19 @@
 # 网页检查：知识库每一页在几种情形下的样子（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
-# 后台没开、正在取、还没有内容、原文删了改了、主题不在了：每一页都走到那种情形里看一眼。
+# 后台没开、正在取、还没有内容、原文删了改了、主题不在了：每一页都走到那种情形里看一眼；画着内容时后台断了，页面一个像素不动。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
+source $here/lib/knowledgePages.zsh
 
 # 打开窗口，停在知识库外面；$1 是页面地址里多带的参数
 at_door() {
   open_shell "?sources=all${1:-}"
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
 }
-# 点 $1（选择器里头一个）
+# 点 $1（选择器里头一个）；记下这一下拍没拍旧页的画（走动的过渡，walk 模块）
 tap() {
   ab wait --fn "!!document.querySelector('$1')" >/dev/null 2>&1 || true
-  ab eval "document.querySelector('$1').click()" >/dev/null
+  ab eval "document.querySelector('$1').click(); window.__walked = !!document.querySelector('.kb-walk')" >/dev/null
 }
 # 每一页画出来以后都有的东西
 tree=.kt-trunk
@@ -25,16 +26,27 @@ recent=.kb-feed
 line=".kt-limb .kt-row:not([data-soft]):not(.kt-more)"
 door='.sb-nav [data-kb]'
 
-# 后台停着时点 $2 去 $1 那一页：说清连不上、有「重试」；后台起来以后再点，画出 $3
+# 后台停着时点 $2 去 $1 那一页：说清连不上，能重试；后台起来以后自己画出 $3，不用点。$4 写了的，点下去时拍过一张旧页的画
 gone_then_back() {
-  ab eval "window.__fakeShell.setOnline(false)" >/dev/null
+  # 一帧一帧盯着：那句话出来了，旧页的画还盖在上面的有几帧
+  ab eval "window.__fakeShell.setOnline(false); window.__mixed = 0; window.__look = true; (function look() {
+    if (document.querySelector('.list-pane .empty-state') && document.querySelector('.kb-walk')) window.__mixed++;
+    if (window.__look) requestAnimationFrame(look); })()" >/dev/null
   tap "$2"
-  expect "后台没开时进$1：说清连不上、能重试（防：空白一片，或说成「暂无内容」）" "(() => { const e = document.querySelector('.list-pane .empty-state');
-    return !!e && e.textContent.includes('无法连接后台') && [...e.querySelectorAll('button')].some((b) => b.textContent === '重试'); })()"
+  expect "后台没开时进$1：说清连不上、之后会怎样，能重试，同一句话只说一遍，读屏念得到（防：空白一片，或说成「暂无内容」；上下两处说一样的话）" "$cut_off"
+  check "后台没开时进$1：旧的那一页当场撤掉（防：旧页的树和线压在那句话上）" \
+    "(() => { window.__look = false; return window.__mixed === 0 && (window.__walked || !'${4:-}'); })()"
   ab screenshot "$shots/情形-后台没开-$1.png" >/dev/null 2>&1
-  ab eval "window.__fakeShell.setOnline(true); document.querySelector('.list-pane .empty-state button')?.click()" >/dev/null
-  expect "后台起来以后：$1画出来了" "!!document.querySelector('$3') && !document.querySelector('.list-pane .empty-state')"
+  ab eval "window.__sent = window.__fakeShell.sent.length; document.querySelector('.list-pane .empty-state button').click()" >/dev/null
+  expect "后台没开时进$1，点「重试」：真的再问一回，没问到还是那句话（防：按钮是摆设）" \
+    "window.__fakeShell.sent.slice(window.__sent).some((m) => m.type === 'request' && m.path.startsWith('/v1/knowledge')) && $cut_off"
+  ab eval "window.__fakeShell.setOnline(true)" >/dev/null
+  expect "后台起来以后：$1自己画出来了，不用点（防：写着会自动重新连接，其实一直停在那里）" "!!document.querySelector('$3') && !document.querySelector('.list-pane .empty-state')"
 }
+# 页面自己说清了连不上，顶上平常那一行提示就收着
+cut_off="(() => { const e = document.querySelector('.list-pane .empty-state'), line = document.querySelector('.app-offline');
+    return !!e?.closest('[role=status]') && ['无法连接后台', '后台恢复后会自动重新连接'].every((said) => e.textContent.split(said).length === 2)
+      && [...e.querySelectorAll('button')].some((b) => b.textContent === '重试') && !line?.checkVisibility(); })()"
 # 回话压着时点 $2 去 $1 那一页：什么都不先说；回话到了画出 $3
 held_then_here() {
   ab eval "window.__fakeShell.pause()" >/dev/null
@@ -50,8 +62,8 @@ if section 1 后台没开时的树和主题; then
 ab set viewport 1440 900 >/dev/null
 at_door
 gone_then_back 整棵树 "$door" "$tree"
-gone_then_back 一个主干 "$tree" "$level"
-gone_then_back 一个主题 "$line" "$topic"
+gone_then_back 一个主干 "$tree" "$level" 走
+gone_then_back 一个主题 "$line" "$topic" 走
 gone_then_back 一份条目 '.tp-proof .tp-entry button' "$entry"
 no_page_errors "知识库：后台没开时的树和主题"
 fi
@@ -63,6 +75,15 @@ tap "$door"
 gone_then_back 列表 '[data-kb-row=d0000000001]' "$list"
 gone_then_back 待归类 '[data-kb-row=waiting]' "$waiting"
 gone_then_back 最近更新 '[data-kb-row=recent]' "$recent"
+# 这两种要人去做点什么、或者说的是另一件事，页面自己没说，照旧写在顶上
+ab eval "window.__fakeShell.setOnline(false)" >/dev/null
+tap '[data-kb-row=d0000000003]'
+expect "后台没开时换一张没取过的列表" "$cut_off"
+for how in approval:登录项与扩展 restarting:正在重新启动; do
+  ab eval "window.__fakeShell.setOnline(false, '${how%:*}')" >/dev/null
+  expect "页面上说着连不上时，「${how#*:}」那一行照旧写着（防：连带藏掉，不知道要去系统设置里允许）" \
+    "!!document.querySelector('.app-offline[data-${how%:*}]')?.checkVisibility() && document.querySelector('.app-offline').textContent.includes('${how#*:}')"
+done
 no_page_errors "知识库：后台没开时的列表"
 fi
 
@@ -104,6 +125,71 @@ tap '.tp-say[data-claim=s0000000004]'
 expect "移出知识库的那一份：写着「已移出知识库」，标题点不动，字没有变淡（防：点进去是空的；整块变淡，字读不清）" \
   "(() => { const one = document.querySelector('.tp-proof blockquote[data-removed]');
      return !!one && one.textContent.includes('已移出知识库') && !one.querySelector('.tp-entry button') && getComputedStyle(one).opacity === '1'; })()"
+check "「已移出知识库」几个字在一行里（防：折成两行，第二行缩在半当中）" "(() => {
+  const tag = document.querySelector('.tp-proof blockquote[data-removed] small');
+  return tag.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(tag).lineHeight); })()"
 ab screenshot "$shots/情形-移出知识库.png" >/dev/null 2>&1
 no_page_errors "知识库：空着和原文变了"
+fi
+
+if section 5 走到一半; then
+to_kb
+ab eval "window.__fakeShell.pause()" >/dev/null
+tap "$tree"
+check "走进一个主干，后台还没回话：点下去时拍了一张旧页的画（下一条才查得出东西）" "window.__walked"
+tap '[data-kb-row=waiting]'
+check "还没取到就换去别的页：旧页那张画当场撤掉（防：树压在新页上）" "!window.__walked && !document.querySelector('.kb-walk')"
+ab eval "window.__fakeShell.resume()" >/dev/null
+expect "回话到了：画出来的是后点的那一页" "!!document.querySelector('$waiting') && !document.querySelector('$level') && !document.querySelector('.kb-walk')"
+to_page "$door" "$tree"
+ab set media light reduced-motion >/dev/null
+expect "后台浏览器照系统开了「减少动态效果」来" "matchMedia('(prefers-reduced-motion: reduce)').matches"
+tap "$tree"
+check "开了「减少动态效果」：直接换页，不拍旧页（防：关了动效还是有一张画盖着）" "!window.__walked"
+expect "开了「减少动态效果」：那一页照样画得出来" "document.querySelectorAll('$level').length > 3 && !document.querySelector('.kb-walk')"
+ab set media light >/dev/null
+expect "检查完关掉「减少动态效果」" "!matchMedia('(prefers-reduced-motion: reduce)').matches"
+no_page_errors "知识库：走到一半"
+fi
+
+# 现在开着的这一页叫 $1：大窗口、最小窗口里各断一回再接上
+steady_offline() {
+  local size
+  for size in 1440x900 520x400; do
+    ab set viewport ${size%x*} ${size#*x} >/dev/null
+    check "$1（$size）：看着时后台断了，那一行提示不压着字，提问框整个露着，它来了走了别的一个像素不动（防：整页往下一跳，提问框被挤出窗口）" "window.__text.offline()"
+    [[ -n ${HIMIND_KN_SHOTS:-} ]] || continue
+    ab eval "window.__fakeShell.setOnline(false)" >/dev/null
+    ab wait --fn "!!document.querySelector('.app-offline')" >/dev/null 2>&1 || true
+    ab screenshot "$shots/断开-$1-$size.png" >/dev/null 2>&1
+    ab eval "window.__fakeShell.setOnline(true)" >/dev/null
+    ab wait --fn "!document.querySelector('.app-offline')" >/dev/null 2>&1 || true
+  done
+  ab set viewport 1440 900 >/dev/null
+}
+
+if section 6 看着时断开的树和更新; then
+to_kb "" knowledgeTextHelpers.js
+steady_offline 知识树
+to_page "$tree" "$level"
+steady_offline 分支页
+to_page '[data-kb-row=recent]' "$recent"
+steady_offline 最近更新
+to_page '[data-kb-row=waiting]' "$waiting"
+steady_offline 待归类
+no_page_errors "知识库：看着时断开的树和更新"
+fi
+
+if section 7 看着时断开的主题和列表; then
+to_kb "" knowledgeTextHelpers.js
+to_page "$tree" "$level"
+to_page "$line" "$topic"
+steady_offline 主题页
+to_page '[data-kb-row=d0000000001]' .kb-wv
+steady_offline 知识点
+to_page .kb-wv-src "$entry"
+steady_offline 条目页
+to_page '[data-kb-row=d0000000002]' .kb-card
+steady_offline 提示词
+no_page_errors "知识库：看着时断开的主题和列表"
 fi

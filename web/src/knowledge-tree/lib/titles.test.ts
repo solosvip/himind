@@ -7,7 +7,7 @@ const measure = (text: string, size: number) => [...text].reduce((sum, c) => sum
 
 const leaf = (id: string, name: string) => ({ key: id, target: { kind: 'topic', id }, name }) as PlanStem['leaves'][number];
 const stem = (key: string, name: string, leaves: PlanStem['leaves'], single = false): PlanStem => ({
-  key, target: { kind: 'node', id: key }, name, trunk: 0, branch: 0, single, leaves,
+  key, target: { kind: 'node', id: key }, name, trunk: 0, branch: 0, single, holds: { what: 'topic', count: leaves.length }, leaves,
 });
 const plan = {
   trunks: [{ id: 'trunk', name: '主干' }],

@@ -34,13 +34,19 @@ export function useSize() {
   const [size, setSize] = useState<Size | null>(null);
   useLayoutEffect(() => {
     const box = ref.current!;
-    const look = () => setSize({ width: box.clientWidth, height: box.clientHeight });
-    const watch = new ResizeObserver(look);
+    const look = (): Size => ({ width: box.clientWidth, height: box.clientHeight });
+    // 刚盯上时浏览器会把同样的大小再报一回：没变就还用原来那一份，换成新的整棵树要重排一遍
+    const watch = new ResizeObserver(() =>
+      setSize((was) => {
+        const now = look();
+        return was?.width === now.width && was.height === now.height ? was : now;
+      }),
+    );
     watch.observe(box);
-    // 窗口拖到另一块屏幕上，精细程度变了、大小没变：也要重画
+    // 窗口拖到另一块屏幕上，精细程度变了、大小没变：也要重画，所以这里总是换一份新的
     let screen: MediaQueryList | null = null;
     const follow = () => {
-      look();
+      setSize(look());
       screen = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
       screen.addEventListener('change', follow, { once: true });
     };

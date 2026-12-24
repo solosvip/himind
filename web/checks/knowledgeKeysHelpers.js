@@ -1,5 +1,5 @@
 // 知识库几页只用键盘走一遍用的小工具（knowledgeKeys.sh）：一路按 Tab，每走到一处记一笔，再看有没有漏的、看不见的、先后不对的。
-// 之后的式子用 window.__keys 里的函数。
+// 之后的式子用 window.__keys 里的函数。字真露出来的那一块照 knowledgeTextHelpers.js 量，要先装上它。
 window.__keys = (() => {
   const q = (selector, root = document) => root.querySelector(selector);
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -15,6 +15,29 @@ window.__keys = (() => {
   };
   /** 看得出走到这儿了：外面有一圈（侧栏的行画在灰块上）；输入框里有光标 */
   const ringed = (el) => el.matches('input, textarea') || lined(el) || lined(el, '::before');
+  /**
+   * 外面那一圈哪儿画得不对：直角的、离字不到 2 像素的；没毛病是空的。圈画在底下那块底色上的（侧栏、分支页的行）只看圆不圆角，
+   * 写在句子里的链接也是，两边紧挨着别的字，没处留空
+   */
+  const tight = (el) => {
+    if (el.matches('input, textarea')) return '';
+    const part = lined(el) ? undefined : '::before';
+    const s = getComputedStyle(el, part);
+    if (!(parseFloat(s.borderTopLeftRadius) > 0)) return '那一圈是直角的';
+    if (part || s.display === 'inline') return '';
+    const box = el.getBoundingClientRect();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const gaps = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.nodeValue.trim() || !shown(node.parentElement)) continue;
+      for (const ink of window.__text.inks(node, el)) gaps.push(ink.left - box.left, box.right - ink.right, ink.top - box.top, box.bottom - ink.bottom);
+    }
+    // 写作方法的第一句，「挂在字的左边外面半个字
+    const said = q('q', el);
+    if (said) gaps.push(said.getBoundingClientRect().left - parseFloat(getComputedStyle(said).fontSize) / 2 - box.left);
+    const room = Math.min(99, ...gaps) + parseFloat(s.outlineOffset);
+    return room < 1.9 ? `那一圈离字只有 ${Math.round(room * 10) / 10}` : '';
+  };
   const SCROLLERS = '.tp-scroll, .kb-lib-scroll, .kt-scroll, .sb-scope';
   /** 列表、分支、主题、条目几页的底下往提问框淡出：过了这条线（淡到一半）就看不清了 */
   const FADED = 84;
@@ -57,15 +80,16 @@ window.__keys = (() => {
     if (walk.out || !walk.root.contains(el)) return (walk.out = walk.stops.length > 0);
     const box = el.getBoundingClientRect();
     const at = el.closest(SCROLLERS)?.scrollTop ?? 0;
-    walk.stops.push({ el, name: said(el), ring: ringed(el), sight: inSight(el), top: box.top + at, left: box.left });
+    const ring = ringed(el);
+    walk.stops.push({ el, name: said(el), ring, tight: ring && tight(el), sight: inSight(el), top: box.top + at, left: box.left });
     const moved = at !== rolled;
     rolled = at;
     return moved ? drawn() : true;
   };
   const brief = (el) => `${el.className.toString().split(' ')[0] || el.tagName}「${said(el).slice(0, 14)}」`;
-  /** 走到的里面不对劲的：没圈的、念不出的、走到了却看不见的 */
+  /** 走到的里面不对劲的：没圈的、念不出的、走到了却看不见的、圈画得贴着字或者是直角的 */
   const wrong = () => walk.stops.flatMap((s) =>
-    [!s.ring && '看不出走到了', !s.name && '念不出名字', !s.sight && '走到了却看不见'].filter(Boolean).map((what) => `${what} ${brief(s.el)}`));
+    [!s.ring && '看不出走到了', !s.name && '念不出名字', !s.sight && '走到了却看不见', s.tight].filter(Boolean).map((what) => `${what} ${brief(s.el)}`));
   /** 一开始就在页面上、一路却没走到的。名单很长只走了一截的，只看走到的最后一处前面有没有漏 */
   const missed = () => {
     const end = walk.stops.at(-1)?.el;

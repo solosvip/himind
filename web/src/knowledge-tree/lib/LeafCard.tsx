@@ -5,10 +5,10 @@ import { Leaflet } from './Around';
 import type { Stem, StemLeaf } from './arrange';
 import { cardAt, recentTopics, type Field } from './peek';
 import { leafTier } from './picture';
-import type { Grain, Target } from './plan';
+import type { Target } from './plan';
+import { howMany } from './stemLabel';
 import './leafCard.css';
 
-export const UNIT: Record<Grain, string> = { facet: '个方面', topic: '个主题', twig: '个下级分支', branch: '个分支' };
 /** 名单下面那一块按写满来留地方：换着叶子看，名单不会上下跳 */
 const FULL = { node: 122, topic: 226 };
 /** 一处底下只列最近更新的几个 */
@@ -18,7 +18,6 @@ interface LeafCardProps {
   stem: Stem;
   /** 指着的那片叶子；停在名字上是 null */
   leaf: StemLeaf | null;
-  grain: Grain;
   tree: KnowledgeTree;
   now: string;
   field: Field;
@@ -29,10 +28,12 @@ interface LeafCardProps {
   onLeave(): void;
 }
 
-export function LeafCard({ stem, leaf, grain, tree, now, field, topicPeek, onOpen, onEnter, onLeave }: LeafCardProps) {
+export function LeafCard({ stem, leaf, tree, now, field, topicPeek, onOpen, onEnter, onLeave }: LeafCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const list = !stem.single && stem.leaves.length > 1;
+  /** 没画成叶子、名单里列不出来的还有几个 */
+  const rest = stem.holds.count - stem.leaves.length;
   const today = Date.parse(now);
 
   const inside = (target: Target) => {
@@ -89,9 +90,7 @@ export function LeafCard({ stem, leaf, grain, tree, now, field, topicPeek, onOpe
         <>
           <h3>
             {stem.name}
-            <span>
-              {stem.leaves.length} {UNIT[grain]}
-            </span>
+            <span>{howMany(stem.holds)}</span>
           </h3>
           <ol className="kt-peek-list">
             {[...stem.leaves].reverse().map((one) => (
@@ -103,6 +102,7 @@ export function LeafCard({ stem, leaf, grain, tree, now, field, topicPeek, onOpe
               </li>
             ))}
           </ol>
+          {rest > 0 && <small>还有 {rest} 个</small>}
           <div className="kt-peek-one">{leaf && inside(leaf.target)}</div>
         </>
       ) : (

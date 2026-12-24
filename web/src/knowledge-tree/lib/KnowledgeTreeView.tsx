@@ -9,7 +9,7 @@ import type { Stem } from './arrange';
 import { dateLabels } from './dates';
 import { growTree } from './grow';
 import { growNamed } from './growNamed';
-import { LeafCard, UNIT } from './LeafCard';
+import { LeafCard } from './LeafCard';
 import { litScene, spotsFor, type Spot } from './lit';
 import { leafAt } from './peek';
 import { pictureOf } from './picture';
@@ -135,7 +135,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
           <div className="kt-field" data-hot={hot ? '' : undefined} style={{ width: grown.width, height: grown.height }} onKeyDown={escape}>
             <canvas className="kt-canvas" ref={canvas} aria-hidden />
             {grown.stems.map((stem) => {
-              const spoken = stemLabel(stem, grown.plan.trunks[stem.trunk]!.name, UNIT[grown.plan.grain]);
+              const spoken = stemLabel(stem, grown.plan.trunks[stem.trunk]!.name);
               return (
                 <button
                   key={stem.key}
@@ -193,7 +193,6 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
                 key={hot.key}
                 stem={hot}
                 leaf={hot.leaves.find((leaf) => leaf.key === shown!.leaf) ?? null}
-                grain={grown.plan.grain}
                 tree={tree}
                 now={now}
                 field={{ from: box.scrollLeft, to: box.scrollLeft + box.clientWidth, bottom: grown.stone.top - ABOVE_STONE }}

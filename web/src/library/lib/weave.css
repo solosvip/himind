@@ -14,10 +14,15 @@
 .kb-wv button { margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text); text-align: left; cursor: pointer; }
 .kb-wv .kb-wv-src { position: relative; align-self: start; display: block; width: 100%; }
 .kb-wv-src b { display: block; margin-top: var(--sp-4); font: var(--type-kb-entry); text-wrap: pretty; overflow-wrap: anywhere; }
-.kb-wv-says { position: relative; margin: calc(-1 * var(--sp-6)) 0 0; padding: 0 var(--kb-wv-clear) 0 0; list-style: none; }
+/* align-self：这一栏多高只看句子，主题多、整组撑高了它不跟着长（照它变没变大小决定要不要重画线）。
+   字号写在这一栏上：头一句的第一行和来源那一行（sp-20 高）对在一条中线上，头一根线是平的 */
+.kb-wv-says {
+  position: relative; align-self: start; margin: calc((var(--sp-20) - 1lh) / 2 - var(--sp-4)) 0 0; padding: 0 var(--kb-wv-clear) 0 0;
+  font: var(--type-kb-say); list-style: none;
+}
 .kb-wv-says li + li { margin-top: var(--sp-8); }
 .kb-wv .kb-wv-says button {
-  display: block; width: 100%; padding: var(--sp-4) 0 var(--sp-4) var(--kb-s14); border-radius: var(--r-row); font: var(--type-kb-say);
+  display: block; width: 100%; padding: var(--sp-4) 0 var(--sp-4) var(--kb-s14); border-radius: var(--r-row);
   text-wrap: pretty; overflow-wrap: anywhere;
 }
 .kb-wv-says i { display: inline-block; width: 0; height: 1em; vertical-align: -.12em; }
@@ -47,7 +52,7 @@
 /* 三档照内容区宽算（kblib 是整张列表那一块） */
 @container kblib (max-width: 1399px) {
   .kb-wv-in { grid-template-columns: var(--kb-wv-src-mid) minmax(0, 1fr) var(--kb-wv-tops-mid); column-gap: var(--kb-wv-gap-mid); }
-  .kb-wv .kb-wv-says button { font: var(--type-kb-say-mid); }
+  .kb-wv-says { font: var(--type-kb-say-mid); }
   .kb-wv-src b { font: var(--type-kb-entry-mid); }
   .kb-wv .kb-wv-tops button { font: var(--type-kb-leaf-mid); }
 }

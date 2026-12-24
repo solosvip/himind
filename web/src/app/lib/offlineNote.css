@@ -13,3 +13,40 @@
   justify-content: space-between;
   gap: var(--sp-12);
 }
+
+/* ===== 知识库那几页（kb-pane） =====
+   这一行不占高，写在工具栏下面本来就空着的那一截正中，和底下的提问框一条中线：它来了、走了，页面里的东西都不动，提问框一直整个露着。
+   往下滚时，字到它跟前先淡掉（--kb-lid，主题页、列表页的滚动区照它淡） */
+.kb-pane .app-offline {
+  position: absolute;
+  z-index: var(--z-sticky);
+  top: var(--pane-top);
+  right: 0;
+  left: 0;
+  max-width: none;
+  padding: 0 var(--sp-24);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.kb-pane:has(.app-offline) { --kb-lid: var(--sp-16); }
+
+/* 画着树和线的那几页，那一截两头写着字：挪到工具栏那一条的正中，让开左边的标题、右边的按钮 */
+.kb-pane:has(.kt, .kb-rc) .app-offline {
+  top: var(--bar-top);
+  display: grid;
+  align-content: center;
+  height: var(--tb-band);
+  padding: 0 calc(var(--sp-48) * 3);
+}
+
+.kb-pane .app-offline[data-approval] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kb-pane:has(.kt, .kb-rc) .app-offline[data-approval] { padding-right: calc(var(--sp-24) * 3); }
+
+/* 页面自己已经说了连不上（library 的 Failed）：平常那一句不再说一遍，读屏念页面那一句；要去允许的、正在重新启动的照旧写着 */
+.kb-pane .scroller:has([data-offline]) > .app-offline:not([data-approval], [data-restarting]) { display: none; }

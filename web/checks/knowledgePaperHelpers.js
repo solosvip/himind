@@ -7,6 +7,8 @@ window.__paper = (() => {
   /** 挑出来的毛病一条没有是 true，有就把头几条写出来（check 没过时印的就是它） */
   const fine = (bad) => (bad.length ? `${bad.length} 处：${bad.slice(0, 6).join('；')}` : true);
 
+  /** 列表、分支、主题几页的底下往提问框淡出：离窗口底边不到这么远的看不清是本来就要的，不量 */
+  const FADED = 130;
   let papers = [];
   /** 从设置「外观」里把每种纸读出来，各一份拉满、一份最透：以后多一种纸、最透的那头改了，这里跟着量 */
   const readPapers = async () => {
@@ -52,7 +54,7 @@ window.__paper = (() => {
       const range = new Range();
       range.selectNodeContents(node);
       const box = range.getBoundingClientRect();
-      if (!box.width || box.bottom < 0 || box.top > innerHeight - 130) continue;
+      if (!box.width || box.bottom < 0 || box.top > innerHeight - FADED) continue;
       const above = [];
       let fade = 1;
       for (let one = el; one && !one.matches('.win'); one = one.parentElement) {
@@ -73,6 +75,8 @@ window.__paper = (() => {
     }
     return [...low].map(([key, one]) => `${key}「${one.text}」${one.r}`);
   };
+  /** 换成第几种纸（从 0 数起），回它叫什么；没有这一种回空的 */
+  const layAt = (i) => (papers[i] ? (lay(papers[i]), papers[i].name.replace(/[ %]/g, '')) : '');
   /** 一个颜色离纸多远（OKLab，乘一百）：叶子靠颜色认，不靠明暗 */
   const lab = ([r, g, b]) => {
     const [x, y, z] = [r, g, b].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
@@ -121,7 +125,7 @@ window.__paper = (() => {
     const lows = {};
     for (const el of all('.kb-cuts[data-picture]')) {
       const line = el.firstElementChild.getBoundingClientRect();
-      if (line.bottom > innerHeight || line.top < 60) continue;
+      if (line.bottom > innerHeight - FADED || line.top < 60) continue;
       const src = q('img', el.parentElement).src;
       const kind = src.includes(encodeURIComponent('fill="white"')) ? '全白' : src.includes(encodeURIComponent('hsl(67 90%')) ? '很花' : '别的';
       const [left, top] = [Math.round(line.left), Math.round(line.top)];
@@ -138,5 +142,5 @@ window.__paper = (() => {
     return lows;
   };
 
-  return { readPapers, everyPaper, filmLines };
+  return { readPapers, everyPaper, layAt, filmLines };
 })();

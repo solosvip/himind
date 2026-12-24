@@ -4,9 +4,10 @@
 # 最后一段是图上的：全白的图、很花的图（假外框画的）底下那根白线，照真拍下来的点算。
 # HIMIND_KN_SHOTS 指到哪，就在最难的那种纸上（米灰、最透、窗口后面是黑的）每页拍一张放哪。每个 ✓ 后面写着它防什么问题。
 K=window.__paper
+source $here/lib/knowledgePages.zsh
 
 # 打开窗口，把每种纸读出来，再走进知识库
-to_kb() {
+on_papers() {
   ab set viewport 1440 900 >/dev/null
   open_shell "?sources=all"
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
@@ -18,13 +19,6 @@ to_kb() {
   ab eval "$T.\$('.sb [data-leave]').click()" >/dev/null
   to_page '.sb-nav [data-kb]' .kt-trunk
 }
-# 点 $1，等 $2 出来、走动的过渡放完、页面停稳
-to_page() {
-  ab wait --fn "!!document.querySelector('$1')" >/dev/null 2>&1 || true
-  ab eval "document.querySelector('$1').click()" >/dev/null
-  ab wait --fn "!!document.querySelector('$2') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
-  steady "document.getElementsByTagName('*').length"
-}
 # 现在开着的这一页叫 $1：每种纸上量一遍（没量到几个字的也算没过）
 clear_on_paper() {
   check "$1：要读的字在每种纸上都过 4.5:1，叶子和线认得出（防：换一种纸、调透以后，绿字和小字糊进纸里）" "$K.everyPaper('.list-pane')"
@@ -33,7 +27,7 @@ clear_on_paper() {
 [[ -z ${HIMIND_KN_SHOTS-} ]] || mkdir -p $HIMIND_KN_SHOTS
 
 if section 1 树和主题; then
-to_kb
+on_papers
 clear_on_paper 知识树
 to_page .kt-trunk '.kt-limb .kt-row'
 clear_on_paper 分支页
@@ -46,13 +40,26 @@ clear_on_paper 主题页-窄窗口
 ab set viewport 1440 900 >/dev/null
 to_page '[data-kb-row=waiting]' .kb-wts
 clear_on_paper 待归类
+check "待归类：还没定的叶子和线头的小圈是空心的，线从圈边上起（防：米灰、淡蓝的纸上露出一块白，或者线从圈里穿过去）" \
+  "(() => { const rows = [...document.querySelectorAll('.kb-wt-mid[data-state=open] svg')], hollow = (el) => getComputedStyle(el).fill === 'none';
+     const fromEdge = (svg) => [...svg.querySelectorAll('.kb-wt-seed')].every((seed, i) =>
+       svg.querySelectorAll('.kb-wt-line')[i].getPointAtLength(0).x === seed.cx.baseVal.value + seed.r.baseVal.value);
+     return rows.length > 1 && rows.every((svg) => [...svg.querySelectorAll('.kb-wt-leaf, .kb-wt-seed')].every(hollow) && fromEdge(svg)); })()"
+# 每种纸各拍一张，看空心的地方透出来的是不是纸
+if [[ -n ${HIMIND_KN_SHOTS-} ]]; then
+  for i in {0..19}; do
+    paper=$(ab eval "$K.layAt($i)"); paper=${paper//\"/}
+    [[ -n $paper ]] || break
+    ab screenshot "$HIMIND_KN_SHOTS/待归类-$paper.png" >/dev/null 2>&1
+  done
+fi
 to_page '[data-kb-row=recent]' .kb-feed
 clear_on_paper 最近更新
 no_page_errors "知识库：树和主题在每种纸上"
 fi
 
 if section 2 列表和条目; then
-to_kb
+on_papers
 to_page '[data-kb-row=d0000000001]' .kb-wv
 clear_on_paper 知识点
 to_page '[data-kb-row=d0000000002]' .kb-card
@@ -71,7 +78,7 @@ no_page_errors "知识库：列表和条目在每种纸上"
 fi
 
 if section 3 图上的白线; then
-to_kb
+on_papers
 to_page '[data-kb-row=d0000000002]' .kb-card
 ab wait --fn "[...document.querySelectorAll('.kb-see img')].every((img) => img.complete && getComputedStyle(img).opacity === '1')" >/dev/null 2>&1 || true
 ab screenshot "$work/图上的白线.png" >/dev/null

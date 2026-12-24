@@ -38,3 +38,5 @@
 }
 .kt-peek-in li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .kt-peek > small, .kt-peek-one > small { display: block; margin-top: var(--sp-4); font: var(--type-caption); color: var(--c-text-2); }
+/* 名单底下的「还有几个」：和上下那两根线左右对齐 */
+.kt-peek[data-list] > small { margin: var(--sp-4) var(--kb-s10) 0; }
