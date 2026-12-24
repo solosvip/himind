@@ -21,16 +21,18 @@ function onPage(sample) {
   return { videoData: video, tags: sample.raw.tags.map((tag, index) => ({ ...tag, tag_id: index + 1 })) };
 }
 
-/** 一个装好两个脚本的环境；state 是页面的 __INITIAL_STATE__（随时可换），mounted 是那一排网页接管了没有 */
-function page({ state = null, mounted = true } = {}) {
+/** 一个装好两个脚本的环境；state 是页面的 __INITIAL_STATE__（随时可换），mounted 是那一排网页接管了没有；
+ *  covers 是首页那样的封面：true 网页接管了，false 还没有，不写就没有封面 */
+function page({ state = null, mounted = true, covers = null } = {}) {
   const listeners = new Map();
   const row = { id: "", parentElement: { id: "arc_toolbar_report", parentElement: { id: "app", __vue__: {}, parentElement: null } } };
   if (mounted) row.parentElement.__vue__ = {};
+  const card = covers === null ? null : { parentElement: { id: "app", ...(covers ? { __vue_app__: {} } : {}), parentElement: null } };
   const document = {
     addEventListener: (type, listener) => listeners.set(type, [...(listeners.get(type) || []), listener]),
     removeEventListener: (type, listener) => listeners.set(type, (listeners.get(type) || []).filter((one) => one !== listener)),
     dispatchEvent: (event) => (listeners.get(event.type) || []).forEach((listener) => listener(event)),
-    querySelector: () => row,
+    querySelector: (selector) => (selector === ".bili-video-card" ? card : row),
   };
   class CustomEvent {
     constructor(type, options) {
@@ -104,6 +106,26 @@ test("页面上一直是上一条：自己向哔哩哔哩要一次，带着登�
   assert.deepEqual(plain((await video.read(document, "BV1Fake00002", { ...FAST, fetcher: lost.fetcher })).tags), []);
 });
 
+test("封面上存的：页面上没有它，不等、直接要一次；不写在看第几集，地址是这条视频自己的（防：点一张先干等两秒多）", async () => {
+  const { video, document } = page({ covers: true });
+  const view = { code: 0, data: onPage(samples.parts).videoData };
+  const { asked, fetcher } = api({ "/web-interface/view": view, "/tag/archive/tags": { code: 0, data: [] } });
+  const data = await video.read(document, "BV1Fake00002", { wait: 0, step: 60000, fetcher });
+  assert.equal(asked.length, 2);
+  for (const url of ["https://www.bilibili.com/", "https://search.bilibili.com/all?keyword=x", "https://www.bilibili.com/video/BV1Fake00001?p=2"]) {
+    const { payload } = plain(video.prepare(data, "BV1Fake00002", "save", url, ""));
+    const got = ["page" in payload.raw, payload.page_url, payload.raw.videoData.pages.length];
+    assert.deepEqual(got, [false, "https://www.bilibili.com/video/BV1Fake00002", 3], url);
+  }
+});
+
+test("老的 av 号链接上存的照旧记着第几集（防：编号写法不一样就当成不在看它）", async () => {
+  const { video, document } = page({ state: onPage(samples.parts) });
+  const data = await video.read(document, "BV1Fake00002", FAST);
+  assert.equal(plain(video.prepare(data, "BV1Fake00002", "save", "https://www.bilibili.com/video/av102?p=2", "").payload).raw.page, 2);
+  assert.equal("page" in plain(video.prepare(data, "BV1Fake00002", "save", "https://www.bilibili.com/video/av999", "").payload).raw, false);
+});
+
 test("页面、接口都拿不到：说清怎么办、不发送（防：拿别的视频顶上、交半截的上去）", async () => {
   const { video, document } = page({ state: onPage(samples.single) });
   for (const reply of [{ code: -404, data: null }, { code: 0, data: onPage(samples.single).videoData }]) {
@@ -124,4 +146,11 @@ test("页面那一层：那一排网页还没接管说没好（最外层 #app �
   assert.equal(ready.video.ask(ready.document).ready, true);
   const empty = page();
   assert.deepEqual(plain(empty.video.ask(empty.document, { full: true })).bvid, "");
+});
+
+test("页面那一层：封面网页还没接管说没好，接管了、没有封面各是什么（防：首页抢在网页前面往封面里插东西）", () => {
+  assert.deepEqual([false, true, null].map((covers) => {
+    const { video, document } = page({ covers });
+    return video.ask(document).cards;
+  }), [false, true, false]);
 });

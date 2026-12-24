@@ -94,6 +94,19 @@ import Testing
         #expect(try agent.items().count == 1)
     }
 
+    @Test("在封面上存的多集视频（没说在看第几集）：分集照列，哪一集都不标「存的时候在看」")
+    func partsFromCover() async throws {
+        let agent = try await TestAgent.start()
+        defer { agent.stop() }
+        guard case .object(var raw) = Self.samples["parts"]["raw"] else { throw Rejection.badRequest("样例里没有 parts") }
+        raw["page"] = nil
+        let reply = try await agent.post("/v1/collect", Self.request("parts", ["raw": .object(raw)]))
+        #expect(reply.body["status"].string == "accepted", "\(reply.body)")
+        let text = try agent.contents("收藏/哔哩哔哩/@虚构的木匠/2026-11-08 虚构的木工入门课")
+        #expect(text.contains("1. [认识刨子](https://www.bilibili.com/video/BV1Fake00002) 10:00\n"), "\(text)")
+        #expect(!text.contains("存的时候在看"), "\(text)")
+    }
+
     @Test("合集里的一条：和别的视频一样各存各的，开头记下是哪个合集")
     func inSeason() async throws {
         let agent = try await TestAgent.start()

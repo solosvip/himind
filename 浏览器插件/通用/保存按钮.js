@@ -14,6 +14,8 @@
   // row 是哔哩哔哩视频下面那一排（哔哩哔哩这条线第 03 张）：图标右边带「保存」，和旁边几项一样大，指上去、存好了整项变蓝；
   // 贴在那一组的后面浮着、不占排版位置（网页看见那一组变宽会把别的项藏起来）。格子多高多宽、图标多大、字的样子由平台现量了写在
   // --himind-… 上；data-bare 是放不下字时只留图标。
+  // cover 是盖在视频封面左上角的白圆（哔哩哔哩这条线第 04 张）：放进封面那一层，平时看不见，鼠标停在封面上、键盘走到时才出现；
+  // 正在存、存过、没存上的一直看得见。
   // dot 是普通网页右下角那颗小圆钮（网页这条线第 02 张）：白圆带阴影，自己一颗、不跟着网页的哪一排；悬停说明出在它左边。
   // root 是按钮要放进的那一层（小圆钮自己的 shadow）：样式只放进那一层，不往网页里加。
   // 按钮放进别人组件的 shadow 里时（Reddit 那一排在帖子的 shadow 里），网页的样式表进不去：平台先用 adopt(那个 shadow) 把样式放进去，
@@ -92,6 +94,15 @@
       ${SELF}[data-place="row"][data-bare]{width:var(--himind-icon,${T.lineIcon})}
       ${SELF}[data-place="row"][data-bare] svg{margin:0}
       ${SELF}[data-place="row"][data-bare] .himind-save-caption{display:none}
+      ${SELF}[data-place="cover"]{position:absolute;z-index:${T.coverDepth};top:${T.coverInset};left:${T.coverInset};width:${T.coverBox};
+        height:${T.coverBox};margin:0;color:${T.coverMark};opacity:0;filter:drop-shadow(${T.coverShadow});transition:opacity ${T.hoverDuration}}
+      :hover>${SELF}[data-place="cover"],${SELF}[data-place="cover"]:focus-visible,
+      ${SELF}[data-place="cover"]:not([data-state="default"]){opacity:1}
+      ${SELF}[data-place="cover"]:hover:not([data-state="loading"]){background-color:transparent}
+      ${SELF}[data-place="cover"]:focus-visible{outline-color:${T.lineActive};outline-offset:0}
+      ${SELF}[data-place="cover"] svg{width:${T.coverBox};height:${T.coverBox}}
+      ${SELF}[data-place="cover"] .himind-save-base{fill:${T.coverFill};transition:fill ${T.hoverDuration}}
+      ${SELF}[data-place="cover"]:hover .himind-save-base{fill:${T.coverFillHover}}
       @keyframes himind-save-spin{to{transform:rotate(360deg)}}
     `;
   }
@@ -125,11 +136,18 @@
     return found;
   }
 
-  /** 哔哩哔哩那一排的图标：实心圆和投币一样大（28 的格子里直径 23）；平常那一态跟着字色走（指上去一起变蓝），存好了是哔哩哔哩的蓝 */
-  function rowIcon(state) {
-    const open = '<svg viewBox="-0.174 -0.174 24.348 24.348" aria-hidden="true">';
-    const stroke = (d, width) => `<path d="${d}" fill="none" stroke="${T.badgeMark}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  /** 哔哩哔哩的图标：存好了是哔哩哔哩的蓝，没存上是插件的红。row 是视频下面那一排：实心圆和投币一样大（28 的格子里直径 23），平常跟着字色走
+   *  （指上去一起变蓝）；cover 是封面上的：白圆深箭头，转圈在白圆里面 */
+  function biliIcon(state, cover) {
+    const open = `<svg viewBox="${cover ? "0 0 24 24" : "-0.174 -0.174 24.348 24.348"}" aria-hidden="true">`;
+    const stroke = (d, width, color = T.badgeMark) =>
+      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
     const disc = (fill) => `<circle cx="12" cy="12" r="10" ${fill}/>`;
+    const base = 'class="himind-save-base"';
+    if (state === "loading" && cover) {
+      return `${open}${disc(base)}<circle cx="12" cy="12" r="6.6" fill="none" stroke="${T.coverSpinnerTrack}" stroke-width="2.2"/>`
+        + `${stroke("M12 5.4a6.6 6.6 0 0 1 6.6 6.6", 2.2, "currentColor")}</svg>`;
+    }
     if (state === "loading") {
       return `${open}<circle cx="12" cy="12" r="8.9" fill="none" stroke="${T.lineSpinnerTrack}" stroke-width="2.2"/>`
         + `<path d="M12 3.1a8.9 8.9 0 0 1 8.9 8.9" fill="none" stroke="${T.lineSpinnerArc}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
@@ -138,7 +156,8 @@
     if (state === "failed") {
       return `${open}${disc(`fill="${T.badgeFailed}"`)}${stroke("M12 7.3v5.6", 2.2)}<circle cx="12" cy="16.4" r="1.25" fill="${T.badgeMark}"/></svg>`;
     }
-    return `${open}${disc('fill="currentColor"')}${stroke("M12 7.2v6.1M8.9 12.2 12 15.3l3.1-3.1", 1.9)}</svg>`;
+    const arrow = "M12 7.2v6.1M8.9 12.2 12 15.3l3.1-3.1";
+    return `${open}${cover ? disc(base) + stroke(arrow, 1.9, "currentColor") : disc('fill="currentColor"') + stroke(arrow, 1.9)}</svg>`;
   }
 
   /** dark：黑底网页上的样子，默认那一态换成白圆黑箭头、转圈换成白的；存好了、没存上和别处一样 */
@@ -167,12 +186,13 @@
 
   /** 照状态、深浅画里面：灰圆钮的箭头圆放在 .himind-save-disc 里；带字的（抖音的「保存」、Shorts 的 label）字在后面 */
   function render(button) {
-    const mark = button.dataset.place === "row" ? rowIcon(button.dataset.state) : icon(button.dataset.state, button.dataset.tone === "dark");
+    const { place, state, tone } = button.dataset;
+    const mark = place === "row" || place === "cover" ? biliIcon(state, place === "cover") : icon(state, tone === "dark");
     const words = button.dataset.label ?? (button.dataset.caption ? CAPTION : "");
     const caption = document.createElement("span");
     caption.className = "himind-save-caption";
     caption.textContent = words;
-    button.innerHTML = (button.dataset.place === "tonal" ? `<span class="himind-save-disc">${mark}</span>` : mark) + (words ? caption.outerHTML : "");
+    button.innerHTML = (place === "tonal" ? `<span class="himind-save-disc">${mark}</span>` : mark) + (words ? caption.outerHTML : "");
   }
 
   function setState(button, state) {
@@ -200,7 +220,7 @@
   }
 
   function create(id, { large = false, inline = false, tight = false, cell = false, tonal = false, round = false, dot = false, row = false,
-    root = null, label = null, dark = false, caption = null, onActivate }) {
+    cover = false, root = null, label = null, dark = false, caption = null, onActivate }) {
     if (root) adopt(root);
     else installStyle();
     const button = document.createElement("button");
@@ -215,6 +235,7 @@
     else if (round) button.dataset.place = "round";
     else if (dot) button.dataset.place = "dot";
     else if (row) button.dataset.place = "row";
+    else if (cover) button.dataset.place = "cover";
     if (row) button.dataset.label = CAPTION;
     if (dot) {
       button.dataset.himindTipSide = "left";
@@ -230,7 +251,11 @@
       event.stopPropagation();
       onActivate(button);
     }, true);
-    button.addEventListener("auxclick", stop, true);
+    // 中键：按钮在链接里面时（封面上的）也别打开那个链接
+    button.addEventListener("auxclick", (event) => {
+      event.preventDefault();
+      stop(event);
+    }, true);
     // 回车、空格只给按钮自己用，别让推特的快捷键接着处理。
     button.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") stop(event);

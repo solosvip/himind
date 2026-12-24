@@ -16,7 +16,7 @@ test("认网址：去掉跟踪的尾巴和页内锚点，单页网站的地址�
   assert.equal(linkOf("不是网址"), null);
 });
 
-test("小圆钮放哪：有自己保存按钮的平台和本机都不放；取正文的那一份不在平时装的里面", () => {
+test("小圆钮放哪：有自己保存按钮的平台和本机都不放，哔哩哔哩的首页、搜索照放（那里的按钮在每张封面上，存的不是这一页）；取正文的那一份不在平时装的里面", () => {
   const manifest = JSON.parse(read("manifest.json"));
   const [web, ...others] = manifest.content_scripts.filter((entry) => entry.matches.includes("https://*/*"));
   assert.equal(others.length, 0);
@@ -24,7 +24,11 @@ test("小圆钮放哪：有自己保存按钮的平台和本机都不放；取�
   const taken = manifest.content_scripts.filter((entry) => entry !== web && entry.js.includes("通用/保存按钮.js")).flatMap((entry) => entry.matches).map(site);
   assert.ok(taken.length > 6);
   const away = new Set(web.exclude_matches.map(site));
-  for (const one of [...taken, "localhost", "127.0.0.1", "[::1]"]) assert.ok(away.has(one), `${one} 上不该有小圆钮`);
+  const search = "search.bilibili.com";
+  assert.ok(taken.includes(search));
+  for (const one of [...taken, "localhost", "127.0.0.1", "[::1]"].filter((one) => one !== search)) assert.ok(away.has(one), `${one} 上不该有小圆钮`);
+  const bili = web.exclude_matches.filter((one) => one.includes("bilibili.com")).map((one) => one.replace("https://", ""));
+  assert.deepEqual(bili, ["www.bilibili.com/video/*", "www.bilibili.com/bangumi/*", "www.bilibili.com/cheese/*", "live.bilibili.com/*"]);
   assert.ok(!web.js.some((file) => file.includes("第三方") || file.includes("正文")), "平时不读网页，点了才放进去");
   assert.ok(!web.all_frames, "网页里嵌的框不放");
 });

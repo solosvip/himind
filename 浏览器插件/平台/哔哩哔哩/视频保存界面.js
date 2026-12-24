@@ -7,21 +7,15 @@
   // 那一组一变宽，哔哩哔哩缩窗时就把右边的「稿件举报」「记笔记」藏起来。窗口窄、右边那一组前面放不下带字的一格时只留图标。
   // 番剧、课程、直播的页面不放（那些不是 /video/ 的地址）。
   // 换视频不重新载入页面：按钮记着是哪一条，地址换了就换一颗。网页接管那一排以前不往里插东西（见 页面数据.js 的 ready）。
-  // 读数据、拼请求在 视频数据.js。自动保存是第 10 张，这里还没有。
+  // 读数据、拼请求在 视频数据.js，存在 保存.js（和封面上那些共用）。自动保存是第 10 张，这里还没有。
   const video = globalThis.HimindBiliVideo;
   const Button = globalThis.HimindSaveButton;
+  const flow = globalThis.HimindBiliSave;
   const ROW = ".video-toolbar-left-main";
   const BAR = ".video-toolbar-container";
   /** 网页还没接管时隔多久再看；页面开了这么久还认不出接管的记号（哔哩哔哩换了写法）就照放 */
   const RETRY = 300;
   const PATIENCE = 12000;
-
-  const flow = globalThis.HimindSaveFlow.create({
-    source: video.SOURCE,
-    keyOf: (id) => id,
-    prepare: async (id, action) => video.prepare(await video.read(document, id), id, action, location.href),
-    pageUrl: () => video.pageUrl(location.href),
-  });
 
   const isMine = (element) => element.classList.contains("himind-save-button");
 
@@ -89,6 +83,7 @@
     const wanted = spot();
     // 不在该在的地方的按钮（换了视频、网页重画了那一排）拿掉
     for (const button of Button.all()) {
+      if (button.dataset.place !== "row") continue; // 封面上那些归 封面保存界面.js 管
       if (!wanted || button.previousElementSibling !== wanted.after || button.dataset.himindId !== wanted.id) button.remove();
     }
     if (!wanted || (wanted.after.nextElementSibling && isMine(wanted.after.nextElementSibling))) return;

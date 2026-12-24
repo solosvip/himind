@@ -106,6 +106,16 @@
     lineActive: "var(--brand_blue, #00AEEC)", // 指上去、存好了：图标和字都是哔哩哔哩的蓝。
     lineSpinnerTrack: "rgba(97, 102, 109, .22)",
     lineSpinnerArc: "#61666D",
+    // 哔哩哔哩的封面（第 04 张，同一天在小样里选的白圆）：左上角，和右上角那颗 28 的「稍后再看」离边一样远、圆心一样高；
+    // 层级比它的 9 高一层，自动预览放起来也盖不住。封面深浅都有，所以不管网页深浅色都是白底，靠阴影从亮的封面上显出来。
+    coverBox: "28px", // 点的地方；圆画 23px。
+    coverInset: "8px",
+    coverDepth: "10",
+    coverFill: "#FFFFFF",
+    coverFillHover: "#ECEEF0",
+    coverMark: "#161823",
+    coverShadow: "0 1px 3px rgba(0, 0, 0, .35)",
+    coverSpinnerTrack: "rgba(22, 24, 35, .16)",
 
     // 悬停说明：照推特自己的黑色小胶囊。
     tipBackground: "rgba(0, 0, 0, .8)",
