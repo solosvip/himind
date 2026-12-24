@@ -52,7 +52,8 @@ extension KnowledgeStore {
                            paragraphs: paragraphs,
                            gaps: try self.rows(.gaps, "WHERE topic = ? AND filled_at IS NULL ORDER BY position, id", [.text(id)])
                                .map { .init(id: $0["id"] ?? "", text: $0["text"] ?? "", why: $0["why"] ?? "") },
-                           related: try related(id), history: try history(id), editedFields: row.edited(["name", "line"]), ai: row.written(["name", "line"])))
+                           related: try related(id), history: try history(id), editedFields: row.edited(["name", "line"]), ai: row.written(["name", "line"]),
+                           trouble: try SettleStuck(database).trouble(id, row["updated_at"] ?? "")))
     }
 
     /// 几处来源：转述的算他转的那一位，别的算作者；没写是谁的网页，一条算一处

@@ -37,6 +37,7 @@ struct TestAgent {
     /// 向量服务用假的（工具/全链路检查/假向量服务.py），闲 embeddingIdle 就退出；speechSources、speechIdle 是本地语音识别的那两样
     /// （视频转文字第 03 张，下载的检查给 FakeModelServer.startSpeech 的），语音识别服务用假的（工具/全链路检查/假语音识别服务.py）
     /// coverShot：网页的原版怎么拍成封面，默认当拍不出封面（不开窗口）；看截图封面的检查给假的
+    /// settleWeb：归进知识树查证时打开的网页，不写就打不开（不上网），查证的检查给 FakeWebsite 的；settlePace：隔多久再来，默认用户刚改过也不歇
     static func start(library: URL? = nil, clock: TestClock? = nil, eventsHold: Duration = .milliseconds(300),
                       linkEndpoints: XLinkClient.Endpoints = .live, wechatEndpoints: WechatVideos.Endpoints = .live,
                       shortLinks: ShortLinks.Endpoints = .live,
@@ -58,7 +59,8 @@ struct TestAgent {
                       sharingPort: UInt16 = 0, programSecrets: MemorySecrets = MemorySecrets(),
                       bundledPlugin: String? = nil, youtubeTools: FakeYouTubeTools? = nil,
                       liveTrial: @escaping LivePages.Trial = { _, _ in nil },
-                      coverShot: @escaping CoverShot.Take = { _ in .blank }) async throws -> TestAgent {
+                      coverShot: @escaping CoverShot.Take = { _ in .blank },
+                      settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(rest: 0)) async throws -> TestAgent {
         let fresh = library == nil
         if let library { try await waitForLast(on: library) }
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
@@ -86,7 +88,8 @@ struct TestAgent {
                                                                                                           network: Downloads.offlineNetwork),
                                            liveTrial: liveTrial, coverShot: coverShot,
                                            // 转格式的 ffmpeg：不给假的就哪都找不到（绝不跑真的）
-                                           videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []))
+                                           videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []),
+                                           settleWeb: settleWeb, settlePace: settlePace)
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）
         await agent.importResumed.value
         if fresh, downloadMedia { try await agent.library.setMediaDownload(.init(enabled: true, sources: [Source.x.id])) }

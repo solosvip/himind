@@ -5,12 +5,15 @@ actor ExtractDesk {
     private let library: Library
     private let models: AIModelBook
     private let extractor: Extractor
+    /// 拆完以后归进知识树的那件活；没给的（检查里单看拆）只说拆的
+    private let settler: Settler?
     private let picker: ExtractPicker
 
-    init(library: Library, models: AIModelBook, extractor: Extractor) {
+    init(library: Library, models: AIModelBook, extractor: Extractor, settler: Settler? = nil) {
         self.library = library
         self.models = models
         self.extractor = extractor
+        self.settler = settler
         picker = ExtractPicker(library: library, models: models)
     }
 
@@ -77,8 +80,11 @@ actor ExtractDesk {
         var jobs: [Knowledge.ExtractStarted.One] = []
         for (key, item) in zip(keys, try await items(keys)) {
             jobs.append(.init(id: try await library.addExtract(item, directions: wanted).name, key: key))
+            // 以前停下的、没归成的也一起再来
+            try await library.releaseSettle(item)
         }
         await extractor.carryOn()
+        await settler?.carryOn()
         return .init(jobs: jobs)
     }
 
@@ -91,10 +97,14 @@ actor ExtractDesk {
         }
         let ahead = Dictionary(uniqueKeysWithValues: try await library.openExtracts().enumerated().map { ($1.id, $0) })
         let stopped = try await library.extractStopped()
+        let settled = try await library.settleProgress(found), settles = settler == nil ? false : try await library.settles()
+        let settling = await settler?.status ?? .init(), settleStopped = try await library.settleStopped()
         var jobs: [Knowledge.ExtractJob] = []
         for job in found {
             guard let name = try await library.extractName(job.item) else { continue }
-            jobs.append(Self.message(job, name, ahead: ahead[job.id], stopped: stopped))
+            var message = Self.message(job, name, ahead: ahead[job.id], stopped: stopped)
+            if let progress = settled[job.item] { message.settle(progress, settling, stopped: settleStopped, settles: settles) }
+            jobs.append(message)
         }
         return .init(jobs: jobs)
     }
@@ -136,13 +146,24 @@ actor ExtractDesk {
         return text
     }
 
+    /// 停下：没拆的不拆了，拆好还没归进知识树的也停着
     func cancel(_ name: String) async throws {
-        guard let id = ExtractRecords.Job.id(name), try await library.extractJob(id) != nil else { throw Rejection(status: 404, message: Self.noJob) }
+        guard let id = ExtractRecords.Job.id(name), let job = try await library.extractJob(id) else { throw Rejection(status: 404, message: Self.noJob) }
         try await extractor.cancel(id)
+        guard let settler, try await settler.cancel(job.item) else { return }
+        try await library.changeExtract(id) { if $0.state == .done { $0.state = .canceled } }
     }
 
+    /// 没拆成的、没归成的、停下的再来。给的是主题（那一页上点的），重写它的正文
     func retry(_ name: String) async throws {
-        guard let id = ExtractRecords.Job.id(name), try await library.extractJob(id) != nil else { throw Rejection(status: 404, message: Self.noJob) }
-        try await extractor.retry(id)
+        if KnowledgeID.kind(of: name) == .node { return try await settler?.retry(topic: name) ?? () }
+        guard let id = ExtractRecords.Job.id(name), let job = try await library.extractJob(id) else { throw Rejection(status: 404, message: Self.noJob) }
+        if job.state == .canceled, job.todo.isEmpty {
+            // 拆完了、归着的时候停下的：接着归
+            try await library.changeExtract(id) { ($0.state, $0.why) = (.done, nil) }
+        } else {
+            try await extractor.retry(id)
+        }
+        try await settler?.retry(job.item)
     }
 }

@@ -47,13 +47,14 @@ actor KnowledgeFinder {
         var ids: [String] = []
     }
 
-    func search(_ q: String, wait: Bool) async throws -> Knowledge.Found {
+    /// plain 是只按字找：⌘K 一边打字一边问，不为它把向量模型叫起来、让别的本地活让出内存
+    func search(_ q: String, wait: Bool, plain: Bool = false) async throws -> Knowledge.Found {
         guard !FindWords.plain(q).isEmpty else { return Knowledge.Found(topics: [], claims: [], entries: []) }
         try await catchUp()
-        wake()
+        if !plain { wake() }
         var meaning: [KnowledgeIndex.Kind: [String]]?
         var thinking = false, paused: [String] = []
-        var usable = await setup.usable()
+        var usable = plain ? false : await setup.usable()
         if usable { usable = try await library.knowledgeHasVectors() }
         if usable, !wait, !(await setup.loaded) {
             thinking = true

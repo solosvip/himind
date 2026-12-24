@@ -180,7 +180,7 @@ import Testing
         let job = try await Self.job(run)
         #expect(job.state == .failed && job.why == "无法识别 AI 的回复" && job.missed?.count == 3 && job.missed?.first?.heard == true, "\(job)")
         #expect(model.asked.count == 6, "三个方向各问两回，第二件没问")
-        #expect(try await Self.job(run, "x/102").why == "连着 3 回没拆成：无法识别 AI 的回复")
+        #expect(try await Self.job(run, "x/102").why == "连续 3 次拆解失败：无法识别 AI 的回复")
         let heard = try await run.agent.send("GET", "\(KnowledgeAPI.extractHeard)?id=\(ids[0])&direction=\(run.ids[0])", origin: nil)
         #expect(heard.body["text"].string == "好的，我来看看。")
     }

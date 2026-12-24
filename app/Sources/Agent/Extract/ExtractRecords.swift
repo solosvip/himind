@@ -31,6 +31,9 @@ struct ExtractRecords {
         /// 对外的号
         var name: String { Self.name(id) }
 
+        /// 在做，或者排着、随时能做：不等材料，也不等模型
+        var active: Bool { state == .running || (state == .queued && waits == nil && until == nil) }
+
         static func name(_ id: Int64) -> String { "j" + String(format: "%010lld", id) }
 
         static func id(_ name: String) -> Int64? { name.hasPrefix("j") ? Int64(name.dropFirst()) : nil }
@@ -85,6 +88,11 @@ struct ExtractRecords {
     /// 排着和在做的，照做的先后
     func open() throws -> [Job] { try jobs("WHERE state IN ('queued', 'running') ORDER BY position, id") }
 
+    /// 有没有在做的、随时能做的（照 Job.active）
+    func working() throws -> Bool {
+        try !database.rows("SELECT 1 FROM kb_jobs WHERE state = 'running' OR (state = 'queued' AND waits IS NULL AND until IS NULL) LIMIT 1").isEmpty
+    }
+
     /// 没做完的全给，加上最近做完的几件
     func listed() throws -> [Job] {
         try open() + jobs("WHERE state NOT IN ('queued', 'running') ORDER BY updated_at DESC, id DESC LIMIT \(Self.recent)")
@@ -107,6 +115,7 @@ struct ExtractRecords {
             try database.execute("DELETE FROM kb_jobs WHERE item = ?", [.integer(item)])
             var report = ExtractReport()
             report.directions = directions
+            report.since = try database.rows("SELECT COALESCE(MAX(seq), 0) FROM kb_turns")[0][0].integer
             try database.execute("INSERT INTO kb_jobs (item, state, todo, report, position, updated_at) VALUES (?, 'queued', ?, ?, ?, ?)",
                                  [.integer(item), try Self.write(directions), try Self.write(report), .integer(try last() + 1),
                                   .text(CoreDatabase.timestamp(at))])

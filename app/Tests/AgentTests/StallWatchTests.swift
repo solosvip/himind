@@ -11,11 +11,14 @@ import Testing
         private var waiting: [@Sendable () -> Void] = []
         private(set) var asked = 0
         var hold = false
+        /// 被问到的那一下要做的（拨钟）：等检查自己看见再拨，机器一忙就晚了
+        var whenAsked: @Sendable () -> Void = {}
 
         init(_ name: String) { self.name = name }
 
         var probe: StallWatch.Probe {
             StallWatch.Probe(name: name) { answer in
+                self.whenAsked()
                 self.lock.lock()
                 self.asked += 1
                 if self.hold { self.waiting.append(answer); self.lock.unlock(); return }
@@ -152,10 +155,9 @@ import Testing
         let library = FakePart("资料库")
         library.hold = true
         let clock = Clock()
-        let (watch, said) = watch([library], clock: clock, confirm: 0.2)
+        library.whenAsked = { clock.seconds = 5 }
+        let (watch, said) = watch([library], clock: clock)
         watch.report("窗口发现没有响应")
-        for _ in Patience() { guard library.asked == 0 else { break }; try await Task.sleep(for: .milliseconds(1)) }
-        clock.seconds = 5
         try await settle(said)
         #expect(said.all == [StallWatch.Stall(part: "窗口发现没有响应", seconds: 5)])
     }

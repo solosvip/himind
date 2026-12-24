@@ -40,6 +40,8 @@ struct AgentService: Sendable {
     let categoryFinder: CategoryFinder
     /// 知识库的「拆」（知识库第 02 张）
     let extractor: Extractor
+    /// 拆出来的归进知识树、写成正文（知识库第 05 张）
+    let settler: Settler
     /// 不急的什么时候算（本地处理队列，搜索第 06 张）
     let localQueue: LocalQueue
     let port: UInt16
@@ -83,6 +85,7 @@ struct AgentService: Sendable {
     /// liveTrial 是会动的网页怎么试放（不写就在看不见的窗口里真放，LiveTrial；检查换成假的，不开窗口）
     /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
     /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
+    /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短）
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
@@ -111,7 +114,7 @@ struct AgentService: Sendable {
                       sharingPort: UInt16 = 0, programSecrets: any AISecrets = KeychainSecrets.programs,
                       bundledPlugin: String? = PluginHome.bundledVersion(), youtubeReleases: YouTubeToolReleases? = nil,
                       liveTrial: LivePages.Trial? = nil, coverShot: CoverShot.Take? = nil,
-                      videoConverter: VideoConverter = .live) throws -> AgentService {
+                      videoConverter: VideoConverter = .live, settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init()) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
@@ -171,6 +174,10 @@ struct AgentService: Sendable {
         let categoryFinder = CategoryFinder(library: library, models: ai)
         // 知识库的「拆」：照队伍一件一件做；视频没转过文字的先排给转文字那件活
         let extractor = Extractor(library: library, models: ai, transcribe: { [transcriber] ids in _ = try await transcriber.startMany(ids) })
+        // 拆出来的归进知识树、写成正文；查证时顺带看看用户别的收藏里有没有说同一件事的
+        let search = SemanticSearch(library: library, setup: semantic, hold: eventsHold)
+        let settler = Settler(library: library, models: ai, web: settleWeb ?? WebQuotes(network: network),
+                              near: { (try? await search.near($0, limit: 12)) ?? [] }, pace: settlePace)
         // 共享给本机其他程序（docs/adr/0018）：下好、开着的本地模型照 OpenAI 的写法给别的程序用；端口被占着时后台照常开，设置里说为什么
         let sharing = ModelSharing(library: library, secrets: programSecrets)
         let shared: [any SharedModel] = [SemanticShare(setup: semantic, sources: semanticSources), SpeechShare(setup: speech, sources: speechSources)]
@@ -188,7 +195,13 @@ struct AgentService: Sendable {
         library.knowledgeBell.listen { [weak knowledgeFinder] in Task { await knowledgeFinder?.wake() } }
         library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
         library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
-        library.splitBell.listen { [weak extractor] in Task { await extractor?.carryOn() } }
+        library.splitBell.listen { [weak extractor, weak settler] in
+            Task {
+                await extractor?.carryOn()
+                await settler?.carryOn()
+            }
+        }
+        library.settleBell.listen { [weak settler] in Task { await settler?.wake() } }
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
         // 原版齐了：列表封面用截图的，照它重拍（网页这条线第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
@@ -201,7 +214,7 @@ struct AgentService: Sendable {
                                       afterCollect: waiting.collected, afterCheck: waiting.seen, isWaiting: waiting.isWaiting,
                                       bundled: bundledPlugin)
             let window = WindowRoutes(library: library, hold: eventsHold, hurry: { await restorer.hurry($0) },
-                                      semantic: SemanticSearch(library: library, setup: semantic, hold: eventsHold), port: bound)
+                                      semantic: search, port: bound)
             let youtube = YouTubeEmbedRoutes()
             let images = ListImageRoutes(library: library, wechatVideos: wechatVideos)
             let wechatVideoRoutes = WechatVideoRoutes(videos: wechatVideos)
@@ -216,7 +229,7 @@ struct AgentService: Sendable {
             let categories = CategoryRoutes(library: library)
             let knowledge = KnowledgeRoutes(library: library)
             let knowledgeFind = KnowledgeFindRoutes(finder: knowledgeFinder)
-            let extracts = ExtractRoutes(desk: ExtractDesk(library: library, models: ai, extractor: extractor),
+            let extracts = ExtractRoutes(desk: ExtractDesk(library: library, models: ai, extractor: extractor, settler: settler),
                                          trials: ExtractTrials(library: library, models: ai))
             let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)
             let authors = AuthorRoutes(library: library)
@@ -341,6 +354,7 @@ struct AgentService: Sendable {
         Task { await knowledgeFinder.wake() }
         Task { await filer.wake() }
         Task { await extractor.resume() }
+        Task { await settler.resume() }
         // 上回点了「查找」还没找完、没停下：接着找
         Task { await categoryFinder.wake() }
         // 上回点了「下载」本地语音识别还没下好、没暂停：接着下
@@ -351,7 +365,7 @@ struct AgentService: Sendable {
                             scheduler: scheduler, restorer: restorer, importer: importer, exporter: exporter, transcriber: transcriber,
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, categoryFinder: categoryFinder,
-                            extractor: extractor, localQueue: localQueue, port: server.port, pageParts: pageParts, livePages: livePages,
+                            extractor: extractor, settler: settler, localQueue: localQueue, port: server.port, pageParts: pageParts, livePages: livePages,
                             sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
@@ -365,7 +379,7 @@ struct AgentService: Sendable {
         oldVideos.cancel()
         oldCovers.cancel()
         return Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, knowledgeFinder,
-                filer, categoryFinder, localQueue, pageParts, extractor, covers = downloads.fetcher.covers] in
+                filer, categoryFinder, localQueue, pageParts, extractor, settler, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -382,6 +396,7 @@ struct AgentService: Sendable {
             await knowledgeFinder.stop()
             await filer.stop()
             await extractor.stop()
+            await settler.stop()
             await categoryFinder.stop()
             await semantic.stop()
             await speech.stop()

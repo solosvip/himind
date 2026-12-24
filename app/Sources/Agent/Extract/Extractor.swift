@@ -316,7 +316,7 @@ actor Extractor {
         }
         guard unsure < pace.most else {
             let why = try await library.extractJob(id)?.report.missed.last?.why ?? "没问成"
-            try await library.setExtractStopped("连着 \(pace.most) 回没拆成：\(why)")
+            try await library.setExtractStopped("连续 \(pace.most) 次拆解失败：\(why)")
             try await library.changeExtract(id) { job in
                 guard job.state == .running, !job.todo.isEmpty else { return }
                 (job.state, job.stage) = (.queued, nil)
@@ -357,15 +357,10 @@ actor Extractor {
     private func pause(_ id: Int64, _ temporary: AIClient.Failure.Temporary, _ wait: Double?) async throws {
         busy += 1
         let delay = wait ?? pace.delays[min(busy, pace.delays.count) - 1]
-        let said = switch temporary {
-        case .busy: "模型繁忙，稍后自动继续"
-        case .server: "模型服务出错，稍后自动继续"
-        case .offline: "无法连接模型，恢复后自动继续"
-        }
         let until = Date().addingTimeInterval(delay)
         try await library.changeExtract(id) { job in
             guard job.state == .running else { return }
-            (job.state, job.stage, job.waits, job.until) = (.queued, nil, said, until)
+            (job.state, job.stage, job.waits, job.until) = (.queued, nil, temporary.waits, until)
         }
     }
 
