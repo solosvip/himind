@@ -49,6 +49,8 @@ export interface KnowledgeTreeViewProps {
    * 它在土里的那一点上放一个看不见的记号（data-seat），最近更新的那根线落到那里
    */
   recent?: RecentFocus | undefined;
+  /** 停在右边哪一组上（recent.tips 里的号）：别处亮着的叶子退淡。不放进 recent：换它不用重新排树 */
+  only?: string | undefined;
 }
 
 /** 卡的底边离底下的框至少多远 */
@@ -61,7 +63,7 @@ function spotOf(event: MouseEvent<HTMLButtonElement>): [number, number] {
   return [event.clientX - field.left, event.clientY - field.top];
 }
 
-export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: KnowledgeTreeViewProps) {
+export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent, only }: KnowledgeTreeViewProps) {
   const [ref, size] = useSize(recent ? undefined : 'tree');
   const canvas = useRef<HTMLCanvasElement>(null);
   const measure = useMeasure();
@@ -78,6 +80,13 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
   const lights = useMemo(() => (scene && picked ? recentScene(scene, picked, inks()) : null), [scene, picked]);
   const seat = grown && picked && recent?.day ? seatOf(grown.soil, picked.dots, recent.day) : null;
   const tips = useMemo(() => (grown && recent?.tips ? tipsOf(grown, recent.lit) : []), [grown, recent]);
+  /** 停在一组上时，亮着的叶子里不归它的那几片 */
+  const faded = useMemo(() => {
+    const i = only === undefined ? -1 : (recent?.tips?.indexOf(only) ?? -1);
+    if (!grown || !recent || !picked || !tips[i]) return NONE;
+    const own = pickLines(grown, spotsFor(grown, [recent.lit[i]!]), recent.day, recent.id).leaves;
+    return new Set([...picked.leaves].filter((key) => !own.has(key)));
+  }, [grown, recent, picked, tips, only]);
   const litTrunks = new Set(spots.flatMap((spot) => grown?.stems.find((stem) => stem.key === spot.stem)?.trunk ?? []));
   /** 这一回是什么时候点中的：那一幕从这时候起放。找到的换了一批（tips）：换之前就亮着的几片接着亮，不再亮一遍 */
   const started = useRef({ id: '', at: 0, lit: NONE, kept: NONE });
@@ -102,7 +111,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
       stop = playFrom(started.current.at, (t) => {
         surface.toggleAttribute('data-playing', t < 1);
         pen.clearRect(0, 0, grown.width, grown.height);
-        paintRecent(pen, lights, t, started.current.kept);
+        paintRecent(pen, lights, t, started.current.kept, faded);
       });
     } else {
       surface.removeAttribute('data-playing');
@@ -123,7 +132,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
       leave();
     };
     // 窗口拖到另一块屏幕上，树没变、精细程度变了：size 换了一份，照样重画
-  }, [grown, scene, shown, lights, size]);
+  }, [grown, scene, shown, lights, faded, size]);
 
   const spot = (stem: Stem, leaf: string | null) => ({ key: `${stem.key}~${leaf ?? ''}`, stem: stem.key, leaf });
   /** 指针点在叶子上进那一片；点在名字上、或用键盘按的，进这根茎代表的那一处 */
@@ -197,7 +206,10 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
               </span>
             ))}
             {seat && <span className="kt-seat" data-seat="" style={at(seat.x, seat.y)} aria-hidden />}
-            {tips.map((tip, i) => tip && <span key={recent!.tips![i]} className="kt-seat" data-tip={recent!.tips![i]} style={at(...tip)} aria-hidden />)}
+            {tips.map((tip, i) => {
+              const id = recent!.tips![i];
+              return tip && <span key={id} className="kt-seat" data-tip={id} data-stem={tip.stem} style={at(...tip.at)} aria-hidden />;
+            })}
             {!recent && <AskBox cx={grown.cx} stone={grown.stone} />}
             {hot && box && (
               <LeafCard

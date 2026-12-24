@@ -62,10 +62,32 @@ const Row = ({ id, className, onOpen, children }: RowProps) => (
   </button>
 );
 
-function TopicGroup({ group, open }: { group: Group; open(row: string, topic: string): void }) {
+/** 停在哪一组上：鼠标指着的，或键盘停在它的某一行上 */
+interface Hold {
+  point(id?: string): void;
+  focus(id?: string): void;
+}
+
+interface TopicGroupProps {
+  group: Group;
+  /** 停着的就是这一组：它那根线和那片叶子照旧，别的退淡 */
+  on: boolean;
+  hold: Hold;
+  open(row: string, topic: string): void;
+}
+
+function TopicGroup({ group, on, hold, open }: TopicGroupProps) {
   const to = (row: string) => () => open(row, group.id);
   return (
-    <section className="kb-fd-topic">
+    <section
+      className="kb-fd-topic"
+      data-on={on || undefined}
+      onPointerEnter={() => hold.point(group.id)}
+      onPointerLeave={() => hold.point()}
+      // 点过一下、退回来时焦点还在那一行上的不算：看得见焦点框的才算停着
+      onFocus={(event) => event.target.matches(':focus-visible') && hold.focus(group.id)}
+      onBlur={() => hold.focus()}
+    >
       <h2>
         <span className="kb-fd-knot" data-knot={group.id} aria-hidden />
         <Row id={group.id} className="kb-fd-name" onOpen={to(group.id)}>
@@ -121,6 +143,20 @@ export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEnt
   const none = value !== null && !value.thinking && !some;
   // 同样几个主题不重新亮一遍
   const play = `${q}\n${groups.map((group) => group.id).join('\n')}`;
+  const [pointed, setPointed] = useState<string>();
+  const [focused, setFocused] = useState<string>();
+  const on = pointed ?? focused;
+  // 键盘挪了地方，听键盘的；鼠标再指到哪一组上，听鼠标的
+  const hold = useMemo(
+    (): Hold => ({
+      point: setPointed,
+      focus: (id) => {
+        setFocused(id);
+        if (id) setPointed(undefined);
+      },
+    }),
+    [],
+  );
   const focus = useMemo((): RecentFocus => {
     const lit = groups.map(chainOf);
     if (lit.length) named = lit;
@@ -166,7 +202,7 @@ export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEnt
   return (
     <div className="kb-fd" ref={ask.page} data-alone={tree === null || undefined} onKeyDown={step}>
       <div className="kb-fd-tree" ref={ask.tree}>
-        {tree && <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} recent={focus} />}
+        {tree && <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} recent={focus} only={on} />}
       </div>
       {ask.place && <AskBox {...ask.place} q={q} onAgain={again} />}
       <section className="kb-fd-side" ref={side} aria-label="找到的内容" aria-busy={found.phase === 'loading' || value?.thinking}>
@@ -181,7 +217,7 @@ export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEnt
           </p>
         )}
         {groups.map((group) => (
-          <TopicGroup key={group.id} group={group} open={(row, id) => go(row, () => onOpen({ kind: 'topic', id }))} />
+          <TopicGroup key={group.id} group={group} on={group.id === on} hold={hold} open={(row, id) => go(row, () => onOpen({ kind: 'topic', id }))} />
         ))}
         {value && value.entries.length > 0 && <Entries entries={value.entries} open={(id) => go(id, () => onOpenEntry(id))} />}
         {value?.wordsOnly && !value.thinking && some && <p className="kb-fd-foot">本次仅按文字匹配</p>}

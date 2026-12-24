@@ -84,14 +84,14 @@ describe('几份编的数据对得上', () => {
   const find = async (query: string) => (await answerFind('GET', '/v1/knowledge/find', new URLSearchParams(query))!).body;
   const samples = import.meta.glob('../../../../../app/Tests/Samples/knowledge/*.json', { eager: true, import: 'default' });
 
-  it('同一个主题号到处是同一个名字：树、待归类、最近更新、条目、找到的、样例（防：点「手冲发酸怎么调」到了「粉水比从几开始」）', async () => {
+  it('同一个号到处是同一个名字：树、待归类、最近更新、条目、找到的、样例（防：点「手冲发酸怎么调」到了「粉水比从几开始」）', async () => {
     const all = [
       ...Object.values(samples), fakeTree('usual', true), ask('waiting'), ask('recent'), TOPICS.map(topicNamed),
       ...['d0000000001', 'd0000000002', 'd0000000005'].map((id) => ask('entries', `direction=${id}`)),
       ...(await Promise.all(['q=手冲发酸', 'q=豆子', 'q=浇水&words=1'].map(find))),
     ];
     expect(Object.keys(samples).length).toBeGreaterThan(5);
-    const twice = [...namesIn(all)].filter(([id, names]) => id.startsWith('n') && names.size > 1);
+    const twice = [...namesIn(all)].filter(([, names]) => names.size > 1);
     expect(twice.map(([id, names]) => [id, ...names])).toEqual([]);
   });
 

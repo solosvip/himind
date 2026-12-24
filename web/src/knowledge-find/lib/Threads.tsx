@@ -1,14 +1,17 @@
-// 找到的每个主题，从树上那片叶子引一根绿线到右边它的名字前面，落一个点。线一根接一根长出去；结果换上一批时，原来就在的那几根留着，只长新的。
+// 找到的每个主题，从树上那片叶子引一根绿线到右边它的名字前面，落一个点。同一根枝上的几根收成一股（threadPaths.ts）。
+// 一股一股长出去；结果换上一批时，原来就在的那几根留着，只长新的。停在右边一组上（鼠标或键盘），别的几根退淡。
 // 窄了树让开了整张不画；树上没有的、叶子滚出去了的只画点，那一行滚出去了的都不画。
 import { useRef } from 'react';
 import { inks, playedSince, ramp, useOverlay, type Overlay } from '../../knowledge-tree';
 import { drawDot, drawStrand } from '../../strands';
-import type { Bar, Passed } from './passSides';
-import { threadPath } from './threadPath';
+import type { Bar } from './passSides';
+import { threadPaths, type Point } from './threadPaths';
 
 const WIDE = 1.15;
 const DOT = 2.4;
-/** 第一根什么时候长、什么时候到（放到几成），点跟着落下；后面的一根比一根晚这么多 */
+/** 别的组停着时，这几根退到几成 */
+const FADED = 0.18;
+/** 第一股什么时候长、什么时候到（放到几成），点跟着落下；后面的一股比一股晚这么多 */
 const GROW = { from: 0.1, to: 0.45, dot: 0.52, later: 0.03 };
 /** 名字上头、叶子底下还算它占着的 */
 const OVER = 5;
@@ -37,20 +40,37 @@ export function Threads({ play }: { play: string }) {
       const leaves = parseFloat(name.style.getPropertyValue('--kt-h')) || 0;
       return { left, right, top: top - OVER, bottom: bottom + leaves + UNDER };
     });
-    const ink = inks().silk[2];
-    const passed: Passed = new Map();
-    knots.forEach((knot, k) => {
+    const found = knots.map((knot) => {
       const { left: x, top: y } = place(knot);
       const id = knot.dataset.knot!;
-      const tip = page.querySelector(`[data-tip="${CSS.escape(id)}"]`);
-      const from = tip && place(tip);
-      // 那一行滚出去了的也走一遍：别的线让多少照着它，不因为它不画了就跳一下
-      const path = from && inside(from) && threadPath([from.left, from.top], [x, y], bars, passed);
-      if (y < side.top || y > side.bottom) return;
-      const t = playedSince(born.get(id)!) - k * GROW.later;
-      if (path) drawStrand(pen, path, ink, WIDE, 1, ramp(t, GROW.from, GROW.to));
-      drawDot(pen, { x, y, radius: DOT, fill: ink, alpha: ramp(t, GROW.to - 0.03, GROW.dot) });
+      const tip = page.querySelector<HTMLElement>(`[data-tip="${CSS.escape(id)}"]`);
+      const leaf = tip && place(tip);
+      const from: Point | null = leaf && inside(leaf) ? [leaf.left, leaf.top] : null;
+      return { id, to: [x, y] as Point, stem: tip?.dataset.stem, from };
     });
+    // 同一根枝上的一股；那一行滚出去了的也算在里头：别的线怎么走照着它，不因为它不画了就跳一下
+    const drawn = found.filter((one) => one.from);
+    const strands = [...new Set(drawn.map((one) => one.stem))].map((stem) => drawn.filter((one) => one.stem === stem));
+    const lines = new Map(
+      threadPaths(
+        strands.map((strand) => strand.map(({ from, to }) => ({ from: from!, to }))),
+        bars,
+        [tree.top, tree.bottom],
+      ).flatMap((paths, k) => paths.map((path, i) => [strands[k]![i]!.id, { path, k }] as const)),
+    );
+    const on = page.querySelector<HTMLElement>('.kb-fd-topic[data-on] [data-knot]')?.dataset.knot;
+    // 停着的那一组自己有线，别的才退淡；退淡的先画，它盖在上面
+    const bright = on !== undefined && lines.has(on) ? on : undefined;
+    const ink = inks().silk[2];
+    for (const { id, to } of [...found].sort((a, b) => Number(a.id === bright) - Number(b.id === bright))) {
+      const [x, y] = to;
+      if (y < side.top || y > side.bottom) continue;
+      const line = lines.get(id);
+      const alpha = bright === undefined || id === bright ? 1 : FADED;
+      const t = playedSince(born.get(id)!) - (line?.k ?? 0) * GROW.later;
+      if (line) drawStrand(pen, line.path, ink, WIDE, alpha, ramp(t, GROW.from, GROW.to));
+      drawDot(pen, { x, y, radius: DOT, fill: ink, alpha: alpha * ramp(t, GROW.to - 0.03, GROW.dot) });
+    }
   }
 
   return <canvas ref={useOverlay(play, draw)} className="kb-fd-threads" aria-hidden />;
