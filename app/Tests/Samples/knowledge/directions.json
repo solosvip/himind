@@ -1,0 +1,135 @@
+{
+  "_说明": "拆解方向：GET /v1/knowledge/directions。内容全是编的",
+  "directions": [
+    {
+      "id": "d0000000001",
+      "name": "知识点",
+      "icon": "quote",
+      "when": "讲了做法、道理、数字，以后会拿来用的",
+      "when_not": "只是感想、抽奖、没说清楚的广告",
+      "use": "look",
+      "on": true,
+      "preset": true,
+      "settles": true,
+      "builtin": true,
+      "version": "3f0c9a7be21d",
+      "outdated": 0,
+      "body": "把这条收藏里以后用得上的知识，拆成一句句能单独拿出来用的话。",
+      "entries": 6
+    },
+    {
+      "id": "d0000000002",
+      "name": "提示词",
+      "icon": "sparkles",
+      "when": "里面有能直接拿去用的提示词",
+      "when_not": "只说好用、没给原文的",
+      "use": "copy",
+      "group": "用途",
+      "on": true,
+      "preset": true,
+      "settles": false,
+      "builtin": true,
+      "version": "81b2d4c06e9f",
+      "outdated": 0,
+      "body": "把能直接拿去用的提示词原样拆出来，一段一份。",
+      "entries": 2
+    },
+    {
+      "id": "d0000000003",
+      "name": "写作方法",
+      "icon": "pencil",
+      "when": "想学它是怎么写的、怎么拍的",
+      "when_not": "只有资料、没有写法的",
+      "use": "read",
+      "group": "招数",
+      "on": true,
+      "preset": false,
+      "settles": true,
+      "builtin": true,
+      "version": "c7715e0a3d42",
+      "outdated": 1,
+      "body": "看它是怎么写的：开头、中间、结尾各用了什么招。",
+      "entries": 1
+    },
+    {
+      "id": "d0000000004",
+      "name": "选题",
+      "icon": "lightbulb",
+      "when": "能变成自己下一篇内容的",
+      "use": "pick",
+      "group": "招数",
+      "on": true,
+      "preset": false,
+      "settles": false,
+      "builtin": true,
+      "version": "5a90fe1b7c38",
+      "outdated": 0,
+      "body": "从这一条里能长出什么题目，写给谁看，比原文多走哪一步。",
+      "blanks": [
+        {
+          "name": "写给谁看"
+        }
+      ],
+      "entries": 1
+    },
+    {
+      "id": "d0000000005",
+      "name": "工具",
+      "icon": "toolbox",
+      "when": "提到了软件、网站、器材，想留着以后用",
+      "use": "open",
+      "group": "用途",
+      "on": true,
+      "preset": true,
+      "settles": false,
+      "builtin": true,
+      "version": "2d6b8c4f1e05",
+      "outdated": 0,
+      "body": "提到的软件、网站、器材，一样一份：干什么用、多少钱、有什么缺点。",
+      "entries": 2
+    },
+    {
+      "id": "d0000000006",
+      "name": "配方",
+      "icon": "list",
+      "when": "写了克数、水量、时间的，照着就能做",
+      "use": "copy",
+      "on": true,
+      "preset": false,
+      "settles": false,
+      "builtin": false,
+      "version": "e4a13b9d7f60",
+      "outdated": 0,
+      "body": "把克数、水量、温度、时间抄下来，写成照着就能做的一份。",
+      "entries": 1
+    }
+  ],
+  "words": [
+    {
+      "name": "招数",
+      "items": [
+        "一张表撑全篇",
+        "先讲翻车",
+        "只留一个动作",
+        "别的"
+      ]
+    },
+    {
+      "name": "提示词用途",
+      "items": [
+        "视频",
+        "排计划",
+        "别的"
+      ]
+    },
+    {
+      "name": "工具用途",
+      "items": [
+        "冲煮",
+        "磨豆",
+        "记录",
+        "别的"
+      ]
+    }
+  ]
+}

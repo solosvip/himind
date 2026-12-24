@@ -1,0 +1,165 @@
+{
+  "_说明": "拆好了交给存（后台里直接调，不走网）。内容全是编的",
+  "cases": [
+    {
+      "name": "拆出一份",
+      "request": {
+        "item": "wechat/2247480001_1",
+        "text_version": "7c1e90ab44d2",
+        "direction": "d0000000001",
+        "direction_version": "3f0c9a7be21d",
+        "model": "示例模型",
+        "entries": [
+          {
+            "title": "一张表：多少豆子、多少水、滴多久",
+            "summary": "十五克豆子、二百五十克水，两分半到三分钟滴完。滴快了磨细，滴慢了磨粗。",
+            "fields": [],
+            "body": "",
+            "quotes": [],
+            "claims": [
+              {
+                "text": "十五克豆子、二百五十克水，两分半到三分钟滴完",
+                "kind": "数据",
+                "from": "author",
+                "quotes": [
+                  "15 克｜250 克｜2:30～3:00"
+                ]
+              },
+              {
+                "text": "两分钟就滴完的，磨细一点",
+                "kind": "做法",
+                "from": "author",
+                "quotes": [
+                  "两分钟就滴完的，磨细一点再来"
+                ]
+              },
+              {
+                "text": "闷蒸三十秒，新鲜的豆子才需要",
+                "kind": "做法",
+                "from": "relayed",
+                "who": "一位烘豆师",
+                "quotes": [
+                  "烘豆的朋友说，新鲜豆子先浇一点水，等三十秒"
+                ]
+              },
+              {
+                "text": "手冲比意式更健康",
+                "kind": "观点",
+                "from": "author",
+                "quotes": [
+                  "手冲要比意式健康得多"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "reply": {
+        "entries": [
+          "e0000000004"
+        ],
+        "claims": [
+          "c0000000041",
+          "c0000000042",
+          "c0000000043"
+        ],
+        "refused": [
+          {
+            "text": "手冲比意式更健康",
+            "why": "原文里找不到这句原话"
+          }
+        ]
+      }
+    },
+    {
+      "name": "一条拆出两份工具，带栏、带图",
+      "request": {
+        "item": "wechat/2247480001_1",
+        "text_version": "7c1e90ab44d2",
+        "direction": "d0000000005",
+        "direction_version": "2d6b8c4f1e05",
+        "model": "示例模型",
+        "entries": [
+          {
+            "title": "冲煮计时小程序",
+            "summary": "边冲边记时间和水量，自动存成一条记录。",
+            "fields": [
+              {
+                "name": "用途",
+                "text": "冲煮"
+              },
+              {
+                "name": "网址",
+                "text": "https://example.com/brew-timer"
+              },
+              {
+                "name": "价钱",
+                "text": "免费"
+              },
+              {
+                "name": "适用场景",
+                "text": "一只手拿着壶，腾不出手记时间"
+              }
+            ],
+            "body": "",
+            "quotes": [
+              "边冲边记，冲完自动存一条"
+            ],
+            "claims": []
+          },
+          {
+            "title": "磨豆机",
+            "summary": "手摇的，刻度一共二十四格。",
+            "stake": "文末放了购买链接。",
+            "fields": [
+              {
+                "name": "用途",
+                "text": "磨豆"
+              },
+              {
+                "name": "价钱",
+                "text": "两百多"
+              }
+            ],
+            "body": "## 缺点\n\n第 10 格往下会堵粉。",
+            "media": [
+              {
+                "kind": "image",
+                "n": 3
+              }
+            ],
+            "quotes": [
+              "二十四格，我常用第 14 格"
+            ],
+            "claims": []
+          }
+        ]
+      },
+      "reply": {
+        "entries": [
+          "e0000000010",
+          "e0000000013"
+        ],
+        "claims": [],
+        "refused": []
+      }
+    },
+    {
+      "name": "没有可拆的",
+      "request": {
+        "item": "wechat/2247480001_1",
+        "text_version": "7c1e90ab44d2",
+        "direction": "d0000000002",
+        "direction_version": "81b2d4c06e9f",
+        "model": "示例模型",
+        "entries": [],
+        "none": "没有能直接拿去用的提示词"
+      },
+      "reply": {
+        "entries": [],
+        "claims": [],
+        "refused": []
+      }
+    }
+  ]
+}

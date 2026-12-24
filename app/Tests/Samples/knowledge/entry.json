@@ -1,0 +1,487 @@
+{
+  "_说明": "一个条目：GET /v1/knowledge/entry?id=。这里放四份。内容全是编的",
+  "by_id": {
+    "e0000000002": {
+      "id": "e0000000002",
+      "title": "水温：十二杯对着喝的结果",
+      "summary": "同一包浅烘的豆子，从八十五度到九十六度，一度一杯，十二杯对着喝。浅烘用热一点的水，差一两度喝不出来。",
+      "stake": "视频里用的壶是厂家送的。",
+      "fields": [],
+      "cover": "himind://files/thumb/102/1.webp?v=1766196600",
+      "cover_size": [
+        1280,
+        720
+      ],
+      "item": {
+        "key": "youtube/sample00001",
+        "id": 102,
+        "source": "youtube",
+        "source_id": "sample00001",
+        "author": "Brew Notes",
+        "title": "Water temperature, explained with twelve cups",
+        "saved_at": "2026-12-09T11:05:00Z",
+        "url": "https://www.youtube.com/watch?v=sample00001",
+        "state": "here",
+        "stats": {
+          "views": 88000
+        }
+      },
+      "made_at": "2026-12-09T11:18:00Z",
+      "updated_at": "2026-12-10T01:05:00Z",
+      "edited": true,
+      "starred": false,
+      "outdated": false,
+      "topics": [
+        {
+          "id": "n0000000301",
+          "name": "手冲发酸怎么调"
+        },
+        {
+          "id": "n0000000302",
+          "name": "水温多少合适"
+        }
+      ],
+      "claims": [
+        {
+          "id": "c0000000021",
+          "text": "浅烘的豆子，水温到九十二度以上才不酸",
+          "kind": "数据",
+          "from": "self",
+          "state": "settled",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调"
+          },
+          "quotes": [
+            {
+              "text": "Below ninety-two, every light roast on this table tasted sour.",
+              "state": "found"
+            }
+          ],
+          "settled": {
+            "claim": "s0000000003",
+            "relation": "same"
+          }
+        },
+        {
+          "id": "c0000000022",
+          "text": "水温差一两度，盲喝分不出来",
+          "kind": "事实",
+          "from": "self",
+          "state": "settled",
+          "topic": {
+            "id": "n0000000302",
+            "name": "水温多少合适"
+          },
+          "quotes": [
+            {
+              "text": "One or two degrees? Nobody could tell them apart blind.",
+              "state": "found"
+            }
+          ],
+          "settled": {
+            "claim": "s0000000011",
+            "relation": "same"
+          }
+        },
+        {
+          "id": "c0000000023",
+          "text": "九十六度冲浅烘会发苦",
+          "kind": "观点",
+          "from": "author",
+          "state": "settled",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调"
+          },
+          "quotes": [
+            {
+              "text": "At ninety-six it turns bitter for me.",
+              "state": "changed",
+              "now": "At ninety-six it starts to turn bitter for me."
+            }
+          ],
+          "settled": {
+            "claim": "s0000000004",
+            "relation": "against"
+          }
+        }
+      ],
+      "direction": {
+        "id": "d0000000001",
+        "name": "知识点",
+        "icon": "quote"
+      },
+      "body": "",
+      "quotes": [],
+      "made": {
+        "direction_version": "3f0c9a7be21d",
+        "current": true,
+        "model": "示例模型",
+        "at": "2026-12-09T11:18:00Z"
+      },
+      "edited_fields": [
+        "title"
+      ],
+      "ai": {
+        "title": "水温从八十五度到九十六度的对比"
+      },
+      "siblings": [
+        {
+          "id": "e0000000011",
+          "title": "带温控的手冲壶",
+          "direction": {
+            "id": "d0000000005",
+            "name": "工具",
+            "icon": "toolbox"
+          }
+        },
+        {
+          "id": "e0000000014",
+          "title": "十五秒讲完一杯手冲",
+          "direction": {
+            "id": "d0000000002",
+            "name": "提示词",
+            "icon": "sparkles"
+          }
+        }
+      ],
+      "near": [
+        {
+          "id": "e0000000001",
+          "title": "手冲发酸，先磨细一格",
+          "direction": {
+            "id": "d0000000001",
+            "name": "知识点",
+            "icon": "quote"
+          },
+          "item": {
+            "key": "x/9000000000000000101",
+            "id": 101,
+            "source": "x",
+            "source_id": "9000000000000000101",
+            "author": "豆子记录员",
+            "title": "手冲总是酸，我只改了一样就好了",
+            "saved_at": "2026-12-02T03:20:00Z",
+            "url": "https://x.com/bean_notes/status/9000000000000000101",
+            "state": "here",
+            "stats": {
+              "views": 52000,
+              "saves": 1300
+            }
+          }
+        },
+        {
+          "id": "e0000000007",
+          "title": "一人份手冲",
+          "direction": {
+            "id": "d0000000006",
+            "name": "配方",
+            "icon": "list"
+          },
+          "item": {
+            "key": "wechat/2247480001_1",
+            "id": 104,
+            "source": "wechat",
+            "source_id": "2247480001_1",
+            "author": "每日一杯",
+            "title": "十五克豆子，两分半：一张表看懂手冲",
+            "saved_at": "2026-12-20T02:10:00Z",
+            "url": "https://mp.weixin.qq.com/s/sample-brew-table",
+            "state": "here"
+          }
+        }
+      ]
+    },
+    "e0000000008": {
+      "id": "e0000000008",
+      "title": "让 AI 排这周先喝哪包",
+      "summary": "把每包的烘焙日期和剩多少贴进去，回一张表。",
+      "fields": [
+        {
+          "name": "用途",
+          "text": "排计划"
+        }
+      ],
+      "take": {
+        "text": "你是我的咖啡管家。下面是我手上的豆子，每包写着名字、哪天烘的、还剩几克。\n\n排一张这周的表：每天喝哪包、用几克。先喝烘好二十天以上的，每天不超过二十克。\n\n豆子：{贴在这里}"
+      },
+      "item": {
+        "key": "web/example.com/ai-coffee-week",
+        "id": 107,
+        "source": "web",
+        "source_id": "example.com/ai-coffee-week",
+        "author": "example.com",
+        "title": "让 AI 帮我排这周先喝哪包豆子",
+        "saved_at": "2026-12-21T10:00:00Z",
+        "url": "https://example.com/ai-coffee-week",
+        "state": "trashed"
+      },
+      "made_at": "2026-12-21T10:06:00Z",
+      "updated_at": "2026-12-21T10:06:00Z",
+      "edited": false,
+      "starred": false,
+      "outdated": false,
+      "topics": [],
+      "claims": [],
+      "direction": {
+        "id": "d0000000002",
+        "name": "提示词",
+        "icon": "sparkles"
+      },
+      "body": "## 提示词\n\n```\n你是我的咖啡管家。下面是我手上的豆子，每包写着名字、哪天烘的、还剩几克。\n\n排一张这周的表：每天喝哪包、用几克。先喝烘好二十天以上的，每天不超过二十克。\n\n豆子：{贴在这里}\n```\n\n## 需替换的内容\n\n- {贴在这里}：换成你手上的豆子\n\n## 使用步骤\n\n豆子超过十包的，先按烘焙日期排好再贴。",
+      "quotes": [
+        {
+          "text": "每天喝哪包、用几克，先喝烘好二十天以上的",
+          "state": "found"
+        }
+      ],
+      "made": {
+        "direction_version": "81b2d4c06e9f",
+        "current": true,
+        "model": "示例模型",
+        "at": "2026-12-21T10:06:00Z"
+      },
+      "edited_fields": [],
+      "siblings": [],
+      "near": [
+        {
+          "id": "e0000000012",
+          "title": "上班前五分钟，冲得好一杯吗",
+          "direction": {
+            "id": "d0000000004",
+            "name": "选题",
+            "icon": "lightbulb"
+          },
+          "item": {
+            "key": "wechat/2247480001_1",
+            "id": 104,
+            "source": "wechat",
+            "source_id": "2247480001_1",
+            "author": "每日一杯",
+            "title": "十五克豆子，两分半：一张表看懂手冲",
+            "saved_at": "2026-12-20T02:10:00Z",
+            "url": "https://mp.weixin.qq.com/s/sample-brew-table",
+            "state": "here"
+          }
+        }
+      ]
+    },
+    "e0000000009": {
+      "id": "e0000000009",
+      "title": "一张表撑起一篇",
+      "summary": "开头给结论，中间只放一张表，结尾只留一个动作。",
+      "fields": [
+        {
+          "name": "招数",
+          "text": "一张表撑全篇"
+        }
+      ],
+      "take": {
+        "text": "两分半，一杯不酸的咖啡就好了"
+      },
+      "cover": "himind://files/thumb/104/1.webp?v=1766196600",
+      "cover_size": [
+        900,
+        383
+      ],
+      "item": {
+        "key": "wechat/2247480001_1",
+        "id": 104,
+        "source": "wechat",
+        "source_id": "2247480001_1",
+        "author": "每日一杯",
+        "title": "十五克豆子，两分半：一张表看懂手冲",
+        "saved_at": "2026-12-20T02:10:00Z",
+        "url": "https://mp.weixin.qq.com/s/sample-brew-table",
+        "state": "here"
+      },
+      "made_at": "2026-12-20T02:30:00Z",
+      "updated_at": "2026-12-20T02:30:00Z",
+      "edited": false,
+      "starred": false,
+      "outdated": true,
+      "topics": [],
+      "claims": [
+        {
+          "id": "c0000000091",
+          "text": "教程的结尾只留一个动作，照着做的人最多",
+          "kind": "观点",
+          "from": "author",
+          "state": "waiting",
+          "quotes": [
+            {
+              "text": "结尾别列十条，只留一个动作",
+              "state": "found"
+            }
+          ],
+          "waiting": "w0000000003"
+        },
+        {
+          "id": "c0000000092",
+          "text": "教程一开头就给结论，急着用的人看一行就够",
+          "kind": "观点",
+          "from": "author",
+          "state": "waiting",
+          "quotes": [
+            {
+              "text": "先说结论，急的人看一行就走",
+              "state": "found"
+            }
+          ],
+          "waiting": "w0000000004"
+        }
+      ],
+      "direction": {
+        "id": "d0000000003",
+        "name": "写作方法",
+        "icon": "pencil"
+      },
+      "body": "## 第一句\n\n> 两分半，一杯不酸的咖啡就好了\n\n## 写法\n\n1. 开头直接给结论。\n2. 中间只放一张表，别的都删。\n3. 结尾只留一个动作。\n\n## 推测的原因\n\n急着用的人可能只看表。\n\n## 模板\n\n```\n〔多久〕，〔做成什么〕。\n〔一张表：一行一种情况〕\n今天就先〔一个动作〕。\n```\n\n## 不宜照搬\n\n没看出来",
+      "media": [
+        {
+          "kind": "image",
+          "n": 1,
+          "thumb": "himind://files/thumb/104/1.webp?v=1766196600"
+        },
+        {
+          "kind": "image",
+          "n": 2,
+          "thumb": "himind://files/thumb/104/2.webp?v=1766196600"
+        }
+      ],
+      "quotes": [
+        {
+          "text": "两分半，一杯不酸的咖啡就好了",
+          "state": "found"
+        }
+      ],
+      "made": {
+        "direction_version": "c7715e0a3d42",
+        "current": false,
+        "model": "示例模型",
+        "at": "2026-12-20T02:30:00Z"
+      },
+      "edited_fields": [],
+      "siblings": [
+        {
+          "id": "e0000000004",
+          "title": "一张表：多少豆子、多少水、滴多久",
+          "direction": {
+            "id": "d0000000001",
+            "name": "知识点",
+            "icon": "quote"
+          }
+        },
+        {
+          "id": "e0000000007",
+          "title": "一人份手冲",
+          "direction": {
+            "id": "d0000000006",
+            "name": "配方",
+            "icon": "list"
+          }
+        },
+        {
+          "id": "e0000000010",
+          "title": "冲煮计时小程序",
+          "direction": {
+            "id": "d0000000005",
+            "name": "工具",
+            "icon": "toolbox"
+          }
+        },
+        {
+          "id": "e0000000012",
+          "title": "上班前五分钟，冲得好一杯吗",
+          "direction": {
+            "id": "d0000000004",
+            "name": "选题",
+            "icon": "lightbulb"
+          }
+        }
+      ],
+      "near": []
+    },
+    "e0000000014": {
+      "id": "e0000000014",
+      "title": "十五秒讲完一杯手冲",
+      "summary": "给做视频的 AI，出一条竖着的短片，三个镜头。",
+      "fields": [
+        {
+          "name": "用途",
+          "text": "视频"
+        }
+      ],
+      "take": {
+        "text": "竖屏，清晨的厨房，自然光。\n0-4秒：热水壶冒着气，镜头慢慢推近。\n4-9秒：细细一股水浇在咖啡粉上，粉鼓起来。\n9-15秒：杯子端到窗边，热气往上走。",
+        "seconds": 15,
+        "cuts": [
+          4,
+          9
+        ]
+      },
+      "cover": "himind://files/thumb/102/1.webp?v=1766196600",
+      "cover_size": [
+        1280,
+        720
+      ],
+      "item": {
+        "key": "youtube/sample00001",
+        "id": 102,
+        "source": "youtube",
+        "source_id": "sample00001",
+        "author": "Brew Notes",
+        "title": "Water temperature, explained with twelve cups",
+        "saved_at": "2026-12-09T11:05:00Z",
+        "url": "https://www.youtube.com/watch?v=sample00001",
+        "state": "here",
+        "stats": {
+          "views": 88000
+        }
+      },
+      "made_at": "2026-12-09T11:20:00Z",
+      "updated_at": "2026-12-09T11:20:00Z",
+      "edited": false,
+      "starred": false,
+      "outdated": false,
+      "topics": [],
+      "claims": [],
+      "direction": {
+        "id": "d0000000002",
+        "name": "提示词",
+        "icon": "sparkles"
+      },
+      "body": "## 提示词\n\n```\n竖屏，清晨的厨房，自然光。\n0-4秒：热水壶冒着气，镜头慢慢推近。\n4-9秒：细细一股水浇在咖啡粉上，粉鼓起来。\n9-15秒：杯子端到窗边，热气往上走。\n```\n\n## 需替换的内容\n\n不用换",
+      "quotes": [],
+      "made": {
+        "direction_version": "81b2d4c06e9f",
+        "current": true,
+        "model": "示例模型",
+        "at": "2026-12-09T11:20:00Z"
+      },
+      "edited_fields": [],
+      "siblings": [
+        {
+          "id": "e0000000002",
+          "title": "水温：十二杯对着喝的结果",
+          "direction": {
+            "id": "d0000000001",
+            "name": "知识点",
+            "icon": "quote"
+          }
+        },
+        {
+          "id": "e0000000011",
+          "title": "带温控的手冲壶",
+          "direction": {
+            "id": "d0000000005",
+            "name": "工具",
+            "icon": "toolbox"
+          }
+        }
+      ],
+      "near": []
+    }
+  }
+}

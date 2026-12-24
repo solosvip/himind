@@ -87,6 +87,7 @@ import Testing
         // 防：「全部重取」的 null 被写成 [] 或者省掉，网页当成「没变」
         #expect(try json(BridgeMessage.changed(nil)) == json(sample("shellToWeb", "changedAll")))
         #expect(try json(BridgeMessage.categories) == json(sample("shellToWeb", "categories")))
+        #expect(try json(BridgeMessage.knowledge(["n0000000301", "e0000000002"])) == json(sample("shellToWeb", "kb")))
         #expect(try json(BridgeMessage.active(true)) == json(sample("shellToWeb", "active")))
         #expect(try json(BridgeMessage.command(.back)) == json(sample("shellToWeb", "command")))
         #expect(try json(BridgeMessage.command(.selectAll)) == json(sample("shellToWeb", "commandSelectAll")))

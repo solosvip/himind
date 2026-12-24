@@ -268,6 +268,7 @@ enum BridgeMessage {
     static func changed(_ ids: [Int64]?) -> [String: Any] { ["type": "changed", "ids": ids.map { $0 as Any } ?? NSNull()] }
 
     static var categories: [String: Any] { ["type": "categories"] }
+    static func knowledge(_ pages: [String]) -> [String: Any] { ["type": "kb", "ids": pages] }
 
     static func adding(done: Int, total: Int, progress: Double, name: String) -> [String: Any] {
         ["type": "adding", "done": done, "total": total, "progress": progress, "name": name]

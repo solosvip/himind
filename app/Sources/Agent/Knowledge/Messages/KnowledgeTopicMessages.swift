@@ -1,0 +1,109 @@
+import Foundation
+
+// 一个主题的一页（样例 topic）：一行里那几样，加上段落、说法、撑着它们的条目、还缺的、相关、更新记录。
+extension Knowledge {
+    typealias Topic = Joined<TopicRowHead, TopicPage>
+
+    /// 页上要的那几样和列表里一样，方面另带着号（段落、说法照它归）
+    struct TopicRowHead: Codable, Sendable, Equatable {
+        var id: String
+        var name: String
+        var line: String?
+        var items: Int
+        var written: Bool
+        var starred: Bool
+        var marks: TopicRow.Marks
+        var updatedAt: Date
+    }
+
+    struct TopicPage: Codable, Sendable, Equatable {
+        var path: [Ref]
+        var facets: [Facet]
+        /// 来自哪几条收藏
+        var sources: [Item]
+        /// 几处来源，数的是几个人：同一个人写的几条算一处，几条转的是同一处也算一处
+        var voices: Int
+        var claims: [Claim]
+        var paragraphs: [Paragraph]
+        var gaps: [Gap]
+        var related: [Related]
+        var history: [History]
+        /// 用户定过的几栏（name、line），AI 不改
+        var editedFields: [String]
+        /// 用户改过的那几栏，AI 原来写的是什么
+        var ai: [String: String]?
+    }
+
+    struct Facet: Codable, Sendable, Equatable {
+        var id: String
+        var name: String
+        var updatedAt: Date
+    }
+
+    /// 树上的一句说法
+    struct Claim: Codable, Sendable, Equatable {
+        var id: String
+        var facet: String
+        var kind: Kind
+        var text: String
+        var mark: Mark
+        /// 凭什么这么标
+        var why: String
+        /// 哪几个条目撑着它。查证时改对的一句，可能没有哪条收藏这么说：这里空着，出处在 checked
+        var supports: [Support]
+        /// 查证时翻过哪几处
+        var checked: [Check]
+        var editedFields: [String]
+        var ai: [String: String]?
+    }
+
+    /// 撑着一句说法的一处：哪个条目里的哪一句
+    struct Support: Codable, Sendable, Equatable {
+        /// 条目附带的那句说法的号
+        var claim: String
+        var entry: String
+        var title: String
+        /// 哪条收藏（Item.key，页上的 sources 里有）
+        var item: String
+        var relation: Relation
+        /// 他当时是怎么说的
+        var text: String
+        var from: Origin?
+        var who: String?
+        /// 利害关系
+        var stake: String?
+        var quotes: [Quote]
+        /// 用户把这个条目移出知识库了
+        var removed: Bool?
+    }
+
+    struct Paragraph: Codable, Sendable, Equatable {
+        var id: String
+        /// 写的是哪一面；用户自己加的可以不归哪一面
+        var facet: String?
+        var by: Hand
+        /// 标准 MD，[^s…] 放在那句说法撑着的话后面
+        var text: String
+        /// 它说的那几句后来变了，等着重写
+        var stale: Bool?
+    }
+
+    struct Gap: Codable, Sendable, Equatable {
+        var id: String
+        var text: String
+        var why: String
+    }
+
+    struct Related: Codable, Sendable, Equatable {
+        var topic: Ref
+        var why: String
+        var by: Hand
+    }
+
+    struct History: Codable, Sendable, Equatable {
+        /// 哪一回（拿它就能退）
+        var turn: String
+        var at: Date
+        var text: String
+    }
+}
