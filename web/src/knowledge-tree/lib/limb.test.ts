@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KnowledgeBranch, KnowledgeNode, TopicRow } from '../../bridge';
+import { pointOn, POINTS } from '../../strands';
 import { layLimb } from './limb';
 import { SINCE } from './testTree';
 
@@ -61,7 +62,8 @@ describe('一层那一页', () => {
       const ys = out.rows.map((one) => one.y);
       ys.slice(1).forEach((y, i) => expect(y - ys[i]!, `${box.width}`).toBeGreaterThanOrEqual(50));
       for (const one of out.rows) for (const leaf of one.leaves) expect(leaf.x + leaf.radius).toBeLessThanOrEqual(out.textLeft);
-      expect(out.textLeft).toBeLessThan(box.width / 2);
+      // 字那一边至少留得下十来个字
+      expect(box.width - out.textLeft, `${box.width}`).toBeGreaterThanOrEqual(200);
     }
   });
 
@@ -75,9 +77,17 @@ describe('一层那一页', () => {
     const out = lay(page(2, [3, 8]));
     expect(out.names.map((one) => one.node.id)).toEqual(['g0', 'g1']);
     for (const name of out.names) {
-      const first = out.rows.find((one) => one.kin.includes(name.node.id))!;
-      expect(name.y).toBeLessThanOrEqual(first.y);
-      expect(name.y).toBeGreaterThan(0);
+      // 字占的那一块：左边让出 8 的内边距，从落脚处往上 8 到 32
+      const from = name.left + 8, to = from + measure(name.node.name, 18), top = name.y - 32, bottom = name.y - 8;
+      expect(top).toBeGreaterThan(0);
+      for (const strand of out.strands) {
+        for (let i = 0; i < POINTS - 1; i++) {
+          for (let q = 0; q < 16; q++) {
+            const [x, y] = pointOn(strand.path, i, q / 16);
+            if (x > from && x < to) expect(y > bottom || y < top, `${name.node.id} ${strand.key}`).toBe(true);
+          }
+        }
+      }
     }
   });
 
