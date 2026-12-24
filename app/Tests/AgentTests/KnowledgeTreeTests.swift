@@ -257,6 +257,30 @@ import Testing
         #expect(try await paragraphs().count == 1)
     }
 
+    @Test("分支页、主题列表最近更新的在前；总数里记最近七天树更新了几次，撤回的不算") func newestFirst() async throws {
+        let library = try await Self.tree()
+        let trunk = try #require(try await Self.ids(library)["trunk"]?.first)
+        let zone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        func listed() async throws -> [String] {
+            try await library.withKnowledge { try $0.topics(under: trunk, offset: 0, limit: 50).rows.map(\.id) }
+        }
+        func updates(_ at: Date) async throws -> Int {
+            try await library.withKnowledge { try $0.tree(zone, now: at).totals.recent }
+        }
+        let before = try await listed(), count = try await updates(TestAgent.now)
+        try #require(before.count > 1)
+        let last = before[before.count - 1]
+        let edit = Knowledge.Change(op: .edit, id: last, field: "line", text: "刚改过的一句")
+        let turn = try await library.withKnowledge { try $0.change(edit, at: TestAgent.now.addingTimeInterval(60)).reply.turn }
+        #expect(try await listed() == [last] + before.dropLast())
+        let grouped = try await library.withKnowledge { try $0.branch(trunk, rows: 1).groups.flatMap(\.rows).map(\.id) }
+        #expect(grouped.contains(last), "每一组只给一个时，给的是刚改过的那个")
+        #expect(try await updates(TestAgent.now.addingTimeInterval(120)) == count + 1)
+        #expect(try await updates(TestAgent.now.addingTimeInterval(8 * 86400)) == 0)
+        try await Self.change(library, .init(op: .undo, turn: turn))
+        #expect(try await updates(TestAgent.now.addingTimeInterval(120)) == count)
+    }
+
     @Test("一回里有一步错了，前面几步也不留") func allOrNothing() async throws {
         let library = try await Self.tree()
         let before = try await Self.snapshot(library)
