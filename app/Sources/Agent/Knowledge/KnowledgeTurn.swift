@@ -123,6 +123,32 @@ final class KnowledgeTurn {
         }
     }
 
+    /// 一个方向里在着的条目一起移出知识库。整批读、整批写：几千份一份一份来要好几秒，这期间资料库别的都干不了。
+    /// 回的是移出以前的几行，照做成的先后
+    func remove(entriesOf direction: String) throws -> [Row] {
+        guard hand == .user else { throw Misuse(what: "AI 不拿掉东西") }
+        let table = KnowledgeTable.entries, live = "direction = ? AND removed_at IS NULL", one = [SQLite.Value.text(direction)]
+        let rows = try database.rows("SELECT \(table.columns.joined(separator: ", ")) FROM kb_entries WHERE \(live) ORDER BY made_at, id", one)
+            .map { Dictionary(uniqueKeysWithValues: zip(table.columns, $0)) }
+        // 主题页上写着撑着它的条目叫什么、移出去没有
+        let pages = try database.rows("""
+            SELECT DISTINCT e.id, n.parent FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id JOIN kb_supports u ON u.saying = s.id
+              JOIN kb_claims c ON c.id = u.claim JOIN kb_nodes n ON n.id = c.facet WHERE e.direction = ? AND e.removed_at IS NULL
+            """, one)
+        let topics = Dictionary(grouping: pages) { $0[0].text ?? "" }
+        for row in rows {
+            guard let id = row["id"]?.text else { continue }
+            remember(table, [id], row)
+            touch(id)
+            looked.insert(id)
+            if let item = row["item"]?.integer { items.insert(item) }
+            for found in topics[id] ?? [] { found[1].text.map(touch) }
+        }
+        try database.execute("UPDATE kb_entries SET removed_at = ? WHERE \(live)", [.text(stamp)] + one)
+        try database.execute("DELETE FROM kb_entry_groups WHERE direction = ?", one)
+        return rows
+    }
+
     private func remember(_ table: KnowledgeTable, _ key: [String], _ row: Row?) {
         let spot = Spot(table: table, key: key)
         guard original[spot] == nil else { return }

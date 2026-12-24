@@ -184,10 +184,7 @@ extension KnowledgeEditing {
         case .waiting?: try drop(waiting: id)
         case .direction?:
             guard try turn.row(.directions, id) != nil else { throw Rejection(status: 404, message: "找不到这个拆解方向，可能已被删除") }
-            for found in try database.rows("SELECT id FROM kb_entries WHERE direction = ? AND removed_at IS NULL ORDER BY made_at, id", [.text(id)]) {
-                guard let entry = found[0].text, let row = try turn.row(.entries, entry) else { continue }
-                try drop(entry: entry, row)
-            }
+            try drop(entriesOf: id)
             try turn.delete(.directions, key: [id])
         default: throw Rejection(status: 400, message: "这一项不能删除：\(id)")
         }
@@ -239,6 +236,25 @@ extension KnowledgeEditing {
               JOIN kb_nodes f ON f.id = c.facet WHERE s.entry = ? AND s.state = 'settled'
             """, [.text(id)]) {
             if let topic = found[0].text { try turn.did(topic, .remove, "\(KnowledgeTurn.brief(KnowledgeTurn.shown(row, "title")))移出知识库") }
+        }
+    }
+
+    /// 删整个方向时它的条目一起移出：做的事和一份一份 drop(entry:) 一样，只是整批查、整批写
+    private func drop(entriesOf direction: String) throws {
+        let one = [SQLite.Value.text(direction)], from = "FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id"
+        let live = "e.direction = ? AND e.removed_at IS NULL"
+        let waiting = try database.rows("SELECT e.id, s.id \(from) WHERE \(live) AND s.state = 'waiting' ORDER BY s.position", one)
+        let settled = try database.rows("""
+            SELECT DISTINCT e.id, f.parent \(from) JOIN kb_supports u ON u.saying = s.id
+              JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL JOIN kb_nodes f ON f.id = c.facet WHERE \(live) AND s.state = 'settled'
+            """, one)
+        let cells = Dictionary(grouping: waiting) { $0[0].text ?? "" }, topics = Dictionary(grouping: settled) { $0[0].text ?? "" }
+        for row in try turn.remove(entriesOf: direction) {
+            guard let id = row["id"]?.text else { continue }
+            for found in cells[id] ?? [] { if let saying = found[1].text { try turn.move(saying, to: "pending") } }
+            for found in topics[id] ?? [] {
+                if let topic = found[1].text { try turn.did(topic, .remove, "\(KnowledgeTurn.brief(KnowledgeTurn.shown(row, "title")))移出知识库") }
+            }
         }
     }
 

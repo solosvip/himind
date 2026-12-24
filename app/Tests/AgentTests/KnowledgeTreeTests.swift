@@ -281,6 +281,26 @@ import Testing
         #expect(try await updates(TestAgent.now.addingTimeInterval(120)) == count)
     }
 
+    @Test("删掉一个拆解方向：它的条目一起移出，主题记一笔，待归类里等着的先不归；撤回原样") func removesDirection() async throws {
+        let library = try await Self.tree()
+        let direction = try #require(try await library.knowledgeDirections().directions.first(where: \.settles))
+        let before = try await Self.snapshot(library), had = try await Self.ids(library)
+        try #require(had["entry"]?.count == 6 && had["waiting"]?.isEmpty == false)
+        let turn = try await library.withKnowledge { try $0.change(.init(op: .remove, id: direction.id), at: TestAgent.now).reply.turn }
+        let left = try await Self.ids(library)
+        #expect(left["entry"] == [] && left["waiting"] == [])
+        let (states, noted) = try await library.withKnowledge { store in
+            (try store.database.rows("SELECT DISTINCT state FROM kb_sayings ORDER BY state").compactMap { $0[0].text },
+             try store.database.rows("SELECT d.text FROM kb_did d JOIN kb_turns t ON t.seq = d.turn WHERE t.id = ?", [.text(turn)])
+                .compactMap { $0[0].text })
+        }
+        #expect(states == ["pending", "settled"], "长在树上的话留着，等着归的退回没归")
+        #expect(noted.count == 6 && noted.allSatisfy { $0.hasSuffix("移出知识库") })
+        try await Self.change(library, .init(op: .undo, turn: turn))
+        #expect(try await Self.snapshot(library) == before)
+        #expect(try await library.knowledgeDirections().directions.contains { $0.id == direction.id })
+    }
+
     @Test("一回里有一步错了，前面几步也不留") func allOrNothing() async throws {
         let library = try await Self.tree()
         let before = try await Self.snapshot(library)
