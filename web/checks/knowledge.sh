@@ -224,12 +224,15 @@ ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || 
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
 ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click();
+  setTimeout(() => { const c = document.querySelector('.kb-walk');
+    window.__mid = !!c && c.isConnected && c.getBoundingClientRect().width > 100 && c.parentElement.classList.contains('scroller'); }, 250);
   window.__walking = (() => { const c = document.querySelector('.kb-walk'); if (!c) return false;
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
     for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 2000; })()" >/dev/null
 check "走进主干：旧页的线和名字停在一张画布上、接着走过去（防：页面硬切，看不出从哪走到哪）" "window.__walking === true"
-sleep 0.3
+ab wait --fn "window.__mid !== undefined" >/dev/null 2>&1 || true
 ab screenshot "$shots/知识树-走进主干.png" >/dev/null 2>&1
+check "走到一半：画布还在页面上、垫在新页底下（防：换页时整栏重建把画布一起带走，只剩文字淡进来）" "window.__mid === true"
 expect "走完画布撤掉，新页自己的线和名字露出来（防：画布一直盖着，新页是空的）" \
   "!document.querySelector('.kb-walk') && !('kbWalking' in document.documentElement.dataset) && document.querySelectorAll('.kt-limb .kt-row').length > 3"
 ab eval "document.querySelector('.kt-limb .kt-row:not([data-soft]):not(.kt-more)').click()" >/dev/null

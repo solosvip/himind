@@ -21,9 +21,8 @@ interface Shot {
   id: string;
   scene: Scene;
   names: Names;
-  /** 要找的那一处在窗口的哪儿 */
+  /** 要找的那一处在画布的哪儿 */
   focus: Point | null;
-  pane: DOMRect;
 }
 
 /** 新一页这么久还没画出来（数据没到）就不走了 */
@@ -32,7 +31,17 @@ const WAIT_MS = 600;
 const LEAST_MS = 40;
 
 let page: WalkPage | null = null;
-let going: { from: Shot; to: string; ms: number; canvas: HTMLCanvasElement; timer: number; frame: number } | null = null;
+interface Walk {
+  from: Shot;
+  to: string;
+  ms: number;
+  canvas: HTMLCanvasElement;
+  /** 画布左上角在窗口的哪儿：前后两页都照它换坐标 */
+  corner: DOMRect;
+  timer: number;
+  frame: number;
+}
+let going: Walk | null = null;
 let watching = false;
 
 const idOf = (at: Page) => at.path[1] ?? '';
@@ -44,8 +53,7 @@ function duration(): number {
 }
 
 /** 拍下一页现在的样子（坐标换成画布的），顺带找 wanted 在哪儿 */
-function shot(at: WalkPage, wanted: string, canvas: HTMLCanvasElement): Shot {
-  const corner = canvas.getBoundingClientRect();
+function shot(at: WalkPage, wanted: string, corner: DOMRect): Shot {
   const origin = at.origin.getBoundingClientRect();
   const [left, top] = [origin.left - corner.left, origin.top - corner.top];
   const moved = (x: number, y: number): Point => [x - corner.left, y - corner.top];
@@ -67,23 +75,16 @@ function shot(at: WalkPage, wanted: string, canvas: HTMLCanvasElement): Shot {
   }
   const spot = at.spot?.(wanted);
   const focus: Point | null = spot ? [spot[0] + left, spot[1] + top] : named;
-  const box = at.root.getBoundingClientRect();
-  const pane = new DOMRect(box.left - corner.left, box.top - corner.top, box.width, box.height);
-  return { id: at.id, scene: movedScene(at.scene, left, top), names, focus, pane };
+  return { id: at.id, scene: movedScene(at.scene, left, top), names, focus };
 }
 
-function draw(canvas: HTMLCanvasElement, pane: DOMRect, move: Tween, t: number) {
+function draw(canvas: HTMLCanvasElement, move: Tween, t: number) {
   const ctx = canvas.getContext('2d')!;
   const ratio = window.devicePixelRatio || 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(pane.left * ratio, pane.top * ratio, pane.width * ratio, pane.height * ratio);
-  ctx.clip();
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   move.draw(ctx, t, ratio);
-  ctx.restore();
 }
 
 function stop() {
@@ -99,20 +100,30 @@ function stop() {
 function leave(from: Page, to: Page) {
   stop();
   const ms = duration();
-  // 画布放进装页面的那一层：换页时页面换掉、它不换
-  const host = page?.root.parentElement;
-  if (!page || !host || !inKb(from) || !inKb(to) || ms < LEAST_MS) return;
+  if (!page || !inKb(from) || !inKb(to) || ms < LEAST_MS) return;
+  // 换页时整栏都重建，新页画好以前画布先盖在原处
+  const corner = page.root.getBoundingClientRect();
   const canvas = document.createElement('canvas');
   const ratio = window.devicePixelRatio || 1;
   canvas.className = 'kb-walk';
-  canvas.width = Math.round(host.clientWidth * ratio);
-  canvas.height = Math.round(host.clientHeight * ratio);
-  host.append(canvas);
-  const before = shot(page, idOf(to), canvas);
-  // 新页画出来以前，先停在旧页的样子上
-  draw(canvas, before.pane, tween(before.scene, before.scene, { letters: [...before.names.values()].map((one) => [one, one]) }), 0);
+  canvas.width = Math.round(corner.width * ratio);
+  canvas.height = Math.round(corner.height * ratio);
+  Object.assign(canvas.style, { left: `${corner.left}px`, top: `${corner.top}px`, width: `${corner.width}px`, height: `${corner.height}px` });
+  const before = shot(page, idOf(to), corner);
+  document.body.append(canvas);
+  // 先停在旧页的样子上
+  draw(canvas, tween(before.scene, before.scene, { letters: [...before.names.values()].map((one) => [one, one]) }), 0);
   document.documentElement.dataset.kbWalking = '';
-  going = { from: before, to: idOf(to), ms, canvas, timer: window.setTimeout(stop, WAIT_MS), frame: 0 };
+  going = { from: before, to: idOf(to), ms, canvas, corner, timer: window.setTimeout(stop, WAIT_MS), frame: 0 };
+}
+
+/** 新页好了：画布挪进它那一栏，垫在字和提问框下面 */
+function tuckUnder({ canvas, corner }: Walk, host: Element) {
+  host.append(canvas);
+  const at = host.getBoundingClientRect();
+  canvas.dataset.under = '';
+  canvas.style.left = `${corner.left - at.left}px`;
+  canvas.style.top = `${corner.top - at.top}px`;
 }
 
 function arrive() {
@@ -122,13 +133,14 @@ function arrive() {
   // 等一帧：这一页滚回原处、字都排好了再拍
   walk.frame = requestAnimationFrame((start) => {
     if (!page) return stop();
-    const after = shot(page, walk.from.id, walk.canvas);
+    tuckUnder(walk, page.root.parentElement!);
+    const after = shot(page, walk.from.id, walk.corner);
     const way = wayOf(walk.from.focus, after.focus);
     const move = tween(walk.from.scene, after.scene, { ...way, letters: nameMoves(walk.from.names, after.names, way) });
     const step = (now: number) => {
       const t = Math.min(1, Math.max(0, (now - start) / walk.ms));
       if (t >= 1) return stop();
-      draw(walk.canvas, after.pane, move, t);
+      draw(walk.canvas, move, t);
       walk.frame = requestAnimationFrame(step);
     };
     step(start);
