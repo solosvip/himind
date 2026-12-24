@@ -233,6 +233,12 @@ test('网页发给外框的和样例一样', () => {
   expect(sent).toEqual([web.ready, web.request, web.requestLookup, web.requestCounts, web.controls, web.traffic, web.menu]);
 });
 
+test('问一个 GitHub 项目相近的几个（GitHub这条线第 10 张）：和样例一样', () => {
+  const sent: { path?: string }[] = [];
+  void createShell({ post: (message) => sent.push(message as { path?: string }), listen: () => {} }).related(7);
+  expect(sent.at(-1)).toEqual({ ...samples.webToShell.requestRelated, id: 1 });
+});
+
 test('打开系统设置的「登录项」：和样例一样（外框一字不差才认，待定 07）', () => {
   const sent: unknown[] = [];
   const shell = createShell({ post: (message) => sent.push(message), listen: () => {} });

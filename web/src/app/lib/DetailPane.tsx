@@ -8,6 +8,7 @@
 // 视频、文件（第 33 张工单，media-detail 模块）：视频是看的一组那么宽，播放区停在工具栏下面；MD 文件左边有目录（工具栏上多一颗目录按钮）。
 // GitHub 项目（GitHub这条线第 04 张，project-detail 模块）和视频一样宽，说明书左边也有目录；工具栏的标题是项目名。
 // 自己拖进来的视频、文件没有作者，工具栏不写标题（文件名详情里就有）；「打开原文」换成「用默认程序打开」。
+// 从相近的项目点过来的（trail，GitHub这条线第 10 张）最左边多一颗「‹」，退回点过来的那一条。
 // 开关、滑进滑出、换一条时的动效是 useDetailMotion 的事，这里只画开着的那一条（motion.shown）。
 // 点详情里的头像、名字、分类标签去那一页：从内容里点进去的，工具栏有「‹」（第 13、14 张工单）。
 // 选了几条时（第 16 张工单）里面换成叠起来的卡片（picked，Picked.tsx 的 PickedStack），工具栏只有「关闭」和「已选 N 条」。
@@ -15,12 +16,13 @@
 // 详情里点右键（待定第 48 张）：没选中字的地方出这一条的菜单，图、视频上最前面多看大图、存图、下载视频；选中的字上、链接上照旧是系统的（detailMenu.ts）。
 import { useRef, type ReactNode, type RefObject } from 'react';
 import type { Item, SemanticMedia, WindowShell } from '../../bridge';
-import type { Categories } from '../../categories';
+import { shownCategories, type Categories } from '../../categories';
 import { Avatar, Capsule, SiteIcon, CapButton, type MenuAnchor, type MenuEntry } from '../../parts';
 import { FileDetail, VideoDetail } from '../../media-detail';
 import { NoteDetail } from '../../note-detail';
 import { RedditDetail } from '../../reddit-detail';
 import { InfoBar, ItemInfo } from '../../item-info';
+import { navBack, type Trail } from '../../nav';
 import { PhotoFacts } from '../../photo-detail';
 import { ProjectDetail } from '../../project-detail';
 import { ArticlePage } from '../../original-page';
@@ -85,6 +87,10 @@ export interface DetailPaneProps {
   onOpenFile(item: Item): void;
   /** 存到知识库 */
   onKb(item: Item): void;
+  /** 点了相近的另一条 */
+  onFollow(from: Item, to: Item): void;
+  /** 最近一步是从哪条点到哪条的（nav 的 trail） */
+  trail: Trail | null;
   /** 在图片墙上点开的一张（图片页第 01 张）：图画在 photo-detail 那一层，这里只有工具栏（写第几张）和最底下那一条；别的来源是 null */
   photo: { title: string } | null;
 }
@@ -93,7 +99,9 @@ export function DetailPane(props: DetailPaneProps) {
   const key = useKeyText();
   const { shown, photo, filled } = props;
   const scroller = useRef<HTMLDivElement>(null);
-  useDetailHits(scroller, shown && !props.picked ? props.marks : undefined, shown?.id, props.quoted);
+  // 点过来的不是搜到的：不标搜的词，也不滚过去
+  const back = shown && props.trail?.to === shown.id ? props.trail.from.name : null;
+  useDetailHits(scroller, shown && !props.picked && !back ? props.marks : undefined, shown?.id, props.quoted);
   const menu = useDetailMenu((at, extra) => shown && props.onMenu(shown, at, extra));
   const source = shown ? sourceById(shown.source) : undefined;
   // 图文的详情：小红书、Instagram 整个来源都是；公众号里只有小绿书是（列表那一条带着图文的卡片数据，公众号这条线第 08 张）；
@@ -139,18 +147,25 @@ export function DetailPane(props: DetailPaneProps) {
             {...menu}
             className="detail-body"
             left={
-              <Capsule>
-                <CapButton icon="close" label="关闭" shortcut={filled ? undefined : 'Esc'} onClick={props.onClose} />
-                {props.canFull && (
-                  <CapButton
-                    className="cap-full"
-                    icon={filled ? 'shrink' : 'expand'}
-                    label={photo ? (filled ? '退出铺满' : '铺满窗口') : filled ? '恢复分栏' : '铺满窗口阅读'}
-                    shortcut={filled ? 'Esc' : key('toggleFull')}
-                    onClick={props.onToggleFull}
-                  />
+              <>
+                {back && (
+                  <Capsule>
+                    <CapButton icon="back" label={`返回 ${back}`} shortcut={key('back')} data-act="back" onClick={() => navBack()} />
+                  </Capsule>
                 )}
-              </Capsule>
+                <Capsule>
+                  <CapButton icon="close" label="关闭" shortcut={filled ? undefined : 'Esc'} onClick={props.onClose} />
+                  {props.canFull && (
+                    <CapButton
+                      className="cap-full"
+                      icon={filled ? 'shrink' : 'expand'}
+                      label={photo ? (filled ? '退出铺满' : '铺满窗口') : filled ? '恢复分栏' : '铺满窗口阅读'}
+                      shortcut={filled ? 'Esc' : key('toggleFull')}
+                      onClick={props.onToggleFull}
+                    />
+                  )}
+                </Capsule>
+              </>
             }
             titleAfter={photo ? undefined : '[data-author-head]'}
             title={
@@ -211,6 +226,8 @@ export function DetailPane(props: DetailPaneProps) {
                 covers={props.shell.covers}
                 redraws={{ draw: () => drawCover(props.shell, shown, props.onSettings), dismiss: () => dismissCover(props.shell, shown.id) }}
                 onPickModel={props.onPickModel}
+                categoryOf={(one) => shownCategories(one.categories, props.categories.all ?? [])[0]}
+                onRelated={(one) => props.onFollow(shown, one)}
               />
             ) : (
             <div className="detail-col">

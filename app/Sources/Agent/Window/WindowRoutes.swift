@@ -16,6 +16,8 @@ struct WindowRoutes: Sendable {
     var opened: (@Sendable (Int64) async -> Void)? = nil
     /// 按意思搜（SemanticAPI，搜索第 05 张）；检查里不接的时候回 404
     var semantic: SemanticSearch? = nil
+    /// 相近的项目（RelatedAPI）；检查里不接的时候回 404
+    var related: RelatedProjects? = nil
     /// 后台自己在哪个端口：视频详情里嵌着放的地址（YouTube 的中转页，YouTubeEmbed）照它补全；不知道时不给那个地址，窗口放封面
     var port: BoundPort? = nil
 
@@ -51,6 +53,9 @@ struct WindowRoutes: Sendable {
                 return .encoded(video)
             case SemanticAPI.path: return try await meaning(request.query)
             case SemanticAPI.mediaPath: return try await mediaCounts(request.query)
+            case RelatedAPI.path:
+                guard let related else { return .rejected("没有这个接口：\(RelatedAPI.path)", status: 404) }
+                return .encoded(WindowAPI.Items(items: try await related.find(try Self.id(request.query, "id"))), using: WindowAPI.listEncoder)
             default: return .rejected("没有这个接口：\(request.path)", status: 404)
             }
         } catch let bad as BadQuery {

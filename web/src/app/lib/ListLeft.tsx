@@ -16,7 +16,7 @@ export function ListLeft({ nav, settings, titleOf, onSidebar }: { nav: NavState;
       </div>
       {nav.deep && nav.backTo && (
         <Capsule>
-          <CapButton icon="back" label={`返回 ${titleOf(nav.backTo)}`} shortcut={key('back')} onClick={() => navBack()} />
+          <CapButton icon="back" label={`返回 ${nav.trail?.from.name ?? titleOf(nav.backTo)}`} shortcut={key('back')} onClick={() => navBack()} />
         </Capsule>
       )}
       {settings && (

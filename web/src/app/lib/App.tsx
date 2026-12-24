@@ -480,6 +480,7 @@ export function App({ shell }: { shell: WindowShell }) {
           findFile={(name) => items.items.find((one) => one.file?.name.replace(/\.[^.]+$/, '') === name)}
           onOpenFile={(one) => (browse.open(one.id), browse.list.current?.reveal(one.id))}
           onKb={(one) => openSaveToLibrary([one])}
+          {...{ onFollow: browse.follow, trail: nav.trail }}
         />
       </main>
       <DropVeil shell={shell} reach={browse.reach} />

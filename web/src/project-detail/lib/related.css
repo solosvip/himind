@@ -1,0 +1,30 @@
+/* 相近的项目：小标题和介绍那几块一样；一个占一行，够宽时两个并排（字那边不比封面窄），和混着排的列表里那一行一样大。只引用令牌 */
+.project-near { margin-top: var(--sp-24); }
+.project-near h2 { margin: 0 0 var(--sp-12); font: var(--type-ui-strong); color: var(--c-text-2); }
+.project-near ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--project-thumb-w) * 2 + var(--sp-32))), 1fr));
+  gap: var(--sp-16) var(--sp-32);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-near li { min-width: 0; }
+
+/* 指着时垫一块浅灰，比里面的东西四边各多 8，封面和字还在原来的线上 */
+.project-near-one {
+  display: flex;
+  gap: var(--sp-12);
+  width: calc(100% + var(--sp-16));
+  margin: calc(-1 * var(--sp-8));
+  padding: var(--sp-8);
+  border: 0;
+  border-radius: var(--r-block);
+  background: none;
+  text-align: left;
+}
+.project-near-one:hover { background: var(--c-hover); }
+.project-near-cover { flex: none; width: var(--project-thumb-w); height: calc(var(--project-thumb-w) / 2); border-radius: var(--r-row); }
+.project-near-text { flex: 1; min-width: 0; }
+.project-near-text > .project-name { display: block; }
+.project-near-text > .project-line { margin-top: var(--sp-2); }

@@ -7,7 +7,7 @@
 //   sessionStorage 跟着这一个网页走，进程被关、重开时还在（2026-12-14 实测）；平常打开不带 ?reopened，照旧落在首页。
 import { useSyncExternalStore } from 'react';
 import { SOURCES } from '../../sources';
-import { back, forward, go, open, pageKey, start, replace, type NavState, type Page } from './history';
+import { back, follow, forward, go, open, pageKey, start, replace, type NavState, type Page, type Trail } from './history';
 
 /** 打开就是来源名单里的第一个来源的全部（这一段只有 X） */
 const HOME: Page = { source: SOURCES[0].id, path: [] };
@@ -70,11 +70,21 @@ export function navBeforeChange(watch: (from: Page, to: Page) => void) {
   return () => void leaving.delete(watch);
 }
 
+const crossing = new Set<(to: number) => void>();
+
+/** 同一页里从一条点到相近的另一条、再退回来以前叫一声，带着要打开的那条：这时画面还是走之前那一条（useBrowse 在这时换上动画） */
+export function navBeforeTrail(watch: (to: number) => void) {
+  crossing.add(watch);
+  return () => void crossing.delete(watch);
+}
+
 function set(next: NavState | null): boolean {
   if (!next || next === state) return false;
   if (pageKey(next.page) !== pageKey(state.page)) {
     for (const watch of leaving) watch(state.page, next.page);
     write(PAGE_KEY, next.page);
+  } else if (next.past !== state.past && next.detail !== null) {
+    for (const watch of crossing) watch(next.detail);
   }
   state = next;
   for (const listener of listeners) listener();
@@ -97,6 +107,8 @@ export const navGo = (page: Page, options: { root?: boolean } = {}) => set(go(st
 export const navReplace = (page: Page) => set(replace(state, page));
 export const navBack = () => set(back(state));
 export const navForward = () => set(forward(state));
+/** 从开着的一条点到相近的另一条：记一步，「‹」退回来 */
+export const navFollow = (trail: Trail) => set(follow(state, trail));
 /** 出设置（侧栏顶上的「返回」、Esc）：回到进设置之前那一页；万一没有可退的，回到打开时那一页 */
 export const navLeaveSettings = () => navBack() || set(go(state, HOME, { root: true }));
 /** 整页重开，开起来落在 page 这一页 */

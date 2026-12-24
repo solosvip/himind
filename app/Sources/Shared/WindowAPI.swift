@@ -29,7 +29,7 @@ public enum WindowAPI {
 
     /// 后台听的窗口的路
     public static let paths: Set<String> = Set([items, lookup, counts, events, ItemDetail.path, ContentPaths.path, SavedArticle.path, NoteAPI.path,
-                                                MediaDetail.path])
+                                                MediaDetail.path, RelatedAPI.path])
         .union(SemanticAPI.paths)
     /// 网页经外框能要的：列表那几条（连同 内容.md 在哪，ContentPaths）、标记（MarkAPI）、分类（CategoryAPI）、作者（AuthorAPI）、废纸篓和撤销（TrashAPI）、删评论（CommentAPI）、自动放分类没问通的（FilingAPI），
     /// 和设置页的（SettingsAPI、AIModelAPI、PhoneAPI、TelegramAPI、BackupAPI、RestoreAPI、导入旧推文 ImportAPI、从 HiGitHub 导入 HiGitHubAPI、
@@ -37,7 +37,7 @@ public enum WindowAPI {
     /// 还有翻译（TranslateAPI）、视频另下一档（VideoAPI）、单独下载和删除（MediaAPI）、导出（ExportAPI）、视频转文字（TranscribeAPI）、本地模型（LocalModelAPI）
     /// 和给本机其他程序用（ModelSharingAPI）、「开始使用」清单（StartAPI）、按意思搜（SemanticAPI）、设置的「统计」（StatsAPI）。推送由外框自己去等，插件的收件网页碰不到
     public static let forwarded: Set<String> = Set([items, lookup, counts, ItemDetail.path, ContentPaths.path, SavedArticle.path, NoteAPI.path,
-                                                    MediaDetail.path])
+                                                    MediaDetail.path, RelatedAPI.path])
         .union(MarkAPI.paths).union(CategoryAPI.paths).union(KnowledgeAPI.paths).union(KnowledgeAPI.extracts)
         .union(AuthorAPI.paths).union(TrashAPI.paths).union(CommentAPI.paths).union(FilingAPI.paths).union(ReasonAPI.paths)
         .union(FindAPI.paths)

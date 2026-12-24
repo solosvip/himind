@@ -338,9 +338,23 @@ final class SemanticIndex {
 
     /// 这几条现在算好的几段（只换改过的那几条时用）
     func matrix(of items: Set<Int64>, dimensions: Int) throws -> SemanticMatrix {
+        try load(items, Self.picking(items.count), dimensions: dimensions)
+    }
+
+    /// 这几条各自最前面的那一段字（相近的项目照它比）
+    func heads(of items: Set<Int64>, dimensions: Int) throws -> SemanticMatrix {
+        try load(items, Self.pickingHeads(items.count), dimensions: dimensions)
+    }
+
+    private static func picking(_ count: Int) -> String {
+        "WHERE vector IS NOT NULL AND item_id IN (\(Array(repeating: "?", count: count).joined(separator: ",")))"
+    }
+
+    static func pickingHeads(_ count: Int) -> String { picking(count) + " AND seq = 0 AND kind = 0 AND comment = 0" }
+
+    private func load(_ items: Set<Int64>, _ filter: String, dimensions: Int) throws -> SemanticMatrix {
         guard !items.isEmpty else { return SemanticMatrix(dimensions: dimensions, items: [], seqs: [], comments: [], kinds: [], vectors: [], generation: generation) }
-        let marks = Array(repeating: "?", count: items.count).joined(separator: ",")
-        return try healing(.empty) { try load("WHERE vector IS NOT NULL AND item_id IN (\(marks))", items.map { .integer($0) }, dimensions: dimensions) }
+        return try healing(.empty) { try load(filter, items.map { .integer($0) }, dimensions: dimensions) }
     }
 
     private func load(_ filter: String, _ values: [SQLite.Value], dimensions: Int) throws -> SemanticMatrix {

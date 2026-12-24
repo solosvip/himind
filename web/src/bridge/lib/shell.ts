@@ -6,7 +6,7 @@ import {
   isFields,
   ITEMS_PATH,
   LOGIN_ITEMS_SETTINGS,
-  LOOKUP_PATH,
+  LOOKUP_PATH, RELATED_PATH,
   MAX_COPY,
   parseCounts,
   parseIncoming,
@@ -130,6 +130,8 @@ export interface Shell extends LocalFilesApi {
   page(query: PageQuery): Promise<Result<Page>>;
   /** 按编号再要几条（后台说它们变了），从新到旧；已经没有了的不在里面 */
   lookup(ids: number[]): Promise<Result<Item[]>>;
+  /** 和这个 GitHub 项目相近的几个，最像的在前；没有够像的、没打开语义搜索都是空的 */
+  related(id: number): Promise<Result<Item[]>>;
   /** 按意思搜（搜索第 05 张）：排好的一串，最像的在前 */
   semantic(query: SemanticQuery): Promise<Result<SemanticResults>>;
   /** 搜索面板「图片」「视频」后面的数：范围同搜索（不看字） */
@@ -356,6 +358,7 @@ export function createShell(transport: Transport): WindowShell {
     lookup(ids) {
       return get(LOOKUP_PATH, [`ids=${ids.join(',')}`], parseItems);
     },
+    related: (id) => get(RELATED_PATH, [`id=${id}`], parseItems, '相近的项目'),
     semantic({ source: name, category, author, search, comments, wait, what }) {
       const asked = what && what !== 'text' ? `what=${what}` : null;
       return get(SEMANTIC_PATH, [source(name), by(author), inside(category), ...searched(search), asked, comments ? 'comments=1' : null, wait ? 'wait=1' : null], parseSemantic, '搜索结果');

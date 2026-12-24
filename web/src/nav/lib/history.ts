@@ -81,9 +81,17 @@ export const KB = '知识库';
 export const inKb = (page: Page) => page.source === KB;
 export const kbPage = (path: readonly string[] = []): Page => ({ source: KB, path });
 
+/** 从开着的一条点到了别的一条（GitHub 的相近的项目）：从哪条、到哪条。name 写在「返回 …」里 */
+export interface Trail {
+  from: { id: number; name: string };
+  to: number;
+}
+
+/** trail 是同一页里从一条点到另一条的那一步；平常换一页的没有 */
 interface Step {
   page: Page;
   deep: boolean;
+  trail?: Trail;
 }
 
 export interface NavState {
@@ -94,6 +102,8 @@ export interface NavState {
   deep: boolean;
   /** 「‹」退回到哪一页（没有可退的是 null） */
   backTo: Page | null;
+  /** 「‹」退回到同一页里的哪一条（最近一步是从那条点过来的）；最近一步是换页、没有可退的是 null */
+  trail: Trail | null;
   past: readonly Step[];
   ahead: readonly Step[];
   /** 每个页面离开时开着哪一条 */
@@ -108,7 +118,7 @@ export const pageKey = (page: Page) => [page.source, ...page.path].join('/');
 export const samePage = (a: Page, b: Page) => pageKey(a) === pageKey(b);
 
 export function start(page: Page): NavState {
-  return { page, detail: null, deep: false, backTo: null, past: [], ahead: [], memory: new Map(), fresh: true };
+  return { page, detail: null, deep: false, backTo: null, trail: null, past: [], ahead: [], memory: new Map(), fresh: true };
 }
 
 /** 到一个页面。root：从侧栏切过去的 */
@@ -127,13 +137,18 @@ export function replace(state: NavState, page: Page): NavState {
 export function back(state: NavState): NavState | null {
   const to = state.past.at(-1);
   if (!to) return null;
-  return arrive(state, to.page, to.deep, state.past.slice(0, -1), [...state.ahead, here(state)]);
+  return arrive(state, to.page, to.deep, state.past.slice(0, -1), [...state.ahead, { ...here(state), trail: to.trail }], to.trail?.from.id);
 }
 
 export function forward(state: NavState): NavState | null {
   const to = state.ahead.at(-1);
   if (!to) return null;
-  return arrive(state, to.page, to.deep, [...state.past, here(state)], state.ahead.slice(0, -1));
+  return arrive(state, to.page, to.deep, [...state.past, { ...here(state), trail: to.trail }], state.ahead.slice(0, -1), to.trail?.to);
+}
+
+/** 从开着的一条点到相近的另一条：还在这一页，列表不动，记一步（在列表里换着看不记） */
+export function follow(state: NavState, trail: Trail): NavState {
+  return arrive(state, state.page, state.deep, [...state.past, { ...here(state), trail }].slice(-MAX_STEPS), [], trail.to);
 }
 
 export const canGo = (state: NavState, dir: 'back' | 'forward') => (dir === 'back' ? state.past : state.ahead).length > 0;
@@ -145,8 +160,13 @@ export function open(state: NavState, detail: number | null): NavState {
 
 const here = (state: NavState): Step => ({ page: state.page, deep: state.deep });
 
-function arrive(state: NavState, page: Page, deep: boolean, past: readonly Step[], ahead: readonly Step[]): NavState {
+/** opens：到了打开哪一条；不写就照那一页离开时开着的 */
+function arrive(state: NavState, page: Page, deep: boolean, past: readonly Step[], ahead: readonly Step[], opens?: number): NavState {
   const memory = new Map(state.memory).set(pageKey(state.page), state.detail);
   const key = pageKey(page);
-  return { page, detail: memory.get(key) ?? null, deep, backTo: past.at(-1)?.page ?? null, past, ahead, memory, fresh: !memory.has(key) };
+  const last = past.at(-1);
+  return {
+    ...{ page, detail: opens ?? memory.get(key) ?? null, deep, past, ahead, memory },
+    ...{ backTo: last?.page ?? null, trail: last?.trail ?? null, fresh: opens === undefined && !memory.has(key) },
+  };
 }

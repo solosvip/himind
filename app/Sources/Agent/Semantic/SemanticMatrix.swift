@@ -35,6 +35,11 @@ struct SemanticMatrix: Sendable {
 
     var count: Int { items.count }
 
+    /// 这条收藏的第一段（拿它去和别的比）；没有是 nil
+    func vector(of item: Int64) -> [Float]? {
+        items.firstIndex(of: item).map { index in vectors[(index * dimensions)..<((index + 1) * dimensions)].map(Float.init) }
+    }
+
     /// 怎么跟上语义索引（Library.semanticRefresh）
     enum Refresh: Sendable {
         /// 没改过
