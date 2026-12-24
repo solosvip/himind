@@ -128,6 +128,25 @@ import Testing
         #expect(try await agent.send("POST", "/v1/page?item=\(item)&problem=别的").status == 400)
     }
 
+    @Test("刚开始补就关后台：当场停下，不等那张图超时（防：关一回后台多等二十秒，那一份检查跟着慢）")
+    func stopsRightAway() async throws {
+        let images = try FakeImageServer.start()
+        defer { images.stop() }
+        let agent = try await TestAgent.start()
+        defer { agent.stop() }
+        let item = try await collected(agent), late = "/photo/640x360.jpg"
+        images.hold(late)
+        defer { images.release(late) }
+        _ = try await send(agent, item, html("<img src=\"\(images.url(late))\">"))
+        let parts = PageParts(library: agent.agent.library, network: .ephemeral)
+        await parts.fill(item)
+        await parts.stop()
+        let begun = ContinuousClock.now
+        await parts.finish(item)
+        #expect(begun.duration(to: .now) < .seconds(10))
+        #expect(try self.parts(agent).contains(Library.pendingFile), "没补完的名单留着")
+    }
+
     @Test("只收插件发来的；没有的条目、不是网页的、存的时候已经换了一页的不收；没说多宽多高的不收")
     func rejects() async throws {
         let agent = try await TestAgent.start()

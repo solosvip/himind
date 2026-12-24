@@ -57,6 +57,8 @@ actor PageParts {
             let missing = try await library.pendingParts(item: item)
             guard !missing.isEmpty else { return }
             let referer = await library.referer(item: item)
+            // 上面两步等资料库的时候后台要关了：下面开的几个下载不跟着这一趟停，开了就要等到各自超时
+            guard !Task.isCancelled else { return }
             let gate = Gate(Self.atOnce)
             let tasks = missing.map { one in
                 let task = Task { [session] in await gate.run { await Self.fetch(one, referer: referer, session) } }
