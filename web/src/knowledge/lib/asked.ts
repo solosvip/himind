@@ -11,6 +11,8 @@ export interface Ask<T> {
   subscribe(listener: () => void): () => void;
   /** 再要一次 */
   again(): void;
+  /** 手上这一份先照这个改掉，不等后台（标星） */
+  patch(change: (value: T) => T): void;
 }
 
 export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise<Result<T>>): Ask<T> {
@@ -57,5 +59,8 @@ export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise
       return () => void listeners.delete(listener);
     },
     again,
+    patch(change) {
+      if (state.phase === 'ready') set({ phase: 'ready', value: change(state.value) });
+    },
   };
 }

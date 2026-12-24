@@ -18,10 +18,6 @@
   transition: background-color var(--dur-fast) linear;
 }
 .kb-tool:hover .kb-tool-open, .kb-tool-open:focus-visible { background: color-mix(in srgb, var(--c-kb-ink) 5%, transparent); }
-.kb-face {
-  display: grid; place-items: center; width: var(--kb-face-w); height: var(--kb-face-w); border-radius: var(--kb-face-r);
-  background: var(--c-kb-face); font: var(--type-kb-face); color: var(--c-kb-face-ink);
-}
 .kb-tool-say { min-width: 0; }
 .kb-tool-say b { display: block; overflow: hidden; font: var(--type-kb-tool); text-overflow: ellipsis; white-space: nowrap; }
 .kb-tool-say i {

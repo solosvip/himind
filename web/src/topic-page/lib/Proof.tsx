@@ -13,8 +13,8 @@ function Said({ quote }: { quote: Quote }) {
   return (
     <p>
       {quote.now ?? quote.text}
-      {quote.state === 'changed' && <small>原文后来改过</small>}
-      {quote.state === 'missing' && <small>原文里已经没有这句</small>}
+      {quote.state === 'changed' && <small>原文已修改</small>}
+      {quote.state === 'missing' && <small>原文中找不到此句</small>}
     </p>
   );
 }

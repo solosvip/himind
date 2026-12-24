@@ -156,6 +156,9 @@ export function createPages(shell: Pick<Shell, 'subscribe'>, fetch: FetchEntries
       return () => void listeners.delete(listener);
     },
     again,
+    patch(change) {
+      if (state.phase === 'ready') set({ phase: 'ready', value: change(state.value) });
+    },
     more() {
       if (state.phase !== 'ready' || state.value.complete) return;
       wanted = true;

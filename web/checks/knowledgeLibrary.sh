@@ -80,6 +80,26 @@ for one in 'd0000000001 知识点 .kb-wv' 'd0000000003 写作方法 .kb-op' 'd00
   done
 done
 
+# ————— 照定稿量过的几处 —————
+for size in 1440x900 1100x700; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_list d0000000001
+  ab wait --fn "!!document.querySelector('.kb-wv-seed')" >/dev/null 2>&1 || true
+  sleep 0.6
+  check "知识点（$size）：从来源出来的圆点上下对成一条线（防：来源那一行收着字宽，圆点东一个西一个）" \
+    "new Set([...document.querySelectorAll('.kb-wv .kb-wv-seed')].map((dot) => Math.round(dot.getBoundingClientRect().left))).size === 1"
+  check "知识点（$size）：工具栏上那几组一样高、上下对齐（防：「查找说法」比旁边矮一截）" "(() => {
+    const all = [...document.querySelectorAll('.list-pane .tb-right :is(.search-field, .segmented, .capsule)')];
+    const boxes = all.map((el) => el.getBoundingClientRect()).filter((box) => box.width);
+    return boxes.length > 1 && new Set(boxes.map((box) => Math.round(box.top) + ' ' + Math.round(box.height))).size === 1;
+  })()"
+done
+open_list d0000000003
+ab wait --fn "!!document.querySelector('.kb-op-rate em')" >/dev/null 2>&1 || true
+sleep 0.6
+check "写作方法（1100x700）：「每 100 个看到的人…」只占一行（防：挤成一个字一行）" \
+  "[...document.querySelectorAll('.kb-op-rate em')].every((em) => em.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(em).lineHeight))"
+
 ab set viewport 520 400 >/dev/null
 open_list d0000000001
 check "知识点（520x400）：「只看」收成一颗按钮（防：一整排把别的挤出屏幕）" \
@@ -156,6 +176,8 @@ ab eval "document.querySelector('.kb-op-open').click()" >/dev/null
 expect "条目页：工具栏写着从哪个方向来（防：不知道自己在哪）" "document.querySelector('.list-pane .tb').textContent.includes('写作方法')"
 check "写作方法条目页：模板能整段复制，第一句不重复写（防：抄模板要自己框选）" \
   "document.querySelector('.kb-full h2').textContent.includes('模板') && !document.querySelector('.kb-en-art .md-body blockquote')"
+check "写作方法条目页：题目上面写过分组那一栏，下面那行灰字不再写一遍（防：同一个词一屏写两遍）" \
+  "![...document.querySelectorAll('.kb-en-facts')].some((line) => line.textContent.includes('内容类型'))"
 check "条目页：第一条没有上一条、有下一条（防：翻到没有的地方去）" \
   "document.querySelector('[aria-label=上一条]').disabled && !document.querySelector('[aria-label=下一条]').disabled"
 ab eval "window.__kbTitle = document.querySelector('.kb-en-gist').textContent" >/dev/null
@@ -190,3 +212,15 @@ ab eval "$kb_menu('移出知识库').click()" >/dev/null
 expect "条目页：移出知识库后回到列表，右下角能撤销（防：删了没得反悔）" \
   "!document.querySelector('.kb-en') && !!document.querySelector('.kb-op') && document.body.textContent.includes('已移出知识库')"
 no_page_errors "知识库：条目页"
+
+open_list d0000000005
+ab wait --fn "!!document.querySelector('.kb-tool-open')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kb-tool-open').click()" >/dev/null
+expect "工具条目页：题目左边有首字那一格，从来源牵来的线停在它左边正中（防：线接到空处、压到格子上）" "(() => {
+  const face = document.querySelector('.kb-en-head .kb-face')?.getBoundingClientRect();
+  const line = document.querySelector('.kb-en-main')?.getBoundingClientRect();
+  if (!face || !line) return false;
+  const middle = face.top + face.height / 2;
+  return Math.abs(line.right - (face.left - 12)) < 2 && Math.min(Math.abs(line.top - middle), Math.abs(line.bottom - middle)) < 2;
+})()"
+no_page_errors "知识库：工具条目页"

@@ -36,7 +36,7 @@ function Entries({ shell, direction }: { shell: WindowShell; direction: Directio
   if (list.phase === 'loading') return null;
   if (list.phase === 'failed') return <Failed offline={list.offline} message={list.message} again={pages.again} />;
   if (!list.value.total) {
-    return <EmptyState icon="book" title={`还没有${direction.name}`} note={`在任意一条收藏下方点「进知识库」，勾选「${direction.name}」后，拆解出的内容会列在这里。`} />;
+    return <EmptyState icon="book" title={`还没有${direction.name}`} note={`在任意一条收藏下方点「存到知识库」，勾选「${direction.name}」后，拆解出的内容会列在这里。`} />;
   }
   return <Body shell={shell} direction={direction} listing={list.value} pages={pages} />;
 }

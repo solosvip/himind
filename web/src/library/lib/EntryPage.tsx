@@ -18,7 +18,7 @@ import { Sheet } from './Sheet';
 import { reachable, Source } from './Source';
 import { markSource } from './sourceMark';
 import { onStep } from './step';
-import { big, field } from './text';
+import { big, field, initial } from './text';
 import { drawVine } from './vine';
 import './entryPage.css';
 
@@ -154,32 +154,39 @@ function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { ent
           )}
         </aside>
         <article className="kb-en-art">
-          <p className="kb-en-kind">
-            <Icon name={directionIcon(entry.direction.icon)} size="sm" />
-            {[entry.direction.name, group].filter(Boolean).join(' · ')}
-          </p>
-          {said ? (
-            <>
-              <h1 className="kb-en-said">
-                <Phrased text={said} />
-              </h1>
-              {changing === 'title' ? <div className="kb-en-gist">{edit('title')}</div> : <p className="kb-en-gist">{entry.title}</p>}
-            </>
-          ) : changing === 'title' ? (
-            edit('title', true)
-          ) : (
-            <h1>
-              <Phrased text={entry.title} />
-            </h1>
-          )}
+          <header className="kb-en-head" data-face={use === 'open' ? '' : undefined}>
+            {use === 'open' && (
+              <span className="kb-face" aria-hidden="true">
+                {initial(entry.title)}
+              </span>
+            )}
+            <div>
+              <p className="kb-en-kind">
+                <Icon name={directionIcon(entry.direction.icon)} size="sm" />
+                {[entry.direction.name, group].filter(Boolean).join(' · ')}
+              </p>
+              {said ? (
+                <h1 className="kb-en-said">
+                  <Phrased text={said} />
+                </h1>
+              ) : changing === 'title' ? (
+                edit('title', true)
+              ) : (
+                <h1>
+                  <Phrased text={entry.title} />
+                </h1>
+              )}
+            </div>
+          </header>
+          {said && (changing === 'title' ? <div className="kb-en-gist">{edit('title')}</div> : <p className="kb-en-gist">{entry.title}</p>)}
           {changing === 'summary' ? (
             <div className={said ? 'kb-en-lead' : 'kb-en-gist'}>{edit('summary')}</div>
           ) : (
             entry.summary && <p className={said ? 'kb-en-lead' : 'kb-en-gist'}>{entry.summary}</p>
           )}
-          {!entry.made.current && <p className="kb-en-note">拆解方向后来改过，这一份是照改之前的说明拆的</p>}
+          {!entry.made.current && <p className="kb-en-note">拆解方向已修改，此条目按修改前的说明拆解</p>}
           {entry.stake && <p className="kb-en-note" data-stake="">{entry.stake}</p>}
-          <EntryBody shell={shell} entry={entry} use={use} group={group} to={to} />
+          <EntryBody shell={shell} entry={entry} use={use} group={group} groupName={direction?.group ?? undefined} to={to} />
           {entry.near.length > 0 && (
             <>
               <h2>相近条目</h2>
