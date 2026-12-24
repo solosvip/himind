@@ -59,6 +59,10 @@ describe('收件箱那一页', () => {
         source: 'github', url: links[5]!.url, receivedAt: new Date('2026-11-14T02:00:00Z'), from: 'iPhone', site: null,
         fetch: { state: 'paused', why: 'GitHub 限制了访问频率', until: new Date('2026-11-19T03:20:00Z'), canRetry: false },
       },
+      {
+        source: 'github', url: links[6]!.url, receivedAt: new Date('2026-11-13T02:00:00Z'), from: 'GitHub 星标', site: null,
+        fetch: { state: 'failed', why: '项目不存在，或已设为私密', until: null, canRetry: true },
+      },
     ]);
     expect(parseWaiting({ links: [] })).toEqual([]);
     const fetch = { state: 'paused', why: '为什么', can_retry: false };

@@ -131,5 +131,24 @@ extension CoreDatabase {
         """
         ALTER TABLE wechat_pending ADD COLUMN problem TEXT;
         """,
+        // GitHub这条线第 07 张（v0.4.768）：点过星的项目（GitHubStars/StarRecords，几种 state 写在那里），看见过就一直记着；
+        // 名字不分大小写。item_previews 的 likes_now 是后来问到的星数、likes_at 是哪回问的：likes 是存下那会儿的，照原始数据重写时跟着回去
+        """
+        CREATE TABLE github_stars (
+          name TEXT PRIMARY KEY COLLATE NOCASE,
+          repo_id TEXT,
+          starred_at TEXT,
+          seen_at TEXT NOT NULL,
+          state TEXT NOT NULL,
+          old INTEGER NOT NULL DEFAULT 0,
+          again INTEGER NOT NULL DEFAULT 0,
+          problem TEXT,
+          failed_at TEXT
+        ) WITHOUT ROWID;
+        CREATE INDEX github_stars_by_repo ON github_stars(repo_id) WHERE repo_id IS NOT NULL;
+        CREATE INDEX github_stars_by_state ON github_stars(state);
+        ALTER TABLE item_previews ADD COLUMN likes_now INTEGER;
+        ALTER TABLE item_previews ADD COLUMN likes_at TEXT;
+        """,
     ]
 }

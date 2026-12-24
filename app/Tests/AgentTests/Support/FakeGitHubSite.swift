@@ -13,6 +13,8 @@ final class FakeGitHubSite: @unchecked Sendable {
     private var paths: [String] = []
     private var broken = false
     private var server: HTTPServer?
+    /// 看星标的接口和网页（第 07 张）
+    let stars = FakeGitHubStars()
 
     static func start() throws -> FakeGitHubSite {
         let fake = FakeGitHubSite()
@@ -28,7 +30,7 @@ final class FakeGitHubSite: @unchecked Sendable {
         let port = server?.port ?? 0
         return GitHubClient.Endpoints(ask: { [weak self] url in
             // 断网：指到没人听的端口上
-            URL(string: "http://127.0.0.1:\(self?.offline == true ? 9 : port)\(url.path)")!
+            URL(string: "http://127.0.0.1:\(self?.offline == true ? 9 : port)\(url.path)" + (url.query(percentEncoded: true).map { "?" + $0 } ?? ""))!
         })
     }
 
@@ -58,7 +60,8 @@ final class FakeGitHubSite: @unchecked Sendable {
     }
 
     private func answer(_ request: Request) -> Response {
-        lock.withLock {
+        if let answered = stars.answer(request) { return answered }
+        return lock.withLock {
             paths.append(request.path)
             if !next.isEmpty { return next.removeFirst() }
             let path = request.path.lowercased()

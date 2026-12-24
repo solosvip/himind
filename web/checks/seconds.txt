@@ -33,6 +33,8 @@ exportVideo 2.7
 exportYouTube 4.2
 finds 4.6
 firstRun 1.2
+githubStars.1 6.0
+githubStars.2 5.0
 imageViewer 15.3
 imeKeys 5.2
 importOldTweets 1.8

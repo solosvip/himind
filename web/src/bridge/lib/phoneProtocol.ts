@@ -46,13 +46,13 @@ export interface WaitingFetch {
   canRetry: boolean;
 }
 
-/** 收件箱那一页的一条：手机发来、还没存下的链接 */
+/** 收件箱那一页的一条：手机发来、还没存下的链接，和跟着 GitHub 星标没收成的项目 */
 export interface WaitingLink {
   /** 哪个来源 */
   source: string;
   url: string;
   receivedAt: Date;
-  from: 'iPhone' | 'Telegram';
+  from: 'iPhone' | 'Telegram' | 'GitHub 星标';
   /** 哪个网站（只有网页有，短链接写它跳到的网站）；别的来源是 null */
   site: string | null;
   /** himind 自己去收的走到哪了；要在 Chrome 里打开的是 null */
@@ -78,7 +78,7 @@ export interface PhoneApi {
 
 const optionalText = (value: unknown) => (value === undefined || value === null ? null : typeof value === 'string' && value ? value : undefined);
 
-const FROM = { inbox: 'iPhone', telegram: 'Telegram' } as const;
+const FROM = { inbox: 'iPhone', telegram: 'Telegram', stars: 'GitHub 星标' } as const;
 
 /** 没有的是 null，读不懂的是 undefined */
 function parseFetch(body: unknown): WaitingFetch | null | undefined {
@@ -98,7 +98,7 @@ export function parseWaiting(body: unknown): WaitingLink[] | null {
   for (const one of body.links as unknown[]) {
     if (!isFields(one) || typeof one.source !== 'string' || typeof one.url !== 'string' || !/^https?:\/\//.test(one.url)) return null;
     const receivedAt = parseTime(one.received_at);
-    const from = one.via === 'inbox' || one.via === 'telegram' ? FROM[one.via] : null;
+    const from = one.via === 'inbox' || one.via === 'telegram' || one.via === 'stars' ? FROM[one.via] : null;
     const site = optionalText(one.site);
     const fetch = parseFetch(one.fetch);
     if (!receivedAt || !from || site === undefined || fetch === undefined) return null;

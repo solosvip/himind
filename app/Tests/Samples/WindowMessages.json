@@ -1382,6 +1382,62 @@
       "path": "/v1/phone/waiting/retry",
       "body": "{\"url\":\"https://mp.weixin.qq.com/s/AbCdEf_GhIjKlMnOpQrStU\"}"
     },
+    "requestStars": {
+      "type": "request",
+      "id": 963,
+      "method": "GET",
+      "path": "/v1/github/stars"
+    },
+    "turnStars": {
+      "type": "request",
+      "id": 964,
+      "method": "PUT",
+      "path": "/v1/github/stars",
+      "body": "{\"on\":false}"
+    },
+    "followStars": {
+      "type": "request",
+      "id": 965,
+      "method": "POST",
+      "path": "/v1/github/stars/user",
+      "body": "{\"user\":\"made-up-reader\"}"
+    },
+    "startStars": {
+      "type": "request",
+      "id": 966,
+      "method": "POST",
+      "path": "/v1/github/stars/start",
+      "body": "{\"all\":true}"
+    },
+    "lookStars": {
+      "type": "request",
+      "id": 967,
+      "method": "POST",
+      "path": "/v1/github/stars/look",
+      "body": "{}"
+    },
+    "setStarsKey": {
+      "type": "request",
+      "id": 968,
+      "method": "POST",
+      "path": "/v1/github/stars/key",
+      "body": "{\"key\":\"made_up_read_only_key_0001\"}"
+    },
+    "removeStars": {
+      "type": "request",
+      "id": 969,
+      "method": "POST",
+      "path": "/v1/github/stars/remove",
+      "body": "{}"
+    },
+    "openStarsKey": {
+      "type": "open",
+      "url": "https://github.com/settings/personal-access-tokens/new?name=himind&description=Read+my+starred+repositories&expires_in=none&starring=read"
+    },
+    "openGitHubProfile": {
+      "type": "open",
+      "url": "https://github.com/settings/profile"
+    },
     "openInChrome": {
       "type": "chrome",
       "id": 135,
@@ -2940,6 +2996,23 @@
     "state": "bound",
     "user": "@me"
   },
+  "githubStars": {
+    "got": 12,
+    "has_key": true,
+    "kept": 5,
+    "left": 118,
+    "looked_at": "2026-11-19T02:00:00Z",
+    "looking": false,
+    "on": true,
+    "paused": "GitHub 限制了访问频率",
+    "paused_until": "2026-11-19T03:20:00Z",
+    "skipped": 0,
+    "stage": "following",
+    "total": 128,
+    "trouble": "too_fast",
+    "until": "2026-11-19T03:20:00Z",
+    "user": "made-up-reader"
+  },
   "backup": {
     "destinations": [
       {
@@ -4256,6 +4329,13 @@
         "source": "github",
         "url": "https://github.com/made-up-author/second-lamp",
         "via": "inbox"
+      },
+      {
+        "fetch": { "can_retry": true, "state": "failed", "why": "项目不存在，或已设为私密" },
+        "received_at": "2026-11-13T02:00:00Z",
+        "source": "github",
+        "url": "https://github.com/made-up-author/third-lamp",
+        "via": "stars"
       }
     ]
   },

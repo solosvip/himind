@@ -28,7 +28,8 @@ final class ItemPreviews {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (item_id) DO UPDATE SET author_name = excluded.author_name, replies = excluded.replies,
               reposts = excluded.reposts, likes = excluded.likes, views = excluded.views, summary = excluded.summary, note_count = excluded.note_count,
-              duration = excluded.duration, place = excluded.place
+              duration = excluded.duration, place = excluded.place,
+              likes_now = CASE WHEN likes IS excluded.likes THEN likes_now END
             """, [.integer(item), .text(preview.authorName)] + [stats?.replies, stats?.reposts, stats?.likes, stats?.views].map(Self.number)
                 + [preview.summary.map(SQLite.Value.text) ?? .null, Self.number(preview.noteCount.map(Int64.init)),
                    Self.number(preview.duration.map(Int64.init)), preview.place.map(SQLite.Value.text) ?? .null])
@@ -45,7 +46,8 @@ final class ItemPreviews {
         let marks = Array(repeating: "?", count: items.count).joined(separator: ",")
         let ids = items.map { SQLite.Value.integer($0.id) }
         let rows = try database.rows("""
-            SELECT p.item_id, p.author_name, p.replies, p.reposts, p.likes, p.views, a.version, i.author_id, p.summary, p.note_count, p.duration,
+            SELECT p.item_id, p.author_name, p.replies, p.reposts, COALESCE(p.likes_now, p.likes), p.views, a.version, i.author_id, p.summary, p.note_count,
+                   p.duration,
               p.place
             FROM item_previews p JOIN items i ON i.id = p.item_id
             LEFT JOIN avatars a ON a.source = i.source AND a.author_id = i.author_id AND a.state = 'done'
@@ -151,6 +153,33 @@ final class ItemPreviews {
     static func durationText(_ seconds: Int) -> String {
         let h = seconds / 3600, m = seconds / 60 % 60, s = seconds % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+
+    /// 一个来源里还列着的：编号、原文链接、现在写着的赞（GitHub 是星数）
+    func likes(of source: Source) throws -> [(id: Int64, sourceId: String, url: String, likes: Int64?)] {
+        try database.rows("""
+            SELECT id, source_id, url, COALESCE(likes_now, likes) FROM items JOIN item_previews ON item_id = id WHERE source = ? AND trashed_at IS NULL
+            """, [.text(source.id)]).compactMap { row in
+            guard let id = row[0].integer, let own = row[1].text, let url = row[2].text else { return nil }
+            return (id, own, url, row[3].integer)
+        }
+    }
+
+    /// 后来问到的数；likes 是 nil 是问过了、没问到，照旧写原来的
+    func setLikes(_ likes: Int64?, of item: Int64, at time: Date) throws {
+        try database.execute("UPDATE item_previews SET likes_now = COALESCE(?, likes_now), likes_at = ? WHERE item_id = ?",
+                             [Self.number(likes), .text(CoreDatabase.timestamp(time)), .integer(item)])
+    }
+
+    /// 这个来源里最久没问过现在是多少的那一条，要早过 time
+    func stalest(of source: Source, before time: Date) throws -> (id: Int64, sourceId: String)? {
+        try database.rows("""
+            SELECT id, source_id FROM items JOIN item_previews ON item_id = id WHERE source = ? AND trashed_at IS NULL AND COALESCE(likes_at, updated_at) < ?
+            ORDER BY COALESCE(likes_at, updated_at) LIMIT 1
+            """, [.text(source.id), .text(CoreDatabase.timestamp(time))]).first.flatMap { row in
+            guard let id = row[0].integer, let own = row[1].text else { return nil }
+            return (id, own)
+        }
     }
 
     /// 每条只补一次；原文件缺失或坏了的留下，下一次启动仍可重试。

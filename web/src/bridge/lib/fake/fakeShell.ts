@@ -56,6 +56,7 @@ import { fakePhone } from './fakePhone';
 import { fakeBackup } from './fakeBackup';
 import { fakeDetailBackup } from './fakeDetailBackup';
 import { fakeTelegram } from './fakeTelegram';
+import { fakeStars } from './fakeStars';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeDirections } from './fakeDirections';
@@ -103,7 +104,7 @@ export function fakeTransport(): Transport {
   const settings = fakeSettings(() => models.controls.models.asr);
   const ai = fakeAI();
   const phone = fakePhone();
-  const telegram = fakeTelegram();
+  const telegram = fakeTelegram(), stars = fakeStars();
   // 整理备份那边动了：详情里「从备份恢复」跟着换（detailBackups 在下面才有，动的时候才读）
   const backup = fakeBackup({ touched: (folders) => detailBackups.touched(folders) });
   let extras = new Map<number, PrototypeExtras>();
@@ -215,6 +216,7 @@ export function fakeTransport(): Transport {
     phone: phone.controls,
     filing: filing.controls,
     telegram: telegram.controls,
+    stars: stars.controls,
     backup: backup.controls,
     local: models.controls,
     extract: extract.controls,
@@ -413,8 +415,9 @@ export function fakeTransport(): Transport {
     const asked = [message.method, url.pathname, message.body] as const;
     const phoned = local && !setting ? (phone.answer(...asked) ?? filing.answer(...asked)) : null;
     if (phoned) return reply(phoned.status, phoned.body);
-    // Telegram 机器人（第 26 张）、备份（第 27 张起）、AI 模型（第 22 张工单）
-    const service = !local || setting ? null : [telegram, backup, { paths: ai.paths, answer: ai.answer }].find((one) => one.paths.includes(url.pathname));
+    // Telegram 机器人（第 26 张）、GitHub 星标、备份（第 27 张起）、AI 模型（第 22 张工单）
+    const services = [telegram, stars, backup, { paths: ai.paths, answer: ai.answer }];
+    const service = !local || setting ? null : services.find((one) => one.paths.includes(url.pathname));
     if (service) {
       // 备份那边的整理备份要看 ?kind=（列哪一类），别的不看
       const answered = service === backup

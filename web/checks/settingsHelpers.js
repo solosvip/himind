@@ -19,9 +19,9 @@ window.__set = (() => {
   const css = (el, key) => getComputedStyle(el)[key];
   // 画出来了（不是 display: none，也不在藏着的那一块里）
   const visible = (el) => !!el && el.getClientRects().length > 0;
-  // 一块里看得见的东西占的上下范围
+  // 一块里看得见的东西占的上下范围；套在里面的一行、填字的那一条只是盒子，量它们里面的
   const span = (el) => {
-    const boxes = [...el.querySelectorAll("*")].map(box).filter((b) => b.width && b.height);
+    const boxes = [...el.querySelectorAll("*:not(.set-row, .set-fill-in)")].map(box).filter((b) => b.width && b.height);
     return { top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map((b) => b.bottom)) };
   };
   const rgba = (c) => c.match(/[\d.]+/g).map(Number);
@@ -49,11 +49,12 @@ window.__set = (() => {
   const row = (name) => $(`.settings [data-row="${name}"]`);
   const group = (name) => $(`.settings [data-group="${name}"]`);
   const tab = (name) => $(`.sb [data-tab="${name}"]`);
-  // 「收集」里点进去的三页：浏览器插件、iPhone、Telegram（点那一行的「设置」「管理」）
-  const ENTRANCES = ['浏览器插件', 'iPhone', 'Telegram'];
+  // 「收集」里点进去的四页：浏览器插件、iPhone、Telegram、GitHub 星标（点那一行的「设置」「管理」）
+  const ENTRANCES = ['浏览器插件', 'iPhone', 'Telegram', 'GitHub 星标'];
   const enter = (name) => $('.set-end button', row(name))?.click();
   // 点进去以后工具栏上写的页名（侧栏里的页就写自己的名字）
-  const TITLES = { 浏览器插件: 'Chrome 插件「保存一切」', iPhone: 'iPhone 快捷指令', Telegram: 'Telegram 机器人' };
+  const TITLES = { 浏览器插件: 'Chrome 插件「保存一切」', iPhone: 'iPhone 快捷指令', Telegram: 'Telegram 机器人',
+    'GitHub 星标': 'GitHub 星标' };
   // 等这一页画好、停稳：页名对上，要的数据都回来了（产品自己标的 data-waiting 没了），有尽头的动画放完，字和高低连着 6 帧没变。
   // 10 秒还没停稳就报出来
   const settled = async (name) => {
@@ -77,7 +78,7 @@ window.__set = (() => {
   const until = async (ok) => {
     for (const end = performance.now() + 10000; performance.now() < end && !ok();) await new Promise((done) => setTimeout(done, 30));
   };
-  // 换到一页（侧栏里的，或「收集」里点进去的三页），等它画好、停稳
+  // 换到一页（侧栏里的，或「收集」里点进去的四页），等它画好、停稳
   const goPage = async (name) => {
     if (TITLES[name]) {
       tab('收集').click();
@@ -87,7 +88,7 @@ window.__set = (() => {
     await settled(TITLES[name] ?? name);
     return true;
   };
-  // 一页一页点开看：侧栏的每一页，再加上「收集」里点进去的三页；每一页画好以后叫一回 see(页名)
+  // 一页一页点开看：侧栏的每一页，再加上「收集」里点进去的四页；每一页画好以后叫一回 see(页名)
   const eachPage = async (see) => {
     const tabs = $$('[data-tab]').filter((el) => el.tagName === 'BUTTON').map((el) => el.dataset.tab);
     for (const name of [...tabs, ...ENTRANCES]) {
@@ -105,12 +106,14 @@ window.__set = (() => {
   };
   const key = (code, k, mods = {}) =>
     window.dispatchEvent(new KeyboardEvent('keydown', { code, key: k, metaKey: true, bubbles: true, cancelable: true, ...mods }));
-  const search = (text) => {
-    const input = $('.set-nav input');
+  // 往一个框里填字（像用户打进去的一样，React 认得）
+  const type = (input, text) => {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     set.call(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
   };
+  const search = (text) => type($('.set-nav input'), text);
   // 每张卡片里第一行、最后一行离卡片边多远
   const tight = () =>
     $$('.settings .set-card')
@@ -229,7 +232,7 @@ window.__set = (() => {
   };
   return {
     listLook, $, $$, px, box, color, bg, shadow, css, visible, span, rgba, over, ratio, fake, settings, sent, puts, slider,
-    title, row, group, tab, enter, until, goPage, eachPage, navGroups, key, search,
+    title, row, group, tab, enter, until, goPage, eachPage, navGroups, key, type, search,
     tight, groupGaps, headToCard, headProblems, glassText, overflow, dropped, watch, animations, moves, thumbRule, center, at,
   };
 })();

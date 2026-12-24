@@ -1,8 +1,9 @@
-// 「收集」页「从哪里存进来」三行各写什么、左边亮哪种标记（界面整理第 07 张）：话照各自那一页的（pluginState、phoneState、telegramState），
+// 「收集」页「从哪里存进来」每行各写什么、左边亮哪种标记（界面整理第 07 张）：话照各自那一页的（pluginState、phoneState、telegramState、starsState），
 // 这里只归成三种——on 正在收、attention 出了问题要你去改、off 还没设置或关着。
-import type { PhoneInbox, PluginStatus, TelegramBot } from '../../bridge';
+import type { GitHubStars, PhoneInbox, PluginStatus, TelegramBot } from '../../bridge';
 import { inboxLine } from './phoneState';
 import { pluginState } from './pluginState';
+import { needsYou, starsLine } from './starsState';
 import { botLine } from './telegramState';
 
 export interface EntranceLine {
@@ -31,4 +32,14 @@ export function botEntrance(bot: TelegramBot | undefined, now: Date): EntranceLi
   if (bot.state === 'off') return { text: '未设置', state: 'off' };
   const line = botLine(bot, now);
   return { text: line.text, state: line.tone === 'error' ? 'attention' : bot.state === 'bound' ? 'on' : 'off' };
+}
+
+export function starsEntrance(stars: GitHubStars | undefined, now: Date): EntranceLine {
+  if (!stars) return READING;
+  if (stars.stage === 'off') return { text: '未设置', state: 'off' };
+  const { text } = starsLine(stars, now);
+  if (!stars.on) return { text, state: 'off' };
+  // 出了问题的先说问题；数完了等你选，那一页底下有按钮，这一行没有，多说一句
+  if (stars.stage === 'choosing' && !stars.trouble) return { text: `${text}，请选择是否保存其余的`, state: 'attention' };
+  return { text, state: needsYou(stars) ? 'attention' : 'on' };
 }

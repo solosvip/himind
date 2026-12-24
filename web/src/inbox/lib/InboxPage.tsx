@@ -39,7 +39,7 @@ export function InboxPage({ shell, inbox }: { shell: WindowShell; inbox: InboxHa
   if (inbox.links.length === 0)
     return (
       <div className="inbox-empty">
-        <EmptyState icon="inboxIn" title="收件箱是空的" note="手机发来、尚未保存的链接会放在这里，保存后自动移出。" />
+        <EmptyState icon="inboxIn" title="收件箱是空的" note="手机发来、尚未保存的链接，以及未能保存的 GitHub 星标会放在这里，保存后自动移出。" />
       </div>
     );
 

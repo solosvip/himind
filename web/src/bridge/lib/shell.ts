@@ -47,6 +47,7 @@ import { aiApi, type AIApi } from './aiApi';
 import { chatgptApi, type ChatGPTApi } from './chatgptApi';
 import { filingApi, type FilingApi } from './filingProtocol';
 import { phoneApi, type PhoneApi } from './phoneApi';
+import { starsApi, type StarsApi } from './starsApi';
 import { backupApi, type BackupApi } from './backupApi';
 import { importApi, type ImportApi } from './importProtocol';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
@@ -211,6 +212,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   /** 用 ChatGPT 订阅（本机 AI 工具第 05 张） */
   chatgpt: ChatGPTApi;
   phone: PhoneApi;
+  /** 跟着 GitHub 星标（GitHub这条线第 07 张） */
+  stars: StarsApi;
   backup: BackupApi;
   oldTweets: ImportApi;
   /** 补下载、删掉已下载的（媒体下载第 02 张） */
@@ -301,6 +304,7 @@ export function createShell(transport: Transport): WindowShell {
     open: (url) => transport.post({ type: 'open', url }),
     openInChrome,
   });
+  const stars = starsApi({ get, send });
   const pick = async (what: 'folder' | 'tweet-database'): Promise<Result<string | null>> => {
     const picked = read('pick', await ask((id) => ({ type: 'pick', id, what })), parsePicked, what === 'tweet-database' ? '所选文件' : '所选文件夹');
     return picked.ok ? { ok: true, value: picked.value.path } : picked;
@@ -436,7 +440,7 @@ export function createShell(transport: Transport): WindowShell {
       return read('save', await ask((id) => ({ type: 'save', id, src, format, name: short, ...(folder && { folder }) })), parseSaved, '导出图片的结果');
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
-    settings, ai, chatgpt, phone, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
+    settings, ai, chatgpt, phone, stars, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
   };
 }
 

@@ -2,6 +2,7 @@ import Foundation
 
 /// 去 GitHub 取一个项目的公开主页（GitHub这条线第 05 张）：不登录，不带饼干，不带任何用户信息，和没登录的人在浏览器里看到的一样。
 /// 只许取 github.com 上的项目主页：改名、转让跳到新地址的跟过去，跳到别的网站的不跟。
+/// 看一个人点了哪些星在 GitHubClient+Stars。
 /// 右边「语言」那一块主页里没有，页面打开以后才另外去要；这里照样多要一回，存下来才和点小圆钮存的一样。
 struct GitHubClient: Sendable {
     enum Trouble: Error, Equatable {
@@ -73,12 +74,14 @@ struct GitHubClient: Sendable {
         return (try? JSONValue.parse(data))?["languages"]["languages"].array?.first?["name"].string
     }
 
-    private func get(_ address: String, accept: String) async throws(Trouble) -> (Data, HTTPURLResponse) {
+    /// key 是用户自己填的只读钥匙：只在问 api.github.com 时带（GitHubClient+Stars）
+    func get(_ address: String, accept: String, key: String? = nil) async throws(Trouble) -> (Data, HTTPURLResponse) {
         guard let url = URL(string: address) else { throw .elsewhere }
         var request = URLRequest(url: endpoints.ask(url), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue(accept, forHTTPHeaderField: "Accept")
         // 照浏览器问：不带 himind 的名字
         request.setValue(WechatVideos.userAgent, forHTTPHeaderField: "User-Agent")
+        if let key, url.host() == "api.github.com" { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
         do {
             let (data, reply) = try await session.data(for: request, delegate: StayHere())
             guard let reply = reply as? HTTPURLResponse else { throw Trouble.unreadable }
@@ -90,8 +93,8 @@ struct GitHubClient: Sendable {
         }
     }
 
-    private static func trouble(_ reply: HTTPURLResponse, _ body: Data) -> Trouble {
-        let wait = RetryAfter.seconds(reply, nil, body: body)
+    static func trouble(_ reply: HTTPURLResponse, _ body: Data) -> Trouble {
+        let wait = RetryAfter.seconds(reply, nil, body: body) ?? usedUp(reply)
         return switch reply.statusCode {
         case 429: .tooFast(wait)
         // 有时用 403 说太快了，带着过多久再来
@@ -100,5 +103,12 @@ struct GitHubClient: Sendable {
         case 451: .blocked
         default: .down
         }
+    }
+
+    /// 接口的次数用完了：过多少秒清零
+    private static func usedUp(_ reply: HTTPURLResponse) -> Double? {
+        guard reply.value(forHTTPHeaderField: "x-ratelimit-remaining") == "0",
+              let reset = reply.value(forHTTPHeaderField: "x-ratelimit-reset").flatMap(Double.init) else { return nil }
+        return max(1, reset - Date().timeIntervalSince1970)
     }
 }

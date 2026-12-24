@@ -25,7 +25,10 @@ describe('设置有哪几页', () => {
     expect(names('BotFather')).toEqual(['收集']);
     expect(names('夜里')).toEqual(['AI 功能']);
     expect(names('收藏原因')).toEqual(['AI 功能']);
-    expect(names('密钥')).toEqual(['模型']);
+    // GitHub 星标也有一把只读密钥（GitHub这条线第 07 张）
+    expect(names('密钥')).toEqual(['收集', '模型']);
+    expect(names('星标')).toEqual(['收集']);
+    expect(names('star')).toEqual(['收集']);
     expect(names('openrouter')).toEqual(['模型']);
     expect(names('导出')).toEqual(['资料库']);
     expect(names('移动硬盘')).toEqual(['备份']);
@@ -56,6 +59,7 @@ describe('设置有哪几页', () => {
     expect(settingsSpot(settingsTab('本地模型'))).toBe('本地模型');
     expect(settingsSpot(settingsTab('手机收集'))).toBeNull();
     expect(settingsInner(settingsTab('Telegram'))).toBe('Telegram');
+    expect(settingsInner(settingsTab('GitHub 星标'))).toBe('GitHub 星标');
     expect(settingsInner(settingsTab('收集'))).toBeNull();
     expect(settingsInner(settingsTab('备份'))).toBeNull();
   });

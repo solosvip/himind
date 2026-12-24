@@ -1,4 +1,4 @@
-// 「收集」页的「从哪里存进来」一组（界面整理第 07 张）：Chrome 插件、iPhone、Telegram 各一行，左边一个状态标记、一句现在怎样，
+// 「收集」页的「从哪里存进来」一组（界面整理第 07 张）：Chrome 插件、iPhone、Telegram、GitHub 星标各一行，左边一个状态标记、一句现在怎样，
 // 右边「管理」（还没设的写「设置」）点进它自己那一页（EntrancePage）。
 // 网页圆钮只有一个开关，就在这一行开关；在网页上右键关掉的网站接着往下列，能恢复（WebDotRows）。
 // 开着这一页时隔一会儿问一次：插件连上、手机上发了第一句话，这里跟着变。
@@ -6,7 +6,7 @@ import type { Settings, WindowShell } from '../../bridge';
 import { Button, StatusMark, type MarkState } from '../../parts';
 import { pangu } from '../../shared';
 import type { Entrance } from './entrances';
-import { botEntrance, phoneEntrance, pluginEntrance, type EntranceLine } from './entranceText';
+import { botEntrance, phoneEntrance, pluginEntrance, starsEntrance, type EntranceLine } from './entranceText';
 import { Group } from './Group';
 import { useNow } from './useNow';
 import { useRemote, valueOf, type RemoteHandle } from './useRemote';
@@ -24,11 +24,13 @@ export function EntrancesGroup({ shell, online, settings, onOpen }: {
   const plugin = useRemote('插件', () => shell.settings.plugin(), { online, every: POLL });
   const phone = useRemote('收件箱', () => shell.phone.inbox(), { online, every: POLL });
   const bot = useRemote('Telegram', () => shell.phone.bot(), { online, every: POLL });
+  const stars = useRemote('GitHub 星标', () => shell.stars.read(), { online, every: POLL });
   const now = useNow(POLL);
   const rows: { which: Entrance; label: string; line: EntranceLine }[] = [
     { which: '浏览器插件', label: 'Chrome 插件「保存一切」', line: pluginEntrance(valueOf(plugin.remote), now) },
     { which: 'iPhone', label: 'iPhone 快捷指令', line: phoneEntrance(valueOf(phone.remote), now) },
     { which: 'Telegram', label: 'Telegram 机器人', line: botEntrance(valueOf(bot.remote), now) },
+    { which: 'GitHub 星标', label: 'GitHub 星标', line: starsEntrance(valueOf(stars.remote), now) },
   ];
   return (
     <Group title="从哪里存进来" data-group="从哪里存进来">

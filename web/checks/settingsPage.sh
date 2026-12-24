@@ -91,7 +91,7 @@ bad_rows="$T.\$\$('.settings .set-row').filter((r) => Math.round($T.box(r).heigh
 plain_rows="$T.\$\$('.settings .set-row[data-two]').filter((r) => Math.round($T.box(r).height) === ($set_h)(r))"
 label_top="$plain_rows.map((r) => $T.box(r.querySelector('.set-label')).top - $T.box(r).top)"
 drawn="$T.\$\$('.settings .set-card').length > 0 && !$T.\$('.settings').textContent.includes('正在')"
-for page in 收集 浏览器插件 iPhone Telegram 'AI 功能' 模型 资料库 '给其他 AI 用' 外观 关于; do
+for page in 收集 浏览器插件 iPhone Telegram 'GitHub 星标' 'AI 功能' 模型 资料库 '给其他 AI 用' 外观 关于; do
   checks "await $T.goPage('$page'); await $T.until(() => $drawn)" \
     "$page：画出来了" "$drawn" \
     "$page：每个分组块里第一行、最后一行的字离块边至少 12（块不另加边距，留白是行自己的，和行与行之间一样）" \

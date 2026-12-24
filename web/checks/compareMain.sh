@@ -71,6 +71,10 @@ open_collect='document.querySelector("[data-tab=收集]").click()'
 open_phone="$open_settings;;$open_collect;;document.querySelector('.settings [data-row=iPhone] .set-end button').click()"
 open_phone+=";;document.querySelector('.settings [data-row=\"从 iPhone 收\"] [role=switch]').click()"
 phone_shown="!!document.querySelector('.settings .set-qr-code')?.complete && !!document.querySelector('.settings [data-group=快捷指令] .set-desc')"
+# 「收集」里点进 GitHub 星标那一页：正停着等的时候，几行都在（GitHub这条线第 07 张）。不给几点接着：写出来每回不一样
+open_stars="Object.assign(window.__fakeShell.stars, { stage: 'following', on: true, user: 'made-up-reader', left: 118, skipped: 5, paused: 'GitHub 限制了访问频率' })"
+open_stars+=";;$open_settings;;$open_collect;;document.querySelector('.settings [data-row=\"GitHub 星标\"] .set-end button').click()"
+stars_shown="!!document.querySelector('.settings [data-row=密钥] input') && !!document.querySelector('.settings [data-row=其余] button')"
 # 设置「模型」打开就快找一遍本机 AI 工具（假外框要 1.6 秒）：等假外框真找过一遍、找完，页面也不在转了再截，
 # 免得一边截到「正在查找」、一边截到还没开始找或已经找完，报成样子变了。
 # 条件里不能有竖线（这一页的几段用竖线隔开）。最下面「本地模型」那两行也要画出来
@@ -221,6 +225,7 @@ shot_scenes=(
   "设置-资料库|1440x900|index.html|$win_ready|$open_settings;;$open_library|$library_ready"
   "设置-收集|1440x900|index.html|$win_ready|$open_settings;;$open_collect|$collect_ready"
   "设置-收集-iPhone|1440x900|index.html|$win_ready|$open_phone|$phone_shown"
+  "设置-收集-GitHub星标|1440x900|index.html|$win_ready|$open_stars|$stars_shown"
   "设置-AI功能|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=\"AI 功能\"]').click()|$features_ready"
   "设置-模型|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=模型]').click()|$models_ready"
   "设置-关于|1440x900|index.html|$win_ready|$open_settings;;document.querySelector('[data-tab=\"关于\"]').click()|!!document.querySelector(\".settings [data-group=开源软件]\")"

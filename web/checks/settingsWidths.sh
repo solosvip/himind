@@ -5,7 +5,7 @@ open_settings_page
 enter_settings 资料库
 expect "进了设置的资料库（检查自己的准备）" "$T.title() === '资料库' && !!$T.row('导出到')"
 move_to() { local xy; xy=$(ab eval "$1"); xy=${xy//\"/}; ab mouse move ${=xy} >/dev/null; }
-pages=(收集 浏览器插件 iPhone Telegram 'AI 功能' 模型 资料库 备份 统计 '给其他 AI 用' 外观 快捷键 关于)
+pages=(收集 浏览器插件 iPhone Telegram 'GitHub 星标' 'AI 功能' 模型 资料库 备份 统计 '给其他 AI 用' 外观 快捷键 关于)
 fits=$(ab eval "$T.px('--win-inset') + $T.px('--sidebar-w') + $T.px('--panel-gap') + $T.px('--block-inset') + $T.px('--settings-min-w')")
 # 到 $2 那一页，画好、停稳了看有没有伸出去的；$1 是现在多宽
 fits_in() {

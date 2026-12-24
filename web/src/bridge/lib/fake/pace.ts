@@ -33,6 +33,7 @@ const JOBS = {
   knowledgeModel: [1_400, '在知识库里找：等按含义的那个模型起好 → 按含义找好'],
   phone: [400, 'iPhone 收件箱：刚打开、在看 → 看完第一眼'],
   telegram: [400, '连 Telegram 机器人：在连 → 连上'],
+  stars: [500, 'GitHub 星标：核对用户名、数星标、看一次、收完剩下的'],
   wechatVideo: [0, '公众号原版里的视频：要地址 → 回来'],
   aiTest: [600, '设置里测一个 AI 模型'],
   transcribeTest: [400, '设置里测视频转写的接口'],

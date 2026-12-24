@@ -14,7 +14,7 @@ enter_settings() {
 }
 # 在设置里换一页（点侧栏那一行）
 to_tab() { ab eval "$T.tab('$1').click()" >/dev/null; }
-# 到「收集」里点进去的那一页：浏览器插件、iPhone、Telegram
+# 到「收集」里点进去的那一页：浏览器插件、iPhone、Telegram、GitHub 星标
 enter_entrance() {
   ab eval "$T.tab('收集').click()" >/dev/null
   ab eval "$T.enter('$1')" >/dev/null

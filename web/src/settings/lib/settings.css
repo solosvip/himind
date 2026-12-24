@@ -43,6 +43,10 @@
 .set-label { font: var(--type-ui-medium); color: var(--c-text); }
 .set-desc { margin-top: var(--sp-4); font: var(--type-caption); color: var(--c-text-2-glass); }
 .settings [data-tone='error'] { color: var(--c-danger-text); }
+/* 要填一样东西的一行：上面照常是一行，下面一个框撑满、右边一颗一样高的按钮 */
+.set-fill { position: relative; }
+.set-fill-in { display: flex; align-items: center; gap: var(--sp-8); padding: 0 var(--sp-16) var(--sp-16); }
+.set-fill-in .text-input { flex: 1; min-width: 0; }
 .set-end { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-8); margin-left: auto; }
 /* 路径比旁边的字小一号：照基线对齐会把这一行撑高 1px、名字跟着偏半像素，贴着行顶放 */
 .set-mono { font: var(--type-mono); color: var(--c-text-2-glass); overflow-wrap: anywhere; vertical-align: top; }

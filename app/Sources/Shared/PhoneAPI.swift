@@ -74,6 +74,8 @@ public enum PhoneAPI {
         case inbox
         /// 发给 Telegram 机器人的
         case telegram
+        /// 跟着 GitHub 星标没收成的（GitHubStarsAPI，GitHub这条线第 07 张）
+        case stars
     }
 
     /// himind 自己去收的一条走到哪了（GitHub这条线第 05 张：GitHub 的项目）
