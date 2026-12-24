@@ -6,8 +6,9 @@ import { inksFrom, pictureOf } from './picture';
 import { SINCE, TODAY, testTree } from './testTree';
 
 const measure = (text: string, size: number) => [...text].length * size;
-const grown = growTree(testTree({ trunks: [3, 3], topics: [6, 4], heaps: 4 }), { width: 1440, height: 900 }, measure, SINCE);
+const grown = growTree(testTree({ trunks: [3, 3, 3], topics: [8], heaps: 4 }), { width: 1440, height: 900 }, measure, SINCE);
 const scene = pictureOf(grown, inksFrom(() => '#26332b'), TODAY);
+// 主题超过六十个，一根茎才是一个分支、一片叶子一个主题
 const many = grown.stems.find((stem) => !stem.single && stem.leaves.length > 3)!;
 const LIT: Ink = [127, 189, 46];
 const lit = (strand: { ink: Ink }) => strand.ink === LIT;

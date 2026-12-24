@@ -4,8 +4,9 @@ import { cardAt, leafAt, recentTopics } from './peek';
 import { SINCE, testTree } from './testTree';
 
 const measure = (text: string, size: number) => [...text].length * size;
-const tree = testTree({ trunks: [3, 3], topics: [6, 4], heaps: 4 });
+const tree = testTree({ trunks: [3, 3, 3], topics: [8], heaps: 4 });
 const grown = growTree(tree, { width: 1440, height: 900 }, measure, SINCE);
+// 主题超过六十个，一根茎才是一个分支、一片叶子一个主题
 const many = grown.stems.find((stem) => !stem.single && stem.leaves.length > 3)!;
 
 describe('指针指着哪片叶子', () => {
