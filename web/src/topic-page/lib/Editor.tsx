@@ -1,6 +1,7 @@
 // 能写几行的编辑框：高度跟着字长；⌘回车存，Esc 取消。
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, isComposing, TextArea } from '../../parts';
+import './topicEdit.css';
 
 interface EditorProps {
   value: string;

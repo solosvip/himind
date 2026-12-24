@@ -4,6 +4,8 @@ export { MAX_LIMIT } from './lib/protocol';
 export type { ArticleFacts, Command, Counts, FileFacts, Item, Media, MenuState, NoteFacts, Page, Rect, Stats, VideoFacts } from './lib/protocol';
 export type { MediaDetail, MediaFile, TranscriptLine } from './lib/mediaProtocol';
 export type { KnowledgeApi } from './lib/knowledge/api';
+export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse } from './lib/knowledge/entry';
+export type { Field, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledge/entry';
 export type { ClaimKind, ClaimMark, ClaimMarks, Quote, Ref, SourceItem } from './lib/knowledge/parts';
 export type { KnowledgeBranch, KnowledgeNode, KnowledgeTree, River, TopicBrief, TopicPage, TopicRow, TreeNode, TreeTopic } from './lib/knowledge/tree';
 export type { Claim, Facet, Paragraph, Support, Topic } from './lib/knowledge/topic';

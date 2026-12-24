@@ -2,7 +2,7 @@
 import { Fragment } from 'react';
 import type { Ref, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
-import { useBranch, useTopic } from '../../knowledge';
+import { useBranch, useEntry, useTopic } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import './knowledgeCrumbs.css';
 
@@ -43,7 +43,27 @@ function TopicCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
   return <Trail above={topic.phase === 'ready' ? topic.value.path : []} here={undefined} />;
 }
 
+/** 条目页：它是哪个拆解方向的（点一下看那个方向的列表） › 题目 */
+function EntryCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
+  const { entry } = useEntry(shell, id);
+  const page = entry?.phase === 'ready' ? entry.value : null;
+  return (
+    <span className="tb-crumb">
+      {page && (
+        <>
+          <button type="button" className="part-focus" onClick={() => navGo(kbPage(['list', page.direction.id]), { root: true })}>
+            {page.direction.name}
+          </button>
+          <Icon name="chevronR" size="sm" />
+          <span aria-current="page">{page.title}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 export function KnowledgeCrumbs({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
   const [kind, id] = path;
+  if (kind === 'entry') return <EntryCrumbs shell={shell} id={id!} />;
   return kind === 'topic' ? <TopicCrumbs shell={shell} id={id!} /> : <BranchCrumbs shell={shell} id={id!} />;
 }

@@ -3,8 +3,8 @@
 import { list, maybe, record, text, type Read } from './reader';
 
 export type KnowledgeChange =
-  /** 改一栏字：名称、简介、一段正文、一句说法、说法的标记 */
-  | { op: 'edit'; id: string; field: 'name' | 'line' | 'text' | 'mark'; text: string }
+  /** 改一栏字：名称、简介、一段正文、一句说法、说法的标记，条目的题目、摘要、短栏 */
+  | { op: 'edit'; id: string; field: string; text: string }
   /** 恢复为 AI 写的内容 */
   | { op: 'reset'; id: string; field: string }
   | { op: 'star'; id: string; on: boolean }

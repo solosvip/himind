@@ -1,0 +1,46 @@
+/* 知识库的几种列表和条目页：和知识树是同一张纸。读的字用宋体，按钮、标注、数字用系统字。 */
+.kb-lib { position: relative; width: 100%; height: 100%; }
+/* 和主题页一样：滚动区铺到顶，从工具栏下面钻过去；底下淡出，提问框在那儿 */
+.kb-lib-scroll {
+  position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  padding: calc(var(--kb-page-top) - var(--pane-top)) 0 var(--kb-page-foot);
+  scroll-padding-block: calc(var(--kb-page-top) - var(--pane-top)) var(--kb-page-foot);
+  mask-image: linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
+}
+
+/* 一组的名字竖着写在左边，往下滚时停在顶上一直看得见（停的位置从滚动区让开的那一截往下算） */
+.kb-shelf {
+  position: sticky; top: 0; display: inline-block; margin: 0; writing-mode: vertical-rl;
+  font: var(--type-kb-shelf); letter-spacing: .04em; white-space: nowrap; color: var(--c-text);
+}
+.kb-shelf small {
+  margin-top: var(--kb-s10); text-combine-upright: all; -webkit-text-combine: horizontal;
+  font: var(--type-caption); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--c-text-2);
+}
+
+/* 大标题里标点之间的一段整段不拆开 */
+.kb-ph { display: inline-block; }
+
+/* 挑完、找完什么都不剩 */
+.kb-none { margin: var(--sp-48) var(--sp-24); font: var(--type-kb-note); color: var(--c-text-2); text-align: center; }
+
+/* 一个条目是从哪条收藏来的：图标、作者、哪天 */
+.kb-from {
+  display: grid; grid-template-columns: var(--sp-16) minmax(0, 1fr) auto; gap: var(--kb-s7); align-items: center; height: var(--sp-20);
+  font: var(--type-kb-tally); color: var(--c-text);
+}
+.kb-from > .icon { color: var(--c-icon); }
+.kb-from > span:not(.icon) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-from time { color: var(--c-text-2); white-space: nowrap; }
+.kb-from[data-gone] { color: var(--c-text-2); }
+
+/* 工具栏里「查找说法」那一格 */
+.kb-find { width: var(--kb-find-w); }
+.kb-only-wide { display: contents; }
+.capsule.kb-only-narrow { display: none; }
+/* 工具栏挤不下一整排时（app 给知识库这几页的工具栏起名 kbbar） */
+@container kbbar (max-width: 679px) {
+  .kb-only-wide { display: none; }
+  .capsule.kb-only-narrow { display: flex; }
+  .kb-find { width: var(--kb-find-slim); }
+}
