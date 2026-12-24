@@ -321,9 +321,11 @@ ab eval "$K.start().click()" >/dev/null
 expect "点「开始」：发出去的是这一条收藏、这一个方向" "!$K.sheet() && $K.fake().started.length === 1 && \
   $K.fake().started[0].keys.length === 1 && $K.fake().started[0].directions.join() === 'd0000000003'"
 to_read
+# 往下翻到说明改过的那一份：等这一份换掉了再按下一回（防：按快了，从它身上跳过去）
 for turn in {1..30}; do
-  [[ $(ab eval "!!document.querySelector('.kb-en-note button')") == true ]] && break
+  [[ $(ab eval "window.__gist = document.querySelector('.kb-en-gist')?.textContent; !!document.querySelector('.kb-en-note button')") == true ]] && break
   ab press j >/dev/null
+  ab wait --fn "document.querySelector('.kb-en-gist')?.textContent !== window.__gist" >/dev/null 2>&1 || true
 done
 check "说明改过的那一份：那句话后面就是「重新拆解」，这一行没被撑高（防：看见说旧了却找不到怎么办）" "(() => {
   const note = document.querySelector('.kb-en-note'), button = note?.querySelector('button');

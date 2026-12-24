@@ -25,15 +25,24 @@ class 数后台开着的程序测试(unittest.TestCase):
                 break
             time.sleep(0.05)
         self.assertTrue(状态 and 状态[0] in 要的状态, f'没等到要的状态：{状态}')
+        return self.走一遍(假后台.pid)
+
+    def 走一遍(self, 后台, 先=''):
+        """跑这一段。先：在它前面摆好的几句（假的 ps、pgrep）"""
         with tempfile.TemporaryDirectory() as 资料库:
             for 空的 in ('模型', '运行环境'):  # 真的资料库里一直有这两个，没下载时是空的
                 (Path(资料库) / 空的).mkdir()
-            结果 = subprocess.run(['zsh', '-c', f'set -euo pipefail; library={资料库} app=/没有这个应用 agent_pid={假后台.pid}; source {这一段}'],
+            结果 = subprocess.run(['zsh', '-c', f'set -euo pipefail; {先} library={资料库} app=/没有这个应用 agent_pid={后台}; source {这一段}'],
                                 capture_output=True, text=True, timeout=30)
         return 结果.returncode, 结果.stdout + 结果.stderr
 
     def test_已经退出没收走的_不算开着(self):
         码, 输出 = self.跑(['true'], 'Z')
+        self.assertEqual(码, 0, 输出)
+
+    def test_正在退出的_不算开着(self):
+        """Mac 上退到一半的那一下：状态是 ?E，名字只剩括号里的几个字，认不出是应用里带的 restic（2026-12-24 真窗口那一份碰到）。摆不出真的，照当时的那一行假一份"""
+        码, 输出 = self.走一遍(1, "pgrep() { print 4780; }; ps() { print -r -- '4780 ?E   (restic)'; };")
         self.assertEqual(码, 0, 输出)
 
     def test_真开着的_照样查出来(self):
