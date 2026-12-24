@@ -1,8 +1,8 @@
 // 侧栏「主干」那一组：一层层展开。点三角展开、收起，点名字走进那一层；键盘上下挪，右展开、左收起。
-import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import type { TreeNode } from '../../bridge';
 import { kbPage, navGo } from '../../nav';
-import { NavRow, RowButton } from '../../parts';
+import { NavRow, RowButton, tokenMs } from '../../parts';
 
 /** 开着、收着由侧栏记着 */
 export interface Folds {
@@ -23,6 +23,12 @@ const shownRows = (tree: HTMLElement) =>
 
 export function TrunkTree({ trunks, here, folds }: TrunkTreeProps) {
   const tree = useRef<HTMLDivElement>(null);
+  // 走进一层：等它展开完，滚到看得见的地方
+  useEffect(() => {
+    if (!here) return;
+    const wait = setTimeout(() => tree.current?.querySelector(`[data-node="${here}"]`)?.scrollIntoView({ block: 'nearest' }), tokenMs('--dur-control') * 1.5);
+    return () => clearTimeout(wait);
+  }, [here]);
   const go = (id: string) => navGo(kbPage(['node', id]), { root: true });
   const move = (event: KeyboardEvent, node: TreeNode) => {
     const rows = shownRows(tree.current!);

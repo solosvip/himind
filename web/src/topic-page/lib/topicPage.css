@@ -34,9 +34,9 @@
   background: none; appearance: none; font: var(--type-caption); color: var(--c-text); text-align: left;
 }
 button.tp-from { cursor: pointer; }
-button.tp-from:hover span { color: var(--c-kb-green-text); }
+button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-from .icon { justify-self: center; color: var(--c-icon); }
-.tp-from span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tp-from > span:not(.icon) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tp-from time { font: var(--type-micro); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
 .tp-from[data-gone] { color: var(--c-text-2); }
 
@@ -168,5 +168,5 @@ button.tp-from:hover span { color: var(--c-kb-green-text); }
 .tp-proof ul p { margin: 0; }
 /* 依据里的来源那一行：图标、名字、日期挨着写 */
 .tp-proof .tp-from { display: flex; gap: var(--sp-6); width: auto; max-width: 100%; height: auto; margin-top: var(--sp-2); color: var(--c-text-2); }
-.tp-proof .tp-from span { min-width: 0; }
+.tp-proof .tp-from > span:not(.icon) { min-width: 0; }
 .tp-proof .tp-from time { font: var(--type-caption); }

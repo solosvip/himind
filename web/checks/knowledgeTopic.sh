@@ -32,6 +32,8 @@ for size in 1440x900 1100x700 520x400; do
     "!!document.querySelector('.tp-art h1')?.textContent && document.querySelectorAll('.tp-say').length > 1 && !!document.querySelector('.tp-proof header b')"
   echo "  压着的、出界的：$(ab eval "JSON.stringify($tp_crowded)" 2>/dev/null | head -c 300)"
   check "主题页（$size）：来源、正文、依据左右不压、不出页面（防：窗口一窄三栏叠在一起）" "JSON.stringify($tp_crowded) === '[]'"
+  # 左栏展开完再拍
+  sleep 0.6
   ab screenshot "$shots/知识库-主题页-$size.png" >/dev/null 2>&1
   ab eval "window.__before = document.querySelector('.tp-proof').textContent; \
     [...document.querySelectorAll('.tp-say')].find((el) => !el.hasAttribute('data-on')).click()" >/dev/null
@@ -55,7 +57,7 @@ check "左栏展开到这个主题挂着的那一层，那一行标成当前、�
 check "有误那句的绿底只垫字、不铺满整行（防：牵线只剩一小截）" \
   "document.querySelector('.tp-wrong s').getBoundingClientRect().width < document.querySelector('.tp-wrong li').getBoundingClientRect().width - 40"
 check "左边来源的图标对在一条线上，查证的网站也有图标（防：名字参差不齐）" \
-  "(() => { const xs = [...document.querySelectorAll('.tp-src li .tp-from span')].map((el) => Math.round(el.getBoundingClientRect().left));
+  "(() => { const xs = [...document.querySelectorAll('.tp-src li .tp-from > span:not(.icon)')].map((el) => Math.round(el.getBoundingClientRect().left));
      return new Set(xs).size === 1 && document.querySelectorAll('.tp-src li[data-site] .icon').length > 0; })()"
 check "左边写着几条收藏，列的就是那么多条（防：数和名单对不上）" \
   "document.querySelector('.tp-src h4').textContent === '来自 ' + document.querySelectorAll('.tp-src ol:first-of-type li').length + ' 条收藏'"
