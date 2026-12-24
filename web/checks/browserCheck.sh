@@ -290,7 +290,7 @@ open_shell() {
 S=window.__shell
 source $here/lib/designPage.zsh
 source $here/lib/viewerPage.zsh
-source $here/lib/settingsPage.zsh
+source $here/lib/settingsPage.zsh; source $here/lib/tidyPage.zsh
 source $here/lib/shares.zsh
 source $here/lib/sections.zsh
 source $here/lib/checks.zsh
@@ -328,10 +328,10 @@ browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
   # 这一个只管排队、收结果：每串的记录先写进临时文件夹，哪串先跑完先把它整段印出来，不和别的串的混在一起
   # 这个文件夹里的检查脚本都得在 chains 里：新加的忘了写进去，就一直不跑、也没人发现。
-  # 不算的：入口自己、npm run check 的入口 check.sh、网页规模单跑的 listScale.sh、knowledgeScale.sh
+  # 不算的：入口自己、npm run check 的入口 check.sh、网页规模单跑的 listScale.sh、knowledgeScale.sh、tidyScale.sh
   listed=(${=chains})
   for f in $here/*.sh(N); do
-    [[ ${f:t:r} == (browserCheck|check|listScale|knowledgeScale|shotsKey) ]] && continue
+    [[ ${f:t:r} == (browserCheck|check|listScale|knowledgeScale|tidyScale|shotsKey) ]] && continue
     (( ${listed[(Ie)${f:t:r}]} )) || { print -r -- "✗ ${f:t} 不在 browserCheck.sh 的 chains 里：新加的脚本要写进去（自己开页的单独一串，接着别的的放进那一串），不然一直不跑"; rm -rf -- $work; exit 1; }
   done
   split_sections "${chains[@]}" || { rm -rf -- $work; exit 1; }
@@ -449,7 +449,7 @@ fi
 serve
 
 if [[ -n ${HIMIND_SCALE-} ]]; then
-  source $here/listScale.sh; source $here/knowledgeScale.sh
+  source $here/listScale.sh; source $here/knowledgeScale.sh; source $here/tidyScale.sh
   exit 0
 fi
 

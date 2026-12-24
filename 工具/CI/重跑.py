@@ -11,6 +11,10 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import 看检查  # noqa: E402
 
 坏的 = ('failure', 'cancelled', 'timed_out', 'startup_failure')
 闸那份 = '检查'
@@ -35,7 +39,10 @@ def gh(*参数):
 def main(参数):
     if len(参数) != 1:
         sys.exit('用法：python3 工具/CI/重跑.py <分支>')
-    提交 = (subprocess.run(['git', 'ls-remote', 'origin', 'refs/heads/' + 参数[0]], capture_output=True, text=True).stdout.split() or [''])[0]
+    try:
+        提交 = 看检查.停在哪(参数[0])
+    except 看检查.问不到 as 错:
+        sys.exit('✗ 没连上 GitHub，过一会儿再来：%s' % 错)
     if not 提交:
         sys.exit('GitHub 上没有 ' + 参数[0])
 

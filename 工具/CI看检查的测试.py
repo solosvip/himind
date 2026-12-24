@@ -114,6 +114,30 @@ class 看检查(unittest.TestCase):
         self.assertIn('✗ 导出一张图：提示条没出来', 出[3])
         self.assertEqual([x for x in 问过 if 'annotations' in x], ['repos/主人/名/check-runs/2/annotations'])  # 过了的不问，省额度
 
+    def test_没连上是没问到_不说成没有这条分支(self):
+        def 假git(码, 出, 错):
+            return lambda *_, **__: 工具.subprocess.CompletedProcess([], 码, 出, 错)
+        self.addCleanup(setattr, 工具.subprocess, 'run', 工具.subprocess.run)
+        工具.subprocess.run = 假git(128, '', 'fatal: unable to access: SSL_ERROR_SYSCALL')
+        self.assertRaises(工具.问不到, 工具.停在哪, '哪条')
+        工具.subprocess.run = 假git(0, 'a' * 40 + '\trefs/heads/哪条\n', '')
+        self.assertEqual(工具.停在哪('哪条'), 'a' * 40)
+        工具.subprocess.run = 假git(0, '', '')
+        self.assertEqual(工具.停在哪('哪条'), '')
+
+    def test_刚推上去_一条路说没有就换另一条问准(self):
+        self.addCleanup(setattr, 工具, 'gh', 工具.gh)
+        self.addCleanup(setattr, 工具, '仓库', 工具.仓库)
+        self.addCleanup(setattr, 工具, '停在哪', 工具.停在哪)
+        工具.仓库 = lambda: ('主人', '名')
+        工具.gh = lambda *参数: {'data': {'repository': {'object': None}}} if 参数[0] == 'graphql' else {'workflow_runs': []}
+        工具.停在哪 = lambda _: 'a' * 40
+        self.assertEqual(工具.问('刚推的', lambda _: False), [])   # 还没有检查在跑，接着等
+        工具.停在哪 = lambda _: ''
+        with self.assertRaises(SystemExit) as 说的:
+            工具.问('打错的名字', lambda _: False)
+        self.assertEqual(str(说的.exception), 'GitHub 上没有 打错的名字')
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)
