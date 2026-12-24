@@ -4,8 +4,8 @@
 // 图文（小红书、Instagram，第 32 张工单）不是一行一行，是几列错开排的卡片墙（long-list 的 CardWall，卡片是 WallCard.tsx）：
 // 选中、多选、右键、点开和行一样，↑↓ 按眼睛看到的走（同一列正下方、正上方那张），J K 照旧按时间。
 // 拖进来的图片是图片墙（图片页第 01 张）：一行行对齐、左右顶到边，工具栏上能调大小（photoZoom.ts），多了按月分段。
-// 视频（抖音、哔哩哔哩、YouTube、本机视频，第 33 张工单）也是卡片墙，只是一排排对齐（同一种卡片，抖音竖着）；
-// 全部来源一起搜的结果（mixed，搜索第 08 张）：各来源混在一起，推文照推文那一行，别的照文章那一行，名字后面写明是哪个来源。
+// 视频（抖音、哔哩哔哩、YouTube、本机视频，第 33 张工单）也是卡片墙，只是一排排对齐（同一种卡片，抖音竖着）；GitHub 也是，卡片是 ProjectCard.tsx；
+// 全部来源一起搜的结果（mixed，搜索第 08 张）：各来源混在一起，推文照推文那一行，GitHub 的项目照 ProjectRow.tsx，别的照文章那一行，名字后面写明是哪个来源。
 // 几千条也只画看得见的几十行（长列表，第 09 张工单第二段）：告诉数据眼下看到哪一条，离这一段的边近了数据自己接着装；
 // 换页回来摆回看到的地方。点一行在详情里打开它（第 08 张工单的外壳）。
 // 只存了链接、待补全的推文画成一句说明和「打开原帖」（第 24 张，PendingTweet.tsx）。
@@ -26,11 +26,13 @@ import { CardWall, LongList, RowWall, type CardWallHandle } from '../../long-lis
 import { EmptyState, ListRow } from '../../parts';
 import { countText } from '../../shared';
 import type { FeedState } from './itemsFeed';
-import { estimateArticle, estimateTweet, rowMetrics } from './rowHeight';
+import { estimateArticle, estimateProject, estimateTweet, rowMetrics } from './rowHeight';
 import { useWechatLook } from './articleLook';
 import { ArticleRow } from './ArticleRow';
+import { ProjectCard } from './ProjectCard';
+import { ProjectRow } from './ProjectRow';
 import { WallCard } from './WallCard';
-import { estimateWallCard, wallCardMetrics } from './cardHeight';
+import { estimateProjectCard, estimateWallCard, wallCardMetrics } from './cardHeight';
 import './wallCard.css';
 import { photoMonths } from './photoMonths';
 import { listenPinch } from './photoPinch';
@@ -97,9 +99,10 @@ export function ItemList({
   // 本机的图文（拖进来的图片）是图片墙：只有图、一行行对齐
   const photos = gallery && source.local === true;
   const video = source.look === 'video';
+  const project = source.look === 'project';
   // 公众号可以选列表里不放封面（articleLook.ts，设置「外观」里选）；一起搜的结果里照放
   const noCovers = useWechatLook() === 'rows' && source.id === 'wechat';
-  const listClass = gallery ? 'item-list wall-list' : video ? 'item-list wall-list video-list' : 'item-list post-list';
+  const listClass = `item-list ${WALLS[source.look] ?? 'post-list'}`;
   const now = useMinute();
   const { zoom } = usePhotoZoom();
   useEffect(() => (photos ? () => reportSteps(null) : undefined), [photos]);
@@ -183,25 +186,29 @@ export function ItemList({
         )}
       />
     );
-  if (gallery || video)
+  if (gallery || video || project)
     return (
       <CardWall
         ref={ref}
         className={listClass}
         data={{ 'data-tall': source.tall ? '' : undefined }}
-        aligned={video}
+        aligned={video || project}
         label={`${source.name} 收藏`}
         header={state.start === 0 ? header : undefined}
         rows={state.items}
         rowKey={itemKey}
-        estimate={(item, colW) => estimateWallCard(item, colW, wallCardMetrics(), source)}
+        estimate={(item, colW) => (project ? estimateProjectCard(item, colW, wallCardMetrics()) : estimateWallCard(item, colW, wallCardMetrics(), source))}
         place={place}
         fromStart={state.start === 0}
         onView={onView}
         keep={selectedId ?? undefined}
         renderCard={(item, index, spot) => (
           <ListRow className={video ? 'note-card video-card' : 'note-card'} data-card-key={spot.key} style={spot.style} {...rowProps(item, index)}>
-            <WallCard item={item} source={source} now={now} actions={actions} marks={marks} />
+            {project ? (
+              <ProjectCard {...{ item, now, actions, marks }} category={categoriesOf(item.categories)[0]} width={spot.style.width as number} />
+            ) : (
+              <WallCard item={item} source={source} now={now} actions={actions} marks={marks} />
+            )}
           </ListRow>
         )}
       />
@@ -216,6 +223,7 @@ export function ItemList({
       rowKey={itemKey}
       estimate={(item, width) => {
         const note = hitNote(state.hits?.get(item.id));
+        if (lookOf(item, source) === 'project') return estimateProject(item, width, rowMetrics(), note, snippetWanted(item, marks, articleVisible(item)));
         return isTweet(item, source)
           ? estimateTweet(item, width, rowMetrics(), note, snippetWanted(item, marks, tweetVisible(item)))
           : estimateArticle(item, width, rowMetrics(), !noCovers, note, snippetWanted(item, marks, articleVisible(item)));
@@ -226,9 +234,12 @@ export function ItemList({
       renderRow={(item, index) => {
         const shared = { item, now, actions, marks, categories: categoriesOf(item.categories), hit: state.hits?.get(item.id) };
         const own = mixed ? sourceById(item.source) : source;
+        const look = lookOf(item, source);
         return (
-          <ListRow className="item-row" flush data-row={isTweet(item, source) ? 'tweet' : item.file ? 'file' : 'article'} {...rowProps(item, index)}>
-            {!isTweet(item, source) ? (
+          <ListRow className="item-row" flush data-row={ROWS[look ?? ''] ?? (item.file ? 'file' : 'article')} {...rowProps(item, index)}>
+            {own && look === 'project' ? (
+              <ProjectRow {...shared} source={own} />
+            ) : look !== 'tweet' ? (
               <ArticleRow {...shared} source={own} covers={!noCovers} mixed={mixed} />
             ) : item.needsCompletion ? (
               <PendingTweet item={item} now={now} />
@@ -242,8 +253,13 @@ export function ItemList({
   );
 }
 
-/** 照推文那一行画的；一起搜的结果里看这一条自己的来源 */
-const isTweet = (item: Item, source: Source) => (source.look === 'mixed' ? sourceById(item.source)?.look : source.look) === 'tweet';
+/** 这一条照哪一种画；一起搜的结果里看它自己的来源 */
+const lookOf = (item: Item, source: Source) => (source.look === 'mixed' ? sourceById(item.source)?.look : source.look);
+const isTweet = (item: Item, source: Source) => lookOf(item, source) === 'tweet';
+/** 一行是哪一种（data-row）；没写的是文章、文件 */
+const ROWS: Partial<Record<string, string>> = { tweet: 'tweet', project: 'project' };
+/** 是一面墙的几种来源，列表那一层叫什么 */
+const WALLS: Partial<Record<Source['look'], string>> = { gallery: 'wall-list', video: 'wall-list video-list', project: 'wall-list project-list' };
 
 const itemKey = (item: Item) => item.id;
 const photoSize = (item: Item) => ({ w: item.media?.[0]?.width ?? 0, h: item.media?.[0]?.height ?? 0 });

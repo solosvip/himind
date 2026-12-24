@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { Item } from '../../bridge';
 import { PhotoTile, type RowActions } from '../../item-list';
 import { layoutPhotos } from '../../long-list';
+import { ProjectSamples } from './ProjectSamples';
 import { Avatar, ListRow, Picture, tokenPx } from '../../parts';
 import { Row, Section } from './Section';
 
@@ -97,6 +98,9 @@ export function PicturesSection() {
             );
           })}
         </ol>
+      </Row>
+      <Row name="GitHub 墙">
+        <ProjectSamples now={NOW} actions={IDLE} cover={WIDE} />
       </Row>
     </Section>
   );

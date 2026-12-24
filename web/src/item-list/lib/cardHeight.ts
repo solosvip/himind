@@ -4,12 +4,15 @@ import type { Item } from '../../bridge';
 import { tokenPx, tokenText } from '../../parts';
 import type { Source } from '../../sources';
 import { textWidth } from '../../tweet';
+import { lineCount } from '../../projects';
 import { cardRatio, cardTitle } from './WallCard';
 
 export interface CardMetrics {
   title: { line: number; char: number; above: number; below: number };
   /** 谁和什么时候那一行多高 */
   meta: number;
+  /** GitHub 的项目：名字那一行多高，它和那句话之间、那一行小字上面空多少 */
+  project: { name: number; gap: number };
 }
 
 export function estimateWallCard(item: Item, colW: number, m: CardMetrics, source: Pick<Source, 'look' | 'tall'>): number {
@@ -19,14 +22,22 @@ export function estimateWallCard(item: Item, colW: number, m: CardMetrics, sourc
   return colW / ratio + m.title.above + lines * m.title.line + m.title.below + m.meta;
 }
 
+/** GitHub 墙上的一个项目（ProjectCard.tsx）：2:1 的封面、名字、那句话、一行小字 */
+export function estimateProjectCard(item: Item, colW: number, m: CardMetrics): number {
+  const lines = lineCount(item.article?.summary ?? '', colW, m.title.char);
+  return colW / 2 + m.title.above + m.project.name + (lines ? m.project.gap + lines * m.title.line : 0) + m.title.below + m.meta;
+}
+
 let metrics: CardMetrics | null = null;
 
 export function wallCardMetrics(): CardMetrics {
   if (metrics) return metrics;
-  const font = tokenText('--type-body-tight').match(/(\d+(?:\.\d+)?)px\/(\d+(?:\.\d+)?)px/);
+  const fontOf = (token: string) => tokenText(token).match(/(\d+(?:\.\d+)?)px\/(\d+(?:\.\d+)?)px/);
+  const font = fontOf('--type-body-tight');
   metrics = {
     title: { char: Number(font?.[1] ?? 0), line: Number(font?.[2] ?? 0), above: tokenPx('--sp-8'), below: tokenPx('--sp-4') },
     meta: tokenPx('--avatar-xs'),
+    project: { name: Number(fontOf('--type-project')?.[2] ?? 0), gap: tokenPx('--sp-2') },
   };
   return metrics;
 }

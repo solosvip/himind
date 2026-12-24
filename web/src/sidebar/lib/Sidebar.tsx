@@ -71,8 +71,11 @@ export function Sidebar(props: SidebarProps) {
   const shown = SOURCES.filter((s) => collected.has(s.id) || (s.id === page.source && before.current.has(s.id)));
   before.current = new Set(shown.map((s) => s.id));
   const inside = inKb(page);
+  const open = (id: string) => navGo(sourcePage(page, id), { root: true });
+  // 知识库底下自成一行的（GitHub），和放进格子里的
+  const [rows, tiles] = [shown.filter((s) => s.row), shown.filter((s) => !s.row)];
   // ⌘1–9 从上到下：知识库是第一个
-  useSlotKeys([() => navGo(kbPage(), { root: true }), ...shown.map((s) => () => navGo(sourcePage(page, s.id), { root: true }))]);
+  useSlotKeys([() => navGo(kbPage(), { root: true }), ...[...rows, ...tiles].map((s) => () => open(s.id))]);
   const source = !inside && shown.some((s) => s.id === page.source) ? sourceById(page.source) : undefined;
   const top = (
     <div className="sb-top">
@@ -99,13 +102,26 @@ export function Sidebar(props: SidebarProps) {
       <div className="sb-nav">
         <NavRow icon="library" label="知识库" tone="accent" data-kb="" data-drop="kb" selected={inside ? 'quiet' : false}
           onClick={() => navGo(kbPage(), { root: true })} />
-        {shown.length > 0 && (
+        {rows.map((s, k) => (
+          <NavRow
+            key={s.id}
+            icon={s.icon}
+            label={s.name}
+            tone="accent"
+            data-source={s.id}
+            data-tip={`${s.name} · ${totals?.get(s.id) ?? 0} 条`}
+            data-tip-key={`⌘${2 + k}`}
+            selected={!inside && page.source === s.id ? 'quiet' : false}
+            onClick={() => open(s.id)}
+          />
+        ))}
+        {tiles.length > 0 && (
           <SourceGrid
-            sources={shown}
+            sources={tiles}
             current={inside ? null : page.source}
             totals={totals}
-            firstSlot={2}
-            onOpen={(id) => navGo(sourcePage(page, id), { root: true })}
+            firstSlot={2 + rows.length}
+            onOpen={open}
           />
         )}
       </div>

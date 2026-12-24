@@ -42,6 +42,7 @@ import { manyItems, prototypeCategories, prototypeExtras, prototypeItems } from 
 import { prototypeArticles } from './prototypeArticles';
 import { fakeNotes } from './fakeNotes';
 import { fakeImages } from './fakeImages';
+import { fakeProjects, withProjectCategories } from './fakeProjects';
 import { prototypeNotes } from './prototypeNotes';
 import { fakeImport, fakeKindsReply } from './fakeLocalFiles';
 import { LOCAL_KINDS_PATH } from '../localFilesProtocol';
@@ -287,9 +288,11 @@ export function fakeTransport(): Transport {
         media.set(videos.details);
         const photos = fakeImages(Number(params.get('photos') ?? 0));
         photos.notes.forEach((one) => notes.put(one));
-        const more = [articles, cards, videos, photos].flatMap((one) => one.items);
+        const projects = fakeProjects(Number(params.get('projects') ?? 0));
+        const more = [...[articles, cards, videos, photos].flatMap((one) => one.items), ...projects];
         controls.items = [...controls.items, ...more].sort((a, b) => b.saved_at.localeCompare(a.saved_at));
         if (photos.items.length) controls.categories = withImageCategories(controls.categories);
+        if (projects.length) controls.categories = withProjectCategories(controls.categories);
       }
       if (params.get('images') === 'later') {
         waiting = controls.items.filter((item) => item.avatar || item.media?.length);

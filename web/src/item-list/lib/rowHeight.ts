@@ -37,6 +37,9 @@ export interface RowMetrics {
   snippetPad: number;
   snippetLine: number;
   snippetChar: number;
+  /** GitHub 项目那张小封面：上面空多少、多高（2:1） */
+  projectGap: number;
+  projectCover: number;
 }
 
 /** 一条里除了行头还有什么：最要紧的那句（文章的标题）、接着的话（文章的摘要）、网址、图 */
@@ -59,6 +62,11 @@ export function estimateArticle(
 ): number {
   const { title, summary, media } = listFacts(item, covers);
   return estimateRow({ lead: title, rest: summary, links: false, media }, item, width, m, note, snippet);
+}
+
+/** 一起搜的结果里的一个 GitHub 项目（ProjectRow.tsx）：小封面那么高，右边名字和那句话不会更高 */
+export function estimateProject(item: Item, width: number, m: RowMetrics, note: 'thumb' | 'text' | null = null, snippet = false): number {
+  return estimateRow({ lead: '', rest: '', links: false, media: [] }, item, width, m, note, snippet) + m.projectGap + m.projectCover;
 }
 
 const roomOf = (width: number, m: RowMetrics) => Math.max(m.char * 8, Math.min(m.reading, width) - 2 * m.rowX - m.side);
@@ -113,6 +121,8 @@ export function rowMetrics(): RowMetrics {
     snippetPad: tokenPx('--sp-8'),
     snippetLine: caption.line,
     snippetChar: caption.size,
+    projectGap: tokenPx('--sp-8'),
+    projectCover: tokenPx('--project-thumb-w') / 2,
   };
   return metrics;
 }

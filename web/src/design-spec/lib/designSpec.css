@@ -38,6 +38,9 @@ body {
 
 /* 图片墙的样子：照真墙的排法摆几张，间距和真墙一样 */
 .ds-photos { position: relative; margin: 0; padding: 0; list-style: none; }
+/* GitHub 墙的几张：一列照最窄的宽 */
+.ds-projects { display: flex; gap: var(--sp-16); margin: 0; padding: 0; list-style: none; --video-ratio: 2 / 1; }
+.ds-projects > .note-card { position: relative; }
 
 /* 玻璃上的零件垫在一块浅灰上看（glass-sample：白胶囊、白搜索框靠影子从底上浮起来） */
 .ds-glass {

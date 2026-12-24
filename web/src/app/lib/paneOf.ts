@@ -20,6 +20,7 @@ export function paneOf(at: PaneAt, look: string, counts: PaneCounts): { classNam
   if (at.inbox) return { className: 'list-pane inbox-pane', count: counts.inbox };
   if (at.kb) return { className: 'list-pane kb-pane', count: counts.kb };
   if (at.directory) return { className: 'list-pane dir-pane', count: counts.directory };
-  const pane = look === 'gallery' || look === 'video' ? `${look}-pane` : look === 'tweet' ? 'lane-pane' : 'lane-pane lane-none';
+  const wall = look === 'gallery' ? 'gallery-pane' : look === 'video' || look === 'project' ? 'video-pane' : null;
+  const pane = wall ?? (look === 'tweet' ? 'lane-pane' : 'lane-pane lane-none');
   return { className: `list-pane ${pane}`, count: counts.list };
 }

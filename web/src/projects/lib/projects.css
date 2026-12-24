@@ -1,0 +1,36 @@
+/* GitHub 项目在列表和点开的那一栏里共用的几样（projects 模块） */
+
+/* 项目名：等宽字，和 GitHub 上一样；放不下从后面省略 */
+.project-name {
+  overflow: hidden;
+  font: var(--type-project);
+  color: var(--c-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 那句话最多两行。只在切好的词和词之间断（words.ts 切的，中间放着 <wbr>），不把「中文字体」从中间切开 */
+.project-line {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--type-body-tight);
+  color: var(--c-text-soft);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 两行放得下的折成差不多长；一段（逗号之间）放得下一行就不从中间折 */
+.project-line[data-even] { text-wrap: balance; }
+.project-line[data-even] .project-line-part { display: inline-block; }
+
+.project-language { display: inline-flex; align-items: center; gap: var(--sp-6); min-width: 0; }
+
+.project-language > i {
+  flex: none;
+  width: var(--sp-8);
+  height: var(--sp-8);
+  border-radius: var(--r-full);
+  background: var(--c-text-3);
+}

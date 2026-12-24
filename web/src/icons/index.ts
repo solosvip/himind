@@ -3,3 +3,4 @@
 export { Icon, iconNames } from './lib/Icon';
 export type { CategoryIconName, IconName, IconSize } from './lib/Icon';
 export { categoryIconList } from './lib/categoryIconList';
+export { iconMarkup } from './lib/markup';

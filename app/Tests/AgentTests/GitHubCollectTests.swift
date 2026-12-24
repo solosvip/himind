@@ -158,6 +158,9 @@ import Testing
         let row = try #require(try await rows(agent, "source=github").first)
         #expect(row.authorName == G.owner && row.lead == G.name && row.summary == "一盏编出来的小台灯，命令行里开关" && row.place == "Swift")
         #expect(row.stats?.likes == 1234 && row.stats?.reposts == 56 && row.stats?.replies == nil)
+        _ = try await agent.post("/v1/collect", G.collect("refresh", raw: G.project(without: ["description"])))
+        let bare = try #require(try await rows(agent, "source=github").first)
+        #expect(bare.summary == "" && bare.place == "Swift", "没写简介的，语言还在（防：网页认不出，那行小字只剩星数）")
         for word in ["tiny-lamp", "made-up-author/tiny-lamp", "command-line", "折起来的一段"] {
             #expect(try await rows(agent, "source=github&q=\(SearchRoutesTests.encoded(word))").count == 1, "\(word)")
         }
