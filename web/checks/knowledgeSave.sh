@@ -259,6 +259,7 @@ check "左栏「知识库」那一组最后一行是「管理拆解方向」，�
   const x = (el) => { const r = el.querySelector('svg').getBoundingClientRect(); return r.left + r.width / 2; };
   return Math.abs(x(row) - x(above)) < 0.5;
 })()"
+ab eval "document.querySelector('[data-kb-manage]').scrollIntoView({ block: 'nearest' })" >/dev/null
 snap resplit-sidebar-1440
 to_read
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
