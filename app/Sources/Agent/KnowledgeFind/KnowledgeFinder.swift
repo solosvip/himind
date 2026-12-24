@@ -51,9 +51,6 @@ actor KnowledgeFinder {
         guard !FindWords.plain(q).isEmpty else { return Knowledge.Found(topics: [], claims: [], entries: []) }
         try await catchUp()
         wake()
-        var words: [KnowledgeIndex.Kind: Words] = [:]
-        for kind in KnowledgeIndex.Kind.allCases { words[kind] = try await byWords(q, kind) }
-
         var meaning: [KnowledgeIndex.Kind: [String]]?
         var thinking = false, paused: [String] = []
         var usable = await setup.usable()
@@ -69,6 +66,8 @@ actor KnowledgeFinder {
             paused = await setup.makeRoom()
             meaning = await byMeaning(q, instruction: Self.askInstruction, paragraphs: true, urgent: true)
         }
+        var words: [KnowledgeIndex.Kind: Words] = [:]
+        for kind in KnowledgeIndex.Kind.allCases { words[kind] = try await byWords(q, kind, singles: meaning == nil) }
 
         let order = { (kind: KnowledgeIndex.Kind) in
             Self.merged(words[kind] ?? Words(), meaning?[kind] ?? [], limit: Self.limit(kind))
@@ -97,13 +96,13 @@ actor KnowledgeFinder {
         try await catchUp()
         // 刚开的几个主题还没算向量：先补上，不然「拿新名字再找一遍」漏掉它们
         await fill(most: 200)
-        let words = try await byWords(text, .topic)
-        var meaning: [String] = []
+        var meaning: [KnowledgeIndex.Kind: [String]]?
         if await setup.usable(), try await library.knowledgeHasVectors() {
             let instruction = purpose == .placing ? Self.placeInstruction : Self.askInstruction
-            meaning = await byMeaning(text, instruction: instruction, paragraphs: purpose == .naming, urgent: false)?[.topic] ?? []
+            meaning = await byMeaning(text, instruction: instruction, paragraphs: purpose == .naming, urgent: false)
         }
-        return Self.merged(Words(ids: words.ids), meaning, limit: purpose.count)
+        let words = try await byWords(text, .topic, singles: meaning == nil)
+        return Self.merged(Words(ids: words.ids), meaning?[.topic] ?? [], limit: purpose.count)
     }
 
     // MARK: 两路
@@ -113,8 +112,8 @@ actor KnowledgeFinder {
         while try await library.knowledgeFindStep() {}
     }
 
-    private func byWords(_ q: String, _ kind: KnowledgeIndex.Kind) async throws -> Words {
-        let found = try await library.knowledgeMatches(q, kind: kind, limit: Self.candidates)
+    private func byWords(_ q: String, _ kind: KnowledgeIndex.Kind, singles: Bool) async throws -> Words {
+        let found = try await library.knowledgeMatches(q, kind: kind, limit: Self.candidates, singles: singles)
         let things = try await library.knowledgeThings(found.numbers)
         return Words(named: Set(found.numbers.prefix(found.named).compactMap { things[$0]?.key.id }),
                      ids: found.numbers.compactMap { things[$0]?.key.id })

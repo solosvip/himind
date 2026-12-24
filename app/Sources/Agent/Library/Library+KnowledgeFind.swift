@@ -24,8 +24,8 @@ extension Library {
     }
 
     /// 按字找：这一种里最像的几样（索引里的号）
-    func knowledgeMatches(_ q: String, kind: KnowledgeIndex.Kind, limit: Int) throws -> (numbers: [Int64], named: Int) {
-        try knowledgeIndex.matches(q, kind: kind, limit: limit)
+    func knowledgeMatches(_ q: String, kind: KnowledgeIndex.Kind, limit: Int, singles: Bool) throws -> (numbers: [Int64], named: Int) {
+        try knowledgeIndex.matches(q, kind: kind, limit: limit, singles: singles)
     }
 
     func knowledgeThings(_ numbers: [Int64]) throws -> [Int64: (key: KnowledgeIndex.Key, topic: String?)] {

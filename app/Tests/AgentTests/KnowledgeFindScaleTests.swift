@@ -28,12 +28,12 @@ import Testing
                 Issue.record("\(name) 要 \(median) ms，照这台机器的快慢折算后上限 \(allowed) ms")
             }
         }
-        /// 和接口里按字那一路同样的几步
+        /// 和接口里只能按字时同样的几步（单个汉字也算上，是慢的那一种）
         func find(_ q: String) async throws -> Int {
             var ids: [[String]] = []
             try await library.knowledgeFindStep()
             for kind in KnowledgeIndex.Kind.allCases {
-                let found = try await library.knowledgeMatches(q, kind: kind, limit: KnowledgeFinder.candidates)
+                let found = try await library.knowledgeMatches(q, kind: kind, limit: KnowledgeFinder.candidates, singles: true)
                 let things = try await library.knowledgeThings(found.numbers)
                 ids.append(found.numbers.prefix(KnowledgeFinder.limit(kind)).compactMap { things[$0]?.key.id })
             }

@@ -212,7 +212,7 @@ final class KnowledgeIndex {
     // MARK: 按字找
 
     /// 这一种里最像的几样：名称里整句有的排最前（打名字的一部分就该先出它，前 named 个是这样的），别的照 bm25
-    func matches(_ q: String, kind: Kind, limit: Int) throws -> (numbers: [Int64], named: Int) {
+    func matches(_ q: String, kind: Kind, limit: Int, singles: Bool) throws -> (numbers: [Int64], named: Int) {
         try healing((numbers: [Int64](), named: 0)) {
             let plain = FindWords.plain(q)
             var found: [Int64] = []
@@ -222,7 +222,7 @@ final class KnowledgeIndex {
                     .compactMap { $0[0].integer }
             }
             let named = found.count
-            guard let match = FindWords.query(q) else { return (found, named) }
+            guard let match = FindWords.query(q, singles: singles) else { return (found, named) }
             let seen = Set(found)
             let table = "words_\(kind.rawValue)"
             let ranked = "SELECT rowid FROM \(table) WHERE \(table) MATCH ? ORDER BY bm25(\(table), 1.0, \(FindWords.singleWeight)), rowid LIMIT ?"

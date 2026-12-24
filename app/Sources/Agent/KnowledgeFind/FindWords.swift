@@ -1,9 +1,10 @@
 import Foundation
 
-// 知识库「找」按字那一路怎么切（工单 知识库 06）：英文、数字整个词，中文两个字一段；单个汉字另算一路，分量小一些。
+// 知识库「找」按字那一路怎么切（工单 知识库 06）：英文、数字整个词，中文两个字一段；单个汉字另存一栏，分量小一些。
 // 一整句问话拆开以后，对上一两段的也找得到，像不像由 SQLite FTS5 自带的 bm25 排（不像收藏列表的按字搜索只管有没有）。
-// 只按两个字一段时，换个语序就对不上（「盐什么时候放」对「放盐」）；单字那一路补上这个。
-// 2026-12-23 量过（按字找、前五个里有对的）：主题少时多找到几个百分点，主题多到几百个时持平。全角半角、大小写不分。
+// 只按两个字一段时，换个语序就对不上（「盐什么时候放」对「放盐」），单字补上这个；可一个「子」字撞上也算数，
+// 所以按意思那一路出得来时不用单字（和定下做法时量的一样），只能按字时才用。
+// 2026-12-23 量过（只按字、前五个里有对的）：主题少时多找到几个百分点，主题多到几百个时持平。全角半角、大小写不分。
 enum FindWords {
     /// 一段问话最多拿几个词去问：拿一大段话来找时（归到哪个主题）够用，SQLite 也不会太慢
     static let most = 64
@@ -50,8 +51,9 @@ enum FindWords {
                 runs.filter(\.han).flatMap { $0.text.map(String.init) }.joined(separator: " "))
     }
 
-    /// 拿去问 FTS5 的：几个词有一个就算。英文、数字两个字母起也认开头（词还没打完就找得到）；没有可找的是 nil
-    static func query(_ text: String) -> String? {
+    /// 拿去问 FTS5 的：几个词有一个就算。英文、数字两个字母起也认开头（词还没打完就找得到）；没有可找的是 nil。
+    /// singles 是单个汉字算不算；整句只打了单个的字时照样算，不然什么都找不到
+    static func query(_ text: String, singles: Bool) -> String? {
         let runs = runs(text)
         var seen: Set<String> = [], words: [String] = []
         for run in runs {
@@ -60,12 +62,14 @@ enum FindWords {
             }
         }
         guard !words.isEmpty else { return nil }
+        let paired = "pairs : (" + words.joined(separator: " OR ") + ")"
+        let lone = runs.allSatisfy { $0.text.count == 1 }
+        guard singles || lone else { return paired }
         var all: [String] = []
         for character in runs.filter(\.han).flatMap(\.text) where !all.contains(String(character)) { all.append(String(character)) }
         // 只打了一个虚字时照样找它
         let telling = all.filter { !filler.contains(Character($0)) }
-        let singles = (telling.isEmpty && runs.allSatisfy { $0.text.count == 1 } ? all : telling).prefix(most).map { "\"" + $0 + "\"" }
-        let paired = "pairs : (" + words.joined(separator: " OR ") + ")"
-        return singles.isEmpty ? paired : paired + " OR chars : (" + singles.joined(separator: " OR ") + ")"
+        let characters = (telling.isEmpty && lone ? all : telling).prefix(most).map { "\"" + $0 + "\"" }
+        return characters.isEmpty ? paired : paired + " OR chars : (" + characters.joined(separator: " OR ") + ")"
     }
 }
