@@ -10,16 +10,21 @@ const LONGEST = 500;
 
 const field = () => document.querySelector<HTMLInputElement>('.kt-ask input');
 
-/** 把光标放进框里（右上角那颗放大镜）；里面有字就全选上，接着打就是换一句 */
-export function focusAsk() {
-  field()?.focus();
-  field()?.select();
-}
-
-/** 刚搜的那一句：找到的那一页还没接住它 */
+/** 刚搜的那一句：找到的那一页还没接住它；空着是只要把光标放进下一页的框里 */
 let sent: string | null = null;
 /** 是刚搜过来的，不是退回来的（画的时候问） */
 export const justAsked = (q: string) => sent === q;
+
+/** 把光标放进框里（右上角那颗放大镜）；里面有字就全选上，接着打就是换一句。这一页还空着、没有框的，去整棵树那儿的框 */
+export function focusAsk() {
+  const box = field();
+  if (!box) {
+    sent = '';
+    return navGo(kbPage());
+  }
+  box.focus();
+  box.select();
+}
 
 /** 不长在树底下的框：离底边这么高 */
 const LOW = { half: 170, height: 44, fromBottom: 66 };

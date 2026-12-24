@@ -46,10 +46,16 @@ function From({ update, now }: { update: Update; now: string }) {
   );
 }
 
-export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTopic, topicPeek }: RecentPageProps) {
+export function RecentPage(props: RecentPageProps) {
+  if (props.recent.rows.length) return <Feed {...props} />;
+  return <EmptyState icon="clock" title="还没有更新记录" note="知识库的主题有新内容时，会在这里逐条记录。" />;
+}
+
+/** 至少有一回时 */
+function Feed({ shell, recent, tree, now, onMore, onOpen, onOpenTopic, topicPeek }: RecentPageProps) {
   const [picked, setPicked] = useState<string | null>(null);
-  const current = recent.rows.find((row) => row.id === picked) ?? recent.rows[0];
-  const focus = useMemo(() => current && focusOf(tree, recent.rows, current), [tree, recent.rows, current]);
+  const current = recent.rows.find((row) => row.id === picked) ?? recent.rows[0]!;
+  const focus = useMemo(() => focusOf(tree, recent.rows, current), [tree, recent.rows, current]);
   const ask = useAskPlace();
   const tail = useRef<HTMLDivElement>(null);
   const short = recent.rows.length < recent.total;
@@ -71,7 +77,6 @@ export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTop
     if (topic) pickBranch(shell, at, topic.path, (to) => void change({ op: 'move', ids: [topic.id], to: to.id }, '移动失败'));
   };
 
-  if (!current) return <EmptyState icon="clock" title="还没有更新记录" note="知识库的主题有新内容时，会在这里逐条记录。" />;
   return (
     <div className="kb-rc" ref={ask.page}>
       <div className="kb-rc-tree" ref={ask.tree}>

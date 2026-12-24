@@ -2,7 +2,7 @@
 import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
 import type { WireItem } from '../protocol';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
-import { placeId } from './fakeKnowledgeNames';
+import { LATELY, placeId } from './fakeKnowledgeNames';
 import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage } from './fakeKnowledgeTopic';
 import { answerLibrary } from './fakeLibrary';
@@ -32,14 +32,18 @@ export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
   const heaped = WEEKS.map(() => ({ items: 0, loose: 0 }));
 
   const topic = (name: string) => {
-    const items = 1 + roll(roll(5) === 0 ? 12 : 5);
-    const newest = roll(8) === 0 ? 7 : roll(WEEKS.length);
+    const rolled = 1 + roll(roll(5) === 0 ? 12 : 5);
+    const usual = roll(8) === 0 ? 7 : roll(WEEKS.length);
+    const newest = LATELY.includes(name) ? WEEKS.length - 1 : usual;
     const heaps = new Map<number, number>();
-    for (let i = 0; i < items; i++) {
-      const heap = Math.max(0, newest - roll(3));
+    const add = (heap: number) => {
       heaps.set(heap, (heaps.get(heap) ?? 0) + 1);
       heaped[heap]!.items++;
-    }
+    };
+    for (let i = 0; i < rolled; i++) add(Math.max(0, newest - roll(3)));
+    // 最近更新里说补进了这几个主题：近三周每周都有它的收藏，点中哪一回，树上都有一根线从那天亮过来
+    if (LATELY.includes(name)) for (let heap = newest - 2; heap <= newest; heap++) if (!heaps.has(heap)) add(heap);
+    const items = [...heaps.values()].reduce((sum, many) => sum + many, 0);
     const at = Math.min(NOW - roll(20) * 3600000, Date.parse(`${WEEKS[newest]}T08:00:00Z`) + roll(3) * DAY);
     return {
       id: id(name), name, items, facets: 1 + roll(3), written: roll(4) !== 0, updated_at: new Date(at).toISOString(),

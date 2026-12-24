@@ -26,7 +26,7 @@ rows="[...document.querySelectorAll('.kb-fd-side [data-row]')]"
 note="document.querySelector('.kb-fd-note')?.textContent"
 played="!document.querySelector('.kb-fd [data-playing]')"
 # 停着的那一行是谁
-here="document.activeElement?.dataset.row"
+stopped="document.activeElement?.dataset.row"
 # 要过几回「找」：地址里带着什么
 finds="window.__fakeShell.sent.filter((m) => m.type === 'request' && m.path.startsWith('/v1/knowledge/find')).map((m) => decodeURIComponent(m.path))"
 # 线那张画布上，这一块里有没有墨
@@ -205,18 +205,18 @@ ab keyboard type "手冲发酸" >/dev/null
 ab press Enter >/dev/null
 expect "（找到了）" "$groups.length === 6 && document.activeElement === $box"
 ab press Tab >/dev/null
-expect "Tab：从框里直接到头一行结果（防：先在圆按钮、树上停一圈）" "$here === $rows[0].dataset.row"
+expect "Tab：从框里直接到头一行结果（防：先在圆按钮、树上停一圈）" "$stopped === $rows[0].dataset.row"
 ab press Enter >/dev/null
 expect "回车：进那个主题" "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调'"
 ab eval "$back" >/dev/null
-expect "⌘[ 回来：还停在那一行上，接着往下看（防：焦点丢了，得从头 Tab 一遍）" "$here === $rows[0].dataset.row"
+expect "⌘[ 回来：还停在那一行上，接着往下看（防：焦点丢了，得从头 Tab 一遍）" "$stopped === $rows[0].dataset.row"
 ab press ArrowDown >/dev/null
-expect "↓：到下一行（窗口里按 Tab 不停在按钮上，靠它）" "$here === $rows[1].dataset.row"
+expect "↓：到下一行（窗口里按 Tab 不停在按钮上，靠它）" "$stopped === $rows[1].dataset.row"
 ab press ArrowUp >/dev/null
 ab press ArrowUp >/dev/null
 expect "↑ 到头再按：回到框里，接着改字" "document.activeElement === $box"
 ab press ArrowDown >/dev/null
-expect "框里按 ↓：到头一行" "$here === $rows[0].dataset.row"
+expect "框里按 ↓：到头一行" "$stopped === $rows[0].dataset.row"
 ab press ArrowUp >/dev/null
 ab press Escape >/dev/null
 expect "框里按 Esc：只离开框，还在这一页（防：退过了头）" "document.activeElement !== $box && $S.title() === '搜索「手冲发酸」'"
@@ -233,42 +233,42 @@ fi
 if section 7 命令面板里的主题和条目; then
 ab set viewport 1440 900 >/dev/null
 heads="[...document.querySelectorAll('.command-palette .palette-h')].map((el) => el.textContent)"
-listed="((title) => [...document.querySelectorAll('.command-palette [role=group]')]
+in_group="((title) => [...document.querySelectorAll('.command-palette [role=group]')]
   .find((el) => el.getAttribute('aria-label') === title)?.querySelectorAll('.palette-row') ?? [])"
-picked="document.querySelector('.command-palette .palette-row[data-hi] .palette-t')?.textContent"
+chosen="document.querySelector('.command-palette .palette-row[data-hi] .palette-t')?.textContent"
 open_palette="window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: true, bubbles: true, cancelable: true }))"
 open_shell "?sources=all"
 expect "（外壳画出来了）" "$S.rows().length > 0 && !!document.querySelector('.sb-nav [data-kb]')"
 ab eval "$open_palette" >/dev/null
 expect "（面板打开了）" "document.activeElement?.matches('.command-palette input')"
 ab keyboard type "手冲" >/dev/null
-expect "多两组「主题」「条目」，各最多三个" "[$listed('主题').length, $listed('条目').length].every((n) => n > 0 && n <= 3)"
+expect "多两组「主题」「条目」，各最多三个" "[$in_group('主题').length, $in_group('条目').length].every((n) => n > 0 && n <= 3)"
 check "排在收藏内容前面、「在全部内容中搜索」照旧最后（防：顺序乱跳）" "(() => {
   const all = $heads, [topic, entry, item] = ['主题', '条目', '内容'].map((name) => all.indexOf(name));
   return topic >= 0 && entry === topic + 1 && (item < 0 || item > entry)
     && [...document.querySelectorAll('.palette-t')].at(-1).textContent.startsWith('在全部内容中搜索'); })()"
 check "主题右边写在哪、条目右边写哪个方向（防：重名的分不清）" \
-  "$listed('主题')[0].textContent.includes('咖啡 › ') && ['知识点', '提示词', '写作方法', '选题', '工具'].some((name) => $listed('条目')[0].textContent.endsWith(name))"
+  "$in_group('主题')[0].textContent.includes('咖啡 › ') && ['知识点', '提示词', '写作方法', '选题', '工具'].some((name) => $in_group('条目')[0].textContent.endsWith(name))"
 check "只按字问（防：⌘K 里打几个字就把占几个 GB 的模型叫起来）" "$finds.length > 0 && $finds.every((path) => path.includes('words=1'))"
 ab screenshot "$shots/知识库-命令面板.png" >/dev/null 2>&1
 
 ab press Meta+a >/dev/null
 ab eval "$pace.hold('knowledgeFind')" >/dev/null
-ab keyboard type "水" >/dev/null
-expect "收藏内容先到，知识库的还没回来" "$listed('内容').length > 1 && $listed('主题').length === 0"
+ab keyboard type "怎么" >/dev/null
+expect "收藏内容先到，知识库的还没回来" "$in_group('内容').length > 1 && $in_group('主题').length === 0"
 ab press ArrowDown >/dev/null
-ab eval "window.__picked = $picked" >/dev/null
+ab eval "window.__picked = $chosen" >/dev/null
 ab eval "$pace.release('knowledgeFind')" >/dev/null
-expect "后到的两组插进来，已经选中的那一行还是它（防：正要按回车，选中的被挤成了别的）" "$listed('主题').length > 0 && !!window.__picked && $picked === window.__picked"
+expect "后到的两组插进来，已经选中的那一行还是它（防：正要按回车，选中的被挤成了别的）" "$in_group('主题').length > 0 && !!window.__picked && $chosen === window.__picked"
 ab press Escape >/dev/null
 
 open_shell ""
 expect "（没露出知识库的正式版）" "$S.rows().length > 0 && !document.querySelector('.sb-nav [data-kb]')"
 ab eval "$open_palette" >/dev/null
 expect "（面板打开了）" "document.activeElement?.matches('.command-palette input')"
-ab keyboard type "水" >/dev/null
-expect "（收藏内容来了）" "$listed('内容').length > 0"
-check "知识库还藏着：一行都不出，也不去问（防：正式版里冒出点不开的东西）" "$listed('主题').length === 0 && $listed('条目').length === 0 && $finds.length === 0"
+ab keyboard type "怎么" >/dev/null
+expect "（收藏内容来了）" "$in_group('内容').length > 0"
+check "知识库还藏着：一行都不出，也不去问（防：正式版里冒出点不开的东西）" "$in_group('主题').length === 0 && $in_group('条目').length === 0 && $finds.length === 0"
 no_page_errors "知识库：命令面板里的主题和条目"
 fi
 

@@ -137,16 +137,20 @@ export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; pat
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} />;
 }
 
-/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条；别的页是放大镜（把光标放进底下的框），列表页前面还有挑和找 */
+/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条；别的页是放大镜（把光标放进底下的框），列表页前面还有挑和找。知识库还空着时没有放大镜 */
 export function KbTools({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
+  const { tree } = useTree(shell);
+  const nothing = tree.phase === 'failed' || (tree.phase === 'ready' && !tree.value.totals.topics);
   if (path[0] === 'topic' && path[1]) return <TopicTools shell={shell} id={path[1]} />;
   if (path[0] === 'entry' && path[1]) return <EntryTools shell={shell} id={path[1]} onResplit={resplit} />;
   return (
     <>
       {path[0] === 'list' && path[1] && <ListTools shell={shell} id={path[1]} />}
-      <Capsule>
-        <CapButton icon="search" label="在知识库中搜索" onClick={focusAsk} />
-      </Capsule>
+      {!nothing && (
+        <Capsule>
+          <CapButton icon="search" label="在知识库中搜索" onClick={focusAsk} />
+        </Capsule>
+      )}
     </>
   );
 }

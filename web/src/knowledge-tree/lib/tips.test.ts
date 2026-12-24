@@ -1,27 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { growTree } from './grow';
+import { growTree, type Grown } from './grow';
 import { SINCE, testTree } from './testTree';
 import { tipsOf } from './tips';
 
 const measure = (text: string, size: number) => [...text].length * size;
-const size = { width: 1440, height: 900 };
-const every = growTree(testTree({ trunks: [2, 2], topics: [3] }), size, measure, SINCE);
+const grow = (topics: number) => growTree(testTree({ trunks: [3, 3, 3], topics: [topics] }), { width: 1440, height: 900 }, measure, SINCE);
+
+type Stem = Grown['stems'][number];
+/** 这一点落在那片叶子的面上：横着不出叶子，竖着在叶柄上头、叶尖下头 */
+function onLeaf(tip: readonly [x: number, y: number] | null | undefined, stem: Stem, leaf: Stem['leaves'][number]) {
+  expect(tip).toBeTruthy();
+  const [x, y] = tip!;
+  expect(Math.abs(x - stem.x)).toBeLessThan(leaf.radius + 4);
+  expect(y).toBeLessThanOrEqual(stem.y - leaf.up);
+  expect(y).toBeGreaterThan(stem.y - leaf.up - leaf.radius);
+}
 
 describe('线从哪片叶子起', () => {
-  it('落在那个主题自己的叶子上，先后照找到的（防：第二个主题的线连到第一片叶子）', () => {
-    const [a, b] = [every.stems[0]!, every.stems.at(-1)!].map((stem) => ({ stem, leaf: stem.leaves[0]! }));
-    const tips = tipsOf(every, [[b!.leaf.target.id], [a!.leaf.target.id]]);
-    for (const [tip, { stem, leaf }] of [[tips[0], b!], [tips[1], a!]] as const) {
-      expect(Math.abs(tip![0] - stem.x)).toBeLessThan(leaf.radius * 1.5);
-      expect(tip![1]).toBeLessThanOrEqual(stem.y - leaf.up);
-      expect(tip![1]).toBeGreaterThan(stem.y - leaf.up - leaf.radius * 1.5);
-    }
+  it('主题不多，一个主题一根茎：从它最上面那片起，先后照找到的（防：第二个主题的线连到第一根茎上）', () => {
+    const grown = grow(1);
+    const [a, b] = [grown.stems[0]!, grown.stems.at(-1)!];
+    expect([a.single, b.single]).toEqual([true, true]);
+    const tips = tipsOf(grown, [[b.target.id], [a.target.id]]);
+    onLeaf(tips[0], b, b.leaves.at(-1)!);
+    onLeaf(tips[1], a, a.leaves.at(-1)!);
+  });
+
+  it('主题多了，好几个同在一根茎上：各从自己那片叶子起（防：都连到最上面那片）', () => {
+    const grown = grow(8);
+    const stem = grown.stems.find((one) => !one.single && one.leaves.length > 2)!;
+    const tips = tipsOf(grown, stem.leaves.map((leaf) => [leaf.target.id]));
+    stem.leaves.forEach((leaf, i) => onLeaf(tips[i], stem, leaf));
+    expect(new Set(tips.map((tip) => tip![1])).size).toBe(stem.leaves.length);
   });
 
   it('树上没有的主题照上面那一层找；一层都没有的不引线（防：线连到不相干的叶子上）', () => {
-    const branch = every.stems[0]!.target.id;
-    const [known, unknown] = tipsOf(every, [['n-没有', branch], ['n-没有', 'n-也没有']]);
-    expect(known).not.toBeNull();
+    const grown = grow(8);
+    const branch = grown.stems[0]!.target.id;
+    const [known, unknown] = tipsOf(grown, [['n-没有', branch], ['n-没有', 'n-也没有']]);
+    onLeaf(known, grown.stems[0]!, grown.stems[0]!.leaves.at(-1)!);
     expect(unknown).toBeNull();
   });
 });
