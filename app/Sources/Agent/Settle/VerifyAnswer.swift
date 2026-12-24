@@ -1,0 +1,116 @@
+import Foundation
+
+/// 「查证」交回来的：一句一段（记号、为什么、查过、改成）。这里只管读；记号和凭据配不配，在 VerifyReader 里看。
+struct VerifyAnswer: Sendable, Equatable {
+    /// 查过的一处
+    struct Page: Sendable, Hashable {
+        var url: String
+        /// 那一页上照抄的一句
+        var quote: String
+        /// 它说的是什么；原话就是中文的不写
+        var says = ""
+    }
+
+    struct Line: Sendable, Equatable {
+        /// 六种记号里的哪一种；没写、写了别的是 nil，原样在 said 里
+        var mark: Mark?
+        var said = ""
+        var why = ""
+        var text: String?
+        var pages: [Page] = []
+        /// 「查过」没照样子写的几行
+        var garbled: [String] = []
+        /// 它自己写的这一段，退回去时带上
+        var raw: [String] = []
+    }
+
+    enum Mark: String, Sendable, CaseIterable {
+        case confirmed = "已证实", single = "单一来源", disputed = "有争议", wrong = "有误", opinion = "观点", unchecked = "没查"
+
+        /// 树上的标记；没查的没有
+        var kept: Knowledge.Mark? {
+            switch self {
+            case .confirmed: .confirmed
+            case .single: .single
+            case .disputed: .disputed
+            case .wrong: .wrong
+            case .opinion: .opinion
+            case .unchecked: nil
+            }
+        }
+    }
+
+    /// S1 → 它那一段
+    var lines: [String: Line] = [:]
+
+    static func read(_ answer: String) -> VerifyAnswer {
+        var read = VerifyAnswer(), code: String?, last = ""
+        for line in SettleText.lines(answer) {
+            var line = line
+            if let match = line.prefixMatch(of: /(S\d+)(?![\d.A-Za-z])[*\s：:]*/) {
+                code = String(match.output.1)
+                read.lines[code!] = read.lines[code!] ?? Line()
+                last = ""
+                line = String(line[match.range.upperBound...])
+            }
+            guard let code, !line.isEmpty else { continue }
+            if let (name, value) = SettleText.labelled(line, ["记号", "为什么", "查过", "改成"]) {
+                read.lines[code]?.take(name, value)
+                last = name
+            } else if last == "查过", line.contains("http") {
+                // 几个网址写在一个「查过」下面
+                read.lines[code]?.take(last, line)
+            } else {
+                continue
+            }
+            read.lines[code]?.raw.append(line)
+        }
+        return read
+    }
+
+    /// 这几句它原来怎么写的
+    func raw(_ codes: [String]) -> String {
+        codes.compactMap { code in lines[code].map { ([code] + $0.raw).joined(separator: "\n") } }.joined(separator: "\n")
+    }
+}
+
+private extension VerifyAnswer.Line {
+    /// 用不着的那一行，有时写个「无」
+    static let nothing: Set<String> = ["", "无", "没有", "不用", "不用改", "无需", "用不着", "不改"]
+
+    mutating func take(_ name: String, _ value: String) {
+        switch name {
+        case "记号":
+            said = value
+            mark = VerifyAnswer.Mark.allCases.first { value.hasPrefix($0.rawValue) }
+        case "为什么": why = value
+        case "改成": text = Self.nothing.contains(SettleText.letters(value)) ? nil : value
+        default:
+            guard !Self.nothing.contains(SettleText.letters(value)) else { return }
+            if let page = VerifyAnswer.Page(value) { pages.append(page) } else { garbled.append(value) }
+        }
+    }
+}
+
+extension VerifyAnswer.Page {
+    private static let quotes: [Character: Character] = ["「": "」", "“": "”", "\"": "\"", "『": "』"]
+
+    /// 网址｜「原话」｜说的是什么。网址写成 MD 链接、套着尖括号的也认；原话里自己有引号、竖线的，找后面跟着竖线或到头的那个收尾
+    init?(_ value: String) {
+        guard let link = value.firstMatch(of: /https?:\/\/[^\s｜|「」“”"<>]+/) else { return nil }
+        var url = String(link.output)
+        while url.last == ")", url.count(where: { $0 == ")" }) > url.count(where: { $0 == "(" }) { url.removeLast() }
+        let rest = value[link.range.upperBound...].drop { ")>）｜|：:，,".contains($0) || $0.isWhitespace }
+        guard let open = rest.first, let close = Self.quotes[open] else { return nil }
+        let inside = rest.dropFirst()
+        var end: Substring.Index?
+        for at in inside.indices where inside[at] == close {
+            let after = inside[inside.index(after: at)...].drop(while: \.isWhitespace)
+            end = at
+            if after.first.map({ "｜|".contains($0) }) ?? true { break }
+        }
+        guard let end, end > inside.startIndex else { return nil }
+        let says = inside[inside.index(after: end)...].drop { "｜|".contains($0) || $0.isWhitespace }
+        self.init(url: url, quote: String(inside[..<end]), says: SettleText.stripped(says.trimmingCharacters(in: .whitespaces)))
+    }
+}

@@ -110,6 +110,7 @@ final class KnowledgeEditing {
         try turn.own(.claims, id, field, text, written: there.row[field]?.text)
         try turn.update(.claims, id, ["updated_at": .text(turn.stamp)])
         try turn.stale(citing: id, onPageOf: there.facet)
+        if field != "kind" { try turn.reconsider(id) }
         try turn.bump(facet: there.facet)
         if let topic = try turn.topic(ofFacet: there.facet) { try turn.did(topic, .edit, said) }
     }
@@ -120,6 +121,7 @@ final class KnowledgeEditing {
         guard KnowledgeTurn.shown(row) != text else { return }
         try turn.own(.paragraphs, id, "text", text, written: row["text"]?.text)
         try turn.update(.paragraphs, id, ["stale": .integer(0), "updated_at": .text(turn.stamp)])
+        try turn.used(text, on: row["topic"]?.text)
         try touched(paragraph: row, .edit, "修改")
     }
 
@@ -219,6 +221,7 @@ final class KnowledgeEditing {
         case .claims:
             guard let facet = row["facet"]?.text, let topic = try turn.topic(ofFacet: facet) else { return }
             try turn.stale(citing: id, onPageOf: facet)
+            if field != "kind" { try turn.reconsider(id) }
             try turn.did(topic, .edit, "\(KnowledgeTurn.brief(written))恢复为 AI 写的内容")
         case .paragraphs:
             // 用户改着的时候说法可能又变过：那一段记成要重写
@@ -270,6 +273,7 @@ final class KnowledgeEditing {
                 "text": .text(""),
                                            "mine": .text(KnowledgeTable.json(["text": text])!), "updated_at": .text(turn.stamp)]
             try turn.insert(.paragraphs, row)
+            try turn.used(text, on: topic)
             try touched(paragraph: row, .add, "添加")
             return id
         case .direction:

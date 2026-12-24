@@ -26,8 +26,8 @@ final class KnowledgeStore {
         previews = ItemPreviews(database)
     }
 
-    /// 开一回。body 里抛错就整回撤回，方向文件也放回原样。entry 是从哪个条目来的
-    func turn(_ hand: Knowledge.Hand, at: Date, entry: String? = nil, model: String? = nil, undoes: String? = nil,
+    /// 开一回。body 里抛错就整回撤回，方向文件也放回原样。entry 是从哪个条目来的；writes 是照树上的说法写正文的一回
+    func turn(_ hand: Knowledge.Hand, at: Date, entry: String? = nil, model: String? = nil, undoes: String? = nil, writes: Bool = false,
               _ body: (KnowledgeTurn) throws -> Void) throws -> KnowledgeTurn {
         directions.begin()
         do {
@@ -40,7 +40,9 @@ final class KnowledgeStore {
                 let turn = KnowledgeTurn(id: id, seq: seq, hand: hand, at: at, database: database, directions: directions)
                 try body(turn)
                 try turn.finish()
-                if turn.steps > 0, undoes == nil { try database.execute("UPDATE kb_turns SET kind = 'tree' WHERE seq = ?", [.integer(seq)]) }
+                if turn.steps > 0, undoes == nil {
+                    try database.execute("UPDATE kb_turns SET kind = ? WHERE seq = ?", [.text(writes ? "write" : "tree"), .integer(seq)])
+                }
                 return turn
             }
             shape.forget(turn.touched)

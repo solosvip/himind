@@ -35,7 +35,10 @@ import Testing
     let plain = WindowAPI.Item(id: 9, source: "x", url: "https://x.com/quiet/status/2", authorHandle: "quiet", lead: "没有配图的旧收藏",
                                savedAt: Date(timeIntervalSince1970: 1794186000), publishedAt: Date(timeIntervalSince1970: 1_792_656_000),
                                authorId: "u-quiet")
-    var page: WindowAPI.Page { WindowAPI.Page(items: [item, plain], start: 3, total: 9) }
+    /// 后台回的列表每一行都带平台编号
+    var listed: [WindowAPI.Item] { [numbered(item, "1"), numbered(plain, "2")] }
+    func numbered(_ one: WindowAPI.Item, _ id: String) -> WindowAPI.Item { var one = one; one.sourceId = id; return one }
+    var page: WindowAPI.Page { WindowAPI.Page(items: listed, start: 3, total: 9) }
     /// 公众号这条线第 02 张：文章那一行多一个摘要，封面是配图的第一张（不下载的从原网站拿）
     let article = WindowAPI.Item(id: 12, source: "wechat", url: "https://mp.weixin.qq.com/s/FakeShortLink01", authorHandle: "虚构公众号",
                                  lead: "虚构的公众号文章", savedAt: Date(timeIntervalSince1970: 1_796_259_600),
@@ -50,7 +53,7 @@ import Testing
 
     @Test("后台回的一段、按编号再要的几条、时间轴的条数，都和样例一样") func listReplies() throws {
         #expect(try written(page) == json(sample("page")))
-        #expect(try written(WindowAPI.Items(items: [item, plain])) == json(sample("lookup")))
+        #expect(try written(WindowAPI.Items(items: listed)) == json(sample("lookup")))
         let counts = WindowAPI.Counts(total: 9, newest: Date(timeIntervalSince1970: 1_794_272_400),
                                       oldest: Date(timeIntervalSince1970: 1_792_656_000), counts: [0, 1])
         #expect(try written(counts) == json(sample("counts")))

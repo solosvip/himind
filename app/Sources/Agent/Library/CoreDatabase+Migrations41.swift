@@ -83,5 +83,14 @@ extension CoreDatabase {
         );
         CREATE INDEX kb_jobs_queue ON kb_jobs(state, position);
         """,
+        // 知识库第 05 张（v0.4.724）：写成一页。一句说法写没写进正文：空着是还没轮到写，空字是写进去了，有字的是没写进去、写着为什么。
+        // 照树上的说法写正文算另一种回（kb_turns.kind 是 write），不进「最近更新」。退回一回时，照着它写的正文一起退：
+        // undone_by 是被哪一回退掉的，再退那一回，它们一起回来
+        """
+        ALTER TABLE kb_claims ADD COLUMN unused TEXT;
+        CREATE INDEX kb_claims_unwritten ON kb_claims(facet) WHERE unused IS NULL AND gone_at IS NULL;
+        ALTER TABLE kb_turns ADD COLUMN undone_by TEXT;
+        CREATE INDEX kb_turns_undone_by ON kb_turns(undone_by) WHERE undone_by IS NOT NULL;
+        """,
     ]
 }
