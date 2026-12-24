@@ -36,10 +36,13 @@ import Testing
         try await agent.post(path, .object(body), origin: nil)
     }
 
-    /// 等到这样；不行时说清楚停在什么样子
+    /// 等到这样；不行时说清楚停在什么样子。拿等到的那一份来判，不另读一遍：隔 0.2 秒就看一回的，再读又在看了
     static func until(_ agent: TestAgent, _ good: (API.Status) throws -> Bool) async throws {
-        try await PhoneInboxTests.waitUntil { try good(try await now(agent)) }
-        let last = try await now(agent)
+        var last = API.Status()
+        try await PhoneInboxTests.waitUntil {
+            last = try await now(agent)
+            return try good(last)
+        }
         #expect(try good(last), "\(last)")
     }
 
