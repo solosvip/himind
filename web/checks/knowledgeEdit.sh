@@ -1,0 +1,125 @@
+# 网页检查：知识库主题页上改内容（接在 knowledgeTopic.sh 后面跑，用它的 open_topic）。改了马上变、撤得回来、没存成说一句。
+menu_item="((text) => [...document.querySelectorAll('.menu:not([data-leaving]) [role^=menuitem]')].find((m) => m.textContent.includes(text)).click())"
+items="[...document.querySelectorAll('.menu:not([data-leaving]) [role^=menuitem]')]"
+pick() {
+  ab wait --fn "!!$items.find((m) => m.textContent.includes('$1'))" >/dev/null 2>&1 || true
+  ab eval "$menu_item('$1')" >/dev/null
+}
+title="document.querySelector('.tp-art h1')"
+part="document.querySelector('.tp-part')"
+
+ab set viewport 1440 900 >/dev/null
+open_topic
+ab eval "window.__name = $title.textContent; window.__star = document.querySelector('.kb-pane .tb-right button').getAttribute('aria-pressed')" >/dev/null
+ab eval "document.querySelector('.kb-pane .tb-right button').click()" >/dev/null
+expect "主题页：点星标，星当场换样子（防：点了没反应）" \
+  "document.querySelector('.kb-pane .tb-right button').getAttribute('aria-pressed') !== window.__star"
+
+ab eval "document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
+pick 改名
+expect "改名：题目原地变成框，原来的名字选好了（防：要先删一遍旧名字）" \
+  "(() => { const f = document.querySelector('.tp-title-input'); return !!f && f === document.activeElement && f.selectionEnd === f.value.length; })()"
+ab keyboard type "闷蒸要多久" >/dev/null
+ab press Enter >/dev/null
+expect "改名：回车就存，题目换成新名字、写着「已编辑」，更新记录多一条" \
+  "$title?.textContent === '闷蒸要多久' && document.querySelector('.tp-tally').textContent.includes('已编辑')
+   && document.querySelector('.tp-history li').textContent.includes('改名')"
+ab eval "document.querySelector('.tp-history .tp-undo').click()" >/dev/null
+expect "更新记录里撤回这一回：题目换回原来的（防：改错了退不回去）" "$title.textContent === window.__name && !document.querySelector('.tp-tally').textContent.includes('已编辑')"
+
+ab eval "window.__said = $part.querySelectorAll('.tp-mkb').length; $part.parentElement.querySelector('.tp-more').click()" >/dev/null
+pick 编辑
+expect "编辑一段：原地变成框，出处记号写成〔1〕（防：把 [^s…] 这种东西露给人看）" \
+  "(() => { const f = document.querySelector('.tp-editor textarea'); return !!f && f.value.includes('〔1〕') && !f.value.includes('[^'); })()"
+ab keyboard type "这是我补的一句。" >/dev/null
+ab press Meta+Enter >/dev/null
+expect "编辑一段：⌘回车存，新字在、写着「已编辑」、原来几处标记一个不少（防：改一个字，出处全丢了）" \
+  "$part.textContent.includes('这是我补的一句') && $part.querySelector('.tp-tag')?.textContent.includes('已编辑')
+   && $part.querySelectorAll('.tp-mkb').length === window.__said"
+ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
+pick 恢复
+expect "恢复为 AI 写的内容：补的那句没了、「已编辑」没了" "!$part.textContent.includes('这是我补的一句') && !$part.querySelector('.tp-tag')"
+
+ab eval "window.__count = document.querySelectorAll('.tp-part').length; $part.parentElement.querySelector('.tp-more').click()" >/dev/null
+pick 下面添加
+ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
+ab keyboard type "手边这包豆子要多闷十秒。" >/dev/null
+ab press Meta+Enter >/dev/null
+expect "在下面添一段：新的一段紧跟在这一段后面，不是排到最后（防：添在哪和看到的不一样）" \
+  "document.querySelectorAll('.tp-part').length === window.__count + 1 && document.querySelectorAll('.tp-part')[1].textContent.includes('多闷十秒')"
+ab eval "document.querySelectorAll('.tp-part')[1].parentElement.querySelector('.tp-more').click()" >/dev/null
+pick 删除
+expect "删掉一段：当场没了，提示里能撤回" \
+  "document.querySelectorAll('.tp-part').length === window.__count && [...document.querySelectorAll('.toast button')].some((b) => b.textContent === '撤回')"
+ab eval "[...document.querySelectorAll('.toast button')].find((b) => b.textContent === '撤回').click()" >/dev/null
+expect "撤回删除：那一段回来了" "document.querySelectorAll('.tp-part').length === window.__count + 1"
+
+ab eval "[...document.querySelectorAll('.tp-say')].at(-1).click()" >/dev/null
+ab eval "document.querySelector('.tp-proof .tp-pick').click()" >/dev/null
+pick 有争议
+expect "换一句的标记：依据栏、句子、题目下面那排数一起换（防：三处对不上）" \
+  "document.querySelector('.tp-proof header b').textContent === '有争议' && !!document.querySelector('.tp-say[data-on][data-mark=disputed]')
+   && document.querySelector('.tp-proof header').textContent.includes('已编辑')"
+ab eval "document.querySelector('.tp-proof .tp-claim-more').click()" >/dev/null
+pick 改这句
+ab wait --fn "!!document.querySelector('.tp-proof .tp-editor textarea')" >/dev/null 2>&1 || true
+sleep 0.4
+ab screenshot "$shots/知识库-主题页-改一句.png" >/dev/null 2>&1
+ab press Escape >/dev/null
+expect "改一句话时按 Esc：框收掉，什么都没改" "!document.querySelector('.tp-editor')"
+
+ab eval "window.__fakeShell.online = false; window.__name = $title.textContent; document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
+pick 改名
+ab wait --fn "!!document.querySelector('.tp-title-input')" >/dev/null 2>&1 || true
+ab keyboard type "断网时改的名字" >/dev/null
+ab press Enter >/dev/null
+expect "没存成：说一句，题目还是原来的，打的字能接着改（防：字看着改了、其实没存）" \
+  "$title?.textContent === window.__name && [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('未能保存') && !!t.querySelector('button'))"
+ab eval "window.__fakeShell.online = true; [...document.querySelectorAll('.toast button')].find((b) => b.textContent === '接着改').click()" >/dev/null
+expect "点「接着改」：框回来，里面是刚才打的字" "document.querySelector('.tp-title-input')?.value === '断网时改的名字'"
+ab press Escape >/dev/null
+
+ab eval "$part.parentElement.querySelector('.tp-more').focus()" >/dev/null
+sleep 0.4
+ab screenshot "$shots/知识库-主题页-段落按钮.png" >/dev/null 2>&1
+ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
+sleep 0.4
+ab screenshot "$shots/知识库-主题页-段落菜单.png" >/dev/null 2>&1
+ab eval "window.__top = $part.querySelector('p').getBoundingClientRect().top" >/dev/null
+pick 编辑
+ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
+expect "改一段时字不挪地方：框里第一行和原来那一行同高（防：一点编辑整段往下跳、叶子对不齐）" \
+  "Math.abs($part.querySelector('textarea').getBoundingClientRect().top + 8 - window.__top) <= 1"
+sleep 0.4
+ab screenshot "$shots/知识库-主题页-改一段.png" >/dev/null 2>&1
+ab press Escape >/dev/null
+ab eval "document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
+sleep 0.4
+ab screenshot "$shots/知识库-主题页-更多菜单.png" >/dev/null 2>&1
+
+# 窗口不够高时编辑框开在提问框上面。.kt-ask 是底下那个提问框
+above_ask="document.querySelector('.tp-editor-foot').getBoundingClientRect().bottom <= document.querySelector('.kt-ask').getBoundingClientRect().top"
+for size in 1100x700 520x400; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_topic
+  ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
+  pick 编辑
+  ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
+  expect "改一段（$size）：「取消」「保存」整排在提问框上面（防：按钮躲在提问框后面，点不着）" "$above_ask"
+  sleep 0.4
+  ab screenshot "$shots/知识库-主题页-改一段-$size.png" >/dev/null 2>&1
+  ab press Escape >/dev/null
+  ab eval "[...document.querySelectorAll('.tp-say')].at(-1).click()" >/dev/null
+  # 人是看着按钮点的：先把它滚到中间
+  ab eval "document.querySelector('.tp-proof .tp-claim-more').scrollIntoView({ block: 'center' })" >/dev/null
+  sleep 0.4
+  ab eval "document.querySelector('.tp-proof .tp-claim-more').click()" >/dev/null
+  pick 改这句
+  ab wait --fn "!!document.querySelector('.tp-proof .tp-editor textarea')" >/dev/null 2>&1 || true
+  expect "改一句（$size）：按钮也在提问框上面" "$above_ask"
+  sleep 0.4
+  ab screenshot "$shots/知识库-主题页-改一句-$size.png" >/dev/null 2>&1
+  ab press Escape >/dev/null
+done
+ab set viewport 1440 900 >/dev/null
+no_page_errors "知识库：主题页改内容"

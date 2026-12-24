@@ -1,0 +1,72 @@
+// 依据栏最上面那一行：这一句的标记（能换）、类别、「已编辑」、更多（改这句、移到别的主题、恢复为 AI 写的内容）。
+import type { MouseEvent } from 'react';
+import type { Claim, ClaimMark, Ref } from '../../bridge';
+import { Icon } from '../../icons';
+import { openMenu, showToast } from '../../parts';
+import { ClaimMarkIcon, MARK_WORDS, MARKS } from './ClaimMark';
+import { startEditing, stopEditing, useEditing } from './editing';
+import { Editor } from './Editor';
+import type { Run } from './useChange';
+
+export function ClaimTools({ claim, run, nearby }: { claim: Claim; run: Run; nearby(): Promise<Ref[]> }) {
+  const editing = useEditing();
+  const open = editing?.kind === 'claim' && editing.id === claim.id ? editing : null;
+  const setMark = (mark: ClaimMark) => void run({ op: 'edit', id: claim.id, field: 'mark', text: mark });
+  const marks = (event: MouseEvent<HTMLButtonElement>) =>
+    openMenu(
+      event.currentTarget,
+      MARKS.map((mark) => ({ label: MARK_WORDS[mark], checked: mark === claim.mark, radio: true, onSelect: () => setMark(mark) })),
+    );
+  const move = async (at: HTMLElement) => {
+    const others = await nearby();
+    if (!others.length) return showToast('附近没有别的主题', { icon: null });
+    openMenu(
+      at,
+      others.map((other) => ({
+        label: other.name,
+        onSelect: async () => {
+          const moved = await run({ op: 'move', ids: [claim.id], to: other.id });
+          if (!moved.ok) return;
+          showToast(`已移到「${other.name}」`, { actions: [{ label: '撤回', onClick: () => void run({ op: 'undo', turn: moved.value.turn }) }] });
+        },
+      })),
+      { align: 'end' },
+    );
+  };
+  const more = (event: MouseEvent<HTMLButtonElement>) => {
+    const at = event.currentTarget;
+    openMenu(
+      at,
+      [
+        { label: '改这句', onSelect: () => startEditing({ kind: 'claim', id: claim.id }) },
+        { label: '移到别的主题', onSelect: () => void move(at) },
+        ...claim.editedFields.map((field) => ({
+          label: field === 'mark' ? '标记恢复为 AI 定的' : '恢复为 AI 写的内容',
+          onSelect: () => void run({ op: 'reset', id: claim.id, field }),
+        })),
+      ],
+      { align: 'end' },
+    );
+  };
+  const save = async (text: string) => {
+    if (text !== claim.text) {
+      await run({ op: 'edit', id: claim.id, field: 'text', text }, { label: '接着改', run: () => startEditing({ kind: 'claim', id: claim.id, draft: text }) });
+    }
+    stopEditing(claim.id);
+  };
+  return (
+    <>
+      <header data-mark={claim.mark}>
+        <button type="button" className="tp-pick part-focus" aria-haspopup="menu" aria-label={`标记：${MARK_WORDS[claim.mark]}，换一个`} onClick={marks}>
+          <ClaimMarkIcon mark={claim.mark} />
+          <b>{MARK_WORDS[claim.mark]}</b>
+        </button>
+        <span>{claim.editedFields.length ? `${claim.kind} · 已编辑` : claim.kind}</span>
+        <button type="button" className="tp-claim-more part-focus" aria-haspopup="menu" aria-label="这一句的操作" onClick={more}>
+          <Icon name="more" size="sm" />
+        </button>
+      </header>
+      {open && <Editor value={open.draft ?? claim.text} label="这句话" onSave={(text) => void save(text)} onCancel={() => stopEditing(claim.id)} />}
+    </>
+  );
+}

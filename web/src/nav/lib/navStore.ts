@@ -7,7 +7,7 @@
 //   sessionStorage 跟着这一个网页走，进程被关、重开时还在（2026-12-14 实测）；平常打开不带 ?reopened，照旧落在首页。
 import { useSyncExternalStore } from 'react';
 import { SOURCES } from '../../sources';
-import { back, forward, go, open, pageKey, start, type NavState, type Page } from './history';
+import { back, forward, go, open, pageKey, start, replace, type NavState, type Page } from './history';
 
 /** 打开就是来源名单里的第一个来源的全部（这一段只有 X） */
 const HOME: Page = { source: SOURCES[0].id, path: [] };
@@ -62,9 +62,20 @@ let state = start(first());
 write(PAGE_KEY, state.page);
 const listeners = new Set<() => void>();
 
+const leaving = new Set<(from: Page, to: Page) => void>();
+
+/** 换页以前叫一声：这时画面还是走之前那一页（知识库走进去的过渡在这时拍下它） */
+export function navBeforeChange(watch: (from: Page, to: Page) => void) {
+  leaving.add(watch);
+  return () => void leaving.delete(watch);
+}
+
 function set(next: NavState | null): boolean {
   if (!next || next === state) return false;
-  if (pageKey(next.page) !== pageKey(state.page)) write(PAGE_KEY, next.page);
+  if (pageKey(next.page) !== pageKey(state.page)) {
+    for (const watch of leaving) watch(state.page, next.page);
+    write(PAGE_KEY, next.page);
+  }
   state = next;
   for (const listener of listeners) listener();
   return true;
@@ -83,6 +94,7 @@ export const useNav = () => useSyncExternalStore(subscribe, snapshot);
 /** 到一个页面；root：从侧栏切过去的（不出「‹」） */
 export const navGo = (page: Page, options: { root?: boolean } = {}) => set(go(state, page, options));
 /** 退一步；没有可退的回 false */
+export const navReplace = (page: Page) => set(replace(state, page));
 export const navBack = () => set(back(state));
 export const navForward = () => set(forward(state));
 /** 出设置（侧栏顶上的「返回」、Esc）：回到进设置之前那一页；万一没有可退的，回到打开时那一页 */

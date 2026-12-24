@@ -32,10 +32,15 @@ export interface LetterPair {
 /** 前后两个名字的字一对一；字数对不上（两页写的不是同一句）就不飞 */
 export function pairLetters(from: readonly Letter[], to: readonly Letter[]): LetterPair[] {
   if (!from.length || from.length !== to.length) return [];
+  // 只淡出或淡进的名字整个一起走：一个一个起步，半路会排成台阶
+  const together = [from, to].some((end) => end.every((letter) => !letter.alpha));
+  // 走在前头的字先动（往右走就从末一个起）：后动的落开一点，不会叠到一起
+  const rightward = to[0]!.x > from[0]!.x;
   return from.map((letter, i) => {
     const next = to[i]!;
     const size = Math.max(letter.size, next.size);
-    const delay = (size > 24 ? 0.05 : 0.14) * (i / from.length);
+    const turn = rightward ? from.length - 1 - i : i;
+    const delay = together ? 0 : (size > 24 ? 0.05 : 0.14) * (turn / from.length);
     return { text: letter.text, from: letter, to: next, size, fonts: [letter.font(size), next.font(size)], delay };
   });
 }
@@ -79,7 +84,9 @@ export function measureLetters(element: HTMLElement): Letter[] {
   const style = getComputedStyle(element);
   const size = parseFloat(style.fontSize);
   const vertical = style.writingMode.startsWith('vertical');
-  const font = (px: number) => `${style.fontWeight} ${px}px ${style.fontFamily}`;
+  // 量的这一刻就记下来：这份样式是现查的，那一页撤掉以后什么都查不到，画字时就沿用了上一个字号
+  const { fontWeight, fontFamily, color } = style;
+  const font = (px: number) => `${fontWeight} ${px}px ${fontFamily}`;
   ruler ??= document.createElement('canvas').getContext('2d')!;
   ruler.font = font(size);
   const ascent = ruler.measureText('国').fontBoundingBoxAscent;
@@ -98,7 +105,7 @@ export function measureLetters(element: HTMLElement): Letter[] {
       if (!box.width && !box.height) continue;
       const lying = vertical && !UPRIGHT.test(text);
       const drop = vertical ? (lying ? ascent - box.width / 2 : size * 0.38) : ascent - box.height / 2;
-      out.push({ text, x: box.left + box.width / 2, y: box.top + box.height / 2, size, turn: lying ? Math.PI / 2 : 0, drop, font, color: style.color, alpha });
+      out.push({ text, x: box.left + box.width / 2, y: box.top + box.height / 2, size, turn: lying ? Math.PI / 2 : 0, drop, font, color, alpha });
     }
   }
   return out;

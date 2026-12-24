@@ -87,6 +87,10 @@ const MARKER = /\[\^s\d+\]/g;
 /** 收尾的三个反引号后面紧跟着记号：挪到下一行，不然认不出代码块到哪完 */
 const AFTER_FENCE = /^([ \t]*`{3,})[ \t]*((?:\[\^s\d+\])+)/gm;
 
+/** 换行接起来：中文直接接；两边是英文、数字（左边也算英文标点）的补一个空格，不然两个词粘在一起 */
+const join = (lines: readonly string[]) =>
+  lines.reduce((all, line) => (/[A-Za-z0-9.,;:!?]$/.test(all) && /^[A-Za-z0-9]/.test(line) ? `${all} ${line}` : all + line), '');
+
 function paragraph(line: string): Block {
   const lead = /^\*\*(.+?)\*\*\s*/.exec(line);
   return { kind: 'p', lead: lead?.[1] ?? '', lines: [runs(lead ? line.slice(lead[0].length) : line)] };
@@ -98,13 +102,13 @@ function lists(items: readonly { ordered: boolean; num: number; text: readonly s
   for (const item of items) {
     const kind = item.ordered ? 'steps' : 'list';
     if (out.at(-1)?.kind !== kind) out.push({ kind, lead: '', lines: [], ...(item.ordered && { start: item.num }) });
-    out.at(-1)!.lines.push(runs(item.text.join('')));
+    out.at(-1)!.lines.push(runs(join(item.text)));
   }
   return out;
 }
 
 function shown(one: MdBlock): Block[] {
-  if (one.k === 'p') return [paragraph(one.lines.join(''))];
+  if (one.k === 'p') return [paragraph(join(one.lines))];
   if (one.k === 'h') return [{ kind: 'p', lead: one.text, lines: [[]] }];
   if (one.k === 'quote') return [{ kind: 'quote', lead: '', lines: one.lines.map(runs) }];
   if (one.k === 'list') return lists(one.items);

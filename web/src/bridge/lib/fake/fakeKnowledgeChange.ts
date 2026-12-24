@@ -1,0 +1,139 @@
+// 假外框的「改内容」：主题页要过一回就留一份，改动记在这份上；撤回换回改之前的样子。只做页面用得到的几样。
+import type { KnowledgeChange } from '../knowledge/change';
+
+interface Own {
+  edited_fields: string[];
+  ai?: Record<string, string>;
+}
+type Claim = Own & { id: string; facet: string; text: string; mark: string };
+interface Paragraph {
+  id: string;
+  facet?: string;
+  by: string;
+  text: string;
+  stale?: boolean;
+  ai?: Record<string, string>;
+}
+export type HeldTopic = Own & {
+  id: string;
+  name: string;
+  line?: string;
+  starred: boolean;
+  path: { id: string; name: string }[];
+  claims: Claim[];
+  paragraphs: Paragraph[];
+  history: { turn: string; at: string; text: string }[];
+};
+
+const held = new Map<string, HeldTopic>();
+const merged = new Set<string>();
+const before = new Map<string, HeldTopic>();
+/** 各主题里的说法、段落号是一样的：改的是最后打开的那一个 */
+let last = '';
+let made = 0;
+
+export function heldTopic(id: string, make: () => object | null): HeldTopic | null {
+  if (merged.has(id)) return null;
+  let topic = held.get(id);
+  if (!topic) {
+    const fresh = make() as HeldTopic | null;
+    if (!fresh) return null;
+    topic = structuredClone(fresh);
+    held.set(id, topic);
+  }
+  last = id;
+  return topic;
+}
+
+/** 记下用户改的一栏：第一次改时把原来的存起来 */
+function keep(one: Own, fields: Record<string, unknown>, field: string, text: string) {
+  if (!one.edited_fields.includes(field)) {
+    one.ai = { ...one.ai, [field]: String(fields[field] ?? '') };
+    one.edited_fields.push(field);
+  }
+  fields[field] = text;
+}
+
+/** 回记进更新记录的那句话；null 是没找到要改的那一样 */
+function apply(change: KnowledgeChange, topic: HeldTopic, pathTo: (node: string) => HeldTopic['path']): { said: string; id?: string } | null {
+  const claim = (id: string) => topic.claims.find((one) => one.id === id);
+  const part = (id: string) => topic.paragraphs.find((one) => one.id === id);
+  switch (change.op) {
+    case 'edit': {
+      if (change.id === topic.id) {
+        keep(topic, topic as unknown as Record<string, unknown>, change.field, change.text);
+        return { said: `改名为「${change.text}」` };
+      }
+      const said = claim(change.id);
+      if (said) {
+        keep(said, said as unknown as Record<string, unknown>, change.field, change.text);
+        if (change.field === 'text') {
+          for (const one of topic.paragraphs) if (one.text.includes(`[^${said.id}]`)) one.stale = true;
+        }
+        return { said: change.field === 'mark' ? '改了一句的标记' : '改了一句话' };
+      }
+      const paragraph = part(change.id);
+      if (!paragraph) return null;
+      if (paragraph.by === 'ai') paragraph.ai = { text: paragraph.text };
+      Object.assign(paragraph, { text: change.text, by: 'user' });
+      return { said: '改了一段正文' };
+    }
+    case 'reset': {
+      const paragraph = part(change.id);
+      if (paragraph?.ai) {
+        Object.assign(paragraph, { text: paragraph.ai.text, by: 'ai', ai: undefined });
+        return { said: '一段正文恢复为 AI 写的内容' };
+      }
+      const one: Own | undefined = change.id === topic.id ? topic : claim(change.id);
+      const written = one?.ai?.[change.field];
+      if (!one || written === undefined) return null;
+      (one as unknown as Record<string, unknown>)[change.field] = written;
+      one.edited_fields = one.edited_fields.filter((field) => field !== change.field);
+      return { said: '恢复为 AI 写的内容' };
+    }
+    case 'star':
+      topic.starred = change.on;
+      return { said: change.on ? '标星' : '取消标星' };
+    case 'move':
+      if (change.ids.includes(topic.id)) topic.path = pathTo(change.to);
+      else topic.claims = topic.claims.filter((one) => !change.ids.includes(one.id));
+      return { said: change.ids.includes(topic.id) ? '移到别的分支' : '一句话移到别的主题' };
+    case 'merge':
+      merged.add(topic.id);
+      return { said: '合并到别的主题' };
+    case 'create': {
+      const id = `p9${String(++made).padStart(9, '0')}`;
+      topic.paragraphs.push({ id, facet: change.to.startsWith('f') ? change.to : undefined, by: 'user', text: change.text });
+      return { said: '添了一段', id };
+    }
+    case 'order':
+      topic.paragraphs.sort((a, b) => change.ids.indexOf(a.id) - change.ids.indexOf(b.id));
+      return { said: '调了段落先后' };
+    case 'remove':
+      if (!part(change.id)) return null;
+      topic.paragraphs = topic.paragraphs.filter((one) => one.id !== change.id);
+      return { said: '删了一段' };
+    case 'undo':
+      return null;
+  }
+}
+
+export function answerChange(body: string | undefined, pathTo: (node: string) => HeldTopic['path']): { status: number; body: unknown } {
+  const change = JSON.parse(body ?? '{}') as KnowledgeChange;
+  const turn = `r9${String(++made).padStart(9, '0')}`;
+  if (change.op === 'undo') {
+    const old = before.get(change.turn);
+    if (!old) return { status: 409, body: { error: '这一回撤不回来' } };
+    held.set(old.id, old);
+    merged.delete(old.id);
+    return { status: 200, body: { turn, topics: [old.id] } };
+  }
+  const topic = held.get('id' in change && held.has(change.id) ? change.id : 'ids' in change && held.has(change.ids[0]!) ? change.ids[0]! : last);
+  if (!topic) return { status: 404, body: { error: '找不到这个主题，可能已被删除' } };
+  const old = structuredClone(topic);
+  const done = apply(change, topic, pathTo);
+  if (!done) return { status: 404, body: { error: '找不到这一项，可能已被删除' } };
+  before.set(turn, old);
+  if (change.op !== 'star') topic.history.unshift({ turn, at: '2026-12-23T09:00:00Z', text: done.said });
+  return { status: 200, body: { turn, topics: [topic.id], ...(done.id ? { id: done.id } : {}) } };
+}

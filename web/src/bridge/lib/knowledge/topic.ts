@@ -49,6 +49,8 @@ const paragraph = record({
   /** 标准 MD，[^s…] 放在那句说法撑着的话后面 */
   text,
   stale: maybe(flag),
+  /** 用户改过的段：AI 原来写的是什么（自己添的段没有） */
+  ai: maybe(texts),
 });
 export type Paragraph = Read<typeof paragraph>;
 

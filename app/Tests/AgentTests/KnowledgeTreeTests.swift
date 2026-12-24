@@ -222,6 +222,10 @@ import Testing
         let found = try await library.withKnowledge { try $0.database.rows("SELECT id, facet FROM kb_paragraphs WHERE text = '先磨细。' ORDER BY id LIMIT 1") }
         let own = try #require(found.first?[0].text), facet = try #require(found.first?[1].text)
         try await Self.change(library, .init(op: .edit, id: own, field: "text", text: "我自己写的一段。"))
+        let owner = try await library.withKnowledge { try $0.database.rows("SELECT topic FROM kb_paragraphs WHERE id = ?", [.text(own)]) }
+        let topic = try #require(owner.first?[0].text)
+        let edited = try await library.withKnowledge { try $0.topic(topic) }
+        #expect(edited.paragraphs.first { $0.id == own }?.ai == ["text": "先磨细。"], "改过的段带着 AI 原来写的")
         let before = try await Self.snapshot(library)
 
         func write(_ text: String) async throws -> Knowledge.SettleReply {
