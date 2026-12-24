@@ -9,6 +9,9 @@ export function dateText(at: Date, now: Date): string {
   return `${year}${at.getMonth() + 1}月${at.getDate()}日`;
 }
 
+/** 只有日子的（2026-12-20）按本地那一天读：直接 new Date() 会按格林尼治零点算，西边的时区少写一天 */
+export const dayDate = (on: string): Date => new Date(`${on}T00:00`);
+
 /** 悬停在日期上看的：哪年哪月哪日几点几分（照新原型 基础.js 的 fullTime，年份总写） */
 export function fullTimeText(at: Date): string {
   const two = (n: number) => String(n).padStart(2, '0');

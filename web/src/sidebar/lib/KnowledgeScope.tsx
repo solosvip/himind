@@ -1,10 +1,12 @@
 // 知识库那一页侧栏的下半截（藏着：Shell.later）：知识树、最近更新、待归类三行不跟着滚；下面是主干。
+import { useEffect, useRef } from 'react';
 import type { WindowShell } from '../../bridge';
-import { useTree } from '../../knowledge';
+import { useTopicPath, useTree } from '../../knowledge';
 import { kbPage, navGo, type Page } from '../../nav';
 import { Icon } from '../../icons';
 import { NavRow } from '../../parts';
 import { useRemembered } from './remembered';
+import { aboveOf } from './trunkPath';
 import { TrunkTree } from './TrunkTree';
 import './knowledgeScope.css';
 
@@ -15,6 +17,16 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
   const shut = useRemembered('himind.kb.shut');
   const value = tree.phase === 'ready' ? tree.value : null;
   const at = page.path[0] ?? '';
+  // 左栏跟着走：分支页是它自己，主题页是它挂着的那一层；展开到那一层，那一行标成当前
+  const above = useTopicPath(shell, at === 'topic' ? page.path[1] : undefined);
+  const here = at === 'node' ? page.path[1] : above?.at(-1)?.id;
+  const followed = useRef('');
+  useEffect(() => {
+    // 只在换了地方时展开：人收起来以后不再替他打开
+    if (!here || !value || followed.current === here) return;
+    followed.current = here;
+    folds.open(aboveOf(value.trunks, here));
+  }, [here, value, folds]);
   const row = (path: string, icon: 'ginkgo' | 'clock' | 'inbox', label: string, count?: number) => (
     <NavRow
       icon={icon}
@@ -29,8 +41,8 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
     <>
       <div className="sb-fix">
         {row('', 'ginkgo', '知识树', value?.totals.topics)}
-        {/* 右边写近七天更新了几次；后台还没给这个数，先不写 */}
-        {row('recent', 'clock', '最近更新')}
+        {/* 右边写近七天更新了几个 */}
+        {row('recent', 'clock', '最近更新', value?.totals.recent)}
         {row('waiting', 'inbox', '待归类', value?.waiting)}
       </div>
       <div className="sb-scope">
@@ -42,7 +54,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
             </button>
             <div className="sb-kids" data-open={!shut.has('trunks') || undefined}>
               <div inert={shut.has('trunks')}>
-                <TrunkTree trunks={value.trunks} page={page} folds={folds} />
+                <TrunkTree trunks={value.trunks} here={here} folds={folds} />
               </div>
             </div>
           </>

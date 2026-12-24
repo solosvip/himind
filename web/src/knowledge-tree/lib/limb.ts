@@ -82,10 +82,9 @@ type Draft = Says & { items: number; updatedAt: string; group: KnowledgeNode };
 function groupsOf(page: KnowledgeBranch) {
   return page.groups
     .map((group) => {
-      // 直接挂在这一处底下的自成一组，全列；下一层的组只列最近更新的几个
+      // 直接挂在这一处底下的自成一组，全列；下一层的组只列最近更新的几个（后台给的就是最近更新的在前）
       const own = group.node.id === page.node.id;
-      const recent = [...group.rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      const shown = own || group.topics <= FEW ? recent : recent.slice(0, HEAD);
+      const shown = own || group.topics <= FEW ? group.rows : group.rows.slice(0, HEAD);
       const rows: Draft[] = shown.map((topic) => ({ topic, more: null, items: topic.items, updatedAt: topic.updatedAt, group: group.node }));
       const rest = group.topics - shown.length;
       if (!own && rest > 0) {

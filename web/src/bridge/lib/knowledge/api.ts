@@ -32,7 +32,7 @@ export function knowledgeApi(shell: {
   const at = (id: string) => `id=${encodeURIComponent(id)}`;
   return {
     tree: () => shell.get(KNOWLEDGE_TREE_PATH, [], (body) => tree(body) ?? null, '知识树'),
-    // 一组要列最近更新的几个，后台不照新旧排：多要一些，页面自己排
+    // 直接挂着的那一组要全列：多要一些
     branch: (id) => shell.get(KNOWLEDGE_BRANCH_PATH, [at(id), `rows=${KNOWLEDGE_MOST}`], (body) => branch(body) ?? null, '这一页'),
     topics: (id, offset) =>
       shell.get(KNOWLEDGE_TOPICS_PATH, [at(id), `offset=${offset}`, `limit=${KNOWLEDGE_MOST}`], (body) => topics(body) ?? null, '这一页'),

@@ -377,7 +377,7 @@ export function App({ shell }: { shell: WindowShell }) {
             ) : settings ? (
               settingsTitle(nav.page, settings)
             ) : kbHere && nav.page.path[1] ? (
-              <KnowledgeCrumbs shell={shell} id={nav.page.path[1]} />
+              <KnowledgeCrumbs shell={shell} path={nav.page.path} />
             ) : listed && viewedAuthor ? (
               <>
                 <Avatar src={viewedAuthor.avatar} name={viewedAuthor.name} seed={viewedAuthor.handle} size="sm" />
@@ -402,7 +402,7 @@ export function App({ shell }: { shell: WindowShell }) {
           ) : inboxHere ? (
             <InboxPage shell={shell} inbox={inbox} />
           ) : kbHere ? (
-            <KnowledgePages shell={shell} path={nav.page.path} />
+            <KnowledgePages shell={shell} path={nav.page.path} reach={browse.reach} />
           ) : directory ? (
             <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(sourceId, one.id))} />
           ) : (

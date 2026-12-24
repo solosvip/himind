@@ -29,7 +29,8 @@ function page(own: number, below: number[], items = 4): KnowledgeBranch {
   const group = (id: string, count: number) => ({
     node: node(id),
     topics: count,
-    rows: Array.from({ length: count }, (_, i) => row(`${id}-${i}`, (i % 27) + 1, items)),
+    // 和后台一样：最近更新的在前
+    rows: Array.from({ length: count }, (_, i) => row(`${id}-${i}`, (i % 27) + 1, items)).reverse(),
   });
   return {
     node: node('here'),

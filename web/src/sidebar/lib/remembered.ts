@@ -20,5 +20,12 @@ export function useRemembered(key: string) {
     setSet(next);
     localStorage.setItem(key, JSON.stringify([...next]));
   };
-  return { has: (name: string) => set.has(name), toggle };
+  /** 几个一起放进去（已经都在就不动） */
+  const open = (names: readonly string[]) => {
+    if (names.every((name) => set.has(name))) return;
+    const next = new Set([...set, ...names]);
+    setSet(next);
+    localStorage.setItem(key, JSON.stringify([...next]));
+  };
+  return { has: (name: string) => set.has(name), toggle, open };
 }

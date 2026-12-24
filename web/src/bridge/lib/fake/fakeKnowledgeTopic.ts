@@ -1,0 +1,161 @@
+// 假外框的一个主题页：树上点哪个主题都照同一副内容编（冲咖啡的事，全是编的），换名字和它在树上的位置。
+// 来源指向假外框里真有的收藏，点得进去；只有一条收藏的主题只剩一个来源；没写成正文的只列说法。
+import type { WireItem } from '../protocol';
+
+export interface AskedTopic {
+  id: string;
+  name: string;
+  items: number;
+  written: boolean;
+  updated_at: string;
+  path: { id: string; name: string }[];
+  /** 同一处的别的主题 */
+  siblings: { id: string; name: string }[];
+}
+
+/** 左边列谁：假外框里每个来源头一条收藏；没有的那样当作原文已删 */
+function sourcesOf(items: readonly WireItem[]) {
+  return ['x', 'youtube', 'wechat', 'xiaohongshu'].map((source, i) => {
+    const one = items.find((item) => item.source === source);
+    const gone = !one || source === 'xiaohongshu';
+    return {
+      key: `${source}/sample-${i + 1}`,
+      ...(gone ? {} : { id: one.id }),
+      source,
+      source_id: `sample-${i + 1}`,
+      author: one?.author_name ?? ['豆子记录员', '一间小咖啡', '冲煮笔记', '周末烘豆'][i]!,
+      title: ['手冲总是酸，我只改了一样就好了', '一支视频讲清手冲水温', '一张表：多少豆子、多少水、滴多久', '浅烘豆子酸不是你的问题'][i]!,
+      saved_at: one?.saved_at ?? '2026-10-02T03:20:00Z',
+      url: `https://example.org/sample/${i + 1}`,
+      state: gone ? 'deleted' : 'here',
+    };
+  });
+}
+
+interface Said {
+  id: string;
+  facet: number;
+  kind: string;
+  text: string;
+  mark: string;
+  why: string;
+  /** 哪几个来源（下标）、各自的原话；against 是那一处说的相反 */
+  by: [number, string, boolean?][];
+  checked?: [string, string][];
+  unused?: string;
+}
+
+const SAID: readonly Said[] = [
+  {
+    id: 's0000000001', facet: 0, kind: '做法', text: '发酸先把豆子磨细一点', mark: 'confirmed', why: '两条收藏都这么说，冲煮协会的说明也是这个道理',
+    by: [[0, '酸就先磨细一格，别的先别动'], [2, '两分钟就滴完的，磨细一点再来']],
+    checked: [['https://example.org/brewing/extraction', '磨得越细，水带出来的东西越多']],
+  },
+  {
+    id: 's0000000002', facet: 0, kind: '做法', text: '一次只动一样，冲一杯尝一杯', mark: 'single', why: '只有一条收藏这么说，没找到别的出处',
+    by: [[0, '一次只拧一格，冲一杯尝一杯，两样一起改你就不知道是谁起的作用']],
+  },
+  {
+    id: 's0000000003', facet: 1, kind: '数据', text: '浅烘的豆子，水温到九十二度以上才不酸', mark: 'confirmed', why: '作者拿十二杯对着喝过；另一家的说明写的是九十到九十六度',
+    by: [[1, '浅烘我都用九十二度往上，低了就是一股生酸']],
+    checked: [['https://example.org/brewing/temperature', '常见建议水温在九十到九十六度之间']],
+  },
+  {
+    id: 's0000000004', facet: 1, kind: '做法', text: '用刚烧开的水直接冲', mark: 'disputed', why: '两条收藏说法相反',
+    by: [[0, '水开了直接冲，别等'], [1, '冲到九十六度就发苦了，烧开放半分钟', true]],
+  },
+  {
+    id: 's0000000005', facet: 2, kind: '数据', text: '十五克豆子配二百五十克水，两分半到三分钟滴完', mark: 'confirmed', why: '作者的表和另一条收藏对得上',
+    by: [[2, '十五克粉，两百五十克水，两分半到三分钟']],
+  },
+  {
+    id: 's0000000006', facet: 1, kind: '事实', text: '闷蒸要够一分钟，香气才出得来', mark: 'wrong', why: '查到的两处说明都写三十到四十秒就够，一分钟容易过度萃取',
+    by: [[2, '闷蒸一分钟再往下倒']],
+    checked: [['https://example.org/brewing/bloom', '闷蒸三十到四十秒']],
+  },
+  {
+    id: 's0000000007', facet: 3, kind: '观点', text: '浅烘本来就该带点酸', mark: 'opinion', why: '这是喜好，不是能查证的事',
+    by: [[3, '浅烘不酸就不叫浅烘了']],
+  },
+  {
+    id: 's0000000008', facet: 3, kind: '事实', text: '豆子开封两周以后风味掉得很快', mark: 'single', why: '只有一条收藏这么说',
+    by: [[1, '开封两周就别指望香味了']], unused: '说的是存放，和调酸关系不大',
+  },
+];
+
+const PARAGRAPHS: readonly [number, 'ai' | 'user', string][] = [
+  [0, 'ai', '**先磨细，别的先别动。** 水流得太快，好味道还没出来，只剩酸[^s0000000001]。一次只拧一格，冲一杯尝一杯；两样一起改，不知道是谁起的作用[^s0000000002]。'],
+  [1, 'ai', '**再把水温往上提。** 浅烘的豆子要九十二度以上[^s0000000003]。要不要用刚烧开的水，两边说法不一样：一个说直接冲，一个冲到九十六度就发苦[^s0000000004]。'],
+  [2, 'ai', '**看总共滴了多久。** 十五克豆子配二百五十克水，两分半到三分钟滴完算正常[^s0000000005]。'],
+  [3, 'ai', '两样都试过还是酸，多半是豆子本身：浅烘保留的果酸多，本来就是这个味道[^s0000000007]。'],
+  [3, 'user', '自己记一笔：手上这包浅烘，磨到第 14 格就不酸了。'],
+];
+
+const FACETS = ['先调哪样', '水温', '时间', '豆子本身'];
+
+export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
+  const all = sourcesOf(items);
+  const sources = asked.items === 1 ? all.slice(0, 1) : all;
+  const facet = (i: number) => `f${String(i + 1).padStart(10, '0')}`;
+  const claims = SAID.filter((said) => said.by.some(([i]) => i < sources.length)).map((said) => ({
+    id: said.id,
+    facet: facet(said.facet),
+    kind: said.kind,
+    text: said.text,
+    mark: asked.items === 1 && said.mark === 'confirmed' ? 'single' : said.mark,
+    why: said.why,
+    supports: said.by
+      .filter(([i]) => i < sources.length)
+      .map(([i, quote, against]) => ({
+        claim: `c${said.id.slice(1)}${i}`,
+        entry: `e${String(i + 1).padStart(10, '0')}`,
+        title: ['手冲发酸，先磨细一格', '手冲水温怎么定', '一张冲煮参数表', '浅烘豆子为什么酸'][i]!,
+        item: sources[i]!.key,
+        relation: against ? 'against' : 'same',
+        text: said.text,
+        quotes: [{ text: quote, state: 'found' }],
+      })),
+    checked: (said.checked ?? []).map(([url, says]) => ({ url, says, on: '2026-12-20' })),
+    edited_fields: [],
+    ...(said.unused ? { unused: said.unused } : {}),
+  }));
+  const has = new Set(claims.map((claim) => claim.id));
+  const paragraphs = asked.written
+    ? PARAGRAPHS.filter(([, , text]) => [...text.matchAll(/\[\^(s\d+)\]/g)].every(([, id]) => has.has(id!))).map(([at, by, text], i) => ({
+        id: `p${String(i + 1).padStart(10, '0')}`,
+        facet: facet(at),
+        by,
+        text,
+      }))
+    : [];
+  const marks = { confirmed: 0, single: 0, disputed: 0, wrong: 0, opinion: 0 };
+  for (const claim of claims) marks[claim.mark as keyof typeof marks]++;
+  const seed = Number(asked.id.slice(1));
+  return {
+    id: asked.id,
+    name: asked.name,
+    ...(asked.written ? { line: '先磨细一点，再把水温提高两三度；两样都试过还酸，多半是豆子烘得浅，本来就是这个味道。' } : {}),
+    items: sources.length,
+    written: asked.written,
+    starred: seed % 7 === 0,
+    marks,
+    updated_at: asked.updated_at,
+    path: asked.path,
+    facets: FACETS.map((name, i) => ({ id: facet(i), name, updated_at: asked.updated_at })),
+    sources,
+    voices: sources.length,
+    claims,
+    paragraphs,
+    gaps: asked.written ? [{ id: 'g0000000001', text: '磨豆机没有刻度怎么办', why: '现有收藏用的都是带刻度的磨豆机' }] : [],
+    related: asked.siblings.slice(0, 2).map((topic, i) => ({ topic, why: i ? '说的是同一套器具' : '水温那一段单独讲得更细', by: 'ai' })),
+    history: asked.written
+      ? [
+          { turn: 'r0000000003', at: asked.updated_at, text: '补充「时间」；「发酸先把豆子磨细一点」新增一条来源' },
+          { turn: 'r0000000002', at: '2026-11-20T02:31:00Z', text: '补充 1 条查证来源' },
+          { turn: 'r0000000001', at: '2026-11-02T03:40:00Z', text: '按 3 条收藏整理出正文' },
+        ]
+      : [],
+    edited_fields: [],
+    ...(seed % 5 === 3 ? { trouble: '所选模型没有返回结果，稍后会再试' } : {}),
+  };
+}
