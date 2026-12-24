@@ -19,7 +19,7 @@ window.__om = (() => {
   const marks = () => [...(frame()?.contentWindow.CSS.highlights.get('himind-mark') ?? [])];
   const words = () => marks().map(String).join();
   const color = () => frame().contentWindow.getComputedStyle(doc().body, '::highlight(himind-mark)').backgroundColor;
-  const spot = () => body()?.querySelector('[data-hit]')?.getBoundingClientRect();
+  const spot = () => body()?.querySelector('[data-mark-spot]')?.getBoundingClientRect();
   const scroller = () => frame().closest('.scroller');
   // 记号正好盖在框里头一处上（老网站整个缩小着，照缩小的算）
   const covers = () => {
@@ -66,7 +66,7 @@ search_for 20 $O.article
 ab eval "$O.scroller().scrollTop = 0" >/dev/null
 sleep 0.5
 check "前面的图还没到齐：黄的已经标上，先不滚（防：图一到，那一处又被顶到看不见的地方）" \
-  "$O.words() === '20' && !$O.spot() && !!$O.body().querySelector('[data-hit-late]') && $O.scroller().scrollTop === 0"
+  "$O.words() === '20' && !$O.spot() && !!$O.body().querySelector('[data-mark-late]') && $O.scroller().scrollTop === 0"
 ab eval "(() => { delete window.__omImage.complete; window.__omImage.dispatchEvent(new Event('load')); })()" >/dev/null
 expect "图到齐了：滚过去（防：一直等着不滚）" "$O.seen() === true && $O.covers() === true || String($O.seen())"
 
