@@ -50,12 +50,15 @@ public enum SavedArticle {
         public var license: String?
         /// 已归档，作者不再维护
         public var archived: Bool
+        /// 中文介绍（第 06、08 张）；还没有的是 nil，窗口照旧写原简介
+        public var intro: ProjectIntro?
 
-        public init(topics: [String], website: String?, license: String?, archived: Bool) {
+        public init(topics: [String], website: String?, license: String?, archived: Bool, intro: ProjectIntro? = nil) {
             self.topics = topics
             self.website = website
             self.license = license
             self.archived = archived
+            self.intro = intro
         }
     }
 

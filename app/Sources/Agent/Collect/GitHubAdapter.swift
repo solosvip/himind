@@ -32,7 +32,7 @@ struct GitHubAdapter: SourceAdapter {
     }
 
     func contents(_ raw: JSONValue, saved: Date, timeZone: TimeZone, annotations: Annotations) throws -> Contents {
-        try GitHubContents.render(try GitHubProject(raw["raw"]), saved: saved, timeZone: timeZone, translations: annotations.translations)
+        try GitHubContents.render(try GitHubProject(raw["raw"]), saved: saved, timeZone: timeZone, annotations: annotations)
     }
 
     /// 翻译（第 04 张）：原简介、说明书按段翻，和网页正文同一套（WebTranslation）
