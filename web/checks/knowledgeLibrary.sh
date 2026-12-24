@@ -99,6 +99,14 @@ check "知识点：一组里右边的主题名互相不压（防：两个主题�
   return boxes.every((a, i) => boxes.slice(i + 1).every((b) => a.bottom <= b.top + 1 || b.bottom <= a.top + 1));
 })"
 
+open_list d0000000001
+ab wait --fn "!!document.querySelector('.kb-wv-tops button')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kb-wv-tops button').click()" >/dev/null
+expect "知识点：点右边的主题名走过去（防：线牵过去了点不进去）" \
+  "!document.querySelector('.kb-wv') && !!document.querySelector('.list-pane .tb button[aria-label^=返回]')"
+ab eval "document.querySelector('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
+expect "从主题退回来：还是知识点那张列表（防：退到树上，丢了刚才看的地方）" "!!document.querySelector('.kb-wv')"
+
 open_list d0000000004
 ab wait --fn "!!document.querySelector('.kb-pi-open')" >/dev/null 2>&1 || true
 check "选题：题目是大字、按整句排（防：题目里分段的小块被别的样式套住，拆成几行小字）" \
