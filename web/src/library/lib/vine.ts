@@ -41,8 +41,9 @@ export function drawVine(box: HTMLElement): void {
   const source = box.querySelector('.kb-en-src .kb-from')?.getBoundingClientRect();
   if (!source) return;
   const seed = { x: source.right - at.left + 16, y: source.top - at.top + source.height / 2 };
-  const kind = box.querySelector('.kb-en-kind')?.getBoundingClientRect();
-  const paths = kind ? [`<path class="kb-en-main" d="${mainPath(seed, { x: kind.left - at.left - 12, y: kind.top - at.top + kind.height / 2 })}"/>`] : [];
+  // 牵到中间这一条：题目左边有首字那一格就接到它左边正中，没有就接分类那一行
+  const to = (box.querySelector('.kb-en-head .kb-face') ?? box.querySelector('.kb-en-kind'))?.getBoundingClientRect();
+  const paths = to ? [`<path class="kb-en-main" d="${mainPath(seed, { x: to.left - at.left - 12, y: to.top - at.top + to.height / 2 })}"/>`] : [];
   paths.push(...limbs(box, seed));
   svg.setAttribute('width', String(Math.round(at.width)));
   svg.setAttribute('height', String(Math.ceil(box.offsetHeight)));

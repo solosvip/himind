@@ -41,6 +41,9 @@ function itemOf(seed: number, items: readonly WireItem[]) {
   const source = held?.source ?? pick(['x', 'wechat', 'xhs', 'reddit', 'web'], seed);
   const gone = seed % 17 === 5;
   const sourceId = `sample-${(seed % 997) + 1}`;
+  // 每 100 个看到的人 0.3 到 2.8 个存，挨着的几条高低错开
+  const views = 1200 + ((seed * 977) % 90000);
+  const rate = 0.3 + ((seed * 37) % 26) / 10;
   return {
     key: `${source}/${sourceId}`,
     ...(gone || !held ? {} : { id: held.id }),
@@ -51,7 +54,7 @@ function itemOf(seed: number, items: readonly WireItem[]) {
     saved_at: held?.saved_at ?? at(seed % 400),
     url: held?.url ?? 'https://example.com/sample',
     state: gone ? 'deleted' : 'here',
-    stats: { views: 1200 + ((seed * 977) % 90000), saves: 8 + ((seed * 131) % 1900) },
+    stats: { views, saves: Math.round((views * rate) / 100) },
   };
 }
 
@@ -73,10 +76,12 @@ function claimsOf(d: Direction, i: number) {
       kind: pick(KINDS, n),
       from: pick(['self', 'author', 'relayed'] as const, n),
       state,
-      ...(state === 'settled' ? { topic: { id: `n${pad(301 + t)}`, name: TOPICS[t]! } } : {}),
+      ...(state === 'settled' ? { topic: topicAt(t) } : {}),
     };
   });
 }
+
+const topicAt = (t: number) => ({ id: `n${pad(301 + t)}`, name: TOPICS[t]! });
 
 /** 这扇窗口里用户改过的：标星、改字、移出知识库 */
 const changes = new Map<string, { starred?: boolean; edited?: Record<string, string>; removed?: boolean }>();
@@ -107,6 +112,8 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
     open: { url: `https://example.com/tool-${i % 40}` },
   }[d.use];
   const claims = d.use === 'look' ? claimsOf(d, i) : undefined;
+  // 提示词、工具的头两条也连着主题（条目页左边的「相关主题」）：第一条两个，第二条一个
+  const linked = d.use === 'copy' || d.use === 'open' ? [0, 1].slice(0, Math.max(0, 2 - i)).map(topicAt) : [];
   const mine = changes.get(idOf(d, i));
   return {
     id: idOf(d, i),
@@ -121,7 +128,7 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
     edited: !!mine?.edited,
     starred: mine?.starred ?? i % 9 === 4,
     outdated: i % 23 === 7,
-    topics: claims ? [...new Map(claims.flatMap((one) => (one.topic ? [[one.topic.id, one.topic]] : []))).values()] : [],
+    topics: claims ? [...new Map(claims.flatMap((one) => (one.topic ? [[one.topic.id, one.topic]] : []))).values()] : linked,
     ...(claims ? { claims } : {}),
     ...mine?.edited,
   };

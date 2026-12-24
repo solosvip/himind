@@ -50,6 +50,7 @@ pause	pause.fill	视频控制栏：暂停
 volume	speaker.wave.2	视频控制栏：声音
 volumeOff	自画	视频控制栏：静音着
 ginkgo	自画	知识库左栏「知识树」那一行（一片银杏叶）
+toolbox	自画	知识库「工具」这个方向（一只工具箱）
 star	star	「标星」按钮（还没标星时）
 starFill	star.fill	已经标星了
 spark	sparkles	设置里的「AI 功能」；知识库的「概念档案」类型；笔记里的「提示」「重要」提示框

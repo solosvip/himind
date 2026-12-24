@@ -8,7 +8,7 @@ import { Beat } from './Beat';
 import { Rate } from './ReadList';
 import { blanks, facts, filmOf, host, savedRate } from './text';
 
-const STATE = { found: null, changed: '原文后来改过', missing: '原文里已经没有这句' } as const;
+const STATE = { found: null, changed: '原文已修改', missing: '原文中找不到此句' } as const;
 
 /** 点原话回那条收藏，滚到那一句；原文不在了就不能点 */
 type ToSource = ((quote: string) => void) | null;
@@ -74,7 +74,7 @@ function Full({ shell, name, text }: { shell: WindowShell; name: string; text: s
 const TAKEN: Partial<Record<EntryUse, string>> = { copy: '提示词', read: '模板' };
 
 /** 短栏以外的几栏（一栏一个「## 栏名」）：能拿走的那一栏换成带「复制」的框，别的照 MD 排 */
-function Columns({ shell, entry, use, group }: Omit<Props, 'to'>) {
+function Columns({ shell, entry, use, group }: Omit<Props, 'to' | 'groupName'>) {
   const doc = useMemo(() => parseMarkdown(entry.body), [entry.body]);
   const links: MarkdownLinks = {
     url: (url) => shell.openLink(url),
@@ -115,19 +115,22 @@ interface Props {
   use: EntryUse;
   /** 这一条归在哪一组（写作方法的内容类型之类） */
   group: string | undefined;
+  /** 分组用的那一栏叫什么：题目上面已经写过它，下面那行灰字不再写一遍 */
+  groupName?: string;
   to: ToSource;
 }
 
-export function EntryBody({ shell, entry, use, group, to }: Props) {
+export function EntryBody({ shell, entry, use, group, groupName, to }: Props) {
   const rate = savedRate(entry.item.stats);
   const film = use === 'copy' ? facts(entry) : '';
   const clip = use === 'copy' ? filmOf(entry) : null;
   const url = entry.take?.url;
+  const rest = use === 'copy' ? [] : entry.fields.filter((one) => one.name !== groupName);
   return (
     <>
       {film && <p className="kb-en-facts">{film}</p>}
       {clip && <Beat film={clip} />}
-      {use !== 'copy' && entry.fields.length > 0 && <p className="kb-en-facts">{entry.fields.map((one) => `${one.name}：${one.text}`).join(' · ')}</p>}
+      {rest.length > 0 && <p className="kb-en-facts">{rest.map((one) => `${one.name}：${one.text}`).join(' · ')}</p>}
       {url && (
         <p className="kb-en-go">
           <button type="button" className="kb-take part-focus" data-main="" onClick={() => shell.openLink(url)}>

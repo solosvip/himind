@@ -24,6 +24,8 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   padding: var(--sp-4) 0; font: var(--type-kb-tally); color: var(--c-text);
 }
 .kb-en-src li .icon { justify-self: center; margin-top: var(--sp-2); color: var(--c-icon); }
+/* 相关主题前面那片小叶子：比格子宽一点，左右各让出去 2；颜色跟这条收藏的新旧走 */
+.kb-en-leaf { width: var(--sp-20); height: var(--sp-20); margin: 0 calc(-1 * var(--sp-2)); fill: var(--kb-leaf); }
 .kb-en-src li button > span {
   display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere;
 }
@@ -39,6 +41,9 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   margin-left: var(--kb-art-left-wide); width: var(--kb-art-w); font: var(--type-kb-body); color: var(--c-text);
   text-align: justify; line-break: strict; overflow-wrap: anywhere;
 }
+/* 工具：题目左边一格首字，绿字和题目在它右边；从来源牵来的线接到格子左边正中 */
+.kb-en-head[data-face] { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-20); align-items: center; }
+.kb-en-head .kb-face { width: var(--kb-face-big); height: var(--kb-face-big); border-radius: var(--kb-face-big-r); font: var(--type-kb-face-big); }
 .kb-en-kind {
   display: flex; gap: var(--kb-s7); align-items: center; height: var(--sp-20); margin: 0 0 var(--kb-s10);
   font: var(--type-ui-medium); color: var(--c-kb-green-text); text-align: left;
@@ -125,7 +130,7 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
 }
 .kb-en-side figure { margin: 0; overflow: hidden; border-radius: var(--r-float); }
 .kb-en-side figure img { display: block; width: 100%; object-fit: cover; object-position: 50% 0; }
-.kb-en-side dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-4) var(--sp-12); align-items: baseline; margin: 0; }
+.kb-en-side dl { display: grid; grid-template-columns: var(--kb-num-label) minmax(0, 1fr); gap: var(--kb-s10) var(--kb-s14); align-items: baseline; margin: 0; }
 .kb-en-side dt { font: var(--type-caption); color: var(--c-text-2); }
 .kb-en-side dd { margin: 0; font: var(--type-kb-num); font-variant-numeric: tabular-nums; }
 /* 知识点进了的主题：摆在说到它的那几句旁边 */
@@ -145,11 +150,9 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   .kb-en-gist { font: var(--type-kb-gist-mid); }
   .kb-en-says > li > p { font: var(--type-kb-pt-mid); }
   .kb-en-art .kb-quote { font: var(--type-kb-orig-mid); }
-  .kb-en-art .kb-op-rate { grid-template-columns: calc(var(--kb-rate-w) - var(--kb-s30) - var(--kb-s30)) auto; }
-  .kb-en-side {
-    left: calc(var(--kb-art-left) + var(--kb-art-mid) + var(--sp-48) + var(--sp-6));
-    width: calc(100% - var(--kb-art-left) - var(--kb-art-mid) - var(--sp-48) - var(--sp-6) - var(--sp-12));
-  }
+  .kb-en-art .kb-op-rate { grid-template-columns: minmax(0, calc(var(--kb-rate-w) - var(--kb-s30) - var(--kb-s30))) auto; }
+  .kb-en-side { left: calc(var(--kb-art-left) + var(--kb-art-mid) + var(--sp-48) + var(--sp-6)); width: var(--kb-proof-narrow); }
+  .kb-en-side dd { font: var(--type-kb-num-mid); }
   .kb-en .kb-en-tops button { font: var(--type-kb-entry-mid); }
 }
 @container (max-width: 1139px) {
@@ -157,17 +160,20 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   .kb-en-art { margin-left: var(--kb-art-left-tight); width: calc(100% - var(--kb-art-left-tight) - var(--kb-proof-mid) - var(--sp-48) - var(--sp-16)); }
   .kb-en-art h1 { font: var(--type-kb-h1-tight); }
   .kb-en-art h1.kb-en-said { font: var(--type-kb-said-tight); }
-  .kb-en-art .kb-op-rate { grid-template-columns: var(--kb-aside-w) auto; }
+  .kb-en-art .kb-op-rate { grid-template-columns: minmax(0, var(--kb-aside-w)) auto; }
+  .kb-en-head[data-face] { gap: var(--sp-16); }
+  .kb-en-head .kb-face { width: var(--kb-face-mid); height: var(--kb-face-mid); border-radius: var(--kb-face-mid-r); font: var(--type-kb-face-mid); }
   .kb-en-side { left: auto; right: var(--sp-20); width: var(--kb-proof-mid); }
 }
 /* 再窄一点（常见的小窗口）：三栏还留着，线还看得见；右边那一栏空着的，正文占过去 */
 @container (min-width: 720px) and (max-width: 879px) {
-  .kb-en-src { left: var(--sp-16); width: var(--kb-src-w); }
+  .kb-en-src { left: var(--sp-16); }
   .kb-en-art { margin-left: var(--kb-art-left-slim); width: calc(100% - var(--kb-art-left-slim) - var(--kb-side-slim) - var(--sp-48) - var(--sp-12)); }
   .kb-en-side { right: var(--sp-16); width: var(--kb-side-slim); }
   .kb-en-in:has(> .kb-en-side:empty) > .kb-en-art { width: calc(100% - var(--kb-art-left-slim) - var(--sp-24)); }
   .kb-en-art .kb-op-rate { grid-template-columns: minmax(0, 1fr); }
-  .kb-en .kb-en-tops button { left: var(--sp-16); font: var(--type-kb-entry-mid); }
+  /* 叶子离主题名要留 12，字小一号，七个字的名字还是一行 */
+  .kb-en .kb-en-tops button { font: var(--type-kb-leaf-mid); }
 }
 /* 窄了：叠成一栏，不牵线。来源只留一行、同一条收藏的其他条目排成一排，让标题早点露出来 */
 @container (max-width: 719px) {

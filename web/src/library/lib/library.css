@@ -1,5 +1,5 @@
 /* 知识库的几种列表和条目页：和知识树是同一张纸。读的字用宋体，按钮、标注、数字用系统字。 */
-.kb-lib { position: relative; width: 100%; height: 100%; }
+.kb-lib { position: relative; width: 100%; height: 100%; container: kblib / inline-size; }
 /* 和主题页一样：滚动区铺到顶，从工具栏下面钻过去；底下淡出，提问框在那儿 */
 .kb-lib-scroll {
   position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
@@ -21,6 +21,12 @@
 /* 大标题里标点之间的一段整段不拆开 */
 .kb-ph { display: inline-block; }
 
+/* 工具的首字那一格（列表里小的，条目页上大的） */
+.kb-face {
+  display: grid; place-items: center; width: var(--kb-face-w); height: var(--kb-face-w); border-radius: var(--kb-face-r);
+  background: var(--c-kb-face); font: var(--type-kb-face); color: var(--c-kb-face-ink);
+}
+
 /* 挑完、找完什么都不剩 */
 .kb-none { margin: var(--sp-48) var(--sp-24); font: var(--type-kb-note); color: var(--c-text-2); text-align: center; }
 
@@ -35,12 +41,12 @@
 .kb-from[data-gone] { color: var(--c-text-2); }
 
 /* 工具栏里「查找说法」那一格 */
-.kb-find { width: var(--kb-find-w); }
+.search-field.kb-find { width: var(--kb-find-w); height: var(--h-control); }
 .kb-only-wide { display: contents; }
 .capsule.kb-only-narrow { display: none; }
 /* 工具栏挤不下一整排时（app 给知识库这几页的工具栏起名 kbbar） */
 @container kbbar (max-width: 679px) {
   .kb-only-wide { display: none; }
   .capsule.kb-only-narrow { display: flex; }
-  .kb-find { width: var(--kb-find-slim); }
+  .search-field.kb-find { width: var(--kb-find-slim); }
 }

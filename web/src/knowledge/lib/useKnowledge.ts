@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { Changed, Directions, Entry, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
 import { createAsk, type Ask, type Asked } from './asked';
 import { createPages, type Listing, type Pages } from './entryPages';
+import { starAtOnce } from './starAtOnce';
 import { refreshRecords, useWaiting } from './useRecords';
 import { wholeBranch } from './wholeBranch';
 
@@ -150,9 +151,13 @@ export function neighbours(shell: WindowShell, direction: string, id: string): {
 
 /** 改一样东西。改成了把动到的主题重新要一次（后台随后也会说知识库变了）；没改成原样交回原因 */
 export async function changeKnowledge(shell: WindowShell, change: KnowledgeChange): Promise<Result<Changed>> {
-  const done = await shell.knowledge.change(change);
-  if (!done.ok) return done;
   const held = heldOf(shell);
+  const send = () => shell.knowledge.change(change);
+  const done =
+    change.op === 'star'
+      ? await starAtOnce({ entry: held.entries.get(change.id), lists: [...held.lists.values()] }, change.id, change.on, send)
+      : await send();
+  if (!done.ok) return done;
   refreshRecords(shell);
   for (const id of done.value.topics) held.topics.get(id)?.again();
   // 改的是条目：它那一页、摆着它的列表也重要一遍

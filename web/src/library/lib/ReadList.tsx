@@ -20,8 +20,8 @@ export function Rate({ rate }: { rate: number }) {
     <span className="kb-op-rate">
       <span className="kb-rate" aria-hidden="true">
         <i style={{ width: `${long * 100}%` }} />
-        <svg viewBox="-13 -12 26 13">
-          <path d={leafPath(11)} />
+        <svg viewBox="-8 -14 16 16">
+          <path d={leafPath(12)} />
         </svg>
       </span>
       <em>
