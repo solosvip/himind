@@ -94,12 +94,12 @@ export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTop
                     </ul>
                     <footer>
                       {movable(update) && (
-                        <Button size="sm" onClick={(event) => move(update, event.currentTarget)}>
+                        <Button onClick={(event) => move(update, event.currentTarget)}>
                           移动到
                         </Button>
                       )}
                       {update.canUndo && (
-                        <Button size="sm" onClick={() => void change({ op: 'undo', turn: update.id }, '撤回失败')}>
+                        <Button onClick={() => void change({ op: 'undo', turn: update.id }, '撤回失败')}>
                           撤回
                         </Button>
                       )}

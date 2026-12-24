@@ -1,5 +1,6 @@
 /* 待归类（定稿 走向一.html 的那一页）：知识点那一页倒过来，几条收藏的线收拢到一片叶子上。和知识库别的页同一张纸。 */
-.kb-wts { box-sizing: border-box; max-width: var(--kb-read-w); margin: 0 auto; padding: 0 var(--sp-24); container: kbwait / inline-size; }
+/* 靠左站，和标题、写作方法那一页对齐 */
+.kb-wts { box-sizing: border-box; max-width: var(--kb-read-w); padding: 0 var(--sp-24); container: kbwait / inline-size; }
 .kb-wt-group { display: grid; grid-template-columns: var(--kb-shelf-w) minmax(0, 1fr); margin-bottom: var(--kb-shelf-gap); }
 
 .kb-wt { display: grid; grid-template-columns: minmax(0, var(--kb-wt-src)) var(--kb-wt-gap) minmax(0, 1fr); align-items: start; margin-bottom: var(--sp-48); }

@@ -26,6 +26,8 @@ press() {
   ab eval "[...document.querySelectorAll('.kb-wt')[$1].querySelectorAll('button')].find((b) => b.textContent === '$2').click()" >/dev/null
 }
 row_text() { print -r -- "document.querySelectorAll('.kb-wt')[$1].textContent"; }
+# 第 $1 项的「撤销」是不是拿着焦点
+undo_focused() { print -r -- "document.activeElement?.textContent === '撤销' && document.querySelectorAll('.kb-wt')[$1].contains(document.activeElement)"; }
 
 if section 1 待归类; then
 for size in 1440x900 1100x700 520x400; do
@@ -46,6 +48,10 @@ expect "待归类：工具栏写着名字和还有几项（防：不知道在哪
   "document.querySelector('.list-pane .tb').textContent.includes('待归类') && document.querySelector('.list-pane .tb').textContent.includes('3')"
 expect "每条收藏一根线收到叶子上（防：线和叶子没画出来）" \
   "document.querySelectorAll('.kb-wt')[0].querySelectorAll('.kb-wt-line').length === 3 && !!document.querySelectorAll('.kb-wt')[0].querySelector('.kb-wt-leaf')"
+check "靠左站：组名和工具栏的标题左边对齐（防：宽窗口里自己居中，和别的页对不齐）" \
+  "Math.abs(document.querySelector('.kb-wt-group .kb-shelf').getBoundingClientRect().left -
+    document.querySelector('.list-pane .tb .tb-h').getBoundingClientRect().left) < 1"
+check "按钮是默认那一档（防：小得难点）" "getComputedStyle(document.querySelector('.kb-wt-acts .button')).height === '30px'"
 check "叶子和名字对齐（防：线收在半空、名字在别处）" \
   "(() => { const r = document.querySelectorAll('.kb-wt')[0]; const l = r.querySelector('.kb-wt-leaf').getBoundingClientRect();
     const h = r.querySelector('h3').getBoundingClientRect(); return Math.abs((l.top + l.bottom) / 2 - (h.top + h.bottom) / 2) < 8; })()"
@@ -58,9 +64,11 @@ expect "键盘走进这一项时按钮露出来（防：只用键盘的人看不
 check "等着新主干的那一项才有「新增主干」（防：每一项都能加主干）" \
   "[...document.querySelectorAll('.kb-wt')].map((r) => r.textContent.includes('新增主干')).join() === 'false,false,true'"
 
+ab eval "document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))" >/dev/null
 press 0 归入相近主题
 expect "归入相近主题：这一项留在原处写着归到哪、能撤销（防：办完就没了，想反悔找不到）" \
   "$(row_text 0).includes('已归入「手冲发酸怎么调」') && $(row_text 0).includes('撤销') && document.querySelectorAll('.kb-wt').length === 3"
+check "鼠标点的：焦点不挪到「撤销」上（防：凭空多一圈蓝框）" "!($(undo_focused 0))"
 expect "叶子长成绿的（防：看不出这一项办过了）" "document.querySelectorAll('.kb-wt')[0].dataset.state === 'done'"
 expect "工具栏的数跟着少一（防：办了还写着原来的数）" "document.querySelector('.list-pane .tb').textContent.includes('2')"
 ab screenshot "$shots/知识库-待归类-归入以后.png" >/dev/null 2>&1
@@ -84,10 +92,12 @@ expect "打字筛：只剩对得上的（防：打了字没反应）" \
   document.querySelectorAll('$open_panel .pick-row').length > 0"
 ab eval "document.querySelector('$open_panel input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))" >/dev/null
 expect "回车：挑中亮着的那一个（防：只能用鼠标点）" "$(row_text 1).includes('已移到「') && !document.querySelector('$open_panel')"
+expect "键盘办的：焦点到「撤销」上（防：办完焦点丢了，只用键盘的人得从头走）" "$(undo_focused 1)"
 
 press 2 不归类
 expect "不归类：这一项变淡、叶子收起来（防：看着和没办一样）" \
   "document.querySelectorAll('.kb-wt')[2].dataset.state === 'gone' && !document.querySelectorAll('.kb-wt')[2].querySelector('.kb-wt-leaf')"
+check "说清没有删（防：以为「不归类」是删掉了）" "$(row_text 2).includes('已移出待归类，条目仍保留在知识库')"
 
 open_updates waiting '&kbwaiting=0'
 expect "空着：说清什么会到这里（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('没有待归类的内容')"

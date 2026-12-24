@@ -6,6 +6,8 @@ export interface Done {
   readonly text: string;
   readonly turn: string;
   readonly gone: boolean;
+  /** 这一下是键盘按的：焦点才挪到「撤销」上，鼠标点的不挪（挪了会多一圈蓝框） */
+  readonly byKey?: boolean;
 }
 
 /**
@@ -53,8 +55,14 @@ export function converge(count: number, pitch: Pitch): { from: number[]; leaf: n
   return { from, leaf: count ? (from[0]! + from[count - 1]!) / 2 : pitch.head / 2 };
 }
 
-/** 从 (x0, y0) 到 (x1, y1) 的一根线：两头都是平着出去、平着进来 */
+/** 线开头平着走几成、从几成起又是平的：几根收到一起以后有一小段共用的直茎，再进叶子 */
+const FLAT = { from: 0.06, to: 0.86 };
+
+/** 从 (x0, y0) 到 (x1, y1) 的一根线：弯都在中间那一段 */
 export function bend(x0: number, y0: number, x1: number, y1: number): string {
-  const mid = (x0 + x1) / 2;
-  return `M${x0} ${y0}C${mid} ${y0} ${mid} ${y1} ${x1} ${y1}`;
+  const at = (part: number) => x0 + (x1 - x0) * part;
+  const [a, b] = [at(FLAT.from), at(FLAT.to)];
+  const third = (b - a) / 3;
+  const n = (value: number) => Math.round(value * 100) / 100;
+  return `M${x0} ${y0}H${n(a)}C${n(a + third)} ${y0} ${n(b - third)} ${y1} ${n(b)} ${y1}H${x1}`;
 }
