@@ -182,6 +182,27 @@ import Testing
         #expect(heard.body["text"].string == "好的，我来看看。")
     }
 
+    @Test("视频还没转成文字：小窗先说一声，开始后先转，转完接着拆，转出来的话给到 AI") func transcribesFirst() async throws {
+        let (ai, images) = (try FakeAIServer.start(), try FakeImageServer.start())
+        defer { ai.stop(); images.stop() }
+        let run = try await Self.start(items: [])
+        defer { run.agent.stop() }
+        _ = try await run.agent.post("/v1/collect", FakeTweets.collect(root: "100", [TranscribeTests.tweet(images)]))
+        await run.agent.downloaded()
+        _ = try await run.agent.saveTranscribe(url: ai.base, key: FakeAIServer.key)
+        let plan = try await Self.post(run, KnowledgeAPI.extractPlan, ["keys": .array([.string("x/100")])])
+        #expect(plan.body["note"].string == "这条视频还没转成文字，开始后先转成文字，再拆", "\(plan.body)")
+        _ = try await Self.begin(run, ["x/100"])
+        try await Self.until("转完文字接着拆完") {
+            await run.agent.agent.transcriber.idle()
+            await run.extractor.wake()
+            await run.extractor.idle()
+            return try await Self.job(run, "x/100").state == .done
+        }
+        #expect(run.model.asked.count == 1 && run.model.asked.first?.contains("第 1 段") == true)
+        #expect(try await Self.job(run, "x/100").unheard == nil)
+    }
+
     @Test("停下：拆好的留着，后面那一件接着做；重试接着拆剩下的方向") func cancels() async throws {
         let model = Model { _, nth in nth == 2 ? nil : .success(Self.good) }
         let run = try await Self.start(model, items: ["101", "102"])
