@@ -344,18 +344,16 @@ export function fakeTransport(): Transport {
       if (held) held.push(response);
       else deliver(response);
     };
+    // 后台断着：在这里就挡住，下面那些假接口一样都不碰。先照做了再说连不上，断着时点的停止、开始就悄悄生效了
+    if (!controls.online) return reply(0, { error: '无法连接后台' });
     const url = new URL(message.path, 'http://fake-shell');
-    if (url.pathname === LOCAL_KINDS_PATH) {
-      return controls.online ? reply(200, fakeKindsReply()) : reply(0, { error: '无法连接后台' });
-    }
+    if (url.pathname === LOCAL_KINDS_PATH) return reply(200, fakeKindsReply());
     const local = message.path.startsWith('/');
     const setting = local ? settings.answer(message.method, url.pathname, message.body) : null;
     const filed = local && !setting ? answerCategories(controls.items, controls.categories, message.method, url.pathname, message.body) : null;
     const binned = local && !setting ? answerTrash(controls.items, message.method, url.pathname, message.body) : null;
     const marked = local && !setting ? (answerMarks(controls.items, controls.categories, message.method, url.pathname, message.body) ?? filed ?? binned) : null;
     if (local && !setting && !marked && url.pathname === DELETE_COMMENTS_PATH) {
-      // 后台没开就什么都没删（先看这个，再去删）
-      if (!controls.online) return reply(0, { error: '无法连接后台' });
       const removed = comments.answer(message.method, url.pathname, message.body, detailOf)!;
       // 和后台一样：删好了先回话，再说这一条变了
       reply(removed.status, removed.body);
@@ -363,7 +361,6 @@ export function fakeTransport(): Transport {
       return;
     }
     if (local && !setting && !marked && (url.pathname === TRANSLATE_PATH || url.pathname === TRANSCRIPT_TRANSLATE_PATH)) {
-      if (!controls.online) return reply(0, { error: '无法连接后台' });
       // 和后台一样：存好了先回话，再说这一条变了（视频的文字稿也一样，待定第 29 张）
       const asked = url.pathname === TRANSLATE_PATH ? translations.answer(message.method, url.pathname, message.body, detailOf)! : videos.translate(message.body);
       void asked.then((done) => {
@@ -373,7 +370,6 @@ export function fakeTransport(): Transport {
       return;
     }
     if (marked) {
-      if (!controls.online) return reply(0, { error: '无法连接后台' });
       // 和后台一样：标成了先回话（能撤的带撤销编号），再说这几条变了
       const before = { items: controls.items, categories: controls.categories };
       if (marked.items) controls.items = marked.items;
@@ -393,7 +389,6 @@ export function fakeTransport(): Transport {
       return;
     }
     if (local && !setting && url.pathname === UNDO_PATH) {
-      if (!controls.online) return reply(0, { error: '无法连接后台' });
       let id: unknown;
       try {
         id = (JSON.parse(message.body ?? '') as { undo?: unknown }).undo;
@@ -408,14 +403,13 @@ export function fakeTransport(): Transport {
       if (undone.changed?.length) deliver({ type: 'changed', ids: undone.changed });
       return;
     }
-    // 手机收集（第 25 张工单：收件箱；第 26 张：Telegram 机器人，后台没开时什么都不改）
+    // 手机收集（第 25 张工单：收件箱；第 26 张：Telegram 机器人）
     const asked = [message.method, url.pathname, message.body] as const;
     const phoned = local && !setting ? (phone.answer(...asked) ?? filing.answer(...asked)) : null;
-    if (phoned) return controls.online ? reply(phoned.status, phoned.body) : reply(0, { error: '无法连接后台' });
-    // Telegram 机器人（第 26 张）、备份（第 27 张起）、AI 模型（第 22 张工单）：后台没开时什么都不改
+    if (phoned) return reply(phoned.status, phoned.body);
+    // Telegram 机器人（第 26 张）、备份（第 27 张起）、AI 模型（第 22 张工单）
     const service = !local || setting ? null : [telegram, backup, { paths: ai.paths, answer: ai.answer }].find((one) => one.paths.includes(url.pathname));
     if (service) {
-      if (!controls.online) return reply(0, { error: '无法连接后台' });
       // 备份那边的整理备份要看 ?kind=（列哪一类），别的不看
       const answered = service === backup
         ? backup.answer(message.method, url.pathname, message.body, url.searchParams)
@@ -432,14 +426,12 @@ export function fakeTransport(): Transport {
     const own = () => models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items);
     const after = local && !setting ? ((later ? lateOnes() : null) ?? own()) : null;
     if (after) {
-      if (!controls.online) return reply(0, { error: '无法连接后台' });
       void Promise.resolve(after).then(({ status, body }) => reply(status, body));
       return;
     }
     // 公众号原版里的视频（公众号这条线第 20 张）
     const played = local && !setting ? wechatVideos.answer(message.method, url.pathname, message.body) : null;
     if (played) {
-      if (!controls.online) return reply(0, { error: '无法连接后台' });
       void played.then(({ status, body }) => reply(status, body));
       return;
     }
@@ -458,8 +450,8 @@ export function fakeTransport(): Transport {
           people.answer(controls.items.filter((item) => !item.trashed), message.method, url.pathname, url.searchParams, message.body))
         : null;
     if (!answer && !setting) return reply(403, { error: `外框不转这条路：${message.path}` });
-    if (!controls.online) return reply(0, { error: '无法连接后台' });
     if (setting) {
+      // 要的时候还连着、没等回话就断了
       void setting.then(({ status, body }) => (controls.online ? reply(status, body) : reply(0, { error: '无法连接后台' })));
       return;
     }
