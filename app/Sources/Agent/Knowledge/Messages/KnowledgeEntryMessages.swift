@@ -44,7 +44,7 @@ extension Knowledge {
 
     struct Directions: Codable, Sendable, Equatable {
         var directions: [Direction]
-        /// 词表：几个方向共用的几张单子，说明里写着「照词表里的「招数」挑一个」
+        /// 词表：几个方向共用的几张单子，说明里写着「照词表里的「内容类型」挑一个」
         var words: [Words]
     }
 
@@ -59,7 +59,7 @@ extension Knowledge {
         var icon: String
     }
 
-    /// 只有一行字的短栏（价钱、用途……）
+    /// 只有一行字的短栏（价格、用途……）
     struct Field: Codable, Sendable, Equatable {
         /// 多长算短栏
         static let limit = 40

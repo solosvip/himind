@@ -2,7 +2,7 @@ import Foundation
 
 // 读：整棵树（左栏和全景都照它）、一个分支的页、一段一段的主题。数都照 KnowledgeShape 记着的算，不现查库。
 extension KnowledgeStore {
-    func tree(_ timeZone: TimeZone) throws -> Knowledge.Tree {
+    func tree(_ timeZone: TimeZone, now: Date) throws -> Knowledge.Tree {
         let topics = try shape.all(.topic), saved = try shape.savedDates()
         let river = KnowledgeRiver(saved, timeZone), listed = topics.count < Knowledge.Tree.listLimit
         var flows: [Knowledge.River.Flow] = [], grown = ItemBits(), facets: [String: Int] = [:]
@@ -45,13 +45,19 @@ extension KnowledgeStore {
         }
         let entries = try database.rows("SELECT COUNT(*) FROM kb_entries WHERE aside_at IS NULL AND removed_at IS NULL")[0][0].integer ?? 0
         let waiting = try database.rows("SELECT COUNT(*) FROM kb_waiting WHERE done_at IS NULL AND kind = 'claims'")[0][0].integer ?? 0
-        let recent = topics.sorted { ($1.updatedAt, $0.id) < ($0.updatedAt, $1.id) }.prefix(5)
-        return .init(totals: .init(items: saved.count, entries: Int(entries), topics: topics.count, written: topics.count(where: \.written)),
+        let recent = topics.sorted(by: Self.newest).prefix(5)
+        let updates = try database.rows("SELECT COUNT(*) FROM kb_turns WHERE kind = 'tree' AND undone_at IS NULL AND at >= ?",
+                                        [.text(CoreDatabase.timestamp(now.addingTimeInterval(-7 * 86400)))])[0][0].integer ?? 0
+        return .init(totals: .init(items: saved.count, entries: Int(entries), topics: topics.count, written: topics.count(where: \.written),
+                                   recent: Int(updates)),
                      waiting: Int(waiting),
                      recent: recent.map { .init(id: $0.id, name: $0.name, items: $0.items.count, written: $0.written, updatedAt: $0.updatedAt) },
                      trunks: trunks,
                      river: .init(grain: river.grain, heaps: river.counted(loose: grown), flows: flows))
     }
+
+    /// 最近更新的在前，一样新的照号
+    private static func newest(_ a: KnowledgeShape.Spot, _ b: KnowledgeShape.Spot) -> Bool { (b.updatedAt, a.id) < (a.updatedAt, b.id) }
 
     /// 主干、分支、下级分支里的一处和它的数，不带下一层
     private func node(_ spot: KnowledgeShape.Spot) throws -> (node: Knowledge.Node, topics: [KnowledgeShape.Spot]) {
@@ -71,10 +77,12 @@ extension KnowledgeStore {
     func branch(_ asked: String, rows: Int) throws -> Knowledge.Branch {
         let spot = try standing(asked), below = try shape.children(of: spot.id), here = below.filter { $0.kind == .topic }
         var groups: [Knowledge.Branch.Group] = []
-        if !here.isEmpty { groups.append(.init(node: Self.node(spot, here), topics: here.count, rows: try topicRows(Array(here.prefix(rows))))) }
+        if !here.isEmpty {
+            groups.append(.init(node: Self.node(spot, here), topics: here.count, rows: try topicRows(Array(here.sorted(by: Self.newest).prefix(rows)))))
+        }
         for child in below where child.kind != .topic {
             let inside = try node(child)
-            groups.append(.init(node: inside.node, topics: inside.topics.count, rows: try topicRows(Array(inside.topics.prefix(rows)))))
+            groups.append(.init(node: inside.node, topics: inside.topics.count, rows: try topicRows(Array(inside.topics.sorted(by: Self.newest).prefix(rows)))))
         }
         return .init(node: try node(spot).node, path: try shape.path(to: spot.id).map { .init(id: $0.id, name: $0.name) }, groups: groups)
     }
@@ -82,11 +90,11 @@ extension KnowledgeStore {
     func topics(under asked: String, offset: Int, limit: Int) throws -> Knowledge.Topics {
         let spot = try standing(asked), whole = try node(spot)
         return .init(node: whole.node, path: try shape.path(to: spot.id).map { .init(id: $0.id, name: $0.name) }, total: whole.topics.count, offset: offset,
-                     rows: try topicRows(Array(whole.topics.dropFirst(offset).prefix(limit))))
+                     rows: try topicRows(Array(whole.topics.sorted(by: Self.newest).dropFirst(offset).prefix(limit))))
     }
 
     private func standing(_ asked: String) throws -> KnowledgeShape.Spot {
-        guard let id = try home(asked), let spot = try shape[id], spot.kind != .topic else { throw Rejection(status: 404, message: "这一处已经不在树上了") }
+        guard let id = try home(asked), let spot = try shape[id], spot.kind != .topic else { throw Rejection(status: 404, message: "找不到这个分支，可能已被删除") }
         return spot
     }
 }

@@ -28,7 +28,7 @@ extension KnowledgeStore {
     func topic(_ asked: String) throws -> Knowledge.Topic {
         let id = try home(asked)
         guard let id, let spot = try shape[id], spot.kind == .topic, let row = try row(.nodes, id), let line = try topicRows([spot]).first else {
-            throw Rejection(status: 404, message: "这个主题已经不在树上了")
+            throw Rejection(status: 404, message: "找不到这个主题，可能已被删除")
         }
         let facets = try facets(of: [id])[id] ?? []
         let claims = try claims(in: facets.map(\.id)), files = Set(claims.map(\.id))
@@ -110,7 +110,7 @@ extension KnowledgeStore {
                   let mark = row["mark"].flatMap(Knowledge.Mark.init(rawValue:)) else { return nil }
             let fields = ["text", "kind", "mark"]
             // 用户自己定的标记，AI 写的凭什么就对不上了
-            return .init(id: id, facet: facet, kind: kind, text: row["text"] ?? "", mark: mark, why: row.mine["mark"] == nil ? row["why"] ?? "" : "你自己标的",
+            return .init(id: id, facet: facet, kind: kind, text: row["text"] ?? "", mark: mark, why: row.mine["mark"] == nil ? row["why"] ?? "" : "手动标记",
                          supports: supports[id] ?? [], checked: Self.read([Knowledge.Check].self, row.row["checked"]) ?? [], editedFields: row.edited(fields),
                              ai: row.written(fields))
         }
