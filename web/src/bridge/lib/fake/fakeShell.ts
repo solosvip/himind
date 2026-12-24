@@ -58,6 +58,7 @@ import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeExtract } from './fakeExtract';
 import { answerKnowledge } from './fakeKnowledge';
+import { rewriteParagraphs } from './fakeKnowledgeChange';
 import { fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
 import { fakeLocal } from './fakeLocal';
 import { fakeTasks } from './fakeTasks';
@@ -215,6 +216,11 @@ export function fakeTransport(): Transport {
     backup: backup.controls,
     local: models.controls,
     extract: extract.controls,
+    rewriteTopic: () => {
+      const was = rewriteParagraphs();
+      deliver({ type: 'kb', ids: [] });
+      return was;
+    },
     articles: new Map(),
     statsAI: fakeStatsAI(),
     statsService: fakeStatsService(),

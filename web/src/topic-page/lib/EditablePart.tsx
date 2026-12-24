@@ -13,11 +13,12 @@ export function EditablePart({ part, topic, run, children }: { part: Part; topic
   const editing = useEditing();
   const mine = editing?.id === part.id ? editing : null;
   const stored = topic.paragraphs.find((one) => one.id === part.id)!;
-  const draft = toDraft(stored.text);
-  const again = (kind: 'paragraph' | 'add', typed: string) => ({ label: '接着改', run: () => startEditing({ kind, id: part.id, draft: typed }) });
+  const base = mine?.base ?? stored.text;
+  const draft = toDraft(base);
+  const again = (kind: 'paragraph' | 'add', typed: string) => ({ label: '接着改', run: () => startEditing({ kind, id: part.id, draft: typed, base }) });
   const save = async (typed: string) => {
     const text = fromDraft(typed, draft.refs);
-    if (text !== stored.text) await run({ op: 'edit', id: part.id, field: 'text', text }, again('paragraph', typed));
+    if (text !== base) await run({ op: 'edit', id: part.id, field: 'text', text }, again('paragraph', typed));
     stopEditing(part.id);
   };
   const add = async (typed: string) => {
@@ -33,7 +34,7 @@ export function EditablePart({ part, topic, run, children }: { part: Part; topic
     openMenu(
       event.currentTarget,
       [
-        { label: '编辑', onSelect: () => startEditing({ kind: 'paragraph', id: part.id }) },
+        { label: '编辑', onSelect: () => startEditing({ kind: 'paragraph', id: part.id, base: stored.text }) },
         { label: '在下面添加一段', onSelect: () => startEditing({ kind: 'add', id: part.id }) },
         ...(stored.ai ? [{ label: '恢复为 AI 写的内容', onSelect: () => void run({ op: 'reset' as const, id: part.id, field: 'text' }) }] : []),
         { kind: 'separator' },

@@ -45,6 +45,15 @@ export function heldTopic(id: string, make: () => object | null): HeldTopic | nu
   return topic;
 }
 
+/** 检查用：沉淀在后台把最后打开的那个主题的每一段都重写了（换了字、换了记号）、名字也改了。回段落原来的字，按段落号 */
+export function rewriteParagraphs(): Record<string, string> {
+  const topic = held.get(last)!;
+  const was = Object.fromEntries(topic.paragraphs.map((one) => [one.id, one.text]));
+  for (const one of topic.paragraphs) one.text = `这一段刚被重写过。[^${topic.claims.at(-1)!.id}]`;
+  topic.name = `${topic.name}（后台改过）`;
+  return was;
+}
+
 /** 记下用户改的一栏：第一次改时把原来的存起来 */
 function keep(one: Own, fields: Record<string, unknown>, field: string, text: string) {
   if (!one.edited_fields.includes(field)) {

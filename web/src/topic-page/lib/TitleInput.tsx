@@ -14,11 +14,13 @@ interface TitleInputProps {
 export function TitleInput({ value, draft, onSave, onCancel }: TitleInputProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
+  // 打开框那一刻的名字：有没有改过照它算。后台这时改了名，没动字就回车不把新名字盖回去
+  const base = useRef(value);
   const end = (text: string | null) => {
     if (done.current) return;
     done.current = true;
     const name = text?.replace(/\s+/g, ' ').trim();
-    if (name && name !== value) onSave(name);
+    if (name && name !== base.current) onSave(name);
     else onCancel();
   };
   const fit = () => fitHeight(field.current!);

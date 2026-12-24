@@ -97,6 +97,8 @@ export interface FakeShellControls {
   local: FakeLocalControls;
   /** 知识库的拆解（fakeExtract.ts） */
   extract: FakeExtractControls;
+  /** 沉淀在后台把正开着的主题的段落重写了；回原来的字 */
+  rewriteTopic(): Record<string, string>;
   /** 统计页「AI 处理」回什么（统计页第 03 张，fakeStats.ts） */
   /** 公众号的一篇存下了什么（第 18 张）：没写的都有原版、不是试读 */
   articles: FakeArticles;

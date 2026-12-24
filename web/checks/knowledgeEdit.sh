@@ -68,6 +68,34 @@ ab screenshot "$shots/知识库-主题页-改一句.png" >/dev/null 2>&1
 ab press Escape >/dev/null
 expect "改一句话时按 Esc：框收掉，什么都没改" "!document.querySelector('.tp-editor')"
 
+ab eval "window.__sent = window.__fakeShell.sent.length; document.querySelector('.tp-proof .tp-pick').click()" >/dev/null
+pick 有争议
+sleep 0.4
+check "换标记时点的就是现在这个：不发出去（防：更新记录里多一句没变化的话）" \
+  "window.__fakeShell.sent.slice(window.__sent).every((m) => m.path !== '/v1/knowledge/change')"
+ab eval "document.querySelector('.tp-say[data-mark=opinion]').click()" >/dev/null
+expect "标记和类别都是「观点」的那一句：依据栏最上面只写一遍" "document.querySelector('.tp-proof header').textContent.split('观点').length === 2"
+
+ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
+pick 编辑
+ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
+ab eval "window.__was = window.__fakeShell.rewriteTopic()" >/dev/null
+sleep 0.4
+ab keyboard type "改到一半时后台重写了。" >/dev/null
+ab press Meta+Enter >/dev/null
+expect "改到一半后台把这一段重写了：存回去的记号还是点「编辑」时那几处（防：〔1〕接到别的说法上，看不出来）" \
+  "(() => { const sent = window.__fakeShell.sent.filter((m) => m.path === '/v1/knowledge/change').map((m) => JSON.parse(m.body))
+    .filter((b) => b.op === 'edit' && b.field === 'text').at(-1);
+   const marks = (s) => (s.match(/\\[\\^[^\\]]+\\]/g) ?? []).join();
+   return sent.text.includes('后台重写了') && marks(window.__was[sent.id]) !== '' && marks(sent.text) === marks(window.__was[sent.id]); })()"
+ab eval "document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
+pick 改名
+ab wait --fn "!!document.querySelector('.tp-title-input')" >/dev/null 2>&1 || true
+ab eval "window.__fakeShell.rewriteTopic()" >/dev/null
+sleep 0.4
+ab press Enter >/dev/null
+expect "改名框开着时后台改了名：没动字就回车，不把后台的新名字盖回去" "!document.querySelector('.tp-title-input') && $title.textContent.endsWith('（后台改过）')"
+
 ab eval "window.__fakeShell.online = false; window.__name = $title.textContent; document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
 pick 改名
 ab wait --fn "!!document.querySelector('.tp-title-input')" >/dev/null 2>&1 || true

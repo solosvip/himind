@@ -207,6 +207,9 @@ check "卡在树那一块里、不盖住提问的框（防：卡半截在外面�
   "(() => { const c = document.querySelector('.kt-peek').getBoundingClientRect(), f = document.querySelector('.kt-field').getBoundingClientRect(),
      a = document.querySelector('.kt-ask').getBoundingClientRect();
      return c.left >= f.left && c.right <= f.right && c.top >= f.top && c.bottom <= a.top; })()"
+check "名单上头那根线和下面那根左右对齐（防：一长两短）" \
+  "(() => { const h = document.querySelector('.kt-peek[data-list] h3').getBoundingClientRect(),
+     o = document.querySelector('.kt-peek-one').getBoundingClientRect(); return h.left === o.left && h.right === o.right; })()"
 ab screenshot "$shots/知识树-小卡.png" >/dev/null 2>&1
 ab mouse move 700 880 >/dev/null
 expect "移开：卡收掉、树照原样（防：卡一直挂着挡住别的）" "!document.querySelector('.kt-peek') && !document.querySelector('.kt-field[data-hot]')"
