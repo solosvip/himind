@@ -1,8 +1,8 @@
-// 列表那一栏工具栏右边那一组：挑了几条时对它们的操作；知识库的放大镜；作者目录的排法；列表的筛选、文件排法、在此页中搜索。
+// 列表那一栏工具栏右边那一组：挑了几条时对它们的操作；知识库的提问、主题页的星标和更多；作者目录的排法；列表的筛选、文件排法、在此页中搜索。
 // 哪样都没有的时候回 false：那一组整个不出现。
 import type { ReactNode } from 'react';
 import { DirectorySortControl } from '../../authors';
-import type { Item } from '../../bridge';
+import type { Item, WindowShell } from '../../bridge';
 import { CapButton, Capsule, Segmented } from '../../parts';
 import type { Source } from '../../sources';
 import { FileSortControl } from './fileSort';
@@ -15,7 +15,7 @@ interface PaneToolsOptions {
   listed: boolean;
   picked: readonly Item[];
   pickedRun: PickedRun;
-  kb: boolean;
+  kb: false | { shell: WindowShell; path: readonly string[] };
   directory: boolean;
   /** 列表的筛选那几样：废纸篓里、一条都没收过时没有 */
   filtering: boolean;
@@ -31,7 +31,7 @@ interface PaneToolsOptions {
 
 export function paneTools(o: PaneToolsOptions): ReactNode {
   if (o.listed && o.picked.length) return <PickedTools items={o.picked} run={o.pickedRun} />;
-  if (o.kb) return <KbTools />;
+  if (o.kb) return <KbTools shell={o.kb.shell} path={o.kb.path} />;
   if (o.directory) return <DirectorySortControl />;
   if (!o.listed || !o.filtering) return false;
   return (

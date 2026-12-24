@@ -21,6 +21,9 @@ outside="(() => {
 painted="(() => { const c = document.querySelector('.kt-canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
   let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 2000; })()"
 
+# 换页有过渡：拍走进去以后的图，先等它走完
+arrived() { ab wait --fn "!document.querySelector('.kb-walk')" >/dev/null 2>&1 || true; }
+
 ab set viewport 1440 900 >/dev/null
 open_shell "?sources=all"
 ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
@@ -137,6 +140,7 @@ for size in 1440x900 1100x700 520x400; do
   ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click()" >/dev/null
   expect "主干那一页（$size）：点树上的主干名走进去，一行一个主题，标题写成「知识树 › 咖啡」（防：点了没反应、走进去不知道在哪）" \
     "document.querySelectorAll('.kt-limb .kt-row').length > 3 && document.querySelectorAll('.kt-limb .kt-tile').length > 0 && $crumb === '知识树咖啡'"
+  arrived
   ab screenshot "$shots/知识树-主干-$size.png" >/dev/null 2>&1
   echo "  压着的、出界的：$(ab eval "JSON.stringify([$limb_crowded, $limb_out])" 2>/dev/null | head -c 400)"
   check "主干那一页（$size）：组名、每一行、左边竖写的名字两两不压，不出页面（防：名字长了叠成一团）" \
@@ -153,6 +157,7 @@ ab wait --fn "document.querySelectorAll('.kt-limb .kt-group').length > 0" >/dev/
 ab eval "document.querySelector('.kt-limb .kt-scroll').scrollTop = 120" >/dev/null
 ab eval "document.querySelector('.kt-limb .kt-group').click()" >/dev/null
 expect "点组名再走进一层，标题多一段（防：只能走一层）" "$crumb.startsWith('知识树咖啡') && $crumb.length > 5"
+arrived
 ab screenshot "$shots/知识树-分支.png" >/dev/null 2>&1
 ab eval "document.querySelector('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
 expect "按「返回」回到主干那一页，还停在刚才滚到的地方（防：返回后从头找）" \
@@ -178,6 +183,70 @@ expect "长名单滚到底：最后一行整个露在提问框上头（防：最
      return rows.length > 0 && Math.max(...rows.map((el) => el.getBoundingClientRect().bottom)) < ask.top; })()"
 check "长名单只画看得见的那一截（防：几百个主题时页面卡）" \
   "document.querySelectorAll('.kt-limb .kt-row').length < 30 && document.querySelectorAll('.kt-limb .kt-tile').length <= 4"
+arrived
 ab screenshot "$shots/知识树-长名单到底.png" >/dev/null 2>&1
 ab eval "document.querySelector('.kt-limb .kt-scroll').scrollTop = 800" >/dev/null
 ab screenshot "$shots/知识树-长名单中间.png" >/dev/null 2>&1
+
+# 停在叶子上出小卡。叶子在名字下面那一截：指针移到「冲煮」那根茎名字下面
+ab set viewport 1440 900 >/dev/null
+open_shell "?sources=all"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+ab wait --fn "document.querySelectorAll('.kt-name').length > 10" >/dev/null 2>&1 || true
+leaf="(() => { const r = [...document.querySelectorAll('.kt-name')].find((el) => el.textContent === '冲煮').getBoundingClientRect();
+  return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.bottom + 18); })()"
+at=$(ab eval "$leaf"); ab mouse move ${=at//\"/} >/dev/null
+expect "停在叶子上：出小卡，上面是这根茎的主题名单，指着的那一个写着一句话和收藏（防：非得点进去才知道是什么）" \
+  "!!document.querySelector('.kt-peek[data-list] li[data-on]') && !!document.querySelector('.kt-peek-one .tp-from')"
+check "别的名字退下去，指着的那根留着（防：看不出卡说的是哪一根）" \
+  "getComputedStyle(document.querySelector('.kt-name[data-hot]')).opacity === '1' \
+    && [...document.querySelectorAll('.kt-name:not([data-hot])')].every((el) => getComputedStyle(el).opacity === '0.26')"
+sleep 0.4
+check "卡在树那一块里、不盖住提问的框（防：卡半截在外面，框点不着）" \
+  "(() => { const c = document.querySelector('.kt-peek').getBoundingClientRect(), f = document.querySelector('.kt-field').getBoundingClientRect(),
+     a = document.querySelector('.kt-ask').getBoundingClientRect();
+     return c.left >= f.left && c.right <= f.right && c.top >= f.top && c.bottom <= a.top; })()"
+ab screenshot "$shots/知识树-小卡.png" >/dev/null 2>&1
+ab mouse move 700 880 >/dev/null
+expect "移开：卡收掉、树照原样（防：卡一直挂着挡住别的）" "!document.querySelector('.kt-peek') && !document.querySelector('.kt-field[data-hot]')"
+at=$(ab eval "$leaf"); ab mouse move ${=at//\"/} >/dev/null
+ab wait --fn "!!document.querySelector('.kt-peek li[data-on]')" >/dev/null 2>&1 || true
+ab eval "window.__leaf = document.querySelector('.kt-peek li[data-on] span').textContent" >/dev/null
+ab mouse down >/dev/null; ab mouse up >/dev/null
+expect "点在叶子上：走进那一个主题，不是走进整个分支（防：点哪片都进同一页）" "document.querySelector('.tp-art h1')?.textContent === window.__leaf"
+no_page_errors "知识库：停在叶子上"
+
+# 走进去的过渡：换页时盖一张画布走过去，走完撤掉；开了「减弱动态效果」直接换
+ab set viewport 1440 900 >/dev/null
+open_shell "?sources=all"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click();
+  setTimeout(() => { const c = document.querySelector('.kb-walk');
+    window.__mid = !!c && c.isConnected && c.getBoundingClientRect().width > 100 && c.parentElement.classList.contains('scroller'); }, 250);
+  window.__walking = (() => { const c = document.querySelector('.kb-walk'); if (!c) return false;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 2000; })()" >/dev/null
+check "走进主干：旧页的线和名字停在一张画布上、接着走过去（防：页面硬切，看不出从哪走到哪）" "window.__walking === true"
+ab wait --fn "window.__mid !== undefined" >/dev/null 2>&1 || true
+ab screenshot "$shots/知识树-走进主干.png" >/dev/null 2>&1
+check "走到一半：画布还在页面上、垫在新页底下（防：换页时整栏重建把画布一起带走，只剩文字淡进来）" "window.__mid === true"
+expect "走完画布撤掉，新页自己的线和名字露出来（防：画布一直盖着，新页是空的）" \
+  "!document.querySelector('.kb-walk') && !('kbWalking' in document.documentElement.dataset) && document.querySelectorAll('.kt-limb .kt-row').length > 3"
+ab eval "document.querySelector('.kt-limb .kt-row:not([data-soft]):not(.kt-more)').click()" >/dev/null
+sleep 0.3
+ab screenshot "$shots/知识树-走进主题.png" >/dev/null 2>&1
+expect "走进主题也走完了（防：主题页的题目一直藏着）" \
+  "!document.querySelector('.kb-walk') && getComputedStyle(document.querySelector('.tp-art h1')).visibility === 'visible'"
+ab eval "document.querySelector('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
+sleep 0.3
+ab screenshot "$shots/知识树-走回来.png" >/dev/null 2>&1
+arrived
+ab set media light reduced-motion >/dev/null
+ab eval "document.querySelector('.list-pane .tb-crumb button').click(); window.__walking = !!document.querySelector('.kb-walk')" >/dev/null
+check "开了「减弱动态效果」：直接换页，不走（防：看着晕的人被晃）" \
+  "window.__walking === false && matchMedia('(prefers-reduced-motion: reduce)').matches"
+ab set media light >/dev/null
+no_page_errors "知识库：走进去走回来"

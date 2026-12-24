@@ -7,8 +7,8 @@ import type { Stone } from './grow';
 import { leafTier } from './picture';
 import type { Grain, Target } from './plan';
 
-/** 图例里的小叶子：四档绿里的第几档 */
-function Leaflet({ tier }: { tier: number }) {
+/** 图例和小卡里的小叶子：四档绿里的第几档 */
+export function Leaflet({ tier }: { tier: number }) {
   return (
     <svg className="kt-leaf" viewBox="-8 -14 16 16" aria-hidden style={{ '--kt-leaf': `var(--c-kb-leaf-${tier + 1})` } as CSSProperties}>
       <path d={leafPath(12)} />

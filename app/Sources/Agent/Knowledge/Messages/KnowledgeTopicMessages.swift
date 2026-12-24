@@ -86,6 +86,8 @@ extension Knowledge {
         var text: String
         /// 它说的那几句后来变了，等着重写
         var stale: Bool?
+        /// 用户改过的段：AI 原来写的是什么（自己添的段没有）
+        var ai: [String: String]?
     }
 
     struct Gap: Codable, Sendable, Equatable {

@@ -36,7 +36,7 @@ extension KnowledgeStore {
             row["id"].map { id in
                 Knowledge.Paragraph(id: id, facet: row["facet"], by: row.mine["text"] == nil ? .ai : .user,
                     text: KnowledgePage.keeping(files, in: row["text"] ?? ""),
-                                    stale: row.int("stale") == 1 ? true : nil)
+                    stale: row.int("stale") == 1 ? true : nil, ai: row.written(["text"]))
             }
         }
         // 段照它写的那一面排；用户自己加的、不归哪一面的在最后

@@ -1,0 +1,39 @@
+/* 停在叶子上出的小卡：名字横着写，宋体。指着的那根茎的线亮着，别的名字退下去。 */
+.kt-field[data-hot] > .kt-name:not([data-hot]), .kt-field[data-hot] > .kt-trunk:not([data-hot]) { opacity: .26; }
+.kt-field[data-hot] > .kt-date { opacity: .5; }
+
+.kt-peek {
+  position: absolute; z-index: var(--z-sticky); display: flex; flex-direction: column; width: var(--kb-peek-w); box-sizing: border-box; overflow: hidden;
+  padding: var(--sp-16) var(--kb-s18) var(--kb-s15);
+  border-radius: var(--r-float); background: var(--c-block); box-shadow: var(--sh-float); text-align: left;
+  animation: kt-peek-in var(--dur-fast) linear;
+}
+/* 只给看的卡不挡指针：挪过去照样能点到底下的叶子 */
+.kt-peek:not([data-list]) { pointer-events: none; }
+@keyframes kt-peek-in { from { opacity: 0; } }
+.kt-peek > * { flex: none; }
+.kt-peek h3 { margin: 0; font: var(--type-kb-group); text-wrap: balance; color: var(--c-text); }
+.kt-peek h3 span { margin-left: var(--sp-8); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.kt-peek[data-list] { padding: var(--kb-s14) var(--sp-8) var(--sp-8); }
+.kt-peek[data-list] h3 { padding: 0 var(--kb-s10); }
+/* 地方不够时缩的是名单 */
+.kt-peek > .kt-peek-list {
+  flex: 0 1 auto; min-height: var(--sp-48); max-height: var(--kb-peek-list); margin: var(--sp-8) 0 0; padding: var(--sp-6) 0 0; overflow-y: auto;
+  list-style: none; border-top: 1px solid var(--c-kb-line);
+}
+.kt-peek-list button {
+  display: grid; grid-template-columns: var(--sp-16) 1fr; gap: var(--kb-s9); align-items: start; width: 100%; margin: 0;
+  padding: var(--sp-6) var(--kb-s10); border: 0; border-radius: var(--r-row); background: none; appearance: none; text-align: left;
+  font: var(--type-kb-peek); color: var(--c-text); cursor: pointer;
+}
+.kt-peek-list .kt-leaf { margin-top: var(--sp-2); }
+.kt-peek-list li[data-on] button, .kt-peek-list button:hover { background: var(--c-fill); }
+.kt-peek-one { margin: var(--sp-8) var(--kb-s10) 0; padding-bottom: var(--sp-6); border-top: 1px solid var(--c-kb-line); }
+.kt-peek-one:empty { display: none; }
+.kt-peek-in { margin: var(--kb-s10) 0 0; padding: 0; list-style: none; }
+.kt-peek-in li {
+  display: grid; grid-template-columns: var(--sp-16) minmax(0, 1fr); gap: var(--kb-s9); align-items: center; height: var(--sp-24);
+  font: var(--type-caption); color: var(--c-text);
+}
+.kt-peek-in li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kt-peek > small, .kt-peek-one > small { display: block; margin-top: var(--sp-4); font: var(--type-caption); color: var(--c-text-2); }

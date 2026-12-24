@@ -67,6 +67,15 @@ describe('一个方面里的几块（后台只存成一段字）', () => {
   });
 });
 
+describe('换了行的接起来', () => {
+  it('英文、数字两边补空格，中文直接接（防：两个英文词粘成一个）', () => {
+    const said = (text: string) => readBlocks(text)[0]!.lines[0]![0]!.body.map((one) => one.text).join('');
+    expect(said('open the\nterminal, then\n2 lines')).toBe('open the terminal, then 2 lines');
+    expect(said('先磨细\n再提水温')).toBe('先磨细再提水温');
+    expect(said('装好 Node\n之后再试')).toBe('装好 Node之后再试');
+  });
+});
+
 describe('直接写在句子里的网址', () => {
   it('能点；到汉字、中文标点、右括号为止，末尾的英文句号不算', () => {
     const urls = (text: string) => pieces(text).flatMap((one) => (one.url ? [one.url] : []));

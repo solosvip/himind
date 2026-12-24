@@ -1,0 +1,10 @@
+/* 知识树停在一个主题上的小卡：一句话、最近三条收藏。 */
+.tp-peek p, .tp-peek-none {
+  display: -webkit-box; margin: var(--sp-6) 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
+  font: var(--type-kb-peek); color: var(--c-text);
+}
+.tp-peek ol { margin: var(--sp-12) 0 0; padding: var(--sp-8) 0 0; list-style: none; border-top: 1px solid var(--c-kb-line); }
+.tp-peek ol:empty { display: none; }
+.tp-peek small {
+  display: block; margin-top: var(--sp-4); padding-left: calc(var(--kb-src-icon) + var(--kb-s7)); font: var(--type-caption); color: var(--c-text-2);
+}

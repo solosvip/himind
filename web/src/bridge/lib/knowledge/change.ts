@@ -13,9 +13,11 @@ export type KnowledgeChange =
   | { op: 'merge'; ids: readonly string[]; into: string }
   /** 在一个主题里添一段自己写的 */
   | { op: 'create'; kind: 'paragraph'; to: string; text: string }
+  /** 段落照新的顺序排 */
+  | { op: 'order'; ids: readonly string[] }
   | { op: 'remove'; id: string }
   | { op: 'undo'; turn: string };
 
-/** turn 是这一回的编号；topics 是动到的主题；id 是新添出来的那一样 */
-export const changed = record({ turn: text, topics: list(text), id: maybe(text) });
+/** turn 是这一回的编号；topics 是动到的主题；id 是新添出来的那一样；kept 是撤回时因为后来又改过而没退的 */
+export const changed = record({ turn: text, topics: list(text), id: maybe(text), kept: maybe(list(text)) });
 export type Changed = Read<typeof changed>;

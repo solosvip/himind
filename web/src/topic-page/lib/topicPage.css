@@ -4,6 +4,8 @@
 .tp-scroll {
   position: absolute; inset: 0; overflow-y: auto;
   mask-image: linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
+  /* 滚到某处时也让开这一截：编辑框、焦点不躲到提问框后面 */
+  scroll-padding-bottom: calc(var(--sp-48) + var(--sp-48) + var(--sp-24));
 }
 .tp-in {
   position: relative; width: min(1500px, 100%); min-height: 100%; box-sizing: border-box;
@@ -144,7 +146,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-entries li { padding: var(--sp-4) 0; font: var(--type-kb-more); }
 .tp-raw li { padding-bottom: var(--sp-20); }
 .tp-raw p { margin: var(--sp-2) 0 0; font: var(--type-kb-raw); }
-.tp-history { display: grid; grid-template-columns: var(--kb-date-w) minmax(0, 1fr); column-gap: var(--kb-s14); }
+.tp-history { display: grid; grid-template-columns: var(--kb-date-w) minmax(0, 1fr) auto; column-gap: var(--kb-s14); }
 .tp-history li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: var(--kb-s5) 0; font: var(--type-kb-ring); }
 .tp-history time { font: var(--type-kb-date); font-variant-numeric: tabular-nums; color: var(--c-text-2); white-space: nowrap; }
 
