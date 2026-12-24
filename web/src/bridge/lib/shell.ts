@@ -51,6 +51,7 @@ import { phoneApi, type PhoneApi } from './phoneApi';
 import { starsApi, type StarsApi } from './starsApi';
 import { backupApi, type BackupApi } from './backupApi';
 import { importApi, type ImportApi } from './importProtocol';
+import { coversApi, type ProjectCoversApi } from './coversProtocol';
 import { higithubApi, type HiGitHubApi } from './higithubProtocol';
 import { introsApi, INTROS_PATHS, type ProjectIntrosApi } from './introsProtocol';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
@@ -221,6 +222,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   higithub: HiGitHubApi;
   /** AI 写 GitHub 项目的中文介绍（GitHub这条线第 08 张） */
   intros: ProjectIntrosApi;
+  /** 给 GitHub 项目换封面（GitHub这条线第 09 张） */
+  covers: ProjectCoversApi;
   backup: BackupApi;
   oldTweets: ImportApi;
   /** 补下载、删掉已下载的（媒体下载第 02 张） */
@@ -319,6 +322,7 @@ export function createShell(transport: Transport): WindowShell {
   };
   const backup = backupApi({ get, send, pickFolder: () => pick('folder') });
   const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') }), intros = introsApi({ get, send });
+  const covers = coversApi({ send, pick: () => pick('cover-image') });
   const oldTweets = importApi({ get, send, pick: () => pick('tweet-database') });
   const backfill = backfillApi({ get, send });
   const mediaFiles = mediaFilesApi({ send });
@@ -449,7 +453,7 @@ export function createShell(transport: Transport): WindowShell {
       return read('save', await ask((id) => ({ type: 'save', id, src, format, name: short, ...(folder && { folder }) })), parseSaved, '导出图片的结果');
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
-    settings, ai, chatgpt, phone, stars, higithub, intros, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
+    settings, ai, chatgpt, phone, stars, higithub, intros, covers, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
   };
 }
 

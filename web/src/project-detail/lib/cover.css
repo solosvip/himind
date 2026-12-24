@@ -1,0 +1,67 @@
+/* 封面右下角的「更换封面」和它打开的小面板（GitHub这条线第 09 张）。只引用令牌 */
+.project-detail-cover { position: relative; }
+
+/* 压在图上的深色胶囊：平时不出来，不挡封面；指着封面、键盘走到、面板开着、正在换时出来。
+   封面可能是白底的（星图），底比张数、时长那种小角标深一档，13 号白字才看得清 */
+.cover-act {
+  position: absolute;
+  right: var(--sp-12);
+  bottom: var(--sp-12);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  height: var(--h-btn);
+  padding: 0 var(--sp-12);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-scrim-hover);
+  -webkit-backdrop-filter: var(--scrim-blur);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-ui-medium);
+  color: var(--c-on-scrim);
+  opacity: 0;
+  transition: opacity var(--dur-fast), background var(--dur-fast);
+}
+
+.project-detail-cover:hover > .cover-act,
+.cover-act:is(:focus-visible, [aria-expanded='true'], [data-busy]) { opacity: 1; }
+.cover-act:is(:hover, [aria-expanded='true']):not([data-busy]) { background: var(--c-player-bar); }
+.cover-act > .status-dot[data-state] { background: currentColor; }
+.cover-act:focus-visible { outline: var(--focus-w) solid var(--c-focus); }
+
+.panel:has(> .cover-pick) { width: calc(2 * var(--project-thumb-w) + var(--sp-8) + 2 * (var(--sp-6) + var(--sp-6))); }
+
+/* 两张一排；多了在面板里滚 */
+.cover-pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-12) var(--sp-8);
+  max-height: calc(100vh - 2 * var(--sp-8) - 2 * var(--sp-6));
+  padding: var(--sp-6);
+  overflow: auto;
+  box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+.cover-choice {
+  display: grid;
+  gap: var(--sp-6);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  text-align: center;
+}
+.cover-choice > .picture,
+.cover-choice-add { width: 100%; aspect-ratio: 2 / 1; border-radius: var(--r-row); box-sizing: border-box; }
+.cover-choice > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover-choice:hover > span:last-child,
+.cover-choice[aria-pressed='true'] > span:last-child { color: var(--c-text); }
+.cover-choice:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-2); }
+
+/* 自己选一张：虚线框，中间一个加号 */
+.cover-choice-add { display: grid; place-items: center; border: 1px dashed var(--c-text-3); color: var(--c-icon); }
+.cover-choice:hover > .cover-choice-add { background: var(--c-hover); color: var(--c-text); }

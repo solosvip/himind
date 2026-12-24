@@ -19,6 +19,7 @@ import type { FakeStatsAI, FakeStatsKnowledge, FakeStatsService } from './fakeSt
 import type { FakeTelegramControls } from './fakeTelegram';
 import type { FakeHiGitHubControls } from './fakeHiGitHub';
 import type { FakeIntrosControls } from './fakeIntroWriting';
+import type { FakeCoversControls } from './fakeProjectCovers';
 import type { FakeStarsControls } from './fakeStars';
 import type { FakeTranslateControls } from './fakeTranslate';
 import type { FakeVideoControls } from './fakeVideo';
@@ -99,6 +100,8 @@ export interface FakeShellControls {
   higithub: FakeHiGitHubControls;
   /** AI 写 GitHub 项目的介绍（GitHub这条线第 08 张） */
   intros: FakeIntrosControls;
+  /** 给 GitHub 项目换封面（GitHub这条线第 09 张） */
+  covers: FakeCoversControls;
   /** 设置「备份」：设过密码没有、目的地、选文件夹回哪个（第 27 张工单） */
   backup: FakeBackupControls;
   /** 本地模型、本地处理一上来是什么样（第 34 张工单） */

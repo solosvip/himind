@@ -38,6 +38,9 @@ enum ImageCoder {
         try encode(scaledForList(decode(data)), quality: thumbnailQuality)
     }
 
+    /// 缩到最多这么宽，留得清楚一点（以后换上时照设置再转一回）
+    static func fitted(_ data: Data, width: Int) throws(Failure) -> Data { try encode(scaled(decode(data), width: width), quality: 92) }
+
     /// 动图、拖进来的视频的缩略图：取一帧。动图取第一帧；视频（cover）取第 1 秒那一帧（开头常常是黑的），不到 2 秒的取正中间
     static func thumbnail(ofClip file: URL, cover: Bool = false) async throws(Failure) -> Data {
         let asset = AVURLAsset(url: file)
@@ -79,8 +82,10 @@ enum ImageCoder {
     }
 
     /// 比列表两倍宽还宽的缩到那么宽，高按比例；比 9:16 还高的上下各裁一点，留中间。不够宽也不太高的原样
-    private static func scaledForList(_ image: CGImage) throws(Failure) -> CGImage {
-        let width = min(image.width, thumbnailWidth)
+    private static func scaledForList(_ image: CGImage) throws(Failure) -> CGImage { try scaled(image, width: thumbnailWidth) }
+
+    private static func scaled(_ image: CGImage, width most: Int) throws(Failure) -> CGImage {
+        let width = min(image.width, most)
         let height = max(1, Int((Double(image.height) * Double(width) / Double(image.width)).rounded()))
         let kept = min(height, Int((Double(width) * thumbnailTallest).rounded()))
         guard width != image.width || kept != height else { return image }

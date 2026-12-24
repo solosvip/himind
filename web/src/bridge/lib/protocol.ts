@@ -9,7 +9,7 @@ import type { ImageFormat } from './saveProtocol';
 
 export { isCount, isFields, isInteger } from './guards';
 /** 叫外框弹面板选什么（pick） */
-export type PickWhat = 'folder' | 'tweet-database' | 'higithub-export';
+export type PickWhat = 'folder' | 'tweet-database' | 'higithub-export' | 'cover-image';
 export { parseSized } from './cardFacts';
 
 /** 外框只转这几条路（WindowAPI.forwarded）：列表的一段、按编号再要几条、时间轴的条数；设置页的几条在 settingsProtocol.ts，

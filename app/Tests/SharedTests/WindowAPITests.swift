@@ -63,7 +63,7 @@ import Testing
             .union(["/v1/backup/restore", "/v1/backup/restore/check", "/v1/backup/restore/start", "/v1/backup/restore/pause"])
             .union(["/v1/backup/tidy", "/v1/backup/tidy/decide", "/v1/backup/tidy/erase"])
             .union(["/v1/import/higithub", "/v1/import/higithub/look", "/v1/import/higithub/start", "/v1/import/higithub/readmes"])
-            .union(["/v1/github/intros", "/v1/github/intros/write"])
+            .union(["/v1/github/intros", "/v1/github/intros/write"]).union(["/v1/github/covers/use", "/v1/github/covers/add"])
             .union(["/v1/import/tweets", "/v1/import/tweets/start", "/v1/import/tweets/pause"]).union(BackfillAPI.paths).union(VideoAPI.paths)
             .union(["/v1/items/wechat-video"])
             .union(["/v1/github/stars", "/v1/github/stars/user", "/v1/github/stars/start", "/v1/github/stars/look", "/v1/github/stars/key",

@@ -63,8 +63,10 @@ extension Library {
     private func savedProject(item: Int64, folder: String) throws -> SavedArticle.Reply? {
         guard try database.detailItem(item)?.source == Source.github.id,
               let raw = try existingRawData(in: root.appending(path: folder, directoryHint: .isDirectory)),
-              case (var facts, let readme)? = GitHubAdapter.page(in: raw) else { return nil }
-        facts.intro = GitHubIntro.read(in: root.appending(path: folder, directoryHint: .isDirectory))
+              case (var facts, let readme, let natural)? = GitHubAdapter.page(in: raw) else { return nil }
+        let home = root.appending(path: folder, directoryHint: .isDirectory)
+        facts.intro = GitHubIntro.read(in: home)
+        facts.covers = covers(of: item, in: home, natural: natural)
         facts.introState = try introState(of: item, written: facts.intro != nil)
         if readme == nil { facts.readme = try database.readmes.state(of: item).map { .init(problem: $0.isEmpty ? nil : $0) } }
         return SavedArticle.Reply(original: false, trial: false, text: try readme.map { try readable($0, item: item) },

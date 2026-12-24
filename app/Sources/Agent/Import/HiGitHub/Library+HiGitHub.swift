@@ -29,7 +29,7 @@ extension Library {
             capture.published = project.at
             _ = try collect(capture, dated: Dated(at: project.at, old: true)) { folder in
                 if let intro = project.intro { try GitHubIntro.write(intro, to: folder) }
-                if let picture { try ProjectCover.put(picture, named: Self.movedCover, in: folder) }
+                if let picture { try ProjectCover.put(picture, named: ProjectCover.moved, in: folder) }
             }
         }
         guard let item = try database.item(source: Source.github.id, sourceId: project.id)?.id else { return false }
@@ -46,14 +46,12 @@ extension Library {
         return had == nil
     }
 
-    /// 封面的文件名：同一个项目再导一次还是这个名字，不重复存
-    private static let movedCover = "HiGitHub"
-
     /// 已经有的补上缺的
     private func fill(_ item: Int64, folder: String, _ project: HiGitHubExport.Project, _ picture: Data?) throws {
         let home = root.appending(path: folder, directoryHint: .isDirectory)
         if let picture, ProjectCover.address(in: home) == nil, let raw = try existingRawData(in: home), let found = try database.detailItem(item) {
-            try ProjectCover.put(picture, named: Self.movedCover, in: home)
+            try keepOriginalCover(item: item, in: home, natural: GitHubAdapter.page(in: raw)?.cover)
+            try ProjectCover.put(picture, named: ProjectCover.moved, in: home)
             try rebuild(item: item, source: .github, raw: raw, saved: found.savedAt, in: home, rule: .init(download: try downloadsMedia(.github)))
         }
         if let intro = project.intro, GitHubIntro.read(in: home) == nil { try saveIntro(intro, item: item, later: true) }

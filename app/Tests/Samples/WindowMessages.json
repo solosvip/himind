@@ -1482,6 +1482,25 @@
       "path": "/v1/github/intros/write",
       "body": "{\"id\":7}"
     },
+    "pickCover": {
+      "type": "pick",
+      "id": 978,
+      "what": "cover-image"
+    },
+    "addCover": {
+      "type": "request",
+      "id": 979,
+      "method": "POST",
+      "path": "/v1/github/covers/add",
+      "body": "{\"id\":7,\"path\":\"/Users/someone/Pictures/lamp.png\"}"
+    },
+    "useCover": {
+      "type": "request",
+      "id": 980,
+      "method": "POST",
+      "path": "/v1/github/covers/use",
+      "body": "{\"id\":7,\"name\":\"original\"}"
+    },
     "openStarsKey": {
       "type": "open",
       "url": "https://github.com/settings/personal-access-tokens/new?name=himind&description=Read+my+starred+repositories&expires_in=none&starring=read"
@@ -2566,7 +2585,12 @@
         "tech": ["Swift"]
       },
       "readme": { "problem": "项目不存在，或已设为私密" },
-      "intro_state": { "phase": "failed", "problem": "密钥不对" }
+      "intro_state": { "phase": "failed", "problem": "密钥不对" },
+      "covers": [
+        { "name": "original", "kind": "original", "current": false, "src": "https://covers.example.com/lamp.png" },
+        { "name": "HiGitHub", "kind": "moved", "current": false, "src": "himind://files/cover/7/HiGitHub" },
+        { "name": "own-1795058400", "kind": "own", "at": "2026-11-19T03:20:00Z", "current": true, "src": "himind://files/cover/7/own-1795058400" }
+      ]
     }
   },
   "savedArticle": {

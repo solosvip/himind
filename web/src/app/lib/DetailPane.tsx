@@ -205,6 +205,7 @@ export function DetailPane(props: DetailPaneProps) {
                 onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                 onOpen={() => openOriginal(props.shell, shown)}
                 onIntro={() => askIntro(props.shell, shown, props.onPickModel)}
+                covers={props.shell.covers}
                 onPickModel={props.onPickModel}
               />
             ) : (

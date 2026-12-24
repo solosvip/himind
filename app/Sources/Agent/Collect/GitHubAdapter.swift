@@ -52,11 +52,11 @@ struct GitHubAdapter: SourceAdapter {
         return DetailParts(root: root)
     }
 
-    /// 详情上半截写的几样，加上说明书（图写 图片/<n>.webp）；原始数据读不懂是 nil
-    static func page(in raw: JSONValue) -> (facts: SavedArticle.Project, readme: String?)? {
-        guard let project = try? GitHubProject(raw["raw"]), let article = try? GitHubContents.article(project) else { return nil }
+    /// 详情上半截写的几样，加上说明书（图写 图片/<n>.webp）、项目自己的封面在哪个网址；原始数据读不懂是 nil
+    static func page(in raw: JSONValue) -> (facts: SavedArticle.Project, readme: String?, cover: String?)? {
+        guard let project = try? GitHubProject(raw["raw"]), let (article, cover) = try? GitHubContents.page(project) else { return nil }
         let facts = SavedArticle.Project(topics: project.topics, website: project.website, license: project.license, archived: project.archived)
-        return (facts, article.blocks.isEmpty ? nil : article.blocks.joined(separator: "\n\n") + "\n")
+        return (facts, article.blocks.isEmpty ? nil : article.blocks.joined(separator: "\n\n") + "\n", cover)
     }
 
     func authorURL(id: String, handle: String) -> String { "https://github.com/" + handle }

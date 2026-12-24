@@ -11,10 +11,32 @@ extension WindowMessageSamplesTests {
                                  aliases: ["台灯遥控器"], tags: ["智能家居"], tech: ["Swift"])
         let facts = SavedArticle.Project(topics: ["lamp", "command-line"], website: "https://lamp.example.com", license: "MIT", archived: true, intro: intro,
                                          readme: .init(problem: "项目不存在，或已设为私密"),
-                                         introState: .init(phase: .failed, problem: "密钥不对"))
+                                         introState: .init(phase: .failed, problem: "密钥不对"), covers: Self.covers)
         let readme = "# 小台灯\n\n先看[怎么装](#怎么装)。\n\n## 怎么装\n\n开灯。\n"
         #expect(try written(SavedArticle.Reply(original: false, trial: false, text: readme, project: facts)) == json(sample("savedProject")))
         let bare = SavedArticle.Project(topics: [], website: nil, license: nil, archived: false)
-        #expect(try written(bare) == json(["topics": [String](), "archived": false] as [String: Any]))
+        #expect(try written(bare) == json(["topics": [String](), "archived": false, "covers": [String]()] as [String: Any]))
+    }
+
+    static let covers: [ProjectCoverAPI.Choice] = [
+        .init(name: "original", kind: .original, src: "https://covers.example.com/lamp.png"),
+        .init(name: "HiGitHub", kind: .moved, src: ListImage.cover(item: 7, name: "HiGitHub")?.string),
+        .init(name: "own-1795058400", kind: .own, at: Date(timeIntervalSince1970: 1_795_058_400), current: true,
+              src: ListImage.cover(item: 7, name: "own-1795058400")?.string),
+    ]
+
+    @Test("给项目换封面（第 09 张）：网页选文件、放进一张、换成哪一张，外框读得懂、转得过去") func projectCovers() throws {
+        typealias API = ProjectCoverAPI
+        #expect(BridgeMessage.parse(try sample("webToShell", "pickCover")) == .pick(id: 978, what: .coverImage))
+        #expect(!BridgeMessage.Pick.coverImage.isFolder)
+        let sent: [(String, Int, String, String)] = [
+            ("addCover", 979, API.add, #"{"id":7,"path":"/Users/someone/Pictures/lamp.png"}"#), ("useCover", 980, API.use, #"{"id":7,"name":"original"}"#),
+        ]
+        for (name, id, path, body) in sent {
+            #expect(BridgeMessage.parse(try sample("webToShell", name)) == .request(id: id, method: "POST", path: path, body: body), "\(name)")
+        }
+        #expect(API.paths == Set(sent.map(\.2)) && API.paths.isSubset(of: WindowAPI.forwarded), "防：后台加了路，外框没放行")
+        #expect(try WindowAPI.decoder.decode(API.Add.self, from: Data(sent[0].3.utf8)) == .init(id: 7, path: "/Users/someone/Pictures/lamp.png"))
+        #expect(try WindowAPI.decoder.decode(API.Use.self, from: Data(sent[1].3.utf8)) == .init(id: 7, name: "original"))
     }
 }
