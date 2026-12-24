@@ -30,6 +30,8 @@ describe('名字怎么飞', () => {
     expect([flown![0][0]!.x, flown![1][0]!.x, flown![1][0]!.alpha]).toEqual([10, 300, 1]);
     expect(gone![1][0]!.alpha).toBe(0);
     expect(gone![1][0]!.x).toBeGreaterThan(90);
+    // 往外挪的名字字距不变（防：一个字一个字被推开）
+    expect(gone![1][1]!.x - gone![1][0]!.x).toBe(20);
     expect([come![0][0]!.alpha, come![0][0]!.x, come![1][0]!.x]).toEqual([0, 500, 500]);
   });
   it('同一个号两页字数不一样（一页缩短了写）：旧的淡出、新的淡进，不硬对', () => {

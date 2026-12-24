@@ -24,11 +24,13 @@ export function wayOf(into: Point | null, back: Point | null): Way {
 
 /** 两页都写着、字数一样的名字飞过去；只在一页上的淡出淡进（走进去时旧名字往外散，走回来时新名字从外面聚拢） */
 export function nameMoves(from: Names, to: Names, { away, enter }: Way): [readonly Letter[], readonly Letter[]][] {
-  const faded = (letters: readonly Letter[], pushed: boolean) =>
-    letters.map((letter) => {
-      const [x, y] = pushed && away ? away(letter.x, letter.y) : [letter.x, letter.y];
-      return { ...letter, x, y, alpha: 0 };
-    });
+  // 整个名字一起挪：一个字一个字地推，字距会被扯开
+  const faded = (letters: readonly Letter[], pushed: boolean) => {
+    const [first, last] = [letters[0]!, letters[letters.length - 1]!];
+    const [cx, cy] = [(first.x + last.x) / 2, (first.y + last.y) / 2];
+    const [x, y] = pushed && away ? away(cx, cy) : [cx, cy];
+    return letters.map((letter) => ({ ...letter, x: letter.x + x - cx, y: letter.y + y - cy, alpha: 0 }));
+  };
   const moves: [readonly Letter[], readonly Letter[]][] = [];
   const flown = new Set<string>();
   for (const [id, letters] of from) {

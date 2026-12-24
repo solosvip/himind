@@ -32,10 +32,15 @@ export interface LetterPair {
 /** 前后两个名字的字一对一；字数对不上（两页写的不是同一句）就不飞 */
 export function pairLetters(from: readonly Letter[], to: readonly Letter[]): LetterPair[] {
   if (!from.length || from.length !== to.length) return [];
+  // 只淡出或淡进的名字整个一起走：一个一个起步，半路会排成台阶
+  const together = [from, to].some((end) => end.every((letter) => !letter.alpha));
+  // 走在前头的字先动（往右走就从末一个起）：后动的落开一点，不会叠到一起
+  const rightward = to[0]!.x > from[0]!.x;
   return from.map((letter, i) => {
     const next = to[i]!;
     const size = Math.max(letter.size, next.size);
-    const delay = (size > 24 ? 0.05 : 0.14) * (i / from.length);
+    const turn = rightward ? from.length - 1 - i : i;
+    const delay = together ? 0 : (size > 24 ? 0.05 : 0.14) * (turn / from.length);
     return { text: letter.text, from: letter, to: next, size, fonts: [letter.font(size), next.font(size)], delay };
   });
 }
