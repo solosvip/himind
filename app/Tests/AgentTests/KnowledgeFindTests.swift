@@ -14,12 +14,15 @@ import Testing
         return try WindowAPI.decoder.decode(Knowledge.Found.self, from: reply.data)
     }
 
-    @Test("切词：中文两个字一段、英文数字整个词，全角大小写不分；只打一个字也有得找；标点不算")
+    @Test("切词：中文两个字一段、单个汉字另一路、英文数字整个词，全角大小写不分；虚字不单独当线索；只打一个字也有得找；标点不算")
     func words() {
-        #expect(FindWords.query("ＧＰＴ-5 怎么用") == "\"gpt\"* OR \"5\" OR \"怎么\" OR \"么用\"")
-        #expect(FindWords.query("茶") == "\"茶\"")
+        #expect(FindWords.query("ＧＰＴ-5 怎么用") == "pairs : (\"gpt\"* OR \"5\" OR \"怎么\" OR \"么用\")", "怎、么、用都是虚字")
+        #expect(FindWords.query("放盐") == "pairs : (\"放盐\") OR chars : (\"放\" OR \"盐\")")
+        #expect(FindWords.query("的") == "pairs : (\"的\") OR chars : (\"的\")", "只打一个虚字也照找")
         #expect(FindWords.query("，。 ！") == nil)
-        #expect(FindWords.indexed("手冲, V60") == "手冲 手 冲 v60")
+        let stored = FindWords.indexed("手冲, V60")
+        #expect(stored.pairs == "手冲 v60")
+        #expect(stored.chars == "手 冲", "单个汉字另存一份")
     }
 
     @Test("两路的名次合起来：意思那一路占两份；名称里整句有的排最前")

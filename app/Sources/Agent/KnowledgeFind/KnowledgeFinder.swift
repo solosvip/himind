@@ -67,7 +67,7 @@ actor KnowledgeFinder {
             thinking = true
         } else if usable {
             paused = await setup.makeRoom()
-            meaning = await byMeaning(q, instruction: Self.askInstruction, paragraphs: true)
+            meaning = await byMeaning(q, instruction: Self.askInstruction, paragraphs: true, urgent: true)
         }
 
         let order = { (kind: KnowledgeIndex.Kind) in
@@ -101,7 +101,7 @@ actor KnowledgeFinder {
         var meaning: [String] = []
         if await setup.usable(), try await library.knowledgeHasVectors() {
             let instruction = purpose == .placing ? Self.placeInstruction : Self.askInstruction
-            meaning = await byMeaning(text, instruction: instruction, paragraphs: purpose == .naming)?[.topic] ?? []
+            meaning = await byMeaning(text, instruction: instruction, paragraphs: purpose == .naming, urgent: false)?[.topic] ?? []
         }
         return Self.merged(Words(ids: words.ids), meaning, limit: purpose.count)
     }
@@ -120,10 +120,11 @@ actor KnowledgeFinder {
                      ids: found.numbers.compactMap { things[$0]?.key.id })
     }
 
-    /// 三样各自从最像往下；算不成（向量服务出错、起不来）只记日志、回 nil：按字找到的照样给
-    private func byMeaning(_ q: String, instruction: String, paragraphs: Bool) async -> [KnowledgeIndex.Kind: [String]]? {
+    /// 三样各自从最像往下；算不成（向量服务出错、起不来）只记日志、回 nil：按字找到的照样给。
+    /// urgent：用户在等（后台别的本地模型让路）；后台自己归类时不是
+    private func byMeaning(_ q: String, instruction: String, paragraphs: Bool, urgent: Bool) async -> [KnowledgeIndex.Kind: [String]]? {
         do {
-            let query = try await setup.vectors([q], instruction: instruction, urgent: true)[0]
+            let query = try await setup.vectors([q], instruction: instruction, urgent: urgent)[0]
             if query.count != dimensions {
                 try await library.dropKnowledgeVectors(otherThan: query.count * MemoryLayout<Float16>.size)
                 dimensions = query.count

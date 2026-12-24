@@ -80,9 +80,9 @@ final class KnowledgeIndex {
               name TEXT NOT NULL,
               UNIQUE (kind, id)
             );
-            CREATE VIRTUAL TABLE IF NOT EXISTS words_0 USING fts5(body, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
-            CREATE VIRTUAL TABLE IF NOT EXISTS words_1 USING fts5(body, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
-            CREATE VIRTUAL TABLE IF NOT EXISTS words_2 USING fts5(body, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
+            CREATE VIRTUAL TABLE IF NOT EXISTS words_0 USING fts5(pairs, chars, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
+            CREATE VIRTUAL TABLE IF NOT EXISTS words_1 USING fts5(pairs, chars, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
+            CREATE VIRTUAL TABLE IF NOT EXISTS words_2 USING fts5(pairs, chars, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
             CREATE TABLE IF NOT EXISTS pieces (
               thing INTEGER NOT NULL,
               seq INTEGER NOT NULL,
@@ -144,8 +144,10 @@ final class KnowledgeIndex {
     /// 整个重做：清空，全部记进待办
     func restart(_ keys: [Key], at mark: Mark) throws {
         try database.transaction {
-            for table in ["meta", "things", "words_0", "words_1", "words_2", "pieces", "links", "todo"] {
-                try database.execute("DELETE FROM \(table)")
+            for table in ["meta", "things", "pieces", "links", "todo"] { try database.execute("DELETE FROM \(table)") }
+            for kind in Kind.allCases {
+                let table = "words_\(kind.rawValue)"
+                try database.execute("INSERT INTO \(table) (\(table)) VALUES ('delete-all')")
             }
         }
         forgetChanges()
@@ -197,8 +199,9 @@ final class KnowledgeIndex {
                                  values + [.integer(key.kind.rawValue), .text(key.id)])
         }
         guard let thing = try had ?? number(of: key) else { return }
-        try database.execute("INSERT INTO words_\(key.kind.rawValue) (rowid, body) VALUES (?, ?)",
-                             [.integer(thing), .text(FindWords.indexed(doc.words.joined(separator: "\n")))])
+        let words = FindWords.indexed(doc.words.joined(separator: "\n"))
+        try database.execute("INSERT INTO words_\(key.kind.rawValue) (rowid, pairs, chars) VALUES (?, ?, ?)",
+                             [.integer(thing), .text(words.pairs), .text(words.chars)])
         for child in doc.children {
             try database.execute("INSERT OR REPLACE INTO links (child, thing) VALUES (?, ?)", [.text(child), .integer(thing)])
         }
@@ -222,9 +225,8 @@ final class KnowledgeIndex {
             guard let match = FindWords.query(q) else { return (found, named) }
             let seen = Set(found)
             let table = "words_\(kind.rawValue)"
-            found += try database
-                .rows("SELECT rowid FROM \(table) WHERE \(table) MATCH ? ORDER BY rank, rowid LIMIT ?", [.text(match), .integer(Int64(limit))])
-                .compactMap { $0[0].integer }.filter { !seen.contains($0) }
+            let ranked = "SELECT rowid FROM \(table) WHERE \(table) MATCH ? ORDER BY bm25(\(table), 1.0, \(FindWords.singleWeight)), rowid LIMIT ?"
+            found += try database.rows(ranked, [.text(match), .integer(Int64(limit))]).compactMap { $0[0].integer }.filter { !seen.contains($0) }
             return (Array(found.prefix(limit)), named)
         }
     }
