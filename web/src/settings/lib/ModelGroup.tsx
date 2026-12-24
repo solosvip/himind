@@ -1,5 +1,6 @@
-// 设置「模型」里一组自己填地址和密钥的模型：接口模型（第 1 段第 22 张）、决策模型（快速决策和技能第 10 张）各一组，样子和做法一样。
+// 设置「模型」里一组自己填地址和密钥的模型：接口模型（第 1 段第 22 张）、决策模型（快速决策和技能第 10 张）、图片生成模型（GitHub这条线第 09 张）各一组，样子和做法一样。
 // 一个一行，只写好认的——名字、「OpenRouter · 用于翻译」；悬停这一行出「测试」，点了原地转圈，通了写多快，不通在这一行下面说原因；
+// 图片生成模型试一下要花一张图的钱，这一行不放「测试」，多写一张多少钱，要试在编辑窗口里画。
 // 「管理」里编辑、创建副本、删除（由外面做）。最后一行是添加。模型代号、接口地址、密钥收在编辑窗口里。
 import type { AIModel, AIModels, WindowShell } from '../../bridge';
 import { Button } from '../../parts';
@@ -59,17 +60,17 @@ function ModelRow({ model, uses, shell, disabled, onMore }: {
   onMore(at: HTMLElement): void;
 }) {
   const check = useModelTest(shell, { url: model.url, model: model.model, id: model.id, format: model.format });
-  const provider = providerOf(model.url);
+  const price = model.image?.price === undefined ? [] : [`每张约 ${model.image.price} 元`];
   return (
     <div className="set-row" data-two="" data-model={model.id} data-tested={check.tested}>
       <div className="set-text">
         <div className="set-label">{model.name}</div>
         <div className="set-desc" data-tone={check.failed ? 'error' : undefined}>
-          {check.failed ? `连接失败：${check.failed}` : `${provider} · ${uses.length ? `用于${uses.join('、')}` : '未分配功能'}`}
+          {check.failed ? `连接失败：${check.failed}` : [providerOf(model.url), ...price, uses.length ? `用于${uses.join('、')}` : '未分配功能'].join(' · ')}
         </div>
       </div>
       <div className="set-end">
-        <TestButton check={check} disabled={disabled} />
+        {!model.image && <TestButton check={check} disabled={disabled} />}
         <Button size="sm" disabled={disabled} aria-haspopup="menu" aria-label={`管理「${model.name}」`} onClick={(event) => onMore(event.currentTarget)}>
           管理
         </Button>

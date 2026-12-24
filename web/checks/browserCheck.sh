@@ -86,6 +86,7 @@
 #   exportPlace.sh 接着：设置「资料库」里的「导出」一组（导出到：下载、每次询问、其他文件夹弹面板选文件夹、选的排最前面写路径、没存上退回）（下载与导出「导出放哪」）
 #   shortcuts.sh 再打开一遍：设置「快捷键」（「?」打开、改键后新键管用旧键不管用、悬停说明跟着写、撞键先问、系统占着的不给用、恢复默认、没存上退回、不管哪一步下面的行都不动）（待定第 40 张）
 #   decisionModels.sh 设置「模型」里的决策模型：选服务商自动填、测试、发给哪一家先要同意、同意过的不再问、只给自动归类用（快速决策和技能第 10 张）
+#   imageModels.sh 设置「模型」里的图片生成模型：官方接口替用户填价格、点一下「试画一张」只画一张、画着画好没画成都在一格里（GitHub这条线第 09 张）
 #   localTools.sh 设置「模型」里的本机 AI 工具：功能分配里选本机工具的哪个模型（各功能各选各的）、测试、找不到了、一个都没找到、重新查找（本机 AI 工具第 10 张）
 #   chatgpt.sh  设置「模型」里用 ChatGPT 订阅（本机 AI 工具一组最前面）：登录交给浏览器、头一回弹说明只弹一回、功能分配选它和它的模型、额度用完只说额度、那一行只有「测试」、登录失效、取消（本机 AI 工具第 11 张）
 #   transcribeSettings.sh 设置「AI 功能」里的「视频转写」一组（用什么转、填服务的窗口、测试不通标红哪一项、密钥留空不动、本机模型没下好说差什么、后台没开）
@@ -316,7 +317,7 @@ chains=(
   "tasks" "knowledgeSave" "knowledgeSettings" "trash" "phone" "githubStars" "higithubImport" "projectIntros" "projectCover" "categorySets"
   "categories" "media" "settingsFirstLook importOldTweets mediaDownload backfill exportPlace" "readState" "localModels localQueue" "multiSelect"
   "aiModels transcribeSettings" "searchPanel semanticSearch semanticMedia" "longList" "articles" "commandPalette" "authors" "comments" "listBrowse"
-  "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"
+  "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "imageModels" "sharing" "wordingPage"
   "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "photoOpen" "wallGlide" "xhsVideo"
   "douyinVideo" "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeFirst" "knowledgeTopic knowledgeEdit" "knowledgeMove" "knowledgeWalk" "knowledgeStates"

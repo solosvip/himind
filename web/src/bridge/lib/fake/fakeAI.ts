@@ -4,6 +4,7 @@
 // 本机 AI 工具那一栏在 fakeLocalTools（ai.local），一上来一个都没有。用 ChatGPT 订阅在 fakeChatGPT（ai.chatgpt），一上来没登录；
 // 小样写 ?chatgpt=in、limit、expired 时翻译一上来就分给 ChatGPT、用 GPT-5.5 mini。
 import {
+  AI_DRAW_PATH,
   AI_EDIT_PATH,
   AI_FEATURES,
   AI_FIND_LOCAL_PATH,
@@ -14,6 +15,7 @@ import {
   AI_TEST_PATH,
   AI_USE_PATH,
   DECISION_FORMATS,
+  type AIDrawing,
   type AIFeature,
   type DecisionFormat,
 } from '../aiProtocol';
@@ -21,6 +23,7 @@ import { CHATGPT_ID } from '../chatgptProtocol';
 import { chatgptScene, fakeChatGPT, type FakeChatGPTControls } from './fakeChatGPT';
 import { fakeLocalTools, type FakeLocalControls } from './fakeLocalTools';
 import { pause } from './pace';
+import { picture } from './pictures';
 
 interface FakeModel {
   id: string;
@@ -29,6 +32,8 @@ interface FakeModel {
   model: string;
   /** 决策模型照哪家的写法（接口模型没有） */
   format?: DecisionFormat;
+  /** 画图的模型才有 */
+  image?: AIDrawing;
 }
 
 export interface FakeAIControls {
@@ -44,6 +49,8 @@ export interface FakeAIControls {
   reject: string | null;
   /** 收到的正文（路和正文） */
   asked: { path: string; body: unknown }[];
+  /** 试画出来的那张多宽多高；problem 摆了就画不成、照它的原话 */
+  drawing: { width: number; height: number; problem: string | null };
   /** 本机 AI 工具 */
   local: FakeLocalControls;
   /** 用 ChatGPT 订阅 */
@@ -91,6 +98,7 @@ export function fakeAI(): {
     agreed: [],
     reject: null,
     asked: [],
+    drawing: { width: 1536, height: 768, problem: null },
     local: tools.controls,
     chatgpt: chatgpt.controls,
   };
@@ -117,7 +125,7 @@ export function fakeAI(): {
       // 选的模型只给分给本机 AI 工具的功能写
       tool_models: Object.fromEntries(Object.entries(controls.toolModels).filter(([feature]) => onTool(feature))),
       ...found,
-      to_agree: everyone.filter(needsAgreement),
+      to_agree: everyone.filter((id) => !controls.models.find((one) => one.id === id)?.image && needsAgreement(id)),
     };
     return { status: 200, body };
   };
@@ -135,7 +143,17 @@ export function fakeAI(): {
     if (typed.length > AI_MAX_NAME) return refused(`名称最多 ${AI_MAX_NAME} 个字`);
     if (typeof fields.key === 'string' && /\n/.test(fields.key.trim())) return refused('密钥不能包含换行');
     const format = DECISION_FORMATS.find((one) => one === fields.format);
-    return { model: { id: String(fields.id ?? ''), name: typed || model.slice(0, AI_MAX_NAME), url, model, ...(format && { format }) } };
+    const kind = { ...(format && { format }), ...(fields.image ? { image: fields.image } : {}) };
+    return { model: { id: String(fields.id ?? ''), name: typed || model.slice(0, AI_MAX_NAME), url, model, ...kind } };
+  }
+
+  /** 试画一张：连不连得上照「测试」那样演 */
+  function draw(fields: Record<string, unknown>): Reply {
+    const tested = test(fields).body as { ok: boolean };
+    if (!tested.ok) return { status: 200, body: tested };
+    const { width, height, problem } = controls.drawing;
+    if (problem) return { status: 200, body: { ok: false, seconds: 4.2, message: problem } };
+    return { status: 200, body: { ok: true, seconds: 23.4, message: '', picture: { src: picture(3, width, height), width, height } } };
   }
 
   function test(fields: Record<string, unknown>): Reply {
@@ -159,6 +177,7 @@ export function fakeAI(): {
     const local = typeof fields.id === 'string' && !controls.models.some((one) => one.id === fields.id) && tools.knows(fields.id) ? fields.id : null;
     if (path === AI_TEST_PATH && fields.id === CHATGPT_ID) return { status: 200, body: chatgpt.test() };
     if (path === AI_TEST_PATH) return local ? { status: 200, body: tools.test(local) } : test(fields);
+    if (path === AI_DRAW_PATH) return draw(fields);
     if (path === AI_FIND_LOCAL_PATH) {
       tools.find();
       return present();
@@ -208,6 +227,7 @@ export function fakeAI(): {
       } else {
         const id = String(model);
         if (!known(id)) return GONE;
+        if (controls.models.find((one) => one.id === id)?.image) return bad('图片生成模型不能用于这项功能');
         if (feature !== 'quickDecide' && controls.models.find((one) => one.id === id)?.format) return bad('决策模型只能用于自动归类');
         if (feature === 'quickDecide' && needsAgreement(id)) {
           if (fields.agree !== true) return { status: 409, body: { error: '自动归类和挑拆解方向会把收藏的文字发给它，需要你先同意' } };
@@ -242,6 +262,7 @@ export function fakeAI(): {
       if (method === 'POST') controls.asked.push({ path, body: fields });
       const reply = answerNow(method, path, fields);
       if (path === AI_TEST_PATH) return pause('aiTest').then(() => reply);
+      if (path === AI_DRAW_PATH) return pause('aiDraw').then(() => reply);
       return new Promise((resolve) => setTimeout(() => resolve(reply), 0));
     },
   };

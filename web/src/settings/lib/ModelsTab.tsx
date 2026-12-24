@@ -5,6 +5,7 @@
 // - 接口模型、决策模型：填地址和密钥接入的，各一组（ModelGroup），添加和编辑共用一个窗口（ModelSheet）。
 //   加第一个接口模型时翻译还空着，就直接让它用这个（不用再去上面选一回）；加第一个决策模型时快速决策空着，也接着选上它。
 //   选给快速决策以前先问一句同意不同意发给这一家（同意过的不再问，内容不出这台电脑的不问）；改成了另一家，存好以后接着问。
+// - 图片生成模型（GitHub这条线第 09 张）：也是填地址和密钥接入的，画封面用；多填一格每张多少钱，添加和编辑是另一个窗口（ImageModelSheet）。
 // - 本地模型：在这台 Mac 上跑的（LocalModelsGroup）。
 // 密钥只送给后台、存进钥匙串，网页这边从不拿回来（只知道有没有）。
 import { useState } from 'react';
@@ -14,6 +15,7 @@ import { usedBy } from './aiFeatures';
 import './aiModels.css';
 import { ChatGPTRow } from './ChatGPTRow';
 import { ChatGPTWelcome } from './ChatGPTWelcome';
+import { ImageModelSheet, type ImageSheetFor } from './ImageModelSheet';
 import { LocalModelsGroup } from './LocalModelsGroup';
 import { LocalToolsGroup } from './LocalToolsGroup';
 import { ModelGroup } from './ModelGroup';
@@ -24,15 +26,17 @@ import { useChatGPT } from './useChatGPT';
 // 写成一行放得下（2026-12-04：两行时折在「密钥储｜存」中间）；支持哪些接口写在添加窗口里
 const MODELS_NOTE = '填写接口地址和密钥接入，支持 OpenAI 兼容接口，按用量付费。密钥储存在本机钥匙串中，不会存入资料库和备份。';
 const DECISIONS_NOTE = '专门做判断的模型，供自动归类使用，按用量付费。密钥储存在本机钥匙串中，不会存入资料库和备份。';
+const IMAGES_NOTE = '用于生成 GitHub 项目的封面，按张付费。密钥储存在本机钥匙串中，不会存入资料库和备份。';
 
 export function ModelsTab({ shell, online }: { shell: WindowShell; online: boolean | null }) {
   const { ai, set, use, failed, findDeep, off, waiting } = useAIModels(shell, online);
   const [sheet, setSheet] = useState<SheetFor | null>(null);
+  const [imageSheet, setImageSheet] = useState<ImageSheetFor | null>(null);
   const login = useChatGPT(shell, online);
 
   const copy = async (model: AIModel) => {
     const name = [...`${model.name} 副本`].slice(0, AI_MAX_NAME).join('');
-    const result = await shell.ai.add({ name, url: model.url, model: model.model, keyFrom: model.id, format: model.format });
+    const result = await shell.ai.add({ name, url: model.url, model: model.model, keyFrom: model.id, format: model.format, image: model.image });
     if (!result.ok) return failed(result.message, result.reason === 'offline');
     set(result.value);
     showToast(`已创建副本「${result.value.models.at(-1)?.name ?? model.name}」`);
@@ -54,7 +58,7 @@ export function ModelsTab({ shell, online }: { shell: WindowShell; online: boole
     openMenu(
       at,
       [
-        { label: '编辑', onSelect: () => setSheet({ model, decision: model.format !== undefined }) },
+        { label: '编辑', onSelect: () => (model.image ? setImageSheet({ model }) : setSheet({ model, decision: model.format !== undefined })) },
         { label: '创建副本', onSelect: () => void copy(model) },
         { kind: 'separator' },
         { label: '删除', danger: true, onSelect: () => void remove(model, models) },
@@ -64,7 +68,9 @@ export function ModelsTab({ shell, online }: { shell: WindowShell; online: boole
 
   const saved = async (models: AIModels, added: AIModel | null) => {
     setSheet(null);
+    setImageSheet(null);
     set(models);
+    if (added?.image) return showToast(`已添加「${added.name}」`);
     if (added) {
       // 第一个接口模型给翻译用，第一个决策模型给快速决策用（那个功能还空着才给）
       const [feature, name] = added.format ? (['quickDecide', '自动归类'] as const) : (['translate', '翻译'] as const);
@@ -91,7 +97,7 @@ export function ModelsTab({ shell, online }: { shell: WindowShell; online: boole
         title="接口模型"
         note={MODELS_NOTE}
         addLabel="添加接口模型"
-        models={ai?.models.filter((model) => !model.format) ?? []}
+        models={ai?.models.filter((model) => !model.format && !model.image) ?? []}
         onAdd={() => setSheet({ model: null, decision: false })}
         {...group}
       />
@@ -103,9 +109,18 @@ export function ModelsTab({ shell, online }: { shell: WindowShell; online: boole
         onAdd={() => setSheet({ model: null, decision: true })}
         {...group}
       />
+      <ModelGroup
+        title="图片生成模型"
+        note={IMAGES_NOTE}
+        addLabel="添加图片生成模型"
+        models={ai?.models.filter((model) => model.image) ?? []}
+        onAdd={() => setImageSheet({ model: null })}
+        {...group}
+      />
       <ChatGPTWelcome open={login.welcome} email={login.state?.email ?? null} onClose={login.closeWelcome} />
       <LocalModelsGroup shell={shell} online={online} />
       <ModelSheet for={sheet} shell={shell} onClose={() => setSheet(null)} onSaved={(models, added) => void saved(models, added)} />
+      <ImageModelSheet for={imageSheet} shell={shell} onClose={() => setImageSheet(null)} onSaved={(models, added) => void saved(models, added)} />
     </>
   );
 }

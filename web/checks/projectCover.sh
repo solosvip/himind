@@ -23,7 +23,8 @@ expect "指着封面：右下角出「更换封面」，离右边、下边一样
 ab eval "$C.act().click()" >/dev/null
 expect "点开：默认的、从 HiGitHub 搬来的、自己选过的写着哪天，最后一格是选图片；默认那张圈着" \
   "/^默认封面\\|HiGitHub 封面\\|自选 · (2026年)?11月18日\\|选择图片\$/.test($C.says()) && $C.worn() === 0 || $C.says()"
-check "默认那格画的就是墙上那张；几格都是 2:1、一样大，面板整个在窗口里" "$C.both(0) && $C.even() && $C.inside()"
+# 面板长出来要一会儿，等它停稳了再量（当场量，机器慢时量到的是半路上的）
+expect "默认那格画的就是墙上那张；几格都是 2:1、一样大，面板整个在窗口里" "$C.both(0) && $C.even() && $C.inside()"
 ab eval "$pace.hold('covers'); $C.cells()[1].click()" >/dev/null
 expect "点一张：马上圈到它上面（防：点了没反应）" \
   "$C.worn() === 1 && $cover_posts.at(-1).path === '/v1/github/covers/use' && JSON.parse($cover_posts.at(-1).body).name === 'HiGitHub'"

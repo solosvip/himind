@@ -1,7 +1,7 @@
 // AI 模型那几条的格式（第 1 段第 22 张工单）：后台照样例写的网页读得懂，网页发的和样例一样（app/Tests/Samples/WindowMessages.json，Swift 那边照同一份核对）。
 import { expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
-import { parseAIModels, parseTested } from './aiProtocol';
+import { parseAIModels, parseDrawn, parseTested } from './aiProtocol';
 import { createShell, type Transport } from './shell';
 
 test('名单：字段名换成网页的写法，密钥只说有没有', () => {
@@ -17,6 +17,7 @@ test('名单：字段名换成网页的写法，密钥只说有没有', () => {
         hasKey: true,
         format: 'google',
       },
+      { id: 'm0d1e2f3a', name: '画封面', url: 'https://api.openai.com/v1', model: 'gpt-image-2.6-flare', hasKey: true, image: { price: 0.24 } },
     ],
     uses: { translate: 'm1a2b3c4d', tidyTranscript: 'codex', quickDecide: 'm9c8d7e6f' },
     toAgree: ['m1a2b3c4d', 'claude'],
@@ -95,6 +96,11 @@ test('名单写得不对整个算读不懂；后台多了这一版不认的功�
   expect(parseAIModels({ ...samples.aiModels, models: [{ ...first, id: '' }] })).toBeNull();
   // 防：不认识的写法当成接口模型，决策模型跑到翻译的下拉框里
   expect(parseAIModels({ ...samples.aiModels, uses: {}, models: [{ ...first, format: 'anthropic' }] })).toBeNull();
+  // 图片生成模型：价钱可以不写；写得不对算读不懂（防：它混进翻译的下拉框里）
+  expect(parseAIModels({ ...samples.aiModels, uses: {}, tool_models: {}, models: [{ ...first, image: {} }] })?.models[0]?.image).toEqual({});
+  for (const image of [null, true, { price: '0.24' }, { price: -1 }]) {
+    expect(parseAIModels({ ...samples.aiModels, uses: {}, models: [{ ...first, image }] })).toBeNull();
+  }
   const { to_agree: _, ...noAgreements } = samples.aiModels;
   expect(parseAIModels(noAgreements)).toBeNull();
   // 防：分给了名单里没有的模型，下拉框里选着一个看不见的
@@ -106,6 +112,15 @@ test('测试的结果：通的、不通的', () => {
   expect(parseTested(samples.tested)).toEqual({ ok: true, seconds: 0.8, message: '' });
   expect(parseTested(samples.testFailed)).toEqual({ ok: false, seconds: 0.25, message: '密钥无效或没有权限（401）。接口返回：Incorrect API key provided' });
   expect(parseTested({ ok: true, seconds: -1, message: '' })).toBeNull();
+});
+
+test('试画的结果：画成的带着图，没画成的没有；说画成了却没有图、图不是 data: 的算读不懂', () => {
+  const picture = { src: 'data:image/webp;base64,UklGRg==', width: 1536, height: 768 };
+  expect(parseDrawn(samples.drawn)).toEqual({ ok: true, seconds: 23.5, message: '', picture });
+  expect(parseDrawn(samples.testFailed)).toMatchObject({ ok: false, picture: null });
+  expect(parseDrawn(samples.tested)).toBeNull();
+  expect(parseDrawn({ ...samples.drawn, picture: { ...picture, src: 'https://example.com/a.png' } })).toBeNull();
+  expect(parseDrawn({ ...samples.drawn, picture: { ...picture, height: 0 } })).toBeNull();
 });
 
 test('网页发给外框的那几条和样例一样（正文照字段比，不看先后；编号不比）', () => {
@@ -124,6 +139,9 @@ test('网页发给外框的那几条和样例一样（正文照字段比，不�
   void shell.ai.use('quickDecide', 'm1a2b3c4d', undefined, true);
   void shell.ai.test({ url: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-decision-1', id: 'm9c8d7e6f', format: 'google' });
   void shell.ai.test({ url: 'https://openrouter.ai/api/v1', model: 'google/gemini-2.5-flash', id: 'm1a2b3c4d' });
+  const drawer = { url: 'https://api.openai.com/v1', model: 'gpt-image-2.6-flare' };
+  void shell.ai.add({ ...drawer, name: '画封面', key: 'sk-0000', image: { price: 0.24 } });
+  void shell.ai.draw({ ...drawer, id: 'm0d1e2f3a' });
   void shell.ai.remove('m1a2b3c4d');
   void shell.ai.findLocal(true);
   const plain = (message: { id: number; body?: string }) => ({ ...message, id: 0, ...(message.body !== undefined && { body: JSON.parse(message.body) as unknown }) });
@@ -131,7 +149,7 @@ test('网页发给外框的那几条和样例一样（正文照字段比，不�
   // 第一条是外框一接上就说的 ready
   expect(sent.slice(1).map(plain)).toEqual(
     [web.requestAIModels, web.addAIModel, web.copyAIModel, web.editAIModel, web.useAIModel, web.useLocalTool, web.addDecisionModel,
-      web.useQuickDecide, web.testDecisionModel, web.testAIModel, web.removeAIModel,
+      web.useQuickDecide, web.testDecisionModel, web.testAIModel, web.addImageModel, web.drawImage, web.removeAIModel,
       web.findLocalAI].map(plain),
   );
 });

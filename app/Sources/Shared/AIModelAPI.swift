@@ -20,13 +20,23 @@ public enum AIModelAPI {
     /// {"deep": true} 找得更深（点「重新找」时）。回 Models：本机那一栏先是上次的，searching 是 true；网页隔一会儿读一次名单，searching 变回 false 就是找完了
     public static let findLocal = "/v1/ai/local/find"
 
-    public static let paths: Set<String> = [models, edit, remove, use, test, findLocal]
+    /// POST 照填的画一张试试（GitHub这条线第 09 张；真的画，按接口的价钱算钱）：正文 Trial（不写 format），回 Drawn（没画成也回 200，原因写在 message 里）。
+    /// 编一个项目，画它的封面；图只给窗口看，不留
+    public static let draw = "/v1/ai/test/image"
+
+    public static let paths: Set<String> = [models, edit, remove, use, test, findLocal, draw]
     /// 名称最多几个字（列表放不下的截掉，这里只防贴进来一大段）
     public static let maxName = 40
     /// 接口地址、模型名、密钥最长多少
     public static let maxField = 2000
     /// 问一句最多等多久（秒）
     public static let timeoutSeconds = 60
+    /// 画一张图最多等多久（秒）：平常半分钟到两分钟
+    public static let drawingSeconds = 5 * 60
+    /// 外框等 draw 回话的时限：比后台等的长一截，后台先说话
+    public static let drawingPatience = TimeInterval(drawingSeconds + 60)
+    /// 一张图最贵写多少（元）
+    public static let maxPrice = 1000.0
 
     /// 用得到模型的功能
     public enum Feature: String, Codable, Sendable, CaseIterable {
@@ -52,6 +62,13 @@ public enum AIModelAPI {
         case openai
     }
 
+    /// 画图的模型多记的（GitHub这条线第 09 张）：问的是另一条路（/images/generations），画出来是一张图
+    public struct Drawing: Codable, Sendable, Equatable {
+        /// 画一张大约多少钱（元）：只用来在按钮上写着；用户没填的不写
+        public var price: Double?
+        public init(price: Double? = nil) { self.price = price }
+    }
+
     public struct Model: Codable, Sendable, Equatable {
         /// 后台起的名字：m 加 8 位小写的十六进制
         public var id: String
@@ -64,13 +81,16 @@ public enum AIModelAPI {
         public var hasKey: Bool
         /// 决策模型照哪一家的写法问；接口模型（问一句回一段话的）不写
         public var format: DecisionFormat?
-        public init(id: String, name: String, url: String, model: String, hasKey: Bool, format: DecisionFormat? = nil) {
+        /// 画图的才有；和 format 不会一起有
+        public var image: Drawing?
+        public init(id: String, name: String, url: String, model: String, hasKey: Bool, format: DecisionFormat? = nil, image: Drawing? = nil) {
             self.id = id
             self.name = name
             self.url = url
             self.model = model
             self.hasKey = hasKey
             self.format = format
+            self.image = image
         }
     }
 
@@ -162,7 +182,10 @@ public enum AIModelAPI {
         public var keyFrom: String?
         /// 加决策模型时写照哪一家的写法问；接口模型不写。加好以后能换一家写法，不能和接口模型互相变
         public var format: DecisionFormat?
-        public init(id: String? = nil, name: String, url: String, model: String, key: String? = nil, keyFrom: String? = nil, format: DecisionFormat? = nil) {
+        /// 加画图的模型时写；和 format 一样，加好以后不能和别的互相变
+        public var image: Drawing?
+        public init(id: String? = nil, name: String, url: String, model: String, key: String? = nil, keyFrom: String? = nil, format: DecisionFormat? = nil,
+                    image: Drawing? = nil) {
             self.id = id
             self.name = name
             self.url = url
@@ -170,6 +193,7 @@ public enum AIModelAPI {
             self.key = key
             self.keyFrom = keyFrom
             self.format = format
+            self.image = image
         }
     }
 
@@ -210,6 +234,35 @@ public enum AIModelAPI {
             self.key = key
             self.id = id
             self.format = format
+        }
+    }
+
+    public struct Drawn: Codable, Sendable, Equatable {
+        public var ok: Bool
+        /// 从下单到拿到图用了几秒
+        public var seconds: Double
+        /// 没画成的原因（画成了写空）
+        public var message: String
+        public var picture: Picture?
+        public init(ok: Bool, seconds: Double, message: String, picture: Picture? = nil) {
+            self.ok = ok
+            self.seconds = seconds
+            self.message = message
+            self.picture = picture
+        }
+    }
+
+    /// 画出来的那张
+    public struct Picture: Codable, Sendable, Equatable {
+        /// 缩小过的一份，data: 开头，窗口直接画
+        public var src: String
+        /// 接口给的那张多宽多高：不是 2:1 的，用作封面时会裁掉一些
+        public var width: Int
+        public var height: Int
+        public init(src: String, width: Int, height: Int) {
+            self.src = src
+            self.width = width
+            self.height = height
         }
     }
 

@@ -655,6 +655,20 @@
       "path": "/v1/ai/test",
       "body": "{\"id\":\"m1a2b3c4d\",\"model\":\"google/gemini-2.5-flash\",\"url\":\"https://openrouter.ai/api/v1\"}"
     },
+    "addImageModel": {
+      "type": "request",
+      "id": 981,
+      "method": "POST",
+      "path": "/v1/ai/models",
+      "body": "{\"image\":{\"price\":0.24},\"key\":\"sk-0000\",\"model\":\"gpt-image-2.6-flare\",\"name\":\"画封面\",\"url\":\"https://api.openai.com/v1\"}"
+    },
+    "drawImage": {
+      "type": "request",
+      "id": 982,
+      "method": "POST",
+      "path": "/v1/ai/test/image",
+      "body": "{\"id\":\"m0d1e2f3a\",\"model\":\"gpt-image-2.6-flare\",\"url\":\"https://api.openai.com/v1\"}"
+    },
     "removeAIModel": {
       "type": "request",
       "id": 42,
@@ -2856,6 +2870,14 @@
         "model": "gemini-decision-1",
         "name": "谷歌决策",
         "url": "https://generativelanguage.googleapis.com/v1beta"
+      },
+      {
+        "has_key": true,
+        "id": "m0d1e2f3a",
+        "image": { "price": 0.24 },
+        "model": "gpt-image-2.6-flare",
+        "name": "画封面",
+        "url": "https://api.openai.com/v1"
       }
     ],
     "to_agree": [
@@ -2916,6 +2938,12 @@
     "message": "",
     "ok": true,
     "seconds": 0.8
+  },
+  "drawn": {
+    "message": "",
+    "ok": true,
+    "picture": { "height": 768, "src": "data:image/webp;base64,UklGRg==", "width": 1536 },
+    "seconds": 23.5
   },
   "testFailed": {
     "message": "密钥无效或没有权限（401）。接口返回：Incorrect API key provided",

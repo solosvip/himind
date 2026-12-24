@@ -57,6 +57,8 @@ final class AgentClient: Sendable {
         request.httpMethod = method
         // 翻译要问模型，长文一回问不完（网页这条线第 06 张）：平常的时限会让窗口报「无法连接后台」，后台其实还在翻
         if TranslateAPI.paths.contains(url.path) { request.timeoutInterval = TranslateAPI.patience }
+        // 试画一张图：一张要一两分钟
+        if url.path == AIModelAPI.draw { request.timeoutInterval = AIModelAPI.drawingPatience }
         // 收拖进来的文件：大文件认重复要把两份从头读一遍算校验值
         if url.path == LocalFilesAPI.add { request.timeoutInterval = LocalFilesAPI.patience }
         request.httpBody = body

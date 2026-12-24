@@ -54,7 +54,7 @@ export function featureOptions(
     .map((tool) => ({ value: tool.id, label: tool.name, ...(tool.state === 'ready' ? {} : { note: SHORT[tool.state] }) }));
   const tools = account ? [account, ...local] : local;
   const deciders = feature === 'quickDecide' ? ai.models.filter((model) => model.format) : [];
-  const models = ai.models.filter((model) => !model.format);
+  const models = ai.models.filter((model) => !model.format && !model.image);
   const named = (list: typeof models) => list.map((model) => ({ value: model.id, label: model.name }));
   return [
     { value: '', label: '不使用' },

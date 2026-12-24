@@ -13,6 +13,8 @@ extension Library {
         var model: String
         /// 决策模型照哪一家的写法问（快速决策和技能第 10 张）；接口模型、第 10 张以前记的没有
         var format: AIModelAPI.DecisionFormat?
+        /// 画图的模型才有（GitHub这条线第 09 张）
+        var image: AIModelAPI.Drawing?
     }
 
     struct StoredAIModels: Codable, Sendable, Equatable {

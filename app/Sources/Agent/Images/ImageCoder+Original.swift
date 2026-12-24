@@ -19,6 +19,14 @@ extension ImageCoder {
         return source
     }
 
+    /// 已经在手里的一张图，转正以后的宽高
+    static func uprightSize(of data: Data) throws(Failure) -> (width: Int, height: Int) {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0 else {
+            throw Failure(description: "内容不是图片")
+        }
+        return try uprightSize(source)
+    }
+
     /// 转正以后的宽高
     static func uprightSize(_ source: CGImageSource) throws(Failure) -> (width: Int, height: Int) {
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
