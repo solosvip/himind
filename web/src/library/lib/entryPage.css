@@ -1,0 +1,176 @@
+/* 条目页。和主题页同一套三栏的量法：左边从哪来，中间是它自己，右边是跟着它的东西；内容区窄了三栏一起收，再窄就叠成一栏。 */
+.kb-en { container-type: inline-size; }
+.kb-en-in { position: relative; width: min(1500px, 100%); margin: 0 auto; }
+.kb-en button {
+  margin: 0; padding: 0; border: 0; border-radius: var(--r-row);
+  background: none; appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+
+/* ————— 左边：从哪来 ————— */
+.kb-en-src { position: absolute; left: var(--sp-24); top: var(--sp-16); width: var(--kb-src-w-wide); font: var(--type-caption); color: var(--c-text-2); }
+.kb-en-src h4 { margin: 0 0 var(--sp-8); font: var(--type-caption); font-weight: 500; }
+.kb-en-src h4:not(:first-child) { margin-top: var(--kb-s18); }
+.kb-en-src ul { margin: 0; padding: 0; list-style: none; }
+.kb-en .kb-en-from { display: flex; align-items: center; width: 100%; height: var(--kb-src-row); }
+.kb-en-from .kb-from { width: 100%; height: auto; font: var(--type-caption); }
+.kb-en-from .kb-from time { font: var(--type-micro); font-variant-numeric: tabular-nums; }
+button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-text); }
+.kb-en-orig {
+  display: -webkit-box; margin: var(--sp-4) 0 0 calc(var(--sp-16) + var(--kb-s7)); overflow: hidden;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 4; font: var(--type-kb-excerpt); color: var(--c-kb-say); overflow-wrap: anywhere;
+}
+.kb-en .kb-en-src li button {
+  display: grid; grid-template-columns: var(--sp-16) minmax(0, 1fr); gap: var(--kb-s7); align-items: start; width: 100%;
+  padding: var(--sp-4) 0; font: var(--type-kb-tally); color: var(--c-text);
+}
+.kb-en-src li .icon { justify-self: center; margin-top: var(--sp-2); color: var(--c-icon); }
+.kb-en-src li button > span {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere;
+}
+.kb-en .kb-en-src li button:hover > span { color: var(--c-kb-green-text); }
+
+/* 从来源那个点牵出来的线 */
+.kb-en-main, .kb-en-limb { fill: none; stroke: var(--c-kb-silk-2); stroke-linecap: round; }
+.kb-en-main { stroke-width: 1.4; }
+.kb-en-limb { stroke-width: 1; opacity: .7; }
+
+/* ————— 中间：它自己 ————— */
+.kb-en-art {
+  margin-left: var(--kb-art-left-wide); width: var(--kb-art-w); font: var(--type-kb-body); color: var(--c-text);
+  text-align: justify; line-break: strict; overflow-wrap: anywhere;
+}
+.kb-en-kind {
+  display: flex; gap: var(--kb-s7); align-items: center; height: var(--sp-20); margin: 0 0 var(--kb-s10);
+  font: var(--type-ui-medium); color: var(--c-kb-green-text); text-align: left;
+}
+.kb-en-art h1 { margin: 0; font: var(--type-kb-h1); letter-spacing: .005em; text-align: left; text-wrap: balance; }
+/* 第一句：引号挂在左边外面，字和下面的对齐 */
+.kb-en-art h1.kb-en-said { position: relative; font: var(--type-kb-said); }
+.kb-en-said::before { content: "「"; position: absolute; right: 100%; }
+.kb-en-said::after { content: "」"; }
+.kb-en-gist { margin: var(--kb-s18) 0 0; font: var(--type-kb-gist); text-align: left; text-wrap: pretty; }
+.kb-en-lead { margin: var(--kb-s22) 0 0; text-wrap: pretty; }
+.kb-en-note { margin: var(--kb-s14) 0 0; font: var(--type-kb-note); color: var(--c-text-2); text-align: left; }
+.kb-en-note[data-stake] { color: var(--c-kb-red); }
+.kb-en-facts { margin: var(--kb-s14) 0 0; font: var(--type-kb-tally); font-variant-numeric: tabular-nums; color: var(--c-text-2); text-align: left; }
+.kb-en-go {
+  display: flex; gap: var(--sp-12); align-items: center; margin: var(--sp-24) 0 0; text-align: left;
+  font: var(--type-kb-tally); color: var(--c-text-2);
+}
+.kb-en-art .kb-op-rate { margin-top: calc(var(--sp-24) + var(--sp-2)); text-align: left; }
+.kb-en-art h2 { margin: var(--kb-s52) 0 var(--kb-s14); font: var(--type-kb-h2); text-align: left; }
+.kb-en-art .md-body { font: inherit; }
+.kb-en-art .md-sec { margin-top: var(--kb-s52); }
+.kb-en-art .md-sec h2 { margin: 0 0 var(--kb-s14); }
+.kb-en-art .md-body p, .kb-en-art .md-list { margin: 0 0 var(--kb-s22); }
+
+/* 按钮：复制、打开 */
+.kb-en .kb-take {
+  display: inline-flex; gap: var(--sp-6); align-items: center; flex: none; height: var(--sp-32); padding: 0 var(--kb-s14) 0 var(--sp-12);
+  border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-control); font: var(--type-ui-medium); color: var(--c-text);
+}
+.kb-en .kb-take:hover { background: var(--c-kb-tpl); }
+.kb-en .kb-take[data-main] { background: var(--c-accent); color: var(--c-on-accent); }
+.kb-en .kb-take[data-main]:hover { background: var(--c-accent-press); }
+.kb-en .kb-take[data-main] .icon { color: inherit; }
+
+/* 能整段复制的全文：往下读的时候头上那一条留在顶上 */
+.kb-full { margin: calc(var(--sp-32) + var(--sp-12)) 0 0; }
+.kb-full > header {
+  position: sticky; top: calc(-1 * var(--sp-20)); z-index: var(--z-sticky); display: flex; gap: var(--sp-12); align-items: center;
+  margin: 0 calc(-1 * var(--kb-s22)); padding: var(--kb-s10) var(--kb-s22);
+  /* 和纸同一层底，滚过去的字从下面走；纸透出玻璃时再糊掉 */
+  background: var(--paper-layer); background-attachment: fixed; backdrop-filter: var(--paper-veil);
+}
+.kb-en-art .kb-full h2 { margin: 0; }
+.kb-full > header > span { font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.kb-full > header > .kb-take { margin-left: auto; }
+.kb-full pre {
+  margin: var(--sp-4) calc(-1 * var(--kb-s22)) 0; padding: var(--sp-20) var(--kb-s22) var(--kb-s22); border-radius: var(--r-float); background: var(--c-kb-tpl);
+  font: var(--type-kb-full); color: var(--c-text); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; tab-size: 2;
+}
+.kb-full pre mark { border-radius: var(--r-xs); background: var(--c-kb-mark); color: inherit; }
+
+/* 知识点：一句话一段，原话写在下面 */
+.kb-en-says { margin: var(--kb-s34) 0 0; padding: 0; list-style: none; }
+.kb-en-says > li { margin: 0 0 var(--kb-s30); }
+.kb-en-says > li > p { margin: 0; font: var(--type-kb-pt); }
+.kb-en-says i { display: inline-block; width: 0; height: 1em; vertical-align: -.12em; }
+
+/* 原话 */
+.kb-en-art .kb-quote { margin: var(--sp-6) 0 0; font: var(--type-kb-more); color: var(--c-kb-say); overflow-wrap: anywhere; }
+.kb-en-art .kb-quote:lang(zh) > :first-child::before { content: "「"; margin-left: -.5em; }
+.kb-en-art .kb-quote:lang(zh) > :first-child::after { content: "」"; }
+.kb-en-art .kb-quote:lang(en) > :first-child::before { content: "\201C"; margin-left: -.42em; }
+.kb-en-art .kb-quote:lang(en) > :first-child::after { content: "\201D"; }
+.kb-en .kb-quote button { border-radius: var(--r-xs); }
+.kb-en .kb-quote button:hover { color: var(--c-kb-green-text); }
+.kb-quote small { margin-left: var(--sp-8); font: var(--type-caption); color: var(--c-kb-red); }
+.kb-en-quotes .kb-quote + .kb-quote { margin-top: var(--kb-s14); }
+
+/* 相近条目 */
+.kb-en-near { margin: 0; padding: 0; list-style: none; text-align: left; }
+.kb-en .kb-en-near button {
+  display: block; margin: 0 0 var(--sp-4) calc(-1 * var(--sp-12)); padding: var(--sp-8) var(--sp-12) var(--kb-s10); border-radius: var(--r-side);
+}
+.kb-en .kb-en-near button:hover { background: color-mix(in srgb, var(--c-kb-ink) 4.5%, transparent); }
+.kb-en-near b { display: block; font: var(--type-kb-link); }
+.kb-en-near span { font: var(--type-kb-note); color: var(--c-text-2); }
+
+/* ————— 右边 ————— */
+.kb-en-side {
+  position: absolute; top: var(--sp-16);
+  left: calc(var(--kb-art-left-wide) + var(--kb-art-w) + var(--sp-48) + var(--sp-32));
+  width: min(var(--kb-proof-w), 100% - var(--kb-art-left-wide) - var(--kb-art-w) - var(--sp-48) - var(--sp-32) - var(--sp-24));
+}
+.kb-en-side figure { margin: 0; overflow: hidden; border-radius: var(--r-float); }
+.kb-en-side figure img { display: block; width: 100%; object-fit: cover; object-position: 50% 0; }
+.kb-en-side dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-4) var(--sp-12); align-items: baseline; margin: 0; }
+.kb-en-side dt { font: var(--type-caption); color: var(--c-text-2); }
+.kb-en-side dd { margin: 0; font: var(--type-kb-num); font-variant-numeric: tabular-nums; }
+/* 知识点进了的主题：摆在说到它的那几句旁边 */
+.kb-en .kb-en-tops button {
+  position: absolute; left: var(--sp-32); right: 0; top: var(--y); transform: none;
+  font: var(--type-kb-top); text-wrap: balance; color: var(--c-text);
+}
+.kb-en .kb-en-tops button:hover, .kb-en .kb-en-tops button:focus-visible, .kb-en .kb-en-tops button[data-on] { color: var(--c-kb-green-text); }
+
+/* ————— 内容区不宽 ————— */
+@container (max-width: 1399px) {
+  .kb-en-in { width: min(1140px, 100%); }
+  .kb-en-src { width: var(--kb-src-w); }
+  .kb-en-art { margin-left: var(--kb-art-left); width: var(--kb-art-mid); font: var(--type-kb-body-mid); }
+  .kb-en-art h1 { font: var(--type-kb-h1-mid); }
+  .kb-en-art h1.kb-en-said { font: var(--type-kb-said-mid); }
+  .kb-en-gist { font: var(--type-kb-gist-mid); }
+  .kb-en-says > li > p { font: var(--type-kb-pt-mid); }
+  .kb-en-art .kb-quote { font: var(--type-kb-orig-mid); }
+  .kb-en-art .kb-op-rate { grid-template-columns: calc(var(--kb-rate-w) - var(--kb-s30) - var(--kb-s30)) auto; }
+  .kb-en-side {
+    left: calc(var(--kb-art-left) + var(--kb-art-mid) + var(--sp-48) + var(--sp-6));
+    width: calc(100% - var(--kb-art-left) - var(--kb-art-mid) - var(--sp-48) - var(--sp-6) - var(--sp-12));
+  }
+  .kb-en .kb-en-tops button { font: var(--type-kb-entry-mid); }
+}
+@container (max-width: 1139px) {
+  .kb-en-src { left: var(--sp-20); width: var(--kb-src-w-tight); }
+  .kb-en-art { margin-left: var(--kb-art-left-tight); width: calc(100% - var(--kb-art-left-tight) - var(--kb-proof-mid) - var(--sp-48) - var(--sp-16)); }
+  .kb-en-art h1 { font: var(--type-kb-h1-tight); }
+  .kb-en-art h1.kb-en-said { font: var(--type-kb-said-tight); }
+  .kb-en-art .kb-op-rate { grid-template-columns: var(--kb-aside-w) auto; }
+  .kb-en-side { left: auto; right: var(--sp-20); width: var(--kb-proof-mid); }
+}
+/* 窄了：叠成一栏，不牵线 */
+@container (max-width: 879px) {
+  .kb-en .kb-lines { display: none; }
+  .kb-en-src, .kb-en-art, .kb-en-side {
+    position: static; box-sizing: content-box; width: auto; max-width: var(--kb-art-one); margin: 0 auto; padding: 0 var(--sp-24);
+  }
+  .kb-en-src { margin-bottom: var(--sp-24); }
+  .kb-en-art .kb-op-rate { grid-template-columns: minmax(0, 1fr); }
+  .kb-en-side { margin-top: var(--sp-24); }
+  .kb-en .kb-en-tops button { position: static; display: inline-block; margin-right: var(--sp-16); color: var(--c-kb-green-text); }
+}
+
+/* 原地改字的框用主题页那一套；这里只收住它自带的下边距 */
+.kb-en-art .tp-editor { margin-bottom: 0; }

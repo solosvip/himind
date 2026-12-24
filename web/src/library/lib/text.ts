@@ -59,3 +59,6 @@ export const big = (n: number): string => (n >= 10000 ? `${(n / 10000).toFixed(n
 
 /** 网址前面那几个不用念的去掉，只留站名 */
 export const host = (url: string): string => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] ?? '';
+
+/** 格子左边那个首字：第一个汉字或字母（大写），开头的符号、引号跳过 */
+export const initial = (name: string): string => (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '·').toUpperCase();

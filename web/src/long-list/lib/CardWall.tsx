@@ -58,8 +58,11 @@ export interface CardWallHandle extends LongListHandle {
 /** 列宽从卡片墙自己的样式里读（还没画出来时读图文卡片的令牌） */
 const specOf = (self: HTMLElement | null, aligned: boolean): WallSpec => {
   const style = self ? getComputedStyle(self) : null;
-  const col = (name: string, token: string) => parseFloat(style?.getPropertyValue(name) ?? '') || tokenPx(token);
-  const set = (name: string) => parseFloat(style?.getPropertyValue(name) ?? '') || undefined;
+  const set = (name: string) => {
+    const value = parseFloat(style?.getPropertyValue(name) ?? '');
+    return Number.isFinite(value) ? value : undefined;
+  };
+  const col = (name: string, token: string) => set(name) ?? tokenPx(token);
   return {
     gap: col('--wall-gap', '--sp-16'),
     vgap: col('--wall-vgap', '--sp-24'),
@@ -67,6 +70,7 @@ const specOf = (self: HTMLElement | null, aligned: boolean): WallSpec => {
     top: tokenPx('--wall-top'),
     lead: set('--wall-lead'),
     least: set('--wall-cols-min'),
+    most: set('--wall-cols-max'),
     apart: set('--wall-apart'),
     min: col('--wall-col-min', '--card-col-min'),
     ideal: col('--wall-col-w', '--card-col-w'),

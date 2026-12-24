@@ -33,6 +33,7 @@ import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../it
 import { InboxPage, useInbox } from '../../inbox';
 import { IntakeSheet } from '../../intake';
 import { goEntry, useKb } from '../../kb';
+import { useSourceMarks } from '../../library';
 import { knownName, useKbCount } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
 import {
@@ -179,6 +180,8 @@ export function App({ shell }: { shell: WindowShell }) {
   const layout = layoutWith(sidebarWanted);
   const peek = usePeek(() => sidebar.current, layout.sidebar === 'closed');
   const motion = useDetailMotion(layout.mode, opened, here);
+  // 从知识库条目点原话过来的：详情里标黄的是那一句
+  const detailMarks = useSourceMarks(motion.shown?.id) ?? searchMarks;
   useCoverSlide(win, motion.pane, layout.mode, layout.list);
 
   // 在浮出来的侧栏里选了一项：收回；换了一页、详情没了：退出铺满
@@ -376,7 +379,7 @@ export function App({ shell }: { shell: WindowShell }) {
               `已选 ${picked.length} 条`
             ) : settings ? (
               settingsTitle(nav.page, settings)
-            ) : kbHere && nav.page.path[1] ? (
+            ) : kbHere && nav.page.path[1] && nav.page.path[0] !== 'list' ? (
               <KnowledgeCrumbs shell={shell} path={nav.page.path} />
             ) : listed && viewedAuthor ? (
               <>
@@ -452,7 +455,7 @@ export function App({ shell }: { shell: WindowShell }) {
           shell={shell}
           shown={motion.shown}
           hits={items.hits}
-          marks={searchMarks}
+          marks={detailMarks}
           pane={motion.pane}
           inner={motion.inner}
           open={opened !== null}

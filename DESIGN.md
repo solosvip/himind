@@ -196,6 +196,8 @@
   c-kb-words: "#4D584F"   # 提示词卡片没有图时的原文
   c-kb-say: "#5C665F"   # 卡片和格子里题目下面那一句
   c-kb-shade: rgba(20, 28, 22, .5)   # 提示词卡片配图底下那一层暗，白线才看得见
+  c-kb-face: "#EAF1E4"   # 工具那一格首字的底
+  c-kb-face-ink: "#3D5A45"   # 工具那一格的首字
   type-kb-h1: 900 40px/54px var(--font-serif)   # 主题页的题目
   type-kb-gist: 400 21px/36px var(--font-serif)   # 题目下面那一段总结
   type-kb-body: 400 18px/34px var(--font-serif)   # 主题页正文
@@ -229,6 +231,25 @@
   type-kb-card-say: 400 14px/22px var(--font-sans)   # 卡片题目下面那一句
   type-kb-card-words: 400 13px/21px var(--font-sans)   # 没有图的卡片上的原文
   type-kb-face: 900 19px/1 var(--font-serif)   # 工具那一格左边的首字
+  type-kb-tool: 600 15px/21px var(--font-sans)   # 工具那一格的名字
+  type-kb-op: 900 26px/40px var(--font-serif)   # 写作方法的第一句
+  type-kb-pick: 900 32px/46px var(--font-serif)   # 选题的题目
+  type-kb-pick-mid: 900 28px/40px var(--font-serif)
+  type-kb-pick-say: 400 17px/30px var(--font-serif)   # 选题题目下面的角度
+  type-kb-say: 400 17px/28px var(--font-serif)   # 知识点那一页的每一句
+  type-kb-say-mid: 400 16px/27px var(--font-serif)
+  type-kb-leaf: 900 15px/22px var(--font-serif)   # 知识点右边的主题名字
+  type-kb-leaf-mid: 900 14px/21px var(--font-serif)
+  type-kb-said: 900 34px/50px var(--font-serif)      # 写作方法条目页的第一句
+  type-kb-said-mid: 900 29px/43px var(--font-serif)
+  type-kb-said-tight: 900 25px/38px var(--font-serif)
+  type-kb-pt: 400 20px/34px var(--font-serif)        # 知识点条目页一句一句
+  type-kb-pt-mid: 400 18px/31px var(--font-serif)
+  type-kb-orig-mid: 400 14px/24px var(--font-serif)  # 那一句下面的原话（内容区不宽时）
+  type-kb-excerpt: 400 13px/21px var(--font-serif)   # 条目页左边来源下面的几行原文
+  type-kb-top: 900 17px/25px var(--font-serif)       # 知识点条目页右边的主题名
+  type-kb-full: 400 15px/26px var(--font-sans)       # 能整段复制的全文
+  type-kb-num: 900 30px/40px var(--font-serif)       # 条目页右边看、存那两个大数
   type-kb-code: 400 14px/1 var(--font-mono)   # 正文里的代码
   type-kb-pre: 400 13px/1.7 var(--font-mono)   # 正文里的代码块
 
@@ -519,6 +540,41 @@
   kb-wall-vgap: 34px   # 提示词墙上下两张之间
   kb-card-col: 234px   # 提示词卡片一列最窄
   kb-card-cuts: 9px   # 片长那根线的高（换一次镜头打一个结）
+  kb-read-w: 1060px   # 写作方法一条最宽
+  kb-read-lead: 104px   # 写作方法左边：组名那一栏加一段空
+  kb-read-gap: 56px   # 写作方法两条之间
+  kb-read-apart: 96px   # 写作方法两组之间
+  kb-quote-w: 660px   # 第一句最宽
+  kb-aside-w: 200px   # 右边来源和数那一栏
+  kb-aside-gap: 72px
+  kb-rate-w: 360px   # 存下来的比例那根线占的地方
+  kb-op-letter: 27px   # 第一句一个字多宽、一行多高、这句以外多高（还没画出来时估高用）
+  kb-op-line: 40px
+  kb-op-rest: 112px
+  kb-pick-w: 1240px   # 选题、工具最宽
+  kb-pick-star: 44px   # 星那一栏
+  kb-pick-side: 280px   # 选题右边的短栏和来源
+  kb-pick-side-mid: 248px
+  kb-pick-label: 56px   # 短栏名字那一列
+  kb-pick-say-w: 620px
+  kb-pick-main: 640px   # 以下几个是估高用：题目那一栏多宽、题目一个字多宽、一行多高
+  kb-pick-letter: 32px
+  kb-pick-line: 46px
+  kb-pick-say-letter: 17px
+  kb-pick-say-line: 30px
+  kb-pick-rest: 90px
+  kb-tool-w: 228px   # 工具一格最窄
+  kb-tool-h: 108px   # 每格一样高：名字一行、做什么用三行
+  kb-face-w: 40px   # 首字那个方块
+  kb-face-r: 10px
+  kb-find-w: 212px   # 工具栏里「查找说法」那一格
+  kb-wv-side: 216px   # 知识点左右两栏（来源、主题）
+  kb-wv-side-mid: 172px
+  kb-wv-gap: 64px
+  kb-wv-clear: 28px   # 句子右边、主题左边给线让出的空
+  kb-wv-letter: 17px   # 以下几个是估高用：句子一个字多宽、一行多高、一组最少多高
+  kb-wv-line: 36px
+  kb-wv-least: 80px
 
 零件的状态:
   disabled-opacity: .45   # 强调色底的按钮、开关不能点时整颗变淡（灰底的按钮不能点时是字变淡）

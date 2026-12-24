@@ -1,13 +1,14 @@
 // 提示词（主要用来＝复制的方向）：铺成一面墙看着挑。有图的放图，没图的放原文（要换的那几处标绿），下面是题目、亮点、用在哪；
 // 视频提示词底下一根线：片子多长线多长、换一次镜头打一个结。停上去露「复制」，拿的是整段原文（列表里只给了前面三百字，复制时再要全的）。
 // 按一栏分组的方向（照用途），组名竖着写在左边，往下滚时一直看得见。
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { EntryRow, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import type { Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
 import { Picture, showToast, tokenPx } from '../../parts';
 import { blanks, facts, filmOf, type Film } from './text';
+import { shelved } from './Shelved';
 import './promptWall.css';
 
 interface Props {
@@ -34,7 +35,7 @@ function Cuts({ film, onPicture }: { film: Film; onPicture: boolean }) {
 function Words({ text }: { text: string }) {
   return (
     <span className="kb-words">
-      {blanks(text.slice(0, 420)).map((piece, i) => (piece.blank ? <mark key={i}>{piece.text}</mark> : piece.text))}
+      {blanks(text.slice(0, 420).replace(/\n\s*\n/g, '\n')).map((piece, i) => (piece.blank ? <mark key={i}>{piece.text}</mark> : piece.text))}
     </span>
   );
 }
@@ -105,35 +106,18 @@ function estimate(row: EntryRow, colW: number): number {
 }
 
 export function PromptWall({ shell, listing, onOpen, onView }: Props) {
-  const rows = listing.sections.flatMap((section) => section.rows);
-  let from = 0;
-  const sections: { key: string; from: number; head: ReactNode }[] = [];
-  for (const section of listing.sections) {
-    if (section.name !== null && section.rows.length) {
-      sections.push({
-        key: section.name,
-        from,
-        head: (
-          <h2 className="kb-shelf">
-            <span>{section.name}</span>
-            <small>{section.total}</small>
-          </h2>
-        ),
-      });
-    }
-    from += section.rows.length;
-  }
+  const { rows, sections } = shelved(listing);
   return (
     <CardWall
       className="kb-wall"
-      data={{ 'data-sections': sections.length ? '' : undefined }}
+      data={{ 'data-sections': sections ? '' : undefined }}
       rows={rows}
       rowKey={(row) => row.id}
       estimate={estimate}
       place={`kb/${listing.direction.id}`}
       fromStart
       label={listing.direction.name}
-      sections={sections.length ? sections : undefined}
+      sections={sections}
       onView={onView}
       renderCard={(row, _, at) => (
         <li key={at.key} className="kb-card" style={at.style} data-card-key={at.key}>

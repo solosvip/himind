@@ -1,4 +1,7 @@
-// 主题页。对外只有这一个入口。
+// 主题页。对外只有这一个入口。改字那两个框和「改一样东西」条目页也用。
 export { TopicPeek } from './lib/TopicPeek';
 export { TopicTools } from './lib/TopicTools';
 export { TopicView } from './lib/TopicView';
+export { Editor } from './lib/Editor';
+export { TitleInput } from './lib/TitleInput';
+export { useChange } from './lib/useChange';

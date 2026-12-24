@@ -3,6 +3,7 @@
 // 第一排上面只留 top（灰块多出的那一圈）。每张多高由调用的人按列宽算（图按比例放大、下面的字），这里只管摆。
 // aligned（视频网格，第 33 张工单，照新原型 视频.js 的 grid）：不错开，一排排对齐——按新到旧从左到右排满一排再换下一排，每排上沿一样高，
 // 下一排从这一排最高的那张下面开始。
+// 只要一列的列表（most 写 1：知识库的写作方法、选题、知识点）：宽到 max 为止、靠左。
 // 分段（知识库的提示词墙照用途分组）：breaks 里的那几张各开一段，几列从同一条线重新排起，段和段隔 apart；左边空出 lead 给段的名字。
 
 export interface WallSpec {
@@ -24,6 +25,8 @@ export interface WallSpec {
   lead?: number;
   /** 最少几列（窄了也不少于它） */
   least?: number;
+  /** 最多几列：一行一条的列表写 1，宽出来的地方空着（列宽到 max 为止） */
+  most?: number;
   /** 段和段之间 */
   apart?: number;
 }
@@ -50,6 +53,7 @@ export interface Wall {
 export function columnsFor(width: number, spec: WallSpec): { cols: number; colW: number } {
   const inner = Math.max(spec.min, width - spec.pad * 2 - (spec.lead ?? 0));
   const colW = (n: number) => (inner - spec.gap * (n - 1)) / n;
+  if (spec.most === 1) return { cols: 1, colW: Math.min(inner, spec.max) };
   let cols = Math.max(1, Math.round((inner + spec.gap) / (spec.ideal + spec.gap)));
   while (colW(cols) > spec.max) cols++;
   while (colW(cols) < spec.min && cols > 1) cols--;

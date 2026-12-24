@@ -2,7 +2,7 @@
 export const DIRECTIONS = [
   { id: 'd0000000001', name: '知识点', icon: 'quote', use: 'look', settles: true },
   { id: 'd0000000002', name: '提示词', icon: 'sparkles', use: 'copy', group: '用途', settles: false },
-  { id: 'd0000000003', name: '写作方法', icon: 'pencil', use: 'read', group: '招数', settles: false },
+  { id: 'd0000000003', name: '写作方法', icon: 'pencil', use: 'read', group: '内容类型', settles: false },
   { id: 'd0000000004', name: '选题', icon: 'lightbulb', use: 'pick', settles: false },
   { id: 'd0000000005', name: '工具', icon: 'toolbox', use: 'open', group: '用途', settles: false },
 ] as const;
@@ -11,7 +11,7 @@ export type FakeUse = (typeof DIRECTIONS)[number]['use'];
 
 export const GROUPS: Record<string, readonly string[]> = {
   copy: ['排计划', '出图', '做视频', '改文章'],
-  read: ['开头先给结论', '一张表撑全篇', '只讲一个动作'],
+  read: ['教程', '清单', '经验复盘'],
   open: ['记录', '查资料', '做图', '自动化'],
 };
 

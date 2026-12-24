@@ -148,8 +148,19 @@ export function neighbours(shell: WindowShell, direction: string, id: string): {
 /** 改一样东西。改成了把动到的主题重新要一次（后台随后也会说知识库变了）；没改成原样交回原因 */
 export async function changeKnowledge(shell: WindowShell, change: KnowledgeChange): Promise<Result<Changed>> {
   const done = await shell.knowledge.change(change);
-  if (done.ok) for (const id of done.value.topics) heldOf(shell).topics.get(id)?.again();
+  if (!done.ok) return done;
+  const held = heldOf(shell);
+  for (const id of done.value.topics) held.topics.get(id)?.again();
+  // 改的是条目：它那一页、摆着它的列表也重要一遍
+  if ('id' in change) {
+    held.entries.get(change.id)?.again();
+    for (const pages of held.lists.values()) if (holds(pages.get(), change.id)) pages.again();
+  }
   return done;
+}
+
+function holds(list: Asked<Listing>, id: string): boolean {
+  return list.phase === 'ready' && list.value.sections.some((section) => section.rows.some((row) => row.id === id));
 }
 
 function inTree(nodes: readonly TreeNode[], id: string): string | undefined {

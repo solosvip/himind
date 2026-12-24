@@ -1,0 +1,55 @@
+/* 知识点（定稿 走向一.html 的「查」那一页）：三栏，线画在字底下。线和叶子跟着树上的绿。 */
+.kb-weave {
+  --wall-col-min: var(--kb-card-col);
+  --wall-col-w: var(--kb-pick-w);
+  --wall-col-max: var(--kb-pick-w);
+  --wall-cols-max: 1;
+  --wall-vgap: var(--kb-read-gap);
+  --wall-pad: var(--sp-24);
+}
+
+.kb-wv { position: absolute; box-sizing: border-box; container-type: inline-size; }
+.kb-wv-in { position: relative; display: grid; grid-template-columns: var(--kb-wv-side) minmax(0, 1fr) var(--kb-wv-side); column-gap: var(--kb-wv-gap); }
+.kb-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.kb-wv button { margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text); text-align: left; cursor: pointer; }
+.kb-wv .kb-wv-src { position: relative; align-self: start; display: block; width: 100%; }
+.kb-wv-src .kb-from { display: inline-grid; max-width: calc(100% - var(--sp-24)); }
+.kb-wv-src b { display: block; margin-top: var(--sp-4); font: var(--type-kb-entry); text-wrap: pretty; overflow-wrap: anywhere; }
+.kb-wv-says { position: relative; margin: calc(-1 * var(--sp-6)) 0 0; padding: 0 var(--kb-wv-clear) 0 0; list-style: none; }
+.kb-wv-says li + li { margin-top: var(--sp-8); }
+.kb-wv .kb-wv-says button {
+  display: block; width: 100%; padding: var(--sp-4) 0 var(--sp-4) var(--kb-s14); border-radius: var(--r-row); font: var(--type-kb-say);
+  text-wrap: pretty; overflow-wrap: anywhere;
+}
+.kb-wv-says i { display: inline-block; width: 0; height: 1em; vertical-align: -.12em; }
+.kb-wv mark { background: var(--c-kb-mark); color: inherit; }
+.kb-wv-tops { position: relative; }
+.kb-wv .kb-wv-tops button { position: absolute; left: var(--kb-wv-clear); right: 0; top: var(--y, 0); font: var(--type-kb-leaf); text-wrap: balance; }
+.kb-wv .kb-wv-src:hover b, .kb-wv .kb-wv-says button[data-on], .kb-wv .kb-wv-says button:focus-visible,
+.kb-wv .kb-wv-tops button:hover, .kb-wv .kb-wv-tops button[data-on] { color: var(--c-kb-green-text); }
+
+.kb-wv-line {
+  fill: none; stroke: var(--c-kb-silk-1); stroke-width: 1; stroke-opacity: .55;
+  transition: stroke var(--dur-fast) linear, stroke-opacity var(--dur-fast) linear;
+}
+.kb-wv-leaf { fill: var(--c-kb-leaf-2); }
+.kb-wv-seed { fill: var(--c-kb-ink); }
+.kb-wv g { transition: opacity var(--dur-fast) linear; }
+.kb-wv-in[data-hot] path.kb-wv-line:not([data-on]) { stroke-opacity: .16; }
+.kb-wv-in[data-hot] g:not([data-on]) { opacity: .35; }
+.kb-wv-line[data-on] { stroke: var(--c-kb-silk-3); stroke-opacity: 1; stroke-width: 1.6; }
+
+@container (max-width: 1100px) {
+  .kb-wv-in { grid-template-columns: var(--kb-wv-side-mid) minmax(0, 1fr) var(--kb-wv-side-mid); column-gap: var(--sp-48); }
+  .kb-wv .kb-wv-says button { font: var(--type-kb-say-mid); }
+  .kb-wv-src b { font: var(--type-kb-entry-mid); }
+  .kb-wv .kb-wv-tops button { font: var(--type-kb-leaf-mid); left: var(--sp-20); }
+}
+/* 窄了：一栏，不画线，主题写在句子下面 */
+@container (max-width: 660px) {
+  .kb-wv-in { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-12); }
+  .kb-wv .kb-lines { display: none; }
+  .kb-wv-says { margin: 0; padding: 0; }
+  .kb-wv .kb-wv-says button { padding-left: 0; }
+  .kb-wv .kb-wv-tops button { position: static; display: inline-block; margin-right: var(--sp-16); color: var(--c-kb-green-text); }
+}

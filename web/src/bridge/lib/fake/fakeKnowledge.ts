@@ -186,10 +186,10 @@ export function answerKnowledge(
   items: readonly WireItem[] = [],
   body?: string,
 ): { status: number; body: unknown } | null {
+  const library = answerLibrary(method, path, query, items, body);
+  if (library) return library;
   if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return answerChange(body, pathTo);
   if (method !== 'GET') return null;
-  const library = answerLibrary(method, path, query, items);
-  if (library) return library;
   if (path === KNOWLEDGE_TREE_PATH) return { status: 200, body: fakeTree() };
   if (path === KNOWLEDGE_TOPIC_PATH) {
     const id = query.get('id') ?? '';

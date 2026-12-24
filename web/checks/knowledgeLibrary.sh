@@ -12,14 +12,16 @@ open_list() {
   ab eval "document.querySelector('[data-kb-row=$1]').click()" >/dev/null
   ab wait --fn "!!document.querySelector('.kb-lib')" >/dev/null 2>&1 || true
 }
-# 看得见的卡片两两压着的几张、伸出滚动区左右的几张
-kb_crowded="(() => {
+# $1 选中的这些东西里，两两压着的几个、伸出滚动区左右的几个
+kb_crowded() {
+  print -r -- "(() => {
   const page = document.querySelector('.kb-lib-scroll').getBoundingClientRect();
-  const boxes = [...document.querySelectorAll('.kb-card')].map((el) => el.getBoundingClientRect());
+  const boxes = [...document.querySelectorAll('$1')].map((el) => el.getBoundingClientRect()).filter((b) => b.width && b.height);
   const over = boxes.filter((a, i) => boxes.slice(i + 1).some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
     && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)).length;
   return [over, boxes.filter((b) => b.left < page.left - 1 || b.right > page.right + 1).length];
 })()"
+}
 
 for size in 1440x900 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
@@ -27,7 +29,7 @@ for size in 1440x900 1100x700 520x400; do
   expect "提示词墙（$size）：卡片摆出来了，组名写在左边（防：点开一片空白）" \
     "document.querySelectorAll('.kb-card').length > 3 && !!document.querySelector('.kb-shelf span')?.textContent"
   sleep 0.6
-  check "提示词墙（$size）：卡片两两不压、不出页面（防：高度估错，叠在一起）" "JSON.stringify($kb_crowded) === '[0,0]'"
+  check "提示词墙（$size）：卡片两两不压、不出页面（防：高度估错，叠在一起）" "JSON.stringify($(kb_crowded .kb-card)) === '[0,0]'"
   ab screenshot "$shots/知识库-提示词墙-$size.png" >/dev/null 2>&1
 done
 
@@ -56,4 +58,90 @@ expect "三万条：往下滚接着要、接着摆（防：滚到头就停在头
 open_list d0000000002 '&kbentries=0'
 expect "一条都没有：说清怎么开始（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('还没有提示词')"
 ab screenshot "$shots/知识库-提示词墙-空.png" >/dev/null 2>&1
+
+# ————— 另外四种列表 —————
+# 一行一种：方向号、叫法、摆出来的是什么
+for one in 'd0000000001 知识点 .kb-wv' 'd0000000003 写作方法 .kb-op' 'd0000000004 选题 .kb-pi' 'd0000000005 工具 .kb-tool'; do
+  parts=(${=one})
+  for size in 1440x900 1100x700 520x400; do
+    ab set viewport ${size%x*} ${size#*x} >/dev/null
+    open_list $parts[1]
+    expect "$parts[2]（$size）：摆出来了（防：点开一片空白）" "document.querySelectorAll('$parts[3]').length > 2"
+    sleep 0.6
+    check "$parts[2]（$size）：一条一条不压、不出页面（防：高度估错，叠在一起）" "JSON.stringify($(kb_crowded $parts[3])) === '[0,0]'"
+    ab screenshot "$shots/知识库-$parts[2]-$size.png" >/dev/null 2>&1
+  done
+done
+
+ab set viewport 1440 900 >/dev/null
+open_list d0000000001
+expect "知识点：每一组从来源牵线到句子和主题（防：线没画出来）" "document.querySelectorAll('.kb-wv svg.kb-lines path').length > 3"
+check "知识点：一组里右边的主题名互相不压（防：两个主题叠着看不清）" "[...document.querySelectorAll('.kb-wv')].every((group) => {
+  const boxes = [...group.querySelectorAll('.kb-wv-tops button')].map((el) => el.getBoundingClientRect());
+  return boxes.every((a, i) => boxes.slice(i + 1).every((b) => a.bottom <= b.top + 1 || b.bottom <= a.top + 1));
+})"
+
+open_list d0000000004
+expect "选题：工具栏上能只看已标星的（防：挑过的找不回来）" \
+  "[...document.querySelectorAll('.list-pane .tb button, .list-pane .tb [role=radio]')].some((b) => b.textContent.includes('已标星'))"
+ab eval "[...document.querySelectorAll('.list-pane .tb button, .list-pane .tb [role=radio]')].find((b) => b.textContent.includes('已标星')).click()" >/dev/null
+expect "选题：点「已标星」只剩标星的那几个（防：按了没变化）" \
+  "document.querySelectorAll('.kb-pi').length > 0 && document.querySelectorAll('.kb-pi').length < 6"
 no_page_errors "知识库：列表页"
+
+# ————— 条目页 —————
+kb_menu="((text) => [...document.querySelectorAll('.menu:not([data-leaving]) [role=menuitem]')].find((m) => m.textContent.includes(text)))"
+# 右边三样（来源、正文、旁边那一栏）两两压着几对
+kb_columns="$(kb_crowded '.kb-en-src, .kb-en-art, .kb-en-side:not(:empty)')"
+# 一行一种：方向号、叫法、从列表点哪里进去
+for one in 'd0000000001 知识点 .kb-wv-src' 'd0000000002 提示词 .kb-open' 'd0000000003 写作方法 .kb-op-open' \
+  'd0000000004 选题 .kb-pi-open' 'd0000000005 工具 .kb-tool-open'; do
+  parts=(${=one})
+  for size in 1440x900 1100x700 520x400; do
+    ab set viewport ${size%x*} ${size#*x} >/dev/null
+    open_list $parts[1]
+    ab wait --fn "!!document.querySelector('$parts[3]')" >/dev/null 2>&1 || true
+    ab eval "document.querySelector('$parts[3]').click()" >/dev/null
+    expect "$parts[2]条目页（$size）：点一条进得去（防：点了没反应）" "!!document.querySelector('.kb-en h1')"
+    sleep 0.6
+    check "$parts[2]条目页（$size）：几栏互相不压、左右不出页面（防：窄了叠在一起）" \
+      "JSON.stringify($kb_columns) === '[0,0]' && document.querySelector('.kb-lib-scroll').scrollWidth <= document.querySelector('.kb-lib-scroll').clientWidth"
+    ab screenshot "$shots/知识库-$parts[2]条目-$size.png" >/dev/null 2>&1
+  done
+done
+
+ab set viewport 1440 900 >/dev/null
+open_list d0000000003
+ab wait --fn "!!document.querySelector('.kb-op-open')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kb-op-open').click()" >/dev/null
+expect "条目页：工具栏写着从哪个方向来（防：不知道自己在哪）" "document.querySelector('.list-pane .tb').textContent.includes('写作方法')"
+check "条目页：第一条没有上一条、有下一条（防：翻到没有的地方去）" \
+  "document.querySelector('[aria-label=上一条]').disabled && !document.querySelector('[aria-label=下一条]').disabled"
+ab eval "window.__kbTitle = document.querySelector('.kb-en-gist').textContent" >/dev/null
+ab press ArrowDown >/dev/null
+expect "条目页：按 ↓ 换到下一条（防：只能退回列表再点）" "document.querySelector('.kb-en-gist')?.textContent !== window.__kbTitle"
+ab press ArrowUp >/dev/null
+expect "条目页：按 ↑ 回到上一条" "document.querySelector('.kb-en-gist')?.textContent === window.__kbTitle"
+
+ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
+ab wait --fn "!!$kb_menu('改摘要')" >/dev/null 2>&1 || true
+ab eval "$kb_menu('改摘要').click()" >/dev/null
+expect "条目页：「改摘要」就地换成输入框（防：点了没反应）" "!!document.querySelector('.tp-editor textarea')"
+ab fill '.tp-editor textarea' '换过的一句摘要' >/dev/null
+ab press Meta+Enter >/dev/null
+expect "条目页：保存后页面上是新的字（防：存了还显示旧的）" \
+  "!document.querySelector('.tp-editor') && document.querySelector('.kb-en-art').textContent.includes('换过的一句摘要')"
+
+ab eval "window.__kbAt = document.querySelector('.kb-en-gist').textContent; document.querySelector('.kb-en-from').click()" >/dev/null
+expect "条目页：点来源回到那条收藏（防：看得到出处点不过去）" "!document.querySelector('.kb-lib') && !!document.querySelector('[aria-label^=返回]')"
+expect "回到收藏里：原话那一句标着黄（防：回去了还得自己找）" "!!CSS.highlights.get('search-hit')?.size"
+ab screenshot "$shots/知识库-条目-回原文.png" >/dev/null 2>&1
+ab eval "document.querySelector('[aria-label^=返回]').click()" >/dev/null
+expect "从收藏退回来：还是刚才那个条目（防：回到列表，丢了在看的那条）" "document.querySelector('.kb-en-gist')?.textContent === window.__kbAt"
+
+ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
+ab wait --fn "!!$kb_menu('移出知识库')" >/dev/null 2>&1 || true
+ab eval "$kb_menu('移出知识库').click()" >/dev/null
+expect "条目页：移出知识库后回到列表，右下角能撤销（防：删了没得反悔）" \
+  "!document.querySelector('.kb-en') && !!document.querySelector('.kb-op') && document.body.textContent.includes('已移出知识库')"
+no_page_errors "知识库：条目页"
