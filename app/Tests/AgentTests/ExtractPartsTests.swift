@@ -47,6 +47,17 @@ import UniformTypeIdentifiers
         #expect(ExtractAnswer.read("", source: Self.source) == nil)
     }
 
+    @Test("长段只抄开头结尾，原文那一截由程序去取；代码块里的 # 不算标题；对不上的记下来、那一栏空着") func readsPieces() throws {
+        let kept = try #require(ExtractAnswer.read("# 一\n## 时间\n两分半到三分钟\n## 提示词\n从：十五克豆子\n到：才需要。\n## 命令\n```\n# 磨豆\n## 闷蒸\n```", source: Self.source))
+        #expect(kept.entries.map(\.title) == ["一"] && kept.lost.isEmpty)
+        #expect(kept.entries.first?.fields == [.init(name: "时间", text: "两分半到三分钟")])
+        let body = try #require(kept.entries.first?.body)
+        #expect(body.contains(Self.source) && body.contains("# 磨豆\n## 闷蒸"))
+
+        let missed = try #require(ExtractAnswer.read("# 二\n## 提示词\n从：二十克豆子\n到：才需要。", source: Self.source))
+        #expect(missed.lost == [.init(words: "二十克豆子", times: 0)] && missed.entries.first?.body == "")
+    }
+
     @Test("头一回读不成就再问一回；两回都读不成，把原话留下") func asksAgain() async throws {
         let once = Scripted(["好的。", Self.good])
         let (outcome, spent) = await run(once)
@@ -79,6 +90,11 @@ import UniformTypeIdentifiers
         let long = String(repeating: "水", count: 1000)
         let cut = ExtractPrompt.pieces(head: "头", body: long, most: 300)
         #expect(cut.map { String($0.dropFirst(3)) }.joined() == long)
+    }
+
+    @Test("订阅账号问长活也最多等 20 分钟：拆长文不会到 10 分钟就断") func subscriptionWaitsAsLong() {
+        let account = ChatGPTAccount(secrets: MemorySecrets(), endpoints: .nobody, network: .ephemeral)
+        #expect(account.session.configuration.timeoutIntervalForResource == TimeInterval(AIClient.longSeconds))
     }
 
     @Test("长图一段段认：切在段落开头，下一段接着认，一行不丢、一行不重") func cutsTallPictures() {
