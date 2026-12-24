@@ -8,8 +8,8 @@ import { Intro, Legend } from './Around';
 import type { Stem } from './arrange';
 import { AskBox } from './AskBox';
 import { dateLabels } from './dates';
-import { growTree } from './grow';
 import { growNamed } from './growNamed';
+import { grownTree } from './kept';
 import { LeafCard } from './LeafCard';
 import { litScene, spotsFor, type Spot } from './lit';
 import { leafAt } from './peek';
@@ -62,13 +62,13 @@ function spotOf(event: MouseEvent<HTMLButtonElement>): [number, number] {
 }
 
 export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: KnowledgeTreeViewProps) {
-  const [ref, size] = useSize();
+  const [ref, size] = useSize(recent ? undefined : 'tree');
   const canvas = useRef<HTMLCanvasElement>(null);
   const measure = useMeasure();
   const since = sinceOf(now);
   const grown = useMemo(() => {
     if (!size || size.width <= 0) return null;
-    return recent ? growNamed(tree, size, measure, since, { now: recent.lit, all: recent.all }) : growTree(tree, size, measure, since);
+    return recent ? growNamed(tree, size, measure, since, { now: recent.lit, all: recent.all }) : grownTree(tree, size, measure, since);
   }, [tree, size, measure, since, recent]);
   const { shown, point, leave, stay, hush } = useHover<Spot & { key: string }>();
   const scene = useMemo(() => grown && pictureOf(grown, inks(), now), [grown, now]);
@@ -122,7 +122,8 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
       stop?.();
       leave();
     };
-  }, [grown, scene, shown, lights]);
+    // 窗口拖到另一块屏幕上，树没变、精细程度变了：size 换了一份，照样重画
+  }, [grown, scene, shown, lights, size]);
 
   const spot = (stem: Stem, leaf: string | null) => ({ key: `${stem.key}~${leaf ?? ''}`, stem: stem.key, leaf });
   /** 指针点在叶子上进那一片；点在名字上、或用键盘按的，进这根茎代表的那一处 */

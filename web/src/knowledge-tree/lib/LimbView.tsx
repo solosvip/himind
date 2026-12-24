@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { KnowledgeBranch } from '../../bridge';
 import { Icon } from '../../icons';
+import { navBeforeChange } from '../../nav';
 import { fitCanvas, paint, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
 import { AskBox, lowStone } from './AskBox';
@@ -78,7 +79,7 @@ function Row({ row, left, reach, onOpen }: { row: LimbRow; left: number; reach: 
 }
 
 export function LimbView({ page, now, onOpen }: LimbViewProps) {
-  const [ref, size] = useSize();
+  const [ref, size] = useSize('limb');
   const measure = useMeasure();
   const since = sinceOf(now);
   const limbed = useMemo(() => (size && size.width > 0 ? layLimb(page, size, measure, since) : null), [page, size, measure, since]);
@@ -87,13 +88,13 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
   const [top, setTop] = useState(0);
   const ready = limbed !== null;
 
-  // 换了一处、或排好了第一遍：滚回上次看到的地方。离开时再记一次：滚动事件晚一拍，点得快就没记上
+  // 换了一处、或排好了第一遍：滚回上次看到的地方。换页前一刻再记一次：滚动事件晚一拍，点得快就没记上
   useLayoutEffect(() => {
     if (!ready) return;
     const box = ref.current!;
     box.scrollTop = scrolled.get(id) ?? 0;
     setTop(Math.floor(box.scrollTop / TILE) * TILE);
-    return () => void scrolled.set(id, box.scrollTop);
+    return navBeforeChange(() => scrolled.set(id, box.scrollTop));
   }, [id, ready, ref]);
 
   // 换页时从这一页走出去、走进来（排在滚回原处之后）

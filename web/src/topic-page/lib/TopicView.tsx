@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { AskBox, inks, useSize } from '../../knowledge-tree';
+import { navBeforeChange } from '../../nav';
 import { EMPTY_SCENE, fitCanvas, paint, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
 import { Article } from './Article';
@@ -70,12 +71,12 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
   const [thread, setThread] = useState<{ d: string; x: number; y: number; height: number } | null>(null);
   const [askAt, setAskAt] = useState<number | null>(null);
 
-  // 正文排出来了才滚得过去：滚回上次看到的地方，离开时记下
+  // 正文排出来了才滚得过去：滚回上次看到的地方，换页前一刻记下
   useLayoutEffect(() => {
     if (!ready) return;
     const box = scroller.current!;
     box.scrollTop = scrolled.get(topic.id) ?? 0;
-    return () => void scrolled.set(topic.id, box.scrollTop);
+    return navBeforeChange(() => scrolled.set(topic.id, box.scrollTop));
   }, [topic.id, ready]);
 
   // 量页面、画左边那束线、摆右边的依据和牵过去的那根线

@@ -37,11 +37,18 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
   const drawn = value !== null;
   useEffect(() => {
     if (!drawn || (!here && !direction)) return;
-    const wait = setTimeout(() => {
-      const row = scope.current?.querySelector<HTMLElement>('[aria-current]');
-      if (row) reveal(row);
-    }, tokenMs('--dur-control') * 1.5);
-    return () => clearTimeout(wait);
+    let wait = 0;
+    // 读令牌会逼浏览器当场把整扇窗口的样式算完：等到画这一帧时再读，反正那时要算
+    const frame = requestAnimationFrame(() => {
+      wait = window.setTimeout(() => {
+        const row = scope.current?.querySelector<HTMLElement>('[aria-current]');
+        if (row) reveal(row);
+      }, tokenMs('--dur-control') * 1.5);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(wait);
+    };
   }, [drawn, here, direction]);
   const row = (path: string, icon: 'ginkgo' | 'clock' | 'inbox', label: string, count?: number) => (
     <NavRow

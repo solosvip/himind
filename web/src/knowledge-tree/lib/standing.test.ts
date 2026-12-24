@@ -15,13 +15,9 @@ vi.mock('./standing', async (original) => {
     const taken: Taken[] = [];
     return {
       take: (one) => void taken.push(one),
-      clear(from, parts) {
-        let at = from;
-        for (const [half, top, bottom] of parts) {
-          for (const one of taken) if (one.top < bottom && one.bottom > top) at = Math.max(at, one.right + half + one.loose * gap);
-        }
-        return at;
-      },
+      sweep: () => undefined,
+      clear: (at, half, top, bottom) =>
+        taken.reduce((clear, one) => (one.top < bottom && one.bottom > top ? Math.max(clear, one.right + half + one.loose * gap) : clear), at),
     };
   };
   return { standing: (gap: number, widest: number) => (how.everyone ? everyone(gap) : standing(gap, widest)) };

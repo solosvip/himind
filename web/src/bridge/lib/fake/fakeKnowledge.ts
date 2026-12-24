@@ -22,8 +22,8 @@ function kindAsked(): FakeKind {
   return isKind(kind) ? kind : 'usual';
 }
 
-/** 整棵树；full 是真时主题再多也带着名单（一层的页要从里面取） */
-export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
+/** 编一棵 */
+function build(kind: FakeKind, full: boolean) {
   let made = 0;
   let step = 0;
   /** 每回要一个，顺序固定，每次开都一样 */
@@ -113,7 +113,18 @@ export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
   };
 }
 
-type Place = ReturnType<typeof fakeTree>['trunks'][number];
+const built = new Map<string, ReturnType<typeof build>>();
+/** 整棵树；full 是真时主题再多也带着名单（一层的页要从里面取）。同一棵只编一回：编三千个主题要好几毫秒，量网页快慢时不能算进去 */
+export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
+  const key = `${kind} ${full}`;
+  const tree = built.get(key) ?? build(kind, full);
+  built.set(key, tree);
+  return tree;
+}
+// 量快慢用的那棵，页面一开就编好
+if (kindAsked() === 'huge') [false, true].forEach((full) => fakeTree('huge', full));
+
+type Place = ReturnType<typeof build>['trunks'][number];
 type Held = { id: string; name: string; items: number; written: boolean; updated_at: string; facets: number };
 
 const FACETS = ['先看什么', '怎么做', '多久一次', '常见的错', '换个办法'];
