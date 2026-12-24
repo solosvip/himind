@@ -10,13 +10,24 @@ extension KnowledgeStore {
               OR EXISTS (SELECT 1 FROM kb_paragraphs WHERE facet = f.id AND text != '' AND gone_at IS NULL AND json_extract(mine, '$.text') IS NULL))))
         """
 
-    /// 等着写的主题，先动的在前
-    static let unwrittenTopics = """
-        SELECT t.id FROM kb_nodes t WHERE t.gone_at IS NULL AND t.id IN (
+    /// 一个主题（t）等不等着写
+    static let unwritten = """
+        t.gone_at IS NULL AND t.id IN (
             SELECT topic FROM kb_paragraphs WHERE stale = 1
             UNION SELECT n.parent FROM kb_claims c JOIN kb_nodes n ON n.id = c.facet WHERE c.unused IS NULL AND c.gone_at IS NULL)
           AND EXISTS (SELECT 1 FROM kb_nodes f WHERE f.parent = t.id AND f.gone_at IS NULL AND \(waits))
-        ORDER BY t.updated_at, t.id LIMIT ?
+        """
+    /// 等着写的主题，先动的在前
+    static let unwrittenTopics = "SELECT t.id FROM kb_nodes t WHERE \(unwritten) ORDER BY t.updated_at, t.id LIMIT ?"
+    /// 现在能写的主题，等得久的在前：从上回写过以后头一回动它算起，一直有新的归进来也不会一直往后排。没写成、先放着的不在里面。
+    /// 两个参数：现在几点、最多几个
+    static let nextTopics = """
+        SELECT t.id, COALESCE((
+            SELECT MIN(k.at) FROM kb_did d JOIN kb_turns k ON k.seq = d.turn
+            WHERE d.topic = t.id AND k.undone_at IS NULL AND k.kind != 'write' AND d.turn > COALESCE((
+              SELECT MAX(w.seq) FROM kb_did x JOIN kb_turns w ON w.seq = x.turn WHERE x.topic = t.id AND w.kind = 'write' AND w.undone_at IS NULL), 0)
+          ), t.updated_at) AS since
+        FROM kb_nodes t WHERE \(unwritten) AND NOT \(SettleStuck.held("t")) ORDER BY since, t.id LIMIT ?
         """
     /// 一个主题里等着写的几面
     static let unwrittenFacets = "SELECT f.id FROM kb_nodes f WHERE f.parent = ? AND f.gone_at IS NULL AND \(waits)"

@@ -12,7 +12,8 @@ struct KnowledgeFindRoutes: Sendable {
         guard request.method == "GET" else { return .rejected("\(request.path) 不收 \(request.method)", status: 405) }
         let q = String((request.query["q"] ?? "").prefix(Self.longest))
         do {
-            return .encoded(try await finder.search(q, wait: request.query["wait"] == "1"))
+            // words=1 只按字找
+            return .encoded(try await finder.search(q, wait: request.query["wait"] == "1", plain: request.query["words"] == "1"))
         } catch let rejection as Rejection {
             return .rejected(rejection.message, status: rejection.status)
         } catch {

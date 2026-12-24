@@ -53,6 +53,11 @@ struct Verifier: Sendable {
         return result
     }
 
+    /// 这一问没问成：几句都照没查的
+    static func unchecked(_ question: VerifyQuestion) -> [VerifyQuestion.Key: SettlePlan.Verdict] {
+        question.claims.reduce(into: [:]) { $0[$1.key] = fallback($1, "未上网查证") }
+    }
+
     /// 新来的一句没查出结果：标什么由「存」照类别定，写清差在哪
     private static func fallback(_ claim: VerifyQuestion.Claim, _ why: String) -> SettlePlan.Verdict? {
         guard case .fresh = claim.key else { return nil }

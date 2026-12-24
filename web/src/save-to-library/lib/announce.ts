@@ -29,18 +29,18 @@ export function useAnnounceDone(shell: WindowShell, active: boolean, openTopic: 
   useEffect(() => {
     if (!active) return;
     const jobs = jobsOf(shell);
-    const say = (said: Announcement, failed: boolean) =>
+    const say = (said: Announcement) =>
       showToast(said.text, {
-        icon: failed ? 'alert' : 'check',
+        icon: said.failed ? 'alert' : 'check',
         actions: [{ label: '查看', onClick: () => (said.topic ? go.current(said.topic) : openProgress()) }],
       });
     const look = () => {
       const now = jobs.get();
       if (now.phase !== 'ready') return;
-      for (const job of justFinished(before, now.value)) if (!batches.has(job.id)) say(announcement(job), job.state === 'failed');
+      for (const job of justFinished(before, now.value)) if (!batches.has(job.id)) say(announcement(job));
       for (const full of batches.settle(now.value)) {
         const said = batchSaid(full);
-        if (said) say(said, said.failed);
+        if (said) say(said);
       }
       for (const job of now.value) before.set(job.id, job.state);
     };

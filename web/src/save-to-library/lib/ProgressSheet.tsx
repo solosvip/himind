@@ -1,11 +1,11 @@
-// 拆解进度的窗口：侧栏底下那一块、提示条的「查看」点开它。先列正在做的，再列没拆成的、做完的，排着的收成一行；
-// 列出来过的没拆成的算看过，侧栏不再为它红着。
+// 拆解进度的窗口：侧栏底下那一块、提示条的「查看」点开它。先列正在做的，再列没拆成的、做完的，没轮到的收成一行；
+// 列出来过的没拆成、没归成的算看过，侧栏不再为它红着。
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { WindowShell } from '../../bridge';
 import { useJobs } from '../../knowledge';
 import { Button, EmptyState, Sheet } from '../../parts';
 import { JobRow } from './JobRow';
-import { isRunning, listing } from './progress';
+import { isRunning, isUnplaced, listing, restText } from './progress';
 import { RestLine } from './RestLine';
 import { closeProgress, progressOpen } from './saveStore';
 import { markSeen } from './seen';
@@ -27,7 +27,7 @@ export function ProgressSheet({ shell, openSettings, openPage }: {
   const jobs = asked?.phase === 'ready' ? asked.value : null;
   const list = useMemo(() => listing(jobs ?? []), [jobs]);
   useEffect(() => {
-    if (open) markSeen(list.shown.filter((job) => job.state === 'failed').map((job) => job.id));
+    if (open) markSeen(list.shown.filter((job) => job.state === 'failed' || isUnplaced(job)).map((job) => job.id));
   }, [open, list]);
   const nameOf = (id: string) => directions?.find((one) => one.id === id)?.name ?? '已删除的方向';
   /** 关了窗口再过去 */
@@ -36,8 +36,9 @@ export function ProgressSheet({ shell, openSettings, openPage }: {
     go();
   };
   // 全做完才写「完成」；还有排着、在做、停住的，说一句关了也接着做（和「整理备份」那扇窗一个说法）
-  const all = !!jobs?.length && jobs.every((job) => job.state === 'done');
+  const all = !!jobs?.length && jobs.every((job) => job.state === 'done' && !job.unplaced);
   const left = !!jobs?.some(isRunning);
+  const rest = restText(list);
   return (
     <Sheet
       open={open}
@@ -67,7 +68,7 @@ export function ProgressSheet({ shell, openSettings, openPage }: {
             openWaiting={() => leave(() => openPage(['waiting']))}
           />
         ))}
-        {list.queued > 0 && <RestLine shell={shell} count={list.queued} jobs={jobs ?? []} />}
+        {rest && <RestLine shell={shell} text={rest} jobs={jobs ?? []} />}
       </ul>
     </Sheet>
   );

@@ -59,6 +59,7 @@ import Testing
         "5d5388e59c6d25f5c159b02745f79b9627342da898524af1f4f7993ab99511bb",  // 第 48 步：知识库拆出来的条目、知识树、一回一回的改动（v0.4.719）
         "d78d5294edcf9302c84bb3c9bdef2b407df1dfce32e5ada5c0ce6b0003903b6c",  // 第 49 步：拆的队伍（v0.4.722）
         "0f341d4ec7b8a7e9e61c255a307086e804bb70ae280e6bce32a6c71b7ea3dfc8",  // 第 50 步：写没写进正文、照着写的正文一起退（v0.4.724）
+        "6eeb0a8d4bc2954710b74005d41d5e5d86a1cecf4836a1ec0ecab1505778c1c3",  // 第 51 步：没归进知识树、没写成正文的先放着（v0.4.727）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

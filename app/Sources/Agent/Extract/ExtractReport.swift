@@ -39,6 +39,8 @@ struct ExtractReport: Codable, Equatable, Sendable {
     var sent = 0
     var got = 0
     var cost: Int64?
+    /// 排进来的那一刻知识树最后一回是第几回：以后归进去的才算这一件长进去的。727 以前排的没记，全算
+    var since: Int64?
 
     mutating func add(_ spent: ExtractSpent) {
         asks += spent.asks

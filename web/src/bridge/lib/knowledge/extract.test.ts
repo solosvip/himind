@@ -24,6 +24,17 @@ describe('拆解的消息：后台给的样例都读得懂', () => {
     expect(failed).toMatchObject({ state: 'failed', why: '密钥不对' });
   });
 
+  it('归入知识树：正在归的什么都不等，没轮到的说在等什么，停住的说为什么；归完的带长进哪几个主题、没归成的几份', () => {
+    const [placing, writing, stuck, grew, later, over] = jobs(sample.jobs)!.jobs.slice(4);
+    expect(placing).toMatchObject({ state: 'settling', waits: null, why: null, grew: [], unplaced: null });
+    expect(writing).toMatchObject({ state: 'settling', waits: '已归入知识树，等待更新正文', grew: [{ topic: { name: '手冲发酸怎么调' }, did: '增加来源' }] });
+    expect(stuck).toMatchObject({ state: 'settling', why: '所选模型的账户余额不足' });
+    expect(grew!.grew.map((one) => one.topic.name)).toEqual(['手冲发酸怎么调', '磨豆机怎么选']);
+    expect(grew!.waiting).toBe(2);
+    expect(later!.unplaced).toEqual({ entries: 1, why: '无法识别 AI 的回复', until: '2026-12-20T03:04:00Z' });
+    expect(over!.unplaced).toMatchObject({ entries: 2, until: null });
+  });
+
   it('一条收藏拆出了什么：几份条目、长进哪几个主题、待归类几句', () => {
     const read = grown(itemSample)!;
     expect(read.entries).toHaveLength(itemSample.entries.length);

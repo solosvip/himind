@@ -42,7 +42,7 @@ import Testing
         #expect(moved.claims.prefix(4).contains { $0.id == claim.id }, "改过的那句没照新的字算向量：\(moved.claims)")
     }
 
-    @Test("向量模型还没起来、没说等：先回按字的带 thinking，再问一回带 wait 就是两路的")
+    @Test("向量模型还没起来：只按字找的（⌘K 边打边问）不叫它起来；没说等的先回按字的带 thinking，再问一回带 wait 就是两路的")
     func asksAgain() async throws {
         let ready = try await SemanticSearchTests.Ready.start(concepts: Self.concepts, embeddingIdle: .milliseconds(200))
         defer { ready.stop() }
@@ -52,6 +52,9 @@ import Testing
             if !(await ready.agent.agent.semantic.loaded) { break }
             try await Task.sleep(for: .milliseconds(50))
         }
+        let plain = try await KnowledgeFindTests.find(ready.agent, "链条", words: true)
+        #expect(plain.thinking == nil && plain.wordsOnly == true && plain.topics.first?.id == ids[1], "\(plain)")
+        #expect(await ready.agent.agent.semantic.loaded == false)
         let early = try await KnowledgeFindTests.find(ready.agent, "链条")
         #expect(early.thinking == true && early.wordsOnly == nil && early.topics.first?.id == ids[1], "\(early)")
         let full = try await KnowledgeFindTests.find(ready.agent, "链条", wait: true)

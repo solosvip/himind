@@ -49,6 +49,15 @@ struct AIClient: Sendable {
 
         enum Temporary: String, Sendable {
             case busy, server, offline
+
+            /// 排着队的活（拆解、沉淀）等它好的时候写的那句
+            var waits: String {
+                switch self {
+                case .busy: "模型繁忙，稍后自动继续"
+                case .server: "模型服务出错，稍后自动继续"
+                case .offline: "无法连接模型，恢复后自动继续"
+                }
+            }
         }
 
         /// 给用户看的那句
@@ -77,6 +86,13 @@ struct AIClient: Sendable {
         var text: String
         /// 花了多少钱，一美元的百万分之几；没报的是 nil（走订阅的、多数接口都不报）
         var cost: Int64?
+        /// 上网查过的：搜了哪些词、打开了哪些网址。这一问没有上网的工具是 nil
+        var looked: Looked?
+
+        struct Looked: Sendable, Equatable {
+            var searched: [String] = []
+            var opened: [String] = []
+        }
     }
 
     /// 问一句，回模型说的话

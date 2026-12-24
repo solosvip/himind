@@ -160,6 +160,16 @@ expect "走一步：在认图里的字" "$K.jobState() === '正在识别图片�
 ab eval "$pace.step('extract')" >/dev/null
 expect "再走一步：写着在拆哪个方向" "$K.jobState() === '正在拆解：知识点'"
 snap save-progress-running-1440
+ab eval "$pace.step('extract'); $pace.step('extract')" >/dev/null
+expect "都拆完了、还没轮到归：写着在等，侧栏换成在归（防：拆完了还说正在拆）" "$K.jobState() === '等待归入知识树' && $K.tasks() === '正在归入知识树 1 条'"
+ab eval "$pace.step('extract')" >/dev/null
+expect "轮到了：正在归入知识树，还能「停止」" "$K.jobState() === '正在归入知识树' && [...$K.job().querySelectorAll('button')].some((b) => b.textContent === '停止')"
+ab eval "$pace.step('extract')" >/dev/null
+expect "归好了、正文还没更新：长进哪个主题先看得到（防：等正文写完才知道归到哪了）" \
+  "$K.jobState() === '已归入知识树，等待更新正文' && !!$S.\$('.sheet [data-go=topic]') && $S.\$('.sheet-foot button').textContent === '关闭'"
+check "下面先说拆出几条，再说归到哪了（防：拆出几条掉在最底下，像另一件事）" \
+  "$S.\$('.sheet .save-job-results').firstElementChild.textContent === '已拆出 5 条：知识点 3 条、提示词 2 条'"
+snap save-progress-settling-1440
 ab eval "$pace.release('extract')" >/dev/null
 expect "走完：一句写完拆出几条，下面长进哪个主题一行、几句待归类一行" "$K.jobState() === '已拆出 5 条：知识点 3 条、提示词 2 条' && \
   $S.\$\$('.sheet .save-go').map((b) => b.dataset.go).join() === 'topic,waiting' && $S.\$('.sheet [data-go=waiting]').textContent === '2 句待归类'"
@@ -263,6 +273,21 @@ expect "菜单里写着为什么，能去「AI 功能设置」" "$K.menu().inclu
 ab eval "$K.pick('查看拆解进度')" >/dev/null
 expect "进度窗口：已暂停，有「重试」和「前往设置」" "$K.jobState().startsWith('已暂停：未选择模型') && \
   ['重试', '前往设置'].every((t) => [...$K.job().querySelectorAll('button')].some((b) => b.textContent === t))"
+
+open_save
+ab eval "$K.fake().next = 'unplaced'; $S.hit('KeyL', 'l')" >/dev/null
+expect "（小窗挑好了）" "$K.checked() === '知识点,提示词'"
+ab eval "$K.start().click()" >/dev/null
+expect "拆成了、有几份没归入知识树：侧栏红着写一条，右下角说一声（防：看着像做完了，树上却没有）" \
+  "$K.tasks() === '1 条未能归入知识树' && $K.toasts().some((t) => t.endsWith('有 2 条未能归入知识树'))"
+ab eval "$K.toastAct('「', '查看')" >/dev/null
+expect "点「查看」：拆出几条照写，下面一行红着写几条没归成、为什么，有「重试」" "$K.jobState() === '已拆出 5 条：知识点 3 条、提示词 2 条' && \
+  $S.\$('.sheet .save-job-note[data-tone=error]')?.textContent === '有 2 条未能归入知识树：无法识别 AI 的回复' && \
+  [...$K.job().querySelectorAll('button')].some((b) => b.textContent === '重试')"
+expect "看过了：侧栏不再红着" "$K.tasks() === ''"
+snap save-progress-unplaced-1440
+ab eval "[...$K.job().querySelectorAll('button')].find((b) => b.textContent === '重试').click()" >/dev/null
+expect "重试：归进去了，那一行没了" "!!$S.\$('.sheet [data-go=topic]') && !$S.\$('.sheet .save-job-note')"
 no_page_errors "存到知识库：几条一起、拖、菜单、⌘K、没拆成"
 fi
 
@@ -344,6 +369,10 @@ ab eval "$K.pick('查看拆解进度')" >/dev/null
 expect "进度窗口：正在做的、没拆成的、做完的，排着的收成一行（防：没成的排在二十几件后面看不见）" \
   "$S.\$\$('.sheet .save-job').map((li) => li.dataset.state).join() === 'splitting,failed,failed,done,done,done,done,done' && \
   $S.\$('.sheet .save-job-rest span')?.textContent === '还有 22 条在排队'"
+check "右边有没有按钮、那一句红没红，每一件的标题和那一句都在同样的高低（防：有按钮的高出两三个像素，一列看着参差）" \
+  "(() => { const at = (job) => { const top = job.getBoundingClientRect().top + parseFloat(getComputedStyle(job).paddingTop); \
+  return ['.save-job-title', '.save-job-state'].map((s) => { const r = job.querySelector(s).getBoundingClientRect(); \
+  return Math.round((r.top + r.height / 2 - top) * 2); }).join(); }; return new Set($S.\$\$('.sheet .save-job').map(at)).size === 1; })()"
 check "那一行和标题左边对齐" \
   "Math.abs($S.\$('.sheet .save-job-rest').getBoundingClientRect().left - $S.\$('.sheet .sheet-title').getBoundingClientRect().left) < 0.5"
 snap save-progress-many-1440
@@ -382,6 +411,27 @@ ab eval "window.__fakeShell.setOnline(true)" >/dev/null
 expect "接回来以后：队伍里没有多出一件（防：说没开始，其实悄悄排进去了）" "$queue === window.__queue && $K.tasks() === '正在拆解 1 条'"
 ab eval "$K.esc()" >/dev/null
 expect "（小窗收好了）" "!$S.\$('.sheet')"
+
+# 拆和归各排各的队
+ab eval "(() => { const { J, many } = window.__many, waits = '等待归入知识树'; \
+  $K.fake().put([J(1, 'splitting', { doing: 'd0000000001' }), ...many(2, 4, 'queued'), ...many(10, 3, 'settling', { waits })]); return true; })()" >/dev/null
+expect "拆着的同时有几件拆完了在等着归：侧栏先说在拆的" "$K.tasks() === '正在拆解 5 条'"
+ab eval "$S.\$('.sb-task').click()" >/dev/null
+ab eval "$K.pick('查看拆解进度')" >/dev/null
+expect "进度窗口：在拆的、等着归的排头一件各列一件，别的收成一行，两样各说几条" \
+  "$S.\$\$('.sheet .save-job').map((li) => li.dataset.state).join() === 'splitting,settling' && \
+  $S.\$('.sheet .save-job-rest span')?.textContent === '还有 4 条在排队，2 条等待归入知识树'"
+snap save-progress-queues-1440
+ab eval "$S.\$('.sheet .save-job-rest button').click()" >/dev/null
+expect "全部停止：排着的、等着归的都停了，正在拆的不动（防：只停了一样，另一样还在往下做）" \
+  "!$S.\$('.sheet .save-job-rest') && $K.fake().jobs.map((job) => job.state).join() === 'splitting' + ',canceled'.repeat(7)"
+ab eval "$K.esc()" >/dev/null
+expect "（进度窗口收好了）" "!$S.\$('.sheet')"
+ab eval "$K.fake().put(window.__many.many(80, 2, 'settling', { why: '所选模型的账户余额不足' })); true" >/dev/null
+expect "归的那一头停住：侧栏写「归入知识树已暂停」（防：写成拆解停了，其实早拆完了）" "$K.tasks() === '归入知识树已暂停'"
+ab eval "$S.\$('.sb-task').click()" >/dev/null
+expect "菜单里写着为什么，能去「AI 功能设置」" "$K.menu().includes('AI 功能设置') && document.querySelector('.menu').textContent.includes('余额不足')"
+ab eval "$K.esc()" >/dev/null
 
 ab eval "const key = '所选模型的密钥不对或没有权限，请到设置的「模型」里检查'; \
   $K.fake().put(window.__many.many(80, 3, 'queued', { why: key })); true" >/dev/null

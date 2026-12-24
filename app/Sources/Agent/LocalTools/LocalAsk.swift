@@ -25,6 +25,8 @@ actor LocalAsk {
 
     /// himind 自己的系统提示，接在工具自带的后面，再接功能自己的要求
     static let preamble = "你在 himind（一个整理收藏的应用）里处理文字。只照下面的要求直接给出结果，不提问，不加解释。"
+    /// 开着上网的那一问多说两句：中间说的话收不到，只有最后一回说的算数
+    static let webPreamble = "可以用搜索和看网页两样工具。先把要查的都查完，再把整份结果一次写全：查的中间写的不会有人看到。"
 
     private let stored: Stored
     private let verify: Verify
@@ -49,15 +51,16 @@ actor LocalAsk {
     nonisolated var askers: LocalAskers {
         { [self] id, model in
             guard let spec = LocalToolCatalog.all.first(where: { $0.id == id }) else { return nil }
-            return LocalToolAsker(name: spec.name) { messages in await self.ask(spec, model, messages) }
+            return LocalToolAsker(name: spec.name) { messages, web in await self.ask(spec, model, messages, web: web) }
         }
     }
 
-    func ask(_ spec: LocalToolSpec, _ model: String?, _ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> {
+    /// web：这一问可以上网查。只有 Claude Code 有这两样工具，别家照不上网的问
+    func ask(_ spec: LocalToolSpec, _ model: String?, _ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let turn = turns[spec.id] ?? Turns()
         turns[spec.id] = turn
         do {
-            return try await turn.run { await self.prepared(spec, model, messages) }
+            return try await turn.run { await self.prepared(spec, model, messages, web) }
         } catch {
             return .failure(.init(message: "已取消"))
         }
@@ -65,7 +68,8 @@ actor LocalAsk {
 
     /// 轮到了再看找到的是哪个、核对签名（排队时它可能自己升级换了文件）。上次找的时候没登录、版本旧的照样跑：
     /// 用户可能已经登录、升级了，跑不成时照它说的报
-    private func prepared(_ spec: LocalToolSpec, _ model: String?, _ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> {
+    private func prepared(_ spec: LocalToolSpec, _ model: String?, _ messages: [AIClient.Message],
+                          _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let tool: AIModelAPI.LocalTool?
         do { tool = try await stored(spec.id) } catch { return .failure(.init(message: "无法读取本机 AI 工具的记录：\(error)")) }
         guard let tool, FileManager.default.isExecutableFile(atPath: tool.path) else {
@@ -74,7 +78,7 @@ actor LocalAsk {
         let file = URL(filePath: tool.path)
         guard official(file, spec) else { return .failure(.init(message: "此 \(spec.name) 不是官方版本，himind 不会使用")) }
         if Task.isCancelled { return .failure(.init(message: "已取消")) }
-        return await once(spec, file, model, messages)
+        return await once(spec, file, model, messages, web && spec.route == .print)
     }
 
     private func official(_ file: URL, _ spec: LocalToolSpec) -> Bool {
@@ -89,10 +93,12 @@ actor LocalAsk {
     }
 
     /// model 是这个功能选的、用它的哪个模型（没选是 nil，用它自己的默认；第 07 张）
-    private func once(_ spec: LocalToolSpec, _ file: URL, _ model: String?, _ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> {
+    private func once(_ spec: LocalToolSpec, _ file: URL, _ model: String?, _ messages: [AIClient.Message],
+                      _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let folder = Scratch.path("问本机AI")
         defer { try? FileManager.default.removeItem(at: folder) }
-        let system = ([Self.preamble] + messages.filter { $0.role == "system" }.map(\.content)).joined(separator: "\n\n")
+        let preamble = [Self.preamble] + (web ? [Self.webPreamble] : [])
+        let system = (preamble + messages.filter { $0.role == "system" }.map(\.content)).joined(separator: "\n\n")
         let question = messages.filter { $0.role != "system" }.map(\.content).joined(separator: "\n\n")
         let exchange: any LocalExchange
         do {
@@ -100,7 +106,8 @@ actor LocalAsk {
                                                     attributes: [.posixPermissions: 0o700])
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
             switch spec.route {
-            case .print: exchange = try ClaudePrint.Exchange(system: system, question: question, model: model, folder: folder, maxText: limits.maxText)
+            case .print:
+                exchange = try ClaudePrint.Exchange(system: system, question: question, model: model, web: web, folder: folder, maxText: limits.maxText)
             case .acp: exchange = AgyAcp.Exchange(spec, system: system, question: question, model: model, work: folder, maxText: limits.maxText)
             }
         } catch {
@@ -119,7 +126,7 @@ actor LocalAsk {
         case .cancelled:
             return .failure(.init(message: "已取消"))
         case .enough, nil:
-            return exchange.finish(output)
+            return exchange.finish(output).map { .init(text: $0, looked: exchange.looked) }
         }
     }
 
@@ -133,7 +140,9 @@ actor LocalAsk {
 /// 一个本机 AI 工具的问法
 struct LocalToolAsker: AIAsker {
     let name: String
-    let send: @Sendable ([AIClient.Message]) async -> Result<String, AIClient.Failure>
+    let send: @Sendable ([AIClient.Message], _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure>
 
-    func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> { await send(messages) }
+    func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> { await send(messages, false).map(\.text) }
+
+    func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> { await send(messages, web) }
 }

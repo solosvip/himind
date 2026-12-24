@@ -40,16 +40,25 @@ extension Library {
     /// 读出来、改、写回去，中间不让别的改插进来（两个窗口同时加模型，不会一个冲掉另一个）；change 抛错就什么都不写
     func updateAIModels(_ change: @Sendable (inout StoredAIModels) throws -> Void) throws -> StoredAIModels {
         var stored = try storedAIModels()
+        let settler = stored.asked(for: .knowledgeSettle)
         try change(&stored)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try database.setSetting(Self.aiModelsKey, String(decoding: try encoder.encode(stored), as: UTF8.self))
+        // 换了沉淀用的模型：没归成、没写成的都重新来
+        if stored.asked(for: .knowledgeSettle) != settler { try forgetSettleTries() }
         splitBell.ring()
         return stored
     }
 }
 
 extension Library.StoredAIModels {
+    /// 一个功能问的到底是哪一个：改了接口地址、换了模型名、换了本机 AI 工具里的模型，都算换了。改名字不算
+    func asked(for feature: AIModelAPI.Feature) -> [String?] {
+        let id = uses[feature.rawValue], model = models.first { $0.id == id }
+        return [id, model?.url, model?.model, toolModels[feature.rawValue]]
+    }
+
     /// 第 07 张以前记的没有 toolModels、localModels，快速决策以前记的没有 agreed：当成都没选、都没同意过
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)

@@ -48,6 +48,8 @@
 .save-job-rest {
   display: flex; align-items: center; justify-content: space-between; padding-top: var(--sp-8); font: var(--type-caption); color: var(--c-text-2);
 }
+/* 右边有没有按钮、那一句后面有没有「前往设置」，几行都一样高：上下两件对得齐 */
+.save-job-head, .save-job-state { min-height: var(--sp-20); }
 .save-job-head { display: flex; align-items: center; gap: var(--sp-8); }
 .save-job-title {
   flex: 1;
@@ -63,12 +65,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-6);
-  margin: var(--sp-4) 0 0;
+  margin: var(--sp-2) 0 0;
   font: var(--type-caption);
   color: var(--c-text-2);
 }
-.save-job-state[data-tone='error'] { color: var(--c-danger-text); }
-.save-job-results { margin: var(--sp-6) 0 0; padding: 0; list-style: none; font: var(--type-caption); color: var(--c-text-2); }
+.save-job-state[data-tone='error'], .save-job-note[data-tone='error'] { color: var(--c-danger-text); }
+.save-job-results { margin: var(--sp-4) 0 0; padding: 0; list-style: none; font: var(--type-caption); color: var(--c-text-2); }
 .save-job-results > li + li { margin-top: var(--sp-2); }
 /* 点得过去的行：和小窗里勾方向那几行一样高、一样伸出去一点，图标那一列和标题左边对齐 */
 .save-go {
