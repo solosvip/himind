@@ -85,12 +85,15 @@ check "组名右边的三角平时不露；主干前面的三角和上面三个�
        && Math.abs(mid(document.querySelector('.sb-fold > .icon')) - mid(document.querySelector('.sb-fix .nav-row .icon'))) < 1; })()"
 asked="getComputedStyle(document.querySelector('.kt-ask button')).backgroundColor"
 quiet=$(ab eval "$asked" 2>/dev/null)
-ab eval "document.querySelector('.list-pane .tb button[aria-label=向知识库提问]').click()" >/dev/null
-check "右上角的放大镜：光标进提问框（防：点了没反应）" "document.activeElement === document.querySelector('.kt-ask input')"
-ab eval "document.querySelector('.kt-ask input').value = '水温'" >/dev/null
-sleep 0.3
-check "框里有字了，右边那颗才亮成主色（防：空着就比框里的字还抢眼）" "$asked !== $quiet"
-ab eval "document.querySelector('.kt-ask input').value = ''; document.activeElement.blur()" >/dev/null
+ab eval "document.querySelector('.list-pane .tb button[aria-label=在知识库中搜索]').click()" >/dev/null
+check "右上角的放大镜：光标进底下的框（防：点了没反应）" "document.activeElement === document.querySelector('.kt-ask input')"
+check "框里没字：右边那颗按不动（防：空着也能搜）" "document.querySelector('.kt-ask button').disabled"
+ab keyboard type "水温" >/dev/null
+expect "框里有字了，右边那颗才亮成主色（防：空着就比框里的字还抢眼）" "$asked !== $quiet && !document.querySelector('.kt-ask button').disabled"
+ab eval "document.activeElement.select()" >/dev/null
+ab press Backspace >/dev/null
+check "删空了：右边那颗又灰回去（防：空着还能按）" "document.querySelector('.kt-ask button').disabled"
+ab eval "document.activeElement.blur()" >/dev/null
 ab screenshot "$shots/知识树-1440.png" >/dev/null 2>&1
 
 # 主干点三角展开，重开还记着

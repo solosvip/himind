@@ -58,6 +58,7 @@ import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeDirections } from './fakeDirections';
 import { fakeExtract } from './fakeExtract';
+import { answerFind } from './fakeFind';
 import { answerKnowledge } from './fakeKnowledge';
 import { rewriteParagraphs } from './fakeKnowledgeChange';
 import { fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
@@ -421,6 +422,7 @@ export function fakeTransport(): Transport {
     const lateOnes = () =>
       directions.answer(message.method, url.pathname, url.searchParams, message.body) ??
       extract.answer(message.method, url.pathname, url.searchParams, message.body) ??
+      answerFind(message.method, url.pathname, url.searchParams) ??
       answerKnowledge(message.method, url.pathname, url.searchParams, controls.items, message.body) ??
       tasks.answer(message.method, url.pathname, message.body);
     const own = () => models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items);

@@ -2,6 +2,8 @@
 // 页面地址写 ?kbwaiting=0 看待归类空着的样子，?kbrecent=0 看还没有更新的样子，?kbrecent=500 看很长的一列。
 import type { WireItem } from '../protocol';
 import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_RECENT_PATH, KNOWLEDGE_WAITING_PATH } from '../knowledge/api';
+import { topicNamed } from './fakeKnowledgeNames';
+import { lookEntry } from './fakeLibrary';
 
 const NOW = Date.parse('2026-12-23T09:00:00Z');
 const ago = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString().replace('.000', '');
@@ -34,12 +36,12 @@ interface Told {
   from: { n: number; title: string; author: string; claim: string }[];
 }
 
-const nearby = (id: string, name: string, ...path: string[]) => ({ id, name, path });
+const nearby = (name: string, ...path: string[]) => ({ ...topicNamed(name), path });
 
 const CELLS: Told[] = [
   {
     id: 'w0000000011', name: '手冲时水流该快还是慢', why: '三条都在讲水流，现有主题里没有合适的',
-    near: [nearby('n0000000007', '手冲发酸怎么调', '咖啡', '冲煮', '手冲')],
+    near: [nearby('手冲发酸怎么调', '咖啡', '冲煮', '手冲')],
     from: [
       { n: 1, title: '细水慢冲，甜味出得多', author: '一间小咖啡', claim: '水流细一点，甜味出得更多' },
       { n: 2, title: '我试了三种注水法', author: '冲煮笔记', claim: '一次倒满和分三次，苦味差得很明显' },
@@ -48,7 +50,7 @@ const CELLS: Told[] = [
   },
   {
     id: 'w0000000012', name: '咖啡渣能不能当花肥', why: '一半讲咖啡，一半讲种菜，两边都沾一点',
-    near: [nearby('n0000000031', '多久浇一次水', '阳台种花', '浇水'), nearby('n0000000007', '手冲发酸怎么调', '咖啡', '冲煮', '手冲')],
+    near: [nearby('多久浇一次水', '阳台种花', '浇水'), nearby('手冲发酸怎么调', '咖啡', '冲煮', '手冲')],
     from: [
       { n: 4, title: '朝北阳台种了一年', author: '三楼阳台', claim: '咖啡渣晒干了混进土里，薄荷长得快' },
       { n: 5, title: '湿渣直接铺盆里的下场', author: '豆子记录员', claim: '湿的咖啡渣直接铺在土面上，几天就长毛' },
@@ -77,24 +79,26 @@ interface Row {
 }
 
 const TOPICS = [
-  nearby('n0000000007', '手冲发酸怎么调', '咖啡', '冲煮', '手冲'),
-  nearby('n0000000031', '多久浇一次水', '阳台种花', '浇水'),
-  nearby('n0000000004', '水温多少合适', '咖啡', '冲煮', '手冲'),
+  nearby('手冲发酸怎么调', '咖啡', '冲煮', '手冲'),
+  nearby('多久浇一次水', '阳台种花', '浇水'),
+  nearby('水温多少合适', '咖啡', '冲煮', '手冲'),
 ];
+/** 这三个主题各从哪几个条目来：知识点里第几条 */
+const FROM = [[1, 8, 21], [4, 2, 7], [3, 13, 18]];
 const WORDS = ['补充「水温」', '新增一条来源', '新建主题', '出现不同说法', '更正了一句'];
-const TITLES = ['手冲总是酸，我只改了一样就好了', '一支视频讲清手冲水温', '朝北阳台种了一年', '浅烘豆子酸不是你的问题', '一张表看懂手冲'];
 
 function history(items: readonly WireItem[], count: number): Row[] {
   return Array.from({ length: count }, (_, i): Row => {
     const mine = i % 7 === 3;
     const topic = TOPICS[i % TOPICS.length]!;
+    const entry = lookEntry(FROM[i % FROM.length]![Math.floor(i / FROM.length) % 3]!);
     return {
       id: `r${String(count - i).padStart(10, '0')}`,
       at: ago(2 + i * 21),
       by: mine ? 'user' : 'ai',
       ...(mine ? {} : {
-        item: source(i + 10, TITLES[i % TITLES.length]!, ['一间小咖啡', '三楼阳台', '冲煮笔记'][i % 3]!, items),
-        entry: { id: `e${String(i + 1).padStart(10, '0')}`, title: TITLES[i % TITLES.length]! },
+        item: source(i + 10, entry.title, ['一间小咖啡', '三楼阳台', '冲煮笔记'][i % 3]!, items),
+        entry,
       }),
       can_undo: true,
       did: mine
@@ -120,13 +124,15 @@ export function fakeRecords() {
   let trunk = asked('kbwaiting') === '0' ? null : TRUNK;
   let rows: Row[] | null = null;
   let made = 0;
+  /** 新建出来的主题、主干：一个一个号 */
+  const fresh = (name: string, ...path: string[]) => ({ id: `n${String(901 + made).padStart(10, '0')}`, name, path });
   /** 这一回之前是什么样，撤回时换回去 */
   const before = new Map<string, { cells: Told[]; trunk: typeof trunk }>();
   const all = (items: readonly WireItem[]) => (rows ??= history(items, Number(asked('kbrecent') ?? 9)));
 
   const sentence = (cell: Told, one: Told['from'][number]) => ({
     id: `c${String(one.n).padStart(10, '0')}`, text: one.claim, kind: '做法', state: 'waiting', from: 'self',
-    quotes: [{ text: one.claim, state: 'found' }], waiting: cell.id, entry: { id: `e${String(one.n).padStart(10, '0')}`, title: one.title }, item: '',
+    quotes: [{ text: one.claim, state: 'found' }], waiting: cell.id, entry: lookEntry(30 + one.n), item: '',
   });
 
   const waitingPage = (items: readonly WireItem[]) => ({
@@ -161,7 +167,7 @@ export function fakeRecords() {
     }
     const cell = cells.find((one) => one.id === sent.id);
     if (sent.op === 'place' && cell) {
-      const topic = TOPICS.find((one) => one.id === sent.to) ?? { id: 'n0000000900', name: sent.name ?? cell.name, path: ['咖啡'] };
+      const topic = TOPICS.find((one) => one.id === sent.to) ?? fresh(sent.name ?? cell.name, '咖啡');
       const done = turn(items, sent.name ? '新建主题' : `归入「${cell.name}」`, topic);
       cells = cells.filter((one) => one !== cell);
       return done;
@@ -174,7 +180,7 @@ export function fakeRecords() {
     }
     const offered = trunk;
     if (sent.op === 'accept' && offered && sent.id === offered.id) {
-      const done = turn(items, `新增主干「${sent.name}」`, { id: 'n0000000901', name: sent.name ?? offered.name, path: [] });
+      const done = turn(items, `新增主干「${sent.name}」`, fresh(sent.name ?? offered.name));
       cells = cells.map((one) => (one.trunk === offered.id ? { ...one, trunk: undefined } : one));
       trunk = null;
       return done;

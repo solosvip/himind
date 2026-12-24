@@ -6,6 +6,7 @@ export type { MediaDetail, MediaFile, TranscriptLine } from './lib/mediaProtocol
 export type { KnowledgeApi } from './lib/knowledge/api';
 export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse } from './lib/knowledge/entry';
 export type { Field, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledge/entry';
+export type { FindAsk, FoundClaim, FoundEntry, FoundTopic, KnowledgeFound } from './lib/knowledge/find';
 export type { ExtractApi } from './lib/knowledge/extractApi';
 export type { ExtractDropped, ExtractGrew, ExtractJob, ExtractMade, ExtractMissed } from './lib/knowledge/extract';
 export type { ExtractPlan, ExtractState, ExtractTrial, ExtractTried, ExtractTryEntry, Grown } from './lib/knowledge/extract';

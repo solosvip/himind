@@ -255,7 +255,7 @@ function Side({ entry, use, topics }: { entry: Entry; use: string; topics: Entry
 /** 条目页和列表页一样：自己滚，底下浮着提问框 */
 export function EntrySheet(props: Props) {
   return (
-    <Sheet hint="就这个条目提问">
+    <Sheet hint="在知识库中搜索">
       <EntryPage {...props} />
     </Sheet>
   );

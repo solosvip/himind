@@ -243,7 +243,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
         <AskBox
           cx={Math.max(ASK.half + 12, Math.min(askAt, size.width - ASK.half - 12))}
           stone={{ half: ASK.half, height: ASK.height, top: size.height - ASK.fromBottom }}
-          hint="就这个主题提问"
+          hint="在知识库中搜索"
         />
       )}
     </div>

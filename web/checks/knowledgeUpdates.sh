@@ -143,6 +143,15 @@ for size in 1440x900 1100x700 520x400; do
   fi
   ab screenshot "$shots/知识库-最近更新-$size.png" >/dev/null 2>&1
 done
+ask="document.querySelector('.kt-ask input')"
+ab eval "document.querySelector('.list-pane .tb button[aria-label=在知识库中搜索]').click()" >/dev/null
+expect "窄窗口点放大镜：光标进底下的框，框整个看得见（防：框跟着树一起让开了，点了没反应）" "document.activeElement === $ask && (() => {
+  const b = document.querySelector('.kt-ask').getBoundingClientRect();
+  return b.width > 200 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; })()"
+ab keyboard type "水温" >/dev/null
+expect "能打字" "$ask.value === '水温'"
+ab press Escape >/dev/null
+expect "Esc：离开框，还在最近更新（防：连着退了一页）" "document.activeElement !== $ask && document.querySelector('.list-pane .tb').textContent.includes('最近更新')"
 
 ab set viewport 1440 900 >/dev/null
 open_updates recent
@@ -216,6 +225,9 @@ done
 ab set viewport 1440 900 >/dev/null
 open_updates recent '&kbrecent=0'
 expect "一回都没有：说清什么会记在这里（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('还没有更新记录')"
+ab eval "document.querySelector('.list-pane .tb button[aria-label=在知识库中搜索]').click()" >/dev/null
+expect "这一页空着、没有框，点放大镜到整棵树那儿的框里（防：点了没反应）" \
+  "document.activeElement?.matches('.kt-ask input') && document.querySelector('.list-pane .tb').textContent.includes('知识树')"
 
 open_updates recent '&kbrecent=500'
 expect "很长的一列：打开就有（防：等几百回一起要完）" "document.querySelectorAll('.kb-feed > li').length >= 100"

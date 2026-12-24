@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import branchSample from '../../../../../app/Tests/Samples/knowledge/branch.json';
 import changesSample from '../../../../../app/Tests/Samples/knowledge/changes.json';
+import findSample from '../../../../../app/Tests/Samples/knowledge/find.json';
 import topicSample from '../../../../../app/Tests/Samples/knowledge/topic.json';
 import topicsSample from '../../../../../app/Tests/Samples/knowledge/topics.json';
 import treeSample from '../../../../../app/Tests/Samples/knowledge/tree.json';
 import { changed } from './change';
+import { found } from './find';
 import { count, list, maybe, record, text } from './reader';
 import { topic } from './topic';
 import { branch, topics, tree } from './tree';
@@ -48,6 +50,16 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
     // 每一处来源都点得回那条收藏
     const sources = new Set(read.sources.map((one) => one.key));
     for (const claim of read.claims) for (const support of claim.supports) expect(sources).toContain(support.item);
+  });
+
+  it('在知识库里找：找到的、模型还没起好先回的、只按字找的，三种都读得懂', () => {
+    const read = found(findSample.found)!;
+    expect(read.topics.map((one) => [one.name, one.line])).toEqual([['手冲发酸怎么调', '先磨细，再提水温，一次只动一样'], ['闷蒸要不要做', null]]);
+    expect(read.claims[0]).toMatchObject({ mark: 'confirmed', topic: { name: '手冲发酸怎么调' } });
+    expect(read.entries[0]!.direction.name).toBe('知识点');
+    expect(read).toMatchObject({ thinking: false, wordsOnly: false, paused: null });
+    expect(found(findSample.early)).toMatchObject({ thinking: true, paused: '转写', topics: [] });
+    expect(found(findSample.words_only)).toMatchObject({ thinking: false, wordsOnly: true });
   });
 
   it('改一样东西的回话：每一种都读得懂（防：改成了却当没改成，字退回去）', () => {

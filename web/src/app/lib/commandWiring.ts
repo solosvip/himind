@@ -3,7 +3,7 @@
 // 搜到的内容到它那个来源的全部里打开、滚到它（useBrowse 的 reach）；「在全部内容中搜索」去搜索结果（和搜索面板回车一样记一步）。
 // 全部来源一起搜的结果页（搜索第 08 张）不是哪个来源：在那里 ⌘K 搜内容、「在全部内容中搜索」照全部来源，搜到的到它自己那个来源里打开；
 // 废纸篓、分类的条数照收过的第一个来源（没有「全部来源的废纸篓」）；作者是各来源的（authors 带着来源）。
-import type { Author, Item, Shell, Tallies } from '../../bridge';
+import type { Author, Item, Tallies, WindowShell } from '../../bridge';
 import type { Categories } from '../../categories';
 import type { Act, CommandPaletteProps, ItemAct } from '../../command-palette';
 import { navGo, reachItem, searchPage } from '../../nav';
@@ -13,7 +13,7 @@ import type { ListKey } from './listKeys';
 import { openOriginal } from './openOriginal';
 
 export interface CommandWiring {
-  shell: Shell;
+  shell: WindowShell;
   /** 现在在哪个来源（设置里是收过的第一个） */
   source: string;
   /** 按键对的那几条（开着的那条、选着的那几条） */

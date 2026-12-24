@@ -103,7 +103,7 @@ fi
 
 if section 4 空着和原文变了; then
 ab set viewport 1440 900 >/dev/null
-at_door '&kbtree=empty'
+at_door '&kbtree=none'
 tap "$door"
 expect "一个主题都没有：说清怎么开始（防：空白一片，不知道从哪来）" \
   "document.querySelector('.list-pane .empty-state')?.textContent.includes('知识库暂无内容') && !document.querySelector('$tree')"

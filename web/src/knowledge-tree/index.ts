@@ -1,5 +1,6 @@
 // 知识树那一页。对外只有这一个入口。
-export { AskBox, focusAsk } from './lib/Around';
+export { AskBox, focusAsk, justAsked } from './lib/AskBox';
+export { useAskPlace } from './lib/askPlace';
 export { KnowledgeTreeView } from './lib/KnowledgeTreeView';
 export { LimbView } from './lib/LimbView';
 // 主题页也画线、也量窗口
@@ -8,6 +9,7 @@ export { inks, useSize } from './lib/view';
 export { leafTier } from './lib/picture';
 export { sinceOf } from './lib/view';
 export type { KnowledgeTreeViewProps, RecentFocus } from './lib/KnowledgeTreeView';
-// 最近更新那根落进土里的线跟树上的线走同一个时钟
-export { playedSince, playFrom, ramp } from './lib/play';
+// 从右边那一栏往树上引的线：画在同一种画布上，跟树上的线走同一个时钟
+export { useOverlay, type Overlay } from './lib/overlay';
+export { playedSince, ramp } from './lib/play';
 export type { Target } from './lib/plan';

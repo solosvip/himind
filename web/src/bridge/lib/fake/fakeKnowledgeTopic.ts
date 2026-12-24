@@ -1,7 +1,8 @@
 // 假外框的一个主题页：树上点哪个主题都照同一副内容编（冲咖啡的事，全是编的），换名字和它在树上的位置。
 // 来源指向假外框里真有的收藏，点得进去；只有一条收藏的主题只剩一个来源；没写成正文的只列说法。
 import type { WireItem } from '../protocol';
-import { lookEntry } from './fakeLibrary';
+import { entryAt, lookEntry } from './fakeLibrary';
+import { DIRECTIONS } from './fakeLibraryWords';
 
 export interface AskedTopic {
   id: string;
@@ -59,7 +60,7 @@ interface Said {
   unused?: string;
 }
 
-const SAID: readonly Said[] = [
+export const SAID: readonly Said[] = [
   {
     id: 's0000000001', facet: 0, kind: '做法', text: '发酸先把豆子磨细一点', mark: 'confirmed', why: '两条收藏都这么说，冲煮协会的说明也是这个道理',
     by: [[0, '酸就先磨细一格，别的先别动'], [2, '两分钟就滴完的，磨细一点再来']],
@@ -111,6 +112,8 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   const all = sourcesOf(items);
   const sources = asked.items === 1 ? all.slice(0, 1) : all;
   const facet = (i: number) => `f${String(i + 1).padStart(10, '0')}`;
+  // 每个来源各拆出的那一条，条目列表里真有的
+  const entries = [lookEntry(1), lookEntry(3), entryAt(DIRECTIONS[3]!, 0), lookEntry(8)];
   const claims = SAID.filter((said) => said.by.some(([i]) => i < sources.length)).map((said) => ({
     id: said.id,
     facet: facet(said.facet),
@@ -122,7 +125,8 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
       .filter(([i]) => i < sources.length)
       .map(([i, quote, against], nth) => ({
         claim: `c${said.id.slice(1)}${i}`,
-        ...lookEntry([1, 3, 8, 5][i]!),
+        entry: entries[i]!.id,
+        title: entries[i]!.title,
         item: sources[i]!.key,
         relation: against ? 'against' : 'same',
         text: said.text,

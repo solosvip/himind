@@ -1,25 +1,26 @@
 // 假外框知识树的几个样子：平时那棵；根多分支多、名字长短中英混着的大树（页面地址带 kbtree=big）；
 // 同样的根和分支、三千个主题（kbtree=huge，每个分支再分下级分支）；一根主干分六十处、每处五个，走进去一页三百行（kbtree=long）；
-// 平时那棵上有一处直接挂着二十个主题、不分下级分支（kbtree=flat）；kbtree=empty 一个主题都没有。题目全是编的日常小事。
+// 平时那棵上有一处直接挂着二十个主题、不分下级分支（kbtree=flat）；kbtree=none 一个主题都没有。题目全是编的日常小事。
 
 /** 一处底下：再分几处，或直接是一串主题（一个字符串照空格分开） */
 export type Below = { [name: string]: Below | string | readonly string[] };
 
-export type FakeKind = 'usual' | 'big' | 'huge' | 'long' | 'flat' | 'empty';
+/** none 是一个主题都还没有 */
+export type FakeKind = 'usual' | 'big' | 'huge' | 'long' | 'flat' | 'none';
 
 const USUAL: Below = {
   咖啡: {
     冲煮: {
-      手冲: '手冲发酸怎么调 水温该用几度 闷蒸要不要做 粉水比从几开始 注水分几段',
-      意式: '浓缩流得太快 奶泡打不细 压粉用多大力',
+      手冲: '手冲发酸怎么调 水温多少合适 闷蒸要不要做 粉水比从几开始 注水分几段',
+      意式: '浓缩流得太快怎么办 奶泡打不细 压粉用多大力',
       冷萃: '冷萃泡多久 冷萃用多粗的粉',
     },
-    豆子: '烘得深浅差在哪 开封以后怎么存 养豆要几天 风味怎么记下来',
+    豆子: '烘得深浅差在哪 豆子放多久还能喝 养豆要几天 风味怎么记下来',
     器具: '手磨和电磨怎么选 手冲壶要不要控温 滤纸有没有味道 电子秤值不值得买',
   },
   阳台种花: {
-    浇水: '叶子发黄先看什么 盆土多干再浇 出门一周怎么办 自来水要不要晒',
-    光照: '朝北阳台能种什么 夏天要不要遮阴 补光灯开多久',
+    浇水: '叶子发黄，是水多还是水少 多久浇一次水 出门一周怎么办 自来水要不要晒',
+    光照: '朝北的阳台能种什么 夏天要不要遮阴 补光灯开多久',
     土和肥: '旧土能不能再用 缓释肥放多少 薄肥到底多薄 什么时候换盆',
     病虫: '蚜虫怎么弄掉 小黑飞从哪来 白粉病要不要剪叶',
     品种: { 月季: '花谢了剪到哪 叶子长黑斑', 多肉: '徒长了还能救吗 冬天断水多久' },
@@ -79,6 +80,6 @@ function long(): Below {
 /** 一处直接挂着的主题比叶子画得下的多 */
 const flat = (): Below => ({ ...USUAL, 咖啡: { ...(USUAL.咖啡 as Below), 冲煮: asked('冲煮', 20) } });
 
-const SHAPES: Record<FakeKind, () => Below> = { usual: () => USUAL, big, huge, long, flat, empty: () => ({}) };
+const SHAPES: Record<FakeKind, () => Below> = { usual: () => USUAL, big, huge, long, flat, none: () => ({}) };
 export const isKind = (kind: string | null): kind is FakeKind => kind !== null && kind in SHAPES;
 export const shapeOf = (kind: FakeKind): Below => SHAPES[kind]();
