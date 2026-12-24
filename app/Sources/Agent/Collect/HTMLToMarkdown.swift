@@ -21,9 +21,9 @@ enum HTMLToMarkdown {
         convert(try XHTML.root(xhtml), image: image)
     }
 
-    /// 已经读好的一块（整页里的正文区）
-    static func convert(_ root: XMLElement, image: @escaping (String) -> String) -> Result {
-        let walker = Walker(image: image)
+    /// 已经读好的一块（整页里的正文区）。deeper：正文里的小标题往下降几级，文章标题占了 #，平时降一级
+    static func convert(_ root: XMLElement, deeper: Int = 1, image: @escaping (String) -> String) -> Result {
+        let walker = Walker(deeper: deeper, image: image)
         walker.walk(root)
         walker.flush()
         return Result(lines: walker.lines, plain: walker.plain.joined(separator: "\n"))
@@ -46,6 +46,7 @@ enum HTMLToMarkdown {
             var marked = false
         }
 
+        let deeper: Int
         let image: (String) -> String
         private(set) var lines: [String] = []
         private(set) var plain: [String] = []
@@ -65,7 +66,10 @@ enum HTMLToMarkdown {
         /// 正在写的链接：包在链接里的图写成带链接的图
         private var linkTarget: String?
 
-        init(image: @escaping (String) -> String) { self.image = image }
+        init(deeper: Int, image: @escaping (String) -> String) {
+            self.deeper = deeper
+            self.image = image
+        }
 
         func walk(_ node: XMLNode) {
             switch node.kind {
@@ -102,7 +106,7 @@ enum HTMLToMarkdown {
                 children(element)
                 close()
             case "h1", "h2", "h3", "h4", "h5", "h6":
-                heading = min(Int(name.dropFirst()).map { $0 + 1 } ?? 2, 6)
+                heading = min(Int(name.dropFirst()).map { $0 + deeper } ?? 2, 6)
                 children(element)
                 flush()
                 heading = 0
@@ -354,7 +358,7 @@ enum HTMLToMarkdown {
 
         /// 一个格子写成一行：里面分的段、换的行都并成空格，竖线转义，图照样编号
         private func cell(_ element: XMLElement) -> (markdown: String, plain: String) {
-            let inner = Walker(image: image)
+            let inner = Walker(deeper: deeper, image: image)
             inner.children(element)
             inner.flush()
             let markdown = inner.lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")

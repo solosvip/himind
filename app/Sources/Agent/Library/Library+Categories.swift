@@ -34,13 +34,13 @@ extension Library {
         return saved
     }
 
-    /// 存进来的是图片：图片那一套还没建过就先建几个常用的（CoreDatabase.startImageCategories）。建不成只记日志，不挡着存收藏
+    /// 存进来的来源自己有一套分类（图片、GitHub）、还没建过：先建几个常用的（StarterCategories）。建不成只记日志，不挡着存收藏
     func startCategories(for source: String) {
-        guard source == Source.image.id else { return }
+        guard let starter = StarterCategories.all.first(where: { $0.source == source }) else { return }
         do {
-            if try database.startImageCategories(at: now()) { categoriesChanged() }
+            if try database.startCategories(starter, at: now()) { categoriesChanged() }
         } catch {
-            AgentLog.write("图片的分类没建上：\(error)")
+            AgentLog.write("\(source) 的分类没建上：\(error)")
         }
     }
 

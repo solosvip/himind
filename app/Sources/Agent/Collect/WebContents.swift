@@ -20,7 +20,7 @@ enum WebContents {
 
     /// 正文读不懂抛 XHTML.Unreadable
     static func render(_ page: WebPage, saved: Date, timeZone: TimeZone, annotations: Annotations = .none) throws -> Contents {
-        let images = Images()
+        let images = NumberedImages()
         let body = try converted(page, images)
         let article = WebTranslation.Article(title: page.title, blocks: MarkdownBlocks.split(body.lines))
         let translations = annotations.translations
@@ -40,7 +40,7 @@ enum WebContents {
         lines += WebTranslation.markdown(article, translations)
 
         let files = images.order.enumerated().map { index, url in
-            Contents.File(name: Images.name(index), url: url, kind: .image, listed: url == listed, poster: url == listed && !inBody,
+            Contents.File(name: NumberedImages.name(index), url: url, kind: .image, listed: url == listed, poster: url == listed && !inBody,
                           always: url == listed)
         }
         var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)
@@ -59,10 +59,10 @@ enum WebContents {
 
     /// 标题和按段分好的正文（翻译、详情照它按段对）
     static func article(_ page: WebPage) throws -> WebTranslation.Article {
-        WebTranslation.Article(title: page.title, blocks: MarkdownBlocks.split(try converted(page, Images()).lines))
+        WebTranslation.Article(title: page.title, blocks: MarkdownBlocks.split(try converted(page, NumberedImages()).lines))
     }
 
-    private static func converted(_ page: WebPage, _ images: Images) throws -> HTMLToMarkdown.Result {
+    private static func converted(_ page: WebPage, _ images: NumberedImages) throws -> HTMLToMarkdown.Result {
         page.content.allSatisfy(\.isWhitespace) ? .init(lines: [], plain: "") : try HTMLToMarkdown.convert(page.content) { "图片/" + images.name($0) }
     }
 
@@ -70,20 +70,5 @@ enum WebContents {
     private static func lead(_ plain: String) -> String {
         let line = plain.split(whereSeparator: \.isNewline).joined(separator: " ")
         return line.count > summaryLength ? String(line.prefix(summaryLength)) + "…" : line
-    }
-
-    /// 按出现先后给图编号：同一个地址只编一个号
-    private final class Images {
-        private(set) var order: [String] = []
-        var first: String? { order.first }
-
-        static func name(_ index: Int) -> String { "\(index + 1).webp" }
-        func contains(_ url: String) -> Bool { order.contains(url) }
-
-        func name(_ url: String) -> String {
-            if let index = order.firstIndex(of: url) { return Self.name(index) }
-            order.append(url)
-            return Self.name(order.count - 1)
-        }
     }
 }

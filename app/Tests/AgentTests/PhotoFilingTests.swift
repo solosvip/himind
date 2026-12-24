@@ -60,7 +60,7 @@ import UniformTypeIdentifiers
         let blue = try await desk.add("blue")
         let notes = try desk.agent.rows("SELECT name, note FROM categories WHERE source = 'image' ORDER BY position")
             .map { ($0[0].text ?? "", $0[1].text ?? "") }
-        #expect(notes.map(\.0) == CoreDatabase.imageCategories.map(\.name) && notes.allSatisfy { !$0.1.isEmpty }, "\(notes)")
+        #expect(notes.map(\.0) == StarterCategories.image.list.map(\.name) && notes.allSatisfy { !$0.1.isEmpty }, "\(notes)")
         let red = try await desk.create("红色"), green = try await desk.create("绿色")
         let first = try await desk.add("red")
         #expect(try desk.filed(first) == [red])

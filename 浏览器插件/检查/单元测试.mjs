@@ -400,6 +400,20 @@ test("保存流程：按钮出现后批量问 himind 哪些存过；别的标签
   assert.equal(buttons[2].dataset.state, "saved", "防止别的标签页存好后这里还是黑箭头");
 });
 
+test("保存流程：一页里两个来源的按钮轮着出现（GitHub 的项目主页和它的议题页），各涂各的（防：存过的项目被网页那一条画回没存）", async () => {
+  const { flowApi, sent } = flowHarness({
+    reply: (message) => ({ kind: "ok", data: { status: "ok", collected_ids: message.payload.source === "github" ? ["7"] : [] } }),
+  });
+  const project = flowApi.create({ source: "github", keyOf: String, prepare: prepareOk }).makeButton("7");
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(project.dataset.state, "saved");
+  const page = flowApi.create({ source: "web", keyOf: String, prepare: prepareOk }).makeButton("github.com/a/b/issues/3");
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.deepEqual([project.dataset.state, page.dataset.state], ["saved", "default"]);
+  const asked = sent.filter((message) => message.type === "himind:collected").map(({ payload }) => [payload.source, ...payload.ids]);
+  assert.deepEqual(asked, [["github", "7"], ["web", "github.com/a/b/issues/3"]], "各问各的，不拿项目编号去问网页");
+});
+
 test("保存流程：一条收藏包含好几条内容时，存好后全变蓝，后加载的同对话内容也是蓝勾", async () => {
   const conversation = { 103: "100", 105: "100", 106: "100" };
   const keyOf = (id) => conversation[id] || String(id);

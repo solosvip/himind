@@ -18,7 +18,7 @@ MAX_PAGE_BYTES = 60 * 1024 * 1024  # 同 通用/协议.js 的 MAX_PAGE_BYTES，�
 VERSION = 2  # 同 通用/协议.js 的 VERSION，单元测试核对两边一致；只收当前这一版，插件发成旧样子就拦下。
 # 收哪些平台、各自收藏的种类：推特一条收藏是推文串，公众号一篇文章一条，小红书一篇笔记一条，抖音一条视频或一篇图文作品一条，YouTube 一个视频一条
 KINDS = {"x": {"tweet"}, "wechat": {"article"}, "xhs": {"note"}, "douyin": {"video", "note"}, "youtube": {"video"},
-         "bili": {"video"}, "reddit": {"post"}, "web": {"article"}}
+         "bili": {"video"}, "reddit": {"post"}, "web": {"article"}, "github": {"project"}}
 # 公众号文章的编号：公众号编号_消息编号_第几篇（同后台 WechatArticle）
 WECHAT_KEY = re.compile(r"^[A-Za-z0-9+/]{2,64}={0,2}_\d{1,20}_\d{1,3}$")
 # 哔哩哔哩视频的编号：BV 开头 12 位（同后台 BiliVideo）
@@ -170,6 +170,10 @@ class Handler(BaseHTTPRequestHandler):
         lacking = not video.get("title") or not (video.get("owner") or {}).get("mid") or not isinstance(video.get("pubdate"), int)
         if source == "bili" and (not BILI_KEY.match(root_id) or video.get("bvid") != root_id or lacking):
             self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Missing video"})
+            return
+        # 和真后台一样（GitHubProject）：编号对得上，有作者和名字
+        if source == "github" and (not root_id.isdigit() or raw.get("id") != root_id or not raw.get("owner") or not raw.get("name")):
+            self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Missing project"})
             return
         if self.store.delay_ms:
             time.sleep(self.store.delay_ms / 1000)

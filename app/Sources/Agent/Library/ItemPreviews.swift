@@ -66,9 +66,7 @@ final class ItemPreviews {
             WHERE p.item_id IN (\(marks)) ORDER BY p.item_id, p.position
             """, ids)
         var media: [Int64: [WindowAPI.Media]] = [:]
-        // 网页列表那一张只画本机存着的（还在下的先占着位）：取不到、用户删掉了的照没图的排。
-        // 有的网站不许别处直接引用它的图，照原地址画是一大块空白（网页这条线第 07 张）
-        let storedOnly = Set(items.filter { $0.source == Source.web.id }.map(\.id))
+        let storedOnly = Set(items.filter { Self.storedOnly.contains($0.source) }.map(\.id))
         for row in mediaRows {
             if let id = row[0].integer, let kind = row[1].text.flatMap(WindowAPI.Media.Kind.init(rawValue:)),
                let width = row[2].integer, let height = row[3].integer {
@@ -98,6 +96,10 @@ final class ItemPreviews {
         }
     }
 
+    /// 封面来自各式各样的网站的来源（网页；GitHub 的封面常是说明书里别处的图）：列表那一张只画本机存着的（还在下的先占着位），
+    /// 取不到、用户删掉了的照没图的排。有的网站不许别处直接引用它的图，照原地址画是一大块空白（网页这条线第 07 张）
+    private static let storedOnly: Set<String> = [Source.web.id, Source.github.id]
+
     /// 一张小图的地址；没有是 nil。version 是缩略图的版本，没做好的没有
     private static func thumb(_ item: Int64, _ state: DownloadRecords.State?, name: String?, version: String?, preview: String?, url: String?,
                               bytes: Int64?) -> String? {
@@ -123,7 +125,7 @@ final class ItemPreviews {
             WHERE p.item_id IN (\(marks)) ORDER BY p.item_id, p.position
             """, items.map(SQLite.Value.integer)) {
             let state = row[4].text.flatMap(DownloadRecords.State.init(rawValue:))
-            guard let id = row[0].integer, covers[id] == nil, row[1].text != Source.web.id || state == .done else { continue }
+            guard let id = row[0].integer, covers[id] == nil, state == .done || row[1].text.map(Self.storedOnly.contains) != true else { continue }
             covers[id] = Self.thumb(id, state, name: row[3].text, version: row[5].integer == 1 ? row[6].text : nil, preview: row[7].text,
                                     url: row[2].text != WindowAPI.Media.Kind.clip.rawValue ? row[8].text : nil, bytes: row[9].integer)
                 .map { ($0, [Int(row[10].integer ?? 0), Int(row[11].integer ?? 0)]) }

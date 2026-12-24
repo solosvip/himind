@@ -20,6 +20,8 @@ struct WebAdapter: SourceAdapter {
             "captured_at": .string(request.capturedAt),
             "raw": request.raw,
         ])
+        // 项目主页该存成 GitHub 项目：插件没认出来（页面改版了，或者插件还是旧的）才会到这里
+        if GitHubLink(page.link.url) != nil { AgentLog.write("GitHub 项目主页没认出项目编号，存成了网页") }
         return Capture(source: .web, sourceId: page.link.key, action: request.action, url: page.link.url,
                        authorId: page.link.siteId, authorHandle: page.link.host,
                        // 没写发布时间的，文件夹名、排先后照存的时候算；详情和 内容.md 不写发布时间

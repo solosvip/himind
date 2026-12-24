@@ -59,6 +59,8 @@ struct Source: Sendable, Equatable {
     static let bili = Source(id: "bili", folder: "哔哩哔哩", remoteUntilStored: true, sendsReferer: true, adapter: BiliAdapter())
     /// 普通网页（网页这条线第 02 张）：正文的图照设置「下载媒体」下，没下的看的时候从原网站取
     static let web = Source(id: "web", folder: "网页", images: true, remoteUntilStored: true, sendsReferer: true, adapter: WebAdapter())
+    /// GitHub 的项目（GitHub这条线第 02 张）：资料、说明书全文、封面。封面不管设置都下，说明书里的图照设置「下载媒体」下、没下的看的时候在线取
+    static let github = Source(id: "github", folder: "GitHub", images: true, remoteUntilStored: true, adapter: GitHubAdapter())
     /// 电脑上拖进来的三栏（电脑上的文件第 01 张）：没有作者、插件收不了、没有要下载的；哪种文件归哪一栏在 LocalKind
     static let video = Source(id: "video", folder: "视频", local: true, adapter: LocalFileAdapter())
     static let image = Source(id: "image", folder: "图片", local: true, adapter: LocalFileAdapter())
@@ -66,7 +68,7 @@ struct Source: Sendable, Equatable {
     /// 这三栏在资料库里是「收藏/来源/这一条」，中间没有别的来源那一层作者（备份比对照它认路径，BackupCompare）
     static let localFolders = Set(all.filter(\.local).map(\.folder))
     /// 认得的来源。新增来源写一个适配器、在这里加一行；资料库默认照它认（检查可以另给一份，Library.init）
-    static let all = [x, wechat, wechatNote, xhs, douyin, reddit, youtube, bili, web, video, image, file]
+    static let all = [x, wechat, wechatNote, xhs, douyin, reddit, youtube, bili, web, github, video, image, file]
 
     static func == (a: Source, b: Source) -> Bool { a.id == b.id }
 

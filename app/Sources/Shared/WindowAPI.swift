@@ -95,7 +95,7 @@ public enum WindowAPI {
         public var noteCount: Int? = nil
         /// 视频笔记（小红书这条线第 06 张）多长：「0:15」，卡片右下角照它写；别的、不知道的不写
         public var duration: String? = nil
-        /// 在哪个版块（Reddit 的 r/…，Reddit这条线第 02 张）：文章那一行作者后面写；别的不写
+        /// 作者后面写的那一小格：Reddit 是版块（r/…，Reddit这条线第 02 张），GitHub 是项目用的编程语言（GitHub这条线第 02 张）；别的不写
         public var place: String? = nil
         /// 电脑上的文件（第 01 张）原来叫什么、什么类型、多大：卡片、行上写「MOV · 12 MB」；别的不写
         public var file: File? = nil
