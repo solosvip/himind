@@ -98,7 +98,7 @@ extension Library {
 
     // MARK: - 一条收藏现在的样子
 
-    private struct KnowledgeMaterial {
+    struct KnowledgeMaterial {
         let item: Int64
         let source: String
         var head: KnowledgeHead
@@ -115,7 +115,7 @@ extension Library {
         return try knowledgeMaterial(item.id)
     }
 
-    private func knowledgeMaterial(_ id: Int64) throws -> KnowledgeMaterial {
+    func knowledgeMaterial(_ id: Int64) throws -> KnowledgeMaterial {
         guard let item = try database.detailItem(id), let source = source(item.source) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
         guard !item.needsCompletion else { throw Rejection(status: 409, message: "这条收藏目前只有链接，还没有内容") }
         let folder = root.appending(path: item.folder, directoryHint: .isDirectory)

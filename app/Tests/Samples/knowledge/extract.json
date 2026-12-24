@@ -1,0 +1,57 @@
+{
+  "_说明": "「拆」的接口（/v1/knowledge/extract…）问的答的。内容全是编的",
+  "plan": [
+    { "checked": ["d0000000001"], "thinking": true },
+    {
+      "checked": ["d0000000001", "d0000000002"],
+      "why": "讲了能照做的步骤",
+      "split": [{ "direction": "d0000000001", "entries": 3 }],
+      "note": "这条视频还没转成文字，开始后先转成文字，再拆"
+    },
+    { "checked": ["d0000000001"], "cannot": "未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择" }
+  ],
+  "started": { "jobs": [{ "id": "j0000000012", "key": "x/123" }] },
+  "jobs": {
+    "jobs": [
+      {
+        "id": "j0000000012", "key": "x/123", "title": "手冲咖啡怎么冲", "directions": ["d0000000001", "d0000000002"],
+        "state": "splitting", "at": "2026-12-20T02:28:00Z", "doing": "d0000000002",
+        "made": [{ "direction": "d0000000001", "entries": 3 }],
+        "spent": { "asks": 2, "sent": 18400, "got": 5200, "cost": 0.0123 }
+      },
+      {
+        "id": "j0000000013", "key": "x/124", "title": "磨豆机怎么选", "directions": ["d0000000001"],
+        "state": "queued", "ahead": 1, "at": "2026-12-20T02:29:00Z",
+        "waits": "模型太忙，稍后自动继续", "until": "2026-12-20T02:29:30Z"
+      },
+      {
+        "id": "j0000000014", "key": "x/125", "title": "今天天气不错", "directions": ["d0000000001", "d0000000002"],
+        "state": "done", "at": "2026-12-20T02:20:00Z",
+        "nothing": [{ "direction": "d0000000001", "why": "只是打招呼" }],
+        "missed": [{ "direction": "d0000000002", "why": "AI 回的内容读不懂", "heard": true }],
+        "dropped": [{ "direction": "d0000000001", "text": "冷水泡一夜", "why": "原文中没有这一处" }],
+        "unseen": 2, "unheard": 1
+      },
+      {
+        "id": "j0000000015", "key": "x/126", "title": "滤纸要不要先冲湿", "directions": ["d0000000001"],
+        "state": "failed", "at": "2026-12-20T02:10:00Z", "why": "密钥不对"
+      }
+    ]
+  },
+  "heard": { "text": "好的，我来看看这条收藏。" },
+  "tried": [
+    { "state": "running" },
+    {
+      "state": "done",
+      "entries": [
+        {
+          "title": "磨粗细看滴得快慢", "summary": "滴快了磨细，滴慢了磨粗", "fields": [], "body": "> 滴快了就磨细一点",
+          "quotes": ["滴快了就磨细一点"], "claims": []
+        }
+      ],
+      "dropped": [{ "text": "冷水泡一夜", "why": "原文中没有这一处" }]
+    },
+    { "state": "done", "entries": [], "none": "只是打招呼" },
+    { "state": "failed", "why": "AI 回的内容读不懂" }
+  ]
+}

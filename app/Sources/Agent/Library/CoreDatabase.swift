@@ -25,6 +25,8 @@ final class CoreDatabase {
     let singles: SingleDownloads
     /// 转文字的队伍（视频转文字第 01 张）
     let transcriptions: TranscribeRecords
+    /// 知识库「拆」的队伍
+    let extracts: ExtractRecords
     /// 窗口的列表按段取
     let pages: ItemPages
     let previews: ItemPreviews
@@ -86,6 +88,7 @@ final class CoreDatabase {
         backfill = BackfillRecords(database)
         singles = SingleDownloads(database)
         transcriptions = TranscribeRecords(database)
+        extracts = ExtractRecords(database)
         previews = ItemPreviews(database)
         categories = ItemCategories(database)
         authors = ItemAuthors(database)

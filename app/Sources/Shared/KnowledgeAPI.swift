@@ -26,6 +26,16 @@ public enum KnowledgeAPI {
     public static let recent = "/v1/knowledge/recent"
     /// 用户改一样东西，正文照样例 changes.json
     public static let change = "/v1/knowledge/change"
+    /// 「拆」：GET 进度、POST 开始；下面几样照样例 extract.json（知识库第 02 张）
+    public static let extract = "/v1/knowledge/extract"
+    public static let extractPlan = "/v1/knowledge/extract/plan"
+    public static let extractCancel = "/v1/knowledge/extract/cancel"
+    public static let extractRetry = "/v1/knowledge/extract/retry"
+    /// AI 回了话、读不懂的那一回的原话
+    public static let extractHeard = "/v1/knowledge/extract/heard"
+    /// 试跑：POST 开始、GET 看拆成什么样，什么都不存
+    public static let extractTry = "/v1/knowledge/extract/try"
+    public static let extracts: Set<String> = [extract, extractPlan, extractCancel, extractRetry, extractHeard, extractTry]
 
     public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, waiting, recent, change]
 }

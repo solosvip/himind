@@ -36,6 +36,8 @@ struct AgentService: Sendable {
     let filer: AutoFiler
     /// 新建分类以后在「尚未归类」里找一遍（快速决策和技能第 15 张）
     let categoryFinder: CategoryFinder
+    /// 知识库的「拆」（知识库第 02 张）
+    let extractor: Extractor
     /// 不急的什么时候算（本地处理队列，搜索第 06 张）
     let localQueue: LocalQueue
     let port: UInt16
@@ -163,6 +165,8 @@ struct AgentService: Sendable {
         let semanticWorker = SemanticWorker(library: library, setup: semantic, queue: localQueue)
         let filer = AutoFiler(library: library, models: ai)
         let categoryFinder = CategoryFinder(library: library, models: ai)
+        // 知识库的「拆」：照队伍一件一件做；视频没转过文字的先排给转文字那件活
+        let extractor = Extractor(library: library, models: ai, transcribe: { [transcriber] ids in _ = try await transcriber.startMany(ids) })
         // 共享给本机其他程序（docs/adr/0018）：下好、开着的本地模型照 OpenAI 的写法给别的程序用；端口被占着时后台照常开，设置里说为什么
         let sharing = ModelSharing(library: library, secrets: programSecrets)
         let shared: [any SharedModel] = [SemanticShare(setup: semantic, sources: semanticSources), SpeechShare(setup: speech, sources: speechSources)]
@@ -179,6 +183,7 @@ struct AgentService: Sendable {
         library.semanticBell.listen { [weak semanticWorker] in Task { await semanticWorker?.wake() } }
         library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
         library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
+        library.splitBell.listen { [weak extractor] in Task { await extractor?.carryOn() } }
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
         // 原版齐了：列表封面用截图的，照它重拍（网页这条线第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
@@ -205,6 +210,8 @@ struct AgentService: Sendable {
             let marks = MarkRoutes(library: library)
             let categories = CategoryRoutes(library: library)
             let knowledge = KnowledgeRoutes(library: library)
+            let extracts = ExtractRoutes(desk: ExtractDesk(library: library, models: ai, extractor: extractor),
+                                         trials: ExtractTrials(library: library, models: ai))
             let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)
             let authors = AuthorRoutes(library: library)
             let comments = CommentRoutes(library: library)
@@ -250,6 +257,7 @@ struct AgentService: Sendable {
                 if MarkAPI.paths.contains(request.path) { return await marks.handle(request) }
                 if CategoryAPI.paths.contains(request.path) { return await categories.handle(request) }
                 if KnowledgeAPI.paths.contains(request.path) { return await knowledge.handle(request) }
+                if KnowledgeAPI.extracts.contains(request.path) { return await extracts.handle(request) }
                 if TrashAPI.paths.contains(request.path) { return await trash.handle(request) }
                 if AuthorAPI.paths.contains(request.path) { return await authors.handle(request) }
                 if CommentAPI.paths.contains(request.path) { return await comments.handle(request) }
@@ -324,6 +332,7 @@ struct AgentService: Sendable {
         Task { await semantic.resume() }
         Task { await semanticWorker.wake() }
         Task { await filer.wake() }
+        Task { await extractor.resume() }
         // 上回点了「查找」还没找完、没停下：接着找
         Task { await categoryFinder.wake() }
         // 上回点了「下载」本地语音识别还没下好、没暂停：接着下
@@ -332,7 +341,7 @@ struct AgentService: Sendable {
         Task { await localQueue.resume() }
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot, backups: backups, scheduler: scheduler,
                             restorer: restorer, importer: importer, exporter: exporter, transcriber: transcriber, semantic: semantic, speech: speech,
-                            semanticWorker: semanticWorker, filer: filer, categoryFinder: categoryFinder, localQueue: localQueue,
+                            semanticWorker: semanticWorker, filer: filer, categoryFinder: categoryFinder, extractor: extractor, localQueue: localQueue,
                             port: server.port, pageParts: pageParts, livePages: livePages,
                             sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
@@ -347,7 +356,7 @@ struct AgentService: Sendable {
         oldVideos.cancel()
         oldCovers.cancel()
         return Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, filer, categoryFinder,
-                localQueue, pageParts, covers = downloads.fetcher.covers] in
+                localQueue, pageParts, extractor, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -362,6 +371,7 @@ struct AgentService: Sendable {
             await localQueue.stop()
             await semanticWorker.stop()
             await filer.stop()
+            await extractor.stop()
             await categoryFinder.stop()
             await semantic.stop()
             await speech.stop()

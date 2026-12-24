@@ -23,6 +23,8 @@ struct KnowledgeText {
     private(set) var title = ""
     private(set) var body = ""
     private(set) var media: [Medium] = []
+    /// 正文里摆着的图在收藏文件夹里的路径（认图里的字认它们；视频封面不算）
+    private(set) var pictures: [String] = []
 
     /// 原话在这里面找：标题也算原文
     var quotable: String { title.isEmpty ? body : title + "\n" + body }
@@ -61,6 +63,7 @@ struct KnowledgeText {
                 default:
                     images += 1
                     media.append(Medium(kind: .image, n: images, url: address))
+                    if !pictures.contains(target) { pictures.append(target) }
                     shown = "〔图 \(images)〕" + (note == "动图" ? "" : note)
                     if let words = seen[target], !words.isEmpty { below.append(words) }
                 }
