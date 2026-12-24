@@ -103,7 +103,8 @@ import Testing
         let before = try await run.library.extractSource(item).body.components(separatedBy: "\n").filter { $0.contains("号图") }
         #expect(before.count == 2)
 
-        _ = try await run.agent.post("/v1/collect", FakeTweets.collect(root: "101", [ListFixtures.tweet("101", media: [added, first, second])]))
+        let again = FakeTweets.collect("refresh", root: "101", [ListFixtures.tweet("101", media: [added, first, second])])
+        #expect(try await run.agent.post("/v1/collect", again).body["status"].string == "updated")
         await run.agent.downloaded()
         _ = try await pictures.read(item, going: { true })
         #expect(eye.read == 3)
