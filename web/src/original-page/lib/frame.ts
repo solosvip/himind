@@ -1,6 +1,6 @@
 // 原版框里 himind 自己跑的一小段（公众号这条线第 03 张）。单独打包成 page-frame.js（vite.config.ts），
 // 外框把它放进装原版的框、和原版隔开的环境里跑（外框 WebController 的 pageFrame）；原版自带的规定不许原版自己跑程序，这一段不受它管。
-// 只做七件事，只经 postMessage 跟外面的网页说话，不改原版的字和图：
+// 只做这几件事，只经 postMessage 跟外面的网页说话，不改原版的字和图：
 //   1. 微信的小部件里有比现在的地方宽的写死宽度时，整个照存的时候的宽度等比缩小（widgetZoom.ts）；小部件能占的宽度一变就重算
 //      （框变宽变窄、原版从微信拿的样式表比这一段晚到，见 watchRoom）；
 //   2. 原版多高、正文那一栏在哪告诉外面（框跟着一样高，详情整个一起滚；原版下面那块 himind 信息和正文左右对齐）；
@@ -10,12 +10,13 @@
 //   6. 原版的样式表等了一阵还没到的先不等，照已经到了的先画出来，到了再用上（slowSheets.ts；微信那边头一回要 8 秒的，整页不空白那么久）；
 //   7. 外面说哪几张图只在备份里，这几张打不开时照原图大小占好位置、看不见，说出每张在哪，外面在那儿画替换图和「从备份恢复」（frameLost.ts，待定第 154 张）；
 //   8. 原版里公众号自己的视频（js_mpvedio_wrapper_wxv_…）在哪告诉外面，点了说是哪段，外面就在那一块盖上 himind 的播放器放（公众号这条线第 20 张）；
-//      视频号、腾讯视频这些照旧按第 3 件去浏览器。
-// 普通网页的原版（网页这条线第 03 张）是另一套：没有微信的小部件，要管的是钉在屏幕上的东西、比框宽的网页，在 webPage.ts，只有第 5 件是共用的（passKeys.ts）。
-// 只引用只有这里用的文件：引用了窗口那边也用的，打包会拆出共用的一块，框里读不了。
+//      视频号、腾讯视频这些照旧按第 3 件去浏览器；
+//   9. 从搜索结果、从知识库的一句原话点开的：照外面说的在原版的字上垫黄底，说出在哪，外面滚过去（frameMarks.ts）。
+// 普通网页的原版（网页这条线第 03 张）是另一套：没有微信的小部件，要管的是钉在屏幕上的东西、比框宽的网页，在 webPage.ts；第 5、7、9 件两边一样。
 import { viewable } from './frameImages';
 import { frameVideoAt, frameVideoBoxes } from './frameVideos';
 import { LOST_MARK, lostBoxes, lostImages } from './frameLost';
+import { frameMarks } from './frameMarks';
 import {
   frameHeight,
   frameImage,
@@ -176,12 +177,15 @@ function start(): void {
       const videosText = JSON.stringify(videos);
       if (videosText !== toldVideos) say(videos);
       toldVideos = videosText;
+      const marked = marks.message();
+      if (marked) say(marked);
     });
   };
   // 外面说哪几张只在备份里：打不开的照它占位、取回来的放回，再说一回都在哪
   const lost = lostImages(images, () => contentColumn().width, tell);
+  const marks = frameMarks(tell);
   window.addEventListener('message', (event) => {
-    if (event.source !== window.parent) return;
+    if (event.source !== window.parent || marks.hear(event.data)) return;
     const list = parseFrameBackup(event.data);
     if (!list) return;
     lost.update(list);

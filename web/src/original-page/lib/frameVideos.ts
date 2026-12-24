@@ -1,7 +1,7 @@
 // 原版里公众号自己的视频（公众号这条线第 20 张）：框里那一段（frame.ts）认出它们、量出在哪，点了说是哪段。只给 frame.ts 用（它单独打包）。
 // 微信把每段视频包在 id 是 js_mpvedio_wrapper_<编号> 的一层里，编号是 wxv_ 加一串数字；外面套着插件记了宽度的小部件（[data-himind-width]），
 // 播放器盖住整个小部件。小部件里套小部件的，量最外面那个（整块播放器那么大）。
-// 编号的写法和外面认的（bridge 的 isWechatVideoId）一样，这里不能引用那边，两边由 pageMessages.test.ts 对着读写。
+// 编号的写法和外面认的（bridge 的 isWechatVideoId）一样；不引用那边，免得把整个 bridge 带进框里，两边由 pageMessages.test.ts 对着读写。
 const WRAPPER = '[id^="js_mpvedio_wrapper_"]';
 const PREFIX = 'js_mpvedio_wrapper_';
 const VIDEO_ID = /^wxv_\d{1,60}$/;

@@ -11,6 +11,7 @@
 // 后台回来还说这段在资料库里叫什么、下没下（第 23 张），交给播放器，「⋯」和右键菜单里的下载、导出、删除照它；
 // 导出的名字照原版里的图导出时的起法，第几段照框里说的这一篇有几段视频数。
 // 下面信息表「视频文字」里点了时间（seek，第 25 张）：放那一段、从那一秒起，播放器滚到眼前；那段已经在放就跳过去。
+// 从搜索结果、从知识库的一句原话点开的（marks、quoted）：框里那一段标黄、说出在哪，这里放个记号给详情滚过去（useFrameMarks）。
 // 只认自己这个框发来的话（event.source），别的一律不理。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { DetailBackup, Item, Shell, WechatVideo } from '../../bridge';
@@ -30,9 +31,10 @@ import {
   type PageVideo,
 } from './pageMessages';
 import { pressInWindow } from './pressInWindow';
+import { useFrameMarks, type FrameMarking } from './useFrameMarks';
 import './originalPage.css';
 
-export interface OriginalPageProps {
+export interface OriginalPageProps extends FrameMarking {
   item: Item;
   shell: Shell;
   /** 点了微信的小部件：在浏览器里打开原文 */
@@ -51,8 +53,9 @@ export interface OriginalPageProps {
 
 const NO_LINKS: Readonly<Record<string, string>> = {};
 
-export function OriginalPage({ item, shell, onOpen, above, below, backup = null, links = NO_LINKS, seek = null }: OriginalPageProps) {
+export function OriginalPage({ item, shell, onOpen, above, below, backup = null, links = NO_LINKS, seek = null, marks, quoted }: OriginalPageProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const marking = useFrameMarks(frame, { marks, quoted });
   // 框里说了多高才知道；还没说之前先占一屏，免得详情一打开是一小条
   const [height, setHeight] = useState<number | null>(null);
   const [column, setColumn] = useState<PageColumn | null>(null);
@@ -101,10 +104,12 @@ export function OriginalPage({ item, shell, onOpen, above, below, backup = null,
         setColumn(message.column);
         setBackground(message.background);
         tellKeys();
+        marking.tell();
       } else if (message?.kind === 'open') latest.current.onOpen();
       else if (message?.kind === 'image') viewFrameImages(frame.current, message, latest.current);
       else if (message?.kind === 'key') pressInWindow(frame.current, message.press);
       else if (message?.kind === 'lost') setLost(message.lost);
+      else if (message?.kind === 'marked') marking.hear(message);
       else if (message?.kind === 'videos') setVideos(message.videos);
       else if (message?.kind === 'video') {
         // 在原版里点了视频：从头放，不照上回点时间的那一秒
@@ -145,6 +150,7 @@ export function OriginalPage({ item, shell, onOpen, above, below, backup = null,
           style={height === null ? undefined : ({ '--page-h': `${height}px` } as CSSProperties)}
         />
         <LostImages item={item.id} backup={backup} lost={lost} />
+        {marking.spot()}
         {playingBox && playing && (
           <FrameVideo
             key={playing}

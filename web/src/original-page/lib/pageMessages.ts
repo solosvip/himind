@@ -1,6 +1,7 @@
 // 装原版的框和外面的网页之间的话（公众号这条线第 03 张）：框里 himind 自己那一小段（frame.ts）经 postMessage 说，
-// 外面的 OriginalPage 只认这几句、只认自己那个框发来的，别的一律不理；外面说两句给框里：哪几组键归窗口（pageKeys）、哪几张图只在备份里（pageBackup）。
-// frame.ts 单独打包成一个文件放进框里，不能引用这里（一引用就会拆出共用的一块，框里读不了）：两边的写法由 pageMessages.test.ts 对着。
+// 外面的 OriginalPage 只认这几句、只认自己那个框发来的，别的一律不理；外面说三句给框里：哪几组键归窗口（pageKeys）、哪几张图只在备份里（pageBackup）、
+// 要标黄的是哪几处（pageMarks）。
+// 框里那一段照 frameProtocol.ts，不引用这里（这里带着整个 bridge）：两边的写法由 pageMessages.test.ts 对着。
 
 import { isWechatVideoId } from '../../bridge';
 import type { KeyPress } from '../../shortcuts';
@@ -28,7 +29,15 @@ export type PageMessage =
   /** 原版里的视频（公众号这条线第 20 张）现在在框里哪一块：点了的那段就在那儿放；一段都没有是空的 */
   | { kind: 'videos'; videos: PageVideo[] }
   /** 点了原版里的一段视频（video 是微信给的编号 wxv_…）：就在那一块放，不去浏览器 */
-  | { kind: 'video'; video: string };
+  | { kind: 'video'; video: string }
+  /** 第几回问的标好了，该看的是框里哪一块（搜的词是头一处，一句原话是整句）；这一篇里没有是 null。width 是量的时候框多宽 */
+  | ({ kind: 'marked' } & PageMarked);
+
+export interface PageMarked {
+  ask: number;
+  box: PageBox | null;
+  width: number;
+}
 
 /** 按的是哪颗键（认位置的 code、打出来的 key）、按着哪几个修饰键、是不是按住不放连着来的 */
 export type PagePress = KeyPress & Pick<KeyboardEvent, 'key' | 'repeat'>;
@@ -44,6 +53,10 @@ export const pageBackup = (names: readonly string[], links: Readonly<Record<stri
   names: [...names],
   links: { ...links },
 });
+
+/** 告诉框里那一段要标黄的是哪几处：搜的词，或者知识库点过来的一句原话（quoted）；一处都不标给空的。ask 是第几回问，回话照它对上号 */
+export const pageMarks = (ask: number, words: readonly string[], quoted: boolean, color: string) =>
+  ({ type: PAGE_MESSAGE, kind: 'marks', ask, words: [...words], quoted, color });
 
 /** 原版里的一段视频：微信给的编号、在框里哪一块（那个小部件整块） */
 export interface PageVideo {
@@ -160,6 +173,11 @@ export function parsePageMessage(data: unknown): PageMessage | null {
   if (message.kind === 'lost') return parseLostMessage(message);
   if (message.kind === 'videos') return parseVideosMessage(message);
   if (message.kind === 'video') return typeof message.video === 'string' && isWechatVideoId(message.video) ? { kind: 'video', video: message.video } : null;
+  if (message.kind === 'marked') {
+    const { ask, width } = message;
+    const box = parseBox(message.box);
+    return typeof ask === 'number' && size(width) && (box || message.box === null) ? { kind: 'marked', ask, box, width } : null;
+  }
   if (message.kind === 'height' && typeof message.height === 'number' && Number.isFinite(message.height) && message.height >= 0) {
     return { kind: 'height', height: Math.ceil(message.height), column: parseColumn(message.column), background: pageColor(message.background) };
   }

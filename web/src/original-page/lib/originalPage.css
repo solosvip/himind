@@ -28,6 +28,15 @@
 /* 只在备份里的图（待定第 154 张）：替换图盖在框里那张占好的位置上（框里量的 --lost-*）。原版的底多半是白的，
    替换图垫一层比底稍灰的（c-lost-page，照用户选的小样），不用列表里那种白底；字跟这一栏的次要字 */
 .original-lost { position: absolute; inset: 0; pointer-events: none; }
+/* 原版里标黄的那一处（useFrameMarks）：只给详情量位置，看不见、点得穿 */
+.original-hit {
+  position: absolute;
+  left: var(--hit-l);
+  top: var(--hit-t);
+  width: var(--hit-w);
+  height: var(--hit-h);
+  pointer-events: none;
+}
 /* 原版里点了的那段视频（公众号这条线第 20 张）：播放器盖住整个小部件（框里量的 --video-*），底是播放器的黑，
    等数据时不露出微信自己的封面和播放按钮 */
 .original-video {

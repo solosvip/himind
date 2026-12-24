@@ -20,13 +20,11 @@ export type ArticlePageProps = Omit<OriginalPageProps, 'above' | 'below' | 'back
   below?(videoText: ReactNode): ReactNode;
   /** 视频文字没设好服务时点「打开设置」 */
   onSettings?(): void;
-  /** 从关键词搜索的结果点开时搜的词：文字稿里有它的那张卡片自己展开 */
-  marks?: readonly string[];
 };
 
 const NO_VIDEOS: readonly ArticleVideo[] = [];
 
-export function ArticlePage({ item, shell, onOpen, below, onSettings, marks }: ArticlePageProps) {
+export function ArticlePage({ item, shell, onOpen, below, onSettings, marks, quoted }: ArticlePageProps) {
   // 没问成的当还没问到：先看原版
   const answer = useSavedArticle(shell, item);
   const saved = answer?.ok ? answer.value : null;
@@ -45,6 +43,7 @@ export function ArticlePage({ item, shell, onOpen, below, onSettings, marks }: A
     };
     return (file: string) => made.get(file) ?? made.set(file, videoClock(() => find(file))).get(file)!;
   }, [videos]);
+  // 文字稿里有要标的字的那张卡片自己展开
   const videoText = useVideoTexts(shell, item.id, videos, { onSettings, onSeek, marks, clockOf });
   // 只在备份里的图（待定第 154 张）：「从备份恢复」照这份定（和推文详情一样交给 media-files）
   const backup = saved?.backup ?? null;
@@ -61,7 +60,20 @@ export function ArticlePage({ item, shell, onOpen, below, onSettings, marks }: A
   const above = notes.length > 0 ? notes : undefined;
   const info = below?.(videoText);
   if (!missing) {
-    return <OriginalPage item={item} shell={shell} onOpen={onOpen} above={above} below={info} backup={backup} links={saved?.links} seek={seek} />;
+    return (
+      <OriginalPage
+        item={item}
+        shell={shell}
+        onOpen={onOpen}
+        above={above}
+        below={info}
+        backup={backup}
+        links={saved?.links}
+        seek={seek}
+        marks={marks}
+        quoted={quoted}
+      />
+    );
   }
   return (
     <>

@@ -4,8 +4,8 @@
 # 自动打开的详情是原版——
 # 原版的框从外框认的 himind://page/<编号>/原版.html 读，外框向后台要；框里 himind 那一小段说了原版多高，框跟着一样高，
 # 还说了正文那一栏在哪，原版下面那块 himind 信息照它摆，文件路径那一行写着这一篇的 内容.md。
-# 检查上不了网：整页里不写微信的样式表和图，原版不等网。看完回到 X；再在存下来的原版里加一个一直不回的样式表，打开看它照样画出来，
-# 回到 X；最后在设置里换成大图卡片，量封面的高（封面用本机小网页服务给的图），换回列表，后面几段照旧。每个 ✓ 后面写着它防什么问题。
+# 在公众号里搜正文靠下的一个词，点开的原版自己滚到那个词；检查上不了网：整页里不写微信的样式表和图，原版不等网。看完回到 X；
+# 再在存下来的原版里加一个一直不回的样式表，打开看它照样画出来，回到 X；最后在设置里换成大图卡片，量封面的高（封面用本机小网页服务给的图），换回列表，后面几段照旧。每个 ✓ 后面写着它防什么问题。
 collect_url="http://127.0.0.1:$agent_port/v1/collect"
 wechat_saved=$(python3 - "http://127.0.0.1:$media_port/photo.jpg" <<'PY' \
   | tee $work/收件.json | curl -s -o $work/存.txt -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data-binary @- "$collect_url"
@@ -58,6 +58,18 @@ ev "$author_row.querySelector('.dir-open').click(); true" >/dev/null
 expect "点这个公众号：到它的文章，一行是这一篇（防：按公众号浏览去不了、列出来是空的）" \
   "$all_authors.getAttribute('aria-current') === 'page' && document.querySelectorAll('[data-row=article]').length === 1 \
   && $article_row.querySelector('.item-row-lead')?.textContent === '全链路检查的公众号文章'"
+# 在这里搜正文靠下的一个词（28 只在第 28 段里有）：标黄归框里那一小段做，它说出在哪，窗口照着滚
+ev "($press)('KeyF', 'f'); true" >/dev/null
+expect "按 ⌘F：搜索面板开了" "!!document.querySelector('.search-panel input')"
+ev "($type_into)('.search-panel input', '28'); true" >/dev/null
+sleep 0.5
+ev "document.querySelector('.search-panel input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); \
+  true" >/dev/null
+expect "从搜索结果点开公众号：原版自己滚到搜的那个词，在工具栏和最底下那一条中间（防：原版装在单独的框里，搜到的词不标、不滚，要自己从头翻）" \
+  "(() => { const pane = '.detail-pane .detail-body:not(.detail-ghost) '; const at = document.querySelector(pane + '[data-hit]')?.getBoundingClientRect(); \
+  const bar = document.querySelector(pane + '.info-bar')?.getBoundingClientRect(); if (!at || !bar) return 'none'; \
+  return document.querySelector(pane + '.scroller').scrollTop > 0 && at.width > 0 && at.top > 60 && at.bottom < bar.top \
+    || JSON.stringify([at.left, at.top, at.width, at.height, bar.top]); })()"
 ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
 expect "回到 X：列表还是那些推文（防：公众号混进推文列表）" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('[data-row=article]')"
 

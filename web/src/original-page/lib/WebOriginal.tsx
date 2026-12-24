@@ -6,15 +6,17 @@
 // 焦点在框里时按的键照样交给窗口（和公众号原版一样）；点了没存片源的视频，在浏览器里打开原网页。
 // 只在备份里的图（第 06 张）：告诉框里那一段哪几张，它占好位置说出在哪，这里在那儿盖替换图和「从备份恢复」（LostImages，和公众号原版一个零件）；
 // 框整个缩小着的时候（老网站），位置照缩小的比例算，按钮本身不缩。
+// 从搜索结果、从知识库的一句原话点开的（marks、quoted）：和公众号原版一样标黄、滚过去（useFrameMarks）。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { DetailBackup, Item, Shell } from '../../bridge';
 import { pageOnlyKeys, useKeymap } from '../../shortcuts';
 import { LostImages } from './LostImages';
 import { pageBackup, pageKeys, parsePageMessage, type PageBox, type PageLost } from './pageMessages';
 import { pressInWindow } from './pressInWindow';
+import { useFrameMarks, type FrameMarking } from './useFrameMarks';
 import './originalPage.css';
 
-export interface WebOriginalProps {
+export interface WebOriginalProps extends FrameMarking {
   item: Item;
   shell: Shell;
   /** 点了网页里的视频：在浏览器里打开原网页 */
@@ -26,9 +28,10 @@ export interface WebOriginalProps {
 /** 里面那一段一直没说多高：等这么久就照一屏高露出来 */
 const SHOW_ANYWAY_MS = 3000;
 
-export function WebOriginal({ item, shell, onOpen, backup = null }: WebOriginalProps) {
+export function WebOriginal({ item, shell, onOpen, backup = null, marks, quoted }: WebOriginalProps) {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const marking = useFrameMarks(frame, { marks, quoted });
   const [room, setRoom] = useState(0);
   const [needed, setNeeded] = useState(0);
   // 量的那一会儿框排成多高；量完是 null，照 height
@@ -67,7 +70,9 @@ export function WebOriginal({ item, shell, onOpen, backup = null }: WebOriginalP
         setHeight(message.height);
         setShown(true);
         tellKeys();
+        marking.tell();
       } else if (message?.kind === 'lost') setLost(message.lost);
+      else if (message?.kind === 'marked') marking.hear(message);
       else if (message?.kind === 'open') latest.current.onOpen();
       else if (message?.kind === 'key') pressInWindow(frame.current, message.press);
     };
@@ -95,6 +100,7 @@ export function WebOriginal({ item, shell, onOpen, backup = null }: WebOriginalP
     <div ref={box} className="web-original" data-shown={shown ? '' : undefined} style={vars as CSSProperties}>
       <iframe ref={frame} className="web-original-page" src={shell.pageAddress(item.id)} title={item.article?.title ?? item.lead} />
       <LostImages item={item.id} backup={backup} lost={placed} />
+      {marking.spot(scale)}
     </div>
   );
 }

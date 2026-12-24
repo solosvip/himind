@@ -1,12 +1,14 @@
-// 普通网页的原版在框里时 himind 自己跑的那一段（网页这条线第 03 张；怎么放进来的、为什么不受原版的规定管，见 frame.ts）。做五件事：
+// 普通网页的原版在框里时 himind 自己跑的那一段（网页这条线第 03 张；怎么放进来的、为什么不受原版的规定管，见 frame.ts）。做这几件事：
 //   1. 跟着屏幕高度走的东西（钉在屏幕上的顶栏底栏、铺满一屏的开头、写着 100% 高的）照第一屏定住：框和内容一样高，不定住的话贴底的跑到整页
 //      最下面、铺满的盖住整页，还会越撑越高。认的办法不靠猜：请外面把框排成存的那一刻的一屏那么高，再排成两屏，跟着变了的就是（settle）；
 //   2. 内容多高告诉外面（框跟着一样高，详情整个一起滚）；
 //   3. 内容比框宽的（老网站不会自己变窄），说要多宽：外面把框照那么宽排、整个缩小到放得下，不切掉右边；
 //   4. 补不到、打不开的图不画裂开的图标，位置留着；
 //   5. 点网页里的视频（片源没存）告诉外面，由它在浏览器里打开原网页；
-//   6. 外面说哪几张图只在备份里（第 06 张），这几张打不开时占好位置、说出在哪，外面在那儿画替换图和「从备份恢复」（frameLost.ts，和公众号原版同一套）。
+//   6. 外面说哪几张图只在备份里（第 06 张），这几张打不开时占好位置、说出在哪，外面在那儿画替换图和「从备份恢复」（frameLost.ts，和公众号原版同一套）；
+//   7. 外面说要标黄的是哪几处，标好说出在哪（frameMarks.ts，和公众号原版同一套）。
 import { lostBoxes, lostImages } from './frameLost';
+import { frameMarks } from './frameMarks';
 import { frameHeight, frameLost, frameOpen, frameScreen, frameWidth, parseFrameBackup } from './frameProtocol';
 import { floatingPlace, frameNeeds, widthAsker } from './webFit';
 
@@ -173,6 +175,8 @@ export function startWebPage(say: (message: object) => void): void {
       // 差一个像素的不说：有的老网页的底总跟着框走，零头进上去又进上去，会一直涨
       const height = Math.ceil(contentHeight());
       if (Math.abs(height - lastHeight) > 1) say(frameHeight((lastHeight = height), null, null));
+      const marked = marks.message();
+      if (marked) say(marked);
       if (!missing) return;
       const lost = frameLost(lostBoxes(pictures()));
       const text = JSON.stringify(lost);
@@ -206,8 +210,9 @@ export function startWebPage(say: (message: object) => void): void {
     tell();
   };
   const lost = lostImages(pictures, () => document.documentElement.clientWidth, () => tell(), '原版/');
+  const marks = frameMarks(() => tell());
   addEventListener('message', (event) => {
-    if (event.source !== window.parent) return;
+    if (event.source !== window.parent || marks.hear(event.data)) return;
     const list = parseFrameBackup(event.data);
     if (!list) return;
     missing ||= list.names.length > 0;

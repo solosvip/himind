@@ -214,6 +214,7 @@ export function DetailPane(props: DetailPaneProps) {
                   below={(videoText) => videoText && <ItemInfo videoText={videoText} />}
                   onSettings={props.onPickModel}
                   marks={props.marks}
+                  quoted={props.quoted}
                 />
               ) : source?.id === 'reddit' ? (
                 <RedditDetail
@@ -231,6 +232,8 @@ export function DetailPane(props: DetailPaneProps) {
                   onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                   onOpen={() => openOriginal(props.shell, shown)}
                   onPickModel={props.onPickModel}
+                  marks={props.marks}
+                  quoted={props.quoted}
                 />
               ) : (
               <TweetDetail

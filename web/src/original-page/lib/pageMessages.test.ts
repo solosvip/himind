@@ -5,6 +5,7 @@ import {
   frameImage,
   frameKey,
   frameLost,
+  frameMarked,
   frameOpen,
   frameScreen,
   frameVideo,
@@ -12,8 +13,9 @@ import {
   frameWidth,
   parseFrameBackup,
   parseFrameKeys,
+  parseFrameMarks,
 } from './frameProtocol';
-import { PAGE_MESSAGE, pageBackup, pageKeys, parsePageMessage } from './pageMessages';
+import { PAGE_MESSAGE, pageBackup, pageKeys, pageMarks, parsePageMessage } from './pageMessages';
 
 describe('框和外面的网页说的话', () => {
   it('框里那一段说的，外面读得懂（防：两边各写各的，对不上就收不到高度、点小部件没反应）', () => {
@@ -130,6 +132,43 @@ describe('只在备份里的图（待定第 154 张）', () => {
     for (const data of [say('x'), say([{ name: '', box }]), say([{ name: 3, box }]), say([{ name: 'a', box: null }]),
       say([{ name: 'a', box: { ...box, width: -1 } }]), say([null]), say(Array.from({ length: 1001 }, () => ({ name: 'a', box })))]) {
       expect(parsePageMessage(data)).toBeNull();
+    }
+  });
+});
+
+describe('原版里标黄（待定第 242 张）', () => {
+  const color = 'rgba(255, 204, 0, .4)';
+
+  it('外面说标哪几处，框里读得懂；框里说在哪，外面读得懂（防：两边写法对不上，原版里不标、不滚过去）', () => {
+    expect(parseFrameMarks(pageMarks(1, ['水温', 'Grind'], false, color))).toEqual({ ask: 1, words: ['水温', 'Grind'], quoted: false, color });
+    expect(parseFrameMarks(pageMarks(2, ['先磨细一格。'], true, color))).toEqual({ ask: 2, words: ['先磨细一格。'], quoted: true, color });
+    expect(parseFrameMarks(pageMarks(3, [], false, color))).toEqual({ ask: 3, words: [], quoted: false, color });
+    const box = { left: 32, top: 1758.9, width: 576, height: 24 };
+    expect(parsePageMessage(frameMarked(2, box, 680))).toEqual({ kind: 'marked', ask: 2, box, width: 680 });
+    expect(parsePageMessage(frameMarked(3, null, 680))).toEqual({ kind: 'marked', ask: 3, box: null, width: 680 });
+  });
+
+  it('写错了的不理（防：原版里漏网的东西冒充 himind：往样式里塞别的、塞一大串字、叫窗口滚到乱七八糟的地方）', () => {
+    const ask = (more: Record<string, unknown>) => ({ ...pageMarks(1, ['水温'], false, color), ...more });
+    for (const wrong of [
+      ask({ words: '水温' }),
+      ask({ words: [1] }),
+      ask({ words: Array.from({ length: 1001 }, () => '水') }),
+      ask({ words: ['水'.repeat(10_001)] }),
+      ask({ quoted: 1 }),
+      ask({ ask: '1' }),
+      ask({ color: 'red; } body { display: none' }),
+      ask({ color: '' }),
+      ask({ type: 'other' }),
+      pageKeys([]),
+    ]) {
+      expect(parseFrameMarks(wrong)).toBeNull();
+    }
+    const box = { left: 0, top: 0, width: 10, height: 10 };
+    for (const wrong of [
+      { box: undefined }, { box: 'x' }, { box: { left: 0, top: 0, width: 10 } }, { box: { ...box, left: Number.NaN } }, { ask: null }, { width: -1 },
+    ]) {
+      expect(parsePageMessage({ ...frameMarked(1, box, 680), ...wrong })).toBeNull();
     }
   });
 });
