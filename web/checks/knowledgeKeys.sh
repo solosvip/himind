@@ -111,6 +111,7 @@ to_page '[data-kb-row=d0000000002]' .kb-card
 to_page .kb-open '.kb-en h1'
 tab_through 条目页-提示词 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'
 # 「存到知识库」那个小窗（条目页里叫「重新拆解」，是同一个）：焦点在窗口里转圈
+settle
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
 ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) [role^=menuitem]')" >/dev/null 2>&1 || true
 ab eval "[...document.querySelectorAll('.menu:not([data-leaving]) [role^=menuitem]')].find((el) => el.textContent.includes('重新拆解')).click()" >/dev/null
