@@ -30,9 +30,6 @@ export function readPrice(text: string): number | undefined | null {
   return Number.isFinite(price) && price >= 0 && price <= AI_MAX_PRICE ? price : null;
 }
 
-/** 按钮后面跟的「（约 0.24 元）」；没填价钱的不写 */
-export const priceTail = (price: number | undefined): string => (price === undefined ? '' : `（约 ${price} 元）`);
-
 /** 常见的比例，照它说；差得远的照宽高化简 */
 const RATIOS: readonly [string, number][] = [['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['21:9', 21 / 9], ['3:1', 3]];
 

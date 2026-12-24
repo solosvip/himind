@@ -52,6 +52,8 @@ public enum AIModelAPI {
         case knowledgeSettle
         /// GitHub 项目介绍：给新收的项目写中文介绍，顺手归类（GitHub这条线第 08 张）
         case projectIntro
+        /// 重做封面：照一个 GitHub 项目画一张封面（GitHub这条线第 09 张）。只能用图片生成模型，图片生成模型也只给它用
+        case projectCover
     }
 
     /// 决策模型照哪一家的写法问（快速决策和技能第 10 张；各家的写法见 Agent 的 DecisionClient）。

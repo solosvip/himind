@@ -192,6 +192,8 @@ export function fakeAI(): {
         const id = `m${String(next++).padStart(8, '0')}`;
         controls.models = [...controls.models, { ...model, id }];
         const copied = key === undefined && typeof fields.key_from === 'string' ? controls.keys[fields.key_from] : undefined;
+        // 头一个图片生成模型直接给「重做封面」用
+        if (model.image && !controls.uses.projectCover) controls.uses = { ...controls.uses, projectCover: id };
         if (key || copied) controls.keys = { ...controls.keys, [id]: (key || copied)! };
         return present();
       }
@@ -227,7 +229,8 @@ export function fakeAI(): {
       } else {
         const id = String(model);
         if (!known(id)) return GONE;
-        if (controls.models.find((one) => one.id === id)?.image) return bad('图片生成模型不能用于这项功能');
+        const draws = !!controls.models.find((one) => one.id === id)?.image;
+        if (draws !== (feature === 'projectCover')) return bad(draws ? '图片生成模型不能用于这项功能' : '重做封面只能使用图片生成模型');
         if (feature !== 'quickDecide' && controls.models.find((one) => one.id === id)?.format) return bad('决策模型只能用于自动归类');
         if (feature === 'quickDecide' && needsAgreement(id)) {
           if (fields.agree !== true) return { status: 409, body: { error: '自动归类和挑拆解方向会把收藏的文字发给它，需要你先同意' } };

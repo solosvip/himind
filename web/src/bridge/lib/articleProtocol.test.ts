@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import { parseSavedArticle } from './articleProtocol';
-import { parseCovers } from './coversProtocol';
+import { parseCovers, parseRedraw } from './coversProtocol';
 import { parseTranscript } from './transcribeProtocol';
 import { createShell } from './shell';
 import type { Transport } from './transport';
@@ -50,14 +50,14 @@ test('GitHub 项目：话题、官网、许可证、归没归档（GitHub这条�
       usage: { forms: ['命令行'], selfHost: false, needsKey: true }, aliases: ['台灯遥控器'], tags: ['智能家居'], tech: ['Swift'],
     },
     readme: { problem: '项目不存在，或已设为私密' }, introState: { phase: 'failed', problem: '密钥不对' },
-    covers: parseCovers(samples.savedProject.project.covers),
+    covers: parseCovers(samples.savedProject.project.covers), redraw: parseRedraw(samples.savedProject.project.redraw),
   });
   const project = (value: unknown) => parseSavedArticle({ ...samples.savedProject, project: value })?.project;
   expect(project({ topics: [], archived: false }))
-    .toEqual({ topics: [], website: null, license: null, archived: false, intro: null, readme: null, introState: null, covers: [] });
+    .toEqual({ topics: [], website: null, license: null, archived: false, intro: null, readme: null, introState: null, covers: [], redraw: null });
   expect(project({ topics: [], archived: false, readme: {} })?.readme).toEqual({ problem: null });
   expect(project({ topics: ['a', 3, ''], archived: false, website: '' }))
-    .toEqual({ topics: ['a'], website: null, license: null, archived: false, intro: null, readme: null, introState: null, covers: [] });
+    .toEqual({ topics: ['a'], website: null, license: null, archived: false, intro: null, readme: null, introState: null, covers: [], redraw: null });
   expect(project({ topics: [], archived: false, intro_state: { phase: 'waiting' } })?.introState).toEqual({ phase: 'waiting', problem: null });
   expect(project({ topics: [], archived: false, intro_state: { phase: 'other' } })?.introState).toBeNull();
   expect(project({ archived: false })).toBeNull();

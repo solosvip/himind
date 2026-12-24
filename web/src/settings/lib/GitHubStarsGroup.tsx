@@ -4,12 +4,11 @@
 // 正在从 HiGitHub 导入、说明书还没下完时，最下面多一组写到哪了（HiGitHubGroup，第 06 张；平常在「高级」里）。
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY, type GitHubStars, type WindowShell } from '../../bridge';
-import { askConfirm, Button, showToast, Switch, TextInput } from '../../parts';
+import { askConfirm, Button, showToast, Switch, TextInput, useNow } from '../../parts';
 import { countText } from '../../shared';
 import { Group, Row } from './Group';
 import { HiGitHubGroup } from './HiGitHubGroup';
 import { restOf, starsLine } from './starsState';
-import { useNow } from './useNow';
 import { useRemote, valueOf } from './useRemote';
 
 const POLL = 3000;

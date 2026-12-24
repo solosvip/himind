@@ -21,7 +21,7 @@ export const AI_PATHS: readonly string[] = [
 ];
 
 /** 用得到模型的功能 */
-export const AI_FEATURES = ['translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'projectIntro'] as const;
+export const AI_FEATURES = ['translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'projectIntro', 'projectCover'] as const;
 export type AIFeature = (typeof AI_FEATURES)[number];
 
 /** 决策模型照哪一家的写法问（快速决策和技能第 10 张）：阿里云百炼、火山方舟用的是 TypeSafe 那一套 */

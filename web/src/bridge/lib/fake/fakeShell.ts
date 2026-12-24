@@ -452,7 +452,7 @@ export function fakeTransport(): Transport {
           videos.answer(message.method, url.pathname, message.body) ??
           mediaFiles.answer(message.method, url.pathname, message.body) ??
           answerPaths(controls.items, url.pathname, url.searchParams) ??
-          detailBackups.dressArticle(answerArticle(controls.articles, controls.items, url.pathname, url.searchParams), url.searchParams) ??
+          detailBackups.dressArticle(covers.dress(answerArticle(controls.articles, controls.items, url.pathname, url.searchParams), url), url.searchParams) ??
           detailBackups.dress(mediaFiles.dress(notes.answer(message.method, url.pathname, url.searchParams))) ??
           detailBackups.dress(mediaFiles.dress(media.answer(message.method, url.pathname, url.searchParams))) ??
           answerStats(controls.items, controls.categories, people.list, statsMade(), message.method, url.pathname) ??

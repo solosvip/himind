@@ -1,5 +1,6 @@
 // 功能分配里列哪几样功能（第 1 段第 22 张工单）：名字、一句话说它干什么、还没选模型时怎么说。
-// 外文翻译（第 23 张工单）、整理视频文字（视频转文字第 05 张）、快速决策（快速决策和技能第 10 张，真开始判断在第 12 张）、GitHub 项目介绍（GitHub这条线第 08 张）；以后整理公众号、生成阅读页面、编译知识库跟各自的工单加一行（后台的 AIModelAPI.Feature 也加一样）。
+// 外文翻译（第 23 张工单）、整理视频文字（视频转文字第 05 张）、快速决策（快速决策和技能第 10 张，真开始判断在第 12 张）、GitHub 项目介绍、
+// 重做封面（GitHub这条线第 08、09 张）；以后整理公众号、生成阅读页面、编译知识库跟各自的工单加一行（后台的 AIModelAPI.Feature 也加一样）。
 import type { AIFeature, AIModels } from '../../bridge';
 
 export const FEATURES: readonly { key: AIFeature; name: string; desc: string; unset: string }[] = [
@@ -29,6 +30,7 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
     desc: '新项目自动发送给所选模型，生成中文介绍并归类',
     unset: '未选择模型，项目仅显示原有的简介',
   },
+  { key: 'projectCover', name: '重做封面', desc: '在 GitHub 项目中点击「重做封面」时，生成一张新封面', unset: '未选择模型，无法重做封面' },
 ];
 
 /** 沉淀时能上网查证的只有 Claude Code */

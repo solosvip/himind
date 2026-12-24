@@ -66,6 +66,7 @@ import Testing
         "772e21a3d45fad4cdc76964c19e4ed04a413f1a3c10d3977ee3e29e187c177fb",  // 第 55 步：点过星的 GitHub 项目、后来问到的星数（v0.4.768）
         "cb6723dc9ba0754d1a3157731c65ecfb544ac4a45eaf9b2dfff16864ca3a2077",  // 第 56 步：从 HiGitHub 搬来、还没有说明书的项目（v0.4.771）
         "906b253682a24207826d754885f7d5e648d15e33707dcc3627504fabaa5888cd",  // 第 57 步：等着 AI 写介绍的 GitHub 项目（v0.4.772）
+        "7ee36994a27060a6e80390259e9e7f1621ba34ece9ce7a58e183949826efdeb6",  // 第 58 步：正在重做的封面（v0.4.777）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

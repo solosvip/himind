@@ -6,6 +6,22 @@ extension AIModelBook {
     /// 试画的那张给窗口看时缩到多宽
     private static let shownWidth = 960
 
+    struct Drawer: Sendable {
+        var id: String
+        var target: ImageClient.Target
+        fileprivate var ai: AIClient
+        func client(_ pause: Duration) -> ImageClient { ImageClient(client: ai, pause: pause) }
+    }
+
+    /// 画图的入口：「重做封面」选的那个；id 是上回用的那个（接着等同一个任务，要问同一家）。没选、删掉了的是 nil
+    func drawer(_ id: String? = nil) async throws -> Drawer? {
+        let stored = try await library.storedAIModels()
+        guard let id = id ?? stored.uses[AIModelAPI.Feature.projectCover.rawValue],
+              let model = stored.models.first(where: { $0.id == id && $0.image != nil }) else { return nil }
+        let key = try keychain { try secrets.key(for: id) }
+        return Drawer(id: id, target: .init(url: model.url, model: model.model, key: key), ai: client)
+    }
+
     /// 照填的画一张。没画成（填得不对、接口不收、回来的不是图）也回 Drawn，原因写在 message 里
     func draw(_ trial: AIModelAPI.Trial, prompt: String) async throws -> AIModelAPI.Drawn {
         let target: ImageClient.Target

@@ -38,6 +38,7 @@ import type { Filing } from './useFiling';
 import { useDetailMenu } from './detailMenu';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { Pane } from './Pane';
+import { dismissCover, drawCover } from './redrawCover';
 import { askIntro } from './writeIntro';
 
 export interface DetailPaneProps {
@@ -69,6 +70,8 @@ export interface DetailPaneProps {
   onAuthor(item: Item): void;
   /** 去设置 › AI 功能，给翻译、转写选模型（还没选时，第 23 张） */
   onPickModel(): void;
+  /** 去设置的一页（重做封面还没有模型时，照缺什么挑） */
+  onSettings(tab: string): void;
   /** 按意思搜的结果里每条命中的那张图、那一秒（搜索第 07 张）：开着的那条有的话，推文详情滚到那里 */
   hits?: ReadonlyMap<number, SemanticMedia>;
   /** 关键词搜索的结果里：搜的词（详情里标黄、滚到第一处）；不在搜索结果里不给 */
@@ -206,6 +209,7 @@ export function DetailPane(props: DetailPaneProps) {
                 onOpen={() => openOriginal(props.shell, shown)}
                 onIntro={() => askIntro(props.shell, shown, props.onPickModel)}
                 covers={props.shell.covers}
+                redraws={{ draw: () => drawCover(props.shell, shown, props.onSettings), dismiss: () => dismissCover(props.shell, shown.id) }}
                 onPickModel={props.onPickModel}
               />
             ) : (

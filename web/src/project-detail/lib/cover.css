@@ -1,12 +1,23 @@
-/* 封面右下角的「更换封面」和它打开的小面板（GitHub这条线第 09 张）。只引用令牌 */
+/* 封面右下角的「重做封面」「更换封面」、重做到哪了、更换封面打开的小面板（GitHub这条线第 09 张）。只引用令牌 */
 .project-detail-cover { position: relative; }
 
-/* 压在图上的深色胶囊：平时不出来，不挡封面；指着封面、键盘走到、面板开着、正在换时出来。
-   封面可能是白底的（星图），底比张数、时长那种小角标深一档，13 号白字才看得清 */
-.cover-act {
+/* 封面最下面：一行靠右的按钮（在画的时候写画到哪了），没画成的那一条在它们下面。空着的地方不挡封面 */
+.cover-foot {
   position: absolute;
   right: var(--sp-12);
   bottom: var(--sp-12);
+  left: var(--sp-12);
+  display: grid;
+  gap: var(--sp-8);
+  pointer-events: none;
+}
+.cover-foot > * > * { pointer-events: auto; }
+.cover-row { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-8); }
+
+/* 压在图上的深色胶囊：平时不出来，不挡封面；指着封面、键盘走到、面板开着、正在换时出来。
+   封面可能是白底的（星图），底比张数、时长那种小角标深一档，13 号白字才看得清 */
+.cover-act,
+.cover-state {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-6);
@@ -19,15 +30,62 @@
   backdrop-filter: var(--scrim-blur);
   font: var(--type-ui-medium);
   color: var(--c-on-scrim);
-  opacity: 0;
-  transition: opacity var(--dur-fast), background var(--dur-fast);
+  white-space: nowrap;
 }
+.cover-act { opacity: 0; transition: opacity var(--dur-fast), background var(--dur-fast); }
+/* 秒数一跳一跳的，字宽不变才不会左右晃 */
+.cover-state { font-variant-numeric: tabular-nums; }
+.cover-state,
+.cover-trouble { animation: cover-state-in var(--dur-control) var(--ease-out); }
+@keyframes cover-state-in { from { opacity: 0; } }
 
-.project-detail-cover:hover > .cover-act,
+.project-detail-cover:hover .cover-act,
 .cover-act:is(:focus-visible, [aria-expanded='true'], [data-busy]) { opacity: 1; }
 .cover-act:is(:hover, [aria-expanded='true']):not([data-busy]) { background: var(--c-player-bar); }
-.cover-act > .status-dot[data-state] { background: currentColor; }
-.cover-act:focus-visible { outline: var(--focus-w) solid var(--c-focus); }
+.cover-act > .status-dot[data-state],
+.cover-state > .status-dot[data-state] { background: currentColor; }
+.cover-act:focus-visible,
+.cover-trouble-act:focus-visible { outline: var(--focus-w) solid var(--c-focus); }
+
+/* 没画成：深一档的一条，白底的封面上两行小字也看得清 */
+.cover-trouble {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-6) var(--sp-6) var(--sp-6) var(--sp-12);
+  border-radius: var(--r-float);
+  background: var(--c-player-bar);
+  -webkit-backdrop-filter: var(--scrim-blur);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-caption);
+  color: var(--c-on-scrim);
+}
+.cover-trouble > p {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.cover-trouble-act {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--h-btn-sm);
+  height: var(--h-btn-sm);
+  padding: 0 var(--sp-6);
+  border: 0;
+  border-radius: var(--r-key);
+  background: none;
+  font: var(--type-caption);
+  color: inherit;
+  white-space: nowrap;
+}
+.cover-trouble-act:not([aria-label]) { padding: 0 var(--sp-8); background: var(--c-player-fill); }
+.cover-trouble-act:hover { background: var(--c-player-track); }
 
 .panel:has(> .cover-pick) { width: calc(2 * var(--project-thumb-w) + var(--sp-8) + 2 * (var(--sp-6) + var(--sp-6))); }
 

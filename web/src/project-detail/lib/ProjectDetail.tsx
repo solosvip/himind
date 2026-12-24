@@ -5,7 +5,7 @@
 // 够宽时（放大铺满）左边有目录（toc 模块）。说明书是外文的，标题条右边有「翻译」：一句话和说明书一起换成中文（和网页正文同一套）。
 // 上半截列表那一行里就有，点开马上画；话题、官网、许可证、说明书问后台（SavedArticle），全在本机，断网也看得到。
 import { useEffect, useMemo, useState } from 'react';
-import type { Item, ProjectCoversApi, Shell } from '../../bridge';
+import type { Item, ProjectCoverChoice, ProjectCoversApi, Shell } from '../../bridge';
 import type { ShownCategory } from '../../categories';
 import { Icon } from '../../icons';
 import { MarkdownBody, parseMarkdown, TITLE_ID } from '../../markdown';
@@ -17,7 +17,7 @@ import { readingMinutes } from '../../reading';
 import { countText } from '../../shared';
 import { jumpToSection, TocLayout, type TocItem } from '../../toc';
 import { useRootTranslation } from '../../tweet-detail';
-import { Cover } from './Cover';
+import { Cover, type RedrawActs } from './Cover';
 import { IntroAbout, IntroBlocks, IntroNote } from './Intro';
 import { ownTitle, sameHead } from './readme';
 import './projectDetail.css';
@@ -35,14 +35,18 @@ export interface ProjectDetailProps {
   onIntro?: () => Promise<boolean>;
   /** 换封面用的几条；没给的不出「更换封面」 */
   covers?: ProjectCoversApi;
+  /** 照这个项目重新画一张封面；没给的不出「重做封面」 */
+  redraws?: RedrawActs;
   /** 去设置给翻译、写介绍选模型 */
   onPickModel?: () => void;
 }
 
+const NO_COVERS: ProjectCoverChoice[] = [];
+
 /** 等翻译那一份最多这么久，过了先画原文 */
 const LATE_MS = 200;
 
-export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro, covers, onPickModel }: ProjectDetailProps) {
+export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro, covers, redraws, onPickModel }: ProjectDetailProps) {
   const facts = projectFacts(item);
   const answer = useSavedArticle(shell, item);
   const saved = answer?.ok ? answer.value : null;
@@ -82,7 +86,14 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro
       <div className="detail-col toc-main">
         <article className="project-detail">
           <div className="project-detail-cover" id={`sec-${TITLE_ID}`}>
-            <Cover key={item.id} item={item} project={facts} category={category} covers={project?.covers ?? []} api={covers} />
+            <Cover
+              key={item.id}
+              {...{ item, category, redraws }}
+              project={facts}
+              covers={project?.covers ?? NO_COVERS}
+              redraw={project?.redraw ?? null}
+              api={covers}
+            />
           </div>
           <h1 className="project-detail-name" data-author-head="" data-content="">
             {facts.name}

@@ -14,8 +14,8 @@ import Shared
 // 画图的模型（GitHub这条线第 09 张）也在这份名单里，多记一样 image；试的时候真画一张（AIModelBook+Drawing）。三种模型问法不一样，加好以后不能互相变。
 // 写错了回 Rejection（400），原话说清哪里不对；钥匙串存不进去回 500，原话里带钥匙串说的。
 actor AIModelBook {
-    private let library: Library
-    private let secrets: any AISecrets
+    let library: Library
+    let secrets: any AISecrets
     let client: AIClient
     private let localTools: LocalAskers
     private let localSearch: LocalToolSearch?
@@ -55,6 +55,9 @@ actor AIModelBook {
             let taken = Set(stored.models.map(\.id))
             var id = Self.newID()
             while taken.contains(id) { id = Self.newID() }
+            // 加的第一个图片生成模型：只有「重做封面」用得上它，直接分给它
+            let cover = AIModelAPI.Feature.projectCover.rawValue
+            if draft.image != nil, stored.uses[cover] == nil, !stored.models.contains(where: { $0.image != nil }) { stored.uses[cover] = id }
             stored.models.append(Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format, image: draft.image))
         }
         guard let id = stored.models.last?.id else { return try await present(stored) }
@@ -118,7 +121,8 @@ actor AIModelBook {
             }
             let online = stored.models.first(where: { $0.id == model })
             guard online != nil || other(model, nil) != nil else { throw Self.gone }
-            guard online?.image == nil else { throw Rejection.badRequest("图片生成模型不能用于这项功能") }
+            let draws = use.feature == AIModelAPI.Feature.projectCover.rawValue
+            guard (online?.image != nil) == draws else { throw Rejection.badRequest(draws ? "重做封面只能使用图片生成模型" : "图片生成模型不能用于这项功能") }
             if use.feature == AIModelAPI.Feature.quickDecide.rawValue {
                 if use.agree, let recipient = stored.recipient(model), !stored.agreed.contains(recipient) { stored.agreed.append(recipient) }
                 // 选的时候弹的那句里写着收藏原因（第 14 张），一起同意了
@@ -255,7 +259,7 @@ actor AIModelBook {
     }
 
     /// 钥匙串出错换成给人看的话
-    private func keychain<T>(_ work: () throws -> T) throws -> T {
+    func keychain<T>(_ work: () throws -> T) throws -> T {
         do { return try work() } catch {
             AgentLog.write("钥匙串出错：\(error)")
             throw Rejection(status: 500, message: "无法访问钥匙串：\(error)")

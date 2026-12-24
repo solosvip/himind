@@ -51,7 +51,7 @@ import { phoneApi, type PhoneApi } from './phoneApi';
 import { starsApi, type StarsApi } from './starsApi';
 import { backupApi, type BackupApi } from './backupApi';
 import { importApi, type ImportApi } from './importProtocol';
-import { coversApi, type ProjectCoversApi } from './coversProtocol';
+import { COVERS_PATHS, coversApi, type ProjectCoversApi } from './coversProtocol';
 import { higithubApi, type HiGitHubApi } from './higithubProtocol';
 import { introsApi, INTROS_PATHS, type ProjectIntrosApi } from './introsProtocol';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
@@ -283,6 +283,7 @@ export function createShell(transport: Transport): WindowShell {
     if (status === 404 && (path === ITEMS_PATH || path === DETAIL_PATH)) return { ok: false, reason: 'gone', message: errorText(body) ?? '这条收藏已不存在' };
     if (status === NO_MODEL_STATUS && (path === TRANSLATE_PATH || path === TRANSCRIPT_TRANSLATE_PATH)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择翻译模型' };
     if (status === NO_MODEL_STATUS && INTROS_PATHS.includes(path)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择生成中文介绍的模型' };
+    if (status === NO_MODEL_STATUS && COVERS_PATHS.includes(path)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择图片生成模型' };
     // 转文字：点「转写」、几条一起转（第 04 张）没设好用什么转，点「校对」（第 05 张）没给「校对」分模型，都出「去设置」；没下 YouTube 工具的问一句
     const refused = transcribeRefused(path, status, errorText(body));
     if (refused) return refused;
@@ -322,7 +323,7 @@ export function createShell(transport: Transport): WindowShell {
   };
   const backup = backupApi({ get, send, pickFolder: () => pick('folder') });
   const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') }), intros = introsApi({ get, send });
-  const covers = coversApi({ send, pick: () => pick('cover-image') });
+  const covers = coversApi({ get, send, pick: () => pick('cover-image') });
   const oldTweets = importApi({ get, send, pick: () => pick('tweet-database') });
   const backfill = backfillApi({ get, send });
   const mediaFiles = mediaFilesApi({ send });

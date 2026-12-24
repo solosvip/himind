@@ -662,6 +662,17 @@
       "path": "/v1/ai/models",
       "body": "{\"image\":{\"price\":0.24},\"key\":\"sk-0000\",\"model\":\"gpt-image-2.6-flare\",\"name\":\"画封面\",\"url\":\"https://api.openai.com/v1\"}"
     },
+    "drawCover": { "type": "request", "id": 983, "method": "POST", "path": "/v1/github/covers/draw", "body": "{\"id\":7}" },
+    "dismissCover": { "type": "request", "id": 984, "method": "POST", "path": "/v1/github/covers/dismiss", "body": "{\"id\":7}" },
+    "requestCoverRedraws": { "type": "request", "id": 985, "method": "GET", "path": "/v1/github/covers/redraws" },
+    "requestCoverPrompt": { "type": "request", "id": 986, "method": "GET", "path": "/v1/github/covers/prompt" },
+    "editCoverPrompt": {
+      "type": "request",
+      "id": 987,
+      "method": "POST",
+      "path": "/v1/github/covers/prompt",
+      "body": "{\"text\":\"给 {项目名} 画一张封面：{项目介绍}\"}"
+    },
     "drawImage": {
       "type": "request",
       "id": 982,
@@ -2604,7 +2615,8 @@
         { "name": "original", "kind": "original", "current": false, "src": "https://covers.example.com/lamp.png" },
         { "name": "HiGitHub", "kind": "moved", "current": false, "src": "himind://files/cover/7/HiGitHub" },
         { "name": "own-1795058400", "kind": "own", "at": "2026-11-19T03:20:00Z", "current": true, "src": "himind://files/cover/7/own-1795058400" }
-      ]
+      ],
+      "redraw": { "phase": "failed", "price": 0.24, "problem": "账户余额不足（402）" }
     }
   },
   "savedArticle": {
@@ -3138,6 +3150,12 @@
     "path": "/Users/someone/Downloads/higithub-export-2026-11-19.json",
     "unreadable": 1
   },
+  "coverRedraw": { "phase": "drawing", "price": 0.24, "since": "2026-11-19T03:20:00Z" },
+  "coverRedraws": {
+    "drawing": [{ "id": 7, "name": "made-up-author/tiny-lamp" }],
+    "failed": [{ "id": 8, "name": "made-up-author/desk-fan", "problem": "密钥不对" }]
+  },
+  "coverPrompt": { "standard": false, "text": "给 {项目名} 画一张封面：{项目介绍}" },
   "projectIntros": {
     "missing": 40,
     "waiting": 12,

@@ -24,9 +24,9 @@ expect "点外文翻译的下拉：列出「不使用」和三个模型，打勾
 ab eval "$A.menuItem('Claude 强').click()" >/dev/null
 expect "换成 Claude 强：后台记下了" "$A.fake().uses.translate === 'm00000002' && $A.pick().textContent.includes('Claude 强')"
 # 整理视频文字（视频转文字第 05 张）：功能分配多一项，和外文翻译并列
-check "功能分配七样：翻译、校对、自动归类、图片自动归类、知识库拆解、知识树沉淀、GitHub 项目介绍；校对还没选时写转好的只留原文（防：分不了整理用的模型）" \
+check "功能分配八样：翻译、校对、自动归类、图片自动归类、知识库拆解、知识树沉淀、GitHub 项目介绍、重做封面；校对还没选时写转好的只留原文（防：分不了整理用的模型）" \
   "JSON.stringify($T.\$\$('.settings [data-group=\"功能分配\"] .set-label').map((l) => l.textContent))
-    === JSON.stringify(['翻译', '校对', '自动归类', '图片自动归类', '知识库拆解', '知识树沉淀', 'GitHub 项目介绍']) && \
+    === JSON.stringify(['翻译', '校对', '自动归类', '图片自动归类', '知识库拆解', '知识树沉淀', 'GitHub 项目介绍', '重做封面']) && \
   $T.row('校对').querySelector('.set-desc').textContent.startsWith('未选择模型，文字稿不会校对')"
 # 图片照画面归（图片页第 02 张）：不选模型，只有一个开关
 expect "图片自动归类默认开着；没开语义搜索时写清不归（防：开着却一直没动静，不知道为什么）" \

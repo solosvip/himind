@@ -62,8 +62,10 @@ extension Library {
         return try storedImage(item: item, url: natural).map { .stored($0) } ?? .remote(natural)
     }
 
-    /// 自己选的放进来，先不换上；回它的名字
-    func addCover(_ picture: Data, item: Int64) throws -> String { try ProjectCover.add(picture, at: now(), in: try coverPlace(item).home) }
+    /// 自己选的、重做的（drawn）放进来，先不换上；回它的名字
+    func addCover(_ picture: Data, item: Int64, drawn: Bool = false) throws -> String {
+        try ProjectCover.add(picture, drawn: drawn, at: now(), in: try coverPlace(item).home)
+    }
 
     /// 换上。picture：转好的那张和它的缩略图；画星图的是 nil
     func wearCover(_ name: String, item: Int64, picture: ImageCoder.Encoded?, quality: Int) throws {

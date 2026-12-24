@@ -4,12 +4,11 @@
 // 和导入旧推文一样只给少数人用，放在「高级」里；「GitHub 星标」那一页也放一份 onlyActive 的：正在导、停住了、说明书还没下完时才出来。
 import { useState } from 'react';
 import type { HiGitHubImport, HiGitHubLook, Result, WindowShell } from '../../bridge';
-import { Button, CheckRow, Facts, Sheet, showToast, StatusMark } from '../../parts';
+import { Button, CheckRow, Facts, Sheet, showToast, StatusMark, useNow } from '../../parts';
 import { countText, dateText } from '../../shared';
 import { Group, Row } from './Group';
 import { importedLine, lookFacts, readmesLine } from './higithubState';
 import { useSheetFor } from './sheetForm';
-import { useNow } from './useNow';
 import { useRemote, valueOf } from './useRemote';
 
 const POLL_MOVING = 1000;

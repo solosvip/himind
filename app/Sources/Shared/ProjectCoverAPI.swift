@@ -1,14 +1,24 @@
 import Foundation
 
 // 给一个 GitHub 项目换封面（GitHub这条线第 09 张）：能换的有哪几张跟着「存下了什么」（SavedArticle.Project）交给窗口，这里只管换。
-// 换过的每一张都留着，能来回换。网页经外框转过来，后台只收不带 Origin 的。
+// 换过的每一张都留着，能来回换。也能照这个项目重新画一张（重做封面）：点一次画一张、花一张的钱，画好自己换上。网页经外框转过来，后台只收不带 Origin 的。
 // 网页那边照同一份写（web/src/bridge/lib/coversProtocol.ts），样例在 app/Tests/Samples/WindowMessages.json。
 public enum ProjectCoverAPI {
     /// POST 换成哪一张：正文 Use，回 Choices。没有这一条、没有这一张的 404；原来的那张已经下载不到的 502，什么都不动
     public static let use = "/v1/github/covers/use"
     /// POST 用自己的一张图：正文 Add（path 是外框选文件回的），回 Choices。不是图片、太大的 400
     public static let add = "/v1/github/covers/add"
-    public static let paths: Set<String> = [use, add]
+    /// POST 照这个项目重新画一张：正文 Draw，回 Redraw。没给「重做封面」选模型的 428；已经排着、正在画的不再下单，回现在画到哪了
+    public static let draw = "/v1/github/covers/draw"
+    /// POST 没画成的那句收起来：正文 Draw，回 Redraw
+    public static let dismiss = "/v1/github/covers/dismiss"
+    /// GET 哪几个在画、哪几个没画成，回 Redraws
+    public static let redraws = "/v1/github/covers/redraws"
+    /// GET 画图时说的话，回 Prompt；POST 改，正文 {text}，不写 text 是恢复默认，少了要留的那两处 400
+    public static let prompt = "/v1/github/covers/prompt"
+    public static let paths: Set<String> = [use, add, draw, dismiss, redraws, prompt]
+    /// 画图时说的话最多几个字
+    public static let maxPrompt = 4000
 
     /// 能换的一张
     public struct Choice: Codable, Sendable, Equatable {
@@ -19,6 +29,8 @@ public enum ProjectCoverAPI {
             case moved
             /// 用户自己选的
             case own
+            /// 重做的
+            case drawn
         }
 
         /// 换的时候写它
@@ -41,10 +53,79 @@ public enum ProjectCoverAPI {
     }
 
     public struct Choices: Codable, Sendable, Equatable {
-        /// 原来的排第一，搬来的第二，别的照放进来的先后
+        /// 原来的排第一，搬来的第二，自己选的、重做的照放进来的先后
         public var covers: [Choice]
 
         public init(covers: [Choice]) { self.covers = covers }
+    }
+
+    /// 一个项目的封面重做到哪了
+    public struct Redraw: Codable, Sendable, Equatable {
+        public enum Phase: String, Codable, Sendable {
+            /// 没给「重做封面」选模型
+            case unset
+            case idle
+            /// 排在别的后面，还没发出去
+            case waiting
+            case drawing
+            /// 没画成，problem 写着为什么
+            case failed
+        }
+
+        public var phase: Phase
+        /// 什么时候发出去的；drawing 才有
+        public var since: Date?
+        public var problem: String?
+        /// 再画一张大约多少钱（元）；用户没填的不写
+        public var price: Double?
+
+        public init(phase: Phase, since: Date? = nil, problem: String? = nil, price: Double? = nil) {
+            self.phase = phase
+            self.since = since
+            self.problem = problem
+            self.price = price
+        }
+    }
+
+    public struct Redraws: Codable, Sendable, Equatable {
+        public struct Entry: Codable, Sendable, Equatable {
+            public var id: Int64
+            /// 项目叫什么（作者/名字）
+            public var name: String
+            public var problem: String?
+
+            public init(id: Int64, name: String, problem: String? = nil) {
+                self.id = id
+                self.name = name
+                self.problem = problem
+            }
+        }
+
+        /// 正在画的、排着的
+        public var drawing: [Entry]
+        public var failed: [Entry]
+
+        public init(drawing: [Entry], failed: [Entry]) {
+            self.drawing = drawing
+            self.failed = failed
+        }
+    }
+
+    public struct Prompt: Codable, Sendable, Equatable {
+        public var text: String
+        /// 没改过，是自带的那一份
+        public var standard: Bool
+
+        public init(text: String, standard: Bool) {
+            self.text = text
+            self.standard = standard
+        }
+    }
+
+    public struct Draw: Codable, Sendable, Equatable {
+        public var id: Int64
+
+        public init(id: Int64) { self.id = id }
     }
 
     public struct Use: Codable, Sendable, Equatable {

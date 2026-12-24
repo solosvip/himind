@@ -70,7 +70,8 @@ export function ModelsTab({ shell, online }: { shell: WindowShell; online: boole
     setSheet(null);
     setImageSheet(null);
     set(models);
-    if (added?.image) return showToast(`已添加「${added.name}」`);
+    // 第一个图片生成模型后台直接给「重做封面」用
+    if (added?.image) return showToast(`已添加「${added.name}」${models.uses.projectCover === added.id ? '，并用于重做封面' : ''}`);
     if (added) {
       // 第一个接口模型给翻译用，第一个决策模型给快速决策用（那个功能还空着才给）
       const [feature, name] = added.format ? (['quickDecide', '自动归类'] as const) : (['translate', '翻译'] as const);

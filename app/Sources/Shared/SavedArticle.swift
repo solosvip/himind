@@ -59,6 +59,8 @@ public enum SavedArticle {
         public var introState: IntroState?
         /// 能换的封面（第 09 张），原来的排第一
         public var covers: [ProjectCoverAPI.Choice]
+        /// 封面重做到哪了（第 09 张）
+        public var redraw: ProjectCoverAPI.Redraw?
 
         public struct IntroState: Codable, Sendable, Equatable {
             public enum Phase: String, Codable, Sendable {
@@ -88,7 +90,8 @@ public enum SavedArticle {
         }
 
         public init(topics: [String], website: String?, license: String?, archived: Bool, intro: ProjectIntro? = nil, readme: Readme? = nil,
-                    introState: IntroState? = nil, covers: [ProjectCoverAPI.Choice] = []) {
+                    introState: IntroState? = nil, covers: [ProjectCoverAPI.Choice] = [],
+                    redraw: ProjectCoverAPI.Redraw? = nil) {
             self.topics = topics
             self.website = website
             self.license = license
@@ -97,6 +100,7 @@ public enum SavedArticle {
             self.readme = readme
             self.introState = introState
             self.covers = covers
+            self.redraw = redraw
         }
     }
 

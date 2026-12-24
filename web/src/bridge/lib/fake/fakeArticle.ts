@@ -21,7 +21,7 @@ export function answerArticle(articles: FakeArticles, items: readonly WireItem[]
 }
 
 /** 后台写的几个词连着的名字用下划线：介绍写到哪了，介绍里「怎么用上」那两样 */
-function wireProject({ intro, introState, covers, ...plain }: NonNullable<SavedArticle['project']>) {
+function wireProject({ intro, introState, covers, redraw: _, ...plain }: NonNullable<SavedArticle['project']>) {
   const rest = { ...plain, covers: wireCovers(covers), ...(introState ? { intro_state: introState } : {}) };
   if (!intro) return rest;
   const { usage, ...said } = intro;

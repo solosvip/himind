@@ -2,10 +2,9 @@
 // 正在写、停住了写到哪、为什么；没写成的能重试；以前存的还没有介绍的写几个、大概多少钱，点了「全部生成」才写。都写好了一行都不出。
 import { useState } from 'react';
 import type { IntrosAction, WindowShell } from '../../bridge';
-import { Button, showToast, StatusMark } from '../../parts';
+import { Button, showToast, StatusMark, useNow } from '../../parts';
 import { Row } from './Group';
 import { INTRO_ACTIONS, introLines } from './introsState';
-import { useNow } from './useNow';
 import { useRemote, valueOf } from './useRemote';
 
 const POLL_MS = 3000;

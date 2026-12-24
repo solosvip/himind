@@ -15,8 +15,9 @@ import { Group, Row } from './Group';
 import { featureOptions, featureProblem, modelOptions, SEARCHING, toolFor } from './localTools';
 
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
+const NO_IMAGE_MODEL = '还没有图片生成模型，请先在「模型」中添加';
 
-export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, onUse }: {
+export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, prompt, onUse }: {
   ai: AIModels | undefined;
   /** ChatGPT 的登录状态（还没读到是 undefined） */
   chatgpt: ChatGPTState | undefined;
@@ -25,11 +26,13 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, onUse }: {
   photos: ReactNode;
   /** 选了写 GitHub 项目介绍的模型以后，接在那一行下面的几行（IntroRows）；subscribed：用的是订阅里的额度 */
   intros(subscribed: boolean): ReactNode;
+  /** 「重做封面」选了模型以后，那一行里多的一颗按钮：改提示词（CoverPromptButton） */
+  prompt: ReactNode;
   /** id 是 null：这个功能先不用；toolModel：分给本机 AI 工具时用它的哪个模型（空的是默认） */
   onUse(feature: AIFeature, id: string | null, toolModel?: string): void;
 }) {
   // 头一次打开，本机的 AI 工具要找几秒：没找完先不说没有
-  const none = ai?.searching ? SEARCHING : NONE;
+  const noTools = ai?.searching ? SEARCHING : NONE;
   return (
     <Group title="功能分配" note="为各项功能选择使用的模型或本机 AI 工具。" data-group="功能分配">
       {FEATURES.map((feature) => {
@@ -39,11 +42,13 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, onUse }: {
         const problem = !ai ? null : onPlan ? chatgptProblem(chatgpt) : featureProblem(ai, chosen);
         const tool = ai ? toolFor(ai, chosen) : undefined;
         const toolModel = ai?.toolModels[feature.key];
+        const none = feature.key === 'projectCover' ? NO_IMAGE_MODEL : noTools;
         const idle = options.length <= 1 ? none : ai && chosen ? chosenDesc(feature, ai) : feature.unset;
         const desc = problem ? <span data-tone="error">{problem}</span> : onPlan ? PLAN_NOTE : idle;
         return (
           <Fragment key={feature.key}>
             <Row label={feature.name} desc={desc} data-row={feature.name}>
+              {feature.key === 'projectCover' && chosen && prompt}
               <Select
                 value={chosen}
                 options={options}

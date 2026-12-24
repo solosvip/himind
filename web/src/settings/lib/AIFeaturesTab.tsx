@@ -3,6 +3,7 @@
 // 模型从哪来、接没接通在「模型」页。
 import type { WindowShell } from '../../bridge';
 import './aiModels.css';
+import { CoverPromptButton } from './CoverPromptButton';
 import { FeatureGroup } from './FeatureGroup';
 import { IntroRows } from './IntroRows';
 import { LocalQueueTab } from './LocalQueueTab';
@@ -23,6 +24,7 @@ export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: b
         disabled={off}
         photos={<PhotoFilingRow shell={shell} online={online} />}
         intros={(subscribed) => <IntroRows shell={shell} online={online} subscribed={subscribed} />}
+        prompt={<CoverPromptButton shell={shell} disabled={off} />}
         onUse={(feature, id, toolModel) => void use(feature, id, toolModel)}
       />
       <ReasonsGroup shell={shell} online={online} />

@@ -58,6 +58,7 @@ export type { MenuAnchor, MenuOptions } from './lib/float/floatStore';
 export type { MenuEntry } from './lib/float/menuModel';
 export { showToast } from './lib/toast/toastStore';
 export { createStore } from './lib/store';
+export { useNow, useSeconds } from './lib/useNow';
 export { useSortable, type SortableOptions } from './lib/sortable';
 export type { ToastAction, ToastOptions } from './lib/toast/toastStore';
 export { askConfirm, askConfirmChecked } from './lib/confirm/confirmStore';

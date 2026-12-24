@@ -183,6 +183,8 @@ export function putProjectPage(item: WireItem, order: number, kinds: number, art
       // 平时选着写介绍的模型、都写好了；没写的几种样子由检查摆
       introState: null,
       covers: covers(item, index),
+      // 重做到哪了由 fakeProjectCovers 在回话时添上
+      redraw: null,
     },
   });
   const blocks = paragraphs(text ?? '');

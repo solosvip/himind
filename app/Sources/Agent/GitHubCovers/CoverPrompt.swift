@@ -21,6 +21,28 @@ enum CoverPrompt {
         不要「一个人背对镜头眺望远方」这种空镜头。
         """
 
+    /// 两处要换掉的：改提示词时都得留着
+    static let places = ["{项目名}", "{项目介绍}"]
+
+    /// 说明书开头那几句：大标题下面、第一个小标题以前的字，那里多半一句话说清是什么。图、代码、表格、引用不要，链接只留字；太短的不算
+    static func about(_ readme: [String]) -> String {
+        var said: [String] = [], inCode = false
+        for line in readme {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("```") { inCode.toggle() }
+            if line.hasPrefix("#") {
+                guard said.isEmpty else { break }
+                continue
+            }
+            guard !inCode, !line.hasPrefix("```"), !line.hasPrefix("|"), !line.hasPrefix(">") else { continue }
+            let words = line.replacing(/!\[[^\]]*\]\([^)]*\)/, with: "").replacing(/\[([^\]]*)\]\([^)]*\)/) { String($0.output.1) }
+                .replacing(/[*`]/, with: "").trimmingCharacters(in: .whitespaces)
+            if words.contains(where: \.isLetter) { said.append(words) }
+        }
+        let text = said.joined(separator: "\n")
+        return text.count < 12 ? "" : String(text.prefix(600))
+    }
+
     static func filled(_ template: String = standard, name: String, about: String) -> String {
         template.replacingOccurrences(of: "{项目名}", with: name).replacingOccurrences(of: "{项目介绍}", with: about)
     }
