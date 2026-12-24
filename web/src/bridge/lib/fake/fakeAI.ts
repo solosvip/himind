@@ -210,7 +210,7 @@ export function fakeAI(): {
         if (!known(id)) return GONE;
         if (feature !== 'quickDecide' && controls.models.find((one) => one.id === id)?.format) return bad('决策模型只能用于自动归类');
         if (feature === 'quickDecide' && needsAgreement(id)) {
-          if (fields.agree !== true) return { status: 409, body: { error: '自动归类会把新收藏的文字发给它，需要你先同意' } };
+          if (fields.agree !== true) return { status: 409, body: { error: '自动归类和挑拆解方向会把收藏的文字发给它，需要你先同意' } };
           const to = controls.models.find((one) => one.id === id);
           controls.agreed = [...controls.agreed, to ? new URL(to.url).hostname : id];
         }
