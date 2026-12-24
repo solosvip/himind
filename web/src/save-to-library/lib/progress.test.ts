@@ -39,6 +39,13 @@ describe('这一件现在说什么', () => {
       '知识点 3 条', '提示词没有可拆出的内容：没有提示词', '已补充到「手冲发酸怎么调」：补了一段水温', '2 句待归类', '1 张图片不在这台电脑上，图中文字未识别',
     ]);
   });
+
+  it('整件没拆成、几个方向原因一样：上面那一行说过了，不一个方向再说一遍；原因不一样的照写', () => {
+    const same = { direction: 'd1', why: 'AI 回的内容读不懂', heard: true };
+    const other = { direction: 'd2', why: '回复太长', heard: false };
+    const failed = job({ state: 'failed', why: same.why, missed: [same, other] });
+    expect(resultLines(failed, names)).toEqual(['提示词拆解失败：回复太长']);
+  });
 });
 
 describe('做完说一声', () => {

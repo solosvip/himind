@@ -47,7 +47,8 @@ export function resultLines(job: ExtractJob, nameOf: NameOf): string[] {
   return [
     ...job.made.map((one) => `${nameOf(one.direction)} ${one.entries} 条`),
     ...job.nothing.map((one) => `${nameOf(one.direction)}没有可拆出的内容：${one.why}`),
-    ...job.missed.map((one) => `${nameOf(one.direction)}拆解失败：${one.why}`),
+    // 整件没拆成、原因和上面那一行一样的，不再一个方向说一遍
+    ...job.missed.filter((one) => !(job.state === 'failed' && one.why === job.why)).map((one) => `${nameOf(one.direction)}拆解失败：${one.why}`),
     ...job.grew.map((one) => `已补充到「${one.topic.name}」：${one.did}`),
     ...(job.waiting ? [`${job.waiting} 句待归类`] : []),
     ...(job.unseen ? [`${job.unseen} 张图片不在这台电脑上，图中文字未识别`] : []),

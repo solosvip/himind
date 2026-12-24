@@ -5,6 +5,11 @@ shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
 ab set viewport 1440 900 >/dev/null
 
+# 拍图：等动画放完再拍，不然窗口是半透明的
+snap() {
+  ab wait --fn "!window.__shell.animating()" >/dev/null 2>&1 || true
+  ab screenshot $shots/$1.png >/dev/null
+}
 # 露出知识库的那种页，停在 X，装上这里用的小工具（$K）
 open_save() {
 open_shell "?sources=all"
@@ -55,7 +60,12 @@ expect "按 L：小窗开了，焦点在里面，先照默认勾、写着在挑"
 check "开着的方向一行一个（五个），「开始」能点（防：等建议时点不了）" "$K.checks().length === 5 && !$K.start().disabled"
 ab eval "$pace.release('extractPlan')" >/dev/null
 expect "想好了：多勾上「提示词」，底下一句为什么" "$K.checked() === '知识点,提示词' && $K.why().includes('讲了能照做的步骤')"
-ab screenshot $shots/save-sheet-1440.png >/dev/null
+check "标题、要存的那条、勾选框、底下那句左边对齐；几个方向的名字也对齐（防：差几个像素参差不齐）" \
+  "(() => { const x = (s) => document.querySelector(s).getBoundingClientRect().left;
+  const want = x('.sheet .sheet-title'), names = [...document.querySelectorAll('.sheet .save-name')].map((el) => el.getBoundingClientRect().left);
+  return ['.sheet .save-item > .icon', '.sheet .save-row > :first-child', '.sheet .save-line'].every((s) => Math.abs(x(s) - want) < 0.5) &&
+  names.every((v) => Math.abs(v - names[0]) < 0.5); })()"
+snap save-sheet-1440
 ab eval "$K.esc()" >/dev/null
 expect "Esc 关掉，什么都没开始（防：关窗口也当成了开始）" "!$K.sheet() && $K.fake().started.length === 0"
 
@@ -73,7 +83,7 @@ expect "按 ↩：就是「开始」，窗口关掉，发出去的是勾着的�
 open_save
 ab eval "$K.fake().cannot = '未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择'; $S.hit('KeyL', 'l')" >/dev/null
 expect "没选模型：「开始」是灰的，左下写着去哪选" "$K.start()?.disabled === true && $S.\$('.sheet .save-why').textContent.includes('未选择模型')"
-ab screenshot $shots/save-cannot-1440.png >/dev/null
+snap save-cannot-1440
 ab eval "[...$K.sheet().querySelectorAll('button')].find((b) => b.textContent === '前往设置').click()" >/dev/null
 expect "点「前往设置」：窗口关掉，到设置的「AI 功能」" "!$K.sheet() && $S.\$('.set-nav [data-tab=\"AI 功能\"]')?.getAttribute('aria-current') === 'page'"
 
@@ -89,7 +99,7 @@ for size in 1100x700 520x400; do
   "(() => { const s = document.querySelector('.sheet').getBoundingClientRect(), \
   b = document.querySelector('.sheet-foot [data-variant=primary]').getBoundingClientRect(); return s.top >= 0 && s.left >= 0 && \
   s.right <= innerWidth && b.bottom <= innerHeight && b.bottom <= s.bottom; })()"
-  ab screenshot $shots/save-sheet-${size%x*}.png >/dev/null
+  snap save-sheet-${size%x*}
 done
 ab set viewport 1440 900 >/dev/null
 no_page_errors "存到知识库：小窗"
@@ -109,11 +119,11 @@ ab eval "$pace.step('extract')" >/dev/null
 expect "走一步：在认图里的字" "$K.jobState() === '正在识别图片中的文字'"
 ab eval "$pace.step('extract')" >/dev/null
 expect "再走一步：写着在拆哪个方向" "$K.jobState() === '正在拆解：知识点'"
-ab screenshot $shots/save-progress-running-1440.png >/dev/null
+snap save-progress-running-1440
 ab eval "$pace.release('extract')" >/dev/null
 expect "走完：写拆出几条，下面一行一样：哪个方向几条、长进哪个主题、几句待归类" "$K.jobState() === '已拆出 5 条' && $S.\$\$('.sheet .save-job-results li').length >= 4"
 expect "右下角说「已补充到「…」」，带「查看」" "$K.toasts().some((t) => t.startsWith('已补充到「')) && !!$S.\$('.toast .toast-action')"
-ab screenshot $shots/save-progress-done-1440.png >/dev/null
+snap save-progress-done-1440
 ab eval "$K.esc()" >/dev/null
 expect "关掉进度窗口：侧栏不再写拆解" "!$K.sheet() && $K.tasks() === ''"
 expect "详情底下那颗按下了，悬停写拆出了几条" "$K.button().getAttribute('aria-pressed') === 'true' && $K.button().dataset.tip.startsWith('已拆出 5 条')"
@@ -171,7 +181,7 @@ expect "点「查看」：进度窗口写为什么没拆成，有「重试」" "
 expect "打开过进度窗口：侧栏不再红着（防：看过了还一直挂着）" "$K.tasks() === ''"
 ab eval "[...$K.job().querySelectorAll('button')].find((b) => b.textContent.startsWith('查看 AI 的回复')).click()" >/dev/null
 expect "读不懂的能看 AI 回了什么" "$S.\$('.sheet .save-heard-text')?.textContent.includes('我来看看')"
-ab screenshot $shots/save-progress-failed-1440.png >/dev/null
+snap save-progress-failed-1440
 ab eval "[...$K.job().querySelectorAll('button')].find((b) => b.textContent === '重试').click()" >/dev/null
 expect "重试：这一件换成新的，走完了" "$K.jobState() === '已拆出 5 条' && $K.fake().jobs.length === 1"
 ab eval "$K.esc()" >/dev/null
