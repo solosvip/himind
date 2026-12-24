@@ -93,6 +93,7 @@
   "/v1/knowledge/extract/plan",
   "/v1/knowledge/extract/retry",
   "/v1/knowledge/extract/try",
+  "/v1/knowledge/find",
   "/v1/knowledge/item",
   "/v1/knowledge/recent",
   "/v1/knowledge/topic",
