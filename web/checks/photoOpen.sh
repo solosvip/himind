@@ -144,15 +144,15 @@ ab eval "(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code
 expect "退回来：还是那一张开着，直接摆好、不再飞一回" "$P.flew === false && $P.open() && $P.name() === $P.was || JSON.stringify([$P.flew, $P.name(), $P.was])"
 ab eval "$S.\$('.photo-stage').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: innerWidth - 10, clientY: 400 }))" >/dev/null
 expect "点图外面的空处：缩回去" "$P.shut()"
-# —— 窄窗口
-ab set viewport 560 640 >/dev/null
-expect "窄窗口：墙重新排好（检查自己的准备）" "$P.still() && $P.crooked().length === 0 && innerWidth === 560"
+# —— 最窄的窗口
+ab set viewport 520 640 >/dev/null
+expect "最窄的窗口：墙重新排好（检查自己的准备）" "$P.still() && $P.crooked().length === 0 && innerWidth === 520"
 ab eval "$P.cards()[0].click()" >/dev/null
-expect "窄窗口里：图左右离窗口边一样宽，「关闭」让开红绿灯，最底下只留名字和按钮、不挤成一团" \
+expect "最窄的窗口里：图左右离窗口边一样宽，「关闭」让开红绿灯，最底下放不下的日期整个不露、露着的不截断（防：挤成一团、写半截）" \
   "(() => { if (!$P.open()) return '没停稳'; const b = $P.box($P.big()), close = $P.box($S.\$('.detail-body [aria-label=\"关闭\"]')); \
-    const facts = $P.box($S.\$('.photo-facts')), size = $P.box($S.\$('.photo-facts > span')); \
-    return b.x === innerWidth - b.right && close.x > 90 && size.y >= facts.bottom \
-      && $P.box($S.\$('.photo-facts b')).w > 40 || JSON.stringify([b, close, facts, size]); })()"
+    const facts = $P.box($S.\$('.photo-facts')), [name, size, day] = [...$S.\$('.photo-facts').children].map($P.box); \
+    return b.x === innerWidth - b.right && close.x > 90 && day.y >= facts.bottom && size.right <= facts.right && name.w > 40 \
+      || JSON.stringify([b, close, facts, name, size, day]); })()"
 ab set viewport 1440 900 >/dev/null
 no_page_errors "图片墙：放大看着换张"
 fi
