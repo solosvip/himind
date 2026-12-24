@@ -29,6 +29,8 @@ const direction = record({
   /** 里面的说法沉淀到知识树上 */
   settles: flag,
   builtin: flag,
+  /** 自带的说明改过了 */
+  edited: maybe(flag),
   /** 说明的指纹 */
   version: text,
   /** 给 AI 的说明 */

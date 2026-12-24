@@ -29,6 +29,7 @@
       "preset": true,
       "settles": false,
       "builtin": true,
+      "edited": true,
       "version": "81b2d4c06e9f",
       "outdated": 0,
       "body": "把能直接拿去用的提示词原样拆出来，一段一份。",

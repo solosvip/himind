@@ -29,6 +29,8 @@ export function DirectionSheet({ open, direction, directions, shell, onClose, on
     setForm((before) => ({ ...before, ...over }));
     setStatus({ kind: 'none' });
   };
+  // 照现在存着的那一份看（恢复以后它马上变回没改过）
+  const rewritten = !!directions.directions.find((one) => one.id === kept.id)?.edited;
   const sharing = directions.directions.filter((one) => one.group === form.group && one.id !== kept.id).map((one) => `「${one.name}」`);
 
   const save = async () => {
@@ -140,7 +142,7 @@ export function DirectionSheet({ open, direction, directions, shell, onClose, on
         {flag('默认选中', 'preset', '打开「存到知识库」时默认选中')}
         {flag('沉淀', 'settles', '将拆出的说法写入知识树')}
         {area('说明', 'body', 10, '供 AI 参照的拆解要求和产出内容')}
-        {direction?.builtin && (
+        {rewritten && (
           <div className="set-dir-under">
             <Button size="sm" variant="plain" onClick={() => void reset()} data-act="reset">
               恢复内置说明

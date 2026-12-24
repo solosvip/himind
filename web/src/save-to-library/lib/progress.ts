@@ -13,6 +13,30 @@ const made = (job: ExtractJob, nameOf: NameOf) => job.made.map((one) => `${nameO
 
 /** 整队停住时该去设置的哪一页：话里说了「模型」的去那一页，别的（没选模型、余额）去「AI 功能」 */
 export const settingsFor = (why: string) => (why.includes('「模型」') ? '模型' : 'AI 功能');
+/** 开不了始的原因要不要去设置里改：收藏本身没内容那种，去了也没用 */
+export const needsSettings = (why: string) => /模型|密钥|余额|设置/.test(why);
+
+/** 进度窗口最多列几件：没拆成的全列，做完的多出来的不占地方 */
+const SHOWN = 20;
+
+export interface Listing {
+  shown: ExtractJob[];
+  /** 没单独列出来、还排着的几件 */
+  queued: number;
+}
+
+/**
+ * 照用户关心的先后列：正在做的、停住的，没拆成的，刚做完的；排着的收成一行。
+ * 没有在做的时候（刚开始、模型忙、整队停住）排头那一件单独列：为什么没动写在它上面，也能停。
+ */
+export function listing(jobs: readonly ExtractJob[]): Listing {
+  const going = jobs.filter((job) => isRunning(job) && job.state !== 'queued');
+  const queued = jobs.filter((job) => job.state === 'queued');
+  const head = going.length ? [] : queued.slice(0, 1);
+  const first = [...going, ...head, ...jobs.filter((job) => job.state === 'failed')];
+  const over = jobs.filter((job) => job.state === 'done' || job.state === 'canceled');
+  return { shown: [...first, ...over.slice(0, Math.max(0, SHOWN - first.length))], queued: queued.length - head.length };
+}
 
 export interface Summary {
   /** 正在做的几件（停住的不算） */
@@ -82,6 +106,17 @@ export function announcement(job: ExtractJob): Announcement {
   if (first && job.grew.length === 1) return { text: `已补充到「${first.topic.name}」`, topic: first.topic.id };
   if (first) return { text: `已补充到 ${job.grew.length} 个主题`, topic: null };
   return { text: total(job) ? `「${job.title}」已拆出 ${total(job)} 条` : `「${job.title}」没有可拆出的内容`, topic: null };
+}
+
+/** 一批（一次存了几条）全做完了说的那一句；全是自己停下的不说 */
+export function batchSaid(jobs: readonly ExtractJob[]): (Announcement & { failed: boolean }) | null {
+  const done = jobs.filter((job) => job.state === 'done');
+  const failed = jobs.filter((job) => job.state === 'failed').length;
+  if (!done.length && !failed) return null;
+  const topics = new Set(done.flatMap((job) => job.grew.map((one) => one.topic.id)));
+  const said = [done.length && `已拆解 ${done.length} 条`, topics.size && `补充到 ${topics.size} 个主题`, failed && `${failed} 条拆解失败`];
+  const only = !failed && topics.size === 1 ? [...topics][0]! : null;
+  return { text: said.filter(Boolean).join('，'), topic: only, failed: failed > 0 };
 }
 
 /** 上回看到的状态（号 → 状态）和这回的比，哪几件刚做完、刚失败。头一回看到的不算（开窗口时不把旧的说一遍） */

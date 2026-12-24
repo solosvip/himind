@@ -1,17 +1,15 @@
-// 拆解进度的窗口：侧栏底下那一块、提示条的「查看」点开它。新的在前；打开过就算看过没拆成的那几件，侧栏不再红着。
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+// 拆解进度的窗口：侧栏底下那一块、提示条的「查看」点开它。先列正在做的，再列没拆成的、做完的，排着的收成一行；
+// 列出来过的没拆成的算看过，侧栏不再为它红着。
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { WindowShell } from '../../bridge';
 import { useJobs } from '../../knowledge';
 import { Button, EmptyState, Sheet } from '../../parts';
 import { JobRow } from './JobRow';
-import { isRunning } from './progress';
+import { isRunning, listing } from './progress';
 import { closeProgress, progressOpen } from './saveStore';
 import { markSeen } from './seen';
 import { useSaveDirections } from './useSaveDirections';
 import './saveSheet.css';
-
-/** 最多列几件：更早的做完了的不占地方 */
-const SHOWN = 20;
 
 export function ProgressSheet({ shell, openSettings, openPage }: {
   shell: WindowShell;
@@ -26,9 +24,10 @@ export function ProgressSheet({ shell, openSettings, openPage }: {
   const directions = useSaveDirections(shell, opened.current).list;
   const asked = useJobs(shell, opened.current);
   const jobs = asked?.phase === 'ready' ? asked.value : null;
+  const list = useMemo(() => listing(jobs ?? []), [jobs]);
   useEffect(() => {
-    if (open && jobs) markSeen(jobs.filter((job) => job.state === 'failed').map((job) => job.id));
-  }, [open, jobs]);
+    if (open) markSeen(list.shown.filter((job) => job.state === 'failed').map((job) => job.id));
+  }, [open, list]);
   const nameOf = (id: string) => directions?.find((one) => one.id === id)?.name ?? '已删除的方向';
   /** 关了窗口再过去 */
   const leave = (go: () => void) => {
@@ -56,7 +55,7 @@ export function ProgressSheet({ shell, openSettings, openPage }: {
       {jobs && !jobs.length && <EmptyState icon="book" title="还没有拆解任务" />}
       {asked?.phase === 'failed' && <EmptyState icon="alert" title={asked.offline ? '无法连接后台' : '无法读取进度'} note={asked.message} />}
       <ul className="save-jobs">
-        {jobs?.slice(0, SHOWN).map((job) => (
+        {list.shown.map((job) => (
           <JobRow
             key={job.id}
             shell={shell}
@@ -67,6 +66,7 @@ export function ProgressSheet({ shell, openSettings, openPage }: {
             openWaiting={() => leave(() => openPage(['waiting']))}
           />
         ))}
+        {list.queued > 0 && <li className="save-job-rest">还有 {list.queued} 条在排队</li>}
       </ul>
     </Sheet>
   );

@@ -17,16 +17,24 @@ function stored(): ReadonlySet<string> {
 
 const seen = createStore<ReadonlySet<string>>(stored());
 
-export function markSeen(ids: readonly string[]) {
-  const fresh = ids.filter((id) => !seen.get().has(id));
-  if (!fresh.length) return;
-  const next = [...seen.get(), ...fresh].slice(-KEPT);
+function keep(ids: readonly string[]) {
+  const next = ids.slice(-KEPT);
   seen.set(new Set(next));
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // 存不了：重开以后再红一回
   }
+}
+
+export function markSeen(ids: readonly string[]) {
+  const fresh = ids.filter((id) => !seen.get().has(id));
+  if (fresh.length) keep([...seen.get(), ...fresh]);
+}
+
+/** 这几件又跑起来了（重试、又存了一回）：号还是原来的，当没看过 */
+export function unsee(ids: readonly string[]) {
+  if (ids.some((id) => seen.get().has(id))) keep([...seen.get()].filter((id) => !ids.includes(id)));
 }
 
 export const useSeen = () => useSyncExternalStore(seen.subscribe, seen.get);

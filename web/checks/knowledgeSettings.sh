@@ -106,6 +106,16 @@ ab eval "[...document.querySelectorAll('.confirm button')].find((b) => b.textCon
 expect "确认后那一行没了、窗口关掉" "!$D.sheet() && !$D.row('读书笔记')"
 
 ab eval "$D.row('知识点').querySelector('button').click()" >/dev/null
+ab wait --fn "!!window.__d.sheet()" >/dev/null 2>&1 || true
+check "自带的说明没改过：不摆「恢复内置说明」" "!$D.button('恢复内置说明')"
+ab eval "$D.type($D.field('body'), '只记做法'); $D.foot('保存').click()" >/dev/null
+expect "（改了说明、存上）" "!$D.sheet()"
+ab eval "$D.row('知识点').querySelector('button').click()" >/dev/null
+expect "改过了：出来「恢复内置说明」" "!!$D.button('恢复内置说明')"
+ab eval "$D.button('恢复内置说明').click()" >/dev/null
+ab wait --fn "!![...document.querySelectorAll('.confirm button')].find((b) => b.textContent === '恢复')" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.confirm button')].find((b) => b.textContent === '恢复').click()" >/dev/null
+expect "恢复以后：说明换回内置的，按钮收掉" "$D.field('body').value !== '只记做法' && !$D.button('恢复内置说明')"
 ab wait --fn "!!document.querySelector('.set-trial .select:not([disabled])')" >/dev/null 2>&1 || true
 ab eval "$S.\$('.set-trial [data-act=trial]').scrollIntoView({ block: 'center' })" >/dev/null
 ab eval "window.__before = $D.sent().length; $pace.hold('extract'); $S.\$('.set-trial [data-act=trial]').click()" >/dev/null

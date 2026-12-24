@@ -4,6 +4,7 @@ import type { ExtractJob, Result, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { Button, Disclosure, showToast, StatusDot, type DotState } from '../../parts';
 import { LeafMark } from '../../strands';
+import { expectJobs } from './announce';
 import { isRunning, isStuck, resultLines, settingsFor, stateLine, type ResultLine } from './progress';
 
 const dotOf = (job: ExtractJob): DotState | null =>
@@ -57,6 +58,10 @@ export function JobRow({ shell, job, nameOf, openSettings, openTopic, openWaitin
     const done = await call();
     setBusy(false);
     if (!done.ok) showToast(done.message, { icon: 'alert' });
+    return done.ok;
+  };
+  const retry = async () => {
+    if (await act(() => shell.extract.retry(job.id))) expectJobs(shell, [job.id]);
   };
   const again = isStuck(job) || job.state === 'failed' || job.state === 'canceled';
   const lines = resultLines(job, nameOf);
@@ -70,7 +75,7 @@ export function JobRow({ shell, job, nameOf, openSettings, openTopic, openWaitin
           </Button>
         )}
         {again && (
-          <Button size="sm" variant="plain" busy={busy} onClick={() => void act(() => shell.extract.retry(job.id))}>
+          <Button size="sm" variant="plain" busy={busy} onClick={() => void retry()}>
             重试
           </Button>
         )}
