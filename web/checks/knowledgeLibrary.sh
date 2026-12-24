@@ -60,6 +60,10 @@ open_list d0000000002 '&kbentries=0'
 expect "一条都没有：说清怎么开始（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('还没有提示词')"
 ab screenshot "$shots/知识库-提示词墙-空.png" >/dev/null 2>&1
 
+open_list d0000000004 '&kbentries=0'
+expect "选题一个都没有：说清怎么开始，没有占位（防：空白一片）" \
+  "document.querySelector('.list-pane').textContent.includes('还没有选题') && !document.querySelector('.kb-pi')"
+
 # ————— 另外四种列表 —————
 # 一行一种：方向号、叫法、摆出来的是什么
 for one in 'd0000000001 知识点 .kb-wv' 'd0000000003 写作方法 .kb-op' 'd0000000004 选题 .kb-pi' 'd0000000005 工具 .kb-tool'; do
@@ -96,6 +100,11 @@ check "知识点：一组里右边的主题名互相不压（防：两个主题�
 })"
 
 open_list d0000000004
+ab wait --fn "!!document.querySelector('.kb-pi-open')" >/dev/null 2>&1 || true
+check "选题：题目是大字、按整句排（防：题目里分段的小块被别的样式套住，拆成几行小字）" \
+  "(() => { const b = document.querySelector('.kb-pi-open b'); const parts = [...b.querySelectorAll('span')];
+    return parseFloat(getComputedStyle(b).fontSize) >= 28 && parts.every((s) => getComputedStyle(s).display !== 'block'
+      && getComputedStyle(s).fontSize === getComputedStyle(b).fontSize); })()"
 expect "选题：工具栏上能只看已标星的（防：挑过的找不回来）" \
   "[...document.querySelectorAll('.list-pane .tb button, .list-pane .tb [role=radio]')].some((b) => b.textContent.includes('已标星'))"
 ab eval "[...document.querySelectorAll('.list-pane .tb button, .list-pane .tb [role=radio]')].find((b) => b.textContent.includes('已标星')).click()" >/dev/null
@@ -130,6 +139,8 @@ ab wait --fn "!!document.querySelector('.kb-open')" >/dev/null 2>&1 || true
 ab eval "document.querySelector('.kb-open').click()" >/dev/null
 expect "提示词条目页：全文只出现一遍，带「复制」（防：正文里那一栏又排一遍）" \
   "document.querySelectorAll('.kb-full').length === 1 && !!document.querySelector('.kb-full .kb-take') && !document.querySelector('.kb-en-art .md-code')"
+check "视频提示词条目页：有一根时间线，末尾写着整条几秒（防：只剩一行字，看不出哪里换镜头）" \
+  "document.querySelector('.kb-beat em:last-child') !== null && document.querySelector('.kb-beat').textContent.includes('15 秒')"
 
 open_list d0000000003
 ab wait --fn "!!document.querySelector('.kb-op-open')" >/dev/null 2>&1 || true

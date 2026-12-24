@@ -21,7 +21,7 @@
 }
 .kb-pi-open b { display: block; font: var(--type-kb-pick); text-wrap: balance; overflow-wrap: anywhere; }
 .kb-pi-open:hover b { color: var(--c-kb-green-text); }
-.kb-pi-open span {
+.kb-pi-open > span {
   display: block; max-width: var(--kb-pick-say-w); margin-top: var(--kb-s10); font: var(--type-kb-pick-say); color: var(--c-kb-quote); text-wrap: pretty;
 }
 .kb-pi dl {
@@ -34,7 +34,7 @@
 @container (max-width: 960px) {
   .kb-pi-in { grid-template-columns: var(--kb-pick-star) minmax(0, 1fr) var(--kb-pick-side-mid); }
   .kb-pi-open b { font: var(--type-kb-pick-mid); }
-  .kb-pi-open span { font: var(--type-kb-raw); }
+  .kb-pi-open > span { font: var(--type-kb-raw); }
   .kb-pi .row-button { margin-top: var(--kb-s7); }
 }
 /* 窄了：短栏和来源挪到题目下面 */

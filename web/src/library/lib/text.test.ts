@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { big, blanks, facts, filmOf, host, initial, phrases, savedRate } from './text';
+import { big, blanks, facts, filmOf, host, initial, phrases, savedRate, ticks } from './text';
 
 describe('要换的那几处', () => {
   it('三种方括号都标出来，别的字原样（防复制的人看不出哪里要改）', () => {
@@ -52,5 +52,18 @@ describe('工具那一格的首字', () => {
 describe('标题折行', () => {
   it('照标点分段、标点跟着前一段（防逗号跑到下一行开头）', () => {
     expect(phrases('先问毛病，第二句就给原因')).toEqual(['先问毛病，', '第二句就给原因']);
+  });
+});
+
+describe('时间线上的竖道', () => {
+  const film = (seconds: number, cuts: number[]) => ({ seconds, cuts, oneTake: false });
+  it('开头、换镜头处、结尾各一道，下面写从第几秒起', () => {
+    expect(ticks(film(15, [4, 9])).map((one) => one.label)).toEqual(['0', '4', '9', '15 秒']);
+  });
+  it('挤在一起的、贴着结尾的只画竖道不写秒数（防数字叠成一团）', () => {
+    expect(ticks(film(30, [6, 6.5, 7, 29])).map((one) => one.label)).toEqual(['0', '6', null, null, null, '30 秒']);
+  });
+  it('超出片长的切点不画', () => {
+    expect(ticks(film(10, [0, 12])).map((one) => one.at)).toEqual([0, 10]);
   });
 });

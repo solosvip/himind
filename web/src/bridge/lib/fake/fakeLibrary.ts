@@ -81,6 +81,9 @@ function claimsOf(d: Direction, i: number) {
 /** 这扇窗口里用户改过的：标星、改字、移出知识库 */
 const changes = new Map<string, { starred?: boolean; edited?: Record<string, string>; removed?: boolean }>();
 
+/** 哪几条是视频提示词（带时长和切点）。第一张垫的是全白的图，也带上：白图上的刻度看不看得清才看得出来 */
+const filmed = (i: number) => (i === 0 || i % PROMPTS.length === 1 ? { seconds: 15, cuts: [4, 9] } : {});
+
 /** 一个方向的第 i 条。知识点是两三条一条收藏，别的一条一条收藏 */
 function row(d: Direction, i: number, items: readonly WireItem[]) {
   const seed = d.use === 'look' ? Math.floor(i / 2) * 3 + 1 : i * 3 + Number(d.id.slice(-1));
@@ -98,7 +101,7 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
   }[d.use];
   const take = {
     look: undefined,
-    copy: { text: long.slice(0, 300), more: long.length > 300, ...(i % PROMPTS.length === 1 ? { seconds: 15, cuts: [4, 9] } : {}) },
+    copy: { text: long.slice(0, 300), more: long.length > 300, ...filmed(i) },
     read: { text: `${quoteOf(seed, items)}` },
     pick: undefined,
     open: { url: `https://example.com/tool-${i % 40}` },
@@ -192,7 +195,7 @@ function page(id: string, items: readonly WireItem[]) {
     ...(one.state === 'settled' ? { settled: { claim: `s${pad(i * 4 + k)}`, relation: 'same' } } : {}),
     ...(one.state === 'waiting' ? { waiting: 'w0000000001' } : {}),
   }));
-  const full = d.use === 'copy' ? { text: PROMPTS[i % PROMPTS.length]!, ...(i % PROMPTS.length === 1 ? { seconds: 15, cuts: [4, 9] } : {}) } : head.take;
+  const full = d.use === 'copy' ? { text: PROMPTS[i % PROMPTS.length]!, ...filmed(i) } : head.take;
   const other = DIRECTIONS.filter((one) => one !== d && i < countOf(one.use)).slice(0, 2);
   return {
     ...head,

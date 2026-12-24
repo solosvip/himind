@@ -4,8 +4,9 @@ import type { Entry, EntryUse, Said, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { MarkdownBody, parseMarkdown, type MarkdownLinks, type MdDoc } from '../../markdown';
 import { showToast } from '../../parts';
+import { Beat } from './Beat';
 import { Rate } from './ReadList';
-import { blanks, facts, host, savedRate } from './text';
+import { blanks, facts, filmOf, host, savedRate } from './text';
 
 const STATE = { found: null, changed: '原文后来改过', missing: '原文里已经没有这句' } as const;
 
@@ -120,10 +121,12 @@ interface Props {
 export function EntryBody({ shell, entry, use, group, to }: Props) {
   const rate = savedRate(entry.item.stats);
   const film = use === 'copy' ? facts(entry) : '';
+  const clip = use === 'copy' ? filmOf(entry) : null;
   const url = entry.take?.url;
   return (
     <>
       {film && <p className="kb-en-facts">{film}</p>}
+      {clip && <Beat film={clip} />}
       {use !== 'copy' && entry.fields.length > 0 && <p className="kb-en-facts">{entry.fields.map((one) => `${one.name}：${one.text}`).join(' · ')}</p>}
       {url && (
         <p className="kb-en-go">

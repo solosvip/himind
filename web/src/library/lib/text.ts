@@ -42,6 +42,19 @@ export function filmOf(row: Pick<EntryRow, 'title' | 'take'>): Film | null {
   return { seconds, cuts: oneTake ? [] : (row.take?.cuts ?? []), oneTake };
 }
 
+/** 时间线上的竖道：开头、每次换镜头、结尾。秒数离前一个写出来的太近、或者会撞上结尾那个的不写 */
+export function ticks({ seconds, cuts }: Film): { at: number; label: string | null }[] {
+  const say = (at: number) => String(Math.round(at * 10) / 10);
+  let last = -1;
+  const inner = [0, ...cuts.filter((at) => at > 0 && at < seconds)].map((at) => {
+    const x = at / seconds;
+    const shown = at === 0 || (x - last > 0.065 && 1 - x > 0.1);
+    if (shown) last = x;
+    return { at, label: shown ? say(at) : null };
+  });
+  return [...inner, { at: seconds, label: `${say(seconds)} 秒` }];
+}
+
 /** 卡片下面那一行：适用模型 · 15 秒 · 一镜到底 */
 export function facts(row: Pick<EntryRow, 'title' | 'take' | 'fields'>): string {
   const film = filmOf(row);
