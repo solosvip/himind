@@ -1,0 +1,89 @@
+import Foundation
+
+// 知识库索引里的向量：一小段一个，半精度存（SemanticIndex.encode），比的时候整块放进内存（SemanticMatrix：
+// items 是哪样东西、seqs 是它的第几小段；「评论」那一位在这里记的是「这一小段是主题页的正文段落」，拿说法找归处时不比它）。
+extension KnowledgeIndex {
+    /// 一样东西的几小段换成新的：字一样的那段向量照用
+    func replacePieces(_ thing: Int64, _ pieces: [Piece]) throws {
+        var kept: [String: Data] = [:]
+        for row in try database.rows("SELECT text, vector FROM pieces WHERE thing = ? AND vector IS NOT NULL", [.integer(thing)]) {
+            if let text = row[0].text, let vector = row[1].blob { kept[text] = vector }
+        }
+        try database.execute("DELETE FROM pieces WHERE thing = ?", [.integer(thing)])
+        for (seq, piece) in pieces.enumerated() {
+            try database.execute("INSERT INTO pieces (thing, seq, paragraph, text, vector) VALUES (?, ?, ?, ?, ?)",
+                                 [.integer(thing), .integer(Int64(seq)), .integer(piece.paragraph ? 1 : 0), .text(piece.text),
+                                  kept[piece.text].map(SQLite.Value.blob) ?? .null])
+        }
+    }
+
+    struct Waiting: Sendable {
+        var thing: Int64
+        var seq: Int64
+        var text: String
+    }
+
+    /// 还没算向量的几小段
+    func waiting(_ limit: Int) throws -> [Waiting] {
+        try healing([Waiting]()) {
+            try database.rows("SELECT thing, seq, text FROM pieces WHERE vector IS NULL ORDER BY thing, seq LIMIT ?", [.integer(Int64(limit))])
+                .compactMap { row -> Waiting? in
+                    guard let thing = row[0].integer, let seq = row[1].integer, let text = row[2].text else { return nil }
+                    return Waiting(thing: thing, seq: seq, text: text)
+                }
+        }
+    }
+
+    /// 算好的存回去；算的时候那一小段的字又换过的不存
+    func store(_ computed: [(piece: Waiting, vector: Data)]) throws {
+        try database.transaction {
+            for (piece, vector) in computed {
+                try database.execute("UPDATE pieces SET vector = ? WHERE thing = ? AND seq = ? AND text = ?",
+                                     [.blob(vector), .integer(piece.thing), .integer(piece.seq), .text(piece.text)])
+            }
+        }
+        for thing in Set(computed.map(\.piece.thing)) { changed(thing) }
+    }
+
+    func anyVector() throws -> Bool {
+        try healing(false) { try !database.rows("SELECT 1 FROM pieces WHERE vector IS NOT NULL LIMIT 1").isEmpty }
+    }
+
+    /// 换过模型（一段几个数不一样了）的那些不要了，重新算；bytes 是 nil 时全不要（关掉语义搜索时选了删掉）
+    func dropVectors(otherThan bytes: Int?) throws {
+        if let bytes {
+            try database.execute("UPDATE pieces SET vector = NULL WHERE vector IS NOT NULL AND length(vector) != ?", [.integer(Int64(bytes))])
+        } else {
+            try database.execute("UPDATE pieces SET vector = NULL WHERE vector IS NOT NULL")
+            try database.execute("VACUUM")  // 选了删掉是为了腾地方
+        }
+        forgetChanges()
+    }
+
+    /// 算好的几小段读进内存；things 给了只读这几样的
+    func matrix(of things: Set<Int64>? = nil, dimensions: Int) throws -> SemanticMatrix {
+        try healing(.empty) {
+            var items: [Int64] = [], seqs: [Int32] = [], paragraphs: [Bool] = [], vectors: [Float16] = []
+            let width = dimensions * MemoryLayout<Float16>.size
+            let read: ([SQLite.Value]) throws -> Void = { row in
+                guard let thing = row[0].integer, let seq = row[1].integer, let data = row[3].blob, data.count == width else { return }
+                items.append(thing)
+                seqs.append(Int32(clamping: seq))
+                paragraphs.append(row[2].integer == 1)
+                // 照字节拷过去：库里读出来的字节不一定按半精度对齐
+                let start = vectors.count
+                vectors.append(contentsOf: repeatElement(Float16(0), count: dimensions))
+                vectors.withUnsafeMutableBufferPointer { buffer in _ = data.copyBytes(to: UnsafeMutableBufferPointer(rebasing: buffer[start...])) }
+            }
+            let select = "SELECT thing, seq, paragraph, vector FROM pieces WHERE vector IS NOT NULL"
+            if let things {
+                for chunk in KnowledgeStore.chunks(Array(things)) {
+                    try database.each("\(select) AND thing IN (\(KnowledgeStore.marks(chunk.count)))", chunk.map(SQLite.Value.integer), read)
+                }
+            } else {
+                try database.each(select, [], read)
+            }
+            return SemanticMatrix(dimensions: dimensions, items: items, seqs: seqs, comments: paragraphs, vectors: vectors, generation: generation)
+        }
+    }
+}

@@ -87,6 +87,7 @@
   "/v1/knowledge/directions",
   "/v1/knowledge/entries",
   "/v1/knowledge/entry",
+  "/v1/knowledge/find",
   "/v1/knowledge/item",
   "/v1/knowledge/recent",
   "/v1/knowledge/topic",

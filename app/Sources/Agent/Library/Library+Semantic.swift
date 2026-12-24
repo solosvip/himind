@@ -207,6 +207,7 @@ extension Library {
     /// 关掉语义搜索时选了删掉：算好的向量一起删
     func removeSemanticIndex() throws {
         try semanticIndex.removeAll()
+        try knowledgeIndex.dropVectors(otherThan: nil)
     }
 
     /// 算好的向量占多少（删掉模型时连它一起腾出来）；一段都没算的空库（几 KB）不算，没下模型时说 0

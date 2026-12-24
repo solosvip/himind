@@ -1,0 +1,74 @@
+{
+  "_说明": "在知识库里找：GET /v1/knowledge/find?q=&wait=。三串各自最像的在最前。early 是向量模型还没起来时先回的按字那一份：带 thinking，带 wait=1 再问一次。内容全是编的",
+  "found": {
+    "topics": [
+      {
+        "id": "n0000000301",
+        "name": "手冲发酸怎么调",
+        "line": "先磨细，再提水温，一次只动一样",
+        "path": [
+          {
+            "id": "n0000000001",
+            "name": "咖啡"
+          },
+          {
+            "id": "n0000000011",
+            "name": "冲煮"
+          }
+        ]
+      },
+      {
+        "id": "n0000000303",
+        "name": "闷蒸要不要做",
+        "path": [
+          {
+            "id": "n0000000001",
+            "name": "咖啡"
+          }
+        ]
+      }
+    ],
+    "claims": [
+      {
+        "id": "s0000000001",
+        "text": "发酸先把豆子磨细一点",
+        "mark": "confirmed",
+        "topic": {
+          "id": "n0000000301",
+          "name": "手冲发酸怎么调"
+        }
+      }
+    ],
+    "entries": [
+      {
+        "id": "e0000000001",
+        "title": "手冲的比例和时间",
+        "summary": "一比十五，两分半到三分钟。",
+        "direction": {
+          "id": "d0000000001",
+          "name": "知识点",
+          "icon": "quote"
+        },
+        "topics": [
+          {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调"
+          }
+        ]
+      }
+    ]
+  },
+  "early": {
+    "thinking": true,
+    "paused": "转写",
+    "topics": [],
+    "claims": [],
+    "entries": []
+  },
+  "words_only": {
+    "words_only": true,
+    "topics": [],
+    "claims": [],
+    "entries": []
+  }
+}
