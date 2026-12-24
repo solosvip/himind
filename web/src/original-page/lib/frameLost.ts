@@ -151,20 +151,33 @@ function holdInPage(img: HTMLImageElement, name: string, column: number, told: (
   img.setAttribute('src', BLANK);
 }
 
-/** 取回来了：换成本机「图片」里的那张（原来写着原地址的也换），先拿掉地址再写上（打不开的那一回不算数）。
- *  载入了放回原来的样子；还是打不开照旧占位（换回透明小图），名单再变时再试 */
+/** 取回来了：先拿一张不在页面里的图要一回，要得到才把占位的那张换成本机「图片」里的（原来写着原地址的也换），载入了放回原来的样子。
+ *  要不到的照旧占位，碰都不碰它：打不开的图和占位的排得不一样高，哪怕只一瞬，下面的字也跟着跳一下（待定第 237 张）。名单再变时再试 */
 function fetchBack(img: HTMLImageElement, told: () => void, dir: string): void {
   const name = img.getAttribute(NAME_MARK);
   if (name === null) return;
+  const src = `${dir}${encodeURIComponent(name)}`;
+  const probe = new Image();
+  const heard = new AbortController();
+  const once = { signal: heard.signal };
   img.setAttribute(BACK_MARK, '');
-  const settle = (event: Event) => {
-    // 拿掉地址那一下、上一回的报错晚到的：新的这一回还没完，不算
-    if (event.type === 'error' && !img.complete) return;
-    img.removeEventListener('load', settle);
-    img.removeEventListener('error', settle);
+  probe.addEventListener('error', () => settle(false), once);
+  probe.addEventListener(
+    'load',
+    () => {
+      img.addEventListener('load', () => settle(true), once);
+      img.addEventListener('error', () => settle(false), once);
+      img.setAttribute('src', src);
+    },
+    once,
+  );
+  probe.src = src;
+
+  function settle(back: boolean): void {
+    heard.abort();
     img.removeAttribute(BACK_MARK);
-    if (event.type !== 'load') {
-      img.setAttribute('src', BLANK);
+    if (!back) {
+      if (img.getAttribute('src') !== BLANK) img.setAttribute('src', BLANK);
       return;
     }
     const style = img.getAttribute(LOST_MARK);
@@ -173,11 +186,7 @@ function fetchBack(img: HTMLImageElement, told: () => void, dir: string): void {
     if (style) img.setAttribute('style', style);
     else img.removeAttribute('style');
     told();
-  };
-  img.addEventListener('load', settle);
-  img.addEventListener('error', settle);
-  img.removeAttribute('src');
-  img.setAttribute('src', `${dir}${encodeURIComponent(name)}`);
+  }
 }
 
 /** 现在占位的每一张在框里哪一块（框不滚动，看得见的位置就是在页面里的位置） */

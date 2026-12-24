@@ -121,10 +121,15 @@ ab eval "$R.button($R.tiles()[2], '正在恢复').click(); true" >/dev/null
 check "照整理备份的记法只发一回，在恢复时再点不算：这一篇的文件夹定成恢复（防：重复发）" \
   "$R.decided().length === 1 && $R.decided()[0].body.decisions.length === 1
     && $R.decided()[0].body.decisions[0].kind === 'only' && $R.decided()[0].body.decisions[0].choice === 'restore'"
-ab eval "$B.release('restore'); true" >/dev/null
+ab eval "window.__raTouched = []; for (const n of [$R.ICON, $R.LINE])
+  new MutationObserver((all) => window.__raTouched.push(...all.map((one) => n + ' ' + one.attributeName)))
+    .observe($R.img(n), { attributeFilter: ['src', 'style'] });
+  $B.release('restore'); true" >/dev/null
 expect "取回来了：大图换成本机那张、照原样显示，它上面的替换图没了（防：还要原网站那个打不开的地址，或者要关掉详情再打开才看得到）" \
   "$R.held().join() === '丢了.webp,丢了-线.webp' && !$R.hidden($R.BIG) && $R.loaded($R.BIG) && $R.img($R.BIG).getAttribute('src') === '图片/2.webp'
     && $R.tiles().length === 2"
+check "还是打不开的那两张从头到尾没动过（防：重试时变成打不开的图，和占位的不一样高，下面的字上下跳一下；待定 237）" \
+  "window.__raTouched.length === 0 || window.__raTouched.join()"
 check "取回来时下面的字不跳：那张和整篇一样高（防：占位和图不一样大，看着整块往下挤）" \
   "Math.abs($R.img($R.BIG).getBoundingClientRect().height - window.__raBig) <= 0.5 && $R.doc().body.scrollHeight === window.__raPage
     || JSON.stringify({ 图高: $R.img($R.BIG).getBoundingClientRect().height, 原来图高: window.__raBig, 整篇: $R.doc().body.scrollHeight, 原来整篇: window.__raPage })"
