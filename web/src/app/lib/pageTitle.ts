@@ -16,8 +16,10 @@ export interface TitleNames {
 const NO_NAMES: TitleNames = { category: () => undefined, author: () => undefined };
 
 export function pageTitle(page: Page, names: TitleNames = NO_NAMES): string {
-  // 知识库：整棵树叫「知识树」，走进去的几层写它自己的名字（path 是「哪一种、号」）
-  if (inKb(page)) return (page.path[1] !== undefined && names.kb?.(page.path[1])) || '知识树';
+  // 知识库：整棵树叫「知识树」，走进去的几层、一个方向的列表、一个条目写它自己的名字（path 是「哪一种、号」）
+  const unnamed = page.path[0] === 'list' || page.path[0] === 'entry' ? '知识库' : '知识树';
+  const [, part] = page.path;
+  if (inKb(page)) return (part !== undefined && names.kb?.(part)) || unnamed;
   if (inInbox(page)) return INBOX;
   if (inTrash(page)) return '废纸篓';
   if (inUnsorted(page)) return UNSORTED;

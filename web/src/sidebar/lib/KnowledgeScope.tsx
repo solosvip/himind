@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import type { WindowShell } from '../../bridge';
 import { useTopicPath, useTree } from '../../knowledge';
+import { DirectionRows } from '../../library';
 import { kbPage, navGo, type Page } from '../../nav';
 import { Icon } from '../../icons';
 import { NavRow } from '../../parts';
@@ -59,6 +60,15 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
             </div>
           </>
         )}
+        <button type="button" className="sb-sec sb-sec-cat sb-pack part-focus" aria-expanded={!shut.has('library')} onClick={() => shut.toggle('library')}>
+          <span>知识库</span>
+          <Icon name="chevronR" size="sm" />
+        </button>
+        <div className="sb-kids" data-open={!shut.has('library') || undefined}>
+          <div inert={shut.has('library')}>
+            <DirectionRows shell={shell} page={page} />
+          </div>
+        </div>
       </div>
     </>
   );

@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import type { WindowShell } from '../../bridge';
 import { useBranch, useTopic, useTree } from '../../knowledge';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
+import { LibraryPage } from '../../library';
 import { kbPage, navGo, pageKey } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
 import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
@@ -74,6 +75,7 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
 export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; path: readonly string[]; reach: Reach }) {
   const [kind, id] = path;
   if (kind === 'topic' && id) return <TopicPage shell={shell} id={id} reach={reach} />;
+  if (kind === 'list' && id) return <LibraryPage shell={shell} id={id} />;
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} />;
 }
 

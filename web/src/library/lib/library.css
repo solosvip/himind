@@ -1,0 +1,19 @@
+/* 知识库的几种列表和条目页：和知识树是同一张纸。读的字用宋体，按钮、标注、数字用系统字。 */
+.kb-lib { position: relative; width: 100%; height: 100%; }
+/* 和主题页一样：滚动区铺到顶，从工具栏下面钻过去；底下淡出，提问框在那儿 */
+.kb-lib-scroll {
+  position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--kb-page-top) 0 var(--kb-page-foot);
+  scroll-padding-block: var(--kb-page-top) var(--kb-page-foot);
+  mask-image: linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
+}
+
+/* 一组的名字竖着写在左边，往下滚时停在顶上一直看得见 */
+.kb-shelf {
+  position: sticky; top: var(--kb-page-top); display: inline-block; margin: 0; writing-mode: vertical-rl;
+  font: var(--type-kb-shelf); letter-spacing: .04em; white-space: nowrap; color: var(--c-text);
+}
+.kb-shelf small {
+  margin-top: var(--kb-s10); text-combine-upright: all; -webkit-text-combine: horizontal;
+  font: var(--type-caption); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--c-text-2);
+}

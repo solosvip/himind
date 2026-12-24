@@ -33,7 +33,7 @@ import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../it
 import { InboxPage, useInbox } from '../../inbox';
 import { IntakeSheet } from '../../intake';
 import { goEntry, useKb } from '../../kb';
-import { knownName, useTopicTotal } from '../../knowledge';
+import { knownName, useKbCount } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
 import {
   authorPage,
@@ -288,7 +288,7 @@ export function App({ shell }: { shell: WindowShell }) {
 
   const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, directory };
   const listCount = listed && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
-  const kbTotal = useTopicTotal(shell, kbHere && !nav.page.path.length);
+  const kbTotal = useKbCount(shell, kbHere, nav.page.path);
   const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, list: listCount };
   const pane = paneOf(at, source.look, counts);
   const titleHere = !listed || collected.size > 0 || trash || category !== null || author !== null || search ? titleOf(nav.page) : '';

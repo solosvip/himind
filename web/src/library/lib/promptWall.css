@@ -1,0 +1,60 @@
+/* 提示词墙（定稿 走向一.html 的「复制」那一页）。摆放归卡片墙（long-list），这里是卡片长什么样和分组的名字。 */
+.kb-wall {
+  --wall-col-min: var(--kb-card-col);
+  --wall-col-w: var(--kb-card-col);
+  --wall-col-max: var(--kb-peek-list);
+  --wall-gap: var(--kb-wall-gap);
+  --wall-vgap: var(--kb-wall-vgap);
+  --wall-pad: var(--sp-24);
+  --wall-cols-min: 2;
+  --wall-apart: var(--kb-shelf-gap);
+}
+.kb-wall[data-sections] { --wall-lead: var(--kb-shelf-w); }
+
+.kb-card { position: absolute; box-sizing: border-box; }
+.kb-open {
+  display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text);
+  text-align: left; cursor: pointer; border-radius: var(--r-float);
+}
+.kb-see { position: relative; display: block; overflow: hidden; border-radius: var(--r-float); }
+.kb-see[data-text] { background: var(--c-kb-tpl); }
+.kb-see::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--sh-image-edge);
+  pointer-events: none; transition: background-color var(--dur-fast) linear;
+}
+.kb-open:hover .kb-see::after { background: color-mix(in srgb, var(--c-kb-ink) 5%, transparent); }
+.kb-see > .picture { width: 100%; height: auto; }
+.kb-see img { object-position: 50% 0; }
+.kb-words {
+  display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; margin: var(--sp-16) var(--sp-16) var(--kb-s14);
+  font: var(--type-kb-card-words); color: var(--c-kb-words); white-space: pre-line; overflow-wrap: anywhere;
+}
+.kb-words mark { background: none; color: var(--c-kb-green-text); font-weight: 500; }
+
+/* 片子多长线就多长，换一次镜头打一个结 */
+.kb-cuts { display: block; padding: 0 var(--sp-16) var(--sp-16); }
+.kb-cuts > span { position: relative; display: block; height: var(--kb-card-cuts); }
+.kb-cuts > span::before { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - .5px); height: 1px; background: var(--c-kb-silk-2); }
+.kb-cuts > span::after {
+  content: ''; position: absolute; right: calc(var(--kb-s5) / -2); top: calc(50% - var(--kb-s5) / 2); width: var(--kb-s5); height: var(--kb-s5);
+  border-radius: 50%; background: var(--c-kb-silk-2);
+}
+.kb-cuts u { position: absolute; top: 0; width: 1px; height: var(--kb-card-cuts); background: var(--c-kb-silk-2); text-decoration: none; }
+.kb-cuts[data-picture] {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: var(--kb-s30) var(--kb-s14) var(--sp-12);
+  background: linear-gradient(transparent, var(--c-kb-shade));
+}
+.kb-cuts[data-picture] > span::before, .kb-cuts[data-picture] > span::after, .kb-cuts[data-picture] u { background: var(--c-on-scrim); }
+
+.kb-open b { display: block; margin-top: var(--sp-12); font: var(--type-kb-card); text-wrap: balance; }
+.kb-open i { display: block; margin-top: var(--sp-4); font: var(--type-kb-card-say); font-style: normal; color: var(--c-kb-say); text-wrap: pretty; }
+.kb-open small { display: block; margin-top: var(--sp-6); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+
+.kb-copy {
+  position: absolute; right: var(--sp-8); top: var(--sp-8); display: inline-flex; gap: var(--kb-s5); align-items: center; height: var(--sp-32);
+  padding: 0 var(--sp-12) 0 var(--kb-s10); border: 0; border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-control);
+  appearance: none; font: var(--type-ui-medium); color: var(--c-text); cursor: pointer; opacity: 0; transition: opacity var(--dur-fast) linear;
+}
+.kb-card:hover .kb-copy, .kb-card:focus-within .kb-copy, .kb-copy[data-done] { opacity: 1; }
+.kb-copy[data-done] { color: var(--c-kb-green-text); }
+.kb-copy:hover { background: var(--c-kb-tpl); }

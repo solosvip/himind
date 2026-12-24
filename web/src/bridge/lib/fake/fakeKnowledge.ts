@@ -4,6 +4,7 @@ import type { WireItem } from '../protocol';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
 import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage } from './fakeKnowledgeTopic';
+import { answerLibrary } from './fakeLibrary';
 
 /** 存下的时间分成几组：八个星期 */
 const WEEKS = ['11-02', '11-09', '11-16', '11-23', '11-30', '12-07', '12-14', '12-21'].map((day) => `2026-${day}`);
@@ -187,6 +188,8 @@ export function answerKnowledge(
 ): { status: number; body: unknown } | null {
   if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return answerChange(body, pathTo);
   if (method !== 'GET') return null;
+  const library = answerLibrary(method, path, query, items);
+  if (library) return library;
   if (path === KNOWLEDGE_TREE_PATH) return { status: 200, body: fakeTree() };
   if (path === KNOWLEDGE_TOPIC_PATH) {
     const id = query.get('id') ?? '';

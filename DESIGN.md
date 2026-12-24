@@ -193,6 +193,9 @@
   c-kb-mark-weak: "#4A5A50"   # 说法标记的叶子：单一来源、观点
   c-kb-quote: "#45504A"   # 依据里的原话、补列的说法
   c-kb-tpl: "#F6F8F5"   # 正文里引用块的底
+  c-kb-words: "#4D584F"   # 提示词卡片没有图时的原文
+  c-kb-say: "#5C665F"   # 卡片和格子里题目下面那一句
+  c-kb-shade: rgba(20, 28, 22, .5)   # 提示词卡片配图底下那一层暗，白线才看得见
   type-kb-h1: 900 40px/54px var(--font-serif)   # 主题页的题目
   type-kb-gist: 400 21px/36px var(--font-serif)   # 题目下面那一段总结
   type-kb-body: 400 18px/34px var(--font-serif)   # 主题页正文
@@ -220,6 +223,12 @@
   type-kb-tpl: 400 15px/27px var(--font-sans)   # 引用块里的字
   type-kb-side: 400 13px/21px var(--font-sans)   # 依据那一栏
   type-kb-tally: 400 13px/20px var(--font-sans)   # 题目下面那排标记数
+  # 知识库的五种列表和条目页
+  type-kb-shelf: 900 28px/34px var(--font-serif)   # 列表里一组的名字（竖着写在左边）
+  type-kb-card: 900 18px/27px var(--font-serif)   # 提示词卡片的题目
+  type-kb-card-say: 400 14px/22px var(--font-sans)   # 卡片题目下面那一句
+  type-kb-card-words: 400 13px/21px var(--font-sans)   # 没有图的卡片上的原文
+  type-kb-face: 900 19px/1 var(--font-serif)   # 工具那一格左边的首字
   type-kb-code: 400 14px/1 var(--font-mono)   # 正文里的代码
   type-kb-pre: 400 13px/1.7 var(--font-mono)   # 正文里的代码块
 
@@ -503,6 +512,13 @@
   kb-s52: 52px
   kb-peek-w: 324px   # 知识树停在叶子上出的小卡多宽
   kb-peek-list: 340px   # 小卡里的名单最高多高，再多在里面滚
+  # 知识库的五种列表
+  kb-shelf-w: 76px   # 一组的名字占左边这么宽
+  kb-shelf-gap: 64px   # 组和组之间
+  kb-wall-gap: 24px   # 提示词墙列和列之间
+  kb-wall-vgap: 34px   # 提示词墙上下两张之间
+  kb-card-col: 234px   # 提示词卡片一列最窄
+  kb-card-cuts: 9px   # 片长那根线的高（换一次镜头打一个结）
 
 零件的状态:
   disabled-opacity: .45   # 强调色底的按钮、开关不能点时整颗变淡（灰底的按钮不能点时是字变淡）
