@@ -1,6 +1,6 @@
 // 原版里要标黄的那几处（公众号、普通网页的原版共用）：告诉框里那一段标哪几句（frameMarks.ts），照它说的那一块放一个看不见的记号。
-// 标黄、滚到眼前归详情（search 的 useDetailHits）管，框里它看不进去：认这个记号（data-hit），和窗口里找到的一起算。
-// 框里还没回话时放的是 data-hit-late：详情先等着，不急着滚到下面文字稿里的那一处；一直不回话的不等了。
+// 标黄、滚到眼前归详情（search 的 useDetailHits）管，框里它看不进去：认这个记号（data-mark-spot），和窗口里找到的一起算。
+// 框里还没回话时放的是 data-mark-late：详情先等着，不急着滚到下面文字稿里的那一处；一直不回话的不等了。
 // 回话对得上号才作数：换一个词搜的那一下详情会乱排一两帧，框里会照上一个词、照那一瞬的宽再说一回，照它滚就滚到不相干的地方（2026-12-24）。
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { pageMarks, type PageMarked } from './pageMessages';
@@ -44,12 +44,12 @@ export function useFrameMarks(frame: RefObject<HTMLIFrameElement | null>, { mark
   /** 框整个缩小着的时候（老网站），位置照缩小的比例算。两种记号各用各的 key：换的时候是换掉一个元素，不是改几个属性——详情只看元素多了少了 */
   const spot = (scale = 1) => {
     if (!marks?.length) return null;
-    if (answer?.ask !== ask || Math.abs(answer.width - width) > 1) return gaveUp === ask ? null : <i key="late" hidden data-hit-late="" />;
+    if (answer?.ask !== ask || Math.abs(answer.width - width) > 1) return gaveUp === ask ? null : <i key="late" hidden data-mark-late="" />;
     if (!answer.box) return null;
     const { left, top, width: wide, height } = answer.box;
     const place = { '--hit-l': left, '--hit-t': top, '--hit-w': wide, '--hit-h': height };
     const vars = Object.fromEntries(Object.entries(place).map(([name, value]) => [name, `${value * scale}px`]));
-    return <i key="hit" className="original-hit" aria-hidden="true" data-hit="" style={vars as CSSProperties} />;
+    return <i key="hit" className="original-hit" aria-hidden="true" data-mark-spot="" style={vars as CSSProperties} />;
   };
   return { tell, hear: setAnswer, spot };
 }

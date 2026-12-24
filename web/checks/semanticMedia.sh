@@ -48,8 +48,8 @@ ab eval "(() => { const f = window.__fakeShell, p = $M.pic;
   f.setDetail($M.a, base($M.a, { root: { media: [image('1.webp', '#a65b7f'), image('2.webp', '#5b7fa6')] } }));
   f.setDetail($M.b, base($M.b, { root: { media: [{ kind: 'video', width: 1280, height: 720, src: p(1280, 720, '#5b7fa6'), state: 'done', file: '1.mp4',
     video: { file: '1.mp4', state: 'done', src: $M.webm, lines: 720, qualities: [] } }] } }));
-  // 正文很长：评论里那张在第一屏下面，要滚过去才看得见
-  f.setDetail($M.c, base($M.c, { root: { text: Array.from({ length: 60 }, (_, n) => '海边的日落，第 ' + (n + 1) + ' 行').join('\n') },
+  // 正文很长：评论里那张在第一屏下面，要滚过去才看得见；头一行里正好也有搜的那个词
+  f.setDetail($M.c, base($M.c, { root: { text: Array.from({ length: 60 }, (_, n) => (n ? '海边的日落，第 ' : '海边日落，第 ') + (n + 1) + ' 行').join('\n') },
     comments: [{ by_author: false, replies: [], post: { id: 'c1', url: 'https://x.com/someone/status/91', author_handle: 'someone', author_name: '路人', text: '我也拍到了', media: [image('9.webp', '#7fa65b')] } }] }));
   f.setDetail($M.d, base($M.d, { root: { quote: [{ id: 'q1', url: 'https://x.com/other/status/92', author_handle: 'other', author_name: '别人', text: '原来那条',
     media: [image('3.webp', '#5ba67f'), image('4.webp', '#a6a65b')] }] } }));
@@ -109,7 +109,12 @@ expect "点开两张图的那条：详情里第二张框起来（防：点开还
 ab eval "$M.openRow($M.c); true" >/dev/null
 expect "点开评论里有图的那条：「其他人的评论」自己展开（防：命中的图收在折起来的评论里，看不见）" "$M.detail()?.querySelector('.replies-toggle')?.getAttribute('aria-expanded') === 'true'"
 expect "评论里那张框起来、滚到看得见（正文很长，它本来在第一屏下面）（防：点开了还要往下翻着找）" "(() => { const cell = $M.detail()?.querySelector('.reply .tw-media-cell[data-hit]'); return $M.ring(cell) && $M.scroller().scrollTop > 0 && $M.seen(cell); })()"
-ab eval "$M.scroller().scrollTop = 0; true" >/dev/null
+# 过十几帧再看：标黄那边要等排版停稳几帧才滚
+later() { ab eval "(async () => { $1; for (let i = 0; i < 16; i++) await new Promise(requestAnimationFrame); return true; })()" >/dev/null }
+later ""
+check "正文头一行也有搜的词：标黄，还停在命中的那张（防：搜的是图，一点开却停在字那里）" \
+  "CSS.highlights.get('search-hit')?.size > 0 && $M.scroller().scrollTop > 0 && $M.seen($M.detail().querySelector('.reply .tw-media-cell[data-hit]'))"
+later "$M.scroller().scrollTop = 0"
 check "只滚一回：自己滚回顶上，不再被拉回去（防：想看正文，一动就被拽回那张图）" "$M.scroller().scrollTop === 0"
 ab eval "$M.openRow($M.d); true" >/dev/null
 expect "点开引用里有图的那条：引用卡片里命中的第二张框起来（防：引用里的图点开找不到是哪张）" "(() => { const quote = $M.detail()?.querySelector('.td-quote'); return !!quote && $Q.same($M.framed(quote), [1]) && $M.ring($M.cells(quote)[1]); })()"

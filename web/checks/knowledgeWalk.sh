@@ -167,7 +167,7 @@ ab set viewport 1440 900 >/dev/null
 # 原版装在单独的框里，标黄由框里那一段做（original-page 的 frameMarks.ts）；假原版和窗口同源，看得到框里面
 framed="[...(document.querySelector('.detail-pane .detail-body:not(.detail-ghost) iframe')?.contentWindow.CSS.highlights.get('himind-mark') ?? [])]"
 framed="$framed.map(String).join()"
-spot="document.querySelector('.detail-pane .detail-body:not(.detail-ghost) [data-hit]')?.getBoundingClientRect()"
+spot="document.querySelector('.detail-pane .detail-body:not(.detail-ghost) [data-mark-spot]')?.getBoundingClientRect()"
 in_sight="(() => { const at = $spot; return !!at && at.height > 0 && at.top >= $S.px('--pane-top') && at.bottom < innerHeight - 60 || JSON.stringify(at); })()"
 quote="document.querySelector('.tp-proof blockquote p .tp-go')"
 from_wechat="window.__fakeShell.items.find((item) => item.source === 'wechat')"

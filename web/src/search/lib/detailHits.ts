@@ -6,7 +6,8 @@
 // 搜索那一下详情这一栏会有一两帧排得乱（内容一下子高出好几倍），那时量的位置不准，会滚到不相干的地方（2026-11-28 截图对比查出来的）。
 // 从知识库点原话过来的（quoted）标的是一句话：只标它自己那一处，不像搜的词那样处处都标。哪几处要标归 marks 模块找。
 // 公众号、普通网页的原版装在单独的框里，这里看不进去：框里那一段自己标（original-page 的 frameMarks），在那一处放一个看不见的记号
-// （data-hit），滚的时候和这里找到的一起算；它还没说在哪时（data-hit-late）先等着。
+// （data-mark-spot），滚的时候和这里找到的一起算；它还没说在哪时（data-mark-late）先等着。
+// 照图、照视频搜到的，详情自己滚到框着的那一格（data-hit，tweet 的 scrollToFocus）：词照样标黄，这里不再滚，两边都滚会抢（2026-12-24）。
 import { useEffect, type RefObject } from 'react';
 import { findMarks } from '../../marks';
 import './detailHits.css';
@@ -32,9 +33,11 @@ export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: re
     /** 最近一次画的那几处 */
     let ranges: Range[] = [];
     /** 看得见的那几处，从上到下：这里画的，连同原版框里标的 */
-    const seen = () => [...ranges, ...root.querySelectorAll('[data-hit]')].filter(shown).sort((a, b) => topOf(a) - topOf(b));
+    const seen = () => [...ranges, ...root.querySelectorAll('[data-mark-spot]')].filter(shown).sort((a, b) => topOf(a) - topOf(b));
     /** 原版框里的还没说在哪：先等它，说了这一块会变，再来 */
-    const late = () => root.querySelector('[data-hit-late]') !== null;
+    const late = () => root.querySelector('[data-mark-late]') !== null;
+    /** 有框着的那一格：滚到它那里，不归这里 */
+    const framed = () => root.querySelector('[data-hit]') !== null;
     // 排版连着 STEADY 帧不变（内容多高、这一栏多宽多高）再滚；一直在变的，等满 SETTLE_MAX 帧也滚
     const settle = (last = '', same = 0, waited = 0) => {
       settling = requestAnimationFrame(() => {
@@ -45,6 +48,7 @@ export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: re
         const places = seen();
         if (!places.length || late()) return;
         scrolled = true;
+        if (framed()) return;
         reveal(root, places[0]!, quoted ? places.at(-1)! : places[0]!);
       });
     };
