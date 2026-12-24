@@ -120,7 +120,7 @@ actor AIModelBook {
                 // 选的时候弹的那句里写着收藏原因（第 14 张），一起同意了
                 if use.agree { stored.agreeReasons(to: model) }
                 guard !stored.needsAgreement(for: model, in: stored.agreed) else {
-                    throw Rejection(status: 409, message: "自动归类会把新收藏的文字发给它，需要你先同意")
+                    throw Rejection(status: 409, message: "自动归类和挑拆解方向会把收藏的文字发给它，需要你先同意")
                 }
             } else if online?.format != nil {
                 throw Rejection.badRequest("决策模型只能用于自动归类")

@@ -47,6 +47,17 @@ import Testing
         #expect(Set(asked) == Set(Knowledge.Change.Action.allCases.map(\.rawValue)))
     }
 
+    @Test("「拆」那几样：读得进、写回去一样") func extracts() throws {
+        let sample = try sample("extract")
+        func each<Message: Codable>(_ type: Message.Type, _ name: String) throws {
+            for (at, one) in try #require(sample[name] as? [Any]).enumerated() { try same(type, one, "extract \(name) \(at)") }
+        }
+        try each(Knowledge.ExtractPlan.self, "plan")
+        try each(Knowledge.ExtractTry.self, "tried")
+        try same(Knowledge.ExtractStarted.self, #require(sample["started"]), "extract started")
+        try same(Knowledge.ExtractJobs.self, #require(sample["jobs"]), "extract jobs")
+    }
+
     private func cases<Request: Codable, Reply: Codable>(_ name: String, _ request: Request.Type, _ reply: Reply.Type) throws {
         for one in try #require(sample(name)["cases"] as? [[String: Any]]) {
             let title = "\(name) \(one["name"] ?? "")"

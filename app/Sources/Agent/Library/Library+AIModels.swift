@@ -44,6 +44,7 @@ extension Library {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try database.setSetting(Self.aiModelsKey, String(decoding: try encoder.encode(stored), as: UTF8.self))
+        splitBell.ring()
         return stored
     }
 }

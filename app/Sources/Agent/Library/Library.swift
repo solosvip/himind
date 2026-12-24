@@ -50,6 +50,8 @@ actor Library {
     nonisolated let semanticBell = Bell()
     /// 有新排上等着判断该放哪个分类的、快速决策换了模型：按一下，自动放分类那件活（AutoFiler）醒过来
     nonisolated let filingBell = Bell()
+    /// 模型设置改过了：「拆」停住的队伍接上（Library+AIModels）
+    nonisolated let splitBell = Bell()
     /// 用户在「尚未归类」顶上点了「查找」：按一下，新建分类以后找一遍那件活（CategoryFinder）醒过来
     nonisolated let findingBell = Bell()
     /// 找一遍正等着接口缓过来（CategoryFinder 等的时候写上，接着问时擦掉）：在找的那几行带上它，窗口写「稍后自动继续」

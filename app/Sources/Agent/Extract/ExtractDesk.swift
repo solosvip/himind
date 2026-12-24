@@ -1,0 +1,139 @@
+import Foundation
+
+// 窗口对「拆」问的、点的（知识库第 02 张）：打开小窗要的几样、开始、进度、AI 的原话。真正干活的是 Extractor，试跑在 ExtractTrials。
+actor ExtractDesk {
+    private let library: Library
+    private let models: AIModelBook
+    private let extractor: Extractor
+    private let picker: ExtractPicker
+
+    init(library: Library, models: AIModelBook, extractor: Extractor) {
+        self.library = library
+        self.models = models
+        self.extractor = extractor
+        picker = ExtractPicker(library: library, models: models)
+    }
+
+    private static let gone = "找不到这条收藏，可能已被删除"
+    private static let noJob = "找不到这件任务"
+
+    private func items(_ keys: [String]) async throws -> [Int64] {
+        var items: [Int64] = []
+        for key in keys {
+            guard let item = try await library.extractItem(key) else { throw Rejection(status: 404, message: Self.gone) }
+            items.append(item)
+        }
+        guard !items.isEmpty else { throw Rejection(status: 400, message: "要带上 keys") }
+        return items
+    }
+
+    private func noModel() async -> String? {
+        do {
+            return try await models.asker(for: .knowledgeSplit) == nil ? Extractor.noModel : nil
+        } catch {
+            return (error as? Rejection)?.message ?? "读不出所选模型的密钥"
+        }
+    }
+
+    /// wait：快速决策还没想好时等它一会儿
+    func plan(_ keys: [String], wait: Bool) async throws -> Knowledge.ExtractPlan {
+        let items = try await items(keys)
+        let directions = try await library.knowledgeDirections().directions.filter(\.on)
+        let pick = await picker.pick(items, directions, wait: wait)
+        var plan = Knowledge.ExtractPlan(checked: pick.answer?.checked ?? directions.filter(\.preset).map(\.id), why: pick.answer?.why,
+                                         thinking: pick.thinking ? true : nil, cannot: await noModel())
+        if keys.count == 1 {
+            let had = try await library.extractHad(keys[0])
+            plan.split = had.isEmpty ? nil : had
+        }
+        for item in items {
+            switch try await library.extractReady(item) {
+            case .untranscribed, .transcribing: plan.note = "这条视频还没转成文字，开始后先转成文字，再拆"
+            case .ready(let unheard) where unheard > 0: plan.note = "这条视频还没转成文字，只能照标题和简介拆"
+            default: continue
+            }
+            break
+        }
+        return plan
+    }
+
+    func start(_ keys: [String], directions: [String]) async throws -> Knowledge.ExtractStarted {
+        if let why = await noModel() { throw Rejection(status: 409, message: why) }
+        let known = Set(try await library.knowledgeDirections().directions.map(\.id))
+        var wanted: [String] = []
+        for direction in directions where !wanted.contains(direction) {
+            guard known.contains(direction) else { throw Rejection(status: 404, message: "找不到这个拆解方向，可能已被删除") }
+            wanted.append(direction)
+        }
+        guard !wanted.isEmpty else { throw Rejection(status: 400, message: "要选至少一个拆解方向") }
+        var jobs: [Knowledge.ExtractStarted.One] = []
+        for (key, item) in zip(keys, try await items(keys)) {
+            jobs.append(.init(id: try await library.addExtract(item, directions: wanted).name, key: key))
+        }
+        await extractor.carryOn()
+        return .init(jobs: jobs)
+    }
+
+    /// key 给了只回这一条最近的那一件
+    func jobs(_ key: String?) async throws -> Knowledge.ExtractJobs {
+        var found = try await library.listedExtracts()
+        if let key {
+            guard let item = try await library.extractItem(key) else { throw Rejection(status: 404, message: Self.gone) }
+            found = try await library.extractJob(item: item).map { [$0] } ?? []
+        }
+        let ahead = Dictionary(uniqueKeysWithValues: try await library.openExtracts().enumerated().map { ($1.id, $0) })
+        let stopped = try await library.extractStopped()
+        var jobs: [Knowledge.ExtractJob] = []
+        for job in found {
+            guard let name = try await library.extractName(job.item) else { continue }
+            jobs.append(Self.message(job, name, ahead: ahead[job.id], stopped: stopped))
+        }
+        return .init(jobs: jobs)
+    }
+
+    static func message(_ job: ExtractRecords.Job, _ name: (key: String, title: String), ahead: Int?, stopped: String?) -> Knowledge.ExtractJob {
+        let report = job.report
+        let state: Knowledge.ExtractJob.State = switch job.state {
+        case .queued: .queued
+        case .running: job.stage == .splitting ? .splitting : .reading
+        case .done: .done
+        case .failed: .failed
+        case .canceled: .canceled
+        }
+        func orNil<T>(_ list: [T]) -> [T]? { list.isEmpty ? nil : list }
+        var message = Knowledge.ExtractJob(id: job.name, key: name.key, title: name.title, directions: report.directions, state: state, at: job.updatedAt)
+        if state == .queued {
+            (message.ahead, message.waits, message.until, message.why) = (ahead ?? 0, job.waits, job.until, stopped)
+        }
+        if state == .splitting { message.doing = job.todo.first }
+        if state == .failed { message.why = job.why }
+        message.made = orNil(report.made)
+        message.nothing = orNil(report.nothing)
+        message.missed = orNil(report.missed.map { Knowledge.ExtractJob.Missed(direction: $0.direction, why: $0.why, heard: $0.heard == nil ? nil : true) })
+        message.dropped = orNil(report.dropped)
+        message.unseen = report.unseen > 0 ? report.unseen : nil
+        message.unheard = report.unheard > 0 ? report.unheard : nil
+        if report.asks > 0 {
+            message.spent = .init(asks: report.asks, sent: report.sent, got: report.got, cost: report.cost.map { Double($0) / 1_000_000 })
+        }
+        return message
+    }
+
+    func heard(_ name: String, direction: String) async throws -> String {
+        guard let id = ExtractRecords.Job.id(name), let job = try await library.extractJob(id),
+              let text = job.report.missed.first(where: { $0.direction == direction })?.heard else {
+            throw Rejection(status: 404, message: "没有存下这一回的原话")
+        }
+        return text
+    }
+
+    func cancel(_ name: String) async throws {
+        guard let id = ExtractRecords.Job.id(name), try await library.extractJob(id) != nil else { throw Rejection(status: 404, message: Self.noJob) }
+        try await extractor.cancel(id)
+    }
+
+    func retry(_ name: String) async throws {
+        guard let id = ExtractRecords.Job.id(name), try await library.extractJob(id) != nil else { throw Rejection(status: 404, message: Self.noJob) }
+        try await extractor.retry(id)
+    }
+}

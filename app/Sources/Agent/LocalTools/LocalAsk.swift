@@ -115,7 +115,7 @@ actor LocalAsk {
         case .timeout:
             let started = exchange.started
             let waited = Self.span(started ? limits.patience.quiet ?? limits.patience.first : limits.patience.first)
-            return .failure(.init(message: "\(spec.name) 响应超时：\(waited)内\(started ? "没有新的回复" : "未开始回复")，已停止"))
+            return .failure(.init(message: "\(spec.name) 响应超时：\(waited)内\(started ? "没有新的回复" : "未开始回复")，已停止", reach: .unsure))
         case .cancelled:
             return .failure(.init(message: "已取消"))
         case .enough, nil:

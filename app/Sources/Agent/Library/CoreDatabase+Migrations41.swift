@@ -65,5 +65,23 @@ extension CoreDatabase {
         """,
         // 知识库（v0.4.719，docs/adr/0022）：拆出来的条目、知识树、一回一回的改动。表多，另放一个文件；一样只加不改
         KnowledgeTables.step,
+        // 知识库第 02 张（v0.4.722）：拆的队伍，一条收藏一行。todo 是还没拆的方向（照先后），report 是做成了什么、花了多少；
+        // position 是排队先后（重来的排到最后）；why 是没成的原因，waits、until 是在等什么、知道的话等到几点
+        """
+        CREATE TABLE kb_jobs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          item INTEGER NOT NULL UNIQUE REFERENCES items(id) ON DELETE CASCADE,
+          state TEXT NOT NULL,
+          todo TEXT NOT NULL,
+          stage TEXT,
+          report TEXT NOT NULL,
+          why TEXT,
+          waits TEXT,
+          until TEXT,
+          position INTEGER NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX kb_jobs_queue ON kb_jobs(state, position);
+        """,
     ]
 }

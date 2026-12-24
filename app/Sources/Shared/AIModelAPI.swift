@@ -36,6 +36,10 @@ public enum AIModelAPI {
         case tidyTranscript
         /// 快速决策：判断一条收藏该放进哪个分类（快速决策和技能第 10 张）。只有它能用决策模型，也只有它选用以前要用户点一回同意
         case quickDecide
+        /// 知识库拆解：照拆解方向把一条收藏拆成条目（知识库第 02 张）
+        case knowledgeSplit
+        /// 知识树沉淀：把拆出来的说法归到知识树上、查证（知识库第 05 张）
+        case knowledgeSettle
     }
 
     /// 决策模型照哪一家的写法问（快速决策和技能第 10 张；各家的写法见 Agent 的 DecisionClient）。
