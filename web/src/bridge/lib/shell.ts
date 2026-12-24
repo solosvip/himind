@@ -38,7 +38,7 @@ import { MAX_SAVE_NAME, parseSaved, type ImageFormat } from './saveProtocol';
 import { exportApi, type ExportApi } from './exportProtocol';
 import { startApi, type StartApi } from './startProtocol';
 import { statsApi, type StatsApi } from './statsProtocol';
-import { knowledgeApi, type KnowledgeApi } from './knowledge/api';
+import { knowledgeShell, type KnowledgeShell } from './knowledge/shell';
 import { MARK_PATH, parseMarked, parseTallies, TALLIES_PATH, type Filter, type Mark, type Tallies } from './markProtocol';
 import { categoryApi, type CategoryApi } from './categoryApi';
 import { AUTHORS_PATH, parseAuthor, parseAuthors, parseProfile, PIN_PATH, PROFILE_PATH, type Author, type Profile } from './authorProtocol';
@@ -245,7 +245,7 @@ export interface Shell extends LocalFilesApi {
 /** 整扇窗口拿到的外框：Shell 加上设置页用的那几条（列表那些模块只要 Shell） */
 export type { AIApi, SettingsApi, TranscribeApi };
 
-export interface WindowShell extends Shell {
+export interface WindowShell extends Shell, KnowledgeShell {
   settings: SettingsApi;
   ai: AIApi;
   /** 用 ChatGPT 订阅（本机 AI 工具第 05 张） */
@@ -263,7 +263,6 @@ export interface WindowShell extends Shell {
   start: StartApi;
   /** 设置「统计」（统计页第 01 张） */
   stats: StatsApi;
-  knowledge: KnowledgeApi;
 }
 
 export function createShell(transport: Transport): WindowShell {
@@ -353,7 +352,7 @@ export function createShell(transport: Transport): WindowShell {
   const setup = setupApi({ ask, read: (reply, parse, what) => read('library', reply, parse, what) });
   const start = startApi({ get, send });
   const stats = statsApi({ get });
-  const knowledge = knowledgeApi({ get, send });
+  const knowledge = knowledgeShell({ get, send });
   const exports = exportApi({ get, send, ask, read });
   const kb: KbApi = {
     read: () => get(KB_PATH, [], parseKb, '知识库'),
@@ -490,7 +489,7 @@ export function createShell(transport: Transport): WindowShell {
       return read('save', await ask((id) => ({ type: 'save', id, src, format, name: short, ...(folder && { folder }) })), parseSaved, '导出图片的结果');
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
-    settings, ai, chatgpt, phone, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, knowledge,
+    settings, ai, chatgpt, phone, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
   };
 }
 
