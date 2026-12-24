@@ -4,7 +4,7 @@ import type { WireItem } from '../protocol';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
 import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage } from './fakeKnowledgeTopic';
-import { answerLibrary } from './fakeLibrary';
+import { answerLibrary, listedTopic } from './fakeLibrary';
 import { fakeRecords } from './fakeRecords';
 
 /** 存下的时间分成几组：八个星期 */
@@ -18,7 +18,7 @@ const LIST_LIMIT = 400;
 /** 页面地址里要的是哪棵（检查里换着看） */
 function kindAsked(): FakeKind {
   const kind = new URLSearchParams(globalThis.location?.search ?? '').get('kbtree');
-  return kind === 'big' || kind === 'huge' ? kind : 'usual';
+  return kind === 'big' || kind === 'huge' || kind === 'empty' ? kind : 'usual';
 }
 
 /** 整棵树；full 是真时主题再多也带着名单（一层的页要从里面取） */
@@ -164,8 +164,16 @@ function findTopic(places: readonly Place[], id: string, above: Place[] = []): {
   return null;
 }
 
+/** 列表里的主题不在这棵树上：当作挂在头一个主干底下，两条以上收藏、写成了正文 */
+function listed(id: string, trunks: readonly Place[]): { held: Held; path: Place[] } | null {
+  const topic = listedTopic(id);
+  const near = topic && findTopic(trunks, trunks.flatMap(under)[0]?.id ?? '');
+  return near ? { held: { ...near.held, ...topic, items: 4, written: true }, path: near.path } : null;
+}
+
 function fakeTopic(id: string, items: readonly WireItem[]) {
-  const found = findTopic(fakeTree(kindAsked(), true).trunks as Place[], id);
+  const trunks = fakeTree(kindAsked(), true).trunks as Place[];
+  const found = findTopic(trunks, id) ?? listed(id, trunks);
   if (!found) return null;
   const siblings = (found.path.at(-1)!.list as Held[]).filter((one) => one.id !== id);
   // 树上的一处和一个主题都带着号和名字

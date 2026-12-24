@@ -28,9 +28,10 @@ const resplit = (item: SourceItem, direction: string) =>
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
 
-function Failed({ offline, message, again }: { offline: boolean; message: string; again(): void }) {
+/** 没要到：后台没开说后台，别的说清是哪一样打不开（主题、分支可能是被删掉、并走了） */
+function Failed({ offline, message, again, title = '无法读取知识库' }: { offline: boolean; message: string; again(): void; title?: string }) {
   return (
-    <EmptyState icon="alert" title={offline ? '无法连接后台' : '无法读取知识库'} note={message}>
+    <EmptyState icon="alert" title={offline ? '无法连接后台' : title} note={message}>
       <Button size="sm" onClick={again}>
         重试
       </Button>
@@ -55,7 +56,7 @@ function LevelPage({ shell, id }: { shell: WindowShell; id: string }) {
   const { branch, again } = useBranch(shell, id);
   const now = useMemo(() => new Date().toISOString(), [branch]);
   if (branch.phase === 'loading') return null;
-  if (branch.phase === 'failed') return <Failed offline={branch.offline} message={branch.message} again={again} />;
+  if (branch.phase === 'failed') return <Failed title="无法打开这个分支" offline={branch.offline} message={branch.message} again={again} />;
   if (!branch.value.groups.some((group) => group.topics)) {
     return <EmptyState icon="book" title={`「${branch.value.node.name}」下还没有主题`} />;
   }
@@ -67,7 +68,7 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
   const { topic, again } = useTopic(shell, id);
   const now = useMemo(() => new Date().toISOString(), [topic]);
   if (topic.phase === 'loading') return null;
-  if (topic.phase === 'failed') return <Failed offline={topic.offline} message={topic.message} again={again} />;
+  if (topic.phase === 'failed') return <Failed title="无法打开这个主题" offline={topic.offline} message={topic.message} again={again} />;
   return (
     <TopicView
       key={id}

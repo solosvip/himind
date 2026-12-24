@@ -6,15 +6,15 @@ mkdir -p $shots
 
 # 过渡走完、页面停稳
 walked() { ab wait --fn "!document.querySelector('.kb-walk')" >/dev/null 2>&1 || true; }
-# 进知识库
+# 进知识库；$1 是页面地址里多带的参数
 to_kb() {
-  open_shell "?sources=all"
+  open_shell "?sources=all${1:-}"
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
   ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 }
 # 从整棵树走进「咖啡」，点开头一个写成了正文的主题
 to_topic() {
-  to_kb
+  to_kb "${1:-}"
   ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
   ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click()" >/dev/null
   ab wait --fn "document.querySelectorAll('.kt-limb .kt-row').length > 3" >/dev/null 2>&1 || true
@@ -38,7 +38,7 @@ sheet_open="!!document.querySelector('.sheet-wrap:not([data-leaving]) .sheet')"
 
 if section 1 从主题页的一句; then
 ab set viewport 1440 900 >/dev/null
-to_topic
+to_topic '&kbquotes=real'
 # 换一句点着、往下滚一截，记下现在的样子
 ab eval "[...document.querySelectorAll('.tp-say')].filter((el) => !el.hasAttribute('data-on')).at(1).click()" >/dev/null
 ab wait --fn "!!document.querySelector('.tp-proof blockquote .tp-entry button')" >/dev/null 2>&1 || true
@@ -46,8 +46,10 @@ ab eval "document.querySelector('.tp-scroll').scrollTop = 100" >/dev/null
 steady "$topic_at"
 ab eval "window.__topic = $topic_at" >/dev/null
 ab screenshot "$shots/走查-主题页-点着一句.png" >/dev/null 2>&1
-ab eval "document.querySelector('.tp-proof blockquote .tp-entry button').click()" >/dev/null
-expect "右边依据里点那一份的标题：进知识库里那一份（防：看得到出处、点不进去）" "!!document.querySelector('.kb-en h1') && !document.querySelector('.tp')"
+title="document.querySelector('.tp-proof blockquote .tp-entry button')"
+ab eval "window.__title = $title.textContent; $title.click()" >/dev/null
+expect "右边依据里点那一份的标题：进知识库里那一份（防：看得到出处、点不进去，或者进错一份）" \
+  "document.querySelector('.kb-en h1')?.textContent === window.__title && !document.querySelector('.tp')"
 ab wait --fn "!!document.querySelector('.kb-en .kb-en-from')" >/dev/null 2>&1 || true
 ab eval "window.__entry = document.querySelector('.kb-en h1').textContent" >/dev/null
 ab eval "(document.querySelector('.kb-en .kb-quote button') ?? document.querySelector('.kb-en button.kb-en-from')).click()" >/dev/null

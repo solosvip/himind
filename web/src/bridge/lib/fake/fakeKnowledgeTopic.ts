@@ -1,6 +1,7 @@
 // 假外框的一个主题页：树上点哪个主题都照同一副内容编（冲咖啡的事，全是编的），换名字和它在树上的位置。
 // 来源指向假外框里真有的收藏，点得进去；只有一条收藏的主题只剩一个来源；没写成正文的只列说法。
 import type { WireItem } from '../protocol';
+import { lookEntry } from './fakeLibrary';
 
 export interface AskedTopic {
   id: string;
@@ -30,6 +31,18 @@ function sourcesOf(items: readonly WireItem[]) {
       state: gone ? 'deleted' : 'here',
     };
   });
+}
+
+/**
+ * 一处原话照页面地址里的 kbquotes 换样子：real 换成那条收藏里现成的头一句（去那条收藏能标亮）；
+ * old 是头一处后来改过、第二处在原文里找不到了；不带就是编的那一句
+ */
+function quoteShown(quote: string, nth: number, item: WireItem | undefined) {
+  const asked = new URLSearchParams(globalThis.location?.search ?? '').get('kbquotes');
+  if (asked === 'old' && nth === 0) return { text: quote, state: 'changed', now: `${quote}（后来改过）` };
+  if (asked === 'old' && nth === 1) return { text: quote, state: 'missing' };
+  const own = asked === 'real' ? item?.lead.split(/[\n。！？!?]/).find((part) => part.trim().length >= 6) : undefined;
+  return { text: own?.trim().slice(0, 60) ?? quote, state: 'found' };
 }
 
 interface Said {
@@ -106,14 +119,13 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
     why: said.why,
     supports: said.by
       .filter(([i]) => i < sources.length)
-      .map(([i, quote, against]) => ({
+      .map(([i, quote, against], nth) => ({
         claim: `c${said.id.slice(1)}${i}`,
-        entry: `e${String(i + 1).padStart(10, '0')}`,
-        title: ['手冲发酸，先磨细一格', '手冲水温怎么定', '一张冲煮参数表', '浅烘豆子为什么酸'][i]!,
+        ...lookEntry([1, 3, 8, 5][i]!),
         item: sources[i]!.key,
         relation: against ? 'against' : 'same',
         text: said.text,
-        quotes: [{ text: quote, state: 'found' }],
+        quotes: [quoteShown(quote, nth, items.find((item) => item.id === sources[i]!.id))],
       })),
     checked: (said.checked ?? []).map(([url, says]) => ({ url, says, on: '2026-12-20' })),
     edited_fields: [],

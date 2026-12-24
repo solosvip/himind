@@ -70,7 +70,7 @@
 #   knowledge.sh 知识库那几页（正式版里藏着；知识树、分支页、左栏，三种窗口大小，名字压不压、走进去走回来）
 #   knowledgeTopic.sh、knowledgeEdit.sh 主题页（点句子换依据、点来源去收藏再返回）和在页上改内容（标星、改名、改段落和句子、撤回）
 #   knowledgeSave.sh 存到知识库（小窗里勾哪几样、侧栏进度、进度窗口、做完说一声）；knowledgeSettings.sh 设置里的拆解方向
-#   knowledgeLibrary.sh 知识库的五种列表和条目页；knowledgeUpdates.sh 待归类和最近更新；knowledgeWalk.sh 主题→条目→原话走过去退回来、Esc 一层层收
+#   knowledgeLibrary.sh 列表和条目页；knowledgeUpdates.sh 待归类和最近更新；knowledgeWalk.sh 走过去退回来、Esc；knowledgeStates.sh 没开、在取、空着时；knowledgeScale.sh 三万条的速度
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
 #   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
@@ -337,7 +337,7 @@ chains=(
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"
   "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "xhsVideo" "douyinVideo"
-  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeTopic knowledgeEdit" "knowledgeWalk"
+  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeTopic knowledgeEdit" "knowledgeWalk" "knowledgeStates"
   "knowledgeLibrary" "knowledgeUpdates" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail"
   "restoreArticle" "wechatVideoText"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
@@ -346,10 +346,10 @@ browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then
   # 这一个只管排队、收结果：每串的记录先写进临时文件夹，哪串先跑完先把它整段印出来，不和别的串的混在一起
   # 这个文件夹里的检查脚本都得在 chains 里：新加的忘了写进去，就一直不跑、也没人发现。
-  # 不算的：入口自己、npm run check 的入口 check.sh、网页规模单跑的 listScale.sh
+  # 不算的：入口自己、npm run check 的入口 check.sh、网页规模单跑的 listScale.sh、knowledgeScale.sh
   listed=(${=chains})
   for f in $here/*.sh(N); do
-    [[ ${f:t:r} == (browserCheck|check|listScale|shotsKey) ]] && continue
+    [[ ${f:t:r} == (browserCheck|check|listScale|knowledgeScale|shotsKey) ]] && continue
     (( ${listed[(Ie)${f:t:r}]} )) || { print -r -- "✗ ${f:t} 不在 browserCheck.sh 的 chains 里：新加的脚本要写进去（自己开页的单独一串，接着别的的放进那一串），不然一直不跑"; rm -rf -- $work; exit 1; }
   done
   split_sections "${chains[@]}" || { rm -rf -- $work; exit 1; }
@@ -467,7 +467,7 @@ fi
 serve
 
 if [[ -n ${HIMIND_SCALE-} ]]; then
-  source $here/listScale.sh
+  source $here/listScale.sh; source $here/knowledgeScale.sh
   exit 0
 fi
 

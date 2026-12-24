@@ -82,6 +82,10 @@ function claimsOf(d: Direction, i: number) {
 }
 
 const topicAt = (t: number) => ({ id: `n${pad(301 + t)}`, name: TOPICS[t]! });
+/** 列表里一句连着的那个主题（不在编的那棵树上），主题页照它的名字编一页 */
+export const listedTopic = (id: string) => TOPICS.map((_, t) => topicAt(t)).find((one) => one.id === id);
+/** 知识点里的第几条：编号和标题，主题页的依据指到这几条上，点得进去 */
+export const lookEntry = (i: number) => ({ entry: idOf(DIRECTIONS.find((one) => one.use === 'look')!, i), title: pick(TITLES.look, i) });
 
 /** 这扇窗口里用户改过的：标星、改字、移出知识库 */
 const changes = new Map<string, { starred?: boolean; edited?: Record<string, string>; removed?: boolean }>();
