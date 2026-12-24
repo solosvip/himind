@@ -1,5 +1,5 @@
-// 条目页工具栏右边：上一条、下一条；星标、更多（改标题和摘要、移出知识库）。
-import type { Entry, WindowShell } from '../../bridge';
+// 条目页工具栏右边：上一条、下一条；星标、更多（改标题和摘要、重新拆解、移出知识库）。
+import type { Direction, Entry, SourceItem, WindowShell } from '../../bridge';
 import { changeKnowledge, neighbours, useDirections, useEntry, useEntryList } from '../../knowledge';
 import { kbPage, navBack, navReplace } from '../../nav';
 import { CapButton, Capsule, openMenu, showToast } from '../../parts';
@@ -7,6 +7,12 @@ import { useKeyText } from '../../shortcuts';
 import { setEditing } from './editing';
 
 export const turnTo = (id: string) => navReplace(kbPage(['entry', id]));
+
+/** 能不能照现在的说明重新拆一回：原来那条收藏还在，这个方向还开着 */
+export const canResplit = (entry: Entry, direction: Direction | undefined) => entry.item.state === 'here' && !!direction?.on;
+
+/** 重新拆解要开的小窗归上层：这里只说是哪条收藏、哪个方向 */
+export type Resplit = (item: SourceItem, direction: string) => void;
 
 async function remove(shell: WindowShell, entry: Entry): Promise<void> {
   const done = await changeKnowledge(shell, { op: 'remove', id: entry.id });
@@ -34,7 +40,7 @@ function Turn({ shell, entry, grouped }: { shell: WindowShell; entry: Entry; gro
   );
 }
 
-export function EntryTools({ shell, id }: { shell: WindowShell; id: string }) {
+export function EntryTools({ shell, id, onResplit }: { shell: WindowShell; id: string; onResplit: Resplit }) {
   const { entry } = useEntry(shell, id);
   const { directions } = useDirections(shell);
   if (entry.phase !== 'ready' || directions?.phase !== 'ready') return null;
@@ -46,6 +52,7 @@ export function EntryTools({ shell, id }: { shell: WindowShell; id: string }) {
       [
         { label: '改标题', onSelect: () => setEditing({ id, field: 'title' }) },
         { label: '改摘要', onSelect: () => setEditing({ id, field: 'summary' }) },
+        ...(canResplit(value, direction) ? [{ label: '重新拆解', onSelect: () => onResplit(value.item, value.direction.id) }] : []),
         { kind: 'separator' },
         { label: '移出知识库', danger: true, onSelect: () => void remove(shell, value) },
       ],
