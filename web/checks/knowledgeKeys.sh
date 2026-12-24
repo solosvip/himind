@@ -1,6 +1,6 @@
 # 网页检查：知识库几页从头到尾只用键盘走一遍（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
 # 每一页从最前头起一路按 Tab：走到的每一处都看得出走到了（外面有一圈，没滚出去、没躲到提问框底下）、念得出名字，
-# 一处不漏，先后和眼睛看的一样。读屏念什么，看浏览器真给读屏的那棵树（ab snapshot），不看网页里写了什么。
+# 一处不漏，先后和眼睛看的一样。工具栏排在最后：整个应用都是先内容、再提问框、最后工具栏（Pane 把它写在内容后面）。读屏念什么，看浏览器真给读屏的那棵树（ab snapshot），不看网页里写了什么。
 # Esc 一层层退在 knowledgeWalk.sh。图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
@@ -50,7 +50,7 @@ heard() {
 if section 1 左栏和知识树; then
 to_kb
 tab_through 左栏 .sb '.sb-top, .sb-search, .sb-nav, .sb-fix, .sb-scope, .sb-tasks, .sb-foot >'
-tab_through 知识树 .list-pane '.tb >, .kt-intro, .kt-name >, .kt-trunk >, .kt-ask >'
+tab_through 知识树 .list-pane '.kt-intro, .kt-name >, .kt-trunk >, .kt-ask >, .tb >'
 check "每根茎念得出它上面的叶子，合起来和左栏写的主题数一样多（防：只念分支的名字，不知道上面有什么）" \
   "$K.leavesSaid() === Number(document.querySelector('[data-kb-row=tree] .nav-row-count').textContent)"
 heard "叶子多的一根念前八片，再说一共多少；少的全念（防：停在一根茎上念半分钟）" .kt-field '冲煮：' '等10个主题' '保存：'
@@ -66,9 +66,9 @@ fi
 if section 2 分支页和主题页; then
 to_kb
 to_page .kt-trunk '.kt-limb .kt-row'
-tab_through 分支页 .list-pane '.tb >, .kt-group|.kt-row, .kt-ask >'
+tab_through 分支页 .list-pane '.kt-group|.kt-row, .kt-ask >, .tb >'
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
-tab_through 主题页 .list-pane '.tb >, .tp-src, .tp-more|.tp-undo|.tp-art, .tp-proof, .kt-ask >'
+tab_through 主题页 .list-pane '.tp-src, .tp-more|.tp-undo|.tp-art, .tp-proof, .kt-ask >, .tb >'
 heard "五种标记读屏都念得出来，跟着那一句（防：标记只画成一片叶子，或者只有颜色不一样）" .tp-art \
   '已证实：发酸先把豆子磨细一点' '单一来源：一次只动一样' '有争议：用刚烧开的水直接冲' '观点：浅烘本来就该带点酸' '有误：闷蒸要够一分钟' '单一来源豆子开封两周'
 no_page_errors "知识库：只用键盘走分支页和主题页"
@@ -97,15 +97,15 @@ if section 4 五种列表; then
 to_kb
 # 名单都有几十条、只画看得见的：各走头二十几处
 to_page '[data-kb-row=d0000000001]' .kb-wv
-tab_through 知识点 .list-pane '.tb >, .kb-wv-src|.kb-wv-says|.kb-wv-tops, .kt-ask >' 26
+tab_through 知识点 .list-pane '.kb-wv-src|.kb-wv-says|.kb-wv-tops, .kt-ask >, .tb >' 26
 to_page '[data-kb-row=d0000000002]' .kb-card
-tab_through 提示词 .list-pane '.tb >, .kb-card, .kt-ask >' 22
+tab_through 提示词 .list-pane '.kb-card, .kt-ask >, .tb >' 22
 to_page '[data-kb-row=d0000000003]' .kb-op
-tab_through 写作方法 .list-pane '.tb >, .kb-op, .kt-ask >' 14
+tab_through 写作方法 .list-pane '.kb-op, .kt-ask >, .tb >' 14
 to_page '[data-kb-row=d0000000004]' .kb-pi
-tab_through 选题 .list-pane '.tb >, .kb-pi, .kt-ask >' 18
+tab_through 选题 .list-pane '.kb-pi, .kt-ask >, .tb >' 18
 to_page '[data-kb-row=d0000000005]' .kb-tool
-tab_through 工具 .list-pane '.tb >, .kb-tool, .kt-ask >' 22
+tab_through 工具 .list-pane '.kb-tool, .kt-ask >, .tb >' 22
 no_page_errors "知识库：只用键盘走五种列表"
 fi
 
@@ -113,10 +113,10 @@ if section 5 条目页和小窗; then
 to_kb
 to_page '[data-kb-row=d0000000001]' .kb-wv
 to_page .kb-wv-src '.kb-en h1'
-tab_through 条目页-知识点 .list-pane '.tb >, .kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >'
+tab_through 条目页-知识点 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'
 to_page '[data-kb-row=d0000000002]' .kb-card
 to_page .kb-open '.kb-en h1'
-tab_through 条目页-提示词 .list-pane '.tb >, .kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >'
+tab_through 条目页-提示词 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'
 # 「存到知识库」那个小窗（条目页里叫「重新拆解」，是同一个）：焦点在窗口里转圈
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
 ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) [role^=menuitem]')" >/dev/null 2>&1 || true

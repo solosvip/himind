@@ -25,7 +25,7 @@ to_page() {
   ab wait --fn "!!document.querySelector('$2') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
   steady "document.getElementsByTagName('*').length"
 }
-# 现在开着的这一页叫 $1：每种纸上量一遍
+# 现在开着的这一页叫 $1：每种纸上量一遍（没量到几个字的也算没过）
 clear_on_paper() {
   check "$1：要读的字在每种纸上都过 4.5:1，叶子和线认得出（防：换一种纸、调透以后，绿字和小字糊进纸里）" "$K.everyPaper('.list-pane')"
   [[ -z ${HIMIND_KN_SHOTS-} ]] || ab screenshot "$HIMIND_KN_SHOTS/纸上-$1.png" >/dev/null 2>&1
@@ -48,7 +48,6 @@ to_page '[data-kb-row=waiting]' .kb-wts
 clear_on_paper 待归类
 to_page '[data-kb-row=recent]' .kb-feed
 clear_on_paper 最近更新
-check "每一页都真量到了字（防：选错地方，一个字没量也算过）" "$K.count() > 1500"
 no_page_errors "知识库：树和主题在每种纸上"
 fi
 
@@ -68,7 +67,6 @@ to_page '[data-kb-row=d0000000005]' .kb-tool
 clear_on_paper 工具
 to_page .kb-tool-open '.kb-en h1'
 clear_on_paper 条目页-工具
-check "每一页都真量到了字（防：选错地方，一个字没量也算过）" "$K.count() > 1500"
 no_page_errors "知识库：列表和条目在每种纸上"
 fi
 

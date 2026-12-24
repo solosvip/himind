@@ -37,6 +37,7 @@ window.__paper = (() => {
     const look = window.__look;
     return look.colorsOf(q('.win')).flatMap((c) => Object.values(look.GLASS.front).map((glass) => look.over(c, glass)));
   };
+  /** 这一页一共量到几处字 */
   let counted = 0;
   /** 这一块里要读的字，在现在这种纸上不到 4.5:1 的。底下垫着不透的块的（白卡片、按钮）和纸无关，不算；占位字、禁用的、退下去的陪衬、底下淡出去那一截也不算 */
   const faint = (selector) => {
@@ -89,8 +90,9 @@ window.__paper = (() => {
     return Math.round(Math.min(...names.flatMap((name) => grounds().map((base) => apart(look.tok(`--c-kb-${name}`), base)))));
   };
 
-  /** 这一块在每种纸上都量一遍；量完停在最难的那一种上，好拍一张看 */
+  /** 这一块在每种纸上都量一遍；量完停在最难的那一种上，好拍一张看。选错了地方、没几个字的也算没过 */
   const everyPaper = (selector) => {
+    counted = 0;
     // 换纸时字色跟着换：不等它慢慢变过去，当场就量到换好的
     const still = document.head.appendChild(document.createElement('style'));
     still.textContent = '*, ::before, ::after { transition: none !important; }';
@@ -102,7 +104,7 @@ window.__paper = (() => {
     lay(papers.find((one) => one.see && one.name.startsWith('米灰')) ?? papers.at(-1));
     getComputedStyle(q(selector)).color;
     still.remove();
-    return fine(bad);
+    return fine(counted < papers.length * 8 ? [`${papers.length} 种纸一共只量到 ${counted} 处字`, ...bad] : bad);
   };
 
   // —— 图上的白线：拍一张这一屏，看真画出来的点
@@ -136,5 +138,5 @@ window.__paper = (() => {
     return lows;
   };
 
-  return { readPapers, everyPaper, count: () => counted, filmLines };
+  return { readPapers, everyPaper, filmLines };
 })();
