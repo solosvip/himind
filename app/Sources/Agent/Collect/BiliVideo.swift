@@ -38,7 +38,7 @@ enum BiliFields {
 /// bvid、title、desc（简介原文）、pubdate（秒）、duration（秒）、pic（封面）、owner { mid, name, face }、
 /// stat { view, danmaku, reply, like, coin, favorite, share }、dimension { width, height, rotate }、
 /// pages [{ cid, page, part, duration, dimension }]、ugc_season { id, title }（在合集里才有）、redirect_url（番剧借视频页的地址才有）。
-/// tags 照页面是 [{ tag_name }]；page 是存的时候正在看第几集。字段 2026-12-23 在没登录的真页面上核对过。
+/// tags 照页面是 [{ tag_name }]；page 是存的时候正在看第几集，在封面上存的没有这一样。字段 2026-12-23 在没登录的真页面上核对过。
 /// 一个 BV 号一条，不管里面几集。番剧、课程不收。
 struct BiliVideo: Sendable {
     struct Part: Sendable, Equatable {
@@ -72,8 +72,8 @@ struct BiliVideo: Sendable {
     /// 所在合集的名字；不在合集里是 nil
     let collection: String?
     let tags: [String]
-    /// 存的时候正在看第几集（从 1 起）
-    let page: Int
+    /// 存的时候正在看第几集（从 1 起）；在封面上存的没在看，是 nil
+    let page: Int?
     let stat: Stat
 
     var url: String { Self.watch(id) }
@@ -116,7 +116,7 @@ struct BiliVideo: Sendable {
         let season = BiliFields.line(video["ugc_season"]["title"])
         collection = season.isEmpty ? nil : season
         tags = (raw["tags"].array ?? []).map { BiliFields.line($0["tag_name"]) }.filter { !$0.isEmpty }
-        page = max(BiliFields.count(raw["page"]) ?? 1, 1)
+        page = BiliFields.count(raw["page"]).map { max($0, 1) }
         let stat = video["stat"]
         self.stat = Stat(views: BiliFields.count(stat["view"]), likes: BiliFields.count(stat["like"]), coins: BiliFields.count(stat["coin"]),
                          favorites: BiliFields.count(stat["favorite"]), replies: BiliFields.count(stat["reply"]),

@@ -1,7 +1,7 @@
 # 插件检查的哔哩哔哩那一段（哔哩哔哩这条线第 03 张；跑检查.sh 在 YouTube 那一段后面 source 进来，用它的浏览器、后台和 check、act、
 # toast_has、saved_on_backend 这些小函数）。仿哔哩哔哩视频页上真点：视频下面那一排「分享」后面一格「保存」，和那四个一样大、一样的间距
 # （用户在小样里定的）；窄得放不下带字的一格时只留图标。点了交给后台的是页面上那一份里用得上的几样（和 app/Tests/Samples/BiliCollect.json 一样）。
-# 单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页、首页不放。
+# 单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页不放。首页、搜索结果的封面在 哔哩哔哩封面端到端.sh。
 node "$here/仿哔哩哔哩页面.mjs" "$bili_port" >"$work/bili-page.log" 2>&1 &
 bili_pid=$!
 wait_url "http://127.0.0.1:$bili_port/" 仿哔哩哔哩页面 "$work/bili-page.log"
@@ -42,9 +42,7 @@ bili_aligned() {
     && got.text.every((one) => near(one, 0)) && got.font && got.color === '$1') || JSON.stringify(got); })()"
 }
 
-# 一、首页、番剧页不放
-bili_open "/"
-check "哔哩哔哩：首页的卡片上没有按钮（封面上的按钮是第 04 张）" "!document.querySelector('.himind-save-button')"
+# 一、番剧页不放
 bili_open "/bangumi/play/ep1"
 sleep 1
 check "哔哩哔哩：番剧页长着一样的那一排，不放按钮（防：点了才说不收）" "!document.querySelector('.himind-save-button')"
@@ -84,7 +82,9 @@ act hover "h1"
 bili_settled
 check "哔哩哔哩：存好了，鼠标移开整项也是蓝的（和那一排点过赞的一个样子），圆里是勾" \
   "getComputedStyle(document.querySelector('$bili_row')).color === 'rgb(0, 174, 236)' && document.querySelector('$bili_row circle').style.fill !== ''"
-check "哔哩哔哩：存的时候没向外面要任何东西（防：页面上有的东西还去问哔哩哔哩）" "window.__blocked.length === 0 || JSON.stringify(window.__blocked)"
+check "哔哩哔哩：存的时候没向外面要任何东西（防：页面上有的东西还去问哔哩哔哩）" \
+  "fetch('/asked').then((reply) => reply.json())
+    .then((asked) => (asked.length === 0 && window.__blocked.length === 0) || JSON.stringify([asked, window.__blocked]))"
 
 # 四、换视频（不重新载入）：按钮跟着换；页面上那一份慢一拍，点得快也存眼前这一条；第 2 集记下在看第几集
 ab eval "window.biliGo('$bili_parts', 2)" >/dev/null

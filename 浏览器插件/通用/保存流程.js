@@ -333,7 +333,7 @@
     function makeButton(id, options = {}) {
       const key = String(id);
       const button = Button.create(key, { large: options.large, inline: options.inline, tight: options.tight, cell: options.cell, tonal: options.tonal,
-                                          round: options.round, dot: options.dot, row: options.row, root: options.root,
+                                          round: options.round, dot: options.dot, row: options.row, cover: options.cover, root: options.root,
                                           label: options.label, dark: options.dark, caption: options.caption,
                                           onActivate: activate });
       button.dataset.himindSource = source;
