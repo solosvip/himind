@@ -67,7 +67,7 @@ extension KnowledgeStore {
     }
 
     /// 几个条目各长进了哪几个主题
-    private func topics(entries: [String]) throws -> [String: [Knowledge.Ref]] {
+    func topics(entries: [String]) throws -> [String: [Knowledge.Ref]] {
         guard !entries.isEmpty else { return [:] }
         var found: [String: [Knowledge.Ref]] = [:]
         for row in try database.rows("""
@@ -131,7 +131,7 @@ extension KnowledgeStore {
             near: try near(id, row.int("item"), files)))
     }
 
-    private func ref(_ direction: String?, _ files: [DirectionFile]) -> Knowledge.DirectionRef {
+    func ref(_ direction: String?, _ files: [DirectionFile]) -> Knowledge.DirectionRef {
         files.first { $0.id == direction }?.ref ?? .init(id: direction ?? "", name: "已删除的方向", icon: "list")
     }
 

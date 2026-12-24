@@ -26,6 +26,8 @@ public enum KnowledgeAPI {
     public static let recent = "/v1/knowledge/recent"
     /// 用户改一样东西，正文照样例 changes.json
     public static let change = "/v1/knowledge/change"
+    /// ?q=&wait=1 在知识库里找：主题、树上的说法、条目三串（样例 find.json）。带 thinking 的带 wait=1 再问一次
+    public static let find = "/v1/knowledge/find"
     /// 「拆」：GET 进度、POST 开始；下面几样照样例 extract.json（知识库第 02 张）
     public static let extract = "/v1/knowledge/extract"
     public static let extractPlan = "/v1/knowledge/extract/plan"
@@ -37,5 +39,5 @@ public enum KnowledgeAPI {
     public static let extractTry = "/v1/knowledge/extract/try"
     public static let extracts: Set<String> = [extract, extractPlan, extractCancel, extractRetry, extractHeard, extractTry]
 
-    public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, waiting, recent, change]
+    public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, waiting, recent, change, find]
 }

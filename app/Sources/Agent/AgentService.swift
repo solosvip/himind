@@ -32,6 +32,8 @@ struct AgentService: Sendable {
     let speech: SpeechSetup
     /// 新存的马上算向量（搜索第 05 张）
     let semanticWorker: SemanticWorker
+    /// 知识库里「找」用的索引和向量（检查也用：等它做完）
+    let knowledgeFinder: KnowledgeFinder
     /// 新收藏自动放分类（快速决策和技能第 12 张）
     let filer: AutoFiler
     /// 新建分类以后在「尚未归类」里找一遍（快速决策和技能第 15 张）
@@ -163,6 +165,8 @@ struct AgentService: Sendable {
         let localQueue = LocalQueue(library: library, setup: semantic, machine: machine ?? MachineState.live(now: library.now),
                                     calendar: library.backupCalendar, every: queueEvery, slowPause: queueSlowPause)
         let semanticWorker = SemanticWorker(library: library, setup: semantic, queue: localQueue)
+        // 知识库里「找」用的索引和向量：知识库一改就跟上
+        let knowledgeFinder = KnowledgeFinder(library: library, setup: semantic, hold: eventsHold)
         let filer = AutoFiler(library: library, models: ai)
         let categoryFinder = CategoryFinder(library: library, models: ai)
         // 知识库的「拆」：照队伍一件一件做；视频没转过文字的先排给转文字那件活
@@ -181,6 +185,7 @@ struct AgentService: Sendable {
         // 视频下好了、选了马上转：资料库排上以后叫它接着转（开本地接口之前接上，收进来的第一条也不漏）；新存的排进语义索引，叫它接着算
         library.transcriptionBell.listen { [weak transcriber] in Task { await transcriber?.wake() } }
         library.semanticBell.listen { [weak semanticWorker] in Task { await semanticWorker?.wake() } }
+        library.knowledgeBell.listen { [weak knowledgeFinder] in Task { await knowledgeFinder?.wake() } }
         library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
         library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
         library.splitBell.listen { [weak extractor] in Task { await extractor?.carryOn() } }
@@ -210,6 +215,7 @@ struct AgentService: Sendable {
             let marks = MarkRoutes(library: library)
             let categories = CategoryRoutes(library: library)
             let knowledge = KnowledgeRoutes(library: library)
+            let knowledgeFind = KnowledgeFindRoutes(finder: knowledgeFinder)
             let extracts = ExtractRoutes(desk: ExtractDesk(library: library, models: ai, extractor: extractor),
                                          trials: ExtractTrials(library: library, models: ai))
             let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)
@@ -256,6 +262,7 @@ struct AgentService: Sendable {
                 if WindowAPI.paths.contains(request.path) { return await window.handle(request) }
                 if MarkAPI.paths.contains(request.path) { return await marks.handle(request) }
                 if CategoryAPI.paths.contains(request.path) { return await categories.handle(request) }
+                if request.path == KnowledgeAPI.find { return await knowledgeFind.handle(request) }
                 if KnowledgeAPI.paths.contains(request.path) { return await knowledge.handle(request) }
                 if KnowledgeAPI.extracts.contains(request.path) { return await extracts.handle(request) }
                 if TrashAPI.paths.contains(request.path) { return await trash.handle(request) }
@@ -331,6 +338,7 @@ struct AgentService: Sendable {
         // 上回点了「下载」语义搜索还没下好、没暂停：接着下；排着马上算的接着算
         Task { await semantic.resume() }
         Task { await semanticWorker.wake() }
+        Task { await knowledgeFinder.wake() }
         Task { await filer.wake() }
         Task { await extractor.resume() }
         // 上回点了「查找」还没找完、没停下：接着找
@@ -339,10 +347,11 @@ struct AgentService: Sendable {
         Task { await speech.resume() }
         // 本地处理队列每分钟看一回：能用了补队伍，到时段了按门铃
         Task { await localQueue.resume() }
-        return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot, backups: backups, scheduler: scheduler,
-                            restorer: restorer, importer: importer, exporter: exporter, transcriber: transcriber, semantic: semantic, speech: speech,
-                            semanticWorker: semanticWorker, filer: filer, categoryFinder: categoryFinder, extractor: extractor, localQueue: localQueue,
-                            port: server.port, pageParts: pageParts, livePages: livePages,
+        return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot, backups: backups,
+                            scheduler: scheduler, restorer: restorer, importer: importer, exporter: exporter, transcriber: transcriber,
+                            semantic: semantic, speech: speech,
+                            semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, categoryFinder: categoryFinder,
+                            extractor: extractor, localQueue: localQueue, port: server.port, pageParts: pageParts, livePages: livePages,
                             sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
@@ -355,8 +364,8 @@ struct AgentService: Sendable {
         // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
         oldVideos.cancel()
         oldCovers.cancel()
-        return Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, filer, categoryFinder,
-                localQueue, pageParts, extractor, covers = downloads.fetcher.covers] in
+        return Task { [inbox, bot, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech, semanticWorker, knowledgeFinder,
+                filer, categoryFinder, localQueue, pageParts, extractor, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -370,6 +379,7 @@ struct AgentService: Sendable {
             await transcriber.stop()
             await localQueue.stop()
             await semanticWorker.stop()
+            await knowledgeFinder.stop()
             await filer.stop()
             await extractor.stop()
             await categoryFinder.stop()
