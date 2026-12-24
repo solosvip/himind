@@ -2,7 +2,8 @@
 // 有：打开、在浏览器打开原帖（文章是原文；本机的文件是用默认程序打开，下面另有在访达中显示）、打开作者页（第 14 张；还不知道是谁的没有这一项），标为已读 / 未读、标星 / 取消标星（第 12 张工单），放进分类（T，第 13 张），
 // 复制路径给 AI（⌘C，第 17 张；几条时写「复制 N 条的路径给 AI」），下载全部图片和视频 / 删除全部已下载的图片和视频、导出 ▸ 图片和视频 / MD 文档 / HTML 网页
 // （下载与导出第 03 张，media-files 写；几条一起也行），
-// 转文字（视频转文字第 04 张：选着的里有带视频的推文才有，几条一起排上），现在处理（搜索第 06 张：打开了语义搜索才有，插到本地处理队列最前面），隔一条线，移到废纸篓（⌘⌫，第 15 张；废纸篓里的换成「从废纸篓放回」「彻底删除」）。
+// 转文字（视频转文字第 04 张：选着的里有带视频的推文才有，几条一起排上），现在处理（搜索第 06 张：打开了语义搜索才有，插到本地处理队列最前面），
+// 生成中文介绍（GitHub这条线第 08 张：一个 GitHub 项目才有，已经有的重新写），隔一条线，移到废纸篓（⌘⌫，第 15 张；废纸篓里的换成「从废纸篓放回」「彻底删除」）。
 // 存到知识库（L）：几条一起也行，废纸篓里的没有。
 import type { Item, ItemExportFormat, MediaFiles } from '../../bridge';
 import { exportTiers, itemFileEntries, type Originals } from '../../media-files';
@@ -38,6 +39,8 @@ export interface ItemMenuRun {
   export(items: readonly Item[], format: ItemExportFormat, lines?: number): void;
   /** 把这几条里的视频排上转文字 */
   transcribe(items: readonly Item[]): void;
+  /** 给这个 GitHub 项目写中文介绍，有了的重新写 */
+  intro(item: Item): void;
   /** 这几条现在就算语义搜索要的（插到本地处理队列最前面）；没打开语义搜索时不给 */
   process?(items: readonly Item[]): void;
 }
@@ -88,6 +91,7 @@ export function itemMenu(items: readonly Item[], run: ItemMenuRun): MenuEntry[] 
       export: (format, lines) => run.export(items, format, lines),
     }, !binned, exportTiers(items, run.files.converter === true), originalsOf(items)),
     ...(!binned && items.some(hasVideo) ? [{ label: '转写', icon: 'video', onSelect: () => run.transcribe(items) } as const] : []),
+    ...(one.source === 'github' && !many && !binned ? [{ label: '生成中文介绍', icon: 'spark', onSelect: () => run.intro(one) } as const] : []),
     ...(run.process && !binned ? [{ label: '立即处理', icon: 'moon', onSelect: () => run.process!(items) } as const] : []),
     { kind: 'separator' },
     ...(binned

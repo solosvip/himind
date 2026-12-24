@@ -99,6 +99,8 @@ extension Library {
     private func filingQuestions(_ item: Int64) throws -> [FilingWork.Question] {
         let refused = try database.categories.filing.refused(item)
         let set = try database.categories.set(of: item)
+        // 选了写 GitHub 项目介绍的模型：写的那一回里一起挑分类（Library+IntroQueue），这里不再问一遍
+        if set == Source.github.id, try writesIntros() { return [] }
         return try filingQuestions { $0.source == set && !refused.contains($0.id) }
     }
 

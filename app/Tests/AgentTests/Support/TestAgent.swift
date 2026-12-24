@@ -62,7 +62,8 @@ struct TestAgent {
                       bundledPlugin: String? = nil, youtubeTools: FakeYouTubeTools? = nil,
                       liveTrial: @escaping LivePages.Trial = { _, _ in nil },
                       coverShot: @escaping CoverShot.Take = { _ in .blank },
-                      settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(rest: 0)) async throws -> TestAgent {
+                      settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(rest: 0),
+                      introPace: IntroWriter.Pace = .init()) async throws -> TestAgent {
         let fresh = library == nil
         if let library { try await waitForLast(on: library) }
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
@@ -92,7 +93,7 @@ struct TestAgent {
                                            liveTrial: liveTrial, coverShot: coverShot,
                                            // 转格式的 ffmpeg：不给假的就哪都找不到（绝不跑真的）
                                            videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []),
-                                           settleWeb: settleWeb, settlePace: settlePace)
+                                           settleWeb: settleWeb, settlePace: settlePace, introPace: introPace)
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）
         await agent.importResumed.value
         if fresh, downloadMedia { try await agent.library.setMediaDownload(.init(enabled: true, sources: [Source.x.id])) }

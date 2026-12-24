@@ -38,6 +38,15 @@ export interface ProjectPageFacts {
   intro: ProjectIntro | null;
   /** 从 HiGitHub 搬来的，说明书还没取到（第 06 张）：problem 是为什么取不到，还排着的是 null；有说明书、项目自己没写说明书的整个是 null */
   readme: { problem: string | null } | null;
+  /** 中文介绍还没有、正在重新写时，写到哪了（第 08 张）；有介绍、没在重新写的是 null */
+  introState: IntroState | null;
+}
+
+/** unset 没给「GitHub 项目介绍」选模型；idle 选了，这一个没排上（以前存的）；waiting 排着；failed 没写成，problem 写着为什么 */
+export const INTRO_PHASES = ['unset', 'idle', 'waiting', 'failed'] as const;
+export interface IntroState {
+  phase: (typeof INTRO_PHASES)[number];
+  problem: string | null;
 }
 
 /** 普通网页自己写的几样，没写的是 null（不编） */
@@ -107,6 +116,11 @@ function parsePage(raw: unknown): ArticlePageFacts | null {
   };
 }
 
+function parseIntroState(raw: unknown): IntroState | null {
+  const phase = isFields(raw) && INTRO_PHASES.find((one) => one === raw.phase);
+  return phase ? { phase, problem: isFields(raw) && typeof raw.problem === 'string' && raw.problem ? raw.problem : null } : null;
+}
+
 function parseProject(raw: unknown): ProjectPageFacts | null {
   if (!isFields(raw) || typeof raw.archived !== 'boolean' || !Array.isArray(raw.topics)) return null;
   const said = (value: unknown) => (typeof value === 'string' && value ? value : null);
@@ -117,6 +131,7 @@ function parseProject(raw: unknown): ProjectPageFacts | null {
     archived: raw.archived,
     intro: parseProjectIntro(raw.intro),
     readme: isFields(raw.readme) ? { problem: said(raw.readme.problem) } : null,
+    introState: parseIntroState(raw.intro_state),
   };
 }
 

@@ -143,16 +143,27 @@ struct FilingRecords {
                 """, [.text(model), stamp, .text(material), .text(try Self.json(chances)), why.isEmpty ? .null : .text(try Self.json(why)), .integer(item)])
             if !why.isEmpty { try ReasonRecords(database: database).fill(item, with: because, at: time) }
             guard open else { return }
-            for category in chosen {
-                try database.execute("""
-                    INSERT OR IGNORE INTO item_categories (category_id, item_id, added_at) SELECT id, ?, ? FROM categories
-                    WHERE id = ? AND NOT EXISTS (SELECT 1 FROM filing_refusals WHERE category_id = categories.id AND item_id = ?)
-                    """, [.integer(item), stamp, .integer(category), .integer(item)])
-                guard try database.rows("SELECT changes()")[0][0].integer == 1 else { continue }
-                try database.execute("INSERT OR REPLACE INTO ai_filings (category_id, item_id, model, filed_at) VALUES (?, ?, ?, ?)",
-                                     [.integer(category), .integer(item), .text(model), stamp])
-            }
+            for category in chosen { try place(item, in: category, by: model, at: time) }
         }
+    }
+
+    /// AI 写 GitHub 项目的介绍时一起挑好的分类（GitHub这条线第 08 张）：没问过是非题，不记判断。用户放过、进了废纸篓的不动
+    func put(_ item: Int64, in category: Int64, by model: String, at time: Date) throws {
+        try database.transaction {
+            if try open(item) { try place(item, in: category, by: model, at: time) }
+        }
+    }
+
+    /// 放进去、记成 AI 放的；分类没了、用户从里面移出过它的跳过
+    private func place(_ item: Int64, in category: Int64, by model: String, at time: Date) throws {
+        let stamp = SQLite.Value.text(CoreDatabase.timestamp(time))
+        try database.execute("""
+            INSERT OR IGNORE INTO item_categories (category_id, item_id, added_at) SELECT id, ?, ? FROM categories
+            WHERE id = ? AND NOT EXISTS (SELECT 1 FROM filing_refusals WHERE category_id = categories.id AND item_id = ?)
+            """, [.integer(item), stamp, .integer(category), .integer(item)])
+        guard try database.rows("SELECT changes()")[0][0].integer == 1 else { return }
+        try database.execute("INSERT OR REPLACE INTO ai_filings (category_id, item_id, model, filed_at) VALUES (?, ?, ?, ?)",
+                             [.integer(category), .integer(item), .text(model), stamp])
     }
 
     /// 一道题答了几成「是」；没答的是 nil

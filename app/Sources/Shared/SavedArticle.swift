@@ -55,6 +55,29 @@ public enum SavedArticle {
         /// 从 HiGitHub 搬来的，说明书还没取到（第 06 张）；有说明书、项目自己没写说明书的是 nil
         public var readme: Readme?
 
+        /// 中文介绍还没有、正在重新写时，写到哪了（第 08 张）；有介绍、没在重新写的是 nil
+        public var introState: IntroState?
+
+        public struct IntroState: Codable, Sendable, Equatable {
+            public enum Phase: String, Codable, Sendable {
+                /// 没给「GitHub 项目介绍」选模型
+                case unset
+                /// 选了模型，这一个没排上（以前存的）
+                case idle
+                case waiting
+                /// 没写成，problem 写着为什么
+                case failed
+            }
+
+            public var phase: Phase
+            public var problem: String?
+
+            public init(phase: Phase, problem: String? = nil) {
+                self.phase = phase
+                self.problem = problem
+            }
+        }
+
         public struct Readme: Codable, Sendable, Equatable {
             /// 为什么取不到；还排着的是 nil
             public var problem: String?
@@ -62,13 +85,15 @@ public enum SavedArticle {
             public init(problem: String? = nil) { self.problem = problem }
         }
 
-        public init(topics: [String], website: String?, license: String?, archived: Bool, intro: ProjectIntro? = nil, readme: Readme? = nil) {
+        public init(topics: [String], website: String?, license: String?, archived: Bool, intro: ProjectIntro? = nil, readme: Readme? = nil,
+                    introState: IntroState? = nil) {
             self.topics = topics
             self.website = website
             self.license = license
             self.archived = archived
             self.intro = intro
             self.readme = readme
+            self.introState = introState
         }
     }
 

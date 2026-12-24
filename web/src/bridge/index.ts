@@ -66,7 +66,7 @@ export type { Author, Profile } from './lib/authorProtocol';
 export { MAX_COMMENTS } from './lib/commentProtocol';
 export type { CommentPick } from './lib/commentProtocol';
 export type { PurgePick, Undoable, Undone } from './lib/trashProtocol';
-export type { ArticleVideo, SavedArticle } from './lib/articleProtocol';
+export type { ArticleVideo, IntroState, SavedArticle } from './lib/articleProtocol';
 export type { ProjectIntro } from './lib/projectIntro';
 export type { ContentPath } from './lib/pathProtocol';
 export type { ImageFormat } from './lib/saveProtocol';
@@ -75,6 +75,7 @@ export { BOT_FATHER, botLink } from './lib/phoneProtocol';
 export { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY } from './lib/starsProtocol';
 export type { GitHubStars, StarsTrouble } from './lib/starsProtocol';
 export type { HiGitHubImport, HiGitHubLook } from './lib/higithubProtocol';
+export type { IntrosAction, ProjectIntros } from './lib/introsProtocol';
 export { BACKUP_FOLDER, DRILL_FILES, EVERY_HOURS, MAX_DEST_NAME, MAX_PASSWORD, MIN_PASSWORD, REMOTE_FOLDER, STANDARD_SCHEDULE } from './lib/backupProtocol';
 export type {
   Backup,
