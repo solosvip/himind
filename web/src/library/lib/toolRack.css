@@ -1,0 +1,39 @@
+/* 工具（定稿 走向一.html 的「打开」那一页）：一架排开，停上去那一格垫一层浅底。 */
+.kb-rack {
+  --wall-col-min: var(--kb-tool-w);
+  --wall-col-w: var(--kb-tool-w);
+  --wall-col-max: var(--kb-pick-w);
+  --wall-gap: var(--sp-12);
+  --wall-vgap: var(--sp-4);
+  --wall-pad: var(--sp-24);
+  --wall-apart: var(--kb-shelf-gap);
+}
+.kb-rack[data-sections] { --wall-lead: var(--kb-shelf-w); }
+
+.kb-tool { position: absolute; box-sizing: border-box; height: var(--kb-tool-h); }
+.kb-tool-open {
+  display: grid; grid-template-columns: var(--kb-face-w) minmax(0, 1fr); gap: var(--kb-s14); align-items: start; width: 100%; height: 100%;
+  box-sizing: border-box; margin: 0; padding: var(--sp-12) var(--kb-s10) var(--sp-12) var(--sp-12); border: 0; border-radius: var(--r-float);
+  background: none; appearance: none; font: inherit; color: var(--c-text); text-align: left; cursor: pointer;
+  transition: background-color var(--dur-fast) linear;
+}
+.kb-tool:hover .kb-tool-open, .kb-tool-open:focus-visible { background: color-mix(in srgb, var(--c-kb-ink) 5%, transparent); }
+.kb-face {
+  display: grid; place-items: center; width: var(--kb-face-w); height: var(--kb-face-w); border-radius: var(--kb-face-r);
+  background: var(--c-kb-face); font: var(--type-kb-face); color: var(--c-kb-face-ink);
+}
+.kb-tool-say { min-width: 0; }
+.kb-tool-say b { display: block; overflow: hidden; font: var(--type-kb-tool); text-overflow: ellipsis; white-space: nowrap; }
+.kb-tool-say i {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font: var(--type-kb-tally);
+  font-style: normal; color: var(--c-kb-say); overflow-wrap: anywhere;
+}
+.kb-tool:hover .kb-tool-say b { padding-right: var(--sp-24); }
+
+.kb-tool-go {
+  position: absolute; right: var(--sp-6); top: var(--sp-6); display: grid; place-items: center; width: var(--sp-32); height: var(--sp-32);
+  padding: 0; border: 0; border-radius: var(--r-full); background: none; appearance: none; color: var(--c-icon); cursor: pointer; opacity: 0;
+  transition: opacity var(--dur-fast) linear, background-color var(--dur-fast) linear;
+}
+.kb-tool:hover .kb-tool-go, .kb-tool:focus-within .kb-tool-go { opacity: 1; }
+.kb-tool-go:hover, .kb-tool-go:focus-visible { background: var(--c-fill-press); color: var(--c-text); }
