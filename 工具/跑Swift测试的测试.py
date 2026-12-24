@@ -33,13 +33,29 @@ class 跑Swift测试(unittest.TestCase):
             self.assertEqual(甲.stat().st_mtime, 头一回[0], '内容没变，时间回到原来那个')
             self.assertNotEqual(乙.stat().st_mtime, 头一回[1], '内容变了，时间跟着变，编译器才会重编它')
 
+            跑.挑.只留({甲: 'let a = 1\n@Test func one() {}\n'}, set(), {甲})
+            跑.还原时间(仓库)
+            摘过的 = 甲.stat().st_mtime
+            self.assertNotEqual(摘过的, 头一回[0], '防：上一回编的是整份的，这一回只剩小工具，时间一样就认成没变、不重编')
+            跑.还原时间(仓库)
+            self.assertEqual(甲.stat().st_mtime, 摘过的, '两回都摘过的，时间也一样，不用重编')
+
     def test_每台合起来一组不少_每个文件都有人编(self):
         """防：测试文件哪一台都没编进去、哪一台都没跑，检查照样全绿。拿仓库里真的测试文件算。"""
         组们, 份们, _, 每份 = 跑.分好的份(7)
         self.assertEqual(sorted(sum(份们, [])), sorted(组们))
         全部 = set(跑.挑.读源码(跑.应用 / 'Tests/AgentTests'))
-        self.assertEqual(set().union(*每份), 全部)
-        self.assertTrue(all(len(一份) < len(全部) * 0.6 for 一份 in 每份), [len(一份) for 一份 in 每份])
+        self.assertEqual(set().union(*(整份的 | 小份的 for 整份的, 小份的 in 每份)), 全部)
+
+    def test_每台只编自己那一份_帮手没有一带一长串(self):
+        """防：公共的帮手哪天又用起某份测试里的东西，七台就都带着它和它用到的一长串编（2026-12-23 每台编了三四成，慢半分钟）。"""
+        源码们, 每份 = 跑.挑.读源码(跑.应用 / 'Tests/AgentTests'), 跑.分好的份(7)[3]
+        几行 = lambda 源码: sum(1 for 行 in 源码.split('\n') if 行.strip())
+        每台 = [sum(几行(源码们[一]) for 一 in 整份的) + sum(几行(跑.挑.只剩小工具(源码们[一])) for 一 in 小份的) for 整份的, 小份的 in 每份]
+        self.assertLess(max(每台), sum(map(几行, 源码们.values())) * 0.3, 每台)
+
+    def test_规模那几台要的组都认得出(self):
+        组们 = 跑.照源码()[0]
         for i in (1, 2, 3):
             self.assertEqual({f'AgentTests.{组}' for 组 in 跑.规模.用到的组(i)} - 组们.keys(), set(), '规模那几台要的组都认得出')
         for 参数, _ in 跑.规模.活.values():

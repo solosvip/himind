@@ -177,7 +177,7 @@ import Testing
         (answer.swapping("查过：https://example.org/kettle｜「水烧开后揭盖静置一分钟，约 92 度」", "查过：壶的说明书上写着"), "「查过」写的是「壶的说明书上写着」"),
         (answer.swapping("https://example.org/kettle", "https://example.org/other"), "没有就把「添 N1」和用到它的话去掉"),
         (answer.swapping("放一分钟，大约是 92 度", "放一分钟，大约是 91 度"), "「添 N1」里的 91 度"),
-    ]) func refused(answer: String, said: String) {
+    ] as [(String, String)]) func refused(answer: String, said: String) {
         let read = Self.read(answer)
         #expect(Array(read.must.keys) == ["F1"] && read.must["F1"]?.contains { $0.contains(said) } == true, "\(read.must)")
         #expect(read.kept.isEmpty && read.troubles(["F1"]).allSatisfy { $0.hasPrefix("F1：") })
@@ -202,7 +202,7 @@ import Testing
         (answer.swapping("一句话：先把水温提到 92 度；还酸，再磨细一格。", "一句话：不变"), WriteReader.line, "原来没有"),
         (answer.swapping("｜照着调了还酸，就不知道该怪水温还是怪豆子", ""), WriteReader.gaps, "没写为什么觉得该有"),
         (answer.swapping("别再往上加太多", String(repeating: "水温这件事要说清楚。", count: 40) + "别再往上加太多"), "F1", "太长"),
-    ]) func nudged(answer: String, part: String, said: String) {
+    ] as [(String, String, String)]) func nudged(answer: String, part: String, said: String) {
         let read = Self.read(answer)
         #expect(read.must.isEmpty && Array(read.better.keys) == [part], "\(read.must) \(read.better)")
         #expect(read.better[part]?.contains { $0.contains(said) } == true, "\(read.better)")

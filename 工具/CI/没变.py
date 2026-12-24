@@ -53,8 +53,8 @@ def 不编的(名字):
         return set()
     import 跑Swift测试 as 跑
     后台 = 跑.照源码()[2]
-    留 = 跑.要编的(跑.哪份(名字.split()))
-    return {str(文件.relative_to(跑.仓库)) for 文件 in 后台 if 文件 not in 留}
+    整份的, 小份的 = 跑.要编的(跑.哪份(名字.split()))
+    return {str(文件.relative_to(跑.仓库)) for 文件 in 后台 if 文件 not in 整份的 | 小份的}
 
 
 def 文件们():
