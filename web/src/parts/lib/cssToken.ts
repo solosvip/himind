@@ -7,5 +7,6 @@ export const tokenPx = (name: string) => parseFloat(root().getPropertyValue(name
 /** 原样读出来的令牌（缓动曲线这种） */
 export const tokenText = (name: string) => root().getPropertyValue(name).trim();
 
-/** 动效的时长（毫秒）：t-xxx 乘整体快慢 motion-scale（减少动态效果时变小） */
-export const tokenMs = (name: string) => tokenPx(name) * (parseFloat(root().getPropertyValue('--motion-scale')) || 1);
+/** 动效的时长（毫秒）：t-xxx 乘整体快慢 motion-scale（减少动态效果时变小）。
+ *  只认 t-xxx：样式里用的 dur-xxx 是一串算式，读出来是 0，动画一下子就跳过去了（待定第 244 张），写错了类型检查当场报 */
+export const tokenMs = (name: `--t-${string}`) => tokenPx(name) * (parseFloat(root().getPropertyValue('--motion-scale')) || 1);

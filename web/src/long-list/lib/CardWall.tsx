@@ -1,7 +1,7 @@
 // 卡片墙（小红书、Instagram 的瀑布流，第 1 段第 32 张工单，照新原型 图文.js）：几列错开排，按新到旧从左到右、每张放进最短的那一列（masonry.ts）。
 // 和长列表一样只画看得见的那些（上下再各多画 OVERSCAN）：每张多高先估、画出来后量真的，量的和估的不一样就重新摆，眼前那张钉在原处。
-// 宽度变了：外面那一栏正在滑着变宽变窄（详情开关）就马上照变完的宽度排，卡片和那一栏用同一条曲线一起滑到新位置；拖窗口、拖分隔线、侧栏收起
-// 等宽度停下来再排、再滑（减少动态效果时直接到位）。眼前那张钉在原处。
+// 宽度变了：外面那一栏正在滑着变宽变窄（详情开关、侧栏收放，endWidth.ts）就马上照变完的宽度排，卡片和那一栏用同一条曲线一起滑到新位置；
+// 拖窗口、拖分隔线等宽度停下来再排、再滑（减少动态效果时直接到位）。眼前那张钉在原处，选中的那张原来看得见的换完还看得见。
 // 每面墙记住看到哪（place，和长列表同一份记忆），换页回来摆回。要把哪张滚进眼里叫 reveal；键盘 ↑↓ 按眼睛看到的走（vertical：同一列正下方、正上方那张）。
 // 列宽的范围从卡片墙自己的样式里读（--wall-col-min、--wall-col-w、--wall-col-max，cardWall.css 默认是图文卡片的，视频网格改成自己的；
 // 上下两张隔多远 --wall-vgap，图片墙改小）；
@@ -9,6 +9,7 @@
 // sections 是分段：每段左边一栏放它的名字（知识库的提示词墙照用途分组），左边空出多宽读 --wall-lead。
 import { Fragment, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { reducedMotion, RowList, scrollParent, tokenMs, tokenPx, tokenText } from '../../parts';
+import { endWidth } from './endWidth';
 import type { RowKey } from './heights';
 import type { LongListHandle } from './LongList';
 import { layoutWall, vertical, visibleSpots, type Wall, type WallSpec } from './masonry';
@@ -35,6 +36,8 @@ export interface CardWallProps<R> {
   fromStart: boolean;
   /** 每次画完、滚完：眼前那张（露在工具栏下面、排得最前的那张）是 rows 里的第几张 */
   onView?(index: number): void;
+  /** 选中的那张：变宽变窄时它原来看得见，变完还看得见 */
+  keep?: RowKey;
   className?: string;
   /** 读屏念的名字 */
   label: string;
@@ -110,7 +113,11 @@ export function CardWall<R>(props: CardWallProps<R>) {
   const coming = useRef<RowKey | null>(null);
   const reported = useRef<{ rows: readonly R[]; index: number } | null>(null);
   /** 上一次摆好时每张在哪、照多宽摆的：宽度变了让卡片从那里滑过去 */
-  const laid = useRef<{ width: number; spots: Wall['spots']; order: ReadonlyMap<string, number> } | null>(null);
+  const laid = useRef<{ width: number; wall: Wall; order: ReadonlyMap<string, number> } | null>(null);
+  /** 正在滑的那一下 */
+  const flying = useRef(new WeakMap<Element, Animation>());
+  /** 换宽之前每段的名字停在哪 */
+  const heads = useRef<number[]>([]);
   /** 每张排第几（画着的卡片上写的键是一串字）。几万张时滚一下找几十回，不能一张张比 */
   const order = useRef<{ rows: readonly R[]; at: ReadonlyMap<string, number> } | null>(null);
   if (order.current?.rows !== rows) order.current = { rows, at: new Map(rows.map((row, i) => [String(rowKey(row)), i])) };
@@ -201,21 +208,33 @@ export function CardWall<R>(props: CardWallProps<R>) {
     const mark = noted.current;
     const clamped = mark !== null && sc.scrollTop < mark.top && sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 1;
     if (mark && !clamped && Math.abs(sc.scrollTop - mark.top) >= 1) last.current = spotNow(mark.wall, mark.rows);
+    // 变宽变窄之前滚到哪：钉回去要挪滚动条，卡片从哪滑过来连这一截一起算
+    const seenTop = clamped ? mark.top : sc.scrollTop;
     const spot = pin.current ?? last.current;
     if (spot === 'top') sc.scrollTop = 0;
     else if (spot) {
       const i = indexOf(spot.key);
       if (i >= 0) sc.scrollTop = base + wall.spots[i]!.y - spot.offset;
     }
+    // 换了宽、列数变了：选中的那张原来看得见的，换完还看得见（点第二排的一张，详情一开它不会掉到窗口下面去）
+    const [was, keep] = [laid.current, latest.current.keep];
+    if (!pin.current && was && was.width !== width && keep !== undefined) {
+      const old = was.wall.spots[was.order.get(String(keep)) ?? -1], one = wall.spots[indexOf(keep)];
+      /** 滚到 at 时这一张露出几成 */
+      const shown = (card: Wall['spots'][number], at: number) =>
+        Math.max(0, Math.min(card.y + card.h, at + sc.clientHeight - base) - Math.max(card.y, at + line.current - base)) / card.h;
+      const stop = old && one && shown(one, sc.scrollTop) < shown(old, seenTop) - 0.01 ? stopOf(sc, one) : null;
+      if (stop !== null) sc.scrollTop = base + one!.y - stop;
+    }
     pin.current = null;
     note();
     if (last.current) remember(latest.current.place, last.current);
-    slide(list);
+    slide(list, sc.scrollTop - seenTop);
     if (Math.abs(sc.scrollTop - top) >= 1) setTop(sc.scrollTop);
     const now = last.current;
     const eye = now === 'top' ? 0 : now ? indexOf(now.key) : -1;
-    const was = reported.current;
-    if (eye >= 0 && (!was || was.rows !== latest.current.rows || was.index !== eye)) {
+    const told = reported.current;
+    if (eye >= 0 && (!told || told.rows !== latest.current.rows || told.index !== eye)) {
       reported.current = { rows: latest.current.rows, index: eye };
       latest.current.onView?.(eye);
     }
@@ -225,43 +244,63 @@ export function CardWall<R>(props: CardWallProps<R>) {
   function lay(to: number) {
     if (Math.abs(widthNow.current - to) < 0.5) return;
     note();
+    heads.current = headsOf().map((el) => el.getBoundingClientRect().top);
     widthNow.current = to;
     setWidth(to);
   }
 
-  /** 外面那一栏正在滑着变宽变窄（详情开关）：马上照变完的宽排；滑完、或者半路被拦回去，都再对一次真的宽 */
+  /** 外面那一栏正在滑着变宽变窄（详情开关、侧栏收放）：马上照变完的宽排；滑完、或者半路被拦回去，都再对一次真的宽 */
   function follow(self: HTMLElement): boolean {
-    const moving = endWidth(self);
-    if (!moving) return false;
-    lay(moving.to);
-    if (followed.current !== moving.done) {
-      followed.current = moving.done;
+    const going = endWidth(self);
+    if (!going) return false;
+    lay(going.to);
+    if (followed.current !== going.done) {
+      followed.current = going.done;
       // 滑完：变完的那一帧可能还算在过渡里，之后不再变就不会再来。
       // 被拦回去：详情刚关上又马上打开，慢的机器上宽度还一下没动，就不会再报大小——不对的话卡片墙一直照另一头的宽排着、伸出列表
       // （2026-11-26 CI 上偶发「按 ↓（第 2 下）」没过，待定第 15 张）。拦回去时有新的过渡在走就跟新的，没有就照现在的宽
       const recheck = () => {
         if (self.isConnected && !calls.current.follow(self)) calls.current.lay(self.clientWidth);
       };
-      moving.done.then(recheck, recheck);
+      going.done.then(recheck, recheck);
     }
     return true;
   }
 
-  /** 宽度变了：画着的卡片从上一次摆的位置滑到新位置 */
-  function slide(list: HTMLOListElement) {
-    const before = laid.current;
-    laid.current = { width, spots: wall.spots, order: order.current!.at };
-    if (!before || before.width === width || reducedMotion()) return;
-    const ms = tokenMs('--dur-layout');
-    if (ms < 1) return;
-    for (const el of list.children) {
+  /** 宽度变了：画着的卡片从眼前的位置、大小滑到新的（图片墙同理，RowWall 的 slide）。shift 是钉回眼前那张时滚动条挪了多少。
+   *  一条占整行的（知识库里只排一列的那几面）只挪不缩放：里面多是字，缩放会忽大忽小；知识点那页还照眼前的位置画连线 */
+  function slide(list: HTMLOListElement, shift: number) {
+    const was = laid.current;
+    laid.current = { width, wall, order: order.current!.at };
+    if (!was || was.width === width || reducedMotion()) return;
+    const single = was.wall.cols === 1 && wall.cols === 1;
+    const moves = [...list.children].flatMap((el) => {
       const key = (el as HTMLElement).dataset.cardKey!;
-      const from = before.spots[before.order.get(key) ?? -1];
-      const to = wall.spots[indexOf(key)];
-      if (!from || !to || (Math.abs(from.x - to.x) < 0.5 && Math.abs(from.y - to.y) < 0.5)) continue;
-      const slid = [{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: 'none' }];
-      el.animate(slid, { duration: ms, easing: tokenText('--ease-layout') });
-    }
+      const from = was.wall.spots[was.order.get(key) ?? -1], to = wall.spots[indexOf(key)];
+      if (!from || !to) return [];
+      // 上一下还没滑完又来一下：接着眼前看得见的
+      const m = flying.current.get(el)?.playState === 'running' ? new DOMMatrix(getComputedStyle(el).transform) : new DOMMatrix();
+      const x = from.x + m.e - to.x, y = from.y + m.f - to.y + shift, k = single ? 1 : (was.wall.colW * m.a) / wall.colW;
+      return Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && Math.abs(k - 1) < 0.002 ? [] : [{ el, start: `translate(${x}px, ${y}px) scale(${k})` }];
+    });
+    const timing = { duration: tokenMs('--t-layout'), easing: tokenText('--ease-layout') };
+    // 每段的名字也跟着滑；正停在顶上的本来就没动
+    headsOf().forEach((el, k) => {
+      const y = (heads.current[k] ?? 0) - el.getBoundingClientRect().top;
+      if (heads.current[k] !== undefined && Math.abs(y) >= 0.5) moves.push({ el, start: `translateY(${y}px)` });
+    });
+    for (const { el, start } of moves) flying.current.set(el, el.animate([{ transform: start }, { transform: 'none' }], timing));
+  }
+  const headsOf = () => [...(root.current?.querySelectorAll('.card-wall-rail > *') ?? [])];
+
+  /** 这一张停在离滚动区顶多远才整张看得见；已经看得见的回 null。atStart：一律停在第一条的位置。
+   *  往上：灰块的上沿停在第一条的位置；往下：露出整张（灰块的下沿离滚动区底边 scroll-padding-bottom） */
+  function stopOf(sc: HTMLElement, one: Wall['spots'][number], atStart = false): number | null {
+    const y = baseOf(sc) + one.y - sc.scrollTop;
+    const lead = line.current + spec.top;
+    const room = sc.clientHeight - (parseFloat(getComputedStyle(sc).scrollPaddingBottom) || 0) - spec.top;
+    if (!atStart && y >= lead - 0.5 && y + one.h <= room + 0.5) return null;
+    return atStart || y < lead || one.h > room - lead ? lead : room - one.h;
   }
 
   function reveal(key: RowKey, atStart = false) {
@@ -272,13 +311,9 @@ export function CardWall<R>(props: CardWallProps<R>) {
       return;
     }
     coming.current = null;
-    const one = act.current.wall.spots[i]!;
-    const y = baseOf(sc) + one.y - sc.scrollTop;
-    // 往上：灰块的上沿停在第一条的位置；往下：露出整张（灰块的下沿离滚动区底边 scroll-padding-bottom）
-    const lead = line.current + spec.top;
-    const room = sc.clientHeight - (parseFloat(getComputedStyle(sc).scrollPaddingBottom) || 0) - spec.top;
-    if (!atStart && y >= lead - 0.5 && y + one.h <= room + 0.5) return;
-    pin.current = { key, offset: atStart || y < lead || one.h > room - lead ? lead : room - one.h };
+    const stop = stopOf(sc, act.current.wall.spots[i]!, atStart);
+    if (stop === null) return;
+    pin.current = { key, offset: stop };
     redraw();
   }
 
@@ -328,7 +363,7 @@ export function CardWall<R>(props: CardWallProps<R>) {
     };
     const resized = new ResizeObserver(() => {
       clearTimeout(timer);
-      // 外面那一栏正在滑着变宽变窄：照变完的宽排；不然（拖窗口、拖分隔线、侧栏收起）等宽度停下来再排
+      // 外面那一栏正在滑着变宽变窄：照变完的宽排；不然（拖窗口、拖分隔线）等宽度停下来再排
       if (!calls.current.follow(self)) timer = window.setTimeout(() => calls.current.lay(self.clientWidth), SETTLE_MS);
     });
     sc.addEventListener('scroll', onScroll, { passive: true });
@@ -371,27 +406,4 @@ export function CardWall<R>(props: CardWallProps<R>) {
       </RowList>
     </div>
   );
-}
-
-/** 外面哪一层正在用 CSS 过渡改宽度（详情开关时列表那一栏）：变完以后 self 有多宽、什么时候变完；没有在变的是 null */
-function endWidth(self: HTMLElement): { to: number; done: Promise<unknown> } | null {
-  for (let el: HTMLElement | null = self; el && el !== document.body; el = el.parentElement) {
-    for (const anim of el.getAnimations()) {
-      if (!(anim instanceof CSSTransition) || anim.transitionProperty !== 'width' || anim.playState === 'finished' || anim.playState === 'idle') continue;
-      const frames = anim.effect instanceof KeyframeEffect ? anim.effect.getKeyframes() : [];
-      const end = lengthOf(String(frames.at(-1)?.width ?? ''), el.parentElement);
-      if (end !== null) return { to: self.clientWidth + end - parseFloat(getComputedStyle(el).width), done: anim.finished };
-    }
-  }
-  return null;
-}
-
-/** 过渡的终点写的宽：像素照写；百分比照外面那一层放内容的宽算（列表那一栏关上详情时是 100%） */
-function lengthOf(value: string, parent: HTMLElement | null): number | null {
-  const n = parseFloat(value);
-  if (!Number.isFinite(n)) return null;
-  if (value.endsWith('px')) return n;
-  if (!value.endsWith('%') || !parent) return null;
-  const style = getComputedStyle(parent);
-  return ((parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * n) / 100;
 }

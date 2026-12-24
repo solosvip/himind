@@ -198,6 +198,7 @@ export function ItemList({
         place={place}
         fromStart={state.start === 0}
         onView={onView}
+        keep={selectedId ?? undefined}
         renderCard={(item, index, spot) => (
           <ListRow className={video ? 'note-card video-card' : 'note-card'} data-card-key={spot.key} style={spot.style} {...rowProps(item, index)}>
             <WallCard item={item} source={source} now={now} actions={actions} marks={marks} />

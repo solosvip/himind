@@ -14,6 +14,8 @@
   padding: 0;
   list-style: none;
 }
+/* 变宽变窄时每张从原来的位置和大小滑过来（CardWall.tsx 的 slide）：照左上角算 */
+.card-wall-box > * { transform-origin: 0 0; }
 
 /* 分段的名字那一栏：不占地方地压在墙上面一层，每段一条，名字在自己这一条里停在顶上 */
 .card-wall-rails { position: relative; height: 0; }
