@@ -313,6 +313,13 @@ const NARROW = 760;
 /** 窗口这么大时画布多大 */
 export const boxOf = (shown: Size): Size => ({ width: shown.width, height: Math.max(shown.height, LOWEST) });
 
+/** 窗口这么大时底下那个框在窗口的哪儿：离底边和树上留的那个空当一样高（窗口比画布矮时框一直看得见，不跟着滚） */
+export function stoneOf(shown: Size): { cx: number; stone: Stone } {
+  const box = boxOf(shown);
+  const { stone } = frameOf(box);
+  return { cx: shown.width / 2, stone: { ...stone, top: stone.top - (box.height - shown.height) } };
+}
+
 /** 整棵树。从细到粗挑头一种摆得下的画法；最粗的也摆不下就放宽画布，页面左右滚 */
 export function growTree(tree: KnowledgeTree, shown: Size, measure: Measure, since: string): Grown {
   const box = boxOf(shown);

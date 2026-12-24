@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { growTree } from './grow';
 import { inksFrom, pictureOf } from './picture';
-import { pickLines, recentScene } from './recentLight';
+import { pickLines, popOf, recentScene } from './recentLight';
 import { tuftOf } from './seat';
 import { SINCE, testTree, TODAY } from './testTree';
 
@@ -43,5 +43,12 @@ describe('最近更新点中一回只亮它自己的线', () => {
     expect(most(base.dots.filter((dot) => !picked.dots.has(dot.key)))).toBeLessThanOrEqual(0.6);
     expect(base.strands.some((strand) => picked.strands.has(strand.key))).toBe(false);
     expect([...lit.strands, ...lit.leaves].map((one) => one.alpha)).toEqual([1, 1]);
+  });
+
+  it('叶子等线长到才亮；没有线要长的马上亮；早就亮着的不熄了再亮（防：找到的换上一批时叶子闪一下）', () => {
+    const at = (t: number, lines: boolean, kept = false) => popOf(t, { lines, kept });
+    expect([at(0.5, true), at(1, true)]).toEqual([0, 1]);
+    expect(at(0.3, false)).toBe(1);
+    expect([at(0, true, true), at(0, false, true)]).toEqual([1, 1]);
   });
 });

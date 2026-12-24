@@ -53,7 +53,7 @@ function Body({ shell, direction, listing, pages }: { shell: WindowShell; direct
   const all = useMemo(() => listing.sections.flatMap((section) => section.rows), [listing]);
   const rows = useMemo(() => sift(all, direction.use, filter), [all, direction.use, filter]);
   return (
-    <Sheet hint="向知识库提问">
+    <Sheet hint="在知识库中搜索">
       {looking && !rows.length ? (
         listing.complete && <p className="kb-none">{nothing(filter)}</p>
       ) : direction.use === 'copy' ? (

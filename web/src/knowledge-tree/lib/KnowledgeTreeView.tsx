@@ -4,8 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type K
 import type { KnowledgeTree } from '../../bridge';
 import { fitCanvas, paint } from '../../strands';
 import { showWalkPage } from '../../walk';
-import { AskBox, Intro, Legend } from './Around';
+import { Intro, Legend } from './Around';
 import type { Stem } from './arrange';
+import { AskBox } from './AskBox';
 import { dateLabels } from './dates';
 import { growTree } from './grow';
 import { growNamed } from './growNamed';
@@ -17,16 +18,19 @@ import type { Target } from './plan';
 import { playFrom } from './play';
 import { paintRecent, pickLines, recentScene } from './recentLight';
 import { seatOf } from './seat';
+import { tipsOf } from './tips';
 import type { Chains } from './titles';
 import { useHover } from './useHover';
 import { at, inks, sinceOf, useMeasure, useSize } from './view';
 import './knowledgeTree.css';
 
-/** 最近更新点中的那一回 */
+/** 最近更新点中的那一回；在知识库里找到的那几个主题也用它 */
 export interface RecentFocus {
   id: string;
   /** 动到的几处，每处一串号：从主题往大里数 */
   lit: Chains;
+  /** 每一处的叶子上放一个看不见的记号（data-tip 写这个号，顺序照 lit），右边那一栏往那里引线 */
+  tips?: readonly string[] | undefined;
   /** 这一屏几回各动到哪几处：名字一次留好位置 */
   all: readonly Chains[];
   /** 哪天收进来的那条；自己改的那种没有 */
@@ -40,14 +44,15 @@ export interface KnowledgeTreeViewProps {
   /** 小卡里一个主题那几行（一句话、最近三条收藏）：内容归主题页那边，谁用谁给 */
   topicPeek(id: string): ReactNode;
   /**
-   * 最近更新：只亮那一条收藏自己的线、只写亮着的名字，别的退得很淡；四周的说明不出。
+   * 最近更新：只亮那一条收藏自己的线、只写亮着的名字，别的退得很淡；四周的说明不出，底下的框由页面放（askPlace.ts）。
    * 它在土里的那一点上放一个看不见的记号（data-seat），最近更新的那根线落到那里
    */
   recent?: RecentFocus | undefined;
 }
 
-/** 卡的底边离提问的框至少多远 */
+/** 卡的底边离底下的框至少多远 */
 const ABOVE_STONE = 20;
+const NONE: ReadonlySet<string> = new Set();
 
 /** 指针在树那一张纸上的哪儿 */
 function spotOf(event: MouseEvent<HTMLButtonElement>): [number, number] {
@@ -71,12 +76,16 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
   const picked = useMemo(() => (grown && recent ? pickLines(grown, spots, recent.day, recent.id) : null), [grown, spots, recent]);
   const lights = useMemo(() => (scene && picked ? recentScene(scene, picked, inks()) : null), [scene, picked]);
   const seat = grown && picked && recent?.day ? seatOf(grown.soil, picked.dots, recent.day) : null;
+  const tips = useMemo(() => (grown && recent?.tips ? tipsOf(grown, recent.lit) : []), [grown, recent]);
   const litTrunks = new Set(spots.flatMap((spot) => grown?.stems.find((stem) => stem.key === spot.stem)?.trunk ?? []));
-  /** 这一回是什么时候点中的：那一幕从这时候起放 */
-  const started = useRef({ id: '', at: 0 });
+  /** 这一回是什么时候点中的：那一幕从这时候起放。找到的换了一批（tips）：换之前就亮着的几片接着亮，不再亮一遍 */
+  const started = useRef({ id: '', at: 0, lit: NONE, kept: NONE });
   useLayoutEffect(() => {
-    if (recent && started.current.id !== recent.id) started.current = { id: recent.id, at: performance.now() };
-  }, [recent]);
+    if (!recent || !picked) return;
+    const { id, at, lit, kept } = started.current;
+    const same = id === recent.id;
+    started.current = { id: recent.id, at: same ? at : performance.now(), lit: picked.leaves, kept: same ? kept : recent.tips ? lit : NONE };
+  }, [recent, picked]);
 
   // 窗口一变、数据一换，茎挪了地方：卡收掉
   useEffect(() => hush, [grown, hush]);
@@ -92,7 +101,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
       stop = playFrom(started.current.at, (t) => {
         surface.toggleAttribute('data-playing', t < 1);
         pen.clearRect(0, 0, grown.width, grown.height);
-        paintRecent(pen, lights, t);
+        paintRecent(pen, lights, t, started.current.kept);
       });
     } else {
       surface.removeAttribute('data-playing');
@@ -183,7 +192,8 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
               </span>
             ))}
             {seat && <span className="kt-seat" data-seat="" style={at(seat.x, seat.y)} aria-hidden />}
-            <AskBox cx={grown.cx} stone={grown.stone} />
+            {tips.map((tip, i) => tip && <span key={recent!.tips![i]} className="kt-seat" data-tip={recent!.tips![i]} style={at(...tip)} aria-hidden />)}
+            {!recent && <AskBox cx={grown.cx} stone={grown.stone} />}
             {hot && box && (
               <LeafCard
                 key={hot.key}

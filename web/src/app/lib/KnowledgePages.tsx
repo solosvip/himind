@@ -1,13 +1,16 @@
 // 知识库那几页（藏着：Shell.later）：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
 import { useMemo } from 'react';
 import type { SourceItem, WindowShell } from '../../bridge';
-import { useBranch, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';
+import { useBranch, useFind, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';
+import { FindPage } from '../../knowledge-find';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
 import { EntrySheet, EntryTools, LibraryPage, ListTools } from '../../library';
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
-import { kbPage, navGo, pageKey } from '../../nav';
+import { kbPage, navGo, pageKey, searchPage } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
 import { openSaveToLibrary } from '../../save-to-library';
+import { NO_QUERY, writeQuery } from '../../search';
+import { ALL_SOURCES } from '../../sources';
 import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
 
 /** 让 page 那一页打开 id 这一条 */
@@ -101,26 +104,53 @@ function Updates({ shell }: { shell: WindowShell }) {
   return <RecentPage shell={shell} recent={held.value} tree={tree.value} now={now} onMore={more} onOpen={open} onOpenTopic={topic} topicPeek={peek} />;
 }
 
+/** 在知识库里找到的：右边一组一组，左边知识树只亮找到的 */
+function Found({ shell, q }: { shell: WindowShell; q: string }) {
+  const { found, again } = useFind(shell, q);
+  const { tree } = useTree(shell);
+  const now = useMemo(() => new Date().toISOString(), [tree]);
+  const grown = tree.phase === 'ready' && tree.value.totals.topics > 0 ? tree.value : null;
+  return (
+    <FindPage
+      q={q}
+      found={found}
+      tree={tree.phase === 'loading' ? undefined : grown}
+      now={now}
+      again={again}
+      failed={found.phase === 'failed' && <Failed offline={found.offline} message={found.message} again={again} />}
+      onOpen={open}
+      onOpenEntry={(id) => navGo(kbPage(['entry', id]))}
+      onSearchAll={() => navGo(searchPage(ALL_SOURCES.id, writeQuery({ ...NO_QUERY, q })))}
+      topicPeek={(id) => <TopicPeek shell={shell} id={id} />}
+    />
+  );
+}
+
 export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; path: readonly string[]; reach: Reach }) {
   const [kind, id] = path;
   if (kind === 'topic' && id) return <TopicPage shell={shell} id={id} reach={reach} />;
   if (kind === 'waiting') return <Waiting shell={shell} reach={reach} />;
   if (kind === 'recent') return <Updates shell={shell} />;
+  if (kind === 'find' && id) return <Found shell={shell} q={id} />;
   if (kind === 'list' && id) return <LibraryPage shell={shell} id={id} />;
   if (kind === 'entry' && id) return <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} onResplit={resplit} />;
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} />;
 }
 
-/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条；别的页是提问（放大镜，把光标放进底下的提问框），列表页前面还有挑和找 */
+/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条；别的页是放大镜（把光标放进底下的框），列表页前面还有挑和找。树那一页自己空着、没要到时没有框，放大镜也不出 */
 export function KbTools({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
+  const { tree } = useTree(shell);
+  const blank = !path[0] && (tree.phase === 'failed' || (tree.phase === 'ready' && !tree.value.totals.topics));
   if (path[0] === 'topic' && path[1]) return <TopicTools shell={shell} id={path[1]} />;
   if (path[0] === 'entry' && path[1]) return <EntryTools shell={shell} id={path[1]} onResplit={resplit} />;
   return (
     <>
       {path[0] === 'list' && path[1] && <ListTools shell={shell} id={path[1]} />}
-      <Capsule>
-        <CapButton icon="search" label="向知识库提问" onClick={focusAsk} />
-      </Capsule>
+      {!blank && (
+        <Capsule>
+          <CapButton icon="search" label="在知识库中搜索" onClick={focusAsk} />
+        </Capsule>
+      )}
     </>
   );
 }

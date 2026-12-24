@@ -62,6 +62,9 @@ function EntryCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
   );
 }
 
+/** 走进去的那几页才写成一条路：主干、分支、主题、条目 */
+export const crumbed = ([kind, id]: readonly string[]) => id !== undefined && kind !== 'list' && kind !== 'find';
+
 export function KnowledgeCrumbs({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
   const [kind, id] = path;
   if (kind === 'entry') return <EntryCrumbs shell={shell} id={id!} />;

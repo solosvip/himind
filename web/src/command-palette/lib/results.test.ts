@@ -22,6 +22,7 @@ const data = (more: Partial<PaletteData> = {}): PaletteData => ({
     { category: { id: 2, name: 'AI 工具', initials: 'agj', icon: null, parent: null }, count: 99 },
   ],
   found: null,
+  known: null,
   now,
   ...more,
 });
@@ -128,6 +129,35 @@ describe('知识库（第 34 张，知识库露出来时）', () => {
   test('打「zsk」「知识库」：第一行是去知识库；知识库藏着时没有这个地方', () => {
     expect(first(results('zsk', data({ kb: true })))).toBe('知识库');
     expect(results('知识库', data({ kb: true }))[0]!.rows[0]!.act).toEqual({ kind: 'go', page: { source: '知识库', path: [] } });
-    expect(results('zsk', data()).some((group) => group.rows.some((row) => row.key === 'kb'))).toBe(false);
+    expect(results('zsk', data()).some((group) => group.rows.some((row) => row.key === 'library'))).toBe(false);
+  });
+
+  const topic = (id: string, name: string) => ({ id, name, line: null, path: [{ id: 'n1', name: '咖啡' }, { id: 'n2', name: '冲煮' }] });
+  const entry = (id: string, title: string) => ({ id, title, summary: '', direction: { id: 'd1', name: '知识点', icon: 'quote' }, topics: [] });
+  const known = {
+    topics: ['手冲发酸怎么调', '水温多少合适', '闷蒸要不要做', '豆子放多久'].map((name, i) => topic(`n${10 + i}`, name)),
+    entries: ['手冲的比例\n和时间', '第二条', '第三条', '第四条'].map((title, i) => entry(`e${i}`, title)),
+  };
+
+  test('打了字：分类后面、内容前面多「主题」「条目」，各最多三行，右边写在哪、是哪个方向；回车就到', () => {
+    const groups = results('提示词', data({ kb: true, known, found: [item(7, '提示词')] }));
+    expect(titles(groups)).toEqual(['分类', '主题', '条目', '内容', '']);
+    const [topics, entries] = [groups[1]!.rows, groups[2]!.rows];
+    expect(topics.map((row) => row.title)).toEqual(['手冲发酸怎么调', '水温多少合适', '闷蒸要不要做']);
+    expect(topics[0]).toMatchObject({ aside: '咖啡 › 冲煮', act: { kind: 'go', page: { source: '知识库', path: ['topic', 'n10'] } } });
+    expect(entries).toHaveLength(3);
+    expect(entries[0]).toMatchObject({ title: '手冲的比例 和时间', aside: '知识点', act: { kind: 'go', page: { source: '知识库', path: ['entry', 'e0'] } } });
+  });
+
+  test('知识库藏着：找到了也一行都不出', () => {
+    expect(titles(results('提示词', data({ known })))).toEqual(['分类', '']);
+  });
+
+  test('每一行的 key 整张面板里不重（防：选中的那一行照 key 认，重了会跳到另一行上）', () => {
+    const target = { ...data().target!, kb: true };
+    for (const text of ['', '知识库', 'kb', '提示词']) {
+      const keys = results(text, data({ kb: true, target, known, found: [item(7, '提示词')] })).flatMap((group) => group.rows.map((row) => row.key));
+      expect(new Set(keys).size, text).toBe(keys.length);
+    }
   });
 });

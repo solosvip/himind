@@ -29,6 +29,8 @@ const JOBS = {
   chatgpt: [2_500, '登录 ChatGPT：等着登录 → 登录好'],
   extract: [600, '拆解：排着 → 识别 → 一个方向一步 → 等着归 → 归入知识树 → 等着写 → 写正文 → 拆好'],
   extractPlan: [1_200, '存到知识库：在挑方向 → 挑好'],
+  knowledgeFind: [150, '在知识库里找：问 → 回来'],
+  knowledgeModel: [1_400, '在知识库里找：等按含义的那个模型起好 → 按含义找好'],
   retryItems: [1_600, '重新抓取：还在整理 → 整理好'],
   phone: [400, 'iPhone 收件箱：刚打开、在看 → 看完第一眼'],
   telegram: [400, '连 Telegram 机器人：在连 → 连上'],

@@ -74,7 +74,7 @@ import { listEmpty } from './ListEmpty';
 import { ListLeft } from './ListLeft';
 import { retryItems } from './retry';
 import { SideFoot } from './SideFoot';
-import { KnowledgeCrumbs } from './KnowledgeCrumbs';
+import { crumbed, KnowledgeCrumbs } from './KnowledgeCrumbs';
 import { KnowledgePages } from './KnowledgePages';
 import { PickedStack } from './Picked';
 import { computeLayout } from './layout';
@@ -378,7 +378,7 @@ export function App({ shell }: { shell: WindowShell }) {
               `已选 ${picked.length} 条`
             ) : settings ? (
               settingsTitle(nav.page, settings)
-            ) : kbHere && nav.page.path[1] && nav.page.path[0] !== 'list' ? (
+            ) : kbHere && crumbed(nav.page.path) ? (
               <KnowledgeCrumbs shell={shell} path={nav.page.path} />
             ) : listed && viewedAuthor ? (
               <>

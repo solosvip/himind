@@ -5,7 +5,7 @@ import type { KnowledgeBranch } from '../../bridge';
 import { Icon } from '../../icons';
 import { fitCanvas, paint, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
-import { AskBox } from './Around';
+import { AskBox, lowStone } from './AskBox';
 import { layLimb, type LimbRow } from './limb';
 import { limbPicture } from './picture';
 import type { Target } from './plan';
@@ -14,8 +14,6 @@ import './limb.css';
 
 /** 画布一截一截地切：每截多高 */
 const TILE = 640;
-/** 提问框：窄一点、矮一点，在页面底下偏左（右边是一行行的字） */
-const ASK = { half: 170, height: 44, fromBottom: 66 };
 /** 每一页滚到哪了：回到这一页时还在原处 */
 const scrolled = new Map<string, number>();
 
@@ -150,10 +148,10 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
       </h2>
       {limbed && limbed.per > 1 && <p className="kt-say">{`一根线 = ${limbed.per} 条收藏`}</p>}
       {limbed && size && (
+        // 在页面底下偏左：右边是一行行的字
         <AskBox
-          cx={Math.min(limbed.faceX + 70, size.width - ASK.half - 24)}
-          stone={{ half: ASK.half, height: ASK.height, top: size.height - ASK.fromBottom }}
-          hint={`在「${page.node.name}」里提问`}
+          cx={Math.min(limbed.faceX + 70, size.width - lowStone(size).half - 24)}
+          stone={lowStone(size)}
         />
       )}
     </div>
