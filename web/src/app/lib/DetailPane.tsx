@@ -10,11 +10,10 @@
 // 开关、滑进滑出、换一条时的动效是 useDetailMotion 的事，这里只画开着的那一条（motion.shown）。
 // 点详情里的头像、名字、分类标签去那一页：从内容里点进去的，工具栏有「‹」（第 13、14 张工单）。
 // 选了几条时（第 16 张工单）里面换成叠起来的卡片（picked，Picked.tsx 的 PickedStack），工具栏只有「关闭」和「已选 N 条」。
-// 在知识库那一页（第 34 张工单）开着的是知识库的条目：画 KbEntryPane（KbDetail.tsx）。
 // 从关键词搜索的结果点开的（marks）：详情里搜到的词全标黄、一打开滚到第一处（search 模块的 useDetailHits，待定第 44 张）。
 // 详情里点右键（待定第 48 张）：没选中字的地方出这一条的菜单，图、视频上最前面多看大图、存图、下载视频；选中的字上、链接上照旧是系统的（detailMenu.ts）。
 import { useRef, type ReactNode, type RefObject } from 'react';
-import type { Item, KbEntry, SemanticMedia, Shell } from '../../bridge';
+import type { Item, Kb, SemanticMedia, Shell } from '../../bridge';
 import type { Categories } from '../../categories';
 import { Avatar, Capsule, SiteIcon, CapButton, type MenuAnchor, type MenuEntry } from '../../parts';
 import { FileDetail, VideoDetail } from '../../media-detail';
@@ -30,7 +29,6 @@ import { useKeyText } from '../../shortcuts';
 import { originalLabel, sourceById } from '../../sources';
 import { TocButton } from '../../toc';
 import { TweetDetail } from '../../tweet-detail';
-import { isEntry, KbEntryPane, type KbDetailLinks } from './KbDetail';
 import { detailInfo } from './detailInfo';
 import type { Filing } from './useFiling';
 import { useDetailMenu } from './detailMenu';
@@ -40,9 +38,10 @@ import { Pane } from './Pane';
 
 export interface DetailPaneProps {
   shell: Shell;
-  /** 要画的那一条（关上时滑出去的那几帧还是它；知识库那一页是条目）；没有是 null */
-  shown: Item | KbEntry | null;
-  kb: KbDetailLinks;
+  /** 要画的那一条（关上时滑出去的那几帧还是它）；没有是 null */
+  shown: Item | null;
+  /** 知识库里的条目（详情底下那一行「知识库」照它写） */
+  kb: Kb | null;
   /** 滑动的那一层（useDetailMotion） */
   pane: RefObject<HTMLElement | null>;
   inner: RefObject<HTMLDivElement | null>;
@@ -84,8 +83,7 @@ export interface DetailPaneProps {
 export function DetailPane(props: DetailPaneProps) {
   const key = useKeyText();
   const { mode } = props;
-  const entry = props.shown && isEntry(props.shown) ? props.shown : null;
-  const shown = entry ? null : (props.shown as Item | null);
+  const { shown } = props;
   const scroller = useRef<HTMLDivElement>(null);
   useDetailHits(scroller, shown && !props.picked ? props.marks : undefined, shown?.id);
   const menu = useDetailMenu((at, extra) => shown && props.onMenu(shown, at, extra));
@@ -99,16 +97,15 @@ export function DetailPane(props: DetailPaneProps) {
   const held = useHeldBackup(shown?.id);
   // 我记的那几样：所有来源照同一份画（detailInfo.ts）
   const onReveal = (item: Item) => revealInFinder(props.shell, item);
-  const info = shown && detailInfo(shown, { ...props, reasons, kb: props.kb.kb, openCategory: toCategory, onReveal, originalLost: !!held?.original });
+  const info = shown && detailInfo(shown, { ...props, reasons, kb: props.kb, openCategory: toCategory, onReveal, originalLost: !!held?.original });
   return (
     <section
       ref={props.pane}
       className="pane detail-pane"
-      data-kind={entry ? 'kb' : note || source?.look === 'video' ? 'media' : source?.original ? 'page' : source?.id === 'web' ? 'web' : undefined}
+      data-kind={note || source?.look === 'video' ? 'media' : source?.original ? 'page' : source?.id === 'web' ? 'web' : undefined}
       aria-hidden={props.open ? undefined : true}
     >
       <div ref={props.inner} className="detail-inner">
-        {entry && <KbEntryPane key={entry.id} {...props.kb} shell={props.shell} shown={entry} mode={mode} canFull={props.canFull} onClose={props.onClose} onToggleFull={props.onToggleFull} />}
         {shown && props.picked && (
           <Pane
             key="picked"

@@ -161,10 +161,12 @@ check "视频、文件页收集到了要看的字（防检查空转）：标题�
 check "视频、文件页：界面自己的字，中文和英文字母之间都空了一格（「去 YouTube 看」「3 KB」「12 页」）" "$W.unspaced()"
 check "视频、文件页：信息行的日期写「收藏于 10月16日」「添加于 10月18日」，不写「2026-10-18」" "/添加于 \\d+月\\d+日/.test(document.querySelector('.file-detail .file-facts').textContent) && !/\\d{4}-\\d{2}-\\d{2}/.test(document.querySelector('.file-detail .file-facts').textContent)"
 
-# —— 知识库（第 34 张工单；这一段藏着，?sources=all 才露出来）：侧栏的分类和条目类型、条目一行、条目页、进知识库的三步、后台任务、本地模型和本地处理
+# —— 知识库（这一段藏着，?sources=all 才露出来）：知识树和左栏、分支页、进知识库的三步、后台任务、本地模型和本地处理
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
-expect "写法：打开知识库，条目和自动打开的第一条画出来了" "document.querySelectorAll('.kb-row').length > 1 && !!document.querySelector('.kb-entry .en-related')"
-ab eval "$wording_js; $W.collect(); $S.\$('.sb-nav [data-source=x]').click()" >/dev/null
+expect "写法：打开知识库，知识树画出来了" "document.querySelectorAll('.kt-name').length > 10"
+ab eval "$wording_js; $W.collect(); document.querySelector('.kt-trunk').click()" >/dev/null
+expect "写法：走进一个主干" "document.querySelectorAll('.kt-row').length > 1"
+ab eval "$W.collect(); $S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "写法：回到 X" "!!$S.selected()"
 ab eval "$S.hit('KeyL', 'l')" >/dev/null
 expect "写法：按 L，进知识库第 1 步摆好了" "document.querySelectorAll('.ing-field').length === 5"
@@ -182,7 +184,11 @@ ab eval "$W.collect(); (document.activeElement ?? document.body).dispatchEvent(n
   bubbles: true, cancelable: true })); $S.\$('.set-nav [data-tab=\"AI 功能\"]').click()" >/dev/null
 expect "写法：设置的本地处理" "!!document.querySelector('.settings [data-group=\"什么时候处理\"]')"
 ab eval "$W.collect()" >/dev/null
-check "知识库收集到了要看的字（防检查空转）：侧栏、条目页、入库三步、任务、本地模型和本地处理" "['全部条目', '条目类型', '回到原文', '摘要', '判断', '编译', '预览入库', '确认并编译', '确认入库', '本地处理设置', '语义搜索', '本地语音识别', '了解更多', '仅在接通电源时处理'].every((s) => $W.texts.has(s)) || JSON.stringify(['全部条目', '条目类型', '回到原文', '摘要', '判断', '编译', '预览入库', '确认并编译', '确认入库', '本地处理设置', '语义搜索', '本地语音识别', '了解更多', '仅在接通电源时处理'].filter((s) => !$W.texts.has(s)))"
+check "知识库收集到了要看的字（防检查空转）：左栏、知识树、入库三步、任务、本地模型和本地处理" "(() => {
+  const want = ['知识树', '最近更新', '待归类', '摘要', '判断', '编译', '预览入库', '确认并编译', '确认入库',
+    '本地处理设置', '语义搜索', '本地语音识别', '了解更多', '仅在接通电源时处理'];
+  return want.every((s) => $W.texts.has(s)) || JSON.stringify(want.filter((s) => !$W.texts.has(s)));
+})()"
 check "知识库：界面自己的字，中文和英文字母之间都空了一格（「GitHub 项目档案」「下载 5.6 GB」「AI 正在整理 1 条」）" "$W.unspaced()"
 check "知识库：快捷键的修饰键照 ⌃⌥⇧⌘ 的顺序，键帽里只有键（入库的 L）" "$W.badKeys()"
 
