@@ -76,8 +76,11 @@ actor ModelSetup {
     /// 设置「模型」里这一行现在什么样
     func model() async throws -> LocalModelAPI.Model {
         if await paths.runtime.turns.changes != measuredAt { await remeasure() }
-        let stored = try await library.storedModel(key)
+        let busy = job != nil
+        var stored = try await library.storedModel(key)
         let running = await user.running
+        // 问的这一会儿里正好收完尾：上面读的还是收尾以前的，再读一回，免得说成下好了、没打开（待定第 250 张）
+        if busy, job == nil { stored = try await library.storedModel(key) }
         // 版本单改过、还没补装的：没补装过、没暂停的照旧算下好（下回用到时自己补）；补装暂停了、没成，照下载那样说，写着是在更新库
         if job == nil, ready, !stale || (!stored.paused && error == nil) {
             return .init(key: key, state: .ready, progress: 100, part: 2, on: stored.on, error: nil, running: running, bytes: measured, memory: recipe.memory)
