@@ -27,6 +27,7 @@ interface ArticleProps extends Picking {
   below: ReactNode;
   onOpenTopic(id: string): void;
   onOpenItem(item: SourceItem): void;
+  onOpenEntry(id: string): void;
   onOpenUrl(url: string): void;
 }
 
@@ -294,7 +295,11 @@ export function Article(props: ArticleProps) {
           <h2>知识库里的相关条目</h2>
           <ul className="tp-entries">
             {entries.map(([id, title]) => (
-              <li key={id}>{title}</li>
+              <li key={id}>
+                <button type="button" className="tp-go part-focus" onClick={() => props.onOpenEntry(id)}>
+                  {title}
+                </button>
+              </li>
             ))}
           </ul>
         </>

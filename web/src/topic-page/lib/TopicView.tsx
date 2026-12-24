@@ -12,6 +12,7 @@ import { From } from './From';
 import { nearbyOf } from './nearby';
 import { planTopic } from './plan';
 import { Proof } from './Proof';
+import { quoteIn } from './quoteIn';
 import { vineScene, type VineSource } from './vine';
 import { useChange } from './useChange';
 import './topicPage.css';
@@ -25,19 +26,24 @@ const TIGHT = 1140;
 const ASK = { half: 170, height: 44, fromBottom: 66 };
 /** 每一页滚到哪了：回到这一页时还在原处 */
 const scrolled = new Map<string, number>();
+/** 每个主题点着哪一句：走出去再回来，右边列的还是它的依据 */
+const picks = new Map<string, string>();
 
 interface TopicViewProps {
   shell: WindowShell;
   topic: Topic;
   now: string;
   onOpenTopic(id: string): void;
-  onOpenItem(item: SourceItem): void;
+  /** quote：到了那条收藏，标哪一句 */
+  onOpenItem(item: SourceItem, quote?: string): void;
+  /** 去知识库里那一份 */
+  onOpenEntry(id: string): void;
   onOpenUrl(url: string): void;
 }
 
 const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]!;
 
-export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUrl }: TopicViewProps) {
+export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEntry, onOpenUrl }: TopicViewProps) {
   const run = useChange(shell);
   const [ref, size] = useSize();
   const width = size?.width ?? 0;
@@ -45,7 +51,11 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
   const fit = columns < 3 ? undefined : width >= WIDE ? 'wide' : width < TIGHT ? 'tight' : undefined;
   const ready = width > 0;
   const plan = useMemo(() => planTopic(topic), [topic]);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(() => picks.get(topic.id) ?? null);
+  const pick = (claim: string) => {
+    picks.set(topic.id, claim);
+    setChosen(claim);
+  };
   // 选中的那句改没了、挪走了：回到默认那一句
   const picked = chosen && plan.byId.has(chosen) ? chosen : plan.first;
   const today = useMemo(() => new Date(now), [now]);
@@ -158,13 +168,15 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
   const said = picked ? plan.byId.get(picked) : undefined;
   const fromItems = new Set(said?.supports.map((one) => one.item));
   const fromSites = new Set(said?.checked.map((one) => host(one.url)));
+  // 来源那一行点进去：标选中那句在这条收藏里的原话
+  const openSource = (item: SourceItem) => onOpenItem(item, quoteIn([said, ...topic.claims], item.key));
   const list = (
     <>
       <h4>{`来自 ${topic.sources.length} 条收藏`}</h4>
       <ol>
         {topic.sources.map((item) => (
           <li key={item.key} data-src={item.key} data-on={fromItems.has(item.key) || undefined}>
-            <From item={item} now={today} onOpen={onOpenItem} />
+            <From item={item} now={today} onOpen={openSource} />
           </li>
         ))}
       </ol>
@@ -187,7 +199,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
   );
   const panel = (claim: Claim) => {
     const head = <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />;
-    return <Proof claim={claim} sources={sources} now={today} head={head} onOpenItem={onOpenItem} onOpenUrl={onOpenUrl} />;
+    return <Proof claim={claim} sources={sources} now={today} head={head} onOpenItem={onOpenItem} onOpenEntry={onOpenEntry} onOpenUrl={onOpenUrl} />;
   };
   const current = picked ? plan.byId.get(picked) : undefined;
 
@@ -204,11 +216,12 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
               plan={plan}
               now={today}
               picked={picked}
-              onPick={setChosen}
+              onPick={pick}
               inline={columns === 1 ? (claim) => <aside className="tp-proof">{panel(claim)}</aside> : null}
               below={columns < 3 && <div className="tp-src-below">{list}</div>}
               onOpenTopic={onOpenTopic}
-              onOpenItem={onOpenItem}
+              onOpenItem={openSource}
+              onOpenEntry={onOpenEntry}
               onOpenUrl={onOpenUrl}
             />
             {columns > 1 && current && (

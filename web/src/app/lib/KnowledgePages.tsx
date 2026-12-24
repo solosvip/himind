@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { SourceItem, WindowShell } from '../../bridge';
 import { useBranch, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
-import { EntrySheet, EntryTools, LibraryPage, ListTools } from '../../library';
+import { EntrySheet, EntryTools, LibraryPage, ListTools, markSource } from '../../library';
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
 import { kbPage, navGo, pageKey } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
@@ -13,8 +13,9 @@ import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
 /** 让 page 那一页打开 id 这一条 */
 type Reach = (page: string, id: number) => void;
 
-/** 点来源：去那条收藏所在的来源页打开它；工具栏有「‹」回到原来那一页 */
-const toItem = (reach: Reach) => (item: SourceItem) => {
+/** 点来源、原话：去那条收藏所在的来源页打开它，那一句标出来；工具栏有「‹」回到原来那一页 */
+const toItem = (reach: Reach) => (item: SourceItem, quote?: string) => {
+  markSource(item.id!, quote);
   const page = { source: item.source, path: [] };
   reach(pageKey(page), item.id!);
   navGo(page);
@@ -75,6 +76,7 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
       now={now}
       onOpenTopic={(next) => navGo(kbPage(['topic', next]))}
       onOpenItem={toItem(reach)}
+      onOpenEntry={(entry) => navGo(kbPage(['entry', entry]))}
       onOpenUrl={(url) => shell.openLink(url)}
     />
   );

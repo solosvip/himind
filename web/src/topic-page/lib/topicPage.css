@@ -167,6 +167,12 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-proof blockquote { margin: 0 0 var(--sp-16); }
 .tp-proof blockquote[data-removed] { opacity: .6; }
 .tp-entry { display: block; margin-bottom: var(--sp-4); font: var(--type-kb-entry-mid); text-wrap: pretty; }
+/* 点得进去的字（那一份的标题、原话）：平时就是字，停上去变绿 */
+.tp-go {
+  margin: 0; padding: 0; border: 0; border-radius: var(--r-xs); background: none; appearance: none;
+  font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+}
+.tp-go:hover { color: var(--c-kb-green-text); }
 .tp[data-fit='wide'] .tp-entry { font: var(--type-kb-entry); }
 .tp-entry small { margin-left: var(--sp-8); font: var(--type-caption); color: var(--c-text-2); }
 .tp-entry small[data-relation='against'] { color: var(--c-kb-red); }

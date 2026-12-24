@@ -17,7 +17,6 @@ import { Phrased } from './Phrased';
 import { canResplit, turnTo, type Resplit } from './EntryTools';
 import { Sheet } from './Sheet';
 import { reachable, Source } from './Source';
-import { markSource } from './sourceMark';
 import { onStep } from './step';
 import { big, field, initial } from './text';
 import { drawVine } from './vine';
@@ -29,8 +28,8 @@ const scrolled = new Map<string, number>();
 interface Props {
   shell: WindowShell;
   id: string;
-  /** 去那条收藏所在的来源页打开它 */
-  onOpenItem(item: SourceItem): void;
+  /** 去那条收藏所在的来源页打开它；quote：到了标哪一句 */
+  onOpenItem(item: SourceItem, quote?: string): void;
   onResplit: Resplit;
 }
 
@@ -95,12 +94,7 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
   }, [entry.id]);
 
   const item = entry.item;
-  const to = reachable(item)
-    ? (quote?: string) => {
-        markSource(item.id!, quote);
-        onOpenItem(item);
-      }
-    : null;
+  const to = reachable(item) ? (quote?: string) => onOpenItem(item, quote) : null;
   const first = entry.quotes[0] ?? entry.claims[0]?.quotes[0];
   const group = direction?.group ? field(entry.fields, direction.group) : undefined;
   const said = use === 'read' ? entry.take?.text : undefined;
