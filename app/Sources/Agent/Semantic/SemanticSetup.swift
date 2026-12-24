@@ -43,6 +43,9 @@ struct SemanticSetup: Sendable {
         await setup.usable()
     }
 
+    /// 一段算出来几个数
+    var dimensions: Int { use.dimensions }
+
     /// 向量服务这会儿起着（模型在内存里，搜一句马上出来）
     var loaded: Bool {
         get async { await use.running }

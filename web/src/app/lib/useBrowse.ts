@@ -12,12 +12,15 @@
 // - 时间轴跳到一段（jumpTo）：数据装好那一段的开头，它停在第一条的位置；等着时换了页就算了。选中的不变。
 // - ⌘K 打开搜到的一条（reach，第 19 张工单）：先到它那一页（App 去），这一页的数据到了再打开它、装以它为中心的一段，滚到它露在眼里
 //   （新原型 跳来的那条露在列表里.js，和邮件从搜索结果打开一样）；等着时又换了页，这一回作废。
+// - 详情里点了相近的另一条（follow，GitHub这条线第 10 张）：还在这一页，详情换成它，工具栏出「‹」退回来，前进后退也认（nav 的 trail）。
+//   这张列表里有它就选中、滚到露着；没有（不在这个分类里、筛掉了）列表不动，这时按 ↑↓ 从列表里最后看的那条接着走。
 // - 换了页：数据那头还没去成的（跳到一段、↑↓ 接着走）都作废（feed.cancel），回话回来也不换上：回来时还是原来看到的地方。
 // - 换了筛选（全部、未读、星标，第 12 张工单）等于换了一张列表（新的 feed），从头看：详情开着的换成新列表的第一条（新列表空着就关上），
 //   关着的照旧关着（照新原型 外壳.js 的 refilter）。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Item } from '../../bridge';
 import type { FeedState, ItemListHandle, ItemsFeed } from '../../item-list';
-import { navOpen, type NavState } from '../../nav';
+import { navBeforeTrail, navFollow, navOpen, type NavState } from '../../nav';
 import { tokenMs } from '../../parts';
 import type { Layout } from './layout';
 import type { ListKey } from './listKeys';
@@ -67,7 +70,7 @@ export function useBrowse({ feed, items, nav, here, listed, splitFits, mode, mot
     const at = indexOf(from);
     if (at < 0) {
       // 装好了接着走：还是从同一页的同一条走才算（等着时点了别的、换了页，这一回作废）
-      if (!again) void feed.goTo(from).then((found) => found && act.current.resume(here, from, dir, eye));
+      if (!again) void feed.goTo(from).then((found) => act.current.resume(here, from, dir, eye, found));
       return;
     }
     const first = selectedId === null && start === undefined;
@@ -104,8 +107,21 @@ export function useBrowse({ feed, items, nav, here, listed, splitFits, mode, mot
     } else if (nav.detail === null) openSelected();
   }
 
-  function resume(page: string, from: number, dir: 1 | -1, eye: boolean) {
-    if (page === here && (selectedId ?? viewing.current) === from) step(dir, true, undefined, eye);
+  function resume(page: string, from: number, dir: 1 | -1, eye: boolean, found: boolean) {
+    if (page === here && (selectedId ?? viewing.current) === from) step(dir, true, found ? undefined : (listedLast.current ?? undefined), eye);
+  }
+
+  /** 点到过的相近的那几条：退回来时不在这张列表里的，先照它画，不等后台 */
+  const passed = useRef(new Map<number, Item>());
+  /** 开着的一条里点了相近的另一条 */
+  function follow(from: Item, to: Item) {
+    passed.current.set(from.id, from).set(to.id, to);
+    navFollow({ from: { id: from.id, name: from.lead }, to: to.id });
+  }
+  function cross(id: number) {
+    feed.hold(id, passed.current.get(id));
+    motion.swap(0);
+    if (indexOf(id) >= 0 && mode !== 'full') list.current?.reveal(id);
   }
 
   function jumpTo(until: Date) {
@@ -117,8 +133,15 @@ export function useBrowse({ feed, items, nav, here, listed, splitFits, mode, mot
     if (page === here) list.current?.reveal(id, true);
   }
 
-  const act = useRef({ resume, land });
-  act.current = { resume, land };
+  const act = useRef({ resume, land, cross });
+  act.current = { resume, land, cross };
+  useEffect(() => navBeforeTrail((id) => act.current.cross(id)), []);
+
+  /** 选中过的、在这张列表里的最后一条 */
+  const listedLast = useRef<number | null>(null);
+  useEffect(() => {
+    if (selectedId !== null && indexOf(selectedId) >= 0) listedLast.current = selectedId;
+  }, [selectedId, items.items]);
 
   const [reaching, setReaching] = useState<{ page: string; id: number } | null>(null);
   const reach = (page: string, id: number) => setReaching({ page, id });
@@ -204,5 +227,5 @@ export function useBrowse({ feed, items, nav, here, listed, splitFits, mode, mot
     // 只等新列表要到这一下；nav.detail、closeDetail 跟着变不算
   }, [feed, ready, first]);
 
-  return { list, selectedId, open, onViewing, key, clear, select, jumpTo, refilter, reach };
+  return { list, selectedId, open, onViewing, key, clear, select, jumpTo, refilter, reach, follow };
 }

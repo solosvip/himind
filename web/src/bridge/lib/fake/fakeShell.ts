@@ -56,7 +56,7 @@ import { fakePhone } from './fakePhone';
 import { fakeBackup } from './fakeBackup';
 import { fakeDetailBackup } from './fakeDetailBackup';
 import { fakeTelegram } from './fakeTelegram';
-import { fakeHiGitHub, fakeIntroWriting, fakeProjectCovers, fakeStars } from './fakeGitHub';
+import { answerRelated, fakeHiGitHub, fakeIntroWriting, fakeProjectCovers, fakeStars } from './fakeGitHub';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeDirections } from './fakeDirections';
@@ -429,7 +429,7 @@ export function fakeTransport(): Transport {
     }
     // 知识库、拆解，和本地模型（语义搜索、本地语音识别两行）
     const own = () =>
-      directions.answer(message.method, url.pathname, url.searchParams, message.body) ??
+      answerRelated(url, controls.items) ?? directions.answer(message.method, url.pathname, url.searchParams, message.body) ??
       extract.answer(message.method, url.pathname, url.searchParams, message.body) ??
       answerFind(message.method, url.pathname, url.searchParams) ??
       answerKnowledge(message.method, url.pathname, url.searchParams, controls.items, message.body) ??

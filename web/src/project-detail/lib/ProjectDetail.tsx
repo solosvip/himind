@@ -2,6 +2,7 @@
 // 作者、星数、语言、许可证 → 一句话 → 打开 GitHub、官网 → 话题 → 说明书全文。没有的那一样不出现，不留空位。
 // 有中文介绍的（Intro，第 06 张起）：一句话写它的，下面接「是什么」；按钮下面是能做什么那几块，标签在里面，话题就不再写。
 // 还没有介绍的（IntroNote，第 08 张）：一句话下面写 AI 写到哪了，没选模型、没写成的能点。
+// 说明书上面是相近的几个项目（Related，第 10 张），点了换成它。
 // 够宽时（放大铺满）左边有目录（toc 模块）。说明书是外文的，标题条右边有「翻译」：一句话和说明书一起换成中文（和网页正文同一套）。
 // 上半截列表那一行里就有，点开马上画；话题、官网、许可证、说明书问后台（SavedArticle），全在本机，断网也看得到。
 import { useEffect, useMemo, useState } from 'react';
@@ -20,6 +21,7 @@ import { useRootTranslation } from '../../tweet-detail';
 import { Cover, type RedrawActs } from './Cover';
 import { IntroAbout, IntroBlocks, IntroNote } from './Intro';
 import { ownTitle, sameHead } from './readme';
+import { Related, useRelated } from './Related';
 import './projectDetail.css';
 
 export interface ProjectDetailProps {
@@ -39,19 +41,24 @@ export interface ProjectDetailProps {
   redraws?: RedrawActs;
   /** 去设置给翻译、写介绍选模型 */
   onPickModel?: () => void;
+  /** 一个项目放在哪个分类（相近的那几个的星图照它） */
+  categoryOf(item: Item): ShownCategory | undefined;
+  /** 点了相近的一个 */
+  onRelated(item: Item): void;
 }
 
 const NO_COVERS: ProjectCoverChoice[] = [];
 
-/** 等翻译那一份最多这么久，过了先画原文 */
+/** 等翻译那一份、相近的几个最多这么久，过了先画原文 */
 const LATE_MS = 200;
 
-export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro, covers, redraws, onPickModel }: ProjectDetailProps) {
+export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro, covers, redraws, onPickModel, categoryOf, onRelated }: ProjectDetailProps) {
   const facts = projectFacts(item);
   const answer = useSavedArticle(shell, item);
   const saved = answer?.ok ? answer.value : null;
   const project = saved?.project ?? null;
   const translation = useRootTranslation(shell, item, onPickModel);
+  const related = useRelated(shell, item);
   const chinese = translation.translated?.article ?? null;
   // 说明书里只在备份里的图：「从备份恢复」照这份定（和网页一样交给 media-files）
   const backup = saved?.backup ?? null;
@@ -64,8 +71,8 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro
   }, []);
   const written = saved?.text ?? null;
   const translated = chinese ? chinese.blocks.flatMap((block) => ('text' in block ? [block.text] : [])).join('\n\n') : null;
-  // 翻过的那一份到之前先空着（平常一眨眼），免得说明书先闪一下外文
-  const text = written === null || (translation.loading && !late) ? null : (translated ?? written);
+  // 翻过的那一份到之前先空着（平常一眨眼），免得说明书先闪一下外文；相近的几个也等一下，免得说明书画好又被它往下推
+  const text = written === null || ((translation.loading || related === null) && !late) ? null : (translated ?? written);
   const doc = useMemo(() => (text === null ? null : parseMarkdown(text)), [text]);
   const links = useMemo(() => {
     const plain = articleLinks(shell);
@@ -149,6 +156,7 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro
               ))}
             </div>
           )}
+          {answer && related && related.length > 0 && <Related items={related} categoryOf={categoryOf} onOpen={onRelated} />}
           {answer && !answer.ok && <p className="project-detail-failed">无法读取说明书：{answer.message}</p>}
           {/* 从 HiGitHub 搬来的，说明书还在一个个去取；点开的这一个后台先取，取到了自己换上 */}
           {project?.readme && (

@@ -246,7 +246,7 @@ struct AgentService: Sendable {
                                       afterCollect: waiting.collected, afterCheck: waiting.seen, isWaiting: waiting.isWaiting,
                                       bundled: bundledPlugin)
             let window = WindowRoutes(library: library, hold: eventsHold, hurry: { await restorer.hurry($0) }, opened: { await gitHubCollector.open($0) },
-                                      semantic: search, port: bound)
+                                      semantic: search, related: RelatedProjects(library: library, setup: semantic), port: bound)
             let youtube = YouTubeEmbedRoutes()
             let images = ListImageRoutes(library: library, wechatVideos: wechatVideos)
             let wechatVideoRoutes = WechatVideoRoutes(videos: wechatVideos)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorOf, authorPage, back, canGo, directoryPage, forward, go, inDirectory, inSearch, kbPage, open, replace, start } from './history';
+import { authorOf, authorPage, back, canGo, directoryPage, follow, forward, go, inDirectory, inSearch, kbPage, open, replace, start } from './history';
 import { categoryOf, categoryPage, searchPage, searchText, sourcePage, type Page } from './history';
 
 const all: Page = { source: 'x', path: [] };
@@ -48,6 +48,32 @@ describe('前进后退', () => {
     expect(s.detail).toBe(2);
     s = forward(s)!;
     expect(s.page).toEqual(author);
+  });
+
+  it('从一条点到相近的另一条记一步：还在这一页，退回到点过来的那条，再前进又到那条；连着点两层一层层退', () => {
+    // 防：点过去就回不来，或者按一下「返回」连页都换了
+    const a = { id: 1, name: 'a' }, b = { id: 2, name: 'b' };
+    let s = open(go(start(trash), all, { root: true }), 1);
+    expect(s.trail).toBeNull();
+    s = follow(follow(s, { from: a, to: 2 }), { from: b, to: 3 });
+    expect([s.page, s.detail, s.trail?.from.name, s.fresh]).toEqual([all, 3, 'b', false]);
+    s = back(s)!;
+    expect([s.page, s.detail, s.trail?.from.name]).toEqual([all, 2, 'a']);
+    s = back(s)!;
+    expect([s.page, s.detail, s.trail]).toEqual([all, 1, null]);
+    expect([forward(s)!.detail, forward(forward(s)!)!.detail, forward(forward(s)!)!.trail?.from.name]).toEqual([2, 3, 'b']);
+    expect(back(s)!.page).toEqual(trash);
+  });
+
+  it('点过去以后在列表里看了别的，再退还是回到点过来的那条；去了别的页再回来，开着的还是离开时那条', () => {
+    let s = follow(open(start(all), 1), { from: { id: 1, name: 'a' }, to: 2 });
+    s = open(s, 9);
+    expect(back(s)!.detail).toBe(1);
+    s = go(s, author, {});
+    expect(s.trail).toBeNull();
+    s = back(s)!;
+    expect([s.detail, s.trail?.to]).toEqual([9, 2]);
+    expect(forward(s)!.page).toEqual(author);
   });
 
   it('关掉了详情再走，回来还是关着的', () => {

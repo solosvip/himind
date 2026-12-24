@@ -16,6 +16,8 @@ export { parseSized } from './cardFacts';
  *  标记、分类在 markProtocol.ts、categoryProtocol.ts */
 export const ITEMS_PATH = '/v1/items';
 export const LOOKUP_PATH = '/v1/items/lookup';
+/** 和一个 GitHub 项目相近的几个（RelatedAPI.path，GitHub这条线第 10 张），回话和 LOOKUP_PATH 一样 */
+export const RELATED_PATH = '/v1/github/related';
 export const COUNTS_PATH = '/v1/items/counts';
 /** 一段最多几条（WindowAPI.maxLimit） */
 export const MAX_LIMIT = 3000;

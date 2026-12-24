@@ -1,7 +1,9 @@
 // 假外框里的 GitHub 项目（GitHub这条线第 03 张）：?sources=all&projects=个数 时收着这么多个编造的项目，名字、作者、数字全是编的。
 // 有封面的、画星图的混着；最后两个一个没有简介、一个是英文长简介和特别长的名字；每五个有一个没归类。
 import type { Category } from '../categoryProtocol';
-import type { WireItem } from '../protocol';
+import { RELATED_PATH, type WireItem } from '../protocol';
+import type { FakeReply } from './fakePages';
+import { pause } from './pace';
 import { face, picture } from './pictures';
 
 /** 项目、它们那几个分类的编号从这里起 */
@@ -76,6 +78,25 @@ export function fakeProjects(count: number, now = new Date()): WireItem[] {
       categories: index % 5 === 4 ? [] : [CATEGORY_IDS + category],
     };
   });
+}
+
+/** 哪几个相近（真的照算好的向量比）：一组里的互相列，最像的在前、最多四个；不在组里的没有相近的 */
+const NEAR = [
+  ['sitebloom', 'mica-ui', 'shader-garden', 'mosaic-grid', 'paperfold'],
+  ['nightshift', 'agent-loom', 'skill-press'],
+  ['otter-sync', 'cloudnest', 'bookmark-attic', 'atlas-tiles'],
+  ['tidepool', 'lens-ocr'],
+];
+
+/** 相近的几个那条路：同一轮里的（名字后面的「-2」一样），废纸篓里的不列；不是这条路是 null */
+export function answerRelated(url: URL, items: readonly WireItem[]): Promise<FakeReply> | null {
+  if (url.pathname !== RELATED_PATH) return null;
+  const projects = items.filter((item) => item.source === 'github' && !item.trashed);
+  const own = projects.find((item) => item.id === Number(url.searchParams.get('id')));
+  const [, name = '', round = ''] = /^(.*?)(-\d+)?$/.exec(own?.lead ?? '') ?? [];
+  const near = NEAR.find((group) => group.includes(name))?.filter((one) => one !== name) ?? [];
+  const found = near.flatMap((one) => projects.filter((item) => item.lead === one + round)).slice(0, 4);
+  return pause('related').then(() => ({ status: 200, body: { items: found } }));
 }
 
 /** 收着项目时，GitHub 自己的那十二个分类也在 */

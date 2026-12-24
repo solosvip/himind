@@ -40,6 +40,11 @@ extension WindowMessageSamplesTests {
         #expect(try WindowAPI.decoder.decode(API.Use.self, from: Data(sent[1].3.utf8)) == .init(id: 7, name: "original"))
     }
 
+    @Test("相近的项目（第 10 张）：网页发的外框读得懂、转得过去；回话和按编号要几条（lookup）是同一种") func relatedProjects() throws {
+        #expect(BridgeMessage.parse(try sample("webToShell", "requestRelated")) == .request(id: 988, method: "GET", path: RelatedAPI.path + "?id=7", body: nil))
+        #expect(WindowAPI.forwarded.contains(RelatedAPI.path), "防：后台加了路，外框没放行")
+    }
+
     @Test("重做封面（第 09 张）：画到哪了、哪几个在画、提示词，后台写出来的和样例一样；网页发的外框读得懂、转得过去") func coverRedraws() throws {
         typealias API = ProjectCoverAPI
         let since = Date(timeIntervalSince1970: 1_795_058_400)

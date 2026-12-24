@@ -4,6 +4,8 @@ export {
   inDirectory, inInbox, inKb, inSearch, inSettings, inTrash, KB, kbPage, pageKey, SEARCH,
   searchPage, searchText, SETTINGS, sourcePage, TRASH, UNSORTED, inUnsorted, unsortedPage,
 } from './lib/history';
-export type { NavState, Page } from './lib/history';
-export { navBack, navBeforeChange, navForward, navGo, navLeaveSettings, navOpen, navReload, navReplace, useNav } from './lib/navStore';
+export type { NavState, Page, Trail } from './lib/history';
+export {
+  navBack, navBeforeChange, navBeforeTrail, navFollow, navForward, navGo, navLeaveSettings, navOpen, navReload, navReplace, useNav,
+} from './lib/navStore';
 export { reachItem } from './lib/reachItem';

@@ -666,6 +666,7 @@
     "dismissCover": { "type": "request", "id": 984, "method": "POST", "path": "/v1/github/covers/dismiss", "body": "{\"id\":7}" },
     "requestCoverRedraws": { "type": "request", "id": 985, "method": "GET", "path": "/v1/github/covers/redraws" },
     "requestCoverPrompt": { "type": "request", "id": 986, "method": "GET", "path": "/v1/github/covers/prompt" },
+    "requestRelated": { "type": "request", "id": 988, "method": "GET", "path": "/v1/github/related?id=7" },
     "editCoverPrompt": {
       "type": "request",
       "id": 987,
