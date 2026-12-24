@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { Changed, Directions, Entry, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
 import { createAsk, type Ask, type Asked } from './asked';
 import { createPages, type Listing, type Pages } from './entryPages';
-import { refreshRecords } from './useRecords';
+import { refreshRecords, useWaiting } from './useRecords';
 import { wholeBranch } from './wholeBranch';
 
 interface Held {
@@ -83,11 +83,13 @@ export function useTopicTotal(shell: WindowShell, active: boolean): number | und
   });
 }
 
-/** 工具栏标题后面那个数：知识树是一共几个主题，一个方向的列表是拆出了几个条目；别的页不写 */
+/** 工具栏标题后面那个数：知识树是一共几个主题，一个方向的列表是拆出了几个条目，待归类是还有几项；别的页不写 */
 export function useKbCount(shell: WindowShell, active: boolean, path: readonly string[]): number | undefined {
   const [kind, id] = path;
   const topics = useTopicTotal(shell, active && !path.length);
   const { directions } = useDirections(shell, active && kind === 'list');
+  const { held: waiting } = useWaiting(shell, active && kind === 'waiting');
+  if (kind === 'waiting') return waiting?.phase === 'ready' ? waiting.value.total : undefined;
   if (kind !== 'list') return topics;
   return directions?.phase === 'ready' ? directions.value.directions.find((one) => one.id === id)?.entries : undefined;
 }

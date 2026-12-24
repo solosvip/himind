@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import type { TreeNode, Update } from '../../bridge';
+import { chains, movable, titleOf } from './recent';
+
+const node = (id: string, name: string, children: TreeNode[] = []) => ({ id, name, children }) as unknown as TreeNode;
+const trunks = [node('t1', '咖啡', [node('b1', '冲煮', [node('w1', '手冲')])]), node('t2', '种花', [node('b2', '冲煮')])];
+const step = (what: string, id: string, ...path: string[]) => ({ what, text: '补充「水温」', topic: { id, name: id, path } });
+const update = (over: Partial<Update>): Update => ({ did: [], entry: undefined, item: undefined, undoneAt: undefined, ...over }) as unknown as Update;
+
+describe('最近更新', () => {
+  it('每处从主题往大里数到主干；同名的分支不认错', () => {
+    expect(chains(trunks, update({ did: [step('add', 'n1', '咖啡', '冲煮', '手冲'), step('add', 'n2', '种花', '冲煮')] }))).toEqual([
+      ['n1', 'w1', 'b1', 't1'],
+      ['n2', 'b2', 't2'],
+    ]);
+  });
+
+  it('树上找不到的那几层略过', () => {
+    expect(chains(trunks, update({ did: [step('add', 'n1', '没有', '这层')] }))).toEqual([['n1']]);
+  });
+
+  it('题目：条目、收藏、头一步，依次取', () => {
+    expect(titleOf(update({ entry: { id: 'e', title: '条目题' } }))).toBe('条目题');
+    expect(titleOf(update({ item: { title: '收藏题' } as unknown as Update['item'] }))).toBe('收藏题');
+    expect(titleOf(update({ did: [step('edit', 'n1')] }))).toBe('补充「水温」');
+  });
+
+  it('只有新建出来的主题能挪，撤回过的不能', () => {
+    const made = update({ did: [step('add', 'n1'), step('new_topic', 'n2')] });
+    expect(movable(made)?.id).toBe('n2');
+    expect(movable(update({ did: [step('add', 'n1')] }))).toBeUndefined();
+    expect(movable({ ...made, undoneAt: '2026-01-02T00:00:00Z' })).toBeUndefined();
+  });
+});

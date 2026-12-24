@@ -17,8 +17,10 @@ const NO_NAMES: TitleNames = { category: () => undefined, author: () => undefine
 
 export function pageTitle(page: Page, names: TitleNames = NO_NAMES): string {
   // 知识库：整棵树叫「知识树」，走进去的几层、一个方向的列表、一个条目写它自己的名字（path 是「哪一种、号」）
-  const unnamed = page.path[0] === 'list' || page.path[0] === 'entry' ? '知识库' : '知识树';
-  const [, part] = page.path;
+  const [kind, part] = page.path;
+  if (inKb(page) && kind === 'waiting') return '待归类';
+  if (inKb(page) && kind === 'recent') return '最近更新';
+  const unnamed = kind === 'list' || kind === 'entry' ? '知识库' : '知识树';
   if (inKb(page)) return (part !== undefined && names.kb?.(part)) || unnamed;
   if (inInbox(page)) return INBOX;
   if (inTrash(page)) return '废纸篓';

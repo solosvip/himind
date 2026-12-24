@@ -1,0 +1,118 @@
+# 网页检查：知识库的待归类和最近更新两页（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
+# 假后台的这两份在 fakeRecords.ts：待归类三项（一项三条收藏、一项两条、一项一条还等着新主干「写作」），?kbwaiting=0 是空的。
+# 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
+shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
+mkdir -p $shots
+
+# $1 是左栏哪一行（waiting、recent），$2 是页面地址里多带的参数
+open_updates() {
+  open_shell "?sources=all${2:-}"
+  ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+  ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+  ab wait --fn "!!document.querySelector('[data-kb-row=$1]')" >/dev/null 2>&1 || true
+  ab eval "document.querySelector('[data-kb-row=$1]').click()" >/dev/null
+}
+# 第 $1 项里写着 $2 的那颗按钮
+press() {
+  ab eval "[...document.querySelectorAll('.kb-wt')[$1].querySelectorAll('button')].find((b) => b.textContent === '$2').click()" >/dev/null
+}
+row_text() { print -r -- "document.querySelectorAll('.kb-wt')[$1].textContent"; }
+
+for size in 1440x900 1100x700 520x400; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_updates waiting
+  expect "待归类（$size）：三项摆出来了，分两组（防：点开一片空白）" \
+    "document.querySelectorAll('.kb-wt').length === 3 &&
+    [...document.querySelectorAll('.kb-wt-group .kb-shelf span')].map((s) => s.textContent).join() === '可以新建主题,收藏还不够'"
+  sleep 0.6
+  check "待归类（$size）：左右不出页面（防：宽度写死，窄窗口被裁掉）" \
+    "(() => { const p = document.querySelector('.kb-lib-scroll'); return p.scrollWidth <= p.clientWidth + 1; })()"
+  ab screenshot "$shots/知识库-待归类-$size.png" >/dev/null 2>&1
+done
+
+ab set viewport 1440 900 >/dev/null
+open_updates waiting
+expect "待归类：工具栏写着名字和还有几项（防：不知道在哪、还剩多少）" \
+  "document.querySelector('.list-pane .tb').textContent.includes('待归类') && document.querySelector('.list-pane .tb').textContent.includes('3')"
+expect "每条收藏一根线收到叶子上（防：线和叶子没画出来）" \
+  "document.querySelectorAll('.kb-wt')[0].querySelectorAll('.kb-wt-line').length === 3 && !!document.querySelectorAll('.kb-wt')[0].querySelector('.kb-wt-leaf')"
+check "叶子和名字对齐（防：线收在半空、名字在别处）" \
+  "(() => { const r = document.querySelectorAll('.kb-wt')[0]; const l = r.querySelector('.kb-wt-leaf').getBoundingClientRect();
+    const h = r.querySelector('h3').getBoundingClientRect(); return Math.abs((l.top + l.bottom) / 2 - (h.top + h.bottom) / 2) < 8; })()"
+check "平时只露主要的那一颗按钮（防：每一项都摆一排按钮）" \
+  "[...document.querySelectorAll('.kb-wt')[1].querySelectorAll('.kb-wt-acts .button')]
+    .every((one) => getComputedStyle(one).opacity === '0')"
+ab eval "document.querySelectorAll('.kb-wt')[1].querySelector('.kb-wt-acts .button').focus()" >/dev/null
+expect "键盘走进这一项时按钮露出来（防：只用键盘的人看不见）" \
+  "getComputedStyle(document.querySelectorAll('.kb-wt')[1].querySelector('.kb-wt-acts .button')).opacity === '1'"
+check "等着新主干的那一项才有「新增主干」（防：每一项都能加主干）" \
+  "[...document.querySelectorAll('.kb-wt')].map((r) => r.textContent.includes('新增主干')).join() === 'false,false,true'"
+
+press 0 归入相近主题
+expect "归入相近主题：这一项留在原处写着归到哪、能撤销（防：办完就没了，想反悔找不到）" \
+  "$(row_text 0).includes('已归入「手冲发酸怎么调」') && $(row_text 0).includes('撤销') && document.querySelectorAll('.kb-wt').length === 3"
+expect "叶子长成绿的（防：看不出这一项办过了）" "document.querySelectorAll('.kb-wt')[0].dataset.state === 'done'"
+expect "工具栏的数跟着少一（防：办了还写着原来的数）" "document.querySelector('.list-pane .tb').textContent.includes('2')"
+ab screenshot "$shots/知识库-待归类-归入以后.png" >/dev/null 2>&1
+press 0 撤销
+expect "撤销：变回原来那样（防：撤销了还写着已归入）" "document.querySelectorAll('.kb-wt')[0].dataset.state === 'open'"
+
+press 0 新建主题
+expect "新建主题：问放在哪，相近主题那一支排在最前（防：要在一长列里自己找）" \
+  "document.querySelector('.pick .pick-row .pick-name')?.textContent === '手冲'"
+ab screenshot "$shots/知识库-待归类-放在哪.png" >/dev/null 2>&1
+ab eval "document.querySelector('.pick .pick-row').click()" >/dev/null
+expect "点一个分支：写着新建在哪下面（防：不知道建到哪去了）" "$(row_text 0).includes('已在「手冲」下新建主题')"
+
+press 1 移动到
+expect "移动到：列出主题（防：面板是空的）" "document.querySelectorAll('.pick .pick-row').length > 3"
+ab eval "(() => { const i = document.querySelector('.pick input');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '浇水');
+  i.dispatchEvent(new Event('input', { bubbles: true })); })()" >/dev/null
+expect "打字筛：只剩对得上的（防：打了字没反应）" \
+  "[...document.querySelectorAll('.pick .pick-row')].every((r) => r.textContent.includes('浇水')) && document.querySelectorAll('.pick .pick-row').length > 0"
+ab eval "document.querySelector('.pick input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))" >/dev/null
+expect "回车：挑中亮着的那一个（防：只能用鼠标点）" "$(row_text 1).includes('已移到「') && !document.querySelector('.pick')"
+
+press 2 不归类
+expect "不归类：这一项变淡、叶子收起来（防：看着和没办一样）" \
+  "document.querySelectorAll('.kb-wt')[2].dataset.state === 'gone' && !document.querySelectorAll('.kb-wt')[2].querySelector('.kb-wt-leaf')"
+
+open_updates waiting '&kbwaiting=0'
+expect "空着：说清什么会到这里（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('没有待归类的内容')"
+
+for size in 1440x900 1100x700 520x400; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_updates recent
+  expect "最近更新（$size）：一回一回列着，头一回展开（防：点开一片空白）" \
+    "document.querySelectorAll('.kb-feed > li').length > 3 && !!document.querySelector('.kb-feed > li[data-on] ul button')"
+  sleep 1.2
+  check "最近更新（$size）：右边那一栏不出页面（防：宽度写死）" \
+    "(() => { const s = document.querySelector('.kb-rc-side');
+    return s.getBoundingClientRect().right <= innerWidth + 1 && s.scrollWidth <= s.clientWidth + 1; })()"
+  ab screenshot "$shots/知识库-最近更新-$size.png" >/dev/null 2>&1
+done
+
+ab set viewport 1440 900 >/dev/null
+open_updates recent
+expect "工具栏写「最近更新」（防：不知道在哪一页）" "document.querySelector('.list-pane .tb').textContent.includes('最近更新')"
+expect "左边是知识树（防：只剩一列字）" "!!document.querySelector('.kb-rc-tree canvas')"
+ab eval "document.querySelectorAll('.kb-feed > li > .kb-feed-it')[2].click()" >/dev/null
+expect "点另一回：它展开、原来那回收起（防：两回一起开着，不知道树上亮的是哪回）" \
+  "document.querySelectorAll('.kb-feed > li[data-on]').length === 1 && !!document.querySelectorAll('.kb-feed > li')[2].querySelector('ul')"
+ab screenshot "$shots/知识库-最近更新-换一回.png" >/dev/null 2>&1
+ab eval "[...document.querySelectorAll('.kb-feed > li[data-on] footer button')].find((b) => b.textContent === '撤回').click()" >/dev/null
+expect "撤回：这一回写着已撤回、不能再撤一次（防：撤了还看不出来）" \
+  "[...document.querySelectorAll('.kb-feed > li')].some((li) => li.hasAttribute('data-undone') && li.textContent.includes('已撤回'))"
+ab eval "[...document.querySelectorAll('.kb-feed > li > .kb-feed-it')].find((b) => b.textContent.includes('冲煮笔记')).click()" >/dev/null
+
+open_updates recent '&kbrecent=0'
+expect "一回都没有：说清什么会记在这里（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('还没有更新记录')"
+
+open_updates recent '&kbrecent=500'
+expect "很长的一列：打开就有（防：等几百回一起要完）" "document.querySelectorAll('.kb-feed > li').length >= 100"
+for step in 1 2 3 4; do
+  ab eval "(() => { const s = document.querySelector('.kb-rc-side'); s.scrollTop = s.scrollHeight; })()" >/dev/null
+  sleep 0.4
+done
+expect "滚到头接着要下一截（防：只看得到头两百回）" "document.querySelectorAll('.kb-feed > li').length > 200"

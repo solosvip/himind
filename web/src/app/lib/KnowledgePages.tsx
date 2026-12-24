@@ -1,9 +1,10 @@
 // 知识库那几页（藏着：Shell.later）：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
 import { useMemo } from 'react';
 import type { SourceItem, WindowShell } from '../../bridge';
-import { useBranch, useTopic, useTree } from '../../knowledge';
+import { useBranch, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
 import { EntrySheet, EntryTools, LibraryPage, ListTools } from '../../library';
+import { RecentPage, WaitingPage } from '../../knowledge-updates';
 import { kbPage, navGo, pageKey } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
 import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
@@ -74,9 +75,32 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
   );
 }
 
+/** 待归类 */
+function Waiting({ shell, reach }: { shell: WindowShell; reach: Reach }) {
+  const { held, again, more } = useWaiting(shell);
+  if (!held || held.phase === 'loading') return null;
+  if (held.phase === 'failed') return <Failed offline={held.offline} message={held.message} again={again} />;
+  return <WaitingPage shell={shell} waiting={held.value} onMore={more} onOpenItem={toItem(reach)} onOpenTopic={(id) => navGo(kbPage(['topic', id]))} />;
+}
+
+/** 最近更新：右边一回一回，左边知识树跟着亮 */
+function Updates({ shell }: { shell: WindowShell }) {
+  const { held, again, more } = useRecent(shell);
+  const { tree, again: retree } = useTree(shell);
+  const now = useMemo(() => new Date().toISOString(), [tree, held]);
+  if (tree.phase === 'failed') return <Failed offline={tree.offline} message={tree.message} again={retree} />;
+  if (held?.phase === 'failed') return <Failed offline={held.offline} message={held.message} again={again} />;
+  if (tree.phase === 'loading' || !held || held.phase === 'loading') return null;
+  const topic = (id: string) => navGo(kbPage(['topic', id]));
+  const peek = (id: string) => <TopicPeek shell={shell} id={id} />;
+  return <RecentPage shell={shell} recent={held.value} tree={tree.value} now={now} onMore={more} onOpen={open} onOpenTopic={topic} topicPeek={peek} />;
+}
+
 export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; path: readonly string[]; reach: Reach }) {
   const [kind, id] = path;
   if (kind === 'topic' && id) return <TopicPage shell={shell} id={id} reach={reach} />;
+  if (kind === 'waiting') return <Waiting shell={shell} reach={reach} />;
+  if (kind === 'recent') return <Updates shell={shell} />;
   if (kind === 'list' && id) return <LibraryPage shell={shell} id={id} />;
   if (kind === 'entry' && id) return <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} />;
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} />;

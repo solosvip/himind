@@ -12,6 +12,7 @@ export { RowButton } from './lib/RowButton';
 export type { RowButtonProps } from './lib/RowButton';
 export { AddTag, Count, Tag } from './lib/Tag';
 export { CheckPicker } from './lib/CheckPicker';
+export { PickOne, type PickOneProps } from './lib/PickOne';
 export { isComposing } from './lib/composing';
 export { BigInput, SearchField, TextArea, TextInput } from './lib/Field';
 export { Switch } from './lib/Switch';

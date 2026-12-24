@@ -23,6 +23,8 @@
 .pick-row[data-hi] { background: var(--c-select); }
 .pick-row[data-hi] > .icon { color: var(--c-text); }
 .pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 挑一个的小面板（PickOne）：名字后面写它在哪 */
+.pick-note { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-text-2); }
 .pick-check {
   display: grid;
   place-items: center;

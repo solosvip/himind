@@ -99,7 +99,10 @@ function history(items: readonly WireItem[], count: number): Row[] {
       can_undo: true,
       did: mine
         ? [{ what: 'rename', topic, text: `改名为「${topic.name}」` }]
-        : Array.from({ length: 1 + (i % 3) }, (_, n) => ({ what: 'add', topic: TOPICS[(i + n) % TOPICS.length]!, text: WORDS[(i + n) % WORDS.length]! })),
+        : Array.from({ length: 1 + (i % 3) }, (_, n) => {
+          const text = WORDS[(i + n) % WORDS.length]!;
+          return { what: text === '新建主题' ? 'new_topic' : 'add', topic: TOPICS[(i + n) % TOPICS.length]!, text };
+        }),
     };
   });
 }
