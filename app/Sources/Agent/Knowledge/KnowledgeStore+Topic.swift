@@ -58,11 +58,13 @@ extension KnowledgeStore {
     /// 几处来源：转述的算他转的那一位，别的算作者；没写是谁的网页，一条算一处
     static func voices(_ claims: [Knowledge.Claim], _ items: [Int64: Knowledge.Item]) -> Int {
         let authors = Dictionary(items.values.map { ($0.key, $0.author) }, uniquingKeysWith: { a, _ in a })
-        return Set(claims.flatMap(\.supports).map { support in
-            let who = (support.from == .relayed ? support.who : nil) ?? authors[support.item] ?? ""
-            let name = who.lowercased().filter { $0.isLetter || $0.isNumber }
-            return name.isEmpty ? support.item : name
-        }).count
+        return Set(claims.flatMap(\.supports).map { voice($0.from, $0.who, author: authors[$0.item] ?? "", item: $0.item) }).count
+    }
+
+    /// 算谁说的：两处写出来一样，就算一个来源
+    static func voice(_ from: Knowledge.Origin?, _ who: String?, author: String, item: String) -> String {
+        let name = ((from == .relayed ? who : nil) ?? author).lowercased().filter { $0.isLetter || $0.isNumber }
+        return name.isEmpty ? item : name
     }
 
     /// 并进别处的跟过去；拿掉了、没有这个号是 nil
@@ -112,7 +114,7 @@ extension KnowledgeStore {
             // 用户自己定的标记，AI 写的凭什么就对不上了
             return .init(id: id, facet: facet, kind: kind, text: row["text"] ?? "", mark: mark, why: row.mine["mark"] == nil ? row["why"] ?? "" : "手动标记",
                          supports: supports[id] ?? [], checked: Self.read([Knowledge.Check].self, row.row["checked"]) ?? [], editedFields: row.edited(fields),
-                             ai: row.written(fields))
+                             ai: row.written(fields), unused: row["unused"].flatMap { $0.isEmpty ? nil : $0 })
         }
     }
 

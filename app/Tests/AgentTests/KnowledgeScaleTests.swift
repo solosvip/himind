@@ -126,6 +126,9 @@ import Testing
         try await within(400, "列到很后面") { _ = try $0.entries(direction: Self.direction, offset: 25_000, limit: 50) }
         try await within(400, "一个主干的页") { _ = try $0.branch(Self.trunk, rows: 6) }
         try await within(400, "各方向几条") { _ = try $0.directionList() }
+        // 沉淀每归一份、每写一页都要问一回；这里八百个主题全等着写，是最多的时候
+        try await within(400, "列等着写的主题") { _ = try $0.unwritten(limit: 20) }
+        try await within(1000, "归类时看整棵树") { _ = try $0.ground() }
         try await bulk(library, ruler)
     }
 }

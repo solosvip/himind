@@ -1,0 +1,134 @@
+import Foundation
+
+// 沉淀从资料库里取的材料：要查证的几句，各由哪条收藏撑着、谁说的、哪天、原话；用户别的收藏里像是在说这件事的几段；
+// 要写的一页现在是什么样。写好的正文也从这里存回去。
+extension Library {
+    // MARK: - 查证
+
+    /// 归好的一份里哪几句要查证，照先后：新放上树的；树上的老句子，这回有人说得相反、有补充的，或者只有一处来源、又来了另一个人的。
+    /// 观点没有对错可查；用户自己定过的不再动
+    func claimsToVerify(_ plan: SettlePlan, from entry: Knowledge.Pending, on ground: SettleGround) throws -> [VerifyQuestion.Claim] {
+        var days: [String: String] = [:], others: [String: Knowledge.Entry] = [:], asked: [VerifyQuestion.Claim] = []
+        for (index, one) in plan.fresh.enumerated() where one.said.kind != .opinion {
+            var from = (item: entry.item, stake: entry.stake)
+            if one.entry != entry.entry {
+                // 从待归类里带上来的，是别的条目的
+                let other = try others[one.entry] ?? knowledgeEntry(one.entry)
+                others[one.entry] = other
+                from = (other.item, other.stake)
+            }
+            asked.append(.init(key: .fresh(index), text: one.said.text, kind: one.said.kind, supports: [source(one.said, from.item, from.stake, &days)]))
+        }
+
+        var topics: [String: Knowledge.Topic] = [:], seen: Set<String> = []
+        for claim in plan.holds.map(\.claim) where seen.insert(claim.id).inserted {
+            guard !claim.owned, claim.kind != .opinion, claim.mark != .opinion,
+                  let topic = ground.topics.first(where: { $0.facets.contains { $0.id == claim.facet } })?.id else { continue }
+            let holds = plan.holds.filter { $0.claim.id == claim.id }, page = try topics[topic] ?? knowledgeTopic(topic)
+            topics[topic] = page
+            guard let there = page.claims.first(where: { $0.id == claim.id }) else { continue }
+            let items = Dictionary(page.sources.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+            let old = there.supports.filter { $0.removed != true }.compactMap { one in items[one.item].map { (one.relation, source(one, $0, &days)) } }
+            let new = holds.map { ($0.relation, source($0.said, entry.item, entry.stake, &days)) }, known = Set(old.map(\.1.voice))
+            // 标着别的记号的，又来一处这么说，改不了什么
+            guard holds.contains(where: { $0.relation != .same }) || (claim.mark == .single && new.contains { !known.contains($0.1.voice) }) else { continue }
+            let all = old + new
+            asked.append(.init(key: .old(claim.id), text: claim.text, kind: claim.kind, supports: all.filter { $0.0 != .against }.map(\.1),
+                               against: all.filter { $0.0 == .against }.map(\.1)))
+        }
+        return asked
+    }
+
+    private func source(_ said: Knowledge.Pending.Said, _ item: Knowledge.Item, _ stake: String?, _ days: inout [String: String]) -> SettleSource {
+        source(item, said.text, said.quotes, said.from, said.who, stake, &days)
+    }
+
+    private func source(_ one: Knowledge.Support, _ item: Knowledge.Item, _ days: inout [String: String]) -> SettleSource {
+        source(item, one.text, one.quotes.map { $0.now ?? $0.text }, one.from, one.who, one.stake, &days)
+    }
+
+    /// 撑着一句话的一处。哪天发的只有原件里有，同一条收藏只读一回
+    func source(_ item: Knowledge.Item, _ text: String, _ quotes: [String], _ from: Knowledge.Origin?, _ who: String?, _ stake: String?,
+                _ days: inout [String: String]) -> SettleSource {
+        let day = days[item.key] ?? self.day(of: item)
+        days[item.key] = day
+        return .init(item: item.key, title: item.title, author: item.author, day: day, text: text, quotes: quotes, from: from, who: who, url: item.url,
+                     stake: stake, local: isOwnFile(item.source))
+    }
+
+    private func day(of item: Knowledge.Item) -> String {
+        let day = item.state == .deleted ? "" : (try? knowledgeHead(of: item.key))?.published ?? ""
+        return day.isEmpty ? LocalTime.day(item.savedAt, timeZone) + " 存下" : day
+    }
+
+    /// 用户拖进来的文件：里头可能是自己的稿子、合同
+    private func isOwnFile(_ source: String) -> Bool { self.source(source)?.local ?? false }
+
+    /// 按意思找到的几段，写成材料里「别处提到的」。已经撑着它、反着它的那几条不算；彻底删了的、还没补全的跳过
+    func elsewhere(_ near: [SemanticSearch.Near], besides claim: VerifyQuestion.Claim) throws -> [VerifyQuestion.Elsewhere] {
+        let held = Set((claim.supports + claim.against).map(\.item))
+        return try near.compactMap { one in
+            guard let row = try knowledge.database.rows("SELECT source, source_id, saved_at FROM items WHERE id = ?", [.integer(one.item)]).first,
+                  let source = row[0].text, let id = row[1].text, !held.contains(source + "/" + id),
+                  let head = try? knowledgeHead(of: source + "/" + id) else { return nil }
+            return .init(item: source + "/" + id, title: KnowledgeStore.title(head.title), author: head.author,
+                         day: head.published.isEmpty ? LocalTime.day(KnowledgeStore.date(row[2]), timeZone) + " 存下" : head.published,
+                         url: head.url, text: one.text, local: isOwnFile(source))
+        }
+    }
+
+    // MARK: - 写成一页
+
+    /// 一个主题里等着写的几面，连同写它们要看的。没有要写的是 nil
+    func pageToWrite(_ topic: String) throws -> WriteQuestion.Page? {
+        let page = try knowledgeTopic(topic), waits = try knowledge.unwritten(in: page.id), bodies = try knowledge.bodies(of: page.id)
+        guard !waits.isEmpty else { return nil }
+        let items = Dictionary(page.sources.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        var asked = WriteQuestion.Page(id: page.id, name: page.name, place: page.path.map(\.name).joined(separator: " › "), line: page.line ?? "",
+                                       lineOwned: page.editedFields.contains("line"), voices: page.voices)
+        asked.gaps = page.gaps.map { .init(id: $0.id, text: $0.text) }
+        asked.own = page.paragraphs.filter { $0.by == .user && $0.facet == nil }.map(\.text)
+
+        var days: [String: String] = [:], supports: [Knowledge.Support] = []
+        asked.facets = page.facets.map { facet in
+            let here = page.paragraphs.filter { $0.facet == facet.id }
+            let written = here.compactMap { $0.by == .ai ? bodies[$0.id] : nil }.joined(separator: "\n\n")
+            return .init(id: facet.id, name: facet.name, writes: waits.contains(facet.id), text: written, own: here.filter { $0.by == .user }.map(\.text))
+        }
+        // 只有要写的几面、它们引着的几句要说得出是谁说的：哪天发的得读原件，不用的不读
+        let told = Set(asked.facets.filter(\.writes).map(\.text).flatMap(KnowledgePage.cited))
+        for (index, facet) in asked.facets.enumerated() {
+            asked.facets[index].claims = page.claims.filter { $0.facet == facet.id }.map { claim in
+                let used = facet.writes || told.contains(claim.id) ? Self.picked(claim.supports) : []
+                supports += used
+                return .init(id: claim.id, text: claim.text, kind: claim.kind, mark: claim.mark, why: claim.why,
+                             sources: used.compactMap { one in items[one.item].map { .init(relation: one.relation, from: source(one, $0, &days)) } },
+                             checked: claim.checked, unused: claim.unused)
+            }
+        }
+        let entries = try knowledge.rows(.entries, "WHERE id IN (SELECT value FROM json_each(?))", [KnowledgeStore.json(Array(Set(supports.map(\.entry))))])
+            .reduce(into: [String: OwnedRow]()) { if let id = $1["id"] { $0[id] = $1 } }
+        var seen: Set<String> = []
+        asked.entries = supports.filter { seen.insert($0.entry).inserted }.map { one in
+            .init(title: one.title, author: items[one.item]?.author ?? "", day: days[one.item] ?? "", summary: entries[one.entry]?["summary"] ?? "",
+                  stake: one.stake)
+        }
+        // 里头有用户自己的字、自己的文件，就不开上网：搜一句等于发出去一句。只改过名字的不算
+        asked.isPrivate = asked.lineOwned || page.paragraphs.contains { $0.by == .user } || entries.values.contains { !$0.mine.isEmpty }
+            || page.claims.contains { $0.editedFields.contains("text") || $0.supports.contains { items[$0.item].map { isOwnFile($0.source) } ?? true } }
+        return asked
+    }
+
+    /// 一句说法带哪几处来源给它看：最多五处，说得不一样的先占上。移出知识库的不带，全移出去了才带
+    private static func picked(_ supports: [Knowledge.Support]) -> [Knowledge.Support] {
+        let live = supports.filter { $0.removed != true }, all = live.isEmpty ? supports : live
+        let other = all.filter { $0.relation != .same }.prefix(3)
+        return Array(all.filter { $0.relation == .same }.prefix(5 - other.count)) + other
+    }
+
+    /// 写好的存回去。问的这会儿那一页动过（用户改了、又来了新的），这一回的不要，回 nil：照旧的样子写的，盖上去就错了
+    func storeWritten(_ steps: [Knowledge.Settle.Step], asked page: WriteQuestion.Page, model: String) throws -> Knowledge.SettleReply? {
+        guard (try? pageToWrite(page.id)) == page else { return nil }
+        return try knowledge.settle(.init(entry: nil, model: model, ops: steps), at: now())
+    }
+}
