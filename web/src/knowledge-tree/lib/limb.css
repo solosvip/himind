@@ -1,0 +1,64 @@
+/* 主干、分支、下级分支那一页：画布一截一截铺底，组名和每一行叠在上面。 */
+
+/* 底下淡出（提问框在那儿），往下滚了顶上也淡出；左下角那束线不淡（叶子那条竖线以左，照排出来的位置算） */
+.kt-limb .kt-scroll {
+  --kt-bundle: linear-gradient(to right, black calc(var(--kt-face, 0px) * 0.45), transparent calc(var(--kt-face, 0px) * 0.75));
+  mask-image: var(--kt-bundle), linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48)), transparent);
+}
+.kt-limb .kt-scroll[data-down] {
+  mask-image:
+    var(--kt-bundle),
+    linear-gradient(transparent, black var(--sp-48), black calc(100% - var(--sp-48) - var(--sp-48)), transparent);
+}
+.kt-tile { position: absolute; left: 0; display: block; pointer-events: none; }
+
+/* 这一处的名字，竖着写在左边 */
+.kt-limb-name {
+  position: absolute; top: var(--sp-16); left: var(--sp-24); max-height: calc(100% - var(--sp-48)); overflow: hidden; margin: 0;
+  writing-mode: vertical-rl; font: var(--type-kb-limb); color: var(--c-text); white-space: nowrap; pointer-events: none;
+}
+.kt-limb-name[data-long] { font: var(--type-kb-h1); }
+.kt-say {
+  position: absolute; top: var(--sp-8); right: var(--sp-24); margin: 0;
+  font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); pointer-events: none;
+}
+
+/* 下一层的名字，坐在自己那股线上面 */
+.kt-group {
+  position: absolute; translate: 0 calc(-100% - var(--sp-4)); display: flex; gap: var(--sp-8); align-items: baseline;
+  margin: 0; padding: var(--sp-2) var(--sp-8) var(--sp-4); border: 0; border-radius: var(--r-side); background: none;
+  appearance: none; font: var(--type-kb-group); color: var(--c-text); white-space: nowrap; cursor: pointer;
+}
+.kt-group small { font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.kt-group:hover { background: var(--c-fill); }
+
+/* 一行一个主题 */
+.kt-row {
+  position: absolute; right: var(--sp-24); translate: 0 -50%; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-24); align-items: center; margin: 0; padding: 0; border: 0; background: none; appearance: none;
+  text-align: left; color: var(--c-text); cursor: pointer;
+}
+/* 停上去那块底色从叶子那儿铺起 */
+.kt-row::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--sp-8)) calc(-1 * var(--sp-12)) calc(-1 * var(--sp-8)) var(--kt-reach);
+  border-radius: var(--r-side);
+}
+.kt-row:hover::before, .kt-row:focus-visible::before { background: var(--c-fill); }
+.kt-row > * { position: relative; }
+.kt-row-text { min-width: 0; }
+.kt-row b { display: block; overflow: hidden; font: var(--type-kb-item); white-space: nowrap; text-overflow: ellipsis; }
+.kt-row i {
+  display: block; overflow: hidden; font: var(--type-ui); font-style: normal; color: var(--c-text-2);
+  white-space: nowrap; text-overflow: ellipsis;
+}
+.kt-row[data-soft] b { font-weight: 400; }
+.kt-row-count { display: flex; gap: var(--sp-12); font: var(--type-caption); color: var(--c-text-2); white-space: nowrap; }
+.kt-row-count [data-wrong] { color: var(--c-kb-red); }
+.kt-more b { font: var(--type-ui-strong); font-variant-numeric: tabular-nums; }
+.kt-more .icon { margin-left: var(--sp-4); color: var(--c-text-2); vertical-align: -1px; }
+
+/* 窗口窄了：名字小一号，一行只留题目 */
+@container (max-width: 760px) {
+  .kt-limb-name { left: var(--sp-8); font: var(--type-kb-h2); }
+  .kt-row-count, .kt-row i { display: none; }
+}

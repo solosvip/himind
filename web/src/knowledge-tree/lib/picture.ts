@@ -1,6 +1,7 @@
 // 排好的树画成什么样：什么颜色、多粗、谁盖着谁。颜色照设计规范的令牌读进来，越新越亮，越老越像墨。
 import type { Dot, Ink, Leaf, Scene, Strand } from '../../strands';
 import type { Grown, GrownStrand } from './grow';
+import type { Limbed } from './limb';
 import type { PlanLeaf } from './plan';
 
 export interface Inks {
@@ -95,4 +96,46 @@ export function pictureOf(grown: Grown, inks: Inks, now: string): Scene {
       : { key: dot.key, x: dot.x, y: dot.y, radius: HOLLOW, fill: inks.paper, edge: inks.hollow, alpha: 1 },
   );
   return { strands, leaves, dots };
+}
+
+/** 一层那一页：线的颜色照它那一行多新；穿过叶子的那一小截是墨色的 */
+export function limbPicture(limbed: Limbed, inks: Inks, now: string): Scene {
+  const today = Date.parse(now);
+  const threads = [inks.ink, ...inks.silk] as const;
+  const strands = limbed.strands
+    .map((strand) => ({ strand, tier: leafTier(strand, today) }))
+    .sort((a, b) => a.tier - b.tier)
+    .map(({ strand, tier }): Strand => ({
+      key: strand.key,
+      kin: strand.kin,
+      path: strand.path,
+      ink: threads[tier]!,
+      width: THREADS[tier]!.width * 1.25,
+      alpha: THREADS[tier]!.alpha,
+      order: strand.order,
+    }));
+  const bars = limbed.rows.map((row): Strand => ({
+    key: `row:${row.key}`,
+    kin: row.kin,
+    path: row.bar,
+    ink: inks.ink,
+    width: row.more ? 1.1 : 0.9,
+    alpha: 0.5,
+    order: row.y / limbed.height,
+  }));
+  const leaves = limbed.rows.flatMap((row) =>
+    row.leaves.map((leaf): Leaf => ({
+      key: leaf.key,
+      under: row.kin,
+      x: leaf.x,
+      y: leaf.y,
+      radius: leaf.radius,
+      turn: leaf.turn,
+      fill: inks.leaf[leafTier(leaf, today)],
+      vein: 0.34,
+      alpha: 1,
+      order: row.y / limbed.height,
+    })),
+  );
+  return { strands: [...strands, ...bars], leaves, dots: [] };
 }

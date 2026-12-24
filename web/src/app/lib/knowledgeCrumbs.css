@@ -1,0 +1,10 @@
+/* 工具栏里那条路：挤不下时各段都以「…」结尾 */
+.tb-crumb { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; font: var(--type-ui); color: var(--c-text-2); }
+.tb-crumb .icon { flex: none; color: var(--c-icon); }
+.tb-crumb button, .tb-crumb [aria-current] { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tb-crumb button {
+  margin: 0 calc(-1 * var(--sp-4)); padding: var(--sp-2) var(--sp-4); border: 0; border-radius: var(--r-side); background: none;
+  appearance: none; font: inherit; color: inherit; cursor: pointer;
+}
+.tb-crumb button:hover { background: var(--c-fill); color: var(--c-text); }
+.tb-crumb [aria-current] { color: var(--c-text); font: var(--type-ui-strong); }

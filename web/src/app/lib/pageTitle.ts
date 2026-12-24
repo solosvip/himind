@@ -9,13 +9,15 @@ import { ALL_SOURCES, allTitle, directoryTitle, sourceById } from '../../sources
 export interface TitleNames {
   category(id: number): string | undefined;
   author(id: string): string | undefined;
+  /** 知识库里的主干、分支、主题叫什么 */
+  kb?(id: string): string | undefined;
 }
 
 const NO_NAMES: TitleNames = { category: () => undefined, author: () => undefined };
 
 export function pageTitle(page: Page, names: TitleNames = NO_NAMES): string {
-  // 知识库（第 34 张工单）：全部条目、一个分类、一种条目类型（path 里写的就是名字）
-  if (inKb(page)) return '知识树';
+  // 知识库：整棵树叫「知识树」，走进去的几层写它自己的名字（path 是「哪一种、号」）
+  if (inKb(page)) return (page.path[1] !== undefined && names.kb?.(page.path[1])) || '知识树';
   if (inInbox(page)) return INBOX;
   if (inTrash(page)) return '废纸篓';
   if (inUnsorted(page)) return UNSORTED;

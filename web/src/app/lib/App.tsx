@@ -33,7 +33,7 @@ import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../it
 import { InboxPage, useInbox } from '../../inbox';
 import { IntakeSheet } from '../../intake';
 import { goEntry, useKb } from '../../kb';
-import { useTopicTotal } from '../../knowledge';
+import { knownName, useTopicTotal } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
 import {
   authorPage,
@@ -74,6 +74,7 @@ import { ListLeft } from './ListLeft';
 import { retryItems } from './retry';
 import { SideFoot } from './SideFoot';
 import { toKb } from './toKb';
+import { KnowledgeCrumbs } from './KnowledgeCrumbs';
 import { KnowledgePages } from './KnowledgePages';
 import { PickedStack } from './Picked';
 import { computeLayout } from './layout';
@@ -164,6 +165,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const names = {
     category: (id: number) => (categories.list ? categories.byId.get(id)?.name : ''),
     author: (id: string) => (authors.list ? authors.byId.get(id)?.name : ''),
+    kb: (id: string) => knownName(shell, id),
   };
   const titleOf = (page: Page) => pageTitle(page, names);
   const openAuthor = (item: Item) => navGo(authorPage(item.source, item.authorId));
@@ -374,6 +376,8 @@ export function App({ shell }: { shell: WindowShell }) {
               `已选 ${picked.length} 条`
             ) : settings ? (
               settingsTitle(nav.page, settings)
+            ) : kbHere && nav.page.path[1] ? (
+              <KnowledgeCrumbs shell={shell} id={nav.page.path[1]} />
             ) : listed && viewedAuthor ? (
               <>
                 <Avatar src={viewedAuthor.avatar} name={viewedAuthor.name} seed={viewedAuthor.handle} size="sm" />
@@ -398,7 +402,7 @@ export function App({ shell }: { shell: WindowShell }) {
           ) : inboxHere ? (
             <InboxPage shell={shell} inbox={inbox} />
           ) : kbHere ? (
-            <KnowledgePages shell={shell} />
+            <KnowledgePages shell={shell} path={nav.page.path} />
           ) : directory ? (
             <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(sourceId, one.id))} />
           ) : (

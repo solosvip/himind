@@ -147,6 +147,8 @@
   --type-kb-h2: 900 21px/32px var(--font-serif); /* 正文里的小节题 */
   --type-kb-item: 900 19px/27px var(--font-serif); /* 分支页一行的题目 */
   --type-kb-peek: 400 14px/23px var(--font-serif); /* 停上去那张小卡里的话 */
+  --type-kb-group: 900 18px/24px var(--font-serif); /* 分支页每组上头那个名字 */
+  --type-kb-limb: 900 56px/62px var(--font-serif); /* 分支页左边竖写的名字 */
 
   /* 玻璃 */
   --wallpaper: radial-gradient(90% 70% at 8% 0%, #C9D9F6 0%, rgba(201, 217, 246, 0) 70%), radial-gradient(80% 60% at 92% 12%, #DCD3F3 0%, rgba(220, 211, 243, 0) 70%), radial-gradient(90% 60% at 30% 62%, #F6D6E2 0%, rgba(246, 214, 226, 0) 70%), radial-gradient(100% 60% at 70% 105%, #D2EDCF 0%, rgba(210, 237, 207, 0) 72%), #E6E6EE; /* 原型用的桌面（正式版是真桌面） */

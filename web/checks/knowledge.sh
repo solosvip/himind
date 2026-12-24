@@ -113,3 +113,49 @@ check "两倍屏上画布和树一样大、像素是两倍（防：整棵树放�
      return c.getBoundingClientRect().width === f.clientWidth && c.width === f.clientWidth * 2; })()"
 ab screenshot "$shots/知识树-两倍屏.png" >/dev/null 2>&1
 ab set viewport 1440 900 1 >/dev/null
+
+# 主干那一页：从树上点进去
+limb_crowded="(() => {
+  const boxes = [...document.querySelectorAll('.kt-limb .kt-group, .kt-limb .kt-row, .kt-limb-name, .kt-say')]
+    .map((el) => [el.textContent.slice(0, 8), el.getBoundingClientRect()]);
+  return boxes.flatMap(([a, p], i) => boxes.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1
+    && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1).map(([b]) => a + '×' + b));
+})()"
+limb_out="(() => {
+  const page = document.querySelector('.kt-limb').getBoundingClientRect();
+  return [...document.querySelectorAll('.kt-limb .kt-group, .kt-limb .kt-row, .kt-limb .kt-ask, .kt-limb-name')]
+    .filter((el) => { const box = el.getBoundingClientRect(); return box.left < page.left - 1 || box.right > page.right + 1; })
+    .map((el) => el.textContent.slice(0, 8));
+})()"
+crumb="document.querySelector('.list-pane .tb-crumb')?.textContent"
+for size in 1440x900 1100x700 520x400; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_shell "?sources=all&kbtree=big"
+  ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+  ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+  ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
+  ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click()" >/dev/null
+  expect "主干那一页（$size）：点树上的主干名走进去，一行一个主题，标题写成「知识树 › 咖啡」（防：点了没反应、走进去不知道在哪）" \
+    "document.querySelectorAll('.kt-limb .kt-row').length > 3 && document.querySelectorAll('.kt-limb .kt-tile').length > 0 && $crumb === '知识树咖啡'"
+  ab screenshot "$shots/知识树-主干-$size.png" >/dev/null 2>&1
+  echo "  压着的、出界的：$(ab eval "JSON.stringify([$limb_crowded, $limb_out])" 2>/dev/null | head -c 400)"
+  check "主干那一页（$size）：组名、每一行、左边竖写的名字两两不压，不出页面（防：名字长了叠成一团）" \
+    "JSON.stringify($limb_crowded) === '[]' && JSON.stringify($limb_out) === '[]'"
+done
+
+ab set viewport 1100 700 >/dev/null
+open_shell "?sources=all&kbtree=big"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click()" >/dev/null
+ab wait --fn "document.querySelectorAll('.kt-limb .kt-group').length > 0" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kt-limb .kt-scroll').scrollTop = 120" >/dev/null
+ab eval "document.querySelector('.kt-limb .kt-group').click()" >/dev/null
+expect "点组名再走进一层，标题多一段（防：只能走一层）" "$crumb.startsWith('知识树咖啡') && $crumb.length > 5"
+ab screenshot "$shots/知识树-分支.png" >/dev/null 2>&1
+ab eval "document.querySelector('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
+expect "按「返回」回到主干那一页，还停在刚才滚到的地方（防：返回后从头找）" \
+  "$crumb === '知识树咖啡' && Math.abs(document.querySelector('.kt-limb .kt-scroll').scrollTop - 120) < 2"
+ab eval "document.querySelector('.list-pane .tb-crumb button').click()" >/dev/null
+expect "点标题里的「知识树」回到整棵树（防：走进去出不来）" "document.querySelectorAll('.kt-trunk').length > 0 && !document.querySelector('.kt-limb')"
