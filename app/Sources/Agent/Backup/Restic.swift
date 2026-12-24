@@ -147,8 +147,10 @@ struct Restic: Sendable {
                         process.terminationHandler = nil
                         try? out.fileHandleForWriting.close()  // 读的那两个等到这头关了才停
                         try? err.fileHandleForWriting.close()
-                        continuation.resume(throwing: error)
+                        return continuation.resume(throwing: error)
                     }
+                    // 正好在它起来、还没标成「在跑」的那一下叫停的，下面那句落了空：起来以后补一眼（待定第 247 张；ProgramRun 也是这样）
+                    if Task.isCancelled { running.interrupt() }
                 }
             } onCancel: {
                 running.interrupt()
