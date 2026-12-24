@@ -30,8 +30,9 @@ extension ItemCategories {
                 // 自己有子分类的不能再到别人下面（会变成三层）
                 guard parent != id, !order.contains(where: { $0.parent == id }) else { throw Problem.nested }
                 try requireTop(parent)
+                guard order.first(where: { $0.id == parent })?.source == one.source else { throw Problem.otherSet }
             }
-            try requireFree(one.name, under: parent, except: id)
+            try requireFree(one.name, under: parent, in: one.source, except: id)
             try database.execute("UPDATE categories SET parent_id = ? WHERE id = ?", [parent.map { .integer($0) } ?? .null, .integer(id)])
             order.removeAll { $0.id == id }
             let old = order.lastIndex { $0.id == one.parent || $0.parent == one.parent } ?? order.count - 1

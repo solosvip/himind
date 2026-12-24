@@ -10,10 +10,12 @@ struct PurgedRecords {
     private let database: SQLite
     init(_ database: SQLite) { self.database = database }
 
-    /// 记着的分类（one.value）是现在的哪一个：名字一样，上一层的名字也一样；待定第 150 张以前记的没有上一层，只认名字
+    /// 记着的分类（one.value）是现在的哪一个：名字一样，上一层的名字也一样；待定第 150 张以前记的没有上一层，只认名字。
+    /// 不同的几套里可以同名：认 ?1 这条收藏的来源用的那一套（ItemCategories+Sets）
     private static let sameCategory = """
         categories.name = json_extract(one.value, '$.name') AND (json_type(one.value, '$.parent') IS NULL
           OR COALESCE((SELECT above.name FROM categories AS above WHERE above.id = categories.parent_id), '') = json_extract(one.value, '$.parent'))
+          AND categories.source IS (SELECT \(ItemCategories.setSQL("source")) FROM items WHERE id = ?1)
         """
 
     /// 彻底删除这几条之前（ItemTrash.delete 的同一次写里）：记一行整条的，连同核心库里的记录。一个备份位置都没有时不记。

@@ -96,12 +96,12 @@ struct MergeRecords {
     }
 
     /// 并入的那份里记着的分类（名字、上一层的名字，最上层是空字）、原因的名字
-    static func names(_ record: String) -> (categories: [(name: String, parent: String)], reasons: [String]) {
-        guard let value = try? JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any] else { return ([], []) }
+    static func names(_ record: String) -> (categories: [(name: String, parent: String)], reasons: [String], source: String) {
+        guard let value = try? JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any] else { return ([], [], "") }
         let categories = (value["categories"] as? [[String: Any]] ?? []).compactMap { one in
             (one["name"] as? String).map { (name: $0, parent: one["parent"] as? String ?? "") }
         }
         let reasons = (value["reasons"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
-        return (categories, reasons)
+        return (categories, reasons, (value["items"] as? [[String: Any]])?.first?["source"] as? String ?? "")
     }
 }

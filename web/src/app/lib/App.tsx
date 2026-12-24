@@ -150,7 +150,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const { width, resizing } = useWindowWidth();
   const tallies = useTallies(shell);
   const unreadHere = useUnreadCount(shell, sourceId, scope);
-  const categories = useCategories(shell);
+  const categories = useCategories(shell, sourceId);
   const authors = useAuthors(shell, sourceId);
   const viewedAuthor = author === null ? undefined : authors.byId.get(author);
   const profile = useProfile(shell, sourceId, viewedAuthor);
@@ -245,7 +245,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const [inDetail, setInDetail] = useState(false);
   // 多选着详情里是叠起来的卡片，不算打开了哪一条（不自己标读过）
   const marks = useMarks(shell, feed, picked.length ? null : itemNav.detail);
-  const inView = typeof scope.category === 'number' ? withChildren(scope.category, categories.list ?? []) : scope.category;
+  const inView = typeof scope.category === 'number' ? withChildren(scope.category, categories.all ?? []) : scope.category;
   const view = { ...scope, source: sourceId, listed, trash: binned, category: inView };
   const bin = useTrash({ shell, feed, nav: itemNav, here, view, browse, closeDetail });
   const filing = useFiling({
@@ -421,7 +421,7 @@ export function App({ shell }: { shell: WindowShell }) {
               ref={browse.list}
               state={items}
               source={source}
-              categoriesOf={(ids) => shownCategories(ids, categories.list ?? [])}
+              categoriesOf={(ids) => shownCategories(ids, categories.all ?? [])}
               selectedId={browse.selectedId}
               picked={picking.pickedIds}
               quiet={inDetail && detailItem !== null}

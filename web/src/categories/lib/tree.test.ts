@@ -1,11 +1,19 @@
 // 分类上下两层的纯逻辑（快速决策和技能第 09 张）：名字怎么写、一条算在哪里、拖着换位、能挪到哪儿。
 import { describe, expect, test } from 'vitest';
 import type { Category } from '../../bridge';
-import { added, branches, categoryPath, childIds, homesFor, reordered, shownCategories, withChildren } from './tree';
+import { added, branches, categoriesFor, categoryPath, childIds, homesFor, reordered, shownCategories, withChildren } from './tree';
 
 const make = (id: number, name: string, parent: number | null = null): Category => ({ id, name, initials: '', icon: null, parent });
 const LIST = [make(1, '生图提示词'), make(5, '人像', 1), make(6, '风景', 1), make(2, 'AI 工具'), make(3, '写作方法'), make(7, '标题', 3)];
 const names = (list: readonly Category[]) => list.map((one) => (one.parent === null ? one.name : `› ${one.name}`));
+
+test('每个来源列它用的那一套：图片、GitHub 只有自己的，别的来源都是共用的那几个', () => {
+  const all = [...LIST, { ...make(8, '海报'), source: 'image' }, { ...make(9, '电影', 8), source: 'image' }];
+  expect(names(categoriesFor('image', all))).toEqual(['海报', '› 电影']);
+  expect(names(categoriesFor('github', all))).toEqual([]);
+  expect(categoriesFor('x', all)).toEqual(LIST);
+  expect(categoriesFor('wechat', all)).toEqual(LIST);
+});
 
 describe('写给人看', () => {
   test('子分类连着上一层写，最上层的只写自己', () => {

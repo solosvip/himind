@@ -120,5 +120,12 @@ extension CoreDatabase {
           PRIMARY KEY (day, work, model)
         ) WITHOUT ROWID;
         """,
+        // 图片页第 02 张（v0.4.758）：图片、GitHub 各有自己的一套分类。source 写是哪个来源那一套，原来的都是共用的，空着。
+        // 不重名改成同一套、同一层里不重名：两套里可以同名
+        """
+        ALTER TABLE categories ADD COLUMN source TEXT;
+        DROP INDEX categories_name_in_level;
+        CREATE UNIQUE INDEX categories_name_in_level ON categories(COALESCE(source, ''), COALESCE(parent_id, 0), name);
+        """,
     ]
 }

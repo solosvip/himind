@@ -32,6 +32,22 @@ import Testing
         #expect(left.isEmpty, "\(left)")
     }
 
+    @Test("旧 Mac 上放进图片分类的图片：并过来放进这台图片那一套里同名的，没有的建在那一套里；共用的分类里同名的不沾")
+    func imageCategories() async throws {
+        let disk = try BackupTests.temporary("T7")
+        let (pro, mini) = try await twoMacs(disk)
+        for name in ["海报", "表情"] { _ = try await mini.library.createCategory(name) }
+        let photo = try await drag(pro, "一张.jpg", try #require(FakeImageServer.image(80, 48, .jpeg)))
+        let poster = try #require(try await pro.library.categories().categories.first { $0.source == "image" && $0.name == "海报" }).id
+        let face = try await pro.library.createCategory("表情", for: "image").value.id
+        for category in [poster, face] { _ = try await pro.library.file(CategoryAPI.Filing(ids: [photo.id], category: category, add: true)) }
+        try await merge(pro, into: mini)
+        let inside = try mini.database.rows("SELECT c.source, c.name FROM item_categories JOIN categories c ON c.id = category_id ORDER BY c.position")
+        #expect(inside == [[.text("image"), .text("海报")], [.text("image"), .text("表情")]])
+        let shared = try await mini.library.categories().categories.filter { $0.source == nil }.map(\.name)
+        #expect(shared == ["海报", "表情"], "防：在共用的那一套里又建一个 \(shared)")
+    }
+
     @Test("这台彻底删除过的：旧 Mac 上同名的另一个文件照常并过来；就是删掉的那个文件的，不带回来")
     func purgedHere() async throws {
         let disk = try BackupTests.temporary("T7")

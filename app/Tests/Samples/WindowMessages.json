@@ -937,6 +937,13 @@
       "path": "/v1/categories/note",
       "body": "{\"id\":3,\"note\":null}"
     },
+    "createImageCategory": {
+      "type": "request",
+      "id": 924,
+      "method": "POST",
+      "path": "/v1/categories",
+      "body": "{\"name\":\"海报\",\"source\":\"image\"}"
+    },
     "createSubcategory": {
       "type": "request",
       "id": 910,
@@ -3079,6 +3086,22 @@
       "bytes": 48000000,
       "files": 6
     }
+  },
+  "categorySets": {
+    "own": ["image", "github"],
+    "categories": [
+      {
+        "id": 3,
+        "name": "写作方法",
+        "initials": "xzff"
+      },
+      {
+        "id": 5,
+        "name": "海报",
+        "initials": "hb",
+        "source": "image"
+      }
+    ]
   },
   "categoryTree": {
     "categories": [

@@ -1,10 +1,16 @@
 // 分类的上下两层（快速决策和技能第 09 张，用户 12-13 选「侧栏里一棵树，全部摊开」）：最多再分一层，子分类在名单里紧跟在上一层后面（后台排好的）。
 // 放进子分类的只记在子分类里；看上一层、数上一层有几条时连子分类里的一起算。这里只有纯逻辑。
-import type { Category } from '../../bridge';
+import { categorySet, type Category } from '../../bridge';
 
 /** 写给人看的一个分类：path 连着上一层（「生图提示词 › 人像」），最上层的就是它的名字 */
 export interface ShownCategory extends Category {
   path: string;
+}
+
+/** 这个来源的收藏能放进哪些：它用的那一套（图片、GitHub 各有自己的，别的共用一套），照原来的先后 */
+export function categoriesFor(source: string, list: readonly Category[]): Category[] {
+  const set = categorySet(source);
+  return list.filter((one) => (one.source ?? null) === set);
 }
 
 /** 一个分类连着上一层怎么写 */

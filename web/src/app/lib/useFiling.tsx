@@ -9,11 +9,12 @@
 //   「可能是」的点了就是放进去（file），× 是「不是」（refuse，第 13 张），出提示条带撤销：点错了那颗已经不在了。
 // - 详情里「为什么收」那一行（第 14 张）：whyActions，跟着这一份一起交给详情。
 // 放的那一下先改列表里装着的这一份（feed.patch），按钮马上变色；后台说没放成就改回去、提示条说为什么。侧栏的条数等后台说变了再数（useTallies）。
+// 图片、GitHub 各有自己的一套分类（图片页第 02 张）：能挑哪些、新建在哪一套，都照这几条是哪个来源的（setOf）；几条用的不是同一套（全部来源的搜索结果里才有）时说要分开放。
 // 放进、移出都进撤销记录（第 15 张工单，undo 模块）：⌘Z 和提示条撤的是同一份。
 // 尚未归类那一页（待定第 31 张）：放进分类的那几条不再是尚未归类，马上离开列表、选中挪到下一条（和移到废纸篓一样，交给 away），
 // 怎么放进去的都出提示条说放进了哪个分类、带撤销（撤销时放回来）。
-import type { Category, Item, Shell } from '../../bridge';
-import { categoryIcon, freshName, openCategoryPicker, type Categories, type ShownCategory } from '../../categories';
+import { categorySet, type Category, type Item, type Shell } from '../../bridge';
+import { categoriesFor, categoryIcon, freshName, openCategoryPicker, type Categories, type ShownCategory } from '../../categories';
 import { useItemDrag } from '../../drag';
 import { findItem, type ItemsFeed } from '../../item-list';
 import { celebrate, showToast } from '../../parts';
@@ -109,9 +110,18 @@ export function useFiling({
     return recordUndo({ label: `${add ? '放进分类' : '移出分类'}${nameOf(items)}`, items: items.map((item) => item.id), steps: [undo] });
   }
 
+  /** 这几条能放进哪些分类（它们的来源用的那一套）；用的不是同一套就说要分开放、回 null */
+  function setOf(items: readonly Item[]): readonly Category[] | null {
+    if (new Set(items.map((item) => categorySet(item.source))).size > 1) {
+      showToast('图片和 GitHub 有单独的分类，请与其他来源的内容分开放入', { icon: 'alert' });
+      return null;
+    }
+    return categoriesFor(items[0]!.source, categories.all ?? []);
+  }
+
   /** 新建一个分类，把这几条放进去：两件事算一步撤销 */
   async function createWith(items: readonly Item[], name: string): Promise<(Category & { entry: UndoEntry | null }) | null> {
-    const made = await categories.create(name, { record: false });
+    const made = await categories.create(name, { record: false, source: items[0]!.source });
     if (!made) return null;
     const label = `新建分类「${made.value.name}」并放入`;
     if (away) {
@@ -126,9 +136,10 @@ export function useFiling({
 
   /** 选分类的小面板，贴着 anchor */
   function pick(items: readonly Item[], anchor: HTMLElement) {
-    if (!items.length) return;
+    const able = items.length > 0 && setOf(items);
+    if (!able) return;
     openCategoryPicker(anchor, {
-      categories: categories.list ?? [],
+      categories: able,
       counts,
       targets: items.map((item) => ({ id: item.id, categories: item.categories })),
       onToggle: async (category, add) => {
@@ -173,7 +184,9 @@ export function useFiling({
       if (drop === 'kb') return onKb(items);
       if (drop === 'newcat') {
         // 新建在最上层：只躲开最上层的名字
-        const name = freshName((categories.list ?? []).filter((one) => one.parent === null).map((one) => one.name));
+        const able = items.length > 0 && setOf(items);
+        if (!able) return;
+        const name = freshName(able.filter((one) => one.parent === null).map((one) => one.name));
         void createWith(items, name).then((made) => made && categories.startRename(made.id));
         return;
       }

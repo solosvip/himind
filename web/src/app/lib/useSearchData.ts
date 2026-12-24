@@ -16,18 +16,18 @@ export function useSearchData(shell: WindowShell, collected: ReadonlySet<string>
   const data = useMemo(
     () => ({
       sources: SOURCES.filter((one) => collected.has(one.id)).map((one) => ({ id: one.id, name: one.name, hasAuthors: one.authorTitle !== undefined })),
-      categories: categories.list ?? [],
+      categories: categories.all ?? [],
       authors: all ? every : (authors.list ?? []).map((author) => ({ source, author })),
       semantic,
     }),
-    [collected, categories.list, authors.list, source, semantic, all, every],
+    [collected, categories.all, authors.list, source, semantic, all, every],
   );
   const names = useMemo(
     () => ({
       source: (id: string) => sourceById(id)?.name,
       category: (id: number) => {
         const one = categories.byId.get(id);
-        return one && categoryPath(one, categories.list ?? []);
+        return one && categoryPath(one, categories.all ?? []);
       },
       author: (id: string) => (all ? every.find((one) => one.author.id === id)?.author : authors.byId.get(id))?.name,
     }),

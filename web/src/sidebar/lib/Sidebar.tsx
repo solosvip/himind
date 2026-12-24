@@ -6,7 +6,7 @@
 // 底部是设置（第 21 张）：齿轮，点了到设置（⌘, 也是）。设置是专门的一页（2026-11-18 用户定）：进了设置，整个侧栏换成设置自己的——
 // 顶上一行「‹ 返回」（回到进设置之前那一页，⌘[、Esc 也是），下面是搜索设置和分好组的各页（SettingsNav）；来源、底部的齿轮都不出现。
 // 侧栏是最上一层：从这里切过去不出「‹」返回按钮。点正在看的来源，回到它的全部；已经在它的全部了，什么都不变。
-// 正在看某个分类或废纸篓时点别的来源，到新来源的同一个分类、废纸篓（分类是各来源共用的，新原型 外壳.js 的 goSource；nav 的 sourcePage）。
+// 正在看某个分类或废纸篓时点别的来源，到新来源的同一个分类、废纸篓（新原型 外壳.js 的 goSource；nav 的 sourcePage）；图片、GitHub 的分类是自己的一套，和别的来源之间换时到新来源的全部。
 // ⌘1–9 按这里列出来的来源切（一排一排从左到右，没列出来的不算），和点那一格一样。
 import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import type { Authors } from '../../authors';
@@ -39,7 +39,7 @@ export interface SidebarProps {
   trashed?: ReadonlyMap<string, number>;
   /** 各来源尚未归类几条（「尚未归类」右边的数字，待定第 31 张） */
   unsorted?: ReadonlyMap<string, number>;
-  /** 分类（各来源共用） */
+  /** 分类 */
   categories: Categories;
   /** 现在这个来源里各分类几条 */
   categoryCounts?: ReadonlyMap<number, number>;
@@ -65,7 +65,7 @@ export function Sidebar(props: SidebarProps) {
   const { page, collected, totals, trashed, unsorted, categories, categoryCounts, dragging = false, dragOver = null, authors } = props;
   const { shell, inbox, tasks, onToggle, ref } = props;
   const key = useKeyText();
-  const branchesOpen = useOpenBranches(categories.list ?? [], categoryOf(page));
+  const branchesOpen = useOpenBranches(categories.all ?? [], categoryOf(page));
   // 收进第一条时那一行出现；正看着它时，就算里面的都删光了也留着（不在眼前消失）
   const before = useRef<ReadonlySet<string>>(new Set());
   const shown = SOURCES.filter((s) => collected.has(s.id) || (s.id === page.source && before.current.has(s.id)));

@@ -22,22 +22,25 @@ extension Library {
     private var finding: FindRecords { database.categories.finding }
 
     /// 新建了一个分类：选了快速决策的模型才记一行，等用户在「尚未归类」顶上点「查找」。记不上只写日志，不挡着建分类
-    func offerFind(_ category: Int64) {
+    func offerFind(_ category: CategoryAPI.Category) {
         do {
-            guard try usesQuickDecide() else { return }
-            try finding.offer(category, at: now())
+            guard Self.findsByText(category), try usesQuickDecide() else { return }
+            try finding.offer(category.id, at: now())
         } catch {
-            AgentLog.write("新建分类以后找一遍：第 \(category) 个分类没记上：\(error)")
+            AgentLog.write("新建分类以后找一遍：第 \(category.id) 个分类没记上：\(error)")
         }
     }
 
+    /// 图片没有字，图片那一套里找不出东西来
+    private static func findsByText(_ category: CategoryAPI.Category) -> Bool { category.source != Source.image.id }
+
     /// 改了分类说明：再问用户要不要照新说明在尚未归类里找一遍（规格「什么时候问」）。记不上只写日志，不挡着存说明
-    func reofferFind(_ category: Int64) {
+    func reofferFind(_ category: CategoryAPI.Category) {
         do {
-            guard try usesQuickDecide() else { return }
-            try finding.reoffer(category, at: now())
+            guard Self.findsByText(category), try usesQuickDecide() else { return }
+            try finding.reoffer(category.id, at: now())
         } catch {
-            AgentLog.write("改了分类说明以后找一遍：第 \(category) 个分类没记上：\(error)")
+            AgentLog.write("改了分类说明以后找一遍：第 \(category.id) 个分类没记上：\(error)")
         }
     }
 
@@ -87,7 +90,7 @@ extension Library {
         for next in try finding.upcoming(items) {
             let asks = Set(next.categories)
             let work = FindWork(item: next.item, categories: next.categories, material: try filingMaterial(next.item),
-                                questions: try filingQuestions { asks.contains($0) })
+                                questions: try filingQuestions { asks.contains($0.id) })
             guard FindBatch.fits(works, next: work, questions: most) else { break }
             works.append(work)
         }

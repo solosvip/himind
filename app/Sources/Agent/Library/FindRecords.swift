@@ -3,7 +3,7 @@ import Foundation
 // 新建分类以后在「尚未归类」里找一遍（快速决策和技能第 15 张，表 category_finds 在 CoreDatabase+Migrations 末尾）。一个分类一行，分类删掉这一行跟着没了。
 // - 新建分类、改了分类说明时记一行「等用户点」（offered）。以前的收藏不会自己发出去：用户在「尚未归类」顶上那一行点了「查找」才开始
 //   （2026-12-14 用户定）；改了说明点了「查找」是照新说明从头问。
-// - 找的是这会儿尚未归类、不在废纸篓里的；用户从这个分类移出去过的不找；排着等自动放分类问的不找（它们问的时候本来就带着新分类）。
+// - 找的是这会儿尚未归类、不在废纸篓里的，而且来源用的就是这个分类那一套；用户从这个分类移出去过的不找；排着等自动放分类问的不找（它们问的时候本来就带着新分类）。
 //   点「查找」那会儿最大的收藏编号记在 until_item，以后新存的归自动放分类管。
 // - 照编号往后问，问到哪一条记在 cursor：中途停下、后台重开都接着问。几个分类一起找时同一条只问一回，几道题一起问；
 //   一次取几条一起问（upcoming，快速决策和技能第 18 张），问完照编号一条条往后挪。
@@ -31,14 +31,13 @@ struct FindRecords {
 
     let database: SQLite
 
-    /// 能找的：尚未归类、不在废纸篓里，用户没从这个分类移出去过，也不在排队等自动放分类问
-    private static func candidateSQL(_ category: String) -> String {
-        """
+    /// 能找的（一个问号：分类的编号）：尚未归类、不在废纸篓里，用的是它那一套，用户没从里面移出去过，也不在排队等自动放分类问
+    private static let candidateSQL = """
         trashed_at IS NULL AND \(ItemPages.Scope.unsortedSQL)
-        AND id NOT IN (SELECT item_id FROM filing_refusals WHERE category_id = \(category))
+        AND EXISTS (SELECT 1 FROM categories one WHERE one.id = ? AND one.source IS \(ItemCategories.setSQL("items.source"))
+          AND NOT EXISTS (SELECT 1 FROM filing_refusals WHERE category_id = one.id AND item_id = items.id))
         AND id NOT IN (SELECT item_id FROM filing_queue WHERE due IS NOT NULL)
         """
-    }
 
     /// 新建了一个分类：记下等用户点
     func offer(_ category: Int64, at time: Date) throws {
@@ -66,7 +65,7 @@ struct FindRecords {
 
     /// 现在点「查找」要看几条
     func candidates(_ category: Int64) throws -> Int {
-        Int(try database.rows("SELECT COUNT(*) FROM items WHERE \(Self.candidateSQL("?"))", [.integer(category)])[0][0].integer ?? 0)
+        Int(try database.rows("SELECT COUNT(*) FROM items WHERE \(Self.candidateSQL)", [.integer(category)])[0][0].integer ?? 0)
     }
 
     /// 开始找。停下的接着往后找；等着点的、找完的、关掉的、again 是 true 的（改了分类说明）从头找；没记过的（以前建的分类）先记上。
@@ -104,7 +103,7 @@ struct FindRecords {
         }
         var next: [(category: Int64, item: Int64)] = []
         for one in finding {
-            let item = try database.rows("SELECT MIN(id) FROM items WHERE id > ? AND id <= ? AND \(Self.candidateSQL("?"))",
+            let item = try database.rows("SELECT MIN(id) FROM items WHERE id > ? AND id <= ? AND \(Self.candidateSQL)",
                                          [.integer(one.cursor), .integer(one.until), .integer(one.category)])[0][0].integer
             if let item {
                 next.append((one.category, item))
@@ -124,7 +123,7 @@ struct FindRecords {
         for row in finding {
             guard let category = row[0].integer else { continue }
             let items = try database.rows(
-                "SELECT id FROM items WHERE id > ? AND id <= ? AND \(Self.candidateSQL("?")) ORDER BY id LIMIT ?",
+                "SELECT id FROM items WHERE id > ? AND id <= ? AND \(Self.candidateSQL) ORDER BY id LIMIT ?",
                 [.integer(row[1].integer ?? 0), .integer(row[2].integer ?? 0), .integer(category), .integer(Int64(most))])
             for item in items.compactMap({ $0[0].integer }) { asks[item, default: []].append(category) }
         }

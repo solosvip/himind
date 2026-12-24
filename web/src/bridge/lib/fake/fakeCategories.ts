@@ -1,8 +1,9 @@
 // 假外框照后台的样子回分类那几条路（app/Sources/Agent/Window/CategoryRoutes.swift、Library/ItemCategories.swift，第 13 张工单）：
 // 列出、新建、改名、换图标、删掉、排顺序，几条放进、移出。规矩和后台一样：名字去掉头尾空白、不能空、不能重、最多 40 个字；
 // 能再分一层（快速决策和技能第 09 张）：子分类总收在上一层后面，数上一层、看上一层时连子分类里的一起算。
+// 图片、GitHub 各有自己的一套（图片页第 02 张）：不重名、排顺序、挪动只在自己那一套里，一条只能放进它的来源用的那一套。
 // 一条在哪几个分类里照侧栏的顺序写；放进、移出、删掉以后回话，再说这几条变了。
-import { CATEGORIES_PATH, FILE_PATH, ICON_PATH, MAX_NAME, MAX_NOTE, MOVE_PATH, NOTE_PATH } from '../categoryProtocol';
+import { CATEGORIES_PATH, categorySet, FILE_PATH, ICON_PATH, MAX_NAME, MAX_NOTE, MOVE_PATH, NOTE_PATH } from '../categoryProtocol';
 import { ORDER_PATH, REMOVE_PATH, RENAME_PATH, type Category } from '../categoryProtocol';
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
@@ -21,8 +22,14 @@ const PATHS = [CATEGORIES_PATH, RENAME_PATH, ICON_PATH, NOTE_PATH, REMOVE_PATH, 
 const HAN: Record<string, string> = { 生: 's', 图: 't', 提: 't', 示: 's', 词: 'c', 一: 'y', 人: 'r', 公: 'g', 司: 's', 工: 'g', 具: 'j', 写: 'x', 作: 'z', 方: 'f', 法: 'f', 新: 'x', 分: 'f', 类: 'l' };
 export const fakeInitials = (name: string) =>
   (name.toLowerCase().match(/[a-z0-9]+|[\u4e00-\u9fff]/g) ?? []).map((word) => HAN[word] ?? (/^[a-z0-9]/.test(word) ? word[0] : '')).join('');
-const makeCategory = (id: number, name: string, icon: string | null = null, parent: number | null = null): Category =>
-  ({ id, name, initials: fakeInitials(name), icon, parent });
+const makeCategory = (id: number, name: string, icon: string | null = null, parent: number | null = null, source: string | null = null): Category =>
+  ({ id, name, initials: fakeInitials(name), icon, parent, ...(source ? { source } : {}) });
+
+/** 有图片了，图片那一套先有的几个（后台 CoreDatabase.startImageCategories）：接在已有的后面 */
+export const withImageCategories = (list: readonly Category[]): Category[] => {
+  const top = Math.max(0, ...list.map((one) => one.id));
+  return [...list, ...['界面', '海报', '插画', '照片', '图表', '字体'].map((name, n) => makeCategory(top + n + 1, name, null, null, 'image'))];
+};
 
 /** 子分类收到各自的上一层后面，别的照给的先后 */
 export const treeOrder = (list: readonly Category[]): Category[] =>
@@ -33,6 +40,7 @@ export function countedIn(ids: readonly number[] = [], categories: readonly Cate
   const above = categories.filter((one) => one.parent !== null && ids.includes(one.id)).map((one) => one.parent!);
   return [...new Set([...ids, ...above])];
 }
+const OTHER_SET = '图片和 GitHub 有单独的分类，不能放进其他来源的分类';
 const fail = (status: number, error: string): CategoryAnswer => ({ status, body: { error } });
 
 /** 这条路假外框认不认；认就回话 */
@@ -57,32 +65,34 @@ export function answerCategories(items: readonly WireItem[], categories: readonl
     return { status: 200, body: { categories: order }, categories: order, items: next };
   };
   // 和后台一样：同一层里不重名，不同的上一层下面可以同名（待定第 150 张）；撞了说清在哪一层
-  const taken = (name: string, parent: number | null, except: number | null): CategoryAnswer | null => {
-    if (!categories.some((one) => one.name === name && one.parent === parent && one.id !== except)) return null;
+  const taken = (name: string, parent: number | null, except: number | null, source: string | null): CategoryAnswer | null => {
+    if (!categories.some((one) => one.name === name && one.parent === parent && one.id !== except && (one.source ?? null) === source)) return null;
     const above = categories.find((one) => one.id === parent);
     return fail(409, above ? `「${above.name}」下已有名为「${name}」的分类` : `已有名为「${name}」的分类`);
   };
-  const named = (parent: number | null, except: number | null): string | CategoryAnswer => {
+  const named = (parent: number | null, except: number | null, source: string | null): string | CategoryAnswer => {
     if (typeof fields.name !== 'string') return fail(400, 'name 要分类名称');
     const name = fields.name.trim();
     if (!name) return fail(400, '分类名称不能为空');
     if ([...name].length > MAX_NAME) return fail(400, `分类名称最多 ${MAX_NAME} 个字`);
-    return taken(name, parent, except) ?? name;
+    return taken(name, parent, except, source) ?? name;
   };
 
   if (path === CATEGORIES_PATH) {
     const parent = (fields.parent as number | undefined) ?? null;
     if (parent !== null && !exists(parent)) return fail(404, '此分类不存在，可能已被删除');
     if (parent !== null && categories.find((one) => one.id === parent)!.parent !== null) return fail(409, '分类最多分两层');
-    const name = named(parent, null);
+    const above = categories.find((one) => one.id === parent);
+    const source = above ? (above.source ?? null) : categorySet(String(fields.source));
+    const name = named(parent, null, source);
     if (typeof name !== 'string') return name;
-    const made = makeCategory(Math.max(0, ...categories.map((one) => one.id)) + 1, name, null, parent);
+    const made = makeCategory(Math.max(0, ...categories.map((one) => one.id)) + 1, name, null, parent, source);
     return { status: 200, body: made, categories: treeOrder([...categories, made]) };
   }
   if (path === RENAME_PATH) {
     const old = categories.find((one) => one.id === fields.id);
     if (!old) return fail(404, '此分类不存在，可能已被删除');
-    const name = named(old.parent, old.id);
+    const name = named(old.parent, old.id, old.source ?? null);
     if (typeof name !== 'string') return name;
     const renamed = { ...old, ...makeCategory(old.id, name, old.icon, old.parent) };
     return { status: 200, body: renamed, categories: categories.map((one) => (one.id === renamed.id ? renamed : one)) };
@@ -108,7 +118,8 @@ export function answerCategories(items: readonly WireItem[], categories: readonl
   }
   if (path === REMOVE_PATH) {
     if (!exists(fields.id)) return fail(404, '此分类不存在，可能已被删除');
-    const tops = categories.filter((one) => one.parent === null && one.id !== fields.id).map((one) => one.name);
+    const mine = categories.find((one) => one.id === fields.id)!.source;
+    const tops = categories.filter((one) => one.parent === null && one.id !== fields.id && one.source === mine).map((one) => one.name);
     const clash = fields.children === true ? undefined : categories.find((one) => one.parent === fields.id && tops.includes(one.name));
     if (clash) return fail(409, `删除后「${clash.name}」会移到最上层，与已有的「${clash.name}」重名。请先改名，或选择连同子分类一起删除`);
     const doomed = categories.filter((one) => one.id === fields.id || (fields.children === true && one.parent === fields.id)).map((one) => one.id);
@@ -125,9 +136,11 @@ export function answerCategories(items: readonly WireItem[], categories: readonl
   if (path === ORDER_PATH) {
     const ids = fields.ids;
     if (!Array.isArray(ids) || ids.length === 0) return fail(400, 'ids 要全部分类的编号，照新的顺序');
-    if (ids.length !== categories.length || new Set(ids).size !== ids.length || !ids.every(exists)) return fail(409, '分类已有变动，请重新排序');
-    const order = treeOrder(ids.map((id) => categories.find((one) => one.id === id)!));
-    return reordered(order);
+    const own = categories.filter((one) => one.source === categories.find((first) => first.id === ids[0])?.source);
+    const known = ids.every((id) => own.some((one) => one.id === id));
+    if (ids.length !== own.length || new Set(ids).size !== ids.length || !known) return fail(409, '分类已有变动，请重新排序');
+    const next = ids.map((id) => own.find((one) => one.id === id)!).values();
+    return reordered(treeOrder(categories.map((one) => (own.includes(one) ? next.next().value! : one))));
   }
   if (path === MOVE_PATH) {
     const { id } = fields;
@@ -136,7 +149,8 @@ export function answerCategories(items: readonly WireItem[], categories: readonl
     if (!one || (parent !== null && !exists(parent))) return fail(404, '此分类不存在，可能已被删除');
     const tooDeep = (each: Category) => each.parent === id || (each.id === parent && each.parent !== null);
     if (parent !== null && (parent === id || categories.some(tooDeep))) return fail(409, '分类最多分两层');
-    const clash = taken(one.name, parent, one.id);
+    if (parent !== null && categories.find((each) => each.id === parent)!.source !== one.source) return fail(409, OTHER_SET);
+    const clash = taken(one.name, parent, one.id, one.source ?? null);
     if (clash) return clash;
     const rest = categories.filter((each) => each.id !== id);
     const after = parent === null ? rest.findLastIndex((each) => each.id === one.parent || each.parent === one.parent) + 1 : rest.length;
@@ -149,6 +163,8 @@ export function answerCategories(items: readonly WireItem[], categories: readonl
   if (typeof add !== 'boolean') return fail(400, 'add 要写 true（放进去）或 false（移出来）');
   if (!exists(category)) return fail(404, '此分类不存在，可能已被删除');
   const asked = [...new Set(ids as number[])];
+  const set = categories.find((one) => one.id === category)!.source ?? null;
+  if (add && items.some((item) => asked.includes(item.id) && categorySet(item.source) !== set)) return fail(409, OTHER_SET);
   const differs = (item: WireItem) => (item.categories ?? []).includes(category as number) !== add;
   const changed = asked.filter((id) => items.some((item) => item.id === id && differs(item)));
   // 自己动过的就不再算 AI 放的（后台 FilingRecords.claim）

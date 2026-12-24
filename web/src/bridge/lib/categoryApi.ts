@@ -22,8 +22,8 @@ import { undoable, type Undoable } from './trashProtocol';
 export interface CategoryApi {
   /** 全部分类，照侧栏的顺序 */
   list(): Promise<Result<Category[]>>;
-  /** 新建一个（排在同一层的最后），回它；parent 是建在哪个分类下面 */
-  create(name: string, parent?: number): Promise<Result<Undoable<Category>>>;
+  /** 新建一个（排在同一层的最后），回它；parent 是建在哪个分类下面，source 是建在这个来源自己的那一套里（共用的不写） */
+  create(name: string, parent?: number, source?: string): Promise<Result<Undoable<Category>>>;
   rename(id: number, name: string): Promise<Result<Category>>;
   /** 换图标（工具/分类图标名单.tsv 里的名字）；null 是改回照名字自动配 */
   setIcon(id: number, icon: string | null): Promise<Result<Category>>;
@@ -45,7 +45,7 @@ export function categoryApi({ get, send }: {
 }): CategoryApi {
   return {
     list: () => get(CATEGORIES_PATH, [], parseCategories, '分类'),
-    create: (name, parent) => send('POST', CATEGORIES_PATH, { name, parent }, undoable(parseCategory), '分类'),
+    create: (name, parent, source) => send('POST', CATEGORIES_PATH, { name, parent, source }, undoable(parseCategory), '分类'),
     rename: (id, name) => send('POST', RENAME_PATH, { id, name }, parseCategory, '分类'),
     setIcon: (id, icon) => send('POST', ICON_PATH, { id, icon }, parseCategory, '分类'),
     setNote: (id, note) => send('POST', NOTE_PATH, { id, note }, parseCategory, '分类'),
