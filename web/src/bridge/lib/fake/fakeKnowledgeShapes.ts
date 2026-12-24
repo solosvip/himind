@@ -1,11 +1,15 @@
-// 假外框知识树的三个样子：平时那棵；根多分支多、名字长短中英混着的大树（页面地址带 kbtree=big）；
+// 假外框知识树的几个样子：平时那棵；刚长出来、只有一个和三个主题的（kbtree=one、few）；根多分支多、名字长短中英混着的大树（页面地址带 kbtree=big）；
 // 同样的根和分支、三千个主题（kbtree=huge，每个分支再分下级分支）。题目全是编的日常小事。
 
 /** 一处底下：再分几处，或直接是一串主题（一个字符串照空格分开） */
 export type Below = { [name: string]: Below | string | readonly string[] };
 
 /** none 是一个主题都还没有 */
-export type FakeKind = 'usual' | 'big' | 'huge' | 'none';
+export const FAKE_KINDS = ['usual', 'big', 'huge', 'none', 'one', 'few'] as const;
+export type FakeKind = (typeof FAKE_KINDS)[number];
+
+const ONE: Below = { 咖啡: { 冲煮: '手冲发酸怎么调' } };
+const FEW: Below = { 咖啡: { 冲煮: '手冲发酸怎么调 水温多少合适', 器具: '手磨和电磨怎么选' } };
 
 const USUAL: Below = {
   咖啡: {
@@ -71,6 +75,12 @@ function huge(): Below {
 }
 
 export function shapeOf(kind: FakeKind): Below {
-  if (kind === 'none') return {};
-  return kind === 'big' ? big() : kind === 'huge' ? huge() : USUAL;
+  switch (kind) {
+    case 'none': return {};
+    case 'one': return ONE;
+    case 'few': return FEW;
+    case 'big': return big();
+    case 'huge': return huge();
+    case 'usual': return USUAL;
+  }
 }

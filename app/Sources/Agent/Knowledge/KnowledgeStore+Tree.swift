@@ -53,7 +53,8 @@ extension KnowledgeStore {
                      waiting: Int(waiting),
                      recent: recent.map { .init(id: $0.id, name: $0.name, items: $0.items.count, written: $0.written, updatedAt: $0.updatedAt) },
                      trunks: trunks,
-                     river: .init(grain: river.grain, heaps: river.counted(loose: grown), flows: flows))
+                     river: topics.isEmpty ? try KnowledgeRiver.whole(database, split: saved, timeZone)
+                         : .init(grain: river.grain, heaps: river.counted(loose: grown), flows: flows))
     }
 
     /// 最近更新的在前，一样新的照号
@@ -99,7 +100,7 @@ extension KnowledgeStore {
     }
 }
 
-/// 收藏流到树上的那条河：照存下的日子分成几组，最多八组；放不下就换大一号的
+/// 收藏流到树上的那条河：照存下的日子分成几组，最多八组；放不下就换大一号的。树上还空着时排的是整个收藏（whole）
 struct KnowledgeRiver {
     static let most = 8
 
@@ -110,30 +111,53 @@ struct KnowledgeRiver {
     private let totals: [Int]
 
     init(_ saved: [Int64: Date], _ timeZone: TimeZone) {
-        var calendar = Calendar(identifier: .iso8601)
-        calendar.timeZone = timeZone
         guard let first = saved.values.min(), let last = saved.values.max() else {
             (grain, starts, heap, totals) = (.week, [], [:], [])
             return
         }
-        var picked = Knowledge.River.Grain.year, days: [Date] = []
-        for grain in Knowledge.River.Grain.allCases {
-            days = Self.starts(grain, from: first, to: last, calendar)
-            picked = grain
-            if days.count <= Self.most { break }
-        }
-        // 八年还放不下：更早的都归进头一组
-        if days.count > Self.most { days.removeSubrange(1..<(days.count - Self.most + 1)) }
-        grain = picked
-        starts = days.map { LocalTime.day($0, timeZone) }
+        let (grain, days) = Self.groups(from: first, to: last, timeZone)
         var heap: [Int64: Int] = [:], totals = [Int](repeating: 0, count: days.count)
         for (item, date) in saved {
-            let index = max(0, (days.firstIndex { $0 > date } ?? days.count) - 1)
+            let index = Self.group(of: date, days)
             heap[item] = index
             totals[index] += 1
         }
-        (self.heap, self.totals) = (heap, totals)
+        (self.grain, starts, self.heap, self.totals) = (grain, days.map { LocalTime.day($0, timeZone) }, heap, totals)
     }
+
+    /// 还一个主题都没有时：土里排的是整个收藏，拆过的算上了土，没拆过的空着。每一组几条从 item_slots 里加，收了一百万条也不一条条读
+    static func whole(_ database: SQLite, split: [Int64: Date], _ timeZone: TimeZone) throws -> Knowledge.River {
+        func end(_ sql: String) throws -> Date? { try database.rows(sql).first?[0].text.flatMap(CoreDatabase.date(from:)) }
+        guard let first = try end(firstSaved), let last = try end(lastSaved) else { return .init(grain: .week, heaps: [], flows: []) }
+        let (grain, days) = groups(from: first, to: last, timeZone)
+        let edges = (days + [last.addingTimeInterval(1)]).map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) }
+        let counts = try ItemSlots(database).counts(source: nil, edges: edges)
+        var done = [Int](repeating: 0, count: days.count)
+        for date in split.values { done[group(of: date, days)] += 1 }
+        return .init(grain: grain, heaps: days.enumerated().map { index, day in
+            .init(start: LocalTime.day(day, timeZone), items: counts[index], loose: max(0, counts[index] - done[index]))
+        }, flows: [])
+    }
+
+    static let firstSaved = "SELECT saved_at FROM items WHERE trashed_at IS NULL ORDER BY saved_at LIMIT 1"
+    static let lastSaved = "SELECT saved_at FROM items WHERE trashed_at IS NULL ORDER BY saved_at DESC LIMIT 1"
+
+    /// first 到 last 分成几组：一组多长、每一组从哪天起
+    private static func groups(from first: Date, to last: Date, _ timeZone: TimeZone) -> (grain: Knowledge.River.Grain, days: [Date]) {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = timeZone
+        var picked = Knowledge.River.Grain.year, days: [Date] = []
+        for grain in Knowledge.River.Grain.allCases {
+            days = starts(grain, from: first, to: last, calendar)
+            picked = grain
+            if days.count <= most { break }
+        }
+        // 八年还放不下：更早的都归进头一组
+        if days.count > most { days.removeSubrange(1..<(days.count - most + 1)) }
+        return (picked, days)
+    }
+
+    private static func group(of date: Date, _ days: [Date]) -> Int { max(0, (days.firstIndex { $0 > date } ?? days.count) - 1) }
 
     /// 从 first 那一组起，一组一组的头一天，到 last 那一组
     private static func starts(_ grain: Knowledge.River.Grain, from first: Date, to last: Date, _ calendar: Calendar) -> [Date] {

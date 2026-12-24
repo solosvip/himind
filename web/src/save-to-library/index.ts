@@ -2,5 +2,5 @@
 export { useAnnounceDone } from './lib/announce';
 export { ProgressSheet } from './lib/ProgressSheet';
 export { SaveSheet } from './lib/SaveSheet';
-export { keyOf, openSaveToLibrary, type Savable } from './lib/saveStore';
-export { useSplitTasks } from './lib/useSplitTasks';
+export { keyOf, openProgress, openSaveToLibrary, type Savable } from './lib/saveStore';
+export { useSplitSummary, useSplitTasks } from './lib/useSplitTasks';

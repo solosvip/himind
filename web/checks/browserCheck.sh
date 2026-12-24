@@ -67,7 +67,7 @@
 #   notes.sh    再接着：图文页（小红书、Instagram：卡片墙、↑↓ 按眼睛看到的走、详情两种排法、轮播一次一张、看大图、评论）（第 1 段第 32 张工单）
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
 #   tasks.sh    后台任务、本地模型和本地处理（正式版里知识库藏着时侧栏没有任务）（第 1 段第 34 张工单）
-#   knowledge.sh 知识库那几页（正式版里藏着；知识树、分支页、左栏，三种窗口大小，名字压不压、走进去走回来）
+#   knowledge.sh 知识库那几页（正式版里藏着；知识树、分支页、左栏，三种窗口大小，名字压不压、走进去走回来）；knowledgeFirst.sh 还一个主题都没有时的那一页
 #   knowledgeTopic.sh、knowledgeEdit.sh 主题页（点句子换依据、点来源去收藏再返回）和在页上改内容（标星、改名、改段落和句子、撤回）
 #   knowledgeSave.sh 存到知识库（小窗里勾哪几样、侧栏进度、进度窗口、做完说一声）；knowledgeSettings.sh 设置里的拆解方向
 #   knowledgeLibrary.sh 知识库的五种列表和条目页；knowledgeUpdates.sh 待归类和最近更新；knowledgeFind.sh 在知识库里找、⌘K 里的主题和条目
@@ -337,7 +337,7 @@ chains=(
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"
   "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "xhsVideo" "douyinVideo"
-  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeTopic knowledgeEdit"
+  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeFirst" "knowledgeTopic knowledgeEdit"
   "knowledgeLibrary" "knowledgeUpdates" "knowledgeFind" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail"
   "restoreArticle" "wechatVideoText"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"

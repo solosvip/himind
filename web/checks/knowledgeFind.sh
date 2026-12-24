@@ -158,7 +158,7 @@ magnifier="document.querySelector('.list-pane .tb button[aria-label=在知识库
 open_shell "?sources=all&kbtree=none"
 ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
-expect "一个主题都没有：树那一页没有框，放大镜也不出（防：点了没反应）" "document.querySelector('.list-pane').textContent.includes('知识库暂无内容') && !$magnifier"
+expect "一个主题都没有：树那一页没有框，放大镜也不出（防：点了没反应）" "!!document.querySelector('.kt-first .kt-next') && !$box && !$magnifier"
 ab eval "document.querySelector('[data-kb-row=d0000000001]').click()" >/dev/null
 expect "（到知识点那一页）" "$S.title().startsWith('知识点') && !!$box && !!$magnifier"
 ab eval "$magnifier.click()" >/dev/null

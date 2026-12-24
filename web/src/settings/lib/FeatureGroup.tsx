@@ -7,13 +7,12 @@
 // 选过的记着，登回来照旧）。
 import { CHATGPT_ID, type AIFeature, type AIModels, type ChatGPTState } from '../../bridge';
 import { Select } from '../../parts';
-import { FEATURES } from './aiFeatures';
+import { chosenDesc, FEATURES } from './aiFeatures';
 import { chatgptModels, chatgptOption, chatgptProblem, PLAN_NOTE } from './chatgpt';
 import './chatgpt.css';
 import { Group, Row } from './Group';
 import { featureOptions, featureProblem, modelOptions, toolFor } from './localTools';
 
-const ROUGH = '新收藏自动归类，准确度不如专门的决策模型';
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
 
 export function FeatureGroup({ ai, chatgpt, disabled, later, onUse }: {
@@ -35,8 +34,7 @@ export function FeatureGroup({ ai, chatgpt, disabled, later, onUse }: {
         const problem = !ai ? null : onPlan ? chatgptProblem(chatgpt) : featureProblem(ai, chosen);
         const tool = ai ? toolFor(ai, chosen) : undefined;
         const toolModel = ai?.toolModels[feature.key];
-        const rough = feature.key === 'quickDecide' && !!ai && !ai.models.find((one) => one.id === chosen)?.format;
-        const idle = options.length > 1 ? (!chosen ? feature.unset : rough ? ROUGH : feature.desc) : NONE;
+        const idle = options.length <= 1 ? NONE : ai && chosen ? chosenDesc(feature, ai) : feature.unset;
         const desc = problem ? <span data-tone="error">{problem}</span> : onPlan ? PLAN_NOTE : idle;
         return (
           <Row key={feature.key} label={feature.name} desc={desc} data-row={feature.name}>
