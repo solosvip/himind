@@ -1,0 +1,38 @@
+/* 项目的中文介绍：「是什么」紧跟在一句话下面；几块两两并排，这一栏窄了（一列放不下两块像样的宽）排成一列。只引用令牌 */
+.project-intro-about { margin: var(--sp-8) 0 0; font: var(--type-body); color: var(--c-text); text-wrap: pretty; }
+
+.project-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--project-intro-min)), 1fr));
+  gap: var(--sp-24) var(--sp-32);
+  margin-top: var(--sp-24);
+  font: var(--type-body);
+  color: var(--c-text);
+}
+.project-intro > section { min-width: 0; }
+.project-intro h2 { margin: 0 0 var(--sp-6); font: var(--type-ui-strong); color: var(--c-text-2); }
+.project-intro p { margin: 0; overflow-wrap: anywhere; }
+
+/* 前面一个小圆点，对着第一行的正中；条和条之间比折行松一点，看得出是另一条 */
+.project-intro ul { margin: 0; padding: 0; list-style: none; }
+.project-intro li { position: relative; padding-left: var(--sp-16); overflow-wrap: anywhere; text-wrap: pretty; }
+.project-intro li + li { margin-top: var(--sp-4); }
+.project-intro li::before {
+  content: '';
+  position: absolute;
+  top: calc((1lh - var(--sp-4)) / 2);
+  left: var(--sp-2);
+  width: var(--sp-4);
+  height: var(--sp-4);
+  border-radius: var(--r-full);
+  background: var(--c-text-3);
+}
+
+.project-intro-usage { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-4) var(--sp-20); margin: 0; }
+.project-intro-usage dt { color: var(--c-text-2); }
+.project-intro-usage dd { margin: 0; }
+
+.project-intro-tags { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
+.project-intro p + .project-intro-tags { margin-top: var(--sp-12); }
+/* 只有标签的那一块，上面就是小标题 */
+.project-intro h2 + .project-intro-tags { margin-top: var(--sp-8); }

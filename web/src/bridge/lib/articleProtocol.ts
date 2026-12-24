@@ -1,6 +1,7 @@
 // 公众号详情先问这一篇存下了什么（公众号这条线第 18 张；只在备份里的图，待定第 154 张；原版里的视频转到哪了，第 25 张）：
 // 后台的 app/Sources/Shared/SavedArticle.swift。样例在 app/Tests/Samples/WindowMessages.json。
 import { parseDetailBackup, type DetailBackup } from './detailBackup';
+import { parseProjectIntro, type ProjectIntro } from './projectIntro';
 import { isFields } from './protocol';
 import { parseTranscript, type Transcript } from './transcribeProtocol';
 import { isWechatVideoId } from './wechatVideoProtocol';
@@ -33,6 +34,8 @@ export interface ProjectPageFacts {
   license: string | null;
   /** 已归档，作者不再维护 */
   archived: boolean;
+  /** 中文介绍（第 06 张起）；还没有的是 null，照旧写原简介、话题 */
+  intro: ProjectIntro | null;
 }
 
 /** 普通网页自己写的几样，没写的是 null（不编） */
@@ -110,6 +113,7 @@ function parseProject(raw: unknown): ProjectPageFacts | null {
     website: said(raw.website),
     license: said(raw.license),
     archived: raw.archived,
+    intro: parseProjectIntro(raw.intro),
   };
 }
 

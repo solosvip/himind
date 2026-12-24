@@ -1,8 +1,10 @@
 // 假外框里点开一个 GitHub 项目要的（GitHub这条线第 04 张）：话题、官网、许可证、归没归档，说明书全文；说明书是英文的能翻。全是编的。
+// 有中文介绍的那几个写在 fakeIntros.ts。
 // 每个项目照先后轮着来：大多有一份英文说明书；hanzi-kit 是中文的；pebble-works 什么都没写、没有说明书；bookmark-attic 已归档；
 // lens-ocr 的有几万字；名字特别长的那个，说明书开头先放一张图、大标题在后面，还有两节同名。
 import type { WireItem } from '../protocol';
 import type { FakeArticles } from './fakeArticle';
+import { fakeIntro } from './fakeIntros';
 import { fakeFile } from './fakePaths';
 import { picture } from './pictures';
 
@@ -156,6 +158,7 @@ export function putProjectPage(item: WireItem, order: number, kinds: number, art
   const index = order % kinds;
   const text = readme(item, index);
   const bare = index === 22;
+  const introduced = fakeIntro(item.lead, item.article?.summary ?? '');
   const written = item.article?.where?.toLowerCase().replaceAll(' ', '-') ?? 'awesome-list';
   articles.set(item.id, {
     original: false,
@@ -165,6 +168,7 @@ export function putProjectPage(item: WireItem, order: number, kinds: number, art
       website: bare || index % 3 === 1 ? null : `https://${item.lead}.example.com`,
       license: bare ? null : 'MIT',
       archived: index === 21,
+      intro: introduced?.intro ?? null,
     },
   });
   const blocks = paragraphs(text ?? '');
@@ -183,7 +187,10 @@ export function putProjectPage(item: WireItem, order: number, kinds: number, art
       text: '',
       media: [],
       quote: [],
-      article: { title: item.article?.summary ?? '', blocks: text === null ? [] : blocks.map((one) => ({ kind: 'markdown', text: one })) },
+      article: {
+        title: introduced?.description ?? item.article?.summary ?? '',
+        blocks: text === null ? [] : blocks.map((one) => ({ kind: 'markdown', text: one })),
+      },
       ...(text !== null && index !== 4 ? { translatable: true } : {}),
     },
     thread: [],

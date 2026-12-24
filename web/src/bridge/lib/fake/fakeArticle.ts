@@ -12,9 +12,16 @@ export function answerArticle(articles: FakeArticles, items: readonly WireItem[]
   const id = Number(params.get('id'));
   if (!items.some((item) => item.id === id)) return { status: 404, body: { error: '没有这一条' } };
   // 和后台一样：没有的正文不写这一项
-  const { text, ...rest } = { original: true, trial: false, text: null, ...articles.get(id) };
-  const body = text === null ? rest : { ...rest, text };
+  const { text, project, ...rest } = { original: true, trial: false, text: null, project: null, ...articles.get(id) };
+  const body = { ...rest, ...(text === null ? {} : { text }), ...(project ? { project: wireProject(project) } : {}) };
   // 和后台写的一样读得懂（写错了这里先发现）
   if (!parseSavedArticle(body)) return { status: 500, body: { error: '假外框编的文章读不懂' } };
   return { status: 200, body };
+}
+
+/** 后台写的几个词连着的名字用下划线：介绍里「怎么用上」那两样 */
+function wireProject({ intro, ...rest }: NonNullable<SavedArticle['project']>) {
+  if (!intro) return rest;
+  const { usage, ...said } = intro;
+  return { ...rest, intro: { ...said, ...(usage ? { usage: { forms: usage.forms, self_host: usage.selfHost, needs_key: usage.needsKey } } : {}) } };
 }

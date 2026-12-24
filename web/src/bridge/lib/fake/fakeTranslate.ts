@@ -115,8 +115,11 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
       // 列表那一行换成译文：标题（推文是那一条），文章类的简介也换成翻过的几段（待定第 184 张，后台 RedditTranslation.summary）
       const translatedRow = (one: WireItem): WireItem => {
         if (!root) return one;
-        // GitHub 项目：名字不翻，列表里那句话换成译文（后台 GitHubContents）
-        if (one.source === 'github') return { ...one, article: { ...one.article!, summary: root.article?.title ?? '' } };
+        // GitHub 项目：名字不翻，列表里那句话换成译文；写的是中文介绍那一句的（和原简介不一样）不换（后台 GitHubContents）
+        if (one.source === 'github') {
+          if (one.article?.summary !== detail.root.article?.title) return one;
+          return { ...one, article: { ...one.article!, summary: root.article?.title ?? '' } };
+        }
         const blocks = root.article?.blocks.filter((block): block is string => !!block) ?? [];
         // 文章类的那一行标题照 article.title 画：真后台那一行只有 lead（换成译文标题），假外框带着 article 的一起换
         const article = one.article && root.article

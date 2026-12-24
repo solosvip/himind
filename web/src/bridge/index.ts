@@ -67,6 +67,7 @@ export { MAX_COMMENTS } from './lib/commentProtocol';
 export type { CommentPick } from './lib/commentProtocol';
 export type { PurgePick, Undoable, Undone } from './lib/trashProtocol';
 export type { ArticleVideo, SavedArticle } from './lib/articleProtocol';
+export type { ProjectIntro } from './lib/projectIntro';
 export type { ContentPath } from './lib/pathProtocol';
 export type { ImageFormat } from './lib/saveProtocol';
 export type { BotState, InboxState, PhoneApi, PhoneInbox, TelegramBot, WaitingFetch, WaitingLink } from './lib/phoneProtocol';

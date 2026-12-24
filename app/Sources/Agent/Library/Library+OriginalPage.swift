@@ -59,11 +59,12 @@ extension Library {
     }
 
     /// GitHub 的项目（GitHub这条线第 04 张）：说明书照原始数据现写（留着页内跳转、小标题照原来的级，内容.md 里不是这样），
-    /// 加上话题、官网这几样；别的来源、原始数据不在了是 nil
+    /// 加上话题、官网这几样和中文介绍；别的来源、原始数据不在了是 nil
     private func savedProject(item: Int64, folder: String) throws -> SavedArticle.Reply? {
         guard try database.detailItem(item)?.source == Source.github.id,
               let raw = try existingRawData(in: root.appending(path: folder, directoryHint: .isDirectory)),
-              let (facts, readme) = GitHubAdapter.page(in: raw) else { return nil }
+              case (var facts, let readme)? = GitHubAdapter.page(in: raw) else { return nil }
+        facts.intro = GitHubIntro.read(in: root.appending(path: folder, directoryHint: .isDirectory))
         return SavedArticle.Reply(original: false, trial: false, text: try readme.map { try readable($0, item: item) },
                                   backup: try database.tidy.detail(folder: folder, item: item), project: facts)
     }

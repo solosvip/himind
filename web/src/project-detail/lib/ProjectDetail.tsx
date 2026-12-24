@@ -1,5 +1,6 @@
 // 一个 GitHub 项目点开的样子（GitHub这条线第 04 张，照用户 2026-12-23 看过的小样）：封面（没有的画星图，和墙上是同一张）→ 名字 →
 // 作者、星数、语言、许可证 → 一句话 → 打开 GitHub、官网 → 话题 → 说明书全文。没有的那一样不出现，不留空位。
+// 有中文介绍的（Intro，第 06 张起）：一句话写它的，下面接「是什么」；按钮下面是能做什么那几块，标签在里面，话题就不再写。
 // 够宽时（放大铺满）左边有目录（toc 模块）。说明书是外文的，标题条右边有「翻译」：一句话和说明书一起换成中文（和网页正文同一套）。
 // 上半截列表那一行里就有，点开马上画；话题、官网、许可证、说明书问后台（SavedArticle），全在本机，断网也看得到。
 import { useEffect, useMemo, useState } from 'react';
@@ -15,6 +16,7 @@ import { readingMinutes } from '../../reading';
 import { countText } from '../../shared';
 import { jumpToSection, TocLayout, type TocItem } from '../../toc';
 import { useRootTranslation } from '../../tweet-detail';
+import { IntroAbout, IntroBlocks } from './Intro';
 import { ownTitle, sameHead } from './readme';
 import './projectDetail.css';
 
@@ -65,7 +67,9 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onPickM
     return { ...plain, section };
   }, [shell, doc, written]);
   const items: TocItem[] = useMemo(() => (doc ? [{ t: facts.name, id: TITLE_ID, lv: 1 }, ...doc.toc] : []), [doc, facts.name]);
-  const line = chinese ? chinese.title : (translation.original?.article?.title ?? facts.line);
+  const intro = project?.intro ?? null;
+  const line = intro?.line || (chinese ? chinese.title : (translation.original?.article?.title ?? facts.line));
+  const tagged = !!intro && intro.tags.length + intro.tech.length > 0;
   const heading = doc && ownTitle(doc.title, facts.name);
   return (
     <TocLayout items={items}>
@@ -98,6 +102,7 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onPickM
               {line}
             </p>
           )}
+          {intro && <IntroAbout intro={intro} />}
           {project?.archived && (
             <p className="project-detail-archived">
               <Icon name="archive" size="sm" />
@@ -113,10 +118,11 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onPickM
                 官网
               </Button>
             )}
-            {/* 没有说明书、只有一句话要翻的，「翻译」没有标题条可放 */}
-            {saved && written === null && translation.line}
+            {/* 没有说明书、只有一句话要翻的，「翻译」没有标题条可放；一句话已经是中文介绍的不用翻 */}
+            {saved && written === null && !intro?.line && translation.line}
           </div>
-          {project && project.topics.length > 0 && (
+          {intro && <IntroBlocks intro={intro} />}
+          {project && !tagged && project.topics.length > 0 && (
             <div className="project-detail-topics" aria-label="话题">
               {project.topics.map((topic) => (
                 <Tag key={topic}>{topic}</Tag>
