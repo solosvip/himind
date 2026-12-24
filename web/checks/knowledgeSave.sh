@@ -347,6 +347,17 @@ expect "进度窗口：正在做的、没拆成的、做完的，排着的收成
 check "那一行和标题左边对齐" \
   "Math.abs($S.\$('.sheet .save-job-rest').getBoundingClientRect().left - $S.\$('.sheet .sheet-title').getBoundingClientRect().left) < 0.5"
 snap save-progress-many-1440
+# 后台断着、页面还没发觉的那一会儿：点什么都不算，接回来以后队伍和断之前一样
+queue="JSON.stringify($K.fake().jobs.map(({ id, state, doing }) => [id, state, doing]))"
+rows="$S.\$\$('.sheet .save-job').map((li) => li.dataset.state).join()"
+ab eval "Object.assign(window, { __queue: $queue, __rows: $rows }); window.__fakeShell.online = false;
+  const tap = (state, label) => [...$S.\$('.sheet .save-job[data-state=' + state + ']').querySelectorAll('button')]
+    .find((b) => b.textContent === label).click();
+  tap('splitting', '停止'); tap('failed', '重试'); $S.\$('.sheet .save-job-rest button').click(); true" >/dev/null
+expect "后台断着时点「全部停止」：说一句有几条没停成（防：点了像没反应）" "$K.toasts().some((t) => t.includes('有 22 条未能停止'))"
+ab eval "window.__fakeShell.setOnline(true)" >/dev/null
+expect "断着时点了停止、全部停止、重试：接回来以后队伍和断之前一模一样（防：页面说没停成，其实悄悄停了）" \
+  "$queue === window.__queue && $rows === window.__rows && !$S.\$('.sheet .save-job-rest button').hasAttribute('aria-busy')"
 ab eval "$K.esc()" >/dev/null
 expect "两件没成的都列出来过了：侧栏不再红" "$K.tasks() === '正在拆解 23 条'"
 expect "（进度窗口收好了）" "!$S.\$('.sheet')"
@@ -354,15 +365,23 @@ expect "（进度窗口收好了）" "!$S.\$('.sheet')"
 ab eval "$S.\$('.sb-task').click()" >/dev/null
 ab eval "$K.pick('查看拆解进度')" >/dev/null
 expect "（进度窗口又开着）" "!!$S.\$('.sheet .save-job-rest button')"
-# 停不成：后台那边悄悄找不到排着的那几件了（不说一声，页面上还列着）
-ab eval "window.__held = $K.fake().jobs; $K.fake().jobs = window.__held.filter((job) => job.state !== 'queued'); \
-  $S.\$('.sheet .save-job-rest button').click()" >/dev/null
-expect "全部停止没停成：说一句有几条（防：点了像没反应）" "$K.toasts().some((t) => t.includes('有 22 条未能停止'))"
-ab eval "$K.fake().jobs = window.__held; $S.\$('.sheet .save-job-rest button').click()" >/dev/null
+ab eval "window.__fakeShell.pause(); $S.\$('.sheet .save-job-rest button').click()" >/dev/null
+expect "点了「全部停止」还没停完：按钮上的小点在动，再点不算（防：以为没点上，又点一回）" \
+  "$S.\$('.sheet .save-job-rest button')?.getAttribute('aria-busy') === 'true' && $S.\$('.sheet .save-job-rest button').ariaDisabled === 'true'"
+ab eval "window.__fakeShell.resume()" >/dev/null
 expect "全部停止：排着的都停了、那一行收掉，正在做的不动（防：几十条只能一件件等）" \
   "!$S.\$('.sheet .save-job-rest') && $S.\$('.sheet .save-job').dataset.state === 'splitting'"
 ab eval "$K.esc()" >/dev/null
 expect "自己停的不算没拆成：侧栏只写还在做的那一条（防：停完又报失败）" "$K.tasks() === '正在拆解 1 条'"
+
+ab eval "$S.hit('KeyL', 'l')" >/dev/null
+expect "（小窗开着、能点「开始」）" "$K.title() === '存到知识库' && $K.checks().length === 5 && !$K.start().disabled"
+ab eval "window.__queue = $queue; window.__fakeShell.online = false; $K.start().click()" >/dev/null
+expect "后台断着时点「开始」：小窗留着、写为什么（防：窗口一关，以为排上了）" "$S.\$('.sheet .save-why')?.textContent.includes('无法连接后台')"
+ab eval "window.__fakeShell.setOnline(true)" >/dev/null
+expect "接回来以后：队伍里没有多出一件（防：说没开始，其实悄悄排进去了）" "$queue === window.__queue && $K.tasks() === '正在拆解 1 条'"
+ab eval "$K.esc()" >/dev/null
+expect "（小窗收好了）" "!$S.\$('.sheet')"
 
 ab eval "const key = '所选模型的密钥不对或没有权限，请到设置的「模型」里检查'; \
   $K.fake().put(window.__many.many(80, 3, 'queued', { why: key })); true" >/dev/null

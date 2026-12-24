@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { growTree } from './grow';
-import { pickLines } from './recentLight';
+import { inksFrom, pictureOf } from './picture';
+import { pickLines, recentScene } from './recentLight';
 import { tuftOf } from './seat';
-import { SINCE, testTree } from './testTree';
+import { SINCE, testTree, TODAY } from './testTree';
 
 const measure = (text: string, size: number) => [...text].length * size;
 const grown = growTree(testTree({ trunks: [3, 3, 3], topics: [8], heaps: 4 }), { width: 1440, height: 900 }, measure, SINCE);
@@ -30,5 +31,17 @@ describe('最近更新点中一回只亮它自己的线', () => {
     const picked = pickLines(grown, [spot], undefined, 'r2');
     expect([picked.strands.size, picked.dots.size]).toEqual([0, 0]);
     expect(picked.leaves.size).toBeGreaterThan(0);
+  });
+
+  it('没动到的线、叶子、点退得很淡，动到的照常亮（防：整棵树一样亮，看不出这一条长到了哪）', () => {
+    const inks = inksFrom((token) => (token === 'c-kb-ink' ? '#26332B' : '#74AB3C'));
+    const picked = pickLines(grown, [spot], day, 'r1');
+    const { base, lit } = recentScene(pictureOf(grown, inks, TODAY), picked, inks);
+    const most = (all: readonly { alpha: number }[]) => Math.max(...all.map((one) => one.alpha));
+    expect(most(base.strands)).toBeLessThanOrEqual(0.15);
+    expect(most(base.leaves)).toBeLessThanOrEqual(0.25);
+    expect(most(base.dots.filter((dot) => !picked.dots.has(dot.key)))).toBeLessThanOrEqual(0.6);
+    expect(base.strands.some((strand) => picked.strands.has(strand.key))).toBe(false);
+    expect([...lit.strands, ...lit.leaves].map((one) => one.alpha)).toEqual([1, 1]);
   });
 });
