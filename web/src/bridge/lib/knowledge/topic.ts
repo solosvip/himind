@@ -37,6 +37,8 @@ const claim = record({
   editedFields: list(text),
   /** 用户改过的那几栏，AI 原来写的是什么 */
   ai: maybe(texts),
+  /** 这句没写进正文：为什么（一句话） */
+  unused: maybe(text),
 });
 export type Claim = Read<typeof claim>;
 
@@ -70,5 +72,7 @@ export const topic = record({
   history: list(record({ turn: text, at: time, text })),
   editedFields: list(text),
   ai: maybe(texts),
+  /** 上一次更新没写成的原因：正文照旧是上一版 */
+  trouble: maybe(text),
 });
 export type Topic = Read<typeof topic>;

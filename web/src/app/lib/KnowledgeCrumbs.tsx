@@ -1,20 +1,19 @@
 // 知识库往下走了几层时，工具栏的标题写成一条路：知识树 › 主干 › 分支，前面几段点一下回到那一层。
 import { Fragment } from 'react';
-import type { WindowShell } from '../../bridge';
+import type { Ref, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
-import { useBranch } from '../../knowledge';
+import { useBranch, useTopic } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import './knowledgeCrumbs.css';
 
-export function KnowledgeCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
-  const { branch } = useBranch(shell, id);
-  const page = branch.phase === 'ready' ? branch.value : null;
+/** 上面几层点得回去；here 是现在这一页的名字，数据没到时不写 */
+function Trail({ above, here }: { above: readonly Ref[]; here: string | undefined }) {
   return (
     <span className="tb-crumb">
       <button type="button" className="part-focus" onClick={() => navGo(kbPage(), { root: true })}>
         知识树
       </button>
-      {page?.path.map((step) => (
+      {above.map((step) => (
         <Fragment key={step.id}>
           <Icon name="chevronR" size="sm" />
           <button type="button" className="part-focus" onClick={() => navGo(kbPage(['node', step.id]))}>
@@ -22,12 +21,29 @@ export function KnowledgeCrumbs({ shell, id }: { shell: WindowShell; id: string 
           </button>
         </Fragment>
       ))}
-      {page && (
+      {here !== undefined && (
         <>
           <Icon name="chevronR" size="sm" />
-          <span aria-current="page">{page.node.name}</span>
+          <span aria-current="page">{here}</span>
         </>
       )}
     </span>
   );
+}
+
+function BranchCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
+  const { branch } = useBranch(shell, id);
+  const page = branch.phase === 'ready' ? branch.value : null;
+  return <Trail above={page?.path ?? []} here={page?.node.name} />;
+}
+
+/** 主题页：路上只写到它挂着的那一层，题目在页面里写着 */
+function TopicCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
+  const { topic } = useTopic(shell, id);
+  return <Trail above={topic.phase === 'ready' ? topic.value.path : []} here={undefined} />;
+}
+
+export function KnowledgeCrumbs({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
+  const [kind, id] = path;
+  return kind === 'topic' ? <TopicCrumbs shell={shell} id={id!} /> : <BranchCrumbs shell={shell} id={id!} />;
 }

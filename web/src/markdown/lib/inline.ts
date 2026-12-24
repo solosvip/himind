@@ -5,6 +5,9 @@
 /** 链接指向哪：网址（用浏览器打开）、这一篇里的一节、收过的别的笔记（按文件名找） */
 export type LinkTarget = { kind: 'url'; url: string } | { kind: 'section'; name: string } | { kind: 'note'; name: string };
 
+/** 直接写的网址：到空格、括号、中日韩文字、全角标点为止，末尾的句号逗号不算（知识库的正文也认它） */
+export const BARE_URL = /https?:\/\/[^\s<>()[\]{}"'`⺀-鿿가-힯＀-￯]*[^\s<>()[\]{}"'`⺀-鿿가-힯＀-￯.,:;!?*_~]/;
+
 export type Inline =
   | { k: 'text'; text: string }
   | { k: 'code'; text: string }
@@ -83,9 +86,8 @@ const RULES: [RegExp, Make, (m: RegExpExecArray) => string][] = [
   [/\[\[([^[\]]+)\]\]/y, (m) => wiki(m[1]!), (m) => wikiParts(m[1]!).label],
   [/\[((?:[^[\]]|\[[^[\]]*\])+)\]\(\s*(<[^>]*>|(?:[^()\s]|\([^()\s]*\))*)(?:\s+"[^"]*")?\s*\)/y, (m) => linkTo(m[2]!, inline(m[1]!)), (m) => plain(m[1]!)],
   [/<((?:https?|mailto):[^>\s]+)>/y, (m) => linkTo(m[1]!, [text(m[1]!)]), (m) => m[1]!],
-  // 直接写的网址：到空格、括号、中日韩文字、全角标点为止，末尾的句号逗号不算
   [
-    /https?:\/\/[^\s<>()[\]{}"'`⺀-鿿가-힯＀-￯]*[^\s<>()[\]{}"'`⺀-鿿가-힯＀-￯.,:;!?*_~]/y,
+    new RegExp(BARE_URL.source, 'y'),
     (m) => linkTo(m[0], [text(m[0])]),
     (m) => m[0],
   ],

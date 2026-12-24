@@ -1,17 +1,21 @@
 // 知识库那几页（藏着：Shell.later）：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
 import { useMemo } from 'react';
 import type { WindowShell } from '../../bridge';
-import { useBranch, useTree } from '../../knowledge';
+import { useBranch, useTopic, useTree } from '../../knowledge';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
-import { kbPage, navGo } from '../../nav';
+import { kbPage, navGo, pageKey } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
+import { TopicView } from '../../topic-page';
+
+/** 让 page 那一页打开 id 这一条 */
+type Reach = (page: string, id: number) => void;
 
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
 
 function Failed({ offline, message, again }: { offline: boolean; message: string; again(): void }) {
   return (
-    <EmptyState icon="alert" title={offline ? '后台没有开' : '知识库没有读出来'} note={message}>
+    <EmptyState icon="alert" title={offline ? '无法连接后台' : '无法读取知识库'} note={message}>
       <Button size="sm" onClick={again}>
         重试
       </Button>
@@ -43,8 +47,32 @@ function LevelPage({ shell, id }: { shell: WindowShell; id: string }) {
   return <LimbView key={id} page={branch.value} now={now} onOpen={open} />;
 }
 
-export function KnowledgePages({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
+/** 一个主题 */
+function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach: Reach }) {
+  const { topic, again } = useTopic(shell, id);
+  const now = useMemo(() => new Date().toISOString(), [topic]);
+  if (topic.phase === 'loading') return null;
+  if (topic.phase === 'failed') return <Failed offline={topic.offline} message={topic.message} again={again} />;
+  return (
+    <TopicView
+      key={id}
+      topic={topic.value}
+      now={now}
+      onOpenTopic={(next) => navGo(kbPage(['topic', next]))}
+      // 点来源：去那条收藏所在的来源页打开它；工具栏有「‹」回到这个主题
+      onOpenItem={(item) => {
+        const page = { source: item.source, path: [] };
+        reach(pageKey(page), item.id!);
+        navGo(page);
+      }}
+      onOpenUrl={(url) => shell.openLink(url)}
+    />
+  );
+}
+
+export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; path: readonly string[]; reach: Reach }) {
   const [kind, id] = path;
+  if (kind === 'topic' && id) return <TopicPage shell={shell} id={id} reach={reach} />;
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} />;
 }
 

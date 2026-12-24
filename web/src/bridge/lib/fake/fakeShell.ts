@@ -427,7 +427,7 @@ export function fakeTransport(): Transport {
     // 后几段才接的（第 34 张工单）只在 ?sources=all 时有，不然和后台一样不认；本地模型（搜索第 04 张）一直有，语义搜索和本地语音识别两行
     const lateOnes = () =>
       kb.answer(message.method, url.pathname, url.searchParams, message.body) ??
-      answerKnowledge(message.method, url.pathname, url.searchParams) ??
+      answerKnowledge(message.method, url.pathname, url.searchParams, controls.items) ??
       tasks.answer(message.method, url.pathname, message.body);
     const own = () => models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items);
     const after = local && !setting ? ((later ? lateOnes() : null) ?? own()) : null;

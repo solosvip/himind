@@ -68,6 +68,7 @@
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
 #   kb.sh       再接着：进知识库（正式版里藏着；进知识库的三步、撤销、几条一起进、拖到侧栏、⌘K、后台任务、本地模型和本地处理）（第 1 段第 34 张工单）
 #   knowledge.sh 知识库那几页（正式版里藏着；知识树、分支页、左栏，三种窗口大小，名字压不压、走进去走回来）
+#   knowledgeTopic.sh 知识库的主题页（三种窗口大小，点句子换依据、点来源去收藏再返回）
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
 #   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
@@ -328,7 +329,8 @@ chains=(
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"
   "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "xhsVideo" "douyinVideo"
-  "douyinPhotos" "youtubeVideo" "knowledge" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail" "restoreArticle" "wechatVideoText"
+  "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeTopic" "exportYouTube" "redditDetail" "translateAll" "noteRestore" "restoreDetail"
+  "restoreArticle" "wechatVideoText"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
 )
 browsers=${HIMIND_WEB_LANES:-3}
