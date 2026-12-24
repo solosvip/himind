@@ -95,10 +95,9 @@ local_wall="[...document.querySelectorAll('.list-pane .photo-tile')].filter((one
 expect "拖进一张 JPG、一张 HEIC：收进「图片」、跳过去，图墙两张小图都出得来（防：小图没人现做、墙上一片空）" \
   "document.querySelector('.list-pane .tb-h')?.textContent === '全部图片' && $local_wall === 2"
 ev "document.querySelector('.list-pane .photo-tile img[alt=\"全链路苹果照片\"]').click()" >/dev/null
-local_note="document.querySelector('.detail-pane .detail-body:not(.detail-ghost) .note-detail')"
-local_named="$local_note?.querySelector('.note-title')?.textContent === '全链路苹果照片' && !$local_note.querySelector('.note-author')"
-local_big="[...$local_note.querySelectorAll('img')].some((one) => one.naturalWidth === 600)"
-expect "点开 HEIC 那张：详情画的是原件（窗口画得出 HEIC），没有作者那一行" "$local_named && $local_big"
+local_named="document.querySelector('.photo-facts b')?.textContent === '全链路苹果照片' && !document.querySelector('.detail-pane .note-author')"
+local_big="document.querySelector('.photo-big[data-role=on] .photo-sharp')?.naturalWidth === 600 && !!document.querySelector('.photo-big[data-sharp]')"
+expect "点开 HEIC 那张：放大的是原件（窗口画得出 HEIC），底下写着名字，没有作者那一行" "$local_named && $local_big"
 keep_photo 本机文件-图片
 local_kept=( $library/收藏/图片/*全链路苹果照片(N/) )
 (( ${#local_kept} == 1 )) && [[ $(shasum -a 256 "${local_kept[1]}/全链路苹果照片.heic") == ${local_heic_sum%% *}* ]] \

@@ -394,8 +394,8 @@ dot_bytes="Uint8Array.from(atob('$dot'), (c) => c.charCodeAt(0))"
 ab eval "window.__live = new DataTransfer(); window.__live.items.add(new File([$dot_bytes], '夜景.png', { type: 'image/png' }))" >/dev/null
 live_fire dragenter
 live_fire drop
-dot_shown="$S.\$('.list-pane .tb-h')?.textContent === '全部图片' && $S.\$('.note-title')?.textContent === '夜景' && !$S.\$('.note-author')"
-expect "正式版松手一张图：跳到「图片」打开它、说已添加；详情里没有作者那一行" \
+dot_shown="$S.\$('.list-pane .tb-h')?.textContent === '全部图片' && $S.\$('.photo-facts b')?.textContent === '夜景' && !!$S.\$('.photo-big')"
+expect "正式版松手一张图：跳到「图片」、放大打开它，底下写着名字、说已添加" \
   "$dot_shown && $live_toast.includes('已添加「夜景.png」')"
 live_say "{ type: 'adding', done: 0, total: 3, progress: 0.42, name: '旅行 vlog.mov' }"
 expect "拷得久的：过一会儿侧栏底下出一行「正在添加 1/3 · 42%」" "$S.\$('[data-task=adding]')?.textContent === '正在添加 1/3 · 42%'"

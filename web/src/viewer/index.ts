@@ -8,4 +8,4 @@ export { ImageViewer } from './lib/ImageViewer';
 export { canView, saveName } from './lib/viewerModel';
 export type { ViewFromPlace, ViewImage } from './lib/viewerModel';
 export { closeViewer, refreshViewer, viewArticle, viewerOpen, viewImages, viewPost } from './lib/viewerStore';
-export { articleImageEntries, imageEntries, postImageEntries } from './lib/viewerMenu';
+export { articleImageEntries, imageEntries, imageFileRows, postImageEntries } from './lib/viewerMenu';

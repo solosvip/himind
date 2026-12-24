@@ -24,7 +24,7 @@
 // 知识库是专门的一页（nav 的 KB），整栏铺开，没有详情那一栏：画什么在 KnowledgePages.tsx。
 // 收藏那一套（useBrowse、标记、废纸篓……）这时看到的是「没开着哪一条」。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { AuthorDirectory, AuthorProfile, useAuthors, useProfile } from '../../authors';
+import { AuthorDirectory, useAuthors, useProfile } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
 import { shownCategories, useCategories, withChildren } from '../../categories';
 import { CommandPalette, openCommandPalette } from '../../command-palette';
@@ -55,32 +55,34 @@ import {
   type Page,
 } from '../../nav';
 import { usePaperLook } from '../../paper';
-import { BLANK, closeSearch, openSearch, queryHere, SearchAuthors, SearchPanel, searchWords } from '../../search';
+import { BLANK, closeSearch, openSearch, queryHere, SearchPanel, searchWords } from '../../search';
 import { useKeyText } from '../../shortcuts';
-import { Avatar, layerOpen, PartsLayer } from '../../parts';
-import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, settingsTitle, SettingsPage, tabByName, useAdvanced } from '../../settings';
+import { layerOpen, PartsLayer } from '../../parts';
+import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, SettingsPage, tabByName, useAdvanced } from '../../settings';
 import { Sidebar } from '../../sidebar';
+import { PhotoStage, type PhotoStageHandle } from '../../photo-detail';
 import { SOURCES } from '../../sources';
 import { TimeRail, type TimeRailHandle } from '../../time-rail';
 import { ImageViewer } from '../../viewer';
 import { commandPaletteProps } from './commandWiring';
 import { focusOf } from './listKeys';
-import { TrashNote } from './TrashNote';
 import { findNotes } from './FindNote';
 import { useTrash } from './useTrash';
 import { DetailPane } from './DetailPane';
 import { Divider, useDividerWant } from './Divider';
 import { itemActions } from './itemActions';
 import { listEmpty } from './ListEmpty';
+import { listHeader } from './listHeader';
 import { ListLeft } from './ListLeft';
 import { SideFoot } from './SideFoot';
-import { crumbed, KnowledgeCrumbs } from './KnowledgeCrumbs';
+import { listTitle } from './listTitle';
 import { KnowledgePages } from './KnowledgePages';
 import { PickedStack } from './Picked';
 import { computeLayout, wallWidth } from './layout';
 import { Pane } from './Pane';
 import { pageTitle } from './pageTitle';
 import { paneOf } from './paneOf';
+import { photoAt } from './photoAt';
 import { SwipeNav } from './SwipeNav';
 import { useCoverSlide } from './useCoverSlide';
 import { useSteadyList } from './useSteadyList';
@@ -103,6 +105,7 @@ import type { FilterChoice } from './listFilters';
 import { paneTools } from './paneTools';
 import { useUnreadCount } from './useUnreadCount';
 import './shell.css';
+import './photoPane.css';
 
 /** 列表记住看到哪用的名字：每一页的每种筛选各记各的 */
 const placeOf = (page: string, filter: string | undefined) => `${page}|${filter ?? 'all'}`;
@@ -127,7 +130,11 @@ export function App({ shell }: { shell: WindowShell }) {
   const source = listSource(nav.page, nav.backTo, shell.preview);
   const sourceId = source.id;
   // 有时间轴的：推文、图片墙
-  const railed = source.look === 'tweet' || !!(source.look === 'gallery' && source.local);
+  const local = source.look === 'gallery' && !!source.local;
+  const railed = source.look === 'tweet' || local;
+  // 图片墙：点开一张不分栏，图从那一格长大占满（photo-detail）
+  const photoWall = listed && local;
+  const photo = useRef<PhotoStageHandle>(null);
   const searchMarks = useMemo(() => (search?.q ? searchWords(search.q) : undefined), [search]);
   const feed = useMemo(() => createItemsFeed(shell, sourceId, scope), [shell, sourceId, scope]);
   useEffect(() => {
@@ -175,11 +182,12 @@ export function App({ shell }: { shell: WindowShell }) {
   useEffect(() => feed.hold(itemNav.detail, detailItem), [feed, itemNav.detail]);
   const opened = detailItem;
   const original = listed && (source.original === true || source.wide === true);
-  const layoutWith = (sidebar: boolean, detailOpen = opened !== null) =>
-    computeLayout({ width, sizes: layoutSizes(), sidebarWanted: sidebar, detailOpen, full: full && detailOpen, ...wanted, original, settings: !!settings });
+  const filled = full && opened !== null;
+  const layoutWith = (sidebar: boolean, detailOpen = opened !== null, wide = filled) =>
+    computeLayout({ width, sizes: layoutSizes(), sidebarWanted: sidebar, detailOpen, full: wide, photo: photoWall, ...wanted, original, settings: !!settings });
   const layout = layoutWith(sidebarWanted);
   const peek = usePeek(() => sidebar.current, layout.sidebar === 'closed');
-  const motion = useDetailMotion(layout.mode, opened, here);
+  const motion = useDetailMotion(layout.mode, opened, here, photoWall);
   // 从知识库条目点原话过来的：详情里标黄的是那一句
   const quoted = useSourceMarks(motion.shown?.id);
   useCoverSlide(win, motion.pane, layout.mode, layout.list);
@@ -201,9 +209,13 @@ export function App({ shell }: { shell: WindowShell }) {
     // 放不下（窗口窄、铺满着）：浮在上面，用完收回
     if (want && layoutWith(true).sidebar === 'closed') peek.show();
   };
-  const closeDetail = () => motion.close(() => navOpen(null));
-  // 一次只显示一栏时详情本来就铺满，没有「铺满阅读」
-  const canFull = opened !== null && layout.mode !== 'overlay';
+  const closeDetail = () => {
+    // 墙先滚到这一张露着，图好缩回那一格
+    if (photoWall && opened) browse.list.current?.reveal(opened.id);
+    motion.close(() => navOpen(null));
+  };
+  // 一次只显示一栏时详情本来就铺满，没有「铺满阅读」；大图在侧栏收着时也是
+  const canFull = opened !== null && layout.mode !== 'overlay' && (filled || !photoWall || layout.sidebar === 'open');
   const toggleFull = () => {
     if (canFull) setFull(!full);
   };
@@ -212,7 +224,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const escape = () => {
     if (peek.state === 'in') peek.hide();
     else if (picking.cancel()) return;
-    else if (layout.mode === 'full') setFull(false);
+    else if (filled) setFull(false);
     else if (opened) closeDetail();
     else if (inSettings(nav.page)) navLeaveSettings();
     else if (kbHere && nav.page.path.length) {
@@ -224,7 +236,8 @@ export function App({ shell }: { shell: WindowShell }) {
   const openTab = (tab: string) => navGo(settingsTab(tab), { root: true });
   const pickModel = () => openTab('AI 功能');
   const splitFits = layoutWith(sidebarWanted, true).mode === 'split';
-  const browse = useBrowse({ feed, items: fresh, nav: itemNav, here, listed, splitFits, mode: layout.mode, motion, closeDetail });
+  const edge = (dir: 1 | -1) => photo.current?.bump(dir);
+  const browse = useBrowse({ feed, items: fresh, nav: itemNav, here, listed, splitFits, mode: layout.mode, motion, closeDetail, edge });
   const picking = usePicking({ items, here, listed, detail: itemNav.detail, browse });
   const picked = picking.picked;
   useMarquee(listScroller, listed ? here : null, picking.box);
@@ -252,6 +265,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const { listKey, showMenu, rowActions, pickedRun, chosen } = itemActions({
     ...{ shell, items, listed, detail: itemNav.detail, browse, picking, marks, filing, bin, openAuthor, closeDetail, pickModel },
     semantic: searchData.data.semantic,
+    photo: photoWall ? { open: opened !== null, scroll: (dir) => photo.current?.scroll(dir) } : null,
     onStep: () => setInDetail(false),
   });
   const chooseFilter = (choice: FilterChoice) => {
@@ -267,17 +281,21 @@ export function App({ shell }: { shell: WindowShell }) {
   const key = useKeyText();
   const undo = () => (focusOf(document.activeElement) === 'typing' ? void document.execCommand('undo') : void bin.undo());
   // ⌘A、菜单栏「全选」：焦点在输入框里是全选打的字，不然选上列表里装着的全部
-  const selectAll = () => (focusOf(document.activeElement) === 'typing' ? void document.execCommand('selectAll') : void picking.selectAll());
+  const selectAll = () => {
+    if (focusOf(document.activeElement) === 'typing') return void document.execCommand('selectAll');
+    if (photoWall && opened) closeDetail();
+    picking.selectAll();
+  };
   // ⌘F：先放好这一页的条件（废纸篓、作者目录、设置没有，搜全部）；⇧⌘F：什么都不放
   const find = () => openSearch(queryHere(nav.page) ?? BLANK);
   const findAll = () => openSearch(BLANK);
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
   const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
     openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
-    list: kbHere ? stepEntry : listKey, wall: listed && source.look === 'gallery' && !!source.local };
+    list: kbHere ? stepEntry : listKey, wall: photoWall };
   useWindowCommands(shell, { ...run, reach: browse.reach }, {
     sidebar: sidebarShown,
-    full: layout.mode === 'full',
+    full: filled,
     canFull,
     back: canGo(nav, 'back'),
     forward: canGo(nav, 'forward'),
@@ -315,6 +333,7 @@ export function App({ shell }: { shell: WindowShell }) {
       className="win"
       data-sidebar={layout.sidebar}
       data-detail={layout.mode}
+      data-photos={photoWall || undefined}
       data-peek={peek.state ?? undefined}
       data-inactive={active ? undefined : ''}
       data-paper-see={paper.seeThrough || undefined}
@@ -375,24 +394,10 @@ export function App({ shell }: { shell: WindowShell }) {
           }
           // 资料卡在列表最上面（装着的这一段从第一条开始）时，它滚上去以后才写标题
           titleAfter={listed && viewedAuthor && items.start === 0 && !picked.length ? '[data-author-head]' : undefined}
-          title={
-            listed && picked.length ? (
-              `已选 ${picked.length} 条`
-            ) : settings ? (
-              settingsTitle(nav.page, settings)
-            ) : kbHere && crumbed(nav.page.path) ? (
-              <KnowledgeCrumbs shell={shell} path={nav.page.path} />
-            ) : listed && viewedAuthor ? (
-              <>
-                <Avatar src={viewedAuthor.avatar} name={viewedAuthor.name} seed={viewedAuthor.handle} size="sm" />
-                <span className="tb-h-name" data-content="">
-                  {viewedAuthor.name}
-                </span>
-              </>
-            ) : (
-              titleHere
-            )
-          }
+          title={listTitle({
+            ...{ shell, page: nav.page, settings, kb: kbHere, plain: titleHere },
+            ...(listed ? { picked: picked.length, author: viewedAuthor } : { picked: 0, author: undefined }),
+          })}
           count={pane.count}
           right={paneTools({
             listed, picked, pickedRun, directory, filtering: !trash && collected.size > 0, source, unread: unreadHere,
@@ -426,30 +431,22 @@ export function App({ shell }: { shell: WindowShell }) {
               filter={search ? undefined : filter}
               marks={searchMarks}
               empty={listEmpty({ search, trash, category: emptyCategory, pathOf: categories.pathOf, find: findNote, source: sourceId, word: source.word })}
-              header={
-                search ? (
-                  <SearchAuthors authors={searchData.data.authors} q={search.q} onOpen={(from, id) => navGo(authorPage(from, id))} />
-                ) : trash ? (
-                  items.total > 0 && <TrashNote onEmpty={() => void bin.empty()} />
-                ) : scope.category === 'none' || (scope.category !== undefined && (filter || (items.status === 'ready' && items.total > 0))) ? (
-                  findNote(scope.category === 'none' ? undefined : scope.category)
-                ) : viewedAuthor ? (
-                  <AuthorProfile
-                    author={viewedAuthor}
-                    profile={profile}
-                    filter={filter}
-                    count={items.status === 'ready' ? items.total : null}
-                    onPin={authors.pin}
-                    onOpenHome={(url) => shell.openLink(url)}
-                  />
-                ) : null
-              }
+              header={listHeader({
+                ...{ shell, search, trash, scope, filter, items, findNote, profile },
+                found: searchData.data.authors, author: viewedAuthor, onPin: authors.pin, onEmpty: () => void bin.empty(),
+              })}
               onViewing={onViewing}
-              width={layout.list ?? wallWidth(width, layoutSizes(), layout.sidebar === 'open')}
+              // 大图铺满窗口时墙照没铺满的宽排着，缩回去不用重排
+              width={layout.list ?? wallWidth(width, layoutSizes(), layoutWith(sidebarWanted, opened !== null, false).sidebar === 'open')}
               place={shown.place}
             />
           )}
         </Pane>
+        {photoWall && (
+          <PhotoStage ref={photo} shell={shell} page={here} {...photoAt(items, opened)} sidebar={layout.sidebar === 'open'} width={layout.detail}
+            onTurn={(dir) => browse.key(dir > 0 ? 'next' : 'prev')} onClose={closeDetail}
+            onMenu={(item, at, extra) => showMenu([item], at, undefined, extra)} />
+        )}
         <div className="scrim" onClick={closeDetail} />
         <Divider list={layout.list ?? 0} detail={layout.detail} original={original} sidebar={layout.sidebar} onDragging={setDragging}
           onWant={want(original, (layout.list ?? 0) + layout.detail)} />
@@ -462,7 +459,8 @@ export function App({ shell }: { shell: WindowShell }) {
           pane={motion.pane}
           inner={motion.inner}
           open={opened !== null}
-          mode={layout.mode}
+          filled={filled}
+          photo={photoWall ? photoAt(items, motion.shown) : null}
           canFull={canFull}
           categories={categories}
           onClose={closeDetail}

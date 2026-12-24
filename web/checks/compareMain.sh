@@ -118,6 +118,10 @@ open_xhs='document.querySelector(".sb-nav [data-source=xhs]").click()'
 # 图片那面墙（图片页第 01 张）：图都下好
 open_photos='document.querySelector(".sb-nav [data-source=image]").click()'
 photos_ready='document.querySelectorAll(".list-pane .note-card img").length > 4 && [...document.images].every((i) => i.complete)'
+# 点开第五张：放大的那张停稳、清楚的那份换上了
+open_photo='document.querySelectorAll(".photo-tile")[4].click()'
+photo_ready='!!document.querySelector(".detail-body .tb") && !document.querySelector(".photo-big:not([data-sharp])")'
+photo_ready="$photo_ready && [...document.images].every((i) => i.complete)"
 xhs_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=xhs]\")"
 note_ready='!!document.querySelector(".note-detail .note-cmts") && document.querySelectorAll(".note-card").length > 1 && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
 # Reddit 帖子的详情（Reddit这条线第 02 张）：等原帖、评论画出来，图都下好；main 上 Reddit 点开还是 AI 的阅读页，等阅读页各段也算。
@@ -192,6 +196,7 @@ shot_scenes=(
   "窗口-公众号|1440x900|index.html?sources=all|$wechat_ready|$open_wechat|$article_ready"
   "窗口-小红书|1440x900|index.html?sources=all|$xhs_ready|$open_xhs|$note_ready"
   "窗口-图片|1440x900|index.html?sources=all&photos=40|$xhs_ready|$open_photos|$photos_ready"
+  "窗口-图片放大|1440x900|index.html?sources=all&photos=40|$xhs_ready|$open_photos;;$open_photo|$photo_ready"
   "窗口-YouTube|1440x900|index.html?sources=all|$youtube_ready|$open_youtube|$video_ready"
   "窗口-Reddit|1440x900|index.html?sources=all|$reddit_ready|$open_reddit|$reddit_shown"
   "窗口-Reddit评论|1440x900|index.html?sources=all|$reddit_ready|$open_reddit;;$to_comments|$reddit_shown"

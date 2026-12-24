@@ -33,9 +33,10 @@ export interface LayoutSizes {
 
 export interface Layout {
   sidebar: 'open' | 'closed';
-  /** none：没开详情；split：列表、详情两栏；overlay：一次只显示一栏，详情盖在列表上；full：铺满窗口阅读 */
-  mode: 'none' | 'split' | 'overlay' | 'full';
-  /** 列表多宽（none、overlay 时列表铺满，是 null；full 时让开，是 0） */
+  /** none：没开详情；split：列表、详情两栏；overlay：一次只显示一栏，详情盖在列表上；full：铺满窗口阅读；
+   *  photo：图片墙上点开的一张，占满列表那一栏（侧栏照旧，铺满窗口时才收） */
+  mode: 'none' | 'split' | 'overlay' | 'full' | 'photo';
+  /** 列表多宽（none、overlay、photo 时列表铺满，是 null；full 时让开，是 0） */
   list: number | null;
   detail: number;
 }
@@ -48,6 +49,8 @@ export interface LayoutInput {
   sidebarWanted: boolean;
   detailOpen: boolean;
   full: boolean;
+  /** 在图片墙上：点开一张不分栏 */
+  photo: boolean;
   /** 拖分隔线拖出来的列表宽度；null 是没拖过（双击分隔线回到这里） */
   listWanted: number | null;
   /** 公众号原版时拖分隔线拖出来的（单独记，和 listWanted 互不相干）：列表多宽，和拖完那一下原版那一栏多宽；null 是没拖过 */
@@ -75,10 +78,12 @@ type Split = { list: number; detail: number } | null;
 type Fit = (w: number, bare: boolean) => Split;
 
 export function computeLayout(input: LayoutInput): Layout {
-  const { width, sizes: s, sidebarWanted, detailOpen, full, listWanted, pageWanted, original, settings } = input;
+  const { width, sizes: s, sidebarWanted, detailOpen, full, photo, listWanted, pageWanted, original, settings } = input;
   const stage = (open: boolean) => stageWidth(width, s, open);
   const least = settings ? s.settingsMinW : s.listMinW;
-  if (!detailOpen) return { sidebar: sidebarWanted && stage(true) >= least ? 'open' : 'closed', mode: 'none', list: null, detail: 0 };
+  const roomy = sidebarWanted && stage(true) >= least;
+  if (!detailOpen) return { sidebar: roomy ? 'open' : 'closed', mode: 'none', list: null, detail: 0 };
+  if (photo) return { sidebar: roomy && !full ? 'open' : 'closed', mode: 'photo', list: null, detail: wallWidth(width, s, roomy && !full) };
   if (full) return { sidebar: 'closed', mode: 'full', list: 0, detail: width };
   const fit = original ? fitPage(s, pageWanted) : fitList(s, listWanted);
   const withSidebar = sidebarWanted ? fit(stage(true), false) : null;

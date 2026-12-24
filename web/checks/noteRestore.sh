@@ -165,5 +165,6 @@ ab eval "$R.pic = (() => { const F = window.__fakeShell, one = F.items.filter((i
 ab eval "$S.\$('.sb-nav [data-source=\"image\"]').click(); true" >/dev/null
 expect "图片那一页有这一条（检查自己的准备）" "!!$R.card($R.pic)"
 ab eval "$R.card($R.pic).click(); true" >/dev/null
-expect "原件丢了的图片：写着「本机文件已丢失」（防：一块白，不知道原件没了）" "!!$R.d('.picture-lost')"
+expect "原件丢了的图片：点开放大，写着「本机文件已丢失」（防：一块白，不知道原件没了）" \
+  "$S.\$('.photo-big .picture-lost')?.textContent.includes('本机文件已丢失') || String($S.\$('.photo-big')?.textContent)"
 no_page_errors "图文详情里从备份恢复"

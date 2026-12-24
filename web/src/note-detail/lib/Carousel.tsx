@@ -1,5 +1,5 @@
 // 图文详情里的图片轮播（小红书、Instagram，第 1 段第 32 张工单，照新原型 图文.js 的 carousel）：一张一张横着排，← → 键、两边的箭头、
-// 两指轻扫换一张（一次划动只换一张，和看大图共用 shared 的 oneSwipe；惯性里手指又划一下马上算下一次）。到头停住、不绕回，那一边的箭头藏起来；
+// 两指轻扫换一张（一次划动只换一张，和看大图共用 shared 的 flipSwipe）。到头停住、不绕回，那一边的箭头藏起来；
 // 指针在图上时横着划一律算翻图，单图、到头也不漏给窗口去返回前进（data-swipe="own"）。右上角「2/5」，下面一排小点（各平台的颜色）。
 // 图那一块的形状照外面给的比例（ratio）：Reddit 帖子里照第一张（最高是方的，最扁 4:3），后面比例差得多的整张放进去、露出浅灰底，不裁；
 // 图文的详情（follow，待定第 182 张）外面照眼下这张给，宽不变、高跟着每一张，张张画满，翻页时框跟着变高变矮（onShow 告诉外面翻到了第几张）。点一张看大图，
@@ -11,13 +11,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { NoteImage, Shell } from '../../bridge';
 import { Icon } from '../../icons';
 import { addContextEntries, isComposing, layerOpen, Picture, tokenMs, tokenText } from '../../parts';
-import { oneSwipe } from '../../shared';
+import { flipSwipe } from '../../shared';
 import { imageEntries, viewImages, viewerOpen, type ViewImage } from '../../viewer';
 import { LivePhoto } from './LivePhoto';
 import { fromSite, lostLabel, restoreAction, type NoteRestore } from './noteLost';
-
-/** 横着累计划多远算换一张 */
-const SWIPE_PX = 60;
 
 export interface CarouselProps {
   images: readonly NoteImage[];
@@ -62,25 +59,10 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
   useEffect(() => {
     const el = frame.current;
     if (!el) return;
-    const swipe = oneSwipe<{ acc: number }>({
-      restartDuringMomentum: true,
-      cooldownAfterEnd: 0,
-      beginGesture: () => ({ acc: 0 }),
-      onStart: (cur, _event, again) => {
-        if (again) cur.acc = 0;
-      },
-      onWheel: (cur, event, mark) => {
-        event.preventDefault();
-        if (mark.used()) return;
-        cur.acc += event.deltaX;
-        if (Math.abs(cur.acc) > SWIPE_PX) {
-          go.current(atRef.current + Math.sign(cur.acc));
-          mark.use();
-        }
-      },
-    });
+    const swipe = flipSwipe((dir) => go.current(atRef.current + dir));
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      event.preventDefault();
       swipe(event);
     };
     el.addEventListener('wheel', onWheel, { passive: false });

@@ -1,0 +1,77 @@
+/* 图片页放大看（PhotoStage.tsx）：和 .stage 一样大的一层，盖在墙上、垫在工具栏和最底下那一条下面。图放哪、多大是算好写在每一块上的 */
+.photo-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.photo-stage[data-open] { pointer-events: auto; }
+
+.photo-big {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: var(--r-block);
+  background: var(--c-fill);
+  contain: strict;
+}
+/* 上一张还在往回缩时点开了别的：开着的在上面 */
+.photo-big[data-role='on'] { z-index: 1; } /* 样式例外：这一层里面的前后，不是页面上谁盖住谁 */
+.photo-big[data-sharp] { background: none; }
+.photo-big[data-kind='small'] { background: var(--c-hover); }
+.photo-big::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--sh-image-edge);
+  pointer-events: none;
+}
+
+.photo-view { position: absolute; inset: 0; overflow: hidden; }
+.photo-big[data-role='on'][data-along='y'] > .photo-view { overflow-y: auto; overscroll-behavior: contain; }
+.photo-big[data-role='on'][data-along='x'] > .photo-view { overflow-x: auto; overscroll-behavior: contain; }
+
+/* 图在块里：一般的铺满（墙上裁掉的一丁点跟着长回来），长截图照宽、特别扁的照高 */
+.photo-pic { position: relative; width: 100%; height: 100%; }
+.photo-big[data-kind='long'] .photo-pic { height: auto; min-height: 100%; }
+.photo-big[data-along='x'] .photo-pic { width: auto; }
+.photo-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.photo-sharp { opacity: 0; }
+.photo-big[data-sharp] .photo-sharp { opacity: 1; }
+.photo-big[data-sharp] .photo-low { visibility: hidden; }
+
+/* 原件没了：替换图盖住整块；备份里也没有的，小图还在，底下写一句 */
+.photo-lost { position: absolute; inset: 0; }
+.photo-lost > .picture { width: 100%; height: 100%; }
+.photo-gone { bottom: var(--sp-12); left: 50%; transform: translateX(-50%); }
+
+/* 左右两颗：鼠标到了图的左边、右边才浮出来 */
+.photo-nav {
+  position: absolute;
+  z-index: 2; /* 样式例外：这一层里面的前后，不是页面上谁盖住谁 */
+  top: calc(var(--area-y) + (var(--area-h) - var(--viewer-nav)) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--viewer-nav);
+  height: var(--viewer-nav);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  color: var(--c-text);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(var(--pop-in-scale));
+  transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-control);
+}
+.photo-nav[data-side='-1'] { left: calc(var(--area-x) + var(--sp-12)); }
+.photo-nav[data-side='1'] { left: calc(var(--area-x) + var(--area-w) - var(--sp-12) - var(--viewer-nav)); }
+.photo-nav[data-near] { opacity: 1; pointer-events: auto; transform: none; }
+.photo-nav:active { background: var(--c-block); }
+@media (prefers-reduced-motion: reduce) {
+  .photo-nav { transform: none; transition: opacity var(--dur-fast); }
+}

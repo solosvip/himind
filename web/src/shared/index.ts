@@ -5,6 +5,7 @@ export { clockText } from './lib/clockText';
 export { sizeText } from './lib/sizeText';
 export { newest } from './lib/newest';
 export { oneSwipe } from './lib/oneSwipe';
+export { flipSwipe } from './lib/flipSwipe';
 export { PENDING_NOTE, pendingTitle } from './lib/pendingText';
 export { pangu } from './lib/pangu';
 export { markParts } from './lib/markParts';

@@ -5,7 +5,7 @@ import type { WireItem } from '../protocol';
 import { picture } from './pictures';
 
 /** 图片的编号从这里起 */
-export const PHOTO_IDS = 12_000_001;
+export const PHOTO_IDS = 14_000_001;
 /** 卡片上那张缩略图多宽（高按比例） */
 const THUMB_W = 480;
 

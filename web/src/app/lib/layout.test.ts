@@ -8,8 +8,8 @@ const sizes: LayoutSizes = {
   pageW: 680, pageListMinW: 456, bareRoom: 98, settingsMinW: 600,
 };
 const at = (width: number, more: Partial<Parameters<typeof computeLayout>[0]> = {}) =>
-  computeLayout({ width, sizes, sidebarWanted: true, detailOpen: true, full: false, listWanted: null, pageWanted: null, original: false, settings: false,
-    ...more,
+  computeLayout({ width, sizes, sidebarWanted: true, detailOpen: true, full: false, photo: false, listWanted: null, pageWanted: null,
+    original: false, settings: false, ...more,
   });
 
 describe('几栏怎么分宽度', () => {
@@ -108,6 +108,17 @@ describe('几栏怎么分宽度', () => {
   it('铺满窗口阅读：侧栏和列表让开，整张纸都是详情，从窗口最左边铺到最右边', () => {
     // 防：左边留 16，正文比窗口正中偏右 8（2026-12-05）
     expect(at(1440, { full: true })).toEqual({ sidebar: 'closed', mode: 'full', list: 0, detail: 1440 });
+  });
+
+  it('图片墙上点开一张：不分栏，侧栏照旧，图占满墙那么宽；铺满窗口时侧栏才让开', () => {
+    // 防：点开一张墙先缩成窄窄一条、侧栏自己收起来
+    const wall = 1440 - 8 - 272 - 8 - 8;
+    expect(at(1440, { photo: true })).toEqual({ sidebar: 'open', mode: 'photo', list: null, detail: wall });
+    expect(at(700, { photo: true }).sidebar).toBe(at(700, { detailOpen: false }).sidebar);
+    expect(at(1440, { photo: true, sidebarWanted: false })).toEqual({ sidebar: 'closed', mode: 'photo', list: null, detail: 1440 });
+    expect(at(1440, { photo: true, full: true })).toEqual({ sidebar: 'closed', mode: 'photo', list: null, detail: 1440 });
+    // 没点开时和别的列表一样
+    expect(at(1440, { photo: true, detailOpen: false })).toEqual(at(1440, { detailOpen: false }));
   });
 });
 

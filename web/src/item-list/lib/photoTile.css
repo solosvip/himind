@@ -4,6 +4,8 @@
 
 .card-img.photo-frame { width: 100%; height: 100%; aspect-ratio: auto; }
 .card-img.photo-frame > .picture > img { object-position: top; }
+/* 这一张正放大看着、正往回缩：格子空着，等它落下来（空着时也不算指着，图不会先放大一点） */
+.photo-frame[data-away] { visibility: hidden; }
 
 /* 清楚的一份、会动的一份盖在小图上：没到之前透出底下的小图，不闪一下空 */
 .photo-frame > .photo-over { background: none; }

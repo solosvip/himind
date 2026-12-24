@@ -1,0 +1,15 @@
+/* 放大看时最底下那一条的左头（PhotoFacts.tsx）：占掉标签和按钮用不着的地方；窄了先放不下的是日期、再是尺寸，
+   放不下的折到第二行、整个看不见，不截成半截 */
+.photo-facts {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  column-gap: var(--sp-12);
+  min-width: calc(3 * var(--sp-32));
+  height: 1lh;
+  overflow: hidden;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+.photo-facts > b { max-width: 100%; overflow: hidden; color: var(--c-text); font: var(--type-ui-strong); text-overflow: ellipsis; }
+.photo-facts > span { font-variant-numeric: tabular-nums; }
