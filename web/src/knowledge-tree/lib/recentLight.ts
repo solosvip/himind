@@ -22,7 +22,10 @@ export function pickLines(grown: Pick<Grown, 'stems' | 'strands' | 'soil'>, spot
     const stem = grown.stems.find((one) => one.key === spot.stem);
     if (!stem) continue;
     const under = stem.leaves.map((leaf) => leaf.key).filter((key) => spot.leaf === null || stem.single || key === spot.leaf);
-    const from = grown.strands.filter((strand) => strand.heap === heap && strand.stem === stem.key && under.includes(strand.leaf));
+    const own = grown.strands.filter((strand) => strand.heap === heap && strand.stem === stem.key && under.includes(strand.leaf));
+    // 有的线没分到点：能从点里出来的优先
+    const dotted = own.filter((strand) => strand.dot !== null);
+    const from = dotted.length ? dotted : own;
     const one = from[(hash(`${seed}|${spot.stem}|${spot.leaf}`) >>> 0) % from.length];
     if (!one) {
       for (const key of under) leaves.add(key);
