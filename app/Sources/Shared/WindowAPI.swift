@@ -37,7 +37,7 @@ public enum WindowAPI {
     /// 和给本机其他程序用（ModelSharingAPI）、「开始使用」清单（StartAPI）、按意思搜（SemanticAPI）、设置的「统计」（StatsAPI）。推送由外框自己去等，插件的收件网页碰不到
     public static let forwarded: Set<String> = Set([items, lookup, counts, ItemDetail.path, ContentPaths.path, SavedArticle.path, NoteAPI.path,
                                                     MediaDetail.path])
-        .union(MarkAPI.paths).union(CategoryAPI.paths).union(KnowledgeAPI.paths)
+        .union(MarkAPI.paths).union(CategoryAPI.paths).union(KnowledgeAPI.paths).union(KnowledgeAPI.extracts)
         .union(AuthorAPI.paths).union(TrashAPI.paths).union(CommentAPI.paths).union(FilingAPI.paths).union(ReasonAPI.paths)
         .union(FindAPI.paths)
         .union(SettingsAPI.paths).union(AIModelAPI.paths).union(ChatGPTAPI.paths)
