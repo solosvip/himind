@@ -40,9 +40,11 @@ function matching<T>(rows: readonly T[], textOf: (row: T) => string, keys: reado
 
 function byWords(q: string, topics: readonly EveryTopic[]) {
   const keys = pairs(q);
+  const there = new Set(topics.map((one) => one.id));
   return {
     topics: matching(topics, (one) => one.name, keys),
-    claims: matching(claims, (one) => one.text, keys),
+    // 树上没有那个主题，就没有它的说法
+    claims: matching(claims.filter((one) => there.has(one.topic.id)), (one) => one.text, keys),
     entries: matching(entries, (one) => one.title, keys),
   };
 }

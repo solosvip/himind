@@ -19,7 +19,7 @@ const LIST_LIMIT = 400;
 /** 页面地址里要的是哪棵（检查里换着看） */
 function kindAsked(): FakeKind {
   const kind = new URLSearchParams(globalThis.location?.search ?? '').get('kbtree');
-  return kind === 'big' || kind === 'huge' ? kind : 'usual';
+  return kind === 'big' || kind === 'huge' || kind === 'none' ? kind : 'usual';
 }
 
 /** 整棵树；full 是真时主题再多也带着名单（一层的页要从里面取） */

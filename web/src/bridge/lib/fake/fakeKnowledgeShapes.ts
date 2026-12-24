@@ -4,7 +4,8 @@
 /** 一处底下：再分几处，或直接是一串主题（一个字符串照空格分开） */
 export type Below = { [name: string]: Below | string | readonly string[] };
 
-export type FakeKind = 'usual' | 'big' | 'huge';
+/** none 是一个主题都还没有 */
+export type FakeKind = 'usual' | 'big' | 'huge' | 'none';
 
 const USUAL: Below = {
   咖啡: {
@@ -69,4 +70,7 @@ function huge(): Below {
   );
 }
 
-export const shapeOf = (kind: FakeKind): Below => (kind === 'big' ? big() : kind === 'huge' ? huge() : USUAL);
+export function shapeOf(kind: FakeKind): Below {
+  if (kind === 'none') return {};
+  return kind === 'big' ? big() : kind === 'huge' ? huge() : USUAL;
+}

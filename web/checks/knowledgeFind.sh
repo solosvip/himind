@@ -152,6 +152,21 @@ ab eval "document.querySelector('.kb-fd-side .empty-state button').click()" >/de
 expect "点它：带着这句话去全部内容的搜索结果（防：要再打一遍）" "$S.title() === '搜索「月球旅行」 · 全部来源'"
 ab eval "$back" >/dev/null
 expect "⌘[ 退得回来" "$S.title() === '搜索「月球旅行」' && !!document.querySelector('.kb-fd')"
+
+# 一个主题都还没有，条目已经存了几条
+magnifier="document.querySelector('.list-pane .tb button[aria-label=在知识库中搜索]')"
+open_shell "?sources=all&kbtree=none"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+expect "一个主题都没有：树那一页没有框，放大镜也不出（防：点了没反应）" "document.querySelector('.list-pane').textContent.includes('知识库暂无内容') && !$magnifier"
+ab eval "document.querySelector('[data-kb-row=d0000000001]').click()" >/dev/null
+expect "（到知识点那一页）" "$S.title().startsWith('知识点') && !!$box && !!$magnifier"
+ab eval "$magnifier.click()" >/dev/null
+ab keyboard type "手冲发酸" >/dev/null
+ab press Enter >/dev/null
+expect "条目照样找得到，没有树就这一栏占满（防：没有主题就什么都搜不了）" "$S.title() === '搜索「手冲发酸」' && $groups.length === 0 &&
+  document.querySelectorAll('.kb-fd-entry').length > 0 && document.querySelector('.kb-fd').dataset.alone !== undefined"
+ab screenshot "$shots/知识库-找-还没有主题.png" >/dev/null 2>&1
 no_page_errors "知识库：换一句和找不到"
 fi
 
