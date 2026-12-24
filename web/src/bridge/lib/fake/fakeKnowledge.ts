@@ -2,6 +2,7 @@
 import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
 import type { WireItem } from '../protocol';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
+import { placeId } from './fakeKnowledgeNames';
 import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage } from './fakeKnowledgeTopic';
 import { answerLibrary } from './fakeLibrary';
@@ -27,7 +28,7 @@ export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
   let step = 0;
   /** 每回要一个，顺序固定，每次开都一样 */
   const roll = (below: number) => (step = (step * 137 + 71) % 1009) % below;
-  const id = () => `n${String(++made).padStart(10, '0')}`;
+  const id = (name: string) => placeId(name, ++made);
   const heaped = WEEKS.map(() => ({ items: 0, loose: 0 }));
 
   const topic = (name: string) => {
@@ -41,14 +42,14 @@ export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
     }
     const at = Math.min(NOW - roll(20) * 3600000, Date.parse(`${WEEKS[newest]}T08:00:00Z`) + roll(3) * DAY);
     return {
-      id: id(), name, items, facets: 1 + roll(3), written: roll(4) !== 0, updated_at: new Date(at).toISOString(),
+      id: id(name), name, items, facets: 1 + roll(3), written: roll(4) !== 0, updated_at: new Date(at).toISOString(),
       heaps: [...heaps].sort((a, b) => a[0] - b[0]),
     };
   };
 
   type Made = Record<string, unknown> & { topics: number; items: number; updated_at: string };
   const place = (name: string, below: Below | string | readonly string[], depth: number): Made => {
-    const self = { id: id(), kind: ['trunk', 'branch', 'twig'][depth]!, name };
+    const self = { id: id(name), kind: ['trunk', 'branch', 'twig'][depth]!, name };
     const names = typeof below === 'string' ? below.split(' ') : Array.isArray(below) ? (below as readonly string[]) : null;
     const list = names ? names.map(topic) : [];
     const children = names ? [] : Object.entries(below as Below).map(([child, under]) => place(child, under, depth + 1));
@@ -164,12 +165,30 @@ function findTopic(places: readonly Place[], id: string, above: Place[] = []): {
   return null;
 }
 
+/** 树上的一处和一个主题都带着号和名字 */
+const named = (one: object) => ({ id: (one as Held).id, name: (one as Held).name });
+
+/** 整棵树上的主题：一句话、挂在哪几层下面（在知识库里找用） */
+export interface EveryTopic {
+  id: string;
+  name: string;
+  line?: string | undefined;
+  path: { id: string; name: string }[];
+}
+
+export function everyTopic(): EveryTopic[] {
+  const from = (place: Place, above: Place[]): EveryTopic[] => {
+    const path = [...above, place];
+    const own = (place.list as Held[]).map((one) => ({ ...named(one), line: row(one, 0).line, path: path.map(named) }));
+    return [...own, ...(place.children as Place[]).flatMap((child) => from(child, path))];
+  };
+  return (fakeTree(kindAsked(), true).trunks as Place[]).flatMap((trunk) => from(trunk, []));
+}
+
 function fakeTopic(id: string, items: readonly WireItem[]) {
   const found = findTopic(fakeTree(kindAsked(), true).trunks as Place[], id);
   if (!found) return null;
   const siblings = (found.path.at(-1)!.list as Held[]).filter((one) => one.id !== id);
-  // 树上的一处和一个主题都带着号和名字
-  const named = (one: object) => ({ id: (one as Held).id, name: (one as Held).name });
   return fakeTopicPage({ ...found.held, path: found.path.map(named), siblings: siblings.map(named) }, items);
 }
 
@@ -181,7 +200,7 @@ function pathTo(node: string) {
 
 const records = fakeRecords();
 
-/** 不是知识库的路回 null */
+/** 不是知识库的路回 null（在知识库里找在 fakeFind.ts） */
 export function answerKnowledge(
   method: string,
   path: string,

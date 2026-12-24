@@ -2,6 +2,7 @@
 // 第几条是照号算出来的，编多少条都一样快；每个方向默认几十条，页面地址写 ?kbentries=30000 就每个方向编三万条，?kbentries=0 看空着的样子。
 import type { WireItem } from '../protocol';
 import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_DIRECTIONS_PATH, KNOWLEDGE_ENTRIES_PATH, KNOWLEDGE_ENTRY_PATH } from '../knowledge/api';
+import { topicNamed } from './fakeKnowledgeNames';
 import { AUTHORS, CLAIMS, DIRECTIONS, GROUPS, LINES, PROMPTS, TITLES, TOPICS, type FakeUse } from './fakeLibraryWords';
 import { picture } from './pictures';
 
@@ -15,11 +16,14 @@ type Direction = (typeof DIRECTIONS)[number];
 
 const asked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbentries');
 export const countOf = (use: FakeUse, many = asked()) => (many === null ? USUAL[use] : Math.max(0, Number(many) || 0));
+const pick = <T,>(list: readonly T[], n: number): T => list[n % list.length]!;
 const ref = ({ id, name, icon }: Direction) => ({ id, name, icon });
 const idOf = (d: Direction, i: number) => `e${d.id.slice(-1)}${String(i).padStart(9, '0')}`;
 const pad = (n: number) => String(n).padStart(10, '0');
+/** 一个方向的第 i 条叫什么：别的几份编的数据提到条目，都拿这里真有的（点得开） */
+export const entryAt = (d: Direction, i: number) => ({ id: idOf(d, i), title: pick(TITLES[d.use], i) });
+export const lookEntry = (i: number) => entryAt(DIRECTIONS[0], i);
 const at = (i: number) => new Date(NOW - i * 37 * 60000).toISOString().replace('.000', '');
-const pick = <T,>(list: readonly T[], n: number): T => list[n % list.length]!;
 
 /** 纯白的一张、很花的一张：看白线和勾选在上面看不看得清 */
 const flat = (body: string, w: number, h: number) =>
@@ -81,7 +85,7 @@ function claimsOf(d: Direction, i: number) {
   });
 }
 
-const topicAt = (t: number) => ({ id: `n${pad(301 + t)}`, name: TOPICS[t]! });
+const topicAt = (t: number) => topicNamed(TOPICS[t]!);
 
 /** 这扇窗口里用户改过的：标星、改字、移出知识库 */
 const changes = new Map<string, { starred?: boolean; edited?: Record<string, string>; removed?: boolean }>();

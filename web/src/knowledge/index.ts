@@ -2,6 +2,7 @@
 export type { Asked } from './lib/asked';
 export type { Listing, Pages, Section } from './lib/entryPages';
 export { jobsOf, useGrown, useJobs } from './lib/useExtract';
+export { useFind } from './lib/useFind';
 export { useRecent, useWaiting } from './lib/useRecords';
 export { changeKnowledge, knownName, neighbours, useKbCount, useTopic, useTopicPath, useTree, useBranch } from './lib/useKnowledge';
 export { useDirections, useEntry, useEntryDirection, useEntryList } from './lib/useKnowledge';
