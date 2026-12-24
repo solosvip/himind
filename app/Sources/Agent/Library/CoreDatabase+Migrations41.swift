@@ -92,5 +92,19 @@ extension CoreDatabase {
         ALTER TABLE kb_turns ADD COLUMN undone_by TEXT;
         CREATE INDEX kb_turns_undone_by ON kb_turns(undone_by) WHERE undone_by IS NOT NULL;
         """,
+        // 知识库第 05 张（v0.4.727）：没归进知识树的条目、没写成正文的主题先放着，到时候自己再来一回（SettleStuck）。
+        // what 是条目 e… 或主题 n…；seen 是没成时那一行的 updated_at，后来又变过的不算没成；tries 是连着几回没成，0 是用户自己停的；
+        // again_at 空着的等用户点重试。一条收藏归进了哪几个主题，照它的条目从 kb_turns 里找
+        """
+        CREATE TABLE kb_stuck (
+          what TEXT PRIMARY KEY,
+          seen TEXT NOT NULL,
+          tries INTEGER NOT NULL,
+          again_at TEXT,
+          why TEXT NOT NULL,
+          at TEXT NOT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX kb_turns_by_entry ON kb_turns(entry) WHERE entry IS NOT NULL;
+        """,
     ]
 }

@@ -72,7 +72,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         // 假的问法：名字里写着这一回交给工具的是哪个模型
         let askers: LocalAskers = { id, model in
-            id == "claude" ? LocalToolAsker(name: "claude:\(model ?? "默认")") { _ in .success("好") } : nil
+            id == "claude" ? LocalToolAsker(name: "claude:\(model ?? "默认")") { _, _ in .success(.init(text: "好")) } : nil
         }
         let agent = try await TestAgent.start(localAskers: askers)
         defer { agent.stop() }

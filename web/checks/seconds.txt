@@ -51,9 +51,11 @@ knowledgeLibrary.4 13.2
 knowledgeLibrary.5 10.7
 knowledgeLibrary.6 11.8
 knowledgeLibrary.7 12.3
-knowledgeSave.1 12.7
-knowledgeSave.2 3.7
-knowledgeSave.3 6.6
+knowledgeSave.1 16.8
+knowledgeSave.2 4.9
+knowledgeSave.3 9.0
+knowledgeSave.4 9.9
+knowledgeSave.5 7.6
 knowledgeSettings 10.2
 knowledgeTopic 17.1
 listBrowse 20.7

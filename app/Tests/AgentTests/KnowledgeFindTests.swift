@@ -7,9 +7,9 @@ import Testing
 @Suite struct KnowledgeFindTests {
     typealias F = KnowledgeFindFixtures
 
-    static func find(_ agent: TestAgent, _ q: String, wait: Bool = false) async throws -> Knowledge.Found {
+    static func find(_ agent: TestAgent, _ q: String, wait: Bool = false, words: Bool = false) async throws -> Knowledge.Found {
         let encoded = q.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
-        let reply = try await agent.get("\(KnowledgeAPI.find)?q=\(encoded)\(wait ? "&wait=1" : "")")
+        let reply = try await agent.get("\(KnowledgeAPI.find)?q=\(encoded)\(wait ? "&wait=1" : "")\(words ? "&words=1" : "")")
         guard reply.status == 200 else { throw RawHTTP.Failure(description: "找回了 \(reply.status)：\(reply.body)") }
         return try WindowAPI.decoder.decode(Knowledge.Found.self, from: reply.data)
     }

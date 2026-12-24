@@ -32,6 +32,8 @@ extension Knowledge {
         var editedFields: [String]
         /// 用户改过的那几栏，AI 原来写的是什么
         var ai: [String: String]?
+        /// 上回更新正文没写成：为什么、会不会自己再来
+        var trouble: String?
     }
 
     struct Facet: Codable, Sendable, Equatable {

@@ -73,9 +73,10 @@ extension Library {
     /// 全部拆解方向（带正文和版本）、词表
     func knowledgeDirections() throws -> Knowledge.Directions { try knowledge.directionList() }
 
-    func knowledgePending(limit: Int) throws -> [Knowledge.Pending] {
+    /// ready 写了现在几点：没归成、先放着的不在里面
+    func knowledgePending(limit: Int, ready now: Date? = nil) throws -> [Knowledge.Pending] {
         try catchUpKnowledge(Self.pendingSources, [])
-        return try knowledge.pending(limit: limit)
+        return try knowledge.pending(limit: limit, ready: now)
     }
 
     func knowledgeEntry(_ id: String) throws -> Knowledge.Entry {
