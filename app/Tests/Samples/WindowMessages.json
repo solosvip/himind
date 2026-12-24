@@ -2508,7 +2508,7 @@
         "about": "装好以后打一句命令，桌上的台灯就开了。",
         "abilities": ["一句命令开灯、关灯"],
         "scenes": ["半夜写代码，不想起身"],
-        "usage": { "forms": ["命令行"], "selfHost": false, "needsKey": true },
+        "usage": { "forms": ["命令行"], "self_host": false, "needs_key": true },
         "aliases": ["台灯遥控器"],
         "tags": ["智能家居"],
         "tech": ["Swift"]

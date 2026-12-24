@@ -58,7 +58,7 @@ check "话题一个个列着" "$D.dd('.project-detail-topics .tag').length === 4
 check "说明书开头的大标题就是项目名的，不再写一遍（防：封面底下连着两个一样的名字）" "!$D.d('.project-readme-title') && !$D.d('.project-readme h1')"
 check "没有官网的不留按钮" "$D.dd('.project-detail-acts .button').length === 1"
 ab eval "$D.d('.project-detail-acts .button').click()" >/dev/null
-expect "「打开 GitHub」：浏览器打开项目主页" "$D.opened() === 'https://github.com/shoreline-ai/tidepool' || $D.opened()"
+expect "「打开 GitHub」：浏览器打开项目主页" "$D.opened() === 'https://github.com/studio-nine/paperfold' || $D.opened()"
 check "工具栏那颗也说去哪（防：写「打开原文」，不知道会打开什么）" "!!$D.d('.tb [aria-label=\"在浏览器打开 GitHub\"]')"
 check "最底下一条和别的来源一样：分类、为什么收、知识库、复制路径、在访达中显示" "(() => { const said = $S.\$('.detail-pane .pane-foot').innerText; \
   return said.includes('分类') && said.includes('为什么收') && $S.\$\$('.detail-pane .pane-foot button').length >= 5; })()"

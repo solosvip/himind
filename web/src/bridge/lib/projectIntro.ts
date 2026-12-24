@@ -27,13 +27,13 @@ const list = (value: unknown) => (Array.isArray(value) ? value.filter((one): one
 /** 没有、读不懂是 null：照没有介绍的画 */
 export function parseProjectIntro(raw: unknown): ProjectIntro | null {
   if (!isFields(raw) || typeof raw.line !== 'string') return null;
-  const usage = isFields(raw.usage) && typeof raw.usage.selfHost === 'boolean' && typeof raw.usage.needsKey === 'boolean' ? raw.usage : null;
+  const usage = isFields(raw.usage) && typeof raw.usage.self_host === 'boolean' && typeof raw.usage.needs_key === 'boolean' ? raw.usage : null;
   return {
     line: raw.line,
     about: said(raw.about),
     abilities: list(raw.abilities),
     scenes: list(raw.scenes),
-    usage: usage && { forms: list(usage.forms), selfHost: usage.selfHost === true, needsKey: usage.needsKey === true },
+    usage: usage && { forms: list(usage.forms), selfHost: usage.self_host === true, needsKey: usage.needs_key === true },
     aliases: list(raw.aliases),
     tags: list(raw.tags),
     tech: list(raw.tech),
