@@ -160,6 +160,6 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
         ]
       : [],
     edited_fields: [],
-    ...(seed % 5 === 3 ? { trouble: '所选模型没有返回结果，稍后会再试' } : {}),
+    ...(seed % 5 === 3 ? { trouble: '正文未通过核对，稍后自动重试' } : {}),
   };
 }

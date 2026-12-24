@@ -5,13 +5,19 @@ import Foundation
 // himind 的系统提示写进这一回的文件夹、用 --append-system-prompt-file 给（视频文字的要求里有推文原文，不能放进别的程序看得到的参数）。
 // 输出是一行一个 JSON（stream-json）：出字算有进展；最后一行 result 是回的话；出错时那一行带 error（机器认的种类，比英文原话可靠）。
 // 2026-12-03 用 2.1.336 故意填错模型名（不花额度）录过真的几行，检查里照它编。
+// 知识库查证那一问要上网（知识库第 05 张）：只多开它自带的搜索、看网页两样，别的工具照旧全关；它搜了什么、开了哪些网址从它用工具的那几行里记下来。
+// 2026-12-23 用 2.1.357 同样故意填错模型名试过：和上面那组开关一起用，它报的工具正好是这两样。
 enum ClaudePrint {
-    /// model 是用户选的模型（第 07 张），没选不带 --model，用它自己的默认
-    static func arguments(systemFile: URL?, model: String? = nil) -> [String] {
-        ["--setting-sources", "", "--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--include-hook-events",
-         "--no-session-persistence", "--effort", "low"]
+    /// 上网要的两样
+    static let webTools = "WebSearch,WebFetch"
+
+    /// model 是用户选的模型（第 07 张），没选不带 --model，用它自己的默认；web 是这一问可以上网
+    static func arguments(systemFile: URL?, model: String? = nil, web: Bool = false) -> [String] {
+        let tools = web ? webTools : ""
+        return ["--setting-sources", "", "--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--include-hook-events",
+                "--no-session-persistence", "--effort", "low"]
             + (systemFile.map { ["--append-system-prompt-file", $0.path] } ?? [])
-            + ["--safe-mode", "--exclude-dynamic-system-prompt-sections", "--disable-slash-commands", "--allowedTools", "", "--tools", "",
+            + ["--safe-mode", "--exclude-dynamic-system-prompt-sections", "--disable-slash-commands", "--allowedTools", tools, "--tools", tools,
                "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}"]
             + (model.map { ["--model", $0] } ?? [])
     }
@@ -25,19 +31,23 @@ enum ClaudePrint {
         let environment = ClaudePrint.environment
         let feed: ProgramRun.Feed
         private let stream: Stream
+        private let web: Bool
 
-        init(system: String, question: String, model: String?, folder: URL, maxText: Int) throws {
+        init(system: String, question: String, model: String?, web: Bool = false, folder: URL, maxText: Int) throws {
             let systemFile = folder.appending(path: "himind-system.txt")
             try Data(system.utf8).write(to: systemFile)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: systemFile.path)
-            arguments = ClaudePrint.arguments(systemFile: systemFile, model: model)
+            arguments = ClaudePrint.arguments(systemFile: systemFile, model: model, web: web)
+            self.web = web
             feed = ProgramRun.Feed(Data(question.utf8))
             stream = Stream(maxText: maxText)
         }
 
         func hear(_ line: String) -> ProgramRun.LineVerdict { stream.hear(line) }
 
-        var started: Bool { stream.result.characters > 0 }
+        var started: Bool { stream.result.characters > 0 || stream.result.looked != .init() }
+
+        var looked: AIClient.Reply.Looked? { web ? stream.result.looked : nil }
 
         func finish(_ output: ProgramRun.Output) -> Result<String, AIClient.Failure> {
             let reply = stream.result
@@ -60,6 +70,8 @@ enum ClaudePrint {
         var resetsAt: Date?
         var characters = 0
         var tooLong = false
+        /// 用它自带的工具搜过、打开过的
+        var looked = AIClient.Reply.Looked()
     }
 
     /// 边出边听；出的字超过 maxText 个就说够了
@@ -92,7 +104,7 @@ enum ClaudePrint {
                 }
                 return .progress
             case "assistant":
-                guard let error = object["error"] as? String else { return .nothing }
+                guard let error = object["error"] as? String else { return look(object["message"]) ? .progress : .nothing }
                 heard.error = error
                 heard.said = Self.text(of: object["message"]) ?? heard.said
                 return .nothing
@@ -111,9 +123,26 @@ enum ClaudePrint {
                     heard.text = text
                 }
                 return .nothing
+            case "user":
+                // 搜到的、网页打开了交回给它的：它在往前走，「多久没新字」重新算
+                return .progress
             default:
                 return .nothing
             }
+        }
+
+        /// 它要用工具：搜的什么、打开的哪一页记下来
+        private func look(_ message: Any?) -> Bool {
+            let used = ((message as? [String: Any])?["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "tool_use" }
+            for one in used {
+                let input = one["input"] as? [String: Any]
+                switch one["name"] as? String {
+                case "WebSearch": (input?["query"] as? String).map { heard.looked.searched.append($0) }
+                case "WebFetch": (input?["url"] as? String).map { heard.looked.opened.append($0) }
+                default: break
+                }
+            }
+            return !used.isEmpty
         }
 
         private static func text(of message: Any?) -> String? {

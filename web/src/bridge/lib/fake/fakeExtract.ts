@@ -1,6 +1,6 @@
 // 假外框的拆解（后台那边是 /v1/knowledge/extract…，样例 app/Tests/Samples/knowledge/extract.json）：
 // 小窗问勾哪几样、开始、进度自己一步步往下走、停下和重试、读不懂时 AI 的原话、一条收藏拆出了什么。
-// 假装的：先照默认勾「知识点」，想一下再加「提示词」；一件活走完长进知识树上现成的一个主题。
+// 假装的：先照默认勾「知识点」，想一下再加「提示词」；一件活拆完归进知识树上现成的一个主题，等一下、把那一页写完才算做完。
 // 检查照 __fakeShell.extract 摆：先不先说在想、开不了始的话、下一件出什么岔子。
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
@@ -16,12 +16,15 @@ export interface FakeJob {
   at: string;
   ahead?: number;
   doing?: string;
+  waits?: string;
+  until?: string;
   why?: string;
   made?: { direction: string; entries: number }[];
   missed?: { direction: string; why: string; heard: boolean }[];
   dropped?: { direction: string; text: string; why: string }[];
   grew?: { topic: { id: string; name: string }; did: string }[];
   waiting?: number;
+  unplaced?: { entries: number; why: string; until?: string };
 }
 
 export interface FakeExtractControls {
@@ -32,8 +35,8 @@ export interface FakeExtractControls {
   note: string | null;
   /** 写上字就开不了始 */
   cannot: string | null;
-  /** 下一件开始的活：照常做完、拆到一半读不懂、整队停住（没选模型） */
-  next: 'done' | 'failed' | 'stuck';
+  /** 下一件开始的活：照常做完、拆到一半读不懂、整队停住（没选模型）、拆成了可有几份没归进知识树 */
+  next: 'done' | 'failed' | 'stuck' | 'unplaced';
   /** 现在的进度，新的在前 */
   jobs: FakeJob[];
   /** 每一回开始发来的 */
@@ -110,16 +113,17 @@ export function fakeExtract(hooks: FakeExtractHooks) {
     }
     const settles = directions.includes(SETTLES);
     const topic = settles ? someTopic(fakeTree(undefined, true).trunks as { list?: unknown; children?: unknown }[]) : null;
+    const made = directions.map((direction, i) => ({ direction, entries: 3 - (i % 3) }));
+    // 和真后台一样：拆完先排着、归进去、等着写、写完那一页才算做完
+    const settling = (over: Partial<FakeJob>) => () => ({ state: 'settling' as const, doing: undefined, waits: undefined, ...over });
+    const placed = topic ? { grew: [{ topic, did: '补了一段水温，多了两条来源' }], waiting: 2 } : {};
+    const settle = [settling({ made, waits: '等待归入知识树' }), settling({}), settling({ ...placed, waits: '已归入知识树，等待更新正文' }), settling({})];
+    const left = { waits: undefined, unplaced: { entries: 2, why: '无法识别 AI 的回复' } };
     walk(id, [
       () => ({ state: 'reading', ahead: 0 }),
       ...splitting,
-      ...(settles ? [() => ({ state: 'settling' as const, doing: undefined })] : []),
-      () => ({
-        state: 'done',
-        doing: undefined,
-        made: directions.map((direction, i) => ({ direction, entries: 3 - (i % 3) })),
-        ...(topic ? { grew: [{ topic, did: '补了一段水温，多了两条来源' }], waiting: 2 } : {}),
-      }),
+      ...(settles ? settle.slice(0, outcome === 'unplaced' ? 2 : 4) : []),
+      () => ({ state: 'done', doing: undefined, made, ...(outcome === 'unplaced' ? left : {}) }),
     ]);
   };
   const start = (keys: string[], directions: string[]) => {
@@ -180,14 +184,15 @@ export function fakeExtract(hooks: FakeExtractHooks) {
       const job = controls.jobs.find((one) => one.id === sent.id);
       if (!job) return { status: 404, body: { error: '找不到这件任务' } };
       if (path === '/v1/knowledge/extract/cancel') {
-        patch(job.id, { state: 'canceled', doing: undefined });
+        patch(job.id, { state: 'canceled', doing: undefined, waits: undefined });
         return { status: 200, body: { id: job.id } };
       }
       if (path === '/v1/knowledge/extract/retry') {
         // 和真后台一样：还是原来那一件、原来的号
         const outcome = controls.next;
         controls.next = 'done';
-        patch(job.id, { state: 'queued', why: undefined, made: undefined, missed: undefined, doing: undefined, ahead: 0 });
+        const settled = { grew: undefined, waiting: undefined, unplaced: undefined, waits: undefined, until: undefined };
+        patch(job.id, { state: 'queued', why: undefined, made: undefined, missed: undefined, doing: undefined, ahead: 0, ...settled });
         run(job.id, job.directions, outcome);
         return { status: 200, body: { id: job.id } };
       }

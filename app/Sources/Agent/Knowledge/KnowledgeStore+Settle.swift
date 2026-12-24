@@ -23,17 +23,18 @@ extension KnowledgeStore {
         return reply
     }
 
-    /// 等着沉淀的几个条目，先拆出来的在前。不沉淀的方向、移出去的条目不在里面
-    func pending(limit: Int) throws -> [Knowledge.Pending] {
+    /// 等着沉淀的几个条目，先拆出来的在前。不沉淀的方向、移出去的条目不在里面。
+    /// ready 写了现在几点：没归成、先放着的（SettleStuck）也不在里面
+    func pending(limit: Int, ready now: Date? = nil) throws -> [Knowledge.Pending] {
         let settling = Dictionary(try directions.list().filter(\.settles).compactMap { file in file.id.map { ($0, file.ref) } },
             uniquingKeysWith: { a, _ in a })
         guard !settling.isEmpty, limit > 0 else { return [] }
         let found = try database.rows("""
             SELECT id, item, direction, title, summary, stake, mine FROM kb_entries e
             WHERE aside_at IS NULL AND removed_at IS NULL AND direction IN (\(Self.marks(settling.count)))
-              AND EXISTS (SELECT 1 FROM kb_sayings WHERE entry = e.id AND state = 'pending')
+              AND EXISTS (SELECT 1 FROM kb_sayings WHERE entry = e.id AND state = 'pending') \(now == nil ? "" : "AND NOT " + SettleStuck.held("e"))
             ORDER BY made_at, id LIMIT ?
-            """, settling.keys.map(SQLite.Value.text) + [.integer(Int64(limit))])
+            """, settling.keys.map(SQLite.Value.text) + (now.map { [.text(CoreDatabase.timestamp($0))] } ?? []) + [.integer(Int64(limit))])
         let items = try items(found.compactMap { $0[1].integer })
         return try found.compactMap { row in
             guard let id = row[0].text, let item = row[1].integer.flatMap({ items[$0] }), let direction = row[2].text.flatMap({ settling[$0] }) else {
@@ -53,6 +54,20 @@ extension KnowledgeStore {
         }
     }
 
+    /// 这几条收藏里还等着归的条目，各是什么时候改的。先放着的也在里面
+    func settlingEntries(of items: [Int64]) throws -> [(item: Int64, entry: String, seen: String)] {
+        let settling = try directions.list().filter(\.settles).compactMap(\.id)
+        return try database.rows(Self.settlingOfItems, [Self.json(items), Self.json(settling)]).compactMap { row in
+            guard let item = row[0].integer, let entry = row[1].text, let seen = row[2].text else { return nil }
+            return (item, entry, seen)
+        }
+    }
+
+    static let settlingOfItems = """
+        SELECT k.item_id, e.id, e.updated_at FROM kb_items k JOIN kb_entries e ON e.item = k.id
+        WHERE k.item_id IN (SELECT value FROM json_each(?)) AND e.aside_at IS NULL AND e.removed_at IS NULL
+          AND e.direction IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM kb_sayings WHERE entry = e.id AND state = 'pending')
+        """
 }
 
 /// 一回里的几步。临时的名（$1）建出来就换成真的号；用到没建成的那一步，也一起不做

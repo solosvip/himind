@@ -113,10 +113,13 @@ extension Library {
     @discardableResult
     func changeExtract(_ id: Int64, _ change: @Sendable (inout ExtractRecords.Job) -> Void) throws -> ExtractRecords.Job? {
         guard var job = try database.extracts.job(id) else { return nil }
+        let was = job.active
         change(&job)
         job.updatedAt = now()
         try database.extracts.save(job)
         changes.recordKnowledge([job.name])
+        // 这一件拆完了、停下了、要等：没有别的在拆，沉淀那边就能写正文了
+        if was, !job.active { settleBell.ring() }
         return job
     }
 
@@ -142,6 +145,7 @@ extension Library {
         guard try extractStopped() != why else { return }
         try database.setSetting(Self.extractStopped, why ?? "")
         changes.recordKnowledge(try database.extracts.open().map(\.name))
+        if why != nil { settleBell.ring() }
     }
 
     /// 一个拆解方向拆的时候要的几样；删掉了是 nil

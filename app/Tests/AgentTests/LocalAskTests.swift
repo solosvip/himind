@@ -55,6 +55,28 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: work), "防：用完不删，系统提示里的推文原文留在临时文件夹")
     }
 
+    @Test("要上网的一问：只多开搜索、看网页两样，别的开关一个不变；它搜了什么、打开了哪几页照先后带回来。平常的一问照旧不上网") func online() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func using(_ tool: String, _ input: String) -> String {
+            #"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"\#(tool)","input":\#(input)}]}}"#
+        }
+        let back = #"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"……"}]}}"#
+        let steps = [using("WebSearch", #"{"query":"手冲 水温"}"#), back, using("WebFetch", #"{"url":"https://example.com/water","prompt":"水温"}"#), back]
+        let fake = try FakeClaude(in: folder, reply: FakeClaude.lines(steps + FakeClaude.answerLines("查好了")))
+        let asker = asker(fake)
+
+        #expect(try await asker.askLong(Self.messages, web: true).get()
+                == .init(text: "查好了", looked: .init(searched: ["手冲 水温"], opened: ["https://example.com/water"])))
+        let online = fake.arguments, system = fake.read("system")
+        #expect(system.hasPrefix(LocalAsk.preamble + "\n\n" + LocalAsk.webPreamble + "\n\n"), "防：它一边查一边说，最后只回一句「查完了」")
+
+        #expect(try await asker.askLong(Self.messages, web: false).get() == .init(text: "查好了"), "防：没让它上网的一问，也当成查过")
+        // 系统提示那份文件每回换一个文件夹，不比
+        let plain = fake.arguments, differs = zip(online, plain).filter { $0 != $1 && !$0.hasSuffix("himind-system.txt") }
+        #expect(online.count == plain.count && differs.map(\.0) == ["WebSearch,WebFetch", "WebSearch,WebFetch"] && differs.map(\.1) == ["", ""],
+                "防：上网时顺手把读写文件、跑命令也放开了：\(differs)")
+    }
+
     @Test("出错说成人话：没登录、订阅用量到上限（写恢复时间）、用密钥的额度用完、模型不存在、输入太长、网络断了、版本太旧、它自己报的、异常退出、没回内容")
     func failures() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }

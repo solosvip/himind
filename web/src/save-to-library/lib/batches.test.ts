@@ -5,6 +5,7 @@ import { createBatches } from './batches';
 const job = (id: string, state: ExtractJob['state']): ExtractJob => ({
   id, key: `x/${id}`, title: '手冲咖啡怎么冲', directions: ['d1'], state, at: '2026-12-20T02:28:00Z', ahead: 0,
   doing: null, waits: null, until: null, why: null, made: [], nothing: [], missed: [], dropped: [], unseen: 0, unheard: 0, grew: [], waiting: null,
+  unplaced: null,
 });
 
 describe('一次存了几条：全做完了才交出来', () => {

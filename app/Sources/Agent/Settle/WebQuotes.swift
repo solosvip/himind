@@ -21,9 +21,10 @@ struct WebQuotes: Sendable {
     private let ask: @Sendable (URL) -> URL
 
     init(network: URLSessionConfiguration = Downloads.network, ask: @escaping @Sendable (URL) -> URL = { $0 }) {
-        // 收得慢的一页最多等这么久：一问等着它
-        network.timeoutIntervalForResource = 40
-        self.network = network
+        // 收得慢的一页最多等这么久：一问等着它。另抄一份：给的那份别处也用着
+        let own = network.copy() as? URLSessionConfiguration ?? network
+        own.timeoutIntervalForResource = 40
+        self.network = own
         self.ask = ask
     }
 

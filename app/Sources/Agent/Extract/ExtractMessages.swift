@@ -5,7 +5,7 @@ extension Knowledge {
     /// 一件「拆」现在的样子
     struct ExtractJob: Codable, Sendable, Equatable {
         enum State: String, Codable, Sendable {
-            case queued, reading, splitting, done, failed, canceled
+            case queued, reading, splitting, settling, done, failed, canceled
         }
 
         /// 没拆成的方向；heard 是 AI 回了话、himind 读不懂，原话能点开看
@@ -13,6 +13,19 @@ extension Knowledge {
             var direction: String
             var why: String
             var heard: Bool?
+        }
+
+        /// 归进了哪个主题、补了什么
+        struct Grew: Codable, Sendable, Equatable {
+            var topic: Ref
+            var did: String
+        }
+
+        /// 没归进知识树的几份：为什么、几点自己再来（没有的等用户点重试）
+        struct Unplaced: Codable, Sendable, Equatable {
+            var entries: Int
+            var why: String
+            var until: Date?
         }
 
         /// 问了几回、送出去和收回来各多少字、接口报了多少美元
@@ -36,7 +49,7 @@ extension Knowledge {
         /// 在等什么（自己会好）、知道的话等到几点
         var waits: String?
         var until: Date?
-        /// 排着时：整队停在这里要用户去改；没拆成时：为什么
+        /// 排着时、在归进知识树时：整队停在这里要用户去改；没拆成时：为什么
         var why: String?
         var made: [ExtractReport.Made]?
         var nothing: [ExtractReport.Nothing]?
@@ -44,6 +57,10 @@ extension Knowledge {
         var dropped: [ExtractReport.Dropped]?
         var unseen: Int?
         var unheard: Int?
+        var grew: [Grew]?
+        /// 归过的里头，还在待归类的几句
+        var waiting: Int?
+        var unplaced: Unplaced?
         var spent: Spent?
     }
 

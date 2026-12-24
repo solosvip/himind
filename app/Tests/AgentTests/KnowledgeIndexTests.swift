@@ -31,6 +31,15 @@ import Testing
         "SELECT c.facet, u.relation FROM kb_supports u JOIN kb_claims c ON c.id = u.claim WHERE u.saying = ?",
         "SELECT 1 FROM kb_nodes f JOIN kb_claims c ON c.facet = f.id AND c.gone_at IS NULL WHERE f.parent = ? AND f.gone_at IS NULL LIMIT 1",
         "SELECT id, gone_at FROM kb_nodes WHERE parent = ? AND kind = 'facet' AND name = ? ORDER BY gone_at IS NOT NULL LIMIT 1",
+        // 沉淀的队伍：接着写哪一页；一条收藏的几份、归进去的几个主题；进度窗口要的那几样
+        KnowledgeStore.nextTopics,
+        KnowledgeStore.settlingOfItems,
+        Library.entryItem,
+        Library.topicItem,
+        Library.grownTopics,
+        Library.settledTurns,
+        Library.waitingSayings,
+        Library.lastWriting,
     ]
 
     @Test("一句句问数据库打算怎么找：都照索引找，没有一句从头翻", arguments: queries) func byKey(sql: String) async throws {
@@ -39,7 +48,7 @@ import Testing
             let asked = sql.contains("?1") ? 1 : sql.filter { $0 == "?" }.count
             return try store.database.rows("EXPLAIN QUERY PLAN " + sql, Array(repeating: .text("x"), count: asked)).compactMap { $0.last?.text }
         }
-        // 「SCAN … USING INDEX」是照一个只装着要找的那几行的索引走（还没写进文件夹的那几条），可以
-        #expect(!plan.isEmpty && plan.allSatisfy { !$0.hasPrefix("SCAN") || $0.contains("USING") }, "\(sql)：\(plan)")
+        // 「SCAN … USING INDEX」是照一个只装着要找的那几行的索引走（还没写进文件夹的那几条），「VIRTUAL TABLE」是把给它的那几个号拆开，都可以
+        #expect(!plan.isEmpty && plan.allSatisfy { !$0.hasPrefix("SCAN") || $0.contains("USING") || $0.contains("VIRTUAL TABLE") }, "\(sql)：\(plan)")
     }
 }

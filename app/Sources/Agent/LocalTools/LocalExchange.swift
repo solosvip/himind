@@ -15,6 +15,12 @@ protocol LocalExchange: Sendable {
     var started: Bool { get }
     /// 跑完了（没超时、没取消；是它自己退的，或者 hear 说够了）怎么说
     func finish(_ output: ProgramRun.Output) -> Result<String, AIClient.Failure>
+    /// 开着上网的那一问，它搜过、打开过什么；没开的是 nil
+    var looked: AIClient.Reply.Looked? { get }
+}
+
+extension LocalExchange {
+    var looked: AIClient.Reply.Looked? { nil }
 }
 
 enum LocalExchangeWords {

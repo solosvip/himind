@@ -16,9 +16,13 @@ export type ExtractMissed = Read<typeof missed>;
 const dropped = record({ direction: maybe(text), text, why: text });
 export type ExtractDropped = Read<typeof dropped>;
 
-/** 长进了哪个主题、补了什么（沉淀接上以后才有） */
+/** 长进了哪个主题、补了什么 */
 const grew = record({ topic: ref, did: text });
 export type ExtractGrew = Read<typeof grew>;
+
+/** 拆出来了、没归进知识树的几份：为什么，几点自己再来（没有的等用户点重试） */
+const unplaced = record({ entries: count, why: text, until: maybe(time) });
+export type ExtractUnplaced = Read<typeof unplaced>;
 
 export const extractState = oneOf('queued', 'reading', 'splitting', 'settling', 'done', 'failed', 'canceled');
 export type ExtractState = Read<typeof extractState>;
@@ -35,10 +39,10 @@ const job = record({
   ahead: withDefault(count, 0),
   /** 正在拆哪个方向 */
   doing: maybe(text),
-  /** 在等、自己会好的（「模型繁忙，稍后自动继续」），知道几点接着做的带 until */
+  /** 在等、自己会好的（「模型繁忙，稍后自动继续」），知道几点接着做的带 until。settling 带着它：还没轮到归这一件 */
   waits: maybe(text),
   until: maybe(time),
-  /** queued 带着：整队停在这里要用户改；failed 带着：没拆成；canceled 有时带：为什么停的 */
+  /** queued、settling 带着：整队停在这里要用户改；failed 带着：没拆成；canceled 有时带：为什么停的 */
   why: maybe(text),
   made: withDefault(list(made), []),
   nothing: withDefault(list(skipped), []),
@@ -51,6 +55,7 @@ const job = record({
   grew: withDefault(list(grew), []),
   /** 待归类几句 */
   waiting: maybe(count),
+  unplaced: maybe(unplaced),
 });
 export type ExtractJob = Read<typeof job>;
 

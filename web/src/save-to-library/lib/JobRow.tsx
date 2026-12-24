@@ -1,14 +1,15 @@
-// 进度窗口里的一件：哪一条、现在在干什么、拆出了什么；停止、重试、看 AI 回了什么。长进了哪个主题、几句待归类那两种行点得过去。
+// 进度窗口里的一件：哪一条、现在在干什么、拆出了什么；停止、重试（没拆成的、没归入知识树的）、看 AI 回了什么。
+// 长进了哪个主题、几句待归类那两种行点得过去。
 import { useState } from 'react';
 import type { ExtractJob, Result, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { Button, Disclosure, showToast, StatusDot, type DotState } from '../../parts';
 import { LeafMark } from '../../strands';
 import { expectJobs } from './announce';
-import { isRunning, isStuck, resultLines, settingsFor, stateLine, type ResultLine } from './progress';
+import { isRunning, isStuck, isWaiting, resultLines, settingsFor, stateLine, type ResultLine } from './progress';
 
 const dotOf = (job: ExtractJob): DotState | null =>
-  job.state === 'failed' || isStuck(job) ? 'failed' : job.state === 'queued' ? 'waiting' : isRunning(job) ? 'running' : null;
+  job.state === 'failed' || isStuck(job) ? 'failed' : isWaiting(job) ? 'waiting' : isRunning(job) ? 'running' : null;
 
 /** AI 回了话、读不懂的那一回：点开才去要 */
 function Heard({ shell, job, direction, name }: { shell: WindowShell; job: string; direction: string; name: string }) {
@@ -30,7 +31,7 @@ function Heard({ shell, job, direction, name }: { shell: WindowShell; job: strin
 
 /** 进度窗口里点得过去的、点不过去的几种结果 */
 function Result({ line, openTopic, openWaiting }: { line: ResultLine; openTopic(id: string): void; openWaiting(): void }) {
-  if (line.kind === 'note') return <li className="save-job-note">{line.text}</li>;
+  if (line.kind === 'note') return <li className="save-job-note" data-tone={line.error && 'error'}>{line.text}</li>;
   const topic = line.kind === 'topic';
   return (
     <li>
@@ -63,7 +64,7 @@ export function JobRow({ shell, job, nameOf, openSettings, openTopic, openWaitin
   const retry = async () => {
     if (await act(() => shell.extract.retry(job.id))) expectJobs(shell, [job.id]);
   };
-  const again = isStuck(job) || job.state === 'failed' || job.state === 'canceled';
+  const again = isStuck(job) || job.state === 'failed' || job.state === 'canceled' || (job.state === 'done' && job.unplaced !== null);
   const lines = resultLines(job, nameOf);
   return (
     <li className="save-job" data-job={job.id} data-state={job.state}>
