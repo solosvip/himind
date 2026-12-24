@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Letter } from '../../strands';
-import { nameMoves, wayOf, type Names } from './plan';
+import { nameMoves, walkable, wayOf, type Names } from './plan';
 
 const word = (text: string, x: number): Letter[] =>
   [...text].map((one, i) => ({ text: one, x: x + i * 20, y: 100, size: 20, turn: 0, drop: 0, font: (size) => `${size}px serif`, color: 'black', alpha: 1 }));
@@ -37,5 +37,13 @@ describe('名字怎么飞', () => {
   it('同一个号两页字数不一样（一页缩短了写）：旧的淡出、新的淡进，不硬对', () => {
     const moves = nameMoves(page(['a', word('阳台种花', 0)]), page(['a', word('阳台', 0)]), way);
     expect(moves.map(([from, to]) => [from.length, to.length, from[0]!.alpha, to[0]!.alpha])).toEqual([[4, 4, 1, 0], [2, 2, 0, 1]]);
+  });
+});
+
+describe('哪几种页走得过去', () => {
+  const kb = (...path: string[]) => ({ source: 'kb', path });
+  it('整棵树、一处、主题走；待归类、最近更新、列表、条目和知识库外面的直接换（防：旧画在新页上多盖半秒多）', () => {
+    expect([kb(), kb('node', 'n1'), kb('topic', 'n2')].every(walkable)).toBe(true);
+    expect([kb('waiting'), kb('recent'), kb('direction', 'd1'), kb('entry', 'e1'), { source: 'x', path: [] }].some(walkable)).toBe(false);
   });
 });

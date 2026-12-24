@@ -244,6 +244,10 @@ ab eval "document.querySelector('.list-pane .tb button[aria-label^=返回]').cli
 sleep 0.3
 ab screenshot "$shots/知识树-走回来.png" >/dev/null 2>&1
 arrived
+ab eval "document.querySelector('[data-kb-row=waiting]').click(); window.__walking = !!document.querySelector('.kb-walk')" >/dev/null
+check "换到待归类：当场没有画布（防：那一页不交自己的样子，旧页的画白盖着等超时）" "window.__walking === false"
+ab eval "document.querySelector('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
+arrived
 ab set media light reduced-motion >/dev/null
 ab eval "document.querySelector('.list-pane .tb-crumb button').click(); window.__walking = !!document.querySelector('.kb-walk')" >/dev/null
 check "开了「减弱动态效果」：直接换页，不走（防：看着晕的人被晃）" \
