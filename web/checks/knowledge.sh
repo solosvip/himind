@@ -83,8 +83,9 @@ check "右上角的放大镜：光标进底下的框（防：点了没反应）"
 check "框里没字：右边那颗按不动（防：空着也能搜）" "document.querySelector('.kt-ask button').disabled"
 ab keyboard type "水温" >/dev/null
 expect "框里有字了，右边那颗才亮成主色（防：空着就比框里的字还抢眼）" "$asked !== $quiet && !document.querySelector('.kt-ask button').disabled"
-ab press Meta+a >/dev/null
+ab eval "document.activeElement.select()" >/dev/null
 ab press Backspace >/dev/null
+check "删空了：右边那颗又灰回去（防：空着还能按）" "document.querySelector('.kt-ask button').disabled"
 ab eval "document.activeElement.blur()" >/dev/null
 ab screenshot "$shots/知识树-1440.png" >/dev/null 2>&1
 

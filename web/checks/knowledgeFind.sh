@@ -69,8 +69,14 @@ ab eval "$back" >/dev/null
 expect "（退回那根主干）" "$S.title().startsWith('知识树咖啡') && document.querySelectorAll('.kt-limb .kt-row').length > 3"
 ab eval "document.querySelector('.kt-limb .kt-row:not([data-soft]):not(.kt-more)').click()" >/dev/null
 expect "（点进一个主题）" "!!document.querySelector('.tp-art h1') && !document.querySelector('.kb-walk')"
-ask 豆子
-expect "主题页：也到同一页" "$S.title() === '搜索「豆子」'"
+ab eval "$box.focus()" >/dev/null
+ab keyboard type "豆子" >/dev/null
+ab eval "document.querySelector('.kt-ask button').click()" >/dev/null
+expect "主题页：点圆按钮和按回车一样，也到同一页（防：按钮只是个摆设）" "$S.title() === '搜索「豆子」' && ${groups}[0] === '豆子放多久还能喝'"
+ab eval "document.querySelector('.kb-fd-entry').click()" >/dev/null
+expect "（点进一个条目）" "!!document.querySelector('.kb-en h1') && !document.querySelector('.kb-walk')"
+ask 水温
+expect "条目页：也到同一页" "$S.title() === '搜索「水温」' && ${groups}[0] === '水温多少合适'"
 no_page_errors "知识库：从哪一页找都到同一页"
 fi
 
@@ -251,10 +257,15 @@ check "主题右边写在哪、条目右边写哪个方向（防：重名的分�
   "$in_group('主题')[0].textContent.includes('咖啡 › ') && ['知识点', '提示词', '写作方法', '选题', '工具'].some((name) => $in_group('条目')[0].textContent.endsWith(name))"
 check "只按字问（防：⌘K 里打几个字就把占几个 GB 的模型叫起来）" "$finds.length > 0 && $finds.every((path) => path.includes('words=1'))"
 ab screenshot "$shots/知识库-命令面板.png" >/dev/null 2>&1
+ab eval "window.__title = $in_group('条目')[0].querySelector('.palette-t').textContent; $in_group('条目')[0].click()" >/dev/null
+expect "点一个条目：进那个条目（防：点了没反应、进错了）" "document.querySelector('.kb-en h1')?.textContent.includes(window.__title) && !document.querySelector('.command-palette')"
 
-ab eval "document.querySelector('.command-palette input').select()" >/dev/null
+ab eval "$back" >/dev/null
+expect "（退回收藏那一页）" "$S.rows().length > 0"
+ab eval "$open_palette" >/dev/null
+expect "（面板又打开了）" "document.activeElement?.matches('.command-palette input')"
 ab eval "$pace.hold('knowledgeFind')" >/dev/null
-ab keyboard type "怎么" >/dev/null
+ab keyboard type "什么" >/dev/null
 expect "收藏内容先到，知识库的还没回来" "$in_group('内容').length > 1 && $in_group('主题').length === 0"
 ab press ArrowDown >/dev/null
 ab eval "window.__picked = $chosen" >/dev/null
@@ -266,13 +277,13 @@ open_shell ""
 expect "（没露出知识库的正式版）" "$S.rows().length > 0 && !document.querySelector('.sb-nav [data-kb]')"
 ab eval "$open_palette" >/dev/null
 expect "（面板打开了）" "document.activeElement?.matches('.command-palette input')"
-ab keyboard type "怎么" >/dev/null
+ab keyboard type "什么" >/dev/null
 expect "（收藏内容来了）" "$in_group('内容').length > 0"
 check "知识库还藏着：一行都不出，也不去问（防：正式版里冒出点不开的东西）" "$in_group('主题').length === 0 && $in_group('条目').length === 0 && $finds.length === 0"
 no_page_errors "知识库：命令面板里的主题和条目"
 fi
 
-if section 8 三种窗口; then
+if section 8 几种窗口; then
 for size in 1440x900 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   open_tree
@@ -294,7 +305,19 @@ for size in 1440x900 1100x700 520x400; do
     ab screenshot "$shots/知识库-找到的-$size.png" >/dev/null 2>&1
   fi
 done
-ab set viewport 1440 900 >/dev/null
+# 大窗口、两倍屏：右边一栏放宽，线那张画布跟着变密
+ab set viewport 1920 1080 2 >/dev/null
+open_tree
+ask 手冲发酸
+expect "大窗口（两倍屏）：摆出来了" "$groups.length === 6 && $played && !document.querySelector('.kb-walk')"
+check "大窗口（两倍屏）：右边一栏放宽（防：宽屏上还挤成窄窗口那么一条）" "(() => { const wide = getComputedStyle(document.documentElement).getPropertyValue('--kb-found-w-wide');
+  return document.querySelector('.kb-fd-side').getBoundingClientRect().width === parseFloat(wide); })()"
+check "大窗口（两倍屏）：线那张画布和这一页一样大、像素是两倍（防：线发虚，或者放大一倍、和点对不上）" "(() => {
+  const c = document.querySelector('.kb-fd-threads'), b = c.getBoundingClientRect(), p = document.querySelector('.kb-fd').getBoundingClientRect();
+  return Math.abs(b.width - p.width) < 1 && Math.abs(c.width - b.width * 2) < 2; })()"
+check "大窗口（两倍屏）：树上的字谁也不压谁" "$crowded.length === 0 && $outside.length === 0"
+ab screenshot "$shots/知识库-找到的-1920x1080.png" >/dev/null 2>&1
+ab set viewport 1440 900 1 >/dev/null
 open_tree
 ab set media light reduced-motion >/dev/null
 ab eval "window.__play = 0; new MutationObserver(() => { if (document.querySelector('.kb-fd [data-playing]')) window.__play++; })
@@ -303,5 +326,5 @@ ask 手冲发酸
 expect "开了「减弱动态效果」：线直接摆好，不一点点长（防：看着晕的人被晃）" "$groups.length === 6 && window.__play === 0 &&
   (() => { const b = document.querySelector('[data-knot]').getBoundingClientRect(); return $ink($around(b.left - 10, b.top, 3)); })()"
 ab set media light >/dev/null
-no_page_errors "知识库：找到的，三种窗口"
+no_page_errors "知识库：找到的，几种窗口"
 fi
