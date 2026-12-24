@@ -1,0 +1,275 @@
+{
+  "_说明": "最近更新：GET /v1/knowledge/recent?offset=&limit=。内容全是编的",
+  "total": 6,
+  "offset": 0,
+  "rows": [
+    {
+      "id": "r0000000006",
+      "at": "2026-12-21T09:52:00Z",
+      "by": "ai",
+      "kind": "settle",
+      "item": {
+        "key": "reddit/t3_sample1",
+        "id": 106,
+        "source": "reddit",
+        "source_id": "t3_sample1",
+        "author": "slowrider",
+        "title": "How often do you really need to lube a chain?",
+        "saved_at": "2026-12-21T09:30:00Z",
+        "url": "https://www.reddit.com/r/bikewrench/comments/sample1/",
+        "state": "here"
+      },
+      "entry": {
+        "id": "e0000000006",
+        "title": "链条上油看声音，不看公里"
+      },
+      "can_undo": true,
+      "did": [
+        {
+          "what": "new_topic",
+          "topic": {
+            "id": "n0000000308",
+            "name": "链条多久上一次油",
+            "path": [
+              "骑行",
+              "保养"
+            ]
+          },
+          "text": "新建主题"
+        }
+      ]
+    },
+    {
+      "id": "r0000000005",
+      "at": "2026-12-20T12:00:00Z",
+      "by": "user",
+      "kind": "edit",
+      "can_undo": true,
+      "did": [
+        {
+          "what": "rename",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "「咖啡发酸」改成「手冲发酸怎么调」"
+        }
+      ]
+    },
+    {
+      "id": "r0000000004",
+      "at": "2026-12-20T02:31:00Z",
+      "by": "ai",
+      "kind": "settle",
+      "item": {
+        "key": "wechat/2247480001_1",
+        "id": 104,
+        "source": "wechat",
+        "source_id": "2247480001_1",
+        "author": "每日一杯",
+        "title": "十五克豆子，两分半：一张表看懂手冲",
+        "saved_at": "2026-12-20T02:10:00Z",
+        "url": "https://mp.weixin.qq.com/s/sample-brew-table",
+        "state": "here"
+      },
+      "entry": {
+        "id": "e0000000004",
+        "title": "一张表：多少豆子、多少水、滴多久"
+      },
+      "can_undo": true,
+      "did": [
+        {
+          "what": "add",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "补充「时间」"
+        },
+        {
+          "what": "support",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "「先磨细」又有一条收藏这么说"
+        },
+        {
+          "what": "new_topic",
+          "topic": {
+            "id": "n0000000303",
+            "name": "闷蒸要不要做",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "新建主题"
+        }
+      ]
+    },
+    {
+      "id": "r0000000003",
+      "at": "2026-12-11T14:58:00Z",
+      "by": "ai",
+      "kind": "settle",
+      "item": {
+        "key": "xhs/6900000000000000000000a1",
+        "source": "xhs",
+        "source_id": "6900000000000000000000a1",
+        "author": "楼下咖啡",
+        "title": "咖啡太酸？加一点盐就行",
+        "saved_at": "2026-12-11T14:40:00Z",
+        "url": "https://www.xiaohongshu.com/explore/6900000000000000000000a1",
+        "state": "deleted",
+        "stats": {
+          "saves": 210
+        }
+      },
+      "entry": {
+        "id": "e0000000003",
+        "title": "咖啡里加盐能不能去酸"
+      },
+      "can_undo": true,
+      "did": [
+        {
+          "what": "correct",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "更正：加盐去不了酸"
+        }
+      ]
+    },
+    {
+      "id": "r0000000002",
+      "at": "2026-12-09T11:20:00Z",
+      "by": "ai",
+      "kind": "settle",
+      "item": {
+        "key": "youtube/sample00001",
+        "id": 102,
+        "source": "youtube",
+        "source_id": "sample00001",
+        "author": "Brew Notes",
+        "title": "Water temperature, explained with twelve cups",
+        "saved_at": "2026-12-09T11:05:00Z",
+        "url": "https://www.youtube.com/watch?v=sample00001",
+        "state": "here",
+        "stats": {
+          "views": 88000
+        }
+      },
+      "entry": {
+        "id": "e0000000002",
+        "title": "水温：十二杯对着喝的结果"
+      },
+      "can_undo": true,
+      "did": [
+        {
+          "what": "add",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "补充「水温」"
+        },
+        {
+          "what": "dispute",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "要不要用刚烧开的水，出现不同说法"
+        },
+        {
+          "what": "new_topic",
+          "topic": {
+            "id": "n0000000302",
+            "name": "水温多少合适",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "新建主题"
+        }
+      ]
+    },
+    {
+      "id": "r0000000001",
+      "at": "2026-12-02T03:40:00Z",
+      "by": "ai",
+      "kind": "settle",
+      "item": {
+        "key": "x/9000000000000000101",
+        "id": 101,
+        "source": "x",
+        "source_id": "9000000000000000101",
+        "author": "豆子记录员",
+        "title": "手冲总是酸，我只改了一样就好了",
+        "saved_at": "2026-12-02T03:20:00Z",
+        "url": "https://x.com/bean_notes/status/9000000000000000101",
+        "state": "here",
+        "stats": {
+          "views": 52000,
+          "saves": 1300
+        }
+      },
+      "entry": {
+        "id": "e0000000001",
+        "title": "手冲发酸，先磨细一格"
+      },
+      "can_undo": false,
+      "undone_at": "2026-12-02T04:00:00Z",
+      "did": [
+        {
+          "what": "new_topic",
+          "topic": {
+            "id": "n0000000301",
+            "name": "手冲发酸怎么调",
+            "path": [
+              "咖啡",
+              "冲煮",
+              "手冲"
+            ]
+          },
+          "text": "新建主题"
+        }
+      ]
+    }
+  ]
+}

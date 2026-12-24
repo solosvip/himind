@@ -37,7 +37,7 @@ public enum WindowAPI {
     /// 和给本机其他程序用（ModelSharingAPI）、「开始使用」清单（StartAPI）、按意思搜（SemanticAPI）、设置的「统计」（StatsAPI）。推送由外框自己去等，插件的收件网页碰不到
     public static let forwarded: Set<String> = Set([items, lookup, counts, ItemDetail.path, ContentPaths.path, SavedArticle.path, NoteAPI.path,
                                                     MediaDetail.path])
-        .union(MarkAPI.paths).union(CategoryAPI.paths)
+        .union(MarkAPI.paths).union(CategoryAPI.paths).union(KnowledgeAPI.paths)
         .union(AuthorAPI.paths).union(TrashAPI.paths).union(CommentAPI.paths).union(FilingAPI.paths).union(ReasonAPI.paths)
         .union(FindAPI.paths)
         .union(SettingsAPI.paths).union(AIModelAPI.paths).union(ChatGPTAPI.paths)
@@ -264,14 +264,17 @@ public enum WindowAPI {
         public var changed: [Int64]?
         /// 分类名单也变了，再要一遍；没变不写
         public var categories: Bool?
+        /// 知识库动到的几页（主题、条目、方向各自的号）：开着知识库那几页的照它重取；没变不写
+        public var knowledge: [String]?
         /// 后台的进程号：窗口一连上就知道，后台卡住时信号发给谁（旧后台不说）。只给外框用，不转给网页
         public var pid: Int32?
 
-        public init(instance: String, seq: Int, changed: [Int64]?, categories: Bool? = nil, pid: Int32? = nil) {
+        public init(instance: String, seq: Int, changed: [Int64]?, categories: Bool? = nil, knowledge: [String]? = nil, pid: Int32? = nil) {
             self.instance = instance
             self.seq = seq
             self.changed = changed
             self.categories = categories
+            self.knowledge = knowledge
             self.pid = pid
         }
     }

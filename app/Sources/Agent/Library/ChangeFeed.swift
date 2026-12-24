@@ -24,6 +24,8 @@ final class ChangeFeed: Sendable {
         /// nil：不是哪条收藏，是分类名单变了（新建、改名、图标、说明、删掉、顺序、挪上一层；待定第 140 张）
         var id: Int64?
         var content: Bool
+        /// 知识库动到的几页（主题、条目、方向各记自己的号）；这一笔是知识库的才有
+        var knowledge: [String]?
     }
 
     /// 收件取回话前记下位置，写回时复用同一份变化记录核对，不另建一套版本表。
@@ -48,6 +50,11 @@ final class ChangeFeed: Sendable {
     /// 分类名单变了：开着的窗口都再要一遍。从窗口外面改的（AI 经本地接口、别的窗口）不说，它就一直不知道
     func recordCategories() {
         add([Change(id: nil, content: false)])
+    }
+
+    /// 知识库变了（沉淀、拆解、经本地接口改的）：开着知识库那几页的窗口照这几个号重取
+    func recordKnowledge(_ ids: [String]) {
+        if !ids.isEmpty { add([Change(id: nil, content: false, knowledge: ids)]) }
     }
 
     private func add(_ changes: [Change]) {
@@ -106,7 +113,10 @@ final class ChangeFeed: Sendable {
             var ids: [Int64] = []
             let fresh = state.changes[(after - oldest)...]
             for id in fresh.compactMap(\.id) where !ids.contains(id) { ids.append(id) }
-            return WindowAPI.Events(instance: instance, seq: state.seq, changed: ids, categories: fresh.contains { $0.id == nil } ? true : nil)
+            var pages: [String] = []
+            for id in fresh.flatMap({ $0.knowledge ?? [] }) where !pages.contains(id) { pages.append(id) }
+            return WindowAPI.Events(instance: instance, seq: state.seq, changed: ids,
+                                    categories: fresh.contains { $0.id == nil && $0.knowledge == nil } ? true : nil, knowledge: pages.isEmpty ? nil : pages)
         }
     }
 }

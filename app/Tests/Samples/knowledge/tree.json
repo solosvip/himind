@@ -1,0 +1,340 @@
+{
+  "_说明": "整棵树：GET /v1/knowledge/tree，左栏和全景用。内容全是编的",
+  "totals": {
+    "items": 7,
+    "entries": 13,
+    "topics": 8,
+    "written": 5
+  },
+  "waiting": 3,
+  "recent": [
+    {
+      "id": "n0000000308",
+      "name": "链条多久上一次油",
+      "items": 1,
+      "written": true,
+      "updated_at": "2026-12-21T09:52:00Z"
+    },
+    {
+      "id": "n0000000303",
+      "name": "闷蒸要不要做",
+      "items": 1,
+      "written": false,
+      "updated_at": "2026-12-20T02:33:00Z"
+    },
+    {
+      "id": "n0000000301",
+      "name": "手冲发酸怎么调",
+      "items": 4,
+      "written": true,
+      "updated_at": "2026-12-20T02:31:00Z"
+    },
+    {
+      "id": "n0000000307",
+      "name": "叶子发黄，是水多还是水少",
+      "items": 1,
+      "written": false,
+      "updated_at": "2026-12-12T08:16:00Z"
+    }
+  ],
+  "trunks": [
+    {
+      "id": "n0000000001",
+      "kind": "trunk",
+      "name": "咖啡",
+      "takes": "在家做咖啡：豆子、器具、冲法",
+      "excludes": "开店、拿它挣钱",
+      "topics": 5,
+      "items": 4,
+      "updated_at": "2026-12-20T02:33:00Z",
+      "children": [
+        {
+          "id": "n0000000011",
+          "kind": "branch",
+          "name": "冲煮",
+          "topics": 4,
+          "items": 4,
+          "updated_at": "2026-12-20T02:33:00Z",
+          "children": [
+            {
+              "id": "n0000000111",
+              "kind": "twig",
+              "name": "手冲",
+              "topics": 3,
+              "items": 4,
+              "updated_at": "2026-12-20T02:33:00Z",
+              "children": [],
+              "list": [
+                {
+                  "id": "n0000000301",
+                  "name": "手冲发酸怎么调",
+                  "items": 4,
+                  "written": true,
+                  "updated_at": "2026-12-20T02:31:00Z",
+                  "facets": 4,
+                  "heaps": [
+                    [
+                      0,
+                      1
+                    ],
+                    [
+                      1,
+                      2
+                    ],
+                    [
+                      2,
+                      1
+                    ]
+                  ]
+                },
+                {
+                  "id": "n0000000302",
+                  "name": "水温多少合适",
+                  "items": 1,
+                  "written": true,
+                  "updated_at": "2026-12-09T11:22:00Z",
+                  "facets": 2,
+                  "heaps": [
+                    [
+                      1,
+                      1
+                    ]
+                  ]
+                },
+                {
+                  "id": "n0000000303",
+                  "name": "闷蒸要不要做",
+                  "items": 1,
+                  "written": false,
+                  "updated_at": "2026-12-20T02:33:00Z",
+                  "facets": 1,
+                  "heaps": [
+                    [
+                      2,
+                      1
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "n0000000112",
+              "kind": "twig",
+              "name": "意式",
+              "topics": 1,
+              "items": 1,
+              "updated_at": "2026-12-02T03:44:00Z",
+              "children": [],
+              "list": [
+                {
+                  "id": "n0000000304",
+                  "name": "浓缩流得太快怎么办",
+                  "items": 1,
+                  "written": false,
+                  "updated_at": "2026-12-02T03:44:00Z",
+                  "facets": 1,
+                  "heaps": [
+                    [
+                      0,
+                      1
+                    ]
+                  ]
+                }
+              ]
+            }
+          ],
+          "list": []
+        },
+        {
+          "id": "n0000000012",
+          "kind": "branch",
+          "name": "豆子",
+          "topics": 1,
+          "items": 1,
+          "updated_at": "2026-12-02T03:46:00Z",
+          "children": [],
+          "list": [
+            {
+              "id": "n0000000305",
+              "name": "豆子放多久还能喝",
+              "items": 1,
+              "written": true,
+              "updated_at": "2026-12-02T03:46:00Z",
+              "facets": 2,
+              "heaps": [
+                [
+                  0,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "list": []
+    },
+    {
+      "id": "n0000000002",
+      "kind": "trunk",
+      "name": "阳台种菜",
+      "takes": "楼房阳台上种得活的菜和香草",
+      "excludes": "大田、大棚",
+      "topics": 2,
+      "items": 1,
+      "updated_at": "2026-12-12T08:16:00Z",
+      "children": [
+        {
+          "id": "n0000000021",
+          "kind": "branch",
+          "name": "光照",
+          "topics": 1,
+          "items": 1,
+          "updated_at": "2026-12-12T08:15:00Z",
+          "children": [],
+          "list": [
+            {
+              "id": "n0000000306",
+              "name": "朝北的阳台能种什么",
+              "items": 1,
+              "written": true,
+              "updated_at": "2026-12-12T08:15:00Z",
+              "facets": 2,
+              "heaps": [
+                [
+                  1,
+                  1
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "n0000000022",
+          "kind": "branch",
+          "name": "浇水",
+          "topics": 1,
+          "items": 1,
+          "updated_at": "2026-12-12T08:16:00Z",
+          "children": [],
+          "list": [
+            {
+              "id": "n0000000307",
+              "name": "叶子发黄，是水多还是水少",
+              "items": 1,
+              "written": false,
+              "updated_at": "2026-12-12T08:16:00Z",
+              "facets": 1,
+              "heaps": [
+                [
+                  1,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "list": []
+    },
+    {
+      "id": "n0000000003",
+      "kind": "trunk",
+      "name": "骑行",
+      "takes": "自行车的保养、装备、路线",
+      "excludes": "摩托车、电动车",
+      "topics": 1,
+      "items": 1,
+      "updated_at": "2026-12-21T09:52:00Z",
+      "children": [
+        {
+          "id": "n0000000031",
+          "kind": "branch",
+          "name": "保养",
+          "topics": 1,
+          "items": 1,
+          "updated_at": "2026-12-21T09:52:00Z",
+          "children": [],
+          "list": [
+            {
+              "id": "n0000000308",
+              "name": "链条多久上一次油",
+              "items": 1,
+              "written": true,
+              "updated_at": "2026-12-21T09:52:00Z",
+              "facets": 1,
+              "heaps": [
+                [
+                  3,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "list": []
+    }
+  ],
+  "river": {
+    "grain": "week",
+    "heaps": [
+      {
+        "start": "2026-11-30",
+        "items": 1,
+        "loose": 0
+      },
+      {
+        "start": "2026-12-07",
+        "items": 3,
+        "loose": 0
+      },
+      {
+        "start": "2026-12-14",
+        "items": 1,
+        "loose": 0
+      },
+      {
+        "start": "2026-12-21",
+        "items": 2,
+        "loose": 1
+      }
+    ],
+    "flows": [
+      {
+        "node": "n0000000011",
+        "heap": 0,
+        "items": 1
+      },
+      {
+        "node": "n0000000011",
+        "heap": 1,
+        "items": 2
+      },
+      {
+        "node": "n0000000011",
+        "heap": 2,
+        "items": 1
+      },
+      {
+        "node": "n0000000012",
+        "heap": 0,
+        "items": 1
+      },
+      {
+        "node": "n0000000021",
+        "heap": 1,
+        "items": 1
+      },
+      {
+        "node": "n0000000022",
+        "heap": 1,
+        "items": 1
+      },
+      {
+        "node": "n0000000031",
+        "heap": 3,
+        "items": 1
+      }
+    ]
+  }
+}

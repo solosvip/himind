@@ -40,6 +40,8 @@ actor Library {
     var pluginStuckWritten: Bool?
     /// 语义索引（搜索第 05 张）：每条收藏切好的几段和向量，核心库之外单独一个库（Library+Semantic.swift）
     let semanticIndex: SemanticIndex
+    /// 知识库（Library+Knowledge）：树的数记在它里面，整个资料库只开这一个
+    let knowledge: KnowledgeStore
     /// 统计页「AI 处理」读视频文字时记着上回读的，只重读改过的（统计页第 03 张）
     let transcriptTallies = TranscriptTallies()
     /// 后台这次什么时候开起来的（统计页「后台与备份」的运行时间，第 05 张）：资料库在后台一开起来就打开，就拿打开它的这一刻算
@@ -97,6 +99,9 @@ actor Library {
         Self.clearUnfinishedFile(database, root: root)
         Self.clearDiscarded(root: root)
         semanticIndex = try SemanticIndex(folder: root.appending(path: Area.database.rawValue).appending(path: SemanticIndex.folderName))
+        knowledge = database.attachKnowledge(root: root)
+        knowledge.changed = { [changes] in changes.recordKnowledge($0) }
+        knowledge.fileSplits()  // 上回没写成的、后来并过的几条
     }
 
     /// 收下一条。已有的：保存答「已存过」、不动它；重新抓取把新内容合进原始数据，阅读状态这些不碰。

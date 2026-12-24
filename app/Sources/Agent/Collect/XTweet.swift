@@ -120,6 +120,9 @@ struct XTweet: Sendable {
         return stats.hasValues ? stats : nil
     }
 
+    /// 多少人存进了书签
+    var bookmarks: Int64? { raw["legacy"]["bookmark_count"].int ?? raw["legacy"]["bookmark_count"].string.flatMap(Int64.init) }
+
     /// X 给的正文里 & < > 写成了 &amp; &lt; &gt;
     static func decodingEntities(_ text: String) -> String {
         text.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&amp;", with: "&")

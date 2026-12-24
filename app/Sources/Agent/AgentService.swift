@@ -204,6 +204,7 @@ struct AgentService: Sendable {
             let settings = SettingsRoutes(library: library, downloads: downloads, storage: storage, bundledPlugin: bundledPlugin)
             let marks = MarkRoutes(library: library)
             let categories = CategoryRoutes(library: library)
+            let knowledge = KnowledgeRoutes(library: library)
             let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)
             let authors = AuthorRoutes(library: library)
             let comments = CommentRoutes(library: library)
@@ -248,6 +249,7 @@ struct AgentService: Sendable {
                 if WindowAPI.paths.contains(request.path) { return await window.handle(request) }
                 if MarkAPI.paths.contains(request.path) { return await marks.handle(request) }
                 if CategoryAPI.paths.contains(request.path) { return await categories.handle(request) }
+                if KnowledgeAPI.paths.contains(request.path) { return await knowledge.handle(request) }
                 if TrashAPI.paths.contains(request.path) { return await trash.handle(request) }
                 if AuthorAPI.paths.contains(request.path) { return await authors.handle(request) }
                 if CommentAPI.paths.contains(request.path) { return await comments.handle(request) }

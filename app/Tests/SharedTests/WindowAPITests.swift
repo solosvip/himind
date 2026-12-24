@@ -52,6 +52,7 @@ import Testing
         // 自动分类没成的有几条、再试一次（技能这条线第 12 张）、收藏原因（第 14 张）、图文的详情（公众号这条线第 08 张，小绿书）也转
         // 公众号原版里点了一段视频（公众号这条线第 20 张）、平台视频的详情（抖音这条线第 02 张）也转
         // YouTube 工具下好没有、检查更新（YouTube这条线第 08 张）也转
+        // 知识库看和改的几条（知识库第 01 张）也转
         #expect(WindowAPI.forwarded == Set(["/v1/items", "/v1/items/lookup", "/v1/items/counts", "/v1/items/detail", "/v1/items/paths",
                                                 "/v1/items/article", "/v1/items/note", "/v1/items/media", "/v1/items/mark", "/v1/items/tallies",
                                             "/v1/categories", "/v1/categories/rename", "/v1/categories/icon", "/v1/categories/note", "/v1/categories/delete",
@@ -76,7 +77,7 @@ import Testing
                                           "/v1/reasons", "/v1/reasons/rename", "/v1/reasons/remove",
                                           "/v1/reasons/order", "/v1/reasons/mark", "/v1/reasons/filling",
                                           "/v1/finds", "/v1/finds/start", "/v1/finds/stop", "/v1/finds/close"])
-            .union(["/v1/youtube-tools"])
+            .union(["/v1/youtube-tools"]).union(KnowledgeAPI.paths)
             // 拖进窗口时蒙层要知道现在收哪几种（电脑上的文件第 01 张）；收文件那条（add）外框自己叫后台，不转
             .union(["/v1/local-files/kinds"]))
     }

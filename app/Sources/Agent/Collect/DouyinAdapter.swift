@@ -47,6 +47,8 @@ struct DouyinAdapter: SourceAdapter {
 
     func authorURL(id: String, handle: String) -> String { DouyinAweme.host + "/user/" + id }
 
+    func saves(in raw: JSONValue) -> Int? { (try? DouyinAweme(raw["raw"], playHost: playHost))?.collects }
+
     /// 视频详情（/v1/items/media）：简介是文字里标题后面那些；视频下好的放本机那一份，没下的放只带视频编号的地址（不带来路也放得出来）；
     /// 资料库还没记这个文件（刚收下）也放原地址。画面比例照视频自己的宽高，页面没写是 nil（窗口照抖音的竖屏排）。
     /// 视频是哪个文件、下没下（第 03 张）：详情的「⋯」和右键菜单照它写单独下载、删除已下载的

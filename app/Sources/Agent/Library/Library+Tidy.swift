@@ -212,6 +212,8 @@ extension Library {
         for name in try database.downloads.remoteFiles(item: item).keys {
             for kind in Contents.File.Kind.folders { try? FileManager.default.removeItem(at: folder.appending(path: kind).appending(path: name)) }
         }
+        // 旧 Mac 并过来的带着拆解结果（.拆解.json）：照它认回知识库。认不回来不连累收藏放回去
+        do { try knowledge.adopt(item, in: folder, at: now()) } catch { AgentLog.write("知识库：\(relative) 的拆解结果没认回来：\(error)") }
         return item
     }
 
