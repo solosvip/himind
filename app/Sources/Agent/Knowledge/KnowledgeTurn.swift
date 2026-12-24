@@ -30,6 +30,8 @@ final class KnowledgeTurn {
     /// touched 里有的、这一回更新记录里说过的（主题和那一句）：删一个方向一回动几千页，拿数组查、回库里查都是平方级
     private var seen: Set<String> = []
     private var spoken: Set<[String]> = []
+    /// 查过挂在哪些主题上的条目：一回里只查一次，后来新长上去、拿掉的依据自己会记它那个主题
+    private var looked: Set<String> = []
     /// 动到了哪几条收藏的条目（kb_items 的编号）：收尾时记下，收藏文件夹里那一份要重写
     private var items: Set<Int64> = []
     /// 更新记录里写了几句
@@ -236,6 +238,7 @@ final class KnowledgeTurn {
             touch(id)
             if let item = row["item"]?.integer { items.insert(item) }
             // 主题页上写着撑着它的条目叫什么、移出去没有
+            guard looked.insert(id).inserted else { return }
             for found in try database.rows("""
                 SELECT DISTINCT n.parent FROM kb_sayings s JOIN kb_supports u ON u.saying = s.id JOIN kb_claims c ON c.id = u.claim
                   JOIN kb_nodes n ON n.id = c.facet WHERE s.entry = ?
