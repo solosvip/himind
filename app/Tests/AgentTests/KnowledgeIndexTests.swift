@@ -23,6 +23,14 @@ import Testing
         "SELECT a, b FROM kb_related WHERE a = ?1 OR b = ?1",
         "SELECT id FROM kb_sayings WHERE waiting = ?",
         "SELECT i.folder FROM kb_items k JOIN items i ON i.id = k.item_id WHERE k.filed IS NULL AND k.item_id IS NOT NULL",
+        // 等着写的主题、主题里等着写的几面；退一回时跟着退的几回正文
+        KnowledgeStore.unwrittenTopics,
+        KnowledgeStore.unwrittenFacets,
+        KnowledgeStore.laterTurns,
+        "SELECT id FROM kb_turns WHERE id = ? OR undone_by = ?",
+        "SELECT c.facet, u.relation FROM kb_supports u JOIN kb_claims c ON c.id = u.claim WHERE u.saying = ?",
+        "SELECT 1 FROM kb_nodes f JOIN kb_claims c ON c.facet = f.id AND c.gone_at IS NULL WHERE f.parent = ? AND f.gone_at IS NULL LIMIT 1",
+        "SELECT id, gone_at FROM kb_nodes WHERE parent = ? AND kind = 'facet' AND name = ? ORDER BY gone_at IS NOT NULL LIMIT 1",
     ]
 
     @Test("一句句问数据库打算怎么找：都照索引找，没有一句从头翻", arguments: queries) func byKey(sql: String) async throws {

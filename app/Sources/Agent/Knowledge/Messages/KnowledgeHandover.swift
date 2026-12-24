@@ -88,7 +88,7 @@ extension Knowledge {
                 case branch
                 /// 新建主题：to、name
                 case topic
-                /// 主题里添一面：topic、name
+                /// 主题里添一面：topic、name。first 是排在最前头
                 case facet
                 /// 添一句说法：facet、said（条目里的哪一句）、text、kind。mark、why、checked 可以不写：观点记 opinion，别的记 single。
                 /// 查证时改对的一句没有哪条收藏这么说：不写 said，这时 text、checked 不能空
@@ -97,8 +97,10 @@ extension Knowledge {
                 case support
                 /// 查证过了，换标记：claim、mark、why、checked。大意对、数旧了的带上 text，把字改准
                 case check
-                /// 写一面的那一段（有了就重写）：facet、text
+                /// 写一面的那一段（有了就重写）：facet、text。引到的几句记成写进正文了
                 case write
+                /// 一句没写进正文：claim、why
+                case unused
                 /// 写主题的一句话：topic、text
                 case line
                 /// 还缺什么：topic、text、why
@@ -143,10 +145,11 @@ extension Knowledge {
             var excludes: String?
             var trunk: Trunk?
             var ref: String?
+            var first: Bool?
         }
 
-        /// 从哪个条目来
-        var entry: String
+        /// 从哪个条目来；没写的是照树上的说法写正文，这一回不进「最近更新」，只在那个主题的更新记录里
+        var entry: String?
         var model: String
         /// 更新记录里那几句由「存」照这几步写。一句说法正在待归类里、又被 claim 或 support 指着的，自己离开那一格
         var ops: [Step]

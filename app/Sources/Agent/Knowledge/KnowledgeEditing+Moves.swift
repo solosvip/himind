@@ -26,6 +26,7 @@ extension KnowledgeEditing {
         let last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_claims WHERE facet = ?", [.text(facet)])[0][0]
         try turn.stale(citing: id, onPageOf: claim.facet)
         try turn.update(.claims, id, ["facet": .text(facet), "position": last, "mine": placed(claim.row), "updated_at": .text(turn.stamp)])
+        try turn.reconsider(moved: id, to: facet)
         try turn.stale(facet: facet)
         try turn.sweep(facet: claim.facet, into: facet)
         let text = KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row))
