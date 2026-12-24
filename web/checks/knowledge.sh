@@ -169,9 +169,9 @@ ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1
 ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click()" >/dev/null
 ab wait --fn "document.querySelectorAll('.kt-limb .kt-group').length > 0" >/dev/null 2>&1 || true
 ab eval "[...document.querySelectorAll('.kt-group span')].find((el) => el.textContent === '冲煮').click()" >/dev/null
-ab wait --fn "[...document.querySelectorAll('.kt-group span')].some((el) => el.textContent === '入门')" >/dev/null 2>&1 || true
-ab eval "[...document.querySelectorAll('.kt-group span')].find((el) => el.textContent === '入门').click()" >/dev/null
-ab wait --fn "document.querySelector('.list-pane .tb-crumb')?.textContent.endsWith('入门')" >/dev/null 2>&1 || true
+ab wait --fn "[...document.querySelectorAll('.kt-group span')].some((el) => el.textContent === '冲煮入门')" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.kt-group span')].find((el) => el.textContent === '冲煮入门').click()" >/dev/null
+ab wait --fn "document.querySelector('.list-pane .tb-crumb')?.textContent.endsWith('冲煮入门')" >/dev/null 2>&1 || true
 ab eval "(() => { const s = document.querySelector('.kt-limb .kt-scroll'); s.scrollTop = s.scrollHeight; })()" >/dev/null
 expect "长名单滚到底：最后一行整个露在提问框上头（防：最后几个主题被挡住、点不到）" \
   "(() => { const rows = [...document.querySelectorAll('.kt-limb .kt-row')], ask = document.querySelector('.kt-limb .kt-ask').getBoundingClientRect();
