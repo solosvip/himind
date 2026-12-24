@@ -52,7 +52,7 @@ actor ExtractTrials {
             let source = try await library.extractSource(item)
             let run = ExtractRun(asker: asker, name: name, instructions: instructions, settles: settles, head: source.head, body: source.body)
             switch await run.run().outcome {
-            case .unreadable: return .init(state: .failed, why: "AI 回的内容读不懂")
+            case .unreadable: return .init(state: .failed, why: "无法识别 AI 的回复")
             case .failed(let failure): return .init(state: .failed, why: failure.plain)
             case .answer(let answer):
                 let checked = try await library.checkSplit(.init(item: source.key, textVersion: source.version, direction: "", directionVersion: "",

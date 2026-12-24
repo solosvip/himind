@@ -24,11 +24,11 @@ export interface FakeReply {
 export function answerList(items: readonly WireItem[], path: string, params: URLSearchParams, all: readonly Category[] = []): FakeReply | null {
   const source = params.get('source');
   const filter = params.get('filter');
-  if ((path === ITEMS_PATH || path === COUNTS_PATH) && filter !== null && filter !== 'unread' && filter !== 'starred' && filter !== 'kb') {
-    return { status: 400, body: { error: 'filter 只能是 unread、starred、kb' } };
+  if ((path === ITEMS_PATH || path === COUNTS_PATH) && filter !== null && filter !== 'unread' && filter !== 'starred') {
+    return { status: 400, body: { error: 'filter 只能是 unread、starred' } };
   }
   // 只要未读、标星的（第 12 张工单）：和后台一样，列表、时间轴都只数这一类
-  const kept = (item: WireItem) => (filter === 'unread' ? !item.read : filter === 'starred' ? item.starred === true : filter === 'kb' ? item.kb !== undefined : true);
+  const kept = (item: WireItem) => (filter === 'unread' ? !item.read : filter === 'starred' ? item.starred === true : true);
   const category = params.get('category');
   if ((path === ITEMS_PATH || path === COUNTS_PATH) && category !== null && category !== 'none' && !(Number(category) > 0)) return { status: 400, body: { error: 'category 要分类的编号，尚未归类写 none' } };
   // none 是尚未归类：一个分类都没进的（待定第 31 张）

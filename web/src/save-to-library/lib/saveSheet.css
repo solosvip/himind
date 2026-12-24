@@ -1,0 +1,109 @@
+/* 存到知识库的小窗：最上面是要存哪一条，中间一行一个方向，底下一句为什么。字和勾选框的左边线都和窗口标题对齐 */
+.save-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-bottom: var(--sp-12);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+.save-item-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 勾那几行往两边各伸出自己的内边距：勾选框对齐标题，悬停的灰底比字宽一圈 */
+.save-list { display: flex; flex-direction: column; gap: var(--sp-2); margin-inline: calc(-1 * var(--sp-8)); }
+
+/* 只给方向自己的图标上色：勾选框里那个勾是白的。图标有宽有窄，摆在一样宽的一列里，名字才对得齐 */
+.save-row > .icon { display: flex; flex: none; justify-content: center; width: var(--lead-w); color: var(--c-icon); }
+.save-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.save-split { flex: none; font: var(--type-caption); color: var(--c-text-2); }
+
+.save-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 1lh;
+  margin: var(--sp-12) 0 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.save-line + .save-line { margin-top: var(--sp-6); }
+.save-line .icon { flex: none; color: var(--c-icon); }
+
+/* 底下左边那一句：开不了始的原因，后面跟「前往设置」 */
+.save-why { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); }
+.save-why[data-tone='error'] { color: var(--c-danger-text); }
+
+/* 进度窗口：一件一块，细线隔开 */
+.save-jobs { margin: 0; padding: 0; list-style: none; }
+.save-job { padding: var(--sp-12) 0; }
+.save-job:first-child { padding-top: 0; }
+.save-job + .save-job { box-shadow: inset 0 var(--line-box) 0 var(--c-hairline); }
+.save-job-head { display: flex; align-items: center; gap: var(--sp-8); }
+.save-job-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--type-ui-strong);
+  color: var(--c-text);
+}
+.save-job-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-6);
+  margin: var(--sp-4) 0 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+.save-job-state[data-tone='error'] { color: var(--c-danger-text); }
+.save-job-results { margin: var(--sp-6) 0 0; padding: 0; list-style: none; font: var(--type-caption); color: var(--c-text-2); }
+.save-job-results > li + li { margin-top: var(--sp-2); }
+/* 点得过去的行：和小窗里勾方向那几行一样高、一样伸出去一点，图标那一列和标题左边对齐 */
+.save-go {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  width: calc(100% + 2 * var(--sp-8));
+  min-height: var(--h-prop-row);
+  margin-inline: calc(-1 * var(--sp-8));
+  padding: 0 var(--sp-8);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: var(--type-ui);
+  text-align: left;
+  color: var(--c-text);
+  cursor: default;
+  transition: background var(--dur-fast);
+}
+.save-go:hover { background: var(--c-hover); }
+.save-go > .icon, .save-leaf { display: flex; flex: none; justify-content: center; width: var(--lead-w); color: var(--c-icon); }
+.save-leaf { height: var(--sp-16); fill: var(--c-kb-leaf-4); }
+.save-go-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.save-go-note { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--c-text-2); }
+.save-job-note { margin-top: var(--sp-4); }
+.save-dropped { margin-top: var(--sp-6); }
+.save-dropped .save-job-results { color: var(--c-text); }
+.save-dropped-why { display: block; color: var(--c-text-2); }
+.save-heard { margin-top: var(--sp-4); }
+.save-heard-text {
+  max-height: var(--save-heard-max-h);
+  margin: var(--sp-6) 0 0;
+  padding: var(--sp-8) var(--sp-12);
+  overflow: auto;
+  border-radius: var(--r-row);
+  background: var(--c-fill);
+  font: var(--type-caption);
+  color: var(--c-text);
+  white-space: pre-wrap;
+}

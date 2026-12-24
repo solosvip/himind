@@ -8,6 +8,8 @@ export interface Editing {
   id: string;
   /** 上次没存成时打的字，接着改用 */
   draft?: string;
+  /** 点「编辑」那一刻这一段、这一句原来的字：〔1〕指哪条说法、有没有改过都照它算（后台这时可能把正文重写了） */
+  base?: string;
 }
 
 const store = createStore<Editing | null>(null);

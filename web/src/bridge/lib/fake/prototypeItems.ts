@@ -7,8 +7,6 @@ import type { PrototypeAuthor, PrototypeExtras } from './fakeDetail';
 import { face, picture } from './pictures';
 
 interface PrototypeItem {
-  /** 新原型里的编号（t05），知识库条目的出处写的是它 */
-  id?: string;
   source: string;
   author: string;
   /** 「2026-10-18 09:42」，本地时间 */
@@ -52,16 +50,10 @@ export function prototypeExtras(data: unknown): { extras: Map<number, PrototypeE
   return { extras, authors: prototype?.authors ?? {} };
 }
 
-/** 后几段才接的（第 34 张工单，?sources=all 时用）：新原型里推文的编号（t05）对应假外框的哪个编号，哪几条还在整理、抓取失败 */
-export function prototypeLater(data: unknown): { ids: Map<string, number>; proc: Map<number, 'running' | 'failed'> } {
+/** 后几段才接的（第 34 张工单，?sources=all 时用）：新原型的推文里哪几条还在整理、抓取失败（照假外框的编号） */
+export function prototypeLater(data: unknown): Map<number, 'running' | 'failed'> {
   const tweets = ((data as { items?: PrototypeItem[] } | undefined)?.items ?? []).filter((item) => item.source === 'tweet');
-  const ids = new Map<string, number>();
-  const proc = new Map<number, 'running' | 'failed'>();
-  tweets.forEach((item, index) => {
-    if (item.id) ids.set(item.id, index + 1);
-    if (item.proc === 'running' || item.proc === 'failed') proc.set(index + 1, item.proc);
-  });
-  return { ids, proc };
+  return new Map(tweets.flatMap((item, index) => (item.proc === 'running' || item.proc === 'failed' ? [[index + 1, item.proc] as const] : [])));
 }
 
 export function prototypeItems(data: unknown): WireItem[] {

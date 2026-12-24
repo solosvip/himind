@@ -8,7 +8,7 @@ import { Avatar, avatarTone, Button, Picture } from '../../parts';
 import { agoText } from '../../shared';
 import './authors.css';
 
-const WORD: Record<Filter | 'all', string> = { all: '收藏', unread: '未读', starred: '星标', kb: '已入库' };
+const WORD: Record<Filter | 'all', string> = { all: '收藏', unread: '未读', starred: '星标' };
 
 export interface AuthorProfileProps {
   author: Author;

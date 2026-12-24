@@ -11,7 +11,12 @@ import type { Run } from './useChange';
 export function ClaimTools({ claim, run, nearby }: { claim: Claim; run: Run; nearby(): Promise<Ref[]> }) {
   const editing = useEditing();
   const open = editing?.kind === 'claim' && editing.id === claim.id ? editing : null;
-  const setMark = (mark: ClaimMark) => void run({ op: 'edit', id: claim.id, field: 'mark', text: mark });
+  // 类别和标记是同一个词（观点）时只写一遍
+  const about = [claim.kind === MARK_WORDS[claim.mark] ? '' : claim.kind, claim.editedFields.length ? '已编辑' : ''].filter(Boolean).join(' · ');
+  // 点的就是现在这个：不发出去，更新记录里不多一句没变化的话
+  const setMark = (mark: ClaimMark) => {
+    if (mark !== claim.mark) void run({ op: 'edit', id: claim.id, field: 'mark', text: mark });
+  };
   const marks = (event: MouseEvent<HTMLButtonElement>) =>
     openMenu(
       event.currentTarget,
@@ -38,7 +43,7 @@ export function ClaimTools({ claim, run, nearby }: { claim: Claim; run: Run; nea
     openMenu(
       at,
       [
-        { label: '改这句', onSelect: () => startEditing({ kind: 'claim', id: claim.id }) },
+        { label: '改这句', onSelect: () => startEditing({ kind: 'claim', id: claim.id, base: claim.text }) },
         { label: '移到别的主题', onSelect: () => void move(at) },
         ...claim.editedFields.map((field) => ({
           label: field === 'mark' ? '标记恢复为 AI 定的' : '恢复为 AI 写的内容',
@@ -48,9 +53,11 @@ export function ClaimTools({ claim, run, nearby }: { claim: Claim; run: Run; nea
       { align: 'end' },
     );
   };
+  const base = open?.base ?? claim.text;
   const save = async (text: string) => {
-    if (text !== claim.text) {
-      await run({ op: 'edit', id: claim.id, field: 'text', text }, { label: '接着改', run: () => startEditing({ kind: 'claim', id: claim.id, draft: text }) });
+    if (text !== base) {
+      const again = () => startEditing({ kind: 'claim', id: claim.id, draft: text, base });
+      await run({ op: 'edit', id: claim.id, field: 'text', text }, { label: '接着改', run: again });
     }
     stopEditing(claim.id);
   };
@@ -61,12 +68,12 @@ export function ClaimTools({ claim, run, nearby }: { claim: Claim; run: Run; nea
           <ClaimMarkIcon mark={claim.mark} />
           <b>{MARK_WORDS[claim.mark]}</b>
         </button>
-        <span>{claim.editedFields.length ? `${claim.kind} · 已编辑` : claim.kind}</span>
+        <span>{about}</span>
         <button type="button" className="tp-claim-more part-focus" aria-haspopup="menu" aria-label="这一句的操作" onClick={more}>
           <Icon name="more" size="sm" />
         </button>
       </header>
-      {open && <Editor value={open.draft ?? claim.text} label="这句话" onSave={(text) => void save(text)} onCancel={() => stopEditing(claim.id)} />}
+      {open && <Editor value={open.draft ?? base} label="这句话" onSave={(text) => void save(text)} onCancel={() => stopEditing(claim.id)} />}
     </>
   );
 }

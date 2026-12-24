@@ -58,6 +58,10 @@
   padding: var(--sp-12) var(--sp-24) var(--sp-20);
 }
 
+/* 中间那一块滚过了开头、还没到底（useScrollEdges.ts）：页头下沿、按钮那一排上沿各一根细线 */
+.sheet[data-above] > .sheet-head { box-shadow: var(--sh-line-bottom); }
+.sheet[data-below] > .sheet-foot { box-shadow: var(--sh-line-top); }
+
 /* 几步换着显示的（steps）里的一步：撑满窗口里的高；换一步时新的一步从右边滑进来（照新原型 入库.js），同一步里改选项不重画、不滑 */
 .sheet-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: sheet-stage-in var(--dur-swap) var(--ease-out); }
 @keyframes sheet-stage-in { from { opacity: 0; transform: translateX(var(--swap-in-x)); } }

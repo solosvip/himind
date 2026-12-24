@@ -21,7 +21,7 @@ export interface PickedRun {
   /** 彻底删除（先确认） */
   purge(items: readonly Item[]): void;
   more(items: readonly Item[], button: HTMLElement): void;
-  /** 进知识库（逐条处理，第 34 张）；知识库藏着时不给 */
+  /** 存到知识库（几条一起）；知识库藏着时不给 */
   kb?(items: readonly Item[]): void;
   /** 退出多选 */
   cancel(): void;
@@ -53,7 +53,7 @@ export function PickedTools({ items, run }: { items: readonly Item[]; run: Picke
               onClick={() => run.star(items)}
             />
             <CapButton icon="tag" label="放进分类" shortcut={key('file')} data-act="cat" onClick={(event) => run.file(items, event.currentTarget)} />
-            {run.kb && <CapButton icon="book" label="进知识库" shortcut={key('kb')} data-act="kb" onClick={() => run.kb!(items)} />}
+            {run.kb && <CapButton icon="book" label="存到知识库" shortcut={key('kb')} data-act="kb" onClick={() => run.kb!(items)} />}
             <CapButton icon="copy" label="复制路径给 AI" shortcut={key('copy')} data-act="copy" onClick={() => run.copy(items)} />
             <CapButton icon="trash" label="移到废纸篓" shortcut={key('trash')} data-act="trash" onClick={() => run.trash(items, false)} />
           </>
@@ -104,7 +104,7 @@ export function PickedStack({ items, run }: { items: readonly Item[]; run: Picke
             </Button>
             {run.kb && (
               <Button icon="book" data-act="kb" onClick={() => run.kb!(items)}>
-                进知识库
+                存到知识库
               </Button>
             )}
             <Button icon="trash" data-act="trash" onClick={() => run.trash(items, false)}>

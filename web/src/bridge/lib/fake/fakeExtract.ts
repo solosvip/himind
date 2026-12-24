@@ -1,0 +1,188 @@
+// 假外框的拆解（后台那边是 /v1/knowledge/extract…，样例 app/Tests/Samples/knowledge/extract.json）：
+// 小窗问勾哪几样、开始、进度自己一步步往下走、停下和重试、读不懂时 AI 的原话、一条收藏拆出了什么。
+// 假装的：先照默认勾「知识点」，想一下再加「提示词」；一件活走完长进知识树上现成的一个主题。
+// 检查照 __fakeShell.extract 摆：先不先说在想、开不了始的话、下一件出什么岔子。
+import type { WireItem } from '../protocol';
+import type { FakeReply } from './fakePages';
+import { fakeTree } from './fakeKnowledge';
+import { later } from './pace';
+
+export interface FakeJob {
+  id: string;
+  key: string;
+  title: string;
+  directions: string[];
+  state: 'queued' | 'reading' | 'splitting' | 'settling' | 'done' | 'failed' | 'canceled';
+  at: string;
+  ahead?: number;
+  doing?: string;
+  why?: string;
+  made?: { direction: string; entries: number }[];
+  missed?: { direction: string; why: string; heard: boolean }[];
+  dropped?: { direction: string; text: string; why: string }[];
+  grew?: { topic: { id: string; name: string }; did: string }[];
+  waiting?: number;
+}
+
+export interface FakeExtractControls {
+  /** 头一回问勾哪几样时，先说在想 */
+  thinking: boolean;
+  suggested: string[];
+  why: string | null;
+  note: string | null;
+  /** 写上字就开不了始 */
+  cannot: string | null;
+  /** 下一件开始的活：照常做完、拆到一半读不懂、整队停住（没选模型） */
+  next: 'done' | 'failed' | 'stuck';
+  /** 现在的进度，新的在前 */
+  jobs: FakeJob[];
+  /** 每一回开始发来的 */
+  started: { keys: string[]; directions: string[] }[];
+}
+
+export interface FakeExtractHooks {
+  items(): readonly WireItem[];
+  /** 知识库变了：推一声 */
+  push(ids: string[]): void;
+}
+
+const NAMES: Record<string, string> = { d0000000001: '知识点', d0000000002: '提示词', d0000000003: '写作方法', d0000000004: '选题', d0000000005: '工具' };
+const NO_MODEL = '未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择';
+/** 拆出的说法会沉淀到树上的那个方向 */
+const SETTLES = 'd0000000001';
+
+const keyOf = (item: WireItem) => `${item.source}/${item.source_id}`;
+
+/** 树上现成的第一个主题：拆完长进去的就是它，点「查看」去得了 */
+function someTopic(places: readonly { list?: unknown; children?: unknown }[]): { id: string; name: string } | null {
+  for (const place of places) {
+    const [first] = (place.list ?? []) as { id: string; name: string }[];
+    if (first) return { id: first.id, name: first.name };
+    const below = someTopic((place.children ?? []) as { list?: unknown; children?: unknown }[]);
+    if (below) return below;
+  }
+  return null;
+}
+
+export function fakeExtract(hooks: FakeExtractHooks) {
+  // 任务号每开一页从别处起：后台的号不重样，「看过了」记在浏览器里，重开一页不能撞上上一页的
+  let made = Math.floor(Math.random() * 1e8) * 10;
+  const controls: FakeExtractControls = {
+    thinking: true,
+    suggested: ['d0000000001', 'd0000000002'],
+    why: '讲了能照做的步骤，还给了一段能直接用的提示词',
+    note: null,
+    cannot: null,
+    next: 'done',
+    jobs: [],
+    started: [],
+  };
+  const patch = (id: string, over: Partial<FakeJob>) => {
+    controls.jobs = controls.jobs.map((job) => (job.id === id ? { ...job, ...over } : job));
+    hooks.push(over.state === 'done' ? [id, 'e0000000000'] : [id]);
+  };
+  const live = (id: string) => {
+    const job = controls.jobs.find((one) => one.id === id);
+    return job && job.state !== 'canceled' ? job : null;
+  };
+  /** 一步一步往下走：每一步隔一会儿，停下了就不走了 */
+  const walk = (id: string, steps: (() => Partial<FakeJob>)[]) => {
+    const [step, ...rest] = steps;
+    if (!step) return;
+    later('extract', () => {
+      if (!live(id)) return;
+      patch(id, step());
+      walk(id, rest);
+    });
+  };
+  const run = (id: string, directions: string[], outcome: FakeExtractControls['next']) => {
+    if (outcome === 'stuck') return walk(id, [() => ({ state: 'queued', why: NO_MODEL, ahead: 0 })]);
+    const splitting = directions.map((doing) => () => ({ state: 'splitting' as const, doing, ahead: 0 }));
+    if (outcome === 'failed') {
+      const missed = directions.map((direction) => ({ direction, why: '无法识别 AI 的回复', heard: true }));
+      return walk(id, [() => ({ state: 'reading', ahead: 0 }), ...splitting.slice(0, 1), () => ({ state: 'failed', why: '无法识别 AI 的回复', missed })]);
+    }
+    const settles = directions.includes(SETTLES);
+    const topic = settles ? someTopic(fakeTree(undefined, true).trunks as { list?: unknown; children?: unknown }[]) : null;
+    walk(id, [
+      () => ({ state: 'reading', ahead: 0 }),
+      ...splitting,
+      ...(settles ? [() => ({ state: 'settling' as const, doing: undefined })] : []),
+      () => ({
+        state: 'done',
+        doing: undefined,
+        made: directions.map((direction, i) => ({ direction, entries: 3 - (i % 3) })),
+        ...(topic ? { grew: [{ topic, did: '补了一段水温，多了两条来源' }], waiting: 2 } : {}),
+      }),
+    ]);
+  };
+  const start = (keys: string[], directions: string[]) => {
+    controls.started.push({ keys, directions });
+    const outcome = controls.next;
+    controls.next = 'done';
+    const fresh = keys.map((key, at): FakeJob => {
+      const item = hooks.items().find((one) => keyOf(one) === key);
+      const title = item?.lead.split('\n')[0]?.trim() || '（无文字）';
+      return { id: `j${String(++made).padStart(10, '0')}`, key, title, directions, state: 'queued', at: '2026-12-23T09:00:00Z', ahead: at };
+    });
+    controls.jobs = [...[...fresh].reverse(), ...controls.jobs];
+    setTimeout(() => hooks.push(fresh.map((job) => job.id)), 0);
+    for (const job of fresh) run(job.id, directions, outcome);
+    return fresh.map(({ id, key }) => ({ id, key }));
+  };
+  /** 做完的那几件合起来：这一条拆出了什么 */
+  const grown = (key: string) => {
+    const done = controls.jobs.filter((job) => job.key === key && job.state === 'done');
+    const entries = done.flatMap((job) =>
+      (job.made ?? []).flatMap((one) =>
+        Array.from({ length: one.entries }, (_, n) => ({
+          id: `e${one.direction.slice(-1)}${String(n).padStart(9, '0')}`,
+          title: `${job.title.slice(0, 20)}（${n + 1}）`,
+          direction: { id: one.direction, name: NAMES[one.direction] ?? '知识点', icon: 'quote' },
+        })),
+      ),
+    );
+    return { entries, none: [], topics: done.flatMap((job) => (job.grew ?? []).map((one) => ({ ...one.topic, path: [], claims: 1 }))), waiting: 0 };
+  };
+  const plan = (keys: string[], waited: boolean): FakeReply | Promise<FakeReply> => {
+    const split: Record<string, number> = {};
+    for (const one of keys.length === 1 ? grown(keys[0]!).entries : []) split[one.direction.id] = (split[one.direction.id] ?? 0) + 1;
+    const common = { split: Object.entries(split).map(([direction, entries]) => ({ direction, entries })), ...(controls.note ? { note: controls.note } : {}) };
+    const first = controls.suggested.slice(0, 1);
+    if (controls.cannot) return { status: 200, body: { checked: first, cannot: controls.cannot, ...common } };
+    if (controls.thinking && !waited) return { status: 200, body: { checked: first, thinking: true, ...common } };
+    const answer = { status: 200, body: { checked: controls.suggested, ...(controls.why ? { why: controls.why } : {}), ...common } };
+    return waited ? new Promise((done) => later('extractPlan', () => done(answer))) : answer;
+  };
+
+  return {
+    controls,
+    answer(method: string, path: string, query: URLSearchParams, raw: string | undefined): FakeReply | Promise<FakeReply> | null {
+      if (!path.startsWith('/v1/knowledge/extract') && path !== '/v1/knowledge/item') return null;
+      const sent = JSON.parse(raw || '{}') as { keys?: string[]; directions?: string[]; wait?: boolean; id?: string };
+      if (method === 'GET') {
+        if (path === '/v1/knowledge/item') return { status: 200, body: grown(query.get('key') ?? '') };
+        if (path === '/v1/knowledge/extract') return { status: 200, body: { jobs: controls.jobs } };
+        if (path === '/v1/knowledge/extract/heard') return { status: 200, body: { text: '好的，我来看看这条收藏。下面是我整理的几点：\n1. 先磨细一格\n2. ……' } };
+        return null;
+      }
+      if (path === '/v1/knowledge/extract/plan') return plan(sent.keys ?? [], !!sent.wait);
+      if (path === '/v1/knowledge/extract') {
+        if (controls.cannot) return { status: 409, body: { error: controls.cannot } };
+        return { status: 200, body: { jobs: start(sent.keys ?? [], sent.directions ?? []) } };
+      }
+      const job = controls.jobs.find((one) => one.id === sent.id);
+      if (!job) return { status: 404, body: { error: '找不到这件任务' } };
+      if (path === '/v1/knowledge/extract/cancel') {
+        patch(job.id, { state: 'canceled', doing: undefined });
+        return { status: 200, body: { id: job.id } };
+      }
+      if (path === '/v1/knowledge/extract/retry') {
+        controls.jobs = controls.jobs.filter((one) => one.id !== job.id);
+        const [again] = start([job.key], job.directions);
+        return { status: 200, body: { id: again!.id } };
+      }
+      return null;
+    },
+  };
+}

@@ -1,6 +1,6 @@
 // 玻璃上的白按钮（DESIGN.md「零件」①②③）：一颗白胶囊里装一个或几个按钮。
 // 只有图标的格子是正圆，说明写在 label 里（读屏软件念它，悬停说明也出它）；写字的格子可以带图标。
-// 开关一类的格子（标星、已入库）给 pressed：按下去是强调色，标星用星标金（tone="star"）。在做（busy）时图标换成呼吸的小点，点了不算。
+// 开关一类的格子（标星、已拆解）给 pressed：按下去是强调色，标星用星标金（tone="star"）。在做（busy）时图标换成呼吸的小点，点了不算。
 // 只有图标、要说清「现在是哪一种」的格子（文件的排法）给 trail：前面的图标说这是什么，后面的说现在是哪一种，放在一样宽的格子里，换了按钮不变宽。
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Icon, type IconName } from '../../icons';

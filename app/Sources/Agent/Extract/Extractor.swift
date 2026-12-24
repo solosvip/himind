@@ -16,7 +16,7 @@ actor Extractor {
     }
 
     static let noModel = "未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择"
-    static let downloading = "等下载完成", transcribing = "等视频转成文字"
+    static let downloading = "等下载完成", transcribing = "等待视频转成文字"
     static let trashed = "收藏已移到最近删除"
 
     private let library: Library
@@ -290,7 +290,7 @@ actor Extractor {
         case .unreadable(let heard):
             unsure += 1
             answered[mark] = nil
-            try await miss(id, direction, "AI 回的内容读不懂", heard: heard)
+            try await miss(id, direction, "无法识别 AI 的回复", heard: heard)
         case .failed(let failure):
             if let temporary = failure.temporary {
                 try await pause(id, temporary, failure.wait)
@@ -353,9 +353,9 @@ actor Extractor {
         busy += 1
         let delay = wait ?? pace.delays[min(busy, pace.delays.count) - 1]
         let said = switch temporary {
-        case .busy: "模型太忙，稍后自动继续"
+        case .busy: "模型繁忙，稍后自动继续"
         case .server: "模型服务出错，稍后自动继续"
-        case .offline: "连不上模型，连上后自动继续"
+        case .offline: "无法连接模型，恢复后自动继续"
         }
         let until = Date().addingTimeInterval(delay)
         try await library.changeExtract(id) { job in

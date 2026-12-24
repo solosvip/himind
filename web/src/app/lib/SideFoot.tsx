@@ -19,7 +19,7 @@ export function SideFoot({ shell, advanced, reach, pickModel }: SideFootProps) {
     <>
       <StartFoot shell={shell} advanced={advanced} />
       <FilingFoot shell={shell} open={(item) => reachItem(reach, item.source, item.id)} pickModel={pickModel} />
-      <TaskFoot shell={shell} tasks={tasks} reach={reach} />
+      <TaskFoot shell={shell} tasks={tasks} reach={reach} pickModel={pickModel} />
     </>
   );
 }

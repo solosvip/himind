@@ -1,6 +1,6 @@
 // 提示条、确认框和弹出窗口：几种提示条（带「撤销」的、带两个按钮的、只有一句话的、一下出四条看最多叠三条）；彻底删除弹确认框；
 // 两样都行、得选一个的弹选择框（媒体下载第 02 张：打开下载时补不补）；
-// 要先说清楚再做的事从窗口顶上滑下一张弹出窗口（第 34 张工单：了解本地模型、进知识库）。
+// 要先说清楚再做的事从窗口顶上滑下一张弹出窗口（第 34 张工单：了解本地模型、存到知识库）。
 // 点了提示条上的哪个、确认框选了哪个、弹出窗口按了哪个写在旁边，检查靠它看真的执行了
 import { useState } from 'react';
 import { askConfirm, Button, Disclosure, Facts, Sheet, showToast } from '../../parts';
@@ -36,10 +36,10 @@ export function FeedbackSection() {
           移到废纸篓
         </Button>
         <Button
-          onClick={() => showToast('已入库到「AI 工具」', { icon: 'book', actions: [{ label: '撤销', onClick: did('撤销') }, { label: '查看', onClick: did('查看') }] })}
+          onClick={() => showToast('已补充到「手冲发酸怎么调」', { icon: 'book', actions: [{ label: '撤销', onClick: did('撤销') }, { label: '查看', onClick: did('查看') }] })}
           data-part="toast-two"
         >
-          进知识库
+          存到知识库
         </Button>
         <Button onClick={() => showToast('已复制文件路径，可粘贴给 AI 读取', { icon: 'copy' })} data-part="toast-plain">
           复制路径

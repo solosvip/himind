@@ -7,6 +7,7 @@ import type { Adding, AddSummary } from '../localFilesProtocol';
 import type { Command, Outgoing, WireItem } from '../protocol';
 import type { FakeAIControls } from './fakeAI';
 import type { FakeBackupControls } from './fakeBackup';
+import type { FakeExtractControls } from './fakeExtract';
 import type { FakeDetailBackupFiles } from './fakeDetailBackup';
 import type { FakeFilingControls } from './fakeFiling';
 import type { FakeLocalControls } from './fakeLocal';
@@ -94,6 +95,10 @@ export interface FakeShellControls {
   backup: FakeBackupControls;
   /** 本地模型、本地处理一上来是什么样（第 34 张工单） */
   local: FakeLocalControls;
+  /** 知识库的拆解（fakeExtract.ts） */
+  extract: FakeExtractControls;
+  /** 沉淀在后台把正开着的主题的段落重写了；回原来的字 */
+  rewriteTopic(): Record<string, string>;
   /** 统计页「AI 处理」回什么（统计页第 03 张，fakeStats.ts） */
   /** 公众号的一篇存下了什么（第 18 张）：没写的都有原版、不是试读 */
   articles: FakeArticles;
@@ -116,7 +121,6 @@ declare global {
   interface Window {
     __fakeShell?: FakeShellControls;
     HMC?: unknown;
-    HMK?: unknown;
     /** 新原型的小工具（基础.js）；编作者的那份只用它写互动数，这里不读基础.js，给一个原样回数的 */
     HM?: { num(n: number): number | string };
   }

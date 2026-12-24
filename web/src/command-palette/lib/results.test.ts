@@ -119,12 +119,9 @@ describe('打了字', () => {
 });
 
 describe('知识库（第 34 张，知识库露出来时）', () => {
-  test('没进过的多一行「进知识库」（L），进过的是「查看知识库条目」；知识库藏着时都没有', () => {
-    const add = results('', data({ target: { ...data().target!, kb: 'add' } }))[0]!.rows.find((row) => row.key === 'kb');
-    expect(add).toMatchObject({ title: '进知识库', shortcut: 'L', act: { kind: 'item', act: 'kb' } });
-    const view = results('', data({ target: { ...data().target!, kb: 'view' } }))[0]!.rows.find((row) => row.key === 'kb');
-    expect(view).toMatchObject({ title: '查看知识库条目', act: { kind: 'item', act: 'kb' } });
-    // 防：正式版里露出点了只有假数据的知识库
+  test('开着的这条多一行「存到知识库」（L）；知识库藏着时没有（防：正式版里露出接假数据的知识库）', () => {
+    const shown = results('', data({ target: { ...data().target!, kb: true } }))[0]!.rows.find((row) => row.key === 'kb');
+    expect(shown).toMatchObject({ title: '存到知识库', shortcut: 'L', act: { kind: 'item', act: 'kb' } });
     expect(results('', data())[0]!.rows.some((row) => row.key === 'kb')).toBe(false);
   });
 

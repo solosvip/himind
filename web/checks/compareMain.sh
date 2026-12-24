@@ -142,9 +142,9 @@ file_ready='!!document.querySelector(".file-detail .md-table") && !!document.que
 open_kb='document.querySelector(".sb-nav [data-kb]").click()'
 kb_ready="$win_ready && !!document.querySelector(\".sb-nav [data-kb]\")"
 tree_ready='document.querySelectorAll(".kt-name").length > 10 && document.querySelector(".kt-canvas").width > 0'
-# 进知识库的窗口：打开第一条推文按 L，等判断回来（第 1 步的五项都摆好）
+# 存到知识库的小窗：打开第一条推文按 L，等方向挑好（main 上还是进知识库的三步窗口，等它第 1 步也算）
 press_l='window.dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", bubbles: true, cancelable: true }))'
-judge_ready='document.querySelectorAll(".ing-field").length === 5 && !!document.querySelector(".ing-rel-row")'
+save_ready='!!document.querySelector(".sheet .save-row, .sheet .ing-rel-row") && !document.querySelector(".sheet .status-dot, .sheet .ing-wait")'
 # 全部来源一起搜（搜索第 08 张）：?sources=all 收着几种来源，点侧栏「搜索全部内容」、搜「的」回车（main 上这一页还是只搜 X）；
 # 等结果列出来、自动打开的那一条画好（文章等阅读页各段）、图都下好
 search_all='document.querySelector(".sb-search .search-entry").click();;(() => { const box = document.querySelector(".search-panel .search-input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, "的"); box.dispatchEvent(new Event("input", { bubbles: true })); })();;document.querySelector(".search-panel .search-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))'
@@ -193,7 +193,7 @@ shot_scenes=(
   "窗口-视频放不了|1440x900|index.html?sources=all&live|$win_ready|$drop_avi|$cannot_ready"
   "窗口-知识库|1440x900|index.html?sources=all|$kb_ready|$open_kb|$tree_ready"
   "窗口-搜索全部来源|1440x900|index.html?sources=all|$wechat_ready|$search_all|$all_ready"
-  "窗口-进知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$judge_ready"
+  "窗口-存到知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$save_ready"
   "窗口-浮出侧栏|1280x800|index.html|$win_ready|$open_row;;mouse 600,400;;mouse 2,400|document.querySelector(\".win\")?.dataset.peek === \"in\""
   "设计规范页|1440x900|design.html|document.readyState === \"complete\" && !!document.querySelector(\"[data-part]\")||true"
   "设置-资料库|1440x900|index.html|$win_ready|$open_settings;;$open_library|$library_ready"

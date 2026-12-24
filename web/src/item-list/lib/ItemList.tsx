@@ -76,10 +76,9 @@ export interface ItemListProps {
 /** reveal(编号)：把这一条滚进眼里（键盘换着看、跳过来的）；卡片墙还给 vertical(编号, 往下 1 / 往上 -1)：同一列正下方、正上方那张 */
 export type ItemListHandle = CardWallHandle;
 
-const EMPTY: Record<Filter, (word: string) => { icon: 'unread' | 'star' | 'book'; title: string; note: string }> = {
+const EMPTY: Record<Filter, (word: string) => { icon: 'unread' | 'star'; title: string; note: string }> = {
   unread: (word) => ({ icon: 'unread', title: `没有未读的${word}`, note: `新保存的${word}为未读，打开后标为已读。` }),
   starred: (word) => ({ icon: 'star', title: `没有星标的${word}`, note: `在${word}上点星形按钮或按 S 标星，已标星的显示在此处。` }),
-  kb: (word) => ({ icon: 'book', title: `没有已入库的${word}`, note: `在${word}上点「进知识库」或按 L，AI 编译并经你确认后显示在此处。` }),
 };
 const noneOf = () => [];
 

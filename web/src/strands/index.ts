@@ -3,6 +3,7 @@
 export { clamp, mix, pointOn, POINTS } from './lib/curve';
 export type { Path } from './lib/curve';
 export { leafPath } from './lib/leafShape';
+export { LeafMark } from './lib/LeafMark';
 export { EMPTY_SCENE, movedScene } from './lib/scene';
 export type { Dot, Ink, Leaf, Moment, Scene, Strand } from './lib/scene';
 export { drawDot, drawLeaf, drawStrand, fitCanvas, paint } from './lib/draw';

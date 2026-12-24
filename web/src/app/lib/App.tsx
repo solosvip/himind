@@ -31,8 +31,7 @@ import { CommandPalette, openCommandPalette } from '../../command-palette';
 import { DropVeil } from '../../drop';
 import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../item-list';
 import { InboxPage, useInbox } from '../../inbox';
-import { IntakeSheet } from '../../intake';
-import { goEntry, useKb } from '../../kb';
+import { openSaveToLibrary, ProgressSheet, SaveSheet, useAnnounceDone } from '../../save-to-library';
 import { stepEntry, useSourceMarks } from '../../library';
 import { knownName, useKbCount } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
@@ -43,6 +42,7 @@ import {
   inDirectory,
   inInbox,
   inKb,
+  kbPage,
   inSettings,
   inTrash,
   navBack,
@@ -74,7 +74,6 @@ import { listEmpty } from './ListEmpty';
 import { ListLeft } from './ListLeft';
 import { retryItems } from './retry';
 import { SideFoot } from './SideFoot';
-import { toKb } from './toKb';
 import { KnowledgeCrumbs } from './KnowledgeCrumbs';
 import { KnowledgePages } from './KnowledgePages';
 import { PickedStack } from './Picked';
@@ -116,8 +115,8 @@ export function App({ shell }: { shell: WindowShell }) {
   // 设置的「高级」露不露（待定第 37 张）：变了重画，地址里写着「高级」时照它
   const advanced = useAdvanced(shell);
   const settings = inSettings(nav.page) ? tabByName(nav.page.path[0], shell.later) : null;
-  const kb = useKb(shell);
-  const kbHere = kb.shown && inKb(nav.page);
+  const kbHere = shell.later && inKb(nav.page);
+  useAnnounceDone(shell, shell.later, (id) => navGo(kbPage(['topic', id])));
   const inbox = useInbox(shell);
   const inboxHere = inInbox(nav.page);
   const listed = !settings && !directory && !kbHere && !inboxHere;
@@ -217,7 +216,8 @@ export function App({ shell }: { shell: WindowShell }) {
     else browse.clear();
   };
   const openSettings = () => navGo(settingsHome(shell.later), { root: true });
-  const pickModel = () => navGo(settingsTab('AI 功能', shell.later), { root: true });
+  const openTab = (tab: string) => navGo(settingsTab(tab, shell.later), { root: true });
+  const pickModel = () => openTab('AI 功能');
   const splitFits = layoutWith(sidebarWanted, true).mode === 'split';
   const browse = useBrowse({ feed, items: fresh, nav: itemNav, here, listed, splitFits, mode: layout.mode, motion, closeDetail });
   const picking = usePicking({ items, here, listed, detail: itemNav.detail, browse });
@@ -238,7 +238,7 @@ export function App({ shell }: { shell: WindowShell }) {
     onPeek: peek.hold,
     onTrash: (targets) => void bin.trash(targets, false),
     away: scope.category === 'none' ? bin.take : undefined,
-    onKb: toKb,
+    onKb: openSaveToLibrary,
     dragIds: picking.dragIds,
   });
   const findNote = findNotes(shell, categories, filing, browse.reach);
@@ -332,7 +332,6 @@ export function App({ shell }: { shell: WindowShell }) {
         dragging={filing.dragging}
         dragOver={filing.dragOver}
         authors={authors}
-        kb={kb}
         shell={shell}
         inbox={inbox.links.length}
         tasks={<SideFoot shell={shell} advanced={advanced} reach={browse.reach} pickModel={pickModel} />}
@@ -459,7 +458,6 @@ export function App({ shell }: { shell: WindowShell }) {
           pane={motion.pane}
           inner={motion.inner}
           open={opened !== null}
-          kb={kb.kb}
           mode={layout.mode}
           canFull={canFull}
           categories={categories}
@@ -477,7 +475,7 @@ export function App({ shell }: { shell: WindowShell }) {
           picked={picked.length ? { count: picked.length, body: <PickedStack items={picked} run={pickedRun} /> } : null}
           findFile={(name) => items.items.find((one) => one.file?.name.replace(/\.[^.]+$/, '') === name)}
           onOpenFile={(one) => (browse.open(one.id), browse.list.current?.reveal(one.id))}
-          onKb={shell.later ? (one) => toKb([one]) : undefined}
+          onKb={shell.later ? (one) => openSaveToLibrary([one]) : undefined}
           onRetry={(one) => retryItems(shell, [one])}
         />
       </main>
@@ -485,7 +483,8 @@ export function App({ shell }: { shell: WindowShell }) {
       <SwipeNav can={(dir) => canGo(nav, dir)} go={(dir) => (dir === 'back' ? navBack() : navForward())} />
       {filing.dragLayer}
       <ImageViewer shell={shell} />
-      {shell.later && <IntakeSheet shell={shell} onOpenEntry={(id) => goEntry(id)} />}
+      {shell.later && <SaveSheet shell={shell} openSettings={openTab} />}
+      {shell.later && <ProgressSheet shell={shell} openSettings={openTab} openPage={(path) => navGo(kbPage(path))} />}
       <SearchPanel shell={shell} data={searchData.data} names={searchData.names} fallbackSource={sourceId} />
       <CommandPalette
         {...commandPaletteProps({ shell, source: sourceId, chosen, sidebarShown, collected, authors: searchData.data.authors, categories, tallies, listKey, toggleSidebar, openSettings, reach: browse.reach })}

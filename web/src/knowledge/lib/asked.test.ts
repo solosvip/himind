@@ -47,6 +47,17 @@ describe('要一份知识库数据', () => {
     expect(back.asks()).toBe(3);
   });
 
+  it('只是拆解进度变了的不重取；混着别的号、没带号的照取（防：一边拆一边看树，一分钟重取好几回）', () => {
+    const back = backend();
+    createAsk(back.shell, back.ask).subscribe(() => {});
+    back.say({ type: 'kb', ids: ['j0000000012'] });
+    expect(back.asks()).toBe(1);
+    back.say({ type: 'kb', ids: ['j0000000012', 'e0000000003'] });
+    expect(back.asks()).toBe(2);
+    back.say({ type: 'kb', ids: [] });
+    expect(back.asks()).toBe(3);
+  });
+
   it('没有页面在看的那一份：变了先记着，有人看了才要（防：翻过几十页以后改一下几十份一起要）', async () => {
     const back = backend();
     const asked = createAsk(back.shell, back.ask);

@@ -37,7 +37,7 @@ public enum WindowAPI {
     /// 和给本机其他程序用（ModelSharingAPI）、「开始使用」清单（StartAPI）、按意思搜（SemanticAPI）、设置的「统计」（StatsAPI）。推送由外框自己去等，插件的收件网页碰不到
     public static let forwarded: Set<String> = Set([items, lookup, counts, ItemDetail.path, ContentPaths.path, SavedArticle.path, NoteAPI.path,
                                                     MediaDetail.path])
-        .union(MarkAPI.paths).union(CategoryAPI.paths).union(KnowledgeAPI.paths)
+        .union(MarkAPI.paths).union(CategoryAPI.paths).union(KnowledgeAPI.paths).union(KnowledgeAPI.extracts)
         .union(AuthorAPI.paths).union(TrashAPI.paths).union(CommentAPI.paths).union(FilingAPI.paths).union(ReasonAPI.paths)
         .union(FindAPI.paths)
         .union(SettingsAPI.paths).union(AIModelAPI.paths).union(ChatGPTAPI.paths)
@@ -56,6 +56,8 @@ public enum WindowAPI {
     public struct Item: Codable, Sendable, Equatable {
         public var id: Int64
         public var source: String
+        /// 来源里这一条的平台编号：知识库认收藏用「来源/编号」（拆、看拆出了什么）。没有时不写
+        public var sourceId: String? = nil
         public var url: String
         /// 作者编号（AuthorAPI，点名字去作者页）；只存了链接、还不知道是谁的是空的
         public var authorId: String
@@ -126,7 +128,7 @@ public enum WindowAPI {
 
         private enum CodingKeys: String, CodingKey {
             case id, source, url, authorId, authorHandle, authorName, avatar, media, stats, lead, savedAt, publishedAt, needsCompletion, read, starred, categories, trashed, translated
-            case snippet, summary, aiCategories, maybeCategories, reasons, noteCount, duration, place, file
+            case snippet, summary, aiCategories, maybeCategories, reasons, noteCount, duration, place, file, sourceId
         }
 
         private enum EncodingKeys: String, CodingKey {
@@ -134,7 +136,7 @@ public enum WindowAPI {
             case authorId = "author_id", authorHandle = "author_handle", authorName = "author_name"
             case savedAt = "saved_at", publishedAt = "published_at"
             case needsCompletion = "needs_completion", aiCategories = "ai_categories", maybeCategories = "maybe_categories"
-            case noteCount = "note_count"
+            case noteCount = "note_count", sourceId = "source_id"
         }
 
         public init(from decoder: any Decoder) throws {
@@ -163,12 +165,14 @@ public enum WindowAPI {
             place = try values.decodeIfPresent(String.self, forKey: .place)
             file = try values.decodeIfPresent(File.self, forKey: .file)
             reasons = try values.decodeIfPresent([Int64].self, forKey: .reasons) ?? []
+            sourceId = try values.decodeIfPresent(String.self, forKey: .sourceId)
         }
 
         public func encode(to encoder: any Encoder) throws {
             var values = encoder.container(keyedBy: EncodingKeys.self)
             try values.encode(id, forKey: .id)
             try values.encode(source, forKey: .source)
+            if let sourceId { try values.encode(sourceId, forKey: .sourceId) }
             try values.encode(url, forKey: .url)
             try values.encode(authorId, forKey: .authorId)
             try values.encode(authorHandle, forKey: .authorHandle)

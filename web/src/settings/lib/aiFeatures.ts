@@ -2,7 +2,7 @@
 // 外文翻译（第 23 张工单）、整理视频文字（视频转文字第 05 张）、快速决策（快速决策和技能第 10 张，真开始判断在第 12 张）；以后整理公众号、生成阅读页面、编译知识库跟各自的工单加一行（后台的 AIModelAPI.Feature 也加一样）。
 import type { AIFeature, AIModels } from '../../bridge';
 
-export const FEATURES: readonly { key: AIFeature; name: string; desc: string; unset: string }[] = [
+export const FEATURES: readonly { key: AIFeature; name: string; desc: string; unset: string; later?: true }[] = [
   { key: 'translate', name: '翻译', desc: '将外文内容译为中文', unset: '未选择模型，无法翻译' },
   {
     key: 'tidyTranscript',
@@ -15,6 +15,15 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
     name: '自动归类',
     desc: '新收藏自动归类，有把握的才放进分类',
     unset: '未选择模型，新收藏不会自动归类',
+  },
+  // 知识库的两样跟着知识库藏着（Shell.later），和侧栏那一行一起亮
+  { key: 'knowledgeSplit', name: '知识库拆解', desc: '按拆解方向，从收藏中提取内容', unset: '未选择模型，无法拆解', later: true },
+  {
+    key: 'knowledgeSettle',
+    name: '知识树沉淀',
+    desc: '将提取的内容归入知识树，并上网查证',
+    unset: '未选择模型，提取的内容不会归入知识树',
+    later: true,
   },
 ];
 

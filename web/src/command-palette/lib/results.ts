@@ -3,7 +3,7 @@
 // - 打了字：先看名字、拼音首字母对不对得上——「前往」（来源、设置、废纸篓）、作者、分类；对开着的这条能做的、「操作」里对得上的也留着；
 //   名字或拼音开头就对上的地方排到最前面（打「设置」回车是去设置）。后台搜到的内容排在后面，最后一行总是「在全部内容中搜索」。
 // 只算列哪些、各做什么（act），不碰页面：做由 CommandPalette 交给 App。
-// 知识库露出来时（第 34 张）：对开着的这条多一行「进知识库」（进过的是「查看知识库条目」），「前往」里多一个「知识库」。
+// 知识库露出来时：对开着的这条多一行「存到知识库」，「前往」里多一个「知识库」。
 import type { Author, Category, Item } from '../../bridge';
 import { categoryIcon, categoryPath } from '../../categories';
 import { authorPage, categoryPage, kbPage, TRASH, unsortedPage, type Page } from '../../nav';
@@ -47,8 +47,8 @@ export interface Group {
 export interface PaletteData {
   /** 开着的那条、选着的那几条；没有是 null */
   /** original：「O」那一行写什么、用哪个图标（推文是原帖、文章是原文，本机的文件是用默认程序打开） */
-  /** kb：进知识库那一行（add 进知识库、view 查看已经进了的条目）；知识库藏着时不写 */
-  target: { title: string; count: number; starred: boolean; read: boolean; original?: { label: string; icon: 'external' | 'folder' }; kb?: 'add' | 'view' } | null;
+  /** kb：有没有「存到知识库」那一行（知识库藏着、废纸篓里的没有） */
+  target: { title: string; count: number; starred: boolean; read: boolean; original?: { label: string; icon: 'external' | 'folder' }; kb?: boolean } | null;
   /** 知识库露出来了（「前往」里有它） */
   kb?: boolean;
   /** 侧栏现在显示着 */
@@ -79,6 +79,7 @@ export function results(input: string, data: PaletteData): Group[] {
   const hit = (...texts: string[]) => !k || texts.some((text) => text.toLowerCase().includes(k));
   const groups: Group[] = [];
 
+  const TO_KB = { act: { kind: 'item', act: 'kb' }, keys: 'cdzsk zsk zhishiku kb cunru chaijie' } as const;
   const target = data.target;
   if (target) {
     const many = target.count > 1;
@@ -86,11 +87,7 @@ export function results(input: string, data: PaletteData): Group[] {
       { key: 'star', icon: target.starred ? 'starFill' : 'star', title: target.starred ? '取消标星' : '标星', shortcut: keyText('star'), act: { kind: 'item', act: 'star' }, keys: 'bx biaoxing qxbx star' },
       { key: 'read', icon: 'unread', title: target.read ? '标为未读' : '标为已读', shortcut: keyText('read'), act: { kind: 'item', act: 'read' }, keys: 'bwwd bwyd weidu yidu read' },
       { key: 'file', icon: 'tag', title: '放进分类', shortcut: keyText('file'), act: { kind: 'item', act: 'file' }, keys: 'fjfl fl fenlei' },
-      ...(target.kb === 'view'
-        ? [{ key: 'kb', icon: 'bookFill', title: '查看知识库条目', act: { kind: 'item', act: 'kb' }, keys: 'ckzsk zsk zhishiku kb tiaomu' } as const]
-        : target.kb === 'add'
-          ? [{ key: 'kb', icon: 'book', title: '进知识库', shortcut: keyText('kb'), act: { kind: 'item', act: 'kb' }, keys: 'jzsk zsk zhishiku kb ruku' } as const]
-          : []),
+      ...(target.kb ? [{ key: 'kb', icon: 'book', title: '存到知识库', shortcut: keyText('kb'), ...TO_KB } as const] : []),
       { key: 'copy', icon: 'copy', title: many ? `复制 ${target.count} 条的路径给 AI` : '复制路径给 AI', shortcut: keyText('copy'), act: { kind: 'item', act: 'copy' }, keys: 'fzlj fz fuzhi lujing ai' },
       ...(many ? [] : [{ key: 'original', icon: target.original?.icon ?? 'external', title: target.original?.label ?? '在浏览器打开原帖', shortcut: keyText('original'), act: { kind: 'item', act: 'original' }, keys: 'dkyt yt yuantie dkyw yuanwen dakai llq open zfd fangda finder' } as const]),
     ]

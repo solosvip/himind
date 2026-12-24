@@ -40,6 +40,9 @@ check "侧栏换成知识库自己的：知识树、最近更新、待归类三�
 check "左上角写着一共多少、最近更新四个；右上角是图例（防：四周几样漏了）" \
   "/条收藏 · \\d+ 个主题/.test(document.querySelector('.kt-intro').textContent) && document.querySelectorAll('.kt-intro li').length === 4 \
     && document.querySelectorAll('.kt-legend li').length === 5"
+check "字旁边的小叶子整片画在框里（防：两边被切掉，看着像一颗心）" \
+  "[...document.querySelectorAll('.kt-leaf')].every((s) => { const b = s.querySelector('path').getBBox(), v = s.viewBox.baseVal; \
+  return b.x >= v.x && b.y >= v.y && b.x + b.width <= v.x + v.width && b.y + b.height <= v.y + v.height; }) && !!document.querySelector('.kt-leaf')"
 # 四周的字不压树上的名字
 covered="(() => {
   const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li, .kt-ask')].map((el) => el.getBoundingClientRect());
@@ -207,6 +210,9 @@ check "卡在树那一块里、不盖住提问的框（防：卡半截在外面�
   "(() => { const c = document.querySelector('.kt-peek').getBoundingClientRect(), f = document.querySelector('.kt-field').getBoundingClientRect(),
      a = document.querySelector('.kt-ask').getBoundingClientRect();
      return c.left >= f.left && c.right <= f.right && c.top >= f.top && c.bottom <= a.top; })()"
+check "名单上头那根线和下面那根左右对齐（防：一长两短）" \
+  "(() => { const h = document.querySelector('.kt-peek[data-list] h3').getBoundingClientRect(),
+     o = document.querySelector('.kt-peek-one').getBoundingClientRect(); return h.left === o.left && h.right === o.right; })()"
 ab screenshot "$shots/知识树-小卡.png" >/dev/null 2>&1
 ab mouse move 700 880 >/dev/null
 expect "移开：卡收掉、树照原样（防：卡一直挂着挡住别的）" "!document.querySelector('.kt-peek') && !document.querySelector('.kt-field[data-hot]')"
@@ -249,4 +255,6 @@ ab eval "document.querySelector('.list-pane .tb-crumb button').click(); window._
 check "开了「减弱动态效果」：直接换页，不走（防：看着晕的人被晃）" \
   "window.__walking === false && matchMedia('(prefers-reduced-motion: reduce)').matches"
 ab set media light >/dev/null
+ab eval "document.querySelector('[data-kb-row=waiting]').click(); window.__walking = !!document.querySelector('.kb-walk')" >/dev/null
+check "换到待归类：当场没有画布（防：那一页不交自己的样子，旧页的画白盖着等超时）" "window.__walking === false"
 no_page_errors "知识库：走进去走回来"

@@ -61,7 +61,7 @@ actor ExtractDesk {
         // 全是只有链接的，点了开始也拆不出东西：打开就说
         if linkOnly == items.count { plan.cannot = (items.count > 1 ? "这几条" : "这条") + "收藏目前只有链接，还没有内容" }
         let which = items.count > 1 ? "其中有视频还没转成文字" : "这条视频还没转成文字"
-        if later { plan.note = which + "，开始后先转成文字，再拆" } else if unheard { plan.note = which + "，只能照标题和简介拆" }
+        if later { plan.note = which + "，开始后先转成文字，再拆解" } else if unheard { plan.note = which + "，只能拆解标题和简介" }
         return plan
     }
 
@@ -73,7 +73,7 @@ actor ExtractDesk {
             guard known.contains(direction) else { throw Rejection(status: 404, message: "找不到这个拆解方向，可能已被删除") }
             wanted.append(direction)
         }
-        guard !wanted.isEmpty else { throw Rejection(status: 400, message: "要选至少一个拆解方向") }
+        guard !wanted.isEmpty else { throw Rejection(status: 400, message: "请至少选择一个拆解方向") }
         var jobs: [Knowledge.ExtractStarted.One] = []
         for (key, item) in zip(keys, try await items(keys)) {
             jobs.append(.init(id: try await library.addExtract(item, directions: wanted).name, key: key))
@@ -131,7 +131,7 @@ actor ExtractDesk {
     func heard(_ name: String, direction: String) async throws -> String {
         guard let id = ExtractRecords.Job.id(name), let job = try await library.extractJob(id),
               let text = job.report.missed.first(where: { $0.direction == direction })?.heard else {
-            throw Rejection(status: 404, message: "没有存下这一回的原话")
+            throw Rejection(status: 404, message: "没有保存这次的回复")
         }
         return text
     }

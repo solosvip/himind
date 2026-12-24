@@ -2,18 +2,14 @@
 import type { CSSProperties } from 'react';
 import type { KnowledgeTree, River } from '../../bridge';
 import { Icon } from '../../icons';
-import { leafPath } from '../../strands';
+import { LeafMark } from '../../strands';
 import type { Stone } from './grow';
 import { leafTier } from './picture';
 import type { Grain, Target } from './plan';
 
 /** 图例和小卡里的小叶子：四档绿里的第几档 */
 export function Leaflet({ tier }: { tier: number }) {
-  return (
-    <svg className="kt-leaf" viewBox="-8 -14 16 16" aria-hidden style={{ '--kt-leaf': `var(--c-kb-leaf-${tier + 1})` } as CSSProperties}>
-      <path d={leafPath(12)} />
-    </svg>
-  );
+  return <LeafMark className="kt-leaf" style={{ '--kt-leaf': `var(--c-kb-leaf-${tier + 1})` } as CSSProperties} />;
 }
 
 const DOTS = [[6, 4], [11, 4], [16, 4], [8.5, 9], [13.5, 9]] as const;

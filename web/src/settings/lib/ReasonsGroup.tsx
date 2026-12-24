@@ -37,7 +37,7 @@ export function ReasonsGroup({ shell, online }: { shell: WindowShell; online: bo
   /** 发给谁要写得出名字：从「模型」那一份里找；读不到就不开 */
   const askAgreement = async (id: string): Promise<boolean> => {
     const models = await shell.ai.list();
-    if (models.ok) return askConfirm(reasonAgreement(models.value, id));
+    if (models.ok) return askConfirm(reasonAgreement(models.value, id, shell.later));
     setProblem(why(models));
     return false;
   };

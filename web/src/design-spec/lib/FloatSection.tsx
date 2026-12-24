@@ -54,7 +54,7 @@ export function FloatSection() {
           <Capsule label="悬停说明">
             <CapButton icon="star" label="标星" shortcut="S" data-part="tip-a" />
             <CapButton icon="tag" label="放进分类" shortcut="T" data-part="tip-b" />
-            <CapButton icon="book" label="进知识库" />
+            <CapButton icon="book" label="存到知识库" />
           </Capsule>
         </Row>
       </div>

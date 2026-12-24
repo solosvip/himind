@@ -23,8 +23,6 @@ on:
       - '!web/src/search/**'
       - '!web/src/reasons/**'
       - '!web/src/inbox/**'
-      - '!web/src/intake/**'
-      - '!web/src/kb/**'
       - '!web/src/**.test.ts'
       - '!web/tools/**'
       - '!web/checks/**'

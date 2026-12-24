@@ -93,6 +93,9 @@ import Testing
     @Test("开小窗勾着默认方向；开始以后一个方向问一回，拆出来的存进知识库，进度里看得到几份、花了多少") func splits() async throws {
         let run = try await Self.start()
         defer { run.agent.stop() }
+        // 网页认收藏用「来源/编号」：列表那一行要带着编号（防：小窗拿不到号，开不了）
+        let row = try await run.agent.send("GET", WindowAPI.items, origin: nil)
+        #expect(row.body["items"].array?.first?["source_id"].string == "101")
         let plan = try await Self.post(run, KnowledgeAPI.extractPlan, ["keys": .array([.string("x/101")])])
         #expect(plan.status == 200 && plan.body["cannot"] == .null && plan.body["checked"].array?.isEmpty == false)
         let ids = try await Self.begin(run, ["x/101"], 2)
@@ -132,7 +135,7 @@ import Testing
         let ids = try await Self.begin(run, ["x/101", "x/102"])
         await run.extractor.idle()
         let held = try await Self.job(run)
-        #expect(held.state == .queued && held.waits == "模型太忙，稍后自动继续", "\(held)")
+        #expect(held.state == .queued && held.waits == "模型繁忙，稍后自动继续", "\(held)")
         #expect((held.until?.timeIntervalSinceNow ?? 0) > 500)
         #expect(model.asked.count == 1, "忙的时候后面那一件也不问")
         #expect(try await Self.post(run, KnowledgeAPI.extractRetry, ["id": .string(ids[0])]).status == 200)
@@ -175,9 +178,9 @@ import Testing
         let ids = try await Self.begin(run, ["x/101", "x/102"], 3)
         await run.extractor.idle()
         let job = try await Self.job(run)
-        #expect(job.state == .failed && job.why == "AI 回的内容读不懂" && job.missed?.count == 3 && job.missed?.first?.heard == true, "\(job)")
+        #expect(job.state == .failed && job.why == "无法识别 AI 的回复" && job.missed?.count == 3 && job.missed?.first?.heard == true, "\(job)")
         #expect(model.asked.count == 6, "三个方向各问两回，第二件没问")
-        #expect(try await Self.job(run, "x/102").why == "连着 3 回没拆成：AI 回的内容读不懂")
+        #expect(try await Self.job(run, "x/102").why == "连着 3 回没拆成：无法识别 AI 的回复")
         let heard = try await run.agent.send("GET", "\(KnowledgeAPI.extractHeard)?id=\(ids[0])&direction=\(run.ids[0])", origin: nil)
         #expect(heard.body["text"].string == "好的，我来看看。")
     }
@@ -191,10 +194,10 @@ import Testing
         await run.agent.downloaded()
         _ = try await run.agent.saveTranscribe(url: ai.base, key: FakeAIServer.key)
         let plan = try await Self.post(run, KnowledgeAPI.extractPlan, ["keys": .array([.string("x/100")])])
-        #expect(plan.body["note"].string == "这条视频还没转成文字，开始后先转成文字，再拆", "\(plan.body)")
+        #expect(plan.body["note"].string == "这条视频还没转成文字，开始后先转成文字，再拆解", "\(plan.body)")
         _ = try await run.agent.post("/v1/collect", FakeTweets.collect(root: "101", [FakeTweets.tweet("101", text: Self.text)]))
         let both = try await Self.post(run, KnowledgeAPI.extractPlan, ["keys": .array([.string("x/101"), .string("x/100")])])
-        #expect(both.body["note"].string == "其中有视频还没转成文字，开始后先转成文字，再拆", "\(both.body)")
+        #expect(both.body["note"].string == "其中有视频还没转成文字，开始后先转成文字，再拆解", "\(both.body)")
         _ = try await Self.begin(run, ["x/100"])
         try await Self.until("转完文字接着拆完") {
             await run.agent.agent.transcriber.idle()

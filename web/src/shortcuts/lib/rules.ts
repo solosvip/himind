@@ -26,7 +26,7 @@ export function refusal(action: Action, combo: Combo): string | null {
   return null;
 }
 
-/** 这组键现在归别的哪个操作；藏着的操作（later 是 false 时的「进知识库」）不算，列不出来的没法说撞了它 */
+/** 这组键现在归别的哪个操作；藏着的操作（later 是 false 时的「存到知识库」）不算，列不出来的没法说撞了它 */
 export const takenBy = (keymap: Readonly<Record<ActionId, Combo | null>>, id: ActionId, combo: Combo, later: boolean): Action | null => {
   const other = actionsIn(later).find((one) => one.id !== id && keymap[one.id] === combo);
   return other ? actionById(other.id) : null;

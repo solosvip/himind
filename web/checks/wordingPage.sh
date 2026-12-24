@@ -161,7 +161,7 @@ check "视频、文件页收集到了要看的字（防检查空转）：标题�
 check "视频、文件页：界面自己的字，中文和英文字母之间都空了一格（「去 YouTube 看」「3 KB」「12 页」）" "$W.unspaced()"
 check "视频、文件页：信息行的日期写「收藏于 10月16日」「添加于 10月18日」，不写「2026-10-18」" "/添加于 \\d+月\\d+日/.test(document.querySelector('.file-detail .file-facts').textContent) && !/\\d{4}-\\d{2}-\\d{2}/.test(document.querySelector('.file-detail .file-facts').textContent)"
 
-# —— 知识库（这一段藏着，?sources=all 才露出来）：知识树和左栏、分支页、进知识库的三步、后台任务、本地模型和本地处理
+# —— 知识库（这一段藏着，?sources=all 才露出来）：知识树和左栏、分支页、存到知识库的小窗、后台任务、本地模型和本地处理
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 expect "写法：打开知识库，知识树画出来了" "document.querySelectorAll('.kt-name').length > 10"
 ab eval "$wording_js; $W.collect(); document.querySelector('.kt-trunk').click()" >/dev/null
@@ -169,9 +169,7 @@ expect "写法：走进一个主干" "document.querySelectorAll('.kt-row').lengt
 ab eval "$W.collect(); $S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "写法：回到 X" "!!$S.selected()"
 ab eval "$S.hit('KeyL', 'l')" >/dev/null
-expect "写法：按 L，进知识库第 1 步摆好了" "document.querySelectorAll('.ing-field').length === 5"
-ab eval "$W.collect(); document.querySelector('.sheet-foot [data-variant=primary]').click()" >/dev/null
-expect "写法：到第 3 步预览" "!!document.querySelector('.ing-preview .en-title')"
+expect "写法：按 L，存到知识库的小窗摆好了、方向挑好了" "!!document.querySelector('.sheet .save-row') && !document.querySelector('.sheet .status-dot')"
 ab eval "$W.collect(); [...document.querySelectorAll('.sheet-foot button')].find((b) => b.textContent === '取消').click(); $S.\$('.sb-task').click()" >/dev/null
 expect "写法：点开侧栏底部的任务" "!!document.querySelector('.menu:not([data-leaving]) .menu-item')"
 ab eval "$W.collect(); (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); $S.\$('[data-foot=settings]').click()" >/dev/null
@@ -184,13 +182,13 @@ ab eval "$W.collect(); (document.activeElement ?? document.body).dispatchEvent(n
   bubbles: true, cancelable: true })); $S.\$('.set-nav [data-tab=\"AI 功能\"]').click()" >/dev/null
 expect "写法：设置的本地处理" "!!document.querySelector('.settings [data-group=\"什么时候处理\"]')"
 ab eval "$W.collect()" >/dev/null
-check "知识库收集到了要看的字（防检查空转）：左栏、知识树、入库三步、任务、本地模型和本地处理" "(() => {
-  const want = ['知识树', '最近更新', '待归类', '摘要', '判断', '编译', '预览入库', '确认并编译', '确认入库',
+check "知识库收集到了要看的字（防检查空转）：左栏、知识树、存到知识库的小窗、任务、本地模型和本地处理" "(() => {
+  const want = ['知识树', '最近更新', '待归类', '存到知识库', '开始',
     '本地处理设置', '语义搜索', '本地语音识别', '了解更多', '仅在接通电源时处理'];
   return want.every((s) => $W.texts.has(s)) || JSON.stringify(want.filter((s) => !$W.texts.has(s)));
 })()"
 check "知识库：界面自己的字，中文和英文字母之间都空了一格（「GitHub 项目档案」「下载 5.6 GB」「AI 正在整理 1 条」）" "$W.unspaced()"
-check "知识库：快捷键的修饰键照 ⌃⌥⇧⌘ 的顺序，键帽里只有键（入库的 L）" "$W.badKeys()"
+check "知识库：快捷键的修饰键照 ⌃⌥⇧⌘ 的顺序，键帽里只有键" "$W.badKeys()"
 
 # —— 一条都没收过时的说明（写着「在 X 上点…」）
 open_shell "?empty"
