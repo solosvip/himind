@@ -1,0 +1,119 @@
+// 最近更新：右边一栏一回一回，点中的那一回展开写着更新了哪几个主题、补了什么；左边的知识树只亮这几处。
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { KnowledgeChange, KnowledgeTree, Recent, Update, WindowShell } from '../../bridge';
+import { Icon } from '../../icons';
+import { changeKnowledge } from '../../knowledge';
+import { KnowledgeTreeView, type Target } from '../../knowledge-tree';
+import { Button, EmptyState, showToast } from '../../parts';
+import { dateText } from '../../shared';
+import { sourceById } from '../../sources';
+import { LeafMark } from '../../strands';
+import { Drop } from './Drop';
+import { pickBranch } from './PlacePanel';
+import { chains, dayOf, movable, titleOf } from './recent';
+import './recent.css';
+
+export interface RecentPageProps {
+  shell: WindowShell;
+  recent: Recent;
+  tree: KnowledgeTree;
+  now: string;
+  onMore(): void;
+  onOpen(target: Target): void;
+  onOpenTopic(id: string): void;
+  topicPeek(id: string): ReactNode;
+}
+
+/** 哪条收藏、哪天更新的；用户自己改的写「我改的」 */
+function From({ update, now }: { update: Update; now: string }) {
+  const source = update.item ? sourceById(update.item.source) : undefined;
+  return (
+    <span className="kb-feed-from">
+      <Icon name={update.by === 'user' ? 'pencil' : (source?.icon ?? 'doc')} size="sm" />
+      <span>{update.by === 'user' ? '我改的' : update.item?.author || source?.name || 'AI 归入'}</span>
+      <time>{dateText(new Date(update.at), new Date(now))}</time>
+    </span>
+  );
+}
+
+export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTopic, topicPeek }: RecentPageProps) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const current = recent.rows.find((row) => row.id === picked) ?? recent.rows[0];
+  const lit = useMemo(() => (current ? chains(tree.trunks, current) : []), [tree, current]);
+  const day = current?.item ? dayOf(current.item.savedAt) : undefined;
+  const tail = useRef<HTMLDivElement>(null);
+  const short = recent.rows.length < recent.total;
+  useEffect(() => {
+    const end = tail.current;
+    if (!end || !short) return;
+    const watch = new IntersectionObserver((seen) => seen.some((one) => one.isIntersecting) && onMore());
+    watch.observe(end);
+    return () => watch.disconnect();
+  }, [short, recent.rows.length, onMore]);
+
+  const change = async (what: KnowledgeChange, failed: string) => {
+    const result = await changeKnowledge(shell, what);
+    if (!result.ok) return showToast(result.reason === 'offline' ? `无法连接后台，${failed}` : `${failed}：${result.message}`, { icon: 'alert' });
+    if (result.value.kept?.length) showToast('之后改过的内容保持不变', { icon: null });
+  };
+  const move = (update: Update, at: HTMLElement) => {
+    const topic = movable(update);
+    if (topic) pickBranch(shell, at, topic.path, (to) => void change({ op: 'move', ids: [topic.id], to: to.id }, '移动失败'));
+  };
+
+  if (!current) return <EmptyState icon="clock" title="还没有更新记录" note="知识库的主题有新内容时，会在这里逐条记录。" />;
+  return (
+    <div className="kb-rc">
+      <div className="kb-rc-tree">
+        <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} lit={lit} day={day} />
+      </div>
+      <aside className="kb-rc-side" aria-label="最近更新">
+        <ol className="kb-feed">
+          {recent.rows.map((update) => {
+            const on = update.id === current.id;
+            return (
+              <li key={update.id} data-on={on || undefined} data-undone={update.undoneAt ? '' : undefined}>
+                <button type="button" className="kb-feed-it part-focus" aria-expanded={on} onClick={() => setPicked(update.id)}>
+                  <From update={update} now={now} />
+                  <span className="kb-feed-tx">{titleOf(update)}</span>
+                </button>
+                {on && (
+                  <>
+                    <ul>
+                      {update.did.map((step, i) => (
+                        <li key={i}>
+                          <button type="button" className="part-focus" onClick={() => onOpenTopic(step.topic.id)}>
+                            <LeafMark className="kb-feed-leaf" />
+                            <span>
+                              <b>{step.topic.name}</b>
+                              {step.text}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <footer>
+                      {movable(update) && (
+                        <Button size="sm" onClick={(event) => move(update, event.currentTarget)}>
+                          移动到
+                        </Button>
+                      )}
+                      {update.canUndo && (
+                        <Button size="sm" onClick={() => void change({ op: 'undo', turn: update.id }, '撤回失败')}>
+                          撤回
+                        </Button>
+                      )}
+                      {update.undoneAt && <span>已撤回</span>}
+                    </footer>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {short && <div ref={tail} />}
+      </aside>
+      <Drop />
+    </div>
+  );
+}

@@ -74,6 +74,16 @@ import Testing
         await #expect(throws: Rejection.self) { try await library.knowledgeInstructions(of: nil, body: nil) }
     }
 
+    @Test("自带的说明改过了才说改过了，恢复以后又不说（设置里「恢复内置说明」照它出现）") func rewrittenBuiltIn() async throws {
+        let library = try Self.library()
+        let before = try #require(try await library.knowledgeDirections().directions.first)
+        #expect(before.builtin && before.edited == nil)
+        _ = try await library.withKnowledge { try $0.change(.init(op: .edit, id: before.id, field: "body", text: "只拆数字。"), at: TestAgent.now).reply }
+        #expect(try await library.knowledgeDirections().directions.first?.edited == true)
+        _ = try await library.withKnowledge { try $0.change(.init(op: .reset, id: before.id, field: "body"), at: TestAgent.now).reply }
+        #expect(try await library.knowledgeDirections().directions.first?.edited == nil)
+    }
+
     @Test("原文改了以后打开条目：没了的原话标出来，条目还在") func changedSource() async throws {
         let library = try Self.library()
         let key = try await Self.keep(library, "101", Self.text)

@@ -1,4 +1,5 @@
 // 小窗打开以后问后台勾哪几样：先拿默认的，快速决策还在想就接着等一回；换了要存的收藏、关了小窗，晚到的回话不要。
+// turn 变了（点了「重试」）重新问一回。
 import { useEffect, useState } from 'react';
 import type { ExtractPlan, WindowShell } from '../../bridge';
 import { keyOf, type Savable } from './saveStore';
@@ -15,7 +16,7 @@ export interface Planned {
 const NOTHING: Planned = { plan: null, error: null };
 
 /** items 是这一回打开小窗要存的那几条（每开一回是新的一份） */
-export function usePlan(shell: WindowShell, items: readonly Savable[] | null): Planned {
+export function usePlan(shell: WindowShell, items: readonly Savable[] | null, turn = 0): Planned {
   const [held, setHeld] = useState<Planned & { items: readonly Savable[] | null }>({ ...NOTHING, items: null });
   useEffect(() => {
     if (!items) return;
@@ -39,7 +40,7 @@ export function usePlan(shell: WindowShell, items: readonly Savable[] | null): P
     return () => {
       alive = false;
     };
-  }, [shell, items]);
+  }, [shell, items, turn]);
   // 这一回的还没回来：不拿上一回的顶；关上去的那几帧（items 是空的）照原来的画
   return !items || held.items === items ? held : NOTHING;
 }

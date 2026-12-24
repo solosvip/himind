@@ -1,0 +1,193 @@
+// 假外框的待归类和最近更新：放一项、不归类、新增主干、撤回，都记着，两页照记下的回。字全是编的日常小事。
+// 页面地址写 ?kbwaiting=0 看待归类空着的样子，?kbrecent=0 看还没有更新的样子，?kbrecent=500 看很长的一列。
+import type { WireItem } from '../protocol';
+import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_RECENT_PATH, KNOWLEDGE_WAITING_PATH } from '../knowledge/api';
+
+const NOW = Date.parse('2026-12-23T09:00:00Z');
+const ago = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString().replace('.000', '');
+const asked = (name: string) => new URLSearchParams(globalThis.location?.search ?? '').get(name);
+
+/** 第 n 条收藏：假外框里有的就指向它（点得开） */
+function source(n: number, title: string, author: string, items: readonly WireItem[]) {
+  const held = items.length ? items[n % items.length]! : null;
+  const platform = held?.source ?? ['x', 'wechat', 'xiaohongshu', 'youtube', 'reddit'][n % 5]!;
+  return {
+    key: `${platform}/waiting-${n}`,
+    ...(held ? { id: held.id } : {}),
+    source: platform,
+    source_id: `waiting-${n}`,
+    author,
+    title,
+    saved_at: ago(30 + n * 19),
+    url: held?.url ?? 'https://example.com/sample',
+    state: 'here',
+  };
+}
+
+interface Told {
+  id: string;
+  name: string;
+  why: string;
+  trunk?: string;
+  near: { id: string; name: string; path: string[] }[];
+  /** 哪几条收藏，每条一句说法 */
+  from: { n: number; title: string; author: string; claim: string }[];
+}
+
+const nearby = (id: string, name: string, ...path: string[]) => ({ id, name, path });
+
+const CELLS: Told[] = [
+  {
+    id: 'w0000000011', name: '手冲时水流该快还是慢', why: '三条都在讲水流，现有主题里没有合适的',
+    near: [nearby('n0000000007', '手冲发酸怎么调', '咖啡', '冲煮', '手冲')],
+    from: [
+      { n: 1, title: '细水慢冲，甜味出得多', author: '一间小咖啡', claim: '水流细一点，甜味出得更多' },
+      { n: 2, title: '我试了三种注水法', author: '冲煮笔记', claim: '一次倒满和分三次，苦味差得很明显' },
+      { n: 3, title: '手冲壶的嘴有讲究', author: '周末烘豆', claim: '细嘴壶更容易稳住水流' },
+    ],
+  },
+  {
+    id: 'w0000000012', name: '咖啡渣能不能当花肥', why: '一半讲咖啡，一半讲种菜，两边都沾一点',
+    near: [nearby('n0000000031', '多久浇一次水', '阳台种花', '浇水'), nearby('n0000000007', '手冲发酸怎么调', '咖啡', '冲煮', '手冲')],
+    from: [
+      { n: 4, title: '朝北阳台种了一年', author: '三楼阳台', claim: '咖啡渣晒干了混进土里，薄荷长得快' },
+      { n: 5, title: '湿渣直接铺盆里的下场', author: '豆子记录员', claim: '湿的咖啡渣直接铺在土面上，几天就长毛' },
+    ],
+  },
+  {
+    id: 'w0000000013', name: '教程的开头怎么写', why: '一句话撑不起一页；再来一条讲开头的就能新建', trunk: 'w0000000002', near: [],
+    from: [{ n: 6, title: '一张表看懂手冲', author: '每日一杯', claim: '教程一开头就给结论，急着用的人看一行就够' }],
+  },
+];
+
+const TRUNK = {
+  id: 'w0000000002', name: '写作', takes: '怎么写、怎么讲清楚一件事', excludes: '发到哪、怎么涨粉',
+  why: '讲的是怎么写一篇教程，现有主干里没有收它的地方', added_at: ago(50),
+};
+
+interface Row {
+  id: string;
+  at: string;
+  by: 'ai' | 'user';
+  item?: ReturnType<typeof source>;
+  entry?: { id: string; title: string };
+  can_undo: boolean;
+  undone_at?: string;
+  did: { what: string; topic: { id: string; name: string; path: string[] }; text: string }[];
+}
+
+const TOPICS = [
+  nearby('n0000000007', '手冲发酸怎么调', '咖啡', '冲煮', '手冲'),
+  nearby('n0000000031', '多久浇一次水', '阳台种花', '浇水'),
+  nearby('n0000000004', '水温多少合适', '咖啡', '冲煮', '手冲'),
+];
+const WORDS = ['补充「水温」', '新增一条来源', '新建主题', '出现不同说法', '更正了一句'];
+const TITLES = ['手冲总是酸，我只改了一样就好了', '一支视频讲清手冲水温', '朝北阳台种了一年', '浅烘豆子酸不是你的问题', '一张表看懂手冲'];
+
+function history(items: readonly WireItem[], count: number): Row[] {
+  return Array.from({ length: count }, (_, i): Row => {
+    const mine = i % 7 === 3;
+    const topic = TOPICS[i % TOPICS.length]!;
+    return {
+      id: `r${String(count - i).padStart(10, '0')}`,
+      at: ago(2 + i * 21),
+      by: mine ? 'user' : 'ai',
+      ...(mine ? {} : {
+        item: source(i + 10, TITLES[i % TITLES.length]!, ['一间小咖啡', '三楼阳台', '冲煮笔记'][i % 3]!, items),
+        entry: { id: `e${String(i + 1).padStart(10, '0')}`, title: TITLES[i % TITLES.length]! },
+      }),
+      can_undo: true,
+      did: mine
+        ? [{ what: 'rename', topic, text: `改名为「${topic.name}」` }]
+        : Array.from({ length: 1 + (i % 3) }, (_, n) => {
+          const text = WORDS[(i + n) % WORDS.length]!;
+          return { what: text === '新建主题' ? 'new_topic' : 'add', topic: TOPICS[(i + n) % TOPICS.length]!, text };
+        }),
+    };
+  });
+}
+
+interface Change {
+  op?: string;
+  id?: string;
+  to?: string;
+  name?: string;
+  turn?: string;
+}
+
+export function fakeRecords() {
+  let cells = asked('kbwaiting') === '0' ? [] : [...CELLS];
+  let trunk = asked('kbwaiting') === '0' ? null : TRUNK;
+  let rows: Row[] | null = null;
+  let made = 0;
+  /** 这一回之前是什么样，撤回时换回去 */
+  const before = new Map<string, { cells: Told[]; trunk: typeof trunk }>();
+  const all = (items: readonly WireItem[]) => (rows ??= history(items, Number(asked('kbrecent') ?? 9)));
+
+  const sentence = (cell: Told, one: Told['from'][number]) => ({
+    id: `c${String(one.n).padStart(10, '0')}`, text: one.claim, kind: '做法', state: 'waiting', from: 'self',
+    quotes: [{ text: one.claim, state: 'found' }], waiting: cell.id, entry: { id: `e${String(one.n).padStart(10, '0')}`, title: one.title }, item: '',
+  });
+
+  const waitingPage = (items: readonly WireItem[]) => ({
+    total: cells.length,
+    offset: 0,
+    trunks: trunk ? [{ ...trunk, rows: cells.filter((c) => c.trunk === trunk!.id).length }] : [],
+    rows: cells.map((cell) => {
+      const sources = cell.from.map((one) => source(one.n, one.title, one.author, items));
+      return {
+        id: cell.id, name: cell.name, why: cell.why, added_at: ago(20), near: cell.near, ...(cell.trunk ? { trunk: cell.trunk } : {}),
+        sources, claims: cell.from.map((one, i) => ({ ...sentence(cell, one), item: sources[i]!.key })),
+      };
+    }),
+  });
+
+  const turn = (items: readonly WireItem[], text: string, topic: (typeof TOPICS)[number]) => {
+    const id = `r9${String((made += 1)).padStart(9, '0')}`;
+    before.set(id, { cells: [...cells], trunk });
+    all(items).unshift({ id, at: ago(0), by: 'user', can_undo: true, did: [{ what: 'add', topic, text }] });
+    return { status: 200, body: { turn: id, topics: [topic.id] } };
+  };
+
+  const change = (sent: Change, items: readonly WireItem[]) => {
+    if (sent.op === 'undo') {
+      const row = all(items).find((one) => one.id === sent.turn);
+      if (!row) return null;
+      const was = before.get(row.id);
+      if (was) ({ cells, trunk } = was);
+      row.can_undo = false;
+      row.undone_at = ago(0);
+      return { status: 200, body: { turn: `${row.id}u`, topics: row.did.map((one) => one.topic.id) } };
+    }
+    const cell = cells.find((one) => one.id === sent.id);
+    if (sent.op === 'place' && cell) {
+      const topic = TOPICS.find((one) => one.id === sent.to) ?? { id: 'n0000000900', name: sent.name ?? cell.name, path: ['咖啡'] };
+      const done = turn(items, sent.name ? '新建主题' : `归入「${cell.name}」`, topic);
+      cells = cells.filter((one) => one !== cell);
+      return done;
+    }
+    if (sent.op === 'remove' && (cell || sent.id === trunk?.id)) {
+      const done = turn(items, '移出待归类', cell?.near[0] ?? TOPICS[0]!);
+      if (cell) cells = cells.filter((one) => one !== cell);
+      else trunk = null;
+      return done;
+    }
+    const offered = trunk;
+    if (sent.op === 'accept' && offered && sent.id === offered.id) {
+      const done = turn(items, `新增主干「${sent.name}」`, { id: 'n0000000901', name: sent.name ?? offered.name, path: [] });
+      cells = cells.map((one) => (one.trunk === offered.id ? { ...one, trunk: undefined } : one));
+      trunk = null;
+      return done;
+    }
+    return null;
+  };
+
+  return function answer(method: string, path: string, query: URLSearchParams, items: readonly WireItem[], sent?: string) {
+    if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return change(JSON.parse(sent || '{}') as Change, items);
+    if (method !== 'GET') return null;
+    if (path === KNOWLEDGE_WAITING_PATH) return { status: 200, body: waitingPage(items) };
+    if (path !== KNOWLEDGE_RECENT_PATH) return null;
+    const offset = Number(query.get('offset') ?? 0), limit = Number(query.get('limit') ?? 200), held = all(items);
+    return { status: 200, body: { total: held.length, offset, rows: held.slice(offset, offset + limit) } };
+  };
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExtractJob } from '../../bridge';
-import { announcement, justFinished, resultLines, settingsFor, stateLine, summary } from './progress';
+import { announcement, batchSaid, justFinished, listing, needsSettings, resultLines, settingsFor, stateLine, summary } from './progress';
 
 const job = (over: Partial<ExtractJob> = {}): ExtractJob => ({
   id: 'j1', key: 'x/1', title: '手冲咖啡怎么冲', directions: ['d1'], state: 'splitting', at: '2026-12-20T02:28:00Z', ahead: 0,
@@ -14,6 +14,53 @@ describe('侧栏那一行数什么', () => {
     const jobs = [job(), job({ id: 'j2', state: 'queued' }), job({ id: 'j3', state: 'queued', why: '密钥不对' }), job({ id: 'j4', state: 'failed', why: '读不懂' })];
     expect(summary(jobs, new Set())).toMatchObject({ running: 2, paused: '密钥不对', failed: [{ id: 'j4' }] });
     expect(summary(jobs, new Set(['j4'])).failed).toEqual([]);
+  });
+});
+
+describe('进度窗口照什么先后列', () => {
+  const many = (from: number, count: number, over: Partial<ExtractJob>) => Array.from({ length: count }, (_, n) => job({ id: `j${from + n}`, ...over }));
+  const ids = (jobs: readonly ExtractJob[]) => listing(jobs).shown.map((one) => one.id);
+
+  it('正在做的、没拆成的、做完的；排着的不一条条列（防：没拆成的排在三十件后面看不见）', () => {
+    const jobs = [job({ id: 'now' }), ...many(0, 30, { state: 'queued' }), ...many(40, 26, { state: 'done' }), ...many(90, 2, { state: 'failed' })];
+    expect(ids(jobs).slice(0, 4)).toEqual(['now', 'j90', 'j91', 'j40']);
+    expect(ids(jobs)).toHaveLength(20);
+    expect(listing(jobs).queued).toBe(30);
+  });
+
+  it('没拆成的超过二十件也全列', () => {
+    expect(ids([...many(0, 25, { state: 'failed' }), ...many(40, 3, { state: 'done' })])).toHaveLength(25);
+  });
+
+  it('没有在做的时候排头那一件单独列：刚开始、模型忙、整队停住都看得见为什么', () => {
+    const stuck = many(0, 3, { state: 'queued', why: '余额不足' });
+    expect(ids(stuck)).toEqual(['j0']);
+    expect(listing(stuck).queued).toBe(2);
+    expect(listing([job({ state: 'queued', waits: '模型繁忙' })])).toMatchObject({ shown: [{ id: 'j1' }], queued: 0 });
+  });
+});
+
+describe('开不了始时要不要「前往设置」', () => {
+  it('没选模型、密钥、余额要去；收藏本身没内容的不去', () => {
+    expect(needsSettings('未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择')).toBe(true);
+    expect(needsSettings('读不出所选模型的密钥')).toBe(true);
+    expect(needsSettings('所选模型的账户余额不足')).toBe(true);
+    expect(needsSettings('这条收藏目前只有链接，还没有内容')).toBe(false);
+  });
+});
+
+describe('一批全做完了说一句', () => {
+  const grew = (id: string) => [{ topic: { id, name: id }, did: '' }];
+
+  it('几条拆完、补充到几个主题、几条没成；主题只算不重的', () => {
+    const jobs = [job({ state: 'done', grew: grew('n1') }), job({ state: 'done', grew: grew('n1') }), job({ state: 'done', grew: grew('n2') })];
+    expect(batchSaid(jobs)).toEqual({ text: '已拆解 3 条，补充到 2 个主题', topic: null, failed: false });
+    expect(batchSaid([job({ state: 'done', grew: grew('n1') }), job({ state: 'done' })])).toMatchObject({ topic: 'n1' });
+    expect(batchSaid([job({ state: 'done' }), job({ state: 'failed' })])).toEqual({ text: '已拆解 1 条，1 条拆解失败', topic: null, failed: true });
+  });
+
+  it('全是自己停下的：不说', () => {
+    expect(batchSaid([job({ state: 'canceled' }), job({ state: 'canceled' })])).toBeNull();
   });
 });
 

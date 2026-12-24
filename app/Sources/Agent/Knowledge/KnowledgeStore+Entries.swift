@@ -11,9 +11,11 @@ extension KnowledgeStore {
             """) { if let id = row[0].text, let version = row[1].text { counts[id, default: [:]][version] = Int(row[2].integer ?? 0) } }
         return .init(directions: try directions.list().map { file in
             let versions = counts[file.id ?? ""] ?? [:], total = versions.values.reduce(0, +), blanks = file.blanks
+            let original = BuiltInDirections.all.first { $0.id == file.id }
+            let edited: Bool? = original.map { $0.version != file.version } == true ? true : nil
             return .init(id: file.id ?? "", name: file.name, icon: file.icon, when: file["when"] ?? "", whenNot: file["when_not"], use: file.use,
                          group: file["group"], on: file.on, preset: file.preset, settles: file.settles,
-                         builtin: BuiltInDirections.all.contains { $0.id == file.id }, version: file.version,
+                         builtin: original != nil, edited: edited, version: file.version,
                          body: file.body, blanks: blanks.isEmpty ? nil : blanks, entries: total, outdated: total - (versions[file.version] ?? 0))
         }, words: try directions.wordLists().lists)
     }

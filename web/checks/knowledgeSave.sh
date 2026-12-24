@@ -95,6 +95,18 @@ snap save-cannot-1440
 ab eval "[...$K.sheet().querySelectorAll('button')].find((b) => b.textContent === '前往设置').click()" >/dev/null
 expect "点「前往设置」：窗口关掉，到设置的「AI 功能」" "!$K.sheet() && $S.\$('.set-nav [data-tab=\"AI 功能\"]')?.getAttribute('aria-current') === 'page'"
 
+open_save
+ab eval "$K.fake().cannot = '这条收藏目前只有链接，还没有内容'; $S.hit('KeyL', 'l')" >/dev/null
+expect "收藏只有链接：左下只说原因，不摆「前往设置」（防：去了设置也没用）" \
+  "$S.\$('.sheet .save-why')?.textContent === '这条收藏目前只有链接，还没有内容'"
+
+open_save
+ab eval "window.__fakeShell.setOnline(false); $S.hit('KeyL', 'l')" >/dev/null
+expect "方向没要到：小窗写为什么、有「重试」，「开始」是灰的（防：空着一个窗口不知道怎么了）" \
+  "$S.\$('.sheet .save-why')?.textContent === '无法读取拆解方向：无法连接后台重试' && $K.start().disabled"
+ab eval "window.__fakeShell.setOnline(true); $S.\$('.sheet .save-why button').click()" >/dev/null
+expect "点「重试」：方向列出来了，能开始" "$K.checks().length === 5 && !$K.start().disabled"
+
 for why in '所选模型的密钥不对或没有权限，请到设置的「模型」里检查|模型' '所选模型的账户余额不足|AI 功能' '读不出所选模型的密钥|AI 功能'; do
   open_save
   ab eval "$K.fake().cannot = '${why%|*}'; $S.hit('KeyL', 'l')" >/dev/null
@@ -188,6 +200,8 @@ ab eval "$S.\$('.list-pane .tb-right [data-act=kb]').click()" >/dev/null
 expect "点它：小窗写「2 条收藏」" "$S.\$('.sheet .save-item-name')?.textContent === '2 条收藏' && !$K.start().disabled"
 ab eval "$K.start().click()" >/dev/null
 expect "开始：一条一件活" "$K.fake().started[0]?.keys.length === 2 && $K.fake().jobs.length === 2"
+expect "两条都做完只说一句（防：存几十条弹几十回）" \
+  "$K.toasts().join() === '已拆解 2 条，补充到 1 个主题'"
 
 open_save
 ab eval "window.__d = Number($S.rows()[2].dataset.itemId); $K.rowOf(window.__d).scrollIntoView({ block: 'center' })" >/dev/null
@@ -225,8 +239,17 @@ expect "打开过进度窗口：侧栏不再红着（防：看过了还一直挂
 ab eval "[...$K.job().querySelectorAll('button')].find((b) => b.textContent.startsWith('查看 AI 的回复')).click()" >/dev/null
 expect "读不懂的能看 AI 回了什么" "$S.\$('.sheet .save-heard-text')?.textContent.includes('我来看看')"
 snap save-progress-failed-1440
+ab eval "$K.fake().next = 'failed'; $pace.hold('extract'); [...$K.job().querySelectorAll('button')].find((b) => b.textContent === '重试').click()" >/dev/null
+expect "（重试发出去了）" "$K.jobState() === '排队中'"
+ab eval "$K.esc()" >/dev/null
+ab wait --fn "!window.__k.sheet()" >/dev/null 2>&1 || true
+ab eval "$pace.release('extract')" >/dev/null
+expect "重试又没成：上回看过了也照样红（防：以为这回成了）" "$K.tasks() === '1 条拆解失败'"
+ab eval "$S.\$('.sb-task').click()" >/dev/null
+ab eval "$K.pick('查看拆解进度')" >/dev/null
+expect "（进度窗口开着）" "$K.jobState().startsWith('拆解失败')"
 ab eval "[...$K.job().querySelectorAll('button')].find((b) => b.textContent === '重试').click()" >/dev/null
-expect "重试：这一件换成新的，走完了" "$K.jobState().startsWith('已拆出 5 条：') && $K.fake().jobs.length === 1"
+expect "重试：这一件重新走一遍，走完了" "$K.jobState().startsWith('已拆出 5 条：') && $K.fake().jobs.length === 1"
 ab eval "$S.\$('.sheet [data-go=topic]').click()" >/dev/null
 expect "点长进去的主题那一行：关了窗口，到那个主题的页面" "!$K.sheet() && !!document.querySelector('.tp-art h1')"
 
@@ -299,4 +322,45 @@ ab eval "document.querySelector('[data-kb-manage]').click()" >/dev/null
 expect "点「管理拆解方向」：到设置的「知识库」页（防：点了没反应）" \
   "$S.\$('.set-nav [data-tab=\"知识库\"]')?.getAttribute('aria-current') === 'page'"
 no_page_errors "知识库：重新拆解、管理拆解方向"
+fi
+
+if section 5 很多条; then
+open_save
+ab eval "$(cat <<'JS'
+(() => {
+  const J = (n, state, over = {}) => ({ id: 'j9' + String(n).padStart(9, '0'), key: 'x/' + n, title: `第 ${n} 件`, directions: ['d0000000001'],
+    state, at: '2026-12-23T09:00:00Z', ahead: n, ...over });
+  const many = (from, count, state, over) => Array.from({ length: count }, (_, i) => J(from + i, state, over));
+  window.__many = { J, many };
+  window.__k.fake().put([J(1, 'splitting', { doing: 'd0000000001' }), ...many(2, 22, 'queued'), ...many(40, 5, 'done'),
+    ...many(60, 2, 'failed', { why: '无法识别 AI 的回复' })]);
+  return true;
+})()
+JS
+)" >/dev/null
+expect "三十件里两件没成：侧栏两行都写着" "$K.tasks() === '正在拆解 23 条,2 条拆解失败'"
+ab eval "$S.\$('.sb-task').click()" >/dev/null
+ab eval "$K.pick('查看拆解进度')" >/dev/null
+expect "进度窗口：正在做的、没拆成的、做完的，排着的收成一行（防：没成的排在二十几件后面看不见）" \
+  "$S.\$\$('.sheet .save-job').map((li) => li.dataset.state).join() === 'splitting,failed,failed,done,done,done,done,done' && \
+  $S.\$('.sheet .save-job-rest')?.textContent === '还有 22 条在排队'"
+check "那一行和标题左边对齐" \
+  "Math.abs($S.\$('.sheet .save-job-rest').getBoundingClientRect().left - $S.\$('.sheet .sheet-title').getBoundingClientRect().left) < 0.5"
+snap save-progress-many-1440
+ab eval "$K.esc()" >/dev/null
+expect "两件没成的都列出来过了：侧栏不再红" "$K.tasks() === '正在拆解 23 条'"
+
+ab eval "const key = '所选模型的密钥不对或没有权限，请到设置的「模型」里检查'; \
+  $K.fake().put(window.__many.many(80, 3, 'queued', { why: key })); true" >/dev/null
+expect "整队停住：侧栏写「拆解已暂停」" "$K.tasks() === '拆解已暂停'"
+ab eval "$S.\$('.sb-task').click()" >/dev/null
+expect "密钥不对：菜单里是「模型设置」（防：送到「AI 功能」那一页改不了密钥）" "$K.menu().includes('模型设置') && !$K.menu().includes('AI 功能设置')"
+ab eval "$K.pick('查看拆解进度')" >/dev/null
+expect "停住的只列排头一件，别的收成一行" \
+  "$S.\$\$('.sheet .save-job').length === 1 && $S.\$('.sheet .save-job-rest')?.textContent === '还有 2 条在排队'"
+ab eval "$K.esc()" >/dev/null
+ab eval "$S.\$('.sb-task').click()" >/dev/null
+ab eval "$K.pick('模型设置')" >/dev/null
+expect "点它：到设置的「模型」" "$S.\$('.set-nav [data-tab=\"模型\"]')?.getAttribute('aria-current') === 'page'"
+no_page_errors "存到知识库：很多条"
 fi

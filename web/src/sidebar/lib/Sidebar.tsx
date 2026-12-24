@@ -51,7 +51,6 @@ export interface SidebarProps {
   authors: Authors;
   /** 知识库那一页的下半截自己问它要数据 */
   shell: WindowShell;
-  /** 知识库（藏着时 shown 是 false） */
   /** 收件箱里还有几条 */
   inbox: number;
   /** 底部设置上面那几块（「开始使用」清单、正在进行的任务）；没有是 null */

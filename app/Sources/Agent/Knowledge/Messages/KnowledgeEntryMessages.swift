@@ -30,6 +30,8 @@ extension Knowledge {
         var settles: Bool
         /// himind 自带的
         var builtin: Bool
+        /// 自带的说明改过了（和现在内置的那一份不一样）；没改过、自己建的不带
+        var edited: Bool?
         /// 说明的指纹；只改头上那几行不算改版
         var version: String
         /// 给 AI 的说明
