@@ -14,6 +14,11 @@ open_updates() {
 }
 # 开着的那个小面板（关掉的那个淡出时还在页面上，不能算进来）
 open_panel='.panel:not([data-leaving])'
+# 点中一回那一幕（线落进土里、长到叶子）放完了
+played="!document.querySelector('[data-playing]')"
+# 树上写着的茎名、主干名、日期
+names="[...document.querySelectorAll('.kt-name')].map((el) => el.textContent).filter(Boolean)"
+places="[...document.querySelectorAll('.kt-trunk')].map((el) => el.style.left + el.textContent).join()"
 # 画线那张画布上这几处有没有墨：选中那一条左边的起点、土里那一点的正上方
 line_drawn="(() => { const c = document.querySelector('.kb-drop'), f = document.querySelector('.kb-feed > li[data-on] .kb-feed-from'),
   m = document.querySelector('.kt-seat'); if (!c || !f || !m) return false;
@@ -111,7 +116,7 @@ for size in 1440x900 1100x700 520x400; do
   open_updates recent
   expect "最近更新（$size）：一回一回列着，头一回展开（防：点开一片空白）" \
     "document.querySelectorAll('.kb-feed > li').length > 3 && !!document.querySelector('.kb-feed > li[data-on] ul button')"
-  sleep 1.2
+  expect "（那一幕放完了）" "$played"
   check "最近更新（$size）：右边那一栏不出页面（防：宽度写死）" \
     "(() => { const s = document.querySelector('.kb-rc-side');
     return s.getBoundingClientRect().right <= innerWidth + 1 && s.scrollWidth <= s.clientWidth + 1; })()"
@@ -123,10 +128,27 @@ ab set viewport 1440 900 >/dev/null
 open_updates recent
 expect "工具栏写「最近更新」（防：不知道在哪一页）" "document.querySelector('.list-pane .tb').textContent.includes('最近更新')"
 expect "左边是知识树（防：只剩一列字）" "!!document.querySelector('.kb-rc-tree canvas')"
+expect "只写动到的那一处的名字（防：名字全黑着，看不出重点）" "$names.length === 1 && $played"
+check "收进来那天那一组写着准确的那一天、别的日子退下去（防：日期和点中哪条没关系）" "(() => {
+  const all = [...document.querySelectorAll('.kt-date')], lit = all.filter((el) => el.hasAttribute('data-lit'));
+  return lit.length === 1 && /^\\d+\\.\\d+$/.test(lit[0].textContent) && all.every((el) => el === lit[0] || el.hasAttribute('data-dim'));
+})()"
+check "没动到的主干名退下去（防：看不出长到哪一根上）" \
+  "(() => { const all = [...document.querySelectorAll('.kt-trunk')], dim = (el) => el.hasAttribute('data-dim');
+  return all.some(dim) && !all.every(dim); })()"
+check "树和右栏之间没有竖线（防：挨着绿线多出一根灰的）" "getComputedStyle(document.querySelector('.kb-rc-side')).borderLeftWidth === '0px'"
+check "撤回那颗按钮是默认那一档" "getComputedStyle(document.querySelector('.kb-feed footer .button')).height === '30px'"
+trunks_before=$(ab eval "$places")
 ab eval "document.querySelectorAll('.kb-feed > li > .kb-feed-it')[2].click()" >/dev/null
 expect "点另一回：它展开、原来那回收起（防：两回一起开着，不知道树上亮的是哪回）" \
   "document.querySelectorAll('.kb-feed > li[data-on]').length === 1 && !!document.querySelectorAll('.kb-feed > li')[2].querySelector('ul')"
-expect "换了一回：线跟着从这一条出来（防：线还挂在上一条上）" "$line_drawn"
+expect "换了一回：线跟着从这一条出来（防：线还挂在上一条上）" "$line_drawn && $played"
+check "三处都动到：名字跟着换（防：还写着上一回的）" "$names.length >= 1 && $names.length <= 3"
+check "换着点时树不挪（防：点一下整棵树跳一下）" "$places === $trunks_before"
+ab eval "[...document.querySelectorAll('.kb-feed > li > .kb-feed-it')].find((b) => b.textContent.includes('我改的')).click()" >/dev/null
+expect "自己改的那一回：只亮叶子，不引线、日期都退下去（防：线落在不相干的一天）" \
+  "$played && !document.querySelector('.kt-seat') && !document.querySelector('.kt-date[data-lit]') && !!document.querySelector('.kt-date[data-dim]')"
+ab eval "document.querySelectorAll('.kb-feed > li > .kb-feed-it')[2].click()" >/dev/null
 ab screenshot "$shots/知识库-最近更新-换一回.png" >/dev/null 2>&1
 ab eval "[...document.querySelectorAll('.kb-feed > li[data-on] footer button')].find((b) => b.textContent === '撤回').click()" >/dev/null
 expect "撤回：这一回写着已撤回、不能再撤一次（防：撤了还看不出来）" \

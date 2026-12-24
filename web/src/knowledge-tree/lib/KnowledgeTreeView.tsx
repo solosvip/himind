@@ -8,15 +8,30 @@ import { AskBox, Intro, Legend } from './Around';
 import type { Stem } from './arrange';
 import { dateLabels } from './dates';
 import { growTree } from './grow';
+import { growNamed } from './growNamed';
 import { LeafCard } from './LeafCard';
-import { litScene, litSpots, spotsFor, type Spot } from './lit';
+import { litScene, spotsFor, type Spot } from './lit';
 import { leafAt } from './peek';
 import { pictureOf } from './picture';
 import type { Target } from './plan';
-import { useHover } from './useHover';
+import { playFrom } from './play';
+import { paintRecent, pickLines, recentScene } from './recentLight';
 import { seatOf } from './seat';
+import type { Chains } from './titles';
+import { useHover } from './useHover';
 import { at, inks, sinceOf, useMeasure, useSize } from './view';
 import './knowledgeTree.css';
+
+/** 最近更新点中的那一回 */
+export interface RecentFocus {
+  id: string;
+  /** 动到的几处，每处一串号：从主题往大里数 */
+  lit: Chains;
+  /** 这一屏几回各动到哪几处：名字一次留好位置 */
+  all: readonly Chains[];
+  /** 哪天收进来的那条；自己改的那种没有 */
+  day?: string | undefined;
+}
 
 export interface KnowledgeTreeViewProps {
   tree: KnowledgeTree;
@@ -24,10 +39,11 @@ export interface KnowledgeTreeViewProps {
   onOpen(target: Target): void;
   /** 小卡里一个主题那几行（一句话、最近三条收藏）：内容归主题页那边，谁用谁给 */
   topicPeek(id: string): ReactNode;
-  /** 只点亮这几处、别的退下去（最近更新）：每处一串号，从主题往大里数。给了它，四周的说明不出 */
-  lit?: readonly (readonly string[])[];
-  /** 和 lit 一起给：哪天收进来的那条。它在土里的那一点上放一个看不见的记号（data-seat），最近更新的那根线落到那里 */
-  day?: string;
+  /**
+   * 最近更新：只亮那一条收藏自己的线、只写亮着的名字，别的退得很淡；四周的说明不出。
+   * 它在土里的那一点上放一个看不见的记号（data-seat），最近更新的那根线落到那里
+   */
+  recent?: RecentFocus | undefined;
 }
 
 /** 卡的底边离提问的框至少多远 */
@@ -39,16 +55,28 @@ function spotOf(event: MouseEvent<HTMLButtonElement>): [number, number] {
   return [event.clientX - field.left, event.clientY - field.top];
 }
 
-export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit, day }: KnowledgeTreeViewProps) {
+export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: KnowledgeTreeViewProps) {
   const [ref, size] = useSize();
   const canvas = useRef<HTMLCanvasElement>(null);
   const measure = useMeasure();
   const since = sinceOf(now);
-  const grown = useMemo(() => (size && size.width > 0 ? growTree(tree, size, measure, since) : null), [tree, size, measure, since]);
+  const grown = useMemo(() => {
+    if (!size || size.width <= 0) return null;
+    return recent ? growNamed(tree, size, measure, since, { now: recent.lit, all: recent.all }) : growTree(tree, size, measure, since);
+  }, [tree, size, measure, since, recent]);
   const { shown, point, leave, stay, hush } = useHover<Spot & { key: string }>();
   const scene = useMemo(() => grown && pictureOf(grown, inks(), now), [grown, now]);
   const hot = shown ? grown?.stems.find((stem) => stem.key === shown.stem) : undefined;
-  const seat = useMemo(() => (grown && lit && day ? seatOf(grown, spotsFor(grown, lit), day) : null), [grown, lit, day]);
+  const spots = useMemo(() => (grown && recent ? spotsFor(grown, recent.lit) : []), [grown, recent]);
+  const picked = useMemo(() => (grown && recent ? pickLines(grown, spots, recent.day, recent.id) : null), [grown, spots, recent]);
+  const lights = useMemo(() => (scene && picked ? recentScene(scene, picked, inks()) : null), [scene, picked]);
+  const seat = grown && picked && recent?.day ? seatOf(grown.soil, picked.dots, recent.day) : null;
+  const litTrunks = new Set(spots.flatMap((spot) => grown?.stems.find((stem) => stem.key === spot.stem)?.trunk ?? []));
+  /** 这一回是什么时候点中的：那一幕从这时候起放 */
+  const started = useRef({ id: '', at: 0 });
+  useLayoutEffect(() => {
+    if (recent && started.current.id !== recent.id) started.current = { id: recent.id, at: performance.now() };
+  }, [recent]);
 
   // 窗口一变、数据一换，茎挪了地方：卡收掉
   useEffect(() => hush, [grown, hush]);
@@ -56,11 +84,21 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit, day }: Kn
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!grown || !scene) return;
-    const bright = inks().silk[2];
-    const rest = lit ? litSpots(scene, grown, spotsFor(grown, lit), bright) : scene;
-    const seen = shown ? litScene(scene, grown, shown, bright) : rest;
-    paint(fitCanvas(canvas.current!, grown.width, grown.height), seen);
-    return showWalkPage({
+    const seen = shown ? litScene(scene, grown, shown, inks().silk[2]) : (lights?.whole ?? scene);
+    const surface = canvas.current!;
+    const pen = fitCanvas(surface, grown.width, grown.height);
+    let stop: (() => void) | undefined;
+    if (lights && !shown) {
+      stop = playFrom(started.current.at, (t) => {
+        surface.toggleAttribute('data-playing', t < 1);
+        pen.clearRect(0, 0, grown.width, grown.height);
+        paintRecent(pen, lights, t);
+      });
+    } else {
+      surface.removeAttribute('data-playing');
+      paint(pen, seen);
+    }
+    const leave = showWalkPage({
       id: '',
       root: root.current!,
       origin: canvas.current!,
@@ -70,7 +108,11 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit, day }: Kn
         return stem ? [stem.x, stem.y - stem.tall / 2] : null;
       },
     });
-  }, [grown, scene, shown, lit]);
+    return () => {
+      stop?.();
+      leave();
+    };
+  }, [grown, scene, shown, lights]);
 
   const spot = (stem: Stem, leaf: string | null) => ({ key: `${stem.key}~${leaf ?? ''}`, stem: stem.key, leaf });
   /** 指针点在叶子上进那一片；点在名字上、或用键盘按的，进这根茎代表的那一处 */
@@ -121,14 +163,22 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit, day }: Kn
                 className="kt-trunk part-focus"
                 data-walk={grown.plan.trunks[trunk.trunk]!.id}
                 data-hot={hot?.trunk === trunk.trunk || undefined}
+                data-dim={(recent && !litTrunks.has(trunk.trunk)) || undefined}
                 style={{ ...at(trunk.x, trunk.bottom), fontSize: grown.trunkSize }}
                 onClick={() => onOpen({ kind: 'node', id: grown.plan.trunks[trunk.trunk]!.id })}
               >
                 {trunk.name}
               </button>
             ))}
-            {dateLabels(grown.soil, tree.river.grain).map((label) => (
-              <span key={label.heap} className="kt-date" data-fresh={label.fresh || undefined} style={at(label.x, label.y)}>
+            {dateLabels(grown.soil, tree.river.grain, recent && { day: recent.day }).map((label) => (
+              <span
+                key={label.heap}
+                className="kt-date"
+                data-fresh={(label.lit === undefined && label.fresh) || undefined}
+                data-lit={label.lit || undefined}
+                data-dim={label.lit === false || undefined}
+                style={at(label.x, label.y)}
+              >
                 {label.text}
               </span>
             ))}
@@ -152,10 +202,10 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit, day }: Kn
           </div>
         )}
       </div>
-      {!lit && grown && grown.around.intro !== 'none' && (
+      {!recent && grown && grown.around.intro !== 'none' && (
         <Intro tree={tree} now={now} since={since} short={grown.around.intro === 'line'} onOpen={onOpen} />
       )}
-      {!lit && grown?.around.legend && <Legend per={grown.plan.per} grain={grown.plan.grain} heaps={tree.river.grain} capped={grown.plan.capped} />}
+      {!recent && grown?.around.legend && <Legend per={grown.plan.per} grain={grown.plan.grain} heaps={tree.river.grain} capped={grown.plan.capped} />}
     </div>
   );
 }

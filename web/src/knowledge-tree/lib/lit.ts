@@ -2,6 +2,7 @@
 // 停在一片叶子上是一处；最近更新里选中一回，是那一回动到的几处。
 import type { Ink, Scene } from '../../strands';
 import type { Grown } from './grow';
+import type { Plan, PlanStem } from './plan';
 
 export interface Spot {
   /** 哪根茎 */
@@ -16,7 +17,7 @@ const DIM = { strand: 0.34, leaf: 0.26, dot: 0.5 };
 const LIT_WIDTH = 1.2;
 
 /** 点着的几处落在哪几根茎上，和其中要亮的那些线 */
-export function brightOf(grown: Pick<Grown, 'stems' | 'strands'>, spots: readonly Spot[]) {
+function brightOf(grown: Pick<Grown, 'stems' | 'strands'>, spots: readonly Spot[]) {
   const held = spots.flatMap((spot) => {
     const stem = grown.stems.find((one) => one.key === spot.stem);
     return stem ? [{ stem, leaf: stem.leaves.length > 1 && !stem.single ? spot.leaf : null }] : [];
@@ -49,7 +50,10 @@ export const litScene = (scene: Scene, grown: Pick<Grown, 'stems' | 'strands'>, 
   litSpots(scene, grown, [spot], lit);
 
 /** 几处内容在树上落在哪：每处给一串号，从最具体的往大里数（主题、分支、主干），头一个画出来了的就是它 */
-export function spotsFor(grown: Pick<Grown, 'stems' | 'plan'>, chains: readonly (readonly string[])[]): Spot[] {
+export function spotsFor(
+  grown: { stems: readonly Pick<PlanStem, 'key' | 'target' | 'leaves' | 'trunk'>[]; plan: Pick<Plan, 'trunks'> },
+  chains: readonly (readonly string[])[],
+): Spot[] {
   const spotsOf = (id: string): Spot[] => {
     for (const stem of grown.stems) {
       if (stem.target.id === id) return [{ stem: stem.key, leaf: null }];
