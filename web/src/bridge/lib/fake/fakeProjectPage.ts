@@ -169,6 +169,7 @@ export function putProjectPage(item: WireItem, order: number, kinds: number, art
       license: bare ? null : 'MIT',
       archived: index === 21,
       intro: introduced?.intro ?? null,
+      readme: null,
     },
   });
   const blocks = paragraphs(text ?? '');

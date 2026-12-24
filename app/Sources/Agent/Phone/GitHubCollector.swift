@@ -3,6 +3,7 @@ import Shared
 
 /// 手机发来的（GitHub这条线第 05 张）、跟着星标收的（第 07 张）GitHub 项目，himind 自己去收：手机发来的记在收件箱的名单里（WaitingRecords），
 /// 点过星的记在 StarRecords，手机发来的先收。一个一个打开公开主页存下，存好的划掉。
+/// 从 HiGitHub 搬来、还没有说明书的（第 06 张，ReadmeRecords）也排在这条队里，排最后；用户点开了哪个，先取哪个。
 /// 排着的都记在资料库里，后台中途退了、电脑关了，下回接着收，不漏。
 /// - 一次只取一个，中间歇几秒。
 /// - 对方说太快了：停到它说的时间，中间发来的排着；停到几点记在资料库里，后台重开也照它等。
@@ -32,11 +33,14 @@ actor GitHubCollector {
         /// 手机发来的，名单里记着的地址
         case sent(String)
         case star(StarRecords.Waiting)
+        /// 补说明书：哪一条收藏；opened 是用户正开着它
+        case readme(Int64, GitHubLink, opened: Bool)
 
         var url: String {
             switch self {
             case .sent(let url): url
             case .star(let star): star.link.url
+            case .readme(_, let link, _): link.url
             }
         }
     }
@@ -58,6 +62,8 @@ actor GitHubCollector {
     private var notBefore = ContinuousClock.now
     /// 正在取的那个地址
     private var current: String?
+    /// 用户点开的、还没有说明书的那个项目（收藏编号）：先取它
+    private var opened: Int64?
     /// 连着几回太快了、连不上
     private var stumbles = 0
     /// 哪个地址让 GitHub 出错了几回
@@ -90,6 +96,13 @@ actor GitHubCollector {
     /// 用户点了「重试」：这一条重新排上，整队歇着等联网的不等了
     func retry() async {
         if rest?.patient == false { rest = nil }
+        await loop.wake()
+    }
+
+    /// 用户点开了一个项目：还没有说明书的先取它的
+    func open(_ item: Int64) async {
+        guard (try? await library.wantsReadme(item)) == true else { return }
+        opened = item
         await loop.wake()
     }
 
@@ -129,9 +142,13 @@ actor GitHubCollector {
         }
         do {
             let (now, raw) = try await client.project(link)
-            let status = try await save(now, raw, for: errand, sent: link)
+            if case .readme(let item, _, let opened) = errand {
+                try await library.fillReadme(item, try Self.capture(now, raw, .refresh, at: library.now()), soon: opened)
+                await downloads.kick()
+            } else {
+                tell(link, .saved(try await save(now, raw, for: errand, sent: link)))
+            }
             (stumbles, errors[errand.url]) = (0, nil)
-            tell(link, .saved(status))
         } catch let trouble as GitHubClient.Trouble {
             guard !Task.isCancelled else { return .rest(nil) }
             await stumble(on: link, errand, trouble)
@@ -145,8 +162,13 @@ actor GitHubCollector {
 
     private func nextUp() async -> Errand? {
         do {
+            if let item = opened {
+                opened = nil
+                if let next = try await library.nextReadme(opened: item), next.item == item { return .readme(item, next.link, opened: true) }
+            }
             if let url = try await library.nextGitHub() { return .sent(url) }
-            return try await library.nextStar().map(Errand.star)
+            if let star = try await library.nextStar() { return .star(star) }
+            return try await library.nextReadme(opened: nil).map { .readme($0.item, $0.link, opened: false) }
         } catch {
             AgentLog.write("排着的 GitHub 项目没读出来：\(error)")
             return nil
@@ -159,16 +181,17 @@ actor GitHubCollector {
 
     /// 走插件存下时的同一条路：同一份读法、同一套规矩
     private func save(_ link: GitHubLink, _ raw: JSONValue, for errand: Errand, sent: GitHubLink) async throws -> PluginProtocol.Status {
-        let request = CollectRequest(kind: .project, rootId: raw["id"].string ?? "", rootURL: link.url, pageURL: link.url,
-                                     capturedAt: CoreDatabase.timestamp(library.now()), raw: raw)
-        let capture = try Source.github.adapter.capture(request)
-        let status = switch errand {
-        case .sent: try await library.collect(capture)
-        case .star(let star): try await library.collectStar(star, capture)
-        }
+        let capture = try Self.capture(link, raw, .save, at: library.now())
+        let status = if case .star(let star) = errand { try await library.collectStar(star, capture) } else { try await library.collect(capture) }
         if status != .alreadyCollected { await downloads.kick() }
         try await library.crossOffGitHub([sent, link])
         return status
+    }
+
+    private static func capture(_ link: GitHubLink, _ raw: JSONValue, _ action: PluginProtocol.Action, at time: Date) throws -> Capture {
+        let request = CollectRequest(kind: .project, action: action, rootId: raw["id"].string ?? "", rootURL: link.url, pageURL: link.url,
+                                     capturedAt: CoreDatabase.timestamp(time), raw: raw)
+        return try Source.github.adapter.capture(request)
     }
 
     private func stumble(on link: GitHubLink, _ errand: Errand, _ trouble: GitHubClient.Trouble) async {
@@ -194,6 +217,7 @@ actor GitHubCollector {
             switch errand {
             case .sent(let url): try await library.setWaitingProblem(url, why)
             case .star(let star): try await library.failStar(star.link, why)
+            case .readme(let item, _, _): try await library.failReadme(item, why)
             }
         } catch {
             // 没记上的话它还排在头一个：歇一会儿，别对着同一个一直取

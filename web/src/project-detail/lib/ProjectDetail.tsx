@@ -130,6 +130,12 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onPickM
             </div>
           )}
           {answer && !answer.ok && <p className="project-detail-failed">无法读取说明书：{answer.message}</p>}
+          {/* 从 HiGitHub 搬来的，说明书还在一个个去取；点开的这一个后台先取，取到了自己换上 */}
+          {project?.readme && (
+            <p className="project-detail-failed" role="status">
+              {project.readme.problem ? `说明书无法下载：${project.readme.problem}` : '正在下载说明书，完成后显示在此处'}
+            </p>
+          )}
           {doc && text && (
             <section className="project-readme" aria-label="说明书">
               <SectionBar>

@@ -8,6 +8,8 @@ import { parseAdded, parseAdding, type Adding, type AddSummary } from './localFi
 import type { ImageFormat } from './saveProtocol';
 
 export { isCount, isFields, isInteger } from './guards';
+/** 叫外框弹面板选什么（pick） */
+export type PickWhat = 'folder' | 'tweet-database' | 'higithub-export';
 export { parseSized } from './cardFacts';
 
 /** 外框只转这几条路（WindowAPI.forwarded）：列表的一段、按编号再要几条、时间轴的条数；设置页的几条在 settingsProtocol.ts，
@@ -53,8 +55,8 @@ export type Outgoing =
   | { type: 'chrome'; id: number; url: string }
   /** 把这段字放进剪贴板（复制路径给 AI，第 17 张工单）；最多 MAX_COPY 个字，不回话 */
   | { type: 'copy'; text: string }
-  /** 选一个文件夹（设置「备份」，第 27 张工单）或旧推文数据库文件（设置「资料库」导入旧推文，第 35 张）：外框弹系统的面板，回 {path}，点了取消是 {path: null} */
-  | { type: 'pick'; id: number; what: 'folder' | 'tweet-database' }
+  /** 选一个文件夹（设置「备份」，第 27 张工单）、旧推文数据库文件（第 35 张）或 HiGitHub 的导出（GitHub这条线第 06 张）：外框弹系统的面板，回 {path}，点了取消是 {path: null} */
+  | { type: 'pick'; id: number; what: PickWhat }
   /** 导出放哪（下载与导出，exportProtocol.ts）：为什么导、设置里选的每次询问没有、记着的文件夹（空字是「下载」）；外框回 placed */
   | { type: 'place'; id: number; for: 'items' | 'files' | 'setting'; ask: boolean; folder: string }
   /** 第一次打开时资料库放哪（第 1 段第 36 张，setupApi.ts）：换一个位置（外框弹面板，回 LibraryOffer，点了取消是 null）、

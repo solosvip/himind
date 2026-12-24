@@ -150,5 +150,12 @@ extension CoreDatabase {
         ALTER TABLE item_previews ADD COLUMN likes_now INTEGER;
         ALTER TABLE item_previews ADD COLUMN likes_at TEXT;
         """,
+        // GitHub这条线第 06 张（v0.4.771）：从 HiGitHub 搬来、还没有说明书的项目，取到划掉；problem 是为什么取不到
+        """
+        CREATE TABLE github_readmes (
+          item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          problem TEXT
+        );
+        """,
     ]
 }

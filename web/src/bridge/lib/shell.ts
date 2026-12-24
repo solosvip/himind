@@ -18,6 +18,7 @@ import {
   type MenuState,
   type Outgoing,
   type Page,
+  type PickWhat,
   type Rect,
 } from './protocol';
 import { parseMediaCounts, parseSemantic, SEMANTIC_MEDIA_PATH, SEMANTIC_PATH, type MediaCounts, type SemanticResults, type SemanticWhat } from './semanticProtocol';
@@ -50,6 +51,7 @@ import { phoneApi, type PhoneApi } from './phoneApi';
 import { starsApi, type StarsApi } from './starsApi';
 import { backupApi, type BackupApi } from './backupApi';
 import { importApi, type ImportApi } from './importProtocol';
+import { higithubApi, type HiGitHubApi } from './higithubProtocol';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
 import { mediaFilesApi, type MediaFilesApi } from './mediaFilesProtocol';
 import { parsePicked } from './backupProtocol';
@@ -214,6 +216,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   phone: PhoneApi;
   /** 跟着 GitHub 星标（GitHub这条线第 07 张） */
   stars: StarsApi;
+  /** 从 HiGitHub 导入（GitHub这条线第 06 张） */
+  higithub: HiGitHubApi;
   backup: BackupApi;
   oldTweets: ImportApi;
   /** 补下载、删掉已下载的（媒体下载第 02 张） */
@@ -305,11 +309,12 @@ export function createShell(transport: Transport): WindowShell {
     openInChrome,
   });
   const stars = starsApi({ get, send });
-  const pick = async (what: 'folder' | 'tweet-database'): Promise<Result<string | null>> => {
-    const picked = read('pick', await ask((id) => ({ type: 'pick', id, what })), parsePicked, what === 'tweet-database' ? '所选文件' : '所选文件夹');
+  const pick = async (what: PickWhat): Promise<Result<string | null>> => {
+    const picked = read('pick', await ask((id) => ({ type: 'pick', id, what })), parsePicked, what === 'folder' ? '所选文件夹' : '所选文件');
     return picked.ok ? { ok: true, value: picked.value.path } : picked;
   };
   const backup = backupApi({ get, send, pickFolder: () => pick('folder') });
+  const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') });
   const oldTweets = importApi({ get, send, pick: () => pick('tweet-database') });
   const backfill = backfillApi({ get, send });
   const mediaFiles = mediaFilesApi({ send });
@@ -440,7 +445,7 @@ export function createShell(transport: Transport): WindowShell {
       return read('save', await ask((id) => ({ type: 'save', id, src, format, name: short, ...(folder && { folder }) })), parseSaved, '导出图片的结果');
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
-    settings, ai, chatgpt, phone, stars, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
+    settings, ai, chatgpt, phone, stars, higithub, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
   };
 }
 

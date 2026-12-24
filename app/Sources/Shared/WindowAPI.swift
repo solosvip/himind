@@ -32,7 +32,7 @@ public enum WindowAPI {
                                                 MediaDetail.path])
         .union(SemanticAPI.paths)
     /// 网页经外框能要的：列表那几条（连同 内容.md 在哪，ContentPaths）、标记（MarkAPI）、分类（CategoryAPI）、作者（AuthorAPI）、废纸篓和撤销（TrashAPI）、删评论（CommentAPI）、自动放分类没问通的（FilingAPI），
-    /// 和设置页的（SettingsAPI、AIModelAPI、PhoneAPI、TelegramAPI、BackupAPI、RestoreAPI、导入旧推文 ImportAPI、补下载 BackfillAPI），
+    /// 和设置页的（SettingsAPI、AIModelAPI、PhoneAPI、TelegramAPI、BackupAPI、RestoreAPI、导入旧推文 ImportAPI、从 HiGitHub 导入 HiGitHubAPI、补下载 BackfillAPI），
     /// 还有翻译（TranslateAPI）、视频另下一档（VideoAPI）、单独下载和删除（MediaAPI）、导出（ExportAPI）、视频转文字（TranscribeAPI）、本地模型（LocalModelAPI）
     /// 和给本机其他程序用（ModelSharingAPI）、「开始使用」清单（StartAPI）、按意思搜（SemanticAPI）、设置的「统计」（StatsAPI）。推送由外框自己去等，插件的收件网页碰不到
     public static let forwarded: Set<String> = Set([items, lookup, counts, ItemDetail.path, ContentPaths.path, SavedArticle.path, NoteAPI.path,
@@ -43,7 +43,7 @@ public enum WindowAPI {
         .union(SettingsAPI.paths).union(AIModelAPI.paths).union(ChatGPTAPI.paths)
         .union(TranslateAPI.paths).union(PhoneAPI.paths).union(TelegramAPI.paths).union(GitHubStarsAPI.paths)
         .union(BackupAPI.paths).union(TidyAPI.paths).union(RestoreAPI.paths)
-        .union(ImportAPI.paths).union(BackfillAPI.paths).union(VideoAPI.paths).union(WechatVideoAPI.paths)
+        .union(ImportAPI.paths).union(HiGitHubAPI.paths).union(BackfillAPI.paths).union(VideoAPI.paths).union(WechatVideoAPI.paths)
         .union(MediaAPI.paths).union(ExportAPI.paths).union(TranscribeAPI.paths)
         .union(LocalModelAPI.paths).union(ModelSharingAPI.paths).union(StartAPI.paths).union(SemanticAPI.paths).union(TypesetStyleAPI.paths)
         .union(StatsAPI.paths).union(YouTubeToolsAPI.paths).union(LocalFilesAPI.forwarded)

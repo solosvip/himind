@@ -134,6 +134,19 @@ final class StarRecords {
                              [.text(link.fullName)])
     }
 
+    /// 从 HiGitHub 搬来的（第 06 张）：记成早就有的，点星时间照那边的；已经记着的只补缺的，排着、没收成的不用再收
+    func keep(_ link: GitHubLink, id: String, at: Date, seen: Date) throws {
+        let given: [SQLite.Value] = [.text(CoreDatabase.timestamp(at)), .text(id)]
+        try database.execute("""
+            UPDATE github_stars SET starred_at = COALESCE(starred_at, ?), repo_id = COALESCE(repo_id, ?),
+              state = CASE WHEN state IN ('got', 'dropped') THEN state ELSE 'had' END, problem = NULL, failed_at = NULL
+            WHERE repo_id = ? OR name = ?
+            """, given + [.text(id), .text(link.fullName)])
+        guard try database.rows("SELECT changes()")[0][0].integer == 0 else { return }
+        try database.execute("INSERT INTO github_stars (starred_at, repo_id, name, seen_at, state) VALUES (?, ?, ?, ?, 'had')",
+                             given + [.text(link.fullName), .text(CoreDatabase.timestamp(seen))])
+    }
+
     /// 没收成的，用户自己存下了（小圆钮、手机发来的）
     func crossOff(_ link: GitHubLink) throws {
         try database.execute("UPDATE github_stars SET state = 'had', problem = NULL WHERE name = ? AND state = 'failed'", [.text(link.fullName)])

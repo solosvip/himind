@@ -99,7 +99,9 @@ const handlers = {
     if (online !== undefined) tell({ type: 'agent', online });
   },
   request: forward,
-  pick: ({ id, what }) => (what === 'folder' ? answer(id, 200, { path: pickFolder ?? null }) : refuse(id, 501, `桥没接选「${what}」`)),
+  // 选 HiGitHub 的导出文件：回备份盘里那一份（HiGitHub导入.sh 放的）
+  pick: ({ id, what }) => (what === 'folder' ? answer(id, 200, { path: pickFolder ?? null })
+    : what === 'higithub-export' && pickFolder ? answer(id, 200, { path: join(pickFolder, 'higithub-export.json') }) : refuse(id, 501, `桥没接选「${what}」`)),
   library: ({ id }) => refuse(id, 409, '资料库的位置已设置'),
   copy({ text }) { if (copied) writeFileSync(copied, text); },
   open({ url }) { log(`打开网址：${url}`); },

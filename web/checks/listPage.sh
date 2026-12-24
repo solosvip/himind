@@ -22,12 +22,12 @@ check "每条写着名字、@账号、正文、发布时间（往年今年的日
 # 导出到哪了（窗口关了再开接着画进度，媒体下载第 04 张）、「开始使用」清单做了几件（第 1 段第 36 张）、收件箱里还有几条（公众号这条线第 09 张）、
 # 自动放分类一直没问通的有几条（快速决策和技能第 12 张）、原因表（详情「为什么收」那一行照它写，第 14 张）、
 # 打开了语义搜索没有（搜索面板照它多一排，搜索第 05 张）；拖进来的文件现在收哪几种（蒙层照它写，电脑上的文件第 01 张）；
-# 正在拆解哪几条（侧栏底下那一行）、打开的那条拆出过几份（知识库第 04 张）；另外只报红绿灯、按钮区的位置和菜单栏那几项的样子
+# 正在拆解哪几条（侧栏底下那一行）、打开的那条拆出过几份（知识库第 04 张）；从 HiGitHub 导入到哪了（GitHub这条线第 06 张）；另外只报红绿灯、按钮区的位置和菜单栏那几项的样子
 check "网页先说 ready，只问外框要该要的那几样，打开的那条标成读过，不碰别的路" \
   "window.__fakeShell.sent[0].type === 'ready' && window.__fakeShell.sent.slice(1).every((message) => ['controls', 'traffic', 'menu'].includes(message.type) \
   || (message.type === 'request' && message.method === 'GET' && (/^\\/v1\\/(items(\\/lookup|\\/counts|\\/detail)?|knowledge\\/item)\\?/.test(message.path) \
   || ['/v1/items/tallies', '/v1/categories', '/v1/authors?source=x', '/v1/settings', '/v1/exports', '/v1/start', '/v1/phone/waiting',
-      '/v1/filing/stuck', '/v1/reasons', '/v1/local', '/v1/local-files/kinds', '/v1/knowledge/extract'] \
+      '/v1/filing/stuck', '/v1/reasons', '/v1/local', '/v1/local-files/kinds', '/v1/knowledge/extract', '/v1/import/higithub'] \
   .includes(message.path))) \
   || (message.type === 'request' && message.method === 'POST' && message.path === '/v1/items/mark' && JSON.parse(message.body).read === true))"
 check "后台在的时候没有「后台没开」的提示" "!document.querySelector('[role=status]')"

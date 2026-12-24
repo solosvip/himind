@@ -52,13 +52,23 @@ public enum SavedArticle {
         public var archived: Bool
         /// 中文介绍（第 06、08 张）；还没有的是 nil，窗口照旧写原简介
         public var intro: ProjectIntro?
+        /// 从 HiGitHub 搬来的，说明书还没取到（第 06 张）；有说明书、项目自己没写说明书的是 nil
+        public var readme: Readme?
 
-        public init(topics: [String], website: String?, license: String?, archived: Bool, intro: ProjectIntro? = nil) {
+        public struct Readme: Codable, Sendable, Equatable {
+            /// 为什么取不到；还排着的是 nil
+            public var problem: String?
+
+            public init(problem: String? = nil) { self.problem = problem }
+        }
+
+        public init(topics: [String], website: String?, license: String?, archived: Bool, intro: ProjectIntro? = nil, readme: Readme? = nil) {
             self.topics = topics
             self.website = website
             self.license = license
             self.archived = archived
             self.intro = intro
+            self.readme = readme
         }
     }
 

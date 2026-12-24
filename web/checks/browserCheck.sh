@@ -94,7 +94,7 @@
 #   localModels.sh 接着：设置「模型」里的本地模型（平时也露出来、语义搜索和本地语音识别两行；下载前先问、暂停接着、没下成写为什么和重试、下好了写模型在不在内存里、关掉时问删不删、删掉下到一半的）（搜索第 04 张）
 #   localQueue.sh 接着：设置「AI 功能」里的处理进度、处理方式（平时也露出来、写处理了几条和还剩多久、现在开始和暂停）、列表右键「现在处理」（语义搜索开着才有、几条一起排）（搜索第 06 张）
 #   inbox.sh    再打开一遍：收件箱（侧栏齿轮右边的图标和条数、自己一页、在 Chrome 中打开、移出和撤销、存好了自己移走）（公众号这条线第 09 张）
-#   phone.sh    设置「收集」里 iPhone、Telegram 两页的开关、几种情况怎么说、二维码（第 1 段第 25 张工单）；githubStars.sh 是 GitHub 星标那一页（GitHub这条线第 07 张）
+#   phone.sh    设置「收集」里 iPhone、Telegram 两页的开关、几种情况怎么说、二维码（第 1 段第 25 张工单）；githubStars.sh 是 GitHub 星标那一页（GitHub这条线第 07 张），higithubImport.sh 是从 HiGitHub 导入（第 06 张）
 #   backup.sh   接着：设置「备份」（设密码输两遍、勾抄下来、选文件夹添加、立即备份的进度和结果、硬盘没连着、移除先问）（第 1 段第 27 张工单）
 #   backupRemote.sh 接着：添加服务器或 NAS、对象存储（每种只摆要的几项、换服务商、测试连接说哪一项错、添加先连一次、钥匙不留在网页里）（第 1 段第 28 张工单）
 #   backupSchedule.sh 接着：备份方式（什么时候备份、每天几点、只在插电时、下次几点、3 天没备份成标黄）和历史版本（新的在前、读不到再试、几个地方先问哪个）（第 1 段第 29 张工单）
@@ -312,7 +312,7 @@ chains=(
   "compareMain" "partsPage" "partsFloat" "partsFeedback"
   "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
   "backup backupRemote backupSchedule backupDrill backupPassword restore" "shellPage" "settingsPage" "settingsWidths" "shortcuts" "notes"
-  "tasks" "knowledgeSave" "knowledgeSettings" "trash" "phone" "githubStars" "categorySets"
+  "tasks" "knowledgeSave" "knowledgeSettings" "trash" "phone" "githubStars" "higithubImport" "categorySets"
   "categories" "media" "settingsFirstLook importOldTweets mediaDownload backfill exportPlace" "readState" "localModels localQueue" "multiSelect"
   "aiModels transcribeSettings" "searchPanel semanticSearch semanticMedia" "longList" "articles" "commandPalette" "authors" "comments" "listBrowse"
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "sharing" "wordingPage"

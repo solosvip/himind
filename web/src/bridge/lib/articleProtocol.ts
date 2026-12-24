@@ -36,6 +36,8 @@ export interface ProjectPageFacts {
   archived: boolean;
   /** 中文介绍（第 06 张起）；还没有的是 null，照旧写原简介、话题 */
   intro: ProjectIntro | null;
+  /** 从 HiGitHub 搬来的，说明书还没取到（第 06 张）：problem 是为什么取不到，还排着的是 null；有说明书、项目自己没写说明书的整个是 null */
+  readme: { problem: string | null } | null;
 }
 
 /** 普通网页自己写的几样，没写的是 null（不编） */
@@ -114,6 +116,7 @@ function parseProject(raw: unknown): ProjectPageFacts | null {
     license: said(raw.license),
     archived: raw.archived,
     intro: parseProjectIntro(raw.intro),
+    readme: isFields(raw.readme) ? { problem: said(raw.readme.problem) } : null,
   };
 }
 

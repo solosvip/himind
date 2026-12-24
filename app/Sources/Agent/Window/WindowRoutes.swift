@@ -12,6 +12,8 @@ struct WindowRoutes: Sendable {
     var hold: Duration = .seconds(WindowAPI.holdSeconds)
     /// 从备份还原期间点开还没下到的一条：先单独下它（Restorer.hurry；回 true 是还原还在下、等了一会儿它还没下来）
     var hurry: (@Sendable (Int64) async -> Bool)? = nil
+    /// 点开了一个 GitHub 项目：还没有说明书的先取它的（GitHubCollector.open）
+    var opened: (@Sendable (Int64) async -> Void)? = nil
     /// 按意思搜（SemanticAPI，搜索第 05 张）；检查里不接的时候回 404
     var semantic: SemanticSearch? = nil
     /// 后台自己在哪个端口：视频详情里嵌着放的地址（YouTube 的中转页，YouTubeEmbed）照它补全；不知道时不给那个地址，窗口放封面
@@ -34,7 +36,9 @@ struct WindowRoutes: Sendable {
             case ItemDetail.path: return try await detail(request.query)
             case ContentPaths.path: return .encoded(ContentPaths.Paths(paths: try await library.contentPaths(try Self.ids(request.query))))
             case SavedArticle.path:
-                guard let saved = try await library.savedArticle(try Self.id(request.query, "id")) else { return .rejected("没有这一条", status: 404) }
+                let id = try Self.id(request.query, "id")
+                guard let saved = try await library.savedArticle(id) else { return .rejected("没有这一条", status: 404) }
+                if let readme = saved.project?.readme, readme.problem == nil { await opened?(id) }
                 return .encoded(saved)
             case NoteAPI.path:
                 guard let note = try await library.note(try Self.id(request.query, "id")) else { return .rejected("没有这一条图文", status: 404) }

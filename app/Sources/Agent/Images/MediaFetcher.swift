@@ -7,6 +7,7 @@ import Foundation
 // 公众号的视频（公众号这条线第 23 张）记的不是能直接要的地址（WechatVideoFile）：下的时候先叫 wechat 现取文章页拿新地址和要带的来路，再照常下。
 // Reddit 的视频（Reddit这条线第 04 张）记的是 DASH 清单：先要清单，挑一档画面、一档声音各下一份，再原样合成一个 mp4（DashVideo）。
 // 网页列表那一张是原版截图的（CoverShot，网页这条线第 10 张）：不上网，照存好的原版拍（CoverShots）；网页自己给的封面取不到的，记一笔换成它。
+// GitHub 项目另外换上的封面（ProjectCover，GitHub这条线第 06 张）：也不上网，图在收藏文件夹里。
 struct MediaFetcher: Sendable {
     /// 公众号的一段视频现在去哪要：回带好来路的请求（WechatVideos.request）；取不到抛 Rejection
     typealias WechatVideo = @Sendable (_ item: Int64, _ video: String) async throws -> URLRequest
@@ -40,6 +41,11 @@ struct MediaFetcher: Sendable {
         switch job.kind {
         case .image where CoverShot.isShot(job.url):
             try await takeCover(job, quality: quality)
+        case .image where ProjectCover.isOwn(job.url):
+            guard case .file(let item, _) = job.target, let picture = try await library.projectCover(item: item, address: job.url) else {
+                throw Failure(description: "封面图片不在收藏文件夹中")
+            }
+            try await storeImage(picture, job, quality: quality)
         case .image:
             try await storeImage(try await fetch(job), job, quality: quality)
         case .clip:

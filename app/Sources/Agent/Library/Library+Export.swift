@@ -45,7 +45,8 @@ extension Library {
         var files = contents.files.filter { !CoverShot.isShot($0.url) }.map { file -> ExportPlan.File in
             let record = records[file.name]
             let stored = Self.mediaFile(file.name, kind: file.kind, in: folder)
-            let local = record?.state == .done && FileManager.default.fileExists(atPath: stored.path) ? stored : nil
+            var local = record?.state == .done && FileManager.default.fileExists(atPath: stored.path) ? stored : nil
+            if local == nil { local = ProjectCover.file(file.url, in: folder) }  // 另外换上的封面还没排到：原图就在文件夹里
             return ExportPlan.File(name: file.name, kind: file.kind, local: local, remote: record?.download ?? file.url, gone: record?.state == .gone)
         }
         var text = contents.text

@@ -103,7 +103,7 @@ export const TABS: readonly [Tab, ...Tab[]] = [
   },
   { name: SHORTCUTS, icon: 'keyboard', summary: '查看和更改快捷键。', keywords: '快捷键 键盘 按键 鼠标 触控板 多选 手势 自定义 shortcut keyboard', group: 'himind' },
   { name: '关于', icon: 'info', summary: 'himind 使用的开源软件及其许可证。', keywords: '关于 版本 开源 许可 license libwebp react restic', group: 'himind' },
-  { name: ADVANCED, icon: 'sliders', summary: '仅供少数用户使用的功能，例如导入旧推文。', keywords: '高级 导入 旧推文 数据库 twitter.db', group: 'himind', advanced: true },
+  { name: ADVANCED, icon: 'sliders', summary: '仅供少数用户使用的功能，例如导入旧推文。', keywords: '高级 导入 旧推文 数据库 twitter.db higithub 说明书', group: 'himind', advanced: true },
 ];
 
 /** 露出来的那几页 */

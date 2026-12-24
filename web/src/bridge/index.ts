@@ -74,6 +74,7 @@ export type { BotState, InboxState, PhoneApi, PhoneInbox, TelegramBot, WaitingFe
 export { BOT_FATHER, botLink } from './lib/phoneProtocol';
 export { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY } from './lib/starsProtocol';
 export type { GitHubStars, StarsTrouble } from './lib/starsProtocol';
+export type { HiGitHubImport, HiGitHubLook } from './lib/higithubProtocol';
 export { BACKUP_FOLDER, DRILL_FILES, EVERY_HOURS, MAX_DEST_NAME, MAX_PASSWORD, MIN_PASSWORD, REMOTE_FOLDER, STANDARD_SCHEDULE } from './lib/backupProtocol';
 export type {
   Backup,

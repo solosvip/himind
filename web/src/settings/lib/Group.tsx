@@ -27,7 +27,9 @@ export function Group({ title, note, warn, off = false, children, ...rest }: {
   );
 }
 
-export function Row({ label, desc, children, className, ...rest }: {
+export function Row({ lead, label, desc, children, className, ...rest }: {
+  /** 名字左边的状态标记（StatusMark） */
+  lead?: ReactNode;
   label: ReactNode;
   /** 行里的第二行小字 */
   desc?: ReactNode;
@@ -37,6 +39,7 @@ export function Row({ label, desc, children, className, ...rest }: {
 }) {
   return (
     <div className={className ? `set-row ${className}` : 'set-row'} data-two={desc ? '' : undefined} {...rest}>
+      {lead}
       <div className="set-text">
         <div className="set-label">{label}</div>
         {desc && <div className="set-desc">{desc}</div>}
