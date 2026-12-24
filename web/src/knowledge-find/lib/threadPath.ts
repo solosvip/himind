@@ -1,103 +1,108 @@
-// 从树上一片叶子引到右边一个主题名前面的线（定稿 走向一.html）：横着缓缓过去，路上压到写着的名字，从它上头或底下绕开。只有计算。
+// 从树上一片叶子引到右边一个主题名前面的线（定稿 走向一.html）：横着缓缓过去，路上有写着的名字就从它上头或底下让开。
+// 先定每个名字从哪边过（passSides.ts），再让：像一把软尺，名字是一只只手，只往外推、不往回拉，整根跟着弯，不在名字边上折一下。只有计算。
 import { clamp, mix, pointOn, POINTS } from '../../strands';
+import { ASIDE, passSides, type Bar, type Pass, type Passed } from './passSides';
 
 type Point = readonly [x: number, y: number];
 
-/** 一个竖写的名字，连着它底下的叶子占着的那一块 */
-export interface Bar {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-
 /** 起头先往上拱多高 */
 const LIFT = 26;
-/** 离名字左右至少这么远；从上头、底下过时离它多远，几根一起绕时一根比一根多让多少 */
-const ASIDE = 5;
-const CLEAR = 9;
-const STEP = 5;
-/** 绕了还压着，再往外让多少；最多改这么多回 */
-const MORE = 8;
-const ROUNDS = 8;
+/** 软尺多硬：让开一个名字，前后大约这么远都跟着弯 */
+const STIFF = 50;
+/** 每只手轮着推，最多推这么多遍；一遍下来都没推动这么多就停 */
+const ROUNDS = 60;
+const STILL = 0.01;
+/** 两头钉住的劲 */
+const PINNED = 1e6;
+/** 离名字的边这么近，算贴着它走的一根；再远这么多就不算了 */
+const NEAR = 30;
 
-const ease = (t: number) => t * t * (3 - 2 * t);
+const LAST = POINTS - 1;
 
 /** 没有名字挡着时怎么走：横着走到几成，高低走到哪 */
 const free = ([x0, y0]: Point, [x1, y1]: Point) => (x: number) => {
   const t = clamp((x - x0) / (x1 - x0), 0, 1);
-  return mix(y0, y1, ease(t)) - LIFT * Math.sin(Math.PI * Math.min(1, t * 1.6)) * (1 - t);
+  return mix(y0, y1, t * t * (3 - 2 * t)) - LIFT * Math.sin(Math.PI * Math.min(1, t * 1.6)) * (1 - t);
 };
 
-/** 依次经过这几点、中间不鼓包的一条曲线（单调三次插值）；点从左往右排 */
-function through(points: readonly Point[]): (x: number) => number {
-  const slope = points.slice(1).map(([x, y], i) => (y - points[i]![1]) / (x - points[i]![0]));
-  const tilt = points.map((_, i) => {
-    const [before, after] = [slope[i - 1], slope[i]];
-    if (before === undefined || after === undefined) return (before ?? after)! * 0.4;
-    return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+/** 软尺上第 j 点被推一下，第 i 点跟着动多少（[i][j]）。两头钉着，到右头时放平；列成方程，消元求逆 */
+function gives(bend: number): number[][] {
+  const rows = Array.from({ length: POINTS }, (_, i) => Array.from({ length: POINTS * 2 }, (_, j): number => (j === POINTS + i ? 1 : 0)));
+  /** 从第 at 点起，这几点挪的照 parts 加起来，离零越远越费劲 */
+  const hold = (at: number, parts: readonly number[], weight: number) =>
+    parts.forEach((a, i) => parts.forEach((b, j) => (rows[at + i]![at + j]! += weight * a * b)));
+  hold(0, [1], PINNED);
+  hold(LAST, [1], PINNED);
+  hold(LAST - 1, [1, -1], 2 * bend);
+  for (let i = 0; i < LAST; i++) hold(i, [-1, 1], 1);
+  for (let i = 1; i < LAST; i++) hold(i - 1, [1, -2, 1], bend);
+  rows.forEach((row, i) => {
+    const pivot = row[i]!;
+    row.forEach((value, j) => (row[j] = value / pivot));
+    rows.forEach((other, r) => {
+      const times = other[i]!;
+      if (r !== i && times) row.forEach((value, j) => (other[j]! -= times * value));
+    });
   });
-  return (x) => {
-    const next = points.findIndex((point) => point[0] >= x);
-    const i = clamp((next < 0 ? points.length : next) - 1, 0, points.length - 2);
-    const [[xa, ya], [xb, yb]] = [points[i]!, points[i + 1]!];
-    const t = clamp((x - xa) / (xb - xa), 0, 1);
-    const bow = t * (1 - t) * (1 - t) * tilt[i]! - t * t * (1 - t) * tilt[i + 1]!;
-    return mix(ya, yb, ease(t)) + (xb - xa) * bow;
-  };
+  return rows.map((row) => row.slice(POINTS));
 }
 
-/** 画出来的那条线压没压着它 */
-function covers(path: readonly number[], { left, right, top, bottom }: Bar): boolean {
-  const step = (path.at(-2)! - path[0]!) / (POINTS - 1);
-  const [from, to] = [left - ASIDE, right + ASIDE].map((x) => (x - path[0]!) / step) as [number, number];
-  for (let i = Math.max(0, Math.floor(from) - 1); i <= Math.min(POINTS - 2, Math.ceil(to)); i++) {
-    for (let q = 0; q <= 8; q++) {
-      const [x, y] = pointOn(path, i, q / 8);
-      if (x > left - ASIDE && x < right + ASIDE && y > top && y < bottom) return true;
-    }
-  }
-  return false;
+/** 只有第 k 点抬起来的线：拿它量得出，画出来的线上一处，每个点各占多少 */
+const SINGLE = Array.from({ length: POINTS }, (_, k) => Array.from({ length: POINTS * 2 }, (_, i) => (i === k * 2 + 1 ? 1 : 0)));
+
+/** 一只手：按在画出来的线上一处（从第 at 点起四个点各占 parts），推一下整根各动 moves，自己那儿动 own；force 是已经使了多大劲 */
+interface Hand {
+  at: number;
+  parts: number[];
+  out: -1 | 1;
+  edge: number;
+  moves: number[];
+  own: number;
+  force: number;
 }
 
-interface Way {
-  cost: number;
-  points: readonly Point[];
-}
-
-/** 几种走法里接到下一点起落最小的那一种：挨得近的两个名字不会一个从上头、一个从底下 */
-function onward(ways: readonly Way[], next: Point): Way {
-  const all = ways.map(({ cost, points }) => {
-    const [x, y] = points.at(-1)!;
-    return { cost: cost + (next[1] - y) ** 2 / Math.max(1, next[0] - x), points: [...points, next] };
-  });
-  return all.reduce((least, one) => (one.cost < least.cost ? one : least));
-}
-
-/** 一条线的骨架（POINTS 个点摊平）。bars 是写着的名字；k 是第几根，几根一起绕过同一个名字时错开 */
-export function threadPath(from: Point, to: Point, bars: readonly Bar[], k = 0): number[] {
-  const inWay = bars.filter((bar) => bar.left > from[0] && bar.right < to[0]).sort((a, b) => a.left + a.right - b.left - b.right);
-  const draw = (at: (x: number) => number) =>
-    Array.from({ length: POINTS }, (_, i): Point => {
-      const x = mix(from[0], to[0], i / (POINTS - 1));
-      return i === 0 ? from : i === POINTS - 1 ? to : [x, at(x)];
-    }).flat();
-  let path = draw(free(from, to));
-  /** 要绕开的几个，各离开多远 */
-  const round = new Map<Bar, number>();
+/** 把线推开：ys 是每个点的高低，x0、step 是第一个点在哪、隔多远一个 */
+function push(ys: number[], passes: readonly Pass[], x0: number, step: number): void {
+  const give = gives((STIFF / step) ** 2);
+  const sum = (parts: readonly number[], at: number, of: readonly number[]) => parts.reduce((all, part, k) => all + part * of[at + k]!, 0);
+  const hands = passes.flatMap(({ bar, out, edge }) =>
+    [bar.left - ASIDE, (bar.left + bar.right) / 2, bar.right + ASIDE].map((x): Hand => {
+      const i = clamp(Math.floor((x - x0) / step), 0, LAST - 1);
+      const at = clamp(i - 1, 0, POINTS - 4);
+      const parts = [0, 1, 2, 3].map((k) => pointOn(SINGLE[at + k]!, i, (x - x0) / step - i)[1]);
+      const moves = give.map((row) => out * sum(parts, at, row));
+      return { at, parts, out, edge, moves, own: out * sum(parts, at, moves), force: 0 };
+    }),
+  );
   for (let n = 0; n < ROUNDS; n++) {
-    const hit = inWay.filter((bar) => covers(path, bar));
-    if (!hit.length) break;
-    for (const bar of hit) round.set(bar, round.has(bar) ? round.get(bar)! + MORE : CLEAR + k * STEP);
-    let ways: Way[] = [{ cost: 0, points: [from] }];
-    for (const bar of inWay) {
-      const off = round.get(bar);
-      if (off === undefined) continue;
-      // 名字顶到最上面的，上头没有地方，只能从底下走
-      const heights = [bar.top - off, bar.bottom + off].filter((y) => y > 0);
-      ways = heights.map((y) => onward(ways, [(bar.left + bar.right) / 2, y]));
+    let most = 0;
+    for (const hand of hands) {
+      const { at, parts, out, edge, moves, own, force } = hand;
+      const more = Math.max(-force, (out * (edge - sum(parts, at, ys))) / own);
+      if (!more) continue;
+      hand.force += more;
+      moves.forEach((move, i) => (ys[i]! += more * move));
+      most = Math.max(most, Math.abs(more * own));
     }
-    path = draw(through(onward(ways, to).points));
+    if (most < STILL) return;
   }
-  return path;
+}
+
+/** 一条线的骨架（POINTS 个点摊平）。bars 是写着的名字；几条线一起画时共用一个 passed，几根一起绕过同一个名字的就错开 */
+export function threadPath(from: Point, to: Point, bars: readonly Bar[], passed: Passed = new Map()): number[] {
+  const [x0, x1] = [from[0], to[0]];
+  const inWay = bars.filter((bar) => bar.left > x0 && bar.right < x1).sort((a, b) => a.left + a.right - b.left - b.right);
+  const step = (x1 - x0) / LAST;
+  const home = free(from, to);
+  const ys = Array.from({ length: POINTS }, (_, i) => home(x0 + step * i));
+  const passes = passSides(home, x0, x1, inWay, passed);
+  if (passes.length) push(ys, passes, x0, step);
+  for (const { bar, out, edge } of passes) {
+    const at = ((bar.left + bar.right) / 2 - x0) / step;
+    const i = clamp(Math.floor(at), 0, LAST - 1);
+    const close = clamp(2 - Math.abs(mix(ys[i]!, ys[i + 1]!, at - i) - edge) / NEAR, 0, 1);
+    const [above, below] = passed.get(bar) ?? [0, 0];
+    passed.set(bar, out < 0 ? [above + close, below] : [above, below + close]);
+  }
+  return ys.flatMap((y, i) => (i === 0 ? [...from] : i === LAST ? [...to] : [x0 + step * i, y]));
 }

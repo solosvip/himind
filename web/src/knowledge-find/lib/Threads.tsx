@@ -3,7 +3,8 @@
 import { useRef } from 'react';
 import { inks, playedSince, ramp, useOverlay, type Overlay } from '../../knowledge-tree';
 import { drawDot, drawStrand } from '../../strands';
-import { threadPath, type Bar } from './threadPath';
+import type { Bar, Passed } from './passSides';
+import { threadPath } from './threadPath';
 
 const WIDE = 1.15;
 const DOT = 2.4;
@@ -37,16 +38,17 @@ export function Threads({ play }: { play: string }) {
       return { left, right, top: top - OVER, bottom: bottom + leaves + UNDER };
     });
     const ink = inks().silk[2];
+    const passed: Passed = new Map();
     knots.forEach((knot, k) => {
       const { left: x, top: y } = place(knot);
-      if (y < side.top || y > side.bottom) return;
       const id = knot.dataset.knot!;
-      const t = playedSince(born.get(id)!) - k * GROW.later;
       const tip = page.querySelector(`[data-tip="${CSS.escape(id)}"]`);
       const from = tip && place(tip);
-      if (from && inside(from)) {
-        drawStrand(pen, threadPath([from.left, from.top], [x, y], bars, k), ink, WIDE, 1, ramp(t, GROW.from, GROW.to));
-      }
+      // 那一行滚出去了的也走一遍：别的线让多少照着它，不因为它不画了就跳一下
+      const path = from && inside(from) && threadPath([from.left, from.top], [x, y], bars, passed);
+      if (y < side.top || y > side.bottom) return;
+      const t = playedSince(born.get(id)!) - k * GROW.later;
+      if (path) drawStrand(pen, path, ink, WIDE, 1, ramp(t, GROW.from, GROW.to));
       drawDot(pen, { x, y, radius: DOT, fill: ink, alpha: ramp(t, GROW.to - 0.03, GROW.dot) });
     });
   }
