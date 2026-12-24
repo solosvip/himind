@@ -147,5 +147,5 @@ export function answerKnowledge(method: string, path: string, query = new URLSea
   if (path === KNOWLEDGE_TREE_PATH) return { status: 200, body: fakeTree() };
   if (path !== KNOWLEDGE_BRANCH_PATH) return null;
   const page = fakeBranch(query.get('id') ?? '', Number(query.get('rows') ?? 6));
-  return page ? { status: 200, body: page } : { status: 404, body: { error: '这一处已经不在树上了' } };
+  return page ? { status: 200, body: page } : { status: 404, body: { error: '找不到这个分支，可能已被删除' } };
 }

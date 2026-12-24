@@ -1,14 +1,14 @@
 /* 主干、分支、下级分支那一页：画布一截一截铺底，组名和每一行叠在上面。 */
 
-/* 底下淡出（提问框在那儿），往下滚了顶上也淡出；左下角那束线不淡（叶子那条竖线以左，照排出来的位置算） */
+/* 底下淡出（提问框在那儿，到它腰上就看不见字了；最后一行滚得出这一段），往下滚了顶上也淡出；左下角那束线不淡（叶子那条竖线以左，照排出来的位置算） */
 .kt-limb .kt-scroll {
   --kt-bundle: linear-gradient(to right, black calc(var(--kt-face, 0px) * 0.45), transparent calc(var(--kt-face, 0px) * 0.75));
-  mask-image: var(--kt-bundle), linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48)), transparent);
+  mask-image: var(--kt-bundle), linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
 }
 .kt-limb .kt-scroll[data-down] {
   mask-image:
     var(--kt-bundle),
-    linear-gradient(transparent, black var(--sp-48), black calc(100% - var(--sp-48) - var(--sp-48)), transparent);
+    linear-gradient(transparent, black var(--sp-48), black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
 }
 .kt-tile { position: absolute; left: 0; display: block; pointer-events: none; }
 

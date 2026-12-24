@@ -159,3 +159,25 @@ expect "按「返回」回到主干那一页，还停在刚才滚到的地方（
   "$crumb === '知识树咖啡' && Math.abs(document.querySelector('.kt-limb .kt-scroll').scrollTop - 120) < 2"
 ab eval "document.querySelector('.list-pane .tb-crumb button').click()" >/dev/null
 expect "点标题里的「知识树」回到整棵树（防：走进去出不来）" "document.querySelectorAll('.kt-trunk').length > 0 && !document.querySelector('.kt-limb')"
+
+# 最里面那一层名单很长：只画看得见的那一截，滚到底最后一行露在提问框上头
+ab set viewport 1100 700 >/dev/null
+open_shell "?sources=all&kbtree=huge"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click()" >/dev/null
+ab wait --fn "document.querySelectorAll('.kt-limb .kt-group').length > 0" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.kt-group span')].find((el) => el.textContent === '冲煮').click()" >/dev/null
+ab wait --fn "[...document.querySelectorAll('.kt-group span')].some((el) => el.textContent === '入门')" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.kt-group span')].find((el) => el.textContent === '入门').click()" >/dev/null
+ab wait --fn "document.querySelector('.list-pane .tb-crumb')?.textContent.endsWith('入门')" >/dev/null 2>&1 || true
+ab eval "(() => { const s = document.querySelector('.kt-limb .kt-scroll'); s.scrollTop = s.scrollHeight; })()" >/dev/null
+expect "长名单滚到底：最后一行整个露在提问框上头（防：最后几个主题被挡住、点不到）" \
+  "(() => { const rows = [...document.querySelectorAll('.kt-limb .kt-row')], ask = document.querySelector('.kt-limb .kt-ask').getBoundingClientRect();
+     return rows.length > 0 && Math.max(...rows.map((el) => el.getBoundingClientRect().bottom)) < ask.top; })()"
+check "长名单只画看得见的那一截（防：几百个主题时页面卡）" \
+  "document.querySelectorAll('.kt-limb .kt-row').length < 30 && document.querySelectorAll('.kt-limb .kt-tile').length <= 4"
+ab screenshot "$shots/知识树-长名单到底.png" >/dev/null 2>&1
+ab eval "document.querySelector('.kt-limb .kt-scroll').scrollTop = 800" >/dev/null
+ab screenshot "$shots/知识树-长名单中间.png" >/dev/null 2>&1

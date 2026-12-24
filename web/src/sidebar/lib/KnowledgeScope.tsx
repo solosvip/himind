@@ -29,7 +29,8 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
     <>
       <div className="sb-fix">
         {row('', 'ginkgo', '知识树', value?.totals.topics)}
-        {row('recent', 'clock', '最近更新', value?.recent.length)}
+        {/* 右边写近七天更新了几次；后台还没给这个数，先不写 */}
+        {row('recent', 'clock', '最近更新')}
         {row('waiting', 'inbox', '待归类', value?.waiting)}
       </div>
       <div className="sb-scope">

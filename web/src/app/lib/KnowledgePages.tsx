@@ -26,7 +26,7 @@ function TreePage({ shell }: { shell: WindowShell }) {
   if (tree.phase === 'loading') return null;
   if (tree.phase === 'failed') return <Failed offline={tree.offline} message={tree.message} again={again} />;
   if (!tree.value.totals.topics) {
-    return <EmptyState icon="book" title="知识库还是空的" note="在任意一条收藏底下点「知识库」，拆出来的内容会按主题排在这里。" />;
+    return <EmptyState icon="book" title="知识库暂无内容" note="在任意一条收藏下方点「知识库」，拆解出的内容会按主题排列在这里。" />;
   }
   return <KnowledgeTreeView tree={tree.value} now={now} onOpen={open} />;
 }
@@ -38,7 +38,7 @@ function LevelPage({ shell, id }: { shell: WindowShell; id: string }) {
   if (branch.phase === 'loading') return null;
   if (branch.phase === 'failed') return <Failed offline={branch.offline} message={branch.message} again={again} />;
   if (!branch.value.groups.some((group) => group.topics)) {
-    return <EmptyState icon="book" title={`「${branch.value.node.name}」下面还没有主题`} />;
+    return <EmptyState icon="book" title={`「${branch.value.node.name}」下还没有主题`} />;
   }
   return <LimbView key={id} page={branch.value} now={now} onOpen={open} />;
 }
