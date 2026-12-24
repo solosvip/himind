@@ -4,6 +4,8 @@
 .tp-scroll {
   position: absolute; inset: 0; overflow-y: auto;
   mask-image: linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
+  /* 滚到某处时也让开这一截：编辑框、焦点不躲到提问框后面 */
+  scroll-padding-bottom: calc(var(--sp-48) + var(--sp-48) + var(--sp-24));
 }
 .tp-in {
   position: relative; width: min(1500px, 100%); min-height: 100%; box-sizing: border-box;

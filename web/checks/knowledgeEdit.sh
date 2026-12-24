@@ -96,4 +96,30 @@ ab press Escape >/dev/null
 ab eval "document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
 sleep 0.4
 ab screenshot "$shots/知识库-主题页-更多菜单.png" >/dev/null 2>&1
+
+# 窗口不够高时编辑框开在提问框上面。.kt-ask 是底下那个提问框
+above_ask="document.querySelector('.tp-editor-foot').getBoundingClientRect().bottom <= document.querySelector('.kt-ask').getBoundingClientRect().top"
+for size in 1100x700 520x400; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_topic
+  ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
+  pick 编辑
+  ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
+  expect "改一段（$size）：「取消」「保存」整排在提问框上面（防：按钮躲在提问框后面，点不着）" "$above_ask"
+  sleep 0.4
+  ab screenshot "$shots/知识库-主题页-改一段-$size.png" >/dev/null 2>&1
+  ab press Escape >/dev/null
+  ab eval "[...document.querySelectorAll('.tp-say')].at(-1).click()" >/dev/null
+  # 人是看着按钮点的：先把它滚到中间
+  ab eval "document.querySelector('.tp-proof .tp-claim-more').scrollIntoView({ block: 'center' })" >/dev/null
+  sleep 0.4
+  ab eval "document.querySelector('.tp-proof .tp-claim-more').click()" >/dev/null
+  pick 改这句
+  ab wait --fn "!!document.querySelector('.tp-proof .tp-editor textarea')" >/dev/null 2>&1 || true
+  expect "改一句（$size）：按钮也在提问框上面" "$above_ask"
+  sleep 0.4
+  ab screenshot "$shots/知识库-主题页-改一句-$size.png" >/dev/null 2>&1
+  ab press Escape >/dev/null
+done
+ab set viewport 1440 900 >/dev/null
 no_page_errors "知识库：主题页改内容"

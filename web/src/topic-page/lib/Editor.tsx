@@ -24,8 +24,10 @@ export function Editor({ value, label, note, onSave, onCancel }: EditorProps) {
   useLayoutEffect(() => fitHeight(area()), [text]);
   useLayoutEffect(() => {
     const field = area();
-    field.focus();
+    field.focus({ preventScroll: true });
     field.setSelectionRange(field.value.length, field.value.length);
+    // 连底下「取消」「保存」那一排一起露出来
+    box.current!.scrollIntoView({ block: 'nearest' });
   }, []);
   const save = () => (text.trim() ? onSave(text.trim()) : onCancel());
   const key = (event: KeyboardEvent) => {
