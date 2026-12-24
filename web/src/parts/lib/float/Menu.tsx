@@ -7,6 +7,7 @@ import { fadeAway } from './fadeAway';
 import { closeFloat, type OpenMenu } from './floatStore';
 import { first, isItem, jump, last, step, type MenuEntry } from './menuModel';
 import { MenuLevel } from './MenuLevel';
+import { useShut } from './useShut';
 import './menu.css';
 import { isComposing } from '../composing';
 
@@ -136,29 +137,12 @@ export function MenuView({ menu, leaving }: { menu: OpenMenu; leaving: boolean }
     return () => document.removeEventListener('keydown', key, true);
   }, [leaving]);
 
-  // 点外面、窗口大小变了、窗口失去焦点、外面滚动了，都关
-  useEffect(() => {
-    if (leaving) return;
-    const inside = (target: EventTarget | null) => target instanceof Node && boxes.current.some((box) => box?.contains(target));
-    const down = (event: PointerEvent) => {
-      if (inside(event.target)) return;
-      // 点打开它的按钮：按钮的点击自己会收起（openMenu 认得同一颗按钮）
-      if (menu.at instanceof HTMLElement && event.target instanceof Node && menu.at.contains(event.target)) return;
-      closeFloat();
-    };
-    const shut = () => closeFloat({ instant: true });
-    const scroll = (event: Event) => inside(event.target) || closeFloat();
-    document.addEventListener('pointerdown', down, true);
-    document.addEventListener('scroll', scroll, true);
-    window.addEventListener('resize', shut);
-    window.addEventListener('blur', shut);
-    return () => {
-      document.removeEventListener('pointerdown', down, true);
-      document.removeEventListener('scroll', scroll, true);
-      window.removeEventListener('resize', shut);
-      window.removeEventListener('blur', shut);
-    };
-  }, [leaving, menu.at]);
+  useShut({
+    leaving,
+    opener: menu.at instanceof HTMLElement ? menu.at : null,
+    anchor: menu.anchor,
+    inside: (node) => boxes.current.some((box) => box?.contains(node)),
+  });
 
   // 打开它的按钮写明「开着一个菜单」；右键点的那一条画框；关的时候焦点还在菜单里的，还回去
   useEffect(() => {

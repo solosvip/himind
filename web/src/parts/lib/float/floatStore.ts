@@ -20,6 +20,8 @@ export type OpenMenu = {
   initial?: number;
   /** 右键点的那一条：菜单开着时它写着 data-context（列表的行照它画一圈强调色的框；不是选中，菜单关掉就没了） */
   target?: HTMLElement;
+  /** 贴着谁：打开它的按钮、右键点的那一条（没说是哪条的，照鼠标底下那一样）。它跟着滚走了菜单才收（useShut） */
+  anchor: Element | null;
   /** 关掉以后焦点还给谁：按钮打开的还给按钮，右键菜单还给原来有焦点的地方 */
   returnFocus: HTMLElement | null;
 };
@@ -60,8 +62,9 @@ export function openMenu(at: MenuAnchor, entries: readonly MenuEntry[], { align 
   }
   const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const returnFocus = at instanceof HTMLElement ? at : active;
+  const anchor = at instanceof HTMLElement ? at : (target ?? document.elementFromPoint(at.x, at.y));
   closeFloat({ instant: true });
-  store.set({ ...store.get(), open: { kind: 'menu', id: nextId++, at, entries, align, tone, above, initial, target, returnFocus } });
+  store.set({ ...store.get(), open: { kind: 'menu', id: nextId++, at, entries, align, tone, above, initial, target, anchor, returnFocus } });
 }
 
 /** 打开一个小面板，贴着 at 下方；再点一下同一颗按钮收起。content 拿到 close，选完了自己关 */
