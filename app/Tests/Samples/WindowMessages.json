@@ -4030,6 +4030,18 @@
       "translated": 1284,
       "waiting": 3
     },
+    "knowledge": {
+      "asks": 312,
+      "cost": 1.25,
+      "entries": 320,
+      "got": 183500,
+      "items": 86,
+      "recent_asks": 56,
+      "sent": 1204000,
+      "topics": 57,
+      "trunks": 4,
+      "waiting": 3
+    },
     "media": {
       "kinds": [
         {

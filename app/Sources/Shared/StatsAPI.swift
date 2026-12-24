@@ -6,6 +6,7 @@ import Foundation
 // 「AI 处理」（第 03 张）：视频文字、校对稿、翻译、语义索引各做好了几个；视频文字这几样存在收藏文件夹的隐藏文件里，后台记着上回读的，只重读改过的。
 // 「占用空间」（第 04 张）在「已用空间」（SettingsAPI.Storage）里。「后台与备份」（第 05 张）这里只给后台开了多久、最近自动重启过几次；
 // 插件上次来说话、备份怎样照设置里「收集」「备份」两页要的（SettingsAPI.plugin、BackupAPI），两处说的一样。
+// 「知识库」（知识库第 08 张）：几个主题、条目，向 AI 提问花了多少。
 // 网页那边照同一份格式写（web/src/bridge），样例在 app/Tests/Samples/WindowMessages.json，三边的小测试照它核对。
 public enum StatsAPI {
     /// GET 统计，回 Stats
@@ -28,9 +29,12 @@ public enum StatsAPI {
         public var topAuthors: [TopAuthor]
         public var media: Media
         public var ai: AI
+        /// 一次都没拆过是 nil（不写），页上整组不出
+        public var knowledge: Knowledge?
         public var service: Service
 
-        public init(saved: Periods, days: [Int], sources: [SourceCounts], tidy: Tidy, topAuthors: [TopAuthor], media: Media, ai: AI, service: Service) {
+        public init(saved: Periods, days: [Int], sources: [SourceCounts], tidy: Tidy, topAuthors: [TopAuthor], media: Media, ai: AI,
+                    knowledge: Knowledge? = nil, service: Service) {
             self.saved = saved
             self.days = days
             self.sources = sources
@@ -38,6 +42,7 @@ public enum StatsAPI {
             self.topAuthors = topAuthors
             self.media = media
             self.ai = ai
+            self.knowledge = knowledge
             self.service = service
         }
     }
@@ -73,6 +78,35 @@ public enum StatsAPI {
             self.proofread = proofread
             self.translated = translated
             self.semantic = semantic
+        }
+    }
+
+    /// 「知识库」：知识树上几个主题、分在几个主干下（底下还没有主题的主干不算）；几个条目、从几条收藏里拆出来的；几项等着归类。
+    /// 向 AI 提问（拆解、试跑、归进知识树）一共几回、最近 30 天（和柱子同一段）几回，发出去和收回来各多少字；
+    /// 接口报了多少钱（美元），一回都没报过是 nil（不写）。重拆、彻底删掉收藏，这几样都不变少
+    public struct Knowledge: Codable, Sendable, Equatable {
+        public var topics: Int
+        public var trunks: Int
+        public var entries: Int
+        public var items: Int
+        public var waiting: Int
+        public var asks: Int
+        public var recentAsks: Int
+        public var sent: Int
+        public var got: Int
+        public var cost: Double?
+
+        public init(topics: Int, trunks: Int, entries: Int, items: Int, waiting: Int, asks: Int, recentAsks: Int, sent: Int, got: Int, cost: Double?) {
+            self.topics = topics
+            self.trunks = trunks
+            self.entries = entries
+            self.items = items
+            self.waiting = waiting
+            self.asks = asks
+            self.recentAsks = recentAsks
+            self.sent = sent
+            self.got = got
+            self.cost = cost
         }
     }
 

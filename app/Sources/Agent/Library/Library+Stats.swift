@@ -3,7 +3,7 @@ import Shared
 
 // 设置「统计」（StatsAPI，统计页第 01 张）：只读。各时间段的条数走 item_slots 那张小表（ItemSlots），百万条也不用一条条数；
 // 未读、标星、尚未归类、废纸篓照侧栏的数（tallies），作者照作者目录的数法（ItemAuthors），媒体照下载记录（MediaTallies，第 02 张），
-// AI 处理见 Library+StatsAI.swift（第 03 张）；后台开了多久照 startedAt，最近 30 天自动重启几次照 RestartLog（第 05 张）。
+// AI 处理见 Library+StatsAI.swift（第 03 张），知识库见 KnowledgeStore+Stats.swift；后台开了多久照 startedAt，最近 30 天自动重启几次照 RestartLog（第 05 张）。
 // 今天、本周（周一起）、本月、今年、最近 30 天的分界照资料库的时区（Library.timeZone，检查里固定成上海）。
 extension Library {
     func stats() throws -> StatsAPI.Stats {
@@ -23,7 +23,7 @@ extension Library {
         let all = try saved(nil)
         let service = StatsAPI.Service(startedAt: startedAt, restarts: RestartLog(root: root).count(since: edges.firstDay))
         return StatsAPI.Stats(saved: all, days: days, sources: sources, tidy: tidy, topAuthors: top, media: media, ai: try aiStats(kept: all.all),
-                              service: service)
+                              knowledge: try knowledge.stats(since: LocalTime.day(edges.firstDay, timeZone)), service: service)
     }
 }
 

@@ -1,9 +1,11 @@
 // 设置「统计」（统计页第 01 张）页上要的几样，从后台回的统计算出来：数字怎么写、来源照什么顺序列、最近 30 天每根柱子是哪天、
-// 作者那根细条占多长、媒体表每行写什么（第 02 张）、AI 处理那几行的小字（第 03 张）。只算不画，画在 StatsTab.tsx、StatsParts.tsx。
-import { STORAGE_MEDIA, type LibraryStats, type Periods, type StatsAI, type StatsMedia, type Storage, type StorageMedia } from '../../bridge';
+// 作者那根细条占多长、媒体表每行写什么（第 02 张）、AI 处理那几行的小字（第 03 张）、知识库问 AI 花了多少（知识库第 08 张）。只算不画，画在 StatsTab.tsx、StatsParts.tsx。
+import {
+  STORAGE_MEDIA, type LibraryStats, type Periods, type StatsAI, type StatsKnowledge, type StatsMedia, type Storage, type StorageMedia,
+} from '../../bridge';
 import type { IconName } from '../../icons';
 import { SOURCES } from '../../sources';
-import { dateText } from '../../shared';
+import { countText, dateText } from '../../shared';
 
 /** 数字写全、千位加逗号（统计页要准数，不写「1.2万」） */
 export const numberText = (value: number) => value.toLocaleString('en-US');
@@ -104,4 +106,22 @@ export function transcribeNote(ai: StatsAI): string | null {
 export function indexNote({ indexed, remaining }: { indexed: number; remaining: number }): string {
   const all = numberText(indexed + remaining);
   return remaining ? `共 ${all} 条，${numberText(remaining)} 条尚未建立索引` : `共 ${all} 条，都已建立索引`;
+}
+
+/** 大约多少字：一万以内写到百位，往上写几万。小字里只要个大概，不写准数 */
+export function wordsText(count: number): string {
+  if (count < 100) return '不到 100 字';
+  const near = count < 10_000 ? Math.round(count / 100) * 100 : count;
+  return `约 ${countText(near, ' ')}${near < 10_000 ? ' ' : ''}字`;
+}
+
+/** 「向 AI 提问」下面的小字 */
+export function askedNote({ recentAsks, sent, got }: StatsKnowledge): string {
+  return `最近 30 天 ${numberText(recentAsks)} 次。共发送${wordsText(sent)}，收到${wordsText(got)}`;
+}
+
+/** 几美元，写到美分 */
+export function costText(dollars: number): string {
+  if (dollars > 0 && dollars < 0.01) return '不到 $0.01';
+  return dollars.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 }

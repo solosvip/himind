@@ -1,6 +1,6 @@
 // 设置「统计」（统计页第 01 张，待定第 34 张）：照后台的 app/Sources/Shared/StatsAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json 的 stats、requestStats。
 // 只读：收了多少——各时间段、各来源、最近 30 天、整理、收藏最多的作者，各种媒体下好了几个（第 02 张），AI 处理做好了几个（第 03 张），
-// 后台这次开了多久、最近 30 天自动重启过几次（第 05 张；插件、备份那两行照「收集」「备份」两页要的）。
+// 后台这次开了多久、最近 30 天自动重启过几次（第 05 张；插件、备份那两行照「收集」「备份」两页要的）；知识库有多少、向 AI 提问花了多少（知识库第 08 张）。
 // 都不算废纸篓里的（「整理」里废纸篓那一格除外）；媒体各占多少不在这里，在「已用空间」（Storage.media）。
 // 有一处读不懂就整个算读不懂（页上说没读到，不画一半对一半错的数）。
 import { parseAuthor, type Author } from './authorProtocol';
@@ -34,6 +34,8 @@ export interface LibraryStats {
   media: StatsMedia | null;
   /** 旧后台（第 01、02 张那一版）不写：null，页上 AI 处理写「—」 */
   ai: StatsAI | null;
+  /** 一次都没拆过不写：null，页上没有这一组 */
+  knowledge: StatsKnowledge | null;
   /** 旧后台（第 01～04 张那一版）不写：null，页上后台那一行写「—」 */
   service: StatsService | null;
 }
@@ -53,6 +55,23 @@ export interface StatsAI {
   proofread: number;
   translated: number;
   semantic: { indexed: number; remaining: number } | null;
+}
+
+/**
+ * 「知识库」：几个主题、分在几个主干下；几个条目、从几条收藏里拆出来的；几项等着归类。
+ * 向 AI 提问一共几回、最近 30 天（和柱子同一段）几回，发出去、收回来各多少字；接口报了多少钱（美元），一回都没报过是 null
+ */
+export interface StatsKnowledge {
+  topics: number;
+  trunks: number;
+  entries: number;
+  items: number;
+  waiting: number;
+  asks: number;
+  recentAsks: number;
+  sent: number;
+  got: number;
+  cost: number | null;
 }
 
 /** 「媒体」：图片、动图、视频、头像照 STORAGE_MEDIA 的顺序各一个；本月下载的视频几个 */
@@ -95,9 +114,11 @@ export function parseLibraryStats(body: unknown): LibraryStats | null {
   const tidy = { unread, starred, unsorted, trashed, categories, authors } as LibraryStats['tidy'];
   const media = body.media === undefined ? null : parseMedia(body.media);
   const ai = body.ai === undefined ? null : parseAI(body.ai);
+  const knowledge = body.knowledge === undefined ? null : parseKnowledge(body.knowledge);
   const service = body.service === undefined ? null : parseService(body.service);
-  if ((body.media !== undefined && !media) || (body.ai !== undefined && !ai) || (body.service !== undefined && !service)) return null;
-  return { saved, days: days as number[], sources, tidy, topAuthors, media, ai, service };
+  if ((body.media !== undefined && !media) || (body.ai !== undefined && !ai)) return null;
+  if ((body.knowledge !== undefined && !knowledge) || (body.service !== undefined && !service)) return null;
+  return { saved, days: days as number[], sources, tidy, topAuthors, media, ai, knowledge, service };
 }
 
 function parseService(raw: unknown): StatsService | null {
@@ -114,6 +135,16 @@ function parseAI(raw: unknown): StatsAI | null {
   if (semantic === undefined) return { ...counts, semantic: null };
   if (!isFields(semantic) || !isCount(semantic.indexed) || !isCount(semantic.remaining)) return null;
   return { ...counts, semantic: { indexed: semantic.indexed, remaining: semantic.remaining } };
+}
+
+/** 接口都没报过花了多少时不写 cost */
+function parseKnowledge(raw: unknown): StatsKnowledge | null {
+  if (!isFields(raw)) return null;
+  const { topics, trunks, entries, items, waiting, asks, recent_asks: recentAsks, sent, got, cost } = raw;
+  const counts = { topics, trunks, entries, items, waiting, asks, recentAsks, sent, got } as Omit<StatsKnowledge, 'cost'>;
+  if (!Object.values(counts).every(isCount)) return null;
+  if (cost === undefined) return { ...counts, cost: null };
+  return typeof cost === 'number' && cost >= 0 ? { ...counts, cost } : null;
 }
 
 /** 四种照顺序、一种不少 */

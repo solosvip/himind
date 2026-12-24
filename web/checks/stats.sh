@@ -1,6 +1,7 @@
 # 网页检查：设置的「统计」（browserCheck.sh 拼进来跑，统计页第 01～05 张，照用户看过的小样）。
 # 收藏各时间段、最近 30 天、各来源、整理、收藏最多的作者、媒体：数字和假后台存着的对得上（假后台把最新存的那一条当成「现在」，见 fakeStats.ts）；
 # 媒体占多大照已用空间，没数完写「—」、数完自己换上；AI 处理照假后台摆的数（fakeStats.ts），语义搜索没开写「未打开」；
+# 知识库照假后台摆的数（statsKnowledge），没报过花了多少没有「费用」，一次都没拆过整组没有；
 # 占用空间照已用空间分六段、写磁盘剩余，「重新计算」叫后台重数，数得慢时先画上回的；
 # 后台与备份：后台开了多久、重启几次照假后台摆的（statsService），插件、备份照设置「收集」「备份」两页的假后台；
 # 量画出来的：数字等宽、表里一列上下右边对齐、柱子照最多的那天顶满、细条照第一位顶满、名字从同一条线开始、字不贴卡片边；
@@ -85,6 +86,9 @@ window.__st = (() => {
   // AI 处理一行：右边的值、下面的小字
   const ai = (row) => $(`.settings [data-group="AI 处理"] [data-row="${row}"] .set-val`)?.textContent ?? '';
   const aiNote = (row) => $(`.settings [data-group="AI 处理"] [data-row="${row}"] .set-desc`)?.textContent ?? null;
+  // 知识库：每一行的名字、右边的值、下面的小字
+  const knowledge = () => $$('.settings [data-group="知识库"] .set-row').map((row) => [row.dataset.row, row.querySelector('.set-val').textContent,
+    row.querySelector('.set-desc')?.textContent ?? null]);
   // 假的本地模型：语义搜索下好、开着，或者没下
   const semantic = (on) => {
     Object.assign(F().local.models.semantic, on ? { state: 'ready', progress: 100, on: true } : { state: 'none', progress: 0, on: false });
@@ -120,7 +124,7 @@ window.__st = (() => {
   const open = () => { T.tab('统计').click(); return true; };
   const away = () => { T.tab('资料库').click(); return true; };
   return { T, F, $, $$, order, box, near, tile, num, kept, now, midnight, since, card, days, dayCounts, rows, head, cells, authors, groups, textLeft,
-    columns, media, fakeMedia, monthVideos, ai, aiNote, semantic, spaceGroup, spaceTotal, space, segments, spaceWhen, again, fakeSpace, spaceBar,
+    columns, media, fakeMedia, monthVideos, ai, aiNote, knowledge, semantic, spaceGroup, spaceTotal, space, segments, spaceWhen, again, fakeSpace, spaceBar,
     upkeep, upkeepNote, bars, meters, tabular, open, away };
 })();
 JS
@@ -136,8 +140,9 @@ check "设置侧栏「沉淀」那一组最后是「统计」（防：统计藏�
 ab eval "$T.search('今年')" >/dev/null
 expect "搜设置「今年」：找到统计" "JSON.stringify($T.\$\$('.set-nav [data-tab]').map((r) => r.dataset.tab)) === '[\"统计\"]'"
 ab eval "$T.search(''); $W.open()" >/dev/null
-expect "到「统计」：收藏、来源、整理、收藏最多的作者、媒体、AI 处理、占用空间、后台与备份八组，读到了" \
-  "$T.title() === '统计' && JSON.stringify($W.groups()) === '[\"收藏\",\"来源\",\"整理\",\"作者\",\"媒体\",\"AI 处理\",\"占用空间\",\"后台与备份\"]' && $W.tile('收藏', '全部') !== '—'"
+expect "到「统计」：收藏、来源、整理、收藏最多的作者、媒体、AI 处理、知识库、占用空间、后台与备份九组，读到了" \
+  "$T.title() === '统计' && JSON.stringify($W.groups()) === '[\"收藏\",\"来源\",\"整理\",\"作者\",\"媒体\",\"AI 处理\",\"知识库\",\"占用空间\",\"后台与备份\"]'
+    && $W.tile('收藏', '全部') !== '—'"
 
 # —— 数对得上
 check "收藏：全部、今年、本月、本周（周一起）、今天和存着的对得上，不算废纸篓里的（防：数错一段、把删掉的也算上）" \
@@ -178,6 +183,9 @@ check "AI 处理：视频转写几个、总时长（照分钟四舍五入）、�
   && $W.ai('校对') === '9 个' && $W.ai('翻译') === '41 条'"
 check "语义搜索没开：写「未打开」、说去哪打开（防：写成 0 条，像是开着却一条都没建）" \
   "$W.ai('语义搜索索引') === '未打开' && $W.aiNote('语义搜索索引') === '在「模型」中打开语义搜索后开始建立'"
+check "知识库：几个主题分在几个主干下、几个条目从几条收藏里拆出、几项待归类，向 AI 提问几次、大约多少字，费用写到美分（防：几行的数串了、小字里一长串数）" \
+  "JSON.stringify($W.knowledge()) === JSON.stringify([['主题', '57 个', '分在 4 个主干下'], ['条目', '320 个', '从 86 条收藏中拆出'], ['待归类', '3 项', null],
+    ['向 AI 提问', '1,312 次', '最近 30 天 56 次。共发送约 120 万字，收到约 18 万字'], ['费用', '\$1.23', '仅统计接口报告的费用，使用订阅的不计']])"
 check "占用空间：资料库一共多大、磁盘还剩多少；六段照小样的顺序，图片含动图和头像、数据库和其他扣掉语义索引，本地模型没下写未下载（防：一块算两遍、和资料库页对不上）" \
   "$W.spaceTotal() === '2.1 GB，磁盘剩余 408 GB' && JSON.stringify($W.space()) === JSON.stringify([['视频', '944 MB'], ['图片', '695 MB'], ['正文', '101 MB'], \
   ['本地模型和运行环境', '未下载'], ['语义搜索索引', '55 MB'], ['数据库和其他', '262 MB']])"
@@ -195,6 +203,10 @@ check "表：每一列表头和数字右边对齐，最右一列贴着卡片右�
   "$W.columns() && $W.columns('媒体')"
 check "AI 处理每行右边的数和上面媒体表最右一列右边对齐（防：上下两块的数错开几个像素）" \
   "$W.\$\$('.settings [data-group=\"AI 处理\"] .set-val').every((v) => $W.near($W.box(v).right, $W.box($W.cells($W.head('媒体')).at(-1)).right))"
+check "知识库每行：右边的数和上面 AI 处理的右边对齐，名字、小字离卡片左边 16（防：上下两块错开几个像素）" \
+  "(() => { const c = $W.box($W.card('知识库')), right = $W.box($W.\$('.settings [data-group=\"AI 处理\"] .set-val')).right;
+    return $W.\$\$('.settings [data-group=\"知识库\"] .set-val').every((v) => $W.near($W.box(v).right, right))
+      && $W.\$\$('.settings [data-group=\"知识库\"] :is(.set-label, .set-desc)').every((t) => $W.near($W.textLeft(t), c.left + 16)); })()"
 check "媒体表的名字没有图标，和卡片左边隔 16，和下面「本月下载的视频」从同一条线开始（防：名字前面空出图标的位置、上下错开）" \
   "$W.near($W.textLeft($W.rows('媒体')[0].querySelector('.stat-name')), $W.box($W.card('媒体')).left + 16) \
   && $W.near($W.textLeft($W.rows('媒体')[0].querySelector('.stat-name')), $W.textLeft($W.\$('.settings [data-row=\"本月视频\"] .set-label')))"
@@ -245,6 +257,18 @@ ab eval "$W.open()" >/dev/null
 expect "一个视频都没转、索引都建好了：视频转写没有小字、行变矮，索引写都已建立（防：写「总时长 不到 1 分钟」、写「0 条尚未建立索引」）" \
   "$W.ai('视频转写') === '0 个' && $W.aiNote('视频转写') === null && $W.aiNote('语义搜索索引') === \`共 \${$W.kept().length} 条，都已建立索引\`"
 check "AI 处理改了几回以后，每个分组块里的字离块边还是至少 12（防：没小字的那一行贴着卡片边）" "$T.tight().length === 0"
+
+# —— 知识库：刚开始拆，接口没报过花了多少；一次都没拆过
+ab eval "$W.away(); $W.F().statsKnowledge = { topics: 0, trunks: 0, entries: 0, items: 0, waiting: 2, asks: 1, recent_asks: 1, sent: 3249, got: 40 }" >/dev/null
+ab eval "$W.open()" >/dev/null
+expect "主题、条目都还没有：不写「分在 0 个主干下」「从 0 条收藏中拆出」；接口没报过花了多少：没有「费用」（防：写成 \$0.00，像是没花钱）" \
+  "JSON.stringify($W.knowledge()) === JSON.stringify([['主题', '0 个', null], ['条目', '0 个', null], ['待归类', '2 项', null],
+    ['向 AI 提问', '1 次', '最近 30 天 1 次。共发送约 3,200 字，收到不到 100 字']])"
+check "知识库改了几回以后，每个分组块里的字离块边还是至少 12（防：没小字的那几行贴着卡片边）" "$T.tight().length === 0"
+ab eval "$W.away(); $W.F().statsKnowledge = null" >/dev/null
+ab eval "$W.open()" >/dev/null
+expect "一次都没拆过：没有「知识库」这一组，别的照旧（防：列出一排 0）" \
+  "$W.ai('校对') === '9 个' && !$W.groups().includes('知识库') && $W.groups().length === 8"
 
 # —— 占用空间：点「重新计算」叫后台重数；大的资料库数得慢，按钮转着、先画上回的，数完自己换上
 ab eval "Object.assign($T.settings(), { storageSlow: true, storageRecounts: 0 }); $W.again().click()" >/dev/null

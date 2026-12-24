@@ -6,6 +6,7 @@ import { Icon } from '../../icons';
 import { neighbours, useDirections, useEntry } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import { Button, Picture } from '../../parts';
+import { countText } from '../../shared';
 import { LeafMark } from '../../strands';
 import { ageOf } from './age';
 import { directionIcon } from './directionIcon';
@@ -19,7 +20,7 @@ import { canResplit, turnTo, type Resplit } from './EntryTools';
 import { Sheet } from './Sheet';
 import { reachable, Source } from './Source';
 import { onStep } from './step';
-import { big, field, initial } from './text';
+import { field, initial } from './text';
 import { drawVine } from './vine';
 import './entryPage.css';
 
@@ -238,13 +239,13 @@ function Side({ entry, use, topics }: { entry: Entry; use: string; topics: Entry
         {typeof views === 'number' && (
           <>
             <dt>看</dt>
-            <dd>{big(views)}</dd>
+            <dd>{countText(views, ' ')}</dd>
           </>
         )}
         {typeof saves === 'number' && (
           <>
             <dt>存</dt>
-            <dd>{big(saves)}</dd>
+            <dd>{countText(saves, ' ')}</dd>
           </>
         )}
       </dl>

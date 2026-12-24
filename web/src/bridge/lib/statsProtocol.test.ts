@@ -31,6 +31,9 @@ describe('统计', () => {
     expect(stats?.ai).toEqual({
       transcribed: 412, seconds: 138000, waiting: 3, failed: 6, proofread: 355, translated: 1284, semantic: { indexed: 4102, remaining: 131 },
     });
+    expect(stats?.knowledge).toEqual({
+      topics: 57, trunks: 4, entries: 320, items: 86, waiting: 3, asks: 312, recentAsks: 56, sent: 1_204_000, got: 183_500, cost: 1.25,
+    });
     expect(stats?.service).toEqual({ startedAt: new Date('2026-11-06T19:30:00Z'), restarts: 1 });
   });
 
@@ -62,6 +65,12 @@ describe('统计', () => {
     expect(bad({ service: { ...service, started_at: '前天' } })).toBeNull();
     expect(bad({ service: { ...service, restarts: -1 } })).toBeNull();
     expect(bad({ service: undefined })).toMatchObject({ service: null, saved: { all: samples.stats.saved.all } });
+    // 知识库（知识库第 08 张）：一次都没拆过不写，别的照读；接口没报过花了多少不写 cost，是 null（页上没有「费用」）；数写坏整个不认
+    const knowledge = samples.stats.knowledge;
+    expect(bad({ knowledge: undefined })).toMatchObject({ knowledge: null, saved: { all: samples.stats.saved.all } });
+    expect(bad({ knowledge: { ...knowledge, cost: undefined } })?.knowledge).toMatchObject({ cost: null, asks: 312 });
+    expect(bad({ knowledge: { ...knowledge, recent_asks: undefined } })).toBeNull();
+    expect(bad({ knowledge: { ...knowledge, cost: '1.25' } })).toBeNull();
     expect(parseLibraryStats(null)).toBeNull();
   });
 

@@ -32,7 +32,7 @@ import { fakeMediaFiles } from './fakeMediaFiles';
 import { transcribeMissing } from './fakeTranscribe';
 import { answerDetail, type PrototypeAuthor, type PrototypeExtras } from './fakeDetail';
 import { answerMarks } from './fakeMarks';
-import { answerStats, fakeStatsAI, fakeStatsService } from './fakeStats';
+import { answerStats, fakeStatsAI, fakeStatsKnowledge, fakeStatsService } from './fakeStats';
 import { answerList } from './fakePages';
 import { fakeSettings } from './fakeSettings';
 import { answerTrash } from './fakeTrash';
@@ -117,7 +117,7 @@ export function fakeTransport(): Transport {
   const media = fakeMedia();
   // 统计页「AI 处理」：检查摆的数，语义搜索照假的本地模型下好、开着没有（controls 下面才有，要统计时才读）
   const semanticOn = () => models.controls.models.semantic.state === 'ready' && models.controls.models.semantic.on;
-  const statsMade = () => ({ ai: { counts: controls.statsAI, semanticOn: semanticOn() }, service: controls.statsService });
+  const statsMade = () => ({ ai: { counts: controls.statsAI, semanticOn: semanticOn() }, knowledge: controls.statsKnowledge, service: controls.statsService });
   const changed = (ids: number[]) => controls.online && deliver({ type: 'changed', ids });
   const transcribe = () => settings.controls.transcribe;
   const videos = fakeVideo(custom, changed, { online: () => controls.online, missing: () => transcribeMissing(transcribe(), models.controls.models.asr), tidy: () => transcribe().tidy,
@@ -227,6 +227,7 @@ export function fakeTransport(): Transport {
     },
     articles: new Map(),
     statsAI: fakeStatsAI(),
+    statsKnowledge: fakeStatsKnowledge(),
     statsService: fakeStatsService(),
     add({ authorHandle, lead, wire }) {
       const id = Math.max(0, ...controls.items.map((item) => item.id)) + 1;

@@ -15,7 +15,7 @@ import type { FakeMediaFilesControls } from './fakeMediaFiles';
 import type { FakePhoneControls } from './fakePhone';
 import type { FakeSaves } from './fakeSaves';
 import type { FakeSettingsControls } from './fakeSettings';
-import type { FakeStatsAI, FakeStatsService } from './fakeStats';
+import type { FakeStatsAI, FakeStatsKnowledge, FakeStatsService } from './fakeStats';
 import type { FakeTelegramControls } from './fakeTelegram';
 import type { FakeTranslateControls } from './fakeTranslate';
 import type { FakeVideoControls } from './fakeVideo';
@@ -101,10 +101,12 @@ export interface FakeShellControls {
   rewriteTopic(): Record<string, string>;
   /** 沉淀更新最后打开的那个主题，没做成 */
   failTopic(why: string): void;
-  /** 统计页「AI 处理」回什么（统计页第 03 张，fakeStats.ts） */
   /** 公众号的一篇存下了什么（第 18 张）：没写的都有原版、不是试读 */
   articles: FakeArticles;
+  /** 统计页「AI 处理」回什么（统计页第 03 张，fakeStats.ts） */
   statsAI: FakeStatsAI;
+  /** 统计页「知识库」回什么，null 是一次都没拆过（知识库第 08 张） */
+  statsKnowledge: FakeStatsKnowledge | null;
   /** 统计页「后台与备份」的后台那一行（统计页第 05 张） */
   statsService: FakeStatsService;
   /** 这一条的详情换成自己编的（照后台回的样子写，app/Tests/Samples/WindowMessages.json 的 detail）；说这一条变了 */

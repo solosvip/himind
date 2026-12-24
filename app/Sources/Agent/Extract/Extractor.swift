@@ -281,12 +281,9 @@ actor Extractor {
         answered[mark] = soFar
         // 这回多问成了几段，忙的等待从头算起
         if soFar.count > known.count { busy = 0 }
-        // 停下了、后台停了：这一问作废，花了的照记
-        guard try await running(id) != nil else {
-            try await library.changeExtract(id) { $0.report.add(spent) }
-            return false
-        }
-        try await library.changeExtract(id) { $0.report.add(spent) }
+        try await library.extractSpent(id, spent, model: asker.name)
+        // 停下了、后台停了：这一问作废，花了的上面照记
+        guard try await running(id) != nil else { return false }
         switch outcome {
         case .answer(let answer):
             (busy, unsure, answered[mark]) = (0, 0, nil)

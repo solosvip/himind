@@ -62,6 +62,11 @@ import Testing
                 \(numbered(topics * 2)) INSERT INTO kb_paragraphs (id, topic, facet, position, text, stale, updated_at)
                 SELECT printf('p%010d', i), printf('n%010d', 1000 + (i - 1) % \(topics) + 1), printf('f%010d', i), i, '一段话。', 0, \(at) FROM n
                 """)
+            // 十年里天天拆、天天沉淀
+            try database.execute("""
+                \(numbered(7300)) INSERT INTO kb_spent (day, work, model, asks, sent, got, cost)
+                SELECT date('2026-12-24', '-' || (i / 2) || ' days'), CASE i % 2 WHEN 0 THEN 'split' ELSE 'settle' END, '编的', 9, 30000, 2000, 1200 FROM n
+                """)
         }
     }
 
@@ -129,6 +134,10 @@ import Testing
         // 沉淀每归一份、每写一页都要问一回；这里八百个主题全等着写，是最多的时候
         try await within(400, "列等着写的主题") { _ = try $0.unwritten(limit: 20) }
         try await within(1000, "归类时看整棵树") { _ = try $0.ground() }
+        try await within(300, "统计里的知识库") { store in
+            let entries = try store.stats(since: "2026-11-25")?.entries
+            #expect(entries == Self.count)
+        }
         try await bulk(library, ruler)
     }
 }

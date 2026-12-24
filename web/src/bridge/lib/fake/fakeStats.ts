@@ -4,7 +4,8 @@
 // 媒体（第 02 张）照每条列表里的配图数：有缩略图的算下好了、没有的算只记了地址（假外框不记下载状态，没下成的总是 0）；
 // 头像照作者：有头像的算下好了；本月下载的视频是「现在」那个月存的、有缩略图的视频。
 // AI 处理（第 03 张）假外框不记视频文字：照检查摆的 FakeStatsAI 回；语义搜索照假的本地模型开没开（下好、开着才写建好几条），
-// 建好的是没在废纸篓里的一共几条减去 unindexed。后台开了多久、重启几次（第 05 张）照检查摆的 FakeStatsService 回。
+// 建好的是没在废纸篓里的一共几条减去 unindexed。后台开了多久、重启几次（第 05 张）照检查摆的 FakeStatsService 回；
+// 知识库（知识库第 08 张）照检查摆的 FakeStatsKnowledge 回，一条都没收过时没有。
 import type { Category } from '../categoryProtocol';
 import type { WireItem } from '../protocol';
 import { STORAGE_MEDIA } from '../settingsProtocol';
@@ -33,6 +34,24 @@ export interface FakeStatsService {
 /** 开了 3 天 4 小时 10 分钟、重启过 1 次（小样上那样） */
 export const fakeStatsService = (): FakeStatsService => ({ startedAt: new Date(Date.now() - ((3 * 24 + 4) * 60 + 10) * 60_000).toISOString(), restarts: 1 });
 
+/** 检查摆的「知识库」，照后台写的样子：没报过花了多少的不写 cost；null 是一次都没拆过 */
+export interface FakeStatsKnowledge {
+  topics: number;
+  trunks: number;
+  entries: number;
+  items: number;
+  waiting: number;
+  asks: number;
+  recent_asks: number;
+  sent: number;
+  got: number;
+  cost?: number;
+}
+
+export const fakeStatsKnowledge = (): FakeStatsKnowledge => ({
+  topics: 57, trunks: 4, entries: 320, items: 86, waiting: 3, asks: 1312, recent_asks: 56, sent: 1_204_000, got: 183_500, cost: 1.234,
+});
+
 /** 作者目录里的一位（fakeAuthors 算的那样） */
 type AuthorWire = { id: string; count: number; last_saved: string };
 
@@ -42,7 +61,7 @@ export function answerStats(
   items: readonly WireItem[],
   categories: readonly Category[],
   authorsOf: (items: readonly WireItem[], source: string) => AuthorWire[],
-  made: { ai: { counts: FakeStatsAI; semanticOn: boolean }; service: FakeStatsService },
+  made: { ai: { counts: FakeStatsAI; semanticOn: boolean }; knowledge: FakeStatsKnowledge | null; service: FakeStatsService },
   method: string,
   path: string,
 ): FakeReply | null {
@@ -85,6 +104,7 @@ export function answerStats(
       top_authors: top,
       media: media(kept, starts.month),
       ai: aiWire(made.ai.counts, made.ai.semanticOn, kept.length),
+      ...(made.knowledge && kept.length > 0 && { knowledge: made.knowledge }),
       service: { started_at: made.service.startedAt, restarts: made.service.restarts },
     },
   };

@@ -1,7 +1,9 @@
 // 设置「统计」页上要的几样怎么算（统计页第 01～03 张）。
 import { describe, expect, it } from 'vitest';
 import type { LibraryStats } from '../../bridge';
-import { barHeights, dayLabels, durationText, indexNote, mediaLines, meterShares, numberText, recentText, sourceLines, transcribeNote } from './statsText';
+import {
+  askedNote, barHeights, costText, dayLabels, durationText, indexNote, mediaLines, meterShares, numberText, recentText, sourceLines, transcribeNote, wordsText,
+} from './statsText';
 
 const zero = { today: 0, week: 0, month: 0, year: 0, all: 0 };
 const stats = (sources: string[]): LibraryStats => ({
@@ -12,6 +14,7 @@ const stats = (sources: string[]): LibraryStats => ({
   topAuthors: [],
   media: { kinds: [], videosThisMonth: 0 },
   ai: null,
+  knowledge: null,
   service: null,
 });
 
@@ -72,5 +75,21 @@ describe('统计页', () => {
   it('「语义搜索索引」下面的小字：一共是建好的加还差的；都建好了不写「0 条尚未建立索引」', () => {
     expect(indexNote({ indexed: 4102, remaining: 131 })).toBe('共 4,233 条，131 条尚未建立索引');
     expect(indexNote({ indexed: 12, remaining: 0 })).toBe('共 12 条，都已建立索引');
+  });
+
+  it('大约多少字：一万以内写到百位，往上写几万，十万以内带一位小数（防：小字里一长串数；9960 写成「10,000 字」和「1 万字」两样）', () => {
+    expect([0, 99, 100, 3249, 9949].map(wordsText)).toEqual(['不到 100 字', '不到 100 字', '约 100 字', '约 3,200 字', '约 9,900 字']);
+    expect([9950, 12_499, 99_400, 99_600, 1_204_000, 23_456_789].map(wordsText)).toEqual([
+      '约 1 万字', '约 1.2 万字', '约 9.9 万字', '约 10 万字', '约 120 万字', '约 2346 万字',
+    ]);
+  });
+
+  it('「向 AI 提问」下面的小字：最近 30 天几次，一共发送、收到多少字', () => {
+    const one = { topics: 0, trunks: 0, entries: 0, items: 0, waiting: 0, asks: 1312, recentAsks: 1056, sent: 1_204_000, got: 183_500, cost: null };
+    expect(askedNote(one)).toBe('最近 30 天 1,056 次。共发送约 120 万字，收到约 18 万字');
+  });
+
+  it('费用写到美分，千位加逗号；不到一美分的不写成 $0.00（防：花了一点点看着像没花）', () => {
+    expect([0, 0.004, 0.01, 1.234, 12_345.6].map(costText)).toEqual(['$0.00', '不到 $0.01', '$0.01', '$1.23', '$12,345.60']);
   });
 });

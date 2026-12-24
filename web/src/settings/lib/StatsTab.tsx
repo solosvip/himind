@@ -3,14 +3,15 @@
 // 只读，数都是后台照资料库现数的（不含废纸篓，「整理」的废纸篓那一格除外）；开着时一分钟再要一回，新存的跟上。
 // 媒体占多大照「已用空间」（和资料库页共用一份，useStorage）：后台挨个文件数，数完才有，没数完那一格写「—」。
 // AI 处理（第 03 张）：视频转写、校对、翻译、语义搜索索引各做好了几个，语义搜索没开写「未打开」。
+// 知识库（知识库第 08 张）：几个主题、条目、几项待归类，向 AI 提问几次、花了多少；一次都没拆过时没有这一组。
 // 占用空间（第 04 张，SpaceGroup）：资料库各部分多大、盘还剩多少，和媒体共用同一份「已用空间」。
 // 后台与备份（第 05 张，UpkeepGroup）：后台开了多久、最近自动重启几次，插件上次来说话，上次备份。
-import { STATS_DAYS, type LibraryStats, type Storage, type WindowShell } from '../../bridge';
+import { STATS_DAYS, type LibraryStats, type StatsKnowledge, type Storage, type WindowShell } from '../../bridge';
 import { Group, Row } from './Group';
 import { SpaceGroup } from './SpaceGroup';
 import { UpkeepGroup } from './UpkeepGroup';
 import { AuthorLine, DayChart, NONE, Table, TableRow, Tiles } from './StatsParts';
-import { indexNote, mediaLines, meterShares, numberText, sourceLines, transcribeNote } from './statsText';
+import { askedNote, costText, indexNote, mediaLines, meterShares, numberText, sourceLines, transcribeNote } from './statsText';
 import { useRemote, valueOf } from './useRemote';
 import { useStorage } from './useStorage';
 import './stats.css';
@@ -58,6 +59,7 @@ export function StatsTab({ shell, online }: { shell: WindowShell; online: boolea
       {stats && stats.topAuthors.length > 0 && <TopAuthors stats={stats} />}
       <Media stats={stats} storage={storage} />
       <Processing stats={stats} />
+      {stats?.knowledge && <Knowledge knowledge={stats.knowledge} />}
       <SpaceGroup shell={shell} online={online} storage={used} />
       <UpkeepGroup shell={shell} online={online} stats={stats} />
     </>
@@ -122,6 +124,32 @@ function Processing({ stats }: { stats: LibraryStats | null }) {
 }
 
 const PROCESSING_NOTE = '不含废纸篓中的内容。校对指视频文字的校对稿；翻译按条计，正文或视频文字翻成中文的都算。';
+
+/** 主题、条目、待归类和左栏「知识库」里写的是同一个数 */
+function Knowledge({ knowledge }: { knowledge: StatsKnowledge }) {
+  const { topics, trunks, entries, items, waiting, asks, cost } = knowledge;
+  return (
+    <Group title="知识库" data-group="知识库">
+      <Row label="主题" desc={topics > 0 ? `分在 ${numberText(trunks)} 个主干下` : null} data-row="主题">
+        <span className="set-val">{numberText(topics)} 个</span>
+      </Row>
+      <Row label="条目" desc={entries > 0 ? `从 ${numberText(items)} 条收藏中拆出` : null} data-row="条目">
+        <span className="set-val">{numberText(entries)} 个</span>
+      </Row>
+      <Row label="待归类" data-row="待归类">
+        <span className="set-val">{numberText(waiting)} 项</span>
+      </Row>
+      <Row label="向 AI 提问" desc={askedNote(knowledge)} data-row="向 AI 提问">
+        <span className="set-val">{numberText(asks)} 次</span>
+      </Row>
+      {cost !== null && (
+        <Row label="费用" desc="仅统计接口报告的费用，使用订阅的不计" data-row="费用">
+          <span className="set-val">{costText(cost)}</span>
+        </Row>
+      )}
+    </Group>
+  );
+}
 
 function TopAuthors({ stats }: { stats: LibraryStats }) {
   const shares = meterShares(stats.topAuthors.map((one) => one.author.count));

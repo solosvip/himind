@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { big, blanks, facts, filmOf, host, initial, phrases, savedRate, ticks } from './text';
+import { blanks, facts, filmOf, host, initial, phrases, savedRate, ticks } from './text';
 
 describe('要换的那几处', () => {
   it('三种方括号都标出来，别的字原样（防复制的人看不出哪里要改）', () => {
@@ -32,11 +32,6 @@ describe('数', () => {
     expect(savedRate({ views: null, saves: 3 })).toBeNull();
     expect(savedRate(null)).toBeNull();
     expect(savedRate({ views: 200, saves: 5 })).toBeCloseTo(2.5);
-  });
-  it('上万写万', () => {
-    expect(big(12345)).toBe('1.2 万');
-    expect(big(120000)).toBe('12 万');
-    expect(big(9999)).toBe('9,999');
   });
   it('网址只留站名', () => {
     expect(host('https://www.example.com/a/b')).toBe('example.com');

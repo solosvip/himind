@@ -106,5 +106,19 @@ extension CoreDatabase {
         ) WITHOUT ROWID;
         CREATE INDEX kb_turns_by_entry ON kb_turns(entry) WHERE entry IS NOT NULL;
         """,
+        // 知识库第 08 张（v0.4.745）：问 AI 花了多少的账本（KnowledgeSpending）。一天（资料库的时区）、哪种活（split 拆、settle 归进知识树）、哪个模型一行，
+        // 问几回、发出去和收回来各多少字往上加；cost 是接口报的钱，一美元的百万分之几，没报过的空着
+        """
+        CREATE TABLE kb_spent (
+          day TEXT NOT NULL,
+          work TEXT NOT NULL,
+          model TEXT NOT NULL,
+          asks INTEGER NOT NULL,
+          sent INTEGER NOT NULL,
+          got INTEGER NOT NULL,
+          cost INTEGER,
+          PRIMARY KEY (day, work, model)
+        ) WITHOUT ROWID;
+        """,
     ]
 }
