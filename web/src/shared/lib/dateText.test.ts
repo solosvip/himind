@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { agoText, dateText, fullTimeText } from './dateText';
+import { describe, expect, it, vi } from 'vitest';
+import { agoText, dateText, dayDate, fullTimeText } from './dateText';
+
+// 检查机器是零时区，「少写一天」只在西边的时区出
+vi.stubEnv('TZ', 'America/Los_Angeles');
 
 // 「现在」固定成新原型用的那一刻：2026-10-18 上午 10:00（本机时区）
 const now = new Date(2026, 9, 18, 10, 0);
@@ -41,5 +44,12 @@ describe('fullTimeText：悬停在详情的日期上看几点几分', () => {
   it('年份总写，时分补零', () => {
     // 防：9:05 写成「9:5」；今年的也要知道是哪年（悬停说明是看清楚用的）
     expect(fullTimeText(at(2026, 10, 18, 9, 5))).toBe('2026年10月18日 09:05');
+  });
+});
+
+describe('dayDate：只有日子的（查证日期）', () => {
+  it('按这台电脑上的那一天读（防：西边的时区少写一天）', () => {
+    expect(new Date('2026-12-20').getDate()).toBe(19); // 时区设上了才试得出来
+    expect(dateText(dayDate('2026-12-20'), now)).toBe('12月20日');
   });
 });

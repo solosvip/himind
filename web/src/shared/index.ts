@@ -1,5 +1,5 @@
 // 各模块都要用的纯工具（不碰页面、不碰外框）。对外只有这一个入口。
-export { agoText, dateText, fullTimeText } from './lib/dateText';
+export { agoText, dateText, dayDate, fullTimeText } from './lib/dateText';
 export { countText } from './lib/countText';
 export { clockText } from './lib/clockText';
 export { sizeText } from './lib/sizeText';

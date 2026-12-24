@@ -172,6 +172,7 @@
   --type-kb-side: 400 13px/21px var(--font-sans); /* 依据那一栏 */
   --type-kb-tally: 400 13px/20px var(--font-sans); /* 题目下面那排标记数 */
   --type-kb-code: 400 14px/1 var(--font-mono); /* 正文里的代码 */
+  --type-kb-pre: 400 13px/1.7 var(--font-mono); /* 正文里的代码块 */
 
   /* 玻璃 */
   --wallpaper: radial-gradient(90% 70% at 8% 0%, #C9D9F6 0%, rgba(201, 217, 246, 0) 70%), radial-gradient(80% 60% at 92% 12%, #DCD3F3 0%, rgba(220, 211, 243, 0) 70%), radial-gradient(90% 60% at 30% 62%, #F6D6E2 0%, rgba(246, 214, 226, 0) 70%), radial-gradient(100% 60% at 70% 105%, #D2EDCF 0%, rgba(210, 237, 207, 0) 72%), #E6E6EE; /* 原型用的桌面（正式版是真桌面） */

@@ -1,11 +1,11 @@
 // 主题页中间那一栏：题目、一句总结、各种标记几句、查下来有误的、正文、待补充、相关主题、相关条目、更新记录。
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import type { Claim, SourceItem, Topic } from '../../bridge';
 import { dateText, fullTimeText } from '../../shared';
 import { ClaimMarkIcon, MARK_TIPS, MARK_WORDS, MARKS } from './ClaimMark';
 import { From } from './From';
 import type { Part, TopicPlan } from './plan';
-import type { Piece, Run } from './prose';
+import { cited, type Block, type Piece, type Run } from './prose';
 
 export interface Picking {
   picked: string | null;
@@ -30,10 +30,16 @@ function Pieces({ pieces, onOpenUrl }: { pieces: readonly Piece[]; onOpenUrl(url
     if (piece.style === 'bold') return <b key={i}>{piece.text}</b>;
     if (piece.style === 'code') return <code key={i}>{piece.text}</code>;
     if (piece.style === 'link') {
+      // 用 a 不用按钮：长网址要能在中间换行
+      const open = (event: MouseEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onOpenUrl(piece.url!);
+      };
       return (
-        <button key={i} type="button" className="tp-link part-focus" title={piece.url} onClick={() => onOpenUrl(piece.url!)}>
+        <a key={i} className="tp-link part-focus" href={piece.url} title={piece.url} onClick={open}>
           {piece.text}
-        </button>
+        </a>
       );
     }
     return <Fragment key={i}>{piece.text}</Fragment>;
@@ -52,6 +58,8 @@ function Line({ runs, byId, picked, onPick, onOpenUrl }: LineProps) {
     const claims = run.claims?.flatMap((id) => byId.get(id) ?? []) ?? [];
     const first = claims[0];
     if (!first) return <Pieces key={i} pieces={[...run.body, ...run.tail]} onOpenUrl={onOpenUrl} />;
+    // 代码块里拿出来的记号前面没有字，牵线就牵到记号上
+    const bare = !run.body.length && !run.tail.length;
     const say = {
       className: 'tp-say',
       'data-mark': first.mark,
@@ -61,19 +69,24 @@ function Line({ runs, byId, picked, onPick, onOpenUrl }: LineProps) {
     };
     return (
       <Fragment key={i}>
-        <span {...say}>
-          <Pieces pieces={run.body} onOpenUrl={onOpenUrl} />
-        </span>
-        <span className="tp-nb">
+        {!bare && (
           <span {...say}>
-            <Pieces pieces={run.tail} onOpenUrl={onOpenUrl} />
+            <Pieces pieces={run.body} onOpenUrl={onOpenUrl} />
           </span>
+        )}
+        <span className="tp-nb">
+          {!bare && (
+            <span {...say}>
+              <Pieces pieces={run.tail} onOpenUrl={onOpenUrl} />
+            </span>
+          )}
           {claims.map((claim) => (
             <button
               key={claim.id}
               type="button"
               className="tp-mkb part-focus"
               data-mark={claim.mark}
+              data-claim={bare ? claim.id : undefined}
               aria-pressed={picked === claim.id}
               aria-label={`${MARK_WORDS[claim.mark]}：${claim.text}`}
               onClick={() => onPick(claim.id)}
@@ -106,35 +119,49 @@ function Listed({ claims, picked, onPick }: Picking & { claims: readonly Claim[]
   );
 }
 
-function Paragraph({ part, plan, picked, onPick, onOpenUrl }: Picking & { part: Part; plan: TopicPlan; onOpenUrl(url: string): void }) {
-  const { block } = part;
-  const line = (runs: readonly Run[]) => <Line runs={runs} byId={plan.byId} picked={picked} onPick={onPick} onOpenUrl={onOpenUrl} />;
-  const tags = (part.by === 'user' || part.stale) && (
-    <small className="tp-tag">{[part.by === 'user' && '已编辑', part.stale && '原文后来改过'].filter(Boolean).join(' · ')}</small>
+/** 一块：普通段、清单、步骤、引用、代码 */
+function Chunk({ block, line }: { block: Block; line(runs: readonly Run[]): ReactNode }) {
+  const items = () => block.lines.map((runs, i) => <li key={i}>{line(runs)}</li>);
+  if (block.kind === 'list') return <ul>{items()}</ul>;
+  if (block.kind === 'steps') return <ol start={block.start}>{items()}</ol>;
+  if (block.kind === 'quote') {
+    return (
+      <blockquote>
+        {block.lines.map((runs, i) => (
+          <p key={i}>{runs.length ? line(runs) : ' '}</p>
+        ))}
+      </blockquote>
+    );
+  }
+  if (block.kind === 'code') {
+    return (
+      <>
+        <pre>{block.code}</pre>
+        {block.lines.map((runs, i) => (
+          <p key={i}>{line(runs)}</p>
+        ))}
+      </>
+    );
+  }
+  return (
+    <p>
+      {block.lead && <b className="tp-lead">{block.lead}</b>}
+      {line(block.lines[0]!)}
+    </p>
   );
+}
+
+function Paragraph({ part, plan, picked, onPick, onOpenUrl }: Picking & { part: Part; plan: TopicPlan; onOpenUrl(url: string): void }) {
+  const line = (runs: readonly Run[]) => <Line runs={runs} byId={plan.byId} picked={picked} onPick={onPick} onOpenUrl={onOpenUrl} />;
+  // stale 说的是它引的说法后来变了，不是原文改过
+  const waiting = part.by === 'user' ? '引用的说法有变化' : '说法有变化，待更新';
+  const tags = [part.by === 'user' && '已编辑', part.stale && waiting].filter(Boolean).join(' · ');
   return (
     <div className="tp-part" data-facet={part.facet ?? undefined}>
-      {block.kind === 'p' && (
-        <p>
-          {block.lead && <b className="tp-lead">{block.lead}</b>}
-          {line(block.lines[0]!)}
-        </p>
-      )}
-      {block.kind === 'list' && (
-        <ul>
-          {block.lines.map((runs, i) => (
-            <li key={i}>{line(runs)}</li>
-          ))}
-        </ul>
-      )}
-      {block.kind === 'quote' && (
-        <blockquote>
-          {block.lines.map((runs, i) => (
-            <p key={i}>{runs.length ? line(runs) : ' '}</p>
-          ))}
-        </blockquote>
-      )}
-      {tags}
+      {part.blocks.map((block, i) => (
+        <Chunk key={i} block={block} line={line} />
+      ))}
+      {tags && <small className="tp-tag">{tags}</small>}
       {part.more.length > 0 && <Listed claims={part.more} picked={picked} onPick={onPick} />}
     </div>
   );
@@ -163,7 +190,7 @@ export function Article(props: ArticleProps) {
             )
           );
         })}
-        {topic.voices === 1 && <span className="tp-lone">只有 1 条收藏讲过</span>}
+        {topic.voices === 1 && <span className="tp-lone">仅一处来源</span>}
       </div>
       {below}
       {plan.wrong.length > 0 && (
@@ -187,7 +214,7 @@ export function Article(props: ArticleProps) {
       {plan.parts.map((part) => (
         <Fragment key={part.id}>
           <Paragraph part={part} plan={plan} picked={picked} onPick={onPick} onOpenUrl={props.onOpenUrl} />
-          {panel([...part.block.lines.flatMap((runs) => runs.flatMap((run) => run.claims ?? [])), ...part.more.map((claim) => claim.id)])}
+          {panel([...part.blocks.flatMap(cited), ...part.more.map((claim) => claim.id)])}
         </Fragment>
       ))}
       {plan.loose.length > 0 && (

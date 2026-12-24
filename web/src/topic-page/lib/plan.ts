@@ -1,11 +1,11 @@
 // 主题页排哪些东西：正文每段切开；正文里没提到的说法跟在它那一面最后一段后面；有误的单拎到开头；
 // 每一面从哪一段开始（左边的线接到那一段上）。
 import type { Claim, Topic } from '../../bridge';
-import { cited, readBlock, type Block } from './prose';
+import { cited, readBlocks, type Block } from './prose';
 
 export interface Part {
   id: string;
-  block: Block;
+  blocks: readonly Block[];
   /** 这一面从这一段开始 */
   facet: string | null;
   by: 'ai' | 'user';
@@ -28,15 +28,15 @@ export interface TopicPlan {
 
 export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs'>): TopicPlan {
   const byId = new Map(topic.claims.map((claim) => [claim.id, claim]));
-  const blocks = topic.paragraphs.map((paragraph) => ({ paragraph, block: readBlock(paragraph.text) }));
-  const inBody = new Set(blocks.flatMap((one) => cited(one.block)));
+  const blocks = topic.paragraphs.map((paragraph) => ({ paragraph, blocks: readBlocks(paragraph.text) }));
+  const inBody = new Set(blocks.flatMap((one) => one.blocks.flatMap(cited)));
   const wrong = topic.claims.filter((claim) => claim.mark === 'wrong');
   const unused = topic.claims.filter((claim) => claim.unused && claim.mark !== 'wrong' && !inBody.has(claim.id));
 
   // 每一面的第一段和最后一段
   const opens = new Map<string, number>(), closes = new Map<string, number>();
-  blocks.forEach(({ paragraph, block }, i) => {
-    const facet = paragraph.facet ?? byId.get(cited(block)[0] ?? '')?.facet;
+  blocks.forEach(({ paragraph, blocks: inside }, i) => {
+    const facet = paragraph.facet ?? byId.get(inside.flatMap(cited)[0] ?? '')?.facet;
     if (!facet) return;
     if (!opens.has(facet)) opens.set(facet, i);
     closes.set(facet, i);
@@ -49,14 +49,14 @@ export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs'>): TopicPla
     (more[at] ?? loose).push(claim);
   }
 
-  const parts = blocks.map(({ paragraph, block }, i): Part => ({
+  const parts = blocks.map(({ paragraph, blocks: inside }, i): Part => ({
     id: paragraph.id,
-    block,
+    blocks: inside,
     facet: [...opens].find(([, at]) => at === i)?.[0] ?? null,
     by: paragraph.by,
     stale: paragraph.stale ?? false,
     more: more[i]!,
   }));
-  const first = wrong[0]?.id ?? blocks.flatMap((one) => cited(one.block)).find((id) => byId.has(id)) ?? loose[0]?.id ?? null;
+  const first = wrong[0]?.id ?? blocks.flatMap((one) => one.blocks.flatMap(cited)).find((id) => byId.has(id)) ?? loose[0]?.id ?? null;
   return { parts, wrong, loose, unused, byId, first };
 }

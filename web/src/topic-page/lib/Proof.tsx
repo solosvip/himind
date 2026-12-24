@@ -1,7 +1,7 @@
 // 点了一句话，旁边摆出它的依据：从哪几条收藏来、原话、为什么这么标、查证过哪里。
 import type { Claim, Quote, SourceItem, Support } from '../../bridge';
 import { Icon } from '../../icons';
-import { dateText } from '../../shared';
+import { dateText, dayDate } from '../../shared';
 import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
 import { From } from './From';
 
@@ -60,13 +60,14 @@ export function Proof({ claim, sources, now, onOpenItem, onOpenUrl }: ProofProps
         <>
           <h4>查证</h4>
           <ul>
-            {claim.checked.map((one) => (
-              <li key={one.url}>
+            {/* 同一个网址会查出两三句，key 带上第几个 */}
+            {claim.checked.map((one, i) => (
+              <li key={`${i} ${one.url}`}>
                 <p>{one.says}</p>
                 <button type="button" className="tp-from part-focus" title={one.url} onClick={() => onOpenUrl(one.url)}>
                   <Icon name="globe" size="sm" />
                   <span>{host(one.url)}</span>
-                  <time>{dateText(new Date(one.on), now)}</time>
+                  <time>{dateText(dayDate(one.on), now)}</time>
                 </button>
               </li>
             ))}
