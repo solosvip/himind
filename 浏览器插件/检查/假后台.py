@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import tempfile
+import threading
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +35,13 @@ YOUTUBE_KEY = re.compile(r"^[A-Za-z0-9_-]{11}$")
 REDDIT_WORD = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
+def put(path: Path, text: str) -> None:
+    """整份写好再换上：检查隔一会儿就来读这些文件，直接写会让它读到半截（2026-12-24 live.json 撞到过）"""
+    fresh = path.with_name(f"{path.name}.写着-{threading.get_ident()}")
+    fresh.write_text(text)
+    os.replace(fresh, path)
+
+
 class Store:
     def __init__(self, directory: Path, fail_next: int, already_on_save_id: str, delay_ms: int) -> None:
         self.path = directory / "collected.json"
@@ -43,7 +52,7 @@ class Store:
         self.undo: dict[str, str] = {}  # 撤销凭证 → 收藏编号（同 SaveUndo：只撤这一条、用一回）
 
     def save(self) -> None:
-        self.path.write_text(json.dumps(self.items, ensure_ascii=False, indent=2))
+        put(self.path, json.dumps(self.items, ensure_ascii=False, indent=2))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -211,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
         if body:
             (folder / "page.mhtml").write_bytes(body)
         pages = folder / "pages.json"
-        pages.write_text(json.dumps((json.loads(pages.read_text()) if pages.exists() else []) + [query]))
+        put(pages, json.dumps((json.loads(pages.read_text()) if pages.exists() else []) + [query]))
         self.reply(HTTPStatus.OK, {"status": "ok"})
 
     def live(self, query: dict) -> None:
@@ -226,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
         if 4 + length + sum(one["size"] for one in head["files"]) != len(body):
             self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Broken source"})
             return
-        (self.store.path.parent / "live.json").write_text(json.dumps(head))
+        put(self.store.path.parent / "live.json", json.dumps(head))
         self.reply(HTTPStatus.OK, {"status": "ok"})
 
     def uncollect(self, data: dict) -> None:
@@ -252,7 +261,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = self.store.path.parent / "hellos.json"
         hellos = json.loads(path.read_text()) if path.exists() else []
-        path.write_text(json.dumps(hellos + [{"plugin": plugin, "stuck": data.get("stuck") is True}]))
+        put(path, json.dumps(hellos + [{"plugin": plugin, "stuck": data.get("stuck") is True}]))
         offer = self.store.path.parent / "offer.txt"
         if not offer.exists():
             self.reply(HTTPStatus.OK, {"status": "ok", "plugin": plugin})
@@ -275,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
             member = str(data.get("member", ""))
             reply["waiting"] = member in switches.get("waiting", [])
             asks = self.store.path.parent / "autosave_asks.json"
-            asks.write_text(json.dumps((json.loads(asks.read_text()) if asks.exists() else []) + [member]))
+            put(asks, json.dumps((json.loads(asks.read_text()) if asks.exists() else []) + [member]))
         self.reply(HTTPStatus.OK, reply)
 
     def web_dot(self, data: dict) -> None:
@@ -283,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.store.path.parent / "web_dot.json"
         kept = json.loads(path.read_text()) if path.exists() else {"on": True, "hidden": []}
         kept["hidden"] = [site for site in data["hide"] if site not in kept["hidden"]] + kept["hidden"]
-        path.write_text(json.dumps(kept))
+        put(path, json.dumps(kept))
         self.reply(HTTPStatus.OK, {"status": "ok", **kept})
 
     def collected(self, data: dict) -> None:
@@ -303,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("page_url"):
             path = self.store.path.parent / "checked_pages.json"
             pages = json.loads(path.read_text()) if path.exists() else []
-            path.write_text(json.dumps(pages + [data["page_url"]], ensure_ascii=False))
+            put(path, json.dumps(pages + [data["page_url"]], ensure_ascii=False))
         found = [str(i) for i in ids if str(i) in members]
         print("问存没存", source, ids, "存过的", found, flush=True)  # 按钮没变蓝时看这一行：是没问到，还是问到了说没存过
         self.reply(HTTPStatus.OK, {"status": "ok", "collected_ids": found})

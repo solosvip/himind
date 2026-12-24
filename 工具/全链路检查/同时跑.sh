@@ -98,7 +98,10 @@ still=()
 for part in $lost; do
   print -r -- "━━ $part 第一回没过，单独再跑一回"
   start=$EPOCHREALTIME
-  if zsh $here/跑检查.sh $part; then
+  # 先记到文件再印：脚本写错当场断掉时（set -u 下没设过的变量）zsh 不叫收尾，留下的后台一直占着我们的输出，这一步要拖到时限才算完
+  zsh $here/跑检查.sh $part >$work/记录/$part-再跑 2>&1 && code=0 || code=$?
+  cat $work/记录/$part-再跑
+  if (( code == 0 )); then
     print -r -- "⚠ 偶发：全链路「$part」第一回没过，单独再跑一回过了（$(took $start) 秒）"  # 工具/跑检查.py 照这行挂到检查页上
   else
     still+=$part
