@@ -65,7 +65,7 @@ ab eval "$last_say.click()" >/dev/null
 ab eval "window.__claim = $picked.dataset.claim; document.querySelector('.tp-proof .tp-claim-more').click()" >/dev/null
 pick 移到别的主题
 pick_first 改这句
-gone="!document.querySelector('.tp-art [data-claim=\"' + window.__claim + '\"]')"
+gone="!document.querySelector('.tp-art [data-claim~=\"' + window.__claim + '\"]')"
 expect "一句话移到别的主题：这一页上当场没了，说一句移到哪了（防：两边都有）" "$gone && !!$toast('已移到')"
 take_back 已移到
 expect "撤回：那一句回来了" "!($gone)"

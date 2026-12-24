@@ -8,6 +8,7 @@ import { kbPage, navGo } from '../../nav';
 import { Button, Picture } from '../../parts';
 import { countText } from '../../shared';
 import { LeafMark } from '../../strands';
+import { openTopic } from '../../topic-page';
 import { ageOf } from './age';
 import { directionIcon } from './directionIcon';
 import { drawWeaves } from './drawWeave';
@@ -134,7 +135,7 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
               <ul>
                 {topics.map((one) => (
                   <li key={one.id}>
-                    <button type="button" className="part-focus" data-limb="" onClick={() => navGo(kbPage(['topic', one.id]))}>
+                    <button type="button" className="part-focus" data-limb="" onClick={() => openTopic(one.id, entry.id)}>
                       <LeafMark className="kb-en-leaf" style={{ '--kb-leaf': `var(--c-kb-leaf-${ageOf(item.savedAt) + 1})` } as CSSProperties} />
                       <span>{one.name}</span>
                     </button>
@@ -214,7 +215,7 @@ function Side({ entry, use, topics }: { entry: Entry; use: string; topics: Entry
     return (
       <aside className="kb-en-side kb-en-tops" data-weave-tops="">
         {topics.map((topic, t) => (
-          <button type="button" key={topic.id} className="part-focus" data-t={t} onClick={() => navGo(kbPage(['topic', topic.id]))}>
+          <button type="button" key={topic.id} className="part-focus" data-t={t} onClick={() => openTopic(topic.id, entry.id)}>
             {topic.name}
           </button>
         ))}

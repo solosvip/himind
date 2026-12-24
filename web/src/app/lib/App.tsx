@@ -180,7 +180,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const peek = usePeek(() => sidebar.current, layout.sidebar === 'closed');
   const motion = useDetailMotion(layout.mode, opened, here);
   // 从知识库条目点原话过来的：详情里标黄的是那一句
-  const detailMarks = useSourceMarks(motion.shown?.id) ?? searchMarks;
+  const quoted = useSourceMarks(motion.shown?.id);
   useCoverSlide(win, motion.pane, layout.mode, layout.list);
 
   // 在浮出来的侧栏里选了一项：收回；换了一页、详情没了：退出铺满
@@ -457,7 +457,8 @@ export function App({ shell }: { shell: WindowShell }) {
           shell={shell}
           shown={motion.shown}
           hits={items.hits}
-          marks={detailMarks}
+          marks={quoted ?? searchMarks}
+          quoted={!!quoted}
           pane={motion.pane}
           inner={motion.inner}
           open={opened !== null}

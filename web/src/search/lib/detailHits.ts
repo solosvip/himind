@@ -4,8 +4,11 @@
 // 里面要标的一小块写 data-hits，比如视频文字稿）。详情的字是陆续画出来的（全文、推文串、文字稿后到），跟着变化重画；
 // 第一次有一处看得见的词时滚过去（已经在眼前的不动），只滚一回，自己滚了就不再滚。滚之前等这一栏排版连着几帧不变再量：
 // 搜索那一下详情这一栏会有一两帧排得乱（内容一下子高出好几倍），那时量的位置不准，会滚到不相干的地方（2026-11-28 截图对比查出来的）。
+// 从知识库点原话过来的（quoted）标的是一句话：只标它自己那一处（quotePlace.ts），不像搜的词那样处处都标。
 import { useEffect, type RefObject } from 'react';
 import { markParts } from '../../shared';
+import { placeOf, type Spot } from './quotePlace';
+import { rangeOf, textRuns } from './textRuns';
 import './detailHits.css';
 
 /** detailHits.css 里 ::highlight() 用的名字 */
@@ -28,8 +31,8 @@ function wanted(node: Node): boolean {
   return !near || near.hasAttribute('data-hits');
 }
 
-/** scroller：详情那一栏的滚动区；words：搜的词（不在搜索结果里是 undefined）；item：换一条重来 */
-export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: readonly string[] | undefined, item: unknown) {
+/** scroller：详情那一栏的滚动区；words：搜的词（不在搜索结果里是 undefined），quoted 时是一句原话拆成的几行；item：换一条重来 */
+export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: readonly string[] | undefined, item: unknown, quoted = false) {
   useEffect(() => {
     const root = scroller.current;
     const registry = typeof CSS !== 'undefined' ? CSS.highlights : undefined;
@@ -46,26 +49,18 @@ export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: re
         if (scrolled) return;
         const now = `${root.scrollHeight}/${root.clientWidth}/${root.clientHeight}`;
         if ((now !== last || same < STEADY) && waited < SETTLE_MAX) return settle(now, now === last ? same + 1 : 0, waited + 1);
-        const first = ranges.find(shown);
-        if (!first) return;
+        const seen = ranges.filter(shown);
+        if (!seen.length) return;
         scrolled = true;
-        reveal(root, first);
+        reveal(root, seen[0]!, quoted ? seen.at(-1)! : seen[0]!);
       });
     };
     const paint = () => {
       frame = 0;
-      ranges = [];
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = node.nodeValue ?? '';
-        if (!text.trim() || !wanted(node)) continue;
-        for (const [from, to] of hitSpans(text, words)) {
-          const range = new Range();
-          range.setStart(node, from);
-          range.setEnd(node, to);
-          ranges.push(range);
-        }
-      }
+      const runs = textRuns(root, wanted);
+      const every = (): Spot[] => runs.flatMap(({ text }, run) => hitSpans(text, words).map(([from, to]) => ({ run, from, to })));
+      const spots = quoted ? placeOf(runs.map((run) => run.text), words) : every();
+      ranges = spots.map(({ run, from, to }) => rangeOf(runs[run]!, from, to));
       registry.set(NAME, new Highlight(...ranges));
       if (!scrolled && !settling && ranges.some(shown)) settle();
     };
@@ -87,7 +82,7 @@ export function useDetailHits(scroller: RefObject<HTMLElement | null>, words: re
       root.removeEventListener('keydown', mine);
       root.removeEventListener('pointerdown', mine);
     };
-  }, [scroller, words, item]);
+  }, [scroller, words, item, quoted]);
 }
 
 /** 排版连着几帧不变才量；最多等几帧 */
@@ -97,10 +92,12 @@ const SETTLE_MAX = 60;
 /** 这一处画出来了（藏着的、收起来的量出来是 0 高） */
 const shown = (range: Range) => range.getBoundingClientRect().height > 0;
 
-/** 那一处不在眼前（工具栏下面一截到底下一截之间）就把它滚到正中 */
-function reveal(scroller: HTMLElement, range: Range) {
-  const box = range.getBoundingClientRect();
+/** 从 first 到 last 不都在眼前（工具栏下面一截到底下一截之间）就滚到正中；太长、正中放不下的，开头停在靠上的地方 */
+function reveal(scroller: HTMLElement, first: Range, last: Range) {
   const view = scroller.getBoundingClientRect();
-  if (box.top >= view.top + view.height * 0.2 && box.bottom <= view.bottom - view.height * 0.1) return;
-  scroller.scrollTo({ top: Math.max(0, scroller.scrollTop + box.top - view.top - (view.height - box.height) / 2) });
+  const top = first.getBoundingClientRect().top, bottom = last.getBoundingClientRect().bottom;
+  const above = view.height * 0.2;
+  if (top >= view.top + above && bottom <= view.bottom - view.height * 0.1) return;
+  const room = Math.max(above, (view.height - (bottom - top)) / 2);
+  scroller.scrollTo({ top: Math.max(0, scroller.scrollTop + top - view.top - room) });
 }

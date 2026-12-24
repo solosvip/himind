@@ -4,8 +4,8 @@ import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } fro
 import type { EntryRow } from '../../bridge';
 import type { Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
-import { kbPage, navGo } from '../../nav';
 import { tokenPx } from '../../parts';
+import { openTopic } from '../../topic-page';
 import { ageOf } from './age';
 import { keepWoven } from './keepWoven';
 import { Source } from './Source';
@@ -83,7 +83,7 @@ const Group = memo(function Group({ row, q, width, onOpen }: GroupProps) {
       </ol>
       <div className="kb-wv-tops" data-weave-tops="">
         {topics.map((topic, t) => (
-          <button type="button" key={topic.id} className="part-focus" data-t={t} onClick={() => navGo(kbPage(['topic', topic.id]))}>
+          <button type="button" key={topic.id} className="part-focus" data-t={t} onClick={() => openTopic(topic.id, row.id)}>
             {topic.name}
           </button>
         ))}

@@ -6,7 +6,7 @@ const CLEAR = 6;
 
 /** 线头在窗口里的位置；这句话不在页上就没有 */
 export function threadStart(art: Element, claim: string): { x: number; y: number } | null {
-  const pieces = [...art.querySelectorAll(`[data-claim="${claim}"]`)];
+  const pieces = [...art.querySelectorAll(`[data-claim~="${claim}"]`)];
   const first = pieces[0]?.getClientRects()[0];
   if (!first) return null;
   const y = first.top + first.height / 2;

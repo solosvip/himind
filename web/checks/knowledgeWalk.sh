@@ -12,9 +12,10 @@ to_kb() {
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
   ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 }
-# 从整棵树走进「咖啡」，点开头一个写成了正文的主题
+# 从整棵树走进「咖啡」，点开头一个写成了正文的主题；$2 是走进去以前先在页面里做的
 to_topic() {
   to_kb "${1:-}"
+  [[ -z ${2:-} ]] || ab eval "$2" >/dev/null
   ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
   ab eval "[...document.querySelectorAll('.kt-trunk')].find((el) => el.textContent === '咖啡').click()" >/dev/null
   ab wait --fn "document.querySelectorAll('.kt-limb .kt-row').length > 3" >/dev/null 2>&1 || true
@@ -38,7 +39,8 @@ sheet_open="!!document.querySelector('.sheet-wrap:not([data-leaving]) .sheet')"
 
 if section 1 从主题页的一句; then
 ab set viewport 1440 900 >/dev/null
-to_topic '&kbquotes=real'
+# 头一条推文的头一句中间夹着一个链接
+to_topic '&kbquotes=real' "window.__fakeShell.items.find((item) => item.source === 'x').lead = '先照 https://example.org/grind 里的表磨细一格，冲一杯尝一杯。别的先别动。'"
 # 换一句点着、往下滚一截，记下现在的样子
 ab eval "[...document.querySelectorAll('.tp-say')].filter((el) => !el.hasAttribute('data-on')).at(1).click()" >/dev/null
 ab wait --fn "!!document.querySelector('.tp-proof blockquote .tp-entry button')" >/dev/null 2>&1 || true
@@ -63,8 +65,8 @@ expect "再返回一步：回到主题页，滚到原处、点着原来那一句
 # 依据里直接点原话
 said="document.querySelector('.tp-proof blockquote p .tp-go')"
 ab eval "window.__said = $said.textContent.replace(/\\s/g, ''); $said.click()" >/dev/null
-expect "依据里点原话：直接去那条收藏，标黄的就是那一句（防：标到别的话上）" \
-  "!document.querySelector('.tp') && $marked.length > 0 && window.__said.includes($marked.slice(0, 8))"
+expect "依据里点原话：直接去那条收藏，标黄的就是那一整句，中间夹着链接也不断（防：标到别的话上；有链接、加粗的句子一处都标不出来）" \
+  "!document.querySelector('.tp') && $marked === window.__said.replace('https://', '') && !!document.querySelector('.detail-pane .prose a')"
 ab eval "$back" >/dev/null
 expect "返回：还是走之前的样子（防：点着的那一句丢了）" "$topic_at === window.__topic"
 no_page_errors "知识库：从主题页走过去、退回来"
@@ -79,8 +81,12 @@ ab wait --fn "document.querySelectorAll('.kb-wv').length > 3" >/dev/null 2>&1 ||
 ab eval "document.querySelector('.kb-lib-scroll').scrollTop = 260" >/dev/null
 steady "Math.round(document.querySelector('.kb-lib-scroll').scrollTop)"
 ab eval "window.__list = document.querySelector('.kb-lib-scroll').scrollTop" >/dev/null
-ab eval "[...document.querySelectorAll('.kb-wv-tops button')].find((el) => el.getBoundingClientRect().top > 100).click()" >/dev/null
+ab eval "(() => { const row = [...document.querySelectorAll('.kb-wv')].filter((el) => el.getBoundingClientRect().top > 100)
+  .find((el) => el.querySelector('.kb-wv-src b').textContent === '水温差一两度，盲喝分不出来'); row.querySelector('.kb-wv-tops button').click(); })()" >/dev/null
 expect "列表里一句连着的主题：走进那个主题（防：线指过去却点不动）" "!!document.querySelector('.tp-art h1') && !!document.querySelector('.tp-proof')"
+expect "点着的就是从这一条来的那一句，右边列着它（防：走进来点着的是别的话，还得自己找）" \
+  "document.querySelector('.tp-say[data-on]')?.textContent.startsWith('浅烘的豆子要九十二度')
+    && [...document.querySelectorAll('.tp-proof .tp-entry')].some((el) => el.textContent.includes('水温差一两度'))"
 walked
 ab eval "window.__name = document.querySelector('.tp-art h1').textContent" >/dev/null
 ab eval "document.querySelector('.tp-proof blockquote .tp-entry button').click()" >/dev/null

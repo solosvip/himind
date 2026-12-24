@@ -6,7 +6,7 @@ import type { Asked } from '../../knowledge';
 import { AskBox, focusAsk, justAsked, KnowledgeTreeView, useAskPlace, type RecentFocus, type Target } from '../../knowledge-tree';
 import { directionIcon } from '../../library';
 import { Button, EmptyState, isComposing } from '../../parts';
-import { ClaimMarkIcon } from '../../topic-page';
+import { ClaimMarkIcon, openTopic } from '../../topic-page';
 import { chainOf, groupsOf, MOST, type Group } from './groups';
 import { Threads } from './Threads';
 import './find.css';
@@ -217,7 +217,7 @@ export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEnt
           </p>
         )}
         {groups.map((group) => (
-          <TopicGroup key={group.id} group={group} on={group.id === on} hold={hold} open={(row, id) => go(row, () => onOpen({ kind: 'topic', id }))} />
+          <TopicGroup key={group.id} group={group} on={group.id === on} hold={hold} open={(row, id) => go(row, () => openTopic(id, row))} />
         ))}
         {value && value.entries.length > 0 && <Entries entries={value.entries} open={(id) => go(id, () => onOpenEntry(id))} />}
         {value?.wordsOnly && !value.thinking && some && <p className="kb-fd-foot">本次仅按文字匹配</p>}

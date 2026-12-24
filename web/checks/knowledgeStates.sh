@@ -132,7 +132,7 @@ tap "$door"
 tap "$tree"
 tap "$line"
 # 有两处依据的那一句：头一处的原文改过，第二处找不到了
-tap '.tp-say[data-claim=s0000000001]'
+tap '.tp-say[data-claim~=s0000000001]'
 expect "收藏删了的来源：写着「原文已删」，点不动（防：点了没反应，不知道为什么）" \
   "[...document.querySelectorAll('.tp-from[data-gone]')].some((el) => el.textContent.includes('原文已删') && el.tagName !== 'BUTTON')"
 expect "原文后来改过的那句：写着「原文已修改」，还点得过去（防：看着像原话，其实已经不是了）" \
@@ -140,7 +140,7 @@ expect "原文后来改过的那句：写着「原文已修改」，还点得过
 expect "原文里找不到的那句：写明找不到，不给点（防：点过去落在不相干的地方）" \
   "[...document.querySelectorAll('.tp-proof blockquote')].some((el) => el.textContent.includes('原文中找不到此句') && !el.querySelector('p .tp-go'))"
 ab screenshot "$shots/情形-原文变了.png" >/dev/null 2>&1
-tap '.tp-say[data-claim=s0000000004]'
+tap '.tp-say[data-claim~=s0000000004]'
 expect "移出知识库的那一份：写着「已移出知识库」，标题点不动，字没有变淡（防：点进去是空的；整块变淡，字读不清）" \
   "(() => { const one = document.querySelector('.tp-proof blockquote[data-removed]');
      return !!one && one.textContent.includes('已移出知识库') && !one.querySelector('.tp-entry button') && getComputedStyle(one).opacity === '1'; })()"

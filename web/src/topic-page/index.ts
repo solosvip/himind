@@ -1,4 +1,5 @@
 // 主题页。对外只有这一个入口。改字那两个框和「改一样东西」条目页也用。
+export { openTopic } from './lib/aim';
 export { ClaimMarkIcon } from './lib/ClaimMark';
 export { TopicPeek } from './lib/TopicPeek';
 export { TopicTools } from './lib/TopicTools';

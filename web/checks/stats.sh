@@ -220,6 +220,13 @@ check "占用空间：「资料库」、分段条、第一列的名字、最下�
 check "占用空间最下面一行：小字和「重新计算」上下居中对齐（防：小字比按钮高一截）" \
   "(() => { const d = $W.box($W.spaceGroup().querySelector('.stat-again .set-desc')), b = $W.box($W.again()); \
   return Math.abs((d.top + d.bottom) / 2 - (b.top + b.bottom) / 2) < 1; })()"
+ab set viewport 640 900 >/dev/null
+expect "窗口窄了：占用空间下面两个一行，名字和大小都在一行里、不伸到卡片外（防：「本地模型和运行环境」「未下载」各折成两行）" \
+  "(() => { const c = $W.box($W.card('占用空间')), li = [...$W.spaceGroup().querySelectorAll('.stat-legend li')], one = $W.box(li[0]).height;
+    return li.length === 6 && li.every((el, n) => $W.near($W.box(el).height, one) && $W.near($W.box(el).left, $W.box(li[n % 2]).left)
+        && $W.box(el.lastElementChild).right <= c.right - 16)
+      && $W.box(li[1]).left > $W.box(li[0]).left + 100 && $W.box(li[2]).top > $W.box(li[0]).top; })()"
+ab set viewport 1440 900 >/dev/null
 check "后台与备份：名字、小字离卡片左边 16，右边的值离卡片右边 16、和上面 AI 处理的数右边对齐（防：上下几块的数错开几个像素）" \
   "(() => { const c = $W.box($W.card('后台与备份')), right = $W.box($W.\$('.settings [data-group=\"AI 处理\"] .set-val')).right; \
   return ['后台运行时间', '浏览器插件', '上次备份'].every((row) => $W.near($W.box($W.upkeep(row)).right, c.right - 16) && $W.near($W.box($W.upkeep(row)).right, right) \
