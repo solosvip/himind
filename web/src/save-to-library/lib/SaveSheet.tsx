@@ -7,7 +7,7 @@ import { Button, CheckRow, Sheet, StatusDot } from '../../parts';
 import { sourceById } from '../../sources';
 import { expectJobs } from './announce';
 import { emptyChoice, isChecked, picked, suggest, toggle } from './choose';
-import { settingsFor } from './progress';
+import { needsSettings, settingsFor } from './progress';
 import { closeSave, keyOf, saving, type Savable } from './saveStore';
 import { usePlan } from './usePlan';
 import { useSaveDirections } from './useSaveDirections';
@@ -31,7 +31,11 @@ export function SaveSheet({ shell, openSettings }: {
   const [choice, setChoice] = useState(emptyChoice);
   const [starting, setStarting] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  const { plan, error } = usePlan(shell, items);
+  /** 点过几回「重试」 */
+  const [turn, setTurn] = useState(0);
+  /** 这一回开出来过了：重新要方向的那一会儿窗口不收 */
+  const opened = useRef<readonly Savable[] | null>(null);
+  const { plan, error } = usePlan(shell, items, turn);
 
   useEffect(() => {
     if (!items) return;
@@ -47,8 +51,9 @@ export function SaveSheet({ shell, openSettings }: {
   const chosen = picked(choice, open);
   const none = directions.list !== undefined && !open.length;
   // 方向和默认勾哪几个都要到了才亮出来：打开以后窗口不自己长高
-  const ready = !directions.loading && (plan !== null || error !== null);
-  const cannot = none ? '没有开启的拆解方向' : (plan?.cannot ?? null);
+  if (items && !directions.loading && (plan !== null || error !== null)) opened.current = items;
+  // 方向都没要到时只说这一句，别的原因先不提
+  const cannot = directions.lost ? null : none ? '没有开启的拆解方向' : (plan?.cannot ?? null);
   const start = async () => {
     if (!items) return;
     setStarting(true);
@@ -66,10 +71,14 @@ export function SaveSheet({ shell, openSettings }: {
 
   if (!shown) return null;
   const one = shown.length === 1 ? shown[0]! : null;
-  const failed = refused ?? error;
+  const failed = directions.lost ? `无法读取拆解方向：${directions.lost}` : (refused ?? error);
+  const retry = () => {
+    setTurn((now) => now + 1);
+    directions.again();
+  };
   return (
     <Sheet
-      open={items !== null && ready}
+      open={items !== null && opened.current === items}
       onClose={closeSave}
       title={only ? '重新拆解' : '存到知识库'}
       width="narrow"
@@ -77,9 +86,14 @@ export function SaveSheet({ shell, openSettings }: {
         <>
           <span className="sheet-note save-why" data-tone={failed && !cannot ? 'error' : undefined}>
             {cannot ?? failed}
-            {cannot && (
+            {cannot && (none || needsSettings(cannot)) && (
               <Button size="sm" variant="plain" onClick={settings}>
                 前往设置
+              </Button>
+            )}
+            {(directions.lost !== null || (error !== null && !cannot)) && (
+              <Button size="sm" variant="plain" onClick={retry}>
+                重试
               </Button>
             )}
           </span>

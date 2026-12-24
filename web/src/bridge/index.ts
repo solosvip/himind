@@ -9,7 +9,8 @@ export type { Field, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledg
 export type { ExtractApi } from './lib/knowledge/extractApi';
 export type { ExtractDropped, ExtractGrew, ExtractJob, ExtractMade, ExtractMissed } from './lib/knowledge/extract';
 export type { ExtractPlan, ExtractState, ExtractTrial, ExtractTried, ExtractTryEntry, Grown } from './lib/knowledge/extract';
-export type { ClaimKind, ClaimMark, ClaimMarks, Quote, Ref, SourceItem } from './lib/knowledge/parts';
+export type { ClaimKind, ClaimMark, ClaimMarks, Place, Quote, Ref, SourceItem } from './lib/knowledge/parts';
+export type { Recent, Update, UpdateStep, Waiting, WaitingCell, WaitingTrunk } from './lib/knowledge/records';
 export type { KnowledgeBranch, KnowledgeNode, KnowledgeTree, River, TopicBrief, TopicPage, TopicRow, TreeNode, TreeTopic } from './lib/knowledge/tree';
 export type { Claim, Facet, Paragraph, Support, Topic } from './lib/knowledge/topic';
 export type { Changed, DirectionChange, KnowledgeChange } from './lib/knowledge/change';

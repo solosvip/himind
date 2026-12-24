@@ -334,7 +334,7 @@ export function App({ shell }: { shell: WindowShell }) {
         authors={authors}
         shell={shell}
         inbox={inbox.links.length}
-        tasks={<SideFoot shell={shell} advanced={advanced} reach={browse.reach} pickModel={pickModel} />}
+        tasks={<SideFoot shell={shell} advanced={advanced} reach={browse.reach} pickModel={pickModel} openTab={openTab} />}
         onToggle={toggleSidebar}
       />
       <div className="sb-edge" {...peek.edgeProps} />

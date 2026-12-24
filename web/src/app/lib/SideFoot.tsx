@@ -11,15 +11,17 @@ interface SideFootProps {
   reach(page: string, id: number): void;
   /** 去设置的「模型」 */
   pickModel(): void;
+  /** 去设置的一页（拆解停住时照原因挑） */
+  openTab(tab: string): void;
 }
 
-export function SideFoot({ shell, advanced, reach, pickModel }: SideFootProps) {
+export function SideFoot({ shell, advanced, reach, pickModel, openTab }: SideFootProps) {
   const tasks = useTasks(shell);
   return (
     <>
       <StartFoot shell={shell} advanced={advanced} />
       <FilingFoot shell={shell} open={(item) => reachItem(reach, item.source, item.id)} pickModel={pickModel} />
-      <TaskFoot shell={shell} tasks={tasks} reach={reach} pickModel={pickModel} />
+      <TaskFoot shell={shell} tasks={tasks} reach={reach} openTab={openTab} />
     </>
   );
 }

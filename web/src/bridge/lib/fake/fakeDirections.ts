@@ -138,7 +138,10 @@ export function fakeDirections() {
 
   return {
     answer(method: string, path: string, query: URLSearchParams, raw: string | undefined): FakeReply | Promise<FakeReply> | null {
-      if (path === KNOWLEDGE_DIRECTIONS_PATH && method === 'GET') return { status: 200, body: { directions: list, words } };
+      if (path === KNOWLEDGE_DIRECTIONS_PATH && method === 'GET') {
+        const marked = list.map((d) => (d.builtin && d.body !== WROTE[d.id]!.body ? { ...d, edited: true } : d));
+        return { status: 200, body: { directions: marked, words } };
+      }
       if (path === KNOWLEDGE_CHANGE_PATH && method === 'POST') return apply(JSON.parse(raw || '{}') as Change);
       if (path !== EXTRACT_TRY_PATH) return null;
       if (method === 'POST') return { status: 200, body: { id: `y${String((tries += 1)).padStart(10, '0')}` } };

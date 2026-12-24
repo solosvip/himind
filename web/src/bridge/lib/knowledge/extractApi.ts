@@ -40,7 +40,7 @@ export function extractApi(shell: {
     start: (keys, directions) => shell.send('POST', EXTRACT_PATH, { keys, directions }, (body) => started(body) ?? null, '知识库'),
     jobs: () => shell.get(EXTRACT_PATH, [], (body) => jobs(body)?.jobs ?? null, '进度'),
     grown: (key) => shell.get(KNOWLEDGE_ITEM_PATH, [at('key', key)], (body) => grown(body) ?? null, '知识库'),
-    cancel: (id) => shell.send('POST', EXTRACT_CANCEL_PATH, { id }, done, '停下'),
+    cancel: (id) => shell.send('POST', EXTRACT_CANCEL_PATH, { id }, done, '停止'),
     retry: (id) => shell.send('POST', EXTRACT_RETRY_PATH, { id }, done, '重试'),
     heard: (id, direction) => shell.get(EXTRACT_HEARD_PATH, [at('id', id), at('direction', direction)], (body) => heard(body)?.text ?? null, 'AI 的回复'),
     attempt: (trial) => shell.send('POST', EXTRACT_TRY_PATH, trial, (body) => accepted(body)?.id ?? null, '试跑'),

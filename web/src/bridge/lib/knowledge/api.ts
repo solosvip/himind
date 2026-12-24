@@ -2,6 +2,7 @@
 import type { Result } from '../shell';
 import { changed, type Changed, type KnowledgeChange } from './change';
 import { directions, entries, entry, type Directions, type Entry, type EntryList } from './entry';
+import { recent, waiting, type Recent, type Waiting } from './records';
 import { topic, type Topic } from './topic';
 import { branch, topics, tree, type KnowledgeBranch, type KnowledgeTree, type TopicPage } from './tree';
 
@@ -13,6 +14,8 @@ export const KNOWLEDGE_CHANGE_PATH = '/v1/knowledge/change';
 export const KNOWLEDGE_DIRECTIONS_PATH = '/v1/knowledge/directions';
 export const KNOWLEDGE_ENTRIES_PATH = '/v1/knowledge/entries';
 export const KNOWLEDGE_ENTRY_PATH = '/v1/knowledge/entry';
+export const KNOWLEDGE_WAITING_PATH = '/v1/knowledge/waiting';
+export const KNOWLEDGE_RECENT_PATH = '/v1/knowledge/recent';
 /** 后台一回最多给几个主题 */
 export const KNOWLEDGE_MOST = 200;
 
@@ -31,6 +34,10 @@ export interface KnowledgeApi {
   entries(direction: string, offset: number, group?: string): Promise<Result<EntryList>>;
   /** 一个条目的页 */
   entry(id: string): Promise<Result<Entry>>;
+  /** 待归类的一截 */
+  waiting(offset: number): Promise<Result<Waiting>>;
+  /** 最近更新的一截，新的在前 */
+  recent(offset: number): Promise<Result<Recent>>;
   /** 改一样东西 */
   change(change: KnowledgeChange): Promise<Result<Changed>>;
 }
@@ -61,6 +68,8 @@ export function knowledgeApi(shell: {
         '这一页',
       ),
     entry: (id) => shell.get(KNOWLEDGE_ENTRY_PATH, [at(id)], (body) => entry(body) ?? null, '这个条目'),
+    waiting: (offset) => shell.get(KNOWLEDGE_WAITING_PATH, [`offset=${offset}`, `limit=${KNOWLEDGE_MOST}`], (body) => waiting(body) ?? null, '待归类'),
+    recent: (offset) => shell.get(KNOWLEDGE_RECENT_PATH, [`offset=${offset}`, `limit=${KNOWLEDGE_MOST}`], (body) => recent(body) ?? null, '最近更新'),
     change: (change) => shell.send('POST', KNOWLEDGE_CHANGE_PATH, change, (body) => changed(body) ?? null, '这次修改'),
   };
 }

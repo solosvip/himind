@@ -21,6 +21,11 @@ export type KnowledgeChange =
   | { op: 'create'; kind: 'paragraph'; to: string; text: string }
   /** 段落照新的顺序排 */
   | { op: 'order'; ids: readonly string[] }
+  /** 待归类里的一项（或一句）放到树上：to 是主题、分支或主干；写了 name 就用它给新主题起名 */
+  | { op: 'place'; id: string; to: string; name?: string }
+  /** 同意新增一根主干 */
+  | { op: 'accept'; id: string; name: string }
+  /** 删一段、移出一个条目；待归类里的一项、一句、一根提议的主干 */
   | { op: 'remove'; id: string }
   | { op: 'undo'; turn: string }
   | DirectionChange;

@@ -2,7 +2,7 @@
 import type { WindowShell } from '../../bridge';
 import { useJobs } from '../../knowledge';
 import type { DotState, MenuEntry } from '../../parts';
-import { summary } from './progress';
+import { settingsFor, summary } from './progress';
 import { openProgress } from './saveStore';
 import { useSeen } from './seen';
 
@@ -12,7 +12,7 @@ export interface SplitTasks {
   menu: readonly MenuEntry[];
 }
 
-export function useSplitTasks(shell: WindowShell, openSettings: () => void): SplitTasks {
+export function useSplitTasks(shell: WindowShell, openSettings: (tab: string) => void): SplitTasks {
   const asked = useJobs(shell, shell.later);
   const seen = useSeen();
   const { running, paused, failed } = summary(asked?.phase === 'ready' ? asked.value : [], seen);
@@ -22,12 +22,14 @@ export function useSplitTasks(shell: WindowShell, openSettings: () => void): Spl
     ...(failed.length ? [{ state: 'failed' as const, text: `${failed.length} 条拆解失败` }] : []),
   ];
   if (!rows.length) return { rows, menu: [] };
+  // 整队停住了：和进度窗口里「前往设置」去同一页
+  const tab = paused === null ? null : settingsFor(paused);
   return {
     rows,
     menu: [
       { kind: 'heading', label: paused ?? rows.map((row) => row.text).join(' · ') },
       { label: '查看拆解进度', icon: 'book', onSelect: openProgress },
-      ...(paused?.includes('设置') ? [{ label: 'AI 功能设置', icon: 'gear', onSelect: openSettings } as const] : []),
+      ...(tab ? [{ label: `${tab}设置`, icon: 'gear' as const, onSelect: () => openSettings(tab) }] : []),
     ],
   };
 }

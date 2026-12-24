@@ -38,6 +38,8 @@ export interface FakeExtractControls {
   jobs: FakeJob[];
   /** 每一回开始发来的 */
   started: { keys: string[]; directions: string[] }[];
+  /** 直接换上这一批进度，推一声（摆「三十条里两条没成」那种场面） */
+  put(jobs: FakeJob[]): void;
 }
 
 export interface FakeExtractHooks {
@@ -76,6 +78,10 @@ export function fakeExtract(hooks: FakeExtractHooks) {
     next: 'done',
     jobs: [],
     started: [],
+    put(jobs) {
+      controls.jobs = jobs;
+      hooks.push(jobs.map((job) => job.id));
+    },
   };
   const patch = (id: string, over: Partial<FakeJob>) => {
     controls.jobs = controls.jobs.map((job) => (job.id === id ? { ...job, ...over } : job));
@@ -178,9 +184,12 @@ export function fakeExtract(hooks: FakeExtractHooks) {
         return { status: 200, body: { id: job.id } };
       }
       if (path === '/v1/knowledge/extract/retry') {
-        controls.jobs = controls.jobs.filter((one) => one.id !== job.id);
-        const [again] = start([job.key], job.directions);
-        return { status: 200, body: { id: again!.id } };
+        // 和真后台一样：还是原来那一件、原来的号
+        const outcome = controls.next;
+        controls.next = 'done';
+        patch(job.id, { state: 'queued', why: undefined, made: undefined, missed: undefined, doing: undefined, ahead: 0 });
+        run(job.id, job.directions, outcome);
+        return { status: 200, body: { id: job.id } };
       }
       return null;
     },

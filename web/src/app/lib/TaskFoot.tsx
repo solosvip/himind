@@ -41,17 +41,18 @@ export function useTasks(shell: Shell): Tasks | null {
 
 const firstLine = (item: Item) => item.lead.split('\n')[0]?.trim() || '（无文字）';
 
-export function TaskFoot({ shell, tasks, reach, pickModel }: {
+export function TaskFoot({ shell, tasks, reach, openTab }: {
   shell: WindowShell;
   tasks: Tasks | null;
   reach(page: string, id: number): void;
-  pickModel(): void;
+  /** 去设置的一页 */
+  openTab(tab: string): void;
 }) {
   const adding = useAdding();
   const exporting = useExportJob();
   const exportingNow = exporting?.phase === 'running' ? exporting : null;
   const { running, failed } = tasks ?? { running: [], failed: [] };
-  const split = useSplitTasks(shell, pickModel);
+  const split = useSplitTasks(shell, openTab);
   if (!running.length && !failed.length && !exportingNow && !adding && !split.rows.length) return null;
   const addingText = adding && `正在添加${adding.total > 1 ? ` ${adding.done + 1}/${adding.total}` : ''} · ${Math.floor(adding.progress * 100)}%`;
   const exportText = exportingNow && exportLine(exportingNow, percent);
