@@ -8,7 +8,7 @@ import { leafTier } from './picture';
 import type { Grain, Target } from './plan';
 import './leafCard.css';
 
-const UNIT: Record<Grain, string> = { facet: '个方面', topic: '个主题', twig: '个下级分支', branch: '个分支' };
+export const UNIT: Record<Grain, string> = { facet: '个方面', topic: '个主题', twig: '个下级分支', branch: '个分支' };
 /** 名单下面那一块按写满来留地方：换着叶子看，名单不会上下跳 */
 const FULL = { node: 122, topic: 226 };
 /** 一处底下只列最近更新的几个 */

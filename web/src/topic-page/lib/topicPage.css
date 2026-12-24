@@ -165,7 +165,8 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-proof header span { color: var(--c-text-2); }
 .tp-proof h4 { margin: var(--kb-s18) 0 var(--sp-8); font: var(--type-caption); font-weight: 500; color: var(--c-text-2); }
 .tp-proof blockquote { margin: 0 0 var(--sp-16); }
-.tp-proof blockquote[data-removed] { opacity: .6; }
+/* 移出知识库的那一份退成说明的灰：整块变淡的话字就读不清了 */
+.tp-proof blockquote[data-removed], .tp-proof blockquote[data-removed] p { color: var(--c-text-2); }
 .tp-entry { display: block; margin-bottom: var(--sp-4); font: var(--type-kb-entry-mid); text-wrap: pretty; }
 /* 点得进去的字（那一份的标题、原话）：平时就是字，停上去变绿 */
 .tp-go {

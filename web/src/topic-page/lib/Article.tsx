@@ -217,7 +217,13 @@ export function Article(props: ArticleProps) {
           <ul className="tp-wrong">
             {plan.wrong.map((claim) => (
               <li key={claim.id}>
-                <button type="button" className="part-focus" aria-pressed={picked === claim.id} onClick={() => onPick(claim.id)}>
+                <button
+                  type="button"
+                  className="part-focus"
+                  aria-pressed={picked === claim.id}
+                  aria-label={`${MARK_WORDS.wrong}：${claim.text}，${claim.why}`}
+                  onClick={() => onPick(claim.id)}
+                >
                   {/* 绿底和牵线只跟着字 */}
                   <s data-claim={claim.id}>{claim.text}</s>
                   <span>{claim.why}</span>

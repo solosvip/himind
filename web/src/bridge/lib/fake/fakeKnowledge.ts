@@ -2,7 +2,7 @@
 import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
 import type { WireItem } from '../protocol';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
-import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
+import { isKind, shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage } from './fakeKnowledgeTopic';
 import { answerLibrary, listedTopic } from './fakeLibrary';
 import { fakeRecords } from './fakeRecords';
@@ -18,7 +18,7 @@ const LIST_LIMIT = 400;
 /** 页面地址里要的是哪棵（检查里换着看） */
 function kindAsked(): FakeKind {
   const kind = new URLSearchParams(globalThis.location?.search ?? '').get('kbtree');
-  return kind === 'big' || kind === 'huge' || kind === 'empty' ? kind : 'usual';
+  return isKind(kind) ? kind : 'usual';
 }
 
 /** 整棵树；full 是真时主题再多也带着名单（一层的页要从里面取） */

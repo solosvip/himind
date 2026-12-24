@@ -9,7 +9,7 @@ import type { Stem } from './arrange';
 import { dateLabels } from './dates';
 import { growTree } from './grow';
 import { growNamed } from './growNamed';
-import { LeafCard } from './LeafCard';
+import { LeafCard, UNIT } from './LeafCard';
 import { litScene, spotsFor, type Spot } from './lit';
 import { leafAt } from './peek';
 import { pictureOf } from './picture';
@@ -17,6 +17,7 @@ import type { Target } from './plan';
 import { playFrom } from './play';
 import { paintRecent, pickLines, recentScene } from './recentLight';
 import { seatOf } from './seat';
+import { stemLabel } from './stemLabel';
 import type { Chains } from './titles';
 import { useHover } from './useHover';
 import { at, inks, sinceOf, useMeasure, useSize } from './view';
@@ -126,12 +127,15 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
 
   return (
     <div className="kt" ref={root}>
+      {!recent && grown && grown.around.intro !== 'none' && (
+        <Intro tree={tree} now={now} since={since} short={grown.around.intro === 'line'} onOpen={onOpen} />
+      )}
       <div className="kt-scroll" ref={ref}>
         {grown && (
           <div className="kt-field" data-hot={hot ? '' : undefined} style={{ width: grown.width, height: grown.height }} onKeyDown={escape}>
             <canvas className="kt-canvas" ref={canvas} aria-hidden />
             {grown.stems.map((stem) => {
-              const only = stem.leaves.length === 1 ? stem.leaves[0]! : null;
+              const spoken = stemLabel(stem, grown.plan.trunks[stem.trunk]!.name, UNIT[grown.plan.grain]);
               return (
                 <button
                   key={stem.key}
@@ -145,7 +149,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
                     '--kt-w': `${stem.radius * 2 + 6}px`,
                     '--kt-h': `${stem.y - stem.nameY}px`,
                   } as CSSProperties}
-                  aria-label={only ? only.name : stem.name}
+                  aria-label={spoken}
                   onClick={(event) => enter(stem, event)}
                   onPointerMove={(event) => point(spot(stem, leafAt(stem, ...spotOf(event))?.key ?? null))}
                   onPointerLeave={leave}
@@ -202,9 +206,6 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent }: Know
           </div>
         )}
       </div>
-      {!recent && grown && grown.around.intro !== 'none' && (
-        <Intro tree={tree} now={now} since={since} short={grown.around.intro === 'line'} onOpen={onOpen} />
-      )}
       {!recent && grown?.around.legend && <Legend per={grown.plan.per} grain={grown.plan.grain} heaps={tree.river.grain} capped={grown.plan.capped} />}
     </div>
   );

@@ -48,6 +48,13 @@ describe('假外框的知识树', () => {
     expect(huge.made.river.flows.length).toBeGreaterThan(36);
   });
 
+  it('一页三百行的那棵：走进那根主干，六十处、每处五个全列着', () => {
+    const [trunk] = tree(fakeTree('long'))!.trunks;
+    expect(trunk!.children).toHaveLength(60);
+    expect(trunk!.topics).toBe(300);
+    expect(new Set(trunk!.children.flatMap((child) => child.topicList!.map((topic) => topic.name))).size).toBe(300);
+  });
+
   it('别的路不接', () => {
     expect(answerKnowledge('GET', '/v1/knowledge/extract')).toBeNull();
     expect(answerKnowledge('GET', '/v1/knowledge/search')).toBeNull();

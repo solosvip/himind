@@ -75,7 +75,7 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   display: inline-flex; gap: var(--sp-6); align-items: center; flex: none; height: var(--sp-32); padding: 0 var(--kb-s14) 0 var(--sp-12);
   border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-control); font: var(--type-ui-medium); color: var(--c-text);
 }
-.kb-en .kb-take:hover { background: var(--c-kb-tpl); }
+.kb-en .kb-take:hover { background: linear-gradient(var(--c-kb-tpl), var(--c-kb-tpl)), var(--c-block); }
 .kb-en .kb-take[data-main] { background: var(--c-accent); color: var(--c-on-accent); }
 .kb-en .kb-take[data-main]:hover { background: var(--c-accent-press); }
 .kb-en .kb-take[data-main] .icon { color: inherit; }

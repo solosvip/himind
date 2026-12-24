@@ -28,8 +28,8 @@
 .kt-date[data-dim] { opacity: .45; }
 .kt-trunk[data-dim] { opacity: .2; }
 
-/* 左上角：一共多少、最近更新 */
-.kt-intro { position: absolute; top: var(--sp-8); left: var(--sp-24); width: 340px; font: var(--type-ui); color: var(--c-text-2); }
+/* 左上角：一共多少、最近更新。键盘先走到它，所以写在树前面，画的时候浮在树上面；停在叶子上的小卡还在它上面 */
+.kt-intro { position: absolute; z-index: var(--z-sticky); top: var(--sp-8); left: var(--sp-24); width: 340px; font: var(--type-ui); color: var(--c-text-2); }
 .kt-intro p { margin: 0 0 var(--sp-12); }
 .kt-intro b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--c-text); }
 .kt-intro h2 { margin: 0 0 var(--sp-4); font: var(--type-ui-strong); color: var(--c-kb-green-text); }

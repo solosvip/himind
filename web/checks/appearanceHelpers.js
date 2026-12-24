@@ -1,4 +1,5 @@
 // 设置「外观」检查用的小工具（appearance.sh，第 1 段第 37 张工单；照新原型 检查/纸的不透明度.js 改写）：之后的式子用 window.__look 里的函数。
+// 知识库几页量纸上的字（knowledgePaper.sh）也用这里的玻璃颜色和算法，只有一份。
 window.__look = (() => {
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -96,5 +97,8 @@ window.__look = (() => {
   const count = () => measured;
   // a 比 b 深
   const darker = (a, b) => lum(a) < lum(b);
-  return { $, $$, css, rgba, colorsOf, tok, text, plain, near, darker, isPaper, papers, names, pick, on, slider, drag, commit, shown, group, changes, win, see, still, listHidden, inactive, measure, count, bad };
+  return {
+    $, $$, css, rgba, colorsOf, tok, text, plain, near, darker, isPaper, papers, names, pick, on, slider, drag, commit, shown, group, changes,
+    win, see, still, listHidden, inactive, measure, count, bad, GLASS, over, ratio,
+  };
 })();

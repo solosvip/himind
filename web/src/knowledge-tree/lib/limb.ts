@@ -54,6 +54,8 @@ export interface LimbName {
   left: number;
   /** 坐在自己那股线上面 */
   y: number;
+  /** 它那一组的头一行（那一行的 key）：键盘和读屏先到组名，再到它底下几行 */
+  first: string;
 }
 
 export interface LimbStrand {
@@ -239,7 +241,7 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
         }
       }
     }
-    names.push({ node: twig.node, count: twig.count, left, y: sit });
+    names.push({ node: twig.node, count: twig.count, left, y: sit, first: twig.rows[0]!.row.key });
   }
 
   const rows = placed.flatMap((one) => one.rows.map((row) => row.row));

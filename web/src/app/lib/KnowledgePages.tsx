@@ -46,7 +46,7 @@ function TreePage({ shell }: { shell: WindowShell }) {
   if (tree.phase === 'loading') return null;
   if (tree.phase === 'failed') return <Failed offline={tree.offline} message={tree.message} again={again} />;
   if (!tree.value.totals.topics) {
-    return <EmptyState icon="book" title="知识库暂无内容" note="在任意一条收藏下方点「知识库」，拆解出的内容会按主题排列在这里。" />;
+    return <EmptyState icon="book" title="知识库暂无内容" note="在任意一条收藏下方点「存到知识库」，拆解出的内容会按主题排列在这里。" />;
   }
   return <KnowledgeTreeView tree={tree.value} now={now} onOpen={open} topicPeek={(id) => <TopicPeek shell={shell} id={id} />} />;
 }

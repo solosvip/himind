@@ -6,7 +6,7 @@ import { Icon } from '../../icons';
 import { fitCanvas, paint, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
 import { AskBox } from './Around';
-import { layLimb, type LimbRow } from './limb';
+import { layLimb, type LimbName, type LimbRow } from './limb';
 import { limbPicture } from './picture';
 import type { Target } from './plan';
 import { at, inks, sinceOf, useMeasure, useSize } from './view';
@@ -34,6 +34,15 @@ function Tile({ scene, index, width, height }: { scene: Scene; index: number; wi
     paint(ctx, scene, { top, bottom: top + height });
   }, [scene, index, width, height]);
   return <canvas ref={ref} className="kt-tile" style={{ top: index * TILE, width, height }} aria-hidden />;
+}
+
+function GroupName({ name: { node, count, left, y }, onOpen }: { name: LimbName; onOpen(target: Target): void }) {
+  return (
+    <button type="button" className="kt-group part-focus" style={at(left, y)} onClick={() => onOpen({ kind: 'node', id: node.id })}>
+      <span data-walk={node.id}>{node.name}</span>
+      {count > 5 && <small>{count}</small>}
+    </button>
+  );
 }
 
 function Row({ row, left, reach, onOpen }: { row: LimbRow; left: number; reach: number; onOpen(target: Target): void }) {
@@ -103,10 +112,14 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
   const tiles = limbed
     ? Array.from({ length: Math.ceil(limbed.height / TILE) }, (_, i) => i).filter((i) => (i + 1) * TILE > from && i * TILE < to)
     : [];
+  const names = useMemo(() => new Map(limbed?.names.map((name) => [name.first, name])), [limbed]);
   const [down, setDown] = useState(false);
 
   return (
     <div className="kt kt-limb" ref={root}>
+      <h2 className="kt-limb-name" data-walk={id} data-long={page.node.name.length > 6 || undefined}>
+        {page.node.name}
+      </h2>
       <div
         className="kt-scroll"
         ref={ref}
@@ -125,29 +138,19 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
             {tiles.map((i) => (
               <Tile key={i} scene={scene} index={i} width={limbed.width} height={Math.min(TILE, limbed.height - i * TILE)} />
             ))}
-            {limbed.names.map(({ node, count, left, y }) => (
-              <button
-                key={node.id}
-                type="button"
-                className="kt-group part-focus"
-                style={at(left, y)}
-                onClick={() => onOpen({ kind: 'node', id: node.id })}
-              >
-                <span data-walk={node.id}>{node.name}</span>
-                {count > 5 && <small>{count}</small>}
-              </button>
-            ))}
-            {limbed.rows
-              .filter((row) => row.y > from && row.y < to)
-              .map((row) => (
-                <Row key={row.key} row={row} left={limbed.textLeft} reach={limbed.faceX - 40 - limbed.textLeft} onOpen={onOpen} />
-              ))}
+            {/* 先后就是按 Tab、读屏的先后：一个组名，接它自己那几行。组名全在，各行只画滚到附近的 */}
+            {limbed.rows.flatMap((row) => {
+              const name = names.get(row.key);
+              return [
+                name && <GroupName key={`name ${name.node.id}`} name={name} onOpen={onOpen} />,
+                row.y > from && row.y < to && (
+                  <Row key={`row ${row.key}`} row={row} left={limbed.textLeft} reach={limbed.faceX - 40 - limbed.textLeft} onOpen={onOpen} />
+                ),
+              ];
+            })}
           </div>
         )}
       </div>
-      <h2 className="kt-limb-name" data-walk={id} data-long={page.node.name.length > 6 || undefined}>
-        {page.node.name}
-      </h2>
       {limbed && limbed.per > 1 && <p className="kt-say">{`一根线 = ${limbed.per} 条收藏`}</p>}
       {limbed && size && (
         <AskBox
