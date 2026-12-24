@@ -56,6 +56,7 @@ extension TidyTesting {
 }
 
 /// 能在半路卡住、出错的 restic：「坏了」里写着哪一步（或哪一步的第几回），那一步就出错；「等着」在，restore（或里面写的那一步）就一直等（被叫停才退）；
+/// 一起来先认「叫停」再记下叫过哪一步：检查一看到记下了就叫停，那时还没认的话这一下就丢了；
 /// 「装样子」里写着哪一步，那一步什么都不做、照样说成了；「锁着」里写着哪一步，那一步说被锁着；「重试过」里写着哪一步，那一步说删的时候重试过一回、照样做完
 struct TidyTool {
     let program: URL, broken: URL, waiting: URL, idle: URL, locked: URL, retried: URL, calls: URL
@@ -69,6 +70,7 @@ struct TidyTool {
         (locked, retried) = (folder.appending(path: "锁着"), folder.appending(path: "重试过"))
         try """
             #!/bin/sh
+            trap 'exit 130' INT TERM
             echo "$1" >> '\(calls.path)'
             [ -e '\(broken.path)' ] && [ "$1" = "$(cat '\(broken.path)')" ] && { echo 假装出错 >&2; exit 1; }
             [ -e '\(broken.path)' ] && [ "$1 $(grep -cx "$1" '\(calls.path)')" = "$(cat '\(broken.path)')" ] && { echo 假装出错 >&2; exit 1; }
@@ -77,7 +79,9 @@ struct TidyTool {
             [ -e '\(retried.path)' ] && [ "$1" = "$(cat '\(retried.path)')" ] && echo 'Remove(<data/0123>) returned error, retrying after 500ms: 编造的' >&2
             [ -e '\(idle.path)' ] && [ "$1" = "$(cat '\(idle.path)')" ] && exit 0
             step=restore; [ -s '\(waiting.path)' ] && step=$(cat '\(waiting.path)')
-            if [ -e '\(waiting.path)' ] && { [ "$1" = "$step" ] || [ "$1 $(grep -cx "$1" '\(calls.path)')" = "$step" ]; }; then trap 'exit 130' INT TERM; while [ -e '\(waiting.path)' ]; do sleep 0.05; done; fi
+            if [ -e '\(waiting.path)' ] && { [ "$1" = "$step" ] || [ "$1 $(grep -cx "$1" '\(calls.path)')" = "$step" ]; }; then
+              while [ -e '\(waiting.path)' ]; do sleep 0.05; done
+            fi
             exec '\(try BackupTests.restic().path)' "$@"
 
             """.write(to: program, atomically: true, encoding: .utf8)
