@@ -31,8 +31,10 @@ struct ExtractRoutes: Sendable {
             case ("GET", KnowledgeAPI.extractHeard):
                 return .encoded(Text(text: try await desk.heard(try Self.asked(request, "id"), direction: try Self.asked(request, "direction"))))
             case ("POST", KnowledgeAPI.extractTry):
-                let fields = try RequestBody.fields(request.body, known: ["key", "body", "direction"])
-                let id = try await trials.start(try Self.string(fields, "key"), body: try Self.string(fields, "body"), direction: fields["direction"]?.string)
+                let fields = try RequestBody.fields(request.body, known: ["key", "body", "direction", "settles"])
+                let settles: Bool? = fields["settles"] == .bool(true) ? true : fields["settles"] == .bool(false) ? false : nil
+                let id = try await trials.start(try Self.string(fields, "key"), body: try Self.string(fields, "body"),
+                                                direction: fields["direction"]?.string, settles: settles)
                 return .encoded(Started(id: id))
             case ("GET", KnowledgeAPI.extractTry):
                 return .encoded(try await trials.look(try Self.asked(request, "id"), wait: request.query["wait"] == "1"))

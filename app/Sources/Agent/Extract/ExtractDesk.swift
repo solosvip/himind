@@ -46,14 +46,22 @@ actor ExtractDesk {
             let had = try await library.extractHad(keys[0])
             plan.split = had.isEmpty ? nil : had
         }
+        var linkOnly = 0, later = false, unheard = false
         for item in items {
-            switch try await library.extractReady(item) {
-            case .untranscribed, .transcribing: plan.note = "这条视频还没转成文字，开始后先转成文字，再拆"
-            case .ready(let unheard) where unheard > 0: plan.note = "这条视频还没转成文字，只能照标题和简介拆"
-            default: continue
+            if try await library.extractLinkOnly(item) {
+                linkOnly += 1
+                continue
             }
-            break
+            switch try await library.extractReady(item) {
+            case .untranscribed, .transcribing: later = true
+            case .ready(let count) where count > 0: unheard = true
+            default: break
+            }
         }
+        // 全是只有链接的，点了开始也拆不出东西：打开就说
+        if linkOnly == items.count { plan.cannot = (items.count > 1 ? "这几条" : "这条") + "收藏目前只有链接，还没有内容" }
+        let which = items.count > 1 ? "其中有视频还没转成文字" : "这条视频还没转成文字"
+        if later { plan.note = which + "，开始后先转成文字，再拆" } else if unheard { plan.note = which + "，只能照标题和简介拆" }
         return plan
     }
 
@@ -106,7 +114,8 @@ actor ExtractDesk {
             (message.ahead, message.waits, message.until, message.why) = (ahead ?? 0, job.waits, job.until, stopped)
         }
         if state == .splitting { message.doing = job.todo.first }
-        if state == .failed { message.why = job.why }
+        // 停下的：自己点的不写原因，收藏进了最近删除的写着
+        if state == .failed || state == .canceled { message.why = job.why }
         message.made = orNil(report.made)
         message.nothing = orNil(report.nothing)
         message.missed = orNil(report.missed.map { Knowledge.ExtractJob.Missed(direction: $0.direction, why: $0.why, heard: $0.heard == nil ? nil : true) })

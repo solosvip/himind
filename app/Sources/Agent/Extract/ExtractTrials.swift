@@ -24,18 +24,20 @@ actor ExtractTrials {
         self.idle = idle
     }
 
-    /// direction 是改的哪个方向（填它「要你填的」那几格）；正在写的新方向没有
-    func start(_ key: String, body: String, direction: String?) async throws -> String {
+    /// direction 是改的哪个方向（填它「要你填的」那几格）；正在写的新方向没有。
+    /// settles 是设置里还没存的「沉淀到知识树」开关，不带照库里的
+    func start(_ key: String, body: String, direction: String?, settles: Bool? = nil) async throws -> String {
         guard let asker = try await models.asker(for: .knowledgeSplit) else { throw Rejection(status: 409, message: Extractor.noModel) }
         guard let item = try await library.extractItem(key) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
         var file: (name: String, settles: Bool, version: String)?
         if let direction { file = try await library.extractDirection(direction) }
         let instructions = try await library.knowledgeInstructions(of: direction, body: body)
+        let settling = settles ?? file?.settles ?? false
         count += 1
         let id = "t" + String(format: "%010lld", Int64(count))
         trials[id] = Trial()
         trials[id]?.task = Task(priority: .utility) {
-            let result = await self.run(item, asker, name: file?.name ?? "试跑", instructions: instructions, settles: file?.settles ?? false)
+            let result = await self.run(item, asker, name: file?.name ?? "试跑", instructions: instructions, settles: settling)
             self.finish(id, result)
         }
         Task { await self.watch(id) }

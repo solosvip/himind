@@ -17,6 +17,7 @@ actor Extractor {
 
     static let noModel = "未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择"
     static let downloading = "等下载完成", transcribing = "等视频转成文字"
+    static let trashed = "收藏已移到最近删除"
 
     private let library: Library
     private let models: AIModelBook
@@ -31,7 +32,9 @@ actor Extractor {
     private var alarm: Task<Void, Never>?
     private var waiters: [CheckedContinuation<Void, Never>] = []
     /// 手上这一问：停下时取消它
-    private var asking: (id: Int64, task: Task<(outcome: ExtractRun.Outcome, spent: ExtractSpent), Never>)?
+    private var asking: (id: Int64, task: Task<(outcome: ExtractRun.Outcome, spent: ExtractSpent, soFar: ExtractRun.SoFar), Never>)?
+    /// 长的分几回问，每件活每个方向问成过哪几段：整队等过、停过以后接着问。只在内存里，后台重开重问这一个方向
+    private var answered: [String: ExtractRun.SoFar] = [:]
     /// 模型忙了几回、说不准了几回；问成一回清零
     private var busy = 0
     private var unsure = 0
@@ -154,7 +157,13 @@ actor Extractor {
                 if let until = one.until, until > Date() { return false }
                 var unheard = 0
                 switch try await library.extractReady(one.item) {
-                case .gone: continue
+                case .gone:
+                    // 一直排着的话每几秒看一回、还占着「前面还有几件」：记成停下，恢复以后点重试接着做
+                    try await library.changeExtract(one.id) { job in
+                        guard job.state == .queued else { return }
+                        (job.state, job.why, job.waits, job.until) = (.canceled, Self.trashed, nil, nil)
+                    }
+                    continue
                 case .downloading:
                     try await hold(one, Self.downloading)
                     continue
@@ -194,7 +203,10 @@ actor Extractor {
 
     private func hold(_ one: ExtractRecords.Job, _ why: String) async throws {
         guard one.waits != why || one.until != nil else { return }
-        try await library.changeExtract(one.id) { ($0.waits, $0.until) = (why, nil) }
+        try await library.changeExtract(one.id) { job in
+            guard job.state == .queued else { return }
+            (job.waits, job.until) = (why, nil)
+        }
     }
 
     private func running(_ id: Int64) async throws -> ExtractRecords.Job? {
@@ -203,7 +215,9 @@ actor Extractor {
     }
 
     private func work(_ id: Int64, unheard: Int) async throws {
+        // 挑中以后、开工以前点了停下的，不能又改回在做
         try await library.changeExtract(id) { job in
+            guard job.state == .queued else { return }
             (job.state, job.stage, job.why, job.waits, job.until) = (.running, .reading, nil, nil, nil)
             job.report.unheard = unheard
         }
@@ -233,7 +247,10 @@ actor Extractor {
     /// 照一个方向拆一回。回 false：这一件先放下（停下了、要等、整队停住）
     private func split(_ one: ExtractRecords.Job, _ direction: String) async throws -> Bool {
         let id = one.id
-        try await library.changeExtract(id) { $0.stage = .splitting }
+        try await library.changeExtract(id) { job in
+            guard job.state == .running else { return }
+            job.stage = .splitting
+        }
         guard let file = try await library.extractDirection(direction) else {
             try await library.changeExtract(id) { job in
                 job.todo.removeAll { $0 == direction }
@@ -248,10 +265,17 @@ actor Extractor {
         let source = try await library.extractSource(one.item)
         let run = ExtractRun(asker: asker, name: file.name, instructions: try await library.knowledgeInstructions(of: direction, body: nil),
                              settles: file.settles, head: source.head, body: source.body)
-        let task = Task(priority: .utility) { await run.run() }
+        let mark = "\(id) \(direction) \(source.version) \(file.version)"
+        let known = answered[mark] ?? [:]
+        // 问出去以前再看一眼：刚停下的不花这一问
+        guard try await running(id) != nil else { return false }
+        let task = Task(priority: .utility) { await run.run(known: known) }
         asking = (id, task)
-        let (outcome, spent) = await task.value
+        let (outcome, spent, soFar) = await task.value
         asking = nil
+        answered[mark] = soFar
+        // 这回多问成了几段，忙的等待从头算起
+        if soFar.count > known.count { busy = 0 }
         // 停下了、后台停了：这一问作废，花了的照记
         guard try await running(id) != nil else {
             try await library.changeExtract(id) { $0.report.add(spent) }
@@ -260,11 +284,12 @@ actor Extractor {
         try await library.changeExtract(id) { $0.report.add(spent) }
         switch outcome {
         case .answer(let answer):
-            (busy, unsure) = (0, 0)
+            (busy, unsure, answered[mark]) = (0, 0, nil)
             try await keep(answer, id, Knowledge.Split(item: source.key, textVersion: source.version, direction: direction,
                                                        directionVersion: file.version, model: asker.name, entries: answer.entries, none: answer.none))
         case .unreadable(let heard):
             unsure += 1
+            answered[mark] = nil
             try await miss(id, direction, "AI 回的内容读不懂", heard: heard)
         case .failed(let failure):
             if let temporary = failure.temporary {
@@ -277,15 +302,18 @@ actor Extractor {
                 return false
             case .unsure:
                 unsure += 1
+                answered[mark] = nil
                 try await miss(id, direction, failure.plain)
-            case .thisOne: try await miss(id, direction, failure.plain)
+            case .thisOne, .shorter:
+                answered[mark] = nil
+                try await miss(id, direction, failure.plain)
             }
         }
         guard unsure < pace.most else {
             let why = try await library.extractJob(id)?.report.missed.last?.why ?? "没问成"
             try await library.setExtractStopped("连着 \(pace.most) 回没拆成：\(why)")
             try await library.changeExtract(id) { job in
-                guard !job.todo.isEmpty else { return }
+                guard job.state == .running, !job.todo.isEmpty else { return }
                 (job.state, job.stage) = (.queued, nil)
             }
             // 这一件没有剩下的方向了：照做完收尾
@@ -331,6 +359,7 @@ actor Extractor {
         }
         let until = Date().addingTimeInterval(delay)
         try await library.changeExtract(id) { job in
+            guard job.state == .running else { return }
             (job.state, job.stage, job.waits, job.until) = (.queued, nil, said, until)
         }
     }
@@ -338,6 +367,9 @@ actor Extractor {
     /// 要用户去改的：整队停在这里
     private func halt(_ id: Int64, _ why: String) async throws {
         try await library.setExtractStopped(why)
-        try await library.changeExtract(id) { ($0.state, $0.stage) = (.queued, nil) }
+        try await library.changeExtract(id) { job in
+            guard job.state == .running else { return }
+            (job.state, job.stage) = (.queued, nil)
+        }
     }
 }

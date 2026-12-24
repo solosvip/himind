@@ -86,7 +86,7 @@ import Testing
             (.events([#"{"type":"response.failed","response":{"error":{"code":"server_error","message":"boom"}}}"#]), "ChatGPT 没回成（server_error）：boom",
              .server, .everything),
             (.events([#"{"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"}}}"#]),
-             "ChatGPT 的回话没写完（max_output_tokens）", nil, .thisOne),
+             "ChatGPT 的回话没写完（max_output_tokens）", nil, .shorter),
             (.events([#"{"type":"response.output_text.delta","delta":"半"}"#]), "ChatGPT 的回话断在半路，请重试", .offline, .everything),
             (.events([#"{"type":"response.completed","response":{}}"#]), "ChatGPT 没回内容", nil, .unsure),
         ]

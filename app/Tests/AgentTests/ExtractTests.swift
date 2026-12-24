@@ -67,11 +67,11 @@ import Testing
         return Run(agent: agent, model: model, ids: listed.prefix(3).map(\.id), names: listed.prefix(3).map(\.name))
     }
 
-    private static func post(_ run: Run, _ path: String, _ body: [String: JSONValue]) async throws -> TestAgent.Reply {
+    static func post(_ run: Run, _ path: String, _ body: [String: JSONValue]) async throws -> TestAgent.Reply {
         try await run.agent.post(path, .object(body), origin: nil)
     }
 
-    private static func begin(_ run: Run, _ keys: [String] = ["x/101"], _ count: Int = 1) async throws -> [String] {
+    static func begin(_ run: Run, _ keys: [String] = ["x/101"], _ count: Int = 1) async throws -> [String] {
         let reply = try await post(run, KnowledgeAPI.extract, ["keys": .array(keys.map { .string($0) }),
                                                                "directions": .array(run.ids.prefix(count).map { .string($0) })])
         #expect(reply.status == 200, "\(reply.body)")
@@ -79,11 +79,11 @@ import Testing
     }
 
     /// 这一件现在的样子
-    private static func job(_ run: Run, _ key: String = "x/101") async throws -> Knowledge.ExtractJob {
+    static func job(_ run: Run, _ key: String = "x/101") async throws -> Knowledge.ExtractJob {
         try #require(try await ExtractDesk(library: run.library, models: run.agent.agent.ai, extractor: run.extractor).jobs(key).jobs.first)
     }
 
-    private static func until(_ what: String, _ done: () async throws -> Bool) async throws {
+    static func until(_ what: String, _ done: () async throws -> Bool) async throws {
         for _ in Patience() {
             if try await done() { return }
         }
@@ -192,6 +192,9 @@ import Testing
         _ = try await run.agent.saveTranscribe(url: ai.base, key: FakeAIServer.key)
         let plan = try await Self.post(run, KnowledgeAPI.extractPlan, ["keys": .array([.string("x/100")])])
         #expect(plan.body["note"].string == "这条视频还没转成文字，开始后先转成文字，再拆", "\(plan.body)")
+        _ = try await run.agent.post("/v1/collect", FakeTweets.collect(root: "101", [FakeTweets.tweet("101", text: Self.text)]))
+        let both = try await Self.post(run, KnowledgeAPI.extractPlan, ["keys": .array([.string("x/101"), .string("x/100")])])
+        #expect(both.body["note"].string == "其中有视频还没转成文字，开始后先转成文字，再拆", "\(both.body)")
         _ = try await Self.begin(run, ["x/100"])
         try await Self.until("转完文字接着拆完") {
             await run.agent.agent.transcriber.idle()

@@ -80,8 +80,11 @@ import Testing
         ]
         for (name, reply, expected) in cases {
             let fake = try FakeClaude(in: folder.appending(path: name), reply: reply)
-            let message = await asker(fake).ask(Self.messages).failureMessage
+            let answer = await asker(fake).ask(Self.messages)
+            let message = answer.failureMessage
             #expect(message?.hasPrefix(expected) == true, "\(name)：\(message ?? "成了")")
+            // 太长的两样归「短一点就行」，拆的时候对半分开再问
+            if name == "输入太长" || name == "回得太长", case .failure(let failure) = answer { #expect(failure.reach == .shorter, "\(name)") }
         }
         let quota = try FakeClaude(in: folder.appending(path: "额度2"), reply: FakeClaude.failure("x", error: "rate_limit", extra: [rejected]))
         let format = DateFormatter()
