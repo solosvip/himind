@@ -95,7 +95,6 @@ ab set viewport 1440 900 >/dev/null
 check "按钮点得到：盖在整格看大图那颗透明按钮上面（防：点了「从备份恢复」却打开看大图）" "$cells.every((one) => $R.reachable(one))"
 ab eval "$R.button(${cells}[2], '在 X 上查看').click(); true" >/dev/null
 expect "点「在 X 上查看」：交给浏览器打开 X 上的这段视频" "$opened.at(-1) === 'https://x.com/lena_layout/status/1/video/1'"
-settle  # 前面「按钮点得到」把按钮滚到正中，那一下滚动晚到会把刚开的菜单关掉（待定第 165 张）
 ab eval "window.__rdRight = $R.rightClick(${cells}[0]); true" >/dev/null
 # 没过时印出菜单里实际是哪几项、有没有正在收起的上一个菜单、右键有没有人接（dispatchEvent 回 false 是接了）、那一格当时写的什么
 # （待定第 165 张：CI 偶发没过只印了 false），菜单开了又关的前后记下的事（shellHelpers.js 的 __menuLog：开了被什么关的）
@@ -116,7 +115,6 @@ expect "点了：三处一起写「正在恢复」（防：只有点的那一格
 check "照整理备份的记法发一回：这一条的文件夹定成恢复" \
   "JSON.stringify($R.decided().map((one) => one.body))
     === JSON.stringify([{ decisions: [{ kind: 'only', folder: '收藏/X/@lena_layout/' + $R.one, choice: 'restore' }] }])"
-settle  # 前面「按钮点得到」把按钮滚到正中，那一下滚动晚到会把刚开的菜单关掉（待定第 165 张）
 ab eval "$R.rightClick(${cells}[0]); true" >/dev/null
 expect "在恢复的时候右键没有「从备份恢复」" "$R.menu()[0] === '查看大图' && !$R.menu().includes('从备份恢复')"
 ab press Escape >/dev/null

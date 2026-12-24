@@ -37,7 +37,6 @@ undo_turn() {
 to_kb
 to_page .kt-trunk '.kt-limb .kt-row'
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
-settle # 刚走进来：晚到的「改大小、滚动」落在刚开的菜单上会把它关掉
 ab eval "window.__name = $name; window.__bar = $bar" >/dev/null
 
 ab eval "$more.click()" >/dev/null
@@ -60,7 +59,6 @@ expect "撤回合并：原来那个主题又打得开，里面的话还在（防
   "$name === window.__name && document.querySelectorAll('.tp-say').length > 0"
 
 ab wait --fn "!!document.querySelector('.tp-proof') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
-settle
 ab eval "$last_say.click()" >/dev/null
 ab eval "window.__claim = $picked.dataset.claim; document.querySelector('.tp-proof .tp-claim-more').click()" >/dev/null
 pick 移到别的主题

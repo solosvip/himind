@@ -159,7 +159,6 @@ open_list d0000000001
 check "知识点（520x400）：「只看」收成一颗按钮（防：一整排把别的挤出屏幕）" \
   "getComputedStyle(document.querySelector('.kb-only-wide')).display === 'none'
     && document.querySelector('.kb-only-narrow button').getBoundingClientRect().width > 0"
-settle # 刚开出列表：晚到的「改大小、滚动」落在刚开的菜单上会把它关掉
 ab eval "document.querySelector('.kb-only-narrow button').click()" >/dev/null
 ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) button')" >/dev/null 2>&1 || true
 ab eval "[...document.querySelectorAll('.menu:not([data-leaving]) button')].find((b) => b.textContent.includes('数据')).click()" >/dev/null
@@ -311,8 +310,7 @@ expect "条目页：按 J 也换到下一条（防：列表里按惯了的键到
 ab press k >/dev/null
 expect "条目页：按 K 回来" "document.querySelector('.kb-en-gist')?.textContent === window.__kbTitle"
 
-# 刚换过页，新的一页滚回原处那一下来得晚，会把刚开的菜单收掉（待定第 245 张）：过两帧再点
-settle
+# 刚换过条目就点：这时左栏正把现在这一行滚到看得见（待定第 246 张）
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
 ab wait --fn "!!$kb_menu('改摘要')" >/dev/null 2>&1 || true
 ab eval "$kb_menu('改摘要').click()" >/dev/null
@@ -329,7 +327,6 @@ ab screenshot "$shots/知识库-条目-回原文.png" >/dev/null 2>&1
 ab eval "document.querySelector('[aria-label^=返回]').click()" >/dev/null
 expect "从收藏退回来：还是刚才那个条目（防：回到列表，丢了在看的那条）" "document.querySelector('.kb-en-gist')?.textContent === window.__kbAt"
 
-settle
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
 ab wait --fn "!!$kb_menu('移出知识库')" >/dev/null 2>&1 || true
 ab eval "$kb_menu('移出知识库').click()" >/dev/null

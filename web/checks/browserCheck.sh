@@ -132,9 +132,8 @@ browser_open=""
 # 按了 Esc 就把页面叫回前台：这个无界面的浏览器里，Esc 没有哪里接住时，系统会把窗口藏起来，页面从此一直算在后台、不再画新的一帧，
 # 同一个浏览器里后面几串也跟着：看得见才去问后台的不问了，动画停着不走完（待定第 143 张，2026-12-14）
 # 让页面过两帧（settle）：「窗口改大小」「滚动了」这两种事，改的当下不发，到下一帧才发；CI 虚拟机里的无界面浏览器出帧又慢又稀，
-# 压着的这一下能晚到几百毫秒，正好落在刚开出来的菜单、面板上，被当成窗口改了大小、外面滚了而关掉（待定第 165 张：虚拟机里 20 回 10 回
-# 右键等满了也没菜单，记下的都是菜单出现后来一下大小没变的 resize，或者早就滚好了的那一栏晚到的 scroll）。
-# ab 在改窗口大小、按 Esc 叫回前台以后自己过两帧；检查里滚过（scrollIntoView）再开菜单的，开之前自己 settle 一下。页面藏着时不出帧，最多等 2 秒
+# 压着的这一下能晚到几百毫秒。ab 在改窗口大小、按 Esc 叫回前台以后自己过两帧。页面藏着时不出帧，最多等 2 秒。
+# 开菜单、面板之前不用等：贴着的那一处没挪、窗口大小没变就不收（待定第 165、246 张，parts 的 useShut）
 settle() {
   local frames="new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done(true))); setTimeout(() => done(false), 2000); })"
   AGENT_BROWSER_SESSION="$session" agent-browser eval "$frames" >/dev/null 2>&1 || true

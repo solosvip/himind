@@ -310,8 +310,6 @@ check "左栏「知识库」那一组最后一行是「管理拆解方向」，�
 ab eval "document.querySelector('[data-kb-manage]').scrollIntoView({ block: 'nearest' })" >/dev/null
 snap resplit-sidebar-1440
 to_read
-# 刚换过页，新的一页滚回原处那一下来得晚，会把刚开的菜单收掉（待定第 245 张）：过两帧再点
-settle
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
 ab wait --fn "$K.menu().includes('改标题')" >/dev/null 2>&1 || true
 check "条目页「更多」里有「重新拆解」（防：改了说明以后没处重拆）" "$K.menu().includes('重新拆解')"
@@ -342,7 +340,6 @@ ab eval "document.querySelector('[data-kb-row=d0000000005]').click()" >/dev/null
 ab wait --fn "!!document.querySelector('.kb-tool-open')" >/dev/null 2>&1 || true
 ab eval "document.querySelector('.kb-tool-open').click()" >/dev/null
 ab wait --fn "document.querySelector('.kb-en-from-when, .kb-en-src')?.textContent.includes('原文已删')" >/dev/null 2>&1 || true
-settle
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
 ab wait --fn "$K.menu().includes('改标题')" >/dev/null 2>&1 || true
 check "原来那条收藏删掉了的：「更多」里没有「重新拆解」（防：点了开不出小窗，像坏了）" \

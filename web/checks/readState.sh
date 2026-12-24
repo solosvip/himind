@@ -94,7 +94,6 @@ ab press Escape >/dev/null
 ab eval "$R.rowOf(window.__third).scrollIntoView({ block: 'center' }); window.__at = null; window.__still = 0; true" >/dev/null
 # 等列表滚完、量完不再挪（慢的机器上滚完那一下列表还在重新量、把这一行挪一点，菜单就开在按钮原来的地方）
 expect "这一行滚到中间、停稳了" "(() => { const y = Math.round($S.box($R.rowOf(window.__third)).top); window.__still = y === window.__at ? window.__still + 1 : 0; window.__at = y; return window.__still >= 5; })()"
-settle  # 刚滚过这一行，那一下滚动晚到会把刚开的菜单关掉（待定第 165 张）
 ab eval "$R.rowOf(window.__third).querySelector('.item-row-menu').click()" >/dev/null
 expect "行上的「更多」：和右键同一份菜单，开在按钮底下" \
   "JSON.stringify(window.__noFiles($R.menu())) === JSON.stringify(['打开', '在浏览器打开原帖', '打开作者页', \

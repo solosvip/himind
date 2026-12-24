@@ -1,6 +1,6 @@
 # 网页检查的设计规范页（browserCheck.sh 拼进来跑，自己开页，第 1 段第 07 张工单）：
 # 菜单、右键菜单、下拉选择、悬停说明，用真鼠标、真键盘走一遍。每个 ✓ 后面写着它防什么问题。
-# 菜单开着时页面一滚它就关：菜单开着时挪鼠标用 mouse_at（不滚页面），mouse_to 只在菜单关着时用。
+# 菜单开着时，打开它的按钮跟着页面滚走了它就关：菜单开着时挪鼠标用 mouse_at（不滚页面），mouse_to 只在菜单关着时用。
 
 open_design_page  # 开页、鼠标的几个动作在 lib/designPage.zsh
 more="$P.part('menu-button')"
@@ -50,6 +50,19 @@ ab press ArrowUp >/dev/null; ab press Enter >/dev/null
 expect "按 ↩：执行「标星」，菜单关掉，焦点还给「更多」" "$P.part('menu-result').textContent === '选了：标星' && $P.menus().length === 0 && document.activeElement === $more && $more.getAttribute('aria-expanded') === 'false'"
 menus_gone
 check "关掉的菜单淡出后从页面上拿掉" "document.querySelectorAll('.menu').length === 0"
+
+# —— 外面滚动了：按钮没挪的不收，跟着滚走的才收
+ab eval "(() => { const box = document.createElement('div'); box.id = 'ds-aside';
+  box.style.cssText = 'position: fixed; left: 0; bottom: 0; width: 40px; height: 40px; overflow: auto';
+  box.innerHTML = '<div style=\"height: 400px\"></div>'; document.body.append(box); $more.click(); return true; })()" >/dev/null
+expect "点「更多」：菜单又开了" "$P.menus().length === 1"
+ab eval "window.__scrolled = 0; document.addEventListener('scroll', () => window.__scrolled++, true);
+  document.getElementById('ds-aside').scrollTop = 200; window.dispatchEvent(new Event('resize')); true" >/dev/null
+expect "旁边那一栏滚了" "window.__scrolled > 0"
+check "别处滚了一下、窗口报了一声改大小其实没变：菜单还开着（防：换了一条马上点「更多」，菜单一闪就没）" "$P.menus().length === 1"
+ab eval "document.getElementById('ds-aside').remove(); window.scrollBy({ top: 60, behavior: 'instant' }); true" >/dev/null
+expect "页面滚了，按钮跟着挪走：菜单收起（防：菜单停在半空，不知道是谁的）" "$P.menus().length === 0"
+menus_gone
 
 no_page_errors "零件：菜单用键盘"
 fi
