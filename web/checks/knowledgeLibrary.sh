@@ -39,8 +39,9 @@ check "工具栏写着方向名和条数（防：走进来不知道在哪一张�
   "document.querySelector('.list-pane .tb').textContent.includes('提示词') && document.querySelector('.list-pane .tb').textContent.includes('48')"
 ab eval "document.querySelector('.kb-card .kb-copy').click()" >/dev/null
 expect "点「复制」：变成「已复制」（防：点了没反应）" "document.querySelector('.kb-card .kb-copy').textContent === '已复制'"
-ab eval "document.querySelector('.kb-card .kb-copy').focus()" >/dev/null
-check "键盘走到「复制」时它露出来（防：只用键盘的人看不见）" "getComputedStyle(document.querySelector('.kb-card .kb-copy')).opacity === '1'"
+# 换一张没点过的（点过的那张「已复制」本来就露着），淡入要一小会儿
+ab eval "document.querySelectorAll('.kb-card .kb-copy')[1].focus()" >/dev/null
+expect "键盘走到「复制」时它露出来（防：只用键盘的人看不见）" "getComputedStyle(document.querySelectorAll('.kb-card .kb-copy')[1]).opacity === '1'"
 ab eval "(() => { const s = document.querySelector('.kb-lib-scroll'); s.scrollTop = s.scrollHeight; })()" >/dev/null
 sleep 0.5
 ab screenshot "$shots/知识库-提示词墙-到底.png" >/dev/null 2>&1
@@ -111,10 +112,18 @@ for one in 'd0000000001 知识点 .kb-wv-src' 'd0000000002 提示词 .kb-open' '
 done
 
 ab set viewport 1440 900 >/dev/null
+open_list d0000000002
+ab wait --fn "!!document.querySelector('.kb-open')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kb-open').click()" >/dev/null
+expect "提示词条目页：全文只出现一遍，带「复制」（防：正文里那一栏又排一遍）" \
+  "document.querySelectorAll('.kb-full').length === 1 && !!document.querySelector('.kb-full .kb-take') && !document.querySelector('.kb-en-art .md-code')"
+
 open_list d0000000003
 ab wait --fn "!!document.querySelector('.kb-op-open')" >/dev/null 2>&1 || true
 ab eval "document.querySelector('.kb-op-open').click()" >/dev/null
 expect "条目页：工具栏写着从哪个方向来（防：不知道自己在哪）" "document.querySelector('.list-pane .tb').textContent.includes('写作方法')"
+check "写作方法条目页：模板能整段复制，第一句不重复写（防：抄模板要自己框选）" \
+  "document.querySelector('.kb-full h2').textContent.includes('模板') && !document.querySelector('.kb-en-art .md-body blockquote')"
 check "条目页：第一条没有上一条、有下一条（防：翻到没有的地方去）" \
   "document.querySelector('[aria-label=上一条]').disabled && !document.querySelector('[aria-label=下一条]').disabled"
 ab eval "window.__kbTitle = document.querySelector('.kb-en-gist').textContent" >/dev/null
@@ -122,6 +131,10 @@ ab press ArrowDown >/dev/null
 expect "条目页：按 ↓ 换到下一条（防：只能退回列表再点）" "document.querySelector('.kb-en-gist')?.textContent !== window.__kbTitle"
 ab press ArrowUp >/dev/null
 expect "条目页：按 ↑ 回到上一条" "document.querySelector('.kb-en-gist')?.textContent === window.__kbTitle"
+ab press j >/dev/null
+expect "条目页：按 J 也换到下一条（防：列表里按惯了的键到这里没反应）" "document.querySelector('.kb-en-gist')?.textContent !== window.__kbTitle"
+ab press k >/dev/null
+expect "条目页：按 K 回来" "document.querySelector('.kb-en-gist')?.textContent === window.__kbTitle"
 
 ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
 ab wait --fn "!!$kb_menu('改摘要')" >/dev/null 2>&1 || true

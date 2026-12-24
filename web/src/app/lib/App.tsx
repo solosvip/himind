@@ -33,7 +33,7 @@ import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../it
 import { InboxPage, useInbox } from '../../inbox';
 import { IntakeSheet } from '../../intake';
 import { goEntry, useKb } from '../../kb';
-import { useSourceMarks } from '../../library';
+import { stepEntry, useSourceMarks } from '../../library';
 import { knownName, useKbCount } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
 import {
@@ -270,7 +270,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
   const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
     openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
-    list: kbHere ? () => {} : listKey };
+    list: kbHere ? stepEntry : listKey };
   useWindowCommands(shell, { ...run, reach: browse.reach }, {
     sidebar: sidebarShown,
     full: layout.mode === 'full',

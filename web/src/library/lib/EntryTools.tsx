@@ -3,6 +3,7 @@ import type { Entry, WindowShell } from '../../bridge';
 import { changeKnowledge, neighbours, useDirections, useEntry, useEntryList } from '../../knowledge';
 import { kbPage, navBack, navReplace } from '../../nav';
 import { CapButton, Capsule, openMenu, showToast } from '../../parts';
+import { useKeyText } from '../../shortcuts';
 import { setEditing } from './editing';
 
 export const turnTo = (id: string) => navReplace(kbPage(['entry', id]));
@@ -24,10 +25,11 @@ async function star(shell: WindowShell, entry: Entry): Promise<void> {
 function Turn({ shell, entry, grouped }: { shell: WindowShell; entry: Entry; grouped: boolean }) {
   useEntryList(shell, entry.direction.id, grouped);
   const { prev, next } = neighbours(shell, entry.direction.id, entry.id);
+  const key = useKeyText();
   return (
     <Capsule>
-      <CapButton icon="up" label="上一条" shortcut="↑" disabled={!prev} onClick={() => prev && turnTo(prev)} />
-      <CapButton icon="down" label="下一条" shortcut="↓" disabled={!next} onClick={() => next && turnTo(next)} />
+      <CapButton icon="up" label="上一条" shortcut={key('prev')} disabled={!prev} onClick={() => prev && turnTo(prev)} />
+      <CapButton icon="down" label="下一条" shortcut={key('next')} disabled={!next} onClick={() => next && turnTo(next)} />
     </Capsule>
   );
 }

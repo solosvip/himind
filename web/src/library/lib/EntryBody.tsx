@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import type { Entry, EntryUse, Said, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
-import { MarkdownBody, parseMarkdown, type MarkdownLinks } from '../../markdown';
+import { MarkdownBody, parseMarkdown, type MarkdownLinks, type MdDoc } from '../../markdown';
 import { showToast } from '../../parts';
 import { Rate } from './ReadList';
 import { blanks, facts, host, savedRate } from './text';
@@ -53,11 +53,11 @@ function copyText(shell: WindowShell, text: string): void {
 }
 
 /** 能整段拿走的：头上那一条跟着滚，「复制」一直在手边 */
-function Full({ shell, text }: { shell: WindowShell; text: string }) {
+function Full({ shell, name, text }: { shell: WindowShell; name: string; text: string }) {
   return (
     <section className="kb-full">
       <header>
-        <h2>全文</h2>
+        <h2>{name}</h2>
         <span>{[...text].length.toLocaleString('en')} 字</span>
         <button type="button" className="kb-take part-focus" onClick={() => copyText(shell, text)}>
           <Icon name="copy" size="sm" />
@@ -69,9 +69,12 @@ function Full({ shell, text }: { shell: WindowShell; text: string }) {
   );
 }
 
-/** 短栏以外的几栏：标准 MD，一栏一个「## 栏名」 */
-function Body({ shell, body }: { shell: WindowShell; body: string }) {
-  const doc = useMemo(() => parseMarkdown(body), [body]);
+/** 正文里能整段拿走的那一栏叫什么：提示词的全文、写作方法的模板 */
+const TAKEN: Partial<Record<EntryUse, string>> = { copy: '提示词', read: '模板' };
+
+/** 短栏以外的几栏（一栏一个「## 栏名」）：能拿走的那一栏换成带「复制」的框，别的照 MD 排 */
+function Columns({ shell, entry, use, group }: Omit<Props, 'to'>) {
+  const doc = useMemo(() => parseMarkdown(entry.body), [entry.body]);
   const links: MarkdownLinks = {
     url: (url) => shell.openLink(url),
     noteFound: () => false,
@@ -79,17 +82,42 @@ function Body({ shell, body }: { shell: WindowShell; body: string }) {
     section: () => {},
     copy: (text) => copyText(shell, text),
   };
-  return <MarkdownBody doc={doc} links={links} />;
+  const part = (key: string, piece: Pick<MdDoc, 'lead' | 'sections'>) => <MarkdownBody key={key} doc={{ ...doc, ...piece }} links={links} />;
+  let taken = false;
+  const out = doc.sections.map((one) => {
+    const name = doc.toc.find((entry) => entry.id === one.id)?.t;
+    // 写作方法的第一句已经写成页面上的大字了
+    if (use === 'read' && entry.take?.text && name === '第一句') return null;
+    const blocks = one.body.flatMap((node) => (node.k === 'code' ? [node.text] : []));
+    // 整栏都是代码块才换成框：夹着别的话的照原样排，话不能丢
+    if (name !== TAKEN[use] || !blocks.length || blocks.length < one.body.length) return part(one.id, { lead: [], sections: [one] });
+    taken = true;
+    const title = (i: number) => {
+      if (use === 'read') return group ? `「${group}」模板` : '模板';
+      return blocks.length > 1 ? `第 ${i + 1} 段` : '全文';
+    };
+    return blocks.map((text, i) => <Full key={`${one.id}-${i}`} shell={shell} name={title(i)} text={text} />);
+  });
+  return (
+    <>
+      {/* 提示词正文里认不出那一栏时，还是要能整段拿走 */}
+      {use === 'copy' && !taken && entry.take?.text && <Full shell={shell} name="全文" text={entry.take.text} />}
+      {doc.lead.length > 0 && part('lead', { lead: doc.lead, sections: [] })}
+      {out}
+    </>
+  );
 }
 
 interface Props {
   shell: WindowShell;
   entry: Entry;
   use: EntryUse;
+  /** 这一条归在哪一组（写作方法的内容类型之类） */
+  group: string | undefined;
   to: ToSource;
 }
 
-export function EntryBody({ shell, entry, use, to }: Props) {
+export function EntryBody({ shell, entry, use, group, to }: Props) {
   const rate = savedRate(entry.item.stats);
   const film = use === 'copy' ? facts(entry) : '';
   const url = entry.take?.url;
@@ -108,8 +136,7 @@ export function EntryBody({ shell, entry, use, to }: Props) {
       )}
       {use === 'look' && <Claims claims={entry.claims} to={to} />}
       {use === 'read' && rate !== null && <Rate rate={rate} />}
-      {use === 'copy' && entry.take?.text && <Full shell={shell} text={entry.take.text} />}
-      {entry.body && <Body shell={shell} body={entry.body} />}
+      <Columns shell={shell} entry={entry} use={use} group={group} />
       {use !== 'look' && use !== 'read' && entry.quotes.length > 0 && (
         <section className="kb-en-quotes">
           <h2>原话</h2>

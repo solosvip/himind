@@ -155,6 +155,12 @@ const BODY: Record<FakeUse, string> = {
   open: '## 适用场景\n\n一只手拿着壶，腾不出手记时间的时候。\n\n## 上手步骤\n\n打开网页，点开始，照常冲。\n\n## 使用条件\n\n手机或电脑上有浏览器。\n\n## 缺点\n\n记录只存在本机，换一台就没有了。',
 };
 
+/** 和后台拆出来的一样：提示词全文在「提示词」那一栏的代码块里，写作方法的头一栏是第一句原话 */
+function bodyOf(use: FakeUse, text: string, quote: string): string {
+  if (use === 'copy') return `## 提示词\n\n\`\`\`\n${text}\n\`\`\`\n\n${BODY.copy}`;
+  return use === 'read' ? `## 第一句\n\n> ${quote}\n\n${BODY.read}` : BODY[use];
+}
+
 /** 号对应哪个方向的第几条；不是编出来的号回 null */
 function placeOf(id: string): { d: Direction; i: number } | null {
   const d = DIRECTIONS.find((one) => one.id.endsWith(id.slice(1, 2)));
@@ -192,7 +198,7 @@ function page(id: string, items: readonly WireItem[]) {
     ...head,
     ...(full ? { take: full } : {}),
     direction: ref(d),
-    body: BODY[d.use],
+    body: bodyOf(d.use, full?.text ?? '', quote),
     quotes: d.use === 'look' ? [] : [{ text: quote, state: 'found' }],
     claims: said,
     made: { direction_version: 'a1b2c3d4e5f6', current: !head.outdated, model: '示例模型', at: head.made_at },

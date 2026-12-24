@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { big, blanks, facts, filmOf, host, initial, savedRate } from './text';
+import { big, blanks, facts, filmOf, host, initial, phrases, savedRate } from './text';
 
 describe('要换的那几处', () => {
   it('三种方括号都标出来，别的字原样（防复制的人看不出哪里要改）', () => {
@@ -46,5 +46,11 @@ describe('数', () => {
 describe('工具那一格的首字', () => {
   it('跳过开头的引号和符号，字母大写（防格子里写个引号）', () => {
     expect([initial('「手冲」记录'), initial('brew timer'), initial('《 》')]).toEqual(['手', 'B', '·']);
+  });
+});
+
+describe('标题折行', () => {
+  it('照标点分段、标点跟着前一段（防逗号跑到下一行开头）', () => {
+    expect(phrases('先问毛病，第二句就给原因')).toEqual(['先问毛病，', '第二句就给原因']);
   });
 });

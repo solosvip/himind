@@ -6,3 +6,4 @@ export { EntryTools } from './lib/EntryTools';
 export { DirectionRows } from './lib/DirectionRows';
 export { directionIcon } from './lib/directionIcon';
 export { useSourceMarks } from './lib/sourceMark';
+export { stepEntry } from './lib/step';

@@ -20,6 +20,19 @@ export function limbPath(seed: Point, k: number, count: number, textEnd: number,
   return `${down}Q${n(x)} ${n(y)} ${n(x - 9)} ${n(y)}L${n(end)} ${n(y)}`;
 }
 
+/** 左边那几样（[data-limb]）每样一根，从来源那个点上出来 */
+export function limbs(box: HTMLElement, seed: Point): string[] {
+  const at = box.getBoundingClientRect();
+  const all = [...box.querySelectorAll<HTMLElement>('[data-limb]')];
+  const pen = document.createRange();
+  return all.flatMap((limb, k) => {
+    pen.selectNodeContents(limb.lastElementChild!);
+    const first = pen.getClientRects()[0];
+    if (!first) return [];
+    return [`<path class="kb-en-limb" d="${limbPath(seed, k, all.length, first.right - at.left, first.top - at.top + first.height / 2)}"/>`];
+  });
+}
+
 /** 照摆出来的样子量一遍画上；窄了（那张图收起来了）不画 */
 export function drawVine(box: HTMLElement): void {
   const svg = box.querySelector('svg.kb-lines')!;
@@ -29,15 +42,8 @@ export function drawVine(box: HTMLElement): void {
   if (!source) return;
   const seed = { x: source.right - at.left + 16, y: source.top - at.top + source.height / 2 };
   const kind = box.querySelector('.kb-en-kind')?.getBoundingClientRect();
-  const limbs = [...box.querySelectorAll<HTMLElement>('[data-limb]')];
-  const pen = document.createRange();
   const paths = kind ? [`<path class="kb-en-main" d="${mainPath(seed, { x: kind.left - at.left - 12, y: kind.top - at.top + kind.height / 2 })}"/>`] : [];
-  limbs.forEach((limb, k) => {
-    const label = limb.lastElementChild!;
-    pen.selectNodeContents(label);
-    const first = pen.getClientRects()[0];
-    if (first) paths.push(`<path class="kb-en-limb" d="${limbPath(seed, k, limbs.length, first.right - at.left, first.top - at.top + first.height / 2)}"/>`);
-  });
+  paths.push(...limbs(box, seed));
   svg.setAttribute('width', String(Math.round(at.width)));
   svg.setAttribute('height', String(Math.ceil(box.offsetHeight)));
   svg.innerHTML = `${paths.join('')}<circle class="kb-wv-seed" cx="${n(seed.x)}" cy="${n(seed.y)}" r="3"/>`;

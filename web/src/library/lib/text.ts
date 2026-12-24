@@ -62,3 +62,6 @@ export const host = (url: string): string => url.replace(/^https?:\/\/(www\.)?/,
 
 /** 格子左边那个首字：第一个汉字或字母（大写），开头的符号、引号跳过 */
 export const initial = (name: string): string => (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '·').toUpperCase();
+
+/** 标题照标点分成几段：折行落在标点后面，不把一个词劈成两半 */
+export const phrases = (text: string): string[] => text.split(/(?<=[，。：；？！、])/);

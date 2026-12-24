@@ -5,6 +5,7 @@ import { changeKnowledge, type Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
 import { RowButton, showToast, tokenPx } from '../../parts';
 import { Source } from './Source';
+import { Phrased } from './Phrased';
 import './pickList.css';
 
 async function star(shell: WindowShell, row: EntryRow): Promise<void> {
@@ -52,7 +53,9 @@ export function PickList({ shell, listing, rows, onOpen, onView }: Props) {
               onClick={() => void star(shell, row)}
             />
             <button type="button" className="kb-pi-open part-focus" onClick={() => onOpen(row.id)}>
-              <b>{row.title}</b>
+              <b>
+                <Phrased text={row.title} />
+              </b>
               <span>{row.summary}</span>
             </button>
             <dl>

@@ -11,10 +11,12 @@ import { drawWeave } from './drawWeave';
 import { useEditing } from './editing';
 import { EntryBody } from './EntryBody';
 import { EntryEdit } from './EntryEdit';
+import { Phrased } from './Phrased';
 import { turnTo } from './EntryTools';
 import { Sheet } from './Sheet';
 import { reachable, Source } from './Source';
 import { markSource } from './sourceMark';
+import { onStep } from './step';
 import { big, field } from './text';
 import { drawVine } from './vine';
 import './entryPage.css';
@@ -47,22 +49,16 @@ export function EntryPage({ shell, id, onOpenItem }: Props) {
   return <View key={id} shell={shell} entry={value} direction={direction} onOpenItem={onOpenItem} />;
 }
 
-/** ↑↓ 换上一条、下一条（在输入框、菜单里的时候不抢） */
-function useTurnKeys(shell: WindowShell, entry: Entry): void {
-  useEffect(() => {
-    const turn = (event: KeyboardEvent) => {
-      if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || event.defaultPrevented) return;
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      if ((event.target as Element).closest?.('input, textarea, [contenteditable], [role=menu], [role=radiogroup]')) return;
-      const { prev, next } = neighbours(shell, entry.direction.id, entry.id);
-      const to = event.key === 'ArrowUp' ? prev : next;
-      if (!to) return;
-      event.preventDefault();
-      turnTo(to);
-    };
-    window.addEventListener('keydown', turn);
-    return () => window.removeEventListener('keydown', turn);
-  }, [shell, entry.direction.id, entry.id]);
+/** ↑↓、J K 换上一条、下一条 */
+function useTurns(shell: WindowShell, entry: Entry): void {
+  useEffect(
+    () =>
+      onStep((way) => {
+        const to = neighbours(shell, entry.direction.id, entry.id)[way];
+        if (to) turnTo(to);
+      }),
+    [shell, entry.direction.id, entry.id],
+  );
 }
 
 function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { entry: Entry; direction: Direction | undefined }) {
@@ -70,7 +66,7 @@ function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { ent
   const editing = useEditing();
   const use = direction?.use ?? 'read';
   const topics = use === 'look' ? [...new Map(entry.claims.flatMap((one) => (one.topic ? [[one.topic.id, one.topic] as const] : []))).values()] : entry.topics;
-  useTurnKeys(shell, entry);
+  useTurns(shell, entry);
   const draw = () => {
     const el = box.current!;
     el.style.minHeight = '';
@@ -163,13 +159,17 @@ function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { ent
           </p>
           {said ? (
             <>
-              <h1 className="kb-en-said">{said}</h1>
+              <h1 className="kb-en-said">
+                <Phrased text={said} />
+              </h1>
               {changing === 'title' ? <div className="kb-en-gist">{edit('title')}</div> : <p className="kb-en-gist">{entry.title}</p>}
             </>
           ) : changing === 'title' ? (
             edit('title', true)
           ) : (
-            <h1>{entry.title}</h1>
+            <h1>
+              <Phrased text={entry.title} />
+            </h1>
           )}
           {changing === 'summary' ? (
             <div className={said ? 'kb-en-lead' : 'kb-en-gist'}>{edit('summary')}</div>
@@ -178,7 +178,7 @@ function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { ent
           )}
           {!entry.made.current && <p className="kb-en-note">拆解方向后来改过，这一份是照改之前的说明拆的</p>}
           {entry.stake && <p className="kb-en-note" data-stake="">{entry.stake}</p>}
-          <EntryBody shell={shell} entry={entry} use={use} to={to} />
+          <EntryBody shell={shell} entry={entry} use={use} group={group} to={to} />
           {entry.near.length > 0 && (
             <>
               <h2>相近条目</h2>

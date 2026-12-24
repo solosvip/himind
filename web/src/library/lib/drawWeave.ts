@@ -2,6 +2,7 @@
 // 页面上要有：来源那一行（.kb-from）、每一句（[data-say]，末尾一个空的 <i>）、主题那一栏（[data-weave-tops]，里面一个主题一个按钮）和一张 svg.kb-lines。
 import { tokenPx } from '../../parts';
 import { leafPath } from '../../strands';
+import { limbs } from './vine';
 import { weaveLines, type Sentence } from './weaveLines';
 
 export function drawWeave(box: HTMLElement, topicOfSay: readonly (number | undefined)[]): void {
@@ -36,6 +37,8 @@ export function drawWeave(box: HTMLElement, topicOfSay: readonly (number | undef
   svg.setAttribute('height', String(Math.ceil(Math.max(box.offsetHeight, woven.bottom))));
   const leaf = leafPath(12);
   svg.innerHTML =
+    // 知识点的条目页：左边还有同一条收藏的其他条目，也从那个点上牵过去
+    limbs(box, seed).join('') +
     woven.paths.map((one) => `<path class="kb-wv-line" data-k="${one.say}"${one.topic === undefined ? '' : ` data-t="${one.topic}"`} d="${one.d}"/>`).join('') +
     woven.tops.map((y, i) => `<g data-t="${i}" transform="translate(${leafX} ${y}) rotate(90)"><path class="kb-wv-leaf" d="${leaf}"/></g>`).join('') +
     `<circle class="kb-wv-seed" cx="${seed.x}" cy="${seed.y}" r="2.8"/>`;

@@ -89,7 +89,7 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   margin: var(--sp-4) calc(-1 * var(--kb-s22)) 0; padding: var(--sp-20) var(--kb-s22) var(--kb-s22); border-radius: var(--r-float); background: var(--c-kb-tpl);
   font: var(--type-kb-full); color: var(--c-text); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; tab-size: 2;
 }
-.kb-full pre mark { border-radius: var(--r-xs); background: var(--c-kb-mark); color: inherit; }
+.kb-full pre mark { background: none; color: var(--c-kb-green-text); font-weight: 500; }
 
 /* 知识点：一句话一段，原话写在下面 */
 .kb-en-says { margin: var(--kb-s34) 0 0; padding: 0; list-style: none; }

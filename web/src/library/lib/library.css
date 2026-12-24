@@ -18,6 +18,9 @@
   font: var(--type-caption); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--c-text-2);
 }
 
+/* 大标题里标点之间的一段整段不拆开 */
+.kb-ph { display: inline-block; }
+
 /* 挑完、找完什么都不剩 */
 .kb-none { margin: var(--sp-48) var(--sp-24); font: var(--type-kb-note); color: var(--c-text-2); text-align: center; }
 
