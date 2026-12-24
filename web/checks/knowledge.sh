@@ -181,3 +181,32 @@ check "长名单只画看得见的那一截（防：几百个主题时页面卡�
 ab screenshot "$shots/知识树-长名单到底.png" >/dev/null 2>&1
 ab eval "document.querySelector('.kt-limb .kt-scroll').scrollTop = 800" >/dev/null
 ab screenshot "$shots/知识树-长名单中间.png" >/dev/null 2>&1
+
+# 停在叶子上出小卡。叶子在名字下面那一截：指针移到「冲煮」那根茎名字下面
+ab set viewport 1440 900 >/dev/null
+open_shell "?sources=all"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+ab wait --fn "document.querySelectorAll('.kt-name').length > 10" >/dev/null 2>&1 || true
+leaf="(() => { const r = [...document.querySelectorAll('.kt-name')].find((el) => el.textContent === '冲煮').getBoundingClientRect();
+  return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.bottom + 18); })()"
+at=$(ab eval "$leaf"); ab mouse move ${=at//\"/} >/dev/null
+expect "停在叶子上：出小卡，上面是这根茎的主题名单，指着的那一个写着一句话和收藏（防：非得点进去才知道是什么）" \
+  "!!document.querySelector('.kt-peek[data-list] li[data-on]') && !!document.querySelector('.kt-peek-one .tp-from')"
+check "别的名字退下去，指着的那根留着（防：看不出卡说的是哪一根）" \
+  "getComputedStyle(document.querySelector('.kt-name[data-hot]')).opacity === '1' \
+    && [...document.querySelectorAll('.kt-name:not([data-hot])')].every((el) => getComputedStyle(el).opacity === '0.26')"
+sleep 0.4
+check "卡在树那一块里、不盖住提问的框（防：卡半截在外面，框点不着）" \
+  "(() => { const c = document.querySelector('.kt-peek').getBoundingClientRect(), f = document.querySelector('.kt-field').getBoundingClientRect(),
+     a = document.querySelector('.kt-ask').getBoundingClientRect();
+     return c.left >= f.left && c.right <= f.right && c.top >= f.top && c.bottom <= a.top; })()"
+ab screenshot "$shots/知识树-小卡.png" >/dev/null 2>&1
+ab mouse move 700 880 >/dev/null
+expect "移开：卡收掉、树照原样（防：卡一直挂着挡住别的）" "!document.querySelector('.kt-peek') && !document.querySelector('.kt-field[data-hot]')"
+at=$(ab eval "$leaf"); ab mouse move ${=at//\"/} >/dev/null
+ab wait --fn "!!document.querySelector('.kt-peek li[data-on]')" >/dev/null 2>&1 || true
+ab eval "window.__leaf = document.querySelector('.kt-peek li[data-on] span').textContent" >/dev/null
+ab mouse down >/dev/null; ab mouse up >/dev/null
+expect "点在叶子上：走进那一个主题，不是走进整个分支（防：点哪片都进同一页）" "document.querySelector('.tp-art h1')?.textContent === window.__leaf"
+no_page_errors "知识库：停在叶子上"

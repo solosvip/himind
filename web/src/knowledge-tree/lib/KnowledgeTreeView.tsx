@@ -1,12 +1,18 @@
 // 知识树那一页：整个知识库一棵树。线、叶子、点画在画布上；能点能停的名字是按钮，叠在上面。
-import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+// 停在一根茎上出一张小卡，它的线亮起来、别的退下去；指针点在哪片叶子上就走进哪一片。
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { KnowledgeTree } from '../../bridge';
 import { fitCanvas, paint } from '../../strands';
 import { AskBox, Intro, Legend } from './Around';
+import type { Stem } from './arrange';
 import { dateLabels } from './dates';
 import { growTree } from './grow';
+import { LeafCard } from './LeafCard';
+import { litScene, type Spot } from './lit';
+import { leafAt } from './peek';
 import { pictureOf } from './picture';
 import type { Target } from './plan';
+import { useHover } from './useHover';
 import { at, inks, sinceOf, useMeasure, useSize } from './view';
 import './knowledgeTree.css';
 
@@ -14,25 +20,52 @@ export interface KnowledgeTreeViewProps {
   tree: KnowledgeTree;
   now: string;
   onOpen(target: Target): void;
+  /** 小卡里一个主题那几行（一句话、最近三条收藏）：内容归主题页那边，谁用谁给 */
+  topicPeek(id: string): ReactNode;
 }
 
-export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps) {
+/** 卡的底边离提问的框至少多远 */
+const ABOVE_STONE = 20;
+
+/** 指针在树那一张纸上的哪儿 */
+function spotOf(event: MouseEvent<HTMLButtonElement>): [number, number] {
+  const field = event.currentTarget.parentElement!.getBoundingClientRect();
+  return [event.clientX - field.left, event.clientY - field.top];
+}
+
+export function KnowledgeTreeView({ tree, now, onOpen, topicPeek }: KnowledgeTreeViewProps) {
   const [ref, size] = useSize();
   const canvas = useRef<HTMLCanvasElement>(null);
   const measure = useMeasure();
   const since = sinceOf(now);
   const grown = useMemo(() => (size && size.width > 0 ? growTree(tree, size, measure, since) : null), [tree, size, measure, since]);
+  const { shown, point, leave, stay, hush } = useHover<Spot & { key: string }>();
+  const scene = useMemo(() => grown && pictureOf(grown, inks(), now), [grown, now]);
+  const hot = shown ? grown?.stems.find((stem) => stem.key === shown.stem) : undefined;
+
+  // 窗口一变、数据一换，茎挪了地方：卡收掉
+  useEffect(() => hush, [grown, hush]);
 
   useLayoutEffect(() => {
-    if (!grown) return;
-    paint(fitCanvas(canvas.current!, grown.width, grown.height), pictureOf(grown, inks(), now));
-  }, [grown, now]);
+    if (!grown || !scene) return;
+    paint(fitCanvas(canvas.current!, grown.width, grown.height), shown ? litScene(scene, grown, shown, inks().silk[2]) : scene);
+  }, [grown, scene, shown]);
+
+  const spot = (stem: Stem, leaf: string | null) => ({ key: `${stem.key}~${leaf ?? ''}`, stem: stem.key, leaf });
+  /** 指针点在叶子上进那一片；点在名字上、或用键盘按的，进这根茎代表的那一处 */
+  const enter = (stem: Stem, event: MouseEvent<HTMLButtonElement>) => {
+    const leaf = event.detail ? leafAt(stem, ...spotOf(event)) : null;
+    const only = stem.leaves.length === 1 ? stem.leaves[0]! : null;
+    onOpen(leaf?.target ?? only?.target ?? stem.target);
+  };
+  const escape = (event: KeyboardEvent) => event.key === 'Escape' && hush();
+  const box = ref.current;
 
   return (
     <div className="kt">
       <div className="kt-scroll" ref={ref}>
         {grown && (
-          <div className="kt-field" style={{ width: grown.width, height: grown.height }}>
+          <div className="kt-field" data-hot={hot ? '' : undefined} style={{ width: grown.width, height: grown.height }} onKeyDown={escape}>
             <canvas className="kt-canvas" ref={canvas} aria-hidden />
             {grown.stems.map((stem) => {
               const only = stem.leaves.length === 1 ? stem.leaves[0]! : null;
@@ -41,6 +74,7 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
                   key={stem.key}
                   type="button"
                   className="kt-name part-focus"
+                  data-hot={hot === stem || undefined}
                   style={{
                     ...at(stem.x, stem.nameY),
                     fontSize: grown.nameSize,
@@ -48,7 +82,11 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
                     '--kt-h': `${stem.y - stem.nameY}px`,
                   } as CSSProperties}
                   aria-label={only ? only.name : stem.name}
-                  onClick={() => onOpen(only ? only.target : stem.target)}
+                  onClick={(event) => enter(stem, event)}
+                  onPointerMove={(event) => point(spot(stem, leafAt(stem, ...spotOf(event))?.key ?? null))}
+                  onPointerLeave={leave}
+                  onFocus={(event) => event.currentTarget.matches(':focus-visible') && point(spot(stem, null))}
+                  onBlur={leave}
                 >
                   {stem.says}
                 </button>
@@ -59,6 +97,7 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
                 key={trunk.trunk}
                 type="button"
                 className="kt-trunk part-focus"
+                data-hot={hot?.trunk === trunk.trunk || undefined}
                 style={{ ...at(trunk.x, trunk.bottom), fontSize: grown.trunkSize }}
                 onClick={() => onOpen({ kind: 'node', id: grown.plan.trunks[trunk.trunk]!.id })}
               >
@@ -71,6 +110,21 @@ export function KnowledgeTreeView({ tree, now, onOpen }: KnowledgeTreeViewProps)
               </span>
             ))}
             <AskBox cx={grown.cx} stone={grown.stone} />
+            {hot && box && (
+              <LeafCard
+                key={hot.key}
+                stem={hot}
+                leaf={hot.leaves.find((leaf) => leaf.key === shown!.leaf) ?? null}
+                grain={grown.plan.grain}
+                tree={tree}
+                now={now}
+                field={{ from: box.scrollLeft, to: box.scrollLeft + box.clientWidth, bottom: grown.stone.top - ABOVE_STONE }}
+                topicPeek={topicPeek}
+                onOpen={onOpen}
+                onEnter={stay}
+                onLeave={leave}
+              />
+            )}
           </div>
         )}
       </div>

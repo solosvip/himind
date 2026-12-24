@@ -5,7 +5,7 @@ import { useBranch, useTopic, useTree } from '../../knowledge';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
 import { kbPage, navGo, pageKey } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
-import { TopicTools, TopicView } from '../../topic-page';
+import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
 
 /** 让 page 那一页打开 id 这一条 */
 type Reach = (page: string, id: number) => void;
@@ -32,7 +32,7 @@ function TreePage({ shell }: { shell: WindowShell }) {
   if (!tree.value.totals.topics) {
     return <EmptyState icon="book" title="知识库暂无内容" note="在任意一条收藏下方点「知识库」，拆解出的内容会按主题排列在这里。" />;
   }
-  return <KnowledgeTreeView tree={tree.value} now={now} onOpen={open} />;
+  return <KnowledgeTreeView tree={tree.value} now={now} onOpen={open} topicPeek={(id) => <TopicPeek shell={shell} id={id} />} />;
 }
 
 /** 一个主干、分支、下级分支 */
