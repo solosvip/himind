@@ -4,6 +4,7 @@
 import type { WindowShell } from '../../bridge';
 import './aiModels.css';
 import { FeatureGroup } from './FeatureGroup';
+import { IntroRows } from './IntroRows';
 import { LocalQueueTab } from './LocalQueueTab';
 import { PhotoFilingRow } from './PhotoFilingRow';
 import { ReasonsGroup } from './ReasonsGroup';
@@ -21,6 +22,7 @@ export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: b
         chatgpt={login.state}
         disabled={off}
         photos={<PhotoFilingRow shell={shell} online={online} />}
+        intros={(subscribed) => <IntroRows shell={shell} online={online} subscribed={subscribed} />}
         onUse={(feature, id, toolModel) => void use(feature, id, toolModel)}
       />
       <ReasonsGroup shell={shell} online={online} />

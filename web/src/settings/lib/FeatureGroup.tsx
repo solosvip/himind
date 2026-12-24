@@ -16,13 +16,15 @@ import { featureOptions, featureProblem, modelOptions, SEARCHING, toolFor } from
 
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
 
-export function FeatureGroup({ ai, chatgpt, disabled, photos, onUse }: {
+export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, onUse }: {
   ai: AIModels | undefined;
   /** ChatGPT 的登录状态（还没读到是 undefined） */
   chatgpt: ChatGPTState | undefined;
   disabled: boolean;
   /** 接在「自动归类」下面的一行：图片照画面归，不用选模型（PhotoFilingRow） */
   photos: ReactNode;
+  /** 选了写 GitHub 项目介绍的模型以后，接在那一行下面的几行（IntroRows）；subscribed：用的是订阅里的额度 */
+  intros(subscribed: boolean): ReactNode;
   /** id 是 null：这个功能先不用；toolModel：分给本机 AI 工具时用它的哪个模型（空的是默认） */
   onUse(feature: AIFeature, id: string | null, toolModel?: string): void;
 }) {
@@ -72,6 +74,7 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, onUse }: {
               )}
             </Row>
             {feature.key === 'quickDecide' && photos}
+            {feature.key === 'projectIntro' && chosen && intros(onPlan || !!tool)}
           </Fragment>
         );
       })}

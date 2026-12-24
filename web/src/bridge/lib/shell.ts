@@ -52,6 +52,7 @@ import { starsApi, type StarsApi } from './starsApi';
 import { backupApi, type BackupApi } from './backupApi';
 import { importApi, type ImportApi } from './importProtocol';
 import { higithubApi, type HiGitHubApi } from './higithubProtocol';
+import { introsApi, INTROS_PATHS, type ProjectIntrosApi } from './introsProtocol';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
 import { mediaFilesApi, type MediaFilesApi } from './mediaFilesProtocol';
 import { parsePicked } from './backupProtocol';
@@ -218,6 +219,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   stars: StarsApi;
   /** 从 HiGitHub 导入（GitHub这条线第 06 张） */
   higithub: HiGitHubApi;
+  /** AI 写 GitHub 项目的中文介绍（GitHub这条线第 08 张） */
+  intros: ProjectIntrosApi;
   backup: BackupApi;
   oldTweets: ImportApi;
   /** 补下载、删掉已下载的（媒体下载第 02 张） */
@@ -276,6 +279,7 @@ export function createShell(transport: Transport): WindowShell {
     if (status === 0) return { ok: false, reason: 'offline', message: errorText(body) ?? '无法连接后台' };
     if (status === 404 && (path === ITEMS_PATH || path === DETAIL_PATH)) return { ok: false, reason: 'gone', message: errorText(body) ?? '这条收藏已不存在' };
     if (status === NO_MODEL_STATUS && (path === TRANSLATE_PATH || path === TRANSCRIPT_TRANSLATE_PATH)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择翻译模型' };
+    if (status === NO_MODEL_STATUS && INTROS_PATHS.includes(path)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择生成中文介绍的模型' };
     // 转文字：点「转写」、几条一起转（第 04 张）没设好用什么转，点「校对」（第 05 张）没给「校对」分模型，都出「去设置」；没下 YouTube 工具的问一句
     const refused = transcribeRefused(path, status, errorText(body));
     if (refused) return refused;
@@ -314,7 +318,7 @@ export function createShell(transport: Transport): WindowShell {
     return picked.ok ? { ok: true, value: picked.value.path } : picked;
   };
   const backup = backupApi({ get, send, pickFolder: () => pick('folder') });
-  const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') });
+  const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') }), intros = introsApi({ get, send });
   const oldTweets = importApi({ get, send, pick: () => pick('tweet-database') });
   const backfill = backfillApi({ get, send });
   const mediaFiles = mediaFilesApi({ send });
@@ -445,7 +449,7 @@ export function createShell(transport: Transport): WindowShell {
       return read('save', await ask((id) => ({ type: 'save', id, src, format, name: short, ...(folder && { folder }) })), parseSaved, '导出图片的结果');
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
-    settings, ai, chatgpt, phone, stars, higithub, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
+    settings, ai, chatgpt, phone, stars, higithub, intros, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats, ...knowledge,
   };
 }
 

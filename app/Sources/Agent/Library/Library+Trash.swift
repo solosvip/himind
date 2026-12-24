@@ -8,6 +8,8 @@ extension Library {
         let changed = try database.trash.set(request.ids, trashed: request.trashed, at: now())
         let ids = changed.map(\.id)
         changes.record(ids, content: false)
+        // 放回来的有等着写介绍的，接着写
+        if !request.trashed { introBell.ring() }
         let undo = ids.isEmpty ? nil : undoLog.record(.trash(Dictionary(uniqueKeysWithValues: changed.map { ($0.id, $0.before) })))
         return Undoable(MarkAPI.Marked(changed: ids), undo: undo)
     }
@@ -44,6 +46,7 @@ extension Library {
             undone = TrashAPI.Undone(changed: try database.marks.restore(states, read: read, starred: starred))
         case .trash(let before):
             undone = TrashAPI.Undone(changed: try database.trash.restore(before))
+            introBell.ring()
         case .filed(let category, let items):
             undone = TrashAPI.Undone(changed: try database.categories.take(items, from: category))
         case .unfiled(let category, let members):

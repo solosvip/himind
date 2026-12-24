@@ -17,7 +17,7 @@ export const AI_FIND_LOCAL_PATH = '/v1/ai/local/find';
 export const AI_PATHS: readonly string[] = [AI_MODELS_PATH, AI_EDIT_PATH, AI_REMOVE_PATH, AI_USE_PATH, AI_TEST_PATH, AI_FIND_LOCAL_PATH];
 
 /** 用得到模型的功能 */
-export const AI_FEATURES = ['translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle'] as const;
+export const AI_FEATURES = ['translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'projectIntro'] as const;
 export type AIFeature = (typeof AI_FEATURES)[number];
 
 /** 决策模型照哪一家的写法问（快速决策和技能第 10 张）：阿里云百炼、火山方舟用的是 TypeSafe 那一套 */

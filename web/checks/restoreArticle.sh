@@ -126,7 +126,8 @@ expect "取回来了：大图换成本机那张、照原样显示，它上面的
   "$R.held().join() === '丢了.webp,丢了-线.webp' && !$R.hidden($R.BIG) && $R.loaded($R.BIG) && $R.img($R.BIG).getAttribute('src') === '图片/2.webp'
     && $R.tiles().length === 2"
 check "取回来时下面的字不跳：那张和整篇一样高（防：占位和图不一样大，看着整块往下挤）" \
-  "Math.abs($R.img($R.BIG).getBoundingClientRect().height - window.__raBig) <= 0.5 && $R.doc().body.scrollHeight === window.__raPage"
+  "Math.abs($R.img($R.BIG).getBoundingClientRect().height - window.__raBig) <= 0.5 && $R.doc().body.scrollHeight === window.__raPage
+    || JSON.stringify({ 图高: $R.img($R.BIG).getBoundingClientRect().height, 原来图高: window.__raBig, 整篇: $R.doc().body.scrollHeight, 原来整篇: window.__raPage })"
 check "取回来了还是打不开的（小图标、细分隔线）：照旧占位、只留一块底，不写字、没有按钮（防：露出破图标，或者按钮还在、点了也取不回）" \
   "[$R.ICON, $R.LINE].every((n, k) => $R.hidden(n) && !$R.lost($R.tiles()[k]) && $R.covers($R.tiles()[k], n) === true)"
 

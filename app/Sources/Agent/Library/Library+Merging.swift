@@ -60,6 +60,7 @@ extension Library {
         changes.record(items.map(\.id))
         removeSemantic(others.map(\.id))
         queueSemantic([item.id], later: later ? [item.id: CoreDatabase.timestamp(item.savedAt)] : nil)
+        if !later { queueIntro(item.id, source: capture.source) }
         queueFiling([item.id], changed: true)
         try queueCaptions(item: item.id, source: capture.source)
         return .updated

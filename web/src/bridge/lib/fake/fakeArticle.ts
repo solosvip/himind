@@ -19,8 +19,9 @@ export function answerArticle(articles: FakeArticles, items: readonly WireItem[]
   return { status: 200, body };
 }
 
-/** 后台写的几个词连着的名字用下划线：介绍里「怎么用上」那两样 */
-function wireProject({ intro, ...rest }: NonNullable<SavedArticle['project']>) {
+/** 后台写的几个词连着的名字用下划线：介绍写到哪了，介绍里「怎么用上」那两样 */
+function wireProject({ intro, introState, ...plain }: NonNullable<SavedArticle['project']>) {
+  const rest = { ...plain, ...(introState ? { intro_state: introState } : {}) };
   if (!intro) return rest;
   const { usage, ...said } = intro;
   return { ...rest, intro: { ...said, ...(usage ? { usage: { forms: usage.forms, self_host: usage.selfHost, needs_key: usage.needsKey } } : {}) } };

@@ -3,12 +3,14 @@
 // 正在导出（媒体下载第 04 张，media-files 的 useExportJob）：「● 正在导出 3/10 条」「● 正在导出视频」，点开能取消；
 // 现下 YouTube 视频（和先下的 YouTube 工具，YouTube这条线第 09 张）时后面写到几成：「● 正在导出 · 35%」，点开的那一行写在下什么。
 // 从 HiGitHub 导入、导完以后一个个下说明书（GitHub这条线第 06 张，useMoving）：「● 正在下载说明书，还剩 N 个」，点开能暂停、继续。
+// 补写 GitHub 项目的中文介绍（GitHub这条线第 08 张，useIntroJob）：「● 正在生成项目介绍，还剩 N 个」，点开能停；停住了写为什么、能重试。
 // 知识库的拆解（save-to-library 的 useSplitTasks）：「● 正在拆解 N 条」「● 拆解已暂停」「● N 条拆解失败」，点开进进度窗口。
 import type { ExportState, ExportStep, WindowShell } from '../../bridge';
 import { useAdding } from '../../drop';
 import { cancelExport, useExportJob } from '../../media-files';
 import { openMenu, StatusDot, type MenuEntry } from '../../parts';
 import { useSplitTasks } from '../../save-to-library';
+import { useIntroJob } from './useIntroJob';
 import { useMoving } from './useMoving';
 import './taskFoot.css';
 
@@ -22,7 +24,8 @@ export function TaskFoot({ shell, openTab }: {
   const exportingNow = exporting?.phase === 'running' ? exporting : null;
   const split = useSplitTasks(shell, openTab);
   const moving = useMoving(shell, openTab);
-  if (!exportingNow && !adding && !moving && !split.rows.length) return null;
+  const intros = useIntroJob(shell, openTab);
+  if (!exportingNow && !adding && !moving && !intros && !split.rows.length) return null;
   const addingText = adding && `正在添加${adding.total > 1 ? ` ${adding.done + 1}/${adding.total}` : ''} · ${Math.floor(adding.progress * 100)}%`;
   const exportText = exportingNow && exportLine(exportingNow, percent);
   const menu = (button: HTMLElement) => {
@@ -32,6 +35,7 @@ export function TaskFoot({ shell, openTab }: {
         ? [{ kind: 'heading', label: exportLine(exportingNow, stepText) }, { label: '取消导出', icon: 'close', onSelect: () => void cancelExport() }]
         : [],
       [...(moving?.menu ?? [])],
+      [...(intros?.menu ?? [])],
       [...split.menu],
     ];
     // 一件一段，中间一条线
@@ -56,6 +60,12 @@ export function TaskFoot({ shell, openTab }: {
           <span className="sb-task-row" data-task="moving">
             <StatusDot state={moving.state} />
             {moving.text}
+          </span>
+        )}
+        {intros && (
+          <span className="sb-task-row" data-task="intros">
+            <StatusDot state={intros.state} />
+            {intros.text}
           </span>
         )}
         {split.rows.map((row) => (

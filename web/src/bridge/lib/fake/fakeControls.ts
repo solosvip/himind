@@ -18,6 +18,7 @@ import type { FakeSettingsControls } from './fakeSettings';
 import type { FakeStatsAI, FakeStatsKnowledge, FakeStatsService } from './fakeStats';
 import type { FakeTelegramControls } from './fakeTelegram';
 import type { FakeHiGitHubControls } from './fakeHiGitHub';
+import type { FakeIntrosControls } from './fakeIntroWriting';
 import type { FakeStarsControls } from './fakeStars';
 import type { FakeTranslateControls } from './fakeTranslate';
 import type { FakeVideoControls } from './fakeVideo';
@@ -96,6 +97,8 @@ export interface FakeShellControls {
   /** 跟着 GitHub 星标：点过几个、出了什么问题（GitHub这条线第 07 张） */
   stars: FakeStarsControls;
   higithub: FakeHiGitHubControls;
+  /** AI 写 GitHub 项目的介绍（GitHub这条线第 08 张） */
+  intros: FakeIntrosControls;
   /** 设置「备份」：设过密码没有、目的地、选文件夹回哪个（第 27 张工单） */
   backup: FakeBackupControls;
   /** 本地模型、本地处理一上来是什么样（第 34 张工单） */

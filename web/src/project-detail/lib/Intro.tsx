@@ -1,9 +1,10 @@
 // 项目的中文介绍（GitHub这条线第 06 张起；几块叫什么、先后照用户 2026-12-23 看过的小样，和 HiGitHub 的预览一样）：
 // 名字那一行下面先是一句话和「是什么」（IntroAbout）；按钮下面两两并排：能做什么 | 什么时候用得上，怎么用上 | 别人会怎么叫它和标签（IntroBlocks）。
 // 这一栏窄了排成一列。没有的那一块不出现；只有标签没有叫法的，那一块写「标签」。
-import type { ReactNode } from 'react';
-import type { ProjectIntro } from '../../bridge';
-import { Tag } from '../../parts';
+// 还没有介绍的（第 08 张，AI 写），「是什么」那里换成一句写到哪了（IntroNote）：没选模型的去选，没写的、没写成的能点。
+import { useState, type ReactNode } from 'react';
+import type { IntroState, ProjectIntro } from '../../bridge';
+import { Button, StatusDot, Tag } from '../../parts';
 import './intro.css';
 
 /** 「是什么」那一段 */
@@ -13,6 +14,42 @@ export const IntroAbout = ({ intro }: { intro: ProjectIntro }) =>
       {intro.about}
     </p>
   ) : null;
+
+const NOTES: Record<IntroState['phase'], { text: string; act: string | null }> = {
+  unset: { text: '选择模型后，可生成中文介绍', act: '选择模型' },
+  idle: { text: '尚无中文介绍', act: '生成' },
+  waiting: { text: '正在生成中文介绍，完成后显示在此处', act: null },
+  failed: { text: '未能生成中文介绍', act: '重试' },
+};
+
+/** 介绍写到哪了。again：已经有一份、正在重新写；onWrite 排上了回 true */
+export function IntroNote({ state, again, onWrite, onPickModel }: {
+  state: IntroState;
+  again: boolean;
+  onWrite?: () => Promise<boolean>;
+  onPickModel?: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const { text, act } = NOTES[state.phase];
+  const run = state.phase === 'unset' ? onPickModel : onWrite;
+  const click = async () => {
+    setBusy(true);
+    await run?.();
+    setBusy(false);
+  };
+  const said = again && state.phase === 'waiting' ? '正在重新生成中文介绍，完成后自动替换' : state.problem ? `${text}：${state.problem}` : text;
+  return (
+    <div className="project-intro-note" data-phase={state.phase} role="status">
+      {state.phase === 'waiting' && <StatusDot state="running" />}
+      <span>{said}</span>
+      {act && run && (
+        <Button size="sm" busy={busy} onClick={() => void click()}>
+          {act}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export function IntroBlocks({ intro }: { intro: ProjectIntro }) {
   const { abilities, scenes, usage, aliases } = intro;

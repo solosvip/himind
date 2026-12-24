@@ -1,11 +1,12 @@
 // 侧栏底部从 HiGitHub 导入的那一行（GitHub这条线第 06 张，TaskFoot 用）：正在导时写到第几个，导完写说明书还剩几个，能暂停、继续。
-// 一进来问一回（开始导在设置里点，从设置回来侧栏是重新画的）、后台重新连上时再问；有活时隔三秒问一次，没活不问。
-import { useEffect, useState } from 'react';
+// 什么时候问见 useJobState。
 import type { HiGitHubImport, WindowShell } from '../../bridge';
 import { showToast, type DotState, type MenuEntry } from '../../parts';
 import { countText, nextTimeText } from '../../shared';
+import { useJobState } from './useJobState';
 
-const POLL_MS = 3000;
+const read = (shell: WindowShell) => shell.higithub.read();
+const active = (now: HiGitHubImport) => now.phase === 'running' || now.left > 0;
 
 export interface Moving {
   state: DotState;
@@ -14,32 +15,8 @@ export interface Moving {
 }
 
 export function useMoving(shell: WindowShell, openTab: (tab: string) => void): Moving | null {
-  const [now, setNow] = useState<HiGitHubImport | null>(null);
-  const active = now?.phase === 'running' || !!now?.left;
-  useEffect(() => {
-    let live = true;
-    const ask = () => void shell.higithub.read().then((result) => live && result.ok && setNow(result.value));
-    ask();
-    const off = shell.subscribe((event) => {
-      if (event.type === 'agent' && event.online) ask();
-    });
-    return () => {
-      live = false;
-      off();
-    };
-  }, [shell]);
-  useEffect(() => {
-    if (!active) return;
-    let live = true;
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void shell.higithub.read().then((result) => live && result.ok && setNow(result.value));
-    }, POLL_MS);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [shell, active]);
-  if (!now || !active) return null;
+  const [now, setNow] = useJobState(shell, read, active);
+  if (!now) return null;
 
   const settings: MenuEntry = { label: 'GitHub 星标设置', icon: 'gear', onSelect: () => openTab('GitHub 星标') };
   if (now.phase === 'running') {

@@ -157,5 +157,16 @@ extension CoreDatabase {
           problem TEXT
         );
         """,
+        // GitHub这条线第 08 张（v0.4.772）：等着 AI 写介绍的项目（GitHubIntros/IntroRecords），写好划掉。rank 小的先写；
+        // problem 是上回为什么没写成，again_at 是什么时候自己再来，没写的等用户点重试
+        """
+        CREATE TABLE github_intros (
+          item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          rank INTEGER NOT NULL,
+          tries INTEGER NOT NULL,
+          again_at TEXT,
+          problem TEXT
+        );
+        """,
     ]
 }

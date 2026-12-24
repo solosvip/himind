@@ -54,6 +54,8 @@ actor Library {
     nonisolated let semanticBell = Bell()
     /// 有新排上等着判断该放哪个分类的、快速决策换了模型：按一下，自动放分类那件活（AutoFiler）醒过来
     nonisolated let filingBell = Bell()
+    /// 有等着写介绍的 GitHub 项目了、换了写介绍的模型
+    nonisolated let introBell = Bell()
     /// 图片的画面算好了、分类改过了、打开了图片自动归类：按一下，照画面归类那件活（PhotoFiler）醒过来
     nonisolated let photoBell = Bell()
     /// 模型设置改过了：「拆」和「沉淀」停住的队伍接上（Library+AIModels）
@@ -191,7 +193,10 @@ actor Library {
         if old { queueSemantic([id], later: [id: CoreDatabase.timestamp(saved)]) } else { queueSemantic([id]) }
         startCategories(for: capture.source.id)
         // 以前的收藏一大批进来，不自动判断该放哪个分类（规格「什么时候问」）
-        if !old { queueFiling([id]) }
+        if !old {
+            queueIntro(id, source: capture.source)
+            queueFiling([id])
+        }
         try queueCaptions(item: id, source: capture.source)
         return .accepted
     }

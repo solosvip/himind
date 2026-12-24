@@ -38,6 +38,7 @@ import type { Filing } from './useFiling';
 import { useDetailMenu } from './detailMenu';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { Pane } from './Pane';
+import { askIntro } from './writeIntro';
 
 export interface DetailPaneProps {
   shell: WindowShell;
@@ -203,6 +204,7 @@ export function DetailPane(props: DetailPaneProps) {
                 category={info.categories[0]}
                 onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                 onOpen={() => openOriginal(props.shell, shown)}
+                onIntro={() => askIntro(props.shell, shown, props.onPickModel)}
                 onPickModel={props.onPickModel}
               />
             ) : (

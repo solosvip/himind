@@ -1462,6 +1462,26 @@
       "path": "/v1/import/higithub/readmes",
       "body": "{\"action\":\"pause\"}"
     },
+    "requestIntros": {
+      "type": "request",
+      "id": 975,
+      "method": "GET",
+      "path": "/v1/github/intros"
+    },
+    "fillIntros": {
+      "type": "request",
+      "id": 976,
+      "method": "POST",
+      "path": "/v1/github/intros",
+      "body": "{\"action\":\"fill\"}"
+    },
+    "writeIntro": {
+      "type": "request",
+      "id": 977,
+      "method": "POST",
+      "path": "/v1/github/intros/write",
+      "body": "{\"id\":7}"
+    },
     "openStarsKey": {
       "type": "open",
       "url": "https://github.com/settings/personal-access-tokens/new?name=himind&description=Read+my+starred+repositories&expires_in=none&starring=read"
@@ -2545,7 +2565,8 @@
         "tags": ["智能家居"],
         "tech": ["Swift"]
       },
-      "readme": { "problem": "项目不存在，或已设为私密" }
+      "readme": { "problem": "项目不存在，或已设为私密" },
+      "intro_state": { "phase": "failed", "problem": "密钥不对" }
     }
   },
   "savedArticle": {
@@ -3064,6 +3085,14 @@
     "matched": 11,
     "path": "/Users/someone/Downloads/higithub-export-2026-11-19.json",
     "unreadable": 1
+  },
+  "projectIntros": {
+    "missing": 40,
+    "waiting": 12,
+    "filling": 11,
+    "failed": 3,
+    "held": "模型繁忙，稍后自动继续",
+    "until": "2026-11-19T03:20:00Z"
   },
   "higithubImport": {
     "added": 345,

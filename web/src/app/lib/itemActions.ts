@@ -1,7 +1,7 @@
 // 对哪几条做什么（从 App.tsx 拆出来）：列表的按键（listKeys.ts 认的 ↑↓ 空格 ↩ O U S T ⌘⌫ ⌘C）、行上的按钮、「更多」和右键菜单（itemMenu）、
 // 多选时的批量工具栏（Picked.tsx）都在这里接到标记（useMarks）、放进分类（useFiling）、废纸篓（useTrash）、复制路径给 AI（copyPaths）、
 // 下载到资料库和删除已下载的、导出（media-files）、
-// 转文字（transcribeItems）、现在处理（processItems，打开了语义搜索才有）上。
+// 写中文介绍（writeIntro）、转文字（transcribeItems）、现在处理（processItems，打开了语义搜索才有）上。
 // 对哪几条（第 16 张工单）：多选着时按键、批量工具栏对选着的那几条；行上的按钮、右键点的是选着的那几条里的一条也对那几条，
 // 点的是没选着的那条只对它（右键时它外面一圈框，选中不变）。不是多选时按键对选中的那条（详情开着的那条，关上以后还选着的那条）。
 import type { Item, MediaFiles, WindowShell } from '../../bridge';
@@ -15,6 +15,7 @@ import { listVideo } from './listVideo';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { processItems } from './processItems';
 import { transcribeItems } from './transcribeItems';
+import { writeIntro } from './writeIntro';
 import { isStep, type ListKey } from './listKeys';
 import type { PickedRun } from './Picked';
 import type { useBrowse } from './useBrowse';
@@ -121,6 +122,7 @@ export function itemActions(input: ItemActionsInput) {
       removeFiles: (targets) => void removeItemFiles(shell, targets, files),
       export: exportItems,
       transcribe: (targets) => void transcribeItems(shell, targets, pickModel),
+      intro: (item) => void writeIntro(shell, item, pickModel),
       process: semantic ? (targets) => void processItems(shell, targets) : undefined,
     });
   // extra：详情里右键点在图、视频上多的几项（看大图、存图、下载视频，待定第 48 张），放在这一条的菜单前面、隔一条线。

@@ -10,7 +10,8 @@ extension WindowMessageSamplesTests {
                                  scenes: ["半夜写代码，不想起身"], usage: .init(forms: ["命令行"], selfHost: false, needsKey: true),
                                  aliases: ["台灯遥控器"], tags: ["智能家居"], tech: ["Swift"])
         let facts = SavedArticle.Project(topics: ["lamp", "command-line"], website: "https://lamp.example.com", license: "MIT", archived: true, intro: intro,
-                                         readme: .init(problem: "项目不存在，或已设为私密"))
+                                         readme: .init(problem: "项目不存在，或已设为私密"),
+                                         introState: .init(phase: .failed, problem: "密钥不对"))
         let readme = "# 小台灯\n\n先看[怎么装](#怎么装)。\n\n## 怎么装\n\n开灯。\n"
         #expect(try written(SavedArticle.Reply(original: false, trial: false, text: readme, project: facts)) == json(sample("savedProject")))
         let bare = SavedArticle.Project(topics: [], website: nil, license: nil, archived: false)
