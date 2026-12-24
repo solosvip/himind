@@ -4,7 +4,8 @@ import Shared
 // 一条链接暂时认不出它属于哪段对话，可能先成为单独收藏。认出以后合成最早的那一条；
 // 原目录和用户放进去的文件都不删，旧 内容.md 留一条去完整内容的相对链接，交给 AI 的路径仍能用。
 extension Library {
-    func update(_ item: CoreDatabase.Item, merging others: [CoreDatabase.Item], with capture: Capture) throws -> PluginProtocol.Status {
+    /// later：按意思搜的不马上算，排到夜里（一大批以前的）
+    func update(_ item: CoreDatabase.Item, merging others: [CoreDatabase.Item], with capture: Capture, later: Bool = false) throws -> PluginProtocol.Status {
         let items = [item] + others
         var originals: [Int64: JSONValue] = [:]
         var copies: [(file: DownloadRecords.StoredFile, quality: Int?)] = []
@@ -58,7 +59,7 @@ extension Library {
         }
         changes.record(items.map(\.id))
         removeSemantic(others.map(\.id))
-        queueSemantic([item.id])
+        queueSemantic([item.id], later: later ? [item.id: CoreDatabase.timestamp(item.savedAt)] : nil)
         queueFiling([item.id], changed: true)
         try queueCaptions(item: item.id, source: capture.source)
         return .updated

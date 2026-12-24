@@ -65,6 +65,7 @@ extension Library {
               let raw = try existingRawData(in: root.appending(path: folder, directoryHint: .isDirectory)),
               case (var facts, let readme)? = GitHubAdapter.page(in: raw) else { return nil }
         facts.intro = GitHubIntro.read(in: root.appending(path: folder, directoryHint: .isDirectory))
+        if readme == nil { facts.readme = try database.readmes.state(of: item).map { .init(problem: $0.isEmpty ? nil : $0) } }
         return SavedArticle.Reply(original: false, trial: false, text: try readme.map { try readable($0, item: item) },
                                   backup: try database.tidy.detail(folder: folder, item: item), project: facts)
     }

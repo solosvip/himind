@@ -1430,6 +1430,38 @@
       "path": "/v1/github/stars/remove",
       "body": "{}"
     },
+    "pickHiGitHub": {
+      "type": "pick",
+      "id": 970,
+      "what": "higithub-export"
+    },
+    "requestHiGitHub": {
+      "type": "request",
+      "id": 971,
+      "method": "GET",
+      "path": "/v1/import/higithub"
+    },
+    "lookHiGitHub": {
+      "type": "request",
+      "id": 972,
+      "method": "POST",
+      "path": "/v1/import/higithub/look",
+      "body": "{\"path\":\"/Users/someone/Downloads/higithub-export-2026-11-19.json\"}"
+    },
+    "startHiGitHub": {
+      "type": "request",
+      "id": 973,
+      "method": "POST",
+      "path": "/v1/import/higithub/start",
+      "body": "{\"path\":\"/Users/someone/Downloads/higithub-export-2026-11-19.json\",\"archived\":false}"
+    },
+    "pauseReadmes": {
+      "type": "request",
+      "id": 974,
+      "method": "POST",
+      "path": "/v1/import/higithub/readmes",
+      "body": "{\"action\":\"pause\"}"
+    },
     "openStarsKey": {
       "type": "open",
       "url": "https://github.com/settings/personal-access-tokens/new?name=himind&description=Read+my+starred+repositories&expires_in=none&starring=read"
@@ -2512,7 +2544,8 @@
         "aliases": ["台灯遥控器"],
         "tags": ["智能家居"],
         "tech": ["Swift"]
-      }
+      },
+      "readme": { "problem": "项目不存在，或已设为私密" }
     }
   },
   "savedArticle": {
@@ -3022,6 +3055,28 @@
     "trouble": "too_fast",
     "until": "2026-11-19T03:20:00Z",
     "user": "made-up-reader"
+  },
+  "higithubLook": {
+    "active": { "covers": 340, "had": 12, "intros": 355, "total": 357 },
+    "archived": { "covers": 2, "had": 0, "intros": 8, "total": 8 },
+    "exported_at": "2026-11-19T02:00:00Z",
+    "fresh": ["台灯", "床头的"],
+    "matched": 11,
+    "path": "/Users/someone/Downloads/higithub-export-2026-11-19.json",
+    "unreadable": 1
+  },
+  "higithubImport": {
+    "added": 345,
+    "done": 357,
+    "had": 12,
+    "held": "GitHub 限制了访问频率",
+    "left": 118,
+    "missing": 3,
+    "paused": false,
+    "phase": "done",
+    "total": 357,
+    "unreadable": 1,
+    "until": "2026-11-19T03:20:00Z"
   },
   "backup": {
     "destinations": [

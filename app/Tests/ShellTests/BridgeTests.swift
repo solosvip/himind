@@ -268,9 +268,11 @@ import Testing
         #expect(copied == ["两行\n字"])
     }
 
-    @Test("选文件夹（第 27 张工单）、选旧推文数据库（第 35 张）：只认 folder、tweet-database；回选的完整路径，点了取消回 null；--pick-folder 不弹面板") func picksFolder() async throws {
+    @Test("选文件夹（第 27 张工单）、选旧推文数据库（第 35 张）、选 HiGitHub 的导出（GitHub这条线第 06 张）：只认这三样；回选的完整路径，点了取消回 null；--pick-folder 不弹面板") func picksFolder() async throws {
         #expect(BridgeMessage.parse(["type": "pick", "id": 3, "what": "folder"]) == .pick(id: 3, what: .folder))
         #expect(BridgeMessage.parse(["type": "pick", "id": 3, "what": "tweet-database"]) == .pick(id: 3, what: .tweetDatabase))
+        #expect(BridgeMessage.parse(["type": "pick", "id": 3, "what": "higithub-export"]) == .pick(id: 3, what: .higithubExport))
+        #expect(!BridgeMessage.Pick.higithubExport.isFolder)
         #expect(BridgeMessage.parse(["type": "pick", "id": 3, "what": "export"]) == nil, "导出到哪走 place（下载与导出「导出放哪」）")
         // 防：网页借这条路让外框去选别的（随便什么文件、要读的东西）
         for bad: Any in ["file", "", 7] { #expect(BridgeMessage.parse(["type": "pick", "id": 3, "what": bad]) == nil, "\(bad)") }

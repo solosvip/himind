@@ -115,6 +115,8 @@
 /* 本地模型、本地处理（第 34 张工单，新原型 样式-设置.css 的 q-card、set-time、set-group.off；「了解更多」窗口在 aboutModel.css） */
 /* 「了解更多」：一段字里的按钮，和字一样高 */
 .set-desc .set-more { min-height: 0; margin-left: var(--sp-8); font: var(--type-caption); }
+/* 要点块下面的一个勾：勾和要点块里的字左边对齐 */
+.check-row.set-sheet-check { margin-top: var(--sp-8); padding: 0 var(--sp-12); }
 .set-sheet-lead { margin: 0 0 var(--sp-20); font: var(--type-ui); color: var(--c-text-2); }
 /* 处理进度：大数字、一行说明、右边开始或暂停，下面一条粗的进度条 */
 .q-card { padding: var(--sp-16); }

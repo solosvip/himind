@@ -72,6 +72,8 @@ final class CoreDatabase {
     let keptLinks: KeptLinkRecords
     /// 点过星的 GitHub 项目（GitHub这条线第 07 张）
     var stars: StarRecords { StarRecords(database) }
+    /// 还没有说明书的 GitHub 项目（GitHub这条线第 06 张）
+    var readmes: ReadmeRecords { ReadmeRecords(database: database) }
     /// 知识库（Knowledge/KnowledgeStore）：和这里用同一个库。拆解方向是资料库里的文件，要资料库的位置，开库以后由资料库挂上来；
     /// 两条收藏并成一条时它跟着挪（refresh）
     private(set) var knowledge: KnowledgeStore?

@@ -24,7 +24,8 @@ import Shared
 //                                    打不开的回 409 和原因
 //     copy     {text}                 把这段字放进剪贴板（复制路径给 AI，第 17 张工单）；最多 maxCopy 个字，不回话
 //     pick     {id, what}             选一个文件夹或文件（Pick）：what 是 folder（设置「备份」加外接硬盘或文件夹，第 27 张工单）
-//                                    或 tweet-database（设置「资料库」导入旧推文，第 35 张工单）；
+//                                    、tweet-database（设置「资料库」导入旧推文，第 35 张工单）
+//                                    或 higithub-export（设置「高级」从 HiGitHub 导入，GitHub这条线第 06 张）；
 //                                    外框弹系统的面板，回 response {path}，用户点了取消是 {path: null}
 //     place    {id, for, ask, folder} 导出放哪（下载与导出「导出放哪」，Place）：for 是 items（整条收藏）、files（一张图、一个视频）、
 //                                    setting（设置里点「其他文件夹」）；ask 是每次询问，folder 是设置里记着的文件夹（空字是「下载」）。
@@ -109,10 +110,11 @@ enum BridgeMessage {
         case original(Int64)
     }
 
-    /// 网页能叫外框弹面板选的：放备份的文件夹、要导入的旧推文数据库文件（FilePicker）；导出到哪走 place
+    /// 网页能叫外框弹面板选的：放备份的文件夹、要导入的旧推文数据库文件、HiGitHub 的导出文件（FilePicker）；导出到哪走 place
     enum Pick: String, Equatable {
         case folder
         case tweetDatabase = "tweet-database"
+        case higithubExport = "higithub-export"
 
         /// 选的是文件夹（回的路径不带最后的「/」）
         var isFolder: Bool { self == .folder }

@@ -11,8 +11,9 @@ extension Library {
     }
 
     /// 存上（原来有的换掉）。没有这一条、不是 GitHub 的项目、原始数据不在了：什么都不动，回 false
+    /// later：按意思搜的不马上算，排到夜里（一大批以前的）
     @discardableResult
-    func saveIntro(_ intro: ProjectIntro, item: Int64) throws -> Bool {
+    func saveIntro(_ intro: ProjectIntro, item: Int64, later: Bool = false) throws -> Bool {
         guard let found = try database.detailItem(item), found.source == Source.github.id, !found.needsCompletion else { return false }
         let folder = root.appending(path: found.folder, directoryHint: .isDirectory)
         guard let raw = try existingRawData(in: folder) else { return false }
@@ -20,7 +21,13 @@ extension Library {
         let contents = try write(.github, raw, saved: found.savedAt, to: folder, item: item, rule: .init(download: try downloadsMedia(.github)))
         try database.annotated(item: item, contents: contents, at: now())
         changes.record([item])
-        queueSemantic([item])
+        queueSemantic([item], later: later ? [item: CoreDatabase.timestamp(found.savedAt)] : nil)
         return true
+    }
+
+    /// 另外换上的封面（ProjectCover）的原图；没有这一条、图不在了是 nil
+    func projectCover(item: Int64, address: String) throws -> Data? {
+        guard let folder = try database.folder(of: item) else { return nil }
+        return ProjectCover.file(address, in: root.appending(path: folder, directoryHint: .isDirectory)).flatMap { try? Data(contentsOf: $0) }
     }
 }

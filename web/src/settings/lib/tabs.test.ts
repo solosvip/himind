@@ -78,6 +78,7 @@ describe('设置有哪几页', () => {
     markAdvanced(true);
     expect(groupedTabs().at(-1)?.tabs.map((tab) => tab.name)).toEqual(['外观', '快捷键', '关于', '高级']);
     expect(names('旧推文')).toEqual(['高级']);
+    expect(names('HiGitHub')).toEqual(['高级']);
     expect(tabByName('高级').name).toBe('高级');
     markAdvanced(false);
     expect(tabByName('高级').name).toBe('收集');

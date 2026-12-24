@@ -138,8 +138,9 @@ actor Library {
     /// imported：从旧推文数据库导进来的（第 35 张工单），是它在旧库里第一次抓到的时间，记成这条的保存时间。
     /// 导入只添新的：himind 里已经有这个对话的（在废纸篓里的也算）一概不动，答「已存过」
     /// dated：保存时间不照现在的（跟着 GitHub 星标收的照点星的时间，GitHub这条线第 07 张）
+    /// prepare：新的一条写 内容.md 以前先往文件夹里放好的（从 HiGitHub 搬来的介绍、封面，第 06 张）
     func collect(_ incoming: Capture, ifUnchanged snapshot: CollectionSnapshot? = nil, imported: Date? = nil,
-                 dated: Dated? = nil) throws -> PluginProtocol.Status {
+                 dated: Dated? = nil, prepare: ((URL) throws -> Void)? = nil) throws -> PluginProtocol.Status {
         let capture = try skippingDeleted(incoming)
         // 同一平台的另一个来源里已经有这一篇（小绿书以前存在公众号里、还没挪过来，Library+WechatNotes）：不另存一份
         for other in family(of: capture.source) where other != capture.source {
@@ -167,7 +168,7 @@ actor Library {
         }
         if let item = matches.first {
             guard capture.action == .refresh || (!capture.needsCompletion && (item.needsCompletion || item.sourceId != capture.sourceId || matches.count > 1)) else { return .alreadyCollected }
-            return try update(item, merging: Array(matches.dropFirst()), with: capture)
+            return try update(item, merging: Array(matches.dropFirst()), with: capture, later: dated?.old == true)
         }
         let relative = try newFolder(for: capture)
         let folder = root.appending(path: relative, directoryHint: .isDirectory)
@@ -177,6 +178,7 @@ actor Library {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let id: Int64
         do {
+            try prepare?(folder)
             let contents = try write(capture, capture.rawData([]), saved: saved, to: folder, item: nil, rule: rule)
             id = try database.insert(capture, folder: relative, contents: contents, rule: rule, at: saved)
         } catch {

@@ -26,6 +26,7 @@ struct AgentService: Sendable {
     let restorer: Restorer
     /// 导入旧推文数据库（第 35 张）
     let importer: OldTweetImporter
+    let higithub: HiGitHubImporter
     /// 导出整条收藏（媒体下载第 04 张）
     let exporter: Exporter
     /// 视频转文字的队伍（视频转文字第 01 张）
@@ -157,6 +158,7 @@ struct AgentService: Sendable {
         let scheduler = BackupScheduler(backups: backups, notifier: backupNotifier, every: backupEvery)
         let restorer = Restorer(library: library, backups: backups, restart: restart, retry: restoreRetry)
         let importer = OldTweetImporter(library: library, downloads: downloads, slow: slow)
+        let higithub = HiGitHubImporter(library: library, downloads: downloads, collector: gitHubCollector)
         // 没有字幕的 YouTube 视频转文字、导出 YouTube 视频要的两样小工具，放在资料库的运行环境里（YouTube这条线第 08、09 张；检查换成本机的假 GitHub）
         let youtubeTools = YouTubeTools(runtimes: library.folder(.runtimes), releases: youtubeReleases ?? .live(network: network),
                                         download: FileDownload(network: network, retryAfter: semanticRetry), now: library.now)
@@ -233,7 +235,7 @@ struct AgentService: Sendable {
             let plugin = PluginRoutes(library: library, downloads: downloads, undo: SaveUndo(now: library.now),
                                       afterCollect: waiting.collected, afterCheck: waiting.seen, isWaiting: waiting.isWaiting,
                                       bundled: bundledPlugin)
-            let window = WindowRoutes(library: library, hold: eventsHold, hurry: { await restorer.hurry($0) },
+            let window = WindowRoutes(library: library, hold: eventsHold, hurry: { await restorer.hurry($0) }, opened: { await gitHubCollector.open($0) },
                                       semantic: search, port: bound)
             let youtube = YouTubeEmbedRoutes()
             let images = ListImageRoutes(library: library, wechatVideos: wechatVideos)
@@ -265,6 +267,7 @@ struct AgentService: Sendable {
             let backup = BackupRoutes(backups: backups)
             let restore = RestoreRoutes(restorer: restorer)
             let imports = ImportRoutes(importer: importer)
+            let higithubRoutes = HiGitHubRoutes(importer: higithub)
             let backfill = BackfillRoutes(library: library, slow: slow, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
             let media = MediaRoutes(library: library, downloads: downloads, slow: slow, storage: storage, converter: videoConverter)
@@ -283,7 +286,7 @@ struct AgentService: Sendable {
             // 列表的图给 images，公众号、网页原版的框要的给 pages，插件交来的网页原版给 packs；
             // 插件的两条路给插件，窗口的给窗口（标记另给 marks、分类另给 categories、作者另给 authors、废纸篓和撤销另给 trash、删评论另给 comments），
             // 设置页的给设置（AI 模型另给 models、ChatGPT 登录另给 chatgptRoutes、手机收集（收件箱、Telegram 机器人）另给 phone、GitHub 星标另给 starRoutes、备份另给 backup、
-            // 从备份还原另给 restore、导入旧推文另给 imports；各自再查是谁来的），翻译给 translate，视频另下一档给 videos，导出给 exports，
+            // 从备份还原另给 restore、导入旧推文另给 imports、从 HiGitHub 导入另给 higithubRoutes；各自再查是谁来的），翻译给 translate，视频另下一档给 videos，导出给 exports，
             // 转文字给 transcribe，本地模型给 local，「开始使用」清单给 startList，设置的「统计」给 stats，
             // 窗口里放 YouTube 嵌的中转页给 youtube，别的都没有
             server = try HTTPServer(port: port, maxBodyBytes: PluginProtocol.maxPageBytes) { request in
@@ -314,6 +317,7 @@ struct AgentService: Sendable {
                 if BackupAPI.paths.contains(request.path) || TidyAPI.paths.contains(request.path) { return await backup.handle(request) }
                 if RestoreAPI.paths.contains(request.path) { return await restore.handle(request) }
                 if ImportAPI.paths.contains(request.path) { return await imports.handle(request) }
+                if HiGitHubAPI.paths.contains(request.path) { return await higithubRoutes.handle(request) }
                 if BackfillAPI.paths.contains(request.path) { return await backfill.handle(request) }
                 if VideoAPI.paths.contains(request.path) { return await videos.handle(request) }
                 if WechatVideoAPI.paths.contains(request.path) { return await wechatVideoRoutes.handle(request) }
@@ -371,7 +375,10 @@ struct AgentService: Sendable {
         // 上回从备份还原没做完、没暂停：接着下
         Task { await restorer.resume() }
         // 上回导入旧推文没导完、没暂停：接着导
-        let importResumed = Task { await importer.resume() }
+        let importResumed = Task {
+            await importer.resume()
+            await higithub.resume()
+        }
         // 上回转文字没转完：在转的改回排着，接着转
         Task { await transcriber.resume() }
         // 上回点了「下载」语义搜索还没下好、没暂停：接着下；排着马上算的接着算
@@ -389,8 +396,8 @@ struct AgentService: Sendable {
         // 本地处理队列每分钟看一回：能用了补队伍，到时段了按门铃
         Task { await localQueue.resume() }
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot,
-                            gitHubCollector: gitHubCollector, stars: stars, backups: backups, scheduler: scheduler, restorer: restorer, importer: importer,
-                            exporter: exporter, transcriber: transcriber, semantic: semantic, speech: speech,
+                            gitHubCollector: gitHubCollector, stars: stars, backups: backups, scheduler: scheduler, restorer: restorer,
+                            importer: importer, higithub: higithub, exporter: exporter, transcriber: transcriber, semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler,
                             localQueue: localQueue, port: server.port, pageParts: pageParts, livePages: livePages,
@@ -406,7 +413,7 @@ struct AgentService: Sendable {
         // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
         oldVideos.cancel()
         oldCovers.cancel()
-        return Task { [inbox, bot, gitHubCollector, stars, backups, scheduler, restorer, importer, slow, exporter, transcriber, semantic, speech,
+        return Task { [inbox, bot, gitHubCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter, transcriber, semantic, speech,
                 semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
                 covers = downloads.fetcher.covers] in
             await pageParts.stop()
@@ -419,6 +426,7 @@ struct AgentService: Sendable {
             await backups.stop()
             await restorer.stop()
             await importer.stop()
+            await higithub.stop()
             await slow.stop()
             await exporter.stop()
             await transcriber.stop()

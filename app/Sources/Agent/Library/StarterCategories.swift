@@ -49,8 +49,9 @@ struct StarterCategories: Sendable {
 
 extension CoreDatabase {
     /// 这个来源有收藏了，它那一套先建几个常用的。只建一回（设置里记着）；已经有自己建的就不添。这回建了回 true
-    func startCategories(_ starter: StarterCategories, at time: Date) throws -> Bool {
-        guard try setting(starter.started) == nil, try categories.anyItem(of: starter.source) else { return false }
+    /// early：马上要搬进来一批，还没有收藏也先建（从 HiGitHub 导入，GitHub这条线第 06 张）
+    func startCategories(_ starter: StarterCategories, at time: Date, early: Bool = false) throws -> Bool {
+        guard try setting(starter.started) == nil, try early || categories.anyItem(of: starter.source) else { return false }
         let empty = try !categories.all().contains { $0.source == starter.source }
         if empty {
             for one in starter.list {
