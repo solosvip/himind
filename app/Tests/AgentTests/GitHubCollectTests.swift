@@ -63,7 +63,7 @@ import Testing
 
             ### 小台灯
 
-            [![](https://github.com/made-up-author/tiny-lamp/raw/main/docs/shot.png)](https://github.com/made-up-author/tiny-lamp/blob/main/docs/shot.png)
+            ![](https://github.com/made-up-author/tiny-lamp/raw/main/docs/shot.png)
 
             先看[用法](https://github.com/made-up-author/tiny-lamp/blob/main/docs/guide.md)，再跳到怎么装。
 
@@ -202,6 +202,27 @@ import Testing
         #expect(images.order == ["https://img.example.com/arch.svg", "https://img.example.com/sponsor.png"], "\(images.order)")
         #expect(readme.lines.filter { !$0.isEmpty } == ["![](1.webp)", "![](2.webp)", "![](1.webp)"], "\(readme.lines)")
         #expect(readme.cover == nil)
+    }
+
+    @Test("说明书里的图和视频：直接传到 GitHub 的换成长久有效的地址（防：页面上那个五分钟就过期，过后全是空的）；只指到图自己的链接不留，作者写的留着")
+    func lasting() async throws {
+        let id = "0a1b2c3d-1111-4222-8333-abcdef012345"
+        let pasted = "https://private-user-images.githubusercontent.com/1234/5678-\(id)"
+        let inner = """
+            <p><a target="_blank" href="\(pasted).png?jwt=aa.bb"><img src="\(pasted).png?jwt=aa.bb"/></a></p>\
+            <p><a target="_blank" href="https://camo.example.com/2">\
+            <img src="https://camo.example.com/2" data-canonical-src="https://img.example.com/one.png"/></a></p>\
+            <p><a href="https://lamp.example.com"><img src="/made-up-author/tiny-lamp/blob/main/two.png"/></a></p>\
+            <video src="\(pasted).mp4?jwt=cc.dd"></video>
+            """
+        let readme = try GitHubReadme(G.readme(inner), of: try #require(GitHubLink(G.url))) { $0 }
+        #expect(readme.lines.filter { !$0.isEmpty } == [
+            "![](https://github.com/user-attachments/assets/\(id))",
+            "![](https://img.example.com/one.png)",
+            "[![](https://github.com/made-up-author/tiny-lamp/raw/main/two.png)](https://lamp.example.com)",
+            "[视频](https://github.com/user-attachments/assets/\(id))",
+        ], "\(readme.lines)")
+        #expect(readme.cover == "https://github.com/user-attachments/assets/\(id)")
     }
 
     @Test("封面关着下载也存一份，说明书里的图照「下载媒体」；取不到的封面照没图的排（防：别的网站不许引用，画一大块空白）")

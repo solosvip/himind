@@ -30,6 +30,7 @@ const MEDIA_SOURCES = [
   { id: 'reddit', images: true, videos: true },
   { id: 'youtube', images: false, videos: false, online: true },
   { id: 'web', images: true, videos: false },
+  { id: 'github', images: true, videos: false },
   { id: 'ins', images: false, videos: false },
 ];
 const MB = 1024 * 1024;

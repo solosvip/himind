@@ -24,9 +24,11 @@ public enum SavedArticle {
         public var videos: [Video]?
         /// 普通网页（网页这条线第 02 张）才有：开头写的作者、发布时间，认没认出正文
         public var page: Page?
+        /// GitHub 的项目（GitHub这条线第 04 张）才有：详情上半截写的几样；这时 text 只有说明书，没有说明书是 nil
+        public var project: Project?
 
         public init(original: Bool, trial: Bool, text: String?, backup: ItemDetail.Backup? = nil, links: [String: String]? = nil, videos: [Video]? = nil,
-                    page: Page? = nil) {
+                    page: Page? = nil, project: Project? = nil) {
             self.original = original
             self.trial = trial
             self.text = text
@@ -34,6 +36,26 @@ public enum SavedArticle {
             self.links = links
             self.videos = videos
             self.page = page
+            self.project = project
+        }
+    }
+
+    /// 一个 GitHub 项目自己写的几样（名字、作者、简介、语言、星数在列表那一行里）
+    public struct Project: Codable, Sendable, Equatable {
+        /// 项目自己写的话题，照原来的先后；没写是空的
+        public var topics: [String]
+        /// 官网；没写是 nil
+        public var website: String?
+        /// 许可证（MIT、Apache-2.0……）；没写、GitHub 认不出是 nil
+        public var license: String?
+        /// 已归档，作者不再维护
+        public var archived: Bool
+
+        public init(topics: [String], website: String?, license: String?, archived: Bool) {
+            self.topics = topics
+            self.website = website
+            self.license = license
+            self.archived = archived
         }
     }
 

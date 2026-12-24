@@ -1,0 +1,22 @@
+/* 详情里一个分区的标题条：停住时盖住底下滚过去的内容，左右铺满这一栏 */
+.section-bar {
+  position: sticky;
+  z-index: var(--z-sticky);
+  /* 从滚动区让给工具栏的那截（padding-top）往下算，0 就是紧贴工具栏底下 */
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--h-section-bar);
+  margin: 0 calc(-1 * var(--col-pad));
+  padding: 0 var(--col-pad);
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  /* 纸透出玻璃时把滚到底下的字糊掉（paper-veil，纸不透时是 none） */
+  backdrop-filter: var(--paper-veil);
+}
+/* 停在工具栏下面时才有细线：和工具栏算一条，线由工具栏那一条画（shell.css 的 .edge），通到两边 */
+
+/* 分区小标题全应用一种样式：15 半粗、正文色（新原型「分区小标题一种样式」） */
+.section-bar > h2 { flex: none; margin: 0; font: var(--type-body-strong); color: var(--c-text); }
+.section-bar-note { font: var(--type-caption); color: var(--c-text-2); }

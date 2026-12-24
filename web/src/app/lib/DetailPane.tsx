@@ -6,6 +6,7 @@
 // 网页（网页这条线第 03 张，web-detail 模块）点开也先是原版，横跨整个详情；工具栏多一组「原版 | 正文」。
 // 图文（小红书、Instagram，第 32 张工单）是图片轮播加正文评论（note-detail 模块），正文是看的一组那么宽（detail-media-w）。
 // 视频、文件（第 33 张工单，media-detail 模块）：视频是看的一组那么宽，播放区停在工具栏下面；MD 文件左边有目录（工具栏上多一颗目录按钮）。
+// GitHub 项目（GitHub这条线第 04 张，project-detail 模块）和视频一样宽，说明书左边也有目录；工具栏的标题是项目名。
 // 自己拖进来的视频、文件没有作者，工具栏不写标题（文件名详情里就有）；「打开原文」换成「用默认程序打开」。
 // 开关、滑进滑出、换一条时的动效是 useDetailMotion 的事，这里只画开着的那一条（motion.shown）。
 // 点详情里的头像、名字、分类标签去那一页：从内容里点进去的，工具栏有「‹」（第 13、14 张工单）。
@@ -21,6 +22,7 @@ import { NoteDetail } from '../../note-detail';
 import { RedditDetail } from '../../reddit-detail';
 import { InfoBar, ItemInfo } from '../../item-info';
 import { PhotoFacts } from '../../photo-detail';
+import { ProjectDetail } from '../../project-detail';
 import { ArticlePage } from '../../original-page';
 import { WebDetail, WebViewSwitch } from '../../web-detail';
 import { useGrown } from '../../knowledge';
@@ -93,6 +95,7 @@ export function DetailPane(props: DetailPaneProps) {
   // 图文的详情：小红书、Instagram 整个来源都是；公众号里只有小绿书是（列表那一条带着图文的卡片数据，公众号这条线第 08 张）；
   // 抖音的图文作品也是（视频来源里带着图文卡片数据的那几条，抖音这条线第 06 张）
   const note = source?.look === 'gallery' || !!shown?.note;
+  const project = source?.look === 'project';
   /** 分类点了去这一条自己那个来源的分类（全部来源一起搜时也一样，搜索第 08 张） */
   const toCategory = (id: number) => shown && props.onCategory(id, shown);
   const reasons = useReasons(props.shell);
@@ -105,7 +108,7 @@ export function DetailPane(props: DetailPaneProps) {
     <section
       ref={props.pane}
       className="pane detail-pane"
-      data-kind={photo ? 'photo' : note || source?.look === 'video' ? 'media' : source?.original ? 'page' : source?.id === 'web' ? 'web' : undefined}
+      data-kind={photo ? 'photo' : note || project || source?.look === 'video' ? 'media' : source?.original ? 'page' : source?.id === 'web' ? 'web' : undefined}
       aria-hidden={props.open ? undefined : true}
     >
       <div ref={props.inner} className="detail-inner">
@@ -156,7 +159,7 @@ export function DetailPane(props: DetailPaneProps) {
                   ) : (
                     <Avatar src={shown.avatar} name={shown.authorName} seed={shown.authorHandle} size="sm" />
                   )}
-                  <span className="tb-h-name">{shown.authorName}</span>
+                  <span className="tb-h-name">{project ? shown.lead : shown.authorName}</span>
                 </>
               )
             }
@@ -193,6 +196,15 @@ export function DetailPane(props: DetailPaneProps) {
             {photo ? null : source?.look === 'file' ? (
               // 文件自己排那一栏（MD 够宽时左边多一栏目录，正文那一栏还在正中）
               <FileDetail item={shown} shell={props.shell} findFile={props.findFile} onOpenFile={props.onOpenFile} />
+            ) : project ? (
+              <ProjectDetail
+                item={shown}
+                shell={props.shell}
+                category={info.categories[0]}
+                onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
+                onOpen={() => openOriginal(props.shell, shown)}
+                onPickModel={props.onPickModel}
+              />
             ) : (
             <div className="detail-col">
               {source?.look === 'video' && !shown.note ? (

@@ -77,13 +77,13 @@ export const SOURCES: readonly [Source, ...Source[]] = [
     how: '在 YouTube 上点 himind 的保存按钮，保存的视频会显示在此处。',
     keys: 'yt youtube',
   },
-  // GitHub 项目（GitHub这条线）：一面封面墙，点开从右边出来；窗口里等第 04 张做完再亮出来（live）
+  // GitHub 项目（GitHub这条线）：一面封面墙，点开从右边出来（project-detail 模块）
   {
     id: 'github',
     name: 'GitHub',
     icon: 'github',
     look: 'project',
-    live: false,
+    live: true,
     row: true,
     word: '项目',
     authorTitle: 'GitHub 作者',
@@ -221,6 +221,10 @@ export const directoryTitle = (source: Source) => (source.authorTitle ? `全部$
 /** 在不在侧栏、⌘K、搜索里露出来：接上数据的，或者外框说能看还没接的（检查里的假外框） */
 export const shownSource = (source: Source, preview: boolean) => source.live || preview;
 
-/** 「O」那颗按钮写什么：推文叫原帖，别的叫原文；本机的文件是用默认程序打开 */
-export const originalLabel = (source: Source | undefined) => (source?.local ? '用默认程序打开' : source?.look === 'tweet' || !source ? '在浏览器打开原帖' : '在浏览器打开原文');
+/** 「O」那颗按钮写什么：推文叫原帖，GitHub 项目说去哪，别的叫原文；本机的文件是用默认程序打开 */
+export function originalLabel(source: Source | undefined): string {
+  if (source?.local) return '用默认程序打开';
+  if (source?.look === 'project') return '在浏览器打开 GitHub';
+  return source?.look === 'tweet' || !source ? '在浏览器打开原帖' : '在浏览器打开原文';
+}
 /** 那颗按钮的图标：本机的文件是文件夹，网上的是「往外开」 */

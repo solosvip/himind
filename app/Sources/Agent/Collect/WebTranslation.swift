@@ -7,6 +7,7 @@ import Shared
 //   不会出现旧译文对着新原文。
 // - 详情里要翻的段全翻过了才换上中文（少一段都回到「翻译」，再点只翻少的那几段）。
 // - 内容.md 末尾「## 译文」一节：标题加粗，翻过的段按原文的先后。
+// GitHub 项目也用它（GitHub这条线第 04 张）：标题是原简介，正文是说明书。
 enum WebTranslation {
     /// 标题和正文按空行分好的段（Markdown，图写 图片/<n>.webp）
     struct Article {
@@ -29,6 +30,24 @@ enum WebTranslation {
         let need = pieces(article)
         guard !need.isEmpty, need.allSatisfy({ translations[$0.id] != nil }) else { return nil }
         return ItemDetail.ArticleTranslation(title: title(article, translations) ?? article.title, blocks: article.blocks.map { translations[key($0)]?.text })
+    }
+
+    /// 详情里画的原文：图换成窗口能读的地址（没下好的写原地址）
+    static func shown(_ article: Article, _ lookup: DetailLookup) -> ItemDetail.Article {
+        .init(title: article.title, cover: nil, blocks: article.blocks.map { .init(kind: .markdown, text: linked($0, lookup)) })
+    }
+
+    /// 详情里画的译文，图同样换好；没翻全是 nil
+    static func shownTranslation(_ article: Article, _ lookup: DetailLookup) -> ItemDetail.ArticleTranslation? {
+        translation(article, lookup.translations).map { found in
+            var shown = found
+            shown.blocks = found.blocks.map { $0.map { linked($0, lookup) } }
+            return shown
+        }
+    }
+
+    private static func linked(_ text: String, _ lookup: DetailLookup) -> String {
+        Library.linking(text, remote: lookup.files.compactMapValues { $0.src ?? $0.url })
     }
 
     /// 标题的译文；没翻过是 nil

@@ -3,7 +3,8 @@ import Shared
 
 // 每个 GitHub 项目交给资料库的那一份（Contents，GitHub这条线第 02 张）：内容.md 给 AI 读。开头两条横线夹住来源、作者、语言、许可证、星标、
 // 话题、官网、保存时间、链接（没有的不写那一行）；再是名字、GitHub 上的原简介，最后「说明书」一节是 README 全文（GitHubReadme）。
-// 中文介绍（第 08 张）写在原简介和说明书中间。
+// 中文介绍（第 08 张）写在原简介和说明书中间。翻过的（WebTranslation，和网页正文同一套，第 04 张）最后加「译文」一节：
+// 简介、说明书的译文，列表那句话换成译文，译文也进要搜的字。
 // 封面：项目自己传的 → 说明书里第一张像样的图 → 没有（窗口照编号画星图，第 03 张）。封面不管设置都下，说明书里的图照设置「下载媒体」下。
 // 这份由后台生成，收下、重新抓取时重写，手改会被覆盖。
 enum GitHubContents {
@@ -12,7 +13,7 @@ enum GitHubContents {
     static let readmeTitle = "## 说明书"
 
     /// 说明书读不懂抛 XHTML.Unreadable
-    static func render(_ project: GitHubProject, saved: Date, timeZone: TimeZone) throws -> Contents {
+    static func render(_ project: GitHubProject, saved: Date, timeZone: TimeZone, translations: Translations = .none) throws -> Contents {
         let images = NumberedImages()
         let readme = try GitHubReadme(project.readme, of: project.link) { "图片/" + images.name($0) }
         let cover = project.cover ?? readme.cover
@@ -29,6 +30,10 @@ enum GitHubContents {
         lines += ["保存: \(LocalTime.minute(saved, timeZone))", "链接: \(project.link.url)", "---", "", "# " + HTMLToMarkdown.escaped(project.link.name)]
         if !project.description.isEmpty { lines += ["", HTMLToMarkdown.plainLine(project.description)] }
         if !readme.lines.isEmpty { lines += ["", readmeTitle, ""] + readme.lines }
+        // 没翻过的不用再理一遍说明书
+        let article = translations.isEmpty ? WebTranslation.Article(title: "", blocks: []) : try self.article(project)
+        lines += WebTranslation.markdown(article, translations)
+        let chinese = WebTranslation.title(article, translations)
 
         let files = images.order.enumerated().map { index, url in
             let isCover = url == cover
@@ -39,13 +44,22 @@ enum GitHubContents {
         let medium = coverName.map { [ListPreview.Medium(name: $0, kind: .image, width: coverSize.width, height: coverSize.height)] } ?? []
         // 没写简介的写成空的、不是不写：网页看有没有这一样认它是一篇有版块的，不写的话语言跟着丢
         contents.preview = ListPreview(authorName: project.link.owner, media: medium, stats: stats,
-                                       summary: project.description, place: project.language)
+                                       summary: chinese ?? project.description, place: project.language)
         contents.avatars = project.avatar.map { [Contents.Avatar(authorId: project.ownerId, url: $0)] } ?? []
         // 关键词搜索：作者、名字（带不带作者都搜得到）、原简介、话题、语言、说明书；按意思搜：名字、简介、话题连说明书一块（长的由 Passages 切），图另算
         let about = [project.description, project.topics.joined(separator: "、")].filter { !$0.isEmpty }
-        contents.search = ([project.link.fullName] + about + [project.language ?? "", readme.plain]).filter { !$0.isEmpty }.joined(separator: "\n")
+        let translated = [chinese ?? ""] + WebTranslation.blocks(article, translations).map(MarkdownPlain.text)
+        contents.search = ([project.link.fullName] + about + [project.language ?? "", readme.plain] + translated)
+            .filter { !$0.isEmpty }.joined(separator: "\n")
         let body = ([project.link.name] + about + [readme.plain]).filter { !$0.isEmpty }.joined(separator: "\n")
         contents.passages = Passages.make(body: [body], comments: []) + Passages.media(files)
         return contents
+    }
+
+    /// 详情和翻译照它（第 04 张）：原简介、按段分好的说明书。小标题照原来的级，指到自己别的小节的链接留着；图的编号和 内容.md 一样
+    static func article(_ project: GitHubProject) throws -> WebTranslation.Article {
+        let images = NumberedImages()
+        let readme = try GitHubReadme(project.readme, of: project.link, deeper: 0, jumps: true) { "图片/" + images.name($0) }
+        return WebTranslation.Article(title: project.description, blocks: MarkdownBlocks.split(readme.lines))
     }
 }

@@ -42,7 +42,8 @@ import { manyItems, prototypeCategories, prototypeExtras, prototypeItems } from 
 import { prototypeArticles } from './prototypeArticles';
 import { fakeNotes } from './fakeNotes';
 import { fakeImages } from './fakeImages';
-import { fakeProjects, withProjectCategories } from './fakeProjects';
+import { putProjectPage } from './fakeProjectPage';
+import { fakeProjects, PROJECT_KINDS, withProjectCategories } from './fakeProjects';
 import { prototypeNotes } from './prototypeNotes';
 import { fakeImport, fakeKindsReply } from './fakeLocalFiles';
 import { LOCAL_KINDS_PATH } from '../localFilesProtocol';
@@ -289,6 +290,7 @@ export function fakeTransport(): Transport {
         const photos = fakeImages(Number(params.get('photos') ?? 0));
         photos.notes.forEach((one) => notes.put(one));
         const projects = fakeProjects(Number(params.get('projects') ?? 0));
+        projects.forEach((one, n) => putProjectPage(one, n, PROJECT_KINDS, controls.articles, custom));
         const more = [...[articles, cards, videos, photos].flatMap((one) => one.items), ...projects];
         controls.items = [...controls.items, ...more].sort((a, b) => b.saved_at.localeCompare(a.saved_at));
         if (photos.items.length) controls.categories = withImageCategories(controls.categories);

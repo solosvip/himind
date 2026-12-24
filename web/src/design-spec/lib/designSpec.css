@@ -88,3 +88,7 @@ body {
 
 /* 滑块那一行：两条各占一半 */
 .ds-slider { flex: 1 1 0; min-width: 0; }
+
+/* 分区标题条：摆成详情那一栏的宽窄，右边的按钮靠右 */
+.ds-section-bar { width: 100%; }
+.ds-section-bar .button { margin-left: auto; }

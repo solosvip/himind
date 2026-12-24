@@ -61,12 +61,14 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
     return comment ? mine(comment.post) : null;
   };
 
-  const translationOf = (post: WirePost) => ({
-    text: `译文：${post.text}`,
-    ...(post.article
-      ? { article: { title: `译文：${post.article.title}`, blocks: post.article.blocks.map((one) => (WORDS.includes(one.kind) && one.text ? `译文：${one.text}` : null)) } }
-      : {}),
-  });
+  /** 一段换成译文：标题、列表、引用的记号留在最前面，代码、表格、图不翻（和真模型照要求保留的一样） */
+  const inChinese = (text: string) =>
+    /^(```|\||!\[)/.test(text) ? text : text.replace(/^(#{1,6} |> |[-*] |\d+\. )?/, (mark) => `${mark}译文：`);
+
+  const translationOf = ({ text, article }: WirePost) => {
+    const blocks = article?.blocks.map((one) => (WORDS.includes(one.kind) && one.text ? inChinese(one.text) : null));
+    return { text: `译文：${text}`, ...(article ? { article: { title: `译文：${article.title}`, blocks } } : {}) };
+  };
 
   /** 回给窗口的详情里补上翻过的 */
   function apply(item: number, detail: unknown): unknown {
@@ -113,6 +115,8 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
       // 列表那一行换成译文：标题（推文是那一条），文章类的简介也换成翻过的几段（待定第 184 张，后台 RedditTranslation.summary）
       const translatedRow = (one: WireItem): WireItem => {
         if (!root) return one;
+        // GitHub 项目：名字不翻，列表里那句话换成译文（后台 GitHubContents）
+        if (one.source === 'github') return { ...one, article: { ...one.article!, summary: root.article?.title ?? '' } };
         const blocks = root.article?.blocks.filter((block): block is string => !!block) ?? [];
         // 文章类的那一行标题照 article.title 画：真后台那一行只有 lead（换成译文标题），假外框带着 article 的一起换
         const article = one.article && root.article
