@@ -1,7 +1,7 @@
 // 主题页中间那一栏：题目、一句总结、各种标记几句、查下来有误的、正文、待补充、相关主题、相关条目、更新记录。
 import { Fragment, type ReactNode } from 'react';
 import type { Claim, SourceItem, Topic } from '../../bridge';
-import { fullTimeText } from '../../shared';
+import { dateText, fullTimeText } from '../../shared';
 import { ClaimMarkIcon, MARK_TIPS, MARK_WORDS, MARKS } from './ClaimMark';
 import { From } from './From';
 import type { Part, TopicPlan } from './plan';
@@ -171,8 +171,9 @@ export function Article(props: ArticleProps) {
           <ul className="tp-wrong">
             {plan.wrong.map((claim) => (
               <li key={claim.id}>
-                <button type="button" className="part-focus" aria-pressed={picked === claim.id} data-claim={claim.id} onClick={() => onPick(claim.id)}>
-                  <s>{claim.text}</s>
+                <button type="button" className="part-focus" aria-pressed={picked === claim.id} onClick={() => onPick(claim.id)}>
+                  {/* 绿底和牵线只跟着字 */}
+                  <s data-claim={claim.id}>{claim.text}</s>
                   <span>{claim.why}</span>
                 </button>
               </li>
@@ -260,7 +261,7 @@ export function Article(props: ArticleProps) {
           <ol className="tp-history">
             {topic.history.map((turn) => (
               <li key={turn.turn}>
-                <time title={fullTimeText(new Date(turn.at))}>{`${new Date(turn.at).getMonth() + 1}.${new Date(turn.at).getDate()}`}</time>
+                <time title={fullTimeText(new Date(turn.at))}>{dateText(new Date(turn.at), now)}</time>
                 <div>{turn.text}</div>
               </li>
             ))}

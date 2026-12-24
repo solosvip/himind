@@ -141,6 +141,10 @@
   --c-kb-red: #B23A24; /* 有争议、有误、还缺的：要当心的 */
   --c-kb-line: rgba(38, 51, 43, .16); /* 书页里的分隔线 */
   --c-kb-mark: #E6F3D3; /* 主题页里点中的那一句垫的底 */
+  --c-kb-mark-ok: #7D9A83; /* 说法标记的叶子：已证实（淡一些，不抢正文） */
+  --c-kb-mark-weak: #4A5A50; /* 说法标记的叶子：单一来源、观点 */
+  --c-kb-quote: #45504A; /* 依据里的原话、补列的说法 */
+  --c-kb-tpl: #F6F8F5; /* 正文里引用块的底 */
   --type-kb-h1: 900 40px/54px var(--font-serif); /* 主题页的题目 */
   --type-kb-gist: 400 21px/36px var(--font-serif); /* 题目下面那一段总结 */
   --type-kb-body: 400 18px/34px var(--font-serif); /* 主题页正文 */
@@ -149,6 +153,25 @@
   --type-kb-peek: 400 14px/23px var(--font-serif); /* 停上去那张小卡里的话 */
   --type-kb-group: 900 18px/24px var(--font-serif); /* 分支页每组上头那个名字 */
   --type-kb-limb: 900 56px/62px var(--font-serif); /* 分支页左边竖写的名字 */
+  --type-kb-h1-mid: 900 34px/46px var(--font-serif);
+  --type-kb-h1-tight: 900 30px/42px var(--font-serif);
+  --type-kb-gist-mid: 400 19px/33px var(--font-serif);
+  --type-kb-body-mid: 400 17px/32px var(--font-serif);
+  --type-kb-entry: 900 16px/25px var(--font-serif); /* 依据里条目的标题 */
+  --type-kb-entry-mid: 900 15px/23px var(--font-serif);
+  --type-kb-quote: 400 17px/27px var(--font-serif); /* 依据里的原话 */
+  --type-kb-quote-mid: 400 15px/24px var(--font-serif);
+  --type-kb-wrong: 400 18px/30px var(--font-serif); /* 有误那一句、待补充的问题 */
+  --type-kb-link: 900 18px/30px var(--font-serif); /* 相关主题的名字 */
+  --type-kb-more: 400 15px/25px var(--font-serif); /* 正文后面补列的说法 */
+  --type-kb-raw: 400 16px/28px var(--font-serif); /* 还没写成正文时相关收藏那一句 */
+  --type-kb-ring: 400 16px/26px var(--font-serif); /* 更新记录 */
+  --type-kb-date: 400 13px/26px var(--font-sans); /* 更新记录的日期 */
+  --type-kb-note: 400 14px/23px var(--font-sans); /* 有误的缘由、待补充和相关主题的说明 */
+  --type-kb-tpl: 400 15px/27px var(--font-sans); /* 引用块里的字 */
+  --type-kb-side: 400 13px/21px var(--font-sans); /* 依据那一栏 */
+  --type-kb-tally: 400 13px/20px var(--font-sans); /* 题目下面那排标记数 */
+  --type-kb-code: 400 14px/1 var(--font-mono); /* 正文里的代码 */
 
   /* 玻璃 */
   --wallpaper: radial-gradient(90% 70% at 8% 0%, #C9D9F6 0%, rgba(201, 217, 246, 0) 70%), radial-gradient(80% 60% at 92% 12%, #DCD3F3 0%, rgba(220, 211, 243, 0) 70%), radial-gradient(90% 60% at 30% 62%, #F6D6E2 0%, rgba(246, 214, 226, 0) 70%), radial-gradient(100% 60% at 70% 105%, #D2EDCF 0%, rgba(210, 237, 207, 0) 72%), #E6E6EE; /* 原型用的桌面（正式版是真桌面） */
@@ -380,7 +403,7 @@
   --h-tidy-row: 52px; /* 整理备份清单的一行（标题、一行小字两行，加上下留白）；长列表先照它估 */
   --h-ing-dim: 32px; /* 编译那一步每一类内容一行 */
   --kb-art-left: 270px; /* 知识库主题页三栏时，正文左边留给来源和那束线 */
-  --kb-art-left-wide: 336px; /* 内容区很宽（1440 起）时 */
+  --kb-art-left-wide: 336px; /* 内容区很宽（1400 起）时 */
   --kb-art-left-tight: 240px; /* 三栏挤一挤（不到 1140）时 */
   --kb-art-mid: 540px; /* 主题页三栏时正文的宽 */
   --kb-art-w: 648px; /* 内容区很宽时正文的宽 */
@@ -390,6 +413,23 @@
   --kb-src-w-tight: 144px;
   --kb-proof-w: 372px; /* 主题页右边依据那一栏最宽 */
   --kb-proof-mid: 220px; /* 两栏、挤一挤时依据那一栏 */
+  --kb-page-top: 96px; /* 主题页正文起笔离内容区顶 */
+  --kb-page-foot: 180px; /* 主题页底下留给提问框 */
+  --kb-src-row: 26px; /* 左边来源一行高 */
+  --kb-src-icon: 16px; /* 左边来源图标那一格 */
+  --kb-date-w: 64px; /* 更新记录放日期那一列 */
+  --kb-head: 22px; /* 依据栏顶上那一行高 */
+  --kb-s5: 5px;
+  --kb-s7: 7px;
+  --kb-s9: 9px;
+  --kb-s10: 10px;
+  --kb-s14: 14px;
+  --kb-s15: 15px;
+  --kb-s18: 18px;
+  --kb-s22: 22px;
+  --kb-s30: 30px;
+  --kb-s34: 34px;
+  --kb-s52: 52px;
 
   /* 零件的状态 */
   --disabled-opacity: .45; /* 强调色底的按钮、开关不能点时整颗变淡（灰底的按钮不能点时是字变淡） */

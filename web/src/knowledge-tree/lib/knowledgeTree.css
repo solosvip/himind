@@ -1,7 +1,6 @@
 /* 知识树那一页：画布铺底，名字和日期叠在上面；四周几样浮在上面不跟着滚。树比窗口宽、比窗口高时滚。 */
 .kt { position: relative; width: 100%; height: 100%; container-type: inline-size; }
 /* 树铺满整栏：工具栏的标题也靠左上角，不跟着居中的那一栏 */
-.pane:has(.kt) { --col-w: 100%; --col-pad: var(--sp-24); }
 .kt-scroll { position: absolute; inset: 0; overflow: auto; }
 .kt-field { position: relative; }
 /* 画布的像素数照屏幕的精细程度给（视网膜屏是两倍），画出来多大要在这里定死，不然整棵树跟着放大 */

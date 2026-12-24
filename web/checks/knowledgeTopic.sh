@@ -46,6 +46,17 @@ check "宽窗口：左边那束线画出来了、亮着的那一句和依据之�
      let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 500 && !!document.querySelector('.tp-thread path'); })()"
 check "标题写成一条路，从知识树到它挂着的那一层（防：走进来不知道在哪）" \
   "document.querySelector('.list-pane .tb-crumb')?.textContent.startsWith('知识树咖啡')"
+check "工具栏两头到边：「返回」在内容区最左、放大镜在最右（防：收到读一栏的宽，挤在中间）" \
+  "(() => { const pane = document.querySelector('.kb-pane').getBoundingClientRect(), [left, right] = ['.tb-title, .tb > :first-child', '.tb-right']
+     .map((at) => document.querySelector('.kb-pane ' + at).getBoundingClientRect()); return left.left - pane.left < 80 && pane.right - right.right < 20; })()"
+check "左栏展开到这个主题挂着的那一层，那一行标成当前、没藏在收起的组里（防：走进来看不出自己在哪）" \
+  "(() => { const row = document.querySelector('.sb-tree [role=treeitem][aria-current]'); return !!row && !row.closest('[inert]')
+     && document.querySelector('.list-pane .tb-crumb').textContent.endsWith(row.querySelector('.nav-row-label').textContent); })()"
+check "有误那句的绿底只垫字、不铺满整行（防：牵线只剩一小截）" \
+  "document.querySelector('.tp-wrong s').getBoundingClientRect().width < document.querySelector('.tp-wrong li').getBoundingClientRect().width - 40"
+check "左边来源的图标对在一条线上，查证的网站也有图标（防：名字参差不齐）" \
+  "(() => { const xs = [...document.querySelectorAll('.tp-src li .tp-from span')].map((el) => Math.round(el.getBoundingClientRect().left));
+     return new Set(xs).size === 1 && document.querySelectorAll('.tp-src li[data-site] .icon').length > 0; })()"
 check "左边写着几条收藏，列的就是那么多条（防：数和名单对不上）" \
   "document.querySelector('.tp-src h4').textContent === '来自 ' + document.querySelectorAll('.tp-src ol:first-of-type li').length + ' 条收藏'"
 ab eval "(() => { const s = document.querySelector('.tp-scroll'); s.scrollTop = 120; window.__top = s.scrollTop; })()" >/dev/null

@@ -2,6 +2,7 @@
 // 窗口宽三栏（很宽、平常、挤一挤三档尺寸）；窄一档来源挪到题目下面；再窄依据也放到段落下面。
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Claim, SourceItem, Topic } from '../../bridge';
+import { Icon } from '../../icons';
 import { AskBox, inks, useSize } from '../../knowledge-tree';
 import { fitCanvas, paint } from '../../strands';
 import { Article } from './Article';
@@ -14,7 +15,7 @@ import './topicPage.css';
 /** 内容区多宽开几栏；三栏里很宽和挤一挤各换一套尺寸 */
 const THREE = 880;
 const TWO = 700;
-const WIDE = 1440;
+const WIDE = 1400;
 const TIGHT = 1140;
 const ASK = { half: 170, height: 44, fromBottom: 66 };
 /** 每一页滚到哪了：回到这一页时还在原处 */
@@ -127,12 +128,16 @@ export function TopicView({ topic, now, onOpenTopic, onOpenItem, onOpenUrl }: To
     return () => watch.disconnect();
   }, [topic, plan, picked, columns, size]);
 
+  // 选中那句牵到的几条收藏、几个网站：左边跟着亮
+  const said = picked ? plan.byId.get(picked) : undefined;
+  const fromItems = new Set(said?.supports.map((one) => one.item));
+  const fromSites = new Set(said?.checked.map((one) => host(one.url)));
   const list = (
     <>
       <h4>{`来自 ${topic.sources.length} 条收藏`}</h4>
       <ol>
         {topic.sources.map((item) => (
-          <li key={item.key} data-src={item.key} data-on={plan.byId.get(picked ?? '')?.supports.some((one) => one.item === item.key) || undefined}>
+          <li key={item.key} data-src={item.key} data-on={fromItems.has(item.key) || undefined}>
             <From item={item} now={today} onOpen={onOpenItem} />
           </li>
         ))}
@@ -142,8 +147,9 @@ export function TopicView({ topic, now, onOpenTopic, onOpenItem, onOpenUrl }: To
           <h4>{`查证来源 ${sites.length} 处`}</h4>
           <ol>
             {sites.map((site) => (
-              <li key={site} data-src={site} data-site="">
+              <li key={site} data-src={site} data-site="" data-on={fromSites.has(site) || undefined}>
                 <div className="tp-from">
+                  <Icon name="globe" size="sm" />
                   <span>{site}</span>
                 </div>
               </li>

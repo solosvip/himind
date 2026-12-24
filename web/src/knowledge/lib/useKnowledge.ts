@@ -1,6 +1,6 @@
 // 页面用的那一层：一扇窗口里同一份数据只要一回。
 import { useSyncExternalStore } from 'react';
-import type { Changed, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Result, Topic, TreeNode, WindowShell } from '../../bridge';
+import type { Changed, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
 import { createAsk, type Ask, type Asked } from './asked';
 import { wholeBranch } from './wholeBranch';
 
@@ -55,6 +55,13 @@ export function useTopicTotal(shell: WindowShell, active: boolean): number | und
     const tree = ask?.get();
     return tree?.phase === 'ready' ? tree.value.totals.topics : undefined;
   });
+}
+
+/** 一个主题挂在哪几层下面（左栏跟着走用）；不在主题页时不去要 */
+export function useTopicPath(shell: WindowShell, id: string | undefined): readonly Ref[] | undefined {
+  const ask = id ? topicOf(shell, id) : null;
+  const held = useSyncExternalStore(ask ? ask.subscribe : nothing, () => ask?.get());
+  return held?.phase === 'ready' ? held.value.path : undefined;
 }
 
 /** 一个主干、分支、下级分支的页 */
