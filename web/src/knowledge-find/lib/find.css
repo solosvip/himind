@@ -8,7 +8,8 @@
 .kb-fd-tree { position: relative; min-width: 0; min-height: 0; }
 .kb-fd-side {
   position: relative; box-sizing: border-box; width: var(--kb-found-w); min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: calc(var(--kb-page-top) - var(--pane-top)) var(--sp-24) var(--sp-48) var(--kb-s34); scroll-padding-block: var(--sp-32) var(--sp-24);
+  padding: calc(var(--kb-page-top) - var(--pane-top)) var(--sp-24) var(--sp-48) calc(var(--sp-24) + var(--sp-12));
+  scroll-padding-block: var(--sp-32) var(--sp-24);
 }
 
 .kb-fd-side h2, .kb-fd-side p, .kb-fd-side ul { margin: 0; padding: 0; list-style: none; }

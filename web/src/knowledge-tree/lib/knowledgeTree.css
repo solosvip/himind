@@ -78,5 +78,7 @@
   display: grid; flex: none; place-items: center; width: var(--h-kb-go); height: var(--h-kb-go); padding: 0;
   border: 0; border-radius: var(--r-full); background: var(--c-fill); appearance: none; color: var(--c-text-2);
 }
-/* 框里有字了才亮成主色、按得动 */
-.kt-ask button:enabled { background: var(--c-accent); color: var(--c-block); cursor: pointer; }
+/* 框里有字了才亮成主色、按得动；悬停、按下和主要按钮一样 */
+.kt-ask button:enabled { background: var(--c-accent); color: var(--c-on-accent); cursor: pointer; }
+.kt-ask button:enabled:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-accent); }
+.kt-ask button:enabled:active { background: var(--c-accent-press); }

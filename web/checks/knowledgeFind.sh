@@ -47,7 +47,7 @@ if section 1 从哪一页找都到同一页; then
 ab set viewport 1440 900 >/dev/null
 open_tree
 ask 手冲发酸
-expect "知识树：打字、回车，到找到的那一页，工具栏写着找的是哪一句（防：按了回车没反应）" "$S.title() === '搜索「手冲发酸」' && $groups[0] === '手冲发酸怎么调'"
+expect "知识树：打字、回车，到找到的那一页，工具栏写着找的是哪一句（防：按了回车没反应）" "$S.title() === '搜索「手冲发酸」' && ${groups}[0] === '手冲发酸怎么调'"
 check "框里留着搜的字，光标还在框里（防：想改两个字得整句重打）" "document.activeElement === $box && $box.value === '手冲发酸'"
 ab eval "$back" >/dev/null
 expect "⌘[ 退回整棵树（防：找了一回就退不出去）" "$S.title().startsWith('知识树') && document.querySelectorAll('.kt-trunk').length > 0"
@@ -55,7 +55,7 @@ for way in "waiting 待归类" "recent 最近更新" "d0000000001 知识点"; do
   ab eval "document.querySelector('[data-kb-row=${way% *}]').click()" >/dev/null
   expect "（到${way#* }）" "$S.title().startsWith('${way#* }') && !!$box && $box.placeholder === '在知识库中搜索'"
   ask 豆子
-  expect "${way#* }：从这里找，到的是同一页" "$S.title() === '搜索「豆子」' && $groups[0] === '豆子放多久还能喝'"
+  expect "${way#* }：从这里找，到的是同一页" "$S.title() === '搜索「豆子」' && ${groups}[0] === '豆子放多久还能喝'"
   ab eval "$back" >/dev/null
   expect "${way#* }：⌘[ 退回原处（防：一律退到知识树）" "$S.title().startsWith('${way#* }')"
 done
@@ -118,18 +118,18 @@ if section 3 换一句和找不到; then
 ab set viewport 1440 900 >/dev/null
 open_tree
 ask 手冲发酸
-expect "（找到了）" "$groups[0] === '手冲发酸怎么调'"
+expect "（找到了）" "${groups}[0] === '手冲发酸怎么调'"
 ab eval "$pace.hold('knowledgeFind')" >/dev/null
 ask 豆子
 expect "换了一句：写着正在查找，前一句的几行收走（防：标题换了，摆的还是前一句的）" "$S.title() === '搜索「豆子」' && $note === '正在查找' && $rows.length === 0"
 ask 水温
 expect "（又换了一句）" "$S.title() === '搜索「水温」'"
 ab eval "$pace.release('knowledgeFind')" >/dev/null
-expect "连着换两句：摆的是最后那一句的（防：前一句的回话后到，盖住了新的）" "$groups[0] === '水温多少合适' && $note === undefined"
+expect "连着换两句：摆的是最后那一句的（防：前一句的回话后到，盖住了新的）" "${groups}[0] === '水温多少合适' && $note === undefined"
 ab eval "$back" >/dev/null
-expect "每搜一句记一步：⌘[ 退回前一句" "$S.title() === '搜索「豆子」' && $groups[0] === '豆子放多久还能喝' && $box.value === '豆子'"
+expect "每搜一句记一步：⌘[ 退回前一句" "$S.title() === '搜索「豆子」' && ${groups}[0] === '豆子放多久还能喝' && $box.value === '豆子'"
 ab eval "$back" >/dev/null
-expect "再退回头一句" "$S.title() === '搜索「手冲发酸」' && $groups[0] === '手冲发酸怎么调' && $box.value === '手冲发酸'"
+expect "再退回头一句" "$S.title() === '搜索「手冲发酸」' && ${groups}[0] === '手冲发酸怎么调' && $box.value === '手冲发酸'"
 ab eval "window.__asked = $finds.length" >/dev/null
 ask 手冲发酸
 expect "字没改又按回车：真的再找一回，不多记一步（防：按了没反应）" "$finds.length === window.__asked + 1 && $S.title() === '搜索「手冲发酸」'"
@@ -161,13 +161,13 @@ ask 手冲发酸
 expect "没要到：说为什么，给「重试」（防：写成「没有找到」，以为真没有）" \
   "document.querySelector('.kb-fd-side').textContent.includes('知识库正在整理，稍后再试') && !document.querySelector('.kb-fd-side').textContent.includes('没有找到')"
 ab eval "[...document.querySelectorAll('.kb-fd-side button')].find((b) => b.textContent === '重试').click()" >/dev/null
-expect "点「重试」：找到了" "$groups[0] === '手冲发酸怎么调'"
+expect "点「重试」：找到了" "${groups}[0] === '手冲发酸怎么调'"
 ab eval "window.__fakeShell.setOnline(false)" >/dev/null
 ask 豆子
 expect "后台断着时找：说没连上，不是「没有找到」" \
   "document.querySelector('.kb-fd-side .empty-state')?.textContent.length > 0 && !document.querySelector('.kb-fd-side').textContent.includes('没有找到')"
 ab eval "window.__fakeShell.setOnline(true)" >/dev/null
-expect "后台一回来自己接着找（防：要用户再按一回）" "$groups[0] === '豆子放多久还能喝'"
+expect "后台一回来自己接着找（防：要用户再按一回）" "${groups}[0] === '豆子放多久还能喝'"
 no_page_errors "知识库：只按字和没要到"
 fi
 
@@ -183,14 +183,14 @@ expect "模型还没起来：先列按字找到的，顶上写着在按含义找
 check "这时不说「仅按文字匹配」（防：一会儿又换了，前后矛盾）" "!document.querySelector('.kb-fd-foot')"
 expect "（头几根线长完了）" "$played"
 ab screenshot "$shots/知识库-找-正在按含义查找.png" >/dev/null 2>&1
-ab eval "window.__gone = []; window.__first = $rows[0].getBoundingClientRect().top;
+ab eval "window.__gone = []; window.__first = ${rows}[0].getBoundingClientRect().top;
   new MutationObserver((all) => { for (const one of all.flatMap(({ removedNodes }) => [...removedNodes]))
     if (one.querySelectorAll) window.__gone.push(...[one, ...one.querySelectorAll('*')].filter((el) => el.dataset?.row).map((el) => el.dataset.row)); })
   .observe(document.querySelector('.kb-fd-side'), { subtree: true, childList: true }); true" >/dev/null
 ab eval "$pace.release('knowledgeModel')" >/dev/null
 expect "按含义找好了：换上来，那一句收走" "$note === undefined && $groups.length === 6"
 check "原来就在的几行没拿掉过、头一行没动（防：同一行跳走又回来，正要点的点错了）" \
-  "window.__gone.length === 0 && Math.abs($rows[0].getBoundingClientRect().top - window.__first) < 1"
+  "window.__gone.length === 0 && Math.abs(${rows}[0].getBoundingClientRect().top - window.__first) < 1"
 check "别的活让了路，提示条只弹一回（防：等一回弹一条）" "window.__toasts.length === 1 && window.__toasts[0].includes('转写已暂停')"
 no_page_errors "知识库：等模型起来"
 fi
@@ -205,18 +205,18 @@ ab keyboard type "手冲发酸" >/dev/null
 ab press Enter >/dev/null
 expect "（找到了）" "$groups.length === 6 && document.activeElement === $box"
 ab press Tab >/dev/null
-expect "Tab：从框里直接到头一行结果（防：先在圆按钮、树上停一圈）" "$stopped === $rows[0].dataset.row"
+expect "Tab：从框里直接到头一行结果（防：先在圆按钮、树上停一圈）" "$stopped === ${rows}[0].dataset.row"
 ab press Enter >/dev/null
 expect "回车：进那个主题" "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调'"
 ab eval "$back" >/dev/null
-expect "⌘[ 回来：还停在那一行上，接着往下看（防：焦点丢了，得从头 Tab 一遍）" "$stopped === $rows[0].dataset.row"
+expect "⌘[ 回来：还停在那一行上，接着往下看（防：焦点丢了，得从头 Tab 一遍）" "$stopped === ${rows}[0].dataset.row"
 ab press ArrowDown >/dev/null
-expect "↓：到下一行（窗口里按 Tab 不停在按钮上，靠它）" "$stopped === $rows[1].dataset.row"
+expect "↓：到下一行（窗口里按 Tab 不停在按钮上，靠它）" "$stopped === ${rows}[1].dataset.row"
 ab press ArrowUp >/dev/null
 ab press ArrowUp >/dev/null
 expect "↑ 到头再按：回到框里，接着改字" "document.activeElement === $box"
 ab press ArrowDown >/dev/null
-expect "框里按 ↓：到头一行" "$stopped === $rows[0].dataset.row"
+expect "框里按 ↓：到头一行" "$stopped === ${rows}[0].dataset.row"
 ab press ArrowUp >/dev/null
 ab press Escape >/dev/null
 expect "框里按 Esc：只离开框，还在这一页（防：退过了头）" "document.activeElement !== $box && $S.title() === '搜索「手冲发酸」'"
@@ -252,7 +252,7 @@ check "主题右边写在哪、条目右边写哪个方向（防：重名的分�
 check "只按字问（防：⌘K 里打几个字就把占几个 GB 的模型叫起来）" "$finds.length > 0 && $finds.every((path) => path.includes('words=1'))"
 ab screenshot "$shots/知识库-命令面板.png" >/dev/null 2>&1
 
-ab press Meta+a >/dev/null
+ab eval "document.querySelector('.command-palette input').select()" >/dev/null
 ab eval "$pace.hold('knowledgeFind')" >/dev/null
 ab keyboard type "怎么" >/dev/null
 expect "收藏内容先到，知识库的还没回来" "$in_group('内容').length > 1 && $in_group('主题').length === 0"
