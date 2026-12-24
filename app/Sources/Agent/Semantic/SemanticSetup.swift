@@ -135,6 +135,7 @@ private struct SemanticUse: ModelUser {
     /// 打开了：排着的接着算（第 05 张）
     func turnedOn() async {
         library.semanticBell.ring()
+        library.knowledgeBell.ring()
     }
 
     func removed() async {

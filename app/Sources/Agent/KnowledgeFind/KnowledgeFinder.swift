@@ -1,0 +1,198 @@
+import Foundation
+import Shared
+
+// 知识库「找」（工单 知识库 06）：按字（KnowledgeIndex 的三张表）和按意思（向量）两路，主题、树上的说法、条目各排各的名次再合，
+// 长短不混排；意思那一路占两份。排法和两句检索指令是定下做法时量过的那一套，改了要重量。
+// 主题按意思有多像：它自己的几小段和长在它上面的说法里最像的那一个。
+// 按意思那一路：没开语义搜索、一段向量都还没算好，只按字；向量模型还没起来、窗口没说等（wait），先回按字的、带 thinking。
+// 向量在后台算（KnowledgeFinder+Fill.swift）。
+actor KnowledgeFinder {
+    static let askInstruction = "Given a question, retrieve the notes that answer it."
+    static let placeInstruction = "Given a claim taken from a new article, retrieve the existing notes about the same matter."
+    static let fusion = 10.0
+    static let meaningWeight = 2.0
+    /// 两路各取这么多再合
+    static let candidates = 200
+    /// 按意思那一路，三样混在一起取最像的这么多样再分开
+    static let pool = 3000
+
+    /// 回给窗口的最多几样
+    static func limit(_ kind: KnowledgeIndex.Kind) -> Int { kind == .topic ? 20 : 30 }
+
+    let library: Library
+    let setup: SemanticSetup
+    private let idle: Duration
+    /// 带 wait 的最多等多久（先补装库时；外框照它定一个请求等多久算超时）
+    private let hold: Duration
+    private var matrix = SemanticMatrix.empty
+    private var refreshing: Task<Void, Error>?
+    private var uses = 0
+    /// 对过一回：索引里没有别的长短的向量（换过模型的不要、重新算）
+    private var dimensions = 0
+    /// 后台算向量的那件活、算着的时候又被叫了、等它停下的（检查用）
+    var job: Task<Void, Never>?
+    var again = false
+    var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(library: Library, setup: SemanticSetup, idle: Duration = .seconds(600), hold: Duration = .seconds(WindowAPI.holdSeconds)) {
+        self.library = library
+        self.setup = setup
+        self.idle = idle
+        self.hold = hold
+    }
+
+    /// 按字一路找到的几个：named 是名称里整句有的（排在最前），ids 是全部、照先后
+    struct Words {
+        var named: Set<String> = []
+        var ids: [String] = []
+    }
+
+    func search(_ q: String, wait: Bool) async throws -> Knowledge.Found {
+        guard !FindWords.plain(q).isEmpty else { return Knowledge.Found(topics: [], claims: [], entries: []) }
+        try await catchUp()
+        wake()
+        var words: [KnowledgeIndex.Kind: Words] = [:]
+        for kind in KnowledgeIndex.Kind.allCases { words[kind] = try await byWords(q, kind) }
+
+        var meaning: [KnowledgeIndex.Kind: [String]]?
+        var thinking = false, paused: [String] = []
+        var usable = await setup.usable()
+        if usable { usable = try await library.knowledgeHasVectors() }
+        if usable, !wait, !(await setup.loaded) {
+            thinking = true
+            if !(await setup.needsUpdate()) { paused = await setup.makeRoom() }
+            let setup = self.setup
+            Task { _ = try? await setup.vectors([q], instruction: Self.askInstruction, urgent: true) }
+        } else if usable, wait, !(await setup.updated(within: hold)) {
+            thinking = true
+        } else if usable {
+            paused = await setup.makeRoom()
+            meaning = await byMeaning(q, instruction: Self.askInstruction, paragraphs: true)
+        }
+
+        let order = { (kind: KnowledgeIndex.Kind) in
+            Self.merged(words[kind] ?? Words(), meaning?[kind] ?? [], limit: Self.limit(kind))
+        }
+        var found = try await library.knowledgeHits(topics: order(.topic), claims: order(.claim), entries: order(.entry))
+        found.thinking = thinking ? true : nil
+        found.wordsOnly = meaning == nil && !thinking ? true : nil
+        found.paused = paused.isEmpty ? nil : paused.joined(separator: "、")
+        return found
+    }
+
+    // MARK: 一段话最像哪些主题（后台自己用，不走接口）
+
+    enum Purpose {
+        /// 一张新卡该归到哪：AI 先看这二十个
+        case placing
+        /// AI 想新开主题：拿它起的名称和那一句话再找一遍，确认真没有
+        case naming
+
+        var count: Int { self == .placing ? 20 : 5 }
+    }
+
+    /// 回主题的号，最像的在前
+    func similarTopics(_ text: String, for purpose: Purpose) async throws -> [String] {
+        guard !FindWords.plain(text).isEmpty else { return [] }
+        try await catchUp()
+        // 刚开的几个主题还没算向量：先补上，不然「拿新名字再找一遍」漏掉它们
+        await fill(most: 200)
+        let words = try await byWords(text, .topic)
+        var meaning: [String] = []
+        if await setup.usable(), try await library.knowledgeHasVectors() {
+            let instruction = purpose == .placing ? Self.placeInstruction : Self.askInstruction
+            meaning = await byMeaning(text, instruction: instruction, paragraphs: purpose == .naming)?[.topic] ?? []
+        }
+        return Self.merged(Words(ids: words.ids), meaning, limit: purpose.count)
+    }
+
+    // MARK: 两路
+
+    /// 索引跟上知识库
+    func catchUp() async throws {
+        while try await library.knowledgeFindStep() {}
+    }
+
+    private func byWords(_ q: String, _ kind: KnowledgeIndex.Kind) async throws -> Words {
+        let found = try await library.knowledgeMatches(q, kind: kind, limit: Self.candidates)
+        let things = try await library.knowledgeThings(found.numbers)
+        return Words(named: Set(found.numbers.prefix(found.named).compactMap { things[$0]?.key.id }),
+                     ids: found.numbers.compactMap { things[$0]?.key.id })
+    }
+
+    /// 三样各自从最像往下；算不成（向量服务出错、起不来）只记日志、回 nil：按字找到的照样给
+    private func byMeaning(_ q: String, instruction: String, paragraphs: Bool) async -> [KnowledgeIndex.Kind: [String]]? {
+        do {
+            let query = try await setup.vectors([q], instruction: instruction, urgent: true)[0]
+            if query.count != dimensions {
+                try await library.dropKnowledgeVectors(otherThan: query.count * MemoryLayout<Float16>.size)
+                dimensions = query.count
+                wake()
+            }
+            uses += 1
+            try await refresh(query.count)
+            forgetLater()
+            let matches = matrix.best(query, comments: paragraphs, limit: Self.pool)
+            let things = try await library.knowledgeThings(matches.map(\.item))
+            var found: [KnowledgeIndex.Kind: [String]] = [:]
+            var topics: Set<String> = []
+            for match in matches {
+                guard let thing = things[match.item] else { continue }
+                // 说法像，它长在的那个主题也跟着排上（从最像往下走，头一回出现的就是最像的那一下）
+                if let topic = thing.key.kind == .topic ? thing.key.id : thing.topic, topics.insert(topic).inserted {
+                    found[.topic, default: []].append(topic)
+                }
+                if thing.key.kind != .topic { found[thing.key.kind, default: []].append(thing.key.id) }
+            }
+            return found.mapValues { Array($0.prefix(Self.candidates)) }
+        } catch {
+            AgentLog.write("知识库里按意思找：这一回只按字找：\(error)")
+            return nil
+        }
+    }
+
+    /// 两路的名次合起来：每一样是 1/(fusion + 按字第几) 加 2/(fusion + 按意思第几)；名称里整句有的排最前
+    static func merged(_ words: Words, _ meaning: [String], limit: Int) -> [String] {
+        var score: [String: Double] = [:]
+        for (rank, id) in words.ids.enumerated() { score[id, default: 0] += 1 / (fusion + Double(rank)) }
+        for (rank, id) in meaning.enumerated() { score[id, default: 0] += meaningWeight / (fusion + Double(rank)) }
+        let order = score.keys.sorted { a, b in
+            let (first, second) = (words.named.contains(a), words.named.contains(b))
+            if first != second { return first }
+            return score[a]! != score[b]! ? score[a]! > score[b]! : a < b
+        }
+        return Array(order.prefix(limit))
+    }
+
+    // MARK: 内存里那一整块
+
+    private func refresh(_ dimensions: Int) async throws {
+        if let refreshing { return try await refreshing.value }
+        let task = Task { try await self.load(dimensions) }
+        refreshing = task
+        defer { refreshing = nil }
+        try await task.value
+    }
+
+    private func load(_ dimensions: Int) async throws {
+        switch try await library.knowledgeRefresh(since: matrix.generation, had: matrix.dimensions, want: dimensions) {
+        case .same: break
+        case .changed(let things, let fresh): matrix.replace(things, with: fresh)
+        case .whole(let whole): matrix = whole
+        }
+    }
+
+    /// 闲 idle 没人找：放掉那一整块，下回找再读
+    private func forgetLater() {
+        let started = uses
+        Task { [idle] in
+            try? await Task.sleep(for: idle)
+            self.forget(since: started)
+        }
+    }
+
+    private func forget(since use: Int) {
+        guard use == uses else { return }
+        matrix = .empty
+    }
+}
