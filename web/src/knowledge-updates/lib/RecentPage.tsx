@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KnowledgeChange, KnowledgeTree, Recent, Update, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { changeKnowledge } from '../../knowledge';
-import { KnowledgeTreeView, type Target } from '../../knowledge-tree';
+import { KnowledgeTreeView, type RecentFocus, type Target } from '../../knowledge-tree';
 import { Button, EmptyState, showToast } from '../../parts';
 import { dateText } from '../../shared';
 import { sourceById } from '../../sources';
@@ -24,6 +24,16 @@ export interface RecentPageProps {
   topicPeek(id: string): ReactNode;
 }
 
+/** 树上给这一屏几回的名字留地方；窗口很高时一屏能看到的多几回 */
+const ON_SCREEN = { rows: 6, tallRows: 9, tall: 1100 };
+
+/** 点中的这一回，树上要亮什么、给哪几回留名字的地方 */
+function focusOf(tree: KnowledgeTree, rows: readonly Update[], current: Update): RecentFocus {
+  const shown = rows.slice(0, window.innerHeight > ON_SCREEN.tall ? ON_SCREEN.tallRows : ON_SCREEN.rows);
+  const all = (shown.includes(current) ? shown : [...shown, current]).map((row) => chains(tree.trunks, row));
+  return { id: current.id, lit: chains(tree.trunks, current), all, day: current.item ? dayOf(current.item.savedAt) : undefined };
+}
+
 /** 哪条收藏、哪天更新的；用户自己改的写「我改的」 */
 function From({ update, now }: { update: Update; now: string }) {
   const source = update.item ? sourceById(update.item.source) : undefined;
@@ -39,8 +49,7 @@ function From({ update, now }: { update: Update; now: string }) {
 export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTopic, topicPeek }: RecentPageProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const current = recent.rows.find((row) => row.id === picked) ?? recent.rows[0];
-  const lit = useMemo(() => (current ? chains(tree.trunks, current) : []), [tree, current]);
-  const day = current?.item ? dayOf(current.item.savedAt) : undefined;
+  const focus = useMemo(() => current && focusOf(tree, recent.rows, current), [tree, recent.rows, current]);
   const tail = useRef<HTMLDivElement>(null);
   const short = recent.rows.length < recent.total;
   useEffect(() => {
@@ -65,7 +74,7 @@ export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTop
   return (
     <div className="kb-rc">
       <div className="kb-rc-tree">
-        <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} lit={lit} day={day} />
+        <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} recent={focus} />
       </div>
       <aside className="kb-rc-side" aria-label="最近更新">
         <ol className="kb-feed">
@@ -94,12 +103,12 @@ export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTop
                     </ul>
                     <footer>
                       {movable(update) && (
-                        <Button size="sm" onClick={(event) => move(update, event.currentTarget)}>
+                        <Button onClick={(event) => move(update, event.currentTarget)}>
                           移动到
                         </Button>
                       )}
                       {update.canUndo && (
-                        <Button size="sm" onClick={() => void change({ op: 'undo', turn: update.id }, '撤回失败')}>
+                        <Button onClick={() => void change({ op: 'undo', turn: update.id }, '撤回失败')}>
                           撤回
                         </Button>
                       )}
@@ -113,7 +122,7 @@ export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTop
         </ol>
         {short && <div ref={tail} />}
       </aside>
-      <Drop />
+      <Drop play={current.id} />
     </div>
   );
 }
