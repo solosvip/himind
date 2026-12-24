@@ -2,14 +2,10 @@
 // ← → 翻一张，Esc、空格关掉（焦点在看大图里的按钮上时空格照常是按那颗按钮）；Tab 只在看大图里的几颗按钮之间走。
 // 别的键一律不往下交：列表的 J K、S 标星、⌘⌫ 这些不会在看不见的列表上起作用。菜单（存图片那个）开着时键都给菜单。
 // 菜单栏里点的、按 ⌘ 键菜单栏接住的（返回、撤销……），外框告诉网页时 ImageViewer 先把看大图关掉。
-// 两指横划翻图（和窗口的返回前进共用 shared 的 oneSwipe 切分「一次」）：一次只翻一张，惯性里手指又划一下马上算下一次，
-// 手停了不冷却（照新原型 图文.js 的轮播）；到头了这一次也吞掉，绝不漏给窗口去返回前进（看大图标了 data-swipe="own"）。
+// 两指横划翻图（shared 的 flipSwipe）：一次只翻一张；到头了这一次也吞掉，绝不漏给窗口去返回前进（看大图标了 data-swipe="own"）。
 import { useEffect, useRef, type RefObject } from 'react';
 import { layerOpen } from '../../parts';
-import { oneSwipe } from '../../shared';
-
-/** 一次划动横着累计划过多少才翻一张（照新原型的轮播） */
-const SWIPE_STEP = 60;
+import { flipSwipe } from '../../shared';
 
 const FOCUSABLE = 'button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])';
 
@@ -43,21 +39,7 @@ export function useViewerInput(root: RefObject<HTMLElement | null>, { close, fli
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const swipe = oneSwipe<{ moved: number }>({
-      restartDuringMomentum: true,
-      cooldownAfterEnd: 0,
-      beginGesture: () => ({ moved: 0 }),
-      onStart: (cur, _event, restarted) => {
-        if (restarted) cur.moved = 0;
-      },
-      onWheel: (cur, event, mark) => {
-        if (mark.used()) return;
-        cur.moved += event.deltaX;
-        if (Math.abs(cur.moved) < SWIPE_STEP) return;
-        latest.current.flip(cur.moved > 0 ? 1 : -1);
-        mark.use();
-      },
-    });
+    const swipe = flipSwipe((dir) => latest.current.flip(dir));
     const wheel = (event: WheelEvent) => {
       // 后面的列表、详情不跟着滚
       event.preventDefault();

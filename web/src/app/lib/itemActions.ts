@@ -36,6 +36,8 @@ export interface ItemActionsInput {
   bin: { trash(items: Items, back: boolean): Promise<void>; purge(items: Items): Promise<void> };
   openAuthor(item: Item): void;
   closeDetail(): void;
+  /** 在图片墙上点开的那张大图（图片页第 01 张）：开着时 ↑↓ 滚它、↩ 也是缩回去、调大小的键不管；不在图片墙上是 null */
+  photo: { open: boolean; scroll(dir: 1 | -1): void } | null;
   /** 按了 ↑↓：焦点回到列表 */
   onStep(): void;
   /** 菜单里「转写」服务没设好时，提示条的「去设置」去哪（设置的 AI 模型那页） */
@@ -46,7 +48,7 @@ export interface ItemActionsInput {
 
 export function itemActions(input: ItemActionsInput) {
   const { shell, items, listed, detail, browse, picking, marks, filing, bin, openAuthor, closeDetail, onStep } = input;
-  const { pickModel, semantic } = input;
+  const { pickModel, semantic, photo } = input;
   const many = picking.picked.length > 0;
   const selected = listed ? findItem(items, browse.selectedId) : null;
   // 按键对哪几条
@@ -58,15 +60,21 @@ export function itemActions(input: ItemActionsInput) {
   // T、菜单的「放进分类」：小面板贴着批量工具栏上的标签按钮（多选时），不然贴着那一行的（滚出去了就贴着详情工具栏上的）
   const fileFrom = (targets: Items) => {
     const [one] = targets;
+    // 大图盖着墙时，墙上那一格的按钮在，但看不见
     const anchor =
       one &&
       ((targets.length > 1 && document.querySelector<HTMLElement>('.list-pane .tb [data-act="cat"]')) ||
-        document.querySelector<HTMLElement>(`[data-item-id="${one.id}"] [data-act="cat"]`) ||
+        (!photo?.open && document.querySelector<HTMLElement>(`[data-item-id="${one.id}"] [data-act="cat"]`)) ||
         document.querySelector<HTMLElement>('.detail-body [data-act="cat"]'));
     if (anchor) filing.pick(targets, anchor);
   };
 
   const listKey = (which: ListKey) => {
+    if (photo?.open) {
+      if (which === 'up' || which === 'down') return photo.scroll(which === 'down' ? 1 : -1);
+      if (which === 'open') return closeDetail();
+      if (which === 'larger' || which === 'smaller' || which === 'normal') return;
+    }
     if (isStep(which)) onStep();
     if (which === 'normal') return zoomTo('start');
     if (which === 'larger' || which === 'smaller') return zoomBy(which === 'larger' ? 1 : -1);
@@ -85,7 +93,11 @@ export function itemActions(input: ItemActionsInput) {
     else if (isStep(which)) picking.step(which);
     // 多选着按空格、↩：详情关着就打开（里面是叠起来的卡片），开着时空格关上
     else if (detail !== null) which === 'toggle' && closeDetail();
-    else if (picking.lead !== null) browse.open(picking.lead);
+    else if (picking.lead !== null) {
+      // 图片墙上点开的是一张图，没有叠起来的卡片：退回只看这一张
+      if (photo) picking.clear();
+      browse.open(picking.lead);
+    }
   };
 
   const menuOf = (targets: Items, files: MediaFiles) =>

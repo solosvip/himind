@@ -114,7 +114,7 @@ export function shownRatio(p: PhotoSize): number {
 }
 
 /** 和 like 同一个奇偶：摆正中时两边留白一样，不差半个点 */
-const even = (n: number, like: number) => {
+export const evenLike = (n: number, like: number) => {
   const whole = Math.round(n);
   return (whole - like) % 2 ? whole - 1 : whole;
 };
@@ -122,7 +122,7 @@ const even = (n: number, like: number) => {
 /** 很小的图在一块 w × h 的底里：不超过原来大小，四周留出空 */
 export function smallIn(p: PhotoSize, w: number, h: number): Rect {
   const k = Math.min(1, (w * SMALL_FILL) / p.w, (h * SMALL_FILL) / p.h);
-  const [a, b] = [even(p.w * k, w), even(p.h * k, h)];
+  const [a, b] = [evenLike(p.w * k, w), evenLike(p.h * k, h)];
   return { x: (w - a) / 2, y: (h - b) / 2, w: a, h: b };
 }
 

@@ -1,0 +1,36 @@
+/* 图片墙上点开一张（图片页第 01 张）：墙淡掉，图从那一格长大（photo-detail 那一层），详情那一栏只剩工具栏和最底下那一条，浮在图上面。
+   这一栏和 .stage 一样宽，侧栏收着时伸到窗口最左边；空着的地方点得到底下的图和空白 */
+.detail-pane[data-kind='photo'] {
+  --col-w: 100%;
+  --col-pad: var(--row-x);
+  position: absolute;
+  inset: 0 0 0 var(--block-inset);
+  pointer-events: none;
+}
+.detail-pane[data-kind='photo'] > .detail-inner { width: 100%; }
+.win[data-sidebar='closed'] .detail-pane[data-kind='photo'] { margin-left: calc(-1 * (var(--win-inset) + var(--block-inset))); }
+.win[data-sidebar='closed'] .detail-pane[data-kind='photo'] .tb { --tb-min-l: calc(var(--traffic-room) + var(--win-inset) + var(--block-inset)); }
+.detail-pane[data-kind='photo'] .scroller { display: none; }
+.detail-pane[data-kind='photo'] .pane-foot { pointer-events: auto; }
+/* 第几张：一样宽的数字，翻的时候旁边不跟着晃 */
+.detail-pane[data-kind='photo'] .tb-h { color: var(--c-text-2); font: var(--type-ui); font-variant-numeric: tabular-nums; }
+
+/* 进出：工具栏淡入淡出，最底下那一条从窗口底边升上来、落下去 */
+.detail-pane[data-kind='photo'] .tb { transition: opacity var(--dur-control) var(--ease-out); }
+.detail-pane[data-kind='photo'] .pane-foot { transition: transform var(--dur-layout) var(--ease-layout), opacity var(--dur-control) var(--ease-out); }
+.win[data-detail='none'] .detail-pane[data-kind='photo'] .tb { opacity: 0; }
+.win[data-detail='none'] .detail-pane[data-kind='photo'] .pane-foot { transform: translateY(100%); }
+@starting-style {
+  .detail-pane[data-kind='photo'] .tb { opacity: 0; }
+  .detail-pane[data-kind='photo'] .pane-foot { transform: translateY(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .win[data-detail='none'] .detail-pane[data-kind='photo'] .pane-foot { transform: none; opacity: 0; }
+  @starting-style {
+    .detail-pane[data-kind='photo'] .pane-foot { transform: none; opacity: 0; }
+  }
+}
+
+/* 墙：点开时淡掉、藏起来（按钮也点不到），缩回时淡回来 */
+.win[data-photos] .list-pane { transition: opacity var(--dur-control), visibility 0s; }
+.win[data-detail='photo'] .list-pane { opacity: 0; visibility: hidden; transition: opacity var(--dur-control), visibility 0s var(--dur-control); }

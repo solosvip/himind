@@ -20,6 +20,7 @@ import { FileDetail, VideoDetail } from '../../media-detail';
 import { NoteDetail } from '../../note-detail';
 import { RedditDetail } from '../../reddit-detail';
 import { InfoBar, ItemInfo } from '../../item-info';
+import { PhotoFacts } from '../../photo-detail';
 import { ArticlePage } from '../../original-page';
 import { WebDetail, WebViewSwitch } from '../../web-detail';
 import { useGrown } from '../../knowledge';
@@ -33,7 +34,6 @@ import { TweetDetail } from '../../tweet-detail';
 import { detailInfo } from './detailInfo';
 import type { Filing } from './useFiling';
 import { useDetailMenu } from './detailMenu';
-import type { Layout } from './layout';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { Pane } from './Pane';
 
@@ -45,7 +45,8 @@ export interface DetailPaneProps {
   pane: RefObject<HTMLElement | null>;
   inner: RefObject<HTMLDivElement | null>;
   open: boolean;
-  mode: Layout['mode'];
+  /** 铺满着窗口 */
+  filled: boolean;
   canFull: boolean;
   categories: Categories;
   onClose(): void;
@@ -78,12 +79,13 @@ export interface DetailPaneProps {
   onOpenFile(item: Item): void;
   /** 存到知识库 */
   onKb(item: Item): void;
+  /** 在图片墙上点开的一张（图片页第 01 张）：图画在 photo-detail 那一层，这里只有工具栏（写第几张）和最底下那一条；别的来源是 null */
+  photo: { title: string } | null;
 }
 
 export function DetailPane(props: DetailPaneProps) {
   const key = useKeyText();
-  const { mode } = props;
-  const { shown } = props;
+  const { shown, photo, filled } = props;
   const scroller = useRef<HTMLDivElement>(null);
   useDetailHits(scroller, shown && !props.picked ? props.marks : undefined, shown?.id, props.quoted);
   const menu = useDetailMenu((at, extra) => shown && props.onMenu(shown, at, extra));
@@ -103,7 +105,7 @@ export function DetailPane(props: DetailPaneProps) {
     <section
       ref={props.pane}
       className="pane detail-pane"
-      data-kind={note || source?.look === 'video' ? 'media' : source?.original ? 'page' : source?.id === 'web' ? 'web' : undefined}
+      data-kind={photo ? 'photo' : note || source?.look === 'video' ? 'media' : source?.original ? 'page' : source?.id === 'web' ? 'web' : undefined}
       aria-hidden={props.open ? undefined : true}
     >
       <div ref={props.inner} className="detail-inner">
@@ -124,27 +126,30 @@ export function DetailPane(props: DetailPaneProps) {
         )}
         {shown && info && !props.picked && (
           <Pane
-            key={shown.id}
+            // 图片墙上换一张：工具栏和底下那一条不重画，只换字
+            key={photo ? 'photo' : shown.id}
             scrollerRef={scroller}
             {...menu}
             className="detail-body"
             left={
               <Capsule>
-                <CapButton icon="close" label="关闭" shortcut={mode === 'full' ? undefined : 'Esc'} onClick={props.onClose} />
+                <CapButton icon="close" label="关闭" shortcut={filled ? undefined : 'Esc'} onClick={props.onClose} />
                 {props.canFull && (
                   <CapButton
                     className="cap-full"
-                    icon={mode === 'full' ? 'shrink' : 'expand'}
-                    label={mode === 'full' ? '恢复分栏' : '铺满窗口阅读'}
-                    shortcut={mode === 'full' ? 'Esc' : key('toggleFull')}
+                    icon={filled ? 'shrink' : 'expand'}
+                    label={photo ? (filled ? '退出铺满' : '铺满窗口') : filled ? '恢复分栏' : '铺满窗口阅读'}
+                    shortcut={filled ? 'Esc' : key('toggleFull')}
                     onClick={props.onToggleFull}
                   />
                 )}
               </Capsule>
             }
-            titleAfter="[data-author-head]"
+            titleAfter={photo ? undefined : '[data-author-head]'}
             title={
-              shown.needsCompletion || source?.local ? undefined : (
+              photo ? (
+                photo.title
+              ) : shown.needsCompletion || source?.local ? undefined : (
                 <>
                   {source?.bySite ? (
                     <SiteIcon src={shown.avatar} icon={source.icon} />
@@ -183,9 +188,9 @@ export function DetailPane(props: DetailPaneProps) {
               )
             }
             // 只有链接、内容还没存下的（needsCompletion）没有可记的
-            foot={shown.needsCompletion ? undefined : <InfoBar {...info} />}
+            foot={shown.needsCompletion ? undefined : <InfoBar {...info} lead={photo && <PhotoFacts item={shown} />} />}
           >
-            {source?.look === 'file' ? (
+            {photo ? null : source?.look === 'file' ? (
               // 文件自己排那一栏（MD 够宽时左边多一栏目录，正文那一栏还在正中）
               <FileDetail item={shown} shell={props.shell} findFile={props.findFile} onOpenFile={props.onOpenFile} />
             ) : (

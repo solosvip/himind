@@ -35,9 +35,11 @@ export interface BrowseInput {
   mode: Layout['mode'];
   motion: { place(): void; swap(dir: number): void };
   closeDetail(): void;
+  /** ↑↓、← → 到头了，再没有下一条 */
+  edge(dir: 1 | -1): void;
 }
 
-export function useBrowse({ feed, items, nav, here, listed, splitFits, mode, motion, closeDetail }: BrowseInput) {
+export function useBrowse({ feed, items, nav, here, listed, splitFits, mode, motion, closeDetail, edge }: BrowseInput) {
   const list = useRef<ItemListHandle>(null);
   const [cursor, setCursor] = useState<{ page: string; id: number } | null>(null);
   const viewing = useRef<number | null>(null);
@@ -72,7 +74,12 @@ export function useBrowse({ feed, items, nav, here, listed, splitFits, mode, mot
     const vertical = eye && !first ? list.current?.vertical : undefined;
     const below = vertical ? vertical(from, dir) : undefined;
     const to = below === undefined ? rows()[first ? at : at + dir] : below === null ? undefined : rows().find((one) => one.id === below);
-    if (!to) return;
+    if (!to) {
+      const { start, total } = feed.snapshot();
+      const next = start + at + dir;
+      if (next < 0 || next >= total) edge(dir);
+      return;
+    }
     if (nav.detail !== null) open(to.id);
     else setCursor({ page: here, id: to.id });
     // 铺满时列表藏着、压得很窄，不在那里白算一遍行高：退回分栏时再滚（下面那个 effect）

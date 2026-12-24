@@ -1,68 +1,19 @@
 # 网页检查：拖进来的图片那一栏（图片页第 01 张；browserCheck.sh 拼进来跑，用 browserCheck.sh 里的 open_shell 和 $S）。
 # 图片墙：每行一样高、左右顶到边、缝都是 16，图不变形；平时只有图没有字，指到了才有名字和日期；调大调小每张滑过去、连按不跳；
-# 点开右边是图、标题是文件名、没有作者那一行，点图看大图；搜索结果里名字一直露着；几千张只画看得见的那些，跨月的标题停在工具栏下面。
+# 搜索结果里名字一直露着；几千张只画看得见的那些，跨月的标题停在工具栏下面。点开一张以后的在 photoOpen.sh。
 ab set viewport 1440 900 >/dev/null
 open_shell "?sources=all&photos=40"
-ab eval "$(cat <<'JS'
-window.__pw = (() => {
-  const S = window.__shell, F = window.__fakeShell;
-  const cards = () => S.$$('.photo-tile');
-  const item = (card) => F.items.find((one) => one.id === Number(card.dataset.itemId));
-  const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
-  // 一行一行：顶在同一个高度的算一行，从左到右
-  const lines = () => {
-    const rows = new Map();
-    for (const card of cards()) { const b = box(card); rows.set(b.y, [...(rows.get(b.y) ?? []), b]); }
-    return [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, row]) => row.sort((a, b) => a.x - b.x));
-  };
-  // 哪里没对齐：左右两边、一行里的高、左右的缝、上下的缝（中间隔着月份标题的不算；一个月最后剩一两张的可以不顶满）、不是整数点
-  const crooked = () => {
-    const all = lines(), wall = box(S.$('.row-wall-inner')), out = [];
-    all.forEach((row, k) => {
-      const last = row.at(-1), under = all[k + 1];
-      const inside = under && under.length > 1 && under[0].y - row[0].bottom === 16;
-      if (row[0].x !== wall.x) out.push(['左', k, row[0].x - wall.x]);
-      if (last.right > wall.right || (inside && last.right !== wall.right)) out.push(['右', k, last.right - wall.right]);
-      if (new Set(row.map((b) => b.h)).size > 1) out.push(['高', k]);
-      row.slice(1).forEach((b, i) => b.x - row[i].right !== 16 && out.push(['缝', k, b.x - row[i].right]));
-      if (under && under[0].y - row[0].bottom !== 16 && under[0].y - row[0].bottom < 60) out.push(['上下', k, under[0].y - row[0].bottom]);
-      if (row.some((b) => [b.x, b.y, b.w, b.h].some((n) => !Number.isInteger(n)))) out.push(['不是整数', k]);
-    });
-    return out;
-  };
-  // 图变没变形：小图那一张照原图比例铺满（长截图只露上半截，不算）
-  const bent = () => cards().filter((card) => {
-    const b = box(card), m = item(card).media[0];
-    return m.width / m.height > 0.42 && Math.abs(Math.log(b.w / b.h / (m.width / m.height))) > 0.04;
-  }).map((card) => item(card).lead);
-  const detail = () => S.$('.detail-pane .detail-body:not(.detail-ghost) .note-detail');
-  const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
-  const zoom = (code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, metaKey: true, bubbles: true }));
-  // 整面墙多高：图越大越高（只看头一行不准，它在相邻两档里可能正好一样高）
-  const tall = () => box(S.$('.row-wall-inner')).h;
-  // 正在滑的那一下（悬停的淡入淡出不算）
-  const slides = () => cards().flatMap((card) => card.getAnimations()).filter((one) => String(one.effect.getKeyframes()[0]?.transform).includes('scale'));
-  const still = () => slides().length === 0 && !S.$('.row-wall[data-moving]');
-  // 选中的是第几张（从 0 起）
-  const chosen = () => cards().findIndex((card) => card.hasAttribute('data-selected'));
-  return { cards, item, box, lines, crooked, bent, detail, frame, zoom, tall, slides, still, chosen };
-})();
-JS
-)" >/dev/null
+ab eval "$(cat $here/photoHelpers.js)" >/dev/null
 P=window.__pw
 ab eval "$S.\$('.sb-nav [data-source=\"image\"]').click()" >/dev/null
 expect "侧栏「图片」点进去是图片墙，图上没有标题、作者那两行（防：照图文卡片画）" \
   "$P.cards().length > 4 && !$S.\$('.photo-tile .card-title, .photo-tile .card-meta') || String($P.cards().length)"
-expect "分着栏也一行行对齐：左右顶到边、一行一样高、缝都是 16、全是整数点（防：右边参差、上下两行错半个点）" \
-  "$P.lines().length > 2 && $P.crooked().length === 0 || JSON.stringify($P.crooked())"
 expect "一般的图不变形、几乎不裁" "$P.bent().length === 0 || $P.bent().join('、')"
 
-# —— 关掉详情，整面墙
-ab eval "$S.\$('.detail-body [aria-label=\"关闭\"]').click()" >/dev/null
-expect "关掉详情：墙铺满这一栏，还是对齐的，左右一样宽" \
-  "(() => { const wall = $P.box($S.\$('.row-wall-inner')), pane = $P.box($S.\$('.list-pane')); \
-    return $S.detail() !== 'split' && $P.still() && $P.crooked().length === 0 && innerWidth - wall.right === $S.px('--row-x') && wall.w > 1000 \
-      || JSON.stringify([$S.detail(), $P.crooked(), wall, pane]); })()"
+expect "进来就是整面墙，不自己打开第一张；每行一样高、左右顶到边一样宽、缝都是 16、全是整数点（防：右边参差、上下两行错半个点）" \
+  "(() => { const wall = $P.box($S.\$('.row-wall-inner')); \
+    return $S.detail() === 'none' && $P.still() && $P.lines().length > 2 && $P.crooked().length === 0 \
+      && innerWidth - wall.right === $S.px('--row-x') && wall.w > 1000 || JSON.stringify([$S.detail(), $P.crooked(), wall]); })()"
 expect "特别扁的自己占一整行" "(() => { const wide = $P.cards().find((card) => $P.item(card).lead.startsWith('全景长卷')); if (!wide) return '没画出来'; \
   const b = $P.box(wide), wall = $P.box($S.\$('.row-wall-inner')); return b.w === wall.w && b.h > 100 || JSON.stringify(b); })()"
 expect "左下角写 GIF、长图，别的不写" "$P.cards().every((card) => { const tag = card.querySelector('.photo-kind')?.textContent ?? '', lead = $P.item(card).lead; \
@@ -114,25 +65,6 @@ expect "收起侧栏：图一次滑到位，停下来左右离窗口边一样宽
     return $P.slid > 3 && $P.still() && even && $P.crooked().length === 0 \
     || JSON.stringify([$P.slid, wall, $P.crooked()]); })()"
 ab eval "$S.\$('[aria-label=\"显示侧栏\"]').click()" >/dev/null
-
-# —— 点开
-expect "侧栏开回来，墙停稳" "$P.still() && $P.tall() === $P.was || String($P.tall())"
-ab eval "$P.first = $P.cards()[0]; $P.first.click()" >/dev/null
-expect "点一张：右边开详情，大标题是文件名，没有作者那一行（防：空头像、空名字占一行）" \
-  "$P.detail()?.querySelector('.note-title')?.textContent === $P.item($P.first).lead && !$P.detail().querySelector('.note-author') \
-  || JSON.stringify([!!$P.detail(), $P.detail()?.querySelector('.note-title')?.textContent])"
-expect "详情里的图是原图的比例" \
-  "(() => { const img = $P.detail()?.querySelector('img'), media = $P.item($P.first).media[0]; if (!img) return 'no img'; \
-    const r = img.getBoundingClientRect(); \
-    return Math.abs(r.width / r.height - media.width / media.height) < 0.02 || JSON.stringify([r.width, r.height, media.width, media.height]); })()"
-ab press ArrowRight >/dev/null
-expect "→ 到下一张，右边跟着换" "$P.chosen() === 1 && $P.detail()?.querySelector('.note-title')?.textContent === $P.item($P.cards()[1]).lead || String($P.chosen())"
-ab press ArrowLeft >/dev/null
-expect "← 回上一张" "$P.chosen() === 0 || String($P.chosen())"
-ab eval "$P.detail().querySelector('.note-zoom').click()" >/dev/null
-expect "点图：看大图打开" "!!$S.\$('.qv')"
-ab press Escape >/dev/null
-expect "Esc 关掉看大图，详情还开着" "!$S.\$('.qv') && $S.detail() === 'split'"
 
 # —— 几千张
 open_shell "?sources=all&photos=3000"

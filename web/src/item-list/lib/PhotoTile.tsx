@@ -1,14 +1,15 @@
 // 图片墙上的一张（图片页第 01 张，照原型「一行行对齐」）：平时只有图、没有字；指到了，名字和日期淡淡压在图的底部，右上角出按钮。
 // 摆在哪、多大由墙算（long-list 的 RowWall、photoRows.ts）；很长的截图只露上半截，左下角写「长图」；很小的图不放大，四周垫一块底。
 // 小图先垫着，格子大了再盖上清楚的一份（photoSrc）；动图平时停着第一格，指到了才盖上会动的原文件。搜索结果里名字一直露着，搜到的词标黄。
-// 选中的那一圈、右上角的星和按钮和别的图墙一样（wallCard.css、CardCorner.tsx）。
-import { useState } from 'react';
+// 选中的那一圈、右上角的星和按钮和别的图墙一样（wallCard.css、CardCorner.tsx）。点开的那张大图在外面时，这一格空着（photoSpot.ts）。
+import { useRef, useState } from 'react';
 import { localOriginal, photoSrc, type Item } from '../../bridge';
 import type { PhotoBox } from '../../long-list';
 import { Marked, Picture } from '../../parts';
 import { dateText } from '../../shared';
 import { CardCorner } from './CardCorner';
 import { photoName } from './photoName';
+import { usePhotoFrame } from './photoSpot';
 import type { RowActions } from './RowButtons';
 import './photoTile.css';
 
@@ -27,9 +28,13 @@ export function PhotoTile({ item, box, now, actions, marks }: { item: Item; box:
   const at = inner && { inset: 'auto', left: inner.x, top: inner.y, width: inner.w, height: inner.h };
   const tight = box.w < TIGHT.w || box.h < TIGHT.h;
   const name = photoName(item.lead);
+  const frame = useRef<HTMLDivElement>(null);
+  const away = usePhotoFrame(item.id, frame);
   return (
     <div
+      ref={frame}
       className="card-img photo-frame"
+      data-away={away || undefined}
       data-kind={box.kind}
       data-tight={tight || undefined}
       data-named={marks ? '' : undefined}

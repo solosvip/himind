@@ -7,7 +7,8 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { animate, tokenMs, tokenPx, tokenText } from '../../parts';
 import type { Layout } from './layout';
 
-export function useDetailMotion<T extends { id: number }>(mode: Layout['mode'], item: T | null, page: string) {
+/** wall：这一页是图片墙，开着的那张画在 photo-detail 那一层 */
+export function useDetailMotion<T extends { id: number }>(mode: Layout['mode'], item: T | null, page: string, wall: boolean) {
   const pane = useRef<HTMLElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [uncovering, setUncovering] = useState(false);
@@ -18,8 +19,8 @@ export function useDetailMotion<T extends { id: number }>(mode: Layout['mode'], 
   const swapping = useRef<number | null>(null);
 
   // 关上以后内容先留着，等淡出放完
-  const last = useRef(item);
-  if (item) last.current = item;
+  const last = useRef<{ item: T; page: string; wall: boolean } | null>(null);
+  if (item) last.current = { item, page, wall };
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (item) return;
@@ -35,7 +36,8 @@ export function useDetailMotion<T extends { id: number }>(mode: Layout['mode'], 
   useLayoutEffect(() => {
     const was = before.current;
     before.current = { mode, page };
-    if (was.mode === mode) return;
+    // 图片墙上点开的一张：长大、缩回是图自己的事（photo-detail），工具栏和底下那一条的进出写在 photoPane.css
+    if (was.mode === mode || mode === 'photo' || was.mode === 'photo') return;
     const arrived = placed.current;
     placed.current = false;
     const timing = { duration: tokenMs('--t-layout'), easing: tokenText('--ease-layout') };
@@ -47,8 +49,12 @@ export function useDetailMotion<T extends { id: number }>(mode: Layout['mode'], 
     else if (mode === 'none' && was.mode === 'split') animate(body, [{ opacity: 1 }, { opacity: 0, transform: `translateX(${tokenPx('--sp-16')}px)` }], timing);
   }, [mode, page]);
 
+  // 进出图片墙时上一页那条不留（一边是大图、一边是分栏，留着会冒出另一边的工具栏）。别的来源留着：搜索换一个词，
+  // 结果还没回来的那一下详情拆掉重搭，原版要重新装一遍
+  const kept = last.current;
+  const shown = item ?? (kept && (kept.page === page || (!kept.wall && !wall)) ? kept.item : null);
+  const shownId = shown?.id ?? null;
   // 换上的那一条从 swap 说的那边淡入；只动内容，工具栏不动
-  const shownId = (item ?? last.current)?.id ?? null;
   useLayoutEffect(() => {
     const dir = swapping.current;
     swapping.current = null;
@@ -71,7 +77,7 @@ export function useDetailMotion<T extends { id: number }>(mode: Layout['mode'], 
     const box = inner.current;
     const old = box?.querySelector<HTMLElement>(':scope > .detail-body:not(.detail-ghost)');
     const oldScroller = old?.querySelector<HTMLElement>(':scope > .scroller');
-    if (!box || !old || !oldScroller || mode === 'none') return;
+    if (!box || !old || !oldScroller || mode === 'none' || mode === 'photo') return;
     for (const ghost of box.querySelectorAll(':scope > .detail-ghost')) ghost.remove();
     const ghost = old.cloneNode(true) as HTMLElement;
     ghost.classList.add('detail-ghost');
@@ -105,5 +111,5 @@ export function useDetailMotion<T extends { id: number }>(mode: Layout['mode'], 
     });
   };
 
-  return { pane, inner, shown: item ?? last.current, uncovering, placing, close, place, swap };
+  return { pane, inner, shown, uncovering, placing, close, place, swap };
 }

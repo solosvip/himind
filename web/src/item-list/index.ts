@@ -4,6 +4,7 @@ export { PhotoTile } from './lib/PhotoTile';
 export { photoName } from './lib/photoName';
 export { PhotoSizeControl } from './lib/PhotoSizeControl';
 export { zoomBy, zoomTo } from './lib/photoZoom';
+export { photoSpot, setPhotosAway, type PhotoSpot } from './lib/photoSpot';
 export { setWechatLook, startWechatLook, useWechatLook, type ArticleLook } from './lib/articleLook';
 export type { ItemListHandle, ItemListProps, PickHow } from './lib/ItemList';
 export type { RowActions } from './lib/RowButtons';

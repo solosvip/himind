@@ -6,3 +6,6 @@ export { Carousel } from './lib/Carousel';
 export type { CarouselProps } from './lib/Carousel';
 export { frameRatio } from './lib/NoteDetail';
 export type { NoteRestore } from './lib/noteLost';
+// 图片页放大看（photo-detail）也要这一条的图和备份、原件丢了时写什么
+export { useNote } from './lib/useNote';
+export { lostLabel, restoreAction } from './lib/noteLost';

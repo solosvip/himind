@@ -7,7 +7,7 @@ import type { DetailMedium, Post, Shell } from '../../bridge';
 import { downloadFile, imageFileEntries, removeFile, restoreEntries } from '../../media-files';
 import type { MenuEntry } from '../../parts';
 import { formatEntries, saveImage } from './saveImage';
-import { articleFrom, postFrom, type ViewFrom } from './viewerModel';
+import { articleFrom, postFrom, type ViewFrom, type ViewImage } from './viewerModel';
 import { viewImages } from './viewerStore';
 
 /** 详情里没有换图这回事：拿不到了提示条说一声就够了 */
@@ -17,16 +17,20 @@ const stay = () => {};
 export function imageEntries(shell: Shell, { images, index }: ViewFrom, from: HTMLElement | null): MenuEntry[] {
   const image = images[index];
   if (!image) return [];
-  const view: MenuEntry = { label: '查看大图', icon: 'expand', onSelect: () => viewImages(images, index, from) };
+  return [{ label: '查看大图', icon: 'expand', onSelect: () => viewImages(images, index, from) }, ...imageFileRows(shell, image)];
+}
+
+/** 除了「查看大图」的那几项：图片页放大看着时已经是大图了 */
+export function imageFileRows(shell: Shell, image: ViewImage): MenuEntry[] {
   const restore = restoreEntries(image.file?.item ?? image.original, { image: image.file?.name });
-  if (image.src === null) return [view, ...restore];
+  if (image.src === null) return restore;
   const exporting: MenuEntry = image.clip
     ? { label: '导出动图', icon: 'export', onSelect: () => void saveImage(shell, image, 'mp4', stay) }
     : { label: '导出图片', icon: 'export', submenu: formatEntries(shell, image, stay) };
   const { file } = image;
   const name = image.clip ? '动图' : '图片';
   const run = { download: () => file && void downloadFile(shell, file, name), remove: () => file && void removeFile(shell, file, name) };
-  return [view, ...restore, ...imageFileEntries(image.clip ? 'clip' : 'image', file?.state ?? null, run, exporting)];
+  return [...restore, ...imageFileEntries(image.clip ? 'clip' : 'image', file?.state ?? null, run, exporting)];
 }
 
 /** 推文自己的第 media 张（视频、在下的、没下成的没有这几项）；item 是详情开着的那一条收藏，认文件用 */

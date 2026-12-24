@@ -13,6 +13,8 @@ import { useKeyText } from '../../shortcuts';
 import './infoBar.css';
 
 export interface InfoBarProps {
+  /** 最左头先写的（图片放大看时：名字、尺寸、日期） */
+  lead?: ReactNode;
   categories: readonly ShownCategory[];
   /** AI 自动放进去、还没点确认的是哪几个（分类编号），点标记确认 */
   byAI: readonly number[];
@@ -39,11 +41,12 @@ export interface InfoBarProps {
 
 export function InfoBar(props: InfoBarProps) {
   const { categories, byAI, confirm, maybe, accept, refuse, openCategory, removeFrom, addTo } = props;
-  const { reasons, addReason, removeReason, copy, reveal, kb } = props;
+  const { reasons, addReason, removeReason, copy, reveal, kb, lead } = props;
   const key = useKeyText();
   return (
     // 分类、原因不是收藏的字，从搜索结果点开时不标黄（待定第 44 张）
     <footer className="info-bar" aria-label="我记的" data-no-hits="">
+      {lead}
       <Group
         row="categories"
         name="分类"
