@@ -25,7 +25,7 @@ extension Library {
                              wechatAutoSave: try wechatAutoSave(), inboxTweetAutoSave: try inboxTweetAutoSave(),
                              xhsAutoSave: try xhsAutoSave(), douyinAutoSave: try douyinAutoSave(),
                              redditAutoSave: try redditAutoSave(), youtubeAutoSave: try youtubeAutoSave(),
-                             webDot: try webDot(), webDotHidden: try webDotHidden())
+                             webDot: try webDot(), webDotHidden: try webDotHidden(), photoFiling: try photoFiling())
     }
 
     /// 改几项。有一项不对（图片质量不在 70～95 里、纸的名字写法不对、不透明度不在 0～100 里、不认识或下不了的来源）回 Rejection，什么都不改
@@ -61,6 +61,7 @@ extension Library {
         if let on = change.youtubeAutoSave { try setYoutubeAutoSave(on) }
         if let on = change.webDot { try setWebDot(on) }
         if let site = change.webDotRestore { try restoreWebDot(on: site) }
+        if let on = change.photoFiling { try setPhotoFiling(on) }
         return try settings()
     }
 

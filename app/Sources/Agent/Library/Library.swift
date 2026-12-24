@@ -54,6 +54,8 @@ actor Library {
     nonisolated let semanticBell = Bell()
     /// 有新排上等着判断该放哪个分类的、快速决策换了模型：按一下，自动放分类那件活（AutoFiler）醒过来
     nonisolated let filingBell = Bell()
+    /// 图片的画面算好了、分类改过了、打开了图片自动归类：按一下，照画面归类那件活（PhotoFiler）醒过来
+    nonisolated let photoBell = Bell()
     /// 模型设置改过了：「拆」和「沉淀」停住的队伍接上（Library+AIModels）
     nonisolated let splitBell = Bell()
     /// 知识库改过了、有一件拆完了、停下了：按一下，归进知识树那件活（Settler）醒过来去看有没有要归的、要写的
@@ -105,7 +107,10 @@ actor Library {
         try Self.backfillSearch(database, root: root, timeZone: timeZone, sources: sources)
         Self.moveWechatNotes(database, root: root, sources: sources)
         // 以前就存过图片的，图片那一套分类这时补上（ImageCategories）；没建成下回打开再来，不挡着开库
-        do { _ = try database.startImageCategories(at: startedAt) } catch { AgentLog.write("图片的分类没建上：\(error)") }
+        do {
+            _ = try database.startImageCategories(at: startedAt)
+            try database.describeImageCategories(at: startedAt)
+        } catch { AgentLog.write("图片的分类没建上：\(error)") }
         Self.clearUnfinishedFile(database, root: root)
         Self.clearDiscarded(root: root)
         semanticIndex = try SemanticIndex(folder: root.appending(path: Area.database.rawValue).appending(path: SemanticIndex.folderName))

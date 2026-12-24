@@ -23,8 +23,14 @@ window.__sets = (() => {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const toasts = () => $$('.toast:not([data-leaving]) .toast-message').map((one) => one.textContent);
+  const menu = (name) => {
+    const at = { bubbles: true, cancelable: true, clientX: 90, clientY: S.box(row(name)).top + 10 };
+    row(name).dispatchEvent(new MouseEvent('contextmenu', at));
+  };
+  const choose = (name) => $$('.menu:not([data-leaving]) .menu-item').find((one) => one.querySelector('.menu-name')?.textContent === name)?.click();
+  const hint = () => $('.panel textarea')?.placeholder ?? '';
   const list = (id) => (F.items.find((one) => one.id === id).categories ?? []).map((n) => F.categories.find((one) => one.id === n));
-  return { names, row, count, go, shared, same, picks, pick, press, type, toasts, list };
+  return { names, row, count, go, shared, same, picks, pick, press, type, toasts, menu, choose, hint, list };
 })();
 JS
 )" >/dev/null
@@ -48,6 +54,12 @@ ab eval "$K.type($S.\$('.sb-edit'), $K.same())" >/dev/null
 ab press Enter >/dev/null
 expect "在图片里新建一个和推文那边同名的：建得成，去看它，只在图片这一套里多出来" \
   "$K.names() === '$own、' + $K.same() && $S.title() === $K.same() && window.__fakeShell.categories.at(-1).source === 'image' || $K.names()"
+ab eval "$K.menu($K.same())" >/dev/null
+expect "右键它，菜单出来" "!!$S.\$('.menu:not([data-leaving]) .menu-item')"
+ab eval "$K.choose('分类说明')" >/dev/null
+expect "图片的分类说明，框里提示写画面（防：照推文那样写「不收什么」，图片认不得）" "$K.hint() === '收哪些画面，几样之间用顿号隔开' || $K.hint()"
+ab press Escape >/dev/null
+expect "收起说明" "!$S.\$('.panel')"
 ab eval "$K.go('x')" >/dev/null
 expect "从图片的一个分类点 X：到全部推文，左边还是原来那几个（防：右边空着说「没有这个分类」）" \
   "$S.title() === '全部推文' && $K.names() === $K.shared() || $S.title()"

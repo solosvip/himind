@@ -20,9 +20,12 @@ extension Library {
         }
     }
 
+    /// 图片、视频画面那几段的记号都用它开头，字的不会有
+    nonisolated static let mediaMark = "\u{1}"
+
     /// 认一张图、一个视频用的记号：位置加大小，文件换了（另挑了一档清晰度、重新下了）记号就变，要重算
     nonisolated static func mediaKey(_ media: Contents.Media, bytes: Int64) -> String {
-        "\u{1}\(media.kind):\(media.path)@\(bytes)"
+        mediaMark + "\(media.kind):\(media.path)@\(bytes)"
     }
 
     /// 视频里一帧的记号：视频的记号、#、第几秒
@@ -159,7 +162,10 @@ extension Library {
     /// 算好了：整条存进去（每段和它的向量，视频已经换成一帧一段）。算的时候它又改了的不存、回 false，回头照新的再算
     @discardableResult
     func storeSemantic(_ work: SemanticWork, passages: [(passage: Contents.Passage, vector: Data)]) throws -> Bool {
-        try semanticIndex.store(work.job, passages)
+        let stored = try semanticIndex.store(work.job, passages)
+        // 图片的画面算好了：照画面归类（Library+PhotoFiling）
+        if stored, passages.contains(where: { $0.passage.media != nil }) { photoBell.ring() }
+        return stored
     }
 
     /// 这条算不成（向量服务回错）：放到夜里那一遍，不挡着后面的

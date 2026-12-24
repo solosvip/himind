@@ -76,7 +76,7 @@ struct TestAgent {
                                            telegramBase: telegramBase, telegramRetry: .milliseconds(100), backupSecrets: backupSecrets,
                                            speechSecrets: speechSecrets, transcribeChunk: transcribeChunk, restic: restic,
                                            sftpCommand: sftpCommand, restart: restart, restoreRetry: restoreRetry, backfillPace: backfillPace,
-                                           semanticSources: semanticSources, embeddingScript: fakeEmbedding, embeddingIdle: embeddingIdle,
+                                           semanticSources: semanticSources, embeddingScript: fakeEmbedding, embeddingIdle: embeddingIdle, photoCalm: .zero,
                                            semanticRetry: .zero, speechSources: speechSources, speechScript: fakeSpeech, speechIdle: speechIdle,
                                            machine: { machine.state }, queueEvery: .seconds(3600),
                                            queueSlowPause: queueSlowPause, memory: memory, searchHold: searchHold, stallSwitch: stallSwitch,

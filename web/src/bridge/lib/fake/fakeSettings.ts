@@ -63,6 +63,7 @@ export interface FakeSettingsControls {
   /** 普通网页的小圆钮出不出现、右键关掉了的网站（网页这条线第 04 张） */
   webDot: boolean;
   webDotHidden: string[];
+  photoFiling: boolean;
   libraryPath: string;
   storage: Record<'items' | 'database' | 'cache' | 'models' | 'runtimes' | 'other', number>;
   /** 收藏里的媒体各占多少（统计页第 02 张；算在 storage.items 里面） */
@@ -146,6 +147,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     youtubeAutoSave: false,
     webDot: true,
     webDotHidden: [],
+    photoFiling: true,
     libraryPath: '/Users/me/himind资料库',
     storage: { items: 1.62 * 1024 * MB, database: 86 * MB, cache: 214 * MB, models: 0, runtimes: 0, other: 2 * MB },
     storageMedia: { image: 620 * MB, clip: 40 * MB, video: 900 * MB, avatar: 3 * MB },
@@ -202,6 +204,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     youtube_auto_save: controls.youtubeAutoSave,
     web_dot: controls.webDot,
     web_dot_hidden: [...controls.webDotHidden],
+    photo_filing: controls.photoFiling,
   });
   const storage = () => {
     const { measuring, measuredAt } = controls.storageCount;
@@ -240,7 +243,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     const { export_ask: exportAsk, export_folder: exportFolder, wechat_look: wechatLook, wechat_auto_save: autoSave } = fields as Record<string, unknown>;
     const { inbox_tweet_auto_save: tweetAutoSave, xhs_auto_save: xhsAutoSave, douyin_auto_save: douyinAutoSave } = fields as Record<string, unknown>;
     const { reddit_auto_save: redditAutoSave, youtube_auto_save: youtubeAutoSave } = fields as Record<string, unknown>;
-    const { web_dot: webDot, web_dot_restore: restore } = fields as Record<string, unknown>;
+    const { web_dot: webDot, web_dot_restore: restore, photo_filing: photoFiling } = fields as Record<string, unknown>;
     const bad = (error: string) => ({ status: 400, body: { error } });
     if (quality !== undefined && (!Number.isInteger(quality) || (quality as number) < MIN || (quality as number) > MAX)) return bad('图片质量应为 70～95 的整数');
     if (paper !== undefined && !isPaperName(paper)) return bad(`纸的名字只能是小写字母、数字、连字符：${String(paper)}`);
@@ -266,6 +269,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     if (redditAutoSave !== undefined && typeof redditAutoSave !== 'boolean') return bad('reddit_auto_save 要写 true 或 false');
     if (youtubeAutoSave !== undefined && typeof youtubeAutoSave !== 'boolean') return bad('youtube_auto_save 要写 true 或 false');
     if (webDot !== undefined && typeof webDot !== 'boolean') return bad('web_dot 要写 true 或 false');
+    if (photoFiling !== undefined && typeof photoFiling !== 'boolean') return bad('photo_filing 要写 true 或 false');
     if (restore !== undefined && typeof restore !== 'string') return bad('要恢复的网站要写域名（文字）');
     if (quality !== undefined) controls.imageQuality = quality as number;
     if (paper !== undefined) controls.paper = paper as string;
@@ -282,6 +286,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     if (redditAutoSave !== undefined) controls.redditAutoSave = redditAutoSave as boolean;
     if (youtubeAutoSave !== undefined) controls.youtubeAutoSave = youtubeAutoSave as boolean;
     if (webDot !== undefined) controls.webDot = webDot as boolean;
+    if (photoFiling !== undefined) controls.photoFiling = photoFiling as boolean;
     if (restore !== undefined) controls.webDotHidden = controls.webDotHidden.filter((site) => site !== restore);
     if (wanted !== undefined) {
       const kept = (kind: 'images' | 'videos') => MEDIA_SOURCES.map((one) => one.id).filter((id) => ticked(kind).includes(id));

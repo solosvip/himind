@@ -35,6 +35,7 @@ describe('后台回的设置页那几条网页都读得懂', () => {
       youtubeAutoSave: true,
       webDot: false,
       webDotHidden: ['juejin.cn', 'sspai.com'],
+      photoFiling: false,
     });
     // 旧后台没写改过的快捷键：算没改过；写的不是字：读不懂（待定第 40 张）
     expect(parseSettings({ ...samples.settings, shortcuts: undefined })?.shortcuts).toEqual({});
@@ -73,6 +74,8 @@ describe('后台回的设置页那几条网页都读得懂', () => {
     expect(parseSettings({ ...samples.settings, reddit_auto_save: 'on' })).toBeNull();
     expect(parseSettings({ ...samples.settings, youtube_auto_save: 1 })).toBeNull();
     expect(parseSettings({ ...samples.settings, web_dot: 'off' })).toBeNull();
+    expect(parseSettings({ ...samples.settings, photo_filing: undefined })).toMatchObject({ photoFiling: true });
+    expect(parseSettings({ ...samples.settings, photo_filing: 1 })).toBeNull();
     expect(parseSettings({ ...samples.settings, web_dot_hidden: [1] })).toBeNull();
   });
 
@@ -207,4 +210,6 @@ test('网页发给外框的设置页那几条和样例一样：读设置、改�
   expect(body()).toEqual({ web_dot: false });
   void shell.settings.change({ webDotRestore: 'sspai.com' });
   expect(body()).toEqual({ web_dot_restore: 'sspai.com' });
+  void shell.settings.change({ photoFiling: false });
+  expect(body()).toEqual({ photo_filing: false });
 });

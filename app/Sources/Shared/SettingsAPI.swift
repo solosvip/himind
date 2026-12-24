@@ -170,12 +170,15 @@ public enum SettingsAPI {
         /// 普通网页右下角的小圆钮出不出现（网页这条线第 04 张），默认出现；webDotHidden 是在网页上右键关掉了的那几个网站（域名），后关的在前
         public var webDot: Bool
         public var webDotHidden: [String]
+        /// 图片照画面自动归类（图片页第 02 张），默认开着；用的是语义搜索的模型，没开语义搜索时不归
+        public var photoFiling: Bool
 
         public init(imageQuality: Int, imageRatios: [Double], paper: String = SettingsAPI.defaultPaper, paperAlpha: [String: Int] = [:],
                     mediaDownload: MediaDownload = MediaDownload(enabled: false, sources: []), mediaSources: [MediaSource] = [], advanced: Bool = false,
                     shortcuts: [String: String] = [:], exportAsk: Bool = false, exportFolder: String = "", wechatLook: String = SettingsAPI.defaultWechatLook,
                     wechatAutoSave: Bool = false, inboxTweetAutoSave: Bool = false, xhsAutoSave: Bool = false, douyinAutoSave: Bool = false,
-                    redditAutoSave: Bool = false, youtubeAutoSave: Bool = false, webDot: Bool = true, webDotHidden: [String] = []) {
+                    redditAutoSave: Bool = false, youtubeAutoSave: Bool = false, webDot: Bool = true, webDotHidden: [String] = [],
+                    photoFiling: Bool = true) {
             self.imageQuality = imageQuality
             imageQualityMin = SettingsAPI.imageQualities.lowerBound
             imageQualityMax = SettingsAPI.imageQualities.upperBound
@@ -197,6 +200,7 @@ public enum SettingsAPI {
             self.youtubeAutoSave = youtubeAutoSave
             self.webDot = webDot
             self.webDotHidden = webDotHidden
+            self.photoFiling = photoFiling
         }
     }
 
@@ -225,10 +229,13 @@ public enum SettingsAPI {
         /// 普通网页的小圆钮出不出现；webDotRestore 是要恢复的那一个网站。不整个换掉名单：设置页开着时网页上又关了一个，换掉会把它丢了
         public var webDot: Bool?
         public var webDotRestore: String?
+        /// 图片照画面自动归类
+        public var photoFiling: Bool?
         public init(imageQuality: Int? = nil, paper: String? = nil, paperAlpha: [String: Int]? = nil, mediaDownload: MediaDownload? = nil, advanced: Bool? = nil,
                     shortcuts: [String: String]? = nil, exportAsk: Bool? = nil, exportFolder: String? = nil, wechatLook: String? = nil,
                     wechatAutoSave: Bool? = nil, inboxTweetAutoSave: Bool? = nil, xhsAutoSave: Bool? = nil, douyinAutoSave: Bool? = nil,
-                    redditAutoSave: Bool? = nil, youtubeAutoSave: Bool? = nil, webDot: Bool? = nil, webDotRestore: String? = nil) {
+                    redditAutoSave: Bool? = nil, youtubeAutoSave: Bool? = nil, webDot: Bool? = nil, webDotRestore: String? = nil,
+                    photoFiling: Bool? = nil) {
             self.imageQuality = imageQuality
             self.paper = paper
             self.paperAlpha = paperAlpha
@@ -246,6 +253,7 @@ public enum SettingsAPI {
             self.youtubeAutoSave = youtubeAutoSave
             self.webDot = webDot
             self.webDotRestore = webDotRestore
+            self.photoFiling = photoFiling
         }
     }
 

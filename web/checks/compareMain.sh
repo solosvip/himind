@@ -79,7 +79,7 @@ models_ready+=' && window.__fakeShell.ai.asked.some((one) => one.path === "/v1/a
 models_ready+=' && !window.__fakeShell.ai.local.searching && !document.querySelector(".settings [aria-busy]")'
 # 设置「AI 功能」：功能分配、收藏原因、视频转写、处理进度四样都读到了
 features_ready='!!document.querySelector(".settings [data-row=翻译] .select") && !!document.querySelector(".settings [data-group=收藏原因] .set-row")'
-features_ready+=' && !!document.querySelector(".settings [data-row=什么时候转] .select")'
+features_ready+=' && !!document.querySelector(".settings [data-row=什么时候转] .select") && !document.querySelector(".settings [data-row=图片自动归类] :disabled")'
 features_ready+=' && !!document.querySelector(".settings [data-group=处理进度] .set-label, .settings .q-card")'
 # 设置「备份」里「添加备份位置」弹出的菜单：点写着 text 的那一种（第 28 张工单）
 remote_menu='((text) => [...document.querySelectorAll(".menu:not([data-leaving]) [role=menuitem]")].find((m) => m.textContent.includes(text)).click())'

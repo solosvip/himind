@@ -1780,6 +1780,7 @@
     "youtube_auto_save": true,
     "web_dot": false,
     "web_dot_hidden": ["juejin.cn", "sspai.com"],
+    "photo_filing": false,
     "image_quality": 90,
     "image_quality_max": 95,
     "image_quality_min": 70,

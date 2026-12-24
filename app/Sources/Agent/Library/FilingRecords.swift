@@ -25,7 +25,7 @@ struct FilingRecords {
     }
 
     /// 还能让 AI 放的：还尚未归类、不在废纸篓里
-    private static let openSQL = "trashed_at IS NULL AND \(ItemPages.Scope.unsortedSQL)"
+    static let openSQL = "trashed_at IS NULL AND \(ItemPages.Scope.unsortedSQL)"
     /// 还有东西可问的：能放的，或者原因还没被用户动过的
     private var askableSQL: String {
         reasons ? "trashed_at IS NULL AND (\(ItemPages.Scope.unsortedSQL) OR id NOT IN (SELECT item_id FROM reason_touches))" : Self.openSQL

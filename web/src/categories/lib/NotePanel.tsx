@@ -70,7 +70,7 @@ export function NotePanel({ category, onSave, close }: NotePanelProps & { close(
           seen.current = true;
           event.target.setSelectionRange(event.target.value.length, event.target.value.length);
         }}
-        placeholder="收什么，不收什么"
+        placeholder={category.source === 'image' ? '收哪些画面，几样之间用顿号隔开' : '收什么，不收什么'}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !event.metaKey || isComposing(event.nativeEvent)) return;
