@@ -79,12 +79,13 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
   const [top, setTop] = useState(0);
   const ready = limbed !== null;
 
-  // 换了一处、或排好了第一遍：滚回上次看到的地方
+  // 换了一处、或排好了第一遍：滚回上次看到的地方。离开时再记一次：滚动事件晚一拍，点得快就没记上
   useLayoutEffect(() => {
     if (!ready) return;
-    const back = scrolled.get(id) ?? 0;
-    ref.current!.scrollTop = back;
-    setTop(Math.floor(ref.current!.scrollTop / TILE) * TILE);
+    const box = ref.current!;
+    box.scrollTop = scrolled.get(id) ?? 0;
+    setTop(Math.floor(box.scrollTop / TILE) * TILE);
+    return () => void scrolled.set(id, box.scrollTop);
   }, [id, ready, ref]);
 
   // 看得见的那一截，上下各多画一截

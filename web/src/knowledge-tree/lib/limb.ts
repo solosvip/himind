@@ -16,6 +16,10 @@ const FOOT = 116;
 const GAP = 26;
 const ROW = { low: 58, high: 76 };
 const MOST_LEAVES = 7;
+/** 左边竖写的名字占到哪（宽窗口、窄窗口）；下面那束线和组名都从它右边起 */
+const NAME_CLEAR = { wide: 100, narrow: 48 };
+/** 内容区窄到这个数，名字换小号（样式里同一档） */
+const NARROW = 760;
 /** 页面最矮按这么高排 */
 const LOWEST = 360;
 /** 组名的字号（样式里同一档） */
@@ -173,8 +177,10 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
   );
 
   const all = placed.reduce((sum, one) => sum + one.rows.reduce((some, row) => some + row.strands, 0), 0);
-  const spread = Math.min(1.35, 104 / Math.max(1, all));
-  const root = 178 * scale;
+  // 线束跟着窗口变细；中线在哪先照定稿，挤到名字底下就往右让
+  const spread = Math.min(1.35, (104 * scale) / Math.max(1, all));
+  const half = (all * spread) / 2;
+  const root = Math.max(178 * scale, (width > NARROW ? NAME_CLEAR.wide : NAME_CLEAR.narrow) + half);
   const bottom = height + 70;
   // 树干从左下角斜着进来，往上略微有弯
   const lean = (yy: number) =>
@@ -223,8 +229,8 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
     }
     if (!twig.node) continue;
     // 组名量过再放：它占的那一段里，自己那股线最高到哪，名字就坐在那上面
-    const left = 254 * scale;
-    const end = 262 * scale + measure(twig.node.name, NAME_SIZE, true) + (twig.count > FEW ? 44 : 4);
+    const left = Math.max(254 * scale, root + half + 14);
+    const end = left + 8 * scale + measure(twig.node.name, NAME_SIZE, true) + (twig.count > FEW ? 44 : 4);
     let sit = twig.y;
     for (const path of mine) {
       for (let i = 9; i < 15; i++) {

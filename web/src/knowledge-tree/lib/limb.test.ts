@@ -81,6 +81,18 @@ describe('一层那一页', () => {
     }
   });
 
+  it('左边竖写的名字那一竖条里没有线（防：线从名字上穿过去，读不清）', () => {
+    for (const [box, clear] of [[{ width: 1440, height: 900 }, 100], [{ width: 820, height: 700 }, 100], [{ width: 520, height: 400 }, 48]] as const) {
+      const out = lay(page(40, [], 30), box);
+      for (const strand of out.strands) {
+        for (let i = 0; i < strand.path.length; i += 2) {
+          // 名字停在每一屏的上半截；页面最底下那一屏，线束往左下角斜出去
+          if (strand.path[i + 1]! < out.height - box.height * 0.6) expect(strand.path[i], `${box.width}`).toBeGreaterThanOrEqual(clear - 8);
+        }
+      }
+    }
+  });
+
   it('排两回一样（防：每次打开线都换样子）', () => {
     const a = lay(page(3, [6])), b = lay(page(3, [6]));
     expect(a.strands.map((one) => [...one.path])).toEqual(b.strands.map((one) => [...one.path]));
