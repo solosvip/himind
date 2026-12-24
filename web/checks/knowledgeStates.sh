@@ -58,6 +58,22 @@ held_then_here() {
   expect "取到了：$1画出来了" "!!document.querySelector('$3')"
 }
 
+# 现在开着的这一页叫 $1：大窗口、最小窗口里各断一回再接上
+steady_offline() {
+  local size
+  for size in 1440x900 520x400; do
+    ab set viewport ${size%x*} ${size#*x} >/dev/null
+    check "$1（$size）：看着时后台断了，那一行提示不压着字，提问框整个露着，它来了走了别的一个像素不动（防：整页往下一跳，提问框被挤出窗口）" "window.__text.offline()"
+    [[ -n ${HIMIND_KN_SHOTS:-} ]] || continue
+    ab eval "window.__fakeShell.setOnline(false)" >/dev/null
+    ab wait --fn "!!document.querySelector('.app-offline')" >/dev/null 2>&1 || true
+    ab screenshot "$shots/断开-$1-$size.png" >/dev/null 2>&1
+    ab eval "window.__fakeShell.setOnline(true)" >/dev/null
+    ab wait --fn "!document.querySelector('.app-offline')" >/dev/null 2>&1 || true
+  done
+  ab set viewport 1440 900 >/dev/null
+}
+
 if section 1 后台没开时的树和主题; then
 ab set viewport 1440 900 >/dev/null
 at_door
@@ -104,10 +120,13 @@ fi
 if section 4 空着和原文变了; then
 ab set viewport 1440 900 >/dev/null
 at_door '&kbtree=none'
+ab eval "$(cat $here/knowledgeTextHelpers.js)" >/dev/null
 tap "$door"
-expect "一个主题都没有：说清怎么开始（防：空白一片，不知道从哪来）" \
-  "document.querySelector('.list-pane .empty-state')?.textContent.includes('知识库暂无内容') && !document.querySelector('$tree')"
+expect "一个主题都没有：树那一页写着怎么开始（防：空白一片，不知道从哪来；细的在 knowledgeFirst.sh）" \
+  "!!document.querySelector('.kt-first .kt-intro li') && !!document.querySelector('.kt-first .kt-next') && !document.querySelector('$tree')"
 ab screenshot "$shots/情形-空的知识树.png" >/dev/null 2>&1
+ab wait --fn "!document.querySelector('[data-playing]')" >/dev/null 2>&1 || true
+steady_offline 空知识树
 at_door '&kbquotes=old'
 tap "$door"
 tap "$tree"
@@ -151,22 +170,6 @@ ab set media light >/dev/null
 expect "检查完关掉「减少动态效果」" "!matchMedia('(prefers-reduced-motion: reduce)').matches"
 no_page_errors "知识库：走到一半"
 fi
-
-# 现在开着的这一页叫 $1：大窗口、最小窗口里各断一回再接上
-steady_offline() {
-  local size
-  for size in 1440x900 520x400; do
-    ab set viewport ${size%x*} ${size#*x} >/dev/null
-    check "$1（$size）：看着时后台断了，那一行提示不压着字，提问框整个露着，它来了走了别的一个像素不动（防：整页往下一跳，提问框被挤出窗口）" "window.__text.offline()"
-    [[ -n ${HIMIND_KN_SHOTS:-} ]] || continue
-    ab eval "window.__fakeShell.setOnline(false)" >/dev/null
-    ab wait --fn "!!document.querySelector('.app-offline')" >/dev/null 2>&1 || true
-    ab screenshot "$shots/断开-$1-$size.png" >/dev/null 2>&1
-    ab eval "window.__fakeShell.setOnline(true)" >/dev/null
-    ab wait --fn "!document.querySelector('.app-offline')" >/dev/null 2>&1 || true
-  done
-  ab set viewport 1440 900 >/dev/null
-}
 
 if section 6 看着时断开的树、分支和找到的; then
 to_kb "" knowledgeTextHelpers.js

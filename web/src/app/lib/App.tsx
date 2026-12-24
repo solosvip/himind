@@ -60,6 +60,7 @@ import { useKeyText } from '../../shortcuts';
 import { Avatar, layerOpen, PartsLayer } from '../../parts';
 import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, settingsTitle, SettingsPage, tabByName, useAdvanced } from '../../settings';
 import { Sidebar } from '../../sidebar';
+import { SOURCES } from '../../sources';
 import { TimeRail, type TimeRailHandle } from '../../time-rail';
 import { ImageViewer } from '../../viewer';
 import { commandPaletteProps } from './commandWiring';
@@ -409,7 +410,7 @@ export function App({ shell }: { shell: WindowShell }) {
           ) : inboxHere ? (
             <InboxPage shell={shell} inbox={inbox} />
           ) : kbHere ? (
-            <KnowledgePages shell={shell} path={nav.page.path} reach={browse.reach} />
+            <KnowledgePages shell={shell} path={nav.page.path} reach={browse.reach} items={SOURCES.find((one) => collected.has(one.id))?.id ?? sourceId} />
           ) : directory ? (
             <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(sourceId, one.id))} />
           ) : (

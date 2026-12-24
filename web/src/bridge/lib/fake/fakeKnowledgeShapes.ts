@@ -1,4 +1,4 @@
-// 假外框知识树的几个样子：平时那棵；根多分支多、名字长短中英混着的大树（页面地址带 kbtree=big）；
+// 假外框知识树的几个样子：平时那棵；刚长出来、只有一个和三个主题的（kbtree=one、few）；根多分支多、名字长短中英混着的大树（页面地址带 kbtree=big）；
 // 同样的根和分支、三千个主题（kbtree=huge，每个分支再分下级分支）；一根主干分六十处、每处五个，走进去一页三百行（kbtree=long）；
 // 平时那棵上有一处直接挂着二十个主题、不分下级分支（kbtree=flat）；kbtree=none 一个主题都没有。题目全是编的日常小事。
 
@@ -6,7 +6,11 @@
 export type Below = { [name: string]: Below | string | readonly string[] };
 
 /** none 是一个主题都还没有 */
-export type FakeKind = 'usual' | 'big' | 'huge' | 'long' | 'flat' | 'none';
+export const FAKE_KINDS = ['usual', 'big', 'huge', 'long', 'flat', 'none', 'one', 'few'] as const;
+export type FakeKind = (typeof FAKE_KINDS)[number];
+
+const ONE: Below = { 咖啡: { 冲煮: '手冲发酸怎么调' } };
+const FEW: Below = { 咖啡: { 冲煮: '手冲发酸怎么调 水温多少合适', 器具: '手磨和电磨怎么选' } };
 
 const USUAL: Below = {
   咖啡: {
@@ -80,6 +84,5 @@ function long(): Below {
 /** 一处直接挂着的主题比叶子画得下的多 */
 const flat = (): Below => ({ ...USUAL, 咖啡: { ...(USUAL.咖啡 as Below), 冲煮: asked('冲煮', 20) } });
 
-const SHAPES: Record<FakeKind, () => Below> = { usual: () => USUAL, big, huge, long, flat, none: () => ({}) };
-export const isKind = (kind: string | null): kind is FakeKind => kind !== null && kind in SHAPES;
+const SHAPES: Record<FakeKind, () => Below> = { usual: () => USUAL, big, huge, long, flat, none: () => ({}), one: () => ONE, few: () => FEW };
 export const shapeOf = (kind: FakeKind): Below => SHAPES[kind]();

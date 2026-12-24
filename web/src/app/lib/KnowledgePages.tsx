@@ -13,6 +13,7 @@ import { NO_QUERY, writeQuery } from '../../search';
 import { ALL_SOURCES } from '../../sources';
 import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
 import { dropWalk } from '../../walk';
+import { BlankTree } from './BlankTree';
 
 /** 让 page 那一页打开 id 这一条 */
 type Reach = (page: string, id: number) => void;
@@ -32,13 +33,13 @@ const resplit = (item: SourceItem, direction: string) =>
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
 
-/** 走进来只有一句话的（没要到、还没有内容）：旧页留着等走过来的那张画马上撤掉 */
+/** 走进来不接走动过渡的（没要到、还没有内容）：旧页留着等走过来的那张画马上撤掉 */
 function Plain({ children }: { children: ReactNode }) {
   useLayoutEffect(dropWalk, []);
   return children;
 }
 
-function TreePage({ shell }: { shell: WindowShell }) {
+function TreePage({ shell, items }: { shell: WindowShell; items: string }) {
   const { tree, again } = useTree(shell);
   // 「现在」跟着数据走：数据没变就不重排
   const now = useMemo(() => new Date().toISOString(), [tree]);
@@ -53,7 +54,7 @@ function TreePage({ shell }: { shell: WindowShell }) {
   if (!tree.value.totals.topics) {
     return (
       <Plain>
-        <EmptyState icon="book" title="知识库暂无内容" note="在任意一条收藏下方点「存到知识库」，拆解出的内容会按主题排列在这里。" />
+        <BlankTree shell={shell} tree={tree.value} items={items} />
       </Plain>
     );
   }
@@ -151,7 +152,13 @@ function Found({ shell, q }: { shell: WindowShell; q: string }) {
   );
 }
 
-export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; path: readonly string[]; reach: Reach }) {
+export function KnowledgePages({ shell, path, reach, items }: {
+  shell: WindowShell;
+  path: readonly string[];
+  reach: Reach;
+  /** 收藏的列表在哪个来源：树还空着时「前往收藏」去那里 */
+  items: string;
+}) {
   const [kind, id] = path;
   if (kind === 'topic' && id) return <TopicPage shell={shell} id={id} reach={reach} />;
   if (kind === 'waiting') return <Waiting shell={shell} reach={reach} />;
@@ -159,7 +166,7 @@ export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; pat
   if (kind === 'find' && id) return <Found shell={shell} q={id} />;
   if (kind === 'list' && id) return <LibraryPage shell={shell} id={id} />;
   if (kind === 'entry' && id) return <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} onResplit={resplit} />;
-  return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} />;
+  return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} items={items} />;
 }
 
 /** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条；别的页是放大镜（把光标放进底下的框），列表页前面还有挑和找。树那一页自己空着、没要到时没有框，放大镜也不出 */

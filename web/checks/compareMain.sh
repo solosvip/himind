@@ -142,6 +142,8 @@ file_ready='!!document.querySelector(".file-detail .md-table") && !!document.que
 open_kb='document.querySelector(".sb-nav [data-kb]").click()'
 kb_ready="$win_ready && !!document.querySelector(\".sb-nav [data-kb]\")"
 tree_ready='document.querySelectorAll(".kt-name").length > 10 && document.querySelector(".kt-canvas").width > 0'
+# 还一个主题都没有时那一页：树苗长完（main 上还是写「知识库暂无内容」的那一句，也算）
+first_ready='!!document.querySelector(".kt-first .kt-canvas:not([data-playing]), .list-pane .empty-state")'
 # 存到知识库的小窗：打开第一条推文按 L，等方向挑好（main 上还是进知识库的三步窗口，等它第 1 步也算）
 press_l='window.dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", bubbles: true, cancelable: true }))'
 save_ready='!!document.querySelector(".sheet .save-row, .sheet .ing-rel-row") && !document.querySelector(".sheet .status-dot, .sheet .ing-wait")'
@@ -193,6 +195,7 @@ shot_scenes=(
   "窗口-视频放不了|1440x900|index.html?sources=all&live|$win_ready|$drop_avi|$cannot_ready"
   "窗口-知识库|1440x900|index.html?sources=all|$kb_ready|$open_kb|$tree_ready"
   "窗口-搜索全部来源|1440x900|index.html?sources=all|$wechat_ready|$search_all|$all_ready"
+  "窗口-知识库还空着|1440x900|index.html?sources=all&kbtree=none|$kb_ready|$open_kb|$first_ready"
   "窗口-存到知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$save_ready"
   "窗口-浮出侧栏|1280x800|index.html|$win_ready|$open_row;;mouse 600,400;;mouse 2,400|document.querySelector(\".win\")?.dataset.peek === \"in\""
   "设计规范页|1440x900|design.html|document.readyState === \"complete\" && !!document.querySelector(\"[data-part]\")||true"

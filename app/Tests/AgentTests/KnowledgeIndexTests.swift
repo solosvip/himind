@@ -13,6 +13,9 @@ import Testing
         "SELECT id, text, kind, origin, who, quotes FROM kb_sayings WHERE entry = ? AND state = 'pending' ORDER BY position",
         "SELECT s.id FROM kb_sayings s JOIN kb_entries e ON e.id = s.entry WHERE e.item = ? ORDER BY s.entry, s.position, s.id",
         "SELECT id FROM kb_items WHERE item_id = ?",
+        // 树上还空着时，整个收藏头一条、末一条是哪天存的
+        KnowledgeRiver.firstSaved,
+        KnowledgeRiver.lastSaved,
         // 照主题、面、说法找，再看状态
         "SELECT id FROM kb_nodes WHERE parent = ? AND gone_at IS NULL ORDER BY position",
         "SELECT id FROM kb_claims WHERE facet = ? AND gone_at IS NULL",

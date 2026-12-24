@@ -72,16 +72,16 @@ extension Knowledge {
         var heaps: [[Int]]
     }
 
-    /// 收藏流到树上：先按存下的时间分成几组（最多八组），再看每组流到哪几个分支
+    /// 收藏流到树上：先按存下的时间分成几组（最多八组），再看每组流到哪几个分支。还一个主题都没有时排的是整个收藏
     struct River: Codable, Sendable, Equatable {
         enum Grain: String, Codable, Sendable, CaseIterable { case week, month, quarter, half, year }
 
         struct Heap: Codable, Sendable, Equatable {
             /// 这一组从哪天起（2026-12-07）
             var start: String
-            /// 拆过的收藏几条
+            /// 拆过的收藏几条；还一个主题都没有时是一共收了几条
             var items: Int
-            /// 其中还没上树的
+            /// 其中还没上树的；还一个主题都没有时是还没拆过的
             var loose: Int
         }
 
