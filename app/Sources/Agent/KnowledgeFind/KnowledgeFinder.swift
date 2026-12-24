@@ -109,7 +109,13 @@ actor KnowledgeFinder {
 
     /// 索引跟上知识库
     func catchUp() async throws {
-        while try await library.knowledgeFindStep() {}
+        let library = self.library
+        try await Self.follow { try await library.knowledgeFindStep() }
+    }
+
+    /// 一批一批做到没有为止。每批之间看一眼取消：停后台时不等整个建完（三万条约 11 秒），做过的记在索引里，下回接着建
+    static func follow(_ step: @Sendable () async throws -> Bool) async throws {
+        while try await step() { try Task.checkCancellation() }
     }
 
     private func byWords(_ q: String, _ kind: KnowledgeIndex.Kind, singles: Bool) async throws -> Words {

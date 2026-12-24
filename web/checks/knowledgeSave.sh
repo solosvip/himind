@@ -242,3 +242,61 @@ expect "进度窗口：已暂停，有「重试」和「前往设置」" "$K.job
   ['重试', '前往设置'].every((t) => [...$K.job().querySelectorAll('button')].some((b) => b.textContent === t))"
 no_page_errors "存到知识库：几条一起、拖、菜单、⌘K、没拆成"
 fi
+
+if section 4 条目页重新拆解、左栏管理拆解方向; then
+open_save
+to_read() {
+  ab eval "document.querySelector('[data-kb-row=d0000000003]').click()" >/dev/null
+  ab wait --fn "!!document.querySelector('.kb-op-open')" >/dev/null 2>&1 || true
+  ab eval "document.querySelector('.kb-op-open').click()" >/dev/null
+  ab wait --fn "!!document.querySelector('.kb-en') && !!document.querySelector('.list-pane .tb [aria-label=更多]')" >/dev/null 2>&1 || true
+}
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+ab wait --fn "!!document.querySelector('[data-kb-row=d0000000003]')" >/dev/null 2>&1 || true
+check "左栏「知识库」那一组最后一行是「管理拆解方向」，图标和上面几行对齐（防：找不到去哪改方向）" "(() => {
+  const row = document.querySelector('[data-kb-manage]'), above = row?.previousElementSibling;
+  if (!row || above?.dataset.kbRow !== 'd0000000005' || row.textContent !== '管理拆解方向') return false;
+  const x = (el) => { const r = el.querySelector('svg').getBoundingClientRect(); return r.left + r.width / 2; };
+  return Math.abs(x(row) - x(above)) < 0.5;
+})()"
+ab eval "document.querySelector('[data-kb-manage]').scrollIntoView({ block: 'nearest' })" >/dev/null
+snap resplit-sidebar-1440
+to_read
+ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
+ab wait --fn "$K.menu().includes('改标题')" >/dev/null 2>&1 || true
+check "条目页「更多」里有「重新拆解」（防：改了说明以后没处重拆）" "$K.menu().includes('重新拆解')"
+ab eval "$K.pick('重新拆解')" >/dev/null
+expect "小窗叫「重新拆解」，只勾着这一条的方向，写着改过的会保留（防：又勾上别的几个；怕改过的字丢了不敢点）" \
+  "$K.title() === '重新拆解' && $K.checked() === '写作方法' && $K.why().includes('会保留') && !$K.start().disabled"
+snap resplit-sheet-1440
+ab eval "$K.start().click()" >/dev/null
+expect "点「开始」：发出去的是这一条收藏、这一个方向" "!$K.sheet() && $K.fake().started.length === 1 && \
+  $K.fake().started[0].keys.length === 1 && $K.fake().started[0].directions.join() === 'd0000000003'"
+to_read
+for turn in {1..30}; do
+  [[ $(ab eval "!!document.querySelector('.kb-en-note button')") == true ]] && break
+  ab press j >/dev/null
+done
+check "说明改过的那一份：那句话后面就是「重新拆解」，这一行没被撑高（防：看见说旧了却找不到怎么办）" "(() => {
+  const note = document.querySelector('.kb-en-note'), button = note?.querySelector('button');
+  if (!button || button.textContent !== '重新拆解') return false;
+  return note.getBoundingClientRect().height <= parseFloat(getComputedStyle(note).lineHeight) + 1;
+})()"
+snap resplit-note-1440
+ab eval "document.querySelector('.kb-en-note button').click()" >/dev/null
+expect "点它：开同一个小窗" "$K.title() === '重新拆解' && $K.checked() === '写作方法'"
+ab eval "$K.esc()" >/dev/null
+ab eval "document.querySelector('[data-kb-row=d0000000005]').click()" >/dev/null
+ab wait --fn "!!document.querySelector('.kb-tool-open')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kb-tool-open').click()" >/dev/null
+ab wait --fn "document.querySelector('.kb-en-from-when, .kb-en-src')?.textContent.includes('原文已删')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.list-pane .tb [aria-label=更多]').click()" >/dev/null
+ab wait --fn "$K.menu().includes('改标题')" >/dev/null 2>&1 || true
+check "原来那条收藏删掉了的：「更多」里没有「重新拆解」（防：点了开不出小窗，像坏了）" \
+  "document.querySelector('.kb-en-src').textContent.includes('原文已删') && $K.menu().includes('移出知识库') && !$K.menu().includes('重新拆解')"
+ab eval "$K.esc()" >/dev/null
+ab eval "document.querySelector('[data-kb-manage]').click()" >/dev/null
+expect "点「管理拆解方向」：到设置的「知识库」页（防：点了没反应）" \
+  "$S.\$('.set-nav [data-tab=\"知识库\"]')?.getAttribute('aria-current') === 'page'"
+no_page_errors "知识库：重新拆解、管理拆解方向"
+fi

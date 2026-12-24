@@ -14,7 +14,7 @@ import { useEditing } from './editing';
 import { EntryBody } from './EntryBody';
 import { EntryEdit } from './EntryEdit';
 import { Phrased } from './Phrased';
-import { turnTo } from './EntryTools';
+import { canResplit, turnTo, type Resplit } from './EntryTools';
 import { Sheet } from './Sheet';
 import { reachable, Source } from './Source';
 import { markSource } from './sourceMark';
@@ -31,9 +31,10 @@ interface Props {
   id: string;
   /** 去那条收藏所在的来源页打开它 */
   onOpenItem(item: SourceItem): void;
+  onResplit: Resplit;
 }
 
-export function EntryPage({ shell, id, onOpenItem }: Props) {
+export function EntryPage({ shell, id, onOpenItem, onResplit }: Props) {
   const { entry, again } = useEntry(shell, id);
   const { directions } = useDirections(shell);
   if (entry.phase === 'loading' || !directions || directions.phase === 'loading') return null;
@@ -48,7 +49,7 @@ export function EntryPage({ shell, id, onOpenItem }: Props) {
   }
   const value = entry.value;
   const direction = directions.phase === 'ready' ? directions.value.directions.find((one) => one.id === value.direction.id) : undefined;
-  return <View key={id} shell={shell} entry={value} direction={direction} onOpenItem={onOpenItem} />;
+  return <View key={id} shell={shell} entry={value} direction={direction} onOpenItem={onOpenItem} onResplit={onResplit} />;
 }
 
 /** ↑↓、J K 换上一条、下一条 */
@@ -63,7 +64,7 @@ function useTurns(shell: WindowShell, entry: Entry): void {
   );
 }
 
-function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { entry: Entry; direction: Direction | undefined }) {
+function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'id'> & { entry: Entry; direction: Direction | undefined }) {
   const box = useRef<HTMLDivElement>(null);
   const editing = useEditing();
   const use = direction?.use ?? 'read';
@@ -185,7 +186,16 @@ function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { ent
           ) : (
             entry.summary && <p className={said ? 'kb-en-lead' : 'kb-en-gist'}>{entry.summary}</p>
           )}
-          {!entry.made.current && <p className="kb-en-note">拆解方向已修改，此条目按修改前的说明拆解</p>}
+          {!entry.made.current && (
+            <p className="kb-en-note">
+              拆解方向已修改，此条目按修改前的说明拆解
+              {canResplit(entry, direction) && (
+                <Button variant="plain" onClick={() => onResplit(entry.item, entry.direction.id)}>
+                  重新拆解
+                </Button>
+              )}
+            </p>
+          )}
           {entry.stake && <p className="kb-en-note" data-stake="">{entry.stake}</p>}
           <EntryBody shell={shell} entry={entry} use={use} group={group} groupName={direction?.group ?? undefined} to={to} />
           {entry.near.length > 0 && (
