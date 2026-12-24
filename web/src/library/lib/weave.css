@@ -28,12 +28,18 @@
 .kb-wv .kb-wv-src:hover b, .kb-wv .kb-wv-says button[data-on], .kb-wv .kb-wv-says button:focus-visible,
 .kb-wv .kb-wv-tops button:hover, .kb-wv .kb-wv-tops button[data-on] { color: var(--c-kb-green-text); }
 
+/* 线、叶子、起点照这条收藏的新旧分四档（和知识树同一套分法、同样的粗细浓淡）；不带 data-age 的是最老那一档 */
+.kb-lines { --wv-line: var(--c-kb-ink); --wv-width: .66; --wv-alpha: .58; --wv-leaf: var(--c-kb-leaf-1); }
+[data-age='1'] > .kb-lines { --wv-line: var(--c-kb-silk-1); --wv-width: .78; --wv-alpha: .66; --wv-leaf: var(--c-kb-leaf-2); }
+[data-age='2'] > .kb-lines { --wv-line: var(--c-kb-silk-2); --wv-width: 1.14; --wv-alpha: .85; --wv-leaf: var(--c-kb-leaf-3); }
+[data-age='3'] > .kb-lines { --wv-line: var(--c-kb-silk-3); --wv-width: 1.26; --wv-alpha: .9; --wv-leaf: var(--c-kb-leaf-4); }
+
 .kb-wv-line {
-  fill: none; stroke: var(--c-kb-silk-1); stroke-width: 1; stroke-opacity: .55;
+  fill: none; stroke: var(--wv-line); stroke-width: var(--wv-width); stroke-opacity: var(--wv-alpha);
   transition: stroke var(--dur-fast) linear, stroke-opacity var(--dur-fast) linear;
 }
-.kb-wv-leaf { fill: var(--c-kb-leaf-2); }
-.kb-wv-seed { fill: var(--c-kb-ink); }
+.kb-wv-leaf { fill: var(--wv-leaf); }
+.kb-wv-seed { fill: var(--wv-line); }
 .kb-wv g { transition: opacity var(--dur-fast) linear; }
 .kb-wv-in[data-hot] path.kb-wv-line:not([data-on]) { stroke-opacity: .16; }
 .kb-wv-in[data-hot] g:not([data-on]) { opacity: .35; }

@@ -1,5 +1,5 @@
 /* 提示词墙（定稿 走向一.html 的「复制」那一页）。摆放归卡片墙（long-list），这里是卡片长什么样和分组的名字。 */
-.kb-wall {
+.kb-prompts {
   --wall-col-min: var(--kb-card-col);
   --wall-col-w: var(--kb-card-col);
   --wall-col-max: var(--kb-peek-list);
@@ -9,7 +9,7 @@
   --wall-cols-min: 2;
   --wall-apart: var(--kb-shelf-gap);
 }
-.kb-wall[data-sections] { --wall-lead: var(--kb-shelf-w); }
+.kb-prompts[data-sections] { --wall-lead: var(--kb-shelf-w); }
 
 .kb-card { position: absolute; box-sizing: border-box; }
 .kb-open {

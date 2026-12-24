@@ -70,7 +70,7 @@ export function ReadList({ listing, onOpen, onView }: { listing: Listing; onOpen
   const { rows, sections } = shelved(listing);
   return (
     <CardWall
-      className="kb-wall kb-read"
+      className="kb-read"
       data={{ 'data-sections': sections ? '' : undefined }}
       rows={rows}
       rowKey={(row) => row.id}

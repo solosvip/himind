@@ -109,7 +109,7 @@ export function PromptWall({ shell, listing, onOpen, onView }: Props) {
   const { rows, sections } = shelved(listing);
   return (
     <CardWall
-      className="kb-wall"
+      className="kb-prompts"
       data={{ 'data-sections': sections ? '' : undefined }}
       rows={rows}
       rowKey={(row) => row.id}

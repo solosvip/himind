@@ -435,6 +435,7 @@
   --kb-art-left: 270px; /* 知识库主题页三栏时，正文左边留给来源和那束线 */
   --kb-art-left-wide: 336px; /* 内容区很宽（1400 起）时 */
   --kb-art-left-tight: 240px; /* 三栏挤一挤（不到 1140）时 */
+  --kb-art-left-slim: 208px; /* 内容区 720 到 879、三栏还留着时 */
   --kb-art-mid: 540px; /* 主题页三栏时正文的宽 */
   --kb-art-w: 648px; /* 内容区很宽时正文的宽 */
   --kb-art-one: 600px; /* 主题页只剩一栏时正文最宽 */
@@ -443,6 +444,7 @@
   --kb-src-w-tight: 144px;
   --kb-proof-w: 372px; /* 主题页右边依据那一栏最宽 */
   --kb-proof-mid: 220px; /* 两栏、挤一挤时依据那一栏 */
+  --kb-side-slim: 132px; /* 同上，右边那一栏 */
   --kb-page-top: 96px; /* 主题页正文起笔离内容区顶 */
   --kb-page-foot: 180px; /* 主题页底下留给提问框 */
   --kb-src-row: 26px; /* 左边来源一行高 */
@@ -496,6 +498,7 @@
   --kb-face-w: 40px; /* 首字那个方块 */
   --kb-face-r: 10px;
   --kb-find-w: 212px; /* 工具栏里「查找说法」那一格 */
+  --kb-find-slim: 148px; /* 工具栏挤的时候「查找说法」那一格 */
   --kb-wv-side: 216px; /* 知识点左右两栏（来源、主题） */
   --kb-wv-side-mid: 172px;
   --kb-wv-gap: 64px;

@@ -6,6 +6,7 @@ import { Icon } from '../../icons';
 import { neighbours, useDirections, useEntry } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import { Button, EmptyState, Picture } from '../../parts';
+import { ageOf } from './age';
 import { directionIcon } from './directionIcon';
 import { drawWeave } from './drawWeave';
 import { useEditing } from './editing';
@@ -107,7 +108,7 @@ function View({ shell, entry, direction, onOpenItem }: Omit<Props, 'id'> & { ent
   );
   return (
     <div className="kb-en" data-use={use}>
-      <div className="kb-en-in" ref={box}>
+      <div className="kb-en-in" data-age={ageOf(item.savedAt)} ref={box}>
         <svg className="kb-lines" aria-hidden="true" />
         <aside className="kb-en-src">
           <h4>来自</h4>

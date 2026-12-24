@@ -22,7 +22,7 @@ export function ToolRack({ shell, listing, onOpen, onView }: Props) {
   const { rows, sections } = shelved(listing);
   return (
     <CardWall
-      className="kb-wall kb-rack"
+      className="kb-rack"
       data={{ 'data-sections': sections ? '' : undefined }}
       rows={rows}
       rowKey={(row: EntryRow) => row.id}

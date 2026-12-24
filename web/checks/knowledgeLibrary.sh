@@ -70,9 +70,22 @@ for one in 'd0000000001 知识点 .kb-wv' 'd0000000003 写作方法 .kb-op' 'd00
     expect "$parts[2]（$size）：摆出来了（防：点开一片空白）" "document.querySelectorAll('$parts[3]').length > 2"
     sleep 0.6
     check "$parts[2]（$size）：一条一条不压、不出页面（防：高度估错，叠在一起）" "JSON.stringify($(kb_crowded $parts[3])) === '[0,0]'"
+    check "$parts[2]（$size）：工具栏右边那一组不出窗口（防：窄了按钮被挤到屏幕外）" \
+      "document.querySelector('.list-pane .tb-right').getBoundingClientRect().right <= innerWidth"
     ab screenshot "$shots/知识库-$parts[2]-$size.png" >/dev/null 2>&1
   done
 done
+
+ab set viewport 520 400 >/dev/null
+open_list d0000000001
+check "知识点（520x400）：「只看」收成一颗按钮（防：一整排把别的挤出屏幕）" \
+  "getComputedStyle(document.querySelector('.kb-only-wide')).display === 'none'
+    && document.querySelector('.kb-only-narrow button').getBoundingClientRect().width > 0"
+ab eval "document.querySelector('.kb-only-narrow button').click()" >/dev/null
+ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) button')" >/dev/null 2>&1 || true
+ab eval "[...document.querySelectorAll('.menu:not([data-leaving]) button')].find((b) => b.textContent.includes('数据')).click()" >/dev/null
+expect "知识点：菜单里选「数据」就只看数据（防：收进菜单后选了没用）" \
+  "document.querySelector('.kb-only-narrow button').getAttribute('aria-label') === '只看：数据'"
 
 ab set viewport 1440 900 >/dev/null
 open_list d0000000001

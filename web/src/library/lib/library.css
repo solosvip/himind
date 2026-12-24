@@ -36,3 +36,11 @@
 
 /* 工具栏里「查找说法」那一格 */
 .kb-find { width: var(--kb-find-w); }
+.kb-only-wide { display: contents; }
+.capsule.kb-only-narrow { display: none; }
+/* 工具栏挤不下一整排时（app 给知识库这几页的工具栏起名 kbbar） */
+@container kbbar (max-width: 679px) {
+  .kb-only-wide { display: none; }
+  .capsule.kb-only-narrow { display: flex; }
+  .kb-find { width: var(--kb-find-slim); }
+}

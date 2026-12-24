@@ -33,7 +33,7 @@ export function PickList({ shell, listing, rows, onOpen, onView }: Props) {
   const first = rows[0]?.id;
   return (
     <CardWall
-      className="kb-wall kb-pick"
+      className="kb-pick"
       rows={rows}
       rowKey={(row) => row.id}
       estimate={estimate}

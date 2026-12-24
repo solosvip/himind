@@ -30,7 +30,7 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
 .kb-en .kb-en-src li button:hover > span { color: var(--c-kb-green-text); }
 
 /* 从来源那个点牵出来的线 */
-.kb-en-main, .kb-en-limb { fill: none; stroke: var(--c-kb-silk-2); stroke-linecap: round; }
+.kb-en-main, .kb-en-limb { fill: none; stroke: var(--wv-line); stroke-opacity: var(--wv-alpha); stroke-linecap: round; }
 .kb-en-main { stroke-width: 1.4; }
 .kb-en-limb { stroke-width: 1; opacity: .7; }
 
@@ -160,9 +160,21 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   .kb-en-art .kb-op-rate { grid-template-columns: var(--kb-aside-w) auto; }
   .kb-en-side { left: auto; right: var(--sp-20); width: var(--kb-proof-mid); }
 }
-/* 窄了：叠成一栏，不牵线 */
-@container (max-width: 879px) {
+/* 再窄一点（常见的小窗口）：三栏还留着，线还看得见；右边那一栏空着的，正文占过去 */
+@container (min-width: 720px) and (max-width: 879px) {
+  .kb-en-src { left: var(--sp-16); }
+  .kb-en-art { margin-left: var(--kb-art-left-slim); width: calc(100% - var(--kb-art-left-slim) - var(--kb-side-slim) - var(--sp-48) - var(--sp-12)); }
+  .kb-en-side { right: var(--sp-16); width: var(--kb-side-slim); }
+  .kb-en-in:has(> .kb-en-side:empty) > .kb-en-art { width: calc(100% - var(--kb-art-left-slim) - var(--sp-24)); }
+  .kb-en-art .kb-op-rate { grid-template-columns: minmax(0, 1fr); }
+  .kb-en .kb-en-tops button { left: var(--sp-16); font: var(--type-kb-entry-mid); }
+}
+/* 窄了：叠成一栏，不牵线。来源只留一行、同一条收藏的其他条目排成一排，让标题早点露出来 */
+@container (max-width: 719px) {
   .kb-en .kb-lines { display: none; }
+  .kb-en .kb-en-orig { display: none; }
+  .kb-en .kb-en-src ul { display: flex; flex-wrap: wrap; gap: 0 var(--sp-16); }
+  .kb-en .kb-en-src li button { width: auto; }
   .kb-en-src, .kb-en-art, .kb-en-side {
     position: static; box-sizing: content-box; width: auto; max-width: var(--kb-art-one); margin: 0 auto; padding: 0 var(--sp-24);
   }

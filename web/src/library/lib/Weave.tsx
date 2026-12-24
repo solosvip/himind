@@ -6,6 +6,7 @@ import type { Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
 import { kbPage, navGo } from '../../nav';
 import { tokenPx } from '../../parts';
+import { ageOf } from './age';
 import { drawWeave } from './drawWeave';
 import { Source } from './Source';
 import './weave.css';
@@ -55,6 +56,7 @@ function Group({ row, q, onOpen }: { row: EntryRow; q: string; onOpen(id: string
   return (
     <div
       className="kb-wv-in"
+      data-age={ageOf(row.item.savedAt)}
       ref={box}
       onPointerOver={(event) => light(box.current!, event.target as Element)}
       onPointerLeave={() => light(box.current!, null)}
@@ -105,7 +107,7 @@ interface Props {
 export function Weave({ listing, rows, q, onOpen, onView }: Props) {
   return (
     <CardWall
-      className="kb-wall kb-weave"
+      className="kb-weave"
       rows={rows}
       rowKey={(row) => row.id}
       estimate={estimate}
