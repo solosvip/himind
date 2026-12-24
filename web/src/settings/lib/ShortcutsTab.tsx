@@ -52,6 +52,8 @@ const MORE: readonly { title: string; rows: readonly Fixed[] }[] = [
     rows: [
       { name: '上一张、下一张', how: [['←'], ['→']] },
       { name: '关闭', how: [['Esc'], '或', ['空格']] },
+      { name: '调大、调小', how: [['⌘', '+'], ['⌘', '-'], '或双指开合'] },
+      { name: '恢复默认大小', how: [['⌘', '0']] },
     ],
   },
 ];

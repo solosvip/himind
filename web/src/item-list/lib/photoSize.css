@@ -1,0 +1,6 @@
+/* 工具栏上调图片大小的那一颗（PhotoSizeControl.tsx）。照这一栏的宽窄收：先收滑块，再整颗收起，标题和筛选先放得下 */
+/* 大图标比小图标宽，右头让出一点，滑块两头离图标一样远 */
+.photo-size > .slider { width: var(--photo-size-w); margin-right: var(--sp-2); }
+.gallery-pane > .tb { container: wallbar / inline-size; }
+@container wallbar (max-width: 719px) { .photo-size > .slider { display: none; } }
+@container wallbar (max-width: 559px) { .photo-size { display: none; } }

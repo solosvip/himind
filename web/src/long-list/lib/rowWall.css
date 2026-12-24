@@ -1,0 +1,60 @@
+/* 图片墙（RowWall.tsx）：每一张绝对定位，left、top、width、height 都是算好的整数点；左右离这一栏的边 row-x。
+   和长列表一样，浏览器自己的「滚动锚定」不要碰这里 */
+.row-wall { overflow-anchor: none; }
+
+.row-wall-inner {
+  --wall-l: var(--row-x);
+  position: relative;
+  isolation: isolate;
+  margin: calc(var(--list-top) + var(--wall-top)) var(--row-x) var(--sp-24) var(--wall-l);
+  transition: margin-left var(--dur-layout) var(--ease-layout);
+}
+/* 侧栏收着：这一栏离窗口边还有一截，让墙从窗口边算起也是 row-x，左右一样宽（width 由外壳照这个给） */
+.win[data-sidebar='closed'] .row-wall-inner { --wall-l: calc(var(--row-x) - var(--win-inset) - var(--block-inset)); }
+.win[data-resizing] .row-wall-inner { transition: none; }
+
+.row-wall-box > * { position: absolute; transform-origin: 0 0; }
+
+/* 一段：标题在自己这一段里停在工具栏下沿，下一段来了再顶走 */
+.row-wall-sec {
+  position: absolute;
+  z-index: 1; /* 样式例外：墙里面的前后（停住的标题盖在图上），不是页面上谁盖住谁 */
+  right: calc(-1 * var(--row-x));
+  left: calc(-1 * var(--wall-l));
+  pointer-events: none;
+}
+
+.row-wall-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--photo-head-h);
+  padding: 0 var(--row-x) 0 var(--wall-l);
+  font: var(--type-title-sm);
+  color: var(--c-text);
+}
+
+/* 停住时背后那一条：和工具栏那一条同一种（同样的纸、同样的模糊），接成一块；细线只在它下面（工具栏自己那条由 shell.css 收起） */
+.row-wall-head::before {
+  content: '';
+  position: absolute;
+  z-index: -1; /* 样式例外：标题自己的底 */
+  inset: 0;
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  opacity: 0;
+}
+
+.row-wall-head[data-stuck] {
+  -webkit-backdrop-filter: var(--bar-blur);
+  backdrop-filter: var(--bar-blur);
+  box-shadow: var(--sh-line-below);
+}
+.row-wall-head[data-stuck]::before { opacity: var(--bar-mix-flush); }
+
+.row-wall-count { font: var(--type-ui); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+
+/* 滑到新位置的那一下，按钮、名字先收着 */
+.row-wall[data-moving] :is(.card-acts, .photo-note) { opacity: 0; pointer-events: none; }

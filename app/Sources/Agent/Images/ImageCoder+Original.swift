@@ -5,8 +5,10 @@ import UniformTypeIdentifiers
 // 用户自己拖进来的原图（电脑上的文件第 02 张）：和从网上下的图不一样，原图不转 WebP、不压缩，只另存一张图墙用的小图。
 // 原图可能很大（手机的 48MP 照片超过下载来的图那套转换的上限），读的时候直接缩着解，不整张解开
 extension ImageCoder {
-    /// 图墙一列最宽 card-col-max 280，按两倍屏再多留一点
+    /// 列表里、图片墙上格子小时用的小图：一列 280，按两倍屏再多留一点
     static let wallWidth = 640
+    /// 图片墙一行只放得下一两张时用的大一档（图片页第 01 张）：一格最宽约 960，按两倍屏
+    static let wallLargeWidth = 1920
     /// 长截图的小图最高这么多（WebP 一边最长 16383）：比例不变、不裁，只是这种图会糊一点，点开看的是原图
     static let wallTallest = 8192
 
@@ -53,10 +55,10 @@ extension ImageCoder {
     }
 
     /// 图墙的小图：整张缩小、不裁，不放大
-    static func wallThumbnail(of file: URL) throws(Failure) -> Data {
+    static func wallThumbnail(of file: URL, width: Int = wallWidth) throws(Failure) -> Data {
         let source = try source(file)
         let size = try uprightSize(source)
-        let scale = min(1, Double(wallWidth) / Double(size.width), Double(wallTallest) / Double(size.height))
+        let scale = min(1, Double(width) / Double(size.width), Double(wallTallest) / Double(size.height))
         let longest = max(1, Int((Double(max(size.width, size.height)) * scale).rounded()))
         return try encode(try shrunk(source, longest: longest), quality: thumbnailQuality)
     }

@@ -91,10 +91,10 @@ cp $work/图/photo.jpg "$local_from/全链路照片.jpg"
 sips -s format heic $work/图/photo.jpg --out "$local_from/全链路苹果照片.heic" >/dev/null || { print -r -- "✗ 检查用的 HEIC 没编出来"; exit 1; }
 local_heic_sum=$(shasum -a 256 "$local_from/全链路苹果照片.heic")
 ev "himind:add-files:[\"$local_from/全链路照片.jpg\",\"$local_from/全链路苹果照片.heic\"]" >/dev/null || { print -r -- "✗ 检查口没收下拖进来的图片"; exit 1; }
-local_wall="[...document.querySelectorAll('.list-pane .photo-card img')].filter((one) => one.naturalWidth > 0).length"
+local_wall="[...document.querySelectorAll('.list-pane .photo-tile')].filter((one) => one.querySelector('img')?.naturalWidth > 0).length"
 expect "拖进一张 JPG、一张 HEIC：收进「图片」、跳过去，图墙两张小图都出得来（防：小图没人现做、墙上一片空）" \
   "document.querySelector('.list-pane .tb-h')?.textContent === '全部图片' && $local_wall === 2"
-ev "document.querySelector('.list-pane .photo-card-img[data-tip=\"全链路苹果照片\"]').click()" >/dev/null
+ev "document.querySelector('.list-pane .photo-tile img[alt=\"全链路苹果照片\"]').click()" >/dev/null
 local_note="document.querySelector('.detail-pane .detail-body:not(.detail-ghost) .note-detail')"
 local_named="$local_note?.querySelector('.note-title')?.textContent === '全链路苹果照片' && !$local_note.querySelector('.note-author')"
 local_big="[...$local_note.querySelectorAll('img')].some((one) => one.naturalWidth === 600)"

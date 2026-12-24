@@ -61,7 +61,7 @@ final class ItemPreviews {
             }
         }
         let mediaRows = try database.rows("""
-            SELECT p.item_id, p.kind, p.width, p.height, p.name, f.thumbnail_version, f.thumbnail, f.state, f.preview, f.url, l.bytes
+            SELECT p.item_id, p.kind, p.width, p.height, p.name, f.thumbnail_version, f.thumbnail, f.state, f.preview, f.url, l.bytes, l.name
             FROM preview_media p LEFT JOIN files f ON f.item_id = p.item_id AND f.name = p.name LEFT JOIN local_files l ON l.item_id = p.item_id
             WHERE p.item_id IN (\(marks)) ORDER BY p.item_id, p.position
             """, ids)
@@ -76,7 +76,8 @@ final class ItemPreviews {
                 if storedOnly.contains(id), let state, state != .done, state != .pending { continue }
                 let thumb = Self.thumb(id, state, name: row[4].text, version: row[6].integer == 1 ? row[5].text : nil, preview: row[8].text,
                                        url: kind != .clip ? row[9].text : nil, bytes: row[10].integer)
-                media[id, default: []].append(.init(kind: kind, width: Int(width), height: Int(height), thumb: thumb, gone: state == .gone))
+                let moving = kind == .image && row[11].text?.lowercased().hasSuffix(".gif") == true
+                media[id, default: []].append(.init(kind: kind, width: Int(width), height: Int(height), thumb: thumb, gone: state == .gone, moving: moving))
             }
         }
         return items.map { original in

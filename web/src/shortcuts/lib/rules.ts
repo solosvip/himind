@@ -11,10 +11,10 @@ const SYSTEM = new Set([
 /** himind 里固定的：改不了，也不能拿来用 */
 const FIXED: Record<string, string> = {
   Escape: '关闭和取消', Tab: '切换焦点', 'shift+Tab': '切换焦点', ArrowUp: '上一条', ArrowDown: '下一条', ArrowLeft: '上一张图片', ArrowRight: '下一张图片', Backspace: '删除文字',
-  [ADVANCED_KEY]: '高级设置', 'cmd+KeyO': '添加文件',
+  [ADVANCED_KEY]: '高级设置', 'cmd+KeyO': '添加文件', 'cmd+Equal': '调大图片', 'cmd+Minus': '调小图片', 'cmd+Digit0': '恢复图片默认大小',
 };
 for (let n = 1; n <= 9; n += 1) FIXED[`cmd+Digit${n}`] = '切换侧栏';
-/** 固定的键里留在焦点所在处的：切焦点、删字，还有菜单栏自己接的 ⌘O。别的（↑↓ ← →、Esc、⌘1–9、高级设置）都是窗口里的网页自己接，见 keymap 的 pageOnlyKeys */
+/** 固定的键里留在焦点所在处的：切焦点、删字，还有菜单栏自己接的 ⌘O。别的（↑↓ ← →、Esc、⌘1–9、高级设置、图片的 ⌘+ ⌘- ⌘0）都是窗口里的网页自己接，见 keymap 的 pageOnlyKeys */
 const STAYS = new Set(['Tab', 'shift+Tab', 'Backspace', 'cmd+KeyO']);
 export const pageFixedKeys = (): Combo[] => Object.keys(FIXED).filter((one) => !STAYS.has(one));
 

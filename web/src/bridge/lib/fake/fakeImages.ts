@@ -32,6 +32,8 @@ export function fakeImages(count: number, now = new Date()): { items: WireItem[]
     const [width, height, base] = SHAPES[index % SHAPES.length]!;
     const round = Math.floor(index / SHAPES.length);
     const name = round === 0 ? base : base.replace(/(\.\w+)$/, ` ${round + 1}$1`);
+    // 和后台一样：列表里的名字不带后缀，会动的另写一句
+    const lead = name.replace(/\.\w+$/, '');
     const at = new Date(now.getTime() - index * 5 * 3600_000).toISOString();
     const thumbHeight = Math.max(1, Math.round((THUMB_W * height) / width));
     items.push({
@@ -41,13 +43,13 @@ export function fakeImages(count: number, now = new Date()): { items: WireItem[]
       author_handle: '',
       author_name: '',
       avatar: null,
-      lead: name,
+      lead,
       saved_at: at,
       published_at: at,
       read: true,
       starred: index % 11 === 3,
       categories: [],
-      media: [{ kind: 'image', width, height, thumb: picture(id, THUMB_W, thumbHeight) }],
+      media: [{ kind: 'image', width, height, thumb: picture(id, THUMB_W, thumbHeight), ...(name.endsWith('.gif') && { moving: true as const }) }],
     });
     notes.push({
       id,

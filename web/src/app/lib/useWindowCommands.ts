@@ -18,7 +18,15 @@ import { focusOf, listKeyFor, type ListKey } from './listKeys';
 import { reachItem } from '../../nav';
 import { commandFor } from './shortcuts';
 
-export type WindowRun = Record<Command, () => void> & { escape(): void; list(key: ListKey): void; help(): void; reach(page: string, id: number): void };
+/** wall：列表是图片墙，多认几个键（listKeys.ts） */
+export type WindowRun = Record<Command, () => void> & {
+  escape(): void;
+  list(key: ListKey): void;
+  help(): void;
+  reach(page: string, id: number): void;
+  /** 现在是不是图片墙：← → 走前后一张 */
+  wall: boolean;
+};
 
 export function useWindowCommands(shell: Shell, run: WindowRun, menu: Omit<MenuState, 'keys'>) {
   const latest = useRef(run);
@@ -70,7 +78,7 @@ export function useWindowCommands(shell: Shell, run: WindowRun, menu: Omit<MenuS
       } else if (event.key === 'Escape' && !event.metaKey && !event.altKey) {
         latest.current.escape();
       } else if (!layerOpen()) {
-        const key = listKeyFor(event, focusOf(event.target));
+        const key = listKeyFor(event, focusOf(event.target), latest.current.wall);
         if (!key) return;
         event.preventDefault();
         if (key === 'help') latest.current.help();

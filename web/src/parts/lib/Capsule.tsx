@@ -3,7 +3,7 @@
 // 开关一类的格子（标星、已拆解）给 pressed：按下去是强调色，标星用星标金（tone="star"）。在做（busy）时图标换成呼吸的小点，点了不算。
 // 只有图标、要说清「现在是哪一种」的格子（文件的排法）给 trail：前面的图标说这是什么，后面的说现在是哪一种，放在一样宽的格子里，换了按钮不变宽。
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Icon, type IconName } from '../../icons';
+import { Icon, type IconName, type IconSize } from '../../icons';
 import { busyProps } from './busy';
 import { cx } from './cx';
 import { StatusDot } from './StatusDot';
@@ -26,6 +26,8 @@ export function CapSeparator() {
 
 type CapButtonBase = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'children'> & {
   icon?: IconName;
+  /** 图标多大：不写的话只有图标的格子是大的、带字的是中的 */
+  iconSize?: IconSize;
   /** 开关一类的格子：现在开着没有（会写进 aria-pressed） */
   pressed?: boolean;
   tone?: 'accent' | 'star';
@@ -39,7 +41,8 @@ type CapButtonBase = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'chi
 
 export type CapButtonProps = CapButtonBase & ({ label: string; children?: undefined } | { label?: string; children: ReactNode });
 
-export function CapButton({ icon, label, pressed, tone = 'accent', variant = 'plain', shortcut, busy = false, trail, className, onClick, children, ...rest }: CapButtonProps) {
+export function CapButton(props: CapButtonProps) {
+  const { icon, iconSize, label, pressed, tone = 'accent', variant = 'plain', shortcut, busy = false, trail, className, onClick, children, ...rest } = props;
   const text = children !== undefined;
   return (
     <button
@@ -55,7 +58,7 @@ export function CapButton({ icon, label, pressed, tone = 'accent', variant = 'pl
       {...tipProps(label, shortcut)}
       {...busyProps(busy, onClick, rest['aria-disabled'])}
     >
-      {busy ? <StatusDot state="running" /> : icon && <Icon name={icon} size={text || trail ? 'md' : 'lg'} />}
+      {busy ? <StatusDot state="running" /> : icon && <Icon name={icon} size={iconSize ?? (text || trail ? 'md' : 'lg')} />}
       {trail && (
         <span className="cap-trail">
           <Icon name={trail} size="md" />

@@ -437,6 +437,10 @@ body:has(.detail-pane .pane[data-foot]) .toasts { bottom: calc(var(--h-foot) + v
 .kb-pane .scroller { container: kbpane / inline-size; }
 /* 图墙都铺满这一栏（第 32 张工单；视频的界面整理第 06 张起也是）：工具栏的标题对着图墙的左线（row-x） */
 .list-pane:is(.gallery-pane, .video-pane) { --col-w: 100%; }
+/* 图片墙：时间轴只占右边空着的那一条、不压着图；月份停住时和工具栏算一条，浮出的日期和它一条中线 */
+.list-pane.gallery-pane { --rail-reach: var(--sp-4); }
+.gallery-pane .date-chip { top: calc(var(--pane-top) + (var(--photo-head-h) - var(--h-btn-sm)) / 2); }
+.gallery-pane:has(.row-wall-head[data-stuck]) > .edge { box-shadow: none; }
 
 /* 侧栏收起时：「显示侧栏」挪到列表工具栏左边、红绿灯后面（Mac 的做法）；红绿灯只有一份、钉在窗口左上角，这里只给它留位置 */
 .tb-sbback {

@@ -4,4 +4,9 @@ export { LongList } from './lib/LongList';
 export type { LongListHandle, LongListProps } from './lib/LongList';
 export { CardWall } from './lib/CardWall';
 export type { CardWallHandle, CardWallProps } from './lib/CardWall';
+// 图片墙（RowWall，图片页第 01 张）：一行行对齐、左右顶到边，能调大小；每张摆在哪在 photoRows.ts。
+export { RowWall } from './lib/RowWall';
+export type { RowWallProps } from './lib/RowWall';
+export { layoutPhotos } from './lib/photoRows';
+export type { PhotoBox } from './lib/photoRows';
 export { forget as forgetPlace } from './lib/memory';
