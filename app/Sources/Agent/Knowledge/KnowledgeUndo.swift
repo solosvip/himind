@@ -7,9 +7,9 @@ extension KnowledgeStore {
     func undo(_ id: String, at: Date) throws -> (turn: KnowledgeTurn, kept: [String]) {
         guard let found = try database.rows("SELECT seq, undone_at, undoes, at FROM kb_turns WHERE id = ?", [.text(id)]).first,
             let seq = found[0].integer else {
-            throw Rejection(status: 404, message: "找不到这一回，可能已经不在了")
+            throw Rejection(status: 404, message: "找不到这次更新")
         }
-        guard found[1] == .null else { throw Rejection(status: 409, message: "这一回已经退回过了") }
+        guard found[1] == .null else { throw Rejection(status: 409, message: "这次更新已经撤回") }
         var kept: [String] = []
         let turn = try turn(.user, at: at, undoes: id) { turn in
             let changes = try database.rows("SELECT tab, key, before, after FROM kb_changes WHERE turn = ? ORDER BY n", [.integer(seq)])
@@ -21,7 +21,7 @@ extension KnowledgeStore {
             let broken = try KnowledgeCheck.problems(database)
             guard broken.isEmpty else {
                 AgentLog.write("知识库：\(id) 这一回没退，退了树会断：\(broken.joined(separator: "；"))")
-                throw Rejection(status: 409, message: "这一回后面又改了很多，退不回去了。可以先退后面的几回，再退它")
+                throw Rejection(status: 409, message: "后面的更新改动了同样的内容，请先撤回后面的更新")
             }
         }
         return (turn, kept)

@@ -7,7 +7,7 @@ extension KnowledgeStore {
     /// stats：这一刻多少人看过、存了，记在这条收藏上
     func split(_ split: Knowledge.Split, item: Int64, text: KnowledgeText, stats: Knowledge.Item.Stats? = nil,
                at: Date) throws -> (reply: Knowledge.SplitReply, turn: KnowledgeTurn) {
-        guard try directions.file(split.direction) != nil else { throw Rejection(status: 404, message: "这个拆解方向已经不在了") }
+        guard try directions.file(split.direction) != nil else { throw Rejection(status: 404, message: "找不到这个拆解方向，可能已被删除") }
         try KnowledgeSplitCheck.validate(split)
         var reply = Knowledge.SplitReply(entries: [], claims: [], refused: [])
         let turn = try turn(.ai, at: at, model: split.model) { turn in

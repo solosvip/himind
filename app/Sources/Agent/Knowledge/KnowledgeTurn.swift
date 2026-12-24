@@ -27,6 +27,11 @@ final class KnowledgeTurn {
     let directions: DirectionFiles
     /// 动到了哪几页，照先后：主题、上面几层、条目、待归类、方向各记自己的号；方面、说法、段算它们那个主题的。推送和回话都照它
     private(set) var touched: [String] = []
+    /// touched 里有的、这一回更新记录里说过的（主题和那一句）：删一个方向一回动几千页，拿数组查、回库里查都是平方级
+    private var seen: Set<String> = []
+    private var spoken: Set<[String]> = []
+    /// 查过挂在哪些主题上的条目：一回里只查一次，后来新长上去、拿掉的依据自己会记它那个主题
+    private var looked: Set<String> = []
     /// 动到了哪几条收藏的条目（kb_items 的编号）：收尾时记下，收藏文件夹里那一份要重写
     private var items: Set<Int64> = []
     /// 更新记录里写了几句
@@ -118,6 +123,32 @@ final class KnowledgeTurn {
         }
     }
 
+    /// 一个方向里在着的条目一起移出知识库。整批读、整批写：几千份一份一份来要好几秒，这期间资料库别的都干不了。
+    /// 回的是移出以前的几行，照做成的先后
+    func remove(entriesOf direction: String) throws -> [Row] {
+        guard hand == .user else { throw Misuse(what: "AI 不拿掉东西") }
+        let table = KnowledgeTable.entries, live = "direction = ? AND removed_at IS NULL", one = [SQLite.Value.text(direction)]
+        let rows = try database.rows("SELECT \(table.columns.joined(separator: ", ")) FROM \(table.rawValue) WHERE \(live) ORDER BY made_at, id", one)
+            .map { Dictionary(uniqueKeysWithValues: zip(table.columns, $0)) }
+        // 主题页上写着撑着它的条目叫什么、移出去没有
+        let pages = try database.rows("""
+            SELECT DISTINCT e.id, n.parent FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id JOIN kb_supports u ON u.saying = s.id
+              JOIN kb_claims c ON c.id = u.claim JOIN kb_nodes n ON n.id = c.facet WHERE e.direction = ? AND e.removed_at IS NULL
+            """, one)
+        let topics = Dictionary(grouping: pages) { $0[0].text ?? "" }
+        for row in rows {
+            guard let id = row["id"]?.text else { continue }
+            remember(table, [id], row)
+            touch(id)
+            looked.insert(id)
+            if let item = row["item"]?.integer { items.insert(item) }
+            for found in topics[id] ?? [] { found[1].text.map(touch) }
+        }
+        try database.execute("UPDATE \(table.rawValue) SET removed_at = ? WHERE \(live)", [.text(stamp)] + one)
+        try database.execute("DELETE FROM kb_entry_groups WHERE direction = ?", one)
+        return rows
+    }
+
     private func remember(_ table: KnowledgeTable, _ key: [String], _ row: Row?) {
         let spot = Spot(table: table, key: key)
         guard original[spot] == nil else { return }
@@ -170,8 +201,7 @@ final class KnowledgeTurn {
 
     /// 更新记录里的一句：对哪个主题做了什么。同一回里说过的不再说
     func did(_ topic: String, _ what: Knowledge.Recent.Did, _ text: String) throws {
-        let said = try database.rows("SELECT 1 FROM kb_did WHERE turn = ? AND topic = ? AND text = ?", [.integer(seq), .text(topic), .text(text)])
-        guard said.isEmpty else { return }
+        guard spoken.insert([topic, text]).inserted else { return }
         try database.execute("INSERT INTO kb_did (turn, n, topic, what, text) VALUES (?, ?, ?, ?, ?)",
                              [.integer(seq), .integer(steps), .text(topic), .text(what.rawValue), .text(text)])
         steps += 1
@@ -214,7 +244,7 @@ final class KnowledgeTurn {
 
     // MARK: - 动到了哪几页
 
-    func touch(_ id: String) { if !touched.contains(id) { touched.append(id) } }
+    func touch(_ id: String) { if seen.insert(id).inserted { touched.append(id) } }
 
     private func touch(_ table: KnowledgeTable, _ row: Row) throws {
         switch table {
@@ -234,6 +264,7 @@ final class KnowledgeTurn {
             touch(id)
             if let item = row["item"]?.integer { items.insert(item) }
             // 主题页上写着撑着它的条目叫什么、移出去没有
+            guard looked.insert(id).inserted else { return }
             for found in try database.rows("""
                 SELECT DISTINCT n.parent FROM kb_sayings s JOIN kb_supports u ON u.saying = s.id JOIN kb_claims c ON c.id = u.claim
                   JOIN kb_nodes n ON n.id = c.facet WHERE s.entry = ?

@@ -51,8 +51,8 @@ struct KnowledgeRoutes: Sendable {
         switch request.path {
         case KnowledgeAPI.directions: return .encoded(try await library.knowledgeDirections())
         case KnowledgeAPI.tree:
-            let zone = library.timeZone
-            return .encoded(try await library.withKnowledge { try $0.tree(zone) })
+            let zone = library.timeZone, now = library.now
+            return .encoded(try await library.withKnowledge { try $0.tree(zone, now: now()) })
         case KnowledgeAPI.branch:
             let id = try text("id"), rows = try number("rows", Self.rows, in: 0...Self.most)
             return .encoded(try await library.withKnowledge { try $0.branch(id, rows: rows) })

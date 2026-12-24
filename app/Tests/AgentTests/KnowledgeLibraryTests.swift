@@ -152,6 +152,30 @@ import Testing
         #expect(try await other.withKnowledge { try $0.database.rows("SELECT COUNT(*) FROM kb_entries")[0][0].integer } == 1)
     }
 
+    @Test("一次动很多份：收尾先写五十份，剩下的接着写完")
+    func filesInBatches() async throws {
+        let library = try Self.library()
+        let count = KnowledgeStore.filingBatch * 2 + 5
+        var direction = ""
+        for number in 1...count {
+            let key = try await Self.keep(library, "\(9000 + number)", Self.text)
+            let split = try await Self.split(library, key)
+            direction = split.direction
+            _ = try await library.storeSplit(split)
+        }
+        let gone = direction
+        try await library.withKnowledge { _ = try $0.change(.init(op: .remove, id: gone), at: TestAgent.now) }
+        var left = count
+        for _ in Patience() {
+            left = try await library.withKnowledge { store in
+                try store.database.rows("SELECT COUNT(*) FROM kb_items WHERE filed IS NULL AND item_id IS NOT NULL")[0][0].integer.map(Int.init) ?? 0
+            }
+            if left == 0 { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(left == 0, "\(Patience.ranOut)：还有 \(left) 份没写")
+    }
+
     @Test("整理备份认得拆解结果：本机丢了报得出来") func missingSplitFile() {
         let path = "/收藏/X/@tester/一条/" + KnowledgeSplitFile.name
         #expect(BackupCompareTests.gone(BackupCompareTests.facts(done: true), path: path)?.kind == .missing)

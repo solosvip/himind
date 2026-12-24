@@ -13,6 +13,10 @@ final class KnowledgeStore {
     let previews: ItemPreviews
     /// 一回做成了：动到了哪几页（KnowledgeTurn.touched）。资料库挂上，跟开着的窗口说一声
     var changed: ([String]) -> Void = { _ in }
+    /// 收藏文件夹里的拆解结果这一批没写完时叫一声：资料库隔一批写一批（Library.fileMoreSplits）
+    var unfiled: () -> Void = {}
+    /// 那件活在不在做、做着的时候又有没写的
+    var filing = (running: false, again: false)
 
     init(_ database: SQLite, root: URL) {
         self.database = database
@@ -40,7 +44,7 @@ final class KnowledgeStore {
                 return turn
             }
             shape.forget(turn.touched)
-            fileSplits()
+            if fileSplits() != nil { unfiled() }
             changed(turn.touched)
             return turn
         } catch {
@@ -60,7 +64,7 @@ final class KnowledgeStore {
               SELECT id, source, source_id, COALESCE(NULLIF(author_name, ''), author_handle), COALESCE(lead_translated, lead), url, saved_at
               FROM items LEFT JOIN item_previews ON item_id = id WHERE id = ?
             """, [.integer(item)])
-        guard let made = try enrolled(item) else { throw Rejection(status: 404, message: "这条收藏已经不在了") }
+        guard let made = try enrolled(item) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
         return made
     }
 

@@ -27,6 +27,8 @@ extension Knowledge {
         var topics: Int
         /// 写好了的主题
         var written: Int
+        /// 最近七天树更新了几次，撤回的不算
+        var recent: Int
     }
 
     /// 主干、分支、下级分支里的一处。topics、items、updatedAt 是它底下全部加起来的

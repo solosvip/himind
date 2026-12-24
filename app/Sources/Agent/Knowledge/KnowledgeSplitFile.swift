@@ -14,12 +14,19 @@ struct KnowledgeSplitFile: Codable, Equatable {
 extension KnowledgeStore {
     private static let splitColumns = ["direction", "direction_version", "text_version", "model", "at", "none"]
 
-    /// 又动过的那几条（filed 空着），收藏文件夹里那一份照现在的样子重写。写不进的下回再写，不连累刚做成的那一回
-    func fileSplits() {
+    /// 一批最多写几份：资料库一次只做一件事，几千份一口气写完，别的全得等着
+    static let filingBatch = 50
+
+    /// 又动过的那几条（filed 空着），收藏文件夹里那一份照现在的样子重写：从编号 after 往后写一批。写不进的下回再写，不连累刚做成的那一回。
+    /// 后面还有没写的回这一批最后一个编号，没有了回 nil
+    @discardableResult
+    func fileSplits(after: Int64 = 0) -> Int64? {
         do {
-            for row in try database.rows("""
-                SELECT k.id, i.folder FROM kb_items k JOIN items i ON i.id = k.item_id WHERE k.filed IS NULL AND k.item_id IS NOT NULL
-                """) {
+            let found = try database.rows("""
+                SELECT k.id, i.folder FROM kb_items k JOIN items i ON i.id = k.item_id
+                WHERE k.filed IS NULL AND k.item_id IS NOT NULL AND k.id > ? ORDER BY k.id LIMIT ?
+                """, [.integer(after), .integer(Int64(Self.filingBatch + 1))])
+            for row in found.prefix(Self.filingBatch) {
                 guard let kept = row[0].integer, let path = row[1].text, !path.isEmpty else { continue }
                 let folder = root.appending(path: path, directoryHint: .isDirectory)
                 // 文件夹不在了的不凭空建一个（「整理备份」会说）
@@ -36,8 +43,10 @@ extension KnowledgeStore {
                     AgentLog.write("知识库：\(path) 的拆解结果没写进文件夹，下回再写：\(error)")
                 }
             }
+            return found.count > Self.filingBatch ? found[Self.filingBatch - 1][0].integer : nil
         } catch {
             AgentLog.write("知识库：找要重写的拆解结果时出错：\(error)")
+            return nil
         }
     }
 

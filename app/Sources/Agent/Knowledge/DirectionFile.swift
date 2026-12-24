@@ -1,14 +1,14 @@
 import Foundation
 
 /// 一份拆解方向的 MD：头上几行「栏名: 值」（headings），下面整段是给 AI 的说明。用户能直接打开改：冒号写成中文的也认，
-/// 少哪一行照没写算，不认得的行留着不动。「要你填的」写着有哪几格，填的字也在头上，一格一行，不写进说明里——说明换成新的，填过的还在。
+/// 少哪一行照没写算，不认得的行留着不动。「填写项」写着有哪几格，填的字也在头上，一格一行，不写进说明里——说明换成新的，填过的还在。
 struct DirectionFile {
     /// 认得的几行和它们在文件里的写法，照这个先后写
     static let headings: [(key: String, title: String)] = [
-        ("id", "号"), ("name", "名字"), ("icon", "图标"), ("when", "什么时候用"), ("when_not", "不适合"), ("use", "主要用来"), ("group", "分组"),
-        ("blanks", "要你填的"), ("on", "开着"), ("preset", "默认勾上"), ("settles", "沉淀到知识树"),
+        ("id", "编号"), ("name", "名称"), ("icon", "图标"), ("when", "适用内容"), ("when_not", "不适用"), ("use", "使用方式"), ("group", "分组依据"),
+        ("blanks", "填写项"), ("on", "启用"), ("preset", "默认选中"), ("settles", "沉淀到知识树"),
     ]
-    static let uses: [Knowledge.Direction.Use: String] = [.look: "查", .copy: "复制", .read: "读", .pick: "挑", .open: "打开"]
+    static let uses: [Knowledge.Direction.Use: String] = [.look: "查阅", .copy: "复制", .read: "阅读", .pick: "挑选", .open: "打开"]
     /// 填的那一格在一回里叫 blank.写给谁看
     static let blank = "blank."
 
@@ -52,7 +52,7 @@ struct DirectionFile {
         header.insert(line, at: header.firstIndex { Self.parted($0).map { later.contains($0.title) } ?? false } ?? header.endIndex)
     }
 
-    /// 「名字: 知识点」拆开；中文冒号也认
+    /// 「名称: 知识点」拆开；中文冒号也认
     static func parted(_ line: String) -> (title: String, value: String)? {
         guard let colon = line.firstIndex(where: { $0 == ":" || $0 == "：" }) else { return nil }
         let title = line[..<colon].trimmingCharacters(in: .whitespaces)
@@ -85,7 +85,7 @@ struct DirectionFile {
 
     private static func yes(_ text: String) -> Bool { ["是", "对", "开", "开着", "yes", "true", "1"].contains(text.lowercased()) }
 
-    /// 拼给 AI 的说明：「照词表里的「招数」挑一个」换成那张单子，〔写给谁看〕换成用户填的
+    /// 拼给 AI 的说明：「照词表里的「内容类型」挑一个」换成那张单子，〔写给谁看〕换成用户填的
     func instructions(_ words: WordLists) -> String {
         blanks.reduce(words.filled(into: body)) { $0.replacingOccurrences(of: "〔\($1.name)〕", with: $1.text ?? "还没填") }
     }
@@ -134,10 +134,10 @@ struct DirectionFile {
     }
 }
 
-/// 词表（「拆解方向/词表.md」）：几张单子，一行一张「招数: 列清单、摆数字、别的」。几个方向共用，用户改一处，写着照它挑的都跟着变
+/// 词表（「拆解方向/词表.md」）：几张单子，一行一张「内容类型: 清单、教程、其他」。几个方向共用，用户改一处，写着照它挑的都跟着变
 struct WordLists {
     static let file = "词表.md"
-    /// 一张单子在一回里叫 list.招数
+    /// 一张单子在一回里叫 list.内容类型
     static let list = "list."
 
     private var lines: [String]
