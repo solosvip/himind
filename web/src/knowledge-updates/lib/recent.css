@@ -45,8 +45,11 @@
 .kb-feed footer:empty { display: none; }
 .kb-feed footer > span { font: var(--type-kb-note); color: var(--c-text-2); }
 
-/* 窄了：树让开，只看这一栏 */
+/* 窄了：树让开，只看这一栏；框留在底下，字在它后面淡出去 */
 @container kbrecent (max-width: 719px) {
   .kb-rc-tree { display: none; }
-  .kb-rc-side { grid-column: 1 / -1; }
+  .kb-rc-side {
+    grid-column: 1 / -1; padding-bottom: var(--kb-page-foot); scroll-padding-bottom: var(--kb-page-foot);
+    mask-image: linear-gradient(black calc(100% - var(--sp-48) - var(--sp-48) - var(--sp-24)), transparent calc(100% - var(--sp-48)));
+  }
 }

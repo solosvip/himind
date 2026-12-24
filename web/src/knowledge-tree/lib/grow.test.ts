@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pointOn, POINTS } from '../../strands';
-import { growTree, type Grown } from './grow';
+import { growTree, stoneOf, type Grown } from './grow';
 import { NO_HEAP } from './plan';
 import { SINCE, testTree, type TreeSpec } from './testTree';
 
@@ -131,6 +131,19 @@ describe('四周的说明', () => {
         expect(tops.filter((one) => one.x < 364 && one.top < 186), `${name} ${box.width}`).toEqual([]);
       }
     }
+  });
+});
+
+describe('底下那个框', () => {
+  it('页面自己放的框，和树底下留的空当是同一处（防：根从框上压过去）', () => {
+    const { cx, stone } = grow(SPECS.几十个主题!);
+    expect(stoneOf(DESK)).toEqual({ cx, stone });
+  });
+
+  it('窗口比树最矮的还矮：框还在窗口里', () => {
+    const { stone } = stoneOf({ width: 900, height: 400 });
+    expect(stone.top).toBeGreaterThan(200);
+    expect(stone.top + stone.height).toBeLessThan(400);
   });
 });
 

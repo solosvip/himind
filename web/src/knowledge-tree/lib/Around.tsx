@@ -1,9 +1,7 @@
-// 树四周的几样：左上角一共多少、最近更新了哪几个主题；右上角这张图怎么看；树底下提问的框。
+// 树四周的几样：左上角一共多少、最近更新了哪几个主题；右上角这张图怎么看。
 import type { CSSProperties } from 'react';
 import type { KnowledgeTree, River } from '../../bridge';
-import { Icon } from '../../icons';
 import { LeafMark } from '../../strands';
-import type { Stone } from './grow';
 import { leafTier } from './picture';
 import type { Grain, Target } from './plan';
 
@@ -100,25 +98,5 @@ export function Legend({ per, grain, heaps, capped }: LegendProps) {
         </svg>
       </li>
     </ul>
-  );
-}
-
-/** 把光标放进提问框（右上角那颗放大镜） */
-export const focusAsk = () => document.querySelector<HTMLInputElement>('.kt-ask input')?.focus();
-
-/** 提问的框：树的根从它两边淌下去。接上「找」以前，打字回车什么都不发生（整条线走通以前这一页本来就藏着） */
-export function AskBox({ cx, stone, hint = '向知识库提问' }: { cx: number; stone: Stone; hint?: string }) {
-  return (
-    <form
-      className="kt-ask"
-      style={{ left: cx - stone.half, top: stone.top, width: stone.half * 2, height: stone.height }}
-      onSubmit={(event) => event.preventDefault()}
-    >
-      <Icon name="search" size="md" />
-      <input type="text" aria-label={hint} placeholder={hint} autoComplete="off" spellCheck={false} />
-      <button type="submit" className="part-focus" aria-label="提问">
-        <Icon name="up" size="sm" />
-      </button>
-    </form>
   );
 }

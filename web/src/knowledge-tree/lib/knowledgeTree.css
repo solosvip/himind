@@ -62,7 +62,7 @@
   .kt-intro, .kt-legend { display: none; }
 }
 
-/* 树底下提问的框 */
+/* 底下搜索的框：在树底下时根从它两边淌下去 */
 .kt-ask {
   position: absolute; display: flex; align-items: center; gap: var(--sp-12); margin: 0; box-sizing: border-box;
   padding: 0 var(--sp-8) 0 var(--sp-20); border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-float);
@@ -76,7 +76,7 @@
 .kt-ask:focus-within { box-shadow: 0 0 0 1px var(--c-accent), var(--sh-float); }
 .kt-ask button {
   display: grid; flex: none; place-items: center; width: var(--h-kb-go); height: var(--h-kb-go); padding: 0;
-  border: 0; border-radius: var(--r-full); background: var(--c-fill); appearance: none; color: var(--c-text-2); cursor: pointer;
+  border: 0; border-radius: var(--r-full); background: var(--c-fill); appearance: none; color: var(--c-text-2);
 }
-/* 框里有字了才亮成主色 */
-.kt-ask:has(input:not(:placeholder-shown)) button { background: var(--c-accent); color: var(--c-block); }
+/* 框里有字了才亮成主色、按得动 */
+.kt-ask button:enabled { background: var(--c-accent); color: var(--c-block); cursor: pointer; }
