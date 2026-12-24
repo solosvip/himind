@@ -80,6 +80,12 @@ describe('外框发来的样例网页都读得懂', () => {
     expect(parseItems({ items: [{ ...reddit, place: 3 }] })).toBeNull();
   });
 
+  test('平台编号带得进来（知识库认收藏用「来源/编号」）；不是字整条算读不懂', () => {
+    const known = { ...samples.articlePage.items[0]!, source_id: '2247480001_1' };
+    expect(parseItems({ items: [known] })?.[0]?.sourceId).toBe('2247480001_1');
+    expect(parseItems({ items: [{ ...known, source_id: 7 }] })).toBeNull();
+  });
+
   test('按编号再要的几条、时间轴的条数', () => {
     expect(parseItems(samples.lookup)).toEqual([item, quiet]);
     expect(parseCounts(samples.counts)).toEqual({ total: 9, newest: new Date('2026-11-10T01:00:00Z'), oldest: new Date('2026-10-22T08:00:00Z'), counts: [0, 1] });

@@ -494,5 +494,6 @@ async function loadPrototype(many: boolean, files: boolean): Promise<WireItem[]>
     window.HM ??= { num: (n) => n };
     await loadScript(MANY_AUTHORS);
   }
-  return prototypeItems(window.HMC);
+  // 平台编号：知识库认收藏用「来源/编号」，假数据里拿行号当编号
+  return prototypeItems(window.HMC).map((item) => ({ source_id: String(item.id), ...item }));
 }

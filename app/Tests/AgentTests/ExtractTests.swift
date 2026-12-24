@@ -93,6 +93,9 @@ import Testing
     @Test("开小窗勾着默认方向；开始以后一个方向问一回，拆出来的存进知识库，进度里看得到几份、花了多少") func splits() async throws {
         let run = try await Self.start()
         defer { run.agent.stop() }
+        // 网页认收藏用「来源/编号」：列表那一行要带着编号（防：小窗拿不到号，开不了）
+        let row = try await run.agent.send("GET", WindowAPI.items, origin: nil)
+        #expect(row.body["items"].array?.first?["source_id"].string == "101")
         let plan = try await Self.post(run, KnowledgeAPI.extractPlan, ["keys": .array([.string("x/101")])])
         #expect(plan.status == 200 && plan.body["cannot"] == .null && plan.body["checked"].array?.isEmpty == false)
         let ids = try await Self.begin(run, ["x/101"], 2)

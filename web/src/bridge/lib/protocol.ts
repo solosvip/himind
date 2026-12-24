@@ -124,6 +124,8 @@ export interface LibraryOffer {
 export interface Item {
   id: number;
   source: string;
+  /** 来源里这一条的平台编号（知识库认收藏用「来源/编号」）；旧后台不给 */
+  sourceId?: string;
   url: string;
   /** 作者编号（第 14 张工单，authorProtocol.ts：点名字去作者页）；只存了链接、还不知道是谁的是空的 */
   authorId: string;
@@ -254,6 +256,7 @@ export interface Counts {
 export interface WireItem {
   id: number;
   source: string;
+  source_id?: string;
   url: string;
   author_handle: string;
   lead: string;
@@ -393,6 +396,8 @@ function parseItem(raw: unknown): Item | null {
   const categories = raw.categories === undefined ? [] : raw.categories;
   const authorId = raw.author_id === undefined ? '' : raw.author_id;
   const trashed = raw.trashed === undefined ? false : raw.trashed;
+  const sourceId = raw.source_id;
+  if (sourceId !== undefined && typeof sourceId !== 'string') return null;
   const translated = raw.translated === undefined ? false : raw.translated;
   const snippet = raw.snippet === undefined ? '' : raw.snippet;
   if (typeof authorId !== 'string' || typeof trashed !== 'boolean' || typeof translated !== 'boolean' || typeof snippet !== 'string') return null;
@@ -412,7 +417,12 @@ function parseItem(raw: unknown): Item | null {
   if ((aiCategories as number[]).length) item.aiCategories = aiCategories as number[];
   if ((maybeCategories as number[]).length) item.maybeCategories = maybeCategories as number[];
   if ((reasons as number[]).length) item.reasons = reasons as number[];
-  return { ...item, ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}), ...(article ? { article } : {}), ...(note ? { note } : {}), ...(video ? { video } : {}), ...(file ? { file } : {}), ...(kb ? { kb } : {}), ...(proc ? { proc } : {}) };
+  return {
+    ...item,
+    ...(sourceId ? { sourceId } : {}), ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}),
+    ...(article ? { article } : {}), ...(note ? { note } : {}), ...(video ? { video } : {}), ...(file ? { file } : {}),
+    ...(kb ? { kb } : {}), ...(proc ? { proc } : {}),
+  };
 }
 
 const MEDIA_KINDS = ['image', 'clip', 'video'] as const;
