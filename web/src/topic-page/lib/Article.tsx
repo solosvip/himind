@@ -1,11 +1,15 @@
 // 主题页中间那一栏：题目、一句总结、各种标记几句、查下来有误的、正文、待补充、相关主题、相关条目、更新记录。
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import type { Claim, SourceItem, Topic } from '../../bridge';
-import { dateText, fullTimeText } from '../../shared';
 import { ClaimMarkIcon, MARK_TIPS, MARK_WORDS, MARKS } from './ClaimMark';
+import { EditablePart } from './EditablePart';
+import { stopEditing, startEditing, useEditing } from './editing';
 import { From } from './From';
+import { History } from './History';
 import type { Part, TopicPlan } from './plan';
 import { cited, type Block, type Piece, type Run } from './prose';
+import { TitleInput } from './TitleInput';
+import type { Run as Change } from './useChange';
 
 export interface Picking {
   picked: string | null;
@@ -16,6 +20,7 @@ interface ArticleProps extends Picking {
   topic: Topic;
   plan: TopicPlan;
   now: Date;
+  run: Change;
   /** 窗口窄、依据没地方放旁边时，放在点中那一句所在的段落下面 */
   inline: ((claim: Claim) => ReactNode) | null;
   /** 左边那一栏放不下时，来源列在题目下面 */
@@ -168,7 +173,12 @@ function Paragraph({ part, plan, picked, onPick, onOpenUrl }: Picking & { part: 
 }
 
 export function Article(props: ArticleProps) {
-  const { topic, plan, now, picked, onPick, inline, below } = props;
+  const { topic, plan, now, run, picked, onPick, inline, below } = props;
+  const editing = useEditing();
+  const rename = async (name: string) => {
+    await run({ op: 'edit', id: topic.id, field: 'name', text: name }, { label: '接着改', run: () => startEditing({ kind: 'title', id: topic.id }) });
+    stopEditing(topic.id);
+  };
   const current = picked ? plan.byId.get(picked) : undefined;
   const panel = (claims: readonly string[]) => inline && current && claims.includes(current.id) && inline(current);
   const entries = [
@@ -176,7 +186,11 @@ export function Article(props: ArticleProps) {
   ];
   return (
     <article className="tp-art">
-      <h1>{topic.name}</h1>
+      {editing?.kind === 'title' && editing.id === topic.id ? (
+        <TitleInput value={topic.name} onSave={(name) => void rename(name)} onCancel={() => stopEditing(topic.id)} />
+      ) : (
+        <h1>{topic.name}</h1>
+      )}
       <p className="tp-gist">{topic.line ?? (topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。')}</p>
       <div className="tp-tally">
         {MARKS.map((mark) => {
@@ -191,6 +205,7 @@ export function Article(props: ArticleProps) {
           );
         })}
         {topic.voices === 1 && <span className="tp-lone">仅一处来源</span>}
+        {topic.editedFields.length > 0 && <span>已编辑</span>}
       </div>
       {below}
       {plan.wrong.length > 0 && (
@@ -213,7 +228,9 @@ export function Article(props: ArticleProps) {
       <div className="tp-rule" />
       {plan.parts.map((part) => (
         <Fragment key={part.id}>
-          <Paragraph part={part} plan={plan} picked={picked} onPick={onPick} onOpenUrl={props.onOpenUrl} />
+          <EditablePart part={part} topic={topic} run={run}>
+            <Paragraph part={part} plan={plan} picked={picked} onPick={onPick} onOpenUrl={props.onOpenUrl} />
+          </EditablePart>
           {panel([...part.blocks.flatMap(cited), ...part.more.map((claim) => claim.id)])}
         </Fragment>
       ))}
@@ -282,19 +299,7 @@ export function Article(props: ArticleProps) {
           </ul>
         </>
       )}
-      {topic.history.length > 0 && (
-        <>
-          <h2>更新记录</h2>
-          <ol className="tp-history">
-            {topic.history.map((turn) => (
-              <li key={turn.turn}>
-                <time title={fullTimeText(new Date(turn.at))}>{dateText(new Date(turn.at), now)}</time>
-                <div>{turn.text}</div>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
+      {topic.history.length > 0 && <History turns={topic.history} now={now} run={run} />}
     </article>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { authorOf, authorPage, back, canGo, directoryPage, forward, go, inDirectory, inSearch, open, start, type Page, categoryOf, categoryPage, searchPage, searchText, sourcePage } from './history';
+import { authorOf, authorPage, back, canGo, directoryPage, forward, go, inDirectory, inSearch, kbPage, open, replace, start } from './history';
+import { categoryOf, categoryPage, searchPage, searchText, sourcePage, type Page } from './history';
 
 const all: Page = { source: 'x', path: [] };
 const trash: Page = { source: 'x', path: ['废纸篓'] };
@@ -168,5 +169,16 @@ describe('搜索结果那一页（第 18 张工单）', () => {
 
   it('在搜索结果里点侧栏另一个来源：到新来源的全部（条件不跟着走）', () => {
     expect(sourcePage(searchPage('x', 'q=a'), 'wechat')).toEqual({ source: 'wechat', path: [] });
+  });
+});
+
+describe('换掉当前页（合并掉的主题）', () => {
+  it('不记步：返回回到它之前那一页，前进那一串不动', () => {
+    const a = kbPage();
+    const gone = kbPage(['topic', 'n1']);
+    const kept: Page = kbPage(['topic', 'n2']);
+    const state = replace(go(start(a), gone, {}), kept);
+    expect(state.page).toEqual(kept);
+    expect(back(state)!.page).toEqual(a);
   });
 });

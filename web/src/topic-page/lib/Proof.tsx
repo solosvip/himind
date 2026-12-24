@@ -1,8 +1,8 @@
 // 点了一句话，旁边摆出它的依据：从哪几条收藏来、原话、为什么这么标、查证过哪里。
+import type { ReactNode } from 'react';
 import type { Claim, Quote, SourceItem, Support } from '../../bridge';
 import { Icon } from '../../icons';
 import { dateText, dayDate } from '../../shared';
-import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
 import { From } from './From';
 
 const RELATION = { same: null, adds: '补充', against: '相反' } as const;
@@ -25,17 +25,16 @@ interface ProofProps {
   now: Date;
   onOpenItem(item: SourceItem): void;
   onOpenUrl(url: string): void;
+  /** 最上面那一行：标记和能改的几样 */
+  head: ReactNode;
 }
 
-export function Proof({ claim, sources, now, onOpenItem, onOpenUrl }: ProofProps) {
+export function Proof({ claim, sources, now, head, onOpenItem, onOpenUrl }: ProofProps) {
   const from = new Set(claim.supports.map((support) => support.item)).size;
   return (
     <>
-      <header data-mark={claim.mark}>
-        <ClaimMarkIcon mark={claim.mark} />
-        <b>{MARK_WORDS[claim.mark]}</b>
-        <span>{claim.kind}</span>
-      </header>
+      {head}
+      {claim.editedFields.includes('text') && <p className="tp-why">{claim.text}</p>}
       {from > 0 && <h4>{`来自 ${from} 条收藏`}</h4>}
       {claim.supports.map((support: Support) => {
         const item = sources.get(support.item);

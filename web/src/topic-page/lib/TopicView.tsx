@@ -1,16 +1,20 @@
 // 一个主题那一页：左边是它从哪几条收藏来，中间是正文，点哪句，旁边摆出哪句的依据。
 // 窗口宽三栏（很宽、平常、挤一挤三档尺寸）；窄一档来源挪到题目下面；再窄依据也放到段落下面。
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { Claim, SourceItem, Topic } from '../../bridge';
+import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { AskBox, inks, useSize } from '../../knowledge-tree';
 import { fitCanvas, paint } from '../../strands';
 import { Article } from './Article';
+import { ClaimTools } from './ClaimTools';
 import { From } from './From';
+import { nearbyOf } from './nearby';
 import { planTopic } from './plan';
 import { Proof } from './Proof';
 import { vineScene, type VineSource } from './vine';
+import { useChange } from './useChange';
 import './topicPage.css';
+import './topicEdit.css';
 
 /** 内容区多宽开几栏；三栏里很宽和挤一挤各换一套尺寸 */
 const THREE = 880;
@@ -22,6 +26,7 @@ const ASK = { half: 170, height: 44, fromBottom: 66 };
 const scrolled = new Map<string, number>();
 
 interface TopicViewProps {
+  shell: WindowShell;
   topic: Topic;
   now: string;
   onOpenTopic(id: string): void;
@@ -31,7 +36,8 @@ interface TopicViewProps {
 
 const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]!;
 
-export function TopicView({ topic, now, onOpenTopic, onOpenItem, onOpenUrl }: TopicViewProps) {
+export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUrl }: TopicViewProps) {
+  const run = useChange(shell);
   const [ref, size] = useSize();
   const width = size?.width ?? 0;
   const columns = width >= THREE ? 3 : width >= TWO ? 2 : 1;
@@ -159,7 +165,10 @@ export function TopicView({ topic, now, onOpenTopic, onOpenItem, onOpenUrl }: To
       )}
     </>
   );
-  const panel = (claim: Claim) => <Proof claim={claim} sources={sources} now={today} onOpenItem={onOpenItem} onOpenUrl={onOpenUrl} />;
+  const panel = (claim: Claim) => {
+    const head = <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />;
+    return <Proof claim={claim} sources={sources} now={today} head={head} onOpenItem={onOpenItem} onOpenUrl={onOpenUrl} />;
+  };
   const current = picked ? plan.byId.get(picked) : undefined;
 
   return (
@@ -171,6 +180,7 @@ export function TopicView({ topic, now, onOpenTopic, onOpenItem, onOpenUrl }: To
             {columns === 3 && <aside className="tp-src">{list}</aside>}
             <Article
               topic={topic}
+              run={run}
               plan={plan}
               now={today}
               picked={picked}

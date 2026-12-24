@@ -1,0 +1,21 @@
+// 主题页上改一样东西：改成了页面自己跟着变；没改成说一句，字留在原来的样子。
+import { useCallback } from 'react';
+import type { KnowledgeChange, Result, Changed, WindowShell } from '../../bridge';
+import { changeKnowledge } from '../../knowledge';
+import { showToast } from '../../parts';
+
+export type Run = (change: KnowledgeChange, again?: { label: string; run(): void }) => Promise<Result<Changed>>;
+
+export function useChange(shell: WindowShell): Run {
+  return useCallback(
+    async (change, again) => {
+      const done = await changeKnowledge(shell, change);
+      if (!done.ok) {
+        const message = done.reason === 'offline' ? '无法连接后台，未能保存' : `保存失败：${done.message}`;
+        showToast(message, { icon: 'alert', actions: again ? [{ label: again.label, onClick: again.run }] : [] });
+      }
+      return done;
+    },
+    [shell],
+  );
+}

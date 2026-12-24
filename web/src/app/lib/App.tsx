@@ -391,7 +391,8 @@ export function App({ shell }: { shell: WindowShell }) {
           }
           count={pane.count}
           right={paneTools({
-            listed, picked, pickedRun, kb: kbHere, directory, filtering: !trash && collected.size > 0, source, later: shell.later, unread: unreadHere,
+            listed, picked, pickedRun, directory, filtering: !trash && collected.size > 0, source, later: shell.later, unread: unreadHere,
+            kb: kbHere && { shell, path: nav.page.path },
             filter, onFilter: chooseFilter, searching: search !== null, findKey: key('find'), onFind: find,
           })}
           left={<ListLeft nav={nav} settings={settings !== null} titleOf={titleOf} onSidebar={toggleSidebar} />}

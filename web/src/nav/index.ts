@@ -5,5 +5,5 @@ export {
   searchPage, searchText, SETTINGS, sourcePage, TRASH, UNSORTED, inUnsorted, unsortedPage,
 } from './lib/history';
 export type { NavState, Page } from './lib/history';
-export { navBack, navForward, navGo, navLeaveSettings, navOpen, navReload, useNav } from './lib/navStore';
+export { navBack, navForward, navGo, navLeaveSettings, navOpen, navReload, navReplace, useNav } from './lib/navStore';
 export { reachItem } from './lib/reachItem';

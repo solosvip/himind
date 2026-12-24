@@ -1,6 +1,7 @@
 // 假外框的知识库树：照后台回的样子编一棵够大的树（四个主干、几十个主题），题目全是编的日常小事。
-import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
+import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
 import type { WireItem } from '../protocol';
+import { answerChange, heldTopic } from './fakeKnowledgeChange';
 import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage } from './fakeKnowledgeTopic';
 
@@ -170,17 +171,26 @@ function fakeTopic(id: string, items: readonly WireItem[]) {
   return fakeTopicPage({ ...found.held, path: found.path.map(named), siblings: siblings.map(named) }, items);
 }
 
+/** 主题移过去以后挂在哪几层下面 */
+function pathTo(node: string) {
+  const found = find(fakeTree(kindAsked(), true).trunks as Place[], node);
+  return found ? [...found.path, found.place].map((one) => ({ id: String(one.id), name: String(one.name) })) : [];
+}
+
 /** 不是知识库的路回 null */
 export function answerKnowledge(
   method: string,
   path: string,
   query = new URLSearchParams(),
   items: readonly WireItem[] = [],
+  body?: string,
 ): { status: number; body: unknown } | null {
+  if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return answerChange(body, pathTo);
   if (method !== 'GET') return null;
   if (path === KNOWLEDGE_TREE_PATH) return { status: 200, body: fakeTree() };
   if (path === KNOWLEDGE_TOPIC_PATH) {
-    const topic = fakeTopic(query.get('id') ?? '', items);
+    const id = query.get('id') ?? '';
+    const topic = heldTopic(id, () => fakeTopic(id, items));
     return topic ? { status: 200, body: topic } : { status: 404, body: { error: '找不到这个主题，可能已被删除' } };
   }
   if (path !== KNOWLEDGE_BRANCH_PATH) return null;

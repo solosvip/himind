@@ -144,7 +144,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-entries li { padding: var(--sp-4) 0; font: var(--type-kb-more); }
 .tp-raw li { padding-bottom: var(--sp-20); }
 .tp-raw p { margin: var(--sp-2) 0 0; font: var(--type-kb-raw); }
-.tp-history { display: grid; grid-template-columns: var(--kb-date-w) minmax(0, 1fr); column-gap: var(--kb-s14); }
+.tp-history { display: grid; grid-template-columns: var(--kb-date-w) minmax(0, 1fr) auto; column-gap: var(--kb-s14); }
 .tp-history li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: var(--kb-s5) 0; font: var(--type-kb-ring); }
 .tp-history time { font: var(--type-kb-date); font-variant-numeric: tabular-nums; color: var(--c-text-2); white-space: nowrap; }
 

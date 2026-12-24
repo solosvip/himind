@@ -114,6 +114,11 @@ export function go(state: NavState, page: Page, { root = false }: { root?: boole
   return arrive(state, page, !root, past, []);
 }
 
+/** 这一页没了（主题被合并掉了）：原地换成别的页，不记步 */
+export function replace(state: NavState, page: Page): NavState {
+  return samePage(state.page, page) ? state : arrive(state, page, state.deep, state.past, state.ahead);
+}
+
 export function back(state: NavState): NavState | null {
   const to = state.past.at(-1);
   if (!to) return null;

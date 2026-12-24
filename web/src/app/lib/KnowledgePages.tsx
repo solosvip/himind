@@ -5,7 +5,7 @@ import { useBranch, useTopic, useTree } from '../../knowledge';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
 import { kbPage, navGo, pageKey } from '../../nav';
 import { Button, CapButton, Capsule, EmptyState } from '../../parts';
-import { TopicView } from '../../topic-page';
+import { TopicTools, TopicView } from '../../topic-page';
 
 /** 让 page 那一页打开 id 这一条 */
 type Reach = (page: string, id: number) => void;
@@ -56,6 +56,7 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
   return (
     <TopicView
       key={id}
+      shell={shell}
       topic={topic.value}
       now={now}
       onOpenTopic={(next) => navGo(kbPage(['topic', next]))}
@@ -77,7 +78,9 @@ export function KnowledgePages({ shell, path, reach }: { shell: WindowShell; pat
 }
 
 /** 工具栏右边那颗：放大镜，把光标放进底下的提问框 */
-export function KbTools() {
+/** 工具栏右边那一组：主题页是星标和更多，别的页是提问 */
+export function KbTools({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
+  if (path[0] === 'topic' && path[1]) return <TopicTools shell={shell} id={path[1]} />;
   return (
     <Capsule>
       <CapButton icon="search" label="向知识库提问" onClick={focusAsk} />
