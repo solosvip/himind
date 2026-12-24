@@ -32,7 +32,7 @@ actor ChatGPTAccount {
         // 一个字一个字往回送（stream 开着）：两个字之间等 60 秒算断了；整段回话多长见下面
         configuration.timeoutIntervalForRequest = TimeInterval(AIModelAPI.timeoutSeconds)
         // 问一回最多等多久：长活（拆一条收藏）和接口模型一样长
-        configuration.timeoutIntervalForResource = TimeInterval(AIClient.longSeconds)
+        configuration.timeoutIntervalForResource = TimeInterval(AIClient.Patience.long.seconds)
         session = URLSession(configuration: configuration)
         self.endpoints = endpoints
         vault = ChatGPTVault(secrets: secrets)

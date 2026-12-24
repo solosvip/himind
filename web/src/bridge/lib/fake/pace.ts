@@ -40,6 +40,7 @@ const JOBS = {
   stars: [500, 'GitHub 星标：核对用户名、数星标、看一次、收完剩下的'],
   wechatVideo: [0, '公众号原版里的视频：要地址 → 回来'],
   aiTest: [600, '设置里测一个 AI 模型'],
+  aiDraw: [3000, '设置里试画一张图'],
   transcribeTest: [400, '设置里测视频转写的接口'],
   restoreLibrary: [300, '从备份还原整个资料库：一步一段、一个文件'],
   snapshot: [400, '备份：拍快照'],

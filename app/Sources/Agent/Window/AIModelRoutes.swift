@@ -19,6 +19,8 @@ struct AIModelRoutes: Sendable {
                 return .encoded(try await book.remove(try Self.id(fields["id"])))
             case ("POST", AIModelAPI.use): return .encoded(try await book.use(try Self.use(request.body)))
             case ("POST", AIModelAPI.test): return .encoded(try await book.test(try Self.trial(request.body)))
+            case ("POST", AIModelAPI.draw):
+                return .encoded(try await book.draw(try Self.trial(request.body, known: ["url", "model", "key", "id"]), prompt: CoverPrompt.sample))
             case ("POST", AIModelAPI.findLocal):
                 guard case .bool(let deep)? = try RequestBody.fields(request.body, known: ["deep"])["deep"] else {
                     throw Rejection.badRequest("deep 要写 true（找得更深）或 false（快找）")
@@ -43,11 +45,21 @@ struct AIModelRoutes: Sendable {
     }
 
     private static func draft(_ body: Data, withID: Bool) throws(Rejection) -> AIModelAPI.Draft {
-        let known: Set<String> = ["name", "url", "model", "key", "key_from", "format"]
+        let known: Set<String> = ["name", "url", "model", "key", "key_from", "format", "image"]
         let fields = try RequestBody.fields(body, known: withID ? known.union(["id"]) : known)
         return AIModelAPI.Draft(id: withID ? try id(fields["id"]) : nil, name: try RequestBody.optionalText(fields, "name") ?? "", url: try RequestBody.text(fields, "url"),
                                 model: try RequestBody.text(fields, "model"), key: try RequestBody.optionalText(fields, "key"),
-                                keyFrom: try RequestBody.optionalText(fields, "key_from"), format: try format(fields))
+                                keyFrom: try RequestBody.optionalText(fields, "key_from"), format: try format(fields), image: try image(fields))
+    }
+
+    /// 画图的模型才写：{} 或 {"price": 0.24}
+    private static func image(_ fields: [String: JSONValue]) throws(Rejection) -> AIModelAPI.Drawing? {
+        guard let value = fields["image"], value != .null else { return nil }
+        guard case .object(let image) = value else { throw .badRequest("image 要写成一个对象，或者不写") }
+        try RequestBody.only(image, known: ["price"])
+        guard let price = image["price"], price != .null else { return .init() }
+        guard let price = price.number else { throw .badRequest("price 要写成数，或者不写") }
+        return .init(price: price)
     }
 
     /// 决策模型照哪一家的写法问；接口模型不写
@@ -66,8 +78,8 @@ struct AIModelRoutes: Sendable {
                               toolModel: try RequestBody.optionalText(fields, "tool_model"), agree: fields["agree"] == .bool(true))
     }
 
-    private static func trial(_ body: Data) throws(Rejection) -> AIModelAPI.Trial {
-        let fields = try RequestBody.fields(body, known: ["url", "model", "key", "id", "format"])
+    private static func trial(_ body: Data, known: Set<String> = ["url", "model", "key", "id", "format"]) throws(Rejection) -> AIModelAPI.Trial {
+        let fields = try RequestBody.fields(body, known: known)
         return AIModelAPI.Trial(url: try RequestBody.text(fields, "url"), model: try RequestBody.text(fields, "model"), key: try RequestBody.optionalText(fields, "key"),
                                 id: try RequestBody.optionalText(fields, "id"), format: try format(fields))
     }

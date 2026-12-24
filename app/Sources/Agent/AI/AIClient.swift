@@ -6,11 +6,27 @@ import Shared
 // 不通时把原因说成人话（连不上、密钥不对、模型名不对、额度用完……），后面接上接口自己说的那句。
 // 检查里后台带 --offline 启动，只连得上本机（检查自己开的假 AI 服务）。
 struct AIClient: Sendable {
-    private let session: URLSession
-    /// 问长活用的（拆一条收藏）：最多等 longSeconds
-    private let patient: URLSession
-    /// 一件长活最多等多久（秒）：长文拆成好几份，会想的模型要写好几分钟；和本机 AI 工具起步等的一样（LocalAsk.Limits）
-    static let longSeconds = 20 * 60
+    private let sessions: [Patience: URLSession]
+
+    /// 一回最多等多久
+    enum Patience: CaseIterable, Sendable {
+        /// 平常问一句
+        case short
+        /// 画一张图：当场画完才回话的，要等到画完（ImageClient）
+        case drawing
+        /// 长活（拆一条收藏）：长文拆成好几份，会想的模型要写好几分钟；和本机 AI 工具起步等的一样（LocalAsk.Limits）
+        case long
+
+        var seconds: Int {
+            switch self {
+            case .short: AIModelAPI.timeoutSeconds
+            case .drawing: AIModelAPI.drawingSeconds
+            case .long: 20 * 60
+            }
+        }
+        /// 等满了怎么说
+        var plain: String { self == .short ? "\(seconds) 秒" : "\(seconds / 60) 分钟" }
+    }
 
     init(network: URLSessionConfiguration) {
         func session(_ seconds: Int) -> URLSession {
@@ -20,8 +36,7 @@ struct AIClient: Sendable {
             configuration.timeoutIntervalForResource = TimeInterval(seconds * 2)
             return URLSession(configuration: configuration)
         }
-        self.session = session(AIModelAPI.timeoutSeconds)
-        patient = session(Self.longSeconds)
+        sessions = Dictionary(uniqueKeysWithValues: Patience.allCases.map { ($0, session($0.seconds)) })
     }
 
     struct Failure: Error, Equatable {
@@ -110,7 +125,7 @@ struct AIClient: Sendable {
             "messages": .array(messages.map { .object(["role": .string($0.role), "content": .string($0.content)]) }),
             "stream": .bool(false),
         ])
-        switch await post(endpoint, headers: Self.bearer(key), body: body, long: long) {
+        switch await post(endpoint, headers: Self.bearer(key), body: body, patience: long ? .long : .short) {
         case .failure(let failure): return .failure(failure)
         case .success(let reply):
             guard let first = reply?["choices"].array?.first else {
@@ -135,39 +150,48 @@ struct AIClient: Sendable {
         return ["Authorization": "Bearer \(key)"]
     }
 
-    /// 把正文发过去、收回话（决策模型的 DecisionClient 也经它）：不是 200 的、连不上的原因说成人话；回的不是 JSON 是 nil
-    func post(_ endpoint: URL, headers: [String: String], body: JSONValue, long: Bool = false) async -> Result<JSONValue?, Failure> {
+    /// 把正文发过去、收回话（决策模型的 DecisionClient、画图的 ImageClient 也经它）：不是 200 的、连不上的原因说成人话；回的不是 JSON 是 nil
+    func post(_ endpoint: URL, headers: [String: String], body: JSONValue, patience: Patience = .short) async -> Result<JSONValue?, Failure> {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.httpBody = try? body.encoded()
-        let host = endpoint.host ?? endpoint.absoluteString
+        return await load(request, headers: headers, patience: patience).map { try? JSONValue.parse($0) }
+    }
+
+    /// 问一个网址要东西（画图的问画到哪了、取画好的图）：原样回来
+    func get(_ endpoint: URL, headers: [String: String] = [:]) async -> Result<Data, Failure> {
+        await load(URLRequest(url: endpoint), headers: headers, patience: .short)
+    }
+
+    private func load(_ plain: URLRequest, headers: [String: String], patience: Patience) async -> Result<Data, Failure> {
+        var request = plain
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        let host = request.url?.host ?? request.url?.absoluteString ?? ""
         let began = Date()
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await (long ? patient : session).data(for: request)
+            (data, response) = try await sessions[patience]!.data(for: request)
         } catch let error as URLError {
-            let waited = long ? "\(Self.longSeconds / 60) 分钟" : "\(AIModelAPI.timeoutSeconds) 秒"
-            // 长活等满了二十分钟：不是断网，是这一件写不完，等一等再问还是这样，白花钱
-            let full = long && error.code == .timedOut && Date().timeIntervalSince(began) > Double(Self.longSeconds) * 0.9
+            // 长活、画图等满了：不是断网，是这一件做不完，等一等再问还是这样，白花钱
+            let full = patience != .short && error.code == .timedOut && Date().timeIntervalSince(began) > Double(patience.seconds) * 0.9
             let offline = Self.offline.contains(error.code) && !full
-            return .failure(Failure(message: Self.reason(error, host: host, waited: waited), temporary: offline ? .offline : nil,
+            return .failure(Failure(message: Self.reason(error, host: host, waited: patience.plain), temporary: offline ? .offline : nil,
                                     reach: full ? .unsure : .everything))
         } catch {
             return .failure(Failure(message: error.localizedDescription))
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let reply = try? JSONValue.parse(data)
         guard status == 200 else {
+            let reply = try? JSONValue.parse(data)
             let said = Self.said(reply, data)
             let temporary: Failure.Temporary? = status == 429 ? .busy : (500...599).contains(status) ? .server : nil
             let wait = status == 429 ? RetryAfter.seconds(response as? HTTPURLResponse, reply, body: data) : nil
             return .failure(Failure(message: Self.reason(status: status, said: said), brief: Self.brief(status: status), temporary: temporary, wait: wait,
                                     reach: Self.reach(status: status, said: said)))
         }
-        return .success(reply)
+        return .success(data)
     }
 
     // MARK: - 不通的原因
@@ -180,7 +204,7 @@ struct AIClient: Sendable {
         return status == 413 || words.contains(where: lower.contains) ? .shorter : .unsure
     }
 
-    static func reason(_ error: URLError, host: String, waited: String = "\(AIModelAPI.timeoutSeconds) 秒") -> String {
+    static func reason(_ error: URLError, host: String, waited: String = Patience.short.plain) -> String {
         switch error.code {
         case .timedOut: "接口在 \(waited)内没有响应，可能繁忙或地址有误"
         case .cannotFindHost, .dnsLookupFailed: "找不到 \(host)，请检查接口地址"

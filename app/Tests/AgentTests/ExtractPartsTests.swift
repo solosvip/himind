@@ -97,7 +97,7 @@ import UniformTypeIdentifiers
 
     @Test("订阅账号问长活也最多等 20 分钟：拆长文不会到 10 分钟就断") func subscriptionWaitsAsLong() {
         let account = ChatGPTAccount(secrets: MemorySecrets(), endpoints: .nobody, network: .ephemeral)
-        #expect(account.session.configuration.timeoutIntervalForResource == TimeInterval(AIClient.longSeconds))
+        #expect(account.session.configuration.timeoutIntervalForResource == TimeInterval(AIClient.Patience.long.seconds))
     }
 
     @Test("长图一段段认：切在段落开头，下一段接着认，一行不丢、一行不重") func cutsTallPictures() {

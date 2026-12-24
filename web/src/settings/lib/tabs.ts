@@ -59,8 +59,8 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     name: '模型',
     was: ['AI 模型', '本地模型'],
     icon: 'chip',
-    summary: '管理接口模型、本机 AI 工具和本地模型。密钥储存在本机钥匙串中。',
-    keywords: 'ai 模型 大模型 接口 地址 密钥 key api openrouter openai chatgpt anthropic claude gemini deepseek 本机 测试 '
+    summary: '管理接口模型、图片生成模型、本机 AI 工具和本地模型。密钥储存在本机钥匙串中。',
+    keywords: 'ai 模型 大模型 接口 地址 密钥 key api openrouter openai chatgpt anthropic claude gemini deepseek 本机 测试 图片生成 画图 生图 '
       + '本地模型 语义搜索 向量 语音识别 下载 qwen 删除 释放空间',
     group: '沉淀',
   },

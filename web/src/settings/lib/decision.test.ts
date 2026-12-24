@@ -60,4 +60,10 @@ describe('决策模型', () => {
     expect(headings('translate')).toEqual(['本机 AI 工具', '接口模型']);
     expect(featureOptions(ai, 'translate', '')).not.toContainEqual({ value: 'm2', label: '百炼' });
   });
+
+  it('图片生成模型不在这两个下拉框里（防：选它翻译，一句话也翻不出来）', () => {
+    const drawer = { id: 'm9', name: '画封面', url: 'https://api.openai.com/v1', model: 'gpt-image-2', hasKey: true, image: {} };
+    const more = { ...ai, models: [...ai.models, drawer] };
+    for (const feature of ['translate', 'quickDecide'] as const) expect(featureOptions(more, feature, '')).toEqual(featureOptions(ai, feature, ''));
+  });
 });

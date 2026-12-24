@@ -32,8 +32,8 @@ ab eval "(() => {
   local.looked = ['后台的程序搜索路径：/usr/bin、/bin', '登录 shell 的路径：/opt/homebrew/bin'];
 })()" >/dev/null
 enter_settings '模型'
-expect "打开设置「模型」：依次是本机 AI 工具、接口模型、决策模型、本地模型，哪个功能用哪个不在这一页（防：本机工具和接口模型混在一个列表里，看不出哪个怎么来的）" \
-  "JSON.stringify($T.\$\$('.settings [data-group]').map((g) => g.dataset.group)) === JSON.stringify(['本机 AI 工具', '接口模型', '决策模型', '本地模型'])"
+expect "打开设置「模型」：依次是本机 AI 工具、接口模型、决策模型、图片生成模型、本地模型，哪个功能用哪个不在这一页（防：本机工具和接口模型混在一个列表里，看不出哪个怎么来的）" \
+  "JSON.stringify($T.\$\$('.settings [data-group]').map((g) => g.dataset.group)) === JSON.stringify(['本机 AI 工具', '接口模型', '决策模型', '图片生成模型', '本地模型'])"
 expect "打开这一页就快找一遍（防：装好了还得自己去点才出来）" "JSON.stringify($L.finds()[0]) === JSON.stringify({ deep: false })"
 expect "找完：最后一行写「没看到你装的工具？」，说怎么加、支持哪几个" \
   "$L.find().querySelector('.set-label').textContent === '没看到你装的工具？' && $L.desc($L.find()) === '在终端里装好并登录后，点「重新查找」。目前支持 Claude Code、Antigravity'"

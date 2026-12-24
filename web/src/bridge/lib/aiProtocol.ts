@@ -13,8 +13,12 @@ export const AI_USE_PATH = '/v1/ai/uses';
 export const AI_TEST_PATH = '/v1/ai/test';
 /** 叫后台找一遍本机 AI 工具（本机 AI 工具第 03 张）：正文 { deep }；读名单不会起一回找 */
 export const AI_FIND_LOCAL_PATH = '/v1/ai/local/find';
+/** 照填的画一张试试（GitHub这条线第 09 张）：真的画，按接口的价钱算钱 */
+export const AI_DRAW_PATH = '/v1/ai/test/image';
 /** 这几条都是 AI 模型的（外框照它转给后台，WindowAPI.forwarded 里也是这几条） */
-export const AI_PATHS: readonly string[] = [AI_MODELS_PATH, AI_EDIT_PATH, AI_REMOVE_PATH, AI_USE_PATH, AI_TEST_PATH, AI_FIND_LOCAL_PATH];
+export const AI_PATHS: readonly string[] = [
+  AI_MODELS_PATH, AI_EDIT_PATH, AI_REMOVE_PATH, AI_USE_PATH, AI_TEST_PATH, AI_FIND_LOCAL_PATH, AI_DRAW_PATH,
+];
 
 /** 用得到模型的功能 */
 export const AI_FEATURES = ['translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'projectIntro'] as const;
@@ -26,6 +30,13 @@ export type DecisionFormat = (typeof DECISION_FORMATS)[number];
 
 /** 名称最多几个字（和后台一样） */
 export const AI_MAX_NAME = 40;
+/** 一张图最贵写多少元（和后台一样） */
+export const AI_MAX_PRICE = 1000;
+
+/** 画图的模型多记的：画一张大约多少钱（元），没填的没有 */
+export interface AIDrawing {
+  price?: number;
+}
 
 export interface AIModel {
   id: string;
@@ -38,6 +49,8 @@ export interface AIModel {
   hasKey: boolean;
   /** 决策模型照哪一家的写法问；接口模型没有。决策模型只能分给快速决策 */
   format?: DecisionFormat;
+  /** 画图的模型才有；不能给要它回话的功能用 */
+  image?: AIDrawing;
 }
 
 /**
@@ -100,6 +113,8 @@ export interface AIDraft {
   keyFrom?: string;
   /** 决策模型照哪一家的写法问（接口模型不写） */
   format?: DecisionFormat;
+  /** 画图的模型才写 */
+  image?: AIDrawing;
 }
 
 /** 照填的试一下：key 不写用 id 那个存着的 */
@@ -118,6 +133,16 @@ export interface AITested {
   seconds: number;
   /** 不通的原因（通的是空的） */
   message: string;
+}
+
+/** 试画的那张 */
+export interface AIDrawn {
+  ok: boolean;
+  seconds: number;
+  /** 没画成的原因（画成了是空的） */
+  message: string;
+  /** 缩小过的一份（data: 开头）；宽高是接口给的那张的 */
+  picture: { src: string; width: number; height: number } | null;
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string';
@@ -155,7 +180,9 @@ export function parseAIModels(body: unknown): AIModels | null {
     if (!isFields(raw) || !isText(raw.id) || !raw.id || !isText(raw.name) || !isText(raw.url) || !isText(raw.model) || typeof raw.has_key !== 'boolean') return null;
     const format = DECISION_FORMATS.find((one) => one === raw.format);
     if (raw.format !== undefined && !format) return null;
-    models.push({ id: raw.id, name: raw.name, url: raw.url, model: raw.model, hasKey: raw.has_key, ...(format && { format }) });
+    const image = raw.image === undefined ? undefined : parseDrawing(raw.image);
+    if (image === null) return null;
+    models.push({ id: raw.id, name: raw.name, url: raw.url, model: raw.model, hasKey: raw.has_key, ...(format && { format }), ...(image && { image }) });
   }
   const uses: AIModels['uses'] = {};
   for (const [feature, id] of Object.entries(body.uses)) {
@@ -167,6 +194,12 @@ export function parseAIModels(body: unknown): AIModels | null {
   const toolModels = parseToolModels(body.tool_models, uses, local);
   if (!toolModels) return null;
   return { models, uses, toolModels, local, searching: body.searching, looked: body.looked, toAgree: body.to_agree };
+}
+
+function parseDrawing(raw: unknown): AIDrawing | null {
+  if (!isFields(raw)) return null;
+  if (raw.price === undefined) return {};
+  return typeof raw.price === 'number' && raw.price >= 0 ? { price: raw.price } : null;
 }
 
 /** 功能 → 用本机 AI 工具（或订阅账号）的哪个模型：没写的（老一点的后台）当成都用默认；不认得的功能、没分给它们的功能（后台不会这么写）不要；
@@ -189,8 +222,19 @@ export function parseTested(body: unknown): AITested | null {
   return { ok: body.ok, seconds: body.seconds, message: body.message };
 }
 
+export function parseDrawn(body: unknown): AIDrawn | null {
+  const tested = parseTested(body);
+  if (!tested || !isFields(body)) return null;
+  const { picture } = body;
+  if (picture === undefined) return tested.ok ? null : { ...tested, picture: null };
+  if (!isFields(picture) || !isText(picture.src) || !picture.src.startsWith('data:image/')) return null;
+  const { src, width, height } = picture;
+  if (typeof width !== 'number' || typeof height !== 'number' || width <= 0 || height <= 0) return null;
+  return { ...tested, picture: { src, width, height } };
+}
+
 /** 往后台送的正文：没写的不送（不写 key 是密钥不动） */
-export function draftBody({ id, name, url, model, key, keyFrom, format }: AIDraft): Record<string, string> {
+export function draftBody({ id, name, url, model, key, keyFrom, format, image }: AIDraft): Record<string, unknown> {
   return {
     ...(id !== undefined && { id }),
     name,
@@ -199,6 +243,7 @@ export function draftBody({ id, name, url, model, key, keyFrom, format }: AIDraf
     ...(key !== undefined && { key }),
     ...(keyFrom !== undefined && { key_from: keyFrom }),
     ...(format && { format }),
+    ...(image && { image }),
   };
 }
 

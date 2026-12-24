@@ -11,11 +11,12 @@ import Shared
 // 用订阅账号登录的（ChatGPT，第 05 张，docs/adr/0017）按编号从 accounts 认：不是本机 AI 工具，找不到了那一行不补它；分配、测试、取用和本机工具一样。
 // 决策模型（快速决策和技能第 10 张）和接口模型记在同一份名单里，多记一样「照哪家的写法问」（format）；只能分给快速决策，测试时问两道是非题（DecisionClient）。
 // 快速决策会自己把新收藏的文字发出去，所以选给它以前要用户同意发给这一家：没同意过的回 409，同意过的记住、换回来不再问；内容不出这台电脑的不用同意。
+// 画图的模型（GitHub这条线第 09 张）也在这份名单里，多记一样 image；试的时候真画一张（AIModelBook+Drawing）。三种模型问法不一样，加好以后不能互相变。
 // 写错了回 Rejection（400），原话说清哪里不对；钥匙串存不进去回 500，原话里带钥匙串说的。
 actor AIModelBook {
     private let library: Library
     private let secrets: any AISecrets
-    private let client: AIClient
+    let client: AIClient
     private let localTools: LocalAskers
     private let localSearch: LocalToolSearch?
     private let accounts: LocalAskers
@@ -54,7 +55,7 @@ actor AIModelBook {
             let taken = Set(stored.models.map(\.id))
             var id = Self.newID()
             while taken.contains(id) { id = Self.newID() }
-            stored.models.append(Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format))
+            stored.models.append(Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format, image: draft.image))
         }
         guard let id = stored.models.last?.id else { return try await present(stored) }
         if let key = fields.key ?? copied, !key.isEmpty { try keychain { try secrets.setKey(key, for: id) } }
@@ -66,8 +67,10 @@ actor AIModelBook {
         let fields = try Self.cleaned(draft)
         let stored = try await library.updateAIModels { stored in
             guard let at = stored.models.firstIndex(where: { $0.id == id }) else { throw Self.gone }
-            guard (stored.models[at].format == nil) == (draft.format == nil) else { throw Rejection.badRequest("接口模型和决策模型不能互相改，请另外添加一个") }
-            stored.models[at] = Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format)
+            guard (stored.models[at].format == nil) == (draft.format == nil), (stored.models[at].image == nil) == (draft.image == nil) else {
+                throw Rejection.badRequest("不同种类的模型不能互相改，请另外添加一个")
+            }
+            stored.models[at] = Stored(id: id, name: fields.name, url: fields.url, model: fields.model, format: draft.format, image: draft.image)
             // 改成了另一家、还没同意发给它：快速决策先空出来，网页接着问一句再选上
             let decide = AIModelAPI.Feature.quickDecide.rawValue
             if stored.uses[decide] == id, stored.needsAgreement(for: id, in: stored.agreed) { stored.uses[decide] = nil }
@@ -115,6 +118,7 @@ actor AIModelBook {
             }
             let online = stored.models.first(where: { $0.id == model })
             guard online != nil || other(model, nil) != nil else { throw Self.gone }
+            guard online?.image == nil else { throw Rejection.badRequest("图片生成模型不能用于这项功能") }
             if use.feature == AIModelAPI.Feature.quickDecide.rawValue {
                 if use.agree, let recipient = stored.recipient(model), !stored.agreed.contains(recipient) { stored.agreed.append(recipient) }
                 // 选的时候弹的那句里写着收藏原因（第 14 张），一起同意了
@@ -140,17 +144,15 @@ actor AIModelBook {
         if let id = trial.id, try await !library.storedAIModels().models.contains(where: { $0.id == id }), let local = other(id, nil) {
             asker = local
         } else {
-            let url = trial.url.trimmingCharacters(in: .whitespacesAndNewlines)
-            let model = trial.model.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let problem = Self.unfilled(url) { return AIModelAPI.Tested(ok: false, seconds: 0, message: problem) }
-            if AIClient.endpoint(url) == nil { return AIModelAPI.Tested(ok: false, seconds: 0, message: Self.badURL) }
-            if model.isEmpty { return AIModelAPI.Tested(ok: false, seconds: 0, message: Self.noModel) }
-            let typed = trial.key?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let key = try typed.flatMap { $0.isEmpty ? nil : $0 } ?? trial.id.flatMap { id in try keychain { try secrets.key(for: id) } }
-            if let format = trial.format {
-                return await DecisionClient(client: client).tryOut(.init(format: format, url: url, model: model, key: key))
+            let filled: Filled
+            switch try self.filled(trial) {
+            case .failure(let problem): return AIModelAPI.Tested(ok: false, seconds: 0, message: problem.message)
+            case .success(let read): filled = read
             }
-            asker = OnlineAsker(client: client, name: model, url: url, model: model, key: key)
+            if let format = trial.format {
+                return await DecisionClient(client: client).tryOut(.init(format: format, url: filled.url, model: filled.model, key: filled.key))
+            }
+            asker = OnlineAsker(client: client, name: filled.model, url: filled.url, model: filled.model, key: filled.key)
         }
         let start = ContinuousClock.now
         let result = await asker.ask([.init(role: "user", content: Self.testQuestion)])
@@ -161,14 +163,32 @@ actor AIModelBook {
         }
     }
 
+    struct Filled: Sendable {
+        var url: String
+        var model: String
+        var key: String?
+    }
+
+    /// 照填的读出来：没写密钥的用存着的那把；填得不对（地址不像地址、没写模型名）是原因
+    func filled(_ trial: AIModelAPI.Trial) throws -> Result<Filled, AIClient.Failure> {
+        let url = trial.url.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = trial.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let problem = Self.unfilled(url) { return .failure(.init(message: problem)) }
+        if AIClient.endpoint(url) == nil { return .failure(.init(message: Self.badURL)) }
+        if model.isEmpty { return .failure(.init(message: Self.noModel)) }
+        let typed = trial.key?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = try typed.flatMap { $0.isEmpty ? nil : $0 } ?? trial.id.flatMap { id in try keychain { try secrets.key(for: id) } }
+        return .success(Filled(url: url, model: model, key: key))
+    }
+
     /// 问 AI 的入口：这个功能分到的那一个（没分配、分的那个删了、不认得了回 nil）。网上模型照名单里填的问，名单里没有的照 localTools 认，
     /// 带上这个功能选的、用它的哪个模型
     func asker(for feature: AIModelAPI.Feature) async throws -> (any AIAsker)? {
         let stored = try await library.storedAIModels()
         guard let id = stored.uses[feature.rawValue] else { return nil }
         if let model = stored.models.first(where: { $0.id == id }) {
-            // 决策模型不会回一段话，用不了这个入口
-            guard model.format == nil else { return nil }
+            // 决策模型、画图的模型不会回一段话，用不了这个入口
+            guard model.format == nil, model.image == nil else { return nil }
             return OnlineAsker(client: client, name: model.name, url: model.url, model: model.model, key: try keychain { try secrets.key(for: id) })
         }
         return other(id, stored.toolModels[feature.rawValue])
@@ -199,7 +219,7 @@ actor AIModelBook {
     /// 和网上模型密钥填错了照样算设了一样）
     func configured() async throws -> Bool {
         let stored = try await library.storedAIModels()
-        return stored.models.contains { $0.format == nil } || stored.uses.values.contains { other($0, nil) != nil }
+        return stored.models.contains { $0.format == nil && $0.image == nil } || stored.uses.values.contains { other($0, nil) != nil }
     }
     /// 设置里点「测试」问的那一句
     static let testQuestion = "这是 himind 在试能不能连上，回一个字：好"
@@ -207,7 +227,7 @@ actor AIModelBook {
     private func present(_ stored: Library.StoredAIModels) async throws -> AIModelAPI.Models {
         let models = try stored.models.map { model in
             AIModelAPI.Model(id: model.id, name: model.name, url: model.url, model: model.model,
-                             hasKey: try keychain { try secrets.hasKey(for: model.id) }, format: model.format)
+                             hasKey: try keychain { try secrets.hasKey(for: model.id) }, format: model.format, image: model.image)
         }
         let known = Set(stored.models.map(\.id))
         let uses = stored.uses.filter { known.contains($0.value) || other($0.value, nil) != nil }
@@ -229,7 +249,8 @@ actor AIModelBook {
     private func withAgreements(_ models: AIModelAPI.Models, _ stored: Library.StoredAIModels) -> AIModelAPI.Models {
         var models = models
         let account = accounts(ChatGPTAPI.id, nil) == nil ? [] : [ChatGPTAPI.id]
-        models.toAgree = (models.models.map(\.id) + models.local.map(\.id) + account).filter { stored.needsAgreement(for: $0, in: stored.agreed) }
+        let asked = models.models.filter { $0.image == nil }.map(\.id) + models.local.map(\.id) + account
+        models.toAgree = asked.filter { stored.needsAgreement(for: $0, in: stored.agreed) }
         return models
     }
 
@@ -270,6 +291,10 @@ actor AIModelBook {
         guard model.count <= AIModelAPI.maxField, !model.contains(where: \.isNewline) else { throw .badRequest("模型名不能包含换行") }
         let typed = trim(draft.name)
         guard typed.count <= AIModelAPI.maxName else { throw .badRequest("名称最多 \(AIModelAPI.maxName) 个字") }
+        guard draft.format == nil || draft.image == nil else { throw .badRequest("format 和 image 只能写一个") }
+        if let price = draft.image?.price, !(0...AIModelAPI.maxPrice).contains(price) {
+            throw .badRequest("每张的价格应在 0 到 \(Int(AIModelAPI.maxPrice)) 元之间")
+        }
         let name = typed.isEmpty ? String(model.prefix(AIModelAPI.maxName)) : typed
         if let key {
             guard key.count <= AIModelAPI.maxField, !key.contains(where: \.isNewline) else { throw .badRequest("密钥不能包含换行") }

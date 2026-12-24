@@ -8,6 +8,7 @@
   "/v1/ai/models/delete",
   "/v1/ai/models/edit",
   "/v1/ai/test",
+  "/v1/ai/test/image",
   "/v1/ai/uses",
   "/v1/authors",
   "/v1/authors/pin",
