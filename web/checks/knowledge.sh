@@ -101,3 +101,15 @@ for kind in big huge; do
       "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]' && JSON.stringify($covered) === '[]'"
   done
 done
+
+# 视网膜屏（两倍）：画布的像素翻倍，画出来的大小不变
+ab set viewport 1440 900 2 >/dev/null
+open_shell "?sources=all"
+ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+expect "两倍屏上树画出来了（防：换块屏幕就空白）" "document.querySelectorAll('.kt-trunk').length === 4 && document.querySelector('.kt-canvas').width > 0"
+check "两倍屏上画布和树一样大、像素是两倍（防：整棵树放大一倍、线和名字对不上）" \
+  "(() => { const c = document.querySelector('.kt-canvas'), f = document.querySelector('.kt-field');
+     return c.getBoundingClientRect().width === f.clientWidth && c.width === f.clientWidth * 2; })()"
+ab screenshot "$shots/知识树-两倍屏.png" >/dev/null 2>&1
+ab set viewport 1440 900 1 >/dev/null

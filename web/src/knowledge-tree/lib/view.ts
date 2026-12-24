@@ -35,10 +35,20 @@ export function useSize() {
   useLayoutEffect(() => {
     const box = ref.current!;
     const look = () => setSize({ width: box.clientWidth, height: box.clientHeight });
-    look();
     const watch = new ResizeObserver(look);
     watch.observe(box);
-    return () => watch.disconnect();
+    // 窗口拖到另一块屏幕上，精细程度变了、大小没变：也要重画
+    let screen: MediaQueryList | null = null;
+    const follow = () => {
+      look();
+      screen = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      screen.addEventListener('change', follow, { once: true });
+    };
+    follow();
+    return () => {
+      watch.disconnect();
+      screen?.removeEventListener('change', follow);
+    };
   }, []);
   return [ref, size] as const;
 }

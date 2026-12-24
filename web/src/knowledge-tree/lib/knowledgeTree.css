@@ -4,7 +4,8 @@
 .pane:has(.kt) { --col-w: 100%; --col-pad: var(--sp-24); }
 .kt-scroll { position: absolute; inset: 0; overflow: auto; }
 .kt-field { position: relative; }
-.kt-canvas { position: absolute; top: 0; left: 0; display: block; pointer-events: none; }
+/* 画布的像素数照屏幕的精细程度给（视网膜屏是两倍），画出来多大要在这里定死，不然整棵树跟着放大 */
+.kt-canvas { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 
 /* 名字竖着写，底边对着自己那一枝；能点的地方连着下面那一串叶子 */
 .kt-name,
