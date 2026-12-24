@@ -162,7 +162,7 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
 }
 /* 再窄一点（常见的小窗口）：三栏还留着，线还看得见；右边那一栏空着的，正文占过去 */
 @container (min-width: 720px) and (max-width: 879px) {
-  .kb-en-src { left: var(--sp-16); }
+  .kb-en-src { left: var(--sp-16); width: var(--kb-src-w); }
   .kb-en-art { margin-left: var(--kb-art-left-slim); width: calc(100% - var(--kb-art-left-slim) - var(--kb-side-slim) - var(--sp-48) - var(--sp-12)); }
   .kb-en-side { right: var(--sp-16); width: var(--kb-side-slim); }
   .kb-en-in:has(> .kb-en-side:empty) > .kb-en-art { width: calc(100% - var(--kb-art-left-slim) - var(--sp-24)); }
