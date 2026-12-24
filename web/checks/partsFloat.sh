@@ -138,8 +138,18 @@ mouse_to "$more"; click; sleep 0.3
 mouse_at "$P.part('context-area'), 0.5"; right_click; sleep 0.3
 check "开着「更多」时在别处点右键：旧的关掉，只剩一个，从鼠标那一点往右下展开" "$P.menus().length === 1 && $P.menus()[0].querySelector('.menu-item') && Math.abs($P.box($menu0).left - $P.last()[0]) < 0.5 && Math.abs($P.box($menu0).top - $P.last()[1]) < 0.5 && $more.getAttribute('aria-expanded') === 'false'"
 
+# 右键菜单没有按钮，跟着的是点的那一处：别处滚不收，那一处滚走了才收
+ab eval "window.__scrolled = 0; window.dispatchEvent(new Event('resize'));
+  const box = document.createElement('div'); box.id = 'ds-aside'; box.innerHTML = '<div style=\"height: 400px\"></div>';
+  box.style.cssText = 'position: fixed; left: 0; bottom: 0; width: 40px; height: 40px; overflow: auto'; document.body.append(box);
+  box.addEventListener('scroll', () => window.__scrolled++); box.scrollTop = 200; true" >/dev/null
+expect "右键菜单开着，旁边那一栏滚了" "window.__scrolled > 0"
+check "别处滚了一下：右键菜单还开着（防：右键一条，左栏自己滚一下菜单就没了）" "$P.menus().length === 1"
+ab eval "document.getElementById('ds-aside').remove(); window.scrollBy({ top: 60, behavior: 'instant' }); true" >/dev/null
+expect "右键点的那一处跟着页面滚走：右键菜单收起（防：菜单停在半空，指着另一条）" "$P.menus().length === 0"
+
 # —— 靠窗口边往里弹（docs/adr/0003）
-ab press Escape >/dev/null; menus_gone
+menus_gone
 ab eval "$P.contextAt(document.documentElement.clientWidth - 4, document.documentElement.clientHeight - 4)" >/dev/null; sleep 0.3
 check "贴着窗口右下角点右键：菜单往左上翻，整个在窗口里（离边至少 sp-8）" "$P.menus().length === 1 && $P.inside($menu0, $P.px('--sp-8')) && $P.box($menu0).bottom <= document.documentElement.clientHeight - 4"
 mouse_at "$P.menuItem('排序方式')"; sleep 0.4
