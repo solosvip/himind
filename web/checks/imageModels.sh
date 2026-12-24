@@ -33,7 +33,7 @@ check "什么都没填：两颗按钮都点不了，不写价钱" \
   "$A.button('添加').disabled && $A.button('试画一张').disabled && $A.field('price').value === '' && $A.status() === ''"
 fill_official
 expect "官方接口：价格替用户填上，下面写哪天的定价，按钮上写着大约多少（防：点了才知道要花钱）" \
-  "$A.field('price').value === '0.24' && /^按 OpenAI \\d{4}-\\d{2}-\\d{2} 公布的定价折算/.test($A.status()) && !!$A.button('试画一张（约 0.24 元）')"
+  "$A.field('price').value === '0.24' && /^按 OpenAI \\d{4}-\\d{2}-\\d{2} 公布的定价折算/.test($A.status()) && !!$A.button('试画一张 · 约 0.24 元')"
 ab eval "$A.type('url', 'https://relay.example.com/v1'); 1" >/dev/null
 expect "换成中转服务：价格空出来，不写官方的价（防：写着的和真扣的不一样）" \
   "$A.field('price').value === '' && $A.status() === '' && !!$A.button('试画一张')"
@@ -42,10 +42,10 @@ expect "价格填的不是数字：说清楚，添加不了、也画不了" \
   "$A.status() === '每张价格应为 0 到 1000 之间的数字' && $A.button('添加').disabled && $A.button('试画一张').disabled"
 ab eval "$A.type('price', '0.5'); 1" >/dev/null
 ab eval "$A.type('url', 'https://api.openai.com/v1'); 1" >/dev/null
-expect "自己填过的价格不再被换掉（防：换个地址，填好的被盖掉）" "$A.field('price').value === '0.5' && $A.status() === '' && !!$A.button('试画一张（约 0.5 元）')"
+expect "自己填过的价格不再被换掉（防：换个地址，填好的被盖掉）" "$A.field('price').value === '0.5' && $A.status() === '' && !!$A.button('试画一张 · 约 0.5 元')"
 ab eval "$A.button('添加').click()" >/dev/null
-expect "添加好了：这一行写平台、一张多少钱、还没用在哪；没有「测试」（防：点一下测试就花掉一张的钱）" \
-  "$A.last() === '已添加「gpt-image-2.6-flare」' && !$A.sheet() && $A.\$('$images .set-desc').textContent === 'OpenAI · 每张约 0.5 元 · 未分配功能'
+expect "添加好了：这一行写平台、一张多少钱、直接给「重做封面」用上了；没有「测试」（防：点一下测试就花掉一张的钱）" \
+  "$A.last() === '已添加「gpt-image-2.6-flare」，并用于重做封面' && !$A.sheet() && $A.\$('$images .set-desc').textContent === 'OpenAI · 每张约 0.5 元 · 用于重做封面'
     && !$A.\$('$images .set-test')"
 check "密钥和价格都交给后台了，接口模型那一组没有多出它" \
   "(() => { const sent = $A.posted('/v1/ai/models').at(-1); return sent.key === 'made-up-draw-key' && sent.image.price === 0.5; })() && $A.rows().length === 3"
@@ -56,7 +56,7 @@ expect "编辑：开的是同一个窗口，价格是存着的那个，密钥留
   "$A.sheet()?.textContent.includes('编辑「gpt-image-2.6-flare」') && $A.field('price').value === '0.5' && $A.field('key').placeholder === '已储存在钥匙串中，留空则不更改'"
 ab eval "$A.type('price', ''); 1" >/dev/null
 ab eval "$A.button('保存').click()" >/dev/null
-expect "清掉价格也能存：这一行不再写价钱" "$A.\$('$images .set-desc').textContent === 'OpenAI · 未分配功能'"
+expect "清掉价格也能存：这一行不再写价钱" "$A.\$('$images .set-desc').textContent === 'OpenAI · 用于重做封面'"
 to_tab 'AI 功能'
 expect "到「AI 功能」（检查自己的准备）" "!!$A.pick()"
 ab eval "$A.pick().click()" >/dev/null
@@ -71,8 +71,8 @@ ab eval "$(cat $here/aiModelsHelpers.js)" >/dev/null
 enter_settings '模型'
 open_drawer
 fill_official
-expect "填好了（检查自己的准备）" "!!$A.button('试画一张（约 0.24 元）') && !$trial"
-ab eval "$pace.hold('aiDraw'); $A.button('试画一张（约 0.24 元）').click()" >/dev/null
+expect "填好了（检查自己的准备）" "!!$A.button('试画一张 · 约 0.24 元') && !$trial"
+ab eval "$pace.hold('aiDraw'); $A.button('试画一张 · 约 0.24 元').click()" >/dev/null
 expect "点「试画一张」：下面多一格，写着正在生成、等了几秒（防：等一两分钟，不知道动没动）" "/^正在生成，通常需要 1 至 2 分钟 · \\d+ 秒\$/.test($says)"
 check "这一格和上面几个框左右对齐，是封面的 2:1" "$lined"
 expect "秒数在走" "Number($says.match(/(\\d+) 秒\$/)?.[1]) >= 1"

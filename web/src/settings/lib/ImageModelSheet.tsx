@@ -3,11 +3,11 @@
 // 官方接口的价格替用户填上（drawing.ts），自己改过就照改的。
 import { useEffect, useRef, useState } from 'react';
 import { AI_MAX_PRICE, type AIDrawn, type AIModel, type AIModels, type WindowShell } from '../../bridge';
-import { Button, Sheet, StatusDot } from '../../parts';
-import { cropNote, officialPrice, PRICE_DAY, priceTail, readPrice } from './drawing';
+import { Button, Sheet, StatusDot, useSeconds } from '../../parts';
+import { priceTail } from '../../shared';
+import { cropNote, officialPrice, PRICE_DAY, readPrice } from './drawing';
 import './imageModel.css';
 import { enterTo, FormField, saveRefused, useSheetFor } from './sheetForm';
-import { useNow } from './useNow';
 
 export interface ImageSheetFor {
   /** null 是新加 */
@@ -22,7 +22,7 @@ interface Events {
 }
 
 /** 试画的框里：还没画过、正在画（几点开始的）、画完了 */
-type Trying = { state: 'none' } | { state: 'busy'; since: number } | { state: 'done'; drawn: AIDrawn };
+type Trying = { state: 'none' } | { state: 'busy'; since: Date } | { state: 'done'; drawn: AIDrawn };
 
 export function ImageModelSheet({ for: target, ...events }: Events & { for: ImageSheetFor | null }) {
   const { shown, key } = useSheetFor(target);
@@ -51,7 +51,7 @@ function SheetBody({ open, model, shell, onClose, onSaved }: Events & ImageSheet
   };
   const draw = async () => {
     setProblem(null);
-    setTrying({ state: 'busy', since: Date.now() });
+    setTrying({ state: 'busy', since: new Date() });
     const result = await shell.ai.draw({ url: form.url, model: form.model, key, id: model?.id });
     const failed = (message: string): AIDrawn => ({ ok: false, seconds: 0, message, picture: null });
     const drawn = result.ok ? result.value : failed(result.reason === 'offline' ? '无法连接后台，未能生成' : result.message);
@@ -138,8 +138,8 @@ function Trial({ trying }: { trying: Exclude<Trying, { state: 'none' }> }) {
   );
 }
 
-function Waiting({ since }: { since: number }) {
-  const seconds = Math.max(0, Math.floor((useNow(1000).getTime() - since) / 1000));
+function Waiting({ since }: { since: Date }) {
+  const seconds = useSeconds(since);
   return (
     <span className="set-draw-wait" role="status">
       <StatusDot state="running" />

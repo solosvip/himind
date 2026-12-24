@@ -1,6 +1,6 @@
 // 图片生成模型（GitHub这条线第 09 张）：价钱只替用户填官方接口的，比例不对的说裁哪边。
 import { expect, test } from 'vitest';
-import { cropNote, officialPrice, priceTail, readPrice } from './drawing';
+import { cropNote, officialPrice, readPrice } from './drawing';
 
 test('官方接口的价钱认得出；中转站的、没见过的模型不替用户填', () => {
   expect(officialPrice('https://api.openai.com/v1', 'gpt-image-2.6-flare')).toEqual({ price: 0.24, maker: 'OpenAI' });
@@ -19,8 +19,6 @@ test('填的价钱：空着不写，不是价钱的说得出', () => {
   expect(readPrice('0.3')).toBe(0.3);
   expect(readPrice('0')).toBe(0);
   for (const bad of ['三毛', '-1', '1001', '0.3 元']) expect(readPrice(bad)).toBeNull();
-  expect(priceTail(0.24)).toBe('（约 0.24 元）');
-  expect(priceTail(undefined)).toBe('');
 });
 
 test('不是 2:1 的说清裁哪边；差几个像素的不说', () => {

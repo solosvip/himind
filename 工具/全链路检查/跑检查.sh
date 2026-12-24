@@ -36,7 +36,7 @@ typeset -A linux_chains=(
   备份网页  "备份 网页能力"
   备份到服务器 "备份 备份到服务器"
   备份文件  "备份准备 本机文件恢复 导出打得开"
-  知识库    "AI模型 知识库 项目介绍 不开语义搜索"
+  知识库    "AI模型 知识库 项目介绍 重做封面 不开语义搜索"
 )
 typeset -A chains
 if [[ $OSTYPE == darwin* ]]; then

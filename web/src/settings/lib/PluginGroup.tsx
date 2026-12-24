@@ -5,12 +5,11 @@
 // 能存哪些网站、打开就不就存在来源总表里（SourcesGroup）。
 import { useState } from 'react';
 import type { WindowShell } from '../../bridge';
-import { Button, StatusMark } from '../../parts';
+import { Button, StatusMark, useNow } from '../../parts';
 import { PluginGuide, pluginNeedsReinstall } from '../../plugin-guide';
 import { Group, Row } from './Group';
 import { pluginState, pluginVersion } from './pluginState';
 import { useRemote, valueOf } from './useRemote';
-import { useNow } from './useNow';
 
 /** 开着这一页时隔多久问一次 */
 const POLL = 5000;

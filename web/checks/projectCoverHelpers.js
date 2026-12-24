@@ -1,9 +1,9 @@
-// 换封面的检查（projectCover.sh）在页面里用的小工具：打开项目、小面板里的几格、详情和墙上那两张封面各画着什么。
+// 换封面、重做封面的检查（projectCover.sh、projectRedraw.sh）在页面里用的小工具：打开项目、小面板里的几格、详情和墙上那两张封面各画着什么。
 window.__cv = (() => {
   const S = window.__shell;
   const go = () => S.$('.sb-nav [data-source="github"]').click();
   const open = (name) => S.$$('.project-list .note-card').find((one) => one.querySelector('.project-name').textContent === name).click();
-  const act = () => S.$('.detail-pane .cover-act');
+  const act = (what = 'change') => S.$(`.detail-pane .cover-act[data-act="${what}"]`);
   const cells = () => [...S.$$('.panel:not([data-leaving]) .cover-choice')];
   const says = () => cells().map((one) => one.innerText.trim()).join('|');
   const worn = () => cells().findIndex((one) => one.getAttribute('aria-pressed') === 'true');
@@ -18,9 +18,9 @@ window.__cv = (() => {
   const charts = () => boxes().filter((box) => 'starChart' in box.dataset).length;
   const toast = () => S.$('.toast:not([data-leaving]) .toast-message')?.textContent ?? null;
   const rect = (el) => el.getBoundingClientRect();
-  /** 按钮离封面右边、下边多远 */
+  /** 最右边那颗（「重做封面」，在画的时候是写着进度的那颗）离封面右边、下边多远 */
   const corner = () => {
-    const [button, cover] = [rect(act()), rect(S.$('.project-detail-cover'))];
+    const [button, cover] = [rect(S.$('.detail-pane .cover-row > :last-child')), rect(S.$('.project-detail-cover'))];
     return [cover.right - button.right, cover.bottom - button.bottom];
   };
   const even = () => {
@@ -45,6 +45,21 @@ window.__cv = (() => {
     cancelAnimationFrame(window.__watching);
     step();
   };
-  return { go, open, act, cells, says, worn, both, still, charts, toast, corner, even, inside, watch };
+  // —— 重做
+  /** 加一个图片生成模型；used：选给「重做封面」 */
+  const model = (used = true) => {
+    const { ai } = window.__fakeShell;
+    ai.models = [...ai.models, { id: 'm00000009', name: '画封面', url: 'https://draw.example.com/v1', model: 'draw-1', image: { price: 0.24 } }];
+    if (used) ai.uses = { ...ai.uses, projectCover: 'm00000009' };
+  };
+  const shows = (el) => (el && getComputedStyle(el).opacity === '1' ? el.textContent : null);
+  /** 封面上写着画到哪了，没写是 null */
+  const drawing = () => shows(S.$('.detail-pane .cover-state'));
+  const trouble = () => shows(S.$('.detail-pane .cover-trouble > p'));
+  const troubleAct = (n) => S.$$('.detail-pane .cover-trouble-act')[n];
+  /** 侧栏底部那一行 */
+  const task = () => S.$('.sb-task-row[data-task="covers"]')?.textContent ?? null;
+  const picture = () => top(boxes()[0]);
+  return { model, drawing, trouble, troubleAct, task, picture, go, open, act, cells, says, worn, both, still, charts, toast, corner, even, inside, watch };
 })();
 true;

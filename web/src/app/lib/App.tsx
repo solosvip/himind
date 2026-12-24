@@ -475,6 +475,7 @@ export function App({ shell }: { shell: WindowShell }) {
           onCategory={(id, item) => navGo(categoryPage(item.source, id))}
           onAuthor={openAuthor}
           onPickModel={pickModel}
+          onSettings={openTab}
           picked={picked.length ? { count: picked.length, body: <PickedStack items={picked} run={pickedRun} /> } : null}
           findFile={(name) => items.items.find((one) => one.file?.name.replace(/\.[^.]+$/, '') === name)}
           onOpenFile={(one) => (browse.open(one.id), browse.list.current?.reveal(one.id))}

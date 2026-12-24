@@ -76,6 +76,8 @@ final class CoreDatabase {
     var readmes: ReadmeRecords { ReadmeRecords(database: database) }
     /// 等着 AI 写介绍的 GitHub 项目
     var intros: IntroRecords { IntroRecords(database: database) }
+    /// 正在重做的封面
+    var redraws: CoverRecords { CoverRecords(database: database) }
     /// 知识库（Knowledge/KnowledgeStore）：和这里用同一个库。拆解方向是资料库里的文件，要资料库的位置，开库以后由资料库挂上来；
     /// 两条收藏并成一条时它跟着挪（refresh）
     private(set) var knowledge: KnowledgeStore?

@@ -42,20 +42,22 @@ export function modelOptions(tool: AILocalTool, chosen: string | undefined): Sel
 }
 
 /** 功能分配的下拉框：不使用，再分几段——快速决策的先列决策模型（只有它能用），别的功能不列；
- * 本机 AI 工具（最前面是 ChatGPT，account 是 chatgptOption 给的；再是能用的命令行工具，加上这个功能正用着、眼下用不了的那个）、接口模型；哪段一个都没有就不出那段 */
+ * 本机 AI 工具（最前面是 ChatGPT，account 是 chatgptOption 给的；再是能用的命令行工具，加上这个功能正用着、眼下用不了的那个）、接口模型；哪段一个都没有就不出那段。
+ * 重做封面只能用图片生成模型，只列它们 */
 export function featureOptions(
   ai: AIModels,
   feature: AIFeature,
   chosen: string,
   account: SelectOption<string> | null = null,
 ): (SelectOption<string> | SelectHeading)[] {
+  const named = (list: AIModels['models']) => list.map((model) => ({ value: model.id, label: model.name }));
+  if (feature === 'projectCover') return [{ value: '', label: '不使用' }, ...named(ai.models.filter((model) => model.image))];
   const local = ai.local
     .filter((tool) => tool.state === 'ready' || tool.id === chosen)
     .map((tool) => ({ value: tool.id, label: tool.name, ...(tool.state === 'ready' ? {} : { note: SHORT[tool.state] }) }));
   const tools = account ? [account, ...local] : local;
   const deciders = feature === 'quickDecide' ? ai.models.filter((model) => model.format) : [];
   const models = ai.models.filter((model) => !model.format && !model.image);
-  const named = (list: typeof models) => list.map((model) => ({ value: model.id, label: model.name }));
   return [
     { value: '', label: '不使用' },
     ...(deciders.length ? [{ heading: '决策模型' }, ...named(deciders)] : []),

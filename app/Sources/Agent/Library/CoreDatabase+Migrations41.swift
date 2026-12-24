@@ -168,5 +168,17 @@ extension CoreDatabase {
           problem TEXT
         );
         """,
+        // GitHub这条线第 09 张（v0.4.777）：正在重做的封面（GitHubCovers/CoverRecords），画好划掉。sent_at、model、task 是发出去的时间、
+        // 发给哪个模型、接口给的任务号，后台重开照它接着等；problem 是为什么没画成
+        """
+        CREATE TABLE github_covers (
+          item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          asked_at TEXT NOT NULL,
+          sent_at TEXT,
+          model TEXT,
+          task TEXT,
+          problem TEXT
+        );
+        """,
     ]
 }

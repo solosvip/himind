@@ -20,7 +20,7 @@ export function SideFoot({ shell, advanced, reach, pickModel, openTab }: SideFoo
     <>
       <StartFoot shell={shell} advanced={advanced} />
       <FilingFoot shell={shell} open={(item) => reachItem(reach, item.source, item.id)} pickModel={pickModel} />
-      <TaskFoot shell={shell} openTab={openTab} />
+      <TaskFoot shell={shell} openTab={openTab} openProject={(id) => reachItem(reach, 'github', id)} />
     </>
   );
 }

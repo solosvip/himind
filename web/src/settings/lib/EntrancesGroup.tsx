@@ -3,12 +3,11 @@
 // 网页圆钮只有一个开关，就在这一行开关；在网页上右键关掉的网站接着往下列，能恢复（WebDotRows）。
 // 开着这一页时隔一会儿问一次：插件连上、手机上发了第一句话，这里跟着变。
 import type { Settings, WindowShell } from '../../bridge';
-import { Button, StatusMark, type MarkState } from '../../parts';
+import { Button, StatusMark, useNow, type MarkState } from '../../parts';
 import { pangu } from '../../shared';
 import type { Entrance } from './entrances';
 import { botEntrance, phoneEntrance, pluginEntrance, starsEntrance, type EntranceLine } from './entranceText';
 import { Group } from './Group';
-import { useNow } from './useNow';
 import { useRemote, valueOf, type RemoteHandle } from './useRemote';
 import { WebDotRows } from './WebDotRows';
 

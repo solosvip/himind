@@ -3,6 +3,7 @@ export { agoText, dateText, dayDate, daysFrom, fullTimeText, hourText, nextTimeT
 export { countText } from './lib/countText';
 export { clockText } from './lib/clockText';
 export { sizeText } from './lib/sizeText';
+export { priceTail } from './lib/priceTail';
 export { newest } from './lib/newest';
 export { oneSwipe } from './lib/oneSwipe';
 export { flipSwipe } from './lib/flipSwipe';

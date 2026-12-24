@@ -2,7 +2,7 @@
 # 1 指着封面才出按钮、打开的几张、点一张换上、来回换、换不成；2 没有封面的（星图）自己选一张、取消、不能用的图。
 # 假后台把换过的记在内存里（fakeProjectCovers.ts）。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
-cover_posts="window.__fakeShell.sent.filter((one) => one.type === 'request' && one.path.startsWith('/v1/github/covers'))"
+cover_posts="window.__fakeShell.sent.filter((one) => one.method === 'POST' && one.path?.startsWith('/v1/github/covers'))"
 C=window.__cv
 open_covers() {
   open_shell "?sources=all&projects=48"
@@ -18,8 +18,9 @@ open_covers tidepool
 ab mouse move 700 20 >/dev/null
 expect "平时封面上什么都不压（防：一颗按钮一直挡着封面）" "getComputedStyle($C.act()).opacity === '0'"
 ab hover ".project-detail-cover" >/dev/null
-expect "指着封面：右下角出「更换封面」，离右边、下边一样远" \
-  "getComputedStyle($C.act()).opacity === '1' && $C.act().textContent === '更换封面' && $C.corner().every((one) => one === $S.px('--sp-12'))"
+expect "指着封面：右下角出「更换封面」「重做封面」，离右边、下边一样远" \
+  "getComputedStyle($C.act()).opacity === '1' && $C.act().textContent === '更换封面' && $C.act('redraw').textContent === '重做封面'
+    && $C.corner().every((one) => one === $S.px('--sp-12'))"
 ab eval "$C.act().click()" >/dev/null
 expect "点开：默认的、从 HiGitHub 搬来的、自己选过的写着哪天，最后一格是选图片；默认那张圈着" \
   "/^默认封面\\|HiGitHub 封面\\|自选 · (2026年)?11月18日\\|选择图片\$/.test($C.says()) && $C.worn() === 0 || $C.says()"
