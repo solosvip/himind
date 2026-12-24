@@ -138,6 +138,7 @@ struct ChatGPTAsker: AIAsker {
         case "model_not_found": .failed("ChatGPT 里没有所选模型「\(model)」\(tail)")
         case "rate_limit_exceeded", "insufficient_quota", "usage_limit_reached":
             .busy("ChatGPT 订阅的额度用完了，或者问得太频繁\(tail)", wait: message.flatMap(RetryAfter.inWords))
+        case "server_error": .busy("ChatGPT 没回成（server_error）\(tail)", .server)
         case let code?: .failed("ChatGPT 没回成（\(code)）\(tail)", code.contains("context_length") ? .thisOne : .unsure)
         case nil: .failed("ChatGPT 没回成\(tail)", .unsure)
         }

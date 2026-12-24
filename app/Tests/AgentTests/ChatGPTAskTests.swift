@@ -76,21 +76,27 @@ import Testing
         defer { rig.stop() }
         try await rig.signIn()
         let asker = rig.account.asker(model: "gpt-x")
-        let cases: [(FakeOpenAI.Reply, String)] = [
-            (.status(429, #"{"error":{"code":"usage_limit_reached","message":"limit"}}"#), "ChatGPT 订阅的额度用完了，或者问得太频繁（429）：limit"),
-            (.status(404, #"{"error":{"code":"model_not_found","message":"nope"}}"#), "ChatGPT 里没有所选模型「gpt-x」：nope"),
-            (.status(403, #"{"error":{"message":"not allowed"}}"#), "这个 ChatGPT 账号不能给 himind 用订阅额度（403）：not allowed"),
-            (.status(503, "{}"), "ChatGPT 的接口出错（503），请稍后重试"),
-            (.events([#"{"type":"response.failed","response":{"error":{"code":"server_error","message":"boom"}}}"#]), "ChatGPT 没回成（server_error）：boom"),
+        // 后两样是归到哪一种：等一等就好的是哪种忙；不是忙的，换一件事问还行不行（「拆」照它决定等、停还是跳过）
+        let cases: [(FakeOpenAI.Reply, String, AIClient.Failure.Temporary?, AIClient.Failure.Reach)] = [
+            (.status(429, #"{"error":{"code":"usage_limit_reached","message":"limit"}}"#), "ChatGPT 订阅的额度用完了，或者问得太频繁（429）：limit",
+             .busy, .everything),
+            (.status(404, #"{"error":{"code":"model_not_found","message":"nope"}}"#), "ChatGPT 里没有所选模型「gpt-x」：nope", nil, .everything),
+            (.status(403, #"{"error":{"message":"not allowed"}}"#), "这个 ChatGPT 账号不能给 himind 用订阅额度（403）：not allowed", nil, .everything),
+            (.status(503, "{}"), "ChatGPT 的接口出错（503），请稍后重试", .server, .everything),
+            (.events([#"{"type":"response.failed","response":{"error":{"code":"server_error","message":"boom"}}}"#]), "ChatGPT 没回成（server_error）：boom",
+             .server, .everything),
             (.events([#"{"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"}}}"#]),
-             "ChatGPT 的回话没写完（max_output_tokens）"),
-            (.events([#"{"type":"response.output_text.delta","delta":"半"}"#]), "ChatGPT 的回话断在半路，请重试"),
-            (.events([#"{"type":"response.completed","response":{}}"#]), "ChatGPT 没回内容"),
+             "ChatGPT 的回话没写完（max_output_tokens）", nil, .thisOne),
+            (.events([#"{"type":"response.output_text.delta","delta":"半"}"#]), "ChatGPT 的回话断在半路，请重试", .offline, .everything),
+            (.events([#"{"type":"response.completed","response":{}}"#]), "ChatGPT 没回内容", nil, .unsure),
         ]
-        for (reply, said) in cases {
+        for (reply, said, temporary, reach) in cases {
             rig.fake.reply = { _ in reply }
-            let got = await asker.ask(hi)
-            #expect(got == .failure(.init(message: said)), "\(got)")
+            guard case .failure(let failure) = await asker.ask(hi) else {
+                Issue.record("该问不成：\(said)")
+                continue
+            }
+            #expect(failure.message == said && failure.temporary == temporary && failure.reach == reach, "\(failure)")
         }
         #expect(try ChatGPTVault(secrets: rig.secrets).login() != nil, "防：额度用完、模型不对这些也把登录删了")
     }
