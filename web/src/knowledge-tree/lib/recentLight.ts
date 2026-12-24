@@ -79,8 +79,14 @@ export function popOf(t: number, { lines, kept }: { lines: boolean; kept: boolea
   return lines ? ramp(t, 0.86, 1) : ramp(t, 0, 0.22);
 }
 
-/** 放到第几成的样子：线从土里长到叶子（.46 到 .92），叶子跟着亮起来。kept 是换上这一回之前就亮着的几片 */
-export function paintRecent(ctx: CanvasRenderingContext2D, { base, lit }: RecentScene, t: number, kept: ReadonlySet<string>): void {
+/** 放到第几成的样子：线从土里长到叶子（.46 到 .92），叶子跟着亮起来。kept 是换上这一回之前就亮着的几片，faded 是这会儿退淡的几片 */
+export function paintRecent(
+  ctx: CanvasRenderingContext2D,
+  { base, lit }: RecentScene,
+  t: number,
+  kept: ReadonlySet<string>,
+  faded: ReadonlySet<string>,
+): void {
   const line = ramp(t, 0.46, 0.92);
   ctx.lineJoin = 'bevel';
   for (const strand of base.strands) drawStrand(ctx, strand.path, strand.ink, strand.width, strand.alpha);
@@ -88,7 +94,7 @@ export function paintRecent(ctx: CanvasRenderingContext2D, { base, lit }: Recent
   for (const leaf of base.leaves) drawLeaf(ctx, leaf);
   for (const leaf of lit.leaves) {
     const pop = popOf(t, { lines: lit.strands.length > 0, kept: kept.has(leaf.key) });
-    drawLeaf(ctx, { ...leaf, alpha: pop, radius: leaf.radius * (0.6 + 0.4 * pop) });
+    drawLeaf(ctx, { ...leaf, alpha: pop * (faded.has(leaf.key) ? DIM.leaf : 1), radius: leaf.radius * (0.6 + 0.4 * pop) });
   }
   for (const dot of base.dots) drawDot(ctx, dot);
   ctx.globalAlpha = 1;

@@ -1,29 +1,33 @@
 // 一根线的骨架和它画出来的样子。骨架是 POINTS 个点摊平成的一串数 [x0, y0, x1, y1, …]，
 // 画出来是从这些点附近顺过去的一条曲线（三次 B 样条），头尾两个点一定经过。
-// 哪一页的线都是这么多点：同一根线才能从这一页的位置，一点一点走到那一页的位置（tween.ts）。
+// 树和叶子上的线都是 POINTS 个点：同一根线才能从这一页的位置，一点一点走到那一页的位置（tween.ts）。
+// 不跟着换页走的线（找到的那几根，knowledge-find）点数随它自己，画法一样。
 
-/** 一根线几个骨架点 */
+/** 树和叶子上的一根线几个骨架点 */
 export const POINTS = 18;
 
-/** 骨架：POINTS 个点摊平，长度是 POINTS * 2 */
+/** 骨架：一串点摊平，长度是点数 * 2 */
 export type Path = ArrayLike<number>;
 
-/** 画出来是几段；一段六个数，照 bezierCurveTo 的顺序 */
+/** POINTS 个点的线画出来是几段（点数加一）；一段六个数，照 bezierCurveTo 的顺序 */
 export const SEGMENTS = POINTS + 1;
 
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
-const spare = new Float64Array(SEGMENTS * 6);
+let spare = new Float64Array(SEGMENTS * 6);
+/** 够长的公用那一份 */
+const room = (length: number) => (spare.length >= length ? spare : (spare = new Float64Array(length)));
 
-/** 骨架变成 SEGMENTS 段贝塞尔，写进 out（不给就写进公用的那一份，下一次调用会盖掉） */
-export function bend(path: Path, out: Float64Array = spare): Float64Array {
+/** 骨架变成贝塞尔（点数加一那么多段），写进 out（不给就写进公用的那一份，下一次调用会盖掉） */
+export function bend(path: Path, out: Float64Array = room((path.length / 2 + 1) * 6)): Float64Array {
+  const count = path.length / 2;
   let bx = path[0]!;
   let by = path[1]!;
   let cx = bx;
   let cy = by;
-  for (let i = 1, o = 0; i <= SEGMENTS; i++, o += 6) {
-    const at = (i < POINTS ? i : POINTS - 1) * 2;
+  for (let i = 1, o = 0; i <= count + 1; i++, o += 6) {
+    const at = Math.min(i, count - 1) * 2;
     const ex = path[at]!;
     const ey = path[at + 1]!;
     out[o] = (2 * bx + cx) / 3;
@@ -47,7 +51,7 @@ export function pointOn(path: Path, i: number, t: number): [number, number] {
   let x = 0;
   let y = 0;
   weights.forEach((weight, k) => {
-    const at = clamp(i - 1 + k, 0, POINTS - 1) * 2;
+    const at = clamp(i - 1 + k, 0, path.length / 2 - 1) * 2;
     x += weight * path[at]!;
     y += weight * path[at + 1]!;
   });
@@ -60,12 +64,13 @@ export type Pen = Pick<CanvasPath, 'moveTo' | 'bezierCurveTo'>;
 /** 照骨架画这条线。part 是画到几成（0 到 1）：长出来的时候只画前面一截 */
 export function trace(pen: Pen, path: Path, part = 1): void {
   const q = bend(path);
+  const segments = path.length / 2 + 1;
   pen.moveTo(path[0]!, path[1]!);
   if (part >= 1) {
-    for (let o = 0; o < q.length; o += 6) pen.bezierCurveTo(q[o]!, q[o + 1]!, q[o + 2]!, q[o + 3]!, q[o + 4]!, q[o + 5]!);
+    for (let o = 0; o < segments * 6; o += 6) pen.bezierCurveTo(q[o]!, q[o + 1]!, q[o + 2]!, q[o + 3]!, q[o + 4]!, q[o + 5]!);
     return;
   }
-  const stop = part * SEGMENTS;
+  const stop = part * segments;
   let sx = path[0]!;
   let sy = path[1]!;
   for (let i = 0, o = 0; i < stop; i++, o += 6) {

@@ -350,3 +350,72 @@ expect "开了「减弱动态效果」：线直接摆好，不一点点长（防
 ab set media light >/dev/null
 no_page_errors "知识库：找到的，大窗口和减弱动态效果"
 fi
+
+if section 10 停在一组上; then
+ab set viewport 1440 900 >/dev/null
+open_tree
+ask 手冲发酸
+expect "（线长完了）" "$played"
+# 画布 c 在窗口里 (x, y) 那儿有多实：255 是实的
+solid="((c, x, y) => { const b = c.getBoundingClientRect(), k = c.width / b.width;
+  const at = c.getContext('2d').getImageData(Math.round((x - b.left) * k) - 2, Math.round((y - b.top) * k) - 2, 5, 5).data;
+  return Math.max(...at.filter((_, i) => i % 4 === 3)); })"
+# 右边从上到下：每个主题落的那个点、树上它那片叶子有多实
+dots="[...document.querySelectorAll('[data-knot]')].map((knot) => { const b = knot.getBoundingClientRect();
+  return ($solid)(document.querySelector('.kb-fd-threads'), b.left, b.top); })"
+leaves="[...document.querySelectorAll('[data-knot]')].map((knot) => {
+  const b = document.querySelector('[data-tip=\"' + knot.dataset.knot + '\"]').getBoundingClientRect();
+  return ($solid)(document.querySelector('.kb-fd-tree .kt-canvas'), b.left - 3, b.top); })"
+# $2 那几个里只有第 $1 个实着
+only() { echo "((all) => all.every((a, i) => (i === $1 ? a > 200 : a < 150)))($2)"; }
+whole="($dots).every((a) => a > 200)"
+# 鼠标挪到第 $1 个主题名上
+point() {
+  at=$(ab eval "(() => { const b = document.querySelectorAll('.kb-fd-name')[$1].getBoundingClientRect();
+    return Math.round(b.left + 20) + ' ' + Math.round(b.top + b.height / 2); })()")
+  ab mouse move ${=at//\"/} >/dev/null
+}
+away() { ab mouse move 600 20 >/dev/null; }
+check "平时几根线一样实" "$whole"
+point 1
+expect "鼠标停在第二组上：它的点还是实的，别的退淡（防：并成一股以后看不出这个主题是哪片叶子）" "$(only 1 "$dots")"
+expect "树上也一样：别处那几片叶子退淡，它那片照旧（防：线淡了、叶子还全亮着）" "$(only 1 "$leaves")"
+point 2
+expect "挪到第三组：换它实着（防：停过一组就不换了）" "$(only 2 "$dots")"
+away
+expect "移开：全回来（防：淡着回不来）" "$whole && ($leaves).every((a) => a > 200)"
+for key in 1 2 3 4 5; do ab press ArrowDown >/dev/null; done
+expect "键盘走到第二组那一行上：和鼠标停着一样（防：只用键盘的看不出）" \
+  "document.activeElement === document.querySelectorAll('.kb-fd-name')[1] && $(only 1 "$dots")"
+ab press ArrowDown >/dev/null
+expect "键盘接着往下走：换到下一组" "$(only 2 "$dots")"
+for key in 1 2 3 4 5 6; do ab press ArrowUp >/dev/null; done
+expect "退回框里：全回来" "document.activeElement === $box && $whole"
+point 1
+ab mouse down >/dev/null
+ab mouse up >/dev/null
+expect "（鼠标点进那个主题）" "document.querySelector('.tp-art h1')?.textContent === '手冲壶要不要控温'"
+away
+ab eval "$back" >/dev/null
+expect "鼠标点进去再退回来：几根都实着（防：焦点还停在那一行上，一回来别的线全淡着）" "$groups.length === 6 && $played && $whole"
+no_page_errors "知识库：停在一组上"
+fi
+
+if section 11 几种摆法; then
+ab set viewport 1440 900 >/dev/null
+# 六个主题全在一根枝上、分在三根枝上、一根枝上一个：同一根枝上的收成一股
+stems="new Set([...document.querySelectorAll('[data-stem]')].map((el) => el.dataset.stem)).size"
+for way in "1:一根枝:发酸 水温 闷蒸 粉水 注水 浓缩" "3:三根枝:水温 闷蒸 养豆 风味 滤纸 电子秤" "6:各一根枝:水温 养豆 滤纸 出门 缓释 胎压"; do
+  many=${way%%:*}
+  rest=${way#*:}
+  name=${rest%%:*}
+  words=${rest#*:}
+  open_tree
+  ask "$words"
+  expect "$name：六组摆出来了、线长完了" "$groups.length === 6 && $played && !document.querySelector('.kb-walk')"
+  check "$name：六个主题确实长在 $many 根枝上（防：编的摆法没摆成，白查了）" "$stems === $many"
+  check "$name：线不从树上写着的字上压过去" "$crossed.length === 0"
+  ab screenshot "$shots/知识库-摆法-$name.png" >/dev/null 2>&1
+done
+no_page_errors "知识库：找到的，几种摆法"
+fi
