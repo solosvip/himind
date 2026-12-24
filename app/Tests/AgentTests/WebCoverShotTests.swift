@@ -300,8 +300,8 @@ import Testing
     }
 
     /// 新资料库的后台，等它自己那趟补拍先做完再交出来。机器忙时那趟会拖到后面：
-    /// 把检查刚收的那条又拍一遍（removedStaysRemoved 多拍一张），或者把检查删掉的「补过了」又写回去，
-    /// 再开的后台一看补过了，一张都不拍（oldOnes）。两条都在 CI 上偶发没过
+    /// 把检查刚收的那条又拍一遍，或者把检查删掉的「补过了」又写回去，
+    /// 再开的后台一看补过了，一张都不拍（oldOnes 在 CI 上偶发没过）
     private func fresh(downloadMedia: Bool = false, coverShot: @escaping CoverShot.Take = { _ in .blank }) async throws -> TestAgent {
         let agent = try await TestAgent.start(downloadMedia: downloadMedia, coverShot: coverShot)
         await agent.agent.oldCovers.value
@@ -312,8 +312,10 @@ import Testing
         try #require(try agent.rows("SELECT id FROM items").first?.first?.integer)
     }
 
-    /// 插件接着交原版，等补完、拍完
+    /// 插件接着交原版，等补完、拍完。先等下载队伍把封面那一件过一遍（这时还没有原版，拍不了）：机器忙时它晚一步，
+    /// 正赶上原版刚存下，自己先拍一张，原版那头又照规矩重拍一张，数出来就是两张（removedStaysRemoved 在 CI 上偶发没过）
     private func store(_ agent: TestAgent) async throws {
+        await agent.downloaded()
         let item = try item(agent)
         let pack = FakeMHTML.pack([FakeMHTML.Part("text/html", FakeWeb.url, "<html><head></head><body><p>原版的字</p></body></html>")])
         let reply = try await agent.send("POST", "/v1/page?item=\(item)&width=1440&height=900", body: pack, origin: TestAgent.pluginOrigin)

@@ -13,9 +13,16 @@ ruler_usual=60 # 尺子在快的那种检查机上量一回几毫秒（2026-12-2
 # 页面里量时间的小工具：open 点一下、等 to 画出来用了几毫秒；move 点一下、往后 ms 毫秒里最慢的一帧多久（worst）、从第几毫秒起（when）
 gauge="(() => {
   const USUAL = $ruler_usual;
-  const painted = () => new Promise((done) => requestAnimationFrame(() => {
-    const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0);
-  }));
+  // 十秒一帧都没画就报出来，说清页面看不看得见：光等的话这一句三十秒才被掐断，看不出是页面卡死了，还是浏览器不画了（待定 248）
+  let frames = 0;
+  const painted = () => new Promise((done, fail) => {
+    const late = setTimeout(() => fail(new Error('十秒没画一帧：页面 ' + document.visibilityState + '，这之前画了 ' + frames + ' 帧')), 10000);
+    requestAnimationFrame(() => {
+      const c = new MessageChannel();
+      c.port1.onmessage = () => { clearTimeout(late); frames++; done(); };
+      c.port2.postMessage(0);
+    });
+  });
   const q = (s) => document.querySelector(s);
   const g = window.__gauge = { opened: {}, worst: {}, when: {}, rules: {}, walls: {}, end: null };
   const put = (into, name, value) => (into[name] ??= []).push(Math.round(value));
