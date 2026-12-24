@@ -37,7 +37,12 @@ expect "按 ⌘K 弹出面板，焦点在框里（防：弹出来还得再点一
 check "框里写着「查找作者、分类、内容，或输入要执行的操作」，右边一颗 esc 键帽" "$K.input().placeholder === '查找作者、分类、内容，或输入要执行的操作' && $S.\$('.command-palette .palette-top .keycap')?.textContent === 'esc'"
 check "面板弹在窗口上方正中、和搜索面板一样宽（防：两个面板一大一小、位置不一样）" "(() => { const b = $K.panel().getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 1 && Math.abs(b.width - 640) < 1 && b.top > 80 && b.top < 200; })()"
 check "没打字时：开着的这条的开头当组名（一行，换行写成空格）" "(() => { const lead = $K.item($K.opened()).lead.replace(/\s*\n+\s*/g, ' ').trim(); return $K.heads()[0] === lead; })()"
-check "每行只写做什么、不重复这条的开头；右边写着平时按什么：标星 S、标为已读 U、放进分类 T、复制路径 ⌘C、打开原帖 O" "(() => { const lead = $K.item($K.opened()).lead.slice(0, 8); const r = $K.rows(), k = $K.keys(); return r.every((t) => !t.includes(lead)) && JSON.stringify(r.slice(0, 5)) === JSON.stringify([$K.item($K.opened()).starred ? '取消标星' : '标星', $K.item($K.opened()).read ? '标为未读' : '标为已读', '放进分类', '复制路径给 AI', '在浏览器打开原帖']) && JSON.stringify(k.slice(0, 5)) === JSON.stringify(['S', 'U', 'T', '⌘C', 'O']); })()"
+check "每行只写做什么、不重复这条的开头；右边写着平时按什么：标星 S、标为已读 U、放进分类 T、存到知识库 L、复制路径 ⌘C、打开原帖 O" "(() => {
+  const one = $K.item($K.opened()), lead = one.lead.slice(0, 8), r = $K.rows(), k = $K.keys();
+  const names = [one.starred ? '取消标星' : '标星', one.read ? '标为未读' : '标为已读', '放进分类', '存到知识库', '复制路径给 AI', '在浏览器打开原帖'];
+  return r.every((t) => !t.includes(lead)) && JSON.stringify(r.slice(0, 6)) === JSON.stringify(names)
+    && JSON.stringify(k.slice(0, 6)) === JSON.stringify(['S', 'U', 'T', 'L', '⌘C', 'O']);
+})()"
 check "下面一组「操作」：隐藏侧栏（⌥⌘S）、新建分类；第一行先挑着" "$K.heads()[1] === '操作' && $K.rows().includes('隐藏侧栏') && $K.rows().includes('新建分类') && $K.hi() === $K.rows()[0]"
 check "面板开着时 ↓ 只挑下一行，不动列表（防：背后的列表跟着换了一条）" "(() => { const was = $K.opened(); $S.hit('ArrowDown'); return $K.opened() === was; })()"
 ab eval "$K.key('ArrowDown')" >/dev/null

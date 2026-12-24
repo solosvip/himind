@@ -1,4 +1,4 @@
-# 网页检查：在知识库里找（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
+# 网页检查：在知识库里找（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
 # 底下那个框、找到的那一页、⌘K 里的「主题」「条目」。编的数据怎么对上在 fakeFind.ts，页面地址带 ?kbfind= 换几种情形。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 # 切成几段分给几台机器同时跑，一段别超过二十秒；再加检查放进短的那几段。
@@ -289,13 +289,6 @@ ab eval "$pace.release('knowledgeFind')" >/dev/null
 expect "后到的两组插进来，已经选中的那一行还是它（防：正要按回车，选中的被挤成了别的）" "$in_group('主题').length > 0 && !!window.__picked && $chosen === window.__picked"
 ab press Escape >/dev/null
 
-open_shell ""
-expect "（没露出知识库的正式版）" "$S.rows().length > 0 && !document.querySelector('.sb-nav [data-kb]')"
-ab eval "$open_palette" >/dev/null
-expect "（面板打开了）" "document.activeElement?.matches('.command-palette input')"
-ab keyboard type "什么" >/dev/null
-expect "（收藏内容来了）" "$in_group('内容').length > 0"
-check "知识库还藏着：一行都不出，也不去问（防：正式版里冒出点不开的东西）" "$in_group('主题').length === 0 && $in_group('条目').length === 0 && $finds.length === 0"
 no_page_errors "知识库：命令面板里的主题和条目"
 fi
 

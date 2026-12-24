@@ -41,7 +41,7 @@ export function SettingsPage({ shell, tab, page, online }: { shell: WindowShell;
           shell={shell}
           online={online}
           inner={settingsInner(page)}
-          onInner={(to) => navGo(settingsTab(to ?? tab.name, shell.later), { root: true })}
+          onInner={(to) => navGo(settingsTab(to ?? tab.name), { root: true })}
         />
       )}
       {tab.name === 'AI 功能' && <AIFeaturesTab shell={shell} online={online} />}
@@ -52,7 +52,7 @@ export function SettingsPage({ shell, tab, page, online }: { shell: WindowShell;
       {tab.name === '资料库' && <LibraryTab shell={shell} online={online} />}
       {tab.name === '备份' && <BackupTab shell={shell} online={online} />}
       {tab.name === '外观' && <AppearanceTab />}
-      {tab.name === SHORTCUTS && <ShortcutsTab later={shell.later} />}
+      {tab.name === SHORTCUTS && <ShortcutsTab />}
       {tab.name === '关于' && <AboutTab />}
       {tab.advanced && <AdvancedTab shell={shell} online={online} />}
     </div>

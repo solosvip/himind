@@ -1,7 +1,7 @@
 // 键表：没有两个操作用同一个键、每个操作都有说明；界面上写的键都从键表读，没有写死的
 import { expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
-import { actionById, ACTIONS, actionsIn, ADVANCED_KEY, GROUPS } from './actions';
+import { actionById, ACTIONS, ADVANCED_KEY, GROUPS } from './actions';
 import { comboOf, heldKeys, isCombo, keysOf, textOf } from './combo';
 import { changesOf, DEFAULTS, keymapOf, listActionIn, menuKeys, pageOnlyKeys, textIn, windowActionIn, withKey } from './keymap';
 import { refusal, takenBy } from './rules';
@@ -102,12 +102,10 @@ test('不许用的：系统占着的、himind 固定的；搜索、窗口、全�
   expect(refusal(actionById('find'), 'ctrl+KeyG')).toBeNull();
 });
 
-test('撞了谁；知识库藏着时不算「存到知识库」，列不出来的没法说撞了它', () => {
-  expect(takenBy(DEFAULTS, 'star', 'cmd+KeyF', true)?.name).toBe('在此页中搜索');
-  expect(takenBy(DEFAULTS, 'star', 'KeyS', true)).toBeNull();
-  expect(takenBy(DEFAULTS, 'star', 'KeyL', true)?.name).toBe('存到知识库');
-  expect(takenBy(DEFAULTS, 'star', 'KeyL', false)).toBeNull();
-  expect(actionsIn(false).some((one) => one.id === 'kb')).toBe(false);
+test('撞了谁：别的操作正用着的说得出是哪个，自己原来的键不算', () => {
+  expect(takenBy(DEFAULTS, 'star', 'cmd+KeyF')?.name).toBe('在此页中搜索');
+  expect(takenBy(DEFAULTS, 'star', 'KeyS')).toBeNull();
+  expect(takenBy(DEFAULTS, 'star', 'KeyL')?.name).toBe('存到知识库');
 });
 
 test('按住的修饰键：松开的那一颗不算', () => {

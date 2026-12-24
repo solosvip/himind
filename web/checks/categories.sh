@@ -64,8 +64,8 @@ ab eval "$S.\$('[data-source=x]').click()" >/dev/null
 expect "在分类里再点一下正在看的来源 X：回到它的全部推文" "$S.title() === '全部推文' && $S.scopeRow('').hasAttribute('aria-current')"
 ab eval "$C.row('$first').querySelector('.nav-row').click()" >/dev/null
 expect "又进了这个分类" "$S.title() === '$first'"
-ab eval "$S.slotKey(1)" >/dev/null
-expect "在分类里按 ⌘1（就是 X）：回到 X 的全部推文" "$S.title() === '全部推文'"
+ab eval "$S.slotKey(2)" >/dev/null
+expect "在分类里按 ⌘2（就是 X）：回到 X 的全部推文" "$S.title() === '全部推文'"
 
 # —— 数字跟着变：收进一条带这个分类的，侧栏分类旁、工具栏的条数一起加
 ab eval "$C.row('$first').querySelector('.nav-row').click()" >/dev/null

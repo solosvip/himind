@@ -8,7 +8,7 @@
 # 新原型的「文档标题和行内代码」是 MD 文件的（第 33 张）、「目录」是知识库条目的（第 34 张），跟着那两张改写。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 
-# —— 正式版里藏着
+# —— 没接上的来源在正式版里藏着
 open_shell "?sources=all&live&photos=3"
 expect "照正式版的样子（?live）：X 的列表照常" "$S.rows().length > 0"
 sources_live='["x","reddit","youtube","wechat","xhs","douyin","bili","video","image","web","file"]'
@@ -135,9 +135,8 @@ expect "那一行放不下折行时，行首、行尾都不挂「·」，每一�
   return fine || JSON.stringify({ rows: tops.size, starts: starts.map(textStart), left, seen }); })()"
 expect "标题是 20 半粗、系统字体，全应用的详情只这一种（防：又冒出一种大字、宋体）" "(() => { const s = getComputedStyle($A.reading().querySelector('.rd-title')); \
 return s.fontSize === '20px' && s.fontWeight === '600' && !s.fontFamily.includes('ui-serif'); })()"
-expect "没存下原版的只说这一句，旁边「打开原文」；正文下面是 himind 信息（存下原版的见 webOriginal.sh）" \
-  "[...$A.reading().querySelectorAll('.web-note p')].map((p) => p.textContent).join() === '未保存原版打开原文' \
-  && !!$A.reading().querySelector('.web-info')?.firstElementChild"
+expect "没存下原版的只说这一句，旁边「打开原文」（存下原版的见 webOriginal.sh）" \
+  "[...$A.reading().querySelectorAll('.web-note p')].map((p) => p.textContent).join() === '未保存原版打开原文'"
 expect "详情工具栏：标题那里也是网站图标；「打开原帖」叫「在浏览器打开原文」" "!!$S.\$('.detail-pane .tb .tb-h .site-icon .picture') && !!$S.\$('.detail-pane .tb [aria-label=\"在浏览器打开原文\"]')"
 ab eval "$S.\$('.detail-pane .tb [aria-label=\"在浏览器打开原文\"]').click()" >/dev/null
 expect "点它：交给外框用浏览器打开这篇的网址" "$A.sent('open')?.url === $A.item($w_blog).url"

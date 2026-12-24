@@ -10,7 +10,7 @@ export interface SourceGridProps {
   /** 正看着哪个来源（在知识库、设置里时都不是） */
   current: string | null;
   totals: ReadonlyMap<string, number> | undefined;
-  /** 第一格是 ⌘ 几（知识库露出来时它占了 ⌘1） */
+  /** 第一格是 ⌘ 几（⌘1 是知识库） */
   firstSlot: number;
   onOpen(id: string): void;
 }

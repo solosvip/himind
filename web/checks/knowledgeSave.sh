@@ -1,4 +1,4 @@
-# 网页检查：存到知识库（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来；接假外框的拆解（fakeExtract.ts）。
+# 网页检查：存到知识库（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有；接假外框的拆解（fakeExtract.ts）。
 # 详情底下那颗按钮、L、右键、几条一起、拖到侧栏、⌘K 都开小窗；小窗里勾哪几样；开始以后侧栏的进度、进度窗口、做完说一声。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}

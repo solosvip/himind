@@ -138,7 +138,7 @@ open_files='document.querySelector(".sb-nav [data-source=file]").click()'
 files_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=file]\")"
 file_ready='!!document.querySelector(".file-detail .md-table") && !!document.querySelector(".detail-pane .toc-button")
   && document.querySelectorAll("[data-row=file]").length > 1 && [...document.querySelectorAll(".md-img")].every((i) => i.complete)'
-# 知识库：这一段藏着，?sources=all 才露出来；打开是知识树，等名字排好、画布画上了
+# 知识库：打开是知识树，等名字排好、画布画上了
 open_kb='document.querySelector(".sb-nav [data-kb]").click()'
 kb_ready="$win_ready && !!document.querySelector(\".sb-nav [data-kb]\")"
 tree_ready='document.querySelectorAll(".kt-name").length > 10 && document.querySelector(".kt-canvas").width > 0'

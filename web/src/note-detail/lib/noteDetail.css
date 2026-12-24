@@ -160,7 +160,7 @@
 
 .note-topic { color: var(--c-text-2); }
 
-/* 收藏于哪天 · 点赞数：正文下面一行小字。不再自带上边线——下面紧跟着 himind 信息那张表，两条线夹着这一行像表里多了一行没名字的 */
+/* 收藏于哪天 · 点赞数：正文下面一行小字，不带线 */
 .note-meta {
   display: flex;
   flex-wrap: wrap;
@@ -179,9 +179,6 @@
 }
 
 .note-likes .icon { color: var(--c-icon); }
-
-/* 详情下面那一块 himind 信息（item-info 模块）：收藏于哪天那一行下面，和推文一样离 16 */
-.note-side > .item-info { margin-top: var(--sp-16); }
 
 /* 评论：像小红书——头像、灰色名字、正文，下面时间和点赞；作者自己回的，名字后面标「作者」。
    分区小标题全应用一种（和推文详情的「评论区」一样） */

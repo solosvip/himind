@@ -6,11 +6,10 @@ import { NavRow, SearchField } from '../../parts';
 import { findTabs, groupedTabs, type Tab } from './tabs';
 import './settings.css';
 
-/** later：本地处理露不露（Shell.later；本地模型从搜索第 04 张起一直露） */
-export function SettingsNav({ current, later = false }: { current: Tab; later?: boolean }) {
+export function SettingsNav({ current }: { current: Tab }) {
   const [query, setQuery] = useState('');
   const open = (tab: Tab) => navGo({ source: SETTINGS, path: [tab.name] }, { root: true });
-  const found = query.trim() ? findTabs(query, later) : null;
+  const found = query.trim() ? findTabs(query) : null;
   const row = (tab: Tab) => (
     <NavRow key={tab.name} icon={tab.icon} label={tab.name} data-tab={tab.name} selected={tab.name === current.name} onClick={() => open(tab)} />
   );
@@ -30,7 +29,7 @@ export function SettingsNav({ current, later = false }: { current: Tab; later?: 
       </div>
       <div className="set-nav-list">
         {found === null ? (
-          groupedTabs(later).map(({ group, tabs }) => [
+          groupedTabs().map(({ group, tabs }) => [
             <div key={`sec-${group}`} className="set-nav-sec">
               {group}
             </div>,

@@ -79,17 +79,16 @@ export function recipientOf(ai: AIModels, id: string): string {
   return model ? providerOf(model.url) : id === CHATGPT_ID ? 'ChatGPT' : (nameOf(ai, id) ?? id);
 }
 
-// 下面两句都分知识库露没露（later，就是 Shell.later）：露出来以后点「存到知识库」还会把收藏发过去帮着勾拆解方向，
-// 以前的收藏也算，「不发送以前的收藏」不再成立；还藏着的时候用户看不到那个小窗，照旧写原来那几句。
+// 点「存到知识库」会把那条收藏发过去帮着勾拆解方向，以前的收藏也算：下面两句都不写「不发送以前的收藏」。
 
 /** 打开「AI 自动填写」收藏原因以前弹的那一句（第 14 张）：以前同意的只说了归类，多发原因的名称要另外同意 */
-export function reasonAgreement(ai: AIModels, id: string, later: boolean): ConfirmOptions {
+export function reasonAgreement(ai: AIModels, id: string): ConfirmOptions {
   return {
     title: `允许将收藏原因发送给「${recipientOf(ai, id)}」？`,
     facts: [
       ['新增发送', '收藏原因的名称'],
       ['照旧发送', '新收藏的标题、正文、文字稿'],
-      ['不发送', later ? '图片、视频' : '图片、视频、以前的收藏'],
+      ['不发送', '图片、视频'],
     ],
     detail: '存入新收藏后，AI 从你的原因中选择并填写，可随时停用。',
     confirmLabel: '允许并开启',
@@ -99,17 +98,16 @@ export function reasonAgreement(ai: AIModels, id: string, later: boolean): Confi
 }
 
 /** 选给快速决策以前弹的那一句（还没同意过发给这一家才弹） */
-export function agreement(ai: AIModels, id: string, later: boolean): ConfirmOptions {
+export function agreement(ai: AIModels, id: string): ConfirmOptions {
   return {
-    title: `允许将${later ? '' : '新'}收藏发送给「${recipientOf(ai, id)}」？`,
+    title: `允许将收藏发送给「${recipientOf(ai, id)}」？`,
     facts: [
-      ['发送', later ? '标题、正文、文字稿、图片中的文字' : '标题、正文、文字稿'],
-      ['一同发送', later ? '分类的名称和说明、收藏原因的名称、拆解方向的说明' : '分类的名称和说明、收藏原因的名称'],
-      ['不发送', later ? '图片、视频' : '图片、视频、以前的收藏'],
+      ['发送', '标题、正文、文字稿、图片中的文字'],
+      ['一同发送', '分类的名称和说明、收藏原因的名称、拆解方向的说明'],
+      ['不发送', '图片、视频'],
     ],
-    detail: later
-      ? '存入新收藏后自动归类、填写收藏原因；点「存到知识库」时，用这条收藏的开头（最多 4000 字）选出合适的拆解方向。可随时停用。'
-      : '存入新收藏后自动发送文字，仅用于归类和填写收藏原因，可随时停用。',
+    detail:
+      '存入新收藏后自动归类、填写收藏原因；点「存到知识库」时，用这条收藏的开头（最多 4000 字）选出合适的拆解方向。可随时停用。',
     confirmLabel: '允许并使用',
     tone: 'choice',
     // 在填写窗口里按 ↩ 保存以后紧接着弹它：焦点停在「取消」上，多按一下 ↩ 不算同意

@@ -1,5 +1,5 @@
 // 哪些键不能用、和谁撞了。
-import { actionById, actionsIn, ADVANCED_KEY, type Action, type ActionId } from './actions';
+import { actionById, ACTIONS, ADVANCED_KEY, type Action, type ActionId } from './actions';
 import { textOf, type Combo } from './combo';
 
 /** 系统占着的：按了轮不到 himind，或者人人都知道它是干什么的 */
@@ -26,8 +26,8 @@ export function refusal(action: Action, combo: Combo): string | null {
   return null;
 }
 
-/** 这组键现在归别的哪个操作；藏着的操作（later 是 false 时的「存到知识库」）不算，列不出来的没法说撞了它 */
-export const takenBy = (keymap: Readonly<Record<ActionId, Combo | null>>, id: ActionId, combo: Combo, later: boolean): Action | null => {
-  const other = actionsIn(later).find((one) => one.id !== id && keymap[one.id] === combo);
+/** 这组键现在归别的哪个操作 */
+export const takenBy = (keymap: Readonly<Record<ActionId, Combo | null>>, id: ActionId, combo: Combo): Action | null => {
+  const other = ACTIONS.find((one) => one.id !== id && keymap[one.id] === combo);
   return other ? actionById(other.id) : null;
 };

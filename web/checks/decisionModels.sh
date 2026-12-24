@@ -48,8 +48,8 @@ expect "测试：通了写几秒，照这一家的写法问（防：当成接口
 # —— 存好接着问同意不同意
 ab eval "$A.button('添加').click()" >/dev/null
 expect "添加好：接着问允许不允许发给这一家，写清发什么、不发什么，焦点停在「取消」（防：多按一下 ↩ 就算同意了）" \
-  "$D.confirm()?.querySelector('.confirm-title').textContent === '允许将新收藏发送给「阿里云百炼」？' && \
-  [...$D.confirm().querySelectorAll('.facts-row')].map((r) => r.textContent).join('/') === '发送标题、正文、文字稿/一同发送分类的名称和说明、收藏原因的名称/不发送图片、视频、以前的收藏' && \
+  "$D.confirm()?.querySelector('.confirm-title').textContent === '允许将收藏发送给「阿里云百炼」？' && \
+  [...$D.confirm().querySelectorAll('.facts-row')].map((r) => r.textContent).join('/') === '发送标题、正文、文字稿、图片中的文字/一同发送分类的名称和说明、收藏原因的名称、拆解方向的说明/不发送图片、视频' && \
   document.activeElement?.dataset.answer === 'no'"
 ab eval "$D.answer('no')" >/dev/null
 expect "点取消：模型加上了，一句都没跟后台说选它" \

@@ -46,7 +46,6 @@ export { MODEL_KEYS } from './lib/localProtocol';
 export type { Local, LocalModel, LocalProcessed, LocalQueue, ModelAction, ModelKey, QueueChange, QueueMode } from './lib/localProtocol';
 export type { ProgramKey, Sharing, SharingChange,
   SharingModel, SharingProgram, SharingUsage } from './lib/sharingProtocol';
-export type { Tasks } from './lib/taskProtocol';
 export type { FilingApi, StuckFilings } from './lib/filingProtocol';
 export type { Find, FindApi, FindState, FindWaiting } from './lib/findProtocol';
 export { MAX_REASON } from './lib/reasonProtocol';

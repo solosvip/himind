@@ -129,7 +129,7 @@ check "文章页：界面自己的字，中文和英文字母之间都空了一�
 check "文章页：网页详情上的日期写「收藏于 10月16日」，不写「2026-10-16」" \
   "((text) => text.includes('收藏于 10月16日') && !/\\d{4}-\\d{2}-\\d{2}/.test(text))(document.querySelector('.reading .rd-meta').textContent)"
 
-# —— 图文页（第 32 张工单；小红书、Instagram 这一段藏着，?sources=all 才露出来）：卡片、详情、评论、侧栏里作者那一节
+# —— 图文页（第 32 张工单；?sources=all 才收着它们）：卡片、详情、评论、侧栏里作者那一节
 ab eval "$S.\$('.sb-nav [data-source=\"ins\"]').click()" >/dev/null
 expect "写法：打开 Instagram，详情的评论、侧栏里「全部作者」那一行画出来了" "!!document.querySelector('.note-detail .note-cmts') \
   && document.querySelector('.sb-scope [data-scope=作者]')?.textContent.includes('全部作者') === true"
@@ -143,7 +143,7 @@ check "图文页收集到了要看的字（防检查空转）：标题、按钮�
 check "图文页：界面自己的字，中文和英文字母之间都空了一格（「Instagram 作者」「共 4 条评论」）" "$W.unspaced()"
 check "图文页：详情里的日期写「收藏于 10月17日」，不写「2026-10-17」" "/^收藏于 \\d+月\\d+日/.test(document.querySelector('.note-detail .note-meta').textContent) && !/\\d{4}-\\d{2}-\\d{2}/.test(document.querySelector('.note-detail .note-meta').textContent)"
 
-# —— 视频、文件页（第 33 张工单；这一段藏着，?sources=all 才露出来）：卡片、播放区的胶囊、信息行、文件一行、MD 详情、排法按钮
+# —— 视频、文件页（第 33 张工单；?sources=all 才收着它们）：卡片、播放区的胶囊、信息行、文件一行、MD 详情、排法按钮
 # 假中转页说 YouTube 不给放（YouTube这条线第 05 张），播放区换回封面、胶囊写「去 YouTube 看」，看它的空格
 ab eval "localStorage.setItem('fakeYoutube', 'blocked'); $S.\$('.sb-nav [data-source=\"youtube\"]').click()" >/dev/null
 expect "写法：打开 YouTube，卡片和详情的文字稿画出来了，YouTube 不给放、换回了封面" \
@@ -161,7 +161,7 @@ check "视频、文件页收集到了要看的字（防检查空转）：标题�
 check "视频、文件页：界面自己的字，中文和英文字母之间都空了一格（「去 YouTube 看」「3 KB」「12 页」）" "$W.unspaced()"
 check "视频、文件页：信息行的日期写「收藏于 10月16日」「添加于 10月18日」，不写「2026-10-18」" "/添加于 \\d+月\\d+日/.test(document.querySelector('.file-detail .file-facts').textContent) && !/\\d{4}-\\d{2}-\\d{2}/.test(document.querySelector('.file-detail .file-facts').textContent)"
 
-# —— 知识库（这一段藏着，?sources=all 才露出来）：知识树和左栏、分支页、存到知识库的小窗、后台任务、本地模型和本地处理
+# —— 知识库：知识树和左栏、分支页、存到知识库的小窗、本地模型和本地处理
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 expect "写法：打开知识库，知识树画出来了" "document.querySelectorAll('.kt-name').length > 10"
 ab eval "$wording_js; $W.collect(); document.querySelector('.kt-trunk').click()" >/dev/null
@@ -170,9 +170,8 @@ ab eval "$W.collect(); $S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "写法：回到 X" "!!$S.selected()"
 ab eval "$S.hit('KeyL', 'l')" >/dev/null
 expect "写法：按 L，存到知识库的小窗摆好了、方向挑好了" "!!document.querySelector('.sheet .save-row') && !document.querySelector('.sheet .status-dot')"
-ab eval "$W.collect(); [...document.querySelectorAll('.sheet-foot button')].find((b) => b.textContent === '取消').click(); $S.\$('.sb-task').click()" >/dev/null
-expect "写法：点开侧栏底部的任务" "!!document.querySelector('.menu:not([data-leaving]) .menu-item')"
-ab eval "$W.collect(); (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); $S.\$('[data-foot=settings]').click()" >/dev/null
+ab eval "$W.collect(); [...document.querySelectorAll('.sheet-foot button')].find((b) => b.textContent === '取消').click();
+  $S.\$('[data-foot=settings]').click()" >/dev/null
 expect "写法：设置" "!!document.querySelector('.settings') && !!document.querySelector('[data-tab=\"模型\"]')"
 ab eval "$W.collect(); document.querySelector('[data-tab=\"模型\"]').click()" >/dev/null
 expect "写法：设置的本地模型" "!!document.querySelector('.settings [data-model=asr]')"
@@ -182,12 +181,12 @@ ab eval "$W.collect(); (document.activeElement ?? document.body).dispatchEvent(n
   bubbles: true, cancelable: true })); $S.\$('.set-nav [data-tab=\"AI 功能\"]').click()" >/dev/null
 expect "写法：设置的本地处理" "!!document.querySelector('.settings [data-group=\"什么时候处理\"]')"
 ab eval "$W.collect()" >/dev/null
-check "知识库收集到了要看的字（防检查空转）：左栏、知识树、存到知识库的小窗、任务、本地模型和本地处理" "(() => {
+check "知识库收集到了要看的字（防检查空转）：左栏、知识树、存到知识库的小窗、本地模型和本地处理" "(() => {
   const want = ['知识树', '最近更新', '待归类', '存到知识库', '开始',
-    '本地处理设置', '语义搜索', '本地语音识别', '了解更多', '仅在接通电源时处理'];
+    '语义搜索', '本地语音识别', '了解更多', '仅在接通电源时处理'];
   return want.every((s) => $W.texts.has(s)) || JSON.stringify(want.filter((s) => !$W.texts.has(s)));
 })()"
-check "知识库：界面自己的字，中文和英文字母之间都空了一格（「GitHub 项目档案」「下载 5.6 GB」「AI 正在整理 1 条」）" "$W.unspaced()"
+check "知识库：界面自己的字，中文和英文字母之间都空了一格（「下载 5.6 GB」）" "$W.unspaced()"
 check "知识库：快捷键的修饰键照 ⌃⌥⇧⌘ 的顺序，键帽里只有键" "$W.badKeys()"
 
 # —— 一条都没收过时的说明（写着「在 X 上点…」）

@@ -1,7 +1,5 @@
 /* 文件详情（照新原型 样式-文件.css）：和公众号、MD 这些读的内容一样宽、一样离顶 */
 .file-detail { padding: calc(var(--list-top) + var(--sp-16)) 0 calc(var(--sp-48) * 2); }
-/* 详情下面那一块 himind 信息（item-info 模块）：正文最下面，隔一段（32） */
-.file-detail > .item-info { margin-top: var(--sp-32); }
 
 /* 头：角标、标题、文件名和大小 */
 .file-head { display: flex; align-items: center; gap: var(--sp-16); margin-bottom: var(--sp-12); }

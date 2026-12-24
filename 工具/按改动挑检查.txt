@@ -93,6 +93,15 @@ web/src/command-palette/ 网页 全链路
 web/src/tidy/      网页 全链路
 web/src/reddit-detail/ 网页 全链路
 web/src/design-spec/ 网页 全链路
+web/src/knowledge/ 网页 全链路
+web/src/knowledge-tree/ 网页 全链路
+web/src/topic-page/ 网页 全链路
+web/src/strands/ 网页 全链路
+web/src/walk/ 网页 全链路
+web/src/save-to-library/ 网页 全链路
+web/src/library/ 网页 全链路
+web/src/knowledge-updates/ 网页 全链路
+web/src/knowledge-find/ 网页 全链路
 web/               网页 全链路 真窗口
 # 新原型里编的数据，网页检查接的假外框从这里读
 新原型/             网页

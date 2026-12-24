@@ -136,7 +136,7 @@ ab eval "(() => { const segments = [{ start: 0, end: 3, text: 'Hello from the vi
     video: { file: 'DASHPlaylist.mpd', state: 'remote', lines: 720, qualities: [], src: null, transcript, number: null } }],
     { link: 'https://example.com/tools/notes' });
   $R.card(window.__rdMore).click(); return true; })()" >/dev/null
-expect "视频帖：视频在大标题和原帖之间，himind 信息下面有「文字稿」（防：Reddit 的视频转了文字也看不到）" \
+expect "视频帖：视频在大标题和原帖之间，数字那一行下面有「文字稿」（防：Reddit 的视频转了文字也看不到）" \
   "!!$R.d('.rdd-media .tw-media') && $R.dd('.rdd-trans .vt-seg').length === 2 && !!$R.d('.rdd-trans .vt-body')"
 check "链接帖：原帖下面一行它指向的网址（防：链接帖只剩标题，不知道指向哪）" "$R.d('.rdd-link > [data-content]')?.textContent.includes('example.com')"
 ab eval "$R.d('.rdd-link').click(); true" >/dev/null

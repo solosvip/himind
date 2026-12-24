@@ -39,7 +39,7 @@ function Panel({ shell, source, data, onAct }: CommandPaletteProps) {
   /** 选中的那一行的 key；字刚变过、还没停在哪一行上是 null */
   const [hi, setHi] = useState<string | null>(null);
   const found = useFound(text, (q) => shell.page({ source: askedSource(source), limit: MAX_FOUND, search: { q } }), source)?.items ?? null;
-  const known = useFound(data.kb ? text : '', (q) => shell.knowledge.find(q, { words: true }));
+  const known = useFound(text, (q) => shell.knowledge.find(q, { words: true }));
   const input = useRef<HTMLInputElement>(null);
   const groups = results(text, { ...data, found, known, now: new Date() });
   const rows = groups.flatMap((group) => group.rows);

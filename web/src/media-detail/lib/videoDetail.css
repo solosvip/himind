@@ -71,8 +71,6 @@
 .vd-sum { margin: var(--sp-12) 0 0; font: var(--type-body); color: var(--c-text-2); white-space: pre-wrap; }
 
 /* 文字稿：一句一行，左边时间；指着那一句垫浅灰、时间变蓝，点了跳过去 */
-/* 详情下面那一块 himind 信息（item-info 模块）：简介下面、文字稿上面，和推文一样离上面 16 */
-.video-detail > .item-info { margin-top: var(--sp-16); }
 .vd-trans { margin-top: var(--sp-32); }
 /* 只管原型样例那种文字稿自己的小标题；资料库记着的视频（抖音）的标题在 transcript 模块里 */
 .vd-trans > h2 { margin: 0 0 var(--sp-8); font: var(--type-body-strong); color: var(--c-text); }

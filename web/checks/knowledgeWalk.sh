@@ -1,4 +1,4 @@
-# 网页检查：知识库里一路走过去、一路退回来（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
+# 网页检查：知识库里一路走过去、一路退回来（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
 # 主题页的一句 → 知识库里那一份 → 收藏里那句原话，一步步返回都回到原处；从知识点列表走一遍也一样。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}

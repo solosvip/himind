@@ -157,17 +157,13 @@ ab eval "$R.card($R.vid.gone).click(); true" >/dev/null
 expect "原网站已经拿不到的：写「原视频已不可访问」，没有「从备份恢复」（防：写成本机文件丢了、给一颗恢复不了的按钮）" \
   "!!$lost_video && $R.label($lost_video) === '原视频已不可访问' && $R.buttons($lost_video).length === 0"
 
-# —— 拖进来的图片原件丢了：「处理」那一行不再写存了几张原图（和上面「本机文件已丢失」打架）
-ab eval "$R.pics = (() => { const F = window.__fakeShell, two = F.items.filter((one) => one.source === 'image' && !one.trashed).slice(1, 3);
-  F.patchNote(two[1].id, { images: [{ src: '/没有这个/1.png', width: 1200, height: 900, file: '照片.png', state: 'done', live: null }],
-    backup: { folder: '收藏/图片/' + two[1].id, kinds: ['broken'], images: [], videos: [], original: true, places: [], restoring: false, problem: null } });
-  return { ok: two[0].id, lost: two[1].id }; })(); true" >/dev/null
+# —— 拖进来的图片原件丢了
+ab eval "$R.pic = (() => { const F = window.__fakeShell, one = F.items.filter((it) => it.source === 'image' && !it.trashed)[2];
+  F.patchNote(one.id, { images: [{ src: '/没有这个/1.png', width: 1200, height: 900, file: '照片.png', state: 'done', live: null }],
+    backup: { folder: '收藏/图片/' + one.id, kinds: ['broken'], images: [], videos: [], original: true, places: [], restoring: false, problem: null } });
+  return one.id; })(); true" >/dev/null
 ab eval "$S.\$('.sb-nav [data-source=\"image\"]').click(); true" >/dev/null
-expect "图片那一页有这两条（检查自己的准备）" "!!$R.card($R.pics.ok) && !!$R.card($R.pics.lost)"
-ab eval "$R.card($R.pics.ok).click(); true" >/dev/null
-proc="$R.d('.item-info [data-row=\"proc\"]')"
-expect "原件在的图片：「处理」那一行写存了几张原图（检查自己的准备）" "!!$proc?.textContent.includes('张原图')"
-ab eval "$R.card($R.pics.lost).click(); true" >/dev/null
-expect "原件丢了的图片：写着「本机文件已丢失」，「处理」那一行不写存了原图（防：上面说丢了、下面说存好了）" \
-  "!!$R.d('.picture-lost') && !!$proc && !$proc.textContent.includes('张原图')"
+expect "图片那一页有这一条（检查自己的准备）" "!!$R.card($R.pic)"
+ab eval "$R.card($R.pic).click(); true" >/dev/null
+expect "原件丢了的图片：写着「本机文件已丢失」（防：一块白，不知道原件没了）" "!!$R.d('.picture-lost')"
 no_page_errors "图文详情里从备份恢复"

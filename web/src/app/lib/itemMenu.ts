@@ -3,7 +3,7 @@
 // 复制路径给 AI（⌘C，第 17 张；几条时写「复制 N 条的路径给 AI」），下载全部图片和视频 / 删除全部已下载的图片和视频、导出 ▸ 图片和视频 / MD 文档 / HTML 网页
 // （下载与导出第 03 张，media-files 写；几条一起也行），
 // 转文字（视频转文字第 04 张：选着的里有带视频的推文才有，几条一起排上），现在处理（搜索第 06 张：打开了语义搜索才有，插到本地处理队列最前面），隔一条线，移到废纸篓（⌘⌫，第 15 张；废纸篓里的换成「从废纸篓放回」「彻底删除」）。
-// 存到知识库（L）跟着知识库藏着：run.kb 不给就没有这一项。
+// 存到知识库（L）：几条一起也行，废纸篓里的没有。
 import type { Item, ItemExportFormat, MediaFiles } from '../../bridge';
 import { exportTiers, itemFileEntries, type Originals } from '../../media-files';
 import type { MenuEntry } from '../../parts';
@@ -27,8 +27,8 @@ export interface ItemMenuRun {
   trash(items: readonly Item[], back: boolean): void;
   /** 彻底删除（先确认） */
   purge(items: readonly Item[]): void;
-  /** 存到知识库；知识库藏着时不给 */
-  kb?(items: readonly Item[]): void;
+  /** 存到知识库 */
+  kb(items: readonly Item[]): void;
   /** 这几条的图片和视频现在怎样（打开菜单前问的后台；菜单写「下载」还是「删除已下载的」照它） */
   files: MediaFiles;
   /** 下载到资料库、删除已下载的（下载与导出第 03 张） */
@@ -78,8 +78,8 @@ export function itemMenu(items: readonly Item[], run: ItemMenuRun): MenuEntry[] 
     { label: read ? '标为未读' : '标为已读', icon: 'unread', shortcut: keyText('read'), onSelect: () => run.toggleRead(items) },
     { label: starred ? '取消标星' : '标星', icon: starred ? 'starFill' : 'star', shortcut: keyText('star'), onSelect: () => run.toggleStar(items) },
     { label: '放进分类', icon: 'tag', shortcut: keyText('file'), onSelect: () => run.file(items) },
-    ...(run.kb && !binned
-      ? [{ label: '存到知识库', icon: 'book', shortcut: keyText('kb'), onSelect: () => run.kb!(items) } as const]
+    ...(!binned
+      ? [{ label: '存到知识库', icon: 'book', shortcut: keyText('kb'), onSelect: () => run.kb(items) } as const]
       : []),
     { label: many ? `复制 ${items.length} 条的路径给 AI` : '复制路径给 AI', icon: 'copy', shortcut: keyText('copy'), onSelect: () => run.copy(items) },
     ...itemFileEntries(run.files, items.length, {

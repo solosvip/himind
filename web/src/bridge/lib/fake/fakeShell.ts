@@ -12,7 +12,7 @@
 // 加 ?sources=all：X 以外的来源也收着（第 31 张起：公众号、Reddit、网页的文章和阅读页，prototypeArticles.ts；第 32 张：小红书、Instagram 的图文和详情，prototypeNotes.ts；
 // 第 33 张：抖音、哔哩哔哩、YouTube、本机视频和 PDF、MD 文件，prototypeMedia.ts，拖进窗口的文件也收，fakeMedia.ts）；这些来源正式版里藏着，
 // 假外框说能看（Transport.preview）；再加 ?live 就照正式版的样子不让看（看它们真藏起来了）。
-// ?sources=all 时后几段才接的也有（第 34 张，Transport.later）：知识库的拆解（fakeExtract.ts）、侧栏底部的任务（fakeTasks.ts）、本地模型和本地处理（fakeLocal.ts）。
+// 知识库（fakeKnowledge.ts 起的几份）、拆解（fakeExtract.ts）、本地模型和本地处理（fakeLocal.ts）一直有，和正式版一样。
 import { CATEGORIES_PATH, FILE_PATH, REMOVE_PATH } from '../categoryProtocol';
 import { MARK_PATH } from '../markProtocol';
 import type { Outgoing, WireItem } from '../protocol';
@@ -60,12 +60,10 @@ import { fakeDirections } from './fakeDirections';
 import { fakeExtract } from './fakeExtract';
 import { answerFind } from './fakeFind';
 import { answerKnowledge } from './fakeKnowledge';
-import { rewriteParagraphs } from './fakeKnowledgeChange';
+import { failWriting, rewriteParagraphs } from './fakeKnowledgeChange';
 import { fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
 import { fakeLocal } from './fakeLocal';
-import { fakeTasks } from './fakeTasks';
 import { paceControls } from './pace';
-import { prototypeLater } from './prototypeItems';
 import type { FakeShellControls } from './fakeControls';
 
 export type { FakeShellControls };
@@ -147,7 +145,6 @@ export function fakeTransport(): Transport {
   );
   const models = fakeLocal();
   const filing = fakeFiling({ items: () => controls.items, changed, recordUndo: (custom) => undos.recordCustom(custom) });
-  const tasks = fakeTasks({ items: () => controls.items, setItems, changed });
   const comments = fakeComments();
   const translations = fakeTranslate({ items: () => controls.items, setItems, model: () => ai.translator() });
   const saves = fakeSaves((folder) => settings.controls.exports.placed.includes(folder));
@@ -224,6 +221,10 @@ export function fakeTransport(): Transport {
       deliver({ type: 'kb', ids: [] });
       return was;
     },
+    failTopic: (why) => {
+      failWriting(why);
+      deliver({ type: 'kb', ids: [] });
+    },
     articles: new Map(),
     statsAI: fakeStatsAI(),
     statsService: fakeStatsService(),
@@ -268,13 +269,13 @@ export function fakeTransport(): Transport {
   const empty = params.has('empty');
   const many = Number(params.get('many')) || 0;
   if (params.has('paused')) held = [];
-  const later = params.get('sources') === 'all';
-  const loading = loadPrototype(params.get('authors') === 'many', later).then(
+  const all = params.get('sources') === 'all';
+  const loading = loadPrototype(params.get('authors') === 'many', all).then(
     (items) => {
       ({ extras, authors } = prototypeExtras(window.HMC));
       if (!empty) controls.categories = prototypeCategories(window.HMC);
       controls.items = empty ? [] : many > 0 ? manyItems(items, many) : items;
-      if (params.get('sources') === 'all' && !empty) {
+      if (all && !empty) {
         const articles = prototypeArticles(window.HMC);
         const cards = prototypeNotes(window.HMC);
         const videos = prototypeMedia(window.HMC);
@@ -287,9 +288,6 @@ export function fakeTransport(): Transport {
         photos.notes.forEach((one) => notes.put(one));
         const more = [articles, cards, videos, photos].flatMap((one) => one.items);
         controls.items = [...controls.items, ...more].sort((a, b) => b.saved_at.localeCompare(a.saved_at));
-        // 后几段才接的：哪几条还在整理、抓取失败
-        const proc = prototypeLater(window.HMC);
-        controls.items = controls.items.map((item) => (proc.has(item.id) ? { ...item, proc: proc.get(item.id) } : item));
       }
       if (params.get('images') === 'later') {
         waiting = controls.items.filter((item) => item.avatar || item.media?.length);
@@ -418,15 +416,14 @@ export function fakeTransport(): Transport {
       void answered!.then(({ status, body }) => reply(status, body));
       return;
     }
-    // 后几段才接的（第 34 张工单）只在 ?sources=all 时有，不然和后台一样不认；本地模型（搜索第 04 张）一直有，语义搜索和本地语音识别两行
-    const lateOnes = () =>
+    // 知识库、拆解，和本地模型（语义搜索、本地语音识别两行）
+    const own = () =>
       directions.answer(message.method, url.pathname, url.searchParams, message.body) ??
       extract.answer(message.method, url.pathname, url.searchParams, message.body) ??
       answerFind(message.method, url.pathname, url.searchParams) ??
       answerKnowledge(message.method, url.pathname, url.searchParams, controls.items, message.body) ??
-      tasks.answer(message.method, url.pathname, message.body);
-    const own = () => models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items);
-    const after = local && !setting ? ((later ? lateOnes() : null) ?? own()) : null;
+      models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items);
+    const after = local && !setting ? own() : null;
     if (after) {
       void Promise.resolve(after).then(({ status, body }) => reply(status, body));
       return;
@@ -464,7 +461,6 @@ export function fakeTransport(): Transport {
 
   return {
     preview: !params.has('live'),
-    later: later && !params.has('live'),
     pageAddress: (id) => fakePageAddress(id, controls.items.some((one) => one.id === id && one.source === 'web')),
     liveAddress: fakeLiveAddress,
     wechatVideoAddress: (id, video) => wechatVideos.address(id, video),

@@ -23,11 +23,10 @@ export function expectJobs(shell: WindowShell, ids: readonly string[]) {
   jobsOf(shell).again();
 }
 
-export function useAnnounceDone(shell: WindowShell, active: boolean, openTopic: (id: string) => void) {
+export function useAnnounceDone(shell: WindowShell, openTopic: (id: string) => void) {
   const go = useRef(openTopic);
   go.current = openTopic;
   useEffect(() => {
-    if (!active) return;
     const jobs = jobsOf(shell);
     const say = (said: Announcement) =>
       showToast(said.text, {
@@ -47,5 +46,5 @@ export function useAnnounceDone(shell: WindowShell, active: boolean, openTopic: 
     const leave = jobs.subscribe(look);
     look();
     return leave;
-  }, [shell, active]);
+  }, [shell]);
 }

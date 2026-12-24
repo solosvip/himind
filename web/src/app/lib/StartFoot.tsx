@@ -49,7 +49,7 @@ export function StartFoot({ shell, advanced }: { shell: WindowShell; advanced: b
       { kind: 'heading', label: left ? `还有 ${left} 项未完成` : '已全部完成' },
       ...items.map(({ key, done }): MenuEntry => {
         const step = START_STEPS[key];
-        const go = () => navGo(settingsTab(step.tab, shell.later), { root: true });
+        const go = () => navGo(settingsTab(step.tab), { root: true });
         return { label: step.label, icon: done ? 'checkCircle' : step.icon, detail: done ? '已完成' : step.why, onSelect: go };
       }),
       { kind: 'separator' },

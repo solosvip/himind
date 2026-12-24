@@ -20,7 +20,6 @@ interface PaneToolsOptions {
   /** 列表的筛选那几样：废纸篓里、一条都没收过时没有 */
   filtering: boolean;
   source: Source;
-  later: boolean;
   unread: number | null;
   filter: FilterChoice | null | undefined;
   onFilter(choice: FilterChoice): void;

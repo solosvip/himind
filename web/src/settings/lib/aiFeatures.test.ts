@@ -7,10 +7,6 @@ describe('功能分配里列哪几样', () => {
     expect(FEATURES.map((feature) => feature.key)).toEqual([...AI_FEATURES]);
   });
 
-  it('知识库的两样跟着知识库藏着，别的一直露着', () => {
-    expect(FEATURES.filter((feature) => feature.later).map((feature) => feature.name)).toEqual(['知识库拆解', '知识树沉淀']);
-  });
-
   it('选的这个有做不到的，那一行说清楚：沉淀只有 Claude Code 能上网查证，归类用决策模型才最准', () => {
     const model = { name: '编的模型', url: 'https://openrouter.ai/api/v1', model: '', hasKey: true };
     const ai: AIModels = {

@@ -84,6 +84,7 @@ knowledgeSettings 7.3
 knowledgeStates.1 6.6
 knowledgeStates.2 5.4
 knowledgeStates.3 6.9
+knowledgeStates.4 9.1
 knowledgeStates.5 4.6
 knowledgeStates.6 16.0
 knowledgeStates.7 12.9
@@ -190,8 +191,7 @@ sourceGrid 2.1
 startList 3.2
 stats 3.7
 subcategories 20.7
-tasks.1 1.4
-tasks.2 3.7
+tasks 4.3
 tidy 13.7
 timeRail 18.0
 transcribe 13.6

@@ -33,8 +33,8 @@ export interface InfoBarProps {
   copy(): void;
   /** 在访达中显示、选中 内容.md */
   reveal(): void;
-  /** 知识库：这一条拆出过几份（没拆过是 0），点了开「存到知识库」的小窗；知识库藏着时不给 */
-  kb?: { entries: number; open(): void };
+  /** 知识库：这一条拆出过几份（没拆过是 0），点了开「存到知识库」的小窗 */
+  kb: { entries: number; open(): void };
 }
 
 export function InfoBar(props: InfoBarProps) {
@@ -83,17 +83,15 @@ export function InfoBar(props: InfoBarProps) {
         ))}
       </Group>
       <div className="info-bar-acts" data-row="ai">
-        {kb && (
-          <RowButton
-            icon={kb.entries ? 'bookFill' : 'book'}
-            iconSize="md"
-            pressed={kb.entries > 0}
-            label={kb.entries ? `已拆出 ${kb.entries} 条 · 存到知识库` : '存到知识库'}
-            shortcut={key('kb')}
-            data-act="kb"
-            onClick={kb.open}
-          />
-        )}
+        <RowButton
+          icon={kb.entries ? 'bookFill' : 'book'}
+          iconSize="md"
+          pressed={kb.entries > 0}
+          label={kb.entries ? `已拆出 ${kb.entries} 条 · 存到知识库` : '存到知识库'}
+          shortcut={key('kb')}
+          data-act="kb"
+          onClick={kb.open}
+        />
         <RowButton icon="copy" iconSize="md" label="复制路径给 AI" shortcut={key('copy')} data-act="copy" onClick={copy} />
         <RowButton icon="folder" iconSize="md" label="在访达中显示" data-act="reveal" onClick={reveal} />
       </div>

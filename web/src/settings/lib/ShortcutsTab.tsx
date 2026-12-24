@@ -1,6 +1,6 @@
 // 设置「快捷键」（待定第 40 张）：按用途分组列出全部快捷键。白底的键点了能改（ShortcutRow），只描边的是固定的（视频、图片、鼠标和触控板）。
 import { Button, showToast } from '../../parts';
-import { actionsIn, GROUPS, isChanged, resetKeys, restoreKeys, useKeymap, useKeysLoaded, type ActionId, type Group as GroupName } from '../../shortcuts';
+import { ACTIONS, GROUPS, isChanged, resetKeys, restoreKeys, useKeymap, useKeysLoaded, type ActionId, type Group as GroupName } from '../../shortcuts';
 import { Group, Row } from './Group';
 import { How } from './Keys';
 import { ShortcutRow } from './ShortcutRow';
@@ -57,11 +57,10 @@ const MORE: readonly { title: string; rows: readonly Fixed[] }[] = [
 ];
 
 /** 改过的键存进后台，在没读到后台记着的以前点不了（和外观一样） */
-export function ShortcutsTab({ later }: { later: boolean }) {
+export function ShortcutsTab() {
   const keymap = useKeymap();
   const loaded = useKeysLoaded();
-  const actions = actionsIn(later);
-  const changed = actions.filter((one) => isChanged(keymap, one.id)).length;
+  const changed = ACTIONS.filter((one) => isChanged(keymap, one.id)).length;
   const all = () => {
     const old = resetKeys();
     showToast(`已恢复 ${changed} 个快捷键`, { actions: [{ label: '撤销', onClick: () => restoreKeys(old) }] });
@@ -70,8 +69,8 @@ export function ShortcutsTab({ later }: { later: boolean }) {
     <>
       {GROUPS.map((group) => (
         <Group key={group} title={group} note={NOTES[group]} data-group={group}>
-          {actions.filter((one) => one.group === group).map((one) => (
-            <ShortcutRow key={one.id} id={one.id} keymap={keymap} later={later} disabled={!loaded} also={ALSO[one.id]} />
+          {ACTIONS.filter((one) => one.group === group).map((one) => (
+            <ShortcutRow key={one.id} id={one.id} keymap={keymap} disabled={!loaded} also={ALSO[one.id]} />
           ))}
           {(FIXED[group] ?? []).map((one) => (
             <FixedRow key={one.name} {...one} />

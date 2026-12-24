@@ -1,5 +1,5 @@
 # 网页检查：知识库每一页在大、中、小三种窗口里，字不压字、不写出边、不被切掉，线不从字上过（browserCheck.sh 拼进来跑，自己开页）。
-# 正式版里藏着，?sources=all 才露出来。量的是真摆出来的位置，画布上的线看像素（knowledgeTextHelpers.js）；往下还有的，滚到一半再看一遍。
+# 开页带 ?sources=all，几个来源的收藏都有。量的是真摆出来的位置，画布上的线看像素（knowledgeTextHelpers.js）；往下还有的，滚到一半再看一遍。
 # 图只在 HIMIND_KN_SHOTS 指了地方时存。每个 ✓ 后面写着它防什么问题。
 X=window.__text
 source $here/lib/knowledgePages.zsh

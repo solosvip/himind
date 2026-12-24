@@ -15,19 +15,17 @@ import { featureOptions, featureProblem, modelOptions, toolFor } from './localTo
 
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
 
-export function FeatureGroup({ ai, chatgpt, disabled, later, onUse }: {
+export function FeatureGroup({ ai, chatgpt, disabled, onUse }: {
   ai: AIModels | undefined;
   /** ChatGPT 的登录状态（还没读到是 undefined） */
   chatgpt: ChatGPTState | undefined;
   disabled: boolean;
-  /** 后几段的功能露不露（Shell.later） */
-  later: boolean;
   /** id 是 null：这个功能先不用；toolModel：分给本机 AI 工具时用它的哪个模型（空的是默认） */
   onUse(feature: AIFeature, id: string | null, toolModel?: string): void;
 }) {
   return (
     <Group title="功能分配" note="为各项功能选择使用的模型或本机 AI 工具。" data-group="功能分配">
-      {FEATURES.filter((feature) => later || !feature.later).map((feature) => {
+      {FEATURES.map((feature) => {
         const chosen = ai?.uses[feature.key] ?? '';
         const options = ai ? featureOptions(ai, feature.key, chosen, chatgptOption(chatgpt, chosen)) : [];
         const onPlan = chosen === CHATGPT_ID;

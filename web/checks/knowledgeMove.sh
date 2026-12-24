@@ -1,4 +1,4 @@
-# 网页检查：知识库主题页上挪和并（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
+# 网页检查：知识库主题页上挪和并（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
 # 主题移到别的分支、合并到别的主题、一句话移到别的主题、改一句话、换标记、添一段、标星：改了当场变，撤了和原来一样。
 # 改名、改段落、删段落和没存成那几样在 knowledgeEdit.sh。每个 ✓ 后面写着它防什么问题。
 source $here/lib/knowledgePages.zsh

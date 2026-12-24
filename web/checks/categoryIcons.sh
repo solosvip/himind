@@ -35,10 +35,11 @@ window.__ci = (() => {
   const kinds = () => new Set(rows().map((r) => shape(r.querySelector('.nav-row-lead'))).filter(Boolean)).size;
   // 现在用的（选中样子的）全是这个形状
   const pressedIs = (d) => pressed().length >= 1 && pressed().every((c) => shape(c) === d);
-  // 格子贴着这一行下面、整块在窗口里
+  // 格子贴着这一行（下面放不下就到上面）、整块在窗口里
   const fits = (name) => {
     const p = S.box(pick().closest('.panel')), r = S.box(row(name));
-    return p.top >= r.bottom - 1 && p.left >= 0 && p.right <= innerWidth && p.bottom <= innerHeight;
+    const gap = Math.max(p.top - r.bottom, r.top - p.bottom);
+    return gap >= -1 && gap <= 12 && p.left >= 0 && p.right <= innerWidth && p.bottom <= innerHeight;
   };
   // 一组里一行八格，格子是一样大的正方形
   const eight = (section) => {

@@ -1,4 +1,4 @@
-# 网页检查：设置「知识库」里的拆解方向（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来；
+# 网页检查：设置「知识库」里的拆解方向（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有；
 # 接假外框的拆解方向（fakeDirections.ts）。开关、拖动排序、管理窗口、新建、删除、试跑。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}

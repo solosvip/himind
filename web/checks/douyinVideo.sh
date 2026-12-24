@@ -75,7 +75,7 @@ expect "点「导出视频」：叫后台导这一个视频，只有一档（几
     return all.length === window.__dvExports + 1 && JSON.stringify(one.ids) === JSON.stringify([window.__dvId]) && one.format === 'video'
       && one.video.file === '2.mp4' && one.video.lines === 0 && /^@\\S+ \\d{4}-\\d{2}-\\d{2}$/.test(one.video.name); })()"
 
-# —— 文字稿（抖音这条线第 07 张）：视频转出来的文字就是正文，在 himind 信息下面；没设好服务写差什么，设好了点「转写」，
+# —— 文字稿（抖音这条线第 07 张）：视频转出来的文字就是正文，在简介下面；没设好服务写差什么，设好了点「转写」，
 # 排着、在转几成跟着变，转好了整份露着（没有底色、没有「收起」），点时间从那一秒放。
 ab eval "$(cat <<'JS'
 window.__dt = (() => {
@@ -101,8 +101,8 @@ JS
 )" >/dev/null
 T=window.__dt
 plan=window.__fakeShell.video.transcribe
-expect "没设好转文字的服务：himind 信息下面是「文字稿」，写差什么、带「打开设置」，不出「转写」（防：抖音的视频看不出能转文字；点了才知道没设好）" \
-  "$V.d('.video-detail > .item-info')?.nextElementSibling === $V.d('.vd-trans') && $T.sec()?.querySelector('h2')?.textContent === '文字稿' \
+expect "没设好转文字的服务：下面是「文字稿」，写差什么、带「打开设置」，不出「转写」（防：抖音的视频看不出能转文字；点了才知道没设好）" \
+  "!!$V.d('.video-detail > .vd-trans') && $T.sec()?.querySelector('h2')?.textContent === '文字稿' \
    && $T.phase() === 'unset' && $T.note() === '请先在设置中选择识别方式' && !!$T.button('打开设置') && !$T.cap()"
 check "原型样例那句「本地语音识别未就绪」不见了（防：抖音的视频说此内容仅保存了标题和简介）" "!$V.d('.vd-callout')"
 ab eval "$T.button('打开设置').click(); true" >/dev/null
@@ -128,7 +128,7 @@ ab eval "$pace.release('transcribe')" >/dev/null
 expect "转好了：「文字稿」下面整份五句，没整理过的不出「校对稿｜时间线」，没有「收起」，底下小字写谁转的（防：转好了还要点开；只露一截）" \
   "$T.phase() === 'done' && $T.lines().length === 5 && $T.lines()[0] === '大家好，今天聊聊怎么做笔记。' && !$T.sec().querySelector('.segmented') \
    && !$T.button('收起') && $T.sec().querySelector('.vt-models')?.textContent === '转写：whisper-1'"
-check "当正文：没有卡片的灰底、不在属性表里，标题还是「文字稿」（防：抖音的正文画成推文那张收得起的卡片）" \
+check "当正文：没有卡片的灰底、不在「视频文字」那一行里，标题还是「文字稿」（防：抖音的正文画成推文那张收得起的卡片）" \
   "!$T.sec().classList.contains('vt-card') && getComputedStyle($T.sec()).backgroundColor === 'rgba(0, 0, 0, 0)' && !$T.sec().closest('.item-info') \
    && $T.sec().querySelector('h2')?.textContent === '文字稿'"
 check "说的话标成内容（防：写法检查把视频里的人说的话当成界面的字挑毛病）" "[...$T.sec().querySelectorAll('.vt-seg > span')].every((one) => one.hasAttribute('data-content'))"

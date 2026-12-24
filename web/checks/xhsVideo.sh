@@ -154,7 +154,7 @@ expect "点「导出视频」：叫后台导这一个视频，只有一档（几
 ab click ".detail-pane .detail-body:not(.detail-ghost) .note-video .player-start" >/dev/null
 expect "点播放圈：视频放起来（防：点了没反应）" "!$V.video().paused && $V.video().currentTime > 0"
 
-# —— 文字稿（小红书这条线第 08 张，2026-12-17 用户定和抖音一样当正文）：himind 信息下面、评论上面；没设好服务写差什么，
+# —— 文字稿（小红书这条线第 08 张，2026-12-17 用户定和抖音一样当正文）：收藏于哪天下面、评论上面；没设好服务写差什么，
 # 设好了点「转写」，转好了整份露着，点时间从那一秒放。转到哪了的各种样子、校对、翻译和抖音同一份，在 douyinVideo.sh 和 transcribe.sh 里查。
 ab eval "$(cat <<'JS'
 window.__xt = (() => {
@@ -177,8 +177,8 @@ JS
 )" >/dev/null
 X=window.__xt
 plan=window.__fakeShell.video.transcribe
-expect "没设好转文字的服务：himind 信息下面、评论上面是「文字稿」，写差什么、带「打开设置」（防：小红书的视频笔记看不出能转文字）" \
-  "$V.d('.note-side > .item-info')?.nextElementSibling === $V.d('.note-trans') && $V.d('.note-trans').nextElementSibling === $V.d('.note-cmts') \
+expect "没设好转文字的服务：评论上面是「文字稿」，写差什么、带「打开设置」（防：小红书的视频笔记看不出能转文字）" \
+  "$V.d('.note-side > .note-trans')?.nextElementSibling === $V.d('.note-cmts') \
    && $X.sec()?.querySelector('h2')?.textContent === '文字稿' && $X.phase() === 'unset' && !!$X.button('打开设置') && !$X.cap()"
 ab eval "Object.assign(window.__fakeShell.settings.transcribe, { engine: 'online', url: 'https://api.openai.com/v1', model: 'whisper-1', key: 'sk-good' }); \
   $V.card($X.other()).click(); true" >/dev/null

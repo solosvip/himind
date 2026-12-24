@@ -1,12 +1,12 @@
 // 普通网页的原版（网页这条线第 03 张）：存下来的整页放进详情里的一个框，和公众号的原版一样是另一个来源（docs/adr/0016），碰不到窗口和资料库。
 // 框横跨整个详情（铺满窗口时网页照整个窗口那么宽排），里面那一段（webPage.ts）说它多高、要多宽：
-//   - 一样高：详情整个一起滚，下面接 himind 信息；
+//   - 一样高：详情整个一起滚；
 //   - 比详情宽的（老网站不会自己变窄）：框照它要的宽排，整个缩小到放得下，不切掉右边。
 // 量好之前那一会儿框要变几回高（量哪些东西跟着屏幕走），先不露出来；里面那一段没说话（没打包）时到点也露出来。
 // 焦点在框里时按的键照样交给窗口（和公众号原版一样）；点了没存片源的视频，在浏览器里打开原网页。
 // 只在备份里的图（第 06 张）：告诉框里那一段哪几张，它占好位置说出在哪，这里在那儿盖替换图和「从备份恢复」（LostImages，和公众号原版一个零件）；
 // 框整个缩小着的时候（老网站），位置照缩小的比例算，按钮本身不缩。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { DetailBackup, Item, Shell } from '../../bridge';
 import { pageOnlyKeys, useKeymap } from '../../shortcuts';
 import { LostImages } from './LostImages';
@@ -19,8 +19,6 @@ export interface WebOriginalProps {
   shell: Shell;
   /** 点了网页里的视频：在浏览器里打开原网页 */
   onOpen(): void;
-  /** 原版下面那块（himind 信息） */
-  below?: ReactNode;
   /** 只在备份里的图（原版里的那几样在 pages 里）；都在本机是 null */
   backup?: DetailBackup | null;
 }
@@ -28,7 +26,7 @@ export interface WebOriginalProps {
 /** 里面那一段一直没说多高：等这么久就照一屏高露出来 */
 const SHOW_ANYWAY_MS = 3000;
 
-export function WebOriginal({ item, shell, onOpen, below, backup = null }: WebOriginalProps) {
+export function WebOriginal({ item, shell, onOpen, backup = null }: WebOriginalProps) {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [room, setRoom] = useState(0);
@@ -91,15 +89,12 @@ export function WebOriginal({ item, shell, onOpen, below, backup = null }: WebOr
   const placed = lost.map(({ name, box: at }) => ({ name, box: scaled(at) }));
   const tall = screen ?? height;
   if (tall !== null) vars['--web-h'] = `${tall}px`;
-  // 量的那一会儿外面这一层不跟着变高，下面的 himind 信息不来回跳
+  // 量的那一会儿外面这一层不跟着变高，滚动条不来回跳
   if (height !== null) vars['--web-room'] = `${height}px`;
   return (
-    <>
-      <div ref={box} className="web-original" data-shown={shown ? '' : undefined} style={vars as CSSProperties}>
-        <iframe ref={frame} className="web-original-page" src={shell.pageAddress(item.id)} title={item.article?.title ?? item.lead} />
-        <LostImages item={item.id} backup={backup} lost={placed} />
-      </div>
-      {below && shown && <div className="original-below">{below}</div>}
-    </>
+    <div ref={box} className="web-original" data-shown={shown ? '' : undefined} style={vars as CSSProperties}>
+      <iframe ref={frame} className="web-original-page" src={shell.pageAddress(item.id)} title={item.article?.title ?? item.lead} />
+      <LostImages item={item.id} backup={backup} lost={placed} />
+    </div>
   );
 }

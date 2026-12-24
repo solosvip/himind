@@ -1,11 +1,10 @@
 // 普通网页的「正文」（网页这条线第 02 张；从 WebDetail 分出来）：开头和 Reddit 帖子一样是 ReadingHead（网站图标、网站名点了去这个
-// 网站的页，后面作者、发布于哪天、收藏于哪天、约几分钟读完；网页没写的作者、时间不写），下面是存下来的正文（内容.md 排出来），
-// 再下面 himind 信息。没存下原版的上面说一句为什么；没认出正文的（看板、应用这类）说一句当前是整页看得见的字。
+// 网站的页，后面作者、发布于哪天、收藏于哪天、约几分钟读完；网页没写的作者、时间不写），下面是存下来的正文（内容.md 排出来）。
+// 没存下原版的上面说一句为什么；没认出正文的（看板、应用这类）说一句当前是整页看得见的字。
 // 外文的开头下面有一行「翻译」（第 06 张，和 Reddit 详情那一行一样；只在「正文」里，「原版」不动）：翻好了标题和正文换成中文。
 import { useEffect, useMemo, useState } from 'react';
 import type { Item, Result, SavedArticle, Shell } from '../../bridge';
 import type { IconName } from '../../icons';
-import { ItemInfo, type ItemInfoProps } from '../../item-info';
 import { MarkdownBody, parseMarkdown } from '../../markdown';
 import { articleLinks } from '../../original-page';
 import { Button } from '../../parts';
@@ -20,8 +19,7 @@ export interface WebTextProps {
   answer: Result<SavedArticle> | null;
   /** 网站没有图标时放的（来源的图标） */
   siteIcon: IconName;
-  info: ItemInfoProps;
-  /** 这一条的 内容.md 在哪（信息表用） */
+  /** 点了网站名：去这个网站的页 */
   onAuthor?: () => void;
   onOpen(): void;
   /** 没选翻译模型时提示条上的「打开设置」 */
@@ -37,7 +35,7 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   unreadable: '无法读取 Chrome 打包的网页，未保存原版',
 };
 
-export function WebText({ item, shell, answer, siteIcon, info, onAuthor, onOpen, onPickModel }: WebTextProps) {
+export function WebText({ item, shell, answer, siteIcon, onAuthor, onOpen, onPickModel }: WebTextProps) {
   const saved = answer?.ok ? answer.value : null;
   const text = saved?.text ?? null;
   const translation = useRootTranslation(shell, item, onPickModel);
@@ -94,11 +92,6 @@ export function WebText({ item, shell, answer, siteIcon, info, onAuthor, onOpen,
         </div>
       )}
       {doc && <MarkdownBody doc={doc} links={links} />}
-      {answer && info.proc && (
-        <div className="web-info">
-          <ItemInfo {...info} />
-        </div>
-      )}
     </article>
   );
 }
