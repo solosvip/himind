@@ -1,7 +1,7 @@
 # 网页检查：知识库的待归类和最近更新两页（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
 # 假后台的这两份在 fakeRecords.ts：待归类三项（一项三条收藏、一项两条、一项一条还等着新主干「写作」），?kbwaiting=0 是空的。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
-# 切成三段分给几台机器同时跑，一段别超过二十秒；再加检查放进短的那几段。
+# 切成四段分给几台机器同时跑，一段别超过二十秒；再加检查放进短的那几段。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
 
@@ -162,16 +162,6 @@ check "右栏每一条上面一根发丝线，最后一条底下也有（防：�
   return lines.at(-1) === 2 && lines.slice(0, -1).every((n) => n === 1); })()"
 check "撤回那颗按钮是默认那一档" "getComputedStyle(document.querySelector('.kb-feed footer .button')).height === '30px'"
 
-# 根多、分支多、名字中英混着的大树
-for size in 1440x900 1100x700; do
-  ab set viewport ${size%x*} ${size#*x} >/dev/null
-  open_updates recent '&kbtree=big'
-  expect "（大树，$size：摆好了）" "$stems > 0 && $played"
-  echo "  压着的、伸出去的、几根茎：$(ab eval "JSON.stringify([$crowded, $outside, $stems])" 2>/dev/null)"
-  check "大树（$size）：树上的字谁也不压谁，不钻到右栏底下，点中的还写着名字（防：根多名长时叠成一团）" \
-    "$crowded.length === 0 && $outside.length === 0 && $names.length > 0"
-  ab screenshot "$shots/知识库-最近更新-大树-$size.png" >/dev/null 2>&1
-done
 no_page_errors "知识库：最近更新的样子"
 fi
 
@@ -205,7 +195,25 @@ ab eval "[...document.querySelectorAll('.kb-feed > li[data-on] footer button')].
 expect "撤回：这一回写着已撤回、不能再撤一次（防：撤了还看不出来）" \
   "[...document.querySelectorAll('.kb-feed > li')].some((li) => li.hasAttribute('data-undone') && li.textContent.includes('已撤回'))"
 ab eval "[...document.querySelectorAll('.kb-feed > li > .kb-feed-it')].find((b) => b.textContent.includes('冲煮笔记')).click()" >/dev/null
+no_page_errors "知识库：最近更新换着点"
+fi
 
+if section 4 最近更新很多和没有; then
+# 根多、分支多、名字中英混着的大树
+for size in 1440x900 1100x700; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_updates recent '&kbtree=big'
+  expect "（大树，$size：摆好了）" "$stems > 0 && $played"
+  echo "  压着的、伸出去的、几根茎：$(ab eval "JSON.stringify([$crowded, $outside, $stems])" 2>/dev/null)"
+  check "大树（$size）：树上的字谁也不压谁，不钻到右栏底下，点中的还写着名字（防：根多名长时叠成一团）" \
+    "$crowded.length === 0 && $outside.length === 0 && $names.length > 0"
+  if [[ $size == 1440x900 ]]; then
+    check "大树（$size）：三十六个分支各一根茎（防：根一多就只剩八根光杆，看不出长到哪个主题）" "$stems === 36"
+  fi
+  ab screenshot "$shots/知识库-最近更新-大树-$size.png" >/dev/null 2>&1
+done
+
+ab set viewport 1440 900 >/dev/null
 open_updates recent '&kbrecent=0'
 expect "一回都没有：说清什么会记在这里（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('还没有更新记录')"
 
@@ -216,5 +224,5 @@ for step in 1 2 3 4; do
   sleep 0.4
 done
 expect "滚到头接着要下一截（防：只看得到头两百回）" "document.querySelectorAll('.kb-feed > li').length > 200"
-no_page_errors "知识库：最近更新换着点"
+no_page_errors "知识库：最近更新很多和没有"
 fi
