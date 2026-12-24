@@ -39,6 +39,8 @@ final class KnowledgeTurn {
     /// 动过哪几行，照先后；头一次动之前是什么样（新添的是 nil）
     private var order: [Spot] = []
     private var original: [Spot: Row?] = [:]
+    /// 读过、还没动过的几行：退一回时同一行要看好几遍。动了就忘掉，下回重新读
+    private var known: [Spot: Row?] = [:]
     /// 各方向照哪一栏分组：一回里问很多次（删方向连它几千个条目一起），文件只看一遍
     private var groups: [String: String?] = [:]
 
@@ -63,8 +65,12 @@ final class KnowledgeTurn {
 
     func row(_ table: KnowledgeTable, key: [String]) throws -> Row? {
         if table == .directions { return try directions.row(key[0]) }
-        return try database.rows("SELECT \(table.columns.joined(separator: ", ")) FROM \(table.rawValue) WHERE \(Self.matching(table))",
-                                 key.map(SQLite.Value.text)).first.map { Dictionary(uniqueKeysWithValues: zip(table.columns, $0)) }
+        let spot = Spot(table: table, key: key)
+        if let row = known[spot] { return row }
+        let row = try database.rows("SELECT \(table.columns.joined(separator: ", ")) FROM \(table.rawValue) WHERE \(Self.matching(table))",
+                                    key.map(SQLite.Value.text)).first.map { Dictionary(uniqueKeysWithValues: zip(table.columns, $0)) }
+        known[spot] = .some(row)
+        return row
     }
 
     // MARK: - 写一行
@@ -149,8 +155,10 @@ final class KnowledgeTurn {
         return rows
     }
 
+    /// 每动一行都经这里：记下动之前的样子
     private func remember(_ table: KnowledgeTable, _ key: [String], _ row: Row?) {
         let spot = Spot(table: table, key: key)
+        known.removeValue(forKey: spot)
         guard original[spot] == nil else { return }
         original[spot] = .some(row)
         order.append(spot)
