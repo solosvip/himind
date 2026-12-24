@@ -53,13 +53,15 @@ actor AutoFiler {
     }
 
     private func run() async {
-        var failed = false
+        var failed = false, wait: TimeInterval?
         repeat {
             again = false
             while !Task.isCancelled, !failed, await askNext(&failed) {}
+            // 趁还算「在做」先问好下回什么时候看：先收工再问的话，这一下又开工了，等新这一趟的人会被旧的一趟放走（待定第 238 张）
+            wait = Task.isCancelled ? nil : (try? await library.filingWait()) ?? nil
         } while again && !failed && !Task.isCancelled
         job = nil
-        if !Task.isCancelled { await sleep(atLeast: failed ? pause : 0) }
+        if let wait { arm(max(wait, failed ? pause : 0)) }
         for waiter in waiters { waiter.resume() }
         waiters = []
     }
@@ -123,11 +125,10 @@ actor AutoFiler {
     }
 
     /// 队伍里还有没到时候的：到了再醒
-    private func sleep(atLeast pause: TimeInterval) async {
-        guard job == nil, let wait = (try? await library.filingWait()) ?? nil, job == nil else { return }
+    private func arm(_ wait: TimeInterval) {
         alarm?.cancel()
         alarm = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(wait, pause)))
+            try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled else { return }
             await self?.wake()
         }

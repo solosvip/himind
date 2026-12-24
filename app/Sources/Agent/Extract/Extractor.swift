@@ -124,22 +124,27 @@ actor Extractor {
     }
 
     private func run() async {
+        var wait: TimeInterval?
         repeat {
             again = false
             while !Task.isCancelled, await step() {}
+            // 趁还算「在做」先问好下回什么时候看：问的这一下又有人叫，再做一趟。先收工再问的话，这一下又开工了，
+            // 等新这一趟的人会被旧的一趟放走（待定第 238 张）
+            wait = Task.isCancelled ? nil : await nextLook()
         } while again && !Task.isCancelled
         job = nil
-        if !Task.isCancelled { await arm() }
+        if let wait { arm(wait) }
         for waiter in waiters { waiter.resume() }
         waiters = []
     }
 
-    /// 还有排着的：到时候了再看
-    private func arm() async {
-        guard job == nil, (try? await library.extractStopped()) == nil, let open = try? await library.openExtracts(), !open.isEmpty, job == nil else {
-            return
-        }
-        let wait = open.compactMap(\.until).first.map { max($0.timeIntervalSinceNow, 0.05) } ?? pace.look
+    /// 还有排着的：多少秒以后再看；没有是 nil，等人叫
+    private func nextLook() async -> TimeInterval? {
+        guard (try? await library.extractStopped()) == nil, let open = try? await library.openExtracts(), !open.isEmpty else { return nil }
+        return open.compactMap(\.until).first.map { max($0.timeIntervalSinceNow, 0.05) } ?? pace.look
+    }
+
+    private func arm(_ wait: TimeInterval) {
         alarm?.cancel()
         alarm = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
