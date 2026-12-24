@@ -15,14 +15,20 @@ const DIM = { strand: 0.34, leaf: 0.26, dot: 0.5 };
 /** 亮着的线多粗 */
 const LIT_WIDTH = 1.2;
 
-export function litSpots(scene: Scene, grown: Pick<Grown, 'stems' | 'strands'>, spots: readonly Spot[], lit: Ink): Scene {
+/** 点着的几处落在哪几根茎上，和其中要亮的那些线 */
+export function brightOf(grown: Pick<Grown, 'stems' | 'strands'>, spots: readonly Spot[]) {
   const held = spots.flatMap((spot) => {
     const stem = grown.stems.find((one) => one.key === spot.stem);
     return stem ? [{ stem, leaf: stem.leaves.length > 1 && !stem.single ? spot.leaf : null }] : [];
   });
+  const bright = grown.strands.filter((strand) => held.some((one) => one.stem.key === strand.stem && (one.leaf === null || one.leaf === strand.leaf)));
+  return { held, bright };
+}
+
+export function litSpots(scene: Scene, grown: Pick<Grown, 'stems' | 'strands'>, spots: readonly Spot[], lit: Ink): Scene {
+  const { held, bright } = brightOf(grown, spots);
   if (!held.length) return scene;
   const own = new Set(grown.strands.filter((strand) => held.some((one) => one.stem.key === strand.stem)).map((strand) => strand.key));
-  const bright = grown.strands.filter((strand) => held.some((one) => one.stem.key === strand.stem && (one.leaf === null || one.leaf === strand.leaf)));
   const brightKeys = new Set(bright.map((strand) => strand.key));
   const dots = new Set(bright.map((strand) => strand.dot));
   const leaves = new Set(held.flatMap((one) => one.stem.leaves.map((leaf) => leaf.key)));

@@ -24,6 +24,12 @@ export function chains(trunks: readonly TreeNode[], update: Pick<Update, 'did'>)
   ]);
 }
 
+/** 这条收藏是哪天收进来的，照这台电脑的日子（2026-12-07），和土里那几组对得上 */
+export function dayOf(time: string): string {
+  const at = new Date(time);
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+}
+
 /** 这一条的题目：拆出它的那个条目、那条收藏；用户自己改的没有，写头一步做了什么 */
 export const titleOf = (update: Pick<Update, 'entry' | 'item' | 'did'>): string => update.entry?.title || update.item?.title || update.did[0]?.text || '';
 

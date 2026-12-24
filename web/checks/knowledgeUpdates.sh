@@ -14,12 +14,20 @@ open_updates() {
 }
 # 开着的那个小面板（关掉的那个淡出时还在页面上，不能算进来）
 open_panel='.panel:not([data-leaving])'
+# 画线那张画布上这几处有没有墨：选中那一条左边的起点、土里那一点的正上方
+line_drawn="(() => { const c = document.querySelector('.kb-drop'), f = document.querySelector('.kb-feed > li[data-on] .kb-feed-from'),
+  m = document.querySelector('.kt-seat'); if (!c || !f || !m) return false;
+  const box = c.getBoundingClientRect(), k = c.width / box.width, pen = c.getContext('2d');
+  const ink = (x, y) => pen.getImageData(Math.round((x - box.left - 2) * k), Math.round((y - box.top - 2) * k), Math.ceil(4 * k),
+    Math.ceil(4 * k)).data.some((v, i) => i % 4 === 3 && v > 0);
+  const r = f.getBoundingClientRect(), s = m.getBoundingClientRect(); return ink(r.left - 14, r.top + r.height / 2) && ink(s.left, s.top - 4); })()"
 # 第 $1 项里写着 $2 的那颗按钮
 press() {
   ab eval "[...document.querySelectorAll('.kb-wt')[$1].querySelectorAll('button')].find((b) => b.textContent === '$2').click()" >/dev/null
 }
 row_text() { print -r -- "document.querySelectorAll('.kb-wt')[$1].textContent"; }
 
+if section 1 待归类; then
 for size in 1440x900 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   open_updates waiting
@@ -84,6 +92,10 @@ expect "不归类：这一项变淡、叶子收起来（防：看着和没办一
 open_updates waiting '&kbwaiting=0'
 expect "空着：说清什么会到这里（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('没有待归类的内容')"
 
+no_page_errors "知识库：待归类"
+fi
+
+if section 2 最近更新; then
 for size in 1440x900 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   open_updates recent
@@ -93,6 +105,7 @@ for size in 1440x900 1100x700 520x400; do
   check "最近更新（$size）：右边那一栏不出页面（防：宽度写死）" \
     "(() => { const s = document.querySelector('.kb-rc-side');
     return s.getBoundingClientRect().right <= innerWidth + 1 && s.scrollWidth <= s.clientWidth + 1; })()"
+  [[ $size == 520x400 ]] || expect "最近更新（$size）：选中那一条引一根线落进土里（防：线没画、落错地方）" "$line_drawn"
   ab screenshot "$shots/知识库-最近更新-$size.png" >/dev/null 2>&1
 done
 
@@ -103,6 +116,7 @@ expect "左边是知识树（防：只剩一列字）" "!!document.querySelector
 ab eval "document.querySelectorAll('.kb-feed > li > .kb-feed-it')[2].click()" >/dev/null
 expect "点另一回：它展开、原来那回收起（防：两回一起开着，不知道树上亮的是哪回）" \
   "document.querySelectorAll('.kb-feed > li[data-on]').length === 1 && !!document.querySelectorAll('.kb-feed > li')[2].querySelector('ul')"
+expect "换了一回：线跟着从这一条出来（防：线还挂在上一条上）" "$line_drawn"
 ab screenshot "$shots/知识库-最近更新-换一回.png" >/dev/null 2>&1
 ab eval "[...document.querySelectorAll('.kb-feed > li[data-on] footer button')].find((b) => b.textContent === '撤回').click()" >/dev/null
 expect "撤回：这一回写着已撤回、不能再撤一次（防：撤了还看不出来）" \
@@ -119,3 +133,5 @@ for step in 1 2 3 4; do
   sleep 0.4
 done
 expect "滚到头接着要下一截（防：只看得到头两百回）" "document.querySelectorAll('.kb-feed > li').length > 200"
+no_page_errors "知识库：最近更新"
+fi

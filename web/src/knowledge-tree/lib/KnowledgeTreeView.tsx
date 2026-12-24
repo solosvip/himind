@@ -14,6 +14,7 @@ import { leafAt } from './peek';
 import { pictureOf } from './picture';
 import type { Target } from './plan';
 import { useHover } from './useHover';
+import { seatOf } from './seat';
 import { at, inks, sinceOf, useMeasure, useSize } from './view';
 import './knowledgeTree.css';
 
@@ -25,6 +26,8 @@ export interface KnowledgeTreeViewProps {
   topicPeek(id: string): ReactNode;
   /** 只点亮这几处、别的退下去（最近更新）：每处一串号，从主题往大里数。给了它，四周的说明不出 */
   lit?: readonly (readonly string[])[];
+  /** 和 lit 一起给：哪天收进来的那条。它在土里的那一点上放一个看不见的记号（data-seat），最近更新的那根线落到那里 */
+  day?: string;
 }
 
 /** 卡的底边离提问的框至少多远 */
@@ -36,7 +39,7 @@ function spotOf(event: MouseEvent<HTMLButtonElement>): [number, number] {
   return [event.clientX - field.left, event.clientY - field.top];
 }
 
-export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit }: KnowledgeTreeViewProps) {
+export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit, day }: KnowledgeTreeViewProps) {
   const [ref, size] = useSize();
   const canvas = useRef<HTMLCanvasElement>(null);
   const measure = useMeasure();
@@ -45,6 +48,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit }: Knowled
   const { shown, point, leave, stay, hush } = useHover<Spot & { key: string }>();
   const scene = useMemo(() => grown && pictureOf(grown, inks(), now), [grown, now]);
   const hot = shown ? grown?.stems.find((stem) => stem.key === shown.stem) : undefined;
+  const seat = useMemo(() => (grown && lit && day ? seatOf(grown, spotsFor(grown, lit), day) : null), [grown, lit, day]);
 
   // 窗口一变、数据一换，茎挪了地方：卡收掉
   useEffect(() => hush, [grown, hush]);
@@ -128,6 +132,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, lit }: Knowled
                 {label.text}
               </span>
             ))}
+            {seat && <span className="kt-seat" data-seat="" style={at(seat.x, seat.y)} aria-hidden />}
             <AskBox cx={grown.cx} stone={grown.stone} />
             {hot && box && (
               <LeafCard

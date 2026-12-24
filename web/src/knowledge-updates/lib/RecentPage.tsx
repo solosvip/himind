@@ -8,8 +8,9 @@ import { Button, EmptyState, showToast } from '../../parts';
 import { dateText } from '../../shared';
 import { sourceById } from '../../sources';
 import { LeafMark } from '../../strands';
+import { Drop } from './Drop';
 import { pickBranch } from './PlacePanel';
-import { chains, movable, titleOf } from './recent';
+import { chains, dayOf, movable, titleOf } from './recent';
 import './recent.css';
 
 export interface RecentPageProps {
@@ -39,6 +40,7 @@ export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTop
   const [picked, setPicked] = useState<string | null>(null);
   const current = recent.rows.find((row) => row.id === picked) ?? recent.rows[0];
   const lit = useMemo(() => (current ? chains(tree.trunks, current) : []), [tree, current]);
+  const day = current?.item ? dayOf(current.item.savedAt) : undefined;
   const tail = useRef<HTMLDivElement>(null);
   const short = recent.rows.length < recent.total;
   useEffect(() => {
@@ -63,7 +65,7 @@ export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTop
   return (
     <div className="kb-rc">
       <div className="kb-rc-tree">
-        <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} lit={lit} />
+        <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} lit={lit} day={day} />
       </div>
       <aside className="kb-rc-side" aria-label="最近更新">
         <ol className="kb-feed">
@@ -111,6 +113,7 @@ export function RecentPage({ shell, recent, tree, now, onMore, onOpen, onOpenTop
         </ol>
         {short && <div ref={tail} />}
       </aside>
+      <Drop />
     </div>
   );
 }

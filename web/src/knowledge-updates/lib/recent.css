@@ -1,5 +1,10 @@
 /* 最近更新（定稿 走向一.html 的那一页）：左边知识树只亮这几处，右边一栏一回一回，点中的那一回展开。 */
-.kb-rc { display: grid; grid-template-columns: minmax(0, 1fr) var(--kb-feed-w); width: 100%; height: 100%; container: kbrecent / inline-size; }
+.kb-rc {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--kb-feed-w); width: 100%; height: 100%;
+  container: kbrecent / inline-size;
+}
+/* 从选中那一条落进土里的那根线 */
+.kb-drop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .kb-rc-tree { position: relative; min-width: 0; min-height: 0; }
 .kb-rc-side {
   box-sizing: border-box; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
