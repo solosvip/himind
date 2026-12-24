@@ -54,6 +54,9 @@ jobs:
     name: 规则
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read   # 开 PR 前拷问现取 PR 说明：补好回答，重跑这一台就认
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,3 +68,5 @@ jobs:
           key: zsh-ubuntu-24.04
       - run: bash 工具/CI/装zsh.sh
       - run: python3 工具/跑检查.py 规则
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
