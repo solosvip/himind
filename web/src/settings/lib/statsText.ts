@@ -77,10 +77,10 @@ export function mediaLines(media: StatsMedia | null, sizes: Storage['media'] | n
   });
 }
 
-/** 最近 30 天那一行右边写的：一共几条、平均每天几条（四舍五入到整数） */
+/** 最近 30 天那一行右边写的：一共几条、平均每天几条（四舍五入到整数）；收了、平均下来不到半条的写「不到 1 条」，不写 0 */
 export function recentText(days: readonly number[]): string {
-  const total = days.reduce((sum, one) => sum + one, 0);
-  return `${numberText(total)} 条，日均 ${numberText(Math.round(total / Math.max(1, days.length)))} 条`;
+  const total = days.reduce((sum, one) => sum + one, 0), average = total / Math.max(1, days.length);
+  return `${numberText(total)} 条，日均${average > 0 && average < 0.5 ? '不到 1' : ` ${numberText(Math.round(average))}`} 条`;
 }
 
 /** 视频文字合起来多长：「38 小时 20 分钟」「20 分钟」「3 小时」，照分钟四舍五入；不到半分钟写「不到 1 分钟」 */

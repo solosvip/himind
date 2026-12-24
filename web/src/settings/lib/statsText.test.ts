@@ -47,6 +47,13 @@ describe('统计页', () => {
     expect(recentText([])).toBe('0 条，日均 0 条');
   });
 
+  it('收得少的写「日均不到 1 条」（防：新资料库里收了 2 条，写着「日均 0 条」，像没收）', () => {
+    const days = (count: number) => [count, ...Array<number>(29).fill(0)];
+    expect(recentText(days(2))).toBe('2 条，日均不到 1 条');
+    expect(recentText(days(15))).toBe('15 条，日均 1 条');
+    expect(recentText(days(0))).toBe('0 条，日均 0 条');
+  });
+
   it('媒体表：图片、动图、视频、头像照顺序；个数照统计、多大照已用空间，哪样没读到那几格是空的（防：没数完写成 0、几种串了行）', () => {
     const kinds = (['image', 'clip', 'video', 'avatar'] as const).map((name, n) => ({ name, stored: n + 1, remote: 10 * n, failed: 100 * n }));
     const sizes = [{ name: 'image' as const, bytes: 5 }, { name: 'avatar' as const, bytes: 0 }];
