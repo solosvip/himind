@@ -99,7 +99,7 @@ export type Incoming =
   | { type: 'agent'; online: boolean; approval?: true; restarting?: true }
   | { type: 'changed'; ids: number[] | null }
   /** 知识库变了（第 34 张工单，这一段只有检查里的假外框说）；分类名单变了（待定第 140 张：新建、改名、图标、说明、删掉、顺序、挪上一层） */
-  | { type: 'kb' } | { type: 'categories' }
+  | { type: 'kb'; ids?: string[] } | { type: 'categories' }
   | { type: 'active'; active: boolean }
   | { type: 'command'; name: Command }
   /** 资料库还没定放哪（第一次打开，第 1 段第 36 张）：出第一屏，先给「文稿」里那个（选到一半网页重新加载了，给最后看到的那个） */
@@ -320,6 +320,8 @@ export function parseIncoming(raw: unknown): Incoming | null {
       if (raw.ids === null) return { type: 'changed', ids: null };
       return Array.isArray(raw.ids) && raw.ids.every(isInteger) ? { type: 'changed', ids: raw.ids } : null;
     case 'kb':
+      // 带着号的照着分：有的页只管内容的号，拆解进度只管 j 开头的号；不是一串字的当没带
+      return Array.isArray(raw.ids) && raw.ids.every((one) => typeof one === 'string') ? { type: 'kb', ids: raw.ids } : { type: 'kb' };
     case 'categories':
       return { type: raw.type };
     case 'active':

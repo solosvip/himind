@@ -13,7 +13,10 @@ export interface Ask<T> {
   again(): void;
 }
 
-export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise<Result<T>>): Ask<T> {
+/** 一声「知识库变了」要不要再要：默认管内容——带的号全是拆解进度的（j 开头）不用管 */
+const contentChanged = (ids?: string[]) => !ids?.length || !ids.every((id) => id.startsWith('j'));
+
+export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise<Result<T>>, cares = contentChanged): Ask<T> {
   let state: Asked<T> = { phase: 'loading' };
   let asked = 0;
   const listeners = new Set<() => void>();
@@ -39,7 +42,7 @@ export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise
     else stale = true;
   };
   shell.subscribe((event) => {
-    if (event.type === 'kb') changed();
+    if (event.type === 'kb' && cares(event.ids)) changed();
     if (event.type === 'agent') {
       if (event.online && online === false) changed();
       online = event.online;
