@@ -34,7 +34,9 @@ import UniformTypeIdentifiers
     }
 
     private func run(_ asker: Scripted, body: String = source, most: Int = ExtractPrompt.most) async -> (outcome: ExtractRun.Outcome, spent: ExtractSpent) {
-        await ExtractRun(asker: asker, name: "做法", instructions: "拆出能照做的做法。", settles: false, head: "来源：编的", body: body).run(most: most)
+        let run = ExtractRun(asker: asker, name: "做法", instructions: "拆出能照做的做法。", settles: false, head: "来源：编的", body: body)
+        let done = await run.run(most: most)
+        return (done.outcome, done.spent)
     }
 
     @Test("回的话读成条目；一句「没有」读成没有可拆的；别的读不成") func reads() throws {
