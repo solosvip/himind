@@ -27,6 +27,9 @@ final class KnowledgeTurn {
     let directions: DirectionFiles
     /// 动到了哪几页，照先后：主题、上面几层、条目、待归类、方向各记自己的号；方面、说法、段算它们那个主题的。推送和回话都照它
     private(set) var touched: [String] = []
+    /// touched 里有的、这一回更新记录里说过的（主题和那一句）：删一个方向一回动几千页，拿数组查、回库里查都是平方级
+    private var seen: Set<String> = []
+    private var spoken: Set<[String]> = []
     /// 动到了哪几条收藏的条目（kb_items 的编号）：收尾时记下，收藏文件夹里那一份要重写
     private var items: Set<Int64> = []
     /// 更新记录里写了几句
@@ -170,8 +173,7 @@ final class KnowledgeTurn {
 
     /// 更新记录里的一句：对哪个主题做了什么。同一回里说过的不再说
     func did(_ topic: String, _ what: Knowledge.Recent.Did, _ text: String) throws {
-        let said = try database.rows("SELECT 1 FROM kb_did WHERE turn = ? AND topic = ? AND text = ?", [.integer(seq), .text(topic), .text(text)])
-        guard said.isEmpty else { return }
+        guard spoken.insert([topic, text]).inserted else { return }
         try database.execute("INSERT INTO kb_did (turn, n, topic, what, text) VALUES (?, ?, ?, ?, ?)",
                              [.integer(seq), .integer(steps), .text(topic), .text(what.rawValue), .text(text)])
         steps += 1
@@ -214,7 +216,7 @@ final class KnowledgeTurn {
 
     // MARK: - 动到了哪几页
 
-    func touch(_ id: String) { if !touched.contains(id) { touched.append(id) } }
+    func touch(_ id: String) { if seen.insert(id).inserted { touched.append(id) } }
 
     private func touch(_ table: KnowledgeTable, _ row: Row) throws {
         switch table {
