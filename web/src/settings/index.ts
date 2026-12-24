@@ -2,7 +2,6 @@
 export { ADVANCED, openAdvanced, useAdvanced } from './lib/advanced';
 export { looksUp } from './lib/aiFeatures';
 export { recipientOf } from './lib/decision';
-export { clockText } from './lib/scheduleText';
 export { openShortcuts } from './lib/openShortcuts';
 export { noteSettingsTab, settingsHome, settingsTab, settingsTitle } from './lib/settingsHome';
 export { SettingsNav } from './lib/SettingsNav';

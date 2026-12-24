@@ -3,6 +3,7 @@ import Shared
 
 // 收件箱（公众号这条线第 09、17 张）：手机发来、要在 Chrome 里打开才存得了的链接——收件箱里的小文件（PhoneInbox）、Telegram 的消息（TelegramBot）——
 // 记进这份名单：公众号的文章、小红书的笔记、抖音的视频、Reddit 的帖子、YouTube 的视频、普通网页都进来（himind 自己不去取）；
+// GitHub 的项目也先进来，himind 一个一个自己去收（GitHubCollector，GitHub这条线第 05 张），收好就划掉，没收成的写着为什么；
 // X 的推文只有 himind 拿不全的进来（XLinkCollector）。
 // 插件存下那一条（PluginRoutes 存下以后叫 collected），或者问「存过没有」时这一条早就存下了（叫 seen），就划掉。
 // 名单记在核心库（WaitingRecords），界面上是侧栏齿轮右边的收件箱那一页（PhoneAPI.waiting），用户能把哪一条移出去、撤销放回来。
@@ -10,6 +11,8 @@ struct WaitingLinks: Sendable {
     let library: Library
     /// 小红书、抖音、Reddit 的短链接、普通网页的地址问它跳到哪（小红书这条线、抖音这条线第 05 张，Reddit这条线第 06 张，网页这条线第 05 张）
     var short = ShortLinks()
+    /// 自己去收 GitHub 项目的那件活（检查里只看名单的不给）
+    var github: GitHubCollector?
 
     /// 收下手机发来的一段字之前：里面的普通网页先问跳到哪，跳到支持的网站的归进那个来源（ShortLinks.follow）
     func follow(_ found: LinkText.Found) async -> LinkText.Found {
@@ -46,6 +49,29 @@ struct WaitingLinks: Sendable {
         return try await record(links.map(WaitingRecords.Link.youtube), via: via)
     }
 
+    /// GitHub 的项目：记进名单就去收，不等收完
+    func record(github links: [GitHubLink], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
+        guard !links.isEmpty else { return [] }
+        let added = try await record(links.map(WaitingRecords.Link.github), via: via)
+        await github?.wake()
+        return added
+    }
+
+    /// GitHub 的项目：记进名单、去收，最多等 limit，回每个怎样（照 links 的顺序）
+    func collect(github links: [GitHubLink], via: PhoneAPI.Via, within limit: Duration) async throws -> [GitHubCollector.Outcome] {
+        let added = try await record(links.map(WaitingRecords.Link.github), via: via)
+        let going = zip(links, added).filter { $0.1 != .saved }.map(\.0)
+        let outcomes = Dictionary(zip(going.map(\.key), await github?.collect(going, within: limit) ?? [])) { first, _ in first }
+        return zip(links, added).map { $1 == .saved ? .saved(.alreadyCollected) : outcomes[$0.key] ?? .waiting }
+    }
+
+    /// 用户点了「重试」；回改完的名单
+    func retry(_ url: String) async throws -> PhoneAPI.Waiting {
+        try await library.setWaitingProblem(url, nil)
+        await github?.retry()
+        return try await list()
+    }
+
     /// 普通网页的链接（网页这条线第 05 张）：跳到哪已经在 follow 里问过了
     func record(web links: [LinkText.Web], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
         guard !links.isEmpty else { return [] }
@@ -57,7 +83,7 @@ struct WaitingLinks: Sendable {
     /// - 推文：整串里哪一条对得上都算（手机发来的可能是串里的一条回复）；
     /// - 小红书、抖音、Reddit、YouTube：按笔记编号、作品编号、帖子编号、视频编号（短链接收下时已经问到了是哪条）；
     /// - 网页：认出的那一页对得上，或者发来的那个地址对得上；
-    /// - GitHub 的项目：手机发来的记的是网页（第 05 张起自己去收），按项目主页的地址、插件说的这一页的地址
+    /// - GitHub 的项目：按「作者/名字」；第 05 张以前手机发来的记的是网页，按项目主页的地址、插件说的这一页的地址
     func collected(_ capture: Capture, _ request: CollectRequest) async {
         switch capture.source {
         // 小绿书存进自己的来源（第 19 张），收件箱里记的还是公众号的链接
@@ -65,7 +91,7 @@ struct WaitingLinks: Sendable {
         case .x: await crossOff(.x, capture.memberIds, addresses: [])
         case .xhs, .douyin, .reddit, .youtube: await crossOff(capture.source, [capture.sourceId], addresses: [])
         case .web: await crossOff(.web, [capture.sourceId] + [request.pageURL].compactMap { WebLink($0)?.key }, addresses: [])
-        case .github: await crossOff(.web, Self.pages(capture.url, request.pageURL), addresses: [])
+        case .github: await crossOffGitHub(capture.url, request.pageURL)
         default: return
         }
     }
@@ -82,7 +108,7 @@ struct WaitingLinks: Sendable {
         switch source {
         case .wechat: for article in articles { await crossOff(.wechat, [article], addresses: articles.count == 1 ? [pageURL ?? ""] : []) }
         case .x, .xhs, .douyin, .reddit, .youtube, .web: await crossOff(source, articles, addresses: [])
-        case .github: await crossOff(.web, Self.pages(pageURL), addresses: [])
+        case .github: await crossOffGitHub(pageURL)
         default: return
         }
     }
@@ -100,22 +126,32 @@ struct WaitingLinks: Sendable {
         }
     }
 
-    /// 一个 GitHub 项目在名单上可能记着的编号：这一页的地址，和去掉尾巴的项目主页
-    private static func pages(_ addresses: String?...) -> [String] {
+    private func crossOffGitHub(_ addresses: String?...) async {
+        await crossOff(.github, addresses.compactMap { $0.flatMap(GitHubLink.init)?.key }, addresses: [])
+        await crossOff(.web, Self.pages(addresses), addresses: [])
+    }
+
+    /// 一个 GitHub 项目以前当网页记着的编号：这一页的地址，和去掉尾巴的项目主页
+    private static func pages(_ addresses: [String?]) -> [String] {
         addresses.compactMap { $0 }.flatMap { [$0, GitHubLink($0)?.url].compactMap { $0 } }.compactMap { WebLink($0)?.key }
     }
 
     func list() async throws -> PhoneAPI.Waiting {
-        PhoneAPI.Waiting(links: try await library.waitingLinks().map {
+        var links: [PhoneAPI.WaitingLink] = []
+        for row in try await library.waitingLinks() {
             // 网页写是哪个网站：照认出的那一页（短链接写跳到的网站，不写短链接的域名）
-            let site = $0.source == Source.web.id ? $0.article.flatMap { WebLink("https://" + $0)?.host } : nil
-            return PhoneAPI.WaitingLink(source: $0.source, url: $0.url, receivedAt: $0.receivedAt, via: $0.via, site: site)
-        })
+            let site = row.source == Source.web.id ? row.article.flatMap { WebLink("https://" + $0)?.host } : nil
+            let fetch = row.source == Source.github.id ? await github?.fetch(row.url, problem: row.problem) : nil
+            links.append(.init(source: row.source, url: row.url, receivedAt: row.receivedAt, via: row.via, site: site, fetch: fetch))
+        }
+        return PhoneAPI.Waiting(links: links)
     }
 
     /// 移出收件箱、撤销；回改完的名单。名单里没有这一条（刚存好了）也照常回名单
     func setRemoved(_ url: String, _ removed: Bool) async throws -> PhoneAPI.Waiting {
         _ = try await library.setWaitingRemoved(url, removed)
+        // 放回来的可能是还没收的 GitHub 项目
+        if !removed { await github?.wake() }
         return try await list()
     }
 }

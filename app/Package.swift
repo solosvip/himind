@@ -39,6 +39,8 @@ func standIn(_ name: String, _ needs: [Target.Dependency] = ["LinuxGaps"]) -> Ta
 }
 let webP = Target.Dependency.product(name: "libwebp", package: "libwebp-Xcode")
 let shells: [Target] = ["SQLite3", "Darwin", "IOKit", "CoreImage"].map { .systemLibrary(name: $0, path: "Linux/\($0)") }
+    // 头文件不在平常找的地方（/usr/include/libxml2），照 pkg-config 说的找
+    + [.systemLibrary(name: "libxml2", path: "Linux/libxml2", pkgConfig: "libxml-2.0")]
 let standIns: [Target] = shells + [
     // stb 的两个文件由 工具/跑Swift测试.py 备料 取到 .build 里
     .target(name: "CLinux", path: "Linux/CLinux",

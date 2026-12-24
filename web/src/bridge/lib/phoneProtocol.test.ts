@@ -47,18 +47,28 @@ describe('收件箱那一页', () => {
   test('后台回的读得懂；有一条读不懂的整个不认（防：少了一条却当成全部）', () => {
     const links = samples.waiting.links;
     expect(parseWaiting(samples.waiting)).toEqual([
-      { source: 'wechat', url: links[0]!.url, receivedAt: new Date('2026-11-19T02:00:00Z'), from: 'Telegram', site: null },
-      { source: 'wechat', url: links[1]!.url, receivedAt: new Date('2026-11-18T02:00:00Z'), from: 'iPhone', site: null },
-      { source: 'x', url: links[2]!.url, receivedAt: new Date('2026-11-17T02:00:00Z'), from: 'Telegram', site: null },
-      { source: 'web', url: links[3]!.url, receivedAt: new Date('2026-11-16T02:00:00Z'), from: 'iPhone', site: 'blog.example.com' },
+      { source: 'wechat', url: links[0]!.url, receivedAt: new Date('2026-11-19T02:00:00Z'), from: 'Telegram', site: null, fetch: null },
+      { source: 'wechat', url: links[1]!.url, receivedAt: new Date('2026-11-18T02:00:00Z'), from: 'iPhone', site: null, fetch: null },
+      { source: 'x', url: links[2]!.url, receivedAt: new Date('2026-11-17T02:00:00Z'), from: 'Telegram', site: null, fetch: null },
+      { source: 'web', url: links[3]!.url, receivedAt: new Date('2026-11-16T02:00:00Z'), from: 'iPhone', site: 'blog.example.com', fetch: null },
+      {
+        source: 'github', url: links[4]!.url, receivedAt: new Date('2026-11-15T02:00:00Z'), from: 'Telegram', site: null,
+        fetch: { state: 'failed', why: '项目不存在，或已设为私密', until: null, canRetry: true },
+      },
+      {
+        source: 'github', url: links[5]!.url, receivedAt: new Date('2026-11-14T02:00:00Z'), from: 'iPhone', site: null,
+        fetch: { state: 'paused', why: 'GitHub 限制了访问频率', until: new Date('2026-11-19T03:20:00Z'), canRetry: false },
+      },
     ]);
     expect(parseWaiting({ links: [] })).toEqual([]);
-    for (const bad of [{ via: 'mail' }, { received_at: '昨天' }, { url: 'javascript:alert(1)' }]) {
+    const fetch = { state: 'paused', why: '为什么', can_retry: false };
+    const odd = [{ ...fetch, state: 'asleep' }, { ...fetch, why: undefined }, { ...fetch, until: '明天' }, { ...fetch, can_retry: undefined }];
+    for (const bad of [{ via: 'mail' }, { received_at: '昨天' }, { url: 'javascript:alert(1)' }, ...odd.map((one) => ({ fetch: one }))]) {
       expect(parseWaiting({ links: [links[0], { ...links[1], ...bad }] })).toBeNull();
     }
   });
 
-  test('网页发的和样例一样：要名单、移出去、撤销、用 Chrome 打开', () => {
+  test('网页发的和样例一样：要名单、移出去、撤销、重试、用 Chrome 打开', () => {
     const sent: object[] = [];
     const shell = createShell({ post: (message) => sent.push(message), listen: () => {} });
     const web = samples.webToShell;
@@ -66,9 +76,10 @@ describe('收件箱那一页', () => {
     void shell.phone.waiting();
     void shell.phone.removeWaiting(url);
     void shell.phone.restoreWaiting(url);
+    void shell.phone.retryWaiting(url);
     void shell.phone.openInChrome(url);
-    const mine = sent.slice(-4);
-    const wanted = [web.requestWaiting, web.removeWaiting, web.restoreWaiting, web.openInChrome];
+    const wanted = [web.requestWaiting, web.removeWaiting, web.restoreWaiting, web.retryWaiting, web.openInChrome];
+    const mine = sent.slice(-wanted.length);
     for (const [at, one] of wanted.entries()) expect({ ...mine[at], id: one.id }).toEqual(one);
   });
 });

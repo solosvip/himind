@@ -288,7 +288,7 @@ import Testing
         phone.put("这个不错 \(G.url)?utm_source=share")
         try await PhoneInboxTests.waitUntil { try await XhsInboxTests.list(agent).count == 1 }
         _ = try await agent.post("/v1/collect", G.collect())
-        #expect(try await XhsInboxTests.list(agent).isEmpty, "防：存成了 GitHub，名单上记的是网页，永远划不掉")
+        #expect(try await XhsInboxTests.list(agent).isEmpty, "防：himind 还没收到、用户先在 Chrome 里存了，名单上那一条永远划不掉")
 
         let other = "https://github.com/made-up-author/second-lamp"
         phone.put(other)

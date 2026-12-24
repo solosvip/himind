@@ -9,6 +9,21 @@ export function dateText(at: Date, now: Date): string {
   return `${year}${at.getMonth() + 1}月${at.getDate()}日`;
 }
 
+const DAY = 1440 * MINUTE;
+const dayStart = (at: Date) => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+/** at 那天比 now 那天晚几天（昨天是 -1） */
+export const daysFrom = (at: Date, now: Date): number => Math.round((dayStart(at) - dayStart(now)) / DAY);
+
+/** 几点几分：「9:05」 */
+export const hourText = (at: Date): string => `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
+
+/** 下回几点（下次备份、几点自动继续）：「15:00」「明天 3:00」「11月22日 3:00」 */
+export function nextTimeText(at: Date, now: Date): string {
+  const days = daysFrom(at, now);
+  if (days === 0) return hourText(at);
+  return `${days === 1 ? '明天' : dateText(at, now)} ${hourText(at)}`;
+}
+
 /** 只有日子的（2026-12-20）按本地那一天读：直接 new Date() 会按格林尼治零点算，西边的时区少写一天 */
 export const dayDate = (on: string): Date => new Date(`${on}T00:00`);
 

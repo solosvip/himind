@@ -1375,6 +1375,13 @@
       "path": "/v1/phone/waiting/restore",
       "body": "{\"url\":\"https://mp.weixin.qq.com/s/AbCdEf_GhIjKlMnOpQrStU\"}"
     },
+    "retryWaiting": {
+      "type": "request",
+      "id": 962,
+      "method": "POST",
+      "path": "/v1/phone/waiting/retry",
+      "body": "{\"url\":\"https://mp.weixin.qq.com/s/AbCdEf_GhIjKlMnOpQrStU\"}"
+    },
     "openInChrome": {
       "type": "chrome",
       "id": 135,
@@ -4234,6 +4241,20 @@
         "site": "blog.example.com",
         "source": "web",
         "url": "https://s.example.com/t/abc",
+        "via": "inbox"
+      },
+      {
+        "fetch": { "can_retry": true, "state": "failed", "why": "项目不存在，或已设为私密" },
+        "received_at": "2026-11-15T02:00:00Z",
+        "source": "github",
+        "url": "https://github.com/made-up-author/tiny-lamp",
+        "via": "telegram"
+      },
+      {
+        "fetch": { "can_retry": false, "state": "paused", "until": "2026-11-19T03:20:00Z", "why": "GitHub 限制了访问频率" },
+        "received_at": "2026-11-14T02:00:00Z",
+        "source": "github",
+        "url": "https://github.com/made-up-author/second-lamp",
         "via": "inbox"
       }
     ]

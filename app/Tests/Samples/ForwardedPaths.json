@@ -121,6 +121,7 @@
   "/v1/phone/waiting",
   "/v1/phone/waiting/remove",
   "/v1/phone/waiting/restore",
+  "/v1/phone/waiting/retry",
   "/v1/plugin",
   "/v1/reasons",
   "/v1/reasons/filling",

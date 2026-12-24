@@ -2,7 +2,7 @@
 // 这时要有一个提示，稍后会自动重试）。后台写着等到几点、为什么（FindWaiting），这里说成人话，不带接口的原话。
 // 太频繁要等十分钟以上的，多半是一天的额度用完了：写几点接着找（「16:30」「明天 8:00」），别的写「稍后」。
 import type { FindWaiting } from '../../bridge';
-import { clockText } from '../../settings';
+import { nextTimeText } from '../../shared';
 
 /** 等到几点要写出来：比这久的 */
 const LONG_MS = 10 * 60 * 1000;
@@ -10,6 +10,6 @@ const LONG_MS = 10 * 60 * 1000;
 export function waitingText(waiting: FindWaiting, now: Date): string {
   if (waiting.why === 'server') return '所选模型的服务暂时出错，稍后自动继续';
   if (waiting.why === 'offline') return '暂时连不上所选模型，稍后自动继续';
-  if (waiting.until.getTime() - now.getTime() > LONG_MS) return `所选模型的额度暂时用完了，${clockText(waiting.until, now)} 自动继续`;
+  if (waiting.until.getTime() - now.getTime() > LONG_MS) return `所选模型的额度暂时用完了，${nextTimeText(waiting.until, now)} 自动继续`;
   return '请求太频繁，稍后自动继续';
 }

@@ -1,8 +1,8 @@
 // 假外框里手机收集那一条（第 1 段第 25 张工单，照后台 app/Sources/Agent/Phone/PhoneInbox.swift 的样子回）：开没开、收件箱怎样都记在内存里，刷新复原。
 // 打开以后先是 checking，看完第一眼变成 state 摆的那样；关着时 state 是 off。
-// 收件箱那一页的名单（公众号这条线第 09 张）是 waiting，移出去的记在 removed 里，撤销放回原来的位置。
+// 收件箱那一页的名单（公众号这条线第 09 张）是 waiting，移出去的记在 removed 里，撤销放回原来的位置；点「重试」的那条变成正在收。
 // 检查经 window.__fakeShell.phone 摆布：看完第一眼是什么样、收过几条、有没有快捷指令的链接（null 是还没发布，不出二维码）、开关时回什么错。
-import { PHONE_INBOX_PATH, REMOVE_WAITING_PATH, RESTORE_WAITING_PATH, WAITING_PATH } from '../phoneProtocol';
+import { PHONE_INBOX_PATH, REMOVE_WAITING_PATH, RESTORE_WAITING_PATH, RETRY_WAITING_PATH, WAITING_PATH } from '../phoneProtocol';
 import { later } from './pace';
 
 export interface FakePhoneControls {
@@ -18,7 +18,14 @@ export interface FakePhoneControls {
   /** 开关时后台回这句错（null 是照常） */
   reject: string | null;
   /** 收件箱那一页的名单（后台回的样子）和移出去的那几条的地址；检查往里加、从里拿（存好了） */
-  waiting: { source: string; url: string; received_at: string; via: 'inbox' | 'telegram' }[];
+  waiting: {
+    source: string;
+    url: string;
+    received_at: string;
+    via: 'inbox' | 'telegram';
+    /** himind 自己去收的走到哪了（GitHub 的项目） */
+    fetch?: { state: string; why?: string; until?: string; can_retry: boolean };
+  }[];
   removed: string[];
 }
 
@@ -58,12 +65,16 @@ export function fakePhone() {
     if (path === WAITING_PATH) return list();
     if (controls.reject) return { status: 500, body: { error: controls.reject } };
     const { url } = JSON.parse(body ?? '') as { url: string };
+    if (path === RETRY_WAITING_PATH) {
+      controls.waiting = controls.waiting.map((one) => (one.url === url ? { ...one, fetch: { state: 'running', can_retry: false } } : one));
+      return list();
+    }
     controls.removed = controls.removed.filter((one) => one !== url).concat(path === REMOVE_WAITING_PATH ? [url] : []);
     return list();
   }
 
   function answer(method: string, path: string, body: string | undefined): Reply | null {
-    if ([WAITING_PATH, REMOVE_WAITING_PATH, RESTORE_WAITING_PATH].includes(path)) return waiting(method, path, body);
+    if ([WAITING_PATH, REMOVE_WAITING_PATH, RESTORE_WAITING_PATH, RETRY_WAITING_PATH].includes(path)) return waiting(method, path, body);
     if (path !== PHONE_INBOX_PATH) return null;
     if (method === 'GET') return { status: 200, body: inbox() };
     if (method !== 'PUT') return { status: 405, body: { error: `${path} 不收 ${method}` } };

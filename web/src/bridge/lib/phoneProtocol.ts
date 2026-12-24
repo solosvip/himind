@@ -12,6 +12,8 @@ export const PHONE_INBOX_PATH = '/v1/phone/inbox';
 export const WAITING_PATH = '/v1/phone/waiting';
 export const REMOVE_WAITING_PATH = '/v1/phone/waiting/remove';
 export const RESTORE_WAITING_PATH = '/v1/phone/waiting/restore';
+/** 没收成的、停着的再试一回（只有 himind 自己去收的有） */
+export const RETRY_WAITING_PATH = '/v1/phone/waiting/retry';
 /** 系统设置 › 隐私与安全性 › 提醒事项（外框只认这一个系统设置的地址） */
 export const PRIVACY_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders';
 
@@ -32,7 +34,19 @@ export interface PhoneInbox {
   qr: string | null;
 }
 
-/** 收件箱那一页的一条：手机发来、要在 Chrome 里打开才存得了的链接 */
+/** himind 自己去收的走到哪了（GitHub这条线第 05 张：GitHub 的项目）：queued 排着；running 正在收；paused 整队停着，到 until 自己接着；failed 没收成 */
+export const FETCH_STATES = ['queued', 'running', 'paused', 'failed'] as const;
+
+export interface WaitingFetch {
+  state: (typeof FETCH_STATES)[number];
+  /** 为什么停着、为什么没收成；paused、failed 才有 */
+  why: string | null;
+  until: Date | null;
+  /** 点「重试」有没有用：GitHub 说了等到几点的，提前去也是白去 */
+  canRetry: boolean;
+}
+
+/** 收件箱那一页的一条：手机发来、还没存下的链接 */
 export interface WaitingLink {
   /** 哪个来源 */
   source: string;
@@ -41,9 +55,11 @@ export interface WaitingLink {
   from: 'iPhone' | 'Telegram';
   /** 哪个网站（只有网页有，短链接写它跳到的网站）；别的来源是 null */
   site: string | null;
+  /** himind 自己去收的走到哪了；要在 Chrome 里打开的是 null */
+  fetch: WaitingFetch | null;
 }
 
-/** 手机收集（WindowShell.phone）：收件箱那一页的名单、移出去、撤销（都回改完的名单）、用 Chrome 打开一条；收件箱现在怎样、打开关掉、拒绝过读 iCloud 云盘时打开系统设置那一页；
+/** 手机收集（WindowShell.phone）：收件箱那一页的名单、移出去、撤销、重试（都回改完的名单）、用 Chrome 打开一条；收件箱现在怎样、打开关掉、拒绝过读 iCloud 云盘时打开系统设置那一页；
  *  Telegram 机器人现在怎样、贴口令连上、换一个账号、断开 */
 export interface PhoneApi {
   inbox(): Promise<Result<PhoneInbox>>;
@@ -52,6 +68,7 @@ export interface PhoneApi {
   waiting(): Promise<Result<WaitingLink[]>>;
   removeWaiting(url: string): Promise<Result<WaitingLink[]>>;
   restoreWaiting(url: string): Promise<Result<WaitingLink[]>>;
+  retryWaiting(url: string): Promise<Result<WaitingLink[]>>;
   openInChrome(url: string): Promise<Result<true>>;
   bot(): Promise<Result<TelegramBot>>;
   connect(token: string): Promise<Result<TelegramBot>>;
@@ -63,6 +80,18 @@ const optionalText = (value: unknown) => (value === undefined || value === null 
 
 const FROM = { inbox: 'iPhone', telegram: 'Telegram' } as const;
 
+/** 没有的是 null，读不懂的是 undefined */
+function parseFetch(body: unknown): WaitingFetch | null | undefined {
+  if (body === undefined || body === null) return null;
+  if (!isFields(body) || typeof body.can_retry !== 'boolean') return undefined;
+  const state = FETCH_STATES.find((one) => one === body.state);
+  const why = optionalText(body.why);
+  const until = body.until === undefined || body.until === null ? null : (parseTime(body.until) ?? undefined);
+  if (!state || why === undefined || until === undefined) return undefined;
+  if ((state === 'paused' || state === 'failed') && why === null) return undefined;
+  return { state, why, until, canRetry: body.can_retry };
+}
+
 export function parseWaiting(body: unknown): WaitingLink[] | null {
   if (!isFields(body) || !Array.isArray(body.links)) return null;
   const links: WaitingLink[] = [];
@@ -71,8 +100,9 @@ export function parseWaiting(body: unknown): WaitingLink[] | null {
     const receivedAt = parseTime(one.received_at);
     const from = one.via === 'inbox' || one.via === 'telegram' ? FROM[one.via] : null;
     const site = optionalText(one.site);
-    if (!receivedAt || !from || site === undefined) return null;
-    links.push({ source: one.source, url: one.url, receivedAt, from, site });
+    const fetch = parseFetch(one.fetch);
+    if (!receivedAt || !from || site === undefined || fetch === undefined) return null;
+    links.push({ source: one.source, url: one.url, receivedAt, from, site, fetch });
   }
   return links;
 }

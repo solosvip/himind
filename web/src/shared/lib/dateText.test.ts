@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { agoText, dateText, dayDate, fullTimeText } from './dateText';
+import { agoText, dateText, dayDate, fullTimeText, nextTimeText } from './dateText';
 
 // 检查机器是零时区，「少写一天」只在西边的时区出
 vi.stubEnv('TZ', 'America/Los_Angeles');
@@ -37,6 +37,15 @@ describe('agoText：列表里一天以内写多久以前', () => {
   it('超过一天改写日期', () => {
     // 防：三天前的还写「72小时前」
     expect(agoText(at(2026, 10, 15, 10, 0), now)).toBe('10月15日');
+  });
+});
+
+describe('nextTimeText：下次备份、几点自动继续', () => {
+  it('今天写几点、明天写「明天」、再往后写日期', () => {
+    // 防：明天三点写成「3:00」，以为是今天
+    expect(nextTimeText(at(2026, 10, 18, 15), now)).toBe('15:00');
+    expect(nextTimeText(at(2026, 10, 19, 3, 5), now)).toBe('明天 3:05');
+    expect(nextTimeText(at(2026, 10, 21, 3), now)).toBe('10月21日 3:00');
   });
 });
 

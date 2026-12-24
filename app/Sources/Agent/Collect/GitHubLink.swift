@@ -8,6 +8,8 @@ struct GitHubLink: Sendable, Equatable {
 
     var fullName: String { owner + "/" + name }
     var url: String { "https://github.com/" + fullName }
+    /// 认同一个项目：GitHub 的名字不分大小写
+    var key: String { fullName.lowercased() }
 
     /// GitHub 自己占着的第一段：不是人，也不是组织
     private static let reserved: Set<String> = [

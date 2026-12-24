@@ -67,6 +67,10 @@
 }
 
 .inbox-meta > span { flex: none; }
+/* himind 自己去收的走到哪了：一颗小点、一句话；没收成的字深一档，一眼看得到原因 */
+.inbox-meta > .inbox-fetch { display: flex; flex: 0 1 auto; align-items: center; gap: var(--sp-6); min-width: 0; max-width: 100%; }
+.inbox-fetch-text { overflow: hidden; text-overflow: ellipsis; }
+.inbox-fetch[data-state='failed'] { color: var(--c-text); }
 .inbox-meta > .inbox-link { flex: 1 1 var(--inbox-link-min); min-width: var(--inbox-link-min); overflow: hidden; text-overflow: ellipsis; }
 .inbox-meta > span + span::before { content: '·'; margin-right: var(--sp-6); }
 

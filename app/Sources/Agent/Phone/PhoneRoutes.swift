@@ -22,6 +22,9 @@ struct PhoneRoutes: Sendable {
             case ("POST", PhoneAPI.removeWaiting), ("POST", PhoneAPI.restoreWaiting):
                 guard case .string(let url)? = try Self.only("url", request.body), !url.isEmpty else { throw Rejection.badRequest("url 要写成一段字") }
                 return .encoded(try await waiting.setRemoved(url, request.path == PhoneAPI.removeWaiting))
+            case ("POST", PhoneAPI.retryWaiting):
+                guard case .string(let url)? = try Self.only("url", request.body), !url.isEmpty else { throw Rejection.badRequest("url 要写成一段字") }
+                return .encoded(try await waiting.retry(url))
             case ("GET", TelegramAPI.bot): return .encoded(await bot.status())
             case ("POST", TelegramAPI.token):
                 guard case .string(let token)? = try Self.only("token", request.body) else { throw Rejection.badRequest("token 要写成一段字") }
