@@ -43,7 +43,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
       wait = window.setTimeout(() => {
         const row = scope.current?.querySelector<HTMLElement>('[aria-current]');
         if (row) reveal(row);
-      }, tokenMs('--dur-control') * 1.5);
+      }, tokenMs('--t-control') * 1.5);
     });
     return () => {
       cancelAnimationFrame(frame);

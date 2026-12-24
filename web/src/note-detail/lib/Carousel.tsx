@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NoteImage, Shell } from '../../bridge';
 import { Icon } from '../../icons';
-import { addContextEntries, isComposing, layerOpen, Picture, tokenMs, tokenText } from '../../parts';
+import { addContextEntries, isComposing, layerOpen, Picture, reducedMotion, tokenMs, tokenText } from '../../parts';
 import { flipSwipe } from '../../shared';
 import { imageEntries, viewImages, viewerOpen, type ViewImage } from '../../viewer';
 import { LivePhoto } from './LivePhoto';
@@ -49,8 +49,11 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
     setAt(next);
     onShow?.(next);
     const el = track.current;
-    if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      el.animate([{ transform: `translateX(${-was * 100}%)` }, { transform: `translateX(${-next * 100}%)` }], { duration: tokenMs('--dur-layout'), easing: tokenText('--ease-layout') });
+    if (!el || reducedMotion()) return;
+    // 上一张还没滑完又翻：从眼前看得见的位置接着滑
+    const seen = new DOMMatrix(getComputedStyle(el).transform).m41;
+    const slid = [{ transform: `translateX(${seen}px)` }, { transform: `translateX(${-next * 100}%)` }];
+    el.animate(slid, { duration: tokenMs('--t-layout'), easing: tokenText('--ease-layout') });
   };
   const go = useRef(goTo);
   go.current = goTo;
