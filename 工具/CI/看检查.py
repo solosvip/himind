@@ -110,11 +110,19 @@ def 仓库():
     return 认[1], 认[2]
 
 
+def 停在哪(分支):
+    """这条分支在 GitHub 上停在哪个提交；真没有这条分支回空。没连上（网络闪断）是没问到，别当成没有（2026-12-24 等着的那一回因此早早收了工）。"""
+    回 = subprocess.run(['git', 'ls-remote', 'origin', 'refs/heads/' + 分支], capture_output=True, text=True)
+    if 回.returncode:
+        raise 问不到(回.stderr.strip()[:300])
+    return (回.stdout.split() or [''])[0]
+
+
 def 走GraphQL(哪个, 要细的):
     主人, 名 = 仓库()
     提交 = gh('graphql', '-f', 'query=' + 有哪几回, '-F', 'owner=' + 主人, '-F', 'name=' + 名, '-F', 'e=' + 哪个)['data']['repository']['object']
-    if not 提交:
-        sys.exit('GitHub 上没有 ' + 哪个)
+    if not 提交:   # 刚推上去的那几秒它还不知道，换另一条路问准
+        raise 问不到('GraphQL 说没有 ' + 哪个)
     套们 = [套 for 套 in 提交['checkSuites']['nodes'] if 套['workflowRun']]
     if 套们 and 要细的(套们):
         细 = gh('graphql', '-f', 'query=' + 每份怎样, *[x for 套 in 套们 for x in ('-F', 'ids[]=' + 套['id'])])['data']['nodes']
@@ -129,7 +137,7 @@ def 走REST(哪个, 要细的):
     前 = 'repos/%s/%s/' % (主人, 名)
     号 = 哪个
     if not re.fullmatch(r'[0-9a-f]{40}', 哪个):
-        号 = (subprocess.run(['git', 'ls-remote', 'origin', 'refs/heads/' + 哪个], capture_output=True, text=True).stdout.split() or [''])[0]
+        号 = 停在哪(哪个)
         if not 号:
             sys.exit('GitHub 上没有 ' + 哪个)
     大写 = lambda 字: 字.upper() if 字 else None  # noqa: E731  两条路的写法统一成 GraphQL 那样
