@@ -12,7 +12,14 @@ struct KnowledgeText {
         var cover: String?
     }
 
-    /// 认图的结果放在收藏文件夹里：{"图片/1.webp":"图里的字"}（认图那一步写，没有就是还没认）
+    /// 正文里摆着的一张图：path 是它现在在收藏文件夹里的路径，url 是下载地址（没下下来的两样一样）
+    struct Picture: Equatable {
+        let path: String
+        let url: String
+    }
+
+    /// 认图的结果放在收藏文件夹里：{"https://…/1.webp":"图里的字"}（认图那一步写，没有就是还没认）。
+    /// 照下载地址记，不照文件名：重新抓取时中间多一张图，后面几张会改名，地址不变
     static let seenFile = ".图里的字.json"
 
     /// 这个收藏文件夹里认过的字；没有、读不懂当没认
@@ -23,8 +30,8 @@ struct KnowledgeText {
     private(set) var title = ""
     private(set) var body = ""
     private(set) var media: [Medium] = []
-    /// 正文里摆着的图在收藏文件夹里的路径（认图里的字认它们；视频封面不算）
-    private(set) var pictures: [String] = []
+    /// 正文里摆着的图（认图里的字认它们；视频封面不算）
+    private(set) var pictures: [Picture] = []
 
     /// 原话在这里面找：标题也算原文
     var quotable: String { title.isEmpty ? body : title + "\n" + body }
@@ -63,9 +70,9 @@ struct KnowledgeText {
                 default:
                     images += 1
                     media.append(Medium(kind: .image, n: images, url: address))
-                    if !pictures.contains(target) { pictures.append(target) }
+                    if !pictures.contains(where: { $0.url == address }) { pictures.append(.init(path: target, url: address)) }
                     shown = "〔图 \(images)〕" + (note == "动图" ? "" : note)
-                    if let words = seen[target], !words.isEmpty { below.append(words) }
+                    if let words = seen[address], !words.isEmpty { below.append(words) }
                 }
                 line += raw[rest..<match.range.lowerBound] + shown
                 rest = match.range.upperBound

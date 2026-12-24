@@ -34,6 +34,9 @@ extension Library {
         return try database.extracts.item(item.id)?.trashed == false ? item.id : nil
     }
 
+    /// 只存了链接、内容还没拿到
+    func extractLinkOnly(_ item: Int64) throws -> Bool { try database.detailItem(item)?.needsCompletion == true }
+
     func extractReady(_ item: Int64) throws -> ExtractReady {
         guard let row = try database.extracts.item(item), !row.trashed else { return .gone }
         guard try !database.extracts.downloading(item) else { return .downloading }
@@ -56,20 +59,20 @@ extension Library {
         return .init(key: row.key, head: material.head.text, body: material.text.body, version: material.text.version)
     }
 
-    /// 要认的图：在本机、还没认过的（相对收藏文件夹的路径）；unseen 是不在这台电脑上的几张
-    func extractPictures(_ item: Int64) throws -> (folder: URL, todo: [String], unseen: Int) {
+    /// 要认的图：在本机、还没认过的；unseen 是不在这台电脑上的几张
+    func extractPictures(_ item: Int64) throws -> (folder: URL, todo: [KnowledgeText.Picture], unseen: Int) {
         guard let row = try database.extracts.item(item) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
         let folder = root.appending(path: row.folder, directoryHint: .isDirectory)
         let seen = KnowledgeText.seen(in: folder)
-        let new = try knowledgeMaterial(item).text.pictures.filter { seen[$0] == nil }
-        let here = new.filter { !$0.contains("://") && FileManager.default.fileExists(atPath: folder.appending(path: $0).path) }
+        let new = try knowledgeMaterial(item).text.pictures.filter { seen[$0.url] == nil }
+        let here = new.filter { !$0.path.contains("://") && FileManager.default.fileExists(atPath: folder.appending(path: $0.path).path) }
         return (folder, here, new.count - here.count)
     }
 
     /// 认过一张：记进收藏文件夹里的 .图里的字.json，没有字的也记，不再认第二回
-    func keepPictureText(_ path: String, _ words: String, in folder: URL) throws {
+    func keepPictureText(_ url: String, _ words: String, in folder: URL) throws {
         var seen = KnowledgeText.seen(in: folder)
-        seen[path] = words
+        seen[url] = words
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         try encoder.encode(seen).write(to: folder.appending(path: KnowledgeText.seenFile), options: .atomic)

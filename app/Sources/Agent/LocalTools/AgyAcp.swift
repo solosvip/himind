@@ -209,7 +209,7 @@ enum AgyAcp {
             }
             if ["resource_exhausted", "quota", "rate limit"].contains(where: lower.contains) { return LocalExchangeWords.usedUp("\(name) 的用量已达上限") }
             if ["exceeds the maximum number of tokens", "input is too long", "prompt is too long"].contains(where: lower.contains) {
-                return .init(message: "内容过长，超出了 \(name) 单次能处理的长度", reach: .thisOne)
+                return .init(message: "内容过长，超出了 \(name) 单次能处理的长度", reach: .shorter)
             }
             if ["dial tcp", "no such host", "network is unreachable", "connection refused"].contains(where: lower.contains) {
                 return LocalExchangeWords.offline(name)

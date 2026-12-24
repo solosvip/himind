@@ -19,19 +19,49 @@ struct ExtractRun {
     let head: String
     let body: String
 
-    func run(most: Int = ExtractPrompt.most) async -> (outcome: Outcome, spent: ExtractSpent) {
-        var spent = ExtractSpent(), all = ExtractAnswer(), nones: [String] = []
-        for piece in ExtractPrompt.pieces(head: head, body: body, most: most) {
-            switch await ask(piece, &spent) {
-            case .answer(let answer):
-                all.entries += answer.entries
-                all.dropped += answer.dropped
-                if let none = answer.none { nones.append(none) }
-            case let other: return (other, spent)
+    /// 问过的几段（照那一段原文记）：整队等过以后接着问没问成的，问成的不再花钱
+    enum Memo: Sendable {
+        case answer(ExtractAnswer)
+        /// 这一段太长，分两半问
+        case halve
+    }
+
+    typealias SoFar = [String: Memo]
+
+    /// 太长的对半分开再问：最多分两回，不到这么长的不再分
+    static let halvings = 2
+    static let smallest = 4000
+
+    func run(most: Int = ExtractPrompt.most, known: SoFar = [:]) async -> (outcome: Outcome, spent: ExtractSpent, soFar: SoFar) {
+        var spent = ExtractSpent(), all = ExtractAnswer(), nones: [String] = [], soFar = known
+        var waiting = ExtractPrompt.chunks(head: head, body: body, most: most).map { (text: $0, halved: 0) }
+        while !waiting.isEmpty {
+            let (chunk, halved) = waiting.removeFirst()
+            func halves() -> [(text: String, halved: Int)] { ExtractPrompt.halve(chunk).map { (text: $0, halved: halved + 1) } }
+            let answer: ExtractAnswer
+            switch soFar[chunk] {
+            case .answer(let before)?: answer = before
+            case .halve?:
+                waiting.insert(contentsOf: halves(), at: 0)
+                continue
+            case nil:
+                switch await ask(head + "\n\n" + chunk, &spent) {
+                case .answer(let got):
+                    soFar[chunk] = .answer(got)
+                    answer = got
+                case .failed(let failure) where failure.reach == .shorter && halved < Self.halvings && chunk.count >= Self.smallest:
+                    soFar[chunk] = .halve
+                    waiting.insert(contentsOf: halves(), at: 0)
+                    continue
+                case let other: return (other, spent, soFar)
+                }
             }
+            all.entries += answer.entries
+            all.dropped += answer.dropped
+            if let none = answer.none { nones.append(none) }
         }
         if all.entries.isEmpty { all.none = nones.first }
-        return (.answer(all), spent)
+        return (.answer(all), spent, soFar)
     }
 
     /// 一段收藏问到能用为止，最多两回

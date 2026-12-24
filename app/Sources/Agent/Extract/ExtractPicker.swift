@@ -34,6 +34,8 @@ actor ExtractPicker {
         guard Self.asksModel, items.count <= Self.most, !directions.isEmpty, let decider = try? await models.decider() else { return Pick() }
         let key = items.map(String.init).joined(separator: ",") + "|" + directions.map { $0.id + $0.when + ($0.whenNot ?? "") }.joined()
         if asked.insert(key).inserted {
+            // 上回没问通的重问：把那份默认勾拿掉，这回等新的回话
+            answers[key] = nil
             Task { await self.ask(key, items, directions, decider) }
         }
         if wait {

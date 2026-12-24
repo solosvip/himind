@@ -141,7 +141,7 @@ enum ClaudePrint {
         }
         if heard.error == "model_not_found" { return .init(message: LocalExchangeWords.noModel("Claude Code")) }
         if lower.contains("prompt is too long") || lower.contains("input is too long") {
-            return .init(message: "内容过长，超出了 Claude 单次能处理的长度", reach: .thisOne)
+            return .init(message: "内容过长，超出了 Claude 单次能处理的长度", reach: .shorter)
         }
         if ["connection error", "network", "enotfound", "econnrefused", "econnreset", "fetch failed", "socket hang up"].contains(where: lower.contains) {
             return LocalExchangeWords.offline("Claude")

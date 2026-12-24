@@ -41,8 +41,10 @@ struct AIClient: Sendable {
             case everything
             /// 说不准：接口不收这一问、没回内容、程序自己退了
             case unsure
-            /// 就这一件不行：太长、没写完、不肯答
+            /// 就这一件不行：不肯答
             case thisOne
+            /// 短一点就行：这一段太长，或回话写到一半到了上限（拆的时候对半分开再问）
+            case shorter
         }
 
         enum Temporary: String, Sendable {
@@ -98,9 +100,9 @@ struct AIClient: Sendable {
             guard let first = reply?["choices"].array?.first else {
                 return .failure(Failure(message: "接口返回的内容不是 OpenAI 兼容格式（缺少 choices），接口地址通常以 /v1 结尾"))
             }
-            if long, first["finish_reason"].string == "length" { return .failure(Failure(message: "回复过长，超出了所选模型单次回复的上限", reach: .thisOne)) }
-            // OpenRouter 这几家在 usage.cost 里报这一问花了多少美元
-            let cost = (reply?["usage"]["cost"].number).map { Int64(($0 * 1_000_000).rounded()) }
+            if long, first["finish_reason"].string == "length" { return .failure(Failure(message: "回复过长，超出了所选模型单次回复的上限", reach: .shorter)) }
+            // OpenRouter 这几家在 usage.cost 里报这一问花了多少美元；不像个价钱的当没报（太大的数换成整数时后台会退出）
+            let cost = (reply?["usage"]["cost"].number).flatMap { $0 >= 0 && $0 <= 1000 ? Int64(($0 * 1_000_000).rounded()) : nil }
             return .success(Reply(text: first["message"]["content"].string ?? "", cost: cost))
         }
     }
@@ -159,7 +161,7 @@ struct AIClient: Sendable {
         guard [400, 413, 422].contains(status) else { return .everything }
         let lower = said.lowercased()
         let words = ["context length", "context window", "context_length", "too long", "too many tokens", "maximum number of tokens"]
-        return status == 413 || words.contains(where: lower.contains) ? .thisOne : .unsure
+        return status == 413 || words.contains(where: lower.contains) ? .shorter : .unsure
     }
 
     static func reason(_ error: URLError, host: String, waited: String = "\(AIModelAPI.timeoutSeconds) 秒") -> String {

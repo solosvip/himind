@@ -18,7 +18,7 @@ protocol LocalExchange: Sendable {
 }
 
 enum LocalExchangeWords {
-    static func tooLong(_ name: String) -> AIClient.Failure { .init(message: "回复过长，超出了 \(name) 单次回复的上限", reach: .thisOne) }
+    static func tooLong(_ name: String) -> AIClient.Failure { .init(message: "回复过长，超出了 \(name) 单次回复的上限", reach: .shorter) }
 
     /// 用量到上限了：过一会儿就好，叫它的那件事等着接着问（v0.4.678；原来当成出错，用户得自己回来点）；back 是说了几点恢复的，一到就问
     static func usedUp(_ message: String, back: Date? = nil) -> AIClient.Failure {

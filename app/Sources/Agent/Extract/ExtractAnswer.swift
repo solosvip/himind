@@ -26,14 +26,38 @@ struct ExtractAnswer: Equatable {
             text = String(text[text.index(after: first)...].dropLast(3)).trimmingCharacters(in: .whitespacesAndNewlines)
         }
         var read = ExtractAnswer()
-        if text.hasPrefix("没有：") {
-            let why = text.dropFirst(3).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !why.isEmpty else { return nil }
+        if let why = nothing(text) {
             read.none = why
             return read
         }
-        for block in blocks(text) { read.entries.append(read.entry(block, source)) }
+        // 核对原话的底子一份回话只整理一回（几万字的全文，拆出二十份就要整理二十多回）
+        let finder = QuoteFinder(source)
+        for block in blocks(text) { read.entries.append(read.entry(block, source, finder)) }
         return read.entries.isEmpty ? nil : read
+    }
+
+    // MARK: - 记号认得松一点（差一个记号就读不成、要再花一回钱）
+
+    /// 一行开头的小标签（「原话：」这种）后面那截：加粗、前面带列表号、冒号半角全角都认。不是这个标签回 nil
+    private static func after(_ name: String, in line: String) -> String? {
+        let pattern = "\\s*(?:[-*•]\\s+)?(?:\\*\\*\(name)\\*\\*\\s*[：:]|\\*\\*\(name)\\s*[：:](?:\\*\\*)?|\(name)\\s*[：:])\\s*"
+        guard let head = try? Regex(pattern), let match = line.prefixMatch(of: head) else { return nil }
+        return String(line[match.range.upperBound...])
+    }
+
+    /// 栏名两头的加粗、〔〕、冒号不算
+    private static func heading(_ text: some StringProtocol) -> String {
+        text.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "*〔〕：:")))
+    }
+
+    /// 「没有：一句为什么」。前面先客气一句的，全文没有「# 标题」时才认
+    private static func nothing(_ text: String) -> String? {
+        let lines = text.components(separatedBy: "\n")
+        guard let at = lines.firstIndex(where: { after("没有", in: $0) != nil }), let first = after("没有", in: lines[at]) else { return nil }
+        if at > 0, lines.contains(where: { $0.hasPrefix("# ") }) { return nil }
+        let edges = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "*"))
+        let why = ([first] + lines[(at + 1)...]).joined(separator: "\n").trimmingCharacters(in: edges)
+        return why.isEmpty ? nil : why
     }
 
     // MARK: - 切成一份份、一栏栏
@@ -53,7 +77,7 @@ struct ExtractAnswer: Equatable {
                 inside = false
                 continue
             } else if !fenced, line.hasPrefix("## "), !blocks.isEmpty {
-                blocks[blocks.count - 1].sections.append((String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces), []))
+                blocks[blocks.count - 1].sections.append((heading(line.dropFirst(3)), []))
                 inside = true
                 continue
             }
@@ -64,7 +88,7 @@ struct ExtractAnswer: Equatable {
 
     // MARK: - 一份
 
-    private mutating func entry(_ block: Block, _ source: String) -> Knowledge.Split.Entry {
+    private mutating func entry(_ block: Block, _ source: String, _ finder: QuoteFinder) -> Knowledge.Split.Entry {
         var entry = Knowledge.Split.Entry(title: block.title, summary: "", stake: nil, fields: [], body: "", media: nil, quotes: [], claims: [])
         var body: [String] = []
         for section in block.sections {
@@ -76,13 +100,14 @@ struct ExtractAnswer: Equatable {
             case "图": entry.media = Self.media(whole)
             case "说法": entry.claims = Self.claims(section.lines)
             default:
-                let short = !whole.contains("\n") && whole.count <= Knowledge.Field.limit && !["从：", "原话："].contains { whole.hasPrefix($0) }
+                let labelled = ["从", "原话"].contains { Self.after($0, in: whole) != nil }
+                let short = !whole.contains("\n") && whole.count <= Knowledge.Field.limit && !labelled
                 if short {
                     if Self.isAddress(whole), !source.contains(whole) { dropped.append(whole) } else {
                         entry.fields.append(.init(name: section.name, text: whole))
                     }
                 } else {
-                    let written = written(section.name, section.lines, source, &entry.quotes)
+                    let written = written(section.name, section.lines, source, finder, &entry.quotes)
                     if !written.isEmpty { body.append("## \(section.name)\n\n\(written)") }
                 }
             }
@@ -103,13 +128,20 @@ struct ExtractAnswer: Equatable {
     private static func claims(_ lines: [String]) -> [Knowledge.Split.Claim] {
         var claims: [Knowledge.Split.Claim] = []
         for line in lines {
-            if let start = line.firstMatch(of: /^[0-9]+\. (.*)/) {
-                claims.append(.init(text: String(start.output.1).trimmingCharacters(in: .whitespaces), kind: .fact, from: nil, who: nil, quotes: []))
+            // 编号：「1. 」「1、」「1．」「1)」，加粗的也认
+            if let start = line.firstMatch(of: /^(?:\*\*)?[0-9]+(?:\*\*)?(?:\.\*\*\s*|\.\s+|[、．)）](?:\*\*)?\s*)(.*)/) {
+                var said = String(start.output.1).trimmingCharacters(in: .whitespaces)
+                if said.hasSuffix("**"), !said.dropLast(2).contains("**") { said.removeLast(2) }
+                claims.append(.init(text: said, kind: .fact, from: nil, who: nil, quotes: []))
                 continue
             }
-            guard !claims.isEmpty, let said = line.trimmingCharacters(in: .whitespaces).firstMatch(of: /^(类别|出自|原话)：(.*)/) else { continue }
-            let value = String(said.output.2).trimmingCharacters(in: .whitespaces), last = claims.count - 1
-            switch said.output.1 {
+            var said: (label: String, value: String)?
+            for label in ["类别", "出自", "原话"] where said == nil {
+                said = after(label, in: line).map { (label, $0.trimmingCharacters(in: .whitespaces)) }
+            }
+            guard !claims.isEmpty, let said else { continue }
+            let value = said.value, last = claims.count - 1
+            switch said.label {
             case "原话": claims[last].quotes.append(value)
             case "类别": claims[last].kind = Knowledge.Kind(rawValue: value) ?? .fact
             default:
@@ -126,12 +158,12 @@ struct ExtractAnswer: Equatable {
 
     // MARK: - 写进正文的一栏
 
-    /// 一行算一段（行和行之间补一个空行）；「从」「到」换成原文那一段的代码块；原话：提示词那一栏放代码块，别的写成引用
-    private mutating func written(_ name: String, _ lines: [String], _ source: String, _ quotes: inout [String]) -> String {
-        var parts: [String] = [], code: [String]?, start: String?
-        let finder = QuoteFinder(source)
+    /// 一行算一段（行和行之间补一个空行，连着的表格行除外）；「从」「到」换成原文那一段的代码块；原话：提示词那一栏放代码块，别的写成引用
+    private mutating func written(_ name: String, _ lines: [String], _ source: String, _ finder: QuoteFinder, _ quotes: inout [String]) -> String {
+        var parts: [String] = [], code: [String]?, start: String?, row = false
         for line in lines {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let trimmed = line.trimmingCharacters(in: .whitespaces), followsRow = row
+            row = false
             if trimmed.hasPrefix("```") {
                 if let open = code {
                     parts.append((open + [line]).joined(separator: "\n"))
@@ -146,13 +178,13 @@ struct ExtractAnswer: Equatable {
                 continue
             }
             if trimmed.isEmpty { continue }
-            if trimmed.hasPrefix("从：") {
-                start = trimmed.dropFirst(2).trimmingCharacters(in: .whitespaces)
-            } else if trimmed.hasPrefix("到："), let from = start {
+            if let from = Self.after("从", in: line) {
+                start = from.trimmingCharacters(in: .whitespaces)
+            } else if let to = Self.after("到", in: line), let from = start {
                 start = nil
-                if let piece = piece(from: from, to: trimmed.dropFirst(2).trimmingCharacters(in: .whitespaces), in: source) { parts.append(Self.fenced(piece)) }
-            } else if trimmed.hasPrefix("原话：") {
-                let quote = trimmed.dropFirst(3).trimmingCharacters(in: .whitespaces)
+                if let piece = piece(from: from, to: to.trimmingCharacters(in: .whitespaces), in: source) { parts.append(Self.fenced(piece)) }
+            } else if let said = Self.after("原话", in: line) {
+                let quote = said.trimmingCharacters(in: .whitespaces)
                 if quote.isEmpty { continue }
                 if name == "提示词" {
                     if let found = finder.exact(quote) { parts.append(Self.fenced(found.text)) } else { dropped.append(quote) }
@@ -162,7 +194,9 @@ struct ExtractAnswer: Equatable {
                     if finder.exact(quote) != nil { parts.append("> " + quote) }
                 }
             } else {
-                parts.append(line)
+                // 表格的几行中间不能隔空行，隔开就排不成表
+                row = trimmed.hasPrefix("|")
+                if row, followsRow { parts[parts.count - 1] += "\n" + line } else { parts.append(line) }
             }
         }
         // 有「从」没「到」的也算没取到
