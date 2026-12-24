@@ -12,8 +12,8 @@ extension KnowledgeStore {
         guard found[1] == .null else { throw Rejection(status: 409, message: "这次更新已经撤回") }
         var kept: [String] = []
         let turn = try turn(.user, at: at, undoes: id) { turn in
-            let changes = try database.rows("SELECT tab, key, before, after FROM kb_changes WHERE turn = ? ORDER BY n", [.integer(seq)])
-                .map(KnowledgeUndo.Change.init)
+            let changes = try KnowledgeUndo.Change.read(
+                database.rows("SELECT tab, key, before, after FROM kb_changes WHERE turn = ? ORDER BY n", [.integer(seq)]))
             kept = try KnowledgeUndo(turn, changes, since: found[3].text ?? "").run()
             try database.execute("UPDATE kb_turns SET undone_at = ? WHERE seq = ?", [.text(turn.stamp), .integer(seq)])
             // 退的是一次「退回」：原来那一回又算数了
@@ -40,13 +40,23 @@ final class KnowledgeUndo {
         /// 拿掉的是 nil
         let after: Row?
 
-        init(_ row: [SQLite.Value]) throws {
-            guard let table = row[0].text.flatMap(KnowledgeTable.init(rawValue:)), let key = row[1].text else {
-                throw SQLite.Failure(description: "知识库的改动记录读不出来")
+        /// 记着的几笔读出来。一回动几千行的，多半是一样的字（都是「移出知识库」），一样的只读一遍
+        static func read(_ rows: [[SQLite.Value]]) throws -> [Change] {
+            var known: [String: Row] = [:]
+            func decoded(_ json: String?) throws -> Row? {
+                guard let json else { return nil }
+                if let row = known[json] { return row }
+                let row = try KnowledgeTable.decode(json)
+                known[json] = row
+                return row
             }
-            spot = Spot(table: table, key: table.keys.count == 1 ? [key] : key.components(separatedBy: "/"))
-            before = try row[2].text.map(KnowledgeTable.decode)
-            after = try row[3].text.map(KnowledgeTable.decode)
+            return try rows.map { row in
+                guard let table = row[0].text.flatMap(KnowledgeTable.init(rawValue:)), let key = row[1].text else {
+                    throw SQLite.Failure(description: "知识库的改动记录读不出来")
+                }
+                let spot = Spot(table: table, key: table.keys.count == 1 ? [key] : key.components(separatedBy: "/"))
+                return Change(spot: spot, before: try decoded(row[2].text), after: try decoded(row[3].text))
+            }
         }
     }
 
