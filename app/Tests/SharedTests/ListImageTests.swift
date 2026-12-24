@@ -12,11 +12,15 @@ import Testing
         let avatar = try #require(ListImage(url: URL(string: "himind://files/avatar/x/123456")!))
         #expect(avatar.target == .avatar(source: "x", author: "123456"))
         #expect(avatar.cacheControl == "no-store")
+        let cover = try #require(ListImage(url: URL(string: "himind://files/cover/12/own-1731301234")!))
+        #expect(cover.target == .cover(item: 12, name: "own-1731301234") && cover == ListImage.cover(item: 12, name: "own-1731301234"))
+        #expect(cover.contentType == "image/webp" && ListImage.cover(item: 12, name: "现用") == nil)
     }
 
     @Test("路径、主机、端口和查询只认约定的样子", arguments: [
         "himind://files/thumb/0/1.webp", "himind://files/thumb/1/1.mp4", "himind://files/thumb/1/%2fetc%2fpasswd",
-        "himind://files/thumb/1/%2e%2e", "himind://files/avatar/x/..", "himind://files/avatar/x/%2fsecret",
+        "himind://files/thumb/1/%2e%2e", "himind://files/cover/0/original", "himind://files/cover/1/%2e%2e", "himind://files/cover/1/a%2fb",
+        "himind://files/avatar/x/..", "himind://files/avatar/x/%2fsecret",
         "himind://files/avatar/x/a?extra=1", "himind://files/avatar/x/a?v=", "himind://files/avatar/x/a?v=1&v=2",
         "himind://files:80/thumb/1/1.webp", "himind://user@files/thumb/1/1.webp", "http://files/thumb/1/1.webp",
         "himind://app/thumb/1/1.webp", "himind://files/thumb/1/1.webp#secret", "himind://files/thumb/1//1.webp",

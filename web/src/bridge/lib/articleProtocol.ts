@@ -1,5 +1,6 @@
 // 公众号详情先问这一篇存下了什么（公众号这条线第 18 张；只在备份里的图，待定第 154 张；原版里的视频转到哪了，第 25 张）：
 // 后台的 app/Sources/Shared/SavedArticle.swift。样例在 app/Tests/Samples/WindowMessages.json。
+import { parseCovers, type ProjectCoverChoice } from './coversProtocol';
 import { parseDetailBackup, type DetailBackup } from './detailBackup';
 import { parseProjectIntro, type ProjectIntro } from './projectIntro';
 import { isFields } from './protocol';
@@ -40,6 +41,8 @@ export interface ProjectPageFacts {
   readme: { problem: string | null } | null;
   /** 中文介绍还没有、正在重新写时，写到哪了（第 08 张）；有介绍、没在重新写的是 null */
   introState: IntroState | null;
+  /** 能换的封面（第 09 张），原来的排第一；读不懂是空的（不出「更换封面」） */
+  covers: ProjectCoverChoice[];
 }
 
 /** unset 没给「GitHub 项目介绍」选模型；idle 选了，这一个没排上（以前存的）；waiting 排着；failed 没写成，problem 写着为什么 */
@@ -132,6 +135,7 @@ function parseProject(raw: unknown): ProjectPageFacts | null {
     intro: parseProjectIntro(raw.intro),
     readme: isFields(raw.readme) ? { problem: said(raw.readme.problem) } : null,
     introState: parseIntroState(raw.intro_state),
+    covers: parseCovers(raw.covers) ?? [],
   };
 }
 

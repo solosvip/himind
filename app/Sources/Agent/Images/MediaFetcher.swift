@@ -158,8 +158,7 @@ struct MediaFetcher: Sendable {
     func fetch(_ address: String, kind: Contents.File.Kind, quality: Int, to target: URL, item: Int64? = nil) async throws {
         switch kind {
         case .image:
-            let referer = if let item { await library.referer(of: .file(item: item, url: address)) } else { String?.none }
-            let data = try await Self.get(address, kind: .image, { try await session.data(for: Self.request($0, referer: referer)) }, discard: { _ in })
+            let data = try await picture(address, item: item)
             try await converting.run { try ImageCoder.webp(data, quality: quality, thumbnail: false) }.file.write(to: target)
         case .clip:
             try await Self.get(address, kind: .clip, { try await session.data(from: $0) }, discard: { _ in }).write(to: target)
@@ -173,6 +172,20 @@ struct MediaFetcher: Sendable {
             }
         }
     }
+
+    /// 一张图的原样；下不成抛 Failure
+    func picture(_ address: String, item: Int64?) async throws -> Data {
+        let referer = if let item { await library.referer(of: .file(item: item, url: address)) } else { String?.none }
+        return try await Self.get(address, kind: .image, { try await session.data(for: Self.request($0, referer: referer)) }, discard: { _ in })
+    }
+
+    /// 已经在手里的一张图，连缩略图一起转好（给项目换封面，CoverDesk）；和下载的排同一个队转
+    func encoded(_ data: Data, quality: Int) async throws -> ImageCoder.Encoded {
+        try await converting.run { try ImageCoder.webp(data, quality: quality, thumbnail: true) }
+    }
+
+    /// 用户自己选的一张图，缩到最多这么宽
+    func fitted(_ data: Data, width: Int) async throws -> Data { try await converting.run { try ImageCoder.fitted(data, width: width) } }
 
     /// 视频下到临时文件夹里自己名字的文件（系统给的临时文件随时可能被清掉，先挪到自己的名字下），用完由叫的地方删
     private func downloadVideo(_ address: String, item: Int64?) async throws -> URL {

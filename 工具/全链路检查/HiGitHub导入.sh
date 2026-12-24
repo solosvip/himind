@@ -1,9 +1,9 @@
 # 全链路检查的一段：从 HiGitHub 导入（GitHub这条线第 06 张）。跑检查.sh 拼进来跑（source），接在 GitHub项目 后面（用它存下的 e2e-lamp、$project_page）。
 # 编一份导出（字段照 HiGitHub「备份与导出」下载的那一份）放进外框选文件时回的地方，在设置「高级」里照用户的点法走一遍。
 # 看：选文件 → 弹窗里的数对 → 开始 → 导完；墙上先后照点星的时间，介绍、封面都在，点开写着说明书在下载；侧栏底部写还剩几个；内容.md 里有介绍。
-# 检查里不连网，说明书取不到，停着等。看完回到 X，后面几段照旧。每个 ✓ 后面写着它防什么问题。
+# 检查里不连网，说明书取不到，停着等。再给搬来的那个换封面：默认的、搬来的、自己选的一张来回换（第 09 张）。看完回到 X，后面几段照旧。每个 ✓ 后面写着它防什么问题。
 mkdir -p $work/备份盘
-python3 - "$work/备份盘/higithub-export.json" <<'PY'
+python3 - "$work/备份盘/higithub-export.json" "$work/备份盘/cover.png" <<'PY'
 import base64, json, struct, sys, zlib
 
 def png(width, height):
@@ -31,6 +31,8 @@ json.dump({"formatVersion": 1, "exportedAt": "2026-12-20T01:00:00.000Z",
                            project(3, 900100779, "e2e-moved-lamp", "2099-01-01T01:00:00.000Z")],
            "covers": [{"collectionId": 3, "source": "ai", "image": cover}], "usageTags": [], "pendingTags": [], "importTasks": []},
           open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+# 换封面时自己选的那张
+open(sys.argv[2], "wb").write(png(2000, 1000))
 PY
 moved_row="document.querySelector('[data-group=\"从 HiGitHub 导入\"] [data-row=导入]')"
 ev "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Comma', key: '≤', metaKey: true, altKey: true, bubbles: true, cancelable: true })); true" \
@@ -62,5 +64,29 @@ expect "点开：介绍几块都在，底下写着说明书在下载" "$project_
 moved_file=$(grep -rlF 'e2e-moved-lamp 是一盏编出来的灯' $library/收藏/GitHub --include=内容.md | head -1)
 [[ -n $moved_file ]] || { print -r -- "✗ 收藏/GitHub 里没有带介绍的 内容.md"; exit 1; }
 print -r -- "✓ 内容.md 里也有介绍（防：给 AI 读的那份缺一截）"
+
+# —— 换封面（第 09 张）：从搬来的换成默认的（这个项目自己没有封面，是星图），再换成自己选的一张
+cover_cells="[...document.querySelectorAll('.panel:not([data-leaving]) .cover-choice')]"
+cover_says="$cover_cells.map((one) => one.innerText.trim() + (one.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|')"
+wall_cover="document.querySelector('.project-list .note-card .picture')"
+wall_file="$wall_cover.querySelector('img:last-of-type')?.src.startsWith('himind://files/thumb/')"
+ev "$project_page.querySelector('.cover-act').click(); true" >/dev/null
+expect "点「更换封面」：默认的、从 HiGitHub 搬来的两张，圈着搬来的那张" "$cover_says === '默认封面|HiGitHub 封面*|选择图片' || $cover_says"
+ev "${cover_cells}[0].click(); true" >/dev/null
+expect "换成默认封面：墙上变成星图" "$cover_says === '默认封面*|HiGitHub 封面|选择图片' && 'starChart' in $wall_cover.dataset || $cover_says"
+ev "${cover_cells}[1].click(); true" >/dev/null
+expect "换回搬来的那张：墙上又是它（防：换走就删了，换不回来）" "$cover_says === '默认封面|HiGitHub 封面*|选择图片' && $wall_file || $cover_says"
+ev "window.__moved = $wall_cover.querySelector('img').src; ${cover_cells}[2].click(); true" >/dev/null
+expect "自己选一张：墙上换成它，按钮变回「更换封面」" "$project_page.querySelector('.cover-act').textContent === '更换封面' && $wall_file \
+  && [...$wall_cover.querySelectorAll('img')].at(-1).src !== window.__moved \
+  && !document.querySelector('.panel:not([data-leaving])') || document.querySelector('.toast')?.innerText"
+expect "再点开：多了一格「自选」、圈着它，小图读得出来" "(() => { if (!$cover_cells.length) $project_page.querySelector('.cover-act').click(); \
+  const own = ${cover_cells}[2]; return /^自选 · /.test(own?.innerText.trim()) && own.getAttribute('aria-pressed') === 'true' \
+  && own.querySelector('img')?.naturalWidth === 1440; })() \
+  || $cover_says"
+own_cover=$(find "$(dirname $moved_file)/.封面" -name 'own-*' | head -1)
+[[ -s $own_cover ]] || { print -r -- "✗ 收藏文件夹里没有留下自己选的那张封面"; exit 1; }
+print -r -- "✓ 选的那张在收藏文件夹里留了一份（防：原来的图挪走了，封面就没了）"
+ev "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true })); true" >/dev/null
 ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
 expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-list')"

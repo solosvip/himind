@@ -30,6 +30,13 @@
 .picture[data-phase='fading'] > img { opacity: 1; transition: opacity var(--dur-swap) var(--ease-out); }
 .picture[data-phase='shown'] > img { opacity: 1; }
 
+/* 换图时垫在底下的旧的那张：新的盖着它淡进来 */
+.picture > .picture-under { position: absolute; inset: 0; opacity: 1; }
+.picture > .picture-under ~ img { position: relative; }
+/* 用动画不用过渡：图来得太快时，过渡赶不上「先是透明的」那一下，会一下子跳成新的 */
+.picture[data-phase='fading'] > .picture-under ~ img { transition: none; animation: picture-over var(--dur-swap) var(--ease-out) backwards; }
+@keyframes picture-over { from { opacity: 0; } }
+
 /* 拿不到了（媒体下载第 01 张）：白底、灰字写在正中，大小照外面按原图比例占好的位置 */
 .picture[data-phase='lost'] { background: var(--c-block); }
 

@@ -36,6 +36,7 @@ const JOBS = {
   importHiGitHub: [400, '从 HiGitHub 导入：一步一批项目'],
   readmes: [600, '下载说明书：一步一批'],
   intros: [900, '写项目介绍：一步一批（单写一个的一步写好）'],
+  covers: [300, '换项目封面：转好 → 换上'],
   stars: [500, 'GitHub 星标：核对用户名、数星标、看一次、收完剩下的'],
   wechatVideo: [0, '公众号原版里的视频：要地址 → 回来'],
   aiTest: [600, '设置里测一个 AI 模型'],

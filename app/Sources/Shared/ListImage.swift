@@ -14,6 +14,8 @@ public struct ListImage: Sendable, Equatable {
         case wechatVideo(item: Int64, video: String)
         /// 电脑上的文件那一条拷进资料库的原文件：地址里只有编号，文件名后台自己查
         case local(item: Int64)
+        /// GitHub 项目能换的一张封面（GitHub这条线第 09 张，收藏文件夹里隐藏的 .封面/）：名字由后台给
+        case cover(item: Int64, name: String)
     }
 
     public static let prefix = "/v1/files"
@@ -41,6 +43,9 @@ public struct ListImage: Sendable, Equatable {
         case "local":
             guard let item = Self.item(parts[2]), parts[3] == "original" else { return nil }
             target = .local(item: item)
+        case "cover":
+            guard let item = Self.item(parts[2]), Self.component(parts[3]) else { return nil }
+            target = .cover(item: item, name: parts[3])
         default: return nil
         }
         self.path = path
@@ -73,6 +78,9 @@ public struct ListImage: Sendable, Equatable {
 
     /// 电脑上的文件那一条的原文件
     public static func local(item: Int64) -> ListImage { ListImage(path: "/local/\(item)/original")! }
+
+    /// GitHub 项目能换的一张封面；名字里有不认的字是 nil
+    public static func cover(item: Int64, name: String) -> ListImage? { ListImage(path: "/cover/\(item)/\(name)") }
 
     /// 公众号原版里的一段视频的地址（公众号这条线第 20 张）
     public static func wechatVideo(item: Int64, video: String) -> ListImage? {

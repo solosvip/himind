@@ -2,6 +2,7 @@
 // 有中文介绍的那几个写在 fakeIntros.ts。
 // 每个项目照先后轮着来：大多有一份英文说明书；hanzi-kit 是中文的；pebble-works 什么都没写、没有说明书；bookmark-attic 已归档；
 // lens-ocr 的有几万字；名字特别长的那个，说明书开头先放一张图、大标题在后面，还有两节同名。
+import type { ProjectCoverChoice } from '../coversProtocol';
 import type { WireItem } from '../protocol';
 import type { FakeArticles } from './fakeArticle';
 import { fakeIntro } from './fakeIntros';
@@ -153,6 +154,15 @@ function paragraphs(text: string): string[] {
   return out;
 }
 
+/** 能换的封面：大多只有原来的；tidepool 还有从 HiGitHub 搬来的、自己选过的各一张 */
+function covers(item: WireItem, index: number): ProjectCoverChoice[] {
+  const original: ProjectCoverChoice = { name: 'original', kind: 'original', at: null, current: true, src: null };
+  if (index !== 1) return [original];
+  const one = (name: string, kind: ProjectCoverChoice['kind'], at: Date | null, seed: number) =>
+    ({ name, kind, at, current: false, src: picture(item.id + seed, 1200, 600) });
+  return [original, one('HiGitHub', 'moved', null, 20), one('own-1795000000', 'own', new Date(2026, 10, 18, 9, 30), 30)];
+}
+
 /** 给一个项目摆上点开要的两份：存下了什么（资料和说明书）、能翻译的详情。kinds：一轮有几个项目 */
 export function putProjectPage(item: WireItem, order: number, kinds: number, articles: FakeArticles, details: Map<number, unknown>): void {
   const index = order % kinds;
@@ -172,6 +182,7 @@ export function putProjectPage(item: WireItem, order: number, kinds: number, art
       readme: null,
       // 平时选着写介绍的模型、都写好了；没写的几种样子由检查摆
       introState: null,
+      covers: covers(item, index),
     },
   });
   const blocks = paragraphs(text ?? '');

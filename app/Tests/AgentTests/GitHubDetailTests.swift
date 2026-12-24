@@ -24,6 +24,9 @@ import Testing
         \(section(2, "Usage", "usage"))<p>Turn it on.</p>\(section(3, "Options", "options"))<p>None yet.</p>
         """)
 
+    /// 没换过封面的：只有原来的一张，正用着
+    private static let original = ProjectCoverAPI.Choice(name: "original", kind: .original, current: true)
+
     private func window(_ agent: TestAgent, _ path: String, _ body: [String: JSONValue]) async throws -> TestAgent.Reply {
         try await agent.send("POST", path, body: try JSONValue.object(body).encoded(), origin: nil)
     }
@@ -44,7 +47,7 @@ import Testing
         await agent.downloaded()
         let reply = try await saved(agent)
         #expect(reply.project == .init(topics: ["lamp", "command-line"], website: "https://lamp.example.com", license: "MIT", archived: true,
-                                        introState: .init(phase: .unset)))
+                                        introState: .init(phase: .unset), covers: [Self.original]))
         let text = try #require(reply.text)
         #expect(text.hasPrefix("# 小台灯\n\n![](himind://files/item/1/1.webp") && text.hasSuffix("\n\n## 怎么装\n\n先开灯。\n"), "\(text)")
         #expect(!text.contains("一盏编出来的小台灯") && !reply.original && reply.page == nil)
@@ -57,7 +60,8 @@ import Testing
         let raw = G.project(without: ["readme", "topics", "website", "license", "cover", "avatar"])
         _ = try await agent.post("/v1/collect", G.collect(raw: raw))
         let reply = try await saved(agent)
-        #expect(reply.text == nil && reply.project == .init(topics: [], website: nil, license: nil, archived: false, introState: .init(phase: .unset)))
+        #expect(reply.text == nil && reply.project == .init(topics: [], website: nil, license: nil, archived: false, introState: .init(phase: .unset),
+                                                                 covers: [Self.original]))
     }
 
     @Test("说明书里指到自己别的小节的留着（写成完整网址的也算），指到没有的那一节只留字，别的网站上的照旧；内容.md 里一律只留字")

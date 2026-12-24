@@ -275,6 +275,7 @@ struct AgentService: Sendable {
             let imports = ImportRoutes(importer: importer)
             let higithubRoutes = HiGitHubRoutes(importer: higithub)
             let introRoutes = IntroRoutes(writer: introWriter)
+            let coverRoutes = CoverRoutes(desk: CoverDesk(library: library, fetcher: downloads.fetcher))
             let backfill = BackfillRoutes(library: library, slow: slow, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
             let media = MediaRoutes(library: library, downloads: downloads, slow: slow, storage: storage, converter: videoConverter)
@@ -293,7 +294,8 @@ struct AgentService: Sendable {
             // 列表的图给 images，公众号、网页原版的框要的给 pages，插件交来的网页原版给 packs；
             // 插件的两条路给插件，窗口的给窗口（标记另给 marks、分类另给 categories、作者另给 authors、废纸篓和撤销另给 trash、删评论另给 comments），
             // 设置页的给设置（AI 模型另给 models、ChatGPT 登录另给 chatgptRoutes、手机收集（收件箱、Telegram 机器人）另给 phone、GitHub 星标另给 starRoutes、备份另给 backup、
-            // 从备份还原另给 restore、导入旧推文另给 imports、从 HiGitHub 导入另给 higithubRoutes、GitHub 项目介绍另给 introRoutes；各自再查是谁来的），翻译给 translate，视频另下一档给 videos，导出给 exports，
+            // 从备份还原另给 restore、导入旧推文另给 imports、从 HiGitHub 导入另给 higithubRoutes、GitHub 项目介绍另给 introRoutes、换封面另给 coverRoutes；
+            // 各自再查是谁来的），翻译给 translate，视频另下一档给 videos，导出给 exports，
             // 转文字给 transcribe，本地模型给 local，「开始使用」清单给 startList，设置的「统计」给 stats，
             // 窗口里放 YouTube 嵌的中转页给 youtube，别的都没有
             server = try HTTPServer(port: port, maxBodyBytes: PluginProtocol.maxPageBytes) { request in
@@ -326,6 +328,7 @@ struct AgentService: Sendable {
                 if ImportAPI.paths.contains(request.path) { return await imports.handle(request) }
                 if HiGitHubAPI.paths.contains(request.path) { return await higithubRoutes.handle(request) }
                 if ProjectIntroAPI.paths.contains(request.path) { return await introRoutes.handle(request) }
+                if ProjectCoverAPI.paths.contains(request.path) { return await coverRoutes.handle(request) }
                 if BackfillAPI.paths.contains(request.path) { return await backfill.handle(request) }
                 if VideoAPI.paths.contains(request.path) { return await videos.handle(request) }
                 if WechatVideoAPI.paths.contains(request.path) { return await wechatVideoRoutes.handle(request) }

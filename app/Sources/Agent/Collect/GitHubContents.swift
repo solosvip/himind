@@ -62,9 +62,12 @@ enum GitHubContents {
     }
 
     /// 详情和翻译照它（第 04 张）：原简介、按段分好的说明书。小标题照原来的级，指到自己别的小节的链接留着；图的编号和 内容.md 一样
-    static func article(_ project: GitHubProject) throws -> WebTranslation.Article {
+    static func article(_ project: GitHubProject) throws -> WebTranslation.Article { try page(project).article }
+
+    /// 同上，加上项目自己的封面：作者传的，没有就是说明书里第一张像样的；都没有是 nil
+    static func page(_ project: GitHubProject) throws -> (article: WebTranslation.Article, cover: String?) {
         let images = NumberedImages()
         let readme = try GitHubReadme(project.readme, of: project.link, deeper: 0, jumps: true) { "图片/" + images.name($0) }
-        return WebTranslation.Article(title: project.description, blocks: MarkdownBlocks.split(readme.lines))
+        return (WebTranslation.Article(title: project.description, blocks: MarkdownBlocks.split(readme.lines)), project.cover ?? readme.cover)
     }
 }

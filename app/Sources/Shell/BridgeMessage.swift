@@ -115,6 +115,7 @@ enum BridgeMessage {
         case folder
         case tweetDatabase = "tweet-database"
         case higithubExport = "higithub-export"
+        case coverImage = "cover-image"
 
         /// 选的是文件夹（回的路径不带最后的「/」）
         var isFolder: Bool { self == .folder }

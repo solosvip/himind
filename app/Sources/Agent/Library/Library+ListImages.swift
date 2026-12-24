@@ -5,6 +5,7 @@ extension Library {
     /// 在资料库的串行写入之间核对版本并打开文件；随后可并发读取，每张只读一遍。
     /// 写入用 atomic 替换路径，已打开的文件仍指向旧内容，不会把新图装进旧版本地址。
     func openListImage(_ address: ListImage) throws -> FileHandle? {
+        if case .cover(let item, let name) = address.target { return try openCover(item: item, name: name) }
         guard let version = try database.previews.version(of: address.target), address.version == nil || address.version == version else { return nil }
         let base = root.resolvingSymlinksInPath().standardizedFileURL
         let folder: URL
@@ -21,7 +22,7 @@ extension Library {
             guard let itemFolder = try database.folder(of: item), let kind = try database.previews.originalKind(item: item, name: file) else { return nil }
             folder = base.appending(path: itemFolder).appending(path: kind.folder)
             name = file
-        case .wechatVideo, .local:
+        case .wechatVideo, .local, .cover:
             return nil
         }
         let file = folder.appending(path: name).resolvingSymlinksInPath().standardizedFileURL

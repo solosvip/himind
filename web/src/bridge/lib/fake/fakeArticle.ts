@@ -3,6 +3,7 @@
 // 摆上 videos 就是原版里有视频（第 25 张），点「转写」时假的转写就地改它们的 transcript、说这一条变了，详情再问就带着。
 import { ARTICLE_PATH, parseSavedArticle, type SavedArticle } from '../articleProtocol';
 import type { FakeReply } from './fakePages';
+import { wireCovers } from './fakeProjectCovers';
 import type { WireItem } from '../protocol';
 
 export type FakeArticles = Map<number, Partial<SavedArticle>>;
@@ -20,8 +21,8 @@ export function answerArticle(articles: FakeArticles, items: readonly WireItem[]
 }
 
 /** 后台写的几个词连着的名字用下划线：介绍写到哪了，介绍里「怎么用上」那两样 */
-function wireProject({ intro, introState, ...plain }: NonNullable<SavedArticle['project']>) {
-  const rest = { ...plain, ...(introState ? { intro_state: introState } : {}) };
+function wireProject({ intro, introState, covers, ...plain }: NonNullable<SavedArticle['project']>) {
+  const rest = { ...plain, covers: wireCovers(covers), ...(introState ? { intro_state: introState } : {}) };
   if (!intro) return rest;
   const { usage, ...said } = intro;
   return { ...rest, intro: { ...said, ...(usage ? { usage: { forms: usage.forms, self_host: usage.selfHost, needs_key: usage.needsKey } } : {}) } };

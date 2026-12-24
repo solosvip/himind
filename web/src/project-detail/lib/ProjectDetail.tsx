@@ -1,22 +1,23 @@
-// 一个 GitHub 项目点开的样子（GitHub这条线第 04 张，照用户 2026-12-23 看过的小样）：封面（没有的画星图，和墙上是同一张）→ 名字 →
+// 一个 GitHub 项目点开的样子（GitHub这条线第 04 张，照用户 2026-12-23 看过的小样）：封面（Cover，能换）→ 名字 →
 // 作者、星数、语言、许可证 → 一句话 → 打开 GitHub、官网 → 话题 → 说明书全文。没有的那一样不出现，不留空位。
 // 有中文介绍的（Intro，第 06 张起）：一句话写它的，下面接「是什么」；按钮下面是能做什么那几块，标签在里面，话题就不再写。
 // 还没有介绍的（IntroNote，第 08 张）：一句话下面写 AI 写到哪了，没选模型、没写成的能点。
 // 够宽时（放大铺满）左边有目录（toc 模块）。说明书是外文的，标题条右边有「翻译」：一句话和说明书一起换成中文（和网页正文同一套）。
 // 上半截列表那一行里就有，点开马上画；话题、官网、许可证、说明书问后台（SavedArticle），全在本机，断网也看得到。
 import { useEffect, useMemo, useState } from 'react';
-import type { Item, Shell } from '../../bridge';
+import type { Item, ProjectCoversApi, Shell } from '../../bridge';
 import type { ShownCategory } from '../../categories';
 import { Icon } from '../../icons';
 import { MarkdownBody, parseMarkdown, TITLE_ID } from '../../markdown';
 import { holdBackup } from '../../media-files';
 import { articleLinks, useSavedArticle } from '../../original-page';
 import { Avatar, Button, SectionBar, Tag } from '../../parts';
-import { Language, ProjectCover, projectFacts } from '../../projects';
+import { Language, projectFacts } from '../../projects';
 import { readingMinutes } from '../../reading';
 import { countText } from '../../shared';
 import { jumpToSection, TocLayout, type TocItem } from '../../toc';
 import { useRootTranslation } from '../../tweet-detail';
+import { Cover } from './Cover';
 import { IntroAbout, IntroBlocks, IntroNote } from './Intro';
 import { ownTitle, sameHead } from './readme';
 import './projectDetail.css';
@@ -32,6 +33,8 @@ export interface ProjectDetailProps {
   onOpen(): void;
   /** 给这个项目写中文介绍，排上了回 true */
   onIntro?: () => Promise<boolean>;
+  /** 换封面用的几条；没给的不出「更换封面」 */
+  covers?: ProjectCoversApi;
   /** 去设置给翻译、写介绍选模型 */
   onPickModel?: () => void;
 }
@@ -39,7 +42,7 @@ export interface ProjectDetailProps {
 /** 等翻译那一份最多这么久，过了先画原文 */
 const LATE_MS = 200;
 
-export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro, onPickModel }: ProjectDetailProps) {
+export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro, covers, onPickModel }: ProjectDetailProps) {
   const facts = projectFacts(item);
   const answer = useSavedArticle(shell, item);
   const saved = answer?.ok ? answer.value : null;
@@ -79,7 +82,7 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro
       <div className="detail-col toc-main">
         <article className="project-detail">
           <div className="project-detail-cover" id={`sec-${TITLE_ID}`}>
-            <ProjectCover project={facts} category={category} />
+            <Cover key={item.id} item={item} project={facts} category={category} covers={project?.covers ?? []} api={covers} />
           </div>
           <h1 className="project-detail-name" data-author-head="" data-content="">
             {facts.name}

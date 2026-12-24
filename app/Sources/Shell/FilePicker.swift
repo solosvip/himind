@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 // - 设置「备份」添加外接硬盘或文件夹（第 1 段第 27 张工单）：只能选文件夹、能新建文件夹；
 // - 设置「资料库」导入旧推文（第 35 张工单）：选旧的推文保存服务的数据库文件（twitter.db 这样的 .db、.sqlite）；
 // - 设置「高级」从 HiGitHub 导入（GitHub这条线第 06 张）：选 HiGitHub 下载的完整导出（.json）；
+// - 给 GitHub 项目换封面时自己选一张（GitHub这条线第 09 张）：选图片；
 // - 导出放哪（下载与导出「导出放哪」，pickExport）：设置里选了每次询问的，导出时选导出到哪个文件夹，从上次选的那个打开；
 //   设置里点「其他文件夹」换一个。都能新建文件夹；
 // - 菜单「文件 › 添加文件」（电脑上的文件第 01 张，pickFiles）：一次能选好几个，不经网页；
@@ -35,6 +36,12 @@ enum FilePicker {
             panel.allowedContentTypes = [.json]
             panel.prompt = "选取"
             panel.message = "选择从 HiGitHub 下载的完整导出文件（higithub-export-日期.json）。himind 仅读取此文件，不会修改或移动。"
+        case .coverImage:
+            panel.canChooseDirectories = false
+            panel.canChooseFiles = true
+            panel.allowedContentTypes = [.image]
+            panel.prompt = "用作封面"
+            panel.message = "选择一张图片作为封面，横图更合适（宽是高的两倍）。himind 会复制一份，原来的文件不会改动。"
         }
         return await run(panel, over: window)
     }
