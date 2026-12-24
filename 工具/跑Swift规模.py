@@ -21,11 +21,13 @@ import 起Swift测试 as 起法
     '备份内存': (['--filter', 'BackupScaleTests/restoreCheck'], 开),
     '抽收藏': (['--filter', 'BackupScaleTests/sampler'], 开),
     '三千条': (['--no-parallel', '--filter', 'ListPageSpeedTests'], None),
+    '知识库三万条': (['--filter', 'KnowledgeScaleTests'], None),
+    '知识库三万条里找': (['--filter', 'KnowledgeFindScaleTests'], None),
     '十万条列表': (['--filter', 'ListScaleTests'], 一条一条),
 }
 # 每台：(不怕挤、同时跑的, 等机器空下来一样样量的)。造好的五十万条由「五十万条核对」留下，存缓存的就是它那台（第 2 台）
 台们 = [
-    ([], ['五十万条第一屏', '推送']),
+    ([], ['五十万条第一屏', '推送', '知识库三万条', '知识库三万条里找']),
     (['五十万条核对', '备份内存', '抽收藏'], ['三千条']),
     ([], ['十万条列表']),
 ]

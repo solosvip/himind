@@ -182,7 +182,7 @@ import Testing
         (mintAnswer.swapping("挂在：A › 新分支：花草｜收：花、香草｜不收：买豆子（A2）\n带上", "挂在：A2.1 › 新分支：花草｜收：花｜不收：无\n带上"),
          "那儿不能再开分支"),
         (mintAnswer.swapping("有关：N1", "带上：W1\n有关：N1"), "W1 带了两回"),
-    ]) func refused(answer: String, said: String) {
+    ] as [(String, String)]) func refused(answer: String, said: String) {
         let read = Self.read(answer, Self.mint)
         #expect(read.must.contains { $0.contains(said) }, "\(read.must)")
     }
@@ -193,7 +193,7 @@ import Testing
         (answer.swapping("还差：再有一条讲咖啡渣别的用法\n", ""), said, "P1 没写「还差」"),
         (mintAnswer.swapping("名字：哪些草能种一盆", "名字：窗台上的薄荷和哪些香草能种在同一个盆里不打架"), mint, "太长"),
         (mintAnswer.swapping("名字：哪些草能种一盆", "名字：手冲发酸怎么调"), mint, "N2 和 T1 同名"),
-    ]) func nudged(answer: String, said: [String], what: String) {
+    ] as [(String, [String], String)]) func nudged(answer: String, said: [String], what: String) {
         let read = Self.read(answer, said)
         #expect(read.must.isEmpty && read.better.contains { $0.contains(what) }, "\(read.must) \(read.better)")
         #expect(read.plan.fresh.count + read.plan.holds.count + read.plan.rest.count >= said.count, "照样收得下")

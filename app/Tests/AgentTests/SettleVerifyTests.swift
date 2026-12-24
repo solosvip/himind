@@ -122,7 +122,7 @@ import Testing
         (answer.swapping("查过：https://example.org/manual｜「Bloom for 30 to 40 seconds」｜闷蒸三十到四十秒\n", ""), "S3", "要有一个写得不一样的原始出处"),
         (answer.swapping("记号：已证实\n为什么：两个", "记号：有争议\n为什么：两个"), "S1", "另一边是谁说的没写"),
         (answer.swapping("记号：已证实\n为什么：官网", "记号：没查\n为什么：官网"), "S2", "写了没查，又给了查过的网页"),
-    ]) func refused(answer: String, code: String, said: String) {
+    ] as [(String, String, String)]) func refused(answer: String, code: String, said: String) {
         let read = Self.read(answer)
         #expect(Array(read.must.keys) == [code] && read.must[code]?.contains { $0.contains(said) } == true, "\(read.must)")
         #expect(read.verdicts[code] == nil && read.verdicts.count == 2 && read.again.codes == [code])
