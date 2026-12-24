@@ -68,18 +68,19 @@ export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
   heaped[WEEKS.length - 1]!.loose = 4;
   heaped[WEEKS.length - 1]!.items += 4;
   const items = heaped.reduce((sum, one) => sum + one.items, 0);
-  // 主题太多：不列名字，另给每个分支从哪几组点流来几条
+  // 每个分支从哪几组点流来几条：后台不管列不列名字都给
   const flows: { node: string; heap: number; items: number }[] = [];
-  if (flat.length >= LIST_LIMIT && !full) {
-    const listed = (node: Record<string, unknown>): ReturnType<typeof topic>[] =>
-      [...((node.list ?? []) as ReturnType<typeof topic>[]), ...(node.children as Record<string, unknown>[]).flatMap(listed)];
-    for (const trunk of trunks) {
-      for (const branch of trunk.children as Record<string, unknown>[]) {
-        const shares = new Map<number, number>();
-        for (const one of listed(branch)) for (const [heap, many] of one.heaps) shares.set(heap!, (shares.get(heap!) ?? 0) + many!);
-        for (const [heap, many] of shares) flows.push({ node: branch.id as string, heap, items: many });
-      }
+  const listed = (node: Record<string, unknown>): ReturnType<typeof topic>[] =>
+    [...((node.list ?? []) as ReturnType<typeof topic>[]), ...(node.children as Record<string, unknown>[]).flatMap(listed)];
+  for (const trunk of trunks) {
+    for (const branch of trunk.children as Record<string, unknown>[]) {
+      const shares = new Map<number, number>();
+      for (const one of listed(branch)) for (const [heap, many] of one.heaps) shares.set(heap!, (shares.get(heap!) ?? 0) + many!);
+      for (const [heap, many] of shares) flows.push({ node: branch.id as string, heap, items: many });
     }
+  }
+  // 主题太多：不列名字
+  if (flat.length >= LIST_LIMIT && !full) {
     const strip = (node: Record<string, unknown>) => {
       delete node.list;
       (node.children as Record<string, unknown>[]).forEach(strip);
