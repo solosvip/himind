@@ -116,7 +116,7 @@ function shown(one: MdBlock): Block[] {
 
 /** 后台一个方面存一段字，里头可以有几块：分块照全应用认 MD 的那一套（markdown），出处记号在这里认 */
 export function readBlocks(text: string): Block[] {
-  return parseBlocks(text.replace(/\r\n?/g, '\n').replace(AFTER_FENCE, '$1\n$2').split('\n')).flatMap(shown);
+  return parseBlocks(text.replace(/\r\n?/g, '\n').replace(AFTER_FENCE, '$1\n$2\n').split('\n')).flatMap(shown);
 }
 
 /** 一段里引到的说法，按出现的先后，不重复 */

@@ -90,6 +90,8 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
   margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
 .tp-link { text-decoration: underline; text-underline-offset: 4px; }
+/* 写在句子里的长网址填满这一行再换，不然两端对齐会把前面几个字拉散 */
+.tp-link[data-bare] { word-break: break-all; }
 .tp-mark { flex: none; width: 13px; height: 13px; color: var(--c-kb-mark-weak); }
 .tp-mark[data-mark='confirmed'] { color: var(--c-kb-mark-ok); }
 .tp-mark[data-mark='disputed'], .tp-mark[data-mark='wrong'] { color: var(--c-kb-red); }

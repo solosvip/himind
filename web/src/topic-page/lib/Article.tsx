@@ -37,7 +37,7 @@ function Pieces({ pieces, onOpenUrl }: { pieces: readonly Piece[]; onOpenUrl(url
         onOpenUrl(piece.url!);
       };
       return (
-        <a key={i} className="tp-link part-focus" href={piece.url} title={piece.url} onClick={open}>
+        <a key={i} className="tp-link part-focus" data-bare={piece.text === piece.url || undefined} href={piece.url} title={piece.url} onClick={open}>
           {piece.text}
         </a>
       );
