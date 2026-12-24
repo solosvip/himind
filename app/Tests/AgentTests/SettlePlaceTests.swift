@@ -157,7 +157,7 @@ import Testing
     }
 
     @Test("一句归进那一格，那一格又正好带进新主题：这一句跟着进新主题，不放进一个马上要收掉的格子") func cellTaken() {
-        let read = Self.read(Self.mintAnswer.replacingOccurrences(of: "归到：新建 N2 › 合种", with: "归到：待归类 W1"), Self.mint)
+        let read = Self.read(Self.mintAnswer.swapping("归到：新建 N2 › 合种", "归到：待归类 W1"), Self.mint)
         #expect(read.must.isEmpty)
         #expect(read.plan.rest.isEmpty && read.plan.fresh.map(\.said.id) == ["c1", "c2", "c3", "cOld"])
     }
@@ -171,28 +171,28 @@ import Testing
 
     @Test("收不了的说清错在哪：少交一句、号对不上、写法不是那几种、新主题没写那一段、下级分支下面再开分支、一格带两回", arguments: [
         ("1. 窗台上种薄荷，土\n归到：不上树\n为什么：没用", "拆出来 3 句，你交了 1 句"),
-        (mintAnswer.replacingOccurrences(of: "带上：W1", with: "带上：W6"), "N1 要带上 W6，材料里没有这个号"),
-        (mintAnswer.replacingOccurrences(of: "新建 N2 › 合种", with: "同一句 S9"), "第 3 句写的 S9，材料里没有这个号"),
-        (mintAnswer.replacingOccurrences(of: "新建 N2 › 合种", with: "放进 T7 › 合种"), "第 3 句写的 T7，材料里没有这个号"),
-        (mintAnswer.replacingOccurrences(of: "新建 N2 › 合种", with: "和上一句一样"), "第 3 句的「归到」写的是「和上一句一样」"),
-        (mintAnswer.replacingOccurrences(of: "新建 N2 › 合种", with: "新建 N3 › 合种"), "用了 N3，后面没有写 N3 那一段"),
-        (mintAnswer.replacingOccurrences(of: "新建 N2 › 合种", with: "待归类 P1"), "用了 P1，后面没有写 P1 那一段"),
-        (mintAnswer.replacingOccurrences(of: "名字：哪些草能种一盆\n", with: ""), "N2 没写「名字」"),
-        (mintAnswer.replacingOccurrences(of: "挂在：A › 新分支：花草｜收：花、香草｜不收：买豆子（A2）\n有关", with: "挂在：花草\n有关"), "N2 的「挂在」写的是「花草」"),
-        (mintAnswer.replacingOccurrences(of: "挂在：A › 新分支：花草｜收：花、香草｜不收：买豆子（A2）\n带上", with: "挂在：A2.1 › 新分支：花草｜收：花｜不收：无\n带上"),
+        (mintAnswer.swapping("带上：W1", "带上：W6"), "N1 要带上 W6，材料里没有这个号"),
+        (mintAnswer.swapping("新建 N2 › 合种", "同一句 S9"), "第 3 句写的 S9，材料里没有这个号"),
+        (mintAnswer.swapping("新建 N2 › 合种", "放进 T7 › 合种"), "第 3 句写的 T7，材料里没有这个号"),
+        (mintAnswer.swapping("新建 N2 › 合种", "和上一句一样"), "第 3 句的「归到」写的是「和上一句一样」"),
+        (mintAnswer.swapping("新建 N2 › 合种", "新建 N3 › 合种"), "用了 N3，后面没有写 N3 那一段"),
+        (mintAnswer.swapping("新建 N2 › 合种", "待归类 P1"), "用了 P1，后面没有写 P1 那一段"),
+        (mintAnswer.swapping("名字：哪些草能种一盆\n", ""), "N2 没写「名字」"),
+        (mintAnswer.swapping("挂在：A › 新分支：花草｜收：花、香草｜不收：买豆子（A2）\n有关", "挂在：花草\n有关"), "N2 的「挂在」写的是「花草」"),
+        (mintAnswer.swapping("挂在：A › 新分支：花草｜收：花、香草｜不收：买豆子（A2）\n带上", "挂在：A2.1 › 新分支：花草｜收：花｜不收：无\n带上"),
          "那儿不能再开分支"),
-        (mintAnswer.replacingOccurrences(of: "有关：N1", with: "带上：W1\n有关：N1"), "W1 带了两回"),
+        (mintAnswer.swapping("有关：N1", "带上：W1\n有关：N1"), "W1 带了两回"),
     ]) func refused(answer: String, said: String) {
         let read = Self.read(answer, Self.mint)
         #expect(read.must.contains { $0.contains(said) }, "\(read.must)")
     }
 
     @Test("能收、可是最好改的只提醒：方面没写「新方面」、抄的开头对不上、少了「还差」、名字太长、和已有的主题同名", arguments: [
-        (answer.replacingOccurrences(of: "新方面：粗细", with: "粗细"), said, "没有「粗细」这个方面"),
-        (answer.replacingOccurrences(of: "2. 手冲发酸，两分钟", with: "2. 磨细一点再冲"), said, "第 2 段抄的开头"),
-        (answer.replacingOccurrences(of: "还差：再有一条讲咖啡渣别的用法\n", with: ""), said, "P1 没写「还差」"),
-        (mintAnswer.replacingOccurrences(of: "名字：哪些草能种一盆", with: "名字：窗台上的薄荷和哪些香草能种在同一个盆里不打架"), mint, "太长"),
-        (mintAnswer.replacingOccurrences(of: "名字：哪些草能种一盆", with: "名字：手冲发酸怎么调"), mint, "N2 和 T1 同名"),
+        (answer.swapping("新方面：粗细", "粗细"), said, "没有「粗细」这个方面"),
+        (answer.swapping("2. 手冲发酸，两分钟", "2. 磨细一点再冲"), said, "第 2 段抄的开头"),
+        (answer.swapping("还差：再有一条讲咖啡渣别的用法\n", ""), said, "P1 没写「还差」"),
+        (mintAnswer.swapping("名字：哪些草能种一盆", "名字：窗台上的薄荷和哪些香草能种在同一个盆里不打架"), mint, "太长"),
+        (mintAnswer.swapping("名字：哪些草能种一盆", "名字：手冲发酸怎么调"), mint, "N2 和 T1 同名"),
     ]) func nudged(answer: String, said: [String], what: String) {
         let read = Self.read(answer, said)
         #expect(read.must.isEmpty && read.better.contains { $0.contains(what) }, "\(read.must) \(read.better)")
@@ -217,7 +217,7 @@ import Testing
             """, Self.mint)
         #expect(read.must.isEmpty)
         #expect(read.plan.fresh.prefix(3).map { "\($0.said.id) \($0.spot.facet)" } == ["c1 浇水", "c2 修剪", "c3 合种"])
-        let twice = Self.read(Self.mintAnswer.replacingOccurrences(of: "3. 薄荷别和别的草种", with: "3. 薄荷两周剪一次，"), Self.mint)
+        let twice = Self.read(Self.mintAnswer.swapping("3. 薄荷别和别的草种", "3. 薄荷两周剪一次，"), Self.mint)
         #expect(twice.must.contains { $0.contains("第 3 段抄的开头是第 2 句的") })
     }
 
@@ -269,7 +269,7 @@ import Testing
         let (wider, ask) = try #require(question.doubt(PlaceReader(answer, for: question).plan))
         let code = try #require(wider.topics.first { $0.value.id == "nMint" }?.key)
         #expect(ask.contains("你要新建「窗台养薄荷」") && ask.contains("\(code) 阳台养薄荷（A1 咖啡 › 冲煮）｜方面：光照") && ask.hasSuffix("只回两个字：新建。"))
-        let changed = PlaceReader(answer.replacingOccurrences(of: "新建 N1 › ", with: "放进 \(code) › 新方面："), for: wider)
+        let changed = PlaceReader(answer.swapping("新建 N1 › ", "放进 \(code) › 新方面："), for: wider)
         #expect(changed.must.isEmpty && changed.plan.topics.isEmpty && Set(changed.plan.fresh.map(\.spot.topic)) == [.there("nMint")])
     }
 

@@ -91,13 +91,14 @@ window.__pc = (() => {
     // 玻璃还没开始淡的那几帧（收起的头一帧也在里面），音量条没先往下跳：挪了不到收起时一共要沉的一半。
     // 要拦的是一帧就沉到底、再淡。机器忙时沉会比淡早一两帧起步、每帧挪不到 1 像素，眼睛看不出，不拦：
     // 原来要求一点不挪，CI 里偶发没过；沉和淡挪到同一个元素上（v0.4.565）也一样早一两帧（待定第 164 张）。
-    // GitHub 的机器挤时一帧要 50 毫秒，早那两帧就沉过了一半（2026-12-23）：挪过一半的，要正照过渡往下走、早的不超过两帧才放过；
-    // 一下跳到底的没有过渡，画得快的机器上早两帧也沉不到一半，拦得和原来一样。
+    // GitHub 的机器挤时一帧要 50 毫秒，早那两帧就沉过了一半；画得快的那台一帧才 10 毫秒，早了三帧，一共 60 毫秒（都是 2026-12-23）。
+    // 所以挪过一半的，要正照过渡往下走、早的不超过两帧或者十分之一秒才放过；一下跳到底的没有过渡，拦得和原来一样。
     // 没过时印出这几帧和紧接着的三帧：开始记以后第几毫秒，玻璃、按钮、音量条各淡到几成，音量条离控制栏顶多远、在不在过渡，一共沉了多少
     still: () => {
       const f = window.__pcFade, held = f.filter(({ parts }) => parts[0] === 1), sink = f.at(-1).y - f[0].y;
-      const gone = held.map(({ y, sinking }) => ({ far: Math.abs(y - f[0].y), sinking })).filter(({ far }) => far >= 0.5);
-      if (gone.every(({ far }) => far < Math.max(0.5, sink / 2)) || (gone.length <= 2 && gone.every((one) => one.sinking))) return true;
+      const gone = held.map(({ t, y, sinking }) => ({ t, far: Math.abs(y - f[0].y), sinking })).filter(({ far }) => far >= 0.5);
+      const early = () => (f[held.length]?.t ?? Infinity) - gone[0].t;
+      if (gone.every(({ far }) => far < Math.max(0.5, sink / 2)) || (gone.every((one) => one.sinking) && (gone.length <= 2 || early() <= 100))) return true;
       const frame = ({ t, parts, y, sinking }) => ({ t: Math.round(t), parts: parts.map((one) => +one.toFixed(3)), y: +y.toFixed(1), sinking });
       return JSON.stringify({ sink: +sink.toFixed(1), held: held.length, frames: f.slice(0, held.length + 3).map(frame) });
     },
