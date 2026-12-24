@@ -547,7 +547,7 @@
   kb-card-col: 234px   # 提示词卡片一列最窄
   kb-card-cuts: 9px   # 片长那根线的高（换一次镜头打一个结）
   kb-read-w: 1060px   # 写作方法一条最宽
-  kb-read-lead: 104px   # 写作方法左边：组名那一栏加一段空
+  kb-read-lead: 96px   # 写作方法左边：组名那一栏加一段空（内容区很宽时第一句再让 8）
   kb-read-gap: 56px   # 写作方法两条之间
   kb-read-apart: 96px   # 写作方法两组之间
   kb-quote-w: 660px   # 第一句最宽

@@ -161,6 +161,18 @@ for one in 'd0000000001 知识点 .kb-wv-src' 'd0000000002 提示词 .kb-open' '
   done
 done
 
+ab set viewport 1100 700 >/dev/null
+open_list d0000000003
+ab wait --fn "!!document.querySelector('.kb-op-open')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kb-op-open').click()" >/dev/null
+ab wait --fn "!!document.querySelector('.kb-en .kb-wv-seed')" >/dev/null 2>&1 || true
+sleep 0.6
+check "写作方法条目页（1100x700）：来源那个点和第一句的前引号不贴在一起（防：点压着引号）" "(() => {
+  const dot = document.querySelector('.kb-en .kb-wv-seed').getBoundingClientRect();
+  const said = document.querySelector('.kb-en-said').getBoundingClientRect();
+  return said.left - parseFloat(getComputedStyle(document.querySelector('.kb-en-said')).fontSize) - dot.right >= 8;
+})()"
+
 ab set viewport 1440 900 >/dev/null
 open_list d0000000002
 ab wait --fn "!!document.querySelector('.kb-open')" >/dev/null 2>&1 || true

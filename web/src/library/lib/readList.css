@@ -42,7 +42,10 @@
 .kb-op dt { color: var(--c-text-2); }
 .kb-op dd { margin: 0; }
 
-/* 两档照内容区宽算（kblib 是整张列表那一块） */
+/* 几档照内容区宽算（kblib 是整张列表那一块） */
+@container kblib (min-width: 1400px) {
+  .kb-read[data-sections] .kb-op-in { margin-left: var(--sp-8); }
+}
 @container kblib (max-width: 1399px) {
   .kb-op-in { grid-template-columns: minmax(0, var(--kb-quote-w)) var(--kb-aside-mid); column-gap: var(--kb-aside-gap-mid); }
 }
