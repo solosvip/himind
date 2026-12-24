@@ -184,8 +184,8 @@ final class KnowledgeSettling {
         let text = KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row))
         guard let topic = try turn.topic(ofFacet: claim.facet), !fresh.contains(topic) else { return claim.id }
         switch relation {
-        case .same: try turn.did(topic, .support, text + "又有一条收藏这么说")
-        case .adds: try turn.did(topic, .support, text + "补充了一点")
+        case .same: try turn.did(topic, .support, text + "新增一条来源")
+        case .adds: try turn.did(topic, .support, text + "新增一条补充")
         case .against: try turn.did(topic, .dispute, text + "出现不同说法")
         }
         return claim.id
@@ -214,13 +214,14 @@ final class KnowledgeSettling {
         case .confirmed: try turn.did(topic, .support, text + "已证实")
         case .wrong: try turn.did(topic, .correct, "更正：" + text + "有误")
         case .disputed: try turn.did(topic, .dispute, text + "出现不同说法")
-        case .single: try turn.did(topic, .correct, text + "改成单一来源")
-        case .opinion: try turn.did(topic, .correct, text + "改成观点")
+        case .single: try turn.did(topic, .correct, text + "改为单一来源")
+        case .opinion: try turn.did(topic, .correct, text + "改为观点")
         }
         return claim.id
     }
 
-    /// 一面只有一段 AI 写的：有了就重写它；两个主题并过来剩下的另一段收掉
+    /// 一面只有一段 AI 写的：有了就重写它；两个主题并过来剩下的另一段收掉。
+    /// 那一段用户改过的一个字不动，后面另添一段 AI 的，以后重写的是这一段
     private func write(_ step: Step) throws -> String {
         let facet = try turn.node(try real(step.facet), [.facet], "这一面").id, text = try text(step.text)
         guard let topic = try turn.topic(ofFacet: facet) else { throw Rejection(status: 404, message: "这一面没有主题") }
@@ -233,7 +234,6 @@ final class KnowledgeSettling {
         let live = there.filter { $0[2] == .null }, free = live.filter { KnowledgeTable.mine($0[1].text)["text"] == nil }.compactMap { $0[0].text }
         let id = free.first ?? KnowledgeID.new(.paragraph)
         if free.isEmpty {
-            guard live.isEmpty else { throw KnowledgeTurn.Declined(why: "这一段是用户自己写的，不动") }
             guard !there.contains(where: { KnowledgeTable.mine($0[1].text)[KnowledgeTurn.place] != nil }) else {
                 throw KnowledgeTurn.Declined(why: "这一段用户删掉了，不再写")
             }
@@ -316,8 +316,8 @@ final class KnowledgeSettling {
         let said = try turn.saying(id)
         switch said.row["state"]?.text {
         case "pending", "waiting": return said.id
-        case "settled": throw Rejection(status: 409, message: "\(KnowledgeTurn.brief(KnowledgeTurn.shown(said.row)))已经长在树上了")
-        default: throw KnowledgeTurn.Declined(why: "\(KnowledgeTurn.brief(KnowledgeTurn.shown(said.row)))已经定了不上树")
+        case "settled": throw Rejection(status: 409, message: "\(KnowledgeTurn.brief(KnowledgeTurn.shown(said.row)))已经归入知识树")
+        default: throw KnowledgeTurn.Declined(why: "\(KnowledgeTurn.brief(KnowledgeTurn.shown(said.row)))已经定了不归入知识树")
         }
     }
 

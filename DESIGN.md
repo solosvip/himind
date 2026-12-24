@@ -12,7 +12,7 @@
 ```yaml
 字体:
   font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif   # 系统字体
-  font-serif: ui-serif, "New York", "Songti SC", "STSong", serif   # 编造的 PDF 页里的字
+  font-serif: ui-serif, "New York", "Songti SC", "STSong", serif   # 知识库里读的字（全应用只有知识库用宋体，因为它是拿来读的）；编造的 PDF 页里的字
   font-mono: ui-monospace, "SF Mono", Menlo, monospace   # 代码、路径
 
 字号:
@@ -176,6 +176,28 @@
   c-chatgpt-hover: "#2B2B2B"   # 它悬停时（黑底上盖灰看不出来，直接换一档）
   c-chatgpt-press: "#3D3D3D"   # 它按下时
 
+知识库（树和书页；2026-12-23 用户点头的样子）:
+  c-kb-ink: "#26332B"   # 老线、老叶的墨绿
+  c-kb-leaf-1: "#56745F"   # 叶子四档，从老到新
+  c-kb-leaf-2: "#6C9367"
+  c-kb-leaf-3: "#84B255"
+  c-kb-leaf-4: "#97D046"   # 最近更新的
+  c-kb-silk-1: "#527253"   # 根和枝的线：老的用墨绿（c-kb-ink），往新一档一档亮
+  c-kb-silk-2: "#74AB3C"
+  c-kb-silk-3: "#7FBD2E"   # 最近更新的
+  c-kb-green-text: "#3D7514"   # 最近更新的写成字（白底上 5.6:1）
+  c-kb-red: "#B23A24"   # 有争议、有误、还缺的：要当心的
+  c-kb-line: rgba(38, 51, 43, .16)   # 书页里的分隔线
+  c-kb-mark: "#E6F3D3"   # 主题页里点中的那一句垫的底
+  type-kb-h1: 900 40px/54px var(--font-serif)   # 主题页的题目
+  type-kb-gist: 400 21px/36px var(--font-serif)   # 题目下面那一段总结
+  type-kb-body: 400 18px/34px var(--font-serif)   # 主题页正文
+  type-kb-h2: 900 21px/32px var(--font-serif)   # 正文里的小节题
+  type-kb-item: 900 19px/27px var(--font-serif)   # 分支页一行的题目
+  type-kb-peek: 400 14px/23px var(--font-serif)   # 停上去那张小卡里的话
+  type-kb-group: 900 18px/24px var(--font-serif)   # 分支页每组上头那个名字
+  type-kb-limb: 900 56px/62px var(--font-serif)   # 分支页左边竖写的名字
+
 玻璃:
   wallpaper: radial-gradient(90% 70% at 8% 0%, #C9D9F6 0%, rgba(201, 217, 246, 0) 70%), radial-gradient(80% 60% at 92% 12%, #DCD3F3 0%, rgba(220, 211, 243, 0) 70%), radial-gradient(90% 60% at 30% 62%, #F6D6E2 0%, rgba(246, 214, 226, 0) 70%), radial-gradient(100% 60% at 70% 105%, #D2EDCF 0%, rgba(210, 237, 207, 0) 72%), #E6E6EE   # 原型用的桌面（正式版是真桌面）
   wallpaper-blue: radial-gradient(90% 80% at 10% 0%, #6E8FE8 0%, rgba(110, 143, 232, 0) 70%), radial-gradient(80% 70% at 95% 30%, #A07CE0 0%, rgba(160, 124, 224, 0) 70%), radial-gradient(100% 70% at 40% 110%, #3B5BC4 0%, rgba(59, 91, 196, 0) 70%), #5C6FC9   # 对照用的桌面：蓝紫
@@ -319,6 +341,7 @@
   h-row-actions: 32px   # 推文下面那一排（互动数，以后加上常用按钮）多高
   h-play: 52px   # 视频正中的播放按钮（深色半透明的圆，里面一个白三角）
   h-slide-go: 36px   # 多图左右滑的两颗圆箭头（深色半透明圆、白箭头）
+  h-kb-go: 36px   # 知识库提问框右边那颗圆按钮
   player-track: 4px   # 视频控制栏的进度条、音量条多粗
   player-thumb: 12px   # 进度条、音量条上的白圆钮
   player-volume-h: 104px   # 喇叭上面竖着的音量条（连胶囊）多高
@@ -424,7 +447,6 @@
   step-line: 28px   # 步骤之间的那一小段线
   h-tidy-row: 52px   # 整理备份清单的一行（标题、一行小字两行，加上下留白）；长列表先照它估
   h-ing-dim: 32px   # 编译那一步每一类内容一行
-  kb-list-w: 760px   # 知识库条目列表那一栏最宽
 
 零件的状态:
   disabled-opacity: .45   # 强调色底的按钮、开关不能点时整颗变淡（灰底的按钮不能点时是字变淡）
@@ -469,15 +491,18 @@
   t-tick: 90   # 时间轴横线：鼠标离开后缩回（鼠标在轴上时跟手、不过渡）
   t-stagger: 40   # 先后错开：一块里的东西比外框晚这么一点再动（详情的字比那一栏晚出来）
   t-breathe: 1400   # 状态小点呼吸一次
+  t-walk: 720   # 知识库里走进一层、走回来：线从原处走到新处
   ease-layout: linear(0, .059, .185, .328, .463, .582, .68, .758, .819, .866, .902, .928, .948, .962, .973, .981, .986, .99, .993, .995, 1)
   ease-control: cubic-bezier(.34, 1.25, .6, 1)
   ease-out: cubic-bezier(.2, .8, .2, 1)
+  ease-walk: cubic-bezier(.45, .02, .09, 1)   # 起步利落，落定时慢下来
   dur-layout: calc(var(--t-layout) * var(--motion-scale) * 1ms)
   dur-control: calc(var(--t-control) * var(--motion-scale) * 1ms)
   dur-swap: calc(var(--t-swap) * var(--motion-scale) * 1ms)
   dur-fast: calc(var(--t-fast) * var(--motion-scale) * 1ms)
   dur-tick: calc(var(--t-tick) * var(--motion-scale) * 1ms)
   dur-breathe: calc(var(--t-breathe) * var(--motion-scale) * 1ms)
+  dur-walk: calc(var(--t-walk) * var(--motion-scale) * 1ms)
 
 减少动态效果 @ @media (prefers-reduced-motion: reduce) | :root:
   motion-scale: .35
@@ -565,7 +590,7 @@ himind 是一间只属于你的安静图书馆：收进来的推文、文章、�
 
 六条原则：
 
-1. **内容是主角，界面退后。** 界面只用苹果的系统灰加一个强调色；强调色跟随系统设置（原型默认蓝），只出现在主按钮、链接、开关、焦点和侧栏导航的图标上；选中、悬停都是灰块，不用彩色。
+1. **内容是主角，界面退后。** 界面只用苹果的系统灰加一个强调色；强调色跟随系统设置（原型默认蓝），只出现在主按钮、链接、开关、焦点和侧栏导航的图标上；选中、悬停都是灰块，不用彩色。只有知识库另有一种颜色：它是一棵树，线和叶子用从墨绿到新绿的四档（越新越亮），有争议、有误、还缺的用暗红（2026-12-23 用户点头的样子）。
 2. **一个连续的空间，不是一页页翻。** 东西不会凭空出现或消失：详情从右边滑出、列表让位、关上滑回；换页记住看到哪，只更新变了的地方。
 3. **常用操作一步可达。** 标星、分类鼠标一指到就在，进知识库、复制给 AI、打开原帖在同一处的「更多」里，都能用键盘、右键、拖放完成。平时行上不摆按钮：摆着的是内容，不是工具（2026-12-22 用户定，界面整理第 02 张；先前是一排常驻）。
 4. **按真实规模设计。** 每个列表都按数据量放大一百倍来想：上千个作者、几十万条收藏也要好用。
@@ -601,6 +626,8 @@ himind 是一间只属于你的安静图书馆：收进来的推文、文章、�
 - **语义色**只用在小点和小图标上：完成绿、提醒橙、失败红、星标金；危险按钮是淡红底红字。
 - **来源原色**只在内容内部：推文里的链接、@ 和话题用 X 的链接蓝，小红书翻页点用小红书红。
 - 压在图片上的字（张数、时长）是深色半透明底白字（c-scrim）；看大图、看视频铺满窗口时是更深的底（c-viewer）。
+
+- **知识库的绿**（c-kb-*）只在知识库里：线和叶子照新旧分档，最近更新的写成字时用深一档的绿（c-kb-green-text，白底上过 4.5:1）。颜色不单独表意：新旧同时写着日期，有争议、有误同时写着字。
 
 ## 四、字
 

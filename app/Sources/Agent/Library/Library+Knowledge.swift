@@ -13,7 +13,7 @@ extension Library {
             if let body { file.body = body }
             return file.instructions(words)
         }
-        guard let body else { throw Rejection(status: 404, message: "这个拆解方向已经不在了") }
+        guard let body else { throw Rejection(status: 404, message: "找不到这个拆解方向，可能已被删除") }
         return words.filled(into: body)
     }
 
@@ -37,6 +37,24 @@ extension Library {
         var check = KnowledgeSplitCheck(material.text)
         let entries = split.entries.map { check.entry($0).passed }
         return (entries, check.refused)
+    }
+
+    /// 还没写进收藏文件夹的拆解结果接着写：一批一批，两批之间让别的先做。中途退出不丢，下回开库接着写
+    func fileMoreSplits() async {
+        guard !knowledge.filing.running else {
+            knowledge.filing.again = true
+            return
+        }
+        knowledge.filing.running = true
+        defer { knowledge.filing.running = false }
+        repeat {
+            knowledge.filing.again = false
+            var after: Int64? = 0
+            while let from = after {
+                await Task.yield()
+                after = knowledge.fileSplits(after: from)
+            }
+        } while knowledge.filing.again
     }
 
     // MARK: - 带原话的几页：看到以前先对
@@ -92,16 +110,16 @@ extension Library {
     private func knowledgeMaterial(_ key: String) throws -> KnowledgeMaterial {
         let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
         guard parts.count == 2, let item = try database.item(source: parts[0], sourceId: parts[1]) else {
-            throw Rejection(status: 404, message: "这条收藏已经不在了")
+            throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除")
         }
         return try knowledgeMaterial(item.id)
     }
 
     private func knowledgeMaterial(_ id: Int64) throws -> KnowledgeMaterial {
-        guard let item = try database.detailItem(id), let source = source(item.source) else { throw Rejection(status: 404, message: "这条收藏已经不在了") }
-        guard !item.needsCompletion else { throw Rejection(status: 409, message: "这条只存了链接，还没拿到内容") }
+        guard let item = try database.detailItem(id), let source = source(item.source) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
+        guard !item.needsCompletion else { throw Rejection(status: 409, message: "这条收藏目前只有链接，还没有内容") }
         let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
-        guard let raw = try existingRawData(in: folder) else { throw Rejection(status: 409, message: "这条收藏的原始数据不在文件夹里了") }
+        guard let raw = try existingRawData(in: folder) else { throw Rejection(status: 409, message: "这条收藏的原始数据已丢失") }
         // 不带译文、视频文字算：视频文字按视频一段段接在原文里，译文不算原文
         let contents = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone)
         // 带字幕的来源、电脑上的文件，视频不算要下载的文件，照适配器列的认（同 Library+Transcribe 的 videoFiles）

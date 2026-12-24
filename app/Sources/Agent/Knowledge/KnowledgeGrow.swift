@@ -19,29 +19,36 @@ extension KnowledgeTurn {
         return nil
     }
 
+    /// 提示里怎么称呼要找的那一处
+    private static func noun(_ levels: Set<Level>) -> String {
+        if levels == [.facet] { return "这个方面" }
+        if levels.contains(.topic) { return levels.count > 2 ? "这一项" : "这个主题" }
+        return "这个分支"
+    }
+
     /// 要的那一处得在树上、是这几层里的，不然说清楚
     func node(_ id: String?, _ levels: Set<Level>, _ what: String) throws -> (id: String, kind: Level, row: Row) {
         guard let id else { throw Rejection(status: 400, message: "没说\(what)是哪一个") }
         guard let found = try home(of: id) else {
             // AI 想的工夫里用户拿掉了：这一步不做，别的照做
-            if hand == .ai, let gone = try row(.nodes, id) { throw Declined(why: "「\(Self.name(gone))」用户已经拿掉了") }
-            throw Rejection(status: 404, message: "\(what)已经不在树上了")
+            if hand == .ai, let gone = try row(.nodes, id) { throw Declined(why: "「\(Self.name(gone))」用户已经删除") }
+            throw Rejection(status: 404, message: "找不到\(Self.noun(levels))，可能已被删除")
         }
-        guard levels.contains(found.kind) else { throw Rejection(status: 400, message: "\(what)放错了层") }
+        guard levels.contains(found.kind) else { throw Rejection(status: 400, message: "\(what)的层级不对") }
         return found
     }
 
     func claim(_ id: String?) throws -> (id: String, facet: String, row: Row) {
-        guard let id, let row = try row(.claims, id), let facet = row["facet"]?.text else { throw Rejection(status: 404, message: "没有这句说法") }
+        guard let id, let row = try row(.claims, id), let facet = row["facet"]?.text else { throw Rejection(status: 404, message: "找不到这条说法，可能已被删除") }
         guard row["gone_at"] ?? .null == .null else {
-            if hand == .ai { throw Declined(why: "\(Self.brief(Self.shown(row)))用户已经拿掉了") }
-            throw Rejection(status: 404, message: "这句说法已经不在树上了")
+            if hand == .ai { throw Declined(why: "\(Self.brief(Self.shown(row)))用户已经删除") }
+            throw Rejection(status: 404, message: "找不到这条说法，可能已被删除")
         }
         return (id, facet, row)
     }
 
     func saying(_ id: String?) throws -> (id: String, row: Row) {
-        guard let id, let row = try row(.sayings, id) else { throw Rejection(status: 404, message: "条目里没有这一句了") }
+        guard let id, let row = try row(.sayings, id) else { throw Rejection(status: 404, message: "找不到这条说法，可能已被删除") }
         return (id, row)
     }
 
@@ -127,8 +134,8 @@ extension KnowledgeTurn {
             FROM kb_entries e JOIN kb_items k ON k.id = e.item LEFT JOIN items i ON i.id = k.item_id LEFT JOIN item_previews p ON p.item_id = i.id
             WHERE e.id = ?
             """, [.text(entry)]).first?[0].text ?? ""
-        let who = author.isEmpty ? "这一条收藏" : author
-        return mark == .opinion ? "\(who)的看法" : "只有\(who)这么说"
+        if mark == .opinion { return author.isEmpty ? "个人观点" : "\(author)的个人观点" }
+        return author.isEmpty ? "仅一处来源" : "仅\(author)一处来源"
     }
 
     /// 条目里的一句撑着树上的一句：离开待归类，记成长到树上了。以前长在别处、那一处已经拿掉的，挪过来
@@ -137,7 +144,7 @@ extension KnowledgeTurn {
         let now: Row = ["claim": .text(claim), "relation": .text(relation.rawValue), "at": .text(stamp)]
         if let old = try row(.supports, saying) {
             if let there = old["claim"]?.text, let other = try row(.claims, there), other["gone_at"] ?? .null == .null {
-                throw Rejection(status: 409, message: "\(Self.brief(Self.shown(said)))已经长在树上了")
+                throw Rejection(status: 409, message: "\(Self.brief(Self.shown(said)))已经归入知识树")
             }
             try update(.supports, saying, now)
         } else {

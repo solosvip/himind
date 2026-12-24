@@ -1,0 +1,152 @@
+// 主干、分支、下级分支那一页：下面每一层一组。线和叶子画在画布上；组名、每一行是按钮，叠在上面。
+// 名单多长都行：只画看得见的那一截，滚到哪画到哪。
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { KnowledgeBranch } from '../../bridge';
+import { Icon } from '../../icons';
+import { fitCanvas, paint, type Scene } from '../../strands';
+import { AskBox } from './Around';
+import { layLimb, type LimbRow } from './limb';
+import { limbPicture } from './picture';
+import type { Target } from './plan';
+import { at, inks, sinceOf, useMeasure, useSize } from './view';
+import './limb.css';
+
+/** 画布一截一截地切：每截多高 */
+const TILE = 640;
+/** 提问框：窄一点、矮一点，在页面底下偏左（右边是一行行的字） */
+const ASK = { half: 170, height: 44, fromBottom: 66 };
+/** 每一页滚到哪了：回到这一页时还在原处 */
+const scrolled = new Map<string, number>();
+
+interface LimbViewProps {
+  page: KnowledgeBranch;
+  now: string;
+  onOpen(target: Target): void;
+}
+
+function Tile({ scene, index, width, height }: { scene: Scene; index: number; width: number; height: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const ctx = fitCanvas(ref.current!, width, height);
+    const top = index * TILE;
+    ctx.translate(0, -top);
+    paint(ctx, scene, { top, bottom: top + height });
+  }, [scene, index, width, height]);
+  return <canvas ref={ref} className="kt-tile" style={{ top: index * TILE, width, height }} aria-hidden />;
+}
+
+function Row({ row, left, reach, onOpen }: { row: LimbRow; left: number; reach: number; onOpen(target: Target): void }) {
+  const style = { top: row.y, left, '--kt-reach': `${reach}px` } as CSSProperties;
+  if (row.more) {
+    const { node, count } = row.more;
+    return (
+      <button type="button" className="kt-row kt-more part-focus" style={style} onClick={() => onOpen({ kind: 'node', id: node.id })}>
+        <b>
+          还有 {count} 个<Icon name="chevronR" size="sm" />
+        </b>
+      </button>
+    );
+  }
+  const { topic } = row;
+  return (
+    <button
+      type="button"
+      className="kt-row part-focus"
+      data-soft={!topic.written || undefined}
+      style={style}
+      onClick={() => onOpen({ kind: 'topic', id: topic.id })}
+    >
+      <span className="kt-row-text">
+        <b>{topic.name}</b>
+        {topic.line && <i>{topic.line}</i>}
+      </span>
+      <span className="kt-row-count">
+        {!topic.written && <span>{`${topic.items} 条收藏 · 还没写`}</span>}
+        {topic.written && topic.marks.confirmed > 0 && <span>{`已证实 ${topic.marks.confirmed}`}</span>}
+        {topic.written && topic.marks.wrong > 0 && <span data-wrong>{`有误 ${topic.marks.wrong}`}</span>}
+      </span>
+    </button>
+  );
+}
+
+export function LimbView({ page, now, onOpen }: LimbViewProps) {
+  const [ref, size] = useSize();
+  const measure = useMeasure();
+  const since = sinceOf(now);
+  const limbed = useMemo(() => (size && size.width > 0 ? layLimb(page, size, measure, since) : null), [page, size, measure, since]);
+  const scene = useMemo(() => limbed && limbPicture(limbed, inks(), now), [limbed, now]);
+  const id = page.node.id;
+  const [top, setTop] = useState(0);
+  const ready = limbed !== null;
+
+  // 换了一处、或排好了第一遍：滚回上次看到的地方。离开时再记一次：滚动事件晚一拍，点得快就没记上
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const box = ref.current!;
+    box.scrollTop = scrolled.get(id) ?? 0;
+    setTop(Math.floor(box.scrollTop / TILE) * TILE);
+    return () => void scrolled.set(id, box.scrollTop);
+  }, [id, ready, ref]);
+
+  // 看得见的那一截，上下各多画一截
+  const from = top - TILE;
+  const to = top + TILE + (size?.height ?? 0);
+  const tiles = limbed
+    ? Array.from({ length: Math.ceil(limbed.height / TILE) }, (_, i) => i).filter((i) => (i + 1) * TILE > from && i * TILE < to)
+    : [];
+  const [down, setDown] = useState(false);
+
+  return (
+    <div className="kt kt-limb">
+      <div
+        className="kt-scroll"
+        ref={ref}
+        data-down={down || undefined}
+        style={limbed ? ({ '--kt-face': `${limbed.faceX}px` } as CSSProperties) : undefined}
+        onScroll={(event) => {
+          const now = event.currentTarget.scrollTop;
+          scrolled.set(id, now);
+          // 跨过一截才重画一回
+          setTop(Math.floor(now / TILE) * TILE);
+          setDown(now > 8);
+        }}
+      >
+        {limbed && scene && (
+          <div className="kt-field" style={{ width: limbed.width, height: limbed.height }}>
+            {tiles.map((i) => (
+              <Tile key={i} scene={scene} index={i} width={limbed.width} height={Math.min(TILE, limbed.height - i * TILE)} />
+            ))}
+            {limbed.names.map(({ node, count, left, y }) => (
+              <button
+                key={node.id}
+                type="button"
+                className="kt-group part-focus"
+                style={at(left, y)}
+                onClick={() => onOpen({ kind: 'node', id: node.id })}
+              >
+                <span>{node.name}</span>
+                {count > 5 && <small>{count}</small>}
+              </button>
+            ))}
+            {limbed.rows
+              .filter((row) => row.y > from && row.y < to)
+              .map((row) => (
+                <Row key={row.key} row={row} left={limbed.textLeft} reach={limbed.faceX - 40 - limbed.textLeft} onOpen={onOpen} />
+              ))}
+          </div>
+        )}
+      </div>
+      <h2 className="kt-limb-name" data-long={page.node.name.length > 6 || undefined}>
+        {page.node.name}
+      </h2>
+      {limbed && limbed.per > 1 && <p className="kt-say">{`一根线 = ${limbed.per} 条收藏`}</p>}
+      {limbed && size && (
+        <AskBox
+          cx={Math.min(limbed.faceX + 70, size.width - ASK.half - 24)}
+          stone={{ half: ASK.half, height: ASK.height, top: size.height - ASK.fromBottom }}
+          hint={`在「${page.node.name}」里提问`}
+        />
+      )}
+    </div>
+  );
+}

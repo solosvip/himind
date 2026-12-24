@@ -70,10 +70,8 @@ export const INBOX = '收件箱';
 export const inInbox = (page: Page) => page.source === INBOX;
 export const inboxPage = (): Page => ({ source: INBOX, path: [] });
 
-/** 知识库也不是哪个来源，自己算一页（第 34 张工单）：{ source: KB, path: [] 全部条目 | [CATEGORY, 分类名] | [KB_TYPE, 条目类型] }。
- *  知识库的分类和收藏的分类是两套（一个条目只在一个分类里），path 里写分类的名字 */
+/** 知识库也不是哪个来源，自己算一页：{ source: KB, path: [] 知识树 | ['node', 编号] 一个主干、分支、下级分支 }。 */
 export const KB = '知识库';
-export const KB_TYPE = '类型';
 
 export const inKb = (page: Page) => page.source === KB;
 export const kbPage = (path: readonly string[] = []): Page => ({ source: KB, path });

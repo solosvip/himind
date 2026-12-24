@@ -23,7 +23,7 @@ extension KnowledgeStore {
     /// 新拆的在前
     func entries(direction id: String, group: String? = nil, offset: Int, limit: Int) throws -> Knowledge.Entries {
         let files = try directions.list()
-        guard let direction = files.first(where: { $0.id == id }) else { throw Rejection(status: 404, message: "没有这个拆解方向了") }
+        guard let direction = files.first(where: { $0.id == id }) else { throw Rejection(status: 404, message: "找不到这个拆解方向，可能已被删除") }
         try regroup(direction)
         var groups: [Knowledge.Entries.Group]?
         if direction["group"] != nil {
@@ -114,7 +114,7 @@ extension KnowledgeStore {
         let files = try directions.list()
         guard let row = try rows("FROM kb_entries e WHERE e.id = ? AND e.removed_at IS NULL", [.text(id)]).first,
             let head = try heads([row], files, whole: true).first else {
-            throw Rejection(status: 404, message: "这个条目已经不在知识库里了")
+            throw Rejection(status: 404, message: "找不到这个条目，可能已被删除")
         }
         let edited = Self.edited(row), kept = Self.read([KeptMedia].self, row.row["media"]) ?? []
         let thumbs = try head.item.id.map { try previews.thumbs(item: $0, urls: kept.map { $0.cover ?? $0.url }) } ?? [:]
@@ -132,7 +132,7 @@ extension KnowledgeStore {
     }
 
     private func ref(_ direction: String?, _ files: [DirectionFile]) -> Knowledge.DirectionRef {
-        files.first { $0.id == direction }?.ref ?? .init(id: direction ?? "", name: "不在了的方向", icon: "list")
+        files.first { $0.id == direction }?.ref ?? .init(id: direction ?? "", name: "已删除的方向", icon: "list")
     }
 
     /// 别的收藏里相近的：撑着同一句说法的最近，再是同一面、同一个主题的
@@ -163,7 +163,7 @@ extension KnowledgeStore {
             ?? database.rows("SELECT id FROM kb_items WHERE item_id IS NULL AND source = ? AND source_id = ? ORDER BY id DESC LIMIT 1", identity)
                 .first?[0].integer
         guard let known, let item = try items([known])[known] else {
-            guard let item = try unsplit(source: source, sourceId: sourceId) else { throw Rejection(status: 404, message: "没有这条收藏") }
+            guard let item = try unsplit(source: source, sourceId: sourceId) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
             return .init(item: item, entries: [], none: [], topics: [], waiting: 0)
         }
         let files = try directions.list()

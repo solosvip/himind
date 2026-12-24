@@ -1,0 +1,74 @@
+// 一个主题的一页（后台那边是 KnowledgeTopicMessages.swift）。
+import { hand, item, kind, mark, marks, origin, quote, ref } from './parts';
+import { count, flag, list, maybe, oneOf, record, text, texts, time, type Read } from './reader';
+
+export const facet = record({ id: text, name: text, updatedAt: time });
+export type Facet = Read<typeof facet>;
+
+/** 撑着一句说法的一处：哪个条目里的哪一句 */
+const support = record({
+  claim: text,
+  entry: text,
+  title: text,
+  /** 哪条收藏（key，这一页的 sources 里有） */
+  item: text,
+  /** 同一句、补充、相反 */
+  relation: oneOf('same', 'adds', 'against'),
+  text,
+  from: maybe(origin),
+  who: maybe(text),
+  stake: maybe(text),
+  quotes: list(quote),
+  /** 用户把这个条目移出知识库了 */
+  removed: maybe(flag),
+});
+export type Support = Read<typeof support>;
+
+/** 树上的一句说法 */
+const claim = record({
+  id: text,
+  facet: text,
+  kind,
+  text,
+  mark,
+  why: text,
+  supports: list(support),
+  checked: list(record({ url: text, says: text, on: text })),
+  editedFields: list(text),
+  /** 用户改过的那几栏，AI 原来写的是什么 */
+  ai: maybe(texts),
+});
+export type Claim = Read<typeof claim>;
+
+const paragraph = record({
+  id: text,
+  facet: maybe(text),
+  by: hand,
+  /** 标准 MD，[^s…] 放在那句说法撑着的话后面 */
+  text,
+  stale: maybe(flag),
+});
+export type Paragraph = Read<typeof paragraph>;
+
+export const topic = record({
+  id: text,
+  name: text,
+  line: maybe(text),
+  items: count,
+  written: flag,
+  starred: flag,
+  marks,
+  updatedAt: time,
+  path: list(ref),
+  facets: list(facet),
+  sources: list(item),
+  voices: count,
+  claims: list(claim),
+  paragraphs: list(paragraph),
+  gaps: list(record({ id: text, text, why: text })),
+  related: list(record({ topic: ref, why: text, by: hand })),
+  history: list(record({ turn: text, at: time, text })),
+  editedFields: list(text),
+  ai: maybe(texts),
+});
+export type Topic = Read<typeof topic>;

@@ -1,9 +1,8 @@
-# 网页检查：知识库（第 1 段第 34 张工单；browserCheck.sh 拼进来跑，接在 media.sh 后面、用 browserCheck.sh 里的 open_shell 和 $S）。
-# 知识库、进知识库、后台任务这一段后台还没有（本地模型、本地处理搜索第 04、06 张起接上了后台，平时也有，这里只看照新原型的样子）：正式版里藏着，只在检查里（?sources=all）用新原型的编造数据看（docs/adr/0007）。
+# 网页检查：进知识库和后台任务（第 1 段第 34 张工单；browserCheck.sh 拼进来跑，接在 media.sh 后面、用 browserCheck.sh 里的 open_shell 和 $S）。
+# 知识库那几页（知识树、分支、左栏）在 knowledge.sh。进知识库的小窗接的还是假外框编的内容：正式版里藏着，只在检查里（?sources=all）露出来（docs/adr/0007）。
 # 新原型的几条改写过来：入库只用键盘（焦点在窗口里、↩ 是蓝色按钮、标签框里回车是加标签、Tab 只在窗口里转、三步一样高按钮不跳）、
-# 入库生成的条目（推文的标题不是半句话、刚入库的在最上面）、后台任务（点开列出是哪几条、点一条去看、重新抓取）、本地模型一行一个、本地处理说得对、
-# 命令面板（打「知识库」回车是去知识库、进过的那条写「查看知识库条目」、按 L 直接去看）、目录（分栏时收在按钮里、铺满时在左边）。
-# 还有：侧栏的知识库（分类、条目类型、展开看条目、新建分类、拖动排序）、条目页（来源、相关、复制条目路径、回到原文）、撤销入库、几条一起进、拖到侧栏的知识库上。
+# 入库生成的条目（推文的标题不是半句话）、后台任务（点开列出是哪几条、点一条去看、重新抓取）、本地模型一行一个、本地处理说得对、
+# 命令面板（打「知识库」回车是去知识库、进过的那条写「查看知识库条目」）。还有：撤销入库、几条一起进、拖到侧栏的知识库上。
 # 等后台回话才画出来的一律用 expect。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 
@@ -15,15 +14,6 @@ window.__k = (() => {
   const S = window.__shell, F = () => window.__fakeShell, $ = S.$, $$ = S.$$;
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const lead = () => $('.sb-nav [data-kb]');
-  const rows = () => $$('.list-pane .kb-row');
-  const ids = () => rows().map((r) => Number(r.dataset.id));
-  const open = () => Number($('.list-pane .kb-row[data-selected]')?.dataset.id ?? 0);
-  const d = (sel) => $(`.detail-pane .detail-body:not(.detail-ghost) ${sel}`);
-  const dd = (sel) => $$(`.detail-pane .detail-body:not(.detail-ghost) ${sel}`);
-  const scope = (key) => $(`.sb-scope [data-scope="${key}"]`);
-  const dirs = () => $$('.sb-scope .sb-kb-dir').map((one) => one.dataset.sort);
-  const dir = (name) => $(`.sb-scope .sb-kb-dir[data-sort="${name}"]`);
-  const count = (el) => Number(el?.querySelector('.nav-row-count')?.textContent ?? NaN);
   const item = (id) => F().items.find((one) => one.id === Number(id));
   const rowOf = (id) => $(`.list-pane [data-item-id="${id}"]`);
   const toasts = () => $$('.toast:not([data-leaving]) .toast-message').map((t) => t.textContent);
@@ -44,7 +34,7 @@ window.__k = (() => {
   const xy = (el, dx = 0, dy = 0) => { const r = el.getBoundingClientRect(); return `${Math.round(r.left + r.width / 2 + dx)} ${Math.round(r.top + r.height / 2 + dy)}`; };
   // Esc 按在焦点所在的地方（ab press 会让后台浏览器当页面藏起来了：设置页就不再隔一会儿去要进度）
   const esc = () => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
-  return { esc, wait, lead, rows, ids, open, d, dd, scope, dirs, dir, count, item, rowOf, toasts, toastAct, menu, pick, typeInto, keyOn, sheet, step, primary, foot, inSheet, sheetTitle, fresh, xy };
+  return { esc, wait, lead, item, rowOf, toasts, toastAct, menu, pick, typeInto, keyOn, sheet, step, primary, foot, inSheet, sheetTitle, fresh, xy };
 })();
 true
 JS
@@ -52,7 +42,7 @@ JS
 K=window.__k
 }
 
-if section 1 知识库页和条目页; then
+if section 1 正式版里藏着; then
 # —— 正式版里藏着
 open_shell "?sources=all&live"
 expect "照正式版的样子（?live）：列表照常" "$S.rows().length > 0 && !!$S.selected()"
@@ -72,74 +62,7 @@ open_kb
 expect "侧栏最上面是「知识库」，在「收藏」那一节上面，图标是强调色" "!!$K.lead() && $K.lead().compareDocumentPosition($S.\$('.sb-nav [data-source=x]')) === Node.DOCUMENT_POSITION_FOLLOWING && getComputedStyle($K.lead().querySelector('.nav-row-lead')).color === $S.color('--c-accent')"
 expect "侧栏底部写着后台在做的：AI 正在整理几条、几条抓取失败" "(() => { const t = [...document.querySelectorAll('.sb-task-row')].map((r) => r.textContent); return t.length === 2 && /^AI 正在整理 \d+ 条$/.test(t[0]) && /^\d+ 条抓取失败$/.test(t[1]); })()"
 
-# —— 知识库那一页（照新原型 知识库.js）
-ab eval "$K.lead().click()" >/dev/null
-expect "点「知识库」：标题「全部条目」，列出全部条目，自动打开第一条" "$S.title().startsWith('全部条目') && $K.rows().length >= 8 && $K.open() === $K.ids()[0] && $K.d('.en-title')?.textContent === $K.rows()[0].querySelector('.kb-row-title').textContent"
-check "「知识库」那一行是选着的（淡的那种），侧栏下半截换成知识库的：全部条目、分类、条目类型；没有收藏的那几节" "$K.lead().dataset.selected === 'quiet' && !!$K.scope('') && $K.count($K.scope('')) === $K.rows().length && $K.dirs().length >= 5 && !!$K.scope('类型/深度参考') && !$S.\$('.sb-scope [data-scope=\"作者\"]')"
-check "条目一行：类型、分类、收录于哪天；衬线标题；两行摘要" "(() => { const r = $K.rows()[0]; return /^收录于 /.test(r.querySelector('.kb-row-top > span:last-child').textContent) && getComputedStyle(r.querySelector('.kb-row-title')).fontFamily.includes('serif') && r.querySelector('.kb-row-abs').textContent.length > 0; })()"
-ab eval "window.__dir = $K.dirs().find((one) => $K.count($K.dir(one).querySelector('.nav-row')) >= 2); $K.dir(window.__dir).querySelector('.nav-row').click()" >/dev/null
-expect "点一个分类：标题是分类名，只列这个分类的条目" "$S.title().startsWith(window.__dir) && $K.rows().length === $K.count($K.dir(window.__dir).querySelector('.nav-row')) && $K.rows().every((r) => r.querySelector('.kb-row-top').textContent.includes(window.__dir))"
-ab eval "$K.scope('类型/产品档案').click()" >/dev/null
-expect "点一种条目类型：只列这种的" "$S.title().startsWith('产品档案') && $K.rows().length === $K.count($K.scope('类型/产品档案')) && $K.rows().every((r) => r.querySelector('.kb-row-top').textContent.startsWith('产品档案'))"
-check "没进到「‹」里（侧栏里换是平级的，和收藏的分类一样）" "!$S.\$('.list-pane [data-act=back]')"
-ab eval "$K.dir(window.__dir).querySelector('.sb-tog').click()" >/dev/null
-expect "点分类右边的小箭头：下面列出这个分类的条目" "$K.dir(window.__dir).querySelectorAll('.sb-kb-leaf').length === $K.count($K.dir(window.__dir).querySelector('.nav-row')) && $K.dir(window.__dir).querySelector('.sb-tog').getAttribute('aria-expanded') === 'true'"
-ab eval "window.__leaf = Number($K.dir(window.__dir).querySelectorAll('.sb-kb-leaf')[1].dataset.entry); $K.dir(window.__dir).querySelectorAll('.sb-kb-leaf')[1].click()" >/dev/null
-expect "点展开的一条：右边打开它，侧栏里这一条亮着" "$K.d('.en-title')?.textContent === document.querySelector('.sb-kb-leaf[data-entry=\"' + window.__leaf + '\"]').textContent && document.querySelector('.sb-kb-leaf[data-entry=\"' + window.__leaf + '\"]').getAttribute('aria-current') === 'true'"
-ab eval "$K.dir(window.__dir).querySelector('.sb-tog').click()" >/dev/null
-expect "再点小箭头：收起来" "!$K.dir(window.__dir).querySelector('.sb-kb-leaf')"
-
-# 新建分类
-ab eval "$S.\$('.sb-scope [data-new-dir]').click()" >/dev/null
-expect "点分类那一节的「＋」：最后多一个起名字的框，焦点在里面" "document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('.sb-scope')"
-ab eval "window.__dirs0 = $K.dirs().length; $K.typeInto(document.activeElement, '读书笔记'); $K.keyOn(document.activeElement, 'Enter')" >/dev/null
-expect "起名回车：「读书笔记」排在分类最后，去了这个分类（空的，说怎样才会有）" "$K.dirs().at(-1) === '读书笔记' && $K.dirs().length === window.__dirs0 + 1 && $S.title().startsWith('读书笔记') && !!$S.\$('.list-pane .empty-state') && $K.dir('读书笔记').querySelector('.sb-tog').disabled"
-
-# 拖动排序（知识库的分类是另一套顺序）
-sort_kb() { # 第几个分类，往下拖几像素
-  local from=$(ab eval "$K.xy($K.dir($K.dirs()[$1]).querySelector('.nav-row'), -40)"); from=${from//\"/}
-  local x=${from% *} y=${from#* } k
-  ab mouse move $x $y >/dev/null; ab mouse down >/dev/null
-  for k in 1 2 3 4 5 6 7 8; do ab mouse move $x $(( y + $2 * k / 8 )) >/dev/null; done
-  ab mouse up >/dev/null
-  sleep 0.6
-}
-# 新建完侧栏滚到了最后那个分类：先滚回第一个，按得到它
-ab eval "window.__order = $K.dirs(); $K.dir(window.__order[0]).scrollIntoView({ block: 'center' })" >/dev/null
-sleep 0.2
-gap=$(ab eval "Math.round($S.box($K.dir($K.dirs()[1])).top - $S.box($K.dir($K.dirs()[0])).top)")
-sort_kb 0 $(( gap * 2 ))
-expect "第一个分类往下拖两行高：落到第三个，后台存了这个顺序" "JSON.stringify($K.dirs()) === JSON.stringify([window.__order[1], window.__order[2], window.__order[0], ...window.__order.slice(3)]) && window.__fakeShell.sent.some((m) => m.type === 'request' && m.path === '/v1/kb/dirs/order')"
-
-# —— 条目页
-ab eval "$K.scope('').click()" >/dev/null
-expect "回到全部条目" "$S.title().startsWith('全部条目') && $K.open() > 0"
-ab eval "window.__src = $K.ids().find((id) => !!document.querySelector('.kb-row[data-id=\"' + id + '\"] .kb-src')); document.querySelector('.kb-row[data-id=\"' + window.__src + '\"]').click()" >/dev/null
-expect "打开一条：上面一行是类型和分类、衬线大标题、标签、来源、摘要、正文、最后是相关条目" "$K.open() === window.__src && !!$K.d('.en-top') && !!$K.d('.en-tags') && !!$K.d('.en-source') && !!$K.d('.en-abstract') && !!$K.d('.md-body') && !!$K.d('.en-related')"
-check "详情工具栏：左边是类型和分类（不写文件名），右边有目录、复制条目路径、回到原文、更多" "!!$K.d('[data-act=copy]') && !!$K.d('[data-act=source]') && $K.d('.tb-h-name')?.textContent === document.querySelector('.kb-row[data-id=\"' + window.__src + '\"] .kb-row-top > :nth-child(2)').textContent"
-ab eval "$K.d('[data-act=copy]').click()" >/dev/null
-expect "点复制：复制的是这一条的 .md 文件在哪（给 AI 读），右下角说一声" "/\\/知识库\\/.+\\.md$/.test(window.__fakeShell.sent.filter((m) => m.type === 'copy').at(-1)?.text ?? '') && $K.toasts().includes('已复制条目路径，可粘贴给 AI 读取')"
-ab eval "window.__rel = $K.dd('.en-rel').length; $K.dd('.en-rel')[0]?.click()" >/dev/null
-expect "点一个相关条目：右边换成那一条，列表里那一行选着（和新原型一样原地换，不记一步）" "window.__rel > 0 && $K.open() !== window.__src && $K.open() > 0 && $K.d('.en-title')?.textContent === document.querySelector('.kb-row[data-selected] .kb-row-title').textContent"
-ab eval "document.querySelector('.kb-row[data-id=\"' + window.__src + '\"]').click()" >/dev/null
-expect "点回刚才那条" "$K.open() === window.__src"
-# 目录：分栏时收在工具栏的按钮里，铺满时在左边
-check "分栏时左边不放目录（太窄），工具栏有目录按钮" "!$K.d('.toc-side') && !!$K.d('.tb .toc-button')"
-ab eval "$K.d('.tb .toc-button').click()" >/dev/null
-expect "点工具栏的目录按钮：弹出小目录，第一项是摘要、最后是相关，中间是正文各节" "(() => { const t = $S.\$\$('.toc-pop .toc-link').map((a) => a.textContent); return t[0] === '摘要' && t.at(-1) === '相关' && t.length > 3; })()"
-ab eval "$K.esc()" >/dev/null
-ab eval "$S.fullKey()" >/dev/null
-expect "铺满：左边是目录" "$S.detail() === 'full' && !!$K.d('.toc-side') && $K.d('.toc-side').getBoundingClientRect().width > 0 && $K.d('.tb .toc-button').getAttribute('aria-pressed') === 'true'"
-ab eval "$S.fullKey()" >/dev/null
-expect "再按一次回到分栏" "$S.detail() !== 'full'"
-# 回到原文
-ab eval "$K.d('[data-act=source]').click()" >/dev/null
-expect "点「回到原文」：去那条收藏所在的来源，打开它" "!$S.title().startsWith('全部条目') && Number($S.selected()?.dataset.itemId ?? 0) > 0 && $K.item($S.selected().dataset.itemId)?.kb === window.__src"
-check "那条收藏的详情最底下的书本按下了，悬停写着入了哪一条" "(() => { const b = $S.\$('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]'); \
-  return b?.getAttribute('aria-pressed') === 'true' && b.dataset.tip.startsWith('已入库 · 查看「'); })()"
-ab eval "$S.hit('KeyL', 'l')" >/dev/null
-expect "进过知识库的那条按 L：直接去看它的条目，不弹入库窗口" "$S.title().startsWith('全部条目') && $K.open() === window.__src && !$K.sheet()"
-no_page_errors "知识库：知识库页和条目页"
+no_page_errors "知识库：正式版里藏着"
 fi
 
 if section 2 进知识库; then
@@ -190,7 +113,9 @@ ab eval "(() => {
   watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] });
   $K.sheet().focus(); $K.keyOn($K.sheet(), 'Enter'); return true; })()" >/dev/null
 expect "按 ↩：等于点「确认并编译」，到第 2 步，七类内容一行行打勾" "window.__step2.rows === 7 && window.__step2.apart.length > 0"
-expect "七行勾完、编好了到第 3 步：预览编好的条目（标题、标签、来源、摘要、正文）" "$K.step() === 2 && !!$S.\$('.ing-preview .en-title') && [...document.querySelectorAll('.ing-preview .en-tags span')].some((t) => t.textContent === '#长记忆')"
+expect "七行勾完、编好了到第 3 步：预览编好的条目（标题不是半句话、标签、来源、摘要、正文）" "$K.step() === 2 \
+  && $S.\$('.ing-preview .en-title')?.textContent === '会议录音直接拖进去，3 分钟出纪要和待办清单' \
+  && [...document.querySelectorAll('.ing-preview .en-tags span')].some((t) => t.textContent === '#长记忆')"
 check "第 2 步窗口一样高，按钮没跳" "window.__step2.foot.every((y) => y === window.__h0) || JSON.stringify([window.__h0, window.__step2.foot])"
 check "打了勾的和还在等的，字的左边对齐（打勾时字不往右跳）" "Math.max(...window.__step2.apart) < 0.5 || JSON.stringify(window.__step2.apart)"
 check "第 3 步窗口一样高，按钮没跳" "$K.foot() === window.__h0"
@@ -202,6 +127,8 @@ ab eval "$K.keyOn($K.sheet(), 'Enter')" >/dev/null
 expect "按 ↩ 确认入库：窗口关掉，这条进了知识库，提示条「已入库到「…」」带撤销和查看" "!$K.sheet() && $K.item(window.__t).kb !== undefined && $K.toasts().some((t) => /^已入库到「.+」$/.test(t))"
 check "留在原处没跳走；详情最底下的「进知识库」按下了" \
   "$S.title() === '全部推文' && $S.\$('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]')?.getAttribute('aria-pressed') === 'true'"
+check "详情最底下那颗书本悬停写着入了哪一条（防：只按下了、不知道进到哪去了）" \
+  "$S.\$('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]')?.dataset.tip.startsWith('已入库 · 查看「')"
 # 提示条自己 4 秒也会走：量的是撤完马上走，不是等它到点。让页面自己记它几时走的（机器忙时，光两句命令之间就过了 2 秒）
 ab eval "(() => {
   const at = Date.now(), shown = () => $K.toasts().some((t) => t.startsWith('已入库到'));
@@ -220,14 +147,10 @@ ab eval "$K.pick('进知识库')" >/dev/null
 expect "点行上「更多」里的「进知识库」：也弹这个窗口，判断好了" "!!$K.sheet() && $K.step() === 0 && !!$S.\$('.ing-judge')"
 ab eval "$K.primary().click()" >/dev/null
 expect "确认编译到第 3 步" "$K.step() === 2"
-# 名单晚到（机器慢时后台说「知识库变了」以后再要名单，点「查看」时还没回来）：先停住，点了「查看」再放
-ab eval "$pace.hold('kbRead'); $K.primary().click()" >/dev/null
+ab eval "$K.primary().click()" >/dev/null
 expect "入库" "!$K.sheet() && $K.item(window.__t).kb !== undefined && $K.toasts().some((t) => t.startsWith('已入库到'))"
 ab eval "$K.toastAct('已入库到', '查看')" >/dev/null
-expect "点提示条的「查看」：先到知识库，名单还没回来（检查自己的准备）" "$S.title().startsWith('全部条目')"
-ab eval "$pace.release('kbRead')" >/dev/null
-expect "提示条的「查看」：去知识库，刚入库的在最上面、开着，标题不是半句话（防：名单还没刷新，刚入库的那条一打开就被当成没了关掉）" "$S.title().startsWith('全部条目') && $K.ids()[0] === $K.item(window.__t).kb && $K.open() === $K.ids()[0] && $K.d('.en-title')?.textContent === '会议录音直接拖进去，3 分钟出纪要和待办清单'"
-check "条目的来源是那条推文" "$K.d('.en-source')?.textContent.includes('推文')"
+expect "提示条的「查看」：去知识库（条目页做出来以前先到知识树）" "$S.title().startsWith('知识树') && !$K.sheet()"
 no_page_errors "知识库：进知识库"
 fi
 
@@ -279,7 +202,7 @@ expect "⌘K 没打字：开着的这条有「进知识库」（L）" "[...docum
 ab eval "$K.typeInto(document.querySelector('.command-input'), 'zsk')" >/dev/null
 expect "打 zsk：第一行是去「知识库」" "document.querySelector('.command-palette .palette-row .palette-t')?.textContent === '知识库'"
 ab eval "$K.keyOn(document.querySelector('.command-input'), 'Enter')" >/dev/null
-expect "回车：去了知识库，没有弹入库窗口" "$S.title().startsWith('全部条目') && !$K.sheet() && !document.querySelector('.command-palette')"
+expect "回车：去了知识库，没有弹入库窗口" "$S.title().startsWith('知识树') && !$K.sheet() && !document.querySelector('.command-palette')"
 
 # 文章：进过知识库的，那一行「更多」里是「查看知识库条目」，点了去看它（行上不写「已入库」，界面整理第 05 张）
 ab eval "$S.\$('.sb-nav [data-source=wechat]').click()" >/dev/null
@@ -293,7 +216,7 @@ expect "入库了，窗口关掉，那一行还是原来的样子（防：行上
 ab eval "$K.rowOf(window.__a).querySelector('.item-row-menu').click()" >/dev/null
 expect "那一行「更多」里是「查看知识库条目」，不再是「进知识库」（防：同一篇又进一回）" "$K.menu().includes('查看知识库条目') && !$K.menu().includes('进知识库')"
 ab eval "$K.pick('查看知识库条目')" >/dev/null
-expect "点「查看知识库条目」：去看它的条目" "$S.title().startsWith('全部条目') && $K.open() === $K.item(window.__a).kb"
+expect "点「查看知识库条目」：去知识库，没有弹入库窗口" "$S.title().startsWith('知识树') && !$K.sheet()"
 no_page_errors "知识库：几条一起进、拖、命令面板、文章"
 fi
 

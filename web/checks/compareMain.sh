@@ -138,10 +138,10 @@ open_files='document.querySelector(".sb-nav [data-source=file]").click()'
 files_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=file]\")"
 file_ready='!!document.querySelector(".file-detail .md-table") && !!document.querySelector(".detail-pane .toc-button")
   && document.querySelectorAll("[data-row=file]").length > 1 && [...document.querySelectorAll(".md-img")].every((i) => i.complete)'
-# 知识库（第 34 张工单）：这一段藏着，?sources=all 才露出来；等条目列表和自动打开的第一条（相关、目录按钮）都画好
+# 知识库：这一段藏着，?sources=all 才露出来；打开是知识树，等名字排好、画布画上了
 open_kb='document.querySelector(".sb-nav [data-kb]").click()'
 kb_ready="$win_ready && !!document.querySelector(\".sb-nav [data-kb]\")"
-entry_ready='document.querySelectorAll(".kb-row").length > 1 && !!document.querySelector(".kb-entry .en-related") && !!document.querySelector(".detail-pane .toc-button")'
+tree_ready='document.querySelectorAll(".kt-name").length > 10 && document.querySelector(".kt-canvas").width > 0'
 # 进知识库的窗口：打开第一条推文按 L，等判断回来（第 1 步的五项都摆好）
 press_l='window.dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", bubbles: true, cancelable: true }))'
 judge_ready='document.querySelectorAll(".ing-field").length === 5 && !!document.querySelector(".ing-rel-row")'
@@ -191,7 +191,7 @@ shot_scenes=(
   "窗口-Reddit评论|1440x900|index.html?sources=all|$reddit_ready|$open_reddit;;$to_comments|$reddit_shown"
   "窗口-文件|1440x900|index.html?sources=all|$files_ready|$open_files|$file_ready"
   "窗口-视频放不了|1440x900|index.html?sources=all&live|$win_ready|$drop_avi|$cannot_ready"
-  "窗口-知识库|1440x900|index.html?sources=all|$kb_ready|$open_kb|$entry_ready"
+  "窗口-知识库|1440x900|index.html?sources=all|$kb_ready|$open_kb|$tree_ready"
   "窗口-搜索全部来源|1440x900|index.html?sources=all|$wechat_ready|$search_all|$all_ready"
   "窗口-进知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$judge_ready"
   "窗口-浮出侧栏|1280x800|index.html|$win_ready|$open_row;;mouse 600,400;;mouse 2,400|document.querySelector(\".win\")?.dataset.peek === \"in\""

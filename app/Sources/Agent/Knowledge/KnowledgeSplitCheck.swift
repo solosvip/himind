@@ -40,9 +40,9 @@ struct KnowledgeSplitCheck {
 
     /// 整份交得对不对（方向在不在库里另说）
     static func validate(_ split: Knowledge.Split) throws {
-        guard !split.entries.isEmpty || split.none?.isEmpty == false else { throw Rejection(status: 400, message: "没有条目，也没说为什么没有可拆的") }
+        guard !split.entries.isEmpty || split.none?.isEmpty == false else { throw Rejection(status: 400, message: "没有拆出条目，也没有说明原因") }
         guard split.entries.allSatisfy({ !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-            throw Rejection(status: 400, message: "有一份条目没写标题")
+            throw Rejection(status: 400, message: "有一个条目没有标题")
         }
     }
 
@@ -65,7 +65,7 @@ struct KnowledgeSplitCheck {
                 for quote in claim.quotes where kept(quote) == nil { refused.append(.init(text: quote, why: Self.missing)) }
                 return (claim, found)
             }
-            refused.append(.init(text: claim.text, why: claim.quotes.isEmpty ? "没引原话" : Self.missing))
+            refused.append(.init(text: claim.text, why: claim.quotes.isEmpty ? "没有引用原文" : Self.missing))
             return nil
         }
         let quotes = entry.quotes.compactMap { quote -> KeptQuote? in
@@ -78,7 +78,7 @@ struct KnowledgeSplitCheck {
                      stake: stake?.isEmpty == false ? stake : nil, fields: fields, body: body, media: media, quotes: quotes, claims: claims)
     }
 
-    private static let missing = "原文里找不到这句原话"
+    private static let missing = "原文中没有这句话"
 
     /// 原文里的那一句（空白、标点照原文的）；AI 在外面多包了一对引号的，去掉再找
     private func kept(_ quote: String) -> KeptQuote? {
