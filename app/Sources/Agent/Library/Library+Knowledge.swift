@@ -24,6 +24,9 @@ extension Library {
         return .init(key: key, text: material.head.text + "\n\n" + material.text.body, version: material.text.version)
     }
 
+    /// 一条收藏开头那几行（谁写的、哪天发的、网址）；彻底删了的没有原件，读不出来
+    func knowledgeHead(of key: String) throws -> KnowledgeHead { try knowledgeMaterial(key).head }
+
     /// 拆好了一份：原话核对过的存进知识库
     func storeSplit(_ split: Knowledge.Split) throws -> Knowledge.SplitReply {
         let material = try knowledgeMaterial(split.item)

@@ -33,7 +33,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .sayings: ["id", "entry", "position", "text", "kind", "origin", "who", "quotes", "state", "waiting", "why"]
         case .nodes:
             ["id", "kind", "parent", "position", "name", "line", "takes", "excludes", "starred", "mine", "created_at", "updated_at", "gone_at", "gone_to"]
-        case .claims: ["id", "facet", "position", "text", "kind", "mark", "why", "checked", "mine", "updated_at", "gone_at"]
+        case .claims: ["id", "facet", "position", "text", "kind", "mark", "why", "checked", "mine", "updated_at", "gone_at", "unused"]
         case .supports: ["saying", "claim", "relation", "at"]
         case .paragraphs: ["id", "topic", "facet", "position", "text", "mine", "stale", "updated_at", "gone_at"]
         case .gaps: ["id", "topic", "position", "text", "why", "filled_at"]
@@ -49,7 +49,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .entries: ["item", "position", "quotes", "updated_at"]
         case .sayings: ["position", "quotes"]
         case .nodes: ["position", "updated_at"]
-        case .claims: ["position", "updated_at"]
+        case .claims: ["position", "updated_at", "unused"]
         case .paragraphs: ["position", "stale", "updated_at"]
         case .gaps: ["position"]
         case .directions: ["position"]

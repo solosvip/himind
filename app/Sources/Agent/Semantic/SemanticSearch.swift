@@ -106,11 +106,30 @@ actor SemanticSearch {
         paused.isEmpty ? nil : paused.joined(separator: "、")
     }
 
-    /// 每一种段里意思上最像的几条。算不成（向量服务出错、起不来，读语义索引出错）只记日志、回空的：关键词搜到的照样排（规格：两样都管用）
-    private func closest(_ q: String, kinds: [Kind], scope: ItemPages.Scope, comments: Bool) async -> [Ranked] {
+    /// 按意思找到的一段：哪条收藏、写着什么
+    struct Near: Sendable, Equatable {
+        var item: Int64
+        var text: String
+    }
+
+    /// 沉淀查证时，找用户别的收藏里像是在说同一件事的几段，每条收藏最多一段。后台慢慢做的：不叫别的本地模型让路，要等它们的这一回就不找；
+    /// 没开语义搜索、一段都没算好、算不成的，回空的
+    func near(_ text: String, limit: Int) async throws -> [Near] {
+        guard await setup.usable(), try await library.semanticReady(), !(await setup.needsUpdate()), await setup.wouldWait() == nil else { return [] }
+        let matches = await closest(text, kinds: [.text], scope: .init(source: nil), comments: false, urgent: false).first?.matches ?? []
+        var found: [Near] = []
+        for match in matches.prefix(limit) {
+            if let passage = try await library.semanticPassage(item: match.item, seq: match.seq) { found.append(.init(item: match.item, text: passage.text)) }
+        }
+        return found
+    }
+
+    /// 每一种段里意思上最像的几条。算不成（向量服务出错、起不来，读语义索引出错）只记日志、回空的：关键词搜到的照样排（规格：两样都管用）。
+    /// urgent 是有人在搜（见 SemanticSetup.vectors）
+    private func closest(_ q: String, kinds: [Kind], scope: ItemPages.Scope, comments: Bool, urgent: Bool = true) async -> [Ranked] {
         do {
             var queries: [[Float]] = []
-            for kind in kinds { queries.append(try await setup.vectors([q], instruction: kind.instruction, urgent: true)[0]) }
+            for kind in kinds { queries.append(try await setup.vectors([q], instruction: kind.instruction, urgent: urgent)[0]) }
             // 先记上这一回在用：之前排的「闲着放掉」这时到点也不放（不然跟上一半那一整块没了）
             uses += 1
             try await refresh(dimensions: queries[0].count)
@@ -120,7 +139,7 @@ actor SemanticSearch {
                 Ranked(kind: kind, matches: matrix.best(query, comments: comments, media: kind.media, among: allowed, limit: Self.candidates))
             }
         } catch {
-            AgentLog.write("按意思搜：这一回只排关键词搜到的：\(error)")
+            AgentLog.write("按意思搜：这一回没算成\(urgent ? "，只排关键词搜到的" : "")：\(error)")
             return []
         }
     }

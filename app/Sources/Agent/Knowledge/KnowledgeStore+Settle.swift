@@ -5,9 +5,10 @@ import Foundation
 extension KnowledgeStore {
     func settle(_ settle: Knowledge.Settle, at: Date) throws -> Knowledge.SettleReply {
         var reply = Knowledge.SettleReply(turn: "", made: [:], refused: [])
-        let turn = try turn(.ai, at: at, entry: settle.entry, model: settle.model) { turn in
-            guard try turn.row(.entries, settle.entry) != nil else { throw Rejection(status: 404, message: "没有这个条目：\(settle.entry)") }
-            let work = KnowledgeSettling(turn)
+        let writes = settle.entry == nil
+        let turn = try turn(.ai, at: at, entry: settle.entry, model: settle.model, writes: writes) { turn in
+            if let entry = settle.entry, try turn.row(.entries, entry) == nil { throw Rejection(status: 404, message: "没有这个条目：\(entry)") }
+            let work = KnowledgeSettling(turn, writes: writes)
             for (index, step) in settle.ops.enumerated() {
                 do { try work.run(step) } catch let refusal as KnowledgeTurn.Declined {
                     reply.refused.append(.init(at: index, why: refusal.why))
@@ -52,13 +53,6 @@ extension KnowledgeStore {
         }
     }
 
-    /// 引的说法变过、等着重写的主题，先变的在前
-    func stale() throws -> [String] {
-        try database.rows("""
-            SELECT p.topic FROM kb_paragraphs p JOIN kb_nodes t ON t.id = p.topic WHERE p.stale = 1 AND p.gone_at IS NULL AND t.gone_at IS NULL
-            GROUP BY p.topic ORDER BY MIN(t.updated_at), p.topic
-            """).compactMap { $0[0].text }
-    }
 }
 
 /// 一回里的几步。临时的名（$1）建出来就换成真的号；用到没建成的那一步，也一起不做
@@ -66,6 +60,8 @@ final class KnowledgeSettling {
     typealias Step = Knowledge.Settle.Step
 
     private let turn: KnowledgeTurn
+    /// 照树上的说法写正文的一回
+    private let writes: Bool
     private(set) var made: [String: String] = [:]
     /// 没做成的几步起的名
     private var missing: Set<String> = []
@@ -74,8 +70,14 @@ final class KnowledgeSettling {
     /// 说法动过的几面、写过的几面：动过没重写的，那一段记成要重写
     private var moved: [String] = []
     private var written: Set<String> = []
+    /// 字真的换了的几面，照先后；其中头一回有正文的，和整页头一回有正文的主题
+    private var reworded: [String] = []
+    private var opened: Set<String> = []
+    private var bare: Set<String> = []
+    /// 重写以前引着的几句：换了字以后哪一段都没引的，重新轮到写
+    private var left: Set<String> = []
 
-    init(_ turn: KnowledgeTurn) { self.turn = turn }
+    init(_ turn: KnowledgeTurn, writes: Bool = false) { (self.turn, self.writes) = (turn, writes) }
 
     func run(_ step: Step) throws {
         try turn.database.execute("SAVEPOINT step")
@@ -92,12 +94,24 @@ final class KnowledgeSettling {
         }
     }
 
-    /// 几步都做完了：没重写的几段记成要重写，更新记录补上重写过的几面
+    /// 几步都做完了：没重写的几段记成要重写，更新记录补上写过的几面。归类时顺手写的不另说：那一句已经写着补充了哪一面
     func finish() throws {
         for facet in moved where !written.contains(facet) { try turn.stale(facet: facet) }
-        for facet in written.subtracting(moved).sorted() {
+        for claim in left.sorted() { try turn.reconsider(ifUncited: claim) }
+        var topics: [String] = [], first: [String: String] = [:], again: [String: String] = [:]
+        for facet in reworded where writes || !moved.contains(facet) {
             guard let topic = try turn.topic(ofFacet: facet), !fresh.contains(topic) else { continue }
-            try turn.did(topic, .edit, "重写「\(turn.name(of: facet))」")
+            if !topics.contains(topic) { topics.append(topic) }
+            let name = "「\(try turn.name(of: facet))」"
+            if opened.contains(facet) { first[topic, default: ""] += name } else { again[topic, default: ""] += name }
+        }
+        for topic in topics {
+            if bare.contains(topic) {
+                try turn.did(topic, .edit, "写成正文")
+                continue
+            }
+            if let names = first[topic] { try turn.did(topic, .edit, "写成\(names)的正文") }
+            if let names = again[topic] { try turn.did(topic, .edit, "重写\(names)") }
         }
     }
 
@@ -118,11 +132,25 @@ final class KnowledgeSettling {
             return id
         case .facet:
             let topic = try turn.node(try real(step.topic), [.topic], "主题").id, name = try named(step.name)
-            return try turn.child(of: topic, .facet, named: name) ?? turn.grow(.facet, under: topic, name: name)
+            if let there = try turn.child(of: topic, .facet, named: name) { return there }
+            // 「从哪开始」这样它自己加的一面：用户改了名字的还是那一面，删掉了的不再加
+            if step.first == true, let old = try turn.database.rows("""
+                SELECT id, gone_at FROM kb_nodes WHERE parent = ? AND kind = 'facet' AND name = ? ORDER BY gone_at IS NOT NULL LIMIT 1
+                """, [.text(topic), .text(name)]).first {
+                guard old[1] == .null else { throw KnowledgeTurn.Declined(why: "「\(name)」用户已经删除") }
+                return old[0].text
+            }
+            return try turn.grow(.facet, under: topic, name: name, first: step.first == true)
         case .claim: return try claim(step)
         case .support: return try support(step)
         case .check: return try check(step)
         case .write: return try write(step)
+        case .unused:
+            let claim = try turn.claim(try real(step.claim))
+            guard let why = step.why, !why.isEmpty else { throw Rejection(status: 400, message: "没说为什么没写进正文") }
+            // 页上还引着的（用户自己写的段里有），就是写进去了
+            try turn.update(.claims, claim.id, ["unused": .text(turn.isCited(claim.id, onPageOf: claim.facet) ? "" : why)])
+            return claim.id
         case .line:
             let topic = try turn.node(try real(step.topic), [.topic], "主题").id
             try turn.update(.nodes, topic, ["line": .text(Self.unmarked(try text(step.text))), "updated_at": .text(turn.stamp)])
@@ -180,7 +208,10 @@ final class KnowledgeSettling {
         let claim = try turn.claim(try real(step.claim)), said = try saying(step.said), relation = step.relation ?? .same
         try turn.hold(claim.id, by: said, relation)
         // 又有一条这么说，话没变，不用重写；补了东西的、说得相反的要
-        if relation == .same { try turn.bump(facet: claim.facet) } else { try touched(claim.facet) }
+        if relation == .same { try turn.bump(facet: claim.facet) } else {
+            try turn.reconsider(claim.id)
+            try touched(claim.facet)
+        }
         let text = KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row))
         guard let topic = try turn.topic(ofFacet: claim.facet), !fresh.contains(topic) else { return claim.id }
         switch relation {
@@ -203,6 +234,7 @@ final class KnowledgeSettling {
         try turn.update(.claims, claim.id, values)
         guard old != mark.rawValue || corrected else { return claim.id }
         try turn.stale(citing: claim.id, onPageOf: claim.facet)
+        try turn.reconsider(claim.id)
         try touched(claim.facet)
         let text = KnowledgeTurn.brief(corrected ? words ?? "" : KnowledgeTurn.shown(claim.row))
         guard let topic = try turn.topic(ofFacet: claim.facet), !fresh.contains(topic) else { return claim.id }
@@ -225,14 +257,21 @@ final class KnowledgeSettling {
     private func write(_ step: Step) throws -> String {
         let facet = try turn.node(try real(step.facet), [.facet], "这一面").id, text = try text(step.text)
         guard let topic = try turn.topic(ofFacet: facet) else { throw Rejection(status: 404, message: "这一面没有主题") }
-        for cite in KnowledgePage.cited(text) {
+        let cited = KnowledgePage.cited(text)
+        for cite in cited {
             guard try turn.claim(cite).facet == facet || turn.topic(ofFacet: turn.claim(cite).facet) == topic else {
                 throw Rejection(status: 400, message: "引了一句不在这个主题里的说法：\(cite)")
             }
         }
-        let there = try turn.database.rows("SELECT id, mine, gone_at FROM kb_paragraphs WHERE facet = ? AND text != '' ORDER BY position, id", [.text(facet)])
-        let live = there.filter { $0[2] == .null }, free = live.filter { KnowledgeTable.mine($0[1].text)["text"] == nil }.compactMap { $0[0].text }
-        let id = free.first ?? KnowledgeID.new(.paragraph)
+        let there = try turn.database.rows("SELECT id, mine, gone_at, text FROM kb_paragraphs WHERE facet = ? AND text != '' ORDER BY position, id",
+            [.text(facet)])
+        let live = there.filter { $0[2] == .null }, own = live.filter { KnowledgeTable.mine($0[1].text)["text"] == nil }, free = own.compactMap { $0[0].text }
+        let id = free.first ?? KnowledgeID.new(.paragraph), same = own.count == 1 && own[0][3].text == text
+        if !written.contains(facet), !same {
+            if live.isEmpty { opened.insert(facet) }
+            if try turn.database.rows("SELECT 1 FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL LIMIT 1", [.text(topic)]).isEmpty { bare.insert(topic) }
+            reworded.append(facet)
+        }
         if free.isEmpty {
             guard !there.contains(where: { KnowledgeTable.mine($0[1].text)[KnowledgeTurn.place] != nil }) else {
                 throw KnowledgeTurn.Declined(why: "这一段用户删掉了，不再写")
@@ -241,10 +280,13 @@ final class KnowledgeSettling {
             try turn.insert(.paragraphs, ["id": .text(id), "topic": .text(topic), "facet": .text(facet), "position": last, "text": .text(text),
                 "updated_at": .text(turn.stamp)])
         } else {
-            try turn.update(.paragraphs, id, ["text": .text(text), "stale": .integer(0), "updated_at": .text(turn.stamp)])
+            // 一个字没变的，只把「要重写」去掉
+            try turn.update(.paragraphs, id, same ? ["stale": .integer(0)] : ["text": .text(text), "stale": .integer(0), "updated_at": .text(turn.stamp)])
             for other in free.dropFirst() { try turn.update(.paragraphs, other, ["gone_at": .text(turn.stamp)]) }
         }
-        try turn.bump(facet: facet)
+        for cite in cited { try turn.update(.claims, cite, ["unused": .text("")]) }
+        for old in own { left.formUnion(KnowledgePage.cited(old[3].text ?? "")) }
+        if !same { try turn.bump(facet: facet) }
         written.insert(facet)
         return id
     }

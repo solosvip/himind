@@ -91,12 +91,13 @@ extension KnowledgeTurn {
 
     // MARK: - 添
 
-    /// 添一处。用户添的名字、收什么都算用户写的，AI 那几栏空着
-    func grow(_ kind: Level, under parent: String?, name: String, takes: String? = nil, excludes: String? = nil) throws -> String {
+    /// 添一处，排在最后；first 是排在最前头。用户添的名字、收什么都算用户写的，AI 那几栏空着
+    func grow(_ kind: Level, under parent: String?, name: String, takes: String? = nil, excludes: String? = nil, first: Bool = false) throws -> String {
         let id = KnowledgeID.new(kind == .facet ? .facet : .node)
-        let words = ["name": name, "takes": takes, "excludes": excludes].compactMapValues { $0 }
-        var row: Row = ["id": .text(id), "kind": .text(kind.rawValue), "parent": parent.map(SQLite.Value.text) ?? .null,
-            "position": try next(.nodes, "parent", parent),
+        let words = ["name": name, "takes": takes, "excludes": excludes].compactMapValues { $0 }, above = parent.map(SQLite.Value.text) ?? .null
+        let place = try first ? database.rows("SELECT COALESCE(MIN(position), 1) - 1 FROM kb_nodes WHERE parent IS ?", [above])[0][0]
+            : next(.nodes, "parent", parent)
+        var row: Row = ["id": .text(id), "kind": .text(kind.rawValue), "parent": above, "position": place,
                         "created_at": .text(stamp), "updated_at": .text(stamp)]
         if hand == .user {
             row["name"] = .text("")
@@ -192,6 +193,41 @@ extension KnowledgeTurn {
         }
     }
 
+    // MARK: - 写没写进正文（kb_claims.unused）
+
+    /// 那一页现在的字里有没有引着它；own 是只看用户自己写的几段
+    func isCited(_ claim: String, onPageOf facet: String?, own: Bool = false) throws -> Bool {
+        guard let topic = try topic(ofFacet: facet) else { return false }
+        return try database.rows("SELECT text, mine FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL", [.text(topic)]).contains { found in
+            let mine = KnowledgeTable.mine(found[1].text)["text"]
+            return KnowledgePage.cited(mine ?? (own ? "" : found[0].text ?? "")).contains(claim)
+        }
+    }
+
+    /// 没写进正文的一句变了样，原来的理由不算数了，重新轮到写
+    func reconsider(_ claim: String) throws {
+        if let unused = try row(.claims, claim)?["unused"]?.text, !unused.isEmpty { try update(.claims, claim, ["unused": .null]) }
+    }
+
+    /// 写着写进正文了，可那一页哪一段都没引它的，重新轮到写
+    func reconsider(ifUncited claim: String) throws {
+        guard let row = try row(.claims, claim), row["gone_at"] ?? .null == .null, row["unused"] == .text("") else { return }
+        if try !isCited(claim, onPageOf: row["facet"]?.text) { try update(.claims, claim, ["unused": .null]) }
+    }
+
+    /// 用户挪过来的一句：这一面还没写过它，重新轮到写。用户自己写的段里已经引着的不用
+    func reconsider(moved claim: String, to facet: String) throws {
+        try update(.claims, claim, ["unused": isCited(claim, onPageOf: facet, own: true) ? .text("") : .null])
+    }
+
+    /// 用户自己写的一段里引着的几句：就算写进去了
+    func used(_ text: String, on topic: String?) throws {
+        for claim in KnowledgePage.cited(text) {
+            guard let row = try row(.claims, claim), row["gone_at"] ?? .null == .null, try self.topic(ofFacet: row["facet"]?.text) == topic else { continue }
+            try update(.claims, claim, ["unused": .text("")])
+        }
+    }
+
     // MARK: - 待归类
 
     /// 条目里的一句换个去处：放进哪一格、长到树上、放回去重新归、不上树。离开的那一格空了就收掉
@@ -234,6 +270,11 @@ extension KnowledgeTurn {
             }
         }
         try update(.nodes, facet, ["gone_at": .text(stamp), "gone_to": into.map(SQLite.Value.text) ?? .null])
+        // 整页一句说法都没有了：本来就不装说法的几面（「从哪开始」）跟着收掉，它讲的都没了
+        guard let topic = row["parent"]?.text, try database.rows("""
+            SELECT 1 FROM kb_nodes f JOIN kb_claims c ON c.facet = f.id AND c.gone_at IS NULL WHERE f.parent = ? AND f.gone_at IS NULL LIMIT 1
+            """, [.text(topic)]).isEmpty else { return }
+        for other in try children(of: topic, .facet) { try sweep(facet: other.id) }
     }
 
     /// 面都走了、用户又没在上面写过什么的主题收掉。into：东西去了哪个主题，还缺的、连着的跟过去
