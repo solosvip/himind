@@ -1,0 +1,51 @@
+/* 写作方法（定稿 走向一.html 的「读」那一页）：第一句放大，「」挂在字的外面；右边窄栏是来源和数。 */
+.kb-read {
+  --wall-col-min: var(--kb-card-col);
+  --wall-col-w: var(--kb-read-w);
+  --wall-col-max: var(--kb-read-w);
+  --wall-cols-max: 1;
+  --wall-vgap: var(--kb-read-gap);
+  --wall-apart: var(--kb-read-apart);
+  --wall-pad: var(--sp-24);
+}
+.kb-read[data-sections] { --wall-lead: var(--kb-read-lead); }
+
+.kb-op { position: absolute; box-sizing: border-box; container-type: inline-size; }
+.kb-op-in { display: grid; grid-template-columns: minmax(0, var(--kb-quote-w)) var(--kb-aside-w); column-gap: var(--kb-aside-gap); }
+.kb-op-open {
+  display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text);
+  text-align: left; cursor: pointer;
+}
+.kb-op q { display: block; position: relative; quotes: none; font: var(--type-kb-op); text-wrap: pretty; overflow-wrap: anywhere; }
+.kb-op q::before { content: '「'; position: absolute; right: 100%; }
+.kb-op q::after { content: '」'; }
+.kb-op-open:hover q { color: var(--c-kb-green-text); }
+
+.kb-op-rate { display: grid; grid-template-columns: var(--kb-rate-w) auto; align-items: center; gap: var(--kb-s14); margin-top: var(--kb-s14); }
+.kb-op-rate em { font: var(--type-kb-tally); font-style: normal; font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.kb-op-rate em b { font-weight: 600; color: var(--c-text); }
+.kb-rate { display: flex; align-items: center; height: var(--sp-16); }
+/* 一根线从一个点起，末尾一片叶子 */
+.kb-rate i { position: relative; height: 1.5px; background: var(--c-kb-silk-2); }
+.kb-rate i::before {
+  content: ''; position: absolute; left: 0; top: calc(50% - var(--kb-s5) / 2); width: var(--kb-s5); height: var(--kb-s5); border-radius: 50%;
+  background: inherit;
+}
+.kb-rate svg { flex: none; width: var(--kb-s14); height: var(--sp-8); rotate: 90deg; margin-left: calc(var(--kb-s5) / -2); fill: var(--c-kb-leaf-3); }
+
+.kb-op-why { display: block; margin-top: var(--sp-12); font: var(--type-kb-raw); text-wrap: pretty; }
+.kb-op aside { padding-top: var(--sp-8); }
+.kb-op dl {
+  display: grid; grid-template-columns: var(--sp-20) auto; justify-content: start; gap: var(--sp-4) var(--kb-s10); margin: var(--sp-8) 0 0 var(--sp-24);
+  font: var(--type-kb-tally); font-variant-numeric: tabular-nums;
+}
+.kb-op dt { color: var(--c-text-2); }
+.kb-op dd { margin: 0; }
+
+/* 窄了：来源和数挪到下面 */
+@container (max-width: 620px) {
+  .kb-op-in { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-12); }
+  .kb-op-rate { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+  .kb-op aside { padding-top: 0; }
+  .kb-op dl { grid-template-columns: repeat(2, var(--sp-20) auto); margin-left: var(--sp-24); }
+}

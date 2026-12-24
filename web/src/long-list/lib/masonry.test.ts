@@ -98,3 +98,20 @@ describe('视频网格：一排排对齐（第 33 张工单）', () => {
     expect(layoutWall(0, 1000, GRID, () => 200).height).toBe(GRID.top);
   });
 });
+
+describe('分段的墙（知识库的提示词照用途分组）', () => {
+  const spec: WallSpec = { ...SPEC, lead: 76, apart: 64, least: 2 };
+  const hs = [300, 100, 120, 200];
+  const wall = layoutWall(hs.length, 800, spec, (i) => hs[i]!, new Set([0, 2]));
+  it('新的一段从同一条线重新排起，和上一段最长那一列隔开（防两组的卡片咬在一起）', () => {
+    expect(wall.spots[2]!.col).toBe(0);
+    expect(wall.spots[2]!.y).toBe(SPEC.top + 300 + 64);
+    expect(wall.spots[3]!.y).toBe(wall.spots[2]!.y);
+  });
+  it('左边给段的名字空出一栏', () => {
+    expect(wall.spots[0]!.x).toBe(SPEC.pad + 76);
+  });
+  it('再窄也不少于两列', () => {
+    expect(columnsFor(320, spec).cols).toBe(2);
+  });
+});
