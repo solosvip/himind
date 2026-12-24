@@ -73,7 +73,7 @@ export function WaitingPage({ shell, waiting, onMore, onOpenItem, onOpenTopic }:
             <div>
               <h2 className="kb-shelf">
                 <span>{group.name}</span>
-                <small>{group.rows.filter((row) => !done.has(row.id)).length}</small>
+                <small>{group.rows.length}</small>
               </h2>
             </div>
             <div>

@@ -3,6 +3,7 @@
 .kb-wt-group { display: grid; grid-template-columns: var(--kb-shelf-w) minmax(0, 1fr); margin-bottom: var(--kb-shelf-gap); }
 
 .kb-wt { display: grid; grid-template-columns: minmax(0, var(--kb-wt-src)) var(--kb-wt-gap) minmax(0, 1fr); align-items: start; margin-bottom: var(--sp-48); }
+.kb-wt:last-child { margin-bottom: 0; }
 .kb-wt-src { display: grid; gap: var(--sp-16); margin: 0; padding: 0; list-style: none; }
 .kb-wt-src li { height: var(--kb-wt-row); overflow: hidden; }
 .kb-wt-src button {
@@ -19,7 +20,7 @@
 .kb-wt-mid { align-self: stretch; min-width: 0; }
 .kb-wt-mid > svg { display: block; overflow: visible; }
 .kb-wt-line { fill: none; stroke: var(--c-kb-ink); stroke-width: 1; opacity: .5; }
-.kb-wt-leaf { fill: var(--c-block); stroke: var(--c-kb-mark-ok); stroke-width: 1; stroke-dasharray: 3 3; }
+.kb-wt-leaf { fill: var(--c-block); stroke: var(--c-kb-say); stroke-width: 1; stroke-dasharray: 3 2; }
 .kb-wt-seed { fill: var(--c-block); stroke: var(--c-kb-mark-ok); stroke-width: 1; }
 .kb-wt-mid[data-state='done'] .kb-wt-line { stroke: var(--c-kb-silk-2); opacity: .9; }
 .kb-wt-mid[data-state='done'] .kb-wt-seed { fill: var(--c-kb-silk-2); stroke: none; }
@@ -51,6 +52,7 @@
 @container kbwait (max-width: 660px) {
   .kb-wt-group { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-16); }
   .kb-wt-group .kb-shelf { position: static; writing-mode: horizontal-tb; }
+  .kb-wt-group .kb-shelf small { margin: 0 0 0 var(--sp-8); }
   .kb-wt { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-16); }
   .kb-wt-mid { display: none; }
   .kb-wt-to { padding-top: 0; }
