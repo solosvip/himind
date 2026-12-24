@@ -189,7 +189,7 @@ export function Article(props: ArticleProps) {
       {editing?.kind === 'title' && editing.id === topic.id ? (
         <TitleInput value={topic.name} draft={editing.draft} onSave={(name) => void rename(name)} onCancel={() => stopEditing(topic.id)} />
       ) : (
-        <h1>{topic.name}</h1>
+        <h1 data-walk={topic.id}>{topic.name}</h1>
       )}
       <p className="tp-gist">{topic.line ?? (topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。')}</p>
       <div className="tp-tally">

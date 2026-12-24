@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import type { KnowledgeBranch } from '../../bridge';
 import { Icon } from '../../icons';
 import { fitCanvas, paint, type Scene } from '../../strands';
+import { showWalkPage } from '../../walk';
 import { AskBox } from './Around';
 import { layLimb, type LimbRow } from './limb';
 import { limbPicture } from './picture';
@@ -57,7 +58,7 @@ function Row({ row, left, reach, onOpen }: { row: LimbRow; left: number; reach: 
       onClick={() => onOpen({ kind: 'topic', id: topic.id })}
     >
       <span className="kt-row-text">
-        <b>{topic.name}</b>
+        <b data-walk={topic.id}>{topic.name}</b>
         {topic.line && <i>{topic.line}</i>}
       </span>
       <span className="kt-row-count">
@@ -88,6 +89,14 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
     return () => void scrolled.set(id, box.scrollTop);
   }, [id, ready, ref]);
 
+  // 换页时从这一页走出去、走进来（排在滚回原处之后）
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const field = root.current?.querySelector('.kt-field');
+    if (!field || !scene) return;
+    return showWalkPage({ id, root: root.current!, origin: field, scene });
+  }, [id, scene]);
+
   // 看得见的那一截，上下各多画一截
   const from = top - TILE;
   const to = top + TILE + (size?.height ?? 0);
@@ -97,7 +106,7 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
   const [down, setDown] = useState(false);
 
   return (
-    <div className="kt kt-limb">
+    <div className="kt kt-limb" ref={root}>
       <div
         className="kt-scroll"
         ref={ref}
@@ -124,7 +133,7 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
                 style={at(left, y)}
                 onClick={() => onOpen({ kind: 'node', id: node.id })}
               >
-                <span>{node.name}</span>
+                <span data-walk={node.id}>{node.name}</span>
                 {count > 5 && <small>{count}</small>}
               </button>
             ))}
@@ -136,7 +145,7 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
           </div>
         )}
       </div>
-      <h2 className="kt-limb-name" data-long={page.node.name.length > 6 || undefined}>
+      <h2 className="kt-limb-name" data-walk={id} data-long={page.node.name.length > 6 || undefined}>
         {page.node.name}
       </h2>
       {limbed && limbed.per > 1 && <p className="kt-say">{`一根线 = ${limbed.per} 条收藏`}</p>}

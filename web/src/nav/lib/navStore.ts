@@ -62,9 +62,20 @@ let state = start(first());
 write(PAGE_KEY, state.page);
 const listeners = new Set<() => void>();
 
+const leaving = new Set<(from: Page, to: Page) => void>();
+
+/** 换页以前叫一声：这时画面还是走之前那一页（知识库走进去的过渡在这时拍下它） */
+export function navBeforeChange(watch: (from: Page, to: Page) => void) {
+  leaving.add(watch);
+  return () => void leaving.delete(watch);
+}
+
 function set(next: NavState | null): boolean {
   if (!next || next === state) return false;
-  if (pageKey(next.page) !== pageKey(state.page)) write(PAGE_KEY, next.page);
+  if (pageKey(next.page) !== pageKey(state.page)) {
+    for (const watch of leaving) watch(state.page, next.page);
+    write(PAGE_KEY, next.page);
+  }
   state = next;
   for (const listener of listeners) listener();
   return true;

@@ -14,6 +14,8 @@ open_topic() {
   ab wait --fn "document.querySelectorAll('.kt-limb .kt-row').length > 3" >/dev/null 2>&1 || true
   ab eval "document.querySelector('.kt-limb .kt-row${1:-:not([data-soft])}:not(.kt-more)').click()" >/dev/null
   ab wait --fn "!!document.querySelector('.tp-art h1')" >/dev/null 2>&1 || true
+  # 走进来有过渡：等它走完再量、再拍
+  ab wait --fn "!document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
 }
 # 三栏两两压着的、左右出了页面的
 tp_crowded="(() => {

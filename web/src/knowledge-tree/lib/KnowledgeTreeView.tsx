@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { KnowledgeTree } from '../../bridge';
 import { fitCanvas, paint } from '../../strands';
+import { showWalkPage } from '../../walk';
 import { AskBox, Intro, Legend } from './Around';
 import type { Stem } from './arrange';
 import { dateLabels } from './dates';
@@ -46,9 +47,21 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek }: KnowledgeTre
   // 窗口一变、数据一换，茎挪了地方：卡收掉
   useEffect(() => hush, [grown, hush]);
 
+  const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!grown || !scene) return;
-    paint(fitCanvas(canvas.current!, grown.width, grown.height), shown ? litScene(scene, grown, shown, inks().silk[2]) : scene);
+    const seen = shown ? litScene(scene, grown, shown, inks().silk[2]) : scene;
+    paint(fitCanvas(canvas.current!, grown.width, grown.height), seen);
+    return showWalkPage({
+      id: '',
+      root: root.current!,
+      origin: canvas.current!,
+      scene: seen,
+      spot: (id) => {
+        const stem = grown.stems.find((one) => one.target.id === id || one.leaves.some((leaf) => leaf.target.id === id));
+        return stem ? [stem.x, stem.y - stem.tall / 2] : null;
+      },
+    });
   }, [grown, scene, shown]);
 
   const spot = (stem: Stem, leaf: string | null) => ({ key: `${stem.key}~${leaf ?? ''}`, stem: stem.key, leaf });
@@ -62,7 +75,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek }: KnowledgeTre
   const box = ref.current;
 
   return (
-    <div className="kt">
+    <div className="kt" ref={root}>
       <div className="kt-scroll" ref={ref}>
         {grown && (
           <div className="kt-field" data-hot={hot ? '' : undefined} style={{ width: grown.width, height: grown.height }} onKeyDown={escape}>
@@ -74,6 +87,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek }: KnowledgeTre
                   key={stem.key}
                   type="button"
                   className="kt-name part-focus"
+                  data-walk={stem.target.id}
                   data-hot={hot === stem || undefined}
                   style={{
                     ...at(stem.x, stem.nameY),
@@ -97,6 +111,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek }: KnowledgeTre
                 key={trunk.trunk}
                 type="button"
                 className="kt-trunk part-focus"
+                data-walk={grown.plan.trunks[trunk.trunk]!.id}
                 data-hot={hot?.trunk === trunk.trunk || undefined}
                 style={{ ...at(trunk.x, trunk.bottom), fontSize: grown.trunkSize }}
                 onClick={() => onOpen({ kind: 'node', id: grown.plan.trunks[trunk.trunk]!.id })}

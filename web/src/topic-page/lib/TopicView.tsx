@@ -4,7 +4,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { AskBox, inks, useSize } from '../../knowledge-tree';
-import { fitCanvas, paint } from '../../strands';
+import { EMPTY_SCENE, fitCanvas, paint, type Scene } from '../../strands';
+import { showWalkPage } from '../../walk';
 import { Article } from './Article';
 import { ClaimTools } from './ClaimTools';
 import { From } from './From';
@@ -70,6 +71,13 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
   useLayoutEffect(() => {
     const root = page.current;
     if (!root || !size) return;
+    // 左边那束线：换页时从它走出去、走进来。认上这个主题，树上、名单里它那几根线才接得过来
+    let bundle: Scene = EMPTY_SCENE;
+    let gone = () => {};
+    const hand = () => {
+      gone();
+      gone = showWalkPage({ id: topic.id, root: ref.current!, origin: root, scene: bundle });
+    };
     const draw = () => {
       const origin = root.getBoundingClientRect();
       const at = (element: Element) => {
@@ -108,6 +116,11 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
         canvas.current.style.height = `${root.offsetHeight}px`;
         ctx.translate(-left, 0);
         paint(ctx, scene);
+        bundle = {
+          ...scene,
+          strands: scene.strands.map((one) => ({ ...one, kin: [...one.kin, topic.id] })),
+          leaves: scene.leaves.map((one) => ({ ...one, under: [...one.under, topic.id] })),
+        };
       }
 
       const panel = proof.current;
@@ -128,10 +141,17 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenUr
       setThread({ d, x: to + 1, y: end, height: root.offsetHeight });
     };
     draw();
+    hand();
     // 字体晚到、段落换行变了：再量一遍
-    const watch = new ResizeObserver(draw);
+    const watch = new ResizeObserver(() => {
+      draw();
+      hand();
+    });
     watch.observe(root);
-    return () => watch.disconnect();
+    return () => {
+      watch.disconnect();
+      gone();
+    };
   }, [topic, plan, picked, columns, size]);
 
   // 选中那句牵到的几条收藏、几个网站：左边跟着亮
