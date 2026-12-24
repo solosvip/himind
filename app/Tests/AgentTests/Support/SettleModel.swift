@@ -26,16 +26,20 @@ final class SettleModel: AIAsker, @unchecked Sendable {
 
     let name: String
     let online: Bool
+    /// 每问一回报花了多少（一美元的百万分之几）；nil 是不报
+    let cost: Int64?
     private let rules: [Rule]
     private let lock = NSLock()
     private var questions: [(kind: Kind, text: String)] = []
     private var turn: @Sendable (Kind, Int) async -> Turn
 
     /// turn 拿到的是哪一种、那一种的第几问
-    init(_ rules: [Rule], name: String = "假的模型", online: Bool = false, _ turn: @escaping @Sendable (Kind, Int) async -> Turn = { _, _ in .usual }) {
+    init(_ rules: [Rule], name: String = "假的模型", online: Bool = false, cost: Int64? = nil,
+         _ turn: @escaping @Sendable (Kind, Int) async -> Turn = { _, _ in .usual }) {
         self.rules = rules
         self.name = name
         self.online = online
+        self.cost = cost
         self.turn = turn
     }
 
@@ -63,7 +67,7 @@ final class SettleModel: AIAsker, @unchecked Sendable {
             try? await Task.sleep(for: .seconds(600))
             return .failure(.init(message: "停了"))
         }
-        return .success(.init(text: answer, looked: looks ? .init(searched: ["编的几个词"], opened: [Self.page]) : nil))
+        return .success(.init(text: answer, cost: cost, looked: looks ? .init(searched: ["编的几个词"], opened: [Self.page]) : nil))
     }
 
     private static func kind(_ question: String) -> Kind {

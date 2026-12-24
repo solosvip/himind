@@ -1,7 +1,7 @@
 import Foundation
 
-// 试跑（知识库第 02 张）：改拆解方向时拿一条收藏拆拆看。和真拆走同一套读法、同一套核对原话，什么都不存，只在内存里；
-// 不排真拆的队，点了就做。一分钟没人来问就自己停。
+// 试跑（知识库第 02 张）：改拆解方向时拿一条收藏拆拆看。和真拆走同一套读法、同一套核对原话，什么都不存，只在内存里
+// （问 AI 花了多少照样记账）；不排真拆的队，点了就做。一分钟没人来问就自己停。
 actor ExtractTrials {
     private struct Trial {
         var result = Knowledge.ExtractTry(state: .running)
@@ -51,7 +51,9 @@ actor ExtractTrials {
             }
             let source = try await library.extractSource(item)
             let run = ExtractRun(asker: asker, name: name, instructions: instructions, settles: settles, head: source.head, body: source.body)
-            switch await run.run().outcome {
+            let done = await run.run()
+            try await library.knowledgeSpent(done.spent, .split, model: asker.name)
+            switch done.outcome {
             case .unreadable: return .init(state: .failed, why: "无法识别 AI 的回复")
             case .failed(let failure): return .init(state: .failed, why: failure.plain)
             case .answer(let answer):

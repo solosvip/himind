@@ -123,6 +123,15 @@ extension Library {
         return job
     }
 
+    /// 问完一个方向：花了的记在这一件上，也记进账本。问的这会儿收藏彻底删了、这一件没了，账照记
+    func extractSpent(_ id: Int64, _ spent: ExtractSpent, model: String) throws {
+        guard spent.asks > 0 else { return }
+        try database.together {
+            try knowledgeSpent(spent, .split, model: model)
+            try changeExtract(id) { $0.report.add(spent) }
+        }
+    }
+
     /// 重来：排到最后
     func requeueExtract(_ id: Int64, _ change: @Sendable (inout ExtractRecords.Job) -> Void) throws {
         guard var job = try database.extracts.job(id) else { return }

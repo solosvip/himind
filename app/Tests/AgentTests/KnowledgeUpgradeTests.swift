@@ -4,7 +4,7 @@ import Testing
 
 // 还没有知识库时建的资料库，升级上来：原来的一样没少，新的能用。内容是编的。
 @Suite struct KnowledgeUpgradeTests {
-    @Test("知识库之前的资料库升级上来：收藏原样还在，自带的拆解方向放得进去") func upgrade() async throws {
+    @Test("知识库之前的资料库升级上来：收藏原样还在，自带的拆解方向放得进去，统计里没有知识库那一组") func upgrade() async throws {
         let root = TestTemp.root.appending(path: "himind-knowledge-upgrade-\(UUID().uuidString)")
         let folder = root.appending(path: "数据库")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -25,5 +25,7 @@ import Testing
         }
         #expect(kept == [["https://x.com/tester/status/100", "原来的正文", "read", "2026-11-10T01:00:00Z"]])
         #expect(try await library.knowledgeDirections().directions.count == 5)
+        let stats = try await library.stats()
+        #expect(stats.knowledge == nil && stats.saved.all == 1)
     }
 }

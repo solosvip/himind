@@ -43,14 +43,12 @@ extension KnowledgeStore {
             grown.formUnion(whole.items)
             return whole.node
         }
-        let entries = try database.rows("SELECT COUNT(*) FROM kb_entries WHERE aside_at IS NULL AND removed_at IS NULL")[0][0].integer ?? 0
-        let waiting = try database.rows("SELECT COUNT(*) FROM kb_waiting WHERE done_at IS NULL AND kind = 'claims'")[0][0].integer ?? 0
         let recent = topics.sorted(by: Self.newest).prefix(5)
         let updates = try database.rows("SELECT COUNT(*) FROM kb_turns WHERE kind = 'tree' AND undone_at IS NULL AND at >= ?",
                                         [.text(CoreDatabase.timestamp(now.addingTimeInterval(-7 * 86400)))])[0][0].integer ?? 0
-        return .init(totals: .init(items: saved.count, entries: Int(entries), topics: topics.count, written: topics.count(where: \.written),
+        return .init(totals: .init(items: saved.count, entries: try entryCount(), topics: topics.count, written: topics.count(where: \.written),
                                    recent: Int(updates)),
-                     waiting: Int(waiting),
+                     waiting: try waitingCount(),
                      recent: recent.map { .init(id: $0.id, name: $0.name, items: $0.items.count, written: $0.written, updatedAt: $0.updatedAt) },
                      trunks: trunks,
                      river: topics.isEmpty ? try KnowledgeRiver.whole(database, split: saved, timeZone)

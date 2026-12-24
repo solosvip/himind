@@ -5,11 +5,12 @@ import type { EntryRow } from '../../bridge';
 import type { Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
 import { tokenPx } from '../../parts';
+import { countText } from '../../shared';
 import { leafPath } from '../../strands';
 import { Words } from '../../topic-page';
 import { shelved } from './Shelved';
 import { Source } from './Source';
-import { big, savedRate } from './text';
+import { savedRate } from './text';
 import './readList.css';
 
 /** 每 100 个看到的人 3.2 个存，线就是满的 */
@@ -53,7 +54,7 @@ function Entry({ row, onOpen }: { row: EntryRow; onOpen(id: string): void }) {
             {known.map(([label, n]) => (
               <Fragment key={label}>
                 <dt>{label}</dt>
-                <dd>{big(n)}</dd>
+                <dd>{countText(n, ' ')}</dd>
               </Fragment>
             ))}
           </dl>

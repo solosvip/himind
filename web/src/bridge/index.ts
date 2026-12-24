@@ -111,6 +111,8 @@ export type {
   PlaceAsk,
 } from './lib/exportProtocol';
 export type { StartApi, StartKey, StartState } from './lib/startProtocol';
-export { STATS_DAYS, type LibraryStats, type Periods, type StatsAI, type StatsApi, type StatsMedia, type StatsService } from './lib/statsProtocol';
+export {
+  STATS_DAYS, type LibraryStats, type Periods, type StatsAI, type StatsApi, type StatsKnowledge, type StatsMedia, type StatsService,
+} from './lib/statsProtocol';
 export type { Backfill, BackfillApi, BackfillPhase, BackfillPlan, LocalMedia } from './lib/backfillProtocol';
 export type { FileCounts, FileTarget, MediaFiles, MediaFilesApi, RemovedFiles } from './lib/mediaFilesProtocol';

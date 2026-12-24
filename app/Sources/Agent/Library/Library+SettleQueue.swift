@@ -86,15 +86,24 @@ extension Library {
         return try knowledge.unwritten(in: page.id)
     }
 
-    /// 做到一件、做完一件：跟窗口说一声，问 AI 花了的记在它那条收藏的那一件「拆」上。什么时候拆完的不变，进度窗口照它排先后
-    func settleStepped(_ what: String, _ spent: ExtractSpent = .init()) throws {
-        guard let item = try settleItem(what), var job = try database.extracts.job(item: item) else { return }
-        if spent.asks > 0 {
+    /// 做到一件、做完一件：跟窗口说一声
+    func settleStepped(_ what: String) throws {
+        if let job = try settleJob(what) { changes.recordKnowledge([job.name]) }
+    }
+
+    /// 做一件问 AI 花了的：记在它那条收藏的那一件「拆」上，也记进账本。什么时候拆完的不变，进度窗口照它排先后。
+    /// 那一件已经没了的，账照记
+    func settleSpent(_ what: String, _ spent: ExtractSpent, model: String) throws {
+        guard spent.asks > 0 else { return }
+        try database.together {
+            try knowledgeSpent(spent, .settle, model: model)
+            guard var job = try settleJob(what) else { return }
             job.report.add(spent)
             try database.extracts.save(job)
         }
-        changes.recordKnowledge([job.name])
     }
+
+    private func settleJob(_ what: String) throws -> ExtractRecords.Job? { try settleItem(what).flatMap { try database.extracts.job(item: $0) } }
 
     /// 算在哪条收藏上：条目是它自己那条，主题是最后归进它的那条
     private func settleItem(_ what: String) throws -> Int64? {

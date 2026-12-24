@@ -67,9 +67,6 @@ export function savedRate(stats: { views: number | null; saves: number | null } 
   return stats?.views && stats.saves !== null ? (stats.saves / stats.views) * 100 : null;
 }
 
-/** 大数照中文写：12345 → 1.2 万 */
-export const big = (n: number): string => (n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)} 万` : n.toLocaleString('en'));
-
 /** 网址前面那几个不用念的去掉，只留站名 */
 export const host = (url: string): string => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] ?? '';
 

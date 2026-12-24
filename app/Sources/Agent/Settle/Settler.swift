@@ -196,7 +196,8 @@ actor Settler {
         var wrong: (any Error)?
         // 停下了、后台停了：这一件不算没成，花了的照记
         if !task.isCancelled { do { try await finish(work, result) } catch { wrong = error } }
-        await told(what, spent)
+        do { try await library.settleSpent(what, spent, model: asker.name) } catch { AgentLog.write("沉淀：\(what) 问 AI 花了的没记上：\(error)") }
+        await told(what)
         if let wrong { throw wrong }
     }
 
@@ -247,9 +248,9 @@ actor Settler {
         if unsure >= pace.most { try await library.setSettleStopped("连续 \(pace.most) 次沉淀失败：\(why)") }
     }
 
-    /// 跟窗口说一声做到哪了；记不进去不耽误干活
-    private func told(_ what: String, _ spent: ExtractSpent = ExtractSpent()) async {
-        do { try await library.settleStepped(what, spent) } catch { AgentLog.write("沉淀：\(what) 的进度没记上：\(error)") }
+    /// 跟窗口说一声做到哪了；没说成不耽误干活
+    private func told(_ what: String) async {
+        do { try await library.settleStepped(what) } catch { AgentLog.write("沉淀：\(what) 的进度没报给窗口：\(error)") }
     }
 
     // MARK: - 问
