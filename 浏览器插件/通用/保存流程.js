@@ -104,8 +104,11 @@
       return "default";
     }
 
+    // 一页里可能有两个来源的按钮轮着出现（GitHub 的项目主页和它的议题页）：只管自己做的，别把对方存过的画回没存
+    const mine = () => [...Button.all()].filter((button) => button.dataset.himindSource === source);
+
     function paintAll() {
-      Button.all().forEach((button) => Button.setState(button, stateOf(button.dataset.himindId)));
+      mine().forEach((button) => Button.setState(button, stateOf(button.dataset.himindId)));
     }
 
     function markSaved(ids, broadcast) {
@@ -291,7 +294,7 @@
     // himind 晚于网页打开时，回到这个标签页再问一次，已存过的补上蓝勾。
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible") return;
-      Button.all().forEach((button) => {
+      mine().forEach((button) => {
         if (button.dataset.state !== "default") return;
         const id = button.dataset.himindId;
         asked.delete(id);
@@ -333,6 +336,7 @@
                                           round: options.round, dot: options.dot, row: options.row, root: options.root,
                                           label: options.label, dark: options.dark, caption: options.caption,
                                           onActivate: activate });
+      button.dataset.himindSource = source;
       Button.setState(button, stateOf(key));
       check(key);
       return button;
@@ -345,7 +349,7 @@
 
     // 平台收到新数据后调用：有的按钮这时才知道自己属于哪条收藏，重新上色、补问一次。
     function refresh() {
-      Button.all().forEach((button) => check(button.dataset.himindId));
+      mine().forEach((button) => check(button.dataset.himindId));
       paintAll();
     }
 

@@ -106,11 +106,11 @@ actor Library {
         try Self.queueWebCovers(database)
         try Self.backfillSearch(database, root: root, timeZone: timeZone, sources: sources)
         Self.moveWechatNotes(database, root: root, sources: sources)
-        // 以前就存过图片的，图片那一套分类这时补上（ImageCategories）；没建成下回打开再来，不挡着开库
+        // 以前就存过图片的，图片那一套分类这时补上（StarterCategories）；没建成下回打开再来，不挡着开库
         do {
-            _ = try database.startImageCategories(at: startedAt)
+            for starter in StarterCategories.all { _ = try database.startCategories(starter, at: startedAt) }
             try database.describeImageCategories(at: startedAt)
-        } catch { AgentLog.write("图片的分类没建上：\(error)") }
+        } catch { AgentLog.write("先建好的分类没建上：\(error)") }
         Self.clearUnfinishedFile(database, root: root)
         Self.clearDiscarded(root: root)
         semanticIndex = try SemanticIndex(folder: root.appending(path: Area.database.rawValue).appending(path: SemanticIndex.folderName))
@@ -178,6 +178,7 @@ actor Library {
         changes.record([id])
         // 导入的那一大批不马上算：排成不急的，本地处理队列夜里分批算（搜索第 06 张）
         if let imported { queueSemantic([id], later: [id: CoreDatabase.timestamp(imported)]) } else { queueSemantic([id]) }
+        startCategories(for: capture.source.id)
         // 导入的以前的收藏不自动判断该放哪个分类（规格「什么时候问」）
         if imported == nil { queueFiling([id]) }
         try queueCaptions(item: id, source: capture.source)

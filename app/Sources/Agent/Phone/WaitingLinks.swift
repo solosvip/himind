@@ -56,7 +56,8 @@ struct WaitingLinks: Sendable {
     /// - 公众号：长链接按文章编号，短链接按这一页的地址、文章给的链接；
     /// - 推文：整串里哪一条对得上都算（手机发来的可能是串里的一条回复）；
     /// - 小红书、抖音、Reddit、YouTube：按笔记编号、作品编号、帖子编号、视频编号（短链接收下时已经问到了是哪条）；
-    /// - 网页：认出的那一页对得上，或者发来的那个地址对得上
+    /// - 网页：认出的那一页对得上，或者发来的那个地址对得上；
+    /// - GitHub 的项目：手机发来的记的是网页（第 05 张起自己去收），按项目主页的地址、插件说的这一页的地址
     func collected(_ capture: Capture, _ request: CollectRequest) async {
         switch capture.source {
         // 小绿书存进自己的来源（第 19 张），收件箱里记的还是公众号的链接
@@ -64,6 +65,7 @@ struct WaitingLinks: Sendable {
         case .x: await crossOff(.x, capture.memberIds, addresses: [])
         case .xhs, .douyin, .reddit, .youtube: await crossOff(capture.source, [capture.sourceId], addresses: [])
         case .web: await crossOff(.web, [capture.sourceId] + [request.pageURL].compactMap { WebLink($0)?.key }, addresses: [])
+        case .github: await crossOff(.web, Self.pages(capture.url, request.pageURL), addresses: [])
         default: return
         }
     }
@@ -80,6 +82,7 @@ struct WaitingLinks: Sendable {
         switch source {
         case .wechat: for article in articles { await crossOff(.wechat, [article], addresses: articles.count == 1 ? [pageURL ?? ""] : []) }
         case .x, .xhs, .douyin, .reddit, .youtube, .web: await crossOff(source, articles, addresses: [])
+        case .github: await crossOff(.web, Self.pages(pageURL), addresses: [])
         default: return
         }
     }
@@ -95,6 +98,11 @@ struct WaitingLinks: Sendable {
         do { try await library.crossOffWaiting(source, articles: articles, addresses: short) } catch {
             AgentLog.write("\(source.folder) 的收藏存下了，划掉手机发来的链接时出错：\(error)")
         }
+    }
+
+    /// 一个 GitHub 项目在名单上可能记着的编号：这一页的地址，和去掉尾巴的项目主页
+    private static func pages(_ addresses: String?...) -> [String] {
+        addresses.compactMap { $0 }.flatMap { [$0, GitHubLink($0)?.url].compactMap { $0 } }.compactMap { WebLink($0)?.key }
     }
 
     func list() async throws -> PhoneAPI.Waiting {

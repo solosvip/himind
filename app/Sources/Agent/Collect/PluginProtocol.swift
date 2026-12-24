@@ -62,6 +62,7 @@ enum PluginProtocol {
         case note
         case video
         case post
+        case project
     }
 
     enum Action: String, Sendable {

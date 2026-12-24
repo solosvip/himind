@@ -12,10 +12,10 @@ struct CollectRequest: Sendable {
     var capturedAt = ""
     let raw: JSONValue
 
-    /// 照当前这一版的请求体读（版本、来源已经核对过）：没写收的是哪种（推文、文章、笔记、视频）、是保存还是重新抓取的拒收
+    /// 照当前这一版的请求体读（版本、来源已经核对过）：没写收的是哪种（推文、文章、笔记、视频、项目……）、是保存还是重新抓取的拒收
     init(body: JSONValue) throws(Rejection) {
         guard let kind = body["root"]["kind"].string.flatMap(PluginProtocol.Kind.init(rawValue:)) else {
-            throw .badRequest("收件请求里没写收的是哪种内容（推文、文章、笔记还是视频）")
+            throw .badRequest("收件请求里没写收的是哪种内容（推文、文章、笔记、视频还是项目）")
         }
         guard let action = body["action"].string.flatMap(PluginProtocol.Action.init(rawValue:)) else {
             throw .badRequest("收件请求里没写是保存还是重新抓取")

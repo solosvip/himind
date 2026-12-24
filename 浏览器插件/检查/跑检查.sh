@@ -4,7 +4,7 @@
 #   跑检查.sh          插件对着假后台（假后台.py）
 #   跑检查.sh 真后台    插件对着真的 himind 后台（app/ 里的 Agent，先编译），资料库是临时建的；
 #                     要后台故意出错、故意答「已存过」的那两步换成假后台，出错后重发那一下换回真后台，其余都对着真后台
-#   跑检查.sh 假后台 网页   只跑一段（推特、公众号、小红书、抖音、YouTube、哔哩哔哩、Reddit、网页、推文收件箱、自己更新），改哪段时调那段用
+#   跑检查.sh 假后台 网页   只跑一段（推特、公众号、小红书、抖音、YouTube、哔哩哔哩、Reddit、网页、GitHub、推文收件箱、自己更新），改哪段时调那段用
 #   HIMIND_PLUGIN_SHARE=2/4 跑检查.sh   几台机器一起跑（GitHub 上）：只跑四份里的第二份，照 各段秒数.txt 分匀（web/checks/lib/shares.zsh）
 #   再加 HIMIND_PLUGIN_LANES=3：一台机器上同时开三个浏览器跑（几份同时跑.sh）
 set -euo pipefail
@@ -66,8 +66,8 @@ pick_port() {  # $1：放端口的变量名；前面挑走的不再要
   taken+="$port "
   typeset -g "$1=$port"
 }
-# 后台、仿推特页面，和仿公众号、小红书、抖音、YouTube、Reddit、普通网页、哔哩哔哩的页面（各段用各自的）
-for name in backend page wechat xhs douyin youtube reddit web bili; do pick_port ${name}_port; done
+# 后台、仿推特页面，和仿公众号、小红书、抖音、YouTube、Reddit、普通网页、哔哩哔哩、GitHub 的页面（各段用各自的）
+for name in backend page wechat xhs douyin youtube reddit web bili github; do pick_port ${name}_port; done
 
 backend_pid=""
 page_pid=""
@@ -78,6 +78,7 @@ youtube_pid=""
 reddit_pid=""
 web_pid=""
 bili_pid=""
+github_pid=""
 browser_open=""
 source "$here/看页面.sh"
 # agent-browser 只在浏览器启动时装扩展；每轮先关自己的会话，防止沿用上一轮的副本。
@@ -134,6 +135,7 @@ cleanup() {
   [[ -n "$reddit_pid" ]] && { kill "$reddit_pid" 2>/dev/null || true; wait "$reddit_pid" 2>/dev/null || true; }
   [[ -n "$bili_pid" ]] && { kill "$bili_pid" 2>/dev/null || true; wait "$bili_pid" 2>/dev/null || true; }
   [[ -n "$web_pid" ]] && { kill "$web_pid" 2>/dev/null || true; wait "$web_pid" 2>/dev/null || true; }
+  [[ -n "$github_pid" ]] && { kill "$github_pid" 2>/dev/null || true; wait "$github_pid" 2>/dev/null || true; }
   AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
 }
 # zsh 在 set -e 下因函数出错退出时不跑 EXIT 钩子（实测），出错那一刻用 ZERR 也清理一次，免得假后台和仿推特页面残留占着端口。
@@ -173,10 +175,11 @@ fi
 cp -R "$extension_root" "$extension_copy"
 rm -rf "$extension_copy/检查"
 cp "$here/记提示.js" "$extension_copy/"
-node - "$extension_copy" "$backend_port" "$page_port" "$wechat_port" "$xhs_port" "$douyin_port" "$youtube_port" "$reddit_port" "$web_port" "$bili_port" <<'NODE'
+node - "$extension_copy" "$backend_port" "$page_port" "$wechat_port" "$xhs_port" "$douyin_port" "$youtube_port" "$reddit_port" "$web_port" "$bili_port" \
+  "$github_port" <<'NODE'
 const fs = require("fs");
 const path = require("path");
-const [dir, backendPort, pagePort, wechatPort, xhsPort, douyinPort, youtubePort, redditPort, webPort, biliPort] = process.argv.slice(2);
+const [dir, backendPort, pagePort, wechatPort, xhsPort, douyinPort, youtubePort, redditPort, webPort, biliPort, githubPort] = process.argv.slice(2);
 const manifestFile = path.join(dir, "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
 if (manifest.content_scripts.some((entry) => entry.matches.some((m) => m.includes("127.0.0.1")))) {
@@ -218,7 +221,13 @@ const bili = manifest.content_scripts.filter(isBili);
 if (bili.length !== 2 || bili.some((entry) => JSON.stringify(entry.matches) !== JSON.stringify(["https://www.bilibili.com/*"]))) {
   throw new Error("哔哩哔哩应该只放行主站，实际 " + JSON.stringify(bili.map((entry) => entry.matches)));
 }
-// 普通网页（网页这条线第 02 张）一组，别的平台和本机都排除在外；检查里它只放行仿的普通网页，别的仿页面上照旧没有小圆钮
+// GitHub（GitHub这条线第 02 张）用的还是小圆钮：自己这一组只管项目主页怎么认、交什么，排在普通网页那一组前面
+const isGitHub = (entry) => entry.matches.some((m) => m.includes("github.com"));
+const github = manifest.content_scripts.filter(isGitHub);
+if (github.length !== 1 || JSON.stringify(github[0].matches) !== JSON.stringify(["https://github.com/*"])) {
+  throw new Error("GitHub 应该只有一组、只放行 github.com，实际 " + JSON.stringify(github.map((entry) => entry.matches)));
+}
+// 普通网页（网页这条线第 02 张）一组，别的平台和本机都排除在外；检查里它只放行仿的普通网页和仿的 GitHub，别的仿页面上照旧没有小圆钮
 const isWeb = (entry) => entry.matches.includes("https://*/*");
 if (manifest.content_scripts.filter(isWeb).length !== 1) throw new Error("普通网页应该只有一组");
 // 本机只连 17861；网页那两条是点了保存时把取正文的那一份放进网页要的
@@ -226,14 +235,16 @@ const official = ["http://127.0.0.1:17861/*", "http://*/*", "https://*/*"];
 if (JSON.stringify(manifest.host_permissions) !== JSON.stringify(official)) {
   throw new Error("正式 manifest 应该只放行 " + official + "，实际 " + JSON.stringify(manifest.host_permissions));
 }
-manifest.host_permissions = [`http://127.0.0.1:${backendPort}/*`, `http://127.0.0.1:${webPort}/*`, `http://localhost:${webPort}/*`]; // localhost：仿网页的框
+manifest.host_permissions = [backendPort, webPort, githubPort].map((port) => `http://127.0.0.1:${port}/*`)
+  .concat(`http://localhost:${webPort}/*`); // localhost：仿网页的框
 // 每组脚本放行它自己的仿页面：推特的放行仿推特页面，公众号、小红书、抖音、YouTube、Reddit 的各放行各自的仿页面
 const portOf = (entry) => (isWechat(entry) ? wechatPort : isXhs(entry) ? xhsPort : isDouyin(entry) ? douyinPort
-  : isYoutube(entry) ? youtubePort : isReddit(entry) ? redditPort : isBili(entry) ? biliPort : isWeb(entry) ? webPort : pagePort);
+  : isYoutube(entry) ? youtubePort : isReddit(entry) ? redditPort : isBili(entry) ? biliPort : isGitHub(entry) ? githubPort
+  : isWeb(entry) ? webPort : pagePort);
 for (const entry of manifest.content_scripts) {
   const fake = `http://127.0.0.1:${portOf(entry)}/*`;
   if (isWeb(entry)) {
-    entry.matches = [fake];
+    entry.matches = [fake, `http://127.0.0.1:${githubPort}/*`];
     delete entry.exclude_matches;
   } else entry.matches.push(fake);
 }
@@ -264,7 +275,8 @@ const lifetime = "toastActionLifetime: 8000,";
 if (tokens.split(lifetime).length !== 2) throw new Error("通用/视觉令牌.js 里找不到唯一一处 " + lifetime);
 fs.writeFileSync(tokensFile, tokens.replace(lifetime, "toastActionLifetime: 60000,"));
 NODE
-print -r -- "✓ 临时 manifest：正式文件只认 x.com、公众号文章页、小红书、抖音、YouTube、哔哩哔哩、新版 Reddit 的网页版，普通网页一组把这些都排除在外（哔哩哔哩只排除视频、番剧、课程、直播页），本机只连 17861；检查用的副本才放行各自的仿页面"
+print -r -- "✓ 临时 manifest：正式文件只认 x.com、公众号文章页、小红书、抖音、YouTube、哔哩哔哩、新版 Reddit 的网页版，普通网页一组把这些都排除在外\
+（哔哩哔哩只排除视频、番剧、课程、直播页；GitHub 不排除，项目主页另有一组），本机只连 17861；检查用的副本才放行各自的仿页面"
 ! grep -rq 17861 "$extension_copy" || { print -r -- "✗ 检查用的插件副本里还有 17861：$(grep -rl 17861 "$extension_copy")"; exit 1; }
 print -r -- "✓ 检查用的插件副本只连检查自己的端口（$backend_port），碰不到正式 himind 的 17861"
 
@@ -291,8 +303,8 @@ print -r -- "✓ 插件装上就向${backend_name}报到，说了自己是 $plug
 # 一段一段跑，每段一个文件，都用上面这些（浏览器、后台、核对的几个小函数），哪段都能单独跑：
 #   推特：首页、长文页、详情页，直接打开一条；公众号：文章页标题下面；小红书：直接打开的、点开的那一层；
 #   抖音：作品页、精选点开的那一层、推荐往下刷；YouTube：视频页、Shorts；哔哩哔哩：视频页；Reddit：帖子页、版块列表；
-#   网页：右下角小圆钮；推文收件箱：打开收件箱里等着的那条推文就存；自己更新：要关掉浏览器重新装一遍插件，放在最后
-sections=(推特 公众号 小红书 抖音 YouTube 哔哩哔哩 Reddit 网页 推文收件箱 自己更新)
+#   网页：右下角小圆钮；GitHub：项目主页的小圆钮；推文收件箱：打开收件箱里等着的那条推文就存；自己更新：要关掉浏览器重新装一遍插件，放在最后
+sections=(推特 公众号 小红书 抖音 YouTube 哔哩哔哩 Reddit 网页 GitHub 推文收件箱 自己更新)
 [[ -n $only ]] && sections=($only)
 # 只跑其中一份：段的先后照上面的不变（自己更新照旧最后）。每一段都在某一份里：名单只有上面这一处，几份由机器数定
 if [[ -n ${HIMIND_PLUGIN_SHARE-} ]]; then

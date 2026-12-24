@@ -21,6 +21,6 @@ struct ListPreview: Sendable {
     var noteCount: Int? = nil
     /// 视频笔记（小红书这条线第 06 张）多长（秒），卡片右下角写；别的、页面没写的是 nil
     var duration: Int? = nil
-    /// 在哪个版块（Reddit 的 r/…，Reddit这条线第 02 张）：文章那一行作者后面写；别的是 nil
+    /// 作者后面写的那一小格：Reddit 是在哪个版块（r/…，Reddit这条线第 02 张），GitHub 是项目用的编程语言（GitHub这条线第 02 张）；别的是 nil
     var place: String? = nil
 }

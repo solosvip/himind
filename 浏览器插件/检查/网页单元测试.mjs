@@ -21,11 +21,22 @@ test("小圆钮放哪：有自己保存按钮的平台和本机都不放；取�
   const [web, ...others] = manifest.content_scripts.filter((entry) => entry.matches.includes("https://*/*"));
   assert.equal(others.length, 0);
   const site = (pattern) => pattern.split("/")[2];
-  const taken = manifest.content_scripts.filter((entry) => entry !== web).flatMap((entry) => entry.matches).map(site);
+  const taken = manifest.content_scripts.filter((entry) => entry !== web && entry.js.includes("通用/保存按钮.js")).flatMap((entry) => entry.matches).map(site);
+  assert.ok(taken.length > 6);
   const away = new Set(web.exclude_matches.map(site));
   for (const one of [...taken, "localhost", "127.0.0.1", "[::1]"]) assert.ok(away.has(one), `${one} 上不该有小圆钮`);
   assert.ok(!web.js.some((file) => file.includes("第三方") || file.includes("正文")), "平时不读网页，点了才放进去");
   assert.ok(!web.all_frames, "网页里嵌的框不放");
+});
+
+test("GitHub 用小圆钮：怎么认项目主页那一份装在小圆钮前面、同一时候装，小圆钮一出来就认得（防：先认成了网页）", () => {
+  const { content_scripts: groups } = JSON.parse(read("manifest.json"));
+  const github = groups.findIndex((entry) => entry.js.includes("平台/GitHub/项目.js"));
+  const web = groups.findIndex((entry) => entry.js.includes("平台/网页/小圆钮.js"));
+  assert.ok(github >= 0 && github < web);
+  assert.equal(groups[github].run_at, groups[web].run_at);
+  assert.deepEqual(groups[github].matches, ["https://github.com/*"]);
+  assert.ok(!groups[web].exclude_matches.some((one) => one.includes("github.com")));
 });
 
 const { names } = load(["平台/网页/名字.js"]).HimindWebNames;

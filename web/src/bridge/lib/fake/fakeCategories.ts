@@ -25,7 +25,7 @@ export const fakeInitials = (name: string) =>
 const makeCategory = (id: number, name: string, icon: string | null = null, parent: number | null = null, source: string | null = null): Category =>
   ({ id, name, initials: fakeInitials(name), icon, parent, ...(source ? { source } : {}) });
 
-/** 有图片了，图片那一套先有的几个（后台 CoreDatabase.startImageCategories）：接在已有的后面 */
+/** 有图片了，图片那一套先有的几个（后台 StarterCategories.image）：接在已有的后面 */
 export const withImageCategories = (list: readonly Category[]): Category[] => {
   const top = Math.max(0, ...list.map((one) => one.id));
   return [...list, ...['界面', '海报', '插画', '照片', '图表', '字体'].map((name, n) => makeCategory(top + n + 1, name, null, null, 'image'))];

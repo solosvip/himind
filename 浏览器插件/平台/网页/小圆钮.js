@@ -6,6 +6,7 @@
   // 小圆钮、悬停说明、提示条都装在自己的一层里（closed shadow root，标签名 himind-dot）：网页的样式改不到它们，它们也不往网页里加样式；
   // 以后存网页原样时后台照这个标签名把它去掉。视频全屏、打印时不出现。
   // 平时只拿网址问本机 himind 存过没有，不读网页内容；点了才请后台把取正文的那一份放进来（正文.js）。
+  // 有的网站的某一类页存成它自己的来源（HimindDotSource：GitHub 的项目主页，平台/GitHub/项目.js），那几页照它认、照它交；同一个网站别的页还是网页。
   // 不碍事（网页这条线第 04 张）：网站自己角上有按钮的让到它们上面（位置.js），按住能上下拖、每个网站各记各的（拖动.js），
   // 右键「不再显示」（菜单.js）；哪些网站关了、整个关没关照插件存着的那一份（小圆钮设置.js），变了当场跟着变。
   // 正文存下以后接着请后台把整页打包交给 himind（原版，网页这条线第 03 张），两样都好了才变蓝勾；原版没存成说一声为什么。
@@ -105,16 +106,20 @@
   }
 
   const flow = globalThis.HimindSaveFlow.create({ source: SOURCE, keyOf: (id) => id, prepare, view: true });
+  const own = globalThis.HimindDotSource || null;
+  const ownFlow = own && globalThis.HimindSaveFlow.create({ source: own.source, keyOf: (id) => id, prepare: own.prepare, pageUrl: own.pageUrl, view: true });
   let shown = "";
   let on = false;
 
   /** 网址换了一篇（站内跳转不刷新页面），换一颗管新那一篇的 */
   function update() {
     if (!on) return;
-    const link = linkOf(location.href);
-    if (!link || link.key === shown) return;
-    shown = link.key;
-    spot.replaceChildren(flow.makeButton(link.key, { dot: true, root }));
+    const ownId = own?.idHere() || null;
+    const id = ownId || linkOf(location.href)?.key;
+    const place = `${ownId ? own.source : SOURCE}:${id}`;
+    if (!id || place === shown) return;
+    shown = place;
+    spot.replaceChildren((ownId ? ownFlow : flow).makeButton(id, { dot: true, root }));
   }
 
   // —— 放多高
@@ -227,5 +232,6 @@
   globalThis.navigation?.addEventListener("currententrychange", update);
   window.addEventListener("popstate", update);
   window.addEventListener("hashchange", update);
+  own?.watch(update);
   document.addEventListener("fullscreenchange", () => host.toggleAttribute("data-away", Boolean(document.fullscreenElement)));
 })();
