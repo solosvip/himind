@@ -7,13 +7,13 @@ session="$session-kb"
 ab set viewport 1440 900 >/dev/null
 count=30000
 
-# 页面里量时间的小工具：opened 点一下、等 $2 画出来用了几毫秒；moved 点一下、往后 ms 毫秒里最慢的一帧
+# 页面里量时间的小工具：open 点一下、等 to 画出来用了几毫秒；move 点一下、往后 ms 毫秒里最慢的一帧多久（worst）、从第几毫秒起（when）
 gauge="(() => {
   const painted = () => new Promise((done) => requestAnimationFrame(() => {
     const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0);
   }));
   const q = (s) => document.querySelector(s);
-  const g = window.__gauge = { opened: {}, worst: {}, wall: null };
+  const g = window.__gauge = { opened: {}, worst: {}, when: {}, wall: null };
   const put = (into, name, value) => (into[name] ??= []).push(Math.round(value));
   g.open = async (name, from, to) => {
     const t0 = performance.now();
@@ -23,11 +23,17 @@ gauge="(() => {
     put(g.opened, name, performance.now() - t0);
   };
   g.move = async (name, button, ms) => {
-    let last = performance.now(), worst = 0;
-    const until = last + ms;
+    const start = performance.now();
+    let last = start, worst = 0, when = 0;
     button.click();
-    while (performance.now() < until) { await painted(); const now = performance.now(); worst = Math.max(worst, now - last); last = now; }
+    while (last < start + ms) {
+      await painted();
+      const now = performance.now();
+      if (now - last > worst) [worst, when] = [now - last, last - start];
+      last = now;
+    }
     put(g.worst, name, worst);
+    put(g.when, name, when);
   };
   g.scroll = async () => {
     const sc = q('.kb-lib-scroll'), dts = [], start = performance.now();
@@ -54,7 +60,7 @@ gauge="(() => {
 })()"
 report() { print -r -- "  当时：$(ab eval "JSON.stringify(window.__gauge$1)")"; }
 # 上一页量的先收起来，开下一页再放回去接着记
-kept='{"opened":{},"worst":{}}'
+kept='{"opened":{},"worst":{},"when":{}}'
 for round in 1 2 3; do
   open_shell "?sources=all&kbtree=huge&kbentries=$count"
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
@@ -71,10 +77,11 @@ for round in 1 2 3; do
     row=(${=one})
     ab eval "window.__gauge.open('${row[2]}', '[data-kb-row=d000000000${row[1]}]', '${row[3]}').then(() => true)" >/dev/null
   done
-  (( round == 3 )) || kept=$(ab eval "({ opened: window.__gauge.opened, worst: window.__gauge.worst })")
+  (( round == 3 )) || kept=$(ab eval "(({ opened, worst, when }) => ({ opened, worst, when }))(window.__gauge)")
 done
 report .opened
 report .worst
+report .when
 check "三万条：打开知识树、五种列表，中间那回都不到 100 毫秒（防：点了等一下才出来）" "window.__gauge.slow(window.__gauge.opened, 100).join('；') === ''"
 check "左栏展开、走进主干、走回来：中间那回最慢的一帧不超过 50 毫秒（防：动画一顿一顿）" "window.__gauge.slow(window.__gauge.worst, 50).join('；') === ''"
 

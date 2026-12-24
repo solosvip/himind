@@ -177,6 +177,12 @@ to_page '[data-kb-row=recent]' "$recent"
 steady_offline 最近更新
 to_page '[data-kb-row=waiting]' "$waiting"
 steady_offline 待归类
+ab eval "document.querySelector('$tree') || document.querySelector('$door').click()" >/dev/null
+ab wait --fn "!!document.querySelector('$tree') && !document.querySelector('.kb-walk')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('.kt-ask input').focus()" >/dev/null
+ab keyboard type 豆子 >/dev/null
+to_page '.kt-ask button' '.kb-fd-side [data-row]'
+steady_offline 找到的
 no_page_errors "知识库：看着时断开的树和更新"
 fi
 

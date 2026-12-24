@@ -7,7 +7,9 @@ window.__text = (() => {
   /** 自己带底、浮在页面上面的几层：页面上的字从它后面过，不算压着 */
   const LAYERS = '.tb, .kt-ask, .kt-peek, .toast, .kb-full > header';
   /** 能滚的几处 */
-  const ROLLS = '.tp-scroll, .kb-lib-scroll, .kt-scroll, .kb-rc-side, .scroller';
+  const ROLLS = '.tp-scroll, .kb-lib-scroll, .kt-scroll, .kb-rc-side, .kb-fd-side, .scroller';
+  /** 后台没开时顶上多一行字，这两处滚动区顶上有一截是淡没了的，高 --kb-lid（app 的 offlineNote.css） */
+  const LIDS = '.tp-scroll, .kb-lib-scroll';
   /** 差一个像素以内不算：小数像素、字略宽过自己的字号 */
   const SLACK = 1;
   /** 线有粗细，字的四边也有一丝空：往里收这么多还碰着才算穿过去 */
@@ -44,8 +46,7 @@ window.__text = (() => {
       el, rolls, dots, faded,
       left: box.left + (dots ? parseFloat(s.paddingLeft) : 0),
       right: box.right - (dots ? parseFloat(s.paddingRight) : 0),
-      // 后台没开时顶上多一行字，滚动区顶上这么高的一截是淡没了的（app 的 offlineNote.css）
-      top: box.top + (rolls && faded ? parseFloat(s.getPropertyValue('--kb-lid')) || 0 : 0),
+      top: box.top + (el.matches(LIDS) ? parseFloat(s.getPropertyValue('--kb-lid')) || 0 : 0),
       bottom: box.bottom,
     };
   };
@@ -173,13 +174,24 @@ window.__text = (() => {
   /** 两回之间挪了地方的 */
   const moved = (was, now) => was.filter((one) => !now.includes(one)).map((one, i) => `${one}，后来${now.filter((at) => !was.includes(at))[i] ?? '没了'}`);
   const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  /**
+   * 列表照现在的宽排好了没有。窗口刚变宽变窄时它先等宽度停下来，那一会儿什么都不动，不等于停稳了。
+   * 排好了：最右边那一列正好到右边的留白；一行一条、已经到了最宽的，宽就是最宽
+   */
+  const laid = () => all('.card-wall').every((wall) => {
+    const set = (name) => parseFloat(getComputedStyle(wall).getPropertyValue(name)) || 0;
+    const cards = all('[data-card-key]', wall);
+    const right = Math.max(0, ...cards.map((el) => el.offsetLeft + el.offsetWidth));
+    const widest = set('--wall-cols-max') === 1 && cards.every((el) => Math.abs(el.offsetWidth - set('--wall-col-max')) <= 1);
+    return !cards.length || Math.abs(right + set('--wall-pad') - wall.clientWidth) <= 1 || (widest && right <= wall.clientWidth);
+  });
   /** 等走动的过渡放完、字和线都停住（隔两帧看一回，连着三回一样）；最多两秒 */
   const settled = async () => {
     await document.fonts.ready;
     const now = () => [...places(), all('.list-pane svg path').length].join();
     for (let i = 0, same = 0, was = ''; i < 60 && same < 2; i++) {
       await frame();
-      const at = q('.kb-walk') ? '' : now();
+      const at = q('.kb-walk') || !laid() ? '' : now();
       same = at && at === was ? same + 1 : 0;
       was = at;
     }
