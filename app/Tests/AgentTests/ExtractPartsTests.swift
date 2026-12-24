@@ -139,4 +139,108 @@ import UniformTypeIdentifiers
         await #expect(throws: (any Error).self) { try await PictureReader().read(folder.appending(path: "没有这一张.png")) }
     }
 #endif
+
+    /// 照第几问决定回「太长」还是回一份
+    final class Tight: AIAsker, @unchecked Sendable {
+        let name = "假的模型"
+        private let lock = NSLock()
+        private var questions: [String] = []
+        private let tooLong: @Sendable (Int) -> Bool
+
+        init(_ tooLong: @escaping @Sendable (Int) -> Bool) { self.tooLong = tooLong }
+
+        func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> {
+            let nth = lock.withLock {
+                questions.append(messages.last?.content ?? "")
+                return questions.count
+            }
+            return tooLong(nth) ? .failure(.init(message: "回复过长", reach: .shorter)) : .success(ExtractPartsTests.good)
+        }
+
+        var count: Int { lock.withLock { questions.count } }
+        /// 每一问里收藏的正文（去掉开头那几行）
+        var bodies: [String] {
+            lock.withLock { questions }.compactMap { asked in
+                asked.components(separatedBy: "=====\n<收藏>\n").last.map { String($0.dropFirst("来源：编的\n\n".count).dropLast("\n</收藏>".count)) }
+            }
+        }
+    }
+
+    private func outcome(_ asker: Tight, _ body: String) async -> ExtractRun.Outcome {
+        await ExtractRun(asker: asker, name: "做法", instructions: "拆出能照做的做法。", settles: false, head: "来源：编的", body: body).run().outcome
+    }
+
+    private static func paragraphs(_ count: Int) -> String {
+        (1...count).map { "第 \($0) 段：" + String(repeating: "磨", count: 200) }.joined(separator: "\n\n")
+    }
+
+    @Test("太长的对半分开再问，两半接起来一段不丢；一直太长就记没拆成，问的回数有底；短的不分") func halvesTooLong() async throws {
+        let once = Tight { $0 == 1 }
+        guard case .answer(let answer) = await outcome(once, Self.paragraphs(40)) else { throw Rejection(status: 500, message: "该拆成") }
+        #expect(once.count == 3 && answer.entries.count == 2)
+        #expect(once.bodies.dropFirst().joined(separator: "\n\n") == Self.paragraphs(40))
+
+        let always = Tight { _ in true }
+        guard case .failed(let failure) = await outcome(always, Self.paragraphs(100)) else { throw Rejection(status: 500, message: "该没拆成") }
+        #expect(failure.reach == .shorter && always.count == 3, "问了 \(always.count) 回")
+
+        let short = Tight { _ in true }
+        _ = await outcome(short, Self.paragraphs(10))
+        #expect(short.count == 1)
+
+        // 没有段落、没有换行的也对半得开，一字不差
+        let long = String(repeating: "水", count: 9001)
+        #expect(ExtractPrompt.halve(long).count == 2 && ExtractPrompt.halve(long).joined() == long)
+    }
+
+    @Test("记号写得松一点也读得成：「没有」、栏名、说法的编号、小标签、「从」「到」") func readsLooseMarks() throws {
+        for said in ["没有:只是打招呼", "**没有：**只是打招呼", "**没有：只是打招呼**", "好的，我看过了。\n\n没有：只是打招呼"] {
+            #expect(ExtractAnswer.read(said, source: Self.source)?.none == "只是打招呼", "\(said)")
+        }
+        let text = """
+            # 一
+            ## 摘要：
+            甲
+            ## **利害关系**
+            乙
+            ## 〔提示词〕
+            从: 十五克豆子
+            **到：** 才需要。
+            ## 说法
+            1、滴快了要磨细
+            - 类别：做法
+            **原话**：滴快了就磨细一点
+            2．闷蒸三十秒
+            **出自：** 作者说
+            原话:闷蒸三十秒
+            3) 豆子十五克
+            **4.** 水二百五十克
+            **5. 新鲜的豆子才闷蒸**
+            """
+        let entry = try #require(ExtractAnswer.read(text, source: Self.source)?.entries.first)
+        #expect(entry.summary == "甲" && entry.stake == "乙" && entry.body.contains(Self.source), "\(entry)")
+        #expect(entry.claims.map(\.text) == ["滴快了要磨细", "闷蒸三十秒", "豆子十五克", "水二百五十克", "新鲜的豆子才闷蒸"])
+        #expect(entry.claims.first?.kind == Knowledge.Kind(rawValue: "做法") && entry.claims.first?.quotes == ["滴快了就磨细一点"])
+        #expect(entry.claims.dropFirst().first?.from == .author && entry.claims.dropFirst().first?.quotes == ["闷蒸三十秒"])
+    }
+
+    @Test("表格的几行中间不隔空行") func keepsTableRows() throws {
+        let rows = "| 名字 | 用量 |\n| --- | --- |\n| 豆子 | 十五克 |"
+        let entry = try #require(ExtractAnswer.read("# 一\n## 用量\n照这张表\n" + rows + "\n别的照旧", source: Self.source)?.entries.first)
+        #expect(entry.body == "## 用量\n\n照这张表\n\n" + rows + "\n\n别的照旧")
+    }
+
+    @Test("沉淀的方向带「说法」那几条，不沉淀的一个字不提") func dropsClaimRulesWhenNotSettling() {
+        for word in ["说法", "类别", "出自", "亲历"] {
+            #expect(!ExtractPrompt.common(settles: false).contains(word), "不沉淀的还带着「\(word)」")
+            #expect(ExtractPrompt.common(settles: true).contains(word), "沉淀的少了「\(word)」")
+        }
+    }
+
+    @Test("订阅的用量到上限：说了几点恢复的等到那时；说的时候已经过了的，照没说的等") func waitsUntilTheQuotaComesBack() {
+        let later = LocalExchangeWords.usedUp("用量已达上限", back: Date().addingTimeInterval(3600))
+        #expect(later.temporary == .busy && (later.wait ?? 0) > 3500)
+        #expect(LocalExchangeWords.usedUp("用量已达上限", back: Date().addingTimeInterval(-60)).wait == nil)
+        #expect(LocalExchangeWords.usedUp("用量已达上限").wait == nil)
+    }
 }

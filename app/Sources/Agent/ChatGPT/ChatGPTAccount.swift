@@ -29,7 +29,7 @@ actor ChatGPTAccount {
     init(secrets: any AISecrets, endpoints: ChatGPTEndpoints, network: URLSessionConfiguration, now: @escaping @Sendable () -> Date = { Date() },
          patience: Duration = .seconds(600)) {
         let configuration = network.copy() as? URLSessionConfiguration ?? network
-        // 一个字一个字往回送（stream 开着）：两个字之间等 60 秒算断了；整段回话（整理很长的视频文字）最多 10 分钟
+        // 一个字一个字往回送（stream 开着）：两个字之间等 60 秒算断了；整段回话多长见下面
         configuration.timeoutIntervalForRequest = TimeInterval(AIModelAPI.timeoutSeconds)
         // 问一回最多等多久：长活（拆一条收藏）和接口模型一样长
         configuration.timeoutIntervalForResource = TimeInterval(AIClient.longSeconds)

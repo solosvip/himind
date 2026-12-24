@@ -85,7 +85,7 @@ struct ChatGPTAsker: AIAsker {
                     return said(code: error["code"].string, message: error["message"].string, model: model)
                 case "response.incomplete":
                     let reason = event["response"]["incomplete_details"]["reason"].string ?? "没说原因"
-                    return .failed("ChatGPT 的回话没写完（\(reason)）", .thisOne)
+                    return .failed("ChatGPT 的回话没写完（\(reason)）", reason == "max_output_tokens" ? .shorter : .thisOne)
                 case "error":
                     return said(code: event["code"].string ?? event["error"]["code"].string,
                                 message: event["message"].string ?? event["error"]["message"].string, model: model)
@@ -139,7 +139,7 @@ struct ChatGPTAsker: AIAsker {
         case "rate_limit_exceeded", "insufficient_quota", "usage_limit_reached":
             .busy("ChatGPT 订阅的额度用完了，或者问得太频繁\(tail)", wait: message.flatMap(RetryAfter.inWords))
         case "server_error": .busy("ChatGPT 没回成（server_error）\(tail)", .server)
-        case let code?: .failed("ChatGPT 没回成（\(code)）\(tail)", code.contains("context_length") ? .thisOne : .unsure)
+        case let code?: .failed("ChatGPT 没回成（\(code)）\(tail)", code.contains("context_length") ? .shorter : .unsure)
         case nil: .failed("ChatGPT 没回成\(tail)", .unsure)
         }
     }

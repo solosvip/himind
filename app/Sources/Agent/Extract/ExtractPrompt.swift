@@ -18,8 +18,13 @@ enum ExtractPrompt {
         return common(settles: settles) + "\n\n=====\n拆解方向：" + name + "\n\n" + instructions + "\n\n=====\n<收藏>\n" + inside + "\n</收藏>"
     }
 
-    /// 收藏的全文分成几份：开头那几行（head）每一份都带；正文按段落装，一段自己就装不下的按行、再按字数切
+    /// 问几回、每一回给哪些字：开头那几行（head）每一份都带
     static func pieces(head: String, body: String, most: Int = most) -> [String] {
+        chunks(head: head, body: body, most: most).map { head + "\n\n" + $0 }
+    }
+
+    /// 正文分成几份：按段落装，一段自己就装不下的按行、再按字数切
+    static func chunks(head: String, body: String, most: Int = most) -> [String] {
         let room = max(most - head.count - 2, 1)
         var pieces: [String] = [], held = ""
         for part in parts(body, room) {
@@ -30,7 +35,26 @@ enum ExtractPrompt {
             held += held.isEmpty ? part : "\n\n" + part
         }
         if !held.isEmpty || pieces.isEmpty { pieces.append(held) }
-        return pieces.map { head + "\n\n" + $0 }
+        return pieces
+    }
+
+    /// 一份对半分成两份：尽量照段落，只有一段的照行，一行的照字数。两份接回去一字不差（中间是原来那个分隔）
+    static func halve(_ text: String) -> [String] {
+        for separator in ["\n\n", "\n"] {
+            let parts = text.components(separatedBy: separator)
+            guard parts.count > 1 else { continue }
+            var length = 0, at = 0
+            while at < parts.count - 1, length + parts[at].count <= text.count / 2 {
+                length += parts[at].count + separator.count
+                at += 1
+            }
+            at = max(at, 1)
+            let halves = [parts[..<at].joined(separator: separator), parts[at...].joined(separator: separator)]
+            // 偏得太厉害的（一大段带一小句）不算对半，换细一层的分法
+            if halves.allSatisfy({ $0.count >= text.count / 4 }) { return halves }
+        }
+        let middle = text.index(text.startIndex, offsetBy: text.count / 2)
+        return [String(text[..<middle]), String(text[middle...])]
     }
 
     /// 每一段都不超过 room 个字
