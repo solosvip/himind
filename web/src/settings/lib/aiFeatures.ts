@@ -27,5 +27,15 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
   },
 ];
 
+/** 沉淀时能上网查证的只有 Claude Code */
+export const looksUp = (id: string | undefined): boolean => id === 'claude';
+
+/** 选好了模型的一行写什么；选的这个有做不到的，换成说清楚的那一句 */
+export function chosenDesc({ key, desc }: Pick<(typeof FEATURES)[number], 'key' | 'desc'>, ai: AIModels): string {
+  const id = ai.uses[key];
+  if (key === 'quickDecide' && !ai.models.find((one) => one.id === id)?.format) return '新收藏自动归类，准确度不如专门的决策模型';
+  return key === 'knowledgeSettle' && !looksUp(id) ? '将提取的内容归入知识树，仅 Claude Code 能上网查证' : desc;
+}
+
 /** 这个模型用在哪几样功能（照上面的顺序） */
 export const usedBy = (ai: AIModels, id: string): string[] => FEATURES.filter((feature) => ai.uses[feature.key] === id).map((feature) => feature.name);

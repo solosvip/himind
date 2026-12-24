@@ -1,7 +1,7 @@
 // 把整个知识库排成一棵树：挑一种画法（plan.ts），茎和名字往右排好（arrange.ts），再接上枝干、土里的点和每一根线的骨架。
 // 只管每样东西摆在哪，什么颜色、多粗另说；只有计算，不碰页面。
 import { clamp, mix, pointOn, POINTS } from '../../strands';
-import type { KnowledgeTree } from '../../bridge';
+import type { KnowledgeTree, River } from '../../bridge';
 import { arrange, type Ground, type Measure, type Squeeze, type Stem, type StemLeaf, type TrunkName } from './arrange';
 import { aroundOf, type Around } from './corners';
 import { hash, seeded } from './seeded';
@@ -47,7 +47,7 @@ export interface Grown extends Size {
   around: Around;
 }
 
-type Point = [number, number];
+export type Point = [number, number];
 
 /** 点 from 处沿 along 前进时往右手边挪 by */
 const aside = ([x, y]: Point, [dx, dy]: Point, by: number): Point => {
@@ -59,8 +59,11 @@ const hold = ([x, y]: Point, a: number, b: number): Point => [clamp(x, Math.min(
 
 const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0) / Math.max(1, values.length);
 
+/** 树离两边至少多远 */
+const PAD = 34;
+
 /** 窗口多大，地面、字号、石头就照它定 */
-function frameOf({ width, height }: Size) {
+export function frameOf({ width, height }: Size) {
   const scale = clamp(height / 900, 0.92, 1.5);
   const ground = height - 176 * Math.min(1.3, scale);
   const nameSize = Math.min(14, Math.max(12.5, 9.6 * scale));
@@ -97,18 +100,18 @@ const inOrder = (stems: readonly Stem[]): Loose[] =>
     return [...left, ...right].flatMap((leaf) => leaf.lines.map((line) => ({ stem, leaf, line })));
   });
 
-/** 每根线落到土里哪个点：同一组里从左到右匀着分，绿线找绿点 */
-function seatsOf(lines: readonly Loose[], soil: Soil): (SoilDot | null)[] {
+/** 每根线落到土里哪个点：同一组里从左到右匀着分，绿线找绿点。bare 是小树苗：绿的是拆过的，别的线从空心的点里出来 */
+function seatsOf(lines: readonly PlanLine[], soil: Soil, bare: boolean): (SoilDot | null)[] {
   const out: (SoilDot | null)[] = lines.map(() => null);
   const groups = new Map<string, number[]>();
-  lines.forEach(({ line }, i) => {
+  lines.forEach((line, i) => {
     if (line.heap === NO_HEAP) return;
     const key = `${line.heap}|${line.fresh}`;
     groups.set(key, [...(groups.get(key) ?? []), i]);
   });
   for (const members of groups.values()) {
-    const { heap, fresh } = lines[members[0]!]!.line;
-    const used = soil.dots.filter((dot) => dot.heap === heap && dot.used);
+    const { heap, fresh } = lines[members[0]!]!;
+    const used = soil.dots.filter((dot) => dot.heap === heap && dot.used === (fresh || !bare));
     const same = used.filter((dot) => dot.fresh === fresh);
     const seats = [...(same.length ? same : used)].sort((a, b) => a.x - b.x || a.y - b.y);
     if (seats.length) members.forEach((i, n) => (out[i] = seats[Math.floor((n * seats.length) / members.length)]!));
@@ -157,22 +160,48 @@ function boughOf(stems: readonly Stem[], all: readonly number[], { cx, width, gr
 
 interface Way {
   loose: Loose;
-  seat: SoilDot | null;
   bough: Bough;
-  /** 在整棵树、这根主干、这个分支、这根茎里各排第几 */
-  whole: Rank;
+  /** 在这根主干、这个分支、这根茎里各排第几 */
   inBough: Rank;
   inBranch: Rank;
   inStem: Rank;
-  /** 同一边里离正中多远（0 到 1）：远的叠在上面 */
-  lay: number;
   jitter: number;
 }
 
-/** 一根线的十八个骨架点：从土里它那个点长上来，过树干、主干、分支，长到叶子 */
-function pathOf({ loose, seat, bough, whole, inBough, inBranch, inStem, lay, jitter }: Way, frame: Frame, stone: Stone, soilTop: number) {
-  const { stem, leaf } = loose;
+/** 根：从土里那个点长上来，从石头肩上淌过去，拢进树干。前八个骨架点；whole 是在树干里排第几 */
+function rootOf(seat: SoilDot | null, lay: number, whole: Rank, frame: Frame, stone: Stone, soilTop: number): Point[] {
   const { cx, ground, scale, trunkHeight, step } = frame;
+  const trunk: Point = [cx + whole.at * step * 1.06, ground - trunkHeight * 0.42];
+  // 一条收藏都不剩的主题：从树干脚下起
+  if (!seat) return [...Array.from({ length: 7 }, (_, i): Point => [trunk[0], mix(ground, trunk[1], i / 7)]), trunk];
+  const { x, y, side } = seat;
+  const edge = cx + side * (stone.half + 8);
+  const up = lay * 38 * Math.min(1.2, scale);
+  return [
+    [x, y],
+    [x, soilTop - 10],
+    [x - side * 5, soilTop - 26],
+    [mix(edge, x, 0.62), mix(stone.top + 20, stone.top - 12, lay)],
+    [mix(cx, edge, 0.9), stone.top - 3 - up],
+    [mix(cx, edge, 0.46) + whole.at * step * 0.4, stone.top - 9 - up * 0.92],
+    [mix(cx, edge, 0.13) + whole.at * step * 1.15, stone.top - 26 - up * 0.7],
+    trunk,
+  ];
+}
+
+/** 骨架点摊平成一根线 */
+export function flat(points: readonly Point[]): Float64Array {
+  const path = new Float64Array(POINTS * 2);
+  points.forEach(([x, y], i) => {
+    path[i * 2] = x;
+    path[i * 2 + 1] = y;
+  });
+  return path;
+}
+
+/** 一根线的十八个骨架点：根那八个，再过主干、分支，长到叶子 */
+function pathOf(root: readonly Point[], { loose, bough, inBough, inBranch, inStem, jitter }: Way, step: number) {
+  const { stem, leaf } = loose;
   const { fork, mid, join } = bough;
   const tip = bough.twigs.get(stem.branch)!;
   const inside = bough.wide / Math.max(1, bough.count);
@@ -181,28 +210,8 @@ function pathOf({ loose, seat, bough, whole, inBough, inBranch, inStem, lay, jit
   const top = stem.x + inStem.at * between;
   const y0 = join + 6;
   const y1 = Math.min(join - 10, stem.y + 12);
-  const trunk: Point = [cx + whole.at * step * 1.06, ground - trunkHeight * 0.42];
-  let root: Point[];
-  if (seat) {
-    const { x, y, side } = seat;
-    const edge = cx + side * (stone.half + 8);
-    const up = lay * 38 * Math.min(1.2, scale);
-    root = [
-      [x, y],
-      [x, soilTop - 10],
-      [x - side * 5, soilTop - 26],
-      [mix(edge, x, 0.62), mix(stone.top + 20, stone.top - 12, lay)],
-      [mix(cx, edge, 0.9), stone.top - 3 - up],
-      [mix(cx, edge, 0.46) + whole.at * step * 0.4, stone.top - 9 - up * 0.92],
-      [mix(cx, edge, 0.13) + whole.at * step * 1.15, stone.top - 26 - up * 0.7],
-    ];
-  } else {
-    // 一条收藏都不剩的主题：从树干脚下起
-    root = Array.from({ length: 7 }, (_, i): Point => [trunk[0], mix(ground, trunk[1], i / 7)]);
-  }
-  const points: Point[] = [
+  return flat([
     ...root,
-    trunk,
     [fork[0] + inBough.at * step, fork[1]],
     aside([mix(fork[0], mid[0], 0.52), mix(fork[1], mid[1], 0.56)], [mid[0] - fork[0], mid[1] - fork[1]], inBough.at * mix(step, inside, 0.6)),
     hold(aside(mid, [tip[0] - fork[0], tip[1] - fork[1]], inBough.at * inside + jitter), fork[0], top),
@@ -213,13 +222,7 @@ function pathOf({ loose, seat, bough, whole, inBough, inBranch, inStem, lay, jit
     [top, y1],
     [stem.x + inStem.at * between * 0.7, stem.y],
     [stem.x, stem.y - leaf.up],
-  ];
-  const path = new Float64Array(POINTS * 2);
-  points.forEach(([x, y], i) => {
-    path[i * 2] = x;
-    path[i * 2 + 1] = y;
-  });
-  return path;
+  ]);
 }
 
 /** 主干的名字底下有线穿过去吗：有就回名字该抬到多高 */
@@ -241,6 +244,56 @@ function clearLine(strands: readonly GrownStrand[], names: readonly TrunkName[],
   return need;
 }
 
+/** 树干以下：土里的点，和每一根线的根。lines 照从左到右排好；per 是一根线代表几条收藏，heaps 是土里那几组，bare 是小树苗 */
+export function rooted(lines: readonly PlanLine[], per: number, heaps: River['heaps'], box: Size, bare = false) {
+  const { scale, ground, stone } = frameOf(box);
+  const cx = box.width / 2;
+  const trunkWidth = Math.min(box.width * 0.24, (56 + 4.5 * Math.sqrt(lines.length)) * Math.min(1.25, scale));
+  const frame: Frame = { cx, width: box.width, ground, scale, trunkHeight: 122 * scale, step: trunkWidth / Math.max(1, lines.length) };
+  const soilTop = ground + 72 * Math.min(1.2, scale);
+  const reach = cx - PAD - 18;
+  const grown = heaps.map((_heap, i) => {
+    const own = lines.filter((line) => line.heap === i);
+    const fresh = own.filter((line) => line.fresh).length;
+    return { lines: bare ? fresh : own.length, fresh };
+  });
+  const soil = soilOf({
+    heaps, grown, per, center: cx, near: stone.half + 40, far: reach, top: soilTop, rows: Math.max(4, Math.floor((box.height - 62 - soilTop) / 5)),
+  });
+
+  const seats = seatsOf(lines, soil, bare);
+  // 同一边里远的叠在上面
+  const lays = lines.map(() => 0.5);
+  for (const side of [-1, 1]) {
+    const mine = seats.flatMap((seat, i) => (seat?.side === side ? [{ i, far: Math.abs(seat.x - cx) }] : [])).sort((a, b) => a.far - b.far);
+    mine.forEach(({ i }, n) => (lays[i] = n / Math.max(1, mine.length - 1)));
+  }
+  const whole = ranked(lines, () => '');
+  const roots = lines.map((_line, i) => rootOf(seats[i]!, lays[i]!, whole[i]!, frame, stone, soilTop));
+  return { soil, seats, whole, roots, frame };
+}
+
+/** 茎摆好以后接上别的：土里的点、根、枝干，每一根线的骨架 */
+function connect(per: number, heaps: River['heaps'], box: Size, stems: Stem[]): Pick<Grown, 'soil' | 'strands'> {
+  const lines = inOrder(stems);
+  const { soil, seats, whole, roots, frame } = rooted(lines.map(({ line }) => line), per, heaps, box);
+  const inBough = ranked(lines, ({ stem }) => String(stem.trunk));
+  const inBranch = ranked(lines, ({ stem }) => `${stem.trunk}/${stem.branch}`);
+  const inStem = ranked(lines, ({ stem }) => stem.key);
+  const boughs = new Map<number, Bough>();
+  for (const trunk of new Set(stems.map((stem) => stem.trunk))) {
+    const mine = lines.flatMap(({ stem }, i) => (stem.trunk === trunk ? [whole[i]!.at] : []));
+    boughs.set(trunk, boughOf(stems.filter((stem) => stem.trunk === trunk), mine, frame));
+  }
+  const strands = lines.map((loose, i): GrownStrand => {
+    const { stem, leaf, line } = loose;
+    const jitter = seeded(hash(line.key))() - 0.5;
+    const way: Way = { loose, bough: boughs.get(stem.trunk)!, inBough: inBough[i]!, inBranch: inBranch[i]!, inStem: inStem[i]!, jitter };
+    return { ...line, stem: stem.key, leaf: leaf.key, kin: leaf.kin, dot: seats[i]?.key ?? null, path: pathOf(roots[i]!, way, frame.step) };
+  });
+  return { soil, strands };
+}
+
 /** 照这一种画法排；这个窗口里摆不下回 needs（要多宽）。squeeze 是只写哪几个名字、别的缩多少 */
 export function lay(
   plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift: number, pass: number, bare: boolean, squeeze: Squeeze = {},
@@ -249,52 +302,12 @@ export function lay(
   const nameLine = ground - 226 * scale + 8 - lift;
   // 窗口窄时四周的说明收起来了（knowledgeTree.css），不给它们留地方
   const corners = bare ? null : { left: { width: 400, height: 236 }, right: { width: 190, height: 222 } };
-  const land: Ground = { ground, scale, pad: 34, nameSize, trunkSize, nameLine, corners };
+  const land: Ground = { ground, scale, pad: PAD, nameSize, trunkSize, nameLine, corners };
   const placed = arrange(plan, box, land, measure, squeeze);
   if ('needs' in placed) return placed;
   const { stems, trunkNames } = placed;
   const cx = box.width / 2;
-  const lines = inOrder(stems);
-  const whole = ranked(lines, () => '');
-  const inBough = ranked(lines, ({ stem }) => String(stem.trunk));
-  const inBranch = ranked(lines, ({ stem }) => `${stem.trunk}/${stem.branch}`);
-  const inStem = ranked(lines, ({ stem }) => stem.key);
-
-  const trunkWidth = Math.min(box.width * 0.24, (56 + 4.5 * Math.sqrt(lines.length)) * Math.min(1.25, scale));
-  const frame: Frame = { cx, width: box.width, ground, scale, trunkHeight: 122 * scale, step: trunkWidth / Math.max(1, lines.length) };
-  const boughs = new Map<number, Bough>();
-  for (const trunk of new Set(stems.map((stem) => stem.trunk))) {
-    const mine = lines.flatMap(({ stem }, i) => (stem.trunk === trunk ? [whole[i]!.at] : []));
-    boughs.set(trunk, boughOf(stems.filter((stem) => stem.trunk === trunk), mine, frame));
-  }
-
-  const soilTop = ground + 72 * Math.min(1.2, scale);
-  const reach = cx - land.pad - 18;
-  const heaps = tree.river.heaps;
-  const grown = heaps.map((_heap, i) => {
-    const own = lines.filter(({ line }) => line.heap === i);
-    return { lines: own.length, fresh: own.filter(({ line }) => line.fresh).length };
-  });
-  const soil = soilOf({
-    heaps, grown, per: plan.per, center: cx, near: stone.half + 40, far: reach, top: soilTop, rows: Math.max(4, Math.floor((box.height - 62 - soilTop) / 5)),
-  });
-
-  const seats = seatsOf(lines, soil);
-  // 同一边里远的叠在上面
-  const lays = lines.map(() => 0.5);
-  for (const side of [-1, 1]) {
-    const mine = seats.flatMap((seat, i) => (seat?.side === side ? [{ i, far: Math.abs(seat.x - cx) }] : [])).sort((a, b) => a.far - b.far);
-    mine.forEach(({ i }, n) => (lays[i] = n / Math.max(1, mine.length - 1)));
-  }
-
-  const strands = lines.map((loose, i): GrownStrand => {
-    const { stem, leaf, line } = loose;
-    const way: Way = {
-      loose, seat: seats[i]!, bough: boughs.get(stem.trunk)!, lay: lays[i]!, jitter: seeded(hash(line.key))() - 0.5,
-      whole: whole[i]!, inBough: inBough[i]!, inBranch: inBranch[i]!, inStem: inStem[i]!,
-    };
-    return { ...line, stem: stem.key, leaf: leaf.key, kin: leaf.kin, dot: seats[i]?.key ?? null, path: pathOf(way, frame, stone, soilTop) };
-  });
+  const { soil, strands } = connect(plan.per, tree.river.heaps, box, stems);
 
   const need = clearLine(strands, trunkNames, nameLine, trunkSize);
   if (need < nameLine - 0.5 && pass < 6) {
@@ -311,11 +324,11 @@ const LOWEST = 600;
 const NARROW = 760;
 
 /** 窗口这么大时画布多大 */
-export const boxOf = (shown: Size): Size => ({ width: shown.width, height: Math.max(shown.height, LOWEST) });
+export const boxOf = (shown: Size, lowest = LOWEST): Size => ({ width: shown.width, height: Math.max(shown.height, lowest) });
 
 /** 窗口这么大时底下那个框在窗口的哪儿：离底边和树上留的那个空当一样高（窗口比画布矮时框一直看得见，不跟着滚） */
-export function stoneOf(shown: Size): { cx: number; stone: Stone } {
-  const box = boxOf(shown);
+export function stoneOf(shown: Size, lowest = LOWEST): { cx: number; stone: Stone } {
+  const box = boxOf(shown, lowest);
   const { stone } = frameOf(box);
   return { cx: shown.width / 2, stone: { ...stone, top: stone.top - (box.height - shown.height) } };
 }

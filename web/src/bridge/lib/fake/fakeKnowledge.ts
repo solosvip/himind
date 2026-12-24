@@ -3,7 +3,7 @@ import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_TOPIC_PATH, KNO
 import type { WireItem } from '../protocol';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
 import { LATELY, placeId } from './fakeKnowledgeNames';
-import { shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
+import { FAKE_KINDS, shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage } from './fakeKnowledgeTopic';
 import { answerLibrary } from './fakeLibrary';
 import { fakeRecords } from './fakeRecords';
@@ -19,7 +19,7 @@ const LIST_LIMIT = 400;
 /** 页面地址里要的是哪棵（检查里换着看） */
 function kindAsked(): FakeKind {
   const kind = new URLSearchParams(globalThis.location?.search ?? '').get('kbtree');
-  return kind === 'big' || kind === 'huge' || kind === 'none' ? kind : 'usual';
+  return FAKE_KINDS.find((one) => one === kind) ?? 'usual';
 }
 
 /** 整棵树；full 是真时主题再多也带着名单（一层的页要从里面取） */
@@ -75,8 +75,17 @@ export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
     (node.children as Record<string, unknown>[]).forEach(walk);
   };
   trunks.forEach(walk);
-  heaped[WEEKS.length - 1]!.loose = 4;
-  heaped[WEEKS.length - 1]!.items += 4;
+  const asked = new URLSearchParams(globalThis.location?.search ?? '');
+  const split = kind === 'none' ? Number(asked.get('kbsplit') ?? 0) : 0;
+  if (kind === 'none') {
+    // 还一个主题都没有：土里排的是整个收藏（?kbsaved=0 是一条都没收过）；拆过的（?kbsplit=5）从最近那一周往前数
+    const saved = asked.get('kbsaved') === '0' ? [] : [12, 30, 24, 52, 40, 72];
+    heaped.splice(0, heaped.length, ...saved.map((many) => ({ items: many, loose: many })));
+    for (let left = split, at = heaped.length - 1; left > 0 && at >= 0; left--, at -= at ? 1 : 0) heaped[at]!.loose--;
+  } else {
+    heaped.at(-1)!.loose = 4;
+    heaped.at(-1)!.items += 4;
+  }
   const items = heaped.reduce((sum, one) => sum + one.items, 0);
   // 每个分支从哪几组点流来几条：后台不管列不列名字都给
   const flows: { node: string; heap: number; items: number }[] = [];
@@ -99,17 +108,17 @@ export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
   }
   return {
     totals: {
-      items, entries: items * 2, topics: flat.length, written: flat.filter((one) => one.written).length,
+      items, entries: kind === 'none' ? split * 2 : items * 2, topics: flat.length, written: flat.filter((one) => one.written).length,
       // 近七天更新过几个
       recent: flat.filter((one) => NOW - Date.parse(one.updated_at) < 7 * DAY).length,
     },
-    waiting: 3,
+    waiting: kind === 'none' && !split ? 0 : 3,
     recent: [...flat]
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
       .slice(0, 4)
       .map(({ id, name, items, written, updated_at }) => ({ id, name, items, written, updated_at })),
     trunks,
-    river: { grain: 'week', heaps: WEEKS.map((start, i) => ({ start, ...heaped[i]! })), flows },
+    river: { grain: 'week', heaps: WEEKS.slice(WEEKS.length - heaped.length).map((start, i) => ({ start, ...heaped[i]! })), flows },
   };
 }
 

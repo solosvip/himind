@@ -1,0 +1,21 @@
+/* 知识树还空着时那一页：底下的框写现在该做的一件，右边一颗主色按钮；框下面两行小字写会把什么发给谁。 */
+.kt-first .kt-leaf-empty { fill: none; stroke: var(--c-text-3); stroke-width: 1; }
+.kt-first .kt-thread { stroke: var(--c-text-3); }
+.kt-first .kt-thread[data-fresh] { stroke: var(--c-kb-silk-2); }
+.kt-first .kt-intro p { text-wrap: pretty; }
+.kt-first .kt-intro li:not([aria-current]) button { color: var(--c-text-2); }
+.kt-next { padding-right: var(--sp-8); font: var(--type-body); color: var(--c-text); }
+.kt-next span:not([class]) { flex: 1; min-width: 0; }
+.kt-next button:enabled { width: auto; padding: 0 var(--sp-16); font: var(--type-ui-strong); }
+.kt-sends {
+  position: absolute; padding-top: var(--sp-12);
+  text-align: center; text-wrap: balance; font: var(--type-caption); color: var(--c-text-2);
+}
+.kt-sends p { margin: 0; }
+/* 窗口窄了左上角这几句还要：不看它不知道怎么开始 */
+@container (max-width: 760px) {
+  .kt-first .kt-intro { display: block; }
+}
+@container (max-width: 560px) {
+  .kt-next { font: var(--type-ui); text-wrap: balance; }
+}
