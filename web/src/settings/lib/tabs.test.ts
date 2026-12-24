@@ -16,8 +16,9 @@ describe('设置有哪几页', () => {
   });
 
   it('搜设置：名字、一句话、搜索词里有的都算，不分大小写；没写字是全部', () => {
-    // 统计页的「媒体」也写图片（统计页第 02 张）：两页都列，照侧栏的顺序
-    expect(names('图片')).toEqual(['收集', '统计']);
+    // 统计页的「媒体」也写图片（统计页第 02 张），图片自动归类的开关在「AI 功能」（图片页第 02 张）：三页都列，照侧栏的顺序
+    expect(names('图片')).toEqual(['收集', 'AI 功能', '统计']);
+    expect(names('画面')).toEqual(['AI 功能']);
     expect(names('清晰度')).toEqual(['收集']);
     expect(names('  CHROME ')).toEqual(['收集']);
     expect(names('iPhone')).toEqual(['收集']);
