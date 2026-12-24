@@ -321,7 +321,7 @@ chains=(
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "photoOpen" "wallGlide" "xhsVideo"
   "douyinVideo" "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeFirst" "knowledgeTopic knowledgeEdit" "knowledgeMove" "knowledgeWalk" "knowledgeStates"
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail"
-  "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail"
+  "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid"
 )
 browsers=${HIMIND_WEB_LANES:-3}

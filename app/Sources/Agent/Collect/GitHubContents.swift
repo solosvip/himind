@@ -37,8 +37,9 @@ enum GitHubContents {
         var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)
         let stats = WindowAPI.Stats(replies: nil, reposts: project.forks.map(Int64.init), likes: project.stars.map(Int64.init), views: nil)
         let medium = coverName.map { [ListPreview.Medium(name: $0, kind: .image, width: coverSize.width, height: coverSize.height)] } ?? []
+        // 没写简介的写成空的、不是不写：网页看有没有这一样认它是一篇有版块的，不写的话语言跟着丢
         contents.preview = ListPreview(authorName: project.link.owner, media: medium, stats: stats,
-                                       summary: project.description.isEmpty ? nil : project.description, place: project.language)
+                                       summary: project.description, place: project.language)
         contents.avatars = project.avatar.map { [Contents.Avatar(authorId: project.ownerId, url: $0)] } ?? []
         // 关键词搜索：作者、名字（带不带作者都搜得到）、原简介、话题、语言、说明书；按意思搜：名字、简介、话题连说明书一块（长的由 Passages 切），图另算
         let about = [project.description, project.topics.joined(separator: "、")].filter { !$0.isEmpty }

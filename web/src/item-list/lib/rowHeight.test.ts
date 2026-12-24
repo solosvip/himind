@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../bridge';
-import { estimateArticle, estimateTweet, type RowMetrics } from './rowHeight';
+import { estimateArticle, estimateProject, estimateTweet, type RowMetrics } from './rowHeight';
 
 // 照 DESIGN.md 现在的数：推文栏 600、行左右 28、头像 40 + 空 12、上下各 20 加名字那一行 18、字 15/22 上面空 4
 const m: RowMetrics = {
   reading: 600, rowX: 28, side: 52, fixed: 58, textGap: 4, line: 22, char: 15, linkGap: 8, link: 18, mediaGap: 12,
-  noteGap: 8, noteThumb: 40, noteText: 16, snippetGap: 6, snippetPad: 8, snippetLine: 16, snippetChar: 12,
+  noteGap: 8, noteThumb: 40, noteText: 16, snippetGap: 6, snippetPad: 8, snippetLine: 16, snippetChar: 12, projectGap: 8, projectCover: 66,
 };
 const room = 600 - 56 - 52;
 const image = (width: number, height: number) => ({ kind: 'image' as const, width, height, thumb: null });
@@ -120,5 +120,13 @@ describe('estimateArticle', () => {
     const plain = estimateArticle(article('标题', ''), 1000, m);
     expect(estimateArticle(article('标题', ''), 1000, m, true, 'thumb')).toBe(plain + 8 + 40);
     expect(estimateArticle({ ...article('标题', ''), snippet: '…中间说 Claude 很好用' }, 1000, m, true, null, true)).toBe(plain + 6 + 16);
+  });
+});
+
+describe('estimateProject', () => {
+  it('混着排的一个项目：行头下面是一张小封面那么高，简介多长都一样；搜到的那句、命中的图照样加在下面', () => {
+    expect(estimateProject(item({ lead: 'tiny-lamp' }), 600, m)).toBe(58 + 8 + 66);
+    expect(estimateProject(item({ lead: 'tiny-lamp', snippet: '说明书里的一句' }), 600, m, null, true)).toBe(58 + 8 + 66 + 6 + 16);
+    expect(estimateProject(item({ lead: 'tiny-lamp' }), 600, m, 'thumb')).toBe(58 + 8 + 66 + 8 + 40);
   });
 });

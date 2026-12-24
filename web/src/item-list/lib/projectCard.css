@@ -1,0 +1,18 @@
+/* GitHub 的墙（ProjectCard.tsx）和混着排时的那一行（ProjectRow.tsx）。墙一排排对齐，封面 2:1，一列比视频的宽 */
+.card-wall.project-list {
+  --wall-col-min: var(--project-col-min);
+  --wall-col-w: var(--project-col-max);
+  --wall-col-max: var(--project-col-max);
+  --video-ratio: 2 / 1;
+}
+
+.note-card > .project-name { margin-top: var(--sp-8); }
+.note-card > .project-line { margin-top: var(--sp-2); }
+.note-card > .project-name ~ .card-meta { gap: var(--sp-12); margin-top: var(--sp-4); }
+.project-stars { display: inline-flex; flex: none; align-items: center; gap: var(--sp-4); font-variant-numeric: tabular-nums; }
+
+/* 混着排的一行：左边小封面，右边名字和那句话；小封面和一行名字、两行话一样高 */
+.project-row { display: flex; gap: var(--sp-12); margin-top: var(--sp-8); }
+.project-row-cover { flex: none; width: var(--project-thumb-w); height: calc(var(--project-thumb-w) / 2); border-radius: var(--r-row); }
+.project-row-text { flex: 1; min-width: 0; }
+.project-row-text > .project-line { margin-top: var(--sp-2); }

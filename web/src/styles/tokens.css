@@ -21,6 +21,7 @@
   --type-title-sm: 600 17px/24px var(--font-sans); /* 17 半粗：工具栏标题、弹窗标题 */
   --type-title: 600 20px/28px var(--font-sans); /* 20 半粗：点开以后最上面的标题，全应用只这一种（界面整理第 05 张） */
   --type-mono: 400 12px/18px var(--font-mono); /* 代码、文件路径 */
+  --type-project: 600 14px/20px var(--font-mono); /* GitHub 项目的名字（和 GitHub 上一样用等宽字） */
 
   /* 文字和图标的颜色 */
   --c-text: #1D1D1F; /* 主文字 */
@@ -653,6 +654,9 @@
   --video-col-max: 300px; /* 最宽（窗口变宽先加列，不把卡片拉大） */
   --video-tall-col-min: 170px; /* 竖屏视频（抖音）的列宽：最窄 */
   --video-tall-col-max: 210px; /* 最宽 */
+  --project-col-min: 264px; /* GitHub 封面墙的列宽：最窄 */
+  --project-col-max: 360px; /* 最宽（封面 2:1，窗口变宽先加列） */
+  --project-thumb-w: 132px; /* 几个来源混着排时，GitHub 项目左边那张小封面（高是一半，正好一行名字、两行话） */
   --video-time-w: 52px; /* 视频文字稿左边那一列时间（「01:05」「1:02:03」） */
   --file-badge-big-w: 44px; /* 详情头上的文件类型角标（「PDF」「MD」）；列表里的和头像一样大 */
   --file-badge-big-h: 54px;

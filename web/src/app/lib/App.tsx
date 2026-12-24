@@ -129,9 +129,9 @@ export function App({ shell }: { shell: WindowShell }) {
   // 列表是哪个来源的（别的来源第 31 张起先藏着，sourceCounts.ts）
   const source = listSource(nav.page, nav.backTo, shell.preview);
   const sourceId = source.id;
-  // 有时间轴的：推文、图片墙
+  // 有时间轴的：推文、图片墙、GitHub 的墙
   const local = source.look === 'gallery' && !!source.local;
-  const railed = source.look === 'tweet' || local;
+  const railed = source.look === 'tweet' || source.look === 'project' || local;
   // 图片墙：点开一张不分栏，图从那一格长大占满（photo-detail）
   const photoWall = listed && local;
   const photo = useRef<PhotoStageHandle>(null);
@@ -235,7 +235,8 @@ export function App({ shell }: { shell: WindowShell }) {
   const openSettings = () => navGo(settingsHome(), { root: true });
   const openTab = (tab: string) => navGo(settingsTab(tab), { root: true });
   const pickModel = () => openTab('AI 功能');
-  const splitFits = layoutWith(sidebarWanted, true).mode === 'split';
+  // GitHub 进来先看满满一面墙，不自动打开第一个
+  const splitFits = source.look !== 'project' && layoutWith(sidebarWanted, true).mode === 'split';
   const edge = (dir: 1 | -1) => photo.current?.bump(dir);
   const browse = useBrowse({ feed, items: fresh, nav: itemNav, here, listed, splitFits, mode: layout.mode, motion, closeDetail, edge });
   const picking = usePicking({ items, here, listed, detail: itemNav.detail, browse });

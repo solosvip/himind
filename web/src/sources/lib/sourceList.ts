@@ -1,6 +1,6 @@
 // 来源名单（DESIGN.md「布局」，新原型的 来源.js）：收藏有哪些来源、在侧栏里的顺序、图标、各种叫法、列表长什么样，都只写在这一份里，
 // 侧栏、列表、详情、⌘K、搜索都从这里读。侧栏只列收过东西的来源，顺序就是这份名单的顺序：
-// 英文名的平台在上（X、Reddit、Instagram、YouTube），中文名的在下（公众号、小绿书、小红书、抖音、哔哩哔哩），最后是视频、网页、文件。
+// 英文名的平台在上（X、Reddit、Instagram、YouTube、GitHub），中文名的在下（公众号、小绿书、小红书、抖音、哔哩哔哩），最后是视频、网页、文件。
 // 接上数据的（live）：X、公众号（公众号这条线第 02 张，2026-12-06）、小绿书（第 19 张）、小红书（小红书这条线第 02 张，2026-12-16）、抖音（抖音这条线第 02 张，2026-12-17）、
 // YouTube（YouTube这条线第 05 张，2026-12-17）、Reddit（Reddit这条线第 02 张，2026-12-17）、网页（网页这条线第 02 张，2026-12-21）；
 // 别的照新原型先把页面写好、藏起来，只在检查里用编造数据看
@@ -10,9 +10,9 @@
 // 全部来源一起搜（搜索第 08 张）的结果页不是哪个来源，算一个「全部来源」（ALL_SOURCES）：不在侧栏里，列表用通用的一种（mixed）。
 import type { IconName } from '../../icons';
 
-/** 列表、详情长什么样：推文；文章（左边列表、右边阅读页）；图文（瀑布流）；视频（封面网格）；文件（一行一个）；
+/** 列表、详情长什么样：推文；文章（左边列表、右边阅读页）；图文（瀑布流）；视频（封面网格）；GitHub 项目（2:1 封面的一面墙）；文件（一行一个）；
  *  几种来源混在一起的通用列表（mixed，只有全部来源一起搜的结果页用：和推文、文章同一副骨架，详情照每条自己的来源） */
-export type Look = 'tweet' | 'article' | 'gallery' | 'video' | 'file' | 'mixed';
+export type Look = 'tweet' | 'article' | 'gallery' | 'video' | 'project' | 'file' | 'mixed';
 
 export interface Source {
   /** 编号，和后台的 source 字段一样 */
@@ -33,6 +33,8 @@ export interface Source {
   bySite?: boolean;
   /** 竖屏视频的平台（抖音）：封面竖着、列窄一些，播放区按 9:16（新原型 视频.js 的 tall） */
   tall?: boolean;
+  /** 侧栏里自成一行，排在知识库底下，不进来源那几格（GitHub，2026-12-23 用户看小样定） */
+  row?: boolean;
   /** 是本机的文件（自己拖进来的视频、图片、文件）：「在浏览器打开原文」换成「用默认程序打开」 */
   local?: boolean;
   /** 点开是存下来的原版（公众号，original-page 模块）：原版那么宽（detail-page-w）停在详情正中，窗口变窄时先缩列表保住它 */
@@ -74,6 +76,20 @@ export const SOURCES: readonly [Source, ...Source[]] = [
     authorWord: '作者',
     how: '在 YouTube 上点 himind 的保存按钮，保存的视频会显示在此处。',
     keys: 'yt youtube',
+  },
+  // GitHub 项目（GitHub这条线）：一面封面墙，点开从右边出来；窗口里等第 04 张做完再亮出来（live）
+  {
+    id: 'github',
+    name: 'GitHub',
+    icon: 'github',
+    look: 'project',
+    live: false,
+    row: true,
+    word: '项目',
+    authorTitle: 'GitHub 作者',
+    authorWord: '作者',
+    how: '在 GitHub 项目主页的右下角点 himind 圆钮，保存的项目会显示在此处。',
+    keys: 'gh git github kaiyuan 开源',
   },
   {
     id: 'wechat',
