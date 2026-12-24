@@ -55,6 +55,8 @@ extension Knowledge {
         var checked: [Check]
         var editedFields: [String]
         var ai: [String: String]?
+        /// 没写进正文：为什么
+        var unused: String?
     }
 
     /// 撑着一句说法的一处：哪个条目里的哪一句

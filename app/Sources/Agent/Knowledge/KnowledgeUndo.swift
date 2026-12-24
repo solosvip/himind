@@ -5,19 +5,26 @@ import Foundation
 /// 最后查一遍树断没断（KnowledgeCheck），断了就整回不退。
 extension KnowledgeStore {
     func undo(_ id: String, at: Date) throws -> (turn: KnowledgeTurn, kept: [String]) {
-        guard let found = try database.rows("SELECT seq, undone_at, undoes, at FROM kb_turns WHERE id = ?", [.text(id)]).first,
+        guard let found = try database.rows("SELECT seq, undone_at, undoes, kind FROM kb_turns WHERE id = ?", [.text(id)]).first,
             let seq = found[0].integer else {
             throw Rejection(status: 404, message: "找不到这次更新")
         }
         guard found[1] == .null else { throw Rejection(status: 409, message: "这次更新已经撤回") }
+        let writing = found[3].text == "write", own = try changes(of: seq), after = writing ? [] : try writings(after: seq, own)
         var kept: [String] = []
         let turn = try turn(.user, at: at, undoes: id) { turn in
-            let changes = try KnowledgeUndo.Change.read(
-                database.rows("SELECT tab, key, before, after FROM kb_changes WHERE turn = ? ORDER BY n", [.integer(seq)]))
-            kept = try KnowledgeUndo(turn, changes, since: found[3].text ?? "").run()
-            try database.execute("UPDATE kb_turns SET undone_at = ? WHERE seq = ?", [.text(turn.stamp), .integer(seq)])
-            // 退的是一次「退回」：原来那一回又算数了
-            if let again = found[2].text { try database.execute("UPDATE kb_turns SET undone_at = NULL WHERE id = ?", [.text(again)]) }
+            for one in after + [seq] {
+                let was = try database.rows("SELECT at, hand FROM kb_turns WHERE seq = ?", [.integer(one)])[0]
+                let undo = KnowledgeUndo(turn, one == seq ? own : try changes(of: one), since: was[0].text ?? "",
+                                         by: was[1].text.flatMap(Knowledge.Hand.init(rawValue:)) ?? .user)
+                for spot in try undo.run() where !kept.contains(spot) { kept.append(spot) }
+                if writing { try undo.rest() }
+                try database.execute("UPDATE kb_turns SET undone_at = ?, undone_by = ? WHERE seq = ?", [.text(turn.stamp), .text(turn.id), .integer(one)])
+            }
+            // 退的是一次「退回」：它退掉的那几回又算数了
+            if let again = found[2].text {
+                try database.execute("UPDATE kb_turns SET undone_at = NULL, undone_by = NULL WHERE id = ? OR undone_by = ?", [.text(again), .text(id)])
+            }
             let broken = try KnowledgeCheck.problems(database)
             guard broken.isEmpty else {
                 AgentLog.write("知识库：\(id) 这一回没退，退了树会断：\(broken.joined(separator: "；"))")
@@ -25,6 +32,10 @@ extension KnowledgeStore {
             }
         }
         return (turn, kept)
+    }
+
+    private func changes(of seq: Int64) throws -> [KnowledgeUndo.Change] {
+        try KnowledgeUndo.Change.read(database.rows("SELECT tab, key, before, after FROM kb_changes WHERE turn = ? ORDER BY n", [.integer(seq)]))
     }
 }
 
@@ -63,18 +74,20 @@ final class KnowledgeUndo {
     private let turn: KnowledgeTurn
     private let database: SQLite
     private let changes: [Change]
-    /// 要退的那一回是什么时候
+    /// 要退的那一回是什么时候、谁做的
     private let since: String
+    private let hand: Knowledge.Hand
     private var kept: [String] = []
     /// 这一回新添、现在还在的几行，照添的先后
     private var added: [Spot] = []
     /// 其中要留着的
     private var stays: Set<Spot> = []
 
-    init(_ turn: KnowledgeTurn, _ changes: [Change], since: String) {
+    init(_ turn: KnowledgeTurn, _ changes: [Change], since: String, by hand: Knowledge.Hand) {
         self.turn = turn
         self.changes = changes
         self.since = since
+        self.hand = hand
         database = turn.database
     }
 
@@ -259,7 +272,24 @@ final class KnowledgeUndo {
             (back["state"], back["waiting"]) = (.text("pending"), .null)
             keep(spot)
         }
+        // AI 归的，用户撤回了：不放回去等着归，不然转眼又归到老地方。要归，用户自己放
+        if hand == .ai, back["state"]?.text == "pending" { (back["state"], back["why"]) = (.text("skipped"), .text("已撤回")) }
         try turn.update(.sayings, key: spot.key, back)
+    }
+
+    /// 用户只撤回写好的正文：那几句先不再写，不然转眼又写回来一样的；以后这一面来了新的，再一起重写。
+    /// 后来又写过一版、那一版里引着的，照旧算写进去了
+    func rest() throws {
+        for change in changes {
+            guard let row = try turn.row(change.spot.table, key: change.spot.key), !Self.gone(change.spot.table, row) else { continue }
+            switch change.spot.table {
+            case .claims where row["unused"] ?? .null == .null:
+                let there = try turn.isCited(change.spot.key[0], onPageOf: row["facet"]?.text)
+                try turn.update(.claims, key: change.spot.key, ["unused": .text(there ? "" : "正文已撤回")])
+            case .paragraphs where !kept.contains(change.spot.key[0]): try turn.update(.paragraphs, key: change.spot.key, ["stale": .integer(0)])
+            default: break
+            }
+        }
     }
 
     private func grown(_ saying: String) throws -> Bool {
@@ -392,6 +422,8 @@ final class KnowledgeUndo {
             if let saying = row[0].text { try turn.update(.sayings, saying, ["state": .text("settled"), "waiting": .null, "why": .null]) }
         }
         try stale()
+        // 有几处没退成：放回来的说法写着写进正文了，可引它的那一段后来又换过
+        if !kept.isEmpty { for change in changes where change.spot.table == .claims { try turn.reconsider(ifUncited: change.spot.key[0]) } }
         try cells()
         for change in changes {
             if change.spot.table == .entries { try turn.regroup(change.spot.key[0]) }
@@ -402,7 +434,8 @@ final class KnowledgeUndo {
     /// 回来了、挪回来了的说法：那一段后来重写过、没引它的，记成要重写；引着别处的说法的几段也是
     private func stale() throws {
         var pages: Set<String> = []
-        for change in changes where change.spot.table == .claims {
+        // 只记了写没写进正文的不算：说法一个字没动
+        for change in changes where change.spot.table == .claims && change.before.map({ Array($0.keys) }) != ["unused"] {
             guard let row = try turn.row(.claims, key: change.spot.key), row["gone_at"] ?? .null == .null, let facet = row["facet"]?.text else { continue }
             if let topic = try turn.topic(ofFacet: facet) { pages.insert(topic) }
             for found in try database.rows("SELECT id, text, mine FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL AND updated_at > ?",

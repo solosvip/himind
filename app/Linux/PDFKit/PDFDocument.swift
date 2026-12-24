@@ -7,5 +7,6 @@ public final class PDFDocument {
     public let pageCount = 0
     public let isLocked = false
     public init?(url: URL) { return nil }
+    public init?(data: Data) { return nil }
     public func page(at index: Int) -> PDFPage? { nil }
 }
