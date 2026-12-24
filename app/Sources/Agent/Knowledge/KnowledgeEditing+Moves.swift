@@ -13,7 +13,7 @@ extension KnowledgeEditing {
             case .claim?: try move(claim: id, to: to)
             case .facet?: try move(facet: id, to: try turn.node(to, [.topic], "要放进去的主题").id)
             case .node?: try move(node: id, to: to)
-            default: throw Rejection(status: 400, message: "这一样挪不了：\(id)")
+            default: throw Rejection(status: 400, message: "这一项不能移动：\(id)")
             }
         }
     }
@@ -29,9 +29,9 @@ extension KnowledgeEditing {
         try turn.stale(facet: facet)
         try turn.sweep(facet: claim.facet, into: facet)
         let text = KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row))
-        if from == there { try turn.did(from, .move, "\(text)挪到「\(turn.name(of: facet))」") } else {
-            try turn.did(from, .move, "\(text)挪到「\(turn.name(of: there))」")
-            try turn.did(there, .move, "从「\(turn.name(of: from))」挪来\(text)")
+        if from == there { try turn.did(from, .move, "\(text)移动到「\(turn.name(of: facet))」") } else {
+            try turn.did(from, .move, "\(text)移动到「\(turn.name(of: there))」")
+            try turn.did(there, .move, "从「\(turn.name(of: from))」移入\(text)")
             try turn.sweep(topic: from, into: there)
         }
         for topic in Set([from, there]) { try turn.bump(topic: topic) }
@@ -53,8 +53,8 @@ extension KnowledgeEditing {
         try carry(facet.id, facet.row, to: topic)
         try turn.recheck(page: from)
         try turn.recheck(page: topic)
-        try turn.did(from, .move, "「\(name)」挪到「\(turn.name(of: topic))」")
-        try turn.did(topic, .move, "从「\(turn.name(of: from))」挪来「\(name)」")
+        try turn.did(from, .move, "「\(name)」移动到「\(turn.name(of: topic))」")
+        try turn.did(topic, .move, "从「\(turn.name(of: from))」移入「\(name)」")
         try turn.sweep(topic: from, into: topic)
         for topic in [from, topic] { try turn.bump(topic: topic) }
     }
@@ -83,23 +83,23 @@ extension KnowledgeEditing {
     }
 
     private func move(node id: String, to: String) throws {
-        let node = try turn.node(id, [.trunk, .branch, .twig, .topic], "要挪的"), above = try turn.node(to, [.trunk, .branch, .twig], "要放的地方")
+        let node = try turn.node(id, [.trunk, .branch, .twig, .topic], "要移动的"), above = try turn.node(to, [.trunk, .branch, .twig], "要放的地方")
         let name = KnowledgeTurn.name(node.row), there = KnowledgeTurn.name(above.row)
-        guard node.kind != .trunk else { throw Rejection(status: 400, message: "主干挪不进别处") }
-        guard node.id != above.id else { throw Rejection(status: 400, message: "挪不进自己里面") }
+        guard node.kind != .trunk else { throw Rejection(status: 400, message: "主干不能移动") }
+        guard node.id != above.id else { throw Rejection(status: 400, message: "不能移动到自己下面") }
         guard node.row["parent"]?.text != above.id else { return }
         var kind = node.kind
         if kind != .topic {
-            guard above.kind != .twig else { throw Rejection(status: 400, message: "下级分支「\(there)」里只放得下主题") }
+            guard above.kind != .twig else { throw Rejection(status: 400, message: "下级分支「\(there)」下面只能放主题") }
             kind = above.kind == .trunk ? .branch : .twig
             guard try kind == .branch || turn.children(of: node.id, .twig).isEmpty else {
-                throw Rejection(status: 409, message: "「\(name)」下面还有下级分支，放不进「\(there)」里：最多分到下级分支")
+                throw Rejection(status: 409, message: "「\(name)」下面有下级分支，不能移动到「\(there)」：分支最多两级")
             }
         }
         let old = try turn.place(of: node.id),
             last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_nodes WHERE parent = ?", [.text(above.id)])[0][0]
         try turn.update(.nodes, node.id, ["parent": .text(above.id), "kind": .text(kind.rawValue), "position": last, "mine": placed(node.row)])
-        if kind == .topic { try turn.did(node.id, .move, "从「\(old.joined(separator: " › "))」挪到「\(turn.place(of: node.id).joined(separator: " › "))」") }
+        if kind == .topic { try turn.did(node.id, .move, "从「\(old.joined(separator: " › "))」移动到「\(turn.place(of: node.id).joined(separator: " › "))」") }
     }
 
     // MARK: - 并、分
@@ -123,7 +123,7 @@ extension KnowledgeEditing {
             }
             try turn.follow(topic: from, into: into)
             try turn.update(.nodes, from, ["gone_at": .text(turn.stamp), "gone_to": .text(into)])
-            try turn.did(into, .merge, "并进来「\(name)」")
+            try turn.did(into, .merge, "合并「\(name)」")
         }
         try turn.recheck(page: into)
         try turn.bump(topic: into)
@@ -133,18 +133,18 @@ extension KnowledgeEditing {
     func divide(_ change: Change) throws -> String {
         let facets = try (change.ids ?? []).map { try turn.node($0, [.facet], "这一面") }, name = try named(change.name)
         guard let from = facets.first?.row["parent"]?.text, facets.allSatisfy({ $0.row["parent"]?.text == from }) else {
-            throw Rejection(status: 400, message: facets.isEmpty ? "没说把哪几面分出去" : "只能把同一个主题的几面一起分出去")
+            throw Rejection(status: 400, message: facets.isEmpty ? "没说把哪几面分出去" : "一次只能拆分同一个主题里的内容")
         }
         let beside = try turn.row(.nodes, from)?["parent"]?.text
         let above = try turn.node(change.to ?? beside, [.trunk, .branch, .twig], "要放的地方").id
-        guard try turn.child(of: above, .topic, named: name) == nil else { throw Rejection(status: 409, message: "这里已经有一个叫「\(name)」的主题了，可以把这几面挪进去") }
+        guard try turn.child(of: above, .topic, named: name) == nil else { throw Rejection(status: 409, message: "这里已有主题「\(name)」，可以直接移动过去") }
         let id = try turn.grow(.topic, under: above, name: name)
         for facet in facets { try carry(facet.id, facet.row, to: id) }
         try turn.recheck(page: from)
         try turn.recheck(page: id)
         let names = facets.map { "「\(KnowledgeTurn.name($0.row))」" }.joined()
-        try turn.did(id, .divide, "从「\(turn.name(of: from))」分出来")
-        try turn.did(from, .divide, "\(names)分出去成「\(name)」")
+        try turn.did(id, .divide, "由「\(turn.name(of: from))」拆分而来")
+        try turn.did(from, .divide, "\(names)拆分为「\(name)」")
         try turn.sweep(topic: from, into: id)
         try turn.bump(topic: from)
         return id
@@ -158,20 +158,20 @@ extension KnowledgeEditing {
         case .paragraph?:
             let row = try paragraph(id)
             try turn.update(.paragraphs, id, ["gone_at": .text(turn.stamp), "mine": placed(row)])
-            try touched(paragraph: row, .remove, "删了")
+            try touched(paragraph: row, .remove, "删除")
         case .claim?:
             let claim = try turn.claim(id), topic = try turn.topic(ofFacet: claim.facet)
             try turn.stale(citing: id, onPageOf: claim.facet)
             try drop(claim: id, claim.row)
             try turn.bump(facet: claim.facet)
             try turn.sweep(facet: claim.facet)
-            if let topic { try turn.did(topic, .remove, "删了\(KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row)))") }
+            if let topic { try turn.did(topic, .remove, "删除\(KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row)))") }
         case .facet?:
             let facet = try turn.node(id, [.facet], "这一面")
             try drop(facet: facet.id)
             guard let topic = facet.row["parent"]?.text else { return }
             try turn.recheck(page: topic)
-            try turn.did(topic, .remove, "删了「\(KnowledgeTurn.name(facet.row))」这一面")
+            try turn.did(topic, .remove, "删除「\(KnowledgeTurn.name(facet.row))」")
             try turn.bump(topic: topic)
         case .node?: try drop(node: id)
         case .entry?:
@@ -179,17 +179,17 @@ extension KnowledgeEditing {
             try drop(entry: id, row)
         case .saying?:
             let said = try turn.saying(id)
-            guard ["pending", "waiting"].contains(said.row["state"]?.text) else { throw Rejection(status: 409, message: "这一句不在待归类里了") }
+            guard ["pending", "waiting"].contains(said.row["state"]?.text) else { throw Rejection(status: 409, message: "这一项已经不在待归类中") }
             try turn.move(id, to: "skipped")
         case .waiting?: try drop(waiting: id)
         case .direction?:
-            guard try turn.row(.directions, id) != nil else { throw Rejection(status: 404, message: "这个拆解方向已经不在了") }
+            guard try turn.row(.directions, id) != nil else { throw Rejection(status: 404, message: "找不到这个拆解方向，可能已被删除") }
             for found in try database.rows("SELECT id FROM kb_entries WHERE direction = ? AND removed_at IS NULL ORDER BY made_at, id", [.text(id)]) {
                 guard let entry = found[0].text, let row = try turn.row(.entries, entry) else { continue }
                 try drop(entry: entry, row)
             }
             try turn.delete(.directions, key: [id])
-        default: throw Rejection(status: 400, message: "这一样拿不掉：\(id)")
+        default: throw Rejection(status: 400, message: "这一项不能删除：\(id)")
         }
     }
 
@@ -215,7 +215,7 @@ extension KnowledgeEditing {
     private func drop(node id: String) throws {
         let node = try turn.node(id, [.trunk, .branch, .twig, .topic], "这一处"), name = KnowledgeTurn.name(node.row)
         guard node.kind == .topic else {
-            guard try turn.children(of: node.id).isEmpty else { throw Rejection(status: 409, message: "「\(name)」下面还有东西，先挪走或者删掉") }
+            guard try turn.children(of: node.id).isEmpty else { throw Rejection(status: 409, message: "「\(name)」下面还有内容，请先移动或删除") }
             try turn.update(.nodes, node.id, ["gone_at": .text(turn.stamp), "mine": placed(node.row)])
             return
         }
@@ -224,7 +224,7 @@ extension KnowledgeEditing {
             if let paragraph = found[0].text { try turn.update(.paragraphs, paragraph, ["gone_at": .text(turn.stamp)]) }
         }
         try turn.update(.nodes, node.id, ["gone_at": .text(turn.stamp), "mine": placed(node.row)])
-        try turn.did(node.id, .remove, "删了这个主题")
+        try turn.did(node.id, .remove, "删除主题")
     }
 
     /// 条目移出知识库：树上的话留着，撑着它的那一处写「已移出知识库」；还没归的几句先不归
@@ -238,7 +238,7 @@ extension KnowledgeEditing {
             SELECT DISTINCT f.parent FROM kb_sayings s JOIN kb_supports u ON u.saying = s.id JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL
               JOIN kb_nodes f ON f.id = c.facet WHERE s.entry = ? AND s.state = 'settled'
             """, [.text(id)]) {
-            if let topic = found[0].text { try turn.did(topic, .remove, "\(KnowledgeTurn.brief(KnowledgeTurn.shown(row, "title")))移出了知识库") }
+            if let topic = found[0].text { try turn.did(topic, .remove, "\(KnowledgeTurn.brief(KnowledgeTurn.shown(row, "title")))移出知识库") }
         }
     }
 
@@ -258,7 +258,7 @@ extension KnowledgeEditing {
     }
 
     private func cell(_ id: String) throws -> KnowledgeTable.Row {
-        guard let row = try turn.row(.waiting, id), row["done_at"] ?? .null == .null else { throw Rejection(status: 404, message: "待归类里没有这一格了") }
+        guard let row = try turn.row(.waiting, id), row["done_at"] ?? .null == .null else { throw Rejection(status: 404, message: "这一项已经不在待归类中") }
         return row
     }
 
@@ -268,12 +268,12 @@ extension KnowledgeEditing {
         let said: [String], name: String
         if KnowledgeID.kind(of: id) == .saying {
             let one = try turn.saying(id)
-            guard one.row["state"]?.text != "settled" else { throw Rejection(status: 409, message: "这一句已经长在树上了") }
+            guard one.row["state"]?.text != "settled" else { throw Rejection(status: 409, message: "这条说法已经归入知识树") }
             said = [id]
             name = try one.row["waiting"]?.text.flatMap { try turn.row(.waiting, $0)?["name"]?.text } ?? KnowledgeStore.title(KnowledgeTurn.shown(one.row))
         } else {
             let row = try cell(id)
-            guard row["kind"]?.text == "claims" else { throw Rejection(status: 400, message: "想添的主干要点头，不是放进哪里") }
+            guard row["kind"]?.text == "claims" else { throw Rejection(status: 400, message: "新主干需要先确认，不能移动到别处") }
             (said, name) = (try turn.sayings(in: id), row["name"]?.text ?? "")
         }
         var made: String?
@@ -297,7 +297,7 @@ extension KnowledgeEditing {
     /// 想添的主干点头：添上这根主干，等着它的几格放回去重新归
     func accept(_ change: Change) throws -> String {
         let id = try needed(change.id, "哪一根主干"), row = try cell(id)
-        guard row["kind"]?.text == "trunk" else { throw Rejection(status: 400, message: "这一格不是想添的主干") }
+        guard row["kind"]?.text == "trunk" else { throw Rejection(status: 400, message: "这一项不是待确认的主干") }
         let name = try named(change.name ?? row["name"]?.text), takes = change.takes ?? row["takes"]?.text, excludes = change.excludes ?? row["excludes"]?.text
         let trunk = try turn.child(of: nil, .trunk, named: name) ?? turn.grow(.trunk, under: nil, name: name, takes: takes, excludes: excludes)
         for found in try database.rows("SELECT id FROM kb_waiting WHERE trunk = ? AND done_at IS NULL ORDER BY added_at, id", [.text(id)]) {

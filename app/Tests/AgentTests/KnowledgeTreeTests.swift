@@ -216,6 +216,47 @@ import Testing
         #expect(try await Self.broken(library) == [])
     }
 
+    @Test("用户改过的那一段一个字不动：再沉淀时后面添一段 AI 的，以后重写的是这一段；AI 那段删掉了就不再写") func writesBesideUserText() async throws {
+        let library = try await Self.tree()
+        let entry = try #require(try await Self.ids(library)["entry"]?.first)
+        let found = try await library.withKnowledge { try $0.database.rows("SELECT id, facet FROM kb_paragraphs WHERE text = '先磨细。' ORDER BY id LIMIT 1") }
+        let own = try #require(found.first?[0].text), facet = try #require(found.first?[1].text)
+        try await Self.change(library, .init(op: .edit, id: own, field: "text", text: "我自己写的一段。"))
+        let before = try await Self.snapshot(library)
+
+        func write(_ text: String) async throws -> Knowledge.SettleReply {
+            try await library.withKnowledge {
+                try $0.settle(.init(entry: entry, model: "编的模型", ops: [.init(op: .write, facet: facet, text: text)]), at: TestAgent.now)
+            }
+        }
+        /// 这一面在着的段：号|AI 写的字|用户的字
+        func paragraphs() async throws -> [String] {
+            try await library.withKnowledge { store in
+                try store.database.rows("SELECT id, text, mine FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL ORDER BY position, id", [.text(facet)])
+                    .map { row in [row[0].text, row[1].text, row[2].text].map { $0 ?? "" }.joined(separator: "|") }
+            }
+        }
+        let first = try await write("AI 的第一版。")
+        #expect(first.refused.isEmpty)
+        let one = try await paragraphs()
+        try #require(one.count == 2)
+        #expect(one[0].contains("我自己写的一段。") && one[1].contains("AI 的第一版。"))
+        let second = try await write("AI 的第二版。")
+        let two = try await paragraphs()
+        try #require(two.count == 2)
+        #expect(two[0] == one[0], "用户那一段一个字没动")
+        #expect(two[1].contains("AI 的第二版。"))
+        for turn in [second.turn, first.turn] { try await Self.change(library, .init(op: .undo, turn: turn)) }
+        #expect(try await Self.snapshot(library) == before)
+
+        _ = try await write("AI 的第三版。")
+        let added = try await paragraphs()
+        let ours = try #require(added.last?.split(separator: "|").first)
+        try await Self.change(library, .init(op: .remove, id: String(ours)))
+        #expect(try await write("AI 的第四版。").refused.count == 1)
+        #expect(try await paragraphs().count == 1)
+    }
+
     @Test("一回里有一步错了，前面几步也不留") func allOrNothing() async throws {
         let library = try await Self.tree()
         let before = try await Self.snapshot(library)
