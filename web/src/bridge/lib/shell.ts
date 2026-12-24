@@ -353,7 +353,7 @@ export function createShell(transport: Transport): WindowShell {
   const setup = setupApi({ ask, read: (reply, parse, what) => read('library', reply, parse, what) });
   const start = startApi({ get, send });
   const stats = statsApi({ get });
-  const knowledge = knowledgeApi({ get });
+  const knowledge = knowledgeApi({ get, send });
   const exports = exportApi({ get, send, ask, read });
   const kb: KbApi = {
     read: () => get(KB_PATH, [], parseKb, '知识库'),

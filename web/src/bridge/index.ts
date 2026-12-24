@@ -7,6 +7,7 @@ export type { KnowledgeApi } from './lib/knowledge/api';
 export type { ClaimKind, ClaimMark, ClaimMarks, Quote, Ref, SourceItem } from './lib/knowledge/parts';
 export type { KnowledgeBranch, KnowledgeNode, KnowledgeTree, River, TopicBrief, TopicPage, TopicRow, TreeNode, TreeTopic } from './lib/knowledge/tree';
 export type { Claim, Facet, Paragraph, Support, Topic } from './lib/knowledge/topic';
+export type { Changed, KnowledgeChange } from './lib/knowledge/change';
 export type { Note, NoteComment, NoteFileState, NoteImage, NoteLive, NoteVideo } from './lib/noteProtocol';
 export type {
   AIApi, AuthorApi, KbApi, PageQuery, Position, Result, SearchFilter, SemanticQuery, SettingsApi, Shell, ShellEvent, TakeFile, TranscribeApi, WindowShell,

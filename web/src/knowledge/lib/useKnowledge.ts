@@ -1,12 +1,13 @@
 // 页面用的那一层：一扇窗口里同一份数据只要一回。
 import { useSyncExternalStore } from 'react';
-import type { KnowledgeBranch, KnowledgeTree, TreeNode, WindowShell } from '../../bridge';
+import type { Changed, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Result, Topic, TreeNode, WindowShell } from '../../bridge';
 import { createAsk, type Ask, type Asked } from './asked';
 import { wholeBranch } from './wholeBranch';
 
 interface Held {
   tree?: Ask<KnowledgeTree>;
   branches: Map<string, Ask<KnowledgeBranch>>;
+  topics: Map<string, Ask<Topic>>;
 }
 
 const windows = new WeakMap<WindowShell, Held>();
@@ -14,7 +15,7 @@ const windows = new WeakMap<WindowShell, Held>();
 function heldOf(shell: WindowShell): Held {
   const found = windows.get(shell);
   if (found) return found;
-  const made: Held = { branches: new Map() };
+  const made: Held = { branches: new Map(), topics: new Map() };
   windows.set(shell, made);
   return made;
 }
@@ -27,6 +28,15 @@ function branchOf(shell: WindowShell, id: string): Ask<KnowledgeBranch> {
   if (found) return found;
   const made = createAsk(shell, () => wholeBranch(shell.knowledge, id));
   branches.set(id, made);
+  return made;
+}
+
+function topicOf(shell: WindowShell, id: string): Ask<Topic> {
+  const { topics } = heldOf(shell);
+  const found = topics.get(id);
+  if (found) return found;
+  const made = createAsk(shell, () => shell.knowledge.topic(id));
+  topics.set(id, made);
   return made;
 }
 
@@ -53,6 +63,19 @@ export function useBranch(shell: WindowShell, id: string): { branch: Asked<Knowl
   return { branch: useSyncExternalStore(ask.subscribe, ask.get), again: ask.again };
 }
 
+/** 一个主题的页 */
+export function useTopic(shell: WindowShell, id: string): { topic: Asked<Topic>; again(): void } {
+  const ask = topicOf(shell, id);
+  return { topic: useSyncExternalStore(ask.subscribe, ask.get), again: ask.again };
+}
+
+/** 改一样东西。改成了把动到的主题重新要一次（后台随后也会说知识库变了）；没改成原样交回原因 */
+export async function changeKnowledge(shell: WindowShell, change: KnowledgeChange): Promise<Result<Changed>> {
+  const done = await shell.knowledge.change(change);
+  if (done.ok) for (const id of done.value.topics) heldOf(shell).topics.get(id)?.again();
+  return done;
+}
+
 function inTree(nodes: readonly TreeNode[], id: string): string | undefined {
   for (const node of nodes) {
     if (node.id === id) return node.name;
@@ -64,7 +87,9 @@ function inTree(nodes: readonly TreeNode[], id: string): string | undefined {
 
 /** 已经要来的数据里，这个号叫什么（工具栏的标题、「返回 …」用）；还没见过的回 undefined */
 export function knownName(shell: WindowShell, id: string): string | undefined {
-  const { tree, branches } = heldOf(shell);
+  const { tree, branches, topics } = heldOf(shell);
+  const open = topics.get(id)?.get();
+  if (open?.phase === 'ready') return open.value.name;
   const whole = tree?.get();
   const found = whole?.phase === 'ready' ? inTree(whole.value.trunks, id) : undefined;
   if (found !== undefined) return found;

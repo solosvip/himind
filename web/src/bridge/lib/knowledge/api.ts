@@ -1,10 +1,14 @@
 // 知识库的请求（后台那边的路径在 app/Sources/Shared/KnowledgeAPI.swift）。读不懂整个算没读到，不画一半对一半错的树。
 import type { Result } from '../shell';
+import { changed, type Changed, type KnowledgeChange } from './change';
+import { topic, type Topic } from './topic';
 import { branch, topics, tree, type KnowledgeBranch, type KnowledgeTree, type TopicPage } from './tree';
 
 export const KNOWLEDGE_TREE_PATH = '/v1/knowledge/tree';
 export const KNOWLEDGE_BRANCH_PATH = '/v1/knowledge/branch';
 export const KNOWLEDGE_TOPICS_PATH = '/v1/knowledge/topics';
+export const KNOWLEDGE_TOPIC_PATH = '/v1/knowledge/topic';
+export const KNOWLEDGE_CHANGE_PATH = '/v1/knowledge/change';
 /** 后台一回最多给几个主题 */
 export const KNOWLEDGE_MOST = 200;
 
@@ -15,10 +19,15 @@ export interface KnowledgeApi {
   branch(id: string): Promise<Result<KnowledgeBranch>>;
   /** 一处底下全部主题里的一截 */
   topics(id: string, offset: number): Promise<Result<TopicPage>>;
+  /** 一个主题的一页 */
+  topic(id: string): Promise<Result<Topic>>;
+  /** 改一样东西 */
+  change(change: KnowledgeChange): Promise<Result<Changed>>;
 }
 
 export function knowledgeApi(shell: {
   get<T>(path: string, params: (string | null)[], parse: (body: unknown) => T | null, what: string): Promise<Result<T>>;
+  send<T>(method: 'POST', path: string, body: unknown, parse: (body: unknown) => T | null, what: string): Promise<Result<T>>;
 }): KnowledgeApi {
   const at = (id: string) => `id=${encodeURIComponent(id)}`;
   return {
@@ -27,5 +36,7 @@ export function knowledgeApi(shell: {
     branch: (id) => shell.get(KNOWLEDGE_BRANCH_PATH, [at(id), `rows=${KNOWLEDGE_MOST}`], (body) => branch(body) ?? null, '这一页'),
     topics: (id, offset) =>
       shell.get(KNOWLEDGE_TOPICS_PATH, [at(id), `offset=${offset}`, `limit=${KNOWLEDGE_MOST}`], (body) => topics(body) ?? null, '这一页'),
+    topic: (id) => shell.get(KNOWLEDGE_TOPIC_PATH, [at(id)], (body) => topic(body) ?? null, '这个主题'),
+    change: (change) => shell.send('POST', KNOWLEDGE_CHANGE_PATH, change, (body) => changed(body) ?? null, '这次修改'),
   };
 }
