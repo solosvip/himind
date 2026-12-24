@@ -146,10 +146,15 @@ rushed() {
   [[ $1 != *\#* ]] || rest="#${1#*\#}"
   if [[ $page == *\?* ]]; then print -r -- "${page/\?/?rush&}$rest"; else print -r -- "$page?rush$rest"; fi
 }
+# 「等页面变成这样再往下」等满时限也没等到：照旧往下走，对不对由后面那条检查说；但印一行 ✗，这一串算没过（印了 ✗ 就算，见 run_chains）。
+# 那几句都带着 >/dev/null || true，等错了东西没人知道：每回白等二十五秒，检查照样过，整份慢一倍也看不出为什么（2026-12-23）。
+# 所以印到这一串的记录里（aloud，开跑前记下的），不跟着那一句的输出丢掉
+in_vain() { [[ -z ${aloud-} ]] || print -r -u $aloud -- "✗ 白等了一回：等满时限也没等到 ${*[2,-1]}"; return 1; }
 ab() {
   # 找靠赶时间的检查：HIMIND_WEB_SLOW=2 时每一句之前先等 2 秒，照机器很忙时来，不该有一条没过（平时不开，整套要几个小时，点名跑）
   [[ -z ${HIMIND_WEB_SLOW-} ]] || sleep $HIMIND_WEB_SLOW
   if [[ $1 == open && ${2-} == */web/index.html* ]]; then set -- open "$(rushed "$2")" "${@:3}"; fi
+  if [[ $1 == wait ]]; then AGENT_BROWSER_SESSION="$session" agent-browser "$@" || in_vain "$@"; return; fi
   AGENT_BROWSER_SESSION="$session" agent-browser "$@" || return
   if [[ $1 == press && $2 == *Escape* ]]; then AGENT_BROWSER_SESSION="$session" agent-browser tab t1 >/dev/null 2>&1 || true; settle; fi
   if [[ $1 == set && $2 == viewport ]]; then settle; fi
@@ -467,8 +472,17 @@ if [[ -n ${HIMIND_SCALE-} ]]; then
 fi
 
 # —— 一个浏览器：从队里领一串跑一串，没串可领就收工（排队、收结果的见上面）。
-# 每个脚本跑完印一行用了几秒（⏱），CI 日志里看得出慢在哪、照它重排 chains
-lap() { printf '⏱ %s 用了 %.1f 秒\n' $1 $(( EPOCHREALTIME - lap_from )); lap_from=$EPOCHREALTIME; }
+# 每个脚本跑完印一行用了几秒（⏱），CI 日志里看得出慢在哪、照它重排 chains。
+# 一个脚本（一段）太长时，检查页上也报一句：最长的一串有多长，再多机器也快不过它
+# （2026-12-23：一串 104 秒的合进了主线，网页那几份从一分钟变成两分钟，合的时候没人看见）
+lap() {
+  local took=$(( EPOCHREALTIME - lap_from ))
+  printf '⏱ %s 用了 %.1f 秒\n' $1 $took
+  if [[ -n ${GITHUB_ACTIONS-} && $1 != compareMain ]] && (( took > 35 )); then
+    printf '::notice title=一串太长::网页 %s 一串就要 %.0f 秒，拖住整份：照 web/checks/lib/sections.zsh 切成几段\n' $1 $took
+  fi
+  lap_from=$EPOCHREALTIME
+}
 queue=$HIMIND_WEB_QUEUE
 while :; do
   # 领一串：把它从「排队」挪进「领走」，挪得动的才归自己（同时去领的几个浏览器只有一个挪得动）
@@ -485,6 +499,7 @@ while :; do
   (
     lap_from=$EPOCHREALTIME
     passed_at=$lap_from
+    exec {aloud}>&1
     for web_lane_script in ${=$(<$queue/领走/$web_chain_id)}; do
       source_section $web_lane_script
       lap $web_lane_script

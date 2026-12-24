@@ -1,6 +1,7 @@
 # 网页检查：知识库的知识树和左栏（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
 # 树画出来没有、名字压不压、窄窗口能不能左右滚、主干点开合上记不记得住。每个 ✓ 后面写着它防什么问题。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪），改样子时拿来看。
+# 切成几段分给几台机器同时跑（lib/sections.zsh），一段别超过二十秒；再加检查放进短的那几段。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
 # 名字两两之间有没有压在一起的（压过 1 像素以上才算）
@@ -23,7 +24,30 @@ painted="(() => { const c = document.querySelector('.kt-canvas'), d = c.getConte
 
 # 换页有过渡：拍走进去以后的图，先等它走完
 arrived() { ab wait --fn "!document.querySelector('.kb-walk')" >/dev/null 2>&1 || true; }
+# 四周的字不压树上的名字
+covered="(() => {
+  const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li, .kt-ask')].map((el) => el.getBoundingClientRect());
+  return [...document.querySelectorAll('.kt-name, .kt-trunk')].filter((el) => el.textContent).filter((el) => {
+    const p = el.getBoundingClientRect();
+    return around.some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1);
+  }).map((el) => el.textContent);
+})()"
+# 主干那一页的：两两压着的、出界的、标题里那一串
+limb_crowded="(() => {
+  const boxes = [...document.querySelectorAll('.kt-limb .kt-group, .kt-limb .kt-row, .kt-limb-name, .kt-say')]
+    .map((el) => [el.textContent.slice(0, 8), el.getBoundingClientRect()]);
+  return boxes.flatMap(([a, p], i) => boxes.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1
+    && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1).map(([b]) => a + '×' + b));
+})()"
+limb_out="(() => {
+  const page = document.querySelector('.kt-limb').getBoundingClientRect();
+  return [...document.querySelectorAll('.kt-limb .kt-group, .kt-limb .kt-row, .kt-limb .kt-ask, .kt-limb-name')]
+    .filter((el) => { const box = el.getBoundingClientRect(); return box.left < page.left - 1 || box.right > page.right + 1; })
+    .map((el) => el.textContent.slice(0, 8));
+})()"
+crumb="document.querySelector('.list-pane .tb-crumb')?.textContent"
 
+if section 1 整棵树; then
 ab set viewport 1440 900 >/dev/null
 open_shell "?sources=all"
 ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
@@ -43,14 +67,6 @@ check "左上角写着一共多少、最近更新四个；右上角是图例（�
 check "字旁边的小叶子整片画在框里（防：两边被切掉，看着像一颗心）" \
   "[...document.querySelectorAll('.kt-leaf')].every((s) => { const b = s.querySelector('path').getBBox(), v = s.viewBox.baseVal; \
   return b.x >= v.x && b.y >= v.y && b.x + b.width <= v.x + v.width && b.y + b.height <= v.y + v.height; }) && !!document.querySelector('.kt-leaf')"
-# 四周的字不压树上的名字
-covered="(() => {
-  const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li, .kt-ask')].map((el) => el.getBoundingClientRect());
-  return [...document.querySelectorAll('.kt-name, .kt-trunk')].filter((el) => el.textContent).filter((el) => {
-    const p = el.getBoundingClientRect();
-    return around.some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1);
-  }).map((el) => el.textContent);
-})()"
 check "树上的名字不钻到四周那几样底下（防：说明盖住主题名）" "JSON.stringify($covered) === '[]'"
 check "标题后面是主题数那颗小圆牌（防：和别的来源页不一样）" \
   "document.querySelector('.list-pane .tb-title .count')?.textContent === document.querySelectorAll('.kt-intro b')[1].textContent"
@@ -89,7 +105,10 @@ check "最小的窗口：名字不硬挤、也不顶出画面，树比窗口大�
   "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]' \
     && document.querySelector('.kt-scroll').scrollHeight > document.querySelector('.kt-scroll').clientHeight"
 ab screenshot "$shots/知识树-520.png" >/dev/null 2>&1
+no_page_errors "知识库：整棵树"
+fi
 
+if section 2 两棵大的; then
 # 换两棵大的：根多、分支多、名字长短中英混着；主题三千个时叶子换成一片一个下级分支。三种大小都不许压
 for kind in big huge; do
   ab set viewport 1440 900 >/dev/null
@@ -107,7 +126,10 @@ for kind in big huge; do
       "JSON.stringify($crowded) === '[]' && JSON.stringify($outside) === '[]' && JSON.stringify($covered) === '[]'"
   done
 done
+no_page_errors "知识库：两棵大的"
+fi
 
+if section 3 两倍屏和主干那一页; then
 # 视网膜屏（两倍）：画布的像素翻倍，画出来的大小不变
 ab set viewport 1440 900 2 >/dev/null
 open_shell "?sources=all"
@@ -121,19 +143,6 @@ ab screenshot "$shots/知识树-两倍屏.png" >/dev/null 2>&1
 ab set viewport 1440 900 1 >/dev/null
 
 # 主干那一页：从树上点进去
-limb_crowded="(() => {
-  const boxes = [...document.querySelectorAll('.kt-limb .kt-group, .kt-limb .kt-row, .kt-limb-name, .kt-say')]
-    .map((el) => [el.textContent.slice(0, 8), el.getBoundingClientRect()]);
-  return boxes.flatMap(([a, p], i) => boxes.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1
-    && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1).map(([b]) => a + '×' + b));
-})()"
-limb_out="(() => {
-  const page = document.querySelector('.kt-limb').getBoundingClientRect();
-  return [...document.querySelectorAll('.kt-limb .kt-group, .kt-limb .kt-row, .kt-limb .kt-ask, .kt-limb-name')]
-    .filter((el) => { const box = el.getBoundingClientRect(); return box.left < page.left - 1 || box.right > page.right + 1; })
-    .map((el) => el.textContent.slice(0, 8));
-})()"
-crumb="document.querySelector('.list-pane .tb-crumb')?.textContent"
 for size in 1440x900 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   open_shell "?sources=all&kbtree=big"
@@ -149,7 +158,10 @@ for size in 1440x900 1100x700 520x400; do
   check "主干那一页（$size）：组名、每一行、左边竖写的名字两两不压，不出页面（防：名字长了叠成一团）" \
     "JSON.stringify($limb_crowded) === '[]' && JSON.stringify($limb_out) === '[]'"
 done
+no_page_errors "知识库：两倍屏和主干那一页"
+fi
 
+if section 4 走进分支和长名单; then
 ab set viewport 1100 700 >/dev/null
 open_shell "?sources=all&kbtree=big"
 ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
@@ -190,7 +202,10 @@ arrived
 ab screenshot "$shots/知识树-长名单到底.png" >/dev/null 2>&1
 ab eval "document.querySelector('.kt-limb .kt-scroll').scrollTop = 800" >/dev/null
 ab screenshot "$shots/知识树-长名单中间.png" >/dev/null 2>&1
+no_page_errors "知识库：走进分支和长名单"
+fi
 
+if section 5 停在叶子上和走进去的过渡; then
 # 停在叶子上出小卡。叶子在名字下面那一截：指针移到「冲煮」那根茎名字下面
 ab set viewport 1440 900 >/dev/null
 open_shell "?sources=all"
@@ -258,3 +273,4 @@ ab set media light >/dev/null
 ab eval "document.querySelector('[data-kb-row=waiting]').click(); window.__walking = !!document.querySelector('.kb-walk')" >/dev/null
 check "换到待归类：当场没有画布（防：那一页不交自己的样子，旧页的画白盖着等超时）" "window.__walking === false"
 no_page_errors "知识库：走进去走回来"
+fi

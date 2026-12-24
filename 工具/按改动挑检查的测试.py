@@ -57,6 +57,14 @@ class 照真清单挑(unittest.TestCase):
                    '工具/按改动挑检查.txt', '.github/workflows/检查.yml', '.githooks/pre-commit'):
             self.assertEqual(挑('web/src/a.ts', 文件), 全部, 文件)
 
+    def test_知识库的消息样例_只有后台和网页读_不等苹果机器(self):
+        """防：改一份知识库样例也全跑、等苹果机器（2026-12-23 一回因此等了四分钟）；哪天外框也读它了，这里要跟着改"""
+        self.assertEqual(挑('app/Tests/Samples/knowledge/settle.json'), ['规则', '网页', '应用'])
+        仓库 = Path(__file__).resolve().parents[1]
+        for 地方 in ('app/Tests/ShellTests', 'app/Tests/SharedTests', 'app/Sources/Shell'):
+            for 文件 in (仓库 / 地方).rglob('*.swift'):
+                self.assertNotIn('Samples/knowledge', 文件.read_text(encoding='utf-8'), 文件)
+
     def test_只改后台_不跑网页和插件(self):
         # 网页的检查接假外框、插件的检查接假后台，碰不到 Swift；省下网页那 14 分钟
         self.assertEqual(挑('app/Sources/Agent/Backup/Backups.swift', '版本管理.md'), ['规则', '应用', '后台规模', '插件连真后台', '全链路', '真窗口'])
