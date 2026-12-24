@@ -3,9 +3,10 @@
 // - 打了字：先看名字、拼音首字母对不对得上——「前往」（来源、设置、废纸篓）、作者、分类；对开着的这条能做的、「操作」里对得上的也留着；
 //   名字或拼音开头就对上的地方排到最前面（打「设置」回车是去设置）。后台搜到的内容排在后面，最后一行总是「在全部内容中搜索」。
 // 只算列哪些、各做什么（act），不碰页面：做由 CommandPalette 交给 App。
-// 知识库露出来时：对开着的这条多一行「存到知识库」，「前往」里多一个「知识库」。
-import type { Author, Category, Item } from '../../bridge';
+// 知识库露出来时：对开着的这条多一行「存到知识库」，「前往」里多一个「知识库」；打了字，分类后面、内容前面多主题、条目两组。
+import type { Author, Category, Item, KnowledgeFound } from '../../bridge';
 import { categoryIcon, categoryPath } from '../../categories';
+import { directionIcon } from '../../library';
 import { authorPage, categoryPage, kbPage, TRASH, unsortedPage, type Page } from '../../nav';
 import { agoText, pangu } from '../../shared';
 import { keyText } from '../../shortcuts';
@@ -25,7 +26,7 @@ export type Act =
   | { kind: 'search'; q: string };
 
 export interface Row {
-  /** 一组里不重的名字（React 的 key、检查里认） */
+  /** 整张面板里不重的名字（React 的 key、检查里认；选中的是哪一行也照它记） */
   key: string;
   icon?: IconName;
   /** 作者、内容：左边是头像 */
@@ -33,6 +34,8 @@ export interface Row {
   title: string;
   /** 名字下面一行灰字（「X · 3 条 · @amu_tools」） */
   sub?: string;
+  /** 右边灰字：主题挂在哪几层下面、条目是哪个方向的 */
+  aside?: string;
   /** 右边的键帽（这件事平时按什么） */
   shortcut?: string;
   act: Act;
@@ -61,6 +64,8 @@ export interface PaletteData {
   categories: readonly { category: Category; count: number }[];
   /** 后台搜到的内容（最新的几条）；还没问回来是 null */
   found: readonly Item[] | null;
+  /** 知识库里按字找到的；还没问回来是 null */
+  known: Pick<KnowledgeFound, 'topics' | 'entries'> | null;
   now: Date;
 }
 
@@ -68,6 +73,9 @@ export interface PaletteData {
 export const MAX_ACTS = 4;
 export const MAX_AUTHORS = 6;
 export const MAX_FOUND = 6;
+export const MAX_KNOWN = 3;
+/** 只有它一行时，后到的结果排在它上面，选中的跟着换过去 */
+export const SEARCH_ROW = 'search';
 /** 内容一行最多写几个字 */
 const TITLE_CHARS = 48;
 
@@ -110,12 +118,13 @@ export function results(input: string, data: PaletteData): Group[] {
   const trash: Place = { key: 'trash', icon: 'trash', title: pangu(`${nameOf(data.source)}的废纸篓`), keys: 'fzl feizhilou trash', act: { kind: 'go', page: { source: data.source, path: [TRASH] } } };
   // 尚未归类（待定第 31 张）：现在这个来源里还没放进分类的
   const unsorted: Place = { key: 'unsorted', icon: 'inbox', title: pangu(`${nameOf(data.source)}的尚未归类`), keys: 'swgl shangweiguilei unsorted', act: { kind: 'go', page: unsortedPage(data.source) } };
+  const knowledge: Place = { key: 'library', icon: 'library', title: '知识库', keys: 'zsk zhishiku kb knowledge', act: { kind: 'go', page: kbPage() } };
   const places = [
     ...data.sources.map((id): Place => {
       const source = sourceById(id);
       return { key: `source-${id}`, icon: source?.icon ?? 'stack', title: nameOf(id), keys: source?.keys ?? '', act: { kind: 'go', page: { source: id, path: [] } } };
     }),
-    ...(data.kb ? [{ key: 'kb', icon: 'library', title: '知识库', keys: 'zsk zhishiku kb knowledge', act: { kind: 'go', page: kbPage() } } satisfies Place] : []),
+    ...(data.kb ? [knowledge] : []),
     settings,
     unsorted,
     trash,
@@ -156,6 +165,30 @@ export function results(input: string, data: PaletteData): Group[] {
       })),
     });
 
+  const { topics = [], entries = [] } = (data.kb && data.known) || {};
+  if (topics.length)
+    groups.push({
+      title: '主题',
+      rows: topics.slice(0, MAX_KNOWN).map(({ id, name, path }) => ({
+        key: `topic-${id}`,
+        icon: 'ginkgo',
+        title: name,
+        aside: path.map((one) => one.name).join(' › '),
+        act: { kind: 'go', page: kbPage(['topic', id]) },
+      })),
+    });
+  if (entries.length)
+    groups.push({
+      title: '条目',
+      rows: entries.slice(0, MAX_KNOWN).map(({ id, title, direction }) => ({
+        key: `entry-${id}`,
+        icon: directionIcon(direction.icon),
+        title: oneLine(title),
+        aside: direction.name,
+        act: { kind: 'go', page: kbPage(['entry', id]) },
+      })),
+    });
+
   const found = (data.found ?? []).slice(0, MAX_FOUND);
   if (found.length)
     groups.push({
@@ -169,6 +202,7 @@ export function results(input: string, data: PaletteData): Group[] {
       })),
     });
 
-  groups.push({ title: '', rows: [{ key: 'search', icon: 'search', title: `在全部内容中搜索「${input.trim()}」`, sub: '列出全部结果', act: { kind: 'search', q: input.trim() } }] });
+  const q = input.trim();
+  groups.push({ title: '', rows: [{ key: SEARCH_ROW, icon: 'search', title: `在全部内容中搜索「${q}」`, sub: '列出全部结果', act: { kind: 'search', q } }] });
   return groups;
 }
