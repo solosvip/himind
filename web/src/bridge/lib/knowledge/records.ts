@@ -1,6 +1,6 @@
 // 待归类和最近更新（后台那边是 KnowledgeStore+Records.swift，样例 app/Tests/Samples/knowledge/ 的 waiting、recent）。
 import { said } from './entry';
-import { hand, item, place } from './parts';
+import { hand, item, nearby, place } from './parts';
 import { count, flag, list, maybe, record, text, time, type Read, type Reader } from './reader';
 
 /** 等着放的一句：说法本身，加上出自哪个条目、哪条收藏（item 是收藏的 key） */
@@ -18,8 +18,8 @@ const cell = record({
   addedAt: time,
   sources: list(item),
   claims: list(sentence),
-  /** 相近的主题 */
-  near: list(place),
+  /** 像树上哪几处 */
+  near: list(nearby),
   /** 等着哪一根新主干 */
   trunk: maybe(text),
 });

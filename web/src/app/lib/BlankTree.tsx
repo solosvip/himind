@@ -57,6 +57,7 @@ export function BlankTree({ shell, tree, items }: {
         entries: tree.totals.entries,
         fitting,
         waiting: tree.waiting,
+        trunks: tree.trunks.map((one) => one.name),
         splitting,
         settling: placing,
         paused: paused?.why ?? null,

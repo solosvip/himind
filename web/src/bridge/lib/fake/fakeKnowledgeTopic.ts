@@ -1,7 +1,7 @@
 // 假外框的一个主题页：树上点哪个主题都照同一副内容编（冲咖啡的事，全是编的），换名字和它在树上的位置。
 // 来源指向假外框里真有的收藏，点得进去；只有一条收藏的主题只剩一个来源；没写成正文的只列说法。
 import type { WireItem } from '../protocol';
-import { entryAt, lookEntry } from './fakeLibrary';
+import { entryAt, lookEntry, quotesAsked } from './fakeLibrary';
 import { DIRECTIONS } from './fakeLibraryWords';
 
 export interface AskedTopic {
@@ -38,7 +38,6 @@ function sourcesOf(items: readonly WireItem[]) {
  * 一处原话照页面地址里的 kbquotes 换样子：real 换成那条收藏里现成的头一句（去那条收藏能标亮）；
  * old 是头一处后来改过、第二处在原文里找不到了，说法相反的那一份也移出了知识库；不带就是编的那一句
  */
-const quotesAsked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbquotes');
 function quoteShown(quote: string, nth: number, item: WireItem | undefined) {
   const asked = quotesAsked();
   if (asked === 'old' && nth === 0) return { text: quote, state: 'changed', now: `${quote}（后来改过）` };
@@ -48,6 +47,7 @@ function quoteShown(quote: string, nth: number, item: WireItem | undefined) {
 }
 
 interface Said {
+  /** 照后台起的号写：字母、数字混着。全写成数字，页面只认数字也看不出来 */
   id: string;
   facet: number;
   kind: string;
@@ -62,47 +62,47 @@ interface Said {
 
 export const SAID: readonly Said[] = [
   {
-    id: 's0000000001', facet: 0, kind: '做法', text: '发酸先把豆子磨细一点', mark: 'confirmed', why: '两条收藏都这么说，冲煮协会的说明也是这个道理',
+    id: 'sk3m7qz0001', facet: 0, kind: '做法', text: '发酸先把豆子磨细一点', mark: 'confirmed', why: '两条收藏都这么说，冲煮协会的说明也是这个道理',
     by: [[0, '酸就先磨细一格，别的先别动'], [2, '两分钟就滴完的，磨细一点再来']],
     checked: [['https://example.org/brewing/extraction', '磨得越细，水带出来的东西越多']],
   },
   {
-    id: 's0000000002', facet: 0, kind: '做法', text: '一次只动一样，冲一杯尝一杯', mark: 'single', why: '只有一条收藏这么说，没找到别的出处',
+    id: 'sk3m7qz0002', facet: 0, kind: '做法', text: '一次只动一样，冲一杯尝一杯', mark: 'single', why: '只有一条收藏这么说，没找到别的出处',
     by: [[0, '一次只拧一格，冲一杯尝一杯，两样一起改你就不知道是谁起的作用']],
   },
   {
-    id: 's0000000003', facet: 1, kind: '数据', text: '浅烘的豆子，水温到九十二度以上才不酸', mark: 'confirmed', why: '作者拿十二杯对着喝过；另一家的说明写的是九十到九十六度',
+    id: 'sk3m7qz0003', facet: 1, kind: '数据', text: '浅烘的豆子，水温到九十二度以上才不酸', mark: 'confirmed', why: '作者拿十二杯对着喝过；另一家的说明写的是九十到九十六度',
     by: [[1, '浅烘我都用九十二度往上，低了就是一股生酸']],
     checked: [['https://example.org/brewing/temperature', '常见建议水温在九十到九十六度之间']],
   },
   {
-    id: 's0000000004', facet: 1, kind: '做法', text: '用刚烧开的水直接冲', mark: 'disputed', why: '两条收藏说法相反',
+    id: 'sk3m7qz0004', facet: 1, kind: '做法', text: '用刚烧开的水直接冲', mark: 'disputed', why: '两条收藏说法相反',
     by: [[0, '水开了直接冲，别等'], [1, '冲到九十六度就发苦了，烧开放半分钟', true]],
   },
   {
-    id: 's0000000005', facet: 2, kind: '数据', text: '十五克豆子配二百五十克水，两分半到三分钟滴完', mark: 'confirmed', why: '作者的表和另一条收藏对得上',
+    id: 'sk3m7qz0005', facet: 2, kind: '数据', text: '十五克豆子配二百五十克水，两分半到三分钟滴完', mark: 'confirmed', why: '作者的表和另一条收藏对得上',
     by: [[2, '十五克粉，两百五十克水，两分半到三分钟']],
   },
   {
-    id: 's0000000006', facet: 1, kind: '事实', text: '闷蒸要够一分钟，香气才出得来', mark: 'wrong', why: '查到的两处说明都写三十到四十秒就够，一分钟容易过度萃取',
+    id: 'sk3m7qz0006', facet: 1, kind: '事实', text: '闷蒸要够一分钟，香气才出得来', mark: 'wrong', why: '查到的两处说明都写三十到四十秒就够，一分钟容易过度萃取',
     by: [[2, '闷蒸一分钟再往下倒']],
     checked: [['https://example.org/brewing/bloom', '闷蒸三十到四十秒']],
   },
   {
-    id: 's0000000007', facet: 3, kind: '观点', text: '浅烘本来就该带点酸', mark: 'opinion', why: '这是喜好，不是能查证的事',
+    id: 'sk3m7qz0007', facet: 3, kind: '观点', text: '浅烘本来就该带点酸', mark: 'opinion', why: '这是喜好，不是能查证的事',
     by: [[3, '浅烘不酸就不叫浅烘了']],
   },
   {
-    id: 's0000000008', facet: 3, kind: '事实', text: '豆子开封两周以后风味掉得很快', mark: 'single', why: '只有一条收藏这么说',
+    id: 'sk3m7qz0008', facet: 3, kind: '事实', text: '豆子开封两周以后风味掉得很快', mark: 'single', why: '只有一条收藏这么说',
     by: [[1, '开封两周就别指望香味了']], unused: '说的是存放，和调酸关系不大',
   },
 ];
 
 const PARAGRAPHS: readonly [number, 'ai' | 'user', string][] = [
-  [0, 'ai', '**先磨细，别的先别动。** 水流得太快，好味道还没出来，只剩酸[^s0000000001]。一次只拧一格，冲一杯尝一杯；两样一起改，不知道是谁起的作用[^s0000000002]。'],
-  [1, 'ai', '**再把水温往上提。** 浅烘的豆子要九十二度以上[^s0000000003]。要不要用刚烧开的水，两边说法不一样：一个说直接冲，一个冲到九十六度就发苦[^s0000000004]。'],
-  [2, 'ai', '**看总共滴了多久。** 十五克豆子配二百五十克水，两分半到三分钟滴完算正常[^s0000000005]。'],
-  [3, 'ai', '两样都试过还是酸，多半是豆子本身：浅烘保留的果酸多，本来就是这个味道[^s0000000007]。'],
+  [0, 'ai', '**先磨细，别的先别动。** 水流得太快，好味道还没出来，只剩酸[^sk3m7qz0001]。一次只拧一格，冲一杯尝一杯；两样一起改，不知道是谁起的作用[^sk3m7qz0002]。'],
+  [1, 'ai', '**再把水温往上提。** 浅烘的豆子要九十二度以上[^sk3m7qz0003]。要不要用刚烧开的水，两边说法不一样：一个说直接冲，一个冲到九十六度就发苦[^sk3m7qz0004]。'],
+  [2, 'ai', '**看总共滴了多久。** 十五克豆子配二百五十克水，两分半到三分钟滴完算正常[^sk3m7qz0005]。'],
+  [3, 'ai', '两样都试过还是酸，多半是豆子本身：浅烘保留的果酸多，本来就是这个味道[^sk3m7qz0007]。'],
   [3, 'user', '自己记一笔：手上这包浅烘，磨到第 14 格就不酸了。'],
 ];
 
@@ -139,7 +139,7 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   }));
   const has = new Set(claims.map((claim) => claim.id));
   const paragraphs = asked.written
-    ? PARAGRAPHS.filter(([, , text]) => [...text.matchAll(/\[\^(s\d+)\]/g)].every(([, id]) => has.has(id!))).map(([at, by, text], i) => ({
+    ? PARAGRAPHS.filter(([, , text]) => [...text.matchAll(/\[\^([^\]\s]+)\]/g)].every(([, id]) => has.has(id!))).map(([at, by, text], i) => ({
         id: `p${String(i + 1).padStart(10, '0')}`,
         facet: facet(at),
         by,

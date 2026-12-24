@@ -1,9 +1,6 @@
 // 树：全景、左栏、一层的页、一段一段的主题（后台那边是 KnowledgeTreeMessages.swift）。
-import { marks, ref } from './parts';
+import { level, marks, ref } from './parts';
 import { count, flag, lazy, list, maybe, oneOf, record, text, time, type Read, type Reader } from './reader';
-
-/** 主干 › 分支 › 下级分支 */
-const level = oneOf('trunk', 'branch', 'twig', 'topic', 'facet');
 
 /** 主干、分支、下级分支里的一处。topics、items、updatedAt 是它底下全部加起来的 */
 export const node = record({

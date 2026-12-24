@@ -15,6 +15,13 @@ describe('知识点那一页的线', () => {
     const first = woven.paths.find((one) => one.say === 0 && one.topic === 0)!;
     expect(first.d).toContain('L714 18');
   });
+  it('句子下面还写着更长的原话，也从原话后面才弯（防：线从原话的字上划过去）', () => {
+    const quoted = (one: Sentence): Sentence => ({ ...one, under: [{ top: one.top + 42, height: 48, right: 760 }] });
+    const says = [quoted(say(0, 400, 0)), quoted(say(110, 420, 0))];
+    const woven = weaveLines({ seed: { x: 200, y: 10 }, says, topics: [22], leafX: 900, lineHeight: 28 });
+    // 主题站在两句中间：上面那句往下走，要过自己的原话；下面那句往上走，也要过上面那句的原话
+    expect(woven.paths.filter((one) => one.topic === 0).map((one) => one.d.match(/L(\S+) /)![1])).toEqual(['774', '774']);
+  });
   it('没进主题的那句只从点牵过去，不往右牵', () => {
     const woven = weaveLines({ seed: { x: 200, y: 10 }, says: [say(0, 400)], topics: [], leafX: 900, lineHeight: 28 });
     expect(woven.paths).toHaveLength(1);

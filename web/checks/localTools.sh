@@ -135,6 +135,20 @@ ab eval "$pace.release('localTools')" >/dev/null
 expect "找完：装好的 Claude Code 出来了、能测试，最后一行回到「没看到你装的工具？」（防：找完了名单不刷新）" \
   "!!$L.tool('claude')?.querySelector('.set-test') && $L.find().querySelector('.set-label').textContent === '没看到你装的工具？'"
 
+# —— 一个能用的都没有、还在找：「AI 功能」里先不说没有
+ab eval "(() => { const ai = window.__fakeShell.ai; window.__models = ai.models; ai.models = []; ai.uses = {}; \
+  Object.assign(ai.local, { tools: [], found: [window.__claude] }); $pace.hold('localTools'); })(); \
+  $T.tab('资料库').click()" >/dev/null
+expect "换到资料库（摆成头一次用）" "$T.title() === '资料库'"
+to_tab 'AI 功能'
+expect "还在找：每样功能写正在查找（防：头一次点「前往设置」，明明装着 Claude Code，却叫人去装）" \
+  "$L.desc($T.row('知识库拆解')) === '正在查找本机的 AI 工具' && $L.picks('知识库拆解')[0].disabled"
+ab eval "$pace.release('localTools')" >/dev/null
+expect "找完：能选了" "$L.desc($T.row('知识库拆解')) === '未选择模型，无法拆解' && !$L.picks('知识库拆解')[0].disabled"
+ab eval "window.__fakeShell.ai.models = window.__models" >/dev/null
+to_tab 模型
+expect "回到「模型」（检查自己的准备）" "!!$L.tool('claude')?.querySelector('.set-test')"
+
 # —— 后台没开：都点不了
 ab eval "window.__fakeShell.setOnline(false)" >/dev/null
 expect "后台没开：测试、重新查找都点不了" \

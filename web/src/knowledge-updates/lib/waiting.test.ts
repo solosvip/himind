@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WaitingCell } from '../../bridge';
 import { bend, converge, grouped, keep, type Done } from './waiting';
 
-const cell = (id: string, sources = 1, name = id): WaitingCell => ({
+const cell = (id: string, sources = 1, name = id, trunk: string | null = null): WaitingCell => ({
   id,
   name,
   why: '现有主题里没有合适的',
@@ -10,7 +10,7 @@ const cell = (id: string, sources = 1, name = id): WaitingCell => ({
   sources: Array.from({ length: sources }, (_, i) => ({ key: `${id}-${i}` }) as unknown as WaitingCell['sources'][number]),
   claims: [],
   near: [],
-  trunk: null,
+  trunk,
 });
 const done = (...ids: string[]): Map<string, Done> => new Map(ids.map((id) => [id, { text: '不归类', turn: 't', gone: true }]));
 const ids = (rows: readonly WaitingCell[]) => rows.map((row) => row.id);
@@ -29,9 +29,10 @@ describe('待归类：办过的留在原处', () => {
     expect(ids(keep([cell('a'), cell('b')], [cell('n'), cell('a'), cell('m'), cell('b')], done()))).toEqual(['n', 'a', 'm', 'b']);
   });
 
-  it('后台给的新内容换掉旧的，撤销回来的接着认得', () => {
-    const [row] = keep([cell('a', 1, '旧名字')], [cell('a', 1, '新名字')], done('a'));
-    expect(row!.name).toBe('新名字');
+  it('后台给的新内容换掉旧的；办过的照办的时候留着（防：主干一点头，这一项换成没有主干的，跳到别的组里去）', () => {
+    const was = [cell('a', 1, '旧名字', 'w1')], now = [cell('a', 1, '新名字')];
+    expect(keep(was, now, done())).toEqual(now);
+    expect(keep(was, now, done('a'))).toEqual(was);
   });
 
   it('再算一回结果不变', () => {
@@ -47,6 +48,14 @@ describe('待归类：分组和收拢', () => {
       ['收藏还不够', ['b']],
     ]);
     expect(grouped([cell('b', 2)]).map((group) => group.name)).toEqual(['收藏还不够']);
+  });
+
+  it('等着新主干的排最前，条数够了也在那里（防：头一回拆完，该点头的主干写在「收藏还不够」里，不知道要做什么）', () => {
+    expect(grouped([cell('a', 3), cell('b', 1, 'b', 'w1'), cell('c', 4, 'c', 'w1'), cell('d')]).map((group) => [group.name, ids(group.rows)])).toEqual([
+      ['确认主干', ['b', 'c']],
+      ['可以新建主题', ['a']],
+      ['收藏还不够', ['d']],
+    ]);
   });
 
   it('叶子在头尾两条来源的正中', () => {

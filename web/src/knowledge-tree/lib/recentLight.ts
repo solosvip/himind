@@ -32,7 +32,8 @@ export function pickLines(grown: Pick<Grown, 'stems' | 'strands' | 'soil'>, spot
       continue;
     }
     strands.add(one.key);
-    leaves.add(one.leaf);
+    // 一根茎就是一个主题：几片一起亮。只亮线长到的那片，看着像补的正好是那一面，数据里其实分不出来
+    for (const key of stem.single ? under : [one.leaf]) leaves.add(key);
     if (one.dot) dots.add(one.dot);
   }
   return { strands, leaves, dots };

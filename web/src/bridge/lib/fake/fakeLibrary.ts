@@ -3,7 +3,7 @@
 import type { WireItem } from '../protocol';
 import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_DIRECTIONS_PATH, KNOWLEDGE_ENTRIES_PATH, KNOWLEDGE_ENTRY_PATH } from '../knowledge/api';
 import { topicNamed } from './fakeKnowledgeNames';
-import { AUTHORS, CLAIMS, DIRECTIONS, GROUPS, LINES, PROMPTS, TITLES, TOPICS, type FakeUse } from './fakeLibraryWords';
+import { AUTHORS, CLAIMS, DIRECTIONS, GROUPS, LINES, LONG_QUOTE, PROMPTS, TITLES, TOPICS, type FakeUse } from './fakeLibraryWords';
 import { picture } from './pictures';
 
 const NOW = Date.parse('2026-12-23T09:00:00Z');
@@ -62,8 +62,15 @@ function itemOf(seed: number, items: readonly WireItem[]) {
   };
 }
 
+/**
+ * 原话换个样子看，写在页面地址里（条目页、主题页都照它）：
+ * long 是比那一句还长、一行写不下，真收藏里的多半这样；real、old 见 fakeKnowledgeTopic.ts
+ */
+export const quotesAsked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbquotes');
+
 /** 原话照那条收藏里现成的一句（点来源回去能标亮） */
 const quoteOf = (seed: number, items: readonly WireItem[]) => {
+  if (quotesAsked() === 'long') return LONG_QUOTE;
   const lead = items.length ? items[seed % items.length]!.lead : '';
   const first = lead.split(/[\n。！？!?]/).find((part) => part.trim().length >= 6);
   return (first ?? pick(CLAIMS, seed)).trim().slice(0, 60);

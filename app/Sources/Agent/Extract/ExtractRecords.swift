@@ -68,12 +68,12 @@ struct ExtractRecords {
         return .text(String(decoding: try encoder.encode(value), as: UTF8.self))
     }
 
-    /// 这一条收藏拆的时候要的几样；收藏没了是 nil
+    /// 这一条收藏拆的时候要的几样（推文的标题是正文第一行）；收藏没了是 nil
     func item(_ id: Int64) throws -> (key: String, title: String, folder: String, trashed: Bool)? {
         guard let row = try database.rows("""
             SELECT source, source_id, COALESCE(lead_translated, lead), folder, trashed_at IS NOT NULL FROM items WHERE id = ?
             """, [.integer(id)]).first, let source = row[0].text, let platform = row[1].text else { return nil }
-        return (source + "/" + platform, row[2].text ?? "", row[3].text ?? "", row[4].integer == 1)
+        return (source + "/" + platform, KnowledgeStore.title(row[2].text ?? ""), row[3].text ?? "", row[4].integer == 1)
     }
 
     /// 还有文件排着没下完

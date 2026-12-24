@@ -24,7 +24,7 @@ extension KnowledgeStore {
                 return .init(one.said, .init(entry: .init(id: one.entry, title: entry.title), item: item.key))
             }
             let keys = Set(claims.map(\.item))
-            let near = try (Self.read([String].self, row.row["near"]) ?? []).compactMap { try place($0) }
+            let near = try (Self.read([String].self, row.row["near"]) ?? []).compactMap { try around($0) }
             return .init(id: row["id"] ?? "", name: row["name"] ?? "", why: row["why"] ?? "", addedAt: row.date("added_at"),
                          sources: items.values.filter { keys.contains($0.key) }.sorted { ($0.savedAt, $0.key) < ($1.savedAt, $1.key) }, claims: claims,
                              near: near, trunk: row["trunk"])
@@ -46,6 +46,12 @@ extension KnowledgeStore {
     private func place(_ asked: String) throws -> Knowledge.Place? {
         guard let id = try home(asked), let spot = try shape[id] else { return nil }
         return .init(id: spot.id, name: spot.name, path: try shape.path(to: spot.id).map(\.name))
+    }
+
+    /// 像树上哪一处，带上它是哪一层
+    private func around(_ asked: String) throws -> Knowledge.Waiting.Near? {
+        guard let place = try place(asked), let spot = try shape[place.id] else { return nil }
+        return .init(place, .init(kind: spot.kind))
     }
 
     /// 动过树的一回一回，新的在前

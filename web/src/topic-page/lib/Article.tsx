@@ -6,7 +6,7 @@ import { EditablePart } from './EditablePart';
 import { stopEditing, startEditing, useEditing } from './editing';
 import { From } from './From';
 import { History } from './History';
-import type { Part, TopicPlan } from './plan';
+import { oneSource, type Part, type TopicPlan } from './plan';
 import { cited, type Block, type Piece, type Run } from './prose';
 import { TitleInput } from './TitleInput';
 import { Words } from './Words';
@@ -119,7 +119,7 @@ function Listed({ claims, picked, onPick }: Picking & { claims: readonly Claim[]
           <button type="button" className="part-focus" aria-pressed={picked === claim.id} data-claim={claim.id} onClick={() => onPick(claim.id)}>
             <ClaimMarkIcon mark={claim.mark} />
             <span>
-              {claim.text}
+              <span>{claim.text}</span>
               {claim.unused && <small>{claim.unused}</small>}
             </span>
           </button>
@@ -211,7 +211,7 @@ export function Article(props: ArticleProps) {
             )
           );
         })}
-        {topic.voices === 1 && <span className="tp-lone">仅一处来源</span>}
+        {oneSource(topic) && <span className="tp-lone">仅一处来源</span>}
         {topic.editedFields.length > 0 && <span>已编辑</span>}
       </div>
       {below}

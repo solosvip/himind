@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import type { AILocalTool, AIModels, WindowShell } from '../../bridge';
 import { Button, showToast, StatusMark } from '../../parts';
 import { Group } from './Group';
-import { localDesc, SUPPORTED } from './localTools';
+import { localDesc, SEARCHING, SUPPORTED } from './localTools';
 import { TestButton, useModelTest } from './ModelTest';
 
 // 写成一行放得下（和原来那句一样长）
@@ -67,7 +67,7 @@ function FindRow({ ai, shell, disabled, onFind }: { ai: AIModels | undefined; sh
   return (
     <div className="set-row" data-two="" data-row="重新查找">
       <div className="set-text">
-        <div className="set-label">{searching ? '正在查找本机的 AI 工具' : none ? '没有找到本机的 AI 工具' : '没看到你装的工具？'}</div>
+        <div className="set-label">{searching ? SEARCHING : none ? '没有找到本机的 AI 工具' : '没看到你装的工具？'}</div>
         <div className="set-desc">在终端里装好并登录后，点「重新查找」。目前支持 {SUPPORTED}</div>
       </div>
       <div className="set-end">

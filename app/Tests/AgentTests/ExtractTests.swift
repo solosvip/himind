@@ -110,6 +110,10 @@ import Testing
         #expect(listed.body["jobs"].array?.first?["state"].string == "done")
         // 插件、别的网页带着 Origin 打过来的不收
         #expect(try await run.agent.send("GET", KnowledgeAPI.extract).status == 403)
+        // 推文没有标题，名字只取正文第一行（防：整条推文塞进进度窗口和提示条）
+        _ = try await run.agent.post("/v1/collect", FakeTweets.collect(root: "102", [FakeTweets.tweet("102", text: "先说这一句。\n\n后面还有好几段。")]))
+        let long = try #require(try await run.library.extractItem("x/102"))
+        #expect(try await run.library.extractName(long)?.title == "先说这一句。")
     }
 
     @Test("后台半路停了，重开只接着问没问完的：问过的那个方向不再问") func resumesAfterRestart() async throws {

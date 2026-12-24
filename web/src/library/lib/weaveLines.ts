@@ -1,16 +1,21 @@
 // 知识点那一页的线：一条收藏的点散到它的每一句，每句的末尾再落到它进了的那个主题上。
 // 这里只算主题摆多高、线怎么走（量出来的位置由页面交进来），不碰页面。
-export interface Sentence {
-  /** 左边、顶上 */
-  left: number;
+/** 写着字的一块 */
+export interface Block {
   top: number;
   height: number;
   /** 字写到最右哪儿（不是框的右边） */
   right: number;
+}
+
+export interface Sentence extends Block {
+  left: number;
   /** 最后一个字后面那一点 */
   end: { x: number; y: number };
   /** 进了第几个主题；没进的不往右牵 */
   topic?: number;
+  /** 这一句下面还写着的几块（条目页的原话） */
+  under?: readonly Block[];
 }
 
 export interface Measured {
@@ -56,12 +61,13 @@ export function weaveLines({ seed, says, topics, leafX, lineHeight }: Measured):
     if (say.topic === undefined) return;
     const to = tops[say.topic]!;
     const from = say.end.y;
-    // 往右走要绕开经过的那几句：弯从它们最靠右的地方往后
-    const past = says.map((other, i) => {
-      if (i === k) return to < from && say.height > lineHeight * 1.5 ? say.right + 14 : 0;
-      return other.top + other.height > Math.min(from, to) - GAP && other.top < Math.max(from, to) + GAP ? other.right + 14 : 0;
+    // 往右走要绕开经过的那几句、连同它们下面的原话：弯从它们最靠右的地方往后
+    const crossed = (one: Block) => one.top + one.height > Math.min(from, to) - GAP && one.top < Math.max(from, to) + GAP;
+    const past = says.flatMap((other, i) => {
+      const own = i === k ? to < from && say.height > lineHeight * 1.5 : crossed(other);
+      return [...(own ? [other] : []), ...(other.under ?? []).filter(crossed)];
     });
-    const bend = Math.min(leafX - GAP, Math.max(say.end.x + 24, ...past));
+    const bend = Math.min(leafX - GAP, Math.max(say.end.x + 24, ...past.map((one) => one.right + 14)));
     paths.push({ say: k, topic: say.topic, d: `M${n(say.end.x + 7)} ${n(from)}L${n(bend)} ${n(from)}${curve(bend, from, leafX, to)}` });
   });
   return { tops, paths, bottom: Math.max(0, bottom) };

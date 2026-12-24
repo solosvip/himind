@@ -45,6 +45,7 @@ import UniformTypeIdentifiers
         #expect(answer.entries.first?.summary == "滴快了磨细")
         #expect(answer.entries.first?.quotes == ["滴快了就磨细一点"])
         #expect(ExtractAnswer.read("没有：只是打招呼", source: Self.source)?.none == "只是打招呼")
+        #expect(ExtractAnswer.read("没有：讲的是养薄荷，里面没有提示词。", source: Self.source)?.none == "讲的是养薄荷，里面没有提示词")
         #expect(ExtractAnswer.read("好的，我来看看。", source: Self.source) == nil)
         #expect(ExtractAnswer.read("", source: Self.source) == nil)
     }

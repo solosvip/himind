@@ -1,6 +1,6 @@
 # 全链路检查的一段（知识库第 08 张工单）：头一次用知识库的人从头走到尾。空着的那一页指路去选模型 → 一条收藏存到知识库、拆出一条知识点 →
-# 待归类里点头加一根主干，自己归上去、树上长一处 → 从主题的一句进条目、从条目的原话回到收藏里那一句 → 第二条补进同一个主题 → 一回一回撤回，树又空了。
-# 收藏是编的，模型是本机的假 AI 服务（怎么答在 假知识库模型.py）。归上去以后要歇两分钟才写正文，这里不等：只看归，写正文由后台的检查管。
+# 待归类里点头加一根主干，自己归上去、树上长一处、正文写好 → 从正文的一句进条目、从条目的原话回到收藏里那一句 → 第二条写进同一篇 → 一回一回撤回，树又空了。
+# 收藏是编的，模型是本机的假 AI 服务（怎么答在 假知识库模型.py）。只加主干不算正改着主题，归好接着就写，这里等得到；撤回以后要歇两分钟才再写，那一段由后台的检查管。
 # 跑检查.sh 拼进来跑（source），接在 AI模型.sh 后面（设置开着、加好了一个模型），用它留下的 $model_id 和 小工具.sh 的 save、ev、check、expect、$rows、$author、$library、$work。
 
 # 点一下写着这几个字的（在哪一片里、什么字）；菜单、小窗正在收起的那一份不算
@@ -11,6 +11,8 @@ points="[...document.querySelectorAll('.sb [data-kb-row^=d]')].find((one) => one
 # 详情里标黄的那几处接起来（不算空白）
 marked="[...(CSS.highlights.get('search-hit') ?? [])].map(String).join('').replace(/\\s/g, '')"
 in_sheet=".sheet-wrap:not([data-leaving]) .sheet"
+# 主题页的正文里有这几个字的一句（句末两个字和记号排在一起，不在这一段里，别写到句末）
+wrote="((said) => [...document.querySelectorAll('.tp-art .tp-say[data-claim]')].some((one) => one.textContent.includes(said)))"
 # 打开这个人存的那一条，存到知识库，只勾「知识点」
 save_to_kb() {
   expect "列表里有 @$1 那一条" "$rows.some((row) => ($author)(row) === '@$1')"
@@ -70,10 +72,9 @@ expect "后台接着自己归：树上长出「咖啡」，底下一个主题（
 
 # —— 从主题的一句，到条目，到收藏里那句原话，再一步步退回来
 ev "document.querySelector('.kt-name').click(); true" >/dev/null
-expect "点树上那一处：进「手冲发酸怎么调」，列着那句话" \
-  "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调'
-    && [...document.querySelectorAll('.tp-listed [data-claim]')].some((one) => one.textContent.includes('水温先提到 93 度'))"
-tap ".tp-listed button[data-claim]" 水温先提到
+expect "点树上那一处：进「手冲发酸怎么调」，正文写好了，字里没有记号（防：点了头还要干等两分钟；真的号认不出来，原样印在正文里）" \
+  "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调' && $wrote('水温先提到 93') && !document.querySelector('.tp-art').textContent.includes('[^')"
+tap ".tp-say[data-claim]" 水温先提到
 expect "点这句：旁边列出它的依据，标题点得进" "!!document.querySelector('.tp-proof .tp-entry button')"
 ev "document.querySelector('.tp-proof .tp-entry button').click(); true" >/dev/null
 expect "点依据的标题：进知识库里那一条" "document.querySelector('.kb-en h1')?.textContent.includes('手冲发酸') === true && !!document.querySelector('.kb-en .kb-quote button')"
@@ -89,6 +90,9 @@ expect "第二条自己归进同一个主题：「最近更新」头一回说的
   "document.querySelector('.kb-feed > li')?.textContent.includes('手冲发酸怎么调') === true
     && document.querySelector('.kb-feed > li .kb-feed-from')?.textContent.includes('e2e_grind') === true"
 expect "两回，都是同一个主题" "[...document.querySelectorAll('.kb-feed > li:not([data-undone])')].length >= 2"
+tap ".kb-feed > li[data-on] ul button" 手冲发酸怎么调
+expect "点它：第二条写进了同一篇，头一条那句还在（防：归进去了，正文还是旧的）" "$wrote('水温先提到 93') && $wrote('豆子再磨细')"
+kb_row recent
 
 # —— 撤回：从新的往旧的，一回一回撤，树又空了
 undo_turn() {

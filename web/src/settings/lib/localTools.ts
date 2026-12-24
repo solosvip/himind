@@ -6,6 +6,8 @@ import { usedBy } from './aiFeatures';
 
 /** 能找出来的有哪几家（「重新查找」那一行写给用户看；后台的名单在 LocalToolCatalog） */
 export const SUPPORTED = 'Claude Code、Antigravity';
+/** 还在找的那几秒：「重新查找」那一行、一个能用的都没有时功能分配每一行都写它 */
+export const SEARCHING = '正在查找本机的 AI 工具';
 
 /** 用不了时下拉框里那一项右边的短话（「还没登录」）；收着的框里只写名字，原因写在功能那一行下面 */
 const SHORT: Record<Exclude<AILocalState, 'ready'>, string> = {

@@ -11,7 +11,7 @@ import { chosenDesc, FEATURES } from './aiFeatures';
 import { chatgptModels, chatgptOption, chatgptProblem, PLAN_NOTE } from './chatgpt';
 import './chatgpt.css';
 import { Group, Row } from './Group';
-import { featureOptions, featureProblem, modelOptions, toolFor } from './localTools';
+import { featureOptions, featureProblem, modelOptions, SEARCHING, toolFor } from './localTools';
 
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
 
@@ -23,6 +23,8 @@ export function FeatureGroup({ ai, chatgpt, disabled, onUse }: {
   /** id 是 null：这个功能先不用；toolModel：分给本机 AI 工具时用它的哪个模型（空的是默认） */
   onUse(feature: AIFeature, id: string | null, toolModel?: string): void;
 }) {
+  // 头一次打开，本机的 AI 工具要找几秒：没找完先不说没有
+  const none = ai?.searching ? SEARCHING : NONE;
   return (
     <Group title="功能分配" note="为各项功能选择使用的模型或本机 AI 工具。" data-group="功能分配">
       {FEATURES.map((feature) => {
@@ -32,7 +34,7 @@ export function FeatureGroup({ ai, chatgpt, disabled, onUse }: {
         const problem = !ai ? null : onPlan ? chatgptProblem(chatgpt) : featureProblem(ai, chosen);
         const tool = ai ? toolFor(ai, chosen) : undefined;
         const toolModel = ai?.toolModels[feature.key];
-        const idle = options.length <= 1 ? NONE : ai && chosen ? chosenDesc(feature, ai) : feature.unset;
+        const idle = options.length <= 1 ? none : ai && chosen ? chosenDesc(feature, ai) : feature.unset;
         const desc = problem ? <span data-tone="error">{problem}</span> : onPlan ? PLAN_NOTE : idle;
         return (
           <Row key={feature.key} label={feature.name} desc={desc} data-row={feature.name}>

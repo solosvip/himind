@@ -48,10 +48,12 @@ describe.each(Object.entries(SPECS))('%s', (_label, spec) => {
     expect(numbers(out).every(Number.isFinite)).toBe(true);
   });
 
-  it('线和叶子一样多地长：每片叶子至少一根，一屏几百根', () => {
+  it('线够得到叶子：一片叶子一个主题的，每片至少一根；一根茎一个主题的，长到最顶上那片。一屏几百根', () => {
     const leaves = out.stems.flatMap((stem) => stem.leaves);
     const grown = new Set(out.strands.map((strand) => strand.leaf));
-    expect(leaves.every((leaf) => grown.has(leaf.key))).toBe(true);
+    const top = (stem: (typeof out.stems)[number]) => stem.leaves.reduce((high, leaf) => (leaf.up > high.up ? leaf : high));
+    const must = out.stems.flatMap((stem) => (stem.single ? [top(stem)] : stem.leaves));
+    expect(must.filter((leaf) => !grown.has(leaf.key))).toEqual([]);
     expect(out.strands.length).toBeLessThanOrEqual(Math.max(700, leaves.length * 2));
   });
 

@@ -185,4 +185,9 @@ describe('做完说一声', () => {
     expect(announcement(job({ state: 'done', grew, unplaced: { entries: 1, why: '', until: null } })))
       .toEqual({ text: '「手冲咖啡怎么冲」有 1 条未能归入知识树', topic: null, failed: true });
   });
+
+  it('名字长的截短（防：推文没有标题，名字是正文开头，一行全被它占满，看不到拆出了几条）', () => {
+    const title = '阳台上的薄荷养了两年，把几条管用的记在这里，省得每次都去翻';
+    expect(announcement(job({ title, state: 'done', made: [{ direction: 'd1', entries: 2 }] })).text).toBe('「阳台上的薄荷养了两年，把…」已拆出 2 条');
+  });
 });

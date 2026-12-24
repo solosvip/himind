@@ -4,7 +4,7 @@ import { firstWords, type FirstFacts } from './firstSteps';
 /** 模型都选好了、收过东西、还没拆过 */
 const READY: FirstFacts = {
   saved: 230, split: 'OpenRouter', settle: 'Claude Code', looksUp: true, direction: '知识点',
-  entries: 0, fitting: 0, waiting: 0, splitting: 0, settling: 0, paused: null, failed: 0,
+  entries: 0, fitting: 0, waiting: 0, trunks: [], splitting: 0, settling: 0, paused: null, failed: 0,
 };
 const nextOf = (facts: Partial<FirstFacts>) => {
   const { next, at } = firstWords({ ...READY, ...facts });
@@ -43,6 +43,8 @@ describe('知识树还空着时那一页写什么', () => {
     expect(notes({ split: null, settle: null })).toEqual(['', '在收藏下方点「存到知识库」', 'AI 提出，由你确认']);
     expect(notes({})).toEqual(['✓OpenRouter、Claude Code', '', 'AI 提出，由你确认']);
     expect(notes({ split: 'Claude Code', waiting: 3, entries: 4 })).toEqual(['✓Claude Code', '✓已拆出 4 条内容', '']);
+    // 主干点过头、正在归：第三步算做完（防：左栏都长出这根主干了，这里还空着）
+    expect(notes({ split: 'Claude Code', entries: 4, trunks: ['阳台种花'], settling: 1 })).toEqual(['✓Claude Code', '✓已拆出 4 条内容', '✓阳台种花']);
   });
 
   it('会把什么发给谁：拆解一行、沉淀一行，写真的那一个；能上网查证的只有 Claude Code，别的说清楚', () => {

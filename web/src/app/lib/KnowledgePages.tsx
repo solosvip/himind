@@ -114,7 +114,7 @@ function Waiting({ shell, reach }: { shell: WindowShell; reach: Reach }) {
   const { held, again, more } = useWaiting(shell);
   if (!held || held.phase === 'loading') return null;
   if (held.phase === 'failed') return <Failed offline={held.offline} message={held.message} again={again} />;
-  return <WaitingPage shell={shell} waiting={held.value} onMore={more} onOpenItem={toItem(reach)} onOpenTopic={(id) => navGo(kbPage(['topic', id]))} />;
+  return <WaitingPage shell={shell} waiting={held.value} onMore={more} onOpenItem={toItem(reach)} onOpen={open} />;
 }
 
 /** 最近更新：右边一回一回，左边知识树跟着亮 */

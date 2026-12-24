@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { KnowledgeTree, TreeTopic } from '../../bridge';
 import { grainsFor, linesFor, MOST, NO_HEAP, pickHeaps, planOf, scaleFor, type Plan } from './plan';
 import { SINCE, testTree } from './testTree';
 
@@ -8,6 +9,12 @@ const leaves = (plan: Plan) => plan.stems.flatMap((stem) => stem.leaves);
 const small = testTree({ trunks: [2, 1], topics: [2, 1, 3], items: 4 });
 const middle = testTree({ trunks: [5, 6, 5, 6, 5, 4, 3, 2], topics: [1, 2, 3, 2, 1, 4, 2, 1], items: 9 });
 const large = testTree({ trunks: [5, 6, 5, 6, 5, 4, 3, 2], topics: [160, 240], twigs: 6, items: 9, unlisted: true });
+/** 小的那棵，头一个主题换成这样 */
+const withFirst = (topic: Partial<TreeTopic>): KnowledgeTree => {
+  const tree = structuredClone(small);
+  Object.assign(tree.trunks[0]!.children[0]!.topicList![0]!, topic);
+  return tree;
+};
 
 describe('一根线代表几条收藏', () => {
   it('少的时候一条一根，多了自己换成 2、5、10……，一屏不超过六百来根', () => {
@@ -20,11 +27,24 @@ describe('一根线代表几条收藏', () => {
     expect(linesFor(0, 100)).toBe(0);
   });
   it('多大的树都在上限里头：每片叶子至少一根，加起来还是六百来根', () => {
-    for (const [tree, grain] of [[small, 'facet'], [middle, 'topic'], [large, 'twig']] as const) {
+    for (const [tree, grain] of [[middle, 'topic'], [large, 'twig']] as const) {
       const plan = planOf(tree, grain, SINCE);
       expect(lines(plan).length).toBeLessThanOrEqual(MOST);
       expect(leaves(plan).every((leaf) => leaf.lines.length > 0)).toBe(true);
     }
+  });
+  it('一根茎一个主题：几条收藏就几根，不照有几个方面补（防：一条收藏讲了五个方面，画出五根线，和「一根线 = 一条收藏」对不上）', () => {
+    const topics = small.trunks.flatMap((trunk) => trunk.children.flatMap((branch) => branch.topicList!));
+    const plan = planOf(small, 'facet', SINCE);
+    expect(plan.stems.map((stem) => stem.leaves.flatMap((leaf) => leaf.lines).length)).toEqual(topics.map((topic) => topic.items));
+  });
+  it.each([
+    { items: 1, heaps: [[2, 1]], facets: 5, held: [0, 0, 0, 0, 1] },
+    { items: 2, heaps: [[0, 1], [2, 1]], facets: 3, held: [0, 1, 1] },
+    { items: 5, heaps: [[0, 2], [2, 3]], facets: 3, held: [2, 2, 1] },
+  ] as const)('$items 条收藏、$facets 个方面：收藏少时线给最顶上几片，顺着茎上去（防：线停在半截，上面的叶子悬空）', ({ held, ...topic }) => {
+    const [stem] = planOf(withFirst(topic), 'facet', SINCE).stems;
+    expect(stem!.leaves.map((leaf) => leaf.lines.length)).toEqual(held);
   });
 });
 
@@ -115,10 +135,12 @@ describe('最近更新', () => {
 
 describe('少见的情形', () => {
   it('一条收藏都不剩的主题还在树上，线从树干起，不从土里起', () => {
-    const tree = structuredClone(small) as unknown as { trunks: { children: { topicList: { items: number; heaps: [number, number][] }[] }[] }[] };
-    Object.assign(tree.trunks[0]!.children[0]!.topicList[0]!, { items: 0, heaps: [] });
-    const [first] = leaves(planOf(tree as unknown as typeof small, 'topic', SINCE));
+    const tree = withFirst({ items: 0, heaps: [], facets: 3 });
+    const [first] = leaves(planOf(tree, 'topic', SINCE));
     expect(first!.lines).toEqual([expect.objectContaining({ heap: NO_HEAP, fresh: false })]);
+    // 一根茎一个主题时整根茎也只有这一根，在最顶上那片（防：几个方面补出几根来，像收过几条）
+    const [stem] = planOf(tree, 'facet', SINCE).stems;
+    expect(stem!.leaves.map((leaf) => leaf.lines.map((line) => line.heap))).toEqual([[], [], [NO_HEAP]]);
   });
   it('直接挂在主干上的主题也画得出来', () => {
     const tree = structuredClone(small) as unknown as { trunks: { topicList: unknown[]; topics: number; children: { topicList: unknown[] }[] }[] };

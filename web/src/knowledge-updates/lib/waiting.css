@@ -32,12 +32,13 @@
 .kb-wt-mid[data-state='gone'] .kb-wt-line, .kb-wt-mid[data-state='gone'] .kb-wt-seed { opacity: .2; }
 @keyframes kb-wt-bloom { from { transform: scale(.3) rotate(-26deg); } }
 
-.kb-wt-to { padding-top: var(--kb-wt-lead); min-width: 0; }
+.kb-wt-to { margin-top: var(--kb-wt-lead); min-width: 0; }
 .kb-wt-to h3 { margin: 0; font: var(--type-kb-h2); color: var(--c-text); text-wrap: balance; }
 .kb-wt-to p { margin: var(--sp-4) 0 0; font: var(--type-kb-note); color: var(--c-kb-say); text-wrap: pretty; }
 .kb-wt-near button {
   margin-left: var(--sp-8); padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text); cursor: pointer;
 }
+.kb-wt-near span { margin-left: var(--sp-8); color: var(--c-text); }
 .kb-wt-near button:hover { color: var(--c-kb-green-text); }
 .kb-wt-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-top: var(--sp-12); }
 /* 次要的几颗指到这一项、焦点进来才露出来；主要的那一颗一直在 */
@@ -57,6 +58,6 @@
   .kb-wt-group .kb-shelf small { margin: 0 0 0 var(--sp-8); }
   .kb-wt { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-16); }
   .kb-wt-mid { display: none; }
-  .kb-wt-to { padding-top: 0; }
-  .kb-wt-acts .button { opacity: 1; }
+  .kb-wt-to { margin-top: 0; }
+  .kb-wt .kb-wt-acts .button { opacity: 1; }
 }
