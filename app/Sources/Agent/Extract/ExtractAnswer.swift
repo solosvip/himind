@@ -57,7 +57,7 @@ struct ExtractAnswer: Equatable {
         if at > 0, lines.contains(where: { $0.hasPrefix("# ") }) { return nil }
         let edges = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "*"))
         let why = ([first] + lines[(at + 1)...]).joined(separator: "\n").trimmingCharacters(in: edges)
-        return why.isEmpty ? nil : why
+        return why.isEmpty ? nil : KnowledgeWording.ended(why)
     }
 
     // MARK: - 切成一份份、一栏栏
@@ -132,7 +132,7 @@ struct ExtractAnswer: Equatable {
             if let start = line.firstMatch(of: /^(?:\*\*)?[0-9]+(?:\*\*)?(?:\.\*\*\s*|\.\s+|[、．)）](?:\*\*)?\s*)(.*)/) {
                 var said = String(start.output.1).trimmingCharacters(in: .whitespaces)
                 if said.hasSuffix("**"), !said.dropLast(2).contains("**") { said.removeLast(2) }
-                claims.append(.init(text: said, kind: .fact, from: nil, who: nil, quotes: []))
+                claims.append(.init(text: KnowledgeWording.ended(said), kind: .fact, from: nil, who: nil, quotes: []))
                 continue
             }
             var said: (label: String, value: String)?

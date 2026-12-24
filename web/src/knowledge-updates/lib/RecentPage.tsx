@@ -10,7 +10,7 @@ import { sourceById } from '../../sources';
 import { LeafMark } from '../../strands';
 import { Drop } from './Drop';
 import { pickBranch } from './PlacePanel';
-import { chains, dayOf, movable, titleOf } from './recent';
+import { byTopic, chains, dayOf, movable, titleOf } from './recent';
 import './recent.css';
 
 export interface RecentPageProps {
@@ -96,13 +96,15 @@ function Feed({ shell, recent, tree, now, onMore, onOpen, onOpenTopic, topicPeek
                 {on && (
                   <>
                     <ul>
-                      {update.did.map((step, i) => (
-                        <li key={i}>
-                          <button type="button" className="part-focus" onClick={() => onOpenTopic(step.topic.id)}>
+                      {byTopic(update.did).map(({ topic, lines }) => (
+                        <li key={topic.id}>
+                          <button type="button" className="part-focus" onClick={() => onOpenTopic(topic.id)}>
                             <LeafMark className="kb-feed-leaf" />
                             <span>
-                              <b>{step.topic.name}</b>
-                              {step.text}
+                              <b>{topic.name}</b>
+                              {lines.map((line, i) => (
+                                <span key={i}>{line}</span>
+                              ))}
                             </span>
                           </button>
                         </li>

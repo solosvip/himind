@@ -59,7 +59,7 @@
             }
           ],
           "settled": {
-            "claim": "s0000000003",
+            "claim": "sk3m7qz0003",
             "relation": "same"
           }
         },
@@ -80,7 +80,7 @@
             }
           ],
           "settled": {
-            "claim": "s0000000011",
+            "claim": "sk3m7qz0011",
             "relation": "same"
           }
         },
@@ -102,7 +102,7 @@
             }
           ],
           "settled": {
-            "claim": "s0000000004",
+            "claim": "sk3m7qz0004",
             "relation": "against"
           }
         }

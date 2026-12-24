@@ -1,7 +1,7 @@
 // 主题页排哪些东西（第 03 张知识库工单）：正文里没提到的说法不丢、有误的单拎、没写进正文的带原因单列。
 import { expect, test } from 'vitest';
 import type { Claim, Paragraph } from '../../bridge';
-import { planTopic } from './plan';
+import { oneSource, planTopic } from './plan';
 
 const claim = (id: string, facet: string, mark: Claim['mark'] = 'confirmed', unused: string | null = null): Claim =>
   ({ id, facet, mark, unused, text: `编的说法 ${id}` }) as unknown as Claim;
@@ -43,4 +43,11 @@ test('还没写成正文：说法全列出来（防：新主题点开一片空�
   const plan = planTopic({ claims: [claim('s1', 'f1'), claim('s2', 'f2')], paragraphs: [] });
   expect(plan.loose.map((one) => one.id)).toEqual(['s1', 's2']);
   expect(plan.first).toBe('s1');
+});
+
+test('「仅一处来源」：收藏里只有一个人说过、上网也没查到别处才写（防：旁边写着「已证实 4」，页头还说只有一处）', () => {
+  const said = (...checked: string[]) => ({ ...claim('s1', 'f1'), checked: checked.map((url) => ({ url, says: '编的', on: '2026-12-24' })) });
+  expect(oneSource({ voices: 1, claims: [said(), said()] })).toBe(true);
+  expect(oneSource({ voices: 1, claims: [said(), said('https://example.org/a')] })).toBe(false);
+  expect(oneSource({ voices: 2, claims: [said()] })).toBe(false);
 });

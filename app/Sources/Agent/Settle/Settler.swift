@@ -12,7 +12,7 @@ actor Settler {
         var delays: [TimeInterval] = [30, 60, 120, 300, 600]
         /// 一样都没做成的连着几件就停
         var most = 3
-        /// 用户改过知识树以后，歇多久再写
+        /// 用户改过主题以后，歇多久再写
         var rest: TimeInterval = 120
         /// 一页等了这么久，前面还有要归的也先写它
         var overdue: TimeInterval = 1800
@@ -173,7 +173,7 @@ actor Settler {
         if let again = try await library.settleNextAt() { later.append(again.timeIntervalSince(now)) }
         guard let due else { return .rest(later.min()) }
         if try await library.extracting() { return .rest((later + [pace.overdue - waited]).min()) }
-        let edited = try await library.lastKnowledgeEdit().map { now.timeIntervalSince($0) } ?? pace.rest
+        let edited = try await library.lastTopicEdit().map { now.timeIntervalSince($0) } ?? pace.rest
         guard edited >= pace.rest else { return .rest((later + [pace.rest - edited]).min()) }
         return .work(.write(due.topic))
     }

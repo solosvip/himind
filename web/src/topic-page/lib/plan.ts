@@ -28,6 +28,9 @@ export interface TopicPlan {
   first: string | null;
 }
 
+/** 页头写不写「仅一处来源」：收藏里只有一个人说过，上网也没查到别处 */
+export const oneSource = ({ voices, claims }: Pick<Topic, 'voices' | 'claims'>) => voices === 1 && claims.every((claim) => !claim.checked.length);
+
 export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs'>): TopicPlan {
   const byId = new Map(topic.claims.map((claim) => [claim.id, claim]));
   const blocks = topic.paragraphs.map((paragraph) => ({ paragraph, blocks: readBlocks(paragraph.text) }));

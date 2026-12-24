@@ -71,8 +71,9 @@ struct VerifyReader {
             unchecked.insert(code)
             return
         }
-        let text = line.text.map { question.numbers.spoken($0, source: question.source) }
-        verdicts[code] = .init(mark: mark, why: question.numbers.spoken(line.why, source: question.source),
+        func shown(_ text: String) -> String { KnowledgeWording.ended(question.numbers.spoken(text, source: question.source)) }
+        let text = line.text.map(shown)
+        verdicts[code] = .init(mark: mark, why: shown(line.why),
                                text: text.flatMap { SettleText.letters($0) == SettleText.letters(claim.text) ? nil : $0 },
                                checked: kept.map { .init(url: $0.url, says: $0.says.isEmpty ? $0.quote : $0.says, quote: $0.quote, on: today) })
     }

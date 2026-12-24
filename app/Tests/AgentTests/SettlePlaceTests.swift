@@ -93,7 +93,7 @@ import Testing
             .init(op: .support, claim: "sT", said: "c1", relation: .same),
             .init(op: .support, claim: "sT", said: "c3", relation: .adds),
             .init(op: .skip, claims: ["c5"], why: "过了周末就没用了"),
-            .init(op: .wait, claims: ["c4"], near: [], name: "咖啡渣怎么用", why: "只有一句，又不是为了喝咖啡来翻它；还差：再有一条讲咖啡渣别的用法",
+            .init(op: .wait, claims: ["c4"], near: [], name: "咖啡渣怎么用", why: "只有一句，又不是为了喝咖啡来翻它；还差一条讲咖啡渣别的用法",
                   trunk: .init(name: "养花种菜", takes: "土、肥、浇水、虫害", excludes: "喝咖啡的事（咖啡）")),
         ])
     }
@@ -185,6 +185,16 @@ import Testing
     ] as [(String, String)]) func refused(answer: String, said: String) {
         let read = Self.read(answer, Self.mint)
         #expect(read.must.contains { $0.contains(said) }, "\(read.must)")
+    }
+
+    @Test("「还差」接在原因后面成一句话：照说明书写的「再来一条」接成「还差一条」，别的写法原样接，两截中间不出「。；」", arguments: [
+        ("再来一条讲咖啡渣别的用法，就能新建。", "还差一条讲咖啡渣别的用法，就能新建"),
+        ("内容够写一页了，添上收种植的主干就能新建。", "内容够写一页了，添上收种植的主干就能新建"),
+        ("还缺一条讲会不会烧根的", "还缺一条讲会不会烧根的"),
+    ]) func lacking(_ written: String, _ shown: String) throws {
+        let answer = Self.answer.swapping("还差：再有一条讲咖啡渣别的用法\n", "还差：\(written)\n").swapping("来翻它\n", "来翻它。\n")
+        let step = try #require(SettleSteps(Self.read(answer).plan).steps.first { $0.op == .wait })
+        #expect(step.why == "只有一句，又不是为了喝咖啡来翻它；" + shown)
     }
 
     @Test("能收、可是最好改的只提醒：方面没写「新方面」、抄的开头对不上、少了「还差」、名字太长、和已有的主题同名", arguments: [

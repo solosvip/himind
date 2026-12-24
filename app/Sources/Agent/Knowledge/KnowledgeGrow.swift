@@ -56,8 +56,13 @@ extension KnowledgeTurn {
     static func name(_ row: Row) -> String { KnowledgeTable.mine(row["mine"]?.text)["name"] ?? row["name"]?.text ?? "" }
     func name(of id: String) throws -> String { try row(.nodes, id).map(Self.name) ?? "" }
 
-    /// 更新记录里提到一句说法：太长的截短
-    static func brief(_ text: String, _ limit: Int = 24) -> String { "「" + (text.count > limit ? text.prefix(limit - 1) + "…" : text) + "」" }
+    /// 更新记录里提到一句说法：太长的断在停顿的地方，不从半个词中间断开；停顿太靠前的不算，剩那几个字认不出是哪一句
+    static func brief(_ text: String, _ limit: Int = 24) -> String {
+        guard text.count > limit else { return "「\(text)」" }
+        let head = text.prefix(limit), pause = head.lastIndex { "，。；：、！？".contains($0) }
+        let clause = pause.map { head[..<$0] }.flatMap { $0.count * 2 >= limit ? $0 : nil }
+        return "「\(clause ?? head.dropLast())…」"
+    }
     static func shown(_ row: Row, _ field: String = "text") -> String { KnowledgeTable.mine(row["mine"]?.text)[field] ?? row[field]?.text ?? "" }
 
     /// 在着的下一层，照先后

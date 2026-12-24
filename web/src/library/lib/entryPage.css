@@ -114,7 +114,9 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
 .kb-en-art .kb-quote:lang(en) > :first-child::after { content: "\201D"; }
 .kb-en .kb-quote button { border-radius: var(--r-xs); }
 .kb-en .kb-quote button:hover { color: var(--c-kb-green-text); }
-.kb-quote small { margin-left: var(--sp-8); font: var(--type-caption); color: var(--c-kb-red); }
+/* 空当留在前面那段字的末尾：折到下一行时，这几个字从最左边写起 */
+.kb-quote > :has(+ small) { margin-right: var(--sp-8); }
+.kb-quote small { font: var(--type-caption); color: var(--c-kb-red); }
 .kb-en-quotes .kb-quote + .kb-quote { margin-top: var(--kb-s14); }
 
 /* 相近条目 */

@@ -1,6 +1,7 @@
 // 进度和结果的话：侧栏那一行、进度窗口、右下角的提示条都照这里写。只有计算。
 import type { ExtractJob } from '../../bridge';
 import { dateText } from '../../shared';
+import { nameOf as itemName } from '../../undo';
 
 type NameOf = (direction: string) => string;
 
@@ -138,12 +139,14 @@ export interface Announcement {
 
 /** 一件做完、没拆成了，右下角说的那一句 */
 export function announcement(job: ExtractJob): Announcement {
-  if (job.state === 'failed') return { text: `「${job.title}」拆解失败`, topic: null, failed: true };
-  if (job.unplaced) return { text: `「${job.title}」有 ${job.unplaced.entries} 条未能归入知识树`, topic: null, failed: true };
+  // 提示条只有一行：名字长的截短，后面做得怎样才露得出来
+  const name = itemName([{ lead: job.title }]);
+  if (job.state === 'failed') return { text: `${name}拆解失败`, topic: null, failed: true };
+  if (job.unplaced) return { text: `${name}有 ${job.unplaced.entries} 条未能归入知识树`, topic: null, failed: true };
   const [first] = job.grew;
   if (first && job.grew.length === 1) return { text: `已补充到「${first.topic.name}」`, topic: first.topic.id, failed: false };
   if (first) return { text: `已补充到 ${job.grew.length} 个主题`, topic: null, failed: false };
-  return { text: total(job) ? `「${job.title}」已拆出 ${total(job)} 条` : `「${job.title}」没有可拆出的内容`, topic: null, failed: false };
+  return { text: total(job) ? `${name}已拆出 ${total(job)} 条` : `${name}没有可拆出的内容`, topic: null, failed: false };
 }
 
 /** 一批（一次存了几条）全做完了说的那一句；全是自己停下的不说 */

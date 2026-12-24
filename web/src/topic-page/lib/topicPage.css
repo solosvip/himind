@@ -128,9 +128,11 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
   border-radius: var(--r-xs); font: var(--type-kb-more); color: var(--c-kb-quote);
 }
 .tp-listed .tp-mark { width: 14px; height: 14px; margin-top: var(--kb-s5); }
-.tp-listed small { margin-left: var(--sp-8); font: var(--type-caption); color: var(--c-text-2); }
-.tp-listed button:hover span { background: color-mix(in srgb, var(--c-kb-silk-2) 12%, transparent); border-radius: var(--r-xs); }
-.tp-listed button[aria-pressed='true'] span { background: var(--c-kb-mark); border-radius: var(--r-xs); }
+/* 空当留在说法的末尾：折到下一行时，后面的灰字从最左边写起 */
+.tp-listed :has(+ small) { margin-right: var(--sp-8); }
+.tp-listed small { font: var(--type-caption); color: var(--c-text-2); }
+.tp-listed button:hover > span { background: color-mix(in srgb, var(--c-kb-silk-2) 12%, transparent); border-radius: var(--r-xs); }
+.tp-listed button[aria-pressed='true'] > span { background: var(--c-kb-mark); border-radius: var(--r-xs); }
 
 /* 有误的：朱笔划掉，下面写凭什么；绿底只垫字 */
 .tp-wrong { margin: var(--kb-s30) 0 0; padding: 0; list-style: none; text-align: left; }

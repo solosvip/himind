@@ -18,6 +18,13 @@ extension Knowledge {
             var item: String
         }
 
+        /// 像树上哪一处。是主题的，能直接归进去；是主干、分支的，只说明大概在哪一带，那儿还没有讲这件事的主题
+        typealias Near = Joined<Place, Layer>
+
+        struct Layer: Codable, Sendable, Equatable {
+            var kind: Level
+        }
+
         struct Row: Codable, Sendable, Equatable {
             var id: String
             /// 这件事先叫什么
@@ -29,7 +36,7 @@ extension Knowledge {
             var sources: [Item]
             var claims: [Sentence]
             /// 像树上哪几处
-            var near: [Place]
+            var near: [Near]
             /// 在等哪根想添的主干（trunks 里有）
             var trunk: String?
         }

@@ -1,7 +1,7 @@
 // 改段落、句子时要算的几样：原文里的出处记号（[^s…]）在编辑框里换成看得懂的〔1〕〔2〕，存的时候换回去；新加的段落排到指定那段后面。
 import type { Topic } from '../../bridge';
+import { marker } from './marker';
 
-const MARKER = /\[\^([^\]\s]+)\]/g;
 const NUMBER = /〔(\d+)〕/g;
 
 export interface Draft {
@@ -13,7 +13,7 @@ export interface Draft {
 
 export function toDraft(stored: string): Draft {
   const refs: string[] = [];
-  const text = stored.replace(MARKER, (_, id: string) => {
+  const text = stored.replace(marker(), (_, id: string) => {
     if (!refs.includes(id)) refs.push(id);
     return `〔${refs.indexOf(id) + 1}〕`;
   });

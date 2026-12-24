@@ -8,8 +8,16 @@ export const ref = record({ id: text, name: text });
 export type Ref = Read<typeof ref>;
 
 /** 一处和它在树上的位置（上面几层的名字） */
-export const place = record({ id: text, name: text, path: list(text) });
+const placed = { id: text, name: text, path: list(text) };
+export const place = record(placed);
 export type Place = Read<typeof place>;
+
+/** 主干 › 分支 › 下级分支 › 主题 › 方面 */
+export const level = oneOf('trunk', 'branch', 'twig', 'topic', 'facet');
+
+/** 像树上哪一处。是主题的能直接归进去；是主干、分支的，只说明大概在哪一带，那儿还没有讲这件事的主题 */
+export const nearby = record({ ...placed, kind: level });
+export type Nearby = Read<typeof nearby>;
 
 /** 是哪条收藏。彻底删掉的没有 id（点不开），作者、标题、网址还在 */
 export const item = record({

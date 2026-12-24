@@ -63,7 +63,7 @@
       "name": "改说法",
       "request": {
         "op": "edit",
-        "id": "s0000000002",
+        "id": "sk3m7qz0002",
         "field": "text",
         "text": "一次只动一样"
       },
@@ -78,7 +78,7 @@
       "name": "改标记",
       "request": {
         "op": "edit",
-        "id": "s0000000007",
+        "id": "sk3m7qz0007",
         "field": "mark",
         "text": "opinion"
       },
@@ -175,7 +175,7 @@
       "request": {
         "op": "move",
         "ids": [
-          "s0000000005"
+          "sk3m7qz0005"
         ],
         "to": "n0000000303"
       },

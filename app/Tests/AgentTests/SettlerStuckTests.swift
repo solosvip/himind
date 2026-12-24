@@ -142,14 +142,19 @@ import Testing
         #expect(model.asked(.place).count == 3 && model.asked(.place)[1] != model.asked(.place)[2])
     }
 
-    @Test("用户正改着知识树：归照旧，写先歇着，歇够了再写") func restsWhileEditing() async throws {
+    @Test("用户刚加了主干：归好接着就写，不用歇；正改着主题：归照旧，写先歇着，歇够了再写") func restsWhileEditing() async throws {
         let clock = TestClock(), run = try await Walk.start(clock: clock, pace: .init(rest: 120))
         defer { run.stop() }
-        let job = try await Walk.keep(run, "101", [Walk.warm])
-        #expect(job.state == .settling && job.waits == "已归入知识树，等待更新正文" && job.grew?.count == 1 && run.model.asked == "拆归查", "\(job)")
+        let first = try await Walk.keep(run, "101", [Walk.warm])
+        #expect(first.state == .done && run.model.asked == "拆归查写", "\(first)")
+
+        let topic = try #require(first.grew?.first?.topic.id)
+        try await Walk.change(run, .init(op: .create, to: topic, text: "我试过，磨细有用。", kind: .paragraph))
+        let job = try await Walk.keep(run, "102", [Walk.finer], by: Walk.mu)
+        #expect(job.state == .settling && job.waits == "已归入知识树，等待更新正文" && job.grew?.count == 1 && run.model.asked == "拆归查写拆归查", "\(job)")
         clock.advance(seconds: 121)
         await Walk.settle(run)
-        #expect(try await Walk.job(run, "101").state == .done && run.model.asked == "拆归查写")
+        #expect(try await Walk.job(run, "102").state == .done && run.model.asked == "拆归查写拆归查写")
     }
 
     @Test("没选沉淀用的模型：拆完就是做完，选上以后自己接着归") func noModel() async throws {

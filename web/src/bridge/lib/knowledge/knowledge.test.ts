@@ -44,7 +44,7 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
   it('主题页：段落里引到的每一句说法，这一页都有', () => {
     const read = topic(topicSample)!;
     const known = new Set(read.claims.map((claim) => claim.id));
-    const cited = read.paragraphs.flatMap((one) => [...one.text.matchAll(/\[\^(s\d+)\]/g)].map((found) => found[1]!));
+    const cited = read.paragraphs.flatMap((one) => [...one.text.matchAll(/\[\^([^\]\s]+)\]/g)].map((found) => found[1]!));
     expect(cited.length).toBeGreaterThan(0);
     for (const id of cited) expect(known).toContain(id);
     // 每一处来源都点得回那条收藏

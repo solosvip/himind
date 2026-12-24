@@ -36,10 +36,11 @@ extension Library {
         }
     }
 
-    /// 用户最近一回自己改知识库是什么时候：正改着，先不写，免得写好了又要重写
-    func lastKnowledgeEdit() throws -> Date? {
-        try knowledge.database.rows("SELECT MAX(at) FROM (SELECT at, hand FROM kb_turns ORDER BY seq DESC LIMIT 50) WHERE hand = 'user'").first?[0].text
-            .flatMap(CoreDatabase.date(from:))
+    /// 用户最近一回自己改主题是什么时候：正改着，先不写，免得写好了又要重写。加主干、标星这些没动到哪个主题的不算
+    func lastTopicEdit() throws -> Date? {
+        try knowledge.database.rows("""
+            SELECT MAX(at) FROM (SELECT at, hand, kind FROM kb_turns ORDER BY seq DESC LIMIT 50) WHERE hand = 'user' AND kind != 'other'
+            """).first?[0].text.flatMap(CoreDatabase.date(from:))
     }
 
     /// 拆的那边这会儿还有能做的：一批正拆着，先归不写，一页不反复写

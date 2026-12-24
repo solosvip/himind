@@ -212,6 +212,21 @@ fi
 if section 6 知识点和提示词的条目页; then
 entry_fits 'd0000000001 知识点 .kb-wv-src'
 entry_fits 'd0000000002 提示词 .kb-open'
+
+# 真收藏里的原话多半比那一句还长，一行写不下
+ab set viewport 1440 900 >/dev/null
+open_list d0000000001 '&kbquotes=long'
+ab wait --fn "document.querySelectorAll('.kb-wv-src').length > 1" >/dev/null 2>&1 || true
+ab eval "document.querySelectorAll('.kb-wv-src')[1].click()" >/dev/null
+expect "知识点条目页：往主题去的线绕开句子和它下面的原话（防：从字上划过去）" "(() => {
+  const words = [...document.querySelectorAll('.kb-en-says li > *')].flatMap((el) => {
+    const all = new Range(); all.selectNodeContents(el); return [...all.getClientRects()]; });
+  const on = (p) => words.some((b) => p.x > b.left + 1 && p.x < b.right - 1 && p.y > b.top + 2 && p.y < b.bottom - 2);
+  const lines = [...document.querySelectorAll('.kb-en .kb-wv-line[data-t]')];
+  const over = lines.filter((line) => Array.from({ length: Math.ceil(line.getTotalLength() / 3) },
+    (_, i) => line.getPointAtLength(i * 3).matrixTransform(line.getScreenCTM())).some(on)).length;
+  return (lines.length > 3 && over === 0) || JSON.stringify([lines.length, over]);
+})()"
 no_page_errors "知识库：知识点和提示词的条目页"
 fi
 

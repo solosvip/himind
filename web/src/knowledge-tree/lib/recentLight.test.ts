@@ -23,6 +23,16 @@ describe('最近更新点中一回只亮它自己的线', () => {
     expect([...picked.leaves]).toEqual([chosen.leaf]);
   });
 
+  it('一根茎就是一个主题时，几片叶子一起亮（防：只亮一片，看着像补的正好是那一面）', () => {
+    const few = growTree(testTree({ trunks: [2, 2], topics: [2], heaps: 4 }), { width: 1440, height: 900 }, measure, SINCE);
+    const stem = few.stems.find((one) => one.leaves.length > 1)!;
+    const from = few.strands.find((one) => one.stem === stem.key && one.dot !== null)!;
+    const start = few.soil.tufts.find((tuft) => tuft.heap === from.heap)!.start;
+    const picked = pickLines(few, [{ stem: stem.key, leaf: null }], start, 'r1');
+    expect(picked.strands.size).toBe(1);
+    expect([...picked.leaves].sort()).toEqual(stem.leaves.map((leaf) => leaf.key).sort());
+  });
+
   it('同一回每次挑中同一根（防：窗口一动换了一根）', () => {
     expect(pickLines(grown, [spot], day, 'r1')).toEqual(pickLines(grown, [spot], day, 'r1'));
   });

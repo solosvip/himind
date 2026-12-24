@@ -41,7 +41,7 @@ struct WriteSteps {
         guard let one = answer.added[code] else { return }
         let checked = proved.map { Knowledge.Check(url: $0.url, says: $0.says.isEmpty ? $0.quote : $0.says, quote: $0.quote, on: today) }
         made[code] = ref()
-        steps.append(Step(op: .claim, facet: made[facet], text: shown(one.text), mark: .confirmed, why: "查证时补充", checked: checked, ref: made[code]))
+        steps.append(Step(op: .claim, facet: made[facet], text: said(one.text), mark: .confirmed, why: "查证时补充", checked: checked, ref: made[code]))
     }
 
     /// 这一回哪儿都没写到的几句，写明为什么（页上别处还引着的，「存」自己认得出来）。它没说的也留一笔，不然下回又当成新来的、一直重写；
@@ -51,7 +51,7 @@ struct WriteSteps {
         for facet in question.wanted where !failed.contains(facet) {
             for claim in question.facet(facet)?.claims ?? [] {
                 guard let code = question.code(claim.id), !written.contains(code), !failed.contains(moves[code] ?? "") else { continue }
-                let why = answer.unused[code].map(shown) ?? ""
+                let why = answer.unused[code].map(said) ?? ""
                 if why.isEmpty, claim.unused != nil { continue }
                 steps.append(Step(op: .unused, claim: claim.id, why: why.isEmpty ? "未说明原因" : why))
             }
@@ -64,7 +64,7 @@ struct WriteSteps {
         steps += filled.map { Step(op: .filled, gap: $0.id) }
         var known = Set(open.map { SettleText.letters($0.text) })
         for gap in answer.gaps where known.count < WriteReader.mostGaps && known.insert(SettleText.letters(gap.text)).inserted {
-            steps.append(Step(op: .gap, topic: topic, text: shown(gap.text), why: shown(gap.why)))
+            steps.append(Step(op: .gap, topic: topic, text: said(gap.text), why: said(gap.why)))
         }
     }
 
@@ -77,4 +77,7 @@ struct WriteSteps {
     }
 
     private func shown(_ text: String) -> String { question.numbers.spoken(text, source: question.evidence) }
+
+    /// 单独一句的（添的说法、没写进去的原因、还缺的），末尾的标点也收拾好
+    private func said(_ text: String) -> String { KnowledgeWording.ended(shown(text)) }
 }

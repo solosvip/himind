@@ -17,6 +17,12 @@ describe('主题页的一段正文', () => {
     expect(cited(block)).toEqual(['s1', 's2', 's3']);
   });
 
+  it('号照后台起的写，字母和数字混着，一样认得出（防：记号原样印在正文里）', () => {
+    const block = readBlock('水温先定在 92 度[^sfmx4deyrcr]，再一度一度往上试[^s2h0k9wq31][^s7xvb8n4qte]。');
+    expect(cited(block)).toEqual(['sfmx4deyrcr', 's2h0k9wq31', 's7xvb8n4qte']);
+    expect(block.lines[0]!.map(words).join('')).toBe('水温先定在 92 度，再一度一度往上试。');
+  });
+
   it('最后一个字和标点跟记号绑在一起（防：记号单独掉到下一行）', () => {
     const [only] = readBlock('磨细一点[^s1]。').lines[0]!;
     expect(only!.tail.map((one) => one.text).join('')).toBe('点。');

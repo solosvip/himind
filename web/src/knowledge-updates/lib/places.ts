@@ -1,5 +1,5 @@
 // 「放到哪」的候选：能放新主题的主干、分支、下级分支；全部主题（树上主题太多时树里没有名单，按主干另要）。
-import type { TopicRow, TreeNode, WindowShell } from '../../bridge';
+import type { Nearby, TopicRow, TreeNode, WindowShell } from '../../bridge';
 
 export interface Choice {
   readonly id: string;
@@ -9,6 +9,13 @@ export interface Choice {
 }
 
 const under = (path: readonly string[]) => path.join(' › ');
+
+/** 待归类的一项像树上哪一处：有像的主题认头一个；没有的认头一处主干、分支，只说明大概在哪一带 */
+export const nearest = (near: readonly Nearby[]) => near.find((one) => one.kind === 'topic') ?? near[0];
+/** 新主题先放在哪几层下面：像的是主题就和它同一支，是主干、分支就是它自己那一支 */
+export const branchNear = (near: Nearby | undefined) => (!near ? [] : near.kind === 'topic' ? near.path : [...near.path, near.name]);
+/** 页上怎么写：主题只写名字，主干、分支连上面几层一起写 */
+export const nearName = (near: Nearby) => (near.kind === 'topic' ? near.name : under(branchNear(near)));
 
 /**
  * 能放新主题的几层。near 是相近主题所在的几层名字：就是它的那一层排最前，它上面几层接着，别的照树上的顺序。

@@ -31,12 +31,12 @@ interface Told {
   name: string;
   why: string;
   trunk?: string;
-  near: { id: string; name: string; path: string[] }[];
+  near: { id: string; name: string; path: string[]; kind: string }[];
   /** 哪几条收藏，每条一句说法 */
   from: { n: number; title: string; author: string; claim: string }[];
 }
 
-const nearby = (name: string, ...path: string[]) => ({ ...topicNamed(name), path });
+const nearby = (name: string, ...path: string[]) => ({ ...topicNamed(name), path, kind: 'topic' });
 
 const CELLS: Told[] = [
   {
@@ -50,7 +50,8 @@ const CELLS: Told[] = [
   },
   {
     id: 'w0000000012', name: '咖啡渣能不能当花肥', why: '一半讲咖啡，一半讲种菜，两边都沾一点',
-    near: [nearby('多久浇一次水', '阳台种花', '浇水'), nearby('手冲发酸怎么调', '咖啡', '冲煮', '手冲')],
+    // 还没有像的主题，只说大概在哪一带
+    near: [{ ...nearby('浇水', '阳台种花'), kind: 'branch' }],
     from: [
       { n: 4, title: '朝北阳台种了一年', author: '三楼阳台', claim: '咖啡渣晒干了混进土里，薄荷长得快' },
       { n: 5, title: '湿渣直接铺盆里的下场', author: '豆子记录员', claim: '湿的咖啡渣直接铺在土面上，几天就长毛' },
@@ -86,11 +87,23 @@ const TOPICS = [
 /** 这三个主题各从哪几个条目来：知识点里第几条 */
 const FROM = [[1, 8, 21], [4, 2, 7], [3, 13, 18]];
 const WORDS = ['补充「水温」', '新增一条来源', '新建主题', '出现不同说法', '更正了一句'];
+/** 一条收藏给同一个主题补了好几处的那一回（每六回有一回） */
+const SEVERAL = ['补充「水温」', '补充「磨豆」', '「水温低于 88 度，酸味会盖过甜味」新增一条补充'];
+
+/** 第 i 回做了什么：我改了名字，给一个主题补好几处，给几个主题各做一件 */
+function didIn(i: number, mine: boolean): Row['did'] {
+  const at = (n: number) => TOPICS[(i + n) % TOPICS.length]!;
+  if (mine) return [{ what: 'rename', topic: at(0), text: `改名为「${at(0).name}」` }];
+  if (i % 6 === 5) return SEVERAL.map((text) => ({ what: 'add', topic: TOPICS[0]!, text }));
+  return Array.from({ length: 1 + (i % 3) }, (_, n) => {
+    const text = WORDS[(i + n) % WORDS.length]!;
+    return { what: text === '新建主题' ? 'new_topic' : 'add', topic: at(n), text };
+  });
+}
 
 function history(items: readonly WireItem[], count: number): Row[] {
   return Array.from({ length: count }, (_, i): Row => {
     const mine = i % 7 === 3;
-    const topic = TOPICS[i % TOPICS.length]!;
     const entry = lookEntry(FROM[i % FROM.length]![Math.floor(i / FROM.length) % 3]!);
     return {
       id: `r${String(count - i).padStart(10, '0')}`,
@@ -101,12 +114,7 @@ function history(items: readonly WireItem[], count: number): Row[] {
         entry,
       }),
       can_undo: true,
-      did: mine
-        ? [{ what: 'rename', topic, text: `改名为「${topic.name}」` }]
-        : Array.from({ length: 1 + (i % 3) }, (_, n) => {
-          const text = WORDS[(i + n) % WORDS.length]!;
-          return { what: text === '新建主题' ? 'new_topic' : 'add', topic: TOPICS[(i + n) % TOPICS.length]!, text };
-        }),
+      did: didIn(i, mine),
     };
   });
 }
@@ -125,7 +133,7 @@ export function fakeRecords() {
   let rows: Row[] | null = null;
   let made = 0;
   /** 新建出来的主题、主干：一个一个号 */
-  const fresh = (name: string, ...path: string[]) => ({ id: `n${String(901 + made).padStart(10, '0')}`, name, path });
+  const fresh = (name: string, ...path: string[]) => ({ id: `n${String(901 + made).padStart(10, '0')}`, name, path, kind: 'topic' });
   /** 这一回之前是什么样，撤回时换回去 */
   const before = new Map<string, { cells: Told[]; trunk: typeof trunk }>();
   const all = (items: readonly WireItem[]) => (rows ??= history(items, Number(asked('kbrecent') ?? 9)));
@@ -181,7 +189,8 @@ export function fakeRecords() {
     const offered = trunk;
     if (sent.op === 'accept' && offered && sent.id === offered.id) {
       const done = turn(items, `新增主干「${sent.name}」`, fresh(sent.name ?? offered.name));
-      cells = cells.map((one) => (one.trunk === offered.id ? { ...one, trunk: undefined } : one));
+      // 等着它的几项放回去重新归，不在待归类里了
+      cells = cells.filter((one) => one.trunk !== offered.id);
       trunk = null;
       return done;
     }

@@ -1,6 +1,7 @@
 // 主题页的一段正文怎么读：标准 MD 的几样写法，和 [^s…] 这种出处记号。记号归它前面那一句话管；
 // 记号写在标点前面还是后面，画出来都排在标点后面，记号不落到下一行开头。
 import { BARE_URL, parseBlocks, type MdBlock } from '../../markdown';
+import { marked, marker, markersAfterFence, markersWithPunctuation } from './marker';
 
 export interface Piece {
   style: 'text' | 'bold' | 'code' | 'link';
@@ -34,7 +35,6 @@ export interface Block {
 
 // 加黑、等宽、MD 链接，和直接写在句子里的网址
 const INLINE = new RegExp(`\\*\\*(.+?)\\*\\*|\`([^\`]+)\`|\\[([^\\]^]+)\\]\\((https?:[^)\\s]+)\\)|(${BARE_URL.source})`, 'g');
-const MARKS = /\[\^(s\d+)\]((?:\[\^s\d+\])*)([，。；：、？！）」』”.,;:?!)]*)/g;
 
 export function pieces(text: string): Piece[] {
   const out: Piece[] = [];
@@ -74,18 +74,13 @@ function split(body: Piece[], punctuation: string): { body: Piece[]; tail: Piece
 function runs(line: string): Run[] {
   const out: Run[] = [];
   let at = 0;
-  for (const hit of line.matchAll(MARKS)) {
-    const claims = [hit[1]!, ...[...hit[2]!.matchAll(/\[\^(s\d+)\]/g)].map((one) => one[1]!)];
-    out.push({ claims, ...split(pieces(line.slice(at, hit.index)), hit[3]!) });
+  for (const hit of line.matchAll(markersWithPunctuation())) {
+    out.push({ claims: marked(hit[1]!), ...split(pieces(line.slice(at, hit.index)), hit[2]!) });
     at = hit.index + hit[0].length;
   }
   if (at < line.length) out.push({ claims: null, body: pieces(line.slice(at)), tail: [] });
   return out;
 }
-
-const MARKER = /\[\^s\d+\]/g;
-/** 收尾的三个反引号后面紧跟着记号：挪到下一行，不然认不出代码块到哪完 */
-const AFTER_FENCE = /^([ \t]*`{3,})[ \t]*((?:\[\^s\d+\])+)/gm;
 
 /** 换行接起来：中文直接接；两边是英文、数字（左边也算英文标点）的补一个空格，不然两个词粘在一起 */
 const join = (lines: readonly string[]) =>
@@ -114,13 +109,16 @@ function shown(one: MdBlock): Block[] {
   if (one.k === 'list') return lists(one.items);
   if (one.k === 'table') return [{ kind: 'list', lead: '', lines: [one.head, ...one.rows].map((cells) => runs(cells.join(' | '))) }];
   if (one.k === 'hr') return [];
-  const marks = one.text.match(MARKER) ?? [];
-  return [{ kind: 'code', lead: '', code: one.text.replace(MARKER, ''), lines: marks.length ? [runs(marks.join(''))] : [] }];
+  const marks = one.text.match(marker()) ?? [];
+  return [{ kind: 'code', lead: '', code: one.text.replace(marker(), ''), lines: marks.length ? [runs(marks.join(''))] : [] }];
 }
 
-/** 后台一个方面存一段字，里头可以有几块：分块照全应用认 MD 的那一套（markdown），出处记号在这里认 */
+/**
+ * 后台一个方面存一段字，里头可以有几块：分块照全应用认 MD 的那一套（markdown），出处记号在这里认。
+ * 收尾的三个反引号后面紧跟着记号的，挪到下一行，不然认不出代码块到哪完
+ */
 export function readBlocks(text: string): Block[] {
-  return parseBlocks(text.replace(/\r\n?/g, '\n').replace(AFTER_FENCE, '$1\n$2\n').split('\n')).flatMap(shown);
+  return parseBlocks(text.replace(/\r\n?/g, '\n').replace(markersAfterFence(), '$1\n$2\n').split('\n')).flatMap(shown);
 }
 
 /** 一段里引到的说法，按出现的先后，不重复 */

@@ -15,6 +15,8 @@ export interface FirstFacts {
   entries: number;
   fitting: number;
   waiting: number;
+  /** 树上已经有的主干 */
+  trunks: readonly string[];
   /** 正在拆、正在归的几条收藏；整队停住了的原因；没拆成、没归成的几条 */
   splitting: number;
   settling: number;
@@ -85,16 +87,16 @@ const spaced = (name: string) => (/^[\x21-\x7e]/.test(name) ? ` ${name}` : name)
 const STEP_OF: Record<FirstGo, number> = { models: 0, directions: 1, items: 1, waiting: 2, progress: 1 };
 
 export function firstWords(facts: FirstFacts): FirstWords {
-  const { split, settle, entries, waiting, splitting, settling } = facts;
+  const { split, settle, entries, waiting, trunks, splitting, settling } = facts;
   const next = nextOf(facts);
   // 停住的那一队是在归的，也算走到了第三步
   const at = next.go === 'progress' && !splitting && settling ? 2 : STEP_OF[next.go];
   const names = [split, settle].filter((one) => typeof one === 'string');
-  const [chosen, taken] = [names.length === 2, entries > 0];
+  const [chosen, taken, rooted] = [names.length === 2, entries > 0, trunks.length > 0];
   const steps: FirstStep[] = [
     { name: '选择模型', done: chosen, note: chosen ? [...new Set(names)].join('、') : '拆解和沉淀各选一个', go: 'models' },
     { name: '拆解收藏', done: taken, note: taken ? `已拆出 ${entries} 条内容` : '在收藏下方点「存到知识库」', go: 'items' },
-    { name: '确认主干', done: false, note: waiting ? `${waiting} 项待归类` : 'AI 提出，由你确认', go: 'waiting' },
+    { name: '确认主干', done: rooted, note: rooted ? trunks.join('、') : waiting ? `${waiting} 项待归类` : 'AI 提出，由你确认', go: 'waiting' },
   ];
   return { steps: steps.map((step, i) => (i === at && !step.done ? { ...step, note: '' } : step)), at, next, sends: sendsOf(facts) };
 }

@@ -201,8 +201,14 @@ struct PlaceReader {
         if let trunk, let there = question.limbs.first(where: { !$0.key.contains(where: \.isNumber) && $0.value.name == trunk.name })?.key {
             better.append("\(code) 要添的主干「\(trunk.name)」已经有了，就是 \(there)")
         }
-        let why = [lines[indices[0]].why, missing.isEmpty ? "" : "还差：" + missing].map(shown).filter { !$0.isEmpty }.joined(separator: "；")
+        let why = KnowledgeWording.joined([lines[indices[0]].why, Self.lacking(missing)].map(shown))
         plan.rest.append(.init(op: .wait, claims: said, near: near, name: name, why: why,
                                trunk: trunk.map { .init(name: $0.name, takes: $0.takes, excludes: $0.excludes) }))
+    }
+
+    /// 「还差」那一栏接在「为什么」后面怎么说。说明书教它写「再来一条讲……的」，接成「还差一条讲……的」；别的写法（「内容够了，添上主干就能新建」）原样接
+    private static func lacking(_ missing: String) -> String {
+        guard let again = missing.prefixMatch(of: /再[来有加收添]/) else { return missing }
+        return "还差" + missing[again.range.upperBound...]
     }
 }

@@ -198,17 +198,22 @@ function topicLeaves(node: TreeNode, kin: readonly string[], flows: ReadonlyMap<
   return topics.filter((topic) => !kept || kept.has(topic)).map((topic) => topicLeaf(topic, kinOf(twigOf.get(topic), ...kin)));
 }
 
-/** 一根茎一个主题，一片叶子一个方面：线轮着分给每一片，每片至少一根 */
+/** 一根茎一个主题，一片叶子一个方面：线照旧一条收藏一根，轮着分给每一片。收藏比方面少，就给最顶上那几片，线顺着茎上去，底下几片长在茎上 */
 function facetStem(topic: TreeTopic, kin: readonly string[], at: { trunk: number; branch: number }): DraftStem {
   const many = Math.max(1, topic.facets);
-  const drawn = Math.max(topic.items, many);
-  const heaps = pickHeaps(topic.heaps, drawn);
+  const heaps = pickHeaps(topic.heaps, topic.items);
+  const from = Math.max(0, many - heaps.length);
   const leaves = Array.from({ length: many }, (_, i): Draft => {
-    const mine = heaps.filter((_heap, line) => line % many === i).map((heap): Share => [heap, 1]);
+    const mine = heaps.filter((_heap, line) => from + (line % many) === i).map((heap): Share => [heap, 1]);
     return { ...topicLeaf(topic, kin), key: `${topic.id}/${i}`, shares: joined([mine]), items: mine.length, weight: 3 };
   });
   return { key: topic.id, target: toTopic(topic), name: topic.name, single: true, holds: { what: 'facet', count: many }, ...at, leaves };
 }
+
+/**
+ * 一条收藏都不剩的主题还在树上，补一根从树干起的线：一片叶子就是一个主题的，各补各的；一根茎才是一个主题的，整根都没有线才补，补在最顶上
+ */
+const orphan = ({ single, leaves }: DraftStem, at: number) => !single || (at === leaves.length - 1 && leaves.every((leaf) => !leaf.items));
 
 // ————— 最近更新 —————
 /** 最近更新的里头，最多亮这么多片：收得多了天天有一半在更新，全亮成绿的就等于没亮 */
@@ -250,14 +255,14 @@ export function planOf(tree: KnowledgeTree, grain: Grain, since: string): Plan {
   );
 
   let index = 0;
-  const finish = ({ shares, items, weight, ...leaf }: Draft): PlanLeaf => {
+  const finish = ({ shares, items, weight, ...leaf }: Draft, alone: boolean): PlanLeaf => {
     const lines = pickHeaps(shares, linesFor(items, per), per === 1 ? 0.5 : (index * 0.618 + 0.5) % 1);
     index += 1;
     const isFresh = fresh.has(leaf.key);
     // 最近更新的叶子，最新那一组来的线是绿的；一组是一个月以上的，只亮一根
     const newLines = isFresh && inHeap(shares, newest) > 0 ? (tree.river.grain === 'week' ? linesFor(inHeap(shares, newest), per) : 1) : 0;
     for (let i = 0; i < Math.min(newLines, lines.length); i++) lines[lines.length - 1 - i] = newest;
-    if (!lines.length) lines.push(NO_HEAP);
+    if (!lines.length && alone) lines.push(NO_HEAP);
     return {
       ...leaf,
       fresh: isFresh,
@@ -269,7 +274,7 @@ export function planOf(tree: KnowledgeTree, grain: Grain, since: string): Plan {
     grain,
     per,
     trunks: tree.trunks.map(({ id, name }) => ({ id, name })),
-    stems: drafts.map((stem) => ({ ...stem, leaves: stem.leaves.map(finish) })),
+    stems: drafts.map((stem) => ({ ...stem, leaves: stem.leaves.map((leaf, i) => finish(leaf, orphan(stem, i))) })),
     capped,
   };
 }

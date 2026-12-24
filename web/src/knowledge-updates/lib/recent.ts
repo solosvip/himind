@@ -1,4 +1,4 @@
-// 最近更新里的一回：树上点亮哪几处、这一条拿什么当题目、哪一根是新建出来能挪地方的。
+// 最近更新里的一回：动了哪几个主题、各做了什么，树上点亮哪几处、这一条拿什么当题目、哪一根是新建出来能挪地方的。
 import type { TreeNode, Update } from '../../bridge';
 
 /** 几层名字连起来认一处：同名的分支可以在不同的主干下 */
@@ -15,10 +15,23 @@ function byPath(trunks: readonly TreeNode[]): Map<string, string> {
   return found;
 }
 
+type Step = Update['did'][number];
+
+/** 这一回动了哪几个主题，各做了几件：一条收藏常给同一个主题补好几处，收到一起，名字只写一回 */
+export function byTopic(did: readonly Step[]): { topic: Step['topic']; lines: string[] }[] {
+  const found = new Map<string, { topic: Step['topic']; lines: string[] }>();
+  for (const { topic, text } of did) {
+    const known = found.get(topic.id);
+    if (known) known.lines.push(text);
+    else found.set(topic.id, { topic, lines: [text] });
+  }
+  return [...found.values()];
+}
+
 /** 这一回动到的几处，每处一串号：主题自己，再往上一层一层到主干（树上没单独画出来的，亮它上面那一层） */
 export function chains(trunks: readonly TreeNode[], update: Pick<Update, 'did'>): string[][] {
   const known = byPath(trunks);
-  return update.did.map(({ topic }) => [
+  return byTopic(update.did).map(({ topic }) => [
     topic.id,
     ...topic.path.map((_, i) => known.get(key(topic.path.slice(0, topic.path.length - i)))).filter((id): id is string => id !== undefined),
   ]);

@@ -11,11 +11,12 @@ export interface Done {
 }
 
 /**
- * 办过的那几项后台不再给，还要留在原处能撤销：照上一回摆的顺序留着，没办过又不再给的拿掉，新来的插在后台排在它前面那一项的后面。
+ * 办过的那几项后台不再给，还要留在原处能撤销：照上一回摆的顺序、办的时候的样子留着（跟着后台换新的，会跳到别的组里去），
+ * 没办过又不再给的拿掉，新来的插在后台排在它前面那一项的后面。
  */
 export function keep(before: readonly WaitingCell[], rows: readonly WaitingCell[], done: ReadonlyMap<string, Done>): WaitingCell[] {
   const fresh = new Map(rows.map((row) => [row.id, row]));
-  const out = before.filter((row) => fresh.has(row.id) || done.has(row.id)).map((row) => fresh.get(row.id) ?? row);
+  const out = before.filter((row) => fresh.has(row.id) || done.has(row.id)).map((row) => (done.has(row.id) ? row : fresh.get(row.id)!));
   const have = new Set(out.map((row) => row.id));
   rows.forEach((row, index) => {
     if (have.has(row.id)) return;
@@ -34,11 +35,13 @@ export interface Group {
   readonly rows: readonly WaitingCell[];
 }
 
+/** 等着新主干的排最前：主干不点头，条数再多也归不上去。组名和知识树头一天「如何开始」的第三步同一个说法 */
 export function grouped(rows: readonly WaitingCell[]): Group[] {
-  const enough = (row: WaitingCell) => row.sources.length >= ENOUGH;
+  const placed = rows.filter((row) => !row.trunk), enough = (row: WaitingCell) => row.sources.length >= ENOUGH;
   return [
-    { name: '可以新建主题', rows: rows.filter(enough) },
-    { name: '收藏还不够', rows: rows.filter((row) => !enough(row)) },
+    { name: '确认主干', rows: rows.filter((row) => row.trunk) },
+    { name: '可以新建主题', rows: placed.filter(enough) },
+    { name: '收藏还不够', rows: placed.filter((row) => !enough(row)) },
   ].filter((group) => group.rows.length > 0);
 }
 
