@@ -6,6 +6,7 @@ import { useJobs } from '../../knowledge';
 import { Button, EmptyState, Sheet } from '../../parts';
 import { JobRow } from './JobRow';
 import { isRunning, listing } from './progress';
+import { RestLine } from './RestLine';
 import { closeProgress, progressOpen } from './saveStore';
 import { markSeen } from './seen';
 import { useSaveDirections } from './useSaveDirections';
@@ -66,7 +67,7 @@ export function ProgressSheet({ shell, openSettings, openPage }: {
             openWaiting={() => leave(() => openPage(['waiting']))}
           />
         ))}
-        {list.queued > 0 && <li className="save-job-rest">还有 {list.queued} 条在排队</li>}
+        {list.queued > 0 && <RestLine shell={shell} count={list.queued} jobs={jobs ?? []} />}
       </ul>
     </Sheet>
   );

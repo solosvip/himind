@@ -343,12 +343,26 @@ ab eval "$S.\$('.sb-task').click()" >/dev/null
 ab eval "$K.pick('查看拆解进度')" >/dev/null
 expect "进度窗口：正在做的、没拆成的、做完的，排着的收成一行（防：没成的排在二十几件后面看不见）" \
   "$S.\$\$('.sheet .save-job').map((li) => li.dataset.state).join() === 'splitting,failed,failed,done,done,done,done,done' && \
-  $S.\$('.sheet .save-job-rest')?.textContent === '还有 22 条在排队'"
+  $S.\$('.sheet .save-job-rest span')?.textContent === '还有 22 条在排队'"
 check "那一行和标题左边对齐" \
   "Math.abs($S.\$('.sheet .save-job-rest').getBoundingClientRect().left - $S.\$('.sheet .sheet-title').getBoundingClientRect().left) < 0.5"
 snap save-progress-many-1440
 ab eval "$K.esc()" >/dev/null
 expect "两件没成的都列出来过了：侧栏不再红" "$K.tasks() === '正在拆解 23 条'"
+expect "（进度窗口收好了）" "!$S.\$('.sheet')"
+
+ab eval "$S.\$('.sb-task').click()" >/dev/null
+ab eval "$K.pick('查看拆解进度')" >/dev/null
+expect "（进度窗口又开着）" "!!$S.\$('.sheet .save-job-rest button')"
+# 停不成：后台那边悄悄找不到排着的那几件了（不说一声，页面上还列着）
+ab eval "window.__held = $K.fake().jobs; $K.fake().jobs = window.__held.filter((job) => job.state !== 'queued'); \
+  $S.\$('.sheet .save-job-rest button').click()" >/dev/null
+expect "全部停止没停成：说一句有几条（防：点了像没反应）" "$K.toasts().some((t) => t.includes('有 22 条未能停止'))"
+ab eval "$K.fake().jobs = window.__held; $S.\$('.sheet .save-job-rest button').click()" >/dev/null
+expect "全部停止：排着的都停了、那一行收掉，正在做的不动（防：几十条只能一件件等）" \
+  "!$S.\$('.sheet .save-job-rest') && $S.\$('.sheet .save-job').dataset.state === 'splitting'"
+ab eval "$K.esc()" >/dev/null
+expect "自己停的不算没拆成：侧栏只写还在做的那一条（防：停完又报失败）" "$K.tasks() === '正在拆解 1 条'"
 
 ab eval "const key = '所选模型的密钥不对或没有权限，请到设置的「模型」里检查'; \
   $K.fake().put(window.__many.many(80, 3, 'queued', { why: key })); true" >/dev/null
@@ -357,7 +371,7 @@ ab eval "$S.\$('.sb-task').click()" >/dev/null
 expect "密钥不对：菜单里是「模型设置」（防：送到「AI 功能」那一页改不了密钥）" "$K.menu().includes('模型设置') && !$K.menu().includes('AI 功能设置')"
 ab eval "$K.pick('查看拆解进度')" >/dev/null
 expect "停住的只列排头一件，别的收成一行" \
-  "$S.\$\$('.sheet .save-job').length === 1 && $S.\$('.sheet .save-job-rest')?.textContent === '还有 2 条在排队'"
+  "$S.\$\$('.sheet .save-job').length === 1 && $S.\$('.sheet .save-job-rest span')?.textContent === '还有 2 条在排队'"
 ab eval "$K.esc()" >/dev/null
 ab eval "$S.\$('.sb-task').click()" >/dev/null
 ab eval "$K.pick('模型设置')" >/dev/null

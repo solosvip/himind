@@ -8,11 +8,13 @@
 .kb-rc-tree { position: relative; min-width: 0; min-height: 0; }
 .kb-rc-side {
   box-sizing: border-box; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: var(--sp-8) var(--sp-24) var(--sp-48); border-left: 1px solid var(--c-kb-line);
+  padding: var(--sp-8) var(--sp-24) var(--sp-48);
 }
 
 .kb-feed { margin: 0; padding: 0; list-style: none; }
-.kb-feed > li { padding: var(--sp-8) 0; border-bottom: 1px solid var(--c-kb-line); }
+/* 发丝线画在里面：高清屏上是一个像素点，不是两个 */
+.kb-feed > li { padding: var(--sp-8) 0; box-shadow: inset 0 .5px 0 var(--c-kb-line); }
+.kb-feed > li:last-child { box-shadow: inset 0 .5px 0 var(--c-kb-line), inset 0 -.5px 0 var(--c-kb-line); }
 .kb-feed button.kb-feed-it, .kb-feed ul button {
   margin: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text); text-align: left; cursor: pointer;
   border-radius: var(--r-row);
@@ -46,5 +48,5 @@
 /* 窄了：树让开，只看这一栏 */
 @container kbrecent (max-width: 719px) {
   .kb-rc-tree { display: none; }
-  .kb-rc-side { grid-column: 1 / -1; border-left: 0; }
+  .kb-rc-side { grid-column: 1 / -1; }
 }
