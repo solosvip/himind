@@ -29,7 +29,7 @@ export function CapsulesSection() {
             <CapButton icon="more" label="更多" disabled />
           </Capsule>
           <Capsule>
-            <CapButton icon="book" label="进知识库" busy data-part="cap-button-busy" />
+            <CapButton icon="book" label="存到知识库" busy data-part="cap-button-busy" />
           </Capsule>
           <Capsule>
             <CapButton icon="sort" trail={byName ? 'az' : 'clock'} label={byName ? '按文件名排序 · 点按改为按添加时间排序' : '按添加时间排序 · 点按改为按文件名排序'} onClick={() => setByName(!byName)} data-part="cap-trail" />
@@ -39,7 +39,7 @@ export function CapsulesSection() {
           <Capsule label="这一条">
             <CapButton icon={starred ? 'starFill' : 'star'} label={starred ? '取消标星' : '标星'} shortcut="S" tone="star" pressed={starred} onClick={() => setStarred(!starred)} data-part="cap-star" />
             <CapButton icon="tag" label="放进分类" shortcut="T" />
-            <CapButton icon="book" label="进知识库" />
+            <CapButton icon="book" label="存到知识库" />
             <CapSeparator />
             <CapButton icon="copy" label="复制给 AI" shortcut="⌘C" />
           </Capsule>

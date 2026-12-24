@@ -1,7 +1,7 @@
 // 弹出窗口（DESIGN.md「零件」弹出窗口，照新原型 浮层.js 的 sheet）：照 Mac 的 sheet，从工具栏那一条下面滑下来，背后压暗；没有右上角的叉，用按钮或 Esc 关。
 // 键盘和 Mac 一样：一打开焦点就在窗口里；↩ 是右下角的蓝色按钮（输入框里的回车归输入框自己，比如加标签）；Tab、⇧Tab 只在窗口里面转；关掉后焦点回到原处。
 // 窗口里点开的菜单、确认框在它上面，那时键盘先归它们。开着时窗口那一级的快捷键都不算（layerOpen）。点背后压暗的地方关掉。
-// width：normal（快捷键一览这种）、narrow（了解更多）、wide（进知识库）；steps：几步换着显示的，窗口定一个高，换步时不忽高忽低、底下的按钮不跳（一步一块包在 sheet-stage 里：撑满、换一步时滑进来）。
+// width：normal（快捷键一览这种）、narrow（了解更多）、wide（整理备份）；steps：几步换着显示的，窗口定一个高，换步时不忽高忽低、底下的按钮不跳（一步一块包在 sheet-stage 里：撑满、换一步时滑进来）。
 // 关的时候先放完收上去的动画再拿掉（open 变成 false 以后还画几帧）。
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,7 +18,7 @@ export interface SheetProps {
   onClose(): void;
   /** 标题（页头左边；不放图标，待定第 35 张） */
   title: ReactNode;
-  /** 页头右边（进知识库的步骤条） */
+  /** 页头右边（整理备份的步骤条） */
   aside?: ReactNode;
   /** 底下那一排按钮；蓝色那颗（Button variant="primary"）是 ↩ */
   foot: ReactNode;

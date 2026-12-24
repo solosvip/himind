@@ -11,7 +11,6 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import type { Authors } from '../../authors';
 import type { Categories } from '../../categories';
-import type { KbStore } from '../../kb';
 import { categoryOf, inKb, inSettings, kbPage, navGo, navLeaveSettings, sourcePage, type Page } from '../../nav';
 import { NavRow, RowButton } from '../../parts';
 import { InboxButton } from '../../inbox';
@@ -53,7 +52,6 @@ export interface SidebarProps {
   /** 知识库那一页的下半截自己问它要数据 */
   shell: WindowShell;
   /** 知识库（藏着时 shown 是 false） */
-  kb: KbStore;
   /** 收件箱里还有几条 */
   inbox: number;
   /** 底部设置上面那几块（「开始使用」清单、正在进行的任务）；没有是 null */
@@ -66,14 +64,14 @@ export interface SidebarProps {
 
 export function Sidebar(props: SidebarProps) {
   const { page, collected, totals, trashed, unsorted, categories, categoryCounts, dragging = false, dragOver = null, authors } = props;
-  const { shell, kb, inbox, tasks, onToggle, ref } = props;
+  const { shell, inbox, tasks, onToggle, ref } = props;
   const key = useKeyText();
   const branchesOpen = useOpenBranches(categories.list ?? [], categoryOf(page));
   // 收进第一条时那一行出现；正看着它时，就算里面的都删光了也留着（不在眼前消失）
   const before = useRef<ReadonlySet<string>>(new Set());
   const shown = SOURCES.filter((s) => collected.has(s.id) || (s.id === page.source && before.current.has(s.id)));
   before.current = new Set(shown.map((s) => s.id));
-  const withKb = kb.shown && kb.kb !== null;
+  const withKb = shell.later;
   const inside = withKb && inKb(page);
   // ⌘1–9 从上到下：知识库露出来时是第一个
   useSlotKeys([...(withKb ? [() => navGo(kbPage(), { root: true })] : []), ...shown.map((s) => () => navGo(sourcePage(page, s.id), { root: true }))]);
@@ -90,7 +88,7 @@ export function Sidebar(props: SidebarProps) {
         <div className="sb-nav">
           <NavRow icon="back" label="返回" data-leave="" onClick={() => navLeaveSettings()} />
         </div>
-        <SettingsNav current={tabByName(page.path[0], kb.shown)} later={kb.shown} />
+        <SettingsNav current={tabByName(page.path[0], shell.later)} later={shell.later} />
       </nav>
     );
   }
@@ -138,7 +136,7 @@ export function Sidebar(props: SidebarProps) {
           label="设置"
           shortcut={key('openSettings')}
           data-foot="settings"
-          onClick={() => navGo(settingsHome(kb.shown), { root: true })}
+          onClick={() => navGo(settingsHome(shell.later), { root: true })}
         />
         <InboxButton page={page} count={inbox} />
       </div>

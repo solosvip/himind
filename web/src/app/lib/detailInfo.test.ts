@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Category, Item, Kb } from '../../bridge';
+import type { Category, Item } from '../../bridge';
 import { detailInfo, type DetailInfoActions } from './detailInfo';
 
 const item = (over: Partial<Item> = {}) => ({ id: 7, source: 'wechat', media: [], categories: [], ...over }) as Item;
 const cat = (id: number, name: string) => ({ id, name }) as Category;
 const actions = (over: Partial<DetailInfoActions> = {}): DetailInfoActions => ({
   categories: { list: [cat(1, '生图提示词'), cat(2, '写作方法'), cat(3, '一人公司')] },
-  kb: null,
+  grown: 0,
   openCategory: vi.fn(),
   filing: { pick: vi.fn(), file: vi.fn(), confirm: vi.fn(), refuse: vi.fn(), why: { pick: vi.fn(), remove: vi.fn() } },
   reasons: { reasons: [{ id: 5, name: '好工具', items: 2 }, { id: 4, name: '好看', items: 1 }], filling: true, toAgree: null },
@@ -76,13 +76,15 @@ describe('详情下面那一块 himind 信息', () => {
     expect(info.rows.proc).toBeUndefined();
   });
 
-  it('知识库亮着：进过的写条目标题，条目还没读出来写「知识库条目」，没进过是 null（防：进过的显示成「进知识库」按钮）', () => {
-    const kb = { entries: [{ id: 5, title: '提示词的结构' }] } as unknown as Kb;
+  it('知识库亮着：按钮带着这一条拆出过几份，点了开小窗（防：拆过的和没拆过的一个样）', () => {
     const onKb = vi.fn();
-    expect(detailInfo(item({ kb: 5 }), actions({ kb, onKb })).bar.kb?.title).toBe('提示词的结构');
-    expect(detailInfo(item({ kb: 9 }), actions({ kb, onKb })).bar.kb?.title).toBe('知识库条目');
-    expect(detailInfo(item(), actions({ kb, onKb })).bar.kb?.title).toBeNull();
-    const info = detailInfo(item({ proc: 'failed', media: [{}, {}] as Item['media'] }), actions({ kb, onKb }));
+    const shown = item();
+    expect(detailInfo(shown, actions({ onKb })).bar.kb?.entries).toBe(0);
+    const bar = detailInfo(shown, actions({ onKb, grown: 3 })).bar;
+    expect(bar.kb?.entries).toBe(3);
+    bar.kb?.open();
+    expect(onKb).toHaveBeenCalledWith(shown);
+    const info = detailInfo(item({ proc: 'failed', media: [{}, {}] as Item['media'] }), actions({ onKb }));
     expect(info.rows.proc).toMatchObject({ state: 'failed', images: 2 });
   });
 

@@ -72,6 +72,18 @@ export const plan = record({
 });
 export type ExtractPlan = Read<typeof plan>;
 
+const directionName = record({ id: text, name: text, icon: text });
+
+/** 一条收藏拆出了什么、长进了哪几个主题（/v1/knowledge/item） */
+export const grown = record({
+  entries: list(record({ id: text, title: text, direction: directionName })),
+  none: withDefault(list(record({ direction: directionName, why: text })), []),
+  topics: withDefault(list(record({ id: text, name: text })), []),
+  /** 待归类几句 */
+  waiting: withDefault(count, 0),
+});
+export type Grown = Read<typeof grown>;
+
 export const heard = record({ text });
 export const accepted = record({ id: text });
 

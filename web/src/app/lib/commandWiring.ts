@@ -64,7 +64,7 @@ export function commandPaletteProps(w: CommandWiring): CommandPaletteProps {
             starred: w.chosen.every((item) => item.starred),
             read: w.chosen.every((item) => item.read),
             original: { label: originalLabel(sourceById(one.source)), icon: 'external' },
-            kb: !w.shell.later || one.trashed ? undefined : w.chosen.length === 1 && one.kb !== undefined ? ('view' as const) : ('add' as const),
+            kb: w.shell.later && !one.trashed,
           }
         : null,
       kb: w.shell.later,

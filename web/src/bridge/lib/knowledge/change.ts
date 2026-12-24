@@ -2,9 +2,14 @@
 // 这里只列窗口里用得到的几种；每种的样子见 app/Tests/Samples/knowledge/changes.json。
 import { list, maybe, record, text, type Read } from './reader';
 
+/** 只有拆解方向有的两种（设置「拆解方向」那一页）：几个开关，新建一个方向（名称、给 AI 的说明、适用内容） */
+export type DirectionChange =
+  | { op: 'edit'; id: string; field: 'on' | 'preset' | 'settles'; on: boolean }
+  | { op: 'create'; kind: 'direction'; name: string; text: string; when: string };
+
 export type KnowledgeChange =
-  /** 改一栏字：名称、简介、一段正文、一句说法、说法的标记 */
-  | { op: 'edit'; id: string; field: 'name' | 'line' | 'text' | 'mark'; text: string }
+  /** 改一栏字：主题的名称、简介，一段正文，一句说法和标记，条目的栏，拆解方向的栏（词表是 id = 'words'、field = 单子名） */
+  | { op: 'edit'; id: string; field: string; text: string }
   /** 恢复为 AI 写的内容 */
   | { op: 'reset'; id: string; field: string }
   | { op: 'star'; id: string; on: boolean }
@@ -16,7 +21,8 @@ export type KnowledgeChange =
   /** 段落照新的顺序排 */
   | { op: 'order'; ids: readonly string[] }
   | { op: 'remove'; id: string }
-  | { op: 'undo'; turn: string };
+  | { op: 'undo'; turn: string }
+  | DirectionChange;
 
 /** turn 是这一回的编号；topics 是动到的主题；id 是新添出来的那一样；kept 是撤回时因为后来又改过而没退的 */
 export const changed = record({ turn: text, topics: list(text), id: maybe(text), kept: maybe(list(text)) });

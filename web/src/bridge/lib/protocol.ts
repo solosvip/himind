@@ -169,8 +169,6 @@ export interface Item {
   video?: VideoFacts;
   /** 文件（自己拖进来的 PDF、MD，第 33 张工单）一行要的 */
   file?: FileFacts;
-  /** 进了知识库的哪一条（第 34 张工单，kbProtocol.ts）；没进是不写。这一段只有检查里的假外框给 */
-  kb?: number;
   /** 后台还在整理、抓取失败了（第 34 张工单，侧栏底部的任务）；整理好了是不写。这一段只有检查里的假外框给 */
   proc?: 'running' | 'failed';
 }
@@ -296,8 +294,7 @@ export interface WireItem {
   /** 第 33 张加的：视频、文件才写（这一段只有假外框给） */
   video?: { title: string; cover?: { src: string; width: number; height: number }; duration?: string; file?: { ext: string; size: string } };
   file?: { name: string; ext: string; size: string; pages?: number; summary?: string };
-  /** 第 34 张加的：进了知识库才写条目编号；还在整理、抓取失败才写 proc（这一段只有假外框给） */
-  kb?: number;
+  /** 第 34 张加的：还在整理、抓取失败才写 proc（这一段只有假外框给） */
   proc?: 'running' | 'failed';
 }
 
@@ -410,9 +407,8 @@ function parseItem(raw: unknown): Item | null {
   const facts = cardFacts(raw, lead, media);
   if (!facts) return null;
   const { article, note, video, file } = facts;
-  const kb = raw.kb === undefined ? null : isInteger(raw.kb) && raw.kb > 0 ? raw.kb : undefined;
   const proc = raw.proc === undefined ? null : raw.proc === 'running' || raw.proc === 'failed' ? raw.proc : undefined;
-  if (kb === undefined || proc === undefined) return null;
+  if (proc === undefined) return null;
   const item: Item = { id: raw.id, source, url, authorId, authorHandle: author_handle, authorName: authorName || author_handle, avatar, lead, media, stats, needsCompletion, read, starred, categories, trashed, savedAt, publishedAt };
   if ((aiCategories as number[]).length) item.aiCategories = aiCategories as number[];
   if ((maybeCategories as number[]).length) item.maybeCategories = maybeCategories as number[];
@@ -421,7 +417,7 @@ function parseItem(raw: unknown): Item | null {
     ...item,
     ...(sourceId ? { sourceId } : {}), ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}),
     ...(article ? { article } : {}), ...(note ? { note } : {}), ...(video ? { video } : {}), ...(file ? { file } : {}),
-    ...(kb ? { kb } : {}), ...(proc ? { proc } : {}),
+    ...(proc ? { proc } : {}),
   };
 }
 

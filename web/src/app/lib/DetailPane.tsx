@@ -13,7 +13,7 @@
 // 从关键词搜索的结果点开的（marks）：详情里搜到的词全标黄、一打开滚到第一处（search 模块的 useDetailHits，待定第 44 张）。
 // 详情里点右键（待定第 48 张）：没选中字的地方出这一条的菜单，图、视频上最前面多看大图、存图、下载视频；选中的字上、链接上照旧是系统的（detailMenu.ts）。
 import { useRef, type ReactNode, type RefObject } from 'react';
-import type { Item, Kb, SemanticMedia, Shell } from '../../bridge';
+import type { Item, SemanticMedia, WindowShell } from '../../bridge';
 import type { Categories } from '../../categories';
 import { Avatar, Capsule, SiteIcon, CapButton, type MenuAnchor, type MenuEntry } from '../../parts';
 import { FileDetail, VideoDetail } from '../../media-detail';
@@ -22,8 +22,10 @@ import { RedditDetail } from '../../reddit-detail';
 import { InfoBar, ItemInfo } from '../../item-info';
 import { ArticlePage } from '../../original-page';
 import { WebDetail, WebViewSwitch } from '../../web-detail';
+import { useGrown } from '../../knowledge';
 import { useHeldBackup } from '../../media-files';
 import { useReasons } from '../../reasons';
+import { keyOf } from '../../save-to-library';
 import { useDetailHits } from '../../search';
 import { useKeyText } from '../../shortcuts';
 import { originalLabel, sourceById } from '../../sources';
@@ -37,11 +39,9 @@ import { openOriginal, revealInFinder } from './openOriginal';
 import { Pane } from './Pane';
 
 export interface DetailPaneProps {
-  shell: Shell;
+  shell: WindowShell;
   /** 要画的那一条（关上时滑出去的那几帧还是它）；没有是 null */
   shown: Item | null;
-  /** 知识库里的条目（详情底下那一行「知识库」照它写） */
-  kb: Kb | null;
   /** 滑动的那一层（useDetailMotion） */
   pane: RefObject<HTMLElement | null>;
   inner: RefObject<HTMLDivElement | null>;
@@ -75,7 +75,7 @@ export interface DetailPaneProps {
   /** MD 里的双链指向的那篇：按文件名（不带后缀）在列表装着的文件里找；点了打开它 */
   findFile(name: string): Item | undefined;
   onOpenFile(item: Item): void;
-  /** 进知识库、进过的去看条目（第 34 张）；知识库藏着时不给，工具栏没有那一颗、推文详情没有「知识库」「处理」两行 */
+  /** 存到知识库；知识库藏着时不给，详情底下没有那一颗，推文详情没有「处理」那一行 */
   onKb?(item: Item): void;
   onRetry(item: Item): void;
 }
@@ -97,7 +97,10 @@ export function DetailPane(props: DetailPaneProps) {
   const held = useHeldBackup(shown?.id);
   // 我记的那几样：所有来源照同一份画（detailInfo.ts）
   const onReveal = (item: Item) => revealInFinder(props.shell, item);
-  const info = shown && detailInfo(shown, { ...props, reasons, kb: props.kb, openCategory: toCategory, onReveal, originalLost: !!held?.original });
+  // 这一条拆出过几份（知识库藏着时不问）
+  const grown = useGrown(props.shell, shown && props.onKb ? keyOf(shown) : null);
+  const count = grown?.entries.length ?? 0;
+  const info = shown && detailInfo(shown, { ...props, reasons, grown: count, openCategory: toCategory, onReveal, originalLost: !!held?.original });
   return (
     <section
       ref={props.pane}

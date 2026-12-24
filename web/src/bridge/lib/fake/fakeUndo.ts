@@ -18,7 +18,7 @@ interface Back {
 }
 
 interface Step {
-  /** 不是标记、分类那几样的（进知识库，第 34 张工单）：撤的时候叫它，它回改回去以后的收藏、变了的那几条 */
+  /** 不是标记、分类那几样的：撤的时候叫它，它回改回去以后的收藏、变了的那几条 */
   custom?: (now: FakeState) => { items: WireItem[]; changed: number[] };
   items: Map<number, Back>;
   /** 新建的分类：撤的时候删掉 */
@@ -71,7 +71,7 @@ export function createUndoLog() {
     return last;
   }
 
-  /** 记一步别的（进知识库）：custom 是怎么撤 */
+  /** 记一步别的：custom 是怎么撤 */
   function recordCustom(custom: NonNullable<Step['custom']>): number {
     last += 1;
     steps.push({ id: last, step: { custom, items: new Map(), created: [], removed: [], lifted: [] } });

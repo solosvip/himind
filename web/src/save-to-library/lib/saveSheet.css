@@ -1,0 +1,83 @@
+/* 存到知识库的小窗：最上面是要存哪一条，中间一行一个方向，底下一句为什么 */
+.save-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: 0 var(--sp-8);
+  margin-bottom: var(--sp-12);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+
+.save-item-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.save-list { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+/* 只给方向自己的图标上色：勾选框里那个勾是白的 */
+.save-row > .icon { color: var(--c-icon); }
+.save-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.save-split { flex: none; font: var(--type-caption); color: var(--c-text-2); }
+
+.save-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  margin: var(--sp-12) 0 0;
+  padding: 0 var(--sp-8);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+
+.save-line + .save-line { margin-top: var(--sp-6); }
+.save-line .icon { flex: none; color: var(--c-icon); }
+
+/* 底下左边那一句：开不了始的原因，后面跟「前往设置」 */
+.save-why { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); }
+.save-why[data-tone='error'] { color: var(--c-danger-text); }
+
+/* 进度窗口：一件一块，细线隔开 */
+.save-jobs { margin: 0; padding: 0; list-style: none; }
+.save-job { padding: var(--sp-12) var(--sp-8); }
+.save-job + .save-job { box-shadow: inset 0 var(--line-box) 0 var(--c-hairline); }
+.save-job-head { display: flex; align-items: center; gap: var(--sp-8); }
+.save-job-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--type-ui-strong);
+  color: var(--c-text);
+}
+.save-job-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-6);
+  margin: var(--sp-4) 0 0;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+.save-job-state[data-tone='error'] { color: var(--c-danger-text); }
+.save-job-results { margin: var(--sp-6) 0 0; padding: 0; list-style: none; font: var(--type-caption); color: var(--c-text-2); }
+.save-job-results > li + li { margin-top: var(--sp-2); }
+.save-dropped { margin-top: var(--sp-6); }
+.save-dropped .save-job-results { color: var(--c-text); }
+.save-dropped-why { display: block; color: var(--c-text-2); }
+.save-heard { margin-top: var(--sp-4); }
+.save-heard-text {
+  max-height: var(--save-heard-max-h);
+  margin: var(--sp-6) 0 0;
+  padding: var(--sp-8) var(--sp-12);
+  overflow: auto;
+  border-radius: var(--r-row);
+  background: var(--c-code-bg);
+  font: var(--type-mono);
+  color: var(--c-code-text);
+  white-space: pre-wrap;
+}

@@ -43,24 +43,6 @@ import { MARK_PATH, parseMarked, parseTallies, TALLIES_PATH, type Filter, type M
 import { categoryApi, type CategoryApi } from './categoryApi';
 import { AUTHORS_PATH, parseAuthor, parseAuthors, parseProfile, PIN_PATH, PROFILE_PATH, type Author, type Profile } from './authorProtocol';
 import { parsePurged, parseUndone, PURGE_PATH, TRASH_PATH, undoable, UNDO_PATH, type PurgePick, type Undoable, type Undone } from './trashProtocol';
-import {
-  KB_ADD_PATH,
-  KB_COMPILE_PATH,
-  KB_DIR_PATH,
-  KB_ENTRY_PATH,
-  KB_JUDGE_PATH,
-  KB_ORDER_PATH,
-  KB_PATH,
-  parseAdded,
-  parseDraft,
-  parseFull,
-  parseKb,
-  parsePlan,
-  planBody,
-  type Kb,
-  type KbFull,
-  type KbPlan,
-} from './kbProtocol';
 import { aiApi, type AIApi } from './aiApi';
 import { chatgptApi, type ChatGPTApi } from './chatgptApi';
 import { filingApi, type FilingApi } from './filingProtocol';
@@ -128,21 +110,6 @@ export type ShellEvent = Exclude<Incoming, { type: 'response' } | { type: 'show'
 /** 外框叫网页打开的那一条（Shell.onShow） */
 export type ShowItem = Extract<Incoming, { type: 'show' }>;
 
-/** 知识库（第 34 张工单，kbProtocol.ts；这一段只有假外框回）。入库回撤销编号，撤的时候和别的一样走 Shell.undo */
-export interface KbApi {
-  read(): Promise<Result<Kb>>;
-  entry(id: number): Promise<Result<KbFull>>;
-  /** 新建一个分类（排在最后）、照 dirs 的顺序排（要正好是现在的全部分类），回改完的知识库 */
-  createDir(name: string): Promise<Result<Kb>>;
-  orderDirs(dirs: string[]): Promise<Result<Kb>>;
-  /** 第 1 步：AI 判断 */
-  judge(item: number): Promise<Result<KbPlan>>;
-  /** 第 2 步：照改好的判断编译，回预览用的草稿 */
-  compile(item: number, plan: KbPlan): Promise<Result<KbFull>>;
-  /** 第 3 步：确认入库，回新条目的编号和撤销编号 */
-  add(item: number, plan: KbPlan): Promise<Result<{ entry: number; undo: number }>>;
-}
-
 /** 作者（后台的 AuthorAPI，第 14 张工单）；作者页的列表、时间轴是 PageQuery 的 author */
 export interface AuthorApi {
   /** 一个来源的全部作者（不排顺序） */
@@ -184,7 +151,6 @@ export interface Shell extends LocalFilesApi {
   note(id: number): Promise<Result<Note>>;
   /** 一条视频、文件的详情（第 33 张工单，mediaProtocol.ts）：视频的简介和文字稿、PDF 的页、MD 的全文 */
   media(id: number): Promise<Result<MediaDetail>>;
-  kb: KbApi;
   filing: FilingApi; // 自动放分类没问通的（filingProtocol.ts）
   /** 侧栏底部的任务（第 34 张工单，taskProtocol.ts）：还在整理、抓取失败的是哪几条；重新抓取，回真的重抓了的那几条 */
   tasks(): Promise<Result<Tasks>>;
@@ -354,15 +320,6 @@ export function createShell(transport: Transport): WindowShell {
   const stats = statsApi({ get });
   const knowledge = knowledgeShell({ get, send });
   const exports = exportApi({ get, send, ask, read });
-  const kb: KbApi = {
-    read: () => get(KB_PATH, [], parseKb, '知识库'),
-    entry: (id) => get(KB_ENTRY_PATH, [`id=${id}`], parseFull, '知识库条目'),
-    createDir: (name) => send('POST', KB_DIR_PATH, { name }, parseKb, '知识库'),
-    orderDirs: (dirs) => send('POST', KB_ORDER_PATH, { dirs }, parseKb, '知识库'),
-    judge: (item) => send('POST', KB_JUDGE_PATH, { item }, parsePlan, '判断的结果'),
-    compile: (item, plan) => send('POST', KB_COMPILE_PATH, planBody(item, plan), parseDraft, '编译的结果'),
-    add: (item, plan) => send('POST', KB_ADD_PATH, planBody(item, plan), parseAdded, '入库的结果'),
-  };
   const source = (name: string | undefined) => (name === undefined ? null : `source=${encodeURIComponent(name)}`);
   const only = (filter: Filter | undefined) => (filter === undefined ? null : `filter=${filter}`);
   const inside = (category: number | 'none' | undefined) => (category === undefined ? null : `category=${category}`);
@@ -424,7 +381,6 @@ export function createShell(transport: Transport): WindowShell {
     media(id) {
       return get(MEDIA_PATH, [`id=${id}`], parseMedia, '视频、文件的详情');
     },
-    kb,
     filing: filingApi({ get, send }),
     tasks: () => get(TASKS_PATH, [], parseTasks, '任务'),
     retry: (ids) => send('POST', RETRY_ITEMS_PATH, { ids }, parseRetried, '重新抓取的结果'),

@@ -4,16 +4,18 @@ export { MAX_LIMIT } from './lib/protocol';
 export type { ArticleFacts, Command, Counts, FileFacts, Item, Media, MenuState, NoteFacts, Page, Rect, Stats, VideoFacts } from './lib/protocol';
 export type { MediaDetail, MediaFile, TranscriptLine } from './lib/mediaProtocol';
 export type { KnowledgeApi } from './lib/knowledge/api';
+export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse } from './lib/knowledge/entry';
+export type { Field, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledge/entry';
 export type { ExtractApi } from './lib/knowledge/extractApi';
 export type { ExtractDropped, ExtractGrew, ExtractJob, ExtractMade, ExtractMissed } from './lib/knowledge/extract';
-export type { ExtractPlan, ExtractState, ExtractTrial, ExtractTried, ExtractTryEntry } from './lib/knowledge/extract';
+export type { ExtractPlan, ExtractState, ExtractTrial, ExtractTried, ExtractTryEntry, Grown } from './lib/knowledge/extract';
 export type { ClaimKind, ClaimMark, ClaimMarks, Quote, Ref, SourceItem } from './lib/knowledge/parts';
 export type { KnowledgeBranch, KnowledgeNode, KnowledgeTree, River, TopicBrief, TopicPage, TopicRow, TreeNode, TreeTopic } from './lib/knowledge/tree';
 export type { Claim, Facet, Paragraph, Support, Topic } from './lib/knowledge/topic';
-export type { Changed, KnowledgeChange } from './lib/knowledge/change';
+export type { Changed, DirectionChange, KnowledgeChange } from './lib/knowledge/change';
 export type { Note, NoteComment, NoteFileState, NoteImage, NoteLive, NoteVideo } from './lib/noteProtocol';
 export type {
-  AIApi, AuthorApi, KbApi, PageQuery, Position, Result, SearchFilter, SemanticQuery, SettingsApi, Shell, ShellEvent, TakeFile, TranscribeApi, WindowShell,
+  AIApi, AuthorApi, PageQuery, Position, Result, SearchFilter, SemanticQuery, SettingsApi, Shell, ShellEvent, TakeFile, TranscribeApi, WindowShell,
 } from './lib/shell';
 export type { CategoryApi } from './lib/categoryApi';
 export type { Adding, AddedFile, AddSummary, LocalKind } from './lib/localFilesProtocol';
@@ -38,8 +40,6 @@ export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME } from './lib/aiProtocol';
 export type { AIDraft, AIFeature, AILocalState, AILocalTool, AIModel, AIModelChoice, AIModels, AITested, AITrial, DecisionFormat } from './lib/aiProtocol';
 export { CHATGPT_ID } from './lib/chatgptProtocol';
 export type { ChatGPTStarted, ChatGPTState } from './lib/chatgptProtocol';
-export { DUP_CHOICES } from './lib/kbProtocol';
-export type { DupChoice, Kb, KbEntry, KbFull, KbPlan } from './lib/kbProtocol';
 export { MODEL_KEYS } from './lib/localProtocol';
 export type { Local, LocalModel, LocalProcessed, LocalQueue, ModelAction, ModelKey, QueueChange, QueueMode } from './lib/localProtocol';
 export type { ProgramKey, Sharing, SharingChange,

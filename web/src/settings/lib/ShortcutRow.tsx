@@ -12,7 +12,7 @@ const IDLE: Step = { at: 'idle' };
 interface ShortcutRowProps {
   id: ActionId;
   keymap: Keymap;
-  /** 知识库露出来了（「进知识库」在不在这张表里） */
+  /** 知识库露出来了（「存到知识库」在不在这张表里） */
   later: boolean;
   /** 还没读到后台记着的：看得到，点不了 */
   disabled: boolean;

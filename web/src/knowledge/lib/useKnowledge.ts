@@ -1,6 +1,6 @@
 // 页面用的那一层：一扇窗口里同一份数据只要一回。
 import { useSyncExternalStore } from 'react';
-import type { Changed, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
+import type { Changed, Directions, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
 import { createAsk, type Ask, type Asked } from './asked';
 import { wholeBranch } from './wholeBranch';
 
@@ -8,6 +8,7 @@ interface Held {
   tree?: Ask<KnowledgeTree>;
   branches: Map<string, Ask<KnowledgeBranch>>;
   topics: Map<string, Ask<Topic>>;
+  directions?: Ask<Directions>;
 }
 
 const windows = new WeakMap<WindowShell, Held>();
@@ -38,6 +39,14 @@ function topicOf(shell: WindowShell, id: string): Ask<Topic> {
   const made = createAsk(shell, () => shell.knowledge.topic(id));
   topics.set(id, made);
   return made;
+}
+
+const directionsOf = (shell: WindowShell): Ask<Directions> => (heldOf(shell).directions ??= createAsk(shell, () => shell.knowledge.directions()));
+
+/** 拆解方向（左栏一个方向一行、列表照它排）；active 是假的时候不去要 */
+export function useDirections(shell: WindowShell, active = true): { directions: Asked<Directions> | undefined; again(): void } {
+  const ask = active ? directionsOf(shell) : null;
+  return { directions: useSyncExternalStore(ask ? ask.subscribe : nothing, () => ask?.get()), again: () => ask?.again() };
 }
 
 /** 整棵树 */

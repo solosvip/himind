@@ -7,8 +7,8 @@ import { isCount, isFields, isInteger } from './protocol';
 export const MARK_PATH = '/v1/items/mark';
 export const TALLIES_PATH = '/v1/items/tallies';
 
-/** 列表、时间轴只要哪一类（WindowAPI.Filter）；不写是全部。kb 是进了知识库的（第 34 张工单；知识库藏着，这一段只有假外框认） */
-export type Filter = 'unread' | 'starred' | 'kb';
+/** 列表、时间轴只要哪一类（WindowAPI.Filter）；不写是全部 */
+export type Filter = 'unread' | 'starred';
 
 /** 要改的：读过（false 是标为未读）、标星（false 是取消）；不写的不改 */
 export interface Mark {

@@ -1,0 +1,131 @@
+// 存到知识库的小窗：方向已经勾好，灰字一句为什么；点「开始」就关掉，进度到侧栏底下看。
+// 详情最底下那颗「知识库」、右键、快捷键 L 都开它，选中几条能一起。
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { Item, WindowShell } from '../../bridge';
+import { Icon } from '../../icons';
+import { Button, CheckRow, Sheet, StatusDot } from '../../parts';
+import { sourceById } from '../../sources';
+import { expectJobs } from './announce';
+import { emptyChoice, isChecked, picked, suggest, toggle } from './choose';
+import { closeSave, keyOf, saving } from './saveStore';
+import { usePlan } from './usePlan';
+import { useSaveDirections } from './useSaveDirections';
+import './saveSheet.css';
+
+const titleOf = (item: Item) => item.lead.split('\n')[0]?.trim() || '（无文字）';
+
+export function SaveSheet({ shell, openSettings }: {
+  shell: WindowShell;
+  /** 去设置（没选模型、没有开着的方向时） */
+  openSettings(): void;
+}) {
+  const items = useSyncExternalStore(saving.subscribe, saving.get);
+  const directions = useSaveDirections(shell, items !== null);
+  // 收上去的那几帧还照原来的画
+  const last = useRef(items);
+  if (items) last.current = items;
+  const shown = last.current;
+  const [choice, setChoice] = useState(emptyChoice);
+  const [starting, setStarting] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const keys = items ? items.map((item) => keyOf(item)!) : null;
+  const { plan, error } = usePlan(shell, keys);
+
+  useEffect(() => {
+    if (!items) return;
+    setChoice(emptyChoice);
+    setStarting(false);
+    setRefused(null);
+  }, [items]);
+  useEffect(() => {
+    if (plan) setChoice((now) => suggest(now, plan.checked));
+  }, [plan]);
+
+  const open = directions?.filter((one) => one.on) ?? [];
+  const chosen = picked(choice, open);
+  const none = directions !== undefined && !open.length;
+  const cannot = none ? '没有开启的拆解方向' : (plan?.cannot ?? null);
+  const start = async () => {
+    if (!keys) return;
+    setStarting(true);
+    setRefused(null);
+    const done = await shell.extract.start(keys, chosen);
+    setStarting(false);
+    if (!done.ok) return setRefused(done.message);
+    expectJobs(shell, done.value.jobs.map((job) => job.id));
+    closeSave();
+  };
+  const settings = () => {
+    closeSave();
+    openSettings();
+  };
+
+  if (!shown) return null;
+  const one = shown.length === 1 ? shown[0]! : null;
+  const failed = refused ?? error;
+  return (
+    <Sheet
+      open={items !== null}
+      onClose={closeSave}
+      title="存到知识库"
+      width="narrow"
+      foot={
+        <>
+          <span className="sheet-note save-why" data-tone={failed && !cannot ? 'error' : undefined}>
+            {cannot ?? failed}
+            {(none || cannot?.includes('设置')) && (
+              <Button size="sm" variant="plain" onClick={settings}>
+                前往设置
+              </Button>
+            )}
+          </span>
+          <Button onClick={closeSave}>取消</Button>
+          <Button variant="primary" busy={starting} disabled={!plan || !!cannot || !chosen.length} onClick={() => void start()}>
+            开始
+          </Button>
+        </>
+      }
+    >
+      <div className="save-item">
+        {one ? <Icon name={sourceById(one.source)?.icon ?? 'book'} size="sm" /> : <Icon name="book" size="sm" />}
+        <span className="save-item-name">{one ? titleOf(one) : `${shown.length} 条收藏`}</span>
+      </div>
+      <div className="save-list" role="group" aria-label="拆解方向">
+        {open.map((direction) => {
+          const split = plan?.split.find((each) => each.direction === direction.id);
+          return (
+            <CheckRow
+              key={direction.id}
+              className="save-row"
+              data-direction={direction.id}
+              checked={isChecked(choice, direction.id)}
+              onChange={(next) => setChoice((now) => toggle(now, direction.id, next))}
+            >
+              <Icon name={direction.icon} size="sm" />
+              <span className="save-name">{direction.name}</span>
+              {split && <span className="save-split">已拆出 {split.entries} 条</span>}
+            </CheckRow>
+          );
+        })}
+      </div>
+      {(plan?.thinking || plan?.why) && (
+        <p className="save-line" data-line="why" aria-live="polite">
+          {plan.thinking ? (
+            <>
+              <StatusDot state="running" />
+              正在挑选方向
+            </>
+          ) : (
+            plan.why
+          )}
+        </p>
+      )}
+      {plan?.note && (
+        <p className="save-line" data-line="note">
+          <Icon name="info" size="sm" />
+          {plan.note}
+        </p>
+      )}
+    </Sheet>
+  );
+}
