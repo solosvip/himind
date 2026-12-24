@@ -73,6 +73,21 @@ class 跑Swift测试(unittest.TestCase):
             with mock.patch.object(跑, '只留', lambda 哪份: 哪份):
                 self.assertEqual(跑.主(['只留', *一.split()]), (['规模'] if '规模' in 一 else []) + [一.split()[1]])
 
+    def test_只要程序的机器_合并后也存一份给它们接着编(self):
+        """防：它们取到的是跑测试那几台编到一半的，配方不一样，改一处也要编四五十秒，检查照样全绿、没人看得出来（2026-12-23）。"""
+        github = 跑.工具.parent / '.github'
+        self.assertIn("with: { what: 程序, save: 'yes' }", (github / 'workflows/合并后备料.yml').read_text(encoding='utf-8'))
+        动作 = (github / 'actions/备后台机器/action.yml').read_text(encoding='utf-8')
+        self.assertEqual(set(re.findall(r'swift-linux-\$\{\{ (.+?) \}\}-', 动作)), {"inputs.share || inputs.what || '全'"})
+
+    def test_占满处理器的_等别的都跑完再跑(self):
+        """防：它单独跑 1 秒，和别的一起跑要二十到五十秒，同一台上两百条全跟着慢；改了名字没跟着改，又悄悄变回一起跑。"""
+        组们 = 跑.照源码()[0]
+        for 名 in 跑.占满机器的.split('|'):
+            self.assertIn(f'AgentTests.{名}', 组们)
+        一起, 最后 = 跑.先后({'AgentTests.CancelRightAwayTests.cancelled()', 'AgentTests.RestoreTests.restores()'})
+        self.assertEqual((一起, 最后), ({'AgentTests.RestoreTests.restores()'}, {'AgentTests.CancelRightAwayTests.cancelled()'}))
+
     def test_一个下载源连不上_马上换另一个(self):
         """防：一台机器连不上头一个源，干等几分钟，整轮检查陪着它等。"""
         问过 = []

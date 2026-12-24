@@ -43,6 +43,8 @@ import 跑Swift规模 as 规模
 在CI = bool(os.environ.get('GITHUB_ACTIONS'))
 # 不在普通的一份里跑的：量速度的两样要机器空着；规模那几组自己不开（要 HIMIND_LIST_SCALE），照样算在名单里、记成跳过
 量速度的 = r'WindowRoutesTests[./]pushesNewItems|ListPageSpeedTests'
+# 自己把处理器占满的：单独跑 1 秒，和别的挤在一起要二十到五十秒，同一台上两百条全跟着慢（2026-12-23「后台 4/7」）。等别的跑完再跑
+占满机器的 = r'CancelRightAwayTests'
 同时几条 = os.environ.get('HIMIND_TEST_WIDTH', '10' if sys.platform == 'linux' else '6')
 
 
@@ -229,12 +231,22 @@ def 跑只在Mac的():
     return 收尾([f'{条}：圈在「只在 Mac」里，名单里却没有' for 条 in 没找着] + 没过, 偶发)
 
 
+def 先后(该跑):
+    """分成（一起跑的，等它们跑完再跑的）。"""
+    最后 = {条 for 条 in 该跑 if re.search(占满机器的, 条)}
+    return 该跑 - 最后, 最后
+
+
 def 跑一段测试(该跑):
     """回（没过的，偶发的）。第一回没过的、程序崩的时候在跑的，单独再跑一回：过了算偶发。"""
     没过, 偶发 = [], []
     with tempfile.TemporaryDirectory() as 夹:
-        开始 = time.monotonic()
-        结果, 半路 = 起法.跑这些(该跑, Path(夹), {'SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH': 同时几条})
+        开始, 结果, 半路 = time.monotonic(), {}, set()
+        for 第几, 这些 in enumerate(filter(None, 先后(该跑))):
+            (Path(夹) / str(第几)).mkdir()
+            这回, 这回半路 = 起法.跑这些(这些, Path(夹) / str(第几), {'SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH': 同时几条})
+            结果 |= 这回
+            半路 |= 这回半路
         print(f'⏱ 测试 用了 {time.monotonic() - 开始:.0f} 秒', flush=True)
         坏 = {条 for 条, (过, _) in 结果.items() if 过 is False} | 半路
         没过 += [f'{条}：没跑到（半路停了，或者名字对不上）' for 条 in sorted(该跑 - set(结果) - 半路)]

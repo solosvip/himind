@@ -23,6 +23,10 @@
   font: var(--type-micro); font-variant-numeric: tabular-nums; color: var(--c-text-2);
 }
 .kt-date[data-fresh] { color: var(--c-kb-green-text); }
+/* 最近更新：点中那一条收进来那天写成绿的粗字，别的日子、没动到的主干退下去 */
+.kt-date[data-lit] { color: var(--c-kb-green-text); font-weight: 700; }
+.kt-date[data-dim] { opacity: .45; }
+.kt-trunk[data-dim] { opacity: .2; }
 
 /* 左上角：一共多少、最近更新 */
 .kt-intro { position: absolute; top: var(--sp-8); left: var(--sp-24); width: 340px; font: var(--type-ui); color: var(--c-text-2); }

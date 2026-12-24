@@ -53,9 +53,9 @@ runs:
           app/.build
           ~/himind-zsh
           ~/Library/Caches/himind构建
-        key: ${{ runner.arch == 'ARM64' && 'arm-' || '' }}swift-linux-${{ inputs.share || '全' }}-${{ hashFiles('app/**', '工具/*Swift*') }}
+        key: ${{ runner.arch == 'ARM64' && 'arm-' || '' }}swift-linux-${{ inputs.share || inputs.what || '全' }}-${{ hashFiles('app/**', '工具/*Swift*') }}
         restore-keys: |
-          ${{ runner.arch == 'ARM64' && 'arm-' || '' }}swift-linux-${{ inputs.share || '全' }}-
+          ${{ runner.arch == 'ARM64' && 'arm-' || '' }}swift-linux-${{ inputs.share || inputs.what || '全' }}-
           ${{ runner.arch == 'ARM64' && 'arm-' || '' }}swift-linux-
     - id: build
       shell: bash
@@ -93,7 +93,8 @@ runs:
           ~/himind-zsh
           ~/Library/Caches/himind构建
         key: ${{ runner.arch == 'ARM64' && 'arm-' || '' }}linux-programs-${{ hashFiles('app/Sources/**', 'app/Linux/**', 'app/Package.swift', 'app/Package.resolved', '工具/起Swift测试.py') }}
-    - if: inputs.save == 'yes' && inputs.what != '程序' && steps.built.outputs.cache-hit != 'true'
+    # 只编程序的也要存：拿跑测试那几台编到一半的接着编，等于换了配方，改一处也要编四五十秒；拿自己的十几秒
+    - if: inputs.save == 'yes' && steps.built.outputs.cache-primary-key != '' && steps.built.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: |

@@ -7,5 +7,7 @@ export { inks, useSize } from './lib/view';
 // 知识库的列表和条目页：线和叶子照同一套分法分新旧
 export { leafTier } from './lib/picture';
 export { sinceOf } from './lib/view';
-export type { KnowledgeTreeViewProps } from './lib/KnowledgeTreeView';
+export type { KnowledgeTreeViewProps, RecentFocus } from './lib/KnowledgeTreeView';
+// 最近更新那根落进土里的线跟树上的线走同一个时钟
+export { playedSince, playFrom, ramp } from './lib/play';
 export type { Target } from './lib/plan';

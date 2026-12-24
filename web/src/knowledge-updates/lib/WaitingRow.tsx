@@ -46,7 +46,7 @@ export function WaitingRow({ row, trunk, done, actions }: { row: WaitingCell; tr
         {done ? (
           <p className="kb-wt-done">
             {done.text}
-            <Button size="sm" autoFocus busy={!done.turn} onClick={() => actions.undo(row, done)}>
+            <Button autoFocus={done.byKey} busy={!done.turn} onClick={() => actions.undo(row, done)}>
               撤销
             </Button>
           </p>
@@ -62,23 +62,23 @@ export function WaitingRow({ row, trunk, done, actions }: { row: WaitingCell; tr
               </p>
             )}
             <div className="kb-wt-acts">
-              <Button size="sm" variant={row.sources.length >= ENOUGH ? 'primary' : 'secondary'} onClick={(event) => actions.create(row, at(event))}>
+              <Button variant={row.sources.length >= ENOUGH ? 'primary' : 'secondary'} onClick={(event) => actions.create(row, at(event))}>
                 新建主题
               </Button>
               {trunk && (
-                <Button size="sm" onClick={() => actions.trunk(row, trunk)}>
+                <Button onClick={() => actions.trunk(row, trunk)}>
                   新增主干「{trunk.name}」
                 </Button>
               )}
               {near && (
-                <Button size="sm" onClick={() => actions.join(row)}>
+                <Button onClick={() => actions.join(row)}>
                   归入相近主题
                 </Button>
               )}
-              <Button size="sm" onClick={(event) => actions.move(row, at(event))}>
+              <Button onClick={(event) => actions.move(row, at(event))}>
                 移动到
               </Button>
-              <Button size="sm" onClick={() => actions.drop(row)}>
+              <Button onClick={() => actions.drop(row)}>
                 不归类
               </Button>
             </div>

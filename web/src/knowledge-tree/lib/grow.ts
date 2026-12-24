@@ -2,7 +2,7 @@
 // 只管每样东西摆在哪，什么颜色、多粗另说；只有计算，不碰页面。
 import { clamp, mix, pointOn, POINTS } from '../../strands';
 import type { KnowledgeTree } from '../../bridge';
-import { arrange, type Ground, type Measure, type Stem, type StemLeaf, type TrunkName } from './arrange';
+import { arrange, type Ground, type Measure, type Squeeze, type Stem, type StemLeaf, type TrunkName } from './arrange';
 import { aroundOf, type Around } from './corners';
 import { hash, seeded } from './seeded';
 import { grainsFor, NO_HEAP, planOf, type Plan, type PlanLine } from './plan';
@@ -241,14 +241,16 @@ function clearLine(strands: readonly GrownStrand[], names: readonly TrunkName[],
   return need;
 }
 
-/** 照这一种画法排；这个窗口里摆不下回 needs（要多宽） */
-function lay(plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift: number, pass: number, bare: boolean): Grown | { needs: number } {
+/** 照这一种画法排；这个窗口里摆不下回 needs（要多宽）。squeeze 是只写哪几个名字、别的缩多少 */
+export function lay(
+  plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift: number, pass: number, bare: boolean, squeeze: Squeeze = {},
+): Grown | { needs: number } {
   const { scale, ground, nameSize, trunkSize, stone } = frameOf(box);
   const nameLine = ground - 226 * scale + 8 - lift;
   // 窗口窄时四周的说明收起来了（knowledgeTree.css），不给它们留地方
   const corners = bare ? null : { left: { width: 400, height: 236 }, right: { width: 190, height: 222 } };
   const land: Ground = { ground, scale, pad: 34, nameSize, trunkSize, nameLine, corners };
-  const placed = arrange(plan, box, land, measure);
+  const placed = arrange(plan, box, land, measure, squeeze);
   if ('needs' in placed) return placed;
   const { stems, trunkNames } = placed;
   const cx = box.width / 2;
@@ -296,7 +298,7 @@ function lay(plan: Plan, tree: KnowledgeTree, box: Size, measure: Measure, lift:
 
   const need = clearLine(strands, trunkNames, nameLine, trunkSize);
   if (need < nameLine - 0.5 && pass < 6) {
-    const again = lay(plan, tree, box, measure, lift + (nameLine - need), pass + 1, bare);
+    const again = lay(plan, tree, box, measure, lift + (nameLine - need), pass + 1, bare, squeeze);
     if (!('needs' in again)) return again;
   }
   const around = aroundOf(stems, trunkNames, { width: box.width, nameSize, trunkSize });
@@ -308,9 +310,12 @@ const LOWEST = 600;
 /** 窗口窄到这个数，四周的说明收起 */
 const NARROW = 760;
 
+/** 窗口这么大时画布多大 */
+export const boxOf = (shown: Size): Size => ({ width: shown.width, height: Math.max(shown.height, LOWEST) });
+
 /** 整棵树。从细到粗挑头一种摆得下的画法；最粗的也摆不下就放宽画布，页面左右滚 */
 export function growTree(tree: KnowledgeTree, shown: Size, measure: Measure, since: string): Grown {
-  const box = { width: shown.width, height: Math.max(shown.height, LOWEST) };
+  const box = boxOf(shown);
   const bare = shown.width <= NARROW;
   let widest = box.width;
   let last: Plan | null = null;
