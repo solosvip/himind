@@ -65,13 +65,18 @@ export interface PageWanted {
   detail: number;
 }
 
+/** 侧栏右边一共多宽：列表那一栏从左边起，到窗口右边 */
+const stageWidth = (width: number, s: LayoutSizes, sidebar: boolean) => width - s.winInset - s.blockInset - (sidebar ? s.sidebarW + s.panelGap : 0);
+/** 图片墙铺满时照多宽排（两边各让 row-x）：侧栏收着时从窗口边算起，左右一样宽 */
+export const wallWidth = (width: number, s: LayoutSizes, sidebar: boolean) => (sidebar ? stageWidth(width, s, true) : width);
+
 type Split = { list: number; detail: number } | null;
 /** 这么宽的地方怎么分；bare：侧栏已经收了（再放不下就一次只显示一栏） */
 type Fit = (w: number, bare: boolean) => Split;
 
 export function computeLayout(input: LayoutInput): Layout {
   const { width, sizes: s, sidebarWanted, detailOpen, full, listWanted, pageWanted, original, settings } = input;
-  const stage = (open: boolean) => width - s.winInset - s.blockInset - (open ? s.sidebarW + s.panelGap : 0);
+  const stage = (open: boolean) => stageWidth(width, s, open);
   const least = settings ? s.settingsMinW : s.listMinW;
   if (!detailOpen) return { sidebar: sidebarWanted && stage(true) >= least ? 'open' : 'closed', mode: 'none', list: null, detail: 0 };
   if (full) return { sidebar: 'closed', mode: 'full', list: 0, detail: width };

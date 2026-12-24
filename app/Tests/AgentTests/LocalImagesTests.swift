@@ -52,6 +52,34 @@ import UniformTypeIdentifiers
         #expect(try await agent.get("/v1/files/thumb/\(added.id)/1.webp?v=local-1").status == 404)
     }
 
+    @Test("图片墙上格子大时要大一档的（2.webp）：一样是要到了才做、另存一份；没有第三档")
+    func large() async throws {
+        let agent = try await TestAgent.start()
+        defer { agent.stop() }
+        let data = try Self.photo(2400, 1350)
+        let added = try await LocalFilesTests.added(agent, "海报.jpg", data)
+        let large = Self.thumb(added.id, data).replacingOccurrences(of: "/1.webp", with: "/2.webp")
+        let reply = try await agent.get(large)
+        #expect(reply.status == 200 && reply.headers["content-type"] == "image/webp")
+        #expect(try ImageReaderTests.size(reply.data) == (1920, 1080))
+        #expect(!FileManager.default.fileExists(atPath: agent.library.appending(path: "缓存/缩略图/\(added.id)/1.webp").path), "没要小的就不做")
+        #expect(try ImageReaderTests.size(try await agent.get(Self.thumb(added.id, data)).data) == (640, 360))
+        #expect(try await agent.get(large.replacingOccurrences(of: "/2.webp", with: "/3.webp")).status == 404)
+    }
+
+    @Test("动图：列表里带一句会动，别的图片不带")
+    func moving() async throws {
+        let agent = try await TestAgent.start()
+        defer { agent.stop() }
+        // 一格的 GIF，1 × 1
+        let gif = try #require(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"))
+        let turning = try await LocalFilesTests.added(agent, "转圈.GIF", gif)
+        let still = try await LocalFilesTests.added(agent, "静止.jpg", try Self.photo(800, 600))
+        let page = try WindowAPI.decoder.decode(WindowAPI.Page.self, from: try await agent.get(WindowAPI.items + "?source=image").data)
+        #expect(page.items.first { $0.id == turning.id }?.media.first?.moving == true)
+        #expect(page.items.first { $0.id == still.id }?.media.first?.moving == false)
+    }
+
     @Test("点开是图文那一页：原文件一张、没有正文和文件名；原件读得出来")
     func detail() async throws {
         let agent = try await TestAgent.start()

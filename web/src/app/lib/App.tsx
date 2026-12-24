@@ -77,7 +77,7 @@ import { SideFoot } from './SideFoot';
 import { crumbed, KnowledgeCrumbs } from './KnowledgeCrumbs';
 import { KnowledgePages } from './KnowledgePages';
 import { PickedStack } from './Picked';
-import { computeLayout } from './layout';
+import { computeLayout, wallWidth } from './layout';
 import { Pane } from './Pane';
 import { pageTitle } from './pageTitle';
 import { paneOf } from './paneOf';
@@ -126,7 +126,8 @@ export function App({ shell }: { shell: WindowShell }) {
   // 列表是哪个来源的（别的来源第 31 张起先藏着，sourceCounts.ts）
   const source = listSource(nav.page, nav.backTo, shell.preview);
   const sourceId = source.id;
-  const tweets = source.look === 'tweet';
+  // 有时间轴的：推文、图片墙
+  const railed = source.look === 'tweet' || !!(source.look === 'gallery' && source.local);
   const searchMarks = useMemo(() => (search?.q ? searchWords(search.q) : undefined), [search]);
   const feed = useMemo(() => createItemsFeed(shell, sourceId, scope), [shell, sourceId, scope]);
   useEffect(() => {
@@ -273,7 +274,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
   const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
     openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
-    list: kbHere ? stepEntry : listKey };
+    list: kbHere ? stepEntry : listKey, wall: listed && source.look === 'gallery' && !!source.local };
   useWindowCommands(shell, { ...run, reach: browse.reach }, {
     sidebar: sidebarShown,
     full: layout.mode === 'full',
@@ -354,9 +355,7 @@ export function App({ shell }: { shell: WindowShell }) {
           className={pane.className}
           scrollerRef={listScroller}
           aside={
-            listed &&
-            tweets &&
-            !ranked(scope) && (
+            listed && railed && !ranked(scope) && (
               <TimeRail
                 ref={rail}
                 shell={shell}
@@ -446,6 +445,7 @@ export function App({ shell }: { shell: WindowShell }) {
                 ) : null
               }
               onViewing={onViewing}
+              width={layout.list ?? wallWidth(width, layoutSizes(), layout.sidebar === 'open')}
               place={shown.place}
             />
           )}

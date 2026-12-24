@@ -12,22 +12,26 @@ extension WindowAPI {
         public var height: Int
         public var thumb: String?
         public var gone: Bool
+        /// 拖进来的动图（GIF）：图片墙上写「GIF」、指到了才动
+        public var moving: Bool
 
-        public init(kind: Kind, width: Int, height: Int, thumb: String? = nil, gone: Bool = false) {
+        public init(kind: Kind, width: Int, height: Int, thumb: String? = nil, gone: Bool = false, moving: Bool = false) {
             self.kind = kind
             self.width = width
             self.height = height
             self.thumb = thumb
             self.gone = gone
+            self.moving = moving
         }
 
-        private enum CodingKeys: String, CodingKey { case kind, width, height, thumb, gone }
+        private enum CodingKeys: String, CodingKey { case kind, width, height, thumb, gone, moving }
 
         public init(from decoder: any Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             self.init(kind: try values.decode(Kind.self, forKey: .kind), width: try values.decode(Int.self, forKey: .width),
                       height: try values.decode(Int.self, forKey: .height), thumb: try values.decodeIfPresent(String.self, forKey: .thumb),
-                      gone: try values.decodeIfPresent(Bool.self, forKey: .gone) ?? false)
+                      gone: try values.decodeIfPresent(Bool.self, forKey: .gone) ?? false,
+                      moving: try values.decodeIfPresent(Bool.self, forKey: .moving) ?? false)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -37,6 +41,7 @@ extension WindowAPI {
             try values.encode(height, forKey: .height)
             try values.encode(thumb, forKey: .thumb)
             if gone { try values.encode(true, forKey: .gone) }
+            if moving { try values.encode(true, forKey: .moving) }
         }
     }
 

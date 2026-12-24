@@ -1,0 +1,47 @@
+/* 图片墙上的一张（PhotoTile.tsx）。多大、摆在哪由墙写在外面那一格上，图铺满它；选中的一圈、右上角在 wallCard.css。
+   墙上几乎不裁：裁的那一点只在底下和左右（photoRows.ts），所以图一律靠上放 */
+.list-row.photo-tile { padding: 0; }
+
+.card-img.photo-frame { width: 100%; height: 100%; aspect-ratio: auto; }
+.card-img.photo-frame > .picture > img { object-position: top; }
+
+/* 清楚的一份、会动的一份盖在小图上：没到之前透出底下的小图，不闪一下空 */
+.photo-frame > .photo-over { background: none; }
+.photo-frame > .photo-over::after { content: none; }
+
+/* 很小的图不放大：四周垫一块底 */
+.photo-frame[data-kind='small'] { background: var(--c-hover); box-shadow: var(--sh-image-edge); }
+.photo-frame[data-kind='small'] > .picture { background: none; }
+.photo-frame[data-kind='small'] > .picture::after { content: none; }
+
+.photo-kind { bottom: var(--sp-8); left: var(--sp-8); transition: opacity var(--dur-fast); }
+
+/* 名字、日期：平时没有，指到了压在图的底部淡淡地出来；搜索结果里一直在 */
+.photo-note {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-8);
+  padding: var(--sp-32) var(--sp-12) var(--sp-8);
+  background: linear-gradient(transparent, var(--c-scrim-hover));
+  font: var(--type-ui);
+  color: var(--c-on-scrim);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-control) var(--ease-out);
+}
+
+.photo-note > b { overflow: hidden; min-width: 0; font: var(--type-ui-strong); text-overflow: ellipsis; }
+.photo-note > span { flex: none; font-variant-numeric: tabular-nums; }
+
+.photo-tile:is(:hover, [data-context]) .photo-note,
+.photo-frame[data-named] .photo-note { opacity: 1; }
+.photo-tile:is(:hover, [data-context]) .photo-kind,
+.photo-frame[data-named] .photo-kind { opacity: 0; }
+
+/* 格子太小：放不下三颗按钮，只留星标 */
+.photo-frame[data-tight] .card-acts > :not([data-act='star']) { display: none; }

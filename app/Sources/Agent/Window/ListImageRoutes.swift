@@ -29,7 +29,7 @@ struct ListImageRoutes: Sendable {
         do {
             var opened = try await library.openListImage(address)
             // 电脑上的图片的小图：缓存里没有就现做一张再开
-            if opened == nil, case .thumb(let item, _) = address.target, await LocalThumbnails.make(item: item, library: library) {
+            if opened == nil, case .thumb(let item, let name) = address.target, await LocalThumbnails.make(item: item, name: name, library: library) {
                 opened = try await library.openListImage(address)
             }
             guard let file = opened else { return .rejected("没有这张列表图片", status: 404) }

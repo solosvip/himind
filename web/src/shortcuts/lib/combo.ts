@@ -42,7 +42,11 @@ function keyName(code: string): string | null {
   return NAMES[code] ?? (plain ? plain.slice(1).find((one) => one !== undefined)! : null);
 }
 
-/** 一颗一颗键上写的字：['⌥', '⌘', 'S']；⇧/ 写「?」，键盘上就是这颗字 */
-export const keysOf = (combo: Combo): string[] => combo === 'shift+Slash' ? ['?'] : combo.split('+').map((one) => SIGNS[one] ?? keyName(one) ?? one);
+/** 一颗一颗键上写的字：['⌥', '⌘', 'S']；⇧/ 写「?」，键盘上就是这颗字；⌘= 照 Mac 的写法是「⌘+」 */
+export function keysOf(combo: Combo): string[] {
+  if (combo === 'shift+Slash') return ['?'];
+  if (combo === 'cmd+Equal') return ['⌘', '+'];
+  return combo.split('+').map((one) => SIGNS[one] ?? keyName(one) ?? one);
+}
 /** 连着写：「⌥⌘S」 */
 export const textOf = (combo: Combo): string => keysOf(combo).join('');

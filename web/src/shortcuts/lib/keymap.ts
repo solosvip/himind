@@ -46,7 +46,7 @@ export const windowActionIn = (keymap: Keymap, combo: Combo) => find(keymap, com
 const find = (keymap: Keymap, combo: Combo, scope: 'list' | 'window') => ACTIONS.find((one) => one.scope === scope && keymap[one.id] === combo)?.id ?? null;
 
 /**
- * 窗口里的网页自己接、菜单栏不接的键：列表、详情里的操作现在各是什么键（没有快捷键的不算），加上固定的 ↑↓ ← →、Esc、⌘1–9、高级设置。
+ * 窗口里的网页自己接、菜单栏不接的键：列表、详情里的操作现在各是什么键（没有快捷键的不算），加上固定的 ↑↓ ← →、Esc、⌘1–9、高级设置、图片的 ⌘+ ⌘- ⌘0。
  * 窗口那一组（menuKeys）菜单栏也接，不在这里。焦点在别的文档里（公众号原版的框）时，照它把这些键交回窗口。
  */
 export const pageOnlyKeys = (keymap: Keymap): Combo[] => [

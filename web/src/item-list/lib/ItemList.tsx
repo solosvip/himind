@@ -3,6 +3,7 @@
 // 一条只露四样：谁和什么时候、最要紧的一句、接着的话、图；空着时说的话也照来源的叫法。
 // 图文（小红书、Instagram，第 32 张工单）不是一行一行，是几列错开排的卡片墙（long-list 的 CardWall，卡片是 WallCard.tsx）：
 // 选中、多选、右键、点开和行一样，↑↓ 按眼睛看到的走（同一列正下方、正上方那张），J K 照旧按时间。
+// 拖进来的图片是图片墙（图片页第 01 张）：一行行对齐、左右顶到边，工具栏上能调大小（photoZoom.ts），多了按月分段。
 // 视频（抖音、哔哩哔哩、YouTube、本机视频，第 33 张工单）也是卡片墙，只是一排排对齐（同一种卡片，抖音竖着）；
 // 全部来源一起搜的结果（mixed，搜索第 08 张）：各来源混在一起，推文照推文那一行，别的照文章那一行，名字后面写明是哪个来源。
 // 几千条也只画看得见的几十行（长列表，第 09 张工单第二段）：告诉数据眼下看到哪一条，离这一段的边近了数据自己接着装；
@@ -16,13 +17,14 @@
 // 菜单开着它外面一圈强调色的框（不变成选中，菜单关掉就没了，和访达、邮件一样）。只列未读、标星的（filter）空着时照这一类说；
 // 一个分类里还没有的，空着时说什么由外壳给（empty，第 13 张工单）。作者页最上面的资料卡（header，第 14 张）画在第一条上面、跟着滚，
 // 空着时也在（下面接着说这一类没有）；装着的这一段不是从第一条开始时不画（它在最上面，还没滚到）。
-import { useEffect, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import type { Filter, Item } from '../../bridge';
 import type { ShownCategory } from '../../categories';
 import { hitNote } from '../../tweet';
 import { sourceById, type Source } from '../../sources';
-import { CardWall, LongList, type CardWallHandle } from '../../long-list';
+import { CardWall, LongList, RowWall, type CardWallHandle } from '../../long-list';
 import { EmptyState, ListRow } from '../../parts';
+import { countText } from '../../shared';
 import type { FeedState } from './itemsFeed';
 import { estimateArticle, estimateTweet, rowMetrics } from './rowHeight';
 import { useWechatLook } from './articleLook';
@@ -30,8 +32,10 @@ import { ArticleRow } from './ArticleRow';
 import { WallCard } from './WallCard';
 import { estimateWallCard, wallCardMetrics } from './cardHeight';
 import './wallCard.css';
-import { PhotoCard } from './PhotoCard';
-import { estimatePhoto, photoMetrics } from './photoHeight';
+import { photoMonths } from './photoMonths';
+import { listenPinch } from './photoPinch';
+import { PhotoTile } from './PhotoTile';
+import { hoveredPhoto, hoverPhoto, reportSteps, usePhotoZoom } from './photoZoom';
 import { PendingTweet } from './PendingTweet';
 import type { RowActions } from './RowButtons';
 import { TweetRow } from './TweetRow';
@@ -68,6 +72,8 @@ export interface ItemListProps {
   marks?: readonly string[];
   /** 眼下看到哪一条（露在工具栏下面的第一条） */
   onViewing(id: number): void;
+  /** 这一栏多宽（侧栏开合变完以后的）：图片墙照它排 */
+  width: number;
   /** 记住看到哪用的名字（页面）：换页回来摆回 */
   place: string;
   ref?: Ref<ItemListHandle>;
@@ -84,17 +90,20 @@ const noneOf = () => [];
 
 export function ItemList({
   state, source, categoriesOf = noneOf, selectedId, picked, quiet = false, onOpen, actions, onMenu,
-  filter, empty, header, marks, onViewing, place, ref,
+  filter, empty, header, marks, onViewing, width, place, ref,
 }: ItemListProps) {
   const mixed = source.look === 'mixed';
   const gallery = source.look === 'gallery';
-  // 本机的图文（拖进来的图片）是图片墙：只有图、原图比例
+  // 本机的图文（拖进来的图片）是图片墙：只有图、一行行对齐
   const photos = gallery && source.local === true;
   const video = source.look === 'video';
   // 公众号可以选列表里不放封面（articleLook.ts，设置「外观」里选）；一起搜的结果里照放
   const noCovers = useWechatLook() === 'rows' && source.id === 'wechat';
   const listClass = gallery ? 'item-list wall-list' : video ? 'item-list wall-list video-list' : 'item-list post-list';
   const now = useMinute();
+  const { zoom } = usePhotoZoom();
+  useEffect(() => (photos ? () => reportSteps(null) : undefined), [photos]);
+  const months = useMemo(() => (photos ? monthsOf(state, now) : undefined), [photos, state.items, state.start, state.total, now.getFullYear()]);
   if (state.items.length === 0) {
     const said =
       state.status === 'ready' && filter ? (
@@ -143,21 +152,33 @@ export function ItemList({
   };
   if (photos)
     return (
-      <CardWall
+      <RowWall
         ref={ref}
         className={listClass}
-        data={{ 'data-photos': '' }}
         label={`${source.name} 收藏`}
         header={state.start === 0 ? header : undefined}
+        onArea={listenPinch}
         rows={state.items}
         rowKey={itemKey}
-        estimate={(item, colW) => estimatePhoto(item, colW, photoMetrics(), marks !== undefined)}
+        sizeOf={photoSize}
+        width={width}
+        zoom={zoom}
+        keep={() => hoveredPhoto() ?? selectedId}
+        onSteps={reportSteps}
+        sections={months}
         place={place}
         fromStart={state.start === 0}
         onView={onView}
-        renderCard={(item, index, spot) => (
-          <ListRow className="note-card photo-card" data-card-key={spot.key} style={spot.style} {...rowProps(item, index)}>
-            <PhotoCard item={item} actions={actions} marks={marks} />
+        renderTile={(item, index, { style, key, box }) => (
+          <ListRow
+            className="note-card photo-tile"
+            data-card-key={key}
+            style={style}
+            onPointerEnter={() => hoverPhoto(item.id)}
+            onPointerLeave={() => hoverPhoto(null)}
+            {...rowProps(item, index)}
+          >
+            <PhotoTile item={item} box={box} now={now} actions={actions} marks={marks} />
           </ListRow>
         )}
       />
@@ -224,6 +245,19 @@ export function ItemList({
 const isTweet = (item: Item, source: Source) => (source.look === 'mixed' ? sourceById(item.source)?.look : source.look) === 'tweet';
 
 const itemKey = (item: Item) => item.id;
+const photoSize = (item: Item) => ({ w: item.media?.[0]?.width ?? 0, h: item.media?.[0]?.height ?? 0 });
+
+/** 图片墙的按月分段：标题里是哪个月、几张 */
+const monthsOf = (state: FeedState, now: Date) =>
+  photoMonths(state.items, now, { head: state.start === 0, tail: state.counted && state.start + state.items.length >= state.total })?.map((one) => ({
+    ...one,
+    head: (
+      <>
+        {one.text}
+        {one.count !== null && <span className="row-wall-count">{countText(one.count, ' ')} 张</span>}
+      </>
+    ),
+  }));
 
 /** 现在几点，每分钟换一次：「刚刚」「3分钟前」跟着走 */
 function useMinute(): Date {

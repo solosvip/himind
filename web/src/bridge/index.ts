@@ -98,6 +98,7 @@ export type { TidyApi, TidyChoice, TidyCounts, TidyDecision, TidyItem, TidyKind 
 export type { ImportApi, ImportPhase, OldTweetsImport } from './lib/importProtocol';
 export type { LibraryOffer } from './lib/protocol';
 export type { SetupApi } from './lib/setupApi';
+export { localOriginal, photoSrc } from './lib/localPhoto';
 export type {
   ExportApi,
   ExportFormat,

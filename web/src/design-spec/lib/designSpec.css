@@ -36,13 +36,8 @@ body {
 /* 示意图片：一张推文配图那么圆、16:9 */
 .ds-picture { width: calc(2 * var(--avatar-xl)); aspect-ratio: 16 / 9; border-radius: var(--r-block); }
 
-/* 图片墙在这里排成一排看各种卡片（墙上是几列错开排的） */
-/* 图片墙的样子：两列瀑布，列宽是真墙最窄的那一档，间距和真墙一样 */
-.ds-photos {
-  columns: 2; column-gap: var(--sp-16); width: calc(var(--card-col-min) * 2 + var(--sp-16));
-  margin: 0 0 calc(-1 * var(--sp-16)); padding: 0; list-style: none;
-}
-.ds-photos > .list-row.note-card.photo-card { position: relative; width: 100%; break-inside: avoid; margin-bottom: var(--sp-16); }
+/* 图片墙的样子：照真墙的排法摆几张，间距和真墙一样 */
+.ds-photos { position: relative; margin: 0; padding: 0; list-style: none; }
 
 /* 玻璃上的零件垫在一块浅灰上看（glass-sample：白胶囊、白搜索框靠影子从底上浮起来） */
 .ds-glass {

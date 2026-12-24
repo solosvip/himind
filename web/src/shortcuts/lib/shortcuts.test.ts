@@ -124,8 +124,8 @@ test('界面上写的键都从键表读，没有写死的', () => {
   // 防：改了键，悬停小条、菜单、⌘K 里还写着旧的
   const sources = import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/**/*.test.*', '!/src/design-spec/**', '!/src/**/fake/**'], { query: '?raw', import: 'default', eager: true });
   expect(Object.keys(sources).length).toBeGreaterThan(300);
-  // 固定的键（Esc、← →、⌘ 点选）、设计规范页的样子、不是按键的（导出图片那几种格式的说明）照写
-  const fixed = /^(Esc|←|→|⌘ 点选|体积小|兼容性好|不转换)$/;
+  // 固定的键（Esc、← →、⌘ 点选、图片的 ⌘+ ⌘-）、设计规范页的样子、不是按键的（导出图片那几种格式的说明）照写
+  const fixed = /^(Esc|←|→|⌘ 点选|⌘\+|⌘-|体积小|兼容性好|不转换)$/;
   const found = Object.entries(sources).flatMap(([file, text]) =>
     [...text.matchAll(/(?:shortcut|data-tip-key)(?:=|: )["']([^"']+)["']/g)].filter((hit) => !fixed.test(hit[1]!)).map((hit) => `${file} ${hit[1]}`),
   );

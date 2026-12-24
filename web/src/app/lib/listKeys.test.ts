@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { listKeyFor, type Focus } from './listKeys';
 
 type Mods = { meta?: boolean; alt?: boolean; shift?: boolean; ctrl?: boolean; composing?: boolean; keyCode?: number };
-const press = (code: string, key: string, focus: Focus = 'other', mods: Mods = {}) =>
+const press = (code: string, key: string, focus: Focus = 'other', mods: Mods = {}, wall = false) =>
   listKeyFor(
     {
       code,
@@ -17,7 +17,20 @@ const press = (code: string, key: string, focus: Focus = 'other', mods: Mods = {
       keyCode: mods.keyCode ?? 0,
     },
     focus,
+    wall,
   );
+
+test('← → 和 ⌘+ ⌘- ⌘0 只在图片墙上认，别的列表里留给浏览器', () => {
+  const wall = (code: string, mods: Mods = {}) => press(code, code, 'other', mods, true);
+  expect([wall('ArrowLeft'), wall('ArrowRight'), wall('ArrowDown')]).toEqual(['prev', 'next', 'down']);
+  expect([wall('Equal', { meta: true }), wall('Equal', { meta: true, shift: true }), wall('Minus', { meta: true }), wall('Digit0', { meta: true })]).toEqual([
+    'larger', 'larger', 'smaller', 'normal',
+  ]);
+  expect(press('ArrowLeft', 'ArrowLeft')).toBeNull();
+  expect(press('Equal', '=', 'other', { meta: true })).toBeNull();
+  // 滑块上的方向键归滑块
+  expect(press('ArrowRight', 'ArrowRight', 'arrows', {}, true)).toBeNull();
+});
 
 test('↑↓ 和 J K 换着看，空格开关详情，↩ 打开', () => {
   expect(press('ArrowDown', 'ArrowDown')).toBe('down');

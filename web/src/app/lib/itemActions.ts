@@ -5,7 +5,7 @@
 // 对哪几条（第 16 张工单）：多选着时按键、批量工具栏对选着的那几条；行上的按钮、右键点的是选着的那几条里的一条也对那几条，
 // 点的是没选着的那条只对它（右键时它外面一圈框，选中不变）。不是多选时按键对选中的那条（详情开着的那条，关上以后还选着的那条）。
 import type { Item, MediaFiles, WindowShell } from '../../bridge';
-import { findItem, type FeedState, type RowActions } from '../../item-list';
+import { findItem, zoomBy, zoomTo, type FeedState, type RowActions } from '../../item-list';
 import { downloadItems, exportItems, filesOf, removeItemFiles } from '../../media-files';
 import { openMenu, type MenuAnchor, type MenuEntry } from '../../parts';
 import { openSaveToLibrary } from '../../save-to-library';
@@ -68,6 +68,8 @@ export function itemActions(input: ItemActionsInput) {
 
   const listKey = (which: ListKey) => {
     if (isStep(which)) onStep();
+    if (which === 'normal') return zoomTo('start');
+    if (which === 'larger' || which === 'smaller') return zoomBy(which === 'larger' ? 1 : -1);
     // O 只对一条：开着的那条的原帖
     if (which === 'original') {
       const open = findItem(items, detail);

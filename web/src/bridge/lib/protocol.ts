@@ -219,6 +219,8 @@ export interface Media {
   height: number;
   thumb: string | null;
   gone?: true;
+  /** 拖进来的动图（GIF）：图片墙上写「GIF」、指到了才动 */
+  moving?: true;
 }
 
 /** 互动数：哪一项拿不到是 null */
@@ -261,7 +263,7 @@ export interface WireItem {
   /** 下面几样是第 09 张第三段加的：旧后台不给，按没有读 */
   author_name?: string;
   avatar?: string | null;
-  media?: { kind: 'image' | 'clip' | 'video'; width: number; height: number; thumb: string | null }[];
+  media?: { kind: 'image' | 'clip' | 'video'; width: number; height: number; thumb: string | null; moving?: true }[];
   stats?: { replies: number | null; reposts: number | null; likes: number | null; views: number | null } | null;
   /** 第 24 张加的：旧后台不给，按已有内容读 */
   needs_completion?: boolean;
@@ -424,8 +426,10 @@ function parseMedia(value: unknown): Media[] | null {
   for (const raw of value) {
     if (!isFields(raw) || !isSize(raw.width) || !isSize(raw.height)) return null;
     const kind = MEDIA_KINDS.find((known) => known === raw.kind);
-    if (!kind || (raw.thumb !== null && typeof raw.thumb !== 'string') || (raw.gone !== undefined && typeof raw.gone !== 'boolean')) return null;
-    media.push({ kind, width: raw.width, height: raw.height, thumb: raw.thumb, ...(raw.gone === true && { gone: true as const }) });
+    const flags = [raw.gone, raw.moving].every((one) => one === undefined || typeof one === 'boolean');
+    if (!kind || !flags || (raw.thumb !== null && typeof raw.thumb !== 'string')) return null;
+    const [gone, moving] = [raw.gone === true && { gone: true as const }, raw.moving === true && { moving: true as const }];
+    media.push({ kind, width: raw.width, height: raw.height, thumb: raw.thumb, ...gone, ...moving });
   }
   return media;
 }
