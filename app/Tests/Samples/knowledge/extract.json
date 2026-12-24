@@ -6,7 +6,7 @@
       "checked": ["d0000000001", "d0000000002"],
       "why": "讲了能照做的步骤",
       "split": [{ "direction": "d0000000001", "entries": 3 }],
-      "note": "这条视频还没转成文字，开始后先转成文字，再拆"
+      "note": "这条视频还没转成文字，开始后先转成文字，再拆解"
     },
     { "checked": ["d0000000001"], "cannot": "未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择" }
   ],
@@ -22,13 +22,13 @@
       {
         "id": "j0000000013", "key": "x/124", "title": "磨豆机怎么选", "directions": ["d0000000001"],
         "state": "queued", "ahead": 1, "at": "2026-12-20T02:29:00Z",
-        "waits": "模型太忙，稍后自动继续", "until": "2026-12-20T02:29:30Z"
+        "waits": "模型繁忙，稍后自动继续", "until": "2026-12-20T02:29:30Z"
       },
       {
         "id": "j0000000014", "key": "x/125", "title": "今天天气不错", "directions": ["d0000000001", "d0000000002"],
         "state": "done", "at": "2026-12-20T02:20:00Z",
         "nothing": [{ "direction": "d0000000001", "why": "只是打招呼" }],
-        "missed": [{ "direction": "d0000000002", "why": "AI 回的内容读不懂", "heard": true }],
+        "missed": [{ "direction": "d0000000002", "why": "无法识别 AI 的回复", "heard": true }],
         "dropped": [{ "direction": "d0000000001", "text": "冷水泡一夜", "why": "原文中没有这一处" }],
         "unseen": 2, "unheard": 1
       },
@@ -52,6 +52,6 @@
       "dropped": [{ "text": "冷水泡一夜", "why": "原文中没有这一处" }]
     },
     { "state": "done", "entries": [], "none": "只是打招呼" },
-    { "state": "failed", "why": "AI 回的内容读不懂" }
+    { "state": "failed", "why": "无法识别 AI 的回复" }
   ]
 }

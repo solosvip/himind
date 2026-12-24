@@ -1,8 +1,10 @@
-// 进度窗口里的一件：哪一条、现在在干什么、拆出了什么；停下、重试、看 AI 回了什么。
+// 进度窗口里的一件：哪一条、现在在干什么、拆出了什么；停止、重试、看 AI 回了什么。长进了哪个主题、几句待归类那两种行点得过去。
 import { useState } from 'react';
 import type { ExtractJob, Result, WindowShell } from '../../bridge';
+import { Icon } from '../../icons';
 import { Button, Disclosure, showToast, StatusDot, type DotState } from '../../parts';
-import { isRunning, isStuck, resultLines, stateLine } from './progress';
+import { leafPath } from '../../strands';
+import { isRunning, isStuck, resultLines, settingsFor, stateLine, type ResultLine } from './progress';
 
 const dotOf = (job: ExtractJob): DotState | null =>
   job.state === 'failed' || isStuck(job) ? 'failed' : job.state === 'queued' ? 'waiting' : isRunning(job) ? 'running' : null;
@@ -25,11 +27,34 @@ function Heard({ shell, job, direction, name }: { shell: WindowShell; job: strin
   );
 }
 
-export function JobRow({ shell, job, nameOf, openSettings }: {
+/** 进度窗口里点得过去的、点不过去的几种结果 */
+function Result({ line, openTopic, openWaiting }: { line: ResultLine; openTopic(id: string): void; openWaiting(): void }) {
+  if (line.kind === 'note') return <li className="save-job-note">{line.text}</li>;
+  const topic = line.kind === 'topic';
+  return (
+    <li>
+      <button type="button" className="save-go part-focus" data-go={line.kind} onClick={() => (topic ? openTopic(line.id) : openWaiting())}>
+        {topic ? (
+          <svg className="save-leaf" viewBox="-8 -14 16 16" aria-hidden>
+            <path d={leafPath(12)} />
+          </svg>
+        ) : (
+          <Icon name="inbox" size="sm" />
+        )}
+        <span className="save-go-name">{topic ? line.name : `${line.count} 句待归类`}</span>
+        {topic && <span className="save-go-note">{line.did}</span>}
+      </button>
+    </li>
+  );
+}
+
+export function JobRow({ shell, job, nameOf, openSettings, openTopic, openWaiting }: {
   shell: WindowShell;
   job: ExtractJob;
   nameOf(direction: string): string;
-  openSettings(): void;
+  openSettings(tab: string): void;
+  openTopic(id: string): void;
+  openWaiting(): void;
 }) {
   const [busy, setBusy] = useState(false);
   const dot = dotOf(job);
@@ -47,7 +72,7 @@ export function JobRow({ shell, job, nameOf, openSettings }: {
         <span className="save-job-title">{job.title}</span>
         {isRunning(job) && !isStuck(job) && (
           <Button size="sm" variant="plain" busy={busy} onClick={() => void act(() => shell.extract.cancel(job.id))}>
-            停下
+            停止
           </Button>
         )}
         {again && (
@@ -59,16 +84,16 @@ export function JobRow({ shell, job, nameOf, openSettings }: {
       <p className="save-job-state" data-tone={dot === 'failed' ? 'error' : undefined}>
         {dot && <StatusDot state={dot} />}
         {stateLine(job, nameOf)}
-        {isStuck(job) && job.why?.includes('设置') && (
-          <Button size="sm" variant="plain" onClick={openSettings}>
+        {isStuck(job) && (
+          <Button size="sm" variant="plain" onClick={() => openSettings(settingsFor(job.why ?? ''))}>
             前往设置
           </Button>
         )}
       </p>
       {lines.length > 0 && (
         <ul className="save-job-results">
-          {lines.map((line) => (
-            <li key={line}>{line}</li>
+          {lines.map((line, at) => (
+            <Result key={at} line={line} openTopic={openTopic} openWaiting={openWaiting} />
           ))}
         </ul>
       )}

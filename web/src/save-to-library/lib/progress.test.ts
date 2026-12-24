@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExtractJob } from '../../bridge';
-import { announcement, justFinished, resultLines, stateLine, summary } from './progress';
+import { announcement, justFinished, resultLines, settingsFor, stateLine, summary } from './progress';
 
 const job = (over: Partial<ExtractJob> = {}): ExtractJob => ({
   id: 'j1', key: 'x/1', title: '手冲咖啡怎么冲', directions: ['d1'], state: 'splitting', at: '2026-12-20T02:28:00Z', ahead: 0,
@@ -22,29 +22,48 @@ describe('这一件现在说什么', () => {
     expect(stateLine(job({ state: 'queued', ahead: 2 }), names)).toBe('排队中，前面 2 条');
     expect(stateLine(job({ state: 'reading' }), names)).toBe('正在识别图片中的文字');
     expect(stateLine(job({ doing: 'd2' }), names)).toBe('正在拆解：提示词');
-    expect(stateLine(job({ waits: '模型太忙，稍后自动继续' }), names)).toBe('模型太忙，稍后自动继续');
+    expect(stateLine(job({ waits: '模型繁忙，稍后自动继续' }), names)).toBe('模型繁忙，稍后自动继续');
     expect(stateLine(job({ state: 'queued', why: '余额不足' }), names)).toBe('已暂停：余额不足');
-    expect(stateLine(job({ state: 'done', made: [{ direction: 'd1', entries: 3 }] }), names)).toBe('已拆出 3 条');
+    expect(stateLine(job({ state: 'done', made: [{ direction: 'd1', entries: 3 }, { direction: 'd2', entries: 2 }] }), names))
+      .toBe('已拆出 5 条：知识点 3 条、提示词 2 条');
     expect(stateLine(job({ state: 'done' }), names)).toBe('没有可拆出的内容');
     expect(stateLine(job({ state: 'failed', why: '密钥不对' }), names)).toBe('拆解失败：密钥不对');
     expect(stateLine(job({ state: 'canceled', why: '收藏已移到最近删除' }), names)).toBe('已停止：收藏已移到最近删除');
   });
 
-  it('结果一行一样：拆出几条、哪个没有可拆的、哪个没拆成、长进哪里、几句待归类、没看到的图和视频', () => {
+  it('下面几行：长进哪个主题、几句待归类排在前面（点得过去），没有可拆的、没看到的图和视频跟在后面', () => {
     const done = job({
       state: 'done', made: [{ direction: 'd1', entries: 3 }], nothing: [{ direction: 'd2', why: '没有提示词' }], waiting: 2, unseen: 1,
       grew: [{ topic: { id: 'n1', name: '手冲发酸怎么调' }, did: '补了一段水温' }],
     });
     expect(resultLines(done, names)).toEqual([
-      '知识点 3 条', '提示词没有可拆出的内容：没有提示词', '已补充到「手冲发酸怎么调」：补了一段水温', '2 句待归类', '1 张图片不在这台电脑上，图中文字未识别',
+      { kind: 'topic', id: 'n1', name: '手冲发酸怎么调', did: '补了一段水温' },
+      { kind: 'waiting', count: 2 },
+      { kind: 'note', text: '提示词没有可拆出的内容：没有提示词' },
+      { kind: 'note', text: '1 张图片不在这台电脑上，图中文字未识别' },
     ]);
   });
 
+  it('没做完就没拆成的：已经拆出来的那几个方向照写', () => {
+    const failed = job({ state: 'failed', why: '回复太长', made: [{ direction: 'd1', entries: 3 }] });
+    expect(resultLines(failed, names)).toEqual([{ kind: 'note', text: '知识点 3 条' }]);
+  });
+
   it('整件没拆成、几个方向原因一样：上面那一行说过了，不一个方向再说一遍；原因不一样的照写', () => {
-    const same = { direction: 'd1', why: 'AI 回的内容读不懂', heard: true };
+    const same = { direction: 'd1', why: '无法识别 AI 的回复', heard: true };
     const other = { direction: 'd2', why: '回复太长', heard: false };
     const failed = job({ state: 'failed', why: same.why, missed: [same, other] });
-    expect(resultLines(failed, names)).toEqual(['提示词拆解失败：回复太长']);
+    expect(resultLines(failed, names)).toEqual([{ kind: 'note', text: '提示词拆解失败：回复太长' }]);
+  });
+});
+
+describe('整队停住时去设置哪一页', () => {
+  it('后台会说的那几句：没选模型、余额不足去「AI 功能」，密钥、地址不对的去「模型」', () => {
+    expect(settingsFor('未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择')).toBe('AI 功能');
+    expect(settingsFor('所选模型的账户余额不足')).toBe('AI 功能');
+    expect(settingsFor('读不出所选模型的密钥')).toBe('AI 功能');
+    expect(settingsFor('所选模型的密钥不对或没有权限，请到设置的「模型」里检查')).toBe('模型');
+    expect(settingsFor('所选模型的接口地址或模型名不对，请到设置的「模型」里检查')).toBe('模型');
   });
 });
 

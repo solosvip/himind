@@ -35,7 +35,7 @@ const job = record({
   ahead: withDefault(count, 0),
   /** 正在拆哪个方向 */
   doing: maybe(text),
-  /** 在等、自己会好的（「模型太忙，稍后自动继续」），知道几点接着做的带 until */
+  /** 在等、自己会好的（「模型繁忙，稍后自动继续」），知道几点接着做的带 until */
   waits: maybe(text),
   until: maybe(time),
   /** queued 带着：整队停在这里要用户改；failed 带着：没拆成；canceled 有时带：为什么停的 */

@@ -10,6 +10,7 @@ import { floatStore } from '../float/floatStore';
 import { tokenMs, tokenPx, tokenText } from '../cssToken';
 import { animate } from '../motion';
 import { sheetOpened } from './sheetOpen';
+import { useScrollEdges } from './useScrollEdges';
 import './sheet.css';
 import { isComposing } from '../composing';
 
@@ -35,10 +36,12 @@ export function Sheet({ open, onClose, title, aside, foot, width = 'normal', ste
   const [shown, setShown] = useState(open);
   const wrap = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const middle = useRef<HTMLDivElement>(null);
   const was = useRef<Element | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
   if (open && !shown) setShown(true);
+  useScrollEdges(panel, middle, shown);
 
   // 打开：记下原来的焦点、焦点放进窗口、滑下来
   useLayoutEffect(() => {
@@ -120,7 +123,7 @@ export function Sheet({ open, onClose, title, aside, foot, width = 'normal', ste
           <div className="sheet-title">{title}</div>
           {aside}
         </div>
-        <div className={bodyClassName ? `sheet-body ${bodyClassName}` : 'sheet-body'}>{children}</div>
+        <div ref={middle} className={bodyClassName ? `sheet-body ${bodyClassName}` : 'sheet-body'}>{children}</div>
         <div className="sheet-foot">{foot}</div>
       </div>
     </div>,

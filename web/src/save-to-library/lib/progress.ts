@@ -9,6 +9,10 @@ export const isRunning = (job: ExtractJob) => RUNNING.has(job.state);
 export const isStuck = (job: ExtractJob) => job.state === 'queued' && job.why !== null;
 
 const total = (job: ExtractJob) => job.made.reduce((sum, one) => sum + one.entries, 0);
+const made = (job: ExtractJob, nameOf: NameOf) => job.made.map((one) => `${nameOf(one.direction)} ${one.entries} 条`);
+
+/** 整队停住时该去设置的哪一页：话里说了「模型」的去那一页，别的（没选模型、余额）去「AI 功能」 */
+export const settingsFor = (why: string) => (why.includes('「模型」') ? '模型' : 'AI 功能');
 
 export interface Summary {
   /** 正在做的几件（停住的不算） */
@@ -33,7 +37,7 @@ const clock = (at: string) => new Date(at).toLocaleTimeString('zh-CN', { hour: '
 export function stateLine(job: ExtractJob, nameOf: NameOf): string {
   if (job.state === 'failed') return `拆解失败：${job.why ?? '原因未知'}`;
   if (job.state === 'canceled') return job.why ? `已停止：${job.why}` : '已停止';
-  if (job.state === 'done') return total(job) ? `已拆出 ${total(job)} 条` : '没有可拆出的内容';
+  if (job.state === 'done') return total(job) ? `已拆出 ${total(job)} 条：${made(job, nameOf).join('、')}` : '没有可拆出的内容';
   if (isStuck(job)) return `已暂停：${job.why}`;
   if (job.waits) return job.until ? `${job.waits}（${clock(job.until)}）` : job.waits;
   if (job.state === 'queued') return job.ahead ? `排队中，前面 ${job.ahead} 条` : '排队中';
@@ -42,17 +46,26 @@ export function stateLine(job: ExtractJob, nameOf: NameOf): string {
   return job.doing ? `正在拆解：${nameOf(job.doing)}` : '正在拆解';
 }
 
-/** 做完（或做到一半）了哪些：一行一样 */
-export function resultLines(job: ExtractJob, nameOf: NameOf): string[] {
-  return [
-    ...job.made.map((one) => `${nameOf(one.direction)} ${one.entries} 条`),
+/** 下面一行一样：长进哪个主题、几句待归类（这两种点得过去），别的只是说一声 */
+export type ResultLine =
+  | { kind: 'topic'; id: string; name: string; did: string }
+  | { kind: 'waiting'; count: number }
+  | { kind: 'note'; text: string };
+
+export function resultLines(job: ExtractJob, nameOf: NameOf): ResultLine[] {
+  const notes = [
+    // 做完了的上面那一句已经说了各拆出几条
+    ...(job.state === 'done' ? [] : made(job, nameOf)),
     ...job.nothing.map((one) => `${nameOf(one.direction)}没有可拆出的内容：${one.why}`),
     // 整件没拆成、原因和上面那一行一样的，不再一个方向说一遍
     ...job.missed.filter((one) => !(job.state === 'failed' && one.why === job.why)).map((one) => `${nameOf(one.direction)}拆解失败：${one.why}`),
-    ...job.grew.map((one) => `已补充到「${one.topic.name}」：${one.did}`),
-    ...(job.waiting ? [`${job.waiting} 句待归类`] : []),
     ...(job.unseen ? [`${job.unseen} 张图片不在这台电脑上，图中文字未识别`] : []),
     ...(job.unheard ? [`${job.unheard} 段视频没有文字稿，其中的内容未读取`] : []),
+  ];
+  return [
+    ...job.grew.map((one) => ({ kind: 'topic' as const, id: one.topic.id, name: one.topic.name, did: one.did })),
+    ...(job.waiting ? [{ kind: 'waiting' as const, count: job.waiting }] : []),
+    ...notes.map((text) => ({ kind: 'note' as const, text })),
   ];
 }
 

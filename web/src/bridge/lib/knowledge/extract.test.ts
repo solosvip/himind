@@ -16,7 +16,7 @@ describe('拆解的消息：后台给的样例都读得懂', () => {
     expect(started(sample.started)!.jobs).toEqual([{ id: 'j0000000012', key: 'x/123' }]);
     const [splitting, queued, done, failed] = jobs(sample.jobs)!.jobs;
     expect(splitting).toMatchObject({ state: 'splitting', doing: 'd0000000002', made: [{ direction: 'd0000000001', entries: 3 }], ahead: 0 });
-    expect(queued).toMatchObject({ state: 'queued', ahead: 1, waits: '模型太忙，稍后自动继续', made: [] });
+    expect(queued).toMatchObject({ state: 'queued', ahead: 1, waits: '模型繁忙，稍后自动继续', made: [] });
     expect(done!.nothing).toEqual([{ direction: 'd0000000001', why: '只是打招呼' }]);
     expect(done!.missed[0]).toMatchObject({ heard: true });
     expect(done!.dropped[0]).toMatchObject({ text: '冷水泡一夜' });
@@ -40,6 +40,6 @@ describe('拆解的消息：后台给的样例都读得懂', () => {
     expect(done!.entries[0]).toMatchObject({ title: '磨粗细看滴得快慢', claims: [] });
     expect(done!.dropped[0]).toMatchObject({ direction: null });
     expect(nothing).toMatchObject({ state: 'done', entries: [], none: '只是打招呼' });
-    expect(failed).toMatchObject({ state: 'failed', why: 'AI 回的内容读不懂' });
+    expect(failed).toMatchObject({ state: 'failed', why: '无法识别 AI 的回复' });
   });
 });

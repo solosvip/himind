@@ -7,6 +7,7 @@ import { Button, CheckRow, Sheet, StatusDot } from '../../parts';
 import { sourceById } from '../../sources';
 import { expectJobs } from './announce';
 import { emptyChoice, isChecked, picked, suggest, toggle } from './choose';
+import { settingsFor } from './progress';
 import { closeSave, keyOf, saving } from './saveStore';
 import { usePlan } from './usePlan';
 import { useSaveDirections } from './useSaveDirections';
@@ -14,24 +15,21 @@ import './saveSheet.css';
 
 const titleOf = (item: Item) => item.lead.split('\n')[0]?.trim() || '（无文字）';
 
-export function SaveSheet({ shell, openSettings, openDirections }: {
+export function SaveSheet({ shell, openSettings }: {
   shell: WindowShell;
-  /** 去设置里选模型 */
-  openSettings(): void;
-  /** 一个开着的方向都没有时，去设置里开 */
-  openDirections(): void;
+  /** 去设置里的一页：选模型、开拆解方向 */
+  openSettings(tab: string): void;
 }) {
   const items = useSyncExternalStore(saving.subscribe, saving.get);
-  const directions = useSaveDirections(shell, items !== null);
   // 收上去的那几帧还照原来的画
   const last = useRef(items);
   if (items) last.current = items;
   const shown = last.current;
+  const directions = useSaveDirections(shell, shown !== null);
   const [choice, setChoice] = useState(emptyChoice);
   const [starting, setStarting] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  const keys = items ? items.map((item) => keyOf(item)!) : null;
-  const { plan, error } = usePlan(shell, keys);
+  const { plan, error } = usePlan(shell, items);
 
   useEffect(() => {
     if (!items) return;
@@ -43,15 +41,17 @@ export function SaveSheet({ shell, openSettings, openDirections }: {
     if (plan) setChoice((now) => suggest(now, plan.checked));
   }, [plan]);
 
-  const open = directions?.filter((one) => one.on) ?? [];
+  const open = directions.list?.filter((one) => one.on) ?? [];
   const chosen = picked(choice, open);
-  const none = directions !== undefined && !open.length;
+  const none = directions.list !== undefined && !open.length;
+  // 方向和默认勾哪几个都要到了才亮出来：打开以后窗口不自己长高
+  const ready = !directions.loading && (plan !== null || error !== null);
   const cannot = none ? '没有开启的拆解方向' : (plan?.cannot ?? null);
   const start = async () => {
-    if (!keys) return;
+    if (!items) return;
     setStarting(true);
     setRefused(null);
-    const done = await shell.extract.start(keys, chosen);
+    const done = await shell.extract.start(items.map((item) => keyOf(item)!), chosen);
     setStarting(false);
     if (!done.ok) return setRefused(done.message);
     expectJobs(shell, done.value.jobs.map((job) => job.id));
@@ -59,7 +59,7 @@ export function SaveSheet({ shell, openSettings, openDirections }: {
   };
   const settings = () => {
     closeSave();
-    (none ? openDirections : openSettings)();
+    openSettings(none ? '知识库' : settingsFor(cannot ?? ''));
   };
 
   if (!shown) return null;
@@ -67,7 +67,7 @@ export function SaveSheet({ shell, openSettings, openDirections }: {
   const failed = refused ?? error;
   return (
     <Sheet
-      open={items !== null}
+      open={items !== null && ready}
       onClose={closeSave}
       title="存到知识库"
       width="narrow"
@@ -75,7 +75,7 @@ export function SaveSheet({ shell, openSettings, openDirections }: {
         <>
           <span className="sheet-note save-why" data-tone={failed && !cannot ? 'error' : undefined}>
             {cannot ?? failed}
-            {(none || cannot?.includes('设置')) && (
+            {cannot && (
               <Button size="sm" variant="plain" onClick={settings}>
                 前往设置
               </Button>
@@ -100,6 +100,7 @@ export function SaveSheet({ shell, openSettings, openDirections }: {
               key={direction.id}
               className="save-row"
               data-direction={direction.id}
+              data-tip={direction.when}
               checked={isChecked(choice, direction.id)}
               onChange={(next) => setChoice((now) => toggle(now, direction.id, next))}
             >
@@ -110,18 +111,17 @@ export function SaveSheet({ shell, openSettings, openDirections }: {
           );
         })}
       </div>
-      {(plan?.thinking || plan?.why) && (
-        <p className="save-line" data-line="why" aria-live="polite">
-          {plan.thinking ? (
-            <>
-              <StatusDot state="running" />
-              正在挑选方向
-            </>
-          ) : (
-            plan.why
-          )}
-        </p>
-      )}
+      {/* 这一行一开始就占着位置：「为什么」是后来才有的 */}
+      <p className="save-line" data-line="why" aria-live="polite">
+        {plan?.thinking ? (
+          <>
+            <StatusDot state="running" />
+            正在挑选方向
+          </>
+        ) : (
+          plan?.why
+        )}
+      </p>
       {plan?.note && (
         <p className="save-line" data-line="note">
           <Icon name="info" size="sm" />

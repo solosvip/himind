@@ -58,8 +58,16 @@ ab eval "$pace.hold('extractPlan'); $S.hit('KeyL', 'l')" >/dev/null
 expect "按 L：小窗开了，焦点在里面，先照默认勾、写着在挑" "$K.title() === '存到知识库' && $K.sheet().contains(document.activeElement) && $K.checked() === '知识点' && \
   $K.why().includes('正在挑选')"
 check "开着的方向一行一个（五个），「开始」能点（防：等建议时点不了）" "$K.checks().length === 5 && !$K.start().disabled"
+ab wait --fn "!window.__shell.animating()" >/dev/null 2>&1 || true
+ab eval "window.__tall = $K.sheet().offsetHeight" >/dev/null
 ab eval "$pace.release('extractPlan')" >/dev/null
 expect "想好了：多勾上「提示词」，底下一句为什么" "$K.checked() === '知识点,提示词' && $K.why().includes('讲了能照做的步骤')"
+check "打开以后窗口没有自己长高（防：名单和「为什么」晚到，按钮往下跳）" "$K.sheet().offsetHeight === window.__tall"
+from=$(ab eval "$K.xy($S.\$('.sheet .save-name'))"); from=${from//\"/}
+ab mouse move ${from% *} ${from#* } >/dev/null
+expect "停在一个方向上：说它适用什么内容（防：第一次用不知道会拆出什么）" \
+  "!!$S.\$('.save-row').dataset.tip && document.querySelector('.tooltip[data-on]')?.textContent === $S.\$('.save-row').dataset.tip"
+ab mouse move 700 880 >/dev/null
 check "标题、要存的那条、勾选框、底下那句左边对齐；几个方向的名字也对齐（防：差几个像素参差不齐）" \
   "(() => { const x = (s) => document.querySelector(s).getBoundingClientRect().left;
   const want = x('.sheet .sheet-title'), names = [...document.querySelectorAll('.sheet .save-name')].map((el) => el.getBoundingClientRect().left);
@@ -87,6 +95,15 @@ snap save-cannot-1440
 ab eval "[...$K.sheet().querySelectorAll('button')].find((b) => b.textContent === '前往设置').click()" >/dev/null
 expect "点「前往设置」：窗口关掉，到设置的「AI 功能」" "!$K.sheet() && $S.\$('.set-nav [data-tab=\"AI 功能\"]')?.getAttribute('aria-current') === 'page'"
 
+for why in '所选模型的密钥不对或没有权限，请到设置的「模型」里检查|模型' '所选模型的账户余额不足|AI 功能' '读不出所选模型的密钥|AI 功能'; do
+  open_save
+  ab eval "$K.fake().cannot = '${why%|*}'; $S.hit('KeyL', 'l')" >/dev/null
+  ab wait --fn "!!document.querySelector('.sheet .save-why button')" >/dev/null 2>&1 || true
+  ab eval "$S.\$('.sheet .save-why button')?.click()" >/dev/null
+  expect "「${why%|*}」：有「前往设置」，去「${why#*|}」（防：后台换个说法按钮就没了）" \
+    "!$K.sheet() && $S.\$('.set-nav [data-tab=\"${why#*|}\"]')?.getAttribute('aria-current') === 'page'"
+done
+
 for size in 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   open_shell "?sources=all"
@@ -99,7 +116,15 @@ for size in 1100x700 520x400; do
   "(() => { const s = document.querySelector('.sheet').getBoundingClientRect(), \
   b = document.querySelector('.sheet-foot [data-variant=primary]').getBoundingClientRect(); return s.top >= 0 && s.left >= 0 && \
   s.right <= innerWidth && b.bottom <= innerHeight && b.bottom <= s.bottom; })()"
+  check "$size：名单下面还有东西时按钮上面一根线，放得下就没有（防：露一半看不出能往下滚）" \
+  "(() => { const s = document.querySelector('.sheet'), b = s.querySelector('.sheet-body'), more = b.scrollHeight - b.clientHeight > 1; \
+  return s.hasAttribute('data-below') === more && (getComputedStyle(s.querySelector('.sheet-foot')).boxShadow !== 'none') === more; })()"
   snap save-sheet-${size%x*}
+  if [[ $size == 520x400 ]]; then
+    ab eval "document.querySelector('.sheet-body').scrollTop = 9999" >/dev/null
+    expect "滚到底：下面的线没了，页头下沿出一根" \
+      "!document.querySelector('.sheet').hasAttribute('data-below') && document.querySelector('.sheet').hasAttribute('data-above')"
+  fi
 done
 ab set viewport 1440 900 >/dev/null
 no_page_errors "存到知识库：小窗"
@@ -115,13 +140,22 @@ ab eval "$S.\$('.sb-task').click()" >/dev/null
 expect "点侧栏那一块：菜单里有「查看拆解进度」" "$K.menu().includes('查看拆解进度')"
 ab eval "$K.pick('查看拆解进度')" >/dev/null
 expect "进度窗口：这一条排着队" "$K.title() === '拆解进度' && !!$K.job() && $K.jobState() === '排队中'"
+check "没做完：按钮写「关闭」不是蓝的，左边说关了也接着做，这一件能「停止」（防：以为点完成就停了）" \
+  "$S.\$('.sheet-foot button').textContent === '关闭' && $S.\$('.sheet-foot button').dataset.variant !== 'primary' && \
+  $S.\$('.sheet-foot .sheet-note').textContent === '关闭窗口后，拆解将在后台继续' && [...$K.job().querySelectorAll('button')].some((b) => b.textContent === '停止')"
 ab eval "$pace.step('extract')" >/dev/null
 expect "走一步：在认图里的字" "$K.jobState() === '正在识别图片中的文字'"
 ab eval "$pace.step('extract')" >/dev/null
 expect "再走一步：写着在拆哪个方向" "$K.jobState() === '正在拆解：知识点'"
 snap save-progress-running-1440
 ab eval "$pace.release('extract')" >/dev/null
-expect "走完：写拆出几条，下面一行一样：哪个方向几条、长进哪个主题、几句待归类" "$K.jobState() === '已拆出 5 条' && $S.\$\$('.sheet .save-job-results li').length >= 4"
+expect "走完：一句写完拆出几条，下面长进哪个主题一行、几句待归类一行" "$K.jobState() === '已拆出 5 条：知识点 3 条、提示词 2 条' && \
+  $S.\$\$('.sheet .save-go').map((b) => b.dataset.go).join() === 'topic,waiting' && $S.\$('.sheet [data-go=waiting]').textContent === '2 句待归类'"
+check "做完了：按钮写「完成」，左边不说话" "$S.\$('.sheet-foot button').textContent === '完成' && $S.\$('.sheet-foot button').dataset.variant === 'primary' && \
+  $S.\$('.sheet-foot .sheet-note').textContent === ''"
+check "点得过去的行和小窗里勾选的行一样高，图标、正文左边对齐标题（防：几行参差不齐）" \
+  "(() => { const x = (el) => el.getBoundingClientRect().left, want = x($S.\$('.sheet .sheet-title')); \
+  return $S.\$\$('.sheet .save-go').every((b) => Math.abs(x(b.firstElementChild) - want) < 0.5 && b.offsetHeight === 40); })()"
 expect "右下角说「已补充到「…」」，带「查看」" "$K.toasts().some((t) => t.startsWith('已补充到「')) && !!$S.\$('.toast .toast-action')"
 snap save-progress-done-1440
 ab eval "$K.esc()" >/dev/null
@@ -177,14 +211,15 @@ expect "（小窗挑好了）" "$K.checked() === '知识点,提示词'"
 ab eval "$K.start().click()" >/dev/null
 expect "没拆成：侧栏写「1 条拆解失败」，右下角说一声" "$K.tasks() === '1 条拆解失败' && $K.toasts().some((t) => t.endsWith('拆解失败'))"
 ab eval "$K.toastAct('「', '查看')" >/dev/null
-expect "点「查看」：进度窗口写为什么没拆成，有「重试」" "$K.jobState() === '拆解失败：AI 回的内容读不懂' && [...$K.job().querySelectorAll('button')].some((b) => b.textContent === '重试')"
+expect "点「查看」：进度窗口写为什么没拆成，有「重试」" "$K.jobState() === '拆解失败：无法识别 AI 的回复' && [...$K.job().querySelectorAll('button')].some((b) => b.textContent === '重试')"
 expect "打开过进度窗口：侧栏不再红着（防：看过了还一直挂着）" "$K.tasks() === ''"
 ab eval "[...$K.job().querySelectorAll('button')].find((b) => b.textContent.startsWith('查看 AI 的回复')).click()" >/dev/null
 expect "读不懂的能看 AI 回了什么" "$S.\$('.sheet .save-heard-text')?.textContent.includes('我来看看')"
 snap save-progress-failed-1440
 ab eval "[...$K.job().querySelectorAll('button')].find((b) => b.textContent === '重试').click()" >/dev/null
-expect "重试：这一件换成新的，走完了" "$K.jobState() === '已拆出 5 条' && $K.fake().jobs.length === 1"
-ab eval "$K.esc()" >/dev/null
+expect "重试：这一件换成新的，走完了" "$K.jobState().startsWith('已拆出 5 条：') && $K.fake().jobs.length === 1"
+ab eval "$S.\$('.sheet [data-go=topic]').click()" >/dev/null
+expect "点长进去的主题那一行：关了窗口，到那个主题的页面" "!$K.sheet() && !!document.querySelector('.tp-art h1')"
 
 open_save
 ab eval "$K.fake().next = 'stuck'; $S.hit('KeyL', 'l')" >/dev/null

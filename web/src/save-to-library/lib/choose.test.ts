@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { emptyChoice, isChecked, picked, suggest, toggle, type SaveDirection } from './choose';
 
 const directions: SaveDirection[] = [
-  { id: 'd1', name: '知识点', icon: 'book', on: true },
-  { id: 'd2', name: '提示词', icon: 'book', on: true },
-  { id: 'd3', name: '关掉的', icon: 'book', on: false },
+  { id: 'd1', name: '知识点', icon: 'book', on: true, when: '' },
+  { id: 'd2', name: '提示词', icon: 'book', on: true, when: '' },
+  { id: 'd3', name: '关掉的', icon: 'book', on: false, when: '' },
 ];
 
 describe('小窗里勾哪几样', () => {

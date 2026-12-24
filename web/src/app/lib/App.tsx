@@ -213,7 +213,8 @@ export function App({ shell }: { shell: WindowShell }) {
     else browse.clear();
   };
   const openSettings = () => navGo(settingsHome(shell.later), { root: true });
-  const pickModel = () => navGo(settingsTab('AI 功能', shell.later), { root: true });
+  const openTab = (tab: string) => navGo(settingsTab(tab, shell.later), { root: true });
+  const pickModel = () => openTab('AI 功能');
   const splitFits = layoutWith(sidebarWanted, true).mode === 'split';
   const browse = useBrowse({ feed, items: fresh, nav: itemNav, here, listed, splitFits, mode: layout.mode, motion, closeDetail });
   const picking = usePicking({ items, here, listed, detail: itemNav.detail, browse });
@@ -479,8 +480,8 @@ export function App({ shell }: { shell: WindowShell }) {
       <SwipeNav can={(dir) => canGo(nav, dir)} go={(dir) => (dir === 'back' ? navBack() : navForward())} />
       {filing.dragLayer}
       <ImageViewer shell={shell} />
-      {shell.later && <SaveSheet shell={shell} openSettings={pickModel} openDirections={() => navGo(settingsTab('知识库', true), { root: true })} />}
-      {shell.later && <ProgressSheet shell={shell} openSettings={pickModel} />}
+      {shell.later && <SaveSheet shell={shell} openSettings={openTab} />}
+      {shell.later && <ProgressSheet shell={shell} openSettings={openTab} openPage={(path) => navGo(kbPage(path))} />}
       <SearchPanel shell={shell} data={searchData.data} names={searchData.names} fallbackSource={sourceId} />
       <CommandPalette
         {...commandPaletteProps({ shell, source: sourceId, chosen, sidebarShown, collected, authors: searchData.data.authors, categories, tallies, listKey, toggleSidebar, openSettings, reach: browse.reach })}

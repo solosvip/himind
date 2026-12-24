@@ -99,8 +99,8 @@ export function fakeExtract(hooks: FakeExtractHooks) {
     if (outcome === 'stuck') return walk(id, [() => ({ state: 'queued', why: NO_MODEL, ahead: 0 })]);
     const splitting = directions.map((doing) => () => ({ state: 'splitting' as const, doing, ahead: 0 }));
     if (outcome === 'failed') {
-      const missed = directions.map((direction) => ({ direction, why: 'AI 回的内容读不懂', heard: true }));
-      return walk(id, [() => ({ state: 'reading', ahead: 0 }), ...splitting.slice(0, 1), () => ({ state: 'failed', why: 'AI 回的内容读不懂', missed })]);
+      const missed = directions.map((direction) => ({ direction, why: '无法识别 AI 的回复', heard: true }));
+      return walk(id, [() => ({ state: 'reading', ahead: 0 }), ...splitting.slice(0, 1), () => ({ state: 'failed', why: '无法识别 AI 的回复', missed })]);
     }
     const settles = directions.includes(SETTLES);
     const topic = settles ? someTopic(fakeTree(undefined, true).trunks as { list?: unknown; children?: unknown }[]) : null;

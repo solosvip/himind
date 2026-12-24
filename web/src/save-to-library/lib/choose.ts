@@ -7,6 +7,8 @@ export interface SaveDirection {
   name: string;
   icon: IconName;
   on: boolean;
+  /** 适用什么内容：悬停在这一行上时说 */
+  when: string;
 }
 
 export interface Choice {
