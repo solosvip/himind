@@ -11,6 +11,7 @@ describe('外框发来的样例网页都读得懂', () => {
   const item = {
     id: 7,
     source: 'x',
+    sourceId: '1',
     url: 'https://x.com/amu_tools/status/1',
     authorId: '123456',
     authorHandle: 'amu_tools',
@@ -40,6 +41,7 @@ describe('外框发来的样例网页都读得懂', () => {
   const quiet = {
     id: 9,
     source: 'x',
+    sourceId: '2',
     url: 'https://x.com/quiet/status/2',
     authorId: 'u-quiet',
     authorHandle: 'quiet',
