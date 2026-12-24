@@ -29,4 +29,10 @@ describe('点底下的日期', () => {
     expect(labels.map((one) => one.text)).toEqual(['11.30', '12.21']);
     expect(labels[1]!.x - labels[0]!.x).toBeGreaterThanOrEqual(34);
   });
+
+  it('最近更新点中的那一天写准确的日子，哪种分法都一样（防：只写「7 月」，看不出是哪天）', () => {
+    const says = (grain: Parameters<typeof dateLabels>[1]) =>
+      dateLabels(soil(['2026-07-06'], 100), grain, { day: '2026-07-09' }).filter((one) => one.lit).map((one) => one.text).join();
+    expect(['week', 'month', 'quarter', 'half', 'year'].map((grain) => says(grain as 'week'))).toEqual(['7.9', '7.9', '2026.7.9', '2026.7.9', '2026.7.9']);
+  });
 });

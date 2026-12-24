@@ -3,7 +3,7 @@
 import type { KnowledgeTree } from '../../bridge';
 import type { Measure, Squeeze } from './arrange';
 import { boxOf, lay, type Grown, type Size } from './grow';
-import { grainsFor, planOf, type Grain } from './plan';
+import { grainsFor, planOf, type Grain, type Plan } from './plan';
 import { roomFor, titlesOf, type Chains } from './titles';
 
 export interface Named {
@@ -13,33 +13,49 @@ export interface Named {
   all: readonly Chains[];
 }
 
-/** 挤的时候一步步退：没写名字的叶子缩小，最后只留亮着那几根主干的名字 */
-const TIGHTER: readonly Squeeze[] = [{ leaf: 0.8 }, { leaf: 0.64 }, { leaf: 0.64, fewTrunks: true }, { leaf: 0.6, lead: 0.8, fewTrunks: true }];
+/** 一种摆法：一片叶子代表什么、别的让多少 */
+interface Way {
+  grain: Grain;
+  squeeze: Squeeze;
+}
+
+/** 挤的时候先让没写名字的叶子缩小 */
+const SHRINK: readonly Squeeze[] = [{ leaf: 0.8 }, { leaf: 0.64 }];
+/** 只给点中的这一回留地方时还能再让：没亮的主干不写名字，最后亮着的也缩一点 */
+const TIGHTER: readonly Squeeze[] = [...SHRINK, { leaf: 0.64, fewTrunks: true }, { leaf: 0.6, lead: 0.8, fewTrunks: true }];
+
+/** 从宽松到挤：几种画法先照原样摆，都摆不下再拿最粗的那种让 */
+const waysOf = (grains: readonly Grain[], squeezes: readonly Squeeze[]): Way[] => [
+  ...grains.map((grain) => ({ grain, squeeze: {} })),
+  ...squeezes.map((squeeze) => ({ grain: grains.at(-1)!, squeeze })),
+];
 
 export function growNamed(tree: KnowledgeTree, shown: Size, measure: Measure, since: string, { now, all }: Named): Grown {
   const box = boxOf(shown);
-  const grains = grainsFor(tree);
-  const attempt = (grain: Grain, entries: readonly Chains[], squeeze: Squeeze, width = box.width) => {
-    const plan = planOf(tree, grain, since);
-    return lay(plan, tree, { width, height: box.height }, measure, 0, 0, true, { ...squeeze, names: roomFor(plan, entries) });
-  };
+  const plans = new Map<Grain, Plan>();
+  const planFor = (grain: Grain): Plan => plans.get(grain) ?? plans.set(grain, planOf(tree, grain, since)).get(grain)!;
   const written = (grown: Grown): Grown => {
     const says = titlesOf(grown.plan, now);
     return { ...grown, stems: grown.stems.map((stem) => ({ ...stem, says: says.get(stem.key) ?? '' })) };
   };
-  for (const entries of [all, [now]]) {
-    for (const grain of grains) {
-      const out = attempt(grain, entries, {});
-      if (!('needs' in out)) return written(out);
+  const attempt = ({ grain, squeeze }: Way, entries: readonly Chains[], width = box.width): Grown | null => {
+    const plan = planFor(grain);
+    const out = lay(plan, tree, { width, height: box.height }, measure, 0, 0, true, { ...squeeze, names: roomFor(plan, entries, measure) });
+    return 'needs' in out ? null : written(out);
+  };
+  // 「一根主干一根茎」只剩几根光杆，看不出长到哪个主题上：叶子缩到头还摆不下才用它
+  const fine = grainsFor(tree).filter((grain) => grain !== 'branch');
+  for (const grains of [fine, ['branch'] as const]) {
+    for (const [entries, squeezes] of [[all, SHRINK], [[now], TIGHTER]] as const) {
+      for (const way of waysOf(grains, squeezes)) {
+        const out = attempt(way, entries);
+        if (out) return out;
+      }
     }
   }
-  const coarsest = grains[grains.length - 1]!;
-  for (const squeeze of TIGHTER) {
-    const out = attempt(coarsest, [now], squeeze);
-    if (!('needs' in out)) return written(out);
-  }
+  const last: Way = { grain: 'branch', squeeze: TIGHTER.at(-1)! };
   for (let width = Math.ceil(box.width * 1.15); ; width = Math.ceil(width * 1.15)) {
-    const out = attempt(coarsest, [now], TIGHTER[TIGHTER.length - 1]!, width);
-    if (!('needs' in out)) return written(out);
+    const out = attempt(last, [now], width);
+    if (out) return out;
   }
 }

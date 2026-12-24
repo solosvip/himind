@@ -1,6 +1,7 @@
 # 网页检查：知识库的待归类和最近更新两页（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
 # 假后台的这两份在 fakeRecords.ts：待归类三项（一项三条收藏、一项两条、一项一条还等着新主干「写作」），?kbwaiting=0 是空的。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
+# 切成三段分给几台机器同时跑，一段别超过二十秒；再加检查放进短的那几段。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
 
@@ -26,6 +27,20 @@ line_drawn="(() => { const c = document.querySelector('.kb-drop'), f = document.
   const ink = (x, y) => pen.getImageData(Math.round((x - box.left - 2) * k), Math.round((y - box.top - 2) * k), Math.ceil(4 * k),
     Math.ceil(4 * k)).data.some((v, i) => i % 4 === 3 && v > 0);
   const r = f.getBoundingClientRect(), s = m.getBoundingClientRect(); return ink(r.left - 14, r.top + r.height / 2) && ink(s.left, s.top - 4); })()"
+# 树那一块里写出来的字（主题、主干、日期）：两两压着的（压过 1 像素以上才算）、伸到树那一块外面的
+written="[...document.querySelectorAll('.kb-rc-tree :is(.kt-name, .kt-trunk, .kt-date)')].filter((el) => el.textContent)
+  .map((el) => [el.textContent, el.getBoundingClientRect()])"
+crowded="(() => { const all = $written; return all.flatMap(([a, p], i) => all.slice(i + 1)
+  .filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1)
+  .map(([b]) => a + '×' + b)); })()"
+outside="(() => { const f = document.querySelector('.kb-rc-tree').getBoundingClientRect(); return $written.filter(([, b]) =>
+  b.left < f.left - 1 || b.right > f.right + 1 || b.top < f.top - 1 || b.bottom > f.bottom + 1).map(([a]) => a); })()"
+# 树上几根茎（没写名字的也算）
+stems="document.querySelectorAll('.kb-rc-tree .kt-name').length"
+# 从现在起记着那一幕：什么时候开始放、什么时候放完（毫秒）
+watch_play="window.__play = []; new MutationObserver(() => { const on = !!document.querySelector('[data-playing]');
+  if (on !== (window.__play.at(-1)?.on ?? false)) window.__play.push({ on, at: performance.now() }); })
+  .observe(document.querySelector('.kb-rc'), { subtree: true, attributes: true, attributeFilter: ['data-playing'] }); true"
 # 第 $1 项里写着 $2 的那颗按钮
 press() {
   ab eval "[...document.querySelectorAll('.kb-wt')[$1].querySelectorAll('button')].find((b) => b.textContent === '$2').click()" >/dev/null
@@ -110,7 +125,7 @@ expect "空着：说清什么会到这里（防：空白一片）" "document.que
 no_page_errors "知识库：待归类"
 fi
 
-if section 2 最近更新; then
+if section 2 最近更新的样子; then
 for size in 1440x900 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   open_updates recent
@@ -120,7 +135,12 @@ for size in 1440x900 1100x700 520x400; do
   check "最近更新（$size）：右边那一栏不出页面（防：宽度写死）" \
     "(() => { const s = document.querySelector('.kb-rc-side');
     return s.getBoundingClientRect().right <= innerWidth + 1 && s.scrollWidth <= s.clientWidth + 1; })()"
-  [[ $size == 520x400 ]] || expect "最近更新（$size）：选中那一条引一根线落进土里（防：线没画、落错地方）" "$line_drawn"
+  if [[ $size != 520x400 ]]; then
+    expect "最近更新（$size）：选中那一条引一根线落进土里（防：线没画、落错地方）" "$line_drawn"
+    echo "  压着的、伸出去的、几根茎：$(ab eval "JSON.stringify([$crowded, $outside, $stems])" 2>/dev/null)"
+    check "最近更新（$size）：树上的字谁也不压谁，不钻到右栏底下（防：名字叠成一团）" "$crowded.length === 0 && $outside.length === 0"
+    check "最近更新（$size）：还是一个分支一根茎（防：窄一点就只剩四根光杆，看不出长到哪个主题）" "$stems > 8"
+  fi
   ab screenshot "$shots/知识库-最近更新-$size.png" >/dev/null 2>&1
 done
 
@@ -137,20 +157,50 @@ check "没动到的主干名退下去（防：看不出长到哪一根上）" \
   "(() => { const all = [...document.querySelectorAll('.kt-trunk')], dim = (el) => el.hasAttribute('data-dim');
   return all.some(dim) && !all.every(dim); })()"
 check "树和右栏之间没有竖线（防：挨着绿线多出一根灰的）" "getComputedStyle(document.querySelector('.kb-rc-side')).borderLeftWidth === '0px'"
+check "右栏每一条上面一根发丝线，最后一条底下也有（防：几条挤成一片，分不清哪句是哪条的）" "(() => {
+  const lines = [...document.querySelectorAll('.kb-feed > li')].map((li) => getComputedStyle(li).boxShadow.split('inset').length - 1);
+  return lines.at(-1) === 2 && lines.slice(0, -1).every((n) => n === 1); })()"
 check "撤回那颗按钮是默认那一档" "getComputedStyle(document.querySelector('.kb-feed footer .button')).height === '30px'"
+
+# 根多、分支多、名字中英混着的大树
+for size in 1440x900 1100x700; do
+  ab set viewport ${size%x*} ${size#*x} >/dev/null
+  open_updates recent '&kbtree=big'
+  expect "（大树，$size：摆好了）" "$stems > 0 && $played"
+  echo "  压着的、伸出去的、几根茎：$(ab eval "JSON.stringify([$crowded, $outside, $stems])" 2>/dev/null)"
+  check "大树（$size）：树上的字谁也不压谁，不钻到右栏底下，点中的还写着名字（防：根多名长时叠成一团）" \
+    "$crowded.length === 0 && $outside.length === 0 && $names.length > 0"
+  ab screenshot "$shots/知识库-最近更新-大树-$size.png" >/dev/null 2>&1
+done
+no_page_errors "知识库：最近更新的样子"
+fi
+
+if section 3 最近更新换着点; then
+ab set viewport 1440 900 >/dev/null
+open_updates recent
+expect "（头一回摆好了）" "document.querySelectorAll('.kb-feed > li').length > 3 && $names.length === 1 && $played"
 trunks_before=$(ab eval "$places")
+ab eval "$watch_play" >/dev/null
 ab eval "document.querySelectorAll('.kb-feed > li > .kb-feed-it')[2].click()" >/dev/null
 expect "点另一回：它展开、原来那回收起（防：两回一起开着，不知道树上亮的是哪回）" \
   "document.querySelectorAll('.kb-feed > li[data-on]').length === 1 && !!document.querySelectorAll('.kb-feed > li')[2].querySelector('ul')"
+expect "点中那一幕：线一点点长出来，放一秒多才停（防：一下子全变了，看不出这一条长到了哪）" \
+  "(() => { const [from, to] = window.__play; return from?.on === true && to?.on === false && to.at - from.at > 1000; })()"
 expect "换了一回：线跟着从这一条出来（防：线还挂在上一条上）" "$line_drawn && $played"
 check "三处都动到：名字跟着换（防：还写着上一回的）" "$names.length >= 1 && $names.length <= 3"
 check "换着点时树不挪（防：点一下整棵树跳一下）" "$places === $trunks_before"
+ab screenshot "$shots/知识库-最近更新-换一回.png" >/dev/null 2>&1
 ab eval "[...document.querySelectorAll('.kb-feed > li > .kb-feed-it')].find((b) => b.textContent.includes('我改的')).click()" >/dev/null
 expect "自己改的那一回：只亮叶子，不引线、日期都退下去（防：线落在不相干的一天）" \
   "$played && !document.querySelector('.kt-seat') && !document.querySelector('.kt-date[data-lit]') && !!document.querySelector('.kt-date[data-dim]')"
-ab eval "document.querySelectorAll('.kb-feed > li > .kb-feed-it')[2].click()" >/dev/null
-expect "（那一幕放完了）" "$played && !!document.querySelector('.kt-date[data-lit]')"
-ab screenshot "$shots/知识库-最近更新-换一回.png" >/dev/null 2>&1
+
+ab set media light reduced-motion >/dev/null
+ab eval "window.__play = []; document.querySelectorAll('.kb-feed > li > .kb-feed-it')[2].click()" >/dev/null
+expect "开了「减弱动态效果」：直接摆好，没有那一幕（防：看着晕的人被晃）" \
+  "matchMedia('(prefers-reduced-motion: reduce)').matches && $line_drawn && !!document.querySelector('.kt-date[data-lit]') && window.__play.length === 0"
+ab set media light >/dev/null
+expect "（检查完关掉「减弱动态效果」）" "!matchMedia('(prefers-reduced-motion: reduce)').matches"
+
 ab eval "[...document.querySelectorAll('.kb-feed > li[data-on] footer button')].find((b) => b.textContent === '撤回').click()" >/dev/null
 expect "撤回：这一回写着已撤回、不能再撤一次（防：撤了还看不出来）" \
   "[...document.querySelectorAll('.kb-feed > li')].some((li) => li.hasAttribute('data-undone') && li.textContent.includes('已撤回'))"
@@ -166,5 +216,5 @@ for step in 1 2 3 4; do
   sleep 0.4
 done
 expect "滚到头接着要下一截（防：只看得到头两百回）" "document.querySelectorAll('.kb-feed > li').length > 200"
-no_page_errors "知识库：最近更新"
+no_page_errors "知识库：最近更新换着点"
 fi

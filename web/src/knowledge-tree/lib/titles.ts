@@ -1,4 +1,5 @@
 // 最近更新里树上写哪几个名字：只写亮着的那几处。一根茎上只亮一个主题的写那个主题的名字，亮几个的写分支名。
+import type { Measure } from './arrange';
 import { spotsFor } from './lit';
 import type { Plan } from './plan';
 
@@ -19,11 +20,12 @@ export function titlesOf(plan: Pick<Plan, 'stems' | 'trunks'>, chains: Chains): 
   );
 }
 
-/** 这一屏几回各要写什么，每根茎照最长的那个留地方：换着点时树不挪 */
-export function roomFor(plan: Pick<Plan, 'stems' | 'trunks'>, entries: readonly Chains[]): Map<string, string> {
+/** 这一屏几回各要写什么，每根茎照量出来最长的那个留地方：换着点时树不挪。中英混着写，字数多的不一定长 */
+export function roomFor(plan: Pick<Plan, 'stems' | 'trunks'>, entries: readonly Chains[], measure: Measure): Map<string, string> {
   const room = new Map<string, string>();
+  const long = (text: string | undefined) => (text ? measure(text, 100, false) : 0);
   for (const entry of entries) {
-    for (const [stem, text] of titlesOf(plan, entry)) if ([...text].length > [...(room.get(stem) ?? '')].length) room.set(stem, text);
+    for (const [stem, text] of titlesOf(plan, entry)) if (long(text) > long(room.get(stem))) room.set(stem, text);
   }
   return room;
 }
