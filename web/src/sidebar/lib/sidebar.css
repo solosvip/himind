@@ -157,32 +157,7 @@
 /* 拖着收藏经过「知识库」：和拖到分类上一样出灰块 */
 .sb-nav > .nav-row[data-drop-hover]::before { background-color: var(--c-select); }
 .sb-nav > .nav-row[data-drop-hover] .nav-row-lead { color: var(--c-text); }
-/* 分类右边的小箭头：悬停或展开着时出现在数字的位置，展开着朝下 */
-.sb-tog > .icon { transition: rotate var(--dur-fast); }
-.sb-tog[aria-expanded='true'] > .icon { rotate: 90deg; }
-.sb-cat[data-expanded] .sb-tog { opacity: 1; }
-.sb-cat[data-expanded] .nav-row-count { visibility: hidden; }
-.sb-tog:disabled { visibility: hidden; }
-/* 展开以后下面一条一行：小一号的淡字，和分类的名字对齐；右边开着的那一条是主文字色 */
-.sb-kb-leaf {
-  display: block;
-  width: 100%;
-  height: var(--h-row-btn);
-  padding: 0 var(--row-pad) 0 calc(var(--row-pad) + var(--lead-w) + var(--lead-gap));
-  border: 0;
-  border-radius: var(--r-side);
-  background: none;
-  font: var(--type-caption);
-  color: var(--c-text-2-glass);
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: default;
-}
-.sb-kb-leaf:hover { background-color: var(--c-hover); }
-.sb-kb-leaf[aria-current] { color: var(--c-text); }
-/* 拖动排序：有子分类的、知识库里展开着的，连着下面那几行一起浮起来 */
+/* 拖动排序：有子分类的，连着下面那几行一起浮起来 */
 .sb-branch { position: relative; border-radius: var(--r-side); }
 .sb-branch.sort-lift,
 .sb-branch.sort-settle {

@@ -1,9 +1,9 @@
-// 知识库模块（第 1 段第 34 张工单，照新原型 知识库.js）：知识库的数据（useKb，整扇窗口一份；useKbEntry 打开的一条的正文）、
-// 一页列哪些条目（entriesOf）、条目类型的图标（typeIcon）、一条的样子（KbEntryView，进知识库的预览也用它）。
-// 知识库藏着（Shell.later 是 false 时什么都不要、不画），第 4 段接数据时露出来。对外只有这一个入口。
+// 旧的知识库数据（第 1 段第 34 张工单，接的是假外框编的内容）：只剩「进知识库」那个小窗和收藏详情上那颗按钮在用
+// （useKb 整扇窗口一份；useKbEntry 打开的一条的正文；KbEntryView 小窗第 3 步的预览；goEntry 去知识库）。
+// 小窗换成新的以后整个删掉（.scratch/知识库/issues/04）。对外只有这一个入口。
 export { entryById, useKb, useKbEntry } from './lib/kbStore';
 export type { EntryState, KbStore } from './lib/kbStore';
-export { entriesOf, typeIcon } from './lib/kbList';
+export { typeIcon } from './lib/typeIcon';
 export { goEntry } from './lib/goEntry';
 export { KbEntryView } from './lib/KbEntryView';
 export type { KbEntryViewProps } from './lib/KbEntryView';
