@@ -174,4 +174,20 @@ import Testing
         }
         #expect(costs == [123, nil, nil, nil], "\(costs)")
     }
+
+    @Test("刚收工的那一下又开始一件：等的人等到这一件做完（防：被收工的那一趟提前放走，量到还没拆的样子）") func idleWaitsForTheNextRun() async throws {
+        let run = try await ExtractTests.start()
+        defer { run.agent.stop() }
+        let item = try #require(try await run.library.extractItem("x/101"))
+        for nth in 1...80 {
+            // 空的一趟，前后脚真的开始一件：两趟错开的工夫每回不一样，总有几回正好撞上收工那一下
+            await run.extractor.wake()
+            for _ in 0..<(nth % 5) { await Task.yield() }
+            let id = try await run.library.addExtract(item, directions: [run.ids[0]]).id
+            await run.extractor.carryOn()
+            await run.extractor.idle()
+            let state = try await run.library.extractJob(id)?.state
+            try #require(state == .done, "第 \(nth) 回")
+        }
+    }
 }

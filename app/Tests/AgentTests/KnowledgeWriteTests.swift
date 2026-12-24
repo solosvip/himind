@@ -331,8 +331,10 @@ import Testing
         do {
             switch Int.random(in: 0..<6, using: &luck) {
             case 0, 1:
-                let topics = try await library.withKnowledge { try $0.unwritten(limit: 50) }
-                guard let topic = topics.randomElement(using: &luck), let page = try await library.pageToWrite(topic) else { return nil }
+                let waits = Set(try await library.withKnowledge { try $0.unwritten(limit: 200) })
+                guard let topic = ids["topic"]?.filter(waits.contains).randomElement(using: &luck), let page = try await library.pageToWrite(topic) else {
+                    return nil
+                }
                 return try await Self.settle(library, try Self.steps(page), after: minutes).turn
             case 2:
                 let claim = ids["claim"]?.randomElement(using: &luck)

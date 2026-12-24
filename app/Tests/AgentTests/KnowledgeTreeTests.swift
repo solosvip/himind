@@ -94,7 +94,8 @@ import Testing
             "waiting": "SELECT id FROM kb_waiting WHERE done_at IS NULL",
         ]
         return try await library.withKnowledge { store in
-            try asked.mapValues { try store.database.rows($0 + " ORDER BY id").compactMap { $0[0].text } }
+            // 照存进去的先后，不照号：号每回是随机的，照号排同一粒种子回回走得不一样，没过了也重现不出来
+            try asked.mapValues { try store.database.rows($0 + " ORDER BY rowid").compactMap { $0[0].text } }
         }
     }
 
