@@ -7,8 +7,8 @@ import { shownReasons } from '../../reasons';
 import type { Filing } from './useFiling';
 
 export interface DetailInfoActions {
-  /** 侧栏的分类（照侧栏的顺序；还没要到是 null） */
-  categories: Pick<Categories, 'list'>;
+  /** 各套的全部分类（照侧栏的顺序；还没要到是 null） */
+  categories: Pick<Categories, 'all'>;
   /** 这一条在知识库里拆出了几份；还没问到是 0 */
   grown: number;
   /** 点了一个分类：去这一条自己那个来源的这个分类 */
@@ -25,7 +25,7 @@ export interface DetailInfoActions {
 
 export function detailInfo(shown: Item, actions: DetailInfoActions): InfoBarProps {
   const { filing } = actions;
-  const list = actions.categories.list ?? [];
+  const list = actions.categories.all ?? [];
   return {
     categories: shownCategories(shown.categories, list),
     // 放进了哪一个就不再猜；一个一个找：要照把握大的在前，不照侧栏的顺序

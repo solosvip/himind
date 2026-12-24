@@ -10,9 +10,10 @@ extension Library {
         CategoryAPI.Categories(categories: try database.categories.all())
     }
 
-    func createCategory(_ name: String, under parent: Int64? = nil) throws -> Undoable<CategoryAPI.Category> {
-        let made = try database.categories.create(name, under: parent, at: now())
-        offerFind(made.id)
+    /// source 是正在看哪个来源：建在它用的那一套里
+    func createCategory(_ name: String, under parent: Int64? = nil, for source: String? = nil) throws -> Undoable<CategoryAPI.Category> {
+        let made = try database.categories.create(name, under: parent, in: source.flatMap(CategoryAPI.set(of:)), at: now())
+        offerFind(made)
         changes.recordCategories()
         return Undoable(made, undo: undoLog.record(.created(category: made.id)))
     }
@@ -27,10 +28,20 @@ extension Library {
 
     /// 只管以后新存的怎么判，已经放好的不动；尚未归类的问用户要不要照新说明找一遍（规格「什么时候问」，Library+Finding）
     func setCategoryNote(_ id: Int64, to note: String?) throws -> CategoryAPI.Category {
-        let was = try database.categories.all().first { $0.id == id }?.note
+        let was = try database.categories.one(id).note
         let saved = try listed { try database.categories.setNote(id, to: note) }
-        if saved.note != was { reofferFind(id) }
+        if saved.note != was { reofferFind(saved) }
         return saved
+    }
+
+    /// 存进来的是图片：图片那一套还没建过就先建几个常用的（CoreDatabase.startImageCategories）。建不成只记日志，不挡着存收藏
+    func startCategories(for source: String) {
+        guard source == Source.image.id else { return }
+        do {
+            if try database.startImageCategories(at: now()) { changes.recordCategories() }
+        } catch {
+            AgentLog.write("图片的分类没建上：\(error)")
+        }
     }
 
     /// children：连子分类一起删；不然子分类升到最上层

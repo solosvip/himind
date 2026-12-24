@@ -21,6 +21,36 @@ const two: PanelData = { ...data, sources: [...data.sources, { id: 'video', name
 const inX: PanelQuery = { ...BLANK, source: 'x' };
 const names = { source: (id: string) => (id === 'x' ? 'X' : id === 'reddit' ? 'Reddit' : undefined), category: () => '工具', author: () => '工具箱阿木' };
 
+// 图片、GitHub 各有自己的一套分类（图片页第 02 张）
+describe('图片自己的那一套分类', () => {
+  const cat = (id: number, name: string, source?: string) => ({ id, name, initials: '', icon: null, parent: null, ...(source ? { source } : {}) });
+  const photos: PanelData = {
+    ...data,
+    sources: [...data.sources, { id: 'wechat', name: '公众号', hasAuthors: true }, { id: 'image', name: '图片', hasAuthors: false }],
+    categories: [cat(1, '海报'), cat(2, '工具'), cat(3, '海报', 'image'), cat(4, '仓库', 'github')],
+  };
+  const paths = (query: PanelQuery) => options('category', '', query, photos).map(suggestionName);
+
+  test('没挑来源：同名的分得清是哪一套的，没收过东西的来源（GitHub）自己的不给；挑了来源只给它用的那一套', () => {
+    expect(paths(BLANK)).toEqual(['海报', '工具', '图片 › 海报']);
+    expect(paths({ ...BLANK, source: 'image' })).toEqual(['海报']);
+    expect(paths(inX)).toEqual(['海报', '工具']);
+  });
+
+  test('挑了图片的分类连来源一起放上；换到用另一套的来源、去掉来源，这个分类不算了；共用的在共用的来源之间换还在', () => {
+    const [, , poster] = options('category', '', BLANK, photos);
+    const picked = choose(BLANK, poster!);
+    expect(picked).toEqual({ ...BLANK, source: 'image', category: 3 });
+    const to = (id: string) => ({ kind: 'source' as const, source: photos.sources.find((one) => one.id === id)! });
+    // 防：来源是 X、分类是图片的「海报」，搜出来永远是空的
+    expect(choose(picked, to('x')).category).toBeNull();
+    expect(remove(picked, 'source')).toEqual(BLANK);
+    expect(choose({ ...inX, category: 2 }, to('wechat')).category).toBe(2);
+    expect(choose({ ...inX, category: 2 }, to('image')).category).toBeNull();
+    expect(remove({ ...inX, category: 2 }, 'source').category).toBe(2);
+  });
+});
+
 describe('从哪里打开，框里先放好哪里的条件', () => {
   test('X 的全部、分类页、作者页、结果页各带各的；废纸篓、作者目录、设置没有（放大镜不出）', () => {
     expect(queryHere({ source: 'x', path: [] })).toEqual(inX);

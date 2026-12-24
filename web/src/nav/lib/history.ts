@@ -3,6 +3,8 @@
 // 设置是专门的一页（2026-11-18 用户定）：在设置里换着看哪一页不记步，「返回」一下就回到进设置之前那一页。
 // 这里只有纯函数：给一个样子、做一件事，回一个新样子；画面和按键在 navStore 和用它的地方。
 
+import { categorySet } from '../../bridge';
+
 /** 一个页面：哪个来源，来源里的哪一部分（[] 是全部；[TRASH]；[UNSORTED]；['分类', 编号]；['作者', 账号]）；设置也是一页（SETTINGS） */
 export interface Page {
   source: string;
@@ -52,10 +54,13 @@ export const inSearch = (page: Page) => page.path[0] === SEARCH && page.path.len
 export const searchText = (page: Page): string | null => (inSearch(page) ? page.path[1]! : null);
 export const searchPage = (source: string, text: string): Page => ({ source, path: [SEARCH, text] });
 
-/** 点侧栏的另一个来源（⌘数字也是）去哪：正在看某个分类、尚未归类、废纸篓时，到新来源的同一个分类、尚未归类、废纸篓（分类各来源共用，新原型 外壳.js 的 goSource）；
+/** 点侧栏的另一个来源（⌘数字也是）去哪：正在看某个分类、尚未归类、废纸篓时，到新来源的同一个分类、尚未归类、废纸篓（新原型 外壳.js 的 goSource）；
+ *  两个来源用的不是同一套分类（图片、GitHub 各有自己的，图片页第 02 张）时没有同一个分类，到新来源的全部；
  *  别的（作者页这种只属于一个来源的）到新来源的全部。点的就是正在看的来源：回到它的全部 */
 export function sourcePage(current: Page, source: string): Page {
-  const keep = current.source !== source && current.source !== SETTINGS && current.source !== KB && (categoryOf(current) !== null || inUnsorted(current) || (inTrash(current) && current.path.length === 1));
+  const elsewhere = current.source !== source && current.source !== SETTINGS && current.source !== KB;
+  const sameCategory = categoryOf(current) !== null && categorySet(current.source) === categorySet(source);
+  const keep = elsewhere && (sameCategory || inUnsorted(current) || (inTrash(current) && current.path.length === 1));
   return { source, path: keep ? current.path : [] };
 }
 

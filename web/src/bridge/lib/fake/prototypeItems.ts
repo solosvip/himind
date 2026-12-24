@@ -32,7 +32,7 @@ interface PrototypeCategory {
   name: string;
 }
 
-/** 新原型的分类照它的顺序编号（从 1 起），和后台一样各来源共用一套；拼音首字母照假外框认得的字算 */
+/** 新原型的分类照它的顺序编号（从 1 起），都是共用的那一套；拼音首字母照假外框认得的字算 */
 export function prototypeCategories(data: unknown): Category[] {
   const all = (data as { categories?: PrototypeCategory[] } | undefined)?.categories ?? [];
   return all.map((one, index) => ({ id: index + 1, name: one.name, initials: fakeInitials(one.name), icon: null, parent: null }));

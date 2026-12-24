@@ -18,7 +18,7 @@ import { MARK_PATH } from '../markProtocol';
 import type { Outgoing, WireItem } from '../protocol';
 import type { Transport } from '../shell';
 import { TRASH_PATH, UNDO_PATH } from '../trashProtocol';
-import { answerCategories } from './fakeCategories';
+import { answerCategories, withImageCategories } from './fakeCategories';
 import { fakeAuthors, type PrototypeProfile } from './fakeAuthors';
 import { DELETE_COMMENTS_PATH } from '../commentProtocol';
 import { DETAIL_PATH } from '../detailProtocol';
@@ -289,6 +289,7 @@ export function fakeTransport(): Transport {
         photos.notes.forEach((one) => notes.put(one));
         const more = [articles, cards, videos, photos].flatMap((one) => one.items);
         controls.items = [...controls.items, ...more].sort((a, b) => b.saved_at.localeCompare(a.saved_at));
+        if (photos.items.length) controls.categories = withImageCategories(controls.categories);
       }
       if (params.get('images') === 'later') {
         waiting = controls.items.filter((item) => item.avatar || item.media?.length);

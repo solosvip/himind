@@ -123,8 +123,12 @@ describe('分类那一页（第 13 张工单）', () => {
   });
 
   it('换来源：分类、尚未归类、废纸篓跟着走，别的回到新来源的全部；点正在看的来源回到它的全部', () => {
-    // 防：在「生图提示词」里点公众号，跳到公众号的全部（分类各来源共用，选中了就不该动）
+    // 防：在「生图提示词」里点公众号，跳到公众号的全部（它们共用一套分类，选中了就不该动）
     expect(sourcePage(categoryPage('x', 3), 'wechat')).toEqual(categoryPage('wechat', 3));
+    // 图片有自己的一套分类：那边没有这个分类，回到全部（防：右边空着，说「没有这个分类」）
+    expect(sourcePage(categoryPage('x', 3), 'image')).toEqual({ source: 'image', path: [] });
+    expect(sourcePage(categoryPage('image', 5), 'x')).toEqual({ source: 'x', path: [] });
+    expect(sourcePage({ source: 'x', path: ['尚未归类'] }, 'image')).toEqual({ source: 'image', path: ['尚未归类'] });
     expect(sourcePage({ source: 'x', path: ['废纸篓'] }, 'wechat')).toEqual({ source: 'wechat', path: ['废纸篓'] });
     // 尚未归类各来源各算各的：换来源换成那个来源的尚未归类（待定第 31 张）
     expect(sourcePage({ source: 'x', path: ['尚未归类'] }, 'wechat')).toEqual({ source: 'wechat', path: ['尚未归类'] });

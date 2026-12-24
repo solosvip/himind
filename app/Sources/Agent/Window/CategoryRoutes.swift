@@ -13,9 +13,13 @@ struct CategoryRoutes: Sendable {
             switch (request.method, request.path) {
             case ("GET", CategoryAPI.categories): return .encoded(try await library.categories())
             case ("POST", CategoryAPI.categories):
-                let fields = try RequestBody.fields(request.body, known: ["name", "parent"])
+                let fields = try RequestBody.fields(request.body, known: ["name", "parent", "source"])
                 let parent = try fields["parent"].map { value throws(Rejection) in try Self.id(value, "parent 要上一层分类的编号") }
-                return .encoded(try await library.createCategory(try Self.name(fields), under: parent))
+                let source = try fields["source"].map { value throws(Rejection) in
+                    guard let source = value.string else { throw .badRequest("source 要来源的编号") }
+                    return source
+                }
+                return .encoded(try await library.createCategory(try Self.name(fields), under: parent, for: source))
             case ("POST", CategoryAPI.rename):
                 let fields = try RequestBody.fields(request.body, known: ["id", "name"])
                 return .encoded(try await library.renameCategory(try Self.id(fields["id"], "id 要分类的编号"), to: try Self.name(fields)))

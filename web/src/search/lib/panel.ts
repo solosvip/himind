@@ -3,10 +3,11 @@
 // 废纸篓、作者目录、设置没有（工具栏上不出放大镜，⌘F 在那里搜全部）。
 // 条件是框里的胶囊；框下面一排「＋来源 ＋分类 ＋作者 ＋收藏时间」（addable），点了在下面列出能挑的、打字能筛（options）；
 // 直接打字时也提示对得上的作者、分类、来源、时间（suggest；@ 开头只给作者，# 开头只给分类）。
+// 图片、GitHub 的分类是自己的一套（图片页第 02 张）：挑了来源只给它用的那一套；没挑时都给，它们的写成「图片 › 海报」，挑了连来源一起放上。
 // 只收过一个来源时不给「＋来源」、也不提示来源（只有一个可挑，挑了等于没挑），搜全部就是搜它（2026-11-18 定，记在清单 25）。
 // 收过几个来源、框里没有来源胶囊时是全部来源一起搜，结果页是 ALL_SOURCES 那一页（搜索第 08 张，resultSource）；从那一页打开时框里也没有来源胶囊。
 import { authorMatches } from '../../authors';
-import type { Author, Category } from '../../bridge';
+import { categorySet, type Author, type Category } from '../../bridge';
 import { categoryPath } from '../../categories';
 import { authorOf, categoryOf, inDirectory, inSettings, inTrash, searchText, type Page } from '../../nav';
 import { pangu } from '../../shared';
@@ -57,7 +58,7 @@ export interface PanelData {
 
 export type Suggestion =
   | { kind: 'source'; source: PanelSource }
-  /** path：子分类连着上一层写（「生图提示词 › 人像」） */
+  /** path：子分类连着上一层写（「生图提示词 › 人像」）；没挑来源时，图片、GitHub 自己那一套的前面写上来源 */
   | { kind: 'category'; category: Category; path: string }
   | { kind: 'author'; source: string; author: Author }
   | { kind: 'time'; time: TimeName };
@@ -85,6 +86,13 @@ const TIME_KEYS: Record<TimeName, string> = {
   去年: 'qn qunian',
 };
 
+/** 换成别的来源以后，挑着的分类还算不算：两个来源用同一套才算（没挑来源当共用的） */
+const sameSet = (a: string | null, b: string | null) => categorySet(a ?? '') === categorySet(b ?? '');
+
+/** 这个分类现在能不能挑：挑了来源的要是它用的那一套；没挑的，图片、GitHub 自己的要收过它们的东西 */
+const fits = ({ source }: Category, query: PanelQuery, data: PanelData) =>
+  query.source === null ? !source || data.sources.some((one) => one.id === source) : (source ?? null) === categorySet(query.source);
+
 /** 能挑的某一种条件；text 是筛的字 */
 export function options(kind: Kind, text: string, query: PanelQuery, data: PanelData): Suggestion[] {
   const t = text.trim().toLowerCase();
@@ -92,8 +100,10 @@ export function options(kind: Kind, text: string, query: PanelQuery, data: Panel
   if (kind === 'time') return TIMES.filter((time) => time !== query.time && (time.includes(t) || TIME_KEYS[time].split(' ').some((key) => key.startsWith(t)))).map((time) => ({ kind, time }));
   // 分类：名字、拼音首字母（后台算的，第 19 张工单）对得上的
   if (kind === 'category') {
-    const found = data.categories.filter((one) => one.id !== query.category && (one.name.toLowerCase().includes(t) || one.initials.includes(t)));
-    return found.map((category) => ({ kind, category, path: categoryPath(category, data.categories) }));
+    const said = (one: Category) => one.name.toLowerCase().includes(t) || one.initials.includes(t);
+    const found = data.categories.filter((one) => fits(one, query, data) && one.id !== query.category && said(one));
+    const whose = ({ source }: Category) => (source && query.source === null ? `${data.sources.find((one) => one.id === source)!.name} › ` : '');
+    return found.map((category) => ({ kind, category, path: whose(category) + categoryPath(category, data.categories) }));
   }
   // 作者：有来源时只在这个来源里找；名字、拼音首字母打头就对得上的、置顶的排前面，再按收藏多少
   const head = (author: Author) => (t && (author.name.toLowerCase().startsWith(t) || author.initials.startsWith(t)) ? 0 : 1) - (author.pinned ? 0.5 : 0);
@@ -119,22 +129,30 @@ export function suggest(text: string, picking: Kind | null, query: PanelQuery, d
   return [...some('author', 4), ...some('category', 3), ...some('source', 2), ...some('time', 2)];
 }
 
-/** 挑了一个：作者连带它的来源；换了来源，原来的作者不算了 */
+/** 挑了一个：作者、图片和 GitHub 自己的分类连带来源；换了来源，原来的作者不算了，不是同一套的分类也不算了 */
 export function choose(query: PanelQuery, picked: Suggestion): PanelQuery {
   switch (picked.kind) {
     case 'author':
       return { ...query, source: picked.source, author: picked.author.id };
     case 'category':
-      return { ...query, category: picked.category.id };
+      return { ...query, source: picked.category.source ?? query.source, category: picked.category.id };
     case 'source':
-      return { ...query, source: picked.source.id, author: picked.source.id === query.source ? query.author : null };
+      return {
+        ...query,
+        source: picked.source.id,
+        author: picked.source.id === query.source ? query.author : null,
+        category: sameSet(picked.source.id, query.source) ? query.category : null,
+      };
     case 'time':
       return { ...query, time: picked.time };
   }
 }
 
-/** 去掉一个条件：来源去掉，它的作者跟着去掉 */
-export const remove = (query: PanelQuery, kind: Kind): PanelQuery => ({ ...query, [kind]: null, ...(kind === 'source' ? { author: null } : {}) });
+/** 去掉一个条件：来源去掉，它的作者、它自己那一套的分类跟着去掉 */
+export function remove(query: PanelQuery, kind: Kind): PanelQuery {
+  if (kind !== 'source') return { ...query, [kind]: null };
+  return { ...query, source: null, author: null, category: sameSet(query.source, null) ? query.category : null };
+}
 
 /** 光标在最前面按删除键：去掉最后一个胶囊（胶囊的顺序是来源、分类、作者、时间）；没有胶囊是 null */
 export function dropLast(query: PanelQuery): PanelQuery | null {

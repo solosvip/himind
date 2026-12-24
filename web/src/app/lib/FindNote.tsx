@@ -62,7 +62,9 @@ export function FindNote({ shell, categories, filing, reach, only, where }: Find
       { label: `全部放入「${path(category)}」`, icon: categoryIcon(category), onSelect: () => putAll(find, category) },
     ]);
 
-  const mine = finds.filter((one) => named(one.category) && (only === undefined || one.category === only));
+  // 只说正在看的来源用的那一套里的
+  const listed = new Set(categories.list?.map((one) => one.id));
+  const mine = finds.filter((one) => listed.has(one.category) && (only === undefined || one.category === only));
   const offered = mine.filter((one) => one.state === 'offered');
   const rest = mine.filter((one) => one.state !== 'offered');
   if (!rest.length && (!offered.length || recipient === null)) return null;

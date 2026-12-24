@@ -5,7 +5,7 @@ import { detailInfo, type DetailInfoActions } from './detailInfo';
 const item = (over: Partial<Item> = {}) => ({ id: 7, source: 'wechat', media: [], categories: [], ...over }) as Item;
 const cat = (id: number, name: string) => ({ id, name }) as Category;
 const actions = (over: Partial<DetailInfoActions> = {}): DetailInfoActions => ({
-  categories: { list: [cat(1, '生图提示词'), cat(2, '写作方法'), cat(3, '一人公司')] },
+  categories: { all: [cat(1, '生图提示词'), cat(2, '写作方法'), cat(3, '一人公司')] },
   grown: 0,
   openCategory: vi.fn(),
   filing: { pick: vi.fn(), file: vi.fn(), confirm: vi.fn(), refuse: vi.fn(), why: { pick: vi.fn(), remove: vi.fn() } },
@@ -20,7 +20,7 @@ describe('详情最底下我记的那一条', () => {
   it('分类一行只列这一条在的，照侧栏的顺序（防：列出全部分类，或者顺序跟着放进去的先后乱跳）', () => {
     const info = detailInfo(item({ categories: [3, 1] }), actions());
     expect(info.categories.map((one) => one.name)).toEqual(['生图提示词', '一人公司']);
-    expect(detailInfo(item({ categories: [3] }), actions({ categories: { list: null } })).categories).toEqual([]);
+    expect(detailInfo(item({ categories: [3] }), actions({ categories: { all: null } })).categories).toEqual([]);
   });
 
   it('哪几个是 AI 放的照后台写的（防：用户自己放的也带上小标记）', () => {

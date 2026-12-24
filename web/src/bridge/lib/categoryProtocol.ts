@@ -1,5 +1,5 @@
 // 分类（第 1 段第 13 张工单）：后台的 app/Sources/Shared/CategoryAPI.swift。样例在 app/Tests/Samples/WindowMessages.json。
-// 各来源共用一套、一个顺序；一条可以在几个分类里（列表里每条的 categories）。按分类看列表、时间轴是 PageQuery 的 category，
+// 图片、GitHub 各有自己的一套，别的来源共用一套（图片页第 02 张）；一条可以在几个分类里（列表里每条的 categories）。按分类看列表、时间轴是 PageQuery 的 category，
 // 各来源每个分类几条在 tallies 里（markProtocol.ts）。
 import { isCount, isFields, isInteger } from './protocol';
 
@@ -16,6 +16,11 @@ export const MAX_NAME = 40;
 /** 说明最多几个字（CategoryAPI.maxNote） */
 export const MAX_NOTE = 300;
 
+/** 有自己一套分类的来源（CategoryAPI.own） */
+export const OWN_CATEGORIES: readonly string[] = ['image', 'github'];
+/** 这个来源的收藏用哪一套分类：有自己一套的写来源的编号，共用的是 null（CategoryAPI.set） */
+export const categorySet = (source: string): string | null => (OWN_CATEGORIES.includes(source) ? source : null);
+
 export interface Category {
   id: number;
   name: string;
@@ -27,6 +32,8 @@ export interface Category {
   parent: number | null;
   /** 收什么、不收什么，自动归类时给 AI 看的（快速决策和技能第 05 张）；没写过没有这一项 */
   note?: string;
+  /** 是哪个来源自己那一套里的；各来源共用的没有这一项 */
+  source?: string;
 }
 
 /** 一个来源里一个分类有几条；上一层的连子分类里的一起算 */
@@ -43,10 +50,13 @@ export function parseCategory(body: unknown): Category | null {
   if (parent !== null && !isInteger(parent)) return null;
   const note = body.note ?? null;
   if (note !== null && typeof note !== 'string') return null;
-  return { id: body.id, name: body.name, initials: body.initials, icon: body.icon ?? null, parent, ...(note ? { note } : {}) };
+  const source = body.source ?? null;
+  if (source !== null && typeof source !== 'string') return null;
+  const more = { ...(note ? { note } : {}), ...(source ? { source } : {}) };
+  return { id: body.id, name: body.name, initials: body.initials, icon: body.icon ?? null, parent, ...more };
 }
 
-/** 全部分类，照侧栏的顺序；有一个读不懂就整个算读不懂 */
+/** 各套的全部分类，照侧栏的顺序；有一个读不懂就整个算读不懂 */
 export function parseCategories(body: unknown): Category[] | null {
   if (!isFields(body) || !Array.isArray(body.categories)) return null;
   const all: Category[] = [];

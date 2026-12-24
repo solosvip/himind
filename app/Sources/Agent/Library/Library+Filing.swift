@@ -46,8 +46,12 @@ extension Library {
     func queueFiling(_ ids: [Int64], changed: Bool = false) {
         do {
             let filing = try filingRecords()
-            guard try usesQuickDecide(), try filing.reasons || !database.categories.all().isEmpty else { return }
-            if try (changed ? filing.again(ids, at: now()) : filing.enqueue(ids, at: now())) > 0 { filingBell.ring() }
+            guard try usesQuickDecide() else { return }
+            // 它用的那一套里一个分类都没有、原因也不填：没什么可问的
+            let sets = Set(try database.categories.all().map(\.source))
+            let asked = try filing.reasons ? ids : ids.filter { sets.contains(try database.categories.set(of: $0)) }
+            guard !asked.isEmpty else { return }
+            if try (changed ? filing.again(asked, at: now()) : filing.enqueue(asked, at: now())) > 0 { filingBell.ring() }
         } catch {
             AgentLog.write("自动放分类：第 \(ids.map(String.init).joined(separator: "、")) 条没排上：\(error)")
         }
@@ -76,7 +80,9 @@ extension Library {
                 }
                 let work = FilingWork(job: job, material: material, questions: try filing.open(job.item) ? try filingQuestions(job.item) : [],
                                       whys: filing.reasons ? try filingWhys(job.item) : [])
-                if try filing.judged(job.item, material: work.fingerprint, categories: work.questions.map(\.category), reasons: work.whys.map(\.reason)) {
+                let (categories, reasons) = (work.questions.map(\.category), work.whys.map(\.reason))
+                let nothing = categories.isEmpty && reasons.isEmpty
+                if try nothing || filing.judged(job.item, material: work.fingerprint, categories: categories, reasons: reasons) {
                     try filing.finish(job.item)
                     continue
                 }
@@ -89,17 +95,18 @@ extension Library {
         return nil
     }
 
-    /// 每个分类一道，写了说明的带上说明；用户从里面移出去过的不问
+    /// 它用的那一套里每个分类一道，写了说明的带上说明；用户从里面移出去过的不问
     private func filingQuestions(_ item: Int64) throws -> [FilingWork.Question] {
         let refused = try database.categories.filing.refused(item)
-        return try filingQuestions { !refused.contains($0) }
+        let set = try database.categories.set(of: item)
+        return try filingQuestions { $0.source == set && !refused.contains($0.id) }
     }
 
     /// 这几个分类各一道（新建分类以后找一遍也问这一道，Library+Finding）
-    func filingQuestions(_ asks: (Int64) -> Bool) throws -> [FilingWork.Question] {
+    func filingQuestions(_ asks: (CategoryAPI.Category) -> Bool) throws -> [FilingWork.Question] {
         let all = try database.categories.all()
         let places = Self.filingPlaces(all)
-        return all.filter { asks($0.id) }.compactMap { one in
+        return all.filter(asks).compactMap { one in
             guard let place = places[one.id] else { return nil }
             let note = place.note.map { "分类说明：" + $0 } ?? ""
             return .init(category: one.id, parent: one.parent, text: "这条收藏的内容适合放进\(place.place)这个分类吗？\(note)")

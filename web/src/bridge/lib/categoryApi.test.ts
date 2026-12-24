@@ -1,7 +1,7 @@
 // 分类换图标的格式（待定第 32 张）：后台照样例写的网页读得懂，网页发的和样例一样（app/Tests/Samples/WindowMessages.json，Swift 那边照同一份核对）。
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
-import { parseCategories, parseCategory } from './categoryProtocol';
+import { categorySet, OWN_CATEGORIES, parseCategories, parseCategory } from './categoryProtocol';
 import { createShell, type Transport } from './shell';
 
 describe('分类的图标', () => {
@@ -21,6 +21,26 @@ describe('分类的图标', () => {
     const web = samples.webToShell;
     const mine = sent.slice(-2);
     (['setCategoryIcon', 'autoCategoryIcon'] as const).forEach((name, index) => expect({ ...mine[index], id: web[name].id }).toEqual(web[name]));
+  });
+});
+
+// 图片、GitHub 各有自己的一套分类（图片页第 02 张）
+describe('各有一套的分类', () => {
+  test('哪几个来源有自己一套，和后台认的一样；名单里写着是哪个来源的，共用的没有这一项；写坏了整份不认', () => {
+    expect(OWN_CATEGORIES).toEqual(samples.categorySets.own);
+    expect([categorySet('image'), categorySet('x')]).toEqual(['image', null]);
+    expect(parseCategories(samples.categorySets)?.map((one) => one.source)).toEqual([undefined, 'image']);
+    expect(parseCategory({ ...samples.category, source: 3 })).toBeNull();
+  });
+
+  test('在图片里新建：写明建在图片那一套里，和样例一样；共用的不写', () => {
+    const sent: { body?: string }[] = [];
+    const shell = createShell({ post: (message) => sent.push(message as { body?: string }), listen: () => {} });
+    void shell.categories.create('海报', undefined, 'image');
+    const sample = samples.webToShell.createImageCategory;
+    expect({ ...sent.at(-1), id: sample.id }).toEqual(sample);
+    void shell.categories.create('海报');
+    expect(sent.at(-1)?.body).toBe('{"name":"海报"}');
   });
 });
 

@@ -68,6 +68,7 @@ extension Library {
         }
         changes.record([id])
         queueSemantic([id])
+        startCategories(for: source.id)
         queueFiling([id])
         // 设置选了下好就自动转的，拖进来的视频存好就排上，和网站下下来的一个样（用户定）；排不上不挡着收
         do { try transcribeAfterDownload(item: id, video: record.address) } catch { AgentLog.write("第 \(id) 条没排上转写：\(error)") }
