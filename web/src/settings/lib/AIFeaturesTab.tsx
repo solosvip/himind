@@ -15,7 +15,7 @@ export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: b
   const login = useChatGPT(shell, online);
   return (
     <>
-      <FeatureGroup ai={ai} chatgpt={login.state} disabled={off} later={shell.later} onUse={(feature, id, toolModel) => void use(feature, id, toolModel)} />
+      <FeatureGroup ai={ai} chatgpt={login.state} disabled={off} onUse={(feature, id, toolModel) => void use(feature, id, toolModel)} />
       <ReasonsGroup shell={shell} online={online} />
       <TranscribeGroup shell={shell} online={online} tidyModel={usedName('tidyTranscript')} translateModel={usedName('translate')} />
       <LocalQueueTab shell={shell} online={online} />

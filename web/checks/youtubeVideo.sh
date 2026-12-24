@@ -61,16 +61,16 @@ window.__yvViews = 10000 + (window.__yvWith % 97) * 1234;
 true
 JS
 )" >/dev/null
-expect "简介下面一行「翻译」，再下面数字那一行：发布那天 · 几次观看 · 几赞，数是加粗的，再下面才是 himind 信息（防：外文视频没处翻；收藏时的数字没处看）" "(() => {
-  const sum = $Y.d('.vd-sum'), tr = $Y.d('.video-detail > .td-translate'), counts = $Y.d('.vd-counts'), info = $Y.d('.video-detail > .item-info');
-  if (!sum || !tr || !counts || !info) return false;
+expect "简介下面一行「翻译」，再下面数字那一行：发布那天 · 几次观看 · 几赞，数是加粗的（防：外文视频没处翻；收藏时的数字没处看）" "(() => {
+  const sum = $Y.d('.vd-sum'), tr = $Y.d('.video-detail > .td-translate'), counts = $Y.d('.vd-counts');
+  if (!sum || !tr || !counts) return false;
   const below = (a, b) => a.getBoundingClientRect().bottom <= b.getBoundingClientRect().top + 0.5;
   const parts = [...counts.querySelectorAll('.counts-part')].map((one) => one.textContent);
   const views = window.__yvViews, likes = Math.round(views / 40);
   return tr.textContent === '翻译' && !!counts.querySelector('time.counts-part') && parts.length === 3
     && parts[1] === window.__yvCount(views) + '次观看' && parts[2] === window.__yvCount(likes) + '赞'
     && [...counts.querySelectorAll('b')].map((b) => b.textContent).join('|') === window.__yvCount(views) + '|' + window.__yvCount(likes)
-    && below(sum, tr) && below(tr, counts) && below(counts, info); })()"
+    && below(sum, tr) && below(tr, counts); })()"
 check "数字那一行和推文、Reddit 的一个样子：离「翻译」那一行 16、字和数都灰，悬停说明写是收藏时 YouTube 上的数字（防：间距、颜色各写各的）" "(() => {
   const tr = $Y.d('.video-detail > .td-translate').getBoundingClientRect(), counts = $Y.d('.vd-counts'), box = counts.getBoundingClientRect();
   const paint = (value) => {

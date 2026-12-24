@@ -130,6 +130,17 @@ ab eval "document.querySelector('.kb-pane .tb-right [aria-label=更多]').click(
 sleep 0.4
 ab screenshot "$shots/知识库-主题页-更多菜单.png" >/dev/null 2>&1
 
+# 上次没更新成的：写为什么，点「重试」排到最前面写
+trouble="document.querySelector('.tp-trouble')"
+ab eval "$pace.hold('extract'); window.__fakeShell.failTopic('正文未通过核对，稍后自动重试')" >/dev/null
+expect "没更新成：写为什么，后面一颗「重试」（防：只说没成，只能干等它自己再来）" \
+  "$trouble?.textContent === '上次更新未完成：正文未通过核对，稍后自动重试重试' && !!$trouble.querySelector('button:enabled')"
+ab screenshot "$shots/知识库-主题页-没更新成.png" >/dev/null 2>&1
+ab eval "window.__tall = $trouble.offsetHeight; $trouble.querySelector('button').click()" >/dev/null
+expect "点「重试」：换成等着写，下面的字不跳（防：点了没反应、不知道收下没有）" "$trouble?.textContent === '等待更新正文' && $trouble.offsetHeight === window.__tall"
+ab eval "$pace.release('extract')" >/dev/null
+expect "写好了：这一行自己没了（防：写好了还说没成）" "!!$title && !$trouble"
+
 # 窗口不够高时编辑框开在提问框上面。.kt-ask 是底下那个提问框
 above_ask="document.querySelector('.tp-editor-foot').getBoundingClientRect().bottom <= document.querySelector('.kt-ask').getBoundingClientRect().top"
 for size in 1100x700 520x400; do

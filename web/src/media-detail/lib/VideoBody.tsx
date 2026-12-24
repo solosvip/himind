@@ -3,7 +3,7 @@
 // 上面播放区（往下滚时停在工具栏下面、跟着缩，PinnedStage）；标题；信息行（平台的：头像、作者名点了去作者页、平台、收藏于哪天、时长；
 // 本机的：类型、大小、时长、添加于哪天——文件名就是上面的标题，不再写一遍）；简介；
 // 资料库记着的平台视频（抖音）播放器「⋯」和右键里有单独下载、删除已下载的、导出（抖音这条线第 03 张，useVideoFile）；
-// 处理到哪了那一行（item-info）；文字稿（点一句跳到那里）。
+// 文字稿（点一句跳到那里）。
 // 资料库记着的平台视频（抖音）的文字稿是转文字转出来的（抖音这条线第 07 张，transcript 模块的 TranscriptSection）：没转的点「转写」，
 // 转到哪了跟着详情变，转好了是整份（校对稿｜时间线），点时间从那一秒放；本机的视频也一样（声音取自收进来的那份），原型样例照旧一句一句。
 // 播放区：本机的文件、后台给了能放的地址的平台视频（抖音）用 himind 自己的播放器放（player 模块，按视频自己的比例）；
@@ -17,7 +17,6 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Item, Shell } from '../../bridge';
 import { Icon } from '../../icons';
-import { ItemInfo, type ItemInfoProps } from '../../item-info';
 import { TranscriptSection, useTranscribeActions, videoClock } from '../../transcript';
 import { addContextEntries, Avatar, Button, localLostLabel, Picture, showToast, type MenuEntry } from '../../parts';
 import { exportItems } from '../../media-files';
@@ -38,8 +37,6 @@ export interface VideoDetailProps {
   item: Item;
   shell: Shell;
   source: Source | undefined;
-  /** 详情下面那一块 himind 信息 */
-  info: ItemInfoProps;
   onAuthor?: () => void;
   /** 转文字的服务、校对和翻译的模型没设好时「去设置」 */
   onSettings?: () => void;
@@ -51,11 +48,11 @@ export interface VideoText {
   title: string | null;
   /** 简介的译文（一段一段）；没翻、看原文时是 null，照后台给的简介 */
   summary: string | null;
-  /** 简介下面、himind 信息上面多出来的（「翻译」那一行、数字那一行） */
+  /** 简介下面、文字稿上面多出来的（「翻译」那一行、数字那一行） */
   after: ReactNode;
 }
 
-export function VideoBody({ item, shell, source, info, onAuthor, onSettings, text }: VideoDetailProps & { text?: VideoText }) {
+export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: VideoDetailProps & { text?: VideoText }) {
   const state = useMedia(shell, item.id);
   const media = state.phase === 'ready' && state.media.kind === 'video' ? state.media : null;
   const facts = item.video;
@@ -202,7 +199,6 @@ export function VideoBody({ item, shell, source, info, onAuthor, onSettings, tex
         </p>
       )}
       {text?.after}
-      <ItemInfo {...info} />
       {media?.file ? (
         <div className="vd-trans">
           <TranscriptSection

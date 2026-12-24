@@ -149,7 +149,7 @@ export const SOURCES: readonly [Source, ...Source[]] = [
     how: '将视频文件拖到窗口任意位置，或使用菜单「文件 › 添加文件」，即可添加到此处。',
     keys: 'sp shipin video',
   },
-  // 拖进来的图片（电脑上的文件第 02 张，docs/adr/0020）：图片墙，点开是图文那一页（图在上、himind 信息在下），没有作者
+  // 拖进来的图片（电脑上的文件第 02 张，docs/adr/0020）：图片墙，点开是图文那一页，没有作者
   {
     id: 'image',
     name: '图片',

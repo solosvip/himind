@@ -25,8 +25,6 @@ interface PrototypeItem {
   trashed?: boolean;
   /** 在哪几个分类里（新原型的分类编号，比如 c-prompt） */
   cats?: string[];
-  /** 还在整理、抓取失败（第 34 张工单；done 是好了） */
-  proc?: string;
 }
 
 interface PrototypeCategory {
@@ -48,12 +46,6 @@ export function prototypeExtras(data: unknown): { extras: Map<number, PrototypeE
     .filter((item) => item.source === 'tweet')
     .forEach((item, index) => extras.set(index + 1, { thread: item.thread ?? [], replies: item.replies ?? [] }));
   return { extras, authors: prototype?.authors ?? {} };
-}
-
-/** 后几段才接的（第 34 张工单，?sources=all 时用）：新原型的推文里哪几条还在整理、抓取失败（照假外框的编号） */
-export function prototypeLater(data: unknown): Map<number, 'running' | 'failed'> {
-  const tweets = ((data as { items?: PrototypeItem[] } | undefined)?.items ?? []).filter((item) => item.source === 'tweet');
-  return new Map(tweets.flatMap((item, index) => (item.proc === 'running' || item.proc === 'failed' ? [[index + 1, item.proc] as const] : [])));
 }
 
 export function prototypeItems(data: unknown): WireItem[] {

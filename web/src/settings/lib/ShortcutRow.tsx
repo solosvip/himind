@@ -12,15 +12,13 @@ const IDLE: Step = { at: 'idle' };
 interface ShortcutRowProps {
   id: ActionId;
   keymap: Keymap;
-  /** 知识库露出来了（「存到知识库」在不在这张表里） */
-  later: boolean;
   /** 还没读到后台记着的：看得到，点不了 */
   disabled: boolean;
   /** 同样管用、改不了的键（↑ 或 K 里的 ↑） */
   also?: readonly string[];
 }
 
-export function ShortcutRow({ id, keymap, later, disabled, also }: ShortcutRowProps) {
+export function ShortcutRow({ id, keymap, disabled, also }: ShortcutRowProps) {
   const action = actionById(id);
   const combo = keymap[id];
   const [step, setStep] = useState<Step>(IDLE);
@@ -43,7 +41,7 @@ export function ShortcutRow({ id, keymap, later, disabled, also }: ShortcutRowPr
   };
   // 换成这一组：别的操作正用着的先问；恢复默认也一样，不声不响地拿走别人的键不行
   const ask = (next: Combo) => {
-    const other = takenBy(keymap, id, next, later);
+    const other = takenBy(keymap, id, next);
     if (other) leave({ at: 'taken', combo: next, other });
     else take(next);
   };

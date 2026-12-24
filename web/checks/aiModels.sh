@@ -24,8 +24,9 @@ expect "点外文翻译的下拉：列出「不使用」和三个模型，打勾
 ab eval "$A.menuItem('Claude 强').click()" >/dev/null
 expect "换成 Claude 强：后台记下了" "$A.fake().uses.translate === 'm00000002' && $A.pick().textContent.includes('Claude 强')"
 # 整理视频文字（视频转文字第 05 张）：功能分配多一项，和外文翻译并列
-check "功能分配三样：翻译、校对、自动归类；校对还没选时写转好的只留原文（防：分不了整理用的模型）" \
-  "JSON.stringify($T.\$\$('.settings [data-group=\"功能分配\"] .set-label').map((l) => l.textContent)) === JSON.stringify(['翻译', '校对', '自动归类']) && \
+check "功能分配五样：翻译、校对、自动归类、知识库拆解、知识树沉淀；校对还没选时写转好的只留原文（防：分不了整理用的模型）" \
+  "JSON.stringify($T.\$\$('.settings [data-group=\"功能分配\"] .set-label').map((l) => l.textContent))
+    === JSON.stringify(['翻译', '校对', '自动归类', '知识库拆解', '知识树沉淀']) && \
   $T.row('校对').querySelector('.set-desc').textContent.startsWith('未选择模型，文字稿不会校对')"
 ab eval "$T.row('校对').querySelector('.select').click()" >/dev/null
 expect "点整理视频文字的下拉（检查自己的准备）" "!!$A.menuItem('Gemini 轻量')"

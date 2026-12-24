@@ -2,13 +2,16 @@
 # 用法：python3 假AI服务.py <端口> <记录文件>
 #   POST /v1/chat/completions：带着「Bearer sk-e2e-good」、模型名是 fake-model 才回话，别的照真接口那样回 401、404。
 #   每问一回往记录文件里追加一行：带的 Authorization 和模型名（检查看密钥是不是从钥匙串里拿出来带上的）。
-#   翻译（第 23 张工单）：用户说的是一段 [{"id", "text"}] 的 JSON，就照同样格式回，每段前面加「译文：」（标题的 # 留在最前面，和真模型照要求保留记号一样）；别的回「好」。
+#   翻译（第 23 张工单）：用户说的是一段 [{"id", "text"}] 的 JSON，就照同样格式回，每段前面加「译文：」（标题的 # 留在最前面，和真模型照要求保留记号一样）；
+#   知识库的四种长问话（知识库第 08 张）照说明书的格式答，怎么答在 假知识库模型.py；别的回「好」。
 #   POST /v1/audio/transcriptions（视频转文字第 01 张，转文字.sh）：带着「Bearer sk-e2e-speech」、模型名是 fake-whisper 才回话，
 #   照 OpenAI 的 verbose_json 回一段「全链路检查转出的话」（0～1.5 秒）；记录文件里一样记一行带的 Authorization 和模型名。
 import json
 import re
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import 假知识库模型
 
 KEY = "sk-e2e-good"
 MODEL = "fake-model"
@@ -61,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
             content = json.dumps([{"id": one["id"], "text": re.sub(r"^(#{1,6} )?", lambda m: (m.group(1) or "") + "译文：", one["text"], count=1)}
                                   for one in pieces], ensure_ascii=False)
         except (ValueError, TypeError, KeyError):
-            content = "好"
+            content = 假知识库模型.answer(said) or "好"
         self.reply(200, {"choices": [{"index": 0, "message": {"role": "assistant", "content": content}}]})
 
     def log_message(self, *args):

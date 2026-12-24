@@ -54,7 +54,7 @@
 /* 数字那一行（样子是公用的，tweet-detail 的 countsLine.css）：上下各离 16 */
 .rdd-stats { margin: var(--sp-16) 0; }
 
-/* 视频的文字稿：和视频详情、图文详情里一样，离 himind 信息 32 */
+/* 视频的文字稿：和视频详情、图文详情里一样，离上面 32 */
 .rdd-trans { margin-top: var(--sp-32); }
 
 /* 读不出原帖和评论时的一句说明 */

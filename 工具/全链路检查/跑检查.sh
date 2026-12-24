@@ -36,12 +36,13 @@ typeset -A linux_chains=(
   备份网页  "备份 网页能力"
   备份到服务器 "备份 备份到服务器"
   备份文件  "备份准备 本机文件恢复 导出打得开"
+  知识库    "AI模型 知识库 不开语义搜索"
 )
 typeset -A chains
 if [[ $OSTYPE == darwin* ]]; then
   chains=("${(@kv)window_chains}") chain_order=(窗口 原版 收藏)
 else
-  chains=("${(@kv)linux_chains}") chain_order=(资料 AI和手机 备份恢复 备份网页 备份到服务器 备份文件)
+  chains=("${(@kv)linux_chains}") chain_order=(资料 AI和手机 备份恢复 备份网页 备份到服务器 备份文件 知识库)
 fi
 # 苹果机器上存钥匙的那一串：密钥、备份密码进真的钥匙串。检查版只有一个应用编号、一个默认钥匙串、一块剪贴板：
 # 要存钥匙的段都放进这一串，要用剪贴板的段都放进「窗口」那一串，几串才能同时在一台上跑（Linux 上各用各的文件，没有这两条）

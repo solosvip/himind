@@ -1,4 +1,4 @@
-// 知识库那几页（藏着：Shell.later）：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
+// 知识库那几页：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
 import { useLayoutEffect, useMemo, type ReactNode } from 'react';
 import type { SourceItem, WindowShell } from '../../bridge';
 import { useBranch, useFind, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';

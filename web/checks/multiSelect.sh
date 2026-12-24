@@ -58,8 +58,13 @@ ab eval "window.__o = $M.ids(); $M.click(window.__o[0]); true" >/dev/null
 expect "点第 1 条" "$M.same(window.__o[0])"
 ab eval "$M.click(window.__o[4], { metaKey: true }); true" >/dev/null
 expect "⌘ 点第 5 条：选着这两条，第 1 条也还选着" "JSON.stringify($M.picked()) === '[0,4]'"
-check "选着两条：列表工具栏写「已选 2 条」，右边换成标星、放进分类、复制路径给 AI、移到废纸篓、更多、取消；没有「全部 / 未读 / 星标」，标题后面不写条数（防：多选了还是原来的工具栏，不知道能一起做什么）" "$S.title() === '已选 2 条' && JSON.stringify($M.tools()) === JSON.stringify(['star', 'cat', 'copy', 'trash', '更多', 'cancel']) && !$S.\$('.list-pane .segmented') && !$S.\$('.list-pane .tb-count')"
-check "详情里换成叠起来的两张卡片，写「已选 2 条」和四个按钮（最后一颗是复制路径给 AI，第 17 张；防：详情还开着第 1 条，按 S 不知道标的是哪几条）" "!!$M.stack() && $S.\$\$('.picked-card').length === 2 && $S.\$('.picked-title').textContent === '已选 2 条' && $S.\$\$('.picked-actions .button').map((b) => b.dataset.act).join() === 'star,cat,trash,copy' && $S.\$('.detail-pane .tb-h').textContent === '已选 2 条'"
+check "选着两条：列表工具栏写「已选 2 条」，右边换成标星、放进分类、存到知识库、复制路径给 AI、移到废纸篓、更多、取消；没有「全部 / 未读 / 星标」，标题后面不写条数（防：多选了还是原来的工具栏，不知道能一起做什么）" \
+  "$S.title() === '已选 2 条' && JSON.stringify($M.tools()) === JSON.stringify(['star', 'cat', 'kb', 'copy', 'trash', '更多', 'cancel'])
+    && !$S.\$('.list-pane .segmented') && !$S.\$('.list-pane .tb-count')"
+check "详情里换成叠起来的两张卡片，写「已选 2 条」和五个按钮（最后一颗是复制路径给 AI，第 17 张；防：详情还开着第 1 条，按 S 不知道标的是哪几条）" \
+  "!!$M.stack() && $S.\$\$('.picked-card').length === 2 && $S.\$('.picked-title').textContent === '已选 2 条'
+    && $S.\$\$('.picked-actions .button').map((b) => b.dataset.act).join() === 'star,cat,kb,trash,copy'
+    && $S.\$('.detail-pane .tb-h').textContent === '已选 2 条'"
 check "两张卡片一张比一张往下错开、小一点、斜一点，第一条压在最上面" "(() => { const [back, front] = $S.\$\$('.picked-card'); const b = getComputedStyle(back), f = getComputedStyle(front); return back.getBoundingClientRect().top > front.getBoundingClientRect().top - 1 && b.transform !== f.transform && front.textContent.includes($M.item(window.__o[0]).authorName ?? $M.item(window.__o[0]).author_name); })()"
 ab eval "$M.click(window.__o[7], { shiftKey: true }); true" >/dev/null
 expect "再 ⇧ 点第 8 条：从第 5 条连到第 8 条，第 1 条（⌘ 点过的）还选着" "JSON.stringify($M.picked()) === '[0,4,5,6,7]'"

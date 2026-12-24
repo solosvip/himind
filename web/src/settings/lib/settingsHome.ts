@@ -10,12 +10,12 @@ export function noteSettingsTab(page: Page) {
   if (inSettings(page)) last = page.path[0];
 }
 
-/** later：后几段的那几页露不露（Shell.later）；上次看的那一页藏着时到第一页 */
-export const settingsHome = (later = false): Page => ({ source: SETTINGS, path: [tabByName(last, later).name] });
+/** 上次看的那一页；收回去了的（「高级」）到第一页 */
+export const settingsHome = (): Page => ({ source: SETTINGS, path: [tabByName(last).name] });
 
 /** 直接打开设置的某一页（翻译时还没选模型，提示条的「去设置」到「AI 功能」，第 23 张工单）；写入口的名字，到「收集」里它那一页 */
-export const settingsTab = (name: string, later = false): Page => {
-  const tab = tabByName(name, later).name;
+export const settingsTab = (name: string): Page => {
+  const tab = tabByName(name).name;
   const inner = entranceNamed(name) ?? SPOTS[name];
   return { source: SETTINGS, path: inner ? [tab, inner] : [tab] };
 };

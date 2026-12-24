@@ -1,5 +1,5 @@
 // 侧栏底下那块任务里拆解的几行：正在拆几条（都拆完了写正在归几条）、整队停住了、有几条没拆成、没归成；
-// 点开的菜单从这里进进度窗口。知识库藏着时什么都没有。
+// 点开的菜单从这里进进度窗口。
 import type { WindowShell } from '../../bridge';
 import { useJobs } from '../../knowledge';
 import type { DotState, MenuEntry } from '../../parts';
@@ -14,14 +14,14 @@ export interface SplitTasks {
 }
 
 /** 现在在拆几条、归几条、停没停住、几条没成（用户还没看过的） */
-export function useSplitSummary(shell: WindowShell, active = true): Summary {
-  const asked = useJobs(shell, active);
+export function useSplitSummary(shell: WindowShell): Summary {
+  const asked = useJobs(shell);
   const seen = useSeen();
   return summary(asked?.phase === 'ready' ? asked.value : [], seen);
 }
 
 export function useSplitTasks(shell: WindowShell, openSettings: (tab: string) => void): SplitTasks {
-  const { splitting, settling, paused, failed, unplaced } = useSplitSummary(shell, shell.later);
+  const { splitting, settling, paused, failed, unplaced } = useSplitSummary(shell);
   const doing = splitting ? `正在拆解 ${splitting} 条` : settling ? `正在归入知识树 ${settling} 条` : null;
   const rows: SplitTasks['rows'] = [
     ...(doing ? [{ state: 'running' as const, text: doing }] : []),

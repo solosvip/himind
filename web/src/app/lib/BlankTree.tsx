@@ -66,8 +66,8 @@ export function BlankTree({ shell, tree, items }: {
   );
   if (!words) return null;
   const go: Record<FirstGo, () => void> = {
-    models: () => navGo(settingsTab('AI 功能', shell.later), { root: true }),
-    directions: () => navGo(settingsTab('知识库', shell.later), { root: true }),
+    models: () => navGo(settingsTab('AI 功能'), { root: true }),
+    directions: () => navGo(settingsTab('知识库'), { root: true }),
     items: () => navGo({ source: items, path: [] }, { root: true }),
     waiting: () => navGo(kbPage(['waiting'])),
     progress: openProgress,

@@ -2,7 +2,7 @@
 // 按想干什么分（界面整理第 07 张，2026-12-22 用户定）：收进来（怎么把内容存进来）、沉淀（存下以后怎么整理、放哪）、
 // 发出去（给别的 AI 用）、himind（这个应用自己）。侧栏照这份分组列出来，带组名；搜设置时只列找到的几页、不带组名。
 // 以后加一页＝在这里加一行，再在 SettingsPage 里接上它的内容。改了页名，旧名字写进 was：后退、别处跳来、记着旧名字搜的都还到得了。
-// 第一次打开设置到最上面那一页。跟着知识库藏着的：外框说后几段的也露出来（Shell.later）才列，下面几个函数的 later 就是它（现在没有这样的页）。
+// 第一次打开设置到最上面那一页。
 // 快捷键按「?」直接打开（openShortcuts.ts）。「高级」（待定第 37 张）排在最下面，平常藏着：⌥⌘, 打开过才列（advanced.ts）。
 import type { IconName } from '../../icons';
 import { ADVANCED, advancedShown } from './advanced';
@@ -24,8 +24,6 @@ export interface Tab {
   /** 搜索用的词，空格隔开 */
   keywords: string;
   group: TabGroup;
-  /** 后几段才接的：Shell.later 是 true 才有 */
-  later?: true;
   /** 「高级」那一页：露出来了才有（advanced.ts） */
   advanced?: true;
 }
@@ -45,8 +43,8 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     name: 'AI 功能',
     was: ['本地处理'],
     icon: 'spark',
-    summary: '选择翻译、校对、自动归类使用的模型，设置收藏原因、视频转文字和本地处理的时间。',
-    keywords: 'ai 翻译 转写 转文字 校对 整理 视频 语音识别 自动归类 快速决策 分配 收藏原因 为什么收 本地处理 队列 夜里 插电 慢速 内存 睡眠 风扇 立即开始',
+    summary: '选择翻译、校对、自动归类和知识库使用的模型，设置收藏原因、视频转文字和本地处理的时间。',
+    keywords: 'ai 翻译 转写 转文字 校对 整理 视频 语音识别 自动归类 快速决策 拆解 沉淀 知识树 分配 收藏原因 为什么收 本地处理 队列 夜里 插电 慢速 内存 睡眠 风扇 立即开始',
     group: '沉淀',
   },
   {
@@ -55,7 +53,6 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     summary: '设置收藏按哪些方向拆解、存进知识库。',
     keywords: '知识库 拆解 方向 知识点 提示词 写作方法 选题 工具 词表 试跑 沉淀 知识树',
     group: '沉淀',
-    later: true,
   },
   {
     name: '模型',
@@ -109,22 +106,22 @@ export const TABS: readonly [Tab, ...Tab[]] = [
 ];
 
 /** 露出来的那几页 */
-const shownTabs = (later: boolean) => TABS.filter((tab) => (later || !tab.later) && (!tab.advanced || advancedShown()));
+const shownTabs = () => TABS.filter((tab) => !tab.advanced || advancedShown());
 
 /** 地址里写的那一页，旧名字到它现在在的那一页；不认识（或没写、藏着）的到露出来的第一页 */
-export const tabByName = (name: string | undefined, later = false): Tab => {
-  const shown = shownTabs(later);
+export const tabByName = (name: string | undefined): Tab => {
+  const shown = shownTabs();
   return shown.find((tab) => tab.name === name) ?? shown.find((tab) => name !== undefined && tab.was?.includes(name)) ?? shown[0]!;
 };
 
 /** 搜设置：名字、一句话、搜索用的词里有这几个字的（不分大小写）；没写字是全部 */
-export function findTabs(query: string, later = false): Tab[] {
+export function findTabs(query: string): Tab[] {
   const words = query.trim().toLowerCase();
-  if (!words) return shownTabs(later);
-  return shownTabs(later).filter((tab) => `${tab.name} ${tab.summary} ${tab.keywords}`.toLowerCase().includes(words));
+  if (!words) return shownTabs();
+  return shownTabs().filter((tab) => `${tab.name} ${tab.summary} ${tab.keywords}`.toLowerCase().includes(words));
 }
 
 /** 侧栏里按组列：只列有页的组，组的顺序照 GROUPS */
-export function groupedTabs(later = false): { group: TabGroup; tabs: Tab[] }[] {
-  return GROUPS.map((group) => ({ group, tabs: shownTabs(later).filter((tab) => tab.group === group) })).filter((entry) => entry.tabs.length > 0);
+export function groupedTabs(): { group: TabGroup; tabs: Tab[] }[] {
+  return GROUPS.map((group) => ({ group, tabs: shownTabs().filter((tab) => tab.group === group) })).filter((entry) => entry.tabs.length > 0);
 }

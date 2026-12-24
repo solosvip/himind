@@ -11,8 +11,6 @@ export interface TakeFile {
 export interface Transport {
   /** 能看还没接数据的来源（只有检查里的假外框是 true，第 31 张工单） */
   preview?: boolean;
-  /** 后几段才接的也露出来：知识库、侧栏底部的任务、本地处理（第 34 张工单；只有检查里的假外框在 ?sources=all 时是 true；本地模型从搜索第 04 张起一直露） */
-  later?: boolean;
   /** 收拖进来的文件（只有检查里的假外框有，第 33 张工单；正式版的外框在系统那层自己接走）：收完照外框那样发 added */
   takeFiles?(files: TakeFile[]): Promise<void>;
   /** 公众号原版在哪（只有检查里的假外框另给，指向检查里的假原版；正式版是外框认的 himind://page/<编号>/原版.html） */

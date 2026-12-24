@@ -68,16 +68,21 @@ check "在详情里选着一段字按 ⌘C：不换成路径，让浏览器拷�
 ab eval "getSelection().removeAllRanges(); const box = document.createElement('input'); box.id = 'cp-box'; box.value = '打的字'; document.body.append(box); box.focus(); box.select(); window.__n = $P.copies().length; window.__allowed = $P.cmd('KeyC', 'c', box); box.remove(); true" >/dev/null
 check "在输入框里按 ⌘C：拷贝打的字，不复制路径" "$P.copies().length === window.__n && window.__allowed === true"
 
-# —— 菜单：「复制路径给 AI」⌘C，在放进分类下面
+# —— 菜单：「复制路径给 AI」⌘C，在存到知识库下面
 ab eval "$P.rightClick(window.__c2); true" >/dev/null
-expect "右键一条：菜单里有「复制路径给 AI」，写着 ⌘C，在「放进分类」下面" "(() => { const names = $P.menu().map(([name]) => name); const at = names.indexOf('复制路径给 AI'); return at > 0 && names[at - 1] === '放进分类' && $P.menu()[at][1].includes('⌘C'); })()"
+expect "右键一条：菜单里有「复制路径给 AI」，写着 ⌘C，在「存到知识库」下面" "(() => {
+  const names = $P.menu().map(([name]) => name), at = names.indexOf('复制路径给 AI');
+  return at > 0 && names[at - 1] === '存到知识库' && $P.menu()[at][1].includes('⌘C');
+})()"
 ab eval "window.__n = $P.copies().length; $P.pick('复制路径给 AI'); true" >/dev/null
 expect "点它：复制右键的那条（不是开着的那条）" "$P.copies().length === window.__n + 1 && $P.isFile($P.copied(), window.__c2)"
 
 # —— 多选：工具栏和那一叠上都有，几条每条一行
 ab eval "$P.clicks([window.__c2, { metaKey: true }], [window.__c1, { metaKey: true }]); true" >/dev/null
 expect "⌘ 点两条：选着三条" "$S.title() === '已选 3 条'"
-check "批量工具栏：标星、放进分类、复制路径给 AI、移到废纸篓、更多（防：多选了复制不了，要一条条点）" "JSON.stringify($S.\$\$('.list-pane .tb-right .cap-button').map((one) => one.dataset.act ?? one.getAttribute('aria-label')).slice(0, 4)) === JSON.stringify(['star', 'cat', 'copy', 'trash'])"
+check "批量工具栏：标星、放进分类、存到知识库、复制路径给 AI、移到废纸篓、更多（防：多选了复制不了，要一条条点）" \
+  "JSON.stringify($S.\$\$('.list-pane .tb-right .cap-button').map((one) => one.dataset.act ?? one.getAttribute('aria-label')).slice(0, 5))
+    === JSON.stringify(['star', 'cat', 'kb', 'copy', 'trash'])"
 check "详情里那一叠：说能一并复制路径给 AI，最后一颗蓝的是「复制路径给 AI」（和新原型一样）" "(() => { const stack = $S.\$('.detail-pane .picked-stack'); const last = [...stack.querySelectorAll('.picked-actions button')].at(-1); return stack.querySelector('.picked-note').textContent.includes('复制路径给 AI') && last.dataset.act === 'copy' && last.dataset.variant === 'primary' && last.textContent.includes('复制路径给 AI'); })()"
 ab eval "window.__n = $P.copies().length; $S.\$('.list-pane .tb-right [data-act=copy]').click(); true" >/dev/null
 expect "点工具栏上的：三条一起复制，一次放进剪贴板" "$P.copies().length === window.__n + 1"

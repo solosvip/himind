@@ -5,6 +5,7 @@
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
 import { fakeTree } from './fakeKnowledge';
+import { retryWriting } from './fakeKnowledgeChange';
 import { later } from './pace';
 
 export interface FakeJob {
@@ -180,6 +181,13 @@ export function fakeExtract(hooks: FakeExtractHooks) {
       if (path === '/v1/knowledge/extract') {
         if (controls.cannot) return { status: 409, body: { error: controls.cannot } };
         return { status: 200, body: { jobs: start(sent.keys ?? [], sent.directions ?? []) } };
+      }
+      // 主题那一页点的重试：后台先收下，过一会儿写好了，那一页自己换成新的
+      if (path === '/v1/knowledge/extract/retry' && sent.id?.startsWith('n')) {
+        later('extract', () => {
+          if (retryWriting(sent.id!)) hooks.push([]);
+        });
+        return { status: 200, body: { id: sent.id } };
       }
       const job = controls.jobs.find((one) => one.id === sent.id);
       if (!job) return { status: 404, body: { error: '找不到这件任务' } };

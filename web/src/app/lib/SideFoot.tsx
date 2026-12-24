@@ -3,7 +3,7 @@ import type { WindowShell } from '../../bridge';
 import { FilingFoot } from './FilingFoot';
 import { reachItem } from '../../nav';
 import { StartFoot } from './StartFoot';
-import { TaskFoot, useTasks } from './TaskFoot';
+import { TaskFoot } from './TaskFoot';
 
 interface SideFootProps {
   shell: WindowShell;
@@ -16,12 +16,11 @@ interface SideFootProps {
 }
 
 export function SideFoot({ shell, advanced, reach, pickModel, openTab }: SideFootProps) {
-  const tasks = useTasks(shell);
   return (
     <>
       <StartFoot shell={shell} advanced={advanced} />
       <FilingFoot shell={shell} open={(item) => reachItem(reach, item.source, item.id)} pickModel={pickModel} />
-      <TaskFoot shell={shell} tasks={tasks} reach={reach} openTab={openTab} />
+      <TaskFoot shell={shell} openTab={openTab} />
     </>
   );
 }

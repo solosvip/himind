@@ -1,4 +1,4 @@
-# 网页检查：知识库的主题页（browserCheck.sh 拼进来跑，自己开页）。正式版里藏着，?sources=all 才露出来。
+# 网页检查：知识库的主题页（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
 # 三种窗口大小：题目、来源、依据摆得下、互不压；点句子换依据；点来源去那条收藏、返回回到原处；没写成正文的先列说法。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪），改样子时拿来看。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}

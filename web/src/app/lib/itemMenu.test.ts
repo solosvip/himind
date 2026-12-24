@@ -10,7 +10,7 @@ const NO_FILES: MediaFiles = { images: counts(), videos: counts() };
 const runner = (files: MediaFiles = NO_FILES) => ({
   open: vi.fn(), original: vi.fn(), reveal: vi.fn(), author: vi.fn(),
   toggleRead: vi.fn(), toggleStar: vi.fn(), file: vi.fn(), copy: vi.fn(), trash: vi.fn(), purge: vi.fn(),
-  files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(),
+  kb: vi.fn(), files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(),
 });
 const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
   const entry = entries.find((one) => 'label' in one && one.label === label);
@@ -18,10 +18,12 @@ const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
   return entry;
 };
 
-test('一条：打开、原帖，分开一道，再是已读、星标、放进分类、复制路径、导出，再分开一道是移到废纸篓；字跟着它现在的样子写', () => {
+test('一条：打开、原帖，分开一道，再是已读、星标、放进分类、存到知识库、复制路径、导出，再分开一道是移到废纸篓；字跟着它现在的样子写', () => {
   const run = runner();
-  expect(labels(itemMenu([item(1)], run))).toEqual(['打开', '在浏览器打开原帖', '—', '标为已读', '标星', '放进分类', '复制路径给 AI', '导出', '—', '移到废纸篓']);
-  expect(labels(itemMenu([item(1, { read: true, starred: true })], run))).toEqual(['打开', '在浏览器打开原帖', '—', '标为未读', '取消标星', '放进分类', '复制路径给 AI', '导出', '—', '移到废纸篓']);
+  expect(labels(itemMenu([item(1)], run))).toEqual(['打开', '在浏览器打开原帖', '—', '标为已读', '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '—', '移到废纸篓']);
+  expect(labels(itemMenu([item(1, { read: true, starred: true })], run))).toEqual([
+    '打开', '在浏览器打开原帖', '—', '标为未读', '取消标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '—', '移到废纸篓',
+  ]);
 });
 
 test('知道是谁的那一条：原帖下面「打开作者页」，点了去他的作者页（第 14 张工单）', () => {
@@ -29,7 +31,7 @@ test('知道是谁的那一条：原帖下面「打开作者页」，点了去�
   const run = runner();
   const one = item(1, { authorId: '9001' });
   const entries = itemMenu([one], run);
-  expect(labels(entries)).toEqual(['打开', '在浏览器打开原帖', '打开作者页', '—', '标为已读', '标星', '放进分类', '复制路径给 AI', '导出', '—', '移到废纸篓']);
+  expect(labels(entries)).toEqual(['打开', '在浏览器打开原帖', '打开作者页', '—', '标为已读', '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '—', '移到废纸篓']);
   const open = entries.find((entry) => 'label' in entry && entry.label === '打开作者页');
   if (open && 'onSelect' in open) open.onSelect?.();
   expect(run.author).toHaveBeenCalledWith(one);
@@ -39,7 +41,7 @@ test('知道是谁的那一条：原帖下面「打开作者页」，点了去�
 test('几条：没有「打开」「原帖」；都标过才写「取消」（防：有一条没标，点了却把标过的也取消了）', () => {
   const run = runner();
   const some = [item(1, { starred: true, read: true }), item(2)];
-  expect(labels(itemMenu(some, run))).toEqual(['标为已读', '标星', '放进分类', '复制 2 条的路径给 AI', '导出 2 条', '—', '将 2 条移到废纸篓']);
+  expect(labels(itemMenu(some, run))).toEqual(['标为已读', '标星', '放进分类', '存到知识库', '复制 2 条的路径给 AI', '导出 2 条', '—', '将 2 条移到废纸篓']);
   // 防：选了几条，菜单里的「复制路径」只复制了右键的那一条
   pick(itemMenu(some, run), '复制 2 条的路径给 AI');
   expect(run.copy).toHaveBeenCalledWith(some);
@@ -50,6 +52,9 @@ test('几条：没有「打开」「原帖」；都标过才写「取消」（�
   const file = itemMenu(some, run).find((entry) => 'label' in entry && entry.label === '放进分类');
   if (file && 'onSelect' in file) file.onSelect?.();
   expect(run.file).toHaveBeenCalledWith(some);
+  // 存到知识库也是这几条一起
+  pick(itemMenu(some, run), '存到知识库');
+  expect(run.kb).toHaveBeenCalledWith(some);
   expect(itemMenu([], run)).toEqual([]);
 });
 
@@ -64,6 +69,8 @@ test('废纸篓里的（第 15 张工单）：最后是「从废纸篓放回」�
   expect(run.purge).toHaveBeenCalledWith([one]);
   const two = [one, item(2, { trashed: true })];
   expect(labels(itemMenu(two, run)).slice(-2)).toEqual(['从废纸篓放回', '彻底删除 2 条']);
+  // 防：删掉的还能往知识库里存
+  expect(labels(entries)).not.toContain('存到知识库');
   // 防：不在废纸篓里的点「移到废纸篓」变成放回
   pick(itemMenu([item(3)], run), '移到废纸篓');
   expect(run.trash).toHaveBeenLastCalledWith([item(3)], false);
@@ -73,7 +80,7 @@ test('下载、导出（下载与导出第 03 张）：复制路径下面是下�
   const run = runner({ images: counts({ remote: 2, done: 1 }), videos: counts({ remote: 1 }) });
   const some = [item(1), item(2)];
   const entries = itemMenu(some, run);
-  expect(labels(entries).slice(3, 7)).toEqual(['复制 2 条的路径给 AI', '下载 2 条的图片和视频', '删除 2 条已下载的图片', '导出 2 条']);
+  expect(labels(entries).slice(4, 8)).toEqual(['复制 2 条的路径给 AI', '下载 2 条的图片和视频', '删除 2 条已下载的图片', '导出 2 条']);
   pick(entries, '下载 2 条的图片和视频');
   expect(run.download).toHaveBeenCalledWith(some);
   pick(entries, '删除 2 条已下载的图片');

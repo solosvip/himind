@@ -1,17 +1,16 @@
 // 图文的详情（小红书、Instagram，第 1 段第 32 张工单，照新原型 图文.js 的 detail、样式-卡片.css「小红书、Instagram 详情」）：
 // 上面图片轮播（Carousel），下面作者一行（头像、名字点了去作者页；「打开原文」只在工具栏放一颗）、标题、正文（#话题淡一档）、
-// 收藏于哪天 · 点赞数，下面是处理到哪了那一行（item-info），再下面收藏时存下的评论（作者自己回的标「作者」）。
+// 收藏于哪天 · 点赞数，下面收藏时存下的评论（作者自己回的标「作者」）。
 // 两种排法（新原型 图文两种排法.js）：详情宽得下「图一栏 + 字一栏 + 三道留白」（note-img-w + note-side-w + 3 × detail-gutter）时左右排——图在左、字在右，两栏一样高
 // （高按第一张图的比例，最高到白块底下留一截：量出来写在 --note-room），右边一栏自己上下滑，图和页面都不动；宽不下时图在上、铺满这一栏的宽，字在下。
 // 要到之前照卡片先画（标题、第一张图），要到了换上全部的图、正文和评论。
 // 视频笔记（小红书这条线第 06 张）：图那个位置换成视频（NoteVideo），照视频详情停在顶上跟着缩；不左右排，铺满窗口时也是视频在上、字在下
 // （2026-12-16 用户在小样里选「和抖音、视频文件一样」）。
-// 视频笔记的视频文字（小红书这条线第 08 张，2026-12-17 用户定和抖音一样当正文）：himind 信息下面、评论上面一块「文字稿」（transcript 模块的
+// 视频笔记的视频文字（小红书这条线第 08 张，2026-12-17 用户定和抖音一样当正文）：收藏于哪天下面、评论上面一块「文字稿」（transcript 模块的
 // TranscriptSection，和抖音的视频详情同一份）：没转的点「转写」，转好了整份露着，点时间从那一秒放。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Item, NoteImage, Shell } from '../../bridge';
 import { Icon } from '../../icons';
-import { ItemInfo, type ItemInfoProps } from '../../item-info';
 import { holdBackup } from '../../media-files';
 import { Avatar, tokenPx } from '../../parts';
 import { countText, dateText } from '../../shared';
@@ -27,8 +26,6 @@ export interface NoteDetailProps {
   item: Item;
   shell: Shell;
   source: Source | undefined;
-  /** 详情下面那一块 himind 信息 */
-  info: ItemInfoProps;
   onAuthor?: () => void;
   /** 转文字的服务、校对和翻译的模型没设好时「去设置」 */
   onSettings?: () => void;
@@ -40,7 +37,7 @@ export const frameRatio = (first: { width: number; height: number } | undefined)
 /** 图文详情里图那一块的比例就是眼下这张图自己的（待定第 182 张）：宽不变、高跟着每一张，不留灰边；不知道多大的当 3:4 */
 const ownRatio = (one: { width: number; height: number } | undefined) => (one && one.width > 0 && one.height > 0 ? one.width / one.height : 3 / 4);
 
-export function NoteDetail({ item, shell, source, info, onAuthor, onSettings }: NoteDetailProps) {
+export function NoteDetail({ item, shell, source, onAuthor, onSettings }: NoteDetailProps) {
   const state = useNote(shell, item.id);
   const note = state.phase === 'ready' ? state.note : null;
   const cover = item.note?.cover;
@@ -141,7 +138,6 @@ export function NoteDetail({ item, shell, source, info, onAuthor, onSettings }: 
             </span>
           )}
         </div>
-        <ItemInfo {...info} />
         {video && (
           <div className="note-trans">
             <TranscriptSection

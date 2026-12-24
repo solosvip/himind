@@ -23,6 +23,8 @@ export type HeldTopic = Own & {
   claims: Claim[];
   paragraphs: Paragraph[];
   history: { turn: string; at: string; text: string }[];
+  /** 上次更新没做成，为什么 */
+  trouble?: string;
 };
 
 const held = new Map<string, HeldTopic>();
@@ -43,6 +45,18 @@ export function heldTopic(id: string, make: () => object | null): HeldTopic | nu
   }
   last = id;
   return topic;
+}
+
+/** 检查用：最后打开的那个主题，上次更新没做成 */
+export function failWriting(why: string) {
+  held.get(last)!.trouble = why;
+}
+
+/** 对一个主题点了重试：写好了，不再写着没做成 */
+export function retryWriting(id: string): boolean {
+  const topic = held.get(id);
+  if (topic) delete topic.trouble;
+  return !!topic;
 }
 
 /** 沉淀来重写过几遍 */

@@ -15,6 +15,7 @@ import { planTopic } from './plan';
 import { Proof } from './Proof';
 import { quoteIn } from './quoteIn';
 import { threadStart } from './thread';
+import { Trouble } from './Trouble';
 import { vineScene, type VineSource } from './vine';
 import { useChange } from './useChange';
 import './topicPage.css';
@@ -222,6 +223,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
               topic={topic}
               run={run}
               plan={plan}
+              trouble={<Trouble shell={shell} topic={topic} />}
               now={today}
               picked={picked}
               onPick={pick}

@@ -1,4 +1,4 @@
-// 知识库那一页侧栏的下半截（藏着：Shell.later）：知识树、最近更新、待归类三行不跟着滚；下面是主干。
+// 知识库那一页侧栏的下半截：知识树、最近更新、待归类三行不跟着滚；下面是主干。
 import { useEffect, useRef } from 'react';
 import type { WindowShell } from '../../bridge';
 import { useTopicPath, useTree } from '../../knowledge';
@@ -89,7 +89,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
         <div className="sb-kids" data-open={!shut.has('library') || undefined}>
           <div inert={shut.has('library')}>
             <DirectionRows shell={shell} at={direction} />
-            <NavRow icon="sliders" label="管理拆解方向" data-kb-manage="" onClick={() => navGo(settingsTab('知识库', true), { root: true })} />
+            <NavRow icon="sliders" label="管理拆解方向" data-kb-manage="" onClick={() => navGo(settingsTab('知识库'), { root: true })} />
           </div>
         </div>
       </div>

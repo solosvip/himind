@@ -26,6 +26,8 @@ interface ArticleProps extends Picking {
   inline: ((claim: Claim) => ReactNode) | null;
   /** 左边那一栏放不下时，来源列在题目下面 */
   below: ReactNode;
+  /** 上次更新没做成的那一行 */
+  trouble: ReactNode;
   onOpenTopic(id: string): void;
   onOpenItem(item: SourceItem): void;
   onOpenEntry(id: string): void;
@@ -234,7 +236,7 @@ export function Article(props: ArticleProps) {
           {panel(plan.wrong.map((claim) => claim.id))}
         </>
       )}
-      {topic.trouble && <p className="tp-trouble">{`上次更新未完成：${topic.trouble}`}</p>}
+      {props.trouble}
       <div className="tp-rule" />
       {plan.parts.map((part) => (
         <Fragment key={part.id}>

@@ -38,8 +38,6 @@ export interface ItemActionsInput {
   closeDetail(): void;
   /** 按了 ↑↓：焦点回到列表 */
   onStep(): void;
-  /** 知识库露不露（Shell.later）：藏着时没有存到知识库的按钮、菜单、L */
-  later: boolean;
   /** 菜单里「转写」服务没设好时，提示条的「去设置」去哪（设置的 AI 模型那页） */
   pickModel(): void;
   /** 打开了语义搜索：菜单里有「现在处理」（搜索第 06 张） */
@@ -47,7 +45,7 @@ export interface ItemActionsInput {
 }
 
 export function itemActions(input: ItemActionsInput) {
-  const { shell, items, listed, detail, browse, picking, marks, filing, bin, openAuthor, closeDetail, onStep, later } = input;
+  const { shell, items, listed, detail, browse, picking, marks, filing, bin, openAuthor, closeDetail, onStep } = input;
   const { pickModel, semantic } = input;
   const many = picking.picked.length > 0;
   const selected = listed ? findItem(items, browse.selectedId) : null;
@@ -78,7 +76,7 @@ export function itemActions(input: ItemActionsInput) {
     else if (which === 'star') chosen.length && marks.toggleStar(chosen);
     else if (which === 'file') chosen.length && fileFrom(chosen);
     else if (which === 'copy') copy(chosen);
-    else if (which === 'kb') later && openSaveToLibrary(chosen);
+    else if (which === 'kb') openSaveToLibrary(chosen);
     // ⌘⌫：废纸篓里的是彻底删除（先确认，和访达一样）
     else if (which === 'trash') chosen.length && (chosen.every((item) => item.trashed) ? purge(chosen) : trash(chosen, false));
     else if (!many) browse.key(which);
@@ -103,7 +101,7 @@ export function itemActions(input: ItemActionsInput) {
       copy,
       trash,
       purge,
-      kb: later ? openSaveToLibrary : undefined,
+      kb: openSaveToLibrary,
       files,
       download: (targets) => void downloadItems(shell, targets),
       removeFiles: (targets) => void removeItemFiles(shell, targets, files),
@@ -136,7 +134,7 @@ export function itemActions(input: ItemActionsInput) {
     trash,
     purge,
     more: (targets, button) => showMenu(targets, button),
-    kb: later ? openSaveToLibrary : undefined,
+    kb: openSaveToLibrary,
     cancel: () => void picking.cancel(),
   };
 

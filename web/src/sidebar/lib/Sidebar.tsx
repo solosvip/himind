@@ -1,8 +1,8 @@
 // 侧栏（DESIGN.md「布局」，docs/adr/0009：侧栏在网页里，浮在纸上）：一栏装下全部导航。
 // 最上面一行让开红绿灯、右边是「隐藏侧栏」；下面是长得像搜索框的「搜索全部内容」（第 18 张工单，点了弹出搜索面板，⇧⌘F 也是）；然后是收藏的来源，一个一格、一排四个（SourceGrid；只列收过东西的，正看着的那个就算空了也留着）；
 // 再下面是选中那个来源的全部、尚未归类（待定第 31 张）、分类（第 13 张工单）、作者（第 14 张）、废纸篓（ScopeColumn）。这一栏以后还要放的：
-// 知识库（第 34 张工单，藏着：外框说后几段的也露出来时才有）：一行放在来源上面（收藏的来源再多也不会把它挤下去），进去以后下面那一栏换成
-// 知识库自己的知识树、最近更新、待归类和主干（KnowledgeScope）；⌘1 是它，来源往后挪一个。底部正在进行的任务（AI 正在整理、抓取失败）由外壳放进来（tasks）。
+// 知识库（第 34 张工单）：一行放在来源上面（收藏的来源再多也不会把它挤下去），进去以后下面那一栏换成
+// 知识库自己的知识树、最近更新、待归类和主干（KnowledgeScope）；⌘1 是它，来源从 ⌘2 起。底部正在进行的任务由外壳放进来（tasks）。
 // 底部是设置（第 21 张）：齿轮，点了到设置（⌘, 也是）。设置是专门的一页（2026-11-18 用户定）：进了设置，整个侧栏换成设置自己的——
 // 顶上一行「‹ 返回」（回到进设置之前那一页，⌘[、Esc 也是），下面是搜索设置和分好组的各页（SettingsNav）；来源、底部的齿轮都不出现。
 // 侧栏是最上一层：从这里切过去不出「‹」返回按钮。点正在看的来源，回到它的全部；已经在它的全部了，什么都不变。
@@ -70,10 +70,9 @@ export function Sidebar(props: SidebarProps) {
   const before = useRef<ReadonlySet<string>>(new Set());
   const shown = SOURCES.filter((s) => collected.has(s.id) || (s.id === page.source && before.current.has(s.id)));
   before.current = new Set(shown.map((s) => s.id));
-  const withKb = shell.later;
-  const inside = withKb && inKb(page);
-  // ⌘1–9 从上到下：知识库露出来时是第一个
-  useSlotKeys([...(withKb ? [() => navGo(kbPage(), { root: true })] : []), ...shown.map((s) => () => navGo(sourcePage(page, s.id), { root: true }))]);
+  const inside = inKb(page);
+  // ⌘1–9 从上到下：知识库是第一个
+  useSlotKeys([() => navGo(kbPage(), { root: true }), ...shown.map((s) => () => navGo(sourcePage(page, s.id), { root: true }))]);
   const source = !inside && shown.some((s) => s.id === page.source) ? sourceById(page.source) : undefined;
   const top = (
     <div className="sb-top">
@@ -87,7 +86,7 @@ export function Sidebar(props: SidebarProps) {
         <div className="sb-nav">
           <NavRow icon="back" label="返回" data-leave="" onClick={() => navLeaveSettings()} />
         </div>
-        <SettingsNav current={tabByName(page.path[0], shell.later)} later={shell.later} />
+        <SettingsNav current={tabByName(page.path[0])} />
       </nav>
     );
   }
@@ -97,20 +96,19 @@ export function Sidebar(props: SidebarProps) {
       <div className="sb-search">
         <SearchEntry />
       </div>
-      {(shown.length > 0 || withKb) && (
-        <div className="sb-nav">
-          {withKb && <NavRow icon="library" label="知识库" tone="accent" data-kb="" data-drop="kb" selected={inside ? 'quiet' : false} onClick={() => navGo(kbPage(), { root: true })} />}
-          {shown.length > 0 && (
-            <SourceGrid
-              sources={shown}
-              current={inside ? null : page.source}
-              totals={totals}
-              firstSlot={withKb ? 2 : 1}
-              onOpen={(id) => navGo(sourcePage(page, id), { root: true })}
-            />
-          )}
-        </div>
-      )}
+      <div className="sb-nav">
+        <NavRow icon="library" label="知识库" tone="accent" data-kb="" data-drop="kb" selected={inside ? 'quiet' : false}
+          onClick={() => navGo(kbPage(), { root: true })} />
+        {shown.length > 0 && (
+          <SourceGrid
+            sources={shown}
+            current={inside ? null : page.source}
+            totals={totals}
+            firstSlot={2}
+            onOpen={(id) => navGo(sourcePage(page, id), { root: true })}
+          />
+        )}
+      </div>
       {inside && <KnowledgeScope shell={shell} page={page} />}
       {source && (
         <ScopeColumn
@@ -135,7 +133,7 @@ export function Sidebar(props: SidebarProps) {
           label="设置"
           shortcut={key('openSettings')}
           data-foot="settings"
-          onClick={() => navGo(settingsHome(shell.later), { root: true })}
+          onClick={() => navGo(settingsHome(), { root: true })}
         />
         <InboxButton page={page} count={inbox} />
       </div>

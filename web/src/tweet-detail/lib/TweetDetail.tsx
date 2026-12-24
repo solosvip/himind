@@ -2,7 +2,7 @@
 // 作者一行、正文、配图一张张往下排、长文、引用的那条、日期和互动数一行；下面推文串（一条连续的线）、评论区（作者说话的那几段展开，别人的收起）。
 // 详情要到之前照列表里那一行先画（作者、正文、互动数，图按原尺寸占好位置），要到了接着画推文串和评论，上面的不动。
 // 只存了链接、待补全的（第 24 张）：全文的位置写和列表里同一句说明，下面「在浏览器打开原帖」。
-// 推文串下面是处理、视频文字那几行（item-info 模块）；分类、为什么收、复制路径在详情最底下那一条里，由外壳画。
+// 推文串下面是「视频文字」那一行（item-info 模块）；分类、为什么收、复制路径在详情最底下那一条里，由外壳画。
 // 点最上面的头像、名字去作者页（onAuthor，第 14 张；还不知道是谁的没有）。
 // 删评论（第 11 张）在评论区（Replies）：立即彻底删，提示条说删了几条；没删成说为什么。
 // 翻译（第 23 张）：外文的正文下面一行「翻译」（TranslateLine，状态在 useTranslate）；没选翻译用的模型时提示条带「去设置」（onPickModel）。
@@ -12,7 +12,7 @@
 // 上面要详情、翻译、下载、复制、只在备份里的、搜到的那张图、删评论这一层在 postFrame（Reddit 帖子的详情也用它），这里只管怎么排。
 import { useRef } from 'react';
 import type { Item, SemanticMedia, Shell } from '../../bridge';
-import { ItemInfo, type ItemInfoProps } from '../../item-info';
+import { ItemInfo } from '../../item-info';
 import { Avatar, Button } from '../../parts';
 import { PENDING_NOTE, pendingTitle } from '../../shared';
 import { PostBody } from './PostBody';
@@ -27,7 +27,6 @@ import './tweetDetail.css';
 export interface TweetDetailProps {
   item: Item;
   shell: Shell;
-  info: ItemInfoProps;
   onAuthor?: () => void;
   /** 去设置「AI 功能」那一页：给「外文翻译」选模型、给视频转文字选用什么转 */
   onPickModel?: () => void;
@@ -37,7 +36,7 @@ export interface TweetDetailProps {
   marks?: readonly string[];
 }
 
-export function TweetDetail({ item, shell, info, onAuthor, onPickModel, hit, marks }: TweetDetailProps) {
+export function TweetDetail({ item, shell, onAuthor, onPickModel, hit, marks }: TweetDetailProps) {
   const frame = usePostFrame(shell, item, onPickModel, hit);
   const { state, open } = frame;
   const detail = state.phase === 'ready' ? state.detail : null;
@@ -67,7 +66,7 @@ export function TweetDetail({ item, shell, info, onAuthor, onPickModel, hit, mar
       <PostBody post={root} main onOpen={open} />
       <TimeRow post={root} />
       {detail && detail.thread.length > 0 && <Thread posts={detail.thread} onOpen={open} />}
-      <ItemInfo {...info} videoText={videoText} />
+      <ItemInfo videoText={videoText} />
       {detail && <Replies key={detail.id} comments={detail.comments} onOpen={open} onDelete={frame.removeComments} />}
       {state.phase === 'failed' && <p className="td-note">无法读取推文串和评论：{state.message}</p>}
     </article>,

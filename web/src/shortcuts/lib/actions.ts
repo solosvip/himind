@@ -44,6 +44,4 @@ export const ADVANCED_KEY: Combo = 'alt+cmd+Comma';
 export type ActionId = (typeof ACTIONS)[number]['id'];
 export type ListAction = Extract<(typeof ACTIONS)[number], { scope: 'list' }>['id'];
 export type WindowAction = Extract<(typeof ACTIONS)[number], { scope: 'window' }>['id'];
-/** 这扇窗口里有的操作：知识库藏着时（later 是 false）没有「存到知识库」 */
-export const actionsIn = (later: boolean): readonly (Action & { id: ActionId })[] => ACTIONS.filter((one) => later || one.id !== 'kb');
 export const actionById = (id: ActionId): Action => ACTIONS.find((one) => one.id === id)!;

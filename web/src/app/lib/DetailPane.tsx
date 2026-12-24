@@ -23,7 +23,6 @@ import { InfoBar, ItemInfo } from '../../item-info';
 import { ArticlePage } from '../../original-page';
 import { WebDetail, WebViewSwitch } from '../../web-detail';
 import { useGrown } from '../../knowledge';
-import { useHeldBackup } from '../../media-files';
 import { useReasons } from '../../reasons';
 import { keyOf } from '../../save-to-library';
 import { useDetailHits } from '../../search';
@@ -75,9 +74,8 @@ export interface DetailPaneProps {
   /** MD 里的双链指向的那篇：按文件名（不带后缀）在列表装着的文件里找；点了打开它 */
   findFile(name: string): Item | undefined;
   onOpenFile(item: Item): void;
-  /** 存到知识库；知识库藏着时不给，详情底下没有那一颗，推文详情没有「处理」那一行 */
-  onKb?(item: Item): void;
-  onRetry(item: Item): void;
+  /** 存到知识库 */
+  onKb(item: Item): void;
 }
 
 export function DetailPane(props: DetailPaneProps) {
@@ -94,13 +92,11 @@ export function DetailPane(props: DetailPaneProps) {
   /** 分类点了去这一条自己那个来源的分类（全部来源一起搜时也一样，搜索第 08 张） */
   const toCategory = (id: number) => shown && props.onCategory(id, shown);
   const reasons = useReasons(props.shell);
-  const held = useHeldBackup(shown?.id);
   // 我记的那几样：所有来源照同一份画（detailInfo.ts）
   const onReveal = (item: Item) => revealInFinder(props.shell, item);
-  // 这一条拆出过几份（知识库藏着时不问）
-  const grown = useGrown(props.shell, shown && props.onKb ? keyOf(shown) : null);
-  const count = grown?.entries.length ?? 0;
-  const info = shown && detailInfo(shown, { ...props, reasons, grown: count, openCategory: toCategory, onReveal, originalLost: !!held?.original });
+  // 这一条拆出过几份
+  const grown = useGrown(props.shell, shown && keyOf(shown))?.entries.length ?? 0;
+  const info = shown && detailInfo(shown, { ...props, reasons, grown, openCategory: toCategory, onReveal });
   return (
     <section
       ref={props.pane}
@@ -185,11 +181,11 @@ export function DetailPane(props: DetailPaneProps) {
               )
             }
             // 只有链接、内容还没存下的（needsCompletion）没有可记的
-            foot={shown.needsCompletion ? undefined : <InfoBar {...info.bar} />}
+            foot={shown.needsCompletion ? undefined : <InfoBar {...info} />}
           >
             {source?.look === 'file' ? (
               // 文件自己排那一栏（MD 够宽时左边多一栏目录，正文那一栏还在正中）
-              <FileDetail item={shown} shell={props.shell} info={info.rows} findFile={props.findFile} onOpenFile={props.onOpenFile} />
+              <FileDetail item={shown} shell={props.shell} findFile={props.findFile} onOpenFile={props.onOpenFile} />
             ) : (
             <div className="detail-col">
               {source?.look === 'video' && !shown.note ? (
@@ -197,7 +193,6 @@ export function DetailPane(props: DetailPaneProps) {
                   item={shown}
                   shell={props.shell}
                   source={source}
-                  info={info.rows}
                   onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                   onSettings={props.onPickModel}
                 />
@@ -206,7 +201,6 @@ export function DetailPane(props: DetailPaneProps) {
                   item={shown}
                   shell={props.shell}
                   source={source}
-                  info={info.rows}
                   onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                   onSettings={props.onPickModel}
                 />
@@ -215,7 +209,7 @@ export function DetailPane(props: DetailPaneProps) {
                   item={shown}
                   shell={props.shell}
                   onOpen={() => openOriginal(props.shell, shown)}
-                  below={(videoText) => (videoText || info.rows.proc) && <ItemInfo {...info.rows} videoText={videoText} />}
+                  below={(videoText) => videoText && <ItemInfo videoText={videoText} />}
                   onSettings={props.onPickModel}
                   marks={props.marks}
                 />
@@ -223,7 +217,6 @@ export function DetailPane(props: DetailPaneProps) {
                 <RedditDetail
                   item={shown}
                   shell={props.shell}
-                  info={info.rows}
                   onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                   onPickModel={props.onPickModel}
                   hit={props.hits?.get(shown.id)}
@@ -233,7 +226,6 @@ export function DetailPane(props: DetailPaneProps) {
                   item={shown}
                   shell={props.shell}
                   siteIcon={source.icon}
-                  info={info.rows}
                   onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                   onOpen={() => openOriginal(props.shell, shown)}
                   onPickModel={props.onPickModel}
@@ -246,7 +238,6 @@ export function DetailPane(props: DetailPaneProps) {
                 onPickModel={props.onPickModel}
                 hit={props.hits?.get(shown.id)}
                 marks={props.marks}
-                info={info.rows}
               />
               )}
             </div>

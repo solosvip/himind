@@ -9,7 +9,7 @@ describe('设置有哪几页', () => {
   it('按想干什么分（界面整理第 07 张）：收进来、沉淀、发出去、himind', () => {
     expect(groupedTabs().map(({ group, tabs }) => [group, tabs.map((tab) => tab.name)])).toEqual([
       ['收进来', ['收集']],
-      ['沉淀', ['AI 功能', '模型', '资料库', '备份', '统计']],
+      ['沉淀', ['AI 功能', '知识库', '模型', '资料库', '备份', '统计']],
       ['发出去', ['给其他 AI 用']],
       ['himind', ['外观', '快捷键', '关于']],
     ]);
@@ -32,8 +32,10 @@ describe('设置有哪几页', () => {
     expect(names('其他程序')).toEqual(['给其他 AI 用']);
     expect(names('透明')).toEqual(['外观']);
     expect(names('找不到的设置')).toEqual([]);
-    // 「高级」平常藏着、还没亮的也不算在里面
-    expect(names('')).toHaveLength(TABS.filter((tab) => !tab.later && !tab.advanced).length);
+    // 知识库的拆解方向在它自己那一页，用哪个模型在「AI 功能」（防：搜到一页，另一样还得自己找）
+    expect(names('拆解')).toEqual(['AI 功能', '知识库']);
+    // 「高级」平常藏着，不算在里面
+    expect(names('')).toHaveLength(TABS.filter((tab) => !tab.advanced).length);
   });
 
   it.each([

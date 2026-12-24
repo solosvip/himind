@@ -46,7 +46,6 @@ import { parsePurged, parseUndone, PURGE_PATH, TRASH_PATH, undoable, UNDO_PATH, 
 import { aiApi, type AIApi } from './aiApi';
 import { chatgptApi, type ChatGPTApi } from './chatgptApi';
 import { filingApi, type FilingApi } from './filingProtocol';
-import { parseRetried, parseTasks, RETRY_ITEMS_PATH, TASKS_PATH, type Tasks } from './taskProtocol';
 import { phoneApi, type PhoneApi } from './phoneApi';
 import { backupApi, type BackupApi } from './backupApi';
 import { importApi, type ImportApi } from './importProtocol';
@@ -152,9 +151,6 @@ export interface Shell extends LocalFilesApi {
   /** 一条视频、文件的详情（第 33 张工单，mediaProtocol.ts）：视频的简介和文字稿、PDF 的页、MD 的全文 */
   media(id: number): Promise<Result<MediaDetail>>;
   filing: FilingApi; // 自动放分类没问通的（filingProtocol.ts）
-  /** 侧栏底部的任务（第 34 张工单，taskProtocol.ts）：还在整理、抓取失败的是哪几条；重新抓取，回真的重抓了的那几条 */
-  tasks(): Promise<Result<Tasks>>;
-  retry(ids: number[]): Promise<Result<number[]>>;
   /** 在访达中显示一条收藏、选中它的 内容.md（公众号这条线第 21 张）：只给编号，外框问后台在哪；挪走了、只存了链接、后台没开 message 说为什么 */
   revealItem(id: number): Promise<Result<{ path: string }>>;
   /** 公众号原版的地址（公众号这条线第 03 张）：详情里装原版的框打开它 */
@@ -169,8 +165,6 @@ export interface Shell extends LocalFilesApi {
   pageImage(id: number, src: string): string | null;
   /** 能看还没接数据的来源（X 以外的；只有检查里的假外框是 true，正式版里藏着，docs/adr/0007） */
   readonly preview: boolean;
-  /** 后几段才接的也露出来（第 34 张工单）：知识库、侧栏底部的任务、设置里的本地处理；正式版里是 false、这些都藏着 */
-  readonly later: boolean;
   /** 删一条收藏里的几条评论，或者只留作者本人的（第 11 张工单）：立即彻底删，不能撤销；回真删掉的那几条，后台也会说这一条变了 */
   deleteComments(item: number, pick: CommentPick): Promise<Result<string[]>>;
   /** 翻译（第 23 张工单）：part 是 main 或一条评论的推文编号；回重算好的详情。没选翻译用的模型 reason 是 unset */
@@ -382,8 +376,6 @@ export function createShell(transport: Transport): WindowShell {
       return get(MEDIA_PATH, [`id=${id}`], parseMedia, '视频、文件的详情');
     },
     filing: filingApi({ get, send }),
-    tasks: () => get(TASKS_PATH, [], parseTasks, '任务'),
-    retry: (ids) => send('POST', RETRY_ITEMS_PATH, { ids }, parseRetried, '重新抓取的结果'),
     ...localFilesApi({
       get,
       transport,
@@ -396,7 +388,6 @@ export function createShell(transport: Transport): WindowShell {
     wechatVideo: (id, video) => send('POST', WECHAT_VIDEO_PATH, wechatVideoBody(id, video), parseWechatVideo, '公众号视频'),
     pageImage: (id, src) => (transport.pageImage ? transport.pageImage(id, src) : pageImageFile(id, src)),
     preview: transport.preview === true,
-    later: transport.later === true,
     deleteComments(item, pick) {
       return send('POST', DELETE_COMMENTS_PATH, deleteBody(item, pick), parseDeleted, '删除评论的结果');
     },

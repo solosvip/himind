@@ -21,8 +21,8 @@ export interface PickedRun {
   /** 彻底删除（先确认） */
   purge(items: readonly Item[]): void;
   more(items: readonly Item[], button: HTMLElement): void;
-  /** 存到知识库（几条一起）；知识库藏着时不给 */
-  kb?(items: readonly Item[]): void;
+  /** 存到知识库（几条一起） */
+  kb(items: readonly Item[]): void;
   /** 退出多选 */
   cancel(): void;
 }
@@ -53,7 +53,7 @@ export function PickedTools({ items, run }: { items: readonly Item[]; run: Picke
               onClick={() => run.star(items)}
             />
             <CapButton icon="tag" label="放进分类" shortcut={key('file')} data-act="cat" onClick={(event) => run.file(items, event.currentTarget)} />
-            {run.kb && <CapButton icon="book" label="存到知识库" shortcut={key('kb')} data-act="kb" onClick={() => run.kb!(items)} />}
+            <CapButton icon="book" label="存到知识库" shortcut={key('kb')} data-act="kb" onClick={() => run.kb(items)} />
             <CapButton icon="copy" label="复制路径给 AI" shortcut={key('copy')} data-act="copy" onClick={() => run.copy(items)} />
             <CapButton icon="trash" label="移到废纸篓" shortcut={key('trash')} data-act="trash" onClick={() => run.trash(items, false)} />
           </>
@@ -83,7 +83,7 @@ export function PickedStack({ items, run }: { items: readonly Item[]; run: Picke
         ))}
       </div>
       <h2 className="picked-title">已选 {items.length} 条</h2>
-      <p className="picked-note">{binned ? '可一并放回或彻底删除' : '可一并标星、放进分类或复制路径给 AI'}</p>
+      <p className="picked-note">{binned ? '可一并放回或彻底删除' : '可一并标星、放进分类、存到知识库或复制路径给 AI'}</p>
       <div className="picked-actions">
         {binned ? (
           <>
@@ -102,11 +102,9 @@ export function PickedStack({ items, run }: { items: readonly Item[]; run: Picke
             <Button icon="tag" data-act="cat" onClick={(event) => run.file(items, event.currentTarget)}>
               放进分类
             </Button>
-            {run.kb && (
-              <Button icon="book" data-act="kb" onClick={() => run.kb!(items)}>
-                存到知识库
-              </Button>
-            )}
+            <Button icon="book" data-act="kb" onClick={() => run.kb(items)}>
+              存到知识库
+            </Button>
             <Button icon="trash" data-act="trash" onClick={() => run.trash(items, false)}>
               移到废纸篓
             </Button>

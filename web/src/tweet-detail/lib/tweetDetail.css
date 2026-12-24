@@ -352,7 +352,7 @@
   .replies-toggle-ic { transition: none; }
 }
 
-/* 详情下面那一块 himind 信息（item-info 模块）：推文串下面、评论区上面，离上面 16 */
+/* 「视频文字」那一行（item-info 模块）：推文串下面、评论区上面，离上面 16 */
 .tweet-detail > .item-info { margin-top: var(--sp-16); }
 
 /* ===== 正文下面「翻译」那一行（第 23 张工单）：X 的蓝字，像正文里的链接；「译」小标在前面 ===== */

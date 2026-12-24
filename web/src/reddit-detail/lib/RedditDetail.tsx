@@ -1,13 +1,12 @@
 // Reddit 帖子的详情（Reddit这条线第 02 张；样子是第 01 张用户在问答台 628f 选的 A：先放原帖和评论，外文点「翻译」）：
 // 作者那一行和大标题照阅读页（reading 模块的 ReadingHead：头像、作者名点了去作者页 · 版块 · 收藏于哪天 · 约几分钟读完）；
 // 帖子标签一颗灰胶囊；图和视频放在标题和原帖之间，和 Reddit 一样（RedditMedia）；原帖用 markdown 模块排；链接帖下面一行它指向的网址；
-// 再下面「翻译」那一行、数字那一行（RedditStats）、处理到哪了那一行（item-info）、视频的「文字稿」（和抖音一样，transcript 模块），
+// 再下面「翻译」那一行、数字那一行（RedditStats）、视频的「文字稿」（和抖音一样，transcript 模块），
 // 最后评论区一层层往里缩（RedditComments）。要详情、翻译、图和视频的下载导出、复制、只在备份里的、删评论那一层借推文详情的（usePostFrame）。
 // 详情要到之前照列表里那一行先画（标题、原帖开头的字，图按原尺寸占好位置），要到了接着画，上面的不动。
 import { useCallback, useMemo, useRef } from 'react';
 import type { Item, SemanticMedia, Shell } from '../../bridge';
 import { Icon } from '../../icons';
-import { ItemInfo, type ItemInfoProps } from '../../item-info';
 import type { MarkdownLinks } from '../../markdown';
 import { showToast } from '../../parts';
 import { ReadingHead, readingMinutes } from '../../reading';
@@ -25,7 +24,6 @@ import './redditDetail.css';
 export interface RedditDetailProps {
   item: Item;
   shell: Shell;
-  info: ItemInfoProps;
   /** 点了作者名：去作者页 */
   onAuthor?: () => void;
   /** 去设置「AI 功能」：给翻译选模型、给视频转文字选用什么转 */
@@ -34,7 +32,7 @@ export interface RedditDetailProps {
   hit?: SemanticMedia;
 }
 
-export function RedditDetail({ item, shell, info, onAuthor, onPickModel, hit }: RedditDetailProps) {
+export function RedditDetail({ item, shell, onAuthor, onPickModel, hit }: RedditDetailProps) {
   const frame = usePostFrame(shell, item, onPickModel, hit);
   const { state, shown, open } = frame;
   const box = useRef<HTMLElement>(null);
@@ -89,7 +87,6 @@ export function RedditDetail({ item, shell, info, onAuthor, onPickModel, hit }: 
       )}
       <TranslateLine post={stored} />
       <RedditStats post={stored} ratio={facts?.upvoteRatio ?? null} />
-      <ItemInfo {...info} />
       {video && (
         <div className="rdd-trans">
           <TranscriptSection

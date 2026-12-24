@@ -3,7 +3,7 @@
 // - 打了字：先看名字、拼音首字母对不对得上——「前往」（来源、设置、废纸篓）、作者、分类；对开着的这条能做的、「操作」里对得上的也留着；
 //   名字或拼音开头就对上的地方排到最前面（打「设置」回车是去设置）。后台搜到的内容排在后面，最后一行总是「在全部内容中搜索」。
 // 只算列哪些、各做什么（act），不碰页面：做由 CommandPalette 交给 App。
-// 知识库露出来时：对开着的这条多一行「存到知识库」，「前往」里多一个「知识库」；打了字，分类后面、内容前面多主题、条目两组。
+// 知识库：对开着的这条多一行「存到知识库」，「前往」里多一个「知识库」；打了字，分类后面、内容前面多主题、条目两组。
 import type { Author, Category, Item, KnowledgeFound } from '../../bridge';
 import { categoryIcon, categoryPath } from '../../categories';
 import { directionIcon } from '../../library';
@@ -50,10 +50,8 @@ export interface Group {
 export interface PaletteData {
   /** 开着的那条、选着的那几条；没有是 null */
   /** original：「O」那一行写什么、用哪个图标（推文是原帖、文章是原文，本机的文件是用默认程序打开） */
-  /** kb：有没有「存到知识库」那一行（知识库藏着、废纸篓里的没有） */
+  /** kb：有没有「存到知识库」那一行（废纸篓里的没有） */
   target: { title: string; count: number; starred: boolean; read: boolean; original?: { label: string; icon: 'external' | 'folder' }; kb?: boolean } | null;
-  /** 知识库露出来了（「前往」里有它） */
-  kb?: boolean;
   /** 侧栏现在显示着 */
   sidebarShown: boolean;
   /** 收过东西的来源，照侧栏的顺序 */
@@ -124,7 +122,7 @@ export function results(input: string, data: PaletteData): Group[] {
       const source = sourceById(id);
       return { key: `source-${id}`, icon: source?.icon ?? 'stack', title: nameOf(id), keys: source?.keys ?? '', act: { kind: 'go', page: { source: id, path: [] } } };
     }),
-    ...(data.kb ? [knowledge] : []),
+    knowledge,
     settings,
     unsorted,
     trash,
@@ -165,7 +163,7 @@ export function results(input: string, data: PaletteData): Group[] {
       })),
     });
 
-  const { topics = [], entries = [] } = (data.kb && data.known) || {};
+  const { topics = [], entries = [] } = data.known ?? {};
   if (topics.length)
     groups.push({
       title: '主题',
