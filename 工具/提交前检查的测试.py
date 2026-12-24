@@ -151,6 +151,18 @@ class 作废网络会话(unittest.TestCase):
                                                                       'defer { s.finishTasksAndInvalidate() }\n'), [])
 
 
+class 脚本里从零数(unittest.TestCase):
+    def test_写了的拦住并说出哪行怎么改(self):
+        # 防：引号里的页面式子写成 $rows[0].y，zsh 当成取数组，整段脚本断掉、不收尾，那台机器拖到时限（2026-12-24 撞到过两回）
+        问题 = 提交前检查.核对从零数('web/checks/a.sh', 'ok\ncheck "对齐" "$rows[0].y === 4"\n')
+        self.assertEqual(len(问题), 1)
+        self.assertIn('第 2 行', 问题[0])
+        self.assertIn('${rows}[0]', 问题[0])
+
+    def test_别的写法不拦(self):
+        self.assertEqual(提交前检查.核对从零数('web/checks/a.sh', '# 别写 $rows[0]\nx="${rows}[0].y"\nprint $rows[1] $rows[-1]\ny="\\$rows[0]"\n'), [])
+
+
 class 界面文字不带省略号(unittest.TestCase):
     def test_文字后面带的拦住并说出哪行(self):
         # 防：照苹果的老规矩又给按钮、菜单、状态加上省略号（2026-12-01 用户定一律不带）

@@ -46,7 +46,9 @@ for (( lane = 1; lane <= lanes; lane++ )); do
     run_lane $lane $work/再跑-$lane no "$@" && again=0 || again=$?
     cat $work/再跑-$lane
     if (( again == 0 )); then
-      print -r -- "⚠ 偶发：插件「$(grep -m1 '✗' $work/记录-$lane | cut -c1-160)」第一回没过，再跑一回过了"
+      # 没有 ✗ 的是脚本自己停下的，说停在哪一行（不然这一条写着「插件「」」，看不出是哪段）
+      what=$(grep -m1 '✗' $work/记录-$lane || grep -m1 '^停在 ' $work/记录-$lane || print 没说停在哪)
+      print -r -- "⚠ 偶发：插件「${what[1,160]}」第一回没过，再跑一回过了"
       continue
     fi
   fi
