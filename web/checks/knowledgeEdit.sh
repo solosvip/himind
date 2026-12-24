@@ -73,7 +73,9 @@ pick 有争议
 sleep 0.4
 check "换标记时点的就是现在这个：不发出去（防：更新记录里多一句没变化的话）" \
   "window.__fakeShell.sent.slice(window.__sent).every((m) => m.path !== '/v1/knowledge/change')"
-ab eval "document.querySelector('.tp-say[data-mark=opinion]').click()" >/dev/null
+ab eval "document.querySelector('.tp-proof .tp-pick').click()" >/dev/null
+pick 观点
+ab wait --fn "!!document.querySelector('.tp-say[data-on][data-mark=opinion]')" >/dev/null 2>&1 || true
 expect "标记和类别都是「观点」的那一句：依据栏最上面只写一遍" "document.querySelector('.tp-proof header').textContent.split('观点').length === 2"
 
 ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
