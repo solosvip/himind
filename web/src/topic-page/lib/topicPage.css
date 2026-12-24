@@ -96,7 +96,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 }
 /* 字就是按钮的那几样，键盘走到时那一圈是圆角的，离字留一点空（写在句子里的链接两边紧挨着别的字，没处留） */
 .tp-link, .tp-wrong button { border-radius: var(--r-xs); }
-:is(.tp-from, .tp-listed button, .tp-go).part-focus:focus-visible { outline-offset: var(--sp-2); }
+:is(.tp-from, .tp-listed button, .tp-go, .tp-undo).part-focus:focus-visible { outline-offset: var(--sp-2); }
 .tp-wrong button.part-focus:focus-visible { outline-offset: var(--sp-4); }
 .tp-link { text-decoration: underline; text-underline-offset: 4px; }
 /* 写在句子里的长网址填满这一行再换，不然两端对齐会把前面几个字拉散 */

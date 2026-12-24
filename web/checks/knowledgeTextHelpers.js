@@ -104,7 +104,8 @@ window.__text = (() => {
   /** 底下不淡出的页（知识树、最近更新），字不能躲在提问框后面；没往下滚的时候，也不能躲在工具栏的标题和按钮后面 */
   const hidden = (list) => {
     const boxes = (css) => all(css, page()).filter((el) => el.checkVisibility(SEEN)).map((el) => el.getBoundingClientRect());
-    const [asks, bar] = [boxes('.kt-ask'), boxes('.tb-title, .tb-crumb, .tb .capsule, .tb .segmented, .tb .search-field')];
+    const asks = boxes('.kt-ask');
+    const bar = [...boxes('.tb .capsule, .tb .segmented, .tb .search-field'), ...list.filter((one) => one.layer?.matches('.tb')).map((one) => one.ink)];
     const under = (one, over) => over.some((box) => solid(meet(one.seen, box)));
     return list.filter((one) => !one.layer && one.seen).flatMap((one) => [
       ...(!one.roll?.faded && under(one, asks) ? [`「${one.said}」躲在提问框后面`] : []),
@@ -165,15 +166,17 @@ window.__text = (() => {
   };
   /** 每一行字、提问框在哪（不算后台没开那一行）：前后一样就是一个像素没动 */
   const places = () => {
-    const ask = q('.kt-ask')?.getBoundingClientRect();
-    const at = (r) => [r.left, r.top].map((v) => Math.round(v * 10) / 10);
-    return JSON.stringify([ask && at(ask), ...words(page()).filter((one) => !one.el.closest('.app-offline')).map((one) => [one.said, ...at(one.raw)])]);
+    const at = (said, r) => `「${said}」在 ${[r.left, r.top].map((v) => Math.round(v * 10) / 10).join(' ')}`;
+    const text = words(page()).filter((one) => !one.el.closest('.app-offline')).map((one) => at(one.said, one.raw));
+    return [...all('.kt-ask').map((el) => at('提问框', el.getBoundingClientRect())), ...text];
   };
+  /** 两回之间挪了地方的 */
+  const moved = (was, now) => was.filter((one) => !now.includes(one)).map((one, i) => `${one}，后来${now.filter((at) => !was.includes(at))[i] ?? '没了'}`);
   const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   /** 等走动的过渡放完、字和线都停住（隔两帧看一回，连着三回一样）；最多两秒 */
   const settled = async () => {
     await document.fonts.ready;
-    const now = () => places() + all('.list-pane svg path').length;
+    const now = () => [...places(), all('.list-pane svg path').length].join();
     for (let i = 0, same = 0, was = ''; i < 60 && same < 2; i++) {
       await frame();
       const at = q('.kb-walk') ? '' : now();
@@ -219,19 +222,20 @@ window.__text = (() => {
       window.__fakeShell.setOnline(online, how);
       await settled();
     };
+    // 知识树在很矮的窗口里要往下滚才看得到提问框，那不算
+    const whole = () => ((ask) => !!ask && ask.top >= 0 && ask.bottom <= innerHeight)(q('.kt-ask')?.getBoundingClientRect());
     const round = async (how, name) => {
       await settled();
-      const before = places();
+      const [before, shown] = [places(), whole()];
       await turn(false, how);
-      const ask = q('.kt-ask')?.getBoundingClientRect();
       const wrong = [
         !words(page()).some((one) => one.el.closest('.app-offline')) && '那一行没写出来',
-        !(ask && ask.top >= 0 && ask.bottom <= innerHeight) && '提问框没整个露着',
-        places() !== before && '别的字挪了地方',
+        shown && !whole() && '提问框没整个露着',
+        ...moved(before, places()),
         ...faults(),
       ];
       await turn(true);
-      if (q('.app-offline') || places() !== before) wrong.push('后台回来以后没回到原样');
+      wrong.push(q('.app-offline') && '后台回来以后那一行还在', ...moved(before, places()).map((one) => `后台回来以后${one}`));
       bad.push(...wrong.filter(Boolean).map((one) => `${name}，${one}`));
     };
     await round(undefined, '断了');
