@@ -90,7 +90,11 @@ export function fakeTree(kind: FakeKind = kindAsked(), full = false) {
     trunks.forEach(strip);
   }
   return {
-    totals: { items, entries: items * 2, topics: flat.length, written: flat.filter((one) => one.written).length },
+    totals: {
+      items, entries: items * 2, topics: flat.length, written: flat.filter((one) => one.written).length,
+      // 近七天更新过几个
+      recent: flat.filter((one) => NOW - Date.parse(one.updated_at) < 7 * DAY).length,
+    },
     waiting: 3,
     recent: [...flat]
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
@@ -134,7 +138,9 @@ function fakeBranch(id: string, rows: number) {
   if (!found) return null;
   const { place, path } = found;
   const node = ({ id, kind, name, topics, items, updated_at }: Place) => ({ id, kind, name, topics, items, updated_at });
-  const group = (from: Place, topics: Held[]) => ({ node: node(from), topics: topics.length, rows: topics.slice(0, rows).map(row) });
+  // 和后台一样：最近更新的在前
+  const newest = (topics: Held[]) => [...topics].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, rows);
+  const group = (from: Place, topics: Held[]) => ({ node: node(from), topics: topics.length, rows: newest(topics).map(row) });
   const own = place.list as Held[];
   return {
     node: node(place),

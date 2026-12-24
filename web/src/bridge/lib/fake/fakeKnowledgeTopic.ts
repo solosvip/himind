@@ -150,7 +150,7 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
     related: asked.siblings.slice(0, 2).map((topic, i) => ({ topic, why: i ? '说的是同一套器具' : '水温那一段单独讲得更细', by: 'ai' })),
     history: asked.written
       ? [
-          { turn: 'r0000000003', at: asked.updated_at, text: '新增「时间」；「发酸先把豆子磨细一点」增加一处来源' },
+          { turn: 'r0000000003', at: asked.updated_at, text: '补充「时间」；「发酸先把豆子磨细一点」新增一条来源' },
           { turn: 'r0000000002', at: '2026-11-20T02:31:00Z', text: '补充 1 条查证来源' },
           { turn: 'r0000000001', at: '2026-11-02T03:40:00Z', text: '按 3 条收藏整理出正文' },
         ]

@@ -56,7 +56,7 @@ export const river = record({
 export type River = Read<typeof river>;
 
 export const tree = record({
-  totals: record({ items: count, entries: count, topics: count, written: count }),
+  totals: record({ items: count, entries: count, topics: count, written: count, recent: count }),
   waiting: count,
   recent: list(topicBrief),
   trunks: list(treeNode),

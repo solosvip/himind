@@ -80,7 +80,7 @@ export function testTree({ trunks, topics, twigs = 0, items = 6, heaps = 6, grai
   const bare = (one: TreeNode): TreeNode => ({ ...one, topicList: null, children: one.children.map(bare) });
   const total = grown.reduce((sum, one) => sum + one.topics, 0);
   return {
-    totals: { items: grown.reduce((sum, one) => sum + one.items, 0), entries: total * 2, topics: total, written: Math.floor(total / 2) },
+    totals: { items: grown.reduce((sum, one) => sum + one.items, 0), entries: total * 2, topics: total, written: Math.floor(total / 2), recent: 3 },
     waiting: 3,
     recent: [],
     trunks: unlisted ? grown.map(bare) : grown,
