@@ -1,4 +1,5 @@
 // ImageIO 的替身：读 PNG、JPEG、GIF（第一帧）、WebP，写 PNG、JPEG、WebP，真读真写（stb 和谷歌的 libwebp）。
+// 会动的图只读得到第一帧，看着都是不会动的：查动图的检查留在 Mac 上。
 // HEIC、AVIF 读写不了，用到它们的检查留在 Mac 上。
 import CLinux
 @_exported import CoreGraphics
@@ -12,6 +13,16 @@ public let kCGImageSourceCreateThumbnailFromImageAlways: CFString = "kCGImageSou
 public let kCGImageSourceCreateThumbnailWithTransform: CFString = "kCGImageSourceCreateThumbnailWithTransform"
 public let kCGImageSourceThumbnailMaxPixelSize: CFString = "kCGImageSourceThumbnailMaxPixelSize"
 public let kCGImageDestinationLossyCompressionQuality: CFString = "kCGImageDestinationLossyCompressionQuality"
+
+public let kCGImagePropertyGIFDictionary: CFString = "{GIF}"
+public let kCGImagePropertyGIFUnclampedDelayTime: CFString = "UnclampedDelayTime"
+public let kCGImagePropertyGIFLoopCount: CFString = "LoopCount"
+public let kCGImagePropertyPNGDictionary: CFString = "{PNG}"
+public let kCGImagePropertyAPNGUnclampedDelayTime: CFString = "UnclampedDelayTime"
+public let kCGImagePropertyAPNGLoopCount: CFString = "LoopCount"
+public let kCGImagePropertyWebPDictionary: CFString = "{WebP}"
+public let kCGImagePropertyWebPUnclampedDelayTime: CFString = "UnclampedDelayTime"
+public let kCGImagePropertyWebPLoopCount: CFString = "LoopCount"
 
 public final class CGImageSource: @unchecked Sendable {
     let data: Data
@@ -54,6 +65,8 @@ public final class CGImageSource: @unchecked Sendable {
 public func CGImageSourceCreateWithData(_ data: CFData, _ options: CFDictionary?) -> CGImageSource? { CGImageSource(data) }
 public func CGImageSourceCreateWithURL(_ url: CFURL, _ options: CFDictionary?) -> CGImageSource? { (try? Data(contentsOf: url)).map(CGImageSource.init) }
 public func CGImageSourceGetCount(_ source: CGImageSource) -> Int { source.size == nil ? 0 : 1 }
+
+public func CGImageSourceCopyProperties(_ source: CGImageSource, _ options: CFDictionary?) -> CFDictionary? { nil }
 
 public func CGImageSourceCopyPropertiesAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CFDictionary? {
     source.size.map { [kCGImagePropertyPixelWidth: $0.width, kCGImagePropertyPixelHeight: $0.height] }

@@ -3,6 +3,7 @@
 // - 打开就存（默认都不勾）：插件在 Chrome 里打开文章、笔记、帖子、视频时来要这一项；himind 没开时照上次要到的走。
 // - 下载图片、视频：总开关开着、勾着、这个来源能下才下（mediaDownload.ts）。总开关关着时这两列变淡、点不了。
 //   原地址几天就失效的来源（Instagram，Instagram这条线第 04 张）例外：默认就勾着，总开关关着也照下、照样能改；去掉勾以前先说清以后会怎样。
+//   图默认就存到本机的来源（GitHub，GitHub这条线第 18 张）也不看总开关，去掉勾不用问。
 //   存好以后，开始下了的问以前没下的补不补、不下了的问已经下好的删不删（backfillPrompts）；下面的「下载状态」说补到哪了。
 // - 收件箱里的推文单独一行：只管从收件箱打开的推文，在 X 上平常浏览的不存，所以不能写在 X 那一行里。
 // 点了马上存进后台，没存上退回后台记着的、那一行写为什么。做不到的那一格是一道短横。
@@ -14,7 +15,9 @@ import { sourceById } from '../../sources';
 import { confirmStop, offerBackfill, offerRemove } from './backfillPrompts';
 import { DownloadStatus } from './DownloadStatus';
 import { Group, Row } from './Group';
-import { changedChoice, downloadingChoice, expires, isEmptyChoice, MEDIA_KINDS, MEDIA_NOTE, switchDesc, ticking, type MediaKind } from './mediaDownload';
+import {
+  changedChoice, downloadingChoice, expires, isEmptyChoice, MEDIA_KINDS, MEDIA_NOTE, standing, switchDesc, ticking, type MediaKind,
+} from './mediaDownload';
 import './sources.css';
 import { autoKeyOf, listedSources, sourceDesc } from './sourceTable';
 import { useRemote, valueOf, type RemoteHandle } from './useRemote';
@@ -156,7 +159,7 @@ function SourceRow({ source, settings, desc, disabled, onAuto, onMedia }: {
           kind={kind}
           can={source[kind]}
           checked={media[kind].includes(source.id)}
-          disabled={disabled || (!media.enabled && !expires(source.id))}
+          disabled={disabled || (!media.enabled && !standing(source.id))}
           onChange={() => onMedia(kind)}
         />
       ))}

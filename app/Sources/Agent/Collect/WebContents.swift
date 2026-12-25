@@ -39,8 +39,8 @@ enum WebContents {
         if !body.lines.isEmpty { lines += [""] + body.lines }
         lines += WebTranslation.markdown(article, translations)
 
-        let files = images.order.enumerated().map { index, url in
-            Contents.File(name: NumberedImages.name(index), url: url, kind: .image, listed: url == listed, poster: url == listed && !inBody,
+        let files = images.order.map { url in
+            Contents.File(name: images.name(url), url: url, kind: .image, listed: url == listed, poster: url == listed && !inBody,
                           always: url == listed)
         }
         var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)

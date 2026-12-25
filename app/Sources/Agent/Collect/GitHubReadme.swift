@@ -201,6 +201,9 @@ enum GitHubPictures {
             || path.contains(/\/badges?(\/|\.|$)/) || path.contains(/[\/_-]badge\.(svg|png)$/)
     }
 
+    /// 按画面搜得着的：矢量图读不了画面，头像、赞助、二维码搜出来没有用
+    static func isScene(_ address: String) -> Bool { fitsCover(address) && URL(string: address)?.host() != "avatars.githubusercontent.com" }
+
     /// 能不能当封面：矢量图多是图标、图表，名字里写着赞助、二维码、打赏的不是项目本身，都不当（正文里照放）。
     /// 仓库里的图不看作者和项目名那两段：名字带「wechat」的项目，它自己的截图照样能当
     static func fitsCover(_ address: String) -> Bool {

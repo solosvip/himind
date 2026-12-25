@@ -135,7 +135,7 @@ import Testing
             .object(["enabled": .bool(false), "images": .array(images.map(JSONValue.string)), "videos": .array(videos.map(JSONValue.string))])
         }
         let updated = try await TestAgent.start(library: old.library, sources: F.sources)
-        #expect(try await shown(updated) == saved(["x", "ins"], ["ins"]))
+        #expect(try await shown(updated) == saved(["x", "ins", "github"], ["ins"]))
         _ = try await save(updated, F.Taken(host: images.url("")).mixed())
         #expect(try files(updated) == ["1.webp done", "2.webp done", "3.webp done", "4.mp4 done"])
 

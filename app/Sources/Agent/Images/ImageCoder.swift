@@ -26,11 +26,12 @@ enum ImageCoder {
         let thumbnail: Data?
     }
 
-    /// 原尺寸转成 WebP；thumbnail 时顺便出一张缩略图（同一份像素，不用再读一遍）
-    static func webp(_ data: Data, quality: Int, thumbnail: Bool) throws(Failure) -> Encoded {
+    /// 原尺寸转成 WebP；thumbnail 时顺便出一张缩略图（同一份像素，不用再读一遍）。moves：会动的存成会动的（ImageCoder+Moving），缩略图取第一帧
+    static func webp(_ data: Data, quality: Int, thumbnail: Bool, moves: Bool = false) throws(Failure) -> Encoded {
         let image = try decode(data)
-        return Encoded(file: try encode(image, quality: quality),
-                       thumbnail: thumbnail ? try encode(scaledForList(image), quality: thumbnailQuality) : nil)
+        let small = thumbnail ? try encode(scaledForList(image), quality: thumbnailQuality) : nil
+        if moves, let moving = try moving(data, quality: quality) { return Encoded(file: moving, thumbnail: small) }
+        return Encoded(file: try encode(image, quality: quality), thumbnail: small)
     }
 
     /// 从已经存好的图（那张 WebP）重做缩略图
@@ -98,20 +99,26 @@ enum ImageCoder {
 
     /// 用 libwebp 编成有损 WebP（不做无损：照片转无损大 2～4 倍又不更清楚）
     static func encode(_ image: CGImage, quality: Int) throws(Failure) -> Data {
-        let width = image.width, height = image.height, stride = width * 4
-        var pixels = [UInt8](repeating: 0, count: stride * height)
+        let width = image.width, height = image.height
+        var output: UnsafeMutablePointer<UInt8>?
+        let size = WebPEncodeRGBA(try pixels(of: image, width: width, height: height), Int32(width), Int32(height), Int32(width * 4), Float(quality), &output)
+        guard size > 0, let output else { throw Failure(description: "转换为 WebP 失败（图片 \(width)×\(height)）") }
+        defer { WebPFree(output) }
+        return Data(bytes: output, count: size)
+    }
+
+    /// 画成这么大，读成 WebP 要的像素
+    static func pixels(of image: CGImage, width: Int, height: Int) throws(Failure) -> [UInt8] {
+        var pixels = [UInt8](repeating: 0, count: width * 4 * height)
         let drawn = pixels.withUnsafeMutableBytes { buffer in
             guard let context = rgbaContext(width: width, height: height, data: buffer.baseAddress) else { return false }
+            context.interpolationQuality = .high
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
         guard drawn else { throw Failure(description: "无法读取图片") }
         if hasAlpha(image) { unpremultiply(&pixels) }
-        var output: UnsafeMutablePointer<UInt8>?
-        let size = WebPEncodeRGBA(pixels, Int32(width), Int32(height), Int32(stride), Float(quality), &output)
-        guard size > 0, let output else { throw Failure(description: "转换为 WebP 失败（图片 \(width)×\(height)）") }
-        defer { WebPFree(output) }
-        return Data(bytes: output, count: size)
+        return pixels
     }
 
     /// 每个点 4 个字节：红绿蓝和透明度，颜色按 sRGB（WebP 默认就是 sRGB，别的色彩空间在这里换过来）

@@ -1,7 +1,7 @@
 import Foundation
 
 // 下一件、转好、交给资料库写：马上下的队伍（Downloads）和慢慢下的队伍（SlowDownloads，媒体下载第 02 张）共用一个。
-// 转 WebP、做缩略图排成一个一个来（一张大图读成像素就要几十 MB，两条队伍、几件一起转内存涨得太多）。
+// 转 WebP、做缩略图排成一个一个来（一张大图读成像素就要几十 MB，两条队伍、几件一起转内存涨得太多）；会动的一张可能要转一分钟，另排一队，不挡着别的。
 // 下载失败抛 Failure，分三种（Failure.Kind）：原网站说没有了（不再试）、过一会儿可能就好的（马上下的记成没下成，慢慢下的歇一会儿再试）、
 // 别的（记成没下成；回成功但给的是占位图的也算，Placeholders）。出了错怎么记在 record 里，两条队伍共用。
 // 公众号的视频（公众号这条线第 23 张）记的不是能直接要的地址（WechatVideoFile）：下的时候先叫 wechat 现取文章页拿新地址和要带的来路，再照常下。
@@ -21,6 +21,7 @@ struct MediaFetcher: Sendable {
     let bili: BiliVideoFile?
     let covers: CoverShots
     private let converting = OneAtATime()
+    private let animating = OneAtATime()
 
     init(library: Library, network: URLSessionConfiguration, wechat: WechatVideo? = nil, bili: BiliVideoFile? = nil, covers: CoverShots) {
         self.library = library
@@ -63,8 +64,20 @@ struct MediaFetcher: Sendable {
     }
 
     private func storeImage(_ data: Data, _ job: DownloadRecords.Job, quality: Int) async throws {
-        let encoded = try await converting.run { try ImageCoder.webp(data, quality: quality, thumbnail: job.listed) }
+        if try await library.waitsForVector(job) {
+            guard VectorPicture.isOne(data) else { throw Failure(description: "下载的内容不是图片") }
+            try await library.store(job, file: data, thumbnail: nil, quality: nil)
+            return
+        }
+        let isAvatar = if case .avatar = job.target { true } else { false }
+        let encoded = try await convert(data, quality: quality, thumbnail: job.listed, moves: !isAvatar)
         try await library.store(job, file: encoded.file, thumbnail: encoded.thumbnail, quality: quality)
+    }
+
+    /// 转成 WebP，会动的还会动；头像不动
+    private func convert(_ data: Data, quality: Int, thumbnail: Bool, moves: Bool = true) async throws -> ImageCoder.Encoded {
+        let queue = moves && ImageCoder.isMoving(data) ? animating : converting
+        return try await queue.run { try ImageCoder.webp(data, quality: quality, thumbnail: thumbnail, moves: moves) }
     }
 
     /// 照原版拍；没有原版、拍不成的退回正文第一张图，那张也没有就记成拿不到（列表照没图的排，不算没下成）
@@ -164,7 +177,11 @@ struct MediaFetcher: Sendable {
         switch kind {
         case .image:
             let data = try await picture(address, item: item)
-            try await converting.run { try ImageCoder.webp(data, quality: quality, thumbnail: false) }.file.write(to: target)
+            if target.lastPathComponent.hasSuffix(VectorPicture.ending) {
+                guard VectorPicture.isOne(data) else { throw Failure(description: "下载的内容不是图片") }
+                return try data.write(to: target)
+            }
+            try await convert(data, quality: quality, thumbnail: false).file.write(to: target)
         case .clip:
             try await Self.get(address, kind: .clip, { try await session.data(from: $0) }, discard: { _ in }).write(to: target)
         case .video:
@@ -187,7 +204,7 @@ struct MediaFetcher: Sendable {
 
     /// 已经在手里的一张图，连缩略图一起转好（给项目换封面，CoverDesk）；和下载的排同一个队转
     func encoded(_ data: Data, quality: Int) async throws -> ImageCoder.Encoded {
-        try await converting.run { try ImageCoder.webp(data, quality: quality, thumbnail: true) }
+        try await convert(data, quality: quality, thumbnail: true)
     }
 
     /// 用户自己选的一张图，缩到最多这么宽

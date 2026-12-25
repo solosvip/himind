@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 // 资料库里下载来的东西放在哪、怎么记（规格「资料库」「收件与处理流水线」）：
-//   收藏/…/<这条>/图片/1.webp、2.mp4……  编号照 内容.md，原尺寸 WebP；X 的动图是 MP4，原样存
+//   收藏/…/<这条>/图片/1.webp、2.mp4……  编号照 内容.md，原尺寸 WebP；X 的动图是 MP4、GitHub 说明书里的 SVG，原样存
 //   收藏/<来源>/.头像/<作者编号>.webp      每人一份，换了头像就换掉
 //   缓存/缩略图/<收藏编号>/1.webp……        列表里显示的图，宽按列表的两倍；丢了能重建
 // 网上下载、转 WebP 这些慢活在下载工人那里做（Images/Downloads.swift），这里只记账和写文件：写都经过资料库这一个 actor。
@@ -39,6 +39,12 @@ extension Library {
     /// 只影响之后新存的图，已经存好的不重新压缩
     func setImageQuality(_ quality: Int) throws {
         try database.setSetting(Self.qualityKey, String(Self.clampedQuality(quality)))
+    }
+
+    /// 等着的这一张是原样存的 SVG（名字是 3.svg，VectorPicture）
+    func waitsForVector(_ job: DownloadRecords.Job) throws -> Bool {
+        guard case .file = job.target else { return false }
+        return try database.downloads.waiting(job).contains { $0.name.hasSuffix(VectorPicture.ending) }
     }
 
     /// videos：只领视频，或者只领别的；不写两样都领

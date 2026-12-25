@@ -48,6 +48,14 @@ describe('下载媒体（媒体下载第 01 张；图片、视频分开勾是待
     expect(changedChoice(on(['x'], ['x'], false), on([], [], false), sources)).toEqual({ gained: none, lost: none });
   });
 
+  it('图默认就存到本机的来源（GitHub，GitHub这条线第 18 张）不看总开关，小字点名说出来；去掉勾照平常问已经下好的删不删', () => {
+    const listed = [...sources, { id: 'ins', images: true, videos: true }, { id: 'github', images: true, videos: false }];
+    const off = on(['x', 'ins', 'github'], ['x'], false);
+    expect(downloadingChoice(off, listed)).toEqual({ images: ['ins', 'github'], videos: [] });
+    expect(switchDesc(off, listed)).toBe('仅记录原地址，查看时从原网站获取；Instagram、GitHub 仍按下列选择下载');
+    expect(changedChoice(off, on(['x', 'ins'], ['x'], false), listed).lost).toEqual({ images: ['github'], videos: [] });
+  });
+
   describe('原地址几天就失效的来源（Instagram这条线第 04 张）', () => {
     const both = [...sources, { id: 'ins', images: true, videos: true }];
     const none = { images: [], videos: [] };

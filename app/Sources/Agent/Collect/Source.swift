@@ -25,6 +25,8 @@ struct Source: Sendable, Equatable {
     /// 图和视频的原地址几天就失效（Instagram这条线第 04 张）：不下就等于过几天没了，所以默认就下，不看设置「下载媒体」的总开关，
     /// 只看它自己那两格（Library+MediaDownload）；过了期还没下的，详情写明，补下载也不算它。网页的来源名单里也写着这一条（sourceList 的 expires）
     var expires = false
+    /// 图默认就存到本机（GitHub这条线第 18 张，说明书里的图）：项目删了、没有网络时照样能看。和 expires 一样不看总开关，网页那边是 sourceList 的 keeps
+    var keeps = false
     let adapter: any SourceAdapter
 
     /// 插件说的平台编号
@@ -65,7 +67,7 @@ struct Source: Sendable, Equatable {
     /// 普通网页（网页这条线第 02 张）：正文的图照设置「下载媒体」下，没下的看的时候从原网站取
     static let web = Source(id: "web", folder: "网页", images: true, remoteUntilStored: true, sendsReferer: true, adapter: WebAdapter())
     /// GitHub 的项目（GitHub这条线第 02 张）：资料、说明书全文、封面。封面不管设置都下，说明书里的图照设置「下载媒体」下、没下的看的时候在线取
-    static let github = Source(id: "github", folder: "GitHub", images: true, remoteUntilStored: true, adapter: GitHubAdapter())
+    static let github = Source(id: "github", folder: "GitHub", images: true, remoteUntilStored: true, keeps: true, adapter: GitHubAdapter())
     /// 电脑上拖进来的三栏（电脑上的文件第 01 张）：没有作者、插件收不了、没有要下载的；哪种文件归哪一栏在 LocalKind
     static let video = Source(id: "video", folder: "视频", local: true, adapter: LocalFileAdapter())
     static let image = Source(id: "image", folder: "图片", local: true, adapter: LocalFileAdapter())

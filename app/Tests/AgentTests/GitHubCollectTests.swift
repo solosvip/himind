@@ -225,12 +225,13 @@ import Testing
         #expect(readme.cover == "https://github.com/user-attachments/assets/\(id)")
     }
 
-    @Test("封面关着下载也存一份，说明书里的图照「下载媒体」；取不到的封面照没图的排（防：别的网站不许引用，画一大块空白）")
+    @Test("封面没勾下载也存一份，说明书里的图照「下载媒体」；取不到的封面照没图的排（防：别的网站不许引用，画一大块空白）")
     func coverStored() async throws {
         let images = try FakeImageServer.start()
         defer { images.stop() }
         let agent = try await TestAgent.start(downloadMedia: false)
         defer { agent.stop() }
+        try await agent.agent.library.setMediaDownload(.init(enabled: false, sources: []))
         let readme = G.readme("<p><img src=\"\(images.url("/photo/640x360.jpg"))\"/></p>")
         _ = try await agent.post("/v1/collect", G.collect(raw: G.project(readme: readme, extra: ["cover": .string(images.url("/photo/1280x640.jpg"))])))
         await agent.downloaded()

@@ -18,6 +18,7 @@ import UniformTypeIdentifiers
 //   /wechat/placeholder.jpg                   微信真的占位图（app/Tests/Samples/WechatPlaceholder.jpg），照样回成功（公众号这条线第 04 张）
 //   /wechat/banned/120x80.jpg                 这么宽这么高的一张普通图，回的头里带 x-errinfo: banned（微信拦下时带这个）
 //   /vreddit/<编号>/DASHPlaylist.mpd、…        Reddit 的视频：清单、只有画面的、只有声音的各一份（FakeRedditVideo）
+// 别的内容用 put 放上去，地址自己起。
 // 要图时带没带来源网址记在 referers 里（下载不该带：带了微信回占位图）。
 // 某个地址先失败几次用 failNext；先不给、等检查做完别的事再给用 hold 和 release（不靠算时间，机器慢也一样）。
 // 借后台自己的本地服务器来听（只认本机）。
@@ -26,6 +27,7 @@ final class FakeImageServer: @unchecked Sendable {
     private var failures: [String: Int] = [:]
     private var counts: [String: Int] = [:]
     private var held: Set<String> = []
+    private var placed: [String: (body: Data, type: String)] = [:]
     private var referred: [String] = []
     private var waiting: [String: [CheckedContinuation<Void, Never>]] = [:]
     private var server: HTTPServer?
@@ -46,6 +48,9 @@ final class FakeImageServer: @unchecked Sendable {
         for path in lock.withLock({ Array(held) }) { release(path) }
         server?.stop()
     }
+
+    /// 这个地址回这份内容
+    func put(_ path: String, _ body: Data, type: String) { lock.withLock { placed[path] = (body, type) } }
 
     /// 这个地址先不给：请求到了就等着，直到 release
     func hold(_ path: String) { lock.withLock { _ = held.insert(path) } }
@@ -91,6 +96,7 @@ final class FakeImageServer: @unchecked Sendable {
             }
             if !wait { continuation.resume() }
         }
+        if let put = lock.withLock({ placed[path] }) { return Response(status: 200, headers: [("Content-Type", put.type)], body: put.body) }
         if let reddit = await FakeRedditVideo.respond(path) { return reddit }
         switch path {
         case "/missing.jpg": return Response(status: 404)
