@@ -140,6 +140,10 @@ ab eval "$H.scroller().scrollTop = 900; true" >/dev/null
 expect "往下滚：输入框缩成一条停在工具栏下面，一直看得见" "$S.\$('.home-find').hasAttribute('data-stuck') \
   && $H.box($H.input()).y >= 54 && $H.box($S.\$('.home-find')).bottom < 140 \
   || JSON.stringify($H.box($S.\$('.home-find')))"
+expect "停住的那一条和上面工具栏那一条都不透，中间没有线（防：分类条从输入框底下透出来，字叠着字）" "[$S.\$('.home-find'), $S.\$('.list-pane .edge')] \
+  .every((one) => getComputedStyle(one, '::before').opacity === '1' \
+    && getComputedStyle(one, '::before').backgroundImage === getComputedStyle($S.win()).backgroundImage) \
+  && getComputedStyle($S.\$('.list-pane .edge')).boxShadow === 'none' && getComputedStyle($S.\$('.list-pane .edge')).opacity === '1'"
 ab eval "$H.type('网页')" >/dev/null
 expect "滚到半路换了条件：回到墙的开头（防：停在半空，看见的是第三排）" "$H.tiles()[0].getAttribute('aria-posinset') === '1' \
   && $H.box($H.tiles()[0]).y > 100 && $H.box($H.tiles()[0]).y < 420 \

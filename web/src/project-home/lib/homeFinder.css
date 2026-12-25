@@ -10,7 +10,7 @@
   box-shadow: none;
 }
 
-/* 停住时背后那一条，和工具栏同一种（一样的纸、一样的模糊），接成一块 */
+/* 停住时背后那一条：整个不透，字底下不能再有字（分类条从它底下过）。纸透出玻璃时把滚到底下的字糊掉（paper-veil，纸不透时是 none） */
 .home-find::before {
   content: '';
   position: absolute;
@@ -21,7 +21,10 @@
   background-attachment: fixed;
   opacity: 0;
 }
-.home-find[data-stuck]::before { opacity: var(--bar-mix-flush); }
+.home-find[data-stuck]::before { opacity: 1; backdrop-filter: var(--paper-veil); }
+/* 工具栏那一条接在它上面：一起不透，不留半行切断的字；那条线只画在它下面 */
+.list-pane:has(.home-find[data-stuck]) > .edge { backdrop-filter: var(--paper-veil); box-shadow: none; }
+.list-pane:has(.home-find[data-stuck]) > .edge::before { opacity: 1; }
 
 .home-find-row {
   display: flex;
