@@ -62,7 +62,7 @@ extension Library {
         queueSemantic([item.id], later: later ? [item.id: CoreDatabase.timestamp(item.savedAt)] : nil)
         if !later { queueIntro(item.id, source: capture.source) }
         queueFiling([item.id], changed: true)
-        try queueCaptions(item: item.id, source: capture.source)
+        try queueCaptions(item: item.id)
         return .updated
     }
 }

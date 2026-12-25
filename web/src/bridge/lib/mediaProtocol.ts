@@ -25,17 +25,23 @@ export interface MediaFile {
   error: string | null;
 }
 
+/** 没有文字稿的哔哩哔哩视频，存的时候为什么没带来字幕（哔哩哔哩这条线第 08 张）：网页没登录、没读到、在封面上存的 */
+export type Uncaptioned = 'login' | 'unread' | 'unopened';
+
 export type MediaDetail =
   /** play：能直接播的地址：本机文件、下好的平台视频是 himind://files/…，没下的平台视频是原网站的（抖音），原网站放不了的是 null（用浏览器打开原视频）；
    *  embed：嵌着放的地址（YouTube：后台给的本机中转页，里面是 YouTube 官方的播放器，YouTube这条线第 05 张），没有是 null；
    *  ratio：画面的宽高，不知道时 null；file：资料库记着的平台视频，本机的文件、没记的是 null；
-   *  transcript：资料库记着的视频转文字转到哪了，没转过是 null；lines：原型样例写好的文字稿（后台不给）；
+   *  transcript：资料库记着的视频转文字转到哪了，没转过是 null；uncaptioned：没带来字幕的原因，带来了、真没有的是 null；
+   *  link：这一集自己的网页地址（多集的哔哩哔哩视频），和这条收藏的地址一样的是 null；lines：原型样例写好的文字稿（后台不给）；
    *  backup：只在备份里的视频、封面，没有是 null */
   | {
       kind: 'video';
       id: number;
       summary: string;
       transcript: Transcript | null;
+      uncaptioned: Uncaptioned | null;
+      link: string | null;
       lines: TranscriptLine[];
       play: string | null;
       embed: string | null;
@@ -48,6 +54,7 @@ export type MediaDetail =
   | { kind: 'md'; id: number; text: string; trouble?: string; backup?: DetailBackup };
 
 const isString = (v: unknown): v is string => typeof v === 'string';
+const UNCAPTIONED: readonly unknown[] = ['login', 'unread', 'unopened'] satisfies Uncaptioned[];
 const FILE_STATES: readonly string[] = ['done', 'pending', 'failed', 'remote', 'gone'] satisfies NoteFileState[];
 
 /** 文件名和下没下要么都写、要么都不写；只写一样、写的不认识算读不懂（undefined） */
@@ -74,10 +81,12 @@ export function parseMedia(body: unknown): MediaDetail | null {
     const embed = body.embed === undefined ? null : isString(body.embed) && /^http:\/\/127\.0\.0\.1:\d+\//.test(body.embed) ? body.embed : undefined;
     const ratio = parseSized(body.ratio);
     const file = parseFile(body);
-    const bad = lines.some((one) => one === null) || (body.transcript !== undefined && transcript === null);
+    const uncaptioned = body.uncaptioned === undefined ? null : UNCAPTIONED.includes(body.uncaptioned) ? (body.uncaptioned as Uncaptioned) : undefined;
+    const link = body.link === undefined ? null : isString(body.link) && body.link.startsWith('https://') ? body.link : undefined;
+    const bad = lines.some((one) => one === null) || (body.transcript !== undefined && transcript === null) || uncaptioned === undefined || link === undefined;
     if (bad || summary === null || play === undefined || embed === undefined || ratio === undefined || file === undefined) return null;
     const backup = body.backup === undefined ? null : parseDetailBackup(body.backup);
-    return { kind: 'video', id, summary, transcript, lines: lines as TranscriptLine[], play, embed, ratio, file, backup };
+    return { kind: 'video', id, summary, transcript, uncaptioned, link, lines: lines as TranscriptLine[], play, embed, ratio, file, backup };
   }
   // 搜不到里面的字之类，写给用户看的一句话（电脑上的文件第 03 张）；没有不写
   const trouble = body.trouble === undefined ? {} : isString(body.trouble) ? { trouble: body.trouble } : undefined;

@@ -23,7 +23,8 @@
         ]
       },
       "tags": [{ "tag_name": "星空" }, { "tag_name": "延时摄影" }],
-      "page": 1
+      "page": 1,
+      "captions": { "page": 1, "state": "none" }
     }
   },
   "parts": {
@@ -51,7 +52,18 @@
         ]
       },
       "tags": [],
-      "page": 2
+      "page": 2,
+      "captions": {
+        "page": 2,
+        "state": "have",
+        "uploader": false,
+        "lines": [
+          { "from": 0.5, "to": 2.4, "content": "这一集我们来开榫" },
+          { "from": 2.4, "to": 4.9, "content": "先在木料上画线" },
+          { "from": 4.9, "to": 8.2, "content": "画线的时候尺子要靠紧" },
+          { "from": 12, "to": 14.5, "content": "锯的时候慢一点" }
+        ]
+      }
     }
   },
   "season": {
@@ -78,7 +90,8 @@
         "ugc_season": { "id": 5001, "title": "虚构的高铁科普" }
       },
       "tags": [{ "tag_name": "高铁" }],
-      "page": 1
+      "page": 1,
+      "captions": { "page": 1, "state": "login" }
     }
   },
   "opus": {

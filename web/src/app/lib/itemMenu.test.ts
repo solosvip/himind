@@ -126,6 +126,9 @@ test('抖音、小红书视频笔记也能几条一起转（抖音第 07 张、�
   // Reddit 的视频帖（Reddit这条线第 04 张）也有；只有图的帖子没有
   expect(labels(itemMenu([item(5, { source: 'reddit', media: [video] })], run))).toContain('转写');
   expect(labels(itemMenu([item(6, { source: 'reddit', media: [{ ...video, kind: 'image' }] })], run))).not.toContain('转写');
+  // 哔哩哔哩的视频（哔哩哔哩这条线第 08 张）也有；动态、专栏没有
+  expect(labels(itemMenu([item(7, { source: 'bili', media: [video] })], run))).toContain('转写');
+  expect(labels(itemMenu([item(8, { source: 'bili', media: [{ ...video, kind: 'image' }] })], run))).not.toContain('转写');
 });
 
 test('立即处理（搜索第 06 张）：打开了语义搜索才有，排在导出、转文字后面，几条一起排；废纸篓里的没有', () => {

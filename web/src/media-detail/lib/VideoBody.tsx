@@ -14,6 +14,8 @@
 // YouTube（YouTube这条线第 05 张）：后台给了嵌着放的地址（本机中转页）的，播放区嵌 YouTube 官方的播放器直接放（YouTubeFrame），
 // 文字稿点一句叫它跳过去；YouTube 不给放的那一回换回封面、写「去 YouTube 看」（点了在浏览器里放），没联网的写「联网后才能放」（点了再试一回）。
 // 文字稿是存下的字幕；没有字幕的照别的平台出「转写」（第 08 张：头一回问要不要先下 YouTube 工具，答应了临时下声音来转）。
+// 哔哩哔哩（哔哩哔哩这条线第 08 张）登录着存的文字稿也是字幕，没带来的在「转写」下面写明为什么（uncaptioned）；
+// 多集的在浏览器里打开、跳到某一秒照这一集自己的地址（link）。
 // 放不出来（待定第 163 张，useVideoRestore）：原网站的换成「原视频已不可访问」，本机的只在备份里写「本机文件已丢失」、下面一颗「从备份恢复」。
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Item, Shell } from '../../bridge';
@@ -32,6 +34,7 @@ import { useVideoRestore } from './useVideoRestore';
 import { useYouTubeEmbed, type YouTubePhase } from './useYouTubeEmbed';
 import { YouTubeFrame } from './YouTubeFrame';
 import { PinnedStage } from './PinnedStage';
+import { uncaptionedText } from './uncaptionedText';
 import { seconds, timedUrl } from './videoTime';
 import './videoDetail.css';
 
@@ -78,12 +81,14 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
   const title = text?.title ?? facts?.title ?? item.lead;
   const summary = text?.summary ?? media?.summary;
   const duration = facts?.duration ?? null;
+  // 在浏览器里打开原视频：多集的开这一集
+  const page = media?.link ?? item.url;
   const play = (at: string) => {
     const v = video.current;
     if (v) {
       v.currentTime = seconds(at);
       void v.play().catch(() => {});
-    } else if (!youtube.seek(seconds(at)) && !local) shell.openLink(timedUrl(item.url, item.source, seconds(at)));
+    } else if (!youtube.seek(seconds(at)) && !local) shell.openLink(timedUrl(page, item.source, seconds(at)));
   };
   const canJump = Boolean(media?.play) || !local;
   const saved = useVideoFile(shell, item, local ? null : (media?.file ?? null));
@@ -91,13 +96,13 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
   const dragged = (withIcon: boolean): MenuEntry[] =>
     local ? [{ label: '导出视频', ...(withIcon ? { icon: 'export' as const } : {}), onSelect: () => exportItems([item], 'media') }] : [];
   const restore = useVideoRestore(item.id, media?.play ?? null, media?.file ?? null, media?.backup ?? null);
-  // 哔哩哔哩的视频文字还没接（哔哩哔哩这条线第 08 张）：没有字时文字稿那一块整个不摆
-  const mute = source?.id === 'bili';
-  const act = useTranscribeActions(shell, item.id, Boolean(media?.file) && !mute, onSettings);
+  // 原视频没有了、本机也没有、又没有文字稿的：点「转写」也转不了，那一块不摆
+  const mute = saved?.state === 'gone' && !media?.play && media?.transcript?.state !== 'done';
+  const act = useTranscribeActions(shell, item.id, Boolean(media?.file), onSettings);
   const seek = (second: number) => {
     const v = video.current;
     if (!v) {
-      if (!youtube.seek(second) && !local) shell.openLink(timedUrl(item.url, item.source, second));
+      if (!youtube.seek(second) && !local) shell.openLink(timedUrl(page, item.source, second));
       return;
     }
     v.currentTime = second;
@@ -170,7 +175,7 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
             type="button"
             className="vd-poster part-focus"
             data-phase={embed ? youtube.phase : undefined}
-            onClick={() => (embed && youtube.phase === 'offline' ? youtube.retry() : shell.openLink(item.url))}
+            onClick={() => (embed && youtube.phase === 'offline' ? youtube.retry() : shell.openLink(page))}
             onContextMenu={saved?.onContextMenu}
             data-tip={embed && youtube.phase === 'offline' ? '再试一次' : '在浏览器打开原视频播放'}
           >
@@ -211,7 +216,7 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
         </p>
       )}
       {text?.after}
-      {media?.file && !mute ? (
+      {mute ? null : media?.file ? (
         <div className="vd-trans">
           <TranscriptSection
             key={item.id}
@@ -220,10 +225,11 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
             act={act}
             onSettings={onSettings}
             onSeek={seek}
+            note={uncaptionedText(media.uncaptioned)}
             clock={clock}
           />
         </div>
-      ) : media && !(mute && media.lines.length === 0) && (
+      ) : media && (
         <section className="vd-trans">
           <h2>文字稿</h2>
           {media.lines.length > 0 ? (

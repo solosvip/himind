@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// 哔哩哔哩页面数据里几样字段的读法（视频和图文共用）
 enum BiliFields {
@@ -38,7 +39,7 @@ enum BiliFields {
 /// bvid、title、desc（简介原文）、pubdate（秒）、duration（秒）、pic（封面）、owner { mid, name, face }、
 /// stat { view, danmaku, reply, like, coin, favorite, share }、dimension { width, height, rotate }、
 /// pages [{ cid, page, part, duration, dimension }]、ugc_season { id, title }（在合集里才有）、redirect_url（番剧借视频页的地址才有）。
-/// tags 照页面是 [{ tag_name }]；page 是存的时候正在看第几集，在封面上存的没有这一样。字段 2026-12-23 在没登录的真页面上核对过。
+/// tags 照页面是 [{ tag_name }]；page 是存的时候正在看第几集，在封面上存的没有这一样；captions 是那一集的字幕（BiliCaptions）。字段 2026-12-23 在没登录的真页面上核对过。
 /// 一个 BV 号一条，不管里面几集。番剧、课程不收。哪几集登记成要下的文件记在 raw 外面（filed），再存一次、重新抓取时并起来。
 struct BiliVideo: Sendable {
     struct Part: Sendable, Equatable {
@@ -78,6 +79,8 @@ struct BiliVideo: Sendable {
     let page: Int?
     /// 登记成文件的几集（第 06 张）：存的时候在看的那一集，和以前存过、点过的；从小到大，至少有一集
     let filed: [Int]
+    /// 存的时候在看的那一集的字幕；在封面上存的、第 08 张以前存的没有
+    let captions: BiliCaptions?
     let stat: Stat
 
     var url: String { Self.watch(id) }
@@ -87,6 +90,17 @@ struct BiliVideo: Sendable {
 
     /// 详情现在放哪一集：最近一回存的时候在看的；在封面上存的是登记了的头一集
     var current: BiliPart { BiliPart(id: id, page: page ?? filed[0]) }
+
+    /// 现在放的那一集为什么没带来字幕；带来了的、真没有的是 nil
+    var uncaptioned: MediaDetail.Uncaptioned? {
+        guard let page else { return .unopened }
+        guard let captions, captions.page == page else { return .unread }
+        switch captions.state {
+        case .have, .none: return nil
+        case .login: return .login
+        case .unread: return .unread
+        }
+    }
 
     /// filed 是原始数据里记着的那几集（BiliAdapter.filedKey）；以前存的没有这一样
     init(_ raw: JSONValue, filed: JSONValue = .null) throws(Rejection) {
@@ -128,6 +142,7 @@ struct BiliVideo: Sendable {
         page = watching
         let before = (filed.array ?? []).compactMap { BiliFields.count($0) }.filter { $0 > 0 }
         self.filed = Set(before + [watching ?? before.first ?? 1]).sorted()
+        captions = BiliCaptions(raw["captions"])
         let stat = video["stat"]
         self.stat = Stat(views: BiliFields.count(stat["view"]), likes: BiliFields.count(stat["like"]), coins: BiliFields.count(stat["coin"]),
                          favorites: BiliFields.count(stat["favorite"]), replies: BiliFields.count(stat["reply"]),

@@ -92,6 +92,11 @@ import Testing
             2. [开榫 \\[上\\]](https://www.bilibili.com/video/BV1Fake00002?p=2) 08:20（存的时候在看）
             3. [开榫 \\[下\\]](https://www.bilibili.com/video/BV1Fake00002?p=3) 06:40
 
+            ## 视频文字
+
+            [00:00] 这一集我们来开榫 先在木料上画线 画线的时候尺子要靠紧
+            [00:12] 锯的时候慢一点
+
             """), "\(text)")
         #expect(try agent.items().count == 1)
     }

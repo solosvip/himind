@@ -81,9 +81,10 @@ import json, sys
 saved = json.load(open(sys.argv[1]))[sys.argv[2]]
 want = dict(json.load(open(sys.argv[3]))["single"]["raw"])
 want.pop("page")
+want.pop("captions")
 want["videoData"] = {**want["videoData"], "bvid": sys.argv[2]}
 assert saved["source"] == "bili" and saved["action"] == "save" and saved["root"]["id"] == sys.argv[2], ("防：编号对不上", saved["root"])
-assert saved["raw"] == want, ("防：封面上存的缺简介、集数，或者编了一个「在看第几集」", saved["raw"])
+assert saved["raw"] == want, ("防：封面上存的缺简介、集数，或者编了一个「在看第几集」、带上别的视频的字幕", saved["raw"])
 PY
 print -r -- "✓ 哔哩哔哩封面：${backend_name}收到的简介、集数、标签都全，没写在看第几集"
 ab eval "document.activeElement?.blur(); true" >/dev/null

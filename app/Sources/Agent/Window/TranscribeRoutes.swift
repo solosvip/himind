@@ -18,7 +18,9 @@ struct TranscribeRoutes: Sendable {
                 return .encoded(saved)
             case ("POST", TranscribeAPI.test): return .encoded(await settings.test(try Self.trial(request.body)))
             case ("POST", TranscribeAPI.start): return .encoded(try await transcriber.start(try Self.start(request.body)))
-            case ("POST", TranscribeAPI.startMany): return .encoded(try await transcriber.startMany(try Self.many(request.body)))
+            case ("POST", TranscribeAPI.startMany):
+                let asked = try Self.many(request.body)
+                return .encoded(try await transcriber.startMany(asked.ids, tools: asked.tools))
             case ("POST", TranscribeAPI.tidy): return .encoded(try await transcriber.startTidy(try Self.video(request.body)))
             case (_, let path) where TranscribeAPI.paths.contains(path): return .rejected("\(path) 不收 \(request.method)", status: 405)
             default: return .rejected("没有这个接口：\(request.path)", status: 404)
@@ -67,14 +69,14 @@ struct TranscribeRoutes: Sendable {
         return TranscribeAPI.Trial(url: try RequestBody.text(fields, "url"), model: try RequestBody.text(fields, "model"), key: try RequestBody.optionalText(fields, "key"))
     }
 
-    private static func many(_ body: Data) throws(Rejection) -> [Int64] {
-        let fields = try RequestBody.fields(body, known: ["ids"])
+    private static func many(_ body: Data) throws(Rejection) -> (ids: [Int64], tools: Bool) {
+        let fields = try RequestBody.fields(body, known: ["ids", "tools"])
         guard case .array(let values)? = fields["ids"], !values.isEmpty, values.count <= TranscribeAPI.maxIds else {
             throw .badRequest("ids 要写 1 到 \(TranscribeAPI.maxIds) 个收藏的编号")
         }
         let ids = values.compactMap(\.int)
         guard ids.count == values.count, ids.allSatisfy({ $0 > 0 }) else { throw .badRequest("ids 里每一个都要是收藏的编号") }
-        return ids
+        return (ids, try onOff(fields, "tools", "答应先下 YouTube 工具") == true)
     }
 
     /// 哪条收藏的哪个视频（转文字、整理、翻译文字稿都是这个正文）
@@ -82,15 +84,11 @@ struct TranscribeRoutes: Sendable {
         try video(try RequestBody.fields(body, known: ["id", "file"]))
     }
 
-    /// 点「转写」：多一项 tools（没有字幕的 YouTube 视频，用户答应了先下 YouTube 工具；YouTube这条线第 08 张）
+    /// 点「转写」：多一项 tools（声音要临时下的，用户答应了先下 YouTube 工具；YouTube这条线第 08 张、哔哩哔哩这条线第 08 张）
     private static func start(_ body: Data) throws(Rejection) -> TranscribeAPI.Request {
         let fields = try RequestBody.fields(body, known: ["id", "file", "tools"])
         var request = try video(fields)
-        switch fields["tools"] {
-        case nil, .null?: break
-        case .bool(let yes)?: request.tools = yes
-        default: throw .badRequest("tools 要写 true（答应先下 YouTube 工具）或 false，或者不写")
-        }
+        request.tools = try onOff(fields, "tools", "答应先下 YouTube 工具")
         return request
     }
 

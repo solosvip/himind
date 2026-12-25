@@ -36,6 +36,7 @@ struct TranscriptTidier: Sendable {
         static let douyin = Place(at: "抖音上的一条作品", name: "作品", title: "标题")
         static let reddit = Place(at: "Reddit 上的一篇帖子", name: "帖子", title: "标题")
         static let youtube = Place(at: "YouTube 上的一个视频", name: "视频", title: "标题")
+        static let bili = Place(at: "哔哩哔哩上的一个视频", name: "视频", title: "标题")
         static let xhs = Place(at: "小红书上的一篇笔记", name: "笔记", title: "标题")
         static let wechat = Place(at: "一篇公众号文章", name: "文章", title: "标题")
         static let local = Place(at: "电脑上的一个视频文件", name: "文件", title: "文件名")

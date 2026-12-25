@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import { createShell } from './shell';
-import { BILI_TOOLS_NEED, parseYouTubeTools, YOUTUBE_TOOLS_NEED_STATUS } from './youtubeToolsProtocol';
+import { BILI_TOOLS_DOWNLOADING, BILI_TOOLS_NEED, BILI_TRANSCRIBE_NEED } from './youtubeToolsProtocol';
+import { parseYouTubeTools, waitsForTools, YOUTUBE_TOOLS_NEED_STATUS } from './youtubeToolsProtocol';
 
 // YouTube 工具（YouTube这条线第 08 张）：照 app/Tests/Samples/WindowMessages.json 核对读得懂、发出去的一样
 // （后台那边是 ShellTests/YouTubeToolsSamplesTests、AgentTests/YouTubeTranscribeTests）
@@ -60,8 +61,20 @@ describe('YouTube 工具（YouTube这条线第 08 张）', () => {
       answer(YOUTUBE_TOOLS_NEED_STATUS, { status: 'rejected', error: BILI_TOOLS_NEED });
       expect(await asking).toEqual({ ok: false, reason: 'tools', message: BILI_TOOLS_NEED });
     }
-    const many = shell.transcribe.startMany([7]);
+    const tidy = shell.transcribe.tidy(7, '2.mp4');
     answer(YOUTUBE_TOOLS_NEED_STATUS, { status: 'rejected', error: '不对' });
-    expect(await many).toEqual({ ok: false, reason: 'failed', message: '不对' });
+    expect(await tidy).toEqual({ ok: false, reason: 'failed', message: '不对' });
+  });
+
+  test('几条一起转里有没下到本机的哔哩哔哩视频（哔哩哔哩这条线第 08 张）：也先问，答应了带 tools 再来一回；要认的两句话和后台说的一字不差', async () => {
+    const { shell, sent, answer } = shellWithWire();
+    const many = shell.transcribe.startMany([7]);
+    expect(sent.at(-1)).toMatchObject({ body: JSON.stringify({ ids: [7] }) });
+    answer(YOUTUBE_TOOLS_NEED_STATUS, { status: 'rejected', error: BILI_TRANSCRIBE_NEED });
+    expect(await many).toEqual({ ok: false, reason: 'tools', message: BILI_TRANSCRIBE_NEED });
+    void shell.transcribe.startMany([7], true);
+    expect({ ...sent.at(-1)!, id: 991 }).toEqual(samples.webToShell.startManyTranscribeTools);
+    expect([BILI_TRANSCRIBE_NEED, BILI_TOOLS_DOWNLOADING]).toEqual([samples.biliTranscribeNeed, samples.biliToolsDownloading]);
+    expect(['下载 YouTube 工具', samples.biliToolsDownloading, '建立索引'].map(waitsForTools)).toEqual([true, true, false]);
   });
 });

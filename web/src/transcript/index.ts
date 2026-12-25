@@ -17,5 +17,7 @@ export type { VideoTextsUse } from './lib/useVideoTexts';
 // 跟着放到哪亮（2026-12-17 用户在问答台定）：文字稿要知道视频放到第几秒——本机的 <video> 用 videoClock，嵌着的 YouTube 由用它的地方 set（manualClock）
 export { manualClock, videoClock } from './lib/playClock';
 export type { ManualClock, PlayClock } from './lib/playClock';
+// 声音要临时下、下载工具还没下过时先问的那一句（详情和列表多选两处共用）
+export { askSpeechTools } from './lib/askSpeechTools';
 // 没开始转时的提示条（详情和列表多选两处共用）
 export { showTranscribeRefused, showTranslateRefused } from './lib/refused';

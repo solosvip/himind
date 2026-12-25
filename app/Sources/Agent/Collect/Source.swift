@@ -15,10 +15,8 @@ struct Source: Sendable, Equatable {
     var remoteUntilStored = false
     /// 插件用哪个编号说它：插件只认平台，同一个平台分成几个来源的（公众号的小绿书，公众号这条线第 19 张）问、存都说平台的编号；nil 就是自己的编号
     var platform: String?
-    /// 视频文字是平台自带的字幕（YouTube，YouTube这条线第 03 张）：存的时候字幕写进 .视频文字.json（SourceAdapter.captions），
-    /// 不下视频也能整理、翻译视频文字；不另转写（没有可下的视频）
-    var captions = false
-    /// 视频不下、在 himind 里在线放（YouTube，YouTube这条线第 05 张）：设置「下载媒体」里列一行写清楚，勾不了
+    /// 视频从不下到资料库、在 himind 里在线放（YouTube，YouTube这条线第 05 张）：设置「下载媒体」里列一行写清楚，勾不了；
+    /// 视频从适配器列的认（speechVideos），转写时临时下声音。视频文字是不是平台字幕和这个无关，一个视频一个视频看（Transcripts.captioned）
     var playsOnline = false
     /// 电脑上的文件：原件就在这一条文件夹里，不用下载（转文字、看画面直接读它）
     var local = false
@@ -53,7 +51,7 @@ struct Source: Sendable, Equatable {
     static let reddit = Source(id: "reddit", folder: "Reddit", images: true, videos: true, remoteUntilStored: true, adapter: RedditAdapter())
     /// YouTube 的视频（YouTube这条线第 03 张）：标题、频道、简介、章节、字幕（评论不存，12-17 用户定）。视频不下到资料库，在 himind 里用官方播放器在线放
     /// （12-16 用户定）；字幕当视频文字。封面不管设置都下，「下载媒体」里那一行没有可勾的，写视频在线放（第 05 张）
-    static let youtube = Source(id: "youtube", folder: "YouTube", remoteUntilStored: true, captions: true, playsOnline: true, adapter: YouTubeAdapter())
+    static let youtube = Source(id: "youtube", folder: "YouTube", remoteUntilStored: true, playsOnline: true, adapter: YouTubeAdapter())
     /// 哔哩哔哩的视频和图文（哔哩哔哩这条线第 02 张）：视频封面、图文的第一张图不管设置都下，下图带上来路。
     /// 图文别的图照设置「下载媒体」下（第 05 张），没下的看的时候在线取；视频也照它下（第 06 张，BiliVideoFile），没下的在 himind 里放不了
     static let bili = Source(id: "bili", folder: "哔哩哔哩", images: true, videos: true, remoteUntilStored: true, sendsReferer: true, adapter: BiliAdapter())
@@ -110,7 +108,7 @@ protocol SourceAdapter: Sendable {
     func speechVideos(in raw: JSONValue) -> [SpeechVideo]
     /// 不下进资料库、导出时才现下的视频（Source.playsOnline 的，YouTube这条线第 09 张）；没有、原始数据读不懂是 nil
     func onlineVideo(in raw: JSONValue) -> OnlineVideo?
-    /// 这条自带的视频文字（YouTube 的字幕，Source.captions）：存、重新抓取时资料库写进 .视频文字.json；没有字幕、原始数据读不懂是空的
+    /// 这条自带的视频文字（YouTube、哔哩哔哩的字幕）：存、重新抓取时资料库写进 .视频文字.json；没有字幕、原始数据读不懂是空的
     func captions(in raw: JSONValue) -> [VideoCaptions]
     /// 多少人存了（X 的书签、小红书和抖音的收藏）：知识库拆一条时记下来（v0.4.719）；平台没给、原始数据读不懂是 nil
     func saves(in raw: JSONValue) -> Int?

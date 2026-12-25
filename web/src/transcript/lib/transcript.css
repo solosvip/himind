@@ -99,8 +99,9 @@
 .vt-seg[data-now] { background: var(--c-now); }
 .vt-seg[data-now] .vt-at { color: var(--c-accent); }
 
+/* 一段折成几行时，时间和第一行对齐（不写 align-self 按钮会被拉到整段高，字落在正中间） */
 .vt-at {
-  justify-self: start;
+  place-self: start;
   padding: 0;
   border: 0;
   border-radius: var(--r-xs);
@@ -120,6 +121,9 @@
    离「校对稿｜时间线」比按钮之间远一点；下面的字离头一行和原型的小标题离第一句一样近。
    头一行一直和白块里的分段切换一样高（h-control-in），转好、校对好出了切换时「文字稿」不往下跳 */
 .vt-body .vt-card-head { min-height: var(--h-control-in); margin-bottom: var(--sp-8); }
+
+/* 为什么没有字幕：胶囊下面一行 */
+.vt-why { margin-top: var(--sp-8); }
 
 .vt-heading {
   margin: 0 var(--sp-4) 0 0;

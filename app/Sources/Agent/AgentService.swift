@@ -195,7 +195,7 @@ struct AgentService: Sendable {
         let photoFiler = PhotoFiler(library: library, setup: semantic, calm: photoCalm)
         let categoryFinder = CategoryFinder(library: library, models: ai)
         // 知识库的「拆」：照队伍一件一件做；视频没转过文字的先排给转文字那件活
-        let extractor = Extractor(library: library, models: ai, transcribe: { [transcriber] ids in _ = try await transcriber.startMany(ids) })
+        let extractor = Extractor(library: library, models: ai, transcribe: { [transcriber] ids in _ = try await transcriber.startMany(ids, tools: false) })
         // 拆出来的归进知识树、写成正文；查证时顺带看看用户别的收藏里有没有说同一件事的
         let search = SemanticSearch(library: library, setup: semantic, hold: eventsHold)
         let settler = Settler(library: library, models: ai, web: settleWeb ?? WebQuotes(network: network),

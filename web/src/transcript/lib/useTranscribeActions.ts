@@ -1,7 +1,7 @@
 // 详情里视频转文字的那几个动作和它们的状态（视频转文字第 01、05 张，待定第 29 张；抖音这条线第 07 张起推文详情、视频详情共用）：
 // 打开一条带视频的详情时问一回服务设好没有（没设好写差什么、带「去设置」）；设置里存上了跟着变（去设置的这一路上详情一直开着，不重新问；shell.transcribe.onSaved）。
 // 点「转写」「重试」叫后台排进去，转到哪了跟着详情变（后台每转完一段说这一条变了，详情重要一遍）；点了、后台还没回话时那个视频在做（再点不算）。
-// 没设好（unset）提示条带「去设置」；没有字幕的 YouTube 视频要先下 YouTube 工具（tools，YouTube这条线第 08 张）问一句，答应了带上再点一回；
+// 没设好（unset）提示条带「去设置」；声音要临时下、工具还没下过的（tools，YouTube这条线第 08 张、哔哩哔哩这条线第 08 张）问一句，答应了带上再点一回；
 // 别的没开始转的提示条说为什么。
 // 整理（第 05 张）：点「校对」、整理失败的「重试」叫后台排上整理；没给「校对」分模型（unset）提示条带「去设置」。
 // 翻译（待定第 29 张）：点「翻译」等后台问完模型（按钮在做）；没给「外文翻译」分模型提示条带「去设置」，别的没翻成提示条说原因、按钮写「重试翻译」。
@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { TRANSCRIBE_UNSET, type Shell, type TranscribeSettings } from '../../bridge';
 import { showToast } from '../../parts';
 import { memoryQueuedText } from '../../shared';
-import { askYouTubeTools } from './askYouTubeTools';
+import { askSpeechTools } from './askSpeechTools';
 import { showTranscribeRefused, showTranslateRefused } from './refused';
 
 export interface TranscribeActions {
@@ -81,7 +81,7 @@ export function useTranscribeActions(shell: Shell, item: number, withVideo: bool
       return setUnset(null);
     }
     if (result.reason === 'tools') {
-      if (await askYouTubeTools()) await start(file, true);
+      if (await askSpeechTools(result.message)) await start(file, true);
       return;
     }
     if (result.reason === 'unset') setUnset(result.message);

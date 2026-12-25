@@ -106,7 +106,7 @@ import Testing
     func merges() {
         let lines = [S(start: 0, end: 4, text: "so the first"), S(start: 2, end: 6, text: "thing is"), S(start: 9, end: 10, text: "after a pause"),
                      S(start: 10, end: 11, text: String(repeating: "x", count: 79)), S(start: 11, end: 12, text: "end.")]
-        #expect(YouTubeCaptions.merge(lines) == [
+        #expect(CaptionLines.merge(lines) == [
             S(start: 0, end: 6, text: "so the first thing is"),
             S(start: 9, end: 10, text: "after a pause"),
             S(start: 10, end: 11, text: String(repeating: "x", count: 79)),

@@ -45,9 +45,9 @@ export interface ItemMenuRun {
   process?(items: readonly Item[]): void;
 }
 
-/** 能转文字的来源（抖音这条线第 07 张起抖音、小红书第 08 张起视频笔记、Reddit这条线第 04 张起视频帖也能转；公众号文章里的视频列表那一行看不出来，在详情里转） */
-const TRANSCRIBED: readonly string[] = ['x', 'douyin', 'xhs', 'reddit'];
-/** 列表里看得出带视频的推文、抖音、小红书视频笔记、Reddit 视频帖（第一条的媒体；评论里的视频后台一起转，菜单照第一条判）；
+/** 能转文字的来源（抖音这条线第 07 张起抖音、小红书第 08 张起视频笔记、Reddit这条线第 04 张起视频帖、哔哩哔哩这条线第 08 张起哔哩哔哩的视频也能转；公众号文章里的视频列表那一行看不出来，在详情里转） */
+const TRANSCRIBED: readonly string[] = ['x', 'douyin', 'xhs', 'reddit', 'bili'];
+/** 列表里看得出带视频的推文、抖音、小红书视频笔记、Reddit 视频帖、哔哩哔哩视频（第一条的媒体；评论里的视频后台一起转，菜单照第一条判）；
  *  电脑上拖进来的视频本身就是（「视频」这一栏） */
 const hasVideo = (item: Item) => item.source === 'video' || (TRANSCRIBED.includes(item.source) && item.media.some((one) => one.kind === 'video'));
 

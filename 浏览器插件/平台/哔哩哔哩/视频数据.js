@@ -2,9 +2,10 @@
   "use strict";
 
   // 哔哩哔哩视频（哔哩哔哩这条线第 03 张）：认地址里的视频编号和第几集、拿这一条的数据、拼收件请求。
-  // 交给 himind 的 raw 是 { videoData, tags, page }，用哔哩哔哩自己的字段名（后台 BiliVideo 开头写着），videoData 只留下用得上的几样。
+  // 交给 himind 的 raw 是 { videoData, tags, page, captions }，用哔哩哔哩自己的字段名（后台 BiliVideo 开头写着），videoData 只留下用得上的几样。
   // 数据先问页面那一层要（页面数据.js）；换了视频以后页面上那一份可能还是上一条的，就等它换过来；一直不换就自己向哔哩哔哩要一次
-  // （公开的读接口，页面自己也用它）。正开着这一条时，连这一集的播放地址一起交（播放地址.js），单独一格、不在 raw 里。不从界面上扒字。一个 BV 号一条，不管几集；存的时候记下正在看第几集，在封面上存的（第 04 张）没在看，不写。
+  // （公开的读接口，页面自己也用它）。不从界面上扒字。一个 BV 号一条，不管几集；存的时候记下正在看第几集，在封面上存的（第 04 张）没在看，不写。
+  // 正开着这一条时，连这一集的字幕（字幕.js）、播放地址（播放地址.js）一起交；播放地址单独一格、不在 raw 里。
   const protocol = globalThis.HimindProtocol;
   const SOURCE = "bili";
   const HOST = "https://www.bilibili.com";
@@ -41,8 +42,8 @@
   }
 
   let asks = 0;
-  /** 问页面那一层，当场回；full 要整份视频数据，play 要这一集（cid）的播放地址。没人答是 null */
-  function ask(doc, { full = false, play = 0 } = {}) {
+  /** 问页面那一层，当场回；full 要整份视频数据，play、captions 要这一集（cid）的播放地址、字幕单子。没人答是 null */
+  function ask(doc, { full = false, play = 0, captions = 0 } = {}) {
     asks += 1;
     const mine = asks;
     let reply = null;
@@ -55,7 +56,7 @@
       }
     };
     doc.addEventListener(ANSWER, listen);
-    doc.dispatchEvent(new CustomEvent(ASK, { detail: JSON.stringify({ ask: mine, full, ...(play ? { play } : {}) }) }));
+    doc.dispatchEvent(new CustomEvent(ASK, { detail: JSON.stringify({ ask: mine, full, ...(play && { play }), ...(captions && { captions }) }) }));
     doc.removeEventListener(ANSWER, listen);
     return reply;
   }
@@ -106,29 +107,36 @@
     return out;
   }
 
-  /** 交给保存流程的：拿到的这一条拼成收件请求；拿不到的说清怎么办。playOf 照 cid 要这一集的播放地址，没有是 null */
-  function prepare(data, bvid, action, url, capturedAt, playOf = () => null) {
+  /** 地址上正开着这一条自己的视频页（老的 av 号链接照 aid 认）时，在看的是第几集、这一集的编号；在别处存的是 null */
+  function watching(data, bvid, url) {
+    const video = data?.videoData;
+    const open = directOf(url);
+    if (!open || video?.bvid !== bvid || !(open.bvid ? open.bvid === bvid : open.aid === Number(video.aid))) return null;
+    const part = (Array.isArray(video.pages) ? video.pages : []).find((one) => one?.page === open.page);
+    return { page: open.page, cid: Number(part?.cid) || 0 };
+  }
+
+  /** 交给保存流程的：拿到的这一条拼成收件请求；拿不到的说清怎么办。play、captions 是在看的那一集的播放地址、字幕（字幕.js），
+   *  notes 是没带到字幕时提示条接着说的话 */
+  function prepare(data, bvid, action, url, capturedAt, { play = null, captions = null, notes = {} } = {}) {
     const video = data?.videoData;
     if (!video || video.bvid !== bvid) return { problem: TEXT.missing };
     const tags = (Array.isArray(data.tags) ? data.tags : []).map((tag) => ({ tag_name: String(tag?.tag_name || "") })).filter((tag) => tag.tag_name);
-    const open = directOf(url);
-    // 正开着这一条自己的视频页（老的 av 号链接照 aid 认）
-    const here = open && (open.bvid ? open.bvid === bvid : open.aid === Number(video.aid));
-    const raw = { videoData: trimmed(video), tags, ...(here ? { page: open.page } : {}) };
-    const cid = here ? Number(raw.videoData.pages.find((part) => part.page === open.page)?.cid) || 0 : 0;
-    const play = cid ? playOf(cid) : null;
+    const here = watching(data, bvid, url);
+    const raw = { videoData: trimmed(video), tags, ...(here && { page: here.page, ...(captions && { captions: { page: here.page, ...captions } }) }) };
     const name = String(video.owner?.name || "").trim();
+    const note = here ? notes[captions?.state] ?? "" : "";
     return {
       key: bvid,
       memberIds: [bvid],
       payload: protocol.makeCollect({
         source: SOURCE, kind: "video", action, pageUrl: here ? pageUrl(url) : watchUrl(bvid), rootId: bvid, rootUrl: watchUrl(bvid), raw, capturedAt,
-        play: play && { page: open.page, ...play },
+        play: here && play && { page: here.page, ...play },
       }),
-      savedText: name ? `已保存「${name}」的视频` : "已保存这个视频",
-      updatedText: "已重新抓取这个视频",
+      savedText: (name ? `已保存「${name}」的视频` : "已保存这个视频") + note,
+      updatedText: `已重新抓取这个视频${note}`,
     };
   }
 
-  globalThis.HimindBiliVideo = Object.freeze({ SOURCE, TEXT, ask, directOf, get, pageUrl, pick, prepare, read, watchUrl });
+  globalThis.HimindBiliVideo = Object.freeze({ SOURCE, TEXT, ask, directOf, get, pageUrl, pick, prepare, read, watchUrl, watching });
 })();

@@ -10,6 +10,8 @@
 //   /x/web-interface/view、/x/tag/archive/tags、/x/polymer/web-dynamic/v1/opus/detail
 //                                  哔哩哔哩的读接口（检查用的插件副本往这里要）；/asked 回要过哪几样。
 //   /x/player/wbi/playurl          播放地址：换视频、换集以后网页的播放器自己来要，不算进 /asked。
+//   /x/player/wbi/v2               字幕单子：打开、换视频、换集时网页的播放器自己来要，也不算；照样例回有字幕（连着一份机器翻的）、没登录、真没有三种。
+//   /subtitle/<集的编号>            字幕文件；要过几回看 /subtitles。
 // 换视频不重新载入页面（和真站一样）：biliGo(BV 号, 第几集) 改地址、改标题；页面上那一份过一会儿才换过来（真站上换得比地址慢）。
 // biliWidth(像素) 改工具栏多宽（窗口窄时真站是 668）。页面带安全规则只许从本机拿东西，谁向外面要了都记在 __blocked。只供 跑检查.sh 用。
 import { readFileSync } from "node:fs";
@@ -36,6 +38,21 @@ const playInfo = (cid) => {
     video: [{ id: 80, baseUrl: at(30080), backupUrl: [], codecs: "avc1.640028", width: 1920 }],
     audio: [{ id: 30280, baseUrl: at(30280), backupUrl: null, codecs: "mp4a.40.2" }] } } };
 };
+
+/** 哪一集有哪几种字幕：样例里那一集存下的是什么，单子就是什么样 */
+const CAPTIONS = Object.fromEntries(["single", "parts", "season"].map((name) => {
+  const { videoData, page, captions } = samples[name].raw;
+  return [videoData.pages.find((part) => part.page === page).cid, captions];
+}));
+const captionList = (cid) => {
+  const { state } = CAPTIONS[cid] ?? {};
+  const track = (lan, aiType, url) => ({ lan, lan_doc: lan, type: 1, ai_type: aiType, ai_status: 2, subtitle_url: url });
+  const at = (name) => `http://127.0.0.1:${PORT}/subtitle/${name}`;
+  const subtitles = state === "have" ? [track("ai-en", 1, at("translated")), track("ai-zh", 0, at(cid))] : [];
+  return { code: 0, data: { cid, need_login_subtitle: state === "login", subtitle: { allow_submit: false, subtitles } } };
+};
+const captionFile = (cid) => ({ version: "v1", type: "AIsubtitle", lang: "zh",
+  body: (CAPTIONS[cid]?.lines ?? []).map((line, index) => ({ ...line, sid: index + 1, location: 2, music: 0 })) });
 
 const STYLE = `
 :root { --text2: #61666D; --brand_blue: #00AEEC; }
@@ -75,6 +92,7 @@ const PAGE_SCRIPT = `(() => {
     history.pushState({}, '', '/video/' + bvid + (p > 1 ? '?p=' + p : ''));
     document.querySelector('h1').textContent = VIDEOS[bvid].videoData.title;
     fetch('/x/player/wbi/playurl?bvid=' + bvid + '&cid=' + cidOf(bvid, p));
+    fetch('/x/player/wbi/v2?bvid=' + bvid + '&cid=' + cidOf(bvid, p));
     setTimeout(() => { window.__INITIAL_STATE__ = stateFor(bvid); }, 600);
     return true;
   };
@@ -84,7 +102,9 @@ const PAGE_SCRIPT = `(() => {
   const bvid = id.startsWith('BV') ? id : Object.keys(VIDEOS).find((one) => 'av' + VIDEOS[one].videoData.aid === id);
   const shown = bvid || Object.keys(VIDEOS)[0];
   window.__INITIAL_STATE__ = stateFor(shown);
-  window.__playinfo__ = (${playInfo.toString()})(cidOf(shown, Number(new URLSearchParams(location.search).get('p')) || 1));
+  const opened = cidOf(shown, Number(new URLSearchParams(location.search).get('p')) || 1);
+  window.__playinfo__ = (${playInfo.toString()})(opened);
+  fetch('/x/player/wbi/v2?bvid=' + shown + '&cid=' + opened);
   document.body.innerHTML = '<div id="app"><h1></h1>' + bar() + '</div>';
   document.querySelector('h1').textContent = VIDEOS[shown].videoData.title;
   window.biliReady = false;
@@ -93,6 +113,7 @@ const PAGE_SCRIPT = `(() => {
 
 /** 向读接口要过的，照先后 */
 const asked = [];
+const subtitles = [];
 
 function page(script = "/page.js") {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}">
@@ -112,6 +133,12 @@ createServer((request, response) => {
   if (url.pathname === "/opus.js") return send("text/javascript", OPUS_SCRIPT);
   if (url.pathname === "/asked") return send("application/json", JSON.stringify(asked));
   if (url.pathname === "/x/player/wbi/playurl") return send("application/json", JSON.stringify(playInfo(Number(url.searchParams.get("cid")))));
+  if (url.pathname === "/x/player/wbi/v2") return send("application/json", JSON.stringify(captionList(Number(url.searchParams.get("cid")))));
+  if (url.pathname === "/subtitles") return send("application/json", JSON.stringify(subtitles));
+  if (url.pathname.startsWith("/subtitle/")) {
+    subtitles.push(url.pathname);
+    return send("application/json", JSON.stringify(captionFile(url.pathname.split("/").pop())));
+  }
   if (url.pathname.startsWith("/x/")) {
     asked.push(url.pathname + url.search);
     if (url.pathname.endsWith("/opus/detail")) return send("application/json", JSON.stringify(opusReply(url.searchParams.get("id"))));

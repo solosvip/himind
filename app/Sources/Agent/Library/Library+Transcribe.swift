@@ -51,8 +51,8 @@ extension Library {
     /// 排进去，回这个视频现在的样子（已经排着、在转的照旧）。窗口说的是 视频/ 里的文件名，排的时候换成视频的地址
     func enqueueTranscription(_ request: TranscribeAPI.Request) throws -> ItemDetail.Transcript {
         let found = try videoToTranscribe(request.id) { $0.name == request.file }
-        // 有字幕的（YouTube，Library+Captions）视频文字就是字幕，不另转；没有字幕的照转（YouTube这条线第 08 张：先下 YouTube 工具，临时下声音）
-        if found.item.source.captions, Self.captioned(found) {
+        // 有字幕的（YouTube、哔哩哔哩，Library+Captions）视频文字就是字幕，不另转；没有字幕的照转
+        if Self.captioned(found) {
             throw Rejection(status: 409, message: "此视频的文字稿来自平台字幕，无法另行转写")
         }
         let job = TranscribeRecords.Job(item: request.id, video: found.file.url)
@@ -63,11 +63,12 @@ extension Library {
 
     /// 几条一起转（列表多选「更多 → 转写」）：这几条里还没转好的视频都排上（已经排着、在转的照旧），转好了的跳过；
     /// 没有这一条了、这个来源没有视频、只存了链接、原始数据没了的当没有视频
-    /// youtube：YouTube 工具下好了（没下好的不在这里替用户下：没有字幕的 YouTube 视频当没有视频；YouTube这条线第 08 张）
+    /// youtube：YouTube 工具下好了（没下好的不在这里替用户下：没有字幕的 YouTube 视频当没有视频；YouTube这条线第 08 张）。
+    /// 哔哩哔哩的在排之前就问过了（biliSpeechToFetch）
     func enqueueTranscriptions(_ ids: [Int64], youtube: Bool) throws -> TranscribeAPI.Queued {
         var queued = 0, skipped = 0, touched: [Int64] = []
         for id in ids {
-            guard let found = try transcribableOrNone(id), !found.source.captions || youtube else { continue }
+            guard let found = try transcribableOrNone(id), !found.source.playsOnline || youtube else { continue }
             // 同一个视频出现几回（引用、转发）只算一个；有字幕的（视频文字是字幕）照转好了的跳过
             var seen = Set<String>()
             for file in Self.videoFiles(found) where file.kind == .video && seen.insert(file.url).inserted {
@@ -140,40 +141,71 @@ extension Library {
         case remote(String)
         /// 没有字幕的 YouTube 视频：视频页的地址，用 YouTube 工具临时下声音（YouTubeAudio，YouTube这条线第 08 张）
         case youtube(String)
+        /// 没下到本机的哔哩哔哩视频：临时下这一集的声音（BiliVideoFile.sound，哔哩哔哩这条线第 08 张）；seconds 是页面上写的多长
+        case bili(BiliPart, seconds: Int?)
     }
 
-    /// 点「转写」的是没有字幕的 YouTube 视频（要先下 YouTube 工具）；有字幕的不是（enqueueTranscription 说不另转）
-    func needsYouTubeTools(_ request: TranscribeAPI.Request) throws -> Bool {
+    /// 点「转写」的这个视频要临时下声音，是哪一种（speechSource 的 youtube、bili）；有字幕的（不另转）、在本机的、别的来源的是 nil
+    func speechToFetch(_ request: TranscribeAPI.Request) throws -> SpeechSource? {
         let found = try videoToTranscribe(request.id) { $0.name == request.file }
-        return found.item.source.captions && !Self.captioned(found)
+        guard !Self.captioned(found), try fetchesSpeech(found.item, found.file, item: request.id) else { return nil }
+        return try speechSource(TranscribeRecords.Job(item: request.id, video: found.file.url))
     }
 
-    /// 视频文字是平台字幕（谁转的写着「字幕」；以前的 YouTube 视频文字没记谁转的，都是字幕）
+    /// 几条一起转：这几条里还没转过、声音要临时下的哔哩哔哩视频（那几集的地址）；工具没下过的先问用户一句
+    func biliSpeechToFetch(_ ids: [Int64]) throws -> [String] {
+        try ids.flatMap { id -> [String] in
+            guard let found = try transcribableOrNone(id), found.source == .bili else { return [] }
+            let have = Transcripts.read(in: found.folder)
+            return try Self.videoFiles(found).filter { try $0.kind == .video && have[$0.url] == nil && fetchesSpeech(found, $0, item: id) }.map(\.url)
+        }
+    }
+
+    /// 转这个视频要临时下声音：YouTube 的都是；哔哩哔哩的看下没下到本机（原视频已经没有了的不下，转的时候说明白）
+    private func fetchesSpeech(_ found: Transcribable, _ file: Contents.File, item: Int64) throws -> Bool {
+        if found.source.playsOnline { return true }
+        guard found.source == .bili, try storedVideo(found, file, item: item) == nil else { return false }
+        return try videoRecord(file, item: item)?.state != .gone
+    }
+
+    /// 视频文字是平台字幕（以前的 YouTube 视频文字没记谁转的，都是字幕）
     private static func captioned(_ found: VideoToTranscribe) -> Bool {
-        let have = Transcripts.read(in: found.item.folder)
-        return have[found.video.url] != nil && (have.models[found.video.url]?.transcribed?.contains("字幕") ?? true)
+        Transcripts.read(in: found.item.folder).captioned(found.video.url, unknown: found.item.source.playsOnline)
+    }
+
+    /// 这个视频存好在 视频/ 里的那份；没下、文件丢了是 nil
+    private func storedVideo(_ found: Transcribable, _ file: Contents.File, item: Int64) throws -> URL? {
+        guard try videoRecord(file, item: item)?.state == .done else { return nil }
+        let local = found.folder.appending(path: Contents.File.Kind.video.folder, directoryHint: .isDirectory).appending(path: file.name)
+        return FileManager.default.fileExists(atPath: local.path) ? local : nil
+    }
+
+    private func videoRecord(_ file: Contents.File, item: Int64) throws -> DownloadRecords.ItemFile? {
+        try database.downloads.files(of: item).first { $0.name == file.name && $0.kind == .video }
     }
 
     /// 照视频的地址找它现在叫什么（排着的时候重新抓取、删评论挪了编号也找得到）
     func speechSource(_ job: TranscribeRecords.Job) throws -> SpeechSource {
         let found = try videoToTranscribe(job.item) { $0.url == job.video }
-        if found.item.source.captions { return .youtube(found.video.url) }
+        if found.item.source.playsOnline { return .youtube(found.video.url) }
         if found.item.source.local {
             let original = found.item.folder.appending(path: found.file.name)
             guard FileManager.default.fileExists(atPath: original.path) else { throw Rejection(status: 409, message: Self.originalGone) }
             return .local(original)
         }
-        let name = found.file.name
-        let record = try database.downloads.files(of: job.item).first { $0.name == name && $0.kind == .video }
-        let local = found.item.folder.appending(path: Contents.File.Kind.video.folder, directoryHint: .isDirectory).appending(path: name)
-        if record?.state == .done, FileManager.default.fileExists(atPath: local.path) { return .local(local) }
-        if record?.state == .gone { throw Rejection(status: 410, message: Self.videoGone) }
+        if let local = try storedVideo(found.item, found.file, item: job.item) { return .local(local) }
+        if try videoRecord(found.file, item: job.item)?.state == .gone { throw Rejection(status: 410, message: Self.videoGone) }
+        if let part = BiliPart(found.video.url) { return .bili(part, seconds: biliSeconds(item: job.item, part: part)) }
         return .remote(found.video.smallest ?? found.video.url)
     }
 
     /// 转好了：存进 .视频文字.json（按视频的地址，model 是谁转的）、重写 内容.md 和要搜的字；开着整理的改成排着整理，
-    /// 关着整理、开着翻译的外文改成排着翻，不然不再排着
+    /// 关着整理、开着翻译的外文改成排着翻，不然不再排着。转的时候重新保存带来了平台字幕的，留字幕，这一回转的不要
     func saveTranscript(_ job: TranscribeRecords.Job, _ segments: [ItemDetail.TranscriptSegment], by model: String) throws {
+        if try Self.captioned(videoToTranscribe(job.item) { $0.url == job.video }) {
+            try dropTranscription(job)
+            return try queueCaptions(item: job.item)
+        }
         try rewriteTranscripts(item: job.item, video: job.video) { $0.setting(job.video, segments, by: model) }
         // 说了话才有新的可看
         if !segments.isEmpty { queueFiling([job.item], changed: true) }
@@ -321,8 +353,8 @@ extension Library {
     private func transcribable(_ id: Int64) throws -> Transcribable {
         guard let item = try database.detailItem(id) else { throw Rejection(status: 404, message: "此收藏不存在，可能已被删除") }
         guard !item.needsCompletion else { throw Rejection(status: 409, message: "此收藏仅保存了链接，尚未获取内容，无法转写") }
-        // 自带字幕的来源（YouTube，Source.captions）不下视频，视频文字也照这一套整理、翻译
-        guard let source = source(item.source), source.videos || source.captions || source.local else { throw Rejection(status: 400, message: "此来源暂不支持转写") }
+        // YouTube 不下视频，视频文字也照这一套整理、翻译
+        guard let source = source(item.source), source.videos || source.playsOnline || source.local else { throw Rejection(status: 400, message: "此来源暂不支持转写") }
         let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
         guard let raw = try existingRawData(in: folder), let contents = try? source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone) else {
             throw Rejection(status: 409, message: "此收藏的原始数据已不在文件夹中，无法转写")
@@ -331,11 +363,11 @@ extension Library {
         return Transcribable(source: source, folder: folder, savedAt: item.savedAt, raw: raw, files: contents.files, videos: videos)
     }
 
-    /// 这条收藏里的视频文件。视频文字是字幕的（YouTube）视频和电脑上的文件不算要下载的文件，照适配器列的视频认：
+    /// 这条收藏里的视频文件。YouTube 的视频和电脑上的文件不算要下载的文件，照适配器列的视频认：
     /// 窗口说的「文件名」是适配器给的名字（SpeechVideo.name）
     /// 实况图会动的那一段（小红书这条线第 07 张）不算要转的视频
     private static func videoFiles(_ found: Transcribable) -> [Contents.File] {
-        guard found.source.captions || found.source.local else { return found.files.filter { !$0.live } }
+        guard found.source.playsOnline || found.source.local else { return found.files.filter { !$0.live } }
         return found.videos.map { Contents.File(name: $0.name ?? $0.url, url: $0.url, kind: .video) }
     }
 

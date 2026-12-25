@@ -30,6 +30,11 @@ struct Transcripts: Sendable, Equatable {
 
     var isEmpty: Bool { byVideo.isEmpty }
 
+    /// 这个视频的文字是平台字幕（谁转的写着「字幕」）：不另转写，再存一次照新的换；unknown 是没记谁转的算不算（以前存的 YouTube 都是字幕）
+    func captioned(_ video: String, unknown: Bool = false) -> Bool {
+        byVideo[video] != nil && (models[video]?.transcribed?.contains("字幕") ?? unknown)
+    }
+
     /// 文件夹里存着的；没有这个文件是空的。读不懂（手改坏了）当没转过（整理稿、模型、译文读不懂当没有），不拦着打开、收件
     static func read(in folder: URL) -> Transcripts {
         guard let data = try? Data(contentsOf: folder.appending(path: file)),
@@ -102,15 +107,16 @@ struct Transcripts: Sendable, Equatable {
         return state
     }
 
-    /// 内容.md 末尾的「视频文字」一节：videos 是这条里的视频（地址），照出现的顺序；转好了的才写，不止一个视频时标第几个（Transcripts.numbers）。
+    /// 内容.md 末尾的「视频文字」一节：videos 是这条里的视频（地址），照出现的顺序；转好了的才写，不止一个视频时标第几个（Transcripts.numbers），
+    /// titles 给了名字的写名字（哔哩哔哩的第几集）。
     /// 整理过的整理稿在前，下面一个小标题「原文」再写带时间戳的；翻过的最后一个小标题「译文」：整理稿翻过的写整理稿的译文，不然写带时间戳的译文
-    func markdown(videos: [String]) -> [String] {
+    func markdown(videos: [String], titles: [String: String] = [:]) -> [String] {
         let numbers = Self.numbers(videos)
         let done = videos.compactMap { video in byVideo[video].map { (video, numbers[video], $0) } }
         guard !done.isEmpty else { return [] }
         var lines = ["## 视频文字"]
         for (video, number, segments) in done {
-            lines += number.map { ["", "### 第 \($0) 个视频", ""] } ?? [""]
+            lines += number.map { ["", "### " + (titles[video] ?? "第 \($0) 个视频"), ""] } ?? [""]
             let stamped = segments.map { "[\(Self.stamp($0.start))] \($0.text)" }
             if let tidied = tidied[video] {
                 lines += tidied.components(separatedBy: "\n")
