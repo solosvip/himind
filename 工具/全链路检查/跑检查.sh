@@ -120,7 +120,9 @@ cleanup() {
     print -r -- "后台的日志：$work/后台.log；外框的日志：$work/外框.log"
     # 收尾时关了后台会连着几行「连不上」，把有用的挤掉，不印；网页重开过的单独挑出来（待定第 144 张）
     grep '网页进程没了' $work/外框.log 2>/dev/null || true
-    grep -v '后台连接：' $work/外框.log 2>/dev/null | tail -5 || true
+    # 问了后台好几秒没回的那几句（Linux 上，没回的问话.mjs）：窗口一直转圈时，看得出是哪一句、卡在哪头
+    grep '后台还没回：\|后台回了：' $work/外框.log 2>/dev/null | tail -8 || true
+    grep -v '后台连接：\|后台还没回：\|后台回了：' $work/外框.log 2>/dev/null | tail -5 || true
   fi
   stop "$shell_pid"; shell_pid=""
   stop "$agent_pid"; agent_pid=""
