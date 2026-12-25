@@ -201,7 +201,7 @@ import Testing
         let empty = try WindowAPI.decoder.decode(BackfillAPI.Plan.self, from: try await send(agent, BackfillAPI.plan, #"{"images": [], "videos": []}"#).data)
         #expect(empty.isEmpty)
         // 防：网页传错了也照样动资料库
-        #expect(try await send(agent, BackfillAPI.plan, #"{"images": ["ins"], "videos": []}"#).status == 400, "暂不支持下载的来源")
+        #expect(try await send(agent, BackfillAPI.plan, #"{"images": ["douyin"], "videos": []}"#).status == 400, "暂不支持下载的来源")
         #expect(try await send(agent, BackfillAPI.start, #"{}"#).status == 400)
         #expect(try await send(agent, BackfillAPI.pause, #"{"paused": "yes"}"#).status == 400)
         #expect(try await agent.send("POST", BackfillAPI.start, body: Data(#"{"images": ["x"], "videos": ["x"]}"#.utf8), origin: "https://x.com").status == 403)

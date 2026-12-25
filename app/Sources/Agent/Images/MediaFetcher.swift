@@ -7,6 +7,7 @@ import Foundation
 // 公众号的视频（公众号这条线第 23 张）记的不是能直接要的地址（WechatVideoFile）：下的时候先叫 wechat 现取文章页拿新地址和要带的来路，再照常下。
 // Reddit 的视频（Reddit这条线第 04 张）记的是 DASH 清单：先要清单，挑一档画面、一档声音各下一份，再原样合成一个 mp4（DashVideo）。
 // 哔哩哔哩的视频（哔哩哔哩这条线第 06 张）记的是这一集的网页地址（BiliPart）：交给 BiliVideoFile 下。
+// Instagram 的图和视频（Instagram这条线第 02 张）记的是帖子的网址加这一张的编号（InsMedia）：照存着的原始数据换成带签名的地址再要。
 // 网页列表那一张是原版截图的（CoverShot，网页这条线第 10 张）：不上网，照存好的原版拍（CoverShots）；网页自己给的封面取不到的，记一笔换成它。
 // GitHub 项目另外换上的封面（ProjectCover，GitHub这条线第 06 张）：也不上网，图在收藏文件夹里。
 struct MediaFetcher: Sendable {
@@ -179,6 +180,7 @@ struct MediaFetcher: Sendable {
 
     /// 一张图的原样；下不成抛 Failure
     func picture(_ address: String, item: Int64?) async throws -> Data {
+        let address = try await signed(address, item: item)
         let referer = if let item { await library.referer(of: .file(item: item, url: address)) } else { String?.none }
         return try await Self.get(address, kind: .image, { try await session.data(for: Self.request($0, referer: referer)) }, discard: { _ in })
     }
@@ -200,6 +202,7 @@ struct MediaFetcher: Sendable {
             return try await bili.fetch(part, seconds: seconds) { library.heardBili($0, part: part, item: item) }
         }
         let request = try await wechatRequest(address, item: item)
+        let address = try await signed(address, item: item)
         return try await Self.get(request?.url?.absoluteString ?? address, kind: .video) { url in
             let (downloaded, response) = try await videos.download(for: request ?? URLRequest(url: url))
             let mine = Scratch.path("视频", ending: ".mp4")
@@ -257,7 +260,16 @@ struct MediaFetcher: Sendable {
 
     private func fetch(_ job: DownloadRecords.Job) async throws -> Data {
         let referer = await library.referer(of: job.target)
-        return try await get(job) { url in try await session.data(for: Self.request(url, referer: referer)) } discard: { _ in }
+        let item: Int64? = if case .file(let item, _) = job.target { item } else { nil }
+        let address = try await signed(job.url, item: item)
+        return try await Self.get(address, kind: job.kind, { try await session.data(for: Self.request($0, referer: referer)) }, discard: { _ in })
+    }
+
+    /// Instagram 的换成现在带签名的地址；别的来源照原样
+    private func signed(_ address: String, item: Int64?) async throws -> String {
+        guard let media = InsMedia(address) else { return address }
+        guard let item else { throw Failure(description: "地址无效：\(address)") }
+        return try await library.insAddress(media, item: item)
     }
 
     /// 带上来路的请求（Source.sendsReferer）；不用带的照常要
@@ -267,13 +279,7 @@ struct MediaFetcher: Sendable {
         return request
     }
 
-    /// 要一个文件，照回的状态码分三种错（Failure.Kind）。discard：没要成时扔掉已经拿到的（下到文件里的那份）
-    private func get<T: Sendable>(_ job: DownloadRecords.Job, _ load: @Sendable (URL) async throws -> (T, URLResponse),
-                                  discard: (T) -> Void) async throws -> T {
-        try await Self.get(job.url, kind: job.kind, load, discard: discard)
-    }
-
-    /// 同上，按地址和种类要：动图、视频要真是视频（accepting 换成别的：DASH 的清单、声音那份）
+    /// 要一个文件，照回的状态码分三种错（Failure.Kind）。discard：没要成时扔掉已经拿到的（下到文件里的那份）。按地址和种类要：动图、视频要真是视频（accepting 换成别的：DASH 的清单、声音那份）
     private static func get<T: Sendable>(_ address: String, kind: Contents.File.Kind, accepting: String = "video/",
                                          _ load: @Sendable (URL) async throws -> (T, URLResponse), discard: (T) -> Void) async throws -> T {
         guard let url = URL(string: address), ["http", "https"].contains(url.scheme) else { throw Failure(description: "地址无效：\(address)") }

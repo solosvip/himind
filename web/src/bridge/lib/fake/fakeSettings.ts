@@ -19,7 +19,8 @@ const MAX = 95;
 /**
  * 和后台 SettingsAPI.mediaSources 同一份：X 能下图片（媒体下载第 01 张）和视频（第 03 张），公众号也是（图片第 04 张、视频第 23 张），
  * 小绿书只下图片（第 19 张），小红书图片（小红书这条线第 03 张）、视频笔记的视频（第 06 张）都能下，抖音只下视频（抖音这条线第 03 张），
- * YouTube 什么都不下、视频在线放（YouTube这条线第 05 张），哔哩哔哩图片、视频都能下（哔哩哔哩这条线第 06 张），网页只下图片
+ * YouTube 什么都不下、视频在线放（YouTube这条线第 05 张），哔哩哔哩图片、视频都能下（哔哩哔哩这条线第 06 张），
+ * Instagram 也是（Instagram这条线第 02 张），网页只下图片
  */
 const MEDIA_SOURCES = [
   { id: 'x', images: true, videos: true },
@@ -30,9 +31,9 @@ const MEDIA_SOURCES = [
   { id: 'reddit', images: true, videos: true },
   { id: 'youtube', images: false, videos: false, online: true },
   { id: 'bili', images: true, videos: true },
+  { id: 'ins', images: true, videos: true },
   { id: 'web', images: true, videos: false },
   { id: 'github', images: true, videos: false },
-  { id: 'ins', images: false, videos: false },
 ];
 const MB = 1024 * 1024;
 /** 和后台 SettingsAPI.isShortcuts 一样 */

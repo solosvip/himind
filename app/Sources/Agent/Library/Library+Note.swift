@@ -9,7 +9,9 @@ extension Library {
         guard let item = try database.detailItem(id), !item.needsCompletion, let source = self.source(item.source) else { return nil }
         let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
         guard let raw = try existingRawData(in: folder) else { return nil }
-        guard var reply = source.adapter.note(raw, id: id, lookup: try detailLookup(item: id, folder: folder)) else { return nil }
+        var lookup = try detailLookup(item: id, folder: folder)
+        lookup.avatars = try avatars(source: item.source, authors: source.adapter.people(in: raw))
+        guard var reply = source.adapter.note(raw, id: id, lookup: lookup) else { return nil }
         // 只在备份里的图、视频（待定第 163 张）：和推文详情、公众号原版同一份
         reply.backup = try database.tidy.detail(folder: item.folder, item: id)
         return reply

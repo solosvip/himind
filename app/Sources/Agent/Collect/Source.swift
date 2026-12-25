@@ -55,6 +55,9 @@ struct Source: Sendable, Equatable {
     /// 哔哩哔哩的视频和图文（哔哩哔哩这条线第 02 张）：视频封面、图文的第一张图不管设置都下，下图带上来路。
     /// 图文别的图照设置「下载媒体」下（第 05 张），没下的看的时候在线取；视频也照它下（第 06 张，BiliVideoFile），没下的在 himind 里放不了
     static let bili = Source(id: "bili", folder: "哔哩哔哩", images: true, videos: true, remoteUntilStored: true, sendsReferer: true, adapter: BiliAdapter())
+    /// Instagram 的帖子（Instagram这条线第 02 张）：单张图、多张图、短视频。图和视频记帖子的网址加这一张的编号（InsMedia），
+    /// 照设置「下载媒体」下，下的时候换成带签名的地址；带签名的几天就失效，没下的过几天在 himind 里就看不到了
+    static let ins = Source(id: "ins", folder: "Instagram", images: true, videos: true, remoteUntilStored: true, adapter: InsAdapter())
     /// 普通网页（网页这条线第 02 张）：正文的图照设置「下载媒体」下，没下的看的时候从原网站取
     static let web = Source(id: "web", folder: "网页", images: true, remoteUntilStored: true, sendsReferer: true, adapter: WebAdapter())
     /// GitHub 的项目（GitHub这条线第 02 张）：资料、说明书全文、封面。封面不管设置都下，说明书里的图照设置「下载媒体」下、没下的看的时候在线取
@@ -66,7 +69,7 @@ struct Source: Sendable, Equatable {
     /// 这三栏在资料库里是「收藏/来源/这一条」，中间没有别的来源那一层作者（备份比对照它认路径，BackupCompare）
     static let localFolders = Set(all.filter(\.local).map(\.folder))
     /// 认得的来源。新增来源写一个适配器、在这里加一行；资料库默认照它认（检查可以另给一份，Library.init）
-    static let all = [x, wechat, wechatNote, xhs, douyin, reddit, youtube, bili, web, github, video, image, file]
+    static let all = [x, wechat, wechatNote, xhs, douyin, reddit, youtube, bili, ins, web, github, video, image, file]
 
     static func == (a: Source, b: Source) -> Bool { a.id == b.id }
 
@@ -110,6 +113,8 @@ protocol SourceAdapter: Sendable {
     func onlineVideo(in raw: JSONValue) -> OnlineVideo?
     /// 这条自带的视频文字（YouTube、哔哩哔哩的字幕）：存、重新抓取时资料库写进 .视频文字.json；没有字幕、原始数据读不懂是空的
     func captions(in raw: JSONValue) -> [VideoCaptions]
+    /// 图文详情里要用本机那份头像的人（作者编号）；网上的头像一直看得到的来源不用写
+    func people(in raw: JSONValue) -> [String]
     /// 多少人存了（X 的书签、小红书和抖音的收藏）：知识库拆一条时记下来（v0.4.719）；平台没给、原始数据读不懂是 nil
     func saves(in raw: JSONValue) -> Int?
     /// 翻译（TranslateAPI）这一回要翻的几条：part 是正文那一回（TranslateAPI.Request.main）或一条评论的编号；
@@ -128,6 +133,7 @@ extension SourceAdapter {
     func speechVideos(in raw: JSONValue) -> [SpeechVideo] { [] }
     func onlineVideo(in raw: JSONValue) -> OnlineVideo? { nil }
     func captions(in raw: JSONValue) -> [VideoCaptions] { [] }
+    func people(in raw: JSONValue) -> [String] { [] }
     func saves(in raw: JSONValue) -> Int? { nil }
     func translationUnits(in raw: JSONValue, part: String) throws -> [TranslationUnit] {
         throw Rejection(status: 400, message: "此来源暂不支持翻译")
