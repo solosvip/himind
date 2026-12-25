@@ -59,7 +59,7 @@ struct ImageClient: Sendable {
             if official { body["quality"] = .string("medium") }
             switch await client.post(endpoint, headers: AIClient.bearer(target.key), body: .object(body), patience: .drawing) {
             case .failure(let failure):
-                guard Self.aboutSize(failure) else { return .failure(masked(failure, target)) }
+                guard Self.aboutSize(failure) else { return .failure(told(failure, target)) }
                 refused = failure
             case .success(let reply):
                 guard let reply else { return .failure(Failure(message: "接口返回的内容无法读取，请确认这是图片生成接口的地址")) }
@@ -104,7 +104,7 @@ struct ImageClient: Sendable {
             case "failed", "error", "cancelled", "canceled":
                 let said = [one["error"]["message"], one["error"], one["fail_reason"], one["message"]].lazy.compactMap(\.string).first { !$0.isEmpty }
                 let failure = Failure(message: said.map { "生成失败。接口返回：\($0.prefix(200))" } ?? "生成失败，接口没有说明原因")
-                return .failure(Lost(failure: masked(failure, target)))
+                return .failure(Lost(failure: told(failure, target)))
             default: continue
             }
         }
@@ -168,7 +168,19 @@ struct ImageClient: Sendable {
         return ["size", "ratio", "dimension", "resolution", "pixel", "尺寸", "比例", "分辨率", "像素"].contains(where: said.contains)
     }
 
-    /// 接口的原话里万一带着密钥，遮掉再给人看
+    /// 内容审核没过的说法，各家不一样：OpenAI 是 safety system、content policy，中转站多是 content safety review，国内的写中文
+    private static let reviewWords = ["safety system", "safety review", "content safety", "content policy", "content_policy", "moderation",
+                                      "内容审核", "内容安全", "审核未通过", "未通过审核", "不合规", "违规", "敏感"]
+    private static let review = "未通过图片生成服务的内容审核，可以重试，或更换图片生成模型"
+
+    /// 接口的原话给人看以前：密钥遮掉；内容审核没过的换成一句说得清该怎么办的，原话记进日志
+    private func told(_ failure: Failure, _ target: Target) -> Failure {
+        let failure = masked(failure, target), said = failure.message.lowercased()
+        guard failure.temporary == nil, Self.reviewWords.contains(where: said.contains) else { return failure }
+        AgentLog.write("画图：内容审核没过：\(failure.message)")
+        return Failure(message: Self.review, brief: Self.review, reach: failure.reach)
+    }
+
     private func masked(_ failure: Failure, _ target: Target) -> Failure {
         guard let key = target.key, !key.isEmpty else { return failure }
         return Failure(message: failure.message.replacingOccurrences(of: key, with: "***"), brief: failure.brief, temporary: failure.temporary,
