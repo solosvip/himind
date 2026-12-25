@@ -1,0 +1,53 @@
+/* GitHub 首页（ProjectHome.tsx）里不归哪一块的：没有介绍那一行、底下浮着的按键提示 */
+.project-home { display: flex; flex-direction: column; min-height: 100%; }
+.project-home > * { flex: none; }
+
+/* 工具栏那条细线让给输入框自己的 */
+.list-pane:has(.project-home) > .edge { box-shadow: none; }
+
+.home-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  margin: var(--sp-12) var(--row-x) 0;
+  padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);
+  border-radius: var(--r-float);
+  background: var(--c-group);
+  font: var(--type-ui);
+  color: var(--c-text);
+}
+.home-notice > .icon { flex: none; color: var(--c-accent); }
+.home-notice[data-kind='failed'] > .icon { color: var(--c-danger); }
+.home-notice > span { flex: 1; min-width: 0; }
+
+.home-hints {
+  position: sticky;
+  z-index: var(--z-sticky);
+  bottom: var(--sp-20);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-16);
+  width: fit-content;
+  height: var(--h-control);
+  margin: auto auto var(--sp-20);
+  padding: 0 var(--sp-16);
+  border-radius: var(--r-full);
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: home-hints calc(var(--dur-layout) * 10) var(--ease-out) forwards;
+}
+@keyframes home-hints {
+  0% { opacity: 0; transform: translateY(var(--sp-12)); }
+  6%, 94% { opacity: 1; transform: none; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.home-hints > span { display: inline-flex; align-items: center; gap: var(--sp-6); }
+
+/* 一个分类里「找出可能属于这里的」那一行，对着墙的两边 */
+.home-header { margin: var(--sp-12) var(--row-x) 0; }

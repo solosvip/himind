@@ -11,10 +11,10 @@ window.__pd = (() => {
   const near = (a, b, by = 1) => Math.abs(a - b) <= by;
   const d = (sel) => S.$(`.detail-pane .detail-body:not(.detail-ghost) ${sel}`);
   const dd = (sel) => S.$$(`.detail-pane .detail-body:not(.detail-ghost) ${sel}`);
-  const card = (called) => S.$$('.project-list .note-card').find((one) => one.querySelector('.project-name').textContent === called);
+  const card = (called) => S.$$('.list-pane .note-card').find((one) => one.querySelector('.project-name').textContent === called);
   // 要滚到了才画出来的：先滚到它跟前
   const id = (called) => F.items.find((one) => one.source === 'github' && one.lead === called)?.id;
-  const open = (called) => card(called).click();
+  const open = async (called) => (await S.bring(called)).click();
   const name = () => d('.project-detail-name')?.textContent ?? '';
   // 中间那几个点是样式画的（::before）：量它真的画了，再照它拼起来
   const facts = () => [...(d('.project-detail-facts')?.children ?? [])]
@@ -71,9 +71,7 @@ expect "没封面的，点开也是墙上那张星图" "$D.d('.project-detail-co
 expect "中文的说明书不放「翻译」；大标题和项目名不一样的写出来" "$D.text('.project-readme-title') === '汉字工具箱' && !$D.translate() || $D.text('.project-readme-title')"
 
 # 关掉
-ab eval "$D.wall().scrollTop = 700; true" >/dev/null
-expect "往下滚一截（检查自己的准备）" "$D.wall().scrollTop === 700 && !!$D.card('plotwise')"
-ab eval "$D.open('plotwise'); window.__y = $D.box($D.card('plotwise')).y; true" >/dev/null
+ab eval "$S.bring('plotwise').then((one) => { window.__y = $D.box(one).y; one.click(); })" >/dev/null
 expect "换成下面的一个，墙不跟着滚" "$D.name() === 'plotwise' && $D.near($D.box($D.card('plotwise')).y, window.__y)"
 ab eval "$S.hit('Escape')" >/dev/null
 expect "Esc：墙又铺满，刚才那个还看得见、圈着（防：关了不知道刚才看到哪）" "$S.detail() === 'none' && !$S.animating() && !!$D.card('plotwise')?.hasAttribute('data-selected') \
@@ -81,8 +79,6 @@ expect "Esc：墙又铺满，刚才那个还看得见、圈着（防：关了不
   || JSON.stringify([$S.detail(), $D.card('plotwise') && $D.box($D.card('plotwise'))])"
 
 # 少几样的
-ab eval "$D.wall().scrollTop = 1700; true" >/dev/null
-expect "滚到最后几种（检查自己的准备）" "!!$D.card('pebble-works') && !!$D.card('bookmark-attic')"
 ab eval "$D.open('pebble-works')" >/dev/null
 expect "什么都没写的：封面、名字、星数、按钮，别的都不出现、不留空框" "$D.name() === 'pebble-works' && !$S.animating() && !$D.d('.project-detail-line') \
   && !$D.d('.project-detail-topics') && !$D.d('.project-readme') && !$D.d('.toc-button') && !$D.translate() \

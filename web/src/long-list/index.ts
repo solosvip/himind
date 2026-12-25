@@ -9,4 +9,4 @@ export { RowWall } from './lib/RowWall';
 export type { RowWallProps } from './lib/RowWall';
 export { evenLike, layoutPhotos, photoKind, smallIn } from './lib/photoRows';
 export type { PhotoBox, PhotoSize, Rect } from './lib/photoRows';
-export { forget as forgetPlace } from './lib/memory';
+export { forget as forgetPlace, recall as recallPlace, remember as rememberPlace } from './lib/memory';

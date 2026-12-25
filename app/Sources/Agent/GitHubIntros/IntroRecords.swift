@@ -75,6 +75,13 @@ struct IntroRecords {
             .map { $0[1].text == nil ? $0[0].text ?? "" : "" }
     }
 
+    /// 排着的每一个写到哪了，说法和 state 一样
+    func states() throws -> [Int64: String] {
+        try database.rows("SELECT item_id, problem, again_at FROM github_intros").reduce(into: [:]) { found, row in
+            if let item = row[0].integer { found[item] = row[2].text == nil ? row[1].text ?? "" : "" }
+        }
+    }
+
     /// 排着几个、其中补写的几个、没写成的几个
     func counts() throws -> (waiting: Int, filling: Int, failed: Int) {
         let row = try database.rows("""

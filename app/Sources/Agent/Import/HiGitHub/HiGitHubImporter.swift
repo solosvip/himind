@@ -152,6 +152,8 @@ actor HiGitHubImporter {
                 if next.done.isMultiple(of: Self.batch) { await downloads.kick() }
                 await checkpoint(next)
             }
+            // 搬来的都是老的，不算刚收进来的
+            try await library.shelveProjects()
             next.phase = .done
             try await save(next)
             await downloads.kick()

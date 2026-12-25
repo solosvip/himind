@@ -13,10 +13,11 @@ open_related() {
 
 if section 1 点过去退回来; then
 open_related
-ab eval "$N.card('sitebloom').click()" >/dev/null
+ab eval "$S.bring('sitebloom').then((one) => one.click())" >/dev/null
 expect "点开一个：列着相近的四个，最像的在前" \
   "$S.detail() === 'split' && !$S.animating() && $N.says() === 'mica-ui|shader-garden|mosaic-grid|paperfold' || $N.says()"
 check "这一块在话题下面、说明书上面" "$N.between()"
+ab eval "$S.bring('mica-ui').then(() => true)" >/dev/null
 check "一个是小封面、名字和一句话；封面和墙上是同一张" "(() => { const one = $N.ones()[0]; \
   return one.querySelector('.project-line').textContent === '一套安静好看的网页组件，复制进项目就能用' \
     && one.querySelector('img').src === $N.card('mica-ui').querySelector('.card-img img').src; })()"
@@ -38,24 +39,22 @@ ab eval "$S.hit('ArrowDown')" >/dev/null
 expect "这时按 ↓：照墙上的位置接着走，「‹」收起来（防：看着别的，按钮还写着退回哪个）" "$N.name() !== 'shader-garden' && !$N.back() && !$S.animating() || $N.where()"
 
 # 列着的变了
-ab eval "$N.card('nightshift') ? 1 : ($N.wall().scrollTop = 0)" >/dev/null
-expect "滚回顶上（检查自己的准备）" "!!$N.card('nightshift')"
-ab eval "$N.card('nightshift').click()" >/dev/null
+ab eval "$S.bring('nightshift').then((one) => one.click())" >/dev/null
 expect "换一个：列的是它自己的（防：还摆着上一个的）" "$N.name() === 'nightshift' && $N.says() === 'agent-loom|skill-press' || $N.says()"
 ab eval "(() => { const F = $N.F, gone = F.items.find((one) => one.lead === 'agent-loom'); \
   F.items = F.items.map((one) => (one === gone ? { ...one, trashed: true } : one)); F.mark([gone.id], { read: true }); })()" >/dev/null
 expect "列着的一个进了废纸篓：这里也没了（防：点过去是废纸篓里的）" "$N.says() === 'skill-press' || $N.says()"
-ab eval "$N.card('hanzi-kit').click()" >/dev/null
+ab eval "$S.bring('hanzi-kit').then((one) => one.click())" >/dev/null
 expect "没有相近的：说明书照样在，这一块不出现，不留空框" "$N.name() === 'hanzi-kit' && !!$N.d('.project-readme .md-body') && !$N.d('.project-near')"
 no_page_errors "相近的项目：点过去退回来"
 fi
 
 if section 2 等和排法; then
 open_related
-ab eval "$N.watch(); $N.card('sitebloom').click()" >/dev/null
+ab eval "$N.watch(); $S.bring('sitebloom').then((one) => one.click())" >/dev/null
 expect "点开（检查自己的准备）" "$N.ones().length === 4 && !!$N.d('.project-readme .md-body')"
 check "说明书没有先画出来、再被它往下推" "window.__early === 0 || String(window.__early)"
-ab eval "window.__fakeShell.pace.hold('related'); $N.card('tidepool').click()" >/dev/null
+ab eval "window.__fakeShell.pace.hold('related'); $S.bring('tidepool').then((one) => one.click())" >/dev/null
 expect "相近的一直没回来：说明书照样画出来（防：等着它，说明书一直空着）" "$N.name() === 'tidepool' && !!$N.d('.project-readme .md-body') && !$N.d('.project-near')"
 ab eval "window.__fakeShell.pace.release('related')" >/dev/null
 expect "回来了就列上" "$N.says() === 'lens-ocr'"
@@ -74,11 +73,11 @@ ab eval "$S.fullKey()" >/dev/null
 expect "从铺满退回来，墙上圈着的还是它（检查自己的准备）" "$S.detail() === 'split' && $N.at('tidepool /  / tidepool')"
 ab eval "[...$S.\$\$('.sb .nav-row')].find((one) => one.textContent.startsWith('自动化与效率')).click()" >/dev/null
 expect "到一个分类（检查自己的准备）" "!!$N.card('bookmark-attic') && !$N.card('cloudnest') && !$S.animating()"
-ab eval "$N.card('bookmark-attic').click()" >/dev/null
+ab eval "$S.bring('bookmark-attic').then((one) => one.click())" >/dev/null
 expect "点开（检查自己的准备）" "$N.name() === 'bookmark-attic' && $N.says() === 'otter-sync|cloudnest|atlas-tiles' && !$S.animating() || $N.says()"
-ab eval "window.__cards = $S.\$\$('.project-list .note-card').length; $N.go('cloudnest')" >/dev/null
+ab eval "window.__cards = $S.\$\$('.list-pane .note-card').length; $N.go('cloudnest')" >/dev/null
 expect "点别的分类里的那个：详情换成它，墙一张没变（防：关掉了详情，或者跳到别的列表去）" \
-  "$N.at('cloudnest / 返回 bookmark-attic / ') && $S.\$\$('.project-list .note-card').length === window.__cards || $N.where()"
+  "$N.at('cloudnest / 返回 bookmark-attic / ') && $S.\$\$('.list-pane .note-card').length === window.__cards || $N.where()"
 ab eval "$N.back().click()" >/dev/null
 expect "退得回来" "$N.at('bookmark-attic /  / bookmark-attic') || $N.where()"
 ab eval "$N.go('cloudnest')" >/dev/null
@@ -89,7 +88,7 @@ expect "这时按 ↓：从墙上最后看的那张接着走（防：按了没�
 # 排法
 ab eval "$N.enter()" >/dev/null
 expect "回到全部（检查自己的准备）" "!!$N.card('sitebloom') && !$S.animating()"
-ab eval "$N.card('sitebloom').click()" >/dev/null
+ab eval "$S.bring('sitebloom').then((one) => one.click())" >/dev/null
 expect "点开（检查自己的准备）" "$N.name() === 'sitebloom' && $N.ones().length === 4 && !$S.animating()"
 ab eval "$S.fullKey()" >/dev/null
 expect "铺满时两个并排，左边和名字对齐" "$S.detail() === 'full' && !$S.animating() && $N.columns() === 2 && $N.tidy()"

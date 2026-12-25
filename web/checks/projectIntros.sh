@@ -16,7 +16,7 @@ window.__in = (() => {
   let id = 0;
   // 头一张还没有介绍的
   const open = () => {
-    const card = S.$$('.project-list .note-card').find((one) => !F.articles.get(Number(one.dataset.itemId)).project.intro);
+    const card = S.$$('.list-pane .note-card').find((one) => !F.articles.get(Number(one.dataset.itemId)).project.intro);
     id = Number(card.dataset.itemId);
     card.click();
   };
@@ -36,7 +36,7 @@ JS
 )" >/dev/null
 N=window.__in
 ab eval "$N.go()" >/dev/null
-expect "墙在（检查自己的准备）" "$S.\$\$('.project-list .note-card').length > 4"
+expect "墙在（检查自己的准备）" "$S.\$\$('.list-pane .note-card').length > 4"
 ab eval "$N.open()" >/dev/null
 expect "点开一个有原简介、没有介绍的（检查自己的准备）" "$S.detail() === 'split' && !$S.animating() && !!$N.d('.project-detail-line') && !$N.note()"
 ab eval "$N.put({ phase: 'idle', problem: null })" >/dev/null

@@ -56,7 +56,7 @@ import { fakePhone } from './fakePhone';
 import { fakeBackup } from './fakeBackup';
 import { fakeDetailBackup } from './fakeDetailBackup';
 import { fakeTelegram } from './fakeTelegram';
-import { answerRelated, fakeHiGitHub, fakeIntroWriting, fakeProjectCovers, fakeStars } from './fakeGitHub';
+import { answerRelated, fakeHiGitHub, fakeIntroWriting, fakeProjectCovers, fakeProjectHome, fakeStars } from './fakeGitHub';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeDirections } from './fakeDirections';
@@ -106,7 +106,7 @@ export function fakeTransport(): Transport {
   const phone = fakePhone(), telegram = fakeTelegram(), stars = fakeStars(), higithub = fakeHiGitHub(), intros = fakeIntroWriting(() => controls, deliver);
   // 整理备份那边动了：详情里「从备份恢复」跟着换（detailBackups 在下面才有，动的时候才读）
   const backup = fakeBackup({ touched: (folders) => detailBackups.touched(folders) });
-  const covers = fakeProjectCovers(() => controls, deliver);
+  const covers = fakeProjectCovers(() => controls, deliver), home = fakeProjectHome(() => controls.items, deliver);
   const picks = { folder: backup.pick, 'tweet-database': settings.pickDatabase, 'higithub-export': higithub.pick, 'cover-image': covers.pick };
   let extras = new Map<number, PrototypeExtras>();
   let authors: Record<string, PrototypeAuthor> = {};
@@ -217,7 +217,7 @@ export function fakeTransport(): Transport {
     phone: phone.controls,
     filing: filing.controls,
     telegram: telegram.controls,
-    stars: stars.controls, higithub: higithub.controls, intros: intros.controls, covers: covers.controls,
+    stars: stars.controls, higithub: higithub.controls, intros: intros.controls, covers: covers.controls, projectHome: home.controls,
     backup: backup.controls,
     local: models.controls,
     extract: extract.controls,
@@ -417,12 +417,12 @@ export function fakeTransport(): Transport {
     const phoned = local && !setting ? (phone.answer(...asked) ?? filing.answer(...asked)) : null;
     if (phoned) return reply(phoned.status, phoned.body);
     // Telegram 机器人（第 26 张）、GitHub 星标、备份（第 27 张起）、AI 模型（第 22 张工单）
-    const services = [telegram, stars, higithub, intros, covers, backup, { paths: ai.paths, answer: ai.answer }];
+    const services = [telegram, stars, higithub, intros, covers, home, backup, { paths: ai.paths, answer: ai.answer }];
     const service = !local || setting ? null : services.find((one) => one.paths.includes(url.pathname));
     if (service) {
-      // 备份那边的整理备份要看 ?kind=（列哪一类），别的不看
-      const answered = service === backup
-        ? backup.answer(message.method, url.pathname, message.body, url.searchParams)
+      // 整理备份要看 ?kind=（列哪一类）、GitHub 首页要看 ?ids=，别的不看
+      const answered = service === backup || service === home
+        ? service.answer(message.method, url.pathname, message.body, url.searchParams)
         : service.answer(message.method, url.pathname, message.body);
       void answered!.then(({ status, body }) => reply(status, body));
       return;

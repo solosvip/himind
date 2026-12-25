@@ -26,10 +26,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { AuthorDirectory, useAuthors, useProfile } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
-import { shownCategories, useCategories, withChildren } from '../../categories';
+import { useCategories, withChildren } from '../../categories';
 import { CommandPalette, openCommandPalette } from '../../command-palette';
 import { DropVeil } from '../../drop';
-import { createItemsFeed, findItem, ItemList, orderTime, ranked } from '../../item-list';
+import { createItemsFeed, findItem, orderTime, ranked } from '../../item-list';
 import { InboxPage, useInbox } from '../../inbox';
 import { openSaveToLibrary, ProgressSheet, SaveSheet, useAnnounceDone } from '../../save-to-library';
 import { stepEntry, useSourceMarks } from '../../library';
@@ -61,6 +61,7 @@ import { layerOpen, PartsLayer } from '../../parts';
 import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, SettingsPage, tabByName, useAdvanced } from '../../settings';
 import { Sidebar } from '../../sidebar';
 import { PhotoStage, type PhotoStageHandle } from '../../photo-detail';
+import { clearHome, createHomeFeed, focusHomeFinder } from '../../project-home';
 import { SOURCES } from '../../sources';
 import { TimeRail, type TimeRailHandle } from '../../time-rail';
 import { ImageViewer } from '../../viewer';
@@ -71,14 +72,13 @@ import { useTrash } from './useTrash';
 import { DetailPane } from './DetailPane';
 import { Divider, useDividerWant } from './Divider';
 import { itemActions } from './itemActions';
-import { listEmpty } from './ListEmpty';
-import { listHeader } from './listHeader';
+import { ListBody } from './ListBody';
 import { ListLeft } from './ListLeft';
 import { SideFoot } from './SideFoot';
 import { listTitle } from './listTitle';
 import { KnowledgePages } from './KnowledgePages';
 import { PickedStack } from './Picked';
-import { computeLayout, wallWidth } from './layout';
+import { computeLayout, stageWidth, wallWidth } from './layout';
 import { Pane } from './Pane';
 import { pageTitle } from './pageTitle';
 import { paneOf } from './paneOf';
@@ -125,18 +125,21 @@ export function App({ shell }: { shell: WindowShell }) {
   const listed = !settings && !directory && !kbHere && !inboxHere;
   // 收藏那一套看的「开着哪一条」：在知识库那一页是没有
   const itemNav = kbHere ? { ...nav, detail: null } : nav;
-  const { filter, category, author, trash: binned, search, scope, chooseFilter: keepFilter } = useListPage(nav.page, listed);
+  const list = useListPage(nav.page, listed);
+  const { filter, category, author, trash: binned, search, scope, chooseFilter: keepFilter } = list;
   // 列表是哪个来源的（别的来源第 31 张起先藏着，sourceCounts.ts）
   const source = listSource(nav.page, nav.backTo, shell.preview);
   const sourceId = source.id;
   // 有时间轴的：推文、图片墙、GitHub 的墙
   const local = source.look === 'gallery' && !!source.local;
   const railed = source.look === 'tweet' || source.look === 'project' || local;
+  // GitHub 的「全部」、分类、尚未归类是它自己的首页（project-home）：时间轴、查找都在页里，右边和工具栏不再各来一份
+  const home = source.look === 'project' && !binned && author === null && !search;
   // 图片墙：点开一张不分栏，图从那一格长大占满（photo-detail）
   const photoWall = listed && local;
   const photo = useRef<PhotoStageHandle>(null);
   const searchMarks = useMemo(() => (search?.q ? searchWords(search.q) : undefined), [search]);
-  const feed = useMemo(() => createItemsFeed(shell, sourceId, scope), [shell, sourceId, scope]);
+  const feed = useMemo(() => (home ? createHomeFeed(shell, scope) : createItemsFeed(shell, sourceId, scope)), [shell, sourceId, scope, home]);
   useEffect(() => {
     feed.start();
     return () => feed.stop();
@@ -230,6 +233,8 @@ export function App({ shell }: { shell: WindowShell }) {
     else if (kbHere && nav.page.path.length) {
       if (focusOf(document.activeElement) === 'typing') (document.activeElement as HTMLElement).blur();
       else if (!layerOpen()) navBack();
+    } else if (browse.selectedId === null && listed && home) {
+      if (!clearHome(shell)) (document.activeElement as HTMLElement | null)?.blur();
     } else browse.clear();
   };
   const openSettings = () => navGo(settingsHome(), { root: true });
@@ -288,12 +293,12 @@ export function App({ shell }: { shell: WindowShell }) {
     picking.selectAll();
   };
   // ⌘F：先放好这一页的条件（废纸篓、作者目录、设置没有，搜全部）；⇧⌘F：什么都不放
-  const find = () => openSearch(queryHere(nav.page) ?? BLANK);
+  const find = () => (listed && home && focusHomeFinder()) || openSearch(queryHere(nav.page) ?? BLANK);
   const findAll = () => openSearch(BLANK);
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
   const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
     openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
-    list: kbHere ? stepEntry : listKey, wall: photoWall };
+    list: kbHere ? stepEntry : listKey, wall: photoWall || (listed && home) };
   useWindowCommands(shell, { ...run, reach: browse.reach }, {
     sidebar: sidebarShown,
     full: filled,
@@ -313,7 +318,7 @@ export function App({ shell }: { shell: WindowShell }) {
   };
 
   const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, directory };
-  const listCount = listed && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
+  const listCount = listed && !home && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
   const kbTotal = useKbCount(shell, kbHere, nav.page.path);
   const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, list: listCount };
   const pane = paneOf(at, source.look, counts);
@@ -327,6 +332,9 @@ export function App({ shell }: { shell: WindowShell }) {
     '--paper-layer': paper.layer,
   } as CSSProperties;
   noteSettingsTab(nav.page);
+  // 列表那一栏变完以后多宽：大图铺满窗口时墙照没铺满的宽排着，缩回去不用重排
+  const still = layoutWith(sidebarWanted, opened !== null, false);
+  const laneWidth = still.list ?? (photoWall ? wallWidth : stageWidth)(width, layoutSizes(), still.sidebar === 'open');
 
   return (
     <div
@@ -371,11 +379,12 @@ export function App({ shell }: { shell: WindowShell }) {
         }}
       >
         <Pane
-          key={here}
+          // GitHub 首页换分类时不重新装：输入框里的字、滚到哪都还在
+          key={listed && home ? `home|${sourceId}` : here}
           className={pane.className}
           scrollerRef={listScroller}
           aside={
-            listed && railed && !ranked(scope) && (
+            listed && railed && !home && !ranked(scope) && (
               <TimeRail
                 ref={rail}
                 shell={shell}
@@ -403,7 +412,7 @@ export function App({ shell }: { shell: WindowShell }) {
           right={paneTools({
             listed, picked, pickedRun, directory, filtering: !trash && collected.size > 0, source, unread: unreadHere,
             kb: kbHere && { shell, path: nav.page.path },
-            filter, onFilter: chooseFilter, searching: search !== null, findKey: key('find'), onFind: find,
+            filter, onFilter: chooseFilter, searching: search !== null, home, findKey: key('find'), onFind: find,
           })}
           left={<ListLeft nav={nav} settings={settings !== null} titleOf={titleOf} onSidebar={toggleSidebar} />}
         >
@@ -417,28 +426,18 @@ export function App({ shell }: { shell: WindowShell }) {
           ) : directory ? (
             <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(sourceId, one.id))} />
           ) : (
-            <ItemList
-              key={shown.place}
-              ref={browse.list}
-              state={items}
-              source={source}
-              categoriesOf={(ids) => shownCategories(ids, categories.all ?? [])}
-              selectedId={browse.selectedId}
-              picked={picking.pickedIds}
-              quiet={inDetail && detailItem !== null}
-              onOpen={picking.click}
+            <ListBody
+              {...{ shell, items, source, categories, browse, picking, showMenu, authors, findNote, profile, onViewing, openTab, list }}
+              feed={shown.feed}
               actions={rowActions}
-              onMenu={(item, at, ring) => showMenu(picking.targets(item), at, ring)}
-              filter={search ? undefined : filter}
+              quiet={inDetail && detailItem !== null}
               marks={searchMarks}
-              empty={listEmpty({ search, trash, category: emptyCategory, pathOf: categories.pathOf, find: findNote, source: sourceId, word: source.word })}
-              header={listHeader({
-                ...{ shell, search, trash, scope, filter, items, findNote, profile },
-                found: searchData.data.authors, author: viewedAuthor, onPin: authors.pin, onEmpty: () => void bin.empty(),
-              })}
-              onViewing={onViewing}
-              // 大图铺满窗口时墙照没铺满的宽排着，缩回去不用重排
-              width={layout.list ?? wallWidth(width, layoutSizes(), layoutWith(sidebarWanted, opened !== null, false).sidebar === 'open')}
+              category={emptyCategory}
+              author={viewedAuthor}
+              found={searchData.data.authors}
+              semantic={searchData.data.semantic}
+              onEmpty={() => void bin.empty()}
+              width={laneWidth}
               place={shown.place}
             />
           )}

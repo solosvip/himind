@@ -1500,6 +1500,25 @@
       "path": "/v1/import/higithub/readmes",
       "body": "{\"action\":\"pause\"}"
     },
+    "requestProjects": {
+      "type": "request",
+      "id": 992,
+      "method": "GET",
+      "path": "/v1/github/projects"
+    },
+    "requestSomeProjects": {
+      "type": "request",
+      "id": 993,
+      "method": "GET",
+      "path": "/v1/github/projects?ids=7,8"
+    },
+    "shelveProjects": {
+      "type": "request",
+      "id": 994,
+      "method": "POST",
+      "path": "/v1/github/projects/shelve",
+      "body": "{}"
+    },
     "requestIntros": {
       "type": "request",
       "id": 975,
@@ -3314,6 +3333,55 @@
     "failed": [{ "id": 8, "name": "made-up-author/desk-fan", "problem": "密钥不对" }]
   },
   "coverPrompt": { "standard": false, "text": "给 {项目名} 画一张封面：{项目介绍}" },
+  "projectHome": {
+    "projects": [
+      {
+        "id": 8,
+        "description": "A lamp for your terminal",
+        "topics": [
+          "lamp",
+          "command-line"
+        ],
+        "license": "MIT",
+        "intro": {
+          "line": "在终端里开关台灯的小工具",
+          "about": "装好以后打一句命令，桌上的台灯就开了。",
+          "abilities": [
+            "一句命令开灯、关灯"
+          ],
+          "scenes": [
+            "半夜写代码，不想起身"
+          ],
+          "usage": {
+            "forms": [
+              "命令行"
+            ],
+            "self_host": false,
+            "needs_key": true
+          },
+          "aliases": [
+            "台灯遥控器"
+          ],
+          "tags": [
+            "智能家居"
+          ],
+          "tech": [
+            "Swift"
+          ]
+        },
+        "fresh": false
+      },
+      {
+        "id": 7,
+        "topics": [],
+        "state": {
+          "phase": "failed",
+          "problem": "密钥不对"
+        },
+        "fresh": true
+      }
+    ]
+  },
   "projectIntros": {
     "missing": 40,
     "waiting": 12,

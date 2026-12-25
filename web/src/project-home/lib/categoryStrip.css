@@ -1,0 +1,61 @@
+/* GitHub 首页的分类条（CategoryStrip.tsx）。第一个小块的图标对着内容的左线：整条往左让出小块自己的左边距 */
+.home-cats { padding: var(--sp-16) calc(var(--row-x) - var(--sp-12)) 0; }
+
+.home-strip { position: relative; }
+.home-strip + .home-strip { margin-top: var(--sp-4); }
+
+.home-strip-area { display: flex; overflow-x: auto; scrollbar-width: none; padding: var(--sp-2) 0; }
+.home-strip-area::-webkit-scrollbar { display: none; }
+
+/* 能往哪边滑，哪边淡出 */
+.home-strip { --fade-l: 0px; --fade-r: 0px; }
+.home-strip[data-left] { --fade-l: calc(var(--sp-48) + var(--sp-24)); }
+.home-strip[data-right] { --fade-r: calc(var(--sp-48) + var(--sp-24)); }
+.home-strip:is([data-left], [data-right]) > .home-strip-area {
+  --strip-near: transparent calc(var(--fade-l) / 3), #000 var(--fade-l); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  --strip-far: #000 calc(100% - var(--fade-r)), transparent calc(100% - var(--fade-r) / 3); /* 样式例外：同上 */
+  --strip-mask: linear-gradient(90deg, var(--strip-near), var(--strip-far));
+  -webkit-mask-image: var(--strip-mask);
+  mask-image: var(--strip-mask);
+}
+
+.home-strip-more {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--h-btn-sm);
+  height: var(--h-btn-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-block);
+  box-shadow: var(--sh-control);
+  color: var(--c-text-2);
+  translate: 0 -50%;
+}
+.home-strip-more:hover { color: var(--c-text); }
+.home-strip-more[data-dir='left'] { left: var(--sp-4); }
+.home-strip-more[data-dir='right'] { right: var(--sp-4); }
+
+.home-cat {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-6);
+  height: var(--h-control);
+  padding: 0 var(--sp-12);
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  font: var(--type-ui);
+  color: var(--c-text-2-glass);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast), color var(--dur-fast), opacity var(--dur-control);
+}
+.home-cat > .icon { color: var(--tone, var(--c-icon)); }
+.home-cat-n { font: var(--type-num); font-variant-numeric: tabular-nums; color: var(--c-text-2-glass); }
+.home-cat:hover { background: var(--c-fill); color: var(--c-text); }
+.home-cat[aria-pressed='true'] { background: var(--c-block); box-shadow: var(--sh-control); font: var(--type-ui-medium); color: var(--c-text); }
+.home-cat[data-empty]:not([aria-pressed='true']) { opacity: .45; }

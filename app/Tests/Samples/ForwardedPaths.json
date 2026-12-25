@@ -65,6 +65,8 @@
   "/v1/github/covers/use",
   "/v1/github/intros",
   "/v1/github/intros/write",
+  "/v1/github/projects",
+  "/v1/github/projects/shelve",
   "/v1/github/related",
   "/v1/github/stars",
   "/v1/github/stars/key",

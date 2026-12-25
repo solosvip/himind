@@ -23,6 +23,13 @@
   --type-mono: 400 12px/18px var(--font-mono); /* 代码、文件路径 */
   --type-project: 600 14px/20px var(--font-mono); /* GitHub 项目的名字（和 GitHub 上一样用等宽字） */
   --type-project-title: 600 20px/28px var(--font-mono); /* 点开一个 GitHub 项目，封面底下的名字 */
+  --type-project-mid: 600 16px/22px var(--font-mono); /* GitHub 首页：剩得不多、卡片变大时项目的名字 */
+  --type-project-hero: 600 28px/36px var(--font-mono); /* GitHub 首页：只剩一个时它的名字 */
+  --type-home-find: 500 28px/36px var(--font-sans); /* GitHub 首页那个大输入框里的字 */
+  --type-home-count: 500 28px/36px var(--font-mono); /* 大输入框右边的个数 */
+  --type-home-find-small: 500 17px/24px var(--font-sans); /* 往下滚、输入框缩成一条贴在工具栏下面时 */
+  --type-home-count-small: 500 17px/24px var(--font-mono); /* 同上，个数 */
+  --type-num: 500 12px/16px var(--font-mono); /* 分类条上的个数、时间轴下面的年份 */
 
   /* 文字和图标的颜色 */
   --c-text: #1D1D1F; /* 主文字 */
@@ -95,6 +102,7 @@
   --c-code-text: #E5E5EA; /* 代码块里的字 */
 
   /* 悬停说明 */
+  --c-bar: rgba(118, 118, 128, .46); /* GitHub 首页时间轴的柱子：一排摆开面积大，比图标灰轻 */
   --c-tip-bg: #3D4146; /* 深灰小条 */
   --c-tip-edge: #2E3134; /* 小条的描边 */
   --c-tip-text: #E1E2E3; /* 小条上的字（照 Craft 前台量的，2026-11-26；原来 #EEEFF0，亮了一档） */
@@ -665,6 +673,26 @@
   --project-col-min: 264px; /* GitHub 封面墙的列宽：最窄 */
   --project-col-max: 360px; /* 最宽（封面 2:1，窗口变宽先加列） */
   --project-thumb-w: 132px; /* 几个来源混着排时，GitHub 项目左边那张小封面（高是一半，正好一行名字、两行话） */
+  --home-find-h: 88px; /* GitHub 首页：大输入框那一行的高 */
+  --home-find-stuck-h: 52px; /* 往下滚，它缩成一条贴在工具栏下面时 */
+  --home-plot-h: 64px; /* 按月的柱子那一块的高 */
+  --home-bar-max: 56px; /* 最高的那根柱子 */
+  --home-bar-min: 3px; /* 收过一个就至少这么高 */
+  --home-wall-top: 44px; /* 时间轴到第一排封面；月份写在这中间 */
+  --home-month-up: 26px; /* 月份写在那一排封面上面多高 */
+  --home-heading: 52px; /* 一堆的标题占多高（「意思相近的 5 个」） */
+  --home-group-gap: 44px; /* 一堆和下一堆隔多少 */
+  --home-s-min: 252px; /* 平时一块最窄：1440 宽、侧栏开着时一排四个 */
+  --home-s-gap-y: 40px; /* 上一排的字和这一排的月份之间也留得开 */
+  --home-s-text: 74px; /* 平时封面下面的字：名字、最多两行说明 */
+  --home-m-min: 340px; /* 剩不到五十个：一排三个，多一行分类和日期 */
+  --home-m-gap-y: 44px;
+  --home-m-text: 102px;
+  --home-l-min: 420px; /* 只剩十来个：一排两个，再多三行介绍 */
+  --home-l-gap-y: 48px;
+  --home-l-text: 160px;
+  --home-solo-cover: 560px; /* 只剩一个时封面最宽 */
+  --home-solo-w: 1160px; /* 那一整块最宽 */
   --project-intro-min: 240px; /* 点开一个 GitHub 项目，「能做什么」那几块一块最窄这么宽，两块并不下就排成一列 */
   --video-time-w: 52px; /* 视频文字稿左边那一列时间（「01:05」「1:02:03」） */
   --episode-h: 36px; /* 多集的视频，选集一行的高 */

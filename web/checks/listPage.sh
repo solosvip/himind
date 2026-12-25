@@ -28,7 +28,7 @@ check "网页先说 ready，只问外框要该要的那几样，打开的那条�
   || (message.type === 'request' && message.method === 'GET' && (/^\\/v1\\/(items(\\/lookup|\\/counts|\\/detail)?|knowledge\\/item)\\?/.test(message.path) \
   || ['/v1/items/tallies', '/v1/categories', '/v1/authors?source=x', '/v1/settings', '/v1/exports', '/v1/start', '/v1/phone/waiting',
       '/v1/filing/stuck', '/v1/reasons', '/v1/local', '/v1/local-files/kinds', '/v1/knowledge/extract', '/v1/import/higithub',
-      '/v1/github/intros', '/v1/github/covers/redraws'] \
+      '/v1/github/intros', '/v1/github/covers/redraws', '/v1/github/projects'] \
   .includes(message.path))) \
   || (message.type === 'request' && message.method === 'POST' && message.path === '/v1/items/mark' && JSON.parse(message.body).read === true))"
 check "后台在的时候没有「后台没开」的提示" "!document.querySelector('[role=status]')"
