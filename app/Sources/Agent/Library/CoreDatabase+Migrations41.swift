@@ -180,5 +180,10 @@ extension CoreDatabase {
           problem TEXT
         );
         """,
+        // GitHub这条线第 12 张（v0.4.803）：在窗口里贴的网址也进收件箱的名单。via 那一列建表时写死了只认 inbox、telegram，
+        // 别的来路写在 came_from 里（via 照旧写 inbox），没写的照 via（WaitingRecords）
+        """
+        ALTER TABLE wechat_pending ADD COLUMN came_from TEXT;
+        """,
     ]
 }

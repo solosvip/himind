@@ -4,17 +4,21 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import type { Category, Item, WindowShell } from '../../bridge';
 import { categoryPath, shownCategories } from '../../categories';
+import type { InboxHandle } from '../../inbox';
 import type { ItemListHandle, PickHow, RowActions } from '../../item-list';
-import { Keycap, scrollParent, tokenPx, useNow } from '../../parts';
+import { Keycap, scrollParent, showToast, tokenPx, useNow } from '../../parts';
 import { homesOf, type HomeView } from './derive';
 import { CategoryStrip, type Kind } from './CategoryStrip';
 import { HomeEmpty } from './HomeEmpty';
 import { focusHomeFinder, HomeFinder } from './HomeFinder';
+import { HomeIncoming } from './HomeIncoming';
 import { HomeNotice } from './HomeNotice';
 import { HomeTile } from './HomeTile';
 import { HomeTimeline, type MonthSpan, type TimelineHandle } from './HomeTimeline';
 import { HomeWall } from './HomeWall';
 import type { HomeFeed } from './homeFeed';
+import { useIncoming } from './incoming';
+import { sameProject } from './link';
 import { monthKey, monthsCue, parseTimeCue } from './timeCue';
 import './projectHome.css';
 
@@ -24,6 +28,8 @@ export interface ProjectHomeProps {
   /** 分类：GitHub 自己那一套 */
   categories: readonly Category[];
   semantic: boolean;
+  /** 收件箱的名单：正在收的项目在里面，贴的网址也加进去 */
+  inbox: InboxHandle;
   selectedId: number | null;
   picked?: ReadonlySet<number> | null;
   quiet?: boolean;
@@ -48,7 +54,7 @@ export interface ProjectHomeProps {
 }
 
 export function ProjectHome(props: ProjectHomeProps) {
-  const { shell, feed, categories, selectedId, picked, quiet, actions, onOpen, onMenu, onCategory } = props;
+  const { shell, feed, categories, inbox, selectedId, picked, quiet, actions, onOpen, onMenu, onCategory } = props;
   const { data, scope } = feed;
   const view = feed.view();
   const now = useNow(60_000);
@@ -93,6 +99,16 @@ export function ProjectHome(props: ProjectHomeProps) {
   /** 一个都没收过：没有东西可分、可挑，只留输入框和怎么开始 */
   const none = view.months.size === 0 && !scope.filter && data.core.state.status === 'ready';
   const visit = (item: Item) => shell.openLink(item.url);
+  const link = view.address?.project ?? null;
+  const incoming = useIncoming(inbox.links, (one) => data.core.state.items.some((item) => sameProject(item, one)));
+  const showsIncoming = !view.narrowed && incoming.length > 0 && width > 0;
+  /** 收贴的这个项目：字清掉、回到全部，看得见最上面占着位置的那一块 */
+  const add = async (url: string) => {
+    const result = await inbox.add(url);
+    if (!result.ok) return void showToast(`未能收藏：${result.message}`, { icon: 'alert' });
+    reset();
+    requestAnimationFrame(() => scrollParent(root.current)?.scrollTo({ top: 0 }));
+  };
   const toWall = () => {
     if (!top) return;
     (document.activeElement as HTMLElement | null)?.blur();
@@ -110,10 +126,10 @@ export function ProjectHome(props: ProjectHomeProps) {
         onClear={reset}
         count={view.count}
         total={view.total}
-        narrowed={view.narrowed || view.link !== null}
+        narrowed={view.narrowed}
         onDown={toWall}
-        onEnter={() => top && onOpen(top, 'one')}
-        onVisit={() => (top ? visit(top) : view.link && shell.openLink(view.link.url))}
+        onEnter={() => (top ? onOpen(top, 'one') : link && void add(link.url))}
+        onVisit={() => (top ? visit(top) : link && shell.openLink(link.url))}
         onFocus={setFocused}
       />
       {!none && (
@@ -122,18 +138,21 @@ export function ProjectHome(props: ProjectHomeProps) {
       )}
       {!none && width > 0 && <HomeTimeline ref={timeline} {...{ first, last, width, lit, selected }} months={view.months} onSelect={setSpan} />}
       {!view.narrowed && <HomeNotice shell={shell} facts={facts} onPickModel={props.onPickModel} />}
+      {showsIncoming && <HomeIncoming list={incoming} {...{ inbox, width, now }} onVisit={(url) => shell.openLink(url)} />}
       {!empty && props.header && <div className="home-header">{props.header}</div>}
-      {empty && (
+      {empty && !showsIncoming && (
         <HomeEmpty
           emptyCategory={props.emptyCategory}
           feed={feed}
           view={view}
+          going={link ? incoming.find((one) => one.link.url.toLowerCase() === link.url.toLowerCase()) : undefined}
           categoryName={kind === 'none' ? '尚未归类' : chosen ? categoryPath(chosen, categories) : null}
           onAnyTime={() => setSpan(null)}
           onAnyCategory={() => onCategory(null)}
           onAnyText={() => data.setQuery({ text: view.time?.said ?? '' })}
           onReset={reset}
           onVisit={(url) => shell.openLink(url)}
+          onAdd={(url) => void add(url)}
           onStars={props.onStars}
         />
       )}

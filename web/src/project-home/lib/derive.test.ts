@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Category, HomeFacts, Item } from '../../bridge';
 import { deriveHome, type HomeInput } from './derive';
-import { parseProjectLink } from './link';
 import { createFinder, indexWords, type Words } from './match';
 import { monthKey, monthsCue } from './timeCue';
 
@@ -88,9 +87,7 @@ describe('GitHub 首页的墙上该有什么（GitHub这条线第 11 张）', ()
 
   test('贴网址：照网址认，不分大小写，不管停在哪个分类；没收过的一个都没有', () => {
     expect(shape(derive({ text: 'https://github.com/moyu/Auto-Subs?tab=readme', category: 2 }))).toEqual([['main', [6]]]);
-    expect(derive({ text: 'github.com/moyu/nothing' })).toMatchObject({ groups: [], link: { owner: 'moyu', name: 'nothing' } });
-    expect(['github.com/moyu', 'https://example.com/a/b', 'moyu/rip'].map(parseProjectLink)).toEqual([null, null, null]);
-    expect(parseProjectLink('git clone')).toBeNull();
-    expect(parseProjectLink(' https://github.com/moyu/rip.git ')).toMatchObject({ name: 'rip', url: 'https://github.com/moyu/rip' });
+    expect(derive({ text: 'github.com/moyu/nothing' })).toMatchObject({ groups: [], address: { project: { owner: 'moyu', name: 'nothing' } } });
+    expect(derive({ text: 'https://github.com/moyu' })).toMatchObject({ groups: [], address: { project: null, account: 'moyu' } });
   });
 });

@@ -1,6 +1,7 @@
 // 手机收集那几条怎么发（第 1 段第 25、26 张工单）：iPhone 收件箱、Telegram 机器人；收件箱那一页（公众号这条线第 09 张）。
 // shell.ts 把它要的几样（要一回、改一回、打开地址、用 Chrome 打开）交过来。
 import {
+  ADD_WAITING_PATH,
   parsePhoneInbox,
   parseTelegramBot,
   parseWaiting,
@@ -38,6 +39,7 @@ export function phoneApi({ get, send, open, openInChrome }: PhoneWire): PhoneApi
     removeWaiting: (url) => send('POST', REMOVE_WAITING_PATH, { url }, parseWaiting, '收件箱'),
     restoreWaiting: (url) => send('POST', RESTORE_WAITING_PATH, { url }, parseWaiting, '收件箱'),
     retryWaiting: (url) => send('POST', RETRY_WAITING_PATH, { url }, parseWaiting, '收件箱'),
+    addWaiting: (url) => send('POST', ADD_WAITING_PATH, { url }, parseWaiting, '收件箱'),
     openInChrome,
     bot: () => get(TELEGRAM_PATH, [], parseTelegramBot, 'Telegram 机器人'),
     connect: (token) => send('POST', TELEGRAM_TOKEN_PATH, { token }, parseTelegramBot, 'Telegram 机器人'),

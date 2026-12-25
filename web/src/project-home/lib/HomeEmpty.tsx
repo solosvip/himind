@@ -1,13 +1,16 @@
 // 墙空着的时候说什么（GitHub这条线第 11 张，照搬 HiGitHub 的 empty）：几样条件放在一起对不上时，逐个试试放宽哪一样就有结果，写在按钮上；
-// 贴的网址没收过的，给「在 GitHub 上打开」；一个都没收过的，去设置里填用户名。
+// 贴的网址没收过的，按一下就收（GitHub这条线第 12 张）；贴的不是项目的说清楚；一个都没收过的，去设置里填用户名。
 import type { ReactNode } from 'react';
 import { Button, EmptyState } from '../../parts';
 import type { HomeView } from './derive';
 import type { HomeFeed } from './homeFeed';
+import type { Incoming } from './incoming';
 
 export interface HomeEmptyProps {
   feed: HomeFeed;
   view: HomeView;
+  /** 贴的这个项目已经在收了：走到哪了 */
+  going: Incoming | undefined;
   /** 现在在哪个分类，写给人看 */
   categoryName: string | null;
   /** 这个分类里还没有的（只在这个分类里、没别的条件） */
@@ -17,22 +20,46 @@ export interface HomeEmptyProps {
   onAnyText(): void;
   onReset(): void;
   onVisit(url: string): void;
+  /** 收这个项目 */
+  onAdd(url: string): void;
   onStars(): void;
 }
 
-export function HomeEmpty({ feed, view, categoryName, emptyCategory, onAnyTime, onAnyCategory, onAnyText, onReset, onVisit, onStars }: HomeEmptyProps) {
+export function HomeEmpty(props: HomeEmptyProps) {
+  const { feed, view, going, categoryName, emptyCategory, onAnyTime, onAnyCategory, onAnyText, onReset, onVisit, onAdd, onStars } = props;
   const { status, message, items } = feed.data.core.state;
   // 一个都没装着：还在取、后台没开时不能说「尚无项目」
   if (items.length === 0 && status === 'failed') return <EmptyState icon="alert" title="无法载入项目" note={message} />;
   if (items.length === 0 && status !== 'ready') return null;
-  const { link, time, rest, narrowed, total } = view;
+  const { address, time, rest, narrowed, total } = view;
   const { filter } = feed.scope;
-  if (link) {
+  if (address?.project) {
+    const { owner, name, url } = address.project;
+    const { state, why } = going?.fetch ?? {};
+    const failed = state === 'failed', waiting = state !== undefined && !failed;
     return (
-      <EmptyState icon="github" title={`尚未收藏 ${link.owner}/${link.name}`} note="在 GitHub 上标星后自动收藏，也可以在项目主页上点 himind 按钮收藏。">
-        <Button variant="primary" icon="external" onClick={() => onVisit(link.url)}>
+      <EmptyState
+        icon="github"
+        title={`${waiting ? '正在收藏' : failed ? '未能收藏' : '尚未收藏'} ${owner}/${name}`}
+        note={waiting ? '完成后自动显示在这里。' : failed ? (why ?? '') : '按 ↩ 收藏，项目页的内容自动存到本机。'}
+      >
+        {!waiting && (
+          <Button variant="primary" onClick={() => onAdd(url)}>
+            {failed ? '重试' : '收藏此项目'}
+          </Button>
+        )}
+        <Button icon="external" onClick={() => onVisit(url)}>
           在 GitHub 上打开
         </Button>
+      </EmptyState>
+    );
+  }
+  if (address) {
+    const title = address.account ? `这是 ${address.account} 的主页，不是项目` : '这不是 GitHub 项目的网址';
+    const note = address.account ? '打开其中一个项目，粘贴那一页的网址即可收藏。' : '粘贴 GitHub 项目主页的网址即可收藏。';
+    return (
+      <EmptyState icon="github" title={title} note={note}>
+        <Button onClick={onReset}>清除</Button>
       </EmptyState>
     );
   }

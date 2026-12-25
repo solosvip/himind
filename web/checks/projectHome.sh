@@ -1,5 +1,5 @@
 # 网页检查：GitHub 的首页（GitHub这条线第 11 张；browserCheck.sh 拼进来跑，用 browserCheck.sh 里的 open_shell 和 $S）。
-# 1 找：打字就找、分堆、越少越大、标黄、按键、贴网址、空着时放宽；2 分类条和时间轴；3 往下滚缩成一条、刚收进来的、没有介绍的那一行。
+# 1 找：打字就找、分堆、越少越大、标黄、按键、贴网址、空着时放宽；2 分类条和时间轴；3 往下滚缩成一条、刚收进来的、没有介绍的那一行；4 贴网址就收（第 12 张）。
 ab set viewport 1440 900 >/dev/null
 home_tools=$(cat <<'JS'
 window.__hm = (() => {
@@ -174,4 +174,40 @@ ab eval "window.__t = performance.now(); $H.type('网页'); \
   requestAnimationFrame(() => requestAnimationFrame(() => { window.__took = performance.now() - window.__t; }))" >/dev/null
 expect "三千个里找，画出来不到四分之一秒（防：打一个字卡一下）" "window.__took < 250 && $H.count() > 100 && $H.tiles().length < 60 || window.__took + ' ' + $H.count()"
 no_page_errors "GitHub 首页：滚动、新收的、没有介绍的"
+fi
+
+if section 4 贴网址就收; then
+open_home 60
+incoming="$S.\$\$('.home-incoming-one').map((one) => one.querySelector('.project-name').textContent + ':' + one.dataset.state).join()"
+online="$H.F.setOnline(false); $H.F.setOnline(true)"
+ab eval "window.__opened = 0; $H.type('看看这个https://github.com/made-up-author/tiny-lamp，挺好')" >/dev/null
+expect "夹在一句话里的网址也认得出：能收，也能去 GitHub 看" "$H.said().includes('尚未收藏 made-up-author/tiny-lamp') && !!$H.button('收藏此项目') || $H.said()"
+ab eval "$H.press('Enter')" >/dev/null
+expect "按 ↩：字清掉，墙最上面先占着一块，写着正在收取" "$incoming === 'tiny-lamp:running' && $H.input().value === '' && $H.count() === 60 \
+  && $S.\$('.home-incoming').innerText.includes('正在收藏 1 个项目') && $S.\$('.home-incoming').innerText.includes('正在收取') || $incoming"
+check "交给后台的是项目主页的网址" "$H.F.sent.some((one) => one.path === '/v1/phone/waiting/add' && one.body.includes('github.com/made-up-author/tiny-lamp\"'))"
+check "占着的那块和墙对得齐" "$H.straight([$H.box($S.\$('.home-incoming-one')).x, ...$H.edges().left])"
+ab eval "$H.type('github.com/Made-Up-Author/Tiny-Lamp')" >/dev/null
+expect "收着的时候又贴一回：说正在收，不再给「收藏此项目」" "$H.said().includes('正在收藏') && !$H.button('收藏此项目') || $H.said()"
+# 没收成；手机发来的也在；跟着星标没收成的不在
+ab eval "$H.type(''); (() => { const one = (name, via, fetch) => ({ source: 'github', url: 'https://github.com/made-up-author/' + name, \
+    received_at: '2026-11-10T00:59:00Z', via, fetch }); \
+  const failed = { state: 'failed', why: '项目不存在，或已设为私密', can_retry: true }; \
+  $H.F.phone.waiting = [one('tiny-lamp', 'window', failed), one('phone-lamp', 'inbox', { state: 'queued', can_retry: false }), \
+    one('old-star', 'stars', failed)]; $online; })()" >/dev/null
+expect "没收成的写原因，能重试、移除；手机发来的也在，跟着星标没收成的不在这里" "$incoming === 'tiny-lamp:failed,phone-lamp:queued' \
+  && $S.\$('.home-incoming-one').innerText.includes('项目不存在，或已设为私密') && !!$H.button('重试') && !!$H.button('移除') || $incoming"
+ab eval "$H.button('重试').click()" >/dev/null
+expect "点「重试」：又去收" "$incoming === 'tiny-lamp:running,phone-lamp:queued' || $incoming"
+# 收好了：名单里划掉、墙上多一个
+ab eval "(() => { const { F } = $H, like = F.items.find((one) => one.source === 'github'), id = Math.max(...F.items.map((one) => one.id)) + 1; \
+  F.items = [{ ...like, id, source_id: String(id), lead: 'tiny-lamp', author_handle: 'made-up-author', saved_at: '2026-11-10T01:00:00Z' }, ...F.items]; \
+  F.projectHome.fresh = [id]; F.phone.waiting = F.phone.waiting.slice(1); $online; })()" >/dev/null
+expect "收好了：占着的那块没了，真的那张在「新收藏的」里（防：两张一样的，或者收好了看不到）" \
+  "$incoming === 'phone-lamp:queued' && $H.heading().startsWith('新收藏的 1 个项目') && $H.name($H.tiles()[0]) === 'tiny-lamp' || $incoming + $H.heading()"
+ab eval "$H.type('https://github.com/made-up-author')" >/dev/null
+expect "贴的是谁的主页：说清楚不是项目" "$H.said().includes('这是 made-up-author 的主页，不是项目') && !$H.button('收藏此项目') || $H.said()"
+ab eval "$H.type('https://example.com/a/b'); $H.press('Enter')" >/dev/null
+expect "别的网站的网址：说清楚，按 ↩ 也不收" "$H.said().includes('这不是 GitHub 项目的网址') && $incoming === '' && $H.F.phone.waiting.length === 2 || $H.said() + $incoming"
+no_page_errors "GitHub 首页：贴网址就收"
 fi
