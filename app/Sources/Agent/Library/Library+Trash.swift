@@ -65,6 +65,8 @@ extension Library {
             undone = TrashAPI.Undone(changed: [item])
         case .reason(let step):
             undone = TrashAPI.Undone(changed: try database.reasons.undo(step))
+        case .tags(let step):
+            undone = try undoTags(step)
         case .created(let category):
             // 撤新建：删掉它（已经被删掉了就算撤好了）
             let had = (try? database.categories.remove(category)) ?? []

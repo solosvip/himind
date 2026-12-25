@@ -288,7 +288,8 @@ struct AgentService: Sendable {
             let imports = ImportRoutes(importer: importer)
             let higithubRoutes = HiGitHubRoutes(importer: higithub)
             let introRoutes = IntroRoutes(writer: introWriter, library: library)
-            let homeRoutes = ProjectHomeRoutes(desk: ProjectHomeDesk(library: library), library: library)
+            let homeDesk = ProjectHomeDesk(library: library)
+            let homeRoutes = ProjectHomeRoutes(desk: homeDesk, library: library), tagRoutes = TagRoutes(desk: homeDesk, library: library)
             let coverRoutes = CoverRoutes(desk: coverDesk, painter: coverPainter, library: library)
             let backfill = BackfillRoutes(library: library, slow: slow, downloads: downloads, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
@@ -343,6 +344,7 @@ struct AgentService: Sendable {
                 if HiGitHubAPI.paths.contains(request.path) { return await higithubRoutes.handle(request) }
                 if ProjectIntroAPI.paths.contains(request.path) { return await introRoutes.handle(request) }
                 if ProjectHomeAPI.paths.contains(request.path) { return await homeRoutes.handle(request) }
+                if ProjectTagsAPI.paths.contains(request.path) { return await tagRoutes.handle(request) }
                 if ProjectCoverAPI.paths.contains(request.path) { return await coverRoutes.handle(request) }
                 if BackfillAPI.paths.contains(request.path) { return await backfill.handle(request) }
                 if VideoAPI.paths.contains(request.path) { return await videos.handle(request) }

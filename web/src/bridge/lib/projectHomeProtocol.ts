@@ -3,19 +3,12 @@
 import { parseIntroState, type IntroState } from './articleProtocol';
 import type { ImportWire } from './importProtocol';
 import { parseProjectIntro, type ProjectIntro } from './projectIntro';
-import { isCount, isFields, isInteger } from './protocol';
+import { isFields, isInteger } from './protocol';
 import type { Result } from './shell';
 
 export const PROJECT_HOME_PATH = '/v1/github/projects';
 export const PROJECT_SHELVE_PATH = '/v1/github/projects/shelve';
-export const PROJECT_TAGS_PATH = '/v1/github/tags';
-export const PROJECT_HOME_PATHS = [PROJECT_HOME_PATH, PROJECT_SHELVE_PATH, PROJECT_TAGS_PATH];
-
-/** 自己改标签时能挑的（第 13 张），用得多的在前 */
-export interface ProjectTags {
-  usage: { name: string; count: number }[];
-  tech: { name: string; count: number }[];
-}
+export const PROJECT_HOME_PATHS = [PROJECT_HOME_PATH, PROJECT_SHELVE_PATH];
 
 export interface HomeFacts {
   id: number;
@@ -35,22 +28,13 @@ export interface ProjectHomeApi {
   read(ids?: readonly number[]): Promise<Result<HomeFacts[]>>;
   /** 刚收进来的都看过了，不再单独摆在最上面 */
   shelve(): Promise<Result<true>>;
-  tags(): Promise<Result<ProjectTags>>;
 }
 
 export function projectHomeApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): ProjectHomeApi {
   return {
     read: (ids) => get(PROJECT_HOME_PATH, ids ? [`ids=${ids.join(',')}`] : [], parseHomeFacts, 'GitHub 项目'),
     shelve: () => send('POST', PROJECT_SHELVE_PATH, {}, (body) => (isFields(body) && body.ok === true ? true : null), 'GitHub 项目'),
-    tags: () => get(PROJECT_TAGS_PATH, [], parseProjectTags, 'GitHub 标签'),
   };
-}
-
-export function parseProjectTags(body: unknown): ProjectTags | null {
-  if (!isFields(body) || !Array.isArray(body.usage) || !Array.isArray(body.tech)) return null;
-  const read = (list: unknown[]) =>
-    list.flatMap((one) => (isFields(one) && typeof one.name === 'string' && isCount(one.count) ? [{ name: one.name, count: one.count }] : []));
-  return { usage: read(body.usage), tech: read(body.tech) };
 }
 
 export function parseHomeFacts(body: unknown): HomeFacts[] | null {

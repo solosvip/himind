@@ -36,18 +36,26 @@ actor ProjectHomeDesk {
         return .init(projects: projects)
     }
 
-    /// 自己改标签时能挑的：用得多的在前，一样多的照标签表的先后、名字
-    func tags() async throws -> ProjectHomeAPI.Tags {
+    /// 标签表和各用在几个项目上：用得多的在前，一样多的照标签表的先后、名字
+    func tags() async throws -> ProjectTagsAPI.Tags {
+        let table = try await library.usageTags()
         let intros = try await library.homeProjects(only: nil).compactMap { read($0).intro }
-        func counted(_ lists: [[String]], _ table: [String]) -> [ProjectHomeAPI.Tag] {
-            var counts = Dictionary(uniqueKeysWithValues: table.map { ($0, 0) })
-            for tag in lists.joined() { counts[tag, default: 0] += 1 }
-            let place = Dictionary(uniqueKeysWithValues: table.enumerated().map { ($1, $0) })
-            return counts.map { .init(name: $0.key, count: $0.value) }.sorted {
-                ($1.count, place[$0.name] ?? .max, $0.name) < ($0.count, place[$1.name] ?? .max, $1.name)
+        func counted(_ lists: [[String]], _ known: [ProjectTagsAPI.Tag]) -> [ProjectTagsAPI.Tag] {
+            var tags = known, place = Dictionary(uniqueKeysWithValues: known.enumerated().map { (TagRecords.key($1.name), $0) })
+            for tag in lists.joined() {
+                let at = place[TagRecords.key(tag)] ?? tags.count
+                if at == tags.count {
+                    tags.append(.init(name: tag, count: 0))
+                    place[TagRecords.key(tag)] = at
+                }
+                tags[at].count += 1
             }
+            return tags.enumerated().sorted {
+                ($1.element.count, min($0.offset, known.count), $0.element.name) < ($0.element.count, min($1.offset, known.count), $1.element.name)
+            }.map(\.element)
         }
-        return .init(usage: counted(intros.map(\.tags), UsageTags.all.map(\.name)), tech: counted(intros.map(\.tech), []))
+        return .init(usage: counted(intros.map(\.tags), table.map { .init(name: $0.name, count: 0, note: $0.note.isEmpty ? nil : $0.note) }),
+                     tech: counted(intros.map(\.tech), []), proposals: try await library.tagProposals())
     }
 
     private func read(_ project: Library.HomeProject) -> Known {
@@ -75,7 +83,6 @@ struct ProjectHomeRoutes: Sendable {
         do {
             switch (request.method, request.path) {
             case ("GET", API.projects): return .encoded(try await desk.projects(only: try Self.ids(request.query["ids"])))
-            case ("GET", API.tags): return .encoded(try await desk.tags())
             case ("POST", API.shelve):
                 _ = try RequestBody.fieldsOrEmpty(request.body, known: [])
                 try await library.shelveProjects()

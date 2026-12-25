@@ -16,16 +16,14 @@ extension WindowMessageSamplesTests {
             .init(id: 7, state: .init(phase: .failed, problem: "密钥不对"), fresh: true),
         ])
         #expect(try written(reply) == json(sample("projectHome")))
-        let tags = API.Tags(usage: [.init(name: "智能家居", count: 2), .init(name: "AI 助手", count: 0)], tech: [.init(name: "Swift", count: 1)])
-        #expect(try written(tags) == json(sample("projectTags")))
 
         let sent: [(String, Int, String, String, String?)] = [
             ("requestProjects", 992, "GET", API.projects, nil), ("requestSomeProjects", 993, "GET", "\(API.projects)?ids=7,8", nil),
-            ("shelveProjects", 994, "POST", API.shelve, "{}"), ("requestProjectTags", 998, "GET", API.tags, nil),
+            ("shelveProjects", 994, "POST", API.shelve, "{}"),
         ]
         for (name, id, method, path, body) in sent {
             #expect(BridgeMessage.parse(try sample("webToShell", name)) == .request(id: id, method: method, path: path, body: body), "\(name)")
         }
-        #expect(API.paths == [API.projects, API.shelve, API.tags] && API.paths.isSubset(of: WindowAPI.forwarded), "防：后台加了路，外框没放行")
+        #expect(API.paths == [API.projects, API.shelve] && API.paths.isSubset(of: WindowAPI.forwarded), "防：后台加了路，外框没放行")
     }
 }

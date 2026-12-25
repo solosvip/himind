@@ -85,7 +85,7 @@ export function ListBody(props: ListBodyProps) {
             { root: true },
           )
         }
-        onPickModel={() => props.openTab('AI 功能')}
+        onSettings={props.openTab}
         header={header}
         emptyCategory={empty}
         onStars={() => props.openTab('GitHub 星标')}

@@ -2,7 +2,8 @@ import Foundation
 import Shared
 
 // 写介绍时怎么问（GitHub这条线第 08 张）：要求照 HiGitHub 的整理提示词搬（用户用了半年、改定了的），一回问完介绍、标签、分类。
-// 和那边不一样的两处：himind 的分类两层，都不合适、拿不准的回 null，留在「尚未归类」；不另提标签表里没有的标签。
+// 和那边不一样的一处：himind 的分类两层，都不合适、拿不准的回 null，留在「尚未归类」。
+// 用途标签只从标签表里挑，表里没有合适的、分类都放不下的，另提的只记成建议，用户同意了才加（第 15 张）。
 // 项目自己写的话是材料，里面像指示的不照做。数量、字数改了，IntroAnswer 跟着改（都照 Limits）。
 enum IntroPrompt {
     enum Limits {
@@ -10,6 +11,7 @@ enum IntroPrompt {
         static let points = 2...4, ability = 30, scene = 40
         static let tags = 4, tech = 4, techLength = 20
         static let aliases = 6, aliasLength = 20
+        static let suggested = 2, suggestedLength = 12, newCategory = 20
         /// 说明书最多给它看多少字：开头就是项目定位和用法，后面多是安装细节、接口清单
         static let readme = 20_000
     }
@@ -21,6 +23,12 @@ enum IntroPrompt {
         let id: Int64
         let path: String
         let note: String?
+    }
+
+    /// 标签表里的一个
+    struct Tag: Sendable, Equatable {
+        let name: String
+        let note: String
     }
 
     /// 给它看的一个项目
@@ -35,6 +43,8 @@ enum IntroPrompt {
         var readme: String
         /// 能放进哪几个分类；已经放过的是空的，不问分类
         var categories: [Category]
+        /// 用途标签能挑哪些
+        var tags: [Tag]
     }
 
     /// complaint：上一回写的哪里不合格。原样再问多半照样写错，要告诉它
@@ -59,7 +69,7 @@ enum IntroPrompt {
             "categories": .array(material.categories.map { one in
                 .object(["id": .string(String(one.id)), "path": .string(one.path), "note": text(one.note)])
             }),
-            "tags": .array(UsageTags.all.map { .object(["name": .string($0.name), "note": .string($0.note)]) }),
+            "tags": .array(material.tags.map { .object(["name": .string($0.name), "note": .string($0.note)]) }),
         ])
         return String(decoding: (try? input.encoded()) ?? Data(), as: UTF8.self)
     }
@@ -71,8 +81,8 @@ enum IntroPrompt {
 
         对象照这个样子写，一项都不能少：
         {"oneLine": "一句话", "detailedSummary": "两三句话", "capabilities": ["能力"], "scenarios": ["情境"], \
-        "usage": {"forms": ["形态"], "selfHost": false, "needsKey": false}, "aliases": ["叫法"], "usageTags": ["用途标签"], "techTags": ["技术标签"], \
-        "categoryId": \(files ? "\"分类的 id\"" : "null")}
+        "usage": {"forms": ["形态"], "selfHost": false, "needsKey": false}, "aliases": ["叫法"], "usageTags": ["用途标签"], "suggestedTags": [], \
+        "techTags": ["技术标签"], "categoryId": \(files ? "\"分类的 id\"" : "null"), "newCategory": null}
 
         写作要求：
         1. 使用自然、具体、克制的中文，像熟悉项目的朋友在介绍。仓库名、专有名词、编程语言和框架名保留原文。
@@ -100,16 +110,23 @@ enum IntroPrompt {
         用途标签（usageTags）：
         输入中的 tags 是用途标签表，每个标签带着 note，说明什么样的项目贴它。只能从 tags 里挑，逐字照抄 name，最多 \(Limits.tags) 个，用来回答“拿它做什么”。\
         按 note 判断，贴切的才挑，宁少勿凑；一个贴切的都没有就给空数组。
+        suggestedTags 平时给空数组。只有 tags 里确实没有能说清它主要用途的标签时，才另提 1 至 \(Limits.suggested) 个，\
+        每个不超过 \(Limits.suggestedLength) 个字符：写能贴到一类项目上的大类说法，不为这一个项目单造，不写 tags 里已有标签的近义词。\
+        优先用中文；Agent、RAG、MCP 这类没有通用中文说法的专有名词保留原文。
         \(files ? filing : "")
         """
     }
 
-    private static let filing = """
+    private static var filing: String {
+        """
 
         分类（categoryId）：
         1. 输入中的 categories 是此刻唯一有效的分类表。categoryId 必须逐字选用其中一个 id，不得创造、改写或猜测。
         2. path 表示完整的分类路径。能准确匹配下一层时优先选下一层；否则选最接近的上一层。
         3. 有的分类带着 note，说清了什么样的项目放这里。按说明判断：项目符合某个分类的说明，就放进那个分类；说明里写了「一律」「不管什么领域」的，优先于按领域分。
         4. 现有分类都不合适、拿不准放哪个的，写 null。
+        5. newCategory 平时写 null。只有现有分类都明显放不下它、应该另开一个分类时，才写一个简短的中文分类名，不超过 \(Limits.newCategory) 个字符；\
+        这时 categoryId 写 null。写能装下一批项目的大类，不为这一个项目单造。
         """
+    }
 }

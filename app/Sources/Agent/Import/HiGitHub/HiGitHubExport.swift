@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-/// HiGitHub「设置 › 备份与导出」里下载的完整导出（GitHub这条线第 06 张）：读成一个个项目和分类，别的（标签表、待办的导入）不用。
+/// HiGitHub「设置 › 备份与导出」里下载的完整导出（GitHub这条线第 06 张）：读成一个个项目、分类和用途标签表，别的（待办的导入）不用。
 /// 文件只读，不改不挪。里面没有说明书全文，也没有封面图；自己把图合进去的认 covers 里的 image（data: 开头、base64 的一段）。
 /// 一个项目读不懂（缺编号、名字）只跳过它；整份不是 HiGitHub 的导出抛 Wrong。
 struct HiGitHubExport: Sendable {
@@ -47,6 +47,8 @@ struct HiGitHubExport: Sendable {
     let projects: [Project]
     /// 照 HiGitHub 里的顺序
     let categories: [Category]
+    /// 用途标签表：名字和写给 AI 的说明；早先的导出里没有，是空的
+    let tags: [(name: String, note: String)]
     let unreadable: Int
 
     init(path: String) throws(Wrong) {
@@ -73,6 +75,10 @@ struct HiGitHubExport: Sendable {
         // HiGitHub 的先后：点星时间 → 收进来的时间 → 编号
         projects = found.sorted { ($0.project.at, $0.collected, $0.id) < ($1.project.at, $1.collected, $1.id) }.map(\.project)
         unreadable = collections.count - found.count
+        tags = (file["usageTags"].array ?? []).compactMap { one in
+            guard let name = try? TagRecords.checked(one["name"].string ?? "") else { return nil }
+            return (name, (try? TagRecords.checkedNote(one["note"].string ?? "")) ?? "")
+        }
         categories = (file["categories"].array ?? []).enumerated().compactMap { index, one -> (Int64, Category)? in
             guard let id = one["id"].string, let name = one["name"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
             return (one["position"].int ?? Int64(index), Category(id: id, name: name, parent: one["parentId"].string,

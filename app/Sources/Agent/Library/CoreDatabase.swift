@@ -76,6 +76,8 @@ final class CoreDatabase {
     var readmes: ReadmeRecords { ReadmeRecords(database: database) }
     /// 等着 AI 写介绍的 GitHub 项目
     var intros: IntroRecords { IntroRecords(database: database) }
+    /// 用途标签表和待确认的建议
+    var tags: TagRecords { TagRecords(database: database) }
     var projectHome: ProjectHomeRecords { ProjectHomeRecords(database: database) }
     /// 正在重做的封面
     var redraws: CoverRecords { CoverRecords(database: database) }

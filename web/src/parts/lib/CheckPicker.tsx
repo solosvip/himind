@@ -35,8 +35,8 @@ export interface CheckPickerProps<T extends { id: number; name: string }> {
   };
   /** 这几条都勾上（add）、都去掉；没成回 false */
   onToggle(one: T, add: boolean): Promise<boolean>;
-  /** 新建这个名字的并给这几条勾上；没建成回 null */
-  onCreate(name: string): Promise<T | null>;
+  /** 新建这个名字的并给这几条勾上；没建成回 null。不给就是只能挑现成的 */
+  onCreate?(name: string): Promise<T | null>;
 }
 
 type Check = 'on' | 'mixed' | 'off';
@@ -50,7 +50,7 @@ export function CheckPicker<T extends { id: number; name: string }>({ all: given
   const [chosen, setChosen] = useState(start);
   const shown = all.filter((one) => nameMatches(one.name, query));
   const name = query.trim();
-  const offerNew = name !== '' && !all.some((one) => one.name === name && (look.clashes?.(one) ?? true));
+  const offerNew = onCreate !== undefined && name !== '' && !all.some((one) => one.name === name && (look.clashes?.(one) ?? true));
   const rows = shown.length + (offerNew ? 1 : 0);
   const at = Math.min(cur, Math.max(0, rows - 1));
 
@@ -72,7 +72,7 @@ export function CheckPicker<T extends { id: number; name: string }>({ all: given
   async function create() {
     setQuery('');
     setCur(0);
-    const made = await onCreate(name);
+    const made = await onCreate?.(name);
     if (!made) return;
     setAll((was) => [...was, made]);
     setChosen((was) => was.map((ids) => [...ids, made.id]));

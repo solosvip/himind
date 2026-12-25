@@ -29,6 +29,8 @@ struct TrashRoutes: Sendable {
             }
         } catch let rejection as Rejection {
             return .rejected(rejection.message, status: rejection.status)
+        } catch let problem as TagRecords.Problem {
+            return .rejected(problem.message, status: problem.status)
         } catch let problem as ItemCategories.Problem {
             return .rejected(problem.message, status: problem.status)
         } catch {

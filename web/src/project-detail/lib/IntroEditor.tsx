@@ -2,7 +2,7 @@
 // 以前自己改过的几样写着「重新生成时保留」，能改成不保留。⌘↩ 保存；Esc 取消，改了没保存的先问一句。
 // 保存以后等新的那一份到了再收起来，不闪一下旧的。
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { IntroPart, ProjectHomeApi, ProjectIntro, ProjectIntrosApi } from '../../bridge';
+import type { IntroPart, ProjectIntro, ProjectIntrosApi, ProjectTagsApi } from '../../bridge';
 import { askConfirm, Button, isComposing, TextArea, TextInput } from '../../parts';
 import { changeForm, closeForm, editOf, isChanged, PART_NAMES, type IntroForm } from './introForm';
 import { TagField } from './TagField';
@@ -13,14 +13,15 @@ const LATE_MS = 600;
 
 const ABANDON = { title: '放弃未保存的修改？', confirmLabel: '放弃修改', cancelLabel: '继续编辑', initial: 'no' } as const;
 
-export function IntroEditor({ id, form, intro, hint, intros, home }: {
+export function IntroEditor({ id, form, intro, hint, intros, labels }: {
   id: number;
   form: IntroForm;
   intro: ProjectIntro | null;
   /** 一句话空着时的灰字：GitHub 上的原简介 */
   hint: string;
   intros: ProjectIntrosApi;
-  home: ProjectHomeApi;
+  /** 标签表 */
+  labels: ProjectTagsApi;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -93,7 +94,7 @@ export function IntroEditor({ id, form, intro, hint, intros, home }: {
         {(['tags', 'tech'] as const).map((kind) => (
           <div key={kind}>
             {part(kind, () => (
-              <TagField kind={kind} tags={form[kind]} api={home} onChange={(change) => changeForm(id, (now) => ({ [kind]: change(now[kind]) }))} />
+              <TagField kind={kind} tags={form[kind]} api={labels} onChange={(change) => changeForm(id, (now) => ({ [kind]: change(now[kind]) }))} />
             ))}
           </div>
         ))}

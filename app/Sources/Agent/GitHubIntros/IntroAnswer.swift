@@ -9,9 +9,12 @@ struct IntroAnswer: Sendable, Equatable {
         let why: String
     }
 
-    let intro: ProjectIntro
+    var intro: ProjectIntro
     /// 放进哪个分类；拿不准、没问的是 nil
     let category: Int64?
+    /// 标签表里没有、它觉得该有的标签；现有分类都放不下、它觉得该另开的分类。都只是建议
+    var suggested: [String] = []
+    var newCategory: String?
 
     /// 前后带了别的字、包在代码框里都认得出那个对象
     static func read(_ reply: String, of material: IntroPrompt.Material) throws(Unfit) -> IntroAnswer {
@@ -35,7 +38,7 @@ struct IntroAnswer: Sendable, Equatable {
         guard !aliases.isEmpty else { throw Unfit(why: "「别人会怎么叫它」没有一个能用的叫法") }
 
         guard let picked = said["usageTags"].array else { throw Unfit(why: "用途标签不是一组内容") }
-        let known = Set(UsageTags.all.map(\.name)), tags = texts(.array(picked))
+        let known = Set(material.tags.map(\.name)), tags = texts(.array(picked))
         if let strange = tags.first(where: { !known.contains($0) }) { throw Unfit(why: "用途标签「\(strange)」不在标签表里") }
         guard tags.count <= Limits.tags else { throw Unfit(why: "用途标签写了 \(tags.count) 个，最多 \(Limits.tags) 个") }
 
@@ -49,9 +52,16 @@ struct IntroAnswer: Sendable, Equatable {
             guard let id, material.categories.contains(where: { $0.id == id }) else { throw Unfit(why: "分类不在分类表里") }
             category = id
         }
+        // 另提的只是建议：写长了的、表里已经有的丢掉就行
+        let have = Set(material.tags.map { TagRecords.key($0.name) })
+        let suggested = texts(said["suggestedTags"]).filter { $0.count <= Limits.suggestedLength && !have.contains(TagRecords.key($0)) }
+        let wanted = said["newCategory"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let fits = category == nil && !material.categories.isEmpty && isChinese(wanted) && wanted.count <= Limits.newCategory
+            && !material.categories.contains { $0.path.components(separatedBy: " / ").last == wanted }
         return IntroAnswer(intro: ProjectIntro(line: line, about: about, abilities: abilities, scenes: scenes,
                                                usage: .init(forms: forms, selfHost: selfHost, needsKey: needsKey),
-                                               aliases: aliases, tags: tags, tech: tech), category: category)
+                                               aliases: aliases, tags: tags, tech: tech), category: category,
+                           suggested: Array(suggested.prefix(Limits.suggested)), newCategory: fits ? wanted : nil)
     }
 
     /// 一组字：两头的空白去掉，空的、不分大小写重复的不要

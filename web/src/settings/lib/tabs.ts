@@ -57,6 +57,13 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     group: '沉淀',
   },
   {
+    name: 'GitHub',
+    icon: 'github',
+    summary: '管理 GitHub 项目的标签，确认 AI 提出的新标签和新分类。',
+    keywords: 'github 项目 标签 分类 建议 待确认 合并 重命名',
+    group: '沉淀',
+  },
+  {
     name: '模型',
     was: ['AI 模型', '本地模型'],
     icon: 'chip',

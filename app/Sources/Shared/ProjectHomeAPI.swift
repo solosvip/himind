@@ -8,32 +8,7 @@ public enum ProjectHomeAPI {
     public static let projects = "/v1/github/projects"
     /// POST 刚收进来的都看过了，不再单独摆在最上面：正文 {}，回 {"ok":true}
     public static let shelve = "/v1/github/projects/shelve"
-    /// GET 有哪些标签可以挑（第 13 张，自己改标签时），回 Tags
-    public static let tags = "/v1/github/tags"
-    public static let paths: Set<String> = [projects, shelve, tags]
-
-    public struct Tags: Codable, Sendable, Equatable {
-        /// 用途标签：标签表里的都在，没用上的也列；用得多的在前
-        public var usage: [Tag]
-        /// 技术标签：眼下用着的
-        public var tech: [Tag]
-
-        public init(usage: [Tag], tech: [Tag]) {
-            self.usage = usage
-            self.tech = tech
-        }
-    }
-
-    public struct Tag: Codable, Sendable, Equatable {
-        public var name: String
-        /// 几个项目用着
-        public var count: Int
-
-        public init(name: String, count: Int) {
-            self.name = name
-            self.count = count
-        }
-    }
+    public static let paths: Set<String> = [projects, shelve]
 
     public struct Reply: Codable, Sendable, Equatable {
         public var projects: [Project]

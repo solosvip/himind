@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
-import { parseHomeFacts, parseProjectTags, PROJECT_HOME_PATHS } from './projectHomeProtocol';
+import { parseHomeFacts, PROJECT_HOME_PATHS } from './projectHomeProtocol';
 import { createShell } from './shell';
 
 describe('GitHub 首页要的几样（GitHub这条线第 11 张）', () => {
@@ -16,21 +16,14 @@ describe('GitHub 首页要的几样（GitHub这条线第 11 张）', () => {
     }
   });
 
-  test('能挑的标签：读得懂后台写的；读不懂的那一个丢掉', () => {
-    expect(parseProjectTags(samples.projectTags)).toEqual(samples.projectTags);
-    expect(parseProjectTags({ usage: [{ name: 3, count: 1 }, { name: '台灯', count: 1 }], tech: [] })).toEqual({ usage: [{ name: '台灯', count: 1 }], tech: [] });
-    expect(parseProjectTags({ usage: [] })).toBeNull();
-  });
-
   test('发给外框的几条和样例一样', () => {
     const sent: Record<string, unknown>[] = [];
     const shell = createShell({ post: (message) => void sent.push(message as unknown as Record<string, unknown>), listen: () => () => {} });
     void shell.projectHome.read();
     void shell.projectHome.read([7, 8]);
     void shell.projectHome.shelve();
-    void shell.projectHome.tags();
     const mine = sent.filter((one) => PROJECT_HOME_PATHS.includes(String(one.path).split('?')[0]!));
-    (['requestProjects', 'requestSomeProjects', 'shelveProjects', 'requestProjectTags'] as const)
+    (['requestProjects', 'requestSomeProjects', 'shelveProjects'] as const)
       .forEach((name, index) => expect({ ...mine[index], id: samples.webToShell[name].id }).toEqual(samples.webToShell[name]));
   });
 });

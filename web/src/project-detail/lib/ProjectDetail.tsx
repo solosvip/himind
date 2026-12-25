@@ -136,7 +136,7 @@ export function ProjectDetail({
             {facts.language && <Language name={facts.language} />}
             {project?.license && <span>{project.license}</span>}
           </div>
-          {form && <IntroEditor id={item.id} {...{ form, intro }} hint={facts.line} intros={intros} home={shell.projectHome} />}
+          {form && <IntroEditor id={item.id} {...{ form, intro }} hint={facts.line} intros={intros} labels={shell.projectTags} />}
           {!form && intro && project?.draft && <IntroDraft id={item.id} intro={intro} draft={project.draft} intros={intros} />}
           {!form && line && (
             <p className="project-detail-line" data-content="">

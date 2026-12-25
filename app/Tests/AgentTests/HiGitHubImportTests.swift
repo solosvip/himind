@@ -186,6 +186,24 @@ import Testing
         #expect(after.count == 16 && kept == "用户后来改的")
     }
 
+    @Test("标签表：没有的添上，说明带过来；himind 里自己写过说明的不盖；项目上的照表里的写法") func tags() async throws {
+        let agent = try await Self.paused()
+        defer { agent.stop() }
+        let library = agent.agent.library
+        _ = try await library.changeTags(.init(.add, name: "出差用", note: "自己写的"))
+        _ = try await library.changeTags(.init(.add, name: "智能家居"))
+        let (before, preset) = (try await library.usageTags(), try #require(UsageTags.all.first))
+        let table = [("出差用", "那边写的"), ("智能 家居", "灯和插座"), ("睡前用", "关灯用的"), (preset.name, "那边改过的"), ("", "没有名字的")]
+        try await Self.move(agent, try H.file(H.export([H.project(1)], tags: table.map { (name: $0.0, note: $0.1) })))
+        let after = try await library.usageTags()
+        let notes = Dictionary(uniqueKeysWithValues: after.map { ($0.name, $0.note) })
+        #expect(notes["出差用"] == "自己写的" && notes["智能家居"] == "灯和插座" && notes["睡前用"] == "关灯用的" && notes[preset.name] == preset.note)
+        let fresh = Set(after.map(\.name)).subtracting(before.map(\.name))
+        #expect(fresh.isSubset(of: ["睡前用", "命令行工具"]) && fresh.contains("睡前用"), "\(fresh)")
+        let item = try #require(try await Self.wall(agent).first?.id)
+        #expect(try await library.projectIntro(item: item)?.tags == ["智能家居", "命令行工具"])
+    }
+
     @Test("选错文件：说清哪里不对，什么都不动；一个项目缺编号只跳过它") func wrong() async throws {
         let agent = try await Self.paused()
         defer { agent.stop() }
