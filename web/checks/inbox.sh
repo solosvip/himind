@@ -165,6 +165,20 @@ ab eval "$I.row(3).querySelector('[aria-label=更多]').click()" >/dev/null
 expect "「更多」里多一项在 Chrome 中打开" "!!$I.item('在 Chrome 中打开') && !!$I.item('拷贝链接') && !!$I.item('移出收件箱')"
 ab eval "$I.item('在 Chrome 中打开').click()" >/dev/null
 expect "交给外框开的是这个项目的主页" "$I.sent('chrome').at(-1)?.url === 'https://github.com/made-up-author/four'"
+# 哔哩哔哩的也自己去收（哔哩哔哩这条线第 10 张）：再试也没用的（视频动态、转发、老专栏）没有「重试」，右边直接是「在 Chrome 中打开」
+ab eval "$P.waiting = [['video/BV1Fake00009', '视频已不可访问', true], \
+  ['opus/900000000000000004', '需在 Chrome 中打开后保存', false]].map(([path, why, can_retry]) => \
+  ({ source: 'bili', url: 'https://www.bilibili.com/' + path, received_at: new Date().toISOString(), via: 'inbox', \
+  fetch: { state: 'failed', why, can_retry } }))" >/dev/null
+expect "哔哩哔哩：能再试的是「重试」，再试也没用的直接是「在 Chrome 中打开」（防：那一行一颗按钮都没有，不知道怎么办）" \
+  "$I.rows().map((row, n) => [row.querySelector('.inbox-title').textContent, $I.meta(n)[0], \
+  ...[...row.querySelectorAll('.inbox-acts button')].map((one) => one.textContent.trim()).filter(Boolean)].join('|')).join() \
+  === '哔哩哔哩视频|视频已不可访问|重试,哔哩哔哩动态|需在 Chrome 中打开后保存|在 Chrome 中打开' || JSON.stringify($I.rows().map((row) => row.textContent))"
+ab eval "$I.row(1).querySelector('[aria-label=更多]').click()" >/dev/null
+expect "外面摆着的，「更多」里不再写一遍" "!!$I.item('拷贝链接') && !$I.item('在 Chrome 中打开')"
+ab eval "$I.item('拷贝链接').click(); \
+  [...$I.row(1).querySelectorAll('.inbox-acts button')].find((one) => one.textContent === '在 Chrome 中打开').click()" >/dev/null
+expect "点了交给外框开的是这条动态" "$I.sent('chrome').at(-1)?.url === 'https://www.bilibili.com/opus/900000000000000004'"
 ab eval "$P.waiting = [window.__ibGit('odd', { state: 'failed', why: '未能读取项目内容，可在 Chrome 中打开后保存', can_retry: true })]" >/dev/null
 ab set viewport 720 520 >/dev/null
 expect "窗口很窄：原因放不下就在末尾省略，不把「重试」顶出去（防：按钮出了这一栏）" \

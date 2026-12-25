@@ -104,6 +104,7 @@
     "raw": {
       "opus": {
         "id_str": "900000000000000001",
+        "basic": { "comment_type": 11, "comment_id_str": "30000001" },
         "modules": [
           { "module_type": "MODULE_TYPE_TITLE", "module_title": { "text": "想和星空合个影" } },
           {
@@ -139,6 +140,7 @@
     "raw": {
       "opus": {
         "id_str": "900000000000000002",
+        "basic": { "comment_type": 17, "comment_id_str": "900000000000000002" },
         "modules": [
           {
             "module_type": "MODULE_TYPE_AUTHOR",
@@ -216,6 +218,7 @@
     "raw": {
       "opus": {
         "id_str": "900000000000000003",
+        "basic": { "comment_type": 12, "comment_id_str": "30000003" },
         "modules": [
           {
             "module_type": "MODULE_TYPE_TOP",

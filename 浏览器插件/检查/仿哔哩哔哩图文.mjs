@@ -19,8 +19,7 @@ const KINDS = {
 };
 
 /** 评论归在哪一处写在这一条自带的 basic 里：专栏是 12 和专栏自己的编号，动态有 11、17 几种（17 用的就是动态那个十八位的编号，读成数字会不准） */
-const basic = (name, id) => ({ rid_str: "1", ...(name === "column" ? { comment_type: 12, comment_id_str: "30000003" }
-  : { comment_type: 17, comment_id_str: id }) });
+const basic = (name, id) => ({ rid_str: "1", ...samples[name].raw.opus.basic, ...(name === "column" ? {} : { comment_id_str: id }) });
 
 /** 样例里那一条，加上页面上多出来的东西；id 是另起的编号 */
 function onPage(name, id_str = samples[name].raw.opus.id_str) {

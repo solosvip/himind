@@ -149,6 +149,8 @@ import json, sys
 saved = json.load(open(sys.argv[1]))[sys.argv[2]]
 raw = saved["raw"]
 assert saved["root"].get("kind", "video") == "video" and raw["videoData"]["bvid"] == sys.argv[2] and "page" not in raw, ("防：视频动态没存成那条视频", saved)
+if "page_url" in saved:
+    assert saved["page_url"].startswith("https://t.bilibili.com/"), ("防：手机发来的那条动态存好了，收件箱里还留着", saved["page_url"])
 PY
 print -r -- "✓ 哔哩哔哩图文：视频动态存下的是那条视频，和视频页存的是同一条"
 opus_open "/$opus_forward"

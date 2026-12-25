@@ -132,8 +132,9 @@
   const threadOf = (data) => ({ type: 1, oid: String(data?.videoData?.aid || "") });
 
   /** 交给保存流程的：拿到的这一条拼成收件请求；拿不到的说清怎么办。play、captions 是在看的那一集的播放地址、字幕（字幕.js），
-   *  comments 是已经显示出来的评论，notes 是没带到字幕时提示条接着说的话 */
-  function prepare(data, bvid, action, url, capturedAt, { play = null, captions = null, comments = null, notes = {} } = {}) {
+   *  comments 是已经显示出来的评论，notes 是没带到字幕时提示条接着说的话；from 是不在它自己的视频页上存时，在哪一页（视频动态的那一页）：
+   *  手机发来的是那条动态，himind 照它认出存好了 */
+  function prepare(data, bvid, action, url, capturedAt, { play = null, captions = null, comments = null, notes = {}, from = "" } = {}) {
     const video = data?.videoData;
     if (!video || video.bvid !== bvid) return { problem: TEXT.missing };
     const tags = (Array.isArray(data.tags) ? data.tags : []).map((tag) => ({ tag_name: String(tag?.tag_name || "") })).filter((tag) => tag.tag_name);
@@ -146,7 +147,8 @@
       key: bvid,
       memberIds: [bvid],
       payload: protocol.makeCollect({
-        source: SOURCE, kind: "video", action, pageUrl: here ? pageUrl(url) : watchUrl(bvid), rootId: bvid, rootUrl: watchUrl(bvid), raw, capturedAt,
+        source: SOURCE, kind: "video", action, pageUrl: here ? pageUrl(url) : from || watchUrl(bvid), rootId: bvid,
+        rootUrl: watchUrl(bvid), raw, capturedAt,
         play: here && play && { page: here.page, ...play },
       }),
       savedText: (name ? `已保存「${name}」的视频` : "已保存这个视频") + note,

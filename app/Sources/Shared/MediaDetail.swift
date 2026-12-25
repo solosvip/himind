@@ -24,7 +24,7 @@ public enum MediaDetail {
         case login
         /// 没读到：重新保存再试
         case unread
-        /// 在封面上存的，没打开过视频
+        /// 在封面上存的、手机发来 himind 自己去收的（第 10 张）：没打开过视频页
         case unopened
     }
 
