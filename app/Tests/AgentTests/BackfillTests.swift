@@ -191,7 +191,7 @@ import Testing
         try agent.sql("UPDATE files SET state = 'gone' WHERE url LIKE '%missing.jpg'")
         try agent.sql("UPDATE avatars SET state = 'remote'")  // 像导入进来的：头像只记了地址
 
-        #expect(try await state(agent).missing.isEmpty, "总开关关着：不提还有几张没下")
+        #expect(try await state(agent).missing.isEmpty, "总开关关着：不提还有几张没下；Instagram 默认勾着也不把 X 没下的头像算进来（Instagram这条线第 04 张）")
         let plan = try WindowAPI.decoder.decode(BackfillAPI.Plan.self, from: try await send(agent, BackfillAPI.plan, #"{"images": ["x"], "videos": ["x"]}"#).data)
         // 两张图（重复的那张算一件）＋一个头像；资料库里还没有下好的图，图片按每张约 300 KB、头像约 30 KB 估；同一网站 3 件，每件平均 2 秒隔＋1 秒下
         #expect(plan == BackfillAPI.Plan(images: 3, videos: 0, bytes: 630_000, seconds: 9))

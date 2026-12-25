@@ -29,10 +29,10 @@ enum InsContents {
         for (index, one) in post.media.enumerated() {
             let picture = "\(index + 1).webp"
             pictures.append(Contents.File(name: picture, url: InsMedia(code: post.code, key: one.key).address, kind: .image, listed: index == 0,
-                                          preview: one.picture, poster: one.video != nil))
+                                          preview: one.picture, poster: one.video != nil, always: index == 0))
             lines.append(one.video == nil ? "![](图片/\(picture))" : "![视频封面](图片/\(picture))")
             guard let video = names[index] else { continue }
-            videos.append(Contents.File(name: video, url: InsMedia(code: post.code, key: one.key, video: true).address, kind: .video))
+            videos.append(Contents.File(name: video, url: InsMedia(code: post.code, key: one.key, video: true).address, kind: .video, preview: one.video?.url))
             lines.append("![视频](视频/\(video))")
         }
         let files = pictures + videos

@@ -3,7 +3,7 @@ import { autoKeyOf, listedSources, sourceDesc } from './sourceTable';
 
 const off = {
   wechatAutoSave: false, xhsAutoSave: false, douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false,
-  inboxTweetAutoSave: false,
+  inboxTweetAutoSave: false, mediaDownload: { enabled: false, images: ['ins'], videos: [] },
 };
 
 describe('收集页那张总表', () => {
@@ -22,8 +22,14 @@ describe('收集页那张总表', () => {
     expect(autoKeyOf('xhs')).toBe('xhsAutoSave');
   });
 
-  it('还不能存的来源不列（防：Instagram 一整行都是空的）', () => {
+  it('Instagram 那一行说为什么要下载，照它现在的勾写（防：只写存些什么，几天后图没了才知道要下载）', () => {
+    expect(sourceDesc('ins', off)).toBe('视频地址几天后失效，届时无法播放');
+  });
+
+  it('还不能存的来源、正式版里还没露出来的来源不列（防：设置里有 Instagram，网页上却没有按钮）；检查里全列', () => {
     const one = (id: string) => ({ id, images: false, videos: false });
-    expect(listedSources([one('x'), one('ins'), one('web')]).map((source) => source.id)).toEqual(['x', 'web']);
+    const listed = (preview: boolean) => listedSources([one('x'), one('ins'), one('podcast'), one('web')], preview).map((source) => source.id);
+    expect(listed(false)).toEqual(['x', 'web']);
+    expect(listed(true)).toEqual(['x', 'ins', 'web']);
   });
 });

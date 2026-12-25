@@ -72,10 +72,8 @@ public enum SettingsAPI {
             self.init(enabled: enabled, images: sources, videos: sources)
         }
 
-        /// 勾着的（不管总开关）
+        /// 勾着的（不管总开关）；真正在下的是后台的 Library.downloading
         public var ticked: MediaChoice { MediaChoice(images: images, videos: videos) }
-        /// 现在在下的：总开关关着是什么都不下
-        public var downloading: MediaChoice { enabled ? ticked : MediaChoice() }
     }
 
     /// 挑了哪几个来源的图片、哪几个来源的视频（来源编号）：补下载、删掉已下载的也照它说要动哪些

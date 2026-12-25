@@ -4451,6 +4451,12 @@
     "files": 3,
     "undo": 12
   },
+  "mediaRemovedExpiring": {
+    "bytes": 1468006,
+    "expires": true,
+    "files": 1,
+    "undo": 13
+  },
   "stats": {
     "ai": {
       "failed": 6,

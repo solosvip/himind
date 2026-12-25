@@ -19,7 +19,8 @@
 }
 
 .set-source-head { min-height: var(--h-set-row); font: var(--type-caption); color: var(--c-text-2-glass); text-align: center; }
-.set-source-name { display: flex; align-items: center; gap: var(--sp-12); min-width: 0; color: var(--c-icon); }
+/* 上下各留一点：窗口窄、小字折成三四行时，名字不贴着上面那条线 */
+.set-source-name { display: flex; align-items: center; gap: var(--sp-12); min-width: 0; padding: var(--sp-8) 0; color: var(--c-icon); }
 .set-source-cell { display: flex; align-items: center; justify-content: center; }
 
 /* 只有一个勾、没有字：点得到的地方占满那一格，勾还在正中 */

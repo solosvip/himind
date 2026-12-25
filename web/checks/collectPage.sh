@@ -97,9 +97,9 @@ src="((id) => $T.\$('.settings [data-source=\"' + id + '\"]'))"
 src_desc="((id) => $src(id)?.querySelector('.set-desc')?.textContent)"
 auto="((id) => $src(id)?.querySelector('[data-kind-of=auto]'))"
 auto_on="((id) => $auto(id)?.getAttribute('aria-checked') === 'true')"
-expect "一个网站一行，名字、顺序照来源名单，什么都还存不了的 Instagram 不列；每行写存些什么（防：插件能存了，设置里还说不支持）" \
+expect "一个网站一行，名字、顺序照来源名单；每行写存些什么（防：插件能存了，设置里还说不支持）" \
   "JSON.stringify($T.\$\$('.settings [data-source]').map((r) => r.querySelector('.set-label').textContent)) \
-    === JSON.stringify(['X', '公众号', '小绿书', '小红书', '抖音', 'Reddit', 'YouTube', '哔哩哔哩', '网页', 'GitHub']) \
+    === JSON.stringify(['X', '公众号', '小绿书', '小红书', '抖音', 'Reddit', 'YouTube', '哔哩哔哩', 'Instagram', '网页', 'GitHub']) \
   && $src_desc('x') === '推文、推文串、评论、原图' && $src_desc('wechat') === '文章的原版和正文' && $src_desc('xhs') === '图文、视频、显示出来的评论' \
   && $src_desc('reddit') === '帖子、图和视频、评论' && $src_desc('youtube') === '标题、简介、章节、字幕，视频在线播放' && $src_desc('web') === '原版和正文' \
   && $src_desc('bili') === '视频、字幕、动态、专栏、显示出来的评论' \
@@ -233,14 +233,14 @@ next " X 的图片（打开就存那一格没有勾，跳过）" "$at === 'x:ima
 next " X 的视频" "$at === 'x:videos'"
 next "公众号的打开就存：一行从左到右、再下一行" "$at === 'wechat:auto'"
 ab eval "window.__stops = []" >/dev/null
-for i in {1..18}; do
+for i in {1..20}; do
   ab press Tab >/dev/null
   ab eval "window.__stops.push($at)" >/dev/null
 done
-check "接着 18 下依次走完剩下的勾，做不到的格子都跳过，最后到收件箱那一行的开关" \
+check "接着 20 下依次走完剩下的勾，做不到的格子都跳过，最后到收件箱那一行的开关" \
   "window.__stops.join(' ') === 'wechat:images wechat:videos wxnote:images xhs:auto xhs:images xhs:videos \
 douyin:auto douyin:videos reddit:auto reddit:images reddit:videos \
-youtube:auto bili:auto bili:images bili:videos web:images github:images :' && \
+youtube:auto bili:auto bili:images bili:videos ins:images ins:videos web:images github:images :' && \
   document.activeElement === $tweet_switch || (console.log(window.__stops.join(' ')), false)"
 ab eval "window.__stops = []" >/dev/null
 for i in 1 2 3; do  # 中间经过下面几组标题后面的 ⓘ（「下载状态」那一组有时不出来），最多三下

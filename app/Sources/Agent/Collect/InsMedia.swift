@@ -35,6 +35,13 @@ struct InsMedia: Sendable, Equatable {
         return Date(timeIntervalSince1970: Double(seconds)) <= now
     }
 
+    /// files 表里记着的过期了没有，和 isExpired 一个意思：带签名的在 preview 里，oe 是八位十六进制（到 2106 年都是八位），照字比就是照时间比
+    static func lapsed(at now: Date) -> (sql: String, values: [SQLite.Value]) {
+        let from = "instr(replace(preview, '?', '&'), '&oe=')"
+        let sql = "COALESCE(url LIKE '\(page)%' AND \(from) > 0 AND upper(substr(preview, \(from) + 4, 8)) <= ?, 0)"
+        return (sql, [.text(String(Int(now.timeIntervalSince1970), radix: 16, uppercase: true))])
+    }
+
     /// 两个带签名的地址是不是同一张图：签名、服务器会变，文件名不变。头像照它看换没换，不然每存一条都要把同一张头像再下一遍
     static func isSamePicture(_ a: String, _ b: String) -> Bool {
         guard let a = URL(string: a), let b = URL(string: b), a.lastPathComponent.count > 1 else { return false }

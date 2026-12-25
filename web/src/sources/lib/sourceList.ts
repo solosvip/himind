@@ -42,6 +42,9 @@ export interface Source {
   /** 点开的详情要 detail-page-w 那么宽：窗口变窄时先缩列表（到 list-page-min-w）保住它（Reddit 帖子，问答台 cf88 用户选的「宽一点」；
    *  网页的原版，网页这条线第 03 张；公众号的原版是 original，照样这么分） */
   wide?: boolean;
+  /** 图和视频的原地址几天就失效（Instagram这条线第 04 张，和后台 Source.expires 同一个意思）：默认就下载、不看总开关，
+   *  不下载会怎样在设置里说清；没下载的过几天写「未下载，原地址已失效」 */
+  expires?: true;
   /** 还没收过的时候，空页面上告诉你怎么收进来 */
   how: string;
   /** 别的叫法、拼音，空格隔开：⌘K 里打这些也找得到它（第 19 张工单） */
@@ -64,7 +67,19 @@ export const SOURCES: readonly [Source, ...Source[]] = [
     how: '在 Reddit 帖子下面点 himind 的保存按钮，保存的帖子会显示在此处。',
     keys: 'rd reddit',
   },
-  { id: 'ins', name: 'Instagram', icon: 'instagram', look: 'gallery', live: false, word: '帖子', authorTitle: 'Instagram 作者', authorWord: '作者', how: '在 Instagram 上点 himind 的保存按钮，保存的帖子会显示在此处。', keys: 'ins instagram ig' },
+  {
+    id: 'ins',
+    name: 'Instagram',
+    icon: 'instagram',
+    look: 'gallery',
+    live: false,
+    expires: true,
+    word: '帖子',
+    authorTitle: 'Instagram 作者',
+    authorWord: '作者',
+    how: '在 Instagram 上点 himind 的保存按钮，保存的帖子会显示在此处。',
+    keys: 'ins instagram ig',
+  },
   {
     id: 'youtube',
     name: 'YouTube',

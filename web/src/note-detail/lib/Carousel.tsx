@@ -16,7 +16,7 @@ import { addContextEntries, isComposing, layerOpen, Picture, reducedMotion, toke
 import { flipSwipe } from '../../shared';
 import { imageEntries, viewImages, viewerOpen } from '../../viewer';
 import { LivePhoto } from './LivePhoto';
-import { lostLabel, restoreAction, viewImage, type NoteRestore } from './noteLost';
+import { imageSrc, lostLabel, restoreAction, viewImage, type NoteRestore } from './noteLost';
 import { SlideVideo } from './SlideVideo';
 
 /** 放起来的视频自己接着的键（player 的 data-keys，和 app 的 listKeys.ts 认的是同一个） */
@@ -116,9 +116,9 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
             return (
               <div key={k} className="note-slide">
                 <Picture
-                  src={one.src}
+                  src={imageSrc(one, restore)}
                   edge={false}
-                  lostLabel={lostLabel('image', one, action !== null, restore.backup?.damaged)}
+                  lostLabel={lostLabel('image', one, action !== null, restore)}
                   action={action}
                   data-fit={!follow && Math.abs(own - ratio) / ratio > 0.08 ? 'contain' : undefined}
                 />

@@ -49,7 +49,7 @@ export function NoteDetail(props: NoteDetailProps) {
   const note = state.phase === 'ready' ? state.note : null;
   // 只在备份里的图、视频（待定第 163 张）：交给 media-files，右键菜单在点的那一刻照它判有没有「从备份恢复」
   const backup = note?.backup ?? null;
-  const restore = useMemo(() => ({ item: item.id, backup }), [item.id, backup]);
+  const restore = useMemo(() => ({ item: item.id, backup, expires: source?.expires }), [item.id, backup, source]);
   useEffect(() => holdBackup(item.id, backup), [item.id, backup]);
   useEffect(() => () => holdBackup(item.id, null), [item.id]);
   const [late, setLate] = useState(false);

@@ -116,7 +116,7 @@ function Viewer({ viewing, shell }: { viewing: Viewing; shell: Shell }) {
       {image.src === null || (failed === index && (image.remote || restore)) ? (
         <Picture
           src={null}
-          lostLabel={image.src !== null && !image.remote ? LOCAL_LOST_LABEL : unavailableLabel('image')}
+          lostLabel={image.lost ?? (image.src !== null && !image.remote ? LOCAL_LOST_LABEL : unavailableLabel('image'))}
           action={restore}
           className="qv-lost"
           style={sized(image)}

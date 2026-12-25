@@ -10,9 +10,16 @@ import Testing
     static let folder = "收藏/Instagram/@madeup_harbor/2026-12-15 港口的清晨。"
     let taken = F.Taken()
 
+    /// 去掉下载的勾：这里只看收进来的样子，不等下载（第一张图照旧去下，检查里不上网、下不成；下载在 InsMediaTests）
+    private func start() async throws -> TestAgent {
+        let agent = try await TestAgent.start(downloadMedia: false)
+        try await agent.agent.library.setMediaDownload(.init(enabled: false, sources: []))
+        return agent
+    }
+
     @Test("收成一条：作者编号、账号；原文链接是帖子页；图和视频记不会变的编号，视频排在全部图后面")
     func collects() async throws {
-        let agent = try await TestAgent.start(downloadMedia: false)
+        let agent = try await start()
         defer { agent.stop() }
         let reply = try await agent.post("/v1/collect", F.collect(raw: taken.mixed()))
         #expect(reply.status == 200 && reply.body["status"].string == "accepted", "\(reply.body)")
@@ -31,7 +38,7 @@ import Testing
 
     @Test("和看的人有关的不存：赞没赞过、存没存过、关没关注作者、统计记号、分享的人的记号（防：资料库里留下账号的痕迹）")
     func keepsOnlyThePost() async throws {
-        let agent = try await TestAgent.start(downloadMedia: false)
+        let agent = try await start()
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", F.collect(raw: taken.mixed()))
         let folder = try #require(try agent.items().first?["folder"]?.text)
@@ -43,7 +50,7 @@ import Testing
 
     @Test("内容.md：作者连账号、地点、合作的账号、话题一个只写一遍；图和视频照先后；评论连回复，作者回的标出来，没展开的几条写明")
     func contents() async throws {
-        let agent = try await TestAgent.start(downloadMedia: false)
+        let agent = try await start()
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", F.collect(raw: taken.mixed()))
         let folder = try #require(try agent.items().first?["folder"]?.text)
@@ -83,7 +90,7 @@ import Testing
 
     @Test("列表那张卡片：第一张图、几张、点赞和评论数；短视频是封面、时长（从分轨清单里读）、播放数，原文链接是 /reel/")
     func listCard() async throws {
-        let agent = try await TestAgent.start(downloadMedia: false)
+        let agent = try await start()
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", F.collect(raw: taken.mixed()))
         func first() async throws -> WindowAPI.Item {
@@ -92,7 +99,7 @@ import Testing
         let card = try await first()
         #expect(card.lead == F.text && card.noteCount == 3 && card.authorName == "虚构的港口")
         #expect(card.stats?.likes == 3_400 && card.stats?.replies == 12 && card.duration == nil)
-        #expect(card.media.map { [$0.width, $0.height] } == [[1080, 1350]] && card.media.first?.thumb == taken.url("/photo/1080x1350.jpg"))
+        #expect(card.media.map { [$0.width, $0.height] } == [[1080, 1350]])
 
         _ = try await agent.post("/v1/collect", F.collect("refresh", raw: taken.reel()))
         let reel = try await first()
@@ -104,7 +111,7 @@ import Testing
 
     @Test("图文详情：没下的图给带签名的地址（防：给了帖子网址，一张都看不见）；短视频另给视频；评论连回复")
     func note() async throws {
-        let agent = try await TestAgent.start(downloadMedia: false)
+        let agent = try await start()
         defer { agent.stop() }
         func note() async throws -> NoteAPI.Reply {
             let id = try #require(try agent.rows("SELECT id FROM items").first?.first?.integer)
@@ -117,7 +124,7 @@ import Testing
         #expect(several.images.map { $0.video?.file } == [nil, "4.mp4", nil], "防：夹着的视频只剩一张不会动的封面")
         #expect(several.images[1].video?.src == taken.url("/vid/720x1280/a.mp4") && several.images[1].video?.state == .remote)
         #expect(several.images.map(\.src) == ["/photo/1080x1350.jpg", "/photo/720x1280.jpg", "/photo/1080x1080.jpg"].map { taken.url($0) })
-        #expect(several.images.map(\.file) == ["1.webp", "2.webp", "3.webp"] && several.images.allSatisfy { $0.state == .remote })
+        #expect(several.images.map(\.file) == ["1.webp", "2.webp", "3.webp"] && several.images.dropFirst().allSatisfy { $0.state == .remote })
         #expect(several.total == 12 && several.comments.map(\.name) == ["madeup_reader", "madeup_passer"])
         let asked = try #require(several.comments.first), answer = try #require(asked.replies?.first)
         #expect(asked.more == 2 && asked.likes == 3 && !asked.byAuthor && answer.byAuthor && answer.likes == nil && answer.text == "虚构港，早上去")
@@ -131,7 +138,7 @@ import Testing
 
     @Test("重新抓取照这次的换；评论一条都没显示出来的留着上一回的（防：没往下翻就点了更新，存过的评论没了）")
     func refresh() async throws {
-        let agent = try await TestAgent.start(downloadMedia: false)
+        let agent = try await start()
         defer { agent.stop() }
         _ = try await agent.post("/v1/collect", F.collect(raw: taken.mixed()))
         let edited = taken.post([taken.photo("7000000000000000011", "/photo/1080x1350.jpg")], text: "改过的正文", comments: [])
@@ -144,7 +151,7 @@ import Testing
 
     @Test("拒收：快拍、种类不对、编号对不上、有一张没读到、短视频没读到视频、没有作者；什么都不存")
     func refuses() async throws {
-        let agent = try await TestAgent.start(downloadMedia: false)
+        let agent = try await start()
         defer { agent.stop() }
         let photo = taken.photo("7000000000000000011", "/photo/1080x1350.jpg")
         var blank = photo, still = taken.video("7000000000000000012", cover: "/photo/720x1280.jpg", "/vid/720x1280/a.mp4")

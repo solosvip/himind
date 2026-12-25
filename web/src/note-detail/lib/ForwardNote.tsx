@@ -94,7 +94,7 @@ function Card({ card, shell, restore }: { card: NoteCard; shell: Shell; restore:
     <div className="note-origin-card">
       {cover && (
         <span className="note-origin-cover">
-          <Picture src={cover.src} lostLabel={lostLabel('image', cover, action !== null, restore.backup?.damaged)} action={action} />
+          <Picture src={cover.src} lostLabel={lostLabel('image', cover, action !== null, restore)} action={action} />
           {card.duration && <span className="note-origin-time">{card.duration}</span>}
         </span>
       )}

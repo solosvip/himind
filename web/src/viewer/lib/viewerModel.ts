@@ -10,6 +10,8 @@ export interface ViewImage {
   src: string | null;
   /** 从原网站看的：打不开画「原图已不可访问」，存不了原尺寸图（导出是媒体下载第 04 张）；不写是本机存的 */
   remote?: boolean;
+  /** 没有地址时替换图上写什么；不写是「原图已不可访问」（没下载、原地址过了期的写「未下载，原地址已失效」，Instagram这条线第 04 张） */
+  lost?: string;
   /** 原图多大（不知道是 0，等图下好了照图本身的算） */
   width: number;
   height: number;

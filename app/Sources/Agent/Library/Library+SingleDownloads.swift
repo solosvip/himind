@@ -55,6 +55,7 @@ extension Library {
             hold(place, as: heldFile(one.file, in: removal.held))
         }
         let items = Array(Set(former.map(\.file.item))).sorted()
+        if removed.files > 0, try database.singles.count(items, from: sources.filter(\.expires).map(\.id)) > 0 { removed.expires = true }
         for item in items { relinkContents(item: item) }
         changes.record(items)
         // 画面那几段当场不要了（字的照用，不用重算）

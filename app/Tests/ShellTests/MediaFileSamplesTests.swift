@@ -12,6 +12,8 @@ extension WindowMessageSamplesTests {
                                    videos: .init(done: 0, waiting: 1, failed: 0, remote: 1, gone: 1, exportOnly: 2), converter: true, reason: "无法连接网络")
         #expect(try written(state) == json(sample("mediaState")))
         #expect(try written(Undoable(MediaAPI.Removed(files: 3, bytes: 4_404_019), undo: 12)) == json(sample("mediaRemoved")))
+        let expiring = Undoable(MediaAPI.Removed(files: 1, bytes: 1_468_006, expires: true), undo: 13)
+        #expect(try written(expiring) == json(sample("mediaRemovedExpiring")), "Instagram 的：原地址几天就失效（Instagram这条线第 04 张）")
         let wanted: [String: MediaAPI.Target] = [
             "requestMediaState": .init(ids: [7, 8]), "downloadMedia": .init(ids: [7]), "removeMedia": .init(ids: [7], file: "2.jpg"),
         ]

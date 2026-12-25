@@ -37,7 +37,7 @@ export function VideoBox({ shell, item, video, cover, tone, label, name, restore
   const [broken, setBroken] = useState<string | null>(null);
   const files = { video: video?.file, image: cover?.file };
   const action = restoreAction(restore, files);
-  const lost = video && (video.state === 'gone' || broken === video.src) ? lostLabel('video', video, action !== null, restore.backup?.damaged) : undefined;
+  const lost = video && (video.state === 'gone' || broken === video.src) ? lostLabel('video', video, action !== null, restore) : undefined;
   const one = video ? { item, name: video.file } : undefined;
   const [state, setState] = useFileState(shell, one, video?.state ?? 'remote');
   const run = one && {

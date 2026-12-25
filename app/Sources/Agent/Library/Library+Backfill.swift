@@ -31,7 +31,7 @@ extension Library {
 
     /// 要补多少（弹窗问「补不补」用，不改什么）
     func backfillPlan(_ choice: SettingsAPI.MediaChoice) throws -> BackfillAPI.Plan {
-        let missing = try database.backfill.missing(choice)
+        let missing = try database.backfill.missing(choice, at: now())
         let bytes = Int64(missing.images) * (try averageImageBytes()) + Int64(missing.avatars) * Self.estimatedAvatarBytes
             + missing.videoBytes + Int64(missing.videosUnknown) * Self.estimatedVideoBytes
         return BackfillAPI.Plan(images: missing.images + missing.avatars, videos: missing.videos, bytes: bytes,
@@ -100,7 +100,7 @@ extension Library {
             record = BackfillRecord()
             try saveBackfill(record)
         }
-        let missing = try backfillPlan(try mediaDownload().downloading)
+        let missing = try backfillPlan(Self.downloading(try mediaDownload()))
         let shown: BackfillAPI.State.Phase
         var until: Date? = nil
         switch (remaining, record.paused, restingUntil) {

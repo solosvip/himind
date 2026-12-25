@@ -74,7 +74,7 @@ export function PhotoBig({ shell, layer, area, root, onGone }: PhotoBigProps) {
   const sharp = useSharp(src, enter === 'cut', backup === null);
   const restore = { item: item.id, backup };
   const action = restoreAction(restore, {});
-  const lost = sharp.phase === 'failed' ? lostLabel('image', { src, state: 'done' }, action !== null, backup?.damaged) : undefined;
+  const lost = sharp.phase === 'failed' ? lostLabel('image', { src, state: 'done' }, action !== null, restore) : undefined;
   return (
     <div
       ref={box}

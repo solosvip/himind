@@ -109,7 +109,9 @@ import Testing
 
         phone.put("https://www.bilibili.com/video/av170001")
         try await P.waitUntil { phone.texts.isEmpty }
-        #expect(try await Self.waiting(agent).isEmpty, "收过的 av 号再发来，认得出存过了")
+        // av 号要再问一回网站才知道是哪一条：刚收走时还在收件箱里，问完才划掉
+        try await P.waitUntil { try await Self.waiting(agent).isEmpty }
+        #expect(try Self.saved(agent) == ["BV1Fake00001", "BV1Fake00002"], "收过的 av 号再发来，认得出存过了，不另存一条")
     }
 
     @Test("收不了的写明原因留在收件箱里，不耽误后面的；不登录拿不到的不给「重试」，只问一回")

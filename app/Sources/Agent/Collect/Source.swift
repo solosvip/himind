@@ -22,6 +22,9 @@ struct Source: Sendable, Equatable {
     var local = false
     /// 下图时带上是从哪个网站来的（Referer），和浏览器里看那一页时一样：不少网站的图没有它就不给（普通网页，网页这条线第 02 张）
     var sendsReferer = false
+    /// 图和视频的原地址几天就失效（Instagram这条线第 04 张）：不下就等于过几天没了，所以默认就下，不看设置「下载媒体」的总开关，
+    /// 只看它自己那两格（Library+MediaDownload）；过了期还没下的，详情写明，补下载也不算它。网页的来源名单里也写着这一条（sourceList 的 expires）
+    var expires = false
     let adapter: any SourceAdapter
 
     /// 插件说的平台编号
@@ -56,8 +59,9 @@ struct Source: Sendable, Equatable {
     /// 图文别的图照设置「下载媒体」下（第 05 张），没下的看的时候在线取；视频也照它下（第 06 张，BiliVideoFile），没下的在 himind 里放不了
     static let bili = Source(id: "bili", folder: "哔哩哔哩", images: true, videos: true, remoteUntilStored: true, sendsReferer: true, adapter: BiliAdapter())
     /// Instagram 的帖子（Instagram这条线第 02 张）：单张图、多张图、短视频。图和视频记帖子的网址加这一张的编号（InsMedia），
-    /// 照设置「下载媒体」下，下的时候换成带签名的地址；带签名的几天就失效，没下的过几天在 himind 里就看不到了
-    static let ins = Source(id: "ins", folder: "Instagram", images: true, videos: true, remoteUntilStored: true, adapter: InsAdapter())
+    /// 下的时候换成带签名的地址；带签名的几天就失效，没下的过几天在 himind 里就看不到了，所以默认就下（第 04 张）。
+    /// 第一张图不管设置都下：去掉勾的，列表和详情里也还有一张封面
+    static let ins = Source(id: "ins", folder: "Instagram", images: true, videos: true, remoteUntilStored: true, expires: true, adapter: InsAdapter())
     /// 普通网页（网页这条线第 02 张）：正文的图照设置「下载媒体」下，没下的看的时候从原网站取
     static let web = Source(id: "web", folder: "网页", images: true, remoteUntilStored: true, sendsReferer: true, adapter: WebAdapter())
     /// GitHub 的项目（GitHub这条线第 02 张）：资料、说明书全文、封面。封面不管设置都下，说明书里的图照设置「下载媒体」下、没下的看的时候在线取
@@ -169,6 +173,8 @@ struct DetailLookup: Sendable {
     var transcribing: [String: ItemDetail.Transcript] = [:]
     /// 资料库的时区（检查里固定成上海）：详情里要写成字的时间照它写（小红书评论的日期）
     var timeZone: TimeZone = .current
+    /// 资料库的「现在」：原地址过没过期照它看（Instagram）
+    var now = Date()
     /// 多集的哔哩哔哩视频：窗口要看第几集（nil 是存的时候在看的），和正在下的那几集下到百分之几
     var part: Int? = nil
     var downloading: @Sendable (BiliPart) -> Int? = { _ in nil }
