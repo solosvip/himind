@@ -148,7 +148,8 @@ export const SOURCES: readonly [Source, ...Source[]] = [
     icon: 'bilibili',
     look: 'video',
     live: true,
-    word: '视频',
+    // 视频、动态、专栏都在这一栏
+    word: '内容',
     authorTitle: '哔哩哔哩作者',
     authorWord: '作者',
     how: '在哔哩哔哩点 himind 的保存按钮，保存的视频、动态和专栏会显示在此处。',

@@ -1,6 +1,7 @@
 # 网页检查：哔哩哔哩的动态、专栏打开以后的评论（哔哩哔哩这条线第 09 张；browserCheck.sh 拼进来跑，自己开页、用 browserCheck.sh 里的 open_shell 和 $S）。
 # 置顶的标「置顶」、UP 主回的标「UP 主」；评论里的图一格格排着、点开看大图；存下的回复缩在被回的那条下面；没存下来的写还有几条；
-# 标题写一共多少条、存了多少条。没有评论的不露这一块。每个 ✓ 后面写着它防什么问题。
+# 标题写一共多少条、存了多少条。没有评论的不露这一块。
+# 没有图的动态：字写在卡片上图那一块里；没有标题的点开不把正文当大标题再写一遍（待定第 254 张）。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 open_shell "?sources=all"
 ab eval "$(cat <<'JS'
@@ -11,6 +12,7 @@ window.__bn = (() => {
   const box = (el) => el?.getBoundingClientRect();
   const card = (id) => $(`.list-pane [data-item-id="${id}"]`);
   const pic = (k, w, h, name) => ({ src: F().picture(k, w, h), width: w, height: h, file: name, state: 'done' });
+  const said = `今晚八点抬头往东南看，最亮的那颗是木星。\n${'编的一段很长的话，讲的是怎么找到它旁边的土星，'.repeat(4)}`;
   const comments = [
     { name: '编的 UP 主', avatar: null, text: '木料尺寸写在第三张图里了 [doge]', time: '2026-12-20 杭州', likes: 126, self: true, pinned: true },
     { name: '刨花飞舞', avatar: null, text: '照着做了一个，榫头紧了半毫米，\n泡了一夜才敲进去。', time: '2026-12-21 上海', likes: 34, self: false, more: 5,
@@ -25,10 +27,27 @@ window.__bn = (() => {
   const add = (lead, given) => {
     const id = F().add({ authorHandle: '编的 UP 主', lead, wire: {
       source: 'bili', url: 'https://www.bilibili.com/opus/900000000000000009', author_id: '1009', author_name: '编的 UP 主',
-      avatar: null, note_count: 2, stats: { likes: 3400, replies: 61, reposts: 5, views: null },
-      media: [{ kind: 'image', width: 1200, height: 1600, thumb: F().picture(80, 1200, 1600) }] } });
+      avatar: null, note_count: given.images?.length ?? 2, stats: { likes: 3400, replies: 61, reposts: 5, views: null },
+      media: given.images ? [] : [{ kind: 'image', width: 1200, height: 1600, thumb: F().picture(80, 1200, 1600) }] } });
     F().putNote({ id, text: '小凳子做完了，图纸在第三张', images: [pic(80, 1200, 1600, '1.webp'), pic(84, 1600, 1200, '2.webp')], ...given });
     return id;
+  };
+  // 没有图的那张卡片：字在图那一块里、靠左下、最多四行、不压着右上角的星；图那一块和有图的一样大；底下只有谁和什么时候
+  const words = (id, other) => {
+    const near = (a, b) => Math.abs(a - b) < 0.6, one = card(id), room = one.querySelector('.card-img'), said = one.querySelector('.card-words');
+    const [a, b, c, meta] = [room, card(other).querySelector('.card-img'), said, one.querySelector('.card-meta')].map(box);
+    const line = parseFloat(getComputedStyle(said).lineHeight), star = box(one.querySelector('.card-star'));
+    const wrong = {
+      '图那一块和旁边有图的不一样大': !near(a.width, b.width) || !near(a.height, b.height),
+      '还画着空的图、播放圆': Boolean(one.querySelector('.picture, .card-play, .card-dur, .card-count')),
+      '底下又写了一遍': Boolean(one.querySelector('.card-title')),
+      '字没有离边 16': !near(c.left - a.left, 16) || !near(a.right - c.right, 16) || !near(a.bottom - c.bottom, 16),
+      '字不是四行': !near(c.height, line * 4),
+      '字压着星': !star || c.top < star.bottom,
+      '谁和什么时候那一行离得不对': !near(meta.top - a.bottom, 8) || !near(box(one).bottom, meta.bottom),
+    };
+    const found = Object.keys(wrong).filter((key) => wrong[key]);
+    return found.length === 0 || JSON.stringify({ found, room: [a.width, a.height], said: [c.left - a.left, c.top - a.top, c.height], star: star?.bottom });
   };
   // 第几条评论（回复不算）；它下面的第几条回复
   const top = (n) => dd('.note-cmts > .note-cmt')[n];
@@ -56,21 +75,38 @@ window.__bn = (() => {
     return found.length === 0 || JSON.stringify({ found, body, faces: under.map((el) => [L(face(el)), mid(face(el)), mid(name(el))]),
       pics: pics.map((r) => [r.left, r.top, r.width]) });
   };
-  return { d, dd, box, card, comments, add, top, reply, text, marks, layout };
+  return { d, dd, box, card, comments, add, top, reply, text, marks, layout, words, said };
 })();
 JS
 )" >/dev/null
 N=window.__bn
 
 plain=$(ab eval "$N.add('没有评论的那条', {})")
+words=$(ab eval "$N.add($N.said, { text: $N.said, images: [] })")
 note=$(ab eval "$N.add('做一只小凳子', { comments: $N.comments, total: 61 })")
 expect "左栏出来「哔哩哔哩」（检查自己的准备）" "!!$S.\$('.sb-nav [data-source=\"bili\"]')"
 ab eval "$S.\$('.sb-nav [data-source=\"bili\"]').click()" >/dev/null
-expect "两条动态都在卡片墙里（检查自己的准备）" "!!$N.card($plain) && !!$N.card($note)"
+expect "几条动态都在卡片墙里（检查自己的准备）" "!!$N.card($plain) && !!$N.card($note) && !!$N.card($words)"
+check "顶上写「全部内容」（防：写成「全部视频」，里面还有动态和专栏）" "$S.title() === '全部内容' || $S.title()"
+
+ab eval "window.__fakeShell.mark([$words], { starred: true })" >/dev/null
+expect "没有图的动态：字写在图那一块里，和旁边的一样大，底下不再写一遍，不压着星（防：一块空的浅灰，像图没加载出来）" "$N.words($words, $plain)"
+ab set viewport 1100 900 >/dev/null
+expect "换个窗口宽：列宽变了还是对得齐" "$N.words($words, $plain)"
+ab set viewport 1440 900 >/dev/null
+ab eval "$N.card($words).click()" >/dev/null
+expect "没有标题的动态：点开只有正文，照原样分行（防：同一段字先当大标题写一遍）" \
+  "$N.d('.note-text')?.textContent === $N.said && !$N.d('.note-title') && $N.dd('.note-slide').length === 0"
+ab set viewport 1100 900 >/dev/null
+expect "没有图的动态：宽窗口里字停在正中一栏（防：照左图右字排，字挤在左边、右边空一大片）" \
+  "(() => { const a = $N.box($N.d('.note-text')), b = $N.box($S.\$('.detail-pane')), sides = [a.left - b.left, b.right - a.right];
+    return (Math.abs(sides[0] - sides[1]) < 1 && a.width > 600) || JSON.stringify([...sides, a.width]); })()"
+ab set viewport 1440 900 >/dev/null
 
 ab eval "$N.card($plain).click()" >/dev/null
 expect "没存到评论的：字和图照常，评论那一块不出来（防：写着「共 0 条评论」）" \
-  "$N.d('.note-text')?.textContent.startsWith('小凳子做完了') && $N.dd('.note-slide').length === 2 && !$N.d('.note-cmts')"
+  "$N.d('.note-title')?.textContent === '没有评论的那条' && $N.d('.note-text')?.textContent.startsWith('小凳子做完了') && $N.dd('.note-slide').length === 2 \
+  && !$N.d('.note-cmts')"
 
 ab eval "$N.card($note).click()" >/dev/null
 expect "评论的标题写一共多少条，旁边写存了多少条，回复也算（防：61 条只存了 6 条，看着像全在）" \

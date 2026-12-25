@@ -31,6 +31,11 @@ describe('estimateWallCard', () => {
   it('标题最多两行（防长标题估出好几行、卡片之间空出一大截）', () => {
     expect(estimateWallCard(card(1000, 1000, '很'.repeat(80)), 250, m, gallery)).toBe(250 + fixed + 44);
   });
+  it('一张图都没有的：字写在图那一块里，底下只有谁和什么时候那一行（防估高了，下面空出一截）', () => {
+    const title = '很'.repeat(80);
+    const words = { id: 4, lead: title, categories: [], note: { title, cover: null, count: 0, likes: null, video: null } } as unknown as Item;
+    expect(estimateWallCard(words, 320, m, { look: 'video' })).toBe(180 + 8 + 20);
+  });
   it('视频照 16:9，竖屏的照 3:4；抖音的图文作品也照墙的比例，不照自己的图（防一排里高低不齐）', () => {
     expect(estimateWallCard(movie, 320, m, { look: 'video' })).toBe(180 + fixed + 22);
     expect(estimateWallCard(movie, 180, m, { look: 'video', tall: true })).toBe(240 + fixed + 22);

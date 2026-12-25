@@ -1,11 +1,11 @@
 // 图墙里一张没画出来以前估它多高（卡片墙先按估的摆，画出来以后量真实的）。照 wallCard.css 的样子一段段加：
-// 图（图文照原图的比例、夹在 3:4 和 4:3 之间，视频 16:9，竖屏的 3:4）、标题（按字估，最多两行）、谁和什么时候那一行。
+// 图（图文照原图的比例、夹在 3:4 和 4:3 之间，视频 16:9，竖屏的 3:4）、标题（按字估，最多两行；没有图的写在图那一块里，底下没有）、谁和什么时候那一行。
 import type { Item } from '../../bridge';
 import { tokenPx, tokenText } from '../../parts';
 import type { Source } from '../../sources';
 import { textWidth } from '../../tweet';
 import { lineCount } from '../../projects';
-import { cardRatio, cardTitle } from './WallCard';
+import { cardRatio, cardTitle, onlyWords } from './WallCard';
 
 export interface CardMetrics {
   title: { line: number; char: number; above: number; below: number };
@@ -17,6 +17,7 @@ export interface CardMetrics {
 
 export function estimateWallCard(item: Item, colW: number, m: CardMetrics, source: Pick<Source, 'look' | 'tall'>): number {
   const ratio = source.look === 'gallery' ? cardRatio(item) : source.tall ? 3 / 4 : 16 / 9;
+  if (onlyWords(item)) return colW / ratio + m.title.above + m.meta;
   const perLine = Math.max(1, colW / Math.max(1, m.title.char));
   const lines = Math.min(2, Math.max(1, Math.ceil(textWidth(cardTitle(item)) / perLine)));
   return colW / ratio + m.title.above + lines * m.title.line + m.title.below + m.meta;
