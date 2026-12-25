@@ -15,7 +15,9 @@ public enum PhoneAPI {
     public static let restoreWaiting = "/v1/phone/waiting/restore"
     /// POST 没收成的、停着的再试一回（只有 himind 自己去收的有，GitHub这条线第 05 张）：正文 {"url": "…"}，回改完的 Waiting
     public static let retryWaiting = "/v1/phone/waiting/retry"
-    public static let paths: Set<String> = [inbox, waiting, removeWaiting, restoreWaiting, retryWaiting]
+    /// POST 在窗口里贴的 GitHub 项目网址（GitHub这条线第 12 张）：和手机发来的走同一条队，正文 {"url": "…"}，回改完的 Waiting；不是项目主页的 400
+    public static let addWaiting = "/v1/phone/waiting/add"
+    public static let paths: Set<String> = [inbox, waiting, removeWaiting, restoreWaiting, retryWaiting, addWaiting]
 
     /// 提醒事项里放链接的那个列表叫什么：后台建它、看它，快捷指令（工具/做快捷指令.py）往里加
     public static let listName = "himind"
@@ -76,6 +78,8 @@ public enum PhoneAPI {
         case telegram
         /// 跟着 GitHub 星标没收成的（GitHubStarsAPI，GitHub这条线第 07 张）
         case stars
+        /// 在窗口里贴的网址（GitHub这条线第 12 张）
+        case window
     }
 
     /// himind 自己去收的一条走到哪了（GitHub这条线第 05 张：GitHub 的项目）

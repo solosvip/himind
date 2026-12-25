@@ -63,6 +63,10 @@ describe('收件箱那一页', () => {
         source: 'github', url: links[6]!.url, receivedAt: new Date('2026-11-13T02:00:00Z'), from: 'GitHub 星标', site: null,
         fetch: { state: 'failed', why: '项目不存在，或已设为私密', until: null, canRetry: true },
       },
+      {
+        source: 'github', url: links[7]!.url, receivedAt: new Date('2026-11-12T02:00:00Z'), from: 'GitHub 首页', site: null,
+        fetch: { state: 'queued', why: null, until: null, canRetry: false },
+      },
     ]);
     expect(parseWaiting({ links: [] })).toEqual([]);
     const fetch = { state: 'paused', why: '为什么', can_retry: false };
@@ -81,8 +85,9 @@ describe('收件箱那一页', () => {
     void shell.phone.removeWaiting(url);
     void shell.phone.restoreWaiting(url);
     void shell.phone.retryWaiting(url);
+    void shell.phone.addWaiting('https://github.com/made-up-author/fourth-lamp');
     void shell.phone.openInChrome(url);
-    const wanted = [web.requestWaiting, web.removeWaiting, web.restoreWaiting, web.retryWaiting, web.openInChrome];
+    const wanted = [web.requestWaiting, web.removeWaiting, web.restoreWaiting, web.retryWaiting, web.addWaiting, web.openInChrome];
     const mine = sent.slice(-wanted.length);
     for (const [at, one] of wanted.entries()) expect({ ...mine[at], id: one.id }).toEqual(one);
   });

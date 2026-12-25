@@ -72,7 +72,7 @@ const even = (n: number) => n - (n % 2);
 const columnsIn = (width: number, { min, gapX }: TierSize) => Math.floor((width + gapX) / (min + gapX));
 
 /** 这一档在这么宽里排不下两列就换小一档（开着详情时墙会变窄） */
-function fitting(tier: 's' | 'm' | 'l', width: number, sizes: WallSizes): 's' | 'm' | 'l' {
+export function fitting(tier: 's' | 'm' | 'l', width: number, sizes: WallSizes): 's' | 'm' | 'l' {
   if (tier === 'l' && columnsIn(width, sizes.tiers.l) < 2) return fitting('m', width, sizes);
   return tier === 'm' && columnsIn(width, sizes.tiers.m) < 2 ? 's' : tier;
 }

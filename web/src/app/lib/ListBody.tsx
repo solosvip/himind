@@ -3,6 +3,7 @@
 import type { Authors } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
 import { shownCategories, type Categories } from '../../categories';
+import type { InboxHandle } from '../../inbox';
 import { ItemList, type FeedState, type ItemsFeed, type RowActions } from '../../item-list';
 import { categoryPage, navGo, sourcePage, unsortedPage } from '../../nav';
 import { isHomeFeed, ProjectHome } from '../../project-home';
@@ -36,6 +37,7 @@ export interface ListBodyProps {
   authors: Authors;
   found: Header['found'];
   semantic: boolean;
+  inbox: InboxHandle;
   onEmpty(): void;
   onViewing(id: number): void;
   width: number;
@@ -72,6 +74,7 @@ export function ListBody(props: ListBodyProps) {
         feed={feed}
         categories={categories.list ?? []}
         semantic={props.semantic}
+        inbox={props.inbox}
         onSelect={(id) => {
           browse.select(id);
           browse.list.current?.reveal(id);

@@ -141,6 +141,7 @@
   "/v1/phone/telegram/remove",
   "/v1/phone/telegram/token",
   "/v1/phone/waiting",
+  "/v1/phone/waiting/add",
   "/v1/phone/waiting/remove",
   "/v1/phone/waiting/restore",
   "/v1/phone/waiting/retry",

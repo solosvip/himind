@@ -7,7 +7,7 @@ import { showToast } from '../../parts';
 import { memoryYieldText } from '../../shared';
 import type { HomeQuery, Similar } from './derive';
 import { createFinder, indexWords, termsOf, type Finder, type Words } from './match';
-import { parseProjectLink } from './link';
+import { parseAddress } from './link';
 import { parseTimeCue } from './timeCue';
 
 const SOURCE = 'github';
@@ -144,7 +144,7 @@ function createHomeData(shell: Shell): HomeData {
   let timer: ReturnType<typeof setTimeout> | undefined;
   function seek() {
     const { text } = state.query;
-    const rest = parseProjectLink(text) ? '' : parseTimeCue(text, new Date()).rest.trim();
+    const rest = parseAddress(text) ? '' : parseTimeCue(text, new Date()).rest.trim();
     const wanted = semantic && rest.length >= 2 && termsOf(rest).length ? rest : '';
     if (wanted === state.similar.text) return;
     clearTimeout(timer);

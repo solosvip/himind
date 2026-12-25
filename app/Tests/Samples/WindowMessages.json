@@ -1420,6 +1420,13 @@
       "path": "/v1/phone/waiting/retry",
       "body": "{\"url\":\"https://mp.weixin.qq.com/s/AbCdEf_GhIjKlMnOpQrStU\"}"
     },
+    "addWaiting": {
+      "type": "request",
+      "id": 995,
+      "method": "POST",
+      "path": "/v1/phone/waiting/add",
+      "body": "{\"url\":\"https://github.com/made-up-author/fourth-lamp\"}"
+    },
     "requestStars": {
       "type": "request",
       "id": 963,
@@ -4733,6 +4740,13 @@
         "source": "github",
         "url": "https://github.com/made-up-author/third-lamp",
         "via": "stars"
+      },
+      {
+        "fetch": { "can_retry": false, "state": "queued" },
+        "received_at": "2026-11-12T02:00:00Z",
+        "source": "github",
+        "url": "https://github.com/made-up-author/fourth-lamp",
+        "via": "window"
       }
     ]
   },

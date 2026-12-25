@@ -14,6 +14,8 @@ export const REMOVE_WAITING_PATH = '/v1/phone/waiting/remove';
 export const RESTORE_WAITING_PATH = '/v1/phone/waiting/restore';
 /** 没收成的、停着的再试一回（只有 himind 自己去收的有） */
 export const RETRY_WAITING_PATH = '/v1/phone/waiting/retry';
+/** 在窗口里贴的 GitHub 项目网址：和手机发来的走同一条队（GitHub这条线第 12 张） */
+export const ADD_WAITING_PATH = '/v1/phone/waiting/add';
 /** 系统设置 › 隐私与安全性 › 提醒事项（外框只认这一个系统设置的地址） */
 export const PRIVACY_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders';
 
@@ -52,7 +54,7 @@ export interface WaitingLink {
   source: string;
   url: string;
   receivedAt: Date;
-  from: 'iPhone' | 'Telegram' | 'GitHub 星标';
+  from: 'iPhone' | 'Telegram' | 'GitHub 星标' | 'GitHub 首页';
   /** 哪个网站（只有网页有，短链接写它跳到的网站）；别的来源是 null */
   site: string | null;
   /** himind 自己去收的走到哪了；要在 Chrome 里打开的是 null */
@@ -69,6 +71,8 @@ export interface PhoneApi {
   removeWaiting(url: string): Promise<Result<WaitingLink[]>>;
   restoreWaiting(url: string): Promise<Result<WaitingLink[]>>;
   retryWaiting(url: string): Promise<Result<WaitingLink[]>>;
+  /** 收一个 GitHub 项目（贴的网址）；已经收过的不进名单 */
+  addWaiting(url: string): Promise<Result<WaitingLink[]>>;
   openInChrome(url: string): Promise<Result<true>>;
   bot(): Promise<Result<TelegramBot>>;
   connect(token: string): Promise<Result<TelegramBot>>;
@@ -78,7 +82,7 @@ export interface PhoneApi {
 
 const optionalText = (value: unknown) => (value === undefined || value === null ? null : typeof value === 'string' && value ? value : undefined);
 
-const FROM = { inbox: 'iPhone', telegram: 'Telegram', stars: 'GitHub 星标' } as const;
+const FROM = { inbox: 'iPhone', telegram: 'Telegram', stars: 'GitHub 星标', window: 'GitHub 首页' } as const;
 
 /** 没有的是 null，读不懂的是 undefined */
 function parseFetch(body: unknown): WaitingFetch | null | undefined {
@@ -98,7 +102,7 @@ export function parseWaiting(body: unknown): WaitingLink[] | null {
   for (const one of body.links as unknown[]) {
     if (!isFields(one) || typeof one.source !== 'string' || typeof one.url !== 'string' || !/^https?:\/\//.test(one.url)) return null;
     const receivedAt = parseTime(one.received_at);
-    const from = one.via === 'inbox' || one.via === 'telegram' || one.via === 'stars' ? FROM[one.via] : null;
+    const from = typeof one.via === 'string' && Object.hasOwn(FROM, one.via) ? FROM[one.via as keyof typeof FROM] : null;
     const site = optionalText(one.site);
     const fetch = parseFetch(one.fetch);
     if (!receivedAt || !from || site === undefined || fetch === undefined) return null;

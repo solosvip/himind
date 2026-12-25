@@ -427,7 +427,7 @@ export function App({ shell }: { shell: WindowShell }) {
             <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(sourceId, one.id))} />
           ) : (
             <ListBody
-              {...{ shell, items, source, categories, browse, picking, showMenu, authors, findNote, profile, onViewing, openTab, list }}
+              {...{ shell, items, source, categories, browse, picking, showMenu, authors, findNote, profile, onViewing, openTab, list, inbox }}
               feed={shown.feed}
               actions={rowActions}
               quiet={inDetail && detailItem !== null}

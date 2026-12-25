@@ -15,6 +15,8 @@ export interface InboxHandle {
   restore(url: string): Promise<Result<unknown>>;
   /** 没收成的、停着的再试一回 */
   retry(url: string): Promise<Result<unknown>>;
+  /** 收一个 GitHub 项目：首页的输入框里贴的网址（GitHub这条线第 12 张） */
+  add(url: string): Promise<Result<unknown>>;
 }
 
 export function useInbox(shell: WindowShell): InboxHandle {
@@ -49,5 +51,6 @@ export function useInbox(shell: WindowShell): InboxHandle {
     remove: (url) => take(shell.phone.removeWaiting(url)),
     restore: (url) => take(shell.phone.restoreWaiting(url)),
     retry: (url) => take(shell.phone.retryWaiting(url)),
+    add: (url) => take(shell.phone.addWaiting(url)),
   };
 }

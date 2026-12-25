@@ -22,6 +22,8 @@ extension WindowMessageSamplesTests {
                   via: .inbox, fetch: .init(state: .paused, why: "GitHub 限制了访问频率", until: Date(timeIntervalSince1970: 1_795_058_400))),
             .init(source: "github", url: "https://github.com/made-up-author/third-lamp", receivedAt: Date(timeIntervalSince1970: 1_794_535_200),
                   via: .stars, fetch: .init(state: .failed, why: "项目不存在，或已设为私密", canRetry: true)),
+            .init(source: "github", url: "https://github.com/made-up-author/fourth-lamp", receivedAt: Date(timeIntervalSince1970: 1_794_448_800),
+                  via: .window, fetch: .init(state: .queued)),
         ])
         #expect(try written(waiting) == json(sample("waiting")))
         #expect(BridgeMessage.parse(try sample("webToShell", "requestWaiting")) == .request(id: 134, method: "GET", path: PhoneAPI.waiting, body: nil))
@@ -29,6 +31,8 @@ extension WindowMessageSamplesTests {
         #expect(BridgeMessage.parse(try sample("webToShell", "removeWaiting")) == .request(id: 161, method: "POST", path: PhoneAPI.removeWaiting, body: body))
         #expect(BridgeMessage.parse(try sample("webToShell", "restoreWaiting")) == .request(id: 162, method: "POST", path: PhoneAPI.restoreWaiting, body: body))
         #expect(BridgeMessage.parse(try sample("webToShell", "retryWaiting")) == .request(id: 962, method: "POST", path: PhoneAPI.retryWaiting, body: body))
+        let pasted = #"{"url":"https://github.com/made-up-author/fourth-lamp"}"#
+        #expect(BridgeMessage.parse(try sample("webToShell", "addWaiting")) == .request(id: 995, method: "POST", path: PhoneAPI.addWaiting, body: pasted))
         #expect(WindowAPI.forwarded.isSuperset(of: PhoneAPI.paths), "防：后台加了路，外框没放行")
     }
 

@@ -1,7 +1,7 @@
 // 照现在的条件，算出 GitHub 首页那面墙上该有什么、分成哪几堆，分类条、时间轴上各写几（GitHub这条线第 11 张，照搬 HiGitHub 的 results）。只算不画。
 import type { Category, HomeFacts, Item } from '../../bridge';
 import type { Filter } from '../../bridge';
-import { parseProjectLink, sameProject, type ProjectLink } from './link';
+import { parseAddress, sameProject, type Address } from './link';
 import type { Finder, Hit } from './match';
 import { monthKey, parseTimeCue, type TimeCue } from './timeCue';
 import { tierFor, type Tier } from './wallLayout';
@@ -62,7 +62,8 @@ export interface HomeView {
   time: TimeCue | null;
   /** 拿掉时间以后要找的话 */
   rest: string;
-  link: ProjectLink | null;
+  /** 贴的是网址：哪个项目，或者不是项目 */
+  address: Address | null;
   /** 给了条件：字、时间、分类有一样就算 */
   narrowed: boolean;
   /** 主要那一堆几个，和一共几个 */
@@ -96,10 +97,10 @@ export function deriveHome(input: HomeInput): HomeView {
   const passes = (item: Item) => !filter || kept?.has(item.id) || (filter === 'unread' ? !item.read : item.starred);
   const items = input.items.filter(passes);
   // 网址照网址认，不当词搜，也不管分类和时间
-  const link = parseProjectLink(query.text);
-  const { cue, rest } = link ? { cue: null, rest: '' } : parseTimeCue(query.text, today);
-  const time = link ? null : (query.range ?? cue);
-  const hits = link ? new Map(items.filter((item) => sameProject(item, link)).map((item) => [item.id, EXACT])) : find(rest);
+  const address = parseAddress(query.text), link = address?.project;
+  const { cue, rest } = address ? { cue: null, rest: '' } : parseTimeCue(query.text, today);
+  const time = address ? null : (query.range ?? cue);
+  const hits = address ? new Map(items.filter((item) => link && sameProject(item, link)).map((item) => [item.id, EXACT])) : find(rest);
 
   const strong = hits ? items.filter((item) => hits.get(item.id)?.strong) : items;
   const weak = hits ? items.filter((item) => hits.get(item.id)?.strong === false) : [];
@@ -109,7 +110,7 @@ export function deriveHome(input: HomeInput): HomeView {
 
   const homes = new Map(items.map((item) => [item.id, homesOf(item, byId)]));
   const inTime = ({ savedAt }: Item) => !time || (savedAt >= time.from && savedAt <= time.to);
-  const inside = (item: Item) => link !== null || category === undefined || homes.get(item.id)!.includes(category);
+  const inside = (item: Item) => address !== null || category === undefined || homes.get(item.id)!.includes(category);
   const fits = (item: Item) => inTime(item) && inside(item);
 
   const timely = primary.filter(inTime);
@@ -140,7 +141,7 @@ export function deriveHome(input: HomeInput): HomeView {
     const heading = alone ? `没有完全匹配的项目，以下 ${extra.length} 个部分匹配` : `部分匹配的 ${extra.length} 个`;
     groups.push({ key: 'weak', items: extra, tier: alone ? tierFor(extra.length) : 's', heading, folds: !alone, collapsed: !alone && !query.weakOpen });
   }
-  if (hits && !link) {
+  if (hits && !address) {
     const near = nearGroup(similar, new Map(items.filter(fits).map((item) => [item.id, item])), groups);
     if (near) groups.push(near);
   }
@@ -151,7 +152,7 @@ export function deriveHome(input: HomeInput): HomeView {
     hits,
     time,
     rest,
-    link,
+    address,
     narrowed,
     count: main.length,
     total: items.length,

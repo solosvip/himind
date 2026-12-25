@@ -193,6 +193,38 @@ import Testing
         try await PhoneInboxTests.waitUntil { try await Self.waiting(agent).isEmpty }
     }
 
+    @Test("在窗口里贴网址：和手机发来的走同一条队，写着是窗口里贴的；已经收过的不再收、不进名单；没收成的再贴一回又去收；不是项目主页的说清楚")
+    func pasted() async throws {
+        let site = try FakeGitHubSite.start(), phone = FakePhoneList()
+        site.put(G.owner, G.name, id: 900_100_200)
+        let agent = try await Self.start(site, phone)
+        defer { agent.stop(); site.stop() }
+        func paste(_ url: String, origin: String? = nil) async throws -> Int {
+            try await agent.post(PhoneAPI.addWaiting, .object(["url": .string(url)]), origin: origin).status
+        }
+        #expect(try await paste(Self.lamp + "?tab=readme-ov-file") == 200)
+        try await PhoneInboxTests.waitUntil { try Self.saved(agent) == [G.id] }
+        try await PhoneInboxTests.waitUntil { try await Self.waiting(agent).isEmpty }
+        let asked = site.asked.count
+        #expect(try await paste("https://github.com/Made-Up-Author/Tiny-Lamp") == 200)
+        #expect(try await Self.waiting(agent).isEmpty)
+        #expect(site.asked.count == asked, "收过的不再去取")
+
+        let second = "https://github.com/made-up-author/second-lamp"
+        #expect(try await paste(second) == 200)
+        try await PhoneInboxTests.waitUntil { try await Self.waiting(agent).first?.fetch?.state == .failed }
+        #expect(try await Self.waiting(agent).map(\.via) == [.window])
+        site.put(G.owner, "second-lamp", id: 900_100_201)
+        #expect(try await paste("https://github.com/Made-Up-Author/Second-Lamp") == 200)
+        try await PhoneInboxTests.waitUntil { try Self.saved(agent) == [G.id, "900100201"] }
+        try await PhoneInboxTests.waitUntil { try await Self.waiting(agent).isEmpty }
+
+        for bad in ["https://github.com/made-up-author", "https://github.com/topics/lamp", "https://example.com/a/b", ""] {
+            #expect(try await paste(bad) == 400, "\(bad)")
+        }
+        #expect(try await paste(Self.lamp, origin: "https://github.com") == 403)
+    }
+
     @Test("改名、转让跳到新地址的跟过去，照新名字存；跳到别的网站的不跟；GitHub 一直出错的不再自己试；语言没要到照样存")
     func moves() async throws {
         let site = try FakeGitHubSite.start(), phone = FakePhoneList()
