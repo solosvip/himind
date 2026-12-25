@@ -235,7 +235,7 @@ export const transcribeDraftBody = ({ engine, url, model, key, when, tidy, trans
 export const transcribeTrialBody = ({ url, model, key }: TranscribeTrial) => ({ url, model, ...(key !== undefined && { key }) });
 /** tools：没有字幕的 YouTube 视频，用户答应了先下 YouTube 工具（YouTube这条线第 08 张；只有点「转写」带） */
 export const transcribeStartBody = (id: number, file: string, tools?: boolean) => ({ id, file, ...(tools && { tools: true }) });
-export const transcribeManyBody = (ids: readonly number[]) => ({ ids: [...ids] });
+export const transcribeManyBody = (ids: readonly number[], tools?: boolean) => ({ ids: [...ids], ...(tools && { tools }) });
 
 /** 时间戳：不到一小时 01:05，一小时以上 1:01:05（和 内容.md 里的一样） */
 export function stamp(seconds: number): string {

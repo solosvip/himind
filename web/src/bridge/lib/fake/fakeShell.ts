@@ -128,7 +128,7 @@ export function fakeTransport(): Transport {
     model: (use) => ai.controls.models.find((one) => one.id === ai.controls.uses[use])?.name ?? null,
     speech: () => (transcribe().engine === 'local' ? FAKE_LOCAL_SPEECH : transcribe().model || null),
     media: (id) => media.get(id),
-    youtube: (id) => controls.items.some((one) => one.id === id && one.source === 'youtube'),
+    source: (id) => controls.items.find((one) => one.id === id)?.source,
     note: (id) => (notes.get(id) as unknown as Record<string, unknown> | undefined) ?? null,
     // 转的时候就地改它的 transcript（和别的来源一样），再问这一篇存下了什么就带着
     article: (id) => (controls.articles.get(id)?.videos as unknown as Record<string, unknown>[] | undefined) ?? [] });

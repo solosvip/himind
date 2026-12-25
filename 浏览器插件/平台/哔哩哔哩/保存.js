@@ -4,6 +4,7 @@
   // 哔哩哔哩的保存流程：视频页那一颗（视频保存界面.js）、封面上那些（封面保存界面.js）、动态和专栏页那一颗（图文保存界面.js）共用这一份，
   // 存过哪些、正在存哪些只记一处，同一条在几处的样子一直一样。编号全是数字的是图文，BV 开头的是视频。
   const video = globalThis.HimindBiliVideo;
+  const captions = globalThis.HimindBiliCaptions;
   const opus = globalThis.HimindBiliOpus;
 
   /** 存这一条视频要的数据。正开着它自己的视频页：等页面上那一份换过来；别处的封面页面上没有它，直接向哔哩哔哩要一次 */
@@ -15,7 +16,13 @@
 
   async function prepare(id, action) {
     if (/^\d+$/.test(id)) return opus.prepare(await opus.read(document, id), id, action, location.href);
-    return video.prepare(await read(id), id, action, location.href, "", (cid) => video.ask(document, { play: cid })?.play ?? null);
+    // 拿数据、要字幕时用户可能换到下一条了：是哪一条、第几集照点的那一下认
+    const url = location.href;
+    const data = await read(id);
+    const cid = video.watching(data, id, url)?.cid;
+    if (!cid) return video.prepare(data, id, action, url);
+    const play = video.ask(document, { play: cid })?.play;
+    return video.prepare(data, id, action, url, "", { play, captions: await captions.read(document, cid), notes: captions.TEXT });
   }
 
   globalThis.HimindBiliSave = globalThis.HimindSaveFlow.create({

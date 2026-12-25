@@ -1,7 +1,7 @@
 # 插件检查的哔哩哔哩那一段（哔哩哔哩这条线第 03 张；跑检查.sh 在 YouTube 那一段后面 source 进来，用它的浏览器、后台和 check、act、
 # toast_has、saved_on_backend 这些小函数）。仿哔哩哔哩视频页上真点：视频下面那一排「分享」后面一格「保存」，和那四个一样大、一样的间距
 # （用户在小样里定的）；窄得放不下带字的一格时只留图标。点了交给后台的是页面上那一份里用得上的几样（和 app/Tests/Samples/BiliCollect.json 一样）。
-# 单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页不放。首页、搜索结果的封面在 哔哩哔哩封面端到端.sh。
+# 登录着有字幕的带上在看的那一集的字幕，真没有、网页没登录的各记各的。单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页不放。首页、搜索结果的封面在 哔哩哔哩封面端到端.sh。
 node "$here/仿哔哩哔哩页面.mjs" "$bili_port" >"$work/bili-page.log" 2>&1 &
 bili_pid=$!
 wait_url "http://127.0.0.1:$bili_port/" 仿哔哩哔哩页面 "$work/bili-page.log"
@@ -91,6 +91,7 @@ check "哔哩哔哩：存好了，鼠标移开整项也是蓝的（和那一排�
 check "哔哩哔哩：存的时候没向外面要任何东西（防：页面上有的东西还去问哔哩哔哩）" \
   "fetch('/asked').then((reply) => reply.json())
     .then((asked) => (asked.length === 0 && window.__blocked.length === 0) || JSON.stringify([asked, window.__blocked]))"
+check "哔哩哔哩：真没有字幕的，提示条不提字幕（防：每首歌都说一句没取到字幕）" "!globalThis.himindSeen.said.join().includes('字幕')"
 
 # 四、换视频（不重新载入）：按钮跟着换；页面上那一份慢一拍，点得快也存眼前这一条；第 2 集记下在看第几集
 ab eval "window.biliGo('$bili_parts', 2)" >/dev/null
@@ -104,7 +105,7 @@ import json, sys
 saved = json.load(open(sys.argv[1])).get(sys.argv[2])
 sample = json.load(open(sys.argv[3]))["parts"]
 assert saved, "防：换视频以后点保存，没存上眼前这一条"
-assert saved["raw"] == sample["raw"], ("防：存成上一个视频、第几集记错", saved["raw"])
+assert saved["raw"] == sample["raw"], ("防：存成上一个视频、第几集记错，字幕没带上或者带了机器翻的", saved["raw"])
 if "kind" in saved["root"]:  # 假后台记着整个请求；真后台只留在内存里，资料库里没有（BiliVideoFileTests 守着）
     at = lambda id: [f"https://upos-sz-fake.bilivideo.com/upgcxcode/2002/2002_nb2-1-{id}.m4s?mid=7"]
     want = {"page": 2, "cid": 2002, "accept": [80, 64], "video": [{"id": 80, "codecs": "avc1.640028", "urls": at(30080)}],
@@ -112,7 +113,9 @@ if "kind" in saved["root"]:  # 假后台记着整个请求；真后台只留在�
     assert saved.get("play") == want, ("防：带的是上一个视频的播放地址，下成别的视频", saved.get("play"))
     print("✓ 哔哩哔哩：换视频以后，带的是眼前这一集（第 2 集）的播放地址")
 PY
-print -r -- "✓ 哔哩哔哩：换视频后马上点保存，存下的是眼前这个多集视频（3 集、记着正在看第 2 集）"
+print -r -- "✓ 哔哩哔哩：换视频后马上点保存，存下的是眼前这个多集视频（3 集、记着正在看第 2 集），带着这一集的字幕"
+check "哔哩哔哩：字幕只要了一份，是听出来的原文（防：把机器翻的英文也要一遍）" \
+  "fetch('/subtitles').then((reply) => reply.json()).then((got) => got.join() === '/subtitle/2002' || JSON.stringify(got))"
 
 # 五、合集里的一条
 ab eval "window.biliGo('$bili_season')" >/dev/null
@@ -126,6 +129,8 @@ sample = json.load(open(sys.argv[3]))["season"]
 assert saved and saved["raw"] == sample["raw"], ("防：合集里的一条存错、合集名没带", saved and saved["raw"])
 PY
 print -r -- "✓ 哔哩哔哩：合集里的一条存下的是这一条，带着合集名"
+toast_has "已保存「虚构的铁道迷」的视频，登录哔哩哔哩后重新抓取可带上字幕"
+print -r -- "✓ 哔哩哔哩：网页没登录、拿不到字幕的照样存，提示条说登录后可以带上"
 
 # 六、存过的打开就是蓝勾；老的 av 号链接认成同一条
 bili_open "/video/av100000001"

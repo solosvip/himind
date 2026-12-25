@@ -79,7 +79,9 @@ for (const name of ["single", "parts", "season"]) {
     const data = await video.read(document, sample.root.id, FAST);
     const prepared = video.prepare(data, sample.root.id, "save", sample.page_url, sample.captured_at);
     const payload = plain(prepared.payload);
-    assert.deepEqual(payload.raw, sample.raw);
+    // 字幕另要（字幕.js，哔哩哔哩字幕单元测试.mjs）
+    const { captions, ...raw } = sample.raw;
+    assert.deepEqual(payload.raw, raw);
     assert.deepEqual([payload.source, payload.version, payload.action, payload.root, payload.page_url],
       [sample.source, sample.version, "save", sample.root, sample.page_url]);
     assert.equal(prepared.key, sample.root.id);

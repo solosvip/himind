@@ -27,7 +27,7 @@ import {
   type TranscriptSegment,
 } from '../transcribeProtocol';
 import { NO_MODEL_STATUS } from '../translateProtocol';
-import { YOUTUBE_TOOLS_DOWNLOADING, YOUTUBE_TOOLS_NEED_STATUS } from '../youtubeToolsProtocol';
+import { BILI_TOOLS_DOWNLOADING, BILI_TRANSCRIBE_NEED, YOUTUBE_TOOLS_DOWNLOADING, YOUTUBE_TOOLS_NEED_STATUS } from '../youtubeToolsProtocol';
 import type { FakeReply } from './fakePages';
 import { later } from './pace';
 import { FAKE_YOUTUBE_TOOLS_NEED, fakeYouTubeTools, type FakeYouTubeToolsControls } from './fakeYouTubeTools';
@@ -102,8 +102,8 @@ interface Hooks {
   note(id: number): Wire | null;
   /** 公众号原版里的视频（第 25 张，__fakeShell.articles 里摆的）；没有是空的 */
   article(id: number): readonly Wire[];
-  /** 是 YouTube 的（文字稿是平台字幕，没有字幕的要先下 YouTube 工具） */
-  youtube(id: number): boolean;
+  /** 哪个来源的：YouTube、没下到本机的哔哩哔哩视频，转写前要先下工具 */
+  source(id: number): string | undefined;
 }
 
 type Wire = Record<string, unknown>;
@@ -144,6 +144,13 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     return typeof video?.file === 'string' ? [video as unknown as WireVideo] : [];
   };
   const tools = fakeYouTubeTools(online);
+  /** 转这个视频要先下工具时后台说的话、那一行写的在等谁；用不着、工具下好了是 null */
+  function missingTools(id: number, video: WireVideo): { need: string; waiting: string } | null {
+    if (tools.ready()) return null;
+    const source = hooks.source(id);
+    if (source === 'youtube') return { need: FAKE_YOUTUBE_TOOLS_NEED, waiting: YOUTUBE_TOOLS_DOWNLOADING };
+    return source === 'bili' && video.state !== 'done' ? { need: BILI_TRANSCRIBE_NEED, waiting: BILI_TOOLS_DOWNLOADING } : null;
+  }
   const controls: FakeVideoControls = {
     youtubeTools: tools.controls,
     failure: null,
@@ -162,27 +169,32 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     if (missing) return { status: TRANSCRIBE_UNSET_STATUS, body: { error: missing } };
     const video = found(id).find((one) => one.file === file);
     if (!video) return { status: 404, body: { error: `此收藏中已没有此视频：${file}` } };
-    const download = hooks.youtube(id) && !tools.ready();
-    if (download && agreed !== true) return { status: YOUTUBE_TOOLS_NEED_STATUS, body: { error: FAKE_YOUTUBE_TOOLS_NEED } };
+    const missingTool = missingTools(id, video);
+    if (missingTool && agreed !== true) return { status: YOUTUBE_TOOLS_NEED_STATUS, body: { error: missingTool.need } };
     controls.transcribe.asked.push({ id, file });
-    return { status: 200, body: { ...(download ? fetchFirst(id, video) : begin(id, video)) } };
+    return { status: 200, body: { ...(missingTool ? fetchFirst(id, video, missingTool.waiting) : begin(id, video)) } };
   }
 
   /** 几条一起转：还没转好的排上（排着、在转的照旧），转好的跳过 */
   function transcribeMany(body: string | undefined): FakeReply {
     if (!online()) return { status: 0, body: { error: '无法连接后台' } };
-    const { ids } = JSON.parse(body ?? '{}') as { ids?: unknown };
+    const { ids, tools: agreed } = JSON.parse(body ?? '{}') as { ids?: unknown; tools?: boolean };
     if (!Array.isArray(ids) || !ids.length || !ids.every((one) => Number.isInteger(one) && one > 0)) return { status: 400, body: { error: 'ids 要写收藏的编号' } };
     const missing = unset();
     if (missing) return { status: TRANSCRIBE_UNSET_STATUS, body: { error: missing } };
+    const need = (ids as number[]).flatMap((id) => found(id).map((video) => (video.transcript?.state === 'done' ? null : missingTools(id, video)?.need)));
+    if (need.includes(BILI_TRANSCRIBE_NEED) && agreed !== true) return { status: YOUTUBE_TOOLS_NEED_STATUS, body: { error: BILI_TRANSCRIBE_NEED } };
     controls.transcribe.many.push(ids as number[]);
     let [queued, skipped] = [0, 0];
     for (const id of ids as number[]) {
-      if (hooks.youtube(id) && !tools.ready()) continue;
       for (const video of found(id)) {
+        const missingTool = missingTools(id, video);
+        // 没有字幕的 YouTube 视频当没有视频
+        if (missingTool?.waiting === YOUTUBE_TOOLS_DOWNLOADING) continue;
         if (video.transcript?.state === 'done') skipped += 1;
         else {
-          begin(id, video);
+          if (missingTool) fetchFirst(id, video, missingTool.waiting);
+          else begin(id, video);
           queued += 1;
         }
       }
@@ -222,12 +234,12 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     return { ...video.transcript, ...waiting };
   }
 
-  /** 没有字幕的 YouTube 视频、工具没下好（用户答应了先下）：在转、写着在等下工具和下到几成，下好了照常转，没下成就是没转成 */
-  function fetchFirst(id: number, video: WireVideo): NonNullable<WireVideo['transcript']> {
+  /** 工具没下好（用户答应了先下）：在转、写着在等下工具和下到几成，下好了照常转，没下成就是没转成 */
+  function fetchFirst(id: number, video: WireVideo, who: string): NonNullable<WireVideo['transcript']> {
     if (video.transcript?.state === 'queued' || video.transcript?.state === 'running') return video.transcript;
     const before = video.transcript?.state === 'done' ? video.transcript.segments : [];
     const waiting = (progress: number) => {
-      video.transcript = { state: 'running', progress, segments: before, waiting_for: YOUTUBE_TOOLS_DOWNLOADING };
+      video.transcript = { state: 'running', progress, segments: before, waiting_for: who };
       changed([id]);
     };
     // 和后台一样：先排着、回话（不带 waiting_for，带了详情会说成内存不够在排队），开始做了才写在等下工具

@@ -1,5 +1,5 @@
 // 要下、要导出的里面有离了下载工具下不来的视频、工具还没下过时：工具不打进安装包，后台说要先下（reason tools）时问一句，答应了才下
-// （和转写时问的一样，askYouTubeTools）。导出 YouTube 视频（YouTube这条线第 09 张），下载、补下载、导出哔哩哔哩视频（哔哩哔哩这条线第 06 张）都走这里；
+// （和转写时问的一样，askSpeechTools）。导出 YouTube 视频（YouTube这条线第 09 张），下载、补下载、导出哔哩哔哩视频（哔哩哔哩这条线第 06 张）都走这里；
 // 是哪种视频要用照后台说的那句认。两样都行、得选一个，用选择框（强调色的按钮，不是红的）；说法照 DESIGN.md「十五、界面文字」。
 import { BILI_TOOLS_NEED } from '../../bridge';
 import { askConfirm } from '../../parts';

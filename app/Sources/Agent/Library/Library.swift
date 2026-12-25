@@ -197,7 +197,7 @@ actor Library {
             queueIntro(id, source: capture.source)
             queueFiling([id])
         }
-        try queueCaptions(item: id, source: capture.source)
+        try queueCaptions(item: id)
         return .accepted
     }
 

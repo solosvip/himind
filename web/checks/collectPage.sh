@@ -102,7 +102,7 @@ expect "一个网站一行，名字、顺序照来源名单，什么都还存不
     === JSON.stringify(['X', '公众号', '小绿书', '小红书', '抖音', 'Reddit', 'YouTube', '哔哩哔哩', '网页', 'GitHub']) \
   && $src_desc('x') === '推文、推文串、评论、原图' && $src_desc('wechat') === '文章的原版和正文' && $src_desc('xhs') === '图文、视频、显示出来的评论' \
   && $src_desc('reddit') === '帖子、图和视频、评论' && $src_desc('youtube') === '标题、简介、章节、字幕，视频在线播放' && $src_desc('web') === '原版和正文' \
-  && $src_desc('bili') === '视频、简介，动态和专栏全文' \
+  && $src_desc('bili') === '视频、简介、字幕，动态和专栏全文' \
   && $src_desc('github') === '封面、简介、说明书'"
 check "列头三个：打开就存、下载图片、下载视频，每一列的勾都在列头正下方（防：看不出勾的是哪一样）" \
   "(() => { const mid = (el) => { const b = $T.box(el); return Math.round(b.left + b.width / 2); }; \

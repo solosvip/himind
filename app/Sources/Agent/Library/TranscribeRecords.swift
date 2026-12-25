@@ -62,6 +62,12 @@ struct TranscribeRecords {
         try database.execute("DELETE FROM transcriptions WHERE item = ? AND video = ? AND step = 'translate' AND state != 'running'", [.integer(item), .text(video)])
     }
 
+    /// 重新保存带来了平台字幕：还排着转、没转成的这一行不用了，不然详情里一直写着「转写失败」、转好了又把字幕盖掉（正在转的不动）
+    func dropWaitingSpeech(item: Int64, video: String) throws {
+        try database.execute("DELETE FROM transcriptions WHERE item = ? AND video = ? AND step = 'speech' AND state != 'running'",
+                             [.integer(item), .text(video)])
+    }
+
     /// 转到几成（0～1）：转完一段了，不再排着等内存
     func progress(_ job: Job, _ value: Double) throws {
         try database.execute("UPDATE transcriptions SET permille = ?, waiting = NULL WHERE item = ? AND video = ? AND state = 'running'",

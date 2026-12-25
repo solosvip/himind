@@ -4,6 +4,7 @@ import Shared
 // 每条哔哩哔哩的收藏交给资料库的那一份（Contents，哔哩哔哩这条线第 02 张）：内容.md 给 AI 读。开头两条横线夹住来源、作者、发布、保存、时长、
 // 链接、合集、标签、几个数（没有的不写那一行）；视频接着是标题、封面、简介、分集（多于一集才写，标出存的时候在看哪一集，封面上存的不标），
 // 图文开头多一行文集，接着是标题（动态常没有）、照页面先后的字和图（小标题、引用、列表、代码、链接照写，BiliParagraphs）。
+// 有视频文字的（第 08 张：平台字幕、转写出来的）最后一节「视频文字」，存了几集的写第几集。
 // 视频封面是 图片/1.webp，不管设置都下；登记了的几集是 视频/1.mp4、3.mp4……（数字是第几集），下不下照设置「下载媒体」（第 06 张）。图文的图按先后存 图片/1.webp、2.webp……照设置「下载媒体」下，第一张（列表卡片）不管设置都下。
 // 这份由后台生成，收下、重新抓取时重写，手改会被覆盖。
 enum BiliContents {
@@ -15,7 +16,7 @@ enum BiliContents {
     /// 第几集在 视频/ 里叫什么：数字就是第几集（窗口只认「数字.mp4」，ListImage）
     static func videoName(_ page: Int) -> String { "\(page).mp4" }
 
-    static func render(_ video: BiliVideo, saved: Date, timeZone: TimeZone) -> Contents {
+    static func render(_ video: BiliVideo, saved: Date, timeZone: TimeZone, transcripts: Transcripts = .none) -> Contents {
         var lines = head(author: video.authorName, published: video.published, saved: saved, timeZone: timeZone)
         if let seconds = video.seconds { lines.append("时长: " + Transcripts.stamp(Double(seconds))) }
         lines.append("链接: \(video.url)")
@@ -44,6 +45,13 @@ enum BiliContents {
                 return "\(part.page). [\(HTMLToMarkdown.escaped(part.title))](\(video.url(page: part.page)))" + time + watching
             }
         }
+        let videos = video.filed.map { BiliPart(id: video.id, page: $0).address }
+        let titles = Dictionary(uniqueKeysWithValues: video.filed.map { page in
+            let title = video.parts.first { $0.page == page }?.title ?? ""
+            return (BiliPart(id: video.id, page: page).address, HTMLToMarkdown.escaped("P\(page) \(title)").trimmingCharacters(in: .whitespaces))
+        })
+        let transcribed = transcripts.markdown(videos: videos, titles: titles)
+        if !transcribed.isEmpty { lines += [""] + transcribed }
         var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)
         let stats = WindowAPI.Stats(replies: stat.replies.map(Int64.init), reposts: stat.shares.map(Int64.init),
                                     likes: stat.likes.map(Int64.init), views: stat.views.map(Int64.init))
@@ -51,12 +59,13 @@ enum BiliContents {
         contents.preview = ListPreview(authorName: video.authorName, media: thumb, stats: stats, summary: lead(video.description) ?? "")
         contents.preview?.duration = video.seconds
         contents.avatars = avatars(video.authorId, video.avatar)
-        // 关键词搜索：UP 主、标题、简介、标签、合集、各集的名字。按意思搜：标题连简介一块
+        // 关键词搜索：UP 主、标题、简介、标签、合集、各集的名字、视频文字。按意思搜：标题连简介一块，每集的文字各一块
         let names = video.parts.count > 1 ? video.parts.map(\.title) : []
-        contents.search = ([video.authorName, video.title, video.description, video.collection ?? ""] + video.tags + names)
+        contents.search = ([video.authorName, video.title, video.description, video.collection ?? ""] + video.tags + names
+            + transcripts.searchText(videos: videos))
             .filter { !$0.isEmpty }.joined(separator: "\n")
         let body = [video.title, video.description].filter { !$0.isEmpty }.joined(separator: "\n")
-        contents.passages = Passages.make(body: [body], comments: []) + Passages.media(files)
+        contents.passages = Passages.make(body: [body] + transcripts.passages(videos: videos), comments: []) + Passages.media(files)
         return contents
     }
 

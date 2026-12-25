@@ -2,7 +2,7 @@
 export { connectShell } from './lib/connect';
 export { MAX_LIMIT } from './lib/protocol';
 export type { ArticleFacts, Command, Counts, FileFacts, Item, Media, MenuState, NoteFacts, Page, Rect, Stats, VideoFacts } from './lib/protocol';
-export type { MediaDetail, MediaFile, TranscriptLine } from './lib/mediaProtocol';
+export type { MediaDetail, MediaFile, TranscriptLine, Uncaptioned } from './lib/mediaProtocol';
 export type { KnowledgeApi } from './lib/knowledge/api';
 export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse } from './lib/knowledge/entry';
 export type { Field, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledge/entry';
@@ -23,7 +23,7 @@ export type { CategoryApi } from './lib/categoryApi';
 export type { Adding, AddedFile, AddSummary, LocalKind } from './lib/localFilesProtocol';
 export type { MediaCounts, SemanticHit, SemanticMedia, SemanticResults, SemanticWhat } from './lib/semanticProtocol';
 export { stamp, TRANSCRIBE_ENGINES, TRANSCRIBE_MAX_FIELD, TRANSCRIBE_UNSET } from './lib/transcribeProtocol';
-export { BILI_TOOLS_NEED, YOUTUBE_TOOLS_DOWNLOADING, type YouTubeToolsStatus } from './lib/youtubeToolsProtocol';
+export { BILI_TOOLS_NEED, BILI_TRANSCRIBE_NEED, waitsForTools, type YouTubeToolsStatus } from './lib/youtubeToolsProtocol';
 export type {
   Transcript,
   TranscriptSegment,

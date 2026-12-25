@@ -8,8 +8,13 @@ export const YOUTUBE_TOOLS_PATH = '/v1/youtube-tools';
 export const YOUTUBE_TOOLS_NEED_STATUS = 412;
 /** 要下、要导出的里面有哔哩哔哩的视频时后台说的那句（YouTubeToolsAPI.needForBili，哔哩哔哩这条线第 06 张）：照它认是哪种视频要用 */
 export const BILI_TOOLS_NEED = '下载哔哩哔哩视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新';
-/** 转写那一行在等工具下好时写的「在等谁」（Transcript.waitingFor），下到几成照 progress */
+/** 点「转写」的是没下到本机的哔哩哔哩视频时后台说的那句（needToTranscribeBili，哔哩哔哩这条线第 08 张） */
+export const BILI_TRANSCRIBE_NEED = '转写哔哩哔哩视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新';
+/** 转写那一行在等工具下好时写的「在等谁」（Transcript.waitingFor），下到几成照 progress；哔哩哔哩的另写一样 */
 export const YOUTUBE_TOOLS_DOWNLOADING = '下载 YouTube 工具';
+export const BILI_TOOLS_DOWNLOADING = '下载视频下载工具';
+/** 在等的是不是工具下好 */
+export const waitsForTools = (who: string): boolean => who === YOUTUBE_TOOLS_DOWNLOADING || who === BILI_TOOLS_DOWNLOADING;
 
 export const YOUTUBE_TOOLS_STATES = ['missing', 'downloading', 'ready', 'failed'] as const;
 export type YouTubeToolsState = (typeof YOUTUBE_TOOLS_STATES)[number];

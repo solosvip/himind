@@ -74,9 +74,12 @@ test('卡片底下写谁转的、谁整理的、谁翻的（待定第 29 张）�
 test('平台字幕当的文字稿（YouTube这条线第 05 张）照记的写、不加「转写：」（防：写成「转写：YouTube 人工字幕」，像是 himind 转出来的）', () => {
   expect(modelsLine({ transcribed: 'YouTube 人工字幕（en）', tidied: 'DeepSeek-V3', translated: null })).toBe('YouTube 人工字幕（en） · 校对：DeepSeek-V3');
   expect(modelsLine({ transcribed: 'YouTube 自动字幕', tidied: null, translated: null })).toBe('YouTube 自动字幕');
+  expect(modelsLine({ transcribed: '哔哩哔哩自动字幕', tidied: null, translated: null })).toBe('哔哩哔哩自动字幕');
 });
 
 test('没有字幕的 YouTube 视频先下 YouTube 工具（YouTube这条线第 08 张）：画成在做、写下到几成，还没下到的不写 0%（防：写成「正在排队」看不出在等什么）', () => {
   expect(shown(at('running', { waitingFor: '下载 YouTube 工具', progress: 0.42 }))).toEqual(['running', '正在下载 YouTube 工具 42%', '只需下载一次，下载完成后自动开始转写', null]);
   expect(capLook(at('queued', { waitingFor: '下载 YouTube 工具' }), null).label).toBe('正在下载 YouTube 工具');
+  // 没下到本机的哔哩哔哩视频（哔哩哔哩这条线第 08 张）等的是同一样，叫法不一样
+  expect(capLook(at('running', { waitingFor: '下载视频下载工具', progress: 0.7 }), null).label).toBe('正在下载视频下载工具 70%');
 });

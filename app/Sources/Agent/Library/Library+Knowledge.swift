@@ -126,8 +126,8 @@ extension Library {
         guard let raw = try existingRawData(in: folder) else { throw Rejection(status: 409, message: "这条收藏的原始数据已丢失") }
         // 不带译文、视频文字算：视频文字按视频一段段接在原文里，译文不算原文
         let contents = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone)
-        // 带字幕的来源、电脑上的文件，视频不算要下载的文件，照适配器列的认（同 Library+Transcribe 的 videoFiles）
-        let videos = source.captions || source.local ? source.adapter.speechVideos(in: raw).map(\.url)
+        // YouTube、电脑上的文件，视频不算要下载的文件，照适配器列的认（同 Library+Transcribe 的 videoFiles）
+        let videos = source.playsOnline || source.local ? source.adapter.speechVideos(in: raw).map(\.url)
             : contents.files.filter { $0.kind == .video && !$0.live }.map(\.url)
         let text = KnowledgeText(contents, videos: videos, transcripts: .read(in: folder), seen: KnowledgeText.seen(in: folder))
         let views = contents.preview?.stats?.views.map(Int.init), saves = source.adapter.saves(in: raw)

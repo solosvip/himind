@@ -52,9 +52,13 @@ actor Transcriber {
     /// 详情里点了「转写」：排进去、开始转（已经在转别的就排着），回这个视频现在的样子
     func start(_ request: TranscribeAPI.Request) async throws -> ItemDetail.Transcript {
         guard let engine = try await settings.engine() else { throw Rejection(status: TranscribeAPI.noEngineStatus, message: await settings.missing()) }
-        // 没有字幕的 YouTube 视频：YouTube 工具没下好、用户还没答应先下，回 412 让网页问一句（YouTube这条线第 08 张）
-        if request.tools != true, try await library.needsYouTubeTools(request), await !youtube.tools.ready {
-            throw Rejection(status: YouTubeToolsAPI.needStatus, message: YouTubeToolsAPI.need)
+        // 声音要临时下的（没有字幕的 YouTube 视频、没下到本机的哔哩哔哩视频）：工具没下好、用户还没答应先下，回 412 让网页问一句（YouTube这条线第 08 张）
+        switch try await library.speechToFetch(request) {
+        case .youtube where request.tools != true:
+            guard await youtube.tools.ready else { throw Rejection(status: YouTubeToolsAPI.needStatus, message: YouTubeToolsAPI.need) }
+        case .bili(let part, _):
+            try await fetcher.bili?.allow([part.address], agreed: request.tools == true, need: YouTubeToolsAPI.needToTranscribeBili)
+        default: break
         }
         var state = try await library.enqueueTranscription(request)
         kick()
@@ -62,9 +66,11 @@ actor Transcriber {
         return state
     }
 
-    /// 几条一起转（列表多选「更多 → 转写」，第 04 张）：排上，回排上几个、跳过几个
-    func startMany(_ ids: [Int64]) async throws -> TranscribeAPI.Queued {
+    /// 几条一起转（列表多选「更多 → 转写」，第 04 张）：排上，回排上几个、跳过几个。里面有没下到本机的哔哩哔哩视频、工具又没下过的，
+    /// 和单个一样先问一句，tools 是用户答应了
+    func startMany(_ ids: [Int64], tools: Bool) async throws -> TranscribeAPI.Queued {
         guard let engine = try await settings.engine() else { throw Rejection(status: TranscribeAPI.noEngineStatus, message: await settings.missing()) }
+        try await fetcher.bili?.allow(library.biliSpeechToFetch(ids), agreed: tools, need: YouTubeToolsAPI.needToTranscribeBili)
         var queued = try await library.enqueueTranscriptions(ids, youtube: await youtube.tools.ready)
         kick()
         if queued.queued > 0 { queued.waitingFor = await engine.wouldWait }
@@ -191,6 +197,19 @@ actor Transcriber {
                 video = try await youtube.fetch(page, into: scratch) { done in
                     try? await library.transcriptionWaiting(job, YouTubeToolsAPI.downloading)
                     try? await library.transcriptionProgress(job, done)
+                }
+                try? await library.transcriptionWaiting(job, nil)
+                try? await library.transcriptionProgress(job, 0)
+            case .bili(let part, let seconds):
+                guard let bili = fetcher.bili else { throw Rejection(status: 502, message: BiliVideoFile.noTool) }
+                let library = self.library
+                do {
+                    video = try await bili.sound(part, seconds: seconds, into: scratch) { done in
+                        try? await library.transcriptionWaiting(job, YouTubeToolsAPI.downloadingForBili)
+                        try? await library.transcriptionProgress(job, done)
+                    }
+                } catch let failure as MediaFetcher.Failure where failure.kind == .gone {
+                    throw Rejection(status: 410, message: Library.videoGone)
                 }
                 try? await library.transcriptionWaiting(job, nil)
                 try? await library.transcriptionProgress(job, 0)

@@ -5,7 +5,7 @@ import Shared
 /// 作者编号用 UP 主的 mid，名字用昵称（文件夹 收藏/哔哩哔哩/@昵称/）。番剧、课程、直播不收。重新抓取照这一回的换掉。
 /// 视频封面、图文的第一张图（列表卡片用，图床不许别处直接引用）不管设置都下，图文别的图照「下载媒体」下（第 05 张）。
 /// 视频也照它下（第 06 张，怎么下在 BiliVideoFile）：只登记存的时候在看的那一集，换一集再存就多登记一集，以前的留着。
-/// 评论（第 09 张）、视频文字（第 08 张）还没有。
+/// 视频文字（第 08 张）：登录着存的带着在看的那一集的字幕，没有的和抖音一样转写。评论（第 09 张）还没有。
 struct BiliAdapter: SourceAdapter {
     /// 登记了哪几集：和 raw 并排放在 .原始数据.json 里
     static let filedKey = "parts"
@@ -45,7 +45,8 @@ struct BiliAdapter: SourceAdapter {
 
     func contents(_ raw: JSONValue, saved: Date, timeZone: TimeZone, annotations: Annotations) throws -> Contents {
         if raw["raw"]["videoData"].isObject {
-            return BiliContents.render(try BiliVideo(raw["raw"], filed: raw[Self.filedKey]), saved: saved, timeZone: timeZone)
+            let video = try BiliVideo(raw["raw"], filed: raw[Self.filedKey])
+            return BiliContents.render(video, saved: saved, timeZone: timeZone, transcripts: annotations.transcripts)
         }
         return BiliContents.render(try BiliOpus(raw["raw"]), saved: saved, timeZone: timeZone)
     }
@@ -61,13 +62,30 @@ struct BiliAdapter: SourceAdapter {
 
     func authorURL(id: String, handle: String) -> String { "https://space.bilibili.com/" + id }
 
-    /// 视频详情（/v1/items/media）：简介，和最近存的那一集下没下。下好的放本机那一份；没下的没有能放的地址，窗口放封面、点了在浏览器里打开
+    /// 能转文字的：登记了的那几集，一集一个，认的是不会变的那个地址
+    func speechVideos(in raw: JSONValue) -> [SpeechVideo] {
+        guard let video = try? BiliVideo(raw["raw"], filed: raw[Self.filedKey]) else { return [] }
+        let post = TranscriptTidier.Post(author: video.authorName, text: video.description, title: video.title, place: .bili)
+        return video.filed.map { SpeechVideo(url: BiliPart(id: video.id, page: $0).address, post: post) }
+    }
+
+    /// 这一回带来的字幕；没带来的（真没有、没登录、没读到、封面上存的）不交，以前存着的照留
+    func captions(in raw: JSONValue) -> [VideoCaptions] {
+        guard let video = try? BiliVideo(raw["raw"]), let captions = video.captions, captions.state == .have else { return [] }
+        return [VideoCaptions(video: BiliPart(id: video.id, page: captions.page).address, segments: captions.segments, model: captions.model)]
+    }
+
+    /// 视频详情（/v1/items/media）：简介，和最近存的那一集下没下、文字稿。下好的放本机那一份；没下的没有能放的地址，窗口放封面、点了在浏览器里打开。
+    /// 没有文字稿的说一句为什么没带来字幕；多集的带上这一集的网页地址
     func media(_ raw: JSONValue, id: Int64, lookup: DetailLookup) -> MediaDetail.Video? {
         guard let video = try? BiliVideo(raw["raw"], filed: raw[Self.filedKey]) else { return nil }
         let ratio = video.width > 0 && video.height > 0 ? MediaDetail.Size(width: video.width, height: video.height) : nil
-        let name = BiliContents.videoName(video.current.page), file = lookup.files[name]
+        let part = video.current, name = BiliContents.videoName(part.page), file = lookup.files[name]
+        let transcript = lookup.transcript(of: part.address)
         return MediaDetail.Video(id: id, summary: video.description, play: file?.state == .done ? file?.src ?? "" : "", ratio: ratio,
-                                 file: name, state: file?.state ?? .remote, error: file?.state == .failed ? file?.error : nil)
+                                 file: name, state: file?.state ?? .remote, error: file?.state == .failed ? file?.error : nil, transcript: transcript,
+                                 uncaptioned: transcript?.state == .done ? nil : video.uncaptioned,
+                                 link: part.page > 1 ? video.url(page: part.page) : nil)
     }
 
     /// 图文详情（NoteAPI，借小红书那份图上字下）：图下好的给本机那一份、没下的给原地址；评论还没有

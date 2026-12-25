@@ -13,7 +13,8 @@ import Foundation
 //   gone     说视频没了
 //   broken <版本>   那一版说一句别的错（像 YouTube 改了、旧的 yt-dlp 下不了），别的版本照 ok
 //   said     照 said(…) 给的那句说错
-// 哔哩哔哩的一回取画面、声音两样（-o 里写着 height&picture|sound，第 06 张）：两段各拷一份，叫 picture.mp4、sound.mp4。
+// 哔哩哔哩的一回取画面、声音两样（-o 里写着 height&picture|sound，第 06 张）：两段各拷一份，叫 picture.mp4、sound.mp4；
+// 只要声音的（-f 是 ba 开头，第 08 张）只有 sound.mp4。
 // brokenDeno 打开时 Deno 的 sha256 写错（看核对不过不用）。
 // 假 ffmpeg（导出 1080p 以上转格式，第 10 张；converter 指着它，ffmpeg(false) 拿掉就是这台 Mac 上没有）：每回的参数一行记进 converted，
 // 报两行进度（转到 1 秒、转完），把第一个 -i（画面）原样拷到最后那个参数（要写到的文件）。绝不跑真的 ffmpeg。
@@ -154,7 +155,10 @@ final class FakeYouTubeTools: @unchecked Sendable {
         echo 'himind 50 100 NA'
         echo 'himind 100 NA 100'
         case "$out" in
-          *'%(height&picture|sound)s'*) here=$(dirname "$out"); cp '\(picture)' "$here/picture.mp4"; cp '\(talk)' "$here/sound.mp4"; exit 0 ;;
+          *'%(height&picture|sound)s'*)
+            here=$(dirname "$out")
+            case "$format" in ba*) ;; *) cp '\(picture)' "$here/picture.mp4" ;; esac
+            cp '\(talk)' "$here/sound.mp4"; exit 0 ;;
         esac
         case "$format" in
           bv*) cp '\(picture)' "$out" ;;

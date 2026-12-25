@@ -104,6 +104,8 @@ export function prototypeMedia(data: unknown): { items: WireItem[]; details: Map
         ...(isPlatform(item.source) && item.cover ? { ratio: { width: item.cover.w, height: item.cover.h } } : {}),
         // YouTube 嵌着放（第 05 张）：指向检查摆着的假中转页
         ...(item.source === 'youtube' ? { embed: fakeYouTubeEmbed(`hm${id}`) } : {}),
+        // 哔哩哔哩的后台一律带着这一集叫什么、下没下（哔哩哔哩这条线第 06 张）
+        ...(item.source === 'bili' ? { file: '1.mp4', state: 'remote' } : {}),
       });
       const video = { title: item.title, ...(cover ? { cover } : {}), ...(item.dur ? { duration: item.dur } : {}) };
       if (!isPlatform(item.source)) {

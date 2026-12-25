@@ -32,10 +32,11 @@ export interface TranscribeApi {
   save(draft: TranscribeDraft): Promise<Result<TranscribeSettings>>;
   test(trial: TranscribeTrial): Promise<Result<TranscribeTested>>;
   /** 转这个视频（file 是 视频/ 里的文件名）：排进后台的队伍，回它现在的样子；转到哪了跟着详情变。服务没设好 reason 是 unset；
-   * 没有字幕的 YouTube 视频、YouTube 工具没下好 reason 是 tools，用户答应了带 tools 再点一回（YouTube这条线第 08 张） */
+   * 声音要临时下的（没有字幕的 YouTube 视频、没下到本机的哔哩哔哩视频）、工具没下好 reason 是 tools，用户答应了带 tools 再点一回 */
   start(item: number, file: string, tools?: boolean): Promise<Result<Transcript>>;
-  /** 几条一起转（列表多选「更多 → 转写」，第 04 张）：这几条里还没转好的视频都排上，回排上几个、跳过几个；服务没设好 reason 是 unset */
-  startMany(items: readonly number[]): Promise<Result<TranscribeQueued>>;
+  /** 几条一起转（列表多选「更多 → 转写」，第 04 张）：这几条里还没转好的视频都排上，回排上几个、跳过几个；服务没设好 reason 是 unset，
+   * 里面有没下到本机的哔哩哔哩视频、工具没下过 reason 是 tools */
+  startMany(items: readonly number[], tools?: boolean): Promise<Result<TranscribeQueued>>;
   /** 整理这个视频转好的文字（详情里点「校对」「重试」，第 05 张）：排进后台的队伍，回它现在的样子；没给「校对」分模型 reason 是 unset */
   tidy(item: number, file: string): Promise<Result<Transcript>>;
   /** 翻译这个视频的文字稿（待定第 29 张，卡片右上角点「翻译」）：用「外文翻译」那个模型，两页都翻，回翻好的样子；没选模型 reason 是 unset */
@@ -52,7 +53,7 @@ export interface TranscribeApi {
  * 没下 YouTube 工具的问一句（tools；开始导出时导的里面有 YouTube 视频的也是，YouTube这条线第 09 张；
  * 下载、补下载、导出的里面有哔哩哔哩视频的也是，哔哩哔哩这条线第 06 张）；别的是 null */
 const UNSET_TRANSCRIBE: ReadonlySet<string> = new Set([TRANSCRIBE_START_PATH, TRANSCRIBE_MANY_PATH, TRANSCRIBE_TIDY_PATH]);
-const ASK_TOOLS: ReadonlySet<string> = new Set([TRANSCRIBE_START_PATH, EXPORT_START_PATH, MEDIA_DOWNLOAD_PATH, BACKFILL_START_PATH]);
+const ASK_TOOLS: ReadonlySet<string> = new Set([TRANSCRIBE_START_PATH, TRANSCRIBE_MANY_PATH, EXPORT_START_PATH, MEDIA_DOWNLOAD_PATH, BACKFILL_START_PATH]);
 export function transcribeRefused(path: string, status: number, error: string | null): Result<never> | null {
   if (status === TRANSCRIBE_UNSET_STATUS && UNSET_TRANSCRIBE.has(path)) return { ok: false, reason: 'unset', message: error ?? TRANSCRIBE_UNSET };
   if (status === YOUTUBE_TOOLS_NEED_STATUS && ASK_TOOLS.has(path)) return { ok: false, reason: 'tools', message: error ?? '要先下载 YouTube 工具' };
@@ -75,7 +76,7 @@ export function transcribeApi({ get, send }: TranscribeWire): TranscribeApi {
     },
     test: (trial) => send('POST', TRANSCRIBE_TEST_PATH, transcribeTrialBody(trial), parseTranscribeTested, '测试的结果'),
     start: (item, file, tools) => send('POST', TRANSCRIBE_START_PATH, transcribeStartBody(item, file, tools), parseTranscript, '转写'),
-    startMany: (items) => send('POST', TRANSCRIBE_MANY_PATH, transcribeManyBody(items), parseTranscribeQueued, '转写'),
+    startMany: (items, tools) => send('POST', TRANSCRIBE_MANY_PATH, transcribeManyBody(items, tools), parseTranscribeQueued, '转写'),
     tidy: (item, file) => send('POST', TRANSCRIBE_TIDY_PATH, transcribeStartBody(item, file), parseTranscript, '校对视频文字'),
     translate: (item, file) => send('POST', TRANSCRIPT_TRANSLATE_PATH, transcribeStartBody(item, file), parseTranscript, '视频文字的译文'),
     onSaved: (listener) => {

@@ -10,13 +10,13 @@ struct SpeechVideo: Sendable, Equatable {
     var own = true
     /// 没下时只为转文字临时拿哪一档（最小的就听得清）；nil 就拿 url
     var smallest: String?
-    /// 视频不算要下载的文件的（YouTube，Source.captions）窗口拿什么当文件名说是哪个视频（YouTube 用视频编号）；别的来源照 视频/ 里的文件名，不写
+    /// 视频不算要下载的文件的（YouTube，Source.playsOnline）窗口拿什么当文件名说是哪个视频（YouTube 用视频编号）；别的来源照 视频/ 里的文件名，不写
     var name: String?
     /// 视频在的那段字（作者、正文、标题）：整理时交给模型认人名和专有名词（第 06 张）
     let post: TranscriptTidier.Post
 }
 
-/// 一条收藏自带的视频文字（YouTube 的字幕，YouTube这条线第 03 张）：video 是 内容.md 里记的那个视频的地址，model 写进「谁转的」（详情里照写）
+/// 一条收藏自带的视频文字（YouTube、哔哩哔哩的字幕，YouTube这条线第 03 张）：video 是 内容.md 里记的那个视频的地址，model 写进「谁转的」（详情里照写；一定带着「字幕」两个字，Transcripts.captioned 照它认）
 struct VideoCaptions: Sendable, Equatable {
     let video: String
     let segments: [ItemDetail.TranscriptSegment]

@@ -18,6 +18,16 @@ public enum MediaDetail {
         }
     }
 
+    /// 没有文字稿的哔哩哔哩视频，存的时候为什么没带来字幕（哔哩哔哩这条线第 08 张）；真没有字幕的不写
+    public enum Uncaptioned: String, Codable, Sendable, CaseIterable {
+        /// 网页没登录：登录后重新保存能带上
+        case login
+        /// 没读到：重新保存再试
+        case unread
+        /// 在封面上存的，没打开过视频
+        case unopened
+    }
+
     public struct Video: Codable, Sendable, Equatable {
         public var kind = "video"
         public var id: Int64
@@ -38,10 +48,14 @@ public enum MediaDetail {
         public var error: String?
         /// 转文字转到哪了（抖音这条线第 07 张）；没转过、不是资料库记着的视频是 nil，不写
         public var transcript: ItemDetail.Transcript?
+        public var uncaptioned: Uncaptioned?
+        /// 这一集自己的网页地址（多集的哔哩哔哩视频，第 2 集起）：在浏览器里打开、跳到某一秒照它；和这条收藏的地址一样的是 nil，不写
+        public var link: String?
         /// 只在备份里的视频、封面（待定第 163 张，和推文详情、图文详情同一份）：打不开的盖替换图和「从备份恢复」；没有是 nil，不写
         public var backup: ItemDetail.Backup?
         public init(id: Int64, summary: String, play: String, embed: String? = nil, ratio: Size?, file: String? = nil,
-                    state: ItemDetail.Medium.State? = nil, error: String? = nil, transcript: ItemDetail.Transcript? = nil) {
+                    state: ItemDetail.Medium.State? = nil, error: String? = nil, transcript: ItemDetail.Transcript? = nil,
+                    uncaptioned: Uncaptioned? = nil, link: String? = nil) {
             self.id = id
             self.summary = summary
             self.play = play
@@ -51,9 +65,11 @@ public enum MediaDetail {
             self.state = state
             self.error = error
             self.transcript = transcript
+            self.uncaptioned = uncaptioned
+            self.link = link
         }
 
-        private enum CodingKeys: String, CodingKey { case kind, id, summary, play, embed, ratio, file, state, error, transcript, backup }
+        private enum CodingKeys: String, CodingKey { case kind, id, summary, play, embed, ratio, file, state, error, transcript, uncaptioned, link, backup }
 
         public init(from decoder: any Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -67,6 +83,8 @@ public enum MediaDetail {
             state = try values.decodeIfPresent(ItemDetail.Medium.State.self, forKey: .state)
             error = try values.decodeIfPresent(String.self, forKey: .error)
             transcript = try values.decodeIfPresent(ItemDetail.Transcript.self, forKey: .transcript)
+            uncaptioned = try values.decodeIfPresent(Uncaptioned.self, forKey: .uncaptioned)
+            link = try values.decodeIfPresent(String.self, forKey: .link)
             backup = try values.decodeIfPresent(ItemDetail.Backup.self, forKey: .backup)
         }
 
@@ -82,6 +100,8 @@ public enum MediaDetail {
             try values.encodeIfPresent(state, forKey: .state)
             try values.encodeIfPresent(error, forKey: .error)
             try values.encodeIfPresent(transcript, forKey: .transcript)
+            try values.encodeIfPresent(uncaptioned, forKey: .uncaptioned)
+            try values.encodeIfPresent(link, forKey: .link)
             try values.encodeIfPresent(backup, forKey: .backup)
         }
     }

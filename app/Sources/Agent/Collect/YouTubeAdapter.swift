@@ -53,7 +53,7 @@ struct YouTubeAdapter: SourceAdapter {
     /// 频道页：按频道编号（handle 能改，编号不变）
     func authorURL(id: String, handle: String) -> String { YouTubeVideo.host + "/channel/" + id }
 
-    /// 视频文字只来自字幕，不另转写（Source.captions）；列出视频是给整理、翻译视频文字用：整理时交给模型看标题、简介认人名和专有名词。
+    /// 有字幕的不另转写；列出视频是给整理、翻译视频文字用：整理时交给模型看标题、简介认人名和专有名词。
     /// 窗口说是哪个视频用视频编号（视频不是 视频/ 里的文件）
     func speechVideos(in raw: JSONValue) -> [SpeechVideo] {
         guard let video = try? YouTubeVideo(raw["raw"]) else { return [] }

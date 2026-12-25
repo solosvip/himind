@@ -50,6 +50,8 @@ test('抖音的视频详情：简介照原样分行、能放的地址、画面�
     ratio: { width: 1080, height: 1920 },
     file: { name: '2.mp4', state: 'remote', error: null },
     backup: null,
+    uncaptioned: null,
+    link: null,
   });
   expect(parseMedia(samples.douyinMedia)).toMatchObject({ transcript: { state: 'done', progress: 1 } });
   const { summary: _, ratio: __, transcript: ___, ...bare } = samples.douyinMedia;
@@ -59,6 +61,15 @@ test('抖音的视频详情：简介照原样分行、能放的地址、画面�
 test('哔哩哔哩的视频详情（哔哩哔哩这条线第 06 张）：没下到本机时没有能放的地址，没下成的带着原因（防：详情里只剩一张点不动的封面，不知道为什么）', () => {
   expect(parseMedia(samples.biliMedia)).toMatchObject({ play: null, embed: null, file: { name: '2.mp4', state: 'failed', error: '需要大会员才能观看' } });
   expect(parseMedia({ ...samples.biliMedia, error: 3 }), '防：原因写坏了当没有原因').toBeNull();
+});
+
+test('哔哩哔哩没带来字幕的原因、这一集自己的地址（哔哩哔哩这条线第 08 张）：别的来源不写是 null；原因不认识、地址不是网址的整条读不懂（防：原因写错了，详情当没事一样不说）', () => {
+  const link = 'https://www.bilibili.com/video/BV1Fake00002?p=2';
+  expect(parseMedia(samples.biliMediaUncaptioned)).toMatchObject({ uncaptioned: 'login', link, transcript: null });
+  expect(parseMedia(samples.biliMedia)).toMatchObject({ uncaptioned: null, link: null });
+  for (const uncaptioned of ['unread', 'unopened']) expect(parseMedia({ ...samples.biliMediaUncaptioned, uncaptioned })).toMatchObject({ uncaptioned });
+  expect(parseMedia({ ...samples.biliMediaUncaptioned, uncaptioned: 'none' })).toBeNull();
+  expect(parseMedia({ ...samples.biliMediaUncaptioned, link: 'javascript:alert(1)' })).toBeNull();
 });
 
 test('YouTube 的视频详情（YouTube这条线第 05 张）：放的地址是空字，读成 null；嵌着放的是本机中转页；文件是视频编号；文字稿带是哪种字幕（防：空地址整条读不懂，详情说读不出简介）', () => {
