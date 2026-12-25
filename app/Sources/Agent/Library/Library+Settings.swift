@@ -24,7 +24,7 @@ extension Library {
                              exportAsk: try exportAsk(), exportFolder: try exportFolder(), wechatLook: try wechatLook(),
                              wechatAutoSave: try wechatAutoSave(), inboxTweetAutoSave: try inboxTweetAutoSave(),
                              xhsAutoSave: try xhsAutoSave(), douyinAutoSave: try douyinAutoSave(),
-                             redditAutoSave: try redditAutoSave(), youtubeAutoSave: try youtubeAutoSave(),
+                             redditAutoSave: try redditAutoSave(), youtubeAutoSave: try youtubeAutoSave(), biliAutoSave: try biliAutoSave(),
                              webDot: try webDot(), webDotHidden: try webDotHidden(), photoFiling: try photoFiling())
     }
 
@@ -59,6 +59,7 @@ extension Library {
         if let on = change.douyinAutoSave { try setDouyinAutoSave(on) }
         if let on = change.redditAutoSave { try setRedditAutoSave(on) }
         if let on = change.youtubeAutoSave { try setYoutubeAutoSave(on) }
+        if let on = change.biliAutoSave { try setBiliAutoSave(on) }
         if let on = change.webDot { try setWebDot(on) }
         if let site = change.webDotRestore { try restoreWebDot(on: site) }
         if let on = change.photoFiling { try setPhotoFiling(on) }

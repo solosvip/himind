@@ -92,7 +92,8 @@ struct PluginRoutes: Sendable {
     /// 自动保存开没开（设置「收集」页的开关）：只读，插件这边改不了，改只在 himind 的设置里改。
     /// - wechat：公众号自动保存（第 05 张），插件打开公众号文章时来要，记在自己那里，himind 没开时照记下的走；
     /// - xhs：小红书自动保存（小红书这条线第 04 张），和公众号一样；douyin：抖音自动保存（抖音这条线第 04 张），也一样；
-    ///   reddit：Reddit 自动保存（Reddit这条线第 05 张）、youtube：YouTube 自动保存（YouTube这条线第 06 张），也一样；
+    ///   reddit：Reddit 自动保存（Reddit这条线第 05 张）、youtube：YouTube 自动保存（YouTube这条线第 06 张）、
+    ///   bili：哔哩哔哩自动保存（哔哩哔哩这条线第 10 张），也一样；
     /// - x：收件箱里的推文（第 17 张），插件打开一条推文时带上它的编号（source、member）来问，还回 waiting：它在不在收件箱里等着。
     ///   两样都对插件才存；himind 没开时不存（存不进去，也说不清它在不在收件箱里）
     private func autoSave(_ data: Data) async throws -> Response {
@@ -101,9 +102,9 @@ struct PluginRoutes: Sendable {
         let x = try await library.inboxTweetAutoSave()
         let xhs = try await library.xhsAutoSave()
         let douyin = try await library.douyinAutoSave()
-        let reddit = try await library.redditAutoSave(), youtube = try await library.youtubeAutoSave()
+        let reddit = try await library.redditAutoSave(), youtube = try await library.youtubeAutoSave(), bili = try await library.biliAutoSave()
         let switches: [String: JSONValue] = ["wechat": .bool(wechat), "x": .bool(x), "xhs": .bool(xhs), "douyin": .bool(douyin),
-                                             "reddit": .bool(reddit), "youtube": .bool(youtube)]
+                                             "reddit": .bool(reddit), "youtube": .bool(youtube), "bili": .bool(bili)]
         var reply: [String: JSONValue] = ["status": .string("ok"), "auto_save": .object(switches)]
         if body["source"].string == Source.x.id, let member = body["member"].string, member.allSatisfy(\.isNumber), !member.isEmpty {
             reply["waiting"] = .bool(await isWaiting(.x, member))

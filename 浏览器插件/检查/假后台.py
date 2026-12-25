@@ -287,11 +287,11 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(HTTPStatus.OK, {"status": "ok", "plugin": offer.read_text().strip()})
 
     def auto_save(self, data: dict) -> None:
-        # 同 himind 设置里的「公众号自动保存」「小红书」「抖音」「Reddit」「YouTube」「收件箱里的推文」（PluginRoutes 的 /v1/autosave）：
+        # 同 himind 设置里的「公众号自动保存」「小红书」「抖音」「Reddit」「YouTube」「哔哩哔哩」「收件箱里的推文」（PluginRoutes 的 /v1/autosave）：
         # 检查往资料目录里写 auto_save.json 拨开关，没写过当关着；推文还照 waiting（收件箱里等着的推文编号）回这一条在不在收件箱里，问过哪几条记进 autosave_asks.json
         path = self.store.path.parent / "auto_save.json"
         switches = json.loads(path.read_text()) if path.exists() else {}
-        reply = {"status": "ok", "auto_save": {key: switches.get(key) is True for key in ("wechat", "x", "xhs", "douyin", "reddit", "youtube")}}
+        reply = {"status": "ok", "auto_save": {key: switches.get(key) is True for key in ("wechat", "x", "xhs", "douyin", "reddit", "youtube", "bili")}}
         if data.get("source") == "x":
             member = str(data.get("member", ""))
             reply["waiting"] = member in switches.get("waiting", [])

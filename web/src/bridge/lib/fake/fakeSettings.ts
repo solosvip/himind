@@ -55,13 +55,14 @@ export interface FakeSettingsControls {
   exportFolder: string;
   /** 公众号列表怎么排 */
   wechatLook: 'rows' | 'cards';
-  /** 公众号自动保存、收件箱里的推文自动保存、小红书、抖音、Reddit、YouTube 自动保存 */
+  /** 公众号自动保存、收件箱里的推文自动保存、小红书、抖音、Reddit、YouTube、哔哩哔哩自动保存 */
   wechatAutoSave: boolean;
   inboxTweetAutoSave: boolean;
   xhsAutoSave: boolean;
   douyinAutoSave: boolean;
   redditAutoSave: boolean;
   youtubeAutoSave: boolean;
+  biliAutoSave: boolean;
   /** 普通网页的小圆钮出不出现、右键关掉了的网站（网页这条线第 04 张） */
   webDot: boolean;
   webDotHidden: string[];
@@ -147,6 +148,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     douyinAutoSave: false,
     redditAutoSave: false,
     youtubeAutoSave: false,
+    biliAutoSave: false,
     webDot: true,
     webDotHidden: [],
     photoFiling: true,
@@ -204,6 +206,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     douyin_auto_save: controls.douyinAutoSave,
     reddit_auto_save: controls.redditAutoSave,
     youtube_auto_save: controls.youtubeAutoSave,
+    bili_auto_save: controls.biliAutoSave,
     web_dot: controls.webDot,
     web_dot_hidden: [...controls.webDotHidden],
     photo_filing: controls.photoFiling,
@@ -244,7 +247,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     const { image_quality: quality, paper, paper_alpha: alphas, media_download: media, advanced, shortcuts } = fields as Record<string, unknown>;
     const { export_ask: exportAsk, export_folder: exportFolder, wechat_look: wechatLook, wechat_auto_save: autoSave } = fields as Record<string, unknown>;
     const { inbox_tweet_auto_save: tweetAutoSave, xhs_auto_save: xhsAutoSave, douyin_auto_save: douyinAutoSave } = fields as Record<string, unknown>;
-    const { reddit_auto_save: redditAutoSave, youtube_auto_save: youtubeAutoSave } = fields as Record<string, unknown>;
+    const { reddit_auto_save: redditAutoSave, youtube_auto_save: youtubeAutoSave, bili_auto_save: biliAutoSave } = fields as Record<string, unknown>;
     const { web_dot: webDot, web_dot_restore: restore, photo_filing: photoFiling } = fields as Record<string, unknown>;
     const bad = (error: string) => ({ status: 400, body: { error } });
     if (quality !== undefined && (!Number.isInteger(quality) || (quality as number) < MIN || (quality as number) > MAX)) return bad('图片质量应为 70～95 的整数');
@@ -270,6 +273,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     if (douyinAutoSave !== undefined && typeof douyinAutoSave !== 'boolean') return bad('douyin_auto_save 要写 true 或 false');
     if (redditAutoSave !== undefined && typeof redditAutoSave !== 'boolean') return bad('reddit_auto_save 要写 true 或 false');
     if (youtubeAutoSave !== undefined && typeof youtubeAutoSave !== 'boolean') return bad('youtube_auto_save 要写 true 或 false');
+    if (biliAutoSave !== undefined && typeof biliAutoSave !== 'boolean') return bad('bili_auto_save 要写 true 或 false');
     if (webDot !== undefined && typeof webDot !== 'boolean') return bad('web_dot 要写 true 或 false');
     if (photoFiling !== undefined && typeof photoFiling !== 'boolean') return bad('photo_filing 要写 true 或 false');
     if (restore !== undefined && typeof restore !== 'string') return bad('要恢复的网站要写域名（文字）');
@@ -287,6 +291,7 @@ export function fakeSettings(asr: () => FakeAsr): {
     if (douyinAutoSave !== undefined) controls.douyinAutoSave = douyinAutoSave as boolean;
     if (redditAutoSave !== undefined) controls.redditAutoSave = redditAutoSave as boolean;
     if (youtubeAutoSave !== undefined) controls.youtubeAutoSave = youtubeAutoSave as boolean;
+    if (biliAutoSave !== undefined) controls.biliAutoSave = biliAutoSave as boolean;
     if (webDot !== undefined) controls.webDot = webDot as boolean;
     if (photoFiling !== undefined) controls.photoFiling = photoFiling as boolean;
     if (restore !== undefined) controls.webDotHidden = controls.webDotHidden.filter((site) => site !== restore);

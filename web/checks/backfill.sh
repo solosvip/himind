@@ -119,7 +119,7 @@ expect "取消：不开始补，也不当出错（防：取消了还弹「补下
   && ![...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('补下载未开始'))"
 ab eval "$bf_button.click()" >/dev/null
 expect "点「立即下载」也问" "$tools_title === '先下载视频下载工具？'"
-ab eval "$answer('yes')" >/dev/null
+ab eval "$B.perStep = 0; $answer('yes')" >/dev/null  # 停在开始那一下：一共才三个，看得慢一点就已经补完了
 expect "答应了：带上 tools 开始补（防：问完就没下文）" \
   "$no_dialog && $B.asked.filter((one) => one.path === '/v1/downloads/backfill/start').at(-1).tools === true && $bf_label?.startsWith('正在下载 · ')"
 ab eval "$B.perStep = 100000; $bili_tick.click()" >/dev/null

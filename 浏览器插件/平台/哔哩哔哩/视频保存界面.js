@@ -7,7 +7,9 @@
   // 那一组一变宽，哔哩哔哩缩窗时就把右边的「稿件举报」「记笔记」藏起来。窗口窄、右边那一组前面放不下带字的一格时只留图标。
   // 番剧、课程、直播的页面不放（那些不是 /video/ 的地址）。
   // 换视频不重新载入页面：按钮记着是哪一条，地址换了就换一颗。网页接管那一排以前不往里插东西（见 页面数据.js 的 ready）。
-  // 读数据、拼请求在 视频数据.js，存在 保存.js（和封面上那些共用）。自动保存是第 10 张，这里还没有。
+  // 读数据、拼请求在 视频数据.js，存在 保存.js（和封面上那些共用）。
+  // 自动保存（第 10 张）：放上按钮就问一次 himind 开没开（设置「收集」页的「哔哩哔哩」），开着就存眼前这一条；同一个标签页里同一条只自动存一回。
+  // 封面上路过的不自动存；自动连播换到下一条，按钮跟着换，那一条也存。
   const video = globalThis.HimindBiliVideo;
   const Button = globalThis.HimindSaveButton;
   const flow = globalThis.HimindBiliSave;
@@ -95,6 +97,7 @@
     }
     const button = flow.makeButton(wanted.id, { row: true });
     wanted.after.after(button);
+    flow.autoSave(button);
     current = { button, place: wanted };
     follow(button, wanted);
     resized.disconnect();
