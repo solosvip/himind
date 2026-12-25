@@ -1,0 +1,15 @@
+/* 没整理成的几行接在「N 个项目未能整理」下面，名字和它对齐 */
+.rework-indent { flex: none; width: var(--status-ring); }
+/* 重新整理的样本窗口：一个项目一段，名字滚的时候留在顶上；段和段之间一条细线。「现有」「新」只在每段头一样上写。只引用令牌 */
+.sheet-body.rework-samples { padding-top: 0; }
+.rework-sample { padding-bottom: var(--sp-24); }
+.rework-sample + .rework-sample > h2 { box-shadow: var(--sh-line-top); }
+.rework-sample > h2 {
+  position: sticky; top: 0; margin: 0; padding: var(--sp-12) 0;
+  background: var(--c-block); font: var(--type-project); color: var(--c-text);
+}
+.rework-sample > h2 + .intro-compare-row { margin-top: 0; }
+.rework-sample .intro-compare-row + .intro-compare-row small { display: none; }
+.rework-note { margin: 0; padding-block: var(--sp-16); font: var(--type-ui); color: var(--c-text-2); }
+.rework-sample + .rework-note { box-shadow: var(--sh-line-top); }
+.rework-fee { font: var(--type-caption); color: var(--c-text-2); }

@@ -216,5 +216,17 @@ extension CoreDatabase {
           PRIMARY KEY (proposal_id, item_id)
         ) WITHOUT ROWID;
         """,
+        // GitHub这条线第 16 张（v0.4.813）：正在重新整理的 GitHub 项目（GitHubRework/ReworkRecords，几种 state 写在那里），收起来时整份删掉。
+        // position 是先后，sample 是先给用户看的那几个；answer 是整理好、还没换上的那一份，problem 是为什么没整理成
+        """
+        CREATE TABLE github_reworks (
+          item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          sample INTEGER NOT NULL,
+          state TEXT NOT NULL,
+          answer TEXT,
+          problem TEXT
+        );
+        """,
     ]
 }

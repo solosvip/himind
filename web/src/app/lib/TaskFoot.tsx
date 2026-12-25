@@ -5,6 +5,7 @@
 // 从 HiGitHub 导入、导完以后一个个下说明书（GitHub这条线第 06 张，useMoving）：「● 正在下载说明书，还剩 N 个」，点开能暂停、继续。
 // 补写 GitHub 项目的中文介绍（GitHub这条线第 08 张，useIntroJob）：「● 正在生成项目介绍，还剩 N 个」，点开能停；停住了写为什么、能重试。
 // 重做 GitHub 项目的封面（GitHub这条线第 09 张，useCoverJob）：「● 正在重做封面」；没画成的「● N 个封面未能重做」，点开看为什么。
+// 重新整理 GitHub 项目（GitHub这条线第 16 张，useReworkJob）：「● 正在重新整理项目，还剩 N 个」，点开能暂停、继续；样本好了写「待查看」，点开去设置里看。
 // 知识库的拆解（save-to-library 的 useSplitTasks）：「● 正在拆解 N 条」「● 拆解已暂停」「● N 条拆解失败」，点开进进度窗口。
 import type { ExportState, ExportStep, WindowShell } from '../../bridge';
 import { useAdding } from '../../drop';
@@ -14,6 +15,7 @@ import { useSplitTasks } from '../../save-to-library';
 import { useCoverJob } from './useCoverJob';
 import { useIntroJob } from './useIntroJob';
 import { useMoving } from './useMoving';
+import { useReworkJob } from './useReworkJob';
 import './taskFoot.css';
 
 export function TaskFoot({ shell, openTab, openProject }: {
@@ -30,7 +32,8 @@ export function TaskFoot({ shell, openTab, openProject }: {
   const moving = useMoving(shell, openTab);
   const intros = useIntroJob(shell, openTab);
   const covers = useCoverJob(shell, openProject);
-  if (!exportingNow && !adding && !moving && !intros && !covers && !split.rows.length) return null;
+  const rework = useReworkJob(shell, openTab);
+  if (!exportingNow && !adding && !moving && !intros && !covers && !rework && !split.rows.length) return null;
   const addingText = adding && `正在添加${adding.total > 1 ? ` ${adding.done + 1}/${adding.total}` : ''} · ${Math.floor(adding.progress * 100)}%`;
   const exportText = exportingNow && exportLine(exportingNow, percent);
   const menu = (button: HTMLElement) => {
@@ -41,6 +44,7 @@ export function TaskFoot({ shell, openTab, openProject }: {
         : [],
       [...(moving?.menu ?? [])],
       [...(intros?.menu ?? [])],
+      [...(rework?.menu ?? [])],
       [...(covers?.menu ?? [])],
       [...split.menu],
     ];
@@ -72,6 +76,12 @@ export function TaskFoot({ shell, openTab, openProject }: {
           <span className="sb-task-row" data-task="intros">
             <StatusDot state={intros.state} />
             {intros.text}
+          </span>
+        )}
+        {rework && (
+          <span className="sb-task-row" data-task="rework">
+            <StatusDot state={rework.state} />
+            {rework.text}
           </span>
         )}
         {covers && (

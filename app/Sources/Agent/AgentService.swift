@@ -51,6 +51,8 @@ struct AgentService: Sendable {
     /// 拆出来的归进知识树、写成正文（知识库第 05 张）
     let settler: Settler
     let introWriter: IntroWriter
+    /// 把已有的 GitHub 项目重新整理一遍（GitHub这条线第 16 张）
+    let reworker: Reworker
     let coverPainter: CoverPainter
     let shotFinder: ShotFinder
     /// 不急的什么时候算（本地处理队列，搜索第 06 张）
@@ -207,8 +209,8 @@ struct AgentService: Sendable {
         let search = SemanticSearch(library: library, setup: semantic, hold: eventsHold)
         let settler = Settler(library: library, models: ai, web: settleWeb ?? WebQuotes(network: network),
                               near: { (try? await search.near($0, limit: 12)) ?? [] }, pace: settlePace)
-        // AI 给 GitHub 项目写中文介绍（GitHub这条线第 08 张）
-        let introWriter = IntroWriter(library: library, models: ai, pace: introPace)
+        // AI 给 GitHub 项目写中文介绍（GitHub这条线第 08 张）；换了模型、标签表以后全部重新整理（第 16 张）
+        let introWriter = IntroWriter(library: library, models: ai, pace: introPace), reworker = Reworker(library: library, models: ai, pace: introPace)
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
         let coverPainter = CoverPainter(library: library, models: ai, fetcher: downloads.fetcher, desk: coverDesk, pace: coverPace)
@@ -291,7 +293,7 @@ struct AgentService: Sendable {
             let restore = RestoreRoutes(restorer: restorer)
             let imports = ImportRoutes(importer: importer)
             let higithubRoutes = HiGitHubRoutes(importer: higithub)
-            let introRoutes = IntroRoutes(writer: introWriter, library: library)
+            let introRoutes = IntroRoutes(writer: introWriter, library: library), reworkRoutes = ReworkRoutes(reworker: reworker, library: library)
             let homeDesk = ProjectHomeDesk(library: library)
             let homeRoutes = ProjectHomeRoutes(desk: homeDesk, library: library), tagRoutes = TagRoutes(desk: homeDesk, library: library)
             let coverRoutes = CoverRoutes(desk: coverDesk, painter: coverPainter, library: library)
@@ -347,6 +349,7 @@ struct AgentService: Sendable {
                 if ImportAPI.paths.contains(request.path) { return await imports.handle(request) }
                 if HiGitHubAPI.paths.contains(request.path) { return await higithubRoutes.handle(request) }
                 if ProjectIntroAPI.paths.contains(request.path) { return await introRoutes.handle(request) }
+                if ProjectReworkAPI.paths.contains(request.path) { return await reworkRoutes.handle(request) }
                 if ProjectHomeAPI.paths.contains(request.path) { return await homeRoutes.handle(request) }
                 if ProjectTagsAPI.paths.contains(request.path) { return await tagRoutes.handle(request) }
                 if ProjectCoverAPI.paths.contains(request.path) { return await coverRoutes.handle(request) }
@@ -426,6 +429,7 @@ struct AgentService: Sendable {
         Task { await extractor.resume() }
         Task { await settler.resume() }
         Task { await introWriter.wake() }
+        Task { await reworker.wake() }
         Task { await coverPainter.wake() }
         Task { await shotFinder.resume() }
         // 上回点了「查找」还没找完、没停下：接着找
@@ -440,7 +444,7 @@ struct AgentService: Sendable {
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter,
-                            coverPainter: coverPainter, shotFinder: shotFinder, localQueue: localQueue, port: server.port,
+                            reworker: reworker, coverPainter: coverPainter, shotFinder: shotFinder, localQueue: localQueue, port: server.port,
                             pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
@@ -455,7 +459,7 @@ struct AgentService: Sendable {
         oldCovers.cancel()
         return Task { [inbox, bot, gitHubCollector, biliCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter, transcriber,
                 semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
-                introWriter, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
+                introWriter, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -479,6 +483,7 @@ struct AgentService: Sendable {
             await extractor.stop()
             await settler.stop()
             await introWriter.stop()
+            await reworker.stop()
             await coverPainter.stop()
             await shotFinder.stop()
             await categoryFinder.stop()

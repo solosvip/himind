@@ -59,8 +59,8 @@ export const TABS: readonly [Tab, ...Tab[]] = [
   {
     name: 'GitHub',
     icon: 'github',
-    summary: '管理 GitHub 项目的标签，确认 AI 提出的新标签和新分类。',
-    keywords: 'github 项目 标签 分类 建议 待确认 合并 重命名',
+    summary: '管理 GitHub 项目的标签，确认 AI 提出的新标签和新分类，重新整理已有的项目。',
+    keywords: 'github 项目 标签 分类 建议 待确认 合并 重命名 重新整理 重写介绍',
     group: '沉淀',
   },
   {

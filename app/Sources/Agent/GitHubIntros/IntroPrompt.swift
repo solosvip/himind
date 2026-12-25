@@ -52,10 +52,17 @@ enum IntroPrompt {
         var messages: [AIClient.Message] = [.init(role: "system", content: rules(files: !material.categories.isEmpty)),
                                             .init(role: "user", content: input(material))]
         if let complaint {
-            messages.append(.init(role: "user", content: "你上一次写的不合格：\(complaint)。改正这一处，其他要求不变，重新返回完整的对象。"))
+            messages.append(again(complaint))
         }
         return messages
     }
+
+    /// 上一回写得不合格，再问一回时加的那句
+    static func again(_ complaint: String) -> AIClient.Message {
+        .init(role: "user", content: "你上一次写的不合格：\(complaint)。改正这一处，其他要求不变，重新返回完整的对象。")
+    }
+
+    static func table(_ tags: [Tag]) -> JSONValue { .array(tags.map { .object(["name": .string($0.name), "note": .string($0.note)]) }) }
 
     private static func input(_ material: Material) -> String {
         func text(_ value: String?) -> JSONValue { value.map(JSONValue.string) ?? .null }
@@ -69,7 +76,7 @@ enum IntroPrompt {
             "categories": .array(material.categories.map { one in
                 .object(["id": .string(String(one.id)), "path": .string(one.path), "note": text(one.note)])
             }),
-            "tags": .array(material.tags.map { .object(["name": .string($0.name), "note": .string($0.note)]) }),
+            "tags": table(material.tags),
         ])
         return String(decoding: (try? input.encoded()) ?? Data(), as: UTF8.self)
     }
@@ -107,15 +114,20 @@ enum IntroPrompt {
         同一个东西的不同叫法、口语说法、英文叫法。比如做幻灯片的项目写“PPT”“幻灯片”“做幻灯片的”“演示文稿”“slides”。\
         不写仓库名本身，不写“开源工具”“AI 工具”这种贴在谁身上都行的话，不写 oneLine 里的整句。
 
+        \(picking)
+        \(files ? filing : "")
+        """
+    }
+
+    /// 用途标签怎么挑；只重挑标签时（TagPick）用的也是这一段
+    static let picking = """
         用途标签（usageTags）：
         输入中的 tags 是用途标签表，每个标签带着 note，说明什么样的项目贴它。只能从 tags 里挑，逐字照抄 name，最多 \(Limits.tags) 个，用来回答“拿它做什么”。\
         按 note 判断，贴切的才挑，宁少勿凑；一个贴切的都没有就给空数组。
         suggestedTags 平时给空数组。只有 tags 里确实没有能说清它主要用途的标签时，才另提 1 至 \(Limits.suggested) 个，\
         每个不超过 \(Limits.suggestedLength) 个字符：写能贴到一类项目上的大类说法，不为这一个项目单造，不写 tags 里已有标签的近义词。\
         优先用中文；Agent、RAG、MCP 这类没有通用中文说法的专有名词保留原文。
-        \(files ? filing : "")
         """
-    }
 
     private static var filing: String {
         """

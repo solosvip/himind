@@ -1588,6 +1588,39 @@
       "path": "/v1/github/intros/draft",
       "body": "{\"id\":7,\"action\":\"accept\"}"
     },
+    "requestRework": {
+      "type": "request",
+      "id": 1004,
+      "method": "GET",
+      "path": "/v1/github/rework"
+    },
+    "startRework": {
+      "type": "request",
+      "id": 1005,
+      "method": "POST",
+      "path": "/v1/github/rework",
+      "body": "{\"action\":\"start\",\"mode\":\"tags\"}"
+    },
+    "proceedRework": {
+      "type": "request",
+      "id": 1006,
+      "method": "POST",
+      "path": "/v1/github/rework",
+      "body": "{\"action\":\"proceed\"}"
+    },
+    "retryRework": {
+      "type": "request",
+      "id": 1007,
+      "method": "POST",
+      "path": "/v1/github/rework",
+      "body": "{\"action\":\"retry\",\"id\":9}"
+    },
+    "requestReworkSamples": {
+      "type": "request",
+      "id": 1008,
+      "method": "GET",
+      "path": "/v1/github/rework/samples"
+    },
     "pickCover": {
       "type": "pick",
       "id": 978,
@@ -3480,6 +3513,89 @@
     "failed": 3,
     "held": "模型繁忙，稍后自动继续",
     "until": "2026-11-19T03:20:00Z"
+  },
+  "projectRework": {
+    "plans": [],
+    "run": {
+      "mode": "all",
+      "phase": "running",
+      "total": 357,
+      "target": 357,
+      "done": 45,
+      "held": "模型繁忙，稍后自动继续",
+      "until": "2026-11-19T03:20:00Z",
+      "failed": [
+        {
+          "id": 9,
+          "name": "lamp-9",
+          "problem": "项目没有简介和说明书，无法生成"
+        }
+      ]
+    }
+  },
+  "projectReworkIdle": {
+    "plans": [
+      {
+        "mode": "all",
+        "count": 357
+      },
+      {
+        "mode": "tags",
+        "count": 340
+      }
+    ]
+  },
+  "projectReworkSamples": {
+    "samples": [
+      {
+        "id": 7,
+        "name": "lamp",
+        "intro": {
+          "line": "一句命令开灯",
+          "about": "装好就能用。",
+          "abilities": [
+            "开灯"
+          ],
+          "scenes": [
+            "半夜写代码"
+          ],
+          "aliases": [
+            "台灯遥控器"
+          ],
+          "tags": [
+            "生活兴趣"
+          ],
+          "tech": [
+            "Swift"
+          ],
+          "edited": [
+            "line"
+          ]
+        },
+        "fresh": {
+          "line": "一句命令开灯",
+          "about": "装好以后打一句命令，灯就亮了。",
+          "abilities": [
+            "开灯"
+          ],
+          "scenes": [
+            "半夜写代码"
+          ],
+          "aliases": [
+            "台灯遥控器"
+          ],
+          "tags": [
+            "智能家居"
+          ],
+          "tech": [
+            "Swift"
+          ],
+          "edited": [
+            "line"
+          ]
+        }
+      }
+    ]
   },
   "higithubImport": {
     "added": 345,

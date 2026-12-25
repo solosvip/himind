@@ -105,27 +105,33 @@ actor IntroWriter {
         }
     }
 
-    enum Outcome {
-        case written(IntroAnswer)
+    enum Outcome<Answer: Sendable>: Sendable {
+        case written(Answer)
         case unfit(String)
         case failed(AIClient.Failure)
     }
 
-    /// 问一个项目，写回来的不合格就告诉它哪里不对再问一回
-    static func ask(_ asker: any AIAsker, _ material: IntroPrompt.Material) async -> Outcome {
+    /// 问一个项目
+    static func ask(_ asker: any AIAsker, _ material: IntroPrompt.Material) async -> Outcome<IntroAnswer> {
+        await ask(asker, { IntroPrompt.messages(material, complaint: $0) }) { said throws(IntroAnswer.Unfit) in try IntroAnswer.read(said, of: material) }
+    }
+
+    /// 写回来的不合格就告诉它哪里不对再问一回（重新整理时也用它，Reworker）
+    static func ask<Answer: Sendable>(_ asker: any AIAsker, _ messages: (String?) -> [AIClient.Message],
+                                      read: (String) throws(IntroAnswer.Unfit) -> Answer) async -> Outcome<Answer> {
         var complaint: String?
         for _ in 1...2 {
-            switch await asker.askLong(IntroPrompt.messages(material, complaint: complaint)) {
+            switch await asker.askLong(messages(complaint)) {
             case .failure(let failure): return .failed(failure)
             case .success(let reply):
-                do { return .written(try IntroAnswer.read(reply.text, of: material)) } catch { complaint = error.why }
+                do { return .written(try read(reply.text)) } catch { complaint = error.why }
             }
             guard !Task.isCancelled else { break }
         }
         return .unfit(complaint ?? "")
     }
 
-    private func finish(_ job: IntroRecords.Job, _ outcome: Outcome, by model: String) async throws {
+    private func finish(_ job: IntroRecords.Job, _ outcome: Outcome<IntroAnswer>, by model: String) async throws {
         switch outcome {
         case .written(let answer):
             try await library.keepIntro(answer, for: job, by: model)
