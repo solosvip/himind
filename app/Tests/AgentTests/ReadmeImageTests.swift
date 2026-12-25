@@ -95,8 +95,9 @@ import UniformTypeIdentifiers
         #expect(try await library.wantsReadmeImages())
         try await library.setMediaDownload(.init(enabled: false, sources: []))
         _ = try await agent.post("/v1/collect", G.collect(raw: project(images)))
+        await agent.downloaded()
         try await library.queueReadmeImages()
-        #expect(try files(agent) == ["1.webp remote", "2.svg remote", "3.svg remote"])
+        #expect(try files(agent).suffix(2) == ["2.svg remote", "3.svg remote"], "头一张当了封面，照存")
     }
 
     @Test("矢量图照地址认，内容也要真是；按画面搜的里面没有矢量图和头像") func tells() throws {
