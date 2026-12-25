@@ -50,6 +50,7 @@ extension Library {
 
     /// 排进去，回这个视频现在的样子（已经排着、在转的照旧）。窗口说的是 视频/ 里的文件名，排的时候换成视频的地址
     func enqueueTranscription(_ request: TranscribeAPI.Request) throws -> ItemDetail.Transcript {
+        if let part = try unfiledBiliPart(item: request.id, file: request.file) { try file(part, item: request.id) }
         let found = try videoToTranscribe(request.id) { $0.name == request.file }
         // 有字幕的（YouTube、哔哩哔哩，Library+Captions）视频文字就是字幕，不另转；没有字幕的照转
         if Self.captioned(found) {
@@ -147,6 +148,7 @@ extension Library {
 
     /// 点「转写」的这个视频要临时下声音，是哪一种（speechSource 的 youtube、bili）；有字幕的（不另转）、在本机的、别的来源的是 nil
     func speechToFetch(_ request: TranscribeAPI.Request) throws -> SpeechSource? {
+        if let part = try unfiledBiliPart(item: request.id, file: request.file) { return .bili(part, seconds: biliSeconds(item: request.id, part: part)) }
         let found = try videoToTranscribe(request.id) { $0.name == request.file }
         guard !Self.captioned(found), try fetchesSpeech(found.item, found.file, item: request.id) else { return nil }
         return try speechSource(TranscribeRecords.Job(item: request.id, video: found.file.url))

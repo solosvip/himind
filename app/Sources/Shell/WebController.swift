@@ -99,7 +99,7 @@ final class WebController: NSViewController, WKScriptMessageHandler, WKNavigatio
     }
 
     /// 窗口里只开应用自己的网页；点了网上的链接用浏览器打开。
-    /// 嵌着的框另外只许开 YouTube 的中转页和它里面官方的播放器（视频详情里放 YouTube，YouTubeEmbed）
+    /// 嵌着的框另外只许开 YouTube 的中转页和它里面官方的播放器（视频详情里放 YouTube，YouTubeEmbed）、哔哩哔哩官方的播放器（BiliEmbed）
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
         // 会动的网页那一关在最前面：它自己的程序跳去哪都归这里管，himind 自己的界面也不许它开
@@ -111,7 +111,10 @@ final class WebController: NSViewController, WKScriptMessageHandler, WKNavigatio
             return step == .stay ? .allow : .cancel
         }
         if url.scheme == AppAddress.scheme { return .allow }
-        if let frame = action.targetFrame, !frame.isMainFrame, let agentPort, YouTubeEmbed.allowsFrame(url, agentPort: agentPort) { return .allow }
+        if let frame = action.targetFrame, !frame.isMainFrame {
+            if BiliEmbed.allowsFrame(url) { return .allow }
+            if let agentPort, YouTubeEmbed.allowsFrame(url, agentPort: agentPort) { return .allow }
+        }
         if ["http", "https"].contains(url.scheme), action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
         return .cancel
     }

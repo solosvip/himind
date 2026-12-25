@@ -1,7 +1,7 @@
 # 网页检查：哔哩哔哩的视频下到本机（哔哩哔哩这条线第 06 张）；browserCheck.sh 拼进来跑，自己开页、用 browserCheck.sh 里的 open_shell 和 $S。
-# 没下时是封面，点了照旧在浏览器打开，右键能下载；下载工具还没下过先问一句，取消就当没点；在下时封面上写「正在下载」；
+# 没下时是封面（点了在播放区里放，在 biliEpisodes.sh），右键能下载；下载工具还没下过先问一句，取消就当没点；在下时封面上写「正在下载」；
 # 没下成的在信息行下面写原因、能重试；下好了用 himind 自己的播放器放；原视频没有了只写一句。
-# 文字稿（第 08 张）：登录着存的就是平台字幕，点时间在浏览器里从那一秒打开这一集；没带来的在「转写」下面写明为什么；
+# 文字稿（第 08 张）：登录着存的就是平台字幕，点时间在播放区里从那一秒放（biliEpisodes.sh）；没带来的在「转写」下面写明为什么；
 # 没下到本机的点「转写」，工具没下过先问一句，几条一起转也一样。
 # 等后台回话才画出来的一律用 expect。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
@@ -32,8 +32,8 @@ window.__bv = (() => {
   const asked = () => F().video.transcribe;
   const right2 = () => { const v = card(window.__bvId), r = v.getBoundingClientRect();
     v.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 40 })); return true; };
-  const links = () => F().sent.filter((one) => one.type === 'open').map((one) => one.url);
-  const base = { kind: 'video', summary: '从认识刨子开始，一直做到能用的小板凳。', ratio: { width: 1920, height: 1080 }, file: '2.mp4' };
+  const base = { kind: 'video', summary: '从认识刨子开始，一直做到能用的小板凳。', ratio: { width: 1920, height: 1080 }, file: '2.mp4',
+    player: 'https://player.bilibili.com/player.html?bvid=BV1Fake00002&p=1&autoplay=1&danmaku=0' };
   // 照后台的样子换一份详情，再说这一条变了
   const put = (patch) => {
     F().mediaFiles.files.clear();
@@ -48,7 +48,7 @@ window.__bv = (() => {
   F().putMedia({ ...base, id: window.__bvId, state: 'remote' });
   Object.assign(F().settings.transcribe, { engine: 'online', url: 'https://api.openai.com/v1', model: 'whisper-1', key: 'sk-good' });
   return { card, d, detail, poster, caption, missing, said, names, item, downloads, state, right, right2, dialog, answer, toasts,
-    links, put, lines, cap, why, asked };
+    put, lines, cap, why, asked };
 })();
 window.__shell.sampleClip().then((src) => { window.__bvClip = src; });
 true
@@ -66,8 +66,7 @@ expect "没下到本机：播放区是封面、写「哔哩哔哩 · 在线播�
   "$B.state() === 'remote' && !!$B.poster() && $B.caption() === '哔哩哔哩 · 在线播放' && !$B.missing()"
 expect "没有字幕的：「文字稿」下面是「转写」，和别的平台一样，不多说一句（防：每首歌都说没取到字幕）" \
   "$B.d('.vt-body .vt-heading')?.textContent === '文字稿' && $B.cap()?.textContent === '转写' && $B.why() === null"
-ab eval "$B.poster().click()" >/dev/null
-expect "点封面：照旧在浏览器打开原视频（防：点了没反应）" "$B.links().filter((one) => one === 'https://www.bilibili.com/video/BV1Fake00002').length === 1"
+check "指着封面说点了会怎样：在这里放、只有 360P；只有一集的没有选集那一列（防：以为会打开浏览器）" "$B.poster().dataset.tip === '在线播放（360P）' && !$B.d('.eps')"
 ab eval "$B.right()" >/dev/null
 expect "封面上右键：有「下载视频」「导出视频」（防：没有播放器时找不到怎么下）" \
   "$B.names().includes('下载视频') && $B.names().includes('导出视频') && !$B.names().includes('删除已下载的视频')"
@@ -129,10 +128,6 @@ check "一段折成两行的，时间和第一行对齐（防：落在两行中�
     const high = parseFloat(getComputedStyle(line).lineHeight);
     const got = [box.height / high, mid(at) - (box.top + high / 2)];
     return (Math.round(got[0]) >= 2 && Math.abs(got[1]) < 0.6) || JSON.stringify(got); })()"
-ab eval "$B.lines()[1].querySelector('.vt-at').click()" >/dev/null
-expect "点一句的时间：在浏览器里打开这一集、从那一秒放（防：多集的打开成第 1 集）" "$B.links().includes('https://www.bilibili.com/video/BV1Fake00002?p=2&t=72')"
-ab eval "$B.poster().click()" >/dev/null
-expect "点封面：打开的也是这一集" "$B.links().includes('https://www.bilibili.com/video/BV1Fake00002?p=2')"
 
 for why in "login|保存时未登录哔哩哔哩，未获取到字幕。登录后重新抓取可补上字幕。" "unread|保存时未获取到字幕，重新抓取可补上字幕。" \
   "unopened|保存时未打开视频页，未获取到字幕。打开视频重新抓取可补上字幕。"; do

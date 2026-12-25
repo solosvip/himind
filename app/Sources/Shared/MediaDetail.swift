@@ -5,7 +5,7 @@ import Foundation
 // 排着、在转、没转成、转好的文字，和推文详情里每个视频带的是同一样，ItemDetail.Transcript）。PDF 和 MD 那两种这一段后台还不给，网页读成空的。
 // 只在备份里的视频（待定第 163 张）带着 backup，和图文详情一样。
 public enum MediaDetail {
-    /// GET ?id=7，回 Video；没有这一条、它不是视频是 404
+    /// GET ?id=7，回 Video；没有这一条、它不是视频是 404。多集的哔哩哔哩视频要看第 3 集写 &part=3，不写（没有这一集）是存的时候在看的
     public static let path = "/v1/items/media"
 
     public struct Size: Codable, Sendable, Equatable {
@@ -24,8 +24,49 @@ public enum MediaDetail {
         case login
         /// 没读到：重新保存再试
         case unread
-        /// 在封面上存的、手机发来 himind 自己去收的（第 10 张）：没打开过视频页
+        /// 在封面上存的、手机发来 himind 自己去收的（第 10 张）、存的时候在看另一集的：没打开过这一集
         case unopened
+    }
+
+    /// 多集的哔哩哔哩视频里的一集（哔哩哔哩这条线第 07 张）
+    public struct Part: Codable, Sendable, Equatable {
+        /// 第几集，从 1 起
+        public var page: Int
+        public var title: String
+        /// 在 视频/ 里叫什么：下载、转写、导出照它说是哪一集
+        public var file: String
+        /// 多长；不知道是 nil，不写
+        public var seconds: Int?
+        /// 下没下；没登记成文件的也是 remote
+        public var state: ItemDetail.Medium.State
+        public var error: String?
+        /// 正在下的下到百分之几；还不知道一共多大是 nil，不写
+        public var progress: Int?
+
+        public init(page: Int, title: String, file: String, seconds: Int?, state: ItemDetail.Medium.State, error: String? = nil, progress: Int? = nil) {
+            self.page = page
+            self.title = title
+            self.file = file
+            self.seconds = seconds
+            self.state = state
+            self.error = error
+            self.progress = progress
+        }
+    }
+
+    /// 保存那一刻平台上写的数（哔哩哔哩）；没读到的是 nil，不写
+    public struct Counts: Codable, Sendable, Equatable {
+        public var views: Int?
+        public var likes: Int?
+        public var coins: Int?
+        public var favorites: Int?
+
+        public init(views: Int? = nil, likes: Int? = nil, coins: Int? = nil, favorites: Int? = nil) {
+            self.views = views
+            self.likes = likes
+            self.coins = coins
+            self.favorites = favorites
+        }
     }
 
     public struct Video: Codable, Sendable, Equatable {
@@ -38,6 +79,8 @@ public enum MediaDetail {
         /// 嵌着放的地址（YouTube这条线第 05 张）：YouTube 视频是后台给的本机中转页（YouTubeEmbed），窗口在播放区嵌它、里面是 YouTube 官方的播放器；
         /// 作者不许在别处放的、别的视频是 nil，不写（窗口放封面、点了交给浏览器）
         public var embed: String?
+        /// 没下到本机时点封面马上放的地址（哔哩哔哩这条线第 07 张）：哔哩哔哩官方的播放器（BiliEmbed），点了才嵌；别的视频、原视频没有了的是 nil，不写
+        public var player: String?
         /// 画面的宽高；不知道是 nil，不写
         public var ratio: Size?
         /// 视频在收藏文件夹 视频/ 里叫什么、下没下（抖音这条线第 03 张：详情的「⋯」、右键菜单照它写单独下载、删除已下载的）；
@@ -46,6 +89,13 @@ public enum MediaDetail {
         public var state: ItemDetail.Medium.State?
         /// 没下成的原因（哔哩哔哩没下到本机就放不了，得说清为什么）；别的时候是 nil，不写
         public var error: String?
+        /// 正在下的下到百分之几（哔哩哔哩）；还不知道、别的时候是 nil，不写
+        public var progress: Int?
+        /// 多集的哔哩哔哩视频：上面说的是第几集，和一共有哪几集；只有一集的是 nil，不写
+        public var page: Int?
+        public var parts: [Part]?
+        /// 简介下面那一行数字；别的来源是 nil，不写
+        public var counts: Counts?
         /// 转文字转到哪了（抖音这条线第 07 张）；没转过、不是资料库记着的视频是 nil，不写
         public var transcript: ItemDetail.Transcript?
         public var uncaptioned: Uncaptioned?
@@ -69,7 +119,9 @@ public enum MediaDetail {
             self.link = link
         }
 
-        private enum CodingKeys: String, CodingKey { case kind, id, summary, play, embed, ratio, file, state, error, transcript, uncaptioned, link, backup }
+        private enum CodingKeys: String, CodingKey {
+            case kind, id, summary, play, embed, player, ratio, file, state, error, progress, page, parts, counts, transcript, uncaptioned, link, backup
+        }
 
         public init(from decoder: any Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -78,10 +130,15 @@ public enum MediaDetail {
             summary = try values.decodeIfPresent(String.self, forKey: .summary) ?? ""
             play = try values.decode(String.self, forKey: .play)
             embed = try values.decodeIfPresent(String.self, forKey: .embed)
+            player = try values.decodeIfPresent(String.self, forKey: .player)
             ratio = try values.decodeIfPresent(Size.self, forKey: .ratio)
             file = try values.decodeIfPresent(String.self, forKey: .file)
             state = try values.decodeIfPresent(ItemDetail.Medium.State.self, forKey: .state)
             error = try values.decodeIfPresent(String.self, forKey: .error)
+            progress = try values.decodeIfPresent(Int.self, forKey: .progress)
+            page = try values.decodeIfPresent(Int.self, forKey: .page)
+            parts = try values.decodeIfPresent([Part].self, forKey: .parts)
+            counts = try values.decodeIfPresent(Counts.self, forKey: .counts)
             transcript = try values.decodeIfPresent(ItemDetail.Transcript.self, forKey: .transcript)
             uncaptioned = try values.decodeIfPresent(Uncaptioned.self, forKey: .uncaptioned)
             link = try values.decodeIfPresent(String.self, forKey: .link)
@@ -95,10 +152,15 @@ public enum MediaDetail {
             if !summary.isEmpty { try values.encode(summary, forKey: .summary) }
             try values.encode(play, forKey: .play)
             try values.encodeIfPresent(embed, forKey: .embed)
+            try values.encodeIfPresent(player, forKey: .player)
             try values.encodeIfPresent(ratio, forKey: .ratio)
             try values.encodeIfPresent(file, forKey: .file)
             try values.encodeIfPresent(state, forKey: .state)
             try values.encodeIfPresent(error, forKey: .error)
+            try values.encodeIfPresent(progress, forKey: .progress)
+            try values.encodeIfPresent(page, forKey: .page)
+            try values.encodeIfPresent(parts, forKey: .parts)
+            try values.encodeIfPresent(counts, forKey: .counts)
             try values.encodeIfPresent(transcript, forKey: .transcript)
             try values.encodeIfPresent(uncaptioned, forKey: .uncaptioned)
             try values.encodeIfPresent(link, forKey: .link)

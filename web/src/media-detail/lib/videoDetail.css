@@ -48,9 +48,21 @@
 .vd-src { left: var(--sp-12); }
 
 /* YouTube（YouTube这条线第 05 张）：嵌着的官方播放器铺满播放区；YouTube 说能放以前框透明、先露封面，说能放了框淡出来 */
-.vd-yt { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
-.vd-yt-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity var(--dur-control) var(--ease-control); }
-.vd-yt[data-phase='ready'] .vd-yt-frame { opacity: 1; }
+.vd-yt, .vd-embed { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.vd-yt-frame, .vd-embed-frame {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity var(--dur-control) var(--ease-control); }
+.vd-yt[data-phase='ready'] .vd-yt-frame, .vd-embed[data-phase='ready'] .vd-embed-frame { opacity: 1; }
+/* 哔哩哔哩官方的播放器（OnlineFrame）载入好以前：正中的圆还在原处，三角换成转着的一圈 */
+.vd-embed > .vd-play { padding-left: 0; }
+.vd-turn {
+  width: var(--player-spinner);
+  height: var(--player-spinner);
+  border: var(--player-track) solid var(--c-fill-press);
+  border-top-color: var(--c-accent);
+  border-radius: var(--r-full);
+  animation: vd-turn 1s linear infinite;
+}
+@keyframes vd-turn { to { rotate: 1turn; } }
 .vd-dur { right: var(--sp-12); }
 
 .vd-title { margin: var(--sp-20) 0 var(--sp-8); font: var(--type-title); color: var(--c-text); overflow-wrap: anywhere; }

@@ -4645,6 +4645,25 @@
   "biliToolsNeed": "下载哔哩哔哩视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新",
   "biliTranscribeNeed": "转写哔哩哔哩视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新",
   "biliToolsDownloading": "下载视频下载工具",
+  "biliMediaParts": {
+    "counts": { "coins": 100, "favorites": 200, "likes": 300, "views": 5000 },
+    "file": "2.mp4",
+    "id": 17,
+    "kind": "video",
+    "link": "https://www.bilibili.com/video/BV1Fake00002?p=2",
+    "page": 2,
+    "parts": [
+      { "file": "1.mp4", "page": 1, "seconds": 500, "state": "done", "title": "认识刨子" },
+      { "file": "2.mp4", "page": 2, "progress": 34, "seconds": 750, "state": "pending", "title": "磨刨刀" },
+      { "error": "无法连接网络", "file": "3.mp4", "page": 3, "state": "failed", "title": "刨第一块板" },
+      { "file": "4.mp4", "page": 4, "seconds": 620, "state": "remote", "title": "收尾" }
+    ],
+    "play": "",
+    "player": "https://player.bilibili.com/player.html?bvid=BV1Fake00002&p=2&autoplay=1&danmaku=0",
+    "progress": 34,
+    "state": "pending",
+    "summary": "从认识刨子开始"
+  },
   "biliMediaUncaptioned": {
     "file": "2.mp4",
     "id": 17,

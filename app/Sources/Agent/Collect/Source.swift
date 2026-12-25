@@ -163,6 +163,9 @@ struct DetailLookup: Sendable {
     var transcribing: [String: ItemDetail.Transcript] = [:]
     /// 资料库的时区（检查里固定成上海）：详情里要写成字的时间照它写（小红书评论的日期）
     var timeZone: TimeZone = .current
+    /// 多集的哔哩哔哩视频：窗口要看第几集（nil 是存的时候在看的），和正在下的那几集下到百分之几
+    var part: Int? = nil
+    var downloading: @Sendable (BiliPart) -> Int? = { _ in nil }
 
     /// 转文字转到哪了（video 是视频的地址，和 内容.md 里记的一样）：排着、在转、没转成的照队伍里的（以前转好过的文字照带着），
     /// 不在队伍里、转好了的是转好了；整理好的带着整理稿，排着整理、在整理、没整理成的照队伍里的（第 05 张）；

@@ -8,8 +8,8 @@ struct RangedFile: Sendable {
     let referer: String
     var piece: Int64 = 10 << 20
 
-    /// 下到 file（已经有的换掉）。没下成抛 MediaFetcher.Failure，里面不写地址（地址里有账号）
-    func fetch(_ urls: [URL], to file: URL) async throws {
+    /// 下到 file（已经有的换掉）。没下成抛 MediaFetcher.Failure，里面不写地址（地址里有账号）。heard 收到下了几成，一段下完报一回
+    func fetch(_ urls: [URL], to file: URL, heard: @Sendable (Double) -> Void = { _ in }) async throws {
         guard !urls.isEmpty else { throw MediaFetcher.Failure(description: "没有能下的地址") }
         FileManager.default.createFile(atPath: file.path, contents: nil)
         let handle = try FileHandle(forWritingTo: file)
@@ -24,6 +24,7 @@ struct RangedFile: Sendable {
                 total = got.total ?? at
                 guard bytes > 0 else { throw MediaFetcher.Failure(description: "原网站给的内容是空的", kind: .retryLater) }
                 missed = 0
+                if let total, total > 0 { heard(Double(at) / Double(total)) }
             } catch let failure as MediaFetcher.Failure {
                 missed += 1
                 which += 1

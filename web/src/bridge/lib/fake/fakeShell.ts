@@ -64,7 +64,7 @@ import { fakeExtract } from './fakeExtract';
 import { answerFind } from './fakeFind';
 import { answerKnowledge } from './fakeKnowledge';
 import { failWriting, rewriteParagraphs } from './fakeKnowledgeChange';
-import { fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
+import { fakeBiliPlayer, fakeLiveAddress, fakePageAddress, fakePageImage, loadScript } from './checkFiles';
 import { fakeLocal } from './fakeLocal';
 import { paceControls } from './pace';
 import type { FakeShellControls } from './fakeControls';
@@ -473,7 +473,7 @@ export function fakeTransport(): Transport {
   return {
     preview: !params.has('live'),
     pageAddress: (id) => fakePageAddress(id, controls.items.some((one) => one.id === id && one.source === 'web')),
-    liveAddress: fakeLiveAddress,
+    liveAddress: fakeLiveAddress, playerAddress: fakeBiliPlayer,
     wechatVideoAddress: (id, video) => wechatVideos.address(id, video),
     pageImage: fakePageImage,
     takeFiles: fakeImport({ controls, media, putNote: (note) => notes.put(note), deliver }),

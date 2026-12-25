@@ -1,13 +1,41 @@
 import Foundation
 import Shared
 
-// 哔哩哔哩的视频下到本机要问资料库的几句（哔哩哔哩这条线第 06 张，BiliVideoFile）
+// 哔哩哔哩的视频下到本机要问资料库的几句（哔哩哔哩这条线第 06 张，BiliVideoFile）。
+// 多集的只把存的时候在看的那一集登记成文件；在选集里点了别的集（第 07 张），要下、要转写时才登记它，光看看不登记。
 extension Library {
+    /// 这一集还没登记成文件（file 是 视频/ 里的名字）：回是哪一集；登记过的、没有这一集的、别的收藏都是 nil
+    func unfiledBiliPart(item: Int64, file: String?) throws -> BiliPart? {
+        guard let file, let video = try biliVideo(item), let part = video.parts.first(where: { BiliContents.videoName($0.page) == file }),
+              !video.filed.contains(part.page) else { return nil }
+        return BiliPart(id: video.id, page: part.page)
+    }
+
+    /// 登记这一集：照原始数据重写 内容.md、重记文件，只记地址、不排队，下不下由叫的地方定
+    func file(_ part: BiliPart, item id: Int64) throws {
+        guard let item = try database.detailItem(id) else { return }
+        let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
+        guard case .object(var raw)? = try existingRawData(in: folder) else { return }
+        let filed = try BiliVideo(raw["raw"] ?? .null, filed: raw[BiliAdapter.filedKey] ?? .null).filed
+        raw[BiliAdapter.filedKey] = .array(Set(filed + [part.page]).sorted().map { .int(Int64($0)) })
+        let rule = DownloadRecords.Rule(download: try downloadsMedia(.bili), recordOnly: [.video])
+        try rebuild(item: id, source: .bili, raw: .object(raw), saved: item.savedAt, in: folder, rule: rule)
+    }
+
+    /// 下到几成了：记下，隔一会儿告诉窗口一回。只当成标记变了：内容没变，不耽误同时来的重新抓取
+    nonisolated func heardBili(_ share: Double, part: BiliPart, item: Int64?) {
+        if biliProgress.hear(share, of: part), let item { changes.record([item], content: false) }
+    }
+
+    private func biliVideo(_ item: Int64) throws -> BiliVideo? {
+        guard let found = try database.detailItem(item), found.source == Source.bili.id, !found.needsCompletion,
+              let raw = try existingRawData(in: root.appending(path: found.folder, directoryHint: .isDirectory)) else { return nil }
+        return try? BiliVideo(raw["raw"], filed: raw[BiliAdapter.filedKey])
+    }
+
     /// 这一集页面上写的是几秒：下完照它核对是不是只给了一段试看；不知道是 nil
     func biliSeconds(item: Int64, part: BiliPart) -> Int? {
-        guard let found = try? database.detailItem(item), found.source == Source.bili.id,
-              let raw = try? existingRawData(in: root.appending(path: found.folder, directoryHint: .isDirectory)),
-              let video = try? BiliVideo(raw["raw"]) else { return nil }
+        guard let video = try? biliVideo(item) else { return nil }
         return video.parts.first { $0.page == part.page }?.seconds ?? (video.parts.count > 1 ? nil : video.seconds)
     }
 
@@ -17,9 +45,10 @@ extension Library {
         if !items.isEmpty { changes.record(items) }
     }
 
-    /// 单独下载、导出这几条时要现下的哔哩哔哩视频
+    /// 单独下载、导出这几条时要现下的哔哩哔哩视频；还没登记的那一集也算
     func biliVideosLeft(_ target: MediaAPI.Target) throws -> [String] {
-        try database.downloads.biliVideosLeft(target)
+        let unfiled = try target.ids.first.flatMap { try unfiledBiliPart(item: $0, file: target.file) }
+        return try database.downloads.biliVideosLeft(target) + (unfiled.map { [$0.address] } ?? [])
     }
 
     /// 补下载时要下的哔哩哔哩视频

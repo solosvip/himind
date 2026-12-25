@@ -24,6 +24,8 @@ export interface FakeMediaFilesControls {
   reason: string | null;
   /** 下载工具还没下过：下载没带 tools 的回 412 */
   askTools: boolean;
+  /** 在下的视频下到百分之几（哔哩哔哩这条线第 07 张）；null 是还不知道 */
+  progress: number | null;
   /** 收到的：哪条路、哪几条、哪个文件，答应了先下工具的带 tools */
   asked: { path: string; ids: number[]; file?: string; tools?: true }[];
   /** 现在每条怎样（检查直接看、也能直接摆） */
@@ -77,7 +79,8 @@ const sum = (all: MediaFiles[]) =>
   }, { images: zero(), videos: zero() });
 
 /** 详情里写着文件名和样子的每一个（图、动图、视频封面是 medium，视频本身在 medium.video 里，没写 kind） */
-type Listed = { file: string; state: OneState; kind?: string; error?: string };
+/** progress、play、clip（下好以后放哪个地址，只有假数据里有）是视频详情的 */
+type Listed = { file: string; state: OneState; kind?: string; error?: string; progress?: number; play?: string; clip?: string };
 function eachFile(node: unknown, visit: (one: Listed) => void) {
   if (Array.isArray(node)) return node.forEach((one) => eachFile(one, visit));
   if (node === null || typeof node !== 'object') return;
@@ -87,7 +90,9 @@ function eachFile(node: unknown, visit: (one: Listed) => void) {
 }
 
 export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
-  const controls: FakeMediaFilesControls = { fail: 0, reason: null, askTools: false, asked: [], states: new Map(), files: new Map(), converter: true };
+  const controls: FakeMediaFilesControls = {
+    fail: 0, reason: null, askTools: false, progress: null, asked: [], states: new Map(), files: new Map(), converter: true,
+  };
 
   const stateOf = (id: number) => {
     let state = controls.states.get(id);
@@ -203,6 +208,8 @@ export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
     eachFile(body, (one) => {
       one.state = controls.files.get(`${id}/${one.file}`) ?? one.state;
       if (one.state === 'failed' && controls.reason) one.error = controls.reason;
+      if (one.state === 'pending' && controls.progress !== null) one.progress = controls.progress;
+      if (one.clip) one.play = one.state === 'done' ? one.clip : '';
     });
     return { ...reply, body };
   }

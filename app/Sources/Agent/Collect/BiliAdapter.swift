@@ -79,17 +79,39 @@ struct BiliAdapter: SourceAdapter {
         return [VideoCaptions(video: BiliPart(id: video.id, page: captions.page).address, segments: captions.segments, model: captions.model)]
     }
 
-    /// 视频详情（/v1/items/media）：简介，和最近存的那一集下没下、文字稿。下好的放本机那一份；没下的没有能放的地址，窗口放封面、点了在浏览器里打开。
-    /// 没有文字稿的说一句为什么没带来字幕；多集的带上这一集的网页地址
+    /// 视频详情（/v1/items/media）：简介，和要看的那一集（不说就是最近一回存的）下没下、文字稿。下好的放本机那一份；没下的给官方播放器的地址，
+    /// 窗口放封面、点了嵌着它放（第 07 张）；原视频没有了的都不给。带上保存那一刻的几个数。没有文字稿的说一句为什么没带来字幕；多集的带上这一集的网页地址和一共有哪几集
     func media(_ raw: JSONValue, id: Int64, lookup: DetailLookup) -> MediaDetail.Video? {
         guard let video = try? BiliVideo(raw["raw"], filed: raw[Self.filedKey]) else { return nil }
-        let ratio = video.width > 0 && video.height > 0 ? MediaDetail.Size(width: video.width, height: video.height) : nil
-        let part = video.current, name = BiliContents.videoName(part.page), file = lookup.files[name]
-        let transcript = lookup.transcript(of: part.address)
-        return MediaDetail.Video(id: id, summary: video.description, play: file?.state == .done ? file?.src ?? "" : "", ratio: ratio,
-                                 file: name, state: file?.state ?? .remote, error: file?.state == .failed ? file?.error : nil, transcript: transcript,
-                                 uncaptioned: transcript?.state == .done ? nil : video.uncaptioned,
-                                 link: part.page > 1 ? video.url(page: part.page) : nil)
+        let known = lookup.part.flatMap { asked in video.parts.first { $0.page == asked } }
+        let part = known.map { BiliPart(id: video.id, page: $0.page) } ?? video.current
+        let first = video.width > 0 && video.height > 0 ? MediaDetail.Size(width: video.width, height: video.height) : nil
+        let transcript = lookup.transcript(of: part.address), files = lookup.files
+        // 哔哩哔哩说没有了的是整条视频：别的集也一样，只剩下好了的能放
+        let gone = video.filed.contains { files[BiliContents.videoName($0)]?.state == .gone }
+        func shown(_ page: Int) -> (file: String, state: ItemDetail.Medium.State, src: String?, error: String?, progress: Int?) {
+            let name = BiliContents.videoName(page), known = files[name]
+            let state = known?.state == .done ? .done : gone ? .gone : known?.state ?? .remote
+            return (name, state, state == .done ? known?.src : nil, state == .failed ? known?.error : nil,
+                    state == .pending ? lookup.downloading(BiliPart(id: video.id, page: page)) : nil)
+        }
+        let now = shown(part.page)
+        var reply = MediaDetail.Video(id: id, summary: video.description, play: now.src ?? "", ratio: video.parts.first { $0.page == part.page }?.size ?? first,
+                                      file: now.file, state: now.state, error: now.error, transcript: transcript,
+                                      uncaptioned: transcript?.state == .done ? nil : video.uncaptioned(part.page),
+                                      link: part.page > 1 ? video.url(page: part.page) : nil)
+        reply.player = now.state == .gone ? nil : BiliEmbed.address(video: video.id, page: part.page)
+        reply.progress = now.progress
+        reply.counts = .init(views: video.stat.views, likes: video.stat.likes, coins: video.stat.coins, favorites: video.stat.favorites)
+        if video.parts.count > 1 {
+            reply.page = part.page
+            reply.parts = video.parts.map { one in
+                let now = shown(one.page)
+                return MediaDetail.Part(page: one.page, title: one.title, file: now.file, seconds: one.seconds, state: now.state, error: now.error,
+                                        progress: now.progress)
+            }
+        }
+        return reply
     }
 
     /// 图文详情（NoteAPI，借小红书那份图上字下）：图下好的给本机那一份、没下的给原地址；评论照存下的，和一共多少条

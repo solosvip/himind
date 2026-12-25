@@ -660,6 +660,7 @@
   --project-thumb-w: 132px; /* 几个来源混着排时，GitHub 项目左边那张小封面（高是一半，正好一行名字、两行话） */
   --project-intro-min: 240px; /* 点开一个 GitHub 项目，「能做什么」那几块一块最窄这么宽，两块并不下就排成一列 */
   --video-time-w: 52px; /* 视频文字稿左边那一列时间（「01:05」「1:02:03」） */
+  --episode-h: 36px; /* 多集的视频，选集一行的高 */
   --file-badge-big-w: 44px; /* 详情头上的文件类型角标（「PDF」「MD」）；列表里的和头像一样大 */
   --file-badge-big-h: 54px;
   --pdf-page-ratio: 1 / 1.414; /* 样例 PDF 一页的宽高比（A4） */

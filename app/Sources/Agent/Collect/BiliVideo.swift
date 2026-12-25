@@ -35,7 +35,7 @@ enum BiliFields {
 }
 
 /// 插件交来的一条哔哩哔哩视频（哔哩哔哩这条线第 02 张）：raw 是 { videoData, tags, page }。
-/// videoData 是视频页自带的那一份（__INITIAL_STATE__.videoData，插件只留下用得上的字段；手机发来的链接以后由后台问哔哩哔哩要，字段一样）：
+/// videoData 是视频页自带的那一份（__INITIAL_STATE__.videoData，插件只留下用得上的字段；手机发来的链接由后台问哔哩哔哩要，字段一样）：
 /// bvid、title、desc（简介原文）、pubdate（秒）、duration（秒）、pic（封面）、owner { mid, name, face }、
 /// stat { view, danmaku, reply, like, coin, favorite, share }、dimension { width, height, rotate }、
 /// pages [{ cid, page, part, duration, dimension }]、ugc_season { id, title }（在合集里才有）、redirect_url（番剧借视频页的地址才有）。
@@ -49,6 +49,8 @@ struct BiliVideo: Sendable {
         let cid: Int64?
         let title: String
         let seconds: Int?
+        /// 这一集画面的宽高（转过的已经换过来）；读不出是 nil
+        let size: MediaDetail.Size?
     }
 
     struct Stat: Sendable, Equatable {
@@ -92,9 +94,9 @@ struct BiliVideo: Sendable {
     /// 详情现在放哪一集：最近一回存的时候在看的；在封面上存的是登记了的头一集
     var current: BiliPart { BiliPart(id: id, page: page ?? filed[0]) }
 
-    /// 现在放的那一集为什么没带来字幕；带来了的、真没有的是 nil
-    var uncaptioned: MediaDetail.Uncaptioned? {
-        guard let page else { return .unopened }
+    /// 这一集为什么没带来字幕；带来了的、真没有的是 nil。字幕只跟着存的时候在看的那一集来
+    func uncaptioned(_ asked: Int) -> MediaDetail.Uncaptioned? {
+        guard let page, page == asked else { return .unopened }
         guard let captions, captions.page == page else { return .unread }
         switch captions.state {
         case .have, .none: return nil
@@ -128,13 +130,13 @@ struct BiliVideo: Sendable {
         self.published = published
         seconds = BiliFields.count(video["duration"]).flatMap { $0 > 0 ? $0 : nil }
         cover = BiliFields.image(video["pic"])
-        let size = video["dimension"]
-        let (wide, tall) = (BiliFields.count(size["width"]) ?? 0, BiliFields.count(size["height"]) ?? 0)
-        (width, height) = size["rotate"].int == 1 ? (tall, wide) : (wide, tall)
+        let size = Self.size(video["dimension"])
+        (width, height) = (size?.width ?? 0, size?.height ?? 0)
         parts = (video["pages"].array ?? []).compactMap { part in
             guard let page = BiliFields.count(part["page"]), page > 0 else { return nil }
             let name = BiliFields.line(part["part"])
-            return Part(page: page, cid: part["cid"].int, title: name.isEmpty ? "第 \(page) 集" : name, seconds: BiliFields.count(part["duration"]))
+            return Part(page: page, cid: part["cid"].int, title: name.isEmpty ? "第 \(page) 集" : name, seconds: BiliFields.count(part["duration"]),
+                        size: Self.size(part["dimension"]))
         }
         let season = BiliFields.line(video["ugc_season"]["title"])
         collection = season.isEmpty ? nil : season
@@ -148,5 +150,10 @@ struct BiliVideo: Sendable {
         self.stat = Stat(views: BiliFields.count(stat["view"]), likes: BiliFields.count(stat["like"]), coins: BiliFields.count(stat["coin"]),
                          favorites: BiliFields.count(stat["favorite"]), replies: BiliFields.count(stat["reply"]),
                          shares: BiliFields.count(stat["share"]))
+    }
+
+    private static func size(_ value: JSONValue) -> MediaDetail.Size? {
+        guard let wide = BiliFields.count(value["width"]), let tall = BiliFields.count(value["height"]), wide > 0, tall > 0 else { return nil }
+        return value["rotate"].int == 1 ? .init(width: tall, height: wide) : .init(width: wide, height: tall)
     }
 }

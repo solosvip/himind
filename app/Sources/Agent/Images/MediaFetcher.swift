@@ -151,6 +151,7 @@ struct MediaFetcher: Sendable {
     /// 视频（媒体下载第 03 张）：几十上百 MB，直接下到临时文件夹里的文件、原样挪进 视频/（换掉原来那份），不读进内存、不做缩略图
     private func fetchVideo(_ job: DownloadRecords.Job) async throws {
         guard case .file(let item, _) = job.target else { throw Failure(description: "地址无效：\(job.url)") }
+        defer { if let part = BiliPart(job.url) { library.biliProgress.finish(part) } }
         let file = try await downloadVideo(job.url, item: item)
         defer { try? FileManager.default.removeItem(at: file) }
         try await library.store(job, payload: .file(file), thumbnail: nil, quality: nil)
@@ -196,7 +197,7 @@ struct MediaFetcher: Sendable {
         if let part = BiliPart(address) {
             guard let bili else { throw Failure(description: "地址无效：\(address)") }
             let seconds = if let item { await library.biliSeconds(item: item, part: part) } else { Int?.none }
-            return try await bili.fetch(part, seconds: seconds)
+            return try await bili.fetch(part, seconds: seconds) { library.heardBili($0, part: part, item: item) }
         }
         let request = try await wechatRequest(address, item: item)
         return try await Self.get(request?.url?.absoluteString ?? address, kind: .video) { url in

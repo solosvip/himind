@@ -16,19 +16,27 @@
 // 文字稿是存下的字幕；没有字幕的照别的平台出「转写」（第 08 张：头一回问要不要先下 YouTube 工具，答应了临时下声音来转）。
 // 哔哩哔哩（哔哩哔哩这条线第 08 张）登录着存的文字稿也是字幕，没带来的在「转写」下面写明为什么（uncaptioned）；
 // 多集的在浏览器里打开、跳到某一秒照这一集自己的地址（link）。
+// 没下到本机的点封面，在播放区里嵌哔哩哔哩官方的播放器马上放、只有 360P（第 07 张，useOnlinePlayer、OnlineFrame、OnlineNote），点文字稿的一句从那一秒放；
+// 多集的在信息行下面列出每一集，点一集换过去，没下的先下、下完接着放（useEpisodes、Episodes）。
 // 放不出来（待定第 163 张，useVideoRestore）：原网站的换成「原视频已不可访问」，本机的只在备份里写「本机文件已丢失」、下面一颗「从备份恢复」。
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Item, Shell } from '../../bridge';
+import type { Item, Shell, VideoPart } from '../../bridge';
 import { Icon } from '../../icons';
 import { TranscriptSection, useTranscribeActions, videoClock } from '../../transcript';
 import { addContextEntries, Avatar, Button, localLostLabel, Picture, showToast, type MenuEntry } from '../../parts';
 import { exportItems } from '../../media-files';
 import { VideoPlayer } from '../../player';
-import { dateText } from '../../shared';
+import { clockText, dateText } from '../../shared';
 import type { Source } from '../../sources';
+import { BiliCounts } from './BiliCounts';
+import { Episodes } from './Episodes';
 import { MissingVideo } from './MissingVideo';
+import { OnlineFrame } from './OnlineFrame';
+import { OnlineNote } from './OnlineNote';
 import { openFile } from './openFile';
+import { useEpisodes, useSeenEpisode } from './useEpisodes';
 import { useMedia } from './useMedia';
+import { useOnlinePlayer } from './useOnlinePlayer';
 import { useVideoFile } from './useVideoFile';
 import { useVideoRestore } from './useVideoRestore';
 import { useYouTubeEmbed, type YouTubePhase } from './useYouTubeEmbed';
@@ -58,7 +66,8 @@ export interface VideoText {
 }
 
 export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: VideoDetailProps & { text?: VideoText }) {
-  const state = useMedia(shell, item.id);
+  const picked = useSeenEpisode(item.id);
+  const state = useMedia(shell, item.id, picked[0]);
   const media = state.phase === 'ready' && state.media.kind === 'video' ? state.media : null;
   const facts = item.video;
   const local = source?.local === true;
@@ -80,18 +89,27 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
   const day = dateText(item.savedAt, now);
   const title = text?.title ?? facts?.title ?? item.lead;
   const summary = text?.summary ?? media?.summary;
-  const duration = facts?.duration ?? null;
+  const run = useEpisodes(shell, item.id, media, picked);
+  const episode = run.parts.find((one) => one.page === media?.page) ?? null;
+  // 多集的写眼前这一集多长，一共多长写在选集那一行
+  const duration = episode ? (episode.seconds === null ? null : clockText(episode.seconds)) : (facts?.duration ?? null);
   // 在浏览器里打开原视频：多集的开这一集
   const page = media?.link ?? item.url;
-  const play = (at: string) => {
-    const v = video.current;
-    if (v) {
-      v.currentTime = seconds(at);
-      void v.play().catch(() => {});
-    } else if (!youtube.seek(seconds(at)) && !local) shell.openLink(timedUrl(page, item.source, seconds(at)));
-  };
   const canJump = Boolean(media?.play) || !local;
-  const saved = useVideoFile(shell, item, local ? null : (media?.file ?? null));
+  const file = media?.file && episode ? { ...media.file, state: episode.state } : (media?.file ?? null);
+  const saved = useVideoFile(shell, item, local ? null : file, episode && { page: episode.page, total: run.parts.length });
+  const online = useOnlinePlayer(saved?.state === 'gone' ? null : (media?.player ?? null));
+  // 改看在线的：下完了也不自己换过去，等人点「播放本机视频」
+  const watch = (at = 0) => (run.wait(null), online.open(at));
+  // 哪个文件正在放（选集那一行的编号换成跳动的短条）
+  const [sounding, setSounding] = useState<string | null>(null);
+  const on = Boolean(media?.play) && sounding !== null && sounding === media?.file?.name;
+  const choose = (part: VideoPart) => {
+    const v = part.page === media?.page ? video.current : null;
+    if (v) return void (v.paused ? v.play().catch(() => {}) : v.pause());
+    online.close();
+    run.choose(part);
+  };
   // 电脑上拖进来的没有下载、删除可言：播放器的「⋯」和右键只给导出原件
   const dragged = (withIcon: boolean): MenuEntry[] =>
     local ? [{ label: '导出视频', ...(withIcon ? { icon: 'export' as const } : {}), onSelect: () => exportItems([item], 'media') }] : [];
@@ -102,8 +120,8 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
   const seek = (second: number) => {
     const v = video.current;
     if (!v) {
-      if (!youtube.seek(second) && !local) shell.openLink(timedUrl(page, item.source, second));
-      return;
+      if (youtube.seek(second) || local) return;
+      return media?.player ? watch(second) : shell.openLink(timedUrl(page, item.source, second));
     }
     v.currentTime = second;
     void v.play().catch(() => {});
@@ -111,14 +129,18 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
   return (
     // data-state：资料库记着的平台视频下没下，检查照它看
     <article className="video-detail" data-phase={state.phase} data-state={saved?.state}>
-      <PinnedStage ratio={ratio} live={Boolean(media?.play) || embedded}>
-        {media?.play && restore.label ? (
+      <PinnedStage ratio={ratio} live={Boolean(media?.play) || embedded || online.phase === 'ready'}>
+        {online.src ? (
+          <OnlineFrame src={shell.playerAddress(online.src)} online={online} cover={facts?.cover?.src ?? null} title={title} />
+        ) : media?.play && restore.label ? (
           <div className="vd-lost">
             <Picture src={null} lostLabel={restore.label} action={restore.action} />
           </div>
         ) : media?.play ? (
           <VideoPlayer
+            key={media.file?.name}
             src={media.play}
+            autoPlay={run.waiting !== null && run.waiting === media.file?.name}
             video={video}
             poster={<Picture src={facts?.cover?.src ?? null} edge={false} />}
             menu={local ? () => dragged(false) : saved?.menu}
@@ -131,6 +153,8 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
                 if (v.videoWidth && v.videoHeight) setOwn(v.videoWidth / v.videoHeight);
               },
               onError: restore.onError,
+              onPlay: () => (run.wait(null), setSounding(media.file?.name ?? null)),
+              onPause: () => setSounding(null),
             }}
           />
         ) : embedded && embed ? (
@@ -175,15 +199,20 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
             type="button"
             className="vd-poster part-focus"
             data-phase={embed ? youtube.phase : undefined}
-            onClick={() => (embed && youtube.phase === 'offline' ? youtube.retry() : shell.openLink(page))}
+            onClick={() => (media?.player ? watch() : embed && youtube.phase === 'offline' ? youtube.retry() : shell.openLink(page))}
             onContextMenu={saved?.onContextMenu}
-            data-tip={embed && youtube.phase === 'offline' ? '再试一次' : '在浏览器打开原视频播放'}
+            data-tip={(embed ? youtube.phase : online.phase) === 'offline' ? '再试一次' : media?.player ? '在线播放（360P）' : '在浏览器打开原视频播放'}
           >
             <Picture src={facts?.cover?.src ?? null} edge={false} />
             <span className="vd-play">
               <Icon name="play" size="xl" />
             </span>
-            <span className="vd-cap vd-src">{saved?.state === 'pending' ? '正在下载' : posterCaption(embed ? youtube.phase : null, source?.name ?? '')}</span>
+            <span className="vd-cap vd-src">
+              {episode && `第 ${episode.page} 集 · `}
+              {saved?.state === 'pending'
+                ? pendingCaption(media?.progress ?? null, run.waiting === media?.file?.name)
+                : posterCaption(embed ? youtube.phase : online.phase, episode ? '' : (source?.name ?? ''))}
+            </span>
             {duration && <span className="vd-cap vd-dur">{duration}</span>}
           </button>
         )}
@@ -206,26 +235,36 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
           <button type="button" className="vd-name part-focus" disabled={!onAuthor} onClick={onAuthor} data-content="">
             {item.authorName}
           </button>
-          <Facts lead parts={[source?.name, `收藏于 ${day}`, duration && `时长 ${duration}`]} />
+          <Facts lead parts={[source?.name, `收藏于 ${day}`, !episode && duration && `时长 ${duration}`]} />
         </div>
       )}
       {saved && media && !media.play && <MissingVideo state={saved.state} reason={media.file?.error ?? null} onRetry={saved.download} />}
+      {saved && media && online.src && (
+        <OnlineNote
+          state={media.play ? 'done' : saved.state}
+          progress={media.progress}
+          onDownload={saved.download}
+          onPlayLocal={() => (run.wait(media.file?.name ?? null), online.close())}
+        />
+      )}
+      {run.parts.length > 0 && <Episodes parts={run.parts} page={run.page} playing={on} onChoose={choose} />}
       {summary && (
         <p className="vd-sum" data-content="">
           {summary}
         </p>
       )}
       {text?.after}
+      {media?.counts && <BiliCounts publishedAt={item.publishedAt} counts={media.counts} />}
       {mute ? null : media?.file ? (
         <div className="vd-trans">
           <TranscriptSection
-            key={item.id}
+            key={`${item.id}/${media.file.name}`}
             file={media.file.name}
             transcript={media.transcript}
             act={act}
             onSettings={onSettings}
             onSeek={seek}
-            note={uncaptionedText(media.uncaptioned)}
+            note={uncaptionedText(media.uncaptioned, episode !== null)}
             clock={clock}
           />
         </div>
@@ -239,7 +278,7 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
                 type="button"
                 className="vd-line part-focus"
                 disabled={!canJump}
-                onClick={() => play(line.at)}
+                onClick={() => seek(seconds(line.at))}
                 data-tip={canJump ? '跳转到视频的此位置' : undefined}
               >
                 <span className="vd-t">{line.at}</span>
@@ -262,11 +301,16 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
 }
 
 /** 信息行里的几段：每段不拆开，放不下时只在「·」处折行（lead：前面已经有作者名，第一段前面也要一个「·」） */
-/** 封面左下那颗胶囊：嵌着放的 YouTube 不给放、没联网时说清楚，别的写哪个平台、在线播放 */
+/** 封面左下那颗胶囊：嵌着放的 YouTube 不给放、没联网时说清楚，别的写哪个平台、在线播放（多集的前面写着第几集，不再写平台） */
 function posterCaption(phase: YouTubePhase | null, platform: string) {
   if (phase === 'blocked') return '去 YouTube 看';
   if (phase === 'offline') return '联网后才能放';
-  return `${platform} · 在线播放`;
+  return platform ? `${platform} · 在线播放` : '在线播放';
+}
+
+/** 在下的：下到几成；等着它下完接着放的说一声 */
+function pendingCaption(progress: number | null, waiting: boolean) {
+  return `正在下载${progress === null ? '' : ` ${progress}%`}${waiting ? ' · 完成后播放' : ''}`;
 }
 
 const CANNOT_DECODE = '系统不支持播放此格式';
