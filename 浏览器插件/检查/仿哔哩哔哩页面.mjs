@@ -12,11 +12,13 @@
 //   /x/player/wbi/playurl          播放地址：换视频、换集以后网页的播放器自己来要，不算进 /asked。
 //   /x/player/wbi/v2               字幕单子：打开、换视频、换集时网页的播放器自己来要，也不算；照样例回有字幕（连着一份机器翻的）、没登录、真没有三种。
 //   /subtitle/<集的编号>            字幕文件；要过几回看 /subtitles。
+//   /x/v2/reply/…                  评论（仿哔哩哔哩评论.mjs）：检查叫 biliScroll() 才滚到评论区、网页自己去要，biliUnfold() 是点开一条的回复。不算进 /asked。
 // 换视频不重新载入页面（和真站一样）：biliGo(BV 号, 第几集) 改地址、改标题；页面上那一份过一会儿才换过来（真站上换得比地址慢）。
 // biliWidth(像素) 改工具栏多宽（窗口窄时真站是 668）。页面带安全规则只许从本机拿东西，谁向外面要了都记在 __blocked。只供 跑检查.sh 用。
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { COVER_SCRIPT, COVER_STYLE } from "./仿哔哩哔哩封面.mjs";
+import { commentReply, COMMENT_SCRIPT } from "./仿哔哩哔哩评论.mjs";
 import { OPUS_SCRIPT, OPUS_STYLE, OPUS_VIDEO, opusReply } from "./仿哔哩哔哩图文.mjs";
 
 const PORT = Number(process.argv[2]);
@@ -97,6 +99,9 @@ const PAGE_SCRIPT = `(() => {
     return true;
   };
   window.biliWidth = (width) => { document.querySelector('.video-toolbar-container').style.width = width + 'px'; return true; };
+  // 眼前这一条的评论照它的 aid 要
+  const thread = () => ({ type: 1, oid: VIDEOS[location.pathname.split('/')[2]].videoData.aid });
+  (${COMMENT_SCRIPT})(thread);
   const path = location.pathname;
   const id = path.split('/')[2] || '';
   const bvid = id.startsWith('BV') ? id : Object.keys(VIDEOS).find((one) => 'av' + VIDEOS[one].videoData.aid === id);
@@ -139,6 +144,7 @@ createServer((request, response) => {
     subtitles.push(url.pathname);
     return send("application/json", JSON.stringify(captionFile(url.pathname.split("/").pop())));
   }
+  if (url.pathname.startsWith("/x/v2/reply/")) return send("application/json", JSON.stringify(commentReply(url)));
   if (url.pathname.startsWith("/x/")) {
     asked.push(url.pathname + url.search);
     if (url.pathname.endsWith("/opus/detail")) return send("application/json", JSON.stringify(opusReply(url.searchParams.get("id"))));

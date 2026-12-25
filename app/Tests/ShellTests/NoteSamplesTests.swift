@@ -45,4 +45,22 @@ extension WindowMessageSamplesTests {
                                                places: ["t7"], restoring: false))
         #expect(try written(note) == json(sample("xhsNote")))
     }
+
+    @Test("哔哩哔哩的动态、专栏（哔哩哔哩这条线第 09 张）：一共多少条评论、置顶、评论里的图、下面的回复、还有几条没存，后台写出来的和样例一样；没有的都不写")
+    func biliNote() throws {
+        let owner = "虚构的木匠", at = "https://i0.hdslb.com/bfs/"
+        let answer = NoteAPI.Comment(name: owner, avatar: nil, text: "第一次做成这样很好了", time: "2026-11-09 浙江", likes: nil, byAuthor: true)
+        let note = NoteAPI.Reply(
+            id: 21, text: "小凳子做完了",
+            images: [.init(src: at + "article/fake-pic-11.jpg", width: 1080, height: 1440, file: "1.webp", state: .remote)],
+            comments: [.init(name: owner, avatar: nil, text: "木料尺寸写在第三张图里 [doge]", time: "2026-11-08 浙江", likes: 126, byAuthor: true, pinned: true),
+                       .init(name: "刨花飞舞", avatar: at + "face/fake-face-11.jpg", text: "照着做了一个，\n泡了一夜才敲进去。", time: "2026-11-09 上海",
+                             likes: 34, byAuthor: false,
+                             images: [.init(src: at + "new_dyn/fake-reply-1.jpg", width: 1200, height: 1600, file: "3.webp", state: .remote)],
+                             replies: [answer], more: 1)],
+            total: 9)
+        #expect(try written(note) == json(sample("biliNote")))
+        // 一共 0 条、一样都没有的：和没有这几样的来源写出来一个样
+        #expect(try written(NoteAPI.Reply(id: 21, text: "", images: [], total: 0)) == written(NoteAPI.Reply(id: 21, text: "", images: [])))
+    }
 }

@@ -2,7 +2,7 @@
   "use strict";
 
   // 哔哩哔哩的页面数据（哔哩哔哩这条线第 03 张）：装在页面自己那一层（MAIN），插件那一层问了才读，不改页面、不另外要东西。
-  // 这一集的播放地址在 播放地址.js，有哪几种字幕在 字幕单子.js（同一层，先装上）。
+  // 这一集的播放地址在 播放地址.js，有哪几种字幕在 字幕单子.js，已经显示出来的评论在 评论.js（同一层，先装上）。
   // 视频那一份是页面自带的 window.__INITIAL_STATE__（videoData、tags）。换视频不重新载入页面，这一份可能还是上一条的：
   // 照实回编号，对不对得上由插件那一层认（视频数据.js）。
   // ready：视频下面那一排是不是已经由网页自己接管了（Vue 挂上了）。没接管就往里插东西，网页接管时对不上、整页会错乱。
@@ -67,6 +67,7 @@
       if (asked?.full === true && state?.detail) reply.detail = state.detail;
       if (asked?.play) reply.play = globalThis.HimindBiliPlays?.of(asked.play) ?? null;
       if (asked?.captions) reply.captions = globalThis.HimindBiliCaptionLists?.of(asked.captions) ?? null;
+      if (asked?.comments) reply.comments = globalThis.HimindBiliComments?.of(asked.comments) ?? null;
       text = JSON.stringify(reply);
     } catch {
       // 页面改了结构、读不了：当页面上没有

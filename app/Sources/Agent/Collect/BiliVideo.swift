@@ -39,7 +39,8 @@ enum BiliFields {
 /// bvid、title、desc（简介原文）、pubdate（秒）、duration（秒）、pic（封面）、owner { mid, name, face }、
 /// stat { view, danmaku, reply, like, coin, favorite, share }、dimension { width, height, rotate }、
 /// pages [{ cid, page, part, duration, dimension }]、ugc_season { id, title }（在合集里才有）、redirect_url（番剧借视频页的地址才有）。
-/// tags 照页面是 [{ tag_name }]；page 是存的时候正在看第几集，在封面上存的没有这一样；captions 是那一集的字幕（BiliCaptions）。字段 2026-12-23 在没登录的真页面上核对过。
+/// tags 照页面是 [{ tag_name }]；page 是存的时候正在看第几集，在封面上存的没有这一样；captions 是那一集的字幕（BiliCaptions）。
+/// 评论不在这里读（raw.comments，BiliComments）。字段 2026-12-23 在没登录的真页面上核对过。
 /// 一个 BV 号一条，不管里面几集。番剧、课程不收。哪几集登记成要下的文件记在 raw 外面（filed），再存一次、重新抓取时并起来。
 struct BiliVideo: Sendable {
     struct Part: Sendable, Equatable {

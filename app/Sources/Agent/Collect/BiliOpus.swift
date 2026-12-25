@@ -1,7 +1,7 @@
 import Foundation
 
-/// 插件交来的一条哔哩哔哩图文（动态、专栏现在是同一种页面，哔哩哔哩这条线第 02 张）：raw 是 { opus: { id_str, modules } }，
-/// 照 opus 页自带的那一份（__INITIAL_STATE__.detail，插件只留下用得上的几个模块）：
+/// 插件交来的一条哔哩哔哩图文（动态、专栏现在是同一种页面，哔哩哔哩这条线第 02 张）：raw 是 { opus: { id_str, modules }, comments }
+/// （comments 不在这里读，见 BiliComments）。opus 照 opus 页自带的那一份（__INITIAL_STATE__.detail，插件只留下用得上的几个模块）：
 /// MODULE_TYPE_TITLE（module_title.text，动态常没有）、MODULE_TYPE_AUTHOR（module_author 的 mid、name、face、pub_ts）、
 /// MODULE_TYPE_TOP（module_top.display.album.pics：摆在最上面的图，专栏的头图、有一种动态的图只在这里，有的就是正文里那几张）、
 /// MODULE_TYPE_CONTENT（module_content.paragraphs，一段段怎么读在 BiliParagraphs）、

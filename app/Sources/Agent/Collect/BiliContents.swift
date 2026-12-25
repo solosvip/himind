@@ -4,7 +4,8 @@ import Shared
 // 每条哔哩哔哩的收藏交给资料库的那一份（Contents，哔哩哔哩这条线第 02 张）：内容.md 给 AI 读。开头两条横线夹住来源、作者、发布、保存、时长、
 // 链接、合集、标签、几个数（没有的不写那一行）；视频接着是标题、封面、简介、分集（多于一集才写，标出存的时候在看哪一集，封面上存的不标），
 // 图文开头多一行文集，接着是标题（动态常没有）、照页面先后的字和图（小标题、引用、列表、代码、链接照写，BiliParagraphs）。
-// 有视频文字的（第 08 张：平台字幕、转写出来的）最后一节「视频文字」，存了几集的写第几集。
+// 有视频文字的（第 08 张：平台字幕、转写出来的）写一节「视频文字」，存了几集的写第几集。最后是「评论」（第 09 张，BiliComments），
+// 里面的图接着前面的往下编号；和抖音一样按意思搜得到，关键词搜索不算。
 // 视频封面是 图片/1.webp，不管设置都下；登记了的几集是 视频/1.mp4、3.mp4……（数字是第几集），下不下照设置「下载媒体」（第 06 张）。图文的图按先后存 图片/1.webp、2.webp……照设置「下载媒体」下，第一张（列表卡片）不管设置都下。
 // 这份由后台生成，收下、重新抓取时重写，手改会被覆盖。
 enum BiliContents {
@@ -16,7 +17,8 @@ enum BiliContents {
     /// 第几集在 视频/ 里叫什么：数字就是第几集（窗口只认「数字.mp4」，ListImage）
     static func videoName(_ page: Int) -> String { "\(page).mp4" }
 
-    static func render(_ video: BiliVideo, saved: Date, timeZone: TimeZone, transcripts: Transcripts = .none) -> Contents {
+    static func render(_ video: BiliVideo, saved: Date, timeZone: TimeZone, transcripts: Transcripts = .none,
+                       comments: BiliComments = .none) -> Contents {
         var lines = head(author: video.authorName, published: video.published, saved: saved, timeZone: timeZone)
         if let seconds = video.seconds { lines.append("时长: " + Transcripts.stamp(Double(seconds))) }
         lines.append("链接: \(video.url)")
@@ -52,6 +54,10 @@ enum BiliContents {
         })
         let transcribed = transcripts.markdown(videos: videos, titles: titles)
         if !transcribed.isEmpty { lines += [""] + transcribed }
+        // 封面是 1.webp
+        let said = comments.markdown(from: 2, timeZone: timeZone)
+        lines += said.lines
+        files += said.files
         var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)
         let stats = WindowAPI.Stats(replies: stat.replies.map(Int64.init), reposts: stat.shares.map(Int64.init),
                                     likes: stat.likes.map(Int64.init), views: stat.views.map(Int64.init))
@@ -65,11 +71,11 @@ enum BiliContents {
             + transcripts.searchText(videos: videos))
             .filter { !$0.isEmpty }.joined(separator: "\n")
         let body = [video.title, video.description].filter { !$0.isEmpty }.joined(separator: "\n")
-        contents.passages = Passages.make(body: [body] + transcripts.passages(videos: videos), comments: []) + Passages.media(files)
+        contents.passages = Passages.make(body: [body] + transcripts.passages(videos: videos), comments: comments.everyone.map(\.text)) + Passages.media(files)
         return contents
     }
 
-    static func render(_ opus: BiliOpus, saved: Date, timeZone: TimeZone) -> Contents {
+    static func render(_ opus: BiliOpus, saved: Date, timeZone: TimeZone, comments: BiliComments = .none) -> Contents {
         var lines = head(author: opus.authorName, published: opus.published, saved: saved, timeZone: timeZone)
         lines.append("链接: \(opus.url)")
         if let collection = opus.collection { lines.append("文集: \(FrontMatter.quoted(collection))") }
@@ -87,6 +93,9 @@ enum BiliContents {
             files.append(Contents.File(name: name, url: image.url, kind: .image, listed: files.isEmpty, always: files.isEmpty))
             lines.append("![图片 \(files.count)](图片/\(name))")
         }
+        let said = comments.markdown(from: files.count + 1, timeZone: timeZone)
+        lines += said.lines
+        files += said.files
         var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)
         let stats = WindowAPI.Stats(replies: opus.comments.map(Int64.init), reposts: opus.forwards.map(Int64.init),
                                     likes: opus.likes.map(Int64.init), views: nil)
@@ -97,7 +106,7 @@ enum BiliContents {
         contents.avatars = avatars(opus.authorId, opus.avatar)
         contents.search = ([opus.authorName, opus.title, opus.text, opus.collection ?? ""] + opus.tags).filter { !$0.isEmpty }.joined(separator: "\n")
         let body = [opus.title, opus.text].filter { !$0.isEmpty }.joined(separator: "\n")
-        contents.passages = Passages.make(body: [body], comments: []) + Passages.media(files)
+        contents.passages = Passages.make(body: [body], comments: comments.everyone.map(\.text)) + Passages.media(files)
         return contents
     }
 

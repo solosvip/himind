@@ -1,7 +1,8 @@
 import Foundation
 
 // 图文的详情（公众号这条线第 08 张，后台第一回真给；格式照网页早就定好的 web/src/bridge/lib/noteProtocol.ts，第 1 段第 32 张）：
-// 打开一条图文时要它全部的图（带宽高）、正文、收藏时存下的评论。公众号的小绿书没有评论；小红书（小红书这条线第 02 张）有收藏时页面上显示的评论。
+// 打开一条图文时要它全部的图（带宽高）、正文、收藏时存下的评论。公众号的小绿书没有评论；小红书（小红书这条线第 02 张）有收藏时页面上显示的评论；
+// 哔哩哔哩的动态、专栏（哔哩哔哩这条线第 09 张）的评论还带图、置顶、下面的回复和一共多少条。
 public enum NoteAPI {
     /// GET ?id=7，回 Reply；没有这一条、它不是图文是 404
     public static let path = "/v1/items/note"
@@ -12,16 +13,20 @@ public enum NoteAPI {
         public var text: String
         public var images: [Image]
         public var comments: [Comment]
+        /// 存的时候原网站上一共多少条评论，回复也算；平台没给、只知道存了几条的不写
+        public var total: Int?
         /// 视频笔记的视频（小红书这条线第 06 张），封面是 images 的第一张；图文没有，不写
         public var video: Video?
         /// 只在备份里的图、视频（待定第 163 张，和推文详情的同一份）：图、视频打不开时盖替换图和「从备份恢复」；没有不写
         public var backup: ItemDetail.Backup?
 
-        public init(id: Int64, text: String, images: [Image], comments: [Comment] = [], video: Video? = nil, backup: ItemDetail.Backup? = nil) {
+        public init(id: Int64, text: String, images: [Image], comments: [Comment] = [], total: Int? = nil, video: Video? = nil,
+                    backup: ItemDetail.Backup? = nil) {
             self.id = id
             self.text = text
             self.images = images
             self.comments = comments
+            self.total = total.flatMap { $0 > 0 ? $0 : nil }
             self.video = video
             self.backup = backup
         }
@@ -86,7 +91,8 @@ public enum NoteAPI {
         }
     }
 
-    /// 收藏时存下的一条评论；byAuthor 是作者自己回的（网页那边叫 self）
+    /// 收藏时存下的一条评论；byAuthor 是作者自己回的（网页那边叫 self）。
+    /// 置顶、图、下面的回复、还有几条回复没存（哔哩哔哩这条线第 09 张）没有的都不写；回复里没有再下一层
     public struct Comment: Codable, Sendable, Equatable {
         public var name: String
         public var avatar: String?
@@ -95,18 +101,27 @@ public enum NoteAPI {
         public var time: String
         public var likes: Int?
         public var byAuthor: Bool
+        public var pinned: Bool?
+        public var images: [Image]?
+        public var replies: [Comment]?
+        public var more: Int?
 
-        public init(name: String, avatar: String?, text: String, time: String, likes: Int?, byAuthor: Bool) {
+        public init(name: String, avatar: String?, text: String, time: String, likes: Int?, byAuthor: Bool, pinned: Bool = false,
+                    images: [Image] = [], replies: [Comment] = [], more: Int = 0) {
             self.name = name
             self.avatar = avatar
             self.text = text
             self.time = time
             self.likes = likes
             self.byAuthor = byAuthor
+            self.pinned = pinned ? true : nil
+            self.images = images.isEmpty ? nil : images
+            self.replies = replies.isEmpty ? nil : replies
+            self.more = more > 0 ? more : nil
         }
 
         enum CodingKeys: String, CodingKey {
-            case name, avatar, text, time, likes
+            case name, avatar, text, time, likes, pinned, images, replies, more
             case byAuthor = "self"
         }
     }

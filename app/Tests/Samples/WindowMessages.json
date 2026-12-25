@@ -2758,6 +2758,56 @@
     },
     "url": "https://www.xiaohongshu.com/explore/6a0000000000000000000001"
   },
+  "biliNote": {
+    "comments": [
+      {
+        "likes": 126,
+        "name": "虚构的木匠",
+        "pinned": true,
+        "self": true,
+        "text": "木料尺寸写在第三张图里 [doge]",
+        "time": "2026-11-08 浙江"
+      },
+      {
+        "avatar": "https://i0.hdslb.com/bfs/face/fake-face-11.jpg",
+        "images": [
+          {
+            "file": "3.webp",
+            "height": 1600,
+            "src": "https://i0.hdslb.com/bfs/new_dyn/fake-reply-1.jpg",
+            "state": "remote",
+            "width": 1200
+          }
+        ],
+        "likes": 34,
+        "more": 1,
+        "name": "刨花飞舞",
+        "replies": [
+          {
+            "name": "虚构的木匠",
+            "self": true,
+            "text": "第一次做成这样很好了",
+            "time": "2026-11-09 浙江"
+          }
+        ],
+        "self": false,
+        "text": "照着做了一个，\n泡了一夜才敲进去。",
+        "time": "2026-11-09 上海"
+      }
+    ],
+    "id": 21,
+    "images": [
+      {
+        "file": "1.webp",
+        "height": 1440,
+        "src": "https://i0.hdslb.com/bfs/article/fake-pic-11.jpg",
+        "state": "remote",
+        "width": 1080
+      }
+    ],
+    "text": "小凳子做完了",
+    "total": 9
+  },
   "xhsNote": {
     "comments": [
       {

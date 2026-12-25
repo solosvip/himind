@@ -1,6 +1,6 @@
 # 插件检查的哔哩哔哩图文那一段（哔哩哔哩这条线第 05 张；跑检查.sh source 进来，用它的浏览器、后台和 check、act、toast_has、saved_on_backend 这些小函数）。
 # 仿的专栏、动态页上真点：右边那一列正下方单独一张小方卡，图标下面写「保存」，和那一列一样宽、一样的字；窗口矮放到那一列上面。
-# 专栏页自带的数据直接用，动态的老地址向哔哩哔哩要一次；老地址上的视频动态存成那条视频；转发的动态不放，普通网页那颗小圆钮照旧在。
+# 专栏页自带的数据直接用，动态的老地址向哔哩哔哩要一次；滚到评论区以后存的带上显示出来的评论；老地址上的视频动态存成那条视频；转发的动态不放，普通网页那颗小圆钮照旧在。
 node "$here/仿哔哩哔哩页面.mjs" "$bili_port" >"$work/bili-page.log" 2>&1 &
 bili_pid=$!
 wait_url "http://127.0.0.1:$bili_port/" 仿哔哩哔哩页面 "$work/bili-page.log"
@@ -45,6 +45,20 @@ opus_asked="fetch('/asked').then((reply) => reply.json())"
 opus_gray="rgb(97, 102, 109)"
 opus_pale="rgb(148, 153, 160)"
 opus_blue="rgb(0, 174, 236)"
+# 滚到评论区、点开一条的回复，再存一次：$1 这一条（样例里叫 $2，提示条里叫 $3）带上显示出来的评论（第 09 张）
+opus_talk() {
+  ab eval "window.biliScroll().then(() => window.biliUnfold('7002'))" >/dev/null
+  act click "$opus_card"
+  toast_has "已重新抓取这条$3"
+  saved_on_backend "$1" "$bili_samples" "$2" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1]))[sys.argv[2]]
+samples = json.load(open(sys.argv[3]))
+want = {**samples[sys.argv[4]]["raw"], "comments": samples["comments"]}
+assert saved["raw"] == want, ("防：显示出来的评论没带上、回复没挂在那一条下面，或者多带了看的人点没点过赞", saved["raw"].get("comments"))
+PY
+  print -r -- "✓ 哔哩哔哩图文：$3滚到评论区以后再存，带上显示出来的评论"
+}
 
 # 一、专栏：网页接管以前不放；接管了在那一列正下方
 opus_open "/opus/$opus_column?mounted=0"
@@ -79,6 +93,11 @@ ab mouse move 1 1 >/dev/null
 opus_still
 check "哔哩哔哩图文：存好了，鼠标移开整张还是蓝的，圆里是勾" \
   "$(opus_aligned below "$opus_blue" "$opus_blue") === true && getComputedStyle(document.querySelector('$opus_card circle')).fill === '$opus_blue'"
+opus_talk "$opus_column" column 专栏
+ab mouse move 1 1 >/dev/null
+ab eval "document.activeElement?.blur(); true" >/dev/null
+opus_state saved
+opus_still
 
 # 三、窗口矮，下面会碰到「目录」「回顶部」：放到那一列上面；高回来又在下面。网页把那一列重画了，跟着放回去、还是蓝勾
 ab set viewport 1280 690 >/dev/null
@@ -115,6 +134,7 @@ print -r -- "✓ 哔哩哔哩图文：动态的老地址存下的和样例一样
 opus_open "/opus/$opus_dynamic"
 opus_state saved
 print -r -- "✓ 哔哩哔哩图文：同一条动态换成 /opus/ 的地址打开，认成同一条，直接是蓝勾"
+opus_talk "$opus_dynamic" dynamic 动态
 
 # 五、老地址上的视频动态：存成那条视频；转发的动态不放，小圆钮照旧在
 opus_open "/$opus_video"
