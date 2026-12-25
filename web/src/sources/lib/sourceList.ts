@@ -45,6 +45,8 @@ export interface Source {
   /** 图和视频的原地址几天就失效（Instagram这条线第 04 张，和后台 Source.expires 同一个意思）：默认就下载、不看总开关，
    *  不下载会怎样在设置里说清；没下载的过几天写「未下载，原地址已失效」 */
   expires?: true;
+  /** 图默认就存到本机（GitHub这条线第 18 张，和后台 Source.keeps 同一个意思）：说明书里的图，项目删了、没有网络时照样能看；不看总开关 */
+  keeps?: true;
   /** 还没收过的时候，空页面上告诉你怎么收进来 */
   how: string;
   /** 别的叫法、拼音，空格隔开：⌘K 里打这些也找得到它（第 19 张工单） */
@@ -99,6 +101,7 @@ export const SOURCES: readonly [Source, ...Source[]] = [
     icon: 'github',
     look: 'project',
     live: true,
+    keeps: true,
     row: true,
     word: '项目',
     authorTitle: 'GitHub 作者',

@@ -123,8 +123,9 @@ export function fakeSettings(asr: () => FakeAsr): {
   const transcribe = fakeTranscribe(asr);
   const start = fakeStart();
   // 删掉已经下好的：「收藏」那一段跟着少，里面的媒体先少视频、再少图片和动图（controls 下面才有，删的时候才读）
-  // 总开关关着时，后台只剩 Instagram 勾着的那几样在下（Instagram这条线第 04 张）
-  const downloading = ({ enabled, images, videos }: FakeSettingsControls['mediaDownload']) => enabled || images.includes('ins') || videos.includes('ins');
+  // 总开关关着时，后台只剩 Instagram、GitHub 勾着的那几样在下（Instagram这条线第 04 张、GitHub这条线第 18 张）
+  const downloading = ({ enabled, images, videos }: FakeSettingsControls['mediaDownload']) =>
+    enabled || [...images, ...videos].some((id) => id === 'ins' || id === 'github');
   const backfill = fakeBackfill(() => downloading(controls.mediaDownload), (bytes) => {
     controls.storage.items = Math.max(0, controls.storage.items - bytes);
     let left = bytes;

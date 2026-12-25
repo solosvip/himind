@@ -40,9 +40,9 @@ import Testing
         let agent = try await TestAgent.start(library: first.library)
         defer { agent.stop() }
         func ticked() async throws -> JSONValue { try await agent.get(SettingsAPI.settings).body["media_download"] }
-        // Instagram 是后来加的、默认就勾着（Instagram这条线第 04 张）
+        // Instagram、GitHub 的图片是后来加的、默认就勾着（Instagram这条线第 04 张、GitHub这条线第 18 张）
         let both = JSONValue.array([.string("x"), .string("ins")])
-        #expect(try await ticked() == .object(["enabled": .bool(true), "images": both, "videos": both]))
+        #expect(try await ticked() == .object(["enabled": .bool(true), "images": .array(["x", "ins", "github"].map(JSONValue.string)), "videos": both]))
         #expect(try await put(agent, images: true, videos: false).status == 200)
         #expect(try await ticked() == .object(["enabled": .bool(true), "images": .array([.string("x")]), "videos": .array([])]))
         let saved = try #require(try agent.rows("SELECT value FROM settings WHERE key = 'media_download'").first?[0].text)

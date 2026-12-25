@@ -64,7 +64,7 @@ struct AgentService: Sendable {
     let sharingServer: SharingServer?
     /// 开后台时以前存的收藏补记视频的那一遍（媒体下载第 03 张；检查等它跑完）
     let oldVideos: Task<Void, Never>
-    /// 以前收的网页补拍封面那一遍（ShotBackfill）
+    /// 以前收的网页补拍封面、GitHub 说明书补图那一遍（ShotBackfill、ReadmeImages）
     let oldCovers: Task<Void, Never>
     /// 开后台时看上回导入旧推文要不要接着导的那一下（检查等它读完上回的记录，再自己另开导入器导，见 TestAgent.start）
     let importResumed: Task<Void, Never>
@@ -387,8 +387,11 @@ struct AgentService: Sendable {
         Task { await slow.kick() }
         // 以前存的收藏补记视频（媒体下载第 03 张，只记地址）：一条一条来，中间收件、取列表照常（每条单独进资料库）
         let oldVideos = Task.detached(priority: .utility) { await library.recordOldVideos() }
-        // 以前收的、网页没给封面的，照原版补拍一张（网页这条线第 10 张，只一回）
-        let oldCovers = Task.detached(priority: .utility) { await ShotBackfill.run(library, downloads) }
+        // 以前收的、网页没给封面的，照原版补拍一张（网页这条线第 10 张）；GitHub 说明书里的图排进慢慢下（GitHub这条线第 18 张）。都只一回
+        let oldCovers = Task.detached(priority: .utility) {
+            await ReadmeImages.run(library, slow)
+            await ShotBackfill.run(library, downloads)
+        }
         // 上回网页的原版还有没补下的：接着补
         Task { await pageParts.resume() }
         Task { await livePages.resume() }

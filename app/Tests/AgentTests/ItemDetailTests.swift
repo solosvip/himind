@@ -129,6 +129,7 @@ import Testing
         #expect(ListImage(path: "/item/1/2.webp")?.target == .original(item: 1, name: "2.webp"))
         #expect(ListImage(path: "/item/1/2.mp4")?.contentType == "video/mp4")
         #expect(ListImage(path: "/item/1/2.webp")?.contentType == "image/webp")
+        #expect(ListImage(path: "/item/1/2.svg")?.contentType == "image/svg+xml" && ListImage(path: "/thumb/1/2.svg") == nil)
         for bad in ["/item/1/../内容.md", "/item/1/内容.md", "/item/0/1.webp", "/item/1/0.webp", "/item/1/.原始数据.json", "/item/x/1.webp",
                     "/item/1/1.jpg", "/item/1/1.mp4/2", "/thumb/1/1.mp4"] {
             #expect(ListImage(path: bad) == nil, "\(bad)")

@@ -74,7 +74,7 @@ import Testing
         #expect(try Data(contentsOf: library.appending(path: "收藏/小绿书/.头像/\(author).webp")) == Data("头像".utf8))
         #expect(fileManager.fileExists(atPath: avatars.appending(path: author + ".webp").path), "公众号里那份还在：它的文章还用着")
         let media = try #require(try agent.rows("SELECT value FROM settings WHERE key = 'media_download'").first?[0].text)
-        #expect(media.contains(#""images":["x","wechat","wxnote","ins"]"#), "ins 是默认就勾着的（Instagram这条线第 04 张）：\(media)")
+        #expect(media.contains(#""images":["x","wechat","wxnote","ins","github"]"#), "ins、github 是默认就勾着的（Source.expires、keeps）：\(media)")
         let listed = try WindowAPI.decoder.decode(WindowAPI.Page.self, from: try await agent.get("/v1/items?source=wxnote&limit=10").data)
         #expect(listed.items.map(\.lead) == ["周末"])
 

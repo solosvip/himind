@@ -1,6 +1,7 @@
 // 「下载媒体」那一组要算的（媒体下载第 01 张；图片、视频分开勾是待定第 59 张）：现在下不下图片、说明怎么写、勾哪一样。
 // 和后台 Library+MediaDownload 的规矩一样：真正下载要总开关开着、这个来源勾着这一样、这个来源能下这一样；
-// 原地址几天就失效的来源（expires，Instagram）不看总开关，勾着就下（Instagram这条线第 04 张，2026-12-23 用户定）。
+// 原地址几天就失效的来源（expires，Instagram）不看总开关，勾着就下（Instagram这条线第 04 张，2026-12-23 用户定）；
+// 图默认就存到本机的来源（keeps，GitHub）也一样（GitHub这条线第 18 张）。
 // 传进来的 sources 是表里列着的那几个（sourceTable 的 listedSources）：没露出来的来源勾着也不算。
 import type { MediaChoice, MediaDownload, MediaSource } from '../../bridge';
 import { sourceById } from '../../sources';
@@ -19,7 +20,10 @@ export const MEDIA_NOTE =
 /** 原地址几天就失效的来源 */
 export const expires = (id: string) => sourceById(id)?.expires === true;
 
-/** 总开关那一行的小字；关着时还在下的来源（expires 里勾着的）点名说出来，免得以为什么都不下了 */
+/** 不看总开关、勾着就下的来源 */
+export const standing = (id: string) => expires(id) || sourceById(id)?.keeps === true;
+
+/** 总开关那一行的小字；关着时还在下的来源（standing 里勾着的）点名说出来，免得以为什么都不下了 */
 export function switchDesc(setting: MediaDownload, sources: readonly MediaSource[]): string {
   if (setting.enabled) return '新保存的内容按下列选择下载到资料库';
   const { images, videos } = downloadingChoice(setting, sources);
@@ -64,10 +68,10 @@ export function sourceNote(source: MediaSource): string | null {
   return null;
 }
 
-/** 现在在下的那几样：总开关开着（expires 的不看）、勾着、能下的（第 02 张：打开时问补不补、关掉时问删不删，都照它前后比） */
+/** 现在在下的那几样：总开关开着（standing 的不看）、勾着、能下的（第 02 张：打开时问补不补、关掉时问删不删，都照它前后比） */
 export function downloadingChoice(setting: MediaDownload, sources: readonly MediaSource[]): MediaChoice {
   const of = (kind: MediaKind) =>
-    sources.filter((one) => one[kind] && setting[kind].includes(one.id) && (setting.enabled || expires(one.id))).map((one) => one.id);
+    sources.filter((one) => one[kind] && setting[kind].includes(one.id) && (setting.enabled || standing(one.id))).map((one) => one.id);
   return { images: of('images'), videos: of('videos') };
 }
 

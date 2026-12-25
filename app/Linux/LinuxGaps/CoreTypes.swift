@@ -28,7 +28,7 @@ public struct NotOnLinux: LocalizedError, CustomStringConvertible {
 }
 
 /// Linux 上没有要提前放掉的对象，直接做
-public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }
+public func autoreleasepool<Failure: Error, Result>(invoking body: () throws(Failure) -> Result) throws(Failure) -> Result { try body() }
 
 /// 主线程一直转下去（后台 main.swift 的最后一步）
 public func CFRunLoopRun() { dispatchMain() }

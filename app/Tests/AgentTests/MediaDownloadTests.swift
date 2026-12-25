@@ -50,7 +50,7 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: agent.library.appending(path: "收藏/X/.头像/u-tester.webp").path))
     }
 
-    @Test("没有这项设置：新资料库是关、能下的都勾着；下过图的资料库升级上来是开、只勾 X 和 Instagram；改了写进核心库，重开还在") func defaults() async throws {
+    @Test("没有这项设置：新资料库是关、能下的都勾着；下过图的资料库升级上来是开、只勾 X、Instagram 和 GitHub 的图片；改了写进核心库，重开还在") func defaults() async throws {
         let fresh = try await TestAgent.start(downloadMedia: false)
         defer { fresh.stop() }
         let first = try await fresh.get(SettingsAPI.settings).body
@@ -72,7 +72,7 @@ import Testing
         #expect(first["media_sources"].array?.map { $0["online"] }
                 == [.null, .null, .null, .null, .null, .null, .bool(true), .null, .null, .null, .null], "防：只有在线放的写 online，别的来源的消息不多一项")
 
-        // 升级上来的：下过图，还没有这一项（升级前一直都下）→ 照旧开着、只勾 X，和默认就勾着的 Instagram（Instagram这条线第 04 张）
+        // 升级上来的：下过图，还没有这一项（升级前一直都下）→ 照旧开着、只勾 X，和默认就勾着的 Instagram（Instagram这条线第 04 张）、GitHub（GitHub这条线第 18 张）
         let upgraded = try await TestAgent.start()
         let images = try FakeImageServer.start()
         defer { images.stop() }
@@ -84,7 +84,8 @@ import Testing
         let again = try await TestAgent.start(library: upgraded.library)
         defer { again.stop() }
         let both = JSONValue.array([.string("x"), .string("ins")])
-        #expect(try await again.get(SettingsAPI.settings).body["media_download"] == .object(["enabled": .bool(true), "images": both, "videos": both]))
+        #expect(try await again.get(SettingsAPI.settings).body["media_download"] == .object([
+            "enabled": .bool(true), "images": .array(["x", "ins", "github"].map(JSONValue.string)), "videos": both]))
 
         // 改了马上写进核心库，重开还在
         #expect(try await put(again, enabled: false, sources: ["x"]).status == 200)

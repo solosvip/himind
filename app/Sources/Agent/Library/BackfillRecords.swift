@@ -95,6 +95,14 @@ struct BackfillRecords {
         )
     }
 
+    /// 这个来源里哪几条的 SVG 还叫 .webp（以前一律这么叫，Library+ReadmeImages）
+    func misnamedVectors(source: String) throws -> [Int64] {
+        try database.rows("""
+            SELECT DISTINCT item_id FROM files JOIN items ON items.id = item_id
+            WHERE source = ? AND (files.url LIKE '%.svg' OR files.url LIKE '%.svg?%') AND name NOT LIKE '%.svg' ORDER BY item_id
+            """, [.text(source)]).compactMap { $0[0].integer }
+    }
+
     /// 排着慢慢下的，每个网站还有几件
     func slowLeft() throws -> [String: Int] {
         var left: [String: Int] = [:]

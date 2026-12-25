@@ -1,7 +1,7 @@
 import Foundation
 
 /// 窗口可读的图片和原文件。只认几种固定地址，网页经外框转取，不暴露资料库里的路径：
-/// 列表的缩略图、头像，和详情里的原尺寸图片（图片/ 里的 1.webp，动图是 1.mp4；第 10 张工单）；
+/// 列表的缩略图、头像，和详情里的原尺寸图片（图片/ 里的 1.webp，动图是 1.mp4，GitHub 说明书里的矢量图是 1.svg；第 10 张工单）；
 /// 公众号原版里的视频（公众号这条线第 20 张）：不在资料库里，后台点了现取、转给播放器；
 /// 还有电脑上的文件那一条的原文件（电脑上的文件第 01 张，视频能放、图片能看大图、PDF 能翻页都读它）。
 public struct ListImage: Sendable, Equatable {
@@ -32,7 +32,7 @@ public struct ListImage: Sendable, Equatable {
             guard let item = Self.item(parts[2]), Self.numbered(parts[3], extensions: [".webp"]) else { return nil }
             target = .thumb(item: item, name: parts[3])
         case "item":
-            guard let item = Self.item(parts[2]), Self.numbered(parts[3], extensions: [".webp", ".mp4"]) else { return nil }
+            guard let item = Self.item(parts[2]), Self.numbered(parts[3], extensions: [".webp", ".mp4", ".svg"]) else { return nil }
             target = .original(item: item, name: parts[3])
         case "avatar":
             guard Self.component(parts[2]), Self.component(parts[3]) else { return nil }
@@ -71,6 +71,7 @@ public struct ListImage: Sendable, Equatable {
     public var contentType: String {
         switch target {
         case .original(_, let name) where name.hasSuffix(".mp4"): return "video/mp4"
+        case .original(_, let name) where name.hasSuffix(".svg"): return "image/svg+xml"
         case .wechatVideo: return "video/mp4"
         default: return "image/webp"
         }

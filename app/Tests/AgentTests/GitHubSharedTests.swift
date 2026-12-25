@@ -62,6 +62,7 @@ import Testing
         defer { images.stop() }
         let agent = try await TestAgent.start(downloadMedia: false)
         defer { agent.stop() }
+        try await agent.agent.library.setMediaDownload(.init(enabled: false, sources: []))
         _ = try await agent.post("/v1/collect", G.collect(raw: project(images)))
         await agent.downloaded()
         let item = try id(agent), home = try folder(agent)

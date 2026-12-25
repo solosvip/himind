@@ -107,9 +107,11 @@ check "开着下载：图片清晰度照常能调" "!$T.group('图片').hasAttri
 
 ab eval "$media_switch.click()" >/dev/null
 expect "关掉总开关：马上存进后台，勾着的来源照旧记着（防：关了再开，勾选都没了）" "$T.settings().mediaDownload.enabled === false && JSON.stringify(JSON.parse($media_saves.at(-1).body).media_download) === JSON.stringify({ enabled: false, images: ['x'], videos: ['x'] }) && $media_switch.getAttribute('aria-checked') === 'false'"
-expect "关着：说什么都不下、只记原地址，那两列的勾变淡点不了，打开就存照旧能勾（防：关了下载，自动保存也改不了）" \
+expect "关着：说什么都不下、只记原地址，那两列的勾变淡点不了，打开就存照旧能勾；GitHub 的图片不看总开关，照样点得了（防：关了下载，自动保存也改不了）" \
   "$media_row.textContent.includes('仅记录原地址，查看时从原网站获取') \
-  && $T.\$\$('.settings [data-source]:not([data-source=ins]) :is([data-kind-of=images], [data-kind-of=videos])').every((one) => one.disabled) && \
+  && $T.\$\$('.settings [data-source]:not([data-source=ins], [data-source=github]) :is([data-kind-of=images], [data-kind-of=videos])') \
+  .every((one) => one.disabled) && \
+  !$media_tick('github', 'images').disabled && \
   !$media_source('xhs').querySelector('[data-kind-of=auto]').disabled"
 check "关着：图片清晰度那一组变淡、拖不了，写「未开启图片下载」（防：白调）" "$quality_off"
 ab eval "$media_switch.click()" >/dev/null
