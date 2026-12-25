@@ -7,22 +7,28 @@
   // 看的人点没点过赞、作者的装扮这些都不带。basic 里有专栏在老网址 /read/cv… 里的编号：手机发来的老网址照它认出存好了（第 10 张）。
   // comments 是网页上已经显示出来的评论（评论.js），一条都没有就不写，后台留着上一回的。
   // 转发的动态多一格 orig，是原动态（转发.js，第 11 张）。
-  // /opus/ 的页面自带这一份（页面数据.js 的 detail）；老地址的页面上没有，向哔哩哔哩要一次（公开的读接口，/opus/ 页自己也用它）。
+  // /opus/ 的页面自带这一份（页面数据.js 的 detail）；老地址、动态列表（第 12 张）的页面上没有，向哔哩哔哩要一次（公开的读接口，/opus/ 页自己也用它）。
   const protocol = globalThis.HimindProtocol;
   const video = globalThis.HimindBiliVideo;
   const forward = globalThis.HimindBiliForward;
   const HOST = "https://www.bilibili.com";
   const OLD_HOST = "https://t.bilibili.com";
-  const TEXT = Object.freeze({ missing: "这一条还没读到，稍等一下再点；一直不行就刷新页面" });
+  const TEXT = Object.freeze({
+    missing: "这一条还没读到，稍等一下再点；一直不行就刷新页面",
+    // 在列表里存的：页面上常常只有开头一截，不存半截
+    cut: "这一条的全文还没读到，稍等一下再点；一直不行就打开这条动态再保存",
+  });
   /** 老地址上哪几种动态当图文存；直播、番剧更新这些不是 */
   const KINDS = Object.freeze(["DYNAMIC_TYPE_DRAW", "DYNAMIC_TYPE_WORD", "DYNAMIC_TYPE_ARTICLE", forward.KIND]);
   const VIDEO_KIND = "DYNAMIC_TYPE_AV";
 
-  /** 图文页地址里的编号；old 是老地址（页面上不自带数据，也可能是视频、转发的动态）。别的页面是 null */
+  /** 图文页地址里的编号；old 是老地址（页面上不自带数据，也可能是视频、转发的动态）。别的页面是 null：
+   *  UP 主空间 space.bilibili.com/<编号> 里那个是人的编号 */
   function directOf(url) {
     try {
-      const found = new URL(url).pathname.match(/^\/(opus\/)?(\d{5,20})\/?$/);
-      return found && { id: found[2], old: !found[1] };
+      const { hostname, pathname } = new URL(url);
+      const found = hostname !== "space.bilibili.com" && pathname.match(/^\/(opus\/)?(\d{5,20})\/?$/);
+      return found ? { id: found[2], old: !found[1] } : null;
     } catch {
       return null;
     }
@@ -44,14 +50,21 @@
     if (!found) return "";
     if (!found.old) return found.id;
     const shown = video.ask(doc)?.dynamic;
-    if (shown?.id !== found.id) return "";
-    if (shown.type === VIDEO_KIND) return video.directOf(video.watchUrl(shown.bvid)) ? shown.bvid : "";
-    return KINDS.includes(shown.type) ? found.id : "";
+    return shown?.id === found.id ? idOf(shown) : "";
   }
+
+  /** 网页上画出来的一条动态（{ id, type, bvid }）存成什么：视频动态是那条视频的 BV 号，图文是它自己的编号；直播、番剧更新这些不存，是空的 */
+  function idOf({ id, type, bvid }) {
+    if (type === VIDEO_KIND) return video.directOf(video.watchUrl(bvid)) ? bvid : "";
+    return KINDS.includes(type) ? id : "";
+  }
+
+  /** 动态列表里照先后每一条存成什么（空的不放按钮），和页面上的 .bili-dyn-item 一一对应 */
+  const feed = (doc) => (video.ask(doc, { feed: true })?.feed ?? []).map(idOf);
 
   /** 这一条的 { id_str, type, modules }：页面自带那一份编号对得上就用；转发的动态用网页画它的那一份；都没有就要一次。拿不到是 null */
   async function read(doc, id, { fetcher = globalThis.fetch.bind(globalThis) } = {}) {
-    const page = video.ask(doc, { full: true });
+    const page = video.ask(doc, { full: true, item: id });
     if (String(page?.detail?.id_str || "") === id) return page.detail;
     const shown = page?.dynamic?.id === id ? page.dynamic.item : null;
     if (shown?.type === forward.KIND) return forward.read(shown, (one) => full(one, fetcher));
@@ -141,15 +154,16 @@
   function prepare(item, id, action, url, capturedAt, { comments = null } = {}) {
     const modules = trimmed(item?.modules);
     const author = modules.find((one) => one.module_author)?.module_author;
-    if (String(item?.id_str || "") !== id || !author) return { problem: TEXT.missing };
+    if (String(item?.id_str || "") !== id || !author) return { problem: directOf(url) ? TEXT.missing : TEXT.cut };
+    const own = item.orig ? oldUrl(id) : opusUrl(id);
     // 1 是专栏，0 是动态
     const word = Number(item.type) === 1 ? "专栏" : "动态";
     return {
       key: id,
       memberIds: [id],
       payload: protocol.makeCollect({
-        source: video.SOURCE, kind: "note", action, pageUrl: pageUrl(url) || opusUrl(id), rootId: id,
-        rootUrl: item.orig ? oldUrl(id) : opusUrl(id), capturedAt,
+        source: video.SOURCE, kind: "note", action, pageUrl: pageUrl(url) || own, rootId: id,
+        rootUrl: own, capturedAt,
         raw: { opus: { id_str: id, ...basic(item), modules }, ...(item.orig && { orig: original(item.orig) }), ...(comments && { comments }) },
       }),
       savedText: author.name ? `已保存「${author.name}」的${word}` : `已保存这条${word}`,
@@ -157,5 +171,5 @@
     };
   }
 
-  globalThis.HimindBiliOpus = Object.freeze({ TEXT, directOf, idHere, opusUrl, pageUrl, prepare, read, threadOf });
+  globalThis.HimindBiliOpus = Object.freeze({ TEXT, directOf, feed, idHere, opusUrl, pageUrl, prepare, read, threadOf });
 })();

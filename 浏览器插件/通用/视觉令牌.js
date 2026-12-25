@@ -129,6 +129,13 @@
     cardTextSize: "12px", // 字体跟着那一列。
     cardTextLine: "14px",
     cardCaption: "var(--text3, #9499A0)", // 平时字比图标浅一点，和那一列一样。
+    // 哔哩哔哩动态列表每一条底下「转发、评论、点赞」那一排（第 12 张）：按钮是第四格，和那三格一样大、一样的图标和字
+    // （2026-12-24 在动态首页、UP 主空间两种真页面上量的，一样大）。字体跟着那一排。
+    footWidth: "104px",
+    footHeight: "50px",
+    footIcon: "18px", // 线条图标，圆的外圈 15，和评论那个气泡一样大。
+    footIconGap: "4px",
+    footTextSize: "13px",
 
     // 悬停说明：照推特自己的黑色小胶囊。
     tipBackground: "rgba(0, 0, 0, .8)",
