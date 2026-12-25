@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Shared
 import Synchronization
 import Testing
@@ -83,6 +84,24 @@ import Testing
         try await Walk.press(run, KnowledgeAPI.extractRetry, ids[0])
         await Walk.settle(run)
         #expect(try await Walk.job(run, "101").state == .done && model.asked == "拆归归查写")
+    }
+
+    @Test("归到一半换了模型：原来那个模型没归成的不算数，不拿它的原因停住整队，照新选的再归") func switched() async throws {
+        let holding = OSAllocatedUnfairLock(initialState: true)
+        let old = Model(SettlerTests.rules) { kind, _ in
+            guard kind == .place else { return .usual }
+            while holding.withLock({ $0 }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
+            return .fails(.init(message: "密钥不对"))
+        }
+        let new = Model(SettlerTests.rules, name: "另一个假的模型")
+        let run = try await Walk.start(old, others: [new])
+        defer { run.stop() }
+        _ = try await Walk.begin(run, [("101", Walk.lin, [Walk.warm])])
+        try await ExtractTests.until("正在归") { old.asked == "拆归" }
+        try await Walk.use(run, "knowledgeSettle", "fake1")
+        holding.withLock { $0 = false }
+        try await ExtractTests.until("照新选的归完") { try await Walk.job(run, "101").state == .done }
+        #expect(old.asked == "拆归" && new.asked == "归查写", "\(old.asked) \(new.asked)")
     }
 
     @Test("正归着时点停下：这一问作废，不再往下问；点重试接着归。后来又存一条，停下的照旧停着") func stops() async throws {

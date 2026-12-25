@@ -39,6 +39,10 @@ extension Library {
         return try JSONDecoder().decode(StoredAIModels.self, from: Data(text.utf8))
     }
 
+    /// 这个功能眼下选的是哪一个（没选的头一格是 nil）。排着队问的几件活拿起一件时记下，问回来没成的先对一下：
+    /// 中间换过模型的，是原来那个的事，不算在新选的头上
+    func chosenModel(for feature: AIModelAPI.Feature) throws -> [String?] { try storedAIModels().asked(for: feature) }
+
     /// 读出来、改、写回去，中间不让别的改插进来（两个窗口同时加模型，不会一个冲掉另一个）；change 抛错就什么都不写
     func updateAIModels(_ change: @Sendable (inout StoredAIModels) throws -> Void) throws -> StoredAIModels {
         var stored = try storedAIModels()

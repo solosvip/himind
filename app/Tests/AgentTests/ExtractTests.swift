@@ -13,6 +13,12 @@ import Testing
         let name = "假的模型"
         private let lock = NSLock()
         private var questions: [String] = []
+        private var held = false
+        /// 先不答，放开了才答
+        var holding: Bool {
+            get { lock.withLock { held } }
+            set { lock.withLock { held = newValue } }
+        }
         private var answer: @Sendable (_ direction: String, _ nth: Int) -> Result<String, AIClient.Failure>?
 
         init(_ answer: @escaping @Sendable (String, Int) -> Result<String, AIClient.Failure>? = { _, _ in .success(ExtractTests.good) }) {
@@ -26,6 +32,7 @@ import Testing
                 questions.append(content)
                 return (questions.count, self.answer)
             }
+            while holding, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
             guard let reply = answer(String(direction ?? ""), nth) else {
                 try? await Task.sleep(for: .seconds(600))
                 return .failure(.init(message: "停了"))

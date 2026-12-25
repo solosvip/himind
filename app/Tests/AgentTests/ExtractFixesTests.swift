@@ -22,6 +22,28 @@ import Testing
         #expect(model.asked.filter { $0.contains("乙的记号") }.count == 2)
     }
 
+    @Test("问到一半不用这个模型了：它没问成的不算数，写没选模型，不写它的原因；选回来接着拆完") func switched() async throws {
+        let model = Extract.Model { _, _ in .failure(.init(message: "密钥不对")) }
+        model.holding = true
+        let run = try await Extract.start(model)
+        defer { run.agent.stop() }
+        _ = try await Extract.begin(run)
+        try await Extract.until("正在问") { model.asked.count == 1 }
+        func use(_ model: JSONValue) async throws {
+            let set = try await run.agent.post(AIModelAPI.use, .object(["feature": .string("knowledgeSplit"), "model": model]), origin: nil)
+            #expect(set.status == 200, "\(set.body)")
+        }
+        try await use(.null)
+        model.holding = false
+        await run.extractor.idle()
+        let off = try await Extract.job(run)
+        #expect(off.state == .queued && off.why == Extractor.noModel, "\(off)")
+        model.now { _, _ in .success(Extract.good) }
+        try await use(.string("fake"))
+        try await Extract.until("接着拆完") { try await Extract.job(run).state == .done }
+        #expect(model.asked.count == 2)
+    }
+
     @Test("在最近删除里的那条轮到时记成停下、写明原因；恢复以后点重试接着拆") func stopsForTheTrashed() async throws {
         let model = Extract.Model { _, _ in nil }
         let run = try await Extract.start(model, items: ["101", "102"])

@@ -263,6 +263,7 @@ actor Extractor {
             }
             return true
         }
+        let chosen = try await library.chosenModel(for: .knowledgeSplit)
         guard let asker = try await models.asker(for: .knowledgeSplit) else {
             try await halt(id, Self.noModel)
             return false
@@ -284,6 +285,8 @@ actor Extractor {
         try await library.extractSpent(id, spent, model: asker.name)
         // 停下了、后台停了：这一问作废，花了的上面照记
         guard try await running(id) != nil else { return false }
+        // 问到一半用户换了模型：没问成的不算在新选的头上，这个方向照新选的再问
+        if case .answer = outcome {} else if try await library.chosenModel(for: .knowledgeSplit) != chosen { return true }
         switch outcome {
         case .answer(let answer):
             (busy, unsure, answered[mark]) = (0, 0, nil)

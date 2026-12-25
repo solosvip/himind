@@ -142,6 +142,7 @@ actor Settler {
             switch try await pick() {
             case .rest(let wait): return .rest(wait)
             case .work(let work):
+                let chosen = try await library.chosenModel(for: .knowledgeSettle)
                 let asker: (any AIAsker)?
                 do { asker = try await models.asker(for: .knowledgeSettle) } catch {
                     AgentLog.write("沉淀：读不出所选模型的密钥：\(error)")
@@ -150,7 +151,7 @@ actor Settler {
                     return .more
                 }
                 guard let asker else { return .rest(nil) }
-                try await carry(work, asker)
+                try await carry(work, asker, chosen)
                 return .more
             }
         } catch {
@@ -178,7 +179,7 @@ actor Settler {
         return .work(.write(due.topic))
     }
 
-    private func carry(_ work: Work, _ asker: any AIAsker) async throws {
+    private func carry(_ work: Work, _ asker: any AIAsker, _ chosen: [String?]) async throws {
         let what = work.what, library = library, job = SettleWork(library: library, ask: asking(asker), web: web, near: near)
         let task = Task(priority: .utility) {
             // 挑中以后、开工以前点了停下的
@@ -195,7 +196,14 @@ actor Settler {
         hand = nil
         var wrong: (any Error)?
         // 停下了、后台停了：这一件不算没成，花了的照记
-        if !task.isCancelled { do { try await finish(work, result) } catch { wrong = error } }
+        if !task.isCancelled {
+            do {
+                // 做到一半用户换了模型：没做成的不算在新选的头上，照新选的再来
+                if case .success = result { try await finish(work, result) } else if try await library.chosenModel(for: .knowledgeSettle) == chosen {
+                    try await finish(work, result)
+                }
+            } catch { wrong = error }
+        }
         do { try await library.settleSpent(what, spent, model: asker.name) } catch { AgentLog.write("沉淀：\(what) 问 AI 花了的没记上：\(error)") }
         await told(what)
         if let wrong { throw wrong }
