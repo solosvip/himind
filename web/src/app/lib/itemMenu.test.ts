@@ -10,7 +10,7 @@ const NO_FILES: MediaFiles = { images: counts(), videos: counts() };
 const runner = (files: MediaFiles = NO_FILES) => ({
   open: vi.fn(), original: vi.fn(), reveal: vi.fn(), author: vi.fn(),
   toggleRead: vi.fn(), toggleStar: vi.fn(), file: vi.fn(), copy: vi.fn(), trash: vi.fn(), purge: vi.fn(),
-  kb: vi.fn(), files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(), intro: vi.fn(),
+  kb: vi.fn(), files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(), intro: vi.fn(), editIntro: vi.fn(),
 });
 const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
   const entry = entries.find((one) => 'label' in one && one.label === label);
@@ -163,12 +163,14 @@ test('电脑上拖进来的：打开原件那一项叫「用默认程序打开�
   }
 });
 
-test('一个 GitHub 项目能生成中文介绍；几个一起、废纸篓里的、别的来源没有（GitHub这条线第 08 张；防：推文上也冒出这一项）', () => {
+test('一个 GitHub 项目能编辑、生成中文介绍；几个一起、废纸篓里的、别的来源没有（GitHub这条线第 08 张；防：推文上也冒出这一项）', () => {
   const run = runner();
   const one = item(1, { source: 'github' });
   pick(itemMenu([one], run), '生成中文介绍');
   expect(run.intro).toHaveBeenCalledWith(one);
+  pick(itemMenu([one], run), '编辑介绍');
+  expect(run.editIntro).toHaveBeenCalledWith(one);
   for (const none of [[one, item(2, { source: 'github' })], [item(3, { source: 'github', trashed: true })], [item(4)]]) {
-    expect(labels(itemMenu(none, run))).not.toContain('生成中文介绍');
+    for (const label of ['编辑介绍', '生成中文介绍']) expect(labels(itemMenu(none, run))).not.toContain(label);
   }
 });

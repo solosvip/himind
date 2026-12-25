@@ -1,0 +1,2 @@
+/* 详情工具栏上的「6 / 369」：上一个、第几个、下一个。数字等宽，换一个不挪。只引用令牌 */
+.cap-seat > span { padding: 0 var(--sp-4); font: var(--type-ui); font-variant-numeric: tabular-nums; color: var(--c-text-2); white-space: nowrap; }

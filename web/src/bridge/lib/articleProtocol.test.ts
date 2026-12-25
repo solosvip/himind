@@ -48,23 +48,29 @@ test('GitHub 项目：话题、官网、许可证、归没归档（GitHub这条�
     intro: {
       line: '在终端里开关台灯的小工具', about: '装好以后打一句命令，桌上的台灯就开了。', abilities: ['一句命令开灯、关灯'], scenes: ['半夜写代码，不想起身'],
       usage: { forms: ['命令行'], selfHost: false, needsKey: true }, aliases: ['台灯遥控器'], tags: ['智能家居'], tech: ['Swift'],
+      edited: [],
     },
     readme: { problem: '项目不存在，或已设为私密' }, introState: { phase: 'failed', problem: '密钥不对' },
+    draft: {
+      line: '在终端里开关台灯的小工具', about: '一句命令开关台灯。', abilities: [], scenes: [], usage: null, aliases: [], tags: [], tech: [], edited: ['line'],
+    },
     covers: parseCovers(samples.savedProject.project.covers), redraw: parseRedraw(samples.savedProject.project.redraw),
   });
   const project = (value: unknown) => parseSavedArticle({ ...samples.savedProject, project: value })?.project;
   expect(project({ topics: [], archived: false }))
-    .toEqual({ topics: [], website: null, license: null, archived: false, intro: null, readme: null, introState: null, covers: [], redraw: null });
+    .toEqual({ topics: [], website: null, license: null, archived: false, intro: null, readme: null, introState: null, draft: null,
+      covers: [], redraw: null });
   expect(project({ topics: [], archived: false, readme: {} })?.readme).toEqual({ problem: null });
   expect(project({ topics: ['a', 3, ''], archived: false, website: '' }))
-    .toEqual({ topics: ['a'], website: null, license: null, archived: false, intro: null, readme: null, introState: null, covers: [], redraw: null });
+    .toEqual({ topics: ['a'], website: null, license: null, archived: false, intro: null, readme: null, introState: null, draft: null,
+      covers: [], redraw: null });
   expect(project({ topics: [], archived: false, intro_state: { phase: 'waiting' } })?.introState).toEqual({ phase: 'waiting', problem: null });
   expect(project({ topics: [], archived: false, intro_state: { phase: 'other' } })?.introState).toBeNull();
   expect(project({ archived: false })).toBeNull();
   // 早先写的介绍少几样；读不懂的当没有，别的几样照旧（防：介绍缺一样，整个项目点开是空的）
   const intro = (value: unknown) => project({ topics: [], archived: false, intro: value })?.intro;
   expect(intro({ line: '一盏灯', about: '桌上的灯', abilities: ['开灯', 3, ''], usage: { forms: ['网页'] } })).toEqual({
-    line: '一盏灯', about: '桌上的灯', abilities: ['开灯'], scenes: [], usage: null, aliases: [], tags: [], tech: [],
+    line: '一盏灯', about: '桌上的灯', abilities: ['开灯'], scenes: [], usage: null, aliases: [], tags: [], tech: [], edited: [],
   });
   for (const bad of [3, null, {}, { line: 3 }]) expect(intro(bad)).toBeNull();
 });

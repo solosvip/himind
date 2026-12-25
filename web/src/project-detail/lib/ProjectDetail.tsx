@@ -2,11 +2,12 @@
 // 作者、星数、语言、许可证 → 一句话 → 打开 GitHub、官网 → 话题 → 说明书全文。没有的那一样不出现，不留空位。
 // 有中文介绍的（Intro，第 06 张起）：一句话写它的，下面接「是什么」；按钮下面是能做什么那几块，标签在里面，话题就不再写。
 // 还没有介绍的（IntroNote，第 08 张）：一句话下面写 AI 写到哪了，没选模型、没写成的能点。
+// 「编辑介绍」在原处摊开表单（IntroEditor，第 13 张）；AI 重新生成的先摆出新旧两份（IntroDraft），选了才换。
 // 说明书上面是相近的几个项目（Related，第 10 张），点了换成它。
 // 够宽时（放大铺满）左边有目录（toc 模块）。说明书是外文的，标题条右边有「翻译」：一句话和说明书一起换成中文（和网页正文同一套）。
 // 上半截列表那一行里就有，点开马上画；话题、官网、许可证、说明书问后台（SavedArticle），全在本机，断网也看得到。
 import { useEffect, useMemo, useState } from 'react';
-import type { Item, ProjectCoverChoice, ProjectCoversApi, Shell } from '../../bridge';
+import type { Item, ProjectCoverChoice, ProjectCoversApi, ProjectIntrosApi, Shell } from '../../bridge';
 import type { ShownCategory } from '../../categories';
 import { Icon } from '../../icons';
 import { MarkdownBody, parseMarkdown, TITLE_ID } from '../../markdown';
@@ -19,7 +20,10 @@ import { countText } from '../../shared';
 import { jumpToSection, TocLayout, type TocItem } from '../../toc';
 import { useRootTranslation } from '../../tweet-detail';
 import { Cover, type RedrawActs } from './Cover';
-import { IntroAbout, IntroBlocks, IntroNote } from './Intro';
+import { IntroAbout, IntroBlocks, IntroMine, IntroNote } from './Intro';
+import { IntroDraft } from './IntroDraft';
+import { IntroEditor } from './IntroEditor';
+import { openForm, useIntroForm } from './introForm';
 import { ownTitle, sameHead } from './readme';
 import { Related, useRelated } from './Related';
 import './projectDetail.css';
@@ -35,6 +39,10 @@ export interface ProjectDetailProps {
   onOpen(): void;
   /** 给这个项目写中文介绍，排上了回 true */
   onIntro?: () => Promise<boolean>;
+  /** 自己改介绍、换不换重写的那一份 */
+  intros: ProjectIntrosApi;
+  /** 点了一个标签：回首页找同一个标签的 */
+  onTag(tag: string): void;
   /** 换封面用的几条；没给的不出「更换封面」 */
   covers?: ProjectCoversApi;
   /** 照这个项目重新画一张封面；没给的不出「重做封面」 */
@@ -52,7 +60,9 @@ const NO_COVERS: ProjectCoverChoice[] = [];
 /** 等翻译那一份、相近的几个最多这么久，过了先画原文 */
 const LATE_MS = 200;
 
-export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro, covers, redraws, onPickModel, categoryOf, onRelated }: ProjectDetailProps) {
+export function ProjectDetail({
+  item, shell, category, onAuthor, onOpen, onIntro, intros, onTag, covers, redraws, onPickModel, categoryOf, onRelated,
+}: ProjectDetailProps) {
   const facts = projectFacts(item);
   const answer = useSavedArticle(shell, item);
   const saved = answer?.ok ? answer.value : null;
@@ -85,6 +95,11 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro
   }, [shell, doc, written]);
   const items: TocItem[] = useMemo(() => (doc ? [{ t: facts.name, id: TITLE_ID, lv: 1 }, ...doc.toc] : []), [doc, facts.name]);
   const intro = project?.intro ?? null;
+  // 自己改到一半的（放在页面外面，点开别的项目再回来还在）
+  const { form, wanted } = useIntroForm(item.id);
+  useEffect(() => {
+    if (wanted && project) openForm(item.id, project.intro);
+  }, [wanted, project, item.id]);
   const line = intro?.line || (chinese ? chinese.title : (translation.original?.article?.title ?? facts.line));
   const tagged = !!intro && intro.tags.length + intro.tech.length > 0;
   const heading = doc && ownTitle(doc.title, facts.name);
@@ -121,13 +136,15 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro
             {facts.language && <Language name={facts.language} />}
             {project?.license && <span>{project.license}</span>}
           </div>
-          {line && (
+          {form && <IntroEditor id={item.id} {...{ form, intro }} hint={facts.line} intros={intros} home={shell.projectHome} />}
+          {!form && intro && project?.draft && <IntroDraft id={item.id} intro={intro} draft={project.draft} intros={intros} />}
+          {!form && line && (
             <p className="project-detail-line" data-content="">
               {line}
             </p>
           )}
-          {intro && <IntroAbout intro={intro} />}
-          {project?.introState && (
+          {!form && intro && <IntroAbout intro={intro} />}
+          {!form && project?.introState && (
             <IntroNote state={project.introState} again={!!intro} onWrite={onIntro} onPickModel={onPickModel} />
           )}
           {project?.archived && (
@@ -136,23 +153,33 @@ export function ProjectDetail({ item, shell, category, onAuthor, onOpen, onIntro
               已归档，作者不再维护
             </p>
           )}
-          <div className="project-detail-acts">
-            <Button variant="primary" icon="external" onClick={onOpen}>
-              打开 GitHub
-            </Button>
-            {project?.website && (
-              <Button data-tip={project.website} onClick={() => shell.openLink(project.website!)}>
-                官网
+          {!form && (
+            <div className="project-detail-acts">
+              <Button variant="primary" icon="external" onClick={onOpen}>
+                打开 GitHub
               </Button>
-            )}
-            {/* 没有说明书、只有一句话要翻的，「翻译」没有标题条可放；一句话已经是中文介绍的不用翻 */}
-            {saved && written === null && !intro?.line && translation.line}
-          </div>
-          {intro && <IntroBlocks intro={intro} />}
-          {project && !tagged && project.topics.length > 0 && (
+              {project?.website && (
+                <Button data-tip={project.website} onClick={() => shell.openLink(project.website!)}>
+                  官网
+                </Button>
+              )}
+              {project && (
+                <Button variant="plain" icon="pencil" onClick={() => openForm(item.id, intro)}>
+                  编辑介绍
+                </Button>
+              )}
+              {/* 没有说明书、只有一句话要翻的，「翻译」没有标题条可放；一句话已经是中文介绍的不用翻 */}
+              {saved && written === null && !intro?.line && translation.line}
+            </div>
+          )}
+          {!form && intro && <IntroBlocks {...{ intro, onTag }} />}
+          {!form && intro && <IntroMine intro={intro} />}
+          {project && !form && !tagged && project.topics.length > 0 && (
             <div className="project-detail-topics" aria-label="话题">
               {project.topics.map((topic) => (
-                <Tag key={topic}>{topic}</Tag>
+                <Tag key={topic} onClick={() => onTag(topic)}>
+                  {topic}
+                </Tag>
               ))}
             </div>
           )}

@@ -57,6 +57,8 @@ public enum SavedArticle {
 
         /// 中文介绍还没有、正在重新写时，写到哪了（第 08 张）；有介绍、没在重新写的是 nil
         public var introState: IntroState?
+        /// AI 重写好、还没换上的那一份（第 13 张）：用户自己改过的几样已经照现在的放好；没有不写
+        public var draft: ProjectIntro?
         /// 能换的封面（第 09 张），原来的排第一
         public var covers: [ProjectCoverAPI.Choice]
         /// 封面重做到哪了（第 09 张）
@@ -90,7 +92,7 @@ public enum SavedArticle {
         }
 
         public init(topics: [String], website: String?, license: String?, archived: Bool, intro: ProjectIntro? = nil, readme: Readme? = nil,
-                    introState: IntroState? = nil, covers: [ProjectCoverAPI.Choice] = [],
+                    introState: IntroState? = nil, draft: ProjectIntro? = nil, covers: [ProjectCoverAPI.Choice] = [],
                     redraw: ProjectCoverAPI.Redraw? = nil) {
             self.topics = topics
             self.website = website
@@ -99,6 +101,7 @@ public enum SavedArticle {
             self.intro = intro
             self.readme = readme
             self.introState = introState
+            self.draft = draft
             self.covers = covers
             self.redraw = redraw
         }

@@ -264,7 +264,7 @@ import Testing
         #expect(try await Self.project(again, first).intro != nil)
     }
 
-    @Test("以前存的：点了补写才写，停下以后不再写；停着也能单写一个；有介绍的能重新写，写坏了留着原来那份") func fills() async throws {
+    @Test("以前存的：点了补写才写，停下以后不再写；停着也能单写一个；有介绍的能重新写，先存成草稿，写坏了没有草稿") func fills() async throws {
         let model = Model()
         let agent = try await Self.start([model], choose: false)
         defer { agent.stop() }
@@ -294,12 +294,14 @@ import Testing
         model.now { _, _ in .with(["aliases": .null]) }
         _ = try await agent.post(API.write, .object(["id": .int(items[2])]), origin: nil)
         await Self.settle(agent)
-        #expect(try await Self.project(agent, items[2]).intro == HiGitHubImportTests.intro(3))
+        let spoiled = try await Self.project(agent, items[2])
+        #expect(spoiled.intro == HiGitHubImportTests.intro(3) && spoiled.draft == nil)
         model.now { _, _ in .usual }
         _ = try await agent.post(API.write, .object(["id": .int(items[2])]), origin: nil)
         await Self.settle(agent)
         let rewritten = try await Self.project(agent, items[2])
-        #expect(rewritten.intro?.line == "一句命令开关桌上那盏编出来的台灯" && rewritten.introState == nil, "\(rewritten)")
+        #expect(rewritten.draft?.line == "一句命令开关桌上那盏编出来的台灯" && rewritten.introState == nil, "\(rewritten)")
+        #expect(rewritten.intro == HiGitHubImportTests.intro(3), "防：没看过就换掉了原来那份")
     }
 
     @Test("到点该重试的正好进了废纸篓、说明书又在下：都先不写也不空转；放回来、下好了自己接上") func sidelined() async throws {

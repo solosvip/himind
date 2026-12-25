@@ -2,4 +2,4 @@
 export { ProjectHome } from './lib/ProjectHome';
 export { focusHomeFinder } from './lib/HomeFinder';
 export { createHomeFeed, isHomeFeed, type HomeFeed } from './lib/homeFeed';
-export { clearHome } from './lib/homeData';
+export { clearHome, findInHome } from './lib/homeData';

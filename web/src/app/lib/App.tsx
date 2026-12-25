@@ -61,7 +61,7 @@ import { layerOpen, PartsLayer } from '../../parts';
 import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, SettingsPage, tabByName, useAdvanced } from '../../settings';
 import { Sidebar } from '../../sidebar';
 import { PhotoStage, type PhotoStageHandle } from '../../photo-detail';
-import { clearHome, createHomeFeed, focusHomeFinder } from '../../project-home';
+import { clearHome, createHomeFeed, findInHome, focusHomeFinder } from '../../project-home';
 import { SOURCES } from '../../sources';
 import { TimeRail, type TimeRailHandle } from '../../time-rail';
 import { ImageViewer } from '../../viewer';
@@ -479,7 +479,8 @@ export function App({ shell }: { shell: WindowShell }) {
           findFile={(name) => items.items.find((one) => one.file?.name.replace(/\.[^.]+$/, '') === name)}
           onOpenFile={(one) => (browse.open(one.id), browse.list.current?.reveal(one.id))}
           onKb={(one) => openSaveToLibrary([one])}
-          {...{ onFollow: browse.follow, trail: nav.trail }}
+          {...{ onFollow: browse.follow, trail: nav.trail, onStep: browse.key, seat: (home && photoAt(items, motion.shown).title) || null }}
+          onTag={(tag) => (findInHome(shell, tag), home && nav.page.path.length === 0 ? closeDetail() : navGo({ source: 'github', path: [] }))}
         />
       </main>
       <DropVeil shell={shell} reach={browse.reach} />

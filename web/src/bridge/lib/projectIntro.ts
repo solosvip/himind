@@ -2,6 +2,10 @@
 // 后台的 app/Sources/Shared/ProjectIntro.swift，样例在 app/Tests/Samples/WindowMessages.json。
 import { isFields } from './protocol';
 
+/** 用户能自己改的几样（第 13 张） */
+export const INTRO_PARTS = ['line', 'about', 'abilities', 'scenes', 'tags', 'tech'] as const;
+export type IntroPart = (typeof INTRO_PARTS)[number];
+
 export interface ProjectIntro {
   /** 一句话：墙上那一句也是它 */
   line: string;
@@ -19,6 +23,8 @@ export interface ProjectIntro {
   tags: string[];
   /** 技术标签 */
   tech: string[];
+  /** 用户自己改过的几样：AI 重写时留着 */
+  edited: IntroPart[];
 }
 
 const said = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -37,5 +43,6 @@ export function parseProjectIntro(raw: unknown): ProjectIntro | null {
     aliases: list(raw.aliases),
     tags: list(raw.tags),
     tech: list(raw.tech),
+    edited: INTRO_PARTS.filter((part) => list(raw.edited).includes(part)),
   };
 }

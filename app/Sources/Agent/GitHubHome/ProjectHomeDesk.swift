@@ -36,6 +36,20 @@ actor ProjectHomeDesk {
         return .init(projects: projects)
     }
 
+    /// 自己改标签时能挑的：用得多的在前，一样多的照标签表的先后、名字
+    func tags() async throws -> ProjectHomeAPI.Tags {
+        let intros = try await library.homeProjects(only: nil).compactMap { read($0).intro }
+        func counted(_ lists: [[String]], _ table: [String]) -> [ProjectHomeAPI.Tag] {
+            var counts = Dictionary(uniqueKeysWithValues: table.map { ($0, 0) })
+            for tag in lists.joined() { counts[tag, default: 0] += 1 }
+            let place = Dictionary(uniqueKeysWithValues: table.enumerated().map { ($1, $0) })
+            return counts.map { .init(name: $0.key, count: $0.value) }.sorted {
+                ($1.count, place[$0.name] ?? .max, $0.name) < ($0.count, place[$1.name] ?? .max, $1.name)
+            }
+        }
+        return .init(usage: counted(intros.map(\.tags), UsageTags.all.map(\.name)), tech: counted(intros.map(\.tech), []))
+    }
+
     private func read(_ project: Library.HomeProject) -> Known {
         let files = [Library.rawDataFile, GitHubIntro.file].map { project.folder.appending(path: $0) }
         let stamp = files.map { (try? FileManager.default.attributesOfItem(atPath: $0.path))?[.modificationDate] as? Date }
@@ -61,6 +75,7 @@ struct ProjectHomeRoutes: Sendable {
         do {
             switch (request.method, request.path) {
             case ("GET", API.projects): return .encoded(try await desk.projects(only: try Self.ids(request.query["ids"])))
+            case ("GET", API.tags): return .encoded(try await desk.tags())
             case ("POST", API.shelve):
                 _ = try RequestBody.fieldsOrEmpty(request.body, known: [])
                 try await library.shelveProjects()

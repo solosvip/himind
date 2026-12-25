@@ -1,0 +1,46 @@
+/* 自己改介绍的表单、重新生成的先看再换：都占着原来介绍那一块。只引用令牌 */
+.intro-form { display: grid; gap: var(--sp-20); margin-top: var(--sp-20); }
+.intro-form-part { min-width: 0; }
+.intro-form-part > header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-8);
+  margin-bottom: var(--sp-6);
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+.intro-form-part h2 { margin: 0; font: var(--type-ui-strong); color: var(--c-text-2); }
+.intro-form-kept { margin-left: auto; white-space: nowrap; }
+.intro-form-kept > button {
+  padding: 0;
+  margin-left: var(--sp-8);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: inherit;
+  color: var(--c-accent);
+}
+.intro-form-kept > button:hover { text-decoration: underline; text-underline-offset: var(--sp-2); }
+.intro-form-pair, .intro-draft-row > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--project-intro-min)), 1fr));
+  gap: var(--sp-20) var(--sp-32);
+}
+.intro-form-tags { display: flex; flex-wrap: wrap; gap: var(--sp-6); min-height: var(--h-field); align-items: center; }
+.intro-form-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.intro-form-problem { margin: 0 0 0 var(--sp-8); font: var(--type-ui); color: var(--c-danger); }
+
+/* 新旧两份：一样一行，左边现有、右边新的 */
+.intro-draft { margin-top: var(--sp-20); padding: var(--sp-20); border-radius: var(--r-float); background: var(--c-fill); }
+.intro-draft > header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); }
+.intro-draft > header > h2 { margin: 0; font: var(--type-title-sm); color: var(--c-text); }
+.intro-draft-acts { display: flex; gap: var(--sp-8); margin-left: auto; }
+.intro-draft-note { margin: var(--sp-6) 0 0; font: var(--type-ui); color: var(--c-text-2); }
+.intro-draft-row { margin-top: var(--sp-20); }
+.intro-draft-row h3 { margin: 0 0 var(--sp-6); font: var(--type-ui-strong); color: var(--c-text-2); }
+.intro-draft-row section { min-width: 0; font: var(--type-body); color: var(--c-text); overflow-wrap: anywhere; }
+.intro-draft-row section[data-side='old'] { color: var(--c-text-2); }
+.intro-draft-row small { display: block; margin-bottom: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+.intro-draft-row p { margin: 0; }
+.intro-draft-row ul { margin: 0; padding: 0; list-style: none; }
+.intro-draft-row li + li { margin-top: var(--sp-4); }

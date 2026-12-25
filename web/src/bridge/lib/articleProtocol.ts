@@ -41,6 +41,8 @@ export interface ProjectPageFacts {
   readme: { problem: string | null } | null;
   /** 中文介绍还没有、正在重新写时，写到哪了（第 08 张）；有介绍、没在重新写的是 null */
   introState: IntroState | null;
+  /** AI 重写好、还没换上的那一份（第 13 张），自己改过的几样照现在的；没有是 null */
+  draft: ProjectIntro | null;
   /** 能换的封面（第 09 张），原来的排第一；读不懂是空的（不出「更换封面」） */
   covers: ProjectCoverChoice[];
   /** 封面重做到哪了（第 09 张）；读不懂是 null（不出「重做封面」） */
@@ -137,6 +139,7 @@ function parseProject(raw: unknown): ProjectPageFacts | null {
     intro: parseProjectIntro(raw.intro),
     readme: isFields(raw.readme) ? { problem: said(raw.readme.problem) } : null,
     introState: parseIntroState(raw.intro_state),
+    draft: parseProjectIntro(raw.draft),
     covers: parseCovers(raw.covers) ?? [],
     redraw: parseRedraw(raw.redraw),
   };

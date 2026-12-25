@@ -59,6 +59,9 @@ export function clearHome(shell: Shell): boolean {
   return true;
 }
 
+/** 换成找这句话（点了一个标签）；拖出来的时间去掉 */
+export const findInHome = (shell: Shell, text: string) => homeData(shell).setQuery({ ...BLANK, text });
+
 function createHomeData(shell: Shell): HomeData {
   let state: HomeState = { facts: new Map(), categories: [], query: BLANK, similar: OFF };
   const listeners = new Set<() => void>();

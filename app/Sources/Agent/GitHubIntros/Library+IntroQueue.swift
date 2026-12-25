@@ -127,9 +127,12 @@ extension Library {
         }
     }
 
-    /// 写好了：存上、放进分类、划掉。写的那会儿这一条没了的什么都不动
+    /// 写好了：存上、放进分类、划掉。写的那会儿这一条没了的什么都不动。
+    /// 已经有一份的不换：用户叫重写的存成草稿等他看，别的（写的那会儿从 HiGitHub 导进来了）留着原来那份
     func keepIntro(_ answer: IntroAnswer, for job: IntroRecords.Job, by model: String) throws {
-        if try saveIntro(answer.intro, item: job.item), let category = answer.category {
+        if let current = try projectIntro(item: job.item), !current.onlyMine {
+            if job.rank == IntroRecords.Rank.asked.rawValue { try keepDraft(answer.intro, item: job.item) }
+        } else if try saveIntro(answer.intro, item: job.item), let category = answer.category {
             try database.categories.filing.put(job.item, in: category, by: model, at: now())
             changes.record([job.item], content: false)
         }

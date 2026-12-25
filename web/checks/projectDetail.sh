@@ -56,7 +56,7 @@ expect "一句话、话题、说明书都在，次序从上到下" "(() => { \
   || JSON.stringify(tops); })()"
 check "话题一个个列着" "$D.dd('.project-detail-topics .tag').length === 4"
 check "说明书开头的大标题就是项目名的，不再写一遍（防：封面底下连着两个一样的名字）" "!$D.d('.project-readme-title') && !$D.d('.project-readme h1')"
-check "没有官网的不留按钮" "$D.dd('.project-detail-acts .button').length === 1"
+check "没有官网的不留按钮" "$D.dd('.project-detail-acts .button').map((one) => one.textContent.trim()).join() === '打开 GitHub,编辑介绍'"
 ab eval "$D.d('.project-detail-acts .button').click()" >/dev/null
 expect "「打开 GitHub」：浏览器打开项目主页" "$D.opened() === 'https://github.com/studio-nine/paperfold' || $D.opened()"
 check "工具栏那颗也说去哪（防：写「打开原文」，不知道会打开什么）" "!!$D.d('.tb [aria-label=\"在浏览器打开 GitHub\"]')"
@@ -84,7 +84,7 @@ expect "什么都没写的：封面、名字、星数、按钮，别的都不出
   && !$D.d('.project-detail-topics') && !$D.d('.project-readme') && !$D.d('.toc-button') && !$D.translate() \
   && $D.facts() === 'pebble-lab · 458 · Fennel' || $D.facts()"
 ab eval "$D.open('bookmark-attic')" >/dev/null
-expect "归档了的写明作者不再维护；有官网的多一颗按钮" "$D.text('.project-detail-archived') === '已归档，作者不再维护' && $D.dd('.project-detail-acts .button').length === 2"
+expect "归档了的写明作者不再维护；有官网的多一颗按钮" "$D.text('.project-detail-archived') === '已归档，作者不再维护' && $D.dd('.project-detail-acts .button').length === 3"
 ab eval "$D.dd('.project-detail-acts .button')[1].click()" >/dev/null
 expect "点「官网」：浏览器打开它自己的网站" "$D.opened() === 'https://bookmark-attic.example.com' || $D.opened()"
 no_page_errors "GitHub：点开"

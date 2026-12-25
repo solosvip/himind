@@ -49,3 +49,6 @@
 .project-intro p + .project-intro-tags { margin-top: var(--sp-12); }
 /* 只有标签的那一块，上面就是小标题 */
 .project-intro h2 + .project-intro-tags { margin-top: var(--sp-8); }
+
+/* 自己改过哪几样：一句小灰字 */
+.project-intro-mine { margin: var(--sp-16) 0 0; font: var(--type-caption); color: var(--c-text-2); }

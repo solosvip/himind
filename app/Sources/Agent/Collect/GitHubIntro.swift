@@ -5,15 +5,17 @@ import Shared
 // 重新抓取、翻译时都不丢（Annotations）。写进 内容.md 的几节夹在原简介和说明书中间，说法和窗口里一样。
 enum GitHubIntro {
     static let file = ".介绍.json"
+    /// AI 重写好、等用户说换不换的那一份（第 13 张）
+    static let draftFile = ".介绍草稿.json"
 
     /// 存着的；没有、读不懂（手改坏了）是 nil，当没写过
-    static func read(in folder: URL) -> ProjectIntro? {
+    static func read(in folder: URL, file: String = Self.file) -> ProjectIntro? {
         guard let data = try? Data(contentsOf: folder.appending(path: file)) else { return nil }
         return try? JSONDecoder().decode(ProjectIntro.self, from: data)
     }
 
     /// 整份写回（先写临时文件再换上，断电也不会只剩半份）
-    static func write(_ intro: ProjectIntro, to folder: URL) throws {
+    static func write(_ intro: ProjectIntro, to folder: URL, file: String = Self.file) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try encoder.encode(intro).write(to: folder.appending(path: file), options: .atomic)

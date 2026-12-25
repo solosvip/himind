@@ -18,8 +18,13 @@ describe('AI 写 GitHub 项目的中文介绍（GitHub这条线第 08 张）', (
     void shell.intros.read();
     void shell.intros.act('fill');
     void shell.intros.write(7);
+    void shell.intros.edit(7, {
+      line: '床头灯', about: '一句命令开灯。', abilities: ['开灯'], scenes: [],
+      tags: [], tech: ['Swift'], release: ['about'],
+    });
+    void shell.intros.decide(7, 'accept');
     const mine = sent.filter((one) => INTROS_PATHS.includes(String(one.path)));
-    (['requestIntros', 'fillIntros', 'writeIntro'] as const)
+    (['requestIntros', 'fillIntros', 'writeIntro', 'editIntro', 'decideDraft'] as const)
       .forEach((name, index) => expect({ ...mine[index], id: samples.webToShell[name].id }).toEqual(samples.webToShell[name]));
   });
 
