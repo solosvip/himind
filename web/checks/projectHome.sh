@@ -170,11 +170,14 @@ ab eval "$H.button('归入全部').click()" >/dev/null
 expect "「归入全部」：和大家排在一起，一个不少" "$H.groups() === '' && $H.count() === 60 && $H.F.projectHome.fresh.length === 0 || $H.groups()"
 
 open_home 3000
+# 只量窗口被占住多久（找、分堆、换掉墙上的、排版），不等下一帧画出来：检查机没有显卡，光画一帧就要一两百毫秒，和首页快慢无关。
 # 打三回取最快的一回：检查机偶尔被别的活占住一下，不是首页慢（真慢的三回都慢）
-ab eval "(async () => { const took = []; for (const text of ['组件', '视频', '网页']) { const from = performance.now(); $H.type(text); \
-  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); took.push(performance.now() - from); } \
-  window.__took = Math.min(...took); })()" >/dev/null
-expect "三千个里找，画出来不到四分之一秒（防：打一个字卡一下）" "window.__took < 250 && $H.count() > 100 && $H.tiles().length < 60 || window.__took + ' ' + $H.count()"
+ab eval "(async () => { const took = [], found = []; for (const text of ['组件', '视频', '网页']) { const from = performance.now(); $H.type(text); \
+  await null; document.body.offsetHeight; took.push(performance.now() - from); found.push($H.count()); \
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); } \
+  window.__took = Math.min(...took); window.__found = found.join(); })()" >/dev/null
+expect "三千个里找，窗口占住不到四分之一秒，量完时已经找好了（防：打一个字卡一下；还没找就停表）" \
+  "window.__took < 250 && window.__found === '125,125,875' && $H.tiles().length < 60 || window.__took + ' ' + window.__found"
 no_page_errors "GitHub 首页：滚动、新收的、没有介绍的"
 fi
 

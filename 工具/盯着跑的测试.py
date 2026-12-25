@@ -79,15 +79,22 @@ class 盯着跑测试(unittest.TestCase):
         self.assertIn('起不来', 结果.stdout + 结果.stderr)
 
     def test_一行一行吐出来不攒块(self):
-        # 写到管道时 Python 自己会攒着，要到退出才吐；在假终端里一行一行写
-        进程 = subprocess.Popen(盯着跑 + ['10', '--'] + 子命令('import time; print("先到的一行"); time.sleep(3); print("后到的")'),
-                              stdout=subprocess.PIPE, text=True)
-        开始 = time.monotonic()
-        第一行 = 进程.stdout.readline()
-        用时 = time.monotonic() - 开始
-        进程.communicate(timeout=30)
+        # 写到管道时 Python 自己会攒着，要到退出才吐；在假终端里一行一行写。
+        # 比先后，不掐时间（待定第 216 张：电脑忙时起 Python 就要两三秒）：命令印完第一行就等着，这边读到了才放它往下走；
+        # 攒着块的话第一行一直不来，命令等满 20 秒自己说「没等到」
+        with tempfile.TemporaryDirectory() as 夹:
+            读到了 = Path(夹) / '读到了'
+            代码 = ('import pathlib, time\n'
+                  'print("先到的一行")\n'
+                  '到点 = time.monotonic() + 20\n'
+                  f'while not pathlib.Path({str(读到了)!r}).exists() and time.monotonic() < 到点: time.sleep(0.02)\n'
+                  'print("接着印的" if time.monotonic() < 到点 else "没等到")')
+            进程 = subprocess.Popen(盯着跑 + ['40', '--'] + 子命令(代码), stdout=subprocess.PIPE, text=True)
+            第一行 = 进程.stdout.readline()
+            读到了.touch()
+            剩下的, _ = 进程.communicate(timeout=60)
         self.assertIn('先到的一行', 第一行)
-        self.assertLess(用时, 2.5, '第一行要等命令跑完才出来，说明还在攒块')
+        self.assertIn('接着印的', 剩下的, '第一行要等命令跑完才出来，说明还在攒块')
 
     def test_跳过的测试不让它出错(self):
         # Swift 的测试跳过时写「➜ Test "某条" skipped: "原因"」：CI 第一回真跑时就碰到，读跳过的那一行出错、整段算没通过
