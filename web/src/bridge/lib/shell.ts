@@ -56,6 +56,7 @@ import { COVERS_PATHS, coversApi, type ProjectCoversApi } from './coversProtocol
 import { higithubApi, type HiGitHubApi } from './higithubProtocol';
 import { introsApi, INTROS_PATHS, type ProjectIntrosApi } from './introsProtocol';
 import { projectHomeApi, type ProjectHomeApi } from './projectHomeProtocol';
+import { projectTagsApi, type ProjectTagsApi } from './projectTagsProtocol';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
 import { mediaFilesApi, type MediaFilesApi } from './mediaFilesProtocol';
 import { parsePicked } from './backupProtocol';
@@ -136,6 +137,8 @@ export interface Shell extends LocalFilesApi {
   related(id: number): Promise<Result<Item[]>>;
   /** GitHub 首页要的介绍、话题、哪几个是刚收进来的（GitHub这条线第 11 张） */
   projectHome: ProjectHomeApi;
+  /** 标签表和 AI 提的建议（第 15 张） */
+  projectTags: ProjectTagsApi;
   /** 按意思搜（搜索第 05 张）：排好的一串，最像的在前 */
   semantic(query: SemanticQuery): Promise<Result<SemanticResults>>;
   /** 搜索面板「图片」「视频」后面的数：范围同搜索（不看字） */
@@ -336,7 +339,7 @@ export function createShell(transport: Transport): WindowShell {
   };
   const backup = backupApi({ get, send, pickFolder: () => pick('folder') });
   const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') }), intros = introsApi({ get, send });
-  const projectHome = projectHomeApi({ get, send });
+  const projectHome = projectHomeApi({ get, send }), projectTags = projectTagsApi({ get, send });
   const covers = coversApi({ get, send, pick: () => pick('cover-image') });
   const oldTweets = importApi({ get, send, pick: () => pick('tweet-database') });
   const backfill = backfillApi({ get, send });
@@ -473,7 +476,8 @@ export function createShell(transport: Transport): WindowShell {
       return read('save', await ask((id) => ({ type: 'save', id, src, format, name: short, ...(folder && { folder }) })), parseSaved, '导出图片的结果');
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
-    settings, ai, chatgpt, phone, stars, higithub, intros, projectHome, covers, backup, oldTweets, backfill, mediaFiles, exports, setup, start, stats,
+    settings, ai, chatgpt, phone, stars, higithub, intros, projectHome, projectTags, covers, backup, oldTweets, backfill, mediaFiles, exports, setup,
+    start, stats,
     ...knowledge,
   };
 }

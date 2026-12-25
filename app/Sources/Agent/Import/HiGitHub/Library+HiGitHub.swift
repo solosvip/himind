@@ -27,8 +27,10 @@ extension Library {
                                          capturedAt: CoreDatabase.timestamp(now()), raw: project.raw)
             var capture = try Source.github.adapter.capture(request)
             capture.published = project.at
+            var intro = project.intro
+            intro?.tags = try settleTags(project.intro?.tags ?? [])
             _ = try collect(capture, dated: Dated(at: project.at, old: true)) { folder in
-                if let intro = project.intro { try GitHubIntro.write(intro, to: folder) }
+                if let intro { try GitHubIntro.write(intro, to: folder) }
                 if let picture { try ProjectCover.put(picture, named: ProjectCover.moved, in: folder) }
             }
         }
@@ -59,7 +61,23 @@ extension Library {
         if let intro = project.intro, GitHubIntro.read(in: home) == nil { try saveIntro(intro, item: item, later: true) }
     }
 
-    // MARK: - 分类
+    // MARK: - 标签、分类
+
+    /// 那边的标签表并进来：没有的添上，himind 里还没写说明的带上说明；用户在 himind 里写过的不动
+    func matchTags(_ list: [(name: String, note: String)]) throws {
+        _ = try usageTags()
+        try database.together {
+            for (name, note) in list {
+                guard var row = try database.tags.one(name) else {
+                    _ = try database.tags.add(name, note: note)
+                    continue
+                }
+                guard row.note.isEmpty, !note.isEmpty else { continue }
+                row.note = note
+                try database.tags.put(row)
+            }
+        }
+    }
 
     /// 导出里的分类在 himind 的 GitHub 那一套里各是哪个；没有的新建，说明带过来。GitHub 那一套还没建过的先建好。
     /// himind 里那个还没写说明、写的还是先建好时那一句的，换成用户在 HiGitHub 写的

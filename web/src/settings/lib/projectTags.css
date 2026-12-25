@@ -1,0 +1,14 @@
+/* 设置「GitHub」：标签是一片胶囊，放不下折行，上下留白和别的行的字一样宽；后面淡淡写几个项目用着，一个都没用的整颗淡一档 */
+.set-tags { flex-wrap: wrap; justify-content: flex-start; gap: var(--sp-8); padding-block: var(--sp-12); }
+.set-tags-find > .search-field { flex: 1 1 auto; }
+.set-tag-n { margin-left: var(--sp-6); font-variant-numeric: tabular-nums; color: var(--c-text-2-glass); }
+.set-tag-idle { color: var(--c-text-2-glass); }
+.set-tags-none { font: var(--type-caption); color: var(--c-text-2-glass); }
+.set-tags-note { margin: 0; padding: var(--sp-12) var(--sp-16); font: var(--type-caption); color: var(--c-text-2-glass); }
+/* 待确认的一行：三颗按钮一直在右边，项目名太长在自己那一段里省略 */
+.set-proposal { flex-wrap: nowrap; }
+.set-proposal > .set-text { flex: 1 1 0; min-width: 0; }
+.set-proposal .set-end { flex: none; }
+.set-proposal :is(.set-label, .set-desc) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 合并窗口里挑中的几颗 */
+.set-merge-tags { display: flex; flex-wrap: wrap; gap: var(--sp-8); }

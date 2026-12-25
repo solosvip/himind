@@ -40,7 +40,8 @@ export interface ProjectHomeProps {
   onMenu(item: Item, at: { x: number; y: number }, ring: HTMLElement | undefined): void;
   onCategory(kind: Kind): void;
   onViewing(id: number): void;
-  onPickModel(): void;
+  /** 到设置的哪一页 */
+  onSettings(tab: string): void;
   /** 墙上面的一行：一个分类里「找出可能属于这里的」 */
   header?: ReactNode;
   /** 这个分类里还没有的，空着时说什么 */
@@ -137,7 +138,7 @@ export function ProjectHome(props: ProjectHomeProps) {
           onSelect={onCategory} onPeek={setPeek} />
       )}
       {!none && width > 0 && <HomeTimeline ref={timeline} {...{ first, last, width, lit, selected }} months={view.months} onSelect={setSpan} />}
-      {!view.narrowed && <HomeNotice shell={shell} facts={facts} onPickModel={props.onPickModel} />}
+      {!view.narrowed && <HomeNotice shell={shell} facts={facts} onSettings={props.onSettings} />}
       {showsIncoming && <HomeIncoming list={incoming} {...{ inbox, width, now }} onVisit={(url) => shell.openLink(url)} />}
       {!empty && props.header && <div className="home-header">{props.header}</div>}
       {empty && !showsIncoming && (

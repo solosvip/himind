@@ -129,10 +129,11 @@ import Testing
         let (agent, _, item) = try await saved(choose: false)
         defer { agent.stop() }
         #expect(try await edit(agent, item) { $0.tags = ["睡前用", "提示词"] }.status == 200)
-        let tags = try WindowAPI.decoder.decode(ProjectHomeAPI.Tags.self, from: try await agent.get(ProjectHomeAPI.tags).data)
+        let tags = try WindowAPI.decoder.decode(ProjectTagsAPI.Tags.self, from: try await agent.get(ProjectTagsAPI.list).data)
         #expect(tags.usage.prefix(3).map(\.name) == ["提示词", "睡前用", "AI 助手"])
         #expect(tags.usage.prefix(3).map(\.count) == [1, 1, 0])
-        #expect(tags.usage.count == UsageTags.all.count + 1)
+        let names = Set(tags.usage.map(\.name)), known = Set(UsageTags.all.map(\.name)).union(Self.intro.tags).union(["睡前用"])
+        #expect(names == known && tags.usage.count == known.count, "从项目上拿下来的标签还留在表里：\(names.symmetricDifference(known))")
         #expect(Set(tags.tech.map(\.name)) == Set(Self.intro.tech) && tags.tech.allSatisfy { $0.count == 1 }, "\(tags.tech)")
     }
 }

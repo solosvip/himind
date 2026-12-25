@@ -10,7 +10,8 @@ import Testing
 
     static let material = IntroPrompt.Material(name: "made-up-author/tiny-lamp", description: "一盏编出来的小台灯", topics: ["lamp"],
                                                language: "Swift", license: "MIT", website: nil, readme: "说明",
-                                               categories: [.init(id: 7, path: "家里 / 灯", note: "台灯、吊灯"), .init(id: 8, path: "其他", note: nil)])
+                                               categories: [.init(id: 7, path: "家里 / 灯", note: "台灯、吊灯"), .init(id: 8, path: "其他", note: nil)],
+                                               tags: UsageTags.all.map { .init(name: $0.name, note: $0.note) })
 
     static func read(_ changes: [String: JSONValue], _ material: IntroPrompt.Material = material) throws -> IntroAnswer {
         let said = JSONValue.object(Model.whole.merging(["categoryId": .string("7")]) { $1 }.merging(changes) { $1 })
@@ -46,6 +47,19 @@ import Testing
         ])
         #expect(answer.intro.aliases == ["台灯遥控器"] && answer.intro.tech == ["Swift"] && answer.intro.usage?.forms == ["命令行"], "\(answer)")
         #expect(answer.category == 8 && answer.intro.tags == [])
+    }
+
+    @Test("另提的标签、分类只是建议：表里已经有的、太长的、已经放进分类还另提的丢掉，介绍照用") func suggests() throws {
+        let known = try #require(Self.material.tags.first?.name)
+        let answer = try Self.read(["suggestedTags": Self.list([known, "桌面小物", String(repeating: "长", count: 13), "桌面小物", "灯光控制", "第三个"]),
+                                    "newCategory": .string("硬件")])
+        #expect(answer.suggested == ["桌面小物", "灯光控制"], "\(answer.suggested)")
+        #expect(answer.category == 7 && answer.newCategory == nil, "放得进现有分类的不另开")
+        let open = try Self.read(["categoryId": .null, "newCategory": .string(" 硬件 ")])
+        #expect(open.category == nil && open.newCategory == "硬件" && open.suggested == [])
+        for bad in ["其他", "灯", "Hardware", String(repeating: "长", count: 21)] {
+            #expect(try Self.read(["categoryId": .null, "newCategory": .string(bad)]).newCategory == nil, "\(bad)")
+        }
     }
 
     @Test("缺东西、超字数、不在表里的：整份不用，说清哪里不对") func refuses() throws {

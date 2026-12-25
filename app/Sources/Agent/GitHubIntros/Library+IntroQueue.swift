@@ -113,7 +113,8 @@ extension Library {
         let readme = try GitHubReadme(project.readme, of: project.link) { $0 }.lines.joined(separator: "\n")
         guard !project.description.isEmpty || !readme.isEmpty else { return nil }
         return .init(name: project.link.fullName, description: project.description, topics: project.topics, language: project.language,
-                     license: project.license, website: project.website, readme: readme, categories: try introCategories(item))
+                     license: project.license, website: project.website, readme: readme, categories: try introCategories(item),
+                     tags: try usageTags().map { .init(name: $0.name, note: $0.note) })
     }
 
     /// 还尚未归类的才问放哪；用户从里面移出去过的不给它挑
@@ -129,13 +130,18 @@ extension Library {
 
     /// 写好了：存上、放进分类、划掉。写的那会儿这一条没了的什么都不动。
     /// 已经有一份的不换：用户叫重写的存成草稿等他看，别的（写的那会儿从 HiGitHub 导进来了）留着原来那份
-    func keepIntro(_ answer: IntroAnswer, for job: IntroRecords.Job, by model: String) throws {
+    func keepIntro(_ said: IntroAnswer, for job: IntroRecords.Job, by model: String) throws {
+        var answer = said
+        // 写的那会儿从表里改了名、删掉了的标签不用
+        let table = Set(try usageTags().map(\.name))
+        answer.intro.tags.removeAll { !table.contains($0) }
         if let current = try projectIntro(item: job.item), !current.onlyMine {
             if job.rank == IntroRecords.Rank.asked.rawValue { try keepDraft(answer.intro, item: job.item) }
         } else if try saveIntro(answer.intro, item: job.item), let category = answer.category {
             try database.categories.filing.put(job.item, in: category, by: model, at: now())
             changes.record([job.item], content: false)
         }
+        try noteProposals(answer, item: job.item)
         try database.intros.remove(job.item)
     }
 

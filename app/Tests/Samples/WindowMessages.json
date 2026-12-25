@@ -1520,6 +1520,13 @@
       "path": "/v1/import/higithub/readmes",
       "body": "{\"action\":\"pause\"}"
     },
+    "changeProjectTags": {
+      "type": "request",
+      "id": 1001,
+      "method": "POST",
+      "path": "/v1/github/tags/change",
+      "body": "{\"action\":\"merge\",\"names\":[\"台灯\",\"夜灯\"],\"to\":\"灯具\"}"
+    },
     "requestProjectTags": {
       "type": "request",
       "id": 998,
@@ -3450,8 +3457,18 @@
     ]
   },
   "projectTags": {
-    "usage": [{ "name": "智能家居", "count": 2 }, { "name": "AI 助手", "count": 0 }],
-    "tech": [{ "name": "Swift", "count": 1 }]
+    "usage": [{ "name": "智能家居", "count": 2, "note": "控制家里的灯和电器" }, { "name": "AI 助手", "count": 0 }],
+    "tech": [{ "name": "Swift", "count": 1 }],
+    "proposals": [
+      { "id": 3, "kind": "tag", "name": "台灯", "projects": [{ "id": 7, "name": "tiny-lamp" }] },
+      { "id": 4, "kind": "category", "name": "硬件", "projects": [{ "id": 7, "name": "tiny-lamp" }, { "id": 8, "name": "desk-fan" }] }
+    ]
+  },
+  "projectTagsChanged": {
+    "tags": { "usage": [{ "name": "台灯", "count": 1 }], "tech": [], "proposals": [] },
+    "projects": 1,
+    "full": 2,
+    "undo": 9
   },
   "projectIntros": {
     "missing": 40,

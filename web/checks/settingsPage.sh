@@ -16,7 +16,7 @@ check "侧栏整个换成设置的：顶上「返回」，来源、废纸篓、�
 check "侧栏开着时工具栏上不再多一个「‹」（返回只有一处）" "!$T.visible($T.\$('.tb-setback button'))"
 # 设置侧栏分组（新原型的检查）
 check "侧栏下半截按想干什么分组列：收进来、沉淀、发出去、himind，没有页的组不列（防：找一项设置要一页页翻）" \
-  "JSON.stringify($T.navGroups()) === JSON.stringify([['收进来', ['收集']], ['沉淀', ['AI 功能', '知识库', '模型', '资料库', '备份', '统计']], \
+  "JSON.stringify($T.navGroups()) === JSON.stringify([['收进来', ['收集']], ['沉淀', ['AI 功能', '知识库', 'GitHub', '模型', '资料库', '备份', '统计']], \
   ['发出去', ['给其他 AI 用']], ['himind', ['外观', '快捷键', '关于']]])"
 check "第一组的组名紧接在搜索框下面，不多空一截" "$T.box($T.\$('.set-nav-list > :first-child')).top - $T.box($T.\$('.set-nav .search-field')).bottom <= $T.px('--sp-12') + 0.5"
 check "侧栏里现在这一页那一行选着" "$T.tab('收集').getAttribute('aria-current') === 'page' && !$T.tab('资料库').hasAttribute('aria-current')"

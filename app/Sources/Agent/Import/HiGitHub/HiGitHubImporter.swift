@@ -143,6 +143,7 @@ actor HiGitHubImporter {
         guard var next = record else { return }
         do {
             let projects = export.projects(archived: next.archived)
+            try await library.matchTags(export.tags)
             let categories = try await library.matchCategories(Self.categories(of: export, archived: next.archived))
             for project in projects.dropFirst(next.done) {
                 if Task.isCancelled { return }

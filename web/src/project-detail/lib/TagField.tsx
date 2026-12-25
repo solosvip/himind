@@ -1,5 +1,5 @@
 // 表单里挑标签的一行（GitHub这条线第 13 张）：一颗颗胶囊，× 去掉；「添加」开勾选的小面板，里面是正用着的标签和标签表里的，打个新名字就新建。
-import type { ProjectHomeApi } from '../../bridge';
+import type { ProjectTagsApi } from '../../bridge';
 import { AddTag, CheckPicker, openPanel, showToast, Tag } from '../../parts';
 import { MAX_TAG_LENGTH, MAX_TAGS, PART_NAMES, sameTag } from './introForm';
 
@@ -8,13 +8,13 @@ type Kind = 'tags' | 'tech';
 export function TagField({ kind, tags, api, onChange }: {
   kind: Kind;
   tags: readonly string[];
-  api: ProjectHomeApi;
+  api: ProjectTagsApi;
   /** 照现在的换一份：小面板开着时表单还在变，不能拿打开那一刻的改 */
   onChange(change: (tags: readonly string[]) => string[]): void;
 }) {
   const name = PART_NAMES[kind];
   const pick = async (anchor: HTMLElement) => {
-    const found = await api.tags();
+    const found = await api.list();
     // 要不到能挑的：照样能自己打字新建
     const known = found.ok ? found.value[kind === 'tags' ? 'usage' : 'tech'] : [];
     const all = [...tags.filter((tag) => !known.some((one) => one.name === tag)).map((tag) => ({ name: tag, count: 0 })), ...known]

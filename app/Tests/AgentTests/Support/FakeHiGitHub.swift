@@ -41,14 +41,15 @@ enum FakeHiGitHub {
 
     /// 一份导出；covers 是哪几个带着封面图（第 n 个 → 图）
     static func export(_ projects: [JSONValue], categories: [JSONValue] = [category("ai-tools", "AI 与智能工具"), category("other", "其他")],
-                       covers: [Int: Data] = [:], version: Int64 = 1) -> JSONValue {
+                       covers: [Int: Data] = [:], tags: [(name: String, note: String)] = [], version: Int64 = 1) -> JSONValue {
         let pictures = covers.map { n, data in
             JSONValue.object(["collectionId": .int(Int64(100 + n)), "source": .string("ai"),
                               "image": .string("data:image/png;base64," + data.base64EncodedString())])
         }
+        let table = tags.map { JSONValue.object(["name": .string($0.name), "note": .string($0.note)]) }
         return .object([
             "formatVersion": .int(version), "exportedAt": .string("2026-11-09T08:00:00.000Z"), "categories": .array(categories),
-            "collections": .array(projects), "covers": .array(pictures), "usageTags": .array([]), "pendingTags": .array([]), "importTasks": .array([]),
+            "collections": .array(projects), "covers": .array(pictures), "usageTags": .array(table), "pendingTags": .array([]), "importTasks": .array([]),
         ])
     }
 

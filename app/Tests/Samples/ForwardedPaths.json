@@ -77,6 +77,7 @@
   "/v1/github/stars/start",
   "/v1/github/stars/user",
   "/v1/github/tags",
+  "/v1/github/tags/change",
   "/v1/import/higithub",
   "/v1/import/higithub/look",
   "/v1/import/higithub/readmes",

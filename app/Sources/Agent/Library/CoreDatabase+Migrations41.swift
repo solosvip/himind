@@ -191,5 +191,30 @@ extension CoreDatabase {
         ALTER TABLE items ADD COLUMN archived TEXT;
         ALTER TABLE github_stars ADD COLUMN starred_by TEXT;
         """,
+        // GitHub这条线第 15 张（v0.4.806）：用途标签表，和 AI 另提的标签、分类（GitHubTags/TagRecords）。key 是认同一个用的写法
+        // （不分大小写、全角半角，不管空格）；ignored 是用户忽略了的，留着，再提也不列
+        """
+        CREATE TABLE usage_tags (
+          id INTEGER PRIMARY KEY,
+          name TEXT NOT NULL,
+          key TEXT NOT NULL UNIQUE,
+          note TEXT NOT NULL,
+          position INTEGER NOT NULL
+        );
+        CREATE TABLE github_proposals (
+          id INTEGER PRIMARY KEY,
+          kind TEXT NOT NULL,
+          name TEXT NOT NULL,
+          key TEXT NOT NULL,
+          ignored INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          UNIQUE (kind, key)
+        );
+        CREATE TABLE github_proposal_items (
+          proposal_id INTEGER NOT NULL REFERENCES github_proposals(id) ON DELETE CASCADE,
+          item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+          PRIMARY KEY (proposal_id, item_id)
+        ) WITHOUT ROWID;
+        """,
     ]
 }

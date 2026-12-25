@@ -18,7 +18,10 @@ extension Library {
         guard let found = try database.detailItem(item), found.source == Source.github.id, !found.needsCompletion else { return false }
         let folder = root.appending(path: found.folder, directoryHint: .isDirectory)
         guard let raw = try existingRawData(in: folder) else { return false }
-        try GitHubIntro.write(mine ? intro : intro.keeping(GitHubIntro.read(in: folder)), to: folder)
+        var next = mine ? intro : intro.keeping(GitHubIntro.read(in: folder))
+        // 标签照标签表里的写法；用户自己写的、搬来的新标签收进表
+        next.tags = try settleTags(next.tags)
+        try GitHubIntro.write(next, to: folder)
         let contents = try write(.github, raw, saved: found.savedAt, to: folder, item: item, rule: .init(download: try downloadsMedia(.github)))
         try database.annotated(item: item, contents: contents, at: now())
         changes.record([item])

@@ -22,6 +22,8 @@ struct UndoLog {
         case created(category: Int64)
         /// 删掉了一个分类：撤的时候照原来的编号、位置放回去，里面的也回来
         case removed(ItemCategories.Snapshot)
+        /// 改了用途标签表、定了一条建议（GitHub这条线第 15 张）
+        case tags(TagRecords.Step)
         /// 单独删除了已下载的图片、视频（下载与导出第 02 张）：撤的时候把文件挪回来
         case media(Library.MediaRemoval)
 
@@ -44,6 +46,8 @@ struct UndoLog {
                 return gone.contains(item) ? nil : self
             case .reason(let step):
                 return step.without(gone).map { .reason($0) }
+            case .tags(let step):
+                return .tags(step.without(gone))
             case .created:
                 return self
             case .removed(let snapshot):
