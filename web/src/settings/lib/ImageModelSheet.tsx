@@ -1,9 +1,9 @@
-// 添加、编辑图片生成模型的窗口（GitHub这条线第 09 张）：名称、接口地址、模型名、密钥，多一格每张价格；填法和别的模型一样（ModelSheet）。
+// 添加、编辑图片生成模型的窗口（GitHub这条线第 09 张）：名称、接口地址、模型名、密钥，多一格每张价格、一格最多同时画几张；填法和别的模型一样（ModelSheet）。
 // 左下角「试画一张」是真画，要花一张的钱，所以按钮上写着大约多少；画一张要一两分钟，框里写着等了几秒，画好就放在里面，没画成写原因。
 // 官方接口的价格替用户填上（drawing.ts），自己改过就照改的。
 import { useEffect, useRef, useState } from 'react';
-import { AI_MAX_PRICE, type AIDrawn, type AIModel, type AIModels, type WindowShell } from '../../bridge';
-import { Button, Sheet, StatusDot, useSeconds } from '../../parts';
+import { AI_MAX_PARALLEL, AI_MAX_PRICE, AI_PARALLEL, type AIDrawn, type AIModel, type AIModels, type WindowShell } from '../../bridge';
+import { Button, Select, Sheet, StatusDot, useSeconds } from '../../parts';
 import { priceTail } from '../../shared';
 import { cropNote, officialPrice, PRICE_DAY, readPrice } from './drawing';
 import './imageModel.css';
@@ -21,6 +21,9 @@ interface Events {
   onSaved(models: AIModels, added: AIModel | null): void;
 }
 
+/** 最多同时画几张能选哪几个 */
+const PARALLELS = Array.from({ length: AI_MAX_PARALLEL }, (_, n) => ({ value: String(n + 1), label: `${n + 1} 张` }));
+
 /** 试画的框里：还没画过、正在画（几点开始的）、画完了 */
 type Trying = { state: 'none' } | { state: 'busy'; since: Date } | { state: 'done'; drawn: AIDrawn };
 
@@ -33,6 +36,7 @@ function SheetBody({ open, model, shell, onClose, onSaved }: Events & ImageSheet
   const [form, setForm] = useState({ name: model?.name ?? '', url: model?.url ?? '', model: model?.model ?? '', key: '' });
   /** 自己填的价格；null 是没动过，照官方的 */
   const [typed, setTyped] = useState(model?.image?.price === undefined ? null : String(model.image.price));
+  const [parallel, setParallel] = useState(String(model?.image?.parallel ?? AI_PARALLEL));
   const [trying, setTrying] = useState<Trying>({ state: 'none' });
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -60,7 +64,7 @@ function SheetBody({ open, model, shell, onClose, onSaved }: Events & ImageSheet
   const save = async () => {
     if (!ready || saving) return;
     setSaving(true);
-    const draft = { name: form.name, url: form.url, model: form.model, key, image: price === undefined ? {} : { price } };
+    const draft = { name: form.name, url: form.url, model: form.model, key, image: { ...(price !== undefined && { price }), parallel: Number(parallel) } };
     const result = model ? await shell.ai.edit({ ...draft, id: model.id }) : await shell.ai.add(draft);
     setSaving(false);
     if (!result.ok) return setProblem(saveRefused(result).message);
@@ -108,6 +112,10 @@ function SheetBody({ open, model, shell, onClose, onSaved }: Events & ImageSheet
           onChange={(value) => (setTyped(value), setProblem(null))}
           onEnter={enter}
         />
+        <div className="set-form-row" data-field="parallel">
+          <span>同时生成</span>
+          <Select label="同时生成" value={parallel} options={PARALLELS} onChange={setParallel} />
+        </div>
       </div>
       <p className="set-form-status" role="status" data-tone={wrong ? 'error' : undefined}>
         {wrong ?? hint}

@@ -12,14 +12,41 @@ extension Library {
         return stored.models.first { $0.id == stored.uses[AIModelAPI.Feature.projectCover.rawValue] }
     }
 
+    private static let noModel = Rejection(status: 428, message: "未选择图片生成模型，请在设置的「AI 功能」中为「重做封面」选择")
+
     func askCover(_ item: Int64) throws {
         guard let found = try database.detailItem(item), found.source == Source.github.id, !found.needsCompletion else {
             throw Rejection(status: 404, message: "找不到这个项目，可能已被删除")
         }
-        guard try coverModel() != nil else { throw Rejection(status: 428, message: "未选择图片生成模型，请在设置的「AI 功能」中为「重做封面」选择") }
+        guard try coverModel() != nil else { throw Self.noModel }
         try database.redraws.add(item, at: now())
         changes.record([item], content: false)
     }
+
+    /// 几个项目一起重画要花多少；order 是真的排上。别的来源的、废纸篓里的、资料没取全的不算
+    func askCovers(_ items: [Int64], order: Bool) throws -> Covers.Quote {
+        guard let model = try coverModel() else { throw Self.noModel }
+        let entries = Dictionary(uniqueKeysWithValues: try database.redraws.all().map { ($0.item, $0) })
+        var quote = Covers.Quote(count: 0, kept: 0, going: 0, price: model.image?.price, parallel: Self.parallel(model))
+        var asked: [Int64] = [], seen: Set<Int64> = []
+        for item in items where seen.insert(item).inserted {
+            guard try database.redraws.drawable(item) else { continue }
+            switch entries[item] {
+            case let one? where one.problem == nil: quote.going += 1
+            case let one? where one.kept: (quote.kept, asked) = (quote.kept + 1, asked + [item])
+            default: (quote.count, asked) = (quote.count + 1, asked + [item])
+            }
+        }
+        guard order, !asked.isEmpty else { return quote }
+        let time = now()
+        try database.together { for item in asked { try database.redraws.add(item, at: time) } }
+        changes.record(asked, content: false)
+        return quote
+    }
+
+    func cancelWaitingCovers() throws { changes.record(try database.redraws.cancel(), content: false) }
+
+    private static func parallel(_ model: StoredAIModel?) -> Int { model?.image?.parallel ?? AIModelAPI.Drawing.defaultParallel }
 
     /// 点开的这一个画到哪了
     func redraw(of item: Int64) throws -> Covers.Redraw {
@@ -37,17 +64,26 @@ extension Library {
     /// 侧栏底部那一行要的
     func redraws() throws -> Covers.Redraws {
         let all = try database.redraws.all()
-        return .init(drawing: all.filter { $0.problem == nil }.map { .init(id: $0.item, name: $0.name) },
+        return .init(drawing: all.filter { $0.problem == nil }.map { .init(id: $0.item, name: $0.name, waiting: $0.sent == nil ? true : nil) },
                      failed: all.filter { $0.problem != nil }.map { .init(id: $0.item, name: $0.name, problem: $0.problem) })
     }
 
     // MARK: - 画一张
 
-    func nextRedraw() throws -> CoverRecords.Job? { try database.redraws.next() }
+    /// 手上画着 busy 这几个时，下一个画哪个；已经画满设的那几张了是 nil
+    func nextRedraw(except busy: Set<Int64>) throws -> CoverRecords.Job? {
+        busy.count < Self.parallel(try coverModel()) ? try database.redraws.next(except: busy) : nil
+    }
 
-    /// 要发出去了：先记下再发
-    func redrawSent(_ item: Int64, to model: String) throws {
-        try database.redraws.sent(item, to: model, at: now())
+    /// 要发出去了：先记下再发；刚被取消的回 false，不发
+    func redrawSent(_ item: Int64, to model: String) throws -> Bool {
+        let going = try database.redraws.sent(item, to: model, at: now())
+        changes.record([item], content: false)
+        return going
+    }
+
+    func redrawBack(_ item: Int64) throws {
+        try database.redraws.back(item)
         changes.record([item], content: false)
     }
 

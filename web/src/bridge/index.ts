@@ -38,7 +38,7 @@ export type {
   TranscribeTrial,
   TranscribeWhen,
 } from './lib/transcribeProtocol';
-export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME, AI_MAX_PRICE } from './lib/aiProtocol';
+export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME, AI_MAX_PARALLEL, AI_MAX_PRICE, AI_PARALLEL } from './lib/aiProtocol';
 export type { AIDraft, AIDrawn, AIEffort, AIFeature, AILocalState, AILocalTool, AIModel } from './lib/aiProtocol';
 export type { AIModelChoice, AIModels, AITested, AITrial, AIUseOptions, DecisionFormat } from './lib/aiProtocol';
 export { CHATGPT_ID } from './lib/chatgptProtocol';
@@ -81,7 +81,7 @@ export type { IntroEdit, IntrosAction, ProjectIntros, ProjectIntrosApi } from '.
 export type { HomeFacts, ProjectHomeApi } from './lib/projectHomeProtocol';
 export { MAX_TAG_NAME, MAX_TAG_NOTE } from './lib/projectTagsProtocol';
 export type { ProjectTag, ProjectTags, ProjectTagsApi, TagChange, TagProposal, TagsChanged } from './lib/projectTagsProtocol';
-export type { CoverPrompt, ProjectCoverChoice, ProjectCoversApi, Redraw, RedrawEntry, Redraws } from './lib/coversProtocol';
+export type { CoverPrompt, CoverQuote, ProjectCoverChoice, ProjectCoversApi, Redraw, RedrawEntry, Redraws } from './lib/coversProtocol';
 export { BACKUP_FOLDER, DRILL_FILES, EVERY_HOURS, MAX_DEST_NAME, MAX_PASSWORD, MIN_PASSWORD, REMOTE_FOLDER, STANDARD_SCHEDULE } from './lib/backupProtocol';
 export type {
   Backup,

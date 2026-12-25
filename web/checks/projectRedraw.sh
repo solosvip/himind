@@ -1,7 +1,8 @@
 # 网页检查：重做 GitHub 项目的封面（browserCheck.sh 拼进来跑，GitHub这条线第 09 张；用 browserCheck.sh 的 open_shell、$S，projectCoverHelpers.js 的 $C）。
 # 1 点一次画一张：按钮写着多少钱、连点两下只下一单、画着时写过了几秒、画好自己换上、几张都留着；
-# 2 没画成：写原因、封面不动、侧栏底部点得过去、能重试、能收起来；3 还没有模型的指路、选好了回来就能用、改提示词。
-# 假后台一次画一张、记在内存里（fakeProjectCovers.ts），下了几单在 $F.orders。每个 ✓ 后面写着它防什么问题。
+# 2 没画成：写原因、封面不动、侧栏底部点得过去、能重试、能收起来；3 还没有模型的指路、选好了回来就能用、改提示词；
+# 4 几个项目一起重做：先写清约多少元、同时画设的那几张、等着的能取消。
+# 假后台照模型设的同时画几张（前三段是一张）、记在内存里（fakeProjectCovers.ts），下了几单在 $F.orders。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 F=window.__fakeShell.covers
 C=window.__cv
@@ -29,7 +30,7 @@ check "画着的时候封面不动" "$C.picture() === window.__was"
 ab eval "$C.open('hanzi-kit')" >/dev/null
 expect "去看别的项目：它自己的按钮照常，侧栏底部还写着在画" "$C.act('redraw')?.textContent === '重做封面 · 约 0.24 元' && $C.task() === '正在重做封面'"
 ab eval "$C.act('redraw').click()" >/dev/null
-expect "前一张还没画好时再点一个：排着，写「等待重做封面」，不同时画（防：一下子花好几张的钱）" \
+expect "设成一次一张、前一张还没画好时再点一个：排着，写「等待重做封面」" \
   "$C.drawing() === '等待重做封面' && $F.orders === 1 && $C.task() === '正在重做 2 个封面' || $C.task()"
 ab eval "$pace.step('redraws')" >/dev/null
 expect "前一张画好了，排着的接着画" "/^正在重做封面 · /.test($C.drawing()) && $F.orders === 2"
@@ -137,4 +138,35 @@ expect "窗口关上（检查自己的准备）" "!$sheet"
 ab eval "$S.\$('.sb [data-leave]').click()" >/dev/null
 expect "回到项目：按钮写着价钱，能用了" "$C.act('redraw')?.textContent === '重做封面 · 约 0.24 元'"
 no_page_errors "重做封面：还没有模型"
+fi
+
+if section 4 几个一起; then
+open_shell "?sources=all&projects=48"
+ab eval "$(cat "$here/projectCoverHelpers.js")" >/dev/null
+ab eval "$C.model(true, 2); $pace.hold('redraws'); $C.go()" >/dev/null
+expect "首页在（检查自己的准备）" "!!$C.tile('tidepool') && !!$C.tile('hanzi-kit')"
+ab eval "$C.menu('tidepool')" >/dev/null
+expect "右键一个项目：有「重做封面」" "$C.entries().includes('重做封面')"
+ab eval "$C.choose('重做封面')" >/dev/null
+expect "先问：写着哪个、约多少元，还没下单（防：点错了就花一张的钱）" \
+  "$C.ask()?.includes('重做「tidepool」的封面？') && $C.ask().includes('约 0.24 元') && $F.orders === 0 || $C.ask()"
+ab eval "$C.answer('取消')" >/dev/null
+expect "取消：一单都没下" "$C.ask() === null && $F.orders === 0 && $C.task() === null"
+ab eval "$C.pick('tidepool', 'nightshift', 'lens-ocr', 'hanzi-kit')" >/dev/null
+expect "挑了四个：工具栏上有「重做封面」" "$S.title() === '已选 4 条' && !!$S.\$('.list-pane .tb [data-act=redraw]')"
+ab eval "$S.\$('.list-pane .tb [data-act=redraw]').click()" >/dev/null
+expect "写着四张一共约多少元、最多同时几张（防：只写一张的价钱）" \
+  "['重做 4 个项目的封面？', '4 张', '约 0.96 元', '最多同时生成 2 张'].every((one) => $C.ask()?.includes(one)) || $C.ask()"
+ab eval "$C.answer('重做')" >/dev/null
+expect "确认：排上四个，同时画的是设的那两张（防：一下子全发出去被接口拦，或者一张张等）" \
+  "$C.task() === '正在重做 4 个封面' && $F.orders === 2 && [...$F.redraws.values()].filter((one) => one.since).length === 2"
+ab eval "$pace.step('redraws')" >/dev/null
+expect "画好一张，排着的接着画一张" "$C.task() === '正在重做 3 个封面' && $F.orders === 3"
+ab eval "$S.\$('.sb-task').click()" >/dev/null
+expect "点开侧栏那一行：在画的写着名字，等着的能一起取消" "$C.entries().includes('取消等待中的 1 个') || $C.entries().join()"
+ab eval "$C.choose('取消等待中的 1 个')" >/dev/null
+expect "取消：在画的两张照画，等着的那张不画了、不花钱" "$C.task() === '正在重做 2 个封面' && $F.orders === 3"
+ab eval "$pace.step('redraws'); $pace.step('redraws')" >/dev/null
+expect "都画好了：侧栏那一行收走，一共三单" "$C.task() === null && $F.orders === 3 && $F.redraws.size === 0"
+no_page_errors "重做封面：几个一起"
 fi

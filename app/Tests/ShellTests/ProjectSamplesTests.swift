@@ -52,12 +52,14 @@ extension WindowMessageSamplesTests {
         #expect(try written(API.Redraw(phase: .drawing, since: since, price: 0.24)) == json(sample("coverRedraw")))
         let kept = API.Redraw(phase: .failed, problem: "等待 20 分钟后仍未收到图片", price: 0.24, kept: true)
         #expect(try written(kept) == json(sample("coverRedrawKept")))
-        let redraws = API.Redraws(drawing: [.init(id: 7, name: "made-up-author/tiny-lamp")],
+        let redraws = API.Redraws(drawing: [.init(id: 7, name: "made-up-author/tiny-lamp"), .init(id: 9, name: "made-up-author/wall-clock", waiting: true)],
                                   failed: [.init(id: 8, name: "made-up-author/desk-fan", problem: "密钥不对")])
         #expect(try written(redraws) == json(sample("coverRedraws")))
+        #expect(try written(API.Quote(count: 12, kept: 2, going: 1, price: 0.24, parallel: 4)) == json(sample("coverQuote")))
         #expect(try written(API.Prompt(text: "给 {项目名} 画一张封面：{项目介绍}", standard: false)) == json(sample("coverPrompt")))
         let sent: [(String, Int, String, String, String?)] = [
             ("drawCover", 983, "POST", API.draw, #"{"id":7}"#), ("dismissCover", 984, "POST", API.dismiss, #"{"id":7}"#),
+            ("drawCovers", 1002, "POST", API.batch, #"{"ids":[7,8],"order":true}"#), ("cancelCovers", 1003, "POST", API.cancel, "{}"),
             ("requestCoverRedraws", 985, "GET", API.redraws, nil), ("requestCoverPrompt", 986, "GET", API.prompt, nil),
             ("editCoverPrompt", 987, "POST", API.prompt, #"{"text":"给 {项目名} 画一张封面：{项目介绍}"}"#),
         ]

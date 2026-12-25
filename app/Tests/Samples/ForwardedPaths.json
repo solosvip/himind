@@ -58,6 +58,8 @@
   "/v1/finds/start",
   "/v1/finds/stop",
   "/v1/github/covers/add",
+  "/v1/github/covers/batch",
+  "/v1/github/covers/cancel",
   "/v1/github/covers/dismiss",
   "/v1/github/covers/draw",
   "/v1/github/covers/prompt",

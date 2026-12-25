@@ -91,7 +91,14 @@ public enum AIModelAPI {
     public struct Drawing: Codable, Sendable, Equatable {
         /// 画一张大约多少钱（元）：只用来在按钮上写着；用户没填的不写
         public var price: Double?
-        public init(price: Double? = nil) { self.price = price }
+        /// 最多同时画几张；不写是 defaultParallel
+        public var parallel: Int?
+        public static let (defaultParallel, maxParallel) = (4, 8)
+
+        public init(price: Double? = nil, parallel: Int? = nil) {
+            self.price = price
+            self.parallel = parallel
+        }
     }
 
     public struct Model: Codable, Sendable, Equatable {

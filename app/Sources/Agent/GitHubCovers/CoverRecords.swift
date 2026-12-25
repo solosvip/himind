@@ -32,21 +32,37 @@ struct CoverRecords {
             """, [.integer(item), .text(CoreDatabase.timestamp(time))])
     }
 
-    /// 下一个：发出去过的先接着等，再照先后。还没发、已经在废纸篓里的不画了，省下这一张的钱
-    func next() throws -> Job? {
+    /// 能不能重画：是 GitHub 的项目，资料取全了，不在废纸篓、归档里
+    func drawable(_ item: Int64) throws -> Bool {
+        try !database.rows("SELECT id FROM items WHERE id = ? AND source = 'github' AND needs_completion = 0 AND trashed_at IS NULL", [.integer(item)]).isEmpty
+    }
+
+    /// 下一个：发出去过的先接着等，再照先后；busy 是手上正画着的那几个。还没发、已经在废纸篓里的不画了，省下这一张的钱
+    func next(except busy: Set<Int64>) throws -> Job? {
         try database.execute("""
             DELETE FROM github_covers WHERE sent_at IS NULL AND item_id IN (SELECT id FROM items WHERE trashed_at IS NOT NULL)
             """)
         return try database.rows("""
-            SELECT item_id, sent_at, model, task FROM github_covers WHERE problem IS NULL ORDER BY sent_at IS NULL, asked_at, item_id LIMIT 1
-            """).first.flatMap { row in
+            SELECT item_id, sent_at, model, task FROM github_covers WHERE problem IS NULL ORDER BY sent_at IS NULL, asked_at, item_id
+            """).lazy.compactMap { row in
             row[0].integer.map { Job(item: $0, sent: row[1].text.flatMap(CoreDatabase.date(from:)), model: row[2].text, task: row[3].text) }
-        }
+        }.first { !busy.contains($0.item) }
     }
 
-    func sent(_ item: Int64, to model: String, at time: Date) throws {
-        try database.execute("UPDATE github_covers SET sent_at = ?, model = ? WHERE item_id = ?",
-                             [.text(CoreDatabase.timestamp(time)), .text(model), .integer(item)])
+    /// 要发出去了；已经取消的（表里没有了）回 false，不发
+    func sent(_ item: Int64, to model: String, at time: Date) throws -> Bool {
+        try !database.rows("UPDATE github_covers SET sent_at = ?, model = ? WHERE item_id = ? RETURNING item_id",
+                           [.text(CoreDatabase.timestamp(time)), .text(model), .integer(item)]).isEmpty
+    }
+
+    /// 接口没收这一单（太频繁），没花钱：放回去排着
+    func back(_ item: Int64) throws {
+        try database.execute("UPDATE github_covers SET sent_at = NULL, model = NULL WHERE item_id = ?", [.integer(item)])
+    }
+
+    /// 排着、还没发出去的都不画了；回动了哪几个
+    func cancel() throws -> [Int64] {
+        try database.rows("DELETE FROM github_covers WHERE sent_at IS NULL AND problem IS NULL RETURNING item_id").compactMap { $0[0].integer }
     }
 
     func got(_ task: String, for item: Int64) throws {

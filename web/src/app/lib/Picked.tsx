@@ -1,5 +1,5 @@
 // 选了几条时的样子（第 1 段第 16 张工单，照新原型 行为.js 的 selectionToolbar、stackView 和 样式-列表.css 的 stack）：
-// - PickedTools：列表工具栏右边换成批量操作——标星、放进分类、复制路径给 AI（第 17 张）、移到废纸篓、「更多」，后面一颗「取消」；
+// - PickedTools：列表工具栏右边换成批量操作——标星、放进分类、复制路径给 AI（第 17 张）、重做封面（只有 GitHub 项目）、移到废纸篓、「更多」，后面一颗「取消」；
 //   在废纸篓里是放回、彻底删除、「更多」，归档的放回写「恢复」。都对选着的那几条。
 // - PickedStack：详情开着时里面换成叠起来的卡片（最多三张，第一条在最上面）、「已选 N 条」、一句能做什么、几个按钮（最后一颗蓝的是复制路径给 AI，和新原型一样），
 //   底下一行小字说怎么加减、怎么退出。
@@ -17,6 +17,8 @@ export interface PickedRun {
   file(items: readonly Item[], button: HTMLElement): void;
   /** 复制 内容.md 的路径给 AI */
   copy(items: readonly Item[]): void;
+  /** 重做封面（都是 GitHub 项目时才有） */
+  redraw(items: readonly Item[]): void;
   /** 移到废纸篓；back 是放回 */
   trash(items: readonly Item[], back: boolean): void;
   /** 彻底删除（先确认） */
@@ -29,6 +31,7 @@ export interface PickedRun {
 }
 
 const starredAll = (items: readonly Item[]) => items.every((item) => item.starred);
+const projects = (items: readonly Item[]) => items.every((item) => item.source === 'github');
 const binnedAll = (items: readonly Item[]) => items.every((item) => item.trashed);
 
 export function PickedTools({ items, run }: { items: readonly Item[]; run: PickedRun }) {
@@ -56,6 +59,7 @@ export function PickedTools({ items, run }: { items: readonly Item[]; run: Picke
             <CapButton icon="tag" label="放进分类" shortcut={key('file')} data-act="cat" onClick={(event) => run.file(items, event.currentTarget)} />
             <CapButton icon="book" label="存到知识库" shortcut={key('kb')} data-act="kb" onClick={() => run.kb(items)} />
             <CapButton icon="copy" label="复制路径给 AI" shortcut={key('copy')} data-act="copy" onClick={() => run.copy(items)} />
+            {projects(items) && <CapButton icon="paintbrush" label="重做封面" data-act="redraw" onClick={() => run.redraw(items)} />}
             <CapButton icon="trash" label="移到废纸篓" shortcut={key('trash')} data-act="trash" onClick={() => run.trash(items, false)} />
           </>
         )}

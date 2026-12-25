@@ -66,7 +66,7 @@ import Testing
             .union(["/v1/import/higithub", "/v1/import/higithub/look", "/v1/import/higithub/start", "/v1/import/higithub/readmes"])
             .union(["/v1/github/intros", "/v1/github/intros/write", "/v1/github/related", "/v1/github/projects", "/v1/github/projects/shelve"])
             .union(["/v1/github/intros/edit", "/v1/github/intros/draft", "/v1/github/tags", "/v1/github/tags/change"])
-            .union(["use", "add", "draw", "dismiss", "redraws", "prompt"].map { "/v1/github/covers/\($0)" })
+            .union(["use", "add", "draw", "batch", "cancel", "dismiss", "redraws", "prompt"].map { "/v1/github/covers/\($0)" })
             .union(["/v1/import/tweets", "/v1/import/tweets/start", "/v1/import/tweets/pause"]).union(BackfillAPI.paths).union(VideoAPI.paths)
             .union(["/v1/items/wechat-video"])
             .union(["/v1/github/stars", "/v1/github/stars/user", "/v1/github/stars/start", "/v1/github/stars/look", "/v1/github/stars/key",

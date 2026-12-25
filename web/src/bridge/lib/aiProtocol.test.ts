@@ -17,7 +17,7 @@ test('名单：字段名换成网页的写法，密钥只说有没有', () => {
         hasKey: true,
         format: 'google',
       },
-      { id: 'm0d1e2f3a', name: '画封面', url: 'https://api.openai.com/v1', model: 'gpt-image-2.6-flare', hasKey: true, image: { price: 0.24 } },
+      { id: 'm0d1e2f3a', name: '画封面', url: 'https://api.openai.com/v1', model: 'gpt-image-2.6-flare', hasKey: true, image: { price: 0.24, parallel: 6 } },
     ],
     uses: { translate: 'm1a2b3c4d', tidyTranscript: 'codex', quickDecide: 'm9c8d7e6f' },
     toAgree: ['m1a2b3c4d', 'claude'],
@@ -109,7 +109,7 @@ test('名单写得不对整个算读不懂；后台多了这一版不认的功�
   expect(parseAIModels({ ...samples.aiModels, uses: {}, models: [{ ...first, format: 'anthropic' }] })).toBeNull();
   // 图片生成模型：价钱可以不写；写得不对算读不懂（防：它混进翻译的下拉框里）
   expect(parseAIModels({ ...samples.aiModels, uses: {}, tool_models: {}, models: [{ ...first, image: {} }] })?.models[0]?.image).toEqual({});
-  for (const image of [null, true, { price: '0.24' }, { price: -1 }]) {
+  for (const image of [null, true, { price: '0.24' }, { price: -1 }, { parallel: 0 }, { parallel: 9 }, { parallel: 1.5 }]) {
     expect(parseAIModels({ ...samples.aiModels, uses: {}, models: [{ ...first, image }] })).toBeNull();
   }
   const { to_agree: _, ...noAgreements } = samples.aiModels;

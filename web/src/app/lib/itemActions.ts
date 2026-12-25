@@ -14,6 +14,7 @@ import { itemMenu } from './itemMenu';
 import { listVideo } from './listVideo';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { processItems } from './processItems';
+import { drawCovers } from './redrawCover';
 import { transcribeItems } from './transcribeItems';
 import { askIntroEdit } from '../../project-detail';
 import { writeIntro } from './writeIntro';
@@ -42,21 +43,23 @@ export interface ItemActionsInput {
   photo: { open: boolean; scroll(dir: 1 | -1): void } | null;
   /** 按了 ↑↓：焦点回到列表 */
   onStep(): void;
-  /** 菜单里「转写」服务没设好时，提示条的「去设置」去哪（设置的 AI 模型那页） */
-  pickModel(): void;
+  /** 到设置的哪一页：转写、写介绍、重做封面还没选模型时，提示条上的按钮去那里 */
+  openTab(tab: string): void;
   /** 打开了语义搜索：菜单里有「现在处理」（搜索第 06 张） */
   semantic: boolean;
 }
 
 export function itemActions(input: ItemActionsInput) {
   const { shell, items, listed, detail, browse, picking, marks, filing, bin, openAuthor, closeDetail, onStep } = input;
-  const { pickModel, semantic, photo } = input;
+  const { openTab, semantic, photo } = input;
+  const pickModel = () => openTab('AI 功能');
   const many = picking.picked.length > 0;
   const selected = listed ? findItem(items, browse.selectedId) : null;
   // 按键对哪几条
   const chosen: Items = many ? picking.picked : selected ? [selected] : [];
   const trash = (targets: Items, back: boolean) => void bin.trash(targets, back);
   const purge = (targets: Items) => void bin.purge(targets);
+  const redraw = (targets: Items) => void drawCovers(shell, targets, openTab);
   const copy = (targets: Items) => void copyPaths(shell, targets);
 
   // T、菜单的「放进分类」：小面板贴着批量工具栏上的标签按钮（多选时），不然贴着那一行的（滚出去了就贴着详情工具栏上的）
@@ -126,6 +129,7 @@ export function itemActions(input: ItemActionsInput) {
       removeFiles: (targets) => void removeItemFiles(shell, targets, files),
       export: exportItems,
       transcribe: (targets) => void transcribeItems(shell, targets, pickModel),
+      redraw,
       intro: (item) => void writeIntro(shell, item, pickModel),
       editIntro: (item) => {
         askIntroEdit(item.id);
@@ -156,6 +160,7 @@ export function itemActions(input: ItemActionsInput) {
     star: marks.toggleStar,
     file: (targets, button) => filing.pick(targets, button),
     copy,
+    redraw,
     trash,
     purge,
     more: (targets, button) => showMenu(targets, button),

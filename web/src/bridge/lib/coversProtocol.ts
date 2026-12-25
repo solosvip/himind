@@ -8,11 +8,14 @@ import type { Result } from './shell';
 export const COVERS_USE_PATH = '/v1/github/covers/use';
 export const COVERS_ADD_PATH = '/v1/github/covers/add';
 export const COVERS_DRAW_PATH = '/v1/github/covers/draw';
+export const COVERS_BATCH_PATH = '/v1/github/covers/batch';
+export const COVERS_CANCEL_PATH = '/v1/github/covers/cancel';
 export const COVERS_DISMISS_PATH = '/v1/github/covers/dismiss';
 export const COVERS_REDRAWS_PATH = '/v1/github/covers/redraws';
 export const COVERS_PROMPT_PATH = '/v1/github/covers/prompt';
 export const COVERS_PATHS = [
-  COVERS_USE_PATH, COVERS_ADD_PATH, COVERS_DRAW_PATH, COVERS_DISMISS_PATH, COVERS_REDRAWS_PATH, COVERS_PROMPT_PATH,
+  COVERS_USE_PATH, COVERS_ADD_PATH, COVERS_DRAW_PATH, COVERS_BATCH_PATH, COVERS_CANCEL_PATH, COVERS_DISMISS_PATH,
+  COVERS_REDRAWS_PATH, COVERS_PROMPT_PATH,
 ];
 
 /** original 项目原来的（都没有就是星图）；moved 从 HiGitHub 搬来的；own 用户自己选的；drawn 重做的 */
@@ -49,6 +52,22 @@ export interface RedrawEntry {
   /** 作者/名字 */
   name: string;
   problem: string | null;
+  /** 还排着、没发出去：取消不花钱 */
+  waiting: boolean;
+}
+
+/** 几个项目一起重做，要花多少 */
+export interface CoverQuote {
+  /** 要新下单的几张 */
+  count: number;
+  /** 下过单、没等到的几张：接着取，不再花钱 */
+  kept: number;
+  /** 已经排着、正在画的几张：不重复画 */
+  going: number;
+  /** 一张大约多少钱（元）；没填的是 null */
+  price: number | null;
+  /** 最多同时画几张 */
+  parallel: number;
 }
 
 /** 哪几个正在画（连排着的）、哪几个没画成 */
@@ -72,6 +91,10 @@ export interface ProjectCoversApi {
   add(id: number, path: string): Promise<Result<ProjectCoverChoice[]>>;
   /** 照这个项目重新画一张，花一张的钱；已经排着、正在画的不再下单 */
   draw(id: number): Promise<Result<Redraw>>;
+  /** 几个项目一起；order 是 false 只看一眼要花多少，什么都不动 */
+  drawMany(ids: readonly number[], order: boolean): Promise<Result<CoverQuote>>;
+  /** 还没发出去的都不画了 */
+  cancel(): Promise<Result<Redraws>>;
   /** 没画成的那句收起来 */
   dismiss(id: number): Promise<Result<Redraw>>;
   redraws(): Promise<Result<Redraws>>;
@@ -87,6 +110,8 @@ export function coversApi({ get, send, pick }: ImportWire): ProjectCoversApi {
     pick,
     add: (id, path) => send('POST', COVERS_ADD_PATH, { id, path }, parse, '封面'),
     draw: (id) => send('POST', COVERS_DRAW_PATH, { id }, parseRedraw, '封面'),
+    drawMany: (ids, order) => send('POST', COVERS_BATCH_PATH, { ids, order }, parseQuote, '封面'),
+    cancel: () => send('POST', COVERS_CANCEL_PATH, {}, parseRedraws, '封面'),
     dismiss: (id) => send('POST', COVERS_DISMISS_PATH, { id }, parseRedraw, '封面'),
     redraws: () => get(COVERS_REDRAWS_PATH, [], parseRedraws, '封面'),
     prompt: () => get(COVERS_PROMPT_PATH, [], parsePrompt, '提示词'),
@@ -124,12 +149,19 @@ export function parseRedraws(raw: unknown): Redraws | null {
     if (!Array.isArray(value)) return null;
     const entries = value.map((one): RedrawEntry | null => {
       const name = isFields(one) ? words(one.name) : null;
-      return isFields(one) && isCount(one.id) && name ? { id: one.id, name, problem: words(one.problem) } : null;
+      return isFields(one) && isCount(one.id) && name ? { id: one.id, name, problem: words(one.problem), waiting: one.waiting === true } : null;
     });
     return entries.every((one) => one !== null) ? (entries as RedrawEntry[]) : null;
   };
   const [drawing, failed] = [list(raw.drawing), list(raw.failed)];
   return drawing && failed ? { drawing, failed } : null;
+}
+
+export function parseQuote(raw: unknown): CoverQuote | null {
+  if (!isFields(raw)) return null;
+  const { count, kept, going, price, parallel } = raw;
+  if (!isCount(count) || !isCount(kept) || !isCount(going) || !isCount(parallel) || parallel < 1) return null;
+  return { count, kept, going, parallel, price: typeof price === 'number' && price >= 0 ? price : null };
 }
 
 export function parsePrompt(raw: unknown): CoverPrompt | null {

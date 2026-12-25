@@ -1,6 +1,6 @@
 // 设置「模型」用的几条路和回话的格式（第 1 段第 22 张工单），照后台的 app/Sources/Shared/AIModelAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 密钥只往后台送、从不回来：回话里只说钥匙串里有没有（hasKey）。字段名在线上用下划线，读进来换成网页这边的写法；有一处读不懂就整个算读不懂。
-import { isFields } from './protocol';
+import { isCount, isFields } from './protocol';
 
 /** 用订阅账号登录的（不是本机 AI 工具，也不是接口模型）：功能能分给它，用它的哪个模型跟着功能选（本机 AI 工具第 05 张，ChatGPT 订阅） */
 export const CHATGPT_ID = 'chatgpt';
@@ -37,10 +37,14 @@ export const AI_MAX_NAME = 40;
 /** 一张图最贵写多少元（和后台一样） */
 export const AI_MAX_PRICE = 1000;
 
-/** 画图的模型多记的：画一张大约多少钱（元），没填的没有 */
+/** 画图的模型多记的：画一张大约多少钱（元），没填的没有；最多同时画几张，没设过的没有（照 AI_PARALLEL） */
 export interface AIDrawing {
   price?: number;
+  parallel?: number;
 }
+/** 没设过时同时画几张、最多能设几张 */
+export const AI_PARALLEL = 4;
+export const AI_MAX_PARALLEL = 8;
 
 export interface AIModel {
   id: string;
@@ -216,8 +220,10 @@ export function parseAIModels(body: unknown): AIModels | null {
 
 function parseDrawing(raw: unknown): AIDrawing | null {
   if (!isFields(raw)) return null;
-  if (raw.price === undefined) return {};
-  return typeof raw.price === 'number' && raw.price >= 0 ? { price: raw.price } : null;
+  const { price, parallel } = raw;
+  if (price !== undefined && !(typeof price === 'number' && price >= 0)) return null;
+  if (parallel !== undefined && !(isCount(parallel) && parallel >= 1 && parallel <= AI_MAX_PARALLEL)) return null;
+  return { ...(price !== undefined && { price }), ...(parallel !== undefined && { parallel }) };
 }
 
 /** 功能 → 用本机 AI 工具（或订阅账号）的哪个模型：没写的（老一点的后台）当成都用默认；不认得的功能、没分给它们的功能（后台不会这么写）不要；

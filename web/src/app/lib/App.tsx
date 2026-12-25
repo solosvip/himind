@@ -269,7 +269,7 @@ export function App({ shell }: { shell: WindowShell }) {
   const emptyCategory = category === null || !categories.list ? undefined : category === 'none' ? category : (categories.byId.get(category) ?? 'gone');
   const searchData = useSearchData(shell, collected, categories, authors, sourceId);
   const { listKey, showMenu, rowActions, pickedRun, chosen } = itemActions({
-    ...{ shell, items, listed, detail: itemNav.detail, browse, picking, marks, filing, bin, openAuthor, closeDetail, pickModel },
+    ...{ shell, items, listed, detail: itemNav.detail, browse, picking, marks, filing, bin, openAuthor, closeDetail, openTab },
     semantic: searchData.data.semantic,
     photo: photoWall ? { open: opened !== null, scroll: (dir) => photo.current?.scroll(dir) } : null,
     onStep: () => setInDetail(false),
