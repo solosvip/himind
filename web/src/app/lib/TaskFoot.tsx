@@ -1,7 +1,7 @@
 // 侧栏底部正在进行的任务（第 34 张工单，新原型 外壳.js 的 renderFoot、行为.js 的 tasksMenu）：有在做的才出现，一行一件，点开是明细和能做的事。
 // 正在收拖进来的文件（电脑上的文件第 01 张，drop 的 useAdding）：「● 正在添加 1/3 · 42%」，点开能取消。
 // 正在导出（媒体下载第 04 张，media-files 的 useExportJob）：「● 正在导出 3/10 条」「● 正在导出视频」，点开能取消；
-// 现下 YouTube 视频（和先下的 YouTube 工具，YouTube这条线第 09 张）时后面写到几成：「● 正在导出 · 35%」，点开的那一行写在下什么。
+// 现下 YouTube 视频（和先下的视频下载工具，YouTube这条线第 09 张）时后面写到几成：「● 正在导出 · 35%」，点开的那一行写在下什么。
 // 从 HiGitHub 导入、导完以后一个个下说明书（GitHub这条线第 06 张，useMoving）：「● 正在下载说明书，还剩 N 个」，点开能暂停、继续。
 // 补写 GitHub 项目的中文介绍（GitHub这条线第 08 张，useIntroJob）：「● 正在生成项目介绍，还剩 N 个」，点开能停；停住了写为什么、能重试。
 // 重做 GitHub 项目的封面（GitHub这条线第 09 张，useCoverJob）：「● 正在重做封面」；没画成的「● N 个封面未能重做」，点开看为什么。
@@ -94,7 +94,7 @@ export function TaskFoot({ shell, openTab, openProject }: {
 const percent = (step: ExportStep) => `${Math.floor(step.progress * 100)}%`;
 /** 点开的那一行写在下什么、不写几成（菜单开着时不跟着变） */
 const stepText = (step: ExportStep) =>
-  step.what === 'tools' ? '下载 YouTube 工具' : step.what === 'convert' ? '转换视频格式' : '下载 YouTube 视频';
+  step.what === 'tools' ? '下载视频下载工具' : step.what === 'convert' ? '转换视频格式' : '下载 YouTube 视频';
 
 /** 导出那一行：导一个视频的一档、几条、一条；现下 YouTube 视频时后面接 how 写的那一截（到几成、在下什么） */
 function exportLine(state: ExportState, how: (step: ExportStep) => string) {

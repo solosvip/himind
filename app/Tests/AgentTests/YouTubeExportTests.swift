@@ -4,7 +4,7 @@ import Shared
 import Testing
 @testable import Agent
 
-// 导出 YouTube 视频（YouTube这条线第 09 张）：视频不下进资料库，导出时用 YouTube 工具（假 yt-dlp，FakeYouTubeTools）现下画面和声音、合成一个 mp4。
+// 导出 YouTube 视频（YouTube这条线第 09 张）：视频不下进资料库，导出时用视频下载工具（假 yt-dlp，FakeYouTubeTools）现下画面和声音、合成一个 mp4。
 // 不连真的 GitHub、YouTube，不碰真的 Chrome；封面在测试里拿不到（只连本机），算拿不到的那一个。
 // 防：统计不算它（菜单里没有「视频」）、算成能「下载」的；工具没下好、没答应就下；画面照文件头上错的时长合（后半段没画面）；
 // 资料库里多了视频；「导出 ▸ 视频」时视频没了、要登录，导出一个只有封面的文件夹、不说为什么；MD 里视频那一行不指本地的那份。

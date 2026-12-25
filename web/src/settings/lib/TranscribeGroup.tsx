@@ -9,7 +9,7 @@
 // - 本机模型：写用哪个模型、多大、转一分钟约多久，「下载并使用」一下选上本机模型、开始下载本地语音识别（第 03 张），下的时候写到几成；
 //   暂停、打开关掉、删掉在设置「模型」（和语义搜索一样），按钮去那里。
 // - 网上的语音识别服务：写是哪家、哪个模型（照「模型」那一组的写法），「设置」弹出填地址、模型名、密钥的窗口（TranscribeSheet）。
-// - YouTube 工具（YouTube这条线第 08 张，YouTubeToolsRow）：无字幕的 YouTube 视频转写要的工具，下好没有、哪一版、检查更新。
+// - 视频下载工具（YouTube这条线第 08 张，YouTubeToolsRow）：无字幕的 YouTube 视频转写、下载哔哩哔哩的视频要的工具，下好没有、哪一版、检查更新。
 // 密钥只送给后台、存进钥匙串，网页这边只知道有没有。
 import { useEffect, useRef, useState } from 'react';
 import { TRANSCRIBE_ENGINES, type LocalModel, type TranscribeEngine, type TranscribeSettings, type TranscribeWhen, type WindowShell } from '../../bridge';

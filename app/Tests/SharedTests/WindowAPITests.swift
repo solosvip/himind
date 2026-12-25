@@ -52,7 +52,7 @@ import Testing
         // 用 ChatGPT 订阅的登录、退出（本机 AI 工具第 05 张）、单独下载和删除（下载与导出第 03 张）、设置的「统计」（统计页第 01 张）、一篇文章存下了什么（公众号这条线第 18 张）也转
         // 自动分类没成的有几条、再试一次（技能这条线第 12 张）、收藏原因（第 14 张）、图文的详情（公众号这条线第 08 张，小绿书）也转
         // 公众号原版里点了一段视频（公众号这条线第 20 张）、平台视频的详情（抖音这条线第 02 张）也转
-        // YouTube 工具下好没有、检查更新（YouTube这条线第 08 张）也转
+        // 视频下载工具下好没有、检查更新（YouTube这条线第 08 张）也转
         // 知识库看和改的几条（知识库第 01 张）也转；跟着 GitHub 星标的几条（GitHub这条线第 07 张）、从 HiGitHub 导入的几条（第 06 张）、AI 写项目介绍的几条（第 08 张）、相近的项目（第 10 张）也转
         #expect(WindowAPI.forwarded == Set(["/v1/items", "/v1/items/lookup", "/v1/items/counts", "/v1/items/detail", "/v1/items/paths",
                                                 "/v1/items/article", "/v1/items/note", "/v1/items/media", "/v1/items/mark", "/v1/items/tallies",

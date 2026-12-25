@@ -76,7 +76,7 @@ struct TranscribeRoutes: Sendable {
         }
         let ids = values.compactMap(\.int)
         guard ids.count == values.count, ids.allSatisfy({ $0 > 0 }) else { throw .badRequest("ids 里每一个都要是收藏的编号") }
-        return (ids, try onOff(fields, "tools", "答应先下 YouTube 工具") == true)
+        return (ids, try onOff(fields, "tools", "答应先下视频下载工具") == true)
     }
 
     /// 哪条收藏的哪个视频（转文字、整理、翻译文字稿都是这个正文）
@@ -84,11 +84,11 @@ struct TranscribeRoutes: Sendable {
         try video(try RequestBody.fields(body, known: ["id", "file"]))
     }
 
-    /// 点「转写」：多一项 tools（声音要临时下的，用户答应了先下 YouTube 工具；YouTube这条线第 08 张、哔哩哔哩这条线第 08 张）
+    /// 点「转写」：多一项 tools（声音要临时下的，用户答应了先下视频下载工具；YouTube这条线第 08 张、哔哩哔哩这条线第 08 张）
     private static func start(_ body: Data) throws(Rejection) -> TranscribeAPI.Request {
         let fields = try RequestBody.fields(body, known: ["id", "file", "tools"])
         var request = try video(fields)
-        request.tools = try onOff(fields, "tools", "答应先下 YouTube 工具")
+        request.tools = try onOff(fields, "tools", "答应先下视频下载工具")
         return request
     }
 

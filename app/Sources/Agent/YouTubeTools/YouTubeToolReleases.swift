@@ -1,6 +1,6 @@
 import Foundation
 
-// YouTube 工具去哪下（YouTubeTools，YouTube这条线第 08 张）：问 GitHub 的发布接口，yt-dlp 和 Deno 各自最新的那一版。
+// 视频下载工具去哪下（YouTubeTools，YouTube这条线第 08 张）：问 GitHub 的发布接口，yt-dlp 和 Deno 各自最新的那一版。
 // 只认官方仓库的 macOS（Apple 芯片）那一份：yt-dlp 的 yt-dlp_macos（自带解题脚本 yt-dlp-ejs），Deno 的 deno-aarch64-apple-darwin.zip。
 // GitHub 给每个文件写了大小和 sha256（digest），下完照它核对（FileDownload），对不上不用。检查换成本机的假接口，绝不连真的 GitHub。
 struct YouTubeToolReleases: Sendable {

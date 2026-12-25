@@ -192,7 +192,7 @@ actor Transcriber {
                     throw Rejection(status: 410, message: Library.videoGone)
                 }
             case .youtube(let page):
-                // 工具没下好时先下：这一行写在等「下载 YouTube 工具」，进度照下到几成写；下好了清掉
+                // 工具没下好时先下：这一行写在等「下载视频下载工具」，进度照下到几成写；下好了清掉
                 let library = self.library
                 video = try await youtube.fetch(page, into: scratch) { done in
                     try? await library.transcriptionWaiting(job, YouTubeToolsAPI.downloading)
@@ -205,7 +205,7 @@ actor Transcriber {
                 let library = self.library
                 do {
                     video = try await bili.sound(part, seconds: seconds, into: scratch) { done in
-                        try? await library.transcriptionWaiting(job, YouTubeToolsAPI.downloadingForBili)
+                        try? await library.transcriptionWaiting(job, YouTubeToolsAPI.downloading)
                         try? await library.transcriptionProgress(job, done)
                     }
                 } catch let failure as MediaFetcher.Failure where failure.kind == .gone {

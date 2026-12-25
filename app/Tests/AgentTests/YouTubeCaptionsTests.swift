@@ -93,7 +93,7 @@ import Testing
         _ = try await agent.saveTranscribe(url: "http://127.0.0.1:9/v1", key: nil)
         let reply = try await agent.startTranscribe(file: F.videoId)
         #expect(reply.status == 409 && (reply.body["error"].string ?? "").contains("平台字幕"), "\(reply.body)")
-        #expect(try await agent.agent.library.enqueueTranscriptions([1], youtube: true).queued == 0, "YouTube 工具下好了也跳过：视频文字是字幕")
+        #expect(try await agent.agent.library.enqueueTranscriptions([1], youtube: true).queued == 0, "视频下载工具下好了也跳过：视频文字是字幕")
         #expect(try agent.rows("SELECT COUNT(*) FROM transcriptions").first?.first?.integer == 0)
     }
 }

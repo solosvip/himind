@@ -66,8 +66,8 @@ describe('导出整条收藏', () => {
     expect({ ...sent.at(-1), id: web.id }).toEqual(web);
 
     const need = shell.exports.start([7], 'media', '/Users/someone/导出 收藏');
-    receive({ type: 'response', id: sent.at(-1)!.id, status: 412, body: { status: 'rejected', error: '导出 YouTube 视频要先下载 YouTube 工具' } });
-    expect(await need).toEqual({ ok: false, reason: 'tools', message: '导出 YouTube 视频要先下载 YouTube 工具' });
+    receive({ type: 'response', id: sent.at(-1)!.id, status: 412, body: { status: 'rejected', error: '导出 YouTube 视频要先下载视频下载工具' } });
+    expect(await need).toEqual({ ok: false, reason: 'tools', message: '导出 YouTube 视频要先下载视频下载工具' });
     expect(sent.at(-1)).toMatchObject({ body: JSON.stringify({ ids: [7], format: 'media', folder: '/Users/someone/导出 收藏' }) });
   });
 

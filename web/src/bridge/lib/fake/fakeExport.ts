@@ -29,7 +29,7 @@ export interface FakeExportControls {
   failing: number[];
   /** 导视频时记成没导成的原因（null 是照常导好） */
   videoFailure: string | null;
-  /** YouTube 工具没下好：开始时没带 tools 的回 412 */
+  /** 视频下载工具没下好：开始时没带 tools 的回 412 */
   askTools: boolean;
   /** 导的时候回话里带的在下什么、到几成（null 是不带） */
   downloading: ExportStep | null;
@@ -41,7 +41,7 @@ export interface FakeExportControls {
 type Reply = { status: number; body: unknown };
 
 /** 后台说要先下工具的那句（照 YouTubeToolsAPI.needForExport） */
-export const FAKE_EXPORT_TOOLS_NEED = '导出 YouTube 视频要先下载 YouTube 工具（约 80 MB），只下这一次，以后 himind 自己更新';
+export const FAKE_EXPORT_TOOLS_NEED = '导出 YouTube 视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新';
 
 export function fakeExport() {
   const controls: FakeExportControls = {

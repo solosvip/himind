@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 @testable import Agent
 
-// 检查用的假 YouTube 工具（YouTube这条线第 08 张）：假的 GitHub 发布接口和两样工具的下载文件，绝不连真的 GitHub、YouTube，也不碰真的 Chrome。
+// 检查用的假视频下载工具（YouTube这条线第 08 张）：假的 GitHub 发布接口和两样工具的下载文件，绝不连真的 GitHub、YouTube，也不碰真的 Chrome。
 //   /repos/yt-dlp/yt-dlp/releases/latest、/repos/denoland/deno/releases/latest   照 GitHub 的样子写最新版、文件的地址、大小、sha256
 //   /dl/yt-dlp/<版本>、/dl/deno/<版本>                                           下载文件（yt-dlp 是 sh 脚本，Deno 是装着一个 sh 脚本的 zip）
 // 假 yt-dlp：--version 说自己的版本；别的照 mode 文件里写的办，每回的参数一行记进 ran：

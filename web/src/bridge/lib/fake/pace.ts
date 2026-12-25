@@ -17,7 +17,7 @@ const JOBS = {
   transcribe: [400, '转文字：排着 → 在转 → 转好；接着校对的，再排着校对 → 在校对 → 校对好'],
   translateTranscript: [400, '翻译文字稿：问模型 → 翻好'],
   videoDownload: [400, '另下一档视频：在下 → 下好'],
-  youtubeTools: [300, '下 YouTube 工具：0 → 35% → 70% → 下好'],
+  youtubeTools: [300, '下视频下载工具：0 → 35% → 70% → 下好'],
   mediaFiles: [600, '单独下载图片、视频：排着 → 下好'],
   translate: [300, '翻译推文、评论：问模型 → 翻好'],
   export: [300, '导出：一步一条'],

@@ -6,7 +6,7 @@ import Testing
 // 哔哩哔哩的视频下到本机（哔哩哔哩这条线第 06 张）两边对着的样例（app/Tests/Samples/WindowMessages.json）：没下成的详情带着原因、
 // 要先下工具的那句话、答应了带 tools 再来一回的下载和补下载；第 08 张加了没带来字幕的原因、这一集的地址，和转写时的那几句。网页那边是 mediaProtocol、mediaFilesProtocol、backfillProtocol、youtubeToolsProtocol 的测试。
 extension WindowMessageSamplesTests {
-    @Test("哔哩哔哩的视频（哔哩哔哩这条线第 06 张）：没下成的详情写着原因，和样例一样；要先下工具的那句话网页照它认（防：两边改得不一样，网页说成 YouTube 工具）")
+    @Test("哔哩哔哩的视频（哔哩哔哩这条线第 06 张）：没下成的详情写着原因，和样例一样；要先下工具的那句话网页照它认（防：两边改得不一样，网页认不出是哪种视频要用）")
     func biliVideo() throws {
         let media = MediaDetail.Video(
             id: 17, summary: "从认识刨子开始", play: "", ratio: .init(width: 1920, height: 1080), file: "2.mp4", state: .failed, error: "需要大会员才能观看"
@@ -23,7 +23,7 @@ extension WindowMessageSamplesTests {
         #expect(try written(media) == json(sample("biliMediaUncaptioned")))
         #expect(try WindowAPI.decoder.decode(MediaDetail.Video.self, from: WindowAPI.encoder.encode(media)) == media)
         #expect(try sample("biliTranscribeNeed") as? String == YouTubeToolsAPI.needToTranscribeBili)
-        #expect(try sample("biliToolsDownloading") as? String == YouTubeToolsAPI.downloadingForBili)
+        #expect(try sample("waitingForTools") as? String == YouTubeToolsAPI.downloading)
         #expect(BridgeMessage.parse(try sample("webToShell", "startManyTranscribeTools"))
             == .request(id: 991, method: "POST", path: TranscribeAPI.startMany, body: #"{"ids":[7],"tools":true}"#))
     }

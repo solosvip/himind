@@ -1,6 +1,6 @@
 import Foundation
 
-// 用 YouTube 工具里的 yt-dlp 下 YouTube 视频的几档（YouTube这条线第 08 张转写时下声音、第 09 张导出时下画面和声音），跑 JavaScript 交给 Deno。
+// 用视频下载工具里的 yt-dlp 下 YouTube 视频的几档（YouTube这条线第 08 张转写时下声音、第 09 张导出时下画面和声音），跑 JavaScript 交给 Deno。
 // 先不带登录下；YouTube 说要登录（证明不是机器人）再借 Chrome 里的登录（--cookies-from-browser chrome，2026-12-17 用户在问答台选的；
 // 头一回 macOS 会问能不能读「Chrome Safe Storage」），后面那几档直接带登录。
 // 别的错先看一回有没有新版 yt-dlp（YouTube 常改，旧的就下不了），上回看是一小时以前的才看，换了新版再试一回（一回只换一次）。
@@ -19,7 +19,7 @@ struct YouTubeDownload: Sendable {
     }
 
     /// 照顺序下几档；what 是下的什么（「视频」「视频的声音」，错的时候照它说）。
-    /// toolsProgress 是 YouTube 工具还没下好、先下工具时的进度；progress 是这几档一起下到几成
+    /// toolsProgress 是视频下载工具还没下好、先下工具时的进度；progress 是这几档一起下到几成
     func fetch(_ page: String, _ parts: [Part], what: String, toolsProgress: @escaping @Sendable (Double) async -> Void = { _ in },
                progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
         var paths = try await tools.prepare(onProgress: toolsProgress)
@@ -70,7 +70,7 @@ struct YouTubeDownload: Sendable {
             case .gone: return Rejection(status: 410, message: Library.videoGone)
             case .login: return Rejection(status: 502, message: "YouTube 要求登录才能下载：请在 Chrome 里登录 YouTube 后重试")
             case .cookies: return Rejection(status: 502, message: "读不到 Chrome 里的 YouTube 登录：\(text)")
-            case .other: return Rejection(status: 502, message: "YouTube 工具没能下载\(what)：\(text)")
+            case .other: return Rejection(status: 502, message: "视频下载工具没能下载\(what)：\(text)")
             }
         }
     }

@@ -5,11 +5,11 @@ import { BILI_TOOLS_NEED } from '../../bridge';
 import { askConfirm } from '../../parts';
 
 export function askTools(said: string, then: '下载' | '导出'): Promise<boolean> {
-  const [site, tool, title] = said === BILI_TOOLS_NEED ? ['哔哩哔哩', '视频下载工具', '先下载视频下载工具？'] : [' YouTube ', ' YouTube 工具', '先下载 YouTube 工具？'];
+  const site = said === BILI_TOOLS_NEED ? '哔哩哔哩' : ' YouTube ';
   return askConfirm({
-    title,
+    title: '先下载视频下载工具？',
     facts: [['大小', '约 80 MB']],
-    detail: `${then}${site}视频前需下载${tool}。只需下载一次，之后 himind 会自动更新。`,
+    detail: `${then}${site}视频前需下载视频下载工具。只需下载一次，之后 himind 会自动更新。`,
     confirmLabel: then === '导出' ? '下载并导出' : '下载',
     tone: 'choice',
   });

@@ -3,7 +3,7 @@ import Shared
 import Testing
 @testable import Agent
 
-// 没有字幕的 YouTube 视频转文字（YouTube这条线第 08 张）：先下 YouTube 工具（用户答应了才下），用 yt-dlp 临时下这条的声音，转完删掉。
+// 没有字幕的 YouTube 视频转文字（YouTube这条线第 08 张）：先下视频下载工具（用户答应了才下），用 yt-dlp 临时下这条的声音，转完删掉。
 // 假的 GitHub、假 yt-dlp（FakeYouTubeTools）、假的语音识别服务（FakeAIServer），不连真的 GitHub、YouTube，不碰真的 Chrome。
 // 防：没答应就下工具；一上来就借 Chrome 的登录、要登录了也不借；有字幕的被拿去另转；YouTube 改了以后一直下不了（不看新版）；
 // 换新版下到一半、校验码不对时把能用的旧版弄坏；几条一起转写时替用户下工具。
@@ -30,7 +30,7 @@ import Testing
             if now.state != .downloading { return now }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("\(Patience.ranOut) YouTube 工具下完")
+        Issue.record("\(Patience.ranOut) 视频下载工具下完")
         return try await status(agent)
     }
 
@@ -174,7 +174,7 @@ import Testing
         #expect(try await agent.startTranscribe(file: F.videoId, tools: true).status == 200)
         await agent.agent.transcriber.idle()
         let failed = try await Self.transcript(agent)
-        #expect(failed?.state == .failed && (failed?.error ?? "").contains("YouTube 工具下载失败"), "\(String(describing: failed))")
+        #expect(failed?.state == .failed && (failed?.error ?? "").contains("视频下载工具下载失败"), "\(String(describing: failed))")
         let status = try await Self.status(agent)
         #expect(status.state == .failed && status.error != nil)
 

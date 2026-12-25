@@ -1,4 +1,4 @@
-// 假外框照后台的样子管 YouTube 工具（app/Sources/Agent/YouTubeTools/YouTubeTools.swift，YouTube这条线第 08 张）：
+// 假外框照后台的样子管视频下载工具（app/Sources/Agent/YouTubeTools/YouTubeTools.swift，YouTube这条线第 08 张）：
 // 一开始没下（missing）。设置里点「下载」、详情里答应了再点「转写」都开始下：一截一截走（35% → 70% → 下好；
 // 要停在哪一截：pace.ts 的 youtubeTools）；failure 写了就当没下成（头一回是 failed，已经下好的检查更新没成是 ready 带 error）。
 // 点「检查更新」：先停一截「正在检查更新」（progress 0），newer 写了就照下一回换成它，没写照旧、只刷新看过的时间。
@@ -18,7 +18,7 @@ type Status = { state: 'missing' | 'downloading' | 'ready' | 'failed'; progress:
 
 export const FAKE_YOUTUBE_TOOLS = { ytdlp: '2026.12.12', deno: '2.9.9' };
 /** 点「转写」时要先下（和后台 YouTubeToolsAPI.need 一样） */
-export const FAKE_YOUTUBE_TOOLS_NEED = '转写 YouTube 视频要先下载 YouTube 工具（约 80 MB），只下这一次，以后 himind 自己更新';
+export const FAKE_YOUTUBE_TOOLS_NEED = '转写 YouTube 视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新';
 const PATH = '/v1/youtube-tools';
 
 export function fakeYouTubeTools(online: () => boolean) {

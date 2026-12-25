@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-// YouTube 工具的接口（YouTube这条线第 08 张，Shared 的 YouTubeToolsAPI）：设置里那一行问下好没有、在下到几成、各是哪一版；
+// 视频下载工具的接口（YouTube这条线第 08 张，Shared 的 YouTubeToolsAPI）：设置里那一行问下好没有、在下到几成、各是哪一版；
 // 点「下载」「检查更新」开始了就回，进度再问。只收不带 Origin 的（窗口经外框转过来）。
 struct YouTubeToolsRoutes: Sendable {
     let tools: YouTubeTools

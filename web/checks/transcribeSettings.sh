@@ -5,7 +5,7 @@
 # 在窗口里改服务不动它；转完整理（第 05 张）默认关着、打开存上、没分模型时说去功能分配选、分了说整理稿在上；
 # 外文的转完翻成中文（待定第 29 张）默认关着、在整理下面、打开存上、写用哪个模型翻、不用模型时说去功能分配选；改回先不转；
 # 本机模型（第 03 张）写多大、转一分钟约多久，没下好也选得上、说差什么，「下载并使用」一下选上、开始下、下好就能转，关着说去打开；
-# YouTube 工具（YouTube这条线第 08 张）下载、检查更新、更新没成；后台没开点不了。
+# 视频下载工具（YouTube这条线第 08 张）下载、检查更新、更新没成；后台没开点不了。
 # 每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 open_settings_page
@@ -160,14 +160,14 @@ ab eval "$engine.click()" >/dev/null
 ab eval "$A.menuItem('不使用').click()" >/dev/null
 expect "改回先不转（检查自己的准备）" "$G.engine === null && $engine.textContent.includes('不使用')"
 
-# —— YouTube 工具（YouTube这条线第 08 张）：「视频转写」最后一行。没下过写多大、用在哪；点「下载」写下到几成，下好写两样的版本、
+# —— 视频下载工具（YouTube这条线第 08 张）：「视频转写」最后一行。没下过写多大、用在哪；点「下载」写下到几成，下好写两样的版本、
 # 什么时候看过新版，提示条说已下载；「检查更新」没新版说已是最新，有新版换上、说已更新，没成说原因、旧的照样能用；在下、在看新版时按不了
-tools="($T.\$('.settings [data-row=\"YouTube 工具\"] .set-desc')?.textContent ?? '')"
-toolsButton="$T.\$('.settings [data-row=\"YouTube 工具\"] .button')"
+tools="($T.\$('.settings [data-row=\"视频下载工具\"] .set-desc')?.textContent ?? '')"
+toolsButton="$T.\$('.settings [data-row=\"视频下载工具\"] .button')"
 YT=window.__fakeShell.video.youtubeTools
-expect "最后一行是「YouTube 工具」：没下过写多大、用在哪，按钮「下载」（防：不知道转 YouTube 要它、多大）" \
-  "$tools === '未下载 · 约 80 MB · 用于转写无字幕的 YouTube 视频' && $toolsButton?.textContent === '下载' \
-   && [...$group.querySelectorAll('.set-row')].at(-1)?.dataset.row === 'YouTube 工具'"
+expect "最后一行是「视频下载工具」：没下过写多大、用在哪，按钮「下载」（防：不知道下哔哩哔哩、转 YouTube 要它，多大）" \
+  "$tools === '未下载 · 约 80 MB · 用于下载和转写哔哩哔哩、YouTube 的视频' && $toolsButton?.textContent === '下载' \
+   && [...$group.querySelectorAll('.set-row')].at(-1)?.dataset.row === '视频下载工具'"
 # 停在下到 70% 那一截：开头一步、35% 一步先放过去
 stop_at_70="$pace.hold('youtubeTools'); $pace.step('youtubeTools'); $pace.step('youtubeTools')"
 ab eval "$stop_at_70; $toolsButton.click()" >/dev/null
@@ -175,24 +175,24 @@ expect "点「下载」：叫后台下，这一行写下到几成，按钮按不
   "JSON.stringify($YT.asked) === '[\"download\"]' && $tools === '正在下载 70%' && $toolsButton.disabled"
 ab eval "$pace.release('youtubeTools')" >/dev/null
 expect "下好了：写两样的版本、刚刚看过新版，提示条说已下载，按钮换成「检查更新」" \
-  "$tools === 'yt-dlp 2026.12.12 · Deno 2.9.9 · 刚刚已检查更新' && $A.last() === 'YouTube 工具已下载' \
+  "$tools === 'yt-dlp 2026.12.12 · Deno 2.9.9 · 刚刚已检查更新' && $A.last() === '视频下载工具已下载' \
    && $toolsButton.textContent === '检查更新' && !$toolsButton.disabled"
 ab eval "$toolsButton.click()" >/dev/null
 expect "点「检查更新」、没有新版：提示条说已是最新，版本不变（防：没新版也不说一声，像没点上）" \
-  "$A.last() === 'YouTube 工具已是最新版本' && $tools.startsWith('yt-dlp 2026.12.12 · Deno 2.9.9 · ')"
+  "$A.last() === '视频下载工具已是最新版本' && $tools.startsWith('yt-dlp 2026.12.12 · Deno 2.9.9 · ')"
 ab eval "$stop_at_70; $YT.newer = { ytdlp: '2026.12.20', deno: '2.9.9' }; $toolsButton.click()" >/dev/null
 expect "有新版：换的时候写更新到几成、按不了" "$tools === '正在更新 70%' && $toolsButton.disabled"
 ab eval "$pace.release('youtubeTools')" >/dev/null
-expect "换好了：写新的版本，提示条说已更新到最新版本" "$tools.startsWith('yt-dlp 2026.12.20 · Deno 2.9.9 · ') && $A.last() === 'YouTube 工具已更新到最新版本'"
+expect "换好了：写新的版本，提示条说已更新到最新版本" "$tools.startsWith('yt-dlp 2026.12.20 · Deno 2.9.9 · ') && $A.last() === '视频下载工具已更新到最新版本'"
 ab eval "$YT.failure = '无法连接 GitHub'; $toolsButton.click()" >/dev/null
 expect "检查更新没成：提示条说原因，这一行写更新失败、悬停说明是原因，旧的照样写着（防：没成就说下载失败、以为转不了）" \
   "$A.last() === '检查更新失败：无法连接 GitHub' && $tools === 'yt-dlp 2026.12.20 · Deno 2.9.9 · 更新失败，下次使用时重试' \
-   && $T.\$('.settings [data-row=\"YouTube 工具\"] .set-desc span')?.title === '无法连接 GitHub'"
+   && $T.\$('.settings [data-row=\"视频下载工具\"] .set-desc span')?.title === '无法连接 GitHub'"
 ab eval "$YT.failure = null" >/dev/null
 
 # —— 后台没开：都点不了
 ab eval "window.__fakeShell.setOnline(false)" >/dev/null
-expect "后台没开：用什么转、开始时机、转完整理、转完翻译、设置、YouTube 工具 都点不了" \
+expect "后台没开：用什么转、开始时机、转完整理、转完翻译、设置、视频下载工具 都点不了" \
   "$engine.disabled && $when.disabled && $tidy.disabled && $translate.disabled && $setup.disabled && $toolsButton.disabled"
 ab eval "window.__fakeShell.setOnline(true)" >/dev/null
 expect "后台回来：又能点了" "!$engine.disabled && !$when.disabled && !$setup.disabled"

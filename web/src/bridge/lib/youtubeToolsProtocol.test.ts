@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import { createShell } from './shell';
-import { BILI_TOOLS_DOWNLOADING, BILI_TOOLS_NEED, BILI_TRANSCRIBE_NEED } from './youtubeToolsProtocol';
+import { BILI_TOOLS_NEED, BILI_TRANSCRIBE_NEED, TOOLS_DOWNLOADING } from './youtubeToolsProtocol';
 import { parseYouTubeTools, waitsForTools, YOUTUBE_TOOLS_NEED_STATUS } from './youtubeToolsProtocol';
 
-// YouTube 工具（YouTube这条线第 08 张）：照 app/Tests/Samples/WindowMessages.json 核对读得懂、发出去的一样
+// 视频下载工具（YouTube这条线第 08 张）：照 app/Tests/Samples/WindowMessages.json 核对读得懂、发出去的一样
 // （后台那边是 ShellTests/YouTubeToolsSamplesTests、AgentTests/YouTubeTranscribeTests）
 
 function shellWithWire() {
@@ -14,7 +14,7 @@ function shellWithWire() {
   return { shell, sent, answer: (status: number, body: unknown) => receive({ type: 'response', id: sent.at(-1)!.id, status, body }) };
 }
 
-describe('YouTube 工具（YouTube这条线第 08 张）', () => {
+describe('视频下载工具（YouTube这条线第 08 张）', () => {
   test('状态读得懂：下好的带两样的版本和上回看新版的时间，在下的带几成，换新版没成的带原因；写错了读不懂', () => {
     expect(parseYouTubeTools(samples.youtubeTools)).toEqual({
       state: 'ready',
@@ -52,7 +52,7 @@ describe('YouTube 工具（YouTube这条线第 08 张）', () => {
   test('点「转写」后台回 412 是 tools（详情问一句要不要先下）；别的接口回 412 照原话', async () => {
     const { shell, answer } = shellWithWire();
     const need = shell.transcribe.start(7, 'fakeVid0001');
-    answer(YOUTUBE_TOOLS_NEED_STATUS, { status: 'rejected', error: '转写 YouTube 视频要先下载 YouTube 工具（约 80 MB），只下这一次，以后 himind 自己更新' });
+    answer(YOUTUBE_TOOLS_NEED_STATUS, { status: 'rejected', error: '转写 YouTube 视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新' });
     expect(await need).toMatchObject({ ok: false, reason: 'tools' });
     // 下载、补下载、导出的里面有哔哩哔哩的视频时也是（哔哩哔哩这条线第 06 张）；那句话和后台说的一字不差，网页照它认是哪种视频要用
     expect(BILI_TOOLS_NEED).toBe(samples.biliToolsNeed);
@@ -74,7 +74,7 @@ describe('YouTube 工具（YouTube这条线第 08 张）', () => {
     expect(await many).toEqual({ ok: false, reason: 'tools', message: BILI_TRANSCRIBE_NEED });
     void shell.transcribe.startMany([7], true);
     expect({ ...sent.at(-1)!, id: 991 }).toEqual(samples.webToShell.startManyTranscribeTools);
-    expect([BILI_TRANSCRIBE_NEED, BILI_TOOLS_DOWNLOADING]).toEqual([samples.biliTranscribeNeed, samples.biliToolsDownloading]);
-    expect(['下载 YouTube 工具', samples.biliToolsDownloading, '建立索引'].map(waitsForTools)).toEqual([true, true, false]);
+    expect([BILI_TRANSCRIBE_NEED, TOOLS_DOWNLOADING]).toEqual([samples.biliTranscribeNeed, samples.waitingForTools]);
+    expect([samples.waitingForTools, '建立索引'].map(waitsForTools)).toEqual([true, false]);
   });
 });

@@ -167,7 +167,7 @@ public enum TranscribeAPI {
         public var id: Int64
         /// 视频/ 里的文件名（ItemDetail 里 video.file）
         public var file: String
-        /// 声音要临时下的（没有字幕的 YouTube 视频、没下到本机的哔哩哔哩视频）：用户答应了先下 YouTube 工具（YouTubeToolsAPI）是 true；别的不写。只有点「转写」看它，整理、翻译不收
+        /// 声音要临时下的（没有字幕的 YouTube 视频、没下到本机的哔哩哔哩视频）：用户答应了先下视频下载工具（YouTubeToolsAPI）是 true；别的不写。只有点「转写」看它，整理、翻译不收
         public var tools: Bool?
         public init(id: Int64, file: String, tools: Bool? = nil) {
             self.id = id

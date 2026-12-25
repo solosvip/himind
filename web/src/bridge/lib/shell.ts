@@ -65,7 +65,7 @@ export type { TakeFile, Transport } from './transport';
 export type Result<T> =
   | { ok: true; value: T }
   /** offline：后台没开；gone：位置用的那一条已经没有了（撤销时是这一步撤过了、记不住了）；failed：后台开着但这次没要到（回了错、格式对不上）；
-   * unset：没设好、出「去设置」；tools：要先下 YouTube 工具（点「转写」、导出 YouTube 视频，YouTube这条线第 08、09 张） */
+   * unset：没设好、出「去设置」；tools：要先下视频下载工具（点「转写」、导出 YouTube 视频，YouTube这条线第 08、09 张） */
   | { ok: false; reason: 'offline' | 'gone' | 'failed' | 'unset' | 'tools'; message: string };
 
 /** 列表的一段从哪里取（WindowAPI.items）：不写是最新的一段 */
@@ -289,7 +289,7 @@ export function createShell(transport: Transport): WindowShell {
     if (status === NO_MODEL_STATUS && (path === TRANSLATE_PATH || path === TRANSCRIPT_TRANSLATE_PATH)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择翻译模型' };
     if (status === NO_MODEL_STATUS && INTROS_PATHS.includes(path)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择生成中文介绍的模型' };
     if (status === NO_MODEL_STATUS && COVERS_PATHS.includes(path)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择图片生成模型' };
-    // 转文字：点「转写」、几条一起转（第 04 张）没设好用什么转，点「校对」（第 05 张）没给「校对」分模型，都出「去设置」；没下 YouTube 工具的问一句
+    // 转文字：点「转写」、几条一起转（第 04 张）没设好用什么转，点「校对」（第 05 张）没给「校对」分模型，都出「去设置」；没下视频下载工具的问一句
     const refused = transcribeRefused(path, status, errorText(body));
     if (refused) return refused;
     if (status === 410 && path === UNDO_PATH) return { ok: false, reason: 'gone', message: errorText(body) ?? '这一步已撤销' };

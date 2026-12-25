@@ -6,8 +6,8 @@ import Foundation
 // 都不写回资料库，收藏本身一个字节不改。一次只导一批：几条一起导时要从网上下的照「慢慢下」的速度（同一网站隔 1～3 秒），能取消。
 // 导出一个视频的一档（下载与导出第 04 张，视频上右键、播放器「⋯」的「导出视频 ▸」）也走这里：format 是 video，导成选的文件夹里一个 MP4；
 // 资料库里存着的正好是这一档的原样拷，不是的从 X 取那一档，取来的不放进资料库。
-// YouTube 的视频不下进资料库（YouTube这条线第 09 张）：导出整条时用 YouTube 工具现下一份（最高 1080p 的 mp4），和别的视频一样放进 视频/。
-// YouTube 工具还没下好、请求里没写 tools: true 时回 YouTubeToolsAPI.needStatus，网页问一句，答应了带 tools: true 再开始一回；
+// YouTube 的视频不下进资料库（YouTube这条线第 09 张）：导出整条时用视频下载工具现下一份（最高 1080p 的 mp4），和别的视频一样放进 视频/。
+// 视频下载工具还没下好、请求里没写 tools: true 时回 YouTubeToolsAPI.needStatus，网页问一句，答应了带 tools: true 再开始一回；
 // 现下的时候 step 写在下什么、到几成（先下工具的也写），任务条照它写。
 // 网页那边照同一份写（web/src/bridge），样例在 app/Tests/Samples/WindowMessages.json。
 public enum ExportAPI {
@@ -52,7 +52,7 @@ public enum ExportAPI {
         public var folder: String
         /// format 是 video 时导哪个视频的哪一档
         public var video: Video?
-        /// 用户答应了先下 YouTube 工具（导的里面有 YouTube 视频、工具还没下好时才看它）
+        /// 用户答应了先下视频下载工具（导的里面有 YouTube 视频、工具还没下好时才看它）
         public var tools: Bool?
         /// 导出时现下的 YouTube 视频要几 p（「导出 ▸ 视频 ▸」下一级挑的，YouTube这条线第 10 张）；不写照 1080，没有这么清楚的挑不超过它里最清楚的
         public var lines: Int?
@@ -90,7 +90,7 @@ public enum ExportAPI {
         public var saved: [String]
         /// 哪几条没导成、为什么（收藏不在了、写不进文件夹；视频原网站没有了、连不上）；都成了是空的
         public var failures: [String]
-        /// 正在下的要等一会儿的那一样（YouTube 工具、YouTube 视频）和到几成；没在下是 nil
+        /// 正在下的要等一会儿的那一样（视频下载工具、YouTube 视频）和到几成；没在下是 nil
         public var step: Step?
 
         public init(phase: Phase, format: Format? = nil, folder: String? = nil, total: Int = 0, done: Int = 0, missing: Int = 0,
@@ -107,7 +107,7 @@ public enum ExportAPI {
         }
     }
 
-    /// 导一条时现下的那一样：what 是 tools（先下 YouTube 工具）、video（YouTube 视频）或 convert（1080p 以上的转格式，第 10 张），progress 是 0～1
+    /// 导一条时现下的那一样：what 是 tools（先下视频下载工具）、video（YouTube 视频）或 convert（1080p 以上的转格式，第 10 张），progress 是 0～1
     public struct Step: Codable, Sendable, Equatable {
         public enum What: String, Codable, Sendable, CaseIterable {
             case tools

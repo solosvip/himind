@@ -27,6 +27,7 @@ describe('设置有哪几页', () => {
     expect(names('iPhone')).toEqual(['收集']);
     expect(names('BotFather')).toEqual(['收集']);
     expect(names('夜里')).toEqual(['AI 功能']);
+    expect(names('下载工具')).toEqual(['AI 功能']);
     expect(names('收藏原因')).toEqual(['AI 功能']);
     // GitHub 星标也有一把只读密钥（GitHub这条线第 07 张）
     expect(names('密钥')).toEqual(['收集', '模型']);

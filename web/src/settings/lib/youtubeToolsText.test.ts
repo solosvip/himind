@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { YouTubeToolsStatus } from '../../bridge';
 import { toolsDone, toolsRow } from './youtubeToolsText';
 
-// 设置「视频转写」里「YouTube 工具」那一行（YouTube这条线第 08 张）：说明和按钮照下好没有写，做完时提示条说结果
+// 设置「视频转写」里「视频下载工具」那一行（YouTube这条线第 08 张）：说明和按钮照下好没有写，做完时提示条说结果
 
 const at = new Date('2026-12-18T05:30:00Z');
 const tools = (more: Partial<YouTubeToolsStatus>): YouTubeToolsStatus => ({
@@ -17,7 +17,7 @@ const tools = (more: Partial<YouTubeToolsStatus>): YouTubeToolsStatus => ({
 const ready = tools({ state: 'ready', ytdlp: '2026.12.12', deno: '2.9.9', checkedAt: '2026-12-18T02:30:00Z' });
 
 test('没下过写多大、用在哪，点「下载」；在下写几成、按不了；没下成写原因、点「重试」', () => {
-  expect(toolsRow(tools({}), null, at)).toEqual({ desc: '未下载 · 约 80 MB · 用于转写无字幕的 YouTube 视频', button: '下载', action: 'download' });
+  expect(toolsRow(tools({}), null, at)).toEqual({ desc: '未下载 · 约 80 MB · 用于下载和转写哔哩哔哩、YouTube 的视频', button: '下载', action: 'download' });
   expect(toolsRow(tools({ state: 'downloading', progress: 0.42 }), null, at)).toMatchObject({ desc: '正在下载 42%', action: null });
   expect(toolsRow(tools({ state: 'failed', error: '无法连接 GitHub' }), null, at)).toMatchObject({ desc: '下载失败：无法连接 GitHub', button: '重试', action: 'download' });
 });
@@ -40,9 +40,9 @@ test('读不到时说原因、按不了（防：没读到就让点「下载」�
 
 test('点了以后做完：头一回下好、没下成、换了新版、已是最新、看新版没成各说一句；还在做不说', () => {
   expect(toolsDone(tools({}), tools({ state: 'downloading' }))).toBeNull();
-  expect(toolsDone(tools({}), ready)).toEqual({ text: 'YouTube 工具已下载', alert: false });
-  expect(toolsDone(tools({}), tools({ state: 'failed', error: '无法连接 GitHub' }))).toEqual({ text: 'YouTube 工具下载失败：无法连接 GitHub', alert: true });
-  expect(toolsDone(ready, { ...ready, ytdlp: '2026.12.20' })).toEqual({ text: 'YouTube 工具已更新到最新版本', alert: false });
-  expect(toolsDone(ready, ready)).toEqual({ text: 'YouTube 工具已是最新版本', alert: false });
+  expect(toolsDone(tools({}), ready)).toEqual({ text: '视频下载工具已下载', alert: false });
+  expect(toolsDone(tools({}), tools({ state: 'failed', error: '无法连接 GitHub' }))).toEqual({ text: '视频下载工具下载失败：无法连接 GitHub', alert: true });
+  expect(toolsDone(ready, { ...ready, ytdlp: '2026.12.20' })).toEqual({ text: '视频下载工具已更新到最新版本', alert: false });
+  expect(toolsDone(ready, ready)).toEqual({ text: '视频下载工具已是最新版本', alert: false });
   expect(toolsDone(ready, { ...ready, error: '无法连接 GitHub' })).toEqual({ text: '检查更新失败：无法连接 GitHub', alert: true });
 });
