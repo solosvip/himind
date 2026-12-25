@@ -3,11 +3,11 @@
 // 在导的时候隔一会儿问一次导到哪了（侧栏底下的任务条照它画进度、能取消，app 的 TaskFoot）；看着它从「在导」变成导完、取消了，
 // 右下角出一句（exportNote），能点开导好的。窗口关了后台照样导，再开时接着画进度。
 // 一次只导一批，记在这里一份（和导出放哪一样），列表、详情、任务条都来这里要，不用从最外层一层层递下去。
-// 导的里面有 YouTube 视频、YouTube 工具还没下（YouTube这条线第 09 张）：后台不开始、说要先下，问一句，答应了带上 tools 再开始一回。
+// 导的里面有 YouTube 视频、没下到本机的哔哩哔哩视频，下载工具还没下（YouTube这条线第 09 张）：后台不开始、说要先下，问一句，答应了带上 tools 再开始一回。
 import { useSyncExternalStore } from 'react';
 import type { ExportFormat, ExportPlace, ExportState, ExportVideo, ItemExportFormat, Result, WindowShell } from '../../bridge';
 import { showToast } from '../../parts';
-import { askExportTools } from './askExportTools';
+import { askTools } from './askTools';
 import { exportNote } from './exportNote';
 import { fellBackText, placeExport, placeName } from './exportPlace';
 
@@ -69,7 +69,7 @@ async function begin(ids: readonly number[], format: ExportFormat, purpose: 'ite
   if (!placed) return;
   let started = await shell.exports.start(ids, format, placed.path, video, false, lines);
   if (!started.ok && started.reason === 'tools') {
-    if (!(await askExportTools())) return;
+    if (!(await askTools(started.message, '导出'))) return;
     started = await shell.exports.start(ids, format, placed.path, video, true, lines);
   }
   if (!started.ok) return void showToast(failed(started), { icon: 'alert' });

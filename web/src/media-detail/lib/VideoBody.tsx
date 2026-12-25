@@ -7,7 +7,8 @@
 // 资料库记着的平台视频（抖音）的文字稿是转文字转出来的（抖音这条线第 07 张，transcript 模块的 TranscriptSection）：没转的点「转写」，
 // 转到哪了跟着详情变，转好了是整份（校对稿｜时间线），点时间从那一秒放；本机的视频也一样（声音取自收进来的那份），原型样例照旧一句一句。
 // 播放区：本机的文件、后台给了能放的地址的平台视频（抖音）用 himind 自己的播放器放（player 模块，按视频自己的比例）；
-// 别的平台视频先放封面，点了用浏览器打开原视频播。本机的文件后台给不出（被移走、删掉了，或后台没开）时放封面，点了说为什么播不了；
+// 别的平台视频先放封面，点了用浏览器打开原视频播；哔哩哔哩的下到本机以后也用 himind 自己的播放器放（哔哩哔哩这条线第 06 张），
+// 没下时封面上右键能下载，在下、没下成、原视频没有了各在封面和信息行下面写明（MissingVideo）。本机的文件后台给不出（被移走、删掉了，或后台没开）时放封面，点了说为什么播不了；
 // 苹果系统放不了的格式，播放区写明、下面一颗「用默认程序打开」。本机视频的原件就是资料库里唯一一份，不给下载、删除、导出那几项。
 // 文字稿点一句：本机的跳到那里接着播；平台的用浏览器打开、从那一句开始（YouTube、哔哩哔哩认网址里的时间，抖音从头）。
 // YouTube（YouTube这条线第 05 张）：后台给了嵌着放的地址（本机中转页）的，播放区嵌 YouTube 官方的播放器直接放（YouTubeFrame），
@@ -23,6 +24,7 @@ import { exportItems } from '../../media-files';
 import { VideoPlayer } from '../../player';
 import { dateText } from '../../shared';
 import type { Source } from '../../sources';
+import { MissingVideo } from './MissingVideo';
 import { openFile } from './openFile';
 import { useMedia } from './useMedia';
 import { useVideoFile } from './useVideoFile';
@@ -89,7 +91,9 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
   const dragged = (withIcon: boolean): MenuEntry[] =>
     local ? [{ label: '导出视频', ...(withIcon ? { icon: 'export' as const } : {}), onSelect: () => exportItems([item], 'media') }] : [];
   const restore = useVideoRestore(item.id, media?.play ?? null, media?.file ?? null, media?.backup ?? null);
-  const act = useTranscribeActions(shell, item.id, Boolean(media?.file), onSettings);
+  // 哔哩哔哩的视频文字还没接（哔哩哔哩这条线第 08 张）：没有字时文字稿那一块整个不摆
+  const mute = source?.id === 'bili';
+  const act = useTranscribeActions(shell, item.id, Boolean(media?.file) && !mute, onSettings);
   const seek = (second: number) => {
     const v = video.current;
     if (!v) {
@@ -155,19 +159,26 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
             <span className="vd-cap vd-src">本机文件</span>
             {duration && <span className="vd-cap vd-dur">{duration}</span>}
           </button>
+        ) : saved?.state === 'gone' ? (
+          // 原视频没有了：只剩封面，不画播放钮、不写在线播放，点了也是打不开的页面
+          <div className="vd-poster" data-gone="" onContextMenu={saved.onContextMenu}>
+            <Picture src={facts?.cover?.src ?? null} edge={false} />
+            {duration && <span className="vd-cap vd-dur">{duration}</span>}
+          </div>
         ) : (
           <button
             type="button"
             className="vd-poster part-focus"
             data-phase={embed ? youtube.phase : undefined}
             onClick={() => (embed && youtube.phase === 'offline' ? youtube.retry() : shell.openLink(item.url))}
+            onContextMenu={saved?.onContextMenu}
             data-tip={embed && youtube.phase === 'offline' ? '再试一次' : '在浏览器打开原视频播放'}
           >
             <Picture src={facts?.cover?.src ?? null} edge={false} />
             <span className="vd-play">
               <Icon name="play" size="xl" />
             </span>
-            <span className="vd-cap vd-src">{posterCaption(embed ? youtube.phase : null, source?.name ?? '')}</span>
+            <span className="vd-cap vd-src">{saved?.state === 'pending' ? '正在下载' : posterCaption(embed ? youtube.phase : null, source?.name ?? '')}</span>
             {duration && <span className="vd-cap vd-dur">{duration}</span>}
           </button>
         )}
@@ -193,13 +204,14 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
           <Facts lead parts={[source?.name, `收藏于 ${day}`, duration && `时长 ${duration}`]} />
         </div>
       )}
+      {saved && media && !media.play && <MissingVideo state={saved.state} reason={media.file?.error ?? null} onRetry={saved.download} />}
       {summary && (
         <p className="vd-sum" data-content="">
           {summary}
         </p>
       )}
       {text?.after}
-      {media?.file ? (
+      {media?.file && !mute ? (
         <div className="vd-trans">
           <TranscriptSection
             key={item.id}
@@ -211,8 +223,7 @@ export function VideoBody({ item, shell, source, onAuthor, onSettings, text }: V
             clock={clock}
           />
         </div>
-      ) : media && !(source?.id === 'bili' && media.lines.length === 0) && (
-        // 哔哩哔哩的视频还没接下载、视频文字（哔哩哔哩这条线第 06、08 张）：没有字时这一块整个不摆，免得说成「本地语音识别未就绪」
+      ) : media && !(mute && media.lines.length === 0) && (
         <section className="vd-trans">
           <h2>文字稿</h2>
           {media.lines.length > 0 ? (

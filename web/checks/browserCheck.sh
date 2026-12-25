@@ -16,6 +16,7 @@
 #   xhsVideo.sh 再打开一遍：小红书的视频笔记（卡片右下角写时长；点开是视频、形状照视频比例、整个露在详情里；播放器上下载、导出、删除已下载的；点了放）
 #     （小红书这条线第 06 张），详情里的文字稿（第 08 张）
 #   douyinVideo.sh 再打开一遍：抖音视频详情的播放器上下载、导出、删除已下载的（抖音这条线第 03 张），详情里的文字稿（第 07 张）
+#   biliVideo.sh 再打开一遍：哔哩哔哩的视频下到本机（先问要不要下工具、在下、没下成写原因能重试、下好了放）（哔哩哔哩这条线第 06 张）
 #   youtubeVideo.sh 再打开一遍：YouTube 视频详情的封面交给浏览器放、字幕当文字稿、点时间交给浏览器（YouTube这条线第 05 张）、
 #     没有字幕的先问要不要下 YouTube 工具再转（第 08 张）；
 #     嵌着放时文字稿跟着放到哪亮、跟着滚、自己滚过就停、「回到正在说的」
@@ -318,7 +319,7 @@ chains=(
   "categories" "media" "settingsFirstLook importOldTweets mediaDownload backfill exportPlace" "readState" "localModels localQueue" "multiSelect"
   "aiModels transcribeSettings" "searchPanel semanticSearch semanticMedia" "longList" "articles" "commandPalette" "authors" "comments" "listBrowse"
   "listRows" "copyPath" "searchAll" "listPage" "tweetDetail" "originalPage" "localTools" "chatgpt" "decisionModels" "imageModels" "sharing" "wordingPage"
-  "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote"
+  "appearance" "timeRail" "startList" "export" "mediaFiles" "translate" "unsorted" "firstRun" "articleText" "categoryIcons" "categoryNote" "biliVideo"
   "subcategories" "autoFiling" "reasons" "finds" "wechatLook" "wechatNote" "stats" "tidy" "pluginGuide" "inbox" "photoWall" "photoOpen" "wallGlide" "xhsVideo"
   "douyinVideo" "douyinPhotos" "youtubeVideo" "knowledge" "knowledgeFirst" "knowledgeTopic knowledgeEdit" "knowledgeMove" "knowledgeWalk" "knowledgeStates"
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"

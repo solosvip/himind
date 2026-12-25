@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import type { Backfill, MediaChoice, Result, WindowShell } from '../../bridge';
 import { Button, showToast, StatusMark } from '../../parts';
+import { startBackfill } from './backfillPrompts';
 import { ACTION_LABEL, backfillLine } from './backfillState';
 import { isEmptyChoice } from './mediaDownload';
 import type { RemoteHandle } from './useRemote';
@@ -21,15 +22,16 @@ export function BackfillRow({ shell, online, backfill, choice }: {
   const line = state ? backfillLine(state, !isEmptyChoice(choice), new Date()) : null;
   if (!line) return null;
 
-  const act = async (run: () => Promise<Result<Backfill>>) => {
+  const act = async (run: () => Promise<Result<Backfill> | null>) => {
     setBusy(true);
     const result = await run();
     setBusy(false);
+    if (!result) return;
     if (result.ok) backfill.set(result.value);
     else showToast(result.reason === 'offline' ? '无法连接后台，操作未完成' : `操作失败：${result.message}`, { icon: 'alert' });
   };
   const click = () => {
-    if (line.action === 'start') void act(() => shell.backfill.start(choice));
+    if (line.action === 'start') void act(() => startBackfill(shell, choice));
     else void act(() => shell.backfill.pause(line.action === 'pause'));
   };
 

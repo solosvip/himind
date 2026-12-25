@@ -51,7 +51,8 @@ export interface LocalMedia {
 export interface BackfillApi {
   state(): Promise<Result<Backfill>>;
   plan(choice: MediaChoice): Promise<Result<BackfillPlan>>;
-  start(choice: MediaChoice): Promise<Result<Backfill>>;
+  /** 要补的里面有哔哩哔哩的视频、下载工具还没下过：reason 是 tools，用户答应了带 tools 再来一回（哔哩哔哩这条线第 06 张） */
+  start(choice: MediaChoice, tools?: boolean): Promise<Result<Backfill>>;
   pause(paused: boolean): Promise<Result<Backfill>>;
   local(choice: MediaChoice): Promise<Result<LocalMedia>>;
   /** singles：单独下载的一起删（不写是留着） */
@@ -70,7 +71,7 @@ export function backfillApi({ get, send }: BackfillWire): BackfillApi {
   return {
     state: () => get(BACKFILL_PATH, [], parseBackfill, '补下载'),
     plan: (choice) => send('POST', BACKFILL_PLAN_PATH, body(choice), parseBackfillPlan, '补下载的数量'),
-    start: (choice) => send('POST', BACKFILL_START_PATH, body(choice), parseBackfill, '补下载'),
+    start: (choice, tools = false) => send('POST', BACKFILL_START_PATH, { ...body(choice), ...(tools ? { tools } : {}) }, parseBackfill, '补下载'),
     pause: (paused) => send('POST', BACKFILL_PAUSE_PATH, { paused }, parseBackfill, '补下载'),
     local: (choice) => send('POST', LOCAL_MEDIA_PATH, body(choice), parseLocalMedia, '已下载的内容'),
     // 留着单独下载的不写 singles（后台不写就是留着），和样例一字不差

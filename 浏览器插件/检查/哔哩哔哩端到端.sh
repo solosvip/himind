@@ -75,6 +75,12 @@ saved = json.load(open(sys.argv[1]))[sys.argv[2]]
 sample = json.load(open(sys.argv[3]))["single"]
 assert saved["source"] == "bili" and saved["action"] == "save" and saved["root"]["id"] == sys.argv[2], ("防：编号对不上", saved["root"])
 assert saved["raw"] == sample["raw"], ("防：交上去的和后台样例不一样", saved["raw"])
+if "kind" in saved["root"]:  # 假后台记着整个请求；真后台只留在内存里，资料库里没有（BiliVideoFileTests 守着）
+    at = lambda id: [f"https://upos-sz-fake.bilivideo.com/upgcxcode/1001/1001_nb2-1-{id}.m4s?mid=7"]
+    want = {"page": 1, "cid": 1001, "accept": [80, 64], "video": [{"id": 80, "codecs": "avc1.640028", "urls": at(30080)}],
+            "audio": [{"id": 30280, "codecs": "mp4a.40.2", "urls": at(30280)}]}
+    assert saved.get("play") == want, ("防：没带上这一集的播放地址，himind 只能用下载工具下", saved.get("play"))
+    print("✓ 哔哩哔哩：这一集的播放地址单独一格交上去，没混进原始数据")
 PY
 print -r -- "✓ 哔哩哔哩：点保存变蓝勾，提示带 UP 主名字；${backend_name}收到的和样例一样（页面上多出来的字段没带）"
 ab eval "document.activeElement?.blur(); true" >/dev/null
@@ -99,6 +105,12 @@ saved = json.load(open(sys.argv[1])).get(sys.argv[2])
 sample = json.load(open(sys.argv[3]))["parts"]
 assert saved, "防：换视频以后点保存，没存上眼前这一条"
 assert saved["raw"] == sample["raw"], ("防：存成上一个视频、第几集记错", saved["raw"])
+if "kind" in saved["root"]:  # 假后台记着整个请求；真后台只留在内存里，资料库里没有（BiliVideoFileTests 守着）
+    at = lambda id: [f"https://upos-sz-fake.bilivideo.com/upgcxcode/2002/2002_nb2-1-{id}.m4s?mid=7"]
+    want = {"page": 2, "cid": 2002, "accept": [80, 64], "video": [{"id": 80, "codecs": "avc1.640028", "urls": at(30080)}],
+            "audio": [{"id": 30280, "codecs": "mp4a.40.2", "urls": at(30280)}]}
+    assert saved.get("play") == want, ("防：带的是上一个视频的播放地址，下成别的视频", saved.get("play"))
+    print("✓ 哔哩哔哩：换视频以后，带的是眼前这一集（第 2 集）的播放地址")
 PY
 print -r -- "✓ 哔哩哔哩：换视频后马上点保存，存下的是眼前这个多集视频（3 集、记着正在看第 2 集）"
 

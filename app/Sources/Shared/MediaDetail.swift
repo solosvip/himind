@@ -34,12 +34,14 @@ public enum MediaDetail {
         /// 本机的视频文件、不知道的是 nil，不写
         public var file: String?
         public var state: ItemDetail.Medium.State?
+        /// 没下成的原因（哔哩哔哩没下到本机就放不了，得说清为什么）；别的时候是 nil，不写
+        public var error: String?
         /// 转文字转到哪了（抖音这条线第 07 张）；没转过、不是资料库记着的视频是 nil，不写
         public var transcript: ItemDetail.Transcript?
         /// 只在备份里的视频、封面（待定第 163 张，和推文详情、图文详情同一份）：打不开的盖替换图和「从备份恢复」；没有是 nil，不写
         public var backup: ItemDetail.Backup?
         public init(id: Int64, summary: String, play: String, embed: String? = nil, ratio: Size?, file: String? = nil,
-                    state: ItemDetail.Medium.State? = nil, transcript: ItemDetail.Transcript? = nil) {
+                    state: ItemDetail.Medium.State? = nil, error: String? = nil, transcript: ItemDetail.Transcript? = nil) {
             self.id = id
             self.summary = summary
             self.play = play
@@ -47,10 +49,11 @@ public enum MediaDetail {
             self.ratio = ratio
             self.file = file
             self.state = state
+            self.error = error
             self.transcript = transcript
         }
 
-        private enum CodingKeys: String, CodingKey { case kind, id, summary, play, embed, ratio, file, state, transcript, backup }
+        private enum CodingKeys: String, CodingKey { case kind, id, summary, play, embed, ratio, file, state, error, transcript, backup }
 
         public init(from decoder: any Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -62,6 +65,7 @@ public enum MediaDetail {
             ratio = try values.decodeIfPresent(Size.self, forKey: .ratio)
             file = try values.decodeIfPresent(String.self, forKey: .file)
             state = try values.decodeIfPresent(ItemDetail.Medium.State.self, forKey: .state)
+            error = try values.decodeIfPresent(String.self, forKey: .error)
             transcript = try values.decodeIfPresent(ItemDetail.Transcript.self, forKey: .transcript)
             backup = try values.decodeIfPresent(ItemDetail.Backup.self, forKey: .backup)
         }
@@ -76,6 +80,7 @@ public enum MediaDetail {
             try values.encodeIfPresent(ratio, forKey: .ratio)
             try values.encodeIfPresent(file, forKey: .file)
             try values.encodeIfPresent(state, forKey: .state)
+            try values.encodeIfPresent(error, forKey: .error)
             try values.encodeIfPresent(transcript, forKey: .transcript)
             try values.encodeIfPresent(backup, forKey: .backup)
         }

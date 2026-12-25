@@ -57,17 +57,17 @@ import Testing
         #expect(first["media_download"] == .object(["enabled": .bool(false),
                                                      "images": .array(["x", "wechat", "wxnote", "xhs", "reddit", "bili", "web", "github"]
                                                         .map(JSONValue.string)),
-                                                     "videos": .array(["x", "wechat", "xhs", "douyin", "reddit"].map(JSONValue.string))]))
+                                                     "videos": .array(["x", "wechat", "xhs", "douyin", "reddit", "bili"].map(JSONValue.string))]))
         // 公众号的图片能下（公众号这条线第 04 张），视频也能下（第 23 张）；小绿书只下图片（第 19 张）；小红书的图片（小红书这条线第 03 张）、
         // 视频笔记的视频（第 06 张）都能下；抖音的视频能下（抖音这条线第 03 张），图文作品还不能；Reddit 的图（Reddit这条线第 03 张）、视频（第 04 张）都能下；
-        // YouTube 的视频不下、在线放（YouTube这条线第 05 张），列着写明；哔哩哔哩图文的图能下（哔哩哔哩这条线第 05 张）；普通网页正文的图能下（网页这条线第 02 张），GitHub 说明书里的图也能（GitHub这条线第 02 张）；还没接上的来源列着、勾不了
+        // YouTube 的视频不下、在线放（YouTube这条线第 05 张），列着写明；哔哩哔哩图文的图（哔哩哔哩这条线第 05 张）、视频（第 06 张）都能下；普通网页正文的图能下（网页这条线第 02 张），GitHub 说明书里的图也能（GitHub这条线第 02 张）；还没接上的来源列着、勾不了
         #expect(first["media_sources"].array?.map { $0["id"].string }
                 == ["x", "wechat", "wxnote", "xhs", "douyin", "reddit", "youtube", "bili", "web", "github", "ins"])
         #expect(first["media_sources"].array?.map { $0["images"] }
                 == [true, true, true, true, false, true, false, true, true, true, false].map(JSONValue.bool),
                 "暂不支持下载的列着、勾不了")
         #expect(first["media_sources"].array?.map { $0["videos"] }
-                == [true, true, false, true, true, true, false, false, false, false, false].map(JSONValue.bool))
+                == [true, true, false, true, true, true, false, true, false, false, false].map(JSONValue.bool))
         #expect(first["media_sources"].array?.map { $0["online"] }
                 == [.null, .null, .null, .null, .null, .null, .bool(true), .null, .null, .null, .null], "防：只有在线放的写 online，别的来源的消息不多一项")
 

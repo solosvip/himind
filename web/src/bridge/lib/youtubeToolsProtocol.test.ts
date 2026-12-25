@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import { createShell } from './shell';
-import { parseYouTubeTools, YOUTUBE_TOOLS_NEED_STATUS } from './youtubeToolsProtocol';
+import { BILI_TOOLS_NEED, parseYouTubeTools, YOUTUBE_TOOLS_NEED_STATUS } from './youtubeToolsProtocol';
 
 // YouTube 工具（YouTube这条线第 08 张）：照 app/Tests/Samples/WindowMessages.json 核对读得懂、发出去的一样
 // （后台那边是 ShellTests/YouTubeToolsSamplesTests、AgentTests/YouTubeTranscribeTests）
@@ -53,6 +53,13 @@ describe('YouTube 工具（YouTube这条线第 08 张）', () => {
     const need = shell.transcribe.start(7, 'fakeVid0001');
     answer(YOUTUBE_TOOLS_NEED_STATUS, { status: 'rejected', error: '转写 YouTube 视频要先下载 YouTube 工具（约 80 MB），只下这一次，以后 himind 自己更新' });
     expect(await need).toMatchObject({ ok: false, reason: 'tools' });
+    // 下载、补下载、导出的里面有哔哩哔哩的视频时也是（哔哩哔哩这条线第 06 张）；那句话和后台说的一字不差，网页照它认是哪种视频要用
+    expect(BILI_TOOLS_NEED).toBe(samples.biliToolsNeed);
+    for (const ask of [() => shell.mediaFiles.download({ ids: [7] }), () => shell.backfill.start({ images: [], videos: ['bili'] })]) {
+      const asking = ask();
+      answer(YOUTUBE_TOOLS_NEED_STATUS, { status: 'rejected', error: BILI_TOOLS_NEED });
+      expect(await asking).toEqual({ ok: false, reason: 'tools', message: BILI_TOOLS_NEED });
+    }
     const many = shell.transcribe.startMany([7]);
     answer(YOUTUBE_TOOLS_NEED_STATUS, { status: 'rejected', error: '不对' });
     expect(await many).toEqual({ ok: false, reason: 'failed', message: '不对' });

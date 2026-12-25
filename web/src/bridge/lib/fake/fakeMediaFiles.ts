@@ -5,9 +5,11 @@
 // 下载：没下的、没下成的排上（waiting），过一会儿算下完；fail 写了几个，最后那几个算没下成。删除：存好的、排着的改回没下，记撤销。
 // 检查看「正在下载」那一下时先停住、看完放开（pace.ts 的 mediaFiles）。
 // 检查经 window.__fakeShell.mediaFiles 摆布、看问了哪几条（asked）。
+// askTools 摆成 true 是下载工具还没下过（哔哩哔哩这条线第 06 张）：下载没带 tools 的回 412、不开始，带了就开始、以后不再问。
 // 有导出时才现下的 YouTube 视频时带上 converter（这台 Mac 找不找得到 ffmpeg，YouTube这条线第 10 张），照 controls.converter 说，起先 true。
 import { MEDIA_DOWNLOAD_PATH, MEDIA_REMOVE_PATH, MEDIA_STATE_PATH, type FileCounts, type MediaFiles } from '../mediaFilesProtocol';
 import type { WireItem } from '../protocol';
+import { BILI_TOOLS_NEED, YOUTUBE_TOOLS_NEED_STATUS } from '../youtubeToolsProtocol';
 import type { FakeReply } from './fakePages';
 import { later } from './pace';
 import type { FakeState } from './fakeUndo';
@@ -18,8 +20,12 @@ type OneState = 'done' | 'pending' | 'failed' | 'remote' | 'gone';
 export interface FakeMediaFilesControls {
   /** 下完时几个算没下成 */
   fail: number;
-  /** 收到的：哪条路、哪几条、哪个文件 */
-  asked: { path: string; ids: number[]; file?: string }[];
+  /** 没下成的原因（null 是不说） */
+  reason: string | null;
+  /** 下载工具还没下过：下载没带 tools 的回 412 */
+  askTools: boolean;
+  /** 收到的：哪条路、哪几条、哪个文件，答应了先下工具的带 tools */
+  asked: { path: string; ids: number[]; file?: string; tools?: true }[];
   /** 现在每条怎样（检查直接看、也能直接摆） */
   states: Map<number, MediaFiles>;
   /** 动过的单个文件现在怎样，键是「收藏编号/文件名」 */
@@ -42,7 +48,9 @@ interface Wiring {
 const zero = (): FileCounts => ({ done: 0, waiting: 0, failed: 0, remote: 0, gone: 0, exportOnly: 0 });
 /** 回给网页的照后台的写法（字段名下划线） */
 const onWire = ({ exportOnly, ...rest }: FileCounts) => ({ ...rest, export_only: exportOnly });
-const wire = (one: MediaFiles) => ({ images: onWire(one.images), videos: onWire(one.videos) });
+const wire = (one: MediaFiles, reason: string | null) => ({
+  images: onWire(one.images), videos: onWire(one.videos), ...(reason && one.images.failed + one.videos.failed > 0 ? { reason } : {}),
+});
 const copy = (one: MediaFiles): MediaFiles => ({ images: { ...one.images }, videos: { ...one.videos } });
 /** 删掉的一个文件算多大 */
 const FILE_BYTES = 1_468_006;
@@ -69,7 +77,7 @@ const sum = (all: MediaFiles[]) =>
   }, { images: zero(), videos: zero() });
 
 /** 详情里写着文件名和样子的每一个（图、动图、视频封面是 medium，视频本身在 medium.video 里，没写 kind） */
-type Listed = { file: string; state: OneState; kind?: string };
+type Listed = { file: string; state: OneState; kind?: string; error?: string };
 function eachFile(node: unknown, visit: (one: Listed) => void) {
   if (Array.isArray(node)) return node.forEach((one) => eachFile(one, visit));
   if (node === null || typeof node !== 'object') return;
@@ -79,7 +87,7 @@ function eachFile(node: unknown, visit: (one: Listed) => void) {
 }
 
 export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
-  const controls: FakeMediaFilesControls = { fail: 0, asked: [], states: new Map(), files: new Map(), converter: true };
+  const controls: FakeMediaFilesControls = { fail: 0, reason: null, askTools: false, asked: [], states: new Map(), files: new Map(), converter: true };
 
   const stateOf = (id: number) => {
     let state = controls.states.get(id);
@@ -166,20 +174,24 @@ export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
     }
     const counts = { images: zero(), videos: zero() };
     counts[found.kind === 'image' || found.kind === 'clip' ? 'images' : 'videos'][COLUMN[controls.files.get(key) ?? now]] = 1;
-    return { status: 200, body: wire(counts) };
+    return { status: 200, body: wire(counts, controls.reason) };
   }
 
   function answer(method: string, path: string, body: string | undefined): FakeReply | null {
     if (![MEDIA_STATE_PATH, MEDIA_DOWNLOAD_PATH, MEDIA_REMOVE_PATH].includes(path)) return null;
     if (method !== 'POST') return { status: 405, body: { error: `${path} 只收 POST` } };
-    const { ids, file } = JSON.parse(body ?? '{}') as { ids?: number[]; file?: string };
+    const { ids, file, tools } = JSON.parse(body ?? '{}') as { ids?: number[]; file?: string; tools?: boolean };
     if (!Array.isArray(ids) || ids.length === 0) return { status: 400, body: { error: 'ids 要 1～500 个收藏的编号' } };
-    controls.asked.push({ path, ids, ...(file === undefined ? {} : { file }) });
+    controls.asked.push({ path, ids, ...(file === undefined ? {} : { file }), ...(tools ? { tools } : {}) });
+    if (path === MEDIA_DOWNLOAD_PATH && controls.askTools) {
+      if (!tools) return { status: YOUTUBE_TOOLS_NEED_STATUS, body: { error: BILI_TOOLS_NEED } };
+      controls.askTools = false;
+    }
     if (file !== undefined) return oneAnswer(path, ids[0]!, file);
     if (path === MEDIA_REMOVE_PATH) return remove(ids);
     if (path === MEDIA_DOWNLOAD_PATH) download(ids);
     const total = sum(ids.map(stateOf));
-    return { status: 200, body: { ...wire(total), ...(total.videos.exportOnly > 0 ? { converter: controls.converter } : {}) } };
+    return { status: 200, body: { ...wire(total, controls.reason), ...(total.videos.exportOnly > 0 ? { converter: controls.converter } : {}) } };
   }
 
   /** 回详情时照动过的文件改它们的样子（不动原来那份：setDetail 编的那份下回照旧） */
@@ -190,6 +202,7 @@ export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
     const body = structuredClone(reply.body);
     eachFile(body, (one) => {
       one.state = controls.files.get(`${id}/${one.file}`) ?? one.state;
+      if (one.state === 'failed' && controls.reason) one.error = controls.reason;
     });
     return { ...reply, body };
   }

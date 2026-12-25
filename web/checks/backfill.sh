@@ -104,4 +104,24 @@ expect "勾上再删：叫后台连单独下载的一起删，右下角说释放
 ab eval "$switch.click()" >/dev/null
 expect "打开下载放回原样（检查自己的准备：后面的检查照开着看）" "$no_dialog && $T.settings().mediaDownload.enabled === true"
 ab eval "$B.local = { bytes: 0, files: 0 }" >/dev/null
+# 要补的里面有哔哩哔哩的视频、下载工具还没下过（哔哩哔哩这条线第 06 张）：先问一句，取消不开始，答应了带上 tools
+bili_tick="$T.\$('.settings [data-source=bili] [data-kind-of=videos]')"
+ab eval "$B.missing = { images: 0, videos: 3, bytes: 300000000, seconds: 9 }; $B.askTools = true; $reopen" >/dev/null
+expect "有三个视频没下（检查自己的准备）" "$bf_label === '3 个视频未下载' && !!$bili_tick"
+ab eval "$bili_tick.click()" >/dev/null
+expect "勾上哔哩哔哩的视频：先问补不补（检查自己的准备）" "$dialog?.querySelector('[data-answer=yes]')?.textContent === '开始下载'"
+ab eval "$answer('yes')" >/dev/null
+tools_title="$dialog?.querySelector('.confirm-title')?.textContent"
+expect "答应补，工具没下过：再问要不要先下工具（防：排上几个全没下成，才知道缺工具）" "$tools_title === '先下载视频下载工具？'"
+ab eval "window.__starts = $asked('/v1/downloads/backfill/start'); $answer('no')" >/dev/null
+expect "取消：不开始补，也不当出错（防：取消了还弹「补下载未开始」）" \
+  "$no_dialog && $asked('/v1/downloads/backfill/start') === window.__starts && $B.phase === 'idle' \
+  && ![...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('补下载未开始'))"
+ab eval "$bf_button.click()" >/dev/null
+expect "点「立即下载」也问" "$tools_title === '先下载视频下载工具？'"
+ab eval "$answer('yes')" >/dev/null
+expect "答应了：带上 tools 开始补（防：问完就没下文）" \
+  "$no_dialog && $B.asked.filter((one) => one.path === '/v1/downloads/backfill/start').at(-1).tools === true && $bf_label?.startsWith('正在下载 · ')"
+ab eval "$B.perStep = 100000; $bili_tick.click()" >/dev/null
+expect "补完、去掉哔哩哔哩的勾（检查自己的准备：后面的检查照只勾 X 看）" "$bf_desc === '已全部下载' && $T.settings().mediaDownload.videos.join() === 'x'"
 no_page_errors "补下载"

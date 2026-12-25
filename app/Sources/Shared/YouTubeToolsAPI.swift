@@ -4,6 +4,7 @@ import Foundation
 // 和它要的跑 JavaScript 的 Deno。不打进安装包（2026-12-17 用户在问答台定）：头一回在这样的视频上点「转写」时，后台回 needStatus，
 // 网页问一句「要先下载 YouTube 工具」，用户点了再带着 tools: true 重新点一回，后台排上这个视频、先下工具再转。
 // 下好的放在资料库的「运行环境/YouTube 工具」，himind 每周看一回 GitHub 上有没有新版，有就自己换上（用户定的，YouTube 隔一两周改一回）。
+// 哔哩哔哩的视频下到本机、导出、补下载也用它（哔哩哔哩这条线第 06 张），一样先问一句。
 // 设置里那一行照 status 写：下好没有、在下到几成、两样各是哪一版、上回看新版是什么时候；点「检查更新」是 POST action: update。
 // 网页经外框转过来，后台只收不带 Origin 的。样例在 app/Tests/Samples/WindowMessages.json。
 public enum YouTubeToolsAPI {
@@ -16,6 +17,9 @@ public enum YouTubeToolsAPI {
     public static let need = "转写 YouTube 视频要先下载 YouTube 工具（约 80 MB），只下这一次，以后 himind 自己更新"
     /// 导出的里面有 YouTube 视频、工具还没下好、请求里没写 tools: true 时回 needStatus 和这句（YouTube这条线第 09 张，ExportAPI）
     public static let needForExport = "导出 YouTube 视频要先下载 YouTube 工具（约 80 MB），只下这一次，以后 himind 自己更新"
+
+    /// 要下、要导出的里面有哔哩哔哩的视频（哔哩哔哩这条线第 06 张），工具还没下过、请求里没写 tools: true：回 needStatus 和这句
+    public static let needForBili = "下载哔哩哔哩视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新"
 
     /// 转写那一行在等工具下好时写的「在等谁」（ItemDetail.Transcript.waitingFor），进度照 progress 写
     public static let downloading = "下载 YouTube 工具"

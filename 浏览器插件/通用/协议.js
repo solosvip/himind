@@ -65,8 +65,9 @@
    * 收件请求：source 标明平台；kind 是收藏的种类（KINDS）；action 为 save 或 refresh。
    * root 是这条收藏在平台上的编号和链接；raw 是这个平台自己的原始数据，后台由这个平台的适配器读，字段各平台各管各的
    * （X 见 平台/推特/推文数据.js：{ conversation_id, tweets }）。page_url / captured_at 只帮助诊断和记录。
+   * play（可选）是会失效、带账号的播放地址（哔哩哔哩这条线第 06 张）：himind 只在内存里留到失效，不和 raw 一起存。
    */
-  function makeCollect({ source, kind, action, pageUrl, rootId, rootUrl, raw, capturedAt }) {
+  function makeCollect({ source, kind, action, pageUrl, rootId, rootUrl, raw, capturedAt, play = null }) {
     if (!String(source || "").trim()) throw new Error("Missing source");
     if (!KINDS.includes(kind)) throw new Error("Unsupported collection kind");
     if (!["save", "refresh"].includes(action)) throw new Error("Unsupported collect action");
@@ -83,6 +84,7 @@
         url: String(rootUrl || ""),
       },
       raw,
+      ...(play ? { play } : {}),
       captured_at: capturedAt || new Date().toISOString(),
     };
   }

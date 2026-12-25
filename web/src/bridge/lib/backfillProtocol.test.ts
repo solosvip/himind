@@ -43,6 +43,8 @@ describe('补下载', () => {
     names.forEach((name, index) =>
       expect({ ...mine[index], id: web[name].id }).toEqual(web[name]),
     );
+    void shell.backfill.start({ images: [], videos: ['bili'] }, true);
+    expect({ ...sent.at(-1), id: web.startBackfillTools.id }).toEqual(web.startBackfillTools);
     for (const name of ['planBackfill', 'removeLocalMedia'] as const) expect(BACKFILL_PATHS).toContain(web[name].path);
   });
 });

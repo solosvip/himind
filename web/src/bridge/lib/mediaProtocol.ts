@@ -17,10 +17,12 @@ export interface TranscriptLine {
   text: string;
 }
 
-/** 资料库记着的平台视频（抖音这条线第 03 张）：视频/ 里叫什么、下没下（详情的「⋯」、右键菜单照它写单独下载、删除已下载的、导出） */
+/** 资料库记着的平台视频（抖音这条线第 03 张）：视频/ 里叫什么、下没下（详情的「⋯」、右键菜单照它写单独下载、删除已下载的、导出）；
+ *  error 是没下成的原因（哔哩哔哩这条线第 06 张：没下到本机就放不了，详情里写出来），没有是 null */
 export interface MediaFile {
   name: string;
   state: NoteFileState;
+  error: string | null;
 }
 
 export type MediaDetail =
@@ -49,9 +51,10 @@ const isString = (v: unknown): v is string => typeof v === 'string';
 const FILE_STATES: readonly string[] = ['done', 'pending', 'failed', 'remote', 'gone'] satisfies NoteFileState[];
 
 /** 文件名和下没下要么都写、要么都不写；只写一样、写的不认识算读不懂（undefined） */
-function parseFile(name: unknown, state: unknown): MediaFile | null | undefined {
+function parseFile({ file: name, state, error = null }: Record<string, unknown>): MediaFile | null | undefined {
   if (name === undefined && state === undefined) return null;
-  return isString(name) && name !== '' && isString(state) && FILE_STATES.includes(state) ? { name, state: state as NoteFileState } : undefined;
+  if (error !== null && !isString(error)) return undefined;
+  return isString(name) && name !== '' && isString(state) && FILE_STATES.includes(state) ? { name, state: state as NoteFileState, error } : undefined;
 }
 
 function parseLine(raw: unknown): TranscriptLine | null {
@@ -70,7 +73,7 @@ export function parseMedia(body: unknown): MediaDetail | null {
     // 嵌着放的只认本机中转页（http://127.0.0.1:<端口>/…），别的地址算读不懂
     const embed = body.embed === undefined ? null : isString(body.embed) && /^http:\/\/127\.0\.0\.1:\d+\//.test(body.embed) ? body.embed : undefined;
     const ratio = parseSized(body.ratio);
-    const file = parseFile(body.file, body.state);
+    const file = parseFile(body);
     const bad = lines.some((one) => one === null) || (body.transcript !== undefined && transcript === null);
     if (bad || summary === null || play === undefined || embed === undefined || ratio === undefined || file === undefined) return null;
     const backup = body.backup === undefined ? null : parseDetailBackup(body.backup);

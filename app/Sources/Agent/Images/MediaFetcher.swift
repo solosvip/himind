@@ -6,6 +6,7 @@ import Foundation
 // 别的（记成没下成；回成功但给的是占位图的也算，Placeholders）。出了错怎么记在 record 里，两条队伍共用。
 // 公众号的视频（公众号这条线第 23 张）记的不是能直接要的地址（WechatVideoFile）：下的时候先叫 wechat 现取文章页拿新地址和要带的来路，再照常下。
 // Reddit 的视频（Reddit这条线第 04 张）记的是 DASH 清单：先要清单，挑一档画面、一档声音各下一份，再原样合成一个 mp4（DashVideo）。
+// 哔哩哔哩的视频（哔哩哔哩这条线第 06 张）记的是这一集的网页地址（BiliPart）：交给 BiliVideoFile 下。
 // 网页列表那一张是原版截图的（CoverShot，网页这条线第 10 张）：不上网，照存好的原版拍（CoverShots）；网页自己给的封面取不到的，记一笔换成它。
 // GitHub 项目另外换上的封面（ProjectCover，GitHub这条线第 06 张）：也不上网，图在收藏文件夹里。
 struct MediaFetcher: Sendable {
@@ -16,15 +17,17 @@ struct MediaFetcher: Sendable {
     private let session: URLSession
     private let videos: URLSession
     private let wechat: WechatVideo?
+    let bili: BiliVideoFile?
     let covers: CoverShots
     private let converting = OneAtATime()
 
-    init(library: Library, network: URLSessionConfiguration, wechat: WechatVideo? = nil, covers: CoverShots) {
+    init(library: Library, network: URLSessionConfiguration, wechat: WechatVideo? = nil, bili: BiliVideoFile? = nil, covers: CoverShots) {
         self.library = library
         self.covers = covers
         session = URLSession(configuration: network)
         videos = URLSession(configuration: Self.videoNetwork(network))
         self.wechat = wechat
+        self.bili = bili
     }
 
     /// 下视频用的：一个文件从开始到下完最多一小时（图片那条只给 2 分钟，几百 MB 的视频一般的网速下不完，次次记成「下载超时」）；
@@ -190,6 +193,11 @@ struct MediaFetcher: Sendable {
     /// 视频下到临时文件夹里自己名字的文件（系统给的临时文件随时可能被清掉，先挪到自己的名字下），用完由叫的地方删
     private func downloadVideo(_ address: String, item: Int64?) async throws -> URL {
         if let manifest = DashVideo.Manifest(address) { return try await downloadDash(manifest) }
+        if let part = BiliPart(address) {
+            guard let bili else { throw Failure(description: "地址无效：\(address)") }
+            let seconds = if let item { await library.biliSeconds(item: item, part: part) } else { Int?.none }
+            return try await bili.fetch(part, seconds: seconds)
+        }
         let request = try await wechatRequest(address, item: item)
         return try await Self.get(request?.url?.absoluteString ?? address, kind: .video) { url in
             let (downloaded, response) = try await videos.download(for: request ?? URLRequest(url: url))

@@ -12,6 +12,7 @@ export { downloadFile, fileState, removeFile, useFileState } from './lib/oneFile
 export type { FileState, OneFile } from './lib/oneFile';
 export { fellBackText, folderName, folderPath, placeExport, placeName } from './lib/exportPlace';
 export { setExportSetting, startExportPlace, useExportSetting } from './lib/exportPlace';
+export { askTools } from './lib/askTools';
 export { cancelExport, exportItems, exportVideo, startExportJob, useExportJob } from './lib/exportJob';
 export { holdBackup, restoreEntries, startRestore, useHeldBackup } from './lib/restore';
 export { restorable } from './lib/restoreLook';

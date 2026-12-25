@@ -11,6 +11,8 @@ struct CollectRequest: Sendable {
     var pageURL = ""
     var capturedAt = ""
     let raw: JSONValue
+    /// 哔哩哔哩这一集的播放地址（哔哩哔哩这条线第 06 张）：两小时就失效、里面有账号，单独一格交，只进内存（BiliPlays），不进原始数据
+    var play: JSONValue = .null
 
     /// 照当前这一版的请求体读（版本、来源已经核对过）：没写收的是哪种（推文、文章、笔记、视频、项目……）、是保存还是重新抓取的拒收
     init(body: JSONValue) throws(Rejection) {
@@ -27,6 +29,7 @@ struct CollectRequest: Sendable {
         pageURL = body["page_url"].string ?? ""
         capturedAt = body["captured_at"].string ?? ""
         raw = body["raw"]
+        play = body["play"]
     }
 
     init(kind: PluginProtocol.Kind, action: PluginProtocol.Action = .save, rootId: String, rootURL: String = "", pageURL: String = "",

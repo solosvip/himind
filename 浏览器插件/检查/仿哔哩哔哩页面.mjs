@@ -2,12 +2,14 @@
 // 检查用的仿哔哩哔哩页面（127.0.0.1:<端口>，端口由 跑检查.sh 挑一个空着的传进来）：视频那一份照 app/Tests/Samples/BiliCollect.json（全是编的）。
 //   /video/<BV 号>、/video/av<数>   视频页：视频下面那一排（.video-toolbar-left-main：点赞、投币、收藏、分享四格，每格 92、隔 8，图标 28），
 //                                  右边一组（.video-toolbar-right：稿件举报、记笔记，214 宽，挤到时换行）。尺寸照 2026-12-23 在真页面上量的。
-//                                  页面自带 window.__INITIAL_STATE__；加 ?mounted=0 时网页一直不接管那一排，检查叫 biliMount() 才接管。
+//                                  页面自带 window.__INITIAL_STATE__ 和眼前这一集的播放地址 window.__playinfo__；
+//                                  加 ?mounted=0 时网页一直不接管那一排，检查叫 biliMount() 才接管。
 //   /bangumi/play/ep1              番剧页：长着一样的那一排（不该放按钮）。
 //   /、/all                        首页、搜索结果：封面一张张排着（仿哔哩哔哩封面.mjs 画）。
 //   /opus/<编号>、/<编号>           专栏、动态页和动态的老地址（仿哔哩哔哩图文.mjs 画）。
 //   /x/web-interface/view、/x/tag/archive/tags、/x/polymer/web-dynamic/v1/opus/detail
 //                                  哔哩哔哩的读接口（检查用的插件副本往这里要）；/asked 回要过哪几样。
+//   /x/player/wbi/playurl          播放地址：换视频、换集以后网页的播放器自己来要，不算进 /asked。
 // 换视频不重新载入页面（和真站一样）：biliGo(BV 号, 第几集) 改地址、改标题；页面上那一份过一会儿才换过来（真站上换得比地址慢）。
 // biliWidth(像素) 改工具栏多宽（窗口窄时真站是 668）。页面带安全规则只许从本机拿东西，谁向外面要了都记在 __blocked。只供 跑检查.sh 用。
 import { readFileSync } from "node:fs";
@@ -26,6 +28,14 @@ const VIDEOS = Object.fromEntries(["single", "parts", "season"].flatMap((name, i
   return [one(videoData.bvid, 100000001 + index), one(`BV1Cover000${index + 1}`, 100000011 + index),
     ...(index === 0 ? [one(OPUS_VIDEO, 100000021)] : [])];
 }));
+
+/** 哪一集的播放地址（编的，指不到真东西） */
+const playInfo = (cid) => {
+  const at = (id) => `https://upos-sz-fake.bilivideo.com/upgcxcode/${cid}/${cid}_nb2-1-${id}.m4s?mid=7`;
+  return { code: 0, data: { accept_quality: [80, 64], dash: { duration: 1,
+    video: [{ id: 80, baseUrl: at(30080), backupUrl: [], codecs: "avc1.640028", width: 1920 }],
+    audio: [{ id: 30280, baseUrl: at(30280), backupUrl: null, codecs: "mp4a.40.2" }] } } };
+};
 
 const STYLE = `
 :root { --text2: #61666D; --brand_blue: #00AEEC; }
@@ -53,6 +63,7 @@ const PAGE_SCRIPT = `(() => {
     + '<div class="video-toolbar-left-main">' + item('video-like', '3.1万') + item('video-coin', '983') + item('video-fav', '5433')
     + item('video-share-wrap', '803') + '</div></div><div class="video-toolbar-right"><div>稿件举报</div><div>记笔记</div></div></div></div>';
   const stateFor = (bvid) => structuredClone(VIDEOS[bvid]);
+  const cidOf = (bvid, p) => VIDEOS[bvid].videoData.pages[p - 1].cid;
   window.biliMount = () => {
     for (const id of ['app', 'arc_toolbar_report']) document.getElementById(id).__vue__ = {};
     window.biliReady = true;
@@ -63,6 +74,7 @@ const PAGE_SCRIPT = `(() => {
   window.biliGo = (bvid, p = 1) => {
     history.pushState({}, '', '/video/' + bvid + (p > 1 ? '?p=' + p : ''));
     document.querySelector('h1').textContent = VIDEOS[bvid].videoData.title;
+    fetch('/x/player/wbi/playurl?bvid=' + bvid + '&cid=' + cidOf(bvid, p));
     setTimeout(() => { window.__INITIAL_STATE__ = stateFor(bvid); }, 600);
     return true;
   };
@@ -72,6 +84,7 @@ const PAGE_SCRIPT = `(() => {
   const bvid = id.startsWith('BV') ? id : Object.keys(VIDEOS).find((one) => 'av' + VIDEOS[one].videoData.aid === id);
   const shown = bvid || Object.keys(VIDEOS)[0];
   window.__INITIAL_STATE__ = stateFor(shown);
+  window.__playinfo__ = (${playInfo.toString()})(cidOf(shown, Number(new URLSearchParams(location.search).get('p')) || 1));
   document.body.innerHTML = '<div id="app"><h1></h1>' + bar() + '</div>';
   document.querySelector('h1').textContent = VIDEOS[shown].videoData.title;
   window.biliReady = false;
@@ -98,6 +111,7 @@ createServer((request, response) => {
   if (url.pathname === "/covers.js") return send("text/javascript", COVER_SCRIPT);
   if (url.pathname === "/opus.js") return send("text/javascript", OPUS_SCRIPT);
   if (url.pathname === "/asked") return send("application/json", JSON.stringify(asked));
+  if (url.pathname === "/x/player/wbi/playurl") return send("application/json", JSON.stringify(playInfo(Number(url.searchParams.get("cid")))));
   if (url.pathname.startsWith("/x/")) {
     asked.push(url.pathname + url.search);
     if (url.pathname.endsWith("/opus/detail")) return send("application/json", JSON.stringify(opusReply(url.searchParams.get("id"))));

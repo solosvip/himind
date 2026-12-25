@@ -11,7 +11,11 @@ describe('单独下载和删除', () => {
       images: { done: 3, waiting: 0, failed: 1, remote: 2, gone: 0, exportOnly: 0 },
       videos: { done: 0, waiting: 1, failed: 0, remote: 1, gone: 1, exportOnly: 2 },
       converter: true,
+      reason: '无法连接网络',
     });
+    const { reason: ___, ...noReason } = samples.mediaState;
+    expect(parseMediaFiles(noReason), '没有没下成的不写原因').not.toHaveProperty('reason');
+    expect(parseMediaFiles({ ...samples.mediaState, reason: 1 })).toBeNull();
     const { converter: __, ...noYouTube } = samples.mediaState;
     expect(parseMediaFiles(noYouTube), '后台没说能不能转格式（没有 YouTube 视频）也读得懂').not.toHaveProperty('converter');
     expect(parseMediaFiles({ ...samples.mediaState, converter: 'yes' }), '防：写得不对也当能转').toBeNull();
@@ -37,5 +41,8 @@ describe('单独下载和删除', () => {
       expect({ ...mine[index], id: web[name].id }).toEqual(web[name]);
       expect(MEDIA_FILE_PATHS).toContain(web[name].path);
     });
+    // 答应了先下视频下载工具的带上 tools（哔哩哔哩这条线第 06 张）
+    void shell.mediaFiles.download({ ids: [7], file: '1.mp4' }, true);
+    expect({ ...sent.at(-1), id: web.downloadBiliTools.id }).toEqual(web.downloadBiliTools);
   });
 });

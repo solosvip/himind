@@ -1094,6 +1094,14 @@
       "path": "/v1/exports/start",
       "body": "{\"ids\":[7],\"format\":\"media\",\"folder\":\"/Users/someone/导出 收藏\",\"tools\":true}"
     },
+    "downloadBiliTools": {
+      "type": "request", "id": 989, "method": "POST", "path": "/v1/media/download",
+      "body": "{\"ids\":[7],\"file\":\"1.mp4\",\"tools\":true}"
+    },
+    "startBackfillTools": {
+      "type": "request", "id": 990, "method": "POST", "path": "/v1/downloads/backfill/start",
+      "body": "{\"images\":[],\"videos\":[\"bili\"],\"tools\":true}"
+    },
     "startExportLines": {
       "type": "request",
       "id": 961,
@@ -4283,6 +4291,7 @@
       "remote": 2,
       "waiting": 0
     },
+    "reason": "无法连接网络",
     "videos": {
       "done": 0,
       "export_only": 2,
@@ -4577,6 +4586,17 @@
     "starred": false,
     "stats": { "likes": 34000, "replies": 2637, "reposts": 55, "views": null },
     "url": "https://www.douyin.com/video/7700000000000000001"
+  },
+  "biliToolsNeed": "下载哔哩哔哩视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新",
+  "biliMedia": {
+    "error": "需要大会员才能观看",
+    "file": "2.mp4",
+    "id": 17,
+    "kind": "video",
+    "play": "",
+    "ratio": { "height": 1080, "width": 1920 },
+    "state": "failed",
+    "summary": "从认识刨子开始"
   },
   "douyinMedia": {
     "file": "2.mp4",

@@ -9,7 +9,7 @@ import Testing
 extension WindowMessageSamplesTests {
     @Test("单独下载和删除（下载与导出第 03 张）：后台写出来的和样例一样；网页发的三条外框转得过去、后台读得懂") func mediaFiles() throws {
         let state = MediaAPI.State(images: .init(done: 3, waiting: 0, failed: 1, remote: 2, gone: 0),
-                                   videos: .init(done: 0, waiting: 1, failed: 0, remote: 1, gone: 1, exportOnly: 2), converter: true)
+                                   videos: .init(done: 0, waiting: 1, failed: 0, remote: 1, gone: 1, exportOnly: 2), converter: true, reason: "无法连接网络")
         #expect(try written(state) == json(sample("mediaState")))
         #expect(try written(Undoable(MediaAPI.Removed(files: 3, bytes: 4_404_019), undo: 12)) == json(sample("mediaRemoved")))
         let wanted: [String: MediaAPI.Target] = [

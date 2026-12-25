@@ -53,6 +53,16 @@ struct SingleDownloads {
             }
             state[keyPath: kind.appending(path: place)] += count
         }
+        if state.images.failed + state.videos.failed > 0 {
+            state.reason = try database.rows(
+                """
+                SELECT COALESCE(pick_error, error) AS why FROM files
+                WHERE poster = 0 AND (state = 'failed' OR pick_error IS NOT NULL) AND why IS NOT NULL AND \(filter)
+                GROUP BY why ORDER BY COUNT(*) DESC, why LIMIT 1
+                """,
+                values
+            ).first?[0].text
+        }
         return state
     }
 

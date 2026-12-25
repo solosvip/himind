@@ -4,11 +4,16 @@ import Shared
 // 每条哔哩哔哩的收藏交给资料库的那一份（Contents，哔哩哔哩这条线第 02 张）：内容.md 给 AI 读。开头两条横线夹住来源、作者、发布、保存、时长、
 // 链接、合集、标签、几个数（没有的不写那一行）；视频接着是标题、封面、简介、分集（多于一集才写，标出存的时候在看哪一集，封面上存的不标），
 // 图文开头多一行文集，接着是标题（动态常没有）、照页面先后的字和图（小标题、引用、列表、代码、链接照写，BiliParagraphs）。
-// 视频封面是 图片/1.webp，不管设置都下；图文的图按先后存 图片/1.webp、2.webp……照设置「下载媒体」下，第一张（列表卡片）不管设置都下。
+// 视频封面是 图片/1.webp，不管设置都下；登记了的几集是 视频/1.mp4、3.mp4……（数字是第几集），下不下照设置「下载媒体」（第 06 张）。图文的图按先后存 图片/1.webp、2.webp……照设置「下载媒体」下，第一张（列表卡片）不管设置都下。
 // 这份由后台生成，收下、重新抓取时重写，手改会被覆盖。
 enum BiliContents {
     static let summaryLength = 120
     static let coverName = "1.webp"
+    /// 估一集多大（存以前不知道真的多大）：1080P 的画面加声音一秒大约这么多字节（2026-12-24 量过两条：13 万、35 万）
+    static let bytesPerSecond = 250_000
+
+    /// 第几集在 视频/ 里叫什么：数字就是第几集（窗口只认「数字.mp4」，ListImage）
+    static func videoName(_ page: Int) -> String { "\(page).mp4" }
 
     static func render(_ video: BiliVideo, saved: Date, timeZone: TimeZone) -> Contents {
         var lines = head(author: video.authorName, published: video.published, saved: saved, timeZone: timeZone)
@@ -19,8 +24,16 @@ enum BiliContents {
         let stat = video.stat
         lines += numbers([("播放", stat.views), ("点赞", stat.likes), ("投币", stat.coins), ("收藏", stat.favorites)])
         lines += ["---", "", "# " + HTMLToMarkdown.escaped(video.title)]
-        let files = video.cover.map { [Contents.File(name: coverName, url: $0, kind: .image, listed: true, poster: true, always: true)] } ?? []
+        var files = video.cover.map { [Contents.File(name: coverName, url: $0, kind: .image, listed: true, poster: true, always: true)] } ?? []
         if video.cover != nil { lines += ["", "![视频封面](图片/\(coverName))"] }
+        for page in video.filed {
+            let part = video.parts.first { $0.page == page }
+            let seconds = part?.seconds ?? (video.parts.count > 1 ? nil : video.seconds)
+            files.append(Contents.File(name: videoName(page), url: BiliPart(id: video.id, page: page).address, kind: .video,
+                                       estimate: seconds.map { Int64($0 * bytesPerSecond) }))
+            let label = video.parts.count > 1 ? "视频 P\(page)" : "视频"
+            lines += ["", "![\(label)](视频/\(videoName(page)))"]
+        }
         let description = paragraphs(video.description)
         if !description.isEmpty { lines += [""] + description }
         if video.parts.count > 1 {

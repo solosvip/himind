@@ -102,7 +102,7 @@ expect "一个网站一行，名字、顺序照来源名单，什么都还存不
     === JSON.stringify(['X', '公众号', '小绿书', '小红书', '抖音', 'Reddit', 'YouTube', '哔哩哔哩', '网页', 'GitHub']) \
   && $src_desc('x') === '推文、推文串、评论、原图' && $src_desc('wechat') === '文章的原版和正文' && $src_desc('xhs') === '图文、视频、显示出来的评论' \
   && $src_desc('reddit') === '帖子、图和视频、评论' && $src_desc('youtube') === '标题、简介、章节、字幕，视频在线播放' && $src_desc('web') === '原版和正文' \
-  && $src_desc('bili') === '视频的封面和简介，动态和专栏全文' \
+  && $src_desc('bili') === '视频、简介，动态和专栏全文' \
   && $src_desc('github') === '封面、简介、说明书'"
 check "列头三个：打开就存、下载图片、下载视频，每一列的勾都在列头正下方（防：看不出勾的是哪一样）" \
   "(() => { const mid = (el) => { const b = $T.box(el); return Math.round(b.left + b.width / 2); }; \
@@ -232,14 +232,14 @@ next " X 的图片（打开就存那一格没有勾，跳过）" "$at === 'x:ima
 next " X 的视频" "$at === 'x:videos'"
 next "公众号的打开就存：一行从左到右、再下一行" "$at === 'wechat:auto'"
 ab eval "window.__stops = []" >/dev/null
-for i in {1..16}; do
+for i in {1..17}; do
   ab press Tab >/dev/null
   ab eval "window.__stops.push($at)" >/dev/null
 done
-check "接着 16 下依次走完剩下的勾，做不到的格子都跳过，最后到收件箱那一行的开关" \
+check "接着 17 下依次走完剩下的勾，做不到的格子都跳过，最后到收件箱那一行的开关" \
   "window.__stops.join(' ') === 'wechat:images wechat:videos wxnote:images xhs:auto xhs:images xhs:videos \
 douyin:auto douyin:videos reddit:auto reddit:images reddit:videos \
-youtube:auto bili:images web:images github:images :' && document.activeElement === $tweet_switch || (console.log(window.__stops.join(' ')), false)"
+youtube:auto bili:images bili:videos web:images github:images :' && document.activeElement === $tweet_switch || (console.log(window.__stops.join(' ')), false)"
 ab eval "window.__stops = []" >/dev/null
 for i in 1 2 3; do  # 中间经过下面几组标题后面的 ⓘ（「下载状态」那一组有时不出来），最多三下
   ab press Tab >/dev/null

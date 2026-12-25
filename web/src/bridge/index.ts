@@ -23,7 +23,7 @@ export type { CategoryApi } from './lib/categoryApi';
 export type { Adding, AddedFile, AddSummary, LocalKind } from './lib/localFilesProtocol';
 export type { MediaCounts, SemanticHit, SemanticMedia, SemanticResults, SemanticWhat } from './lib/semanticProtocol';
 export { stamp, TRANSCRIBE_ENGINES, TRANSCRIBE_MAX_FIELD, TRANSCRIBE_UNSET } from './lib/transcribeProtocol';
-export { YOUTUBE_TOOLS_DOWNLOADING, type YouTubeToolsStatus } from './lib/youtubeToolsProtocol';
+export { BILI_TOOLS_NEED, YOUTUBE_TOOLS_DOWNLOADING, type YouTubeToolsStatus } from './lib/youtubeToolsProtocol';
 export type {
   Transcript,
   TranscriptSegment,
