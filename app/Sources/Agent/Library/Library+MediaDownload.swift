@@ -8,17 +8,13 @@ import Shared
 extension Library {
     private static let mediaDownloadKey = "media_download"
 
-    /// 还没有采集适配器、但要列在勾选名单里的来源（勾不了、写「暂时下不了」；2026-11-21 用户说另外再说）
-    private static let notYetCollected = ["xhs", "ins"]
-
-    /// 勾选名单，按这个顺序列：有适配器的来源自己报能下什么（Source），以后加一个来源自动出现（规格故事 59）；再列还没接的。
+    /// 勾选名单，按这个顺序列：有适配器的来源自己报能下什么（Source），以后加一个来源自动出现（规格故事 59）。
     /// 照正式的来源名单 Source.all 列，不照资料库手里那份（检查给资料库另加的假来源不进设置）。
     /// 收得下、但图和视频都还不下的来源不列（名单里冒一行「暂时下不了」反而让人纳闷；Reddit 在第 03 张接上图以前就是这样）；
     /// 视频在线放的（YouTube）列着、写清楚（YouTube这条线第 05 张）
     static let mediaSources: [SettingsAPI.MediaSource] =
         Source.all.filter { $0.images || $0.videos || $0.playsOnline }
             .map { SettingsAPI.MediaSource(id: $0.id, images: $0.images, videos: $0.videos, online: $0.playsOnline) }
-        + notYetCollected.filter { id in !Source.all.contains { $0.id == id } }.map { SettingsAPI.MediaSource(id: $0, images: false, videos: false) }
 
     func mediaDownload() throws -> SettingsAPI.MediaDownload {
         if let text = try database.setting(Self.mediaDownloadKey),

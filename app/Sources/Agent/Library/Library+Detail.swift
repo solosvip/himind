@@ -11,17 +11,20 @@ extension Library {
         guard let raw = try existingRawData(in: folder) else { return nil }
         var lookup = try detailLookup(item: id, folder: folder)
         lookup.translations = Translations.read(in: folder)
-        let avatars = { (authors: [String]) throws -> [String: String] in
-            var found: [String: String] = [:]
-            for (author, version) in try self.database.avatarVersions(source: item.source, authors: authors) {
-                found[author] = ListImage(path: "/avatar/\(item.source)/\(author)", version: version)?.string
-            }
-            return found
-        }
+        let avatars = { try self.avatars(source: item.source, authors: $0) }
         guard let parts = try source.adapter.detail(raw, saved: item.savedAt, lookup: lookup, avatars: avatars) else { return nil }
         return ItemDetail.Detail(id: id, source: item.source, url: item.url, savedAt: item.savedAt,
                                  file: contentPath(folder: item.folder), root: parts.root, thread: parts.thread, comments: parts.comments,
                                  backup: try database.tidy.detail(folder: item.folder, item: id))
+    }
+
+    /// 这几个人存在本机的头像，窗口能读的地址；还没下好的不在里面
+    func avatars(source: String, authors: [String]) throws -> [String: String] {
+        var found: [String: String] = [:]
+        for (author, version) in try database.avatarVersions(source: source, authors: authors) {
+            found[author] = ListImage(path: "/avatar/\(source)/\(author)", version: version)?.string
+        }
+        return found
     }
 
     /// 核心库里的状态给窗口看是哪种：排着慢慢下的（媒体下载第 02 张）还不在本地，照只记地址的画

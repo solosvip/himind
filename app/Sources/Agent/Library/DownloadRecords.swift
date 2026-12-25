@@ -207,6 +207,10 @@ final class DownloadRecords {
     /// 作者编号要当文件名用，只收字母、数字、-、_（X 的是一串数字），别的跳过
     private func sync(source: String, avatars: [Contents.Avatar], queue: Bool, at time: Date) throws {
         for avatar in avatars where Self.isSafeFileName(avatar.authorId) {
+            // Instagram 同一张头像每次给的地址都不一样
+            if source == Source.ins.id, let stored = try database.rows("SELECT url FROM avatars WHERE source = ? AND author_id = ? AND state = 'done'",
+                                                                       [.text(source), .text(avatar.authorId)]).first?[0].text,
+               InsMedia.isSamePicture(stored, avatar.url) { continue }
             let values: [SQLite.Value] = [.text(source), .text(avatar.authorId), .text(avatar.url), .text(CoreDatabase.timestamp(time))]
             guard queue else {
                 try database.execute("INSERT INTO avatars (source, author_id, url, state, updated_at) VALUES (?, ?, ?, 'remote', ?) ON CONFLICT DO NOTHING", values)

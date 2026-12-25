@@ -143,8 +143,8 @@ import Testing
             #"{"paper_alpha": {"米灰": 40}}"#: "纸的名字只能是小写字母、数字、连字符：米灰",
             #"{"paper_alpha": 40}"#: "纸的不透明度要写成「纸的名字: 0～100 的整数」",
             #"{"menu_bar_icon": false}"#: "不认识的设置：menu_bar_icon",
-            // 媒体下载第 01 张：暂时下不了的、不认识的来源勾不上；写法不对的不收。抖音能下视频、还不能下图片（抖音这条线第 03 张）
-            #"{"media_download": {"enabled": true, "images": ["ins"], "videos": []}}"#: "暂不支持下载的来源：ins",
+            // 媒体下载第 01 张：这一样下不了的、不认识的来源勾不上；写法不对的不收。抖音能下视频、还不能下图片（抖音这条线第 03 张）
+            #"{"media_download": {"enabled": true, "images": ["youtube"], "videos": []}}"#: "暂不支持下载的来源：youtube",
             #"{"media_download": {"enabled": true, "images": ["wxnote"], "videos": ["wxnote"]}}"#: "暂不支持下载的来源：wxnote",
             #"{"media_download": {"enabled": true, "images": ["douyin"], "videos": []}}"#: "暂不支持下载的来源：douyin",
             #"{"media_download": {"enabled": true, "images": ["facebook"], "videos": []}}"#: "暂不支持下载的来源：facebook",
