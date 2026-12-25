@@ -55,4 +55,5 @@ const noteImage = (one: DetailMedium): NoteImage => ({
   file: one.file,
   state: one.state,
   live: null,
+  video: null,
 });

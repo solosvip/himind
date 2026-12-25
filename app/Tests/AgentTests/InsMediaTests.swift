@@ -49,6 +49,7 @@ import Testing
         }
         let shown = try await note(agent, id)
         #expect(shown.images.allSatisfy { $0.state == .done && $0.src.hasPrefix("himind://files/item/\(id)/") }, "\(shown.images)")
+        #expect(shown.images[1].video?.src.hasPrefix("himind://files/item/\(id)/4.mp4") == true && shown.images[1].video?.state == .done, "夹着的视频放本机那份")
         #expect(shown.comments.first?.avatar?.hasPrefix("himind://files/avatar/ins/") == true, "留言的人的头像也用本机那份（网上的几天就失效）：\(shown.comments)")
 
         let again = try await save(agent, F.Taken(host: images.url(""), round: 2).mixed(), action: "refresh")

@@ -1,7 +1,7 @@
 // 图文的详情（小红书、Instagram，第 1 段第 32 张工单，新原型 图文.js 的 detail）：全部的图（原图，带宽高）、正文、收藏时存下的评论。
 // 打开一条时要。列表那一张卡片要的（标题、第一张图、几张、点赞数）跟着列表来（protocol.ts 的 NoteFacts）。
 // 后台照这份给公众号的小绿书（公众号这条线第 08 张，没有评论，app/Sources/Shared/NoteAPI.swift）；小红书、抖音图文、哔哩哔哩的动态和专栏也是；
-// Instagram 的还只有检查里的假外框回（docs/adr/0007）。
+// Instagram 的帖子后台也给了，网页上的按钮还没做。
 // 后台的空值不写字段，这里读成 null；读不懂整条算读不懂，不半截显示。
 import { parseDetailBackup, type DetailBackup } from './detailBackup';
 import { isCount, isFields, isInteger, parseTime } from './protocol';
@@ -51,6 +51,8 @@ export interface NoteImage {
   state: NoteFileState;
   /** 实况图会动的那一段；不是实况图（Reddit 的图都不是）是 null */
   live: NoteLive | null;
+  /** 这一张其实是一段视频（Instagram这条线第 03 张：多张图里夹着的），这张图是它的封面；是图的是 null。单独一段视频的在 Note.video */
+  video: NoteVideo | null;
 }
 
 /** 实况图会动的那一段（小红书这条线第 07 张，小红书、抖音图文）：一小段 MP4，放哪个地址（下好了是资料库里的，没下是网上的）、视频/ 里叫什么、下没下 */
@@ -125,7 +127,9 @@ function parseImage(raw: unknown): NoteImage | null {
   // 不是实况图不写；写了读不懂整条读不懂
   const live = raw.live === undefined || raw.live === null ? null : parseLive(raw.live);
   if (raw.live != null && !live) return null;
-  return file !== undefined && file !== '' && state ? { ...size, file, state, live } : null;
+  const video = raw.video == null ? null : parseVideo(raw.video);
+  if (raw.video != null && !video) return null;
+  return file !== undefined && file !== '' && state ? { ...size, file, state, live, video } : null;
 }
 
 function parseVideo(raw: unknown): NoteVideo | null {

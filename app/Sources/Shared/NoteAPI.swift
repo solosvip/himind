@@ -70,14 +70,18 @@ public enum NoteAPI {
         public var state: ItemDetail.Medium.State
         /// 实况图会动的那一段（小红书这条线第 07 张）；不是实况图是 nil，不写
         public var live: Live?
+        /// 这一张其实是一段视频（Instagram这条线第 03 张：多张图里夹着的），这张图是它的封面；是图的不写。单独一段视频的在 Reply.video
+        public var video: Video?
 
-        public init(src: String, width: Int, height: Int, file: String? = nil, state: ItemDetail.Medium.State = .remote, live: Live? = nil) {
+        public init(src: String, width: Int, height: Int, file: String? = nil, state: ItemDetail.Medium.State = .remote, live: Live? = nil,
+                    video: Video? = nil) {
             self.src = src
             self.width = width
             self.height = height
             self.file = file
             self.state = state
             self.live = live
+            self.video = video
         }
     }
 

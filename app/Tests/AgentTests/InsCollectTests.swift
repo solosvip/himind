@@ -113,6 +113,9 @@ import Testing
         _ = try await agent.post("/v1/collect", F.collect(raw: taken.mixed()))
         let several = try await note()
         #expect(several.text == F.text && several.video == nil)
+        // 夹着的视频（第 03 张）：在它自己那一张上，图是封面
+        #expect(several.images.map { $0.video?.file } == [nil, "4.mp4", nil], "防：夹着的视频只剩一张不会动的封面")
+        #expect(several.images[1].video?.src == taken.url("/vid/720x1280/a.mp4") && several.images[1].video?.state == .remote)
         #expect(several.images.map(\.src) == ["/photo/1080x1350.jpg", "/photo/720x1280.jpg", "/photo/1080x1080.jpg"].map { taken.url($0) })
         #expect(several.images.map(\.file) == ["1.webp", "2.webp", "3.webp"] && several.images.allSatisfy { $0.state == .remote })
         #expect(several.total == 12 && several.comments.map(\.name) == ["madeup_reader", "madeup_passer"])
@@ -123,7 +126,7 @@ import Testing
         let reel = try await note()
         let video = try #require(reel.video)
         #expect(video.src == taken.url("/vid/720x1280/a.mp4") && video.file == "2.mp4" && [video.width, video.height] == [720, 1280] && video.state == .remote)
-        #expect(reel.images.count == 1)
+        #expect(reel.images.count == 1 && reel.images[0].video == nil)
     }
 
     @Test("重新抓取照这次的换；评论一条都没显示出来的留着上一回的（防：没往下翻就点了更新，存过的评论没了）")

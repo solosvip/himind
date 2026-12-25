@@ -77,6 +77,7 @@ export function prototypeNotes(data: unknown): { items: WireItem[]; notes: Map<n
         file: `${k + 1}.webp`,
         state: 'done' as const,
         live: null,
+        video: null,
       }));
       const first = images[0];
       const at = localTime(item.saved);

@@ -12,8 +12,8 @@ test('读后台给的图文详情：图照先后、带宽高，字照原样分�
     id: 12,
     text: '周末去看海。\n第二行',
     images: [
-      { src: 'himind://files/item/12/1.webp?v=9', width: 1080, height: 1440, file: '1.webp', state: 'done', live: null },
-      { src: 'https://mmbiz.qpic.cn/fake/pic-2.jpg', width: 1080, height: 1440, file: '2.webp', state: 'remote', live: null },
+      { src: 'himind://files/item/12/1.webp?v=9', width: 1080, height: 1440, file: '1.webp', state: 'done', live: null, video: null },
+      { src: 'https://mmbiz.qpic.cn/fake/pic-2.jpg', width: 1080, height: 1440, file: '2.webp', state: 'remote', live: null, video: null },
     ],
     body: null,
     original: null,
@@ -22,6 +22,13 @@ test('读后台给的图文详情：图照先后、带宽高，字照原样分�
     video: null,
     backup: null,
   });
+});
+
+test('Instagram 几张里夹着一段视频（Instagram这条线第 03 张）：那一张带着视频，别的没有；写坏了整条读不懂（防：夹着的视频只剩一张不会动的图）', () => {
+  const images = parseNote(samples.insNote)?.images;
+  expect(images?.map((one) => one.video?.file ?? null)).toEqual([null, '3.mp4']);
+  expect(images?.[1]).toMatchObject({ file: '2.webp', state: 'done', video: { ...samples.insNote.images[1]?.video, transcript: null } });
+  expect(parseNote({ ...samples.insNote, images: [{ ...samples.insNote.images[1], video: { src: 'a' } }] })).toBeNull();
 });
 
 test('哔哩哔哩的专栏（哔哩哔哩这条线第 07 张）：带着图夹在段落中间的正文，里面的地址就是那张图的；动态没有，写坏了读不懂（防：专栏的图全堆到最上面）', () => {
@@ -118,7 +125,7 @@ test('哔哩哔哩的评论（哔哩哔哩这条线第 09 张）：一共多少�
   const [top, second] = note?.comments ?? [];
   expect([note?.total, top?.pinned, top?.self, second?.more]).toEqual([9, true, true, 1]);
   const src = 'https://i0.hdslb.com/bfs/new_dyn/fake-reply-1.jpg';
-  expect(second?.images).toEqual([{ src, width: 1200, height: 1600, file: '3.webp', state: 'remote', live: null }]);
+  expect(second?.images).toEqual([{ src, width: 1200, height: 1600, file: '3.webp', state: 'remote', live: null, video: null }]);
   expect(second?.replies).toEqual([{ ...none, name: '虚构的木匠', text: '第一次做成这样很好了', time: '2026-11-09 浙江', self: true }]);
   const one = samples.biliNote.comments[1] as Record<string, unknown>;
   for (const bad of [{ pinned: 'yes' }, { more: -1 }, { images: [{ src: '' }] }, { images: 'x' }, { replies: [{ name: 1 }] }, { replies: {} }]) {
