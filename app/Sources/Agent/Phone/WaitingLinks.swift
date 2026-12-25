@@ -4,18 +4,20 @@ import Shared
 // 收件箱（公众号这条线第 09、17 张）：手机发来、要在 Chrome 里打开才存得了的链接——收件箱里的小文件（PhoneInbox）、Telegram 的消息（TelegramBot）——
 // 记进这份名单：公众号的文章、小红书的笔记、抖音的视频、Reddit 的帖子、YouTube 的视频、普通网页都进来（himind 自己不去取）；
 // GitHub 的项目也先进来，himind 一个一个自己去收（GitHubCollector，GitHub这条线第 05 张），收好就划掉，没收成的写着为什么；
-// 哔哩哔哩的视频、动态、专栏一样自己去收（BiliCollector，哔哩哔哩这条线第 10 张）；
+// 哔哩哔哩的视频、动态、专栏（BiliCollector，哔哩哔哩这条线第 10 张），Instagram 的公开帖子（InsCollector，Instagram这条线第 08 张）一样自己去收；
 // X 的推文只有 himind 拿不全的进来（XLinkCollector）。
 // 插件存下那一条（PluginRoutes 存下以后叫 collected），或者问「存过没有」时这一条早就存下了（叫 seen），就划掉。
 // 名单记在核心库（WaitingRecords），界面上是侧栏齿轮右边的收件箱那一页（PhoneAPI.waiting），用户能把哪一条移出去、撤销放回来。
 struct WaitingLinks: Sendable {
     let library: Library
-    /// 小红书、抖音、Reddit 的短链接、普通网页的地址问它跳到哪（小红书这条线、抖音这条线第 05 张，Reddit这条线第 06 张，网页这条线第 05 张）
+    /// 小红书、抖音、Reddit、Instagram 的短链接、普通网页的地址问它跳到哪（小红书这条线、抖音这条线第 05 张，Reddit这条线第 06 张，网页这条线第 05 张）
     var short = ShortLinks()
     /// 自己去收 GitHub 项目的那件活（检查里只看名单的不给）
     var github: GitHubCollector?
     /// 自己去收哔哩哔哩的那件活
     var bili: BiliCollector?
+    /// 自己去收 Instagram 的那件活
+    var ins: InsCollector?
 
     /// 收下手机发来的一段字之前：里面的普通网页先问跳到哪，跳到支持的网站的归进那个来源（ShortLinks.follow）
     func follow(_ found: LinkText.Found) async -> LinkText.Found {
@@ -77,6 +79,19 @@ struct WaitingLinks: Sendable {
         try await collect(links.map(\.key), links.map(WaitingRecords.Link.bili), bili, via, limit)
     }
 
+    /// Instagram 的帖子：分享链接先问到是哪一条，再和 GitHub 的项目一样
+    func record(ins links: [InsLink], via: PhoneAPI.Via) async throws -> [WaitingRecords.Added] {
+        guard !links.isEmpty else { return [] }
+        let added = try await record(await short.resolve(links).map(WaitingRecords.Link.ins), via: via)
+        await ins?.wake()
+        return added
+    }
+
+    func collect(ins links: [InsLink], via: PhoneAPI.Via, within limit: Duration) async throws -> [CollectQueue.Outcome] {
+        let known = await short.resolve(links)
+        return try await collect(known.map { $0.code ?? $0.url }, known.map(WaitingRecords.Link.ins), ins, via, limit)
+    }
+
     private func collect(_ keys: [String], _ links: [WaitingRecords.Link], _ collector: (any QueuedCollector)?, _ via: PhoneAPI.Via,
                          _ limit: Duration) async throws -> [CollectQueue.Outcome] {
         let added = try await record(links, via: via)
@@ -89,7 +104,7 @@ struct WaitingLinks: Sendable {
     func retry(_ url: String) async throws -> PhoneAPI.Waiting {
         try await library.setWaitingProblem(url, nil)
         if let link = GitHubLink(url) { try await library.retryStar(link) }
-        if BiliLink(url) != nil { await bili?.retry() } else { await github?.retry() }
+        if BiliLink(url) != nil { await bili?.retry() } else if InsLink(url) != nil { await ins?.retry() } else { await github?.retry() }
         return try await list()
     }
 
@@ -102,7 +117,7 @@ struct WaitingLinks: Sendable {
     /// 插件存下了一条收藏（存过的也算：从名单里打开的那一条正好是它），名单里对得上的划掉。出错只记日志，不耽误这次存
     /// - 公众号：长链接按文章编号，短链接按这一页的地址、文章给的链接；
     /// - 推文：整串里哪一条对得上都算（手机发来的可能是串里的一条回复）；
-    /// - 小红书、抖音、Reddit、YouTube：按笔记编号、作品编号、帖子编号、视频编号（短链接收下时已经问到了是哪条）；
+    /// - 小红书、抖音、Reddit、YouTube、Instagram：按笔记编号、作品编号、帖子编号、视频编号（短链接收下时已经问到了是哪条）；
     /// - 网页：认出的那一页对得上，或者发来的那个地址对得上；
     /// - 哔哩哔哩：按 BV 号、动态和专栏的编号（专栏还有老的 cv 号），和插件说的这一页的地址（老地址上的视频动态存的是那条视频）；
     ///   转发的动态没有自己的按钮，当网页存下的也算；
@@ -112,7 +127,7 @@ struct WaitingLinks: Sendable {
         // 小绿书存进自己的来源（第 19 张），收件箱里记的还是公众号的链接
         case .wechat, .wechatNote: await crossOff(.wechat, [capture.sourceId], addresses: [request.pageURL, request.rootURL, capture.url])
         case .x: await crossOff(.x, capture.memberIds, addresses: [])
-        case .xhs, .douyin, .reddit, .youtube: await crossOff(capture.source, [capture.sourceId], addresses: [])
+        case .xhs, .douyin, .reddit, .youtube, .ins: await crossOff(capture.source, [capture.sourceId], addresses: [])
         case .bili: await crossOffBili(capture.memberIds, request.pageURL)
         case .web:
             await crossOff(.web, [capture.sourceId] + [request.pageURL].compactMap { WebLink($0)?.key }, addresses: [])
@@ -133,7 +148,7 @@ struct WaitingLinks: Sendable {
     func seen(_ source: Source, articles: [String], pageURL: String?) async {
         switch source {
         case .wechat: for article in articles { await crossOff(.wechat, [article], addresses: articles.count == 1 ? [pageURL ?? ""] : []) }
-        case .x, .xhs, .douyin, .reddit, .youtube: await crossOff(source, articles, addresses: [])
+        case .x, .xhs, .douyin, .reddit, .youtube, .ins: await crossOff(source, articles, addresses: [])
         case .web:
             await crossOff(.web, articles, addresses: [])
             await crossOffBili([], pageURL)
@@ -181,6 +196,7 @@ struct WaitingLinks: Sendable {
             let fetch: PhoneAPI.Fetch? = switch row.source {
             case Source.github.id: await github?.fetch(row.url, problem: row.problem)
             case Source.bili.id: await bili?.fetch(row.url, problem: row.problem, again: row.problem != BiliCollector.needsChrome)
+            case Source.ins.id: await ins?.fetch(row.url, problem: row.problem, again: InsCollector.canRetry(row.problem))
             default: nil
             }
             links.append(.init(source: row.source, url: row.url, receivedAt: row.receivedAt, via: row.via, site: site, fetch: fetch))
@@ -202,6 +218,7 @@ struct WaitingLinks: Sendable {
         if !removed {
             await github?.wake()
             await bili?.wake()
+            await ins?.wake()
         }
         return try await list()
     }

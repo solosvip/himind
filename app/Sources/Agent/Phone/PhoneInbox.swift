@@ -6,7 +6,8 @@ import Shared
 // - X 的推文：交给 XLinkCollector（Telegram 也走它：拿得全就存整串，拿不全的进收件箱，公众号这条线第 17 张）；
 // - 公众号的文章、普通网页这些：记进收件箱的名单（WaitingLinks，公众号这条线第 09 张），界面上在收件箱那一页，插件存下那一篇就划掉；
 //   普通网页先问跳到哪，跳到支持的网站照那个来源收（网页这条线第 05 张）；
-// - GitHub 的项目、哔哩哔哩的视频和动态、专栏：也记进名单，himind 自己去收（GitHubCollector，GitHub这条线第 05 张；BiliCollector，哔哩哔哩这条线第 10 张）；
+// - GitHub 的项目，哔哩哔哩的视频和动态、专栏，Instagram 的帖子：也记进名单，himind 自己去收
+//   （GitHubCollector，GitHub这条线第 05 张；BiliCollector，哔哩哔哩这条线第 10 张；InsCollector，Instagram这条线第 08 张）；
 // - 没处点保存的地址（本机和局域网、插件不放小圆钮的网站上不是单条内容的）：悄悄记着（Library.keepLinks），哪儿都不提（2026-12-03 用户定），哪天支持了再存。
 // 记的时候出错（资料库写不进去）留着，下一眼再收。一个网址都没有的是用户自己记的，不碰。
 // 开没开记在核心库的 settings 表里，关掉再开还在；没开时一眼都不看，也就不会弹窗问能不能读提醒事项。
@@ -108,6 +109,7 @@ actor PhoneInbox {
                 _ = try await waiting.record(youtube: links.youtube, via: .inbox)
                 _ = try await waiting.record(github: links.github, via: .inbox)
                 _ = try await waiting.record(bili: links.bili, via: .inbox)
+                _ = try await waiting.record(ins: links.ins, via: .inbox)
                 _ = try await waiting.record(web: links.web, via: .inbox)
                 try await library.keepLinks(links.other)
                 try await library.setPhoneInboxReceived()

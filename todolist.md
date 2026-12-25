@@ -189,7 +189,7 @@
 - Instagram 短视频的文字稿，点时间从那一秒放（Instagram这条线/07）｜试：点开一条存下来的 Instagram 短视频，等下面的「文字稿」写好，点其中一句，看视频是不是从那一秒开始放
 - 在 Instagram 网页上点按钮就能存（Instagram这条线/05）｜试：在 Chrome 的扩展程序页给 himind 点「重新加载」，刷新 Instagram，点书签左边的圆箭头，看变没变蓝勾、himind 左栏有没有 Instagram
 - Instagram 打开就存（Instagram这条线/06）｜试：在 Chrome 的扩展程序页给 himind 点「重新加载」，设置「收集」里把「Instagram」那一行的「打开就存」勾上，点开一条没存过的帖子，看角上提示存好了、按钮变蓝勾；首页里往下刷，刷过去的不存
-- 手机上把 Instagram 的链接发给 himind，它也收得下（Instagram这条线/08）
+- 手机上把 Instagram 的链接发给 himind，它也收得下（Instagram这条线/08）｜试：手机上打开一条公开的 Instagram 帖子，点分享、存到 himind，过一会儿在 himind 的 Instagram 里看有没有它，图和文字齐不齐
 - GitHub 的项目收进来，一面封面墙，点开读说明书（GitHub这条线/01–04）｜试：先在 Chrome 的扩展程序页给 himind 点「重新加载」，打开一个 GitHub 项目主页，点右下角的小圆钮，再到左边「GitHub」里点开它，按左上角的放大读说明书
 - 手机上把 GitHub 项目的链接发给 himind，它自己收好，不用回电脑再开一次（GitHub这条线/05）｜试：在手机上打开一个 GitHub 项目，分享给 Telegram 机器人（或用快捷指令），十几秒里它回「GitHub 项目已存入 himind」，墙上多一张；没收到的在收件箱里写着为什么
 - 在 GitHub 上点了星，himind 自己收进来（GitHub这条线/07）｜试：打开设置「收集」，点「GitHub 星标」那一行的「设置」，填你的 GitHub 用户名，看它说点过几个、已有几个，选「全部保存」或「仅保存以后新点的」；再在手机上给一个项目点星，十几分钟内看墙上多没多一张

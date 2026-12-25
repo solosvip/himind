@@ -179,6 +179,16 @@ expect "外面摆着的，「更多」里不再写一遍" "!!$I.item('拷贝链�
 ab eval "$I.item('拷贝链接').click(); \
   [...$I.row(1).querySelectorAll('.inbox-acts button')].find((one) => one.textContent === '在 Chrome 中打开').click()" >/dev/null
 expect "点了交给外框开的是这条动态" "$I.sent('chrome').at(-1)?.url === 'https://www.bilibili.com/opus/900000000000000004'"
+# Instagram 的也自己去收（Instagram这条线第 08 张）：要登录的、配乐拿不到的请在 Chrome 里打开，没有「重试」
+ab eval "$P.waiting = [['p/Dmadeup0001/', '已删除或需要登录，可在 Chrome 中打开后保存', false], \
+  ['reel/Dmadeup0002/', '未能读取内容，可在 Chrome 中打开后保存', true]].map(([path, why, can_retry]) => \
+  ({ source: 'ins', url: 'https://www.instagram.com/' + path, received_at: new Date().toISOString(), via: 'inbox', \
+  fetch: { state: 'failed', why, can_retry } }))" >/dev/null
+expect "Instagram：帖子和短视频分得出；要登录的右边直接是「在 Chrome 中打开」，能再试的是「重试」（防：写成别的平台的名字）" \
+  "$I.rows().map((row, n) => [row.querySelector('.inbox-title').textContent, $I.meta(n)[0], \
+  ...[...row.querySelectorAll('.inbox-acts button')].map((one) => one.textContent.trim()).filter(Boolean)].join('|')).join() \
+  === 'Instagram 帖子|已删除或需要登录，可在 Chrome 中打开后保存|在 Chrome 中打开,Instagram 短视频|未能读取内容，可在 Chrome 中打开后保存|重试' \
+  || JSON.stringify($I.rows().map((row) => row.textContent))"
 ab eval "$P.waiting = [window.__ibGit('odd', { state: 'failed', why: '未能读取项目内容，可在 Chrome 中打开后保存', can_retry: true })]" >/dev/null
 ab set viewport 720 520 >/dev/null
 expect "窗口很窄：原因放不下就在末尾省略，不把「重试」顶出去（防：按钮出了这一栏）" \

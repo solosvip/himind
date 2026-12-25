@@ -28,6 +28,11 @@ describe('waitingTitle', () => {
     expect(['video/BV1Fake00001?p=2', 'read/cv30000003', 'opus/900000000000000002'].map(title)).toEqual(['哔哩哔哩视频', '哔哩哔哩专栏', '哔哩哔哩动态']);
   });
 
+  it('Instagram 分得出帖子、短视频（防：只写来源名，看不出是什么；Instagram这条线第 08 张）', () => {
+    const title = (path: string) => waitingTitle({ site: null, source: 'ins', url: `https://www.instagram.com/${path}/` });
+    expect(['p/Dmadeup0001', 'reel/Dmadeup0002', 'share/reel/Made00Share'].map(title)).toEqual(['Instagram 帖子', 'Instagram 短视频', 'Instagram 短视频']);
+  });
+
   it('抖音写「抖音视频」，图文作品写「抖音图文」（防：写成来源名「抖音」，看不出是哪种）', () => {
     expect(waitingTitle({ site: null, source: 'douyin', url: 'https://www.douyin.com/video/7300000000000000001' })).toBe('抖音视频');
     expect(waitingTitle({ site: null, source: 'douyin', url: 'https://v.douyin.com/AbC123/' })).toBe('抖音视频');
