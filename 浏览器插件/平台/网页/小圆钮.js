@@ -53,8 +53,6 @@
   const spot = document.createElement("div");
   spot.className = "spot";
   root.append(style, spot);
-  globalThis.HimindToast.mountIn(root);
-  globalThis.HimindTooltip.mountIn(root);
 
   /** 请后台把取正文的那一份放进这一页；放好了是 null，没放成是给用户看的话 */
   async function loadReader() {
@@ -105,9 +103,11 @@
     };
   }
 
-  const flow = globalThis.HimindSaveFlow.create({ source: SOURCE, keyOf: (id) => id, prepare, view: true });
+  const flow = globalThis.HimindSaveFlow.create({ source: SOURCE, keyOf: (id) => id, prepare, view: true, root });
   const own = globalThis.HimindDotSource || null;
-  const ownFlow = own && globalThis.HimindSaveFlow.create({ source: own.source, keyOf: (id) => id, prepare: own.prepare, pageUrl: own.pageUrl, view: true });
+  const ownFlow = own && globalThis.HimindSaveFlow.create({
+    source: own.source, keyOf: (id) => id, prepare: own.prepare, pageUrl: own.pageUrl, view: true, root,
+  });
   let shown = "";
   let on = false;
 
@@ -173,7 +173,7 @@
   }
 
   async function hideHere() {
-    globalThis.HimindToast.toast(`已在「${SITE}」上隐藏，可在 himind 设置的「收集」中恢复`);
+    globalThis.HimindToast.toast(`已在「${SITE}」上隐藏，可在 himind 设置的「收集」中恢复`, "success", null, root);
     show({ hidden: [SITE] });
     await ask(SITE);
   }
@@ -233,5 +233,12 @@
   window.addEventListener("popstate", update);
   window.addEventListener("hashchange", update);
   own?.watch(update);
-  document.addEventListener("fullscreenchange", () => host.toggleAttribute("data-away", Boolean(document.fullscreenElement)));
+  // 视频全屏时、这一页放了平台自己的保存按钮时（HimindDotAway：哔哩哔哩的动态页，平台/哔哩哔哩/图文保存界面.js），让开
+  let taken = false;
+  const stepAside = () => host.toggleAttribute("data-away", taken || Boolean(document.fullscreenElement));
+  globalThis.HimindDotAway?.watch((has) => {
+    taken = has;
+    stepAside();
+  });
+  document.addEventListener("fullscreenchange", stepAside);
 })();

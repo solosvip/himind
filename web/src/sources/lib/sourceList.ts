@@ -151,7 +151,7 @@ export const SOURCES: readonly [Source, ...Source[]] = [
     word: '视频',
     authorTitle: '哔哩哔哩作者',
     authorWord: '作者',
-    how: '在哔哩哔哩点 himind 的保存按钮，保存的视频会显示在此处。',
+    how: '在哔哩哔哩点 himind 的保存按钮，保存的视频、动态和专栏会显示在此处。',
     keys: 'bl blbl bilibili b站',
   },
   {

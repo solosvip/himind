@@ -54,9 +54,9 @@ struct Source: Sendable, Equatable {
     /// YouTube 的视频（YouTube这条线第 03 张）：标题、频道、简介、章节、字幕（评论不存，12-17 用户定）。视频不下到资料库，在 himind 里用官方播放器在线放
     /// （12-16 用户定）；字幕当视频文字。封面不管设置都下，「下载媒体」里那一行没有可勾的，写视频在线放（第 05 张）
     static let youtube = Source(id: "youtube", folder: "YouTube", remoteUntilStored: true, captions: true, playsOnline: true, adapter: YouTubeAdapter())
-    /// 哔哩哔哩的视频和图文（哔哩哔哩这条线第 02 张）：封面不管设置都下，下图带上来路。
-    /// 设置「下载媒体」里还没有它：图文的图第 05 张接（加 images，那时插件才存得了图文），视频下到本机第 06 张接（加 videos）
-    static let bili = Source(id: "bili", folder: "哔哩哔哩", remoteUntilStored: true, sendsReferer: true, adapter: BiliAdapter())
+    /// 哔哩哔哩的视频和图文（哔哩哔哩这条线第 02 张）：视频封面、图文的第一张图不管设置都下，下图带上来路。
+    /// 图文别的图照设置「下载媒体」下（第 05 张），没下的看的时候在线取；视频下到本机第 06 张接（加 videos）
+    static let bili = Source(id: "bili", folder: "哔哩哔哩", images: true, remoteUntilStored: true, sendsReferer: true, adapter: BiliAdapter())
     /// 普通网页（网页这条线第 02 张）：正文的图照设置「下载媒体」下，没下的看的时候从原网站取
     static let web = Source(id: "web", folder: "网页", images: true, remoteUntilStored: true, sendsReferer: true, adapter: WebAdapter())
     /// GitHub 的项目（GitHub这条线第 02 张）：资料、说明书全文、封面。封面不管设置都下，说明书里的图照设置「下载媒体」下、没下的看的时候在线取

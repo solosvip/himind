@@ -5,16 +5,20 @@
   // 视频那一份是页面自带的 window.__INITIAL_STATE__（videoData、tags）。换视频不重新载入页面，这一份可能还是上一条的：
   // 照实回编号，对不对得上由插件那一层认（视频数据.js）。
   // ready：视频下面那一排是不是已经由网页自己接管了（Vue 挂上了）。没接管就往里插东西，网页接管时对不上、整页会错乱。
-  // cards：首页、搜索结果的那些封面（第 04 张）网页接管了没有，道理一样。
+  // cards：首页、搜索结果的那些封面（第 04 张）网页接管了没有；side：动态、专栏页右边那一列（第 05 张）接管了没有，道理一样。
+  // detail：动态、专栏页自带的那一份（__INITIAL_STATE__.detail）。dynamic：老地址 t.bilibili.com/<编号> 上没有自带的，
+  // 读网页画这一条时手里那一份，只回它的编号、种类、视频动态的 BV 号。
   // 和插件那一层说话用页面事件，问完当场就答。
   const ASK = "himind-bili-ask";
   const ANSWER = "himind-bili-answer";
   const ROW = ".video-toolbar-left-main";
   const CARD = ".bili-video-card";
+  const SIDE = ".side-toolbar";
+  const DYNAMIC = ".bili-dyn-item";
 
-  /** 那一排或它上面的哪一层（整页最外层 #app 不算：里面晚接管的部分它管不着）挂上了 Vue */
-  function ready() {
-    for (let element = document.querySelector(ROW); element && element.id !== "app"; element = element.parentElement) {
+  /** 这一块或它上面的哪一层（整页最外层 #app 不算：里面晚接管的部分它管不着）挂上了 Vue */
+  function mounted(selector) {
+    for (let element = document.querySelector(selector); element && element.id !== "app"; element = element.parentElement) {
       if (element.__vue__ || element.__vueParentComponent) return true;
     }
     return false;
@@ -28,6 +32,14 @@
     return false;
   }
 
+  /** 老地址上正开着的这一条动态；没画出来、不是这种页面是 null */
+  function dynamic() {
+    const id = location.pathname.match(/^\/(\d{5,20})\/?$/)?.[1];
+    const shown = id && document.querySelector(DYNAMIC)?.__vue__?.data;
+    if (!shown || String(shown.id_str) !== id) return null;
+    return { id, type: String(shown.type || ""), bvid: String(shown.modules?.module_dynamic?.major?.archive?.bvid || "") };
+  }
+
   document.addEventListener(ASK, (event) => {
     let asked = null;
     try {
@@ -35,11 +47,13 @@
     } catch {
       return;
     }
-    const reply = { ask: asked?.ask, ready: false, cards: false, bvid: "", aid: 0 };
+    const reply = { ask: asked?.ask, ready: false, cards: false, side: false, bvid: "", aid: 0 };
     let text = "";
     try {
-      reply.ready = ready();
+      reply.ready = mounted(ROW);
       reply.cards = cards();
+      reply.side = mounted(SIDE);
+      reply.dynamic = dynamic();
       const state = globalThis.__INITIAL_STATE__;
       const video = state?.videoData;
       reply.bvid = String(video?.bvid || "");
@@ -49,10 +63,11 @@
         reply.videoData = video;
         reply.tags = state.tags;
       }
+      if (asked?.full === true && state?.detail) reply.detail = state.detail;
       text = JSON.stringify(reply);
     } catch {
       // 页面改了结构、读不了：当页面上没有
-      text = JSON.stringify({ ask: asked?.ask, ready: reply.ready, cards: reply.cards, bvid: "", aid: 0 });
+      text = JSON.stringify({ ask: asked?.ask, ready: reply.ready, cards: reply.cards, side: reply.side, bvid: "", aid: 0 });
     }
     document.dispatchEvent(new CustomEvent(ANSWER, { detail: text }));
   });

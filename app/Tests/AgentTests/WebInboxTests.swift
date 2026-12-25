@@ -67,7 +67,8 @@ import Testing
 
     @Test("同一个网站有的页放小圆钮、有的不放，照插件的来；手机版网址打开会跳到电脑版，算同一个（防：哔哩哔哩的视频记进收件箱，永远划不掉）",
           arguments: [("https://www.bilibili.com/video/BV1xx411c7mD?p=2", false), ("https://m.bilibili.com/video/BV1xx411c7mD", false),
-                      ("https://live.bilibili.com/22", false), ("https://www.bilibili.com/read/cv1", true), ("https://www.bilibili.com", true),
+                      ("https://live.bilibili.com/22", false), ("https://www.bilibili.com/read/cv1", false), ("https://m.bilibili.com/opus/1", false),
+                      ("https://www.bilibili.com/read/home", true), ("https://www.bilibili.com", true),
                       ("https://m.youtube.com/watch?v=a", false), ("https://x.com", false), ("https://example.com/video/1", true)])
     func pagesOfOneSite(url: String, shows: Bool) {
         #expect(PageButton.shows(on: url) == shows)

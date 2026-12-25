@@ -40,7 +40,7 @@ function page({ state = null, mounted = true, covers = null } = {}) {
     }
   }
   const context = load(["通用/协议.js", "平台/哔哩哔哩/页面数据.js", "平台/哔哩哔哩/视频数据.js"],
-    { document, CustomEvent, URL, setTimeout, fetch: () => { throw new Error("不该自己去要"); } });
+    { document, CustomEvent, URL, location: { pathname: "/video/BV1Fake00001" }, setTimeout, fetch: () => { throw new Error("不该自己去要"); } });
   context.__INITIAL_STATE__ = state;
   return { context, document, video: context.HimindBiliVideo };
 }

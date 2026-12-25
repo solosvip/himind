@@ -5,22 +5,26 @@
 //                                  页面自带 window.__INITIAL_STATE__；加 ?mounted=0 时网页一直不接管那一排，检查叫 biliMount() 才接管。
 //   /bangumi/play/ep1              番剧页：长着一样的那一排（不该放按钮）。
 //   /、/all                        首页、搜索结果：封面一张张排着（仿哔哩哔哩封面.mjs 画）。
-//   /x/web-interface/view、/x/tag/archive/tags   哔哩哔哩的读接口（检查用的插件副本往这里要）；/asked 回要过哪几样。
+//   /opus/<编号>、/<编号>           专栏、动态页和动态的老地址（仿哔哩哔哩图文.mjs 画）。
+//   /x/web-interface/view、/x/tag/archive/tags、/x/polymer/web-dynamic/v1/opus/detail
+//                                  哔哩哔哩的读接口（检查用的插件副本往这里要）；/asked 回要过哪几样。
 // 换视频不重新载入页面（和真站一样）：biliGo(BV 号, 第几集) 改地址、改标题；页面上那一份过一会儿才换过来（真站上换得比地址慢）。
 // biliWidth(像素) 改工具栏多宽（窗口窄时真站是 668）。页面带安全规则只许从本机拿东西，谁向外面要了都记在 __blocked。只供 跑检查.sh 用。
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { COVER_SCRIPT, COVER_STYLE } from "./仿哔哩哔哩封面.mjs";
+import { OPUS_SCRIPT, OPUS_STYLE, OPUS_VIDEO, opusReply } from "./仿哔哩哔哩图文.mjs";
 
 const PORT = Number(process.argv[2]);
 const POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'";
 const samples = JSON.parse(readFileSync(new URL("../../app/Tests/Samples/BiliCollect.json", import.meta.url), "utf8"));
-/** BV 号 → 页面上那一份（比插件要的多几样，真页面就是这样）。封面那一段另用三个编号（BV1Cover0001 起），
- *  内容一样：两段接着跑时，视频页那一段存过的不会让封面一打开就是蓝勾 */
+/** BV 号 → 页面上那一份（比插件要的多几样，真页面就是这样）。封面那一段另用三个编号（BV1Cover0001 起），图文那一段的视频动态也另用一个，
+ *  内容一样：几段接着跑时，前面存过的不会让后面一打开就是蓝勾 */
 const VIDEOS = Object.fromEntries(["single", "parts", "season"].flatMap((name, index) => {
   const { videoData, tags } = samples[name].raw;
   const one = (bvid, aid) => [bvid, { videoData: { ...videoData, bvid, aid, tid: 17 }, tags }];
-  return [one(videoData.bvid, 100000001 + index), one(`BV1Cover000${index + 1}`, 100000011 + index)];
+  return [one(videoData.bvid, 100000001 + index), one(`BV1Cover000${index + 1}`, 100000011 + index),
+    ...(index === 0 ? [one(OPUS_VIDEO, 100000021)] : [])];
 }));
 
 const STYLE = `
@@ -36,7 +40,8 @@ h1 { font-size: 20px; margin: 0 0 16px; }
 .video-toolbar-left-item svg { width: 28px; height: 28px; margin-right: 8px; flex: none; }
 .video-toolbar-right { display: flex; flex: 0 1 214px; height: 28px; color: var(--text2); font-size: 13px; }
 .video-toolbar-right > * { margin-right: 20px; }
-${COVER_STYLE}`;
+${COVER_STYLE}
+${OPUS_STYLE}`;
 
 // 页面自己的脚本：画那一排、接管、换视频
 const PAGE_SCRIPT = `(() => {
@@ -91,14 +96,17 @@ createServer((request, response) => {
   };
   if (url.pathname === "/page.js") return send("text/javascript", PAGE_SCRIPT);
   if (url.pathname === "/covers.js") return send("text/javascript", COVER_SCRIPT);
+  if (url.pathname === "/opus.js") return send("text/javascript", OPUS_SCRIPT);
   if (url.pathname === "/asked") return send("application/json", JSON.stringify(asked));
   if (url.pathname.startsWith("/x/")) {
     asked.push(url.pathname + url.search);
+    if (url.pathname.endsWith("/opus/detail")) return send("application/json", JSON.stringify(opusReply(url.searchParams.get("id"))));
     const found = VIDEOS[url.searchParams.get("bvid")];
     const data = url.pathname === "/x/tag/archive/tags" ? found?.tags : found?.videoData;
     return send("application/json", JSON.stringify(found ? { code: 0, data } : { code: -404, data: null }));
   }
   if (url.pathname === "/" || url.pathname === "/all") return send("text/html", page("/covers.js"));
+  if (/^\/(opus\/)?\d+$/.test(url.pathname)) return send("text/html", page("/opus.js"));
   if (url.pathname === "/bangumi/play/ep1" || /^\/video\/(BV[A-Za-z0-9]{10}|av\d+)\/?$/.test(url.pathname)) {
     return send("text/html", page());
   }

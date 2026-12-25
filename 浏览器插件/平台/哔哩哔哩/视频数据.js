@@ -127,5 +127,5 @@
     };
   }
 
-  globalThis.HimindBiliVideo = Object.freeze({ SOURCE, TEXT, ask, directOf, pageUrl, prepare, read, watchUrl });
+  globalThis.HimindBiliVideo = Object.freeze({ SOURCE, TEXT, ask, directOf, get, pageUrl, pick, prepare, read, watchUrl });
 })();

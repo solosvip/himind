@@ -115,5 +115,229 @@
         ]
       }
     }
+  },
+  "dynamic": {
+    "version": 2,
+    "source": "bili",
+    "action": "save",
+    "root": { "kind": "note", "id": "900000000000000002", "url": "https://www.bilibili.com/opus/900000000000000002" },
+    "page_url": "https://t.bilibili.com/900000000000000002",
+    "captured_at": "2026-11-10T01:00:00.000Z",
+    "raw": {
+      "opus": {
+        "id_str": "900000000000000002",
+        "modules": [
+          {
+            "module_type": "MODULE_TYPE_AUTHOR",
+            "module_author": {
+              "mid": 100000001,
+              "name": "虚构的观星人",
+              "face": "http://i0.hdslb.com/bfs/face/fake-face-1.jpg",
+              "pub_ts": 1794139200
+            }
+          },
+          { "module_type": "MODULE_TYPE_TOPIC", "module_topic": {"id": 700001, "name": "周末去看星星"} },
+          {
+            "module_type": "MODULE_TYPE_CONTENT",
+            "module_content": {
+              "paragraphs": [
+                {
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      {
+                        "rich": {
+                          "type": "RICH_TEXT_NODE_TYPE_TOPIC",
+                          "text": "#周末去看星星#",
+                          "orig_text": "#周末去看星星#",
+                          "jump_url": "https://search.bilibili.com/all?keyword=x"
+                        }
+                      },
+                      { "word": {"words": "\n今晚的银河，完整的过程在"} },
+                      {
+                        "rich": {
+                          "type": "RICH_TEXT_NODE_TYPE_BV",
+                          "text": "山顶看一夜星星（延时）",
+                          "orig_text": "山顶看一夜星星（延时）",
+                          "jump_url": "https://www.bilibili.com/video/BV1Fake00001"
+                        }
+                      },
+                      { "word": {"words": "里 "} },
+                      { "rich": {"type": "RICH_TEXT_NODE_TYPE_EMOJI", "text": "[星星眼]", "orig_text": "[星星眼]"} }
+                    ]
+                  }
+                },
+                {
+                  "para_type": 2,
+                  "pic": {
+                    "pics": [
+                      { "url": "https://i0.hdslb.com/bfs/article/fake-pic-11.jpg", "width": 1440, "height": 1080 },
+                      { "url": "https://i0.hdslb.com/bfs/article/fake-pic-12.jpg", "width": 1080, "height": 1440 }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "module_type": "MODULE_TYPE_STAT",
+            "module_stat": {
+              "like": { "count": 12 },
+              "coin": { "count": 0 },
+              "favorite": { "count": 0 },
+              "forward": { "count": 2 },
+              "comment": { "count": 5 }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "column": {
+    "version": 2,
+    "source": "bili",
+    "action": "save",
+    "root": { "kind": "note", "id": "900000000000000003", "url": "https://www.bilibili.com/opus/900000000000000003" },
+    "page_url": "https://www.bilibili.com/opus/900000000000000003",
+    "captured_at": "2026-11-10T01:00:00.000Z",
+    "raw": {
+      "opus": {
+        "id_str": "900000000000000003",
+        "modules": [
+          {
+            "module_type": "MODULE_TYPE_TOP",
+            "module_top": {
+              "display": {
+                "album": {
+                  "pics": [
+                    { "url": "https://i0.hdslb.com/bfs/article/fake-pic-20.jpg", "width": 1920, "height": 800 },
+                    { "url": "http://i0.hdslb.com/bfs/article/fake-pic-21.jpg", "width": 1600, "height": 900 }
+                  ]
+                }
+              }
+            }
+          },
+          { "module_type": "MODULE_TYPE_TITLE", "module_title": {"text": "第一次拍星空要带什么"} },
+          {
+            "module_type": "MODULE_TYPE_AUTHOR",
+            "module_author": {
+              "mid": 100000001,
+              "name": "虚构的观星人",
+              "face": "http://i0.hdslb.com/bfs/face/fake-face-1.jpg",
+              "pub_ts": 1794139200
+            }
+          },
+          { "module_type": "MODULE_TYPE_COLLECTION", "module_collection": {"id": 800001, "name": "观星笔记"} },
+          { "module_type": "MODULE_TYPE_TOPIC", "module_topic": {"id": 700002, "name": "摄影入门"} },
+          {
+            "module_type": "MODULE_TYPE_CONTENT",
+            "module_content": {
+              "paragraphs": [
+                { "para_type": 8, "heading": {"level": 2, "nodes": [{"word": {"words": "1. 要带的东西"}}]} },
+                {
+                  "para_type": 5,
+                  "list": {
+                    "style": 2,
+                    "children": [
+                      {
+                        "level": 1,
+                        "order": 1,
+                        "children": [{"para_type": 1, "text": {"nodes": [{"word": {"words": "・三脚架"}}]}}]
+                      },
+                      {
+                        "level": 2,
+                        "order": 1,
+                        "children": [{"para_type": 1, "text": {"nodes": [{"word": {"words": "重一点的更稳"}}]}}]
+                      },
+                      {
+                        "level": 1,
+                        "order": 2,
+                        "children": [{"para_type": 1, "text": {"nodes": [{"word": {"words": "快门线"}}]}}]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "para_type": 2,
+                  "pic": {
+                    "pics": [{"url": "https://i0.hdslb.com/bfs/article/fake-pic-21.jpg", "width": 1600, "height": 900}]
+                  }
+                },
+                {
+                  "para_type": 4,
+                  "blockquote": {
+                    "children": [
+                      { "para_type": 1, "text": {"nodes": [{"word": {"words": "别忘了带厚衣服。"}}]} },
+                      { "para_type": 1, "text": {"nodes": [{"word": {"words": "山顶比山下冷十度。"}}]} }
+                    ]
+                  }
+                },
+                {
+                  "para_type": 5,
+                  "list": {
+                    "style": 1,
+                    "children": [
+                      {
+                        "level": 1,
+                        "order": 1,
+                        "children": [{"para_type": 1, "text": {"nodes": [{"word": {"words": "先对焦到最亮的星"}}]}}]
+                      },
+                      {
+                        "level": 1,
+                        "order": 2,
+                        "children": [{"para_type": 1, "text": {"nodes": [{"word": {"words": "曝光时间照这个算："}}]}}]
+                      }
+                    ]
+                  }
+                },
+                { "para_type": 7, "code": {"lang": "python", "content": "seconds = 500 / 焦距\nprint(seconds)"} },
+                { "para_type": 3 },
+                {
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      { "word": {"words": "对照表："} },
+                      {
+                        "rich": {
+                          "type": "RICH_TEXT_NODE_TYPE_WEB",
+                          "text": "编的对照表",
+                          "orig_text": "编的对照表",
+                          "jump_url": "https://example.com/table"
+                        }
+                      },
+                      { "word": {"words": "，原网址 "} },
+                      {
+                        "rich": {
+                          "type": "RICH_TEXT_NODE_TYPE_WEB",
+                          "text": "https://example.com/more",
+                          "orig_text": "https://example.com/more",
+                          "jump_url": "https://example.com/more"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "para_type": 6,
+                  "link_card": { "card": {"ugc": {"title": "山顶看一夜星星（延时）", "jump_url": "//www.bilibili.com/video/BV1Fake00001"}} }
+                },
+                { "para_type": 1, "text": {"nodes": [{"word": {"words": "\n"}}]} }
+              ]
+            }
+          },
+          { "module_type": "MODULE_TYPE_EXTEND", "module_extend": {"items": [{"text": "星空"}, {"text": "摄影入门"}]} },
+          {
+            "module_type": "MODULE_TYPE_STAT",
+            "module_stat": {
+              "like": { "count": 40 },
+              "coin": { "count": 9 },
+              "favorite": { "count": 21 },
+              "forward": { "count": 3 },
+              "comment": { "count": 6 }
+            }
+          }
+        ]
+      }
+    }
   }
 }

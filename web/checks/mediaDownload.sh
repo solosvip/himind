@@ -20,9 +20,11 @@ check "说明（标题后面的 ⓘ）写清不下的代价、视频多大、头
   note.includes('语义搜索') && note.includes('720p') && note.includes('17 MB') && note.includes('头像'); })()"
 media_ticked="$media_rows.filter((row) => row.querySelector('[data-kind-of=images], [data-kind-of=videos]'))"
 check "能下的来源右边「下载图片」「下载视频」各一个勾，做不到的那一格是一道短横（防：以为是自己漏设了）；读屏念得出是哪个来源的" \
-  "JSON.stringify($media_ticked.map((row) => row.dataset.source)) === JSON.stringify(['x', 'wechat', 'wxnote', 'xhs', 'douyin', 'reddit', 'web', 'github']) && \
+  "JSON.stringify($media_ticked.map((row) => row.dataset.source)) === \
+  JSON.stringify(['x', 'wechat', 'wxnote', 'xhs', 'douyin', 'reddit', 'bili', 'web', 'github']) && \
   $media_tick('x', 'videos').getAttribute('aria-label') === 'X：下载视频' && $media_none('wxnote', '下载视频') && $media_none('douyin', '下载图片') && \
-  $media_none('youtube', '下载图片') && $media_none('youtube', '下载视频') && $media_none('web', '下载视频') && $media_none('github', '下载视频')"
+  $media_none('youtube', '下载图片') && $media_none('youtube', '下载视频') && $media_none('bili', '下载视频') && \
+  $media_none('web', '下载视频') && $media_none('github', '下载视频')"
 check "几行的勾上下对齐（防：小字长短不一把勾挤歪了）" \
   "['images', 'videos'].every((kind) => \
   new Set($media_rows.map((row) => row.querySelector('[data-kind-of=' + kind + ']')).filter(Boolean) \
