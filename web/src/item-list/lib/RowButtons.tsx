@@ -27,11 +27,14 @@ export const only = (run: (button: HTMLElement) => void) => (event: MouseEvent<H
   run(event.currentTarget);
 };
 
+/** 拿回墙上那颗按钮叫什么：归档的是恢复，废纸篓里的是放回 */
+export const backLabel = (...items: readonly Item[]) => (items.every((item) => item.archived) ? '恢复' : '放回');
+
 export function RowButtons({ item, actions }: { item: Item; actions: RowActions }) {
   const key = useKeyText();
   return item.trashed ? (
     <>
-      <RowButton icon="undo" iconSize="md" label="放回" data-act="restore" onClick={only(() => actions.restore(item))} />
+      <RowButton icon="undo" iconSize="md" label={backLabel(item)} data-act="restore" onClick={only(() => actions.restore(item))} />
       <RowButton icon="trash" iconSize="md" label="彻底删除" shortcut={key('trash')} data-act="purge" onClick={only(() => actions.purge(item))} />
     </>
   ) : (

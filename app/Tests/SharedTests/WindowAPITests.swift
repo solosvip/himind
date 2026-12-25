@@ -59,7 +59,7 @@ import Testing
                                             "/v1/categories", "/v1/categories/rename", "/v1/categories/icon", "/v1/categories/note", "/v1/categories/delete",
                                             "/v1/categories/order", "/v1/categories/move", "/v1/items/file",
                                             "/v1/authors", "/v1/authors/profile", "/v1/authors/pin", "/v1/items/comments/delete",
-                                            "/v1/items/trash", "/v1/items/purge", "/v1/undo"])
+                                            "/v1/items/trash", "/v1/items/archive", "/v1/items/purge", "/v1/undo"])
             .union(SettingsAPI.paths).union(AIModelAPI.paths).union(TranslateAPI.paths).union(PhoneAPI.paths).union(TelegramAPI.paths).union(BackupAPI.paths)
             .union(["/v1/backup/restore", "/v1/backup/restore/check", "/v1/backup/restore/start", "/v1/backup/restore/pause"])
             .union(["/v1/backup/tidy", "/v1/backup/tidy/decide", "/v1/backup/tidy/erase"])

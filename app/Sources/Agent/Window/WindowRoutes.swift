@@ -106,7 +106,7 @@ struct WindowRoutes: Sendable {
         guard let semantic else { return .rejected("没有这个接口：\(SemanticAPI.path)", status: 404) }
         let q = (query["q"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { throw BadQuery(message: "q 要写搜什么") }
-        guard query["filter"] == nil, query["trash"] == nil else { throw BadQuery(message: "按意思搜不分未读、标星，也不搜废纸篓") }
+        guard query["filter"] == nil, query["trash"] == nil, query["archived"] == nil else { throw BadQuery(message: "按意思搜不分未读、标星，也不搜废纸篓") }
         for flag in ["comments", "wait"] where query[flag] != nil && query[flag] != "1" { throw BadQuery(message: "\(flag) 只能写 1") }
         let what = try query["what"].map { text in
             guard let what = SemanticAPI.What(rawValue: text) else { throw BadQuery(message: "what 只能写 text、image、video、all") }
@@ -119,7 +119,7 @@ struct WindowRoutes: Sendable {
     /// 有几条收藏的图片、视频画面能搜（搜索面板要的数）：范围、含评论和按意思搜一样
     private func mediaCounts(_ query: [String: String]) async throws -> Response {
         guard semantic != nil else { return .rejected("没有这个接口：\(SemanticAPI.mediaPath)", status: 404) }
-        guard query["filter"] == nil, query["trash"] == nil else { throw BadQuery(message: "按意思搜不分未读、标星，也不搜废纸篓") }
+        guard query["filter"] == nil, query["trash"] == nil, query["archived"] == nil else { throw BadQuery(message: "按意思搜不分未读、标星，也不搜废纸篓") }
         if let flag = query["comments"], flag != "1" { throw BadQuery(message: "comments 只能写 1") }
         return .encoded(try await library.semanticMediaCounts(in: try Self.scope(query), comments: query["comments"] == "1"))
     }
@@ -174,7 +174,7 @@ struct WindowRoutes: Sendable {
     }
 
     /// 哪个来源、只要哪一类、只要哪个分类里的、只要哪个作者的：?source=x、?filter=unread|starred、?category=<编号>、
-    /// ?author=<作者编号>（要和 source 一起写：作者编号是平台上的，不同来源可能撞上；都不写是全部）、?trash=1（只要废纸篓里的，不写是不在废纸篓里的）、
+    /// ?author=<作者编号>（要和 source 一起写：作者编号是平台上的，不同来源可能撞上；都不写是全部）、?trash=1（只要废纸篓里的，不写是不在废纸篓里的）、?archived=1（只要归档的）、
     /// 搜索的 ?q=、?from=、?to=（search）
     private static func scope(_ query: [String: String]) throws -> ItemPages.Scope {
         var source: String?
@@ -209,8 +209,14 @@ struct WindowRoutes: Sendable {
             guard text == "1" else { throw BadQuery(message: "trash 只能写 1（只要废纸篓里的）") }
             trash = true
         }
+        var archived = false
+        if let text = query["archived"] {
+            guard text == "1", !trash else { throw BadQuery(message: "archived 只能写 1（只要归档的），不和 trash 一起写") }
+            archived = true
+        }
         if let text = query["order"], text != "name" { throw BadQuery(message: "order 只能写 name（按文件名排）") }
-        return ItemPages.Scope(source: source, filter: filter, category: category, unsorted: unsorted, author: author, trash: trash, search: try search(query),
+        return ItemPages.Scope(source: source, filter: filter, category: category, unsorted: unsorted, author: author, trash: trash, archived: archived,
+                               search: try search(query),
                                byName: query["order"] == "name")
     }
 

@@ -14,6 +14,7 @@ struct TrashRoutes: Sendable {
         do {
             switch (request.method, request.path) {
             case ("POST", TrashAPI.trash): return .encoded(try await library.trash(try Self.trash(request.body)))
+            case ("POST", TrashAPI.archive): return .encoded(try await library.archive(try Self.archive(request.body)))
             case ("POST", TrashAPI.purge): return .encoded(try await library.purge(try Self.purge(request.body)))
             case ("POST", TrashAPI.undo):
                 let fields = try RequestBody.fields(request.body, known: ["undo"])
@@ -54,6 +55,13 @@ struct TrashRoutes: Sendable {
         let ids = try ids(fields["ids"])
         guard case .bool(let trashed)? = fields["trashed"] else { throw .badRequest("trashed 要写 true（放进废纸篓）或 false（放回）") }
         return TrashAPI.Trash(ids: ids, trashed: trashed)
+    }
+
+    private static func archive(_ body: Data) throws(Rejection) -> TrashAPI.Archive {
+        let fields = try RequestBody.fields(body, known: ["ids", "archived"])
+        let ids = try ids(fields["ids"])
+        guard case .bool(let archived)? = fields["archived"] else { throw .badRequest("archived 要写 true（归档）或 false（恢复）") }
+        return TrashAPI.Archive(ids: ids, archived: archived)
     }
 
     /// ids、source 只能写一样：防着写错了一个字段名，把整个废纸篓清空

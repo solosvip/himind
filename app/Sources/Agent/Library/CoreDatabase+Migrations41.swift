@@ -185,5 +185,11 @@ extension CoreDatabase {
         """
         ALTER TABLE wechat_pending ADD COLUMN came_from TEXT;
         """,
+        // GitHub这条线第 14 张（v0.4.805）：归档的项目。收法借废纸篓的（trashed_at 照写，到处都当它不在墙上），archived 另记它是归档的、
+        // 为什么（user 用户归的，unstarred 在 GitHub 上取消了星标），不是归档的是 NULL。starred_by 是上回在谁的星标名单里看到它
+        """
+        ALTER TABLE items ADD COLUMN archived TEXT;
+        ALTER TABLE github_stars ADD COLUMN starred_by TEXT;
+        """,
     ]
 }

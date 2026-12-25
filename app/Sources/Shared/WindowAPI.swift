@@ -9,7 +9,7 @@ public enum WindowAPI {
     ///   around=<编号>：以这一条为中心（两头不够时另一头多取）；until=<毫秒>：这一刻以前存的（时间轴跳到某一段）
     /// ?filter=unread|starred：只要未读的、标星的（Filter；不写是全部）；?category=<编号>：只要这个分类里的（CategoryAPI），?category=none：尚未归类，一个分类都没进的（待定第 31 张）；
     /// ?author=<作者编号>：只要这个作者的（AuthorAPI，要和 source 一起写），作者页按发布时间从新到旧排，until 也是发布时间
-    /// ?trash=1：只要废纸篓里的（TrashAPI，第 15 张工单）；不写是不在废纸篓里的
+    /// ?trash=1：只要废纸篓里的（TrashAPI，第 15 张工单）；不写是不在废纸篓里的。?archived=1：只要归档的
     /// 搜索（第 18 张工单）：?q=<词>（几个词用空格隔开，都要有）、?from=<毫秒>&to=<毫秒>（收藏时间从 from 含、到 to 不含，可以只写一头）；
     /// 搜索结果照样按保存时间从新到旧（写了 author 也是）。写了 q 时回话里不写 total（一共几条另外用 counts 数，不挡第一屏）
     public static let items = "/v1/items"
@@ -88,6 +88,8 @@ public enum WindowAPI {
         public var reasons: [Int64] = []
         /// 在废纸篓里（TrashAPI，第 15 张工单）：只在是的时候写（不在废纸篓里的一条和原来一字不差）
         public var trashed: Bool
+        /// 归档了、为什么（TrashAPI.Why，GitHub这条线第 14 张）；这时 trashed 也是 true。没归档的不写
+        public var archived: TrashAPI.Why? = nil
         /// 第一条翻过了（第 23 张工单）：lead 是译文，行上标「译」；只在是的时候写
         public var translated: Bool
         /// 关键词搜索的结果里：搜到的那句（待定第 44 张，ItemSearch.snippet）；列表那一行上看不到搜到的词时，网页在行下面露出它。不搜、没有时不写
@@ -131,11 +133,12 @@ public enum WindowAPI {
 
         private enum CodingKeys: String, CodingKey {
             case id, source, url, authorId, authorHandle, authorName, avatar, media, stats, lead, savedAt, publishedAt, needsCompletion, read, starred, categories, trashed, translated
-            case snippet, summary, aiCategories, maybeCategories, reasons, noteCount, duration, place, file, sourceId
+            case snippet, summary, aiCategories, maybeCategories, reasons, noteCount, duration, place, file, sourceId, archived
         }
 
         private enum EncodingKeys: String, CodingKey {
-            case id, source, url, avatar, media, stats, lead, read, starred, categories, trashed, translated, snippet, summary, reasons, duration, place, file
+            case id, source, url, avatar, media, stats, lead, read, starred, categories, trashed, translated, snippet, summary, reasons
+            case duration, place, file, archived
             case authorId = "author_id", authorHandle = "author_handle", authorName = "author_name"
             case savedAt = "saved_at", publishedAt = "published_at"
             case needsCompletion = "needs_completion", aiCategories = "ai_categories", maybeCategories = "maybe_categories"
@@ -169,6 +172,7 @@ public enum WindowAPI {
             file = try values.decodeIfPresent(File.self, forKey: .file)
             reasons = try values.decodeIfPresent([Int64].self, forKey: .reasons) ?? []
             sourceId = try values.decodeIfPresent(String.self, forKey: .sourceId)
+            archived = try values.decodeIfPresent(TrashAPI.Why.self, forKey: .archived)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -194,6 +198,7 @@ public enum WindowAPI {
             if !maybeCategories.isEmpty { try values.encode(maybeCategories, forKey: .maybeCategories) }
             if !reasons.isEmpty { try values.encode(reasons, forKey: .reasons) }
             if trashed { try values.encode(true, forKey: .trashed) }
+            if let archived { try values.encode(archived, forKey: .archived) }
             if translated { try values.encode(true, forKey: .translated) }
             if let snippet { try values.encode(snippet, forKey: .snippet) }
             if let summary { try values.encode(summary, forKey: .summary) }

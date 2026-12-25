@@ -15,7 +15,11 @@ public enum TrashAPI {
     /// POST 撤销一步：正文 Undo，回 Undone；这一步撤过了、太早记不住了回 410（撤的时候分类名字被占了是 409，网页分得清：410 接着撤更早的一步，409 说为什么、这一步留着）
     public static let undo = "/v1/undo"
 
-    public static let paths: Set<String> = [trash, purge, undo]
+    /// POST 几个 GitHub 项目归档、恢复（GitHub这条线第 14 张）：正文 Archive，回 Undoable<MarkAPI.Marked>；别的来源的跳过。
+    /// 归档的不在墙上、搜不到、不算进各种条数，内容都留着；清空废纸篓不动它们，purge 写编号能彻底删除。要归档的是 WindowAPI.items 的 ?archived=1
+    public static let archive = "/v1/items/archive"
+
+    public static let paths: Set<String> = [trash, purge, undo, archive]
     /// 一次最多几条（和列表一段一样多）
     public static let maxIds = WindowAPI.maxLimit
     /// 后台最多记几步撤销
@@ -31,7 +35,20 @@ public enum TrashAPI {
         }
     }
 
-    /// ids、source 写一样：彻底删除这几条（不在废纸篓里的不删），或者清空这个来源的废纸篓
+    public struct Archive: Codable, Sendable, Equatable {
+        public var ids: [Int64]
+        /// true 归档，false 恢复
+        public var archived: Bool
+        public init(ids: [Int64], archived: Bool) {
+            self.ids = ids
+            self.archived = archived
+        }
+    }
+
+    /// 为什么归档的：用户自己归的，或者在 GitHub 上取消了星标，himind 归的
+    public enum Why: String, Codable, Sendable { case user, unstarred }
+
+    /// ids、source 写一样：彻底删除这几条（不在废纸篓里、也没归档的不删），或者清空这个来源的废纸篓
     public struct Purge: Codable, Sendable, Equatable {
         public var ids: [Int64]?
         public var source: String?

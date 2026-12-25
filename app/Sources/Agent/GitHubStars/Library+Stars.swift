@@ -41,14 +41,28 @@ extension Library {
 
     func knowsStar(_ star: GitHubClient.Star) throws -> Bool { try database.stars.knows(star) }
 
-    /// 看完一趟：新的记下排上，跟到哪了一起改；顺带把墙上这些项目的星数换成现在的
-    func recordStars(_ stars: [GitHubClient.Star], full: Bool) throws {
+    /// 从头看完一趟，名单上没有了的（取消了星标，或者项目自己没了，由 StarFollower 再问一声）；网页上看来的没有编号，改过名的认不出，不判断
+    func missingStars(_ stars: [GitHubClient.Star], of user: String) throws -> [StarRecords.Missing] {
+        guard !stars.isEmpty, stars.allSatisfy({ $0.id != nil }) else { return [] }
+        return try database.stars.missing(from: stars, of: user)
+    }
+
+    /// 看完一趟：新的记下排上，跟到哪了一起改；顺带把墙上这些项目的星数换成现在的。
+    /// gone 是问清楚取消了星标的，归档；归档以后又点了星的放回来
+    func recordStars(_ stars: [GitHubClient.Star], full: Bool, gone: [StarRecords.Missing] = []) throws {
         guard var follow = try starFollow() else { return }
         let time = now(), first = follow.stage == .counting
         // 这会儿墙上有的（废纸篓里的不算），和现在写着的星数
         let wall = try database.previews.likes(of: .github)
+        // 取消星标归档了、又标上了的，先认出来
+        let back = try database.stars.returned(in: stars)
         let changed = try database.together {
-            let fresh = try database.stars.record(stars, first: first, at: time)
+            let fresh = try database.stars.record(stars, of: follow.user, first: first, at: time)
+            try database.stars.back(back.map(\.id))
+            try database.stars.leave(gone.map(\.id))
+            if full { try database.stars.forgetUnseen(stars, of: follow.user) }
+            let moved = try database.trash.moveTogether(back.map(\.item), to: .here, at: time)
+                + database.trash.moveTogether(gone.map(\.item), to: .archive(.unstarred), at: time)
             try database.stars.settleKnown()
             follow.total = full ? stars.count : (follow.total ?? 0) + fresh
             follow.lookedAt = time
@@ -60,9 +74,10 @@ extension Library {
                 follow.stage = try database.stars.count(.waiting) == 0 ? .following : .choosing
             }
             try setStarFollow(follow)
-            return full ? try refreshCounts(wall, from: stars, at: time) : []
+            return moved.map(\.id) + (full ? try refreshCounts(wall, from: stars, at: time) : [])
         }
-        changes.record(changed, content: false)
+        changes.record(Array(Set(changed)).sorted(), content: false)
+        if !back.isEmpty { introBell.ring() }
     }
 
     /// 墙上的星数换成刚看到的；回写着的数变了的那几条

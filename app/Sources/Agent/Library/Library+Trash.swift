@@ -5,11 +5,20 @@ import Shared
 // 撤的时候照撤销记录（UndoLog）改回去，变了的几条推给窗口；已经彻底删掉的跳过。
 extension Library {
     func trash(_ request: TrashAPI.Trash) throws -> Undoable<MarkAPI.Marked> {
-        let changed = try database.trash.set(request.ids, trashed: request.trashed, at: now())
+        try move(request.ids, to: request.trashed ? .trash : .here)
+    }
+
+    /// 归档、恢复：只有 GitHub 的项目能归档，别的来源的跳过
+    func archive(_ request: TrashAPI.Archive) throws -> Undoable<MarkAPI.Marked> {
+        try move(database.trash.projects(request.ids), to: request.archived ? .archive(.user) : .here)
+    }
+
+    private func move(_ ids: [Int64], to place: ItemTrash.Place) throws -> Undoable<MarkAPI.Marked> {
+        let changed = try database.trash.move(ids, to: place, at: now())
         let ids = changed.map(\.id)
         changes.record(ids, content: false)
         // 放回来的有等着写介绍的，接着写
-        if !request.trashed { introBell.ring() }
+        if place == .here { introBell.ring() }
         let undo = ids.isEmpty ? nil : undoLog.record(.trash(Dictionary(uniqueKeysWithValues: changed.map { ($0.id, $0.before) })))
         return Undoable(MarkAPI.Marked(changed: ids), undo: undo)
     }

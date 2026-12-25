@@ -81,7 +81,7 @@ export function GitHubStarsGroup({ shell, online }: { shell: WindowShell; online
         )}
         {stars && <Choice stars={stars} off={off} busy={busy} onChoose={(name, all) => void press(name, () => shell.stars.start(all))} />}
         {following && (
-          <Row label="自动保存新点的星标" desc="每 15 分钟查看一次。在 GitHub 上取消星标，himind 中的项目仍会保留" data-row="开关">
+          <Row label="自动保存新点的星标" desc="每 15 分钟查看一次。在 GitHub 上取消星标的项目会移到「归档」，内容保留，重新标星后恢复" data-row="开关">
             <Switch checked={stars.on} label="自动保存新点的星标" disabled={off} onChange={(on) => void press('开关', () => shell.stars.turn(on))} />
           </Row>
         )}

@@ -37,7 +37,7 @@ expect "选对了：弹窗说清几个新的、几个已有、介绍和封面几
   && $(fact 封面) === '340 张' && $(fact 分类) === '11 个已有，1 个新建' && $sheet.querySelector('.facts-item dt').textContent === '台灯与照明'"
 check "红字收起来了，还没有开始导" "!$import_row.querySelector('[data-tone=error]') && $import_starts.length === 0 && $H.phase === 'idle'"
 archived="$sheet.querySelector('[role=checkbox]')"
-check "归档的默认不导，勾和要点块里的字左边对齐" "$archived.getAttribute('aria-checked') === 'false' && $archived.textContent === '同时导入在 HiGitHub 中已归档的 8 个项目' \
+check "归档的默认不导，勾和要点块里的字左边对齐" "$archived.getAttribute('aria-checked') === 'false' && $archived.textContent === '将 HiGitHub 中已归档的 8 个项目导入到「归档」' \
   && Math.abs($T.box($archived.firstElementChild).left - $T.box($sheet.querySelector('.facts dt')).left) < 0.5"
 ab eval "$archived.click()" >/dev/null
 expect "勾上：几行数跟着加" "$archived.getAttribute('aria-checked') === 'true' && $(fact 新增) === '353 个项目' && $(fact 封面) === '342 张'"

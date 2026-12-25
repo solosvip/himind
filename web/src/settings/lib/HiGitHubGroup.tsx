@@ -147,7 +147,7 @@ function LookBody({ open, look, shell, onClose, onStarted }: {
       <Facts {...lookFacts(look, archived)} />
       {look.archived.total > 0 && (
         <CheckRow className="set-sheet-check" checked={archived} disabled={busy} onChange={setArchived}>
-          同时导入在 HiGitHub 中已归档的 {countText(look.archived.total, ' ')} 个项目
+          将 HiGitHub 中已归档的 {countText(look.archived.total, ' ')} 个项目导入到「归档」
         </CheckRow>
       )}
       {refused && (

@@ -40,8 +40,8 @@ export function answerList(items: readonly WireItem[], path: string, params: URL
   const author = params.get('author');
   if ((path === ITEMS_PATH || path === COUNTS_PATH) && author !== null && (!author || source === null)) return { status: 400, body: { error: author ? 'author 要和 source 一起写' : 'author 要作者编号' } };
   const by = (item: WireItem) => author === null || item.author_id === author;
-  const trash = params.get('trash') === '1';
-  const binned = (item: WireItem) => (item.trashed ?? false) === trash;
+  const trash = params.get('trash') === '1' ? 'trash' : params.get('archived') === '1' ? 'archived' : 'wall';
+  const binned = (item: WireItem) => (item.archived ? 'archived' : item.trashed ? 'trash' : 'wall') === trash;
   const words = (params.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   const from = params.has('from') ? Number(params.get('from')) : null;
   const to = params.has('to') ? Number(params.get('to')) : null;

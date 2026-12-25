@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import { parseTallies } from './markProtocol';
-import { parseItems } from './protocol';
+import { binOf, parseItems } from './protocol';
 import { createShell, type Transport } from './shell';
 import { parsePurged, parseUndone, undoable } from './trashProtocol';
 
@@ -35,6 +35,20 @@ test('废纸篓里的那一条写着 trashed；各来源废纸篓里几条，旧
   expect(parseTallies({ sources: [old] })?.sources[0]?.trashed).toBe(0);
   // 防：侧栏废纸篓旁写出「-1」
   expect(parseTallies({ sources: [{ ...old, trashed: -1 }] })).toBeNull();
+});
+
+test('归档的：为什么归档读得出来，废纸篓里的没有；归档几个另数；归档、只要归档的，网页发的和样例一样（GitHub这条线第 14 张）', () => {
+  const [one] = parseItems(samples.archivedLookup)!;
+  expect([one!.trashed, one!.archived, binOf(one!)]).toEqual([true, 'unstarred', 'archived']);
+  expect(parseItems(samples.trashedLookup)!.map(binOf)).toEqual([true]);
+  expect(parseItems(samples.lookup)!.map(binOf)).toEqual([false, false]);
+  expect(parseTallies(samples.tallies)?.sources[0]?.archived).toBe(3);
+  const sent: unknown[] = [];
+  const shell = createShell({ post: (message) => sent.push(message), listen: () => {} });
+  void shell.archive([7]);
+  void shell.page({ source: 'github', limit: 3000, trash: 'archived' });
+  const asked = (sent as { id: number }[]).slice(-2).map((message, n) => ({ ...message, id: 999 + n }));
+  expect(asked).toEqual([samples.webToShell.archiveItems, samples.webToShell.requestArchived]);
 });
 
 test('放进废纸篓、彻底删除、清空、撤销、要废纸篓里的一段、自动标读：网页发的和样例一样', () => {

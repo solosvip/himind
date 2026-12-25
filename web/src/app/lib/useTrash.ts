@@ -1,6 +1,7 @@
 // 废纸篓和撤销（第 1 段第 15 张工单，照新原型 行为.js 的 trash、purge、nextOpen、undone）：
 // - 移到废纸篓（⌘⌫、菜单、拖到侧栏的废纸篓上）不弹确认：那几行先收起来（高度、透明度到 0），同时让后台放；后台说放好了，马上记撤销、
 //   出提示条「已把「…」移到废纸篓」带撤销（马上按 ⌘Z 也撤得了），收完从列表里拿掉（收的时候列表留着它，不一下子没了）。
+//   归档 GitHub 项目（第 14 张）也是这样收，恢复和放回是同一条路。
 //   没放成马上放回来（不等收完），提示条说为什么；还没收完就撤销了，也马上放回来。从废纸篓放回一样。
 // - 拿走的里面有详情开着的那条：详情换成它下面一条（下面没了换上面一条），和邮件一样，右边不一下子空掉；撤销时原来那条再打开。
 //   详情关着、只是选着的：灰块挪到下一条。
@@ -11,9 +12,10 @@
 //   扔进废纸篓马上去废纸篓点「放回」要放得回来（2026-11-19 CI 上抓到：收起还没走完就去放回，这一下被悄悄吞了，什么反应都没有）。
 // - 这样拿走（take）也给尚未归类那一页用：放进分类的那几条一样收起、离开列表、选中挪到下一条，撤销时放回来（待定第 31 张，useFiling）。
 import { useEffect, useRef } from 'react';
-import type { Filter, Item, Result, Shell } from '../../bridge';
+import { binOf, type Binned, type Filter, type Item, type Result, type Shell, type Undoable } from '../../bridge';
+import type { IconName } from '../../icons';
 import type { ItemsFeed } from '../../item-list';
-import { navGo, navOpen, TRASH, type NavState } from '../../nav';
+import { ARCHIVE, navGo, navOpen, TRASH, type NavState } from '../../nav';
 import { animate, askConfirm, showToast, tokenMs, tokenText } from '../../parts';
 import { sourceById } from '../../sources';
 import { nameOf, recordUndo, undoFromToast, undoLatest } from '../../undo';
@@ -25,7 +27,7 @@ export interface TrashInput {
   /** 这一页（pageKey）：收完时已经换了页，就不动列表和详情 */
   here: string;
   /** 这张列表只要哪些（撤回来的那条在不在眼前这张列表里）；category 是这个分类连它的子分类 */
-  view: { source: string; listed: boolean; trash: boolean; filter?: Filter; category?: readonly number[] | 'none'; author?: string };
+  view: { source: string; listed: boolean; trash: Binned; filter?: Filter; category?: readonly number[] | 'none'; author?: string };
   browse: { selectedId: number | null; open(id: number): void; select(id: number | null): void };
   closeDetail(): void;
 }
@@ -149,13 +151,28 @@ export function useTrash(input: TrashInput) {
   async function trash(items: readonly Item[], back: boolean) {
     if (!items.length) return;
     const what = nameOf(items);
-    const label = back ? `从废纸篓放回${what}` : `移到废纸篓${what}`;
-    await take(items, () => shell.trash(items.map((item) => item.id), !back), back ? '放回失败' : '移到废纸篓失败', (value, after) => {
-      const entry = recordUndo({ label, items: items.map((item) => item.id), steps: [value.undo], after });
-      showToast(back ? `已将${what}从废纸篓放回` : `已将${what}移到废纸篓`, {
-        icon: back ? 'undo' : 'trash',
-        actions: entry ? [{ label: '撤销', onClick: () => void undoFromToast(shell, entry) }] : [],
-      });
+    const send = () => shell.trash(items.map((item) => item.id), !back);
+    if (!back) return put(items, send, { label: `移到废纸篓${what}`, failed: '移到废纸篓失败', done: `已将${what}移到废纸篓`, icon: 'trash' });
+    if (items.every((item) => item.archived)) return put(items, send, { label: `恢复${what}`, failed: '恢复失败', done: `已恢复${what}`, icon: 'undo' });
+    await put(items, send, { label: `从废纸篓放回${what}`, failed: '放回失败', done: `已将${what}从废纸篓放回`, icon: 'undo' });
+  }
+
+  /** 归档几个 GitHub 项目 */
+  async function archive(items: readonly Item[]) {
+    if (!items.length) return;
+    const what = nameOf(items);
+    await put(items, () => shell.archive(items.map((item) => item.id)), { label: `归档${what}`, failed: '归档失败', done: `已归档${what}`, icon: 'archive' });
+  }
+
+  /** 收走、放回这几条：记一步撤销，提示条上带「撤销」 */
+  async function put(
+    items: readonly Item[],
+    send: () => Promise<Result<Undoable<number[]>>>,
+    words: { label: string; failed: string; done: string; icon: IconName },
+  ) {
+    await take(items, send, words.failed, (value, after) => {
+      const entry = recordUndo({ label: words.label, items: items.map((item) => item.id), steps: [value.undo], after });
+      showToast(words.done, { icon: words.icon, actions: entry ? [{ label: '撤销', onClick: () => void undoFromToast(shell, entry) }] : [] });
     });
   }
 
@@ -191,7 +208,7 @@ export function useTrash(input: TrashInput) {
     const fits = (item: Item) =>
       listed &&
       item.source === source &&
-      item.trashed === trash &&
+      binOf(item) === trash &&
       (category === undefined || (category === 'none' ? item.categories.length === 0 : item.categories.some((id) => category.includes(id)))) &&
       (author === undefined || item.authorId === author) &&
       (filter === undefined || (filter === 'unread' ? !item.read : item.starred));
@@ -210,12 +227,12 @@ export function useTrash(input: TrashInput) {
     const see = away && {
       label: '查看',
       onClick: () => {
-        navGo({ source: away.source, path: away.trashed ? [TRASH] : [] });
+        navGo({ source: away.source, path: away.archived ? [ARCHIVE] : away.trashed ? [TRASH] : [] });
         navOpen(away.id);
       },
     };
     showToast(`已撤销：${outcome.entry.label}`, { icon: 'retry', actions: see ? [see] : [] });
   }
 
-  return { trash, purge, empty, undo, take: take as Take };
+  return { trash, archive, purge, empty, undo, take: take as Take };
 }

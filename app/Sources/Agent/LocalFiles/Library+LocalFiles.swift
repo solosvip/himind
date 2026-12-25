@@ -32,7 +32,7 @@ extension Library {
             try FileManager.default.createDirectory(at: stored.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: staged, to: stored)
         }
-        if row.trashed { _ = try database.trash.set([row.item], trashed: false, at: now()) }
+        if row.trashed { _ = try database.trash.move([row.item], to: .here, at: now()) }
         changes.record([row.item], content: false)
         return LocalFilesAPI.Added(id: row.item, source: row.source, existed: true)
     }

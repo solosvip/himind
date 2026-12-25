@@ -37,6 +37,8 @@ export interface SidebarProps {
   totals?: ReadonlyMap<string, number>;
   /** 各来源废纸篓里几条（废纸篓右边的数字；第 15 张工单） */
   trashed?: ReadonlyMap<string, number>;
+  /** 各来源归档的几个 */
+  archived?: ReadonlyMap<string, number>;
   /** 各来源尚未归类几条（「尚未归类」右边的数字，待定第 31 张） */
   unsorted?: ReadonlyMap<string, number>;
   /** 分类 */
@@ -62,7 +64,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { page, collected, totals, trashed, unsorted, categories, categoryCounts, dragging = false, dragOver = null, authors } = props;
+  const { page, collected, totals, trashed, archived, unsorted, categories, categoryCounts, dragging = false, dragOver = null, authors } = props;
   const { shell, inbox, tasks, onToggle, ref } = props;
   const key = useKeyText();
   const branchesOpen = useOpenBranches(categories.all ?? [], categoryOf(page));
@@ -132,6 +134,7 @@ export function Sidebar(props: SidebarProps) {
           source={source}
           total={totals?.get(source.id) ?? 0}
           trashed={trashed?.get(source.id) ?? 0}
+          archived={archived?.get(source.id) ?? 0}
           unsorted={unsorted?.get(source.id) ?? 0}
           categories={categories}
           counts={categoryCounts ?? NONE}

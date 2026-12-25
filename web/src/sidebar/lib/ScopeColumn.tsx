@@ -13,7 +13,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { Authors } from '../../authors';
 import type { Category } from '../../bridge';
 import { branches, categoryIcon, childIds, homesFor, openIconPicker, openNotePanel, type Categories } from '../../categories';
-import { categoryOf, categoryPage, navGo, pageKey, TRASH, UNSORTED, unsortedPage, type Page } from '../../nav';
+import { ARCHIVE, categoryOf, categoryPage, navGo, pageKey, TRASH, UNSORTED, unsortedPage, type Page } from '../../nav';
 import { NavRow, openMenu, RowButton, useSortable, type MenuEntry } from '../../parts';
 import { allTitle, type Source } from '../../sources';
 import { AuthorRows } from './AuthorRows';
@@ -28,6 +28,8 @@ export interface ScopeColumnProps {
   total: number;
   /** 这个来源的废纸篓里几条 */
   trashed: number;
+  /** 归档的几个（只有 GitHub 有这一行） */
+  archived: number;
   /** 这个来源里尚未归类几条 */
   unsorted: number;
   categories: Categories;
@@ -44,7 +46,7 @@ export interface ScopeColumnProps {
 }
 
 export function ScopeColumn(props: ScopeColumnProps) {
-  const { page, source, total, trashed, unsorted, categories, counts, branchesOpen, dragging, dragOver, authors } = props;
+  const { page, source, total, trashed, archived, unsorted, categories, counts, branchesOpen, dragging, dragOver, authors } = props;
   const list = useRef<HTMLDivElement>(null);
   const here = pageKey(page);
   const { editing } = categories;
@@ -58,6 +60,7 @@ export function ScopeColumn(props: ScopeColumnProps) {
   const go = (to: Page) => navGo(to, { root: true });
   const all: Page = { source: page.source, path: [] };
   const trash: Page = { source: page.source, path: [TRASH] };
+  const archive: Page = { source: page.source, path: [ARCHIVE] };
   const loose = unsortedPage(page.source);
 
   // 右键从鼠标那一点展开，「⋯」贴着它展开；换图标的面板一律贴着这一行
@@ -213,6 +216,11 @@ export function ScopeColumn(props: ScopeColumnProps) {
       )}
       <AuthorRows page={page} source={source} authors={authors} />
       <div className="sb-scope-gap">
+        {source.look === 'project' && (
+          <div className="sb-trash" data-drop="archive" data-drop-name="归档">
+            <NavRow icon="archive" label="归档" count={archived} data-scope={ARCHIVE} selected={pageKey(archive) === here} onClick={() => go(archive)} />
+          </div>
+        )}
         {/* 拖着内容时它也是落点：拖上去是移到废纸篓（第 15 张工单） */}
         <div className="sb-trash" data-drop="trash" data-drop-name="废纸篓">
           <NavRow icon="trash" label="废纸篓" count={trashed} data-scope={TRASH} selected={pageKey(trash) === here} onClick={() => go(trash)} />

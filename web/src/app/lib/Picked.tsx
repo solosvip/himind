@@ -1,10 +1,11 @@
 // 选了几条时的样子（第 1 段第 16 张工单，照新原型 行为.js 的 selectionToolbar、stackView 和 样式-列表.css 的 stack）：
 // - PickedTools：列表工具栏右边换成批量操作——标星、放进分类、复制路径给 AI（第 17 张）、移到废纸篓、「更多」，后面一颗「取消」；
-//   在废纸篓里是放回、彻底删除、「更多」。都对选着的那几条。
+//   在废纸篓里是放回、彻底删除、「更多」，归档的放回写「恢复」。都对选着的那几条。
 // - PickedStack：详情开着时里面换成叠起来的卡片（最多三张，第一条在最上面）、「已选 N 条」、一句能做什么、几个按钮（最后一颗蓝的是复制路径给 AI，和新原型一样），
 //   底下一行小字说怎么加减、怎么退出。
 import type { CSSProperties } from 'react';
 import type { Item } from '../../bridge';
+import { backLabel } from '../../item-list';
 import { Avatar, Button, Capsule, CapButton } from '../../parts';
 import { agoText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
@@ -38,7 +39,7 @@ export function PickedTools({ items, run }: { items: readonly Item[]; run: Picke
       <Capsule label={`对选中的 ${items.length} 条`}>
         {binnedAll(items) ? (
           <>
-            <CapButton icon="undo" label="放回" data-act="restore" onClick={() => run.trash(items, true)} />
+            <CapButton icon="undo" label={backLabel(...items)} data-act="restore" onClick={() => run.trash(items, true)} />
             <CapButton icon="trash" label="彻底删除" shortcut={key('trash')} data-act="purge" onClick={() => run.purge(items)} />
           </>
         ) : (
@@ -83,12 +84,12 @@ export function PickedStack({ items, run }: { items: readonly Item[]; run: Picke
         ))}
       </div>
       <h2 className="picked-title">已选 {items.length} 条</h2>
-      <p className="picked-note">{binned ? '可一并放回或彻底删除' : '可一并标星、放进分类、存到知识库或复制路径给 AI'}</p>
+      <p className="picked-note">{binned ? `可一并${backLabel(...items)}或彻底删除` : '可一并标星、放进分类、存到知识库或复制路径给 AI'}</p>
       <div className="picked-actions">
         {binned ? (
           <>
             <Button icon="undo" data-act="restore" onClick={() => run.trash(items, true)}>
-              放回
+              {backLabel(...items)}
             </Button>
             <Button icon="trash" variant="danger" data-act="purge" onClick={() => run.purge(items)}>
               彻底删除

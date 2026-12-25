@@ -107,7 +107,7 @@ import Testing
 
     @Test("阅读状态和标星（第 12 张工单）：后台写出来的和样例一样；网页发的筛选、标记、数条数外框读得懂、转得过去") func marks() throws {
         #expect(try written(MarkAPI.Marked(changed: [7])) == json(sample("marked")))
-        #expect(try written(MarkAPI.Tallies(sources: [MarkAPI.Tally(source: "x", total: 9, unread: 3, starred: 1, trashed: 2, unsorted: 5)],
+        #expect(try written(MarkAPI.Tallies(sources: [MarkAPI.Tally(source: "x", total: 9, unread: 3, starred: 1, trashed: 2, unsorted: 5, archived: 3)],
                                             categories: [MarkAPI.CategoryTally(category: 2, source: "x", count: 4)])) == json(sample("tallies")))
         #expect(BridgeMessage.parse(try sample("webToShell", "requestUnread"))
             == .request(id: 9, method: "GET", path: "/v1/items?source=x&limit=3000&filter=unread", body: nil))

@@ -1,7 +1,7 @@
 // 桥模块：网页经外框向后台要东西、听外框说话（docs/adr/0007）。对外只有这一个入口。
 export { connectShell } from './lib/connect';
-export { MAX_LIMIT } from './lib/protocol';
-export type { ArticleFacts, Command, Counts, FileFacts, Item, Media, MenuState, NoteFacts, Page, Rect, Stats, VideoFacts } from './lib/protocol';
+export { binOf, MAX_LIMIT } from './lib/protocol';
+export type { ArticleFacts, Binned, Command, Counts, FileFacts, Item, Media, MenuState, NoteFacts, Page, Rect, Stats, VideoFacts } from './lib/protocol';
 export type { MediaDetail, MediaFile, TranscriptLine, Uncaptioned, VideoCounts, VideoPart } from './lib/mediaProtocol';
 export type { KnowledgeApi } from './lib/knowledge/api';
 export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse } from './lib/knowledge/entry';

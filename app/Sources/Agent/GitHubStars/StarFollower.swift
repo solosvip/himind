@@ -4,6 +4,7 @@ import Shared
 /// 跟着用户的 GitHub 星标（GitHub这条线第 07 张，docs/adr/0023）：每十五分钟看一眼点了哪些星，新的记下排上，交给 GitHubCollector 一个个去收。
 /// - 头一回从头数一遍，数完等用户选剩下的收不收；之后翻到认得的那一个就停；每天从头看一遍，顺带把墙上的星数换成现在的。
 /// - 先问接口，次数用完了换公开的星标网页；填了只读钥匙的只问接口。两边都不行就等着，过后从断的地方接着翻。
+/// - 从头看完、名单上少了的，再去 GitHub 问一声项目还在不在：还在就是取消了星标，归档；项目自己没了的留着（第 14 张）。
 /// - 一趟看完才一起记下：看到一半断了、后台退了，下回从头看，不会漏掉中间的。
 /// - 隔多久是照真的过了多久算的，电脑睡着也算：醒来一看过了点，马上看一次。
 actor StarFollower {
@@ -14,6 +15,8 @@ actor StarFollower {
         var daily = 86_400.0
         /// 翻下一页以前
         var gap = 3.0
+        /// 一趟最多去问几个少了的，剩下的明天再问：不带钥匙一小时只能问六十次
+        var asks = 30
         /// GitHub 没说过多久再来时
         var tooFast = [300.0, 900, 1800]
         var offline = [60.0, 120, 300, 600]
@@ -44,6 +47,8 @@ actor StarFollower {
     private var walk: Walk?
     private var rest: Rest?
     private var nextLook = ContinuousClock.now
+    /// 用户点了「现在看一次」：从头看，取消了的星标也认得出
+    private var wantsAll = false
     private var notBefore = ContinuousClock.now
     /// 接口的次数用完了，到这时候以前直接看网页
     private var apiBack: ContinuousClock.Instant?
@@ -111,13 +116,14 @@ actor StarFollower {
     func choose(all: Bool) async throws -> GitHubStarsAPI.Status {
         try await library.chooseStars(all: all)
         await collector.wake()
-        return try await look()
+        return try await look(all: false)
     }
 
     /// 现在看一次；GitHub 说了等到几点的，点了也等到那时候
-    func look() async throws -> GitHubStarsAPI.Status {
+    func look(all: Bool = true) async throws -> GitHubStarsAPI.Status {
         if rest?.patient == true { return try await status() }
         rest = nil
+        if all, walk == nil { wantsAll = true }
         nextLook = .now
         await loop.wake()
         return try await status()
@@ -170,15 +176,15 @@ actor StarFollower {
         }
         let due = [rest?.wake, notBefore, walk == nil ? nextLook : nil].compactMap { $0 }.max()! - .now
         if due > .zero { return .rest(due / .seconds(1)) }
-        let full = follow.stage == .counting || follow.fullAt.map { library.now().timeIntervalSince($0) >= pace.daily } ?? true
+        let full = wantsAll || follow.stage == .counting || follow.fullAt.map { library.now().timeIntervalSince($0) >= pace.daily } ?? true
         let going = walk ?? Walk(door: .api(1), full: full)
-        walk = going
+        (walk, wantsAll) = (going, false)
         do {
             let page = try await page(follow.user, going.door)
             // 等的时候换了人、关了、不跟了：这一页不要了
             guard !Task.isCancelled, let now = try await library.starFollow(), now.on, now.user == follow.user, now.stage == follow.stage else { return .more }
             (rest, stumbles) = (nil, 0)
-            try await take(page, of: going)
+            try await take(page, of: going, user: follow.user)
         } catch let trouble as GitHubClient.StarTrouble {
             guard !Task.isCancelled else { return .rest(nil) }
             hold(trouble)
@@ -191,7 +197,7 @@ actor StarFollower {
     }
 
     /// 翻过一页：没到头接着翻，到头了（或者翻到认得的了）一起记下
-    private func take(_ page: GitHubClient.StarPage, of walk: Walk) async throws {
+    private func take(_ page: GitHubClient.StarPage, of walk: Walk, user: String) async throws {
         var walk = walk
         let have = Set(walk.seen.map(\.link.key))
         walk.seen += page.stars.filter { !have.contains($0.link.key) }
@@ -202,10 +208,23 @@ actor StarFollower {
             notBefore = .now + .seconds(pace.gap)
             return
         }
-        try await library.recordStars(walk.seen, full: walk.full)
+        let gone = walk.full ? try await unstarred(walk.seen, of: user) : []
+        // 问的时候换了人、关了：这一趟不要了
+        guard let now = try await library.starFollow(), now.on, now.user == user else { return self.walk = nil }
+        try await library.recordStars(walk.seen, full: walk.full, gone: gone)
         self.walk = nil
         nextLook = .now + .seconds(pace.every)
         await collector.wake()
+    }
+
+    /// 名单上少了的里，项目还在的：取消了星标。项目自己没了、转成私密的，用户没取消过，照旧留在墙上；问不成的明天再问
+    private func unstarred(_ seen: [GitHubClient.Star], of user: String) async throws -> [StarRecords.Missing] {
+        let key = try secrets.key(for: Self.account)
+        var gone: [StarRecords.Missing] = []
+        for one in try await library.missingStars(seen, of: user).prefix(pace.asks) {
+            do throws(GitHubClient.Trouble) { if try await client.starCount(of: one.id, key: key) != nil { gone.append(one) } } catch { break }
+        }
+        return gone
     }
 
     /// 先问接口；次数用完了、接口出错了，不带钥匙的换网页从头看（接口断在半路也从头：网页的页和它对不上）

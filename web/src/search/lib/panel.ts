@@ -9,7 +9,7 @@
 import { authorMatches } from '../../authors';
 import { categorySet, type Author, type Category } from '../../bridge';
 import { categoryPath } from '../../categories';
-import { authorOf, categoryOf, inDirectory, inSettings, inTrash, searchText, type Page } from '../../nav';
+import { authorOf, categoryOf, inArchive, inDirectory, inSettings, inTrash, searchText, type Page } from '../../nav';
 import { pangu } from '../../shared';
 import { ALL_SOURCES } from '../../sources';
 import { NO_QUERY, readQuery, TIMES, type SearchQuery, type TimeName } from './query';
@@ -22,7 +22,7 @@ export interface PanelQuery extends SearchQuery {
 export const BLANK: PanelQuery = { ...NO_QUERY, source: null };
 
 export function queryHere(page: Page): PanelQuery | null {
-  if (inSettings(page) || inTrash(page) || inDirectory(page)) return null;
+  if (inSettings(page) || inTrash(page) || inArchive(page) || inDirectory(page)) return null;
   const text = searchText(page);
   if (text !== null) return { ...readQuery(text), source: page.source === ALL_SOURCES.id ? null : page.source };
   const category = categoryOf(page);

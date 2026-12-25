@@ -5,6 +5,8 @@
 import { isFields, isInteger } from './protocol';
 
 export const TRASH_PATH = '/v1/items/trash';
+/** 几个 GitHub 项目归档（GitHub这条线第 14 张）；恢复和从废纸篓放回是同一条路（TRASH_PATH） */
+export const ARCHIVE_PATH = '/v1/items/archive';
 export const PURGE_PATH = '/v1/items/purge';
 export const UNDO_PATH = '/v1/undo';
 

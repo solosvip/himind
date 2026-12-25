@@ -69,13 +69,16 @@ public enum MarkAPI {
         public var trashed: Int
         /// 尚未归类：一个分类都没进的几条（待定第 31 张，侧栏「尚未归类」那一行的数）；废纸篓里的不算
         public var unsorted: Int
-        public init(source: String, total: Int, unread: Int, starred: Int, trashed: Int = 0, unsorted: Int = 0) {
+        /// 归档的几条（GitHub这条线第 14 张）；别的几样都不算它们
+        public var archived: Int
+        public init(source: String, total: Int, unread: Int, starred: Int, trashed: Int = 0, unsorted: Int = 0, archived: Int = 0) {
             self.source = source
             self.total = total
             self.unread = unread
             self.starred = starred
             self.trashed = trashed
             self.unsorted = unsorted
+            self.archived = archived
         }
     }
 }
