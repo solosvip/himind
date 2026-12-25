@@ -23,7 +23,7 @@ import Testing
                stored: AIModelAPI.LocalTool? = nil) -> any AIAsker {
         let tool = stored ?? Self.tool(fake.file)
         let ask = LocalAsk(stored: { _ in tool }, verify: verify, home: URL(filePath: "/Users/someone"), limits: limits)
-        return ask.askers("claude", nil)!
+        return ask.askers("claude", .init())!
     }
 
     static let messages: [AIClient.Message] = [.init(role: "system", content: "把下面的话译成中文。推文：秘密原文"), .init(role: "user", content: "Hello there")]
@@ -167,7 +167,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = try FakeClaude(in: folder, reply: "sleep 0.5; " + FakeClaude.answer("好"))
         let ask = LocalAsk(stored: { _ in Self.tool(fake.file) }, verify: { _, _ in true }, home: URL(filePath: "/Users/someone"))
-        let asker = try #require(ask.askers("claude", nil))
+        let asker = try #require(ask.askers("claude", .init()))
         async let first = asker.ask(Self.messages)
         async let second = asker.ask(Self.messages)
         let (one, two) = await (first, second)
@@ -180,7 +180,7 @@ import Testing
         let checking = LocalAsk(stored: { _ in Self.tool(swapped.file) }, verify: { file, _ in
             !((try? String(contentsOf: file, encoding: .utf8)) ?? "").contains("冒名")
         }, home: URL(filePath: "/Users/someone"))
-        let queued = try #require(checking.askers("claude", nil))
+        let queued = try #require(checking.askers("claude", .init()))
         async let running = queued.ask(Self.messages)
         for _ in Patience() { if swapped.read("turns") == "start\n" { break }; try await Task.sleep(for: .milliseconds(20)) }
         async let waiting = queued.ask(Self.messages)
@@ -202,13 +202,13 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = try FakeClaude(in: folder, reply: FakeClaude.answer("好"))
         let gone = LocalAsk(stored: { _ in nil }, verify: { _, _ in true }, home: URL(filePath: "/Users/someone"))
-        #expect(await gone.askers("claude", nil)?.ask(Self.messages).failureMessage == "找不到 Claude Code，可能已卸载或移动", "防：卸掉以后分配丢了")
-        #expect(await gone.askers("agy", nil)?.ask(Self.messages).failureMessage == "找不到 Antigravity，可能已卸载或移动")
-        #expect(gone.askers("codex", nil) == nil && gone.askers("m0123abcd", nil) == nil)
+        #expect(await gone.askers("claude", .init())?.ask(Self.messages).failureMessage == "找不到 Claude Code，可能已卸载或移动", "防：卸掉以后分配丢了")
+        #expect(await gone.askers("agy", .init())?.ask(Self.messages).failureMessage == "找不到 Antigravity，可能已卸载或移动")
+        #expect(gone.askers("codex", .init()) == nil && gone.askers("m0123abcd", .init()) == nil)
         let moved = Self.tool(folder.appending(path: "挪走了"))
         #expect(await asker(fake, stored: moved).ask(Self.messages).failureMessage == "找不到 Claude Code，可能已卸载或移动")
         let unreadable = LocalAsk(stored: { _ in throw CocoaError(.fileReadCorruptFile) }, verify: { _, _ in true }, home: URL(filePath: "/Users/someone"))
-        #expect(await unreadable.askers("claude", nil)?.ask(Self.messages).failureMessage?.hasPrefix("无法读取本机 AI 工具的记录") == true,
+        #expect(await unreadable.askers("claude", .init())?.ask(Self.messages).failureMessage?.hasPrefix("无法读取本机 AI 工具的记录") == true,
                 "防：读不了资料库说成卸载了")
         #expect(fake.arguments.isEmpty, "防：找不到的照样跑起来")
         let signedOut = Self.tool(fake.file, .notLoggedIn, note: "还没登录：在终端里运行 claude auth login")
@@ -219,13 +219,13 @@ import Testing
             checked.add()
             return requirement == CodeSignature.requirement(team: LocalToolCatalog.claude.team)
         }, home: URL(filePath: "/Users/someone"))
-        for _ in 0..<2 { #expect(try await ask.askers("claude", nil)!.ask(Self.messages).get() == "好") }
+        for _ in 0..<2 { #expect(try await ask.askers("claude", .init())!.ask(Self.messages).get() == "好") }
         #expect(checked.now == 1, "同一个文件没动过不重算")
         let handle = try FileHandle(forWritingTo: fake.file)
         try handle.seekToEnd()
         try handle.write(contentsOf: Data("\n# 换了\n".utf8))
         try handle.close()
-        _ = await ask.askers("claude", nil)!.ask(Self.messages)
+        _ = await ask.askers("claude", .init())!.ask(Self.messages)
         #expect(checked.now == 2, "防：找到以后被换成别的程序照样跑")
         // 原地改一个字节、大小不变，再把改动时间原样拨回去（精确到纳秒）：属性改动时间改不回去，照样认得出
         var before = stat()
@@ -240,11 +240,11 @@ import Testing
         #expect(stat(fake.file.path, &after) == 0)
         #expect(after.st_ino == before.st_ino && after.st_size == before.st_size && after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec
                 && after.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec, "检查自己：只有属性改动时间变了")
-        _ = await ask.askers("claude", nil)!.ask(Self.messages)
+        _ = await ask.askers("claude", .init())!.ask(Self.messages)
         #expect(checked.now == 3, "防：原地改了再拨回改动时间，当成没动过不核对")
         let impostor = LocalAsk(stored: { _ in Self.tool(fake.file) }, verify: { _, _ in false }, home: URL(filePath: "/Users/someone"))
         try? FileManager.default.removeItem(atPath: fake.file.path + ".args")
-        #expect(await impostor.askers("claude", nil)!.ask(Self.messages).failureMessage == "此 Claude Code 不是官方版本，himind 不会使用")
+        #expect(await impostor.askers("claude", .init())!.ask(Self.messages).failureMessage == "此 Claude Code 不是官方版本，himind 不会使用")
         #expect(fake.arguments.isEmpty, "防：不是官方的照样跑")
     }
 
@@ -256,7 +256,7 @@ import Testing
         // 起步的时限比下面核对的长：取消不管用的话要等到那时才停
         let limits = LocalAsk.Limits(patience: .init(first: .seconds(Patience.stuck), grace: .milliseconds(300)))
         let ask = LocalAsk(stored: { _ in Self.tool(fake.file) }, verify: { _, _ in true }, home: URL(filePath: "/Users/someone"), limits: limits)
-        let asker = try #require(ask.askers("claude", nil))
+        let asker = try #require(ask.askers("claude", .init()))
         let start = ContinuousClock.now
         let first = Task { await asker.ask(Self.messages) }
         let second = Task { await asker.ask(Self.messages) }

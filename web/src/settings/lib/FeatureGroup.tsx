@@ -1,16 +1,18 @@
 // 设置「AI 功能」的「功能分配」一组（第 1 段第 22 张；本机 AI 工具第 07、10 张）：每样功能一行，先选用哪个——下拉框分两段，本机 AI 工具、接口模型；
 // 快速决策（快速决策和技能第 10 张）多一段决策模型排在最前面，选的不是决策模型时写一句准确度不如它。
 // 选的是本机 AI 工具时，右边多一个框选用它的哪个模型（2026-12-04 用户定：模型跟着功能走，翻译用 haiku、校对用 opus 各选各的）；
-// 换了工具，模型回到默认。接口模型用哪个模型是添加时填好的，没有第二个框。分到的本机工具眼下用不了，这一行下面红字说为什么。
+// 换了工具，模型和思考深度回到默认；只换模型，思考深度照旧。最右边一个框选思考深度（effort.ts；第 12 张，2026-12-25 用户要的），
+// 决策模型、图片生成模型没有这一项。接口模型用哪个模型是添加时填好的，没有第二个框。分到的本机工具眼下用不了，这一行下面红字说为什么。
 // ChatGPT（本机 AI 工具第 05、11 张）排在本机 AI 工具那一段的最前面，选了它也多一个框选模型；能用时下面写「使用 ChatGPT 订阅中的额度」
 //（OpenAI 的 UI/UX 建议写在选模型的地方；不带「管理用量」，2026-12-05 用户定），用不了（没登录、登录过期）红字说去「本机 AI 工具」里登录，选模型的框先收起来（没登录读不到能用哪些；
 // 选过的记着，登回来照旧）。
 import { Fragment, type ReactNode } from 'react';
-import { CHATGPT_ID, type AIFeature, type AIModels, type ChatGPTState } from '../../bridge';
+import { CHATGPT_ID, type AIFeature, type AIModels, type AIUseOptions, type ChatGPTState } from '../../bridge';
 import { Select } from '../../parts';
 import { chosenDesc, FEATURES } from './aiFeatures';
 import { chatgptModels, chatgptOption, chatgptProblem, PLAN_NOTE } from './chatgpt';
 import './chatgpt.css';
+import { effortPick, familyModels } from './effort';
 import { Group, Row } from './Group';
 import { featureOptions, featureProblem, modelOptions, SEARCHING, toolFor } from './localTools';
 
@@ -28,8 +30,8 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, prompt, on
   intros(subscribed: boolean): ReactNode;
   /** 「重做封面」选了模型以后，那一行里多的一颗按钮：改提示词（CoverPromptButton） */
   prompt: ReactNode;
-  /** id 是 null：这个功能先不用；toolModel：分给本机 AI 工具时用它的哪个模型（空的是默认） */
-  onUse(feature: AIFeature, id: string | null, toolModel?: string): void;
+  /** id 是 null：这个功能先不用；options 是另选的模型、思考深度（没写的回默认） */
+  onUse(feature: AIFeature, id: string | null, options?: Pick<AIUseOptions, 'toolModel' | 'effort'>): void;
 }) {
   // 头一次打开，本机的 AI 工具要找几秒：没找完先不说没有
   const noTools = ai?.searching ? SEARCHING : NONE;
@@ -42,6 +44,9 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, prompt, on
         const problem = !ai ? null : onPlan ? chatgptProblem(chatgpt) : featureProblem(ai, chosen);
         const tool = ai ? toolFor(ai, chosen) : undefined;
         const toolModel = ai?.toolModels[feature.key];
+        const effort = ai?.efforts[feature.key];
+        const family = tool && familyModels(tool, toolModel);
+        const depth = ai && !(onPlan && problem) ? effortPick(ai, feature.key) : null;
         const none = feature.key === 'projectCover' ? NO_IMAGE_MODEL : noTools;
         const idle = options.length <= 1 ? none : ai && chosen ? chosenDesc(feature, ai) : feature.unset;
         const desc = problem ? <span data-tone="error">{problem}</span> : onPlan ? PLAN_NOTE : idle;
@@ -59,12 +64,12 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, prompt, on
               />
               {tool && (
                 <Select
-                  value={toolModel ?? ''}
-                  options={modelOptions(tool, toolModel)}
+                  value={family?.value ?? toolModel ?? ''}
+                  options={family?.options ?? modelOptions(tool, toolModel)}
                   label={`${feature.name}使用的 ${tool.name} 模型`}
                   disabled={disabled}
                   className="set-pick"
-                  onChange={(model) => onUse(feature.key, tool.id, model)}
+                  onChange={(model) => onUse(feature.key, tool.id, { toolModel: family?.choose(model) ?? model, effort })}
                 />
               )}
               {onPlan && !problem && (
@@ -74,7 +79,18 @@ export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, prompt, on
                   label={`${feature.name}使用的 ChatGPT 模型`}
                   disabled={disabled}
                   className="set-pick"
-                  onChange={(model) => onUse(feature.key, CHATGPT_ID, model)}
+                  onChange={(model) => onUse(feature.key, CHATGPT_ID, { toolModel: model, effort })}
+                />
+              )}
+              {depth && (
+                <Select
+                  value={depth.value}
+                  options={depth.options}
+                  prefix="思考深度"
+                  label={`${feature.name}的思考深度`}
+                  disabled={disabled || depth.options.length <= 1}
+                  className="set-pick"
+                  onChange={(level) => onUse(feature.key, chosen, depth.choose(level))}
                 />
               )}
             </Row>

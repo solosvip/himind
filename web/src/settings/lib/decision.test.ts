@@ -11,6 +11,7 @@ const ai: AIModels = {
   ],
   uses: {},
   toolModels: {},
+  efforts: {},
   local: [{ id: 'claude', name: 'Claude Code', state: 'ready', note: '', version: null, path: '/x', models: [] }],
   searching: false,
   looked: [],

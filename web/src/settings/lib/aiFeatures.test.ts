@@ -11,7 +11,7 @@ describe('功能分配里列哪几样', () => {
     const model = { name: '编的模型', url: 'https://openrouter.ai/api/v1', model: '', hasKey: true };
     const ai: AIModels = {
       models: [{ ...model, id: 'm1' }, { ...model, id: 'm2', format: 'google' }],
-      uses: {}, toolModels: {}, local: [], searching: false, looked: [], toAgree: [],
+      uses: {}, toolModels: {}, efforts: {}, local: [], searching: false, looked: [], toAgree: [],
     };
     const desc = (key: string, id: string) => chosenDesc(FEATURES.find((one) => one.key === key)!, { ...ai, uses: { [key]: id } });
     expect(desc('knowledgeSettle', 'claude')).toBe('将提取的内容归入知识树，并上网查证');

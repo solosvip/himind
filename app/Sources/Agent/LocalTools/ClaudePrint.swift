@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 // 用 Claude Code 的无界面模式问一句（本机 AI 工具第 04 张，规格 .scratch/本机AI工具/spec.md「Claude Code」）：开关和环境变量是第 01 张实测
 // 能关干净的那一组（用户的 CLAUDE.md、技能、插件、钩子、外接工具、claude.ai 账号里接的连接器都不带进来，不存会话），只多一处：
@@ -11,11 +12,12 @@ enum ClaudePrint {
     /// 上网要的两样
     static let webTools = "WebSearch,WebFetch"
 
-    /// model 是用户选的模型（第 07 张），没选不带 --model，用它自己的默认；web 是这一问可以上网
-    static func arguments(systemFile: URL?, model: String? = nil, web: Bool = false) -> [String] {
+    /// model 是用户选的模型（第 07 张），没选不带 --model，用它自己的默认；web 是这一问可以上网；
+    /// effort 是选的思考深度（第 12 张），没选用低：翻译、归类这些不用多想，又快又省额度。模型不支持的档 Claude Code 自己降到够得着的
+    static func arguments(systemFile: URL?, model: String? = nil, effort: AIModelAPI.Effort? = nil, web: Bool = false) -> [String] {
         let tools = web ? webTools : ""
         return ["--setting-sources", "", "--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--include-hook-events",
-                "--no-session-persistence", "--effort", "low"]
+                "--no-session-persistence", "--effort", (effort ?? .low).rawValue]
             + (systemFile.map { ["--append-system-prompt-file", $0.path] } ?? [])
             + ["--safe-mode", "--exclude-dynamic-system-prompt-sections", "--disable-slash-commands", "--allowedTools", tools, "--tools", tools,
                "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}"]
@@ -33,11 +35,11 @@ enum ClaudePrint {
         private let stream: Stream
         private let web: Bool
 
-        init(system: String, question: String, model: String?, web: Bool = false, folder: URL, maxText: Int) throws {
+        init(system: String, question: String, model: String?, effort: AIModelAPI.Effort? = nil, web: Bool = false, folder: URL, maxText: Int) throws {
             let systemFile = folder.appending(path: "himind-system.txt")
             try Data(system.utf8).write(to: systemFile)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: systemFile.path)
-            arguments = ClaudePrint.arguments(systemFile: systemFile, model: model, web: web)
+            arguments = ClaudePrint.arguments(systemFile: systemFile, model: model, effort: effort, web: web)
             self.web = web
             feed = ProgramRun.Feed(Data(question.utf8))
             stream = Stream(maxText: maxText)

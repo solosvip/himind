@@ -71,8 +71,8 @@ import Testing
     func perFeature() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         // 假的问法：名字里写着这一回交给工具的是哪个模型
-        let askers: LocalAskers = { id, model in
-            id == "claude" ? LocalToolAsker(name: "claude:\(model ?? "默认")") { _, _ in .success(.init(text: "好")) } : nil
+        let askers: LocalAskers = { id, choice in
+            id == "claude" ? LocalToolAsker(name: "claude:\(choice.model ?? "默认")") { _, _ in .success(.init(text: "好")) } : nil
         }
         let agent = try await TestAgent.start(localAskers: askers)
         defer { agent.stop() }
@@ -132,8 +132,8 @@ import Testing
         func ask(_ model: String?, _ reply: String, in name: String) async throws -> (Result<String, AIClient.Failure>, [String]) {
             let fake = try FakeClaude(in: folder.appending(path: name), reply: reply)
             let tool = LocalAskTests.tool(fake.file)
-            let said = await LocalAsk(stored: { _ in tool }, verify: { _, _ in true }, home: URL(filePath: "/Users/someone")).askers("claude", model)!
-                .ask(LocalAskTests.messages)
+            let said = await LocalAsk(stored: { _ in tool }, verify: { _, _ in true }, home: URL(filePath: "/Users/someone"))
+                .askers("claude", .init(model: model))!.ask(LocalAskTests.messages)
             return (said, fake.arguments)
         }
         let (chosen, withModel) = try await ask("opus", FakeClaude.answer("好"), in: "选了")
@@ -157,7 +157,7 @@ import Testing
                 await ProgramRun.run(URL(filePath: arguments[2]), Array(arguments.dropFirst(3)), environment: environment, in: folder,
                                      patience: patience, feed: feed, lines: lines)
             }
-            let said = await ask.askers("agy", model)!.ask(LocalAskTests.messages)
+            let said = await ask.askers("agy", .init(model: model))!.ask(LocalAskTests.messages)
             return (said.failureMessage ?? (try? said.get()), fake)
         }
         let (answer, fake) = try await ask("gemini-4-neon-low", [FakeAgy.initialized(), FakeAgy.opened,

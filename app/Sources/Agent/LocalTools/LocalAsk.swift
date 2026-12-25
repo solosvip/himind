@@ -47,20 +47,20 @@ actor LocalAsk {
     }
 
     /// 给统一的问 AI 入口：名单上的编号（claude、agy）回问法，找没找到都回（分配不丢，问的时候说清）；别的回 nil。
-    /// model 是这个功能选的、用它的哪个模型（nil 用它自己的默认）
+    /// choice 是这个功能选的：用它的哪个模型、想多深（没选用它自己的默认）
     nonisolated var askers: LocalAskers {
-        { [self] id, model in
+        { [self] id, choice in
             guard let spec = LocalToolCatalog.all.first(where: { $0.id == id }) else { return nil }
-            return LocalToolAsker(name: spec.name) { messages, web in await self.ask(spec, model, messages, web: web) }
+            return LocalToolAsker(name: spec.name) { messages, web in await self.ask(spec, choice, messages, web: web) }
         }
     }
 
     /// web：这一问可以上网查。只有 Claude Code 有这两样工具，别家照不上网的问
-    func ask(_ spec: LocalToolSpec, _ model: String?, _ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
+    func ask(_ spec: LocalToolSpec, _ choice: AIChoice, _ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let turn = turns[spec.id] ?? Turns()
         turns[spec.id] = turn
         do {
-            return try await turn.run { await self.prepared(spec, model, messages, web) }
+            return try await turn.run { await self.prepared(spec, choice, messages, web) }
         } catch {
             return .failure(.init(message: "已取消"))
         }
@@ -68,7 +68,7 @@ actor LocalAsk {
 
     /// 轮到了再看找到的是哪个、核对签名（排队时它可能自己升级换了文件）。上次找的时候没登录、版本旧的照样跑：
     /// 用户可能已经登录、升级了，跑不成时照它说的报
-    private func prepared(_ spec: LocalToolSpec, _ model: String?, _ messages: [AIClient.Message],
+    private func prepared(_ spec: LocalToolSpec, _ choice: AIChoice, _ messages: [AIClient.Message],
                           _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let tool: AIModelAPI.LocalTool?
         do { tool = try await stored(spec.id) } catch { return .failure(.init(message: "无法读取本机 AI 工具的记录：\(error)")) }
@@ -78,7 +78,7 @@ actor LocalAsk {
         let file = URL(filePath: tool.path)
         guard official(file, spec) else { return .failure(.init(message: "此 \(spec.name) 不是官方版本，himind 不会使用")) }
         if Task.isCancelled { return .failure(.init(message: "已取消")) }
-        return await once(spec, file, model, messages, web && spec.route == .print)
+        return await once(spec, file, choice, messages, web && spec.route == .print)
     }
 
     private func official(_ file: URL, _ spec: LocalToolSpec) -> Bool {
@@ -92,8 +92,8 @@ actor LocalAsk {
         return ok
     }
 
-    /// model 是这个功能选的、用它的哪个模型（没选是 nil，用它自己的默认；第 07 张）
-    private func once(_ spec: LocalToolSpec, _ file: URL, _ model: String?, _ messages: [AIClient.Message],
+    /// 思考深度只有 Claude Code 另收（第 12 张）；Antigravity 的写在模型名里，功能分配那里就不收
+    private func once(_ spec: LocalToolSpec, _ file: URL, _ choice: AIChoice, _ messages: [AIClient.Message],
                       _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let folder = Scratch.path("问本机AI")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -107,8 +107,9 @@ actor LocalAsk {
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
             switch spec.route {
             case .print:
-                exchange = try ClaudePrint.Exchange(system: system, question: question, model: model, web: web, folder: folder, maxText: limits.maxText)
-            case .acp: exchange = AgyAcp.Exchange(spec, system: system, question: question, model: model, work: folder, maxText: limits.maxText)
+                exchange = try ClaudePrint.Exchange(system: system, question: question, model: choice.model, effort: choice.effort, web: web,
+                                                    folder: folder, maxText: limits.maxText)
+            case .acp: exchange = AgyAcp.Exchange(spec, system: system, question: question, model: choice.model, work: folder, maxText: limits.maxText)
             }
         } catch {
             return .failure(.init(message: "无法创建临时文件夹：\(error.localizedDescription)"))

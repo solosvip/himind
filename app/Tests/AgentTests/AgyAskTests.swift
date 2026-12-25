@@ -26,7 +26,7 @@ import Testing
             return await ProgramRun.run(boxed ? URL(filePath: arguments[2]) : program, boxed ? Array(arguments.dropFirst(3)) : arguments,
                                         environment: environment, in: folder, patience: patience, feed: feed, lines: lines)
         }
-        return ask.askers("agy", nil)!
+        return ask.askers("agy", .init())!
     }
 
     static let messages = LocalAskTests.messages

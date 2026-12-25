@@ -20,6 +20,7 @@ const ai = (over: Partial<AIModels>): AIModels => ({
   models: [{ id: 'm1', name: 'Gemini 轻量', url: 'https://openrouter.ai/api/v1', model: 'g', hasKey: true }],
   uses: {},
   toolModels: {},
+  efforts: {},
   local: [],
   searching: false,
   looked: [],

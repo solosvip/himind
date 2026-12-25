@@ -14,7 +14,8 @@ const ready: ChatGPTState = {
   ],
 };
 const expired: ChatGPTState = { ...out, problem: 'ChatGPT 的登录过期了，请到设置「模型」里重新登录' };
-const ai = { models: [], uses: { translate: 'chatgpt' }, toolModels: {}, local: [], searching: false, looked: [], toAgree: [] } as AIModels;
+const ai = { models: [], uses: { translate: 'chatgpt' }, toolModels: {},
+  efforts: {}, local: [], searching: false, looked: [], toAgree: [] } as AIModels;
 
 test('那一行的样子：在等浏览器先算在等；登录着没给额度权限的要重新登录；没登录有原因的算出了问题', () => {
   expect(chatgptLook(out)).toBe('out');

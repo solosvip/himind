@@ -75,12 +75,12 @@ export function ModelsTab({ shell, online }: { shell: WindowShell; online: boole
     if (added) {
       // 第一个接口模型给翻译用，第一个决策模型给快速决策用（那个功能还空着才给）
       const [feature, name] = added.format ? (['quickDecide', '自动归类'] as const) : (['translate', '翻译'] as const);
-      const used = !models.uses[feature] && (await use(feature, added.id, undefined, models));
+      const used = !models.uses[feature] && (await use(feature, added.id, {}, models));
       return showToast(used ? `已添加「${added.name}」，并用于${name}` : `已添加「${added.name}」`);
     }
     // 编辑的正用来快速决策、这回改成了另一家：后台先空了出来，接着问一句再选上
     const dropped = ai?.uses.quickDecide && !models.uses.quickDecide ? ai.uses.quickDecide : null;
-    const back = !dropped || (await use('quickDecide', dropped, undefined, models));
+    const back = !dropped || (await use('quickDecide', dropped, {}, models));
     showToast(back ? '已保存' : '已保存，自动归类需重新选择模型');
   };
   const group = { ai, waiting, shell, disabled: off, onMore: more };

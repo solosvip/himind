@@ -625,7 +625,7 @@
       "id": 40,
       "method": "POST",
       "path": "/v1/ai/uses",
-      "body": "{\"feature\":\"tidyTranscript\",\"model\":\"claude\",\"tool_model\":\"haiku\"}"
+      "body": "{\"feature\":\"tidyTranscript\",\"model\":\"claude\",\"tool_model\":\"haiku\",\"effort\":\"high\"}"
     },
     "addDecisionModel": {
       "type": "request",
@@ -3058,6 +3058,9 @@
     },
     "tool_models": {
       "tidyTranscript": "gpt-5.5"
+    },
+    "efforts": {
+      "translate": "medium"
     },
     "local": [
       {

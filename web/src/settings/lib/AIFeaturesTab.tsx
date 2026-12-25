@@ -25,7 +25,7 @@ export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: b
         photos={<PhotoFilingRow shell={shell} online={online} />}
         intros={(subscribed) => <IntroRows shell={shell} online={online} subscribed={subscribed} />}
         prompt={<CoverPromptButton shell={shell} disabled={off} />}
-        onUse={(feature, id, toolModel) => void use(feature, id, toolModel)}
+        onUse={(feature, id, options) => void use(feature, id, options)}
       />
       <ReasonsGroup shell={shell} online={online} />
       <TranscribeGroup shell={shell} online={online} tidyModel={usedName('tidyTranscript')} translateModel={usedName('translate')} />

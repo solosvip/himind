@@ -111,10 +111,12 @@ actor ChatGPTAccount {
 
     // MARK: - 问的时候用的
 
-    nonisolated func asker(model: String?) -> ChatGPTAsker { ChatGPTAsker(account: self, model: model) }
+    nonisolated func asker(model: String?, effort: AIModelAPI.Effort? = nil) -> ChatGPTAsker { ChatGPTAsker(account: self, model: model, effort: effort) }
 
     /// 功能分配认它的编号（AIModelBook 的 accounts）
-    nonisolated func askers(_ id: String, _ model: String?) -> (any AIAsker)? { id == ChatGPTAPI.id ? asker(model: model) : nil }
+    nonisolated func askers(_ id: String, _ choice: AIChoice) -> (any AIAsker)? {
+        id == ChatGPTAPI.id ? asker(model: choice.model, effort: choice.effort) : nil
+    }
 
     /// 一张能用的凭证：剩不到 2 分钟的先续期
     func accessToken() async -> Result<String, Failure> {

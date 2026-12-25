@@ -18,6 +18,7 @@ import {
   type AIModels,
   type AITested,
   type AITrial,
+  type AIUseOptions,
 } from './aiProtocol';
 import type { Result } from './shell';
 
@@ -28,9 +29,8 @@ export interface AIApi {
   add(draft: AIDraft): Promise<Result<AIModels>>;
   edit(draft: AIDraft & { id: string }): Promise<Result<AIModels>>;
   remove(id: string): Promise<Result<AIModels>>;
-  /** 这个功能用哪个模型；null 是先不用。分给本机 AI 工具时 toolModel 是用它的哪个模型（不写、写空是它自己的默认）。
-   * 选给快速决策、编号在 toAgree 里的，用户点了同意才写 agree，不写后台不收 */
-  use(feature: AIFeature, model: string | null, toolModel?: string, agree?: boolean): Promise<Result<AIModels>>;
+  /** 这个功能用哪个模型；null 是先不用。另选的几样每回一起写全：没写的回默认 */
+  use(feature: AIFeature, model: string | null, options?: AIUseOptions): Promise<Result<AIModels>>;
   test(trial: AITrial): Promise<Result<AITested>>;
   /** 照填的画一张试试，要花一张图的钱、等一两分钟；没画成也是 ok，原因在 AIDrawn 里 */
   draw(trial: Omit<AITrial, 'format'>): Promise<Result<AIDrawn>>;
@@ -50,11 +50,11 @@ export function aiApi({ get, send }: AIWire): AIApi {
     add: (draft) => send('POST', AI_MODELS_PATH, draftBody(draft), parseAIModels, 'AI 模型'),
     edit: (draft) => send('POST', AI_EDIT_PATH, draftBody(draft), parseAIModels, 'AI 模型'),
     remove: (id) => send('POST', AI_REMOVE_PATH, { id }, parseAIModels, 'AI 模型'),
-    use: (feature, model, toolModel, agree) =>
+    use: (feature, model, { toolModel, effort, agree } = {}) =>
       send(
         'POST',
         AI_USE_PATH,
-        { feature, model, ...(toolModel !== undefined && { tool_model: toolModel }), ...(agree && { agree }) },
+        { feature, model, ...(toolModel !== undefined && { tool_model: toolModel }), ...(effort && { effort }), ...(agree && { agree }) },
         parseAIModels,
         'AI 模型',
       ),

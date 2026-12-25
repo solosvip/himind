@@ -9,6 +9,8 @@ struct ChatGPTAsker: AIAsker {
     let account: ChatGPTAccount
     /// 功能分配里选的模型；nil 用这个账号的默认（OpenAI 列的第一个）
     let model: String?
+    /// 功能分配里选的思考深度（本机 AI 工具第 12 张）；nil 不带，照模型自己的默认
+    var effort: AIModelAPI.Effort?
 
     var name: String { model.map { "ChatGPT（\($0)）" } ?? "ChatGPT" }
 
@@ -23,9 +25,9 @@ struct ChatGPTAsker: AIAsker {
             var chosen = model
             if chosen == nil { chosen = await account.defaultModel() }
             guard let chosen else { return .failure(.init(message: "没读到这个 ChatGPT 账号能用的模型，请到设置「模型」里看看登录")) }
-            switch await Self.stream(session: account.session, endpoints: account.endpoints, token: token, model: chosen, messages: messages) {
+            switch await Self.stream(session: account.session, endpoints: account.endpoints, token: token, model: chosen, effort: effort, messages: messages) {
             case .reply(let text): return .success(text)
-            case .failed(let failure): return .failure(failure)
+            case .failed(let failure): return .failure(AIClient.refusedEffort(failure, effort))
             case .unauthorized where !retried:
                 retried = true
                 await account.expire()
@@ -50,7 +52,7 @@ struct ChatGPTAsker: AIAsker {
     }
 
     /// 发一回、读完一回
-    static func stream(session: URLSession, endpoints: ChatGPTEndpoints, token: String, model: String,
+    static func stream(session: URLSession, endpoints: ChatGPTEndpoints, token: String, model: String, effort: AIModelAPI.Effort? = nil,
                        messages: [AIClient.Message]) async -> Outcome {
         guard let url = endpoints.api("/responses") else { return .failed("ChatGPT 接口的地址不对") }
         var request = URLRequest(url: url)
@@ -58,7 +60,7 @@ struct ChatGPTAsker: AIAsker {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.httpBody = try? body(model: model, messages: messages).encoded()
+        request.httpBody = try? body(model: model, effort: effort, messages: messages).encoded()
         let host = url.host ?? endpoints.api
         do {
             let (bytes, response) = try await session.bytes(for: request)
@@ -102,7 +104,7 @@ struct ChatGPTAsker: AIAsker {
     }
 
     /// 问的那一段：system 的几句并成 instructions，别的照顺序放 input
-    static func body(model: String, messages: [AIClient.Message]) -> JSONValue {
+    static func body(model: String, effort: AIModelAPI.Effort? = nil, messages: [AIClient.Message]) -> JSONValue {
         let system = messages.filter { $0.role == "system" }.map(\.content).joined(separator: "\n\n")
         var fields: [String: JSONValue] = [
             "model": .string(model),
@@ -110,6 +112,7 @@ struct ChatGPTAsker: AIAsker {
             "store": .bool(false),
             "stream": .bool(true),
         ]
+        if let effort { fields["reasoning"] = .object(["effort": .string(effort.rawValue)]) }
         if !system.isEmpty { fields["instructions"] = .string(system) }
         return .object(fields)
     }

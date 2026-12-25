@@ -10,7 +10,9 @@ ab eval "window.__lt = (() => {
   const \$ = (s, r = document) => r.querySelector(s), \$\$ = (s, r = document) => [...r.querySelectorAll(s)];
   const tool = (id) => \$('.settings [data-local=\"' + id + '\"]');
   const find = () => \$('.settings [data-row=\"重新查找\"]');
-  const picks = (feature) => \$\$('.select', \$('.settings [data-row=\"' + feature + '\"]'));
+  // 一行里的下拉框：选用哪个、它的哪个模型；思考深度那个（框里写着「思考深度」）另取
+  const row = (feature) => \$\$('.select', \$('.settings [data-row=\"' + feature + '\"]'));
+  const picks = (feature) => row(feature).filter((s) => !\$('.select-prefix', s)), depth = (feature) => row(feature).find((s) => \$('.select-prefix', s));
   const menu = () => \$('.menu:not([data-leaving])');
   const heads = () => \$\$('.menu-head', menu()).map((h) => h.textContent);
   const items = () => \$\$('.menu-item', menu()).map((i) => i.querySelector('.menu-name')?.textContent ?? i.textContent);
@@ -19,7 +21,7 @@ ab eval "window.__lt = (() => {
   const finds = () => window.__fakeShell.ai.asked.filter((one) => one.path === '/v1/ai/local/find').map((one) => one.body);
   const desc = (el) => \$('.set-desc', el)?.textContent;
   const left = (el) => Math.round(el.getBoundingClientRect().left), right = (el) => Math.round(el.getBoundingClientRect().right);
-  return { tool, find, picks, menu, heads, items, checked, used, finds, desc, left, right };
+  return { tool, find, picks, depth, menu, heads, items, checked, used, finds, desc, left, right };
 })()" >/dev/null
 L=window.__lt
 # 一上来：Claude Code 能用（名单 fable、opus、sonnet、haiku），Antigravity 装了没登录；接口模型照假外框原样三个，翻译用 Gemini 轻量
@@ -69,9 +71,9 @@ ab eval "$A.menuItem('Claude Code').click()" >/dev/null
 expect "翻译选 Claude Code：后台记下了，模型先用默认；同一行多出第二个框写「默认模型」" \
   "$A.fake().uses.translate === 'claude' && $A.fake().toolModels.translate === undefined && JSON.stringify($L.used().at(-1)) === \
   JSON.stringify({ feature: 'translate', model: 'claude' }) && $L.picks('翻译').length === 2 && $L.picks('翻译')[1].textContent === '默认模型'"
-check "两个框一样宽、定宽，右边和下面几行的框对齐（防：框宽跟着字变，一列不齐）" \
-  "$L.picks('翻译').every((s) => Math.round(s.getBoundingClientRect().width) === $T.px('--set-pick-w')) && \
-  $L.right($L.picks('翻译')[1]) === $L.right($L.picks('校对')[0])"
+check "三个框一样宽、定宽，最右边是思考深度，和下面几行的框对齐（防：框宽跟着字变，一列不齐）" \
+  "[...$L.picks('翻译'), $L.depth('翻译')].every((s) => Math.round(s.getBoundingClientRect().width) === $T.px('--set-pick-w')) && \
+  $L.left($L.depth('翻译')) > $L.right($L.picks('翻译')[1]) && $L.right($L.depth('翻译')) === $L.right($L.picks('校对')[0])"
 ab eval "$L.picks('翻译')[1].click()" >/dev/null
 expect "点第二个框：默认模型在最前，再是读到的名单，打勾的是默认模型" "JSON.stringify($L.items()) === JSON.stringify(['默认模型', 'fable', 'opus', 'sonnet', 'haiku']) && $L.checked() === '默认模型'"
 ab eval "$A.menuItem('haiku').click()" >/dev/null
@@ -89,6 +91,29 @@ ab eval "$A.menuItem('opus').click()" >/dev/null
 expect "校对选 opus：翻译还是 haiku，各记各的（防：同一个工具分给几个功能，选的模型串了）" \
   "JSON.stringify($A.fake().toolModels) === JSON.stringify({ translate: 'haiku', tidyTranscript: 'opus' }) && $L.picks('翻译')[1].textContent === 'haiku' && \
   $L.picks('校对')[1].textContent === 'opus'"
+# —— 思考深度（第 12 张，2026-12-25 用户要的）：选了渠道和模型以后，同一行再选想多深，各功能各选各的
+check "没选模型的功能没有这个框（防：摆一个选了没用的框）" "!$L.depth('知识库拆解') && $L.depth('校对').textContent === '思考深度默认'"
+ab eval "$L.depth('校对').click()" >/dev/null
+expect "点校对的思考深度：默认在最前、写明是低，再从浅到深五档，打勾的是默认" \
+  "JSON.stringify($L.items()) === JSON.stringify(['默认', '低', '中', '高', '超高', '最高']) && $L.checked() === '默认' && \
+  $L.menu().querySelector('.menu-item').textContent === '默认低'"
+ab eval "$A.menuItem('超高').click()" >/dev/null
+expect "选超高：后台记在校对名下，选好的 opus 还在；翻译的不动（防：换思考深度把模型带回默认；几个功能串了）" \
+  "JSON.stringify($A.fake().efforts) === JSON.stringify({ tidyTranscript: 'xhigh' }) && JSON.stringify($L.used().at(-1)) === \
+  JSON.stringify({ feature: 'tidyTranscript', model: 'claude', tool_model: 'opus', effort: 'xhigh' }) && \
+  $L.depth('校对').textContent === '思考深度超高' && $L.picks('校对')[1].textContent === 'opus' && $L.depth('翻译').textContent === '思考深度默认'"
+ab eval "$L.picks('校对')[1].click()" >/dev/null
+expect "再点校对的第二个框（检查自己的准备）" "!!$A.menuItem('sonnet')"
+ab eval "$A.menuItem('sonnet').click()" >/dev/null
+expect "只换模型：思考深度照旧是超高" "$L.picks('校对')[1].textContent === 'sonnet' && $A.fake().efforts.tidyTranscript === 'xhigh' && $L.depth('校对').textContent === '思考深度超高'"
+ab eval "$L.picks('校对')[1].click()" >/dev/null
+expect "第三次点校对的第二个框（检查自己的准备）" "!!$A.menuItem('opus')"
+ab eval "$A.menuItem('opus').click()" >/dev/null
+expect "换回 opus（检查自己的准备）" "$A.fake().toolModels.tidyTranscript === 'opus' && $L.picks('校对')[1].textContent === 'opus'"
+ab eval "$L.depth('翻译').click()" >/dev/null
+expect "点翻译的思考深度（检查自己的准备）" "!!$A.menuItem('高')"
+ab eval "$A.menuItem('高').click()" >/dev/null
+expect "翻译选高（检查自己的准备）" "$A.fake().efforts.translate === 'high' && $L.depth('翻译').textContent === '思考深度高'"
 to_tab 模型
 expect "「模型」里 Claude Code 那一行写用于翻译、校对，Gemini 轻量空出来" \
   "$L.tool('claude') && $L.desc($L.tool('claude')) === '用你的 Claude 订阅 · 用于翻译、校对' && $A.desc('Gemini 轻量') === 'OpenRouter · 未分配功能'"
@@ -97,8 +122,9 @@ expect "再到「AI 功能」（检查自己的准备）" "$L.picks('翻译').le
 ab eval "$L.picks('翻译')[0].click()" >/dev/null
 expect "再点翻译的下拉（检查自己的准备）" "!!$A.menuItem('Gemini 轻量')"
 ab eval "$A.menuItem('Gemini 轻量').click()" >/dev/null
-expect "翻译改回 Gemini 轻量：第二个框没了，翻译选的 haiku 清掉，校对的 opus 不动" \
-  "$L.picks('翻译').length === 1 && $A.fake().toolModels.translate === undefined && $A.fake().toolModels.tidyTranscript === 'opus'"
+expect "翻译改回 Gemini 轻量：第二个框没了，翻译选的 haiku、思考深度都清掉，校对的不动" \
+  "$L.picks('翻译').length === 1 && $A.fake().efforts.translate === undefined && \
+  $L.depth('翻译').textContent === '思考深度默认' && $A.fake().toolModels.translate === undefined && $A.fake().toolModels.tidyTranscript === 'opus'"
 to_tab 模型
 expect "「模型」里 Claude Code 那一行只写用于校对" "$L.tool('claude') && $L.desc($L.tool('claude')) === '用你的 Claude 订阅 · 用于校对'"
 
@@ -149,7 +175,29 @@ ab eval "window.__fakeShell.ai.models = window.__models" >/dev/null
 to_tab 模型
 expect "回到「模型」（检查自己的准备）" "!!$L.tool('claude')?.querySelector('.set-test')"
 
+# —— Antigravity 的深浅写在模型名里：拆成模型和思考深度两个框，存的还是它原来的编号
+ab eval "(() => { const ai = window.__fakeShell.ai; ai.uses = { translate: 'agy' }; ai.toolModels = {}; ai.efforts = {};
+  ai.local.tools = [window.__claude, { id: 'agy', name: 'Antigravity', state: 'ready', note: '用你登录的 Google 账号', version: '1.5.23', path: '/x/agy',
+    models: ['Low', 'Medium', 'High'].map((l) => ({ id: 'gemini-4-neon-' + l.toLowerCase(), name: 'Gemini 4 Neon (' + l + ')' })) }]; })(); \
+  $T.tab('资料库').click()" >/dev/null
+expect "换到资料库（摆成翻译用 Antigravity）" "$T.title() === '资料库'"
+to_tab 'AI 功能'
+expect "用默认模型时思考深度跟着它，点不开" "$L.picks('翻译')[1]?.textContent === '默认模型' && $L.depth('翻译').textContent === '思考深度默认' && $L.depth('翻译').disabled"
+ab eval "$L.picks('翻译')[1].click()" >/dev/null
+expect "点第二个框：同一个模型的三档只列一项（防：一个模型摆三遍，还要自己认英文的档）" "JSON.stringify($L.items()) === JSON.stringify(['默认模型', 'Gemini 4 Neon'])"
+ab eval "$A.menuItem('Gemini 4 Neon').click()" >/dev/null
+expect "选它：先用中间那一档" \
+  "$A.fake().toolModels.translate === 'gemini-4-neon-medium' && $L.picks('翻译')[1].textContent === 'Gemini 4 Neon' && $L.depth('翻译').textContent === '思考深度中'"
+ab eval "$L.depth('翻译').click()" >/dev/null
+expect "点思考深度：三档从浅到深" "JSON.stringify($L.items()) === JSON.stringify(['低', '中', '高'])"
+ab eval "$A.menuItem('高').click()" >/dev/null
+expect "选高：换成它的那个编号，不另送思考深度（防：Antigravity 不收，存不上）" \
+  "$A.fake().toolModels.translate === 'gemini-4-neon-high' && JSON.stringify($L.used().at(-1)) === \
+  JSON.stringify({ feature: 'translate', model: 'agy', tool_model: 'gemini-4-neon-high' }) && $L.depth('翻译').textContent === '思考深度高'"
+
 # —— 后台没开：都点不了
+to_tab 模型
+expect "回到「模型」（检查自己的准备）" "!!$L.tool('claude')?.querySelector('.set-test')"
 ab eval "window.__fakeShell.setOnline(false)" >/dev/null
 expect "后台没开：测试、重新查找都点不了" \
   "$L.tool('claude').querySelector('.set-test').disabled && [...$L.find().querySelectorAll('.button')].every((b) => b.disabled)"

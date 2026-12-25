@@ -14,6 +14,8 @@ final class FakeAIServer: @unchecked Sendable {
         var authorization: String?
         var model: String?
         var says: [String]
+        /// 带的思考深度（reasoning_effort）
+        var effort: String?
     }
 
     /// 听了一回语音转文字：带没带密钥、哪个模型、要的哪种回法、交的文件名和多大
@@ -63,7 +65,7 @@ final class FakeAIServer: @unchecked Sendable {
         let body = (try? JSONValue.parse(request.body)) ?? .null
         let says = (body["messages"].array ?? []).compactMap { $0["content"].string }
         let authorization = request.head.headers["authorization"]
-        lock.withLock { log.append(Asked(authorization: authorization, model: body["model"].string, says: says)) }
+        lock.withLock { log.append(Asked(authorization: authorization, model: body["model"].string, says: says, effort: body["reasoning_effort"].string)) }
         guard request.method == "POST" else { return .json(.object(["error": .object(["message": .string("Method Not Allowed")])]), status: 405) }
         if request.path == "/broken/v1/chat/completions" { return .json(.object(["hello": .string("world")])) }
         guard request.path == "/v1/chat/completions" else { return .json(.object(["error": .string("Not Found")]), status: 404) }
@@ -72,6 +74,11 @@ final class FakeAIServer: @unchecked Sendable {
         }
         guard let model = body["model"].string, model == Self.model else {
             return .json(.object(["error": .object(["message": .string("The model `\(body["model"].string ?? "")` does not exist")])]), status: 404)
+        }
+        // 和 OpenAI 一样：不收的那一档回 400，原话里说是哪一项
+        if body["reasoning_effort"].string == "xhigh" {
+            let said = "Unsupported value: 'reasoning_effort' does not support 'xhigh' with this model."
+            return .json(.object(["error": .object(["message": .string(said)])]), status: 400)
         }
         let text = reply(says.last ?? "")
         return .json(.object([

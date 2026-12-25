@@ -6,6 +6,7 @@
 import {
   AI_DRAW_PATH,
   AI_EDIT_PATH,
+  AI_EFFORTS,
   AI_FEATURES,
   AI_FIND_LOCAL_PATH,
   AI_MAX_NAME,
@@ -16,6 +17,7 @@ import {
   AI_USE_PATH,
   DECISION_FORMATS,
   type AIDrawing,
+  type AIEffort,
   type AIFeature,
   type DecisionFormat,
 } from '../aiProtocol';
@@ -43,6 +45,8 @@ export interface FakeAIControls {
   uses: Partial<Record<AIFeature, string>>;
   /** 分给本机 AI 工具的功能用它的哪个模型（用默认的不写） */
   toolModels: Partial<Record<AIFeature, string>>;
+  /** 功能选的思考深度（用默认的不写） */
+  efforts: Partial<Record<AIFeature, AIEffort>>;
   /** 同意过发给谁（域名，或者本机 AI 工具、ChatGPT 的编号） */
   agreed: string[];
   /** 加、改、删、分配时后台回这句错（null 是照常） */
@@ -95,6 +99,7 @@ export function fakeAI(): {
     keys: { m00000001: 'sk-or-fake-1', m00000002: 'sk-ant-fake-2' },
     uses: { translate: onChatGPT ? CHATGPT_ID : 'm00000001' },
     toolModels: onChatGPT ? { translate: 'gpt-5.5-mini' } : {},
+    efforts: {},
     agreed: [],
     reject: null,
     asked: [],
@@ -124,6 +129,7 @@ export function fakeAI(): {
       uses: Object.fromEntries(Object.entries(controls.uses).filter(([, id]) => known(id!))),
       // 选的模型只给分给本机 AI 工具的功能写
       tool_models: Object.fromEntries(Object.entries(controls.toolModels).filter(([feature]) => onTool(feature))),
+      efforts: Object.fromEntries(Object.entries(controls.efforts).filter(([feature]) => controls.uses[feature as AIFeature])),
       ...found,
       to_agree: everyone.filter((id) => !controls.models.find((one) => one.id === id)?.image && needsAgreement(id)),
     };
@@ -223,6 +229,10 @@ export function fakeAI(): {
       if (toolModel === undefined) return bad('模型名不能以「-」开头，也不能有空格、换行');
       const { [feature]: _, ...others } = controls.toolModels;
       controls.toolModels = others;
+      const effort = AI_EFFORTS.find((one) => one === fields.effort);
+      if (fields.effort !== undefined && !effort) return bad(`effort 要写 ${AI_EFFORTS.join('、')} 里的一个`);
+      const { [feature]: ___, ...quiet } = controls.efforts;
+      controls.efforts = quiet;
       if (model === null || model === undefined) {
         const { [feature]: __, ...rest } = controls.uses;
         controls.uses = rest;
@@ -238,6 +248,7 @@ export function fakeAI(): {
           controls.agreed = [...controls.agreed, to ? new URL(to.url).hostname : id];
         }
         controls.uses = { ...controls.uses, [feature]: id };
+        if (effort) controls.efforts = { ...controls.efforts, [feature]: effort };
         if (toolModel && onTool(feature)) controls.toolModels = { ...controls.toolModels, [feature]: toolModel };
       }
       return present();

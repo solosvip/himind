@@ -39,8 +39,8 @@ export type {
   TranscribeWhen,
 } from './lib/transcribeProtocol';
 export { AI_FEATURES, AI_LOCAL_STATES, AI_MAX_NAME, AI_MAX_PRICE } from './lib/aiProtocol';
-export type { AIDraft, AIDrawn, AIFeature, AILocalState, AILocalTool, AIModel } from './lib/aiProtocol';
-export type { AIModelChoice, AIModels, AITested, AITrial, DecisionFormat } from './lib/aiProtocol';
+export type { AIDraft, AIDrawn, AIEffort, AIFeature, AILocalState, AILocalTool, AIModel } from './lib/aiProtocol';
+export type { AIModelChoice, AIModels, AITested, AITrial, AIUseOptions, DecisionFormat } from './lib/aiProtocol';
 export { CHATGPT_ID } from './lib/chatgptProtocol';
 export type { ChatGPTStarted, ChatGPTState } from './lib/chatgptProtocol';
 export { MODEL_KEYS } from './lib/localProtocol';
