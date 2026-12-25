@@ -84,6 +84,21 @@ import UniformTypeIdentifiers
         #expect(try files(again).first == "1.webp remote", "用户删掉已下载的以后，重开不会又下回来")
     }
 
+    @Test("排到一半用户去掉了 GitHub 的勾：不排（防：刚说不要，几百张图照样下回来）") func changedMind() async throws {
+        let images = try FakeImageServer.start()
+        defer { images.stop() }
+        let agent = try await TestAgent.start(downloadMedia: false)
+        defer { agent.stop() }
+        await agent.agent.oldCovers.value
+        try agent.sql("DELETE FROM settings WHERE key = 'github_readme_images'")
+        let library = agent.agent.library
+        #expect(try await library.wantsReadmeImages())
+        try await library.setMediaDownload(.init(enabled: false, sources: []))
+        _ = try await agent.post("/v1/collect", G.collect(raw: project(images)))
+        try await library.queueReadmeImages()
+        #expect(try files(agent) == ["1.webp remote", "2.svg remote", "3.svg remote"])
+    }
+
     @Test("矢量图照地址认，内容也要真是；按画面搜的里面没有矢量图和头像") func tells() throws {
         #expect(VectorPicture.named("https://a.example/x/Flow.SVG?raw=true") && !VectorPicture.named("https://a.example/svg/flow.png"))
         #expect(VectorPicture.isOne(Self.vector) && VectorPicture.isOne(Data("\u{FEFF}\n<svg viewBox='0 0 1 1'/>".utf8)))

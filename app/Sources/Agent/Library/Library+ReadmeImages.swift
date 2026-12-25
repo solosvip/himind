@@ -20,8 +20,9 @@ extension Library {
         try rebuild(item: item, source: .github, raw: raw, saved: found.savedAt, in: home, rule: .init(download: try downloadsMedia(.github)))
     }
 
-    /// 只记了地址的都排进慢慢下；用户暂停着的照旧暂停
+    /// 只记了地址的都排进慢慢下；用户暂停着的照旧暂停。改名字那一会儿用户可能刚去掉 GitHub 那个勾，排之前再看一次
     func queueReadmeImages() throws {
+        guard try wantsReadmeImages() else { return }
         try countingBackfill { try database.backfill.enqueue(.init(images: [Source.github.id], videos: []), at: now()) }
         try database.setSetting(Self.readmeImagesKey, "1")
     }
