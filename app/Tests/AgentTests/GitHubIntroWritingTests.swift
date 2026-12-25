@@ -194,7 +194,33 @@ import Testing
         good.now { _, _ in .hangs }
         try await Self.save(agent, 3)
         try await Self.use(agent, nil)
-        #expect(try await Self.state(agent) == API.State(missing: 1), "不用了：排着的拿掉")
+        let off = try await Self.state(agent)
+        #expect(off == API.State(missing: 1), "不用了：排着的拿掉：\(off)")
+    }
+
+    @Test("问到一半换了模型、不用了：原来那个模型没写成的不算数，不拿它的原因停住整队") func switched() async throws {
+        let wrong = AIClient.Failure(message: "密钥不对")
+        let old = Model { _, _ in .waitsToFail(wrong) }, new = Model(name: "另一个假的模型")
+        (old.holding, new.holding) = (true, true)
+        let agent = try await Self.start([old, new])
+        defer { agent.stop() }
+        try await Self.save(agent, 1)
+        try await PhoneInboxTests.waitUntil { old.asked.count == 1 }
+        try await Self.use(agent, "fake1")
+        old.holding = false
+        try await PhoneInboxTests.waitUntil { new.asked.count == 1 }
+        try #require(new.asked.count == 1, "新选的一直没开工，后面的不用再等")
+        await Self.settle(agent)
+        #expect(try await Self.state(agent) == API.State(), "新选的接着写好了")
+
+        new.now { _, _ in .waitsToFail(wrong) }
+        try await Self.save(agent, 2)
+        try await PhoneInboxTests.waitUntil { new.asked.count == 2 }
+        try await Self.use(agent, nil)
+        new.holding = false
+        await Self.settle(agent)
+        let off = try await Self.state(agent)
+        #expect(off == API.State(missing: 1), "\(off)")
     }
 
     @Test("模型忙：排着的等着、写几点再来，到点自己接上；连着三个写不成的整队停住") func busy() async throws {

@@ -11,6 +11,8 @@ final class IntroModel: AIAsker, @unchecked Sendable {
         case says(String), fails(AIClient.Failure), hangs
         /// 等检查放开（holding）了再照常答
         case waits
+        /// 等检查放开了再说不通
+        case waitsToFail(AIClient.Failure)
     }
 
     struct Asked: Sendable {
@@ -62,6 +64,9 @@ final class IntroModel: AIAsker, @unchecked Sendable {
         case .waits:
             while holding, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
             return .success(answer(one))
+        case .waitsToFail(let failure):
+            while holding, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
+            return .failure(failure)
         case .hangs:
             try? await Task.sleep(for: .seconds(600))
             return .failure(AIClient.Failure(message: "停下了"))

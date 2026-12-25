@@ -78,6 +78,7 @@ actor IntroWriter {
             if let left = pause?.until.timeIntervalSinceNow, left > 0 { return .rest(left) }
             pause = nil
             guard let work = try await library.nextIntro() else { return .rest(try await library.introWait()) }
+            let chosen = try await library.chosenModel(for: .projectIntro)
             let asker: (any AIAsker)?
             do { asker = try await models.asker(for: .projectIntro) } catch {
                 AgentLog.write("项目介绍：读不出所选模型的密钥：\(error)")
@@ -85,13 +86,17 @@ actor IntroWriter {
                 return .more
             }
             guard let asker else {
-                // 选着的认不得了（本机 AI 工具卸掉了）；不用了的在换模型那一下已经清掉
+                // 拿起这一个以后用户刚好选了「不使用」：换模型那一下已经清掉，不是模型坏了
+                guard try await library.writesIntros() else { return .more }
+                // 选着的认不得了（本机 AI 工具卸掉了）
                 try await library.setIntrosStopped("所选的模型不可用，请在设置的「AI 功能」中重新选择")
                 return .rest(nil)
             }
             let answer = await Self.ask(asker, work.material)
             // 停后台时断掉的不算没写成
             guard !Task.isCancelled else { return .rest(nil) }
+            // 问到一半用户换了模型、不用了：写成的照存；没写成的是原来那个模型的事，不拿它停住新选的
+            if case .written = answer {} else if try await library.chosenModel(for: .projectIntro) != chosen { return .more }
             try await finish(work.job, answer, by: asker.name)
             return .more
         } catch {
