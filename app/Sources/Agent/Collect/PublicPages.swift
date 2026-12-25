@@ -1,6 +1,6 @@
 import Foundation
 
-/// 像头一次打开网站的人那样取一个公开网址（GitHub这条线第 05 张、哔哩哔哩这条线第 10 张）：不登录，不带饼干，不留缓存，不带 himind 的名字和任何用户信息。
+/// 像头一次打开网站的人那样取一个公开网址（GitHub这条线第 05 张、哔哩哔哩这条线第 10 张、Instagram这条线第 08 张）：不登录，不带饼干，不留缓存，不带 himind 的名字和任何用户信息。
 /// 跳转不自己跟过去，去处在回话头里，由叫的地方认过再定。
 struct PublicPages: Sendable {
     struct Endpoints: Sendable {

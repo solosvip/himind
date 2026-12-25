@@ -1,7 +1,8 @@
 import Foundation
 import Shared
 
-/// himind 自己一个一个去收的几条队（GitHubCollector，GitHub这条线第 05 张；BiliCollector，哔哩哔哩这条线第 10 张）共用的规矩：
+/// himind 自己一个一个去收的几条队（GitHubCollector，GitHub这条线第 05 张；BiliCollector，哔哩哔哩这条线第 10 张；
+/// InsCollector，Instagram这条线第 08 张）共用的规矩：
 /// - 一次只取一个，中间歇几秒。
 /// - 对方说太快了：整队停到它说的时间，没说的一回比一回久，中间发来的排着；停到几点各自记在资料库里（Library.collectRest），后台重开也照它等。
 /// - 连不上、对方自己出错：歇一会儿自己再来，越歇越久；对着同一个出错几回就不再自己试。

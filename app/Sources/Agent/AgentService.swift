@@ -17,6 +17,7 @@ struct AgentService: Sendable {
     /// 手机发来的、点过星的 GitHub 项目自己去收（GitHub这条线第 05 张）
     let gitHubCollector: GitHubCollector
     let biliCollector: BiliCollector
+    let insCollector: InsCollector
     /// 跟着 GitHub 星标（设置「收集」，GitHub这条线第 07 张）
     let stars: StarFollower
     /// 备份（设置「备份」）
@@ -102,7 +103,7 @@ struct AgentService: Sendable {
     /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
     /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的、shotPace 是去仓库里找封面的（同上）
     /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）；
-    /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久
+    /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久，insPages、insPace 是 Instagram 的
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
@@ -135,7 +136,8 @@ struct AgentService: Sendable {
                       videoConverter: VideoConverter = .live, settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(),
                       introPace: IntroWriter.Pace = .init(), coverPace: CoverPainter.Pace = .init(), shotPace: ShotFinder.Pace = .init(),
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
-                      biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace) throws -> AgentService {
+                      biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
+                      insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
@@ -163,10 +165,11 @@ struct AgentService: Sendable {
         let gitHubClient = GitHubClient(network: network, endpoints: gitHub)
         let gitHubCollector = GitHubCollector(library: library, downloads: downloads, client: gitHubClient, pace: gitHubPace)
         let stars = StarFollower(library: library, client: gitHubClient, collector: gitHubCollector, secrets: starSecrets, pace: starPace)
-        // 手机发来的哔哩哔哩视频、动态、专栏也自己去收（哔哩哔哩这条线第 10 张）
+        // 手机发来的哔哩哔哩视频、动态、专栏（哔哩哔哩这条线第 10 张）、Instagram 的公开帖子（Instagram这条线第 08 张）也自己去收
         let biliCollector = BiliCollector(library: library, downloads: downloads, client: BiliClient(network: network, endpoints: biliPages), pace: biliPace)
+        let insCollector = InsCollector(library: library, downloads: downloads, client: InsClient(network: network, endpoints: insPages), pace: insPace)
         let waiting = WaitingLinks(library: library, short: ShortLinks(network: network, endpoints: shortLinks), github: gitHubCollector,
-                                   bili: biliCollector)
+                                   bili: biliCollector, ins: insCollector)
         let links = XLinkCollector(library: library, downloads: downloads, client: XLinkClient(network: network, endpoints: linkEndpoints), waiting: waiting)
         let inbox = PhoneInbox(library: library, collector: links, waiting: waiting,
                                list: phoneList ?? .folder(root.appending(path: "手机发来的")), every: phoneEvery)
@@ -402,6 +405,7 @@ struct AgentService: Sendable {
         Task {
             await gitHubCollector.resume()
             await biliCollector.resume()
+            await insCollector.resume()
             await stars.resume()
         }
         Task { await inbox.resume() }
@@ -439,8 +443,8 @@ struct AgentService: Sendable {
         // 本地处理队列每分钟看一回：能用了补队伍，到时段了按门铃
         Task { await localQueue.resume() }
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot,
-                            gitHubCollector: gitHubCollector, biliCollector: biliCollector, stars: stars, backups: backups, scheduler: scheduler,
-                            restorer: restorer, importer: importer, higithub: higithub, exporter: exporter, transcriber: transcriber,
+                            gitHubCollector: gitHubCollector, biliCollector: biliCollector, insCollector: insCollector, stars: stars, backups: backups,
+                            scheduler: scheduler, restorer: restorer, importer: importer, higithub: higithub, exporter: exporter, transcriber: transcriber,
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter,
@@ -457,8 +461,8 @@ struct AgentService: Sendable {
         // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
         oldVideos.cancel()
         oldCovers.cancel()
-        return Task { [inbox, bot, gitHubCollector, biliCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter, transcriber,
-                semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
+        return Task { [inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
+                transcriber, semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
                 introWriter, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
@@ -467,6 +471,7 @@ struct AgentService: Sendable {
             await stars.stop()
             await gitHubCollector.stop()
             await biliCollector.stop()
+            await insCollector.stop()
             await scheduler.stop()
             await backups.stop()
             await restorer.stop()

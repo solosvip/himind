@@ -4,7 +4,8 @@ import Shared
 // Telegram 机器人（第 1 段第 26 张工单，Shared 的 TelegramAPI）：用户贴进口令以后，后台一直开着去 Telegram 等新消息（长轮询）。
 // 第一个给机器人发话的账号从此认下（贴口令之前攒着的消息不算：贴口令时清掉，防别人抢先发话被认下）；认下的账号发来 X 的推文链接
 // 交给 XLinkCollector（和 iPhone 收件箱同一条路：拿得全就存整串，回一句「已存入 himind」；拿不全的进收件箱，回一句回电脑打开就能存，公众号这条线第 17 张）；
-// GitHub 的项目、哔哩哔哩的视频和动态、专栏 himind 自己去收（GitHubCollector，GitHub这条线第 05 张；BiliCollector，哔哩哔哩这条线第 10 张），等一小会儿：收好了、收不到、还排着各回一句；
+// GitHub 的项目、哔哩哔哩的视频和动态、专栏、Instagram 的帖子 himind 自己去收
+// （GitHubCollector，GitHub这条线第 05 张；BiliCollector，哔哩哔哩这条线第 10 张；InsCollector，Instagram这条线第 08 张），等一小会儿：收好了、收不到、还排着各回一句；
 // 公众号的文章、小红书、抖音、Reddit、YouTube、普通网页的链接记进收件箱的名单（WaitingLinks，公众号这条线第 09 张，后台不去取），
 // 回一句回电脑打开就能存；没有存得了的链接回支持哪些；别的账号发的、群里的一律不理也不回。
 // 口令在钥匙串（secrets，账户名 TelegramBot.account），不进资料库；机器人的名字、认的账号、读到哪一条（offset）记在核心库的 settings 表里。
@@ -210,6 +211,7 @@ actor TelegramBot {
         if !links.youtube.isEmpty { said.append(await youtube(links.youtube)) }
         if !links.github.isEmpty { said += await github(links.github) }
         if !links.bili.isEmpty { said += await bili(links.bili) }
+        if !links.ins.isEmpty { said += await ins(links.ins) }
         if !links.web.isEmpty { said.append(await web(links.web)) }
         // 几样记进收件箱回的是同一句，只说一遍
         let text = said.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: "\n")
@@ -292,6 +294,17 @@ actor TelegramBot {
         }
     }
 
+    /// Instagram 的也自己去收（Instagram这条线第 08 张）
+    private func ins(_ links: [InsLink]) async -> [String] {
+        do {
+            return TelegramText.collected(try await waiting.collect(ins: links, via: .telegram, within: Self.collectWait),
+                                          links.allSatisfy(\.isReel) ? .insReel : .ins)
+        } catch {
+            AgentLog.write("Telegram 发来的 Instagram 链接没记下：\(error)")
+            return [TelegramText.failed(links.count)]
+        }
+    }
+
     /// 普通网页的记进收件箱，回一句（网页这条线第 05 张）
     private func web(_ links: [LinkText.Web]) async -> String {
         do {
@@ -319,7 +332,7 @@ actor TelegramBot {
 
     static func isStart(_ message: JSONValue) -> Bool { message["text"].string?.hasPrefix("/start") == true }
 
-    /// 一条消息里的 X 推文链接、公众号文章链接、小红书笔记链接、抖音视频链接、Reddit 帖子链接、YouTube 视频链接、GitHub 项目链接、哔哩哔哩链接和普通网页链接：字里的、图片说明里的，还有藏在字后面的链接（text_link）
+    /// 一条消息里的 X 推文链接、公众号文章链接、小红书笔记链接、抖音视频链接、Reddit 帖子链接、YouTube 视频链接、GitHub 项目链接、哔哩哔哩链接、Instagram 链接和普通网页链接：字里的、图片说明里的，还有藏在字后面的链接（text_link）
     static func links(_ message: JSONValue) -> LinkText.Found {
         var found = LinkText.Found()
         let hidden = ((message["entities"].array ?? []) + (message["caption_entities"].array ?? [])).compactMap { $0["url"].string }
@@ -331,7 +344,7 @@ actor TelegramBot {
 /// 机器人回的话
 enum TelegramText {
     static let unsupported = "这里面没有能保存的链接。推文、公众号文章、小红书笔记、抖音视频、Reddit 帖子、YouTube 视频、"
-        + "哔哩哔哩视频和动态、GitHub 项目和网页都可以发：" + ways
+        + "哔哩哔哩视频和动态、Instagram 帖子、GitHub 项目和网页都可以发：" + ways
     /// 公众号的文章、小红书的笔记、抖音的视频、Reddit 的帖子、YouTube 的视频、普通网页记进了收件箱（后台不去取，回电脑以后在 Chrome 里打开、插件存下）
     static let wechatListed = "收到了，回电脑在 himind 里打开就能存"
     /// 推文拿不全、进了收件箱（公众号这条线第 17 张）
@@ -349,6 +362,7 @@ enum TelegramText {
         let name: String
         let unit: String
         static let gitHub = Kind(name: " GitHub 项目", unit: "个"), biliVideo = Kind(name: "哔哩哔哩视频", unit: "个"), bili = Kind(name: "哔哩哔哩内容", unit: "条")
+        static let ins = Kind(name: " Instagram 帖子", unit: "条"), insReel = Kind(name: " Instagram 短视频", unit: "条")
     }
 
     /// himind 自己去收的：收好几个、早就存过几个、没收成几个、还排着几个，有的才说
@@ -368,9 +382,11 @@ enum TelegramText {
     }
     /// 几种怎么发过来
     private static let ways = "在 X 中点分享，选择 Telegram 发送给我；公众号文章在微信里点右上角「复制链接」后发给我；"
-        + "小红书笔记、抖音视频、Reddit 帖子、YouTube 视频、哔哩哔哩视频和动态在 App 里点分享，选「复制链接」后发给我；"
+        + "小红书笔记、抖音视频、Reddit 帖子、YouTube 视频、哔哩哔哩视频和动态、Instagram 帖子在 App 里点分享，"
+        + "选「复制链接」后发给我；"
         + "GitHub 项目和网页在浏览器里点分享，选择 Telegram，或者拷贝链接发给我。"
-    static let howTo = "在 X 中点推文的分享，选择 Telegram 发送给我，即可存入 himind；GitHub 项目、哔哩哔哩视频和动态的链接发给我，也会自动存入；"
+    static let howTo = "在 X 中点推文的分享，选择 Telegram 发送给我，即可存入 himind；GitHub 项目、哔哩哔哩视频和动态、Instagram 帖子的链接发给我，"
+        + "也会自动存入；"
         + "别的链接发给我以后，回电脑在 himind 里打开就能存："
         + "公众号文章在微信里点右上角「复制链接」，小红书笔记、抖音视频、Reddit 帖子和 YouTube 视频在 App 里点分享选「复制链接」，"
         + "网页在浏览器里点分享，选择 Telegram 或拷贝链接。"
