@@ -56,6 +56,8 @@ actor Library {
     nonisolated let filingBell = Bell()
     /// 有等着写介绍的 GitHub 项目了、换了写介绍的模型
     nonisolated let introBell = Bell()
+    /// 刚存下、重新抓取了 GitHub 项目：没有封面的去仓库里找（ShotFinder）
+    nonisolated let shotBell = Bell()
     /// 图片的画面算好了、分类改过了、打开了图片自动归类：按一下，照画面归类那件活（PhotoFiler）醒过来
     nonisolated let photoBell = Bell()
     /// 模型设置改过了：「拆」和「沉淀」停住的队伍接上（Library+AIModels）
@@ -194,6 +196,7 @@ actor Library {
         let old = imported != nil || dated?.old == true
         if old { queueSemantic([id], later: [id: CoreDatabase.timestamp(saved)]) } else { queueSemantic([id]) }
         startCategories(for: capture.source.id)
+        if capture.source == .github { shotBell.ring() }
         // 以前的收藏一大批进来，不自动判断该放哪个分类（规格「什么时候问」）
         if !old {
             queueIntro(id, source: capture.source)

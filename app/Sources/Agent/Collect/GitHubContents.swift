@@ -5,7 +5,7 @@ import Shared
 // 话题、官网、保存时间、链接（没有的不写那一行）；再是名字、GitHub 上的原简介，最后「说明书」一节是 README 全文（GitHubReadme）。
 // 中文介绍（GitHubIntro，第 06、08 张）写在原简介和说明书中间，有了它列表那句话写它的一句话，标签写在开头。翻过的（WebTranslation，和网页正文同一套，第 04 张）最后加「译文」一节：
 // 简介、说明书的译文，列表那句话（没有中文介绍时）换成译文，译文也进要搜的字。
-// 封面：另外换上的（ProjectCover，第 06 张）→ 项目自己传的 → 说明书里第一张像样的图 → 没有（窗口照编号画星图，第 03 张）。封面不管设置都下，说明书里的图照设置「下载媒体」下。
+// 封面：另外换上的（ProjectCover，第 06 张）→ 项目自己传的 → 说明书里第一张像样的图 → 仓库里找来的截图（第 18 张，ShotFinder）→ 没有（窗口照编号画星图，第 03 张）。封面不管设置都下，说明书里的图照设置「下载媒体」下。
 // 这份由后台生成，收下、重新抓取时重写，手改会被覆盖。
 enum GitHubContents {
     /// GitHub 上的分享图、照它做的封面都是 2:1
@@ -17,7 +17,7 @@ enum GitHubContents {
         let translations = annotations.translations, intro = annotations.intro
         let images = NumberedImages()
         let readme = try GitHubReadme(project.readme, of: project.link) { "图片/" + images.name($0) }
-        let cover = annotations.cover ?? project.cover ?? readme.cover
+        let cover = annotations.cover ?? project.cover ?? readme.cover ?? annotations.shot
         let inReadme = cover.map(images.contains) ?? false
         let coverName = cover.map(images.name)
 

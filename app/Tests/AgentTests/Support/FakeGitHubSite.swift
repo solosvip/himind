@@ -15,6 +15,8 @@ final class FakeGitHubSite: @unchecked Sendable {
     private var server: HTTPServer?
     /// 看星标的接口和网页（第 07 张）
     let stars = FakeGitHubStars()
+    /// 仓库里的文件（第 18 张）
+    let files = FakeGitHubFiles()
 
     static func start() throws -> FakeGitHubSite {
         let fake = FakeGitHubSite()
@@ -60,7 +62,7 @@ final class FakeGitHubSite: @unchecked Sendable {
     }
 
     private func answer(_ request: Request) -> Response {
-        if let answered = stars.answer(request) { return answered }
+        if let answered = files.answer(request) ?? stars.answer(request) { return answered }
         return lock.withLock {
             paths.append(request.path)
             if !next.isEmpty { return next.removeFirst() }

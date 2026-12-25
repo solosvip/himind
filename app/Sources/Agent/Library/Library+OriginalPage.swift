@@ -67,7 +67,7 @@ extension Library {
         let home = root.appending(path: folder, directoryHint: .isDirectory)
         facts.intro = GitHubIntro.read(in: home)
         facts.draft = introDraft(in: home, now: facts.intro)
-        facts.covers = covers(of: item, in: home, natural: natural)
+        facts.covers = covers(of: item, in: home, natural: natural ?? ProjectCover.look(in: home)?.found)
         facts.redraw = try redraw(of: item)
         facts.introState = try introState(of: item, written: facts.intro != nil)
         if readme == nil { facts.readme = try database.readmes.state(of: item).map { .init(problem: $0.isEmpty ? nil : $0) } }

@@ -41,6 +41,7 @@ extension Library {
         _ = try collect(capture, dated: Dated(at: had.savedAt, old: !soon))
         try database.readmes.remove(item)
         introBell.ring()
+        shotBell.ring()
     }
 
     func failReadme(_ item: Int64, _ problem: String) throws {

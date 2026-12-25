@@ -4,6 +4,7 @@ import Shared
 /// 另外给一个 GitHub 项目换上的封面（GitHub这条线第 06 张：从 HiGitHub 搬来的；第 09 张：自己选的、重做的）：图在收藏文件夹隐藏的 .封面/ 里，
 /// 用哪张写在 .封面/现用，跟着文件夹走，重新抓取、翻译时都不丢（Annotations）。比项目自己传的、说明书里的都先用（GitHubContents）。
 /// 在资料库里记成一件要下载的图，地址是 scheme 开头的：下载队伍拿到这种地址不上网，照 .封面/ 里那张存（MediaFetcher），缩略图、备份都和别的图一样。
+/// 项目自己没有封面、去仓库里找来的那张（第 18 张，ShotFinder）只记网址和哪天找的，写在 .封面/仓库里的，算项目原来的封面。
 /// 换过的都留着，能来回换。头一回换走以前，把项目原来的那张也留一份（original）：换走以后 图片/ 里那张就删了，换回来时不用再下，原网址没了也不怕。
 enum ProjectCover {
     static let scheme = "himind-cover:"
@@ -16,6 +17,7 @@ enum ProjectCover {
     static let widest = 1440
     private static let chosen = "现用"
     private static let originalAddress = "原来的网址"
+    private static let looked = "仓库里的"
     private static let ownPrefix = "own-"
     private static let drawnPrefix = "drawn-"
 
@@ -68,6 +70,23 @@ enum ProjectCover {
     static func hasOriginal(_ address: String?, in folder: URL) -> Bool {
         guard let address, text(originalAddress, in: folder) == address else { return false }
         return FileManager.default.fileExists(atPath: home(folder).appending(path: original).path)
+    }
+
+    /// 去仓库里找过一回：哪天找的、找到的在哪个网址；没找到能用的是 nil
+    struct Look: Equatable {
+        var at: Date
+        var found: String?
+    }
+
+    static func look(in folder: URL) -> Look? {
+        let lines = (text(looked, in: folder) ?? "").split(separator: "\n").map(String.init)
+        guard let at = lines.first.flatMap(CoreDatabase.date(from:)) else { return nil }
+        return Look(at: at, found: lines.count > 1 ? lines[1] : nil)
+    }
+
+    static func note(_ look: Look, in folder: URL) throws {
+        let lines = [CoreDatabase.timestamp(look.at), look.found].compactMap { $0 }
+        try keep(Data(lines.joined(separator: "\n").utf8), named: looked, in: folder)
     }
 
     struct Kept: Equatable {

@@ -71,6 +71,9 @@ struct GitHubClient: Sendable {
         return got
     }
 
+    /// 这个网址真正去哪要（检查换成本机的假网站）
+    func reach(_ address: String) -> String { pages.reach(address) }
+
     static func trouble(_ reply: HTTPURLResponse, _ body: Data) -> Trouble {
         let wait = RetryAfter.seconds(reply, nil, body: body) ?? usedUp(reply)
         return switch reply.statusCode {

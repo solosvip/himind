@@ -61,6 +61,7 @@ extension Library {
         removeSemantic(others.map(\.id))
         queueSemantic([item.id], later: later ? [item.id: CoreDatabase.timestamp(item.savedAt)] : nil)
         if !later { queueIntro(item.id, source: capture.source) }
+        if capture.source == .github { shotBell.ring() }
         queueFiling([item.id], changed: true)
         try queueCaptions(item: item.id)
         return .updated
