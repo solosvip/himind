@@ -1507,6 +1507,12 @@
       "path": "/v1/import/higithub/readmes",
       "body": "{\"action\":\"pause\"}"
     },
+    "requestProjectTags": {
+      "type": "request",
+      "id": 998,
+      "method": "GET",
+      "path": "/v1/github/tags"
+    },
     "requestProjects": {
       "type": "request",
       "id": 992,
@@ -1545,6 +1551,20 @@
       "method": "POST",
       "path": "/v1/github/intros/write",
       "body": "{\"id\":7}"
+    },
+    "editIntro": {
+      "type": "request",
+      "id": 996,
+      "method": "POST",
+      "path": "/v1/github/intros/edit",
+      "body": "{\"id\":7,\"line\":\"床头灯\",\"about\":\"一句命令开灯。\",\"abilities\":[\"开灯\"],\"scenes\":[],\"tags\":[],\"tech\":[\"Swift\"],\"release\":[\"about\"]}"
+    },
+    "decideDraft": {
+      "type": "request",
+      "id": 997,
+      "method": "POST",
+      "path": "/v1/github/intros/draft",
+      "body": "{\"id\":7,\"action\":\"accept\"}"
     },
     "pickCover": {
       "type": "pick",
@@ -2651,6 +2671,7 @@
       },
       "readme": { "problem": "项目不存在，或已设为私密" },
       "intro_state": { "phase": "failed", "problem": "密钥不对" },
+      "draft": { "line": "在终端里开关台灯的小工具", "about": "一句命令开关台灯。", "abilities": [], "scenes": [], "aliases": [], "tags": [], "tech": [], "edited": ["line"] },
       "covers": [
         { "name": "original", "kind": "original", "current": false, "src": "https://covers.example.com/lamp.png" },
         { "name": "HiGitHub", "kind": "moved", "current": false, "src": "himind://files/cover/7/HiGitHub" },
@@ -3388,6 +3409,10 @@
         "fresh": true
       }
     ]
+  },
+  "projectTags": {
+    "usage": [{ "name": "智能家居", "count": 2 }, { "name": "AI 助手", "count": 0 }],
+    "tech": [{ "name": "Swift", "count": 1 }]
   },
   "projectIntros": {
     "missing": 40,

@@ -42,6 +42,7 @@ import { openOriginal, revealInFinder } from './openOriginal';
 import { Pane } from './Pane';
 import { dismissCover, drawCover } from './redrawCover';
 import { askIntro } from './writeIntro';
+import './seat.css';
 
 export interface DetailPaneProps {
   shell: WindowShell;
@@ -93,6 +94,12 @@ export interface DetailPaneProps {
   trail: Trail | null;
   /** 在图片墙上点开的一张（图片页第 01 张）：图画在 photo-detail 那一层，这里只有工具栏（写第几张）和最底下那一条；别的来源是 null */
   photo: { title: string } | null;
+  /** 这是眼下找到的里面第几个（「6 / 369」），只有 GitHub 的首页给 */
+  seat: string | null;
+  /** 上一个、下一个 */
+  onStep(dir: 'prev' | 'next'): void;
+  /** 点了 GitHub 项目的一个标签 */
+  onTag(tag: string): void;
 }
 
 export function DetailPane(props: DetailPaneProps) {
@@ -165,6 +172,13 @@ export function DetailPane(props: DetailPaneProps) {
                     />
                   )}
                 </Capsule>
+                {props.seat && (
+                  <Capsule className="cap-seat" label="位置">
+                    <CapButton icon="up" label="上一个" shortcut={key('prev')} onClick={() => props.onStep('prev')} />
+                    <span>{props.seat}</span>
+                    <CapButton icon="down" label="下一个" shortcut={key('next')} onClick={() => props.onStep('next')} />
+                  </Capsule>
+                )}
               </>
             }
             titleAfter={photo ? undefined : '[data-author-head]'}
@@ -222,6 +236,8 @@ export function DetailPane(props: DetailPaneProps) {
                 category={info.categories[0]}
                 onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                 onOpen={() => openOriginal(props.shell, shown)}
+                intros={props.shell.intros}
+                onTag={props.onTag}
                 onIntro={() => askIntro(props.shell, shown, props.onPickModel)}
                 covers={props.shell.covers}
                 redraws={{ draw: () => drawCover(props.shell, shown, props.onSettings), dismiss: () => dismissCover(props.shell, shown.id) }}

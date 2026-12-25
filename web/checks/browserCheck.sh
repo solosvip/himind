@@ -97,7 +97,7 @@
 #   localQueue.sh 接着：设置「AI 功能」里的处理进度、处理方式（平时也露出来、写处理了几条和还剩多久、现在开始和暂停）、列表右键「现在处理」（语义搜索开着才有、几条一起排）（搜索第 06 张）
 #   inbox.sh    再打开一遍：收件箱（侧栏齿轮右边的图标和条数、自己一页、在 Chrome 中打开、移出和撤销、存好了自己移走）（公众号这条线第 09 张）
 #   phone.sh    设置「收集」里 iPhone、Telegram 两页的开关、几种情况怎么说、二维码（第 1 段第 25 张工单）；githubStars.sh 是 GitHub 星标那一页（GitHub这条线第 07 张），higithubImport.sh 是从 HiGitHub 导入（第 06 张）
-#   projectIntros.sh GitHub 项目的中文介绍：点开没有的、「AI 功能」里补写和停止、侧栏底部那一行；projectCover.sh 换封面、projectRedraw.sh 重做封面；projectRelated.sh 相近的几个；projectHome.sh 首页（第 11 张）
+#   projectIntros.sh GitHub 项目的中文介绍；projectCover.sh 换封面、projectRedraw.sh 重做封面；projectRelated.sh 相近的几个；projectHome.sh 首页（第 11 张）；projectEdit.sh 自己改介绍
 #   backup.sh   接着：设置「备份」（设密码输两遍、勾抄下来、选文件夹添加、立即备份的进度和结果、硬盘没连着、移除先问）（第 1 段第 27 张工单）
 #   backupRemote.sh 接着：添加服务器或 NAS、对象存储（每种只摆要的几项、换服务商、测试连接说哪一项错、添加先连一次、钥匙不留在网页里）（第 1 段第 28 张工单）
 #   backupSchedule.sh 接着：备份方式（什么时候备份、每天几点、只在插电时、下次几点、3 天没备份成标黄）和历史版本（新的在前、读不到再试、几个地方先问哪个）（第 1 段第 29 张工单）
@@ -313,7 +313,7 @@ source $here/lib/checks.zsh
 # 还有没人领的串，就加开浏览器到 HIMIND_WEB_MORE_LANES 个（默认 6）去领；已经在跑的串不动。
 chains=(
   "compareMain" "partsPage" "partsFloat" "partsFeedback" "noteClips" "projectHome"
-  "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
+  "projectEdit" "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
   "backup backupRemote backupSchedule backupDrill backupPassword restore" "shellPage" "settingsPage" "settingsWidths" "shortcuts" "notes"
   "tasks" "knowledgeSave" "knowledgeSettings" "trash" "phone" "githubStars" "higithubImport" "projectIntros" "projectCover" "projectRedraw" "categorySets"
   "categories" "media" "settingsFirstLook importOldTweets mediaDownload backfill exportPlace" "readState" "localModels localQueue" "multiSelect" "noteMixed"

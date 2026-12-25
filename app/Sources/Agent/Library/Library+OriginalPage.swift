@@ -66,6 +66,7 @@ extension Library {
               case (var facts, let readme, let natural)? = GitHubAdapter.page(in: raw) else { return nil }
         let home = root.appending(path: folder, directoryHint: .isDirectory)
         facts.intro = GitHubIntro.read(in: home)
+        facts.draft = introDraft(in: home, now: facts.intro)
         facts.covers = covers(of: item, in: home, natural: natural)
         facts.redraw = try redraw(of: item)
         facts.introState = try introState(of: item, written: facts.intro != nil)

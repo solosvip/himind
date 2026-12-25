@@ -1,5 +1,5 @@
 # 网页检查：AI 写 GitHub 项目的中文介绍（browserCheck.sh 拼进来跑，GitHub这条线第 08 张；用 browserCheck.sh 的 open_shell、$S，lib/settingsPage.zsh 的 open_settings_page、$T）。
-# 1 点开一个还没有介绍的：没选模型的指路、点「生成」、写好了换上、「更多 → 生成中文介绍」重新写、写不成留着原来那份；
+# 1 点开一个还没有介绍的：没选模型的指路、点「生成」、写好了换上、「更多 → 生成中文介绍」重新写、写不成留着原来那份、写好了先看再换（怎么换见 projectEdit.sh）；
 # 2 设置「AI 功能」：没选模型一行都不多，选了先说几个没有、大概多少钱，点了才写，能停、能重试；侧栏底部那一行跟着。
 # 假后台写介绍记在内存里（fakeIntroWriting.ts）。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
@@ -57,14 +57,15 @@ ab eval "$S.\$('.detail-pane .tb [aria-label=\"更多\"]').click()" >/dev/null
 expect "「更多」里有「生成中文介绍」" "!!($menu_entry)"
 ab eval "$I.problem = '模型的回复不符合要求'; $menu_entry.click()" >/dev/null
 expect "点它：原来那份还在，下面写正在重新生成（防：一点就把旧的抹掉，写不成就什么都没了）" \
-  "$N.said() === '正在重新生成中文介绍，完成后自动替换' && !!$N.d('.project-intro') && $N.toast() === '正在生成中文介绍，完成后自动显示'"
+  "$N.said() === '正在重新生成中文介绍，完成后可对照新旧两份' && !!$N.d('.project-intro') && $N.toast() === '正在生成中文介绍，完成后显示在详情中'"
 ab eval "$pace.step('intros')" >/dev/null
 expect "没写成：写明原因、能重试，原来那份还在" \
   "$N.said() === '未能生成中文介绍：模型的回复不符合要求' && $N.act()?.textContent === '重试' && !!$N.d('.project-intro')"
 ab eval "$I.problem = null; $I.written = { ...$I.written, line: '重新写过的一句话' }; $N.act().click()" >/dev/null
-expect "点「重试」：又在写" "$N.said() === '正在重新生成中文介绍，完成后自动替换' && !$N.act()"
+expect "点「重试」：又在写" "$N.said() === '正在重新生成中文介绍，完成后可对照新旧两份' && !$N.act()"
 ab eval "$pace.release('intros')" >/dev/null
-expect "写好了换成新的那份" "!$N.note() && $N.d('.project-detail-line').textContent === '重新写过的一句话'"
+expect "写好了先摆出新旧两份，原来那份没动（防：没看过就换掉了）" "!$N.note() && $N.d('.intro-draft')?.innerText.includes('重新写过的一句话') \
+  && $N.d('.project-detail-line').textContent === '一句命令开关桌上那盏编出来的台灯'"
 ab eval "$N.put({ phase: 'unset', problem: null })" >/dev/null
 expect "没选模型的：写选了模型就有，按钮去选（防：不知道怎么才有介绍）" "$N.said() === '选择模型后，可生成中文介绍' && $N.act()?.textContent === '选择模型'"
 ab eval "$N.act().click()" >/dev/null

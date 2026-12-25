@@ -4,6 +4,7 @@
 import { ARTICLE_PATH, parseSavedArticle, type SavedArticle } from '../articleProtocol';
 import type { FakeReply } from './fakePages';
 import { wireCovers } from './fakeProjectCovers';
+import type { ProjectIntro } from '../projectIntro';
 import type { WireItem } from '../protocol';
 
 export type FakeArticles = Map<number, Partial<SavedArticle>>;
@@ -21,9 +22,16 @@ export function answerArticle(articles: FakeArticles, items: readonly WireItem[]
 }
 
 /** 后台写的几个词连着的名字用下划线：介绍写到哪了，介绍里「怎么用上」那两样 */
-function wireProject({ intro, introState, covers, redraw: _, ...plain }: NonNullable<SavedArticle['project']>) {
+function wireProject({ intro, draft, introState, covers, redraw: _, ...plain }: NonNullable<SavedArticle['project']>) {
   const rest = { ...plain, covers: wireCovers(covers), ...(introState ? { intro_state: introState } : {}) };
-  if (!intro) return rest;
-  const { usage, ...said } = intro;
-  return { ...rest, intro: { ...said, ...(usage ? { usage: { forms: usage.forms, self_host: usage.selfHost, needs_key: usage.needsKey } } : {}) } };
+  return { ...rest, ...(intro ? { intro: wireIntro(intro) } : {}), ...(draft ? { draft: wireIntro(draft) } : {}) };
+}
+
+/** 后台写的介绍：空的几样不写，名字用下划线 */
+export function wireIntro({ usage, edited, ...said }: ProjectIntro) {
+  return {
+    ...said,
+    ...(usage ? { usage: { forms: usage.forms, self_host: usage.selfHost, needs_key: usage.needsKey } } : {}),
+    ...(edited.length ? { edited } : {}),
+  };
 }

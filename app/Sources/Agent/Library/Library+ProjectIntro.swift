@@ -12,12 +12,13 @@ extension Library {
 
     /// 存上（原来有的换掉）。没有这一条、不是 GitHub 的项目、原始数据不在了：什么都不动，回 false
     /// later：按意思搜的不马上算，排到夜里（一大批以前的）
+    /// 用户自己改过的几样在这里留住：AI 写的、换上重写的、再导入的都走这一处，盖不掉。mine：这一份就是用户改的
     @discardableResult
-    func saveIntro(_ intro: ProjectIntro, item: Int64, later: Bool = false) throws -> Bool {
+    func saveIntro(_ intro: ProjectIntro, item: Int64, later: Bool = false, mine: Bool = false) throws -> Bool {
         guard let found = try database.detailItem(item), found.source == Source.github.id, !found.needsCompletion else { return false }
         let folder = root.appending(path: found.folder, directoryHint: .isDirectory)
         guard let raw = try existingRawData(in: folder) else { return false }
-        try GitHubIntro.write(intro, to: folder)
+        try GitHubIntro.write(mine ? intro : intro.keeping(GitHubIntro.read(in: folder)), to: folder)
         let contents = try write(.github, raw, saved: found.savedAt, to: folder, item: item, rule: .init(download: try downloadsMedia(.github)))
         try database.annotated(item: item, contents: contents, at: now())
         changes.record([item])

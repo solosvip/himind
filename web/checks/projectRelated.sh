@@ -97,7 +97,7 @@ expect "最窄时排成一列，字不伸出去" "innerWidth === 520 && !$S.anim
 ab eval "$N.go('mica-ui')" >/dev/null
 expect "最窄时工具栏放得下「‹」：几颗按钮谁也不压谁" "$N.name() === 'mica-ui' && !$S.animating() && (() => { \
   const all = $N.dd('.tb .capsule').map((one) => one.getBoundingClientRect()).sort((a, b) => a.left - b.left); \
-  return all.length === 3 && all.every((one, n) => n === 0 || one.left >= all[n - 1].right) || all.length; })()"
+  return all.length === 4 && all.every((one, n) => n === 0 || one.left >= all[n - 1].right) || all.length; })()"
 ab set viewport 1440 900 >/dev/null
 no_page_errors "相近的项目：等和排法"
 fi

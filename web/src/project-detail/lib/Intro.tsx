@@ -1,10 +1,12 @@
 // 项目的中文介绍（GitHub这条线第 06 张起；几块叫什么、先后照用户 2026-12-23 看过的小样，和 HiGitHub 的预览一样）：
 // 名字那一行下面先是一句话和「是什么」（IntroAbout）；按钮下面两两并排：能做什么 | 什么时候用得上，怎么用上 | 别人会怎么叫它和标签（IntroBlocks）。
 // 这一栏窄了排成一列。没有的那一块不出现；只有标签没有叫法的，那一块写「标签」。
+// 标签点了回首页找同一个标签的；自己改过的几样，最下面一句写着（第 13 张）。
 // 还没有介绍的（第 08 张，AI 写），「是什么」那里换成一句写到哪了（IntroNote）：没选模型的去选，没写的、没写成的能点。
 import { useState, type ReactNode } from 'react';
 import type { IntroState, ProjectIntro } from '../../bridge';
 import { Button, StatusDot, Tag } from '../../parts';
+import { PART_NAMES } from './introForm';
 import './intro.css';
 
 /** 「是什么」那一段 */
@@ -37,7 +39,7 @@ export function IntroNote({ state, again, onWrite, onPickModel }: {
     await run?.();
     setBusy(false);
   };
-  const said = again && state.phase === 'waiting' ? '正在重新生成中文介绍，完成后自动替换' : state.problem ? `${text}：${state.problem}` : text;
+  const said = again && state.phase === 'waiting' ? '正在重新生成中文介绍，完成后可对照新旧两份' : state.problem ? `${text}：${state.problem}` : text;
   return (
     <div className="project-intro-note" data-phase={state.phase} role="status">
       {state.phase === 'waiting' && <StatusDot state="running" />}
@@ -51,7 +53,7 @@ export function IntroNote({ state, again, onWrite, onPickModel }: {
   );
 }
 
-export function IntroBlocks({ intro }: { intro: ProjectIntro }) {
+export function IntroBlocks({ intro, onTag }: { intro: ProjectIntro; onTag(tag: string): void }) {
   const { abilities, scenes, usage, aliases } = intro;
   const tags = [...new Set([...intro.tags, ...intro.tech])];
   if (!abilities.length && !scenes.length && !usage && !aliases.length && !tags.length) return null;
@@ -82,7 +84,9 @@ export function IntroBlocks({ intro }: { intro: ProjectIntro }) {
           {tags.length > 0 && (
             <div className="project-intro-tags" aria-label="标签">
               {tags.map((tag) => (
-                <Tag key={tag}>{tag}</Tag>
+                <Tag key={tag} onClick={() => onTag(tag)}>
+                  {tag}
+                </Tag>
               ))}
             </div>
           )}
@@ -91,6 +95,12 @@ export function IntroBlocks({ intro }: { intro: ProjectIntro }) {
     </div>
   );
 }
+
+/** 自己改过哪几样 */
+export const IntroMine = ({ intro }: { intro: ProjectIntro }) =>
+  intro.edited.length > 0 ? (
+    <p className="project-intro-mine">已自行修改，重新生成时保留：{intro.edited.map((part) => PART_NAMES[part]).join('、')}</p>
+  ) : null;
 
 const Block = ({ title, children }: { title: string; children: ReactNode }) => (
   <section>

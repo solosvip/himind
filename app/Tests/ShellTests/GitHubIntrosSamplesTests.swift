@@ -13,11 +13,20 @@ extension WindowMessageSamplesTests {
 
         let sent: [(String, Int, String, String, String?)] = [
             ("requestIntros", 975, "GET", API.intros, nil), ("fillIntros", 976, "POST", API.intros, #"{"action":"fill"}"#),
-            ("writeIntro", 977, "POST", API.write, #"{"id":7}"#),
+            ("writeIntro", 977, "POST", API.write, #"{"id":7}"#), ("decideDraft", 997, "POST", API.draft, #"{"id":7,"action":"accept"}"#),
+            ("editIntro", 996, "POST", API.edit, Self.edit),
         ]
         for (name, id, method, path, body) in sent {
             #expect(BridgeMessage.parse(try sample("webToShell", name)) == .request(id: id, method: method, path: path, body: body), "\(name)")
         }
+        #expect(try WindowAPI.decoder.decode(API.Edit.self, from: Data(Self.edit.utf8)) == .init(
+            id: 7, line: "床头灯", about: "一句命令开灯。", abilities: ["开灯"], scenes: [],
+            tags: [], tech: ["Swift"], release: [.about]))
+        #expect(try WindowAPI.decoder.decode(API.Decide.self, from: Data(sent[3].4!.utf8)) == .init(id: 7, action: .accept))
         #expect(API.paths == Set(sent.map(\.3)) && API.paths.isSubset(of: WindowAPI.forwarded), "防：后台加了路，外框没放行")
     }
+
+    /// 用户自己改了一句话（第 13 张）：整份都带着，「是什么」不再留住
+    static let edit = #"{"id":7,"line":"床头灯","about":"一句命令开灯。","abilities":["开灯"],"scenes":[],"#
+        + #""tags":[],"tech":["Swift"],"release":["about"]}"#
 }

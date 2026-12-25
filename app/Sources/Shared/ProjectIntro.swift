@@ -20,6 +20,13 @@ public struct ProjectIntro: Codable, Sendable, Equatable {
     public var tags: [String]
     /// 技术标签（用什么做的）
     public var tech: [String]
+    /// 用户自己改过的几样（第 13 张）：AI 重写、再导入时都不盖。没改过不写
+    public var edited: [Part]?
+
+    /// 用户能自己改的几样
+    public enum Part: String, Codable, Sendable, CaseIterable {
+        case line, about, abilities, scenes, tags, tech
+    }
 
     public struct Usage: Codable, Sendable, Equatable {
         /// 是什么形式的东西：网页、桌面软件、手机 App、命令行、浏览器插件、代码库、AI 技能包、资料
@@ -37,7 +44,7 @@ public struct ProjectIntro: Codable, Sendable, Equatable {
     }
 
     public init(line: String, about: String, abilities: [String] = [], scenes: [String] = [], usage: Usage? = nil,
-                aliases: [String] = [], tags: [String] = [], tech: [String] = []) {
+                aliases: [String] = [], tags: [String] = [], tech: [String] = [], edited: [Part]? = nil) {
         self.line = line
         self.about = about
         self.abilities = abilities
@@ -46,5 +53,6 @@ public struct ProjectIntro: Codable, Sendable, Equatable {
         self.aliases = aliases
         self.tags = tags
         self.tech = tech
+        self.edited = edited
     }
 }

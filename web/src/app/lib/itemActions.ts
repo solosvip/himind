@@ -15,6 +15,7 @@ import { listVideo } from './listVideo';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { processItems } from './processItems';
 import { transcribeItems } from './transcribeItems';
+import { askIntroEdit } from '../../project-detail';
 import { writeIntro } from './writeIntro';
 import { isStep, type ListKey } from './listKeys';
 import type { PickedRun } from './Picked';
@@ -125,6 +126,11 @@ export function itemActions(input: ItemActionsInput) {
       export: exportItems,
       transcribe: (targets) => void transcribeItems(shell, targets, pickModel),
       intro: (item) => void writeIntro(shell, item, pickModel),
+      editIntro: (item) => {
+        askIntroEdit(item.id);
+        browse.open(item.id);
+        browse.list.current?.reveal(item.id);
+      },
       process: semantic ? (targets) => void processItems(shell, targets) : undefined,
     });
   // extra：详情里右键点在图、视频上多的几项（看大图、存图、下载视频，待定第 48 张），放在这一条的菜单前面、隔一条线。

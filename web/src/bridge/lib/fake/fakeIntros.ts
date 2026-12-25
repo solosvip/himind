@@ -9,7 +9,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'lens-ocr': 'Offline OCR that reads messy scans, tables and Chinese receipts.',
 };
 
-const INTROS: Record<string, Omit<ProjectIntro, 'line'>> = {
+const INTROS: Record<string, Omit<ProjectIntro, 'line' | 'edited'>> = {
   tidepool: {
     about: '把散在各处的网页、PDF 和笔记拖进来，它在你自己的电脑上读完、建好索引。之后直接用大白话提问，回答后面都附着出处，点一下就回到原文那一段。',
     abilities: ['网页、PDF、Markdown 拖进来就能问', '每句回答都标出处，能跳回原文', '模型和资料都在本机，断网也能用'],
@@ -51,5 +51,5 @@ const INTROS: Record<string, Omit<ProjectIntro, 'line'>> = {
 /** 这个项目的介绍；一句话就是墙上那一句。还没有介绍的是 null */
 export function fakeIntro(name: string, line: string): { intro: ProjectIntro; description: string } | null {
   const rest = INTROS[name];
-  return rest ? { intro: { line, ...rest }, description: DESCRIPTIONS[name]! } : null;
+  return rest ? { intro: { line, ...rest, edited: [] }, description: DESCRIPTIONS[name]! } : null;
 }

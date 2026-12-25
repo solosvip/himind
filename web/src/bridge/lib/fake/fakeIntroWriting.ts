@@ -2,8 +2,8 @@
 // 几个没介绍、排着几个照 controls 里的数，检查经 window.__fakeShell.intros 摆布；补写一步写好 perStep 个，单写一个的一步写好，
 // 写成什么样、没写成写什么也在 controls 里（pace 的「intros」管这一步）。没选模型（uses.projectIntro）时照后台回 428。
 import type { SavedArticle } from '../articleProtocol';
-import { INTROS_PATH, INTROS_PATHS, type ProjectIntros } from '../introsProtocol';
-import type { ProjectIntro } from '../projectIntro';
+import { INTROS_DRAFT_PATH, INTROS_EDIT_PATH, INTROS_PATH, INTROS_PATHS, type IntroEdit, type ProjectIntros } from '../introsProtocol';
+import { INTRO_PARTS, type ProjectIntro } from '../projectIntro';
 import type { FakeArticles } from './fakeArticle';
 import { later } from './pace';
 
@@ -34,7 +34,7 @@ export function fakeIntroWriting(around: Around, deliver: (message: unknown) => 
     written: {
       line: '一句命令开关桌上那盏编出来的台灯', about: '装好以后在终端里打一句命令，台灯就亮了。它还能把几盏灯编成一组，离开桌子时一起关掉。',
       abilities: ['一句命令开灯', '几盏灯编成一组'], scenes: ['半夜写代码，不想起身', '离开桌子时一起关掉'],
-      usage: { forms: ['命令行'], selfHost: false, needsKey: true }, aliases: ['台灯遥控器', '关灯用的'], tags: ['生活兴趣', '开发工具'], tech: ['Swift'],
+      usage: { forms: ['命令行'], selfHost: false, needsKey: true }, aliases: ['台灯遥控器', '关灯用的'], tags: ['生活兴趣', '开发工具'], tech: ['Swift'], edited: [],
     },
   };
   const ok = () => {
@@ -57,6 +57,16 @@ export function fakeIntroWriting(around: Around, deliver: (message: unknown) => 
     if (method === 'GET' && path === INTROS_PATH) return ok();
     if (method !== 'POST') return no(405, `${path} 不收 ${method}`);
     const body = JSON.parse(raw ?? '{}') as { action?: string; id?: number };
+    if (path === INTROS_EDIT_PATH || path === INTROS_DRAFT_PATH) {
+      const id = body.id ?? 0, project = around().articles.get(id)?.project;
+      if (!project) return no(404, '找不到这个项目，可能已被删除');
+      if (path === INTROS_EDIT_PATH) {
+        const next = edited(project.intro, JSON.parse(raw ?? '{}') as IntroEdit);
+        if (!next.line) return no(400, '请填写一句话介绍');
+        patch(id, { intro: next, introState: null });
+      } else patch(id, { draft: null, ...(body.action === 'accept' && project.draft ? { intro: project.draft } : {}) });
+      return { status: 200, body: { ok: true } };
+    }
     if (body.action !== 'stop' && !around().ai.uses.projectIntro) return no(428, '未选择模型，请在设置的「AI 功能」中为「GitHub 项目介绍」选择');
     if (path === INTROS_PATH) {
       const { missing, waiting, filling, failed } = controls;
@@ -74,10 +84,28 @@ export function fakeIntroWriting(around: Around, deliver: (message: unknown) => 
     if (!patch(id, { introState: { phase: 'waiting', problem: null } })) return no(404, '找不到这个项目，可能已被删除');
     later('intros', () => {
       const { problem, written } = controls;
-      patch(id, problem ? { introState: { phase: 'failed', problem } } : { intro: written, introState: null });
+      const now = around().articles.get(id)?.project?.intro ?? null;
+      // 已经有一份的先存成草稿，自己改过的几样照现在的
+      if (problem) patch(id, { introState: { phase: 'failed', problem } });
+      else patch(id, { ...(now ? { draft: keeping(written, now) } : { intro: written }), introState: null });
     });
     return ok();
   }
 
   return { controls, paths: INTROS_PATHS, answer };
+}
+
+const BLANK: ProjectIntro = { line: '', about: '', abilities: [], scenes: [], usage: null, aliases: [], tags: [], tech: [], edited: [] };
+
+const keeping = (fresh: ProjectIntro, mine: ProjectIntro): ProjectIntro =>
+  ({ ...fresh, ...Object.fromEntries(mine.edited.map((part) => [part, mine[part]])), edited: mine.edited });
+
+/** 和后台一样：和原来不一样的几样记成自己改的，说不再留住的去掉 */
+function edited(now: ProjectIntro | null, { release, line, about, abilities, scenes, tags, tech }: IntroEdit): ProjectIntro {
+  const before = now ?? BLANK;
+  const said = { line: line.trim(), about: about.trim(), abilities, scenes, tags, tech };
+  const parts = INTRO_PARTS.filter(
+    (part) => JSON.stringify(said[part]) !== JSON.stringify(before[part]) || (before.edited.includes(part) && !release?.includes(part)),
+  );
+  return { ...before, ...said, edited: parts };
 }

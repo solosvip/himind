@@ -106,7 +106,7 @@ export function fakeTransport(): Transport {
   const phone = fakePhone(), telegram = fakeTelegram(), stars = fakeStars(), higithub = fakeHiGitHub(), intros = fakeIntroWriting(() => controls, deliver);
   // 整理备份那边动了：详情里「从备份恢复」跟着换（detailBackups 在下面才有，动的时候才读）
   const backup = fakeBackup({ touched: (folders) => detailBackups.touched(folders) });
-  const covers = fakeProjectCovers(() => controls, deliver), home = fakeProjectHome(() => controls.items, deliver);
+  const covers = fakeProjectCovers(() => controls, deliver), home = fakeProjectHome(() => controls.items, () => controls.articles, deliver);
   const picks = { folder: backup.pick, 'tweet-database': settings.pickDatabase, 'higithub-export': higithub.pick, 'cover-image': covers.pick };
   let extras = new Map<number, PrototypeExtras>();
   let authors: Record<string, PrototypeAuthor> = {};
