@@ -7,6 +7,7 @@ import type { InboxHandle } from '../../inbox';
 import { ItemList, type FeedState, type ItemsFeed, type RowActions } from '../../item-list';
 import { categoryPage, navGo, sourcePage, unsortedPage } from '../../nav';
 import { isHomeFeed, ProjectHome } from '../../project-home';
+import { pickFeatureModel } from '../../settings';
 import type { Source } from '../../sources';
 import { listEmpty } from './ListEmpty';
 import { listHeader } from './listHeader';
@@ -89,6 +90,7 @@ export function ListBody(props: ListBodyProps) {
         header={header}
         emptyCategory={empty}
         onStars={() => props.openTab('GitHub 星标')}
+        onPickModel={(feature, at, onPicked) => void pickFeatureModel({ shell, feature, at, onPicked, openTab: props.openTab })}
       />
     );
   }

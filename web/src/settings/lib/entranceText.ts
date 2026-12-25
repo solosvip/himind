@@ -1,9 +1,9 @@
-// 「收集」页「从哪里存进来」每行各写什么、左边亮哪种标记（界面整理第 07 张）：话照各自那一页的（pluginState、phoneState、telegramState、starsState），
+// 「收集」页「从哪里存进来」每行各写什么、左边亮哪种标记（界面整理第 07 张）：话照各自那一页的（pluginState、phoneState、telegramState、projects 的 stars），
 // 这里只归成三种——on 正在收、attention 出了问题要你去改、off 还没设置或关着。
 import type { GitHubStars, PhoneInbox, PluginStatus, TelegramBot } from '../../bridge';
+import { needsYou, starsLine } from '../../projects';
 import { inboxLine } from './phoneState';
 import { pluginState } from './pluginState';
-import { needsYou, starsLine } from './starsState';
 import { botLine } from './telegramState';
 
 export interface EntranceLine {

@@ -14,7 +14,7 @@ import Testing
         Set(try await state(agent).items.filter(\.done).map(\.key))
     }
 
-    @Test("六件照顺序列，刚装时都没做；插件来过、iPhone 存进来过、加了 AI 模型、加了备份的地方、旧推文导完了、语义搜索下好开着，各勾上一件") func ticks() async throws {
+    @Test("七件照顺序列，刚装时都没做；插件来过、iPhone 存进来过、填了 GitHub 用户名、加了 AI 模型、加了备份的地方、旧推文导完了、语义搜索下好开着，各勾上一件") func ticks() async throws {
         let phone = FakePhoneList()
         let work = OldTweetImportTests.work()
         defer {
@@ -56,6 +56,8 @@ import Testing
 
         _ = try await agent.act(.download)
         _ = try await agent.semanticUntil { $0.state == .ready }
+        #expect(try await Self.done(agent) == Set(StartAPI.Key.allCases).subtracting([.github]))
+        try await agent.agent.library.setStarFollow(StarFollow(user: "made-up-reader"))
         #expect(try await Self.done(agent) == Set(StartAPI.Key.allCases), "语义搜索下好了（下好自动打开）也勾上")
         _ = try await agent.act(.off)
         #expect(try await !Self.done(agent).contains(.semantic), "防：下好了又关掉，清单上还写「好了」")

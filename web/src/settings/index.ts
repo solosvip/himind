@@ -2,6 +2,7 @@
 export { ADVANCED, openAdvanced, useAdvanced } from './lib/advanced';
 export { looksUp } from './lib/aiFeatures';
 export { recipientOf } from './lib/decision';
+export { pickFeatureModel } from './lib/pickModel';
 export { openShortcuts } from './lib/openShortcuts';
 export { noteSettingsTab, settingsHome, settingsTab, settingsTitle } from './lib/settingsHome';
 export { SettingsNav } from './lib/SettingsNav';

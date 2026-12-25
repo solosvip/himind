@@ -13,7 +13,7 @@ type Reply = { status: number; body: unknown };
 
 export function fakeStart(): { controls: FakeStartControls; routes: Record<string, Record<string, (body: string | undefined) => Reply>> } {
   const controls: FakeStartControls = {
-    done: { plugin: true, phone: false, backup: false, ai: true, old_tweets: false, semantic: false },
+    done: { plugin: true, phone: false, github: false, backup: false, ai: true, old_tweets: false, semantic: false },
     hidden: !new URLSearchParams(location.search).has('start'),
     changes: [],
   };

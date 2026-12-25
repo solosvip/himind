@@ -1,5 +1,5 @@
 // 墙空着的时候说什么（GitHub这条线第 11 张，照搬 HiGitHub 的 empty）：几样条件放在一起对不上时，逐个试试放宽哪一样就有结果，写在按钮上；
-// 贴的网址没收过的，按一下就收（GitHub这条线第 12 张）；贴的不是项目的说清楚；一个都没收过的，去设置里填用户名。
+// 贴的网址没收过的，按一下就收（GitHub这条线第 12 张）；贴的不是项目的说清楚；一个都没收过的，先是填用户名那一块（HomeStart），填过了还没有的在这里说一句。
 import type { ReactNode } from 'react';
 import { Button, EmptyState } from '../../parts';
 import type { HomeView } from './derive';
@@ -65,10 +65,8 @@ export function HomeEmpty(props: HomeEmptyProps) {
   }
   if (total === 0 && filter === undefined) {
     return (
-      <EmptyState icon="github" title="尚无 GitHub 项目" note="填写 GitHub 用户名后，标过星的项目全部自动收藏，之后标星的也会自动收藏。">
-        <Button variant="primary" onClick={onStars}>
-          填写用户名
-        </Button>
+      <EmptyState icon="github" title="尚无 GitHub 项目" note="在 GitHub 上标星的项目，十几分钟内自动收藏；也可以将项目网址粘贴到上方的输入框。">
+        <Button onClick={onStars}>查看星标设置</Button>
       </EmptyState>
     );
   }

@@ -13,6 +13,7 @@ import { HomeEmpty } from './HomeEmpty';
 import { focusHomeFinder, HomeFinder } from './HomeFinder';
 import { HomeIncoming } from './HomeIncoming';
 import { HomeNotice } from './HomeNotice';
+import { HomeStart, type PickModelFor } from './HomeStart';
 import { HomeTile } from './HomeTile';
 import { HomeTimeline, type MonthSpan, type TimelineHandle } from './HomeTimeline';
 import { HomeWall } from './HomeWall';
@@ -20,6 +21,7 @@ import type { HomeFeed } from './homeFeed';
 import { useIncoming } from './incoming';
 import { sameProject } from './link';
 import { monthKey, monthsCue, parseTimeCue } from './timeCue';
+import { useStart } from './useStart';
 import './projectHome.css';
 
 export interface ProjectHomeProps {
@@ -46,8 +48,10 @@ export interface ProjectHomeProps {
   header?: ReactNode;
   /** 这个分类里还没有的，空着时说什么 */
   emptyCategory?: ReactNode;
-  /** 去设置里填 GitHub 用户名 */
+  /** 去设置的「GitHub 星标」 */
   onStars(): void;
+  /** 当场给一样功能选模型，不离开这一页 */
+  onPickModel: PickModelFor;
   /** 这一栏多宽（侧栏、详情开合变完以后的） */
   width: number;
   place: string;
@@ -97,10 +101,14 @@ export function ProjectHome(props: ProjectHomeProps) {
   const [focused, setFocused] = useState(false);
   const top = view.items[0];
   const empty = view.groups.length === 0;
+  const link = view.address?.project ?? null;
   /** 一个都没收过：没有东西可分、可挑，只留输入框和怎么开始 */
   const none = view.months.size === 0 && !scope.filter && data.core.state.status === 'ready';
+  const guide = useStart(shell, none);
+  /** 第一次收星标的那一块：正在找、贴着网址、在一个分类里时让开 */
+  const start = !view.narrowed && !link && kind === null && !scope.filter ? guide.start : null;
+  const pickModel: PickModelFor = (feature, at, onPicked) => props.onPickModel(feature, at, () => (data.refresh(), onPicked?.()));
   const visit = (item: Item) => shell.openLink(item.url);
-  const link = view.address?.project ?? null;
   const incoming = useIncoming(inbox.links, (one) => data.core.state.items.some((item) => sameProject(item, one)));
   const showsIncoming = !view.narrowed && incoming.length > 0 && width > 0;
   /** 收贴的这个项目：字清掉、回到全部，看得见最上面占着位置的那一块 */
@@ -133,15 +141,16 @@ export function ProjectHome(props: ProjectHomeProps) {
         onVisit={() => (top ? visit(top) : link && shell.openLink(link.url))}
         onFocus={setFocused}
       />
+      {start && <HomeStart {...{ shell, start, facts, now }} handle={guide} onPickModel={pickModel} onStars={props.onStars} />}
       {!none && (
         <CategoryStrip categories={categories} counts={view.counts} all={view.countAll} used={view.used} selected={kind}
           onSelect={onCategory} onPeek={setPeek} />
       )}
       {!none && width > 0 && <HomeTimeline ref={timeline} {...{ first, last, width, lit, selected }} months={view.months} onSelect={setSpan} />}
-      {!view.narrowed && <HomeNotice shell={shell} facts={facts} onSettings={props.onSettings} />}
+      {!view.narrowed && <HomeNotice shell={shell} facts={facts} onSettings={props.onSettings} onPickModel={pickModel} guided={start !== null} />}
       {showsIncoming && <HomeIncoming list={incoming} {...{ inbox, width, now }} onVisit={(url) => shell.openLink(url)} />}
       {!empty && props.header && <div className="home-header">{props.header}</div>}
-      {empty && !showsIncoming && (
+      {empty && !showsIncoming && !(none && !link && (start || !guide.ready)) && (
         <HomeEmpty
           emptyCategory={props.emptyCategory}
           feed={feed}

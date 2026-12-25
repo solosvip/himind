@@ -6,11 +6,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY, type GitHubStars, type WindowShell } from '../../bridge';
 import { askConfirm, Button, showToast, Switch, TextInput, useNow } from '../../parts';
+import { restOf, starsLine } from '../../projects';
 import { countText } from '../../shared';
 import { Group, Row } from './Group';
 import { HiGitHubGroup } from './HiGitHubGroup';
 import { StarLogGroup } from './StarLogGroup';
-import { restOf, starsLine } from './starsState';
 import { useRemote, valueOf } from './useRemote';
 
 const POLL = 3000;

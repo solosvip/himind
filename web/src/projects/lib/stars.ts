@@ -1,4 +1,4 @@
-// 设置「收集」里 GitHub 星标那一行写什么（GitHub这条线第 07 张）：照后台说的走到哪一步、上回看成没有。
+// GitHub 星标走到哪一步、出了什么问题怎么说（GitHub这条线第 07 张），设置里那一页和 GitHub 首页的引导（第 19 张）共用：照后台说的走到哪一步、上回看成没有。
 // 出了问题的分两种：要你去改的（没有这个用户、主页私密、密钥失效）写红字、说去哪里改；himind 自己会再来的（太频繁、断网、GitHub 出错）写几点再来，不红。
 import type { GitHubStars, StarsTrouble } from '../../bridge';
 import { agoText, countText, nextTimeText } from '../../shared';
@@ -20,7 +20,8 @@ export const restOf = (stars: GitHubStars): number => Math.max((stars.total ?? 0
 /** 「11:20 自动继续」；不知道等到几点的只写「稍后自动继续」 */
 const back = (until: Date | null, now: Date, what: string) => `${until ? `${nextTimeText(until, now)} ` : '稍后'}${what}`;
 
-function troubleText(trouble: StarsTrouble, user: string, until: Date | null, now: Date): string {
+/** 为什么没看成、怎么办 */
+export function troubleText(trouble: StarsTrouble, user: string, until: Date | null, now: Date): string {
   switch (trouble) {
     case 'no_user':
       return `GitHub 上找不到用户 ${user}，可能已改名。请填写新的用户名`;

@@ -42,6 +42,7 @@ struct StartRoutes: Sendable {
         case .plugin: try await library.pluginStatus().seenAt != nil
         case .phone:
             if try await library.phoneInboxReceived() { true } else { try await library.telegram()?.userID != nil }
+        case .github: try await library.starFollow() != nil
         case .backup: try await !library.backupDestinations().isEmpty
         case .ai: try await ai.configured()
         case .oldTweets: try await importer.state().phase == .done

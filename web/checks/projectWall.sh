@@ -124,7 +124,11 @@ ab eval "$J.segment('全部')" >/dev/null
 expect "回到全部（检查自己的准备）" "$J.cards().length === 1"
 ab eval "$J.F.items = $J.F.items.filter((one) => one.source !== 'github'); $J.F.setOnline(false); $J.F.setOnline(true)" >/dev/null
 expect "一个都没有（检查自己的准备）" "$J.cards().length === 0"
-expect "一个都没有：说清填了用户名就全收，按钮在手边（防：空着不知道怎么用）" "$J.said().includes('尚无 GitHub 项目') && $J.said().endsWith('填写用户名') || $J.said()"
+expect "一个都没有：当场就能填用户名（防：空着不知道怎么用；一步步怎么走在 projectStart.sh）" \
+  "$S.\$('.home-start')?.dataset.step === 'ask' && !!$S.\$('.home-start input') && $J.said() === '' || $J.said()"
+ab eval "Object.assign(window.__fakeShell.stars, { stage: 'following', on: true, user: 'made-up-reader', left: 0 })" >/dev/null
+expect "填过用户名、还没有的：说清标了星就自动收，能去看设置（防：以为没填上，又填一遍）" \
+  "!$S.\$('.home-start') && $J.said().includes('尚无 GitHub 项目') && $J.said().includes('自动收藏') && $J.said().endsWith('查看星标设置') || $J.said()"
 no_page_errors "GitHub：星图、空的"
 fi
 

@@ -68,9 +68,10 @@ export function Sidebar(props: SidebarProps) {
   const { shell, inbox, tasks, onToggle, ref } = props;
   const key = useKeyText();
   const branchesOpen = useOpenBranches(categories.all ?? [], categoryOf(page));
-  // 收进第一条时那一行出现；正看着它时，就算里面的都删光了也留着（不在眼前消失）
+  // 收进第一条时那一行出现；正看着它时，就算里面的都删光了也留着（不在眼前消失）。
+  // GitHub 一个都没有时也能从「开始使用」过去填用户名（GitHub这条线第 19 张）：正看着它就列出来
   const before = useRef<ReadonlySet<string>>(new Set());
-  const shown = SOURCES.filter((s) => collected.has(s.id) || (s.id === page.source && before.current.has(s.id)));
+  const shown = SOURCES.filter((s) => collected.has(s.id) || (s.id === page.source && (s.row || before.current.has(s.id))));
   before.current = new Set(shown.map((s) => s.id));
   const inside = inKb(page);
   const open = (id: string) => navGo(sourcePage(page, id), { root: true });

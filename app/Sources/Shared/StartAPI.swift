@@ -1,7 +1,7 @@
 import Foundation
 
 // 「开始使用」清单（第 1 段第 36 张第二件，推特这条线第 22 张定的样子）：第一次打开只问资料库放哪，别的列在侧栏下面的「开始使用」里，
-// 做一件打一个勾，不想做的能整张关掉。哪件做没做，后台照资料库里本来就记着的算，不另记：插件来和后台说过话、iPhone 存进来过或 Telegram 配对好了、
+// 做一件打一个勾，不想做的能整张关掉。哪件做没做，后台照资料库里本来就记着的算，不另记：插件来和后台说过话、iPhone 存进来过或 Telegram 配对好了、填过 GitHub 用户名、
 // 加过备份的地方、加过 AI 模型、旧推文导完了、语义搜索下好了并开着。关掉记在资料库里（跟着资料库走，换电脑、重装都不再出来）。
 // 网页经外框转过来（docs/adr/0007），后台只收不带 Origin 的。网页那边照同一份写（web/src/bridge/lib/startProtocol.ts），样例在 app/Tests/Samples/WindowMessages.json。
 public enum StartAPI {
@@ -15,6 +15,8 @@ public enum StartAPI {
         case plugin
         /// 手机收集：收件箱开着、iPhone 的快捷指令存进来过（收件箱在「看着」），或者 Telegram 机器人和你配对好了（只填了口令不算）
         case phone
+        /// 收藏 GitHub 星标：填过用户名（GitHub这条线第 19 张）
+        case github
         /// 备份：加了至少一个备份的地方
         case backup
         /// AI 模型：加了至少一个网上模型，或者有功能分给了本机 AI 工具（翻译、整理转出的文字要用）
