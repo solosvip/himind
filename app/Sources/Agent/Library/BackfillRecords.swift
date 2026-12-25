@@ -27,11 +27,11 @@ struct BackfillRecords {
         return "(CASE WHEN instr(\(rest), '/') > 0 THEN substr(\(rest), 1, instr(\(rest), '/') - 1) ELSE \(rest) END)"
     }
 
-    /// 挑中的那几样（哪些来源的图片、视频）里只记地址的，加上没下的头像（头像不归开关管，补图片时一起补，只补视频时不带上）；已拿不到的不算。一样都没挑就是没有要补的
-    func missing(_ choice: SettingsAPI.MediaChoice) throws -> Missing {
+    /// 挑中的那几样（哪些来源的图片、视频）里只记地址的，加上这几个来源没下的头像（头像不归开关管，补图片时一起补，只补视频时不带上）；已拿不到的、原地址过期了的不算。一样都没挑就是没有要补的
+    func missing(_ choice: SettingsAPI.MediaChoice, at time: Date) throws -> Missing {
         var missing = Missing()
         guard !choice.isEmpty else { return missing }
-        let (filter, values) = Self.chosen(choice)
+        let (filter, values) = Self.reachable(choice, at: time)
         let files = try database.rows(
             """
             SELECT kind, \(Self.host("url")), COUNT(*), SUM(estimate), SUM(estimate IS NULL) FROM (
@@ -52,7 +52,8 @@ struct BackfillRecords {
             missing.hosts[host, default: 0] += count
         }
         guard !choice.images.isEmpty else { return missing }
-        for row in try database.rows("SELECT \(Self.host("url")), COUNT(*) FROM avatars WHERE state = 'remote' GROUP BY 1") {
+        let (from, sources) = Self.from(choice.images)
+        for row in try database.rows("SELECT \(Self.host("url")), COUNT(*) FROM avatars WHERE state = 'remote' AND \(from) GROUP BY 1", sources) {
             guard let host = row[0].text, let count = row[1].integer.map(Int.init) else { continue }
             missing.avatars += count
             missing.hosts[host, default: 0] += count
@@ -60,20 +61,27 @@ struct BackfillRecords {
         return missing
     }
 
-    /// 补：挑中的那几样里只记地址的、各来源没下的头像（挑了图片才带上），都排进慢慢下
+    /// 补：挑中的那几样里只记地址的、这几个来源没下的头像（挑了图片才带上），都排进慢慢下
     func enqueue(_ choice: SettingsAPI.MediaChoice, at time: Date) throws {
         guard !choice.isEmpty else { return }
-        let (filter, values) = Self.chosen(choice)
+        let (filter, values) = Self.reachable(choice, at: time)
         try database.transaction {
             try database.execute("UPDATE files SET state = 'slow', error = NULL, updated_at = ? WHERE state = 'remote' AND \(filter)",
                                  [.text(CoreDatabase.timestamp(time))] + values)
-            if !choice.images.isEmpty { try queueAvatars(at: time) }
+            if !choice.images.isEmpty { try queueAvatars(of: choice.images, at: time) }
         }
     }
 
-    /// 没下的头像排进慢慢下（导入旧推文导完时：导的时候头像只记地址）
-    func queueAvatars(at time: Date) throws {
-        try database.execute("UPDATE avatars SET state = 'slow', error = NULL, updated_at = ? WHERE state = 'remote'", [.text(CoreDatabase.timestamp(time))])
+    /// 这几个来源没下的头像排进慢慢下（不写是全部：导入旧推文导完时，导的时候头像只记地址）
+    func queueAvatars(of sources: [String]? = nil, at time: Date) throws {
+        let (from, values) = sources.map(Self.from) ?? ("1", [])
+        try database.execute("UPDATE avatars SET state = 'slow', error = NULL, updated_at = ? WHERE state = 'remote' AND \(from)",
+                             [.text(CoreDatabase.timestamp(time))] + values)
+    }
+
+    /// 「这几个来源的」（items、avatars 两张表都有 source 这一栏）
+    private static func from(_ sources: [String]) -> (String, [SQLite.Value]) {
+        ("source IN (\(Array(repeating: "?", count: sources.count).joined(separator: ",")))", sources.map { .text($0) })
     }
 
     /// 这个来源列表里显示、只记了原地址的图马上下（网页列表那一张以前没存，Library.queueWebCovers）
@@ -180,12 +188,20 @@ struct BackfillRecords {
             .compactMap { row in row[0].integer.flatMap { item in row[1].text.map { (item, $0) } } }
     }
 
+    /// 挑中的那几样里还要得到的：Instagram 的地址过期了的去掉（去要也是没下成，要重新抓取才有新地址），免得问「下载以前的 30 张」、点了一张都没有
+    private static func reachable(_ choice: SettingsAPI.MediaChoice, at time: Date) -> (String, [SQLite.Value]) {
+        let (filter, values) = chosen(choice)
+        guard (choice.images + choice.videos).contains(Source.ins.id) else { return (filter, values) }
+        let lapsed = InsMedia.lapsed(at: time)
+        return ("\(filter) AND NOT \(lapsed.sql)", values + lapsed.values)
+    }
+
     /// files 表里「挑中的那几样」的条件：这几个来源的图片（动图、视频封面跟着图片）、这几个来源的视频；singles 写了就只要单独下载的、或者只要不是的
     static func chosen(_ choice: SettingsAPI.MediaChoice, singles: Bool? = nil) -> (String, [SQLite.Value]) {
         func part(_ sources: [String], _ compare: String) -> (String, [SQLite.Value])? {
             guard !sources.isEmpty else { return nil }
-            let marks = Array(repeating: "?", count: sources.count).joined(separator: ",")
-            return ("(kind \(compare) '\(Contents.File.Kind.video.rawValue)' AND item_id IN (SELECT id FROM items WHERE source IN (\(marks))))", sources.map { .text($0) })
+            let (from, values) = Self.from(sources)
+            return ("(kind \(compare) '\(Contents.File.Kind.video.rawValue)' AND item_id IN (SELECT id FROM items WHERE \(from)))", values)
         }
         let parts = [part(choice.images, "!="), part(choice.videos, "=")].compactMap { $0 }
         guard !parts.isEmpty else { return ("0", []) }

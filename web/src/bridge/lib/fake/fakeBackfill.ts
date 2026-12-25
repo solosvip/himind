@@ -1,5 +1,5 @@
 // 假外框里的补下载（媒体下载第 02 张，照后台 app/Sources/Agent/Window/BackfillRoutes.swift 的样子回）：记在内存里，刷新复原。
-// 检查经 window.__fakeShell.settings.backfill 摆布：missing 是勾着的来源里还没下的（总开关关着时后台回 0），local 是已经下好的占多少
+// 检查经 window.__fakeShell.settings.backfill 摆布：missing 是勾着的来源里还没下的（什么都不下时后台回 0），local 是已经下好的占多少
 // （singles 是其中单独下载的，另算、不含在 bytes、files 里；删的时候不带 singles: true 就留着，下载与导出第 05 张）；
 // askTools 是 true 时（下载工具没下过，哔哩哔哩这条线第 06 张）开始没带 tools 的回 412；开始以后一步补 perStep 件，补完回到没在补；phase 摆成 resting、restUntil 摆个时间就是在歇。暂停了停在那里，接着从那里走。
 import {
@@ -31,7 +31,7 @@ const NONE: Plan = { images: 0, videos: 0, bytes: 0, seconds: 0 };
 /** 和后台一样按慢速估：每件平均隔 2 秒、下 1 秒 */
 const PER_ITEM = 3;
 
-/** downloading：总开关开着没有（关着时后台回的 missing 是 0）；freed：删掉了多少，「已用空间」跟着少 */
+/** downloading：有没有在下的（总开关关着、Instagram 也没勾时后台回的 missing 是 0）；freed：删掉了多少，「已用空间」跟着少 */
 export function fakeBackfill(downloading: () => boolean, freed: (bytes: number) => void) {
   const controls: FakeBackfillControls = {
     phase: 'idle', done: 0, total: 0, restUntil: null, missing: { ...NONE }, local: { bytes: 1_500_000_000, files: 4_800 }, perStep: 1,
@@ -47,7 +47,7 @@ export function fakeBackfill(downloading: () => boolean, freed: (bytes: number) 
   const choice = (body: string | undefined): Choice | null => {
     try {
       const value = JSON.parse(body ?? '') as Partial<Record<'images' | 'videos', unknown>>;
-      const list = (raw: unknown) => (Array.isArray(raw) && raw.every((one) => one === 'x' || one === 'bili') ? (raw as string[]) : null);
+      const list = (raw: unknown) => (Array.isArray(raw) && raw.every((one) => ['x', 'bili', 'ins'].includes(one as string)) ? (raw as string[]) : null);
       const images = list(value.images);
       const videos = list(value.videos);
       return images && videos ? { images, videos } : null;

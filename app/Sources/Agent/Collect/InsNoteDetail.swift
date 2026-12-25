@@ -10,6 +10,7 @@ extension InsAdapter {
         let video = post.isVideo ? names[0].flatMap { clip(post.media[0], $0, lookup) } : nil
         let images = post.media.enumerated().map { index, one in
             var image = lookup.noteImage(url: InsMedia(code: post.code, key: one.key).address, online: one.picture, width: one.width, height: one.height)
+            image.state = state(image.state, one.picture, lookup)
             if !post.isVideo { image.video = names[index].flatMap { clip(one, $0, lookup) } }
             return image
         }
@@ -21,7 +22,12 @@ extension InsAdapter {
         guard let video = one.video else { return nil }
         let file = lookup.files[name]
         return NoteAPI.Video(src: file?.state == .done ? file?.src ?? video.url : video.url, width: video.width, height: video.height, file: name,
-                             state: file?.state ?? .remote)
+                             state: state(file?.state ?? .remote, video.url, lookup))
+    }
+
+    /// 没下到本机、带签名的地址也过期了：当成原网站拿不到了，窗口不再去要，写「未下载，原地址已失效」（第 04 张）
+    private func state(_ stored: ItemDetail.Medium.State, _ signed: String, _ lookup: DetailLookup) -> ItemDetail.Medium.State {
+        stored != .done && InsMedia.isExpired(signed, at: lookup.now) ? .gone : stored
     }
 
     private func shown(_ comment: InsPost.Comment, _ lookup: DetailLookup) -> NoteAPI.Comment {

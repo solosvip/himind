@@ -41,6 +41,8 @@ export interface MediaFiles {
 export interface RemovedFiles {
   files: number;
   bytes: number;
+  /** 里面有原地址几天就失效的来源的（Instagram这条线第 04 张）：删了过几天就看不到了，提示条照它说 */
+  expires?: true;
 }
 
 /** 单独下载、删除（WindowShell.mediaFiles） */
@@ -88,5 +90,5 @@ export function parseMediaFiles(raw: unknown): MediaFiles | null {
 
 export function parseRemovedFiles(raw: unknown): RemovedFiles | null {
   if (!isFields(raw) || !isCount(raw.files) || !isCount(raw.bytes)) return null;
-  return { files: raw.files, bytes: raw.bytes };
+  return { files: raw.files, bytes: raw.bytes, ...(raw.expires === true ? { expires: true } : {}) };
 }

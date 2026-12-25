@@ -25,6 +25,8 @@ describe('单独下载和删除', () => {
     expect(parseMediaFiles({ ...samples.mediaState, videos: { ...samples.mediaState.videos, done: -1 } })).toBeNull();
     expect(undoable(parseRemovedFiles)(samples.mediaRemoved)).toEqual({ value: { files: 3, bytes: 4_404_019 }, undo: 12 });
     expect(undoable(parseRemovedFiles)({ files: 0, bytes: 0 })).toEqual({ value: { files: 0, bytes: 0 }, undo: null });
+    expect(undoable(parseRemovedFiles)(samples.mediaRemovedExpiring), 'Instagram 的：原地址几天就失效')
+      .toEqual({ value: { files: 1, bytes: 1_468_006, expires: true }, undo: 13 });
     expect(parseRemovedFiles({ files: 1.5, bytes: 0 })).toBeNull();
   });
 

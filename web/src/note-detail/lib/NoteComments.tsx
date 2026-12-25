@@ -80,7 +80,7 @@ function Pictures({ images, name, shell, restore }: { images: readonly NoteImage
         const action = restoreAction(restore, { image: one.file });
         return (
           <div key={k} className="note-cmt-pic">
-            <Picture src={one.src} lostLabel={lostLabel('image', one, action !== null, restore.backup?.damaged)} action={action} />
+            <Picture src={one.src} lostLabel={lostLabel('image', one, action !== null, restore)} action={action} />
             <button
               type="button"
               className="note-zoom part-focus"

@@ -2,6 +2,7 @@
 // 原来分在「浏览器插件」页的自动保存和「资料库」页的下载媒体里，同一个网站要跑两处改。
 // - 打开就存（默认都不勾）：插件在 Chrome 里打开文章、笔记、帖子、视频时来要这一项；himind 没开时照上次要到的走。
 // - 下载图片、视频：总开关开着、勾着、这个来源能下才下（mediaDownload.ts）。总开关关着时这两列变淡、点不了。
+//   原地址几天就失效的来源（Instagram，Instagram这条线第 04 张）例外：默认就勾着，总开关关着也照下、照样能改；去掉勾以前先说清以后会怎样。
 //   存好以后，开始下了的问以前没下的补不补、不下了的问已经下好的删不删（backfillPrompts）；下面的「下载状态」说补到哪了。
 // - 收件箱里的推文单独一行：只管从收件箱打开的推文，在 X 上平常浏览的不存，所以不能写在 X 那一行里。
 // 点了马上存进后台，没存上退回后台记着的、那一行写为什么。做不到的那一格是一道短横。
@@ -10,10 +11,10 @@ import type { MediaDownload, MediaSource, Settings, WindowShell } from '../../br
 import { Icon } from '../../icons';
 import { CheckRow, Switch } from '../../parts';
 import { sourceById } from '../../sources';
-import { offerBackfill, offerRemove } from './backfillPrompts';
+import { confirmStop, offerBackfill, offerRemove } from './backfillPrompts';
 import { DownloadStatus } from './DownloadStatus';
 import { Group, Row } from './Group';
-import { changedChoice, downloadingChoice, isEmptyChoice, MEDIA_KINDS, MEDIA_NOTE, ticking } from './mediaDownload';
+import { changedChoice, downloadingChoice, expires, isEmptyChoice, MEDIA_KINDS, MEDIA_NOTE, switchDesc, ticking, type MediaKind } from './mediaDownload';
 import './sources.css';
 import { autoKeyOf, listedSources, sourceDesc } from './sourceTable';
 import { useRemote, valueOf, type RemoteHandle } from './useRemote';
@@ -34,18 +35,25 @@ export function SourcesGroup({ shell, online, settings }: { shell: WindowShell; 
   const shown = stored && saving ? ({ ...stored, ...saving.change } as Settings) : stored;
   const usable = !!shown && online !== false && !saving;
   const media = shown?.mediaDownload;
+  const listed = shown ? listedSources(shown.mediaSources, shell.preview) : [];
 
   const saveMedia = async (row: string, next: MediaDownload) => {
     const before = stored?.mediaDownload;
     const after = await save(row, { mediaDownload: next });
     if (!after) return;
     if (before) {
-      const { gained, lost } = changedChoice(before, after.mediaDownload, after.mediaSources);
+      const { gained, lost } = changedChoice(before, after.mediaDownload, listedSources(after.mediaSources, shell.preview));
       const context = { shell, started: backfill.set, freed: () => {} };
       if (!isEmptyChoice(gained)) await offerBackfill(context, gained);
       if (!isEmptyChoice(lost)) await offerRemove(context, lost);
     }
     void backfill.reload();
+  };
+
+  /** 点了一格：原地址几天就失效的来源要去掉勾，先问一声 */
+  const tick = async (now: MediaDownload, id: string, kind: MediaKind) => {
+    if (expires(id) && now[kind].includes(id) && !(await confirmStop(id, kind))) return;
+    await saveMedia(id, ticking(now, id, kind));
   };
 
   const reading = settings.remote.state === 'error' ? `无法读取当前设置：${settings.remote.message}` : '正在读取当前设置';
@@ -55,7 +63,7 @@ export function SourcesGroup({ shell, online, settings }: { shell: WindowShell; 
       <Group title="来源" note={MEDIA_NOTE} data-group="来源">
         <Row
           label={SWITCH}
-          desc={note(SWITCH, !media ? reading : media.enabled ? '新保存的内容按下列选择下载到资料库' : '仅记录原地址，查看时从原网站获取')}
+          desc={note(SWITCH, media ? switchDesc(media, listed) : reading)}
           data-row="下载媒体"
         >
           <Switch
@@ -73,7 +81,7 @@ export function SourcesGroup({ shell, online, settings }: { shell: WindowShell; 
               <span role="columnheader">下载图片</span>
               <span role="columnheader">下载视频</span>
             </div>
-            {listedSources(shown.mediaSources).map((source) => (
+            {listed.map((source) => (
               <SourceRow
                 key={source.id}
                 source={source}
@@ -81,7 +89,7 @@ export function SourcesGroup({ shell, online, settings }: { shell: WindowShell; 
                 desc={note(source.id, sourceDesc(source.id, shown))}
                 disabled={!usable}
                 onAuto={(key, on) => void save(source.id, { [key]: on })}
-                onMedia={(kind) => void saveMedia(source.id, ticking(media, source.id, kind))}
+                onMedia={(kind) => void tick(media, source.id, kind)}
               />
             ))}
           </div>
@@ -106,7 +114,7 @@ export function SourcesGroup({ shell, online, settings }: { shell: WindowShell; 
         shell={shell}
         online={online}
         backfill={backfill}
-        choice={stored ? downloadingChoice(stored.mediaDownload, stored.mediaSources) : null}
+        choice={stored ? downloadingChoice(stored.mediaDownload, listedSources(stored.mediaSources, shell.preview)) : null}
       />
     </>
   );
@@ -118,7 +126,7 @@ function SourceRow({ source, settings, desc, disabled, onAuto, onMedia }: {
   desc: ReactNode;
   disabled: boolean;
   onAuto(key: NonNullable<ReturnType<typeof autoKeyOf>>, on: boolean): void;
-  onMedia(kind: 'images' | 'videos'): void;
+  onMedia(kind: MediaKind): void;
 }) {
   const known = sourceById(source.id);
   const name = known?.name ?? source.id;
@@ -148,7 +156,7 @@ function SourceRow({ source, settings, desc, disabled, onAuto, onMedia }: {
           kind={kind}
           can={source[kind]}
           checked={media[kind].includes(source.id)}
-          disabled={disabled || !media.enabled}
+          disabled={disabled || (!media.enabled && !expires(source.id))}
           onChange={() => onMedia(kind)}
         />
       ))}

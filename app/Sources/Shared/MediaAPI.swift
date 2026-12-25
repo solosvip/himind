@@ -75,9 +75,12 @@ public enum MediaAPI {
     public struct Removed: Codable, Sendable, Equatable {
         public var files: Int
         public var bytes: Int64
-        public init(files: Int, bytes: Int64) {
+        /// 里面有原地址几天就失效的来源的（Instagram这条线第 04 张）：删了过几天就看不到了，提示条照它说；没有的不写
+        public var expires: Bool?
+        public init(files: Int, bytes: Int64, expires: Bool? = nil) {
             self.files = files
             self.bytes = bytes
+            self.expires = expires
         }
     }
 }

@@ -8,6 +8,7 @@ import { Slider } from '../../parts';
 import { Group, Row } from './Group';
 import { downloadsImages } from './mediaDownload';
 import { estimateText } from './sizes';
+import { listedSources } from './sourceTable';
 import { valueOf, type RemoteHandle } from './useRemote';
 
 export function ImageQuality({ shell, online, settings }: { shell: WindowShell; online: boolean | null; settings: RemoteHandle<Settings> }) {
@@ -42,7 +43,7 @@ export function ImageQuality({ shell, online, settings }: { shell: WindowShell; 
     saving.current = run();
   };
 
-  const off = saved !== undefined && !downloadsImages(saved);
+  const off = saved !== undefined && !downloadsImages(saved.mediaDownload, listedSources(saved.mediaSources, shell.preview));
   const usable = saved !== undefined && online !== false && !off;
   const quality = draft ?? saved?.imageQuality ?? 80;
   const desc = (settings: Settings | undefined) => {

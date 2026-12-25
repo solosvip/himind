@@ -124,6 +124,9 @@ export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
     later('mediaFiles', () => finish(ids));
   }
 
+  /** 里面有 Instagram 的（原地址几天就失效）：后台带上这一句 */
+  const expiring = (ids: number[]) => (wiring.items().some((item) => ids.includes(item.id) && item.source === 'ins') ? { expires: true } : {});
+
   function remove(ids: number[]): FakeReply {
     const before = new Map(ids.map((id) => [id, copy(stateOf(id))]));
     let files = 0;
@@ -139,7 +142,7 @@ export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
       for (const [id, state] of before) controls.states.set(id, state);
       return { items: now.items, changed: ids };
     });
-    return { status: 200, body: { files, bytes: files * FILE_BYTES, undo } };
+    return { status: 200, body: { files, bytes: files * FILE_BYTES, ...expiring(ids), undo } };
   }
 
   // —— 一个文件的
@@ -175,7 +178,7 @@ export function fakeMediaFiles(wiring: Wiring, spoken: Spoken = () => false) {
         controls.files.set(key, now);
         return { items: state.items, changed: [id] };
       });
-      return { status: 200, body: { files: 1, bytes: FILE_BYTES, undo } };
+      return { status: 200, body: { files: 1, bytes: FILE_BYTES, ...expiring([id]), undo } };
     }
     const counts = { images: zero(), videos: zero() };
     counts[found.kind === 'image' || found.kind === 'clip' ? 'images' : 'videos'][COLUMN[controls.files.get(key) ?? now]] = 1;

@@ -50,7 +50,8 @@ struct Contents: Sendable {
         let kind: Kind
         /// 列表里会显示的（第一条和它引用的推文里的），要生成缩略图
         var listed: Bool = false
-        /// 不下载时（媒体下载第 01 张）列表里显示的原网站地址：图片是小一档的，动图是它的静态图；没写就用 url
+        /// 不下载时（媒体下载第 01 张）列表里显示的原网站地址：图片是小一档的，动图是它的静态图；没写就用 url。
+        /// Instagram 的图、视频都写带签名的那个，过没过期照它看（InsMedia.lapsed）
         var preview: String? = nil
         /// 视频：按时长和码率估的大小（字节），「要补多少」照它算；算不出是 nil
         var estimate: Int64? = nil

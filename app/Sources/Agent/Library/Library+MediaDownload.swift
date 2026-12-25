@@ -5,6 +5,7 @@ import Shared
 // 不下载的来源，图片、动图、视频封面只记原地址（DownloadRecords 的 remote），内容.md 里写原地址，窗口看的时候从原网站拿；
 // 原网站已经拿不到的（gone）内容.md 也写原地址。头像这类固定资源不归它管，一律下载（导入时先不下，见 collect 的 imported）。
 // 设置记在核心库 settings 表的一行（JSON）；还没有这一行时定一次：资料库里下过东西的（升级上来的）照旧开着、只勾 X，新的资料库默认关。
+// 原地址几天就失效的来源（Source.expires，Instagram）例外：默认就勾着，下不下只看它自己那两格、不看总开关（Instagram这条线第 04 张，2026-12-23 用户定）。
 extension Library {
     private static let mediaDownloadKey = "media_download"
 
@@ -16,13 +17,16 @@ extension Library {
         Source.all.filter { $0.images || $0.videos || $0.playsOnline }
             .map { SettingsAPI.MediaSource(id: $0.id, images: $0.images, videos: $0.videos, online: $0.playsOnline) }
 
+    /// 原地址几天就失效、不看总开关的来源
+    private static let expiring = Set(Source.all.filter(\.expires).map(\.id))
+
     func mediaDownload() throws -> SettingsAPI.MediaDownload {
         if let text = try database.setting(Self.mediaDownloadKey),
            let saved = try? JSONDecoder().decode(SavedMediaDownload.self, from: Data(text.utf8)) {
             return Self.tidy(saved.setting)
         }
         let first = try database.downloads.hasDownloaded()
-            ? Self.tidy(SettingsAPI.MediaDownload(enabled: true, sources: [Source.x.id]))
+            ? Self.tidy(SettingsAPI.MediaDownload(enabled: true, sources: [Source.x.id] + Self.expiring))
             : Self.tidy(SettingsAPI.MediaDownload(enabled: false, sources: Self.mediaSources.map(\.id)))
         try saveMediaDownload(first)
         return first
@@ -35,15 +39,21 @@ extension Library {
         var sources: [String]
         var images: [String]?
         var videos: [String]?
+        /// 默认就勾着的来源里，这一行已经连它一起定过的：里面没有的是更新以前存的，读的时候补勾上；去掉过勾的在里面，不再替用户勾回来
+        var settled: [String]?
 
         init(_ setting: SettingsAPI.MediaDownload) {
             enabled = setting.enabled
             sources = Library.mediaSources.map(\.id).filter { setting.images.contains($0) || setting.videos.contains($0) }
             images = setting.images
             videos = setting.videos
+            settled = Library.expiring.sorted()
         }
 
-        var setting: SettingsAPI.MediaDownload { .init(enabled: enabled, images: images ?? sources, videos: videos ?? sources) }
+        var setting: SettingsAPI.MediaDownload {
+            let unsettled = Library.expiring.subtracting(settled ?? [])
+            return .init(enabled: enabled, images: (images ?? sources) + unsettled, videos: (videos ?? sources) + unsettled)
+        }
     }
 
     /// 只留下这个来源能下的那几样，照名单的顺序
@@ -58,9 +68,15 @@ extension Library {
             ?? choice.videos.first { id in !mediaSources.contains { $0.id == id && $0.videos } }
     }
 
-    /// 这个来源的内容媒体现在下哪几种：总开关开着、勾着图片的下图片（含动图、视频封面），勾着视频的下视频
+    /// 现在在下的：总开关开着，勾着的都下；关着，只下原地址几天就失效的来源里勾着的
+    static func downloading(_ setting: SettingsAPI.MediaDownload) -> SettingsAPI.MediaChoice {
+        guard !setting.enabled else { return setting.ticked }
+        return .init(images: setting.images.filter(expiring.contains), videos: setting.videos.filter(expiring.contains))
+    }
+
+    /// 这个来源的内容媒体现在下哪几种：在下的里有它的图片就下图片（含动图、视频封面），有它的视频就下视频
     func downloadsMedia(_ source: Source) throws -> Set<Contents.File.Kind> {
-        let now = try mediaDownload().downloading
+        let now = Self.downloading(try mediaDownload())
         return Set(Contents.File.Kind.allCases.filter { ($0 == .video ? now.videos : now.images).contains(source.id) })
     }
 
@@ -70,7 +86,7 @@ extension Library {
         let before = try mediaDownload()
         let tidy = Self.tidy(next)
         try saveMediaDownload(tidy)
-        let items = try database.downloads.stopQueued(before.downloading.subtracting(tidy.downloading), at: now())
+        let items = try database.downloads.stopQueued(Self.downloading(before).subtracting(Self.downloading(tidy)), at: now())
         for item in items { relinkContents(item: item) }
         if !items.isEmpty { changes.record(items) }
     }

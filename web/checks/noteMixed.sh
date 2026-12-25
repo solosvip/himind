@@ -1,5 +1,6 @@
 # 网页检查：多张图里夹着视频的图文（Instagram这条线第 03 张；browserCheck.sh 拼进来跑，自己开页、用 browserCheck.sh 里的 open_shell 和 $S）。
 # 图、视频、图三张：翻到视频才去要它，点了在那一格里放，翻走就停、翻回来接着；看大图只翻图；下载、放不出来都照这一段视频自己的。
+# 没下载、原地址过了期的图和视频写「未下载，原地址已失效」，第一张图还在（第 04 张）。
 # 每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 open_shell "?sources=all"
@@ -14,7 +15,7 @@ window.__mx = (() => {
   // 照后台的样子加一条：图、视频、图；视频在最后面编号（4.mp4），它那张图是封面
   const add = (src, lead, state = 'remote') => {
     const clip = { ...pic(72, 720, 900, '2.webp'), video: { src, width: 720, height: 900, file: '4.mp4', state } };
-    const images = [pic(71, 1080, 1350, '1.webp'), clip, pic(73, 1080, 1080, '3.webp')];
+    const images = [pic(71, 1080, 1350, '1.webp'), clip, { ...pic(73, 1080, 1080, '3.webp'), state }];
     const id = F().add({ authorHandle: 'madeup_harbor', lead, wire: {
       source: 'ins', url: 'https://www.instagram.com/p/Dmadeup0001/', author_id: '50000000001', author_name: '编的港口', avatar: null,
       note_count: 3, stats: { likes: 3400, replies: 12, reposts: null, views: null },
@@ -37,7 +38,7 @@ window.__mx = (() => {
   return { d, dd, box, card, add, slide, video, count, landed, names, item, asked, key };
 })();
 window.__shell.sampleClip().then((src) => {
-  window.__mxGone = window.__mx.add(`${src}-gone`, '视频已经没有了的那一条', 'gone');
+  window.__mxGone = window.__mx.add(`${src}-gone`, '没下载、过了几天的那一条', 'gone');
   window.__mxId = window.__mx.add(src, '港口的清晨');
 });
 true
@@ -119,10 +120,17 @@ ab set viewport 1440 900 >/dev/null
 
 expect "窗口宽回来，墙又在旁边（检查自己的准备）" "!!$M.card(window.__mxGone)"
 ab eval "$M.card(window.__mxGone).click()" >/dev/null
-expect "换到视频已经没有了的那一条（检查自己的准备）" "$M.landed(1) && $M.d('.note-detail').textContent.includes('视频已经没有了')"
+expect "换到没下载、过了几天的那一条：第一张图还在" \
+  "$M.landed(1) && $M.d('.note-detail').textContent.includes('没下载、过了几天') && $M.slide(1).querySelector('img').naturalWidth > 0"
 ab eval "$M.key('ArrowRight')" >/dev/null
-expect "视频原网站没有了：那一格写「原视频已不可访问」（防：一颗点了没反应的播放圆）" \
-  "$M.landed(2) && $M.slide(2).textContent.includes('原视频已不可访问') && !$M.video()"
+expect "视频那一格写「未下载，原地址已失效」（防：一颗点了没反应的播放圆；写成原视频已不可访问，看不出是自己没下载）" \
+  "$M.landed(2) && $M.slide(2).textContent.includes('未下载，原地址已失效') && !$M.video()"
 ab eval "$M.key('ArrowRight')" >/dev/null
-expect "别的图照旧看得到" "$M.landed(3) && $M.slide(3).querySelector('img').naturalWidth > 0"
+expect "图也一样写，不再去要那个过期的地址（防：每翻一回都白要一趟）" \
+  "$M.landed(3) && $M.slide(3).textContent === '未下载，原地址已失效' && !$M.slide(3).querySelector('img')"
+ab eval "$M.slide(3).querySelector('.note-zoom').click()" >/dev/null
+expect "看大图里也这么写，导出的按钮灰掉" \
+  "$S.\$('.qv:not([data-leaving]) .qv-lost')?.textContent === '未下载，原地址已失效' && $S.\$('.qv [data-act=export]').disabled"
+ab eval "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true }))" >/dev/null
+expect "关掉看大图" "!$S.\$('.qv')"
 no_page_errors "多张图里夹着视频的图文"

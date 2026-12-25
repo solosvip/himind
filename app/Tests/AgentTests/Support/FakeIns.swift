@@ -112,7 +112,7 @@ enum FakeIns {
     static var sources: [Source] {
         let ins = Source.ins
         let local = Source(id: ins.id, folder: ins.folder, images: ins.images, videos: ins.videos, remoteUntilStored: ins.remoteUntilStored,
-                           adapter: InsAdapter(allowsLocal: true))
+                           expires: ins.expires, adapter: InsAdapter(allowsLocal: true))
         return Source.all.map { $0.id == ins.id ? local : $0 }
     }
 

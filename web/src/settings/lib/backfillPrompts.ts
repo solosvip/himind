@@ -3,13 +3,14 @@
 // 不下了的——先量已经下好的占多少，有才弹「保留 / 删除并释放 …」（灰字写明删除后改回原网址；做了回不去，红的；默认保留，焦点在「保留」上）；
 // 这几样里有单独下载的（自己点「下载」存的），按钮上面多一个「同时删除单独下载的 N 个（多大）」，默认不勾、单独下载的留着；
 // 勾上了按钮上的字连它们算上，叫后台一起删（下载与导出第 05 张）。只有单独下载的、没有自动下好的，不弹（默认就是留着）；
+// 原地址几天就失效的来源（Instagram）去掉勾以前另问一句（confirmStop，Instagram这条线第 04 张）：存设置以前问，说清以后会怎样，取消就什么都不变。
 // 删掉以后右下角说腾出了多少，「已用空间」重新数。问不到、没做成的右下角说为什么，设置照样存着。
 import type { Backfill, MediaChoice, Result, WindowShell } from '../../bridge';
 import { askTools } from '../../media-files';
 import { askConfirm, askConfirmChecked, showToast } from '../../parts';
 import { sourceById } from '../../sources';
 import { isEmptyPlan, planQuestion, removeQuestion, singlesCheck } from './backfillState';
-import { kindsText } from './mediaDownload';
+import { kindsText, stopQuestion, type MediaKind } from './mediaDownload';
 import { sizeText } from '../../shared';
 
 export interface BackfillPromptContext {
@@ -32,6 +33,10 @@ export async function startBackfill(shell: WindowShell, choice: MediaChoice): Pr
   if (result.ok || result.reason !== 'tools') return result;
   return (await askTools(result.message, '下载')) ? shell.backfill.start(choice, true) : null;
 }
+
+/** 原地址几天就失效的来源去掉一样的勾：答应了才去掉；焦点在「取消」上 */
+export const confirmStop = (id: string, kind: MediaKind) =>
+  askConfirm({ ...stopQuestion(names({ images: [id], videos: [] }), kind), confirmLabel: '停止下载', tone: 'choice', initial: 'no' });
 
 /** 开始下了的这几样：以前没下的补不补 */
 export async function offerBackfill({ shell, started }: BackfillPromptContext, choice: MediaChoice) {

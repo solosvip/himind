@@ -4,8 +4,8 @@
 //   原网站已经没有了的说「原视频已不可访问」，不给重试。
 //   里面有哔哩哔哩的视频、下载工具还没下过（哔哩哔哩这条线第 06 张）：后台不开始，问一句，答应了带上 tools 再来一回。
 //   几条的排进慢慢下（后台的规矩），说排上了几样、会在后台陆续下，不一直等着。
-// - 删除不弹确认：删本机的文件、改回从原网站看，提示条带「撤销」（⌘Z 也撤得了，5 分钟以内；撤是后台把文件挪回来，不重新下）。
-import type { FileTarget, MediaFiles, Result, Shell } from '../../bridge';
+// - 删除不弹确认：删本机的文件、改回从原网站看（Instagram 的原地址几天就失效，说的是过后看不到），提示条带「撤销」（⌘Z 也撤得了，5 分钟以内；撤是后台把文件挪回来，不重新下）。
+import type { FileTarget, MediaFiles, RemovedFiles, Result, Shell } from '../../bridge';
 import { showToast } from '../../parts';
 import { sizeText } from '../../shared';
 import { recordUndo, undoFromToast } from '../../undo';
@@ -84,6 +84,12 @@ export interface RemoveHow {
   one?: string;
 }
 
+/** 删掉了怎么说：删了什么、多大、以后怎么看 */
+export function removedText({ files, bytes, expires }: RemovedFiles, one?: string): string {
+  const what = one ? `已下载的${one}` : ` ${files} 个文件`;
+  return `已删除${what}（${sizeText(bytes)}），${expires ? '原地址失效后将无法查看' : '改为从原网站查看'}`;
+}
+
 /** 删除已下载的；删掉了回 true（菜单、按钮跟着改回「下载」） */
 export async function removeTarget(shell: Shell, target: FileTarget, how: RemoveHow): Promise<boolean> {
   const result = await shell.mediaFiles.remove(target);
@@ -97,8 +103,6 @@ export async function removeTarget(shell: Shell, target: FileTarget, how: Remove
     return false;
   }
   const entry = recordUndo({ label: how.label, items: [...target.ids], steps: [undo] });
-  const size = sizeText(value.bytes);
-  const text = how.one ? `已删除已下载的${how.one}（${size}），改为从原网站查看` : `已删除 ${value.files} 个文件（${size}），改为从原网站查看`;
-  showToast(text, { icon: 'trash', actions: entry ? [{ label: '撤销', onClick: () => void undoFromToast(shell, entry) }] : [] });
+  showToast(removedText(value, how.one), { icon: 'trash', actions: entry ? [{ label: '撤销', onClick: () => void undoFromToast(shell, entry) }] : [] });
   return true;
 }

@@ -88,7 +88,7 @@ function Figure({ one, label, restore, onView, onMenu }: FigureProps) {
   const action = restoreAction(restore, { image: one.file });
   return (
     <span className="column-fig" style={{ width: `min(100%, ${one.width}px)`, aspectRatio: `${one.width} / ${one.height}` }}>
-      <Picture src={one.src} lostLabel={lostLabel('image', one, action !== null, restore.backup?.damaged)} action={action} />
+      <Picture src={one.src} lostLabel={lostLabel('image', one, action !== null, restore)} action={action} />
       <button type="button" className="note-zoom part-focus" aria-label={label} onClick={(event) => onView(event.currentTarget)} onContextMenu={onMenu} />
     </span>
   );

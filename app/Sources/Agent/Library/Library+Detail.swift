@@ -47,7 +47,7 @@ extension Library {
     }
 
     func detailLookup(item: Int64) throws -> DetailLookup {
-        var lookup = DetailLookup(timeZone: timeZone)
+        var lookup = DetailLookup(timeZone: timeZone, now: now())
         for file in try database.downloads.files(of: item) {
             let state = Self.shown(file.state)
             // 存好的读本机的；不下载的（媒体下载第 01 张）给原网站的地址，窗口从那里拿、不存；
