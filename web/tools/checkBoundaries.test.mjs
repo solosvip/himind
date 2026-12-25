@@ -10,16 +10,17 @@ const checker = fileURLToPath(new URL('./checkBoundaries.mjs', import.meta.url))
 const check = (example) =>
   spawnSync(process.execPath, [checker, fileURLToPath(new URL(`./fixtures/${example}`, import.meta.url))], { encoding: 'utf8' });
 
-test('守规矩的放过：外面经入口、模块之间经入口、模块自己的文件随便引用', () => {
+test('守规矩的放过：外面经入口、模块之间经入口、模块自己的文件随便引用（里外两层互相引用也行）', () => {
   const r = check('clean');
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /查了 5 个文件/);
+  assert.match(r.stdout, /查了 6 个文件/);
 });
 
 for (const [example, rule, edge] of [
   ['deep-from-app', 'entrypoint-boundary-from-app', 'src/main.ts → src/alpha/lib/impl.ts'],
   ['deep-across-modules', 'entrypoint-boundary-across-packages', 'src/beta/index.ts → src/alpha/lib/impl.ts'],
   ['circular', 'no-circular', 'src/alpha/index.ts → src/beta/index.ts'],
+  ['circular-modules', 'no-circular-modules', 'src/alpha → src/beta'],
 ]) {
   test(`拦住 ${example}，说出是哪条规则、哪个引用`, () => {
     const r = check(example);

@@ -11,7 +11,7 @@
   scroll-padding-bottom: calc(var(--sp-48) + var(--sp-48) + var(--sp-24));
 }
 .tp-in {
-  position: relative; width: min(1500px, 100%); min-height: 100%; box-sizing: border-box;
+  position: relative; width: min(var(--kb-page-w), 100%); min-height: 100%; box-sizing: border-box;
   margin: 0 auto; padding: calc(var(--kb-page-top) - var(--pane-top)) 0 var(--kb-page-foot);
 }
 .tp-vine { position: absolute; top: 0; display: block; pointer-events: none; }
@@ -57,7 +57,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 }
 .tp[data-fit='wide'] .tp-src { width: var(--kb-src-w-wide); }
 .tp[data-fit='tight'] .tp-src { left: var(--sp-20); width: var(--kb-src-w-tight); }
-.tp[data-columns='2'] .tp-art { margin-left: var(--sp-32); width: calc(100% - var(--sp-32) - var(--kb-proof-mid) - 72px); }
+.tp[data-columns='2'] .tp-art { margin-left: var(--sp-32); width: calc(100% - var(--sp-32) - var(--kb-proof-mid) - var(--sp-48) - var(--sp-24)); }
 .tp[data-columns='1'] .tp-art { width: auto; max-width: var(--kb-art-one); margin: 0 auto; padding: 0 var(--sp-24); box-sizing: content-box; }
 .tp-art h1 { margin: 0; font: var(--type-kb-h1-mid); letter-spacing: .005em; text-align: left; text-wrap: balance; }
 .tp[data-fit='wide'] .tp-art h1 { font: var(--type-kb-h1); }
@@ -106,7 +106,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-link { text-decoration: underline; text-underline-offset: 4px; }
 /* 写在句子里的长网址填满这一行再换，不然两端对齐会把前面几个字拉散 */
 .tp-link[data-bare] { word-break: break-all; }
-.tp-mark { flex: none; width: 13px; height: 13px; color: var(--c-kb-mark-weak); }
+.tp-mark { flex: none; width: var(--kb-mark); height: var(--kb-mark); color: var(--c-kb-mark-weak); }
 .tp-mark[data-mark='confirmed'] { color: var(--c-kb-mark-ok); }
 .tp-mark[data-mark='disputed'], .tp-mark[data-mark='wrong'] { color: var(--c-kb-red); }
 
@@ -127,7 +127,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
   display: grid; grid-template-columns: var(--kb-src-icon) minmax(0, 1fr); gap: var(--kb-s9); width: 100%; padding: var(--sp-4) 0;
   border-radius: var(--r-xs); font: var(--type-kb-more); color: var(--c-kb-quote);
 }
-.tp-listed .tp-mark { width: 14px; height: 14px; margin-top: var(--kb-s5); }
+.tp-listed .tp-mark { width: var(--kb-mark-listed); height: var(--kb-mark-listed); margin-top: var(--kb-s5); }
 /* 空当留在说法的末尾：折到下一行时，后面的灰字从最左边写起 */
 .tp-listed :has(+ small) { margin-right: var(--sp-8); }
 .tp-listed small { font: var(--type-caption); color: var(--c-text-2); }

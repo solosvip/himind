@@ -32,7 +32,10 @@
 .kt-trunk[data-dim] { opacity: .2; }
 
 /* 左上角：一共多少、最近更新。键盘先走到它，所以写在树前面，画的时候浮在树上面；停在叶子上的小卡还在它上面 */
-.kt-intro { position: absolute; z-index: var(--z-sticky); top: var(--sp-8); left: var(--sp-24); width: 340px; font: var(--type-ui); color: var(--c-text-2); }
+.kt-intro {
+  position: absolute; z-index: var(--z-sticky); top: var(--sp-8); left: var(--sp-24);
+  width: var(--kb-intro-w); font: var(--type-ui); color: var(--c-text-2);
+}
 .kt-intro p { margin: 0 0 var(--sp-12); }
 .kt-intro b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--c-text); }
 .kt-intro h2 { margin: 0 0 var(--sp-4); font: var(--type-ui-strong); color: var(--c-kb-green-text); }
@@ -51,8 +54,8 @@
   position: absolute; top: var(--sp-12); right: var(--sp-24); margin: 0; padding: 0; list-style: none;
   display: grid; gap: var(--sp-6); justify-items: end; font: var(--type-caption); color: var(--c-text-2); pointer-events: none;
 }
-.kt-legend li { display: grid; grid-template-columns: auto 22px; gap: var(--sp-8); align-items: center; }
-.kt-legend svg { justify-self: center; width: 22px; height: 12px; }
+.kt-legend li { display: grid; grid-template-columns: auto var(--kb-legend-w); gap: var(--sp-8); align-items: center; }
+.kt-legend svg { justify-self: center; width: var(--kb-legend-w); height: var(--kb-legend-h); }
 .kt-leaf { width: var(--sp-16); height: var(--sp-16); fill: var(--kt-leaf); }
 .kt-intro .kt-leaf { margin-top: var(--sp-2); }
 .kt-legend .kt-leaf { width: var(--sp-16); height: var(--sp-16); }

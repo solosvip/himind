@@ -132,9 +132,46 @@ class 对外接口(unittest.TestCase):
         self.assertNotIn('第 2 行', 问题[0])
         self.assertIn('层级', 问题[1])
 
-    def test_新原型的层级不查(self):
-        # 新原型定稿了、不再改，里面的层级数照旧
-        self.assertEqual(查一份('新原型/样式-试.css', '.a { z-index: 3000; }'), [])
+    def test_正式版网页的尺寸只许用令牌(self):
+        # 防：宽高、圆角、停的位置直接写像素，改 DESIGN.md 时这里不跟着变
+        for 写的 in ('width: 340px', 'min-height: 12px', 'max-width: min(1500px, 100%)', 'inline-size: 40px', 'border-radius: 6px',
+                   'border-top-left-radius: 8px', 'top: 14px', 'inset: 0 3px auto auto', 'flex-basis: 200px', 'width: calc(100% - 72px)'):
+            问题 = 查一份('web/src/parts/lib/a.css', '.a { %s; }' % 写的)
+            self.assertTrue(问题 and '尺寸' in 问题[0], 写的)
+
+    def test_尺寸里该放过的放过(self):
+        # 防：令牌、比例、画细线和对齐用的 2px 以内、窗口多宽时换排法的那个数，被当成写死的尺寸
+        for 写的 in ('.a { width: var(--h-tag); height: calc(var(--h-tag) - 2px); }', '.a { width: 100%; height: 50vh; border-radius: 50%; }',
+                   '.a { left: 0; top: calc(50% - 1px); width: 1px; height: 1.5px; }', '.a { left: calc(-1 * var(--flush, 0px)); }',
+                   '@container (max-width: 760px) { .a { width: auto; } }', '.a { width: 340px; } /* 样式例外：照原网站的宽 */'):
+            self.assertEqual(查一份('web/src/parts/lib/a.css', 写的), [], 写的)
+
+    def test_组件里写死的尺寸也拦(self):
+        # 防：样式文件管严了，改写到组件的 style 里绕过去；现算的、画图形用的坐标不算
+        for 写的 in ("<div style={{ width: 340 }} />", "<div style={{ maxHeight: '340px' }} />", '<div style={{ borderRadius: 6, top: 0 }} />',
+                   '<div style={open ? { height: 44 } : undefined} />', "<div style={{ '--r': `${r}`, width: 340 } as CSSProperties} />"):
+            问题 = 查一份('web/src/parts/lib/A.tsx', 'const a = %s;' % 写的)
+            self.assertTrue(问题 and '尺寸' in 问题[0], 写的)
+        for 写的 in ('<div style={{ width: half * 2, top: 0, left: 1 }} />', "<div style={{ width: '100%' }} />", '<rect x="17" width="34" height="3" />',
+                   "<div style={{ height: 'var(--h-tag)' }} />"):
+            self.assertEqual(查一份('web/src/parts/lib/A.tsx', 'const a = %s;' % 写的), [], 写的)
+        for 写的 in ('const film = { width: 1280, height: 720 };', 'const r = one.height > 0 ? one.width / one.height : 3 / 4;',
+                   'const a = <Film cover={{ width: 1280, height: 720 }} style={look} />;'):
+            self.assertEqual(查一份('web/src/parts/lib/A.tsx', 写的), [], '不在 style 里的宽高是数据：' + 写的)
+
+    def test_外框里写死的颜色和字号拦住(self):
+        # 防：外框（Swift）自己画东西时绕过 DESIGN.md
+        for 写的 in ('let a = NSColor(white: 1, alpha: 0.5)', 'NSColor(srgbRed: 0.1, green: 0.2, blue: 0.3, alpha: 1)', 'Color(red: 0.1, green: 0.2, blue: 0.3)',
+                   'NSFont.systemFont(ofSize: 13)', '.font(.system(size: 13))', 'NSFont(name: "PingFang SC", size: 13)'):
+            self.assertTrue(查一份('app/Sources/Shell/A.swift', 写的), 写的)
+        for 写的 in ('let a = NSColor.clear', '// 原来是 NSColor(white: 1, alpha: 0.5)', 'let b = NSRect(x: 0, y: 0, width: 1280, height: 800)',
+                   'let c = NSColor(white: 1, alpha: 0.01) // 样式例外：全透明时窗口的细线会变深'):
+            self.assertEqual(查一份('app/Sources/Shell/A.swift', 写的), [], 写的)
+        self.assertEqual(查一份('app/Sources/Agent/A.swift', 'let a = CGColor(red: 1, green: 0, blue: 0, alpha: 1)'), [], '后台不画界面')
+
+    def test_新原型的层级和尺寸不查(self):
+        # 新原型定稿了、不再改，里面的层级数、尺寸照旧
+        self.assertEqual(查一份('新原型/样式-试.css', '.a { z-index: 3000; width: 340px; }'), [])
 
     def test_豁免名单里的文件不查(self):
         # 名单里可以写单个文件，也可以写以 / 结尾的文件夹

@@ -42,7 +42,7 @@ final class MainWindow: NSWindow {
     private func buildBase() {
         isOpaque = false
         // 底色不能全透明：全透明时系统照窗口里内容的样子画窗口外那圈细线，比照窗口圆角画的深一截（实验里量过）
-        backgroundColor = NSColor(white: 1, alpha: 0.01)
+        backgroundColor = NSColor(white: 1, alpha: 0.01)   // 样式例外：上一行说的，看不见的底，不是界面上的颜色
         base.material = .popover
         base.blendingMode = .behindWindow
         base.state = .followsWindowActiveState
