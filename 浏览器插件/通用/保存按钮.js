@@ -17,6 +17,9 @@
   // cover 是盖在视频封面左上角的白圆（哔哩哔哩这条线第 04 张）：放进封面那一层，平时看不见，鼠标停在封面上、键盘走到时才出现；
   // 正在存、存过、没存上的一直看得见。
   // foot 是哔哩哔哩动态列表每一条底下那一排的第四格（哔哩哔哩这条线第 12 张）：线条图标右边带「保存」，和「转发、评论、点赞」一样大，指上去、存好了变蓝。
+  // outline 是 Instagram 的线条图标（Instagram这条线第 05 张）：和赞、书签一样 24、线粗 2，浮在那一排上面、不占位置，在哪由平台现量了写在
+  // --himind-left、--himind-top 上，颜色写在 --himind-ink 上；写 "column" 是整屏短视频右边那一列里的一项，占位置。
+  // Instagram 的格子用 cover，存好了、没存上的颜色写在 --himind-saved、--himind-failed 上。
   // dot 是普通网页右下角那颗小圆钮（网页这条线第 02 张）：白圆带阴影，自己一颗、不跟着网页的哪一排；悬停说明出在它左边。
   // root 是按钮要放进的那一层（小圆钮自己的 shadow）：样式只放进那一层，不往网页里加。
   // 按钮放进别人组件的 shadow 里时（Reddit 那一排在帖子的 shadow 里），网页的样式表进不去：平台先用 adopt(那个 shadow) 把样式放进去，
@@ -122,6 +125,16 @@
       ${SELF}[data-place="foot"][data-state="saved"]{background-color:transparent;color:${T.lineActive}}
       ${SELF}[data-place="foot"]:focus-visible{outline-color:${T.lineActive};outline-offset:-8px;border-radius:14px}
       ${SELF}[data-place="foot"] svg{width:${T.footIcon};height:${T.footIcon};margin-right:${T.footIconGap}}
+      ${SELF}[data-place="outline"]{position:absolute;left:var(--himind-left,0);top:var(--himind-top,0);width:${T.insIconSize}px;height:${T.insIconSize}px;
+        margin:0;color:var(--himind-ink,${T.insInk});transition:color ${T.hoverDuration}}
+      ${SELF}[data-place="outline"][data-line="column"]{position:relative;left:auto;top:auto}
+      ${SELF}[data-place="outline"]::before{content:"";position:absolute;inset:${T.insReach};border-radius:9999px}
+      ${SELF}[data-place="outline"]:hover:not([data-state="loading"]){background-color:transparent;color:var(--himind-ink-soft,${T.insInkSoft})}
+      ${SELF}[data-place="outline"]:focus-visible{outline-color:${T.insSaved};outline-offset:4px}
+      ${SELF}[data-place="outline"] svg{width:${T.insIconSize}px;height:${T.insIconSize}px}
+      ${SELF}[data-place="outline"][data-fresh] svg{animation:himind-save-pop ${T.insPop}}
+      @media (prefers-reduced-motion:reduce){${SELF}[data-place="outline"][data-fresh] svg{animation:none}}
+      @keyframes himind-save-pop{from{transform:scale(.6);opacity:.2}}
       @keyframes himind-save-spin{to{transform:rotate(360deg)}}
     `;
   }
@@ -177,9 +190,10 @@
       return `${open}<circle cx="12" cy="12" r="8.9" fill="none" stroke="${T.lineSpinnerTrack}" stroke-width="2.2"/>`
         + `<path d="M12 3.1a8.9 8.9 0 0 1 8.9 8.9" fill="none" stroke="${T.lineSpinnerArc}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
     }
-    if (state === "saved") return `${open}${disc(`style="fill:${T.lineActive}"`)}${stroke("M8.5 12.2l2.1 2.1 4.9-4.9", 2)}</svg>`;
+    if (state === "saved") return `${open}${disc(`style="fill:var(--himind-saved,${T.lineActive})"`)}${stroke("M8.5 12.2l2.1 2.1 4.9-4.9", 2)}</svg>`;
     if (state === "failed") {
-      return `${open}${disc(`fill="${T.badgeFailed}"`)}${stroke("M12 7.3v5.6", 2.2)}<circle cx="12" cy="16.4" r="1.25" fill="${T.badgeMark}"/></svg>`;
+      return `${open}${disc(`style="fill:var(--himind-failed,${T.badgeFailed})"`)}${stroke("M12 7.3v5.6", 2.2)}`
+        + `<circle cx="12" cy="16.4" r="1.25" fill="${T.badgeMark}"/></svg>`;
     }
     if (thin) {
       return `${open}<circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.5"/>`
@@ -187,6 +201,24 @@
     }
     const arrow = "M12 7.2v6.1M8.9 12.2 12 15.3l3.1-3.1";
     return `${open}${cover ? disc(base) + stroke(arrow, 1.9, "currentColor") : disc('fill="currentColor"') + stroke(arrow, 1.9)}</svg>`;
+  }
+
+  /** Instagram 的线条图标：平时、转圈跟着图标的颜色走，存好了蓝圆白勾，没存上红圆感叹号 */
+  function insIcon(state) {
+    const open = '<svg viewBox="0 0 24 24" aria-hidden="true">';
+    const stroke = (d, width, color = "currentColor") =>
+      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const disc = (fill) => `<circle cx="12" cy="12" r="11" fill="${fill}"/>`;
+    if (state === "loading") {
+      return `${open}<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-opacity="${T.insTrack}" stroke-width="2"/>`
+        + `${stroke("M12 2a10 10 0 0 1 10 10", 2)}</svg>`;
+    }
+    if (state === "saved") return `${open}${disc(T.insSaved)}${stroke("M7.9 12.4l2.7 2.7 5.5-5.7", 2.2, T.badgeMark)}</svg>`;
+    if (state === "failed") {
+      return `${open}${disc(T.insFailed)}${stroke("M12 6.8v6.2", 2.3, T.badgeMark)}<circle cx="12" cy="16.8" r="1.35" fill="${T.badgeMark}"/></svg>`;
+    }
+    return `${open}<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>`
+      + `${stroke("M12 7.2v8.8M8.3 12.5 12 16.2l3.7-3.7", 2)}</svg>`;
   }
 
   /** dark：黑底网页上的样子，默认那一态换成白圆黑箭头、转圈换成白的；存好了、没存上和别处一样 */
@@ -216,7 +248,8 @@
   /** 照状态、深浅画里面：灰圆钮的箭头圆放在 .himind-save-disc 里；带字的（抖音的「保存」、Shorts 的 label）字在后面 */
   function render(button) {
     const { place, state, tone } = button.dataset;
-    const mark = ["row", "cover", "card", "foot"].includes(place) ? biliIcon(state, place) : icon(state, tone === "dark");
+    const mark = place === "outline" ? insIcon(state)
+      : ["row", "cover", "card", "foot"].includes(place) ? biliIcon(state, place) : icon(state, tone === "dark");
     const words = button.dataset.label ?? (button.dataset.caption ? CAPTION : "");
     const caption = document.createElement("span");
     caption.className = "himind-save-caption";
@@ -227,6 +260,8 @@
   function setState(button, state) {
     const next = STATES[state] ? state : "default";
     if (button.dataset.state === next) return;
+    // 刚存好、刚没存上的弹一下；一打开就存过的不弹
+    button.toggleAttribute("data-fresh", button.dataset.state === "loading" && next !== "default");
     button.dataset.state = next;
     button.setAttribute("aria-label", STATES[next]);
     button.setAttribute("aria-busy", String(next === "loading"));
@@ -249,7 +284,7 @@
   }
 
   function create(id, { large = false, inline = false, tight = false, cell = false, tonal = false, round = false, dot = false, row = false,
-    cover = false, card = false, foot = false, root = null, label = null, dark = false, caption = null, onActivate }) {
+    cover = false, card = false, foot = false, outline = false, root = null, label = null, dark = false, caption = null, onActivate }) {
     if (root) adopt(root);
     else installStyle();
     const button = document.createElement("button");
@@ -267,6 +302,7 @@
     else if (cover) button.dataset.place = "cover";
     else if (card) button.dataset.place = "card";
     else if (foot) button.dataset.place = "foot";
+    else if (outline) button.dataset.place = "outline";
     if (row || card || foot) button.dataset.label = CAPTION;
     if (dot) {
       button.dataset.himindTipSide = "left";
@@ -275,6 +311,7 @@
     }
     if (tonal && label) button.dataset.label = label;
     if (inline === "share") button.dataset.line = "share";
+    if (outline === "column") button.dataset.line = "column";
     if (dark) button.dataset.tone = "dark";
     if (caption === "below" || caption === "after") button.dataset.caption = caption;
     button.addEventListener("click", (event) => {

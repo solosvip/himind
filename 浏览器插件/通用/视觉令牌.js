@@ -137,6 +137,20 @@
     footIconGap: "4px",
     footTextSize: "13px",
 
+    // Instagram（Instagram这条线第 05 张，2026-12-24 用户在小样里选的 A「收藏旁边」和格子上「放」；2026-12-24 在登录以后的首页、点开的帖子、
+    // 整屏短视频三种真页面上量的）：和赞、评论、书签那几颗一样，24 的线条图标、线粗 2，不带底色不写字；颜色现量书签的，深色时跟着换。
+    insIconSize: 24, // px，算位置也用。
+    insReach: "-8px", // 能点的地方四周各大 8px，和它自己那几颗的 40 一样。
+    insGap: 16, // 离书签（px，算位置用）：点开的帖子里那几颗图标之间就是 16。
+    insColumnGap: 20, // 整屏短视频右边那一列，每一项之间（px，算位置用）。
+    insInk: "#0C1014", // 量不到书签的颜色时用。
+    insInkSoft: "#6A717A", // 指上去变灰。
+    insInkSoftDark: "#A0A7B0",
+    insTrack: ".18", // 转圈的底环：图标颜色的淡色。
+    insSaved: "#0095F6", // Instagram 的蓝。
+    insFailed: "#FF3040", // Instagram 的红，赞过的心就是它。
+    insPop: ".32s cubic-bezier(.2, 1.4, .4, 1)", // 存好、没存上那一下弹出来。
+
     // 悬停说明：照推特自己的黑色小胶囊。
     tipBackground: "rgba(0, 0, 0, .8)",
     tipText: "#FFFFFF",

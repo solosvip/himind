@@ -26,10 +26,10 @@ describe('收集页那张总表', () => {
     expect(sourceDesc('ins', off)).toBe('视频地址几天后失效，届时无法播放');
   });
 
-  it('还不能存的来源、正式版里还没露出来的来源不列（防：设置里有 Instagram，网页上却没有按钮）；检查里全列', () => {
+  it('名单里没有、还不能存的来源不列（防：设置里多出一行，网页上却没有按钮）；接上的都列，Instagram 也在', () => {
     const one = (id: string) => ({ id, images: false, videos: false });
     const listed = (preview: boolean) => listedSources([one('x'), one('ins'), one('podcast'), one('web')], preview).map((source) => source.id);
-    expect(listed(false)).toEqual(['x', 'web']);
+    expect(listed(false)).toEqual(['x', 'ins', 'web']);
     expect(listed(true)).toEqual(['x', 'ins', 'web']);
   });
 });

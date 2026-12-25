@@ -8,6 +8,7 @@ enum PageButton {
     /// （哔哩哔哩的视频、番剧、课程、直播、专栏、动态页不放，首页、收藏夹这些页照放）
     static let excluded: Set<String> = [
         "x.com/", "twitter.com/", "mp.weixin.qq.com/", "www.xiaohongshu.com/", "www.douyin.com/", "www.youtube.com/", "www.reddit.com/",
+        "www.instagram.com/",
         "www.bilibili.com/video/", "www.bilibili.com/bangumi/", "www.bilibili.com/cheese/", "live.bilibili.com/",
         "www.bilibili.com/opus/", "www.bilibili.com/read/cv",
         "localhost/", "127.0.0.1/", "[::1]/",

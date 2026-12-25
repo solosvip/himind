@@ -8,11 +8,11 @@
 # 新原型的「文档标题和行内代码」是 MD 文件的（第 33 张）、「目录」是知识库条目的（第 34 张），跟着那两张改写。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 
-# —— 没接上的来源在正式版里藏着
+# —— 接上的来源在正式版里都露出来
 open_shell "?sources=all&live&photos=3"
 expect "照正式版的样子（?live）：X 的列表照常" "$S.rows().length > 0"
-sources_live='["x","reddit","youtube","wechat","xhs","douyin","bili","video","image","web","file"]'
-expect "后台收着公众号、Reddit、YouTube、网页、小红书、抖音、哔哩哔哩、Instagram、视频、图片、文件，侧栏只列接上的（没接上的 Instagram 不露）" \
+sources_live='["x","reddit","ins","youtube","wechat","xhs","douyin","bili","video","image","web","file"]'
+expect "后台收着公众号、Reddit、YouTube、网页、小红书、抖音、哔哩哔哩、Instagram、视频、图片、文件，侧栏照名单的顺序都列出来（Instagram 是 Instagram这条线第 05 张接上的）" \
   "JSON.stringify($S.sources()) === '$sources_live'"
 ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
 palette_type="(text) => { const el = document.querySelector('.command-input'); \
@@ -25,8 +25,8 @@ expect "⌘K 里打 rd：有「Reddit」（Reddit这条线第 02 张接上了；
 ab eval "($palette_type)('wy')" >/dev/null
 expect "⌘K 里打 wy：有「网页」（网页这条线第 02 张接上了；防：接上了还当藏着的，⌘K 去不了）" "($palette_has)('网页')"
 ab eval "($palette_type)('ins')" >/dev/null
-expect "⌘K 里打 ins：没有「Instagram」（藏着的来源去不了；「在全部内容中搜索」那一行出来了，说明打的字已经认过）" \
-  "($palette_has)('在全部内容中搜索「ins」') && !($palette_has)('Instagram')"
+expect "⌘K 里打 ins：有「Instagram」（防：接上了还当藏着的，⌘K 去不了）" \
+  "($palette_has)('Instagram')"
 ab press Escape >/dev/null
 ab open "http://127.0.0.1:$port/web/index.html?sources=all&live#" >/dev/null
 

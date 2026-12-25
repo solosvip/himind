@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "himind 保存一切",
-  "version": "0.7.16",
-  "description": "将页面已加载的推文、公众号文章、小红书笔记、抖音视频、YouTube 视频、哔哩哔哩视频和图文、Reddit 帖子、GitHub 项目、其他网站的网页发送至本机 himind。",
+  "version": "0.7.17",
+  "description": "将页面已加载的推文、公众号文章、小红书笔记、抖音视频、YouTube 视频、哔哩哔哩视频和图文、Reddit 帖子、Instagram 帖子、GitHub 项目、其他网站的网页发送至本机 himind。",
   "icons": {
     "16": "图标/16.png",
     "32": "图标/32.png",
@@ -166,6 +166,27 @@
       "run_at": "document_end"
     },
     {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["平台/Instagram/认编号.js", "平台/Instagram/页面数据.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": [
+        "通用/协议.js",
+        "通用/视觉令牌.js",
+        "通用/悬停说明.js",
+        "通用/提示气泡.js",
+        "通用/保存按钮.js",
+        "通用/保存流程.js",
+        "平台/Instagram/认编号.js",
+        "平台/Instagram/帖子数据.js",
+        "平台/Instagram/帖子保存界面.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
       "matches": ["https://github.com/*"],
       "js": ["平台/GitHub/项目.js"],
       "run_at": "document_idle"
@@ -181,6 +202,7 @@
         "https://www.douyin.com/*",
         "https://www.youtube.com/*",
         "https://www.reddit.com/*",
+        "https://www.instagram.com/*",
         "https://www.bilibili.com/video/*",
         "https://www.bilibili.com/bangumi/*",
         "https://www.bilibili.com/cheese/*",
