@@ -7,4 +7,8 @@ const TEXT: Record<Uncaptioned, string> = {
   unopened: '保存时未打开视频页，未获取到字幕。打开视频重新抓取可补上字幕。',
 };
 
-export const uncaptionedText = (why: Uncaptioned | null): string | null => (why ? TEXT[why] : null);
+/** 多集的只有存的时候在看的那一集带得来字幕 */
+const EPISODE_UNOPENED = '保存时未打开这一集，未获取到字幕。打开这一集重新抓取可补上字幕。';
+
+export const uncaptionedText = (why: Uncaptioned | null, episodes = false): string | null =>
+  why ? (why === 'unopened' && episodes ? EPISODE_UNOPENED : TEXT[why]) : null;

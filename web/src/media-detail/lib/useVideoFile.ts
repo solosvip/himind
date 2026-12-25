@@ -16,8 +16,9 @@ export interface VideoFile {
   onContextMenu(event: MouseEvent<HTMLElement>): void;
 }
 
-/** file 是详情给的（本机的文件、资料库没记的是 null，这时也回 null：菜单照旧没有这几项） */
-export function useVideoFile(shell: Shell, item: Item, file: MediaFile | null): VideoFile | null {
+/** file 是详情给的（本机的文件、资料库没记的是 null，这时也回 null：菜单照旧没有这几项）；
+ *  episode：多集的是第几集、一共几集，导出来的名字带上第几集 */
+export function useVideoFile(shell: Shell, item: Item, file: MediaFile | null, episode: { page: number; total: number } | null = null): VideoFile | null {
   const one = file ? { item: item.id, name: file.name } : undefined;
   const [state, setState] = useFileState(shell, one, file?.state ?? 'remote');
   if (!one) return null;
@@ -32,7 +33,10 @@ export function useVideoFile(shell: Shell, item: Item, file: MediaFile | null): 
         if (removed) setState('remote');
       }),
     // 只记了一档，几 p 写 0（后台不看它）；名字照作者和发布日期起，和小红书视频笔记的一样
-    exportTo: () => exportVideo(item.id, { file: one.name, lines: 0, name: saveName(item.authorHandle, item.publishedAt, 1, 1, '视频') }),
+    exportTo: () => {
+      const name = saveName(item.authorHandle, item.publishedAt, episode?.page ?? 1, episode?.total ?? 1, '视频');
+      exportVideo(item.id, { file: one.name, lines: 0, name });
+    },
   };
   return {
     state,

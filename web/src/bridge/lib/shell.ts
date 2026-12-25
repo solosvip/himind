@@ -156,7 +156,10 @@ export interface Shell extends LocalFilesApi {
   /** 一条图文的详情（第 32 张工单，noteProtocol.ts）：全部的图、正文、存下的评论 */
   note(id: number): Promise<Result<Note>>;
   /** 一条视频、文件的详情（第 33 张工单，mediaProtocol.ts）：视频的简介和文字稿、PDF 的页、MD 的全文 */
-  media(id: number): Promise<Result<MediaDetail>>;
+  /** part：多集的哔哩哔哩视频要看第几集，不写是存的时候在看的 */
+  media(id: number, part?: number | null): Promise<Result<MediaDetail>>;
+  /** 哔哩哔哩官方播放器的地址（检查里换成本机摆着的假页面，不连外网） */
+  playerAddress(address: string): string;
   filing: FilingApi; // 自动放分类没问通的（filingProtocol.ts）
   /** 在访达中显示一条收藏、选中它的 内容.md（公众号这条线第 21 张）：只给编号，外框问后台在哪；挪走了、只存了链接、后台没开 message 说为什么 */
   revealItem(id: number): Promise<Result<{ path: string }>>;
@@ -393,9 +396,10 @@ export function createShell(transport: Transport): WindowShell {
     note(id) {
       return get(NOTE_PATH, [`id=${id}`], parseNote, '图文的详情');
     },
-    media(id) {
-      return get(MEDIA_PATH, [`id=${id}`], parseMedia, '视频、文件的详情');
+    media(id, part = null) {
+      return get(MEDIA_PATH, [`id=${id}`, ...(part === null ? [] : [`part=${part}`])], parseMedia, '视频、文件的详情');
     },
+    playerAddress: (address) => transport.playerAddress?.(address) ?? address,
     filing: filingApi({ get, send }),
     ...localFilesApi({
       get,

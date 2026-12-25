@@ -1,0 +1,109 @@
+/* 多集的视频那一列（Episodes，哔哩哔哩这条线第 07 张） */
+.eps { margin-top: var(--sp-20); }
+.eps-head { display: flex; align-items: center; gap: var(--sp-8); height: var(--h-control-in); }
+.eps-h { flex: none; margin: 0; font: var(--type-body-strong); white-space: nowrap; color: var(--c-text); }
+.eps-facts {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--type-ui);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-2);
+}
+.eps-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-4);
+  height: var(--h-btn-sm);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  font: var(--type-ui);
+  white-space: nowrap;
+  color: var(--c-text-2);
+  transition: color var(--dur-fast);
+}
+.eps-all:hover { color: var(--c-text); }
+.eps-all .icon { transition: transform var(--dur-layout) var(--ease-layout); }
+.eps[data-all] .eps-all .icon { transform: rotate(180deg); }
+
+/* 收着只露五行，正在看的在第二行；展开、换一集都是同一列在走。左右各伸出去一截，行里的字和标题左边对齐 */
+.eps-box {
+  height: calc(var(--count) * var(--episode-h));
+  margin: 0 calc(-1 * var(--sp-12));
+  overflow: hidden;
+  transition: height var(--dur-layout) var(--ease-layout);
+}
+.eps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform: translateY(calc(var(--first) * -1 * var(--episode-h)));
+  transition: transform var(--dur-layout) var(--ease-layout);
+}
+.ep {
+  display: grid;
+  grid-template-columns: minmax(var(--sp-20), auto) minmax(0, 1fr) auto var(--sp-16);
+  align-items: center;
+  column-gap: var(--sp-12);
+  width: 100%;
+  height: var(--episode-h);
+  padding: 0 var(--sp-12);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  text-align: left;
+  color: var(--c-text);
+  cursor: default;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+/* 这一列裁掉伸出去的，焦点框画在行里面 */
+.ep.part-focus:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+.ep:hover { background: var(--c-hover); }
+.ep[aria-current='true'] { background: var(--c-fill); }
+
+.ep-n { display: grid; align-items: center; justify-items: start; font: var(--type-ui); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.ep-n > * { grid-area: 1 / 1; }
+.ep-num { transition: color var(--dur-fast), opacity var(--dur-fast); }
+.ep:hover .ep-num { color: var(--c-accent); }
+.ep-t { overflow: hidden; font: var(--type-body); text-overflow: ellipsis; white-space: nowrap; transition: color var(--dur-fast); }
+.ep[aria-current='true'] .ep-t { font: var(--type-body-strong); }
+.ep-d { font: var(--type-ui); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.ep-s { display: grid; place-items: center; width: var(--sp-16); height: var(--sp-16); color: var(--c-icon); }
+.ep-s .status-mark { width: var(--sp-16); height: var(--sp-16); }
+
+/* 没下到本机的字退成灰的，指着时回到黑的 */
+.ep:not([data-state='done']) .ep-t { color: var(--c-text-2); }
+.ep:is([data-state='remote'], [data-state='failed']):hover .ep-t { color: var(--c-text); }
+.ep:is([data-state='remote'], [data-state='failed']):hover .ep-s { color: var(--c-accent); }
+.ep[data-state='failed'] .ep-d { color: var(--c-danger-text); }
+
+/* 正在放：编号换成三根跳动的短条 */
+.ep-bars { display: flex; align-items: flex-end; gap: var(--sp-2); width: var(--sp-12); height: var(--sp-12); opacity: 0; transition: opacity var(--dur-fast); }
+.ep-bars i {
+  flex: 1;
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+  transform: scaleY(.34);
+  transform-origin: bottom;
+  animation: ep-bar calc(var(--dur-breathe) * .64) ease-in-out infinite alternate paused;
+}
+.ep-bars i:nth-child(2) { animation-duration: calc(var(--dur-breathe) * .46); }
+.ep-bars i:nth-child(3) { animation-duration: calc(var(--dur-breathe) * .56); }
+@keyframes ep-bar { to { transform: scaleY(1); } }
+.ep[data-playing] .ep-bars { opacity: 1; }
+.ep[data-playing] .ep-bars i { animation-play-state: running; }
+.ep[data-playing] .ep-num { opacity: 0; }
+.eps + .vd-sum { margin-top: var(--sp-16); }
+
+/* 减少动态效果：三根短条停着，一高一低，照样看得出在放 */
+@media (prefers-reduced-motion: reduce) {
+  .ep-bars i { animation: none; }
+  .ep-bars i:nth-child(2) { transform: none; }
+  .ep-bars i:nth-child(3) { transform: scaleY(.6); }
+}

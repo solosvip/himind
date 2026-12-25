@@ -139,6 +139,8 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     const article = hooks.article(id);
     if (article.length) return article as unknown as WireVideo[];
     const media = hooks.media(id);
+    // 多集的哔哩哔哩视频：每一集各转各的
+    if (Array.isArray(media?.parts)) return media.parts as WireVideo[];
     if (media?.kind === 'video' && typeof media.file === 'string') return [media as unknown as WireVideo];
     const video = hooks.note(id)?.video as Wire | undefined;
     return typeof video?.file === 'string' ? [video as unknown as WireVideo] : [];

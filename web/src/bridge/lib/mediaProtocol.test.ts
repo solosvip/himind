@@ -47,6 +47,11 @@ test('抖音的视频详情：简介照原样分行、能放的地址、画面�
     lines: [],
     play: 'https://www.douyin.com/aweme/v1/play/?video_id=v0200fg10000fake0000000000000001',
     embed: null,
+    player: null,
+    progress: null,
+    page: null,
+    parts: [],
+    counts: null,
     ratio: { width: 1080, height: 1920 },
     file: { name: '2.mp4', state: 'remote', error: null },
     backup: null,
@@ -70,6 +75,31 @@ test('哔哩哔哩没带来字幕的原因、这一集自己的地址（哔哩�
   for (const uncaptioned of ['unread', 'unopened']) expect(parseMedia({ ...samples.biliMediaUncaptioned, uncaptioned })).toMatchObject({ uncaptioned });
   expect(parseMedia({ ...samples.biliMediaUncaptioned, uncaptioned: 'none' })).toBeNull();
   expect(parseMedia({ ...samples.biliMediaUncaptioned, link: 'javascript:alert(1)' })).toBeNull();
+});
+
+test('多集的哔哩哔哩视频（哔哩哔哩这条线第 07 张）：看的是第几集、每一集下没下和下到几成、点封面马上放的地址、几个数（防：选集出不来，点了没下的一集不知道下到哪了）', () => {
+  const media = parseMedia(samples.biliMediaParts);
+  expect(media).toMatchObject({
+    page: 2, progress: 34, file: { name: '2.mp4', state: 'pending' }, counts: { views: 5000, likes: 300, coins: 100, favorites: 200 },
+    player: 'https://player.bilibili.com/player.html?bvid=BV1Fake00002&p=2&autoplay=1&danmaku=0',
+  });
+  expect(media?.kind === 'video' && media.parts).toEqual([
+    { page: 1, title: '认识刨子', file: '1.mp4', seconds: 500, state: 'done', error: null, progress: null },
+    { page: 2, title: '磨刨刀', file: '2.mp4', seconds: 750, state: 'pending', error: null, progress: 34 },
+    { page: 3, title: '刨第一块板', file: '3.mp4', seconds: null, state: 'failed', error: '无法连接网络', progress: null },
+    { page: 4, title: '收尾', file: '4.mp4', seconds: 620, state: 'remote', error: null, progress: null },
+  ]);
+  expect(parseMedia({ ...samples.biliMediaParts, counts: { views: 5000 } }))
+    .toMatchObject({ counts: { views: 5000, likes: null, coins: null, favorites: null } });
+});
+
+test('马上放的地址只认哔哩哔哩官方播放器那一页，别的地址、写坏了的一集整条读不懂（防：嵌进窗口的框去了别的网页）', () => {
+  for (const player of ['https://player.bilibili.com.example.com/player.html?bvid=x', 'http://player.bilibili.com/player.html?bvid=x', 'javascript:alert(1)']) {
+    expect(parseMedia({ ...samples.biliMediaParts, player }), player).toBeNull();
+  }
+  expect(parseMedia({ ...samples.biliMediaParts, parts: [{ page: 1, title: '认识刨子', state: 'done' }] })).toBeNull();
+  expect(parseMedia({ ...samples.biliMediaParts, progress: 101 })).toBeNull();
+  expect(parseMedia({ ...samples.biliMediaParts, counts: { views: '5000' } })).toBeNull();
 });
 
 test('YouTube 的视频详情（YouTube这条线第 05 张）：放的地址是空字，读成 null；嵌着放的是本机中转页；文件是视频编号；文字稿带是哪种字幕（防：空地址整条读不懂，详情说读不出简介）', () => {

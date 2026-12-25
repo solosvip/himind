@@ -27,19 +27,21 @@ import Testing
         func stop() { server.withLock { $0?.stop() } }
     }
 
-    private static func fetch(_ urls: [URL]) async throws -> Data {
+    private static func fetch(_ urls: [URL], heard: @Sendable (Double) -> Void = { _ in }) async throws -> Data {
         let file = TestTemp.root.appending(path: "himind-ranged-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: file) }
         let session = URLSession(configuration: Downloads.offlineNetwork)
-        try await RangedFile(session: session, referer: "https://www.bilibili.com/", piece: 1000).fetch(urls, to: file)
+        try await RangedFile(session: session, referer: "https://www.bilibili.com/", piece: 1000).fetch(urls, to: file, heard: heard)
         return try Data(contentsOf: file)
     }
 
-    @Test("一段段要、接起来和原来一样") func pieces() async throws {
+    @Test("一段段要、接起来和原来一样；下完一段报一回下了几成") func pieces() async throws {
         let server = try Server { _, range, _ in FakeBiliServer.part(of: Self.whole, range) }
         defer { server.stop() }
-        #expect(try await Self.fetch([server.url("/a")]) == Self.whole)
+        let heard = Mutex<[Double]>([])
+        #expect(try await Self.fetch([server.url("/a")]) { share in heard.withLock { $0.append(share) } } == Self.whole)
         #expect(server.asked.withLock { $0 } == ["/a bytes=0-999", "/a bytes=1000-1999", "/a bytes=2000-2999"])
+        #expect(heard.withLock { $0 } == [0.4, 0.8, 1])
     }
 
     @Test("下到一半这台不给了：换下一台，从断的地方接着要") func switches() async throws {

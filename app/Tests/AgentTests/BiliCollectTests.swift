@@ -179,8 +179,11 @@ import Testing
         let video = try #require(ids.first { $0[1] == .text("BV1Fake00001") }?[0].integer)
         let opus = try #require(ids.first { $0[1] != .text("BV1Fake00001") }?[0].integer)
         let reply = try JSONDecoder().decode(MediaDetail.Video.self, from: try await agent.get("\(MediaDetail.path)?id=\(video)").data)
-        #expect(reply == MediaDetail.Video(id: video, summary: "第一次拍 *星轨*，\n在山顶守了一整夜。", play: "",
-                                           ratio: .init(width: 3840, height: 2160), file: "1.mp4", state: .remote))
+        var wanted = MediaDetail.Video(id: video, summary: "第一次拍 *星轨*，\n在山顶守了一整夜。", play: "",
+                                       ratio: .init(width: 3840, height: 2160), file: "1.mp4", state: .remote)
+        wanted.player = "https://player.bilibili.com/player.html?bvid=BV1Fake00001&p=1&autoplay=1&danmaku=0"
+        wanted.counts = .init(views: 123_456, likes: 8000, coins: 2000, favorites: 3000)
+        #expect(reply == wanted, "只有一集的不写有哪几集：\(reply)")
         #expect(try await agent.get("\(MediaDetail.path)?id=\(opus)").status == 404)
         #expect(try await agent.get("\(NoteAPI.path)?id=\(video)").status == 404)
         let note = try NoteAPI.Reply.decoded(try await agent.get("\(NoteAPI.path)?id=\(opus)").data)

@@ -2,7 +2,7 @@
 export { connectShell } from './lib/connect';
 export { MAX_LIMIT } from './lib/protocol';
 export type { ArticleFacts, Command, Counts, FileFacts, Item, Media, MenuState, NoteFacts, Page, Rect, Stats, VideoFacts } from './lib/protocol';
-export type { MediaDetail, MediaFile, TranscriptLine, Uncaptioned } from './lib/mediaProtocol';
+export type { MediaDetail, MediaFile, TranscriptLine, Uncaptioned, VideoCounts, VideoPart } from './lib/mediaProtocol';
 export type { KnowledgeApi } from './lib/knowledge/api';
 export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse } from './lib/knowledge/entry';
 export type { Field, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledge/entry';

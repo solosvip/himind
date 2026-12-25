@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>假的哔哩哔哩播放器</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101014; color: #f1f1f1; font: 14px/20px -apple-system, sans-serif; }
+  body { display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<p id="said"></p>
+<script>
+  // 检查用的假播放器（哔哩哔哩这条线第 07 张；真的是 player.bilibili.com/player.html）：不连外网，写着叫它放哪一条、第几集、从第几秒。
+  // 真的那个也什么都不和窗口说，窗口只知道它载入好了。
+  const asked = new URLSearchParams(location.search);
+  document.getElementById('said').textContent = `${asked.get('bvid')} 第 ${asked.get('p')} 集，从第 ${asked.get('t') ?? 0} 秒`;
+</script>
+</body>
+</html>

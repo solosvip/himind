@@ -48,7 +48,8 @@ struct WindowRoutes: Sendable {
             case MediaDetail.path:
                 let id = try Self.id(request.query, "id")
                 if let document = try await library.document(id) { return .encoded(document) }
-                guard var video = try await library.media(id) else { return .rejected("没有这一条视频或文件", status: 404) }
+                let part = try request.query["part"].map { _ in Int(try Self.id(request.query, "part")) }
+                guard var video = try await library.media(id, part: part) else { return .rejected("没有这一条视频或文件", status: 404) }
                 video.embed = video.embed.flatMap { path in port?.value.map { "http://127.0.0.1:\($0)" + path } }
                 return .encoded(video)
             case SemanticAPI.path: return try await meaning(request.query)

@@ -21,5 +21,8 @@ export const fakeLiveAddress = (address: string) => new URL(`../pages/web-live.h
 /** YouTube 的中转页（YouTube这条线第 05 张）：检查里摆着一份假的（不连 YouTube，照真中转页说话），每个 YouTube 视频都指向它 */
 export const fakeYouTubeEmbed = (video: string) => new URL(`../pages/youtube-relay.html?v=${encodeURIComponent(video)}`, location.href).href;
 
+/** 哔哩哔哩官方的播放器（哔哩哔哩这条线第 07 张）：检查里摆着一份假的，画着叫它放什么 */
+export const fakeBiliPlayer = (address: string) => new URL(`../pages/bili-player.html${new URL(address).search}`, location.href).href;
+
 /** 假原版里的图摆在它旁边的「图片」文件夹里，窗口原样读得到；别处的不认 */
 export const fakePageImage = (_id: number, src: string) => (src.startsWith(new URL('../pages/图片/', location.href).href) ? src : null);

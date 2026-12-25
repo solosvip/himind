@@ -66,6 +66,8 @@ actor Library {
     nonisolated let findingBell = Bell()
     /// 找一遍正等着接口缓过来（CategoryFinder 等的时候写上，接着问时擦掉）：在找的那几行带上它，窗口写「稍后自动继续」
     var findWaiting: FindAPI.Waiting?
+    /// 正在下的哔哩哔哩视频下到几成（哔哩哔哩这条线第 07 张）
+    nonisolated let biliProgress = BiliProgress()
     /// 能撤的操作怎么改回去（Library+Undo.swift，第 15 张工单）
     var undoLog = UndoLog()
     /// 彻底删除拖进来的文件时在后台算校验值、真删的那件活（Library+DiscardLocal.swift）

@@ -19,6 +19,7 @@ extension Library {
     }
 
     func downloadMedia(_ target: MediaAPI.Target) throws -> MediaAPI.State {
+        if let id = target.ids.first, let part = try unfiledBiliPart(item: id, file: target.file) { try file(part, item: id) }
         try known(target)
         let items = try countingBackfill { try database.singles.queue(target, slowly: target.ids.count > 1, at: now()) }
         for item in items { relinkContents(item: item) }

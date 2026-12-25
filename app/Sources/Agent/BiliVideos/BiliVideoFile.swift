@@ -53,8 +53,8 @@ struct BiliVideoFile: Sendable {
         await tools.startDownload()
     }
 
-    /// 下好的一个 mp4，在临时文件夹里，用完由叫的地方删；seconds 是页面上写的多长，不知道是 nil
-    func fetch(_ part: BiliPart, seconds: Int?) async throws -> URL {
+    /// 下好的一个 mp4，在临时文件夹里，用完由叫的地方删；seconds 是页面上写的多长，不知道是 nil；heard 收到下了几成
+    func fetch(_ part: BiliPart, seconds: Int?, heard: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
         let work = Scratch.path("哔哩哔哩")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
@@ -62,7 +62,7 @@ struct BiliVideoFile: Sendable {
         if let play = await plays.play(for: part), !(play.limited && hasTool) {
             var made: URL?
             do {
-                made = try await join(try await straight(play, in: work))
+                made = try await join(try await straight(play, in: work, heard: heard))
             } catch let failure as Failure where failure.kind != .retryLater {
                 await plays.drop(part)
                 AgentLog.write("\(part.address) 照网页给的地址没下成，换下载工具：\(failure)")
@@ -71,7 +71,7 @@ struct BiliVideoFile: Sendable {
             if let made { return try await whole(made, seconds: seconds) }
         }
         guard await tools.coming else { throw Failure(description: Self.noTool) }
-        let folder = try await turns.run { try await byTool(part, Self.choice, in: work) }
+        let folder = try await turns.run { try await byTool(part, Self.choice, in: work, heard: heard) }
         guard let picture = Self.file("picture", in: folder) else { throw Failure(description: "视频下载工具没能下载画面") }
         return try await whole(try await join(Made(picture: picture, sound: Self.file("sound", in: folder))), seconds: seconds)
     }
@@ -101,25 +101,26 @@ struct BiliVideoFile: Sendable {
         let sound: URL?
     }
 
-    private func straight(_ play: BiliPlays.Play, in work: URL) async throws -> Made {
+    private func straight(_ play: BiliPlays.Play, in work: URL, heard: @escaping @Sendable (Double) -> Void) async throws -> Made {
         let picture = work.appending(path: "画面.mp4"), sound = work.appending(path: "声音.mp4")
-        try await ranged.fetch(play.picture, to: picture)
+        try await ranged.fetch(play.picture, to: picture) { heard(BiliShares.picture($0)) }
         guard !play.sound.isEmpty else { return Made(picture: picture, sound: nil) }
-        try await ranged.fetch(play.sound, to: sound)
+        try await ranged.fetch(play.sound, to: sound) { heard(BiliShares.sound($0)) }
         return Made(picture: picture, sound: sound)
     }
 
-    /// 回下好的那个文件夹：picture.mp4 是有画面的，sound.mp4 是只有声音的，照 choice 可能只有一样
-    private func byTool(_ part: BiliPart, _ choice: [String], in work: URL, onProgress: @escaping @Sendable (Double) async -> Void = { _ in })
-        async throws -> URL {
+    /// 回下好的那个文件夹：picture.mp4 是有画面的，sound.mp4 是只有声音的，照 choice 可能只有一样。
+    /// onProgress 是先下工具时下到几成，heard 是视频下了几成
+    private func byTool(_ part: BiliPart, _ choice: [String], in work: URL, onProgress: @escaping @Sendable (Double) async -> Void = { _ in },
+                        heard: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
         var paths: YouTubeTools.Paths
         do { paths = try await tools.prepare(onProgress: onProgress) } catch let rejection as Rejection { throw Failure(description: rejection.message) }
         var renewed = false
         while true {
             let folder = work.appending(path: "工具-\(renewed ? 2 : 1)", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let target = folder.path + "/%(height&picture|sound)s.mp4"
-            let said = await YtDlp.run(paths, choice + ["-o", target], page: part.address, in: folder) { _ in }
+            let target = folder.path + "/%(height&picture|sound)s.mp4", shares = BiliShares()
+            let said = await YtDlp.run(paths, choice + ["-o", target], page: part.address, in: folder) { heard(shares.next($0)) }
             try Task.checkCancellation()
             if said.status == 0, ["picture", "sound"].contains(where: { Self.file($0, in: folder) != nil }) { return folder }
             if said.stopped == .timeout { throw Failure(description: "下载超时", kind: .retryLater) }

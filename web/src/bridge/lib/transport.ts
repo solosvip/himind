@@ -17,6 +17,8 @@ export interface Transport {
   pageAddress?(id: number): string;
   /** 会动的网页从哪放（只有检查里的假外框另给，指向检查里的假网页；正式版是 himind-live://…） */
   liveAddress?(address: string): string;
+  /** 哔哩哔哩官方播放器的地址（只有检查里的假外框另给，指向检查里的假页面） */
+  playerAddress?(address: string): string;
   /** 公众号原版里一段视频的播放地址（只有检查里的假外框另给：检查当场录的一小段；正式版是 himind://files/wxvideo/…） */
   wechatVideoAddress?(id: number, video: string): string;
   /** 原版里的图在窗口里读哪个地址（只有检查里的假外框另给：假原版旁边摆着的图原样读） */

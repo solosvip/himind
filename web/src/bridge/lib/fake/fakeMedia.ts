@@ -2,6 +2,8 @@
 // 后台还不收视频和文件，这份只在检查里用（docs/adr/0007）。
 // 拖进窗口的文件（take）照收进来的样子编一条：MD 读出全文（摘要网页那边按 Obsidian 的写法取好了一起给）；PDF、视频给一个只在这次打开的页面里能用的地址（不存盘、不上传），
 // 视频的时长、画面比例由浏览器读出来再补上（读完说这一条变了）。
+// 多集的哔哩哔哩视频（哔哩哔哩这条线第 07 张）：检查放的那份详情写 parts，每一集带着自己的文字稿（transcript）、下好以后放哪个地址（clip）；
+// 窗口要第几集（part），这里照那一集的样子拼（episode），没写就是详情里写的那一集。
 import { MEDIA_PATH } from '../mediaProtocol';
 import type { WireItem } from '../protocol';
 import type { FakeDropped } from './fakeLocalFiles';
@@ -30,6 +32,19 @@ export const clockText = (seconds: number) => {
   return h ? `${h}:${two(m)}:${two(t % 60)}` : `${m}:${two(t % 60)}`;
 };
 
+type WirePart = Record<string, unknown> & { page: number };
+
+/** 多集的：照要看的那一集拼成一份，地址里的第几集跟着换；只有一集的原样 */
+export function episode(one: WireMedia, asked: number | null): WireMedia {
+  const parts = Array.isArray(one.parts) ? (one.parts as WirePart[]) : [];
+  const part = parts.find((each) => each.page === asked) ?? parts.find((each) => each.page === one.page);
+  if (!part) return one;
+  const { title: _, seconds: __, page, ...own } = part;
+  const at = (address: unknown) => (typeof address === 'string' ? { address: address.replace(/([?&]p=)\d+/, `$1${page}`) } : null);
+  const [player, link] = [at(one.player), at(one.link)];
+  return { ...one, ...own, page, ...(player && { player: player.address }), ...(link && { link: link.address }) };
+}
+
 export function fakeMedia(): FakeMedia {
   let details = new Map<number, WireMedia>();
   return {
@@ -44,7 +59,8 @@ export function fakeMedia(): FakeMedia {
       if (path !== MEDIA_PATH) return null;
       if (method !== 'GET') return { status: 405, body: { error: `${path} 不收 ${method}` } };
       const one = details.get(Number(params.get('id')));
-      return one ? { status: 200, body: one } : { status: 404, body: { error: '没有这一条' } };
+      const part = params.get('part');
+      return one ? { status: 200, body: episode(one, part === null ? null : Number(part)) } : { status: 404, body: { error: '没有这一条' } };
     },
     async take({ file, kind, summary = '' }, id, now, later) {
       const name = file.name;

@@ -34,7 +34,7 @@ export interface VideoPlayerProps {
   menu?(): readonly MenuEntry[];
   /** 要拿到 <video> 的（跳到几秒、换地址时记住放到哪） */
   video?: RefObject<HTMLVideoElement | null>;
-  events?: Pick<VideoHTMLAttributes<HTMLVideoElement>, 'onError' | 'onPause' | 'onLoadedMetadata'>;
+  events?: Pick<VideoHTMLAttributes<HTMLVideoElement>, 'onError' | 'onPlay' | 'onPause' | 'onLoadedMetadata'>;
   onContextMenu?(event: MouseEvent<HTMLElement>): void;
   /** 视频/ 里的文件名：文字稿的时间线照它找到这个播放器（playFrom） */
   file?: string;
@@ -141,6 +141,7 @@ export function VideoPlayer({ src, startAt = null, poster, from = 'anywhere', la
             remember(event);
             setStarted(true);
             startedPlaying(event.currentTarget);
+            events?.onPlay?.(event);
           }}
           onPause={(event) => {
             remember(event);
