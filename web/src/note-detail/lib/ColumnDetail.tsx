@@ -23,10 +23,41 @@ export interface ColumnDetailProps {
 }
 
 export function ColumnDetail({ item, note, body, shell, onAuthor, restore }: ColumnDetailProps) {
+  return (
+    <article className="reading note-column" data-phase="ready">
+      <ReadingHead
+        author={{ avatar: item.avatar, name: item.authorName, seed: item.authorHandle }}
+        onAuthor={onAuthor}
+        facts={['专栏', `收藏于 ${dateText(item.savedAt, new Date())}`, note.text && `约 ${readingMinutes(note.text)} 分钟读完`].filter(Boolean)}
+        title={item.note?.title ?? item.lead}
+      />
+      <ColumnBody body={body} images={note.images} by={item.authorHandle} at={item.publishedAt} shell={shell} restore={restore} />
+      <NoteComments
+        comments={note.comments}
+        total={note.total}
+        author={{ name: item.authorName, avatar: item.avatar, seed: item.authorHandle, mark: 'UP 主' }}
+        shell={shell}
+        restore={restore}
+      />
+    </article>
+  );
+}
+
+export interface ColumnBodyProps {
+  body: string;
+  images: readonly NoteImage[];
+  /** 谁在哪天发的：存图时的名字照它起 */
+  by: string;
+  at: Date | null;
+  shell: Shell;
+  restore: NoteRestore;
+}
+
+/** 照原来先后排的正文，图夹在段落中间：专栏自己和转发的动态里框着的专栏（ForwardNote）共用 */
+export function ColumnBody({ body, images, by, at, shell, restore }: ColumnBodyProps) {
   const doc = useMemo(() => parseMarkdown(body), [body]);
   const links = useMemo(() => articleLinks(shell), [shell]);
-  const { images } = note;
-  const list = () => images.map((one, k) => viewImage(one, saveName(item.authorHandle, item.publishedAt, k + 1, images.length), restore));
+  const list = () => images.map((one, k) => viewImage(one, saveName(by, at, k + 1, images.length), restore));
   const image = (src: string) => {
     const k = images.findIndex((one) => one.src === src);
     const one = images[k];
@@ -41,24 +72,7 @@ export function ColumnDetail({ item, note, body, shell, onAuthor, restore }: Col
       />
     );
   };
-  return (
-    <article className="reading note-column" data-phase="ready">
-      <ReadingHead
-        author={{ avatar: item.avatar, name: item.authorName, seed: item.authorHandle }}
-        onAuthor={onAuthor}
-        facts={['专栏', `收藏于 ${dateText(item.savedAt, new Date())}`, note.text && `约 ${readingMinutes(note.text)} 分钟读完`].filter(Boolean)}
-        title={item.note?.title ?? item.lead}
-      />
-      <MarkdownBody doc={doc} links={links} image={image} />
-      <NoteComments
-        comments={note.comments}
-        total={note.total}
-        author={{ name: item.authorName, avatar: item.avatar, seed: item.authorHandle, mark: 'UP 主' }}
-        shell={shell}
-        restore={restore}
-      />
-    </article>
-  );
+  return <MarkdownBody doc={doc} links={links} image={image} />;
 }
 
 interface FigureProps {

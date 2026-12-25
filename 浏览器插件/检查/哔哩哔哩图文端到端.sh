@@ -1,6 +1,7 @@
 # 插件检查的哔哩哔哩图文那一段（哔哩哔哩这条线第 05 张；跑检查.sh source 进来，用它的浏览器、后台和 check、act、toast_has、saved_on_backend 这些小函数）。
 # 仿的专栏、动态页上真点：右边那一列正下方单独一张小方卡，图标下面写「保存」，和那一列一样宽、一样的字；窗口矮放到那一列上面。
-# 专栏页自带的数据直接用，动态的老地址向哔哩哔哩要一次；滚到评论区以后存的带上显示出来的评论；老地址上的视频动态存成那条视频；转发的动态不放，普通网页那颗小圆钮照旧在。
+# 专栏页自带的数据直接用，动态的老地址向哔哩哔哩要一次；滚到评论区以后存的带上显示出来的评论；老地址上的视频动态存成那条视频；转发的动态连原动态一起存（第 11 张）；
+# 直播的动态不放，普通网页那颗小圆钮照旧在。
 # 设置里开着自动保存时打开一条就存。
 node "$here/仿哔哩哔哩页面.mjs" "$bili_port" >"$work/bili-page.log" 2>&1 &
 bili_pid=$!
@@ -12,6 +13,7 @@ opus_video=900000000000000004
 opus_forward=900000000000000005
 opus_bvid=BV1Opus00001
 opus_auto=900000000000000006
+opus_live=900000000000000009
 ab set viewport 1280 900 >/dev/null
 opus_card='.side-toolbar > .himind-save-button[data-place=card]'
 opus_open() {
@@ -138,7 +140,7 @@ opus_state saved
 print -r -- "✓ 哔哩哔哩图文：同一条动态换成 /opus/ 的地址打开，认成同一条，直接是蓝勾"
 opus_talk "$opus_dynamic" dynamic 动态
 
-# 五、老地址上的视频动态：存成那条视频；转发的动态不放，小圆钮照旧在
+# 五、老地址上的视频动态：存成那条视频；转发的动态连原动态的全文一起存；直播的动态不放，小圆钮照旧在
 opus_open "/$opus_video"
 opus_on $opus_bvid
 act click "$opus_card"
@@ -154,9 +156,23 @@ if "page_url" in saved:
 PY
 print -r -- "✓ 哔哩哔哩图文：视频动态存下的是那条视频，和视频页存的是同一条"
 opus_open "/$opus_forward"
+ab eval "$opus_asked.then((asked) => { window.__askedBefore = asked.length; return true; })" >/dev/null
+opus_on $opus_forward
+act click "$opus_card"
+opus_state saved
+toast_has "已保存「虚构的望远镜店」的动态"
+saved_on_backend "$opus_forward" "$bili_samples" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1]))[sys.argv[2]]
+sample = json.load(open(sys.argv[3]))["forward"]
+assert saved["root"]["id"] == sys.argv[2] and saved["raw"] == sample["raw"], ("防：转发的话、原动态少带了一样，或者原动态只有开头一截", saved)
+PY
+check "哔哩哔哩图文：转发的动态存好了，只为原动态的全文问了一次" "$opus_asked.then((asked) => { const now = asked.slice(window.__askedBefore);
+  return (now.length === 1 && now[0].includes('/opus/detail?id=$opus_dynamic&')) || JSON.stringify(now); })"
+opus_open "/$opus_live"
 ab wait --fn "Boolean(document.querySelector('.bili-dyn-item'))" >/dev/null
 sleep 1
-check "哔哩哔哩图文：转发的动态不放小方卡，小圆钮照旧在（防：两样都没有，这一页存不了）" "!document.querySelector('$opus_card') && $dot_shown"
+check "哔哩哔哩图文：直播的动态不放小方卡，小圆钮照旧在（防：两样都没有，这一页存不了）" "!document.querySelector('$opus_card') && $dot_shown"
 
 # 六、自动保存（第 10 张）：开着时打开一条就存；网页重画了那一列不再存一回
 auto_save_switch bili true

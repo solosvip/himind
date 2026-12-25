@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { load, plain } from "./vm装载.mjs";
+import { forwarded } from "./转发页面数据.mjs";
 
 // 哔哩哔哩图文（动态、专栏，哔哩哔哩这条线第 05 张）：认地址、从页面自带的那一份里挑出用得上的、老地址上认这条动态是哪种、
-// 页面上没有的向哔哩哔哩要一次、拼收件请求（图文数据.js、页面数据.js）。拼出来的 raw 照 app/Tests/Samples/BiliCollect.json（后台的检查照同一份）。
+// 页面上没有的向哔哩哔哩要一次、拼收件请求（图文数据.js、页面数据.js）；转发的动态连原动态一起（转发.js，第 11 张）。拼出来的 raw 照 app/Tests/Samples/BiliCollect.json（后台的检查照同一份）。
 // 放按钮在真浏览器里查（哔哩哔哩图文端到端.sh）。
 
 const samples = JSON.parse(readFileSync(new URL("../../app/Tests/Samples/BiliCollect.json", import.meta.url), "utf8"));
@@ -44,7 +45,8 @@ function page({ detail = null, dynamic = null, side = true, pathname = "/" } = {
       Object.assign(this, { type, detail: options?.detail });
     }
   }
-  const files = ["通用/协议.js", "平台/哔哩哔哩/页面数据.js", "平台/哔哩哔哩/视频数据.js", "平台/哔哩哔哩/图文数据.js"];
+  const files = ["通用/协议.js", "平台/哔哩哔哩/页面数据.js", "平台/哔哩哔哩/视频数据.js", "平台/哔哩哔哩/转发.js",
+    "平台/哔哩哔哩/图文数据.js"];
   const context = load(files, { document, CustomEvent, URL, location: { pathname }, setTimeout, fetch: () => { throw new Error("不该自己去要"); } });
   context.__INITIAL_STATE__ = detail ? { detail } : undefined;
   return { document, opus: context.HimindBiliOpus, video: context.HimindBiliVideo };
@@ -95,17 +97,18 @@ test("评论：专栏、动态各归在哪一处照这一条自带的写法，�
   assert.deepEqual([raw({ comments: null }), raw(undefined)], [samples.dynamic.raw, samples.dynamic.raw]);
 });
 
-test("老地址上是哪种动态：图文认自己的编号，视频动态认那条视频，转发、直播不放，还没画出来的先不认", () => {
+test("老地址上是哪种动态：图文、转发的认自己的编号，视频动态认那条视频，直播不放，还没画出来的先不认", () => {
   const url = `https://t.bilibili.com/${DYNAMIC}`;
   const here = (dynamic) => {
     const { opus, document } = page({ dynamic, pathname: `/${DYNAMIC}` });
     return opus.idHere(document, url);
   };
   const archive = (bvid) => ({ id_str: DYNAMIC, type: "DYNAMIC_TYPE_AV", modules: { module_dynamic: { major: { archive: { bvid } } } } });
-  assert.deepEqual(["DRAW", "WORD", "ARTICLE"].map((kind) => here({ id_str: DYNAMIC, type: `DYNAMIC_TYPE_${kind}` })), [DYNAMIC, DYNAMIC, DYNAMIC]);
+  assert.deepEqual(["DRAW", "WORD", "ARTICLE", "FORWARD"].map((kind) => here({ id_str: DYNAMIC, type: `DYNAMIC_TYPE_${kind}` })), Array(4).fill(DYNAMIC));
   assert.equal(here(archive("BV1Fake00001")), "BV1Fake00001");
-  assert.deepEqual([archive(""), { id_str: DYNAMIC, type: "DYNAMIC_TYPE_FORWARD" }, { id_str: DYNAMIC, type: "DYNAMIC_TYPE_LIVE_RCMD" },
-    { id_str: "900000000000000099", type: "DYNAMIC_TYPE_DRAW" }, null].map(here), ["", "", "", "", ""]);
+  const live = { id_str: DYNAMIC, type: "DYNAMIC_TYPE_LIVE_RCMD" };
+  assert.deepEqual([archive(""), live, { id_str: "900000000000000099", type: "DYNAMIC_TYPE_DRAW" }, null].map(here),
+    ["", "", "", ""]);
   const { opus, document } = page();
   assert.deepEqual([opus.idHere(document, `https://www.bilibili.com/opus/${COLUMN}`), opus.idHere(document, "https://www.bilibili.com/")], [COLUMN, ""]);
 });
@@ -136,10 +139,66 @@ test("拿不到、拿到的是别的一条：说清怎么办、不发送（防�
   assert.equal(opus.prepare({ id_str: DYNAMIC, modules: [] }, DYNAMIC, "save", "", "").problem, opus.TEXT.missing);
 });
 
+/** 打开一条转发的动态，点保存以后拼出来的；asked 是向哔哩哔哩要过什么 */
+async function forward(shown, reply) {
+  const { opus, document } = page({ dynamic: shown, pathname: `/${shown.id_str}` });
+  const { asked, fetcher } = api(reply);
+  const item = await opus.read(document, shown.id_str, { fetcher });
+  return { asked, thread: plain(opus.threadOf(item)), prepared: plain(opus.prepare(item, shown.id_str, "save", `https://t.bilibili.com/${shown.id_str}?tab=2`,
+    samples.forward.captured_at)), missing: opus.TEXT.missing };
+}
+
+test("转发的动态：转发的话和原动态的全文一起交，和后台样例一样；全文只要一次，看的人点没点过赞不带（防：原动态只存下开头一截）", async () => {
+  const { asked, thread, prepared } = await forward(forwarded(samples.forward.raw), { code: 0, data: { item: onPage("dynamic") } });
+  assert.deepEqual(prepared.payload.raw, samples.forward.raw);
+  assert.deepEqual([prepared.payload.root, prepared.payload.page_url], [samples.forward.root, samples.forward.page_url]);
+  assert.deepEqual(asked.map(([url]) => new URL(url).searchParams.get("id")), [DYNAMIC]);
+  assert.deepEqual([prepared.savedText, thread], ["已保存「虚构的望远镜店」的动态", { type: 17, oid: samples.forward.root.id }]);
+});
+
+test("转发的动态：原动态的全文要不到，说清怎么办、不发送（防：存下半截）", async () => {
+  for (const reply of [{ code: -352 }, { code: 0, data: { item: null } }, new Error("断网")]) {
+    const { prepared, missing } = await forward(forwarded(samples.forward.raw), reply);
+    assert.deepEqual(prepared, { problem: missing });
+  }
+});
+
+test("转发的动态：原动态是视频的带封面、标题、编号、时长，已经删了的只说一声，都不用另外去要", async () => {
+  const video = await forward(forwarded(samples.forwardVideo.raw), new Error("不该去要"));
+  assert.deepEqual([video.prepared.payload.raw, video.asked], [samples.forwardVideo.raw, []]);
+  const orig = { type: "DYNAMIC_TYPE_NONE" };
+  const gone = await forward(forwarded({ ...samples.forward.raw, orig }), new Error("不该去要"));
+  assert.deepEqual([gone.prepared.payload.raw, gone.asked], [{ ...samples.forward.raw, orig }, []]);
+});
+
+test("转发的动态：原动态是番剧、正在直播的，带封面、标题和它自己那一页，跟踪参数不带；转发时附的图接在话后面", async () => {
+  const cardOf = async (type, major) => {
+    const shown = forwarded(samples.forwardVideo.raw);
+    Object.assign(shown.orig, { type });
+    shown.orig.modules.module_dynamic.major = major;
+    return (await forward(shown, new Error("不该去要"))).prepared.payload.raw.orig.card;
+  };
+  const series = { title: "虚构的纪录片：第 3 集", cover: "http://i0.hdslb.com/x.jpg", jump_url: "https://www.bilibili.com/bangumi/play/ep1" };
+  assert.deepEqual(await cardOf("DYNAMIC_TYPE_PGC_UNION", { type: "MAJOR_TYPE_PGC", archive: null, pgc: { ...series, stat: {}, epid: "1" } }), series);
+  const room = { room_id: 1, title: "编的直播", cover: "https://i0.hdslb.com/y.jpg", link: "//live.bilibili.com/1?live_from=2" };
+  const content = JSON.stringify({ type: 1, live_play_info: room });
+  assert.deepEqual(await cardOf("DYNAMIC_TYPE_LIVE_RCMD", { type: "MAJOR_TYPE_LIVE_RCMD", live_rcmd: { content } }),
+    { title: "编的直播", cover: "https://i0.hdslb.com/y.jpg", jump_url: "//live.bilibili.com/1" });
+  assert.equal(await cardOf("DYNAMIC_TYPE_COMMON_SQUARE", { type: "MAJOR_TYPE_BLOCKED", blocked: { hint_message: "编的" } }), undefined);
+  const shown = forwarded(samples.forwardVideo.raw);
+  const pics = [{ src: "https://i0.hdslb.com/z.jpg", width: 9, height: 8, size: 1 }];
+  shown.modules.module_dynamic.desc.rich_text_nodes.push({ type: "RICH_TEXT_NODE_TYPE_VIEW_PICTURE", text: "查看图片", pics });
+  const { modules } = (await forward(shown, new Error("不该去要"))).prepared.payload.raw.opus;
+  assert.deepEqual(modules.find((one) => one.module_content).module_content.paragraphs[1],
+    { para_type: 2, pic: { pics: [{ url: "https://i0.hdslb.com/z.jpg", width: 9, height: 8 }] } });
+});
+
 test("页面那一层：右边那一列网页还没接管说没好；不要全份时不带正文（防：抢在网页前面插东西；页面一动就抄一遍全文）", () => {
   assert.deepEqual([true, false].map((side) => {
     const { video, document } = page({ detail: onPage("column"), side });
     const brief = video.ask(document);
     return [brief.side, "detail" in brief];
   }), [[true, false], [false, false]]);
+  const { video, document } = page({ dynamic: forwarded(samples.forward.raw), pathname: `/${samples.forward.root.id}` });
+  assert.deepEqual([false, true].map((full) => "item" in video.ask(document, { full }).dynamic), [false, true]);
 });

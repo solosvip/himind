@@ -2,7 +2,7 @@ import Foundation
 
 // 图文的详情（公众号这条线第 08 张，后台第一回真给；格式照网页早就定好的 web/src/bridge/lib/noteProtocol.ts，第 1 段第 32 张）：
 // 打开一条图文时要它全部的图（带宽高）、正文、收藏时存下的评论。公众号的小绿书没有评论；小红书（小红书这条线第 02 张）有收藏时页面上显示的评论；
-// 哔哩哔哩的动态、专栏（哔哩哔哩这条线第 09 张）的评论还带图、置顶、下面的回复和一共多少条。
+// 哔哩哔哩的动态、专栏（哔哩哔哩这条线第 09 张）的评论还带图、置顶、下面的回复和一共多少条；转发的动态多一份原动态（第 11 张）。
 public enum NoteAPI {
     /// GET ?id=7，回 Reply；没有这一条、它不是图文是 404
     public static let path = "/v1/items/note"
@@ -15,6 +15,8 @@ public enum NoteAPI {
         /// 哔哩哔哩专栏的正文（哔哩哔哩这条线第 07 张）：MD，图留在原来的位置，地址就是 images 里的 src；
         /// 有它的排成一篇文章，不排图上字下。别的图文不写
         public var body: String?
+        /// 转发的动态里的原动态（哔哩哔哩这条线第 11 张）；不是转发的不写
+        public var original: Original?
         public var comments: [Comment]
         /// 存的时候原网站上一共多少条评论，回复也算；平台没给、只知道存了几条的不写
         public var total: Int?
@@ -91,6 +93,44 @@ public enum NoteAPI {
             self.src = src
             self.file = file
             self.state = state
+        }
+    }
+
+    /// 转发的动态里的原动态：谁在哪天发的、标题、字、图，专栏另给照原来先后写的正文（和上面的 body 一样）；
+    /// 原动态是视频、番剧、直播这些的，东西在 card。已经删了、看不到了的只有 gone
+    public struct Original: Codable, Sendable, Equatable {
+        public var gone: Bool?
+        public var name: String
+        public var avatar: String?
+        public var published: String?
+        /// 原动态在哪看
+        public var url: String?
+        public var title: String?
+        public var text: String
+        public var body: String?
+        public var images: [Image]
+        public var card: Card?
+
+        public init(gone: Bool? = nil, name: String = "", text: String = "", images: [Image] = []) {
+            self.gone = gone
+            self.name = name
+            self.text = text
+            self.images = images
+        }
+    }
+
+    /// 原动态里的那条视频、番剧、直播：封面、标题，点了打开哪；duration 是页面上写的时长（12:36），视频才有
+    public struct Card: Codable, Sendable, Equatable {
+        public var title: String
+        public var url: String
+        public var cover: Image?
+        public var duration: String?
+
+        public init(title: String, url: String, cover: Image? = nil, duration: String? = nil) {
+            self.title = title
+            self.url = url
+            self.cover = cover
+            self.duration = duration
         }
     }
 

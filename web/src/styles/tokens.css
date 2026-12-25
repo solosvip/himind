@@ -121,6 +121,7 @@
   --c-ig-blue: #0095F6; /* Instagram 翻页点 */
   --c-wechat-green: #07C160; /* 小绿书翻页点（微信绿） */
   --c-douyin-red: #FE2C55; /* 抖音图文作品的翻页点（抖音自己的红） */
+  --c-bili-blue: #00AEEC; /* 哔哩哔哩动态、专栏的翻页点（哔哩哔哩自己的蓝） */
   --c-reddit-orange: #FF4500; /* Reddit 几张图的帖子的翻页点（Reddit 自己的橙） */
   --c-reddit-line: rgba(0, 0, 0, .1); /* Reddit 评论一层层往里缩时，从上一条头像下面拉下来的那条细竖线（照 Reddit这条线第 01 张的小样） */
 

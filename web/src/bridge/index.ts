@@ -15,7 +15,7 @@ export type { Recent, Update, UpdateStep, Waiting, WaitingCell, WaitingTrunk } f
 export type { KnowledgeBranch, KnowledgeNode, KnowledgeTree, River, TopicBrief, TopicPage, TopicRow, TreeNode, TreeTopic } from './lib/knowledge/tree';
 export type { Claim, Facet, Paragraph, Support, Topic } from './lib/knowledge/topic';
 export type { Changed, DirectionChange, KnowledgeChange } from './lib/knowledge/change';
-export type { Note, NoteComment, NoteFileState, NoteImage, NoteLive, NoteVideo } from './lib/noteProtocol';
+export type { Note, NoteCard, NoteComment, NoteFileState, NoteImage, NoteLive, NoteOriginal, NoteVideo } from './lib/noteProtocol';
 export type {
   AIApi, AuthorApi, PageQuery, Position, Result, SearchFilter, SemanticQuery, SettingsApi, Shell, ShellEvent, TakeFile, TranscribeApi, WindowShell,
 } from './lib/shell';

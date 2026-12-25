@@ -139,7 +139,7 @@ import Testing
         #expect(site.asked.filter { $0.contains("900000000000000004") }.count == 1 && !site.asked.contains { $0.contains("/read/") })
     }
 
-    @Test("要在 Chrome 里打开的几条，插件存下就划掉：视频动态存成那条视频，老专栏存成现在的专栏，转发的动态当网页存")
+    @Test("要在 Chrome 里打开的几条，插件存下就划掉：视频动态存成那条视频，老专栏存成现在的专栏，转发的动态连原动态一起存")
     func crossOff() async throws {
         let site = try FakeBiliPages.start(), phone = FakePhoneList()
         let shared = "900000000000000004", forward = "900000000000000005"
@@ -156,8 +156,7 @@ import Testing
         #expect(try await left() == ["cv30000003", forward])
         #expect(try await BiliCollectTests.collect(agent, "column").status == 200)
         #expect(try await left() == [forward])
-        let page = "https://t.bilibili.com/\(forward)", key = try #require(WebLink(page)).key
-        #expect(try await agent.post("/v1/collect", FakeWeb.collect(id: key, raw: FakeWeb.page(url: page))).status == 200)
+        #expect(try await BiliCollectTests.collect(agent, "forward").status == 200)
         #expect(try await left().isEmpty)
 
         phone.put("https://www.bilibili.com/read/cv30000003")
