@@ -154,6 +154,8 @@ private final class RangeFetch: NSObject, URLSessionDataDelegate, @unchecked Sen
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        // 说了「这份不要」，Linux 上正文照样送过来：不写，不然文件变长了会当成有进展，一直重试不收场（待定第 231 张）
+        guard failure == nil else { return }
         do {
             try handle?.write(contentsOf: data)
             progress(Int64(data.count))
