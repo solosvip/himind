@@ -57,6 +57,25 @@
 /* 自己拖进来的竖拍视频：整幅露出，两侧是图位置的底色 */
 .card-img[data-fit='contain'] > .picture > img { object-fit: contain; }
 
+/* 一张图都没有的：字写在图那一块里，靠下放，右上角让给星和按钮；最多四行，最窄的一列也放得下 */
+.card-img[data-words] { transition: background-color var(--dur-fast); }
+.note-card:hover > .card-img[data-words] { background: var(--c-fill-press); }
+.card-img[data-words] + .card-meta { margin-top: var(--sp-8); }
+
+.card-words {
+  position: absolute;
+  inset: auto var(--sp-16) var(--sp-16);
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--type-body-tight);
+  color: var(--c-text);
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
 /* 压在图上的小角标（几张、时长、星）：深色半透明底，离边 8 */
 .card-tag {
   position: absolute;

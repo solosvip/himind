@@ -22,6 +22,7 @@ import { ColumnDetail } from './ColumnDetail';
 import { ForwardNote } from './ForwardNote';
 import { NoteComments } from './NoteComments';
 import type { NoteRestore } from './noteLost';
+import { noteHeadline } from './noteHeadline';
 import { NoteAuthor, NoteMeta, NoteText, ownRatio } from './NoteParts';
 import { NoteVideo, videoRatio } from './NoteVideo';
 import { useNote, type NoteState } from './useNote';
@@ -69,6 +70,7 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
   // 要到之前先画卡片上那张（不知道叫什么、当它在本机）
   const images: readonly NoteImage[] = note?.images ?? (cover ? [{ ...cover, file: null, state: 'done', live: null }] : []);
   const video = note?.video ?? null;
+  const title = item.note?.title ?? item.lead;
   const isVideo = video !== null || Boolean(item.note?.video);
   // 翻到第几张（换一条从第一张起）：图那一块的高照它
   const [shown, setShown] = useState({ item: item.id, at: 0 });
@@ -76,9 +78,12 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
   const ratio = isVideo ? videoRatio(video ?? images[0]) : ownRatio(images[at]);
   const root = useRef<HTMLElement>(null);
   const fit = useSideBySide(root);
-  const side = fit.side && !isVideo;
+  // 左图右字要有图：没有图的动态还是一栏，停在正中
+  const side = fit.side && !isVideo && images.length > 0;
   // 拖进来的图片（本机的）：没有作者、没有网上的原文，存图就照文件名
   const local = source?.local === true;
+  // 没起标题的，正文自己就是标题；图片的名字、没读到正文的照写
+  const headline = !local && (note || state.phase === 'loading') ? noteHeadline(title, note?.text ?? null) : title;
   const names = images.map((one, k) =>
     local ? (one.file ?? item.lead).replace(/\.\w+$/, '') : saveName(item.authorHandle, item.publishedAt, k + 1, images.length),
   );
@@ -111,7 +116,7 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
           cover={images[0] ?? null}
           ratio={ratio}
           tone={source?.id ?? ''}
-          label={item.note?.title ?? item.lead}
+          label={title}
           name={saveName(item.authorHandle, item.publishedAt, 1, 1, '视频')}
           restore={restore}
         />
@@ -132,9 +137,11 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
       )}
       <div className="note-side">
         {!local && <NoteAuthor item={item} onAuthor={onAuthor} />}
-        <h1 className="note-title" data-content="">
-          {item.note?.title ?? item.lead}
-        </h1>
+        {headline !== null && (
+          <h1 className="note-title" data-content="">
+            {headline}
+          </h1>
+        )}
         {note && note.text && <NoteText text={note.text} />}
         <NoteMeta item={item} />
         {video && (
