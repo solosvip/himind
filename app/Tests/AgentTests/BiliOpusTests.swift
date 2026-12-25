@@ -122,6 +122,26 @@ import Testing
         #expect(note.images.map { "\($0.width)x\($0.height)" } == ["1920x800", "1600x900"])
     }
 
+    @Test("专栏的详情带着照原来先后写的正文，图夹在段落中间、写的是详情里那几张图的地址（下好了是本机的）；动态没有这一份（防：图全堆到最上面；正文里的图还去原网站取）")
+    func body() async throws {
+        let agent = try await TestAgent.start(downloadMedia: false)
+        defer { agent.stop() }
+        _ = try await BiliCollectTests.collect(agent, "column")
+        _ = try await BiliCollectTests.collect(agent, "dynamic")
+        let rows = try agent.rows("SELECT id FROM items ORDER BY id")
+        let ids = rows.compactMap { $0[0].integer }
+        try agent.sql("UPDATE files SET state = 'done' WHERE item_id = \(ids[0]) AND name = '2.webp'")
+        let column = try NoteAPI.Reply.decoded(try await agent.get("\(NoteAPI.path)?id=\(ids[0])").data)
+        #expect(column.images.map { $0.src.hasPrefix("https://") } == [true, false], "\(column.images)")
+        var wanted = Self.columnBody.trimmingCharacters(in: .newlines)
+        for (at, address) in ["https://i0.hdslb.com/bfs/article/fake-pic-20.jpg", "https://i0.hdslb.com/bfs/article/fake-pic-21.jpg"].enumerated() {
+            wanted = wanted.replacingOccurrences(of: "![图片 \(at + 1)](\(address))", with: "![图片](\(column.images[at].src))")
+        }
+        #expect(column.body == wanted)
+        let dynamic = try NoteAPI.Reply.decoded(try await agent.get("\(NoteAPI.path)?id=\(ids[1])").data)
+        #expect(dynamic.body == nil && dynamic.images.count == 2)
+    }
+
     @Test("设置「下载媒体」里勾上哔哩哔哩的图片：图文的图全下；没勾只下第一张")
     func downloads() async throws {
         for ticked in [true, false] {
@@ -140,7 +160,8 @@ import Testing
     func links() throws {
         func text(_ url: String) throws -> [String] {
             let node: JSONValue = .object(["rich": .object(["text": .string("一处"), "jump_url": .string(url)])])
-            return BiliParagraphs.pieces(.object(["para_type": .int(1), "text": .object(["nodes": .array([node])])])).flatMap(BiliParagraphs.markdown)
+            let pieces = BiliParagraphs.pieces(.object(["para_type": .int(1), "text": .object(["nodes": .array([node])])]))
+            return Array(BiliParagraphs.markdown(pieces) { _ in "" }.dropFirst())
         }
         #expect(try text("http://example.com/a") == ["[一处](http://example.com/a)"])
         #expect(try text("https://example.com/a(1)") == ["[一处](https://example.com/a%281%29)"])

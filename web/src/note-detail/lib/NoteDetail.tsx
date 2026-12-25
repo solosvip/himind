@@ -6,6 +6,7 @@
 // 要到之前照卡片先画（标题、第一张图），要到了换上全部的图、正文和评论。
 // 视频笔记（小红书这条线第 06 张）：图那个位置换成视频（NoteVideo），照视频详情停在顶上跟着缩；不左右排，铺满窗口时也是视频在上、字在下
 // （2026-12-16 用户在小样里选「和抖音、视频文件一样」）。
+// 哔哩哔哩的专栏（哔哩哔哩这条线第 07 张，2026-12-24 用户定）不这么排：后台多给一份图夹在段落中间的正文（body），照它排成一篇文章（ColumnDetail）。
 // 视频笔记的视频文字（小红书这条线第 08 张，2026-12-17 用户定和抖音一样当正文）：收藏于哪天下面、评论上面一块「文字稿」（transcript 模块的
 // TranscriptSection，和抖音的视频详情同一份）：没转的点「转写」，转好了整份露着，点时间从那一秒放。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
@@ -18,9 +19,11 @@ import type { Source } from '../../sources';
 import { TranscriptSection, useTranscribeActions, videoClock } from '../../transcript';
 import { saveName } from '../../viewer';
 import { Carousel } from './Carousel';
+import { ColumnDetail } from './ColumnDetail';
 import { NoteComments } from './NoteComments';
+import type { NoteRestore } from './noteLost';
 import { NoteVideo, videoRatio } from './NoteVideo';
-import { useNote } from './useNote';
+import { useNote, type NoteState } from './useNote';
 import './noteDetail.css';
 
 export interface NoteDetailProps {
@@ -38,8 +41,30 @@ export const frameRatio = (first: { width: number; height: number } | undefined)
 /** 图文详情里图那一块的比例就是眼下这张图自己的（待定第 182 张）：宽不变、高跟着每一张，不留灰边；不知道多大的当 3:4 */
 const ownRatio = (one: { width: number; height: number } | undefined) => (one && one.width > 0 && one.height > 0 ? one.width / one.height : 3 / 4);
 
-export function NoteDetail({ item, shell, source, onAuthor, onSettings }: NoteDetailProps) {
+/** 等着认是不是专栏最多这么久，过了先照图文画（和网页的正文等译文一样） */
+const LATE_MS = 200;
+
+export function NoteDetail(props: NoteDetailProps) {
+  const { item, shell, source, onAuthor } = props;
   const state = useNote(shell, item.id);
+  const note = state.phase === 'ready' ? state.note : null;
+  // 只在备份里的图、视频（待定第 163 张）：交给 media-files，右键菜单在点的那一刻照它判有没有「从备份恢复」
+  const backup = note?.backup ?? null;
+  const restore = useMemo(() => ({ item: item.id, backup }), [item.id, backup]);
+  useEffect(() => holdBackup(item.id, backup), [item.id, backup]);
+  useEffect(() => () => holdBackup(item.id, null), [item.id]);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  // 动态和专栏在列表里分不出来：详情到之前先空着（平常一眨眼），免得专栏先闪一下「图在上、字在下」
+  if (source?.id === 'bili' && state.phase === 'loading' && !late) return null;
+  if (note && note.body !== null) return <ColumnDetail item={item} note={note} body={note.body} shell={shell} onAuthor={onAuthor} restore={restore} />;
+  return <PictureNote {...props} state={state} restore={restore} />;
+}
+
+function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore }: NoteDetailProps & { state: NoteState; restore: NoteRestore }) {
   const note = state.phase === 'ready' ? state.note : null;
   const cover = item.note?.cover;
   // 要到之前先画卡片上那张（不知道叫什么、当它在本机）
@@ -58,11 +83,6 @@ export function NoteDetail({ item, shell, source, onAuthor, onSettings }: NoteDe
   const names = images.map((one, k) =>
     local ? (one.file ?? item.lead).replace(/\.\w+$/, '') : saveName(item.authorHandle, item.publishedAt, k + 1, images.length),
   );
-  // 只在备份里的图、视频（待定第 163 张）：交给 media-files，右键菜单在点的那一刻照它判有没有「从备份恢复」
-  const backup = note?.backup ?? null;
-  const restore = useMemo(() => ({ item: item.id, backup }), [item.id, backup]);
-  useEffect(() => holdBackup(item.id, backup), [item.id, backup]);
-  useEffect(() => () => holdBackup(item.id, null), [item.id]);
   const look = { '--r': ratio.toFixed(4), ...(fit.room === null ? {} : { '--note-room': `${fit.room}px`, '--note-top': `${fit.top}px` }) } as CSSProperties;
   const act = useTranscribeActions(shell, item.id, video !== null, onSettings);
   // 文字稿跟着上面停着的视频放到哪亮

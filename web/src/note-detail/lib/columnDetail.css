@@ -1,0 +1,6 @@
+/* 哔哩哔哩专栏正文里的图（哔哩哔哩这条线第 07 张）：上面离字 16、下面 20；没有字的一段（只有图）自己的下边距和它并在一起 */
+.column-fig { position: relative; display: block; margin: var(--sp-16) 0 var(--sp-20); }
+.column-fig > .picture { width: 100%; height: 100%; border-radius: var(--r-float); }
+.column-fig > .note-zoom { border-radius: var(--r-float); }
+/* 「从备份恢复」那一行盖在看大图的按钮上面（和评论里的图一样） */
+.note-column > .md-body > p:first-child > .column-fig:first-child { margin-top: 0; }

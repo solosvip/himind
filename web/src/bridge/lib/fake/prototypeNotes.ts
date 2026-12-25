@@ -84,6 +84,7 @@ export function prototypeNotes(data: unknown): { items: WireItem[]; notes: Map<n
         id,
         text: item.text,
         images,
+        body: null,
         comments: (item.comments ?? []).map((one) => ({
           name: one.self ? (account?.name ?? item.author) : (one.name ?? ''),
           avatar: one.self ? avatar : one.pic == null ? null : face(one.pic),

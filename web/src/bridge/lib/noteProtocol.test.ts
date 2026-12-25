@@ -15,11 +15,19 @@ test('读后台给的图文详情：图照先后、带宽高，字照原样分�
       { src: 'himind://files/item/12/1.webp?v=9', width: 1080, height: 1440, file: '1.webp', state: 'done', live: null },
       { src: 'https://mmbiz.qpic.cn/fake/pic-2.jpg', width: 1080, height: 1440, file: '2.webp', state: 'remote', live: null },
     ],
+    body: null,
     comments: [],
     total: null,
     video: null,
     backup: null,
   });
+});
+
+test('哔哩哔哩的专栏（哔哩哔哩这条线第 07 张）：带着图夹在段落中间的正文，里面的地址就是那张图的；动态没有，写坏了读不懂（防：专栏的图全堆到最上面）', () => {
+  const note = parseNote(samples.biliColumn);
+  expect(note?.body).toBe(`## 要带的\n\n三脚架要重。\n\n![图片](${note?.images[0]?.src})\n\n快门线要带。`);
+  expect(parseNote(samples.biliNote)?.body).toBeNull();
+  expect(parseNote({ ...samples.biliColumn, body: 7 })).toBeNull();
 });
 
 test('图文详情里只在备份里的（待定第 163 张）：带着是哪几张、哪类、在哪个备份位置；每张图带文件名和下没下（防：只在备份里的图没处恢复）', () => {

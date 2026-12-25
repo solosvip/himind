@@ -60,6 +60,12 @@ extension WindowMessageSamplesTests {
                              replies: [answer], more: 1)],
             total: 9)
         #expect(try written(note) == json(sample("biliNote")))
+        // 专栏（第 07 张）：正文里图夹在段落中间，地址就是那张图的
+        let picture = at + "article/fake-pic-21.jpg"
+        var column = NoteAPI.Reply(id: 22, text: "三脚架要重。\n快门线要带。",
+                                   images: [.init(src: picture, width: 1600, height: 900, file: "1.webp", state: .remote)])
+        column.body = "## 要带的\n\n三脚架要重。\n\n![图片](\(picture))\n\n快门线要带。"
+        #expect(try written(column) == json(sample("biliColumn")))
         // 一共 0 条、一样都没有的：和没有这几样的来源写出来一个样
         #expect(try written(NoteAPI.Reply(id: 21, text: "", images: [], total: 0)) == written(NoteAPI.Reply(id: 21, text: "", images: [])))
     }

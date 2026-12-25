@@ -84,14 +84,10 @@ enum BiliContents {
         lines.append("---")
         if !opus.title.isEmpty { lines += ["", "# " + HTMLToMarkdown.escaped(opus.title)] }
         var files: [Contents.File] = []
-        var before: BiliParagraphs.Piece?
-        for piece in opus.pieces {
-            lines += BiliParagraphs.gap(before, piece) + BiliParagraphs.markdown(piece)
-            before = piece
-            guard case .image(let image) = piece else { continue }
+        lines += BiliParagraphs.markdown(opus.pieces) { image in
             let name = "\(files.count + 1).webp"
             files.append(Contents.File(name: name, url: image.url, kind: .image, listed: files.isEmpty, always: files.isEmpty))
-            lines.append("![图片 \(files.count)](图片/\(name))")
+            return "![图片 \(files.count)](图片/\(name))"
         }
         let said = comments.markdown(from: files.count + 1, timeZone: timeZone)
         lines += said.lines
