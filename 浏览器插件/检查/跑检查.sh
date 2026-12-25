@@ -4,7 +4,7 @@
 #   跑检查.sh          插件对着假后台（假后台.py）
 #   跑检查.sh 真后台    插件对着真的 himind 后台（app/ 里的 Agent，先编译），资料库是临时建的；
 #                     要后台故意出错、故意答「已存过」的那两步换成假后台，出错后重发那一下换回真后台，其余都对着真后台
-#   跑检查.sh 假后台 网页   只跑一段（推特、公众号、小红书、抖音、YouTube、哔哩哔哩、哔哩哔哩封面、哔哩哔哩图文、Reddit、网页、GitHub、推文收件箱、自己更新），改哪段调那段
+#   跑检查.sh 假后台 网页   只跑一段（推特、公众号、小红书、抖音、YouTube、哔哩哔哩、哔哩哔哩封面、哔哩哔哩图文、哔哩哔哩列表、Reddit、网页、GitHub、推文收件箱、自己更新），改哪段调那段
 #   HIMIND_PLUGIN_SHARE=2/4 跑检查.sh   几台机器一起跑（GitHub 上）：只跑四份里的第二份，照 各段秒数.txt 分匀（web/checks/lib/shares.zsh）
 #   再加 HIMIND_PLUGIN_LANES=3：一台机器上同时开三个浏览器跑（几份同时跑.sh）
 set -euo pipefail
@@ -220,11 +220,12 @@ const reddit = manifest.content_scripts.filter(isReddit);
 if (reddit.length !== 2 || reddit.some((entry) => JSON.stringify(entry.matches) !== JSON.stringify(["https://www.reddit.com/*"]))) {
   throw new Error("Reddit 应该只放行新版网页，实际 " + JSON.stringify(reddit.map((entry) => entry.matches)));
 }
-// 哔哩哔哩只在主站、搜索和动态（www、search、t）起作用：页面那一层一组、插件这一层一组；直播（live.）不装
+// 哔哩哔哩只在主站、搜索、动态和 UP 主空间（www、search、t、space）起作用：页面那一层一组、插件这一层一组；直播（live.）不装
 const isBili = (entry) => entry.matches.some((m) => m.includes("bilibili.com"));
 const bili = manifest.content_scripts.filter(isBili);
-if (bili.length !== 2 || bili.some((entry) => entry.matches.join() !== "https://www.bilibili.com/*,https://search.bilibili.com/*,https://t.bilibili.com/*")) {
-  throw new Error("哔哩哔哩应该只放行主站、搜索和动态，实际 " + JSON.stringify(bili.map((entry) => entry.matches)));
+const biliSites = ["www", "search", "t", "space"].map((one) => `https://${one}.bilibili.com/*`).join();
+if (bili.length !== 2 || bili.some((entry) => entry.matches.join() !== biliSites)) {
+  throw new Error("哔哩哔哩应该只放行主站、搜索、动态和 UP 主空间，实际 " + JSON.stringify(bili.map((entry) => entry.matches)));
 }
 // GitHub（GitHub这条线第 02 张）用的还是小圆钮：自己这一组只管项目主页怎么认、交什么，排在普通网页那一组前面
 const isGitHub = (entry) => entry.matches.some((m) => m.includes("github.com"));
@@ -314,9 +315,10 @@ print -r -- "✓ 插件装上就向${backend_name}报到，说了自己是 $plug
 # 一段一段跑，每段一个文件，都用上面这些（浏览器、后台、核对的几个小函数），哪段都能单独跑：
 #   推特：首页、长文页、详情页，直接打开一条；公众号：文章页标题下面；小红书：直接打开的、点开的那一层；
 #   抖音：作品页、精选点开的那一层、推荐往下刷；YouTube：视频页、Shorts；哔哩哔哩：视频页；哔哩哔哩封面：首页、搜索结果；哔哩哔哩图文：专栏、动态页；
+#   哔哩哔哩列表：动态首页、UP 主空间的动态；
 #   Reddit：帖子页、版块列表；
 #   网页：右下角小圆钮；GitHub：项目主页的小圆钮；推文收件箱：打开收件箱里等着的那条推文就存；自己更新：要关掉浏览器重新装一遍插件，放在最后
-sections=(推特 公众号 小红书 抖音 YouTube 哔哩哔哩 哔哩哔哩封面 哔哩哔哩图文 Reddit 网页 GitHub 推文收件箱 自己更新)
+sections=(推特 公众号 小红书 抖音 YouTube 哔哩哔哩 哔哩哔哩封面 哔哩哔哩图文 哔哩哔哩列表 Reddit 网页 GitHub 推文收件箱 自己更新)
 [[ -n $only ]] && sections=($only)
 # 只跑其中一份：段的先后照上面的不变（自己更新照旧最后）。每一段都在某一份里：名单只有上面这一处，几份由机器数定
 if [[ -n ${HIMIND_PLUGIN_SHARE-} ]]; then

@@ -44,8 +44,8 @@
 
   let asks = 0;
   /** 问页面那一层，当场回；full 要整份视频数据，play、captions 要这一集（cid）的播放地址、字幕单子，
-   *  comments 要这一条（{ type, oid }）的评论。没人答是 null */
-  function ask(doc, { full = false, play = 0, captions = 0, comments = null } = {}) {
+   *  comments 要这一条（{ type, oid }）的评论，item 要列表里这个编号的动态，feed 要列表里每一条是什么。没人答是 null */
+  function ask(doc, { full = false, play = 0, captions = 0, comments = null, item = "", feed = false } = {}) {
     asks += 1;
     const mine = asks;
     let reply = null;
@@ -58,7 +58,8 @@
       }
     };
     doc.addEventListener(ANSWER, listen);
-    const asked = { ask: mine, full, ...(play && { play }), ...(captions && { captions }), ...(comments && { comments }) };
+    const asked = { ask: mine, full, ...(play && { play }), ...(captions && { captions }), ...(comments && { comments }),
+      ...(item && { item }), ...(feed && { feed }) };
     doc.dispatchEvent(new CustomEvent(ASK, { detail: JSON.stringify(asked) }));
     doc.removeEventListener(ANSWER, listen);
     return reply;

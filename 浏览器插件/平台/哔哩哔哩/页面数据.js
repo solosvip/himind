@@ -9,6 +9,7 @@
   // cards：首页、搜索结果的那些封面（第 04 张）网页接管了没有；side：动态、专栏页右边那一列（第 05 张）接管了没有，道理一样。
   // detail：动态、专栏页自带的那一份（__INITIAL_STATE__.detail）。dynamic：老地址 t.bilibili.com/<编号> 上没有自带的，
   // 读网页画这一条时手里那一份，只回它的编号、种类、视频动态的 BV 号；真要存时整份给（转发的动态要用，第 11 张）。
+  // feed：动态列表（动态首页、UP 主空间，第 12 张）里照先后每一条的这三样；要哪一条的整份，问的时候写它的编号（item）。
   // 和插件那一层说话用页面事件，问完当场就答。
   const ASK = "himind-bili-ask";
   const ANSWER = "himind-bili-answer";
@@ -33,13 +34,16 @@
     return false;
   }
 
-  /** 老地址上正开着的这一条动态；没画出来、不是这种页面是 null */
-  function dynamic(full) {
-    const id = location.pathname.match(/^\/(\d{5,20})\/?$/)?.[1];
-    const shown = id && document.querySelector(DYNAMIC)?.__vue__?.data;
-    if (!shown || String(shown.id_str) !== id) return null;
-    return { id, type: String(shown.type || ""), bvid: String(shown.modules?.module_dynamic?.major?.archive?.bvid || ""),
-      ...(full && { item: shown }) };
+  /** 页面上画出来的一条条动态，网页手里的那一份；还没画好的那一条是 undefined */
+  const drawn = () => [...document.querySelectorAll(DYNAMIC)].map((one) => one.__vue__?.data);
+  const brief = (one) => ({ id: String(one?.id_str || ""), type: String(one?.type || ""),
+    bvid: String(one?.modules?.module_dynamic?.major?.archive?.bvid || "") });
+
+  /** 编号是 wanted 的那一条，没写就是老地址上正开着的这一条；没画出来、不是这种页面是 null */
+  function dynamic(full, wanted) {
+    const id = wanted || location.pathname.match(/^\/(\d{5,20})\/?$/)?.[1];
+    const shown = id && drawn().find((one) => String(one?.id_str) === id);
+    return shown ? { ...brief(shown), ...(full && { item: shown }) } : null;
   }
 
   document.addEventListener(ASK, (event) => {
@@ -55,7 +59,8 @@
       reply.ready = mounted(ROW);
       reply.cards = cards();
       reply.side = mounted(SIDE);
-      reply.dynamic = dynamic(asked?.full === true);
+      reply.dynamic = dynamic(asked?.full === true, asked?.item);
+      if (asked?.feed) reply.feed = drawn().map(brief);
       const state = globalThis.__INITIAL_STATE__;
       const video = state?.videoData;
       reply.bvid = String(video?.bvid || "");

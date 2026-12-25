@@ -27,18 +27,19 @@ function onPage(name) {
   return { id_str, type: name === "column" ? 1 : 0, basic: { ...basic, rid_str: "1", jump_url: "" }, modules };
 }
 
-/** 一个装好脚本的环境：detail 是 opus 页自带的那一份，dynamic 是老地址上画这一条动态的数据，side 是右边那一列网页接管了没有 */
-function page({ detail = null, dynamic = null, side = true, pathname = "/" } = {}) {
+/** 一个装好脚本的环境：detail 是 opus 页自带的那一份，dynamic 是老地址上画这一条动态的数据，feed 是列表里照先后的一条条，side 是右边那一列网页接管了没有 */
+function page({ detail = null, dynamic = null, feed = dynamic ? [dynamic] : [], side = true, pathname = "/" } = {}) {
   const listeners = new Map();
   const shown = {
     ".side-toolbar": { id: "", parentElement: { id: "app", __vue__: {}, parentElement: null }, ...(side ? { __vue__: {} } : {}) },
-    ".bili-dyn-item": dynamic && { __vue__: { data: dynamic } },
   };
   const document = {
     addEventListener: (type, listener) => listeners.set(type, [...(listeners.get(type) || []), listener]),
     removeEventListener: (type, listener) => listeners.set(type, (listeners.get(type) || []).filter((one) => one !== listener)),
     dispatchEvent: (event) => (listeners.get(event.type) || []).forEach((listener) => listener(event)),
     querySelector: (selector) => shown[selector] ?? null,
+    // 还没画好的那一条没有数据
+    querySelectorAll: (selector) => (selector === ".bili-dyn-item" ? feed.map((data) => (data ? { __vue__: { data } } : {})) : []),
   };
   class CustomEvent {
     constructor(type, options) {
@@ -68,7 +69,9 @@ test("认地址：/opus/ 和动态的老地址；动态首页、视频、专栏�
   assert.deepEqual(direct(`https://www.bilibili.com/opus/${COLUMN}?spm_id_from=333.999`), { id: COLUMN, old: false });
   assert.deepEqual(direct(`https://t.bilibili.com/${DYNAMIC}/`), { id: DYNAMIC, old: true });
   for (const url of ["https://t.bilibili.com/", "https://www.bilibili.com/video/BV1Fake00001", "https://www.bilibili.com/read/home",
-    "https://t.bilibili.com/topic/1", "https://www.bilibili.com/opus/", "不是网址"]) assert.equal(opus.directOf(url), null, url);
+    "https://space.bilibili.com/100000001",
+    "https://space.bilibili.com/100000001/dynamic", "https://t.bilibili.com/topic/1",
+    "https://www.bilibili.com/opus/", "不是网址"]) assert.equal(opus.directOf(url), null, url);
   assert.equal(opus.pageUrl(`https://www.bilibili.com/opus/${COLUMN}?from=x#reply1`), `https://www.bilibili.com/opus/${COLUMN}`);
   assert.equal(opus.pageUrl(`https://t.bilibili.com/${DYNAMIC}?tab=2`), `https://t.bilibili.com/${DYNAMIC}`);
   assert.equal(opus.pageUrl("https://www.bilibili.com/"), "");
@@ -135,8 +138,9 @@ test("拿不到、拿到的是别的一条：说清怎么办、不发送（防�
   for (const reply of [{ code: 0, data: { item: null } }, { code: 0, data: { item: onPage("column") } }, { code: -404 }, new Error("断网")]) {
     assert.equal(await opus.read(document, DYNAMIC, { fetcher: api(reply).fetcher }), null);
   }
-  assert.equal(opus.prepare(null, DYNAMIC, "save", "", "").problem, opus.TEXT.missing);
-  assert.equal(opus.prepare({ id_str: DYNAMIC, modules: [] }, DYNAMIC, "save", "", "").problem, opus.TEXT.missing);
+  const url = `https://t.bilibili.com/${DYNAMIC}`;
+  assert.equal(opus.prepare(null, DYNAMIC, "save", url, "").problem, opus.TEXT.missing);
+  assert.equal(opus.prepare({ id_str: DYNAMIC, modules: [] }, DYNAMIC, "save", url, "").problem, opus.TEXT.missing);
 });
 
 /** 打开一条转发的动态，点保存以后拼出来的；asked 是向哔哩哔哩要过什么 */
@@ -191,6 +195,30 @@ test("转发的动态：原动态是番剧、正在直播的，带封面、标�
   const { modules } = (await forward(shown, new Error("不该去要"))).prepared.payload.raw.opus;
   assert.deepEqual(modules.find((one) => one.module_content).module_content.paragraphs[1],
     { para_type: 2, pic: { pics: [{ url: "https://i0.hdslb.com/z.jpg", width: 9, height: 8 }] } });
+});
+
+test("动态列表：照先后说清每一条存成什么，视频动态是那条视频，直播、番剧更新、还没画好的不放（防：按钮对到别的一条上）", () => {
+  const one = (id_str, type, major = null) => ({ id_str, type, modules: { module_dynamic: { major } } });
+  const { document, opus } = page({ feed: [one(DYNAMIC, "DYNAMIC_TYPE_DRAW"), one("900000000000000015", "DYNAMIC_TYPE_LIVE_RCMD"), null,
+    one("900000000000000013", "DYNAMIC_TYPE_AV", { archive: { bvid: "BV1Fake00001" } }), one("900000000000000016", "DYNAMIC_TYPE_PGC_UNION"),
+    one(COLUMN, "DYNAMIC_TYPE_ARTICLE"), forwarded(samples.forward.raw), one("900000000000000018", "DYNAMIC_TYPE_WORD")] });
+  assert.deepEqual(plain(opus.feed(document)), [DYNAMIC, "", "", "BV1Fake00001", "", COLUMN, samples.forward.root.id, "900000000000000018"]);
+  assert.deepEqual(plain(page().opus.feed(page().document)), []);
+});
+
+test("动态列表里存：专栏交的是要来的全文，网址是它自己那一页；要不到就说打开这条再存、不发送（防：存下列表里那一截）", async () => {
+  const shown = { id_str: COLUMN, type: "DYNAMIC_TYPE_ARTICLE", basic: {}, modules: { module_dynamic: { major: { opus: { summary: { text: "开头一截" } } } } } };
+  const { document, opus } = page({ feed: [forwarded(samples.forward.raw), shown] });
+  const save = async (id, reply) => {
+    const { asked, fetcher } = api(reply);
+    return { asked, ...plain(opus.prepare(await opus.read(document, id, { fetcher }), id, "save", "https://t.bilibili.com/", "")) };
+  };
+  const full = await save(COLUMN, { code: 0, data: { item: onPage("column") } });
+  assert.deepEqual([full.payload.raw, full.payload.page_url, full.asked.length], [samples.column.raw, `https://www.bilibili.com/opus/${COLUMN}`, 1]);
+  assert.equal((await save(COLUMN, { code: -352 })).problem, opus.TEXT.cut);
+  const id = samples.forward.root.id;
+  const both = await save(id, { code: 0, data: { item: onPage("dynamic") } });
+  assert.deepEqual([both.payload.raw, both.payload.page_url], [samples.forward.raw, `https://t.bilibili.com/${id}`]);
 });
 
 test("页面那一层：右边那一列网页还没接管说没好；不要全份时不带正文（防：抢在网页前面插东西；页面一动就抄一遍全文）", () => {

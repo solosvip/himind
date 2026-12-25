@@ -7,6 +7,7 @@
 // opus 页先由服务器画好、网页再接管：加 ?mounted=0 时检查叫 biliMount() 才接管。老地址上动态比那一列晚画 0.6 秒。
 // biliRedraw() 是网页把那一列整个重画（登录前后格数会变）。
 import { readFileSync } from "node:fs";
+import { FEED } from "./仿哔哩哔哩列表.mjs";
 import { COMMENT_SCRIPT } from "./仿哔哩哔哩评论.mjs";
 import { forwarded } from "./转发页面数据.mjs";
 
@@ -43,7 +44,8 @@ function onPage(name, id_str = samples[name].raw.opus.id_str) {
 }
 /** 自动保存那一步另用一个编号，内容和动态那一条一样 */
 const OPUS_AUTO = "900000000000000006";
-const PAGES = Object.fromEntries([onPage("dynamic"), onPage("column"), onPage("dynamic", OPUS_AUTO)].map((one) => [one.id_str, one]));
+const PAGES = Object.fromEntries([onPage("dynamic"), onPage("column"), onPage("dynamic", OPUS_AUTO),
+  onPage("dynamic", FEED.draw), { ...onPage("column", FEED.column), basic: { comment_type: 12, comment_id_str: "30000012" } }].map((one) => [one.id_str, one]));
 
 /** 读接口 opus/detail 回的：图文有 item，视频、转发的动态没有 */
 export const opusReply = (id) => (PAGES[id] ? { code: 0, data: { item: PAGES[id] } } : { code: 0, data: { item: null, fallback: { type: 1, id } } });

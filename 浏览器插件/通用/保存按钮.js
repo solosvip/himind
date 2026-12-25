@@ -16,6 +16,7 @@
   // --himind-… 上；data-bare 是放不下字时只留图标。
   // cover 是盖在视频封面左上角的白圆（哔哩哔哩这条线第 04 张）：放进封面那一层，平时看不见，鼠标停在封面上、键盘走到时才出现；
   // 正在存、存过、没存上的一直看得见。
+  // foot 是哔哩哔哩动态列表每一条底下那一排的第四格（哔哩哔哩这条线第 12 张）：线条图标右边带「保存」，和「转发、评论、点赞」一样大，指上去、存好了变蓝。
   // dot 是普通网页右下角那颗小圆钮（网页这条线第 02 张）：白圆带阴影，自己一颗、不跟着网页的哪一排；悬停说明出在它左边。
   // root 是按钮要放进的那一层（小圆钮自己的 shadow）：样式只放进那一层，不往网页里加。
   // 按钮放进别人组件的 shadow 里时（Reddit 那一排在帖子的 shadow 里），网页的样式表进不去：平台先用 adopt(那个 shadow) 把样式放进去，
@@ -115,6 +116,12 @@
         font-size:${T.cardTextSize};line-height:${T.cardTextLine};transition:color ${T.hoverDuration}}
       ${SELF}[data-place="card"]:hover:not([data-state="loading"]) .himind-save-caption,
       ${SELF}[data-place="card"][data-state="saved"] .himind-save-caption{color:inherit}
+      ${SELF}[data-place="foot"]{justify-content:flex-start;width:${T.footWidth};height:${T.footHeight};margin:0;border-radius:0;color:${T.lineText};
+        font-size:${T.footTextSize};line-height:1;transition:color ${T.hoverDuration}}
+      ${SELF}[data-place="foot"]:hover:not([data-state="loading"]),
+      ${SELF}[data-place="foot"][data-state="saved"]{background-color:transparent;color:${T.lineActive}}
+      ${SELF}[data-place="foot"]:focus-visible{outline-color:${T.lineActive};outline-offset:-8px;border-radius:14px}
+      ${SELF}[data-place="foot"] svg{width:${T.footIcon};height:${T.footIcon};margin-right:${T.footIconGap}}
       @keyframes himind-save-spin{to{transform:rotate(360deg)}}
     `;
   }
@@ -149,10 +156,10 @@
   }
 
   /** 哔哩哔哩的图标：存好了是哔哩哔哩的蓝，没存上是插件的红。row 是视频下面那一排：实心圆和投币一样大（28 的格子里直径 23），平常跟着字色走
-   *  （指上去一起变蓝）；cover 是封面上的：白圆深箭头，转圈在白圆里面；card 是动态、专栏页那一列的：平时、转圈都是细线条 */
+   *  （指上去一起变蓝）；cover 是封面上的：白圆深箭头，转圈在白圆里面；card 是动态、专栏页那一列的，foot 是动态列表那一排的：平时、转圈都是细线条 */
   function biliIcon(state, place) {
     const cover = place === "cover";
-    const card = place === "card";
+    const thin = place === "card" || place === "foot";
     const open = `<svg viewBox="${place === "row" ? "-0.174 -0.174 24.348 24.348" : "0 0 24 24"}" aria-hidden="true">`;
     const stroke = (d, width, color = T.badgeMark) =>
       `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -162,7 +169,7 @@
       return `${open}${disc(base)}<circle cx="12" cy="12" r="6.6" fill="none" stroke="${T.coverSpinnerTrack}" stroke-width="2.2"/>`
         + `${stroke("M12 5.4a6.6 6.6 0 0 1 6.6 6.6", 2.2, "currentColor")}</svg>`;
     }
-    if (state === "loading" && card) {
+    if (state === "loading" && thin) {
       return `${open}<circle cx="12" cy="12" r="9.25" fill="none" stroke="${T.lineSpinnerTrack}" stroke-width="1.5"/>`
         + `${stroke("M12 2.75a9.25 9.25 0 0 1 9.25 9.25", 1.5, T.lineSpinnerArc)}</svg>`;
     }
@@ -174,7 +181,7 @@
     if (state === "failed") {
       return `${open}${disc(`fill="${T.badgeFailed}"`)}${stroke("M12 7.3v5.6", 2.2)}<circle cx="12" cy="16.4" r="1.25" fill="${T.badgeMark}"/></svg>`;
     }
-    if (card) {
+    if (thin) {
       return `${open}<circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.5"/>`
         + `${stroke("M12 7.95v6.1M8.9 12.95 12 16.05l3.1-3.1", 1.5, "currentColor")}</svg>`;
     }
@@ -209,7 +216,7 @@
   /** 照状态、深浅画里面：灰圆钮的箭头圆放在 .himind-save-disc 里；带字的（抖音的「保存」、Shorts 的 label）字在后面 */
   function render(button) {
     const { place, state, tone } = button.dataset;
-    const mark = ["row", "cover", "card"].includes(place) ? biliIcon(state, place) : icon(state, tone === "dark");
+    const mark = ["row", "cover", "card", "foot"].includes(place) ? biliIcon(state, place) : icon(state, tone === "dark");
     const words = button.dataset.label ?? (button.dataset.caption ? CAPTION : "");
     const caption = document.createElement("span");
     caption.className = "himind-save-caption";
@@ -242,7 +249,7 @@
   }
 
   function create(id, { large = false, inline = false, tight = false, cell = false, tonal = false, round = false, dot = false, row = false,
-    cover = false, card = false, root = null, label = null, dark = false, caption = null, onActivate }) {
+    cover = false, card = false, foot = false, root = null, label = null, dark = false, caption = null, onActivate }) {
     if (root) adopt(root);
     else installStyle();
     const button = document.createElement("button");
@@ -259,7 +266,8 @@
     else if (row) button.dataset.place = "row";
     else if (cover) button.dataset.place = "cover";
     else if (card) button.dataset.place = "card";
-    if (row || card) button.dataset.label = CAPTION;
+    else if (foot) button.dataset.place = "foot";
+    if (row || card || foot) button.dataset.label = CAPTION;
     if (dot) {
       button.dataset.himindTipSide = "left";
       // 点它不把网页里正打着的字、选中的字弄没
