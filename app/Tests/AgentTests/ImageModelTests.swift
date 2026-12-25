@@ -62,7 +62,8 @@ import Testing
             (.refuses(402, "Insufficient credits"), "账户余额不足（402）。接口返回：Insufficient credits"),
             (.refuses(429, "Too many requests"), "请求过于频繁或额度已用完（429）。接口返回：Too many requests"),
             (.refuses(503, "Overloaded"), "接口服务出错（503），请稍后重试。接口返回：Overloaded"),
-            (.taskFails("content policy"), "生成失败。接口返回：content policy"),
+            (.taskFails("Out of capacity"), "生成失败。接口返回：Out of capacity"),
+            (.taskFails("content policy"), "未通过图片生成服务的内容审核，可以重试，或更换图片生成模型"),
             (.empty, "接口没有返回图片，请确认所选的是图片生成模型"),
         ]
         for (way, said) in cases {

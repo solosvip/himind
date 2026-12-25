@@ -135,11 +135,16 @@ import Testing
     @Test("没画成：原因写着、原来的封面不动，都只下一单；能收起来，能重试") func troubles() async throws {
         let stage = try await Self.stage()
         defer { stage.stop() }
+        let review = "未通过图片生成服务的内容审核，可以重试，或更换图片生成模型"
         let cases: [(FakeDrawServer.Way, String)] = [
+            // 内容审核没过：各家说法不一样，都换成一句说得清怎么办的（防：封面底下一段英文，看不懂也不知道怎么办，2026-12-25 真出过）
+            (.refuses(400, "Your request was rejected as a result of our safety system."), review),
+            (.taskFails("Your request did not pass content safety review. Please adjust your prompt."), review),
             (.refuses(402, "Insufficient credits"), "账户余额不足（402）。接口返回：Insufficient credits"),
             (.notPicture, "接口返回的内容不是可用的图片"),
             (.empty, "接口没有返回图片，请确认所选的是图片生成模型"),
-            (.taskFails("内容不合规"), "生成失败。接口返回：内容不合规"),
+            (.taskFails("内容不合规"), review),
+            (.taskFails("Out of capacity"), "生成失败。接口返回：Out of capacity"),
         ]
         for (way, said) in cases {
             stage.draws.way = way
@@ -150,9 +155,9 @@ import Testing
             #expect(project.covers.map(\.kind) == [.original])
             #expect(try await stage.wallIsBlue() == false)
         }
-        // 欠费那回没画，不算一单
-        #expect(stage.draws.orders.count == 3)
-        #expect(try await stage.redraws().failed.map(\.problem) == ["生成失败。接口返回：内容不合规"])
+        // 没收下的两回（审核、欠费）没画，不算一单
+        #expect(stage.draws.orders.count == cases.count - 2)
+        #expect(try await stage.redraws().failed.map(\.problem) == [cases.last?.1])
         let quiet = try await stage.post(API.dismiss, ["id": .int(1)])
         #expect(quiet.body["phase"].string == "idle")
         #expect(try await stage.redraws() == .init(drawing: [], failed: []))
