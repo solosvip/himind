@@ -6,7 +6,7 @@ node "$here/仿Instagram页面.mjs" "$instagram_port" >"$work/instagram-page.log
 instagram_pid=$!
 wait_url "http://127.0.0.1:$instagram_port/" "仿 Instagram 页面" "$work/instagram-page.log"
 ins_series=DmadeSer001 ins_photo=DmadePho002 ins_reel=DmadeRee004 ins_next=DmadeRee005
-ins_grid=DmadeGri006 ins_thin=DmadeGri007 ins_gone=DmadeGon009
+ins_grid=DmadeGri006 ins_thin=DmadeGri007 ins_gone=DmadeGon009 ins_late=DmadeLat010
 ins_state() {
   ab wait --fn "document.querySelector('$1')?.dataset.state === '$2'" >/dev/null || {
     print -r -- "✗ 等 Instagram 的按钮变成 $2 超时，实际：$(ab eval \
@@ -161,6 +161,54 @@ assert any("链接: https://www.instagram.com/reel/DmadeRee004/" in text for tex
 PY
   print -r -- "✓ Instagram：真后台存下的 内容.md 有作者、正文、夹着的视频、评论和回复；短视频的链接是短视频页"
 fi
+
+# 六、打开就存（第 06 张）：himind 设置里「Instagram」开着，点开的、单独打开的、整屏刷到的每一条不用点就存；首页刷过去的不存；关着只有按钮
+ins_quiet="!document.getElementById('himind-toast')"  # 这一页一条提示都没出过
+ins_open "/p/$ins_late/"
+ab wait --fn "document.querySelector('$ins_row')?.dataset.himindId === '$ins_late'" >/dev/null
+sleep 1.5  # 评论 0.7 秒后到，再给插件问开关的时间：这里要的是不存
+check "Instagram 打开就存：关着（默认），打开帖子不存、不出提示，只有按钮（防：一装上插件就把看过的全存进来）" \
+  "document.querySelector('$ins_row').dataset.state === 'default' && $ins_quiet"
+auto_save_switch ins true
+ins_open "/p/$ins_late/"
+ins_state "$ins_row" saved
+toast_has "已保存「虚构的港口」的帖子"
+saved_on_backend "$ins_late" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1])).get(sys.argv[2])
+assert saved and saved["action"] == "save", ("防：自动存的没到后台、或当成重新抓取", saved and saved["action"])
+assert [one["text"] for one in saved["raw"]["comments"]] == ["在哪个港口？", "好看"], ("防：没等评论到就存了", saved["raw"]["comments"])
+PY
+print -r -- "✓ Instagram 打开就存：开着，打开帖子不用点，等评论到了一起存进${backend_name}"
+check "Instagram 打开就存：提示上是「在 himind 里看」「撤销」两个按钮（防：自动存了想撤没处撤）" \
+  "[...document.querySelectorAll('#himind-toast button')].map((one) => one.textContent).join() === '在 himind 里看,撤销'"
+ins_open "/"
+ab wait --fn "document.querySelectorAll('.himind-save-button').length === 2" >/dev/null
+sleep 1
+check "Instagram 打开就存：首页刷过去的不存、不出提示" "$ins_quiet"
+act click "[data-open=\"$ins_series\"]"
+toast_has "此前已保存"
+saved_on_backend "$ins_series" <<'PY'
+import json, sys
+assert json.load(open(sys.argv[1]))[sys.argv[2]]["action"] == "refresh", "防：把存过的那一条当新的又交了一遍、盖掉 himind 里的"
+PY
+print -r -- "✓ Instagram 打开就存：从首页点开存过的，说「此前已保存」，不重新交"
+ins_open "/reels/$ins_reel/"
+toast_has "此前已保存"
+ab eval "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })); true" >/dev/null
+ab wait --fn "document.querySelector('$(ins_reel_button $ins_next)')?.dataset.himindId === '$ins_next'" >/dev/null
+ins_state "$(ins_reel_button $ins_next)" saved
+toast_has "已保存「虚构的港口」的短视频"
+saved_on_backend "$ins_next" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1])).get(sys.argv[2])
+assert saved and saved["action"] == "save", "防：往下刷到的那一条没自动存"
+PY
+print -r -- "✓ Instagram 打开就存：短视频往下刷一条，刷到的那一条不用点也存进${backend_name}"
+ins_open "/p/$ins_late/"
+sleep 1.5
+check "Instagram 打开就存：同一个标签页里再打开，不再存、不出提示（防：每打开一次说一遍）" "$ins_quiet"
+auto_save_switch ins false
 
 ab errors --json | python3 -c 'import json,sys; errors=json.load(sys.stdin)["data"]["errors"]; assert not errors, errors'
 print -r -- "✓ 仿 Instagram 页面上没有报错"

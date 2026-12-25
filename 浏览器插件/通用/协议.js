@@ -8,7 +8,8 @@
     collected: "/v1/collected",
     // 哪些来源自动保存：回 { status: "ok", auto_save: { wechat: 公众号自动保存开没开（第 05 张）, x: 收件箱里的推文开没开（第 17 张），
     // xhs: 小红书自动保存开没开（小红书这条线第 04 张）, douyin: 抖音自动保存开没开（抖音这条线第 04 张），
-    // reddit: Reddit 自动保存开没开（Reddit这条线第 05 张）, youtube: YouTube 自动保存开没开（YouTube这条线第 06 张） } }。
+    // reddit: Reddit 自动保存开没开（Reddit这条线第 05 张）, youtube: YouTube 自动保存开没开（YouTube这条线第 06 张）,
+    // bili: 哔哩哔哩自动保存开没开（哔哩哔哩这条线第 10 张）, ins: Instagram 自动保存开没开（Instagram这条线第 06 张） } }。
     // 打开推文时带上 { source: "x", member: 推文编号 }，还回 waiting：这条在不在收件箱里等着；两样都对才存。
     // 只读，开关只在 himind 的设置「收集」页里改
     autoSave: "/v1/autosave",

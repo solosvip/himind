@@ -57,7 +57,7 @@ struct SettingsRoutes: Sendable {
         guard let value = try? JSONValue.parse(body), case .object(let fields) = value else { throw .badRequest("要改的设置不是合法的 JSON") }
         let known: Set<String> = ["image_quality", "paper", "paper_alpha", "media_download", "advanced", "shortcuts", "export_ask", "export_folder",
                                   "wechat_look", "wechat_auto_save", "inbox_tweet_auto_save", "xhs_auto_save",
-                                  "douyin_auto_save", "reddit_auto_save", "youtube_auto_save", "bili_auto_save", "web_dot", "web_dot_restore",
+                                  "douyin_auto_save", "reddit_auto_save", "youtube_auto_save", "bili_auto_save", "ins_auto_save", "web_dot", "web_dot_restore",
                                   "photo_filing"]
         if let unknown = fields.keys.sorted().first(where: { !known.contains($0) }) { throw .badRequest("不认识的设置：\(unknown)") }
         var change = SettingsAPI.Change()
@@ -154,6 +154,11 @@ struct SettingsRoutes: Sendable {
             // 哔哩哔哩这条线第 10 张：设置「收集」页的哔哩哔哩自动保存
             guard case .bool(let on) = auto else { throw .badRequest("bili_auto_save 要写 true 或 false") }
             change.biliAutoSave = on
+        }
+        if let auto = fields["ins_auto_save"] {
+            // Instagram这条线第 06 张：设置「收集」页的 Instagram 自动保存
+            guard case .bool(let on) = auto else { throw .badRequest("ins_auto_save 要写 true 或 false") }
+            change.insAutoSave = on
         }
         if let dot = fields["web_dot"] {
             // 网页这条线第 04 张：设置「收集」页的小圆钮

@@ -5,7 +5,8 @@ import type { Result, Settings, SettingsChange, ShellEvent, WindowShell } from '
 const base: Settings = { imageQuality: 80, imageQualityMin: 70, imageQualityMax: 95, imageRatios: [], paper: 'white', paperAlpha: {},
   mediaDownload: { enabled: true, images: [], videos: [] }, mediaSources: [], advanced: false, shortcuts: {},
   exportAsk: false, exportFolder: '', wechatLook: 'rows', wechatAutoSave: false, inboxTweetAutoSave: false, xhsAutoSave: false,
-  douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false, webDot: true, webDotHidden: [], photoFiling: true };
+  douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false, insAutoSave: false,
+  webDot: true, webDotHidden: [], photoFiling: true };
 
 /** 假外框：改设置先压着，检查自己放 */
 function fakeShell(shortcuts: Record<string, string>, online = true) {

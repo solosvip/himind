@@ -34,6 +34,7 @@ describe('后台回的设置页那几条网页都读得懂', () => {
       redditAutoSave: true,
       youtubeAutoSave: true,
       biliAutoSave: true,
+      insAutoSave: true,
       webDot: false,
       webDotHidden: ['juejin.cn', 'sspai.com'],
       photoFiling: false,
@@ -67,14 +68,16 @@ describe('后台回的设置页那几条网页都读得懂', () => {
     // 抖音自动保存（抖音这条线第 04 张）：一样，旧后台不写算关
     expect(parseSettings({ ...samples.settings, douyin_auto_save: undefined })?.douyinAutoSave).toBe(false);
     expect(parseSettings({ ...samples.settings, douyin_auto_save: 1 })).toBeNull();
-    // Reddit、YouTube、哔哩哔哩自动保存（Reddit这条线第 05 张、YouTube这条线第 06 张、哔哩哔哩这条线第 10 张）：一样，旧后台不写算关
-    const older = parseSettings({ ...samples.settings, reddit_auto_save: undefined, youtube_auto_save: undefined, bili_auto_save: undefined });
-    expect(older).toMatchObject({ redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false });
+    // Reddit、YouTube、哔哩哔哩、Instagram 自动保存（各自那条线的第 05、06、10、06 张）：一样，旧后台不写算关
+    const unsaid = { reddit_auto_save: undefined, youtube_auto_save: undefined, bili_auto_save: undefined, ins_auto_save: undefined };
+    const older = parseSettings({ ...samples.settings, ...unsaid });
+    expect(older).toMatchObject({ redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false, insAutoSave: false });
     // 普通网页的小圆钮（网页这条线第 04 张）：旧后台不写算出现着、没关过
     expect(parseSettings({ ...samples.settings, web_dot: undefined, web_dot_hidden: undefined })).toMatchObject({ webDot: true, webDotHidden: [] });
     expect(parseSettings({ ...samples.settings, reddit_auto_save: 'on' })).toBeNull();
     expect(parseSettings({ ...samples.settings, youtube_auto_save: 1 })).toBeNull();
     expect(parseSettings({ ...samples.settings, bili_auto_save: 1 })).toBeNull();
+    expect(parseSettings({ ...samples.settings, ins_auto_save: 1 })).toBeNull();
     expect(parseSettings({ ...samples.settings, web_dot: 'off' })).toBeNull();
     expect(parseSettings({ ...samples.settings, photo_filing: undefined })).toMatchObject({ photoFiling: true });
     expect(parseSettings({ ...samples.settings, photo_filing: 1 })).toBeNull();
@@ -210,6 +213,8 @@ test('网页发给外框的设置页那几条和样例一样：读设置、改�
   expect(body()).toEqual({ youtube_auto_save: false });
   void shell.settings.change({ biliAutoSave: true });
   expect(body()).toEqual({ bili_auto_save: true });
+  void shell.settings.change({ insAutoSave: true });
+  expect(body()).toEqual({ ins_auto_save: true });
   void shell.settings.change({ webDot: false });
   expect(body()).toEqual({ web_dot: false });
   void shell.settings.change({ webDotRestore: 'sspai.com' });

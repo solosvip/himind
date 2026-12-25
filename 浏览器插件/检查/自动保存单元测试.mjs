@@ -270,7 +270,7 @@ test("插件后台：抖音和小红书各管各的；himind 没开照上回记�
   assert.deepEqual(plain(await old.ask("douyin", video)), { on: false }, "防止旧版 himind 不写抖音这一项时当成开着");
 });
 
-test("插件后台：Reddit、YouTube 和抖音各管各的；himind 没开照上回记下的；旧版 himind 不写算关（Reddit这条线第 05 张、YouTube这条线第 06 张）", async () => {
+test("插件后台：Reddit、YouTube、Instagram 和抖音各管各的；himind 没开照上回记下的；旧版 himind 不写算关（各自那条线的第 05、06、06 张）", async () => {
   const stored = {};
   const reply = (switches) => () => ({ status: 200, body: { status: "ok", auto_save: { wechat: false, x: false, xhs: false, douyin: false, ...switches } } });
   const on = async (shell, source, member) => plain(await shell.ask(source, member));
@@ -279,6 +279,9 @@ test("插件后台：Reddit、YouTube 和抖音各管各的；himind 没开照�
   assert.deepEqual(await on(background(() => null, stored), "youtube", "fakeVid0003"), { on: false }, "防止开了 Reddit 的，YouTube 也跟着自动存");
   assert.deepEqual(await on(background(reply({ youtube: true }), stored), "youtube", "fakeVid0003"), { on: true }, "防止 YouTube 开着，插件却当关着");
   assert.deepEqual(await on(background(reply({ douyin: true }), stored), "reddit", "1fake06"), { on: false }, "防止开了抖音的，Reddit 也跟着自动存");
+  assert.deepEqual(await on(background(reply({ ins: true }), stored), "ins", "DmadeSer001"), { on: true }, "防止 Instagram 开着，插件却当关着");
+  assert.deepEqual(await on(background(reply({ douyin: true }), stored), "ins", "DmadeSer001"), { on: false }, "防止开了抖音的，Instagram 也跟着自动存");
   const old = background(() => ({ status: 200, body: { status: "ok", auto_save: { wechat: true, x: false, xhs: true, douyin: true } } }));
+  assert.deepEqual(await on(old, "ins", "DmadeSer001"), { on: false }, "防止旧版 himind 不写 Instagram 这一项时当成开着");
   assert.deepEqual(await on(old, "youtube", "fakeVid0003"), { on: false }, "防止旧版 himind 不写 YouTube 这一项时当成开着");
 });

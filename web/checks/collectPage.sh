@@ -91,7 +91,7 @@ ab eval "$T.settings().plugin = { seenAt: new Date().toISOString(), savedAt: nul
 expect "旧插件没报到过版本：不出「版本」这一行（防：写一个空的或编出来的版本）" "$T.row('插件')?.dataset.state === 'connected' && !$T.row('版本')"
 no_page_errors "插件那一页"
 
-# —— 来源总表：打开就存那一列（公众号第 05 张、小红书第 04 张、抖音第 04 张、Reddit 第 05 张、YouTube 第 06 张、哔哩哔哩第 10 张的自动保存，原来各是一个开关）
+# —— 来源总表：打开就存那一列（公众号第 05 张、小红书第 04 张、抖音第 04 张、Reddit 第 05 张、YouTube 第 06 张、哔哩哔哩第 10 张、Instagram 第 06 张的自动保存，原来各是一个开关）
 ab eval "$back.click()" >/dev/null
 src="((id) => $T.\$('.settings [data-source=\"' + id + '\"]'))"
 src_desc="((id) => $src(id)?.querySelector('.set-desc')?.textContent)"
@@ -110,15 +110,15 @@ check "列头三个：打开就存、下载图片、下载视频，每一列的�
   return heads.map((h) => h.textContent).join() === '打开就存,下载图片,下载视频' && ['auto', 'images', 'videos'].every((kind, i) => \
     $T.\$\$('.settings [data-kind-of=' + kind + '] > :first-child').every((box) => Math.abs(mid(box) - mid(heads[i])) <= 1)); })()"
 check "打开就存默认都不勾（防：一装上插件就把看过的全存进来）；X、小绿书、网页、GitHub 只能点按钮存，那一格是一道短横，读屏念「不支持」" \
-  "['wechat', 'xhs', 'douyin', 'reddit', 'youtube', 'bili'].every((id) => $auto(id)?.getAttribute('aria-checked') === 'false') && \
+  "['wechat', 'xhs', 'douyin', 'reddit', 'youtube', 'bili', 'ins'].every((id) => $auto(id)?.getAttribute('aria-checked') === 'false') && \
   ['x', 'wxnote', 'web', 'github'].every((id) => !$auto(id) && $src(id).querySelector('i[role=img]')?.getAttribute('aria-label').endsWith('：打开就存，不支持'))"
 check "读屏念得出是哪个网站的哪一样" "$auto('xhs').getAttribute('aria-label') === '小红书：打开就存'"
 auto_save() {  # 来源编号 设置里的名字 关着的小字 开着的小字
-  ab eval "window.__others = JSON.stringify(['wechat', 'xhs', 'douyin', 'reddit', 'youtube', 'bili'].filter((id) => id !== '$1').map($auto_on)); \
+  ab eval "window.__others = JSON.stringify(['wechat', 'xhs', 'douyin', 'reddit', 'youtube', 'bili', 'ins'].filter((id) => id !== '$1').map($auto_on)); \
   $auto('$1').click()" >/dev/null
   expect "勾上「$1」的打开就存：后台记成开，小字写清会存到哪些，别的网站不跟着变（防：点一个勾两个都开了；开了才发现刷过的全存了）" \
     "$auto_on('$1') && $T.settings().$2 === true && $src_desc('$1') === '$4' && \
-    JSON.stringify(['wechat', 'xhs', 'douyin', 'reddit', 'youtube', 'bili'].filter((id) => id !== '$1').map($auto_on)) === window.__others"
+    JSON.stringify(['wechat', 'xhs', 'douyin', 'reddit', 'youtube', 'bili', 'ins'].filter((id) => id !== '$1').map($auto_on)) === window.__others"
   ab eval "$T.settings().rejectChange = '磁盘已满'; $auto('$1').click()" >/dev/null
   expect "「$1」后台没存上：勾退回开着，这一行写为什么，别的行不写（防：以为关上了，其实插件还在自动存）" \
     "$auto_on('$1') && $src_desc('$1') === '保存失败：磁盘已满' && $T.\$\$('.settings [data-tone=error]').length === 1 && $T.settings().$2 === true"
@@ -131,6 +131,7 @@ auto_save douyin douyinAutoSave '视频、图文、显示出来的评论' '推�
 auto_save reddit redditAutoSave '帖子、图和视频、评论' '列表中浏览过的帖子不会保存'
 auto_save youtube youtubeAutoSave '标题、简介、章节、字幕，视频在线播放' 'Shorts 里刷到的每一条都会保存'
 auto_save bili biliAutoSave '视频、字幕、动态、专栏、显示出来的评论' '自动连播到的视频也会保存，列表中浏览过的不会'
+auto_save ins insAutoSave '图片和视频的地址几天后失效，不下载则届时无法查看' '短视频里刷到的每一条都会保存，首页浏览过的不会'
 no_page_errors "打开就存"
 
 # 收件箱里的推文（公众号这条线第 17 张，样子照第 12 张 2026-12-09 看定的）：不写在 X 那一行里，它不管平常在 X 上看的
@@ -233,14 +234,14 @@ next " X 的图片（打开就存那一格没有勾，跳过）" "$at === 'x:ima
 next " X 的视频" "$at === 'x:videos'"
 next "公众号的打开就存：一行从左到右、再下一行" "$at === 'wechat:auto'"
 ab eval "window.__stops = []" >/dev/null
-for i in {1..20}; do
+for i in {1..21}; do
   ab press Tab >/dev/null
   ab eval "window.__stops.push($at)" >/dev/null
 done
-check "接着 20 下依次走完剩下的勾，做不到的格子都跳过，最后到收件箱那一行的开关" \
+check "接着 21 下依次走完剩下的勾，做不到的格子都跳过，最后到收件箱那一行的开关" \
   "window.__stops.join(' ') === 'wechat:images wechat:videos wxnote:images xhs:auto xhs:images xhs:videos \
 douyin:auto douyin:videos reddit:auto reddit:images reddit:videos \
-youtube:auto bili:auto bili:images bili:videos ins:images ins:videos web:images github:images :' && \
+youtube:auto bili:auto bili:images bili:videos ins:auto ins:images ins:videos web:images github:images :' && \
   document.activeElement === $tweet_switch || (console.log(window.__stops.join(' ')), false)"
 ab eval "window.__stops = []" >/dev/null
 for i in 1 2 3; do  # 中间经过下面几组标题后面的 ⓘ（「下载状态」那一组有时不出来），最多三下

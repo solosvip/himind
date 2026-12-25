@@ -158,6 +158,17 @@ test("拼收件请求：说是帖子，地址分帖子页、短视频页，这�
   assert.equal(clip.updatedText, "已重新抓取这条短视频");
 });
 
+test("打开就存等不等：图和视频齐了、评论到了才算好；写着一条评论都没有的、整屏短视频不等评论（第 06 张；防：一点开就存，评论一条都没有）", () => {
+  const { post } = setup();
+  const said = [ins.comment("11", "在哪个港口？")];
+  assert.equal(post.ready({ media: ins.single, comments: [] }, true), false, "评论还在路上");
+  assert.equal(post.ready({ media: ins.single, comments: said }, true), true);
+  assert.equal(post.ready({ media: { ...ins.single, comment_count: 0 }, comments: [] }, true), true, "防：没有评论的每回都等满");
+  assert.equal(post.ready({ media: ins.reel, comments: [] }, false), true, "整屏短视频的评论不显示出来");
+  assert.equal(post.ready({ media: ins.thin, comments: said }, false), false, "只有封面的还不齐");
+  assert.equal(post.ready(null, false), false);
+});
+
 test("没读到、不齐的不交，说清怎么办：开着的请刷新，格子上的请点开（防：少一张也存下来、不说为什么）", () => {
   const { post } = setup();
   const open = (code) => `${HOME}p/${code}/`;
