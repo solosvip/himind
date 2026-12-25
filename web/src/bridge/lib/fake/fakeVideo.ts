@@ -10,7 +10,7 @@
 // 几条一起转（第 04 张，列表多选「更多 → 转写」）：编的详情里还没转好的视频都照上面一样排上，转好的跳过，回排上几个、跳过几个；
 // 没编详情的那几条当没有视频。
 // 抖音的视频（抖音这条线第 07 张）：检查经 putMedia 加的视频详情写了 file 的（资料库记着的平台视频）也能转，转到哪了写在那份详情上；
-// 小红书的视频笔记（小红书这条线第 08 张）：经 putNote 加的图文详情里的视频也一样。
+// 小红书的视频笔记（小红书这条线第 08 张）：经 putNote 加的图文详情里的视频也一样；几张里夹着的也算，写着没有声音的不算（Instagram这条线第 07 张）。
 // YouTube 没有字幕的视频（YouTube这条线第 08 张）：视频下载工具（fakeYouTubeTools.ts，video.youtubeTools 管它）没下好、点「转写」没带 tools 回 412；
 // 带了就先在转、写着在等「下载视频下载工具」和下到几成，下好了接着照上面转，没下成就是没转成；几条一起转时工具没下好的 YouTube 那几条不算。
 // 整理（第 05 张）：设置里开着「自动校对」的，转好以后接着排着整理 → 在整理 → 整理好（transcribe.tidied）或没整理成；
@@ -130,7 +130,7 @@ const TIDIED = `${SAID.slice(0, 3).join('')}\n\n${SAID.slice(3).join('')}`;
 export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: number[]) => void, hooks: Hooks) {
   const { online, missing: unset, tidy, model, speech } = hooks;
   const tidyModel = () => model('tidyTranscript');
-  /** 这一条里能转的视频：编的推文详情里的，或者资料库记着的那个平台视频（视频详情写了 file 的就是它自己），或者视频笔记的视频，或者公众号原版里的 */
+  /** 这一条里能转的视频：编的推文详情里的，或者资料库记着的那个平台视频（视频详情写了 file 的就是它自己），或者视频笔记的视频、图文里夹着的，或者公众号原版里的 */
   const found = (id: number): WireVideo[] => {
     const detail = custom.get(id) as Wire | undefined;
     // YouTube 的那份详情（标题简介、数字）里没有视频，视频在视频详情那份上
@@ -142,8 +142,9 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     // 多集的哔哩哔哩视频：每一集各转各的
     if (Array.isArray(media?.parts)) return media.parts as WireVideo[];
     if (media?.kind === 'video' && typeof media.file === 'string') return [media as unknown as WireVideo];
-    const video = hooks.note(id)?.video as Wire | undefined;
-    return typeof video?.file === 'string' ? [video as unknown as WireVideo] : [];
+    const note = hooks.note(id);
+    const slides = Array.isArray(note?.images) ? (note.images as Wire[]).map((one) => one.video) : [];
+    return ([note?.video, ...slides] as (Wire | undefined)[]).filter((one) => typeof one?.file === 'string' && one.silent !== true) as unknown as WireVideo[];
   };
   const tools = fakeYouTubeTools(online);
   /** 转这个视频要先下工具时后台说的话；用不着、工具下好了是 null */

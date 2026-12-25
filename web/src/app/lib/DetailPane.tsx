@@ -246,6 +246,7 @@ export function DetailPane(props: DetailPaneProps) {
                   source={source}
                   onAuthor={shown.authorId ? () => props.onAuthor(shown) : undefined}
                   onSettings={props.onPickModel}
+                  marks={props.marks}
                 />
               ) : source?.original ? (
                 <ArticlePage

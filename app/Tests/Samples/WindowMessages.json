@@ -2939,6 +2939,7 @@
         "video": {
           "file": "3.mp4",
           "height": 900,
+          "silent": true,
           "src": "https://scontent.cdninstagram.com/v/fake-2.mp4?oe=6A000000",
           "state": "pending",
           "width": 720

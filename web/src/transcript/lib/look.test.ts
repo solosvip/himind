@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import type { Transcript } from '../../bridge';
 import { SEARCH_WORK } from '../../shared';
-import { capLook, modelsLine, tidyLook } from './look';
+import { capLook, modelsLine, silentText, tidyLook } from './look';
 
 const at = (state: Transcript['state'], more: Partial<Transcript> = {}): Transcript => ({ state, progress: 0, error: null, segments: [], tidied: null, tidying: null, models: null, translation: null, ...more });
 const shown = (transcript: Transcript | null, name: string | null = null) => {
@@ -20,6 +20,10 @@ test('胶囊里写着到哪了（待定第 29 张，说法照 DESIGN.md「十五
 
 test('在转：一段还没转完不写 0%（防：短视频一直写「0%」像卡住了）', () => {
   expect(capLook(at('running'), null).label).toBe('正在转写');
+});
+
+test('没有声音的视频写明（Instagram这条线第 07 张）：几段里的一段带着是第几个（防：给一颗转一回败一回的「转写」）', () => {
+  expect([silentText(null), silentText('视频 2')]).toEqual(['视频中没有声音', '视频 2 没有声音']);
 });
 
 test('一条里几个视频：前面写后台数的第几个，转好的就写「视频 2」（防：两颗胶囊分不出是哪个视频）', () => {

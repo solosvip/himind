@@ -9,7 +9,8 @@
 // 实况图（小红书这条线第 07 张）左上角多一颗「实况」标，停上去、点一下放会动的那一段（LivePhoto）。
 // 夹着视频的（Instagram这条线第 03 张）：那一格是播放器（SlideVideo），翻走就停；看大图只翻图，跳过视频。
 // 视频放起来以后焦点在它上面，← → 归它退进 5 秒（和别处的视频一样）；翻页用箭头、两指轻扫，或者先点一下别处。
-import { useEffect, useRef, useState } from 'react';
+// 点文字稿里的时间要翻到那段视频（第 07 张）：外面拿着 flip，叫它翻到第几张。
+import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import type { NoteImage, Shell } from '../../bridge';
 import { Icon } from '../../icons';
 import { addContextEntries, isComposing, layerOpen, Picture, reducedMotion, tokenMs, tokenText } from '../../parts';
@@ -38,9 +39,13 @@ export interface CarouselProps {
   shell: Shell;
   /** 开着的是哪一条、只在备份里的那几张 */
   restore: NoteRestore;
+  /** 外面叫它翻到第几张（从 0 数） */
+  flip?: RefObject<Flip | null>;
 }
 
-export function Carousel({ images, ratio, follow = false, onShow, names, tone, shell, restore }: CarouselProps) {
+export type Flip = (index: number) => void;
+
+export function Carousel({ images, ratio, follow = false, onShow, names, tone, shell, restore, flip }: CarouselProps) {
   const [at, setAt] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -63,6 +68,7 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
   };
   const go = useRef(goTo);
   go.current = goTo;
+  useImperativeHandle(flip, () => (index: number) => go.current(index), []);
 
   // 两指轻扫：一次只换一张；指针在图上时横着划一律吞掉
   useEffect(() => {

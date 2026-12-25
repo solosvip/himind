@@ -10,8 +10,10 @@
 // 转发的动态（哔哩哔哩这条线第 11 张）也不这么排：后台多给一份原动态（original），先是转发的话、下面框着原动态（ForwardNote）。
 // 视频笔记的视频文字（小红书这条线第 08 张，2026-12-17 用户定和抖音一样当正文）：收藏于哪天下面、评论上面一块「文字稿」（transcript 模块的
 // TranscriptSection，和抖音的视频详情同一份）：没转的点「转写」，转好了整份露着，点时间从那一秒放。
+// 几张里夹着的视频（Instagram这条线第 07 张）是附带的，不当正文：同一个位置一行「视频文字」，和推文、公众号一样（useClipTexts）。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Item, NoteImage, Shell } from '../../bridge';
+import { ItemInfo } from '../../item-info';
 import { holdBackup } from '../../media-files';
 import { tokenPx } from '../../parts';
 import type { Source } from '../../sources';
@@ -25,6 +27,7 @@ import type { NoteRestore } from './noteLost';
 import { noteHeadline } from './noteHeadline';
 import { NoteAuthor, NoteMeta, NoteText, ownRatio } from './NoteParts';
 import { NoteVideo, videoRatio } from './NoteVideo';
+import { useClipTexts } from './useClipTexts';
 import { useNote, type NoteState } from './useNote';
 import './noteDetail.css';
 
@@ -35,6 +38,8 @@ export interface NoteDetailProps {
   onAuthor?: () => void;
   /** 转文字的服务、校对和翻译的模型没设好时「去设置」 */
   onSettings?: () => void;
+  /** 从搜索结果点开时搜的词：夹着的视频的文字稿里有它，那张卡片自己展开 */
+  marks?: readonly string[];
 }
 
 /** 图那一块的比例夹在 3:4 和 4:3 之间（Reddit 帖子里几张图那一块还照它，图文的详情不用了） */
@@ -64,7 +69,7 @@ export function NoteDetail(props: NoteDetailProps) {
   return <PictureNote {...props} state={state} restore={restore} />;
 }
 
-function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore }: NoteDetailProps & { state: NoteState; restore: NoteRestore }) {
+function PictureNote({ item, shell, source, onAuthor, onSettings, marks, state, restore }: NoteDetailProps & { state: NoteState; restore: NoteRestore }) {
   const note = state.phase === 'ready' ? state.note : null;
   const cover = item.note?.cover;
   // 要到之前先画卡片上那张（不知道叫什么、当它在本机）
@@ -95,6 +100,7 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
   const act = useTranscribeActions(shell, item.id, video !== null, onSettings);
   // 文字稿跟着上面停着的视频放到哪亮
   const clock = useMemo(() => videoClock(() => root.current?.querySelector('video')), []);
+  const clips = useClipTexts(shell, item.id, images, root, { onSettings, marks });
   /** 点时间线里的时间：上面停着的视频从那一秒放 */
   const seek = (second: number) => {
     const v = root.current?.querySelector('video');
@@ -136,6 +142,7 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
             tone={source?.id ?? ''}
             shell={shell}
             restore={restore}
+            flip={clips.flip}
           />
         )
       )}
@@ -148,12 +155,14 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
         )}
         {note && note.text && <NoteText text={note.text} />}
         <NoteMeta item={item} />
+        <ItemInfo videoText={clips.row} />
         {video && (
           <div className="note-trans">
             <TranscriptSection
               key={item.id}
               file={video.file}
               transcript={video.transcript}
+              silent={video.silent}
               act={act}
               onSettings={onSettings}
               onSeek={seek}

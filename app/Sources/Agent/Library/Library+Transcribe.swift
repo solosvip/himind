@@ -72,7 +72,10 @@ extension Library {
             guard let found = try transcribableOrNone(id), !found.source.playsOnline || youtube else { continue }
             // 同一个视频出现几回（引用、转发）只算一个；有字幕的（视频文字是字幕）照转好了的跳过
             var seen = Set<String>()
-            for file in Self.videoFiles(found) where file.kind == .video && seen.insert(file.url).inserted {
+            // 适配器没列的（Instagram 说没有声音的，Instagram这条线第 07 张）转不了，不排
+            let speaking = Set(found.videos.map(\.url))
+            for file in Self.videoFiles(found)
+            where file.kind == .video && speaking.contains(file.url) && seen.insert(file.url).inserted {
                 if try queueUnlessDone(item: id, video: file.url, in: found.folder) { queued += 1 } else { skipped += 1 }
             }
             if !seen.isEmpty { touched.append(id) }

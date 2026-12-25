@@ -39,6 +39,8 @@ export interface NoteVideo {
   state: NoteFileState;
   /** 转文字转到哪了（小红书这条线第 08 张，和推文详情里每个视频带的一样）；没转过是 null */
   transcript: Transcript | null;
+  /** 网站说这段视频没有声音（Instagram这条线第 07 张）：文字稿那里写明，不给「转写」 */
+  silent: boolean;
 }
 
 export interface NoteImage {
@@ -139,7 +141,7 @@ function parseVideo(raw: unknown): NoteVideo | null {
   // 没转过不写；写了读不懂整条读不懂（半截的状态画成没转过，又叫人点「转写」）
   const transcript = raw.transcript === undefined ? null : parseTranscript(raw.transcript);
   if (raw.transcript !== undefined && !transcript) return null;
-  return state ? { ...size, file: raw.file, state, transcript } : null;
+  return state ? { ...size, file: raw.file, state, transcript, silent: raw.silent === true } : null;
 }
 
 /** 一串都读得懂才算；没写是空的 */

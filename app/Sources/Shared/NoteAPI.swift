@@ -48,14 +48,18 @@ public enum NoteAPI {
         public var file: String
         public var state: ItemDetail.Medium.State
         public var transcript: ItemDetail.Transcript?
+        /// 网站说这段视频没有声音（Instagram 去掉了配乐的，Instagram这条线第 07 张）：窗口写明，不给「转写」；有声音、不知道的不写
+        public var silent: Bool?
 
-        public init(src: String, width: Int, height: Int, file: String, state: ItemDetail.Medium.State, transcript: ItemDetail.Transcript? = nil) {
+        public init(src: String, width: Int, height: Int, file: String, state: ItemDetail.Medium.State, transcript: ItemDetail.Transcript? = nil,
+                    silent: Bool? = nil) {
             self.src = src
             self.width = width
             self.height = height
             self.file = file
             self.state = state
             self.transcript = transcript
+            self.silent = silent
         }
     }
 
