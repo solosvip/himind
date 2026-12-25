@@ -14,6 +14,8 @@ export interface Note {
   /** 正文（# 开头的话题照原样，界面里淡一档） */
   text: string;
   images: NoteImage[];
+  /** 哔哩哔哩专栏的正文（哔哩哔哩这条线第 07 张）：MD，图留在原来的位置，地址就是 images 里的 src；有它的排成一篇文章。别的图文是 null */
+  body: string | null;
   comments: NoteComment[];
   /** 存的时候原网站上一共多少条评论，回复也算（哔哩哔哩这条线第 09 张）；平台没给是 null */
   total: number | null;
@@ -134,7 +136,8 @@ export function parseNote(body: unknown): Note | null {
   const images = body.images.map(parseImage);
   const comments = parseAll(body.comments, parseComment), total = optional(body.total, isCount);
   const video = body.video === undefined || body.video === null ? null : parseVideo(body.video);
-  if (images.some((one) => one === null) || !comments || total === undefined || (body.video != null && !video)) return null;
+  const text = optional(body.body, isString);
+  if (images.some((one) => one === null) || !comments || total === undefined || text === undefined || (body.video != null && !video)) return null;
   const backup = body.backup === undefined ? null : parseDetailBackup(body.backup);
-  return { id: body.id, text: body.text, images: images as NoteImage[], comments, total, video, backup };
+  return { id: body.id, text: body.text, images: images as NoteImage[], body: text, comments, total, video, backup };
 }

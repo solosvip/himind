@@ -17,7 +17,7 @@ struct BiliOpus: Sendable {
     }
 
     let id: String
-    /// 专栏在老网址里的编号（cv…）；动态、第 10 张以前存的没有
+    /// 专栏在老网址里的编号（cv…）；动态、第 10 张以前存的没有。有它的是专栏，窗口里排成一篇文章（第 07 张）
     let column: String?
     let title: String
     let authorId: String

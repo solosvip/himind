@@ -25,13 +25,16 @@ export interface MarkdownLinks {
 export interface MarkdownBodyProps {
   doc: MdDoc;
   links: MarkdownLinks;
+  /** 正文里的图自己画（哔哩哔哩的专栏：点开看大图、从备份恢复）；没给、回 null 的照这里的画 */
+  image?: DrawImage;
 }
+export type DrawImage = (src: string) => ReactNode;
 
 /** 目录里一项对应的元素 id */
 export const sectionDomId = (id: string) => `sec-${id}`;
 
-export function MarkdownBody({ doc, links }: MarkdownBodyProps) {
-  const ctx = { doc, links };
+export function MarkdownBody({ doc, links, image }: MarkdownBodyProps) {
+  const ctx = { doc, links, image };
   return (
     <div className="md-body" data-content="">
       {nodes(doc.lead, ctx)}
@@ -48,6 +51,7 @@ export function MarkdownBody({ doc, links }: MarkdownBodyProps) {
 interface Ctx {
   doc: MdDoc;
   links: MarkdownLinks;
+  image: DrawImage | undefined;
 }
 
 function nodes(list: MdNode[], ctx: Ctx): ReactNode {
@@ -183,7 +187,7 @@ function inlineOne(x: Inline, ctx: Ctx): ReactNode {
     case 'mark':
       return <mark>{inlines(x.kids, ctx)}</mark>;
     case 'img':
-      return <MdImage src={x.src} alt={x.alt} width={x.width} />;
+      return ctx.image?.(x.src) ?? <MdImage src={x.src} alt={x.alt} width={x.width} />;
     case 'missing':
       return <Missing name={x.name} why="未找到图片" />;
     case 'link':

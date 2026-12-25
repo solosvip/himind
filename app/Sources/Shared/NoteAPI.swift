@@ -12,6 +12,9 @@ public enum NoteAPI {
         /// 正文，分行照原样
         public var text: String
         public var images: [Image]
+        /// 哔哩哔哩专栏的正文（哔哩哔哩这条线第 07 张）：MD，图留在原来的位置，地址就是 images 里的 src；
+        /// 有它的排成一篇文章，不排图上字下。别的图文不写
+        public var body: String?
         public var comments: [Comment]
         /// 存的时候原网站上一共多少条评论，回复也算；平台没给、只知道存了几条的不写
         public var total: Int?

@@ -114,11 +114,19 @@ struct BiliAdapter: SourceAdapter {
         return reply
     }
 
-    /// 图文详情（NoteAPI，借小红书那份图上字下）：图下好的给本机那一份、没下的给原地址；评论照存下的，和一共多少条
+    /// 图文详情（NoteAPI，借小红书那份图上字下）：图下好的给本机那一份、没下的给原地址；评论照存下的，和一共多少条。
+    /// 专栏另给照原来先后写的正文（body，第 07 张）：图夹在段落中间，里面写的就是 images 里那几个地址
     func note(_ raw: JSONValue, id: Int64, lookup: DetailLookup) -> NoteAPI.Reply? {
         guard let opus = try? BiliOpus(raw["raw"]) else { return nil }
-        let images = opus.images.map { lookup.noteImage(url: $0.url, width: $0.width, height: $0.height) }
+        let images = opus.images.map { lookup.noteImage(url: $0.url, width: max($0.width, 1), height: max($0.height, 1)) }
         let comments = BiliComments(raw["raw"][BiliComments.key])
-        return NoteAPI.Reply(id: id, text: opus.text, images: images, comments: comments.shown(lookup), total: comments.total)
+        var reply = NoteAPI.Reply(id: id, text: opus.text, images: images, comments: comments.shown(lookup), total: comments.total)
+        if opus.column != nil {
+            var left = images[...]
+            reply.body = BiliParagraphs.markdown(opus.pieces) { _ in
+                "![图片](\(HTMLToMarkdown.linkTarget(left.popFirst()?.src ?? "")))"
+            }.dropFirst().joined(separator: "\n")
+        }
+        return reply
     }
 }

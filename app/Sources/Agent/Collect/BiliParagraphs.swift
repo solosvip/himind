@@ -123,8 +123,20 @@ enum BiliParagraphs {
         }
     }
 
-    /// 内容.md 里的几行（图由 BiliContents 写，这里没有）
-    static func markdown(_ piece: Piece) -> [String] {
+    /// 一整篇照先后写成 MD：给 AI 读的 内容.md 和窗口里的专栏正文同一份写法，只有图写哪个地址不一样（image）
+    static func markdown(_ pieces: [Piece], image: (BiliOpus.Image) -> String) -> [String] {
+        var lines: [String] = []
+        var before: Piece?
+        for piece in pieces {
+            lines += gap(before, piece) + markdown(piece)
+            if case .image(let picture) = piece { lines.append(image(picture)) }
+            before = piece
+        }
+        return lines
+    }
+
+    /// 一段的几行；图由上面那个写，这里没有
+    private static func markdown(_ piece: Piece) -> [String] {
         switch piece {
         case .image: return []
         case .code(let code, let language):
@@ -146,7 +158,7 @@ enum BiliParagraphs {
     }
 
     /// 两样挨着时中间写什么：同一个列表的几项紧挨着，同一段引用空一行「>」，别的空一行
-    static func gap(_ before: Piece?, _ after: Piece) -> [String] {
+    private static func gap(_ before: Piece?, _ after: Piece) -> [String] {
         switch (before, after) {
         case (.words(_, .item), .words(_, .item)): []
         case (.words(_, .quote), .words(_, .quote)): [">"]
