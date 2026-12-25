@@ -17,7 +17,7 @@
 /* 这一处的名字，竖着写在左边。读屏先念它，所以写在会滚的那一块前面，画的时候浮在上面 */
 .kt-limb-name {
   position: absolute; z-index: var(--z-sticky); top: var(--sp-16); left: var(--sp-24); max-height: calc(100% - var(--sp-48)); overflow: hidden; margin: 0;
-  writing-mode: vertical-rl; font: var(--type-kb-limb); color: var(--c-text); white-space: nowrap; pointer-events: none;
+  writing-mode: vertical-rl; font: var(--type-kb-limb); color: var(--c-text); white-space: nowrap;
 }
 .kt-limb-name[data-long] { font: var(--type-kb-h1); }
 .kt-say {
@@ -32,7 +32,7 @@
   appearance: none; font: var(--type-kb-group); color: var(--c-text); white-space: nowrap; cursor: pointer;
 }
 .kt-group small { font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
-.kt-group:hover { background: var(--c-fill); }
+.kt-group:is(:hover, [data-context]) { background: var(--c-fill); }
 
 /* 一行一个主题 */
 .kt-row {
@@ -45,7 +45,7 @@
   content: ""; position: absolute; inset: calc(-1 * var(--sp-8)) calc(-1 * var(--sp-12)) calc(-1 * var(--sp-8)) var(--kt-reach);
   border-radius: var(--r-side);
 }
-.kt-row:hover::before, .kt-row:focus-visible::before { background: var(--c-fill); }
+.kt-row:is(:hover, [data-context], :focus-visible)::before { background: var(--c-fill); }
 /* 键盘走到时那一圈画在底色外面，不贴着字 */
 .kt-row.part-focus:focus-visible { outline: none; }
 .kt-row.part-focus:focus-visible::before { outline: var(--focus-w) solid var(--c-focus); }

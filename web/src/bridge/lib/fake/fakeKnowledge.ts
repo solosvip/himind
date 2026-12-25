@@ -222,6 +222,22 @@ function pathTo(node: string) {
   return found ? [...found.path, found.place].map((one) => ({ id: String(one.id), name: String(one.name) })) : [];
 }
 
+/** 改过名的主干、分支：每一回之前叫什么，撤回用 */
+const renamed = new Map<string, { id: string; name: string }>();
+
+/** 给主干、分支改名，或者撤回一回；不是这种改动回 null */
+function rename(body: string | undefined): { status: number; body: unknown } | null {
+  const change = JSON.parse(body ?? '{}') as { op?: string; id?: string; field?: string; text?: string; turn?: string };
+  const to = change.op === 'undo' ? renamed.get(change.turn ?? '') : change.op === 'edit' && change.field === 'name' && { id: change.id!, name: change.text! };
+  if (!to) return null;
+  const places = [false, true].flatMap((full) => find(fakeTree(kindAsked(), full).trunks as Place[], to.id)?.place ?? []);
+  if (!places.length) return null;
+  const turn = `r8${String(renamed.size + 1).padStart(9, '0')}`;
+  renamed.set(turn, { id: to.id, name: places[0]!.name as string });
+  for (const place of places) Object.assign(place, { name: to.name });
+  return { status: 200, body: { turn, topics: [] } };
+}
+
 const records = fakeRecords();
 
 /** 不是知识库的路回 null（在知识库里找在 fakeFind.ts） */
@@ -231,7 +247,14 @@ export function answerKnowledge(
   query = new URLSearchParams(),
   items: readonly WireItem[] = [],
   body?: string,
+  /** 树上的名字变了，说一声 */
+  changed?: () => void,
 ): { status: number; body: unknown } | null {
+  const named = method === 'POST' && path === KNOWLEDGE_CHANGE_PATH ? rename(body) : null;
+  if (named) {
+    changed?.();
+    return named;
+  }
   const kept = records(method, path, query, items, body);
   if (kept) return kept;
   const library = answerLibrary(method, path, query, items, body);

@@ -121,6 +121,7 @@ final class CoreDatabase {
         keptLinks = KeptLinkRecords(database)
         try migrate()
         try previews.backfillVersions()
+        try KnowledgeStore.dropStrayMarks(database)
     }
 
     /// 一项设置；没设过是 nil

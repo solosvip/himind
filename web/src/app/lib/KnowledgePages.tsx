@@ -1,6 +1,6 @@
 // 知识库那几页：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
-import { useLayoutEffect, useMemo, type ReactNode } from 'react';
-import type { SourceItem, WindowShell } from '../../bridge';
+import { useLayoutEffect, useMemo, type MouseEvent, type ReactNode } from 'react';
+import type { Ref, SourceItem, WindowShell } from '../../bridge';
 import { useBranch, useFind, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';
 import { FindPage } from '../../knowledge-find';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
@@ -11,7 +11,7 @@ import { CapButton, Capsule, EmptyState } from '../../parts';
 import { openSaveToLibrary } from '../../save-to-library';
 import { NO_QUERY, writeQuery } from '../../search';
 import { ALL_SOURCES } from '../../sources';
-import { TopicPeek, TopicTools, TopicView } from '../../topic-page';
+import { openNodeMenu, openRename, TopicPeek, TopicTools, TopicView } from '../../topic-page';
 import { dropWalk } from '../../walk';
 import { BlankTree } from './BlankTree';
 
@@ -32,6 +32,7 @@ const resplit = (item: SourceItem, direction: string) =>
 
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
+const menuOn = (shell: WindowShell) => (node: Ref, event: MouseEvent<HTMLElement>) => openNodeMenu(shell, node, event);
 
 /** 走进来不接走动过渡的（没要到、还没有内容）：旧页留着等走过来的那张画马上撤掉 */
 function Plain({ children }: { children: ReactNode }) {
@@ -58,7 +59,7 @@ function TreePage({ shell, items }: { shell: WindowShell; items: string }) {
       </Plain>
     );
   }
-  return <KnowledgeTreeView tree={tree.value} now={now} onOpen={open} topicPeek={(id) => <TopicPeek shell={shell} id={id} />} />;
+  return <KnowledgeTreeView tree={tree.value} now={now} onOpen={open} onMenu={menuOn(shell)} topicPeek={(id) => <TopicPeek shell={shell} id={id} />} />;
 }
 
 /** 一个主干、分支、下级分支 */
@@ -80,7 +81,7 @@ function LevelPage({ shell, id }: { shell: WindowShell; id: string }) {
       </Plain>
     );
   }
-  return <LimbView key={id} page={branch.value} now={now} onOpen={open} />;
+  return <LimbView key={id} page={branch.value} now={now} onOpen={open} onMenu={menuOn(shell)} />;
 }
 
 /** 一个主题 */
@@ -169,12 +170,26 @@ export function KnowledgePages({ shell, path, reach, items }: {
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} items={items} />;
 }
 
-/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条；别的页是放大镜（把光标放进底下的框），列表页前面还有挑和找。树那一页自己空着、没要到时没有框，放大镜也不出 */
+/** 主干、分支那一页工具栏右边：改名、放大镜 */
+function LevelTools({ shell, id }: { shell: WindowShell; id: string }) {
+  const { branch } = useBranch(shell, id);
+  if (branch.phase !== 'ready') return null;
+  const { node } = branch.value;
+  return (
+    <Capsule>
+      <CapButton icon="pencil" label="改名" aria-haspopup="dialog" onClick={(event) => openRename(shell, event.currentTarget, node, { align: 'end' })} />
+      <CapButton icon="search" label="在知识库中搜索" onClick={focusAsk} />
+    </Capsule>
+  );
+}
+
+/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条，主干、分支是改名和放大镜；别的页是放大镜（把光标放进底下的框），列表页前面还有挑和找。树那一页自己空着、没要到时没有框，放大镜也不出 */
 export function KbTools({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
   const { tree } = useTree(shell);
   const blank = !path[0] && (tree.phase === 'failed' || (tree.phase === 'ready' && !tree.value.totals.topics));
   if (path[0] === 'topic' && path[1]) return <TopicTools shell={shell} id={path[1]} />;
   if (path[0] === 'entry' && path[1]) return <EntryTools shell={shell} id={path[1]} onResplit={resplit} />;
+  if (path[0] === 'node' && path[1]) return <LevelTools shell={shell} id={path[1]} />;
   return (
     <>
       {path[0] === 'list' && path[1] && <ListTools shell={shell} id={path[1]} />}

@@ -18,8 +18,8 @@ import Testing
             if file.pathComponents.contains("Knowledge"), text.contains(spliced) { splicers.insert(file.lastPathComponent) }
         }
         #expect(read > 50, "源代码没找着")
-        // 两条收藏并成一条时把条目挪过去；表名拼进去的：记录那一道本身，和原话跟着原文走的那两格
+        // 两条收藏并成一条时把条目挪过去；表名拼进去的：记录那一道本身，原话跟着原文走的那两格，和开资料库时去掉名字里多出来的括号（指纹它自己换）
         #expect(writers == ["KnowledgeStore+Items.swift"])
-        #expect(splicers == ["KnowledgeTurn.swift", "KnowledgeStore+Split.swift"])
+        #expect(splicers == ["KnowledgeTurn.swift", "KnowledgeStore+Split.swift", "KnowledgeStore+StrayMarks.swift"])
     }
 }

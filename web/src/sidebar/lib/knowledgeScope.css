@@ -10,7 +10,8 @@
 .sb-pack[aria-expanded='true'] > .icon { rotate: 90deg; }
 
 .sb-lv .nav-row { padding-left: calc(var(--row-pad) + var(--lv) * (var(--lead-w) + var(--lead-gap))); }
-.sb-lv .nav-row-label { flex: 1; }
+/* 三角在左边那一列，数字照样靠右（parts 里能展开的行名字不撑开，这里盖过它） */
+.sb-lv .nav-row[aria-level] .nav-row-label { flex: 1; }
 .sb-lv .nav-row-fold { display: none; }
 .sb-scope .sb-lv:hover .nav-row-count { visibility: visible; }
 .sb-fold {

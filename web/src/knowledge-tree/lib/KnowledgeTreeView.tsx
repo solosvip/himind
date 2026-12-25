@@ -1,7 +1,7 @@
 // 知识树那一页：整个知识库一棵树。线、叶子、点画在画布上；能点能停的名字是按钮，叠在上面。
 // 停在一根茎上出一张小卡，它的线亮起来、别的退下去；指针点在哪片叶子上就走进哪一片。
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import type { KnowledgeTree } from '../../bridge';
+import type { KnowledgeTree, Ref } from '../../bridge';
 import { fitCanvas, paint } from '../../strands';
 import { showWalkPage } from '../../walk';
 import { Intro, Legend } from './Around';
@@ -42,6 +42,8 @@ export interface KnowledgeTreeViewProps {
   tree: KnowledgeTree;
   now: string;
   onOpen(target: Target): void;
+  /** 在一处的名字、叶子上点右键 */
+  onMenu?(node: Ref, event: MouseEvent<HTMLElement>): void;
   /** 小卡里一个主题那几行（一句话、最近三条收藏）：内容归主题页那边，谁用谁给 */
   topicPeek(id: string): ReactNode;
   /**
@@ -63,7 +65,7 @@ function spotOf(event: MouseEvent<HTMLButtonElement>): [number, number] {
   return [event.clientX - field.left, event.clientY - field.top];
 }
 
-export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent, only }: KnowledgeTreeViewProps) {
+export function KnowledgeTreeView({ tree, now, onOpen, onMenu, topicPeek, recent, only }: KnowledgeTreeViewProps) {
   const [ref, size] = useSize(recent ? undefined : 'tree');
   const canvas = useRef<HTMLCanvasElement>(null);
   const measure = useMeasure();
@@ -141,6 +143,12 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent, only }
     const only = stem.leaves.length === 1 ? stem.leaves[0]! : null;
     onOpen(leaf?.target ?? only?.target ?? stem.target);
   };
+  /** 右键点在叶子上是那一片，点在名字上是名字写的那一处 */
+  const menu = onMenu && ((stem: Stem, event: MouseEvent<HTMLButtonElement>) => {
+    const one = leafAt(stem, ...spotOf(event)) ?? stem;
+    hush();
+    onMenu({ id: one.target.id, name: one.name }, event);
+  });
   const escape = (event: KeyboardEvent) => event.key === 'Escape' && hush();
   const box = ref.current;
 
@@ -170,6 +178,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent, only }
                   } as CSSProperties}
                   aria-label={spoken}
                   onClick={(event) => enter(stem, event)}
+                  onContextMenu={menu && ((event) => menu(stem, event))}
                   onPointerMove={(event) => point(spot(stem, leafAt(stem, ...spotOf(event))?.key ?? null))}
                   onPointerLeave={leave}
                   onFocus={(event) => event.currentTarget.matches(':focus-visible') && point(spot(stem, null))}
@@ -189,6 +198,7 @@ export function KnowledgeTreeView({ tree, now, onOpen, topicPeek, recent, only }
                 data-dim={(recent && !litTrunks.has(trunk.trunk)) || undefined}
                 style={{ ...at(trunk.x, trunk.bottom), fontSize: grown.trunkSize }}
                 onClick={() => onOpen({ kind: 'node', id: grown.plan.trunks[trunk.trunk]!.id })}
+                onContextMenu={onMenu && ((event) => onMenu(grown.plan.trunks[trunk.trunk]!, event))}
               >
                 {trunk.name}
               </button>
