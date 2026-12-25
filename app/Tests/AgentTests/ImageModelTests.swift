@@ -50,7 +50,9 @@ import Testing
         // 等过头了
         fake.pending = .max / 2
         let late = await client().collect("task-7", target(fake), until: .now + .milliseconds(30))
-        #expect(failure(late) == "等待超过 5 分钟，仍未收到图片")
+        #expect(failure(late.mapError(\.failure)) == "等待 1 分钟后仍未收到图片")
+        guard case .failure(let lost) = late else { return }
+        #expect(lost.alive, "多半还在画，任务号值得留着")
     }
 
     @Test("没画成各有各的说法，都只问一回；密钥不出现在话里") func troubles() async throws {

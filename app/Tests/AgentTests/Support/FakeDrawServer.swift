@@ -47,6 +47,10 @@ final class FakeDrawServer: @unchecked Sendable {
     var pending = 2
     /// 头几回来问先回 502
     var stumbles = 0
+    /// 画好了，可图取不到
+    var pictureGone = false
+    /// 问画到哪了时说没有这个任务
+    var forgets = false
     var picture = FakeImageServer.solid((30, 40, 220), 1536, 768, .png)!
 
     static func start() throws -> FakeDrawServer {
@@ -71,12 +75,13 @@ final class FakeDrawServer: @unchecked Sendable {
         let authorization = request.head.headers["authorization"]
         if request.path == "/pic.png" {
             lock.withLock { carried.append(authorization) }
+            if pictureGone { return Self.no(503, "Busy") }
             return Response(status: 200, headers: [("Content-Type", "image/png")], body: picture)
         }
         guard authorization == "Bearer \(Self.key)" else {
             return Self.no(401, "Incorrect API key provided: \(authorization?.replacingOccurrences(of: "Bearer ", with: "") ?? "")")
         }
-        if request.path == "/v1/tasks/task-7" { return progress() }
+        if request.path == "/v1/tasks/task-7" { return forgets ? Self.no(404, "No such task") : progress() }
         guard request.method == "POST", request.path == "/v1/images/generations",
               let body = try? JSONValue.parse(request.body) else { return Self.no(404, "Not Found") }
         let size = body["size"].string

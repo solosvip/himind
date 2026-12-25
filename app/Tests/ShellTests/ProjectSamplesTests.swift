@@ -50,6 +50,8 @@ extension WindowMessageSamplesTests {
         typealias API = ProjectCoverAPI
         let since = Date(timeIntervalSince1970: 1_795_058_400)
         #expect(try written(API.Redraw(phase: .drawing, since: since, price: 0.24)) == json(sample("coverRedraw")))
+        let kept = API.Redraw(phase: .failed, problem: "等待 20 分钟后仍未收到图片", price: 0.24, kept: true)
+        #expect(try written(kept) == json(sample("coverRedrawKept")))
         let redraws = API.Redraws(drawing: [.init(id: 7, name: "made-up-author/tiny-lamp")],
                                   failed: [.init(id: 8, name: "made-up-author/desk-fan", problem: "密钥不对")])
         #expect(try written(redraws) == json(sample("coverRedraws")))

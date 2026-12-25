@@ -77,6 +77,15 @@ expect "又没成（检查自己的准备）" "!!$C.trouble()"
 ab eval "$C.troubleAct(1).click()" >/dev/null
 expect "点关闭：那一条收走，按钮回来，侧栏底部也收走，不再下单" \
   "$C.trouble() === null && !!$C.act('redraw') && $C.task() === null && $F.orders === 2"
+ab eval "$F.drawProblem = '等待 20 分钟后仍未收到图片'; $F.drawKept = true; $C.act('redraw').click()" >/dev/null
+expect "再点一次，下第三单（检查自己的准备）" "!!$C.drawing() && $F.orders === 3"
+ab eval "$pace.step('redraws')" >/dev/null
+expect "没等到、那边可能已经画好的：按钮是「继续获取」，不写钱" \
+  "$C.trouble() === '未能重做封面：等待 20 分钟后仍未收到图片' && $C.troubleAct(0).textContent === '继续获取'"
+ab eval "$F.drawProblem = null; $C.troubleAct(0).click()" >/dev/null
+expect "点它：接着在画，不重新下单" "$C.trouble() === null && !!$C.drawing() && $F.orders === 3"
+ab eval "$pace.step('redraws')" >/dev/null
+expect "拿到了：换上那一张" "!!$C.act('redraw') && $C.picture() !== window.__was && $F.orders === 3"
 no_page_errors "重做封面：没画成"
 fi
 

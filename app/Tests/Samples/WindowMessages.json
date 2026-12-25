@@ -3393,6 +3393,7 @@
     "path": "/Users/someone/Downloads/higithub-export-2026-11-19.json",
     "unreadable": 1
   },
+  "coverRedrawKept": { "phase": "failed", "kept": true, "price": 0.24, "problem": "等待 20 分钟后仍未收到图片" },
   "coverRedraw": { "phase": "drawing", "price": 0.24, "since": "2026-11-19T03:20:00Z" },
   "coverRedraws": {
     "drawing": [{ "id": 7, "name": "made-up-author/tiny-lamp" }],

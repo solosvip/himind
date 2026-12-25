@@ -16,15 +16,18 @@ struct CoverRecords {
         let name: String
         let sent: Date?
         let problem: String?
+        /// 没等到、任务号还留着：再点是接着取，不重新下单
+        let kept: Bool
     }
 
     let database: SQLite
 
-    /// 排上。已经排着、正在画的不动它（连点两下也只花一回钱），没画成的从头来
+    /// 排上。已经排着、正在画的不动它（连点两下也只花一回钱），没画成的从头来；任务号还留着的接着取那一张
     func add(_ item: Int64, at time: Date) throws {
         try database.execute("""
             INSERT INTO github_covers (item_id, asked_at) VALUES (?, ?)
-            ON CONFLICT (item_id) DO UPDATE SET asked_at = excluded.asked_at, sent_at = NULL, model = NULL, task = NULL, problem = NULL
+            ON CONFLICT (item_id) DO UPDATE SET asked_at = excluded.asked_at, problem = NULL,
+                sent_at = iif(task IS NULL, NULL, sent_at), model = iif(task IS NULL, NULL, model)
             WHERE problem IS NOT NULL
             """, [.integer(item), .text(CoreDatabase.timestamp(time))])
     }
@@ -50,8 +53,10 @@ struct CoverRecords {
         try database.execute("UPDATE github_covers SET task = ? WHERE item_id = ?", [.text(task), .integer(item)])
     }
 
-    func fail(_ item: Int64, _ problem: String) throws {
-        try database.execute("UPDATE github_covers SET problem = ? WHERE item_id = ?", [.text(problem), .integer(item)])
+    /// kept 是任务号留着，下回接着取
+    func fail(_ item: Int64, _ problem: String, kept: Bool) throws {
+        try database.execute("UPDATE github_covers SET problem = ?, task = iif(?, task, NULL) WHERE item_id = ?",
+                             [.text(problem), .integer(kept ? 1 : 0), .integer(item)])
     }
 
     func remove(_ item: Int64) throws { try database.execute("DELETE FROM github_covers WHERE item_id = ?", [.integer(item)]) }
@@ -61,10 +66,14 @@ struct CoverRecords {
     /// 在画的、排着的、没画成的，照点的先后
     func all(_ item: Int64? = nil) throws -> [Entry] {
         try database.rows("""
-            SELECT item_id, author_handle || '/' || lead, sent_at, problem FROM github_covers JOIN items ON id = item_id
+            SELECT item_id, author_handle || '/' || lead, sent_at, problem, task IS NOT NULL AND problem IS NOT NULL
+            FROM github_covers JOIN items ON id = item_id
             WHERE trashed_at IS NULL AND (?1 IS NULL OR item_id = ?1) ORDER BY asked_at, item_id
             """, [item.map { .integer($0) } ?? .null]).compactMap { row in
-            row[0].integer.map { Entry(item: $0, name: row[1].text ?? "", sent: row[2].text.flatMap(CoreDatabase.date(from:)), problem: row[3].text) }
+            row[0].integer.map {
+                Entry(item: $0, name: row[1].text ?? "", sent: row[2].text.flatMap(CoreDatabase.date(from:)), problem: row[3].text,
+                      kept: row[4].integer == 1)
+            }
         }
     }
 }

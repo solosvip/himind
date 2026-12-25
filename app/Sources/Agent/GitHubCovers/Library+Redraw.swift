@@ -25,7 +25,7 @@ extension Library {
     func redraw(of item: Int64) throws -> Covers.Redraw {
         let model = try coverModel(), price = model?.image?.price
         guard let one = try database.redraws.all(item).first else { return .init(phase: model == nil ? .unset : .idle, price: price) }
-        if let problem = one.problem { return .init(phase: .failed, problem: problem, price: price) }
+        if let problem = one.problem { return .init(phase: .failed, problem: problem, price: price, kept: one.kept ? true : nil) }
         return .init(phase: one.sent == nil ? .waiting : .drawing, since: one.sent, price: price)
     }
 
@@ -58,8 +58,8 @@ extension Library {
         changes.record([item], content: false)
     }
 
-    func redrawFailed(_ item: Int64, _ problem: String) throws {
-        try database.redraws.fail(item, problem)
+    func redrawFailed(_ item: Int64, _ problem: String, kept: Bool) throws {
+        try database.redraws.fail(item, problem, kept: kept)
         changes.record([item], content: false)
     }
 
