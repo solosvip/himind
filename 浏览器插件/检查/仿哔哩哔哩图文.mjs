@@ -22,9 +22,9 @@ const KINDS = {
 const basic = (name, id) => ({ rid_str: "1", ...(name === "column" ? { comment_type: 12, comment_id_str: "30000003" }
   : { comment_type: 17, comment_id_str: id }) });
 
-/** 样例里那一条，加上页面上多出来的东西 */
-function onPage(name) {
-  const { id_str, modules } = samples[name].raw.opus;
+/** 样例里那一条，加上页面上多出来的东西；id 是另起的编号 */
+function onPage(name, id_str = samples[name].raw.opus.id_str) {
+  const { modules } = samples[name].raw.opus;
   const more = {
     AUTHOR: { avatar: { container_size: { width: 1 } }, decoration_card: null, following: true, jump_url: "//space.bilibili.com/100000001" },
   };
@@ -39,7 +39,9 @@ function onPage(name) {
     }), { module_type: "MODULE_TYPE_BOTTOM", module_bottom: { share_info: { title: "编的" } } }],
   };
 }
-const PAGES = Object.fromEntries(["dynamic", "column"].map((name) => [samples[name].raw.opus.id_str, onPage(name)]));
+/** 自动保存那一步另用一个编号，内容和动态那一条一样 */
+const OPUS_AUTO = "900000000000000006";
+const PAGES = Object.fromEntries([onPage("dynamic"), onPage("column"), onPage("dynamic", OPUS_AUTO)].map((one) => [one.id_str, one]));
 
 /** 读接口 opus/detail 回的：图文有 item，视频、转发的动态没有 */
 export const opusReply = (id) => (PAGES[id] ? { code: 0, data: { item: PAGES[id] } } : { code: 0, data: { item: null, fallback: { type: 1, id } } });

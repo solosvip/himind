@@ -1,7 +1,8 @@
 # 插件检查的哔哩哔哩那一段（哔哩哔哩这条线第 03 张；跑检查.sh 在 YouTube 那一段后面 source 进来，用它的浏览器、后台和 check、act、
 # toast_has、saved_on_backend 这些小函数）。仿哔哩哔哩视频页上真点：视频下面那一排「分享」后面一格「保存」，和那四个一样大、一样的间距
 # （用户在小样里定的）；窄得放不下带字的一格时只留图标。点了交给后台的是页面上那一份里用得上的几样（和 app/Tests/Samples/BiliCollect.json 一样）。
-# 登录着有字幕的带上在看的那一集的字幕，真没有、网页没登录的各记各的。滚到评论区、点开回复以后再存，带上显示出来的评论。单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页不放。首页、搜索结果的封面在 哔哩哔哩封面端到端.sh。
+# 登录着有字幕的带上在看的那一集的字幕，真没有、网页没登录的各记各的。滚到评论区、点开回复以后再存，带上显示出来的评论。单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页不放。
+# 设置里开着自动保存时打开一条就存，换到下一条也存，封面上路过的不存。首页、搜索结果的封面在 哔哩哔哩封面端到端.sh。
 node "$here/仿哔哩哔哩页面.mjs" "$bili_port" >"$work/bili-page.log" 2>&1 &
 bili_pid=$!
 wait_url "http://127.0.0.1:$bili_port/" 仿哔哩哔哩页面 "$work/bili-page.log"
@@ -164,6 +165,46 @@ ab eval "window.biliWidth(978)" >/dev/null
 ab wait --fn "!document.querySelector('$bili_row').hasAttribute('data-bare')" >/dev/null
 bili_settled
 check "哔哩哔哩：窗口宽回来，字也回来（这一条存过，整项是蓝的）" "$(bili_aligned 'rgb(0, 174, 236)')"
+
+# 八、自动保存（第 10 张）：himind 设置里「哔哩哔哩」开着，打开一条就存，换到下一条（自动连播也是这样换的）也存；封面上路过的不存；关着只有按钮
+bili_quiet="!document.getElementById('himind-toast')"  # 这一页一条提示都没出过
+bili_auto=BV1Auto00001
+bili_auto_next=BV1Auto00002
+bili_open "/video/$bili_auto"
+bili_on "$bili_auto"
+sleep 1  # 给插件问开关的时间：这里要的是不存
+check "哔哩哔哩自动保存：关着（默认），打开视频不存、不出提示，只有按钮（防：一装上插件，看过的视频全存进来）" \
+  "document.querySelector('$bili_row').dataset.state === 'default' && $bili_quiet"
+auto_save_switch bili true
+ab open "http://127.0.0.1:$bili_port/" >/dev/null
+ab wait --fn "document.querySelectorAll('.himind-save-button').length > 0" >/dev/null
+sleep 1
+check "哔哩哔哩自动保存：开着，首页封面上路过的不存、不出提示（防：刷一下首页存进来几十条）" "$bili_quiet"
+bili_open "/video/$bili_auto"
+bili_state saved
+toast_has "已保存「虚构的观星人」的视频"
+saved_on_backend "$bili_auto" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1])).get(sys.argv[2])
+assert saved and saved["action"] == "save" and saved["raw"]["videoData"]["bvid"] == sys.argv[2], ("防：自动存的没到后台、或当成重新抓取", saved and saved["action"])
+PY
+print -r -- "✓ 哔哩哔哩自动保存：开着，打开视频页不用点就存进${backend_name}"
+ab eval "window.biliGo('$bili_auto_next')" >/dev/null
+bili_on "$bili_auto_next"
+bili_state saved
+saved_on_backend "$bili_auto_next" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1])).get(sys.argv[2])
+assert saved and saved["action"] == "save" and saved["raw"]["videoData"]["bvid"] == sys.argv[2], "防：换到下一条，没自动存、或者存成上一条"
+if "kind" in saved["root"]:  # 假后台记着整个请求
+    assert saved.get("play"), "防：自动保存来得快，播放地址还没到就交了，himind 只能用下载工具下"
+PY
+print -r -- "✓ 哔哩哔哩自动保存：换到下一条，那一条也存，播放地址晚到一会儿也带上了"
+bili_open "/video/$bili_auto"
+bili_state saved
+sleep 1
+check "哔哩哔哩自动保存：同一个标签页里又打开这一条，不再存、不出提示（防：每打开一次存一遍）" "$bili_quiet"
+auto_save_switch bili false
 
 kill "$bili_pid" 2>/dev/null || true
 wait "$bili_pid" 2>/dev/null || true

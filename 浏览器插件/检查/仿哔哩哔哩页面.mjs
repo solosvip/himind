@@ -24,13 +24,15 @@ import { OPUS_SCRIPT, OPUS_STYLE, OPUS_VIDEO, opusReply } from "./仿哔哩哔�
 const PORT = Number(process.argv[2]);
 const POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'";
 const samples = JSON.parse(readFileSync(new URL("../../app/Tests/Samples/BiliCollect.json", import.meta.url), "utf8"));
+/** 换到这一条时，播放器过 0.9 秒才拿到播放地址 */
+const LATE = "BV1Auto00002";
 /** BV 号 → 页面上那一份（比插件要的多几样，真页面就是这样）。封面那一段另用三个编号（BV1Cover0001 起），图文那一段的视频动态也另用一个，
- *  内容一样：几段接着跑时，前面存过的不会让后面一打开就是蓝勾 */
+ *  自动保存那一步另用两个（BV1Auto00001 起），内容一样：几段接着跑时，前面存过的不会让后面一打开就是蓝勾 */
 const VIDEOS = Object.fromEntries(["single", "parts", "season"].flatMap((name, index) => {
   const { videoData, tags } = samples[name].raw;
   const one = (bvid, aid) => [bvid, { videoData: { ...videoData, bvid, aid, tid: 17 }, tags }];
   return [one(videoData.bvid, 100000001 + index), one(`BV1Cover000${index + 1}`, 100000011 + index),
-    ...(index === 0 ? [one(OPUS_VIDEO, 100000021)] : [])];
+    ...(index === 0 ? [one(OPUS_VIDEO, 100000021), one("BV1Auto00001", 100000031), one(LATE, 100000032)] : [])];
 }));
 
 /** 哪一集的播放地址（编的，指不到真东西） */
@@ -137,7 +139,10 @@ createServer((request, response) => {
   if (url.pathname === "/covers.js") return send("text/javascript", COVER_SCRIPT);
   if (url.pathname === "/opus.js") return send("text/javascript", OPUS_SCRIPT);
   if (url.pathname === "/asked") return send("application/json", JSON.stringify(asked));
-  if (url.pathname === "/x/player/wbi/playurl") return send("application/json", JSON.stringify(playInfo(Number(url.searchParams.get("cid")))));
+  if (url.pathname === "/x/player/wbi/playurl") {
+    const answer = () => send("application/json", JSON.stringify(playInfo(Number(url.searchParams.get("cid")))));
+    return url.searchParams.get("bvid") === LATE ? setTimeout(answer, 900) : answer();
+  }
   if (url.pathname === "/x/player/wbi/v2") return send("application/json", JSON.stringify(captionList(Number(url.searchParams.get("cid")))));
   if (url.pathname === "/subtitles") return send("application/json", JSON.stringify(subtitles));
   if (url.pathname.startsWith("/subtitle/")) {

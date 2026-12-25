@@ -7,9 +7,7 @@
   // UP 主传的和听出来的是同一种语言就用 UP 主的，不然用听出来的那份原文；只有 UP 主传的，先要简体中文。
   // 交给后台的是 { state, uploader, lines }，不交地址。没带到的三种分开：真没有（none）、网页没登录（login）、没读到（unread）。
   const video = globalThis.HimindBiliVideo;
-  /** 单子等多久、隔多久看一次；字幕文件最多等多久 */
-  const WAIT = 2400;
-  const STEP = 300;
+  /** 字幕文件最多等多久 */
   const LIMIT = 8000;
   const TEXT = Object.freeze({
     login: "，登录哔哩哔哩后重新抓取可带上字幕",
@@ -27,19 +25,9 @@
     return uploader ? { ...uploader, uploader: true } : heard ? { ...heard, uploader: false } : null;
   }
 
-  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  async function listed(doc, cid, wait, step) {
-    for (let waited = 0; ; waited += step) {
-      const list = video.ask(doc, { captions: cid })?.captions;
-      if (list || waited >= wait) return list ?? null;
-      await pause(step);
-    }
-  }
-
   /** 这一集（cid）的字幕；没带到的写是哪一种，不出错 */
-  async function read(doc, cid, { fetcher = globalThis.fetch.bind(globalThis), wait = WAIT, step = STEP } = {}) {
-    const list = await listed(doc, cid, wait, step);
+  async function read(doc, cid, { fetcher = globalThis.fetch.bind(globalThis), wait, step } = {}) {
+    const list = await video.soon(() => video.ask(doc, { captions: cid })?.captions, { wait, step });
     if (!list) return { state: "unread" };
     const track = choose(list.tracks);
     if (!track) return { state: list.login ? "login" : "none" };

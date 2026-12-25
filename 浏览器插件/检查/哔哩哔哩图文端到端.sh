@@ -1,6 +1,7 @@
 # 插件检查的哔哩哔哩图文那一段（哔哩哔哩这条线第 05 张；跑检查.sh source 进来，用它的浏览器、后台和 check、act、toast_has、saved_on_backend 这些小函数）。
 # 仿的专栏、动态页上真点：右边那一列正下方单独一张小方卡，图标下面写「保存」，和那一列一样宽、一样的字；窗口矮放到那一列上面。
 # 专栏页自带的数据直接用，动态的老地址向哔哩哔哩要一次；滚到评论区以后存的带上显示出来的评论；老地址上的视频动态存成那条视频；转发的动态不放，普通网页那颗小圆钮照旧在。
+# 设置里开着自动保存时打开一条就存。
 node "$here/仿哔哩哔哩页面.mjs" "$bili_port" >"$work/bili-page.log" 2>&1 &
 bili_pid=$!
 wait_url "http://127.0.0.1:$bili_port/" 仿哔哩哔哩页面 "$work/bili-page.log"
@@ -10,6 +11,7 @@ opus_dynamic=900000000000000002
 opus_video=900000000000000004
 opus_forward=900000000000000005
 opus_bvid=BV1Opus00001
+opus_auto=900000000000000006
 ab set viewport 1280 900 >/dev/null
 opus_card='.side-toolbar > .himind-save-button[data-place=card]'
 opus_open() {
@@ -153,6 +155,23 @@ opus_open "/$opus_forward"
 ab wait --fn "Boolean(document.querySelector('.bili-dyn-item'))" >/dev/null
 sleep 1
 check "哔哩哔哩图文：转发的动态不放小方卡，小圆钮照旧在（防：两样都没有，这一页存不了）" "!document.querySelector('$opus_card') && $dot_shown"
+
+# 六、自动保存（第 10 张）：开着时打开一条就存；网页重画了那一列不再存一回
+auto_save_switch bili true
+opus_open "/opus/$opus_auto"
+opus_on $opus_auto
+opus_state saved
+toast_has "已保存「虚构的观星人」的动态"
+saved_on_backend "$opus_auto" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1])).get(sys.argv[2])
+assert saved and saved["action"] == "save" and saved["raw"]["opus"]["id_str"] == sys.argv[2], ("防：自动存的没到后台、或当成重新抓取", saved and saved["action"])
+PY
+ab eval "window.__before = globalThis.himindSeen.said.length; window.biliRedraw()" >/dev/null
+opus_state saved
+sleep 1
+check "哔哩哔哩图文自动保存：打开动态不用点就存；网页重画那一列以后不再存、不再出提示" "!globalThis.himindSeen.said.slice(window.__before).some((one) => one.includes('保存'))"
+auto_save_switch bili false
 ab set viewport 1280 720 >/dev/null
 kill "$bili_pid" 2>/dev/null || true
 wait "$bili_pid" 2>/dev/null || true

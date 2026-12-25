@@ -66,6 +66,15 @@
 
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  /** 网页上的东西来得比地址慢：隔一会儿看一次（look），看到了就回；最多等 wait，还没有是 null */
+  async function soon(look, { wait = WAIT, step = STEP } = {}) {
+    for (let waited = 0; ; waited += step) {
+      const found = look();
+      if (found || waited >= wait) return found || null;
+      await pause(step);
+    }
+  }
+
   async function get(fetcher, path) {
     const response = await fetcher(`${API}${path}`, { credentials: "include" });
     const body = await response.json();
@@ -74,12 +83,12 @@
 
   /** 这一条的 { videoData, tags }：页面上那一份编号对得上就用；等不到自己要一次。都拿不到是 null */
   async function read(doc, bvid, { fetcher = globalThis.fetch.bind(globalThis), wait = WAIT, step = STEP } = {}) {
-    for (let waited = 0; ; waited += step) {
+    const here = () => {
       const reply = ask(doc, { full: true });
-      if (reply?.videoData && reply.bvid === bvid) return { videoData: reply.videoData, tags: reply.tags };
-      if (waited >= wait) break;
-      await pause(step);
-    }
+      return reply?.videoData && reply.bvid === bvid ? { videoData: reply.videoData, tags: reply.tags } : null;
+    };
+    const shown = await soon(here, { wait, step });
+    if (shown) return shown;
     try {
       const query = `?bvid=${encodeURIComponent(bvid)}`;
       const videoData = await get(fetcher, `/web-interface/view${query}`);
@@ -145,5 +154,5 @@
     };
   }
 
-  globalThis.HimindBiliVideo = Object.freeze({ SOURCE, TEXT, ask, directOf, get, pageUrl, pick, prepare, read, threadOf, watchUrl, watching });
+  globalThis.HimindBiliVideo = Object.freeze({ SOURCE, TEXT, ask, directOf, get, pageUrl, pick, prepare, read, soon, threadOf, watchUrl, watching });
 })();

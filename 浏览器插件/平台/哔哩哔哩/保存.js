@@ -25,8 +25,11 @@
     const data = await read(id);
     const cid = video.watching(data, id, url)?.cid;
     if (!cid) return video.prepare(data, id, action, url);
-    const { play, comments } = video.ask(document, { play: cid, comments: video.threadOf(data) }) ?? {};
-    return video.prepare(data, id, action, url, "", { play, comments, captions: await captions.read(document, cid), notes: captions.TEXT });
+    // 换了视频，播放地址、字幕单子都是播放器过一会儿才去要的（自动保存来得比手点快）：一起等一等，没等到的照没有存
+    const playing = video.soon(() => video.ask(document, { play: cid })?.play, { wait: 1500 });
+    const [words, play] = await Promise.all([captions.read(document, cid), playing]);
+    const comments = video.ask(document, { comments: video.threadOf(data) })?.comments;
+    return video.prepare(data, id, action, url, "", { play, comments, captions: words, notes: captions.TEXT });
   }
 
   globalThis.HimindBiliSave = globalThis.HimindSaveFlow.create({

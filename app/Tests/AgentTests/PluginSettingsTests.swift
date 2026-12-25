@@ -83,6 +83,7 @@ import Testing
         #expect(try await put(agent, ["inbox_tweet_auto_save": .bool(true)]).body["inbox_tweet_auto_save"] == .bool(true))
         let switches: JSONValue = .object([
             "wechat": .bool(false), "x": .bool(true), "xhs": .bool(false), "douyin": .bool(false), "reddit": .bool(false), "youtube": .bool(false),
+            "bili": .bool(false),
         ])
         #expect(try await ask("100")["auto_save"] == switches, "防：几个开关串了")
         #expect(try await ask("100")["waiting"] == .bool(false), "不在收件箱里的：插件不存")
@@ -137,9 +138,9 @@ import Testing
         #expect(try await put(again, ["douyin_auto_save": .bool(false)]).body["douyin_auto_save"] == .bool(false))
     }
 
-    @Test("Reddit、YouTube 自动保存（Reddit这条线第 05 张、YouTube这条线第 06 张）：默认关；开了插件要到的是开，两样和抖音各管各的；重开后台还在；写错的不收",
-          arguments: [("reddit", "youtube"), ("youtube", "reddit")])
-    func redditYoutube(source: String, other: String) async throws {
+    @Test("Reddit、YouTube、哔哩哔哩自动保存（Reddit这条线第 05 张、YouTube这条线第 06 张、哔哩哔哩这条线第 10 张）：默认关；开了插件要到的是开，几样各管各的；重开后台还在；写错的不收",
+          arguments: [("reddit", "youtube"), ("youtube", "reddit"), ("bili", "youtube")])
+    func redditYoutubeBili(source: String, other: String) async throws {
         let agent = try await TestAgent.start()
         let asked = { (name: String) in try await agent.post(Self.path, .object([:])).body["auto_save"][name] }
         let key = "\(source)_auto_save"
