@@ -72,10 +72,19 @@ struct AIModelRoutes: Sendable {
     }
 
     private static func use(_ body: Data) throws(Rejection) -> AIModelAPI.Use {
-        let fields = try RequestBody.fields(body, known: ["feature", "model", "tool_model", "agree"])
+        let fields = try RequestBody.fields(body, known: ["feature", "model", "tool_model", "effort", "agree"])
         if let agree = fields["agree"], agree != .bool(true), agree != .bool(false) { throw .badRequest("agree 要写 true 或 false") }
         return AIModelAPI.Use(feature: try RequestBody.text(fields, "feature"), model: try RequestBody.optionalText(fields, "model"),
-                              toolModel: try RequestBody.optionalText(fields, "tool_model"), agree: fields["agree"] == .bool(true))
+                              toolModel: try RequestBody.optionalText(fields, "tool_model"), effort: try effort(fields), agree: fields["agree"] == .bool(true))
+    }
+
+    /// 思考深度；不写、写空是用默认
+    private static func effort(_ fields: [String: JSONValue]) throws(Rejection) -> AIModelAPI.Effort? {
+        guard let text = try RequestBody.optionalText(fields, "effort"), !text.isEmpty else { return nil }
+        guard let effort = AIModelAPI.Effort(rawValue: text) else {
+            throw .badRequest("effort 要写 \(AIModelAPI.Effort.allCases.map(\.rawValue).joined(separator: "、")) 里的一个")
+        }
+        return effort
     }
 
     private static func trial(_ body: Data, known: Set<String> = ["url", "model", "key", "id", "format"]) throws(Rejection) -> AIModelAPI.Trial {

@@ -59,7 +59,7 @@ test('网页发给外框的那几条和样例一样（正文照字段比；编�
   void shell.chatgpt.signIn();
   void shell.chatgpt.cancel();
   void shell.chatgpt.signOut();
-  void shell.ai.use('translate', 'chatgpt', 'gpt-5.5-mini');
+  void shell.ai.use('translate', 'chatgpt', { toolModel: 'gpt-5.5-mini' });
   const plain = (message: { id: number; body?: string }) => ({
     ...message,
     id: 0,

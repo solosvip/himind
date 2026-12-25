@@ -24,6 +24,8 @@ extension Library {
         /// 功能 → 分给本机 AI 工具时用它的哪个模型（本机 AI 工具第 07 张，2026-12-04 用户定模型跟着功能走）；用默认的、分给网上模型的不写。
         /// 工具卸掉了也留着，装回来照旧
         var toolModels: [String: String] = [:]
+        /// 功能 → 思考深度（AIModelAPI.Effort 的名字；本机 AI 工具第 12 张）；用默认的不写
+        var efforts: [String: String] = [:]
         /// 第 07 张头一版按工具记的（工具编号 → 模型），改成跟着功能走以后不再读；照「只增不删」留着、原样写回
         var localModels: [String: String] = [:]
         /// 用户点过同意、新收藏的文字可以发给谁（快速决策和技能第 10 张）：接口地址的域名，或者本机 AI 工具、订阅账号的编号。换走了也留着，换回来不再问
@@ -60,11 +62,14 @@ extension Library {
 }
 
 extension Library.StoredAIModels {
-    /// 一个功能问的到底是哪一个：改了接口地址、换了模型名、换了本机 AI 工具里的模型，都算换了。改名字不算
+    /// 一个功能问的到底是哪一个：改了接口地址、换了模型名、换了本机 AI 工具里的模型、换了思考深度，都算换了。改名字不算
     func asked(for feature: AIModelAPI.Feature) -> [String?] {
         let id = uses[feature.rawValue], model = models.first { $0.id == id }
-        return [id, model?.url, model?.model, toolModels[feature.rawValue]]
+        return [id, model?.url, model?.model, toolModels[feature.rawValue], efforts[feature.rawValue]]
     }
+
+    /// 这个功能选的思考深度；没选、记着的这一版不认得是 nil（用默认）
+    func effort(for feature: AIModelAPI.Feature) -> AIModelAPI.Effort? { efforts[feature.rawValue].flatMap(AIModelAPI.Effort.init(rawValue:)) }
 
     /// 第 07 张以前记的没有 toolModels、localModels，快速决策以前记的没有 agreed：当成都没选、都没同意过
     init(from decoder: any Decoder) throws {
@@ -72,6 +77,7 @@ extension Library.StoredAIModels {
         models = try values.decode([Library.StoredAIModel].self, forKey: .models)
         uses = try values.decode([String: String].self, forKey: .uses)
         toolModels = try values.decodeIfPresent([String: String].self, forKey: .toolModels) ?? [:]
+        efforts = try values.decodeIfPresent([String: String].self, forKey: .efforts) ?? [:]
         localModels = try values.decodeIfPresent([String: String].self, forKey: .localModels) ?? [:]
         agreed = try values.decodeIfPresent([String].self, forKey: .agreed) ?? []
         agreedReasons = try values.decodeIfPresent([String].self, forKey: .agreedReasons) ?? []

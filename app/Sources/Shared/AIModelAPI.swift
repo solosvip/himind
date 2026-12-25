@@ -56,6 +56,29 @@ public enum AIModelAPI {
         case projectCover
     }
 
+    /// 思考深度：答以前想多少（本机 AI 工具第 12 张，2026-12-25 用户要的）。越深答得越仔细，也越慢、越费额度。
+    /// 各家认的档不一样：Claude Code 收 low 到 max；接口模型、ChatGPT 看具体是哪个模型，不收的由它自己报错，照实说给用户
+    public enum Effort: String, Codable, Sendable, CaseIterable {
+        case minimal
+        case low
+        case medium
+        case high
+        case xhigh
+        case max
+
+        /// 界面上叫什么（网页的 effort.ts 写着同一套）
+        public var name: String {
+            switch self {
+            case .minimal: "极低"
+            case .low: "低"
+            case .medium: "中"
+            case .high: "高"
+            case .xhigh: "超高"
+            case .max: "最高"
+            }
+        }
+    }
+
     /// 决策模型照哪一家的写法问（快速决策和技能第 10 张；各家的写法见 Agent 的 DecisionClient）。
     /// 阿里云百炼、火山方舟、OpenRouter 用的都是 TypeSafe 那一套
     public enum DecisionFormat: String, Codable, Sendable, CaseIterable {
@@ -103,6 +126,8 @@ public enum AIModelAPI {
         public var uses: [String: String]
         /// 功能 → 分给本机 AI 工具时用它的哪个模型（工具里的编号：haiku、gemini-4-neon-high……）；用它自己的默认、分给网上模型的不写
         public var toolModels: [String: String]
+        /// 功能 → 思考深度（Effort）；没选的不写，照各家自己的默认
+        public var efforts: [String: Effort]
         /// 本机 AI 工具（第 03 张）：上次找到的、名单上认得的那几家，能用的和装了但用不了的都在；没装的不写，
         /// 可是有功能分给它的照样写一行、状态是 missing（第 04 张：卸掉以后分配还在）。还没找过、也没分给本机工具的是空的
         public var local: [LocalTool]
@@ -112,11 +137,12 @@ public enum AIModelAPI {
         public var looked: [String]
         /// 用来快速决策以前还要用户点一回同意的那几个的编号：内容会发到这台电脑外面、发给的这一家还没同意过
         public var toAgree: [String]
-        public init(models: [Model], uses: [String: String], toolModels: [String: String] = [:], local: [LocalTool] = [], searching: Bool = false,
-                    looked: [String] = [], toAgree: [String] = []) {
+        public init(models: [Model], uses: [String: String], toolModels: [String: String] = [:], efforts: [String: Effort] = [:], local: [LocalTool] = [],
+                    searching: Bool = false, looked: [String] = [], toAgree: [String] = []) {
             self.models = models
             self.uses = uses
             self.toolModels = toolModels
+            self.efforts = efforts
             self.local = local
             self.searching = searching
             self.looked = looked
@@ -211,12 +237,15 @@ public enum AIModelAPI {
         public var model: String?
         /// model 是本机 AI 工具时用它的哪个模型：不写、写空是用它自己的默认；分给网上模型时不看
         public var toolModel: String?
+        /// 思考深度；不写是用默认。决策模型、图片生成模型、Antigravity（深浅写在它的模型名里）不能写
+        public var effort: Effort?
         /// 用户点了同意：新收藏的文字可以发给这一家（只有选给快速决策时看它）。没同意过又没写 true 的回 409
         public var agree: Bool
-        public init(feature: String, model: String?, toolModel: String? = nil, agree: Bool = false) {
+        public init(feature: String, model: String?, toolModel: String? = nil, effort: Effort? = nil, agree: Bool = false) {
             self.feature = feature
             self.model = model
             self.toolModel = toolModel
+            self.effort = effort
             self.agree = agree
         }
     }

@@ -23,6 +23,8 @@ test('名单：字段名换成网页的写法，密钥只说有没有', () => {
     toAgree: ['m1a2b3c4d', 'claude'],
     // 第 07 张：模型跟着功能走，校对分给了 Codex（找不到了），选的模型照样记着
     toolModels: { tidyTranscript: 'gpt-5.5' },
+    // 第 12 张：翻译选了思考深度
+    efforts: { translate: 'medium' },
     local: [
       {
         id: 'claude',
@@ -90,6 +92,15 @@ test('功能用本机 AI 工具的哪个模型（第 07 张，模型跟着功能
   expect(parseAIModels({ ...samples.aiModels, tool_models: { tidyTranscript: 'gpt-5.5', summarize: 'x' } })?.toolModels).toEqual({ tidyTranscript: 'gpt-5.5' });
 });
 
+test('功能选的思考深度（第 12 张）：没写的当成都用默认；没分配的功能、这一版不认得的档不要；不是字的算读不懂', () => {
+  const { efforts: _, ...noEfforts } = samples.aiModels;
+  expect(parseAIModels(noEfforts)?.efforts).toEqual({});
+  expect(parseAIModels({ ...samples.aiModels, efforts: { translate: 'max' } })?.efforts).toEqual({ translate: 'max' });
+  // 防：后台以后多了一档，整页设置读不出来
+  expect(parseAIModels({ ...samples.aiModels, efforts: { translate: 'deepest', knowledgeSplit: 'low', summarize: 'low' } })?.efforts).toEqual({});
+  expect(parseAIModels({ ...samples.aiModels, efforts: { translate: 3 } })).toBeNull();
+});
+
 test('名单写得不对整个算读不懂；后台多了这一版不认的功能先不管', () => {
   const [first] = samples.aiModels.models;
   expect(parseAIModels({ ...samples.aiModels, models: [{ ...first, has_key: 'yes' }] })).toBeNull();
@@ -133,10 +144,10 @@ test('网页发给外框的那几条和样例一样（正文照字段比，不�
   // 编辑时密钥框留空：正文里不写 key（写了空的是删掉密钥）
   void shell.ai.edit({ id: 'm1a2b3c4d', name: 'Gemini 快', url: 'https://openrouter.ai/api/v1', model: 'google/gemini-2.5-flash' });
   void shell.ai.use('translate', 'm1a2b3c4d');
-  void shell.ai.use('tidyTranscript', 'claude', 'haiku');
+  void shell.ai.use('tidyTranscript', 'claude', { toolModel: 'haiku', effort: 'high' });
   const bailian = 'https://ws-1.cn-beijing.maas.aliyuncs.com/compatible-mode/v1';
   void shell.ai.add({ name: '百炼', url: bailian, model: 'decision-model', key: 'sk-0000', format: 'typesafe' });
-  void shell.ai.use('quickDecide', 'm1a2b3c4d', undefined, true);
+  void shell.ai.use('quickDecide', 'm1a2b3c4d', { agree: true });
   void shell.ai.test({ url: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-decision-1', id: 'm9c8d7e6f', format: 'google' });
   void shell.ai.test({ url: 'https://openrouter.ai/api/v1', model: 'google/gemini-2.5-flash', id: 'm1a2b3c4d' });
   const drawer = { url: 'https://api.openai.com/v1', model: 'gpt-image-2.6-flare' };

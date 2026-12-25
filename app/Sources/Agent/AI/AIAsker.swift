@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 // 统一的问 AI 入口（本机 AI 工具第 02 张，规格 .scratch/本机AI工具/spec.md「统一的问 AI 入口」）：用 AI 的地方（设置里的测试、翻译、
 // 整理视频文字，以后的重新排版……）都向「模型」（AIModelBook.asker）要这个功能分到的那一个，拿到一个 AIAsker 问它一句，
@@ -31,17 +32,25 @@ struct OnlineAsker: AIAsker {
     let url: String
     let model: String
     let key: String?
+    /// 功能分配里选的思考深度；nil 不带，照模型自己的默认
+    var effort: AIModelAPI.Effort?
 
     func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> {
-        await client.chat(url: url, model: model, key: key, messages: messages)
+        await client.chat(url: url, model: model, key: key, messages: messages, effort: effort)
     }
 
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
-        await client.ask(url: url, model: model, key: key, messages: messages, long: true)
+        await client.ask(url: url, model: model, key: key, messages: messages, long: true, effort: effort)
     }
 }
 
 /// 本机 AI 工具的问法，按编号认：编号是 claude、codex 这类固定的名字，和网上模型的编号（m 加十六进制）不会撞；万一撞了先认网上模型
-/// （第 04～06 张接上；检查里接一个假的，证明调用的地方不用改）。第二个是用它的哪个模型（功能分配里跟着功能选的，第 07 张；nil 用它自己的默认）。
+/// （第 04～06 张接上；检查里接一个假的，证明调用的地方不用改）。第二个是功能分配里跟着功能选的那几样。
 /// 不认得的编号回 nil
-typealias LocalAskers = @Sendable (String, String?) -> (any AIAsker)?
+typealias LocalAskers = @Sendable (String, AIChoice) -> (any AIAsker)?
+
+/// 一个功能用本机 AI 工具、订阅账号时另选的：用它的哪个模型（第 07 张）、想多深（第 12 张）；没选的用它自己的默认
+struct AIChoice: Sendable, Equatable {
+    var model: String?
+    var effort: AIModelAPI.Effort?
+}

@@ -32,7 +32,7 @@ actor AIModelBook {
     }
 
     /// 本机 AI 工具或订阅账号里认得这个编号的那一个
-    private nonisolated func other(_ id: String, _ model: String?) -> (any AIAsker)? { accounts(id, model) ?? localTools(id, model) }
+    private nonisolated func other(_ id: String, _ choice: AIChoice = .init()) -> (any AIAsker)? { accounts(id, choice) ?? localTools(id, choice) }
 
     typealias Stored = Library.StoredAIModel
 
@@ -102,6 +102,7 @@ actor AIModelBook {
             stored.models.removeAll { $0.id == id }
             stored.uses = stored.uses.filter { $0.value != id }
             stored.toolModels = stored.toolModels.filter { stored.uses[$0.key] != nil }
+            stored.efforts = stored.efforts.filter { stored.uses[$0.key] != nil }
         }
         try keychain { try secrets.removeKey(for: id) }
         await library.filingModelChanged()
@@ -117,10 +118,12 @@ actor AIModelBook {
             guard let model = use.model else {
                 stored.uses[use.feature] = nil
                 stored.toolModels[use.feature] = nil
+                stored.efforts[use.feature] = nil
                 return
             }
             let online = stored.models.first(where: { $0.id == model })
-            guard online != nil || other(model, nil) != nil else { throw Self.gone }
+            guard online != nil || other(model) != nil else { throw Self.gone }
+            if use.effort != nil, let why = Self.noEffort(online, model) { throw Rejection.badRequest(why) }
             let draws = use.feature == AIModelAPI.Feature.projectCover.rawValue
             guard (online?.image != nil) == draws else { throw Rejection.badRequest(draws ? "重做封面只能使用图片生成模型" : "图片生成模型不能用于这项功能") }
             if use.feature == AIModelAPI.Feature.quickDecide.rawValue {
@@ -135,9 +138,17 @@ actor AIModelBook {
             }
             stored.uses[use.feature] = model
             stored.toolModels[use.feature] = online == nil ? toolModel : nil
+            stored.efforts[use.feature] = use.effort?.rawValue
         }
         if use.feature == AIModelAPI.Feature.quickDecide.rawValue { await library.filingModelChanged() }
         return try await present(stored)
+    }
+
+    /// 哪些不能另选思考深度：决策模型、画图的模型没有这一项；Antigravity 的深浅写在模型名里（gemini-4-neon-high），选模型就是选深浅
+    private static func noEffort(_ online: Stored?, _ id: String) -> String? {
+        if let online { return online.format != nil || online.image != nil ? "这个模型不能选择思考深度" : nil }
+        guard let spec = LocalToolCatalog.all.first(where: { $0.id == id }), spec.route == .acp else { return nil }
+        return "\(spec.name) 的思考深度包含在模型名中，请直接选择对应的模型"
     }
 
     /// 照填的问一句（经问 AI 的入口，和翻译一样问）；编号不在网上模型名单里、是本机 AI 工具的就问它。
@@ -145,7 +156,7 @@ actor AIModelBook {
     func test(_ trial: AIModelAPI.Trial) async throws -> AIModelAPI.Tested {
         let asker: any AIAsker
         // 本机 AI 工具的「测试」只看接没接通、能不能用：用它自己的默认模型问
-        if let id = trial.id, try await !library.storedAIModels().models.contains(where: { $0.id == id }), let local = other(id, nil) {
+        if let id = trial.id, try await !library.storedAIModels().models.contains(where: { $0.id == id }), let local = other(id) {
             asker = local
         } else {
             let filled: Filled
@@ -193,9 +204,10 @@ actor AIModelBook {
         if let model = stored.models.first(where: { $0.id == id }) {
             // 决策模型、画图的模型不会回一段话，用不了这个入口
             guard model.format == nil, model.image == nil else { return nil }
-            return OnlineAsker(client: client, name: model.name, url: model.url, model: model.model, key: try keychain { try secrets.key(for: id) })
+            return OnlineAsker(client: client, name: model.name, url: model.url, model: model.model, key: try keychain { try secrets.key(for: id) },
+                               effort: stored.effort(for: feature))
         }
-        return other(id, stored.toolModels[feature.rawValue])
+        return other(id, .init(model: stored.toolModels[feature.rawValue], effort: stored.effort(for: feature)))
     }
 
     /// 问快速决策的入口（快速决策和技能第 12 张）：没选、选的那个删了、不认得了回 nil，那就一条都不问。
@@ -223,7 +235,7 @@ actor AIModelBook {
     /// 和网上模型密钥填错了照样算设了一样）
     func configured() async throws -> Bool {
         let stored = try await library.storedAIModels()
-        return stored.models.contains { $0.format == nil && $0.image == nil } || stored.uses.values.contains { other($0, nil) != nil }
+        return stored.models.contains { $0.format == nil && $0.image == nil } || stored.uses.values.contains { other($0) != nil }
     }
     /// 设置里点「测试」问的那一句
     static let testQuestion = "这是 himind 在试能不能连上，回一个字：好"
@@ -234,16 +246,17 @@ actor AIModelBook {
                              hasKey: try keychain { try secrets.hasKey(for: model.id) }, format: model.format, image: model.image)
         }
         let known = Set(stored.models.map(\.id))
-        let uses = stored.uses.filter { known.contains($0.value) || other($0.value, nil) != nil }
+        let uses = stored.uses.filter { known.contains($0.value) || other($0.value) != nil }
         // 选的模型只给分给本机 AI 工具的功能写
         let toolModels = stored.toolModels.filter { feature, _ in uses[feature].map { !known.contains($0) } ?? false }
-        var result = AIModelAPI.Models(models: models, uses: uses, toolModels: toolModels)
+        let efforts = stored.efforts.filter { uses[$0.key] != nil }.compactMapValues(AIModelAPI.Effort.init(rawValue:))
+        var result = AIModelAPI.Models(models: models, uses: uses, toolModels: toolModels, efforts: efforts)
         guard let localSearch else { return withAgreements(result, stored) }
         (result.local, result.searching, result.looked) = try await localSearch.current()
         // 分给了本机 AI 工具、上回没找到它（卸掉了、挪走了）：分配照样留着，名单里补一行「找不到了」（规格「名单、分配和接口」），
         // 网页照这一行认得这个编号是本机工具。不找的（检查、检查版）不补：没找过不能说找不到
         for id in Set(result.uses.values).sorted() where !known.contains(id) && !result.local.contains(where: { $0.id == id }) {
-            guard let asker = localTools(id, nil) else { continue }
+            guard let asker = localTools(id, .init()) else { continue }
             result.local.append(.init(id: id, name: asker.name, state: .missing, note: Self.missingNote, version: nil, path: ""))
         }
         return withAgreements(result, stored)
@@ -252,7 +265,7 @@ actor AIModelBook {
     /// 补上选给快速决策以前还要问用户一句的有哪几个（名单里的、找到的本机 AI 工具、ChatGPT 订阅）
     private func withAgreements(_ models: AIModelAPI.Models, _ stored: Library.StoredAIModels) -> AIModelAPI.Models {
         var models = models
-        let account = accounts(ChatGPTAPI.id, nil) == nil ? [] : [ChatGPTAPI.id]
+        let account = accounts(ChatGPTAPI.id, .init()) == nil ? [] : [ChatGPTAPI.id]
         let asked = models.models.filter { $0.image == nil }.map(\.id) + models.local.map(\.id) + account
         models.toAgree = asked.filter { stored.needsAgreement(for: $0, in: stored.agreed) }
         return models

@@ -24,6 +24,10 @@ export const AI_PATHS: readonly string[] = [
 export const AI_FEATURES = ['translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'projectIntro', 'projectCover'] as const;
 export type AIFeature = (typeof AI_FEATURES)[number];
 
+/** 思考深度：答以前想多深（本机 AI 工具第 12 张），从浅到深；没选的照各家自己的默认 */
+export const AI_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type AIEffort = (typeof AI_EFFORTS)[number];
+
 /** 决策模型照哪一家的写法问（快速决策和技能第 10 张）：阿里云百炼、火山方舟用的是 TypeSafe 那一套 */
 export const DECISION_FORMATS = ['typesafe', 'google', 'openai'] as const;
 export type DecisionFormat = (typeof DECISION_FORMATS)[number];
@@ -91,6 +95,8 @@ export interface AIModels {
   /** 分给本机 AI 工具的功能用它的哪个模型（工具里的编号：haiku、gemini-4-neon-high）；用它自己的默认的、分给网上模型的不写。
    * 模型跟着功能走（2026-12-04 用户定）：翻译用 haiku、校对用 opus 各选各的，选的时候走 use 带上 */
   toolModels: Partial<Record<AIFeature, string>>;
+  /** 每个功能选的思考深度；用默认的不写 */
+  efforts: Partial<Record<AIFeature, AIEffort>>;
   /** 上次找到的本机 AI 工具（能用的和装了但用不了的；没装的不写，可是有功能分给它的照样写一行 missing） */
   local: AILocalTool[];
   /** 后台正在找本机 AI 工具：找完再读一次名单就是新的 */
@@ -99,6 +105,16 @@ export interface AIModels {
   looked: string[];
   /** 选给快速决策以前还要用户点一回同意的那几个的编号：新收藏的文字会发给它，发给的这一家还没同意过 */
   toAgree: string[];
+}
+
+/** 给功能选用哪个时另选的几样 */
+export interface AIUseOptions {
+  /** 用本机 AI 工具、订阅账号的哪个模型（不写、写空是它自己的默认） */
+  toolModel?: string;
+  /** 思考深度；不写是用默认 */
+  effort?: AIEffort;
+  /** 选给快速决策、编号在 toAgree 里的，用户点了同意才写，不写后台不收 */
+  agree?: boolean;
 }
 
 /** 加一个（不写 id）、改一个（写 id） */
@@ -193,7 +209,9 @@ export function parseAIModels(body: unknown): AIModels | null {
   }
   const toolModels = parseToolModels(body.tool_models, uses, local);
   if (!toolModels) return null;
-  return { models, uses, toolModels, local, searching: body.searching, looked: body.looked, toAgree: body.to_agree };
+  const efforts = parseEfforts(body.efforts, uses);
+  if (!efforts) return null;
+  return { models, uses, toolModels, efforts, local, searching: body.searching, looked: body.looked, toAgree: body.to_agree };
 }
 
 function parseDrawing(raw: unknown): AIDrawing | null {
@@ -215,6 +233,20 @@ function parseToolModels(raw: unknown, uses: AIModels['uses'], local: AILocalToo
     if (known && id && (local.some((one) => one.id === id) || AI_ACCOUNT_IDS.includes(id))) toolModels[known] = model;
   }
   return toolModels;
+}
+
+/** 功能 → 思考深度：没写的（老一点的后台）当成都用默认；不认得的功能、没分配的功能、这一版不认得的档不要；不是字的算读不懂 */
+function parseEfforts(raw: unknown, uses: AIModels['uses']): AIModels['efforts'] | null {
+  if (raw === undefined) return {};
+  if (!isFields(raw)) return null;
+  const efforts: AIModels['efforts'] = {};
+  for (const [feature, effort] of Object.entries(raw)) {
+    if (!isText(effort)) return null;
+    const known = AI_FEATURES.find((one) => one === feature);
+    const level = AI_EFFORTS.find((one) => one === effort);
+    if (known && level && uses[known]) efforts[known] = level;
+  }
+  return efforts;
 }
 
 export function parseTested(body: unknown): AITested | null {

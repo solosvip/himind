@@ -24,6 +24,7 @@ export function Select<V extends string>({
   disabled = false,
   className,
   placeholder,
+  prefix,
 }: {
   value: V;
   options: readonly (SelectOption<V> | SelectHeading)[];
@@ -34,6 +35,8 @@ export function Select<V extends string>({
   className?: string;
   /** 还没选时框里写的灰字（「选择服务商」）：现在的值不在选项里时写它 */
   placeholder?: string;
+  /** 收着的框里写在前面的灰字，光看选的那个字不知道选的是什么时用（「思考深度 低」） */
+  prefix?: string;
 }) {
   const current = options.filter(isOption).find((option) => option.value === value);
   const entries = options.flatMap((entry): MenuEntry[] =>
@@ -58,6 +61,7 @@ export function Select<V extends string>({
       onClick={(event) => open(event.currentTarget)}
       onKeyDown={key}
     >
+      {prefix && <span className="select-prefix">{prefix}</span>}
       <span className="select-value" data-empty={current ? undefined : ''}>
         {current?.label ?? placeholder}
       </span>

@@ -14,7 +14,7 @@ ab eval "window.__gpt = (() => {
   const buttons = () => \$\$('.set-end .button', row()).map((b) => b.textContent);
   const button = (text) => \$\$('.set-end .button', row()).find((b) => b.textContent === text);
   const feature = (name) => \$('.settings [data-row=\"' + name + '\"]');
-  const picks = (name) => \$\$('.select', feature(name));
+  const picks = (name) => \$\$('.select', feature(name)).filter((s) => !\$('.select-prefix', s)); // 不算思考深度那个框
   const fdesc = (name) => \$('.set-desc', feature(name)).textContent;
   const menu = () => \$('.menu:not([data-leaving])');
   const heads = () => \$\$('.menu-head', menu()).map((h) => h.textContent);

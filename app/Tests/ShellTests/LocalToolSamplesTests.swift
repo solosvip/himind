@@ -19,6 +19,7 @@ extension WindowMessageSamplesTests {
         ],
         uses: ["translate": "m1a2b3c4d", "tidyTranscript": "codex", "quickDecide": "m9c8d7e6f"],
         toolModels: ["tidyTranscript": "gpt-5.5"],
+        efforts: ["translate": .medium],
         local: [
             .init(id: "claude", name: "Claude Code", state: .ready, note: "用你的 Claude 订阅", version: "2.1.336",
                   path: "/Users/someone/.local/share/claude/versions/2.1.336",

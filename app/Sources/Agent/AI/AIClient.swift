@@ -111,22 +111,25 @@ struct AIClient: Sendable {
     }
 
     /// 问一句，回模型说的话
-    func chat(url: String, model: String, key: String?, messages: [Message]) async -> Result<String, Failure> {
-        await ask(url: url, model: model, key: key, messages: messages, long: false).map(\.text)
+    func chat(url: String, model: String, key: String?, messages: [Message], effort: AIModelAPI.Effort? = nil) async -> Result<String, Failure> {
+        await ask(url: url, model: model, key: key, messages: messages, long: false, effort: effort).map(\.text)
     }
 
-    /// 问一句。long 是长活：最多等 20 分钟，回话写到一半就到头了的算没成（少一截的拆出来是残的）
-    func ask(url: String, model: String, key: String?, messages: [Message], long: Bool) async -> Result<Reply, Failure> {
+    /// 问一句。long 是长活：最多等 20 分钟，回话写到一半就到头了的算没成（少一截的拆出来是残的）。
+    /// effort 是思考深度，没选的不带；选了高以上的，平常一句也照长活等（想的时候一个字都不回）
+    func ask(url: String, model: String, key: String?, messages: [Message], long: Bool, effort: AIModelAPI.Effort? = nil) async -> Result<Reply, Failure> {
         guard let endpoint = Self.endpoint(url) else {
             return .failure(Failure(message: "接口地址应以 http:// 或 https:// 开头，例如 https://openrouter.ai/api/v1"))
         }
-        let body: JSONValue = .object([
+        var fields: [String: JSONValue] = [
             "model": .string(model),
             "messages": .array(messages.map { .object(["role": .string($0.role), "content": .string($0.content)]) }),
             "stream": .bool(false),
-        ])
-        switch await post(endpoint, headers: Self.bearer(key), body: body, patience: long ? .long : .short) {
-        case .failure(let failure): return .failure(failure)
+        ]
+        if let effort { fields.merge(Self.thinking(effort, host: endpoint.host)) { $1 } }
+        let slow = effort.map { [.high, .xhigh, .max].contains($0) } ?? false
+        switch await post(endpoint, headers: Self.bearer(key), body: .object(fields), patience: long || slow ? .long : .short) {
+        case .failure(let failure): return .failure(Self.refusedEffort(failure, effort))
         case .success(let reply):
             guard let first = reply?["choices"].array?.first else {
                 return .failure(Failure(message: "接口返回的内容不是 OpenAI 兼容格式（缺少 choices），接口地址通常以 /v1 结尾"))
@@ -136,6 +139,23 @@ struct AIClient: Sendable {
             let cost = (reply?["usage"]["cost"].number).flatMap { $0 >= 0 && $0 <= 1000 ? Int64(($0 * 1_000_000).rounded()) : nil }
             return .success(Reply(text: first["message"]["content"].string ?? "", cost: cost))
         }
+    }
+
+    /// 思考深度怎么写：OpenAI 通用格式是 reasoning_effort（Gemini 的兼容接口也认它，https://ai.google.dev/gemini-api/docs/openai）；
+    /// OpenRouter 的说明里写的是 reasoning.effort（https://openrouter.ai/docs/guides/best-practices/reasoning-tokens，2026-12-25 查）
+    static func thinking(_ effort: AIModelAPI.Effort, host: String?) -> [String: JSONValue] {
+        let router = host.map { $0 == "openrouter.ai" || $0.hasSuffix(".openrouter.ai") } ?? false
+        return router ? ["reasoning": .object(["effort": .string(effort.rawValue)])] : ["reasoning_effort": .string(effort.rawValue)]
+    }
+
+    /// 带着思考深度问、接口说这一项不对的：说清楚是思考深度的事、去哪里改。不悄悄去掉它再问（那样选了等于没选）
+    static func refusedEffort(_ failure: Failure, _ effort: AIModelAPI.Effort?) -> Failure {
+        guard let effort, failure.reach == .unsure, failure.temporary == nil else { return failure }
+        let said = failure.message.lowercased()
+        guard ["reasoning", "effort", "thinking"].contains(where: said.contains) else { return failure }
+        let plain = "所选模型不支持「\(effort.name)」的思考深度，请到设置「AI 功能」中换一档"
+        let tail = failure.message.range(of: "接口返回：").map { "。" + failure.message[$0.lowerBound...] } ?? ""
+        return Failure(message: plain + tail, brief: plain)
     }
 
     /// 从 start 到现在几秒（测试写「连接正常 · 0.8 秒」）
