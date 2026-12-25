@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { ProjectIntro, ProjectIntrosApi } from '../../bridge';
 import { Button, showToast } from '../../parts';
+import { IntroCompare } from './IntroCompare';
 import { introDiff } from './introDiff';
 import { PART_NAMES } from './introForm';
 import './introEditor.css';
@@ -36,34 +37,7 @@ export function IntroDraft({ id, intro, draft, intros }: { id: number; intro: Pr
       </header>
       {changes.length === 0 && <p className="intro-draft-note">与现有介绍相同</p>}
       {kept && <p className="intro-draft-note">已自行修改的内容保持不变：{kept}</p>}
-      {changes.map(({ name, old, fresh }) => (
-        <div key={name} className="intro-draft-row">
-          <h3>{name}</h3>
-          <div>
-            <Side side="old" said={old} />
-            <Side side="new" said={fresh} />
-          </div>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function Side({ side, said }: { side: 'old' | 'new'; said: string | string[] }) {
-  return (
-    <section data-side={side} data-content="">
-      <small>{side === 'old' ? '现有' : '新'}</small>
-      {said.length === 0 ? (
-        <p>无</p>
-      ) : typeof said === 'string' ? (
-        <p>{said}</p>
-      ) : (
-        <ul>
-          {said.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      )}
+      <IntroCompare intro={intro} fresh={draft} />
     </section>
   );
 }

@@ -4,6 +4,7 @@
 import type { SavedArticle } from '../articleProtocol';
 import { INTROS_DRAFT_PATH, INTROS_EDIT_PATH, INTROS_PATH, INTROS_PATHS, type IntroEdit, type ProjectIntros } from '../introsProtocol';
 import { INTRO_PARTS, type ProjectIntro } from '../projectIntro';
+import { keeping } from './fakeIntros';
 import type { FakeArticles } from './fakeArticle';
 import { later } from './pace';
 
@@ -96,9 +97,6 @@ export function fakeIntroWriting(around: Around, deliver: (message: unknown) => 
 }
 
 const BLANK: ProjectIntro = { line: '', about: '', abilities: [], scenes: [], usage: null, aliases: [], tags: [], tech: [], edited: [] };
-
-const keeping = (fresh: ProjectIntro, mine: ProjectIntro): ProjectIntro =>
-  ({ ...fresh, ...Object.fromEntries(mine.edited.map((part) => [part, mine[part]])), edited: mine.edited });
 
 /** 和后台一样：和原来不一样的几样记成自己改的，说不再留住的去掉 */
 function edited(now: ProjectIntro | null, { release, line, about, abilities, scenes, tags, tech }: IntroEdit): ProjectIntro {

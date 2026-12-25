@@ -106,7 +106,7 @@ export function fakeTransport(): Transport {
   const phone = fakePhone(), telegram = fakeTelegram(), stars = fakeStars(), higithub = fakeHiGitHub(), intros = fakeIntroWriting(() => controls, deliver);
   // 整理备份那边动了：详情里「从备份恢复」跟着换（detailBackups 在下面才有，动的时候才读）
   const backup = fakeBackup({ touched: (folders) => detailBackups.touched(folders) });
-  const { covers, tags, home, shown } = fakeProjectPages(() => controls, deliver, () => undos);
+  const { covers, tags, home, rework, shown } = fakeProjectPages(() => controls, deliver, () => undos);
   const picks = { folder: backup.pick, 'tweet-database': settings.pickDatabase, 'higithub-export': higithub.pick, 'cover-image': covers.pick };
   let extras = new Map<number, PrototypeExtras>();
   let authors: Record<string, PrototypeAuthor> = {};
@@ -415,7 +415,7 @@ export function fakeTransport(): Transport {
     const phoned = local && !setting ? (phone.answer(...asked) ?? filing.answer(...asked)) : null;
     if (phoned) return reply(phoned.status, phoned.body);
     // Telegram 机器人（第 26 张）、GitHub 星标、备份（第 27 张起）、AI 模型（第 22 张工单）
-    const services = [telegram, stars, higithub, intros, covers, home, tags, backup, { paths: ai.paths, answer: ai.answer }];
+    const services = [telegram, stars, higithub, intros, covers, home, tags, rework, backup, { paths: ai.paths, answer: ai.answer }];
     const service = !local || setting ? null : services.find((one) => one.paths.includes(url.pathname));
     if (service) {
       // 整理备份要看 ?kind=（列哪一类）、GitHub 首页要看 ?ids=，别的不看

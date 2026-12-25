@@ -41,9 +41,9 @@ extension Library {
     }
 
     /// AI 另提的标签和分类：表里已经有的、忽略过的不记
-    func noteProposals(_ answer: IntroAnswer, item: Int64) throws {
-        for tag in answer.suggested where try database.tags.one(tag) == nil { try database.tags.propose(.tag, tag, by: item, at: now()) }
-        if let name = answer.newCategory { try database.tags.propose(.category, name, by: item, at: now()) }
+    func noteProposals(_ tags: [String], category: String? = nil, item: Int64) throws {
+        for tag in tags where try database.tags.one(tag) == nil { try database.tags.propose(.tag, tag, by: item, at: now()) }
+        if let name = category { try database.tags.propose(.category, name, by: item, at: now()) }
     }
 
     /// 待确认的几条，连同提它的项目叫什么
@@ -209,6 +209,7 @@ extension Library {
             intro.tags = swapped(before)
             if intro.tags != before, try saveIntro(intro, item: item, mine: true) { swaps[item] = .init(before: before, after: intro.tags) }
         }
+        try retagReworks(swapped)
         return swaps
     }
 

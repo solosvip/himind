@@ -19,6 +19,7 @@ import type { FakeStatsAI, FakeStatsKnowledge, FakeStatsService } from './fakeSt
 import type { FakeTelegramControls } from './fakeTelegram';
 import type { FakeHiGitHubControls } from './fakeHiGitHub';
 import type { FakeIntrosControls } from './fakeIntroWriting';
+import type { FakeReworkControls } from './fakeRework';
 import type { FakeProjectHomeControls } from './fakeProjectHome';
 import type { FakeProjectTagsControls } from './fakeProjectTags';
 import type { FakeCoversControls } from './fakeProjectCovers';
@@ -108,6 +109,8 @@ export interface FakeShellControls {
   projectHome: FakeProjectHomeControls;
   /** 标签表和待确认的建议（GitHub这条线第 15 张） */
   projectTags: FakeProjectTagsControls;
+  /** 重新整理项目（GitHub这条线第 16 张） */
+  rework: FakeReworkControls;
   /** 设置「备份」：设过密码没有、目的地、选文件夹回哪个（第 27 张工单） */
   backup: FakeBackupControls;
   /** 本地模型、本地处理一上来是什么样（第 34 张工单） */

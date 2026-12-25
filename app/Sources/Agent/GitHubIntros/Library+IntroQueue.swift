@@ -52,7 +52,7 @@ extension Library {
     func stopFillingIntros() throws { try database.intros.stopFilling() }
     func retryIntros() throws { changes.record(try database.intros.retry(), content: false) }
 
-    private func needsIntroModel() throws {
+    func needsIntroModel() throws {
         guard try writesIntros() else { throw Rejection(status: 428, message: "未选择模型，请在设置的「AI 功能」中为「GitHub 项目介绍」选择") }
     }
 
@@ -88,7 +88,7 @@ extension Library {
     func nextIntro() throws -> IntroWork? {
         while let job = try database.intros.next(at: now()) {
             do {
-                if let material = try introMaterial(job.item) { return IntroWork(job: job, material: material) }
+                if let material = try introMaterial(job.item, filing: true) { return IntroWork(job: job, material: material) }
                 try missIntro(job, "项目没有简介和说明书，无法生成", again: nil)
             } catch {
                 AgentLog.write("项目介绍：第 \(job.item) 条的内容读不出来：\(error)")
@@ -104,7 +104,8 @@ extension Library {
         return nil
     }
 
-    private func introMaterial(_ item: Int64) throws -> IntroPrompt.Material? {
+    /// filing：还尚未归类的连放哪一起问
+    func introMaterial(_ item: Int64, filing: Bool) throws -> IntroPrompt.Material? {
         guard let folder = try database.folder(of: item),
               let raw = try existingRawData(in: root.appending(path: folder, directoryHint: .isDirectory)) else {
             throw Rejection(status: 404, message: "原始数据不在了")
@@ -113,7 +114,7 @@ extension Library {
         let readme = try GitHubReadme(project.readme, of: project.link) { $0 }.lines.joined(separator: "\n")
         guard !project.description.isEmpty || !readme.isEmpty else { return nil }
         return .init(name: project.link.fullName, description: project.description, topics: project.topics, language: project.language,
-                     license: project.license, website: project.website, readme: readme, categories: try introCategories(item),
+                     license: project.license, website: project.website, readme: readme, categories: filing ? try introCategories(item) : [],
                      tags: try usageTags().map { .init(name: $0.name, note: $0.note) })
     }
 
@@ -141,7 +142,7 @@ extension Library {
             try database.categories.filing.put(job.item, in: category, by: model, at: now())
             changes.record([job.item], content: false)
         }
-        try noteProposals(answer, item: job.item)
+        try noteProposals(answer.suggested, category: answer.newCategory, item: job.item)
         try database.intros.remove(job.item)
     }
 

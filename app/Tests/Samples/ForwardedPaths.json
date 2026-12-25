@@ -72,6 +72,8 @@
   "/v1/github/projects",
   "/v1/github/projects/shelve",
   "/v1/github/related",
+  "/v1/github/rework",
+  "/v1/github/rework/samples",
   "/v1/github/stars",
   "/v1/github/stars/key",
   "/v1/github/stars/look",

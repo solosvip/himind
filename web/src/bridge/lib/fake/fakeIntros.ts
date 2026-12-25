@@ -53,3 +53,7 @@ export function fakeIntro(name: string, line: string): { intro: ProjectIntro; de
   const rest = INTROS[name];
   return rest ? { intro: { line, ...rest, edited: [] }, description: DESCRIPTIONS[name]! } : null;
 }
+
+/** 重写的那一份换上以后是什么样：用户自己改过的几样照现在的 */
+export const keeping = (fresh: ProjectIntro, mine: ProjectIntro): ProjectIntro =>
+  ({ ...fresh, ...Object.fromEntries(mine.edited.map((part) => [part, mine[part]])), edited: mine.edited });

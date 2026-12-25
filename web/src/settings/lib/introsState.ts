@@ -18,12 +18,14 @@ export const INTRO_ACTIONS: Record<IntrosAction, string> = { fill: '全部生成
 /** 写一个大概多少钱（元）：一万一千多字进、七百字出，照 Gemini 3.5 Flash-Lite 的官方价（2026-12-23 查：输入 0.30、输出 2.50 美元 / 百万）约 0.005 美元 */
 const YUAN = 0.035;
 
-/** 补写这么多个大概花多少；subscribed：选的是本机 AI 工具、ChatGPT，用的是订阅里的额度 */
-export function costText(count: number, subscribed: boolean): string {
+/** 大概花这么多（元）；subscribed：选的是本机 AI 工具、ChatGPT，用的是订阅里的额度 */
+export function feeText(yuan: number, subscribed: boolean): string {
   if (subscribed) return '使用订阅中的额度，不另行收费';
-  const yuan = count * YUAN;
   return `接口费用${yuan < 1 ? '不到 1 元' : `约 ${Math.round(yuan)} 元`}，按低价模型估算，以实际账单为准`;
 }
+
+/** 补写这么多个大概花多少 */
+export const costText = (count: number, subscribed: boolean) => feeText(count * YUAN, subscribed);
 
 /** 「模型繁忙，稍后自动继续」：知道等到几点的写几点 */
 export const heldText = (held: string, until: Date | null, now: Date) =>

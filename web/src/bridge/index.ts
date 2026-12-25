@@ -78,6 +78,8 @@ export { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY } from './lib/starsProtocol';
 export type { GitHubStars, StarsTrouble } from './lib/starsProtocol';
 export type { HiGitHubImport, HiGitHubLook } from './lib/higithubProtocol';
 export type { IntroEdit, IntrosAction, ProjectIntros, ProjectIntrosApi } from './lib/introsProtocol';
+export { REWORK_SAMPLES } from './lib/reworkProtocol';
+export type { ProjectRework, ReworkAct, ReworkMode, ReworkRun, ReworkSample } from './lib/reworkProtocol';
 export type { HomeFacts, ProjectHomeApi } from './lib/projectHomeProtocol';
 export { MAX_TAG_NAME, MAX_TAG_NOTE } from './lib/projectTagsProtocol';
 export type { ProjectTag, ProjectTags, ProjectTagsApi, TagChange, TagProposal, TagsChanged } from './lib/projectTagsProtocol';

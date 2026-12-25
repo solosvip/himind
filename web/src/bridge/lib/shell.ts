@@ -55,6 +55,7 @@ import { importApi, type ImportApi } from './importProtocol';
 import { COVERS_PATHS, coversApi, type ProjectCoversApi } from './coversProtocol';
 import { higithubApi, type HiGitHubApi } from './higithubProtocol';
 import { introsApi, INTROS_PATHS, type ProjectIntrosApi } from './introsProtocol';
+import { reworkApi, REWORK_PATHS, type ProjectReworkApi } from './reworkProtocol';
 import { projectHomeApi, type ProjectHomeApi } from './projectHomeProtocol';
 import { projectTagsApi, type ProjectTagsApi } from './projectTagsProtocol';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
@@ -238,6 +239,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   higithub: HiGitHubApi;
   /** AI 写 GitHub 项目的中文介绍（GitHub这条线第 08 张） */
   intros: ProjectIntrosApi;
+  /** 把已有的 GitHub 项目重新整理一遍（GitHub这条线第 16 张） */
+  rework: ProjectReworkApi;
   /** 给 GitHub 项目换封面（GitHub这条线第 09 张） */
   covers: ProjectCoversApi;
   backup: BackupApi;
@@ -298,7 +301,9 @@ export function createShell(transport: Transport): WindowShell {
     if (status === 0) return { ok: false, reason: 'offline', message: errorText(body) ?? '无法连接后台' };
     if (status === 404 && (path === ITEMS_PATH || path === DETAIL_PATH)) return { ok: false, reason: 'gone', message: errorText(body) ?? '这条收藏已不存在' };
     if (status === NO_MODEL_STATUS && (path === TRANSLATE_PATH || path === TRANSCRIPT_TRANSLATE_PATH)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择翻译模型' };
-    if (status === NO_MODEL_STATUS && INTROS_PATHS.includes(path)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择生成中文介绍的模型' };
+    if (status === NO_MODEL_STATUS && [...INTROS_PATHS, ...REWORK_PATHS].includes(path)) {
+      return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择生成中文介绍的模型' };
+    }
     if (status === NO_MODEL_STATUS && COVERS_PATHS.includes(path)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择图片生成模型' };
     // 转文字：点「转写」、几条一起转（第 04 张）没设好用什么转，点「校对」（第 05 张）没给「校对」分模型，都出「去设置」；没下视频下载工具的问一句
     const refused = transcribeRefused(path, status, errorText(body));
@@ -338,7 +343,7 @@ export function createShell(transport: Transport): WindowShell {
     return picked.ok ? { ok: true, value: picked.value.path } : picked;
   };
   const backup = backupApi({ get, send, pickFolder: () => pick('folder') });
-  const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') }), intros = introsApi({ get, send });
+  const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') }), intros = introsApi({ get, send }), rework = reworkApi({ get, send });
   const projectHome = projectHomeApi({ get, send }), projectTags = projectTagsApi({ get, send });
   const covers = coversApi({ get, send, pick: () => pick('cover-image') });
   const oldTweets = importApi({ get, send, pick: () => pick('tweet-database') });
@@ -476,7 +481,7 @@ export function createShell(transport: Transport): WindowShell {
       return read('save', await ask((id) => ({ type: 'save', id, src, format, name: short, ...(folder && { folder }) })), parseSaved, '导出图片的结果');
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
-    settings, ai, chatgpt, phone, stars, higithub, intros, projectHome, projectTags, covers, backup, oldTweets, backfill, mediaFiles, exports, setup,
+    settings, ai, chatgpt, phone, stars, higithub, intros, rework, projectHome, projectTags, covers, backup, oldTweets, backfill, mediaFiles, exports, setup,
     start, stats,
     ...knowledge,
   };
