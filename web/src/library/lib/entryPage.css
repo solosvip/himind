@@ -1,6 +1,6 @@
 /* 条目页。和主题页同一套三栏的量法：左边从哪来，中间是它自己，右边是跟着它的东西；内容区窄了三栏一起收，再窄就叠成一栏。 */
 .kb-en { container-type: inline-size; }
-.kb-en-in { position: relative; width: min(1500px, 100%); margin: 0 auto; }
+.kb-en-in { position: relative; width: min(var(--kb-page-w), 100%); margin: 0 auto; }
 .kb-en button {
   margin: 0; padding: 0; border: 0; border-radius: var(--r-row);
   background: none; appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;

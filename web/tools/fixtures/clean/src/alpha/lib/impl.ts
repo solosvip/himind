@@ -1,1 +1,2 @@
-export const impl = (): number => 1;
+import { one } from '../one';
+export const impl = (): number => one;

@@ -9,6 +9,7 @@
 const PACKAGES_ROOT = "src";
 
 const R = PACKAGES_ROOT;
+const MODULE = `^${R}/[^/]+$`;
 /** 模块的内部：模块文件夹里子文件夹中的任何文件。模块最外层的文件是入口，不算内部。 */
 const PACKAGE_INTERNALS = `^${R}/[^/]+/[^/]+/`;
 
@@ -39,7 +40,15 @@ module.exports = {
       from: {},
       to: { circular: true },
     },
-    // 哪些模块能依赖哪些模块（分层），等模块多了有需要再加在这里。
+    {
+      name: "no-circular-modules",
+      comment: "模块和模块之间也不许绕成圈，哪怕绕圈的是几个不同的文件：谁在底层、谁在上层就说不清了。",
+      severity: "error",
+      scope: "folder", // 按文件夹看：甲模块用了乙，乙（或乙用到的）又用回甲
+      from: { path: MODULE },
+      to: { path: MODULE, circular: true }, // 模块自己里外两层互相引用不算
+    },
+    // 开 PR 前拷问因为有这几条，不再问网页模块的依赖方向（scripts/guard/guard.json 的 script_checked）：管松了就没人管了。
   ],
   options: {
     doNotFollow: { path: "node_modules" },

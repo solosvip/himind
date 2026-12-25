@@ -2,11 +2,13 @@
 
 查 新原型/ 下的 .css .js 和正式版网页 web/src/ 下的 .css .ts .tsx：不许直接写颜色、字号，间距只能用间距档；
 细线不许用 .5px 的高、宽、边框、背景条画（有的位置画不出来、有的画成两倍粗）。
+正式版网页还不许直接写层级、尺寸（宽高、圆角、停的位置，2px 以内的放过）；外框 app/Sources/Shell/ 的 .swift 不许直接写颜色、字号。
+开 PR 前拷问因此不再问写死颜色、字号、尺寸（scripts/guard/guard.json 的 script_checked）：这里管松了，就没人管了。
 某一行确实要写死，在那一行加注释 /* 样式例外：原因 */（CSS）或 // 样式例外：原因（JS）；
 还没换装的旧文件整份列进 工具/样式豁免.txt，第三条不查它们。
 令牌文件本身、检查和小测试（*.test.ts）不查。
 
-对外只用 查(候选路径们, 读, 档, 档来源, 提醒)；查css、查js 只给 工具/查样式的测试.py 单独测用。
+对外只用 查(候选路径们, 读, 档, 档来源, 提醒)；查css、查js、查swift 只给 工具/查样式的测试.py 单独测用。
 """
 
 import re
@@ -27,15 +29,22 @@ _带单位的数 = re.compile(r'(?<![\w.#-])-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|pt|pc
 _px数 = re.compile(r'(?<![\w.#-])-?(\d+(?:\.\d+)?|\.\d+)px(?![\w-])', re.IGNORECASE)
 _细线属性 = re.compile(r'^(?:min-|max-)?(?:height|width)$|^border(?:-(?:top|right|bottom|left))?(?:-width)?$|^outline(?:-width)?$|^background(?:-size)?$')
 _间距属性 = re.compile(r'^(?:padding|margin)(?:-[a-z-]+)?$|^(?:grid-)?(?:row-|column-)?gap$')
+_尺寸属性 = re.compile(r'^(?:min-|max-)?(?:width|height|inline-size|block-size)$|^flex-basis$|radius$'
+                   r'|^(?:top|right|bottom|left|inset(?:-[a-z-]+)?)$')
+_尺寸放过 = 2   # 画细线、对齐一格用的，不算写死尺寸
 _CSS注释 = re.compile(r'/\*.*?\*/', re.DOTALL)
 _JS字号 = re.compile(r'\b(font(?:Size|-size)?)\s*[:=]\s*[\'"`]?[^;\'"`\n]*?'
                    r'(?<![\w.#-])(-?(?:\d+(?:\.\d+)?|\.\d+)px)(?![\w-])')
 # React 的 style 里的间距：padding: 13、gap: '7px'、marginTop: 8
 _JS间距属性 = re.compile(r'\b((?:padding|margin)(?:Top|Right|Bottom|Left|Inline|Block|InlineStart|InlineEnd|BlockStart|BlockEnd)?'
                      r'|gap|rowGap|columnGap)\s*:\s*')
+_JS尺寸属性 = re.compile(r'\b(width|height|(?:min|max)(?:Width|Height)|borderRadius|top|right|bottom|left|inset)\s*:\s*')
 _JS数 = re.compile(r'-?(\d+(?:\.\d+)?|\.\d+)(?![\w.%])')
 # React 的 style 里不带单位的数字字号：fontSize: 13（React 自己补 px）
 _JS数字字号 = re.compile(r'\bfontSize\s*:\s*(-?(?:\d+(?:\.\d+)?|\.\d+))(?![\w.%])')
+# 外框（Swift）：带数字的颜色、带数字的字号
+_Swift写死 = ((re.compile(r'\b(?:NSColor|CGColor|Color)\([^)\n]*\d[^)\n]*\)?'), '颜色'),
+            (re.compile(r'\bofSize:\s*[\d.]+|\.system\(\s*size:\s*[\d.]+|\bNSFont\([^)\n]*size:\s*[\d.]+'), '字号'))
 _例外_块注释 = re.compile(r'/\*\s*样式例外\s*[：:]?(.*?)\*/')
 _例外_行注释 = re.compile(r'//\s*样式例外\s*[：:]?(.*)$')
 
@@ -104,8 +113,8 @@ def _读一条声明(text, a, b, out):
             return
 
 
-def 查css(text, 间距档, 管层级=False):
-    """返回 [(偏移, 问题种类, 说明)]。管层级：z-index 也只许用令牌（正式版网页管，定稿的新原型不管）。"""
+def 查css(text, 间距档, 正式版=False):
+    """返回 [(偏移, 问题种类, 说明)]。正式版：层级、尺寸也只许用令牌（定稿的新原型不管这两样）。"""
     干净 = text
     for m in _CSS注释.finditer(text):
         干净 = _留白(干净, m.start(), m.end())
@@ -123,8 +132,12 @@ def 查css(text, 间距档, 管层级=False):
             m = _带单位的数.search(值)
             if m:
                 问题.append((起点 + m.start(), '字号', 'font 简写里直接写了字号 %s' % m.group(0)))
-        elif 属性 == 'z-index' and 管层级 and 'var(' not in 值:
+        elif 属性 == 'z-index' and 正式版 and 'var(' not in 值:
             问题.append((起点, '层级', 'z-index 直接写了层级数 %s' % 值.strip()))
+        elif 正式版 and _尺寸属性.search(属性):
+            for m in _px数.finditer(值):
+                if float(m.group(1)) > _尺寸放过:
+                    问题.append((起点 + m.start(), '尺寸', '%s 直接写了尺寸 %s' % (属性, m.group(0))))
         elif _间距属性.match(属性):
             for m in _px数.finditer(值):
                 数 = float(m.group(1))
@@ -219,8 +232,32 @@ def _拆js(src):
     return ''.join(干净), 区间
 
 
-def 查js(text, 间距档):
+def _值里的数(text, 代码, 区间, 属性式, 起=0, 止=None):
+    """这些属性后面直接写的数：[(位置, 属性, 数)]。认得 13、'7px'、'8px 12px'；现算的（half * 2）不算。代码：字符串留白了的。"""
+    找到 = []
+    for m in 属性式.finditer(代码, 起, len(代码) if 止 is None else 止):
+        值的区间 = next(((a, b) for a, b in 区间 if a == m.end() + 1), None)   # 值是字符串
+        数们 = _px数.finditer(text, *值的区间) if 值的区间 else filter(None, [_JS数.match(代码, m.end())])
+        找到 += [(n.start(), m.group(1), n.group(1)) for n in 数们]
+    return 找到
+
+
+def _style里(代码):
+    """组件里每个 style={…} 括住的范围。别处的宽高是数据（图片多大、按什么比例），不归这里管。"""
+    for m in re.finditer(r'\bstyle=\{', 代码):
+        深, 止 = 1, m.end()
+        while 深 and 止 < len(代码):
+            深 += {'{': 1, '}': -1}.get(代码[止], 0)
+            止 += 1
+        yield m.end(), 止
+
+
+def 查js(text, 间距档, 管尺寸=False):
+    """管尺寸：正式版网页的组件（.tsx）里，style 直接写的宽高、圆角、停的位置也拦。"""
     干净, 区间 = _拆js(text)
+    代码 = 干净
+    for a, b in 区间:
+        代码 = 代码[:a] + ' ' * (b - a) + 代码[b:]
     问题 = []
     在字符串里 = lambda k: any(a <= k < b for a, b in 区间)
     for a, b in 区间:
@@ -235,19 +272,20 @@ def 查js(text, 间距档):
     for m in _JS数字字号.finditer(干净):
         if not 在字符串里(m.start(1)):
             问题.append((m.start(1), '字号', 'fontSize 写死了字号 %s' % m.group(1)))
-    for m in _JS间距属性.finditer(干净):
-        if 在字符串里(m.start()):
-            continue
-        值的区间 = next(((a, b) for a, b in 区间 if a == m.end() + 1), None)   # 值是字符串：'8px 12px'
-        if 值的区间:
-            数们 = [(n.start(), n.group(1)) for n in _px数.finditer(text, *值的区间)]
-        else:
-            n = _JS数.match(干净, m.end())                                     # 值是数字：padding: 13
-            数们 = [(n.start(), n.group(1))] if n else []
-        for 位置, 数 in 数们:
-            if float(数) != 0 and float(数) not in 间距档:
-                问题.append((位置, '间距', '%s 里的 %s 不在间距档上' % (m.group(1), 数)))
+    for 位置, 属性, 数 in _值里的数(text, 代码, 区间, _JS间距属性):
+        if float(数) != 0 and float(数) not in 间距档:
+            问题.append((位置, '间距', '%s 里的 %s 不在间距档上' % (属性, 数)))
+    for 起, 止 in _style里(代码) if 管尺寸 else ():
+        for 位置, 属性, 数 in _值里的数(text, 代码, 区间, _JS尺寸属性, 起, 止):
+            if float(数) > _尺寸放过:
+                问题.append((位置, '尺寸', '%s 直接写了尺寸 %s' % (属性, 数)))
     return 问题
+
+
+def 查swift(text):
+    """外框自己画的东西也只用 DESIGN.md 的颜色、字号。注释行不查。"""
+    干净 = re.sub(r'//[^\n]*', lambda m: ' ' * len(m.group(0)), text)
+    return [(m.start(), 种类, '写死了%s %s' % (种类, m.group(0))) for 样子, 种类 in _Swift写死 for m in 样子.finditer(干净)]
 
 
 def _读豁免名单(提醒):
@@ -280,7 +318,7 @@ def _要查样式(path, 名单):
             return False
         if '/' not in 名 and 名.startswith('数据-') and 名.endswith('.js'):
             return False
-    else:
+    elif not (path.startswith('app/Sources/Shell/') and path.endswith('.swift')):
         return False
     return not any(path == x or (x.endswith('/') and path.startswith(x)) for x in 名单)
 
@@ -298,8 +336,11 @@ def 查(候选路径们, 读, 档, 档来源, 提醒):
         # 生成令牌.py 单独生成的颜色卡（DESIGN.md 里写了「→ 文件名」的组）：和 tokens.css 一样是令牌本身，不查
         if text is None or text.startswith(_生成的令牌):
             continue
-        是js = path.endswith(('.js', '.ts', '.tsx'))
-        找到 = 查js(text, 档) if 是js else 查css(text, 档, 管层级=path.startswith('web/src/'))
+        是css = path.endswith('.css')
+        if 是css:
+            找到 = 查css(text, 档, 正式版=path.startswith('web/src/'))
+        else:
+            找到 = 查swift(text) if path.endswith('.swift') else 查js(text, 档, 管尺寸=path.endswith('.tsx'))
         if not 找到:
             continue
         行首 = [0] + [k + 1 for k, ch in enumerate(text) if ch == '\n']
@@ -307,7 +348,7 @@ def 查(候选路径们, 读, 档, 档来源, 提醒):
         条目 = []
         for 偏移, 种类, 说明 in sorted(找到):
             行号 = bisect_right(行首, 偏移)
-            状态 = _例外(行们[行号 - 1], 是js)
+            状态 = _例外(行们[行号 - 1], not 是css)
             if 状态 == '放过':
                 continue
             if 状态 == '缺原因':
@@ -327,9 +368,11 @@ def 查(候选路径们, 读, 档, 档来源, 提醒):
                 '    · 字号 → 换成字体令牌，比如 font: var(--type-…)\n'
                 '    · 间距 → padding / margin / gap 只用间距档：0 %s（px；%s），最好直接写 var(--sp-…)\n'
                 '    · 层级 → 正式版网页的 z-index 只用层级令牌，写 var(--z-…)（谁盖住谁在 DESIGN.md「层级」一组里）\n'
+                '    · 尺寸 → 正式版网页的宽高、圆角、停的位置写 var(--…)；没有合适的，在 DESIGN.md「零件尺寸」加一个，'
+                '写上是什么的尺寸，再跑 python3 工具/生成令牌.py\n'
                 '    · 细线 → 整条边的线用 box-shadow: inset 0 .5px 0 var(--c-hairline)；两头要缩进的分隔线用 1px 高、'
                 '上半透明的背景条（照 样式-外壳.css「每条之间的分隔线」）\n'
                 '    · 确实要写死的（比如来源原色、看大图的黑底），在那一行加注释 /* 样式例外：原因 */（CSS）'
-                '或 // 样式例外：原因（JS）\n'
+                '或 // 样式例外：原因（JS、Swift）\n'
                 '    · 整个文件还没换装的，先把它加进 %s，换完再删掉那一行' % (档文字, 档来源, 豁免名单路径))
     return 问题
