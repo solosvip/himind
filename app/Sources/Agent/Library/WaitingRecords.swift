@@ -71,7 +71,7 @@ final class WaitingRecords {
     /// 还没存、没移出的，最近收到的在前
     func waiting() throws -> [Row] {
         let sql = """
-            SELECT source, url, article, received_at, via, problem FROM wechat_pending
+            SELECT source, url, article, received_at, COALESCE(came_from, via), problem FROM wechat_pending
               WHERE saved_at IS NULL AND removed_at IS NULL ORDER BY received_at DESC, url
             """
         return try database.rows(sql).compactMap { row in
@@ -148,9 +148,11 @@ final class WaitingRecords {
         if try inLibrary(link.source, articles: articles, url: link.url) { return .saved }
         // 从没存过，存过的那条后来删了，或者移出去以后又发来：照新的记，原来留下的那几行换掉
         for row in known { try database.execute("DELETE FROM wechat_pending WHERE url = ?", [row[0]]) }
-        try database.execute("INSERT INTO wechat_pending (url, article, received_at, via, source) VALUES (?, ?, ?, ?, ?)",
+        // via 那一列只认建表时的两种，别的来路写在 came_from（第 59 步）
+        let old = [PhoneAPI.Via.inbox, .telegram].contains(via)
+        try database.execute("INSERT INTO wechat_pending (url, article, received_at, via, came_from, source) VALUES (?, ?, ?, ?, ?, ?)",
                              [.text(link.url), link.article.map(SQLite.Value.text) ?? .null, .text(CoreDatabase.timestamp(time)),
-                              .text(via.rawValue), .text(link.source.id)])
+                              .text((old ? via : .inbox).rawValue), old ? .null : .text(via.rawValue), .text(link.source.id)])
         return .added
     }
 
