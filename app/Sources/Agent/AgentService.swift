@@ -16,6 +16,7 @@ struct AgentService: Sendable {
     let bot: TelegramBot
     /// 手机发来的、点过星的 GitHub 项目自己去收（GitHub这条线第 05 张）
     let gitHubCollector: GitHubCollector
+    let biliCollector: BiliCollector
     /// 跟着 GitHub 星标（设置「收集」，GitHub这条线第 07 张）
     let stars: StarFollower
     /// 备份（设置「备份」）
@@ -97,14 +98,15 @@ struct AgentService: Sendable {
     /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
     /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
     /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPause 是重做封面时隔多久去看一眼画好没有（同上）
-    /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）
+    /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）；
+    /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
                       network: URLSessionConfiguration = Downloads.network,
                       eventsHold: Duration = .seconds(WindowAPI.holdSeconds),
                       linkEndpoints: XLinkClient.Endpoints = .live, wechatEndpoints: WechatVideos.Endpoints = .live,
-                      shortLinks: ShortLinks.Endpoints = .live, gitHub: GitHubClient.Endpoints = .live, gitHubPace: GitHubCollector.Pace = .init(),
+                      shortLinks: ShortLinks.Endpoints = .live, gitHub: GitHubClient.Endpoints = .live, gitHubPace: CollectQueue.Pace = .init(),
                       starPace: StarFollower.Pace = .init(), starSecrets: any AISecrets = KeychainSecrets.gitHubStars,
                       secrets: any AISecrets = KeychainSecrets.live,
                       phoneList: PhoneList? = nil, phoneEvery: Duration = .seconds(10),
@@ -129,7 +131,8 @@ struct AgentService: Sendable {
                       liveTrial: LivePages.Trial? = nil, coverShot: CoverShot.Take? = nil,
                       videoConverter: VideoConverter = .live, settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(),
                       introPace: IntroWriter.Pace = .init(), coverPause: Duration = .seconds(3),
-                      biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live) throws -> AgentService {
+                      biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
+                      biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
@@ -157,7 +160,10 @@ struct AgentService: Sendable {
         let gitHubClient = GitHubClient(network: network, endpoints: gitHub)
         let gitHubCollector = GitHubCollector(library: library, downloads: downloads, client: gitHubClient, pace: gitHubPace)
         let stars = StarFollower(library: library, client: gitHubClient, collector: gitHubCollector, secrets: starSecrets, pace: starPace)
-        let waiting = WaitingLinks(library: library, short: ShortLinks(network: network, endpoints: shortLinks), github: gitHubCollector)
+        // 手机发来的哔哩哔哩视频、动态、专栏也自己去收（哔哩哔哩这条线第 10 张）
+        let biliCollector = BiliCollector(library: library, downloads: downloads, client: BiliClient(network: network, endpoints: biliPages), pace: biliPace)
+        let waiting = WaitingLinks(library: library, short: ShortLinks(network: network, endpoints: shortLinks), github: gitHubCollector,
+                                   bili: biliCollector)
         let links = XLinkCollector(library: library, downloads: downloads, client: XLinkClient(network: network, endpoints: linkEndpoints), waiting: waiting)
         let inbox = PhoneInbox(library: library, collector: links, waiting: waiting,
                                list: phoneList ?? .folder(root.appending(path: "手机发来的")), every: phoneEvery)
@@ -381,6 +387,7 @@ struct AgentService: Sendable {
         // 上次开着手机收集就接着看收件箱；钥匙串里有机器人的口令就接着等消息
         Task {
             await gitHubCollector.resume()
+            await biliCollector.resume()
             await stars.resume()
         }
         Task { await inbox.resume() }
@@ -416,8 +423,9 @@ struct AgentService: Sendable {
         // 本地处理队列每分钟看一回：能用了补队伍，到时段了按门铃
         Task { await localQueue.resume() }
         return AgentService(library: library, downloads: downloads, slow: slow, links: links, ai: ai, inbox: inbox, bot: bot,
-                            gitHubCollector: gitHubCollector, stars: stars, backups: backups, scheduler: scheduler, restorer: restorer,
-                            importer: importer, higithub: higithub, exporter: exporter, transcriber: transcriber, semantic: semantic, speech: speech,
+                            gitHubCollector: gitHubCollector, biliCollector: biliCollector, stars: stars, backups: backups, scheduler: scheduler,
+                            restorer: restorer, importer: importer, higithub: higithub, exporter: exporter, transcriber: transcriber,
+                            semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter,
                             coverPainter: coverPainter, localQueue: localQueue, port: server.port, pageParts: pageParts, livePages: livePages,
@@ -433,15 +441,16 @@ struct AgentService: Sendable {
         // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
         oldVideos.cancel()
         oldCovers.cancel()
-        return Task { [inbox, bot, gitHubCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter, transcriber, semantic, speech,
-                semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler, introWriter, coverPainter,
-                covers = downloads.fetcher.covers] in
+        return Task { [inbox, bot, gitHubCollector, biliCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter, transcriber,
+                semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
+                introWriter, coverPainter, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
             await bot.stop()
             await stars.stop()
             await gitHubCollector.stop()
+            await biliCollector.stop()
             await scheduler.stop()
             await backups.stop()
             await restorer.stop()

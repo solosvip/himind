@@ -1,6 +1,6 @@
 import Foundation
 
-/// 插件交来的一条哔哩哔哩图文（动态、专栏现在是同一种页面，哔哩哔哩这条线第 02 张）：raw 是 { opus: { id_str, modules }, comments }
+/// 插件交来的一条哔哩哔哩图文（动态、专栏现在是同一种页面，哔哩哔哩这条线第 02 张）：raw 是 { opus: { id_str, basic, modules }, comments }
 /// （comments 不在这里读，见 BiliComments）。opus 照 opus 页自带的那一份（__INITIAL_STATE__.detail，插件只留下用得上的几个模块）：
 /// MODULE_TYPE_TITLE（module_title.text，动态常没有）、MODULE_TYPE_AUTHOR（module_author 的 mid、name、face、pub_ts）、
 /// MODULE_TYPE_TOP（module_top.display.album.pics：摆在最上面的图，专栏的头图、有一种动态的图只在这里，有的就是正文里那几张）、
@@ -8,6 +8,7 @@ import Foundation
 /// MODULE_TYPE_EXTEND（module_extend.items 的 text，标签）、MODULE_TYPE_TOPIC（module_topic.name，话题）、
 /// MODULE_TYPE_COLLECTION（module_collection.name，收录在哪个文集）、
 /// MODULE_TYPE_STAT（module_stat 的 like、coin、favorite、forward、comment，每样一个 count）。2026-12-24 在没登录的七个真页面上核对过。
+/// basic 说评论归在哪一处（comment_type、comment_id_str）：专栏的是 12，编号就是老网址 /read/cv… 里那个（第 10 张起有）。
 struct BiliOpus: Sendable {
     struct Image: Sendable, Equatable {
         let url: String
@@ -16,6 +17,8 @@ struct BiliOpus: Sendable {
     }
 
     let id: String
+    /// 专栏在老网址里的编号（cv…）；动态、第 10 张以前存的没有
+    let column: String?
     let title: String
     let authorId: String
     let authorName: String
@@ -57,6 +60,7 @@ struct BiliOpus: Sendable {
         let title = BiliFields.line(modules["MODULE_TYPE_TITLE"]?["text"] ?? .null)
         guard !pieces.isEmpty || !title.isEmpty else { throw .badRequest("这条哔哩哔哩图文没有读到内容，请刷新页面后重试") }
         self.id = id
+        column = opus["basic"]["comment_type"].int == 12 ? BiliFields.number(opus["basic"]["comment_id_str"]).map(BiliLink.column) : nil
         self.title = title
         self.authorId = authorId
         let name = BiliFields.line(author["name"])

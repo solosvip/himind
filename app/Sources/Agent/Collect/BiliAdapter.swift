@@ -39,7 +39,8 @@ struct BiliAdapter: SourceAdapter {
             guard request.rootId == opus.id else { throw .badRequest("收件请求的编号和哔哩哔哩图文的编号对不上") }
             return Capture(source: .bili, sourceId: opus.id, action: request.action, url: opus.url, authorId: opus.authorId,
                            authorHandle: opus.authorName, published: opus.published, lead: opus.title.isEmpty ? opus.text : opus.title,
-                           leadFallback: "图文", memberIds: [opus.id], rawData: { BiliComments.keeping(file, after: $0) }, contents: contents)
+                           leadFallback: "图文", memberIds: [opus.id] + [opus.column].compactMap { $0 },
+                           rawData: { BiliComments.keeping(file, after: $0) }, contents: contents)
         default:
             throw .badRequest("哔哩哔哩的收件请求只能是视频或图文")
         }

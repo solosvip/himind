@@ -24,7 +24,7 @@
     const url = location.href;
     const data = await read(id);
     const cid = video.watching(data, id, url)?.cid;
-    if (!cid) return video.prepare(data, id, action, url);
+    if (!cid) return video.prepare(data, id, action, url, "", { from: opus.pageUrl(url) });
     // 换了视频，播放地址、字幕单子都是播放器过一会儿才去要的（自动保存来得比手点快）：一起等一等，没等到的照没有存
     const playing = video.soon(() => video.ask(document, { play: cid })?.play, { wait: 1500 });
     const [words, play] = await Promise.all([captions.read(document, cid), playing]);

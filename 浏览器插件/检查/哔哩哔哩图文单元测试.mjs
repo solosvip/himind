@@ -13,7 +13,7 @@ const DYNAMIC = samples.dynamic.root.id;
 
 /** 页面上那一份比样例多的东西：看的人关注没关注、点没点过赞，字的样式，用不上的模块 */
 function onPage(name) {
-  const { id_str, modules } = structuredClone(samples[name].raw.opus);
+  const { id_str, basic, modules } = structuredClone(samples[name].raw.opus);
   for (const module of modules) {
     if (module.module_author) Object.assign(module.module_author, { following: true, decoration_card: { id: 1 }, avatar: {} });
     for (const one of Object.values(module.module_stat ?? {})) Object.assign(one, { status: true, forbidden: false });
@@ -23,7 +23,7 @@ function onPage(name) {
     }
   }
   modules.push({ module_type: "MODULE_TYPE_BOTTOM", module_bottom: { share_info: {} } }, { module_type: "MODULE_TYPE_BLOCKED" });
-  return { id_str, type: name === "column" ? 1 : 0, basic: { rid_str: "1" }, modules };
+  return { id_str, type: name === "column" ? 1 : 0, basic: { ...basic, rid_str: "1", jump_url: "" }, modules };
 }
 
 /** 一个装好脚本的环境：detail 是 opus 页自带的那一份，dynamic 是老地址上画这一条动态的数据，side 是右边那一列网页接管了没有 */

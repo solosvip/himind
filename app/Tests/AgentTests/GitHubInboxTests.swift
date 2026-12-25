@@ -10,7 +10,7 @@ import Testing
 
     /// 开一个收着手机链接的后台
     static func start(_ site: FakeGitHubSite, _ phone: FakePhoneList, library: URL? = nil, telegram: URL? = nil,
-                      pace: GitHubCollector.Pace = .init(gap: 0, tooFast: [1], offline: [0.2])) async throws -> TestAgent {
+                      pace: CollectQueue.Pace = .init(gap: 0, tooFast: [1], offline: [0.2])) async throws -> TestAgent {
         let agent = try await TestAgent.start(library: library, gitHub: site.endpoints, gitHubPace: pace, phoneList: phone.list, phoneEvery: .milliseconds(100),
                                               telegramBase: telegram ?? URL(string: "http://127.0.0.1:9")!)
         _ = try await PhoneInboxTests.turn(agent, true)
@@ -244,10 +244,10 @@ import Testing
 
     @Test("机器人回的话：几种结果各说几个（防：二十个里混着几样，只回一句「已存入」）")
     func words() {
-        let mixed: [GitHubCollector.Outcome] = [.saved(.accepted), .saved(.restored), .saved(.alreadyCollected), .saved(.alreadyCollected), .waiting, .waiting,
+        let mixed: [CollectQueue.Outcome] = [.saved(.accepted), .saved(.restored), .saved(.alreadyCollected), .saved(.alreadyCollected), .waiting, .waiting,
                                                 .failed("甲"), .failed("乙")]
-        #expect(TelegramText.gitHub(mixed) == ["2 个 GitHub 项目已存入 himind", "2 个 GitHub 项目已经存过了",
+        #expect(TelegramText.collected(mixed, .gitHub) == ["2 个 GitHub 项目已存入 himind", "2 个 GitHub 项目已经存过了",
                                                "2 个 GitHub 项目正在排队，himind 会自动收取，进度在收件箱里", "2 个 GitHub 项目未能收取，已放进收件箱，原因写在里面"])
-        #expect(TelegramText.gitHub([]).isEmpty)
+        #expect(TelegramText.collected([], .gitHub).isEmpty)
     }
 }

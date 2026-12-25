@@ -119,6 +119,9 @@ test("封面上存的：页面上没有它，不等、直接要一次；不写�
     const got = ["page" in payload.raw, payload.page_url, payload.raw.videoData.pages.length];
     assert.deepEqual(got, [false, "https://www.bilibili.com/video/BV1Fake00002", 3], url);
   }
+  // 视频动态那一页上存的，交代在哪一页：手机发来的是那条动态，himind 照这个地址认出存好了（哔哩哔哩这条线第 10 张）
+  const from = "https://t.bilibili.com/900000000000000004";
+  assert.equal(plain(video.prepare(data, "BV1Fake00002", "save", from, "", { from })).payload.page_url, from);
 });
 
 test("老的 av 号链接上存的照旧记着第几集（防：编号写法不一样就当成不在看它）", async () => {

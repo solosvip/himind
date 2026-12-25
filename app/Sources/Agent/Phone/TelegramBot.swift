@@ -4,7 +4,7 @@ import Shared
 // Telegram 机器人（第 1 段第 26 张工单，Shared 的 TelegramAPI）：用户贴进口令以后，后台一直开着去 Telegram 等新消息（长轮询）。
 // 第一个给机器人发话的账号从此认下（贴口令之前攒着的消息不算：贴口令时清掉，防别人抢先发话被认下）；认下的账号发来 X 的推文链接
 // 交给 XLinkCollector（和 iPhone 收件箱同一条路：拿得全就存整串，回一句「已存入 himind」；拿不全的进收件箱，回一句回电脑打开就能存，公众号这条线第 17 张）；
-// GitHub 的项目 himind 自己去收（GitHubCollector，GitHub这条线第 05 张），等一小会儿：收好了、收不到、还排着各回一句；
+// GitHub 的项目、哔哩哔哩的视频和动态、专栏 himind 自己去收（GitHubCollector，GitHub这条线第 05 张；BiliCollector，哔哩哔哩这条线第 10 张），等一小会儿：收好了、收不到、还排着各回一句；
 // 公众号的文章、小红书、抖音、Reddit、YouTube、普通网页的链接记进收件箱的名单（WaitingLinks，公众号这条线第 09 张，后台不去取），
 // 回一句回电脑打开就能存；没有存得了的链接回支持哪些；别的账号发的、群里的一律不理也不回。
 // 口令在钥匙串（secrets，账户名 TelegramBot.account），不进资料库；机器人的名字、认的账号、读到哪一条（offset）记在核心库的 settings 表里。
@@ -17,8 +17,8 @@ actor TelegramBot {
     static let account = "bot"
     /// 一条消息里最多收几个链接（防一大段字里几百个链接一口气去抓）
     static let maxLinks = 20
-    /// GitHub 的项目最多等多久再回话：收一个两三秒，排着好多的不让人干等
-    static let gitHubWait: Duration = .seconds(12)
+    /// himind 自己去收的最多等多久再回话：收一个两三秒，排着好多的不让人干等
+    static let collectWait: Duration = .seconds(12)
 
     enum Problem: Error, Equatable {
         case badFormat
@@ -209,6 +209,7 @@ actor TelegramBot {
         if !links.reddit.isEmpty { said.append(await reddit(links.reddit)) }
         if !links.youtube.isEmpty { said.append(await youtube(links.youtube)) }
         if !links.github.isEmpty { said += await github(links.github) }
+        if !links.bili.isEmpty { said += await bili(links.bili) }
         if !links.web.isEmpty { said.append(await web(links.web)) }
         // 几样记进收件箱回的是同一句，只说一遍
         let text = said.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: "\n")
@@ -273,9 +274,20 @@ actor TelegramBot {
     /// GitHub 的项目自己去收，几种结果各回一句
     private func github(_ links: [GitHubLink]) async -> [String] {
         do {
-            return TelegramText.gitHub(try await waiting.collect(github: links, via: .telegram, within: Self.gitHubWait))
+            return TelegramText.collected(try await waiting.collect(github: links, via: .telegram, within: Self.collectWait), .gitHub)
         } catch {
             AgentLog.write("Telegram 发来的 GitHub 项目没记下：\(error)")
+            return [TelegramText.failed(links.count)]
+        }
+    }
+
+    /// 哔哩哔哩的也自己去收，和 GitHub 一样回（哔哩哔哩这条线第 10 张）
+    private func bili(_ links: [BiliLink]) async -> [String] {
+        let videos = links.allSatisfy { if case .video = $0.kind { true } else { false } }
+        do {
+            return TelegramText.collected(try await waiting.collect(bili: links, via: .telegram, within: Self.collectWait), videos ? .biliVideo : .bili)
+        } catch {
+            AgentLog.write("Telegram 发来的哔哩哔哩链接没记下：\(error)")
             return [TelegramText.failed(links.count)]
         }
     }
@@ -307,7 +319,7 @@ actor TelegramBot {
 
     static func isStart(_ message: JSONValue) -> Bool { message["text"].string?.hasPrefix("/start") == true }
 
-    /// 一条消息里的 X 推文链接、公众号文章链接、小红书笔记链接、抖音视频链接、Reddit 帖子链接、YouTube 视频链接、GitHub 项目链接和普通网页链接：字里的、图片说明里的，还有藏在字后面的链接（text_link）
+    /// 一条消息里的 X 推文链接、公众号文章链接、小红书笔记链接、抖音视频链接、Reddit 帖子链接、YouTube 视频链接、GitHub 项目链接、哔哩哔哩链接和普通网页链接：字里的、图片说明里的，还有藏在字后面的链接（text_link）
     static func links(_ message: JSONValue) -> LinkText.Found {
         var found = LinkText.Found()
         let hidden = ((message["entities"].array ?? []) + (message["caption_entities"].array ?? [])).compactMap { $0["url"].string }
@@ -318,7 +330,8 @@ actor TelegramBot {
 
 /// 机器人回的话
 enum TelegramText {
-    static let unsupported = "这里面没有能保存的链接。推文、公众号文章、小红书笔记、抖音视频、Reddit 帖子、YouTube 视频、GitHub 项目和网页都可以发：" + ways
+    static let unsupported = "这里面没有能保存的链接。推文、公众号文章、小红书笔记、抖音视频、Reddit 帖子、YouTube 视频、"
+        + "哔哩哔哩视频和动态、GitHub 项目和网页都可以发：" + ways
     /// 公众号的文章、小红书的笔记、抖音的视频、Reddit 的帖子、YouTube 的视频、普通网页记进了收件箱（后台不去取，回电脑以后在 Chrome 里打开、插件存下）
     static let wechatListed = "收到了，回电脑在 himind 里打开就能存"
     /// 推文拿不全、进了收件箱（公众号这条线第 17 张）
@@ -331,24 +344,33 @@ enum TelegramText {
     static func redditSaved(_ count: Int) -> String { count == 1 ? "这篇 Reddit 帖子已经存过了" : "这几篇 Reddit 帖子都已经存过了" }
     static func youtubeSaved(_ count: Int) -> String { count == 1 ? "这个 YouTube 视频已经存过了" : "这几个 YouTube 视频都已经存过了" }
     static func webSaved(_ count: Int) -> String { count == 1 ? "这个网页已经存过了" : "这几个网页都已经存过了" }
-    /// GitHub 的项目：收好几个、早就存过几个、没收成几个、还排着几个，有的才说
-    static func gitHub(_ outcomes: [GitHubCollector.Outcome]) -> [String] {
+    /// himind 自己去收的叫什么、论什么数
+    struct Kind {
+        let name: String
+        let unit: String
+        static let gitHub = Kind(name: " GitHub 项目", unit: "个"), biliVideo = Kind(name: "哔哩哔哩视频", unit: "个"), bili = Kind(name: "哔哩哔哩内容", unit: "条")
+    }
+
+    /// himind 自己去收的：收好几个、早就存过几个、没收成几个、还排着几个，有的才说
+    static func collected(_ outcomes: [CollectQueue.Outcome], _ kind: Kind) -> [String] {
+        let one = "这\(kind.unit)\(kind.name)"
+        func some(_ count: Int) -> String { "\(count) \(kind.unit)\(kind.name)" }
         let old = outcomes.filter { $0 == .saved(.alreadyCollected) }.count, waiting = outcomes.filter { $0 == .waiting }.count
         let failed = outcomes.compactMap { if case .failed(let why) = $0 { why } else { nil } }
         let new = outcomes.count - old - waiting - failed.count
         var said: [String] = []
-        if new > 0 { said.append(new == 1 ? "GitHub 项目已存入 himind" : "\(new) 个 GitHub 项目已存入 himind") }
-        if old > 0 { said.append(old == 1 ? "这个 GitHub 项目已经存过了" : "\(old) 个 GitHub 项目已经存过了") }
-        if waiting > 0 { said.append((waiting == 1 ? "这个 GitHub 项目" : "\(waiting) 个 GitHub 项目") + "正在排队，himind 会自动收取，进度在收件箱里") }
-        if failed.count == 1 { said.append("这个 GitHub 项目未能收取：\(failed[0])。已放进收件箱") }
-        if failed.count > 1 { said.append("\(failed.count) 个 GitHub 项目未能收取，已放进收件箱，原因写在里面") }
+        if new > 0 { said.append((new == 1 ? kind.name.trimmingCharacters(in: .whitespaces) : some(new)) + "已存入 himind") }
+        if old > 0 { said.append((old == 1 ? one : some(old)) + "已经存过了") }
+        if waiting > 0 { said.append((waiting == 1 ? one : some(waiting)) + "正在排队，himind 会自动收取，进度在收件箱里") }
+        if failed.count == 1 { said.append("\(one)未能收取：\(failed[0])。已放进收件箱") }
+        if failed.count > 1 { said.append("\(some(failed.count))未能收取，已放进收件箱，原因写在里面") }
         return said
     }
     /// 几种怎么发过来
     private static let ways = "在 X 中点分享，选择 Telegram 发送给我；公众号文章在微信里点右上角「复制链接」后发给我；"
-        + "小红书笔记、抖音视频、Reddit 帖子、YouTube 视频在 App 里点分享，选「复制链接」后发给我；"
+        + "小红书笔记、抖音视频、Reddit 帖子、YouTube 视频、哔哩哔哩视频和动态在 App 里点分享，选「复制链接」后发给我；"
         + "GitHub 项目和网页在浏览器里点分享，选择 Telegram，或者拷贝链接发给我。"
-    static let howTo = "在 X 中点推文的分享，选择 Telegram 发送给我，即可存入 himind；GitHub 项目的链接发给我，也会自动存入；"
+    static let howTo = "在 X 中点推文的分享，选择 Telegram 发送给我，即可存入 himind；GitHub 项目、哔哩哔哩视频和动态的链接发给我，也会自动存入；"
         + "别的链接发给我以后，回电脑在 himind 里打开就能存："
         + "公众号文章在微信里点右上角「复制链接」，小红书笔记、抖音视频、Reddit 帖子和 YouTube 视频在 App 里点分享选「复制链接」，"
         + "网页在浏览器里点分享，选择 Telegram 或拷贝链接。"

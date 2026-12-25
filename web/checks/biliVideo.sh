@@ -135,7 +135,7 @@ ab eval "$B.poster().click()" >/dev/null
 expect "点封面：打开的也是这一集" "$B.links().includes('https://www.bilibili.com/video/BV1Fake00002?p=2')"
 
 for why in "login|保存时未登录哔哩哔哩，未获取到字幕。登录后重新抓取可补上字幕。" "unread|保存时未获取到字幕，重新抓取可补上字幕。" \
-  "unopened|在封面上保存的视频没有字幕，打开视频重新抓取可补上字幕。"; do
+  "unopened|保存时未打开视频页，未获取到字幕。打开视频重新抓取可补上字幕。"; do
   ab eval "$B.put({ state: 'remote', uncaptioned: '${why%%|*}' })" >/dev/null
   expect "没带来字幕（${why%%|*}）：「转写」下面写明为什么、怎么补上（防：三种混成一句「没有字幕」，用户不知道登录就有）" \
     "$B.cap()?.textContent === '转写' && $B.why() === '${why#*|}'"

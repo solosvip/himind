@@ -23,6 +23,11 @@ describe('waitingTitle', () => {
     expect(waitingTitle({ site: null, source: 'github', url: 'https://github.com/made-up-author/tiny-lamp' })).toBe('GitHub 项目 · tiny-lamp');
   });
 
+  it('哔哩哔哩分得出视频、老网址的专栏、动态（防：只写来源名，看不出是什么；哔哩哔哩这条线第 10 张）', () => {
+    const title = (path: string) => waitingTitle({ site: null, source: 'bili', url: `https://www.bilibili.com/${path}` });
+    expect(['video/BV1Fake00001?p=2', 'read/cv30000003', 'opus/900000000000000002'].map(title)).toEqual(['哔哩哔哩视频', '哔哩哔哩专栏', '哔哩哔哩动态']);
+  });
+
   it('抖音写「抖音视频」，图文作品写「抖音图文」（防：写成来源名「抖音」，看不出是哪种）', () => {
     expect(waitingTitle({ site: null, source: 'douyin', url: 'https://www.douyin.com/video/7300000000000000001' })).toBe('抖音视频');
     expect(waitingTitle({ site: null, source: 'douyin', url: 'https://v.douyin.com/AbC123/' })).toBe('抖音视频');

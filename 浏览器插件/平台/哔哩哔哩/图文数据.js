@@ -3,8 +3,9 @@
 
   // 哔哩哔哩图文（动态、专栏，哔哩哔哩这条线第 05 张）：认地址里的编号、拿这一条的数据、拼收件请求。
   // 现在动态和专栏是同一种页面 /opus/<编号>，老专栏的网址 /read/cv… 会自己跳过来；动态还有一个老地址 t.bilibili.com/<编号>。
-  // 交给 himind 的 raw 是 { opus: { id_str, modules }, comments }，用哔哩哔哩自己的字段名（后台 BiliOpus、BiliParagraphs 开头写着），只留下用得上的几样：
-  // 看的人点没点过赞、作者的装扮这些都不带。comments 是网页上已经显示出来的评论（评论.js），一条都没有就不写，后台留着上一回的。
+  // 交给 himind 的 raw 是 { opus: { id_str, basic, modules }, comments }，用哔哩哔哩自己的字段名（后台 BiliOpus、BiliParagraphs 开头写着），只留下用得上的几样：
+  // 看的人点没点过赞、作者的装扮这些都不带。basic 里有专栏在老网址 /read/cv… 里的编号：手机发来的老网址照它认出存好了（第 10 张）。
+  // comments 是网页上已经显示出来的评论（评论.js），一条都没有就不写，后台留着上一回的。
   // /opus/ 的页面自带这一份（页面数据.js 的 detail）；老地址的页面上没有，向哔哩哔哩要一次（公开的读接口，/opus/ 页自己也用它）。
   const protocol = globalThis.HimindProtocol;
   const video = globalThis.HimindBiliVideo;
@@ -123,12 +124,13 @@
     if (String(item?.id_str || "") !== id || !author) return { problem: TEXT.missing };
     // 1 是专栏，0 是动态
     const word = Number(item.type) === 1 ? "专栏" : "动态";
+    const basic = item.basic && { basic: pick(item.basic, ["comment_type", "comment_id_str"]) };
     return {
       key: id,
       memberIds: [id],
       payload: protocol.makeCollect({
         source: video.SOURCE, kind: "note", action, pageUrl: pageUrl(url) || opusUrl(id), rootId: id, rootUrl: opusUrl(id),
-        raw: { opus: { id_str: id, modules }, ...(comments && { comments }) }, capturedAt,
+        raw: { opus: { id_str: id, ...basic, modules }, ...(comments && { comments }) }, capturedAt,
       }),
       savedText: author.name ? `已保存「${author.name}」的${word}` : `已保存这条${word}`,
       updatedText: `已重新抓取这条${word}`,

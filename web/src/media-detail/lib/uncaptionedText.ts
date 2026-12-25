@@ -4,7 +4,7 @@ import type { Uncaptioned } from '../../bridge';
 const TEXT: Record<Uncaptioned, string> = {
   login: '保存时未登录哔哩哔哩，未获取到字幕。登录后重新抓取可补上字幕。',
   unread: '保存时未获取到字幕，重新抓取可补上字幕。',
-  unopened: '在封面上保存的视频没有字幕，打开视频重新抓取可补上字幕。',
+  unopened: '保存时未打开视频页，未获取到字幕。打开视频重新抓取可补上字幕。',
 };
 
 export const uncaptionedText = (why: Uncaptioned | null): string | null => (why ? TEXT[why] : null);

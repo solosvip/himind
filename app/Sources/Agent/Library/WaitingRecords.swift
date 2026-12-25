@@ -9,7 +9,8 @@ import Shared
 // - Reddit 的帖子（Reddit这条线第 06 张）：和小红书一样，按帖子编号对。
 // - YouTube 的视频（YouTube这条线第 07 张）：链接里都写着视频编号，按视频编号对。
 // - GitHub 的项目（GitHub这条线第 05 张）：himind 自己去收（GitHubCollector），排着的就是名单里还没划掉的；按「作者/名字」对，不分大小写。
-//   没收成的在 problem 里写着为什么，等用户点「重试」；别的来源不写这一列。
+//   没收成的在 problem 里写着为什么，等用户点「重试」；himind 自己不去收的不写这一列。
+// - 哔哩哔哩的视频、动态、专栏（哔哩哔哩这条线第 10 张）：和 GitHub 一样 himind 自己去收（BiliCollector），按 BiliLink 的 key 对。
 // - 普通网页（网页这条线第 05 张）：记发来的那个地址和认出的那一页（跳转的记跳到的那一页，WebLink 的 key），两样哪个对上都算。
 // 划掉是记下存下的时间和编号、不删这一行：短链接要打开才知道是哪篇，以后再发来照它认出存过了；
 // 那篇后来删了（废纸篓里的、彻底删除的），再发来照新的记。用户移出收件箱的也只记时间（撤销就是去掉它），再发来重新进名单。
@@ -18,7 +19,7 @@ final class WaitingRecords {
     /// 要记进名单的一条
     struct Link: Equatable, Sendable {
         let source: Source
-        /// 在 Chrome 里打开的地址（WechatLink.url、XLink.url、XhsLink.url、DouyinLink.url、RedditLink.url、YouTubeLink.url、WebLink.url）
+        /// 在 Chrome 里打开的地址（WechatLink.url、XLink.url、XhsLink.url、DouyinLink.url、RedditLink.url、YouTubeLink.url、GitHubLink.url、BiliLink.url、WebLink.url）
         let url: String
         /// 文章编号、推文编号、笔记编号、作品编号、帖子编号、视频编号、网页认出的那一页；公众号的短链接、没问到是哪条的小红书、抖音、Reddit 短链接没有
         let article: String?
@@ -30,6 +31,7 @@ final class WaitingRecords {
         static func reddit(_ link: RedditLink) -> Link { Link(source: .reddit, url: link.url, article: link.post) }
         static func youtube(_ link: YouTubeLink) -> Link { Link(source: .youtube, url: link.url, article: link.video) }
         static func github(_ link: GitHubLink) -> Link { Link(source: .github, url: link.url, article: link.key) }
+        static func bili(_ link: BiliLink) -> Link { Link(source: .bili, url: link.url, article: link.key) }
         static func web(_ page: LinkText.Web) -> Link { Link(source: .web, url: page.url, article: page.key) }
     }
 

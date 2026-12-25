@@ -118,7 +118,7 @@ final class FakeGitHubStars: @unchecked Sendable {
     }
 }
 
-extension GitHubClient.Endpoints {
-    /// 本机一个没人听的端口：检查里不接 FakeGitHubSite 的，GitHub 一律连不上
-    static let nobody = GitHubClient.Endpoints(ask: { _ in URL(string: "http://127.0.0.1:9")! })
+extension PublicPages.Endpoints {
+    /// 本机一个没人听的端口：检查里不接假网站（FakeGitHubSite、FakeBiliPages）的，GitHub、哔哩哔哩一律连不上
+    static let nobody = PublicPages.Endpoints(ask: { _ in URL(string: "http://127.0.0.1:9")! })
 }

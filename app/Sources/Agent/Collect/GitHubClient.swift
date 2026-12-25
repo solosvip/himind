@@ -22,26 +22,15 @@ struct GitHubClient: Sendable {
         case offline
     }
 
-    struct Endpoints: Sendable {
-        /// 真正去哪问（检查换成本机的假 GitHub）
-        var ask: @Sendable (URL) -> URL
-
-        static let live = Endpoints(ask: { $0 })
-    }
+    typealias Endpoints = PublicPages.Endpoints
 
     /// 最多跟几跳
     static let maxHops = 3
 
-    private let session: URLSession
-    private let endpoints: Endpoints
+    private let pages: PublicPages
 
     init(network: URLSessionConfiguration, endpoints: Endpoints = .live) {
-        let configuration = network.copy() as! URLSessionConfiguration
-        // 主页给的饼干不留：每回都像头一次打开
-        configuration.httpCookieStorage = nil
-        configuration.urlCache = nil
-        session = URLSession(configuration: configuration)
-        self.endpoints = endpoints
+        pages = PublicPages(network: network, endpoints: endpoints)
     }
 
     /// 取一个项目：回它现在的地址，和要存的那几样（GitHubProject.fields）
@@ -77,20 +66,9 @@ struct GitHubClient: Sendable {
     /// key 是用户自己填的只读钥匙：只在问 api.github.com 时带（GitHubClient+Stars）
     func get(_ address: String, accept: String, key: String? = nil) async throws(Trouble) -> (Data, HTTPURLResponse) {
         guard let url = URL(string: address) else { throw .elsewhere }
-        var request = URLRequest(url: endpoints.ask(url), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
-        request.setValue(accept, forHTTPHeaderField: "Accept")
-        // 照浏览器问：不带 himind 的名字
-        request.setValue(WechatVideos.userAgent, forHTTPHeaderField: "User-Agent")
-        if let key, url.host() == "api.github.com" { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
-        do {
-            let (data, reply) = try await session.data(for: request, delegate: StayHere())
-            guard let reply = reply as? HTTPURLResponse else { throw Trouble.unreadable }
-            return (data, reply)
-        } catch let trouble as Trouble {
-            throw trouble
-        } catch {
-            throw .offline
-        }
+        let headers = if let key, url.host() == "api.github.com" { ["Authorization": "Bearer " + key] } else { [String: String]() }
+        guard let got = await pages.get(url, accept: accept, headers: headers) else { throw .offline }
+        return got
     }
 
     static func trouble(_ reply: HTTPURLResponse, _ body: Data) -> Trouble {
