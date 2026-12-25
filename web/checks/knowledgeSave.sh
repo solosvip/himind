@@ -321,11 +321,15 @@ ab eval "$K.start().click()" >/dev/null
 expect "点「开始」：发出去的是这一条收藏、这一个方向" "!$K.sheet() && $K.fake().started.length === 1 && \
   $K.fake().started[0].keys.length === 1 && $K.fake().started[0].directions.join() === 'd0000000003'"
 to_read
-# 往下翻到说明改过的那一份：等这一份换掉了再按下一回（防：按快了，从它身上跳过去）
+# 往下翻到说明改过的那一份：等这一份换掉了再按下一回（防：按快了，从它身上跳过去）。
+# 在页面里发按键：浏览器的真按键偶尔让页面变成「看不见」，按什么都不动（待定 252 白等了五分钟）；真按键翻不翻得动归 knowledgeLibrary.sh 守。
+# 翻不动只等两回就停，说出页面那时看不看得见
+stuck=0
 for turn in {1..30}; do
   [[ $(ab eval "window.__gist = document.querySelector('.kb-en-gist')?.textContent; !!document.querySelector('.kb-en-note button')") == true ]] && break
-  ab press j >/dev/null
-  ab wait --fn "document.querySelector('.kb-en-gist')?.textContent !== window.__gist" >/dev/null 2>&1 || true
+  ab eval "$S.hit('KeyJ', 'j')" >/dev/null
+  ab wait --fn "document.querySelector('.kb-en-gist')?.textContent !== window.__gist" >/dev/null 2>&1 && continue
+  (( ++stuck < 2 )) || { print -r -- "· 按 J 翻不动，页面：$(ab eval 'document.visibilityState')"; break; }
 done
 check "说明改过的那一份：那句话后面就是「重新拆解」，这一行没被撑高（防：看见说旧了却找不到怎么办）" "(() => {
   const note = document.querySelector('.kb-en-note'), button = note?.querySelector('button');
