@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { noticeSlow } from './没回的问话.mjs';
 
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const [web, agentPort, controlPort] = ['--web', '--agent-port', '--check-control'].map(option);
@@ -18,8 +19,8 @@ const forwarded = new Set(JSON.parse(readFileSync(new URL('../../app/Tests/Sampl
 const log = (text) => process.stdout.write(`${new Date().toISOString().slice(11, 23)} ${text}\n`);
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** 问本机的一个服务，整个读回来 */
-const ask = (port, method, path, body) =>
+/** 问本机的一个服务，整个读回来；`watch` 拿得到正在问的那个请求 */
+const ask = (port, method, path, body, watch) =>
   new Promise((done, failed) => {
     const { pathname, search } = new URL(path, 'http://127.0.0.1'); // 路里的汉字、空格照规矩写
     const sending = body === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) };
@@ -34,8 +35,11 @@ const ask = (port, method, path, body) =>
       }
     });
     request.on('error', failed);
+    watch?.(request);
     request.end(body);
   });
+/** 问后台一句：好几秒没回就记进日志 */
+const askBackend = (method, path, body) => noticeSlow(`${method} ${path}`, log, (watch) => ask(agentPort, method, path, body, watch));
 
 // —— 说给网页听的：网页开着一条一直听的线。网页重开就换了一代，上一代问的不再答
 let page = null;
@@ -84,7 +88,7 @@ async function forward({ id, method, path, body }) {
     return refuse(id, 403, `外框不转这条路：${path}`);
   }
   try {
-    const reply = await ask(agentPort, method, path, body ?? undefined);
+    const reply = await askBackend(method, path, body ?? undefined);
     let said = null;
     try { said = JSON.parse(reply.body); } catch { /* 回的不是 JSON：和外框一样当空的 */ }
     return answer(id, reply.status, said);
@@ -168,7 +172,7 @@ function backendPath(at) {
 }
 async function himindFile(request, response, url) {
   const path = backendPath(url.pathname.slice('/himind/'.length));
-  const reply = path && (await ask(agentPort, 'GET', path + url.search).catch(() => null));
+  const reply = path && (await askBackend('GET', path + url.search).catch(() => null));
   if (reply?.status !== 200) return response.writeHead(404).end();
   let type = reply.headers['content-type'] ?? 'application/octet-stream';
   let { body } = reply;

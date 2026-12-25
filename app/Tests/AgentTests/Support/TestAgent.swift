@@ -292,7 +292,9 @@ enum RawHTTP {
             // 后台不回话时别让检查一直卡着。不攥着连接：Linux 的替身要到没人用了才真关，攥着就每问一句多占一个文件号、占满这么久，
             // 同时开着的过了一千三百多个，系统起程序时列名单会读过界、整个检查程序崩掉（2026-12-23「后台 6/7」）
             DispatchQueue.global().asyncAfter(deadline: .now() + wait) { [weak connection] in
-                finished.resume(.failure(Failure(description: "\(Int(wait)) 秒没等到回话" + unlimitedHint)))
+                // 早答完的那些到点也会来这里：连接已经放掉了，不用去看
+                let scene = connection == nil ? "" : StuckSocket.scene(port: port)
+                finished.resume(.failure(Failure(description: "\(Int(wait)) 秒没等到回话" + scene + unlimitedHint)))
                 connection?.cancel()
             }
         }
