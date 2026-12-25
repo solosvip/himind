@@ -4,18 +4,18 @@ import type { KnowledgeChange, Result, Changed, WindowShell } from '../../bridge
 import { changeKnowledge } from '../../knowledge';
 import { showToast } from '../../parts';
 
-export type Run = (change: KnowledgeChange, again?: { label: string; run(): void }) => Promise<Result<Changed>>;
+type Again = { label: string; run(): void };
+export type Run = (change: KnowledgeChange, again?: Again) => Promise<Result<Changed>>;
+
+export async function changeOne(shell: WindowShell, change: KnowledgeChange, again?: Again): Promise<Result<Changed>> {
+  const done = await changeKnowledge(shell, change);
+  if (!done.ok) {
+    const message = done.reason === 'offline' ? '无法连接后台，未能保存' : `保存失败：${done.message}`;
+    showToast(message, { icon: 'alert', actions: again ? [{ label: again.label, onClick: again.run }] : [] });
+  }
+  return done;
+}
 
 export function useChange(shell: WindowShell): Run {
-  return useCallback(
-    async (change, again) => {
-      const done = await changeKnowledge(shell, change);
-      if (!done.ok) {
-        const message = done.reason === 'offline' ? '无法连接后台，未能保存' : `保存失败：${done.message}`;
-        showToast(message, { icon: 'alert', actions: again ? [{ label: again.label, onClick: again.run }] : [] });
-      }
-      return done;
-    },
-    [shell],
-  );
+  return useCallback((change, again) => changeOne(shell, change, again), [shell]);
 }

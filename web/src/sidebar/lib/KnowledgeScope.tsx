@@ -7,6 +7,7 @@ import { kbPage, navGo, type Page } from '../../nav';
 import { Icon } from '../../icons';
 import { NavRow, tokenMs } from '../../parts';
 import { settingsTab } from '../../settings';
+import { openNodeMenu } from '../../topic-page';
 import { useRemembered } from './remembered';
 import { reveal } from './reveal';
 import { aboveOf } from './trunkPath';
@@ -77,7 +78,7 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
             </button>
             <div className="sb-kids" data-open={!shut.has('trunks') || undefined}>
               <div inert={shut.has('trunks')}>
-                <TrunkTree trunks={value.trunks} here={here} folds={folds} />
+                <TrunkTree trunks={value.trunks} here={here} folds={folds} onMenu={(node, event) => openNodeMenu(shell, node, event)} />
               </div>
             </div>
           </>

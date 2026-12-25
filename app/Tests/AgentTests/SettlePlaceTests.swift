@@ -113,6 +113,22 @@ import Testing
         #expect(read.plan.fresh.map(\.spot) == [.init(topic: .there("nT"), facet: "水温", id: "fT"), .init(topic: .there("nT"), facet: "粗细")])
     }
 
+    @Test("AI 照抄了说明书标空位的〔〕：主干、分支、方面的名字和收什么里一个不留，半个也不留（防：分支叫「写作〕」）", arguments: [
+        ("〔养花种菜〕｜收：〔土、肥〕｜不收：〔喝咖啡的事（咖啡）〕", "土、肥"),
+        ("〔养花种菜｜收：土、肥｜不收：喝咖啡的事（咖啡）〕", "土、肥"),
+        ("〔养花种菜〕｜收：〔土、肥〕", "土、肥"),
+        ("〔养花种菜〕", ""),
+    ]) func copiedMarks(written: String, takes: String) throws {
+        let read = PlaceAnswer.read("P1\n先叫：〔咖啡渣怎么用〕\n添主干：\(written)")
+        let trunk = try #require(PlaceAnswer.trunk(SettleText.parts(read.blocks["P1"]?["添主干"] ?? "")))
+        #expect(trunk.name == "养花种菜" && trunk.takes == takes, "\(trunk)")
+        #expect(trunk.excludes == (written.contains("不收") ? "喝咖啡的事（咖啡）" : ""), "\(trunk)")
+        #expect(read.blocks["P1"]?["先叫"] == "咖啡渣怎么用")
+        #expect(PlaceAnswer.under("A › 新分支：〔花草〕｜收：〔花〕｜不收：〔菜〕") == .init(code: "A", branch: .init(name: "花草", takes: "花", excludes: "菜")))
+        #expect(PlaceAnswer.spot("新建 N1 › 新方面：〔浇水〕") == .facet("N1", "浇水", fresh: true))
+        #expect(SettleText.stripped("〔做的事〕总是〔那个毛病〕") == "〔做的事〕总是〔那个毛病〕", "模板里自己的空位原样留着")
+    }
+
     static let mint = ["窗台上种薄荷，土干了再浇透", "薄荷两周剪一次，剪完长得更密", "薄荷别和别的草种一盆，会把它们挤没"]
     static let mintAnswer = """
         1. 窗台上种薄荷，土

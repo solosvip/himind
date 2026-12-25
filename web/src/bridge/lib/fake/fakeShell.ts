@@ -135,7 +135,8 @@ export function fakeTransport(): Transport {
   // 公众号原版里的视频（第 23 张）：放的时候说叫什么、下没下，单独下载那边认这个文件；两边互相要，用到时才找对方
   const wechatVideos = fakeWechatVideo((id, file) => mediaFiles.oneState(id, file));
   const setItems = (items: WireItem[]) => void (controls.items = items);
-  const extract = fakeExtract({ items: () => controls.items, push: (ids) => controls.online && deliver({ type: 'kb', ids }) });
+  const kbChanged = (ids: string[] = []) => void (controls.online && deliver({ type: 'kb', ids }));
+  const extract = fakeExtract({ items: () => controls.items, push: kbChanged });
   const directions = fakeDirections();
   const detailBackups = fakeDetailBackup({ items: () => controls.items, setItems, custom, tidy: () => backup.controls.tidy, changed });
   const mediaFiles = fakeMediaFiles(
@@ -226,10 +227,7 @@ export function fakeTransport(): Transport {
       deliver({ type: 'kb', ids: [] });
       return was;
     },
-    failTopic: (why) => {
-      failWriting(why);
-      deliver({ type: 'kb', ids: [] });
-    },
+    failTopic: (why) => void (failWriting(why), deliver({ type: 'kb', ids: [] })),
     articles: new Map(),
     statsAI: fakeStatsAI(),
     statsKnowledge: fakeStatsKnowledge(),
@@ -432,7 +430,7 @@ export function fakeTransport(): Transport {
       answerRelated(url, controls.items) ?? directions.answer(message.method, url.pathname, url.searchParams, message.body) ??
       extract.answer(message.method, url.pathname, url.searchParams, message.body) ??
       answerFind(message.method, url.pathname, url.searchParams) ??
-      answerKnowledge(message.method, url.pathname, url.searchParams, controls.items, message.body) ??
+      answerKnowledge(message.method, url.pathname, url.searchParams, controls.items, message.body, kbChanged) ??
       models.answer(message.method, url.pathname, message.body, url.searchParams, controls.items);
     const after = local && !setting ? own() : null;
     if (after) {

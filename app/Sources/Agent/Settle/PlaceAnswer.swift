@@ -86,7 +86,7 @@ struct PlaceAnswer: Sendable, Equatable {
     /// 「养花种菜｜收：土、肥｜不收：喝咖啡的事」
     static func trunk(_ parts: [String]) -> Trunk? {
         guard let name = parts.first.map(noted), !name.isEmpty else { return nil }
-        let rule = { (key: String) in parts.lazy.compactMap { SettleText.value($0, key) }.first.map(SettleText.stripped) ?? "" }
+        let rule = { (key: String) in parts.lazy.compactMap { SettleText.value($0, key) }.first.map(unmarked) ?? "" }
         return Trunk(name: name, takes: rule("收"), excludes: rule("不收"))
     }
 
@@ -95,9 +95,14 @@ struct PlaceAnswer: Sendable, Equatable {
         (value ?? "").matches(of: /[A-Z]{1,2}\d*(?:\.\d+)?/).map { String($0.output) }.filter { letter == "*" || $0.first == letter }
     }
 
+    /// 名字、收什么、不收什么里没有〔〕：有就是照抄了说明书标空位的，落单的半个也去掉
+    static func unmarked(_ text: String) -> String {
+        text.filter { !"〔〕".contains($0) }.trimmingCharacters(in: .whitespaces)
+    }
+
     /// 名字后面隔着空格又补了一句（……）的，只要名字；外面套着「」的去掉
     static func noted(_ name: String) -> String {
-        let name = SettleText.stripped(name.replacing(/[\s\u{3000}]+（.*/, with: "")).trimmingCharacters(in: .whitespaces)
+        let name = unmarked(name.replacing(/[\s\u{3000}]+（.*/, with: ""))
         return name.hasPrefix("「") && name.hasSuffix("」") ? String(name.dropFirst().dropLast()) : name
     }
 }

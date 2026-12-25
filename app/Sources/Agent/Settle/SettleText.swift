@@ -63,9 +63,11 @@ enum SettleText {
         return (name, stripped(value))
     }
 
-    /// 说明书里的〔……〕照抄回来的，去掉那一对
+    /// 说明书里的〔……〕照抄回来的，去掉那一对。「〔名字〕｜收：〔……〕」头一个和最后一个不是一对，不动，拆开以后各段自己去
     static func stripped(_ value: String) -> String {
-        value.hasPrefix("〔") && value.hasSuffix("〕") ? value.dropFirst().dropLast().trimmingCharacters(in: .whitespaces) : value
+        guard value.hasPrefix("〔"), value.hasSuffix("〕") else { return value }
+        let inside = value.dropFirst().dropLast()
+        return inside.contains { "〔〕".contains($0) } ? value : inside.trimmingCharacters(in: .whitespaces)
     }
 
     /// 照「｜」分开，半角的也认

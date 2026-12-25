@@ -1,7 +1,7 @@
 // 主干、分支、下级分支那一页：下面每一层一组。线和叶子画在画布上；组名、每一行是按钮，叠在上面。
 // 名单多长都行：只画看得见的那一截，滚到哪画到哪。
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { KnowledgeBranch } from '../../bridge';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import type { KnowledgeBranch, Ref } from '../../bridge';
 import { Icon } from '../../icons';
 import { navBeforeChange } from '../../nav';
 import { fitCanvas, paint, type Scene } from '../../strands';
@@ -22,7 +22,11 @@ interface LimbViewProps {
   page: KnowledgeBranch;
   now: string;
   onOpen(target: Target): void;
+  /** 在一处的名字上点右键 */
+  onMenu(node: Ref, event: MouseEvent<HTMLElement>): void;
 }
+
+type Acts = Pick<LimbViewProps, 'onOpen' | 'onMenu'>;
 
 function Tile({ scene, index, width, height }: { scene: Scene; index: number; width: number; height: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -35,16 +39,22 @@ function Tile({ scene, index, width, height }: { scene: Scene; index: number; wi
   return <canvas ref={ref} className="kt-tile" style={{ top: index * TILE, width, height }} aria-hidden />;
 }
 
-function GroupName({ name: { node, count, left, y }, onOpen }: { name: LimbName; onOpen(target: Target): void }) {
+function GroupName({ name: { node, count, left, y }, onOpen, onMenu }: Acts & { name: LimbName }) {
   return (
-    <button type="button" className="kt-group part-focus" style={at(left, y)} onClick={() => onOpen({ kind: 'node', id: node.id })}>
+    <button
+      type="button"
+      className="kt-group part-focus"
+      style={at(left, y)}
+      onClick={() => onOpen({ kind: 'node', id: node.id })}
+      onContextMenu={(event) => onMenu(node, event)}
+    >
       <span data-walk={node.id}>{node.name}</span>
       {count > 5 && <small>{count}</small>}
     </button>
   );
 }
 
-function Row({ row, left, reach, onOpen }: { row: LimbRow; left: number; reach: number; onOpen(target: Target): void }) {
+function Row({ row, left, reach, onOpen, onMenu }: Acts & { row: LimbRow; left: number; reach: number }) {
   const style = { top: row.y, left, '--kt-reach': `${reach}px` } as CSSProperties;
   if (row.more) {
     const { node, count } = row.more;
@@ -64,6 +74,7 @@ function Row({ row, left, reach, onOpen }: { row: LimbRow; left: number; reach: 
       data-soft={!topic.written || undefined}
       style={style}
       onClick={() => onOpen({ kind: 'topic', id: topic.id })}
+      onContextMenu={(event) => onMenu(topic, event)}
     >
       <span className="kt-row-text">
         <b data-walk={topic.id}>{topic.name}</b>
@@ -78,7 +89,7 @@ function Row({ row, left, reach, onOpen }: { row: LimbRow; left: number; reach: 
   );
 }
 
-export function LimbView({ page, now, onOpen }: LimbViewProps) {
+export function LimbView({ page, now, onOpen, onMenu }: LimbViewProps) {
   const [ref, size] = useSize('limb');
   const measure = useMeasure();
   const since = sinceOf(now);
@@ -116,7 +127,12 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
 
   return (
     <div className="kt kt-limb" ref={root}>
-      <h2 className="kt-limb-name" data-walk={id} data-long={page.node.name.length > 6 || undefined}>
+      <h2
+        className="kt-limb-name"
+        data-walk={id}
+        data-long={page.node.name.length > 6 || undefined}
+        onContextMenu={(event) => onMenu(page.node, event)}
+      >
         {page.node.name}
       </h2>
       <div
@@ -141,9 +157,16 @@ export function LimbView({ page, now, onOpen }: LimbViewProps) {
             {limbed.rows.flatMap((row) => {
               const name = names.get(row.key);
               return [
-                name && <GroupName key={`name ${name.node.id}`} name={name} onOpen={onOpen} />,
+                name && <GroupName key={`name ${name.node.id}`} name={name} onOpen={onOpen} onMenu={onMenu} />,
                 row.y > from && row.y < to && (
-                  <Row key={`row ${row.key}`} row={row} left={limbed.textLeft} reach={limbed.faceX - 40 - limbed.textLeft} onOpen={onOpen} />
+                  <Row
+                    key={`row ${row.key}`}
+                    row={row}
+                    left={limbed.textLeft}
+                    reach={limbed.faceX - 40 - limbed.textLeft}
+                    onOpen={onOpen}
+                    onMenu={onMenu}
+                  />
                 ),
               ];
             })}
