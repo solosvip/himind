@@ -22,6 +22,8 @@ struct PublicPages: Sendable {
         self.endpoints = endpoints
     }
 
+    func reach(_ address: String) -> String { URL(string: address).map { endpoints.ask($0).absoluteString } ?? address }
+
     /// 连不上是 nil
     func get(_ url: URL, accept: String, headers: [String: String] = [:]) async -> (Data, HTTPURLResponse)? {
         var request = URLRequest(url: endpoints.ask(url), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)

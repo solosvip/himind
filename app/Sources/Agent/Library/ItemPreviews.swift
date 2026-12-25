@@ -182,6 +182,18 @@ final class ItemPreviews {
         }
     }
 
+    /// 这个来源里列表上没有图的，新存的在前；说明书还没取来的（ReadmeRecords）不算
+    func coverless(of source: Source) throws -> [(id: Int64, sourceId: String, url: String, folder: String)] {
+        try database.rows("""
+            SELECT id, source_id, url, folder FROM items WHERE source = ? AND trashed_at IS NULL AND needs_completion = 0
+              AND NOT EXISTS (SELECT 1 FROM files WHERE item_id = id AND listed = 1) AND NOT EXISTS (SELECT 1 FROM github_readmes WHERE item_id = id)
+            ORDER BY saved_at DESC, id DESC
+            """, [.text(source.id)]).compactMap { row in
+            guard let id = row[0].integer, let own = row[1].text, let url = row[2].text, let folder = row[3].text else { return nil }
+            return (id, own, url, folder)
+        }
+    }
+
     /// 每条只补一次；原文件缺失或坏了的留下，下一次启动仍可重试。
     func missing() throws -> [(id: Int64, source: String, folder: String, saved: Date)] {
         try database.rows("""

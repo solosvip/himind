@@ -13,15 +13,15 @@ extension Library {
         case chart
     }
 
-    private struct CoverPlace {
+    struct CoverPlace {
         let home: URL
         let raw: JSONValue
         let saved: Date
-        /// 项目自己的封面：作者传的，没有就是说明书里第一张像样的
+        /// 项目自己的封面：作者传的，没有就是说明书里第一张像样的，再没有是仓库里找来的
         let natural: String?
     }
 
-    private func coverPlace(_ item: Int64) throws -> CoverPlace {
+    func coverPlace(_ item: Int64) throws -> CoverPlace {
         guard let found = try database.detailItem(item), found.source == Source.github.id, !found.needsCompletion else {
             throw Rejection(status: 404, message: "找不到这个项目，可能已被删除")
         }
@@ -29,7 +29,7 @@ extension Library {
         guard let raw = try existingRawData(in: home), let page = GitHubAdapter.page(in: raw) else {
             throw Rejection(status: 404, message: "这个项目的文件不完整，无法更换封面")
         }
-        return CoverPlace(home: home, raw: raw, saved: found.savedAt, natural: page.cover)
+        return CoverPlace(home: home, raw: raw, saved: found.savedAt, natural: page.cover ?? ProjectCover.look(in: home)?.found)
     }
 
     /// 能换的几张，原来的排第一。natural：项目自己的封面网址，没有是 nil
@@ -72,7 +72,11 @@ extension Library {
         let place = try coverPlace(item), own = name != ProjectCover.original
         try keepOriginalCover(item: item, in: place.home, natural: place.natural)
         try ProjectCover.wear(own ? name : nil, in: place.home)
-        let address = own ? ProjectCover.scheme + name : place.natural
+        try putOn(own ? ProjectCover.scheme + name : place.natural, item: item, in: place, picture: picture, quality: quality)
+    }
+
+    /// address 从现在起是它的封面：重写、排上、存好一步做完；画星图的 picture 是 nil
+    func putOn(_ address: String?, item: Int64, in place: CoverPlace, picture: ImageCoder.Encoded?, quality: Int) throws {
         // 图在手里：不管下不下、原来记成什么，都先排上，下一句就存好
         let ready = picture == nil ? nil : address
         try rebuild(item: item, source: .github, raw: place.raw, saved: place.saved, in: place.home,

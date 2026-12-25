@@ -52,6 +52,7 @@ struct AgentService: Sendable {
     let settler: Settler
     let introWriter: IntroWriter
     let coverPainter: CoverPainter
+    let shotFinder: ShotFinder
     /// 不急的什么时候算（本地处理队列，搜索第 06 张）
     let localQueue: LocalQueue
     let port: UInt16
@@ -97,7 +98,7 @@ struct AgentService: Sendable {
     /// liveTrial 是会动的网页怎么试放（不写就在看不见的窗口里真放，LiveTrial；检查换成假的，不开窗口）
     /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
     /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
-    /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的（同上）
+    /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的、shotPace 是去仓库里找封面的（同上）
     /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）；
     /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
@@ -130,7 +131,7 @@ struct AgentService: Sendable {
                       bundledPlugin: String? = PluginHome.bundledVersion(), youtubeReleases: YouTubeToolReleases? = nil,
                       liveTrial: LivePages.Trial? = nil, coverShot: CoverShot.Take? = nil,
                       videoConverter: VideoConverter = .live, settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(),
-                      introPace: IntroWriter.Pace = .init(), coverPace: CoverPainter.Pace = .init(),
+                      introPace: IntroWriter.Pace = .init(), coverPace: CoverPainter.Pace = .init(), shotPace: ShotFinder.Pace = .init(),
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
@@ -211,6 +212,8 @@ struct AgentService: Sendable {
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
         let coverPainter = CoverPainter(library: library, models: ai, fetcher: downloads.fetcher, desk: coverDesk, pace: coverPace)
+        // 没有封面的去仓库里找一张（第 18 张）
+        let shotFinder = ShotFinder(library: library, client: gitHubClient, fetcher: downloads.fetcher, secrets: starSecrets, pace: shotPace)
         // 共享给本机其他程序（docs/adr/0018）：下好、开着的本地模型照 OpenAI 的写法给别的程序用；端口被占着时后台照常开，设置里说为什么
         let sharing = ModelSharing(library: library, secrets: programSecrets)
         let shared: [any SharedModel] = [SemanticShare(setup: semantic, sources: semanticSources), SpeechShare(setup: speech, sources: speechSources)]
@@ -235,6 +238,7 @@ struct AgentService: Sendable {
         library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
         library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
         library.introBell.listen { [weak introWriter] in Task { await introWriter?.wake() } }
+        library.shotBell.listen { [weak shotFinder] in Task { await shotFinder?.wake() } }
         library.splitBell.listen { [weak extractor, weak settler, weak introWriter] in
             Task {
                 await extractor?.carryOn()
@@ -420,6 +424,7 @@ struct AgentService: Sendable {
         Task { await settler.resume() }
         Task { await introWriter.wake() }
         Task { await coverPainter.wake() }
+        Task { await shotFinder.resume() }
         // 上回点了「查找」还没找完、没停下：接着找
         Task { await categoryFinder.wake() }
         // 上回点了「下载」本地语音识别还没下好、没暂停：接着下
@@ -432,8 +437,8 @@ struct AgentService: Sendable {
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter,
-                            coverPainter: coverPainter, localQueue: localQueue, port: server.port, pageParts: pageParts, livePages: livePages,
-                            sharing: sharing, sharingServer: sharingServer,
+                            coverPainter: coverPainter, shotFinder: shotFinder, localQueue: localQueue, port: server.port,
+                            pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
 
@@ -447,7 +452,7 @@ struct AgentService: Sendable {
         oldCovers.cancel()
         return Task { [inbox, bot, gitHubCollector, biliCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter, transcriber,
                 semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
-                introWriter, coverPainter, covers = downloads.fetcher.covers] in
+                introWriter, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -472,6 +477,7 @@ struct AgentService: Sendable {
             await settler.stop()
             await introWriter.stop()
             await coverPainter.stop()
+            await shotFinder.stop()
             await categoryFinder.stop()
             await semantic.stop()
             await speech.stop()

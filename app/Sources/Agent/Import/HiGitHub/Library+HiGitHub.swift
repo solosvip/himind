@@ -54,7 +54,7 @@ extension Library {
     private func fill(_ item: Int64, folder: String, _ project: HiGitHubExport.Project, _ picture: Data?) throws {
         let home = root.appending(path: folder, directoryHint: .isDirectory)
         if let picture, ProjectCover.address(in: home) == nil, let raw = try existingRawData(in: home), let found = try database.detailItem(item) {
-            try keepOriginalCover(item: item, in: home, natural: GitHubAdapter.page(in: raw)?.cover)
+            try keepOriginalCover(item: item, in: home, natural: GitHubAdapter.page(in: raw)?.cover ?? ProjectCover.look(in: home)?.found)
             try ProjectCover.put(picture, named: ProjectCover.moved, in: home)
             try rebuild(item: item, source: .github, raw: raw, saved: found.savedAt, in: home, rule: .init(download: try downloadsMedia(.github)))
         }

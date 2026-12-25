@@ -16,12 +16,15 @@ struct Annotations: Sendable, Equatable {
     var intro: ProjectIntro?
     /// GitHub 项目另外换上的封面，写成地址（ProjectCover）；没换过是 nil
     var cover: String?
+    /// GitHub 项目自己没有封面时，在仓库里找来的那张的网址（ProjectCover.Look）；没有是 nil
+    var shot: String?
 
     static let lostCoverFile = ".封面取不到"
 
     static func read(in folder: URL) -> Annotations {
         Annotations(translations: .read(in: folder), transcripts: .read(in: folder),
                     lostCover: try? String(contentsOf: folder.appending(path: lostCoverFile), encoding: .utf8),
-                    intro: GitHubIntro.read(in: folder), cover: ProjectCover.address(in: folder))
+                    intro: GitHubIntro.read(in: folder), cover: ProjectCover.address(in: folder),
+                    shot: ProjectCover.look(in: folder)?.found)
     }
 }
