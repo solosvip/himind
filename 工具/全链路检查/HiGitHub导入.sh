@@ -76,7 +76,7 @@ ev "${cover_cells}[0].click(); true" >/dev/null
 expect "换成默认封面：墙上变成星图" "$cover_says === '默认封面*|HiGitHub 封面|选择图片' && 'starChart' in $wall_cover.dataset || $cover_says"
 ev "${cover_cells}[1].click(); true" >/dev/null
 expect "换回搬来的那张：墙上又是它（防：换走就删了，换不回来）" "$cover_says === '默认封面|HiGitHub 封面*|选择图片' && $wall_file || $cover_says"
-ev "window.__moved = $wall_cover.querySelector('img').src; ${cover_cells}[2].click(); true" >/dev/null
+ev "window.__moved = [...$wall_cover.querySelectorAll('img')].at(-1).src; ${cover_cells}[2].click(); true" >/dev/null
 expect "自己选一张：墙上换成它，按钮变回「更换封面」" "$project_page.querySelector('.cover-act').textContent === '更换封面' && $wall_file \
   && [...$wall_cover.querySelectorAll('img')].at(-1).src !== window.__moved \
   && !document.querySelector('.panel:not([data-leaving])') || document.querySelector('.toast')?.innerText"
