@@ -3,7 +3,8 @@ import Shared
 
 // 每条哔哩哔哩的收藏交给资料库的那一份（Contents，哔哩哔哩这条线第 02 张）：内容.md 给 AI 读。开头两条横线夹住来源、作者、发布、保存、时长、
 // 链接、合集、标签、几个数（没有的不写那一行）；视频接着是标题、封面、简介、分集（多于一集才写，标出存的时候在看哪一集，封面上存的不标），
-// 图文开头多一行文集，接着是标题（动态常没有）、照页面先后的字和图（小标题、引用、列表、代码、链接照写，BiliParagraphs）。
+// 图文开头多一行文集，接着是标题（动态常没有）、照页面先后的字和图（小标题、引用、列表、代码、链接照写，BiliParagraphs）；
+// 转发的动态再接一节「原动态」（第 11 张，BiliOriginal），两边的字都搜得到。
 // 有视频文字的（第 08 张：平台字幕、转写出来的）写一节「视频文字」，存了几集的写第几集。最后是「评论」（第 09 张，BiliComments），
 // 里面的图接着前面的往下编号；和抖音一样按意思搜得到，关键词搜索不算。
 // 视频封面是 图片/1.webp，不管设置都下；登记了的几集是 视频/1.mp4、3.mp4……（数字是第几集），下不下照设置「下载媒体」（第 06 张）。图文的图按先后存 图片/1.webp、2.webp……照设置「下载媒体」下，第一张（列表卡片）不管设置都下。
@@ -83,26 +84,41 @@ enum BiliContents {
         lines += numbers([("点赞", opus.likes), ("投币", opus.coins), ("收藏", opus.favorites)])
         lines.append("---")
         if !opus.title.isEmpty { lines += ["", "# " + HTMLToMarkdown.escaped(opus.title)] }
-        var files: [Contents.File] = []
-        lines += BiliParagraphs.markdown(opus.pieces) { image in
+        var files: [Contents.File] = [], first: [ListPreview.Medium] = []
+        func add(_ url: String, width: Int, height: Int, label: String? = nil) -> String {
             let name = "\(files.count + 1).webp"
-            files.append(Contents.File(name: name, url: image.url, kind: .image, listed: files.isEmpty, always: files.isEmpty))
-            return "![图片 \(files.count)](图片/\(name))"
+            if files.isEmpty { first = [ListPreview.Medium(name: name, kind: .image, width: width, height: height)] }
+            files.append(Contents.File(name: name, url: url, kind: .image, listed: files.isEmpty, always: files.isEmpty))
+            return "![\(label ?? "图片 \(files.count)")](图片/\(name))"
         }
+        lines += BiliParagraphs.markdown(opus.pieces) { add($0.url, width: $0.width, height: $0.height) }
+        if let original = opus.original {
+            lines += original.markdown(timeZone: timeZone) { picture in
+                switch picture {
+                case .image(let image): add(image.url, width: image.width, height: image.height)
+                case .cover(let url, let isVideo):
+                    add(url, width: BiliOriginal.Card.size.width, height: BiliOriginal.Card.size.height, label: isVideo ? "视频封面" : "封面")
+                }
+            }
+        }
+        // 没有图的动态也记 0 张：列表照它当图文画，点开是图文那一页
+        let shown = files.count
         let said = comments.markdown(from: files.count + 1, timeZone: timeZone)
         lines += said.lines
         files += said.files
         var contents = Contents(text: lines.joined(separator: "\n") + "\n", files: files)
         let stats = WindowAPI.Stats(replies: opus.comments.map(Int64.init), reposts: opus.forwards.map(Int64.init),
                                     likes: opus.likes.map(Int64.init), views: nil)
-        let first = opus.images.first.map { [ListPreview.Medium(name: files[0].name, kind: .image, width: $0.width, height: $0.height)] } ?? []
         contents.preview = ListPreview(authorName: opus.authorName, media: first, stats: stats)
-        // 没有图的动态也记 0 张：列表照它当图文画，点开是图文那一页
-        contents.preview?.noteCount = opus.images.count
+        contents.preview?.noteCount = shown
+        let post = opus.original?.post
         contents.avatars = avatars(opus.authorId, opus.avatar)
-        contents.search = ([opus.authorName, opus.title, opus.text, opus.collection ?? ""] + opus.tags).filter { !$0.isEmpty }.joined(separator: "\n")
+        contents.search = ([opus.authorName, opus.title, opus.text, opus.collection ?? ""] + opus.tags + (post?.words ?? []))
+            .filter { !$0.isEmpty }.joined(separator: "\n")
         let body = [opus.title, opus.text].filter { !$0.isEmpty }.joined(separator: "\n")
-        contents.passages = Passages.make(body: [body], comments: comments.everyone.map(\.text)) + Passages.media(files)
+        let quoted = post?.words.joined(separator: "\n") ?? ""
+        contents.passages = Passages.make(body: [body, quoted].filter { !$0.isEmpty }, comments: comments.everyone.map(\.text))
+            + Passages.media(files)
         return contents
     }
 

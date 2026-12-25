@@ -6,14 +6,16 @@
   // 交给 himind 的 raw 是 { opus: { id_str, basic, modules }, comments }，用哔哩哔哩自己的字段名（后台 BiliOpus、BiliParagraphs 开头写着），只留下用得上的几样：
   // 看的人点没点过赞、作者的装扮这些都不带。basic 里有专栏在老网址 /read/cv… 里的编号：手机发来的老网址照它认出存好了（第 10 张）。
   // comments 是网页上已经显示出来的评论（评论.js），一条都没有就不写，后台留着上一回的。
+  // 转发的动态多一格 orig，是原动态（转发.js，第 11 张）。
   // /opus/ 的页面自带这一份（页面数据.js 的 detail）；老地址的页面上没有，向哔哩哔哩要一次（公开的读接口，/opus/ 页自己也用它）。
   const protocol = globalThis.HimindProtocol;
   const video = globalThis.HimindBiliVideo;
+  const forward = globalThis.HimindBiliForward;
   const HOST = "https://www.bilibili.com";
   const OLD_HOST = "https://t.bilibili.com";
   const TEXT = Object.freeze({ missing: "这一条还没读到，稍等一下再点；一直不行就刷新页面" });
-  /** 老地址上哪几种动态当图文存；转发、直播、番剧更新这些不是 */
-  const KINDS = Object.freeze(["DYNAMIC_TYPE_DRAW", "DYNAMIC_TYPE_WORD", "DYNAMIC_TYPE_ARTICLE"]);
+  /** 老地址上哪几种动态当图文存；直播、番剧更新这些不是 */
+  const KINDS = Object.freeze(["DYNAMIC_TYPE_DRAW", "DYNAMIC_TYPE_WORD", "DYNAMIC_TYPE_ARTICLE", forward.KIND]);
   const VIDEO_KIND = "DYNAMIC_TYPE_AV";
 
   /** 图文页地址里的编号；old 是老地址（页面上不自带数据，也可能是视频、转发的动态）。别的页面是 null */
@@ -27,12 +29,13 @@
   }
 
   const opusUrl = (id) => `${HOST}/opus/${id}`;
+  const oldUrl = (id) => `${OLD_HOST}/${id}`;
 
   /** 问存过没有、收件时带上的这一页的地址：跟踪参数不带 */
   function pageUrl(url) {
     const found = directOf(url);
     if (!found) return "";
-    return found.old ? `${OLD_HOST}/${found.id}` : opusUrl(found.id);
+    return found.old ? oldUrl(found.id) : opusUrl(found.id);
   }
 
   /** 这一页存的是哪一条：图文是它自己的编号，老地址上的视频动态是那条视频的 BV 号；认不出、不是这两种的是空的 */
@@ -46,10 +49,17 @@
     return KINDS.includes(shown.type) ? found.id : "";
   }
 
-  /** 这一条的 { id_str, type, modules }：页面自带那一份编号对得上就用，没有就要一次。都拿不到是 null */
+  /** 这一条的 { id_str, type, modules }：页面自带那一份编号对得上就用；转发的动态用网页画它的那一份；都没有就要一次。拿不到是 null */
   async function read(doc, id, { fetcher = globalThis.fetch.bind(globalThis) } = {}) {
-    const own = video.ask(doc, { full: true })?.detail;
-    if (String(own?.id_str || "") === id) return own;
+    const page = video.ask(doc, { full: true });
+    if (String(page?.detail?.id_str || "") === id) return page.detail;
+    const shown = page?.dynamic?.id === id ? page.dynamic.item : null;
+    if (shown?.type === forward.KIND) return forward.read(shown, (one) => full(one, fetcher));
+    return full(id, fetcher);
+  }
+
+  /** 向哔哩哔哩要一条图文的全文 */
+  async function full(id, fetcher) {
     try {
       const got = await video.get(fetcher, `/polymer/web-dynamic/v1/opus/detail?id=${id}&features=htmlNewStyle`);
       return String(got?.item?.id_str || "") === id ? got.item : null;
@@ -114,6 +124,16 @@
     });
   }
 
+  const basic = (item) => item.basic && { basic: pick(item.basic, ["comment_type", "comment_id_str"]) };
+
+  /** 转发的动态带着的原动态，一样只留用得上的 */
+  function original(orig) {
+    const out = pick(orig, ["type", "id_str"]);
+    if (orig.opus) out.opus = { id_str: orig.id_str, ...basic(orig.opus), modules: trimmed(orig.opus.modules) };
+    if (orig.card) out.card = pick(orig.card, ["title", "cover", "jump_url", "bvid", "duration_text"]);
+    return out;
+  }
+
   /** 这一条的评论在哔哩哔哩归在哪一处（评论.js 照它认）：图文动态、纯文字动态、专栏各是一种，都写在这一条自带的 basic 里 */
   const threadOf = (item) => ({ type: item?.basic?.comment_type, oid: String(item?.basic?.comment_id_str || "") });
 
@@ -124,13 +144,13 @@
     if (String(item?.id_str || "") !== id || !author) return { problem: TEXT.missing };
     // 1 是专栏，0 是动态
     const word = Number(item.type) === 1 ? "专栏" : "动态";
-    const basic = item.basic && { basic: pick(item.basic, ["comment_type", "comment_id_str"]) };
     return {
       key: id,
       memberIds: [id],
       payload: protocol.makeCollect({
-        source: video.SOURCE, kind: "note", action, pageUrl: pageUrl(url) || opusUrl(id), rootId: id, rootUrl: opusUrl(id),
-        raw: { opus: { id_str: id, ...basic, modules }, ...(comments && { comments }) }, capturedAt,
+        source: video.SOURCE, kind: "note", action, pageUrl: pageUrl(url) || opusUrl(id), rootId: id,
+        rootUrl: item.orig ? oldUrl(id) : opusUrl(id), capturedAt,
+        raw: { opus: { id_str: id, ...basic(item), modules }, ...(item.orig && { orig: original(item.orig) }), ...(comments && { comments }) },
       }),
       savedText: author.name ? `已保存「${author.name}」的${word}` : `已保存这条${word}`,
       updatedText: `已重新抓取这条${word}`,

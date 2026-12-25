@@ -16,6 +16,7 @@ test('读后台给的图文详情：图照先后、带宽高，字照原样分�
       { src: 'https://mmbiz.qpic.cn/fake/pic-2.jpg', width: 1080, height: 1440, file: '2.webp', state: 'remote', live: null },
     ],
     body: null,
+    original: null,
     comments: [],
     total: null,
     video: null,
@@ -28,6 +29,23 @@ test('哔哩哔哩的专栏（哔哩哔哩这条线第 07 张）：带着图夹�
   expect(note?.body).toBe(`## 要带的\n\n三脚架要重。\n\n![图片](${note?.images[0]?.src})\n\n快门线要带。`);
   expect(parseNote(samples.biliNote)?.body).toBeNull();
   expect(parseNote({ ...samples.biliColumn, body: 7 })).toBeNull();
+});
+
+test('哔哩哔哩转发的动态（哔哩哔哩这条线第 11 张）：带着原动态是谁哪天发的、字、图、里面那条视频；已经删了的只说一声；写坏了读不懂（防：只剩转发的那句话）', () => {
+  const sample = samples.biliForward, original = parseNote(sample)?.original;
+  expect(original).toMatchObject({ gone: false, name: '虚构的观星人', title: '终于能看了', text: '剪了三天', url: sample.original.url, body: null });
+  expect(original?.published).toEqual(new Date('2026-11-08T12:00:00Z'));
+  expect(original?.images.map((one) => one.file)).toEqual(['1.webp']);
+  expect(original?.card).toMatchObject({ title: '山顶看一夜星星（延时）', duration: '03:49', cover: { file: '2.webp', width: 1280, height: 720 } });
+  expect(parseNote(samples.biliForwardGone)?.original).toMatchObject({ gone: true, name: '', images: [], card: null });
+  expect(parseNote(samples.biliNote)?.original).toBeNull();
+  // 头像、哪天、标题、封面、时长可以没有
+  const { name, text, images } = sample.original;
+  expect(parseNote({ ...sample, original: { name, text, images } })?.original)
+    .toMatchObject({ avatar: null, published: null, url: null, title: null, card: null });
+  for (const bad of [{ name: 3 }, { images: [{}] }, { published: '不是日子' }, { card: { title: '' } }, { card: { ...sample.original.card, cover: {} } }]) {
+    expect(parseNote({ ...sample, original: { ...sample.original, ...bad } }), JSON.stringify(bad)).toBeNull();
+  }
 });
 
 test('图文详情里只在备份里的（待定第 163 张）：带着是哪几张、哪类、在哪个备份位置；每张图带文件名和下没下（防：只在备份里的图没处恢复）', () => {

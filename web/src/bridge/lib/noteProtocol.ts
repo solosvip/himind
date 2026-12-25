@@ -4,7 +4,7 @@
 // Instagram 的还只有检查里的假外框回（docs/adr/0007）。
 // 后台的空值不写字段，这里读成 null；读不懂整条算读不懂，不半截显示。
 import { parseDetailBackup, type DetailBackup } from './detailBackup';
-import { isCount, isFields, isInteger } from './protocol';
+import { isCount, isFields, isInteger, parseTime } from './protocol';
 import { parseTranscript, type Transcript } from './transcribeProtocol';
 
 export const NOTE_PATH = '/v1/items/note';
@@ -16,6 +16,8 @@ export interface Note {
   images: NoteImage[];
   /** 哔哩哔哩专栏的正文（哔哩哔哩这条线第 07 张）：MD，图留在原来的位置，地址就是 images 里的 src；有它的排成一篇文章。别的图文是 null */
   body: string | null;
+  /** 转发的动态里的原动态（哔哩哔哩这条线第 11 张）；不是转发的是 null */
+  original: NoteOriginal | null;
   comments: NoteComment[];
   /** 存的时候原网站上一共多少条评论，回复也算（哔哩哔哩这条线第 09 张）；平台没给是 null */
   total: number | null;
@@ -57,6 +59,30 @@ export interface NoteLive {
   /** 资料库还没记它（刚收下）是 null */
   file: string | null;
   state: NoteFileState;
+}
+
+/** 转发的动态里的原动态：专栏多一份照原来先后写的正文（body，和上面的一样）；原动态是视频、番剧、直播这些的，东西在 card */
+export interface NoteOriginal {
+  /** 已经删了、看不到了：别的几样都是空的 */
+  gone: boolean;
+  name: string;
+  avatar: string | null;
+  published: Date | null;
+  /** 原动态在哪看 */
+  url: string | null;
+  title: string | null;
+  text: string;
+  body: string | null;
+  images: NoteImage[];
+  card: NoteCard | null;
+}
+
+/** 原动态里的那条视频、番剧、直播：点了打开 url；duration 是平台写的时长（12:36），视频才有 */
+export interface NoteCard {
+  title: string;
+  url: string;
+  cover: NoteImage | null;
+  duration: string | null;
 }
 
 /** 收藏时存下的一条评论：作者自己回的 self（名字后面标「作者」，头像用作者的） */
@@ -131,13 +157,34 @@ function parseComment(raw: unknown): NoteComment | null {
   return { name: raw.name, avatar, text: raw.text, time: raw.time, likes, self, pinned, images, replies, more };
 }
 
+const GONE: NoteOriginal = { gone: true, name: '', avatar: null, published: null, url: null, title: null, text: '', body: null, images: [], card: null };
+
+function parseCard(raw: unknown): NoteCard | null {
+  if (!isFields(raw) || typeof raw.title !== 'string' || !raw.title || typeof raw.url !== 'string' || !raw.url) return null;
+  const cover = raw.cover == null ? null : parseImage(raw.cover), duration = optional(raw.duration, isString);
+  return (raw.cover != null && !cover) || duration === undefined ? null : { title: raw.title, url: raw.url, cover, duration };
+}
+
+function parseOriginal(raw: unknown): NoteOriginal | null {
+  if (!isFields(raw)) return null;
+  if (raw.gone === true) return GONE;
+  const images = parseAll(raw.images, parseImage), card = raw.card == null ? null : parseCard(raw.card);
+  const [avatar, url, title, body] = [raw.avatar, raw.url, raw.title, raw.body].map((one) => optional(one, isString));
+  const published = raw.published == null ? null : parseTime(raw.published);
+  if (typeof raw.name !== 'string' || typeof raw.text !== 'string' || !images || (raw.card != null && !card)) return null;
+  if (avatar === undefined || (raw.published != null && !published) || url === undefined || title === undefined || body === undefined) return null;
+  return { gone: false, name: raw.name, avatar, published, url, title, text: raw.text, body, images, card };
+}
+
 export function parseNote(body: unknown): Note | null {
   if (!isFields(body) || !isInteger(body.id) || typeof body.text !== 'string' || !Array.isArray(body.images)) return null;
   const images = body.images.map(parseImage);
   const comments = parseAll(body.comments, parseComment), total = optional(body.total, isCount);
   const video = body.video === undefined || body.video === null ? null : parseVideo(body.video);
   const text = optional(body.body, isString);
+  const original = body.original == null ? null : parseOriginal(body.original);
+  if (body.original != null && !original) return null;
   if (images.some((one) => one === null) || !comments || total === undefined || text === undefined || (body.video != null && !video)) return null;
   const backup = body.backup === undefined ? null : parseDetailBackup(body.backup);
-  return { id: body.id, text: body.text, images: images as NoteImage[], body: text, comments, total, video, backup };
+  return { id: body.id, text: body.text, images: images as NoteImage[], body: text, original, comments, total, video, backup };
 }

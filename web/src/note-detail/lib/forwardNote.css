@@ -1,0 +1,89 @@
+/* 转发的动态（哔哩哔哩这条线第 11 张）：转发的话下面，一张细边圆角的卡片框着原动态，和推文详情里引用的那条一个样子（td-quote）。只引用令牌 */
+.note-forward .note-author { margin-top: 0; }
+
+.note-origin {
+  margin: var(--sp-16) 0 0;
+  padding: var(--sp-12) var(--sp-16) var(--sp-16);
+  border-radius: var(--r-block);
+  box-shadow: var(--sh-outline);
+}
+
+/* 小头像、名字、日期一行，点了在浏览器里打开原动态 */
+.note-origin-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  font: var(--type-ui);
+  white-space: nowrap;
+  color: var(--c-text-2);
+}
+
+.note-origin-name { min-width: 0; overflow: hidden; font: var(--type-ui-strong); text-overflow: ellipsis; color: var(--c-text); }
+.note-origin-head:hover:not(:disabled) .note-origin-name { text-decoration: underline; text-underline-offset: var(--sp-2); }
+
+.note-origin-title { margin: var(--sp-8) 0 0; font: var(--type-body-strong); color: var(--c-text); overflow-wrap: anywhere; }
+.note-origin > .note-text { margin-top: var(--sp-4); }
+
+/* 图离字 12（--r 是眼下这张的比例，框的高照它）；框里的圆角比框小一级 */
+.note-origin-media { margin-top: var(--sp-12); }
+.note-origin-media > .note-media { margin-bottom: 0; }
+.note-origin .note-frame { border-radius: var(--r-float); }
+
+/* 原动态是专栏：正文从头一段起离标题 8 */
+.note-origin > .md-body { margin-top: var(--sp-8); }
+
+/* 视频、番剧、直播：浅灰一块，左边封面、右边标题 */
+.note-origin-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: var(--sp-16);
+  margin-top: var(--sp-12);
+  overflow: hidden;
+  border-radius: var(--r-float);
+  background: var(--c-fill);
+  transition: background-color var(--dur-fast);
+}
+
+.note-origin-card:hover { background: var(--c-fill-press); }
+.note-origin-cover { position: relative; aspect-ratio: 16 / 9; }
+.note-origin-cover > .picture { width: 100%; height: 100%; }
+
+.note-origin-time {
+  position: absolute;
+  right: var(--sp-6);
+  bottom: var(--sp-6);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-full);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-on-scrim);
+}
+
+.note-origin-what {
+  display: -webkit-box;
+  padding-right: var(--sp-16);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font: var(--type-body-strong);
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+/* 没有封面的只剩标题一格 */
+.note-origin-what:first-child { grid-column: 1 / -1; padding: var(--sp-12) var(--sp-16); }
+
+/* 盖满整块的按钮，点哪都打开；「从备份恢复」那一行盖在它上面 */
+.note-origin-go { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: none; }
+.note-origin-go.part-focus:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+
+.note-origin-gone { padding: var(--sp-16); font: var(--type-body); color: var(--c-text-2); }

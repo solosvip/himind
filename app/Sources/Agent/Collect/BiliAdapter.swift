@@ -6,6 +6,7 @@ import Shared
 /// 视频封面、图文的第一张图（列表卡片用，图床不许别处直接引用）不管设置都下，图文别的图照「下载媒体」下（第 05 张）。
 /// 视频也照它下（第 06 张，怎么下在 BiliVideoFile）：只登记存的时候在看的那一集，换一集再存就多登记一集，以前的留着。
 /// 视频文字（第 08 张）：登录着存的带着在看的那一集的字幕，没有的和抖音一样转写。
+/// 转发的动态（第 11 张）连原动态一起存成一条，编号、作者都是转发的那一条的。
 /// 评论（第 09 张）存网页上已经显示出来的，这一回一条都没带来的留着上一回的（BiliComments）。
 struct BiliAdapter: SourceAdapter {
     /// 登记了哪几集：和 raw 并排放在 .原始数据.json 里
@@ -38,7 +39,7 @@ struct BiliAdapter: SourceAdapter {
             let opus = try BiliOpus(request.raw)
             guard request.rootId == opus.id else { throw .badRequest("收件请求的编号和哔哩哔哩图文的编号对不上") }
             return Capture(source: .bili, sourceId: opus.id, action: request.action, url: opus.url, authorId: opus.authorId,
-                           authorHandle: opus.authorName, published: opus.published, lead: opus.title.isEmpty ? opus.text : opus.title,
+                           authorHandle: opus.authorName, published: opus.published, lead: opus.lead,
                            leadFallback: "图文", memberIds: [opus.id] + [opus.column].compactMap { $0 },
                            rawData: { BiliComments.keeping(file, after: $0) }, contents: contents)
         default:
@@ -121,12 +122,34 @@ struct BiliAdapter: SourceAdapter {
         let images = opus.images.map { lookup.noteImage(url: $0.url, width: max($0.width, 1), height: max($0.height, 1)) }
         let comments = BiliComments(raw["raw"][BiliComments.key])
         var reply = NoteAPI.Reply(id: id, text: opus.text, images: images, comments: comments.shown(lookup), total: comments.total)
-        if opus.column != nil {
-            var left = images[...]
-            reply.body = BiliParagraphs.markdown(opus.pieces) { _ in
-                "![图片](\(HTMLToMarkdown.linkTarget(left.popFirst()?.src ?? "")))"
-            }.dropFirst().joined(separator: "\n")
-        }
+        if opus.column != nil { reply.body = Self.article(opus.pieces, images) }
+        reply.original = opus.original.map { Self.original($0, lookup) }
         return reply
+    }
+
+    /// 照原来先后写的正文：图写的是 images 里那几个地址
+    private static func article(_ pieces: [BiliParagraphs.Piece], _ images: [NoteAPI.Image]) -> String {
+        var left = images[...]
+        return BiliParagraphs.markdown(pieces) { _ in
+            "![图片](\(HTMLToMarkdown.linkTarget(left.popFirst()?.src ?? "")))"
+        }.dropFirst().joined(separator: "\n")
+    }
+
+    /// 转发的动态里框着的原动态（第 11 张）：图、封面和自己的图一样给，下好的是本机那一份
+    private static func original(_ original: BiliOriginal, _ lookup: DetailLookup) -> NoteAPI.Original {
+        guard let post = original.post else { return NoteAPI.Original(gone: true) }
+        let images = post.images.map { lookup.noteImage(url: $0.url, width: max($0.width, 1), height: max($0.height, 1)) }
+        var shown = NoteAPI.Original(name: post.authorName, text: post.text, images: images)
+        shown.avatar = post.avatar
+        shown.published = post.published.map(CoreDatabase.timestamp)
+        shown.url = post.url
+        shown.title = post.title.isEmpty ? nil : post.title
+        shown.body = post.isColumn ? article(post.pieces, images) : nil
+        shown.card = post.card.map { card in
+            let size = BiliOriginal.Card.size
+            return NoteAPI.Card(title: card.title, url: card.url, cover: card.cover.map { lookup.noteImage(url: $0, width: size.width, height: size.height) },
+                                duration: card.duration)
+        }
+        return shown
     }
 }

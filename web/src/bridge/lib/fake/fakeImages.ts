@@ -56,6 +56,7 @@ export function fakeImages(count: number, now = new Date()): { items: WireItem[]
       text: '',
       images: [{ src: picture(id, width, height), width, height, file: name, state: 'done', live: null }],
       body: null,
+      original: null,
       comments: [],
       total: null,
       video: null,
@@ -87,6 +88,6 @@ export async function fakeDroppedImage(file: File, id: number, now: Date): Promi
     media: [{ kind: 'image', ...size, thumb: src }],
   };
   const images: Note['images'] = [{ src, ...size, file: null, state: 'done', live: null }];
-  const note: Note = { id, text: '', images, body: null, comments: [], total: null, video: null, backup: null };
+  const note: Note = { id, text: '', images, body: null, original: null, comments: [], total: null, video: null, backup: null };
   return { item, note };
 }

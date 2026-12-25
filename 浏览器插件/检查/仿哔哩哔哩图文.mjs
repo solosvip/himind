@@ -8,6 +8,7 @@
 // biliRedraw() 是网页把那一列整个重画（登录前后格数会变）。
 import { readFileSync } from "node:fs";
 import { COMMENT_SCRIPT } from "./仿哔哩哔哩评论.mjs";
+import { forwarded } from "./转发页面数据.mjs";
 
 const samples = JSON.parse(readFileSync(new URL("../../app/Tests/Samples/BiliCollect.json", import.meta.url), "utf8"));
 /** 视频动态存的那条视频，编号另起：别的段存过的不算在这里 */
@@ -15,7 +16,9 @@ export const OPUS_VIDEO = "BV1Opus00001";
 const KINDS = {
   "900000000000000002": { type: "DYNAMIC_TYPE_DRAW" },
   "900000000000000004": { type: "DYNAMIC_TYPE_AV", modules: { module_dynamic: { major: { archive: { bvid: OPUS_VIDEO, title: "编的视频" } } } } },
-  "900000000000000005": { type: "DYNAMIC_TYPE_FORWARD", orig: { type: "DYNAMIC_TYPE_DRAW", id_str: "900000000000000002" } },
+  // 转发的动态：原动态就是上面那条图文，全文向读接口要
+  "900000000000000005": forwarded(samples.forward.raw),
+  "900000000000000009": { type: "DYNAMIC_TYPE_LIVE_RCMD", modules: { module_dynamic: { major: { live_rcmd: { content: "{}" } } } } },
 };
 
 /** 评论归在哪一处写在这一条自带的 basic 里：专栏是 12 和专栏自己的编号，动态有 11、17 几种（17 用的就是动态那个十八位的编号，读成数字会不准） */

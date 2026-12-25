@@ -7,21 +7,22 @@
 // 视频笔记（小红书这条线第 06 张）：图那个位置换成视频（NoteVideo），照视频详情停在顶上跟着缩；不左右排，铺满窗口时也是视频在上、字在下
 // （2026-12-16 用户在小样里选「和抖音、视频文件一样」）。
 // 哔哩哔哩的专栏（哔哩哔哩这条线第 07 张，2026-12-24 用户定）不这么排：后台多给一份图夹在段落中间的正文（body），照它排成一篇文章（ColumnDetail）。
+// 转发的动态（哔哩哔哩这条线第 11 张）也不这么排：后台多给一份原动态（original），先是转发的话、下面框着原动态（ForwardNote）。
 // 视频笔记的视频文字（小红书这条线第 08 张，2026-12-17 用户定和抖音一样当正文）：收藏于哪天下面、评论上面一块「文字稿」（transcript 模块的
 // TranscriptSection，和抖音的视频详情同一份）：没转的点「转写」，转好了整份露着，点时间从那一秒放。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Item, NoteImage, Shell } from '../../bridge';
-import { Icon } from '../../icons';
 import { holdBackup } from '../../media-files';
-import { Avatar, tokenPx } from '../../parts';
-import { countText, dateText } from '../../shared';
+import { tokenPx } from '../../parts';
 import type { Source } from '../../sources';
 import { TranscriptSection, useTranscribeActions, videoClock } from '../../transcript';
 import { saveName } from '../../viewer';
 import { Carousel } from './Carousel';
 import { ColumnDetail } from './ColumnDetail';
+import { ForwardNote } from './ForwardNote';
 import { NoteComments } from './NoteComments';
 import type { NoteRestore } from './noteLost';
+import { NoteAuthor, NoteMeta, NoteText, ownRatio } from './NoteParts';
 import { NoteVideo, videoRatio } from './NoteVideo';
 import { useNote, type NoteState } from './useNote';
 import './noteDetail.css';
@@ -37,9 +38,6 @@ export interface NoteDetailProps {
 
 /** 图那一块的比例夹在 3:4 和 4:3 之间（Reddit 帖子里几张图那一块还照它，图文的详情不用了） */
 export const frameRatio = (first: { width: number; height: number } | undefined) => (first ? Math.max(3 / 4, Math.min(4 / 3, first.width / first.height)) : 3 / 4);
-
-/** 图文详情里图那一块的比例就是眼下这张图自己的（待定第 182 张）：宽不变、高跟着每一张，不留灰边；不知道多大的当 3:4 */
-const ownRatio = (one: { width: number; height: number } | undefined) => (one && one.width > 0 && one.height > 0 ? one.width / one.height : 3 / 4);
 
 /** 等着认是不是专栏最多这么久，过了先照图文画（和网页的正文等译文一样） */
 const LATE_MS = 200;
@@ -61,6 +59,7 @@ export function NoteDetail(props: NoteDetailProps) {
   // 动态和专栏在列表里分不出来：详情到之前先空着（平常一眨眼），免得专栏先闪一下「图在上、字在下」
   if (source?.id === 'bili' && state.phase === 'loading' && !late) return null;
   if (note && note.body !== null) return <ColumnDetail item={item} note={note} body={note.body} shell={shell} onAuthor={onAuthor} restore={restore} />;
+  if (note?.original) return <ForwardNote item={item} note={note} original={note.original} shell={shell} onAuthor={onAuthor} restore={restore} />;
   return <PictureNote {...props} state={state} restore={restore} />;
 }
 
@@ -132,33 +131,12 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
         )
       )}
       <div className="note-side">
-        {!local && (
-          <div className="note-author" data-author-head="">
-            <button type="button" className="note-av part-focus" disabled={!onAuthor} onClick={onAuthor} aria-label={`前往 ${item.authorName} 的作者页`}>
-              <Avatar src={item.avatar} name={item.authorName} seed={item.authorHandle} size="md" data-content="" />
-            </button>
-            <button type="button" className="note-name part-focus" disabled={!onAuthor} onClick={onAuthor} data-content="">
-              {item.authorName}
-            </button>
-          </div>
-        )}
+        {!local && <NoteAuthor item={item} onAuthor={onAuthor} />}
         <h1 className="note-title" data-content="">
           {item.note?.title ?? item.lead}
         </h1>
-        {note && note.text && (
-          <div className="note-text" data-content="">
-            {topics(note.text)}
-          </div>
-        )}
-        <div className="note-meta">
-          <span>收藏于 {dateText(item.savedAt, new Date())}</span>
-          {item.note?.likes != null && (
-            <span className="note-likes">
-              <Icon name="like" size="md" />
-              {countText(item.note.likes)}
-            </span>
-          )}
-        </div>
+        {note && note.text && <NoteText text={note.text} />}
+        <NoteMeta item={item} />
         {video && (
           <div className="note-trans">
             <TranscriptSection
@@ -185,11 +163,6 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
       </div>
     </article>
   );
-}
-
-/** 正文里的 #话题 淡一档 */
-function topics(text: string): ReactNode[] {
-  return text.split(/(#[^\s#]+)/g).map((part, k) => (part.startsWith('#') ? <span key={k} className="note-topic">{part}</span> : part));
 }
 
 /** 详情那一栏宽得下左右两栏就左右排：铺满、拖分隔线、拖窗口时跟着换。

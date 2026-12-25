@@ -66,6 +66,21 @@ extension WindowMessageSamplesTests {
                                    images: [.init(src: picture, width: 1600, height: 900, file: "1.webp", state: .remote)])
         column.body = "## 要带的\n\n三脚架要重。\n\n![图片](\(picture))\n\n快门线要带。"
         #expect(try written(column) == json(sample("biliColumn")))
+        // 转发的动态（第 11 张）：原动态是谁哪天发的、字、图、里面那条视频；已经删了的只说一声
+        var original = NoteAPI.Original(name: "虚构的观星人", text: "剪了三天",
+                                        images: [.init(src: at + "article/fake-pic-11.jpg", width: 1440, height: 1080, file: "1.webp", state: .remote)])
+        original.avatar = at + "face/fake-face-1.jpg"
+        original.published = "2026-11-08T12:00:00.000Z"
+        original.url = "https://t.bilibili.com/900000000000000002"
+        original.title = "终于能看了"
+        original.card = .init(title: "山顶看一夜星星（延时）", url: "https://www.bilibili.com/video/BV1Fake00001",
+                              cover: .init(src: at + "archive/fake-cover-9.jpg", width: 1280, height: 720, file: "2.webp", state: .remote), duration: "03:49")
+        var forward = NoteAPI.Reply(id: 23, text: "三分四十九秒那里有流星", images: [])
+        forward.original = original
+        #expect(try written(forward) == json(sample("biliForward")))
+        var gone = NoteAPI.Reply(id: 24, text: "可惜", images: [])
+        gone.original = .init(gone: true)
+        #expect(try written(gone) == json(sample("biliForwardGone")))
         // 一共 0 条、一样都没有的：和没有这几样的来源写出来一个样
         #expect(try written(NoteAPI.Reply(id: 21, text: "", images: [], total: 0)) == written(NoteAPI.Reply(id: 21, text: "", images: [])))
     }

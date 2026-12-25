@@ -356,6 +356,204 @@
       }
     }
   },
+  "forward": {
+    "version": 2,
+    "source": "bili",
+    "action": "save",
+    "root": { "kind": "note", "id": "900000000000000005", "url": "https://t.bilibili.com/900000000000000005" },
+    "page_url": "https://t.bilibili.com/900000000000000005",
+    "captured_at": "2026-11-10T01:00:00.000Z",
+    "raw": {
+      "opus": {
+        "id_str": "900000000000000005",
+        "basic": { "comment_type": 17, "comment_id_str": "900000000000000005" },
+        "modules": [
+          {
+            "module_type": "MODULE_TYPE_AUTHOR",
+            "module_author": {
+              "mid": 100000005,
+              "name": "虚构的望远镜店",
+              "face": "https://i0.hdslb.com/bfs/face/fake-face-5.jpg",
+              "pub_ts": 1794225600
+            }
+          },
+          {
+            "module_type": "MODULE_TYPE_CONTENT",
+            "module_content": {
+              "paragraphs": [
+                {
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      {
+                        "rich": { "type": "RICH_TEXT_NODE_TYPE_AT", "text": "@虚构的朋友 ", "orig_text": "@虚构的朋友 " }
+                      },
+                      { "word": { "words": "这张银河值得放大看" } }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "module_type": "MODULE_TYPE_STAT",
+            "module_stat": { "like": { "count": 86 }, "forward": { "count": 1 }, "comment": { "count": 5 } }
+          }
+        ]
+      },
+      "orig": {
+        "type": "DYNAMIC_TYPE_DRAW",
+        "id_str": "900000000000000002",
+        "opus": {
+          "id_str": "900000000000000002",
+          "basic": { "comment_type": 17, "comment_id_str": "900000000000000002" },
+          "modules": [
+            {
+              "module_type": "MODULE_TYPE_AUTHOR",
+              "module_author": {
+                "mid": 100000001,
+                "name": "虚构的观星人",
+                "face": "http://i0.hdslb.com/bfs/face/fake-face-1.jpg",
+                "pub_ts": 1794139200
+              }
+            },
+            { "module_type": "MODULE_TYPE_TOPIC", "module_topic": {"id": 700001, "name": "周末去看星星"} },
+            {
+              "module_type": "MODULE_TYPE_CONTENT",
+              "module_content": {
+                "paragraphs": [
+                  {
+                    "para_type": 1,
+                    "text": {
+                      "nodes": [
+                        {
+                          "rich": {
+                            "type": "RICH_TEXT_NODE_TYPE_TOPIC",
+                            "text": "#周末去看星星#",
+                            "orig_text": "#周末去看星星#",
+                            "jump_url": "https://search.bilibili.com/all?keyword=x"
+                          }
+                        },
+                        { "word": {"words": "\n今晚的银河，完整的过程在"} },
+                        {
+                          "rich": {
+                            "type": "RICH_TEXT_NODE_TYPE_BV",
+                            "text": "山顶看一夜星星（延时）",
+                            "orig_text": "山顶看一夜星星（延时）",
+                            "jump_url": "https://www.bilibili.com/video/BV1Fake00001"
+                          }
+                        },
+                        { "word": {"words": "里 "} },
+                        { "rich": {"type": "RICH_TEXT_NODE_TYPE_EMOJI", "text": "[星星眼]", "orig_text": "[星星眼]"} }
+                      ]
+                    }
+                  },
+                  {
+                    "para_type": 2,
+                    "pic": {
+                      "pics": [
+                        { "url": "https://i0.hdslb.com/bfs/article/fake-pic-11.jpg", "width": 1440, "height": 1080 },
+                        { "url": "https://i0.hdslb.com/bfs/article/fake-pic-12.jpg", "width": 1080, "height": 1440 }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "module_type": "MODULE_TYPE_STAT",
+              "module_stat": {
+                "like": { "count": 12 },
+                "coin": { "count": 0 },
+                "favorite": { "count": 0 },
+                "forward": { "count": 2 },
+                "comment": { "count": 5 }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "forwardVideo": {
+    "version": 2,
+    "source": "bili",
+    "action": "save",
+    "root": { "kind": "note", "id": "900000000000000007", "url": "https://t.bilibili.com/900000000000000007" },
+    "page_url": "https://t.bilibili.com/900000000000000007",
+    "captured_at": "2026-11-10T01:00:00.000Z",
+    "raw": {
+      "opus": {
+        "id_str": "900000000000000007",
+        "basic": { "comment_type": 17, "comment_id_str": "900000000000000007" },
+        "modules": [
+          {
+            "module_type": "MODULE_TYPE_AUTHOR",
+            "module_author": {
+              "mid": 100000005,
+              "name": "虚构的望远镜店",
+              "face": "https://i0.hdslb.com/bfs/face/fake-face-5.jpg",
+              "pub_ts": 1794225600
+            }
+          },
+          {
+            "module_type": "MODULE_TYPE_CONTENT",
+            "module_content": {
+              "paragraphs": [
+                {
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      { "word": { "words": "三分四十九秒那里有流星" } }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "module_type": "MODULE_TYPE_STAT",
+            "module_stat": { "like": { "count": 86 }, "forward": { "count": 1 }, "comment": { "count": 5 } }
+          }
+        ]
+      },
+      "orig": {
+        "type": "DYNAMIC_TYPE_AV",
+        "id_str": "900000000000000008",
+        "opus": {
+          "id_str": "900000000000000008",
+          "modules": [
+            {
+              "module_type": "MODULE_TYPE_AUTHOR",
+              "module_author": {
+                "mid": 100000001,
+                "name": "虚构的观星人",
+                "face": "http://i0.hdslb.com/bfs/face/fake-face-1.jpg",
+                "pub_ts": "1794139200"
+              }
+            },
+            {
+              "module_type": "MODULE_TYPE_CONTENT",
+              "module_content": {
+                "paragraphs": [{ "para_type": 1, "text": { "nodes": [{ "word": { "words": "剪了三天，终于能看了" } }] } }]
+              }
+            },
+            {
+              "module_type": "MODULE_TYPE_STAT",
+              "module_stat": { "like": { "count": 8000 }, "forward": { "count": 500 }, "comment": { "count": 321 } }
+            }
+          ]
+        },
+        "card": {
+          "title": "山顶看一夜星星（延时）",
+          "cover": "http://i1.hdslb.com/bfs/archive/fake-cover-9.jpg",
+          "jump_url": "//www.bilibili.com/video/BV1Fake00001",
+          "bvid": "BV1Fake00001",
+          "duration_text": "03:49"
+        }
+      }
+    }
+  },
   "comments": {
     "total": 9,
     "upper": "100000002",
