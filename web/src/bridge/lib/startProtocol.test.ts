@@ -5,11 +5,12 @@ import { createShell, type Transport } from './shell';
 import { parseStart, START_KEYS } from './startProtocol';
 
 describe('「开始使用」清单', () => {
-  test('样例读得懂、六件照顺序；不认识的一件、做没做不是真假、没写关没关掉的整个不认', () => {
+  test('样例读得懂、七件照顺序；不认识的一件、做没做不是真假、没写关没关掉的整个不认', () => {
     expect(parseStart(samples.start)).toEqual({
       items: [
         { key: 'plugin', done: true },
         { key: 'phone', done: false },
+        { key: 'github', done: false },
         { key: 'backup', done: false },
         { key: 'ai', done: true },
         { key: 'old_tweets', done: false },

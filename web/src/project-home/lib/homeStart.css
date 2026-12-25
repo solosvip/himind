@@ -1,0 +1,76 @@
+/* 第一次收星标的那一块（HomeStart.tsx）：左边是字和按钮，右边铺一片星，收着时下面接两行还缺什么 */
+.home-start {
+  overflow: hidden;
+  margin: var(--sp-24) var(--row-x) 0;
+  border-radius: var(--r-float);
+  background: var(--c-group);
+}
+
+/* --words：字那一栏多宽，窄了跟着收；星从它的右沿起 */
+.home-start-face {
+  --words: min(var(--home-start-words), max(62%, var(--home-start-words) * .68));
+  position: relative;
+  min-height: var(--home-start-h);
+}
+
+/* 字和按钮底下不画星，从右沿慢慢显出来 */
+.home-start-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-mask: linear-gradient(90deg, transparent var(--words), #000 calc(var(--words) + var(--sp-32) * 3)); /* 样式例外：遮罩要的是全不透明，不是颜色 */
+  mask: linear-gradient(90deg, transparent var(--words), #000 calc(var(--words) + var(--sp-32) * 3)); /* 样式例外：同上 */
+  pointer-events: none;
+}
+
+.home-start-words {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: min(100%, var(--words));
+  min-height: var(--home-start-h);
+  padding: var(--sp-32) 0 var(--sp-32) var(--sp-32);
+  animation: home-start-in var(--dur-layout) var(--ease-out);
+}
+@keyframes home-start-in { from { opacity: 0; transform: translateY(var(--sp-8)); } }
+
+.home-start h2 { margin: 0; font: var(--type-title); color: var(--c-text); }
+.home-start-words > p { margin: var(--sp-8) 0 0; font: var(--type-ui); color: var(--c-text-2); }
+
+.home-start-count { display: flex; align-items: baseline; gap: var(--sp-8); margin-top: var(--sp-12); }
+.home-start-count > b {
+  font: var(--type-home-count);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em; /* 样式例外：和大输入框右边那个数字一样收紧 */
+  color: var(--c-text);
+}
+.home-start-count > span { font: var(--type-ui); color: var(--c-text-2); }
+
+.home-start-form { display: flex; gap: var(--sp-8); margin-top: var(--sp-20); }
+.home-start-form > :first-child { flex: 1; min-width: 0; }
+.home-start-words > .home-start-foot { margin-top: var(--sp-12); font: var(--type-caption); }
+.home-start-words > .home-start-foot[data-tone='error'] { color: var(--c-danger); }
+
+.home-start-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-top: var(--sp-20); }
+
+.home-start-needs { padding: 0 var(--sp-32) var(--sp-12); }
+.home-start-need {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: var(--home-start-need-h);
+  box-shadow: var(--sh-line-top);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+.home-start-need > .icon { flex: none; width: var(--icon-lg); color: var(--c-icon); }
+.home-start-need[data-done] > .icon { color: var(--c-success); }
+.home-start-need > b { flex: none; min-width: var(--home-start-need-name); font: var(--type-ui-medium); color: var(--c-text); }
+.home-start-need > span { flex: 1; min-width: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-start-words { animation: none; }
+}

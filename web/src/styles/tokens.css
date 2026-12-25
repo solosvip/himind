@@ -693,6 +693,10 @@
   --home-l-text: 160px;
   --home-solo-cover: 560px; /* 只剩一个时封面最宽 */
   --home-solo-w: 1160px; /* 那一整块最宽 */
+  --home-start-h: 240px; /* 第一次收星标的那一块：左边是字、右边一片星，高 */
+  --home-start-words: 560px; /* 那一块里字和按钮最宽 */
+  --home-start-need-h: 52px; /* 那一块下面「中文介绍」「封面」各一行的高 */
+  --home-start-need-name: 64px; /* 这两行左边名字占的宽，后面的字对齐 */
   --project-intro-min: 240px; /* 点开一个 GitHub 项目，「能做什么」那几块一块最窄这么宽，两块并不下就排成一列 */
   --video-time-w: 52px; /* 视频文字稿左边那一列时间（「01:05」「1:02:03」） */
   --episode-h: 36px; /* 多集的视频，选集一行的高 */

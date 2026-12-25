@@ -37,7 +37,7 @@ const fix = (n: number) => Math.round(n * 10) / 10;
 const escaped = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
 /** 用编号做种子的随机数，保证同一个项目每次结果一样。和 HiGitHub 同一个算法，从那边搬过来的项目星图不变，所以不用知识树那一份 */
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let a = seed >>> 0 || 1;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

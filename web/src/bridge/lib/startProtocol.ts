@@ -5,7 +5,7 @@ import type { Result } from './shell';
 
 export const START_PATH = '/v1/start';
 
-export const START_KEYS = ['plugin', 'phone', 'backup', 'ai', 'old_tweets', 'semantic'] as const;
+export const START_KEYS = ['plugin', 'phone', 'github', 'backup', 'ai', 'old_tweets', 'semantic'] as const;
 export type StartKey = (typeof START_KEYS)[number];
 
 export interface StartState {

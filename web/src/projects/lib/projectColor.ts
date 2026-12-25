@@ -15,7 +15,7 @@ const OWN: Record<string, string> = {
   SKILL: '#4F46E5', // 样式例外：画进星图里的，是图片内容
   提示词: '#0F766E', // 样式例外：画进星图里的，是图片内容
 };
-const COLORS = Object.values(OWN);
+export const COLORS = Object.values(OWN);
 /** 没归类的、放在「其他」里的 */
 const GREY = '#6B7280'; // 样式例外：同上
 

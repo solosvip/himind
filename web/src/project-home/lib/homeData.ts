@@ -33,6 +33,8 @@ export interface HomeData {
   setCategories(list: readonly Category[]): void;
   /** 刚收进来的都看过了，和大家排在一起 */
   shelve(): Promise<void>;
+  /** 每个项目写到哪了再问一回（刚选了写介绍的模型） */
+  refresh(): void;
   /** 打开了语义搜索没有 */
   setSemantic(on: boolean): void;
   /** 照装着的全部项目找 */
@@ -212,6 +214,10 @@ function createHomeData(shell: Shell): HomeData {
     async shelve() {
       const done = await shell.projectHome.shelve();
       if (!done.ok) showToast(done.reason === 'offline' ? '无法连接后台，操作未完成' : done.message, { icon: 'alert' });
+    },
+    refresh() {
+      wantAll = true;
+      kick();
     },
     setCategories(list) {
       if (list !== state.categories) change({ categories: list });

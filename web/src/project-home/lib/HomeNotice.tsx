@@ -6,6 +6,7 @@ import type { HomeFacts, TagProposal, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { Button, RowButton, showToast } from '../../parts';
 import { countText } from '../../shared';
+import type { PickModelFor } from './HomeStart';
 
 const HIDDEN = 'github-intro-notice';
 
@@ -14,6 +15,9 @@ export interface HomeNoticeProps {
   facts: ReadonlyMap<number, HomeFacts>;
   /** 到设置的哪一页 */
   onSettings(tab: string): void;
+  onPickModel: PickModelFor;
+  /** 上面正摆着引导（HomeStart）：缺不缺模型、早收的没介绍，那边在说，这里不重复 */
+  guided: boolean;
 }
 
 const KINDS = ['unset', 'failed', 'proposed', 'idle'] as const;
@@ -30,7 +34,7 @@ export function noticesOf(facts: ReadonlyMap<number, HomeFacts>, proposals: read
 /** 收起来时记的：这一种收到第几个 */
 export const mark = ({ kind, ids }: { kind: Kind; ids: readonly number[] }) => `${kind}:${Math.max(...ids)}`;
 
-export function HomeNotice({ shell, facts, onSettings }: HomeNoticeProps) {
+export function HomeNotice({ shell, facts, onSettings, onPickModel, guided }: HomeNoticeProps) {
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDDEN)?.split(' ') ?? []);
   const [proposals, setProposals] = useState<readonly TagProposal[]>([]);
   const [busy, setBusy] = useState(false);
@@ -40,8 +44,8 @@ export function HomeNotice({ shell, facts, onSettings }: HomeNoticeProps) {
     void shell.projectTags.list().then((tags) => here && tags.ok && setProposals(tags.value.proposals));
     return () => void (here = false);
   }, [shell, facts]);
-  const pickModel = () => onSettings('AI 功能');
-  const all = noticesOf(facts, proposals), found = all.find((one) => !hidden.includes(mark(one)));
+  const all = noticesOf(facts, proposals).filter(({ kind }) => !guided || (kind !== 'unset' && kind !== 'idle'));
+  const found = all.find((one) => !hidden.includes(mark(one)));
   if (!found) return null;
   const { kind, ids } = found;
   const n = countText(ids.length, ' ');
@@ -50,11 +54,11 @@ export function HomeNotice({ shell, facts, onSettings }: HomeNoticeProps) {
     const result = await shell.intros.act(action);
     setBusy(false);
     if (result.ok) showToast('正在生成中文介绍，完成后自动显示');
-    else if (result.reason === 'unset') pickModel();
+    else if (result.reason === 'unset') onSettings('AI 功能');
     else showToast(result.reason === 'offline' ? '无法连接后台，未能生成中文介绍' : result.message, { icon: 'alert' });
   };
   const say = {
-    unset: { text: `${n} 个项目没有中文介绍：尚未选择生成介绍的模型`, button: '选择模型', run: pickModel },
+    unset: { text: `${n} 个项目没有中文介绍：尚未选择生成介绍的模型`, button: '选择模型', run: (at: HTMLElement) => onPickModel('projectIntro', at) },
     failed: { text: `${n} 个项目未能生成中文介绍`, button: '重试', run: () => void act('retry') },
     proposed: { text: `AI 提出了 ${n} 个新标签或分类，等待确认`, button: '查看', run: () => onSettings('GitHub') },
     idle: { text: `${n} 个项目没有中文介绍`, button: '生成介绍', run: () => void act('fill') },
@@ -63,7 +67,7 @@ export function HomeNotice({ shell, facts, onSettings }: HomeNoticeProps) {
     <div className="home-notice" data-kind={kind}>
       <Icon name={kind === 'failed' ? 'alert' : 'spark'} size="md" />
       <span>{say.text}</span>
-      <Button size="sm" busy={busy} onClick={say.run}>
+      <Button size="sm" busy={busy} onClick={(event) => say.run(event.currentTarget)}>
         {say.button}
       </Button>
       <RowButton
