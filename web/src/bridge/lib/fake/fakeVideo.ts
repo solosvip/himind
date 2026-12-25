@@ -11,8 +11,8 @@
 // 没编详情的那几条当没有视频。
 // 抖音的视频（抖音这条线第 07 张）：检查经 putMedia 加的视频详情写了 file 的（资料库记着的平台视频）也能转，转到哪了写在那份详情上；
 // 小红书的视频笔记（小红书这条线第 08 张）：经 putNote 加的图文详情里的视频也一样。
-// YouTube 没有字幕的视频（YouTube这条线第 08 张）：YouTube 工具（fakeYouTubeTools.ts，video.youtubeTools 管它）没下好、点「转写」没带 tools 回 412；
-// 带了就先在转、写着在等「下载 YouTube 工具」和下到几成，下好了接着照上面转，没下成就是没转成；几条一起转时工具没下好的 YouTube 那几条不算。
+// YouTube 没有字幕的视频（YouTube这条线第 08 张）：视频下载工具（fakeYouTubeTools.ts，video.youtubeTools 管它）没下好、点「转写」没带 tools 回 412；
+// 带了就先在转、写着在等「下载视频下载工具」和下到几成，下好了接着照上面转，没下成就是没转成；几条一起转时工具没下好的 YouTube 那几条不算。
 // 整理（第 05 张）：设置里开着「自动校对」的，转好以后接着排着整理 → 在整理 → 整理好（transcribe.tidied）或没整理成；
 // 没给「校对」分模型时没整理成、写「先在设置「AI 功能」里…」。详情里点「校对」「重试」：没分模型回 428，还没转好 409。
 // 翻译文字稿（待定第 29 张，translate）：和后台一样问完模型才回话（fakeShell 和推文翻译一起等）——没给「外文翻译」分模型回 428，
@@ -27,7 +27,7 @@ import {
   type TranscriptSegment,
 } from '../transcribeProtocol';
 import { NO_MODEL_STATUS } from '../translateProtocol';
-import { BILI_TOOLS_DOWNLOADING, BILI_TRANSCRIBE_NEED, YOUTUBE_TOOLS_DOWNLOADING, YOUTUBE_TOOLS_NEED_STATUS } from '../youtubeToolsProtocol';
+import { BILI_TRANSCRIBE_NEED, TOOLS_DOWNLOADING, YOUTUBE_TOOLS_NEED_STATUS } from '../youtubeToolsProtocol';
 import type { FakeReply } from './fakePages';
 import { later } from './pace';
 import { FAKE_YOUTUBE_TOOLS_NEED, fakeYouTubeTools, type FakeYouTubeToolsControls } from './fakeYouTubeTools';
@@ -53,7 +53,7 @@ export interface FakeVideoControls {
     /** 假装内存不够：在等谁做完（「建索引」），null 不用等 */
     waitingFor: string | null;
   };
-  /** YouTube 工具（YouTube这条线第 08 张） */
+  /** 视频下载工具（YouTube这条线第 08 张） */
   youtubeTools: FakeYouTubeToolsControls;
 }
 
@@ -146,12 +146,12 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     return typeof video?.file === 'string' ? [video as unknown as WireVideo] : [];
   };
   const tools = fakeYouTubeTools(online);
-  /** 转这个视频要先下工具时后台说的话、那一行写的在等谁；用不着、工具下好了是 null */
-  function missingTools(id: number, video: WireVideo): { need: string; waiting: string } | null {
+  /** 转这个视频要先下工具时后台说的话；用不着、工具下好了是 null */
+  function missingTools(id: number, video: WireVideo): string | null {
     if (tools.ready()) return null;
     const source = hooks.source(id);
-    if (source === 'youtube') return { need: FAKE_YOUTUBE_TOOLS_NEED, waiting: YOUTUBE_TOOLS_DOWNLOADING };
-    return source === 'bili' && video.state !== 'done' ? { need: BILI_TRANSCRIBE_NEED, waiting: BILI_TOOLS_DOWNLOADING } : null;
+    if (source === 'youtube') return FAKE_YOUTUBE_TOOLS_NEED;
+    return source === 'bili' && video.state !== 'done' ? BILI_TRANSCRIBE_NEED : null;
   }
   const controls: FakeVideoControls = {
     youtubeTools: tools.controls,
@@ -172,9 +172,9 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     const video = found(id).find((one) => one.file === file);
     if (!video) return { status: 404, body: { error: `此收藏中已没有此视频：${file}` } };
     const missingTool = missingTools(id, video);
-    if (missingTool && agreed !== true) return { status: YOUTUBE_TOOLS_NEED_STATUS, body: { error: missingTool.need } };
+    if (missingTool && agreed !== true) return { status: YOUTUBE_TOOLS_NEED_STATUS, body: { error: missingTool } };
     controls.transcribe.asked.push({ id, file });
-    return { status: 200, body: { ...(missingTool ? fetchFirst(id, video, missingTool.waiting) : begin(id, video)) } };
+    return { status: 200, body: { ...(missingTool ? fetchFirst(id, video) : begin(id, video)) } };
   }
 
   /** 几条一起转：还没转好的排上（排着、在转的照旧），转好的跳过 */
@@ -184,7 +184,7 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
     if (!Array.isArray(ids) || !ids.length || !ids.every((one) => Number.isInteger(one) && one > 0)) return { status: 400, body: { error: 'ids 要写收藏的编号' } };
     const missing = unset();
     if (missing) return { status: TRANSCRIBE_UNSET_STATUS, body: { error: missing } };
-    const need = (ids as number[]).flatMap((id) => found(id).map((video) => (video.transcript?.state === 'done' ? null : missingTools(id, video)?.need)));
+    const need = (ids as number[]).flatMap((id) => found(id).map((video) => (video.transcript?.state === 'done' ? null : missingTools(id, video))));
     if (need.includes(BILI_TRANSCRIBE_NEED) && agreed !== true) return { status: YOUTUBE_TOOLS_NEED_STATUS, body: { error: BILI_TRANSCRIBE_NEED } };
     controls.transcribe.many.push(ids as number[]);
     let [queued, skipped] = [0, 0];
@@ -192,10 +192,10 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
       for (const video of found(id)) {
         const missingTool = missingTools(id, video);
         // 没有字幕的 YouTube 视频当没有视频
-        if (missingTool?.waiting === YOUTUBE_TOOLS_DOWNLOADING) continue;
+        if (missingTool === FAKE_YOUTUBE_TOOLS_NEED) continue;
         if (video.transcript?.state === 'done') skipped += 1;
         else {
-          if (missingTool) fetchFirst(id, video, missingTool.waiting);
+          if (missingTool) fetchFirst(id, video);
           else begin(id, video);
           queued += 1;
         }
@@ -237,11 +237,11 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
   }
 
   /** 工具没下好（用户答应了先下）：在转、写着在等下工具和下到几成，下好了照常转，没下成就是没转成 */
-  function fetchFirst(id: number, video: WireVideo, who: string): NonNullable<WireVideo['transcript']> {
+  function fetchFirst(id: number, video: WireVideo): NonNullable<WireVideo['transcript']> {
     if (video.transcript?.state === 'queued' || video.transcript?.state === 'running') return video.transcript;
     const before = video.transcript?.state === 'done' ? video.transcript.segments : [];
     const waiting = (progress: number) => {
-      video.transcript = { state: 'running', progress, segments: before, waiting_for: who };
+      video.transcript = { state: 'running', progress, segments: before, waiting_for: TOOLS_DOWNLOADING };
       changed([id]);
     };
     // 和后台一样：先排着、回话（不带 waiting_for，带了详情会说成内存不够在排队），开始做了才写在等下工具
@@ -250,7 +250,7 @@ export function fakeVideo(custom: ReadonlyMap<number, unknown>, changed: (ids: n
       waiting(0);
       void tools.prepare(waiting).then((ready) => {
         if (ready) return void begin(id, video, true);
-        video.transcript = { state: 'failed', progress: 0, error: `YouTube 工具下载失败：${tools.controls.failure ?? '原因未知'}`, segments: before };
+        video.transcript = { state: 'failed', progress: 0, error: `视频下载工具下载失败：${tools.controls.failure ?? '原因未知'}`, segments: before };
         changed([id]);
       });
     }, 0);

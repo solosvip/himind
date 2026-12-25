@@ -90,7 +90,7 @@ struct TestAgent {
                                            sources: sources, localAskers: localAskers, finder: finder, localTools: localTools,
                                            chatgptSecrets: chatgptSecrets, chatgpt: chatgpt, sharingPort: sharingPort, programSecrets: programSecrets,
                                            bundledPlugin: bundledPlugin,
-                                           // YouTube 工具：不给假的就指着连不上的地址（绝不连真的 GitHub）
+                                           // 视频下载工具：不给假的就指着连不上的地址（绝不连真的 GitHub）
                                            youtubeReleases: youtubeTools?.releases ?? YouTubeToolReleases(api: URL(string: "http://127.0.0.1:9")!,
                                                                                                           network: Downloads.offlineNetwork),
                                            liveTrial: liveTrial, coverShot: coverShot,

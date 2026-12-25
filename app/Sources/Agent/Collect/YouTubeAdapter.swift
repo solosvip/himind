@@ -61,7 +61,7 @@ struct YouTubeAdapter: SourceAdapter {
                                                                          title: video.title, place: .youtube))]
     }
 
-    /// 视频不下进资料库，导出时用 YouTube 工具现下（YouTube这条线第 09 张）
+    /// 视频不下进资料库，导出时用视频下载工具现下（YouTube这条线第 09 张）
     func onlineVideo(in raw: JSONValue) -> OnlineVideo? {
         guard let video = try? YouTubeVideo(raw["raw"]) else { return nil }
         return OnlineVideo(page: video.url, embed: YouTubeContents.videoLine, portrait: video.height > video.width)

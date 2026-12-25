@@ -1,6 +1,6 @@
 # 网页检查：导出 YouTube 视频（YouTube这条线第 09 张；browserCheck.sh 拼进来跑，自己开页、用 browserCheck.sh 里的 open_shell 和 $S）。
-# YouTube 的视频不下进资料库，导出时用 YouTube 工具现下：右键「导出 ▸」第一项写「视频」，没有「下载」「删除已下载的」；
-# YouTube 工具没下好时先问一句（和转写时问的一样，按钮写「下载并导出」），取消什么都不导；答应了带上 tools 开始，
+# YouTube 的视频不下进资料库，导出时用视频下载工具现下：右键「导出 ▸」第一项写「视频」，没有「下载」「删除已下载的」；
+# 视频下载工具没下好时先问一句（和转写时问的一样，按钮写「下载并导出」），取消什么都不导；答应了带上 tools 开始，
 # 侧栏底下的任务条写下到几成（先下工具、再下视频），点开那一行写在下什么。假外框照后台的样子回（fakeMediaFiles.ts、fakeExport.ts）。
 # 挑几 p（第 10 张）：「视频」有下一级，列到这条最高那档；1440p、2160p 写「要转格式」，这台 Mac 不能转（后台说 converter 是 false）不列；
 # 挑哪档叫后台导哪档（lines），转格式时点开任务条写「转换视频格式」。
@@ -64,10 +64,10 @@ expect "「视频 ▸」下一级列这条有的几档，最高 720p 就从 720p
 
 # —— 工具没下好：先问一句，取消什么都不导
 ab eval "$Y.X().askTools = true; $pace.hold('export'); $Y.pick('720p', 2); true" >/dev/null
-expect "点「视频」：工具没下好先问「先下载 YouTube 工具？」，写多大、按钮「下载并导出」（防：不问就下 80 MB 的工具）" \
-  "$Y.dialog()?.dataset.tone === 'choice' && $Y.dialog().querySelector('.confirm-title')?.textContent === '先下载 YouTube 工具？' \
+expect "点「视频」：工具没下好先问「先下载视频下载工具？」，写多大、按钮「下载并导出」（防：不问就下 80 MB 的工具）" \
+  "$Y.dialog()?.dataset.tone === 'choice' && $Y.dialog().querySelector('.confirm-title')?.textContent === '先下载视频下载工具？' \
    && /约 80 MB/.test($Y.dialog().textContent) && $Y.dialog().querySelector('[data-answer=yes]')?.textContent === '下载并导出' \
-   && $Y.dialog().querySelector('.confirm-detail')?.textContent === '导出 YouTube 视频前需下载 YouTube 工具。只需下载一次，之后 himind 会自动更新。'"
+   && $Y.dialog().querySelector('.confirm-detail')?.textContent === '导出 YouTube 视频前需下载视频下载工具。只需下载一次，之后 himind 会自动更新。'"
 ab eval "$Y.dialog().querySelector('[data-answer=no]').click(); true" >/dev/null
 expect "点取消：不导、不出提示条、侧栏底下没有在导出（防：取消了还是下了工具、或者报一句导出失败）" \
   "!$Y.dialog() && $Y.X().started.length === 0 && $Y.toasts().length === 0 && $Y.task() === ''"
@@ -80,7 +80,7 @@ expect "下一级开着（检查自己的准备）" "$Y.sub()[0] === '视频'"
 ab eval "$Y.pick('视频', 1); true" >/dev/null
 expect "第三级开着（检查自己的准备）" "$Y.third()[0] === '720p'"
 ab eval "$Y.X().downloading = { what: 'tools', progress: 0.2 }; $Y.pick('720p', 2); true" >/dev/null
-expect "又问一回（取消过不算答应）" "$Y.dialog()?.querySelector('.confirm-title')?.textContent === '先下载 YouTube 工具？'"
+expect "又问一回（取消过不算答应）" "$Y.dialog()?.querySelector('.confirm-title')?.textContent === '先下载视频下载工具？'"
 ab eval "$Y.dialog().querySelector('[data-answer=yes]').click(); true" >/dev/null
 expect "点「下载并导出」：叫后台导这一条的视频、带上答应了先下工具和挑的 720p（防：答应了也不带，后台一直问；挑了 720p 导出 1080p）" \
   "JSON.stringify($Y.X().started) === JSON.stringify([{ ids: [window.__eyId], format: 'media', folder: '/Users/me/Downloads', tools: true, lines: 720 }])"

@@ -44,19 +44,19 @@ export interface TranscribeApi {
   /** 设置存上了就告诉它（存好的样子）；回的是取消。详情去设置的这一路上一直开着、不重开，
    * 「先在设置里选用什么转」靠它跟着变（去设置存好、点「返回」回来就没了） */
   onSaved(listener: (saved: TranscribeSettings) => void): () => void;
-  /** YouTube 工具下好没有（设置「视频转写」那一行，YouTube这条线第 08 张）；act 是点「下载」「检查更新」，开始了就回，进度再问 */
+  /** 视频下载工具下好没有（设置「视频转写」那一行，YouTube这条线第 08 张）；act 是点「下载」「检查更新」，开始了就回，进度再问 */
   tools(): Promise<Result<YouTubeToolsStatus>>;
   toolsAct(action: YouTubeToolsAction): Promise<Result<YouTubeToolsStatus>>;
 }
 
 /** 点「转写」这几条后台说不能开始的（shell.ts 照它回）：没设好用什么转、没给「校对」分模型的出「去设置」（unset），
- * 没下 YouTube 工具的问一句（tools；开始导出时导的里面有 YouTube 视频的也是，YouTube这条线第 09 张；
+ * 没下视频下载工具的问一句（tools；开始导出时导的里面有 YouTube 视频的也是，YouTube这条线第 09 张；
  * 下载、补下载、导出的里面有哔哩哔哩视频的也是，哔哩哔哩这条线第 06 张）；别的是 null */
 const UNSET_TRANSCRIBE: ReadonlySet<string> = new Set([TRANSCRIBE_START_PATH, TRANSCRIBE_MANY_PATH, TRANSCRIBE_TIDY_PATH]);
 const ASK_TOOLS: ReadonlySet<string> = new Set([TRANSCRIBE_START_PATH, TRANSCRIBE_MANY_PATH, EXPORT_START_PATH, MEDIA_DOWNLOAD_PATH, BACKFILL_START_PATH]);
 export function transcribeRefused(path: string, status: number, error: string | null): Result<never> | null {
   if (status === TRANSCRIBE_UNSET_STATUS && UNSET_TRANSCRIBE.has(path)) return { ok: false, reason: 'unset', message: error ?? TRANSCRIBE_UNSET };
-  if (status === YOUTUBE_TOOLS_NEED_STATUS && ASK_TOOLS.has(path)) return { ok: false, reason: 'tools', message: error ?? '要先下载 YouTube 工具' };
+  if (status === YOUTUBE_TOOLS_NEED_STATUS && ASK_TOOLS.has(path)) return { ok: false, reason: 'tools', message: error ?? '要先下载视频下载工具' };
   return null;
 }
 
@@ -83,7 +83,7 @@ export function transcribeApi({ get, send }: TranscribeWire): TranscribeApi {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    tools: () => get(YOUTUBE_TOOLS_PATH, [], parseYouTubeTools, 'YouTube 工具的状态'),
-    toolsAct: (action) => send('POST', YOUTUBE_TOOLS_PATH, youtubeToolsActionBody(action), parseYouTubeTools, 'YouTube 工具的状态'),
+    tools: () => get(YOUTUBE_TOOLS_PATH, [], parseYouTubeTools, '视频下载工具的状态'),
+    toolsAct: (action) => send('POST', YOUTUBE_TOOLS_PATH, youtubeToolsActionBody(action), parseYouTubeTools, '视频下载工具的状态'),
   };
 }

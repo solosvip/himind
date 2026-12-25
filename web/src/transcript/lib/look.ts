@@ -5,8 +5,8 @@
 // 在转时转完了几段才写几成：一段还没转完（短视频只有一段）不写「0%」，免得看着像卡住了。
 // 本机模型因为内存不够两个本地模型一起跑、排着的（后台写了 waitingFor，本地模型统一管理第 03 张），排着、在转都画成排着；
 // 先照新的版本单补装库的（updating，第 02 张）也画成排着；给按意思搜让路的（在等「搜索」，第 04 张）写让搜索先用、搜完接着转。
-// 声音要临时下、先下工具的（没有字幕的 YouTube 视频在等「下载 YouTube 工具」，YouTube这条线第 08 张；没下到本机的哔哩哔哩视频在等
-// 「下载视频下载工具」，哔哩哔哩这条线第 08 张）画成在做，写下到几成。
+// 声音要临时下、先下工具的（没有字幕的 YouTube 视频，YouTube这条线第 08 张；没下到本机的哔哩哔哩视频，哔哩哔哩这条线第 08 张；
+// 在等「下载视频下载工具」）画成在做，写下到几成。
 // 卡片里整理稿那一页的整理到哪了（第 05 张）在 tidyLook；卡片底下那行小字写谁转的、谁整理的在 modelsLine。
 import { waitsForTools, type Transcript, type TranscriptModels, type TranscriptTidying } from '../../bridge';
 import type { DotState } from '../../parts';

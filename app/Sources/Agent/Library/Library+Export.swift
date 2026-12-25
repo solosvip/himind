@@ -15,7 +15,7 @@ extension Library {
             let remote: String
             /// 下的时候原网站已经说没有了（404、410）：不再去要，直接算拿不到
             let gone: Bool
-            /// 不下进资料库的 YouTube 视频（YouTube这条线第 09 张）：remote 是视频页，用 YouTube 工具现下（YouTubeVideoFile）
+            /// 不下进资料库的 YouTube 视频（YouTube这条线第 09 张）：remote 是视频页，用视频下载工具现下（YouTubeVideoFile）
             var online = false
             /// 现下的那个视频是竖着的：挑几 p 照宽算（第 10 张）
             var portrait = false

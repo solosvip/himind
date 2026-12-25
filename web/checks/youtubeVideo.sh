@@ -1,7 +1,7 @@
 # 网页检查：YouTube 视频的详情（YouTube这条线第 05 张）；browserCheck.sh 拼进来跑，自己开页、用 browserCheck.sh 里的 open_shell 和 $S。
 # 这两条是作者不许在别处放的（后台不给嵌着放的地址；能嵌着放的在 media.sh 里看）：放的地址是空的，播放区放封面，点了交给浏览器放；
 # 文字稿是存下的字幕，底下小字写是哪种字幕、不写「转写：」；点时间线里的时间交给浏览器、从那一秒放。
-# 没有字幕的出「转写」（第 08 张）：头一回点先问要不要下载 YouTube 工具，取消不下；答应了胶囊写下到几成，下好接着转；下好以后别的直接转。
+# 没有字幕的出「转写」（第 08 张）：头一回点先问要不要下载视频下载工具，取消不下；答应了胶囊写下到几成，下好接着转；下好以后别的直接转。
 # 第三条能嵌着放、字幕很长：看文字稿跟着放到哪亮、跟着滚、自己滚过就停、「回到正在说的」（2026-12-17 用户在问答台定）。
 # 等后台回话才画出来的一律用 expect。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
@@ -97,7 +97,7 @@ ab eval "$Y.card(12000004).click()" >/dev/null
 expect "简介是中文的（新原型那条「I built a menu bar app…」）：有数字那一行、没有「翻译」（防：后台不带「能翻」时整份详情不认，数字那一行跟着没了）" \
   "$Y.d('.vd-title')?.textContent === 'I built a menu bar app in one weekend with AI' && !!$Y.d('.vd-counts') && !$Y.d('.video-detail > .td-translate')"
 
-# —— 没有字幕的转写（第 08 张；2026-12-17 用户在问答台定：YouTube 工具不打进安装包，要用时先问一句再下）
+# —— 没有字幕的转写（第 08 张；2026-12-17 用户在问答台定：视频下载工具不打进安装包，要用时先问一句再下）
 ab eval "Object.assign(window.__fakeShell.settings.transcribe, { engine: 'online', url: 'https://api.openai.com/v1', model: 'whisper-1', key: 'sk-good' });
   $pace.hold('youtubeTools'); $pace.step('youtubeTools'); $pace.step('youtubeTools'); // 停在下到 70% 那一截
   window.__yvNone2 = $Y.add('fakeVid0004', 'Another video without captions', null); $Y.card(window.__yvNone).click()" >/dev/null
@@ -105,18 +105,18 @@ expect "没有字幕的：文字稿下面是「转写」胶囊，和别的平台
   "$Y.sec()?.dataset.transcript === 'none' && $Y.cap()?.textContent === '转写'"
 ab eval "$Y.cap().click(); true" >/dev/null
 expect "头一回点「转写」先问一句：蓝的选择框，写多大、只下一次，按钮「取消」「下载并转写」（防：不问就下 80 MB；红框像要删东西）" \
-  "$Y.dialog()?.dataset.tone === 'choice' && $Y.dialog().querySelector('.confirm-title')?.textContent === '先下载 YouTube 工具？' \
+  "$Y.dialog()?.dataset.tone === 'choice' && $Y.dialog().querySelector('.confirm-title')?.textContent === '先下载视频下载工具？' \
    && /约 80 MB/.test($Y.dialog().textContent) && $Y.dialog().querySelector('[data-answer=no]')?.textContent === '取消' \
-   && $Y.dialog().querySelector('.confirm-detail')?.textContent === '此视频没有字幕，转写前需下载 YouTube 工具。只需下载一次，之后 himind 会自动更新。' \
+   && $Y.dialog().querySelector('.confirm-detail')?.textContent === '此视频没有字幕，转写前需下载视频下载工具。只需下载一次，之后 himind 会自动更新。' \
    && $Y.dialog().querySelector('[data-answer=yes]')?.textContent === '下载并转写'"
 ab eval "$Y.dialog().querySelector('[data-answer=no]').click(); true" >/dev/null
 expect "点「取消」：框收起，不下工具、不转，胶囊还是「转写」（防：取消了也照样下）" \
   "!$Y.dialog() && !window.__fakeShell.video.transcribe.asked.some((one) => one.file === 'fakeVid0002') && $Y.cap()?.textContent === '转写'"
 ab eval "$Y.cap().click(); true" >/dev/null
-expect "再点「转写」又问（取消过不算答应）" "$Y.dialog()?.querySelector('.confirm-title')?.textContent === '先下载 YouTube 工具？'"
+expect "再点「转写」又问（取消过不算答应）" "$Y.dialog()?.querySelector('.confirm-title')?.textContent === '先下载视频下载工具？'"
 ab eval "$Y.dialog().querySelector('[data-answer=yes]').click(); true" >/dev/null
 expect "点「下载并转写」：胶囊是在做、写下到几成，悬停说明写只下一次、下完自动转（防：看不出在等什么，以为卡住了）" \
-  "$Y.cap()?.textContent === '正在下载 YouTube 工具 70%' && $Y.cap().title === '只需下载一次，下载完成后自动开始转写' && !!$Y.cap().querySelector('.vt-dot')"
+  "$Y.cap()?.textContent === '正在下载视频下载工具 70%' && $Y.cap().title === '只需下载一次，下载完成后自动开始转写' && !!$Y.cap().querySelector('.vt-dot')"
 ab eval "$pace.release('youtubeTools')" >/dev/null
 expect "下好了接着转：转好的文字稿照常出来（防：下完工具停住不转）" "!$Y.cap() && $Y.lines().length > 0"
 ab eval "$Y.card(window.__yvNone2).click()" >/dev/null

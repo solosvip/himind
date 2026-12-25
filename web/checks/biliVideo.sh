@@ -140,7 +140,7 @@ check "那一句在「转写」下面 8，左边和它对齐（防：贴着按�
     return (Math.abs(got[0] - 8) < 0.6 && Math.abs(got[1]) < 0.6) || JSON.stringify(got); })()"
 
 ab eval "$pace.hold('youtubeTools'); $pace.step('youtubeTools'); $pace.step('youtubeTools'); $B.cap().click()" >/dev/null
-expect "没下到本机、工具没下过，点「转写」先问，说的是哔哩哔哩（防：说成 YouTube 工具；说此视频没有字幕，其实是没登录）" \
+expect "没下到本机、工具没下过，点「转写」先问，说的是哔哩哔哩（防：说此视频没有字幕，其实是没登录）" \
   "$B.dialog()?.querySelector('.confirm-title')?.textContent === '先下载视频下载工具？' \
    && $B.dialog().querySelector('.confirm-detail')?.textContent === '转写哔哩哔哩视频前需下载视频下载工具。只需下载一次，之后 himind 会自动更新。' \
    && $B.dialog().querySelector('[data-answer=yes]')?.textContent === '下载并转写'"

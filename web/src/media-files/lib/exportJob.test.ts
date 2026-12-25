@@ -5,7 +5,7 @@ import type { ExportPlace, ExportState, ExportVideo, PlaceAsk, Result, Settings,
 
 type Toast = { message: string; actions: { label: string; onClick(): void }[] };
 const toasts: Toast[] = [];
-/** 问过的（先下载 YouTube 工具？）和这回点哪个 */
+/** 问过的（先下载视频下载工具？）和这回点哪个 */
 const asks: string[] = [];
 let agree = true;
 vi.mock('../../parts', () => ({
@@ -20,7 +20,7 @@ function fakeShell(folder: string) {
   let remote: ExportState = idle;
   let answer: ExportPlace | null = { path: '/Users/me/Downloads', downloads: true, fellBack: false };
   let refuse: Result<never> | null = null;
-  /** YouTube 工具没下好：没带 tools 的开始不了（YouTube这条线第 09 张） */
+  /** 视频下载工具没下好：没带 tools 的开始不了（YouTube这条线第 09 张） */
   let needTools = false;
   const asked: PlaceAsk[] = [];
   const started: { ids: readonly number[]; format: string; folder: string; video?: ExportVideo; tools?: true }[] = [];
@@ -36,7 +36,7 @@ function fakeShell(folder: string) {
       },
       start: async (ids: readonly number[], format: string, folder: string, video?: ExportVideo, tools?: boolean): Promise<Result<ExportState>> => {
         if (refuse) return refuse;
-        if (needTools && !tools) return { ok: false, reason: 'tools', message: '导出 YouTube 视频要先下载 YouTube 工具' };
+        if (needTools && !tools) return { ok: false, reason: 'tools', message: '导出 YouTube 视频要先下载视频下载工具' };
         started.push({ ids, format, folder, ...(video ? { video } : {}), ...(tools ? { tools: true as const } : {}) });
         remote = { ...idle, phase: 'running', format: format as ExportState['format'], folder, total: ids.length };
         return { ok: true, value: remote };
@@ -160,7 +160,7 @@ test('导的里面有 YouTube 视频、工具没下（YouTube这条线第 09 张
   agree = false;
   job.exportItems([{ id: 7 }], 'media');
   await vi.advanceTimersByTimeAsync(0);
-  expect(asks).toEqual(['先下载 YouTube 工具？']);
+  expect(asks).toEqual(['先下载视频下载工具？']);
   expect(fake.started).toEqual([]);
   expect(toasts).toEqual([]);
 

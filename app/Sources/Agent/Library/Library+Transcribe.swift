@@ -64,7 +64,7 @@ extension Library {
 
     /// 几条一起转（列表多选「更多 → 转写」）：这几条里还没转好的视频都排上（已经排着、在转的照旧），转好了的跳过；
     /// 没有这一条了、这个来源没有视频、只存了链接、原始数据没了的当没有视频
-    /// youtube：YouTube 工具下好了（没下好的不在这里替用户下：没有字幕的 YouTube 视频当没有视频；YouTube这条线第 08 张）。
+    /// youtube：视频下载工具下好了（没下好的不在这里替用户下：没有字幕的 YouTube 视频当没有视频；YouTube这条线第 08 张）。
     /// 哔哩哔哩的在排之前就问过了（biliSpeechToFetch）
     func enqueueTranscriptions(_ ids: [Int64], youtube: Bool) throws -> TranscribeAPI.Queued {
         var queued = 0, skipped = 0, touched: [Int64] = []
@@ -140,7 +140,7 @@ extension Library {
         case local(URL)
         /// 没下：原网站最小的一档的地址（只为转文字临时拿一份）
         case remote(String)
-        /// 没有字幕的 YouTube 视频：视频页的地址，用 YouTube 工具临时下声音（YouTubeAudio，YouTube这条线第 08 张）
+        /// 没有字幕的 YouTube 视频：视频页的地址，用视频下载工具临时下声音（YouTubeAudio，YouTube这条线第 08 张）
         case youtube(String)
         /// 没下到本机的哔哩哔哩视频：临时下这一集的声音（BiliVideoFile.sound，哔哩哔哩这条线第 08 张）；seconds 是页面上写的多长
         case bili(BiliPart, seconds: Int?)

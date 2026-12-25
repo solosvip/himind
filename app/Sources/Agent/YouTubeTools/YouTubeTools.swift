@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-// YouTube 工具（YouTube这条线第 08 张，Shared 的 YouTubeToolsAPI）：没有字幕的 YouTube 视频转文字前，下这条声音要的两样——yt-dlp 和 Deno。
+// 视频下载工具（YouTube这条线第 08 张，Shared 的 YouTubeToolsAPI）：没有字幕的 YouTube 视频转文字前，下这条声音要的两样——yt-dlp 和 Deno。
 // 放在资料库「运行环境/YouTube 工具」：yt-dlp、deno 两个程序和 版本.json（两样各是哪一版、上回看新版是什么时候）。运行环境不跟着备份走，丢了再下。
 // 不打进安装包，头一回要用时才下（用户点「转写」、答应了先下）；以后每周看一回 GitHub 上有没有新版，有就自己换上（2026-12-17 用户定）：
 // 不另开定时，要用时上回看新版已经过了一周就在后台看一回、这回先用手上的（不用就不连 GitHub）；yt-dlp 下不了时也看一回（YouTubeAudio）。
@@ -139,11 +139,11 @@ actor YouTubeTools {
                 return paths
             } catch {
                 let reason = (error as? Rejection)?.message ?? "\(error)"
-                AgentLog.write("YouTube 工具\(update ? "换新版" : "下载")没成：\(error)")
+                AgentLog.write("视频下载工具\(update ? "换新版" : "下载")没成：\(error)")
                 settle(reason)
                 // 换新版没成：旧的照样用
                 if update, let paths = installedPaths() { return paths }
-                throw Rejection(status: 502, message: "YouTube 工具下载失败：\(reason)")
+                throw Rejection(status: 502, message: "视频下载工具下载失败：\(reason)")
             }
         }
         job = task

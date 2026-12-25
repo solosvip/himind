@@ -5,7 +5,7 @@ import Shared
 // （图片照资料库的画质转成 WebP，动图、视频原样），拿不到的数一下、MD 和 HTML 里写原地址。资料库里一个字节不碰。
 // 先写进旁边一个藏起来的文件夹，全写完才改成正式的名字：取消、出错时删掉它，选的文件夹里不留半截。
 // 导出一个视频的一档（下载与导出第 04 张）也在这里：存好的正是这一档的原样拷，不是的从 X 取；同样先写成藏起来的文件，写完才改名。
-// YouTube 的视频（YouTube这条线第 09 张）用 YouTube 工具现下（YouTubeVideoFile），不经「慢慢下」的队伍（一条最多一个、一条条导）；
+// YouTube 的视频（YouTube这条线第 09 张）用视频下载工具现下（YouTubeVideoFile），不经「慢慢下」的队伍（一条最多一个、一条条导）；
 // 没下成的：只导图片视频的（菜单「导出 ▸ 视频」）这条算没导成、说清原因，MD、HTML 的照别的文件算拿不到、留视频页的地址。
 struct ExportWriter: Sendable {
     private let fetcher: MediaFetcher
@@ -139,7 +139,7 @@ struct ExportWriter: Sendable {
         throw Rejection(status: 409, message: "「\(name)」同名的\(ending.isEmpty ? "文件夹" : "文件")过多，请导出到其他文件夹")
     }
 
-    /// YouTube 的视频用 YouTube 工具现下到 target；没下成扔为什么（要登录、视频没了……），取消扔 CancellationError
+    /// YouTube 的视频用视频下载工具现下到 target；没下成扔为什么（要登录、视频没了……），取消扔 CancellationError
     private func fetchOnline(_ file: Library.ExportPlan.File, lines: Int?, to target: URL, step: @escaping @Sendable (ExportAPI.Step) -> Void) async throws {
         guard let youtube else { throw Rejection(status: 501, message: "这一版 himind 导不了 YouTube 视频") }
         try await youtube.fetch(file.remote, lines: lines, portrait: file.portrait, to: target, step: step)

@@ -4,7 +4,7 @@
 // 导好的在访达里显示：外框只认这次 place 给过的导出文件夹里面的。字段名在线上用下划线；有一处读不懂就整个算读不懂。
 // place 是外框自己的事（弹面板、看文件夹还在不在），不经后台：设置里不问的照记着的文件夹，找不到了退回「下载」；问的弹面板。
 // 导出一个视频的一档（下载与导出第 04 张）也是这几条路：format 是 video，带上 video（哪个视频、哪一档、导成什么名字），导成一个 MP4。
-// 导的里面有 YouTube 视频（YouTube这条线第 09 张）、YouTube 工具还没下好时，开始回 412（桥认成 reason tools），答应了带 tools 再开始一回；
+// 导的里面有 YouTube 视频（YouTube这条线第 09 张）、视频下载工具还没下好时，开始回 412（桥认成 reason tools），答应了带 tools 再开始一回；
 // 现下的时候 step 写在下什么（tools 先下工具、video 下视频）、到几成。
 import { isCount, isFields, type Outgoing } from './protocol';
 import { parseSaved } from './saveProtocol';
@@ -43,7 +43,7 @@ export interface ExportState {
 }
 
 export const EXPORT_STEPS = ['tools', 'video', 'convert'] as const;
-/** 导一条时现下的：先下 YouTube 工具（tools）、下 YouTube 视频（video）、挑了 1080p 以上的转格式（convert，YouTube这条线第 10 张） */
+/** 导一条时现下的：先下视频下载工具（tools）、下 YouTube 视频（video）、挑了 1080p 以上的转格式（convert，YouTube这条线第 10 张） */
 export interface ExportStep {
   what: (typeof EXPORT_STEPS)[number];
   progress: number;
@@ -78,7 +78,7 @@ export interface ExportApi {
   state(): Promise<Result<ExportState>>;
   /** 导出放哪：点了取消是 null */
   place(how: PlaceAsk): Promise<Result<ExportPlace | null>>;
-  /** format 是 video 时带上 video、ids 只写一条；tools 是用户答应了先下 YouTube 工具 */
+  /** format 是 video 时带上 video、ids 只写一条；tools 是用户答应了先下视频下载工具 */
   /** lines：现下的 YouTube 视频要几 p（「导出 ▸ 视频 ▸」下一级挑的，YouTube这条线第 10 张）；不写后台照 1080 */
   start(ids: readonly number[], format: ExportFormat, folder: string, video?: ExportVideo, tools?: boolean, lines?: number): Promise<Result<ExportState>>;
   cancel(): Promise<Result<ExportState>>;
