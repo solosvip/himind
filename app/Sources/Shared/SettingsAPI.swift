@@ -167,6 +167,8 @@ public enum SettingsAPI {
         public var youtubeAutoSave: Bool
         /// 哔哩哔哩自动保存（哔哩哔哩这条线第 10 张）：开着时插件在 Chrome 里一打开哔哩哔哩的视频、动态、专栏就存（自动连播到的下一个也存），封面上路过的不存；默认关
         public var biliAutoSave: Bool
+        /// Instagram 自动保存（Instagram这条线第 06 张）：开着时插件在 Chrome 里一点开 Instagram 的帖子就存（短视频往下刷，刷到的每一条都存），首页刷过去的不存；默认关
+        public var insAutoSave: Bool
         /// 普通网页右下角的小圆钮出不出现（网页这条线第 04 张），默认出现；webDotHidden 是在网页上右键关掉了的那几个网站（域名），后关的在前
         public var webDot: Bool
         public var webDotHidden: [String]
@@ -177,8 +179,8 @@ public enum SettingsAPI {
                     mediaDownload: MediaDownload = MediaDownload(enabled: false, sources: []), mediaSources: [MediaSource] = [], advanced: Bool = false,
                     shortcuts: [String: String] = [:], exportAsk: Bool = false, exportFolder: String = "", wechatLook: String = SettingsAPI.defaultWechatLook,
                     wechatAutoSave: Bool = false, inboxTweetAutoSave: Bool = false, xhsAutoSave: Bool = false, douyinAutoSave: Bool = false,
-                    redditAutoSave: Bool = false, youtubeAutoSave: Bool = false, biliAutoSave: Bool = false, webDot: Bool = true,
-                    webDotHidden: [String] = [], photoFiling: Bool = true) {
+                    redditAutoSave: Bool = false, youtubeAutoSave: Bool = false, biliAutoSave: Bool = false, insAutoSave: Bool = false,
+                    webDot: Bool = true, webDotHidden: [String] = [], photoFiling: Bool = true) {
             self.imageQuality = imageQuality
             imageQualityMin = SettingsAPI.imageQualities.lowerBound
             imageQualityMax = SettingsAPI.imageQualities.upperBound
@@ -199,6 +201,7 @@ public enum SettingsAPI {
             self.redditAutoSave = redditAutoSave
             self.youtubeAutoSave = youtubeAutoSave
             self.biliAutoSave = biliAutoSave
+            self.insAutoSave = insAutoSave
             self.webDot = webDot
             self.webDotHidden = webDotHidden
             self.photoFiling = photoFiling
@@ -220,7 +223,7 @@ public enum SettingsAPI {
         public var exportFolder: String?
         /// 公众号列表怎么排（wechatLooks）
         public var wechatLook: String?
-        /// 公众号自动保存、收件箱里的推文自动保存、小红书自动保存、抖音自动保存、Reddit 自动保存、YouTube 自动保存、哔哩哔哩自动保存
+        /// 公众号自动保存、收件箱里的推文自动保存、小红书自动保存、抖音自动保存、Reddit 自动保存、YouTube 自动保存、哔哩哔哩自动保存、Instagram 自动保存
         public var wechatAutoSave: Bool?
         public var inboxTweetAutoSave: Bool?
         public var xhsAutoSave: Bool?
@@ -228,6 +231,7 @@ public enum SettingsAPI {
         public var redditAutoSave: Bool?
         public var youtubeAutoSave: Bool?
         public var biliAutoSave: Bool?
+        public var insAutoSave: Bool?
         /// 普通网页的小圆钮出不出现；webDotRestore 是要恢复的那一个网站。不整个换掉名单：设置页开着时网页上又关了一个，换掉会把它丢了
         public var webDot: Bool?
         public var webDotRestore: String?
@@ -236,8 +240,8 @@ public enum SettingsAPI {
         public init(imageQuality: Int? = nil, paper: String? = nil, paperAlpha: [String: Int]? = nil, mediaDownload: MediaDownload? = nil, advanced: Bool? = nil,
                     shortcuts: [String: String]? = nil, exportAsk: Bool? = nil, exportFolder: String? = nil, wechatLook: String? = nil,
                     wechatAutoSave: Bool? = nil, inboxTweetAutoSave: Bool? = nil, xhsAutoSave: Bool? = nil, douyinAutoSave: Bool? = nil,
-                    redditAutoSave: Bool? = nil, youtubeAutoSave: Bool? = nil, biliAutoSave: Bool? = nil, webDot: Bool? = nil,
-                    webDotRestore: String? = nil, photoFiling: Bool? = nil) {
+                    redditAutoSave: Bool? = nil, youtubeAutoSave: Bool? = nil, biliAutoSave: Bool? = nil, insAutoSave: Bool? = nil,
+                    webDot: Bool? = nil, webDotRestore: String? = nil, photoFiling: Bool? = nil) {
             self.imageQuality = imageQuality
             self.paper = paper
             self.paperAlpha = paperAlpha
@@ -254,6 +258,7 @@ public enum SettingsAPI {
             self.redditAutoSave = redditAutoSave
             self.youtubeAutoSave = youtubeAutoSave
             self.biliAutoSave = biliAutoSave
+            self.insAutoSave = insAutoSave
             self.webDot = webDot
             self.webDotRestore = webDotRestore
             self.photoFiling = photoFiling

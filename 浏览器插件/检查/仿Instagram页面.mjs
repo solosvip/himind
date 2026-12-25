@@ -2,7 +2,7 @@
 // 检查用的仿 Instagram 页面（127.0.0.1:<端口>，端口由 跑检查.sh 挑一个空着的传进来）：帖子和评论照 仿Instagram数据.mjs（结构照真页面，内容是编的）。
 // 和真的一样，页面自己用 fetch、XMLHttpRequest 去要数据（插件只在这些请求回来时看一眼），第一屏写在页面里：
 //   /                      首页：两条帖子、一条广告、一块没有编号的推荐，每条底下那一排是网格；点「评论」盖上点开的那一层，换网址、不重新载入
-//   /p/<编号>/             单独的帖子页：数据写在页面里；下面有一格「更多帖子」
+//   /p/<编号>/             单独的帖子页：数据写在页面里；下面有一格「更多帖子」；DmadeLat010 那一条的评论晚一会儿才要来
 //   /reels/<编号>/         整屏上下刷：两条同时摆着，右边各有一列；按向下键滚到下一条、换网址
 //   /madeup_harbor/        作者主页：一格一格的，第二格网页手里只有封面
 // 几种按钮条的大小照 2026-12-24 在登录以后的真页面上量的。左边那一列网站自己的图标、评论右边 12 的「赞」是用来看插件会不会认错的。
@@ -41,6 +41,7 @@ const POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src
 
 const CODES = {
   series: fake.seriesCode, single: fake.photoCode, ad: fake.adCode, reel: fake.reelCode, next: fake.nextReelCode, grid: fake.gridCode, thin: fake.thinCode,
+  late: fake.lateCode,
 };
 
 // 页面自己的脚本：要数据、画页面、换网址、往下刷
@@ -82,6 +83,7 @@ const PAGE_SCRIPT = `(() => {
       document.body.innerHTML = nav + '<main>' + [CODES.series, CODES.ad, '', CODES.single].map(post).join('') + '</main>';
     } else if (kind === 'p') {
       document.body.insertAdjacentHTML('beforeend', nav + '<main><div class="pic"></div>' + row() + '<div class="tiles">' + tile(CODES.grid) + '</div></main>');
+      if (code === CODES.late) setTimeout(() => get('MadeCommentsQuery', { media_id: '7000000000000000090' }), 700);
     } else if (kind === 'reels') {
       await get('MadeReelsQuery');
       document.body.innerHTML = nav + '<div class="reels">' + [CODES.reel, CODES.next].map(slide).join('') + '</div>';
@@ -117,7 +119,7 @@ function page(written) {
 <body>${data}<script src="/page.js"></script></body></html>`;
 }
 
-const POSTS = { [fake.seriesCode]: fake.series, [fake.photoCode]: fake.single };
+const POSTS = { [fake.seriesCode]: fake.series, [fake.photoCode]: fake.single, [fake.lateCode]: fake.late };
 const ANSWERS = {
   MadeFeedQuery: () => fake.feed,
   MadePostQuery: ({ shortcode }) => fake.one(POSTS[shortcode]),
@@ -141,7 +143,8 @@ createServer(async (request, response) => {
     return send("text/javascript", JSON.stringify(ANSWERS[form.get("fb_api_req_friendly_name")](JSON.parse(form.get("variables")))));
   }
   const code = /^\/p\/([^/]+)\/$/.exec(url.pathname)?.[1];
-  if (code) return send("text/html", page(POSTS[code] ? fake.embedded(POSTS[code], fake.comment("21", "写在页面里的评论")) : null));
+  const said = code === fake.lateCode ? [] : [fake.comment("21", "写在页面里的评论")];
+  if (code) return send("text/html", page(POSTS[code] ? fake.embedded(POSTS[code], ...said) : null));
   if (url.pathname === "/" || url.pathname === "/madeup_harbor/" || url.pathname.startsWith("/reels/")) return send("text/html", page());
   response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
   response.end("没有这一页");

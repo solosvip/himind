@@ -2078,6 +2078,7 @@
     "reddit_auto_save": true,
     "youtube_auto_save": true,
     "bili_auto_save": true,
+    "ins_auto_save": true,
     "web_dot": false,
     "web_dot_hidden": ["juejin.cn", "sspai.com"],
     "photo_filing": false,

@@ -3,7 +3,7 @@ import { autoKeyOf, listedSources, sourceDesc } from './sourceTable';
 
 const off = {
   wechatAutoSave: false, xhsAutoSave: false, douyinAutoSave: false, redditAutoSave: false, youtubeAutoSave: false, biliAutoSave: false,
-  inboxTweetAutoSave: false, mediaDownload: { enabled: false, images: ['ins'], videos: [] },
+  insAutoSave: false, inboxTweetAutoSave: false, mediaDownload: { enabled: false, images: ['ins'], videos: [] },
 };
 
 describe('收集页那张总表', () => {
@@ -24,6 +24,11 @@ describe('收集页那张总表', () => {
 
   it('Instagram 那一行说为什么要下载，照它现在的勾写（防：只写存些什么，几天后图没了才知道要下载）', () => {
     expect(sourceDesc('ins', off)).toBe('视频地址几天后失效，届时无法播放');
+    // 打开就存开着：没勾全的两件都要说；都勾着的只说会存到哪些
+    const all = { enabled: false, images: ['ins'], videos: ['ins'] };
+    expect(sourceDesc('ins', { ...off, mediaDownload: all })).toBe('图片和视频的地址几天后失效，不下载则届时无法查看');
+    expect(sourceDesc('ins', { ...off, insAutoSave: true, mediaDownload: all })).toBe('短视频里刷到的每一条都会保存，首页浏览过的不会');
+    expect(sourceDesc('ins', { ...off, insAutoSave: true })).toBe('视频地址几天后失效，届时无法播放；短视频里刷到的每一条都会保存，首页浏览过的不会');
   });
 
   it('名单里没有、还不能存的来源不列（防：设置里多出一行，网页上却没有按钮）；接上的都列，Instagram 也在', () => {

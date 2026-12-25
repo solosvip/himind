@@ -1,6 +1,6 @@
 # 11 — GitHub 的首页照 HiGitHub 重做
 
-Status: 待验收（v0.4.802）
+Status: 已完成（v0.4.802）
 Blocked by: 06、08
 来源：规格 `.scratch/GitHub这条线/spec.md`「整套搬」（2026-12-25 用户定）
 

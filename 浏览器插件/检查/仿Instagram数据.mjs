@@ -9,6 +9,7 @@ export const gridCode = "DmadeGri006"; // 作者主页的格子，网页手里�
 export const thinCode = "DmadeGri007"; // 作者主页的格子，网页手里只有封面
 export const storyCode = "DmadeSto008";
 export const goneCode = "DmadeGon009"; // 打开了却什么都没拿到
+export const lateCode = "DmadeLat010"; // 单独打开的：帖子写在页面里，评论晚一会儿才到
 export const author = { pk: "50000000001", username: "madeup_harbor", full_name: "虚构的港口" };
 const HOST = "https://scontent-xyz1-1.cdninstagram.com";
 
@@ -48,6 +49,7 @@ export const ad = post(adCode, photo("7000000000000000030"), { user: person({ pk
 export const story = post(storyCode, photo("7000000000000000080"), { product_type: "story" });
 export const reel = post(reelCode, video("7000000000000000040"), { has_audio: true, play_count: 56000 });
 export const nextReel = post(nextReelCode, video("7000000000000000050"), { has_audio: true });
+export const late = post(lateCode, photo("7000000000000000090"));
 export const grid = post(gridCode, photo("7000000000000000060"));
 /** 作者主页的格子有的只给封面、编号和数字，没有正文和发布时间 */
 export const thin = { pk: "7000000000000000070", code: thinCode, media_type: 2, image_versions2: grid.image_versions2, like_count: 9, user: { pk: author.pk } };

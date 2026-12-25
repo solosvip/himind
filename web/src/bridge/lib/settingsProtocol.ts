@@ -48,6 +48,8 @@ export interface Settings {
   youtubeAutoSave: boolean;
   /** 哔哩哔哩自动保存（哔哩哔哩这条线第 10 张）：开着时一打开视频、动态、专栏就存，自动连播到的也存，封面上路过的不存。旧后台不写算关 */
   biliAutoSave: boolean;
+  /** Instagram 自动保存（Instagram这条线第 06 张）：开着时一点开帖子、短视频刷到一条就存。旧后台不写算关 */
+  insAutoSave: boolean;
   /** 普通网页右下角的小圆钮出不出现（网页这条线第 04 张）；webDotHidden 是在网页上右键关掉了的网站（域名），后关的在前。旧后台不写算出现、没关过 */
   webDot: boolean;
   webDotHidden: string[];
@@ -96,6 +98,7 @@ export interface SettingsChange {
   redditAutoSave?: boolean;
   youtubeAutoSave?: boolean;
   biliAutoSave?: boolean;
+  insAutoSave?: boolean;
   webDot?: boolean;
   /** 要恢复小圆钮的那一个网站（域名） */
   webDotRestore?: string;
@@ -173,15 +176,17 @@ export function parseSettings(body: unknown): Settings | null {
   if (wechatLook !== 'rows' && wechatLook !== 'cards') return null;
   const { wechat_auto_save: wechatAutoSave = false, inbox_tweet_auto_save: inboxTweetAutoSave = false, xhs_auto_save: xhsAutoSave = false } = body;
   const { douyin_auto_save: douyinAutoSave = false, reddit_auto_save: redditAutoSave = false, youtube_auto_save: youtubeAutoSave = false } = body;
-  const { bili_auto_save: biliAutoSave = false, web_dot: webDot = true, web_dot_hidden: webDotHidden = [], photo_filing: photoFiling = true } = body;
+  const { bili_auto_save: biliAutoSave = false, ins_auto_save: insAutoSave = false } = body;
+  const { web_dot: webDot = true, web_dot_hidden: webDotHidden = [], photo_filing: photoFiling = true } = body;
   if (typeof wechatAutoSave !== 'boolean' || typeof inboxTweetAutoSave !== 'boolean' || typeof xhsAutoSave !== 'boolean') return null;
   if (typeof douyinAutoSave !== 'boolean' || typeof redditAutoSave !== 'boolean' || typeof youtubeAutoSave !== 'boolean') return null;
-  if (typeof biliAutoSave !== 'boolean' || typeof webDot !== 'boolean' || !isTexts(webDotHidden) || typeof photoFiling !== 'boolean') return null;
+  if (typeof biliAutoSave !== 'boolean' || typeof insAutoSave !== 'boolean') return null;
+  if (typeof webDot !== 'boolean' || !isTexts(webDotHidden) || typeof photoFiling !== 'boolean') return null;
   return {
     imageQuality: quality, imageQualityMin: min, imageQualityMax: max, imageRatios: ratios,
     paper, paperAlpha: { ...(alphas as Record<string, number>) }, mediaDownload, mediaSources, advanced, shortcuts: { ...(shortcuts as Record<string, string>) },
     exportAsk, exportFolder, wechatLook, wechatAutoSave, inboxTweetAutoSave, xhsAutoSave, douyinAutoSave, redditAutoSave, youtubeAutoSave,
-    biliAutoSave, webDot, webDotHidden, photoFiling,
+    biliAutoSave, insAutoSave, webDot, webDotHidden, photoFiling,
   };
 }
 
@@ -222,6 +227,7 @@ export function settingsChangeBody(change: SettingsChange): Record<string, unkno
     ...(change.redditAutoSave !== undefined && { reddit_auto_save: change.redditAutoSave }),
     ...(change.youtubeAutoSave !== undefined && { youtube_auto_save: change.youtubeAutoSave }),
     ...(change.biliAutoSave !== undefined && { bili_auto_save: change.biliAutoSave }),
+    ...(change.insAutoSave !== undefined && { ins_auto_save: change.insAutoSave }),
     ...(change.webDot !== undefined && { web_dot: change.webDot }),
     ...(change.webDotRestore !== undefined && { web_dot_restore: change.webDotRestore }),
     ...(change.photoFiling !== undefined && { photo_filing: change.photoFiling }),

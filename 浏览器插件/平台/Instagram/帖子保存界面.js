@@ -8,6 +8,8 @@
   // 那一排认样子，不认网页的类名（常换）：一个矮的 section 里横着排了三颗以上 24 的图标，书签是最右边那颗；评论右边那颗 12 的「赞」不算。
   // 是哪一条：首页照这一条里带着编号的链接，点开的、单独的、整屏的照网址。快拍、精选不放；广告、认不出编号的不放。
   // 按钮浮在那一排上面、不占它的位置（那一排是网格，多一格会把书签挤到下一行）；整屏那一列要占位置，书签往下让。
+  // 打开就存（第 06 张）：himind 设置里开着，点开的、单独打开的、整屏刷到的每一条不用点就存；首页刷过去的、格子不存。
+  // 刚打开时评论常常还在路上，等它到了再存，最多等 PATIENCE；整屏短视频的评论不显示出来，不等。
   // 外观在 通用/保存按钮.js（outline、cover），数在 通用/视觉令牌.js；读数据、拼请求在 帖子数据.js。
   const post = globalThis.HimindInsPost;
   const { codeOf } = globalThis.HimindInsCode;
@@ -20,6 +22,8 @@
   const BAR_HEIGHT = 90;
   const COLUMN_WIDTH = 120;
   const TILE = 100;
+  const PATIENCE = 4000;
+  const AGAIN = 250;
 
   const flow = globalThis.HimindSaveFlow.create({
     source: post.SOURCE,
@@ -76,7 +80,8 @@
     return found.flatMap(({ host, mark, article, dialog }) => {
       // 点开的那一层照网址；底下的首页照每一条自己的链接，没有链接的只有单独打开的帖子页才照网址
       const code = dialog ? here || linked(article || dialog) : linked(article) || (covered ? "" : here);
-      return code && !isAd(code) ? [{ code, host, mark, article }] : [];
+      const opened = dialog ? true : !covered && code === here;
+      return code && !isAd(code) ? [{ code, host, mark, article, opened }] : [];
     });
   }
 
@@ -99,7 +104,7 @@
     const all = icons(host);
     const mark = all.find(isMark) || all.at(-2); // 最底下一颗是「更多」
     const item = [...host.children].find((child) => child.contains(mark));
-    return item ? { code, host, mark, before: item } : null;
+    return item ? { code, host, mark, before: item, opened: true } : null;
   }
 
   /** 一格一格的：链接本身就是一格 */
@@ -166,6 +171,14 @@
     return button;
   }
 
+  /** 打开就存：这一条齐了就交给保存流程（开没开、存没存过归它问）；等的时候换了一条、发现是广告，按钮拿掉了就不存 */
+  function autoSave(button, spot, until = performance.now() + PATIENCE) {
+    if (!button.isConnected) return;
+    if (isAd(spot.code)) button.remove();
+    else if (post.ready(post.ask(document, spot.code), !spot.before) || performance.now() > until) flow.autoSave(button);
+    else setTimeout(() => autoSave(button, spot, until), AGAIN);
+  }
+
   let pending = false;
   function place() {
     pending = false;
@@ -186,6 +199,7 @@
       if (spot.tile) continue;
       ink(button, spot.mark);
       if (!spot.before) besideMark(button, spot);
+      if (!mine && spot.opened) autoSave(button, spot);
     }
   }
 

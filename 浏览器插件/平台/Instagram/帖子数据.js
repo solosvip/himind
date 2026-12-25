@@ -69,6 +69,10 @@
       && (!isVideo(one) || reachable(one.video_versions)));
   }
 
+  /** 打开就存（第 06 张）等不等得及：图和视频齐了；要等评论的，评论也到了（写着一条都没有的不等） */
+  const ready = (data, withComments) => Boolean(data?.media) && complete(data.media)
+    && (!withComments || data.media.comment_count === 0 || Boolean(data.comments?.length));
+
   /** 交给保存流程的：拿到的这一条拼成收件请求；有问题的说清原因 */
   function prepare(data, code, action, url, capturedAt) {
     const media = data?.media;
@@ -95,5 +99,5 @@
     };
   }
 
-  globalThis.HimindInsPost = Object.freeze({ SOURCE, TEXT, about, ask, pageUrl, prepare });
+  globalThis.HimindInsPost = Object.freeze({ SOURCE, TEXT, about, ask, pageUrl, prepare, ready });
 })();
