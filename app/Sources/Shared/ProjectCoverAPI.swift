@@ -78,12 +78,15 @@ public enum ProjectCoverAPI {
         public var problem: String?
         /// 再画一张大约多少钱（元）；用户没填的不写
         public var price: Double?
+        /// 没等到、但接口那边可能已经画好了：再点是接着取这一张，不重新下单、不再花钱。没有不写
+        public var kept: Bool?
 
-        public init(phase: Phase, since: Date? = nil, problem: String? = nil, price: Double? = nil) {
+        public init(phase: Phase, since: Date? = nil, problem: String? = nil, price: Double? = nil, kept: Bool? = nil) {
             self.phase = phase
             self.since = since
             self.problem = problem
             self.price = price
+            self.kept = kept
         }
     }
 

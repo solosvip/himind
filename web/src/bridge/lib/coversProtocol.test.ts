@@ -38,9 +38,10 @@ describe('给 GitHub 项目换封面（GitHub这条线第 09 张）', () => {
   });
 
   test('重做到哪了、哪几个在画、提示词：读得懂后台写的；不认得的走到哪不认（防：没画成当成在画，一直转）', () => {
-    expect(parseRedraw(samples.coverRedraw)).toEqual({ phase: 'drawing', since: new Date('2026-11-19T03:20:00Z'), problem: null, price: 0.24 });
-    expect(parseRedraw(samples.savedProject.project.redraw)).toEqual({ phase: 'failed', since: null, problem: '账户余额不足（402）', price: 0.24 });
-    expect(parseRedraw({ phase: 'unset' })).toEqual({ phase: 'unset', since: null, problem: null, price: null });
+    expect(parseRedraw(samples.coverRedraw)).toEqual({ phase: 'drawing', since: new Date('2026-11-19T03:20:00Z'), problem: null, price: 0.24, kept: false });
+    expect(parseRedraw(samples.savedProject.project.redraw)).toEqual({ phase: 'failed', since: null, problem: '账户余额不足（402）', price: 0.24, kept: false });
+    expect(parseRedraw(samples.coverRedrawKept)).toEqual({ phase: 'failed', since: null, problem: '等待 20 分钟后仍未收到图片', price: 0.24, kept: true });
+    expect(parseRedraw({ phase: 'unset' })).toEqual({ phase: 'unset', since: null, problem: null, price: null, kept: false });
     for (const bad of [undefined, null, {}, { phase: 'other' }]) expect(parseRedraw(bad)).toBeNull();
     expect(parseRedraws(samples.coverRedraws)).toEqual({
       drawing: [{ id: 7, name: 'made-up-author/tiny-lamp', problem: null }],

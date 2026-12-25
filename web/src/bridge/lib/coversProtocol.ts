@@ -40,6 +40,8 @@ export interface Redraw {
   problem: string | null;
   /** 再画一张大约多少钱（元）；没填的是 null */
   price: number | null;
+  /** 没等到、但接口那边可能已经画好了：再点是接着取这一张，不重新下单 */
+  kept: boolean;
 }
 
 export interface RedrawEntry {
@@ -113,7 +115,7 @@ export function parseRedraw(raw: unknown): Redraw | null {
   const phase = REDRAW_PHASES.find((known) => known === raw.phase);
   if (!phase) return null;
   const price = typeof raw.price === 'number' && raw.price >= 0 ? raw.price : null;
-  return { phase, since: raw.since === undefined ? null : (parseTime(raw.since) ?? null), problem: words(raw.problem), price };
+  return { phase, since: raw.since === undefined ? null : (parseTime(raw.since) ?? null), problem: words(raw.problem), price, kept: raw.kept === true };
 }
 
 export function parseRedraws(raw: unknown): Redraws | null {

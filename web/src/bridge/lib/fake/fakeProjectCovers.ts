@@ -16,12 +16,16 @@ import { picture } from './pictures';
 interface FakeRedraw {
   since?: string;
   problem?: string;
+  /** 没等到、任务号还留着的：再点是接着取，不重新下单 */
+  kept?: true;
 }
 
 export interface FakeCoversControls {
   pick: string | null;
   problem: string | null;
   drawProblem: string | null;
+  /** 没画成的是没等到（任务号还留着） */
+  drawKept: boolean;
   redraws: Map<number, FakeRedraw>;
   /** 一共下了几单（要花钱的） */
   orders: number;
@@ -45,7 +49,7 @@ export const wireCovers = (covers: readonly ProjectCoverChoice[]) =>
 
 export function fakeProjectCovers(around: Around, deliver: (message: unknown) => void) {
   const controls: FakeCoversControls = {
-    pick: '/Users/me/Pictures/tidepool.png', problem: null, drawProblem: null, redraws: new Map(), orders: 0, prompt: null,
+    pick: '/Users/me/Pictures/tidepool.png', problem: null, drawProblem: null, drawKept: false, redraws: new Map(), orders: 0, prompt: null,
   };
   /** 每个项目原来的封面；画星图的是 null */
   const original = new Map<number, string | null>();
@@ -86,12 +90,12 @@ export function fakeProjectCovers(around: Around, deliver: (message: unknown) =>
     const next = [...redraws].find(([, one]) => !one.problem);
     if (!next) return;
     const [id] = next;
+    if (!next[1].kept) controls.orders += 1;
     redraws.set(id, { since: new Date().toISOString() });
-    controls.orders += 1;
     changed(id);
     later('redraws', () => {
       if (controls.drawProblem) {
-        redraws.set(id, { problem: controls.drawProblem });
+        redraws.set(id, { problem: controls.drawProblem, ...(controls.drawKept ? { kept: true } : {}) });
         changed(id);
       } else {
         redraws.delete(id);
@@ -129,7 +133,7 @@ export function fakeProjectCovers(around: Around, deliver: (message: unknown) =>
       } else if (!model()) return no(428, '未选择图片生成模型，请在设置的「AI 功能」中为「重做封面」选择');
       else if (!now || now.problem) {
         controls.redraws.delete(id);
-        controls.redraws.set(id, {});
+        controls.redraws.set(id, now?.kept ? { kept: true } : {});
         changed(id);
         paint();
       }

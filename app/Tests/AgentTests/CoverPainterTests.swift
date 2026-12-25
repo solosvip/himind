@@ -51,9 +51,10 @@ import Testing
         }
     }
 
-    private func stage(model: Bool = true) async throws -> Stage {
-        let secrets = MemorySecrets()
-        let stage = Stage(agent: try await TestAgent.start(secrets: secrets, downloadMedia: false), images: try FakeImageServer.start(),
+    private func stage(model: Bool = true, clock: TestClock = TestClock(), patience: Duration = .seconds(60)) async throws -> Stage {
+        let secrets = MemorySecrets(), pace = CoverPainter.Pace(pause: .milliseconds(5), patience: patience, again: patience)
+        let stage = Stage(agent: try await TestAgent.start(clock: clock, secrets: secrets, downloadMedia: false, coverPace: pace),
+                          images: try FakeImageServer.start(),
                           draws: try FakeDrawServer.start(), secrets: secrets)
         try await stage.collect()
         if model { _ = try await stage.model() }
@@ -154,6 +155,56 @@ import Testing
         stage.draws.way = .bytes
         _ = try await stage.draw()
         await stage.idle()
+        #expect(try await stage.wallIsBlue() == true)
+    }
+
+    /// 防：等满 5 分钟就算没画成，用户点重试又花一份钱，其实那张早就画好了（2026-12-25 真出过）
+    @Test("没等到的留着任务号：再点是接着取那一张，不重新下单；图取不到的一样") func keepsPaidPicture() async throws {
+        let stage = try await stage(patience: .milliseconds(40))
+        defer { stage.stop() }
+        stage.draws.way = .task
+        stage.draws.pending = .max / 2
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(try await stage.project().redraw == .init(phase: .failed, problem: "等待 1 分钟后仍未收到图片", price: 0.24, kept: true))
+        stage.draws.pending = 0
+        stage.draws.pictureGone = true
+        #expect(try await stage.draw().body["phase"].string == "drawing")
+        await stage.idle()
+        let stuck = try #require(try await stage.project().redraw)
+        #expect(stuck.kept == true && stuck.problem?.hasPrefix("图片已生成，但无法下载") == true, "\(stuck)")
+        stage.draws.pictureGone = false
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(try await stage.wallIsBlue() == true)
+        #expect(stage.draws.orders.count == 1)
+    }
+
+    @Test("接口说没有这个任务、下单过了一小时还没有：放掉它，重试才重新下单") func letsGo() async throws {
+        let clock = TestClock()
+        let stage = try await stage(clock: clock, patience: .milliseconds(40))
+        defer { stage.stop() }
+        stage.draws.way = .task
+        stage.draws.forgets = true
+        _ = try await stage.draw()
+        await stage.idle()
+        let forgotten = try #require(try await stage.project().redraw)
+        #expect(forgotten.phase == .failed && forgotten.kept == nil)
+        stage.draws.forgets = false
+        stage.draws.pending = .max / 2
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(stage.draws.orders.count == 2)
+        #expect(try await stage.project().redraw?.kept == true)
+        clock.advance(seconds: 3601)
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(stage.draws.orders.count == 2)
+        #expect(try await stage.project().redraw?.kept == nil)
+        stage.draws.pending = 0
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(stage.draws.orders.count == 3)
         #expect(try await stage.wallIsBlue() == true)
     }
 

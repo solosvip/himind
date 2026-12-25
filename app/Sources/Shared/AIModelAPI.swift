@@ -31,8 +31,8 @@ public enum AIModelAPI {
     public static let maxField = 2000
     /// 问一句最多等多久（秒）
     public static let timeoutSeconds = 60
-    /// 画一张图最多等多久（秒）：平常半分钟到两分钟
-    public static let drawingSeconds = 5 * 60
+    /// 当场画完才回话的接口、设置里试画，最多等多久（秒）：平常半分钟到两分钟。先给任务号的等得更久（CoverPainter.Pace）
+    public static let drawingSeconds = 10 * 60
     /// 外框等 draw 回话的时限：比后台等的长一截，后台先说话
     public static let drawingPatience = TimeInterval(drawingSeconds + 60)
     /// 一张图最贵写多少（元）

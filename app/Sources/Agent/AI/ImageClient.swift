@@ -24,6 +24,13 @@ struct ImageClient: Sendable {
 
     typealias Failure = AIClient.Failure
 
+    /// 下过单的那一张没拿到
+    struct Lost: Error {
+        let failure: Failure
+        /// 接口那边可能还在画、或者已经画好了，再问还可能拿到（等满了、网断了、密钥暂时不对、图下载不了）；接口说没画成、没有这个任务的是 false
+        var alive = false
+    }
+
     private static let ending = "/images/generations"
     /// 一张图最多多少字节
     private static let largest = 40 << 20
@@ -37,7 +44,7 @@ struct ImageClient: Sendable {
         switch await order(prompt, target) {
         case .failure(let failure): return .failure(failure)
         case .success(.picture(let data)): return .success(data)
-        case .success(.task(let task)): return await collect(task, target, until: deadline)
+        case .success(.task(let task)): return await collect(task, target, until: deadline).mapError(\.failure)
         }
     }
 
@@ -65,19 +72,24 @@ struct ImageClient: Sendable {
     }
 
     /// 等一个下过单的任务画好。中间网断了、接口偶尔出错都接着等（它还在那边画着），密钥、地址不对这类才停
-    func collect(_ task: String, _ target: Target, until deadline: ContinuousClock.Instant) async -> Result<Data, Failure> {
+    func collect(_ task: String, _ target: Target, until deadline: ContinuousClock.Instant) async -> Result<Data, Lost> {
         guard let endpoint = AIClient.endpoint(target.url, ending: Self.ending), let name = task.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
               let page = URL(string: String(endpoint.absoluteString.dropLast(Self.ending.count)) + "/tasks/" + name) else {
-            return .failure(Failure(message: AIModelBook.badURL))
+            return .failure(Lost(failure: Failure(message: AIModelBook.badURL), alive: true))
         }
-        while ContinuousClock.now < deadline {
-            do { try await Task.sleep(for: pause) } catch { return .failure(Failure(message: "已停止等待")) }
+        let began = ContinuousClock.now
+        // 再晚也至少问一回
+        var asked = false
+        while !asked || ContinuousClock.now < deadline {
+            asked = true
+            do { try await Task.sleep(for: pause) } catch { return .failure(Lost(failure: Failure(message: "已停止等待"), alive: true)) }
             let reply: JSONValue
             switch await client.get(page, headers: AIClient.bearer(target.key)) {
             case .failure(let failure) where failure.temporary != nil: continue
             case .failure(let failure):
                 let failure = masked(failure, target)
-                return .failure(Failure(message: "无法查询生成进度：\(failure.message)", brief: failure.brief))
+                return .failure(Lost(failure: Failure(message: "无法查询生成进度：\(failure.message)", brief: failure.brief),
+                                     alive: failure.brief != AIClient.brief(status: 404)))
             case .success(let data):
                 guard let read = try? JSONValue.parse(data) else { continue }
                 reply = read
@@ -85,15 +97,19 @@ struct ImageClient: Sendable {
             let one = Self.first(reply)
             switch (one["status"].string ?? reply["status"].string ?? "").lowercased() {
             case "completed", "succeeded", "success":
-                guard let found = Self.picture(in: reply) else { return .failure(Failure(message: "接口显示已生成，但没有返回图片")) }
-                return await take(found)
+                guard let found = Self.picture(in: reply) else {
+                    return .failure(Lost(failure: Failure(message: "接口显示已生成，但没有返回图片")))
+                }
+                return await take(found).mapError { Lost(failure: $0, alive: $0.brief == Self.stuck) }
             case "failed", "error", "cancelled", "canceled":
                 let said = [one["error"]["message"], one["error"], one["fail_reason"], one["message"]].lazy.compactMap(\.string).first { !$0.isEmpty }
-                return .failure(masked(Failure(message: said.map { "生成失败。接口返回：\($0.prefix(200))" } ?? "生成失败，接口没有说明原因"), target))
+                let failure = Failure(message: said.map { "生成失败。接口返回：\($0.prefix(200))" } ?? "生成失败，接口没有说明原因")
+                return .failure(Lost(failure: masked(failure, target)))
             default: continue
             }
         }
-        return .failure(Failure(message: "等待超过 \(AIClient.Patience.drawing.plain)，仍未收到图片"))
+        let minutes = max(1, Int((ContinuousClock.now - began) / .seconds(60)))
+        return .failure(Lost(failure: Failure(message: "等待 \(minutes) 分钟后仍未收到图片"), alive: true))
     }
 
     // MARK: - 读回话
@@ -129,6 +145,8 @@ struct ImageClient: Sendable {
         return [one["task_id"], reply["task_id"], one["id"], reply["id"]].lazy.compactMap(\.string).first { !$0.isEmpty }
     }
 
+    private static let stuck = "图片已生成，但无法下载"
+
     /// 图放在别处的取回来：不带密钥（那是放图的地方，不是接口）
     private func take(_ found: Found) async -> Result<Data, Failure> {
         let data: Data
@@ -137,7 +155,7 @@ struct ImageClient: Sendable {
         case .address(let url):
             switch await client.get(url) {
             case .success(let bytes): data = bytes
-            case .failure(let failure): return .failure(Failure(message: "图片已生成，但无法下载：\(failure.message)", brief: "图片已生成，但无法下载"))
+            case .failure(let failure): return .failure(Failure(message: "\(Self.stuck)：\(failure.message)", brief: Self.stuck))
             }
         }
         return data.count <= Self.largest ? .success(data) : .failure(Failure(message: "生成的图片超过 \(Self.largest >> 20) MB，无法使用"))
