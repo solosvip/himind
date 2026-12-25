@@ -230,9 +230,9 @@ final class DownloadRecords {
 
     /// 待下载的，最多 limit 件：头像先下（小，一排评论都等着它），再按新存的收藏先下。
     /// skipping 是这一轮存不进去、连失败都记不上的，别再领
-    func pending(limit: Int, skipping stuck: Set<Job.Target>) throws -> [Job] {
-        var avatarFilter = "", avatarValues: [SQLite.Value] = []
-        var fileFilter = "", fileValues: [SQLite.Value] = []
+    func pending(limit: Int, skipping stuck: Set<Job.Target>, videos: Bool? = nil) throws -> [Job] {
+        var avatarFilter = videos == true ? " AND 0" : "", avatarValues: [SQLite.Value] = []
+        var fileFilter = videos.map { " AND kind \($0 ? "=" : "!=") 'video'" } ?? "", fileValues: [SQLite.Value] = []
         for target in stuck {
             switch target {
             case .file(let item, let url):

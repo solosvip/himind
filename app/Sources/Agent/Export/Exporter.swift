@@ -37,6 +37,8 @@ actor Exporter {
         if request.format != .video, request.tools != true, let youtube, try await library.onlineVideos(request.ids) > 0, await !youtube.download.tools.ready {
             throw Rejection(status: YouTubeToolsAPI.needStatus, message: YouTubeToolsAPI.needForExport)
         }
+        try await writer.bili?.allow(try await library.biliVideosLeft(.init(ids: request.ids, file: request.format == .video ? request.video?.file : nil)),
+                                     agreed: request.tools == true)
         // 上面等的时候可能已经开始了别的一批
         guard current.phase != .running else { throw Self.busy }
         if request.format == .video {

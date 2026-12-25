@@ -5,6 +5,7 @@
 // 勾上了按钮上的字连它们算上，叫后台一起删（下载与导出第 05 张）。只有单独下载的、没有自动下好的，不弹（默认就是留着）；
 // 删掉以后右下角说腾出了多少，「已用空间」重新数。问不到、没做成的右下角说为什么，设置照样存着。
 import type { Backfill, MediaChoice, Result, WindowShell } from '../../bridge';
+import { askTools } from '../../media-files';
 import { askConfirm, askConfirmChecked, showToast } from '../../parts';
 import { sourceById } from '../../sources';
 import { isEmptyPlan, planQuestion, removeQuestion, singlesCheck } from './backfillState';
@@ -25,6 +26,13 @@ const names = ({ images, videos }: MediaChoice) => [...new Set([...images, ...vi
 const failed = (what: string, result: Extract<Result<unknown>, { ok: false }>) =>
   showToast(result.reason === 'offline' ? `无法连接后台，${what}` : `${what}：${result.message}`, { icon: 'alert' });
 
+/** 叫后台开始补；里面有哔哩哔哩的视频、下载工具还没下过的先问一句（哔哩哔哩这条线第 06 张），不下就不开始（回 null） */
+export async function startBackfill(shell: WindowShell, choice: MediaChoice): Promise<Result<Backfill> | null> {
+  const result = await shell.backfill.start(choice);
+  if (result.ok || result.reason !== 'tools') return result;
+  return (await askTools(result.message, '下载')) ? shell.backfill.start(choice, true) : null;
+}
+
 /** 开始下了的这几样：以前没下的补不补 */
 export async function offerBackfill({ shell, started }: BackfillPromptContext, choice: MediaChoice) {
   const plan = await shell.backfill.plan(choice);
@@ -32,7 +40,8 @@ export async function offerBackfill({ shell, started }: BackfillPromptContext, c
   if (isEmptyPlan(plan.value)) return;
   const question = planQuestion(plan.value, names(choice), kindsText(choice));
   if (!(await askConfirm({ ...question, confirmLabel: '开始下载', cancelLabel: '以后再说', tone: 'choice' }))) return;
-  const result = await shell.backfill.start(choice);
+  const result = await startBackfill(shell, choice);
+  if (!result) return;
   if (!result.ok) return failed('补下载未开始', result);
   started(result.value);
 }

@@ -3,10 +3,11 @@ import Shared
 
 // 补下载、删掉已下载的接口（Shared 的 BackfillAPI，媒体下载第 02 张）：网页经外框转过来，外框是本机程序、不带 Origin。
 // 带 Origin 的一律不收。要补多少、开始补、量已下好的、删掉已下好的，正文都是 {"images": [来源编号], "videos": [来源编号]}（哪些来源的图片、哪些来源的视频，勾选名单里能下那一样的）；
-// 删掉已下好的还能带 "singles": true（单独下载的一起删）；暂停、接着的正文 {"paused": true|false}。
+// 开始补还能带 "tools": true（要用的下载工具还没下过时先回 412，和 MediaRoutes 一样）；删掉已下好的还能带 "singles": true（单独下载的一起删）；暂停、接着的正文 {"paused": true|false}。
 struct BackfillRoutes: Sendable {
     let library: Library
     let slow: SlowDownloads
+    let downloads: Downloads
     /// 删掉已下好的以后「已用空间」要重数
     let storage: StorageMeter
 
@@ -17,7 +18,9 @@ struct BackfillRoutes: Sendable {
             case ("GET", BackfillAPI.state): return .encoded(try await state())
             case ("POST", BackfillAPI.plan): return .encoded(try await library.backfillPlan(try Self.choice(request.body)))
             case ("POST", BackfillAPI.start):
-                try await library.startBackfill(try Self.choice(request.body))
+                let choice = try Self.choice(request.body)
+                try await MediaRoutes.allow(try await library.biliVideosLeft(choice), agreed: try MediaRoutes.agreed(request.body), downloads, library)
+                try await library.startBackfill(choice)
                 await slow.kick()
                 return .encoded(try await state())
             case ("POST", BackfillAPI.pause):

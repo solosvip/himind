@@ -6,6 +6,8 @@
 export const YOUTUBE_TOOLS_PATH = '/v1/youtube-tools';
 /** 点「转写」时工具没下好、没答应先下：后台回这个状态（reason 是 tools） */
 export const YOUTUBE_TOOLS_NEED_STATUS = 412;
+/** 要下、要导出的里面有哔哩哔哩的视频时后台说的那句（YouTubeToolsAPI.needForBili，哔哩哔哩这条线第 06 张）：照它认是哪种视频要用 */
+export const BILI_TOOLS_NEED = '下载哔哩哔哩视频要先下载视频下载工具（约 80 MB），只下这一次，以后 himind 自己更新';
 /** 转写那一行在等工具下好时写的「在等谁」（Transcript.waitingFor），下到几成照 progress */
 export const YOUTUBE_TOOLS_DOWNLOADING = '下载 YouTube 工具';
 

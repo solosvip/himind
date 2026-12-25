@@ -23,7 +23,7 @@ check "能下的来源右边「下载图片」「下载视频」各一个勾，�
   "JSON.stringify($media_ticked.map((row) => row.dataset.source)) === \
   JSON.stringify(['x', 'wechat', 'wxnote', 'xhs', 'douyin', 'reddit', 'bili', 'web', 'github']) && \
   $media_tick('x', 'videos').getAttribute('aria-label') === 'X：下载视频' && $media_none('wxnote', '下载视频') && $media_none('douyin', '下载图片') && \
-  $media_none('youtube', '下载图片') && $media_none('youtube', '下载视频') && $media_none('bili', '下载视频') && \
+  $media_none('youtube', '下载图片') && $media_none('youtube', '下载视频') && $media_tick('bili', 'videos').getAttribute('aria-label') === '哔哩哔哩：下载视频' && \
   $media_none('web', '下载视频') && $media_none('github', '下载视频')"
 check "几行的勾上下对齐（防：小字长短不一把勾挤歪了）" \
   "['images', 'videos'].every((kind) => \
@@ -60,6 +60,12 @@ expect "勾上抖音的视频：马上存进后台" \
 ab eval "$media_tick('douyin', 'videos').click()" >/dev/null
 expect "再去掉：回到只勾 X" \
   "JSON.stringify($T.settings().mediaDownload) === JSON.stringify({ enabled: true, images: ['x'], videos: ['x'] }) && !$media_on('douyin', 'videos')"
+ab eval "$media_tick('bili', 'videos').click()" >/dev/null
+expect "勾上哔哩哔哩的视频：马上存进后台（防：勾得上、存不进去）" \
+  "JSON.stringify($T.settings().mediaDownload) === JSON.stringify({ enabled: true, images: ['x'], videos: ['x', 'bili'] }) && $media_on('bili', 'videos')"
+ab eval "$media_tick('bili', 'videos').click()" >/dev/null
+expect "再去掉：回到只勾 X" \
+  "JSON.stringify($T.settings().mediaDownload) === JSON.stringify({ enabled: true, images: ['x'], videos: ['x'] }) && !$media_on('bili', 'videos')"
 check "开着下载：图片清晰度照常能调" "!$T.group('图片').hasAttribute('data-off') && /约为原图的/.test($T.row('图片清晰度').textContent)"
 
 ab eval "$media_switch.click()" >/dev/null

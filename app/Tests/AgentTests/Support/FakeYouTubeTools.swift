@@ -12,6 +12,8 @@ import Foundation
 //   always   带不带都说要登录
 //   gone     说视频没了
 //   broken <版本>   那一版说一句别的错（像 YouTube 改了、旧的 yt-dlp 下不了），别的版本照 ok
+//   said     照 said(…) 给的那句说错
+// 哔哩哔哩的一回取画面、声音两样（-o 里写着 height&picture|sound，第 06 张）：两段各拷一份，叫 picture.mp4、sound.mp4。
 // brokenDeno 打开时 Deno 的 sha256 写错（看核对不过不用）。
 // 假 ffmpeg（导出 1080p 以上转格式，第 10 张；converter 指着它，ffmpeg(false) 拿掉就是这台 Mac 上没有）：每回的参数一行记进 converted，
 // 报两行进度（转到 1 秒、转完），把第一个 -i（画面）原样拷到最后那个参数（要写到的文件）。绝不跑真的 ffmpeg。
@@ -50,6 +52,12 @@ final class FakeYouTubeTools: @unchecked Sendable {
     }
 
     func mode(_ mode: String) { try? Data(mode.utf8).write(to: folder.appending(path: "mode")) }
+
+    /// 接下来每回都说这一句错
+    func said(_ words: String) {
+        try? Data(words.utf8).write(to: folder.appending(path: "said"))
+        mode("said")
+    }
 
     /// 后台找 ffmpeg 只找这一个地方
     var converter: VideoConverter { VideoConverter(candidates: [folder.appending(path: "ffmpeg")]) }
@@ -118,7 +126,7 @@ final class FakeYouTubeTools: @unchecked Sendable {
 
     private func ytdlp(_ version: String) -> Data {
         let mode = folder.appending(path: "mode").path, ran = folder.appending(path: "ran").path, talk = folder.appending(path: "声音.mp4").path
-        let picture = folder.appending(path: "画面.mp4").path
+        let picture = folder.appending(path: "画面.mp4").path, said = folder.appending(path: "said").path
         return Data("""
         #!/bin/sh
         if [ "$1" = "--version" ]; then echo '\(version)'; exit 0; fi
@@ -139,11 +147,15 @@ final class FakeYouTubeTools: @unchecked Sendable {
         case "$mode" in
           login) [ "$login" = yes ] || say_login ;;
           always) say_login ;;
+          said) cat '\(said)' >&2; exit 1 ;;
           gone) echo 'ERROR: [youtube] fakeVid0002: Video unavailable. This video has been removed by the uploader' >&2; exit 1 ;;
           'broken \(version)') echo 'ERROR: [youtube] fakeVid0002: nsig extraction failed: Some formats may be missing' >&2; exit 1 ;;
         esac
         echo 'himind 50 100 NA'
         echo 'himind 100 NA 100'
+        case "$out" in
+          *'%(height&picture|sound)s'*) here=$(dirname "$out"); cp '\(picture)' "$here/picture.mp4"; cp '\(talk)' "$here/sound.mp4"; exit 0 ;;
+        esac
         case "$format" in
           bv*) cp '\(picture)' "$out" ;;
           *) cp '\(talk)' "$out" ;;

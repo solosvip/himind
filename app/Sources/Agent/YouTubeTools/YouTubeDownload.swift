@@ -5,8 +5,7 @@ import Foundation
 // 头一回 macOS 会问能不能读「Chrome Safe Storage」），后面那几档直接带登录。
 // 别的错先看一回有没有新版 yt-dlp（YouTube 常改，旧的就下不了），上回看是一小时以前的才看，换了新版再试一回（一回只换一次）。
 // 下不了的说清为什么：视频没了（删了、私享了）照「原视频已不可访问」；要登录、借不到 Chrome 的登录各说一句；别的照 yt-dlp 最后那句错写。
-// 进度逐行听 yt-dlp 报的（--progress-template：下了多少字节、一共多少），几档照各自的分量合成一个 0～1。
-// 起步三分钟（问视频页、解题）没进度、有进度以后两分钟没新进度算卡住，停掉说超时。
+// 几档照各自的分量合成一个 0～1；yt-dlp 怎么跑、进度怎么听、多久算卡住在 YtDlp。
 struct YouTubeDownload: Sendable {
     let tools: YouTubeTools
     /// 借哪个浏览器的登录（真的是 chrome；检查里也写 chrome，假 yt-dlp 只记下参数，不碰真的 Chrome）
@@ -18,10 +17,6 @@ struct YouTubeDownload: Sendable {
         let file: URL
         let weight: Double
     }
-
-    static let patience = ProgramRun.Patience(first: .seconds(180), quiet: .seconds(120))
-    /// yt-dlp 每回报进度写一行：himind 下了多少字节 一共多少 估计一共多少（不知道的写 NA）
-    static let template = "download:himind %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s"
 
     /// 照顺序下几档；what 是下的什么（「视频」「视频的声音」，错的时候照它说）。
     /// toolsProgress 是 YouTube 工具还没下好、先下工具时的进度；progress 是这几档一起下到几成
@@ -39,10 +34,9 @@ struct YouTubeDownload: Sendable {
                 login = true
                 said = await run(paths, page, part, login: login, heard: heard)
             }
-            if said.status != 0, said.stopped == nil, !updated, Self.reason(said.err).kind == .other, let ago = await tools.checkedAgo(), ago > 3600 {
+            if said.status != 0, said.stopped == nil, !updated, Self.reason(said.err).kind == .other, let fresh = try await tools.renewed() {
                 updated = true
-                await tools.startUpdate()
-                paths = try await tools.prepare()
+                paths = fresh
                 said = await run(paths, page, part, login: login, heard: heard)
             }
             try Task.checkCancellation()
@@ -57,25 +51,8 @@ struct YouTubeDownload: Sendable {
     private func run(_ paths: YouTubeTools.Paths, _ page: String, _ part: Part, login: Bool, heard: @escaping @Sendable (Double) -> Void) async
         -> ProgramRun.Output {
         try? FileManager.default.removeItem(at: part.file)
-        var arguments = ["--no-config", "--no-playlist", "-q", "--progress", "--newline", "--progress-template", Self.template,
-                         "--js-runtimes", "deno:\(paths.deno.path)", "--cache-dir", paths.cache.path,
-                         "-f", part.format, "--fixup", "never", "-o", part.file.path]
-        if login { arguments += ["--cookies-from-browser", browser] }
-        // HOME 要给：借 Chrome 的登录时照它找 Chrome 的资料夹
-        let environment = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory(), "LANG": "en_US.UTF-8"]
-        return await ProgramRun.run(paths.ytdlp, arguments + ["--", page], environment: environment, in: part.file.deletingLastPathComponent(),
-                                    patience: Self.patience) { line in
-            guard let share = Self.share(line) else { return .nothing }
-            heard(share)
-            return .progress
-        }
-    }
-
-    /// 一行进度下到几成；不是进度那行、一共多少不知道的回 nil
-    static func share(_ line: String) -> Double? {
-        let parts = line.split(separator: " ")
-        guard parts.count == 4, parts[0] == "himind", let got = Double(parts[1]), let all = Double(parts[2]) ?? Double(parts[3]), all > 0 else { return nil }
-        return min(1, max(0, got / all))
+        let choice = ["-f", part.format, "-o", part.file.path] + (login ? ["--cookies-from-browser", browser] : [])
+        return await YtDlp.run(paths, choice, page: page, in: part.file.deletingLastPathComponent(), heard: heard)
     }
 
     static func wantsLogin(_ said: String) -> Bool {
@@ -100,9 +77,7 @@ struct YouTubeDownload: Sendable {
 
     /// 照 yt-dlp 说的最后那句错认是哪一种
     static func reason(_ said: String) -> Reason {
-        let lines = said.split(whereSeparator: \.isNewline).map(String.init)
-        let last = lines.last { $0.hasPrefix("ERROR:") } ?? lines.last ?? "没有说明"
-        let text = String(last.replacingOccurrences(of: "ERROR: ", with: "").prefix(200))
+        let text = YtDlp.lastError(said)
         let gone = ["Video unavailable", "Private video", "This video has been removed", "This video is no longer available",
                     "account associated with this video has been terminated"]
         if gone.contains(where: said.contains) { return Reason(kind: .gone, text: text) }

@@ -119,6 +119,16 @@ actor YouTubeTools {
         installed.map { now().timeIntervalSince($0.versions.checked) }
     }
 
+    /// 下不成又说不清为什么：上回看新版过了一小时就再看一回，回能用的那份；刚看过的回 nil（一回只换一次由叫的地方管）
+    func renewed() async throws -> Paths? {
+        guard let ago = checkedAgo(), ago > 3600 else { return nil }
+        startUpdate()
+        return try await prepare()
+    }
+
+    /// 能用了，或者正在下（等得到）；没下过、也没人答应下的是 false
+    var coming: Bool { job != nil || installed != nil }
+
     /// 下（或换新版）的那一回；下完不管成没成都清掉 job、记下原因（这件活跟着这个 actor 走：begin 回去以后它才开始跑，job 先记上了）
     private func begin(update: Bool) -> Task<Paths, Error> {
         progress = 0

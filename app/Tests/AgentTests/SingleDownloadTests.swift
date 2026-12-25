@@ -82,7 +82,8 @@ import Testing
         _ = try await state(agent, MediaAPI.download, "1")
         await agent.downloaded()
         // 防：一部分没下成，提示条说都下好了
-        #expect(try await state(agent, MediaAPI.state, "1") == MediaAPI.State(images: Counts(done: 1, failed: 1, gone: 1), videos: Counts(done: 1)))
+        #expect(try await state(agent, MediaAPI.state, "1") == MediaAPI.State(images: Counts(done: 1, failed: 1, gone: 1), videos: Counts(done: 1),
+                                                                                   reason: "下载时原网站出错（500）"))
         _ = try await state(agent, MediaAPI.download, "1")
         await agent.downloaded()
         #expect(try await state(agent, MediaAPI.state, "1") == MediaAPI.State(images: Counts(done: 2, gone: 1), videos: Counts(done: 1)))
@@ -122,7 +123,7 @@ import Testing
         let queued = try await state(agent, MediaAPI.download, "1, 2, 3")
         #expect(queued == MediaAPI.State(images: Counts(waiting: 3)))
         await agent.backfilled()
-        #expect(try await state(agent, MediaAPI.state, "1, 2, 3") == MediaAPI.State(images: Counts(done: 2, failed: 1)))
+        #expect(try await state(agent, MediaAPI.state, "1, 2, 3") == MediaAPI.State(images: Counts(done: 2, failed: 1), reason: "下载时原网站出错（500）"))
         #expect(try files(agent, 4) == ["1.webp slow 0"] && images.requests(paths[3]) == 0 && images.requests(paths[4]) == 0, "防：单独下载把用户暂停了的补下载也带起来")
         let progress = try await backfill(agent)
         // 这 3 个本来就在这一轮补的 6 个里，提前下完（含没成的一个）是第 4 个；还剩 2 个停着
@@ -215,7 +216,7 @@ import Testing
         _ = try await library.removeMedia(.init(ids: [1], file: "3.mp4"))
         _ = try await library.downloadVideo(item: 1, file: "3.mp4", lines: 1080)
         try await library.failed(job, reason: "网断了")
-        #expect(try await library.mediaState(.init(ids: [1], file: "3.mp4")) == MediaAPI.State(videos: Counts(failed: 1)))
+        #expect(try await library.mediaState(.init(ids: [1], file: "3.mp4")) == MediaAPI.State(videos: Counts(failed: 1), reason: "网断了"))
         _ = try await library.downloadMedia(.init(ids: [1], file: "3.mp4"))
         #expect(try await queued() == ["https://images.example/1.jpg", x + "1920x1080/a.mp4"])
     }

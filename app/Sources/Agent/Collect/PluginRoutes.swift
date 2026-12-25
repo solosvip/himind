@@ -65,6 +65,10 @@ struct PluginRoutes: Sendable {
     private func collect(_ body: JSONValue, _ source: Source) async throws -> Response {
         let request = try CollectRequest(body: body)
         let capture = try source.adapter.capture(request)
+        // 赶在排上下载以前记好，下载工人一领到就有地址用
+        if source == .bili, request.play.isObject, let video = try? BiliVideo(request.raw) {
+            await downloads.fetcher.bili?.plays.keep(request.play, for: video)
+        }
         let status = try await library.collect(capture)
         if status != .alreadyCollected { await downloads.kick() }
         await afterCollect(capture, request)

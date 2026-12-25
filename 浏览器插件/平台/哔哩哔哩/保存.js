@@ -15,7 +15,7 @@
 
   async function prepare(id, action) {
     if (/^\d+$/.test(id)) return opus.prepare(await opus.read(document, id), id, action, location.href);
-    return video.prepare(await read(id), id, action, location.href);
+    return video.prepare(await read(id), id, action, location.href, "", (cid) => video.ask(document, { play: cid })?.play ?? null);
   }
 
   globalThis.HimindBiliSave = globalThis.HimindSaveFlow.create({

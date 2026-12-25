@@ -97,6 +97,7 @@ struct AgentService: Sendable {
     /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
     /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
     /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPause 是重做封面时隔多久去看一眼画好没有（同上）
+    /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
@@ -127,14 +128,19 @@ struct AgentService: Sendable {
                       bundledPlugin: String? = PluginHome.bundledVersion(), youtubeReleases: YouTubeToolReleases? = nil,
                       liveTrial: LivePages.Trial? = nil, coverShot: CoverShot.Take? = nil,
                       videoConverter: VideoConverter = .live, settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(),
-                      introPace: IntroWriter.Pace = .init(), coverPause: Duration = .seconds(3)) throws -> AgentService {
+                      introPace: IntroWriter.Pace = .init(), coverPause: Duration = .seconds(3),
+                      biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
         // 公众号原版里的视频：窗口点了现取、下载工人要下时也找它现取文章页拿新地址（公众号这条线第 20、23 张）
         let wechatVideos = WechatVideos(library: library, network: network, endpoints: wechatEndpoints)
+        // 没有字幕的 YouTube 视频转文字、导出 YouTube 视频、哔哩哔哩的视频下到本机要的两样小工具，放在资料库的运行环境里（YouTube这条线第 08、09 张；检查换成本机的假 GitHub）
+        let youtubeTools = YouTubeTools(runtimes: library.folder(.runtimes), releases: youtubeReleases ?? .live(network: network),
+                                        download: FileDownload(network: network, retryAfter: semanticRetry), now: library.now)
+        let bili = BiliVideoFile(plays: biliPlays ?? BiliPlays(now: library.now), tools: youtubeTools, network: network, api: biliAPI)
         let downloads = Downloads(library: library, network: network, wechat: { try await wechatVideos.request(item: $0, video: $1) },
-                                  shot: coverShot)
+                                  bili: bili, shot: coverShot)
         // 慢慢下的队伍：补下载和几条一起导出在这里按网站轮流（同一网站一次一个）
         let turns = HostTurns(pace: backfillPace)
         let slow = SlowDownloads(library: library, fetcher: downloads.fetcher, turns: turns)
@@ -162,9 +168,6 @@ struct AgentService: Sendable {
         let restorer = Restorer(library: library, backups: backups, restart: restart, retry: restoreRetry)
         let importer = OldTweetImporter(library: library, downloads: downloads, slow: slow)
         let higithub = HiGitHubImporter(library: library, downloads: downloads, collector: gitHubCollector)
-        // 没有字幕的 YouTube 视频转文字、导出 YouTube 视频要的两样小工具，放在资料库的运行环境里（YouTube这条线第 08、09 张；检查换成本机的假 GitHub）
-        let youtubeTools = YouTubeTools(runtimes: library.folder(.runtimes), releases: youtubeReleases ?? .live(network: network),
-                                        download: FileDownload(network: network, retryAfter: semanticRetry), now: library.now)
         let exporter = Exporter(library: library, fetcher: downloads.fetcher, turns: turns,
                                 youtube: YouTubeVideoFile(download: YouTubeDownload(tools: youtubeTools, browser: "chrome"), converter: videoConverter))
         // 本地模型（语义搜索、本地语音识别）共用的 uv、Python 一次只让一个装
@@ -280,7 +283,7 @@ struct AgentService: Sendable {
             let higithubRoutes = HiGitHubRoutes(importer: higithub)
             let introRoutes = IntroRoutes(writer: introWriter)
             let coverRoutes = CoverRoutes(desk: coverDesk, painter: coverPainter, library: library)
-            let backfill = BackfillRoutes(library: library, slow: slow, storage: storage)
+            let backfill = BackfillRoutes(library: library, slow: slow, downloads: downloads, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
             let media = MediaRoutes(library: library, downloads: downloads, slow: slow, storage: storage, converter: videoConverter)
             let originals = OriginalRoutes(library: library, fetcher: downloads.fetcher)

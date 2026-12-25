@@ -50,7 +50,7 @@ import Testing
         #expect(raw["source"] == .string("bili") && raw["id"] == .string("BV1Fake00001") && raw["raw"] == Self.samples["single"]["raw"])
     }
 
-    @Test("内容.md：开头作者、发布、时长、链接、标签、几个数；标题、封面、简介（记号转义）；一集的不写分集")
+    @Test("内容.md：开头作者、发布、时长、链接、标签、几个数；标题、封面、视频、简介（记号转义）；一集的不写分集")
     func videoContents() async throws {
         let agent = try await TestAgent.start()
         defer { agent.stop() }
@@ -70,6 +70,8 @@ import Testing
             # 山顶看一夜星星（延时）
 
             ![视频封面](https://i0.hdslb.com/bfs/archive/fake-cover-1.jpg)
+
+            ![视频](https://www.bilibili.com/video/BV1Fake00001?p=1)
 
             第一次拍 \\*星轨\\*，
             在山顶守了一整夜。
@@ -162,7 +164,7 @@ import Testing
         #expect(note.lead == "想和星空合个影" && note.noteCount == 2 && note.stats?.likes == 4)
     }
 
-    @Test("视频详情：简介、画面比例，还没有能放的地址；图文没有视频详情")
+    @Test("视频详情：简介、画面比例，没下到本机的没有能放的地址；图文没有视频详情")
     func details() async throws {
         let agent = try await TestAgent.start()
         defer { agent.stop() }
@@ -173,7 +175,7 @@ import Testing
         let opus = try #require(ids.first { $0[1] != .text("BV1Fake00001") }?[0].integer)
         let reply = try JSONDecoder().decode(MediaDetail.Video.self, from: try await agent.get("\(MediaDetail.path)?id=\(video)").data)
         #expect(reply == MediaDetail.Video(id: video, summary: "第一次拍 *星轨*，\n在山顶守了一整夜。", play: "",
-                                           ratio: .init(width: 3840, height: 2160)))
+                                           ratio: .init(width: 3840, height: 2160), file: "1.mp4", state: .remote))
         #expect(try await agent.get("\(MediaDetail.path)?id=\(opus)").status == 404)
         #expect(try await agent.get("\(NoteAPI.path)?id=\(video)").status == 404)
         let note = try NoteAPI.Reply.decoded(try await agent.get("\(NoteAPI.path)?id=\(opus)").data)

@@ -52,8 +52,9 @@ export function useFileState(shell: Shell, file: OneFile | undefined, given: Fil
   return [held?.key === key ? held.state : given, (state) => setHeld({ key, state })];
 }
 
-/** 下载一个文件到资料库；what 是「图片」「动图」「视频」 */
-export const downloadFile = (shell: Shell, file: OneFile, what: string) => downloadTarget(shell, targetOf(file), { many: false, one: what });
+/** 下载一个文件到资料库；what 是「图片」「动图」「视频」；refused：没开始下时叫一声 */
+export const downloadFile = (shell: Shell, file: OneFile, what: string, refused?: () => void) =>
+  downloadTarget(shell, targetOf(file), { many: false, one: what }, refused);
 
 /** 删除一个已下载的文件；删掉了回 true */
 export const removeFile = (shell: Shell, file: OneFile, what: string) =>

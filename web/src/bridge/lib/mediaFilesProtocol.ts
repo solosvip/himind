@@ -28,11 +28,13 @@ export interface FileCounts {
 }
 
 /** 这几条现在怎样；converter 是这台 Mac 上找得到转视频格式的 ffmpeg，导出时现下的 YouTube 视频能挑 1440p、2160p
- *  （YouTube这条线第 10 张；后台只在有这种视频时说，没说的是 false） */
+ *  （YouTube这条线第 10 张；后台只在有这种视频时说，没说的是 false）；
+ *  reason 是没下成的为什么没下成（几个原因不一样的是最多的那个），没有没下成的不写 */
 export interface MediaFiles {
   images: FileCounts;
   videos: FileCounts;
   converter?: boolean;
+  reason?: string;
 }
 
 /** 删掉了几个、占多大（视频封面算进大小，不算个数） */
@@ -44,8 +46,9 @@ export interface RemovedFiles {
 /** 单独下载、删除（WindowShell.mediaFiles） */
 export interface MediaFilesApi {
   state(target: FileTarget): Promise<Result<MediaFiles>>;
-  /** 排上下载：一条的马上下，几条的慢慢下；回排上以后的样子 */
-  download(target: FileTarget): Promise<Result<MediaFiles>>;
+  /** 排上下载：一条的马上下，几条的慢慢下；回排上以后的样子。里面有哔哩哔哩的视频、下载工具还没下过：reason 是 tools，
+   *  用户答应了带 tools 再点一回（哔哩哔哩这条线第 06 张） */
+  download(target: FileTarget, tools?: boolean): Promise<Result<MediaFiles>>;
   remove(target: FileTarget): Promise<Result<Undoable<RemovedFiles>>>;
 }
 
@@ -59,7 +62,7 @@ const body = ({ ids, file }: FileTarget) => (file === undefined ? { ids: [...ids
 export function mediaFilesApi({ send }: MediaFilesWire): MediaFilesApi {
   return {
     state: (target) => send('POST', MEDIA_STATE_PATH, body(target), parseMediaFiles, '下载的情况'),
-    download: (target) => send('POST', MEDIA_DOWNLOAD_PATH, body(target), parseMediaFiles, '下载'),
+    download: (target, tools = false) => send('POST', MEDIA_DOWNLOAD_PATH, { ...body(target), ...(tools ? { tools } : {}) }, parseMediaFiles, '下载'),
     remove: (target) => send('POST', MEDIA_REMOVE_PATH, body(target), undoable(parseRemovedFiles), '删除已下载的'),
   };
 }
@@ -76,10 +79,11 @@ export function parseMediaFiles(raw: unknown): MediaFiles | null {
   if (!isFields(raw)) return null;
   const images = parseCounts(raw.images);
   const videos = parseCounts(raw.videos);
-  const { converter } = raw;
+  const { converter, reason } = raw;
   if (converter !== undefined && typeof converter !== 'boolean') return null;
+  if (reason !== undefined && typeof reason !== 'string') return null;
   if (!images || !videos) return null;
-  return converter === undefined ? { images, videos } : { images, videos, converter };
+  return { images, videos, ...(converter === undefined ? {} : { converter }), ...(reason ? { reason } : {}) };
 }
 
 export function parseRemovedFiles(raw: unknown): RemovedFiles | null {

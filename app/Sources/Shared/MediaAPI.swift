@@ -7,7 +7,8 @@ import Foundation
 public enum MediaAPI {
     /// POST Target：这几条现在怎样，回 State，不改什么（菜单写「下载」还是「删除已下载的」、提示条写下好了几个都照它）
     public static let state = "/v1/media/state"
-    /// POST Target：下载到资料库，回排上以后的 State。没下成的再试；存好的不重下；原网站已经没有的不动
+    /// POST Target：下载到资料库，回排上以后的 State。没下成的再试；存好的不重下；原网站已经没有的不动。
+    /// 里面有哔哩哔哩的视频、下载工具还没下过：回 YouTubeToolsAPI.needStatus，用户答应了带 "tools": true 再来一回（哔哩哔哩这条线第 06 张）
     public static let download = "/v1/media/download"
     /// POST Target：删除已下载的（还在排队的也不下了）、改回从原网站看，回 Removed 加撤销编号（TrashAPI.undo 照它撤，undoSeconds 以内能撤）
     public static let remove = "/v1/media/remove"
@@ -37,10 +38,13 @@ public enum MediaAPI {
         /// 这台 Mac 上找得到转视频格式的 ffmpeg：导出时现下的 YouTube 视频能挑 1440p、2160p（YouTubeVideoFile、VideoConverter，YouTube这条线第 10 张）；
         /// 只在 videos.exportOnly 不是 0 时说，别的时候不写
         public var converter: Bool?
-        public init(images: Counts = Counts(), videos: Counts = Counts(), converter: Bool? = nil) {
+        /// 有没下成的时候，为什么（几个原因不一样的写最多的那个）；没有没下成的不写
+        public var reason: String?
+        public init(images: Counts = Counts(), videos: Counts = Counts(), converter: Bool? = nil, reason: String? = nil) {
             self.images = images
             self.videos = videos
             self.converter = converter
+            self.reason = reason
         }
     }
 

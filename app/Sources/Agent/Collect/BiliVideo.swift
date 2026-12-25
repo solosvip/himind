@@ -39,10 +39,12 @@ enum BiliFields {
 /// stat { view, danmaku, reply, like, coin, favorite, share }、dimension { width, height, rotate }、
 /// pages [{ cid, page, part, duration, dimension }]、ugc_season { id, title }（在合集里才有）、redirect_url（番剧借视频页的地址才有）。
 /// tags 照页面是 [{ tag_name }]；page 是存的时候正在看第几集，在封面上存的没有这一样。字段 2026-12-23 在没登录的真页面上核对过。
-/// 一个 BV 号一条，不管里面几集。番剧、课程不收。
+/// 一个 BV 号一条，不管里面几集。番剧、课程不收。哪几集登记成要下的文件记在 raw 外面（filed），再存一次、重新抓取时并起来。
 struct BiliVideo: Sendable {
     struct Part: Sendable, Equatable {
         let page: Int
+        /// 这一集在哔哩哔哩的编号（BiliPlays 照它认播放地址是不是这一集的）
+        let cid: Int64?
         let title: String
         let seconds: Int?
     }
@@ -74,6 +76,8 @@ struct BiliVideo: Sendable {
     let tags: [String]
     /// 存的时候正在看第几集（从 1 起）；在封面上存的没在看，是 nil
     let page: Int?
+    /// 登记成文件的几集（第 06 张）：存的时候在看的那一集，和以前存过、点过的；从小到大，至少有一集
+    let filed: [Int]
     let stat: Stat
 
     var url: String { Self.watch(id) }
@@ -81,7 +85,11 @@ struct BiliVideo: Sendable {
     /// 第几集的地址
     func url(page: Int) -> String { page <= 1 ? url : url + "?p=\(page)" }
 
-    init(_ raw: JSONValue) throws(Rejection) {
+    /// 详情现在放哪一集：最近一回存的时候在看的；在封面上存的是登记了的头一集
+    var current: BiliPart { BiliPart(id: id, page: page ?? filed[0]) }
+
+    /// filed 是原始数据里记着的那几集（BiliAdapter.filedKey）；以前存的没有这一样
+    init(_ raw: JSONValue, filed: JSONValue = .null) throws(Rejection) {
         let video = raw["videoData"]
         guard let id = video["bvid"].string, id.wholeMatch(of: /BV[A-Za-z0-9]{10}/) != nil else {
             throw .badRequest("哔哩哔哩视频没有读到编号，请刷新页面后重试")
@@ -111,12 +119,15 @@ struct BiliVideo: Sendable {
         parts = (video["pages"].array ?? []).compactMap { part in
             guard let page = BiliFields.count(part["page"]), page > 0 else { return nil }
             let name = BiliFields.line(part["part"])
-            return Part(page: page, title: name.isEmpty ? "第 \(page) 集" : name, seconds: BiliFields.count(part["duration"]))
+            return Part(page: page, cid: part["cid"].int, title: name.isEmpty ? "第 \(page) 集" : name, seconds: BiliFields.count(part["duration"]))
         }
         let season = BiliFields.line(video["ugc_season"]["title"])
         collection = season.isEmpty ? nil : season
         tags = (raw["tags"].array ?? []).map { BiliFields.line($0["tag_name"]) }.filter { !$0.isEmpty }
-        page = BiliFields.count(raw["page"]).map { max($0, 1) }
+        let watching = BiliFields.count(raw["page"]).map { max($0, 1) }
+        page = watching
+        let before = (filed.array ?? []).compactMap { BiliFields.count($0) }.filter { $0 > 0 }
+        self.filed = Set(before + [watching ?? before.first ?? 1]).sorted()
         let stat = video["stat"]
         self.stat = Stat(views: BiliFields.count(stat["view"]), likes: BiliFields.count(stat["like"]), coins: BiliFields.count(stat["coin"]),
                          favorites: BiliFields.count(stat["favorite"]), replies: BiliFields.count(stat["reply"]),

@@ -10,6 +10,7 @@ import Shared
 struct ExportWriter: Sendable {
     private let fetcher: MediaFetcher
     private let youtube: YouTubeVideoFile?
+    var bili: BiliVideoFile? { fetcher.bili }
 
     init(fetcher: MediaFetcher, youtube: YouTubeVideoFile? = nil) {
         self.fetcher = fetcher

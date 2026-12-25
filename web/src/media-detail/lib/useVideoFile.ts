@@ -1,4 +1,4 @@
-// 资料库记着的平台视频（抖音这条线第 03 张）：播放器「⋯」和视频上的右键里单独下载、删除已下载的、导出，和推文、公众号、小红书的视频一样
+// 资料库记着的平台视频（抖音这条线第 03 张，哔哩哔哩这条线第 06 张）：播放器「⋯」和视频上的右键里单独下载、删除已下载的、导出，和推文、公众号、小红书的视频一样
 // （菜单的样子、问后台、提示条都是 media-files 那一份）。只记了一档，不分清晰度。
 // 下好了后台说这一条变了，详情重要一遍，地址换成本机那份，播放器接着放到的地方放。
 import type { MouseEvent } from 'react';
@@ -10,6 +10,8 @@ import { saveName } from '../../viewer';
 export interface VideoFile {
   /** 下没下（检查照它看） */
   state: FileState;
+  /** 下载；没下成的再试一回 */
+  download(): void;
   menu(): readonly MenuEntry[];
   onContextMenu(event: MouseEvent<HTMLElement>): void;
 }
@@ -21,8 +23,9 @@ export function useVideoFile(shell: Shell, item: Item, file: MediaFile | null): 
   if (!one) return null;
   const run = {
     download: () => {
+      const before = state;
       setState('pending');
-      void downloadFile(shell, one, '视频');
+      void downloadFile(shell, one, '视频', () => setState(before));
     },
     remove: () =>
       void removeFile(shell, one, '视频').then((removed) => {
@@ -33,6 +36,7 @@ export function useVideoFile(shell: Shell, item: Item, file: MediaFile | null): 
   };
   return {
     state,
+    download: run.download,
     menu: () => videoFileEntries(state, run, false),
     onContextMenu: (event) => addContextEntries(event, videoFileEntries(state, run, true)),
   };

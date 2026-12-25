@@ -6,12 +6,14 @@ import Shared
 // 核心库里这个视频的 url 照旧是自动下的那档（拿它认文件）；另挑的先记在 pick、排进马上下，下好的照同一个文件名换掉原来那份，换成 variant。
 // 以前存的收藏（这一版之前只存视频封面）开后台时补记一遍视频：照原始数据重写 内容.md、重记文件（编号往后挪的图片跟着改名），
 // 视频只记地址、不排队，算进设置里「还有几个视频没下」，等用户自己点补；都补成了记在设置里，以后不再过（没补成的下次开后台再试）。
-// 公众号文章原版里的视频（公众号这条线第 23 张）也这样补记一遍，单独记过没过完；小红书、抖音图文里实况图会动的那一段（小红书这条线第 07 张）也是。
+// 公众号文章原版里的视频（公众号这条线第 23 张）也这样补记一遍，单独记过没过完；小红书、抖音图文里实况图会动的那一段（小红书这条线第 07 张）也是；
+// 哔哩哔哩的视频（哔哩哔哩这条线第 06 张）也是。
 extension Library {
     private static let videosRecordedKey = "videos-recorded"
     private static let wechatVideosRecordedKey = "wechat-videos-recorded"
     private static let xhsLiveRecordedKey = "xhs-live-recorded"
     private static let douyinLiveRecordedKey = "douyin-live-recorded"
+    private static let biliVideosRecordedKey = "bili-videos-recorded"
 
     /// 连着这么多条都没补成：多半是资料库读不到了（被删、被移走、外接硬盘拔了），这一回不再一条条试（每条一行日志，几十万条能刷几百 MB）
     static let videosGiveUpAfter = 50
@@ -26,6 +28,8 @@ extension Library {
         await recordOldVideos(of: .xhs, key: Self.xhsLiveRecordedKey, giveUpAfter: giveUpAfter)
         guard !Task.isCancelled else { return }
         await recordOldVideos(of: .douyin, key: Self.douyinLiveRecordedKey, giveUpAfter: giveUpAfter)
+        guard !Task.isCancelled else { return }
+        await recordOldVideos(of: .bili, key: Self.biliVideosRecordedKey, giveUpAfter: giveUpAfter)
     }
 
     private func recordOldVideos(of source: Source, key: String, giveUpAfter: Int) async {
@@ -91,7 +95,7 @@ extension Library {
     func videoExport(item id: Int64, file name: String, lines: Int) throws -> VideoExport {
         if let wechat = try wechatVideoExport(item: id, file: name) { return wechat }
         if let xhs = try xhsVideoExport(item: id, file: name) { return xhs }
-        if let douyin = try douyinVideoExport(item: id, file: name) { return douyin }
+        if let recorded = try recordedVideoExport(item: id, file: name) { return recorded }
         let (folder, _, _, chosen) = try videoVariant(item: id, file: name, lines: lines)
         let record = try database.downloads.files(of: id).first { $0.name == name && $0.kind == .video }
         if record?.state == .gone { throw Rejection(status: 410, message: Self.videoGone) }
@@ -100,7 +104,7 @@ extension Library {
         return VideoExport(local: isStored ? stored : nil, remote: chosen.url, item: id)
     }
 
-    /// 只记一档的视频（公众号原版里的、小红书视频笔记的、抖音的）照核心库那一行导出：存好的拷本机那份，没存的照记着的地址由下载工人现取；
+    /// 只记一档的视频（公众号原版里的、小红书视频笔记的、抖音的、哔哩哔哩的）照核心库那一行导出：存好的拷本机那份，没存的照记着的地址由下载工人现取；
     /// 原网站已经没有了的 410
     func recordedVideoExport(item: Int64, folder: String, record: DownloadRecords.ItemFile) throws -> VideoExport {
         if record.state == .gone { throw Rejection(status: 410, message: Self.videoGone) }

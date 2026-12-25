@@ -41,8 +41,9 @@ extension Library {
         try database.setSetting(Self.qualityKey, String(Self.clampedQuality(quality)))
     }
 
-    func pendingDownloads(limit: Int, skipping stuck: Set<DownloadRecords.Job.Target>) throws -> [DownloadRecords.Job] {
-        try database.downloads.pending(limit: limit, skipping: stuck)
+    /// videos：只领视频，或者只领别的；不写两样都领
+    func pendingDownloads(limit: Int, skipping stuck: Set<DownloadRecords.Job.Target>, videos: Bool? = nil) throws -> [DownloadRecords.Job] {
+        try database.downloads.pending(limit: limit, skipping: stuck, videos: videos)
     }
 
     /// 下好的东西：图片、动图、头像是读进来的字节；视频（媒体下载第 03 张，几十上百 MB）是下到临时文件夹里的文件，挪过去不读进来

@@ -48,12 +48,17 @@ test('抖音的视频详情：简介照原样分行、能放的地址、画面�
     play: 'https://www.douyin.com/aweme/v1/play/?video_id=v0200fg10000fake0000000000000001',
     embed: null,
     ratio: { width: 1080, height: 1920 },
-    file: { name: '2.mp4', state: 'remote' },
+    file: { name: '2.mp4', state: 'remote', error: null },
     backup: null,
   });
   expect(parseMedia(samples.douyinMedia)).toMatchObject({ transcript: { state: 'done', progress: 1 } });
   const { summary: _, ratio: __, transcript: ___, ...bare } = samples.douyinMedia;
   expect(parseMedia(bare)).toMatchObject({ summary: '', ratio: null, transcript: null });
+});
+
+test('哔哩哔哩的视频详情（哔哩哔哩这条线第 06 张）：没下到本机时没有能放的地址，没下成的带着原因（防：详情里只剩一张点不动的封面，不知道为什么）', () => {
+  expect(parseMedia(samples.biliMedia)).toMatchObject({ play: null, embed: null, file: { name: '2.mp4', state: 'failed', error: '需要大会员才能观看' } });
+  expect(parseMedia({ ...samples.biliMedia, error: 3 }), '防：原因写坏了当没有原因').toBeNull();
 });
 
 test('YouTube 的视频详情（YouTube这条线第 05 张）：放的地址是空字，读成 null；嵌着放的是本机中转页；文件是视频编号；文字稿带是哪种字幕（防：空地址整条读不懂，详情说读不出简介）', () => {

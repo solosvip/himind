@@ -151,7 +151,7 @@ import Testing
         #expect(video.count == wanted.count && zip(video, wanted).allSatisfy { abs($0 - $1) < 0.001 }, "\(video)")
         #expect(steps.first?.what == .tools && steps.lastIndex { $0.what == .tools }! < steps.firstIndex { $0.what == .video }!, "\(steps)")
         #expect(FileManager.default.fileExists(atPath: work.appending(path: "1.mp4").path))
-        #expect(YouTubeDownload.share("himind 5 NA NA") == nil && YouTubeDownload.share("[download] 50.0%") == nil)
+        #expect(YtDlp.share("himind 5 NA NA") == nil && YtDlp.share("[download] 50.0%") == nil)
     }
 
     private final class Heard: @unchecked Sendable {

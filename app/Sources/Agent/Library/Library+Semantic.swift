@@ -143,7 +143,10 @@ extension Library {
     func semanticHitPlace(item: Int64, media: Contents.Media) throws -> (tile: Int?, thumb: String?) {
         let name = (media.path as NSString).lastPathComponent
         guard media.path.hasPrefix(Contents.File.Kind.video.folder + "/") else { return try database.previews.hitPlace(item: item, shown: name, video: false) }
-        guard let number = Int((name as NSString).deletingPathExtension), number > 1 else { return (nil, nil) }
+        // 哔哩哔哩的几集合用一张封面 1.webp（视频的数字是第几集）；别的视频，封面的编号排在它前一个
+        let shared = try database.detailItem(item)?.source == Source.bili.id
+        let number = shared ? 2 : Int((name as NSString).deletingPathExtension) ?? 0
+        guard number > 1 else { return (nil, nil) }
         let poster = "\(number - 1).webp"
         if try semanticIndex.hasMedia(item: item, path: Contents.File.Kind.image.folder + "/" + poster) { return (nil, nil) }
         return try database.previews.hitPlace(item: item, shown: poster, video: true)
