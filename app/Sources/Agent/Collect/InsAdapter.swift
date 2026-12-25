@@ -10,6 +10,7 @@ struct InsAdapter: SourceAdapter {
     func capture(_ request: CollectRequest) throws(Rejection) -> Capture {
         guard request.kind == .post else { throw .badRequest("Instagram 的收件请求只能是帖子") }
         guard request.raw["media"]["product_type"].string != "story" else { throw .badRequest("暂不支持保存 Instagram 快拍") }
+        guard request.raw["media"]["product_type"].string != "ad" else { throw .badRequest("Instagram 广告不保存") }
         let raw = InsKeep.trimmed(request.raw)
         let post = try InsPost(raw, allowsLocal: allowsLocal)
         guard request.rootId == post.code else { throw .badRequest("收件请求的编号和 Instagram 帖子的编号对不上") }

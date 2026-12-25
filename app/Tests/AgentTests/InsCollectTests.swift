@@ -149,7 +149,7 @@ import Testing
         #expect(try agent.rows("SELECT name FROM files") == [[.text("1.webp")]])
     }
 
-    @Test("拒收：快拍、种类不对、编号对不上、有一张没读到、短视频没读到视频、没有作者；什么都不存")
+    @Test("拒收：快拍、广告、种类不对、编号对不上、有一张没读到、短视频没读到视频、没有作者；什么都不存")
     func refuses() async throws {
         let agent = try await start()
         defer { agent.stop() }
@@ -159,6 +159,7 @@ import Testing
         still["video_versions"] = .array([])
         let bad: [(JSONValue, String)] = [
             (F.collect(raw: taken.post([photo], type: "story")), "快拍"),
+            (F.collect(raw: taken.post([photo], type: "ad")), "广告"),
             (F.collect(kind: "note", raw: taken.mixed()), "只能是帖子"),
             (F.collect(rootId: "Dmadeup0002", raw: taken.mixed()), "对不上"),
             (F.collect(raw: taken.post([photo, blank])), "没有读到"),
@@ -200,6 +201,20 @@ import Testing
             photo["image_versions2"] = .object(["candidates": .array([.object(["url": .string(odd)])])])
             #expect(try InsPost(taken.post([photo])).media.isEmpty, "\(odd)")
         }
+    }
+
+    @Test("候选图写了宽高的，照拿到的那一档记多大，不照原图（防：网页只给 1080×1440，写成 3072×4096，看大图时以为还有更清楚的）")
+    func sizeOfTheTakenPicture() throws {
+        var photo = taken.photo("1", "/photo/1080x1440.jpg", width: 3072, height: 4096)
+        let steps: [(String, Int64, Int64)] = [("/photo/480x640.jpg", 480, 640), ("/photo/1080x1440.jpg", 1080, 1440)]
+        photo["image_versions2"] = .object(["candidates": .array(steps.map { path, width, height in
+            .object(["url": .string(taken.url(path)), "width": .int(width), "height": .int(height)])
+        })])
+        let one = try #require(try InsPost(taken.post([photo])).media.first)
+        #expect(one.picture == taken.url("/photo/1080x1440.jpg") && one.width == 1080 && one.height == 1440)
+        // 没写每一档多大的照旧用原图的
+        let plain = try #require(try InsPost(taken.post([taken.photo("1", "/a.jpg", width: 3072, height: 4096)])).media.first)
+        #expect(plain.width == 3072 && plain.height == 4096)
     }
 
     @Test("记在库里的地址认得回来，别的地址不认；过期时间读得出；头像照文件名认是不是同一张")

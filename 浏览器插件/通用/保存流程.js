@@ -330,10 +330,7 @@
 
     function makeButton(id, options = {}) {
       const key = String(id);
-      const button = Button.create(key, { large: options.large, inline: options.inline, tight: options.tight, cell: options.cell, tonal: options.tonal,
-                                          round: options.round, dot: options.dot, row: options.row, cover: options.cover, card: options.card,
-                                          foot: options.foot, root: options.root, label: options.label, dark: options.dark, caption: options.caption,
-                                          onActivate: activate });
+      const button = Button.create(key, { ...options, onActivate: activate });
       button.dataset.himindSource = source;
       Button.setState(button, stateOf(key));
       check(key);

@@ -18,9 +18,9 @@ from urllib.parse import parse_qsl, urlsplit
 MAX_BODY_BYTES = 16 * 1024 * 1024  # 同 通用/协议.js 的 MAX_BODY_BYTES，单元测试核对两边一致。
 MAX_PAGE_BYTES = 60 * 1024 * 1024  # 同 通用/协议.js 的 MAX_PAGE_BYTES，单元测试核对两边一致。
 VERSION = 2  # 同 通用/协议.js 的 VERSION，单元测试核对两边一致；只收当前这一版，插件发成旧样子就拦下。
-# 收哪些平台、各自收藏的种类：推特一条收藏是推文串，公众号一篇文章一条，小红书一篇笔记一条，抖音一条视频或一篇图文作品一条，YouTube 一个视频一条
+# 收哪些平台、各自收藏的种类：推特一条收藏是推文串，公众号一篇文章一条，小红书一篇笔记一条，抖音一条视频或一篇图文作品一条，YouTube 一个视频一条，Instagram 一条帖子一条
 KINDS = {"x": {"tweet"}, "wechat": {"article"}, "xhs": {"note"}, "douyin": {"video", "note"}, "youtube": {"video"},
-         "bili": {"video", "note"}, "reddit": {"post"}, "web": {"article"}, "github": {"project"}}
+         "bili": {"video", "note"}, "reddit": {"post"}, "web": {"article"}, "github": {"project"}, "ins": {"post"}}
 # 公众号文章的编号：公众号编号_消息编号_第几篇（同后台 WechatArticle）
 WECHAT_KEY = re.compile(r"^[A-Za-z0-9+/]{2,64}={0,2}_\d{1,20}_\d{1,3}$")
 # 哔哩哔哩视频的编号：BV 开头 12 位；图文的：一串数字（同后台 BiliVideo、BiliOpus）
@@ -34,6 +34,9 @@ DOUYIN_KEY = re.compile(r"^\d{8,25}$")
 YOUTUBE_KEY = re.compile(r"^[A-Za-z0-9_-]{11}$")
 # Reddit 帖子的编号、用户名：字母数字和 - _（同后台 RedditPost）
 REDDIT_WORD = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+# Instagram 帖子的编号：网址里那一段（同后台 InsPost）
+INS_KEY = re.compile(r"^[A-Za-z0-9_-]{5,60}$")
 
 
 def put(path: Path, text: str) -> None:
@@ -173,6 +176,12 @@ class Handler(BaseHTTPRequestHandler):
         wrong_post = len(permalink) < 5 or permalink[3] != "comments" or permalink[4] != root_id
         lacking = not post.get("title") or not REDDIT_WORD.match(str(post.get("author") or "")) or not isinstance(post.get("created"), int)
         if source == "reddit" and (not REDDIT_WORD.match(root_id) or post.get("id") != root_id or lacking or wrong_post):
+            self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Missing post"})
+            return
+        # 和真后台一样（InsAdapter）：编号对得上，有作者、发布时间、图
+        media = raw.get("media") or {}
+        lacking = not (media.get("user") or {}).get("username") or not isinstance(media.get("taken_at"), int) or not media.get("image_versions2")
+        if source == "ins" and (not INS_KEY.match(root_id) or media.get("code") != root_id or lacking or media.get("product_type") in ("ad", "story")):
             self.reply(HTTPStatus.BAD_REQUEST, {"status": "rejected", "error": "Missing post"})
             return
         if source == "bili" and not self.right_bili(root, raw):

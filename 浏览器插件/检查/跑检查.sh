@@ -4,7 +4,7 @@
 #   跑检查.sh          插件对着假后台（假后台.py）
 #   跑检查.sh 真后台    插件对着真的 himind 后台（app/ 里的 Agent，先编译），资料库是临时建的；
 #                     要后台故意出错、故意答「已存过」的那两步换成假后台，出错后重发那一下换回真后台，其余都对着真后台
-#   跑检查.sh 假后台 网页   只跑一段（推特、公众号、小红书、抖音、YouTube、哔哩哔哩、哔哩哔哩封面、哔哩哔哩图文、哔哩哔哩列表、Reddit、网页、GitHub、推文收件箱、自己更新），改哪段调那段
+#   跑检查.sh 假后台 网页   只跑一段（推特、公众号、小红书、抖音、YouTube、哔哩哔哩、哔哩哔哩封面、哔哩哔哩图文、哔哩哔哩列表、Reddit、Instagram、网页、GitHub、推文收件箱、自己更新），改哪段调那段
 #   HIMIND_PLUGIN_SHARE=2/4 跑检查.sh   几台机器一起跑（GitHub 上）：只跑四份里的第二份，照 各段秒数.txt 分匀（web/checks/lib/shares.zsh）
 #   再加 HIMIND_PLUGIN_LANES=3：一台机器上同时开三个浏览器跑（几份同时跑.sh）
 set -euo pipefail
@@ -66,8 +66,8 @@ pick_port() {  # $1：放端口的变量名；前面挑走的不再要
   taken+="$port "
   typeset -g "$1=$port"
 }
-# 后台、仿推特页面，和仿公众号、小红书、抖音、YouTube、Reddit、普通网页、哔哩哔哩、GitHub 的页面（各段用各自的）
-for name in backend page wechat xhs douyin youtube reddit web bili github; do pick_port ${name}_port; done
+# 后台、仿推特页面，和仿公众号、小红书、抖音、YouTube、Reddit、普通网页、哔哩哔哩、GitHub、Instagram 的页面（各段用各自的）
+for name in backend page wechat xhs douyin youtube reddit web bili github instagram; do pick_port ${name}_port; done
 
 backend_pid=""
 page_pid=""
@@ -79,6 +79,7 @@ reddit_pid=""
 web_pid=""
 bili_pid=""
 github_pid=""
+instagram_pid=""
 browser_open=""
 source "$here/看页面.sh"
 # agent-browser 只在浏览器启动时装扩展；每轮先关自己的会话，防止沿用上一轮的副本。
@@ -135,6 +136,7 @@ cleanup() {
   [[ -n "$reddit_pid" ]] && { kill "$reddit_pid" 2>/dev/null || true; wait "$reddit_pid" 2>/dev/null || true; }
   [[ -n "$bili_pid" ]] && { kill "$bili_pid" 2>/dev/null || true; wait "$bili_pid" 2>/dev/null || true; }
   [[ -n "$web_pid" ]] && { kill "$web_pid" 2>/dev/null || true; wait "$web_pid" 2>/dev/null || true; }
+  [[ -n "$instagram_pid" ]] && { kill "$instagram_pid" 2>/dev/null || true; wait "$instagram_pid" 2>/dev/null || true; }
   [[ -n "$github_pid" ]] && { kill "$github_pid" 2>/dev/null || true; wait "$github_pid" 2>/dev/null || true; }
   AGENT_BROWSER_SESSION="$session" agent-browser close >/dev/null 2>&1 || true
 }
@@ -172,8 +174,9 @@ if [[ ${HIMIND_PLUGIN_UNITS:-yes} == yes && ( -z $real || -z ${HIMIND_PLUGIN_SHA
     sed -n '/failing tests:$/d; s/^✖ /✗ 单元测试没过：/p' "$work/单元测试.txt" | sort -u
     exit 1
   }
-  unit_names="抽取、合并、打包、抓取、保存流程、公众号拼包、\
-小红书认编号和拼包、抖音记作品评论和拼包、YouTube 记字幕和拼包、哔哩哔哩认视频和拼包、自动保存、报到和自己更新、网页认网址和原版、小圆钮让位和关掉"
+  unit_names="抽取、合并、打包、抓取、保存流程、公众号拼包、小红书认编号和拼包、抖音记作品评论和拼包、\
+YouTube 记字幕和拼包、\
+哔哩哔哩认视频和拼包、Instagram 认编号和拼包、自动保存、报到和自己更新、网页认网址和原版、小圆钮让位和关掉"
   print -r -- "✓ 单元测试：$(grep -c '^✔' "$work/单元测试.txt") 组全过（$unit_names）"
 fi
 
@@ -181,10 +184,11 @@ cp -R "$extension_root" "$extension_copy"
 rm -rf "$extension_copy/检查"
 cp "$here/记提示.js" "$extension_copy/"
 node - "$extension_copy" "$backend_port" "$page_port" "$wechat_port" "$xhs_port" "$douyin_port" "$youtube_port" "$reddit_port" "$web_port" "$bili_port" \
-  "$github_port" <<'NODE'
+  "$github_port" "$instagram_port" <<'NODE'
 const fs = require("fs");
 const path = require("path");
-const [dir, backendPort, pagePort, wechatPort, xhsPort, douyinPort, youtubePort, redditPort, webPort, biliPort, githubPort] = process.argv.slice(2);
+const [dir, backendPort, pagePort, wechatPort, xhsPort, douyinPort, youtubePort, redditPort, webPort, biliPort,
+  githubPort, instagramPort] = process.argv.slice(2);
 const manifestFile = path.join(dir, "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
 if (manifest.content_scripts.some((entry) => entry.matches.some((m) => m.includes("127.0.0.1")))) {
@@ -227,6 +231,12 @@ const biliSites = ["www", "search", "t", "space"].map((one) => `https://${one}.b
 if (bili.length !== 2 || bili.some((entry) => entry.matches.join() !== biliSites)) {
   throw new Error("哔哩哔哩应该只放行主站、搜索、动态和 UP 主空间，实际 " + JSON.stringify(bili.map((entry) => entry.matches)));
 }
+// Instagram 只在网页版（www.instagram.com）起作用：页面那一层一组、插件这一层一组
+const isInstagram = (entry) => entry.matches.some((m) => m.includes("instagram.com"));
+const instagram = manifest.content_scripts.filter(isInstagram);
+if (instagram.length !== 2 || instagram.some((entry) => JSON.stringify(entry.matches) !== JSON.stringify(["https://www.instagram.com/*"]))) {
+  throw new Error("Instagram 应该只放行网页版，实际 " + JSON.stringify(instagram.map((entry) => entry.matches)));
+}
 // GitHub（GitHub这条线第 02 张）用的还是小圆钮：自己这一组只管项目主页怎么认、交什么，排在普通网页那一组前面
 const isGitHub = (entry) => entry.matches.some((m) => m.includes("github.com"));
 const github = manifest.content_scripts.filter(isGitHub);
@@ -246,6 +256,7 @@ manifest.host_permissions = [backendPort, webPort, githubPort].map((port) => `ht
 // 每组脚本放行它自己的仿页面：推特的放行仿推特页面，公众号、小红书、抖音、YouTube、Reddit 的各放行各自的仿页面
 const portOf = (entry) => (isWechat(entry) ? wechatPort : isXhs(entry) ? xhsPort : isDouyin(entry) ? douyinPort
   : isYoutube(entry) ? youtubePort : isReddit(entry) ? redditPort : isBili(entry) ? biliPort : isGitHub(entry) ? githubPort
+  : isInstagram(entry) ? instagramPort
   : isWeb(entry) ? webPort : pagePort);
 for (const entry of manifest.content_scripts) {
   const fake = `http://127.0.0.1:${portOf(entry)}/*`;
@@ -287,7 +298,7 @@ const lifetime = "toastActionLifetime: 8000,";
 if (tokens.split(lifetime).length !== 2) throw new Error("通用/视觉令牌.js 里找不到唯一一处 " + lifetime);
 fs.writeFileSync(tokensFile, tokens.replace(lifetime, "toastActionLifetime: 60000,"));
 NODE
-print -r -- "✓ 临时 manifest：正式文件只认 x.com、公众号文章页、小红书、抖音、YouTube、哔哩哔哩、新版 Reddit 的网页版，普通网页一组把这些都排除在外\
+print -r -- "✓ 临时 manifest：正式文件只认 x.com、公众号文章页、小红书、抖音、YouTube、哔哩哔哩、新版 Reddit、Instagram 的网页版，普通网页一组把这些都排除在外\
 （哔哩哔哩只排除视频、番剧、课程、直播、专栏动态页；GitHub 不排除，项目主页另有一组），本机只连 17861；检查用的副本才放行各自的仿页面"
 ! grep -rq 17861 "$extension_copy" || { print -r -- "✗ 检查用的插件副本里还有 17861：$(grep -rl 17861 "$extension_copy")"; exit 1; }
 print -r -- "✓ 检查用的插件副本只连检查自己的端口（$backend_port），碰不到正式 himind 的 17861"
@@ -316,9 +327,9 @@ print -r -- "✓ 插件装上就向${backend_name}报到，说了自己是 $plug
 #   推特：首页、长文页、详情页，直接打开一条；公众号：文章页标题下面；小红书：直接打开的、点开的那一层；
 #   抖音：作品页、精选点开的那一层、推荐往下刷；YouTube：视频页、Shorts；哔哩哔哩：视频页；哔哩哔哩封面：首页、搜索结果；哔哩哔哩图文：专栏、动态页；
 #   哔哩哔哩列表：动态首页、UP 主空间的动态；
-#   Reddit：帖子页、版块列表；
+#   Reddit：帖子页、版块列表；Instagram：首页、点开的那一层、帖子页、整屏短视频、作者主页；
 #   网页：右下角小圆钮；GitHub：项目主页的小圆钮；推文收件箱：打开收件箱里等着的那条推文就存；自己更新：要关掉浏览器重新装一遍插件，放在最后
-sections=(推特 公众号 小红书 抖音 YouTube 哔哩哔哩 哔哩哔哩封面 哔哩哔哩图文 哔哩哔哩列表 Reddit 网页 GitHub 推文收件箱 自己更新)
+sections=(推特 公众号 小红书 抖音 YouTube 哔哩哔哩 哔哩哔哩封面 哔哩哔哩图文 哔哩哔哩列表 Reddit Instagram 网页 GitHub 推文收件箱 自己更新)
 [[ -n $only ]] && sections=($only)
 # 只跑其中一份：段的先后照上面的不变（自己更新照旧最后）。每一段都在某一份里：名单只有上面这一处，几份由机器数定
 if [[ -n ${HIMIND_PLUGIN_SHARE-} ]]; then

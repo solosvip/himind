@@ -42,7 +42,7 @@
   // 第 2 版（2026-12-03）：各平台的原始数据放进 raw，收藏的种类加「文章」。himind 照旧收第 1 版的推文请求。
   const VERSION = 2;
   // 一条收藏是什么：推文（X 的一整个对话）、文章（公众号等）、笔记（小红书，小红书这条线第 02 张）、视频（抖音，抖音这条线第 02 张）、
-  // 帖子（Reddit，Reddit这条线第 02 张）
+  // 帖子（Reddit，Reddit这条线第 02 张；Instagram 的帖子和短视频，Instagram这条线第 05 张）
   const KINDS = Object.freeze(["tweet", "article", "note", "video", "post", "project"]);
   // 一次收件请求体的上限。长文加几百条评论也只有几 MB；后台按这个数拒收，插件发送前也按它先查。
   const MAX_BODY_BYTES = 16 * 1024 * 1024;

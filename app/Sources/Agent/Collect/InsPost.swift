@@ -116,12 +116,14 @@ struct InsPost: Sendable {
     /// 视频读不出地址的整张不要（和 mediaCount 对不上，收件时拒收），不存成一张不会动的图
     private static func medium(_ raw: JSONValue, at index: Int, _ allowsLocal: Bool) -> Medium? {
         let candidates = (raw["image_versions2"]["candidates"].array ?? []).compactMap { one in
-            link(one["url"], allowsLocal).map { (url: $0, width: count(one["width"]) ?? 0) }
+            link(one["url"], allowsLocal).map { (url: $0, width: count(one["width"]) ?? 0, height: count(one["height"]) ?? 0) }
         }
         // 不登录的页面不写每一档多大，头一个就是最大的
-        let widest = candidates.enumerated().max { ($0.element.width, -$0.offset) < ($1.element.width, -$1.offset) }?.element.url
-        guard let picture = widest ?? link(raw["display_uri"], allowsLocal) else { return nil }
-        let width = count(raw["original_width"]) ?? 0, height = count(raw["original_height"]) ?? 0
+        let widest = candidates.enumerated().max { ($0.element.width, -$0.offset) < ($1.element.width, -$1.offset) }?.element
+        guard let picture = widest?.url ?? link(raw["display_uri"], allowsLocal) else { return nil }
+        // 写了多大的照拿到的这一档：原图 3072×4096 的，网页最大只给 1080×1440（2026-12-24 登录着看到的）
+        let sized = widest.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
+        let width = sized?.width ?? count(raw["original_width"]) ?? 0, height = sized?.height ?? count(raw["original_height"]) ?? 0
         let clip = isVideo(raw) ? video(raw, width: width, height: height, allowsLocal) : nil
         guard clip != nil || !isVideo(raw) else { return nil }
         // 编号有的写成「帖子_作者」：要前一半。都没有的用第几张，同一条帖子里的先后不会变

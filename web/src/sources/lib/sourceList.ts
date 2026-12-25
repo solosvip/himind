@@ -2,7 +2,8 @@
 // 侧栏、列表、详情、⌘K、搜索都从这里读。侧栏只列收过东西的来源，顺序就是这份名单的顺序：
 // 英文名的平台在上（X、Reddit、Instagram、YouTube、GitHub），中文名的在下（公众号、小绿书、小红书、抖音、哔哩哔哩），最后是视频、网页、文件。
 // 接上数据的（live）：X、公众号（公众号这条线第 02 张，2026-12-06）、小绿书（第 19 张）、小红书（小红书这条线第 02 张，2026-12-16）、抖音（抖音这条线第 02 张，2026-12-17）、
-// YouTube（YouTube这条线第 05 张，2026-12-17）、Reddit（Reddit这条线第 02 张，2026-12-17）、网页（网页这条线第 02 张，2026-12-21）；
+// YouTube（YouTube这条线第 05 张，2026-12-17）、Reddit（Reddit这条线第 02 张，2026-12-17）、网页（网页这条线第 02 张，2026-12-21）、
+// Instagram（Instagram这条线第 05 张，2026-12-25）；
 // 别的照新原型先把页面写好、藏起来，只在检查里用编造数据看
 // （docs/adr/0007，第 1 段第 31～34 张工单）。
 // 以后接上一个来源＝把它的 live 改成 true，设置「收集」的「支持的网站」（settings 的 PluginTab）跟着加一行；
@@ -74,7 +75,7 @@ export const SOURCES: readonly [Source, ...Source[]] = [
     name: 'Instagram',
     icon: 'instagram',
     look: 'gallery',
-    live: false,
+    live: true,
     expires: true,
     word: '帖子',
     authorTitle: 'Instagram 作者',
