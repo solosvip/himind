@@ -227,8 +227,8 @@ struct FilingRecords {
     }
 
     /// 删掉一个分类以前记下的：里面哪几条是 AI 放的，用户从里面移出去过哪几条
-    struct Kept: Equatable, Sendable {
-        struct Mark: Equatable, Sendable {
+    struct Kept: Codable, Equatable, Sendable {
+        struct Mark: Codable, Equatable, Sendable {
             var model: String
             var at: String
         }

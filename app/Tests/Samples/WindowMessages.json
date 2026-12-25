@@ -1621,6 +1621,32 @@
       "method": "GET",
       "path": "/v1/github/rework/samples"
     },
+    "shelveCategory": {
+      "type": "request",
+      "id": 1009,
+      "method": "POST",
+      "path": "/v1/categories/shelve",
+      "body": "{\"id\":3,\"to\":4}"
+    },
+    "requestShelf": {
+      "type": "request",
+      "id": 1010,
+      "method": "GET",
+      "path": "/v1/categories/shelf"
+    },
+    "unshelveCategory": {
+      "type": "request",
+      "id": 1011,
+      "method": "POST",
+      "path": "/v1/categories/shelf",
+      "body": "{\"id\":1}"
+    },
+    "requestStarLog": {
+      "type": "request",
+      "id": 1012,
+      "method": "GET",
+      "path": "/v1/github/stars/log"
+    },
     "pickCover": {
       "type": "pick",
       "id": 978,
@@ -3543,6 +3569,27 @@
         "mode": "tags",
         "count": 340
       }
+    ]
+  },
+  "categoryShelf": {
+    "shelved": [
+      {
+        "id": 1,
+        "name": "效率工具",
+        "icon": "note",
+        "note": "省时间的小工具",
+        "source": "github",
+        "children": ["终端"],
+        "at": "2026-11-19T03:20:00Z"
+      },
+      { "id": 2, "name": "游戏", "source": "github", "children": [], "at": "2026-11-19T02:00:00Z" }
+    ]
+  },
+  "githubStarLog": {
+    "entries": [
+      { "kind": "failed", "name": "made-up/lamp-9", "at": "2026-11-19T03:20:00Z", "problem": "项目已删除或转为私有" },
+      { "kind": "saved", "name": "made-up/lamp", "at": "2026-11-19T02:00:00Z" },
+      { "kind": "archived", "name": "made-up/kettle", "at": "2026-11-19T02:00:00Z" }
     ]
   },
   "projectReworkSamples": {

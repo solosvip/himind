@@ -37,6 +37,8 @@ export interface Categories {
   setNote(id: number, note: string | null): Promise<boolean>;
   /** 删掉一个，提示条上能撤销。children 是连子分类一起删，不然子分类升到最上层。回原来在里面的那几条（没删成是 null） */
   remove(category: Category, children?: boolean): Promise<number[] | null>;
+  /** 停用一个，连子分类一起（GitHub这条线第 17 张）：里面的搬到 to，null 是尚未归类；提示条上能撤销。回原来在里面的那几条（没停成是 null） */
+  shelve(category: Category, to: Category | null): Promise<number[] | null>;
   /** 挪到同一层的第 to 个（上一层带着子分类一起走） */
   move(id: number, to: number): void;
   /** 挪到 parent 下面；null 是挪回最上层 */
@@ -141,6 +143,20 @@ export function useCategories(shell: Shell, here: string): Categories {
     return had;
   }
 
+  async function shelve(category: Category, to: Category | null): Promise<number[] | null> {
+    const result = await shell.categories.shelve(category.id, to?.id ?? null);
+    if (!result.ok) {
+      showToast(`停用失败：${why(result)}`, { icon: 'alert' });
+      return null;
+    }
+    const { value: had, undo } = result.value, now = latest.current ?? [], path = categoryPath(category, now);
+    const entry = recordUndo({ label: `停用分类「${path}」`, items: had, steps: [undo] });
+    const moved = had.length ? `，${had.length} 个项目移到${to ? `「${categoryPath(to, now)}」` : '尚未归类'}` : '';
+    showToast(`已停用「${path}」${moved}`, { icon: 'archive', actions: entry ? [{ label: '撤销', onClick: () => void undoFromToast(shell, entry) }] : [] });
+    setAll((was) => (was ?? []).filter((one) => one.id !== category.id && one.parent !== category.id));
+    return had;
+  }
+
   async function moveUnder(id: number, parent: number | null) {
     const result = await shell.categories.move(id, parent);
     if (result.ok) return setAll(result.value);
@@ -181,6 +197,7 @@ export function useCategories(shell: Shell, here: string): Categories {
     setIcon,
     setNote,
     remove,
+    shelve,
     move,
     moveUnder,
   };

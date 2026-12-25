@@ -33,6 +33,8 @@ describe('设置有哪几页', () => {
     expect(names('密钥')).toEqual(['收集', '模型']);
     expect(names('星标')).toEqual(['收集']);
     expect(names('star')).toEqual(['收集']);
+    expect(names('同步记录')).toEqual(['收集']);
+    expect(names('停用')).toEqual(['GitHub']);
     expect(names('openrouter')).toEqual(['模型']);
     expect(names('导出')).toEqual(['资料库']);
     expect(names('移动硬盘')).toEqual(['备份']);

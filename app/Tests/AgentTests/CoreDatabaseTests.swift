@@ -71,6 +71,7 @@ import Testing
         "d8bdf9804f346f4483821e075e10ce9310dc6743e83d888fe2935ee275ec3b37",  // 第 60 步：归档的项目、在谁的星标名单里（v0.4.805）
         "a5de97517cafad30424a451c5408cfdf74c216b64c3abe8dc3b3b0427cddaf54",  // 第 61 步：用途标签表、待确认的建议（v0.4.806）
         "b70def1da13d93da8c501e1edbccdec4adfdf3e6924817ca8579cb502bc9f809",  // 第 62 步：正在重新整理的项目（v0.4.813）
+        "411a8d31b936b951996d953729dde79ec9948b581d8a83d81882ddd9df19285f",  // 第 63 步：停用的分类、跟着星标收的什么时候收好（v0.4.814）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

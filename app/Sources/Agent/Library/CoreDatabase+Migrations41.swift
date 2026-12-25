@@ -228,5 +228,17 @@ extension CoreDatabase {
           problem TEXT
         );
         """,
+        // GitHub这条线第 17 张（v0.4.814）：停用的分类，snapshot 是它原来的样子（ItemCategories.Snapshot，JSON），里面有谁不记
+        """
+        CREATE TABLE shelved_categories (
+          id INTEGER PRIMARY KEY,
+          name TEXT NOT NULL,
+          shelved_at TEXT NOT NULL,
+          snapshot TEXT NOT NULL
+        );
+        -- 跟着星标收的：什么时候收好的（同步记录照它写）；以前收的照头一回看见的时间
+        ALTER TABLE github_stars ADD COLUMN settled_at TEXT;
+        UPDATE github_stars SET settled_at = seen_at WHERE state = 'got';
+        """,
     ]
 }

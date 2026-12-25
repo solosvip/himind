@@ -1,7 +1,7 @@
 // 分类（第 1 段第 13 张工单）：后台的 app/Sources/Shared/CategoryAPI.swift。样例在 app/Tests/Samples/WindowMessages.json。
 // 图片、GitHub 各有自己的一套，别的来源共用一套（图片页第 02 张）；一条可以在几个分类里（列表里每条的 categories）。按分类看列表、时间轴是 PageQuery 的 category，
 // 各来源每个分类几条在 tallies 里（markProtocol.ts）。
-import { isCount, isFields, isInteger } from './protocol';
+import { isCount, isFields, isInteger, parseTime } from './protocol';
 
 export const CATEGORIES_PATH = '/v1/categories';
 export const RENAME_PATH = '/v1/categories/rename';
@@ -10,6 +10,8 @@ export const NOTE_PATH = '/v1/categories/note';
 export const REMOVE_PATH = '/v1/categories/delete';
 export const ORDER_PATH = '/v1/categories/order';
 export const MOVE_PATH = '/v1/categories/move';
+export const SHELVE_PATH = '/v1/categories/shelve';
+export const SHELF_PATH = '/v1/categories/shelf';
 export const FILE_PATH = '/v1/items/file';
 /** 名字最多几个字（CategoryAPI.maxName） */
 export const MAX_NAME = 40;
@@ -34,6 +36,17 @@ export interface Category {
   note?: string;
   /** 是哪个来源自己那一套里的；各来源共用的没有这一项 */
   source?: string;
+}
+
+/** 停用着的一个分类（GitHub这条线第 17 张）；id 不是分类的编号，启用时用 */
+export interface ShelvedCategory {
+  id: number;
+  name: string;
+  icon: string | null;
+  source: string | null;
+  /** 一起停用的子分类叫什么 */
+  children: string[];
+  at: Date;
 }
 
 /** 一个来源里一个分类有几条；上一层的连子分类里的一起算 */
@@ -64,6 +77,19 @@ export function parseCategories(body: unknown): Category[] | null {
     const one = parseCategory(raw);
     if (!one) return null;
     all.push(one);
+  }
+  return all;
+}
+
+export function parseShelf(body: unknown): ShelvedCategory[] | null {
+  if (!isFields(body) || !Array.isArray(body.shelved)) return null;
+  const all: ShelvedCategory[] = [];
+  for (const raw of body.shelved) {
+    if (!isFields(raw) || !isInteger(raw.id) || typeof raw.name !== 'string') return null;
+    const { id, name, children, icon = null, source = null } = raw, at = parseTime(raw.at);
+    if (!at || !Array.isArray(children) || !children.every((one) => typeof one === 'string')) return null;
+    if ((icon !== null && typeof icon !== 'string') || (source !== null && typeof source !== 'string')) return null;
+    all.push({ id, name, icon, source, children, at });
   }
   return all;
 }

@@ -127,25 +127,28 @@ final class ItemCategories {
     /// 删掉一个：里面的收藏不删，只是不在这个分类里了。children 是连子分类一起删，不然子分类升到最上层、留在原来的位置。
     /// 回原来在里面的那几条，照列表的顺序（从新到旧）
     func remove(_ id: Int64, children: Bool = false) throws -> [Int64] {
-        try database.transaction {
-            try requireExists(id)
-            // 子分类留着就挪到最上层（外键的 ON DELETE SET NULL）：撞了那里的名字先说清，不让核心库的唯一索引报一句看不懂的错
-            if !children, let clash = try database.rows("""
-                SELECT name FROM categories WHERE parent_id = ?1
-                  AND name IN (SELECT name FROM categories WHERE parent_id IS NULL AND id != ?1
-                    AND source IS (SELECT source FROM categories WHERE id = ?1)) ORDER BY position LIMIT 1
-                """, [.integer(id)]).first?[0].text {
-                throw Problem.liftClash(clash)
-            }
-            let doomed = [id] + (children ? try self.children(of: id) : [])
-            let marks = Array(repeating: "?", count: doomed.count).joined(separator: ",")
-            let had = try database.rows("""
-                SELECT id FROM items WHERE id IN (SELECT item_id FROM item_categories WHERE category_id IN (\(marks))) ORDER BY saved_at DESC, id DESC
-                """, doomed.map { .integer($0) }).compactMap { $0[0].integer }
-            // 子分类先删：上一层先删的话，子分类先被挪到最上层（ON DELETE SET NULL），和那里同名的就撞了唯一索引
-            for one in doomed.reversed() { try database.execute("DELETE FROM categories WHERE id = ?", [.integer(one)]) }
-            return had
+        try database.transaction { try removing(id, children: children) }
+    }
+
+    /// 不自己开一笔的，停用时（ItemCategories+Shelf）和别的几步一起做
+    func removing(_ id: Int64, children: Bool) throws -> [Int64] {
+        try requireExists(id)
+        // 子分类留着就挪到最上层（外键的 ON DELETE SET NULL）：撞了那里的名字先说清，不让核心库的唯一索引报一句看不懂的错
+        if !children, let clash = try database.rows("""
+            SELECT name FROM categories WHERE parent_id = ?1
+              AND name IN (SELECT name FROM categories WHERE parent_id IS NULL AND id != ?1
+                AND source IS (SELECT source FROM categories WHERE id = ?1)) ORDER BY position LIMIT 1
+            """, [.integer(id)]).first?[0].text {
+            throw Problem.liftClash(clash)
         }
+        let doomed = [id] + (children ? try self.children(of: id) : [])
+        let marks = Array(repeating: "?", count: doomed.count).joined(separator: ",")
+        let had = try database.rows("""
+            SELECT id FROM items WHERE id IN (SELECT item_id FROM item_categories WHERE category_id IN (\(marks))) ORDER BY saved_at DESC, id DESC
+            """, doomed.map { .integer($0) }).compactMap { $0[0].integer }
+        // 子分类先删：上一层先删的话，子分类先被挪到最上层（ON DELETE SET NULL），和那里同名的就撞了唯一索引
+        for one in doomed.reversed() { try database.execute("DELETE FROM categories WHERE id = ?", [.integer(one)]) }
+        return had
     }
 
     /// 照 ids 的顺序排（子分类总收在自己的上一层后面）；ids 要正好是现在这一套里的全部分类，别的几套原地不动
@@ -214,7 +217,7 @@ final class ItemCategories {
     // MARK: - 撤销
 
     /// 删掉以前的一个分类：编号、名字、自己挑的图标、说明、排第几（从 0 数）、新建时间、在谁下面，和里面每一条什么时候放进来的
-    struct Snapshot: Equatable, Sendable {
+    struct Snapshot: Codable, Equatable, Sendable {
         var id: Int64
         var name: String
         var icon: String? = nil
@@ -257,14 +260,16 @@ final class ItemCategories {
     /// 原来在谁下面还放回谁下面，那个已经没有了就放在最上层；一起删的子分类跟着回来，升到最上层的收回它下面（又挪到别处去了的不动）。
     /// 回放回去的那几条；名字已经被别的分类用了回 taken（用户先把那个改名再撤）
     func restore(_ snapshot: Snapshot) throws -> [Int64] {
-        try database.transaction {
-            let homes = try all().filter { $0.parent == nil && $0.source == snapshot.source }.map(\.id)
-            let home = snapshot.parent.flatMap { homes.contains($0) ? $0 : nil }
-            return try restoring(snapshot, under: home)
-        }
+        try database.transaction { try putBack(snapshot).changed }
     }
 
-    private func restoring(_ snapshot: Snapshot, under parent: Int64?) throws -> [Int64] {
+    /// 不自己开一笔的；id 是放回去以后的编号
+    func putBack(_ snapshot: Snapshot) throws -> (id: Int64, changed: [Int64]) {
+        let homes = try all().filter { $0.parent == nil && $0.source == snapshot.source }.map(\.id)
+        return try restoring(snapshot, under: snapshot.parent.flatMap { homes.contains($0) ? $0 : nil })
+    }
+
+    private func restoring(_ snapshot: Snapshot, under parent: Int64?) throws -> (id: Int64, changed: [Int64]) {
         try requireFree(snapshot.name, under: parent, in: snapshot.source, except: nil)
         let now = try all()
         let reused = now.contains { $0.id == snapshot.id }
@@ -285,8 +290,8 @@ final class ItemCategories {
         try arrange(order)
         var changed = try putting(snapshot.members, into: id)
         try filing.putBack(snapshot.filing, into: id)
-        for child in snapshot.children { changed += try restoring(child, under: id).filter { !changed.contains($0) } }
-        return changed
+        for child in snapshot.children { changed += try restoring(child, under: id).changed.filter { !changed.contains($0) } }
+        return (id, changed)
     }
 
     /// 这个分类里这几条（nil 是全部）是什么时候放进来的
@@ -311,7 +316,7 @@ final class ItemCategories {
         }
     }
 
-    private func putting(_ members: [Int64: String], into category: Int64) throws -> [Int64] {
+    func putting(_ members: [Int64: String], into category: Int64) throws -> [Int64] {
         var changed: [Int64] = []
         for (item, at) in members.sorted(by: { $0.key < $1.key }) {
             try database.execute("""

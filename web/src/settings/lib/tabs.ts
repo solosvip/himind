@@ -36,7 +36,7 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     summary: '连接 Chrome 插件、iPhone、Telegram 和 GitHub 星标，设置每个来源是否自动保存、下载图片和视频。',
     keywords: '浏览器插件 chrome 保存 连接 安装 X 推特 公众号 小红书 抖音 reddit youtube 哔哩哔哩 b站 bilibili 网页 github 圆钮 自动保存 '
       + '手机收集 iphone 快捷指令 分享 二维码 扫码 icloud 云盘 收件箱 机器人 botfather 口令 '
-      + '星标 star 点星 用户名 只读密钥 私密 '
+      + '星标 star 点星 用户名 只读密钥 私密 同步记录 '
       + '下载媒体 图片 质量 清晰度 压缩 webp 高清 节省空间 失败 重试',
     group: '收进来',
   },
@@ -59,8 +59,8 @@ export const TABS: readonly [Tab, ...Tab[]] = [
   {
     name: 'GitHub',
     icon: 'github',
-    summary: '管理 GitHub 项目的标签，确认 AI 提出的新标签和新分类，重新整理已有的项目。',
-    keywords: 'github 项目 标签 分类 建议 待确认 合并 重命名 重新整理 重写介绍',
+    summary: '管理 GitHub 项目的标签，确认 AI 提出的新标签和新分类，启用停用的分类，重新整理已有的项目。',
+    keywords: 'github 项目 标签 分类 建议 待确认 合并 重命名 停用 启用 重新整理 重写介绍',
     group: '沉淀',
   },
   {

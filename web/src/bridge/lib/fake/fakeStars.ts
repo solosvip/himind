@@ -2,7 +2,8 @@
 // 填用户名：写法不像的、叫 no-such-reader 的回 400；别的先「正在统计」，数完停在等用户选；选了把剩下的收进来，一会儿就收完。
 // 检查经 window.__fakeShell.stars 摆布：点过几个、已经有几个、出了什么问题、停在哪一步；pace 的「stars」管数完、看完、收完那几下。
 import {
-  STARS_KEY_PATH, STARS_LOOK_PATH, STARS_PATH, STARS_PATHS, STARS_REMOVE_PATH, STARS_START_PATH, STARS_USER_PATH, type StarsStage, type StarsTrouble,
+  STARS_KEY_PATH, STARS_LOG_PATH, STARS_LOOK_PATH, STARS_PATH, STARS_PATHS, STARS_REMOVE_PATH, STARS_START_PATH, STARS_USER_PATH,
+  type StarsStage, type StarsTrouble,
 } from '../starsProtocol';
 import { later, pause } from './pace';
 
@@ -27,17 +28,19 @@ export interface FakeStarsControls {
   pausedUntil: string | null;
   /** 填用户名、填密钥时后台回这个错（null 是照常） */
   reject: { status: number; error: string } | null;
+  /** 同步记录，照后台写的样子 */
+  log: { kind: string; name: string; at: string; problem?: string }[];
 }
 
 type Reply = { status: number; body: unknown };
 
 const NOTHING = {
   stage: 'off', on: false, user: null, key: null, counted: 0, total: 128, kept: 5, left: 0, skipped: 0, got: 0, looking: false, lookedAt: null,
-  trouble: null, until: null, paused: null, pausedUntil: null, reject: null,
+  trouble: null, until: null, paused: null, pausedUntil: null, reject: null, log: [],
 } as const satisfies FakeStarsControls;
 
 export function fakeStars() {
-  const controls: FakeStarsControls = { ...NOTHING };
+  const controls: FakeStarsControls = { ...NOTHING, log: [] };
   const status = () => {
     const { stage, on, user, key, counted, total, kept, left, skipped, got, looking, lookedAt, trouble, until, paused, pausedUntil } = controls;
     const known = stage === 'choosing' || stage === 'following';
@@ -81,8 +84,9 @@ export function fakeStars() {
   }
 
   async function answer(method: string, path: string, raw: string | undefined): Promise<Reply> {
-    const wanted = path === STARS_PATH ? ['GET', 'PUT'] : ['POST'];
+    const wanted = path === STARS_PATH ? ['GET', 'PUT'] : path === STARS_LOG_PATH ? ['GET'] : ['POST'];
     if (!wanted.includes(method)) return { status: 405, body: { error: `${path} 不收 ${method}` } };
+    if (path === STARS_LOG_PATH) return { status: 200, body: { entries: controls.log } };
     if (method === 'GET') return ok();
     let body: Record<string, unknown>;
     try {

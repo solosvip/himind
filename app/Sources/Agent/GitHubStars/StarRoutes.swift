@@ -6,12 +6,14 @@ import Shared
 struct StarRoutes: Sendable {
     typealias API = GitHubStarsAPI
     let follower: StarFollower
+    let library: Library
 
     func handle(_ request: Request) async -> Response {
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
         do {
             switch (request.method, request.path) {
             case ("GET", API.stars): return .encoded(try await follower.status())
+            case ("GET", API.log): return .encoded(try await library.starLog())
             case ("PUT", API.stars): return .encoded(try await follower.turn(try Self.flag("on", request.body)))
             case ("POST", API.user): return .encoded(try await follower.follow(try Self.text("user", request.body)))
             case ("POST", API.start): return .encoded(try await follower.choose(all: try Self.flag("all", request.body)))

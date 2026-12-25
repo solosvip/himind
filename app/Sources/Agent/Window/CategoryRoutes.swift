@@ -32,6 +32,14 @@ struct CategoryRoutes: Sendable {
             case ("POST", CategoryAPI.remove):
                 let fields = try RequestBody.fields(request.body, known: ["id", "children"])
                 return .encoded(try await library.removeCategory(try Self.id(fields["id"], "id 要分类的编号"), children: try Self.children(fields)))
+            case ("POST", CategoryAPI.shelve):
+                let fields = try RequestBody.fields(request.body, known: ["id", "to"])
+                let to = try fields["to"].map { value throws(Rejection) in try Self.id(value, "to 要搬到哪个分类的编号") }
+                return .encoded(try await library.shelveCategory(try Self.id(fields["id"], "id 要分类的编号"), to: to))
+            case ("GET", CategoryAPI.shelf): return .encoded(try await library.shelvedCategories())
+            case ("POST", CategoryAPI.shelf):
+                let fields = try RequestBody.fields(request.body, known: ["id"])
+                return .encoded(try await library.unshelveCategory(try Self.id(fields["id"], "id 要停用着的编号")))
             case ("POST", CategoryAPI.order):
                 let fields = try RequestBody.fields(request.body, known: ["ids"])
                 return .encoded(try await library.orderCategories(try Self.ids(fields["ids"], max: nil, "ids 要全部分类的编号，照新的顺序")))

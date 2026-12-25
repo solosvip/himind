@@ -132,19 +132,22 @@ extension Library {
         let had = try database.item(source: Source.github.id, sourceId: capture.sourceId)
         let renamed = try had == nil && !star.again && database.stars.handled(id: capture.sourceId, except: star.link)
         guard !renamed, had == nil || (had?.trashed == true && star.again) else {
-            try database.stars.settle(star.link, id: capture.sourceId, .had)
+            try database.stars.settle(star.link, id: capture.sourceId, .had, at: now())
             return .alreadyCollected
         }
         var capture = capture
         capture.published = star.at
         let status = try collect(capture, dated: Dated(at: star.at, old: star.old))
-        try database.stars.settle(star.link, id: capture.sourceId, .got)
+        try database.stars.settle(star.link, id: capture.sourceId, .got, at: now())
         // 星数是刚取的，今天不用再问
         if let item = try database.item(source: Source.github.id, sourceId: capture.sourceId) { try database.previews.setLikes(nil, of: item.id, at: now()) }
         return status
     }
 
     func failStar(_ link: GitHubLink, _ problem: String) throws { try database.stars.fail(link, problem, at: now()) }
+
+    /// 设置「GitHub 星标」的同步记录，最近的在前
+    func starLog() throws -> GitHubStarsAPI.Log { .init(entries: try database.stars.log(at: now())) }
 
     /// 收件箱那一页也列着没收成的（WaitingLinks）
     func failedStars() throws -> [StarRecords.Failed] { try database.stars.failed() }
