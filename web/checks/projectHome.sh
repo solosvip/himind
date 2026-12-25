@@ -154,7 +154,7 @@ expect "窄了以后左右照样对得齐" "$H.straight($H.edges().left) && $H.s
 
 open_home 60
 expect "有项目没有中文介绍：写着几个、能做什么" "$S.\$('.home-notice')?.dataset.kind === 'idle' && !!$H.button('生成介绍') || $S.\$('.home-notice')?.innerText"
-ab eval "$H.button('生成介绍').click()" >/dev/null
+ab eval "$H.F.ai.uses.projectIntro = 'm00000001'; $H.button('生成介绍').click()" >/dev/null
 expect "点「生成介绍」：补写以前收的" "$H.F.sent.some((one) => one.path === '/v1/github/intros' && one.body?.includes('fill'))"
 # 刚收进来三个：一个在写、一个没写成
 ab eval "(() => { const ids = $H.tiles().slice(0, 3).map((one) => Number(one.dataset.itemId)), home = $H.F.projectHome; home.fresh = ids; \

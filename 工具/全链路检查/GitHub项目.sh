@@ -27,10 +27,10 @@ project_page="document.querySelector('.detail-pane .detail-body:not(.detail-ghos
 expect "存了一个项目：左边出现「GitHub」（防：正式版里还藏着，存进去看不到）" "!!document.querySelector('.sb-nav [data-source=github]')"
 ev "document.querySelector('.sb-nav [data-source=github]').click(); true" >/dev/null
 expect "点「GitHub」：墙上一张，名字、那句话、语言、星数都对，没封面的画了星图" \
-  "document.querySelectorAll('.project-list .note-card').length === 1 && document.querySelector('.project-list .project-name')?.textContent === 'e2e-lamp' \
-  && document.querySelector('.project-list .project-line')?.textContent === '全链路检查的一盏小台灯' \
-  && document.querySelector('.project-list .card-meta')?.textContent.includes('Swift') && !!document.querySelector('.project-list [data-star-chart] img')"
-ev "document.querySelector('.project-list .note-card').click(); true" >/dev/null
+  "document.querySelectorAll('.project-home .note-card').length === 1 && document.querySelector('.project-home .project-name')?.textContent === 'e2e-lamp' \
+  && document.querySelector('.project-home .project-line')?.textContent === '全链路检查的一盏小台灯' \
+  && document.querySelector('.project-home .home-meta')?.textContent.includes('Swift') && !!document.querySelector('.project-home [data-star-chart] img')"
+ev "document.querySelector('.project-home .note-card').click(); true" >/dev/null
 expect "点开：资料和说明书都在（防：后台回的和窗口要的对不上，右边空着）" \
   "$project_page?.querySelector('.project-detail-facts')?.innerText.replace(/\\s+/g, ' ').trim().endsWith('made-up-author 1,234 Swift MIT') \
   && [...$project_page.querySelectorAll('.project-detail-topics .tag')].map((one) => one.textContent).join() === 'lamp,command-line' \
@@ -45,4 +45,4 @@ project_file=$(grep -rlF '全链路检查的说明书' $library/收藏/GitHub --
 [[ -n $project_file ]] || { print -r -- "✗ 收藏/GitHub 里没有带说明书的 内容.md"; exit 1; }
 print -r -- "✓ 内容.md 里也有说明书全文（防：给 AI 读的那份缺一截）"
 ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
-expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-list')"
+expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-home')"

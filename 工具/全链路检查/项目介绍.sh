@@ -19,8 +19,8 @@ PY
 expect "存了一个项目：左边有「GitHub」（检查自己的准备）" "!!document.querySelector('.sb-nav [data-source=github]')"
 ev "document.querySelector('.sb-nav [data-source=github]').click(); true" >/dev/null
 expect "墙上那一张自己换成了介绍里的一句话（防：写好了墙上还是外文）" \
-  "document.querySelector('.project-list .project-line')?.textContent === 'e2e-switch 用一句命令开关桌上的台灯' || document.querySelector('.project-list')?.innerText"
-ev "document.querySelector('.project-list .note-card').click(); true" >/dev/null
+  "document.querySelector('.project-home .project-line')?.textContent === 'e2e-switch 用一句命令开关桌上的台灯' || document.querySelector('.project-home')?.innerText"
+ev "document.querySelector('.project-home .note-card').click(); true" >/dev/null
 intro_page="document.querySelector('.detail-pane .detail-body:not(.detail-ghost)')"
 expect "点开：几块介绍都在，没有「正在生成」（防：后台回的和窗口要的对不上）" "$intro_page?.querySelector('.project-intro')?.innerText.includes('离开桌子时一起关掉') \
   && $intro_page.querySelector('.project-intro')?.innerText.includes('台灯遥控器') && !$intro_page.querySelector('.project-intro-note') || $intro_page?.innerText"
@@ -29,4 +29,4 @@ intro_file=$(grep -rlF '台灯遥控器' $library/收藏/GitHub --include=内容
 [[ -n $intro_file ]] || { print -r -- "✗ 收藏/GitHub 里没有带介绍的 内容.md"; exit 1; }
 print -r -- "✓ 内容.md 里也有介绍（防：给 AI 读的那份缺一截）"
 ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
-expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-list')"
+expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-home')"

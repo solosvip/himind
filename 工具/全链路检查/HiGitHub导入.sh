@@ -50,14 +50,14 @@ ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null
 expect "回到列表（检查自己的准备）" "!document.querySelector('.settings') && !!document.querySelector('.sb-nav [data-source=github]')"
 ev "document.querySelector('.sb-nav [data-source=github]').click(); true" >/dev/null
 expect "墙上三个，先后照点星的时间；搬来的写介绍里那句话、用搬来的封面（防：都挤在今天，封面全是星图）" "(() => { \
-  const cards = [...document.querySelectorAll('.project-list .note-card')], first = cards[0], text = (sel) => first?.querySelector(sel)?.textContent; \
+  const cards = [...document.querySelectorAll('.project-home .note-card')], first = cards[0], text = (sel) => first?.querySelector(sel)?.textContent; \
   const names = cards.map((one) => one.querySelector('.project-name').textContent).join(); \
   return names === 'e2e-moved-lamp,e2e-lamp,e2e-old-lamp' && text('.project-line') === 'e2e-moved-lamp 的一句话' \
   && first.querySelector('.card-img img')?.getAttribute('src').startsWith('himind://') && !first.querySelector('[data-star-chart]'); })() \
-  || document.querySelector('.project-list')?.innerText"
+  || document.querySelector('.project-home')?.innerText"
 expect "侧栏底部写着说明书还剩 2 个（防：导完了点开没有说明书，不知道还在下）" \
   "/说明书.*，还剩 2 个$/.test(document.querySelector('.sb-task [data-task=moving]')?.textContent ?? '')"
-ev "document.querySelector('.project-list .note-card').click(); true" >/dev/null
+ev "document.querySelector('.project-home .note-card').click(); true" >/dev/null
 expect "点开：介绍几块都在，底下写着说明书在下载" "$project_page?.querySelector('.project-detail-name')?.textContent === 'e2e-moved-lamp' \
   && $project_page.querySelector('.project-intro')?.innerText.includes('半夜写代码，不想起身') \
   && $project_page.querySelector('.project-detail-failed')?.textContent === '正在下载说明书，完成后显示在此处' || $project_page?.innerText"
@@ -68,7 +68,7 @@ print -r -- "✓ 内容.md 里也有介绍（防：给 AI 读的那份缺一截�
 # —— 换封面（第 09 张）：从搬来的换成默认的（这个项目自己没有封面，是星图），再换成自己选的一张
 cover_cells="[...document.querySelectorAll('.panel:not([data-leaving]) .cover-choice')]"
 cover_says="$cover_cells.map((one) => one.innerText.trim() + (one.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|')"
-wall_cover="document.querySelector('.project-list .note-card .picture')"
+wall_cover="document.querySelector('.project-home .note-card .picture')"
 wall_file="$wall_cover.querySelector('img:last-of-type')?.src.startsWith('himind://files/thumb/')"
 ev "$project_page.querySelector('.cover-act').click(); true" >/dev/null
 expect "点「更换封面」：默认的、从 HiGitHub 搬来的两张，圈着搬来的那张" "$cover_says === '默认封面|HiGitHub 封面*|选择图片' || $cover_says"
@@ -89,4 +89,4 @@ own_cover=$(find "$(dirname $moved_file)/.封面" -name 'own-*' | head -1)
 print -r -- "✓ 选的那张在收藏文件夹里留了一份（防：原来的图挪走了，封面就没了）"
 ev "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true })); true" >/dev/null
 ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
-expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-list')"
+expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-home')"

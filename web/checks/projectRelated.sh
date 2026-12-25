@@ -26,7 +26,7 @@ check "一开始工具栏上没有「‹」" "!$N.back()"
 ab eval "$N.go('shader-garden')" >/dev/null
 expect "点一个：详情换成它，「‹」写着退回哪个，墙上圈到它、滚到露着（防：点了不知道去了哪、回不来）" \
   "$N.at('shader-garden / 返回 sitebloom / shader-garden') && $N.seen() || $N.where()"
-check "还是那张墙，一个没少" "$S.\$('.list-pane .tb').innerText.includes('48')"
+check "还是那张墙，一个没少" "$S.\$('.home-find-count').innerText.includes('48')"
 ab eval "$N.go('paperfold')" >/dev/null
 expect "再点一个：又是一层" "$N.at('paperfold / 返回 shader-garden / paperfold') || $N.where()"
 ab eval "$S.navKey('back')" >/dev/null

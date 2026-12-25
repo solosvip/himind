@@ -6,15 +6,15 @@ draw_added=$(curl -s -o $work/加画图模型.txt -w '%{http_code}' -X POST -H '
   "http://127.0.0.1:$agent_port/v1/ai/models")
 [[ $draw_added == 200 ]] || { print -r -- "✗ 加图片生成模型没加上（$draw_added）：$(cat $work/加画图模型.txt)"; exit 1; }
 ev "document.querySelector('.sb-nav [data-source=github]').click(); true" >/dev/null
-expect "到 GitHub 那面墙，画着星图（检查自己的准备）" "!!document.querySelector('.project-list .note-card [data-star-chart]')"
-ev "document.querySelector('.project-list .note-card').click(); true" >/dev/null
+expect "到 GitHub 那面墙，画着星图（检查自己的准备）" "!!document.querySelector('.project-home .note-card [data-star-chart]')"
+ev "document.querySelector('.project-home .note-card').click(); true" >/dev/null
 draw_page="document.querySelector('.detail-pane .detail-body:not(.detail-ghost)')"
 draw_button="$draw_page?.querySelector('.cover-act[data-act=redraw]')"
 expect "点开：「重做封面」写着价钱，加好的模型直接用上了（防：加了模型还说没有）" \
   "$draw_button?.textContent === '重做封面 · 约 0.24 元' || $draw_page?.querySelector('.project-detail-cover')?.textContent"
 ev "const button = $draw_button; button.click(); button.click(); true" >/dev/null
 expect "画好自己换上：点开的、墙上的都不再是星图" "!$draw_page.querySelector('.project-detail-cover [data-star-chart]') \
-  && !document.querySelector('.project-list .note-card [data-star-chart]') && $draw_page.querySelector('.project-detail-cover img')?.naturalWidth > 0 \
+  && !document.querySelector('.project-home .note-card [data-star-chart]') && $draw_page.querySelector('.project-detail-cover img')?.naturalWidth > 0 \
   || $draw_page.querySelector('.project-detail-cover').textContent"
 python3 - "$work/AI.log" <<'PY' || exit 1
 import json, sys
@@ -28,4 +28,4 @@ if "项目名称：e2e-switch\n" not in drawn[0] or "{" in drawn[0]:
 PY
 print -r -- "✓ 只下了一单，说的是这个项目的名字和介绍（防：连点两下花两份钱；空没换掉就发出去）"
 ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
-expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-list')"
+expect "回到 X：列表还是那些推文" "document.querySelectorAll('.item-row').length > 0 && !document.querySelector('.project-home')"
