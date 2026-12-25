@@ -69,7 +69,7 @@ final class ItemMarks {
     }
 
     /// 各来源各几条：一共、未读、标星（三条查询各走自己的索引：来源＋保存时间、只收未读的、只收标星的），都不算废纸篓里的；
-    /// 废纸篓里几条走只收废纸篓的索引。只有废纸篓里有的来源也写上（侧栏的「废纸篓」照样写几条）
+    /// 废纸篓里几条走只收废纸篓的索引。归档的另数。只有废纸篓里、归档里有的来源也写上（侧栏的「废纸篓」照样写几条）
     func tallies() throws -> MarkAPI.Tallies {
         func count(_ condition: String) throws -> [String: Int] {
             try database.rows("SELECT source, COUNT(*) FROM items \(condition) GROUP BY source").reduce(into: [:]) { counts, row in
@@ -79,11 +79,12 @@ final class ItemMarks {
         let total = try count("WHERE trashed_at IS NULL")
         let unread = try count("WHERE read_state = 'unread' AND trashed_at IS NULL")
         let starred = try count("WHERE starred = 1 AND trashed_at IS NULL")
-        let trashed = try count("WHERE trashed_at IS NOT NULL")
+        let trashed = try count("WHERE trashed_at IS NOT NULL AND archived IS NULL")
+        let archived = try count("WHERE trashed_at IS NOT NULL AND archived IS NOT NULL")
         let unsorted = try count("WHERE trashed_at IS NULL AND \(ItemPages.Scope.unsortedSQL)")
-        return MarkAPI.Tallies(sources: Set(total.keys).union(trashed.keys).sorted().map { source in
+        return MarkAPI.Tallies(sources: Set(total.keys).union(trashed.keys).union(archived.keys).sorted().map { source in
             MarkAPI.Tally(source: source, total: total[source] ?? 0, unread: unread[source] ?? 0, starred: starred[source] ?? 0, trashed: trashed[source] ?? 0,
-                          unsorted: unsorted[source] ?? 0)
+                          unsorted: unsorted[source] ?? 0, archived: archived[source] ?? 0)
         })
     }
 }

@@ -29,7 +29,7 @@ export const item = record({
   title: text,
   savedAt: time,
   url: text,
-  state: oneOf('here', 'trashed', 'deleted'),
+  state: oneOf('here', 'trashed', 'archived', 'deleted'),
   /** 多少人看过、多少人存了：拆的那一刻记下的；平台没给的那样是 null */
   stats: maybe(record({ views: maybe(count), saves: maybe(count) })),
 });

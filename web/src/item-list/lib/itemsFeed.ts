@@ -17,7 +17,7 @@
 // 只要一个作者的（author，第 14 张工单）：作者页按发布时间从新到旧排（和后台一样），时间轴跳到一刻也照发布时间。
 // 只要废纸篓里的（trash，第 15 张工单）：废纸篓那一页另起一个。放进废纸篓、放回、彻底删除的那几条马上从这张列表里拿掉（drop；不像标已读那样原地留着：
 // 它已经不在这里了）；后台说它们变了时，拿掉过的又该在这里了（撤销），重装这一段，它回到原来的位置。
-import type { Filter, Item, Page, Position, SearchFilter, SemanticWhat, Shell } from '../../bridge';
+import { binOf, type Binned, type Filter, type Item, type Page, type Position, type SearchFilter, type SemanticWhat, type Shell } from '../../bridge';
 import { createFeedCore, type FeedState, type ItemsFeed } from './feedCore';
 
 export type { FeedState, ItemsFeed } from './feedCore';
@@ -38,7 +38,7 @@ export interface FeedScope {
   category?: number | 'none';
   author?: string;
   /** 废纸篓那一页 */
-  trash?: boolean;
+  trash?: Binned;
   /** 搜索结果（第 18 张工单）：按保存时间排，写了作者也是 */
   search?: SearchFilter;
   /** 文件按文件名排（第 33 张工单，A 到 Z、中文按拼音）；不写是按时间 */
@@ -77,10 +77,10 @@ interface Slide {
 
 export function createTimeFeed(shell: Shell, source: string | undefined, scope: FeedScope = {}): ItemsFeed {
   const { filter, category, author, search, order } = scope;
-  const trash = scope.trash === true ? true : undefined;
+  const trash = scope.trash || undefined;
   const asked = { source, filter, category, author, trash, search, order };
-  /** 这一条在不在这张列表里该有的地方（废纸篓那一页只要废纸篓里的，别的只要不在废纸篓里的） */
-  const belongs = (item: Item) => item.trashed === (trash === true);
+  /** 这一条在不在这张列表里该有的地方（废纸篓、归档那一页各只要自己的，别的只要还在墙上的） */
+  const belongs = (item: Item) => binOf(item) === (trash ?? false);
   const timeOf = orderTime(scope);
   /** 列表的顺序：时间晚的在前，同一刻的编号大的在前 */
   const newerFirst = order === 'name' ? byName : (a: Item, b: Item) => timeOf(b).getTime() - timeOf(a).getTime() || b.id - a.id;
@@ -150,7 +150,7 @@ export function createTimeFeed(shell: Shell, source: string | undefined, scope: 
     if (!result.ok) return core.failed(result);
     core.set(loaded(result.value, WINDOW));
     if (result.value.total === null) void count();
-    if (core.heldId !== null && !here().has(core.heldId)) await update([core.heldId]);
+    if (core.heldId !== null && !here().has(core.heldId)) await update([core.heldId], true);
   }
 
   /** 搜索时另外数一共几条（不挡着别的：数好了换上） */
@@ -220,7 +220,8 @@ export function createTimeFeed(shell: Shell, source: string | undefined, scope: 
     return core.state.items[at]!.id;
   }
 
-  async function update(ids: number[]) {
+  /** recounted：这一段刚重装过、一共几条是新数的，开着的那条不在了也已经算进去了（防：归档那一页开着一条、全放回去以后写成「-1」） */
+  async function update(ids: number[], recounted = false) {
     const before = here();
     if (!ids.every((id) => before.has(id) || id === core.heldId || dropped.has(id))) return reload();
     const result = await shell.lookup(ids);
@@ -241,7 +242,7 @@ export function createTimeFeed(shell: Shell, source: string | undefined, scope: 
     });
     const stays = (id: number) => fresh.has(id) || core.leaving.has(id);
     const heldGone = core.heldId !== null && asked.has(core.heldId) && !inside.has(core.heldId) && !stays(core.heldId) && core.state.held !== null;
-    const removed = core.state.items.length - items.length + (heldGone ? 1 : 0);
+    const removed = core.state.items.length - items.length + (heldGone && !recounted ? 1 : 0);
     const heldNext = core.heldId === null ? undefined : fresh.get(core.heldId);
     const held = core.heldId !== null && asked.has(core.heldId) ? ((heldNext && core.state.held ? keepSnippet(heldNext, core.state.held) : heldNext) ?? (core.leaving.has(core.heldId) ? core.state.held : null)) : undefined;
     core.set({ items: items.sort(newerFirst), start: core.state.start, total: core.state.total - removed, counted: core.state.counted, status: 'ready', held });

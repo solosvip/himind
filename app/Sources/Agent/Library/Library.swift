@@ -162,13 +162,13 @@ actor Library {
         if !capture.needsCompletion, matches.contains(where: { !capture.memberIds.contains($0.sourceId) }) { return .alreadyCollected }
         // 只有链接的半截推文搬进收件箱时放进了废纸篓（公众号这条线第 17 张，资料库第 40 步）：存下整条时拿回来，在原处补全
         let halves = capture.needsCompletion ? [] : matches.filter { $0.trashed && $0.needsCompletion }.map(\.id)
-        if !halves.isEmpty { _ = try database.trash.set(halves, trashed: false, at: now()) }
-        // 在废纸篓里的再存一次（第 15 张工单）：从废纸篓放回来，插件说「已从废纸篓放回」；彻底删掉过的已经不在核心库里，照常存成新的
+        if !halves.isEmpty { _ = try database.trash.move(halves, to: .here, at: now()) }
+        // 在废纸篓里的再存一次（第 15 张工单）：从废纸篓放回来，插件说「已从废纸篓放回」（归档着的没进过废纸篓，照常说已保存）；彻底删掉过的已经不在核心库里，照常存成新的
         let trashed = matches.filter { $0.trashed && !halves.contains($0.id) }.map(\.id)
         if !trashed.isEmpty {
-            _ = try database.trash.set(trashed, trashed: false, at: now())
+            let back = try database.trash.move(trashed, to: .here, at: now())
             changes.record(trashed, content: false)
-            return .restored
+            return back.allSatisfy { $0.before.archived != nil } ? .accepted : .restored
         }
         if let item = matches.first {
             guard capture.action == .refresh || (!capture.needsCompletion && (item.needsCompletion || item.sourceId != capture.sourceId || matches.count > 1)) else { return .alreadyCollected }

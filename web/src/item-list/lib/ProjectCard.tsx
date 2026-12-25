@@ -1,5 +1,5 @@
 // GitHub 墙上的一个项目（GitHub这条线第 03 张，样子照用户 2026-12-23 看过的小样）：
-// 2:1 的封面（没有的画星图），下面是名字（等宽字）、一句话（最多两行）、一行小字：语言、星数，右边是哪天收的。
+// 2:1 的封面（没有的画星图），下面是名字（等宽字）、一句话（最多两行）、一行小字：语言、星数，右边是哪天收的（归档那一页上，取消了星标的写「已取消星标」）。
 // 右上角标星、放进分类、更多和别的图墙一样（CardCorner）；选中是封面外面一圈（wallCard.css）。改了这里的样子，cardHeight.ts 里估的高照着改。
 import type { Item } from '../../bridge';
 import type { ShownCategory } from '../../categories';
@@ -43,7 +43,7 @@ export function ProjectCard({ item, now, actions, category, width, marks }: Proj
           </span>
         )}
         <time className="card-time" dateTime={item.savedAt.toISOString()}>
-          {agoText(item.savedAt, now)}
+          {item.archived === 'unstarred' ? '已取消星标' : agoText(item.savedAt, now)}
         </time>
       </div>
     </>

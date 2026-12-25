@@ -118,7 +118,7 @@ struct PurgedRecords {
     func revive(_ record: String, at: String, present: Set<String>) throws -> Int64 {
         let value = SQLite.Value.text(record)
         let extracted = { (columns: [String]) in columns.map { "json_extract(value, '$.\($0)')" }.joined(separator: ", ") }
-        let items = try columns("items", in: record, at: "$.items[0]").filter { $0 != "id" && $0 != "trashed_at" }
+        let items = try columns("items", in: record, at: "$.items[0]").filter { !["id", "trashed_at", "archived"].contains($0) }
         try database.execute("INSERT INTO items (\(items.joined(separator: ", "))) SELECT \(extracted(items)) FROM json_each(?, '$.items') LIMIT 1", [value])
         let item = try database.rows("SELECT last_insert_rowid()")[0][0].integer ?? 0
         try database.execute("INSERT INTO item_members (item_id, member_id) SELECT ?, json_extract(value, '$.member_id') FROM json_each(?, '$.item_members')",

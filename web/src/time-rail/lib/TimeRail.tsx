@@ -2,7 +2,7 @@
 // （作者页是什么时候发的：列表按发布时间排，轴和浮出的日期跟着）。
 // 一共几条变了（新收进来、删掉了）、过了零点，重新数；上回没数成（后台没开、出错），后台又在了也再数。列表告诉这里眼前那条（ref 上的 viewing）；跳到一段交给外面（onJump）。
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
-import type { Filter, SearchFilter, Shell } from '../../bridge';
+import type { Binned, Filter, SearchFilter, Shell } from '../../bridge';
 import { DateChip } from './DateChip';
 import { loadSegments } from './loadSegments';
 import { Rail, type Viewing } from './Rail';
@@ -25,7 +25,7 @@ export interface TimeRailProps {
   /** 看一个作者（第 14 张工单）：轴只数他的，按发布时间分段 */
   author?: string;
   /** 废纸篓那一页（第 15 张工单）：轴只数废纸篓里的 */
-  trash?: boolean;
+  trash?: Binned;
   /** 搜索结果（第 18 张工单）：轴只数搜到的（按保存时间）；换了条件是换了一页 */
   search?: SearchFilter;
   /** 一共几条：变了重新数 */

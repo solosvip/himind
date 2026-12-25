@@ -1,13 +1,13 @@
-// 列表空着时写什么：搜索没搜到、废纸篓空着、一个分类里没有；别的（一条都没收过、筛选里没有）列表自己说，这里回 undefined。
+// 列表空着时写什么：搜索没搜到、废纸篓、归档空着、一个分类里没有；别的（一条都没收过、筛选里没有）列表自己说，这里回 undefined。
 import type { ReactNode } from 'react';
-import type { Category } from '../../bridge';
+import type { Binned, Category } from '../../bridge';
 import { EmptyState } from '../../parts';
 import { CategoryEmpty } from './CategoryEmpty';
 
 interface Where {
   /** 搜索结果页的条件：搜的字、是不是按含义搜 */
   search: { q?: string; what?: unknown } | null;
-  trash: boolean;
+  trash: Binned;
   /** 在哪个分类那一页；undefined 是不在，'none' 是尚未归类，'gone' 是这个分类已经删了 */
   category: Category | 'none' | 'gone' | undefined;
   /** 分类写给人看的名字（子分类连着上一层写） */
@@ -30,6 +30,7 @@ export function listEmpty({ search, trash, category, pathOf, find, source, word 
       />
     );
   }
+  if (trash === 'archived') return <EmptyState icon="archive" title="尚无归档的项目" note="在 GitHub 上取消星标的项目会自动归档。" />;
   if (trash) return <EmptyState icon="trash" title="废纸篓为空" note="移到废纸篓的内容保留在此处，不会自动清空，可随时放回。" />;
   if (category === undefined) return undefined;
   return <CategoryEmpty category={category === 'gone' ? undefined : category} pathOf={pathOf} source={source} find={find} />;

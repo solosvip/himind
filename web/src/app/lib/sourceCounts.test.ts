@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Tallies } from '../../bridge';
 import { listSource, sourceCounts } from './sourceCounts';
 
-const tally = (source: string, total: number, trashed = 0) => ({ source, total, unread: 1, starred: 0, trashed, unsorted: 0 });
+const tally = (source: string, total: number, trashed = 0) => ({ source, total, unread: 1, starred: 0, trashed, unsorted: 0, archived: 0 });
 const tallies: Tallies = {
   sources: [tally('x', 5), tally('wechat', 3), tally('ins', 0, 2), tally('bili', 0), tally('nobody', 9)],
   categories: [{ category: 1, source: 'x', count: 2 }, { category: 1, source: 'wechat', count: 1 }],

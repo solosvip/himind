@@ -8,7 +8,7 @@ import Shared
 // 只要一个分类里的（Scope.category，第 13 张工单）：再加一句「编号在这个分类里」，照样顺着保存时间的索引取一段。
 // 只要一个作者的（Scope.author，第 14 张工单）：作者页按发布时间排（规格「资料库」），用来源＋作者＋发布时间的索引；
 // 排序用的时间（order）换成发布时间，取一段、数第几条、时间轴分段都照它。
-// 废纸篓（Scope.trash，第 15 张工单）：平时都不要废纸篓里的；只要废纸篓里的走只收它们的索引。
+// 废纸篓（Scope.trash，第 15 张工单）：平时都不要废纸篓里的；只要废纸篓里的走只收它们的索引，归档的（Scope.archived）也走它。
 // 搜索（Scope.search，第 18 张工单）：几个词都要有（ItemSearch 定每个词怎么找）、收藏时间在一段里；照样按保存时间从新到旧（作者也写了时也是：
 // 那是搜索结果，不是作者页）。有词时不数一共几条（total 是 nil）：常见的词数一遍要几百毫秒，「共几条」另外用 counts 数，不挡第一屏。
 // 一个来源（或全部）里不在废纸篓的（Scope.tallied，第 1 段第 42 张）：一共几条、排第几、时间轴每段几条从每 15 分钟的小表加（ItemSlots），
@@ -24,19 +24,22 @@ final class ItemPages {
         var author: String?
         /// true 只要废纸篓里的，false 只要不在废纸篓里的
         var trash: Bool
+        /// 只要归档的（GitHub这条线第 14 张）；和 trash 不一起写
+        var archived: Bool
         /// 搜索：nil 是不搜
         var search: Search?
         /// 按文件名排（?order=name，文件列表；ItemPages+Names.swift）；不写是按时间
         var byName: Bool
 
         init(source: String?, filter: WindowAPI.Filter? = nil, category: Int64? = nil, unsorted: Bool = false, author: String? = nil, trash: Bool = false,
-             search: Search? = nil, byName: Bool = false) {
+             archived: Bool = false, search: Search? = nil, byName: Bool = false) {
             self.source = source
             self.filter = filter
             self.category = category
             self.unsorted = unsorted
             self.author = author
             self.trash = trash
+            self.archived = archived
             self.search = search
             self.byName = byName
         }
@@ -45,7 +48,7 @@ final class ItemPages {
         var order: String { author == nil || search != nil ? "saved_at" : "published_at" }
 
         /// 几条能从每 15 分钟的小表加（ItemSlots）：一个来源（或全部）里不在废纸篓的，不挑未读、标星、分类、作者，不搜
-        var tallied: Bool { filter == nil && category == nil && !unsorted && author == nil && !trash && search == nil }
+        var tallied: Bool { filter == nil && category == nil && !unsorted && author == nil && !trash && !archived && search == nil }
 
         /// 一个分类都没进（尚未归类；侧栏那一行的数 ItemMarks.tallies 也用它）
         static let unsortedSQL = "id NOT IN (SELECT item_id FROM item_categories)"
@@ -53,7 +56,9 @@ final class ItemPages {
         /// 有来源时直接等值匹配，让来源＋保存时间索引能定位范围；可空参数的 OR 会让 SQLite 扫描时间索引再逐行过滤。
         /// 几种固定写法都不把外部值拼进 SQL；没写来源仍是全部
         var sql: String {
-            var parts = [source == nil ? "1" : "source = ?", trash ? "trashed_at IS NOT NULL" : "trashed_at IS NULL"]
+            let place = archived ? "trashed_at IS NOT NULL AND archived IS NOT NULL"
+                : trash ? "trashed_at IS NOT NULL AND archived IS NULL" : "trashed_at IS NULL"
+            var parts = [source == nil ? "1" : "source = ?", place]
             if author != nil { parts.append("author_id = ?") }
             if category != nil { parts.append("id IN (SELECT item_id FROM item_categories WHERE category_id IN (\(ItemCategories.withChildrenSQL)))") }
             if unsorted { parts.append(Self.unsortedSQL) }
@@ -289,7 +294,7 @@ final class ItemPages {
     func items(_ rest: String, _ values: [SQLite.Value]) throws -> [WindowAPI.Item] {
         let items = try database.rows("""
             SELECT id, source, url, author_handle, COALESCE(lead_translated, lead), saved_at, published_at, needs_completion, read_state, starred, author_id,
-                   trashed_at IS NOT NULL, lead_translated IS NOT NULL, source_id FROM items \(rest)
+                   trashed_at IS NOT NULL, lead_translated IS NOT NULL, source_id, archived FROM items \(rest)
             """, values).map { row in
             guard let id = row[0].integer, let source = row[1].text, let url = row[2].text, let handle = row[3].text, let lead = row[4].text,
                   let saved = row[5].text.flatMap(CoreDatabase.date(from:)), let published = row[6].text.flatMap(CoreDatabase.date(from:)) else {
@@ -299,6 +304,7 @@ final class ItemPages {
                                       authorId: row[10].text ?? "", needsCompletion: row[7].integer == 1, read: row[8].text == "read",
                                       starred: row[9].integer == 1, trashed: row[11].integer == 1, translated: row[12].integer == 1)
             item.sourceId = row[13].text
+            item.archived = row[14].text.flatMap(TrashAPI.Why.init(rawValue:))
             return item
         }
         let filed = try categories.of(items.map(\.id)), byAI = try categories.filing.byAI(items.map(\.id))

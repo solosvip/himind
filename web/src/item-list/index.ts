@@ -9,7 +9,7 @@ export { zoomBy, zoomTo } from './lib/photoZoom';
 export { photoSpot, setPhotosAway, type PhotoSpot } from './lib/photoSpot';
 export { setWechatLook, startWechatLook, useWechatLook, type ArticleLook } from './lib/articleLook';
 export type { ItemListHandle, ItemListProps, PickHow } from './lib/ItemList';
-export type { RowActions } from './lib/RowButtons';
+export { backLabel, type RowActions } from './lib/RowButtons';
 export { findItem, orderTime, ranked } from './lib/itemsFeed';
 export { createFeed as createItemsFeed } from './lib/feeds';
 export type { FeedScope, FeedState, ItemsFeed } from './lib/itemsFeed';

@@ -44,7 +44,7 @@ import {
   inKb,
   kbPage,
   inSettings,
-  inTrash,
+  inArchive, inTrash,
   navBack,
   navForward,
   navGo,
@@ -113,7 +113,7 @@ const placeOf = (page: string, filter: string | undefined) => `${page}|${filter 
 export function App({ shell }: { shell: WindowShell }) {
   const nav = useNav();
   const here = pageKey(nav.page);
-  const trash = inTrash(nav.page);
+  const trash = inTrash(nav.page) || inArchive(nav.page);
   const directory = inDirectory(nav.page);
   // 设置的「高级」露不露（待定第 37 张）：变了重画，地址里写着「高级」时照它
   const advanced = useAdvanced(shell);
@@ -169,7 +169,7 @@ export function App({ shell }: { shell: WindowShell }) {
   useTopBand(shell);
 
   // 侧栏只列收过东西的来源：看各来源一共几条，不看装着的这一段
-  const { collected, totals, trashed, unsorted, categories: categoryCounts } = useMemo(
+  const { collected, totals, trashed, archived, unsorted, categories: categoryCounts } = useMemo(
     () => sourceCounts(tallies, { source: sourceId, listed: items.total, preview: shell.preview }),
     [tallies, sourceId, items.total, shell],
   );
@@ -260,7 +260,7 @@ export function App({ shell }: { shell: WindowShell }) {
     categories,
     counts: categoryCounts,
     onPeek: peek.hold,
-    onTrash: (targets) => void bin.trash(targets, false),
+    onTrash: (targets, archive) => void (archive ? bin.archive(targets) : bin.trash(targets, false)),
     away: scope.category === 'none' ? bin.take : undefined,
     onKb: openSaveToLibrary,
     dragIds: picking.dragIds,
@@ -357,7 +357,7 @@ export function App({ shell }: { shell: WindowShell }) {
         page={nav.page}
         collected={collected}
         totals={totals}
-        trashed={trashed}
+        {...{ trashed, archived }}
         unsorted={unsorted}
         categories={categories}
         categoryCounts={categoryCounts}

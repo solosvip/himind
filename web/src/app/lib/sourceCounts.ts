@@ -12,6 +12,8 @@ export interface SourceCounts {
   /** 各来源一共几条（侧栏来源右边、「全部」右边的数字；未读几条在列表上面「未读」后面，待定第 151 张） */
   totals: ReadonlyMap<string, number>;
   trashed: ReadonlyMap<string, number>;
+  /** 各来源归档的几个（只有 GitHub 的能归档） */
+  archived: ReadonlyMap<string, number>;
   /** 各来源尚未归类几条（侧栏「尚未归类」右边的数字，待定第 31 张） */
   unsorted: ReadonlyMap<string, number>;
   /** 眼前这个来源里各分类几条（侧栏分类旁的数字、⌘K） */
@@ -36,9 +38,13 @@ export function sourceCounts(tallies: Tallies | null, at: { source: string; list
   };
   const rows = (tallies?.sources ?? []).filter((one) => shown(one.source));
   return {
-    collected: new Set([...rows.filter((one) => one.total + one.trashed > 0).map((one) => one.source), ...(at.listed > 0 && shown(at.source) ? [at.source] : [])]),
+    collected: new Set([
+      ...rows.filter((one) => one.total + one.trashed + one.archived > 0).map((one) => one.source),
+      ...(at.listed > 0 && shown(at.source) ? [at.source] : []),
+    ]),
     totals: new Map(rows.map((one) => [one.source, one.total])),
     trashed: new Map(rows.map((one) => [one.source, one.trashed])),
+    archived: new Map(rows.map((one) => [one.source, one.archived])),
     unsorted: new Map(rows.map((one) => [one.source, one.unsorted])),
     categories: new Map((tallies?.categories ?? []).filter((one) => one.source === at.source).map((one) => [one.category, one.count])),
   };

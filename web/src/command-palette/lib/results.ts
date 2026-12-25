@@ -7,7 +7,7 @@
 import type { Author, Category, Item, KnowledgeFound } from '../../bridge';
 import { categoryIcon, categoryPath } from '../../categories';
 import { directionIcon } from '../../library';
-import { authorPage, categoryPage, kbPage, TRASH, unsortedPage, type Page } from '../../nav';
+import { ARCHIVE, authorPage, categoryPage, kbPage, TRASH, unsortedPage, type Page } from '../../nav';
 import { agoText, pangu } from '../../shared';
 import { keyText } from '../../shortcuts';
 import { sourceById } from '../../sources';
@@ -114,6 +114,9 @@ export function results(input: string, data: PaletteData): Group[] {
   type Place = Row & { keys: string };
   const settings: Place = { key: 'settings', icon: 'gear', title: '设置', keys: 'sz shezhi settings', act: { kind: 'settings' } };
   const trash: Place = { key: 'trash', icon: 'trash', title: pangu(`${nameOf(data.source)}的废纸篓`), keys: 'fzl feizhilou trash', act: { kind: 'go', page: { source: data.source, path: [TRASH] } } };
+  // 归档：只有 GitHub 有
+  const archived = { source: 'github', path: [ARCHIVE] };
+  const archive: Place = { key: 'archive', icon: 'archive', title: 'GitHub 的归档', keys: 'gd guidang archive', act: { kind: 'go', page: archived } };
   // 尚未归类（待定第 31 张）：现在这个来源里还没放进分类的
   const unsorted: Place = { key: 'unsorted', icon: 'inbox', title: pangu(`${nameOf(data.source)}的尚未归类`), keys: 'swgl shangweiguilei unsorted', act: { kind: 'go', page: unsortedPage(data.source) } };
   const knowledge: Place = { key: 'library', icon: 'library', title: '知识库', keys: 'zsk zhishiku kb knowledge', act: { kind: 'go', page: kbPage() } };
@@ -125,6 +128,7 @@ export function results(input: string, data: PaletteData): Group[] {
     knowledge,
     settings,
     unsorted,
+    ...(data.source === 'github' ? [archive] : []),
     trash,
   ].filter(({ title, keys }) => hit(title, keys));
   if (places.length) {

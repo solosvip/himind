@@ -4,9 +4,9 @@
 // 文件（第 33 张）：工具栏上换了按文件名排，各个文件列表都照它要（搜索结果照旧按时间）。
 // 按意思搜（搜索第 05 张）：条件里写了搜什么（打开了语义搜索时面板写的）就交 meaning，有字时列表是后台排好的一串。
 import { useMemo, useRef, useState } from 'react';
-import type { Filter } from '../../bridge';
+import type { Binned, Filter } from '../../bridge';
 import type { FeedScope } from '../../item-list';
-import { authorOf, categoryOf, inTrash, inUnsorted, pageKey, searchText, type Page } from '../../nav';
+import { authorOf, categoryOf, inArchive, inTrash, inUnsorted, pageKey, searchText, type Page } from '../../nav';
 import { readQuery, searchFilter, WHAT_WIRE, type SearchQuery } from '../../search';
 import { sourceById } from '../../sources';
 import { useFileSort } from './fileSort';
@@ -18,7 +18,7 @@ export interface ListPage {
   /** 分类页的分类（尚未归类那一页是 'none'，待定第 31 张）、作者页的作者（搜索条件里的不算） */
   category: number | 'none' | null;
   author: string | null;
-  trash: boolean;
+  trash: Binned;
   /** 搜索结果页的条件；不是搜索结果页是 null */
   search: SearchQuery | null;
   scope: FeedScope;
@@ -31,7 +31,7 @@ export function useListPage(page: Page, listed: boolean): ListPage {
   if (listed) shown.current = { key: pageKey(page), page };
   const { key } = shown.current;
   const showing = shown.current.page;
-  const trash = inTrash(showing);
+  const trash: Binned = inArchive(showing) ? 'archived' : inTrash(showing);
   const category = inUnsorted(showing) ? ('none' as const) : categoryOf(showing);
   const author = authorOf(showing);
   const text = searchText(showing);

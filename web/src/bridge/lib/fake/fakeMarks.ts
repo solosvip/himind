@@ -41,12 +41,12 @@ export function answerMarks(items: readonly WireItem[], all: readonly Category[]
 }
 
 function tallies(items: readonly WireItem[]) {
-  const by = new Map<string, { source: string; total: number; unread: number; starred: number; trashed: number; unsorted: number }>();
+  const by = new Map<string, { source: string; total: number; unread: number; starred: number; trashed: number; unsorted: number; archived: number }>();
   for (const item of items) {
-    const one = by.get(item.source) ?? { source: item.source, total: 0, unread: 0, starred: 0, trashed: 0, unsorted: 0 };
+    const one = by.get(item.source) ?? { source: item.source, total: 0, unread: 0, starred: 0, trashed: 0, unsorted: 0, archived: 0 };
     by.set(item.source, one);
     if (item.trashed) {
-      one.trashed += 1;
+      one[item.archived ? 'archived' : 'trashed'] += 1;
       continue;
     }
     one.total += 1;

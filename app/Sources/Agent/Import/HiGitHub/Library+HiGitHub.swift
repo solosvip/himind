@@ -43,6 +43,8 @@ extension Library {
         try crossOffGitHub([project.link])
         // 点过星的记下：以后跟着星标收新的，看到它就知道早有了，在 himind 里删掉的也不会又冒出来
         if let at = project.starredAt { try database.stars.keep(project.link, id: project.id, at: at, seen: now()) }
+        // 那边归档着的，搬来也归档着
+        if had == nil, project.archived { changes.record(try database.trash.move([item], to: .archive(.user), at: now()).map(\.id), content: false) }
         return had == nil
     }
 

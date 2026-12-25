@@ -159,6 +159,8 @@ export interface Item {
   reasons?: number[];
   /** 在废纸篓里（第 15 张工单，trashProtocol.ts）：列表默认不要它们，按编号再要、详情照样要得到 */
   trashed: boolean;
+  /** 归档了、为什么（GitHub这条线第 14 张）：用户自己归的，或者在 GitHub 上取消了星标；这时 trashed 也是 true。没归档的不写 */
+  archived?: 'user' | 'unstarred';
   /** 第一条翻过了（第 23 张工单）：lead 是译文，行上标「译」；没翻过没有这一项 */
   translated?: true;
   /** 关键词搜索的结果里搜到的那句（待定第 44 张，后台 ItemSearch.snippet）：行上看不到搜到的词时，行下面露出它；不搜、没有时不写 */
@@ -285,6 +287,7 @@ export interface WireItem {
   author_id?: string;
   /** 第 15 张加的：只在废纸篓里的写，不写是不在废纸篓里 */
   trashed?: boolean;
+  archived?: string;
   /** 第 23 张加的：第一条翻过了才写 */
   translated?: boolean;
   /** 待定第 44 张加的：关键词搜索的结果里才写 */
@@ -396,6 +399,8 @@ function parseItem(raw: unknown): Item | null {
   const authorId = raw.author_id === undefined ? '' : raw.author_id;
   const trashed = raw.trashed === undefined ? false : raw.trashed;
   const sourceId = raw.source_id;
+  // 归档的原因认不得：照用户自己归的
+  const archived = raw.archived === undefined ? undefined : raw.archived === 'unstarred' ? 'unstarred' : 'user';
   if (sourceId !== undefined && typeof sourceId !== 'string') return null;
   const translated = raw.translated === undefined ? false : raw.translated;
   const snippet = raw.snippet === undefined ? '' : raw.snippet;
@@ -415,10 +420,14 @@ function parseItem(raw: unknown): Item | null {
   if ((reasons as number[]).length) item.reasons = reasons as number[];
   return {
     ...item,
-    ...(sourceId ? { sourceId } : {}), ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}),
+    ...(sourceId ? { sourceId } : {}), ...(archived ? { archived } : {}), ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}),
     ...(article ? { article } : {}), ...(note ? { note } : {}), ...(video ? { video } : {}), ...(file ? { file } : {}),
   };
 }
+
+/** 一条收在哪：false 在墙上，true 在废纸篓里，'archived' 归档了。列表要哪一种（PageQuery 的 trash）也这么写 */
+export type Binned = boolean | 'archived';
+export const binOf = (item: Pick<Item, 'trashed' | 'archived'>): Binned => (item.archived ? 'archived' : item.trashed);
 
 const MEDIA_KINDS = ['image', 'clip', 'video'] as const;
 // 后台用 0 表示不知道配图尺寸；负数、小数和不是数仍算读不懂。

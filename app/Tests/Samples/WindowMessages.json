@@ -505,6 +505,19 @@
       "path": "/v1/items/trash",
       "body": "{\"ids\":[7],\"trashed\":true}"
     },
+    "archiveItems": {
+      "type": "request",
+      "id": 999,
+      "method": "POST",
+      "path": "/v1/items/archive",
+      "body": "{\"ids\":[7],\"archived\":true}"
+    },
+    "requestArchived": {
+      "type": "request",
+      "id": 1000,
+      "method": "GET",
+      "path": "/v1/items?source=github&limit=3000&archived=1"
+    },
     "purgeItems": {
       "type": "request",
       "id": 26,
@@ -2525,6 +2538,30 @@
       }
     ]
   },
+  "archivedLookup": {
+    "items": [
+      {
+        "author_handle": "quiet",
+        "author_name": "quiet",
+        "avatar": null,
+        "id": 9,
+        "lead": "没有配图的旧收藏",
+        "media": [],
+        "stats": null,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-09T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/quiet/status/2",
+        "author_id": "u-quiet",
+        "needs_completion": false,
+        "read": false,
+        "starred": false,
+        "categories": [],
+        "trashed": true,
+        "archived": "unstarred"
+      }
+    ]
+  },
   "tallies": {
     "sources": [
       {
@@ -2533,7 +2570,8 @@
         "unread": 3,
         "starred": 1,
         "trashed": 2,
-        "unsorted": 5
+        "unsorted": 5,
+        "archived": 3
       }
     ],
     "categories": [

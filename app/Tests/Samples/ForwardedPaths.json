@@ -85,6 +85,7 @@
   "/v1/import/tweets/pause",
   "/v1/import/tweets/start",
   "/v1/items",
+  "/v1/items/archive",
   "/v1/items/article",
   "/v1/items/comments/delete",
   "/v1/items/counts",

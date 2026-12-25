@@ -461,3 +461,17 @@ test('废纸篓那一页：只要废纸篓里的；放回了的（在别处放�
   expect(ids(feed)).toEqual([1]);
   expect(feed.snapshot().total).toBe(1);
 });
+
+test('归档那一页开着一条时整张重装、里面一条都没有了：一共 0 条（防：开着的那条又减一次，标题旁边写成「-1」）', async () => {
+  const line = fakeShell();
+  const feed = createTimeFeed(line.shell, 'github', { trash: 'archived' });
+  const kept = (id: number): Item => ({ ...item(id), trashed: true, archived: 'user' });
+  feed.start();
+  await line.answer({ ok: true, value: { items: [kept(2), kept(1)], start: 0, total: 2 } });
+  feed.hold(2);
+  line.say({ type: 'changed', ids: null });
+  await line.answer(page([]));
+  expect(line.asked.at(-1)).toEqual({ lookup: [2] });
+  await line.answer({ ok: true, value: [item(2)] });
+  expect(feed.snapshot()).toMatchObject({ items: [], total: 0, held: null });
+});

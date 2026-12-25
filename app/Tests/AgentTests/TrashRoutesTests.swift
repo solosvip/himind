@@ -133,10 +133,10 @@ import Testing
         #expect(log.step(ids[0]) == nil && log.step(ids[1]) == .created(category: 2) && log.step(ids.last!) != nil)
         // 彻底删掉的那几条从记录里拿掉；只跟它们有关的整步扔掉
         log.drop(ids.last!)
-        let both = log.record(.trash([5: nil, 6: nil]))
+        let both = log.record(.trash([5: .init(), 6: .init()]))
         let only = log.record(.marks([5: ItemMarks.State(read: false, starred: false)], read: false, starred: true))
         log.forget(items: [5])
-        #expect(log.step(both) == .trash([6: nil]) && log.step(only) == nil)
+        #expect(log.step(both) == .trash([6: .init()]) && log.step(only) == nil)
     }
 
     @Test("分类能撤：放进、移出（照原来放进来的时间放回去）、新建、删掉（原来的编号、位置，里面的回来）；名字被占了撤不成，留着能再撤") func categories() async throws {

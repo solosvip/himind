@@ -8,7 +8,10 @@ import { createShell, type Transport } from './shell';
 test('标过回的、各来源各几条：读得懂，写错了算读不懂', () => {
   expect(parseMarked(samples.marked)).toEqual([7]);
   expect(parseMarked({ changed: [] })).toEqual([]);
-  expect(parseTallies(samples.tallies)).toEqual({ sources: [{ source: 'x', total: 9, unread: 3, starred: 1, trashed: 2, unsorted: 5 }], categories: [{ category: 2, source: 'x', count: 4 }] });
+  expect(parseTallies(samples.tallies)).toEqual({
+    sources: [{ source: 'x', total: 9, unread: 3, starred: 1, trashed: 2, unsorted: 5, archived: 3 }],
+    categories: [{ category: 2, source: 'x', count: 4 }],
+  });
   // 旧后台没给各分类几条：算一个都没有（第 13 张）
   expect(parseTallies({ sources: samples.tallies.sources })?.categories).toEqual([]);
   // 防：后台写错了，侧栏写出「-1 条未读」或悄悄少一个来源
@@ -18,6 +21,7 @@ test('标过回的、各来源各几条：读得懂，写错了算读不懂', ()
     {},
     { sources: [{ source: 'x', total: 9, unread: -1, starred: 0 }] },
     { sources: [{ source: 'x', total: 9, unread: 3 }] },
+    { sources: [{ ...ok[0], archived: -1 }] },
     // 防：侧栏分类旁写出「-1」，或数字安到别的分类上
     { sources: ok, categories: [{ category: 2, source: 'x', count: -1 }] },
     { sources: ok, categories: [{ category: '2', source: 'x', count: 4 }] },

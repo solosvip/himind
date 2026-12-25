@@ -26,6 +26,8 @@ export interface Tally {
   trashed: number;
   /** 尚未归类：一个分类都没进的几条（待定第 31 张；废纸篓里的不算） */
   unsorted: number;
+  /** 归档的几条（GitHub这条线第 14 张；别的数字都不算它们） */
+  archived: number;
 }
 
 /** 各来源各几条，和各来源每个分类几条（第 13 张工单） */
@@ -50,8 +52,9 @@ export function parseTallies(body: unknown): Tallies | null {
     const trashed = raw.trashed === undefined ? 0 : raw.trashed;
     // 旧后台没给尚未归类几条：算没有
     const unsorted = raw.unsorted === undefined ? 0 : raw.unsorted;
-    if (!isCount(trashed) || !isCount(unsorted)) return null;
-    sources.push({ source: raw.source, total: raw.total, unread: raw.unread, starred: raw.starred, trashed, unsorted });
+    const archived = raw.archived === undefined ? 0 : raw.archived;
+    if (!isCount(trashed) || !isCount(unsorted) || !isCount(archived)) return null;
+    sources.push({ source: raw.source, total: raw.total, unread: raw.unread, starred: raw.starred, trashed, unsorted, archived });
   }
   const categories = parseCategoryTallies(body.categories);
   return categories ? { sources, categories } : null;

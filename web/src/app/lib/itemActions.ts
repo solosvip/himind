@@ -35,7 +35,7 @@ export interface ItemActionsInput {
   picking: ReturnType<typeof usePicking>;
   marks: { toggleStar(items: Items): void; toggleRead(items: Items): void };
   filing: { pick(items: Items, anchor: HTMLElement): void };
-  bin: { trash(items: Items, back: boolean): Promise<void>; purge(items: Items): Promise<void> };
+  bin: { trash(items: Items, back: boolean): Promise<void>; archive(items: Items): Promise<void>; purge(items: Items): Promise<void> };
   openAuthor(item: Item): void;
   closeDetail(): void;
   /** 在图片墙上点开的那张大图（图片页第 01 张）：开着时 ↑↓ 滚它、↩ 也是缩回去、调大小的键不管；不在图片墙上是 null */
@@ -118,6 +118,7 @@ export function itemActions(input: ItemActionsInput) {
       file: fileFrom,
       copy,
       trash,
+      archive: (targets) => void bin.archive(targets),
       purge,
       kb: openSaveToLibrary,
       files,

@@ -22,7 +22,7 @@ enum Knowledge {
 
     /// 是哪条收藏。彻底删掉的没有 id（点不开），作者、标题、网址还在
     struct Item: Codable, Sendable, Equatable {
-        enum State: String, Codable, Sendable { case here, trashed, deleted }
+        enum State: String, Codable, Sendable { case here, trashed, archived, deleted }
 
         /// 多少人看过、多少人存了：拆的那一刻从原件里记下的，以后不跟着变。平台没给的那样不写
         struct Stats: Codable, Sendable, Equatable {

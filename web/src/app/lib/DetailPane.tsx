@@ -199,7 +199,7 @@ export function DetailPane(props: DetailPaneProps) {
             right={
               shown.trashed ? (
                 <Capsule>
-                  <CapButton icon="undo" label="放回" data-act="restore" onClick={() => props.onRestore(shown)} />
+                  <CapButton icon="undo" label={shown.archived ? '恢复' : '放回'} data-act="restore" onClick={() => props.onRestore(shown)} />
                   <CapButton icon="trash" label="彻底删除" shortcut={key('trash')} data-act="purge" onClick={() => props.onPurge(shown)} />
                   <CapButton icon="more" label="更多" onClick={(event) => props.onMenu(shown, event.currentTarget)} />
                 </Capsule>

@@ -17,7 +17,7 @@ import { CATEGORIES_PATH, FILE_PATH, REMOVE_PATH } from '../categoryProtocol';
 import { MARK_PATH } from '../markProtocol';
 import type { Outgoing, WireItem } from '../protocol';
 import type { Transport } from '../shell';
-import { TRASH_PATH, UNDO_PATH } from '../trashProtocol';
+import { ARCHIVE_PATH, TRASH_PATH, UNDO_PATH } from '../trashProtocol';
 import { answerCategories, withImageCategories } from './fakeCategories';
 import { fakeAuthors, type PrototypeProfile } from './fakeAuthors';
 import { DELETE_COMMENTS_PATH } from '../commentProtocol';
@@ -87,7 +87,7 @@ function undoable(path: string, body: string | undefined): boolean {
       return false;
     }
   }
-  return [CATEGORIES_PATH, REMOVE_PATH, FILE_PATH, TRASH_PATH].includes(path);
+  return [CATEGORIES_PATH, REMOVE_PATH, FILE_PATH, TRASH_PATH, ARCHIVE_PATH].includes(path);
 }
 /** ?agent=late 时后台晚多久起来 */
 const AGENT_LATE = 700;

@@ -12,7 +12,7 @@ import {
   parseIncoming,
   parseItems,
   parsePage,
-  type Counts,
+  type Binned, type Counts,
   type Incoming,
   type Item,
   type MenuState,
@@ -43,7 +43,8 @@ import { knowledgeShell, type KnowledgeShell } from './knowledge/shell';
 import { MARK_PATH, parseMarked, parseTallies, TALLIES_PATH, type Filter, type Mark, type Tallies } from './markProtocol';
 import { categoryApi, type CategoryApi } from './categoryApi';
 import { AUTHORS_PATH, parseAuthor, parseAuthors, parseProfile, PIN_PATH, PROFILE_PATH, type Author, type Profile } from './authorProtocol';
-import { parsePurged, parseUndone, PURGE_PATH, TRASH_PATH, undoable, UNDO_PATH, type PurgePick, type Undoable, type Undone } from './trashProtocol';
+import { ARCHIVE_PATH, parsePurged, parseUndone, PURGE_PATH, TRASH_PATH, undoable, UNDO_PATH } from './trashProtocol';
+import type { PurgePick, Undoable, Undone } from './trashProtocol';
 import { aiApi, type AIApi } from './aiApi';
 import { chatgptApi, type ChatGPTApi } from './chatgptApi';
 import { filingApi, type FilingApi } from './filingProtocol';
@@ -83,8 +84,8 @@ export interface PageQuery {
   category?: number | 'none';
   /** 只要这个作者的（作者编号，要和 source 一起写）：作者页，按发布时间排，until 也是发布时间 */
   author?: string;
-  /** 只要废纸篓里的（第 15 张工单）；不写是不要废纸篓里的 */
-  trash?: boolean;
+  /** 只要废纸篓里的（第 15 张工单）、只要归档的（'archived'）；不写是不要它们 */
+  trash?: Binned;
   /** 搜索（第 18 张工单）：写了词时回话里没有一共几条（total 是 null），用 counts 另外数 */
   search?: SearchFilter;
   /** 按文件名排（第 33 张工单，文件列表；中文按拼音）；不写是按时间。按文件名排时位置（before、after、around）照这个顺序算，没有 until */
@@ -140,13 +141,17 @@ export interface Shell extends LocalFilesApi {
   /** 搜索面板「图片」「视频」后面的数：范围同搜索（不看字） */
   semanticMedia(query: Omit<SemanticQuery, 'wait' | 'what' | 'search'> & { search?: SearchFilter }): Promise<Result<MediaCounts>>;
   /** 时间轴用：一共几条、最近和最早存的时间，edges（从早到晚）夹出来的每一段里各几条 */
-  counts(query: { source?: string; filter?: Filter; category?: number | 'none'; author?: string; trash?: boolean; search?: SearchFilter; edges: Date[] }): Promise<Result<Counts>>;
+  counts(
+    query: { source?: string; filter?: Filter; category?: number | 'none'; author?: string; trash?: Binned; search?: SearchFilter; edges: Date[] },
+  ): Promise<Result<Counts>>;
   /** 标几条读过、标星（第 12 张工单），回真的变了的那几条；后台也会说它们变了（changed）。
    * quiet：打开一条自己算读过的，不记撤销（第 15 张） */
   mark(ids: number[], change: Mark, options?: { quiet?: boolean }): Promise<Result<Undoable<number[]>>>;
   /** 几条放进废纸篓（trashed 是 false 是放回），回真的变了的那几条（第 15 张工单） */
   trash(ids: number[], trashed: boolean): Promise<Result<Undoable<number[]>>>;
-  /** 彻底删除（只删废纸篓里的），回真删掉的那几条；不能撤 */
+  /** 几个 GitHub 项目归档；恢复是 trash(ids, false) */
+  archive(ids: number[]): Promise<Result<Undoable<number[]>>>;
+  /** 彻底删除（只删废纸篓里的、归档的），回真删掉的那几条；不能撤 */
   purge(pick: PurgePick): Promise<Result<number[]>>;
   /** 撤一步；撤过了、记不住了 reason 是 gone */
   undo(id: number): Promise<Result<Undone>>;
@@ -345,7 +350,7 @@ export function createShell(transport: Transport): WindowShell {
   const only = (filter: Filter | undefined) => (filter === undefined ? null : `filter=${filter}`);
   const inside = (category: number | 'none' | undefined) => (category === undefined ? null : `category=${category}`);
   const by = (author: string | undefined) => (author === undefined ? null : `author=${encodeURIComponent(author)}`);
-  const binned = (trash: boolean | undefined) => (trash ? 'trash=1' : null);
+  const binned = (trash: Binned | undefined) => (trash === 'archived' ? 'archived=1' : trash ? 'trash=1' : null);
   const searched = (search: SearchFilter | undefined) => [
     search?.q?.trim() ? `q=${encodeURIComponent(search.q.trim())}` : null,
     search?.from ? `from=${search.from.getTime()}` : null,
@@ -382,6 +387,9 @@ export function createShell(transport: Transport): WindowShell {
     },
     trash(ids, trashed) {
       return send('POST', TRASH_PATH, { ids, trashed }, undoable(parseMarked), '废纸篓');
+    },
+    archive(ids) {
+      return send('POST', ARCHIVE_PATH, { ids, archived: true }, undoable(parseMarked), '归档');
     },
     purge(pick) {
       return send('POST', PURGE_PATH, 'ids' in pick ? { ids: pick.ids } : { source: pick.source }, parsePurged, '彻底删除');

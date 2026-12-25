@@ -9,7 +9,7 @@ const counts = (over: Partial<FileCounts> = {}): FileCounts => ({ done: 0, waiti
 const NO_FILES: MediaFiles = { images: counts(), videos: counts() };
 const runner = (files: MediaFiles = NO_FILES) => ({
   open: vi.fn(), original: vi.fn(), reveal: vi.fn(), author: vi.fn(),
-  toggleRead: vi.fn(), toggleStar: vi.fn(), file: vi.fn(), copy: vi.fn(), trash: vi.fn(), purge: vi.fn(),
+  toggleRead: vi.fn(), toggleStar: vi.fn(), file: vi.fn(), copy: vi.fn(), trash: vi.fn(), archive: vi.fn(), purge: vi.fn(),
   kb: vi.fn(), files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(), intro: vi.fn(), editIntro: vi.fn(),
 });
 const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
@@ -170,6 +170,13 @@ test('一个 GitHub 项目能编辑、生成中文介绍；几个一起、废纸
   expect(run.intro).toHaveBeenCalledWith(one);
   pick(itemMenu([one], run), '编辑介绍');
   expect(run.editIntro).toHaveBeenCalledWith(one);
+  // 归档（第 14 张）：只有 GitHub 项目能归，几个一起也行；归档着的是「恢复」「彻底删除」
+  const two = [one, item(2, { source: 'github' })];
+  pick(itemMenu([one], run), '归档');
+  pick(itemMenu(two, run), '归档 2 个项目');
+  expect(run.archive.mock.calls).toEqual([[[one]], [two]]);
+  expect(labels(itemMenu([one, item(5)], run)).filter((label) => label.startsWith('归档'))).toEqual([]);
+  expect(labels(itemMenu([item(6, { source: 'github', trashed: true, archived: 'user' })], run)).slice(-2)).toEqual(['恢复', '彻底删除']);
   for (const none of [[one, item(2, { source: 'github' })], [item(3, { source: 'github', trashed: true })], [item(4)]]) {
     for (const label of ['编辑介绍', '生成中文介绍']) expect(labels(itemMenu(none, run))).not.toContain(label);
   }

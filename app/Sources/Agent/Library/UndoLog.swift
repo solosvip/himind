@@ -8,8 +8,8 @@ struct UndoLog {
     enum Step: Sendable, Equatable {
         /// 标星、标读：这几条原来的样子，当时动的是哪一样
         case marks([Int64: ItemMarks.State], read: Bool, starred: Bool)
-        /// 放进废纸篓、放回：这几条原来的 trashed_at
-        case trash([Int64: String?])
+        /// 放进废纸篓、归档、放回：这几条原来的样子
+        case trash([Int64: ItemTrash.State])
         /// 放进了一个分类：撤的时候拿出来
         case filed(category: Int64, items: [Int64])
         /// 移出了一个分类：撤的时候照原来放进来的时间放回去

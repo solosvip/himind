@@ -6,6 +6,7 @@ import Foundation
 //   waiting 排着要收　　got 跟着星标收下的　　had 收的时候 himind 里已经有（用户自己存过）
 //   skipped 用户选了「只收以后点的」，当时没收　　failed 没收成，problem 写为什么，在收件箱里等用户点「重试」　　dropped 用户把没收成的移出了收件箱
 // 没收成过的带着 failed_at：点了「重试」又排着的（waiting）收件箱里接着列，看得出走到哪了。
+// starred_by 是上回在谁的星标名单里看到它（第 14 张）：同一个人的名单从头看完却没有它了，才算取消了星标；换了用户名的不算。
 // old 是头一回从头数时就有的那一批；again 是取消以后又重新点的：himind 里删掉的，重新点了星就再收一回。
 final class StarRecords {
     enum State: String, Sendable { case waiting, got, had, skipped, failed, dropped }
@@ -26,12 +27,18 @@ final class StarRecords {
         let problem: String?
     }
 
+    /// 名单上没有了的一个：收藏的编号、GitHub 的项目编号
+    struct Missing: Equatable, Sendable {
+        let item: Int64
+        let id: String
+    }
+
     private let database: SQLite
     init(_ database: SQLite) { self.database = database }
 
-    /// 记下看到的（最近点的在前），已经记着的只补缺的；重新点了星的再排上。回新看见几个。
+    /// 记下在 user 的名单里看到的（最近点的在前），已经记着的只补缺的；重新点了星的再排上。回新看见几个。
     /// first 是头一回从头数：这一批是以前点的
-    func record(_ stars: [GitHubClient.Star], first: Bool, at time: Date) throws -> Int {
+    func record(_ stars: [GitHubClient.Star], of user: String, first: Bool, at time: Date) throws -> Int {
         var fresh = 0
         for (index, star) in stars.enumerated() {
             if let row = try known(star) {
@@ -44,8 +51,55 @@ final class StarRecords {
                                       .integer(first ? 1 : 0)])
                 fresh += 1
             }
+            try database.execute("UPDATE github_stars SET starred_by = ?1 WHERE name = ?2 OR (?3 IS NOT NULL AND repo_id = ?3)",
+                                 [.text(user.lowercased()), .text(star.link.fullName), Self.text(star.id)])
         }
         return fresh
+    }
+
+    /// 上回在 user 的名单里、这一回名单从头看完却没有了的，还在墙上的那几个。只算点星收来的：保存时间就是点星的时间；用户自己存的不算
+    func missing(from stars: [GitHubClient.Star], of user: String) throws -> [Missing] {
+        let seen = Set(stars.compactMap(\.id))
+        return try database.rows("""
+            SELECT items.id, source_id FROM github_stars JOIN items ON source = 'github' AND source_id = repo_id
+            WHERE starred_by = ? AND trashed_at IS NULL AND (state = 'got' OR saved_at = starred_at) ORDER BY saved_at DESC
+            """, [.text(user.lowercased())]).compactMap { row in
+            guard let item = row[0].integer, let id = row[1].text, !seen.contains(id) else { return nil }
+            return Missing(item: item, id: id)
+        }
+    }
+
+    /// 取消了星标归档的里，名单上又有了的
+    func returned(in stars: [GitHubClient.Star]) throws -> [Missing] {
+        let ids = Set(stars.compactMap(\.id)), keys = Set(stars.map(\.link.key))
+        return try database.rows("SELECT id, source_id, url FROM items WHERE source = 'github' AND trashed_at IS NOT NULL AND archived = 'unstarred'")
+            .compactMap { row in
+                guard let item = row[0].integer, let id = row[1].text,
+                      ids.contains(id) || row[2].text.flatMap(GitHubLink.init).map({ keys.contains($0.key) }) == true else { return nil }
+                return Missing(item: item, id: id)
+            }
+    }
+
+    /// 名单从头看完，没有了、也不在墙上的：不再算在 user 的名单里。以后收进来、放回来的不会马上又被归档
+    func forgetUnseen(_ stars: [GitHubClient.Star], of user: String) throws {
+        let ids = Set(stars.compactMap(\.id)), keys = Set(stars.map(\.link.key))
+        for row in try database.rows("""
+            SELECT name, repo_id FROM github_stars WHERE starred_by = ?
+              AND NOT EXISTS (SELECT 1 FROM items WHERE source = 'github' AND source_id = repo_id AND trashed_at IS NULL)
+            """, [.text(user.lowercased())]) {
+            guard let name = row[0].text, let link = Self.link(row[0]), !keys.contains(link.key), row[1].text.map(ids.contains) != true else { continue }
+            try database.execute("UPDATE github_stars SET starred_by = NULL WHERE name = ?", [.text(name)])
+        }
+    }
+
+    /// 归档了：不再算在谁的名单里。用户自己恢复的，要等再点一回星、又取消了才又归档
+    func leave(_ ids: [String]) throws {
+        for id in ids { try database.execute("UPDATE github_stars SET starred_by = NULL WHERE repo_id = ?", [.text(id)]) }
+    }
+
+    /// 又点了星、已经放回墙上的：不用再去收一回，照旧算跟着星标收的
+    func back(_ ids: [String]) throws {
+        for id in ids { try database.execute("UPDATE github_stars SET state = 'got', again = 0, problem = NULL WHERE repo_id = ?", [.text(id)]) }
     }
 
     func knows(_ star: GitHubClient.Star) throws -> Bool { try known(star) != nil }

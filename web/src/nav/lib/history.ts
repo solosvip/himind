@@ -5,7 +5,7 @@
 
 import { categorySet } from '../../bridge';
 
-/** 一个页面：哪个来源，来源里的哪一部分（[] 是全部；[TRASH]；[UNSORTED]；['分类', 编号]；['作者', 账号]）；设置也是一页（SETTINGS） */
+/** 一个页面：哪个来源，来源里的哪一部分（[] 是全部；[TRASH]；[ARCHIVE]；[UNSORTED]；['分类', 编号]；['作者', 账号]）；设置也是一页（SETTINGS） */
 export interface Page {
   source: string;
   path: readonly string[];
@@ -15,6 +15,11 @@ export interface Page {
 export const TRASH = '废纸篓';
 
 export const inTrash = (page: Page) => page.path[0] === TRASH;
+
+/** GitHub 的归档那一页在 path 里的写法（GitHub这条线第 14 张） */
+export const ARCHIVE = '归档';
+
+export const inArchive = (page: Page) => page.path[0] === ARCHIVE;
 
 /** 一个分类那一页在 path 里的写法：[CATEGORY, 编号]（第 13 张工单） */
 export const CATEGORY = '分类';

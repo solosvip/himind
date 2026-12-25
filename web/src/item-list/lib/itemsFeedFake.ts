@@ -60,6 +60,7 @@ export function fakeShell() {
     },
     authors: { list: () => new Promise(() => {}), profile: () => new Promise(() => {}), pin: () => new Promise(() => {}) },
     trash: () => new Promise(() => {}),
+    archive: () => new Promise(() => {}),
     purge: () => new Promise(() => {}),
     undo: () => new Promise(() => {}),
     subscribe: (listener) => {
