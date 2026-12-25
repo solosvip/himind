@@ -16,6 +16,7 @@ test('读后台给的图文详情：图照先后、带宽高，字照原样分�
       { src: 'https://mmbiz.qpic.cn/fake/pic-2.jpg', width: 1080, height: 1440, file: '2.webp', state: 'remote', live: null },
     ],
     comments: [],
+    total: null,
     video: null,
     backup: null,
   });
@@ -78,10 +79,26 @@ test('小红书那一行：点赞数照那一行的 stats，缩略图是原图�
   const [item] = parseItems({ items: [samples.xhsNoteItem] }) ?? [];
   const cover = { src: 'https://sns-img-qc.xhscdn.com/notes_pre_post/1040g0000000000000000001', width: 1080, height: 1350 };
   expect(item?.note).toEqual({ title: '虚构的海边日落', cover, count: 2, likes: 34000, video: null });
+  const none = { pinned: false, images: [], replies: [], more: 0 };
   expect(parseNote(samples.xhsNote)?.comments).toEqual([
-    { name: '看海的人', avatar: 'https://sns-avatar-qc.xhscdn.com/avatar/c1', text: '在哪个海边？', time: '2026-12-15 上海', likes: 12000, self: false },
-    { name: '虚构的博主', avatar: null, text: '青岛的，傍晚去', time: '2026-12-15 上海', likes: null, self: true },
+    { name: '看海的人', avatar: 'https://sns-avatar-qc.xhscdn.com/avatar/c1', text: '在哪个海边？', time: '2026-12-15 上海', likes: 12000, self: false, ...none },
+    { name: '虚构的博主', avatar: null, text: '青岛的，傍晚去', time: '2026-12-15 上海', likes: null, self: true, ...none },
   ]);
+});
+
+test('哔哩哔哩的评论（哔哩哔哩这条线第 09 张）：一共多少条、置顶、图、回复、还有几条没存；写了读不懂的整条读不懂（防：回复当成不相干的一条，或者整块评论悄悄没了）', () => {
+  const note = parseNote(samples.biliNote);
+  const none = { avatar: null, likes: null, pinned: false, images: [], replies: [], more: 0 };
+  const [top, second] = note?.comments ?? [];
+  expect([note?.total, top?.pinned, top?.self, second?.more]).toEqual([9, true, true, 1]);
+  const src = 'https://i0.hdslb.com/bfs/new_dyn/fake-reply-1.jpg';
+  expect(second?.images).toEqual([{ src, width: 1200, height: 1600, file: '3.webp', state: 'remote', live: null }]);
+  expect(second?.replies).toEqual([{ ...none, name: '虚构的木匠', text: '第一次做成这样很好了', time: '2026-11-09 浙江', self: true }]);
+  const one = samples.biliNote.comments[1] as Record<string, unknown>;
+  for (const bad of [{ pinned: 'yes' }, { more: -1 }, { images: [{ src: '' }] }, { images: 'x' }, { replies: [{ name: 1 }] }, { replies: {} }]) {
+    expect(parseNote({ ...samples.biliNote, comments: [{ ...one, ...bad }] }), JSON.stringify(bad)).toBeNull();
+  }
+  expect(parseNote({ ...samples.biliNote, total: 'many' })).toBeNull();
 });
 
 test('小红书的视频笔记（第 06 张）：那一行当视频笔记画、带时长；详情带视频，放哪、多大、叫什么、下没下（防：卡片上没时长、详情里没有视频）', () => {

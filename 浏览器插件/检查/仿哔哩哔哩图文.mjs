@@ -7,6 +7,7 @@
 // opus 页先由服务器画好、网页再接管：加 ?mounted=0 时检查叫 biliMount() 才接管。老地址上动态比那一列晚画 0.6 秒。
 // biliRedraw() 是网页把那一列整个重画（登录前后格数会变）。
 import { readFileSync } from "node:fs";
+import { COMMENT_SCRIPT } from "./仿哔哩哔哩评论.mjs";
 
 const samples = JSON.parse(readFileSync(new URL("../../app/Tests/Samples/BiliCollect.json", import.meta.url), "utf8"));
 /** 视频动态存的那条视频，编号另起：别的段存过的不算在这里 */
@@ -17,6 +18,10 @@ const KINDS = {
   "900000000000000005": { type: "DYNAMIC_TYPE_FORWARD", orig: { type: "DYNAMIC_TYPE_DRAW", id_str: "900000000000000002" } },
 };
 
+/** 评论归在哪一处写在这一条自带的 basic 里：专栏是 12 和专栏自己的编号，动态有 11、17 几种（17 用的就是动态那个十八位的编号，读成数字会不准） */
+const basic = (name, id) => ({ rid_str: "1", ...(name === "column" ? { comment_type: 12, comment_id_str: "30000003" }
+  : { comment_type: 17, comment_id_str: id }) });
+
 /** 样例里那一条，加上页面上多出来的东西 */
 function onPage(name) {
   const { id_str, modules } = samples[name].raw.opus;
@@ -24,7 +29,7 @@ function onPage(name) {
     AUTHOR: { avatar: { container_size: { width: 1 } }, decoration_card: null, following: true, jump_url: "//space.bilibili.com/100000001" },
   };
   return {
-    id_str, type: name === "column" ? 1 : 0, basic: { rid_str: "1" },
+    id_str, type: name === "column" ? 1 : 0, basic: basic(name, id_str),
     modules: [...structuredClone(modules).map((module) => {
       const kind = module.module_type.slice("MODULE_TYPE_".length);
       const field = `module_${kind.toLowerCase()}`;
@@ -68,6 +73,7 @@ export const OPUS_SCRIPT = `(() => {
   document.body.innerHTML = '<div id="app"><div class="opus-detail"><h1>编的一条</h1></div><div class="' + (old ? 'sidebar-wrap' : 'right-sidebar-wrap')
     + '">' + column() + '</div></div>';
   if (!old) window.__INITIAL_STATE__ = { detail };
+  (${COMMENT_SCRIPT})(() => ({ type: detail.basic.comment_type, oid: detail.basic.comment_id_str }));
   const drawn = document.querySelectorAll('.side-toolbar *').length;
   window.biliReady = false;
   window.biliMount = () => {

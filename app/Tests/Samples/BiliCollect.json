@@ -352,5 +352,52 @@
         ]
       }
     }
+  },
+  "comments": {
+    "total": 9,
+    "upper": "100000002",
+    "list": [
+      {
+        "rpid": "7001", "ctime": 1794139800, "like": 126, "rcount": 0,
+        "member": { "mid": "100000002", "uname": "虚构的木匠", "avatar": "" },
+        "content": { "message": "木料尺寸写在第 3 集里 [doge]" },
+        "reply_control": { "location": "IP属地：浙江", "is_up_top": true },
+        "replies": []
+      },
+      {
+        "rpid": "7002", "ctime": 1794225600, "like": 34, "rcount": 3,
+        "member": { "mid": "100000011", "uname": "刨花飞舞", "avatar": "https://i0.hdslb.com/bfs/face/fake-face-11.jpg" },
+        "content": {
+          "message": "照着做了一个，榫头紧了半毫米，\n泡了一夜才敲进去。",
+          "pictures": [{ "img_src": "http://i0.hdslb.com/bfs/new_dyn/fake-reply-1.jpg", "img_width": 1200, "img_height": 1600 }]
+        },
+        "reply_control": { "location": "IP属地：上海" },
+        "replies": [
+          {
+            "rpid": "7004", "ctime": 1794229200, "like": 8, "rcount": 0,
+            "member": { "mid": "100000002", "uname": "虚构的木匠", "avatar": "" },
+            "content": { "message": "第一次做成这样很好了" },
+            "reply_control": { "location": "IP属地：浙江" },
+            "replies": []
+          },
+          {
+            "rpid": "7005", "ctime": 1794232800, "like": 0, "rcount": 0,
+            "member": { "mid": "100000012", "uname": "半截铅笔", "avatar": "" },
+            "content": { "message": "回复 @刨花飞舞 :紧了好，松了才麻烦" },
+            "reply_control": { "location": "IP属地：四川" },
+            "replies": []
+          }
+        ]
+      },
+      {
+        "rpid": "7003", "ctime": 1794225900, "like": 0, "rcount": 2,
+        "member": { "mid": "100000013", "uname": "没带工具", "avatar": "" },
+        "content": {
+          "message": "",
+          "pictures": [{ "img_src": "https://i0.hdslb.com/bfs/new_dyn/fake-reply-2.jpg", "img_width": 900, "img_height": 900 }]
+        },
+        "replies": []
+      }
+    ]
   }
 }

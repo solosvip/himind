@@ -91,7 +91,12 @@ export function prototypeNotes(data: unknown): { items: WireItem[]; notes: Map<n
           time: one.time,
           likes: one.like ?? null,
           self: one.self === true,
+          pinned: false,
+          images: [],
+          replies: [],
+          more: 0,
         })),
+        total: null,
         video: null,
         backup: null,
       });

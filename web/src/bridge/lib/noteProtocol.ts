@@ -1,6 +1,7 @@
 // 图文的详情（小红书、Instagram，第 1 段第 32 张工单，新原型 图文.js 的 detail）：全部的图（原图，带宽高）、正文、收藏时存下的评论。
 // 打开一条时要。列表那一张卡片要的（标题、第一张图、几张、点赞数）跟着列表来（protocol.ts 的 NoteFacts）。
-// 后台照这份给公众号的小绿书（公众号这条线第 08 张，没有评论，app/Sources/Shared/NoteAPI.swift）；小红书、Instagram 的还只有检查里的假外框回（docs/adr/0007）。
+// 后台照这份给公众号的小绿书（公众号这条线第 08 张，没有评论，app/Sources/Shared/NoteAPI.swift）；小红书、抖音图文、哔哩哔哩的动态和专栏也是；
+// Instagram 的还只有检查里的假外框回（docs/adr/0007）。
 // 后台的空值不写字段，这里读成 null；读不懂整条算读不懂，不半截显示。
 import { parseDetailBackup, type DetailBackup } from './detailBackup';
 import { isCount, isFields, isInteger } from './protocol';
@@ -14,6 +15,8 @@ export interface Note {
   text: string;
   images: NoteImage[];
   comments: NoteComment[];
+  /** 存的时候原网站上一共多少条评论，回复也算（哔哩哔哩这条线第 09 张）；平台没给是 null */
+  total: number | null;
   /** 视频笔记的视频（小红书这条线第 06 张）：放哪个地址（下好了是资料库里的，没下是网上的）、画面多宽多高；图文是 null。封面是 images 的第一张 */
   video: NoteVideo | null;
   /** 只在备份里的图、视频（待定第 163 张，和推文详情的同一份）：打不开的盖替换图和「从备份恢复」；没有、读不懂是 null */
@@ -63,6 +66,11 @@ export interface NoteComment {
   time: string;
   likes: number | null;
   self: boolean;
+  /** 下面四样哔哩哔哩才有（第 09 张）：置顶的、评论里的图、存下的回复（回复里没有再下一层）、还有几条回复没存 */
+  pinned: boolean;
+  images: NoteImage[];
+  replies: NoteComment[];
+  more: number;
 }
 
 const optional = <T>(value: unknown, ok: (v: unknown) => v is T): T | null | undefined => (value === undefined || value === null ? null : ok(value) ? value : undefined);
@@ -102,20 +110,31 @@ function parseVideo(raw: unknown): NoteVideo | null {
   return state ? { ...size, file: raw.file, state, transcript } : null;
 }
 
+/** 一串都读得懂才算；没写是空的 */
+function parseAll<T>(raw: unknown, parse: (one: unknown) => T | null): T[] | null {
+  if (raw === undefined) return [];
+  const all = Array.isArray(raw) ? raw.map(parse) : [null];
+  return all.some((one) => one === null) ? null : (all as T[]);
+}
+
 function parseComment(raw: unknown): NoteComment | null {
   if (!isFields(raw) || typeof raw.name !== 'string' || typeof raw.text !== 'string' || typeof raw.time !== 'string') return null;
   const avatar = optional(raw.avatar, isString), likes = optional(raw.likes, isCount);
   const self = raw.self === undefined ? false : raw.self;
+  const pinned = raw.pinned === undefined ? false : raw.pinned;
+  const more = raw.more === undefined ? 0 : raw.more;
+  const images = parseAll(raw.images, parseImage), replies = parseAll(raw.replies, parseComment);
   if (avatar === undefined || likes === undefined || typeof self !== 'boolean') return null;
-  return { name: raw.name, avatar, text: raw.text, time: raw.time, likes, self };
+  if (typeof pinned !== 'boolean' || !isCount(more) || !images || !replies) return null;
+  return { name: raw.name, avatar, text: raw.text, time: raw.time, likes, self, pinned, images, replies, more };
 }
 
 export function parseNote(body: unknown): Note | null {
   if (!isFields(body) || !isInteger(body.id) || typeof body.text !== 'string' || !Array.isArray(body.images)) return null;
   const images = body.images.map(parseImage);
-  const comments = (body.comments === undefined ? [] : Array.isArray(body.comments) ? body.comments : [null]).map(parseComment);
+  const comments = parseAll(body.comments, parseComment), total = optional(body.total, isCount);
   const video = body.video === undefined || body.video === null ? null : parseVideo(body.video);
-  if (images.some((one) => one === null) || comments.some((one) => one === null) || (body.video != null && !video)) return null;
+  if (images.some((one) => one === null) || !comments || total === undefined || (body.video != null && !video)) return null;
   const backup = body.backup === undefined ? null : parseDetailBackup(body.backup);
-  return { id: body.id, text: body.text, images: images as NoteImage[], comments: comments as NoteComment[], video, backup };
+  return { id: body.id, text: body.text, images: images as NoteImage[], comments, total, video, backup };
 }

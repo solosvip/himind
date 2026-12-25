@@ -15,14 +15,18 @@
   }
 
   async function prepare(id, action) {
-    if (/^\d+$/.test(id)) return opus.prepare(await opus.read(document, id), id, action, location.href);
+    if (/^\d+$/.test(id)) {
+      const item = await opus.read(document, id);
+      const comments = video.ask(document, { comments: opus.threadOf(item) })?.comments;
+      return opus.prepare(item, id, action, location.href, "", { comments });
+    }
     // 拿数据、要字幕时用户可能换到下一条了：是哪一条、第几集照点的那一下认
     const url = location.href;
     const data = await read(id);
     const cid = video.watching(data, id, url)?.cid;
     if (!cid) return video.prepare(data, id, action, url);
-    const play = video.ask(document, { play: cid })?.play;
-    return video.prepare(data, id, action, url, "", { play, captions: await captions.read(document, cid), notes: captions.TEXT });
+    const { play, comments } = video.ask(document, { play: cid, comments: video.threadOf(data) }) ?? {};
+    return video.prepare(data, id, action, url, "", { play, comments, captions: await captions.read(document, cid), notes: captions.TEXT });
   }
 
   globalThis.HimindBiliSave = globalThis.HimindSaveFlow.create({

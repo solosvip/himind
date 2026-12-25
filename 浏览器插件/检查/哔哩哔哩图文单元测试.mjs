@@ -85,6 +85,16 @@ for (const [name, word] of [["column", "专栏"], ["dynamic", "动态"]]) {
   });
 }
 
+test("评论：专栏、动态各归在哪一处照这一条自带的写法，编号当字认；带上的拼进 raw，没翻到的不写这一格（防：动态的编号十八位，读成数字就找不到它的评论）", () => {
+  const { opus } = page();
+  const item = (name, type, oid) => ({ ...onPage(name), basic: { comment_type: type, comment_id_str: oid, rid_str: "1" } });
+  assert.deepEqual([item("column", 12, "30000003"), item("dynamic", 17, DYNAMIC), null].map((one) => plain(opus.threadOf(one))),
+    [{ type: 12, oid: "30000003" }, { type: 17, oid: DYNAMIC }, { oid: "" }]);
+  const raw = (given) => plain(opus.prepare(onPage("dynamic"), DYNAMIC, "save", "", "", given)).payload.raw;
+  assert.deepEqual(raw({ comments: samples.comments }), { ...samples.dynamic.raw, comments: samples.comments });
+  assert.deepEqual([raw({ comments: null }), raw(undefined)], [samples.dynamic.raw, samples.dynamic.raw]);
+});
+
 test("老地址上是哪种动态：图文认自己的编号，视频动态认那条视频，转发、直播不放，还没画出来的先不认", () => {
   const url = `https://t.bilibili.com/${DYNAMIC}`;
   const here = (dynamic) => {

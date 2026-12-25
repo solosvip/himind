@@ -1,7 +1,7 @@
 # 插件检查的哔哩哔哩那一段（哔哩哔哩这条线第 03 张；跑检查.sh 在 YouTube 那一段后面 source 进来，用它的浏览器、后台和 check、act、
 # toast_has、saved_on_backend 这些小函数）。仿哔哩哔哩视频页上真点：视频下面那一排「分享」后面一格「保存」，和那四个一样大、一样的间距
 # （用户在小样里定的）；窄得放不下带字的一格时只留图标。点了交给后台的是页面上那一份里用得上的几样（和 app/Tests/Samples/BiliCollect.json 一样）。
-# 登录着有字幕的带上在看的那一集的字幕，真没有、网页没登录的各记各的。单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页不放。首页、搜索结果的封面在 哔哩哔哩封面端到端.sh。
+# 登录着有字幕的带上在看的那一集的字幕，真没有、网页没登录的各记各的。滚到评论区、点开回复以后再存，带上显示出来的评论。单个视频、多集、合集里的一条、换视频、老的 av 号链接，存下的都是眼前那一条；网页接管那一排以前不放；番剧页不放。首页、搜索结果的封面在 哔哩哔哩封面端到端.sh。
 node "$here/仿哔哩哔哩页面.mjs" "$bili_port" >"$work/bili-page.log" 2>&1 &
 bili_pid=$!
 wait_url "http://127.0.0.1:$bili_port/" 仿哔哩哔哩页面 "$work/bili-page.log"
@@ -116,6 +116,18 @@ PY
 print -r -- "✓ 哔哩哔哩：换视频后马上点保存，存下的是眼前这个多集视频（3 集、记着正在看第 2 集），带着这一集的字幕"
 check "哔哩哔哩：字幕只要了一份，是听出来的原文（防：把机器翻的英文也要一遍）" \
   "fetch('/subtitles').then((reply) => reply.json()).then((got) => got.join() === '/subtitle/2002' || JSON.stringify(got))"
+# 滚到评论区、点开一条的回复，再存一次：带上已经显示出来的（第 09 张）。后面换到合集那一条，存下的整份比过，不会带着这些
+ab eval "window.biliScroll().then(() => window.biliUnfold('7002'))" >/dev/null
+act click "$bili_row"
+toast_has "已重新抓取这个视频"
+saved_on_backend "$bili_parts" "$bili_samples" <<'PY'
+import json, sys
+saved = json.load(open(sys.argv[1]))[sys.argv[2]]
+samples = json.load(open(sys.argv[3]))
+want = {**samples["parts"]["raw"], "comments": samples["comments"]}
+assert saved["raw"] == want, ("防：显示出来的评论没带上、回复没挂在那一条下面，或者多带了看的人点没点过赞", saved["raw"].get("comments"))
+PY
+print -r -- "✓ 哔哩哔哩：滚到评论区、点开回复以后再存，带上显示出来的评论：置顶的在前，图和回复都在"
 
 # 五、合集里的一条
 ab eval "window.biliGo('$bili_season')" >/dev/null

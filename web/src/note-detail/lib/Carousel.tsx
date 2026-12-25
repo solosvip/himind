@@ -12,9 +12,9 @@ import type { NoteImage, Shell } from '../../bridge';
 import { Icon } from '../../icons';
 import { addContextEntries, isComposing, layerOpen, Picture, reducedMotion, tokenMs, tokenText } from '../../parts';
 import { flipSwipe } from '../../shared';
-import { imageEntries, viewImages, viewerOpen, type ViewImage } from '../../viewer';
+import { imageEntries, viewImages, viewerOpen } from '../../viewer';
 import { LivePhoto } from './LivePhoto';
-import { fromSite, lostLabel, restoreAction, type NoteRestore } from './noteLost';
+import { lostLabel, restoreAction, viewImage, type NoteRestore } from './noteLost';
 
 export interface CarouselProps {
   images: readonly NoteImage[];
@@ -86,16 +86,7 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const list = (): ViewImage[] =>
-    images.map((one, i) => ({
-      src: one.src,
-      width: one.width,
-      height: one.height,
-      name: names[i] ?? '',
-      ...(fromSite(one.src) ? { remote: true } : {}),
-      ...(one.file ? { file: { item: restore.item, name: one.file, state: one.state } } : {}),
-      ...(restore.backup?.original ? { original: restore.item } : {}),
-    }));
+  const list = () => images.map((one, i) => viewImage(one, names[i] ?? '', restore));
   const view = (k: number, from: HTMLElement) => viewImages(list(), k, from);
 
   return (

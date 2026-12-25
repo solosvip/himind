@@ -1,6 +1,6 @@
 // 图文的详情（小红书、Instagram，第 1 段第 32 张工单，照新原型 图文.js 的 detail、样式-卡片.css「小红书、Instagram 详情」）：
 // 上面图片轮播（Carousel），下面作者一行（头像、名字点了去作者页；「打开原文」只在工具栏放一颗）、标题、正文（#话题淡一档）、
-// 收藏于哪天 · 点赞数，下面收藏时存下的评论（作者自己回的标「作者」）。
+// 收藏于哪天 · 点赞数，下面收藏时存下的评论（NoteComments）。
 // 两种排法（新原型 图文两种排法.js）：详情宽得下「图一栏 + 字一栏 + 三道留白」（note-img-w + note-side-w + 3 × detail-gutter）时左右排——图在左、字在右，两栏一样高
 // （高按第一张图的比例，最高到白块底下留一截：量出来写在 --note-room），右边一栏自己上下滑，图和页面都不动；宽不下时图在上、铺满这一栏的宽，字在下。
 // 要到之前照卡片先画（标题、第一张图），要到了换上全部的图、正文和评论。
@@ -18,6 +18,7 @@ import type { Source } from '../../sources';
 import { TranscriptSection, useTranscribeActions, videoClock } from '../../transcript';
 import { saveName } from '../../viewer';
 import { Carousel } from './Carousel';
+import { NoteComments } from './NoteComments';
 import { NoteVideo, videoRatio } from './NoteVideo';
 import { useNote } from './useNote';
 import './noteDetail.css';
@@ -151,34 +152,14 @@ export function NoteDetail({ item, shell, source, onAuthor, onSettings }: NoteDe
             />
           </div>
         )}
-        {note && note.comments.length > 0 && (
-          // 评论不搜（待定第 44 张），从搜索结果点开时也不标黄
-          <section className="note-cmts" data-no-hits="">
-            <h2 className="note-cmts-h">{`共 ${note.comments.length} 条评论`}</h2>
-            {note.comments.map((one, k) => (
-              <div key={k} className="note-cmt">
-                <Avatar src={one.self ? item.avatar : one.avatar} name={one.self ? item.authorName : one.name} seed={one.self ? item.authorHandle : one.name} size="md" data-content="" />
-                <div className="note-cmt-body">
-                  <div className="note-cmt-name">
-                    <span data-content="">{one.self ? item.authorName : one.name}</span>
-                    {one.self && <span className="note-self">作者</span>}
-                  </div>
-                  <div className="note-cmt-text" data-content="">
-                    {one.text}
-                  </div>
-                  <div className="note-cmt-meta">
-                    <span data-content="">{one.time}</span>
-                    {one.likes != null && (
-                      <span className="note-likes">
-                        <Icon name="like" size="md" />
-                        {countText(one.likes)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </section>
+        {note && (
+          <NoteComments
+            comments={note.comments}
+            total={note.total}
+            author={{ name: item.authorName, avatar: item.avatar, seed: item.authorHandle, mark: source?.id === 'bili' ? 'UP 主' : '作者' }}
+            shell={shell}
+            restore={restore}
+          />
         )}
         {state.phase === 'failed' && <p className="note-failed">无法读取正文和评论：{state.message}</p>}
       </div>
