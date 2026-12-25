@@ -312,6 +312,9 @@ actor AIModelBook {
         if let price = draft.image?.price, !(0...AIModelAPI.maxPrice).contains(price) {
             throw .badRequest("每张的价格应在 0 到 \(Int(AIModelAPI.maxPrice)) 元之间")
         }
+        if let parallel = draft.image?.parallel, !(1...AIModelAPI.Drawing.maxParallel).contains(parallel) {
+            throw .badRequest("同时生成的数量应在 1 到 \(AIModelAPI.Drawing.maxParallel) 之间")
+        }
         let name = typed.isEmpty ? String(model.prefix(AIModelAPI.maxName)) : typed
         if let key {
             guard key.count <= AIModelAPI.maxField, !key.contains(where: \.isNewline) else { throw .badRequest("密钥不能包含换行") }

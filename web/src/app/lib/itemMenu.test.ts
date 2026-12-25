@@ -9,7 +9,7 @@ const counts = (over: Partial<FileCounts> = {}): FileCounts => ({ done: 0, waiti
 const NO_FILES: MediaFiles = { images: counts(), videos: counts() };
 const runner = (files: MediaFiles = NO_FILES) => ({
   open: vi.fn(), original: vi.fn(), reveal: vi.fn(), author: vi.fn(),
-  toggleRead: vi.fn(), toggleStar: vi.fn(), file: vi.fn(), copy: vi.fn(), trash: vi.fn(), archive: vi.fn(), purge: vi.fn(),
+  toggleRead: vi.fn(), toggleStar: vi.fn(), file: vi.fn(), copy: vi.fn(), trash: vi.fn(), archive: vi.fn(), purge: vi.fn(), redraw: vi.fn(),
   kb: vi.fn(), files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(), intro: vi.fn(), editIntro: vi.fn(),
 });
 const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
@@ -170,6 +170,13 @@ test('一个 GitHub 项目能编辑、生成中文介绍；几个一起、废纸
   expect(run.intro).toHaveBeenCalledWith(one);
   pick(itemMenu([one], run), '编辑介绍');
   expect(run.editIntro).toHaveBeenCalledWith(one);
+  // 重做封面（第 18 张）：几个一起也行，混着别的来源、废纸篓里的没有
+  pick(itemMenu([one], run), '重做封面');
+  pick(itemMenu([one, item(2, { source: 'github' })], run), '重做 2 个封面');
+  expect(run.redraw.mock.calls.map(([items]) => items.length)).toEqual([1, 2]);
+  for (const none of [[one, item(5)], [item(3, { source: 'github', trashed: true })]]) {
+    expect(labels(itemMenu(none, run)).filter((label) => label.startsWith('重做'))).toEqual([]);
+  }
   // 归档（第 14 张）：只有 GitHub 项目能归，几个一起也行；归档着的是「恢复」「彻底删除」
   const two = [one, item(2, { source: 'github' })];
   pick(itemMenu([one], run), '归档');

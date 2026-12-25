@@ -3,7 +3,7 @@
 // 复制路径给 AI（⌘C，第 17 张；几条时写「复制 N 条的路径给 AI」），下载全部图片和视频 / 删除全部已下载的图片和视频、导出 ▸ 图片和视频 / MD 文档 / HTML 网页
 // （下载与导出第 03 张，media-files 写；几条一起也行），
 // 转文字（视频转文字第 04 张：选着的里有带视频的推文才有，几条一起排上），现在处理（搜索第 06 张：打开了语义搜索才有，插到本地处理队列最前面），
-// 编辑介绍、生成中文介绍（GitHub这条线第 13、08 张：一个 GitHub 项目才有，已经有的重新写、先看再换），隔一条线，归档（GitHub 项目才有），移到废纸篓（⌘⌫，第 15 张；废纸篓里的换成「从废纸篓放回」「彻底删除」，归档的是「恢复」「彻底删除」）。
+// 编辑介绍、生成中文介绍（GitHub这条线第 13、08 张：一个 GitHub 项目才有，已经有的重新写、先看再换），重做封面（第 18 张：几个项目一起也行），隔一条线，归档（GitHub 项目才有），移到废纸篓（⌘⌫，第 15 张；废纸篓里的换成「从废纸篓放回」「彻底删除」，归档的是「恢复」「彻底删除」）。
 // 存到知识库（L）：几条一起也行，废纸篓里的没有。
 import type { Item, ItemExportFormat, MediaFiles } from '../../bridge';
 import { exportTiers, itemFileEntries, type Originals } from '../../media-files';
@@ -41,6 +41,8 @@ export interface ItemMenuRun {
   export(items: readonly Item[], format: ItemExportFormat, lines?: number): void;
   /** 把这几条里的视频排上转文字 */
   transcribe(items: readonly Item[]): void;
+  /** 重做这几个 GitHub 项目的封面（先写清约多少元、再确认） */
+  redraw(items: readonly Item[]): void;
   /** 给这个 GitHub 项目写中文介绍，有了的重新写 */
   intro(item: Item): void;
   /** 打开这个项目、摊开改介绍的表单 */
@@ -100,6 +102,9 @@ export function itemMenu(items: readonly Item[], run: ItemMenuRun): MenuEntry[] 
           { label: '编辑介绍', icon: 'pencil', onSelect: () => run.editIntro(one) },
           { label: '生成中文介绍', icon: 'spark', onSelect: () => run.intro(one) },
         ] as const)
+      : []),
+    ...(!binned && items.every((item) => item.source === 'github')
+      ? [{ label: many ? `重做 ${items.length} 个封面` : '重做封面', icon: 'paintbrush', onSelect: () => run.redraw(items) } as const]
       : []),
     ...(run.process && !binned ? [{ label: '立即处理', icon: 'moon', onSelect: () => run.process!(items) } as const] : []),
     { kind: 'separator' },

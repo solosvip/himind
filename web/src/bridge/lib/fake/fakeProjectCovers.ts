@@ -1,9 +1,10 @@
 // 假外框里给 GitHub 项目换封面、重做封面那几条（GitHub这条线第 09 张，照后台 app/Sources/Agent/GitHubCovers/ 的样子回）：都记在内存里，刷新复原。
 // 能换的几张跟着项目那一页（fakeProjectPage 摆的 project.covers）；换了以后列表那一行的封面跟着变、说它变了。
 // 检查经 window.__fakeShell.covers 摆布：选文件回 pick 摆的（null 是点了取消），problem 摆了就换不成、照它的原话；pace 的「covers」管换的这一步。
-// 重做：没给「重做封面」选模型（uses.projectCover）照后台回 428；一次画一张（pace 的「redraws」管画好这一步），drawProblem 摆了就画不成。
+// 重做：没给「重做封面」选模型（uses.projectCover）照后台回 428；照模型设的同时画几张、没设是 4（pace 的「redraws」管画好这一步），drawProblem 摆了就画不成。
 import {
-  COVERS_ADD_PATH, COVERS_DISMISS_PATH, COVERS_DRAW_PATH, COVERS_PATHS, COVERS_PROMPT_PATH, COVERS_REDRAWS_PATH, type ProjectCoverChoice,
+  COVERS_ADD_PATH, COVERS_BATCH_PATH, COVERS_CANCEL_PATH,
+  COVERS_DISMISS_PATH, COVERS_DRAW_PATH, COVERS_PATHS, COVERS_PROMPT_PATH, COVERS_REDRAWS_PATH, type ProjectCoverChoice,
 } from '../coversProtocol';
 import type { WireItem } from '../protocol';
 import type { FakeAIControls } from './fakeAI';
@@ -36,6 +37,7 @@ export interface FakeCoversControls {
 /** 要用假外框里的：列表的几条、每个项目点开是什么样、选了哪个模型 */
 type Around = () => { items: WireItem[]; articles: FakeArticles; ai: Pick<FakeAIControls, 'uses' | 'models'> };
 
+const NO_MODEL = '未选择图片生成模型，请在设置的「AI 功能」中为「重做封面」选择';
 const STANDARD = `生成这个 GitHub 开源项目的封面图，比例2:1。\n项目名称：{项目名}\n项目介绍：{项目介绍}\n
 这张图是这个项目在 GitHub 上的封面，要让刷到它的开发者一眼认出这个项目、想点进来看。\n
 1. 这是一张封面，不是宣传海报或信息图：画面围绕一个最核心的视觉展开，主次分明，留出呼吸的空间。
@@ -79,6 +81,7 @@ export function fakeProjectCovers(around: Around, deliver: (message: unknown) =>
 
   // —— 重做
   const model = () => around().ai.models.find((one) => one.id === around().ai.uses.projectCover);
+  const parallel = () => model()?.image?.parallel ?? 4;
   const redraw = (id: number) => {
     const one = controls.redraws.get(id), price = model()?.image?.price;
     const phase = one?.problem ? 'failed' : one ? (one.since ? 'drawing' : 'waiting') : model() ? 'idle' : 'unset';
@@ -86,8 +89,8 @@ export function fakeProjectCovers(around: Around, deliver: (message: unknown) =>
   };
   const paint = () => {
     const { redraws } = controls;
-    if ([...redraws.values()].some((one) => one.since && !one.problem)) return;
-    const next = [...redraws].find(([, one]) => !one.problem);
+    if ([...redraws.values()].filter((one) => one.since && !one.problem).length >= parallel()) return;
+    const next = [...redraws].find(([, one]) => !one.since && !one.problem);
     if (!next) return;
     const [id] = next;
     if (!next[1].kept) controls.orders += 1;
@@ -104,11 +107,25 @@ export function fakeProjectCovers(around: Around, deliver: (message: unknown) =>
       }
       paint();
     });
+    paint();
+  };
+  /** 排上一个；已经排着、正在画的不动 */
+  const ask = (id: number) => {
+    const now = controls.redraws.get(id);
+    if (now && !now.problem) return;
+    controls.redraws.delete(id);
+    controls.redraws.set(id, now?.kept ? { kept: true } : {});
+    changed(id);
+  };
+  const quote = (ids: readonly number[]) => {
+    const states = ids.filter((id) => covering(id)).map((id) => controls.redraws.get(id)), price = model()?.image?.price;
+    const going = states.filter((one) => one && !one.problem).length, kept = states.filter((one) => one?.problem && one.kept).length;
+    return { count: states.length - going - kept, kept, going, parallel: parallel(), ...(price === undefined ? {} : { price }) };
   };
   const entries = (failed: boolean) =>
-    [...controls.redraws].filter(([, one]) => !!one.problem === failed).map(([id, { problem }]) => {
+    [...controls.redraws].filter(([, one]) => !!one.problem === failed).map(([id, { problem, since }]) => {
       const item = around().items.find((one) => one.id === id)!;
-      return { id, name: `${item.author_name}/${item.lead}`, ...(problem ? { problem } : {}) };
+      return { id, name: `${item.author_name}/${item.lead}`, ...(problem ? { problem } : {}), ...(problem || since ? {} : { waiting: true }) };
     });
   const prompt = () => ({ status: 200, body: { text: controls.prompt ?? STANDARD, standard: controls.prompt === null } });
 
@@ -117,7 +134,17 @@ export function fakeProjectCovers(around: Around, deliver: (message: unknown) =>
     if (method === 'GET' && path === COVERS_REDRAWS_PATH) return { status: 200, body: { drawing: entries(false), failed: entries(true) } };
     if (method === 'GET' && path === COVERS_PROMPT_PATH) return prompt();
     if (method !== 'POST') return no(405, `${path} 不收 ${method}`);
-    const { id = 0, name, text } = JSON.parse(raw ?? '{}') as { id?: number; name?: string; text?: string };
+    const { id = 0, name, text, ids = [], order } = JSON.parse(raw ?? '{}') as { id?: number; name?: string; text?: string; ids?: number[]; order?: boolean };
+    if (path === COVERS_CANCEL_PATH) {
+      for (const [one, state] of [...controls.redraws]) if (!state.since && !state.problem && controls.redraws.delete(one)) changed(one);
+      return { status: 200, body: { drawing: entries(false), failed: entries(true) } };
+    }
+    if (path === COVERS_BATCH_PATH) {
+      if (!model()) return no(428, NO_MODEL);
+      const said = quote(ids);
+      if (order) (ids.filter((one) => covering(one)).forEach(ask), paint());
+      return { status: 200, body: said };
+    }
     if (path === COVERS_PROMPT_PATH) {
       const lost = text === undefined ? undefined : ['{项目名}', '{项目介绍}'].find((one) => !text.includes(one));
       if (lost) return no(400, `提示词中需要保留 ${lost}`);
@@ -130,13 +157,8 @@ export function fakeProjectCovers(around: Around, deliver: (message: unknown) =>
       if (path === COVERS_DISMISS_PATH) {
         if (now?.problem) controls.redraws.delete(id);
         changed(id);
-      } else if (!model()) return no(428, '未选择图片生成模型，请在设置的「AI 功能」中为「重做封面」选择');
-      else if (!now || now.problem) {
-        controls.redraws.delete(id);
-        controls.redraws.set(id, now?.kept ? { kept: true } : {});
-        changed(id);
-        paint();
-      }
+      } else if (!model()) return no(428, NO_MODEL);
+      else (ask(id), paint());
       return { status: 200, body: redraw(id) };
     }
     const turn = (turns.get(id) ?? 0) + 1;

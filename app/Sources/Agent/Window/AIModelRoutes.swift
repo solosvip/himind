@@ -52,14 +52,21 @@ struct AIModelRoutes: Sendable {
                                 keyFrom: try RequestBody.optionalText(fields, "key_from"), format: try format(fields), image: try image(fields))
     }
 
-    /// 画图的模型才写：{} 或 {"price": 0.24}
+    /// 画图的模型才写：{} 或 {"price": 0.24, "parallel": 4}，没写的照默认
     private static func image(_ fields: [String: JSONValue]) throws(Rejection) -> AIModelAPI.Drawing? {
         guard let value = fields["image"], value != .null else { return nil }
         guard case .object(let image) = value else { throw .badRequest("image 要写成一个对象，或者不写") }
-        try RequestBody.only(image, known: ["price"])
-        guard let price = image["price"], price != .null else { return .init() }
-        guard let price = price.number else { throw .badRequest("price 要写成数，或者不写") }
-        return .init(price: price)
+        try RequestBody.only(image, known: ["price", "parallel"])
+        var drawing = AIModelAPI.Drawing()
+        if let price = image["price"], price != .null {
+            guard let price = price.number else { throw .badRequest("price 要写成数，或者不写") }
+            drawing.price = price
+        }
+        if let parallel = image["parallel"], parallel != .null {
+            guard let parallel = parallel.int else { throw .badRequest("parallel 要写成整数，或者不写") }
+            drawing.parallel = Int(clamping: parallel)
+        }
+        return drawing
     }
 
     /// 决策模型照哪一家的写法问；接口模型不写

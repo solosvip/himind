@@ -46,10 +46,10 @@ window.__cv = (() => {
     step();
   };
   // —— 重做
-  /** 加一个图片生成模型；used：选给「重做封面」 */
-  const model = (used = true) => {
+  /** 加一个图片生成模型；used：选给「重做封面」；parallel：最多同时画几张 */
+  const model = (used = true, parallel = 1) => {
     const { ai } = window.__fakeShell;
-    ai.models = [...ai.models, { id: 'm00000009', name: '画封面', url: 'https://draw.example.com/v1', model: 'draw-1', image: { price: 0.24 } }];
+    ai.models = [...ai.models, { id: 'm00000009', name: '画封面', url: 'https://draw.example.com/v1', model: 'draw-1', image: { price: 0.24, parallel } }];
     if (used) ai.uses = { ...ai.uses, projectCover: 'm00000009' };
   };
   const shows = (el) => (el && getComputedStyle(el).opacity === '1' ? el.textContent : null);
@@ -60,6 +60,23 @@ window.__cv = (() => {
   /** 侧栏底部那一行 */
   const task = () => S.$('.sb-task-row[data-task="covers"]')?.textContent ?? null;
   const picture = () => top(boxes()[0]);
-  return { model, drawing, trouble, troubleAct, task, picture, go, open, act, cells, says, worn, both, still, charts, toast, corner, even, inside, watch };
+  // —— 几个一起（第 18 张）
+  const tile = (name) => S.$$('.home-tile:not([data-leaving])').find((one) => one.querySelector('.project-name')?.textContent === name);
+  const shown = () => S.$$('.menu:not([data-leaving]) .menu-item');
+  const entries = () => shown().map((one) => one.querySelector('.menu-name').textContent);
+  const choose = (text) => shown().find((one) => one.querySelector('.menu-name').textContent === text).click();
+  const mouse = (what, more) => new MouseEvent(what, { bubbles: true, cancelable: true, ...more });
+  const menu = (name) => tile(name).dispatchEvent(mouse('contextmenu', { clientX: 700, clientY: 400 }));
+  /** 按着 ⌘ 一个一个点，中间等画面换好，和人点一样 */
+  const pick = (...names) => {
+    const click = (name) => tile(name).dispatchEvent(mouse('click', { metaKey: true }));
+    names.forEach((name, k) => setTimeout(() => click(name), k * 120));
+    return true;
+  };
+  const ask = () => S.$('.confirm:not([data-leaving])')?.innerText.replace(/\s+/g, ' ') ?? null;
+  const answer = (text) => S.$$('.confirm:not([data-leaving]) button').find((one) => one.textContent === text).click();
+  const many = { tile, entries, choose, menu, pick, ask, answer };
+  const one = { model, drawing, trouble, troubleAct, task, picture, go, open, act, cells, says, worn, both };
+  return { ...many, ...one, still, charts, toast, corner, even, inside, watch };
 })();
 true;

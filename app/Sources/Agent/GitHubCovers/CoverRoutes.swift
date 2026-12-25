@@ -20,6 +20,13 @@ struct CoverRoutes: Sendable {
                 guard path.hasPrefix("/") else { throw Rejection.badRequest("path 要写图片的完整路径") }
                 return .encoded(try await desk.add(path, item: id))
             case ("POST", API.draw): return .encoded(try await painter.draw(try Self.item(request.body)))
+            case ("POST", API.batch):
+                let body = try RequestBody.fields(request.body, known: ["ids", "order"])
+                guard let ids = body["ids"]?.array?.map(\.int), !ids.isEmpty, !ids.contains(nil) else { throw Rejection.badRequest("ids 要写几个项目的编号") }
+                return .encoded(try await painter.draw(ids.compactMap(\.self), order: body["order"] == .bool(true)))
+            case ("POST", API.cancel):
+                try await library.cancelWaitingCovers()
+                return .encoded(try await library.redraws())
             case ("POST", API.dismiss):
                 let id = try Self.item(request.body)
                 try await library.dismissRedraw(id)

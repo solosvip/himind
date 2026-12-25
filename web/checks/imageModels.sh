@@ -3,6 +3,7 @@
 # 存好以后这一行写一张多少钱、没有「测试」，翻译那些下拉框里没有它。算价格、比例的规则在 drawing.test.ts。每个 ✓ 后面写着它防什么问题。
 A=window.__ai
 images=".settings [data-group=\"图片生成模型\"]"
+parallel=".sheet [data-field=parallel] .select"
 draws="$A.posted('/v1/ai/test/image')"
 # 试画那一格写着什么；它的左右两边、框的宽高比，和上面几个框、2:1 比
 trial="document.querySelector('.sheet .set-draw')"
@@ -43,17 +44,25 @@ expect "价格填的不是数字：说清楚，添加不了、也画不了" \
 ab eval "$A.type('price', '0.5'); 1" >/dev/null
 ab eval "$A.type('url', 'https://api.openai.com/v1'); 1" >/dev/null
 expect "自己填过的价格不再被换掉（防：换个地址，填好的被盖掉）" "$A.field('price').value === '0.5' && $A.status() === '' && !!$A.button('试画一张 · 约 0.5 元')"
+ab eval "$A.\$('$parallel').click()" >/dev/null
+expect "同时生成：没设过是 4 张，点开从 1 到 8（检查自己的准备）" \
+  "$A.\$('$parallel').textContent === '4 张' && !!$A.menuItem('1 张') && !!$A.menuItem('8 张')"
+ab eval "$A.menuItem('6 张').click()" >/dev/null
+expect "改成 6 张" "$A.\$('$parallel').textContent === '6 张'"
 ab eval "$A.button('添加').click()" >/dev/null
 expect "添加好了：这一行写平台、一张多少钱、直接给「重做封面」用上了；没有「测试」（防：点一下测试就花掉一张的钱）" \
-  "$A.last() === '已添加「gpt-image-2.6-flare」，并用于重做封面' && !$A.sheet() && $A.\$('$images .set-desc').textContent === 'OpenAI · 每张约 0.5 元 · 用于重做封面'
+  "$A.last() === '已添加「gpt-image-2.6-flare」，并用于重做封面' && !$A.sheet()
+    && $A.\$('$images .set-desc').textContent === 'OpenAI · 每张约 0.5 元 · 用于重做封面'
     && !$A.\$('$images .set-test')"
-check "密钥和价格都交给后台了，接口模型那一组没有多出它" \
-  "(() => { const sent = $A.posted('/v1/ai/models').at(-1); return sent.key === 'made-up-draw-key' && sent.image.price === 0.5; })() && $A.rows().length === 3"
+check "密钥、价格、同时几张都交给后台了，接口模型那一组没有多出它" \
+  "(() => { const sent = $A.posted('/v1/ai/models').at(-1); return sent.key === 'made-up-draw-key'
+    && sent.image.price === 0.5 && sent.image.parallel === 6; })() && $A.rows().length === 3"
 ab eval "$A.\$('$images [aria-label^=\"管理\"]').click()" >/dev/null
 expect "点「管理」（检查自己的准备）" "!!$A.menuItem('编辑')"
 ab eval "$A.menuItem('编辑').click()" >/dev/null
 expect "编辑：开的是同一个窗口，价格是存着的那个，密钥留空不动" \
-  "$A.sheet()?.textContent.includes('编辑「gpt-image-2.6-flare」') && $A.field('price').value === '0.5' && $A.field('key').placeholder === '已储存在钥匙串中，留空则不更改'"
+  "$A.sheet()?.textContent.includes('编辑「gpt-image-2.6-flare」') && $A.field('price').value === '0.5' && $A.\$('$parallel').textContent === '6 张'
+    && $A.field('key').placeholder === '已储存在钥匙串中，留空则不更改'"
 ab eval "$A.type('price', ''); 1" >/dev/null
 ab eval "$A.button('保存').click()" >/dev/null
 expect "清掉价格也能存：这一行不再写价钱" "$A.\$('$images .set-desc').textContent === 'OpenAI · 用于重做封面'"

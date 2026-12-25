@@ -102,6 +102,7 @@ import Testing
         let changed = try await post(agent, AIModelAPI.edit, plain)
         #expect(changed.status == 400 && changed.body["error"].string == "不同种类的模型不能互相改，请另外添加一个")
         for (image, said) in [(JSONValue.object(["price": .int(-1)]), "每张的价格应在 0 到 1000 元之间"), (.object(["price": .string("贵")]), "price 要写成数，或者不写"),
+                              (.object(["parallel": .int(0)]), "同时生成的数量应在 1 到 8 之间"), (.object(["parallel": .int(9)]), "同时生成的数量应在 1 到 8 之间"),
                               (.string("图"), "image 要写成一个对象，或者不写")] {
             var bad = Self.draft(price: nil)
             bad["image"] = image

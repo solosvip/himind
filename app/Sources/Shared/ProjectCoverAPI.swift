@@ -10,13 +10,17 @@ public enum ProjectCoverAPI {
     public static let add = "/v1/github/covers/add"
     /// POST 照这个项目重新画一张：正文 Draw，回 Redraw。没给「重做封面」选模型的 428；已经排着、正在画的不再下单，回现在画到哪了
     public static let draw = "/v1/github/covers/draw"
+    /// POST 几个项目一起重新画：正文 Batch，回 Quote。order 是 false 只看一眼要花多少，什么都不动；没选模型的 428
+    public static let batch = "/v1/github/covers/batch"
+    /// POST 排着还没发出去的都不画了，正文 {}，回 Redraws；正在画的不停（钱已经花了）
+    public static let cancel = "/v1/github/covers/cancel"
     /// POST 没画成的那句收起来：正文 Draw，回 Redraw
     public static let dismiss = "/v1/github/covers/dismiss"
     /// GET 哪几个在画、哪几个没画成，回 Redraws
     public static let redraws = "/v1/github/covers/redraws"
     /// GET 画图时说的话，回 Prompt；POST 改，正文 {text}，不写 text 是恢复默认，少了要留的那两处 400
     public static let prompt = "/v1/github/covers/prompt"
-    public static let paths: Set<String> = [use, add, draw, dismiss, redraws, prompt]
+    public static let paths: Set<String> = [use, add, draw, batch, cancel, dismiss, redraws, prompt]
     /// 画图时说的话最多几个字
     public static let maxPrompt = 4000
 
@@ -96,11 +100,14 @@ public enum ProjectCoverAPI {
             /// 项目叫什么（作者/名字）
             public var name: String
             public var problem: String?
+            /// 还排着、没发出去（取消不花钱）；没有不写
+            public var waiting: Bool?
 
-            public init(id: Int64, name: String, problem: String? = nil) {
+            public init(id: Int64, name: String, problem: String? = nil, waiting: Bool? = nil) {
                 self.id = id
                 self.name = name
                 self.problem = problem
+                self.waiting = waiting
             }
         }
 
@@ -129,6 +136,39 @@ public enum ProjectCoverAPI {
         public var id: Int64
 
         public init(id: Int64) { self.id = id }
+    }
+
+    public struct Batch: Codable, Sendable, Equatable {
+        public var ids: [Int64]
+        /// 真的排上；false 只看一眼
+        public var order: Bool
+
+        public init(ids: [Int64], order: Bool) {
+            self.ids = ids
+            self.order = order
+        }
+    }
+
+    /// 几个项目一起重新画，要画几张、花多少
+    public struct Quote: Codable, Sendable, Equatable {
+        /// 要新下单的几张
+        public var count: Int
+        /// 下过单、没等到的几张：接着取，不再花钱
+        public var kept: Int
+        /// 已经排着、正在画的几张：不重复画
+        public var going: Int
+        /// 一张大约多少钱（元）；没填的不写
+        public var price: Double?
+        /// 最多同时画几张
+        public var parallel: Int
+
+        public init(count: Int, kept: Int, going: Int, price: Double? = nil, parallel: Int) {
+            self.count = count
+            self.kept = kept
+            self.going = going
+            self.price = price
+            self.parallel = parallel
+        }
     }
 
     public struct Use: Codable, Sendable, Equatable {

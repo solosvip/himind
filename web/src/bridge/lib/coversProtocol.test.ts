@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
-import { COVERS_PATHS, parseCovers, parsePrompt, parseRedraw, parseRedraws } from './coversProtocol';
+import { COVERS_PATHS, parseCovers, parsePrompt, parseQuote, parseRedraw, parseRedraws } from './coversProtocol';
 import { createShell } from './shell';
 
 describe('给 GitHub 项目换封面（GitHub这条线第 09 张）', () => {
@@ -27,13 +27,18 @@ describe('给 GitHub 项目换封面（GitHub这条线第 09 张）', () => {
     void shell.covers.use(7, 'original');
     void shell.covers.draw(7);
     void shell.covers.dismiss(7);
+    void shell.covers.drawMany([7, 8], true);
+    void shell.covers.cancel();
     void shell.covers.redraws();
     void shell.covers.prompt();
     void shell.covers.setPrompt('给 {项目名} 画一张封面：{项目介绍}');
     void shell.covers.setPrompt(null);
     const mine = sent.filter((one) => one.type === 'pick' || COVERS_PATHS.includes(String(one.path)));
-    (['pickCover', 'addCover', 'useCover', 'drawCover', 'dismissCover', 'requestCoverRedraws', 'requestCoverPrompt', 'editCoverPrompt'] as const)
-      .forEach((name, index) => expect({ ...mine[index], id: samples.webToShell[name].id }).toEqual(samples.webToShell[name]));
+    const names = [
+      'pickCover', 'addCover', 'useCover', 'drawCover', 'dismissCover', 'drawCovers', 'cancelCovers', 'requestCoverRedraws',
+      'requestCoverPrompt', 'editCoverPrompt',
+    ] as const;
+    names.forEach((name, index) => expect({ ...mine[index], id: samples.webToShell[name].id }).toEqual(samples.webToShell[name]));
     expect(mine.at(-1)).toMatchObject({ method: 'POST', path: '/v1/github/covers/prompt', body: '{}' });
   });
 
@@ -44,9 +49,15 @@ describe('给 GitHub 项目换封面（GitHub这条线第 09 张）', () => {
     expect(parseRedraw({ phase: 'unset' })).toEqual({ phase: 'unset', since: null, problem: null, price: null, kept: false });
     for (const bad of [undefined, null, {}, { phase: 'other' }]) expect(parseRedraw(bad)).toBeNull();
     expect(parseRedraws(samples.coverRedraws)).toEqual({
-      drawing: [{ id: 7, name: 'made-up-author/tiny-lamp', problem: null }],
-      failed: [{ id: 8, name: 'made-up-author/desk-fan', problem: '密钥不对' }],
+      drawing: [
+        { id: 7, name: 'made-up-author/tiny-lamp', problem: null, waiting: false }, { id: 9, name: 'made-up-author/wall-clock', problem: null, waiting: true },
+      ],
+      failed: [{ id: 8, name: 'made-up-author/desk-fan', problem: '密钥不对', waiting: false }],
     });
+    expect(parseQuote(samples.coverQuote)).toEqual({ count: 12, kept: 2, going: 1, price: 0.24, parallel: 4 });
+    expect(parseQuote({ count: 1, kept: 0, going: 0, parallel: 4 })?.price).toBeNull();
+    const none = { count: 1, kept: 0, going: 0, parallel: 4 };
+    for (const bad of [undefined, {}, { ...none, count: -1 }, { ...none, parallel: 0 }]) expect(parseQuote(bad)).toBeNull();
     for (const bad of [undefined, { drawing: [] }, { drawing: [{ id: 'a', name: 'x' }], failed: [] }]) expect(parseRedraws(bad)).toBeNull();
     expect(parsePrompt(samples.coverPrompt)).toEqual({ text: '给 {项目名} 画一张封面：{项目介绍}', standard: false });
     expect(parsePrompt({ text: '', standard: true })).toBeNull();

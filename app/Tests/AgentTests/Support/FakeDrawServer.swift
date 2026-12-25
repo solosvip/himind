@@ -43,6 +43,8 @@ final class FakeDrawServer: @unchecked Sendable {
     var way = Way.bytes
     /// 认哪几种尺寸；nil 是都认
     var sizes: Set<String>?
+    /// 头几单说太频繁，不收
+    var crowds = 0
     /// 头几回来问都说还在画
     var pending = 2
     /// 头几回来问先回 502
@@ -90,6 +92,12 @@ final class FakeDrawServer: @unchecked Sendable {
             return Self.no(400, "Invalid size '\(size ?? "")'")
         }
         if case .refuses(let status, let said) = way { return Self.no(status, said) }
+        let crowded = lock.withLock { () -> Bool in
+            guard crowds > 0 else { return false }
+            crowds -= 1
+            return true
+        }
+        if crowded { return Self.no(429, "Rate limit reached") }
         lock.withLock { orderLog.append(.init(model: body["model"].string, size: size, quality: body["quality"].string, prompt: body["prompt"].string)) }
         switch way {
         case .bytes: return Self.data(["b64_json": .string(picture.base64EncodedString())])

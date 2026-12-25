@@ -677,6 +677,8 @@
     },
     "drawCover": { "type": "request", "id": 983, "method": "POST", "path": "/v1/github/covers/draw", "body": "{\"id\":7}" },
     "dismissCover": { "type": "request", "id": 984, "method": "POST", "path": "/v1/github/covers/dismiss", "body": "{\"id\":7}" },
+    "drawCovers": { "type": "request", "id": 1002, "method": "POST", "path": "/v1/github/covers/batch", "body": "{\"ids\":[7,8],\"order\":true}" },
+    "cancelCovers": { "type": "request", "id": 1003, "method": "POST", "path": "/v1/github/covers/cancel", "body": "{}" },
     "requestCoverRedraws": { "type": "request", "id": 985, "method": "GET", "path": "/v1/github/covers/redraws" },
     "requestCoverPrompt": { "type": "request", "id": 986, "method": "GET", "path": "/v1/github/covers/prompt" },
     "requestRelated": { "type": "request", "id": 988, "method": "GET", "path": "/v1/github/related?id=7" },
@@ -3133,7 +3135,7 @@
       {
         "has_key": true,
         "id": "m0d1e2f3a",
-        "image": { "price": 0.24 },
+        "image": { "parallel": 6, "price": 0.24 },
         "model": "gpt-image-2.6-flare",
         "name": "画封面",
         "url": "https://api.openai.com/v1"
@@ -3403,9 +3405,10 @@
   "coverRedrawKept": { "phase": "failed", "kept": true, "price": 0.24, "problem": "等待 20 分钟后仍未收到图片" },
   "coverRedraw": { "phase": "drawing", "price": 0.24, "since": "2026-11-19T03:20:00Z" },
   "coverRedraws": {
-    "drawing": [{ "id": 7, "name": "made-up-author/tiny-lamp" }],
+    "drawing": [{ "id": 7, "name": "made-up-author/tiny-lamp" }, { "id": 9, "name": "made-up-author/wall-clock", "waiting": true }],
     "failed": [{ "id": 8, "name": "made-up-author/desk-fan", "problem": "密钥不对" }]
   },
+  "coverQuote": { "count": 12, "going": 1, "kept": 2, "parallel": 4, "price": 0.24 },
   "coverPrompt": { "standard": false, "text": "给 {项目名} 画一张封面：{项目介绍}" },
   "projectHome": {
     "projects": [

@@ -21,6 +21,9 @@ actor StepLoop {
 
     init(step: @escaping @Sendable () async -> Next) { self.step = step }
 
+    /// 手上正做着
+    var running: Bool { job != nil }
+
     /// 有活了、到时候了
     func wake() {
         guard !stopped else { return }

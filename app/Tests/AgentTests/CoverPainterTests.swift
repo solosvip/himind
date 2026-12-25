@@ -9,7 +9,7 @@ import Testing
     typealias G = FakeGitHub
     typealias API = ProjectCoverAPI
 
-    private struct Stage {
+    struct Stage {
         var agent: TestAgent
         let images: FakeImageServer
         let draws: FakeDrawServer
@@ -24,10 +24,12 @@ import Testing
             await agent.downloaded()
         }
 
-        func model(_ name: String = "画封面", price: Double? = 0.24) async throws -> TestAgent.Reply {
-            let image = JSONValue.object(price.map { ["price": .double($0)] } ?? [:])
+        func model(_ name: String = "画封面", price: Double? = 0.24, parallel: Int? = nil) async throws -> TestAgent.Reply {
+            var image: [String: JSONValue] = [:]
+            image["price"] = price.map(JSONValue.double)
+            image["parallel"] = parallel.map { .int(Int64($0)) }
             return try await post(AIModelAPI.models, ["name": .string(name), "url": .string(draws.base), "model": .string("draw-1"),
-                                                      "key": .string(FakeDrawServer.key), "image": image])
+                                                      "key": .string(FakeDrawServer.key), "image": .object(image)])
         }
 
         func post(_ path: String, _ body: [String: JSONValue]) async throws -> TestAgent.Reply { try await agent.post(path, .object(body), origin: nil) }
@@ -51,18 +53,20 @@ import Testing
         }
     }
 
-    private func stage(model: Bool = true, clock: TestClock = TestClock(), patience: Duration = .seconds(60)) async throws -> Stage {
-        let secrets = MemorySecrets(), pace = CoverPainter.Pace(pause: .milliseconds(5), patience: patience, again: patience)
+    /// parallel：模型设成最多同时画几张；nil 是没设过
+    static func stage(model: Bool = true, parallel: Int? = nil, clock: TestClock = TestClock(), patience: Duration = .seconds(60)) async throws -> Stage {
+        let secrets = MemorySecrets()
+        let pace = CoverPainter.Pace(pause: .milliseconds(5), patience: patience, again: patience, breather: .milliseconds(5))
         let stage = Stage(agent: try await TestAgent.start(clock: clock, secrets: secrets, downloadMedia: false, coverPace: pace),
                           images: try FakeImageServer.start(),
                           draws: try FakeDrawServer.start(), secrets: secrets)
         try await stage.collect()
-        if model { _ = try await stage.model() }
+        if model { _ = try await stage.model(parallel: parallel) }
         return stage
     }
 
     @Test("点一次画一张，连点两下也只下一单；画好自己换上，换回原来的、再换过去都对；重新抓取以后还在") func drawsOnce() async throws {
-        let stage = try await stage()
+        let stage = try await Self.stage()
         defer { stage.stop() }
         stage.draws.way = .task
         stage.draws.pending = .max / 2
@@ -97,7 +101,7 @@ import Testing
     }
 
     @Test("画到一半后台关了：重开以后接着等同一个任务，不重新下单") func survivesRestart() async throws {
-        var stage = try await stage()
+        var stage = try await Self.stage()
         defer { stage.stop() }
         stage.draws.way = .task
         stage.draws.pending = .max / 2
@@ -113,7 +117,7 @@ import Testing
     }
 
     @Test("发出去了、没拿到任务号后台就关了：照实说，不重新下单；用户点重试才再画") func lostOnTheWay() async throws {
-        let stage = try await stage()
+        let stage = try await Self.stage()
         defer { stage.stop() }
         let when = "'2026-11-10T00:00:00.000Z'"
         try await stage.agent.sql("INSERT INTO github_covers (item_id, asked_at, sent_at, model) VALUES (1, \(when), \(when), 'm1')")
@@ -129,7 +133,7 @@ import Testing
     }
 
     @Test("没画成：原因写着、原来的封面不动，都只下一单；能收起来，能重试") func troubles() async throws {
-        let stage = try await stage()
+        let stage = try await Self.stage()
         defer { stage.stop() }
         let cases: [(FakeDrawServer.Way, String)] = [
             (.refuses(402, "Insufficient credits"), "账户余额不足（402）。接口返回：Insufficient credits"),
@@ -160,7 +164,7 @@ import Testing
 
     /// 防：等满 5 分钟就算没画成，用户点重试又花一份钱，其实那张早就画好了（2026-12-25 真出过）
     @Test("没等到的留着任务号：再点是接着取那一张，不重新下单；图取不到的一样") func keepsPaidPicture() async throws {
-        let stage = try await stage(patience: .milliseconds(40))
+        let stage = try await Self.stage(patience: .milliseconds(40))
         defer { stage.stop() }
         stage.draws.way = .task
         stage.draws.pending = .max / 2
@@ -182,7 +186,7 @@ import Testing
 
     @Test("接口说没有这个任务、下单过了一小时还没有：放掉它，重试才重新下单") func letsGo() async throws {
         let clock = TestClock()
-        let stage = try await stage(clock: clock, patience: .milliseconds(40))
+        let stage = try await Self.stage(clock: clock, patience: .milliseconds(40))
         defer { stage.stop() }
         stage.draws.way = .task
         stage.draws.forgets = true
@@ -209,7 +213,7 @@ import Testing
     }
 
     @Test("没选模型不画；加的第一个图片生成模型直接给它用，第二个不换；别的模型给不了它；删掉就空出来") func needsModel() async throws {
-        let stage = try await stage(model: false)
+        let stage = try await Self.stage(model: false)
         defer { stage.stop() }
         #expect(try await stage.project().redraw == .init(phase: .unset))
         #expect(try await stage.draw().status == 428)
@@ -230,7 +234,7 @@ import Testing
     }
 
     @Test("排在后面的项目先移到废纸篓：轮到它时不画，省下那张的钱；别的来源、没有的项目画不了；插件和网页碰不到") func skipsTrashed() async throws {
-        let stage = try await stage()
+        let stage = try await Self.stage(parallel: 1)
         defer { stage.stop() }
         try await stage.collect(id: "9002", name: "second-lamp")
         stage.draws.way = .task
@@ -249,7 +253,7 @@ import Testing
     }
 
     @Test("提示词：能改、能恢复默认；少了要换掉的那两处不收；改过的真的用上") func prompt() async throws {
-        let stage = try await stage()
+        let stage = try await Self.stage()
         defer { stage.stop() }
         let first = try await stage.agent.get(API.prompt)
         #expect(first.body["standard"] == .bool(true) && first.body["text"].string == CoverPrompt.standard)
