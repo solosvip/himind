@@ -8,7 +8,7 @@ export type AutoSaveKey = 'wechatAutoSave' | 'xhsAutoSave' | 'douyinAutoSave' | 
 interface About {
   /** 存些什么 */
   saves: string;
-  /** 哪个开关管它打开就存；没有的（X、网页、小绿书、GitHub）只能点按钮存 */
+  /** 哪个开关管它打开就存；没有的（X、哔哩哔哩、网页、小绿书、GitHub）只能点按钮存 */
   auto?: AutoSaveKey;
   /** 开着时要说清的：会存到哪些 */
   when?: string;
@@ -22,6 +22,7 @@ const ABOUT: Record<string, About> = {
   douyin: { saves: '视频、图文、显示出来的评论', auto: 'douyinAutoSave', when: '推荐页里刷到的每一条都会保存' },
   reddit: { saves: '帖子、图和视频、评论', auto: 'redditAutoSave', when: '列表中浏览过的帖子不会保存' },
   youtube: { saves: '标题、简介、章节、字幕，视频在线播放', auto: 'youtubeAutoSave', when: 'Shorts 里刷到的每一条都会保存' },
+  bili: { saves: '视频的封面和简介，动态和专栏全文' },
   web: { saves: '原版和正文' },
   github: { saves: '封面、简介、说明书' },
 };

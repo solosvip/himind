@@ -5,10 +5,11 @@ import Foundation
 // 这些记进收件箱永远划不掉，所以照旧算「别的」，只悄悄记着；短链接跳转时也不许问到本机、局域网里去。
 enum PageButton {
     /// 和 manifest 里排除的一一对应，去掉开头的 https:// 和末尾的 *：斜杠后面空着是整个网站，写了字的只是它的这一类页
-    /// （哔哩哔哩的视频、番剧、课程、直播不放，专栏、动态这些页照放）
+    /// （哔哩哔哩的视频、番剧、课程、直播、专栏、动态页不放，首页、收藏夹这些页照放）
     static let excluded: Set<String> = [
         "x.com/", "twitter.com/", "mp.weixin.qq.com/", "www.xiaohongshu.com/", "www.douyin.com/", "www.youtube.com/", "www.reddit.com/",
         "www.bilibili.com/video/", "www.bilibili.com/bangumi/", "www.bilibili.com/cheese/", "live.bilibili.com/",
+        "www.bilibili.com/opus/", "www.bilibili.com/read/cv",
         "localhost/", "127.0.0.1/", "[::1]/",
     ]
 

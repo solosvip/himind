@@ -7,6 +7,8 @@
   // 自动保存存好了的「在 himind 里看」（公众号这条线第 05 张））：只有按钮点得到，鼠标停在按钮上、键盘选中它时提示不消失；
   // 点了提示收起，交给 run。带按钮的至少显示 toastActionLifetime，来得及点。
   // 「正在……」（waiting）不自己消失，等事情有了结果由下一条换掉。
+  // 放进哪一层由说话的人给（toast 的 home）：不写的在网页最外层；小圆钮说的放进它自己那一层，网页的样式改不到。不能整页改一次：
+  // 平台自己的按钮和小圆钮同在一页时，这个文件只装一份，改到小圆钮那一层，关了小圆钮的人存什么都看不到提示（哔哩哔哩首页，v0.4.782 修）。
   const T = globalThis.HimindVisualTokens;
   const NODE_ID = "himind-toast";
   const STYLE_ID = "himind-toast-style";
@@ -18,12 +20,10 @@
     waiting: null,
   });
   let node = null;
-  // 提示条放进哪一层：默认网页最外层；普通网页放进小圆钮自己的那一层（mountIn），网页的样式改不到它
-  let home = null;
   let dismissTimer = 0;
 
   // 按钮的悬停、键盘选中要用样式表才写得出（行内样式写不了 :hover、:focus-visible）；选择器带编号，比网页自己的规则具体
-  function ensureStyle() {
+  function ensureStyle(home) {
     if ((home || document).getElementById(STYLE_ID)) return;
     const style = document.createElement("style");
     style.id = STYLE_ID;
@@ -37,9 +37,11 @@
     (home || document.head || document.documentElement).append(style);
   }
 
-  function ensureNode() {
-    ensureStyle();
-    if (node?.isConnected) return node;
+  function ensureNode(home) {
+    ensureStyle(home);
+    const place = home || document.documentElement;
+    if (node?.isConnected && node.parentNode === place) return node;
+    node?.remove();
     node = document.createElement("div");
     node.id = NODE_ID;
     node.setAttribute("role", "status");
@@ -52,7 +54,7 @@
       "overflow-wrap:anywhere", "opacity:0", "visibility:hidden", "pointer-events:none",
       `transition:opacity ${T.toastLeaveDuration}ms ease, visibility 0s linear ${T.toastLeaveDuration}ms`,
     ].join(";");
-    (home || document.documentElement).append(node);
+    place.append(node);
     return node;
   }
 
@@ -88,8 +90,8 @@
     return button;
   }
 
-  function toast(message, kind = "success", action = null) {
-    const box = ensureNode();
+  function toast(message, kind = "success", action = null, home = null) {
+    const box = ensureNode(home);
     const actions = action ? [].concat(action) : [];
     const base = kind in lifetimes ? lifetimes[kind] : lifetimes.success;
     const lifetime = base && actions.length ? Math.max(base, T.toastActionLifetime) : base;
@@ -102,9 +104,5 @@
     schedule(lifetime);
   }
 
-  function mountIn(root) {
-    home = root;
-  }
-
-  globalThis.HimindToast = Object.freeze({ mountIn, toast });
+  globalThis.HimindToast = Object.freeze({ toast });
 })();

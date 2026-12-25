@@ -16,6 +16,7 @@ describe('收集页那张总表', () => {
     expect(autoKeyOf('x')).toBeNull();
     expect(autoKeyOf('web')).toBeNull();
     expect(autoKeyOf('wxnote')).toBeNull();
+    expect(autoKeyOf('bili')).toBeNull();
     expect(autoKeyOf('xhs')).toBe('xhsAutoSave');
   });
 

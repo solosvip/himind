@@ -116,6 +116,19 @@
     coverMark: "#161823",
     coverShadow: "0 1px 3px rgba(0, 0, 0, .35)",
     coverSpinnerTrack: "rgba(22, 24, 35, .16)",
+    // 哔哩哔哩的动态、专栏页（第 05 张，同一天在小样里选的「单独一张小卡片」）：右边那一列下面一张小方卡，底、圆角、离边、图标和字
+    // 都和那一列里的一格一样（2026-12-24 在 opus、t.bilibili.com 两种真页面上量的，一样大）。
+    cardBox: "58px",
+    cardInset: "8px", // 图标离卡片上边。
+    cardGap: "12px", // 离那一列，也是正文到那一列的距离。
+    cardRoom: 82, // 下面要空出这么多（12＋58＋12）才放得下，不碰底下那几颗（px，算位置用）。
+    cardRadius: "6px",
+    cardFill: "var(--bg1, #FFFFFF)",
+    cardIcon: "24px", // 线条图标，圆的外圈 20，和投币一样粗细。
+    cardCaptionGap: "4px",
+    cardTextSize: "12px", // 字体跟着那一列。
+    cardTextLine: "14px",
+    cardCaption: "var(--text3, #9499A0)", // 平时字比图标浅一点，和那一列一样。
 
     // 悬停说明：照推特自己的黑色小胶囊。
     tipBackground: "rgba(0, 0, 0, .8)",

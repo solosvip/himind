@@ -103,6 +103,18 @@
       ${SELF}[data-place="cover"] svg{width:${T.coverBox};height:${T.coverBox}}
       ${SELF}[data-place="cover"] .himind-save-base{fill:${T.coverFill};transition:fill ${T.hoverDuration}}
       ${SELF}[data-place="cover"]:hover .himind-save-base{fill:${T.coverFillHover}}
+      ${SELF}[data-place="card"]{position:absolute;left:0;top:calc(100% + ${T.cardGap});flex-direction:column;justify-content:flex-start;
+        width:${T.cardBox};height:${T.cardBox};margin:0;padding-top:${T.cardInset};border-radius:${T.cardRadius};background-color:${T.cardFill};
+        color:${T.lineText};transition:color ${T.hoverDuration}}
+      ${SELF}[data-place="card"][data-above]{top:auto;bottom:calc(100% + ${T.cardGap})}
+      ${SELF}[data-place="card"]:hover:not([data-state="loading"]),
+      ${SELF}[data-place="card"][data-state="saved"]{background-color:${T.cardFill};color:${T.lineActive}}
+      ${SELF}[data-place="card"]:focus-visible{outline-color:${T.lineActive}}
+      ${SELF}[data-place="card"] svg{width:${T.cardIcon};height:${T.cardIcon}}
+      ${SELF}[data-place="card"] .himind-save-caption{margin-top:${T.cardCaptionGap};color:${T.cardCaption};
+        font-size:${T.cardTextSize};line-height:${T.cardTextLine};transition:color ${T.hoverDuration}}
+      ${SELF}[data-place="card"]:hover:not([data-state="loading"]) .himind-save-caption,
+      ${SELF}[data-place="card"][data-state="saved"] .himind-save-caption{color:inherit}
       @keyframes himind-save-spin{to{transform:rotate(360deg)}}
     `;
   }
@@ -137,9 +149,11 @@
   }
 
   /** 哔哩哔哩的图标：存好了是哔哩哔哩的蓝，没存上是插件的红。row 是视频下面那一排：实心圆和投币一样大（28 的格子里直径 23），平常跟着字色走
-   *  （指上去一起变蓝）；cover 是封面上的：白圆深箭头，转圈在白圆里面 */
-  function biliIcon(state, cover) {
-    const open = `<svg viewBox="${cover ? "0 0 24 24" : "-0.174 -0.174 24.348 24.348"}" aria-hidden="true">`;
+   *  （指上去一起变蓝）；cover 是封面上的：白圆深箭头，转圈在白圆里面；card 是动态、专栏页那一列的：平时、转圈都是细线条 */
+  function biliIcon(state, place) {
+    const cover = place === "cover";
+    const card = place === "card";
+    const open = `<svg viewBox="${place === "row" ? "-0.174 -0.174 24.348 24.348" : "0 0 24 24"}" aria-hidden="true">`;
     const stroke = (d, width, color = T.badgeMark) =>
       `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
     const disc = (fill) => `<circle cx="12" cy="12" r="10" ${fill}/>`;
@@ -148,6 +162,10 @@
       return `${open}${disc(base)}<circle cx="12" cy="12" r="6.6" fill="none" stroke="${T.coverSpinnerTrack}" stroke-width="2.2"/>`
         + `${stroke("M12 5.4a6.6 6.6 0 0 1 6.6 6.6", 2.2, "currentColor")}</svg>`;
     }
+    if (state === "loading" && card) {
+      return `${open}<circle cx="12" cy="12" r="9.25" fill="none" stroke="${T.lineSpinnerTrack}" stroke-width="1.5"/>`
+        + `${stroke("M12 2.75a9.25 9.25 0 0 1 9.25 9.25", 1.5, T.lineSpinnerArc)}</svg>`;
+    }
     if (state === "loading") {
       return `${open}<circle cx="12" cy="12" r="8.9" fill="none" stroke="${T.lineSpinnerTrack}" stroke-width="2.2"/>`
         + `<path d="M12 3.1a8.9 8.9 0 0 1 8.9 8.9" fill="none" stroke="${T.lineSpinnerArc}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
@@ -155,6 +173,10 @@
     if (state === "saved") return `${open}${disc(`style="fill:${T.lineActive}"`)}${stroke("M8.5 12.2l2.1 2.1 4.9-4.9", 2)}</svg>`;
     if (state === "failed") {
       return `${open}${disc(`fill="${T.badgeFailed}"`)}${stroke("M12 7.3v5.6", 2.2)}<circle cx="12" cy="16.4" r="1.25" fill="${T.badgeMark}"/></svg>`;
+    }
+    if (card) {
+      return `${open}<circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.5"/>`
+        + `${stroke("M12 7.95v6.1M8.9 12.95 12 16.05l3.1-3.1", 1.5, "currentColor")}</svg>`;
     }
     const arrow = "M12 7.2v6.1M8.9 12.2 12 15.3l3.1-3.1";
     return `${open}${cover ? disc(base) + stroke(arrow, 1.9, "currentColor") : disc('fill="currentColor"') + stroke(arrow, 1.9)}</svg>`;
@@ -187,7 +209,7 @@
   /** 照状态、深浅画里面：灰圆钮的箭头圆放在 .himind-save-disc 里；带字的（抖音的「保存」、Shorts 的 label）字在后面 */
   function render(button) {
     const { place, state, tone } = button.dataset;
-    const mark = place === "row" || place === "cover" ? biliIcon(state, place === "cover") : icon(state, tone === "dark");
+    const mark = ["row", "cover", "card"].includes(place) ? biliIcon(state, place) : icon(state, tone === "dark");
     const words = button.dataset.label ?? (button.dataset.caption ? CAPTION : "");
     const caption = document.createElement("span");
     caption.className = "himind-save-caption";
@@ -220,7 +242,7 @@
   }
 
   function create(id, { large = false, inline = false, tight = false, cell = false, tonal = false, round = false, dot = false, row = false,
-    cover = false, root = null, label = null, dark = false, caption = null, onActivate }) {
+    cover = false, card = false, root = null, label = null, dark = false, caption = null, onActivate }) {
     if (root) adopt(root);
     else installStyle();
     const button = document.createElement("button");
@@ -236,7 +258,8 @@
     else if (dot) button.dataset.place = "dot";
     else if (row) button.dataset.place = "row";
     else if (cover) button.dataset.place = "cover";
-    if (row) button.dataset.label = CAPTION;
+    else if (card) button.dataset.place = "card";
+    if (row || card) button.dataset.label = CAPTION;
     if (dot) {
       button.dataset.himindTipSide = "left";
       // 点它不把网页里正打着的字、选中的字弄没
@@ -260,7 +283,7 @@
     button.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") stop(event);
     });
-    globalThis.HimindTooltip.attach(button);
+    globalThis.HimindTooltip.attach(button, root);
     setState(button, "default");
     return button;
   }

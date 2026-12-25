@@ -12,6 +12,7 @@
   //                       还带着 follow(himind 里的编号) 的，这一回收下、更新了以后接着做完它才算好（普通网页的原版，网页这条线第 03 张），
   //                       按钮一直转圈，只出一条提示；它回 null 是做成了，回一句话是没做成（正文已经存下，照样是蓝勾）；
   //   view          可选，手动存好了提示里也带「在 himind 里看」（普通网页，网页这条线第 02 张）；
+  //   root          可选，提示条放进哪一层（普通网页的小圆钮：它自己那一层）；不写在网页最外层；
   //   pageUrl()     可选，问「存过没有」时带上的这一页的地址（剥掉登录凭据；公众号用它划掉手机发来的名单）。
 // himind 没开（连不上）时，提示条带一个「打开 himind」（待定 33）：点了打开 himind 应用（himind://open），
 // 按钮转圈等它起来（最多 30 秒，隔一秒问一回），起来了自动再存一次，不用用户再点；等不到就再说一回、还能再点。
@@ -49,10 +50,6 @@
     broken: "插件出错，请刷新页面后重试；如仍无法使用，请联系开发者",
   });
 
-  function toast(message, kind, action) {
-    globalThis.HimindToast.toast(message, kind, action);
-  }
-
   // 打开 himind 应用：系统把 himind:// 交给它（没开着的先开起来）。Chrome 第一次会问一声要不要打开
   function openHimind(url = OPEN_URL) {
     const link = document.createElement("a");
@@ -77,7 +74,8 @@
     });
   }
 
-  function create({ source, keyOf, prepare, pageUrl = null, view: showsView = false, reconnect = RECONNECT }) {
+  function create({ source, keyOf, prepare, pageUrl = null, view: showsView = false, root = null, reconnect = RECONNECT }) {
+    const toast = (message, kind, action) => globalThis.HimindToast.toast(message, kind, action, root);
     const saved = new Set(); // 已存的收藏编号，以及 himind 说存过的内容编号。
     const failed = new Set(); // 收藏编号。
     const inflight = new Set(); // 收藏编号。
@@ -333,8 +331,8 @@
     function makeButton(id, options = {}) {
       const key = String(id);
       const button = Button.create(key, { large: options.large, inline: options.inline, tight: options.tight, cell: options.cell, tonal: options.tonal,
-                                          round: options.round, dot: options.dot, row: options.row, cover: options.cover, root: options.root,
-                                          label: options.label, dark: options.dark, caption: options.caption,
+                                          round: options.round, dot: options.dot, row: options.row, cover: options.cover, card: options.card,
+                                          root: options.root, label: options.label, dark: options.dark, caption: options.caption,
                                           onActivate: activate });
       button.dataset.himindSource = source;
       Button.setState(button, stateOf(key));

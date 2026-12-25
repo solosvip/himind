@@ -7,14 +7,17 @@
   const T = globalThis.HimindVisualTokens;
   const NODE_ID = "himind-tooltip";
   let node = null;
-  // 说明框放进哪一层：默认网页最外层；普通网页放进小圆钮自己的那一层（mountIn）
-  let home = null;
+  // 哪个按钮的说明框放进哪一层：不写的在网页最外层；小圆钮的放进它自己那一层。照按钮记，不是整页一个：
+  // 平台自己的按钮和小圆钮同在一页时，这个文件只装一份，谁的说明都从这里出
+  const homes = new WeakMap();
   let owner = null;
   let showTimer = 0;
   let watchTimer = 0;
 
   function ensureNode() {
-    if (node?.isConnected) return node;
+    const home = homes.get(owner) || document.documentElement;
+    if (node?.isConnected && node.parentNode === home) return node;
+    node?.remove();
     node = document.createElement("div");
     node.id = NODE_ID;
     node.setAttribute("role", "tooltip");
@@ -25,7 +28,7 @@
       `font:400 ${T.tipSize}/${T.tipLine} ${T.font}`, "white-space:normal", "overflow-wrap:anywhere",
       "visibility:hidden",
     ].join(";");
-    (home || document.documentElement).append(node);
+    home.append(node);
     return node;
   }
 
@@ -74,7 +77,8 @@
     }, T.tipDelay);
   }
 
-  function attach(target) {
+  function attach(target, home = null) {
+    if (home) homes.set(target, home);
     target.addEventListener("pointerenter", () => show(target));
     target.addEventListener("pointerleave", hide);
     target.addEventListener("pointerdown", hide);
@@ -90,9 +94,5 @@
     else if (owner !== target && target.isConnected && target.matches(":hover")) show(target);
   }
 
-  function mountIn(root) {
-    home = root;
-  }
-
-  globalThis.HimindTooltip = Object.freeze({ attach, mountIn, refresh });
+  globalThis.HimindTooltip = Object.freeze({ attach, refresh });
 })();

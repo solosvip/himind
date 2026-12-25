@@ -99,18 +99,19 @@ auto="((id) => $src(id)?.querySelector('[data-kind-of=auto]'))"
 auto_on="((id) => $auto(id)?.getAttribute('aria-checked') === 'true')"
 expect "一个网站一行，名字、顺序照来源名单，什么都还存不了的 Instagram 不列；每行写存些什么（防：插件能存了，设置里还说不支持）" \
   "JSON.stringify($T.\$\$('.settings [data-source]').map((r) => r.querySelector('.set-label').textContent)) \
-    === JSON.stringify(['X', '公众号', '小绿书', '小红书', '抖音', 'Reddit', 'YouTube', '网页', 'GitHub']) \
+    === JSON.stringify(['X', '公众号', '小绿书', '小红书', '抖音', 'Reddit', 'YouTube', '哔哩哔哩', '网页', 'GitHub']) \
   && $src_desc('x') === '推文、推文串、评论、原图' && $src_desc('wechat') === '文章的原版和正文' && $src_desc('xhs') === '图文、视频、显示出来的评论' \
   && $src_desc('reddit') === '帖子、图和视频、评论' && $src_desc('youtube') === '标题、简介、章节、字幕，视频在线播放' && $src_desc('web') === '原版和正文' \
+  && $src_desc('bili') === '视频的封面和简介，动态和专栏全文' \
   && $src_desc('github') === '封面、简介、说明书'"
 check "列头三个：打开就存、下载图片、下载视频，每一列的勾都在列头正下方（防：看不出勾的是哪一样）" \
   "(() => { const mid = (el) => { const b = $T.box(el); return Math.round(b.left + b.width / 2); }; \
   const heads = $T.\$\$('.set-source-head [role=columnheader]').slice(1); \
   return heads.map((h) => h.textContent).join() === '打开就存,下载图片,下载视频' && ['auto', 'images', 'videos'].every((kind, i) => \
     $T.\$\$('.settings [data-kind-of=' + kind + '] > :first-child').every((box) => Math.abs(mid(box) - mid(heads[i])) <= 1)); })()"
-check "打开就存默认都不勾（防：一装上插件就把看过的全存进来）；X、小绿书、网页、GitHub 只能点按钮存，那一格是一道短横，读屏念「不支持」" \
+check "打开就存默认都不勾（防：一装上插件就把看过的全存进来）；X、小绿书、哔哩哔哩、网页、GitHub 只能点按钮存，那一格是一道短横，读屏念「不支持」" \
   "['wechat', 'xhs', 'douyin', 'reddit', 'youtube'].every((id) => $auto(id)?.getAttribute('aria-checked') === 'false') && \
-  ['x', 'wxnote', 'web', 'github'].every((id) => !$auto(id) && $src(id).querySelector('i[role=img]')?.getAttribute('aria-label').endsWith('：打开就存，不支持'))"
+  ['x', 'wxnote', 'bili', 'web', 'github'].every((id) => !$auto(id) && $src(id).querySelector('i[role=img]')?.getAttribute('aria-label').endsWith('：打开就存，不支持'))"
 check "读屏念得出是哪个网站的哪一样" "$auto('xhs').getAttribute('aria-label') === '小红书：打开就存'"
 auto_save() {  # 来源编号 设置里的名字 关着的小字 开着的小字
   ab eval "window.__others = JSON.stringify(['wechat', 'xhs', 'douyin', 'reddit', 'youtube'].filter((id) => id !== '$1').map($auto_on)); \
@@ -231,14 +232,14 @@ next " X 的图片（打开就存那一格没有勾，跳过）" "$at === 'x:ima
 next " X 的视频" "$at === 'x:videos'"
 next "公众号的打开就存：一行从左到右、再下一行" "$at === 'wechat:auto'"
 ab eval "window.__stops = []" >/dev/null
-for i in {1..15}; do
+for i in {1..16}; do
   ab press Tab >/dev/null
   ab eval "window.__stops.push($at)" >/dev/null
 done
-check "接着 15 下依次走完剩下的勾，做不到的格子都跳过，最后到收件箱那一行的开关" \
+check "接着 16 下依次走完剩下的勾，做不到的格子都跳过，最后到收件箱那一行的开关" \
   "window.__stops.join(' ') === 'wechat:images wechat:videos wxnote:images xhs:auto xhs:images xhs:videos \
 douyin:auto douyin:videos reddit:auto reddit:images reddit:videos \
-youtube:auto web:images github:images :' && document.activeElement === $tweet_switch || (console.log(window.__stops.join(' ')), false)"
+youtube:auto bili:images web:images github:images :' && document.activeElement === $tweet_switch || (console.log(window.__stops.join(' ')), false)"
 ab eval "window.__stops = []" >/dev/null
 for i in 1 2 3; do  # 中间经过下面几组标题后面的 ⓘ（「下载状态」那一组有时不出来），最多三下
   ab press Tab >/dev/null

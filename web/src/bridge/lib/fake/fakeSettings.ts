@@ -29,6 +29,7 @@ const MEDIA_SOURCES = [
   { id: 'douyin', images: false, videos: true },
   { id: 'reddit', images: true, videos: true },
   { id: 'youtube', images: false, videos: false, online: true },
+  { id: 'bili', images: true, videos: false },
   { id: 'web', images: true, videos: false },
   { id: 'github', images: true, videos: false },
   { id: 'ins', images: false, videos: false },
