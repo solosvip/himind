@@ -7,6 +7,8 @@
 // 一张一格：图下面铺一颗看不见的「查看大图」按钮（和推文详情一样），打不开的图盖替换图，只在备份里的字下面一颗「从备份恢复」，
 // 盖在那颗按钮上面点得到（待定第 163 张）；右键、看大图里照这张的文件名多「从备份恢复」「下载图片」「删除已下载的图片」。
 // 实况图（小红书这条线第 07 张）左上角多一颗「实况」标，停上去、点一下放会动的那一段（LivePhoto）。
+// 夹着视频的（Instagram这条线第 03 张）：那一格是播放器（SlideVideo），翻走就停；看大图只翻图，跳过视频。
+// 视频放起来以后焦点在它上面，← → 归它退进 5 秒（和别处的视频一样）；翻页用箭头、两指轻扫，或者先点一下别处。
 import { useEffect, useRef, useState } from 'react';
 import type { NoteImage, Shell } from '../../bridge';
 import { Icon } from '../../icons';
@@ -15,6 +17,10 @@ import { flipSwipe } from '../../shared';
 import { imageEntries, viewImages, viewerOpen } from '../../viewer';
 import { LivePhoto } from './LivePhoto';
 import { lostLabel, restoreAction, viewImage, type NoteRestore } from './noteLost';
+import { SlideVideo } from './SlideVideo';
+
+/** 放起来的视频自己接着的键（player 的 data-keys，和 app 的 listKeys.ts 认的是同一个） */
+const PLAYING = '.player[data-keys]';
 
 export interface CarouselProps {
   images: readonly NoteImage[];
@@ -24,7 +30,7 @@ export interface CarouselProps {
   follow?: boolean;
   /** 翻到了第几张（从 0 数） */
   onShow?(index: number): void;
-  /** 看大图里存图时叫什么 */
+  /** 看大图里存图、导出那一段视频时叫什么 */
   names: readonly string[];
   /** 翻页点用哪个平台的颜色 */
   tone: string;
@@ -78,6 +84,7 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || isComposing(event)) return;
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      if (document.fullscreenElement || (event.target instanceof Element && event.target.closest(PLAYING))) return;
       if (layerOpen() || viewerOpen()) return;
       event.preventDefault();
       go.current(atRef.current + (event.key === 'ArrowRight' ? 1 : -1));
@@ -86,14 +93,24 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const list = () => images.map((one, i) => viewImage(one, names[i] ?? '', restore));
-  const view = (k: number, from: HTMLElement) => viewImages(list(), k, from);
+  // 看大图里只有图：第几张要跳过前面的视频数
+  const list = () => images.flatMap((one, i) => (one.video ? [] : [viewImage(one, names[i] ?? '', restore)]));
+  const place = (k: number) => images.slice(0, k).filter((one) => !one.video).length;
+  const view = (k: number, from: HTMLElement) => viewImages(list(), place(k), from);
 
   return (
-    <div className="note-media" data-tone={tone}>
+    <div className="note-media" data-tone={tone} data-video={images[at]?.video ? '' : undefined}>
       <div ref={frame} className="note-frame" data-swipe="own" data-first={at === 0 || undefined} data-last={at === n - 1 || undefined}>
         <div ref={track} className="note-track" style={{ transform: `translateX(${-at * 100}%)` }}>
           {images.map((one, k) => {
+            if (one.video) {
+              const box = { shell, item: restore.item, video: one.video, cover: one, tone, name: names[k] ?? '', restore };
+              return (
+                <div key={k} className="note-slide">
+                  <SlideVideo {...box} shown={k === at} label={`视频（第 ${k + 1} 张）`} />
+                </div>
+              );
+            }
             const own = one.width / one.height;
             const action = restoreAction(restore, { image: one.file });
             return (
@@ -111,7 +128,7 @@ export function Carousel({ images, ratio, follow = false, onShow, names, tone, s
                   aria-label={n > 1 ? `查看大图（第 ${k + 1} 张）` : '查看大图'}
                   tabIndex={k === at ? 0 : -1}
                   onClick={(event) => view(k, event.currentTarget)}
-                  onContextMenu={(event) => addContextEntries(event, imageEntries(shell, { images: list(), index: k }, event.currentTarget))}
+                  onContextMenu={(event) => addContextEntries(event, imageEntries(shell, { images: list(), index: place(k) }, event.currentTarget))}
                 />
                 {one.live && <LivePhoto live={one.live} shown={k === at} />}
               </div>

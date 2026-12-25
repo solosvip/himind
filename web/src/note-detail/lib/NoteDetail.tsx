@@ -68,7 +68,7 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
   const note = state.phase === 'ready' ? state.note : null;
   const cover = item.note?.cover;
   // 要到之前先画卡片上那张（不知道叫什么、当它在本机）
-  const images: readonly NoteImage[] = note?.images ?? (cover ? [{ ...cover, file: null, state: 'done', live: null }] : []);
+  const images: readonly NoteImage[] = note?.images ?? (cover ? [{ ...cover, file: null, state: 'done', live: null, video: null }] : []);
   const video = note?.video ?? null;
   const title = item.note?.title ?? item.lead;
   const isVideo = video !== null || Boolean(item.note?.video);
@@ -85,9 +85,13 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
   // 没起标题的，正文自己就是标题；图片的名字、没读到正文的照写
   const headline = !local && (note || state.phase === 'loading') ? noteHeadline(title, note?.text ?? null) : title;
   const names = images.map((one, k) =>
-    local ? (one.file ?? item.lead).replace(/\.\w+$/, '') : saveName(item.authorHandle, item.publishedAt, k + 1, images.length),
+    local ? (one.file ?? item.lead).replace(/\.\w+$/, '') : saveName(item.authorHandle, item.publishedAt, k + 1, images.length, one.video ? '视频' : undefined),
   );
-  const look = { '--r': ratio.toFixed(4), ...(fit.room === null ? {} : { '--note-room': `${fit.room}px`, '--note-top': `${fit.top}px` }) } as CSSProperties;
+  const look = {
+    '--r': ratio.toFixed(4),
+    '--note-screen': `${fit.screen}px`,
+    ...(fit.side ? { '--note-room': `${fit.screen}px`, '--note-top': `${fit.top}px` } : {}),
+  } as CSSProperties;
   const act = useTranscribeActions(shell, item.id, video !== null, onSettings);
   // 文字稿跟着上面停着的视频放到哪亮
   const clock = useMemo(() => videoClock(() => root.current?.querySelector('video')), []);
@@ -173,10 +177,10 @@ function PictureNote({ item, shell, source, onAuthor, onSettings, state, restore
 }
 
 /** 详情那一栏宽得下左右两栏就左右排：铺满、拖分隔线、拖窗口时跟着换。
- *  room：左右排时右边那一栏最高多高（从栏顶到滚动区底边，底下留 detail-gutter）；top：右边那一栏停在哪（从滚动区去掉上面留白的内边量起；图比窗口高时整页滚、字停在这）；
- *  上下排时都用不着（视频笔记的视频多高归 PinnedStage 管） */
-function useSideBySide(root: RefObject<HTMLElement | null>): { side: boolean; room: number | null; top: number } {
-  const [state, setState] = useState<{ side: boolean; room: number | null; top: number }>({ side: false, room: null, top: 0 });
+ *  screen：从栏顶到滚动区底边还有多高（底下留 detail-gutter）：左右排时右边那一栏最高这么高，几张里夹着的视频也最高这么高，播放条才在一屏里；
+ *  top：右边那一栏停在哪（从滚动区去掉上面留白的内边量起；图比窗口高时整页滚、字停在这），上下排时用不着（视频笔记的视频多高归 PinnedStage 管） */
+function useSideBySide(root: RefObject<HTMLElement | null>): { side: boolean; screen: number; top: number } {
+  const [state, setState] = useState({ side: false, screen: 0, top: 0 });
   useLayoutEffect(() => {
     const el = root.current;
     const pane = el?.closest<HTMLElement>('.scroller');
@@ -185,10 +189,10 @@ function useSideBySide(root: RefObject<HTMLElement | null>): { side: boolean; ro
     const fit = () => {
       const side = pane.clientWidth >= wide;
       const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop + parseFloat(getComputedStyle(el).paddingTop);
-      const room = side ? Math.max(0, Math.floor(pane.clientHeight - top - tokenPx('--detail-gutter'))) : null;
+      const screen = Math.max(0, Math.floor(pane.clientHeight - top - tokenPx('--detail-gutter')));
       // 停住的 top 从滚动区的内边（去掉它自己上面那截留白）量起：浏览器量 sticky 照的是这条线，不是滚动区的外沿
       const at = Math.round(top - pane.clientTop - parseFloat(getComputedStyle(pane).paddingTop));
-      setState((was) => (was.side === side && was.room === room && was.top === at ? was : { side, room, top: at }));
+      setState((was) => (was.side === side && was.screen === screen && was.top === at ? was : { side, screen, top: at }));
     };
     fit();
     const watch = new ResizeObserver(fit);

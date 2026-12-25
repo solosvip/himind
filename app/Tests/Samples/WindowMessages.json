@@ -2920,6 +2920,34 @@
     ],
     "text": "周末去海边拍日落。\n#海边日落 #周末去哪"
   },
+  "insNote": {
+    "comments": [],
+    "id": 14,
+    "images": [
+      {
+        "file": "1.webp",
+        "height": 1350,
+        "src": "https://scontent.cdninstagram.com/v/fake-1.jpg?oe=6A000000",
+        "state": "remote",
+        "width": 1080
+      },
+      {
+        "file": "2.webp",
+        "height": 900,
+        "src": "himind://files/item/14/2.webp?v=9",
+        "state": "done",
+        "video": {
+          "file": "3.mp4",
+          "height": 900,
+          "src": "https://scontent.cdninstagram.com/v/fake-2.mp4?oe=6A000000",
+          "state": "pending",
+          "width": 720
+        },
+        "width": 720
+      }
+    ],
+    "text": "港口的清晨。"
+  },
   "saved": {
     "path": "/Users/me/Downloads/@amu_tools 2026-10-22 1.png"
   },

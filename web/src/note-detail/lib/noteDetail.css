@@ -9,11 +9,17 @@
   position: relative;
   width: 100%;
   height: calc(100cqi / var(--r));
+  margin: 0 auto;
   overflow: hidden;
   border-radius: var(--r-block);
   background: var(--c-fill);
-  transition: height var(--dur-layout) var(--ease-layout);
+  transition: width var(--dur-layout) var(--ease-layout), height var(--dur-layout) var(--ease-layout);
 }
+
+/* 眼下是夹着的视频（SlideVideo）：最高到一屏的底（--note-screen，NoteDetail.tsx 量的），再高就照比例收窄、居中，
+   和单独一段视频一样；不然竖的铺满宽会高过一屏，播放条看不见 */
+.note-media[data-video] { --w: min(100cqi, var(--note-screen, 100vh) * var(--r)); }
+.note-media[data-video] > .note-frame { width: var(--w); height: calc(var(--w) / var(--r)); }
 
 .note-frame::after {
   content: '';
@@ -256,6 +262,17 @@
   bottom: var(--sp-12);
   left: 0;
   margin: 0;
+}
+
+/* 夹着的视频：小点压在图上，不用在下面给它留地方，离底边近一点，少收窄一截 */
+.note-detail[data-side] .note-media[data-video] {
+  --w: min(100cqi, (var(--note-screen, 100vh) + var(--detail-gutter) - var(--sp-8)) * var(--r));
+}
+
+/* 夹着的视频放起来（SlideVideo）：底下浮着播放条，小点让到它上面 */
+.note-detail[data-side] .note-dots { transition: translate var(--dur-control) var(--ease-control); }
+.note-detail[data-side] .note-media:has(.note-slide-video:not([inert]) .player[data-started]) .note-dots {
+  translate: 0 calc(-1 * (var(--h-control) + var(--sp-4)));
 }
 
 .note-detail[data-side] .note-dots > i { background: var(--c-dot-on-image); box-shadow: var(--sh-image-edge); }
