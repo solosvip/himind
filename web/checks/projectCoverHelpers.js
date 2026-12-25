@@ -2,7 +2,7 @@
 window.__cv = (() => {
   const S = window.__shell;
   const go = () => S.$('.sb-nav [data-source="github"]').click();
-  const open = (name) => S.$$('.project-list .note-card').find((one) => one.querySelector('.project-name').textContent === name).click();
+  const open = async (name) => (await S.bring(name)).click();
   const act = (what = 'change') => S.$(`.detail-pane .cover-act[data-act="${what}"]`);
   const cells = () => [...S.$$('.panel:not([data-leaving]) .cover-choice')];
   const says = () => cells().map((one) => one.innerText.trim()).join('|');

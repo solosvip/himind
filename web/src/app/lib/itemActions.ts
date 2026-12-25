@@ -77,6 +77,8 @@ export function itemActions(input: ItemActionsInput) {
       if (which === 'larger' || which === 'smaller' || which === 'normal') return;
     }
     if (isStep(which)) onStep();
+    // 调大小只有图片墙有
+    if (!photo && (which === 'larger' || which === 'smaller' || which === 'normal')) return;
     if (which === 'normal') return zoomTo('start');
     if (which === 'larger' || which === 'smaller') return zoomBy(which === 'larger' ? 1 : -1);
     // O 只对一条：开着的那条的原帖

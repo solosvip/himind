@@ -73,6 +73,7 @@ window.__shell = (() => {
   // 页面上还有没放完的动画、过渡（一直循环的不算）。
   // 提示条进出不算：它停 4 秒自己淡出，不碰列表和详情的位置；算上它，「开好了、不在动」会在它淡出那一刻偶发不成立
   // （2026-11-20 PR #109 的 CI：废纸篓「打开整张列表的最后一条」，前面 ⌘Z 的提示条正好收起；见 .scratch/检查/issues/08）
+  // GitHub 首页输入框里轮流换的例子、底下那一条按键提示也不算：自己来去，不碰别处；检查里时间走得快，例子一直在换
   // 看不见的元素上的也不算（在 visibility: hidden、display: none 里面）：它怎么动，画面都不变。
   // 详情关上时里面那一层淡出，详情那一栏随后藏起来；检查用的 Chrome 有时一直没让这段开始，停在第 0 毫秒一直算「在走」，
   // 等「不在动」的等满 25 秒也等不到，截图里样子却全对（待定第 122 张，2026-12-06 现场印出 div.detail-inner 停在 0 / 180 毫秒）
@@ -80,7 +81,7 @@ window.__shell = (() => {
   // 跟着滚动位置走的（详情最底下那一条左右滑时两头淡出）也不算：它不随时间动，浏览器却一直说它「在走」
   const running = () => document.getAnimations().filter((a) =>
     a.playState === 'running' && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity
-    && !a.effect?.target?.closest?.('.toast') && seen(a));
+    && !a.effect?.target?.closest?.('.toast, .home-find-eg, .home-hints') && seen(a));
   const animating = () => running().length > 0;
   // animating 是真时，还在走的是哪几个：哪个元素、哪样（动画名或过渡的属性）、走到第几毫秒、一共多长。
   // 等「不在动」等满了还没等到的，没过时印出它（写成 `条件 || $S.moving()`），分清是哪一段慢、还是别处有动画一直拖着（待定第 122 张）
@@ -95,6 +96,25 @@ window.__shell = (() => {
     if (animating()) return false;
     const b = box(el);
     return (sentLast('controls')?.rects ?? []).some((r) => Math.abs(r.x - b.left) <= 1 && Math.abs(r.y - b.top) <= 1 && Math.abs(r.w - b.width) <= 1);
+  };
+  // GitHub 的墙只画看得见的：把叫这个名字的滚到眼前，回它那一块；已经整块看得见的不动
+  const bring = async (called) => {
+    const area = $('.list-pane .scroller'), drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const card = () => $$('.list-pane .note-card:not([data-leaving])').find((one) => one.querySelector('.project-name')?.textContent === called);
+    const whole = (one) => {
+      const r = one.getBoundingClientRect(), a = area.getBoundingClientRect();
+      return r.top >= a.top + 110 && r.bottom <= a.bottom;
+    };
+    if (card() && whole(card())) return card();
+    for (let y = 0; y <= area.scrollHeight; y += 500) {
+      area.scrollTop = y;
+      await drawn();
+      if (!card()) continue;
+      card().scrollIntoView({ block: 'center' });
+      await drawn();
+      return card();
+    }
+    throw new Error('墙上没有 ' + called);
   };
   // 按 ⌥⌘S（和外框以后的菜单栏快捷键一样，键盘事件交给网页）
   const toggleKey = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ß', code: 'KeyS', altKey: true, metaKey: true, bubbles: true, cancelable: true }));
@@ -284,7 +304,7 @@ window.__shell = (() => {
   for (const type of ['blur', 'resize']) window.addEventListener(type, () => note(`${type} ${size()}`, 'window'));
   // 不放进下面那一串（那两行已经很长）：检查里用 window.__menuLog()
   window.__menuLog = () => menuEvents.slice();
-  return { $, $$, win, px, color, shadow, box, inside, shown, sources, scopeRow, title, detail, rows, sentLast, reported, animating,
+  return { $, $$, win, px, color, shadow, box, inside, shown, sources, scopeRow, title, detail, rows, sentLast, reported, bring, animating,
     sampleClip, holdToasts, letToastsGo, holdMotion, letMotionGo, moving,
     listScroller, eye, sameEye, gaps, requests, pages, countRequests, detailRequests, marks, tallies, idOf, watchEye, eyeFrames, steadyEye, toggleKey, press, hit, hits, selected, at, fullKey, slotKey, navKey, swipe, swiped, center, record, frames, jumped, watchAnimations, animations, moves, watchPeek, peeks, steady, alpha };
 })();

@@ -69,7 +69,7 @@ export interface PageWanted {
 }
 
 /** 侧栏右边一共多宽：列表那一栏从左边起，到窗口右边 */
-const stageWidth = (width: number, s: LayoutSizes, sidebar: boolean) => width - s.winInset - s.blockInset - (sidebar ? s.sidebarW + s.panelGap : 0);
+export const stageWidth = (width: number, s: LayoutSizes, sidebar: boolean) => width - s.winInset - s.blockInset - (sidebar ? s.sidebarW + s.panelGap : 0);
 /** 图片墙铺满时照多宽排（两边各让 row-x）：侧栏收着时从窗口边算起，左右一样宽 */
 export const wallWidth = (width: number, s: LayoutSizes, sidebar: boolean) => (sidebar ? stageWidth(width, s, true) : width);
 

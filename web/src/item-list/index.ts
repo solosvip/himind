@@ -1,6 +1,7 @@
 // 列表模块：X 收藏的列表和它的数据。对外只有这一个入口。
 export { ItemList } from './lib/ItemList';
 export { PhotoTile } from './lib/PhotoTile';
+export { CardCorner } from './lib/CardCorner';
 export { ProjectCard } from './lib/ProjectCard';
 export { photoName } from './lib/photoName';
 export { PhotoSizeControl } from './lib/PhotoSizeControl';
@@ -12,3 +13,4 @@ export type { RowActions } from './lib/RowButtons';
 export { findItem, orderTime, ranked } from './lib/itemsFeed';
 export { createFeed as createItemsFeed } from './lib/feeds';
 export type { FeedScope, FeedState, ItemsFeed } from './lib/itemsFeed';
+export { createFeedCore, type FeedCore } from './lib/feedCore';

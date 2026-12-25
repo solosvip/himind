@@ -25,6 +25,8 @@ interface PaneToolsOptions {
   filter: FilterChoice | null | undefined;
   onFilter(choice: FilterChoice): void;
   searching: boolean;
+  /** GitHub 首页：查找在页里那个大输入框，这里不再放一颗 */
+  home: boolean;
   findKey: string | undefined;
   onFind(): void;
 }
@@ -39,9 +41,11 @@ export function paneTools(o: PaneToolsOptions): ReactNode {
       <Segmented options={filterOptions(o.unread)} value={o.filter ?? 'all'} onChange={o.onFilter} label={`筛选${o.source.word}`} />
       {o.source.look === 'file' && <FileSortControl />}
       <PhotoSizeControl />
-      <Capsule>
-        <CapButton icon="search" label={o.searching ? '修改搜索条件' : '在此页中搜索'} shortcut={o.findKey} pressed={o.searching} onClick={o.onFind} />
-      </Capsule>
+      {!o.home && (
+        <Capsule>
+          <CapButton icon="search" label={o.searching ? '修改搜索条件' : '在此页中搜索'} shortcut={o.findKey} pressed={o.searching} onClick={o.onFind} />
+        </Capsule>
+      )}
     </>
   );
 }

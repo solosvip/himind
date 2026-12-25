@@ -1,0 +1,109 @@
+/* GitHub 首页的墙（HomeWall.tsx）和墙上的一块（HomeTile.tsx）。选中的一圈、右上角的按钮、悬停时图轻轻放大都沿用图墙的（item-list 的 wallCard.css） */
+.home-wall { position: relative; margin: 0 var(--row-x); }
+
+.home-month {
+  position: absolute;
+  font: var(--type-caption);
+  color: var(--c-text-2-glass);
+  white-space: nowrap;
+}
+.home-month[data-year] { font: var(--type-caption-strong); color: var(--c-text); }
+
+.home-heading {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--h-btn);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-key);
+  background: none;
+  font: var(--type-body);
+  color: var(--c-text-2-glass);
+  white-space: nowrap;
+}
+.home-heading > b { flex: none; font: var(--type-body-strong); color: var(--c-text); }
+.home-heading > span { overflow: hidden; text-overflow: ellipsis; }
+.home-heading > .button { margin-left: auto; }
+div.home-heading { right: 0; }
+.home-heading > .icon { transition: rotate var(--dur-control) var(--ease-out); }
+.home-heading[aria-expanded='false'] > .icon { rotate: -90deg; }
+button.home-heading:hover > .icon { color: var(--c-text); }
+
+.list-row.home-tile {
+  --video-ratio: 2 / 1;
+  transform-origin: 0 0;
+  cursor: default;
+}
+.home-tile[data-leaving] { pointer-events: none; }
+.home-tile > * { transition: opacity var(--dur-control); }
+.home-tile[data-dim] > * { opacity: .2; }
+.home-tile .card-img { box-shadow: var(--sh-image-edge); }
+
+.home-text { min-width: 0; }
+.home-text > .project-name { margin-top: var(--sp-8); }
+.home-text > .project-line { margin-top: var(--sp-2); }
+
+/* 对上了哪里：墙上看不出来为什么找到它时写一行 */
+.home-where {
+  overflow: hidden;
+  margin-top: var(--sp-2);
+  font: var(--type-ui);
+  line-height: 22px; /* 样式例外：占掉那句话的第二行，和它一样高 */
+  color: var(--c-text-2-glass);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-where > b {
+  margin-right: var(--sp-6);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-xs);
+  background: var(--c-fill);
+  font: var(--type-caption);
+}
+.home-tile[data-where] .project-line { -webkit-line-clamp: 1; }
+
+.home-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  overflow: hidden;
+  margin-top: var(--sp-8);
+  font: var(--type-caption);
+  color: var(--c-text-2-glass);
+  white-space: nowrap;
+}
+.home-meta > .home-kind { display: inline-flex; align-items: center; gap: var(--sp-6); overflow: hidden; }
+.home-kind > .icon { flex: none; color: var(--tone, var(--c-icon)); }
+.home-meta > time { margin-left: auto; }
+
+/* 介绍还没写好的 */
+.home-state { display: inline-flex; align-items: center; gap: var(--sp-6); color: var(--c-text-2-glass); }
+.home-state[data-failed] { color: var(--c-danger-text); }
+
+.home-tile:is([data-tier='m'], [data-tier='l']) .project-name { margin-top: var(--sp-12); font: var(--type-project-mid); }
+.home-tile[data-tier='l'] .project-line { -webkit-line-clamp: 1; margin-top: var(--sp-4); color: var(--c-text); }
+
+.home-about {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: var(--sp-6);
+  font: var(--type-body-tight);
+  color: var(--c-text-soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.home-tile[data-tier='l'][data-where] .home-about { -webkit-line-clamp: 2; }
+
+/* 只剩一个：封面在左，字在右 */
+.list-row.home-tile[data-tier='x'] { display: grid; grid-template-columns: var(--cover-w) minmax(0, 1fr); align-items: center; gap: var(--sp-32); }
+.home-tile[data-tier='x'] .project-name { margin: 0; font: var(--type-project-hero); }
+.home-tile[data-tier='x'] .project-line { margin-top: var(--sp-8); font: var(--type-input-big); color: var(--c-text); }
+.home-tile[data-tier='x'] .home-about { margin-top: var(--sp-12); }
+.home-tile[data-tier='x'] .home-where { margin-top: var(--sp-12); }
+.home-tile[data-tier='x'] .home-meta { margin-top: var(--sp-16); }
+.home-tile[data-tier='x'] .home-meta > time { margin-left: 0; }
+.home-acts { display: flex; gap: var(--sp-8); margin-top: var(--sp-20); }

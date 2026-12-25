@@ -106,8 +106,8 @@ swap="((readme, text) => { const fake = window.__fakeShell, all = fake.articles;
   const was = all.get(id); all.set(id, { ...was, text, project: { ...was.project, readme } }); fake.mark([id], { read: true }); return true; })"
 ab eval "$S.\$('.sb-nav [data-source=github]').click()" >/dev/null
 ab eval "$swap({ problem: null }, null)" >/dev/null
-expect "墙在（检查自己的准备）" "$S.\$\$('.project-list .note-card .project-name').some((one) => one.textContent === 'tidepool')"
-ab eval "$S.\$\$('.project-list .note-card').find((one) => one.querySelector('.project-name').textContent === 'tidepool').click()" >/dev/null
+expect "墙在（检查自己的准备）" "$S.\$\$('.list-pane .note-card .project-name').some((one) => one.textContent === 'tidepool')"
+ab eval "$S.\$\$('.list-pane .note-card').find((one) => one.querySelector('.project-name').textContent === 'tidepool').click()" >/dev/null
 expect "点开一个还没有说明书的：介绍照样看，底下写着正在下载（防：底下空着，以为它没有说明书）" \
   "$(detail .project-detail-name)?.textContent === 'tidepool' && !!$(detail .project-intro) \
   && $(detail .project-detail-failed)?.textContent === '正在下载说明书，完成后显示在此处'"

@@ -5,7 +5,7 @@ window.__nr = (() => {
   const dd = (sel) => [...S.$$(`.detail-pane .detail-body:not(.detail-ghost) ${sel}`)];
   const rect = (el) => el.getBoundingClientRect();
   const wall = () => S.$('.list-pane .scroller');
-  const card = (name) => [...S.$$('.project-list .note-card')].find((one) => one.querySelector('.project-name').textContent === name);
+  const card = (name) => [...S.$$('.list-pane .note-card')].find((one) => one.querySelector('.project-name').textContent === name);
   const ones = () => dd('.project-near-one');
   const says = () => ones().map((one) => one.querySelector('.project-name').textContent).join('|');
   const go = (name) => ones().find((one) => one.querySelector('.project-name').textContent === name).click();
@@ -13,11 +13,11 @@ window.__nr = (() => {
   const back = () => d('.tb [data-act="back"]');
   /** 开着哪个、工具栏「‹」写着退回哪个、墙上圈着哪个 */
   const where = () =>
-    [name(), back()?.getAttribute('aria-label') ?? null, S.$('.project-list .note-card[data-selected] .project-name')?.textContent ?? null].join(' / ');
+    [name(), back()?.getAttribute('aria-label') ?? null, S.$('.list-pane .note-card[data-selected] .project-name')?.textContent ?? null].join(' / ');
   const at = (text) => where() === text && !S.animating();
   /** 墙上圈着的那张整张露在眼里 */
   const seen = () => {
-    const one = rect(S.$('.project-list .note-card[data-selected]')), box = rect(wall());
+    const one = rect(S.$('.list-pane .note-card[data-selected]')), box = rect(wall());
     return one.top >= box.top && one.bottom <= box.bottom;
   };
   /** 那一块夹在话题和说明书中间 */

@@ -16,6 +16,7 @@ export function fakeShell() {
     page: (query) => wait<Page>({ page: query }),
     lookup: (ids) => wait<Item[]>({ lookup: ids }),
     related: () => new Promise(() => {}),
+    projectHome: { read: () => new Promise(() => {}), shelve: () => new Promise(() => {}) },
     semantic: (query) => wait<SemanticResults>({ semantic: query }),
     semanticMedia: () => new Promise(() => {}),
     counts: () => new Promise(() => {}),

@@ -1,0 +1,78 @@
+/* GitHub 首页的时间轴（HomeTimeline.tsx）：分类条和柱子之间留的那一截正好放停上去的小条，不压住分类 */
+.home-time { margin: var(--sp-32) var(--row-x) 0; user-select: none; }
+
+.home-time-plot {
+  position: relative;
+  height: var(--home-plot-h);
+  border-radius: var(--sp-2);
+  box-shadow: 0 .5px 0 var(--c-hairline-strong); /* 样式例外：头发丝粗的线，和别处的分隔线一样半个像素 */
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+/* 鼠标点过以后焦点也在这里（好接着按 ← →），不画那一圈 */
+.home-time-plot[data-by-pointer] { outline: none; }
+
+.home-time-month { position: absolute; top: 0; bottom: 0; transition: opacity var(--dur-control); }
+.home-time-month > i {
+  position: absolute;
+  inset: auto 0 0;
+  border-radius: var(--sp-2) var(--sp-2) 0 0;
+  background: var(--c-bar);
+  transition: height var(--dur-layout) var(--ease-out), background-color var(--dur-control);
+}
+.home-time-month > .home-time-hit { background: var(--c-text); }
+.home-time[data-lit] .home-time-month > i:not(.home-time-hit) { background: var(--c-fill-press); }
+.home-time-month[data-hover] > i:not(.home-time-hit) { background: var(--c-icon); }
+.home-time[data-lit] .home-time-month[data-hover] > i:not(.home-time-hit) { background: var(--c-bar); }
+.home-time-month[data-out] { opacity: .35; }
+
+/* 鼠标停在墙上的那一块是哪个月收的 */
+.home-time-month::after {
+  content: '';
+  position: absolute;
+  bottom: calc(-1 * var(--sp-8));
+  left: calc(50% - var(--sp-2));
+  width: var(--sp-4);
+  height: var(--sp-4);
+  border-radius: var(--r-full);
+  background: var(--c-text);
+  opacity: 0;
+  transform: scale(.4);
+  transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-out);
+}
+.home-time-month[data-mark]::after { opacity: 1; transform: none; }
+
+/* 选中的一段：荧光笔涂过 */
+.home-time-span {
+  position: absolute;
+  top: calc(-1 * var(--sp-4));
+  bottom: 0;
+  border-radius: var(--r-key) var(--r-key) 0 0;
+  background: var(--c-mark);
+  transition: left var(--dur-control) var(--ease-out), width var(--dur-control) var(--ease-out);
+}
+.home-time-plot[data-dragging] .home-time-span { transition: none; }
+
+.home-time-tip {
+  position: absolute;
+  z-index: 1; /* 样式例外：时间轴里面的前后，压在柱子上面 */
+  bottom: calc(100% + var(--sp-4));
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--h-tag);
+  padding: 0 var(--sp-8);
+  border-radius: var(--r-key);
+  background: var(--c-tip-bg);
+  box-shadow: var(--sh-tip-edge), var(--sh-tip);
+  font: var(--type-caption);
+  color: var(--c-tip-text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.home-time-tip > b { font: var(--type-caption-strong); }
+
+.home-time-years { position: relative; height: var(--sp-24); font: var(--type-num); color: var(--c-text-2-glass); }
+.home-time-years > span { position: absolute; top: var(--sp-8); }

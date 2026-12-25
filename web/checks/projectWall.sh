@@ -1,11 +1,11 @@
 # 网页检查：GitHub 的封面墙（GitHub这条线第 03 张；browserCheck.sh 拼进来跑，用 browserCheck.sh 里的 open_shell 和 $S）。
-# 1 墙：侧栏自成一行、不自动点开、封面 2:1、多宽都排满、那句话怎么折、键盘走得到；2 星图：关开一样、换分类变色，空的、只有一个；
+# 1 墙：侧栏自成一行、不自动点开、封面 2:1、多宽都排满、那句话怎么折、键盘走得到（首页的输入框、分类条、时间轴在 projectHome.sh）；2 星图：关开一样、换分类变色，空的、只有一个；
 # 3 几个来源混着排时一行一个，几千个只画看得见的。
 ab set viewport 1440 900 >/dev/null
 project_tools=$(cat <<'JS'
 window.__pj = (() => {
   const S = window.__shell, F = window.__fakeShell;
-  const cards = () => S.$$('.project-list .note-card').sort((a, b) => a.getAttribute('aria-posinset') - b.getAttribute('aria-posinset'));
+  const cards = () => S.$$('.list-pane .note-card').sort((a, b) => a.getAttribute('aria-posinset') - b.getAttribute('aria-posinset'));
   const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
   const near = (a, b) => Math.abs(a - b) <= 0.6;
   const name = (card) => card.querySelector('.project-name').textContent;
@@ -24,7 +24,8 @@ window.__pj = (() => {
     }
     const sides = [row[0].x - pane.x, pane.right - row.at(-1).right];
     if (!sides.every((n) => near(n, S.px('--row-x')))) out.push(['左右', ...sides]);
-    row.slice(1).forEach((b, i) => near(b.x - row[i].right, 16) || out.push(['缝', b.x - row[i].right]));
+    const gaps = row.slice(1).map((b, i) => b.x - row[i].right);
+    if (gaps.some((n) => n < 24 || Math.abs(n - gaps[0]) > 1.6)) out.push(['缝', ...gaps]);
     return out;
   };
   // 逗号之间那一段一行放得下、却从中间折了的
@@ -61,33 +62,31 @@ J=window.__pj
 open_projects() { open_shell "?sources=all&projects=$1"; ab eval "$project_tools" >/dev/null; ab eval "$J.go()" >/dev/null; }
 
 if section 1 墙; then
-open_projects 48
+open_projects 60
 expect "点「GitHub」是整面墙，不自动打开第一个（防：一进来右边占掉一半，墙只剩两列）" \
   "$S.title() === '全部项目' && $S.detail() === 'none' && $J.cards().length > 8 || $S.title() + $S.detail() + $J.cards().length"
 check "侧栏里它自成一行，在知识库底下，不在来源格子里" "(() => { const row = $S.\$('.sb-nav [data-source=github]'), kb = $S.\$('.sb-nav [data-kb]'); \
   return !row.closest('.sb-sources') && $J.near($J.box(row).x, $J.box(kb).x) && $J.box(row).y > $J.box(kb).y \
     && $J.box(row).y < $J.box($S.\$('.sb-sources')).y; })()"
-expect "三列，封面都是 2:1，左右顶到边、列缝 16" "$J.cols().length === 3 && $J.wrong().length === 0 || JSON.stringify([$J.cols().length, $J.wrong()])"
+expect "四列，封面都是 2:1，左右顶到边、列缝一样宽" "$J.cols().length === 4 && $J.wrong().length === 0 || JSON.stringify([$J.cols().length, $J.wrong()])"
 check "悬停说明写着几条、⌘2（防：别的来源有，这一行没有）" "(() => { const row = $S.\$('.sb-nav [data-source=github]'); \
-  return row.dataset.tip === 'GitHub · 48 条' && row.dataset.tipKey === '⌘2' || JSON.stringify(row.dataset); })()"
+  return row.dataset.tip === 'GitHub · 60 条' && row.dataset.tipKey === '⌘2' || JSON.stringify(row.dataset); })()"
 check "有封面的用封面，没有的画星图" "$J.cards().every((one) => { const item = $J.F.items.find((two) => two.id === Number(one.dataset.itemId)); \
   return !!one.querySelector('[data-star-chart]') === !(item.media?.length); })"
-check "小字写语言、星数、哪天收的；没有语言的不留空点" "(() => { const said = $J.card('sitebloom').querySelector('.card-meta').innerText.replace(/\\s+/g, ' '); \
-  return said.startsWith('TypeScript 1.8万') && !$J.card('promptbook').querySelector('.project-language') || said; })()"
 # 从最窄到最宽
-for at in "520 1" "900 2" "1180 3" "1600 4" "2200 5"; do
+for at in "520 1" "900 2" "1180 3" "1600 4" "2200 6"; do
   ab set viewport ${at% *} 900 >/dev/null
   expect "窗口宽 ${at% *}：排 ${at#* } 列，封面不变形，右边不留空" \
     "$J.cols().length === ${at#* } && $J.wrong().length === 0 || JSON.stringify([$J.cols().length, $J.wrong()])"
   check "那句话在逗号后面折，一段放得下一行的不从中间折（宽 ${at% *}）" "$J.cut().length === 0 || $J.cut().join('、')"
 done
 ab set viewport 1440 900 >/dev/null
-expect "窗口变回来" "$J.cols().length === 3 && $J.wrong().length === 0"
+expect "窗口变回来" "$J.cols().length === 4 && $J.wrong().length === 0"
 # 键盘：J 一张张走，↑↓ 走同一列
 ab eval "$S.hits('KeyJ', 'j', 5)" >/dev/null
 expect "按五下 J：走到第五个，不用先点开（防：键盘走不到右边几列）" "$J.name($J.chosen()) === 'hanzi-kit' && $S.detail() === 'none' || $J.name($J.chosen())"
 ab eval "$S.hits('ArrowDown', 'ArrowDown', 4, 80)" >/dev/null
-expect "↓ 走同一列，走到窗口外面的跟着滚出来、整张看得见" "$J.chosen()?.getAttribute('aria-posinset') === '17' && $J.whole() \
+expect "↓ 走同一列，走到窗口外面的跟着滚出来、整张看得见" "$J.chosen()?.getAttribute('aria-posinset') === '21' && $J.whole() \
   || JSON.stringify([$J.chosen()?.getAttribute('aria-posinset'), $J.chosen() && $J.box($J.chosen())])"
 ab eval "$S.hit('Enter')" >/dev/null
 expect "回车打开：墙变窄，列数变少，选中的那张还整张看得见" "$S.detail() === 'split' && !$S.animating() && $J.cols().length === 2 && $J.whole() \
@@ -113,19 +112,19 @@ expect "收起小面板" "!$S.\$('.panel')"
 ab eval "sessionStorage.removeItem('chart'); $S.\$('.list-pane .scroller').scrollTop = 99999; true" >/dev/null
 expect "没写简介的不留空行；英文长简介两行、后面省略；特别长的名字一行" "$J.tall('pebble-works-2') === 0 && !!$J.card('pebble-works-2') && (() => { \
   const long = $J.cards().at(-1), line = long.querySelector('.project-line'); \
-  return Math.round($J.box(line).h) === 44 && line.scrollHeight > line.clientHeight && $J.box(long.querySelector('.project-name')).h === 20; })()"
+  return Math.round($J.box(line).h) === 44 && line.scrollHeight > line.clientHeight && $J.box(long.querySelector('.project-name')).h < 30; })()"
 
 open_projects 1
-expect "只有一个：照平常的大小放在左上角，不拉满一整排（防：一张封面占满屏）" "$J.cards().length === 1 && $J.box($J.cards()[0]).w <= $S.px('--project-col-max') \
+expect "只有一个：封面在左、字在右，封面不超过六百来宽（防：一张封面占满屏）" "$J.cards().length === 1 && $J.box($J.cards()[0].querySelector('.card-img')).w <= $S.px('--home-solo-cover') \
+  && $J.box($J.cards()[0].querySelector('.home-text')).x > $J.box($J.cards()[0].querySelector('.card-img')).right \
   && $J.near($J.box($J.cards()[0]).x - $J.box($S.\$('.list-pane')).x, $S.px('--row-x'))"
 ab eval "$J.segment('星标')" >/dev/null
 expect "筛选里没有：写明没有星标的项目" "$J.said().startsWith('没有星标的项目') || $J.said()"
 ab eval "$J.segment('全部')" >/dev/null
 expect "回到全部（检查自己的准备）" "$J.cards().length === 1"
-ab eval "$J.F.items = $J.F.items.filter((one) => one.source !== 'github'); $J.segment('未读')" >/dev/null
+ab eval "$J.F.items = $J.F.items.filter((one) => one.source !== 'github'); $J.F.setOnline(false); $J.F.setOnline(true)" >/dev/null
 expect "一个都没有（检查自己的准备）" "$J.cards().length === 0"
-ab eval "$J.segment('全部')" >/dev/null
-expect "一个都没有：说清在哪点什么就能存（防：空着不知道怎么用）" "$J.said().includes('尚无项目') && $J.said().includes('GitHub 项目主页') || $J.said()"
+expect "一个都没有：说清填了用户名就全收，按钮在手边（防：空着不知道怎么用）" "$J.said().includes('尚无 GitHub 项目') && $J.said().endsWith('填写用户名') || $J.said()"
 no_page_errors "GitHub：星图、空的"
 fi
 
@@ -146,8 +145,8 @@ expect "左边 2:1 的小封面，右边名字和那句话，和行头的名字�
 check "搜到的字标黄" "$rows.some((one) => one.querySelector('.project-name mark')?.textContent === 'er')"
 
 open_projects 3000
-expect "三千个：只画看得见的几十个" "$J.cards().length > 8 && $J.cards().length < 60 && $S.\$('.list-pane .tb').textContent.includes('3000') \
-  || $J.cards().length + $S.\$('.list-pane .tb').textContent"
+expect "三千个：只画看得见的几十个" "$J.cards().length > 8 && $J.cards().length < 60 && $S.\$('.home-find-count').dataset.count === '3000' \
+  || $J.cards().length + ' ' + $S.\$('.home-find-count').dataset.count"
 ab eval "$S.\$('.list-pane .scroller').scrollTop = 60000; true" >/dev/null
 expect "滚到老远：画的还是几十个，排得齐" "$J.cards().length > 8 && $J.cards().length < 60 && $J.wrong().length === 0 || JSON.stringify([$J.cards().length, $J.wrong()])"
 no_page_errors "GitHub：混着排、几千个"

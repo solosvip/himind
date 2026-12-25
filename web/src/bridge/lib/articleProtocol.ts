@@ -121,7 +121,7 @@ function parsePage(raw: unknown): ArticlePageFacts | null {
   };
 }
 
-function parseIntroState(raw: unknown): IntroState | null {
+export function parseIntroState(raw: unknown): IntroState | null {
   const phase = isFields(raw) && INTRO_PHASES.find((one) => one === raw.phase);
   return phase ? { phase, problem: isFields(raw) && typeof raw.problem === 'string' && raw.problem ? raw.problem : null } : null;
 }

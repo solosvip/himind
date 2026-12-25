@@ -8,7 +8,7 @@ open_covers() {
   open_shell "?sources=all&projects=48"
   ab eval "$(cat "$here/projectCoverHelpers.js")" >/dev/null
   ab eval "$C.go()" >/dev/null
-  expect "墙在（检查自己的准备）" "$S.\$\$('.project-list .note-card').length > 4"
+  expect "墙在（检查自己的准备）" "$S.\$\$('.list-pane .note-card').length > 4"
   ab eval "$C.open('$1')" >/dev/null
   expect "点开 $1（检查自己的准备）" "$S.detail() === 'split' && !$S.animating() && !!$C.act() && $C.still()"
 }

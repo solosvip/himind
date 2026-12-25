@@ -1,0 +1,132 @@
+/* GitHub 首页的大输入框（HomeFinder.tsx）。这一块高度不变，往下滚时上半截钻到工具栏底下、只露下面 home-find-stuck-h 那一条，
+   字和图标跟着缩小、挪到露出的那一条正中：底下的分类、时间轴、墙不会跟着跳 */
+.home-find {
+  --stuck-h: var(--home-find-stuck-h);
+  position: sticky;
+  z-index: var(--z-sticky);
+  top: calc(var(--home-find-stuck-h) - var(--home-find-h));
+  height: var(--home-find-h);
+  padding: 0 var(--row-x);
+  box-shadow: none;
+}
+
+/* 停住时背后那一条，和工具栏同一种（一样的纸、一样的模糊），接成一块 */
+.home-find::before {
+  content: '';
+  position: absolute;
+  z-index: -1; /* 样式例外：输入框自己的底 */
+  inset: auto 0 0;
+  height: var(--home-find-stuck-h);
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  opacity: 0;
+}
+.home-find[data-stuck]::before { opacity: var(--bar-mix-flush); }
+
+.home-find-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-20);
+  height: 100%;
+  box-shadow: 0 var(--focus-line, .5px) 0 var(--find-line, var(--c-hairline-strong)); /* 样式例外：头发丝粗的线，和别处的分隔线一样半个像素 */
+}
+.home-find:focus-within { --find-line: var(--c-text); }
+.home-find[data-stuck]:not(:focus-within) { --find-line: var(--c-hairline); }
+
+/* 停住以后里面的东西一起往下挪半截：露出来的那一条正中 */
+.home-find-field,
+.home-find-side { transition: transform var(--dur-control) var(--ease-out); }
+.home-find[data-stuck] :is(.home-find-field, .home-find-side) { transform: translateY(calc((var(--home-find-h) - var(--home-find-stuck-h)) / 2)); }
+
+.home-find-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-16);
+  min-width: 0;
+  height: var(--home-find-stuck-h);
+  cursor: text;
+}
+.home-find-field > .icon { flex: none; transform-origin: 0 50%; color: var(--c-icon);
+  transition: color var(--dur-fast), scale var(--dur-control) var(--ease-out); }
+.home-find:focus-within .home-find-field > .icon { color: var(--c-text); }
+.home-find[data-stuck] .home-find-field { gap: var(--sp-12); }
+.home-find[data-stuck] .home-find-field > .icon { scale: .8; }
+
+.home-find-box { position: relative; flex: 1; min-width: 0; height: 100%; }
+
+.home-find-input {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font: var(--type-home-find);
+  color: var(--c-text);
+  caret-color: var(--c-accent);
+  transition: font-size var(--dur-control) var(--ease-out);
+}
+
+/* 空着时的提示：两截排一行，写不下时后一截折到看不见的第二行去 */
+.home-find-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-16);
+  overflow: hidden;
+  font: var(--type-home-find);
+  line-height: var(--home-find-stuck-h);
+  color: var(--c-text-3);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: font-size var(--dur-control) var(--ease-out);
+}
+.home-find-ghost[data-hidden] { visibility: hidden; }
+.home-find-eg { font: var(--type-body); line-height: inherit; color: var(--c-text-2-glass); animation: home-eg var(--dur-layout) var(--ease-out); }
+@keyframes home-eg { from { opacity: 0; } }
+
+.home-find-side { display: flex; flex: none; align-items: center; gap: var(--sp-12); }
+
+.home-find-time,
+.home-find-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  height: var(--h-btn);
+  padding: 0 var(--sp-12);
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  font: var(--type-ui);
+  color: var(--c-text-2-glass);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.home-find-clear:hover { background: var(--c-fill); color: var(--c-text); }
+.home-find-clear:active { background: var(--c-fill-press); }
+.home-find-time { padding-right: var(--sp-8); background: var(--c-mark); font: var(--type-ui-medium); color: var(--c-text); }
+.home-find-time > .icon { color: var(--c-text-2-glass); }
+.home-find-time:hover > .icon:last-child { color: var(--c-text); }
+
+.home-find-count { display: flex; align-items: baseline; gap: var(--sp-8); font: var(--type-ui); color: var(--c-text-2-glass); white-space: nowrap; }
+.home-find-count > b {
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-xs);
+  font: var(--type-home-count);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em; /* 样式例外：等宽数字放大以后太松，收一点 */
+  color: var(--c-text);
+  transition: font-size var(--dur-control) var(--ease-out);
+}
+/* 筛过了：数字下面垫一道荧光笔 */
+.home-find-count[data-narrowed] > b { background: linear-gradient(transparent 58%, var(--c-mark) 58% 86%, transparent 86%); }
+
+.home-find[data-stuck] .home-find-input { font: var(--type-home-find-small); }
+.home-find[data-stuck] .home-find-ghost { font: var(--type-home-find-small); line-height: var(--home-find-stuck-h); color: var(--c-text-2-glass); }
+.home-find[data-stuck] .home-find-count > b { font: var(--type-home-count-small); }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-find-field, .home-find-side, .home-find-input, .home-find-ghost, .home-find-count > b, .home-find-field > .icon { transition: none; }
+}

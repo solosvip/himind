@@ -130,7 +130,7 @@ photo_ready="$photo_ready && [...document.images].every((i) => i.complete)"
 open_projects='document.querySelector(".sb-nav [data-source=github]").click()'
 projects_there="$win_ready && !!document.querySelector(\".sb-nav [data-source=github]\")"
 projects_ready='document.querySelectorAll(".list-pane .project-name").length > 4 && [...document.images].every((i) => i.complete)'
-project_open="$open_projects;;document.querySelectorAll(\".project-list .note-card\")[1].click()"
+project_open="$open_projects;;document.querySelectorAll(\".list-pane .note-card\")[1].click()"
 project_there='!!document.querySelector(".detail-pane .project-readme .md-body") && [...document.images].every((i) => i.complete)'
 xhs_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=xhs]\")"
 note_ready='!!document.querySelector(".note-detail .note-cmts") && document.querySelectorAll(".note-card").length > 1 && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
