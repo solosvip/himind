@@ -1,7 +1,9 @@
 // 跟着 GitHub 星标那几条怎么发（GitHub这条线第 07 张）。shell.ts 把它要的两样（要一回、改一回）交过来。
 import {
+  parseStarLog,
   parseStars,
   STARS_KEY_PATH,
+  STARS_LOG_PATH,
   STARS_LOOK_PATH,
   STARS_PATH,
   STARS_REMOVE_PATH,
@@ -23,5 +25,6 @@ export function starsApi({ get, send }: Pick<PhoneWire, 'get' | 'send'>): StarsA
     look: () => post(STARS_LOOK_PATH, {}),
     setKey: (key) => post(STARS_KEY_PATH, { key }),
     remove: () => post(STARS_REMOVE_PATH, {}),
+    log: () => get(STARS_LOG_PATH, [], parseStarLog, '同步记录'),
   };
 }

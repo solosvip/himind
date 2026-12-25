@@ -16,7 +16,37 @@ public enum GitHubStarsAPI {
     public static let key = "/v1/github/stars/key"
     /// POST 不跟了：忘掉用户名、删掉钥匙，收进来的都留着：正文 {}
     public static let remove = "/v1/github/stars/remove"
-    public static let paths: Set<String> = [stars, user, start, look, key, remove]
+    /// GET 最近收了、归档了哪几个，没收成的为什么（第 17 张），回 Log
+    public static let log = "/v1/github/stars/log"
+    public static let paths: Set<String> = [stars, user, start, look, key, remove, log]
+
+    public struct Log: Codable, Sendable, Equatable {
+        /// 最近的在前
+        public var entries: [LogEntry]
+        public init(entries: [LogEntry]) { self.entries = entries }
+    }
+
+    public struct LogEntry: Codable, Sendable, Equatable {
+        public enum Kind: String, Codable, Sendable {
+            case saved
+            /// 在 GitHub 上取消了星标，移到「归档」
+            case archived
+            case failed
+        }
+
+        public var kind: Kind
+        /// 「作者/项目」
+        public var name: String
+        public var at: Date
+        /// 为什么没收成
+        public var problem: String?
+        public init(kind: Kind, name: String, at: Date, problem: String? = nil) {
+            self.kind = kind
+            self.name = name
+            self.at = at
+            self.problem = problem
+        }
+    }
 
     /// 去 GitHub 建只读钥匙的那一页：名字、权限（只有「看点了哪些星」这一样）、不过期先填好
     public static let newKey = "https://github.com/settings/personal-access-tokens/new"

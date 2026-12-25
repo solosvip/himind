@@ -288,7 +288,7 @@ struct AgentService: Sendable {
             let chatgptRoutes = ChatGPTRoutes(account: chatgpt)
             let translate = TranslateRoutes(library: library, book: ai, translator: translator)
             let phone = PhoneRoutes(inbox: inbox, bot: bot, waiting: waiting)
-            let starRoutes = StarRoutes(follower: stars)
+            let starRoutes = StarRoutes(follower: stars, library: library)
             let backup = BackupRoutes(backups: backups)
             let restore = RestoreRoutes(restorer: restorer)
             let imports = ImportRoutes(importer: importer)

@@ -33,7 +33,7 @@ final class StarRecords {
         let id: String
     }
 
-    private let database: SQLite
+    let database: SQLite
     init(_ database: SQLite) { self.database = database }
 
     /// 记下在 user 的名单里看到的（最近点的在前），已经记着的只补缺的；重新点了星的再排上。回新看见几个。
@@ -146,10 +146,10 @@ final class StarRecords {
         }
     }
 
-    /// 收了、不用收：记下走到哪了，顺带补上编号
-    func settle(_ link: GitHubLink, id: String?, _ state: State) throws {
-        try database.execute("UPDATE github_stars SET state = ?, repo_id = COALESCE(repo_id, ?), again = 0, problem = NULL WHERE name = ?",
-                             [.text(state.rawValue), Self.text(id), .text(link.fullName)])
+    /// 收了、不用收：记下走到哪了、什么时候，顺带补上编号
+    func settle(_ link: GitHubLink, id: String?, _ state: State, at time: Date) throws {
+        try database.execute("UPDATE github_stars SET state = ?, repo_id = COALESCE(repo_id, ?), again = 0, problem = NULL, settled_at = ? WHERE name = ?",
+                             [.text(state.rawValue), Self.text(id), .text(CoreDatabase.timestamp(time)), .text(link.fullName)])
     }
 
     /// 这个编号另有一行、早就办完了：从网页上看来的名字是它改过以后的名字

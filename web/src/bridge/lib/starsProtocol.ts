@@ -10,7 +10,8 @@ export const STARS_START_PATH = '/v1/github/stars/start';
 export const STARS_LOOK_PATH = '/v1/github/stars/look';
 export const STARS_KEY_PATH = '/v1/github/stars/key';
 export const STARS_REMOVE_PATH = '/v1/github/stars/remove';
-export const STARS_PATHS = [STARS_PATH, STARS_USER_PATH, STARS_START_PATH, STARS_LOOK_PATH, STARS_KEY_PATH, STARS_REMOVE_PATH];
+export const STARS_LOG_PATH = '/v1/github/stars/log';
+export const STARS_PATHS = [STARS_PATH, STARS_USER_PATH, STARS_START_PATH, STARS_LOOK_PATH, STARS_KEY_PATH, STARS_REMOVE_PATH, STARS_LOG_PATH];
 /** 去 GitHub 建只读密钥的那一页：名字、权限（只有「看点了哪些星」这一样）、不过期先填好 */
 export const NEW_STARS_KEY =
   'https://github.com/settings/personal-access-tokens/new?name=himind&description=Read+my+starred+repositories&expires_in=none&starring=read';
@@ -62,6 +63,30 @@ export interface StarsApi {
   look(): Promise<Result<GitHubStars>>;
   setKey(key: string): Promise<Result<GitHubStars>>;
   remove(): Promise<Result<GitHubStars>>;
+  /** 最近收了、归档了哪几个，没收成的为什么，最近的在前（第 17 张） */
+  log(): Promise<Result<StarLogEntry[]>>;
+}
+
+/** saved 收下了；archived 取消了星标、归档了；failed 没收成 */
+export const STAR_LOG_KINDS = ['saved', 'archived', 'failed'] as const;
+export interface StarLogEntry {
+  kind: (typeof STAR_LOG_KINDS)[number];
+  /** 「作者/项目」 */
+  name: string;
+  at: Date;
+  problem: string | null;
+}
+
+export function parseStarLog(body: unknown): StarLogEntry[] | null {
+  if (!isFields(body) || !Array.isArray(body.entries)) return null;
+  const all: StarLogEntry[] = [];
+  for (const raw of body.entries) {
+    if (!isFields(raw) || typeof raw.name !== 'string') return null;
+    const kind = STAR_LOG_KINDS.find((one) => one === raw.kind), at = parseTime(raw.at), problem = raw.problem ?? null;
+    if (!kind || !at || (problem !== null && typeof problem !== 'string')) return null;
+    all.push({ kind, name: raw.name, at, problem });
+  }
+  return all;
 }
 
 /** 没有的是 null，读不懂的是 undefined */

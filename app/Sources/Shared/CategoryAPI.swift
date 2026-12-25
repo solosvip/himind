@@ -25,7 +25,12 @@ public enum CategoryAPI {
     /// POST 几条放进、移出一个分类：正文 Filing，回 MarkAPI.Marked（真的变了的那几条，推给窗口）
     public static let file = "/v1/items/file"
 
-    public static let paths: Set<String> = [categories, rename, icon, note, remove, order, move, file]
+    /// POST 停用一个（GitHub这条线第 17 张）：正文 Shelving，从名单里拿下来、AI 不再往里放，里面的搬到别的分类；子分类一起停。回 Removed（能撤）
+    public static let shelve = "/v1/categories/shelve"
+    /// GET 停用着的，回 Shelf；POST 重新启用一个：正文 Shelving（只写 id，是 Shelf 里的编号），放回原来的位置、里面是空的，回 Category
+    public static let shelf = "/v1/categories/shelf"
+
+    public static let paths: Set<String> = [categories, rename, icon, note, remove, order, move, file, shelve, shelf]
     /// 名字最多几个字（侧栏、工具栏放不下的截掉，这里只防贴进来一大段）
     public static let maxName = 40
     /// 图标名：工具/分类图标名单.tsv 的「名字」那一栏，英文字母、数字，最多几个字。后台不认名单（名单在网页里），
@@ -119,6 +124,43 @@ public enum CategoryAPI {
         public init(id: Int64, children: Bool? = nil) {
             self.id = id
             self.children = children
+        }
+    }
+
+    /// 停用一个分类；to 是里面的搬到哪个分类，不写是尚未归类
+    public struct Shelving: Codable, Sendable, Equatable {
+        public var id: Int64
+        public var to: Int64?
+        public init(id: Int64, to: Int64? = nil) {
+            self.id = id
+            self.to = to
+        }
+    }
+
+    /// 停用着的，后停的在前
+    public struct Shelf: Codable, Sendable, Equatable {
+        public var shelved: [Shelved]
+        public init(shelved: [Shelved]) { self.shelved = shelved }
+    }
+
+    public struct Shelved: Codable, Sendable, Equatable {
+        /// 不是分类的编号
+        public var id: Int64
+        public var name: String
+        public var icon: String?
+        public var note: String?
+        public var source: String?
+        /// 一起停用的子分类叫什么
+        public var children: [String]
+        public var at: Date
+        public init(id: Int64, name: String, icon: String? = nil, note: String? = nil, source: String? = nil, children: [String] = [], at: Date) {
+            self.id = id
+            self.name = name
+            self.icon = icon
+            self.note = note
+            self.source = source
+            self.children = children
+            self.at = at
         }
     }
 

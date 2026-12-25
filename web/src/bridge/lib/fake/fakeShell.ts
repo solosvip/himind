@@ -13,12 +13,13 @@
 // 第 33 张：抖音、哔哩哔哩、YouTube、本机视频和 PDF、MD 文件，prototypeMedia.ts，拖进窗口的文件也收，fakeMedia.ts）；这些来源正式版里藏着，
 // 假外框说能看（Transport.preview）；再加 ?live 就照正式版的样子不让看（看它们真藏起来了）。
 // 知识库（fakeKnowledge.ts 起的几份）、拆解（fakeExtract.ts）、本地模型和本地处理（fakeLocal.ts）一直有，和正式版一样。
-import { CATEGORIES_PATH, FILE_PATH, REMOVE_PATH } from '../categoryProtocol';
+import { CATEGORIES_PATH, FILE_PATH, REMOVE_PATH, SHELVE_PATH } from '../categoryProtocol';
 import { MARK_PATH } from '../markProtocol';
 import type { Outgoing, WireItem } from '../protocol';
 import type { Transport } from '../shell';
 import { ARCHIVE_PATH, TRASH_PATH, UNDO_PATH } from '../trashProtocol';
-import { answerCategories, withImageCategories } from './fakeCategories';
+import { withImageCategories } from './fakeCategories';
+import { fakeCategoryShelf } from './fakeCategoryShelf';
 import { fakeAuthors, type PrototypeProfile } from './fakeAuthors';
 import { DELETE_COMMENTS_PATH } from '../commentProtocol';
 import { DETAIL_PATH } from '../detailProtocol';
@@ -87,7 +88,7 @@ function undoable(path: string, body: string | undefined): boolean {
       return false;
     }
   }
-  return [CATEGORIES_PATH, REMOVE_PATH, FILE_PATH, TRASH_PATH, ARCHIVE_PATH].includes(path);
+  return [CATEGORIES_PATH, REMOVE_PATH, SHELVE_PATH, FILE_PATH, TRASH_PATH, ARCHIVE_PATH].includes(path);
 }
 /** ?agent=late 时后台晚多久起来 */
 const AGENT_LATE = 700;
@@ -117,7 +118,7 @@ export function fakeTransport(): Transport {
     const data = window.HMC as Partial<Record<'authors' | 'wechatAccounts' | 'redditUsers' | 'xhsAuthors' | 'insAuthors', Record<string, PrototypeProfile>>> | undefined;
     return { ...data?.wechatAccounts, ...data?.redditUsers, ...data?.xhsAuthors, ...data?.insAuthors, ...data?.authors };
   });
-  const notes = fakeNotes();
+  const notes = fakeNotes(), shelf = fakeCategoryShelf();
   const media = fakeMedia();
   // 统计页「AI 处理」：检查摆的数，语义搜索照假的本地模型下好、开着没有（controls 下面才有，要统计时才读）
   const semanticOn = () => models.controls.models.semantic.state === 'ready' && models.controls.models.semantic.on;
@@ -357,7 +358,7 @@ export function fakeTransport(): Transport {
     if (url.pathname === LOCAL_KINDS_PATH) return reply(200, fakeKindsReply());
     const local = message.path.startsWith('/');
     const setting = local ? settings.answer(message.method, url.pathname, message.body) : null;
-    const filed = local && !setting ? answerCategories(controls.items, controls.categories, message.method, url.pathname, message.body) : null;
+    const filed = local && !setting ? shelf.answer(controls.items, controls.categories, message.method, url.pathname, message.body) : null;
     const binned = local && !setting ? answerTrash(controls.items, message.method, url.pathname, message.body) : null;
     const marked = local && !setting ? (answerMarks(controls.items, controls.categories, message.method, url.pathname, message.body) ?? filed ?? binned) : null;
     if (local && !setting && !marked && url.pathname === DELETE_COMMENTS_PATH) {

@@ -1,6 +1,7 @@
 // 设置「收集」里的 GitHub 星标那一页（GitHub这条线第 07 张，docs/adr/0023）：填一次用户名 → 先数点过几个、已经有几个 → 选剩下的收不收 → 以后新点的自己收进来。
 // 走到哪一步只出那一步要你做的：没填时只有一个框；数完了出两颗按钮；跟着时是开关、现在查看、移除。
 // 下面一组只读密钥，主页设成私密的才用得上；密钥只往后台送（存进钥匙串、从不回给网页），框填上以后清空。开着这一页时隔一会儿问一次。
+// 填过用户名的，再下面是同步记录（StarLogGroup，第 17 张）。
 // 正在从 HiGitHub 导入、说明书还没下完时，最下面多一组写到哪了（HiGitHubGroup，第 06 张；平常在「高级」里）。
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY, type GitHubStars, type WindowShell } from '../../bridge';
@@ -8,6 +9,7 @@ import { askConfirm, Button, showToast, Switch, TextInput, useNow } from '../../
 import { countText } from '../../shared';
 import { Group, Row } from './Group';
 import { HiGitHubGroup } from './HiGitHubGroup';
+import { StarLogGroup } from './StarLogGroup';
 import { restOf, starsLine } from './starsState';
 import { useRemote, valueOf } from './useRemote';
 
@@ -111,6 +113,7 @@ export function GitHubStarsGroup({ shell, online }: { shell: WindowShell; online
           )}
         </Group>
       )}
+      {user && <StarLogGroup shell={shell} online={online} />}
       <HiGitHubGroup shell={shell} online={online} onlyActive />
     </>
   );

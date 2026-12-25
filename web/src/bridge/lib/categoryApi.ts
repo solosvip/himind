@@ -9,9 +9,13 @@ import {
   parseCategories,
   parseCategory,
   parseRemoved,
+  parseShelf,
   REMOVE_PATH,
   RENAME_PATH,
+  SHELF_PATH,
+  SHELVE_PATH,
   type Category,
+  type ShelvedCategory,
 } from './categoryProtocol';
 import { parseMarked } from './markProtocol';
 import type { Result } from './shell';
@@ -31,6 +35,12 @@ export interface CategoryApi {
   setNote(id: number, note: string | null): Promise<Result<Category>>;
   /** 删掉一个：里面的收藏不删；回原来在里面的那几条（后台也会说它们变了）。children 是连子分类一起删，不然子分类升到最上层 */
   remove(id: number, children?: boolean): Promise<Result<Undoable<number[]>>>;
+  /** 停用一个，连子分类一起：里面的搬到 to，null 是尚未归类。回原来在里面的那几条 */
+  shelve(id: number, to: number | null): Promise<Result<Undoable<number[]>>>;
+  /** 停用着的，后停的在前 */
+  shelf(): Promise<Result<ShelvedCategory[]>>;
+  /** 重新启用；id 是 ShelvedCategory 的 */
+  unshelve(id: number): Promise<Result<Category>>;
   /** 照 ids 的顺序排（要正好是现在的全部分类），回排好的 */
   order(ids: number[]): Promise<Result<Category[]>>;
   /** 挪到 parent 下面；null 是挪回最上层。回挪好的全部 */
@@ -50,6 +60,9 @@ export function categoryApi({ get, send }: {
     setIcon: (id, icon) => send('POST', ICON_PATH, { id, icon }, parseCategory, '分类'),
     setNote: (id, note) => send('POST', NOTE_PATH, { id, note }, parseCategory, '分类'),
     remove: (id, children) => send('POST', REMOVE_PATH, { id, children }, undoable(parseRemoved), '分类'),
+    shelve: (id, to) => send('POST', SHELVE_PATH, { id, to: to ?? undefined }, undoable(parseRemoved), '分类'),
+    shelf: () => get(SHELF_PATH, [], parseShelf, '停用的分类'),
+    unshelve: (id) => send('POST', SHELF_PATH, { id }, parseCategory, '分类'),
     order: (ids) => send('POST', ORDER_PATH, { ids }, parseCategories, '分类'),
     move: (id, parent) => send('POST', MOVE_PATH, { id, parent }, parseCategories, '分类'),
     file: (ids, category, add) => send('POST', FILE_PATH, { ids, category, add }, undoable(parseMarked), '分类'),

@@ -73,6 +73,7 @@ export function ScopeColumn(props: ScopeColumnProps) {
         { label: '分类说明', icon: 'info', onSelect: () => openNotePanel(row, { category, onSave: (note) => categories.setNote(category.id, note) }) },
         ...placing(category),
         { kind: 'separator' },
+        ...shelving(category),
         removing(category),
       ],
       { align: 'end' },
@@ -95,6 +96,20 @@ export function ScopeColumn(props: ScopeColumnProps) {
     }
     const top: MenuEntry = { label: '最上层', icon: 'stack', onSelect: () => void categories.moveUnder(category.id, null) };
     return [{ label: '移到', icon: 'arrowRight', submenu: homes.length ? [top, { kind: 'separator' }, ...homes] : [top] }];
+  };
+
+  /** 停用（GitHub 的分类才有，GitHub这条线第 17 张）：里面有项目的，下一级里选搬到哪个分类；停用的在设置「GitHub」里再启用 */
+  const shelving = (category: Category): MenuEntry[] => {
+    if (category.source !== 'github') return [];
+    const gone = [category.id, ...childIds(category.id, tree)], n = counts.get(category.id) ?? 0;
+    const shelve = (to: Category | null) =>
+      void categories.shelve(category, to).then((had) => had && gone.some((id) => id === categoryOf(page)) && go(to ? categoryPage(page.source, to.id) : all));
+    const entry = { label: '停用分类', icon: 'archive' } as const;
+    if (!n) return [{ ...entry, onSelect: () => shelve(null) }];
+    const homes: MenuEntry[] = tree.filter((one) => !gone.includes(one.id))
+      .map((one) => ({ label: categories.pathOf(one), icon: categoryIcon(one), onSelect: () => shelve(one) }));
+    const loose: MenuEntry = { label: UNSORTED, icon: 'inbox', onSelect: () => shelve(null) };
+    return [{ ...entry, submenu: [{ kind: 'heading', label: `将 ${n} 个项目移到` }, ...homes, ...(homes.length ? [{ kind: 'separator' } as const] : []), loose] }];
   };
 
   const removing = (category: Category): MenuEntry => {

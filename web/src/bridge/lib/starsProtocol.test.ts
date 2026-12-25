@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
 import { createShell, type Transport } from './shell';
-import { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY, parseStars, STARS_PATHS } from './starsProtocol';
+import { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY, parseStarLog, parseStars, STARS_PATHS } from './starsProtocol';
 
 const BARE = { stage: 'off', on: false, has_key: false, left: 0, skipped: 0, got: 0, looking: false };
 
@@ -25,7 +25,19 @@ describe('GitHub 星标', () => {
     expect(parseStars({ ...samples.githubStars, total: '128' })).toBeNull();
   });
 
-  test('网页发的七条和样例一样（编号是发的第几条，不比）', () => {
+  test('同步记录：收下的、归档的、没收成的都读得懂，没写原因的是 null；读不懂的整个不认', () => {
+    const looked = new Date('2026-11-19T02:00:00Z');
+    expect(parseStarLog(samples.githubStarLog)).toEqual([
+      { kind: 'failed', name: 'made-up/lamp-9', at: new Date('2026-11-19T03:20:00Z'), problem: '项目已删除或转为私有' },
+      { kind: 'saved', name: 'made-up/lamp', at: looked, problem: null },
+      { kind: 'archived', name: 'made-up/kettle', at: looked, problem: null },
+    ]);
+    const [entry] = samples.githubStarLog.entries;
+    for (const wrong of [{ kind: 'lost' }, { at: '昨天' }, { name: 3 }, { problem: 3 }]) expect(parseStarLog({ entries: [{ ...entry, ...wrong }] })).toBeNull();
+    expect(parseStarLog({})).toBeNull();
+  });
+
+  test('网页发的八条和样例一样（编号是发的第几条，不比）', () => {
     const sent: object[] = [];
     const transport: Transport = { post: (message) => sent.push(message), listen: () => {} };
     const { stars } = createShell(transport);
@@ -36,9 +48,10 @@ describe('GitHub 星标', () => {
     void stars.look();
     void stars.setKey('made_up_read_only_key_0001');
     void stars.remove();
+    void stars.log();
     const web = samples.webToShell;
-    const wanted = [web.requestStars, web.turnStars, web.followStars, web.startStars, web.lookStars, web.setStarsKey, web.removeStars];
-    expect(sent.slice(-7).map((one, at) => ({ ...one, id: wanted[at]!.id }))).toEqual(wanted);
+    const wanted = [web.requestStars, web.turnStars, web.followStars, web.startStars, web.lookStars, web.setStarsKey, web.removeStars, web.requestStarLog];
+    expect(sent.slice(-8).map((one, at) => ({ ...one, id: wanted[at]!.id }))).toEqual(wanted);
     expect([NEW_STARS_KEY, GITHUB_PROFILE_SETTINGS]).toEqual([web.openStarsKey.url, web.openGitHubProfile.url]);
     expect(new Set(wanted.map((one) => one.path))).toEqual(new Set(STARS_PATHS));
   });

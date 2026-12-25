@@ -57,7 +57,7 @@ import Testing
         #expect(WindowAPI.forwarded == Set(["/v1/items", "/v1/items/lookup", "/v1/items/counts", "/v1/items/detail", "/v1/items/paths",
                                                 "/v1/items/article", "/v1/items/note", "/v1/items/media", "/v1/items/mark", "/v1/items/tallies",
                                             "/v1/categories", "/v1/categories/rename", "/v1/categories/icon", "/v1/categories/note", "/v1/categories/delete",
-                                            "/v1/categories/order", "/v1/categories/move", "/v1/items/file",
+                                            "/v1/categories/order", "/v1/categories/move", "/v1/categories/shelve", "/v1/categories/shelf", "/v1/items/file",
                                             "/v1/authors", "/v1/authors/profile", "/v1/authors/pin", "/v1/items/comments/delete",
                                             "/v1/items/trash", "/v1/items/archive", "/v1/items/purge", "/v1/undo"])
             .union(SettingsAPI.paths).union(AIModelAPI.paths).union(TranslateAPI.paths).union(PhoneAPI.paths).union(TelegramAPI.paths).union(BackupAPI.paths)
@@ -71,7 +71,7 @@ import Testing
             .union(["/v1/import/tweets", "/v1/import/tweets/start", "/v1/import/tweets/pause"]).union(BackfillAPI.paths).union(VideoAPI.paths)
             .union(["/v1/items/wechat-video"])
             .union(["/v1/github/stars", "/v1/github/stars/user", "/v1/github/stars/start", "/v1/github/stars/look", "/v1/github/stars/key",
-                    "/v1/github/stars/remove"])
+                    "/v1/github/stars/remove", "/v1/github/stars/log"])
             .union(["/v1/media/state", "/v1/media/download", "/v1/media/remove"])
             .union(["/v1/exports", "/v1/exports/start", "/v1/exports/cancel"])
             .union(["/v1/transcribe/settings", "/v1/transcribe/test", "/v1/items/transcribe", "/v1/items/transcribe/many", "/v1/items/transcribe/tidy"])

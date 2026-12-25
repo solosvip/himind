@@ -53,6 +53,24 @@ extension Library {
         return Undoable(CategoryAPI.Removed(items: had), undo: undoLog.record(.removed(snapshot)))
     }
 
+    /// 停用一个（GitHub这条线第 17 张）：里面的搬到 to，nil 是尚未归类；AI 以后不往里放
+    func shelveCategory(_ id: Int64, to: Int64?) throws -> Undoable<CategoryAPI.Removed> {
+        let (had, step) = try database.categories.shelve(id, to: to, at: now())
+        changes.record(had, content: false)
+        categoriesChanged()
+        return Undoable(CategoryAPI.Removed(items: had), undo: undoLog.record(.shelved(step)))
+    }
+
+    func unshelveCategory(_ id: Int64) throws -> CategoryAPI.Category { try listed { try database.categories.unshelve(id) } }
+
+    func shelvedCategories() throws -> CategoryAPI.Shelf {
+        CategoryAPI.Shelf(shelved: try database.categories.shelf().compactMap { one in
+            guard let at = CoreDatabase.date(from: one.at) else { return nil }
+            let was = one.snapshot
+            return .init(id: one.id, name: was.name, icon: was.icon, note: was.note, source: was.source, children: was.children.map(\.name), at: at)
+        })
+    }
+
     func orderCategories(_ ids: [Int64]) throws -> CategoryAPI.Categories {
         CategoryAPI.Categories(categories: try listed { try database.categories.order(ids) })
     }

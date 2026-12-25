@@ -57,6 +57,7 @@ export function fakeShell() {
     categories: {
       list: () => new Promise(() => {}), create: () => new Promise(() => {}), rename: () => new Promise(() => {}), setIcon: () => new Promise(() => {}),
       setNote: () => new Promise(() => {}),
+      shelve: () => new Promise(() => {}), shelf: () => new Promise(() => {}), unshelve: () => new Promise(() => {}),
       remove: () => new Promise(() => {}), order: () => new Promise(() => {}), move: () => new Promise(() => {}), file: () => new Promise(() => {}),
     },
     authors: { list: () => new Promise(() => {}), profile: () => new Promise(() => {}), pin: () => new Promise(() => {}) },

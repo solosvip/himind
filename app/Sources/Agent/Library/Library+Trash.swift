@@ -73,6 +73,8 @@ extension Library {
             undone = TrashAPI.Undone(changed: had, categories: true)
         case .removed(let snapshot):
             undone = TrashAPI.Undone(changed: try database.categories.restore(snapshot), categories: true)
+        case .shelved(let step):
+            undone = TrashAPI.Undone(changed: try database.categories.undo(step), categories: true)
         case .media(let removal):
             undone = TrashAPI.Undone(changed: try restoreMedia(removal))
         }
