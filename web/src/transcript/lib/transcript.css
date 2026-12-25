@@ -18,6 +18,8 @@
   font: var(--type-caption);
   color: var(--c-text-2);
 }
+/* 「视频 2 没有声音」夹在胶囊中间（Instagram这条线第 07 张）：两边各让开一点，不贴着胶囊 */
+.vt-note[data-file] { padding: 0 var(--sp-6); }
 
 .vt-card {
   flex: 1 0 100%;

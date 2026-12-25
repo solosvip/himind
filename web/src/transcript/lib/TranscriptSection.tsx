@@ -4,9 +4,10 @@
 // 服务没设好、还没转过的不出胶囊，写差什么、带「打开设置」。转不转、点了还没回话由用它的地方交进来（useTranscribeActions）。
 // 文字稿来自平台字幕的（YouTube，YouTube这条线第 05 张；哔哩哔哩，哔哩哔哩这条线第 08 张）有字幕就是字幕；没有字幕的照样出「转写」
 // （没下到本机的先下工具，临时下声音来转）。为什么没有字幕、怎么补上写在下面一行（note），转起来就收掉。
+// 网站说没有声音的（silent，Instagram这条线第 07 张）只写一句，不出胶囊。
 import type { Transcript } from '../../bridge';
 import { Button, StatusDot } from '../../parts';
-import { capLook } from './look';
+import { capLook, silentText } from './look';
 import type { PlayClock } from './playClock';
 import { TranscriptCard } from './TranscriptCard';
 import type { TranscribeActions } from './useTranscribeActions';
@@ -23,13 +24,15 @@ export interface TranscriptSectionProps {
   onSeek(second: number): void;
   /** 还没有文字稿时，胶囊下面多说的一句（没带来平台字幕的原因） */
   note?: string | null;
+  /** 网站说这段视频没有声音 */
+  silent?: boolean;
   /** 视频放到哪：时间线里正在说的那一句亮，视频停在顶上，跟着滚（TranscriptCard） */
   clock?: PlayClock;
   /** 视频在原处放、不停在顶上（Reddit 帖子，Reddit这条线第 02 张）：只亮不跟着滚，和推文的视频一样 */
   inPlace?: boolean;
 }
 
-export function TranscriptSection({ file, transcript, act, onSettings, onSeek, note, clock, inPlace }: TranscriptSectionProps) {
+export function TranscriptSection({ file, transcript, act, onSettings, onSeek, note, silent = false, clock, inPlace }: TranscriptSectionProps) {
   if (transcript?.state === 'done') {
     return (
       <TranscriptCard
@@ -50,14 +53,17 @@ export function TranscriptSection({ file, transcript, act, onSettings, onSeek, n
   }
   const look = capLook(transcript, null);
   const doing = act.busy.has(file);
+  const mute = silent && !transcript;
   const missing = act.unset !== null && !transcript;
   return (
-    <section className="vt-body" aria-label="文字稿" data-transcript={missing ? 'unset' : look.phase}>
+    <section className="vt-body" aria-label="文字稿" data-transcript={mute ? 'silent' : missing ? 'unset' : look.phase}>
       <div className="vt-card-head">
         <h2 className="vt-heading">文字稿</h2>
       </div>
       <div className="vt">
-        {missing ? (
+        {mute ? (
+          <span className="vt-note">{silentText(null)}</span>
+        ) : missing ? (
           <>
             <span className="vt-note">{act.unset}</span>
             {onSettings && (

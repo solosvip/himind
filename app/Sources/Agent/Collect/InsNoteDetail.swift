@@ -7,22 +7,24 @@ extension InsAdapter {
         guard let post = try? InsPost(raw["raw"], allowsLocal: allowsLocal), !post.media.isEmpty else { return nil }
         let names = InsContents.videoNames(post)
         // 单独一段视频和小红书的视频笔记一样停在顶上放；几张里夹着的，翻到那一张在那一格里放（第 03 张）
-        let video = post.isVideo ? names[0].flatMap { clip(post.media[0], $0, lookup) } : nil
+        let video = post.isVideo ? names[0].flatMap { clip(post.media[0], $0, post, lookup) } : nil
         let images = post.media.enumerated().map { index, one in
             var image = lookup.noteImage(url: InsMedia(code: post.code, key: one.key).address, online: one.picture, width: one.width, height: one.height)
             image.state = state(image.state, one.picture, lookup)
-            if !post.isVideo { image.video = names[index].flatMap { clip(one, $0, lookup) } }
+            if !post.isVideo { image.video = names[index].flatMap { clip(one, $0, post, lookup) } }
             return image
         }
         return NoteAPI.Reply(id: id, text: post.text, images: images, comments: post.comments.map { shown($0, lookup) },
                              total: post.comments.isEmpty ? nil : post.commentCount, video: video)
     }
 
-    private func clip(_ one: InsPost.Medium, _ name: String, _ lookup: DetailLookup) -> NoteAPI.Video? {
+    /// 转文字转到哪了照记着的地址查（和 speechVideos、内容.md 同一个）；页面说没有声音的带上，窗口不给「转写」
+    private func clip(_ one: InsPost.Medium, _ name: String, _ post: InsPost, _ lookup: DetailLookup) -> NoteAPI.Video? {
         guard let video = one.video else { return nil }
         let file = lookup.files[name]
         return NoteAPI.Video(src: file?.state == .done ? file?.src ?? video.url : video.url, width: video.width, height: video.height, file: name,
-                             state: state(file?.state ?? .remote, video.url, lookup))
+                             state: state(file?.state ?? .remote, video.url, lookup),
+                             transcript: lookup.transcript(of: InsContents.address(of: one, in: post)), silent: video.silent ? true : nil)
     }
 
     /// 没下到本机、带签名的地址也过期了：当成原网站拿不到了，窗口不再去要，写「未下载，原地址已失效」（第 04 张）

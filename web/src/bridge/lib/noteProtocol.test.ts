@@ -29,6 +29,9 @@ test('Instagram 几张里夹着一段视频（Instagram这条线第 03 张）：
   expect(images?.map((one) => one.video?.file ?? null)).toEqual([null, '3.mp4']);
   expect(images?.[1]).toMatchObject({ file: '2.webp', state: 'done', video: { ...samples.insNote.images[1]?.video, transcript: null } });
   expect(parseNote({ ...samples.insNote, images: [{ ...samples.insNote.images[1], video: { src: 'a' } }] })).toBeNull();
+  // 没有声音的（第 07 张）写着；没写的当有声音（防：读漏了，给一颗转一回败一回的「转写」）
+  expect(images?.[1]?.video?.silent).toBe(true);
+  expect(parseNote(samples.xhsVideoNote)?.video?.silent).toBe(false);
 });
 
 test('哔哩哔哩的专栏（哔哩哔哩这条线第 07 张）：带着图夹在段落中间的正文，里面的地址就是那张图的；动态没有，写坏了读不懂（防：专栏的图全堆到最上面）', () => {
@@ -141,7 +144,7 @@ test('小红书的视频笔记（第 06 张）：那一行当视频笔记画、�
   const src = 'https://sns-bak-v1.xhscdn.com/stream/fake/hevc-720.mp4';
   const transcript = parseTranscript(samples.xhsVideoNote.video.transcript);
   expect(transcript).toMatchObject({ state: 'running', progress: 0.5 });
-  expect(parseNote(samples.xhsVideoNote)?.video).toEqual({ src, width: 720, height: 1280, file: '2.mp4', state: 'remote', transcript });
+  expect(parseNote(samples.xhsVideoNote)?.video).toEqual({ src, width: 720, height: 1280, file: '2.mp4', state: 'remote', transcript, silent: false });
   const { transcript: _, ...fresh } = samples.xhsVideoNote.video;
   expect(parseNote({ ...samples.xhsVideoNote, video: fresh })?.video?.transcript, '没转过：不写，读成 null').toBeNull();
   expect(parseNote(samples.xhsNote)?.video).toBeNull();

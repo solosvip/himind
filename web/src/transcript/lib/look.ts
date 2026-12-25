@@ -26,6 +26,9 @@ export interface CapLook {
   phase: 'none' | Transcript['state'] | 'tidying' | 'translating';
 }
 
+/** 网站说没有声音的视频（Instagram这条线第 07 张）：转不出字，写这一句，不给「转写」；name 同下 */
+export const silentText = (name: string | null): string => (name === null ? '视频中没有声音' : `${name} 没有声音`);
+
 /** name 是「视频 2」，一条里只有一个视频时是 null */
 export function capLook(transcript: Transcript | null, name: string | null): CapLook {
   const named = (state: string) => (name === null ? state : `${name} · ${state}`);

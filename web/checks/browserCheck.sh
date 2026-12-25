@@ -26,7 +26,7 @@
 #     （Reddit这条线第 02～04 张）
 #   douyinPhotos.sh 再打开一遍：抖音的图文作品（视频卡片墙里照视频卡片画、左上角「1/N」、不浮播放圆；点开是图文详情、翻页点抖音红）（抖音这条线第 06 张）
 #   wechatVideoText.sh 再打开一遍：公众号原版下面信息表「视频文字」那一行（转写、看文字稿、点时间在原版里从那一秒放；公众号这条线第 25 张）
-#   livePhoto.sh 再打开一遍：图文详情里的实况图（左上角「实况」标，停上去静音放、点了带声音放、移开和翻走停下；小红书这条线第 07 张）；noteMixed.sh 几张图里夹着视频的（Instagram这条线第 03 张）
+#   livePhoto.sh 再打开一遍：图文详情里的实况图（左上角「实况」标，停上去静音放、点了带声音放、移开和翻走停下；小红书这条线第 07 张）；noteMixed.sh 几张图里夹着视频的（Instagram这条线第 03 张），noteClips.sh 它们的视频文字
 #   noteRestore.sh 再打开一遍：图文详情里「从备份恢复」（打不开的图、视频笔记的视频只在备份里时盖替换图和按钮、居中、点得到、右键多一项；点了几张一起恢复、取回来当场换成图）（待定第 163 张）
 #   stats.sh      再打开一遍：设置的「统计」（收藏各时间段、最近 30 天、各来源、整理、收藏最多的作者，数和假后台对得上、表对齐、没读到写「—」）（统计页第 01 张）
 #   autoFiling.sh 再打开一遍：AI 自动放进分类的（详情胶囊上的小标记、点了确认、移出去；侧栏底部「自动分类失败」）（快速决策和技能第 12 张）
@@ -312,7 +312,7 @@ source $here/lib/checks.zsh
 # 半路加开：HIMIND_WEB_MORE 写着一个文件，那个文件一出现（工具/跑检查.py 在别的几路都跑完、机器空出来时写），
 # 还有没人领的串，就加开浏览器到 HIMIND_WEB_MORE_LANES 个（默认 6）去领；已经在跑的串不动。
 chains=(
-  "compareMain" "partsPage" "partsFloat" "partsFeedback"
+  "compareMain" "partsPage" "partsFloat" "partsFeedback" "noteClips"
   "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
   "backup backupRemote backupSchedule backupDrill backupPassword restore" "shellPage" "settingsPage" "settingsWidths" "shortcuts" "notes"
   "tasks" "knowledgeSave" "knowledgeSettings" "trash" "phone" "githubStars" "higithubImport" "projectIntros" "projectCover" "projectRedraw" "categorySets"

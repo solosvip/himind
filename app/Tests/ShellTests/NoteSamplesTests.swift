@@ -46,10 +46,10 @@ extension WindowMessageSamplesTests {
         #expect(try written(note) == json(sample("xhsNote")))
     }
 
-    @Test("Instagram 几张里夹着一段视频（Instagram这条线第 03 张）：那一张带着放哪个地址、叫什么、下没下，图是它的封面，后台写出来的和样例一样")
+    @Test("Instagram 几张里夹着一段视频（Instagram这条线第 03 张）：那一张带着放哪个地址、叫什么、下没下、有没有声音（第 07 张），图是它的封面，后台写出来的和样例一样")
     func insNote() throws {
         let at = "https://scontent.cdninstagram.com/v/"
-        let clip = NoteAPI.Video(src: at + "fake-2.mp4?oe=6A000000", width: 720, height: 900, file: "3.mp4", state: .pending)
+        let clip = NoteAPI.Video(src: at + "fake-2.mp4?oe=6A000000", width: 720, height: 900, file: "3.mp4", state: .pending, silent: true)
         let note = NoteAPI.Reply(id: 14, text: "港口的清晨。",
                                  images: [.init(src: at + "fake-1.jpg?oe=6A000000", width: 1080, height: 1350, file: "1.webp", state: .remote),
                                           .init(src: "himind://files/item/14/2.webp?v=9", width: 720, height: 900, file: "2.webp", state: .done, video: clip)])

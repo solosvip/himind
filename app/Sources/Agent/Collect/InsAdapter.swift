@@ -34,7 +34,15 @@ struct InsAdapter: SourceAdapter {
     func contents(_ raw: JSONValue, saved: Date, timeZone: TimeZone, annotations: Annotations) throws -> Contents {
         let post = try InsPost(raw["raw"], allowsLocal: allowsLocal)
         guard !post.media.isEmpty else { throw Rejection.badRequest("这条 Instagram 帖子的原始数据里没有图片和视频") }
-        return InsContents.render(post, saved: saved, timeZone: timeZone)
+        return InsContents.render(post, saved: saved, timeZone: timeZone, annotations: annotations)
+    }
+
+    /// 能转文字的视频（第 07 张）：短视频那一段，几张里夹着的每一段；页面说没有声音的不列。记的是不变的地址（InsMedia），
+    /// 没下的临时拿时和下载一样换成带签名的（MediaFetcher），过期了说重新抓取
+    func speechVideos(in raw: JSONValue) -> [SpeechVideo] {
+        guard let post = try? InsPost(raw["raw"], allowsLocal: allowsLocal) else { return [] }
+        let about = TranscriptTidier.Post(author: post.byline, text: post.text, title: nil, place: .ins)
+        return post.media.filter { $0.video?.silent == false }.map { SpeechVideo(url: InsContents.address(of: $0, in: post), post: about) }
     }
 
     func authorURL(id: String, handle: String) -> String { InsPost.host + "/" + handle + "/" }

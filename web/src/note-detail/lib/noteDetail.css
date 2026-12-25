@@ -191,6 +191,8 @@
    分区小标题全应用一种（和推文详情的「评论区」一样） */
 /* 视频笔记的文字稿（小红书这条线第 08 张）：和评论区一样离上面 32，和抖音的视频详情一样 */
 .note-trans { margin-top: var(--sp-32); }
+/* 夹着的视频的「视频文字」那一行（Instagram这条线第 07 张）：离上面 16，和推文串下面那一行一样 */
+.note-side > .item-info { margin-top: var(--sp-16); }
 .note-cmts { margin-top: var(--sp-32); }
 .note-cmts-top { display: flex; align-items: baseline; gap: var(--sp-8); margin-bottom: var(--sp-4); }
 .note-cmts-h { margin: 0; font: var(--type-body-strong); color: var(--c-text); }
