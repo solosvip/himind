@@ -240,5 +240,22 @@ extension CoreDatabase {
         ALTER TABLE github_stars ADD COLUMN settled_at TEXT;
         UPDATE github_stars SET settled_at = seen_at WHERE state = 'got';
         """,
+        // 知识库第 07 张（v0.4.823）：用户标了「不给其他 AI 看」的收藏（ReaderGate 照它挡）。kb_items 跟着记一份：
+        // 收藏彻底删掉以后，知识库里引自它的照样挡；同一条再收进来，也照原来的挡
+        """
+        ALTER TABLE items ADD COLUMN withheld INTEGER NOT NULL DEFAULT 0 CHECK (withheld IN (0, 1));
+        CREATE INDEX items_withheld ON items(id) WHERE withheld = 1;
+        ALTER TABLE kb_items ADD COLUMN withheld INTEGER NOT NULL DEFAULT 0 CHECK (withheld IN (0, 1));
+        CREATE INDEX kb_items_withheld ON kb_items(id) WHERE withheld = 1;
+        CREATE TRIGGER items_withheld_changed AFTER UPDATE OF withheld ON items BEGIN
+          UPDATE kb_items SET withheld = new.withheld WHERE item_id = new.id;
+        END;
+        CREATE TRIGGER kb_items_enrolled AFTER INSERT ON kb_items WHEN new.item_id IS NOT NULL BEGIN
+          UPDATE kb_items SET withheld = (SELECT withheld FROM items WHERE id = new.item_id) WHERE id = new.id;
+        END;
+        CREATE TRIGGER kb_items_withheld_back AFTER UPDATE OF item_id ON kb_items WHEN new.item_id IS NOT NULL AND new.withheld = 1 BEGIN
+          UPDATE items SET withheld = 1 WHERE id = new.item_id;
+        END;
+        """,
     ]
 }

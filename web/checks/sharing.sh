@@ -1,5 +1,6 @@
 # 网页检查：设置「给其他 AI 用」（本地模型共享第 03 张；browserCheck.sh 拼进来跑，自己开页，用 open_settings_page 装的 $T）。
-# 看：默认关着只有一个开关；打开后多出接口地址、添加程序；添程序起名字、↩ 等于点「添加」，添好了同一个窗口列出接口地址、密钥和每个能用的模型
+# 「收藏和知识库」（知识库第 07 张，假后台 fakeReading.ts）：一个开关，打开后能复制接入说明。
+# 「本地模型」：默认关着只有一个开关；打开后多出接口地址、添加程序；添程序起名字、↩ 等于点「添加」，添好了同一个窗口列出接口地址、密钥和每个能用的模型
 # （前面写它是干什么的），「全部复制」一次复制这几样；程序一行写用过没有、「复制接入信息」问后台要了密钥再一次复制地址、密钥、模型名，
 # 「管理」里「查看接入信息」打开同一屏、删除先问一句；端口被占红字；后台没开点不了。
 # 假后台在 fakeSharing.ts。每个 ✓ 后面写着它防什么问题。
@@ -10,7 +11,7 @@ S=window.__fakeShell.local.sharing
 ab eval "Object.assign(window.__fakeShell.local.models.semantic, { state: 'ready', on: true })" >/dev/null
 ab eval "window.__share = (() => {
   const \$ = (s, r = document) => r.querySelector(s), \$\$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const group = () => \$('.settings [data-group=\"给本机其他程序用\"]');
+  const group = () => \$('.settings [data-group=\"本地模型\"]');
   const rows = () => \$\$('[data-row]', group()).map((r) => r.dataset.row);
   const row = (name) => \$('[data-row=\"' + name + '\"]', group());
   const desc = (name) => \$('.set-desc', row(name))?.textContent ?? null;
@@ -35,9 +36,42 @@ H=window.__share
 ab eval "$T.\$('[data-foot=settings]').click()" >/dev/null
 ab eval "$T.tab('给其他 AI 用').click()" >/dev/null
 
-# —— 默认关着
-expect "「给其他 AI 用」页只有「给本机其他程序用」这一组，关着只有一个开关（防：一进来就把地址、密钥摆出来）" \
-  "!!$H.group() && $T.\$\$('.settings [data-group]').indexOf($H.group()) === 0 && $T.\$\$('.settings [data-group]').length === 1 && \
+# —— 收藏和知识库（知识库第 07 张）：第一组，默认关着
+ab eval "window.__read = (() => {
+  const group = () => document.querySelector('.settings [data-group=\"收藏和知识库\"]');
+  const row = (name) => group()?.querySelector('[data-row=\"' + name + '\"]');
+  const rows = () => [...group().querySelectorAll('[data-row]')].map((one) => one.dataset.row).join();
+  const desc = (name) => row(name)?.querySelector('.set-desc')?.textContent ?? null;
+  const toggle = () => row('查阅')?.querySelector('[role=switch]');
+  const copy = () => row('接入说明')?.querySelector('button');
+  const sent = (path) => window.__fakeShell.sent.filter((one) => one.path === path);
+  return { group, row, rows, desc, toggle, copy, sent };
+})()" >/dev/null
+Q=window.__read
+G=window.__fakeShell.local.reading
+expect "「收藏和知识库」是第一组，默认关着，只有一个开关，说关了会怎样（防：没点过头就给看了）" \
+  "$T.\$\$('.settings [data-group]').indexOf($Q.group()) === 0 && $Q.rows() === '查阅' && $Q.toggle().getAttribute('aria-checked') === 'false' && \
+  $Q.desc('查阅') === '关闭时，其他 AI 无法查阅任何内容'"
+ab eval "$Q.toggle().click()" >/dev/null
+expect "打开：发给后台 on，多出「接入说明」，说只能看不能改" \
+  "$Q.sent('/v1/reading/change').at(-1)?.body === JSON.stringify({ on: true }) && $Q.rows() === '查阅,接入说明' && $Q.desc('查阅') === '可以搜索和阅读，不能修改或删除'"
+check "没点「复制」前没问后台要说明，页上也不露出密钥（防：截图、路过的人看见）" "$Q.sent('/v1/reading/guide').length === 0 && !$Q.group().textContent.includes('hm-')"
+ab eval "$Q.copy().click()" >/dev/null
+expect "点「复制」：问后台要了说明，剪贴板里就是那一段，提示已复制" "$H.copies().at(-1) === $G.guide && $H.toast() === '已复制接入说明'"
+ab eval "$G.error = '端口 17862 被别的程序占着'; $Q.toggle().click()" >/dev/null
+expect "关掉：接入说明收起来（检查自己的准备：关上了）" "$Q.rows() === '查阅' && $G.on === false && !$Q.toggle().disabled"
+ab eval "$Q.toggle().click()" >/dev/null
+expect "端口被占：开关下面红字（防：开着却连不上，没人知道为什么）" \
+  "$Q.desc('查阅') === '服务端口已被其他程序占用，暂时无法连接' && getComputedStyle($Q.row('查阅').querySelector('[data-tone=error]')).color === $T.color('--c-danger-text')"
+ab eval "window.__fakeShell.setOnline(false)" >/dev/null
+expect "后台没开：开关、复制都点不了，样子照上次的画" "$Q.toggle().disabled && $Q.copy().disabled && $Q.rows() === '查阅,接入说明'"
+ab eval "window.__fakeShell.setOnline(true)" >/dev/null
+expect "后台回来了又能点" "!$Q.toggle().disabled && !$Q.copy().disabled"
+ab eval "$G.error = null" >/dev/null
+
+# —— 本地模型：默认关着
+expect "「给其他 AI 用」页第二组是「本地模型」，关着只有一个开关（防：一进来就把地址、密钥摆出来）" \
+  "!!$H.group() && $T.\$\$('.settings [data-group]').indexOf($H.group()) === 1 && $T.\$\$('.settings [data-group]').length === 2 && \
   JSON.stringify($H.rows()) === JSON.stringify(['共享']) && $H.toggle()?.getAttribute('aria-checked') === 'false'"
 check "关着时说关了会怎样" "$H.desc('共享') === '关闭时，其他程序无法使用本地模型'"
 

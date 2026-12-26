@@ -1,0 +1,61 @@
+import Foundation
+
+// 给其他 AI 看收藏和知识库的那扇门（知识库第 07 张）：照 MCP 的写法收发，挂在共享端口（17862）的 /mcp 上，
+// Claude Code、Codex 填一个网址和一把密钥就能接上，himind 窗口关着也在（docs/adr/0013）。
+// 一问一答都是一份 JSON（JSON-RPC）：不推东西、不记会话，GET 回 405（照规矩，不开推送的就这么回）。
+// 认钥匙、看开没开在 SharingServer；这里只管协议，有哪几个工具、各回什么在 ReaderTools。
+struct MCPDoor: Sendable {
+    static let path = "/mcp"
+    /// 认得的几版协议，新的在前。对方要的不在里面时回最新的这一版，由它决定接不接
+    static let versions = ["2025-11-25", "2025-06-18", "2025-03-26"]
+
+    let tools: ReaderTools
+
+    /// 回话，和这一回算不算用了一次（连上、问有哪些工具不算）
+    func answer(_ request: Request) async -> (response: Response, used: Bool) {
+        guard request.method == "POST" else {
+            var refused = OpenAIReply.error("这个地址只收 POST", status: 405)
+            refused.headers.append(("Allow", "POST"))
+            return (refused, false)
+        }
+        guard let asked = try? JSONValue.parse(request.body), let method = asked["method"].string else {
+            return (Self.failed(.null, code: -32600, "正文要写一份 JSON-RPC 的请求"), false)
+        }
+        // 没有编号的是通知（「我连好了」「刚才那件不要了」），收下就行
+        let id = asked["id"]
+        guard id != .null else { return (Response(status: 202), false) }
+        switch method {
+        case "initialize": return (Self.done(id, hello(asked["params"]["protocolVersion"].string)), false)
+        case "ping": return (Self.done(id, .object([:])), false)
+        case "tools/list": return (Self.done(id, .object(["tools": .array(ReaderTools.all.map(\.described))])), false)
+        case "tools/call":
+            guard let tool = asked["params"]["name"].string.flatMap(ReaderTools.Tool.init(rawValue:)) else {
+                return (Self.failed(id, code: -32602, "没有这个工具"), false)
+            }
+            let said = await tools.run(tool, asked["params"]["arguments"])
+            let content = JSONValue.object(["type": .string("text"), "text": .string(said.text)])
+            return (Self.done(id, .object(["content": .array([content]), "isError": .bool(said.failed)])), true)
+        default: return (Self.failed(id, code: -32601, "himind 没有 \(method)"), false)
+        }
+    }
+
+    private func hello(_ wanted: String?) -> JSONValue {
+        let version = wanted.flatMap { Self.versions.contains($0) ? $0 : nil } ?? Self.versions[0]
+        return .object([
+            "protocolVersion": .string(version),
+            "capabilities": .object(["tools": .object([:])]),
+            "serverInfo": .object(["name": .string("himind"), "version": .string(Self.appVersion)]),
+            "instructions": .string(ReaderTools.guide),
+        ])
+    }
+
+    private static var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
+
+    private static func done(_ id: JSONValue, _ result: JSONValue) -> Response {
+        .json(.object(["jsonrpc": .string("2.0"), "id": id, "result": result]))
+    }
+
+    private static func failed(_ id: JSONValue, code: Int64, _ message: String) -> Response {
+        .json(.object(["jsonrpc": .string("2.0"), "id": id, "error": .object(["code": .int(code), "message": .string(message)])]))
+    }
+}

@@ -73,9 +73,9 @@ third="$R.ids()[2]"
 ab eval "window.__third = $third; window.__star0 = $R.item($R.ids()[0]).starred; window.__star3 = $R.item(window.__third).starred; $R.right($R.rowOf(window.__third))" >/dev/null
 # 下载、删除已下载的那一两项照这一条下没下写（mediaFiles.sh 查），这里比菜单时先拿掉
 ab eval "window.__noFiles = (names) => names.filter((name) => !/^(下载|删除|正在下载)/.test(name)); true" >/dev/null
-expect "右键没选中的那条：菜单里有打开、原帖、作者页、已读、标星、放进分类、存到知识库、复制路径给 AI、导出，隔开是移到废纸篓" \
+expect "右键没选中的那条：菜单里有打开、原帖、作者页、已读、标星、放进分类、存到知识库、复制路径给 AI、导出、不给其他 AI 看，隔开是移到废纸篓" \
   "JSON.stringify(window.__noFiles($R.menu())) === JSON.stringify(['打开', '在浏览器打开原帖', '打开作者页', \
-    $R.item(window.__third).read ? '标为未读' : '标为已读', window.__star3 ? '取消标星' : '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '移到废纸篓'])"
+    $R.item(window.__third).read ? '标为未读' : '标为已读', window.__star3 ? '取消标星' : '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '不给其他 AI 看', '移到废纸篓'])"
 check "右键的那条外面一圈强调色的框，不变成选中的灰块；原来选中的不变（和访达、邮件一样）" "$R.rowOf(window.__third).hasAttribute('data-context') && /\\b2px\\b/.test($R.ring($R.rowOf(window.__third))) && !$R.rowOf(window.__third).hasAttribute('data-selected') && $R.opened() === $R.ids()[0]"
 ab eval "$R.right($R.rowOf(window.__third))" >/dev/null
 expect "同一条再点一次右键：框还在，菜单只有一个" "$R.rowOf(window.__third).hasAttribute('data-context') && document.querySelectorAll('.menu').length === 1"
@@ -97,10 +97,23 @@ expect "这一行滚到中间、停稳了" "(() => { const y = Math.round($S.box
 ab eval "$R.rowOf(window.__third).querySelector('.item-row-menu').click()" >/dev/null
 expect "行上的「更多」：和右键同一份菜单，开在按钮底下" \
   "JSON.stringify(window.__noFiles($R.menu())) === JSON.stringify(['打开', '在浏览器打开原帖', '打开作者页', \
-    $R.item(window.__third).read ? '标为未读' : '标为已读', $R.item(window.__third).starred ? '取消标星' : '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '移到废纸篓']) \
+    $R.item(window.__third).read ? '标为未读' : '标为已读', $R.item(window.__third).starred ? '取消标星' : '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '不给其他 AI 看', '移到废纸篓']) \
   && $S.box($S.\$('.menu')).top >= $S.box($R.rowOf(window.__third).querySelector('.item-row-menu')).bottom"
 ab eval "$R.pick('打开')" >/dev/null
 expect "菜单里点「打开」：详情换成这一条" "$R.opened() === window.__third && $S.\$('.detail-pane .tb-h-name')?.textContent === $R.item(window.__third).author_name"
+
+# —— 不给其他 AI 看（知识库第 07 张）：行上看不出变化，说一声；再打开菜单写「允许」；⌘Z 改回来
+ab eval "$R.right($R.rowOf(window.__third))" >/dev/null
+expect "右键又开了（检查自己的准备）" "$R.menu().includes('不给其他 AI 看')"
+ab eval "$R.pick('不给其他 AI 看')" >/dev/null
+expect "点「不给其他 AI 看」：标上了，提示一声（防：点了没动静，不知道挡没挡住）" \
+  "$R.item(window.__third).withheld === true && [...document.querySelectorAll('.toast-message')].at(-1)?.textContent === '其他 AI 将无法查阅此内容'"
+ab eval "$R.right($R.rowOf(window.__third))" >/dev/null
+expect "再右键：换成「允许其他 AI 看」（防：看不出这一条挡没挡）" "$R.menu().includes('允许其他 AI 看') && !$R.menu().includes('不给其他 AI 看')"
+ab press Escape >/dev/null
+expect "菜单关上" "$R.menu().length === 0"
+ab press Meta+z >/dev/null
+expect "⌘Z：又给看了" "($R.item(window.__third).withheld ?? false) === false"
 
 # —— 详情工具栏上的星星、S 和 U 键：标选中的那条
 dstar="$S.\$('.detail-pane [data-act=\"star\"]')"

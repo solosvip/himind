@@ -15,6 +15,7 @@ import { useFirstLook } from './firstLook';
 import { GitHubTab } from './GitHubTab';
 import { LibraryTab } from './LibraryTab';
 import { ModelsTab } from './ModelsTab';
+import { ReadersGroup } from './ReadersGroup';
 import { SharingGroup } from './SharingGroup';
 import { ShortcutsTab } from './ShortcutsTab';
 import { StatsTab } from './StatsTab';
@@ -49,7 +50,12 @@ export function SettingsPage({ shell, tab, page, online }: { shell: WindowShell;
       {tab.name === '知识库' && <KnowledgeTab shell={shell} online={online} />}
       {tab.name === 'GitHub' && <GitHubTab shell={shell} online={online} />}
       {tab.name === '模型' && <ModelsTab shell={shell} online={online} />}
-      {tab.name === '给其他 AI 用' && <SharingGroup shell={shell} online={online} />}
+      {tab.name === '给其他 AI 用' && (
+        <>
+          <ReadersGroup shell={shell} online={online} />
+          <SharingGroup shell={shell} online={online} />
+        </>
+      )}
       {tab.name === '统计' && <StatsTab shell={shell} online={online} />}
       {tab.name === '资料库' && <LibraryTab shell={shell} online={online} />}
       {tab.name === '备份' && <BackupTab shell={shell} online={online} />}

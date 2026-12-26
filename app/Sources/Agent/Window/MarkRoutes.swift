@@ -24,10 +24,10 @@ struct MarkRoutes: Sendable {
         }
     }
 
-    /// 正文：ids 是 1～maxIds 个收藏的编号，read、starred 至少写一样，quiet 可写（不记撤销）；多写了别的、类型不对都拒收（免得写错了名字以为标上了）
+    /// 正文：ids 是 1～maxIds 个收藏的编号，read、starred、withheld 至少写一样，quiet 可写（不记撤销）；多写了别的、类型不对都拒收（免得写错了名字以为标上了）
     private static func mark(_ body: Data) throws(Rejection) -> MarkAPI.Mark {
         guard let value = try? JSONValue.parse(body), case .object(let fields) = value else { throw .badRequest("要标的不是合法的 JSON") }
-        let known: Set<String> = ["ids", "read", "starred", "quiet"]
+        let known: Set<String> = ["ids", "read", "starred", "withheld", "quiet"]
         if let unknown = fields.keys.sorted().first(where: { !known.contains($0) }) { throw .badRequest("不认识的标记：\(unknown)") }
         let message = "ids 要 1～\(MarkAPI.maxIds) 个收藏的编号"
         guard case .array(let list)? = fields["ids"], (1...MarkAPI.maxIds).contains(list.count) else { throw .badRequest(message) }
@@ -41,8 +41,9 @@ struct MarkRoutes: Sendable {
             guard case .bool(let value) = field else { throw .badRequest("\(name) 要写 true 或 false") }
             return value
         }
-        let mark = MarkAPI.Mark(ids: ids, read: try flag("read"), starred: try flag("starred"), quiet: try flag("quiet"))
-        guard mark.read != nil || mark.starred != nil else { throw .badRequest("read、starred 至少写一样") }
+        let mark = MarkAPI.Mark(ids: ids, read: try flag("read"), starred: try flag("starred"), withheld: try flag("withheld"),
+                                quiet: try flag("quiet"))
+        guard mark.read != nil || mark.starred != nil || mark.withheld != nil else { throw .badRequest("read、starred、withheld 至少写一样") }
         return mark
     }
 }

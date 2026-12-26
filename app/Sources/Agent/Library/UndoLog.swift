@@ -6,8 +6,8 @@ import Shared
 // 彻底删除了的那几条从记录里拿掉（forget）：核心库的编号可能被新存的那条再用上，撤销不能改到它头上。
 struct UndoLog {
     enum Step: Sendable, Equatable {
-        /// 标星、标读：这几条原来的样子，当时动的是哪一样
-        case marks([Int64: ItemMarks.State], read: Bool, starred: Bool)
+        /// 标星、标读、给不给其他 AI 看：这几条原来的样子，当时动的是哪一样
+        case marks([Int64: ItemMarks.State], read: Bool, starred: Bool, withheld: Bool = false)
         /// 放进废纸篓、归档、放回：这几条原来的样子
         case trash([Int64: ItemTrash.State])
         /// 放进了一个分类：撤的时候拿出来
@@ -32,9 +32,9 @@ struct UndoLog {
         /// 拿掉这几条以后还剩什么；只跟这几条有关、拿光了的是 nil
         func without(_ gone: Set<Int64>) -> Step? {
             switch self {
-            case .marks(let states, let read, let starred):
+            case .marks(let states, let read, let starred, let withheld):
                 let left = states.filter { !gone.contains($0.key) }
-                return left.isEmpty ? nil : .marks(left, read: read, starred: starred)
+                return left.isEmpty ? nil : .marks(left, read: read, starred: starred, withheld: withheld)
             case .trash(let before):
                 let left = before.filter { !gone.contains($0.key) }
                 return left.isEmpty ? nil : .trash(left)

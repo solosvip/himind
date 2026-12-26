@@ -1,4 +1,4 @@
-// 设置「模型」里「给本机其他程序用」那几条路和回话的格式（本地模型共享第 03 张，docs/adr/0018），照后台的 app/Sources/Shared/ModelSharingAPI.swift 写；
+// 设置「给其他 AI 用」里「本地模型」那几条路和回话的格式（本地模型共享第 03 张，docs/adr/0018），照后台的 app/Sources/Shared/ModelSharingAPI.swift 写；
 // 样例在 app/Tests/Samples/WindowMessages.json 的 sharing、sharingAdded、programKey。程序的密钥只在添的那一回、点「复制密钥」时回给网页，网页不存。
 import { isCount, isFields } from './protocol';
 

@@ -6,7 +6,7 @@ import Foundation
 // 列表、时间轴按这几件事筛（WindowAPI.Filter）；侧栏和筛选旁边的条数问 tallies。
 // 网页那边照同一份格式写（web/src/bridge），样例在 app/Tests/Samples/WindowMessages.json，三边的小测试照它核对。
 public enum MarkAPI {
-    /// POST 标几条：正文是 Mark（read、starred 至少写一样），回 Undoable<Marked>。插件重新抓取不碰这两样
+    /// POST 标几条：正文是 Mark（read、starred、withheld 至少写一样），回 Undoable<Marked>。插件重新抓取不碰这几样
     public static let mark = "/v1/items/mark"
     /// GET 各来源各几条：一共、未读、标星（都不算废纸篓里的）、废纸篓里几条，每个分类几条，回 Tallies（侧栏的数字、筛选旁的条数）
     public static let tallies = "/v1/items/tallies"
@@ -21,13 +21,16 @@ public enum MarkAPI {
         public var read: Bool?
         /// true 标星，false 取消；不写不改
         public var starred: Bool?
+        /// true 不给其他 AI 看，false 给看（知识库第 07 张）；不写不改
+        public var withheld: Bool?
         /// true：不记撤销（打开一条自己算读过的）；不写是记
         public var quiet: Bool?
 
-        public init(ids: [Int64], read: Bool? = nil, starred: Bool? = nil, quiet: Bool? = nil) {
+        public init(ids: [Int64], read: Bool? = nil, starred: Bool? = nil, withheld: Bool? = nil, quiet: Bool? = nil) {
             self.ids = ids
             self.read = read
             self.starred = starred
+            self.withheld = withheld
             self.quiet = quiet
         }
     }

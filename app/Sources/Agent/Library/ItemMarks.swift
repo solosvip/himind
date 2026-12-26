@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 // 阅读状态和标星（MarkAPI，第 1 段第 12 张工单）：标几条、数各来源各几条。
-// 只改核心库里的 read_state、starred 两栏；内容.md 不写这些（规格「资料库」），插件重新抓取也不碰（CoreDatabase.refresh）。
+// 只改核心库里的 read_state、starred、withheld（不给其他 AI 看）三栏；内容.md 不写这些（规格「资料库」），插件重新抓取也不碰（CoreDatabase.refresh）。
 // 撤销（第 15 张工单）：标之前先记下这几条原来的样子（states），撤的时候照它改回去（restore）。条数不算废纸篓里的，废纸篓几条另数。
 final class ItemMarks {
     private let database: SQLite
@@ -14,7 +14,7 @@ final class ItemMarks {
     /// 标几条，回真的变了的那几条（本来就是这样的、已经没有了的不算），照问的顺序；一起改，不会改一半
     func mark(_ change: MarkAPI.Mark) throws -> [Int64] {
         let ids = change.ids.reduce(into: [Int64]()) { kept, id in if !kept.contains(id) { kept.append(id) } }
-        guard !ids.isEmpty, change.read != nil || change.starred != nil else { return [] }
+        guard !ids.isEmpty, change.read != nil || change.starred != nil || change.withheld != nil else { return [] }
         return try database.transaction {
             var changed: [Int64] = []
             for id in ids {
@@ -31,6 +31,11 @@ final class ItemMarks {
                     differs.append("starred != ?")
                     values.append(.integer(starred ? 1 : 0))
                 }
+                if let withheld = change.withheld {
+                    sets.append("withheld = ?")
+                    differs.append("withheld != ?")
+                    values.append(.integer(withheld ? 1 : 0))
+                }
                 // 只改不一样的那几条：哪几条真的变了，就看改到了几行
                 try database.execute("UPDATE items SET \(sets.joined(separator: ", ")) WHERE id = ? AND (\(differs.joined(separator: " OR ")))",
                                      values + [.integer(id)] + values)
@@ -40,28 +45,31 @@ final class ItemMarks {
         }
     }
 
-    /// 一条原来的样子：读过没有、标没标星
+    /// 一条原来的样子：读过没有、标没标星、给不给其他 AI 看
     struct State: Equatable, Sendable {
         var read: Bool
         var starred: Bool
+        var withheld = false
     }
 
     /// 这几条现在的样子（已经没有了的不在里面）
     func states(_ ids: [Int64]) throws -> [Int64: State] {
         guard !ids.isEmpty else { return [:] }
         let marks = Array(repeating: "?", count: ids.count).joined(separator: ",")
-        return try database.rows("SELECT id, read_state, starred FROM items WHERE id IN (\(marks))", ids.map { .integer($0) }).reduce(into: [:]) { states, row in
-            if let id = row[0].integer { states[id] = State(read: row[1].text == "read", starred: row[2].integer == 1) }
+        let rows = try database.rows("SELECT id, read_state, starred, withheld FROM items WHERE id IN (\(marks))", ids.map { .integer($0) })
+        return rows.reduce(into: [:]) { states, row in
+            if let id = row[0].integer { states[id] = State(read: row[1].text == "read", starred: row[2].integer == 1, withheld: row[3].integer == 1) }
         }
     }
 
     /// 撤销：照原来的样子改回去（只改当时动过的那一样）；已经没有了的跳过。回改了的那几条
-    func restore(_ states: [Int64: State], read: Bool, starred: Bool) throws -> [Int64] {
+    func restore(_ states: [Int64: State], read: Bool, starred: Bool, withheld: Bool) throws -> [Int64] {
         try database.transaction {
             var changed: [Int64] = []
             for (id, state) in states.sorted(by: { $0.key < $1.key }) {
                 if read { try database.execute("UPDATE items SET read_state = ? WHERE id = ?", [.text(state.read ? "read" : "unread"), .integer(id)]) }
                 if starred { try database.execute("UPDATE items SET starred = ? WHERE id = ?", [.integer(state.starred ? 1 : 0), .integer(id)]) }
+                if withheld { try database.execute("UPDATE items SET withheld = ? WHERE id = ?", [.integer(state.withheld ? 1 : 0), .integer(id)]) }
                 if try database.rows("SELECT changes()")[0][0].integer == 1 { changed.append(id) }
             }
             return changed

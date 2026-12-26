@@ -28,11 +28,13 @@ final class ItemPages {
         var archived: Bool
         /// 搜索：nil 是不搜
         var search: Search?
+        /// 只要能给其他 AI 看的（知识库第 07 张）
+        var open: Bool
         /// 按文件名排（?order=name，文件列表；ItemPages+Names.swift）；不写是按时间
         var byName: Bool
 
         init(source: String?, filter: WindowAPI.Filter? = nil, category: Int64? = nil, unsorted: Bool = false, author: String? = nil, trash: Bool = false,
-             archived: Bool = false, search: Search? = nil, byName: Bool = false) {
+             archived: Bool = false, search: Search? = nil, open: Bool = false, byName: Bool = false) {
             self.source = source
             self.filter = filter
             self.category = category
@@ -41,6 +43,7 @@ final class ItemPages {
             self.trash = trash
             self.archived = archived
             self.search = search
+            self.open = open
             self.byName = byName
         }
 
@@ -48,7 +51,7 @@ final class ItemPages {
         var order: String { author == nil || search != nil ? "saved_at" : "published_at" }
 
         /// 几条能从每 15 分钟的小表加（ItemSlots）：一个来源（或全部）里不在废纸篓的，不挑未读、标星、分类、作者，不搜
-        var tallied: Bool { filter == nil && category == nil && !unsorted && author == nil && !trash && !archived && search == nil }
+        var tallied: Bool { filter == nil && category == nil && !unsorted && author == nil && !trash && !archived && !open && search == nil }
 
         /// 一个分类都没进（尚未归类；侧栏那一行的数 ItemMarks.tallies 也用它）
         static let unsortedSQL = "id NOT IN (SELECT item_id FROM item_categories)"
@@ -62,6 +65,7 @@ final class ItemPages {
             if author != nil { parts.append("author_id = ?") }
             if category != nil { parts.append("id IN (SELECT item_id FROM item_categories WHERE category_id IN (\(ItemCategories.withChildrenSQL)))") }
             if unsorted { parts.append(Self.unsortedSQL) }
+            if open { parts.append("withheld = 0") }
             switch filter {
             case nil: break
             case .unread: parts.append("read_state = 'unread'")
@@ -294,7 +298,7 @@ final class ItemPages {
     func items(_ rest: String, _ values: [SQLite.Value]) throws -> [WindowAPI.Item] {
         let items = try database.rows("""
             SELECT id, source, url, author_handle, COALESCE(lead_translated, lead), saved_at, published_at, needs_completion, read_state, starred, author_id,
-                   trashed_at IS NOT NULL, lead_translated IS NOT NULL, source_id, archived FROM items \(rest)
+                   trashed_at IS NOT NULL, lead_translated IS NOT NULL, source_id, archived, withheld FROM items \(rest)
             """, values).map { row in
             guard let id = row[0].integer, let source = row[1].text, let url = row[2].text, let handle = row[3].text, let lead = row[4].text,
                   let saved = row[5].text.flatMap(CoreDatabase.date(from:)), let published = row[6].text.flatMap(CoreDatabase.date(from:)) else {
@@ -304,6 +308,7 @@ final class ItemPages {
                                       authorId: row[10].text ?? "", needsCompletion: row[7].integer == 1, read: row[8].text == "read",
                                       starred: row[9].integer == 1, trashed: row[11].integer == 1, translated: row[12].integer == 1)
             item.sourceId = row[13].text
+            item.withheld = row[15].integer == 1
             item.archived = row[14].text.flatMap(TrashAPI.Why.init(rawValue:))
             return item
         }

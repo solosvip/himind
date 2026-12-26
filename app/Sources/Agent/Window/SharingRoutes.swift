@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-// 设置「模型」里「给本机其他程序用」那一块的接口（Shared 的 ModelSharingAPI，docs/adr/0018）：网页经外框转过来，带 Origin 的一律不收。
+// 设置「给其他 AI 用」里「本地模型」那一块的接口（Shared 的 ModelSharingAPI，docs/adr/0018）：网页经外框转过来，带 Origin 的一律不收。
 // 看现在什么样；打开关掉、添一个程序（回话里带上新钥匙）、删一个程序；再要一回某个程序的钥匙。
 struct SharingRoutes: Sendable {
     let sharing: ModelSharing
@@ -10,8 +10,22 @@ struct SharingRoutes: Sendable {
     let models: [any SharedModel]
     /// 那个服务没开起来的原因（端口被占）；开着是 nil
     let error: String?
+    /// 同一页上面那一组「收藏和知识库」
+    let reading: ReadingRoutes
+
+    /// port 是给别的程序用的那个服务开在哪个端口：两组的地址都照它写
+    init(sharing: ModelSharing, readers: ModelSharing, port: UInt16, models: [any SharedModel], error: String?) {
+        self.sharing = sharing
+        self.models = models
+        self.error = error
+        address = LocalEndpoint.sharingAddress(port: port)
+        reading = ReadingRoutes(readers: readers, address: LocalEndpoint.readerAddress(port: port), error: error)
+    }
+
+    static let paths = ModelSharingAPI.paths.union(ReadingAPI.paths)
 
     func handle(_ request: Request) async -> Response {
+        if ReadingAPI.paths.contains(request.path) { return await reading.handle(request) }
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
         do {
             switch (request.method, request.path) {
@@ -46,7 +60,7 @@ struct SharingRoutes: Sendable {
             return .rejected(rejection.message, status: rejection.status)
         } catch {
             AgentLog.write("\(request.method) \(request.path) 出错：\(error)")
-            return .rejected("处理「给本机其他程序用」时出错，详细信息已记录在后台日志中", status: 500)
+            return .rejected("处理「给其他 AI 用」时出错，详细信息已记录在后台日志中", status: 500)
         }
     }
 

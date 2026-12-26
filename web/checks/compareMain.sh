@@ -180,7 +180,7 @@ mi_set='const s = document.querySelector(".set-slider .slider-input"); Object.ge
 mi_fire='s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true }));'
 mi_40="document.querySelector(\".set-paper[data-paper=mi]\").click();;(() => { $mi_set $mi_fire })();;document.querySelector(\".sb [data-leave]\").click()"
 full_key='window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", metaKey: true, shiftKey: true, bubbles: true, cancelable: true }))'
-sharing_ready='!!document.querySelector(".settings [data-group=给本机其他程序用] [role=switch]")'
+sharing_ready='!!document.querySelector(".settings [data-group=本地模型] [role=switch]")'
 # 安装插件的引导（插件跟着himind走第 04 张）：插件从没装过，设置「收集」里点进插件那一页、点「安装引导」，再一步步点到第几步；
 # 示意图里一直转的动作截图前取消掉（settle_js），截的是每一步不动时的样子
 guide_never='window.__fakeShell.settings.plugin = { seenAt: null, savedAt: null, bundled: "0.4.6" }'

@@ -51,8 +51,8 @@ extension Library {
         guard let step = undoLog.step(request.undo) else { throw Rejection(status: 410, message: "此操作已撤销，或时间过久无法撤销") }
         let undone: TrashAPI.Undone
         switch step {
-        case .marks(let states, let read, let starred):
-            undone = TrashAPI.Undone(changed: try database.marks.restore(states, read: read, starred: starred))
+        case .marks(let states, let read, let starred, let withheld):
+            undone = TrashAPI.Undone(changed: try database.marks.restore(states, read: read, starred: starred, withheld: withheld))
         case .trash(let before):
             undone = TrashAPI.Undone(changed: try database.trash.restore(before))
             introBell.ring()

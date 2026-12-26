@@ -21,22 +21,23 @@ export function answerMarks(items: readonly WireItem[], all: readonly Category[]
   }
   if (path !== MARK_PATH) return null;
   if (method !== 'POST') return { status: 405, body: { error: `${path} 不收 ${method}` } };
-  let change: { ids?: unknown; read?: unknown; starred?: unknown };
+  let change: { ids?: unknown; read?: unknown; starred?: unknown; withheld?: unknown };
   try {
     change = JSON.parse(body ?? '');
   } catch {
     return { status: 400, body: { error: '要标的不是合法的 JSON' } };
   }
-  const { ids, read, starred } = change;
+  const { ids, read, starred, withheld } = change;
   if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => Number.isInteger(id) && id > 0)) return { status: 400, body: { error: 'ids 要 1～3000 个收藏的编号' } };
-  if (read === undefined && starred === undefined) return { status: 400, body: { error: 'read、starred 至少写一样' } };
-  if ((read !== undefined && typeof read !== 'boolean') || (starred !== undefined && typeof starred !== 'boolean')) return { status: 400, body: { error: '要写 true 或 false' } };
+  if ([read, starred, withheld].every((one) => one === undefined)) return { status: 400, body: { error: 'read、starred、withheld 至少写一样' } };
+  if (![read, starred, withheld].every((one) => one === undefined || typeof one === 'boolean')) return { status: 400, body: { error: '要写 true 或 false' } };
   const asked = [...new Set(ids as number[])];
-  const differs = (item: WireItem) => (read !== undefined && (item.read ?? false) !== read) || (starred !== undefined && (item.starred ?? false) !== starred);
+  // 只留写了的那几样
+  const wanted = Object.fromEntries(Object.entries({ read, starred, withheld }).filter(([, value]) => value !== undefined)) as Partial<WireItem>;
+  const differs = (item: WireItem) =>
+    (['read', 'starred', 'withheld'] as const).some((one) => wanted[one] !== undefined && (item[one] ?? false) !== wanted[one]);
   const changed = asked.filter((id) => items.some((item) => item.id === id && differs(item)));
-  const next = items.map((item) =>
-    changed.includes(item.id) ? { ...item, ...(read === undefined ? {} : { read }), ...(starred === undefined ? {} : { starred }) } : item,
-  );
+  const next = items.map((item) => (changed.includes(item.id) ? { ...item, ...wanted } : item));
   return { status: 200, body: { changed }, items: next, changed };
 }
 

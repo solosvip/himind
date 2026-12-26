@@ -8,6 +8,7 @@ import Shared
 //   GET /v1/models、GET /v1/models/<模型名>：下好、开着的本地模型，多带哪一类、版本、在不在内存里、约占多少内存，向量模型再带维数、最长多少个 token；
 //   POST /v1/embeddings：向量一类（EmbeddingsRoute）；
 //   POST /v1/audio/transcriptions：语音识别一类，交音频文件拿回文字（TranscriptionsRoute，本地模型共享第 04 张）。
+//   POST /mcp：给其他 AI 看收藏和知识库（MCPDoor，知识库第 07 张），密钥另有一份名单，和用模型的不通用。
 // 模型没有、没下载、在 himind 里关着回 404 并说清楚；每回算成了给那个程序记一笔用量。
 final class SharingServer: Sendable {
     /// 一回最多收多大的正文：交音频的最多 maxAudioBytes（约 8 小时的 mp3），别的最多 maxBodyBytes（几十段长文字）
@@ -33,8 +34,8 @@ final class SharingServer: Sendable {
     private let server: HTTPServer
 
     /// 马上占住端口开始听；端口被占着时报错（HTTPServer.Failure）
-    init(port: UInt16, sharing: ModelSharing, models: [any SharedModel]) throws {
-        let router = Router(sharing: sharing, models: models)
+    init(port: UInt16, sharing: ModelSharing, models: [any SharedModel], readers: ModelSharing, door: MCPDoor) throws {
+        let router = Router(sharing: sharing, models: models, readers: readers, door: door)
         server = try HTTPServer(port: port, maxBodyBytes: Self.maxAudioBytes, rules: Self.rules) { request in await router.handle(request) }
         self.port = server.port
         server.start()
@@ -47,10 +48,13 @@ final class SharingServer: Sendable {
     private struct Router: Sendable {
         let sharing: ModelSharing
         let models: [any SharedModel]
+        let readers: ModelSharing
+        let door: MCPDoor
 
         func handle(_ request: Request) async -> Response {
             do {
-                let program = try await admit(request)
+                if request.path == MCPDoor.path { return try await read(request) }
+                let program = try await admit(request, to: sharing, off: .sharingOff)
                 switch (request.method, request.path) {
                 case ("GET", "/v1/models"): return OpenAIReply.encoded(ModelList(data: await listed()))
                 case ("GET", let path) where path.hasPrefix("/v1/models/"):
@@ -84,12 +88,20 @@ final class SharingServer: Sendable {
             }
         }
 
+        /// 其他 AI 看收藏和知识库（知识库第 07 张）：认它自己那份名单里的密钥，看了一回记一笔
+        private func read(_ request: Request) async throws -> Response {
+            let reader = try await admit(request, to: readers, off: .readingOff)
+            let (reply, used) = await door.answer(request)
+            if used { try? await readers.used(reader) }
+            return reply
+        }
+
         /// 认钥匙、看开没开：回是哪个程序
-        private func admit(_ request: Request) async throws -> String {
+        private func admit(_ request: Request, to sharing: ModelSharing, off: OpenAIReply.Failure) async throws -> String {
             let said = request.head.headers["authorization"] ?? ""
             guard said.lowercased().hasPrefix("bearer "), case let key = said.dropFirst("bearer ".count).trimmingCharacters(in: .whitespaces),
                   let program = try await sharing.program(forKey: key) else { throw OpenAIReply.Failure.badKey }
-            guard try await sharing.on else { throw OpenAIReply.Failure.sharingOff }
+            guard try await sharing.on else { throw off }
             return program
         }
 

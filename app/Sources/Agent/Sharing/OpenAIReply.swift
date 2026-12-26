@@ -28,8 +28,10 @@ enum OpenAIReply {
             }
         }
 
-        static let sharingOff = Failure(status: 403, message: "himind 没有打开「给本机其他程序用」：在 himind 的设置「给其他 AI 用」里打开",
+        static let sharingOff = Failure(status: 403, message: "himind 没有允许其他程序使用本地模型：在 himind 的设置「给其他 AI 用」里打开",
                                         type: "permission_error", code: "sharing_off")
+        static let readingOff = Failure(status: 403, message: "himind 没有允许其他 AI 查阅：在 himind 的设置「给其他 AI 用」里打开",
+                                        type: "permission_error", code: "reading_off")
     }
 
     static func error(_ failure: Failure) -> Response {

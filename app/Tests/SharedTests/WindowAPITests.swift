@@ -81,6 +81,7 @@ import Testing
                     "/v1/typeset/styles/default"])
             .union(["/v1/ai/chatgpt", "/v1/ai/chatgpt/sign-in", "/v1/ai/chatgpt/sign-in/cancel", "/v1/ai/chatgpt/sign-out"])
             .union(["/v1/local/sharing", "/v1/local/sharing/change", "/v1/local/sharing/key"])
+            .union(["/v1/reading", "/v1/reading/change", "/v1/reading/guide"])
             .union(["/v1/stats"]).union(["/v1/filing/stuck", "/v1/filing/retry", "/v1/filing/refuse",
                                           "/v1/reasons", "/v1/reasons/rename", "/v1/reasons/remove",
                                           "/v1/reasons/order", "/v1/reasons/mark", "/v1/reasons/filling",

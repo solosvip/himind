@@ -264,10 +264,12 @@ final class CoreDatabase {
                  merging others: [Item] = []) throws -> DownloadRecords.Plan {
         try database.transaction {
             for other in others {
-                // 只合核心库里的记录；目录和里面的文件都保留。任一条被读过、标过星，合并后仍算已读、标星，放进过的分类都留着。
+                // 只合核心库里的记录；目录和里面的文件都保留。任一条被读过、标过星、标过不给其他 AI 看，合并后照旧算，放进过的分类都留着。
                 try database.execute("UPDATE items SET read_state = 'read' WHERE id = ? AND EXISTS (SELECT 1 FROM items WHERE id = ? AND read_state = 'read')",
                                      [.integer(item.id), .integer(other.id)])
                 try database.execute("UPDATE items SET starred = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM items WHERE id = ? AND starred = 1)",
+                                     [.integer(item.id), .integer(other.id)])
+                try database.execute("UPDATE items SET withheld = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM items WHERE id = ? AND withheld = 1)",
                                      [.integer(item.id), .integer(other.id)])
                 try database.execute("INSERT OR IGNORE INTO item_members SELECT ?, member_id FROM item_members WHERE item_id = ?",
                                      [.integer(item.id), .integer(other.id)])

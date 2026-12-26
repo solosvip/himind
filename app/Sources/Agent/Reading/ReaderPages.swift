@@ -1,0 +1,140 @@
+import Foundation
+import Shared
+
+// 给其他 AI 看的字（知识库第 07 张）：搜到了什么、一个主题、一个条目、知识树，都写成 MD。
+// 每句说法带标记、凭什么、谁在哪天说的和网址，对方转述时有得可说。
+enum ReaderPages {
+    /// 搜到的一条收藏，和搜到的那一段
+    struct Kept: Sendable {
+        var item: WindowAPI.Item
+        var passage: String?
+    }
+
+    /// 搜到的那一段、没有那一段时的正文开头，最多几个字
+    private static let brief = 300
+
+    static func name(_ mark: Knowledge.Mark) -> String { KnowledgeEditing.marks[mark] ?? "" }
+
+    // MARK: - 搜到的
+
+    static func found(_ kept: [Kept], _ known: Knowledge.Found?, timeZone: TimeZone, source: (String) -> String) -> String {
+        var parts: [String] = []
+        if let known, !(known.topics.isEmpty && known.entries.isEmpty && known.claims.isEmpty) { parts.append(notes(known)) }
+        if !kept.isEmpty {
+            parts.append("## 收藏\n\n" + kept.map { line($0, timeZone, source) }.joined(separator: "\n\n"))
+        }
+        return parts.isEmpty ? "没有找到。换一种说法再找一次；还是没有，就告诉用户库里没有。" : parts.joined(separator: "\n\n")
+    }
+
+    private static func notes(_ known: Knowledge.Found) -> String {
+        var lines = ["## 知识库"]
+        let topics = known.topics.prefix(ReaderTools.notes).map { one in
+            "- \(one.name)（\((one.path.map(\.name)).joined(separator: " › "))）\(one.line.map { "：" + $0 } ?? "")　编号 \(one.id)"
+        }
+        if !topics.isEmpty { lines += ["", "主题："] + topics }
+        let claims = known.claims.prefix(ReaderTools.notes).map { "- 〔\(name($0.mark))〕\($0.text)　在主题「\($0.topic.name)」，编号 \($0.topic.id)" }
+        if !claims.isEmpty { lines += ["", "说法："] + claims }
+        let entries = known.entries.prefix(ReaderTools.notes).map { "- \($0.title)（\($0.direction.name)）：\($0.summary)　编号 \($0.id)" }
+        if !entries.isEmpty { lines += ["", "条目："] + entries }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func line(_ kept: Kept, _ timeZone: TimeZone, _ source: (String) -> String) -> String {
+        let item = kept.item
+        let title = item.lead.split(separator: "\n").first.map { String($0.prefix(80)) } ?? "没有标题"
+        let passage = flat(kept.passage ?? item.summary ?? item.lead)
+        var lines = ["### \(title)", facts([source(item.source), item.authorName, "发布 " + LocalTime.day(item.publishedAt, timeZone),
+                                             "存于 " + LocalTime.day(item.savedAt, timeZone)])]
+        if !passage.isEmpty, passage != title { lines.append(passage) }
+        lines.append(item.url)
+        lines.append(item.sourceId.map { "编号 \(item.source)/\($0)" } ?? "（只存了链接，还没有内容）")
+        return lines.joined(separator: "\n")
+    }
+
+    private static func flat(_ text: String) -> String {
+        let one = text.split(whereSeparator: \.isNewline).joined(separator: " ")
+        return one.count > brief ? one.prefix(brief) + "…" : one
+    }
+
+    private static func facts(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
+
+    // MARK: - 一个主题
+
+    static func topic(_ topic: Knowledge.Topic, timeZone: TimeZone) -> String {
+        let sources = Dictionary(topic.sources.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let numbers = Dictionary(topic.claims.enumerated().map { ($1.id, $0 + 1) }, uniquingKeysWith: { a, _ in a })
+        let facets = Dictionary(topic.facets.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        var parts = ["# \(topic.name)", topic.path.map(\.name).joined(separator: " › ")]
+        if let line = topic.line { parts.append(line) }
+        var last: String?
+        for paragraph in topic.paragraphs {
+            if let facet = paragraph.facet, facet != last, let name = facets[facet] { parts.append("## \(name)") }
+            last = paragraph.facet
+            parts.append(numbered(paragraph.text, topic.claims, numbers))
+        }
+        if !topic.claims.isEmpty {
+            parts.append("## 每句说法凭什么")
+            parts.append(topic.claims.enumerated().map { claim($1, $0 + 1, sources, timeZone) }.joined(separator: "\n"))
+        }
+        if !topic.gaps.isEmpty { parts.append("## 还缺的\n\n" + topic.gaps.map { "- \($0.text)（\($0.why)）" }.joined(separator: "\n")) }
+        if !topic.related.isEmpty {
+            parts.append("## 相关主题\n\n" + topic.related.map { "- \($0.topic.name)：\($0.why)　编号 \($0.topic.id)" }.joined(separator: "\n"))
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// 正文里的 [^s…] 换成「〔已证实，说法 3〕」：对方不用翻到下面就知道这句靠不靠得住
+    private static func numbered(_ text: String, _ claims: [Knowledge.Claim], _ numbers: [String: Int]) -> String {
+        claims.reduce(text) { text, one in
+            text.replacingOccurrences(of: "[^\(one.id)]", with: "〔\(name(one.mark))，说法 \(numbers[one.id] ?? 0)〕")
+        }
+    }
+
+    private static func claim(_ claim: Knowledge.Claim, _ number: Int, _ sources: [String: Knowledge.Item], _ timeZone: TimeZone) -> String {
+        var lines = ["\(number). 〔\(name(claim.mark))〕\(claim.text)"]
+        if !claim.why.isEmpty { lines.append("   凭什么：\(claim.why)") }
+        for support in claim.supports where support.removed != true {
+            let relation = switch support.relation {
+            case .same: "同一说法"
+            case .adds: "补充"
+            case .against: "相反的说法"
+            }
+            let item = sources[support.item]
+            let who = facts([item?.author ?? "", item.map { "存于 " + LocalTime.day($0.savedAt, timeZone) } ?? "", item?.url ?? ""])
+            let stake = support.stake.map { "（利害关系：\($0)）" } ?? "", quote = support.quotes.first.map { "原话「\($0.now ?? $0.text)」" } ?? support.text
+            lines.append("   - \(relation)：\(quote)\(stake)　\(who)　编号 \(support.item)")
+        }
+        lines += claim.checked.map { "   - 查证（\($0.on)）：\($0.says)　\($0.url)" }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - 一个条目
+
+    static func entry(_ entry: Knowledge.Entry, timeZone: TimeZone) -> String {
+        let item = entry.item
+        var parts = ["# \(entry.title)", entry.summary,
+                     "拆自 \(facts([item.author, "存于 " + LocalTime.day(item.savedAt, timeZone), item.url]))　编号 \(item.key)"]
+        if let stake = entry.stake { parts.append("利害关系：\(stake)") }
+        if !entry.fields.isEmpty { parts.append(entry.fields.map { "- \($0.name)：\($0.text)" }.joined(separator: "\n")) }
+        if let take = entry.take?.text ?? entry.take?.url, !entry.body.contains(take) { parts.append(take) }
+        parts.append(entry.body)
+        if !entry.quotes.isEmpty { parts.append("## 原话\n\n" + entry.quotes.map { "> \($0.now ?? $0.text)" }.joined(separator: "\n>\n")) }
+        if !entry.topics.isEmpty { parts.append("## 所在主题\n\n" + entry.topics.map { "- \($0.name)　编号 \($0.id)" }.joined(separator: "\n")) }
+        return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    // MARK: - 知识树
+
+    static func tree(_ tree: Knowledge.Tree) -> String {
+        guard tree.totals.topics > 0 else { return "知识库里还没有主题。用户的收藏照样能用 search 找。" }
+        var lines = ["# 知识树", "", "\(tree.totals.topics) 个主题，拆自 \(tree.totals.items) 条收藏。", ""]
+        func add(_ node: Knowledge.Node, _ depth: Int) {
+            let indent = String(repeating: "  ", count: depth)
+            lines.append("\(indent)- \(node.name)（\(node.topics) 个主题）")
+            for child in node.children ?? [] where child.topics > 0 { add(child, depth + 1) }
+            for leaf in node.list ?? [] { lines.append("\(indent)  - \(leaf.name)　编号 \(leaf.id)") }
+        }
+        for trunk in tree.trunks where trunk.topics > 0 { add(trunk, 0) }
+        return lines.joined(separator: "\n")
+    }
+}

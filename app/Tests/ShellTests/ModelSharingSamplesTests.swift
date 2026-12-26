@@ -3,7 +3,7 @@ import Shared
 import Testing
 @testable import Shell
 
-// 「给本机其他程序用」的消息样例（app/Tests/Samples/WindowMessages.json 的 sharing、sharingAdded、sharingTaken、programKey，本地模型共享第 03 张）：
+// 设置「给其他 AI 用」里「本地模型」的消息样例（app/Tests/Samples/WindowMessages.json 的 sharing、sharingAdded、sharingTaken、programKey，本地模型共享第 03 张）：
 // 后台写出来的设置页那一块和样例一样；网页发的看一眼、打开、添程序、删程序、再要密钥，外框读得懂、转得过去，后台读得懂正文。
 // 和 WindowMessageSamplesTests 同一组，单放一个文件（那个文件快 500 行了）。
 extension WindowMessageSamplesTests {

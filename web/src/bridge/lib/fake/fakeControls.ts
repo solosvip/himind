@@ -67,7 +67,7 @@ export interface FakeShellControls {
   /** 别处（另一扇窗口、以后的手机、后台自动放分类）改了几条：读过、标星、放进哪些分类；改掉，说这几条变了 */
   /** 从窗口外面改了分类（AI 经本地接口、别的窗口），后台说一句名单变了 */
   categoriesOutside(next: (was: Category[]) => Category[]): void;
-  mark(ids: number[], change: Partial<Pick<WireItem, 'read' | 'starred' | 'categories' | 'ai_categories' | 'maybe_categories' | 'reasons'>>): void;
+  mark(ids: number[], change: Partial<Pick<WireItem, 'read' | 'starred' | 'withheld' | 'categories' | 'ai_categories' | 'maybe_categories' | 'reasons'>>): void;
   /** 点了菜单栏里的一项 */
   command(name: Command): void;
   /** 外框叫网页到 source 那一页、打开 item 这一条（插件提示里点了「在 himind 里看」） */

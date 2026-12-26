@@ -1,4 +1,4 @@
-// 假外框里「给本机其他程序用」那几条（本地模型共享第 03 张，照后台 app/Sources/Agent/Sharing/ModelSharing.swift、Window/SharingRoutes.swift 的样子回）：
+// 假外框里设置「给其他 AI 用」里「本地模型」那几条（本地模型共享第 03 张，照后台 app/Sources/Agent/Sharing/ModelSharing.swift、Window/SharingRoutes.swift 的样子回）：
 // 开没开、有哪些程序、密钥记在内存里，刷新复原；用得上的模型照 fakeLocal 里语义搜索开没开。
 // 检查和小样经 window.__fakeShell.local.sharing 摆布；小样也能在地址后面写 ?sharing=<样子> 一上来就是那个样子（SHARING_SCENES 那几种）。
 import { SHARING_CHANGE_PATH, SHARING_KEY_PATH, SHARING_PATH, SHARING_PATHS } from '../sharingProtocol';

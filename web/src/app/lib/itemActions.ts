@@ -34,7 +34,7 @@ export interface ItemActionsInput {
   detail: number | null;
   browse: ReturnType<typeof useBrowse>;
   picking: ReturnType<typeof usePicking>;
-  marks: { toggleStar(items: Items): void; toggleRead(items: Items): void };
+  marks: { toggleStar(items: Items): void; toggleRead(items: Items): void; toggleWithheld(items: Items): void };
   filing: { pick(items: Items, anchor: HTMLElement): void };
   bin: { trash(items: Items, back: boolean): Promise<void>; archive(items: Items): Promise<void>; purge(items: Items): Promise<void> };
   openAuthor(item: Item): void;
@@ -118,6 +118,7 @@ export function itemActions(input: ItemActionsInput) {
       author: openAuthor,
       toggleRead: marks.toggleRead,
       toggleStar: marks.toggleStar,
+      toggleWithheld: marks.toggleWithheld,
       file: fileFrom,
       copy,
       trash,
