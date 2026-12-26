@@ -189,6 +189,56 @@ import Testing
         #expect(stage.draws.orders.count == 1)
     }
 
+    /// 防：画好了、资料库存不进去（磁盘满了）时一声不吭，过十分钟又写成「himind 在生成途中退出」
+    @Test("画好了存不进资料库：当场照实写，原来的封面不动；原因也写不进去的，能写了再写，不说成中途退出") func unsaved() async throws {
+        let stage = try await Self.stage()
+        defer { stage.stop() }
+        let home = try #require(try stage.agent.items().first?["folder"]?.text)
+        // 放封面的文件夹建不出来：名字叫一个文件占着
+        let blocker = stage.agent.library.appending(path: "\(home)/.封面")
+        try Data("占着".utf8).write(to: blocker)
+        let said = "图片已生成，但无法存入资料库，请检查电脑的可用空间"
+        stage.draws.way = .bytes
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(try await stage.project().redraw == .init(phase: .failed, problem: said, price: 0.24), "没有任务号的取不回来，只能重画")
+        stage.draws.way = .task
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(try await stage.project().redraw == .init(phase: .failed, problem: said, price: 0.24, kept: true))
+        #expect(try await stage.wallIsBlue() == false)
+        #expect(stage.draws.orders.count == 2)
+        // 磁盘满了，原因也写不进数据库：能写了再照实写，不说成中途退出
+        stage.draws.way = .bytes
+        _ = try await stage.post(API.dismiss, ["id": .int(1)])
+        try await stage.agent.sql("CREATE TRIGGER full BEFORE UPDATE OF problem ON github_covers BEGIN SELECT RAISE(ABORT, '满了'); END")
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(try await stage.project().redraw?.phase == .drawing)
+        try await stage.agent.sql("DROP TRIGGER full")
+        await stage.agent.agent.coverPainter.wake()
+        await stage.idle()
+        #expect(try await stage.project().redraw == .init(phase: .failed, problem: said, price: 0.24))
+        #expect(stage.draws.orders.count == 3)
+    }
+
+    @Test("画好了存不进资料库、任务号留着的：能存了再点，接着取那一张，不重新下单") func savesLater() async throws {
+        let stage = try await Self.stage()
+        defer { stage.stop() }
+        let home = try #require(try stage.agent.items().first?["folder"]?.text)
+        let blocker = stage.agent.library.appending(path: "\(home)/.封面")
+        try Data("占着".utf8).write(to: blocker)
+        stage.draws.way = .task
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(try await stage.project().redraw?.kept == true)
+        try FileManager.default.removeItem(at: blocker)
+        _ = try await stage.draw()
+        await stage.idle()
+        #expect(try await stage.wallIsBlue() == true)
+        #expect(stage.draws.orders.count == 1)
+    }
+
     @Test("接口说没有这个任务、下单过了一小时还没有：放掉它，重试才重新下单") func letsGo() async throws {
         let clock = TestClock()
         let stage = try await Self.stage(clock: clock, patience: .milliseconds(40))

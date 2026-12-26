@@ -7,6 +7,7 @@ import Shared
 /// 后台重开时：拿到过任务号的接着等同一个任务；发出去了、没拿到任务号的取不回来了，照实说。
 /// 有任务号、没等到的（等满了、网断了、图下载不了）也留着任务号：钱多半已经花了，用户再点是接着取这一张，不重新下单。
 /// 接口说没画成、没有这个任务，或者下单过了 giveUp 还没有的，才放掉它，下回重新画。
+/// 图拿到了、存不进资料库的（磁盘满了）也当场写明，有任务号的一样留着。
 actor CoverPainter {
     struct Pace: Sendable {
         /// 隔多久去看一眼画好没有
@@ -28,6 +29,11 @@ actor CoverPainter {
         let failure: AIClient.Failure
     }
 
+    /// 图拿到了，存不进资料库
+    private struct Unsaved: Error {
+        let reason: any Error
+    }
+
     private let library: Library
     private let models: AIModelBook
     private let fetcher: MediaFetcher
@@ -39,6 +45,8 @@ actor CoverPainter {
     private var busy: Set<Int64> = []
     /// 接口说太频繁：到这时候再发
     private var held: ContinuousClock.Instant?
+    /// 图拿到了、没存进资料库的：磁盘满了时原因多半也写不进去，记在这里，能写了再写
+    private var unsaved: Set<Int64> = []
     /// 哪一张歇过几回
     private var crowded: [Int64: Int] = [:]
 
@@ -106,6 +114,10 @@ actor CoverPainter {
 
     private func carry(_ job: CoverRecords.Job) async throws -> StepLoop.Next {
         defer { busy.remove(job.item) }
+        if job.sent != nil, unsaved.contains(job.item) {
+            try await tellUnsaved(job.item)
+            return .more
+        }
         do {
             guard let picture = try await paint(job) else { return .more }
             // 停后台时断掉的不算没画成：照记着的那一步，下回接着来
@@ -126,8 +138,18 @@ actor CoverPainter {
             let kept = await library.now() < late && lost.alive
             AgentLog.write("重做封面：第 \(job.item) 条没拿到\(kept ? "，任务号留着" : "")：\(lost.failure.message)")
             try await library.redrawFailed(job.item, lost.failure.message, kept: kept)
+        } catch let failure as Unsaved {
+            guard !Task.isCancelled else { return .rest(nil) }
+            AgentLog.write("重做封面：第 \(job.item) 条画好了，没存进去：\(failure.reason)")
+            unsaved.insert(job.item)
+            try await tellUnsaved(job.item)
         }
         return .more
+    }
+
+    private func tellUnsaved(_ item: Int64) async throws {
+        try await library.redrawFailed(item, "图片已生成，但无法存入资料库，请检查电脑的可用空间", kept: true)
+        unsaved.remove(item)
     }
 
     /// 接口没收这一单：放回去，都歇一会儿；歇够了几回还不收的写原因
@@ -174,7 +196,9 @@ actor CoverPainter {
     private func wear(_ picture: Data, item: Int64) async throws {
         let kept: Data
         do { kept = try await fetcher.fitted(picture, width: ProjectCover.widest) } catch { throw Self.trouble("接口返回的内容不是可用的图片") }
-        _ = try await desk.use(try await library.addCover(kept, item: item, drawn: true), item: item)
+        do {
+            _ = try await desk.use(try await library.addCover(kept, item: item, drawn: true), item: item)
+        } catch let rejection as Rejection { throw rejection } catch { throw Unsaved(reason: error) }
     }
 
     private static func trouble(_ message: String) -> Rejection { Rejection(status: 502, message: message) }
