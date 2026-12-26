@@ -8,6 +8,8 @@ import Shared
 /// 换过的都留着，能来回换。头一回换走以前，把项目原来的那张也留一份（original）：换走以后 图片/ 里那张就删了，换回来时不用再下，原网址没了也不怕。
 enum ProjectCover {
     static let scheme = "himind-cover:"
+    /// files 表里记着的这种图（SQL 条件）。它不是下载来的，网上没有：删掉已下载的、不再下载时都不动它，不然墙上只剩星图
+    static let isOwnRow = "url LIKE '\(scheme)%'"
     static let folder = ".封面"
     /// 项目原来的那张；换成它就是不另外用一张
     static let original = "original"

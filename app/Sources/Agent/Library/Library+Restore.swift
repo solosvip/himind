@@ -34,6 +34,7 @@ extension Library {
         try database.restoreQueue.unload(gone, at: now())
         for file in gone where file.kind != .video { try? FileManager.default.removeItem(at: thumbnailURL(item: file.item, name: file.name)) }
         let items = Array(Set(gone.map(\.item))).sorted()
+        try database.backfill.queueOwnCovers(at: now())
         for item in items { relinkContents(item: item) }
         changes.record(items)
         removeMediaSemantic(gone.map { ($0.item, $0.place) })

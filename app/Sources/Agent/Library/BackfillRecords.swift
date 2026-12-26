@@ -95,6 +95,13 @@ struct BackfillRecords {
         )
     }
 
+    /// 另外换上的封面（ProjectCover）只记了地址的马上排上，照 .封面/ 里那张存，不上网：以前「删除已下载的」连它一起删了，墙上只剩星图（2026-12-25 真出过）；
+    /// 从备份恢复时 图片/ 里缺了的也靠它补回来
+    func queueOwnCovers(at time: Date) throws {
+        try database.execute("UPDATE files SET state = 'pending', error = NULL, updated_at = ? WHERE state IN ('remote', 'slow') AND \(ProjectCover.isOwnRow)",
+                             [.text(CoreDatabase.timestamp(time))])
+    }
+
     /// 这个来源里哪几条的 SVG 还叫 .webp（以前一律这么叫，Library+ReadmeImages）
     func misnamedVectors(source: String) throws -> [Int64] {
         try database.rows("""
@@ -214,6 +221,6 @@ struct BackfillRecords {
         let parts = [part(choice.images, "!="), part(choice.videos, "=")].compactMap { $0 }
         guard !parts.isEmpty else { return ("0", []) }
         let only = singles.map { " AND single = \($0 ? 1 : 0)" } ?? ""
-        return ("((\(parts.map(\.0).joined(separator: " OR ")))\(only))", parts.flatMap(\.1))
+        return ("((\(parts.map(\.0).joined(separator: " OR ")))\(only) AND NOT \(ProjectCover.isOwnRow))", parts.flatMap(\.1))
     }
 }

@@ -151,8 +151,9 @@ struct SingleDownloads {
 
     /// files 表里「要动的那几个」的条件：这几条收藏的全部；写了文件名的，那个文件和同一张图的另几个名字
     private static func chosen(_ target: MediaAPI.Target) -> (String, [SQLite.Value]) {
-        let (filter, values) = items(target.ids)
-        guard let file = target.file else { return ("item_id \(filter)", values) }
-        return ("item_id \(filter) AND (url, kind) IN (SELECT url, kind FROM files WHERE item_id \(filter) AND name = ?)", values + values + [.text(file)])
+        let (filter, values) = items(target.ids), downloaded = "NOT \(ProjectCover.isOwnRow)"
+        guard let file = target.file else { return ("item_id \(filter) AND \(downloaded)", values) }
+        let same = "(url, kind) IN (SELECT url, kind FROM files WHERE item_id \(filter) AND name = ?)"
+        return ("item_id \(filter) AND \(downloaded) AND \(same)", values + values + [.text(file)])
     }
 }
