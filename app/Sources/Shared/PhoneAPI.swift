@@ -80,6 +80,8 @@ public enum PhoneAPI {
         case stars
         /// 在窗口里贴的网址（GitHub这条线第 12 张）
         case window
+        /// 其他 AI 替用户存的（知识库第 07 张）
+        case assistant
     }
 
     /// himind 自己去收的一条走到哪了（GitHub这条线第 05 张：GitHub 的项目）

@@ -9,11 +9,6 @@ struct ReaderTools: Sendable {
         case search, read, tree
     }
 
-    struct Said: Sendable {
-        var text: String
-        var failed = false
-    }
-
     /// 读一份一次最多给多少个字：长的分几回给，免得一回就把对方的上下文占满
     static let page = 8000
     /// 找一次，收藏最多列几条、知识库的主题和条目各最多几个
@@ -32,7 +27,7 @@ struct ReaderTools: Sendable {
     let search: SemanticSearch
     let finder: KnowledgeFinder
 
-    func run(_ tool: Tool, _ asked: JSONValue) async -> Said {
+    func run(_ tool: Tool, _ asked: JSONValue) async -> ToolReply {
         do {
             switch tool {
             case .search: return .init(text: try await find(asked))
@@ -134,46 +129,31 @@ struct ReaderTools: Sendable {
 }
 
 // 工具写给对方看的说明
-extension ReaderTools {
-    static let all = Tool.allCases
-}
-
 extension ReaderTools.Tool {
-    private static func text(_ about: String) -> JSONValue { .object(["type": .string("string"), "description": .string(about)]) }
-    private static func number(_ about: String) -> JSONValue { .object(["type": .string("integer"), "description": .string(about)]) }
-
-    private var about: (title: String, text: String, fields: [String: JSONValue], required: [String]) {
+    var card: ToolCard {
         switch self {
         case .search:
-            ("搜索收藏和知识库", """
+            .init(name: rawValue, title: "搜索收藏和知识库", about: """
                 在用户的收藏和知识库里找。写一句话或几个词，按意思和按字一起找，最像的在前。
                 回标题、作者、日期、网址、搜到的那一段和编号；看全文用 read。
-                """, [
-                "query": Self.text("找什么：一句话或几个词。只想看某几天存的，可以不写，只写 from、to"),
-                "source": Self.text("只找一个平台的收藏：" + Source.all.map(\.folder).joined(separator: "、")),
-                "from": Self.text("只找这天起存的收藏，写成 2026-11-03"),
-                "to": Self.text("只找到这天为止存的收藏（含这天），写成 2026-11-30"),
-                "limit": Self.number("收藏最多列几条，不写是 \(ReaderTools.usual)，最多 \(ReaderTools.most)"),
-            ], [])
+                """, fields: [
+                "query": ToolCard.text("找什么：一句话或几个词。只想看某几天存的，可以不写，只写 from、to"),
+                "source": ToolCard.text("只找一个平台的收藏：" + Source.all.map(\.folder).joined(separator: "、")),
+                "from": ToolCard.text("只找这天起存的收藏，写成 2026-11-03"),
+                "to": ToolCard.text("只找到这天为止存的收藏（含这天），写成 2026-11-30"),
+                "limit": ToolCard.number("收藏最多列几条，不写是 \(ReaderTools.usual)，最多 \(ReaderTools.most)"),
+            ], reads: true)
         case .read:
-            ("阅读全文", """
+            .init(name: rawValue, title: "阅读全文", about: """
                 读一条收藏的原文（含视频文字、图里的字），或者知识库里一个主题、一个条目的整页。
                 编号照 search、tree 列出来的写。
-                """, [
-                "id": Self.text("编号：收藏是「x/123」这样，主题是 n 开头，条目是 e 开头"),
-                "from": Self.number("从第几个字起读；上一回末尾说还有时，照它写的填"),
-            ], ["id"])
+                """, fields: [
+                "id": ToolCard.text("编号：收藏是「x/123」这样，主题是 n 开头，条目是 e 开头"),
+                "from": ToolCard.number("从第几个字起读；上一回末尾说还有时，照它写的填"),
+            ], required: ["id"], reads: true)
         case .tree:
-            ("查看知识树", "看知识库的知识树：有哪些主干、分支和主题。不知道库里有什么、想看全貌时用；找具体的事用 search。", [:], [])
+            .init(name: rawValue, title: "查看知识树", about: "看知识库的知识树：有哪些主干、分支和主题。不知道库里有什么、想看全貌时用；找具体的事用 search。",
+                  fields: [:], reads: true)
         }
-    }
-
-    var described: JSONValue {
-        let about = about
-        let required = JSONValue.array(about.required.map(JSONValue.string))
-        let schema = JSONValue.object(["type": .string("object"), "properties": .object(about.fields), "required": required])
-        let hints = JSONValue.object(["title": .string(about.title), "readOnlyHint": .bool(true), "openWorldHint": .bool(false)])
-        return .object(["name": .string(rawValue), "title": .string(about.title), "description": .string(about.text),
-                        "inputSchema": schema, "annotations": hints])
     }
 }

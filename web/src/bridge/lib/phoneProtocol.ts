@@ -54,7 +54,7 @@ export interface WaitingLink {
   source: string;
   url: string;
   receivedAt: Date;
-  from: 'iPhone' | 'Telegram' | 'GitHub 星标' | 'GitHub 首页';
+  from: 'iPhone' | 'Telegram' | 'GitHub 星标' | 'GitHub 首页' | '其他 AI';
   /** 哪个网站（只有网页有，短链接写它跳到的网站）；别的来源是 null */
   site: string | null;
   /** himind 自己去收的走到哪了；要在 Chrome 里打开的是 null */
@@ -82,7 +82,7 @@ export interface PhoneApi {
 
 const optionalText = (value: unknown) => (value === undefined || value === null ? null : typeof value === 'string' && value ? value : undefined);
 
-const FROM = { inbox: 'iPhone', telegram: 'Telegram', stars: 'GitHub 星标', window: 'GitHub 首页' } as const;
+const FROM = { inbox: 'iPhone', telegram: 'Telegram', stars: 'GitHub 星标', window: 'GitHub 首页', assistant: '其他 AI' } as const;
 
 /** 没有的是 null，读不懂的是 undefined */
 function parseFetch(body: unknown): WaitingFetch | null | undefined {

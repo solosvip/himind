@@ -13,7 +13,7 @@ extension WindowMessageSamplesTests {
     }
 
     @Test("给其他 AI 看：网页发的几条外框放行、后台读得懂正文") func readingRequests() throws {
-        for name in ["requestReading", "turnReadingOn", "requestReadingGuide", "withholdItems"] {
+        for name in ["requestReading", "turnReadingOn", "turnSavingOn", "requestReadingGuide", "withholdItems"] {
             guard case .request(_, _, let path, let body)? = BridgeMessage.parse(try sample("webToShell", name)) else {
                 Issue.record("外框读不懂 \(name)")
                 continue
@@ -21,6 +21,7 @@ extension WindowMessageSamplesTests {
             #expect(WindowAPI.forwarded.contains(path), "\(name)")
             let data = Data((body ?? "").utf8)
             if name == "turnReadingOn" { #expect(try JSONDecoder().decode(ReadingAPI.Change.self, from: data) == .init(on: true)) }
+            if name == "turnSavingOn" { #expect(try JSONDecoder().decode(ReadingAPI.Change.self, from: data) == .init(saving: true)) }
             if name == "withholdItems" { #expect(try JSONDecoder().decode(MarkAPI.Mark.self, from: data) == .init(ids: [7], withheld: true)) }
         }
     }

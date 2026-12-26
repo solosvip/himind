@@ -159,6 +159,16 @@ final class WaitingRecords {
         return .added
     }
 
+    /// 这个链接存下的那一条，写成「来源/平台编号」；没存过是 nil
+    func key(of link: Link) throws -> String? {
+        let id = link.article.map(SQLite.Value.text) ?? .null, same = link.source == .github ? "url = ? COLLATE NOCASE" : "url = ?"
+        let rows = try database.rows("""
+            SELECT source_id FROM items WHERE source = ? AND trashed_at IS NULL
+              AND (\(same) OR id IN (SELECT item_id FROM item_members WHERE member_id = ?)) ORDER BY id DESC LIMIT 1
+            """, [.text(link.source.id), .text(link.url), id])
+        return rows.first?[0].text.map { link.source.id + "/" + $0 }
+    }
+
     /// 资料库里有这一条（废纸篓里的、只有链接的半截不算）：编号对得上整串里的哪一条（长链接自己带的、划掉时记下的），或者存下时记的原文链接就是它
     private func inLibrary(_ source: Source, articles: Set<String>, url: String) throws -> Bool {
         let marks = articles.map { _ in "?" }.joined(separator: ", ")

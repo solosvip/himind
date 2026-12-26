@@ -1803,6 +1803,13 @@
       "path": "/v1/reading/change",
       "body": "{\"on\":true}"
     },
+    "turnSavingOn": {
+      "type": "request",
+      "id": 1017,
+      "method": "POST",
+      "path": "/v1/reading/change",
+      "body": "{\"saving\":true}"
+    },
     "requestReadingGuide": {
       "type": "request",
       "id": 1015,
@@ -3301,8 +3308,8 @@
     "ok": false,
     "seconds": 0.25
   },
-  "reading": { "on": true },
-  "readingTaken": { "on": true, "error": "端口 17862 被别的程序占着" },
+  "reading": { "on": true, "saving": false },
+  "readingTaken": { "on": true, "saving": false, "error": "端口 17862 被别的程序占着" },
   "readingGuide": { "text": "请帮我接入 himind。" },
   "sharing": {
     "on": true,

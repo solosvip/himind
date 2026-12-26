@@ -45,6 +45,7 @@ export { CHATGPT_ID } from './lib/chatgptProtocol';
 export type { ChatGPTStarted, ChatGPTState } from './lib/chatgptProtocol';
 export { MODEL_KEYS } from './lib/localProtocol';
 export type { Local, LocalModel, LocalProcessed, LocalQueue, ModelAction, ModelKey, QueueChange, QueueMode } from './lib/localProtocol';
+export type { ReadingChange } from './lib/readingProtocol';
 export type { ProgramKey, Sharing, SharingChange,
   SharingModel, SharingProgram, SharingUsage } from './lib/sharingProtocol';
 export type { FilingApi, StuckFilings } from './lib/filingProtocol';

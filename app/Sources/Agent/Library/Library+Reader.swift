@@ -5,9 +5,26 @@ import Foundation
 extension Library {
     /// key 是「来源/平台编号」。在废纸篓里、彻底删了、用户标了不给其他 AI 看的，一律当没有
     func itemForReader(_ key: String) throws -> String {
+        try checkReadable(key)
+        return try knowledgeText(of: key).text
+    }
+
+    /// 其他 AI 看得到这一条（不在废纸篓里、没标着不给看）；看不到的照没有回
+    func checkReadable(_ key: String) throws {
         guard let id = try extractItem(key), try database.marks.states([id])[id]?.withheld == false else {
             throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除")
         }
-        return try knowledgeText(of: key).text
+    }
+
+    // MARK: - 让不让往里存
+
+    private static let savingKey = "library_readers_save"
+
+    /// 「允许其他 AI 存入」：默认不允许
+    func readersMaySave() throws -> Bool { try database.setting(Self.savingKey) == "on" }
+
+    func setReadersMaySave(_ on: Bool) throws {
+        try database.setSetting(Self.savingKey, on ? "on" : "off")
+        AgentLog.write("其他 AI 存入：\(on ? "打开" : "关掉")了")
     }
 }
