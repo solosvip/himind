@@ -94,6 +94,7 @@ use_himind save_note '{"title": "编的笔记：周末/野餐带什么", "text":
 note_id=${told##*编号 }
 use_himind read "{\"id\": \"$note_id\"}"
 [[ $told == *"垫子要防潮的那一面朝下"*"由 编的助手 在对话中整理"* ]] || reader_no "照回的编号读，该是刚存的那篇，文末写着谁整理的"
+expect "左栏「收藏」里冒出「文件」（防：其他 AI 存的，开着的窗口不知道）" "!!document.querySelector('.sb [data-source=file]')"
 ev "document.querySelector('.sb [data-source=file]').click(); true" >/dev/null
 expect "窗口里「文件」多出这一篇，没点过头的那篇不在（防：说存好了，窗口里却没有）" \
   "document.querySelector('.list-pane').textContent.includes('周末 野餐带什么') && !document.body.textContent.includes('没点过头的一篇')"
