@@ -32,6 +32,7 @@ import {
   type Sharing,
   type SharingChange,
 } from './sharingProtocol';
+import { parseReading, parseReadingGuide, READING_CHANGE_PATH, READING_GUIDE_PATH, READING_PATH, type Reading } from './readingProtocol';
 
 /** 设置页用的（后台的 SettingsAPI）；改了的回改好以后的样子，没改成的 ok 是 false、message 说为什么 */
 export interface SettingsApi {
@@ -63,6 +64,10 @@ export interface SettingsApi {
   sharing(): Promise<Result<Sharing>>;
   changeSharing(change: SharingChange): Promise<Result<Sharing>>;
   programKey(id: string): Promise<Result<ProgramKey>>;
+  /** 给其他 AI 看收藏和知识库（知识库第 07 张，readingProtocol.ts）：允许没允许；复制给 AI 的接入说明 */
+  reading(): Promise<Result<Reading>>;
+  changeReading(on: boolean): Promise<Result<Reading>>;
+  readingGuide(): Promise<Result<string>>;
 }
 
 type Reply = { status: number; body: unknown };
@@ -97,5 +102,8 @@ export function settingsApi({ get, send, ask, read, openInChrome }: SettingsWire
     sharing: () => get(SHARING_PATH, [], parseSharing, '共享设置'),
     changeSharing: (change) => send('POST', SHARING_CHANGE_PATH, change, parseSharing, '共享设置'),
     programKey: (id) => send('POST', SHARING_KEY_PATH, { id }, parseProgramKey, '程序密钥'),
+    reading: () => get(READING_PATH, [], parseReading, '收藏和知识库的设置'),
+    changeReading: (on) => send('POST', READING_CHANGE_PATH, { on }, parseReading, '收藏和知识库的设置'),
+    readingGuide: () => send('POST', READING_GUIDE_PATH, {}, parseReadingGuide, '接入说明'),
   };
 }

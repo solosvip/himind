@@ -1790,6 +1790,33 @@
       "path": "/v1/local/sharing/key",
       "body": "{\"id\":\"5f0c2a7e-9b1d-4c3e-8a6f-2d4b7e1c9a30\"}"
     },
+    "requestReading": {
+      "type": "request",
+      "id": 1013,
+      "method": "GET",
+      "path": "/v1/reading"
+    },
+    "turnReadingOn": {
+      "type": "request",
+      "id": 1014,
+      "method": "POST",
+      "path": "/v1/reading/change",
+      "body": "{\"on\":true}"
+    },
+    "requestReadingGuide": {
+      "type": "request",
+      "id": 1015,
+      "method": "POST",
+      "path": "/v1/reading/guide",
+      "body": "{}"
+    },
+    "withholdItems": {
+      "type": "request",
+      "id": 1016,
+      "method": "POST",
+      "path": "/v1/items/mark",
+      "body": "{\"ids\":[7],\"withheld\":true}"
+    },
     "requestMediaState": {
       "type": "request",
       "id": 147,
@@ -3274,6 +3301,9 @@
     "ok": false,
     "seconds": 0.25
   },
+  "reading": { "on": true },
+  "readingTaken": { "on": true, "error": "端口 17862 被别的程序占着" },
+  "readingGuide": { "text": "请帮我接入 himind。" },
   "sharing": {
     "on": true,
     "address": "http://127.0.0.1:17862/v1",

@@ -38,7 +38,7 @@ export interface ItemsFeed {
   /** 不去了（换了页）：排着的说没到，还在路上的那一回回来了也不换上 */
   cancel(): void;
   /** 先把装着的这几条改成这样（标已读、标星的那一下），后台说它们变了时再按编号要回真的 */
-  patch(ids: number[], change: Partial<Pick<Item, 'read' | 'starred' | 'categories' | 'aiCategories' | 'maybeCategories' | 'reasons'>>): void;
+  patch(ids: number[], change: Partial<Pick<Item, 'read' | 'starred' | 'withheld' | 'categories' | 'aiCategories' | 'maybeCategories' | 'reasons'>>): void;
   /** 这几条正在收起来（移到废纸篓、放回、彻底删除）：后台说它们变了、不该在这里了，也先留着，等 drop（收完）或 stay（没做成、撤销了） */
   leave(ids: readonly number[]): void;
   /** 不走了：照常算 */

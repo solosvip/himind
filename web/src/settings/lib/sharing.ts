@@ -1,10 +1,10 @@
-// 设置「模型」里「给本机其他程序用」那一组写什么（本地模型共享第 03 张，docs/adr/0018）：开关那一行下面那句、
+// 设置「给其他 AI 用」里「本地模型」那一组写什么（本地模型共享第 03 张，docs/adr/0018）：开关那一行下面那句、
 // 每个程序用过没有、端口被占时说什么、复制接入信息时复制的几行字。照 DESIGN.md「十五、界面文字」：书面、简洁，数字单独写。
 import type { Sharing, SharingProgram } from '../../bridge';
 import { daysFrom, nextTimeText } from '../../shared';
 import { versionText } from './scheduleText';
 
-export const SHARING_TITLE = '给本机其他程序用';
+export const SHARING_TITLE = '本地模型';
 export const SHARING_NOTE = '本机的其他程序可以像使用 OpenAI 接口一样，使用已开启的本地模型。仅限这台 Mac 访问。';
 
 /** 开关那一行下面那句：关着说关了会怎样；开着写现在能用哪些模型，一个都没有时说先去开 */

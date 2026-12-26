@@ -9,7 +9,8 @@ const counts = (over: Partial<FileCounts> = {}): FileCounts => ({ done: 0, waiti
 const NO_FILES: MediaFiles = { images: counts(), videos: counts() };
 const runner = (files: MediaFiles = NO_FILES) => ({
   open: vi.fn(), original: vi.fn(), reveal: vi.fn(), author: vi.fn(),
-  toggleRead: vi.fn(), toggleStar: vi.fn(), file: vi.fn(), copy: vi.fn(), trash: vi.fn(), archive: vi.fn(), purge: vi.fn(), redraw: vi.fn(),
+  toggleRead: vi.fn(), toggleStar: vi.fn(), toggleWithheld: vi.fn(), file: vi.fn(), copy: vi.fn(),
+  trash: vi.fn(), archive: vi.fn(), purge: vi.fn(), redraw: vi.fn(),
   kb: vi.fn(), files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(), intro: vi.fn(), editIntro: vi.fn(),
 });
 const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
@@ -18,11 +19,11 @@ const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
   return entry;
 };
 
-test('一条：打开、原帖，分开一道，再是已读、星标、放进分类、存到知识库、复制路径、导出，再分开一道是移到废纸篓；字跟着它现在的样子写', () => {
+test('一条：打开、原帖，分开一道，再是已读、星标、放进分类、存到知识库、复制路径、导出、不给其他 AI 看，再分开一道是移到废纸篓；字跟着它现在的样子写', () => {
   const run = runner();
-  expect(labels(itemMenu([item(1)], run))).toEqual(['打开', '在浏览器打开原帖', '—', '标为已读', '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '—', '移到废纸篓']);
+  expect(labels(itemMenu([item(1)], run))).toEqual(['打开', '在浏览器打开原帖', '—', '标为已读', '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓']);
   expect(labels(itemMenu([item(1, { read: true, starred: true })], run))).toEqual([
-    '打开', '在浏览器打开原帖', '—', '标为未读', '取消标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '—', '移到废纸篓',
+    '打开', '在浏览器打开原帖', '—', '标为未读', '取消标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓',
   ]);
 });
 
@@ -31,7 +32,7 @@ test('知道是谁的那一条：原帖下面「打开作者页」，点了去�
   const run = runner();
   const one = item(1, { authorId: '9001' });
   const entries = itemMenu([one], run);
-  expect(labels(entries)).toEqual(['打开', '在浏览器打开原帖', '打开作者页', '—', '标为已读', '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '—', '移到废纸篓']);
+  expect(labels(entries)).toEqual(['打开', '在浏览器打开原帖', '打开作者页', '—', '标为已读', '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓']);
   const open = entries.find((entry) => 'label' in entry && entry.label === '打开作者页');
   if (open && 'onSelect' in open) open.onSelect?.();
   expect(run.author).toHaveBeenCalledWith(one);
@@ -41,7 +42,7 @@ test('知道是谁的那一条：原帖下面「打开作者页」，点了去�
 test('几条：没有「打开」「原帖」；都标过才写「取消」（防：有一条没标，点了却把标过的也取消了）', () => {
   const run = runner();
   const some = [item(1, { starred: true, read: true }), item(2)];
-  expect(labels(itemMenu(some, run))).toEqual(['标为已读', '标星', '放进分类', '存到知识库', '复制 2 条的路径给 AI', '导出 2 条', '—', '将 2 条移到废纸篓']);
+  expect(labels(itemMenu(some, run))).toEqual(['标为已读', '标星', '放进分类', '存到知识库', '复制 2 条的路径给 AI', '导出 2 条', '不给其他 AI 看', '—', '将 2 条移到废纸篓']);
   // 防：选了几条，菜单里的「复制路径」只复制了右键的那一条
   pick(itemMenu(some, run), '复制 2 条的路径给 AI');
   expect(run.copy).toHaveBeenCalledWith(some);
@@ -76,6 +77,17 @@ test('废纸篓里的（第 15 张工单）：最后是「从废纸篓放回」�
   expect(run.trash).toHaveBeenLastCalledWith([item(3)], false);
 });
 
+test('不给其他 AI 看（知识库第 07 张）：都标过了才写「允许」；几条一起标；废纸篓里的没有', () => {
+  const run = runner();
+  const held = item(1, { withheld: true });
+  pick(itemMenu([held], run), '允许其他 AI 看');
+  expect(run.toggleWithheld).toHaveBeenCalledWith([held]);
+  // 防：有一条没标，点了却把挡着的那条也放开了
+  pick(itemMenu([held, item(2)], run), '不给其他 AI 看');
+  expect(run.toggleWithheld).toHaveBeenLastCalledWith([held, item(2)]);
+  expect(labels(itemMenu([item(3, { trashed: true })], run)).filter((label) => label.includes('其他 AI'))).toEqual([]);
+});
+
 test('下载、导出（下载与导出第 03 张）：复制路径下面是下载、删除已下载的、导出 ▸ 图片和视频 / MD 文档 / HTML 网页，几条一起时对这几条', () => {
   const run = runner({ images: counts({ remote: 2, done: 1 }), videos: counts({ remote: 1 }) });
   const some = [item(1), item(2)];
@@ -105,7 +117,7 @@ test('转文字（视频转文字第 04 张）：选着的里有带视频的推�
   const video = { kind: 'video', width: 1280, height: 720, thumb: null } as const;
   const talking = item(1, { media: [video] });
   const some = [talking, item(2)];
-  expect(labels(itemMenu(some, run)).slice(-4)).toEqual(['导出 2 条', '转写', '—', '将 2 条移到废纸篓']);
+  expect(labels(itemMenu(some, run)).slice(-5)).toEqual(['导出 2 条', '转写', '不给其他 AI 看', '—', '将 2 条移到废纸篓']);
   pick(itemMenu(some, run), '转写');
   expect(run.transcribe).toHaveBeenCalledWith(some);
   // 防：没有视频的、别的来源的（后台还转不了）也冒出一项点了没用的
@@ -137,7 +149,7 @@ test('抖音、小红书视频笔记也能几条一起转（抖音第 07 张、�
 test('立即处理（搜索第 06 张）：打开了语义搜索才有，排在导出、转文字后面，几条一起排；废纸篓里的没有', () => {
   const run = { ...runner(), process: vi.fn() };
   const some = [item(1), item(2)];
-  expect(labels(itemMenu(some, run)).slice(-4)).toEqual(['导出 2 条', '立即处理', '—', '将 2 条移到废纸篓']);
+  expect(labels(itemMenu(some, run)).slice(-5)).toEqual(['导出 2 条', '立即处理', '不给其他 AI 看', '—', '将 2 条移到废纸篓']);
   pick(itemMenu(some, run), '立即处理');
   expect(run.process).toHaveBeenCalledWith(some);
   // 防：没打开语义搜索也冒出一项，点了后台说不行

@@ -1,4 +1,4 @@
-/* 设置「模型」里「给本机其他程序用」（本地模型共享第 03 张）：添加程序后窗口里列出那个程序要填的几样。
+/* 设置「给其他 AI 用」里「本地模型」（本地模型共享第 03 张）：添加程序后窗口里列出那个程序要填的几样。
    照要点块（parts 的 facts）的样子：浅灰底、圆角，行间一条发丝线；左边一列字和上一步「名称」一样宽，值用等宽字，右边复制。 */
 .share-fill { margin: 0; padding: 0 var(--sp-4) 0 var(--sp-12); border-radius: var(--r-float); background: var(--c-fill); }
 .share-fill-row { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-8) 0; font: var(--type-ui); }

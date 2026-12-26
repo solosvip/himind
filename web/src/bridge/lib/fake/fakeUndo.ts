@@ -12,6 +12,7 @@ const MAX_UNDO = 100;
 interface Back {
   read?: boolean;
   starred?: boolean;
+  withheld?: boolean;
   trashed?: boolean;
   archived?: string;
   add: number[];
@@ -54,13 +55,15 @@ export function createUndoLog() {
       const back: Back = { add: [], remove: [] };
       if ((was.read ?? false) !== (now.read ?? false)) back.read = was.read ?? false;
       if ((was.starred ?? false) !== (now.starred ?? false)) back.starred = was.starred ?? false;
+      if ((was.withheld ?? false) !== (now.withheld ?? false)) back.withheld = was.withheld ?? false;
       if ((was.trashed ?? false) !== (now.trashed ?? false)) {
         back.trashed = was.trashed ?? false;
         back.archived = was.archived;
       }
       back.add = (was.categories ?? []).filter((one) => !(now.categories ?? []).includes(one));
       back.remove = (now.categories ?? []).filter((one) => !(was.categories ?? []).includes(one));
-      if (back.read !== undefined || back.starred !== undefined || back.trashed !== undefined || back.add.length || back.remove.length) items.set(id, back);
+      const marked = [back.read, back.starred, back.withheld, back.trashed].some((one) => one !== undefined);
+      if (marked || back.add.length || back.remove.length) items.set(id, back);
     }
     const created = after.categories.filter((one) => !before.categories.some((was) => was.id === one.id)).map((one) => one.id);
     const removed = before.categories.flatMap((category, at) => (after.categories.some((now) => now.id === category.id) ? [] : [{ category, at }]));
@@ -116,6 +119,7 @@ export function createUndoLog() {
         ...item,
         ...(back.read === undefined ? {} : { read: back.read }),
         ...(back.starred === undefined ? {} : { starred: back.starred }),
+        ...(back.withheld === undefined ? {} : { withheld: back.withheld }),
         ...(back.trashed === undefined ? {} : { trashed: back.trashed, archived: back.archived }),
         categories: order([...kept, ...back.add]),
       };

@@ -1,6 +1,6 @@
 # 02 — 后台收得下帖子和短视频，himind 里看得到
 
-Status: 待验收（v0.4.797）
+Status: 已完成（v0.4.797）
 来源：规格 `.scratch/Instagram这条线/spec.md`
 
 ## 做什么（用户看得到的）

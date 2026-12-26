@@ -11,6 +11,9 @@ public enum LocalEndpoint {
     /// 别的程序填的地址（照 OpenAI 的写法，后面接 /models、/embeddings……）
     public static func sharingAddress(port: UInt16) -> String { "http://\(host):\(port)/v1" }
 
+    /// 其他 AI 看收藏和知识库填的地址（MCP，知识库第 07 张）
+    public static func readerAddress(port: UInt16) -> String { "http://\(host):\(port)/mcp" }
+
     /// 后台在这个端口时的地址（http://127.0.0.1:端口）
     public static func url(port: UInt16) -> URL { URL(string: "http://\(host):\(port)")! }
 

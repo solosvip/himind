@@ -1,4 +1,4 @@
-// 「给本机其他程序用」那几条的格式（本地模型共享第 03 张）：后台照样例写的网页读得懂，网页发的和样例一样
+// 设置「给其他 AI 用」里「本地模型」那几条的格式（本地模型共享第 03 张）：后台照样例写的网页读得懂，网页发的和样例一样
 // （app/Tests/Samples/WindowMessages.json，Swift 那边 ShellTests/ModelSharingSamplesTests 照同一份核对）。
 import { expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';

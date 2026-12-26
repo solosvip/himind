@@ -95,7 +95,7 @@ hand	hand.draw	手势、触控板操作的提示（以后用）
 sliders	slider.horizontal.3	调整、参数设置（以后用）
 arrowRight	arrow.right	朝右的箭头：右键菜单里的「移到」；列表里多图左右滑的「下一张」
 minus	minus	减号、去掉一项（以后用）
-lock	lock	加密、密码、锁定（以后用）
+lock	lock	右键菜单「不给其他 AI 看」
 dot	circle.fill	实心小圆点，状态点（以后用）
 pencil	pencil	分类、知识库分类菜单里的「重命名」
 unread	circlebadge	菜单里的「标为未读 / 已读」

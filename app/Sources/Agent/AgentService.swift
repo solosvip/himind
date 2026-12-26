@@ -220,12 +220,13 @@ struct AgentService: Sendable {
         // 没有封面的去仓库里找一张（第 18 张）
         let shotFinder = ShotFinder(library: library, client: gitHubClient, fetcher: downloads.fetcher, secrets: starSecrets, pace: shotPace)
         // 共享给本机其他程序（docs/adr/0018）：下好、开着的本地模型照 OpenAI 的写法给别的程序用；端口被占着时后台照常开，设置里说为什么
-        let sharing = ModelSharing(library: library, secrets: programSecrets)
+        let sharing = ModelSharing(library: library, secrets: programSecrets), readers = ModelSharing(library: library, secrets: programSecrets, list: .readers)
         let shared: [any SharedModel] = [SemanticShare(setup: semantic, sources: semanticSources), SpeechShare(setup: speech, sources: speechSources)]
         var sharingServer: SharingServer?
         var sharingError: String?
         do {
-            sharingServer = try SharingServer(port: sharingPort, sharing: sharing, models: shared)
+            sharingServer = try SharingServer(port: sharingPort, sharing: sharing, models: shared, readers: readers,
+                                              door: MCPDoor(tools: ReaderTools(library: library, search: search, finder: knowledgeFinder)))
         } catch {
             sharingError = "端口 \(sharingPort) 被别的程序占着，别的程序暂时用不了 himind 的本地模型（\(error)）"
             AgentLog.write("共享给本机其他程序：\(sharingError ?? "")")
@@ -312,8 +313,8 @@ struct AgentService: Sendable {
             let stats = StatsRoutes(library: library)
             // 设置「排版样式」（公众号这条线第 10 张）另给 typeset
             let typeset = TypesetStyleRoutes(styles: TypesetStyles(library: library, finder: finder))
-            // 设置「模型」里「给本机其他程序用」那一块
-            let sharingRoutes = SharingRoutes(sharing: sharing, address: LocalEndpoint.sharingAddress(port: sharingServer?.port ?? sharingPort),
+            // 设置「给其他 AI 用」那一页
+            let sharingRoutes = SharingRoutes(sharing: sharing, readers: readers, port: sharingServer?.port ?? sharingPort,
                                               models: shared, error: sharingError)
             // 列表的图给 images，公众号、网页原版的框要的给 pages，插件交来的网页原版给 packs；
             // 插件的两条路给插件，窗口的给窗口（标记另给 marks、分类另给 categories、作者另给 authors、废纸篓和撤销另给 trash、删评论另给 comments），
@@ -366,7 +367,7 @@ struct AgentService: Sendable {
                 if TranscribeAPI.paths.contains(request.path) { return await transcribe.handle(request) }
                 if YouTubeToolsAPI.paths.contains(request.path) { return await youtubeToolRoutes.handle(request) }
                 if LocalModelAPI.paths.contains(request.path) { return await local.handle(request) }
-                if ModelSharingAPI.paths.contains(request.path) { return await sharingRoutes.handle(request) }
+                if SharingRoutes.paths.contains(request.path) { return await sharingRoutes.handle(request) }
                 if StartAPI.paths.contains(request.path) { return await startList.handle(request) }
                 if TypesetStyleAPI.paths.contains(request.path) { return await typeset.handle(request) }
                 if StatsAPI.paths.contains(request.path) { return await stats.handle(request) }

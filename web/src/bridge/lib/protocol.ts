@@ -161,6 +161,8 @@ export interface Item {
   trashed: boolean;
   /** 归档了、为什么（GitHub这条线第 14 张）：用户自己归的，或者在 GitHub 上取消了星标；这时 trashed 也是 true。没归档的不写 */
   archived?: 'user' | 'unstarred';
+  /** 标了不给其他 AI 看（知识库第 07 张）；没标的不写 */
+  withheld?: boolean;
   /** 第一条翻过了（第 23 张工单）：lead 是译文，行上标「译」；没翻过没有这一项 */
   translated?: true;
   /** 关键词搜索的结果里搜到的那句（待定第 44 张，后台 ItemSearch.snippet）：行上看不到搜到的词时，行下面露出它；不搜、没有时不写 */
@@ -288,6 +290,7 @@ export interface WireItem {
   /** 第 15 张加的：只在废纸篓里的写，不写是不在废纸篓里 */
   trashed?: boolean;
   archived?: string;
+  withheld?: boolean;
   /** 第 23 张加的：第一条翻过了才写 */
   translated?: boolean;
   /** 待定第 44 张加的：关键词搜索的结果里才写 */
@@ -420,7 +423,8 @@ function parseItem(raw: unknown): Item | null {
   if ((reasons as number[]).length) item.reasons = reasons as number[];
   return {
     ...item,
-    ...(sourceId ? { sourceId } : {}), ...(archived ? { archived } : {}), ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}),
+    ...(sourceId ? { sourceId } : {}), ...(archived ? { archived } : {}), ...(raw.withheld === true ? { withheld: true } : {}),
+    ...(translated ? { translated: true as const } : {}), ...(snippet ? { snippet } : {}),
     ...(article ? { article } : {}), ...(note ? { note } : {}), ...(video ? { video } : {}), ...(file ? { file } : {}),
   };
 }

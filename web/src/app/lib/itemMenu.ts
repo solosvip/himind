@@ -4,6 +4,7 @@
 // （下载与导出第 03 张，media-files 写；几条一起也行），
 // 转文字（视频转文字第 04 张：选着的里有带视频的推文才有，几条一起排上），现在处理（搜索第 06 张：打开了语义搜索才有，插到本地处理队列最前面），
 // 编辑介绍、生成中文介绍（GitHub这条线第 13、08 张：一个 GitHub 项目才有，已经有的重新写、先看再换），重做封面（第 18 张：几个项目一起也行），隔一条线，归档（GitHub 项目才有），移到废纸篓（⌘⌫，第 15 张；废纸篓里的换成「从废纸篓放回」「彻底删除」，归档的是「恢复」「彻底删除」）。
+// 不给其他 AI 看 / 允许其他 AI 看（知识库第 07 张）：设置里允许其他 AI 查阅以前也能先标好；废纸篓里的本来就不给，没有这一项。
 // 存到知识库（L）：几条一起也行，废纸篓里的没有。
 import type { Item, ItemExportFormat, MediaFiles } from '../../bridge';
 import { exportTiers, itemFileEntries, type Originals } from '../../media-files';
@@ -20,6 +21,8 @@ export interface ItemMenuRun {
   author(item: Item): void;
   toggleRead(items: readonly Item[]): void;
   toggleStar(items: readonly Item[]): void;
+  /** 不给其他 AI 看，都标过了的是允许 */
+  toggleWithheld(items: readonly Item[]): void;
   /** 开选分类的小面板 */
   file(items: readonly Item[]): void;
   /** 复制 内容.md 的路径给 AI */
@@ -72,6 +75,7 @@ export function itemMenu(items: readonly Item[], run: ItemMenuRun): MenuEntry[] 
   const binned = items.every((item) => item.trashed);
   const many = items.length > 1;
   const starred = items.every((item) => item.starred);
+  const withheld = items.every((item) => item.withheld);
   const single: MenuEntry[] =
     items.length === 1
       ? [
@@ -107,6 +111,9 @@ export function itemMenu(items: readonly Item[], run: ItemMenuRun): MenuEntry[] 
       ? [{ label: many ? `重做 ${items.length} 个封面` : '重做封面', icon: 'paintbrush', onSelect: () => run.redraw(items) } as const]
       : []),
     ...(run.process && !binned ? [{ label: '立即处理', icon: 'moon', onSelect: () => run.process!(items) } as const] : []),
+    ...(!binned
+      ? [{ label: withheld ? '允许其他 AI 看' : '不给其他 AI 看', icon: withheld ? 'eye' : 'lock', onSelect: () => run.toggleWithheld(items) } as const]
+      : []),
     { kind: 'separator' },
     ...(binned
       ? ([

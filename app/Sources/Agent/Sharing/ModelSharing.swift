@@ -16,14 +16,19 @@ actor ModelSharing {
 
     private let library: Library
     private let secrets: any AISecrets
+    private let list: Library.SharingList
     /// 钥匙 → 程序的编号（开后台时从钥匙串读一回，添、删时跟着改）
     private var keys: [String: String] = [:]
     private var loaded = false
 
-    init(library: Library, secrets: any AISecrets) {
+    init(library: Library, secrets: any AISecrets, list: Library.SharingList = .models) {
         self.library = library
+        self.list = list
         self.secrets = secrets
     }
+
+    /// 日志里写的是哪一份
+    private var title: String { list == .models ? "共享给本机其他程序" : "给其他 AI 看收藏" }
 
     var on: Bool {
         get async throws { try await stored().on }
@@ -43,8 +48,8 @@ actor ModelSharing {
     func turn(_ on: Bool) async throws {
         var stored = try await stored()
         stored.on = on
-        try await library.setStoredSharing(stored)
-        AgentLog.write("共享给本机其他程序：\(on ? "打开" : "关掉")了")
+        try await library.setStoredSharing(stored, list)
+        AgentLog.write("\(title)：\(on ? "打开" : "关掉")了")
     }
 
     /// 添一个程序：起名（去掉前后空白，不能空、不超过 40 个字），生成钥匙存进钥匙串，回编号和钥匙
@@ -57,9 +62,9 @@ actor ModelSharing {
         try secrets.setKey(key, for: id)
         var stored = try await stored()
         stored.programs.append(.init(id: id, name: name, added: library.now()))
-        try await library.setStoredSharing(stored)
+        try await library.setStoredSharing(stored, list)
         keys[key] = id
-        AgentLog.write("共享给本机其他程序：添了「\(name)」")
+        AgentLog.write("\(title)：添了「\(name)」")
         return .init(id: id, key: key)
     }
 
@@ -69,16 +74,25 @@ actor ModelSharing {
         return try secrets.key(for: id)
     }
 
+    /// 只用一把钥匙的那份名单（给其他 AI 看收藏）：有就回原来那把，没有才做一把。资料库搬到新电脑上，钥匙串里没有原来的，也重做
+    func onlyKey(name: String) async throws -> String {
+        for one in try await stored().programs {
+            if let key = try secrets.key(for: one.id) { return key }
+            try await remove(one.id)
+        }
+        return try await add(name: name).key
+    }
+
     /// 删掉一个程序和它的钥匙：马上用不了
     func remove(_ id: String) async throws {
         try await load()
         var stored = try await stored()
         guard let index = stored.programs.firstIndex(where: { $0.id == id }) else { return }
         let name = stored.programs.remove(at: index).name
-        try await library.setStoredSharing(stored)
+        try await library.setStoredSharing(stored, list)
         try secrets.removeKey(for: id)
         keys = keys.filter { $0.value != id }
-        AgentLog.write("共享给本机其他程序：删了「\(name)」")
+        AgentLog.write("\(title)：删了「\(name)」")
     }
 
     /// 带来的钥匙是哪个程序的；对不上是 nil
@@ -100,11 +114,11 @@ actor ModelSharing {
         one.texts += texts
         one.seconds += seconds
         stored.programs[index] = one
-        try await library.setStoredSharing(stored)
+        try await library.setStoredSharing(stored, list)
     }
 
     private func stored() async throws -> Library.StoredSharing {
-        try await library.storedSharing()
+        try await library.storedSharing(list)
     }
 
     /// 头一回要认钥匙时从钥匙串读进来（钥匙串里没有的那个程序认不了，设置里删了重添）

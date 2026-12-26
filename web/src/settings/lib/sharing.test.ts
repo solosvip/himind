@@ -1,4 +1,4 @@
-// 「给本机其他程序用」那一组写什么（本地模型共享第 03 张）：开关下面那句、每个程序用过没有、每个模型前面写它是干什么的。
+// 设置「给其他 AI 用」里「本地模型」那一组写什么（本地模型共享第 03 张）：开关下面那句、每个程序用过没有、每个模型前面写它是干什么的。
 import { expect, test } from 'vitest';
 import type { Sharing, SharingProgram } from '../../bridge';
 import { accessText, modelLabel, NO_MODEL, portOf, switchDesc, usedText } from './sharing';

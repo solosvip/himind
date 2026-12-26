@@ -35,7 +35,7 @@ public enum WindowAPI {
     /// 和设置页的（SettingsAPI、AIModelAPI、PhoneAPI、TelegramAPI、BackupAPI、RestoreAPI、导入旧推文 ImportAPI、从 HiGitHub 导入 HiGitHubAPI、
     /// GitHub 项目介绍 ProjectIntroAPI、重新整理 ProjectReworkAPI、GitHub 首页 ProjectHomeAPI、补下载 BackfillAPI），
     /// 还有翻译（TranslateAPI）、视频另下一档（VideoAPI）、单独下载和删除（MediaAPI）、导出（ExportAPI）、视频转文字（TranscribeAPI）、本地模型（LocalModelAPI）
-    /// 和给本机其他程序用（ModelSharingAPI）、「开始使用」清单（StartAPI）、按意思搜（SemanticAPI）、设置的「统计」（StatsAPI）。推送由外框自己去等，插件的收件网页碰不到
+    /// 和给本机其他程序用（ModelSharingAPI）、给其他 AI 看（ReadingAPI）、「开始使用」清单（StartAPI）、按意思搜（SemanticAPI）、设置的「统计」（StatsAPI）。推送由外框自己去等，插件的收件网页碰不到
     public static let forwarded: Set<String> = Set([items, lookup, counts, ItemDetail.path, ContentPaths.path, SavedArticle.path, NoteAPI.path,
                                                     MediaDetail.path, RelatedAPI.path])
         .union(MarkAPI.paths).union(CategoryAPI.paths).union(KnowledgeAPI.paths).union(KnowledgeAPI.extracts)
@@ -48,7 +48,8 @@ public enum WindowAPI {
         .union(ProjectHomeAPI.paths).union(ProjectTagsAPI.paths).union(ProjectCoverAPI.paths)
         .union(BackfillAPI.paths).union(VideoAPI.paths).union(WechatVideoAPI.paths)
         .union(MediaAPI.paths).union(ExportAPI.paths).union(TranscribeAPI.paths)
-        .union(LocalModelAPI.paths).union(ModelSharingAPI.paths).union(StartAPI.paths).union(SemanticAPI.paths).union(TypesetStyleAPI.paths)
+        .union(LocalModelAPI.paths).union(ModelSharingAPI.paths).union(ReadingAPI.paths)
+        .union(StartAPI.paths).union(SemanticAPI.paths).union(TypesetStyleAPI.paths)
         .union(StatsAPI.paths).union(YouTubeToolsAPI.paths).union(LocalFilesAPI.forwarded)
 
     /// 列表、时间轴只要哪一类（MarkAPI）
@@ -91,6 +92,8 @@ public enum WindowAPI {
         public var trashed: Bool
         /// 归档了、为什么（TrashAPI.Why，GitHub这条线第 14 张）；这时 trashed 也是 true。没归档的不写
         public var archived: TrashAPI.Why? = nil
+        /// 用户标了不给其他 AI 看（知识库第 07 张）：只在是的时候写
+        public var withheld: Bool = false
         /// 第一条翻过了（第 23 张工单）：lead 是译文，行上标「译」；只在是的时候写
         public var translated: Bool
         /// 关键词搜索的结果里：搜到的那句（待定第 44 张，ItemSearch.snippet）；列表那一行上看不到搜到的词时，网页在行下面露出它。不搜、没有时不写
@@ -134,12 +137,12 @@ public enum WindowAPI {
 
         private enum CodingKeys: String, CodingKey {
             case id, source, url, authorId, authorHandle, authorName, avatar, media, stats, lead, savedAt, publishedAt, needsCompletion, read, starred, categories, trashed, translated
-            case snippet, summary, aiCategories, maybeCategories, reasons, noteCount, duration, place, file, sourceId, archived
+            case snippet, summary, aiCategories, maybeCategories, reasons, noteCount, duration, place, file, sourceId, archived, withheld
         }
 
         private enum EncodingKeys: String, CodingKey {
             case id, source, url, avatar, media, stats, lead, read, starred, categories, trashed, translated, snippet, summary, reasons
-            case duration, place, file, archived
+            case duration, place, file, archived, withheld
             case authorId = "author_id", authorHandle = "author_handle", authorName = "author_name"
             case savedAt = "saved_at", publishedAt = "published_at"
             case needsCompletion = "needs_completion", aiCategories = "ai_categories", maybeCategories = "maybe_categories"
@@ -174,6 +177,7 @@ public enum WindowAPI {
             reasons = try values.decodeIfPresent([Int64].self, forKey: .reasons) ?? []
             sourceId = try values.decodeIfPresent(String.self, forKey: .sourceId)
             archived = try values.decodeIfPresent(TrashAPI.Why.self, forKey: .archived)
+            withheld = try values.decodeIfPresent(Bool.self, forKey: .withheld) ?? false
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -200,6 +204,7 @@ public enum WindowAPI {
             if !reasons.isEmpty { try values.encode(reasons, forKey: .reasons) }
             if trashed { try values.encode(true, forKey: .trashed) }
             if let archived { try values.encode(archived, forKey: .archived) }
+            if withheld { try values.encode(true, forKey: .withheld) }
             if translated { try values.encode(true, forKey: .translated) }
             if let snippet { try values.encode(snippet, forKey: .snippet) }
             if let summary { try values.encode(summary, forKey: .summary) }

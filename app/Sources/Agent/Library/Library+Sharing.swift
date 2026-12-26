@@ -20,16 +20,22 @@ extension Library {
         var seconds = 0
     }
 
-    func storedSharing() throws -> StoredSharing {
-        guard let text = try database.setting(Self.sharingKey) else { return StoredSharing() }
+    /// 两份名单各记各的，密钥不通用：能用本地模型的程序，看不到收藏
+    enum SharingList: String, Sendable {
+        /// 用本地模型的程序
+        case models = "model_sharing"
+        /// 看收藏和知识库的 AI（知识库第 07 张）
+        case readers = "library_readers"
+    }
+
+    func storedSharing(_ list: SharingList = .models) throws -> StoredSharing {
+        guard let text = try database.setting(list.rawValue) else { return StoredSharing() }
         return (try? JSONDecoder().decode(StoredSharing.self, from: Data(text.utf8))) ?? StoredSharing()
     }
 
-    func setStoredSharing(_ stored: StoredSharing) throws {
+    func setStoredSharing(_ stored: StoredSharing, _ list: SharingList = .models) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        try database.setSetting(Self.sharingKey, String(decoding: try encoder.encode(stored), as: UTF8.self))
+        try database.setSetting(list.rawValue, String(decoding: try encoder.encode(stored), as: UTF8.self))
     }
-
-    private static let sharingKey = "model_sharing"
 }

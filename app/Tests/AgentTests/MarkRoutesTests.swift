@@ -150,7 +150,7 @@ import Testing
         defer { agent.stop() }
         let ids = try await save(agent, clock, count: 1)
         for (body, message) in [
-            (#"{"ids": [\#(ids[0])]}"#, "read、starred 至少写一样"),
+            (#"{"ids": [\#(ids[0])]}"#, "read、starred、withheld 至少写一样"),
             (#"{"ids": [], "read": true}"#, "ids 要 1～3000 个收藏的编号"),
             (#"{"ids": ["\#(ids[0])"], "read": true}"#, "ids 要 1～3000 个收藏的编号"),
             (#"{"ids": [0], "read": true}"#, "ids 要 1～3000 个收藏的编号"),

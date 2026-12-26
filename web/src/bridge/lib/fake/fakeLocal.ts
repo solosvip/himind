@@ -7,12 +7,13 @@
 // wouldWait 写了是假装内存不够两个本地模型一起跑（本地模型统一管理第 03 张）：点「现在开始」「现在处理」的回话里带着在等谁；
 // 处理队列排着等内存时写 queue.waitingFor。
 // 按意思搜（搜索第 05 张）的接口转给 fakeSemantic.ts：它要看这里记的语义搜索开没开、模型在不在内存里；holdPrepare、releasePrepare 是它的那道闸。
-// 「给本机其他程序用」（本地模型共享第 03 张）转给 fakeSharing.ts：别的程序用得上的照这里语义搜索开没开；?sharing=<样子> 时语义搜索一上来就下好、开着。
+// 设置「给其他 AI 用」里「本地模型」（本地模型共享第 03 张）转给 fakeSharing.ts：别的程序用得上的照这里语义搜索开没开；?sharing=<样子> 时语义搜索一上来就下好、开着。
 import { LOCAL_MODEL_PATH, LOCAL_PATH, LOCAL_PROCESS_PATH, LOCAL_QUEUE_PATH, MODEL_KEYS, QUEUE_MODES, type LocalModel, type LocalQueue, type ModelKey } from '../localProtocol';
 import type { WireItem } from '../protocol';
 import { SEMANTIC_MEDIA_PATH, SEMANTIC_PATH } from '../semanticProtocol';
 import type { FakeReply } from './fakePages';
 import { fakeSemanticSearch, type FakeCounts, type FakeHits } from './fakeSemantic';
+import { fakeReading, type FakeReadingControls } from './fakeReading';
 import { fakeSharing, sharingScene, type FakeSharingControls } from './fakeSharing';
 import { later } from './pace';
 
@@ -52,6 +53,8 @@ export interface FakeLocalControls {
   mediaHits: FakeHits;
   /** 给本机其他程序用：开没开、有哪些程序（本地模型共享第 03 张） */
   sharing: FakeSharingControls;
+  /** 给其他 AI 看收藏和知识库（知识库第 07 张） */
+  reading: FakeReadingControls;
 }
 
 /** 语义搜索的模型共享出去叫什么（和后台一样是下的那个模型的名字） */
@@ -59,6 +62,7 @@ const SHARED_NAME = 'Qwen3-VL-Embedding-2B';
 
 export function fakeLocal() {
   const scene = sharingScene(location.search);
+  const reading = fakeReading(location.search);
   const sharing = fakeSharing(scene, () => {
     const { state, on } = controls.models.semantic;
     return state === 'ready' && on ? [{ name: SHARED_NAME, kind: 'embedding' }] : [];
@@ -89,6 +93,7 @@ export function fakeLocal() {
     mediaCounts: null,
     mediaHits: {},
     sharing: sharing.controls,
+    reading: reading.controls,
   };
   const semantic = fakeSemanticSearch(() => controls.models.semantic, () => controls.mediaCounts, () => controls.mediaHits, () => controls.searchPauses);
   let downloading = false;
@@ -147,6 +152,7 @@ export function fakeLocal() {
   function answer(method: string, path: string, raw: string | undefined, query?: URLSearchParams, items: readonly WireItem[] = []): FakeReply | Promise<FakeReply> | null {
     if (path === SEMANTIC_PATH || path === SEMANTIC_MEDIA_PATH) return semantic.answer(method, query ?? new URLSearchParams(), items, path);
     if (sharing.paths.includes(path)) return sharing.answer(method, path, raw);
+    if (reading.paths.includes(path)) return reading.answer(method, path, raw);
     if (path !== LOCAL_PATH && path !== LOCAL_MODEL_PATH && path !== LOCAL_QUEUE_PATH && path !== LOCAL_PROCESS_PATH) return null;
     if (path === LOCAL_PATH) return method === 'GET' ? { status: 200, body: body() } : { status: 405, body: { error: `${path} 不收 ${method}` } };
     if (method !== 'POST') return { status: 405, body: { error: `${path} 不收 ${method}` } };
