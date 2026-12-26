@@ -69,6 +69,8 @@ describe('收件箱那一页', () => {
       },
     ]);
     expect(parseWaiting({ links: [] })).toEqual([]);
+    // 其他 AI 替用户存的（知识库第 07 张）
+    expect(parseWaiting({ links: [{ ...links[0], via: 'assistant' }] })?.[0]?.from).toBe('其他 AI');
     const fetch = { state: 'paused', why: '为什么', can_retry: false };
     const odd = [{ ...fetch, state: 'asleep' }, { ...fetch, why: undefined }, { ...fetch, until: '明天' }, { ...fetch, can_retry: undefined }];
     for (const bad of [{ via: 'mail' }, { received_at: '昨天' }, { url: 'javascript:alert(1)' }, ...odd.map((one) => ({ fetch: one }))]) {

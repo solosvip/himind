@@ -33,6 +33,15 @@ final class SharingServer: Sendable {
     let port: UInt16
     private let server: HTTPServer
 
+    /// 开起来；端口被占着时没有服务，说为什么（后台照常开，设置里写着）
+    static func open(port: UInt16, sharing: ModelSharing, models: [any SharedModel], readers: ModelSharing, door: MCPDoor) -> (SharingServer?, String?) {
+        do { return (try SharingServer(port: port, sharing: sharing, models: models, readers: readers, door: door), nil) } catch {
+            let why = "端口 \(port) 被别的程序占着，别的程序暂时用不了 himind 的本地模型（\(error)）"
+            AgentLog.write("共享给本机其他程序：\(why)")
+            return (nil, why)
+        }
+    }
+
     /// 马上占住端口开始听；端口被占着时报错（HTTPServer.Failure）
     init(port: UInt16, sharing: ModelSharing, models: [any SharedModel], readers: ModelSharing, door: MCPDoor) throws {
         let router = Router(sharing: sharing, models: models, readers: readers, door: door)

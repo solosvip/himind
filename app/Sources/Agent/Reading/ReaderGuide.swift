@@ -3,9 +3,9 @@ import Foundation
 // 设置里「接入说明」复制出去的那段话（知识库第 07 张）：用户发给要接入的 AI，由它自己装好。
 // 读的是没见过 himind 的 AI：写清是什么、填什么、两个常用工具各怎么装。
 enum ReaderGuide {
-    static func text(address: String, key: String) -> String {
+    static func text(address: String, key: String, saving: Bool) -> String {
         """
-        请帮我接入 himind。接入后，你可以搜索和阅读我的收藏和知识库。
+        请帮我接入 himind。接入后，你可以搜索和阅读我的收藏和知识库\(saving ? "，也可以在我要求时替我存入内容" : "")。
 
         himind 是这台 Mac 上的 MCP 服务：
         - 名称：himind

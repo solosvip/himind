@@ -222,15 +222,11 @@ struct AgentService: Sendable {
         // 共享给本机其他程序（docs/adr/0018）：下好、开着的本地模型照 OpenAI 的写法给别的程序用；端口被占着时后台照常开，设置里说为什么
         let sharing = ModelSharing(library: library, secrets: programSecrets), readers = ModelSharing(library: library, secrets: programSecrets, list: .readers)
         let shared: [any SharedModel] = [SemanticShare(setup: semantic, sources: semanticSources), SpeechShare(setup: speech, sources: speechSources)]
-        var sharingServer: SharingServer?
-        var sharingError: String?
-        do {
-            sharingServer = try SharingServer(port: sharingPort, sharing: sharing, models: shared, readers: readers,
-                                              door: MCPDoor(tools: ReaderTools(library: library, search: search, finder: knowledgeFinder)))
-        } catch {
-            sharingError = "端口 \(sharingPort) 被别的程序占着，别的程序暂时用不了 himind 的本地模型（\(error)）"
-            AgentLog.write("共享给本机其他程序：\(sharingError ?? "")")
-        }
+        let localFiles = LocalFileRoutes(library: library), desk = ExtractDesk(library: library, models: ai, extractor: extractor, settler: settler)
+        // 其他 AI 看收藏和知识库、往里存（知识库第 07 张），也挂在这个端口上
+        let saver = SaverTools(library: library, links: LinkSaver(library: library, collector: links, waiting: waiting), files: localFiles, desk: desk)
+        let door = MCPDoor(tools: ReaderTools(library: library, search: search, finder: knowledgeFinder), saver: saver)
+        let (sharingServer, sharingError) = SharingServer.open(port: sharingPort, sharing: sharing, models: shared, readers: readers, door: door)
         // 视频下好了、选了马上转：资料库排上以后叫它接着转（开本地接口之前接上，收进来的第一条也不漏）；新存的排进语义索引，叫它接着算
         library.transcriptionBell.listen { [weak transcriber] in Task { await transcriber?.wake() } }
         library.semanticBell.listen { [weak semanticWorker, weak photoFiler] in
@@ -269,7 +265,6 @@ struct AgentService: Sendable {
             let youtube = YouTubeEmbedRoutes()
             let images = ListImageRoutes(library: library, wechatVideos: wechatVideos)
             let wechatVideoRoutes = WechatVideoRoutes(videos: wechatVideos)
-            let localFiles = LocalFileRoutes(library: library)
             let pages = PageRoutes(library: library, parts: pageParts)
             let packs = PagePackRoutes(library: library, parts: pageParts)
             let live = LivePageRoutes(library: library, pages: livePages)
@@ -280,8 +275,7 @@ struct AgentService: Sendable {
             let categories = CategoryRoutes(library: library)
             let knowledge = KnowledgeRoutes(library: library)
             let knowledgeFind = KnowledgeFindRoutes(finder: knowledgeFinder)
-            let extracts = ExtractRoutes(desk: ExtractDesk(library: library, models: ai, extractor: extractor, settler: settler),
-                                         trials: ExtractTrials(library: library, models: ai))
+            let extracts = ExtractRoutes(desk: desk, trials: ExtractTrials(library: library, models: ai))
             let trash = TrashRoutes(library: library, downloads: downloads, slow: slow)
             let authors = AuthorRoutes(library: library)
             let comments = CommentRoutes(library: library)
@@ -314,7 +308,7 @@ struct AgentService: Sendable {
             // 设置「排版样式」（公众号这条线第 10 张）另给 typeset
             let typeset = TypesetStyleRoutes(styles: TypesetStyles(library: library, finder: finder))
             // 设置「给其他 AI 用」那一页
-            let sharingRoutes = SharingRoutes(sharing: sharing, readers: readers, port: sharingServer?.port ?? sharingPort,
+            let sharingRoutes = SharingRoutes(library: library, sharing: sharing, readers: readers, port: sharingServer?.port ?? sharingPort,
                                               models: shared, error: sharingError)
             // 列表的图给 images，公众号、网页原版的框要的给 pages，插件交来的网页原版给 packs；
             // 插件的两条路给插件，窗口的给窗口（标记另给 marks、分类另给 categories、作者另给 authors、废纸篓和撤销另给 trash、删评论另给 comments），

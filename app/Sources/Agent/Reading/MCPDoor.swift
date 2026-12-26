@@ -10,6 +10,8 @@ struct MCPDoor: Sendable {
     static let versions = ["2025-11-25", "2025-06-18", "2025-03-26"]
 
     let tools: ReaderTools
+    /// 往里存的几个；用户没允许存时不列出来
+    let saver: SaverTools
 
     /// 回话，和这一回算不算用了一次（连上、问有哪些工具不算）
     func answer(_ request: Request) async -> (response: Response, used: Bool) {
@@ -25,27 +27,33 @@ struct MCPDoor: Sendable {
         let id = asked["id"]
         guard id != .null else { return (Response(status: 202), false) }
         switch method {
-        case "initialize": return (Self.done(id, hello(asked["params"]["protocolVersion"].string)), false)
+        case "initialize": return (Self.done(id, await hello(asked["params"]["protocolVersion"].string)), false)
         case "ping": return (Self.done(id, .object([:])), false)
-        case "tools/list": return (Self.done(id, .object(["tools": .array(ReaderTools.all.map(\.described))])), false)
+        case "tools/list": return (Self.done(id, .object(["tools": .array(await cards().map(\.described))])), false)
         case "tools/call":
-            guard let tool = asked["params"]["name"].string.flatMap(ReaderTools.Tool.init(rawValue:)) else {
+            let name = asked["params"]["name"].string ?? "", arguments = asked["params"]["arguments"], said: ToolReply
+            if let tool = ReaderTools.Tool(rawValue: name) { said = await tools.run(tool, arguments) } else if let tool = SaverTools.Tool(rawValue: name) {
+                said = await saver.run(tool, arguments)
+            } else {
                 return (Self.failed(id, code: -32602, "没有这个工具"), false)
             }
-            let said = await tools.run(tool, asked["params"]["arguments"])
             let content = JSONValue.object(["type": .string("text"), "text": .string(said.text)])
             return (Self.done(id, .object(["content": .array([content]), "isError": .bool(said.failed)])), true)
         default: return (Self.failed(id, code: -32601, "himind 没有 \(method)"), false)
         }
     }
 
-    private func hello(_ wanted: String?) -> JSONValue {
+    private func cards() async -> [ToolCard] {
+        ReaderTools.Tool.allCases.map(\.card) + (await saver.allowed ? SaverTools.Tool.allCases.map(\.card) : [])
+    }
+
+    private func hello(_ wanted: String?) async -> JSONValue {
         let version = wanted.flatMap { Self.versions.contains($0) ? $0 : nil } ?? Self.versions[0]
         return .object([
             "protocolVersion": .string(version),
             "capabilities": .object(["tools": .object([:])]),
             "serverInfo": .object(["name": .string("himind"), "version": .string(Self.appVersion)]),
-            "instructions": .string(ReaderTools.guide),
+            "instructions": .string(ReaderTools.guide + (await saver.allowed ? "\n" + SaverTools.guide : "")),
         ])
     }
 

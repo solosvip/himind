@@ -229,6 +229,8 @@ extension Library {
         try database.waiting.add(links, via: via, at: now())
     }
 
+    func savedKey(_ link: WaitingRecords.Link) throws -> String? { try database.waiting.key(of: link) }
+
     func waitingLinks() throws -> [WaitingRecords.Row] { try database.waiting.waiting() }
 
     func isWaiting(_ source: Source, _ article: String) throws -> Bool { try database.waiting.isWaiting(source: source, article: article) }

@@ -1,6 +1,6 @@
 # 全链路检查的一段（知识库第 07 张）：其他 AI 照着复制来的说明，真的查得到收藏和知识库；挡住的一条、关掉以后都查不到。
 # 设置里打开「允许其他 AI 查阅」→ 复制接入说明 → 只拿说明里的地址和密钥去连，搜得到、读得到 → 右键一条「不给其他 AI 看」，马上搜不到也读不到
-# → 关掉开关，同一把密钥不管用了。主题里的话怎么挡在后台的 ReaderGateTests 里查，这里只走一条收藏。
+# → 打开「允许其他 AI 存入」，存一篇文档、一个网址，窗口里都看得到 → 关掉开关，同一把密钥不管用了。主题里的话怎么挡在后台的 ReaderGateTests 里查，这里只走一条收藏。
 # 跑检查.sh 拼进来跑（source），接在 知识库.sh 后面：库里有 @e2e_brew（9601）、@e2e_grind（9602）两条推文，各拆出了一条知识点。
 # 用它们的 ev、expect、pasteboard、$bundle_id、$rows、$author、$work。
 
@@ -79,6 +79,30 @@ brew_menu "允许其他 AI 看" "其他 AI 可以查阅此内容"
 use_himind read '{"id": "x/9601"}'
 [[ $told == *"水温先提到 93 度"* ]] || reader_no "又允许了，该读得到"
 print -r -- "✓ 改成允许，又读得到"
+
+# —— 往里存
+to_readers
+expect "「允许其他 AI 存入」默认关着" "document.querySelector('[data-row=存入] [role=switch]').getAttribute('aria-checked') === 'false'"
+use_himind save_note '{"title": "没点过头的一篇", "text": "不该存进来", "by": "编的助手"}'
+[[ $told == *"没有允许其他 AI 存入"* ]] || reader_no "没打开存入，硬存该被拒绝"
+ev "document.querySelector('[data-row=存入] [role=switch]').click(); true" >/dev/null
+expect "打开存入（防：外框不转、后台没记）" "document.querySelector('[data-row=存入] [role=switch]').getAttribute('aria-checked') === 'true'"
+ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null
+expect "离开设置，去存" "!document.querySelector('.settings')"
+use_himind save_note '{"title": "编的笔记：周末/野餐带什么", "text": "垫子要防潮的那一面朝下。", "by": "编的助手"}'
+[[ $told == "已存入 himind 的「文件」"* ]] || reader_no "存一篇文档，该回存进了「文件」"
+note_id=${told##*编号 }
+use_himind read "{\"id\": \"$note_id\"}"
+[[ $told == *"垫子要防潮的那一面朝下"*"由 编的助手 在对话中整理"* ]] || reader_no "照回的编号读，该是刚存的那篇，文末写着谁整理的"
+expect "左栏「收藏」里冒出「文件」（防：其他 AI 存的，开着的窗口不知道）" "!!document.querySelector('.sb [data-source=file]')"
+ev "document.querySelector('.sb [data-source=file]').click(); true" >/dev/null
+expect "窗口里「文件」多出这一篇，没点过头的那篇不在（防：说存好了，窗口里却没有）" \
+  "document.querySelector('.list-pane').textContent.includes('周末 野餐带什么') && !document.body.textContent.includes('没点过头的一篇')"
+use_himind save_link '{"url": "https://picnic.example.com/made-up"}'
+[[ $told == *"收件箱"* ]] || reader_no "普通网页该进收件箱，请用户在 Chrome 里打开"
+use_himind add_to_knowledge '{"ids": ["x/9601"], "directions": ["知识点"]}'
+[[ $told == *"没有重拆"* ]] || reader_no "@e2e_brew 照「知识点」拆过，不该再花一回钱"
+print -r -- "✓ 存得进文档和网址，拆过的不重拆；没打开时存不进"
 
 # —— 关掉
 to_readers

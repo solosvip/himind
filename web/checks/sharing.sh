@@ -1,5 +1,5 @@
 # 网页检查：设置「给其他 AI 用」（本地模型共享第 03 张；browserCheck.sh 拼进来跑，自己开页，用 open_settings_page 装的 $T）。
-# 「收藏和知识库」（知识库第 07 张，假后台 fakeReading.ts）：一个开关，打开后能复制接入说明。
+# 「收藏和知识库」（知识库第 07 张，假后台 fakeReading.ts）：「允许其他 AI 查阅」打开后，多出「允许其他 AI 存入」（另一个开关，默认也关）和能复制的接入说明。
 # 「本地模型」：默认关着只有一个开关；打开后多出接口地址、添加程序；添程序起名字、↩ 等于点「添加」，添好了同一个窗口列出接口地址、密钥和每个能用的模型
 # （前面写它是干什么的），「全部复制」一次复制这几样；程序一行写用过没有、「复制接入信息」问后台要了密钥再一次复制地址、密钥、模型名，
 # 「管理」里「查看接入信息」打开同一屏、删除先问一句；端口被占红字；后台没开点不了。
@@ -43,9 +43,10 @@ ab eval "window.__read = (() => {
   const rows = () => [...group().querySelectorAll('[data-row]')].map((one) => one.dataset.row).join();
   const desc = (name) => row(name)?.querySelector('.set-desc')?.textContent ?? null;
   const toggle = () => row('查阅')?.querySelector('[role=switch]');
+  const save = () => row('存入')?.querySelector('[role=switch]');
   const copy = () => row('接入说明')?.querySelector('button');
   const sent = (path) => window.__fakeShell.sent.filter((one) => one.path === path);
-  return { group, row, rows, desc, toggle, copy, sent };
+  return { group, row, rows, desc, toggle, save, copy, sent };
 })()" >/dev/null
 Q=window.__read
 G=window.__fakeShell.local.reading
@@ -53,18 +54,24 @@ expect "「收藏和知识库」是第一组，默认关着，只有一个开关
   "$T.\$\$('.settings [data-group]').indexOf($Q.group()) === 0 && $Q.rows() === '查阅' && $Q.toggle().getAttribute('aria-checked') === 'false' && \
   $Q.desc('查阅') === '关闭时，其他 AI 无法查阅任何内容'"
 ab eval "$Q.toggle().click()" >/dev/null
-expect "打开：发给后台 on，多出「接入说明」，说只能看不能改" \
-  "$Q.sent('/v1/reading/change').at(-1)?.body === JSON.stringify({ on: true }) && $Q.rows() === '查阅,接入说明' && $Q.desc('查阅') === '可以搜索和阅读，不能修改或删除'"
+expect "打开：发给后台 on，多出「存入」和「接入说明」，说只能看不能改" \
+  "$Q.sent('/v1/reading/change').at(-1)?.body === JSON.stringify({ on: true }) && $Q.rows() === '查阅,存入,接入说明' && $Q.desc('查阅') === '可以搜索和阅读，不能修改或删除'"
+check "「允许其他 AI 存入」默认关着，说关了会怎样（防：答应给看，就连存也一起放开了）" \
+  "$Q.save().getAttribute('aria-checked') === 'false' && $Q.desc('存入') === '关闭时，其他 AI 只能查阅，不能存入内容'"
+ab eval "$Q.save().click()" >/dev/null
+expect "打开存入：只改这一样，说能存什么（防：把查阅一起改了）" \
+  "$Q.sent('/v1/reading/change').at(-1)?.body === JSON.stringify({ saving: true }) && $Q.save().getAttribute('aria-checked') === 'true' && \
+  $Q.toggle().getAttribute('aria-checked') === 'true' && $Q.desc('存入') === '可以存入网址和文档，也可以拆进知识库；新开对话后生效'"
 check "没点「复制」前没问后台要说明，页上也不露出密钥（防：截图、路过的人看见）" "$Q.sent('/v1/reading/guide').length === 0 && !$Q.group().textContent.includes('hm-')"
 ab eval "$Q.copy().click()" >/dev/null
 expect "点「复制」：问后台要了说明，剪贴板里就是那一段，提示已复制" "$H.copies().at(-1) === $G.guide && $H.toast() === '已复制接入说明'"
 ab eval "$G.error = '端口 17862 被别的程序占着'; $Q.toggle().click()" >/dev/null
-expect "关掉：接入说明收起来（检查自己的准备：关上了）" "$Q.rows() === '查阅' && $G.on === false && !$Q.toggle().disabled"
+expect "关掉：「存入」和接入说明收起来（检查自己的准备：关上了）" "$Q.rows() === '查阅' && $G.on === false && !$Q.toggle().disabled"
 ab eval "$Q.toggle().click()" >/dev/null
 expect "端口被占：开关下面红字（防：开着却连不上，没人知道为什么）" \
   "$Q.desc('查阅') === '服务端口已被其他程序占用，暂时无法连接' && getComputedStyle($Q.row('查阅').querySelector('[data-tone=error]')).color === $T.color('--c-danger-text')"
 ab eval "window.__fakeShell.setOnline(false)" >/dev/null
-expect "后台没开：开关、复制都点不了，样子照上次的画" "$Q.toggle().disabled && $Q.copy().disabled && $Q.rows() === '查阅,接入说明'"
+expect "后台没开：两个开关、复制都点不了，样子照上次的画" "$Q.toggle().disabled && $Q.save().disabled && $Q.copy().disabled && $Q.rows() === '查阅,存入,接入说明'"
 ab eval "window.__fakeShell.setOnline(true)" >/dev/null
 expect "后台回来了又能点" "!$Q.toggle().disabled && !$Q.copy().disabled"
 ab eval "$G.error = null" >/dev/null

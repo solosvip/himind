@@ -14,12 +14,12 @@ struct SharingRoutes: Sendable {
     let reading: ReadingRoutes
 
     /// port 是给别的程序用的那个服务开在哪个端口：两组的地址都照它写
-    init(sharing: ModelSharing, readers: ModelSharing, port: UInt16, models: [any SharedModel], error: String?) {
+    init(library: Library, sharing: ModelSharing, readers: ModelSharing, port: UInt16, models: [any SharedModel], error: String?) {
         self.sharing = sharing
         self.models = models
         self.error = error
         address = LocalEndpoint.sharingAddress(port: port)
-        reading = ReadingRoutes(readers: readers, address: LocalEndpoint.readerAddress(port: port), error: error)
+        reading = ReadingRoutes(library: library, readers: readers, address: LocalEndpoint.readerAddress(port: port), error: error)
     }
 
     static let paths = ModelSharingAPI.paths.union(ReadingAPI.paths)
