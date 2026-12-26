@@ -110,6 +110,7 @@ actor Library {
         try Self.redoFourPictures(database, root: root, timeZone: timeZone, sources: sources)
         try Self.redoLocalVideoCovers(database, root: root, timeZone: timeZone, sources: sources)
         try Self.queueWebCovers(database)
+        try database.backfill.queueOwnCovers(at: startedAt)
         try Self.backfillSearch(database, root: root, timeZone: timeZone, sources: sources)
         Self.moveWechatNotes(database, root: root, sources: sources)
         // 以前就存过图片的，图片那一套分类这时补上（StarterCategories）；没建成下回打开再来，不挡着开库

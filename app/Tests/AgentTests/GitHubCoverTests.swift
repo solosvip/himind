@@ -102,6 +102,51 @@ import UniformTypeIdentifiers
         #expect(try stage.agent.rows("SELECT COUNT(*) FROM files WHERE poster = 1") == [[.integer(1)]])
     }
 
+    /// 防：在设置里点「删除已下载的」，自己换上的、从 HiGitHub 搬来的封面跟着没了，墙上只剩星图，又没有地方能下回来（2026-12-25 真出过）
+    @Test("删除已下载的，不动自己换上的封面：整批删、单条删、去掉下载勾都一样；项目原来的那张照旧删") func keptWhenRemoving() async throws {
+        let stage = try await stage()
+        defer { stage.stop() }
+        try await stage.collect()
+        let github = JSONValue.object(["images": .array([.string("github")]), "videos": .array([])])
+        _ = try choices(try await stage.add())
+        #expect(try await stage.agent.post(BackfillAPI.local, github, origin: nil).body["files"].int == 0, "不算下载来的")
+        #expect(try await stage.agent.post(BackfillAPI.remove, github, origin: nil).status == 200)
+        #expect(try await stage.wall() == "blue")
+        #expect(try await stage.agent.post(MediaAPI.remove, .object(["ids": .array([.int(1)])]), origin: nil).status == 200)
+        #expect(try await stage.wall() == "blue")
+        try await stage.agent.agent.library.setMediaDownload(.init(enabled: false, sources: []))
+        try await stage.collect("refresh")
+        #expect(try await stage.wall() == "blue")
+        _ = try choices(try await stage.use("original"))
+        #expect(try await stage.wall() == "red")
+        _ = try await stage.agent.post(BackfillAPI.remove, github, origin: nil)
+        #expect(try await stage.wall() == stage.images.url(Self.red), "原来的那张网上还有，照旧删，墙上放网上那张")
+    }
+
+    @Test("以前跟着删掉的封面：下次开后台自己照留着的那份补回来，不上网") func comesBack() async throws {
+        var agent = try await TestAgent.start(downloadMedia: false)
+        let images = try FakeImageServer.start()
+        defer { (agent.stop(), images.stop()) }
+        let first = Stage(agent: agent, images: images)
+        try await first.collect()
+        _ = try choices(try await first.add())
+        // 以前那一版删完的样子
+        try agent.sql("UPDATE files SET state = 'remote', thumbnail = 0, thumbnail_version = NULL, quality = NULL WHERE \(ProjectCover.isOwnRow)")
+        #expect(try await first.wall() == nil)
+        agent.stop(keepLibrary: true)
+        agent = try await TestAgent.start(library: agent.library, downloadMedia: false)
+        await agent.downloaded()
+        #expect(try await Stage(agent: agent, images: images).wall() == "blue")
+        // 从备份恢复：图片/ 里缺了这一张
+        let library = agent.agent.library, stored = try await library.restoreStored(after: 0, limit: 10)
+        for one in stored { try FileManager.default.removeItem(at: agent.library.appending(path: "\(one.folder)/\(one.place)")) }
+        #expect(try await library.unloadAbsent(stored) == 1)
+        await agent.agent.downloads.kick()
+        await agent.downloaded()
+        #expect(try await Stage(agent: agent, images: images).wall() == "blue")
+        #expect(images.requests(Self.red) == 1)
+    }
+
     @Test("自己选的太大先缩小，竖的也收；内容.md、原始数据都没动")
     func fits() async throws {
         let stage = try await stage()
