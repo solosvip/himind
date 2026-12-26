@@ -120,7 +120,7 @@ import UniformTypeIdentifiers
         _ = try choices(try await stage.use("original"))
         #expect(try await stage.wall() == "red")
         _ = try await stage.agent.post(BackfillAPI.remove, github, origin: nil)
-        #expect(try await stage.wall() == stage.images.url(Self.red), "原来的那张网上还有，照旧删，墙上放网上那张")
+        #expect(try await stage.wall() == nil, "原来的那张是下载来的，照旧删；GitHub 的封面墙上只画本机存着的，删了画星图")
     }
 
     @Test("以前跟着删掉的封面：下次开后台自己照留着的那份补回来，不上网") func comesBack() async throws {
