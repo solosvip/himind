@@ -88,6 +88,7 @@
   --c-find-glow-blue: radial-gradient(70% 140% at 0% 0%, color-mix(in srgb, var(--c-accent) 11%, transparent), transparent 70%); /* 光晕卡片左上角那团淡蓝 */
   --c-find-glow-lilac: radial-gradient(60% 140% at 100% 100%, color-mix(in srgb, var(--c-lilac) 13%, transparent), transparent 70%); /* 右下角那团淡紫 */
   --c-find-badge: linear-gradient(135deg, var(--c-accent), var(--c-lilac)); /* 光晕卡片左边圆的底：蓝到紫 */
+  --c-progress-moving: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c-accent) 38%, transparent), transparent); /* 进度条还在做时（翻译），槽里走过的那道光 */
   --c-tag-edge: rgba(0, 0, 0, .28); /* 还没定的胶囊（「可能是 …」）那一圈虚线 */
   --c-viewer: rgba(12, 12, 14, .86); /* 看大图、看视频时铺满窗口的深色底 */
   --c-on-viewer-fill: rgba(255, 255, 255, .14); /* 深色底上的圆按钮 */

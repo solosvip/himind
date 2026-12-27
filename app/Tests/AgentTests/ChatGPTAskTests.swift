@@ -1,5 +1,6 @@
 import Foundation
 import Shared
+import Synchronization
 import Testing
 @testable import Agent
 
@@ -23,6 +24,10 @@ import Testing
                                  "input": .array([.object(["role": .string("user"), "content": .string("你好")])])]))
         #expect(await rig.account.asker(model: "gpt-fake-mini").ask(hi) == .success("你好呀"))
         #expect(rig.fake.asked.last?["model"] == .string("gpt-fake-mini"), "防：功能里选的模型没带上")
+        // 翻译一段段显示：写一截听一截
+        let heard = Mutex<[String]>([])
+        #expect(await rig.account.asker(model: nil).ask(hi, heard: { piece in heard.withLock { $0.append(piece) } }) == .success("你好呀"))
+        #expect(heard.withLock { $0 } == ["你", "好呀"])
     }
 
     @Test("凭证剩不到 2 分钟先续期；几处同时问只续一次；续回来的新续期凭证存进钥匙串")

@@ -38,8 +38,9 @@ export function MarkdownBody({ doc, links, image }: MarkdownBodyProps) {
   return (
     <div className="md-body" data-content="">
       {nodes(doc.lead, ctx)}
-      {doc.sections.map((sec) => (
-        <section key={sec.id} className="md-sec" id={sectionDomId(sec.id)}>
+      {/* 照第几节认，不照名字：翻译把小标题换成中文时这一节不重画（重画的话里面的图会闪一下） */}
+      {doc.sections.map((sec, n) => (
+        <section key={n} className="md-sec" id={sectionDomId(sec.id)}>
           <h2>{inlines(sec.heading, ctx)}</h2>
           {nodes(sec.body, ctx)}
         </section>

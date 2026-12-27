@@ -170,6 +170,8 @@ struct DetailLookup: Sendable {
     var avatars: [String: String] = [:]
     /// 翻过的（第 23 张工单，收藏文件夹里的 .译文.json）
     var translations: Translations = .none
+    /// 正在翻、翻到一半停下的（收藏文件夹里的 .译文草稿.json）
+    var drafts: TranslationDrafts = .none
     /// 转好的视频文字（视频转文字第 01 张，收藏文件夹里的 .视频文字.json），和排着、在转、没转成的（都按视频的地址）
     var transcripts: Transcripts = .none
     var transcribing: [String: ItemDetail.Transcript] = [:]
@@ -180,6 +182,12 @@ struct DetailLookup: Sendable {
     /// 多集的哔哩哔哩视频：窗口要看第几集（nil 是存的时候在看的），和正在下的那几集下到百分之几
     var part: Int? = nil
     var downloading: @Sendable (BiliPart) -> Int? = { _ in nil }
+
+    /// 一条的译文：翻好存下的；没有就照草稿拼到翻到的地方（unit 是这一条要翻的几段，有草稿时才去算）
+    func translation(_ id: String, _ unit: () -> TranslationUnit?) -> ItemDetail.Translation? {
+        if let saved = translations[id] { return saved }
+        return drafts.texts.isEmpty ? nil : unit().flatMap(drafts.shown)
+    }
 
     /// 转文字转到哪了（video 是视频的地址，和 内容.md 里记的一样）：排着、在转、没转成的照队伍里的（以前转好过的文字照带着），
     /// 不在队伍里、转好了的是转好了；整理好的带着整理稿，排着整理、在整理、没整理成的照队伍里的（第 05 张）；

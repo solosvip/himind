@@ -2,8 +2,10 @@ import Foundation
 import Shared
 
 // 请模型把几段外文翻成中文（第 1 段第 23 张工单）：问「外文翻译」分到的那一个（问 AI 的入口给的 AIAsker，网上模型、本机 AI 工具都一样）。
-// 几段编成一段 JSON 交过去（[{"id": …, "text": …}]），要它回同样格式；一回最多 batchChars 个字，多了分几回问，一回没问成就整个算没翻成。
-// 模型爱在外面包一层 ```json 或者先说两句：取第一个 [ 到最后一个 ] 之间的来读。有一段没回、回成空的，都算格式不对，不存半份。
+// 几段编成一段 JSON 交过去（[{"id": …, "text": …}]），要它回同样格式；一回最多 batchChars 个字，多了分几回问，一回没问成就停在那里（翻好的 done 已经说过）。
+// 模型一边写，这边一边认（PieceReader）：认出一段就叫一回 done，详情照它一段段换上中文；回来还是外文的不叫，等单独再问过。
+// 少回了几段的（多半是写到上限断了）只再问少的那几段，问满 rounds 回还不齐才算格式不对。
+// 模型爱在外面包一层 ```json 或者先说两句：取第一个 [ 到最后一个 ] 之间的来读。回成空的当没回。
 // 回来还是外文的段（Untranslated，待定第 197 张）单独再问一回，还不行照 askAgain 定算不算没翻成。
 struct Translator: Sendable {
     struct Piece: Sendable, Equatable {
@@ -13,6 +15,12 @@ struct Translator: Sendable {
 
     /// 一回最多交多少字（一条长文几十段，分几回问，免得回话太长被截断）
     static let batchChars = 6000
+
+    /// 一回交的几段最多问几回
+    static let rounds = 3
+
+    /// 翻好了一段：哪一段、中文
+    typealias Done = @Sendable (Piece, String) -> Void
 
     static let prompt = """
         你是翻译。用户给你一段 JSON 数组，每一项是 {"id": 编号, "text": 一段外文}。
@@ -28,34 +36,64 @@ struct Translator: Sendable {
 
     private static let notChinese = AIClient.Failure(message: "模型没有把这段翻成中文，请重试或更换模型")
 
-    func translate(_ pieces: [Piece], with asker: any AIAsker) async -> Result<[String: String], AIClient.Failure> {
+    private static let garbled = AIClient.Failure(message: "模型返回的格式不正确，请更换模型后重试")
+
+    /// resumed：这一条以前翻好过几段，这回只翻剩下的
+    func translate(_ pieces: [Piece], with asker: any AIAsker, resumed: Bool = false,
+                   done: @escaping Done = { _, _ in }) async -> Result<[String: String], AIClient.Failure> {
         var out: [String: String] = [:]
         for batch in Self.batches(pieces) {
-            switch await ask(batch, system: Self.prompt, with: asker) {
+            switch await whole(batch, with: asker, done) {
             case .failure(let failure): return .failure(failure)
-            case .success(let said):
-                guard let texts = Self.read(said, expecting: batch.map(\.id)) else {
-                    return .failure(.init(message: "模型返回的格式不正确，请更换模型后重试"))
-                }
-                out.merge(texts) { $1 }
+            case .success(let texts): out.merge(texts) { $1 }
             }
         }
-        if let failure = await askAgain(pieces, into: &out, with: asker) { return .failure(failure) }
+        if let failure = await askAgain(pieces, into: &out, with: asker, resumed: resumed, done) { return .failure(failure) }
         return .success(out)
     }
 
-    private func ask(_ batch: [Piece], system: String, with asker: any AIAsker) async -> Result<String, AIClient.Failure> {
+    /// 一回交的几段都要回来：少了的只再问少的
+    private func whole(_ batch: [Piece], with asker: any AIAsker, _ done: @escaping Done) async -> Result<[String: String], AIClient.Failure> {
+        var left = batch
+        var out: [String: String] = [:]
+        for _ in 0..<Self.rounds {
+            let wanted = Dictionary(left.map { ($0.id, $0) }) { first, _ in first }
+            let tell: @Sendable (String, String) -> Void = { id, text in
+                guard let piece = wanted[id], !Untranslated.isForeign(text, from: piece.text) else { return }
+                done(piece, text)
+            }
+            let reader = PieceReader(tell)
+            switch await ask(left, system: Self.prompt, with: asker, heard: { reader.hear($0) }) {
+            case .failure(let failure): return .failure(failure)
+            case .success(let said):
+                // 边收边认时漏了的（外面多包了一层，最后才配上），照整段再读一遍补上
+                let heard = reader.texts
+                let read = Self.texts(said).filter { heard[$0.key] == nil && wanted[$0.key] != nil }
+                for (id, text) in read { tell(id, text) }
+                let fresh = heard.merging(read) { mine, _ in mine }.filter { wanted[$0.key] != nil }
+                guard !fresh.isEmpty else { return .failure(Self.garbled) }
+                out.merge(fresh) { $1 }
+                left.removeAll { fresh[$0.id] != nil }
+                if left.isEmpty { return .success(out) }
+            }
+        }
+        return .failure(Self.garbled)
+    }
+
+    private func ask(_ batch: [Piece], system: String, with asker: any AIAsker,
+                     heard: @escaping AIClient.Heard = { _ in }) async -> Result<String, AIClient.Failure> {
         let list = JSONValue.array(batch.map { .object(["id": .string($0.id), "text": .string($0.text)]) })
         guard let encoded = try? list.encoded(), let question = String(data: encoded, encoding: .utf8) else {
             return .failure(.init(message: "无法准备要翻译的内容"))
         }
-        return await asker.ask([.init(role: "system", content: system), .init(role: "user", content: question)])
+        return await asker.ask([.init(role: "system", content: system), .init(role: "user", content: question)], heard: heard)
     }
 
     /// 回来还是外文的单独再问一回。还是外文：是一段长话、或者整回一段中文都没翻出来，就算没翻成；别的段翻成了、只剩几个碎句
     /// （字幕里常有的产品名、口头语）的照模型回的收下，免得一个碎句让整篇翻不成。
     /// 长的先问：模型要是整个不听话，头一段就停，不一段段白花钱。
-    private func askAgain(_ pieces: [Piece], into out: inout [String: String], with asker: any AIAsker) async -> AIClient.Failure? {
+    private func askAgain(_ pieces: [Piece], into out: inout [String: String], with asker: any AIAsker, resumed: Bool,
+                          _ done: Done) async -> AIClient.Failure? {
         let foreign = pieces.filter { Untranslated.isForeign(out[$0.id] ?? "", from: $0.text) }
         var stuck = false
         for piece in foreign.sorted(by: { $0.text.count > $1.text.count }) {
@@ -64,6 +102,7 @@ struct Translator: Sendable {
             case .success(let said):
                 if let text = Self.read(said, expecting: [piece.id])?[piece.id], !Untranslated.isForeign(text, from: piece.text) {
                     out[piece.id] = text
+                    done(piece, text)
                 } else if Untranslated.weight(piece.text) >= Untranslated.paragraph {
                     return Self.notChinese
                 } else {
@@ -71,7 +110,7 @@ struct Translator: Sendable {
                 }
             }
         }
-        let translated = pieces.contains { piece in
+        let translated = resumed || pieces.contains { piece in
             let said = out[piece.id] ?? ""
             return ChineseText.hasHan(said) && !Untranslated.isForeign(said, from: piece.text)
         }
@@ -98,15 +137,22 @@ struct Translator: Sendable {
 
     /// 读模型回的：编号 → 译文。要的每一段都得有、不能是空的，不然整回不认
     static func read(_ said: String, expecting ids: [String]) -> [String: String]? {
-        guard let start = said.firstIndex(of: "["), let end = said.lastIndex(of: "]"), start < end,
-              let value = try? JSONValue.parse(Data(said[start...end].utf8)), let items = value.array else { return nil }
-        var texts: [String: String] = [:]
-        for item in items {
-            guard let id = item["id"].string, let text = item["text"].string else { continue }
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { texts[id] = trimmed }
-        }
+        let texts = Self.texts(said)
         guard ids.allSatisfy({ texts[$0] != nil }) else { return nil }
         return texts.filter { ids.contains($0.key) }
+    }
+
+    /// 整段回话里认得出的每一段；不是一段 JSON 的是空的
+    private static func texts(_ said: String) -> [String: String] {
+        guard let start = said.firstIndex(of: "["), let end = said.lastIndex(of: "]"), start < end,
+              let items = (try? JSONValue.parse(Data(said[start...end].utf8)))?.array else { return [:] }
+        return Dictionary(items.compactMap(item)) { $1 }
+    }
+
+    /// 回的一项：编号、译文；缺一样、译文是空的不认
+    static func item(_ value: JSONValue) -> (String, String)? {
+        guard let id = value["id"].string, let text = value["text"].string else { return nil }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : (id, trimmed)
     }
 }

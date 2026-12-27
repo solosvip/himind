@@ -48,7 +48,7 @@ struct GitHubAdapter: SourceAdapter {
                                    avatar: try avatars([project.ownerId])[project.ownerId], text: "", publishedAt: nil, stats: nil, media: [],
                                    article: WebTranslation.shown(article, lookup),
                                    translatable: WebTranslation.translatable(article) ? true : nil,
-                                   translation: WebTranslation.shownTranslation(article, lookup).map { .init(text: "", article: $0) })
+                                   translation: WebTranslation.shownTranslation(article, lookup))
         return DetailParts(root: root)
     }
 

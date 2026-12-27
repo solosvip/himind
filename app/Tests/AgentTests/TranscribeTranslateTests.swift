@@ -83,7 +83,7 @@ import Testing
         #expect(translated.segments.count == 3 && translated.tidied == "中文译文整理过的：Line 1 about notes Line 2 about notes Line 3 about notes。\n\n中文译文第二段。",
                 "整理稿一段一段翻，照空行拼回去：\(translated)")
         let asked = try JSONValue.parse(Data(try #require(ai.asked.last?.says.last).utf8)).array?.compactMap { $0["id"].string }
-        #expect(asked == ["s0", "s1", "s2", "t0", "t1"], "时间线、整理稿一回交过去")
+        #expect(asked == ["t0", "t1", "s0", "s1", "s2"], "整理稿、时间线一回交过去，先看到的整理稿在前面")
 
         #expect(try await agent.startTidy().status == 200)
         await agent.agent.transcriber.idle()
@@ -103,7 +103,7 @@ import Testing
     func pieces() async throws {
         let segments = [ItemDetail.TranscriptSegment(start: 0, end: 1, text: "Hi"), .init(start: 1, end: 2, text: " "), .init(start: 2, end: 3, text: "Bye")]
         let fresh = TranscriptTranslation.pieces(segments, tidied: "A\n\nB", done: nil)
-        #expect(fresh == [.init(id: "s0", text: "Hi"), .init(id: "s2", text: "Bye"), .init(id: "t0", text: "A"), .init(id: "t1", text: "B")])
+        #expect(fresh == [.init(id: "t0", text: "A"), .init(id: "t1", text: "B"), .init(id: "s0", text: "Hi"), .init(id: "s2", text: "Bye")])
         let texts = ["s0": "嗨", "s2": "再见", "t0": "甲", "t1": "乙"]
         #expect(TranscriptTranslation.assemble(segments, tidied: "A\n\nB", done: nil, from: texts) == .init(segments: ["嗨", "", "再见"], tidied: "甲\n\n乙"))
         #expect(TranscriptTranslation.assemble(segments, tidied: "A\n\nB", done: nil, from: ["s0": "嗨"]) == nil, "防：少了几段也存了半份")

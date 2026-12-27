@@ -4,6 +4,7 @@ import Shared
 // 翻译的接口（Shared 的 TranslateAPI，第 1 段第 23 张工单）：网页经外框转过来，外框是本机程序、不带 Origin；带 Origin 的一律不收。
 // 先问资料库要翻哪几段；都翻过了（或者没有能翻的）直接回详情，不去问模型。
 // 要问时向问 AI 的入口要「外文翻译」分到的那一个：还没分配回 428（网页出「去设置」）；模型那边没成回 502，原因说成人话。
+// 翻的时候翻好一段记一段，详情当场看得到；没成的，翻好的留着，再点只翻剩下的（Library+TranslationDrafts）。
 // 视频的文字稿（TranslateAPI.transcript，待定第 29 张）一样：先问资料库这个视频还要翻哪几段，都翻过了直接回它现在的样子。
 struct TranslateRoutes: Sendable {
     let library: Library
@@ -22,8 +23,10 @@ struct TranslateRoutes: Sendable {
             guard let asker = try await book.asker(for: .translate) else {
                 return .rejected(TranslateAPI.noModel, status: TranslateAPI.noModelStatus)
             }
-            switch await translator.translate(pieces, with: asker) {
-            case .failure(let failure): return .rejected(failure.message, status: 502)
+            switch await translator.translate(pieces, of: asked.id, part: asked.part, in: library, with: asker) {
+            case .failure(let failure):
+                await library.leaveTranslation(asked)
+                return .rejected(failure.message, status: 502)
             case .success(let texts): return .encoded(try await library.saveTranslation(asked, texts))
             }
         } catch let rejection as Rejection {
@@ -36,10 +39,14 @@ struct TranslateRoutes: Sendable {
 
     private func transcript(_ asked: TranscribeAPI.Request) async throws -> Response {
         let pieces = try await library.transcriptTranslationPieces(asked)
-        guard !pieces.isEmpty else { return .encoded(try await library.saveTranscriptTranslation(asked, [:], by: nil)) }
-        guard let asker = try await book.asker(for: .translate) else { return .rejected(TranslateAPI.noModel, status: TranslateAPI.noModelStatus) }
-        switch await translator.translate(pieces, with: asker) {
-        case .failure(let failure): return .rejected(failure.message, status: 502)
+        let asker = try await book.asker(for: .translate)
+        guard !pieces.isEmpty else { return .encoded(try await library.saveTranscriptTranslation(asked, [:], by: asker?.name)) }
+        guard let asker else { return .rejected(TranslateAPI.noModel, status: TranslateAPI.noModelStatus) }
+        let video = try await library.transcriptVideo(asked)
+        switch await translator.translate(pieces, of: asked.id, part: video, in: library, with: asker) {
+        case .failure(let failure):
+            await library.leaveTranscriptTranslation(item: asked.id, video: video)
+            return .rejected(failure.message, status: 502)
         case .success(let texts): return .encoded(try await library.saveTranscriptTranslation(asked, texts, by: asker.name))
         }
     }

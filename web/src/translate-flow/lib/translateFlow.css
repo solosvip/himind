@@ -1,0 +1,7 @@
+/* 百分之几：数字一样宽，变着时后面的不跟着抖 */
+.translate-percent { font-variant-numeric: tabular-nums; }
+
+/* 工具栏上的小进度：圈有多大就占多宽，左右一样空 */
+.translate-badge .cap-button { padding: 0 var(--sp-8); }
+.translate-badge .status-mark { width: var(--status-ring); }
+.translate-badge .translate-percent { font: var(--type-ui); color: var(--c-text-2); }

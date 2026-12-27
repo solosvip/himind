@@ -86,4 +86,54 @@ expect "模型那边没成：提示条说原因，那一行变「重试翻译」
 check "没翻成的不显示半份中文" "$R.text('r') === 'Hello world from the author' && $R.text('t') === 'Second post in the thread'"
 ab eval "window.__fakeShell.translate.fail = null; $R.button('r').click()" >/dev/null
 expect "再点「重试翻译」：翻好了" "$R.text('r') === '译文：Hello world from the author' && $R.state('r') === 'translated'"
+
+# —— 翻好一段换一段：一篇长文，假后台停住，叫它「又翻好了几段」（translate.advance），看换上的、翻到几成、正在读的那行动没动、断在半路
+third="window.__fakeShell.items[2]"
+ab eval "$(cat <<'JS'
+window.__flow = (() => {
+  const F = () => window.__fakeShell, R = window.__tr, $ = window.__shell.$;
+  const it = F().items[2];
+  const LONG = 'Small tools survive because they do one thing and get out of the way. '
+    + 'The trick is to notice the moment when a helper starts asking for attention, and to cut it back before it grows a settings page.';
+  const blocks = Array.from({ length: 30 }, (_, k) => ({ kind: 'paragraph', text: `Paragraph ${k + 1}. ${LONG}` }));
+  const root = { id: 'r', url: 'https://x.com/alice/status/1', author_handle: 'alice', author_name: 'alice', text: 'https://x.com/i/article/1',
+    published_at: it.published_at, media: [], quote: [], translatable: true, article: { title: 'How I ship small tools', cover: null, blocks } };
+  const put = () => F().setDetail(it.id, { id: it.id, source: 'x', url: it.url, saved_at: it.saved_at,
+    file: '/Users/me/himind资料库/收藏/X/内容.md', root, thread: [], comments: [] });
+  const line = () => $('.detail-pane .td-translate');
+  const bar = () => line()?.querySelector('[role=progressbar]');
+  const para = (k) => [...document.querySelectorAll('.detail-pane p')].find((p) => p.textContent.includes(`Paragraph ${k}.`) || p.textContent === `第 ${k} 段`);
+  const pane = () => { let n = line(); while (n && !/auto|scroll/.test(getComputedStyle(n).overflowY)) n = n.parentElement; return n; };
+  const badge = () => $('.translate-badge');
+  const box = (el) => el.getBoundingClientRect();
+  return { it, put, line, bar, para, pane, badge, box, note: () => line()?.querySelector('.td-translate-note')?.textContent ?? null };
+})();
+window.__fakeShell.translate.say = (text) => { const k = /Paragraph (\d+)/.exec(text)?.[1]; return k ? `第 ${k} 段` : '我怎么做小工具'; };
+window.__flow.put(); window.__shell.rows()[2].click()
+JS
+)" >/dev/null
+W=window.__flow
+expect "打开一篇英文长文：「翻译」" "$W.line()?.dataset.translate === 'idle' && !!$W.para(1)"
+ab eval "$pace.hold('translate'); $W.line().querySelector('button').click()" >/dev/null
+expect "刚点：正在翻译（检查自己的准备）" "$W.line()?.dataset.translate === 'running' && !$W.badge()"
+ab eval "window.__fakeShell.translate.advance($W.it.id, 4)" >/dev/null
+expect "翻好四段：这四段当场换成中文，后面的先是原文（防：全部翻完才显示）" \
+  "$W.para(3)?.textContent === '第 3 段' && $W.para(4)?.textContent.startsWith('Paragraph 4.') && $W.line()?.dataset.translate === 'running'"
+check "写着翻到百分之几，后面一条一样长短的进度条" \
+  "/^正在翻译\\d+%\$/.test($W.line().textContent) && $W.bar()?.getAttribute('aria-valuenow') === $W.line().dataset.percent && Number($W.line().dataset.percent) > 5"
+ab eval "$W.pane().scrollTop = $W.pane().scrollTop + $W.box($W.para(15)).top - 300" >/dev/null
+expect "往下读、「翻译」那一行滚出去了：工具栏上有一个小的进度，写的一样" "$W.badge()?.textContent === $W.line().dataset.percent + '%'"
+ab eval "window.__was = $W.box($W.para(16)).top; window.__high = $W.pane().scrollHeight; window.__fakeShell.translate.advance($W.it.id, 11)" >/dev/null
+expect "上面又有几段换成短的中文（检查自己的准备）" "$W.para(10)?.textContent === '第 10 段' && $W.pane().scrollHeight < window.__high - 100"
+check "正在读的那一段停在原处（防：上面变短，正在读的字被带走）" "Math.abs($W.box($W.para(16)).top - window.__was) <= 1"
+expect "工具栏上的数跟着变" "$W.badge()?.textContent === $W.line().dataset.percent + '%' && Number($W.line().dataset.percent) > 25"
+ab eval "$W.badge().querySelector('button').click()" >/dev/null
+expect "点它：滑回「翻译」那一行，工具栏上的收走" "!$W.badge() && $W.box($W.line()).top > 0 && $W.box($W.line()).top < innerHeight"
+ab eval "window.__fakeShell.translate.fail = '模型那边说：额度用完了'; $pace.release('translate')" >/dev/null
+expect "断在半路：翻好的留着，写「已翻译百分之几」和「继续翻译」，提示条说原因（防：白翻了，又从头来）" "$W.line()?.dataset.translate === 'paused' && $W.note() === '已翻译 ' + $W.line().dataset.percent + '%' \
+  && $W.line().querySelector('button').textContent === '继续翻译' && $W.para(10)?.textContent === '第 10 段' && $R.toasts().includes('翻译中断：模型那边说：额度用完了。已翻译的部分已保留')"
+check "停下了没有进度条、工具栏上也没有" "!$W.bar() && !$W.badge()"
+ab eval "window.__fakeShell.translate.fail = null; $W.line().querySelector('button').click()" >/dev/null
+expect "点「继续翻译」：剩下的翻完，换成「显示原文」，进度收走" "$W.line()?.dataset.translate === 'translated' && $W.para(30)?.textContent === '第 30 段' && !$W.bar()"
+ab eval "window.__fakeShell.translate.say = null" >/dev/null
 no_page_errors "翻译"

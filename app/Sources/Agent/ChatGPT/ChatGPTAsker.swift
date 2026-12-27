@@ -14,7 +14,9 @@ struct ChatGPTAsker: AIAsker {
 
     var name: String { model.map { "ChatGPT（\($0)）" } ?? "ChatGPT" }
 
-    func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> {
+    func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> { await ask(messages, heard: { _ in }) }
+
+    func ask(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
         var retried = false
         while true {
             let token: String
@@ -25,7 +27,8 @@ struct ChatGPTAsker: AIAsker {
             var chosen = model
             if chosen == nil { chosen = await account.defaultModel() }
             guard let chosen else { return .failure(.init(message: "没读到这个 ChatGPT 账号能用的模型，请到设置「模型」里看看登录")) }
-            switch await Self.stream(session: account.session, endpoints: account.endpoints, token: token, model: chosen, effort: effort, messages: messages) {
+            switch await Self.stream(session: account.session, endpoints: account.endpoints, token: token, model: chosen, effort: effort,
+                                     messages: messages, heard: heard) {
             case .reply(let text): return .success(text)
             case .failed(let failure): return .failure(AIClient.refusedEffort(failure, effort))
             case .unauthorized where !retried:
@@ -53,7 +56,7 @@ struct ChatGPTAsker: AIAsker {
 
     /// 发一回、读完一回
     static func stream(session: URLSession, endpoints: ChatGPTEndpoints, token: String, model: String, effort: AIModelAPI.Effort? = nil,
-                       messages: [AIClient.Message]) async -> Outcome {
+                       messages: [AIClient.Message], heard: AIClient.Heard = { _ in }) async -> Outcome {
         guard let url = endpoints.api("/responses") else { return .failed("ChatGPT 接口的地址不对") }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -80,7 +83,10 @@ struct ChatGPTAsker: AIAsker {
                 if payload == "[DONE]" { break }
                 guard let event = try? JSONValue.parse(Data(payload.utf8)) else { continue }
                 switch event["type"].string {
-                case "response.output_text.delta": text += event["delta"].string ?? ""
+                case "response.output_text.delta":
+                    let piece = event["delta"].string ?? ""
+                    text += piece
+                    heard(piece)
                 case "response.completed": return text.isEmpty ? .failed("ChatGPT 没回内容", .unsure) : .reply(text)
                 case "response.failed":
                     let error = event["response"]["error"]

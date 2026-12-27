@@ -152,7 +152,7 @@ export function fakeTransport(): Transport {
   const models = fakeLocal();
   const filing = fakeFiling({ items: () => controls.items, changed, recordUndo: (custom) => undos.recordCustom(custom) });
   const comments = fakeComments();
-  const translations = fakeTranslate({ items: () => controls.items, setItems, model: () => ai.translator() });
+  const translations = fakeTranslate({ items: () => controls.items, setItems, model: () => ai.translator(), changed });
   const saves = fakeSaves((folder) => settings.controls.exports.placed.includes(folder));
   // 一条的详情（删过的评论拿掉），和回给窗口的一样
   const detailOf = (id: number) => {

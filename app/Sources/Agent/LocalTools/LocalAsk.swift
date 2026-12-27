@@ -51,16 +51,18 @@ actor LocalAsk {
     nonisolated var askers: LocalAskers {
         { [self] id, choice in
             guard let spec = LocalToolCatalog.all.first(where: { $0.id == id }) else { return nil }
-            return LocalToolAsker(name: spec.name) { messages, web in await self.ask(spec, choice, messages, web: web) }
+            return LocalToolAsker(name: spec.name, send: { messages, web in await self.ask(spec, choice, messages, web: web) },
+                                  listen: { messages, heard in await self.ask(spec, choice, messages, web: false, heard: heard) })
         }
     }
 
-    /// web：这一问可以上网查。只有 Claude Code 有这两样工具，别家照不上网的问
-    func ask(_ spec: LocalToolSpec, _ choice: AIChoice, _ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
+    /// web：这一问可以上网查。只有 Claude Code 有这两样工具，别家照不上网的问。heard：它写一截叫一回
+    func ask(_ spec: LocalToolSpec, _ choice: AIChoice, _ messages: [AIClient.Message], web: Bool,
+             heard: @escaping AIClient.Heard = { _ in }) async -> Result<AIClient.Reply, AIClient.Failure> {
         let turn = turns[spec.id] ?? Turns()
         turns[spec.id] = turn
         do {
-            return try await turn.run { await self.prepared(spec, choice, messages, web) }
+            return try await turn.run { await self.prepared(spec, choice, messages, web, heard) }
         } catch {
             return .failure(.init(message: "已取消"))
         }
@@ -68,8 +70,8 @@ actor LocalAsk {
 
     /// 轮到了再看找到的是哪个、核对签名（排队时它可能自己升级换了文件）。上次找的时候没登录、版本旧的照样跑：
     /// 用户可能已经登录、升级了，跑不成时照它说的报
-    private func prepared(_ spec: LocalToolSpec, _ choice: AIChoice, _ messages: [AIClient.Message],
-                          _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
+    private func prepared(_ spec: LocalToolSpec, _ choice: AIChoice, _ messages: [AIClient.Message], _ web: Bool,
+                          _ heard: @escaping AIClient.Heard) async -> Result<AIClient.Reply, AIClient.Failure> {
         let tool: AIModelAPI.LocalTool?
         do { tool = try await stored(spec.id) } catch { return .failure(.init(message: "无法读取本机 AI 工具的记录：\(error)")) }
         guard let tool, FileManager.default.isExecutableFile(atPath: tool.path) else {
@@ -78,7 +80,7 @@ actor LocalAsk {
         let file = URL(filePath: tool.path)
         guard official(file, spec) else { return .failure(.init(message: "此 \(spec.name) 不是官方版本，himind 不会使用")) }
         if Task.isCancelled { return .failure(.init(message: "已取消")) }
-        return await once(spec, file, choice, messages, web && spec.route == .print)
+        return await once(spec, file, choice, messages, web && spec.route == .print, heard)
     }
 
     private func official(_ file: URL, _ spec: LocalToolSpec) -> Bool {
@@ -93,8 +95,8 @@ actor LocalAsk {
     }
 
     /// 思考深度只有 Claude Code 另收（第 12 张）；Antigravity 的写在模型名里，功能分配那里就不收
-    private func once(_ spec: LocalToolSpec, _ file: URL, _ choice: AIChoice, _ messages: [AIClient.Message],
-                      _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
+    private func once(_ spec: LocalToolSpec, _ file: URL, _ choice: AIChoice, _ messages: [AIClient.Message], _ web: Bool,
+                      _ heard: @escaping AIClient.Heard) async -> Result<AIClient.Reply, AIClient.Failure> {
         let folder = Scratch.path("问本机AI")
         defer { try? FileManager.default.removeItem(at: folder) }
         let preamble = [Self.preamble] + (web ? [Self.webPreamble] : [])
@@ -108,8 +110,10 @@ actor LocalAsk {
             switch spec.route {
             case .print:
                 exchange = try ClaudePrint.Exchange(system: system, question: question, model: choice.model, effort: choice.effort, web: web,
-                                                    folder: folder, maxText: limits.maxText)
-            case .acp: exchange = AgyAcp.Exchange(spec, system: system, question: question, model: choice.model, work: folder, maxText: limits.maxText)
+                                                    folder: folder, maxText: limits.maxText, heard: heard)
+            case .acp:
+                exchange = AgyAcp.Exchange(spec, system: system, question: question, model: choice.model, work: folder, maxText: limits.maxText,
+                                           heard: heard)
             }
         } catch {
             return .failure(.init(message: "无法创建临时文件夹：\(error.localizedDescription)"))
@@ -142,6 +146,15 @@ actor LocalAsk {
 struct LocalToolAsker: AIAsker {
     let name: String
     let send: @Sendable ([AIClient.Message], _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure>
+    /// 边写边听的那一种问法；没有的照平常问，写完了听一回
+    var listen: (@Sendable ([AIClient.Message], @escaping AIClient.Heard) async -> Result<AIClient.Reply, AIClient.Failure>)?
+
+    func ask(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
+        if let listen { return await listen(messages, heard).map(\.text) }
+        let whole = await ask(messages)
+        if case .success(let text) = whole { heard(text) }
+        return whole
+    }
 
     func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> { await send(messages, false).map(\.text) }
 

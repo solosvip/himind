@@ -342,3 +342,5 @@
 }
 
 .td-translate .tw-translated { margin-left: 0; }
+.td-translate-note { font: var(--type-ui); color: var(--c-text-2); }
+.td-translate > .progress { margin-left: var(--sp-4); }

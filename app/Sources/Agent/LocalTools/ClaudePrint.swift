@@ -35,14 +35,15 @@ enum ClaudePrint {
         private let stream: Stream
         private let web: Bool
 
-        init(system: String, question: String, model: String?, effort: AIModelAPI.Effort? = nil, web: Bool = false, folder: URL, maxText: Int) throws {
+        init(system: String, question: String, model: String?, effort: AIModelAPI.Effort? = nil, web: Bool = false, folder: URL, maxText: Int,
+             heard: @escaping AIClient.Heard = { _ in }) throws {
             let systemFile = folder.appending(path: "himind-system.txt")
             try Data(system.utf8).write(to: systemFile)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: systemFile.path)
             arguments = ClaudePrint.arguments(systemFile: systemFile, model: model, effort: effort, web: web)
             self.web = web
             feed = ProgramRun.Feed(Data(question.utf8))
-            stream = Stream(maxText: maxText)
+            stream = Stream(maxText: maxText, said: heard)
         }
 
         func hear(_ line: String) -> ProgramRun.LineVerdict { stream.hear(line) }
@@ -80,10 +81,13 @@ enum ClaudePrint {
     final class Stream: @unchecked Sendable {
         private let lock = NSLock()
         private let maxText: Int
+        /// 它写一截叫一回
+        private let said: AIClient.Heard
         private var heard = Reply()
 
-        init(maxText: Int) {
+        init(maxText: Int, said: @escaping AIClient.Heard = { _ in }) {
             self.maxText = maxText
+            self.said = said
         }
 
         var result: Reply { lock.withLock { heard } }
@@ -104,6 +108,7 @@ enum ClaudePrint {
                     heard.tooLong = true
                     return .enough
                 }
+                said(text)
                 return .progress
             case "assistant":
                 guard let error = object["error"] as? String else { return look(object["message"]) ? .progress : .nothing }

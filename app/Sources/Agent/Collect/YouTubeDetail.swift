@@ -15,13 +15,15 @@ enum YouTubeDetail {
         let root = ItemDetail.Post(id: video.id, url: video.url, authorHandle: video.handle.isEmpty ? name : video.handle, authorName: name,
                                    avatar: lookup.avatars[video.channelId], text: "", publishedAt: video.published, stats: stats,
                                    media: [medium(video, lookup)], article: article,
-                                   translatable: YouTubeTranslation.translatable(video) ? true : nil, translation: lookup.translations[video.id])
+                                   translatable: YouTubeTranslation.translatable(video) ? true : nil,
+                                   translation: lookup.translation(video.id) { try? YouTubeTranslation.units(video, part: TranslateAPI.Request.main).first })
         func comment(_ node: YouTubeVideo.Comment) -> ItemDetail.Comment {
             let author = node.author.isEmpty ? "YouTube 用户" : node.author
             let one = ItemDetail.Post(id: node.id, url: video.url + "&lc=" + node.id, authorHandle: author, authorName: author,
                                       avatar: node.channelId.isEmpty ? nil : lookup.avatars[node.channelId], text: node.text, publishedAt: nil,
                                       stats: WindowAPI.Stats(replies: nil, reposts: nil, likes: node.likes.map(Int64.init), views: nil), media: [],
-                                      translatable: YouTubeTranslation.translatable(node) ? true : nil, translation: lookup.translations[node.id])
+                                      translatable: YouTubeTranslation.translatable(node) ? true : nil,
+                                      translation: lookup.translation(node.id) { try? YouTubeTranslation.units(video, part: node.id).first })
             return ItemDetail.Comment(post: one, byAuthor: node.byOwner, replies: node.replies.map(comment), more: node.more > 0 ? node.more : nil)
         }
         return DetailParts(root: root, comments: video.comments.map(comment))

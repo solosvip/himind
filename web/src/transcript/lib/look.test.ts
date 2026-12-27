@@ -37,6 +37,9 @@ test('开着「自动翻译」在翻（待定第 29 张）：胶囊写「正在�
   expect(shown(at('done', { translating: { state: 'queued', error: null } }))).toEqual(['waiting', '正在翻译', null, 'open']);
   expect(shown(at('done', { translating: { state: 'failed', error: '无法连接网络' } }))).toEqual([null, '文字稿', null, 'open']);
   expect(capLook(at('done', { translating: { state: 'running', error: null } }), '视频 2').label).toBe('视频 2 · 正在翻译');
+  // 翻好一段说一回：写到百分之几
+  const draftProgress = { done: 35, total: 100, pieces: 8, running: true };
+  expect(capLook(at('done', { translating: { state: 'running', error: null }, draftProgress }), null).label).toBe('正在翻译 35%');
 });
 
 test('转好了在整理（第 05 张）：胶囊写「正在校对」、能展开看时间线；没整理成的照转好了画，原因在卡片里', () => {

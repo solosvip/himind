@@ -306,7 +306,11 @@ ab eval "$(cat <<'JS'
 (() => {
   const W = window.__vt;
   W.auto_seg = [{ start: 0, end: 4.5, text: 'Notes help us remember.' }];
-  W.auto = (translating) => W.single(W.auto_id, '#a6855b', { state: 'done', progress: 1, segments: W.auto_seg, foreign: true, translating, models: { transcribed: 'whisper-1' } });
+  W.auto = (translating, more = {}) => W.single(W.auto_id, '#a6855b', { state: 'done', progress: 1, segments: W.auto_seg, foreign: true, translating,
+    models: { transcribed: 'whisper-1' }, ...more });
+  // 翻到一半的：第一句换上中文，后两句还是原文
+  W.half = (running) => ({ draft: { segments: ['笔记帮我们记住。', 'Write them down.', 'Read them again.'] },
+    draft_progress: { done: 23, total: 55, pieces: 3, running } });
   W.auto_id = window.__fakeShell.add({ authorHandle: 'talk_auto', lead: 'Auto translate', wire: { media: [ { kind: 'video', width: 1280, height: 720, thumb: window.__qv.pic(1280, 720, '#a6855b') } ] } });
   W.auto({ state: 'running' });
   return true;
@@ -317,6 +321,17 @@ ab eval "$P.openRow($W.auto_id); true" >/dev/null
 expect "后台在翻：胶囊写「正在翻译」、蓝点（防：在翻看不出来，又点一回「翻译」、多花一回钱）" "$W.state(0) === 'translating' && $W.label(0) === '正在翻译' && $W.dot(0) === 'running'"
 ab eval "$W.cap(0).click(); true" >/dev/null
 expect "点开：照样看原文，「翻译」在做" "$W.card()?.dataset.showing === 'original' && $W.cardButton('翻译')?.getAttribute('aria-busy') === 'true'"
+ab eval "$W.auto_seg = ['Notes help us remember.', 'Write them down.', 'Read them again.'].map((text, k) => ({ start: k * 4, end: k * 4 + 4, text })); \
+  $W.auto({ state: 'running' }, $W.half(true)); true" >/dev/null
+expect "翻好一段换一段：先换上中文、没翻到的是原文，胶囊和按钮写翻到百分之几（防：全部翻完才显示）" \
+  "$W.card()?.dataset.showing === 'draft' && $W.lines()[0] === '00:00笔记帮我们记住。' && $W.lines()[1] === '00:04Write them down.' \
+  && $W.label(0) === '正在翻译 41%' && !!$W.cardButton('正在翻译 41%') && $W.card().querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') === '41'"
+check "进度条、按钮都在卡片里面，这一栏没被顶宽（防：整页左右能滑、左边的字被切掉）" "(() => { const card = $W.card(), acts = card.querySelector('.vt-card-acts'); \
+  return acts.getBoundingClientRect().right <= card.getBoundingClientRect().right \
+  && card.getBoundingClientRect().right <= card.closest('.tweet-detail').getBoundingClientRect().right + 1; })()"
+ab eval "$W.auto(undefined, $W.half(false)); true" >/dev/null
+expect "停在半路：翻好的留着，写「已翻译 41%」和「继续翻译」" "$W.card()?.dataset.showing === 'draft' && !!$W.cardButton('继续翻译') \
+  && $W.card().querySelector('.vt-card-acts').textContent.includes('已翻译 41%')"
 ab eval "$W.auto({ state: 'failed', error: '模型那边超时了' }); true" >/dev/null
 expect "后台没翻成：胶囊回到「文字稿」，卡片按钮写「重试翻译」、原因停上去看（防：没翻成看不出，也不知道为什么）" "$W.label(0) === '文字稿' && $W.cardButton('重试翻译')?.title === '模型那边超时了' && $W.cardButton('重试翻译')?.getAttribute('aria-busy') !== 'true'"
 ab eval "$plan.translateFailure = null; $W.cardButton('重试翻译').click(); true" >/dev/null

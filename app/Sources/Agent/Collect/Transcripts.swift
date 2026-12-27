@@ -25,6 +25,8 @@ struct Transcripts: Sendable, Equatable {
     var tidied: [String: String] = [:]
     var models: [String: ItemDetail.Transcript.Models] = [:]
     var translations: [String: ItemDetail.Transcript.Translation] = [:]
+    /// 正在翻、翻到一半停下的（.译文草稿.json，读详情时填上；不跟着写）
+    var drafts: TranslationDrafts = .none
 
     subscript(video: String) -> [ItemDetail.TranscriptSegment]? { byVideo[video] }
 
@@ -104,6 +106,14 @@ struct Transcripts: Sendable, Equatable {
         state.models = models[video]
         state.translation = translations[video]
         state.foreign = TranscriptTranslation.foreign(segments) ? true : nil
+        guard !drafts.isEmpty else { return state }
+        let pieces = TranscriptTranslation.pieces(segments, tidied: state.tidied, done: state.translation)
+        state.draftProgress = drafts.progress(pieces, running: video)
+        let known = drafts.filling(pieces)
+        if !known.isEmpty {
+            let shown = known.merging(pieces.map { ($0.id, $0.text) }) { mine, _ in mine }
+            state.draft = TranscriptTranslation.assemble(segments, tidied: state.tidied, done: state.translation, from: shown)
+        }
         return state
     }
 

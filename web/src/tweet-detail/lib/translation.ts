@@ -17,12 +17,18 @@ export function mainIds(detail: Detail): Set<string> {
 /** 这一条点「翻译」时发给后台的 part */
 export const partOf = (main: ReadonlySet<string>, post: Post) => (main.has(post.id) ? TRANSLATE_MAIN : post.id);
 
-/** 它自己或它引用的那条是外文、还没翻 */
-export const needsTranslation = (post: Post) =>
-  (post.translatable === true && !post.translation) || (post.quote?.translatable === true && !post.quote.translation);
+/** 这一条翻全了（翻到一半的不算） */
+const whole = (post: Post) => !!post.translation && !post.translation.partial;
 
-/** 它自己或它引用的那条有译文 */
+/** 它自己或它引用的那条是外文、还没翻全 */
+export const needsTranslation = (post: Post) =>
+  (post.translatable === true && !whole(post)) || (post.quote?.translatable === true && !whole(post.quote));
+
+/** 它自己或它引用的那条有译文（翻到一半的也算：翻好的段先换上） */
 export const hasTranslation = (post: Post) => !!post.translation || !!post.quote?.translation;
+
+/** 它自己或它引用的那条翻到一半 */
+export const halfTranslated = (post: Post) => !!post.translation?.partial || !!post.quote?.translation?.partial;
 
 /** 画成中文的样子：有译文的字换成译文，没翻的段（代码、图）照原样 */
 export function inChinese(post: Post): Post {

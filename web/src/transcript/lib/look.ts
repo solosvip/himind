@@ -8,7 +8,7 @@
 // 声音要临时下、先下工具的（没有字幕的 YouTube 视频，YouTube这条线第 08 张；没下到本机的哔哩哔哩视频，哔哩哔哩这条线第 08 张；
 // 在等「下载视频下载工具」）画成在做，写下到几成。
 // 卡片里整理稿那一页的整理到哪了（第 05 张）在 tidyLook；卡片底下那行小字写谁转的、谁整理的在 modelsLine。
-import { waitsForTools, type Transcript, type TranscriptModels, type TranscriptTidying } from '../../bridge';
+import { translatedPercent, waitsForTools, type Transcript, type TranscriptModels, type TranscriptTidying } from '../../bridge';
 import type { DotState } from '../../parts';
 import { memoryWaitText, SEARCH_WORK, UPDATE_ONCE } from '../../shared';
 
@@ -40,7 +40,11 @@ export function capLook(transcript: Transcript | null, name: string | null): Cap
     if (tidying && tidying.state !== 'failed') return { dot: TIDY[tidying.state].dot, label: named('正在校对'), why: null, act: 'open', phase: 'tidying' };
     // 开着「外文的转完翻成中文」、排着翻、在翻（待定第 29 张）：和整理一样写在胶囊里，点开照样看原文
     const translating = transcript.translating;
-    if (translating && translating.state !== 'failed') return { dot: TIDY[translating.state].dot, label: named('正在翻译'), why: null, act: 'open', phase: 'translating' };
+    if (translating && translating.state !== 'failed') {
+      const percent = translatedPercent(transcript.draftProgress);
+      const label = named(percent === null ? '正在翻译' : `正在翻译 ${percent}%`);
+      return { dot: TIDY[translating.state].dot, label, why: null, act: 'open', phase: 'translating' };
+    }
     return { dot: null, label: name ?? '文字稿', why: null, act: 'open', phase: 'done' };
   }
   const waiting = (why: string): CapLook => ({ dot: 'waiting', label: named('正在排队'), why, act: null, phase: state });

@@ -6,7 +6,7 @@ import Shared
 // 不通时把原因说成人话（连不上、密钥不对、模型名不对、额度用完……），后面接上接口自己说的那句。
 // 检查里后台带 --offline 启动，只连得上本机（检查自己开的假 AI 服务）。
 struct AIClient: Sendable {
-    private let sessions: [Patience: URLSession]
+    let sessions: [Patience: URLSession]
 
     /// 一回最多等多久
     enum Patience: CaseIterable, Sendable {
@@ -16,27 +16,31 @@ struct AIClient: Sendable {
         case drawing
         /// 长活（拆一条收藏）：长文拆成好几份，会想的模型要写好几分钟；和本机 AI 工具起步等的一样（LocalAsk.Limits）
         case long
+        /// 边写边回的（AIClient+Stream）：两截字之间等这么久算断了，一直有字来就一直收
+        case flowing
 
         var seconds: Int {
             switch self {
-            case .short: AIModelAPI.timeoutSeconds
+            case .short, .flowing: AIModelAPI.timeoutSeconds
             case .drawing: AIModelAPI.drawingSeconds
             case .long: 20 * 60
             }
         }
+        /// 从问到回完一共最多多久
+        var whole: Int { self == .flowing ? 20 * 60 : seconds * 2 }
         /// 等满了怎么说
-        var plain: String { self == .short ? "\(seconds) 秒" : "\(seconds / 60) 分钟" }
+        var plain: String { self == .short || self == .flowing ? "\(seconds) 秒" : "\(seconds / 60) 分钟" }
     }
 
     init(network: URLSessionConfiguration) {
-        func session(_ seconds: Int) -> URLSession {
+        func session(_ patience: Patience) -> URLSession {
             let configuration = network.copy() as? URLSessionConfiguration ?? network
             // 不一句一句往回送（stream 关着）：模型想得久，回话前一直没有字节，不能照下载图片那样 30 秒没动静就算断了
-            configuration.timeoutIntervalForRequest = TimeInterval(seconds)
-            configuration.timeoutIntervalForResource = TimeInterval(seconds * 2)
+            configuration.timeoutIntervalForRequest = TimeInterval(patience.seconds)
+            configuration.timeoutIntervalForResource = TimeInterval(patience.whole)
             return URLSession(configuration: configuration)
         }
-        sessions = Dictionary(uniqueKeysWithValues: Patience.allCases.map { ($0, session($0.seconds)) })
+        sessions = Dictionary(uniqueKeysWithValues: Patience.allCases.map { ($0, session($0)) })
     }
 
     struct Failure: Error, Equatable {
@@ -119,26 +123,40 @@ struct AIClient: Sendable {
     /// effort 是思考深度，没选的不带；选了高以上的，平常一句也照长活等（想的时候一个字都不回）
     func ask(url: String, model: String, key: String?, messages: [Message], long: Bool, effort: AIModelAPI.Effort? = nil) async -> Result<Reply, Failure> {
         guard let endpoint = Self.endpoint(url) else {
-            return .failure(Failure(message: "接口地址应以 http:// 或 https:// 开头，例如 https://openrouter.ai/api/v1"))
+            return .failure(Self.badAddress)
         }
+        let body = Self.body(model: model, messages: messages, effort: effort, host: endpoint.host, stream: false)
+        switch await post(endpoint, headers: Self.bearer(key), body: body, patience: long || Self.slow(effort) ? .long : .short) {
+        case .failure(let failure): return .failure(Self.refusedEffort(failure, effort))
+        case .success(let reply): return Self.reply(reply, long: long)
+        }
+    }
+
+    static let badAddress = Failure(message: "接口地址应以 http:// 或 https:// 开头，例如 https://openrouter.ai/api/v1")
+
+    /// 问的那一段；stream 是边写边回
+    static func body(model: String, messages: [Message], effort: AIModelAPI.Effort?, host: String?, stream: Bool) -> JSONValue {
         var fields: [String: JSONValue] = [
             "model": .string(model),
             "messages": .array(messages.map { .object(["role": .string($0.role), "content": .string($0.content)]) }),
-            "stream": .bool(false),
+            "stream": .bool(stream),
         ]
-        if let effort { fields.merge(Self.thinking(effort, host: endpoint.host)) { $1 } }
-        let slow = effort.map { [.high, .xhigh, .max].contains($0) } ?? false
-        switch await post(endpoint, headers: Self.bearer(key), body: .object(fields), patience: long || slow ? .long : .short) {
-        case .failure(let failure): return .failure(Self.refusedEffort(failure, effort))
-        case .success(let reply):
-            guard let first = reply?["choices"].array?.first else {
-                return .failure(Failure(message: "接口返回的内容不是 OpenAI 兼容格式（缺少 choices），接口地址通常以 /v1 结尾"))
-            }
-            if long, first["finish_reason"].string == "length" { return .failure(Failure(message: "回复过长，超出了所选模型单次回复的上限", reach: .shorter)) }
-            // OpenRouter 这几家在 usage.cost 里报这一问花了多少美元；不像个价钱的当没报（太大的数换成整数时后台会退出）
-            let cost = (reply?["usage"]["cost"].number).flatMap { $0 >= 0 && $0 <= 1000 ? Int64(($0 * 1_000_000).rounded()) : nil }
-            return .success(Reply(text: first["message"]["content"].string ?? "", cost: cost))
+        if let effort { fields.merge(thinking(effort, host: host)) { $1 } }
+        return .object(fields)
+    }
+
+    /// 想得深的，开口前一个字都不回，要照长活等
+    static func slow(_ effort: AIModelAPI.Effort?) -> Bool { effort.map { [.high, .xhigh, .max].contains($0) } ?? false }
+
+    /// 一次回完的那份：回的话、花了多少
+    static func reply(_ reply: JSONValue?, long: Bool) -> Result<Reply, Failure> {
+        guard let first = reply?["choices"].array?.first else {
+            return .failure(Failure(message: "接口返回的内容不是 OpenAI 兼容格式（缺少 choices），接口地址通常以 /v1 结尾"))
         }
+        if long, first["finish_reason"].string == "length" { return .failure(Failure(message: "回复过长，超出了所选模型单次回复的上限", reach: .shorter)) }
+        // OpenRouter 这几家在 usage.cost 里报这一问花了多少美元；不像个价钱的当没报（太大的数换成整数时后台会退出）
+        let cost = (reply?["usage"]["cost"].number).flatMap { $0 >= 0 && $0 <= 1000 ? Int64(($0 * 1_000_000).rounded()) : nil }
+        return .success(Reply(text: first["message"]["content"].string ?? "", cost: cost))
     }
 
     /// 思考深度怎么写：OpenAI 通用格式是 reasoning_effort（Gemini 的兼容接口也认它，https://ai.google.dev/gemini-api/docs/openai）；
@@ -202,19 +220,22 @@ struct AIClient: Sendable {
         } catch {
             return .failure(Failure(message: error.localizedDescription))
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            let reply = try? JSONValue.parse(data)
-            let said = Self.said(reply, data)
-            let temporary: Failure.Temporary? = status == 429 ? .busy : (500...599).contains(status) ? .server : nil
-            let wait = status == 429 ? RetryAfter.seconds(response as? HTTPURLResponse, reply, body: data) : nil
-            return .failure(Failure(message: Self.reason(status: status, said: said), brief: Self.brief(status: status), temporary: temporary, wait: wait,
-                                    reach: Self.reach(status: status, said: said)))
-        }
-        return .success(data)
+        let http = response as? HTTPURLResponse
+        return http?.statusCode == 200 ? .success(data) : .failure(Self.refused(http, data))
     }
 
     // MARK: - 不通的原因
+
+    /// 接口没收（不是 200）
+    static func refused(_ response: HTTPURLResponse?, _ data: Data) -> Failure {
+        let status = response?.statusCode ?? 0
+        let reply = try? JSONValue.parse(data)
+        let said = Self.said(reply, data)
+        let temporary: Failure.Temporary? = status == 429 ? .busy : (500...599).contains(status) ? .server : nil
+        let wait = status == 429 ? RetryAfter.seconds(response, reply, body: data) : nil
+        return Failure(message: reason(status: status, said: said), brief: brief(status: status), temporary: temporary, wait: wait,
+                       reach: reach(status: status, said: said))
+    }
 
     /// 接口不收的：说太长了就是这一件的事；别的 400、422 说不准（也可能这个模型根本不认我们的写法），剩下的（密钥、余额、地址）换一件也一样
     static func reach(status: Int, said: String) -> Failure.Reach {

@@ -6,6 +6,8 @@ import Shared
 // 2. saveTranslation：模型回来的交回来存。两步中间不占着资料库（模型要想好几秒，这时收件、打开别的照常）；
 //    交回来时照这时的原始数据重新对一遍（中间重新抓取过也对得上），一条的几段收齐了才算它翻好。
 //    存进收藏文件夹的 .译文.json，重写 内容.md（末尾「译文」一节），列表那一行和要搜的字跟着变，推送「这条变了」；回重算好的详情。
+// 翻的时候一段段记草稿（Library+TranslationDrafts），详情当场照它画；没翻完就停下的（leaveTranslation）已经翻好的整条先存，
+// 剩下的留在草稿里，再点只交没翻的。
 // 推文以外，Reddit 的帖子和评论（Reddit这条线第 02 张）、YouTube 的标题简介和评论（YouTube这条线第 03 张）、网页的标题和正文（网页这条线第 06 张，
 // WebTranslation，按段存、按段对）也能翻；别的来源说「暂不支持」。
 // 几条评论一回翻（part 是 comments:编号,编号，评论区的「全部翻译」，Reddit这条线第 09 张）：每条照它单独点「翻译」那样分，
@@ -13,14 +15,36 @@ import Shared
 extension Library {
     func translationPieces(_ request: TranslateAPI.Request) throws -> [Translator.Piece] {
         let item = try translatable(request.id)
-        return try units(item, part: request.part).filter { item.translations[$0.id] == nil }.flatMap(\.pieces)
+        let drafts = translationDrafts(request.id, in: item.folder)
+        return try units(item, part: request.part).filter { item.translations[$0.id] == nil }.flatMap(\.pieces).filter { drafts[$0.text] == nil }
     }
 
     func saveTranslation(_ request: TranslateAPI.Request, _ texts: [String: String]) throws -> ItemDetail.Detail {
+        let saved = Result { try commitTranslation(request, texts, whole: true) }
+        endTranslating(request.id, part: request.part, saved: (try? saved.get()) ?? [])
+        _ = try saved.get()
+        guard let detail = try detail(request.id) else { throw Self.gone }
+        return detail
+    }
+
+    /// 没翻完就停下了（模型那边没成）：翻好的整条先存，翻到一半的留在草稿里
+    func leaveTranslation(_ request: TranslateAPI.Request) {
+        let saved = (try? commitTranslation(request, [:], whole: false)) ?? []
+        endTranslating(request.id, part: request.part, saved: saved)
+        changes.record([request.id], content: false)
+    }
+
+    /// 收齐了的几条存进正式的；回存进去的那几段原文
+    private func commitTranslation(_ request: TranslateAPI.Request, _ texts: [String: String], whole: Bool) throws -> [String] {
         let item = try translatable(request.id)
+        let drafts = translationDrafts(request.id, in: item.folder)
         var more: [String: ItemDetail.Translation] = [:]
-        for unit in try units(item, part: request.part) {
-            if let one = unit.assemble(texts) { more[unit.id] = one }
+        var used: [String] = []
+        for unit in try units(item, part: request.part) where whole || !unit.fragment {
+            let fresh = unit.pieces.contains { texts[$0.id] != nil }
+            guard fresh || item.translations[unit.id] == nil, let one = unit.assemble(drafts.filling(unit.pieces, known: texts)) else { continue }
+            more[unit.id] = one
+            used += unit.pieces.map(\.text)
         }
         if !more.isEmpty {
             try item.translations.merging(more).write(to: item.folder)
@@ -30,8 +54,7 @@ extension Library {
             changes.record([request.id])
             queueSemantic([request.id])
         }
-        guard let detail = try detail(request.id) else { throw Self.gone }
-        return detail
+        return used
     }
 
     private struct Translating {

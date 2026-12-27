@@ -41,6 +41,8 @@ enum AgyAcp {
         private let model: String?
         private let work: URL
         private let maxText: Int
+        /// 它写一截叫一回
+        private let heard: AIClient.Heard
         private var waiting = Step.initialize
         private var session = ""
         private var text = ""
@@ -62,9 +64,11 @@ enum AgyAcp {
             case setModel
         }
 
-        init(_ spec: LocalToolSpec, system: String, question: String, model: String?, work: URL, maxText: Int) {
+        init(_ spec: LocalToolSpec, system: String, question: String, model: String?, work: URL, maxText: Int,
+             heard: @escaping AIClient.Heard = { _ in }) {
             (name, signIn, self.system, self.question, self.work, self.maxText) = (spec.name, spec.signIn, system, question, work, maxText)
             self.model = model
+            self.heard = heard
             let noFiles = ["readTextFile": false, "writeTextFile": false]
             send(.initialize, "initialize", ["protocolVersion": 1, "clientCapabilities": ["fs": noFiles, "terminal": false]])
         }
@@ -125,6 +129,7 @@ enum AgyAcp {
                 guard content?["type"] as? String == "text", let piece = content?["text"] as? String else { return .nothing }
                 text += piece
                 characters += piece.count
+                heard(piece)
                 return characters > maxText ? end(.failed(LocalExchangeWords.tooLong(name))) : .progress
             case "tool_call":
                 return end(.failed("\(name) 想动用工具，himind 不允许，已停止", .unsure))
