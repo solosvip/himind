@@ -79,6 +79,10 @@ enum XTranslation {
         text.split(whereSeparator: \.isWhitespace).contains { !$0.hasPrefix("http://") && !$0.hasPrefix("https://") }
     }
 
+    static func unit(_ tweet: XTweet) -> TranslationUnit {
+        TranslationUnit(id: tweet.id, pieces: pieces(of: tweet), assemble: { assemble(tweet, from: $0) })
+    }
+
     /// 收回来的几段拼成一条推文的译文；这条要的段有一段没收回来就是 nil（不存半条）
     static func assemble(_ tweet: XTweet, from texts: [String: String]) -> ItemDetail.Translation? {
         let wanted = pieces(of: tweet)

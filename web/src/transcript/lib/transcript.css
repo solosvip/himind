@@ -42,8 +42,14 @@
   display: flex;
   align-items: center;
   gap: var(--sp-4);
-  margin-left: auto;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
 }
+
+/* 只占剩下的地方，最宽和别处一样（防：把这一栏顶宽，整页左右能滑） */
+.vt-card-acts > .progress { flex: 1; width: 0; max-width: var(--progress-w); margin-right: var(--sp-4); }
+.vt-card-acts > .vt-note { white-space: nowrap; }
 
 .vt-card-foot {
   display: flex;

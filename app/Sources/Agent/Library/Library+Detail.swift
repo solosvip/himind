@@ -13,9 +13,22 @@ extension Library {
         lookup.translations = Translations.read(in: folder)
         let avatars = { try self.avatars(source: item.source, authors: $0) }
         guard let parts = try source.adapter.detail(raw, saved: item.savedAt, lookup: lookup, avatars: avatars) else { return nil }
+        let progress = try translationProgress(source, raw, lookup)
         return ItemDetail.Detail(id: id, source: item.source, url: item.url, savedAt: item.savedAt,
                                  file: contentPath(folder: item.folder), root: parts.root, thread: parts.thread, comments: parts.comments,
-                                 backup: try database.tidy.detail(folder: item.folder, item: id))
+                                 backup: try database.tidy.detail(folder: item.folder, item: id), progress: progress)
+    }
+
+    /// 正文翻到几成（正在翻，或者翻到一半停下了）
+    private func translationProgress(_ source: Source, _ raw: JSONValue, _ lookup: DetailLookup) throws -> ItemDetail.TranslationProgress? {
+        let main = TranslateAPI.Request.main
+        guard !lookup.drafts.texts.isEmpty || lookup.drafts.running.contains(main) else { return nil }
+        let units = try source.adapter.translationUnits(in: raw, part: main)
+        let saved = Set(units.filter { lookup.translations[$0.id] != nil }.flatMap(\.pieces).map(\.id))
+        // 只有评论的草稿：正文一段都没动过，或者早就翻全了
+        let pieces = units.flatMap(\.pieces), drafted = pieces.contains { !saved.contains($0.id) && lookup.drafts[$0.text] != nil }
+        guard drafted || lookup.drafts.running.contains(main) else { return nil }
+        return lookup.drafts.progress(pieces, running: main) { saved.contains($0.id) }
     }
 
     /// 这几个人存在本机的头像，窗口能读的地址；还没下好的不在里面
@@ -41,7 +54,9 @@ extension Library {
     /// 详情要的那包连同视频文字：收藏文件夹的 .视频文字.json 和转文字队伍里排着、在转、没转成的（推文、视频、图文详情共用）
     func detailLookup(item: Int64, folder: URL) throws -> DetailLookup {
         var lookup = try detailLookup(item: item)
+        lookup.drafts = translationDrafts(item, in: folder)
         lookup.transcripts = Transcripts.read(in: folder)
+        lookup.transcripts.drafts = lookup.drafts
         lookup.transcribing = try database.transcriptions.states(of: item)
         return lookup
     }

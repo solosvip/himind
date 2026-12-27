@@ -61,6 +61,7 @@ export { isWechatVideoId } from './lib/wechatVideoProtocol';
 export type { WechatVideo } from './lib/wechatVideoProtocol';
 export type { DetailBackup } from './lib/detailBackup';
 export { TRANSLATE_MAIN, translateComments } from './lib/translateProtocol';
+export { translatedPercent, type TranslationProgress } from './lib/translationProgress';
 export type { Filter, Mark, Tallies, Tally } from './lib/markProtocol';
 export { categorySet, MAX_NAME, MAX_NOTE } from './lib/categoryProtocol';
 export type { Category, CategoryTally, ShelvedCategory } from './lib/categoryProtocol';

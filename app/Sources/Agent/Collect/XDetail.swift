@@ -52,7 +52,8 @@ enum XDetail {
             ItemDetail.Post(id: tweet.id, url: tweet.url, authorHandle: tweet.handle, authorName: tweet.name.isEmpty ? tweet.handle : tweet.name,
                             avatar: lookup.avatars[tweet.authorId], text: tweet.text, publishedAt: tweet.published, stats: tweet.stats,
                             media: tweet.media.map(medium), quote: tweet.quote.map { [post($0)] } ?? [], article: tweet.article.map(article),
-                            translatable: XTranslation.translatable(tweet) ? true : nil, translation: lookup.translations[tweet.id])
+                            translatable: XTranslation.translatable(tweet) ? true : nil,
+                            translation: lookup.translation(tweet.id) { XTranslation.translatable(tweet) ? XTranslation.unit(tweet) : nil })
         }
 
         func medium(_ media: XMedia) -> ItemDetail.Medium {

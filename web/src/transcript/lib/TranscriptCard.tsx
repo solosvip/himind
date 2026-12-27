@@ -4,6 +4,7 @@
 // 外文的（后台判的 foreign）右边多一颗「翻译」：用「外文翻译」那个模型两页都翻，翻好了换成「译」小标加「显示原文」，切回原文是「显示译文」
 // （和推文的翻译一样）；没翻成写「重试翻译」，原因在提示条里。重新整理过的整理稿还没翻，又出「翻译」，翻好前两页都照原文画。
 // 开着「外文的转完翻成中文」时后台自己翻：排着、在翻时「翻译」在做；没翻成写「重试翻译」，原因鼠标停上去看（translating）。
+// 翻好一段换一段（和正文一样）：按钮写「正在翻译 35%」、旁边细进度条，没翻到的段先是原文；停在半路的写「继续翻译」。
 // 展开就是整份，不再先露一截；太长时卡片底下也有一个「收起」。卡片底下一行小字写谁转的、谁整理的（后台记下的，以前转好的没记就不写）。
 // 时间线里的时间能点：视频离这里远，点了页面滚回那个视频、从那一秒开始放（onSeek）。
 // 视频详情里当正文（heading，抖音这条线第 07 张）：头一行左边是「文字稿」，没有底色，也没有「收起」（整份一直开着）；
@@ -12,8 +13,9 @@
 // 跟着放到哪亮（2026-12-17 用户在问答台定「浅蓝底」「跟着滚，你一动就停」）：给了 clock 的，时间线里正在说的那一句垫浅蓝底、时间变蓝；
 // 整理稿没有时间，不亮。给了 follow 的（视频停在顶上的详情）那一句快走出去时跟着滚，自己滚过出「回到正在说的」（useFollowNow）。
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { stamp, type Transcript } from '../../bridge';
-import { Button, Segmented, StatusDot, type SegmentedOption } from '../../parts';
+import { stamp, translatedPercent, type Transcript } from '../../bridge';
+import { Button, Progress, Segmented, StatusDot, type SegmentedOption } from '../../parts';
+import { SteadyReading, useTranslateWatch } from '../../translate-flow';
 import { TranslatedMark } from '../../tweet';
 import { BackToNow } from './BackToNow';
 import { modelsLine, tidyLook } from './look';
@@ -67,7 +69,11 @@ export function TranscriptCard(props: TranscriptCardProps) {
   const auto = transcript.translating;
   const autoFailed = auto?.state === 'failed' ? auto : null;
   const [original, setOriginal] = useState(false);
-  const showing = whole && !original ? translation : null;
+  const working = translating || (!!auto && !autoFailed) || transcript.draftProgress?.running === true;
+  const percent = translatedPercent(transcript.draftProgress);
+  const showing = whole ? (original ? null : translation) : (transcript.draft ?? null);
+  const acts = useRef<HTMLDivElement>(null);
+  useTranslateWatch(acts, working ? percent : null);
   const paragraphs = split(showing?.tidied ?? tidied);
   const paged = paragraphs.length > 0 || tidying !== null;
   const [picked, setPicked] = useState<Page>('tidied');
@@ -86,23 +92,28 @@ export function TranscriptCard(props: TranscriptCardProps) {
       className={heading ? 'vt-body' : 'vt-card'}
       aria-label={title}
       data-page={page}
-      data-showing={showing ? 'translation' : 'original'}
+      data-showing={showing ? (whole ? 'translation' : 'draft') : 'original'}
       data-transcript={heading ? 'done' : undefined}
     >
       <div className="vt-card-head">
         {heading && <h2 className="vt-heading">{heading}</h2>}
         {/* 当正文时在白纸上，用白块里那种（灰底、选中格是白的） */}
         {paged && <Segmented options={PAGES} value={picked} onChange={setPicked} label="校对稿和时间线" surface={heading ? 'block' : 'glass'} />}
-        <div className="vt-card-acts">
+        <div ref={acts} className="vt-card-acts" data-percent={percent ?? undefined}>
+          <SteadyReading at={`${transcript.draftProgress?.done ?? (whole ? 'whole' : 'none')}`} />
           {canTidy && (
             <Button size="sm" variant="plain" busy={busy} onClick={onTidy}>
               校对
             </Button>
           )}
           {transcript.foreign && !whole && (
-            <Button size="sm" variant="plain" busy={translating || (!!auto && !autoFailed)} onClick={onTranslate} title={autoFailed?.error ?? undefined}>
-              {translateFailed || autoFailed ? '重试翻译' : '翻译'}
-            </Button>
+            <>
+              {!working && percent !== null && <span className="vt-note translate-percent">已翻译 {percent}%</span>}
+              {working && percent !== null && <Progress value={percent} moving label="翻译进度" />}
+              <Button size="sm" variant="plain" busy={working} onClick={onTranslate} title={autoFailed?.error ?? undefined}>
+                {working && percent !== null ? `正在翻译 ${percent}%` : transcript.draft ? '继续翻译' : translateFailed || autoFailed ? '重试翻译' : '翻译'}
+              </Button>
+            </>
           )}
           {whole && (
             <>

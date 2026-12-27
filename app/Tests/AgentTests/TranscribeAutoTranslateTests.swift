@@ -57,7 +57,7 @@ import Testing
         #expect(done.translating == nil && done.tidying == nil, "翻好了不再排着：\(done)")
         #expect(ai.asked.count == 2 && ai.asked[1].says.first == Translator.prompt, "先整理、再翻：\(ai.asked.map(\.says))")
         let ids = try JSONValue.parse(Data(try #require(ai.asked.last?.says.last).utf8)).array?.compactMap { $0["id"].string }
-        #expect(ids == ["s0", "s1", "s2", "t0", "t1"], "整理好了才翻：一回把两页交过去：\(String(describing: ids))")
+        #expect(ids == ["t0", "t1", "s0", "s1", "s2"], "整理好了才翻：一回把两页交过去：\(String(describing: ids))")
         let written = try agent.contents(try #require(try agent.items().first?["folder"]?.text))
         #expect(written.contains("#### 译文") || written.contains("### 译文"), "\(written)")
 

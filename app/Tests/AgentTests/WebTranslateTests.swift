@@ -69,6 +69,34 @@ import Testing
                 "\(asked(ai))")
     }
 
+    @Test("翻到一半停下：翻好的段先换成中文、没翻到的照原文，写着没翻完和翻到几成，不写进 内容.md；再点只翻剩下的")
+    func half() async throws {
+        let ai = try FakeAIServer.start()
+        defer { ai.stop() }
+        let agent = try await start(ai)
+        defer { agent.stop() }
+        ai.reply = { [unowned ai] said in
+            guard ai.asked.count == 1, let items = (try? JSONValue.parse(Data(said.utf8)))?.array else { return "接不下去了" }
+            return Self.echo(String(data: (try? JSONValue.array(Array(items.prefix(2))).encoded()) ?? Data(), encoding: .utf8) ?? "")
+        }
+        #expect(try await translate(agent).status == 502)
+        let shown = try await detail(agent)
+        let half = try #require(shown.root.translation)
+        #expect(half.partial == true && half.article?.title == "译：A made-up post about small tools")
+        let blocks = half.article?.blocks.map { $0 ?? "原文" } ?? []
+        #expect(blocks.first == "译：Small tools are **fine** for notes." && blocks.dropFirst().allSatisfy { $0 == "原文" }, "\(blocks)")
+        #expect(shown.progress?.running == false && shown.progress?.pieces == 4 && (shown.progress?.done ?? 0) > 0)
+        #expect(try !agent.contents(Self.folder).contains("译："), "防：半份译文写进了 内容.md")
+
+        let before = asked(ai).count
+        ai.reply = Self.echo
+        #expect(try await translate(agent).status == 200)
+        #expect(Array(asked(ai).dropFirst(before)) == ["### Why it matters", "Write less, read more."], "防：翻过的又花一回钱：\(asked(ai))")
+        let done = try await detail(agent)
+        #expect(done.root.translation?.partial == nil && done.progress == nil && done.root.translation?.article?.blocks.last == "译：Write less, read more.")
+        #expect(try agent.contents(Self.folder).contains("译：Small tools are **fine** for notes."))
+    }
+
     @Test("中文网页不出「翻译」，点了也不问模型")
     func chinese() async throws {
         let ai = try FakeAIServer.start()

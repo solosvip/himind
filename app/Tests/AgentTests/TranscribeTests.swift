@@ -367,6 +367,11 @@ import Testing
         #expect(translated.foreign == true && translated.translation == .init(segments: ["大家好，今天聊聊笔记。", ""])
                 && translated.models == .init(transcribed: "whisper-1", translated: "Gemini 轻量"))
         #expect(try JSONSerialization.jsonObject(with: WindowAPI.encoder.encode(translated)) as? NSDictionary == translatedSample as? NSDictionary)
+        // 翻到一半的：网页照 draft 先画、照 draft_progress 写翻到几成
+        let halfSample = try #require(samples["halfTranslatedTranscript"])
+        let half = try WindowAPI.decoder.decode(ItemDetail.Transcript.self, from: JSONSerialization.data(withJSONObject: halfSample))
+        #expect(half.draftProgress == .init(done: 42, total: 60, pieces: 3, running: true) && half.draft?.segments.count == 3 && half.translation == nil)
+        #expect(try JSONSerialization.jsonObject(with: WindowAPI.encoder.encode(half)) as? NSDictionary == halfSample as? NSDictionary)
         // 开着「外文的转完翻成中文」、自己翻没成（待定第 29 张）：网页照 translating 写「重试翻译」
         let failedSample = try #require(samples["translateFailedTranscript"])
         let failed = try WindowAPI.decoder.decode(ItemDetail.Transcript.self, from: JSONSerialization.data(withJSONObject: failedSample))

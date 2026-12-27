@@ -1,5 +1,6 @@
 import Foundation
 import Shared
+import Synchronization
 import Testing
 @testable import Agent
 
@@ -33,6 +34,10 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = try FakeClaude(in: folder, reply: FakeClaude.answer("你好"))
         #expect(try await asker(fake).ask(Self.messages).get() == "你好")
+        // 翻译一段段显示：它写一截听一截
+        let heard = Mutex<[String]>([])
+        #expect(try await asker(fake).ask(Self.messages, heard: { piece in heard.withLock { $0.append(piece) } }).get() == "你好")
+        #expect(heard.withLock { $0 } == ["你", "好"])
 
         let arguments = fake.arguments
         let systemFile = try #require(arguments.firstIndex(of: "--append-system-prompt-file").map { arguments[$0 + 1] })

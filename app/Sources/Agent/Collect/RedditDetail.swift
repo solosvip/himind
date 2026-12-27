@@ -18,14 +18,17 @@ enum RedditDetail {
         let stats = WindowAPI.Stats(replies: post.commentCount.map(Int64.init), reposts: nil, likes: post.score.map(Int64.init), views: nil)
         let root = ItemDetail.Post(id: post.id, url: post.url, authorHandle: post.author, authorName: post.author, avatar: lookup.avatars[post.author],
                                    text: "", publishedAt: post.created, stats: stats, media: media(post, lookup), article: article,
-                                   translatable: RedditTranslation.translatable(post) ? true : nil, translation: lookup.translations[post.id], reddit: reddit)
+                                   translatable: RedditTranslation.translatable(post) ? true : nil,
+                                   translation: lookup.translation(post.id) { try? RedditTranslation.units(post, part: TranslateAPI.Request.main).first },
+                                   reddit: reddit)
         func comment(_ node: RedditPost.Comment) throws -> ItemDetail.Comment {
             let text = try RedditContents.markdown(node.body).lines.joined(separator: "\n")
             let name = RedditContents.name(node.author)
             let one = ItemDetail.Post(id: node.id, url: post.url + node.id + "/", authorHandle: name, authorName: name,
                                       avatar: node.author.isEmpty ? nil : lookup.avatars[node.author], text: text, publishedAt: node.created,
                                       stats: WindowAPI.Stats(replies: nil, reposts: nil, likes: node.score.map(Int64.init), views: nil), media: [],
-                                      translatable: RedditTranslation.translatable(node) ? true : nil, translation: lookup.translations[node.id])
+                                      translatable: RedditTranslation.translatable(node) ? true : nil,
+                                      translation: lookup.translation(node.id) { try? RedditTranslation.units(post, part: node.id).first })
             return ItemDetail.Comment(post: one, byAuthor: node.author == post.author, replies: try node.replies.map(comment),
                                       more: node.more > 0 ? node.more : nil)
         }

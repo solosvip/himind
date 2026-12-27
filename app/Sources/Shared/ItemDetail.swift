@@ -22,9 +22,11 @@ public enum ItemDetail {
         public var comments: [Comment]
         /// 只在备份里的图片、视频（备份整理第 10 张，DetailBackup.swift）；没有是 nil
         public var backup: Backup?
+        /// 正文正在翻、或者翻到一半停下了：翻到几成；没有是 nil
+        public var progress: TranslationProgress?
 
         public init(id: Int64, source: String, url: String, savedAt: Date, file: String, root: Post, thread: [Post], comments: [Comment],
-                    backup: Backup? = nil) {
+                    backup: Backup? = nil, progress: TranslationProgress? = nil) {
             self.id = id
             self.source = source
             self.url = url
@@ -34,6 +36,25 @@ public enum ItemDetail {
             self.thread = thread
             self.comments = comments
             self.backup = backup
+            self.progress = progress
+        }
+    }
+
+    /// 翻到几成：照原文的字数算（段有长有短，照段数算会忽快忽慢）
+    public struct TranslationProgress: Codable, Sendable, Equatable {
+        /// 翻好了多少字、一共多少字
+        public var done: Int
+        public var total: Int
+        /// 一共分了几段（一两段的一眨眼就好，网页不画进度条）
+        public var pieces: Int
+        /// 正在翻；false 是翻到一半停下了，再翻只翻剩下的
+        public var running: Bool
+
+        public init(done: Int, total: Int, pieces: Int, running: Bool) {
+            self.done = done
+            self.total = total
+            self.pieces = pieces
+            self.running = running
         }
     }
 
@@ -86,10 +107,13 @@ public enum ItemDetail {
     public struct Translation: Codable, Sendable, Equatable {
         public var text: String
         public var article: ArticleTranslation?
+        /// 还没翻完：没翻到的段是原文或 nil。翻完存下的没有这一项
+        public var partial: Bool?
 
-        public init(text: String, article: ArticleTranslation? = nil) {
+        public init(text: String, article: ArticleTranslation? = nil, partial: Bool? = nil) {
             self.text = text
             self.article = article
+            self.partial = partial
         }
     }
 
@@ -268,16 +292,21 @@ public enum ItemDetail {
         public var translation: Translation?
         /// 转出来的不是中文（照 ChineseText 判，和推文、长文一样）：true，网页照它出「翻译」；中文的、没转好的、没听出话的是 nil（不写）
         public var foreign: Bool?
+        /// 正在翻、翻到一半停下时先给看的样子（没翻到的段是原文），和翻到几成；没在翻、翻完了是 nil
+        public var draft: Translation?
+        public var draftProgress: TranslationProgress?
 
         public init(state: State, progress: Double = 0, error: String? = nil, segments: [TranscriptSegment] = [], tidied: String? = nil, tidying: Tidying? = nil,
                     waitingFor: String? = nil, updating: Bool? = nil, models: Models? = nil, translation: Translation? = nil, foreign: Bool? = nil,
-                    translating: Tidying? = nil) {
+                    translating: Tidying? = nil, draft: Translation? = nil, draftProgress: TranslationProgress? = nil) {
             self.state = state
             self.progress = progress
             self.error = error
             self.segments = segments
             self.tidied = tidied
             self.tidying = tidying
+            self.draft = draft
+            self.draftProgress = draftProgress
             self.waitingFor = waitingFor
             self.updating = updating
             self.models = models

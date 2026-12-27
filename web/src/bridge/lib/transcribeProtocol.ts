@@ -3,6 +3,7 @@
 // 样例在 app/Tests/Samples/WindowMessages.json（transcripts、transcribeSettings、transcribeSettingsLocal、transcribeTested、transcribeTestFailed、transcribeQueued 和网页发的那几条），
 // 三边照它核对。密钥只往后台送、从不回到网页（设置里只说钥匙串里有没有）。读不懂整条算读不懂，不半截显示。
 import { isFields, onlyTrue } from './protocol';
+import { parseTranslationProgress, type TranslationProgress } from './translationProgress';
 
 export const TRANSCRIBE_SETTINGS_PATH = '/v1/transcribe/settings';
 export const TRANSCRIBE_TEST_PATH = '/v1/transcribe/test';
@@ -60,6 +61,9 @@ export interface Transcript {
   translation: TranscriptTranslation | null;
   /** 转出来的不是中文（后台照推文、长文同一个规矩判）：卡片里出「翻译」；中文的没有这一项 */
   foreign?: true;
+  /** 正在翻、翻到一半停下时先给看的样子（没翻到的段是原文），和翻到几成；没在翻、翻完了没有这两项 */
+  draft?: TranscriptTranslation;
+  draftProgress?: TranslationProgress;
 }
 
 export interface TranscriptTranslation {
@@ -165,9 +169,12 @@ export function parseTranscript(raw: unknown): Transcript | null {
   const translation = parseTranslation(raw.translation);
   const foreign = onlyTrue(raw, 'foreign');
   const translating = parseTidying(raw.translating);
-  if (waiting === null || updating === null || models === undefined || translation === undefined || foreign === null || translating === undefined) return null;
+  const draft = parseTranslation(raw.draft);
+  const draftProgress = parseTranslationProgress(raw.draft_progress);
+  if (waiting === null || updating === null || models === undefined || translation === undefined || foreign === null) return null;
+  if (translating === undefined || draft === undefined) return null;
   return { state, progress: raw.progress, error, segments: segments as TranscriptSegment[], tidied, tidying, models, translation, ...waiting, ...updating, ...foreign,
-    ...(translating && { translating }) };
+    ...(translating && { translating }), ...(draft && { draft }), ...(draftProgress && { draftProgress }) };
 }
 
 /** 后台记下的谁转的、谁整理的、谁翻的（待定第 29 张）：没记过是 null，写错了是 undefined */

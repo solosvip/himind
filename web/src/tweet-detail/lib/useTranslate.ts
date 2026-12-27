@@ -2,21 +2,29 @@
 // 翻好了后台回重算好的详情，直接换上（put）；后台接着也会说这一条变了，再要一次也是同一份。
 // 没给「外文翻译」选模型：提示条说清，带「去设置」（onPickModel，到设置 › AI 功能）；那一行还是「翻译」，选好了回来再点。
 // 模型那边没成、后台没开：提示条说原因，那一行变「重试翻译」。
+// 翻的时候后台翻好几段就说一回这一条变了，详情重要一遍：翻好的段换上中文、带着翻到几成（detail.progress）；关掉再开、别处开始翻的也照它写。
+// 翻到一半没成的，翻好的留着，那一行写「继续翻译」，点了只翻剩下的。
 // 评论区的「全部翻译」（translateGroups.ts）：几条一组接着要，在翻的那几条各自那一行也写「正在翻译」；一组没翻成就停下、按钮变「重试全部翻译」。
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
-import { translateComments, type Detail, type Post, type Result, type Shell } from '../../bridge';
+import { TRANSLATE_MAIN, translateComments, type Detail, type Post, type Result, type Shell, type TranslationProgress } from '../../bridge';
 import { showToast } from '../../parts';
 import { commentPosts, groups, IN_FLIGHT, type AllLine } from './translateGroups';
-import { hasTranslation, inChinese, mainIds, needsTranslation, partOf } from './translation';
+import { halfTranslated, hasTranslation, inChinese, mainIds, needsTranslation, partOf } from './translation';
 
-export type LineState = 'idle' | 'running' | 'failed' | 'translated' | 'original';
+export type LineState = 'idle' | 'running' | 'paused' | 'failed' | 'translated' | 'original';
 
 export interface Translating {
   /** 这一条现在画成什么样：有译文、没切回原文的画成中文 */
   view(post: Post): Post;
   /** 这一条下面那一行是什么；不能翻、也没译文的没有这一行 */
   line(post: Post): LineState | null;
-  /** 点了那一行：翻译、重试，或者在译文和原文之间切 */
+  /** 正文翻到几成：只有第一条下面那一行写；没在翻、没停在半路的是 null */
+  progress(post: Post): TranslationProgress | null;
+  /** 这一条是第一条（换字时稳住正在读的地方，整页只要一处管） */
+  leads(post: Post): boolean;
+  /** 翻到哪了：又有字换上中文时变（在译文和原文之间切不变） */
+  reached: string;
+  /** 点了那一行：翻译、继续、重试，或者在译文和原文之间切 */
   act(post: Post): void;
   /** 评论区的「全部翻译」那颗按钮；评论都不能翻、也没翻过的没有这颗 */
   all(): AllLine | null;
@@ -55,6 +63,9 @@ export function useTranslate(shell: Shell, item: number, detail: Detail | null, 
   const state = stored.item === item ? stored : fresh(item);
   const current = useRef(item);
   current.current = item;
+  const progress = detail?.progress ?? null;
+  const kept = useRef(false);
+  kept.current = (progress?.done ?? 0) > 0;
   const main = useMemo(() => (detail ? mainIds(detail) : new Set<string>()), [detail]);
   const comments = useMemo(() => (detail ? commentPosts(detail) : []), [detail]);
   const allRun = useRef<AllRun | null>(null);
@@ -70,15 +81,17 @@ export function useTranslate(shell: Shell, item: number, detail: Detail | null, 
     if (current.current !== of) return;
     change(of, (now) => ({ ...now, running: minus(now.running, part), failed: result.ok || result.reason === 'unset' ? now.failed : plus(now.failed, part) }));
     if (result.ok) return put(result.value);
-    tellFailed(result);
+    tellFailed(result, part === TRANSLATE_MAIN && kept.current);
   }
 
-  function tellFailed(result: Extract<Result<Detail>, { ok: false }>) {
+  /** half：翻到一半停下的，已经翻好的还在 */
+  function tellFailed(result: Extract<Result<Detail>, { ok: false }>, half = false) {
     if (result.reason === 'unset') {
       showToast(result.message, { icon: 'alert', actions: onPickModel ? [{ label: '打开设置', onClick: onPickModel }] : [] });
       return;
     }
-    showToast(`翻译失败：${result.reason === 'offline' ? '无法连接后台' : result.message}`, { icon: 'alert' });
+    const why = result.reason === 'offline' ? '无法连接后台' : result.message;
+    showToast(half ? `翻译中断：${why}。已翻译的部分已保留` : `翻译失败：${why}`, { icon: 'alert' });
   }
 
   function startAll() {
@@ -133,18 +146,28 @@ export function useTranslate(shell: Shell, item: number, detail: Detail | null, 
   }
 
   if (!detail) return null;
+  const leads = (post: Post) => post.id === detail.root.id;
+  function line(post: Post): LineState | null {
+    const needs = needsTranslation(post);
+    if (!needs && !hasTranslation(post)) return null;
+    // 第一条下面那一行管整个正文：它自己早就翻好了，后面的还在翻、停在半路，也写在这里
+    const whole = leads(post) ? progress : null;
+    if (whole?.running || (needs && (busy(post) || (progress?.running && main.has(post.id))))) return 'running';
+    if (whole || (needs && halfTranslated(post))) return 'paused';
+    if (needs) return state.failed.has(partOf(main, post)) ? 'failed' : 'idle';
+    return state.original.has(post.id) ? 'original' : 'translated';
+  }
   return {
+    leads,
+    reached: `${progress?.done ?? ''}/${comments.filter((post) => !needsTranslation(post)).length}/${needsTranslation(detail.root)}`,
+    line,
+    progress: (post) => (leads(post) ? progress : null),
     view: (post) => (hasTranslation(post) && !state.original.has(post.id) ? inChinese(post) : post),
-    line(post) {
-      const part = partOf(main, post);
-      if (needsTranslation(post)) return busy(post) ? 'running' : state.failed.has(part) ? 'failed' : 'idle';
-      if (hasTranslation(post)) return state.original.has(post.id) ? 'original' : 'translated';
-      return null;
-    },
     act(post) {
-      if (needsTranslation(post)) {
-        const part = partOf(main, post);
-        if (!busy(post)) void run(part);
+      const now = line(post);
+      if (now === 'running') return;
+      if (now === 'paused' || needsTranslation(post)) {
+        if (!busy(post)) void run(partOf(main, post));
         return;
       }
       change(item, (now) => ({ ...now, original: now.original.has(post.id) ? minus(now.original, post.id) : plus(now.original, post.id) }));

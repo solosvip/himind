@@ -18,7 +18,8 @@ enum WebTranslation {
     static func units(_ article: Article, part: String) throws -> [TranslationUnit] {
         guard part == TranslateAPI.Request.main else { throw Rejection(status: 404, message: "此网页没有这一段") }
         return pieces(article).map { piece in
-            TranslationUnit(id: piece.id, pieces: [piece], assemble: { texts in texts[piece.id].map { ItemDetail.Translation(text: $0) } })
+            TranslationUnit(id: piece.id, pieces: [piece], assemble: { texts in texts[piece.id].map { ItemDetail.Translation(text: $0) } },
+                            fragment: true)
         }
     }
 
@@ -37,12 +38,23 @@ enum WebTranslation {
         .init(title: article.title, cover: nil, blocks: article.blocks.map { .init(kind: .markdown, text: linked($0, lookup)) })
     }
 
-    /// 详情里画的译文，图同样换好；没翻全是 nil
-    static func shownTranslation(_ article: Article, _ lookup: DetailLookup) -> ItemDetail.ArticleTranslation? {
-        translation(article, lookup.translations).map { found in
+    /// 详情里画的译文，图同样换好；没翻全是 nil，正在翻、翻到一半停下的照草稿写着 partial（没翻到的段是 nil）
+    static func shownTranslation(_ article: Article, _ lookup: DetailLookup) -> ItemDetail.Translation? {
+        var partial: Bool?
+        var found = translation(article, lookup.translations)
+        if found == nil, !lookup.drafts.texts.isEmpty {
+            func said(_ text: String) -> String? { lookup.translations[key(text)]?.text ?? lookup.drafts[text] }
+            let need = pieces(article)
+            let known = need.filter { said($0.text) != nil }.count
+            if known > 0 {
+                found = .init(title: said(article.title) ?? article.title, blocks: article.blocks.map(said))
+                partial = lookup.drafts.unfinished(known, of: need.count)
+            }
+        }
+        return found.map { found in
             var shown = found
             shown.blocks = found.blocks.map { $0.map { linked($0, lookup) } }
-            return shown
+            return ItemDetail.Translation(text: "", article: shown, partial: partial)
         }
     }
 

@@ -10,12 +10,20 @@ protocol AIAsker: Sendable {
     var name: String { get }
     /// 问一句，回它说的话；不通时 Failure 里是说成人话的原因
     func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure>
+    /// 问一句，它写一截就叫一回 heard（翻译一段段显示），最后照样回整段话。不能边写边回的，写完了叫一回
+    func ask(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure>
     /// 问一件长活（拆一条收藏要好几分钟）：等得久些，报了花多少钱的一起回。
     /// web：这一问可以上网查（知识树沉淀里查证用）；只有能上网的那一种问法真去查，别的照不能上网答
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure>
 }
 
 extension AIAsker {
+    func ask(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
+        let whole = await ask(messages)
+        if case .success(let text) = whole { heard(text) }
+        return whole
+    }
+
     /// 不上网的长活
     func askLong(_ messages: [AIClient.Message]) async -> Result<AIClient.Reply, AIClient.Failure> { await askLong(messages, web: false) }
 
@@ -37,6 +45,10 @@ struct OnlineAsker: AIAsker {
 
     func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> {
         await client.chat(url: url, model: model, key: key, messages: messages, effort: effort)
+    }
+
+    func ask(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
+        await client.stream(url: url, model: model, key: key, messages: messages, effort: effort, heard: heard)
     }
 
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {

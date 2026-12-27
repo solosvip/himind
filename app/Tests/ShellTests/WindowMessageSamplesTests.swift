@@ -477,13 +477,13 @@ import Testing
             file: "/Users/me/himind资料库/收藏/X/@alice/2026-10-22 Hello/内容.md",
             root: post("1", "alice", "Hello world", translation: .init(text: "你好，世界")),
             thread: [post("2", "alice", "https://x.com/i/article/1", article: article,
-                          translation: .init(text: "https://x.com/i/article/1", article: .init(title: "标题", blocks: ["第一段", nil])))],
-            comments: [.init(post: post("4", "bob", "Nice idea"), byAuthor: false, replies: [])])
+                          translation: .init(text: "https://x.com/i/article/1", article: .init(title: "标题", blocks: ["第一段", nil]), partial: true))],
+            comments: [.init(post: post("4", "bob", "Nice idea"), byAuthor: false, replies: [])],
+            progress: .init(done: 21, total: 60, pieces: 4, running: true))
         let wrote = try written(detail)
         #expect(wrote == (try? json(sample("translated"))), "后台写出来的：\(wrote)")
         #expect(BridgeMessage.parse(try sample("webToShell", "translate")) == .request(id: 43, method: "POST", path: TranslateAPI.path, body: #"{"id":7,"part":"main"}"#))
-        // 防：后台加了路，外框没放行（网页一点就是「外框不转这条路」）
-        #expect(WindowAPI.forwarded.contains(TranslateAPI.path))
+        #expect(WindowAPI.forwarded.contains(TranslateAPI.path), "防：后台加了路，外框没放行")
     }
 
     @Test("第一次打开问资料库放哪（第 1 段第 36 张）：外框叫网页出第一屏、换一个位置回的，网页发的换位置、就放这里，都和样例一样") func librarySetup() async throws {

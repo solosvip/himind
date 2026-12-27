@@ -1,13 +1,19 @@
 // 正文下面那一行（第 1 段第 23 张工单，照 X 的「翻译帖子」）：外文、还没翻的是「翻译」，点了「正在翻译」；
 // 翻好了是「译」小标加「显示原文」，切回原文后是「显示译文」；没翻成是「重试翻译」。不能翻、也没译文的不画。
+// 翻好一段换一段：第一条下面这一行写「正在翻译 35%」，后面一条细进度条（照字数算；一两段的不写）；滚出去了工具栏上留一个小的（TranslateBadge）。
+// 翻到一半停下的，翻好的留着，写「已翻译 60%」和「继续翻译」。
 // 按钮是推文里写成一段字的那一颗（tweet 的 TextButton，和视频下面的「转写」同一颗），在翻时前面一颗呼吸的点。
-import type { Post } from '../../bridge';
+import { useRef } from 'react';
+import { translatedPercent, type Post } from '../../bridge';
+import { Progress } from '../../parts';
+import { SteadyReading, useTranslateWatch } from '../../translate-flow';
 import { TextButton, TranslatedMark } from '../../tweet';
 import { useTranslating, type LineState } from './useTranslate';
 
 const LABEL: Record<LineState, string> = {
   idle: '翻译',
   running: '正在翻译',
+  paused: '继续翻译',
   failed: '重试翻译',
   translated: '显示原文',
   original: '显示译文',
@@ -16,13 +22,25 @@ const LABEL: Record<LineState, string> = {
 export function TranslateLine({ post }: { post: Post }) {
   const translating = useTranslating();
   const state = translating?.line(post);
-  if (!translating || !state) return null;
+  const progress = translating?.progress(post) ?? null;
+  const percent = translatedPercent(progress);
+  const running = state === 'running';
+  const line = useRef<HTMLDivElement>(null);
+  useTranslateWatch(line, running ? percent : null);
+  if (!translating) return null;
+  // 整页只要第一条这里管一处：它自己不能翻的，评论换上中文时也要稳住
+  const steady = translating.leads(post) && <SteadyReading at={translating.reached} />;
+  if (!state) return steady || null;
   return (
-    <div className="td-translate" data-translate={state}>
+    <div ref={line} className="td-translate" data-translate={state} data-percent={percent ?? undefined}>
+      {steady}
       {state === 'translated' && <TranslatedMark />}
-      <TextButton className="td-translate-button" busy={state === 'running'} onClick={() => translating.act(post)}>
+      {state === 'paused' && percent !== null && <span className="td-translate-note translate-percent">已翻译 {percent}%</span>}
+      <TextButton className="td-translate-button" busy={running} onClick={() => translating.act(post)}>
         {LABEL[state]}
+        {running && percent !== null && <span className="translate-percent">{percent}%</span>}
       </TextButton>
+      {running && percent !== null && <Progress value={percent} moving label="翻译进度" />}
     </div>
   );
 }

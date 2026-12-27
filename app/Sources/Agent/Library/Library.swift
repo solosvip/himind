@@ -31,6 +31,8 @@ actor Library {
     let now: @Sendable () -> Date
     /// 收下、重新抓取过哪几条：窗口等着这个（推送）
     nonisolated let changes = ChangeFeed()
+    /// 正在翻的那几条翻到哪了
+    nonisolated let desk = TranslationDesk()
     /// 转文字的队伍里有新排上的（视频下好、选了马上转）：按一下，转文字那件活醒过来（Library+Transcribe.swift，视频转文字第 04 张）
     nonisolated let transcriptionBell = Bell()
     /// 插件上次来说话的时间最近一次写进核心库是什么时候（Library+Settings.swift：不每回都写）

@@ -3,6 +3,7 @@ import Foundation
 
 // 本机的假 AI 服务（第 1 段第 22 张工单的检查）：照 OpenAI 通用格式回话，不调真接口。
 //   POST /v1/chat/completions   密钥是 FakeAIServer.key、模型名是 FakeAIServer.model 才回话，别的照真接口那样回 401、404
+//     带 stream 问的照 streams 回：一行行（一个字一行）、不理它照旧一次回完（平常这样）、说不收 stream（400）
 //   POST /broken/v1/chat/completions   回 200 但不是 OpenAI 格式
 //   POST /v1/audio/transcriptions   语音转文字（视频转文字第 01 张）：multipart 表单，密钥、模型名对了才回；第 n 回回一段「第 n 段」，从 0.25 秒到 0.75 秒
 // 记下每回问了什么（带没带密钥、问的哪个模型、说了什么），检查拿来对。借后台自己的本地服务器来听（只认本机）。
@@ -27,6 +28,9 @@ final class FakeAIServer: @unchecked Sendable {
         var bytes: Int
     }
 
+    /// 带 stream 问的怎么回
+    enum Streams { case lines, ignored, refused }
+
     private let lock = NSLock()
     private var log: [Asked] = []
     private var heardLog: [Heard] = []
@@ -35,6 +39,7 @@ final class FakeAIServer: @unchecked Sendable {
     private var server: HTTPServer?
     /// 模型照用户说的那句回什么（翻译的检查换掉它）
     var reply: @Sendable (String) -> String = { _ in "好" }
+    var streams = Streams.ignored
     /// 语音转文字每回压着多久才回（看后台是不是一次只转一个：压着时同时来几个，peak 就记几个）
     var hold: TimeInterval = 0
     /// 语音转文字没听出话：回空的分段（整理的检查看没听出话的不整理）
@@ -80,7 +85,12 @@ final class FakeAIServer: @unchecked Sendable {
             let said = "Unsupported value: 'reasoning_effort' does not support 'xhigh' with this model."
             return .json(.object(["error": .object(["message": .string(said)])]), status: 400)
         }
+        let streaming = body["stream"] == .bool(true)
+        if streaming, streams == .refused {
+            return .json(.object(["error": .object(["message": .string("stream is not supported by this model")])]), status: 400)
+        }
         let text = reply(says.last ?? "")
+        if streaming, streams == .lines { return Self.lines(text) }
         return .json(.object([
             "id": .string("chatcmpl-test"), "object": .string("chat.completion"), "model": .string(model),
             "choices": .array([.object(["index": .int(0), "finish_reason": .string("stop"),
@@ -90,6 +100,14 @@ final class FakeAIServer: @unchecked Sendable {
 }
 
 extension FakeAIServer {
+    /// 一个字一行，最后报用了多少、[DONE]（和 OpenAI 的 stream 一样）
+    private static func lines(_ text: String) -> Response {
+        func event(_ value: JSONValue) -> String { "data: " + String(decoding: (try? value.encoded()) ?? Data(), as: UTF8.self) + "\n\n" }
+        let pieces = text.map { event(.object(["choices": .array([.object(["index": .int(0), "delta": .object(["content": .string(String($0))])])])])) }
+        let all = pieces.joined() + event(.object(["choices": .array([]), "usage": .object(["total_tokens": .int(9)])])) + "data: [DONE]\n\n"
+        return Response(status: 200, headers: [("Content-Type", "text/event-stream")], body: Data(all.utf8))
+    }
+
     /// 语音转文字：照 OpenAI 的格式回 verbose_json（text + segments）
     private func transcribe(_ request: Request) -> Response {
         let form = Self.form(request.body)

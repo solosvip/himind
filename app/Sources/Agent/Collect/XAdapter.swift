@@ -33,9 +33,7 @@ struct XAdapter: SourceAdapter {
     func translationUnits(in raw: JSONValue, part: String) throws -> [TranslationUnit] {
         guard let conversation = XThread(raw: raw) else { throw Rejection(status: 409, message: "此收藏的原始数据读不懂，无法翻译") }
         guard let tweets = XTranslation.tweets(in: conversation, part: part) else { throw Rejection(status: 404, message: "此评论不存在，可能已被删除") }
-        return tweets.filter(XTranslation.translatable).map { tweet in
-            TranslationUnit(id: tweet.id, pieces: XTranslation.pieces(of: tweet), assemble: { XTranslation.assemble(tweet, from: $0) })
-        }
+        return tweets.filter(XTranslation.translatable).map(XTranslation.unit)
     }
 
     func detail(_ raw: JSONValue, saved: Date, lookup: DetailLookup, avatars: ([String]) throws -> [String: String]) throws -> DetailParts? {

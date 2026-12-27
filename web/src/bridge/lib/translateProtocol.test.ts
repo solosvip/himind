@@ -11,7 +11,10 @@ describe('翻译（第 23 张工单）', () => {
     const detail = parseDetail(translated)!;
     expect(detail.root.translatable).toBe(true);
     expect(detail.root.translation).toEqual({ text: '你好，世界', article: null });
-    expect(detail.thread[0]!.translation).toEqual({ text: 'https://x.com/i/article/1', article: { title: '标题', blocks: ['第一段', null] } });
+    expect(detail.thread[0]!.translation).toEqual({ text: 'https://x.com/i/article/1', article: { title: '标题', blocks: ['第一段', null] }, partial: true });
+    // 翻一段换一段：带着翻到几成；读不懂的只少一条进度，不让整条打不开
+    expect(detail.progress).toEqual({ done: 21, total: 60, pieces: 4, running: true });
+    expect(parseDetail({ ...translated, progress: { done: 'x' } })).not.toHaveProperty('progress');
     expect(detail.comments[0]!.post.translatable).toBe(true);
     expect(detail.comments[0]!.post.translation).toBeUndefined();
     // 防：没写的读成 translatable: false 那样多出一项（页面照有没有这一项判断出不出「翻译」）

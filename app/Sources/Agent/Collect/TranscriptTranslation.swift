@@ -4,17 +4,18 @@ import Shared
 // 视频的文字稿怎么交给模型翻（待定第 29 张，详情里文字稿卡片右上角的「翻译」；用 Translator，和推文同一个「外文翻译」模型）：
 // - 时间线每段一项，编号 s0、s1……（第几段，从 0 数）；没字的段不交，译文里空着。
 // - 整理稿每段一项（照空行分段，和卡片里一样），编号 t0、t1……
+// - 整理稿排在前面：卡片先给看的是它，一段段翻的时候当场看得到。
 // - 翻过的不再交：时间线翻过就不交；整理稿翻过、或者没有整理稿就不交。重新整理以后整理稿的译文作废（Transcripts.settingTidied），
 //   再点「翻译」只补翻整理稿。
 // - 收回来照编号拼回 ItemDetail.Transcript.Translation（assemble）；该有的一段没有（中间重转、重新整理过，对不上了）算没翻成，不存半份。
 enum TranscriptTranslation {
     static func pieces(_ segments: [ItemDetail.TranscriptSegment], tidied: String?, done: ItemDetail.Transcript.Translation?) -> [Translator.Piece] {
         var pieces: [Translator.Piece] = []
-        if done == nil {
-            for (index, segment) in segments.enumerated() where !blank(segment.text) { pieces.append(.init(id: "s\(index)", text: segment.text)) }
-        }
         if let tidied, done?.tidied == nil {
             for (index, paragraph) in paragraphs(tidied).enumerated() { pieces.append(.init(id: "t\(index)", text: paragraph)) }
+        }
+        if done == nil {
+            for (index, segment) in segments.enumerated() where !blank(segment.text) { pieces.append(.init(id: "s\(index)", text: segment.text)) }
         }
         return pieces
     }

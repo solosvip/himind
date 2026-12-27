@@ -168,7 +168,7 @@ import Testing
         #expect(try await translate(agent, "999").status == 404)
     }
 
-    @Test("没分配模型：428 说去设置里选；模型不通、回的格式不对：502 说原因；都不存半份")
+    @Test("没分配模型：428 说去设置里选；模型不通、回的格式不对：502 说原因；没翻好的不存，翻好的整条留着")
     func failures() async throws {
         let ai = try FakeAIServer.start()
         defer { ai.stop() }
@@ -183,18 +183,19 @@ import Testing
         ai.reply = { _ in "好的，我来翻译" }
         let garbled = try await translate(agent)
         #expect(garbled.status == 502 && garbled.body["error"].string?.hasPrefix("模型返回的格式不正确") == true)
-        // 少回一段也不认（不存半条）
+        #expect(Translations.read(in: try folder(agent)).isEmpty)
+        // 少回了几段的再问还是不给：算没翻成；翻好的那一条留着，别的还是原文
         ai.reply = { _ in #"[{"id": "100", "text": "只翻了一段"}]"# }
         #expect(try await translate(agent).status == 502)
-        #expect(Translations.read(in: try folder(agent)).isEmpty)
+        #expect(Set(Translations.read(in: try folder(agent)).byPost.keys) == ["100"])
 
         // 模型名改错：照真接口那样回 404，原因说成人话
         _ = try await window(agent, AIModelAPI.edit, ["id": .string(try #require(try await agent.agent.ai.list().uses["translate"])),
                                                       "name": .string("假模型"), "url": .string(ai.base), "model": .string("no-such-model")])
         let wrong = try await translate(agent)
         #expect(wrong.status == 502 && !(wrong.body["error"].string ?? "").isEmpty)
-        #expect(Translations.read(in: try folder(agent)).isEmpty)
-        #expect(try await detail(agent).root.translation == nil)
+        let after = try await detail(agent)
+        #expect(Set(Translations.read(in: try folder(agent)).byPost.keys) == ["100"] && after.thread.first?.translation == nil)
     }
 
     @Test("关掉再开、插件重新抓取：译文还在，内容.md 还有「译文」一节，列表还是译文")

@@ -54,7 +54,7 @@ struct WebAdapter: SourceAdapter {
                                    avatar: try avatars([site])[site], text: "", publishedAt: page.published, stats: nil, media: [],
                                    article: WebTranslation.shown(article, lookup),
                                    translatable: WebTranslation.translatable(article) ? true : nil,
-                                   translation: WebTranslation.shownTranslation(article, lookup).map { .init(text: "", article: $0) })
+                                   translation: WebTranslation.shownTranslation(article, lookup))
         return DetailParts(root: root)
     }
 

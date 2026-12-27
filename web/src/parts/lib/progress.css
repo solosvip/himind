@@ -17,3 +17,23 @@
   background: var(--c-accent);
   transition: width var(--dur-control) var(--ease-out);
 }
+
+/* 还在做：一道淡淡的光从左走到右 */
+.progress[data-moving] { position: relative; }
+
+.progress[data-moving]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--c-progress-moving);
+  animation: progress-moving var(--dur-breathe) ease-in-out infinite;
+}
+
+@keyframes progress-moving {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress[data-moving]::after { display: none; }
+}

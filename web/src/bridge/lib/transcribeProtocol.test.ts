@@ -32,6 +32,14 @@ describe('视频转文字（视频转文字第 01 张）', () => {
     expect(parseTranscript({ ...samples.translatedTranscript, foreign: 'yes' })).toBeNull();
     expect(parseTranscript({ ...samples.translatedTranscript, translation: { segments: [1] } })).toBeNull();
     expect(parseTranscript({ ...samples.translatedTranscript, models: { translated: 2 } })).toBeNull();
+    // 翻到一半的：先给看的样子、翻到几成；翻好的没有这两项；写错了整条读不懂
+    expect(parseTranscript(samples.halfTranslatedTranscript)).toMatchObject({
+      translation: null,
+      draft: { segments: ['大家好，今天聊聊笔记。', 'First, why.', 'Then, how.'] },
+      draftProgress: { done: 42, total: 60, pieces: 3, running: true },
+    });
+    expect(parseTranscript(samples.translatedTranscript)).not.toHaveProperty('draft');
+    expect(parseTranscript({ ...samples.halfTranslatedTranscript, draft: { segments: [1] } })).toBeNull();
     // 开着「外文的转完翻成中文」、自己翻没成：读得懂原因（卡片写「重试翻译」）；不在翻的没有这一项；写错了整条读不懂
     expect(parseTranscript(samples.translateFailedTranscript)).toMatchObject({
       translation: null,

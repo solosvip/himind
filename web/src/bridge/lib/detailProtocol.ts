@@ -4,6 +4,7 @@
 import { parseDetailBackup, type DetailBackup } from './detailBackup';
 import { isFields, isInteger, parseStats, parseTime, type Stats } from './protocol';
 import { parseTranscript, type Transcript } from './transcribeProtocol';
+import { parseTranslationProgress, type TranslationProgress } from './translationProgress';
 
 export const DETAIL_PATH = '/v1/items/detail';
 /** 视频另下一档（媒体下载第 03 张，后台的 VideoAPI）：正文是收藏编号、视频/ 里的文件名、要几 p；回这个视频现在的样子（parseVideo） */
@@ -25,6 +26,8 @@ export interface Detail {
   comments: Comment[];
   /** 只在备份里的图片、视频（备份整理第 10 张，detailBackup.ts）；没有、读不懂是 null */
   backup: DetailBackup | null;
+  /** 正文正在翻、或者翻到一半停下了：翻到几成；没有就没有这一项 */
+  progress?: TranslationProgress;
 }
 
 export interface Post {
@@ -68,6 +71,8 @@ export interface RedditFacts {
 export interface Translation {
   text: string;
   article: { title: string; blocks: (string | null)[] } | null;
+  /** 还没翻完：没翻到的段是原文或 null */
+  partial?: true;
 }
 
 export interface Comment {
@@ -149,7 +154,8 @@ export function parseDetail(body: unknown): Detail | null {
   const comments = list(body.comments, parseComment);
   if (!savedAt || !root || !thread || !comments || !text(body.file)) return null;
   const backup = body.backup === undefined ? null : parseDetailBackup(body.backup);
-  return { id: body.id, source: body.source, url: body.url, savedAt, file: body.file, root, thread, comments, backup };
+  const progress = parseTranslationProgress(body.progress);
+  return { id: body.id, source: body.source, url: body.url, savedAt, file: body.file, root, thread, comments, backup, ...(progress && { progress }) };
 }
 
 function list<T>(value: unknown, parse: (raw: unknown) => T | null): T[] | null {
@@ -208,11 +214,12 @@ function parseReddit(raw: unknown): RedditFacts | null {
 
 function parseTranslation(raw: unknown): Translation | null {
   if (!isFields(raw) || !text(raw.text)) return null;
-  if (raw.article === undefined || raw.article === null) return { text: raw.text, article: null };
+  const partial = raw.partial === true ? { partial: true as const } : {};
+  if (raw.article === undefined || raw.article === null) return { text: raw.text, article: null, ...partial };
   const article = raw.article;
   if (!isFields(article) || !text(article.title) || !Array.isArray(article.blocks)) return null;
   if (!article.blocks.every((one) => one === null || text(one))) return null;
-  return { text: raw.text, article: { title: article.title, blocks: article.blocks as (string | null)[] } };
+  return { text: raw.text, article: { title: article.title, blocks: article.blocks as (string | null)[] }, ...partial };
 }
 
 function parseComment(raw: unknown): Comment | null {

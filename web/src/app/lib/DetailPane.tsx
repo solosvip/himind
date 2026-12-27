@@ -34,6 +34,7 @@ import { useDetailHits } from '../../search';
 import { useKeyText } from '../../shortcuts';
 import { originalLabel, sourceById } from '../../sources';
 import { TocButton } from '../../toc';
+import { TranslateBadge } from '../../translate-flow';
 import { TweetDetail } from '../../tweet-detail';
 import { detailInfo } from './detailInfo';
 import type { Filing } from './useFiling';
@@ -205,6 +206,7 @@ export function DetailPane(props: DetailPaneProps) {
                 </Capsule>
               ) : (
                 <>
+                <TranslateBadge />
                 <WebViewSwitch />
                 <Capsule>
                   <TocButton />

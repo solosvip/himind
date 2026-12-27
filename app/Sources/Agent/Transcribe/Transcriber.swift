@@ -144,11 +144,14 @@ actor Transcriber {
     private func translate(_ job: TranscribeRecords.Job) async {
         await askModel(job, doing: "翻译") {
             let pieces = try await library.transcriptTranslationPieces(job)
-            guard !pieces.isEmpty else { return try await library.saveTranscriptTranslation(job, [:], by: nil) }
-            guard let asker = try await models.asker(for: .translate) else { throw Rejection(status: TranslateAPI.noModelStatus, message: TranslateAPI.noModel) }
-            switch await translator.translate(pieces, with: asker) {
+            let asker = try await models.asker(for: .translate)
+            guard !pieces.isEmpty else { return try await library.saveTranscriptTranslation(job, [:], by: asker?.name) }
+            guard let asker else { throw Rejection(status: TranslateAPI.noModelStatus, message: TranslateAPI.noModel) }
+            switch await translator.translate(pieces, of: job.item, part: job.video, in: library, with: asker) {
             case .success(let texts): try await library.saveTranscriptTranslation(job, texts, by: asker.name)
-            case .failure(let failure): throw Rejection(status: 502, message: failure.message)
+            case .failure(let failure):
+                await library.leaveTranscriptTranslation(item: job.item, video: job.video)
+                throw Rejection(status: 502, message: failure.message)
             }
         }
     }

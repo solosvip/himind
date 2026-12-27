@@ -3396,14 +3396,20 @@
           "published_at": "2026-10-22T08:00:00Z",
           "quote": [],
           "text": "Nice idea",
-          "url": "https://x.com/bob/status/4",
-          "translatable": true
+          "translatable": true,
+          "url": "https://x.com/bob/status/4"
         },
         "replies": []
       }
     ],
     "file": "/Users/me/himind资料库/收藏/X/@alice/2026-10-22 Hello/内容.md",
     "id": 7,
+    "progress": {
+      "done": 21,
+      "pieces": 4,
+      "running": true,
+      "total": 60
+    },
     "root": {
       "author_handle": "alice",
       "author_name": "alice",
@@ -3412,24 +3418,16 @@
       "published_at": "2026-10-22T08:00:00Z",
       "quote": [],
       "text": "Hello world",
-      "url": "https://x.com/alice/status/1",
       "translatable": true,
       "translation": {
         "text": "你好，世界"
-      }
+      },
+      "url": "https://x.com/alice/status/1"
     },
     "saved_at": "2026-11-10T01:00:00Z",
     "source": "x",
     "thread": [
       {
-        "author_handle": "alice",
-        "author_name": "alice",
-        "id": "2",
-        "media": [],
-        "published_at": "2026-10-22T08:00:00Z",
-        "quote": [],
-        "text": "https://x.com/i/article/1",
-        "url": "https://x.com/alice/status/2",
         "article": {
           "blocks": [
             {
@@ -3443,6 +3441,13 @@
           ],
           "title": "Title"
         },
+        "author_handle": "alice",
+        "author_name": "alice",
+        "id": "2",
+        "media": [],
+        "published_at": "2026-10-22T08:00:00Z",
+        "quote": [],
+        "text": "https://x.com/i/article/1",
         "translatable": true,
         "translation": {
           "article": {
@@ -3452,8 +3457,10 @@
             ],
             "title": "标题"
           },
+          "partial": true,
           "text": "https://x.com/i/article/1"
-        }
+        },
+        "url": "https://x.com/alice/status/2"
       }
     ],
     "url": "https://x.com/alice/status/1"
@@ -4238,6 +4245,41 @@
       "updating": true
     }
   ],
+  "halfTranslatedTranscript": {
+    "draft": {
+      "segments": [
+        "大家好，今天聊聊笔记。",
+        "First, why.",
+        "Then, how."
+      ]
+    },
+    "draft_progress": {
+      "done": 42,
+      "pieces": 3,
+      "running": true,
+      "total": 60
+    },
+    "foreign": true,
+    "progress": 1,
+    "segments": [
+      {
+        "end": 2.5,
+        "start": 0,
+        "text": "Hello everyone, today we talk about notes."
+      },
+      {
+        "end": 5,
+        "start": 2.5,
+        "text": "First, why."
+      },
+      {
+        "end": 7.5,
+        "start": 5,
+        "text": "Then, how."
+      }
+    ],
+    "state": "done"
+  },
   "translateFailedTranscript": {
     "foreign": true,
     "progress": 1,

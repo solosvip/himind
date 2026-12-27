@@ -260,49 +260,69 @@ extension Library {
 
     /// 队伍里排着翻的（开着「外文的转完翻成中文」）：还要交给模型的几段，翻过的不再交；视频不在了、文字不在了 404
     func transcriptTranslationPieces(_ job: TranscribeRecords.Job) throws -> [Translator.Piece] {
-        let transcripts = try transcriptsToTranslate(job)
-        return TranscriptTranslation.pieces(transcripts[job.video] ?? [], tidied: transcripts.tidied[job.video], done: transcripts.translations[job.video])
+        try piecesLeft(job.video, transcriptsToTranslate(job))
+    }
+
+    /// 翻过的、草稿里有的不再交
+    private func piecesLeft(_ video: String, _ transcripts: Transcripts) -> [Translator.Piece] {
+        TranscriptTranslation.pieces(transcripts[video] ?? [], tidied: transcripts.tidied[video], done: transcripts.translations[video])
+            .filter { transcripts.drafts[$0.text] == nil }
     }
 
     /// 队伍里排着翻的翻好了：存进 .视频文字译文.json、重写 内容.md 和要搜的字，不再排着。翻的时候文字变了（重转、重新整理过）409，记成没翻成
     func saveTranscriptTranslation(_ job: TranscribeRecords.Job, _ texts: [String: String], by model: String?) throws {
-        let transcripts = try transcriptsToTranslate(job)
-        let (segments, tidied, done) = (transcripts[job.video] ?? [], transcripts.tidied[job.video], transcripts.translations[job.video])
-        if !TranscriptTranslation.pieces(segments, tidied: tidied, done: done).isEmpty {
-            guard let model, let translation = TranscriptTranslation.assemble(segments, tidied: tidied, done: done, from: texts) else {
-                throw Rejection(status: 409, message: "文字稿在翻译期间已更改，请重新翻译")
-            }
-            try rewriteTranscripts(item: job.item, video: job.video) { $0.settingTranslation(job.video, translation, by: model) }
-        }
+        _ = try commitTranscriptTranslation(item: job.item, video: job.video, texts, by: model) { try transcriptsToTranslate(job) }
         try database.transcriptions.finish(job)
         changes.record([job.item])
     }
 
+    /// 收齐了存进正式的，草稿收掉；回存了没有（本来都翻过了不改）。对不上、少了几段的 409，翻好的留在草稿里
+    private func commitTranscriptTranslation(item: Int64, video: String, _ texts: [String: String], by model: String?,
+                                             _ read: () throws -> Transcripts) throws -> Bool {
+        var used: [String] = []
+        defer { endTranslating(item, part: video, saved: used) }
+        let transcripts = try read()
+        let (segments, tidied, done) = (transcripts[video] ?? [], transcripts.tidied[video], transcripts.translations[video])
+        let pieces = TranscriptTranslation.pieces(segments, tidied: tidied, done: done)
+        guard !pieces.isEmpty else { return false }
+        let known = transcripts.drafts.filling(pieces, known: texts)
+        guard let model, let translation = TranscriptTranslation.assemble(segments, tidied: tidied, done: done, from: known) else {
+            throw Rejection(status: 409, message: "文字稿在翻译期间已更改，请重新翻译")
+        }
+        try rewriteTranscripts(item: item, video: video) { $0.settingTranslation(video, translation, by: model) }
+        used = pieces.map(\.text)
+        return true
+    }
+
+    /// 文字稿没翻完就停下了：翻好的留在草稿里，再翻只翻剩下的
+    func leaveTranscriptTranslation(item: Int64, video: String) {
+        endTranslating(item, part: video)
+        changes.record([item], content: false)
+    }
+
+    /// 卡片里点「翻译」的是哪个视频（地址）
+    func transcriptVideo(_ request: TranscribeAPI.Request) throws -> String { try transcriptToTranslate(request).video }
+
     private func transcriptsToTranslate(_ job: TranscribeRecords.Job) throws -> Transcripts {
         let found = try videoToTranscribe(job.item) { $0.url == job.video }
-        let transcripts = Transcripts.read(in: found.item.folder)
+        var transcripts = Transcripts.read(in: found.item.folder)
         guard transcripts[job.video] != nil else { throw Rejection(status: 404, message: "此视频的文字稿已不存在") }
+        transcripts.drafts = translationDrafts(job.item, in: found.item.folder)
         return transcripts
     }
 
     /// 详情卡片里点「翻译」（待定第 29 张）：这个视频还要交给模型翻的几段，翻过的不再交（都翻过了是空的）；还没转好、没听出话 409
     func transcriptTranslationPieces(_ request: TranscribeAPI.Request) throws -> [Translator.Piece] {
         let (video, transcripts) = try transcriptToTranslate(request)
-        return TranscriptTranslation.pieces(transcripts[video] ?? [], tidied: transcripts.tidied[video], done: transcripts.translations[video])
+        return piecesLeft(video, transcripts)
     }
 
     /// 翻好了：存进 .视频文字译文.json（model 是谁翻的）、重写 内容.md 和要搜的字，回这个视频现在的样子。
     /// 照这时存着的重新拼一遍：中间重转、重新整理过的对不上，不存半份、回 409；本来都翻过了（texts 是空的）不改
     func saveTranscriptTranslation(_ request: TranscribeAPI.Request, _ texts: [String: String], by model: String?) throws -> ItemDetail.Transcript {
-        let (video, transcripts) = try transcriptToTranslate(request)
-        let (segments, tidied, done) = (transcripts[video] ?? [], transcripts.tidied[video], transcripts.translations[video])
-        if !TranscriptTranslation.pieces(segments, tidied: tidied, done: done).isEmpty {
-            guard let model, let translation = TranscriptTranslation.assemble(segments, tidied: tidied, done: done, from: texts) else {
-                throw Rejection(status: 409, message: "文字稿在翻译期间已更改，请重新翻译")
-            }
-            try rewriteTranscripts(item: request.id, video: video) { $0.settingTranslation(video, translation, by: model) }
-            changes.record([request.id])
-        }
+        let video = try transcriptToTranslate(request).video
+        let saved = try commitTranscriptTranslation(item: request.id, video: video, texts, by: model) { try transcriptToTranslate(request).transcripts }
+        if saved { changes.record([request.id]) }
         // 开着「外文的转完翻成中文」时排着翻、没翻成的：卡片里翻好了，那一行不用了
         try database.transcriptions.finishTranslating(item: request.id, video: video)
         let state = try database.transcriptions.states(of: request.id)[video] ?? ItemDetail.Transcript(state: .done, progress: 1)
@@ -312,8 +332,9 @@ extension Library {
     /// 要翻的那个视频（地址）和这条收藏存着的视频文字：还没转好、没听出话 409
     private func transcriptToTranslate(_ request: TranscribeAPI.Request) throws -> (video: String, transcripts: Transcripts) {
         let found = try videoToTranscribe(request.id) { $0.name == request.file }
-        let transcripts = Transcripts.read(in: found.item.folder)
+        var transcripts = Transcripts.read(in: found.item.folder)
         guard let segments = transcripts[found.file.url] else { throw Rejection(status: 409, message: "此视频尚无文字稿，无法翻译") }
+        transcripts.drafts = translationDrafts(request.id, in: found.item.folder)
         guard TranscriptTranslation.hasSpeech(segments) else { throw Rejection(status: 409, message: "未识别出说话内容，无法翻译") }
         return (found.file.url, transcripts)
     }
