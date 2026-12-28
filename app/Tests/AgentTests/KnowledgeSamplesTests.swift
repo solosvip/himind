@@ -61,7 +61,7 @@ import Testing
 
     @Test("「找」回的几种：读得进、写回去一样") func finds() throws {
         let sample = try sample("find")
-        for name in ["found", "early", "words_only"] { try same(Knowledge.Found.self, #require(sample[name]), "find \(name)") }
+        for name in ["found", "early", "near", "words_only"] { try same(Knowledge.Found.self, #require(sample[name]), "find \(name)") }
     }
 
     private func cases<Request: Codable, Reply: Codable>(_ name: String, _ request: Request.Type, _ reply: Reply.Type) throws {

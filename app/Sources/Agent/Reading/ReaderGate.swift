@@ -3,7 +3,7 @@ import Shared
 
 // 用户标了「不给其他 AI 看」的收藏（知识库第 07 张）：给其他 AI 的东西都先过这道关，窗口里的照旧全有。
 // 收藏自己搜不到、读不到（ItemPages.Scope.open、Library.itemForReader）；知识库里引自它的也不给：
-// - 拆自它的条目不给；只有它撑着的说法不给；别人也说了的那句，换成别人的原话，「凭什么」不给；
+// - 拆自它的条目不给；只有它撑着的说法不给；别人也说了的那句，换成别人的原话，「凭什么」和总评的理由（都是照着它一起写的）不给；
 // - 主题里有引自它的：那句总结、还缺的不给，正文只留每一处都引自别的收藏的那几段（没标出处的分不清，也不给）；
 // - 只剩它撑着的主题，整个当没有。
 struct ReaderGate: Sendable {
@@ -13,6 +13,8 @@ struct ReaderGate: Sendable {
     /// 有它们撑着的说法、长着这些说法的主题
     var claims: Set<String> = []
     var topics: Set<String> = []
+    /// 也撑着这几句说法的条目，拆自别的收藏
+    var beside: Set<String> = []
     /// 这些主题里，还有别的收藏撑着的说法
     var open: Set<String> = []
     /// 这些主题里，一句都不剩的
@@ -28,6 +30,11 @@ struct ReaderGate: Sendable {
     func topic(_ whole: Knowledge.Topic) throws -> Knowledge.Topic {
         guard !hidden.contains(whole.id) else { throw Self.missingTopic }
         var topic = whole
+        topic.rest.verdicts = whole.verdicts?.filter { !items.contains($0.item) }.map { one in
+            var one = one
+            if beside.contains(one.entry) { one.why = "" }
+            return one
+        }
         topic.rest.related = whole.related.filter { !hidden.contains($0.topic.id) }.map { one in
             var one = one
             if topics.contains(whole.id) || topics.contains(one.topic.id) { one.why = "" }
@@ -53,6 +60,7 @@ struct ReaderGate: Sendable {
         guard claims.contains(whole.id) else { return whole }
         var claim = whole
         claim.supports.removeAll { items.contains($0.item) }
+        for index in claim.supports.indices { claim.supports[index].note = nil }
         guard let first = claim.supports.first else { return nil }
         claim.text = first.text
         claim.why = ""
@@ -65,6 +73,21 @@ struct ReaderGate: Sendable {
         var entry = whole
         entry.first.topics.removeAll { hidden.contains($0.id) }
         return entry
+    }
+
+    /// 一份条目的总评
+    func review(_ whole: Knowledge.Original.One) -> Knowledge.Original.One {
+        var one = whole
+        if beside.contains(one.id) { one.why = nil }
+        return one
+    }
+
+    /// 别的收藏的原文：它也撑着的那几句，为什么、查过哪几处不给
+    func original(_ whole: Knowledge.Original) -> Knowledge.Original {
+        var page = whole
+        page.entries = whole.entries.map(review)
+        for index in page.notes.indices where claims.contains(page.notes[index].claim) { (page.notes[index].why, page.notes[index].checked) = ("", []) }
+        return page
     }
 
     func found(_ whole: Knowledge.Found) -> Knowledge.Found {
@@ -115,6 +138,11 @@ extension KnowledgeStore {
             """) {
             if let claim = row[0].text { gate.claims.insert(claim) }
             if let topic = row[1].text { gate.topics.insert(topic) }
+        }
+        for chunk in Self.chunks(gate.claims.sorted()) {
+            for row in try database.rows("""
+                SELECT DISTINCT s.entry FROM kb_supports u JOIN kb_sayings s ON s.id = u.saying WHERE u.claim IN (\(Self.marks(chunk.count)))
+                """, chunk.map(SQLite.Value.text)) { if let entry = row[0].text, !gate.entries.contains(entry) { gate.beside.insert(entry) } }
         }
         var left: Set<String> = []
         for chunk in Self.chunks(gate.topics.sorted()) {

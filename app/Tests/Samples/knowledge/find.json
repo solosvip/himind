@@ -1,5 +1,5 @@
 {
-  "_说明": "在知识库里找：GET /v1/knowledge/find?q=&wait=。三串各自最像的在最前。early 是向量模型还没起来时先回的按字那一份：带 thinking，带 wait=1 再问一次。内容全是编的",
+  "_说明": "在知识库里找：GET /v1/knowledge/find?q=&wait=。三串各自最像的在最前。early 是向量模型还没起来时先回的按字那一份：带 thinking，带 wait=1 再问一次。near 是最像的也说不准是不是。内容全是编的",
   "found": {
     "topics": [
       {
@@ -62,6 +62,23 @@
     "thinking": true,
     "paused": "转写",
     "topics": [],
+    "claims": [],
+    "entries": []
+  },
+  "near": {
+    "near": true,
+    "topics": [
+      {
+        "id": "n0000000303",
+        "name": "闷蒸要不要做",
+        "path": [
+          {
+            "id": "n0000000001",
+            "name": "咖啡"
+          }
+        ]
+      }
+    ],
     "claims": [],
     "entries": []
   },

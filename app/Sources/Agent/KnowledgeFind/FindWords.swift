@@ -51,6 +51,17 @@ enum FindWords {
                 runs.filter(\.han).flatMap { $0.text.map(String.init) }.joined(separator: " "))
     }
 
+    /// 拿去问 FTS5 的：空格隔开的每一截都要连着写在里面（中间隔着的标点、空格不管），英文、数字的末尾没打完也算；没有可找的是 nil
+    static func whole(_ text: String) -> String? {
+        let parts = plain(text).split(whereSeparator: \.isWhitespace).map { runs(String($0)) }.filter { !$0.isEmpty }
+        guard !parts.isEmpty else { return nil }
+        return parts.map { runs in
+            let words = runs.flatMap { $0.han ? pairs($0.text) : [$0.text] }
+            let last = runs[runs.count - 1], lone = runs.count == 1 && last.han && last.text.count == 1
+            return "(\(lone ? "chars" : "pairs") : \"" + words.joined(separator: " ") + "\"" + (last.han || last.text.count == 1 ? "" : "*") + ")"
+        }.joined(separator: " AND ")
+    }
+
     /// 拿去问 FTS5 的：几个词有一个就算。英文、数字两个字母起也认开头（词还没打完就找得到）；没有可找的是 nil。
     /// singles 是单个汉字算不算；整句只打了单个的字时照样算，不然什么都找不到
     static func query(_ text: String, singles: Bool) -> String? {

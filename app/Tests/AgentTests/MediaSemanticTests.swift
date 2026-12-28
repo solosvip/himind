@@ -91,6 +91,22 @@ import Testing
         #expect(try await agent.get("\(SemanticAPI.path)?q=a&what=picture").status == 400, "what 只认四样")
     }
 
+    @Test("字里没有像的（待定第 260 张）：画面没划过线，搜全部照列画面、说一声只是比较接近；只搜图片的不说")
+    func unlikeWords() async throws {
+        let (ready, images) = try await start()
+        defer { stop(ready, images) }
+        let agent = ready.agent
+        let leaf = L.photo(images.url("/color/red/64x64.jpg"), width: 64, height: 64)
+        let red = T.tweet("100", text: "红叶落了一地").setting(["legacy", "extended_entities", "media"], .array([leaf]))
+        _ = try await agent.post("/v1/collect", T.collect(root: "100", [red]))
+        await agent.downloaded()
+        try await semantic.settled(agent)
+        let all = try await semantic.search(agent, "煲汤", "&what=all")
+        #expect(all.near == true && all.hits.count == 1 && all.hits[0].media?.kind == .image && all.hits[0].text == nil, "\(all)")
+        let only = try await semantic.search(agent, "煲汤", "&what=image")
+        #expect(only.items.map(\.id) == [1] && only.near == nil && only.looked == nil, "\(only)")
+    }
+
     @Test("能搜的数和搜索一个范围：不含评论时评论里的图不数，含评论数上；只数这个来源、作者的；废纸篓里的不数")
     func countsInScope() async throws {
         let (ready, images) = try await start()

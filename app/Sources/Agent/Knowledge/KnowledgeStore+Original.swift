@@ -33,6 +33,21 @@ extension KnowledgeStore {
         }
     }
 
+    /// 这几条收藏（核心库里的号）各能信多少：和窗口里详情最底下写的是同一份。没查证过的不在里面
+    func reviews(of items: [Int64]) throws -> [Int64: Knowledge.Original.One] {
+        var found: [Int64: Knowledge.Original.One] = [:]
+        for item in items {
+            if let kept = try enrolled(item), let first = try ranked(kept).first, first.verdict != nil { found[item] = first }
+        }
+        return found
+    }
+
+    /// 一份条目的总评；没查证过的是 nil
+    func review(entry id: String) throws -> Knowledge.Original.One? {
+        guard let kept = try database.rows("SELECT item FROM kb_entries WHERE id = ?", [.text(id)]).first?[0].integer else { return nil }
+        return try ranked(kept).first { $0.id == id && $0.verdict != nil }
+    }
+
     private func notes(_ kept: Int64, _ body: OriginalText?) throws -> [Knowledge.Original.Note] {
         var found: [Knowledge.Original.Note] = [], quotes: [[Knowledge.Quote]] = []
         for row in try database.rows(Self.grownSayings, [.integer(kept)]) {

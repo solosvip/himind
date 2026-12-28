@@ -231,6 +231,16 @@ final class KnowledgeIndex {
         }
     }
 
+    /// 字里整句写着它的几样（FindWords.whole），照 bm25
+    func writing(_ q: String, kind: Kind, limit: Int) throws -> [Int64] {
+        try healing([]) {
+            guard let match = FindWords.whole(q) else { return [] }
+            let table = "words_\(kind.rawValue)"
+            return try database.rows("SELECT rowid FROM \(table) WHERE \(table) MATCH ? ORDER BY bm25(\(table), 1.0, \(FindWords.singleWeight)), rowid LIMIT ?",
+                                     [.text(match), .integer(Int64(limit))]).compactMap { $0[0].integer }
+        }
+    }
+
     /// 这几个号各是什么、说法长在哪个主题
     func things(_ numbers: [Int64]) throws -> [Int64: (key: Key, topic: String?)] {
         var found: [Int64: (key: Key, topic: String?)] = [:]

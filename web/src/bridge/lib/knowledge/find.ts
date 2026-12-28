@@ -28,6 +28,8 @@ export const found = record({
   thinking: withDefault(flag, false),
   /** 这一回只按了字：没开语义搜索，或者问的时候说了只按字 */
   wordsOnly: withDefault(flag, false),
+  /** 最像的也说不准是不是，又没有哪一样整句写着它 */
+  near: withDefault(flag, false),
   /** 内存不够，谁停下来让了路 */
   paused: maybe(text),
 });

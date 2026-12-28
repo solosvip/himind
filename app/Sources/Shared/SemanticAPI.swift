@@ -24,17 +24,37 @@ public enum SemanticAPI {
         /// 内存不够、为这一回搜索先停下让路的后台活（「转写」，本地模型统一管理第 04 张）：网页弹提示条「可用内存较低，转写先暂停，让搜索先用」；
         /// 没谁让路（内存够、向量模型已经在内存里）是 nil（不写）
         public var paused: String?
+        /// 最像的也说不准是不是，又没有一字不差搜到的：true，网页在最前面说一声；不是 nil（不写）
+        public var near: Bool?
+        /// 按意思没有像的，也没有一字不差搜到的，items 是空的：查过多少条；别的时候是 nil（不写）
+        public var looked: Looked?
         /// 排好的，最像的在前
         public var items: [WindowAPI.Item]
         /// 和 items 一条对一条：为什么搜到它
         public var hits: [Hit]
 
-        public init(preparing: Bool, updating: Bool? = nil, paused: String? = nil, items: [WindowAPI.Item], hits: [Hit]) {
+        public init(preparing: Bool, updating: Bool? = nil, paused: String? = nil, near: Bool? = nil, looked: Looked? = nil,
+                    items: [WindowAPI.Item], hits: [Hit]) {
             self.preparing = preparing
             self.updating = updating
             self.paused = paused
+            self.near = near
+            self.looked = looked
             self.items = items
             self.hits = hits
+        }
+    }
+
+    /// 没找到时，范围里查过哪些
+    public struct Looked: Codable, Sendable, Equatable {
+        /// 查过几条
+        public var items: Int
+        /// 没有字可查的几条：图片、扫描件没认出字，或者刚存的还没处理完
+        public var left: Int
+
+        public init(items: Int, left: Int) {
+            self.items = items
+            self.left = left
         }
     }
 

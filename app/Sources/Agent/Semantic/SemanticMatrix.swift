@@ -104,6 +104,13 @@ struct SemanticMatrix: Sendable {
         return best.values.sorted { $0.score != $1.score ? $0.score > $1.score : $0.item > $1.item }.prefix(limit).map { $0 }
     }
 
+    /// allowed 里有字可比的是哪几条（评论不算）
+    func written(among allowed: Set<Int64>) -> Set<Int64> {
+        var found: Set<Int64> = []
+        for index in 0..<count where kinds[index] == 0 && !comments[index] && allowed.contains(items[index]) { found.insert(items[index]) }
+        return found
+    }
+
     /// 每一段和 query 多像
     private func scores(_ query: [Float]) -> [Float] {
         var scores = [Float](repeating: 0, count: count)
