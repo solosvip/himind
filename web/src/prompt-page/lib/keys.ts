@@ -1,5 +1,5 @@
 // 这一页的按键。认键归全窗口那一处（外壳的 useWindowCommands），认出来转到这里；这一页在时它在这儿报到。
-// 不归这一页的回 false：↑↓、空格照旧滚页面。
+// 不归这一页的回 false：↑↓ 照旧滚页面；空格也是，展开着视频的时候才是放、停。
 
 export interface PageKeys {
   /** ← →、J K：换一条；没有展开着的回 false */
@@ -7,6 +7,8 @@ export interface PageKeys {
   /** 给展开着的这条标星；复制它 */
   star(): boolean;
   copy(): boolean;
+  /** 空格：展开着的视频放、停；没有的回 false */
+  play(): boolean;
   /** Esc：展开着的收起，再放开搜的、筛的；没有可退的回 false */
   back(): boolean;
 }
@@ -23,6 +25,7 @@ export function onPromptKeys(keys: PageKeys): () => void {
 export function promptKey(key: string): boolean {
   if (!at) return false;
   if (key === 'next' || key === 'prev') return at.step(key === 'next' ? 1 : -1);
+  if (key === 'toggle') return at.play();
   return key === 'star' ? at.star() : key === 'copy' ? at.copy() : false;
 }
 

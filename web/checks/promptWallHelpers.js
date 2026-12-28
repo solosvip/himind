@@ -1,4 +1,4 @@
-// 「提示词」那一页的检查用的小工具（promptWall.sh）：开好页面以后把这一份放进页面，叫 window.__pp
+// 「提示词」那一页的检查用的小工具（promptWall.sh、promptFilms.sh）：开好页面以后把这一份放进页面，叫 window.__pp
 window.__pp = (() => {
   const S = window.__shell, F = window.__fakeShell;
   const GAP = 8;
@@ -101,13 +101,13 @@ window.__pp = (() => {
   const title = () => inside('h2')?.textContent;
   const act = (label) => [...panel().querySelectorAll('button')].find((one) => one.textContent.startsWith(label) || one.getAttribute('aria-label') === label);
   const slots = () => [...panel().querySelectorAll('.prompt-slot')].map((one) => one.textContent).join();
-  // 开在那一排的正下面，底下的都让开了，没有压着谁
-  const parted = () => {
+  // 开在那一排的正下面，底下的都让开了，没有压着谁。gap：一排和一排之间多宽（图片 8，视频 32）
+  const parted = (gap = GAP) => {
     if (!panel() || S.$('.prompt-unfold[data-gone]')) return '还没展开好';
     const p = box(panel()), pushed = (one) => 'belowA' in one.dataset || 'belowB' in one.dataset;
     const over = Math.max(...cells().filter((one) => !pushed(one)).map((one) => box(one).bottom));
     const under = Math.min(...cells().filter(pushed).map((one) => box(one).y));
-    return (Math.round(p.y - over) === GAP && Math.round(under - p.bottom) >= GAP) || JSON.stringify([p.y - over, under - p.bottom]);
+    return (Math.round(p.y - over) === gap && Math.round(under - p.bottom) >= gap) || JSON.stringify([p.y - over, under - p.bottom]);
   };
   // 上沿露在工具栏下面，下沿没到窗口外面
   const seen = () => { const p = box(panel()); return p.y >= 70 && p.bottom <= innerHeight; };

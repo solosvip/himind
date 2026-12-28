@@ -29,6 +29,18 @@
   --prompt-find-w-on: 320px; /* 点进去打字的时候 */
   --prompt-find-min: 96px; /* 窗口很窄时最窄缩到这 */
   --prompt-blank-h: 640px; /* 一条都没有时，空着的墙露这么高，往下淡掉 */
+  --type-prompt-film: 400 12px/17px var(--font-sans); /* 视频那一类：胶片背后露出来的字 */
+  --prompt-film-foot: 36px; /* 胶片下面名字那一行 */
+  --prompt-film-slit: 26px; /* 画面抬到最高，也留这么一条边 */
+  --prompt-film-found: 59px; /* 搜到的那几秒抬这么高：正好露三行 */
+  --prompt-film-out: .6; /* 展开着的那条胶片，留在原处淡到这么淡 */
+  --prompt-loupe: 252px; /* 指着胶片浮出来的那一格：横的多高 */
+  --prompt-loupe-tall: 340px; /* 竖的多高 */
+  --sh-prompt-line: 0 0 0 .5px rgba(0, 0, 0, .35), 0 0 6px rgba(0, 0, 0, .35); /* 指着哪一刻、放到哪的那条白线：压在白的画面上也看得见 */
+  --prompt-track-min: 56px; /* 展开以后画面底下那条胶片：最矮 */
+  --prompt-track-max: 144px; /* 最高 */
+  --prompt-track-dim: .45; /* 还没放到、放过了的几段 */
+  --prompt-play: 44px; /* 播放、几分几秒、声音那一行 */
   --type-prompt-name: 600 21px/30px var(--font-sans); /* 文字那一类：左边一列题目 */
   --type-prompt-lead: 600 30px/42px var(--font-sans); /* 文字那一类：右边最上面，说它做什么的那一句 */
   --type-prompt-read: 400 16px/29px var(--font-sans); /* 文字那一类：右边的全文 */

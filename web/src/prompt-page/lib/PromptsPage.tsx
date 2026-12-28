@@ -6,12 +6,14 @@ import { animate, Button, EmptyState, layerOpen, scrollParent, tokenMs, tokenTex
 import { filledText, KIND_NAMES, narrowed, shelvesOf, termsOf, usePrompts } from '../../prompts';
 import { Blank } from './Blank';
 import { SaidLine } from './Copied';
+import { FilmWall } from './FilmWall';
 import { onPromptKeys } from './keys';
+import type { WallControls } from './KindWall';
 import { KindWords } from './KindWords';
 import { NoticeLine } from './NoticeLine';
 import { PageNotice } from './PageNotice';
 import { tierOf, type Tier } from './pictureRows';
-import { PictureWall, type WallControls } from './PictureWall';
+import { PictureWall } from './PictureWall';
 import { px } from './sizes';
 import './promptsPage.css';
 
@@ -64,6 +66,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
   useEffect(() => onPromptKeys({
     step: (by) => wall.current?.step(by) ?? false,
     copy: () => wall.current?.copy() ?? false,
+    play: () => wall.current?.play() ?? false,
     star() {
       const open = keys.current.shown.find((one) => one.id === keys.current.view.open);
       if (open) acts.onStar(open);
@@ -80,7 +83,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
   }), [acts, store]);
 
   const size = width >= 1400 ? 'wide' : width < 900 ? 'slim' : undefined;
-  const none = !kept.has(kind) && !coming.length;
+  const none = !kept.has(kind) && !coming.length, KindOf = kind === 'image' ? PictureWall : kind === 'video' ? FilmWall : null;
   return (
     <div ref={root} className="prompts-page" data-size={size}>
       <KindWords now={kind} found={found} kept={(one) => kept.has(one)} controls={body} onGo={(one) => store.go(one)} />
@@ -94,8 +97,8 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
           <Blank kind={kind} width={width} tier={tier} />
         ) : !shown.length && !coming.length ? (
           <EmptyState icon="search" title={noneTitle(kind, view.q)} note={elsewhere(kind, found)} />
-        ) : kind === 'image' ? (
-          <PictureWall ref={wall} asked={JSON.stringify([view.q, view.starred, view.models[kind]])} place={`prompts/${kind}`} resume={lift.resume}
+        ) : KindOf ? (
+          <KindOf ref={wall} asked={JSON.stringify([view.q, view.starred, view.models[kind]])} place={`prompts/${kind}`} resume={lift.resume}
             {...{ prompts, shelves, coming, width, high, tier, terms, resizing, acts }} />
         ) : null}
       </div>

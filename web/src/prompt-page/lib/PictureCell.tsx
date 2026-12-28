@@ -3,10 +3,10 @@
 // 没有配图的：一张纸，字直接露着，点字展开、点名字复制。
 // 路过不算指着；页面自己在滚、在展开时从鼠标底下经过的也不算（busy）。背后的字抬起来才画：平时看不见，几十格都画会拖慢滚动。
 import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
-import type { Prompt } from '../../bridge';
 import { Picture, unavailableLabel } from '../../parts';
-import { hitsIn, leadIn, type Fills } from '../../prompts';
+import { hitsIn, leadIn } from '../../prompts';
 import { Copied, useCopied } from './Copied';
+import type { CellProps } from './KindWall';
 import { shotsOf } from './pictureRows';
 import { Hits, PromptWords } from './PromptWords';
 import { px } from './sizes';
@@ -21,21 +21,7 @@ const FOUND = 52, MOST = 900, TWO = 600;
 
 type Up = '' | 'name' | 'words';
 
-export interface PictureCellProps {
-  prompt: Prompt;
-  width: number;
-  height: number;
-  terms: readonly string[];
-  fills: Fills | undefined;
-  /** 画面在展开的那块里：这一格空着；缩回来时先是第几张 */
-  out: boolean;
-  face: number;
-  busy(): boolean;
-  onOpen(prompt: Prompt, face: number, keyed: boolean): void;
-  onCopy(prompt: Prompt): void;
-}
-
-export const PictureCell = memo(function PictureCell({ prompt, width, height, terms, fills, out, face, busy, onOpen, onCopy }: PictureCellProps) {
+export const PictureCell = memo(function PictureCell({ prompt, width, height, terms, fills, out, face, busy, onOpen, onCopy }: CellProps) {
   const shots = shotsOf(prompt), bare = shots.length === 0, finding = terms.length > 0, foot = px('--prompt-foot');
   const [up, setUp] = useState<Up>(''), [drawn, setDrawn] = useState(false), [at, setAt] = useState(0), [said, say] = useCopied();
   const words = useRef<HTMLSpanElement>(null), run = useRef<HTMLSpanElement>(null), timer = useRef(0), waiting = useRef(false);

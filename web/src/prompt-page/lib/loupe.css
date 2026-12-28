@@ -1,0 +1,48 @@
+/* 视频那面墙连它上面浮着的那一层 */
+.prompt-films { position: relative; }
+
+/* 胶片上「正看着这一刻」的那条白线，展开以后底下那条里也是它 */
+.prompt-line-now {
+  position: absolute;
+  z-index: var(--z-sticky);
+  top: 0;
+  left: -1px; /* 样式例外：两像素宽的线，正中落在那一刻上 */
+  width: 2px;
+  border-radius: 1px;
+  background: var(--c-on-scrim);
+  box-shadow: var(--sh-prompt-line);
+  pointer-events: none;
+}
+
+.prompt-loupe {
+  position: absolute;
+  z-index: var(--z-sticky);
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 1px; /* 样式例外：黑底往里收一个像素，圆角那一圈才不透出黑边 */
+  border-radius: var(--r-float);
+  background: var(--c-player) content-box;
+  box-shadow: var(--sh-float);
+  opacity: 0;
+  transform: translateY(var(--sp-8)) scale(.96);
+  pointer-events: none;
+  transition: opacity var(--dur-fast), transform var(--dur-control) var(--ease-out);
+}
+.prompt-loupe[data-side='down'] { transform: translateY(calc(-1 * var(--sp-8))) scale(.96); }
+.prompt-loupe[data-on] { opacity: 1; transform: none; }
+.prompt-loupe > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 跳到那一刻以前，先垫着最近的那一格 */
+.prompt-loupe > video { opacity: 0; }
+.prompt-loupe > video[data-ready] { opacity: 1; }
+.prompt-loupe > span {
+  position: absolute;
+  right: var(--sp-8);
+  bottom: var(--sp-8);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-key);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-on-scrim);
+}

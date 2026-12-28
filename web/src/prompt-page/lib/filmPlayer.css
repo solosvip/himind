@@ -1,0 +1,84 @@
+/* 展开以后左边：画面、底下那条胶片（进度条）、播放那一行。画面的白线和墙上的是同一条（loupe.css） */
+.prompt-play { flex: none; }
+.prompt-screen {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 1px; /* 样式例外：黑底往里收一个像素，圆角那一圈才不透出黑边 */
+  border-radius: var(--r-float);
+  background: var(--c-player) content-box;
+  transform-origin: 0 0;
+}
+.prompt-screen > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 不知道多大的，不裁它 */
+.prompt-screen:not([data-sized]) > video { object-fit: contain; }
+.prompt-screen > video { opacity: 0; }
+.prompt-screen[data-phase='ready'] > video { opacity: 1; }
+.prompt-tap { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; }
+.prompt-pill {
+  position: absolute;
+  right: var(--sp-12);
+  bottom: var(--sp-12);
+  padding: var(--sp-4) var(--sp-8);
+  border-radius: var(--r-key);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-caption);
+  color: var(--c-on-scrim);
+}
+
+.prompt-track { position: relative; margin-top: var(--sp-12); border-radius: var(--r-row); touch-action: none; cursor: default; }
+.prompt-track:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-2); }
+.prompt-track[aria-disabled] { pointer-events: none; }
+.prompt-track-cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  border-radius: var(--r-row);
+  background: var(--c-fill);
+  transition: opacity var(--dur-swap);
+}
+.prompt-track-cut:not([data-on]) { opacity: var(--prompt-track-dim); }
+.prompt-track-cut::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--sh-image-edge); }
+.prompt-track-cut > img { position: absolute; top: 0; height: 100%; object-fit: cover; }
+.prompt-track > .prompt-line-now { height: 100%; }
+
+.prompt-play-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--prompt-play);
+  margin: 0 -7px 0 -9.5px; /* 样式例外：图标两边自带一点空，让出来，两头的图标正好和胶片两边对齐 */
+}
+.prompt-play-clock { flex: 1; font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.prompt-play-note { font: var(--type-caption); color: var(--c-text-2); }
+
+/* 一条里有几段视频的：换着看 */
+.prompt-clips { display: flex; align-items: center; gap: var(--sp-2); margin-right: var(--sp-8); font: var(--type-caption); color: var(--c-text-2); }
+.prompt-clips > button {
+  position: relative;
+  width: var(--h-tag);
+  height: var(--h-tag);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  cursor: default;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.prompt-clips > button:first-of-type { margin-left: var(--sp-6); }
+/* 上下多认一截，好点 */
+.prompt-clips > button::after { content: ''; position: absolute; inset: calc(-1 * var(--sp-8)) 0; }
+.prompt-clips > button:hover { background: var(--c-fill); }
+.prompt-clips > button[aria-current] { background: var(--c-fill-press); color: var(--c-text); }
+
+/* 全文跟着走：没放到的几段退成灰的 */
+.prompt-text[data-live] .prompt-beat { color: var(--c-icon); transition: color var(--dur-swap); }
+.prompt-text[data-live] .prompt-beat[data-on] { color: var(--c-text); }
+.prompt-clock { padding: 0; border: 0; border-radius: var(--r-xs); background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+.prompt-clock:hover { color: var(--c-accent); }
