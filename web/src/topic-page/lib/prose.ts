@@ -1,13 +1,13 @@
 // 主题页的一行字怎么读：加黑、等宽、网址，和 [^s…] 这种出处记号。记号归它前面那一句话管；
 // 记号写在标点前面还是后面，画出来都排在标点后面，记号不落到下一行开头。一段里分几块在 blocks.ts。
 import { BARE_URL } from '../../markdown';
-import { wordChunks } from '../../shared';
+import { dateText, dayDate, wordChunks } from '../../shared';
 import { marked, markersWithPunctuation } from './marker';
 
 export interface Piece {
   style: 'text' | 'bold' | 'code' | 'link';
   text: string;
-  /** 链接指到哪 */
+  /** 链接指到哪；直接写在句子里的网址，页上不带开头的 https:// */
   url?: string;
 }
 
@@ -36,7 +36,7 @@ export function pieces(text: string): Piece[] {
   };
   for (const hit of text.matchAll(INLINE)) {
     plain(hit.index);
-    if (hit[5] !== undefined) out.push({ style: 'link', text: hit[5], url: hit[5] });
+    if (hit[5] !== undefined) out.push({ style: 'link', text: hit[5].replace(/^https?:\/\/(www\.)?|\/$/g, ''), url: hit[5] });
     else if (hit[1] !== undefined) out.push({ style: 'bold', text: hit[1] });
     else if (hit[2] !== undefined) out.push({ style: 'code', text: hit[2] });
     else out.push({ style: 'link', text: hit[3]!, url: hit[4]! });
@@ -83,6 +83,23 @@ export function runs(line: string): Run[] {
   }
   if (at < line.length) out.push({ claims: null, body: pieces(line.slice(at)), tail: [] });
   return out;
+}
+
+// 三个反引号之间的、行内代码、网址原样过去，剩下的才认日子
+const RAW = `\`{3,}[\\s\\S]*?(?:\`{3,}|$)|\`[^\`\\n]+\`|${BARE_URL.source}`;
+const DAYS = new RegExp(`${RAW}|(?<lead> ?)(?<![\\w./-])(?<on>\\d{4}-\\d{2}-\\d{2})(?![\\w/-]|\\.\\w)(?<tail> ?)`, 'g');
+const [HAN_BEFORE, HAN_AFTER] = [/\p{Script=Han}$/u, /^\p{Script=Han}/u];
+
+/** AI 写的日子存成 2026-12-05 这样，隔年看才分得清是哪一年；页上照读法写，不是今年的带上年份。
+ *  一格里只有它的照全应用的写「12月5日」，夹在话里的和别的数一样空开：「12 月 5 日」 */
+export function withDates(text: string, now: Date): string {
+  return text.replace(DAYS, (hit, ...rest) => {
+    const { on, lead, tail } = rest.at(-1) as Partial<Record<'on' | 'lead' | 'tail', string>>, day = dayDate(on ?? '');
+    if (Number.isNaN(day.getTime())) return hit;
+    const at = rest.at(-3) as number, before = text.slice(0, at), after = text.slice(at + hit.length), said = dateText(day, now);
+    if (/(?:^|[|｜\n])\s*$/.test(before) && /^\s*(?:$|[|｜\n]|\[\^)/.test(after)) return `${lead}${said}${tail}`;
+    return (lead || HAN_BEFORE.test(before) ? ' ' : '') + said.replace(/\d+/g, ' $& ').trim() + (tail && !HAN_AFTER.test(after) ? ' ' : '');
+  });
 }
 
 /** 几行里引到的说法，照出现的先后，不重复 */

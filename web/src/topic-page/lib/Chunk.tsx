@@ -1,11 +1,12 @@
 // 正文里的一块怎么画：段落、清单、步骤、引用，和几格、两栏清单、有争议的一件、能复制的一段（怎么认在 blocks.ts）；表在 TableBlock.tsx。
 // 一格、一件争议整块都点得着，底色只垫在写着名字的那几个字上。
-import type { CSSProperties } from 'react';
+import { useRef } from 'react';
 import { Button } from '../../parts';
 import type { Block, Cell, Clash, Pairs } from './blocks';
 import type { Line } from './prose';
 import { claimsOf, holding, Leaves, Pieces, SayLine, type Picking } from './Say';
 import { TableBlock } from './TableBlock';
+import { useCols } from './useCols';
 
 /** at 是这一块在页上的哪一处 */
 type Drawn = Picking & { at: string };
@@ -21,6 +22,8 @@ function CellBox({ cell, at, ...picking }: Drawn & { cell: Cell }) {
         <span className="tp-held" {...text}>
           {cell.big}
         </span>
+        {/* 折了行的，叶子跟着最后一个字，不单独掉到下一行 */}
+        {'\u2060'}
         <Leaves claims={claims} spot={at} {...picking} />
       </b>
       {cell.says.map((say, i) => (
@@ -33,9 +36,10 @@ function CellBox({ cell, at, ...picking }: Drawn & { cell: Cell }) {
 }
 
 function Cells({ cells, className, at, ...picking }: Drawn & { cells: readonly Cell[]; className: string }) {
-  const cols = colsOf(cells.length);
+  const row = useRef<HTMLDivElement>(null);
+  useCols(row, colsOf(cells.length), JSON.stringify(cells.map((cell) => [cell.big, cell.says])));
   return (
-    <div className={className} data-row="" data-cols={cols} style={{ '--cols': cols } as CSSProperties}>
+    <div className={className} ref={row} data-row="">
       {cells.map((cell, i) => (
         <CellBox key={i} cell={cell} at={`${at}.${i}`} {...picking} />
       ))}
@@ -84,17 +88,22 @@ function ClashBox({ clash, at, ...picking }: Drawn & { clash: Clash }) {
   );
 }
 
+/** 命令里带连字符的一截（开关、文件名）整个换行：「-fa」断成「-」和「fa」，就看不出是哪个开关。太长的照常断 */
+const LONGEST_PART = 40;
+const isPart = (word: string) => word.length <= LONGEST_PART && /^(?=.*-)[!-~]+$/.test(word);
+
 function CodeBox({ code, lines, at, onCopy, ...picking }: Drawn & { code: string; lines: readonly Line[]; onCopy(text: string): void }) {
   const claims = claimsOf(lines.flatMap((line) => line.flatMap((run) => run.claims ?? [])), picking.byId);
   return (
     <div className="tp-code">
-      <pre>{code}</pre>
+      {/* 浮着的写在前面，头一行的字才让得开它 */}
       <span data-row="">
         <Leaves claims={claims} spot={at} bare {...picking} />
         <Button size="sm" icon="copy" onClick={() => onCopy(code)}>
           复制
         </Button>
       </span>
+      <pre>{code.split(/(\s+)/).map((word, i) => (isPart(word) ? <span key={i}>{word}</span> : word))}</pre>
     </div>
   );
 }

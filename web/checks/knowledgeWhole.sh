@@ -21,6 +21,8 @@ checks "" \
   "$W.all('.tp-sec').map((one) => $W.q('h2', one)?.textContent ?? '—').join() === '—,滤杯怎么选,调味道,怎么记,豆子排名,有争议'" \
   "要点四格排一行，没有不成格的（防：一格占一行，几个数铺满一屏）" \
   "(() => { const cells = $W.all('.tp-cells .tp-cell'); return cells.length === 4 && new Set(cells.map((one) => $W.box(one).top)).size === 1; })()" \
+  "大字比一格还宽的，那一格多占一点，不折行，叶子不贴着旁边的竖线（防：三格一行、一格两行）" \
+  "$W.all('.tp-cells .tp-cell').every((one) => $W.box($W.q('b', one)).height < 40 && $W.box(one).right - $W.box($W.q('.tp-mkb', one)).right > 7)" \
   "表里要比大小的那一栏，横条照满是多少画（防：240 和 720 画得一样长）" "$W.bars() === '24,48,72' || $W.bars()" \
   "表头不露出「横条，满 1000 毫升」那几个字（防：写给程序看的话印给人看）" \
   "$W.q('.tp-table .tp-th').textContent === '型号一次最多滴完适合谁重量价钱' || $W.q('.tp-table .tp-th').textContent" \
@@ -29,9 +31,19 @@ checks "" \
   "还没分出对错的那件写红字，别的标签是灰的（防：分不清哪件有结论）" \
   "(() => { const [open, other] = $W.all('.tp-clash header em').map((one) => [one.textContent, getComputedStyle(one).color]);
      return open[0] === '没有定论' && other[0] === '算法不同' && open[1] !== other[1]; })()" \
+  "能复制的一段：长命令头一行让开叶子和「复制」，开关不从中间断开（防：命令被按钮盖住几个字，照着敲就错）" "$W.codes()" \
+  "话里的日子照读法写，一格里只有日子的写「12月9日」（防：冒出 2026-12-09 这种写法）" \
+  "(() => { const said = $W.q('.tp-art').textContent; 
+     return said.includes('十二个人 12 月 9 日蒙着眼喝') && said.includes('12月9日') && !/\\d{4}-\\d{2}/.test(said); })()" \
   "几条收藏都说到的，叶子旁边写几条（防：三个人说的和一个人说的看着一样）" \
   "[0, 3].map((i) => $W.q('.tp-many', $W.all('.tp-cells .tp-cell')[i])?.textContent ?? '不写').join() === '3,不写'"
 ab screenshot "$shots/知识库-主题页-齐全.png" >/dev/null 2>&1
+check "四格的大字一行放不下：两格一行，还是不折行（防：一格的字断成两截，另外三格空着半截）" \
+  "$W.bigs('每天最多喝三杯', '九十二度的热水', '磨细一格再试', '豆子十五克').then((said) => said === '一行 2 格，字占 1 行' || said)"
+check "两格一行也放不下：一格一行，大字、小字各对齐成一栏（防：大字折成两截，或者几格宽窄不一）" \
+  "$W.bigs('AEROPRESS MAX WWWW', 'AEROPRESS GO MMMM', '三', '四').then((said) => said === '一行 1 格，字占 1 行，对齐' || said)"
+check "一格一行里还放不下的才折行，点中了每一行的字都在（防：第二行的字被裁掉）" \
+  "$W.bigs('这一句大字写得实在太长了一行怎么摆都摆不下来的那一种', '二', '三', '四').then((said) => /^一行 1 格，字占 [2-9] 行，对齐$/.test(said) || said)"
 check "点要点里的一格：正文里同一句跟着亮，线从这一格牵出去（防：线跑到下面那一处去）" \
   "$W.tap($W.q('.tp-cells .tp-cell'), { lights: '240 毫升、小号', mark: '已证实', line: 'edge' })"
 check "同一句点表里那一行：线换到这一行牵（防：点了下面，线还从上面牵）" \
@@ -46,6 +58,7 @@ check "点代码块旁边那片叶子：叶子自己垫着方的底色，线不�
   "$W.tap($W.q('.tp-code .tp-mkb'), { lights: '三行', mark: '单一来源', line: 'edge' }).then((said) => {
      const leaf = $W.q('.tp-code .tp-mkb'), { width, height } = $W.box(leaf), under = getComputedStyle(leaf).backgroundColor;
      return said !== true ? said : ($W.near(width, height) && under !== 'rgba(0, 0, 0, 0)') || ['叶子', width, height, under].join(' '); })"
+check "依据里来源的名字很长：名字截断，日子不折成两行（防：「12月」「28日」上下各半截）" "$W.longName('.tp-proof blockquote .tp-from')"
 ab eval "$W.q('.tp-code .button').click()" >/dev/null
 expect "「复制」：放进剪贴板的是原样几行，没有出处记号，说一声（防：贴出去多一串看不懂的字）" \
   "window.__fakeShell.sent.filter((one) => one.type === 'copy').at(-1)?.text === '豆子 15 克，水 240 毫升，92 度\\n磨到第 14 格，闷 30 秒\\n滴完 2 分 20 秒，酸了一点'
@@ -95,6 +108,7 @@ ab screenshot "$shots/知识库-主题页-齐全-窄.png" >/dev/null 2>&1
 check "依据摆在点中的那张表下面，不摆到整节最后（防：点了表里一行，依据远在一屏以外）" "$W.under('.tp-table:not([data-rank]) .tp-tr:nth-child(3)')"
 check "点一件争议：依据摆在这一件下面" "$W.under('.tp-clash .tp-held')"
 check "点代码块旁边的叶子：依据摆在代码块下面" "$W.under('.tp-code .tp-mkb')"
+check "长命令还是让开「复制」，开关不断开" "$W.codes()"
 ab set viewport 1000 900 >/dev/null
 expect "三方各说各的、一栏放不下：一方一行，大字、谁说的、哪天各对齐成一栏（防：三个大块竖着占满一屏）" \
   "(() => { const rows = [...$W.q('.tp-clash .tp-sides').children];
