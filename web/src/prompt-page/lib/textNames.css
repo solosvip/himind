@@ -9,6 +9,7 @@
   font: var(--type-prompt-name);
   color: var(--c-icon);
   text-align: left;
+  text-wrap: balance;
   cursor: default;
   transition: color var(--dur-tick);
 }

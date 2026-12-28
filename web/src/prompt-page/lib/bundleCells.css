@@ -57,11 +57,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.prompt-set-words > b > span { display: inline-block; }
+.prompt-set-words[data-big] > b { font: var(--type-body-strong); }
 /* 格子小：名字一行，条数在它下面一行小字 */
 .prompt-set-words[data-small] { justify-content: center; padding-block: 0; }
 .prompt-set-words[data-small] > b { display: block; text-overflow: ellipsis; white-space: nowrap; }
-.prompt-set-words[data-small] > b > span { display: inline; }
 .prompt-set-words[data-small] em { font: inherit; color: inherit; }
 .prompt-set-words > span { display: flex; align-items: baseline; gap: var(--sp-4); font: var(--type-ui); color: var(--c-text-2); }
 .prompt-set-words em { font: var(--type-title); font-variant-numeric: tabular-nums; color: var(--c-text); }
@@ -83,6 +82,9 @@
 .prompt-film-set > .prompt-mini { border-radius: var(--r-xs); }
 .prompt-film-set > .prompt-mini > .picture { border-radius: inherit; }
 .prompt-film-set > .prompt-film-foot { position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; }
+/* 地方不够先短名字：几条要看得见 */
+.prompt-film-set > .prompt-film-foot > b { min-width: 0; }
+.prompt-film-set > .prompt-film-foot > .prompt-film-facts { flex: 1 0 auto; }
 .prompt-film-set > .prompt-film-foot > .icon { flex: none; color: var(--c-icon); }
 .prompt-film-set:hover > .prompt-film-foot > .icon { color: var(--c-text); }
 

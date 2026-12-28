@@ -54,17 +54,17 @@ function lookOf({ strip }: Film, lines: readonly FilmLine[]): Look {
   return lines.some((one) => one.parts.some((part) => part.beat !== null)) && wide / count >= NARROW ? 'beats' : 'page';
 }
 
-/** 名字后面那几样 */
-function factsOf({ model, references }: Prompt, { clips, main, seconds }: Film): string {
+/** 名字后面那几样；连封面都没有的，字就摆在眼前，不再说一句没有视频 */
+function factsOf({ model, references }: Prompt, { clips, main, seconds }: Film, home: string | null): string {
   const clip = clips[main];
   return [
     model, seconds && `${Math.max(1, Math.round(seconds))} 秒`, clips.length > 1 && `${clips.length} 段视频`,
     references !== 0 && (references > 0 ? `参考图 ${references} 张` : '需要参考图'),
-    clip?.src ? !clip.here && '视频未下载' : '没有视频',
+    clip && (clip.src ? !clip.here && '视频未下载' : '没有视频'), home,
   ].filter(Boolean).join(' · ');
 }
 
-export const FilmCell = memo(function FilmCell({ prompt, width, wall, terms, fills, out, busy, onOpen, onCopy, onPoint }: FilmCellProps) {
+export const FilmCell = memo(function FilmCell({ prompt, home, width, wall, terms, fills, out, busy, onOpen, onCopy, onPoint }: FilmCellProps) {
   const film = filmOf(prompt), clip = film.clips[film.main], { cut } = filmSpace(), { high } = scaleOf(wall, filmSpace());
   const lines = useMemo(() => linesOf(film, prompt, width, wall, filmSpace()), [film, prompt, width, wall]);
   const look = lookOf(film, lines), bare = look === 'bare', finding = terms.length > 0;
@@ -175,7 +175,7 @@ export const FilmCell = memo(function FilmCell({ prompt, width, wall, terms, fil
         <span className="prompt-film-facts" data-note={note ? '' : undefined}>
           {note
             ? <PromptWords prompt={prompt} from={leadIn(prompt.text, note[0], NOTE_LEAD)} to={note[1] + MOST} terms={terms} fills={fills} breaks="none" />
-            : factsOf(prompt, film)}
+            : factsOf(prompt, film, home)}
         </span>
         <Copied said={said} />
       </button>

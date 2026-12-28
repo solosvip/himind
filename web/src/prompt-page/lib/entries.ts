@@ -9,8 +9,9 @@ export interface Entry {
   prompt: Prompt | null;
   bundle: Bundle | null;
   coming: ComingItem | null;
-  /** 摊开着的合集里面的几格 */
+  /** 摊开着的合集里面的几格；turn：是第几个摊开的 */
   spread?: readonly Entry[];
+  turn?: number;
 }
 
 export const keyOf = (id: number) => `p${id}`;
@@ -21,7 +22,8 @@ export const bundleKey = (key: string) => `b${key}`;
 export function groupsOf(shelves: readonly Shelf[], coming: readonly ComingItem[], spread: readonly string[]): WallGroup<Entry>[] {
   const entryOf = (one: Shelved): Entry => {
     if (!isBundle(one)) return { key: keyOf(one.id), prompt: one, bundle: null, coming: null };
-    return { key: bundleKey(one.key), prompt: null, bundle: one, coming: null, ...(spread.includes(one.key) && { spread: one.prompts.map(entryOf) }) };
+    const turn = spread.indexOf(one.key);
+    return { key: bundleKey(one.key), prompt: null, bundle: one, coming: null, ...(turn >= 0 && { spread: one.prompts.map(entryOf), turn }) };
   };
   const groups = shelves.map(({ key, name, cells, prompts }) => ({ key, name, count: prompts.length, entries: cells.map(entryOf) }));
   if (!coming.length) return groups;

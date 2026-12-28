@@ -1,7 +1,7 @@
 // 文字那一类右边最上面的那句大字：不管长短都占一样高（最长的那句要折几行就是几行），换一条时下面的出处、按钮、全文不跟着跳。
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Words } from '../../parts';
 import { hitsIn } from '../../prompts';
-import { wordChunks } from '../../shared';
 import { leadLines } from './leadLines';
 import { Hits } from './PromptWords';
 
@@ -28,15 +28,9 @@ export function Lead({ id, text, terms, width }: LeadProps) {
       {leadLines(text, most).map((line, n) => (
         <Fragment key={n}>
           {n > 0 && <br />}
-          <LeadLine text={line} terms={terms} />
+          {hitsIn(line, terms).length ? <Hits text={line} terms={terms} /> : <Words text={line} />}
         </Fragment>
       ))}
     </p>
   );
-}
-
-/** 搜到了词的标黄；别的按词包起来，再折行也不从一个词中间断开 */
-function LeadLine({ text, terms }: { text: string; terms: readonly string[] }) {
-  if (hitsIn(text, terms).length) return <Hits text={text} terms={terms} />;
-  return wordChunks(text).map((one, n) => <span key={n} className="prompt-chunk">{one}</span>);
 }

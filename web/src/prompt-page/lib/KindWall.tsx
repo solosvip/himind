@@ -4,7 +4,7 @@
 // 展开着哪条、摊开着哪几个合集、可替换的地方填了什么都在 promptView 里：离开这一页再回来还在。
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 import type { Prompt } from '../../bridge';
-import { narrowed, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey } from '../../prompts';
+import { bundleOf, narrowed, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey } from '../../prompts';
 import type { BundleCellProps } from './bundleCells';
 import { bundleKey, comingKey, groupsOf, keyOf, type Entry } from './entries';
 import type { Box } from './mosaic';
@@ -60,6 +60,8 @@ export interface KindWallProps {
 /** 画一格要的 */
 export interface CellProps extends CellState {
   prompt: Prompt;
+  /** 出自哪个合集：没收着、一条条露着的时候（搜着、筛着，废纸篓里）才写 */
+  home: string | null;
   width: number;
   height: number;
   terms: readonly string[];
@@ -88,6 +90,9 @@ interface KindLook {
   play?(): boolean;
 }
 
+/** 隔这么久以内的两下算连着点 */
+const TWICE_MS = 300;
+
 export function KindWall(all: KindWallProps & KindLook) {
   const { label, gap, arrange, renderCell, renderBundle, renderComing, renderPanel, faceAt, again, play, flight, ...props } = all;
   const { prompts, shelves, coming, width, high, terms, acts } = props, { store, view } = prompts, { spread } = view;
@@ -111,7 +116,11 @@ export function KindWall(all: KindWallProps & KindLook) {
     if (view.open !== null && !shelves.some((one) => one.prompts.some(({ id }) => id === view.open))) store.set({ open: null });
   }, [view.open, shelves, store]);
 
+  /** 合集刚摊开、收好的那一刻 */
+  const turned = useRef(-TWICE_MS);
   const onOpen = useCallback((prompt: Prompt, face: number, keyed: boolean) => {
+    // 连着点两下合集，第二下落在刚换到鼠标底下的别的条上（减少动态效果时一下就换好了）：不算点它
+    if (!keyed && performance.now() - turned.current < TWICE_MS) return;
     if (store.get().open === prompt.id) return latest.current.again?.(face);
     how.current = { id: prompt.id, face, keyed };
     store.set({ open: prompt.id });
@@ -129,6 +138,7 @@ export function KindWall(all: KindWallProps & KindLook) {
     if (on) wall.current?.spread(bundleKey(bundle));
     else await wall.current?.gather(bundleKey(bundle));
     turning.current = false;
+    turned.current = performance.now();
     store.spread(bundle, on);
   }, [store]);
   const bornAt = useCallback((key: string) => {
@@ -165,17 +175,20 @@ export function KindWall(all: KindWallProps & KindLook) {
     },
   }), []);
 
+  const loose = view.bin || narrowed(view);
   const cell = (key: string, state: CellState) => {
     const { prompt, bundle, coming: one, spread } = entries.get(key)!, { box } = plan.byKey.get(key)!;
     if (bundle) return renderBundle({ bundle, spread: spread !== undefined, width: box.w, height: box.h, onTurn: turn });
     if (!prompt) return one && renderComing(one, box);
-    return renderCell({ ...state, prompt, width: box.w, height: box.h, terms, fills: view.fills.get(prompt.id), onOpen, onCopy: acts.onCopy });
+    const home = loose && bundleOf(prompt) !== null ? prompt.collection : null;
+    return renderCell({ ...state, prompt, home, width: box.w, height: box.h, terms, fills: view.fills.get(prompt.id), onOpen, onCopy: acts.onCopy });
   };
   const panel = ({ key, face }: OpenPanel, state: PanelState) => {
     const prompt = entries.get(key)?.prompt;
     if (!prompt) return null;
     return renderPanel({
-      ...acts, prompt, face, width, state, terms, view: high, copyRef: copyNow, fills: view.fills.get(prompt.id), onHome: narrowed(view) ? acts.onHome : null,
+      ...acts, prompt, face, width, state, terms, view: high, copyRef: copyNow, fills: view.fills.get(prompt.id),
+      onHome: loose && !view.bin ? acts.onHome : null,
       onFill: (one, raw, to) => store.fill(one.id, raw, to), onUnfill: (one) => store.unfill(one.id), onClose: () => store.set({ open: null }),
     });
   };

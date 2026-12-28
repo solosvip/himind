@@ -29,8 +29,6 @@ export interface TrayParts {
   flight: Flight;
 }
 
-const rowOf = (plan: WallPlan, tray: WallTray) => plan.rows[plan.byKey.get(tray.key)!.row]!;
-
 /** 淡进来、淡出去；淡出去的停在看不见，等着拿走 */
 export function fade(el: Element, to: 0 | 1, delay = 0) {
   el.animate([{ opacity: 1 - to }, { opacity: to }], { duration: tokenMs('--t-swap'), delay, fill: to ? 'backwards' : 'forwards' });
@@ -38,7 +36,7 @@ export function fade(el: Element, to: 0 | 1, delay = 0) {
 
 /** 新的排法已经摆好（tray 在里面了）：从它那一排下面撑开 */
 export function openTray(at: WallMotion, plan: WallPlan, tray: WallTray, { tray: el, head, cells, fliers, flight: how }: TrayParts, done: () => void) {
-  const { area, base, lid, view } = at, full = tray.height + plan.gap, edge = base + rowOf(plan, tray).bottom, start = edge - area.scrollTop;
+  const { area, base, lid, view } = at, full = tray.height + plan.gap, edge = base + tray.top - plan.gap, start = edge - area.scrollTop;
   // 整块摆得下的正好露全，摆不下的最多让到三成处；本来就更靠上的不动
   const aim = Math.min(start, Math.max(lid + view * HIGHEST, lid + view - full)), moves = Math.min(full, lid + view - aim + BEYOND);
   const flying = new Set(fliers.map((one) => one.cell));
@@ -69,7 +67,7 @@ export function restAfter({ area, base, lid, view }: WallMotion, plan: WallPlan,
 
 /** 排法还是旧的：收回到那一排下面，停在 end。走完了在 done 里换成新的，位置正好一样；flown 是飞回小格子里的那几条 */
 export function closeTray(at: WallMotion, plan: WallPlan, tray: WallTray, parts: TrayParts, end: number, done: (flown: ReadonlySet<HTMLElement>) => void) {
-  const { area, base, lid, view } = at, full = tray.height + plan.gap, edge = base + rowOf(plan, tray).bottom, start = edge - area.scrollTop, aim = edge - end;
+  const { area, base, lid, view } = at, full = tray.height + plan.gap, edge = base + tray.top - plan.gap, start = edge - area.scrollTop, aim = edge - end;
   // 滚得深的：上面那几排直接挪到窗口顶外面等着，里面的用位移补回来，看着还在原处；然后上下一起合拢，里面的淡掉
   const from = Math.max(0, start), deep = from - start, low = Math.max(deep, full - (lid + view - from + BEYOND));
   const fliers = deep ? [] : parts.fliers, flying = new Set(fliers.map((one) => one.cell));

@@ -41,6 +41,7 @@ export { EXPIRED_LABEL, LOCAL_LOST_LABEL, localLostLabel, unavailableLabel } fro
 export { FileBadge } from './lib/FileBadge';
 export { TextLink } from './lib/TextLink';
 export { Marked } from './lib/Marked';
+export { Words } from './lib/Words';
 export type { TextLinkProps } from './lib/TextLink';
 export type { PictureProps } from './lib/Picture';
 export type { DotState } from './lib/StatusDot';

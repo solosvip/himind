@@ -7,7 +7,7 @@ const pairs = (entries: readonly { key: string }[]) =>
   Array.from({ length: Math.ceil(entries.length / 2) }, (_, row) => ({
     height: 100, boxes: entries.slice(row * 2, row * 2 + 2).map((_one, k) => ({ x: k * 58, y: 0, w: 50, h: 100 })),
   }));
-const entries = (...keys: string[]): { key: string; spread?: { key: string }[] }[] => keys.map((key) => ({ key }));
+const entries = (...keys: string[]): { key: string; spread?: { key: string }[]; turn?: number }[] => keys.map((key) => ({ key }));
 
 test('一组一个标题，一排排往下摆', () => {
   const plan = planWall([
@@ -45,10 +45,10 @@ test('摊开着的合集：里面的接在它那一排下面，后面的往下�
   expect([shut.trays, shut.height, shut.byKey.get('c')!.box.y]).toEqual([[], 208, 108]);
 });
 
-test('同一排的两个合集都摊开：一块接一块，不重叠', () => {
-  const [a, b] = entries('a', 'b'), some = [{ ...a!, spread: entries('x') }, { ...b!, spread: entries('y') }];
+test('同一排的两个合集都摊开：一块接一块不重叠，后摊开的紧挨着那一排（防：点了第二个，它摊在几屏以外，像没反应）', () => {
+  const [a, b] = entries('a', 'b'), some = [{ ...a!, spread: entries('x'), turn: 0 }, { ...b!, spread: entries('y'), turn: 1 }];
   const { trays, height } = planWall([{ key: null, name: '', count: 2, entries: some }], pairs, space);
-  expect(trays).toEqual([{ key: 'a', top: 108, height: 208 }, { key: 'b', top: 324, height: 208 }]);
+  expect(trays).toEqual([{ key: 'b', top: 108, height: 208 }, { key: 'a', top: 324, height: 208 }]);
   expect(height).toBe(532);
 });
 

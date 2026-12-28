@@ -42,6 +42,25 @@ describe('怎么分组', () => {
   });
 });
 
+describe('合集算一格', () => {
+  const its = (days: number, ...each: number[]) =>
+    each.map((category, k) => prompt(500 + k, days, { url: 'https://example.com/set', collection: '二十四节气的画', category }));
+  const cells = (some: ReturnType<typeof shelvesOf>) => some.map((one) => [one.key, one.cells.length]);
+
+  test('够二十格才分；七天里的整个在「最近」，写的还是几条提示词（防：存一篇给二十四条的，整面墙忽然分了组）', () => {
+    const set = its(1, ...Array<number>(24).fill(1));
+    expect(cells(shelvesOf([...set, ...many(18, 30)], categories, false, NOW))).toEqual([[null, 19]]);
+    const some = shelvesOf([...set, ...many(19, 30)], categories, false, NOW);
+    expect([cells(some), told(some)]).toEqual([[['recent', 1], [1, 19]], [['recent', 24], [1, 19]]]);
+  });
+
+  test('满七天，整个去里面最多的那个分类（防：一篇散在三个分类里）；搜着、筛着的不收，搜到哪条露哪条', () => {
+    const set = its(30, 1, 2, 2, 9);
+    expect(cells(shelvesOf([...set, ...many(20, 30)], categories, false, NOW))).toEqual([[1, 20], [2, 1]]);
+    expect(shelvesOf(set, categories, true, NOW)[0]!.cells).toEqual(set);
+  });
+});
+
 describe('挑哪些', () => {
   const some = [
     prompt(1, 1, { title: '雨夜的面馆', starred: true, model: 'GPT Image 2' }), prompt(2, 2, { category: 2, model: 'Seedream' }),

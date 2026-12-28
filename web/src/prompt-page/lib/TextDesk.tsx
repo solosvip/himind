@@ -182,7 +182,7 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
       </div>
       {reading?.prompt && (
         <TextPane {...acts} prompt={reading.prompt} fills={view.fills.get(reading.prompt.id) ?? NONE} terms={terms} width={width} at={text}
-          said={reading.prompt.id === saidOne} onHome={narrowed(view) ? acts.onHome : null} onCopy={() => copy(reading.prompt!)}
+          said={reading.prompt.id === saidOne} onHome={narrowed(view) && !view.bin ? acts.onHome : null} onCopy={() => copy(reading.prompt!)}
           onFill={(raw, to) => store.fill(reading.prompt!.id, raw, to)} onUnfill={() => store.unfill(reading.prompt!.id)} onRead={onRead} />
       )}
       {reading?.bundle && (

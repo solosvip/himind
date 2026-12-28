@@ -3,8 +3,8 @@
 import { memo, type MouseEvent, type ReactNode } from 'react';
 import type { Prompt } from '../../bridge';
 import { Icon } from '../../icons';
-import { useStuck } from '../../parts';
-import type { Bundle } from '../../prompts';
+import { useStuck, Words } from '../../parts';
+import { hitsIn, type Bundle } from '../../prompts';
 import { countText } from '../../shared';
 import { Copied } from './Copied';
 import { Hits } from './PromptWords';
@@ -32,7 +32,7 @@ export const Name = memo(function Name({ prompt, terms, said, onCopy, ...at }: N
   return (
     <button {...rowProps(at)} data-prompt={prompt.id} data-said={said || undefined} onClick={() => onCopy(prompt)}>
       <span>
-        <Hits text={prompt.title} terms={terms} />
+        {hitsIn(prompt.title, terms).length ? <Hits text={prompt.title} terms={terms} /> : <Words text={prompt.title} />}
         {at.on && (
           <span className="prompt-name-copy">
             <Copied said={said} />
@@ -61,7 +61,7 @@ export function SetName({ bundle: { key, name, prompts }, spread, onTurn, childr
         // 连着点两下的第二下不算：摊开了又马上收起来
         onClick={(event) => event.detail < 2 && onTurn(key, !spread)}>
         <span>
-          {name}
+          <Words text={name} />
           <span className="prompt-name-count">
             <span>{count}</span>
             <Icon name={spread ? 'up' : 'down'} size="md" />

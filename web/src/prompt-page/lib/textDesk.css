@@ -31,7 +31,6 @@
   font: var(--type-prompt-lead);
   text-wrap: balance;
 }
-.prompt-chunk { white-space: nowrap; }
 .prompt-lead,
 .prompt-read > .prompt-box { animation: prompt-in var(--dur-fast) backwards; }
 

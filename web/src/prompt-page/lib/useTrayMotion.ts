@@ -86,6 +86,8 @@ export function useTrayMotion({ root, motion, before, plan, flight }: TrayMotion
     spread(key) {
       motion.current?.stop();
       const keep = before.current?.drawn ?? new Set<string>();
+      // 眼前换了样子：别的合集摊开以前停在哪，不再算数
+      backs.current.clear();
       moving.current = { key, on: true, phase: 'ready', keep, end: 0, flown: new Set(), focused: false, done: () => undefined };
     },
     gather: (key) => new Promise((done) => {

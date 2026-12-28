@@ -80,16 +80,17 @@ export interface WallSpace {
 
 type Arrange<E> = (entries: readonly E[]) => readonly WallRow[];
 
-/** 里面有东西要摊开的一格写着 spread；没摊开的、不是合集的不写 */
+/** 里面有东西要摊开的一格写着 spread；没摊开的、不是合集的不写。turn：第几个摊开的 */
 export interface WallEntry<E> {
   key: string;
   spread?: readonly E[];
+  turn?: number;
 }
 
 export function planWall<E extends WallEntry<E>>(groups: readonly WallGroup<E>[], arrange: Arrange<E>, space: WallSpace): WallPlan {
   const heads: WallHead[] = [], rows: { top: number; bottom: number }[] = [], trays: WallTray[] = [], cells: WallCell[] = [];
   let y = 0;
-  /** 一排排往下摆；一排里有摊开着的合集，它那一块接在这一排下面 */
+  /** 一排排往下摆；一排里有摊开着的合集，它那一块接在这一排下面。摊开着几个的，刚摊开的紧挨着这一排：不然点了它，它摊在几屏以外，像没反应 */
   const lay = (entries: readonly E[], shelf: ShelfKey | null, tray: string | null) => {
     let at = 0;
     arrange(entries).forEach(({ height, boxes, order }, index) => {
@@ -99,11 +100,10 @@ export function planWall<E extends WallEntry<E>>(groups: readonly WallGroup<E>[]
       at += boxes.length;
       rows.push({ top: y, bottom: y + height });
       y += height;
-      for (const { key, spread } of its) {
-        if (!spread) continue;
+      for (const { key, spread } of its.filter((one) => one.spread).sort((a, b) => (b.turn ?? 0) - (a.turn ?? 0))) {
         const top = (y += space.gap);
         y += space.lid;
-        lay(spread, shelf, key);
+        lay(spread!, shelf, key);
         y += space.foot;
         trays.push({ key, top, height: y - top });
       }

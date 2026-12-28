@@ -33,7 +33,7 @@ import Testing
         let (agent, _, _) = try await Self.start(10)
         defer { agent.stop() }
         let names = try await Self.names(agent)
-        #expect(names == Array(repeating: "十段纸船的提示词 👇", count: 10) + [nil], "\(names)")
+        #expect(names == Array(repeating: "十段纸船的提示词", count: 10) + [nil], "\(names)")
         let (few, _, _) = try await Self.start(9)
         defer { few.stop() }
         #expect(try await Self.names(few) == Array(repeating: nil, count: 10))
@@ -58,8 +58,13 @@ import Testing
 
     @Test("名字：拿第一行有字的，网址去掉，太长的截短；一个字都没有的写是谁的") func names() async throws {
         #expect(PromptRecords.headline("🔥🔥\nhttps://t.co/a\n  十段   纸船 \n第二行") == "十段 纸船")
+        #expect(PromptRecords.headline("🔥 用 C++ 写的《纸船》（附图）：👇") == "用 C++ 写的《纸船》（附图）", "两头的去掉，正文里的留着")
         #expect(PromptRecords.headline(String(repeating: "长", count: 61)) == String(repeating: "长", count: 59) + "…")
         #expect(PromptRecords.headline(String(repeating: "长", count: 60))?.count == 60)
+        #expect(PromptRecords.headline("How to fold a paper boat that crosses the whole pond without sinking")
+            == "How to fold a paper boat that crosses the whole pond…", "防：英文截在一个词当中")
+        #expect(PromptRecords.headline("How to fold a paper boat that floats across the wide pond (with every step drawn)")
+            == "How to fold a paper boat that floats across the wide pond…", "防：停在开着的括号上")
         #expect(PromptRecords.headline("https://t.co/a\n👇") == nil)
         let model = Model { _, _ in .picks(Self.picks(10)) }, agent = try await G.start(model)
         defer { agent.stop() }

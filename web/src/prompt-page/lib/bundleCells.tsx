@@ -5,9 +5,9 @@
 import { Fragment, memo, useMemo, type MouseEvent, type ReactNode } from 'react';
 import type { Prompt } from '../../bridge';
 import { Icon } from '../../icons';
-import { Picture } from '../../parts';
+import { Picture, Words } from '../../parts';
 import type { Bundle } from '../../prompts';
-import { countText, wordChunks } from '../../shared';
+import { countText } from '../../shared';
 import { keyOf } from './entries';
 import { filmOf } from './filmClip';
 import { leadLines } from './leadLines';
@@ -73,24 +73,25 @@ function BundleButton({ bundle: { key, name, prompts }, spread, onTurn, classNam
 }
 
 const PICTURES = { columns: 4, lines: 3 };
-/** 图片的比这窄，名字要占最下面一整行才写得下；视频的比这窄，一行少放两格 */
-const SMALL_SET = 340, SMALL_FILM = 480;
-/** 名字一个字多大（type-ui-medium）：两行怎么分照它算 */
-const NAME_SIZE = 13;
+/** 图片的比这窄，名字要占最下面一整行才写得下，比这宽的名字大一档；视频的比这窄，一行少放两格 */
+const SMALL_SET = 340, BIG_SET = 480, SMALL_FILM = 480;
+/** 名字一个字多大（type-ui-medium、大一档的 type-body-strong）：两行怎么分照它算 */
+const NAME_SIZE = 13, BIG_NAME = 15;
 
 export const PictureBundle = memo(function PictureBundle({ width, height, ...rest }: BundleCellProps) {
   const { bundle: { name, prompts }, spread } = rest, span = width < SMALL_SET ? 4 : 2, shown = 12 - span;
   const minis = useMemo(() => minisOf(prompts, (one) => shotsOf(one)[0]?.small ?? null, shown), [prompts, shown]);
-  const at = gridOf({ width, height, gap: px('--sp-2'), ...PICTURES }), words = at(shown, span), most = (words.width - 2 * px('--sp-12')) / NAME_SIZE;
+  const at = gridOf({ width, height, gap: px('--sp-2'), ...PICTURES }), words = at(shown, span), big = width >= BIG_SET;
+  const most = (words.width - 2 * px('--sp-12')) / (big ? BIG_NAME : NAME_SIZE);
   return (
     <BundleButton className="prompt-set" {...rest}>
       {Array.from({ length: shown }, (_, n) => <MiniCell key={n} mini={minis[n]} style={at(n)} />)}
-      <span className="prompt-set-words" data-small={span === 4 || undefined} style={words}>
+      <span className="prompt-set-words" data-small={span === 4 || undefined} data-big={big || undefined} style={words}>
         <b>
           {(span === 4 ? [name] : leadLines(name, most)).map((line, k) => (
             <Fragment key={k}>
               {k > 0 && <br />}
-              {wordChunks(line).map((one, n) => <span key={n}>{one}</span>)}
+              {span === 4 ? line : <Words text={line} />}
             </Fragment>
           ))}
         </b>

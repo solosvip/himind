@@ -16,12 +16,12 @@ import './pictureCell.css';
 
 /** 停多久才抬、才再抬；移开多久落回去 */
 const PEEK_MS = 110, READ_MS = 130, BACK_MS = 120, LEAVE_MS = 60;
-/** 搜到的露两行多高；背后最多写这么多字，再多也看不见；够宽的分两栏 */
-const FOUND = 52, MOST = 900, TWO = 600;
+/** 搜到的露两行多高，画面最少还留多高（留不下的不露那两行）；背后最多写这么多字，再多也看不见；够宽的分两栏 */
+const FOUND = 52, FACE = 60, MOST = 900, TWO = 600;
 
 type Up = '' | 'name' | 'words';
 
-export const PictureCell = memo(function PictureCell({ prompt, width, height, terms, fills, out, face, busy, onOpen, onCopy }: CellProps) {
+export const PictureCell = memo(function PictureCell({ prompt, home, width, height, terms, fills, out, face, busy, onOpen, onCopy }: CellProps) {
   const shots = shotsOf(prompt), bare = shots.length === 0, finding = terms.length > 0, foot = px('--prompt-foot');
   const [up, setUp] = useState<Up>(''), [drawn, setDrawn] = useState(false), [at, setAt] = useState(0), [said, say] = useCopied();
   const words = useRef<HTMLSpanElement>(null), run = useRef<HTMLSpanElement>(null), timer = useRef(0), waiting = useRef(false);
@@ -38,7 +38,7 @@ export const PictureCell = memo(function PictureCell({ prompt, width, height, te
     delete el.dataset.measure;
     setFit({ rise: Math.min(most, need), more: need > most });
   }, [drawn, finding, bare, most, width, prompt, fills]);
-  const rise = finding ? foot + (hit ? FOUND : 0) : fit.rise;
+  const rise = finding ? foot + (hit && height >= foot + FOUND + FACE ? FOUND : 0) : fit.rise;
 
   const to = (next: Up, wait: number) => {
     window.clearTimeout(timer.current);
@@ -102,6 +102,7 @@ export const PictureCell = memo(function PictureCell({ prompt, width, height, te
         {(drawn || finding || bare) && (
           <span className="prompt-foot">
             <b><Hits text={prompt.title} terms={terms} /></b>
+            {home && <span className="prompt-foot-home">{home}</span>}
             <Copied said={said} />
           </span>
         )}

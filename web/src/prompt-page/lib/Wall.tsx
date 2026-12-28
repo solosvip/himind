@@ -1,6 +1,6 @@
 // 一面墙（图片、视频都照它）：照排好的数（wallPlan）摆，只画看得见的那几排；点开一格，在它那一排下面分开一块。
-// 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开时眼前头一格不动（它挪去了别的组、没有了，
-// 就让眼前别的大多数不动）。换了搜的、筛的，从头看起。
+// 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开的，摊开着的合集上沿露着时它不动，再没有就是
+// 眼前头一格不动（它挪去了别的组、没有了，就让眼前别的大多数不动）。换了搜的、筛的，从头看起。
 // 记着看到哪：去看原来那条收藏、再回来（resume），还在原处，展开着的还开着（直接摆好，不再动一遍）。
 // 展开的那块多高由它自己量好了报上来（report）；怎么让开、怎么滑在 wallMotion、glide。
 // 摊开着的合集（plan 里的 trays）是墙里的一块，里面的格子和外面的是同一种，照样点开、换条、滑；摊开、收起那一下由外面先叫 spread、gather，
@@ -21,8 +21,10 @@ import './wall.css';
 const OVERSCAN = 600, STEP = 200;
 /** 停下来多久才算不在滚了 */
 const STILL_MS = 140;
-/** 记住看到哪时，展开着的那块叫这个 */
-const OPEN = '展开';
+/** 记住看到哪时，展开着的那块叫这个；摊开着的合集是这个再接上它的 key */
+const OPEN = '展开', TRAY = '摊开 ';
+/** 合集那一块的上沿在工具栏下面这几成以内，算正看着它 */
+const WATCHED = 0.75;
 
 export interface CellState {
   /** 画面在展开的那块里 */
@@ -200,12 +202,15 @@ export function Wall(props: WallProps) {
     if (seen?.top !== step || seen.height !== area.clientHeight) setSeen({ top: step, height: area.clientHeight });
   }
 
-  /** 眼前是哪一处、离滚动区上沿多远：展开着的那块，没展开就是露着的头一格；还没滚过头一格的是 top */
+  /** 眼前是哪一处、离滚动区上沿多远：展开着的那块，没展开就是摊开着的合集、露着的头一格；还没滚过头一格的是 top */
   function inSight(at: WallMotion, laid: Before, top: number) {
     if (laid.panels.now) return { key: OPEN, offset: laid.base + at.panelTop(laid, laid.panels.now) - top };
-    const line = top + at.lid - laid.base;
-    const first = line <= 0 ? undefined : laid.plan.cells.find(({ box }) => box.y + box.h + at.pushed(laid, box.y) > line);
-    return first ? { key: first.key, offset: first.box.y - line + at.lid } : 'top';
+    const line = top + at.lid - laid.base, seen = (y: number) => y - line + at.lid;
+    if (line <= 0) return 'top';
+    const tray = laid.plan.trays.find(({ top: y }) => y > line && y < line + at.view * WATCHED);
+    if (tray) return { key: TRAY + tray.key, offset: seen(tray.top) };
+    const first = laid.plan.cells.find(({ box }) => box.y + box.h + at.pushed(laid, box.y) > line);
+    return first ? { key: first.key, offset: seen(first.box.y) } : 'top';
   }
 
   /** 眼前那一处现在在墙的哪儿；头一格挪去了别的组（was 是原来的排法）、没有了的是 null */
@@ -213,7 +218,8 @@ export function Wall(props: WallProps) {
     const at = motion.current!, spot = eye.current;
     if (spot === 'top') return null;
     if (laid.panels.now) return at.panelTop(laid, laid.panels.now) - spot.offset;
-    const key = String(spot.key), cell = plan.byKey.get(key);
+    const key = String(spot.key), cell = plan.byKey.get(key), tray = plan.trays.find((one) => TRAY + one.key === key);
+    if (tray) return tray.top + at.pushed(laid, tray.top) - spot.offset;
     return cell && (!was || was.plan.byKey.get(key)?.shelf === cell.shelf) ? cell.box.y + at.pushed(laid, cell.box.y) - spot.offset : null;
   }
 
@@ -229,6 +235,11 @@ export function Wall(props: WallProps) {
       return box && onScreen(box.y, box.h) ? [[key, box] as const] : [];
     }));
     const headsWere = new Map(was.plan.heads.map((one) => [one.key, was.base + one.y + at.pushed(was, one.y) - top]));
+    const trayIn = (from: Laid, wall: number, scroll: number, { top, height }: WallTray): Box => {
+      const by = at.pushed(from, top);
+      return { x: 0, y: wall + top + by - scroll, w: 1, h: height + at.pushed(from, top + height) - by };
+    };
+    const traysWere = new Map(was.plan.trays.map((one) => [one.key, trayIn(was, was.base, top, one)]));
     const panelWas = was.panels.now && was.base + at.panelTop(was, was.panels.now) - top;
     const wasOpen = was.panels.now;
     at.settle(laid, laid.high);
@@ -254,6 +265,14 @@ export function Wall(props: WallProps) {
       if (!head) continue;
       const y = laid.base + head.y + at.pushed(laid, head.y) - scroll, from = headsWere.get(head.key), box = { x: 0, w: 1, h: 1 };
       glide(el, from === undefined ? null : { ...box, y: from }, { ...box, y }, false);
+    }
+    // 摊开着的合集：灰底跟着挪、跟着长高，头上那一行从它停着的地方挪过去（它停在工具栏下面，最多跟到这一块的底）
+    for (const tray of plan.trays) {
+      const [back, mark, head] = root.current!.querySelector<HTMLElement>(`[data-tray="${CSS.escape(tray.key)}"]`)!.children as unknown as HTMLElement[];
+      const from = traysWere.get(tray.key) ?? null, box = trayIn(laid, laid.base, scroll, tray), above = mark!.offsetHeight, high = head!.offsetHeight;
+      const stand = ({ y, h }: Box): Box => ({ x: 0, y: Math.min(Math.max(y + above, at.lid), y + h - high), w: 1, h: 1 });
+      glide(back!, from, box);
+      glide(head!, from && stand(from), stand(box), false);
     }
     // 展开着的那块：画面从原来那么大长成新的，字挪过去
     const el = laid.panels.now && laid.panels.now.serial === wasOpen?.serial ? panelEl(laid.panels.now) : null;
@@ -371,7 +390,7 @@ export function Wall(props: WallProps) {
   const trayOf = (tray: WallTray) => {
     const { key, top, height } = tray, inside = abovePanels(plan, panels, top + height, top).map((one) => [`data-in-${SLOT_NAMES[slotOf(one)]}`, '']);
     return (
-      <div key={`摊开 ${key}`} role="listitem" className="prompt-tray" data-tray={key} data-moving={trays.moves(key) ? '' : undefined}
+      <div key={TRAY + key} role="listitem" className="prompt-tray" data-tray={key} data-moving={trays.moves(key) ? '' : undefined}
         {...below(top)} {...Object.fromEntries(inside)} style={{ top, '--tray-h': `${height}px` } as React.CSSProperties}>
         <i className="prompt-tray-back" aria-hidden="true" />
         {props.renderTray(key)}
