@@ -71,7 +71,7 @@ struct PromptRecords {
             SELECT id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, source, author, handle, url,
               published_at, made_at, starred_at IS NOT NULL
             FROM prompts \(Self.only("id", ids)) ORDER BY made_at DESC, item_id DESC, position, id
-            """, (ids ?? []).map(SQLite.Value.integer)).compactMap { row in
+            """, Self.bound(ids)).compactMap { row in
             guard let id = row[0].integer, let kind = row[1].text.flatMap(PromptAPI.Kind.init), let category = row[2].integer, let text = row[5].text,
                   let folder = row[12].text, let made = row[19].text.flatMap(CoreDatabase.date(from:)) else { return nil }
             return PromptAPI.Prompt(
@@ -178,13 +178,12 @@ struct PromptRecords {
 
     /// 从这几条收藏里圈出来的
     func ids(of items: [Int64]) throws -> [Int64] {
-        try database.rows("SELECT id FROM prompts \(Self.only("item_id", items)) ORDER BY id", items.map(SQLite.Value.integer)).compactMap { $0[0].integer }
+        try database.rows("SELECT id FROM prompts \(Self.only("item_id", items)) ORDER BY id", Self.bound(items)).compactMap { $0[0].integer }
     }
 
-    /// 只要这几个的那半句；nil 是全部
-    private static func only(_ column: String, _ ids: [Int64]?) -> String {
-        ids.map { "WHERE \(column) IN (\(Array(repeating: "?", count: $0.count).joined(separator: ",")))" } ?? ""
-    }
+    /// 只要这几个的那半句；nil 是全部。编号装成一份带进去：清空废纸篓一次可能几万条，一个号一个问号装不下
+    private static func only(_ column: String, _ ids: [Int64]?) -> String { ids == nil ? "" : "WHERE \(column) IN (SELECT value FROM json_each(?))" }
+    private static func bound(_ ids: [Int64]?) -> [SQLite.Value] { ids.map { [.text("[\($0.map(String.init).joined(separator: ","))]")] } ?? [] }
 
     func folderTaken(_ name: String) throws -> Bool { try !database.rows("SELECT 1 FROM prompts WHERE folder = ?", [.text(name)]).isEmpty }
 
@@ -221,7 +220,7 @@ struct PromptRecords {
     private func mediaByPrompt(_ ids: [Int64]?) throws -> [Int64: [Medium]] {
         try database.rows("""
             SELECT role, url, file, width, height, milliseconds, crop, prompt_id FROM prompt_media \(Self.only("prompt_id", ids)) ORDER BY prompt_id, position
-            """, (ids ?? []).map(SQLite.Value.integer)).reduce(into: [:]) { found, row in
+            """, Self.bound(ids)).reduce(into: [:]) { found, row in
                 if let id = row[7].integer, let medium = Self.medium(row) { found[id, default: []].append(medium) }
             }
     }

@@ -123,9 +123,8 @@
 .prompt-refs > button:is(:hover, :focus-visible) > .prompt-ref-big { opacity: 1; translate: none; }
 
 /* 全文：放得下分几栏，放不下在里面滚，上下还有的那一头淡掉 */
-.prompt-box { position: relative; flex: 1; min-height: 0; overflow-y: auto; }
+.prompt-box { --up: 0px; --down: 0px; position: relative; flex: 1; min-height: 0; overflow-y: auto; }
 .prompt-box[data-fits] { overflow: visible; }
-.prompt-box { --up: 0px; --down: 0px; }
 .prompt-box[data-up] { --up: var(--h-control); }
 .prompt-box[data-down] { --down: calc(var(--sp-48) + var(--sp-8)); }
 .prompt-box:is([data-up], [data-down]) {

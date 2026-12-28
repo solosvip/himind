@@ -54,6 +54,20 @@ test('整份装一次；说哪几条变了就只再要那几条，删掉的跟�
   expect(data.get().prompts.map((one) => one.title)).toEqual(['第 4 条', '第 5 条', '改过的', '第 1 条']);
 });
 
+test('那几条没要到：摆着的照旧，下回再问就整份要（防：漏了的那几条一直是旧的）', async () => {
+  const { shell, now, asked, tell } = shellWith([prompt(2), prompt(1)]), data = createPromptData(shell);
+  data.start();
+  await settled();
+  now.online = false;
+  tell({ type: 'prompts', ids: [2] });
+  await settled();
+  expect([data.get().status, ids(data.get().prompts)]).toEqual(['ready', [2, 1]]);
+  now.online = true;
+  tell({ type: 'prompts', ids: [1] });
+  await settled();
+  expect(asked).toEqual([null, [2], null]);
+});
+
 test('后台重开、整库都变了才整份重要；收藏自己变了不用', async () => {
   const { shell, asked, tell } = shellWith([]), data = createPromptData(shell);
   data.start();

@@ -72,7 +72,8 @@ export function createPromptData(shell: DataShell): PromptData {
       ids.clear();
       const reply = await shell.prompts.list(only ?? undefined);
       if (!reply.ok) {
-        // 要来过的照旧摆着（后台没开另有一行说）；又连上了会整份重来
+        // 要来过的照旧摆着（后台没开另有一行说）。漏了哪几条说不清了：下回再问就整份要
+        whole = true;
         if (store.get().status !== 'ready') set({ status: reply.reason === 'offline' ? 'offline' : 'failed', message: reply.message });
         continue;
       }
