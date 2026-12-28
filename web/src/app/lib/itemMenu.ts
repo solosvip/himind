@@ -6,9 +6,11 @@
 // 编辑介绍、生成中文介绍（GitHub这条线第 13、08 张：一个 GitHub 项目才有，已经有的重新写、先看再换），重做封面（第 18 张：几个项目一起也行），隔一条线，归档（GitHub 项目才有），移到废纸篓（⌘⌫，第 15 张；废纸篓里的换成「从废纸篓放回」「彻底删除」，归档的是「恢复」「彻底删除」）。
 // 不给其他 AI 看 / 允许其他 AI 看（知识库第 07 张）：设置里允许其他 AI 查阅以前也能先标好；废纸篓里的本来就不给，没有这一项。
 // 存到知识库（L）：几条一起也行，废纸篓里的没有。
+// 整理提示词（提示词第 01 张）：几条一起也行，GitHub 的项目、废纸篓里的没有；这一版还没放出来时整项没有。
 import type { Item, ItemExportFormat, MediaFiles } from '../../bridge';
 import { exportTiers, itemFileEntries, type Originals } from '../../media-files';
 import type { MenuEntry } from '../../parts';
+import { canGather } from '../../prompts';
 import { keyText } from '../../shortcuts';
 import { originalLabel, sourceById } from '../../sources';
 
@@ -50,6 +52,8 @@ export interface ItemMenuRun {
   intro(item: Item): void;
   /** 打开这个项目、摊开改介绍的表单 */
   editIntro(item: Item): void;
+  /** 把这几条里的提示词整理出来；还没放出来时不给 */
+  prompts?(items: readonly Item[]): void;
   /** 这几条现在就算语义搜索要的（插到本地处理队列最前面）；没打开语义搜索时不给 */
   process?(items: readonly Item[]): void;
 }
@@ -94,6 +98,7 @@ export function itemMenu(items: readonly Item[], run: ItemMenuRun): MenuEntry[] 
     ...(!binned
       ? [{ label: '存到知识库', icon: 'book', shortcut: keyText('kb'), onSelect: () => run.kb(items) } as const]
       : []),
+    ...(run.prompts && items.some(canGather) ? [{ label: '整理提示词', icon: 'prompt', onSelect: () => run.prompts!(items) } as const] : []),
     { label: many ? `复制 ${items.length} 条的路径给 AI` : '复制路径给 AI', icon: 'copy', shortcut: keyText('copy'), onSelect: () => run.copy(items) },
     ...itemFileEntries(run.files, items.length, {
       download: () => run.download(items),

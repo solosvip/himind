@@ -58,6 +58,7 @@ import { fakeBackup } from './fakeBackup';
 import { fakeDetailBackup } from './fakeDetailBackup';
 import { fakeTelegram } from './fakeTelegram';
 import { answerRelated, fakeHiGitHub, fakeIntroWriting, fakeProjectPages, fakeStars } from './fakeGitHub';
+import { fakePrompts } from './fakePrompts';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeDirections } from './fakeDirections';
@@ -118,7 +119,7 @@ export function fakeTransport(): Transport {
     const data = window.HMC as Partial<Record<'authors' | 'wechatAccounts' | 'redditUsers' | 'xhsAuthors' | 'insAuthors', Record<string, PrototypeProfile>>> | undefined;
     return { ...data?.wechatAccounts, ...data?.redditUsers, ...data?.xhsAuthors, ...data?.insAuthors, ...data?.authors };
   });
-  const notes = fakeNotes(), shelf = fakeCategoryShelf();
+  const notes = fakeNotes(), shelf = fakeCategoryShelf(), prompts = fakePrompts(() => controls, deliver);
   const media = fakeMedia();
   // 统计页「AI 处理」：检查摆的数，语义搜索照假的本地模型下好、开着没有（controls 下面才有，要统计时才读）
   const semanticOn = () => models.controls.models.semantic.state === 'ready' && models.controls.models.semantic.on;
@@ -219,7 +220,7 @@ export function fakeTransport(): Transport {
     phone: phone.controls,
     filing: filing.controls,
     telegram: telegram.controls,
-    stars: stars.controls, higithub: higithub.controls, intros: intros.controls, ...shown,
+    stars: stars.controls, higithub: higithub.controls, intros: intros.controls, prompts: prompts.controls, ...shown,
     backup: backup.controls,
     local: models.controls,
     extract: extract.controls,
@@ -416,11 +417,11 @@ export function fakeTransport(): Transport {
     const phoned = local && !setting ? (phone.answer(...asked) ?? filing.answer(...asked)) : null;
     if (phoned) return reply(phoned.status, phoned.body);
     // Telegram 机器人（第 26 张）、GitHub 星标、备份（第 27 张起）、AI 模型（第 22 张工单）
-    const services = [telegram, stars, higithub, intros, covers, home, tags, rework, backup, { paths: ai.paths, answer: ai.answer }];
+    const services = [telegram, stars, higithub, intros, prompts, covers, home, tags, rework, backup, { paths: ai.paths, answer: ai.answer }];
     const service = !local || setting ? null : services.find((one) => one.paths.includes(url.pathname));
     if (service) {
-      // 整理备份要看 ?kind=（列哪一类）、GitHub 首页要看 ?ids=，别的不看
-      const answered = service === backup || service === home
+      // 整理备份要看 ?kind=（列哪一类）、GitHub 首页要看 ?ids=、整理提示词要看 ?id=，别的不看
+      const answered = service === backup || service === home || service === prompts
         ? service.answer(message.method, url.pathname, message.body, url.searchParams)
         : service.answer(message.method, url.pathname, message.body);
       void answered!.then(({ status, body }) => reply(status, body));

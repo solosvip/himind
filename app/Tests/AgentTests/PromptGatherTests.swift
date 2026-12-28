@@ -244,7 +244,7 @@ import Testing
         defer { agent.stop() }
         let item = try await Self.save(agent, [T.tweet("100", text: Self.boat)])
         let why = "模型的回复不符合要求：找到 1 条，但没能和原文对上"
-        #expect(try await Self.gather(agent, item) == .init(phase: .waiting, problem: why))
+        #expect(try await Self.gather(agent, item) == .init(phase: .waiting, problem: why + "，稍后自动重试"), "防：不写还会不会再来，用户以为要自己再点")
         #expect(model.asked.count == 2 && model.asked[1].complaint?.contains("第 1 行里找不到「一只木船」") == true)
         for (hours, asked) in [(0.05, 2), (0.05, 4), (0.9, 4), (0.2, 6), (100, 6)] {
             clock.advance(hours: hours)

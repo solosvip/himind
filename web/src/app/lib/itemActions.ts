@@ -1,13 +1,14 @@
 // 对哪几条做什么（从 App.tsx 拆出来）：列表的按键（listKeys.ts 认的 ↑↓ 空格 ↩ O U S T ⌘⌫ ⌘C）、行上的按钮、「更多」和右键菜单（itemMenu）、
 // 多选时的批量工具栏（Picked.tsx）都在这里接到标记（useMarks）、放进分类（useFiling）、废纸篓（useTrash）、复制路径给 AI（copyPaths）、
 // 下载到资料库和删除已下载的、导出（media-files）、
-// 写中文介绍（writeIntro）、转文字（transcribeItems）、现在处理（processItems，打开了语义搜索才有）上。
+// 写中文介绍（writeIntro）、转文字（transcribeItems）、现在处理（processItems，打开了语义搜索才有）、整理提示词（prompts 模块）上。
 // 对哪几条（第 16 张工单）：多选着时按键、批量工具栏对选着的那几条；行上的按钮、右键点的是选着的那几条里的一条也对那几条，
 // 点的是没选着的那条只对它（右键时它外面一圈框，选中不变）。不是多选时按键对选中的那条（详情开着的那条，关上以后还选着的那条）。
 import type { Item, MediaFiles, WindowShell } from '../../bridge';
 import { findItem, zoomBy, zoomTo, type FeedState, type RowActions } from '../../item-list';
 import { downloadItems, exportItems, filesOf, removeItemFiles } from '../../media-files';
 import { openMenu, type MenuAnchor, type MenuEntry } from '../../parts';
+import { gatherPrompts, promptsShown } from '../../prompts';
 import { openSaveToLibrary } from '../../save-to-library';
 import { copyPaths } from './copyPaths';
 import { itemMenu } from './itemMenu';
@@ -107,7 +108,7 @@ export function itemActions(input: ItemActionsInput) {
     }
   };
 
-  const menuOf = (targets: Items, files: MediaFiles) =>
+  const menuOf = (targets: Items, files: MediaFiles, prompts: boolean) =>
     itemMenu(targets, {
       open: (item) => {
         browse.open(item.id);
@@ -137,12 +138,13 @@ export function itemActions(input: ItemActionsInput) {
         browse.open(item.id);
         browse.list.current?.reveal(item.id);
       },
+      prompts: prompts ? (targets) => void gatherPrompts(shell, targets, pickModel) : undefined,
       process: semantic ? (targets) => void processItems(shell, targets) : undefined,
     });
   // extra：详情里右键点在图、视频上多的几项（看大图、存图、下载视频，待定第 48 张），放在这一条的菜单前面、隔一条线。
   // 打开前先问后台这几条的图片和视频下没下（菜单写「下载」还是「删除已下载的」照它，下载与导出第 03 张；后台在本机，平时几毫秒就回）
   const showMenu = async (targets: Items, at: MenuAnchor, ring?: HTMLElement, extra: readonly MenuEntry[] = []) => {
-    const menu = menuOf(targets, await filesOf(shell, targets));
+    const menu = menuOf(targets, ...(await Promise.all([filesOf(shell, targets), promptsShown(shell)])));
     openMenu(at, extra.length > 0 ? [...extra, { kind: 'separator' }, ...menu] : menu, { align: at instanceof HTMLElement ? 'end' : 'start', target: ring });
   };
 

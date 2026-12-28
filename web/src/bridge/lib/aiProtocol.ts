@@ -21,7 +21,9 @@ export const AI_PATHS: readonly string[] = [
 ];
 
 /** 用得到模型的功能 */
-export const AI_FEATURES = ['translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'projectIntro', 'projectCover'] as const;
+export const AI_FEATURES = [
+  'translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'promptGather', 'projectIntro', 'projectCover',
+] as const;
 export type AIFeature = (typeof AI_FEATURES)[number];
 
 /** 思考深度：答以前想多深（本机 AI 工具第 12 张），从浅到深；没选的照各家自己的默认 */

@@ -2,7 +2,6 @@
 // 网页别处只认这里的 Shell，不碰通道和消息格式。
 import {
   COUNTS_PATH,
-  errorText,
   isFields,
   ITEMS_PATH,
   LOGIN_ITEMS_SETTINGS,
@@ -23,12 +22,12 @@ import {
 } from './protocol';
 import { parseMediaCounts, parseSemantic, SEMANTIC_MEDIA_PATH, SEMANTIC_PATH, type MediaCounts, type SemanticResults, type SemanticWhat } from './semanticProtocol';
 import { settingsApi, type SettingsApi } from './settingsApi';
-import { transcribeApi, transcribeRefused, type TranscribeApi } from './transcribeApi';
+import { transcribeApi, type TranscribeApi } from './transcribeApi';
 import { parseWechatVideo, WECHAT_VIDEO_PATH, wechatVideoAddress, wechatVideoBody, type WechatVideo } from './wechatVideoProtocol';
 import { DELETE_COMMENTS_PATH, deleteBody, parseDeleted, type CommentPick } from './commentProtocol';
 import { localFilesApi, type LocalFilesApi } from './localFilesProtocol';
 import { DETAIL_PATH, parseDetail, parseVideo, VIDEO_PATH, videoBody, type Detail, type DetailVideo } from './detailProtocol';
-import { NO_MODEL_STATUS, TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH, translateBody } from './translateProtocol';
+import { TRANSLATE_PATH, translateBody } from './translateProtocol';
 import { MEDIA_PATH, parseMedia, type MediaDetail } from './mediaProtocol';
 import { firstAsk } from './firstAsk';
 import type { Transport } from './transport';
@@ -52,12 +51,14 @@ import { phoneApi, type PhoneApi } from './phoneApi';
 import { starsApi, type StarsApi } from './starsApi';
 import { backupApi, type BackupApi } from './backupApi';
 import { importApi, type ImportApi } from './importProtocol';
-import { COVERS_PATHS, coversApi, type ProjectCoversApi } from './coversProtocol';
+import { coversApi, type ProjectCoversApi } from './coversProtocol';
 import { higithubApi, type HiGitHubApi } from './higithubProtocol';
-import { introsApi, INTROS_PATHS, type ProjectIntrosApi } from './introsProtocol';
-import { reworkApi, REWORK_PATHS, type ProjectReworkApi } from './reworkProtocol';
+import { introsApi, type ProjectIntrosApi } from './introsProtocol';
+import { reworkApi, type ProjectReworkApi } from './reworkProtocol';
 import { projectHomeApi, type ProjectHomeApi } from './projectHomeProtocol';
 import { projectTagsApi, type ProjectTagsApi } from './projectTagsProtocol';
+import { promptsApi, type PromptsApi } from './promptsProtocol';
+import { readReply as read } from './readReply';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
 import { mediaFilesApi, type MediaFilesApi } from './mediaFilesProtocol';
 import { parsePicked } from './backupProtocol';
@@ -243,6 +244,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   rework: ProjectReworkApi;
   /** 给 GitHub 项目换封面（GitHub这条线第 09 张） */
   covers: ProjectCoversApi;
+  /** 从收藏里整理提示词（提示词第 01 张） */
+  prompts: PromptsApi;
   backup: BackupApi;
   oldTweets: ImportApi;
   /** 补下载、删掉已下载的（媒体下载第 02 张） */
@@ -296,24 +299,6 @@ export function createShell(transport: Transport): WindowShell {
     });
   }
 
-  function read<T>(path: string, reply: { status: number; body: unknown }, parse: (body: unknown) => T | null, what: string): Result<T> {
-    const { status, body } = reply;
-    if (status === 0) return { ok: false, reason: 'offline', message: errorText(body) ?? '无法连接后台' };
-    if (status === 404 && (path === ITEMS_PATH || path === DETAIL_PATH)) return { ok: false, reason: 'gone', message: errorText(body) ?? '这条收藏已不存在' };
-    if (status === NO_MODEL_STATUS && (path === TRANSLATE_PATH || path === TRANSCRIPT_TRANSLATE_PATH)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择翻译模型' };
-    if (status === NO_MODEL_STATUS && [...INTROS_PATHS, ...REWORK_PATHS].includes(path)) {
-      return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择生成中文介绍的模型' };
-    }
-    if (status === NO_MODEL_STATUS && COVERS_PATHS.includes(path)) return { ok: false, reason: 'unset', message: errorText(body) ?? '未选择图片生成模型' };
-    // 转文字：点「转写」、几条一起转（第 04 张）没设好用什么转，点「校对」（第 05 张）没给「校对」分模型，都出「去设置」；没下视频下载工具的问一句
-    const refused = transcribeRefused(path, status, errorText(body));
-    if (refused) return refused;
-    if (status === 410 && path === UNDO_PATH) return { ok: false, reason: 'gone', message: errorText(body) ?? '这一步已撤销' };
-    if (status !== 200) return { ok: false, reason: 'failed', message: errorText(body) ?? `后台返回错误（${status}）` };
-    const value = parse(body);
-    return value === null ? { ok: false, reason: 'failed', message: `无法读取后台返回的${what}` } : { ok: true, value };
-  }
-
   /** 要一回，读成 T；参数照后台认的写（逗号不转义，和样例一样） */
   async function get<T>(path: string, params: (string | null)[], parse: (body: unknown) => T | null, what = '列表'): Promise<Result<T>> {
     const query = params.filter((part) => part !== null).join('&');
@@ -344,7 +329,7 @@ export function createShell(transport: Transport): WindowShell {
   };
   const backup = backupApi({ get, send, pickFolder: () => pick('folder') });
   const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') }), intros = introsApi({ get, send }), rework = reworkApi({ get, send });
-  const projectHome = projectHomeApi({ get, send }), projectTags = projectTagsApi({ get, send });
+  const projectHome = projectHomeApi({ get, send }), projectTags = projectTagsApi({ get, send }), prompts = promptsApi({ get, send });
   const covers = coversApi({ get, send, pick: () => pick('cover-image') });
   const oldTweets = importApi({ get, send, pick: () => pick('tweet-database') });
   const backfill = backfillApi({ get, send });
@@ -481,8 +466,8 @@ export function createShell(transport: Transport): WindowShell {
       return read('save', await ask((id) => ({ type: 'save', id, src, format, name: short, ...(folder && { folder }) })), parseSaved, '导出图片的结果');
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
-    settings, ai, chatgpt, phone, stars, higithub, intros, rework, projectHome, projectTags, covers, backup, oldTweets, backfill, mediaFiles, exports, setup,
-    start, stats,
+    settings, ai, chatgpt, phone, stars, higithub, intros, rework, projectHome, projectTags, covers, prompts, backup, oldTweets, backfill, mediaFiles,
+    exports, setup, start, stats,
     ...knowledge,
   };
 }

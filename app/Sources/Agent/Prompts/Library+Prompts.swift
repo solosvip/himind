@@ -39,7 +39,8 @@ extension Library {
         case .queued:
             if let stopped = try promptsStopped() { return .init(phase: .failed, problem: stopped) }
             let downloading = try one.mediaUntil.map { $0 > now() } == true && database.downloads.downloading(item: item)
-            return .init(phase: downloading ? .downloading : .waiting, problem: one.problem)
+            // 上一回没成、过一会儿自己再来的：原因后面写明还会再来
+            return .init(phase: downloading ? .downloading : .waiting, problem: one.problem.map { $0 + "，稍后自动重试" })
         }
     }
 

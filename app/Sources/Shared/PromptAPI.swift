@@ -13,6 +13,8 @@ public enum PromptAPI {
     /// POST 试跑：拿一条收藏圈圈看，回它一路上说了什么，什么都不存。正文和回话见后台的 PromptTrial，窗口不用
     public static let trial = "/v1/prompts/try"
     public static let paths: Set<String> = [prompts, gather, gathering, trial]
+    /// 窗口用得到的，外框转给后台
+    public static let forwarded: Set<String> = [prompts, gather, gathering]
 
     /// 拿去做什么
     public enum Kind: String, Codable, Sendable, CaseIterable { case image, video, text }
@@ -172,7 +174,7 @@ public enum PromptAPI {
         public var missed: Int?
         /// 做完了、一条都没有：为什么
         public var none: String?
-        /// 没成的、停在那儿等的：为什么
+        /// 没成的、停在那儿等的：为什么。等的那种后面写明了还会自己再来
         public var problem: String?
 
         public init(phase: Phase, made: Int? = nil, missed: Int? = nil, none: String? = nil, problem: String? = nil) {

@@ -80,6 +80,7 @@ export { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY } from './lib/starsProtocol';
 export type { GitHubStars, StarLogEntry, StarsTrouble } from './lib/starsProtocol';
 export type { HiGitHubImport, HiGitHubLook } from './lib/higithubProtocol';
 export type { IntroEdit, IntrosAction, ProjectIntros, ProjectIntrosApi } from './lib/introsProtocol';
+export type { Gathering, PromptsApi } from './lib/promptsProtocol';
 export { REWORK_SAMPLES } from './lib/reworkProtocol';
 export type { ProjectRework, ReworkAct, ReworkMode, ReworkRun, ReworkSample } from './lib/reworkProtocol';
 export type { HomeFacts, ProjectHomeApi } from './lib/projectHomeProtocol';
