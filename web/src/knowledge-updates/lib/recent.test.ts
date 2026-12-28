@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeNode, Update } from '../../bridge';
-import { byTopic, chains, movable, titleOf } from './recent';
+import { broughtBy, byTopic, chains, movable, titleOf } from './recent';
 
 const node = (id: string, name: string, children: TreeNode[] = []) => ({ id, name, children }) as unknown as TreeNode;
 const trunks = [node('t1', '咖啡', [node('b1', '冲煮', [node('w1', '手冲')])]), node('t2', '种花', [node('b2', '冲煮')])];
@@ -29,6 +29,15 @@ describe('最近更新', () => {
     expect(titleOf(update({ entry: { id: 'e', title: '条目题' } }))).toBe('条目题');
     expect(titleOf(update({ item: { title: '收藏题' } as unknown as Update['item'] }))).toBe('收藏题');
     expect(titleOf(update({ did: [step('edit', 'n1')] }))).toBe('补充「水温」');
+  });
+
+  it('一回改了好几处的题目带上几处；不是哪条收藏带来的写 AI 查证（防：重新核对标记那一回，看着像归进来一条没有名字的收藏）', () => {
+    const checked = update({ by: 'ai', did: [step('correct', 'n1'), step('correct', 'n2'), step('correct', 'n2')] });
+    expect(titleOf(checked)).toBe('补充「水温」 等 3 处');
+    expect(broughtBy(checked, undefined)).toBe('AI 查证');
+    expect(broughtBy({ ...checked, entry: { id: 'e', title: '条目题' } }, undefined)).toBe('AI 归入');
+    expect(broughtBy({ ...checked, item: { author: '陈默' } as unknown as Update['item'] }, 'X')).toBe('陈默');
+    expect(broughtBy({ ...checked, by: 'user' }, undefined)).toBe('我改的');
   });
 
   it('只有新建出来的主题能挪，撤回过的不能', () => {

@@ -36,7 +36,7 @@ export type Waiting = Read<typeof waiting>;
 const step = record({ what: text, topic: place, text });
 export type UpdateStep = Read<typeof step>;
 
-/** 最近更新的一回：AI 归入的带着是哪条收藏，用户改的没有 */
+/** 最近更新的一回：AI 归入的带着是哪条收藏，用户改的、AI 重新核对标记的没有 */
 const update = record({
   id: text,
   at: time,

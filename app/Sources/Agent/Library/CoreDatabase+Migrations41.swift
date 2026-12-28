@@ -257,5 +257,15 @@ extension CoreDatabase {
           UPDATE items SET withheld = 1 WHERE id = new.item_id;
         END;
         """,
+        // 知识库第 11 张（v0.4.829）：查证下来，收藏里原来那句差在哪（fault：missing 有遗漏、wrong 有误、outdated 已过时，note 是一句话）；
+        // 整个条目能信多少（verdict 短短一句、verdict_why 一两句话）。最后一行是给以前归过的记一笔：开资料库时有几句的标记要改
+        // （KnowledgeStore.unproveOwnWord），改完划掉
+        """
+        ALTER TABLE kb_supports ADD COLUMN fault TEXT;
+        ALTER TABLE kb_supports ADD COLUMN note TEXT;
+        ALTER TABLE kb_entries ADD COLUMN verdict TEXT;
+        ALTER TABLE kb_entries ADD COLUMN verdict_why TEXT;
+        INSERT INTO settings (key, value) SELECT 'knowledge.own_word', 'waiting' WHERE EXISTS (SELECT 1 FROM kb_claims);
+        """,
     ]
 }

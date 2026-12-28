@@ -21,7 +21,7 @@ struct VerifyReader {
     private(set) var unchecked: Set<String> = []
     /// 不改就收不了的，一句一句
     private(set) var must: [String: [String]] = [:]
-    /// 「查过」的几页一处都没核到、没照样子写的：退一回；再不行，剩下的凭据够就照收，那几页不要
+    /// 「查过」的几页一处都没核到的，「查过」「原来那句」没照样子写的：退一回；再不行，剩下的凭据够就照收，那几处不要
     private(set) var lost: [String: [String]] = [:]
     /// 最好改的：不为它单独退，那一句正好要退回去才一起告诉它
     private(set) var better: [String: [String]] = [:]
@@ -49,10 +49,14 @@ struct VerifyReader {
     }
 
     private mutating func read(_ code: String, _ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim, _ pages: [(page: VerifyAnswer.Page, found: Found)]) {
-        let kept = pages.filter { $0.found == .there }.map(\.page)
+        let kept = pages.filter { $0.found == .there }.map(\.page), places = question.places(code)
         // 有一处核到了就够，没核到的那处不要；一处都没有的才退回去
-        let gone = line.garbled.map { "「查过」写的是「\($0)」，要照「网址｜「照抄的一句原话」｜它说的是什么」写" } + pages.map { Self.lost($0.page, $0.found) }
-        if kept.isEmpty, !gone.isEmpty { lost[code] = gone }
+        var gone = line.garbled.map { "「查过」写的是「\($0)」，要照「出处｜叫什么｜网址｜「照抄的一句原话」｜它说的是什么」写" }
+            + pages.map { Self.lost($0.page, $0.found) }
+        if !kept.isEmpty { gone = [] }
+        gone += line.blurred.map { "「原来那句」写的是「\($0)」，要照「C1 有遗漏｜差在哪」写" }
+        for one in Set(line.remarks.flatMap(\.places)).subtracting(places.map(\.code)).sorted() { gone.append("「原来那句」写的 \(one) 不在这一句下面") }
+        if !gone.isEmpty { lost[code] = gone }
         guard let mark = line.mark else {
             must[code] = [line.said.isEmpty ? "没写「记号」" : "「记号」写的是「\(line.said)」，不是那六种里的一种"]
             return
@@ -62,8 +66,12 @@ struct VerifyReader {
 
         var nicer: [String] = []
         if line.why.count > Self.longest { nicer.append("「为什么」\(line.why.count) 个字，太长：一句话说清，四十来个字") }
-        if (line.why + (line.text ?? "")).contains(where: { "他她".contains($0) }) { nicer.append("写了「他」「她」：换成名字，或者「作者」") }
+        if ([line.why, line.text ?? ""] + line.remarks.map(\.note)).contains(where: { $0.contains { "他她".contains($0) } }) {
+            nicer.append("写了「他」「她」：换成名字，或者「作者」")
+        }
         nicer += kept.filter { $0.says.isEmpty && !Self.chinese($0.quote) }.map { "「\($0.quote.prefix(20))」是外文，后面写一句它说的是什么" }
+        nicer += kept.filter { $0.role == nil }.map { "\($0.url) 前面写清是「出处」还是「第三方」、叫什么" }
+        if line.text != nil, line.remarks.isEmpty, !places.isEmpty { nicer.append("写了「改成」，也写一行「原来那句」：\(places[0].code) 差在哪") }
         if !nicer.isEmpty { better[code] = nicer }
 
         guard must[code] == nil else { return }
@@ -71,11 +79,29 @@ struct VerifyReader {
             unchecked.insert(code)
             return
         }
-        func shown(_ text: String) -> String { KnowledgeWording.ended(question.numbers.spoken(text, source: question.source)) }
         let text = line.text.map(shown)
         verdicts[code] = .init(mark: mark, why: shown(line.why),
                                text: text.flatMap { SettleText.letters($0) == SettleText.letters(claim.text) ? nil : $0 },
-                               checked: kept.map { .init(url: $0.url, says: $0.says.isEmpty ? $0.quote : $0.says, quote: $0.quote, on: today) })
+                               checked: kept.map { page in
+                                   .init(url: page.url, says: page.says.isEmpty ? page.quote : page.says, quote: page.quote, on: today, role: page.role,
+                                         name: page.name.isEmpty ? nil : page.name)
+                               }, remarks: remarks(mark, line, places))
+    }
+
+    /// 号换成那一句、那条收藏，末尾的标点收拾好
+    private func shown(_ text: String) -> String { KnowledgeWording.ended(question.numbers.spoken(text, source: question.source)) }
+
+    /// 收藏里原来的几句各差在哪；上回记着差、这回没再说的，是对得上了
+    private func remarks(_ mark: Knowledge.Mark, _ line: VerifyAnswer.Line, _ places: [VerifyQuestion.Place]) -> [SettlePlan.Verdict.Remark] {
+        let sides = places.filter { !$0.against }
+        return places.filter { !$0.source.said.isEmpty }.compactMap { place in
+            if let one = line.remarks.last(where: { $0.places.contains(place.code) }) {
+                return .init(said: place.source.said, fault: one.fault, note: shown(one.note))
+            }
+            // 标了有误、又没说原来那句怎么样：只有一处这么说的，错的就是它
+            if mark == .wrong, line.remarks.isEmpty, sides == [place] { return .init(said: place.source.said, fault: .wrong, note: shown(line.why)) }
+            return place.source.fault == nil ? nil : .init(said: place.source.said)
+        }
     }
 
     private static func lost(_ page: VerifyAnswer.Page, _ found: Found) -> String { trouble(page, found) + "；没有就别写这一页，记号照剩下的凭据给" }
@@ -91,10 +117,9 @@ struct VerifyReader {
     private func evidence(_ mark: VerifyAnswer.Mark, _ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim, _ pages: [VerifyAnswer.Page]) -> String? {
         switch mark {
         case .confirmed:
-            // 收藏本身就是原始出处的，「为什么」里写明它是
-            let itself = line.why.contains("原始出处") && !line.why.contains(/(?:没|不)[^，。；]{0,8}原始出处/)
-            guard pages.isEmpty, !itself, Set(claim.supports.filter(\.fair).map(\.voice)).count < 2 else { return nil }
-            return "标了已证实，可没有核得到的网页，收藏里也没有两个互不相干的人这么说"
+            guard Set(claim.supports.filter(\.fair).map(\.voice)).count < 2, !pages.contains(where: { !Self.isOwnWord($0, claim) }) else { return nil }
+            return pages.isEmpty ? "标了已证实，可没有核得到的网页，收藏里也没有两个互不相干的人这么说"
+                : "标了已证实，可查过的只有这么说的人自己发的那条：找别处的出处、别人试过的写进「查过」，没有就记「单一来源」"
         case .wrong:
             if pages.isEmpty { return "标了有误，要有一个写得不一样的原始出处，写进「查过」" }
             return line.text == nil ? "标了有误，要写「改成」：对的是怎么回事" : nil
@@ -104,6 +129,13 @@ struct VerifyReader {
         case .unchecked: return line.pages.isEmpty ? nil : "写了没查，又给了查过的网页：查过就照查到的给记号"
         case .single, .opinion: return nil
         }
+    }
+
+    /// 这么说的人自己发的一条：就是撑着它的那条收藏（发在推特、小红书这种谁都能发的地方），或者同一个人的另一条收藏。拿它证明不了他说得对
+    private static func isOwnWord(_ page: VerifyAnswer.Page, _ claim: VerifyQuestion.Claim) -> Bool {
+        let voices = Set(claim.supports.map(\.voice))
+        return claim.supports.contains { SettleSource.isPost($0.item) && SettleSource.same($0.url, page.url) }
+            || claim.elsewhere.contains { SettleSource.isPost($0.item) && voices.contains($0.voice) && SettleSource.same($0.url, page.url) }
     }
 
     static func chinese(_ text: String) -> Bool { text.unicodeScalars.contains { ("\u{4E00}"..."\u{9FFF}").contains($0) } }

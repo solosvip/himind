@@ -1,6 +1,6 @@
 // 一个主题的一页（后台那边是 KnowledgeTopicMessages.swift）。
 import { hand, item, kind, mark, marks, origin, quote, ref } from './parts';
-import { count, flag, list, maybe, oneOf, record, text, texts, time, type Read } from './reader';
+import { count, flag, list, maybe, oneOf, record, text, texts, time, withDefault, type Read } from './reader';
 
 export const facet = record({ id: text, name: text, updatedAt: time });
 export type Facet = Read<typeof facet>;
@@ -19,10 +19,25 @@ const support = record({
   who: maybe(text),
   stake: maybe(text),
   quotes: list(quote),
+  /** 查证下来，这句差在哪：有遗漏、有误、已过时。对得上的、没查过的是 null */
+  fault: maybe(oneOf('missing', 'wrong', 'outdated')),
+  note: maybe(text),
   /** 用户把这个条目移出知识库了 */
   removed: maybe(flag),
 });
 export type Support = Read<typeof support>;
+
+/** 查证时翻过的一处：says 是那一页怎么说的，quote 是页上的原话，on 是哪天 */
+const check = record({
+  url: text,
+  says: text,
+  quote: maybe(text),
+  on: text,
+  /** 原始出处，还是第三方；叫什么。v0.4.829 以前查的没记，是 null */
+  role: maybe(oneOf('origin', 'third')),
+  name: maybe(text),
+});
+export type Check = Read<typeof check>;
 
 /** 树上的一句说法 */
 const claim = record({
@@ -33,7 +48,7 @@ const claim = record({
   mark,
   why: text,
   supports: list(support),
-  checked: list(record({ url: text, says: text, on: text })),
+  checked: list(check),
   editedFields: list(text),
   /** 用户改过的那几栏，AI 原来写的是什么 */
   ai: maybe(texts),
@@ -67,6 +82,8 @@ export const topic = record({
   facets: list(facet),
   sources: list(item),
   voices: count,
+  /** 其中查证过的，各能信多少 */
+  verdicts: withDefault(list(record({ item: text, entry: text, text, why: text })), []),
   claims: list(claim),
   paragraphs: list(paragraph),
   gaps: list(record({ id: text, text, why: text })),

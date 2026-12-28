@@ -134,6 +134,8 @@ actor Library {
         let store = knowledge
         store.unfiled = { [weak self] in Task { await self?.fileMoreSplits() } }
         if more { store.unfiled() }
+        // 没改成的下回打开再来，不挡着开库
+        do { try store.unproveOwnWord(at: startedAt) } catch { AgentLog.write("知识库：以前自己给自己作证的几句没改成：\(error)") }
     }
 
     /// 保存时间不照现在的：at 是哪天；old 是以前的一大批（不马上算、不自动归类）

@@ -137,6 +137,8 @@ import Testing
         let topic = try await Self.topic(run)
         #expect(topic.path.map(\.name) == ["咖啡"] && topic.facets.map(\.name) == ["水温", "粗细"] && topic.line == Self.warm)
         #expect(topic.claims.map(\.mark) == [.confirmed, .confirmed] && topic.claims.allSatisfy { $0.checked.first?.url == Model.page })
+        #expect(topic.claims.allSatisfy { $0.checked.first?.role == .third && $0.checked.first?.name == Model.site })
+        #expect(topic.verdicts?.map { [$0.item, $0.text, $0.why] } == [["x/101", "大体可信", "几句都照着做过，没问题"]], "\(topic.verdicts ?? [])")
         let written = topic.paragraphs[0].text
         #expect(topic.paragraphs.map(\.by) == [.ai, .ai] && written == "**\(Self.warm)。** 小林说，\(Self.warm)[^\(topic.claims[0].id)]。", "\(written)")
 
@@ -219,6 +221,7 @@ import Testing
         try await Self.keep(run, "101", [Self.warm])
         let topic = try await Self.topic(run)
         #expect(topic.claims.map(\.mark) == [.single] && topic.claims[0].why == "仅小林一处来源，未上网查证" && topic.paragraphs.count == 1)
+        #expect(topic.verdicts?.map(\.text) == ["未查证"], "一句都没查过，它写的「大体可信」不用")
         #expect(run.site.asked.isEmpty)
     }
 

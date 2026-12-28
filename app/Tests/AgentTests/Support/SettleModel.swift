@@ -23,6 +23,9 @@ final class SettleModel: AIAsker, @unchecked Sendable {
     /// 会上网的，查证时给的那一页和那一页上的原话
     static let page = "https://example.org/manual"
     static let proof = "照着说明书上写的水温冲就行"
+    static let site = "冲煮手册"
+    /// 写给那条收藏的总评
+    static let review = "大体可信｜几句都照着做过，没问题"
 
     let name: String
     let online: Bool
@@ -142,13 +145,14 @@ final class SettleModel: AIAsker, @unchecked Sendable {
     // MARK: - 查证
 
     private func verify(_ material: [String], _ looks: Bool) -> String {
-        material.indices.filter { material[$0].hasPrefix("S") }.map { index in
+        let said = material.indices.filter { material[$0].hasPrefix("S") }.map { index in
             let below = material[(index + 1)...].prefix { $0.hasPrefix("　") }
             let said = if below.contains(where: { $0.contains("反着说的：") }) { "有争议\n为什么：两边都有人试过" }
-                else if looks { "已证实\n为什么：说明书上也这么写\n查过：\(Self.page)｜「\(Self.proof)」" }
+                else if looks { "已证实\n为什么：说明书上也这么写\n查过：第三方｜\(Self.site)｜\(Self.page)｜「\(Self.proof)」" }
                 else { "没查\n为什么：没有上网的工具" }
             return "\(material[index].prefix { $0 != " " })\n记号：" + said
-        }.joined(separator: "\n")
+        }
+        return (said + (material.contains("# 总评") ? ["", "总评：" + Self.review] : [])).joined(separator: "\n")
     }
 
     // MARK: - 写正文

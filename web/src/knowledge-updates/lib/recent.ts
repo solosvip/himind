@@ -43,8 +43,17 @@ export function dayOf(time: string): string {
   return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
 }
 
-/** 这一条的题目：拆出它的那个条目、那条收藏；用户自己改的没有，写头一步做了什么 */
-export const titleOf = (update: Pick<Update, 'entry' | 'item' | 'did'>): string => update.entry?.title || update.item?.title || update.did[0]?.text || '';
+/** 这一条的题目：拆出它的那个条目、那条收藏；都没有的（用户自己改的、重新核对标记的）写头一步做了什么，做了几处带上数 */
+export function titleOf({ entry, item, did }: Pick<Update, 'entry' | 'item' | 'did'>): string {
+  const first = did[0]?.text ?? '';
+  return entry?.title || item?.title || (did.length > 1 ? `${first} 等 ${did.length} 处` : first);
+}
+
+/** 这一回是谁带来的：我改的、哪位作者的收藏；不是哪条收藏带来的，是 AI 重新核对了标记 */
+export function broughtBy(update: Pick<Update, 'by' | 'entry' | 'item'>, source: string | undefined): string {
+  if (update.by === 'user') return '我改的';
+  return update.item?.author || source || (update.entry ? 'AI 归入' : 'AI 查证');
+}
 
 /** 这一回新建出来的主题：放错了能挪到别的分支。往已有主题里补的，进主题页挪那几句 */
 export const movable = (update: Pick<Update, 'did' | 'undoneAt'>) =>

@@ -64,7 +64,7 @@ extension KnowledgeStore {
         return found.sorted(by: >)
     }
 
-    /// 一回动了哪几个主题的说法：正文是照说法写的。只多了一处来源、只换了先后的不算
+    /// 一回动了哪几个主题的说法：正文是照说法写的。只多了一处来源、只换了先后、只写了原来那句差在哪的不算
     private func pages(of changes: [KnowledgeUndo.Change]) throws -> Set<String> {
         let quiet: Set<String> = ["position", "updated_at", "unused", "checked", "why"]
         var facets: Set<String> = [], topics: Set<String> = []
@@ -73,7 +73,7 @@ extension KnowledgeStore {
             switch change.spot.table {
             case .claims where whole || !columns.isSubset(of: quiet):
                 facets.formUnion(try [change.before?["facet"]?.text, rows(.claims, "WHERE id = ?", [.text(id)]).first?["facet"]].compactMap { $0 })
-            case .supports:
+            case .supports where whole || !columns.isSubset(of: KnowledgeTable.remarks):
                 for row in try database.rows("SELECT c.facet, u.relation FROM kb_supports u JOIN kb_claims c ON c.id = u.claim WHERE u.saying = ?", [.text(id)])
                 where row[1].text != Knowledge.Relation.same.rawValue { row[0].text.map { _ = facets.insert($0) } }
             case .nodes where KnowledgeID.kind(of: id) == .facet && (whole || !columns.isDisjoint(with: ["parent", "gone_at"])):

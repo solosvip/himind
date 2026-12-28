@@ -48,12 +48,27 @@ extension KnowledgeStore {
         return .init(.init(id: id, name: line.name, line: line.line, items: line.items, written: line.written, starred: line.starred, marks: line.marks,
             updatedAt: line.updatedAt),
                      .init(path: try shape.path(to: id).map { .init(id: $0.id, name: $0.name) }, facets: facets,
-                           sources: items.values.sorted { ($0.savedAt, $0.key) < ($1.savedAt, $1.key) }, voices: Self.voices(claims, items), claims: claims,
+                           sources: items.values.sorted { ($0.savedAt, $0.key) < ($1.savedAt, $1.key) }, voices: Self.voices(claims, items),
+                           verdicts: try verdicts(claims), claims: claims,
                            paragraphs: paragraphs,
                            gaps: try self.rows(.gaps, "WHERE topic = ? AND filled_at IS NULL ORDER BY position, id", [.text(id)])
                                .map { .init(id: $0["id"] ?? "", text: $0["text"] ?? "", why: $0["why"] ?? "") },
                            related: try related(id), history: try history(id), editedFields: row.edited(["name", "line"]), ai: row.written(["name", "line"]),
                            trouble: try SettleStuck(database).trouble(id, row["updated_at"] ?? "")))
+    }
+
+    /// 撑着这一页的几个条目各能信多少，照头一回用到它的先后；移出知识库的、没查证过的不在里面
+    private func verdicts(_ claims: [Knowledge.Claim]) throws -> [Knowledge.Verdict]? {
+        var items: [String: String] = [:], order: [String] = [], found: [String: Knowledge.Verdict] = [:]
+        for one in claims.flatMap(\.supports) where one.removed != true && items.updateValue(one.item, forKey: one.entry) == nil { order.append(one.entry) }
+        for chunk in Self.chunks(order) {
+            for row in try database.rows("SELECT id, verdict, verdict_why FROM kb_entries WHERE verdict != '' AND id IN (\(Self.marks(chunk.count)))",
+                                         chunk.map(SQLite.Value.text)) {
+                guard let id = row[0].text, let item = items[id], let text = row[1].text else { continue }
+                found[id] = .init(item: item, entry: id, text: text, why: row[2].text ?? "")
+            }
+        }
+        return found.isEmpty ? nil : order.compactMap { found[$0] }
     }
 
     /// 几处来源：转述的算他转的那一位，别的算作者；没写是谁的网页，一条算一处
@@ -123,7 +138,7 @@ extension KnowledgeStore {
         var found: [String: [(item: Int64, support: Knowledge.Support)]] = [:], seen: Set<Int64> = []
         for chunk in Self.chunks(claims) {
             for row in try database.rows("""
-                SELECT u.claim, s.id, s.entry, s.text, s.origin, s.who, s.quotes, u.relation, e.title, e.stake, e.mine, e.item, e.removed_at
+                SELECT u.claim, s.id, s.entry, s.text, s.origin, s.who, s.quotes, u.relation, e.title, e.stake, e.mine, e.item, e.removed_at, u.fault, u.note
                 FROM kb_supports u JOIN kb_sayings s ON s.id = u.saying JOIN kb_entries e ON e.id = s.entry
                 WHERE u.claim IN (\(Self.marks(chunk.count))) ORDER BY u.at, e.made_at, s.position, s.id
                 """, chunk.map(SQLite.Value.text)) {
@@ -135,7 +150,8 @@ extension KnowledgeStore {
                         relation: row[7].text.flatMap(Knowledge.Relation.init(rawValue:)) ?? .same,
                     text: row[3].text ?? "", from: row[4].text.flatMap(Knowledge.Origin.init(rawValue:)), who: row[5].text,
                         stake: stake?.isEmpty == true ? nil : stake,
-                    quotes: (Self.read([KeptQuote].self, row[6]) ?? []).map(\.shown), removed: row[12] == .null ? nil : true)))
+                    quotes: (Self.read([KeptQuote].self, row[6]) ?? []).map(\.shown), fault: row[13].text.flatMap(Knowledge.Fault.init(rawValue:)),
+                        note: row[14].text, removed: row[12] == .null ? nil : true)))
             }
         }
         let items = try items(seen)

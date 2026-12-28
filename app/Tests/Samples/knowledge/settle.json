@@ -230,7 +230,7 @@
       }
     },
     {
-      "name": "查证过了：说错的留着，改对的另添一句，数旧了的改准",
+      "name": "查证过了：说错的留着，改对的另添一句，数旧了的改准；原来那句差在哪、整条能信多少，各记一笔",
       "request": {
         "entry": "e0000000003",
         "model": "示例模型",
@@ -244,9 +244,17 @@
               {
                 "url": "https://example.org/taste/salt-and-bitterness",
                 "says": "盐压的是苦味",
-                "on": "2026-12-11"
+                "on": "2026-12-11",
+                "role": "origin",
+                "name": "味道手册"
               }
             ]
+          },
+          {
+            "op": "remark",
+            "said": "c0000000031",
+            "fault": "wrong",
+            "why": "盐压的是苦味，去不了酸"
           },
           {
             "op": "claim",
@@ -260,7 +268,9 @@
                 "url": "https://example.org/taste/salt-and-bitterness",
                 "says": "盐压的是苦味",
                 "quote": "Salt suppresses bitterness; it does not remove sourness.",
-                "on": "2026-12-11"
+                "on": "2026-12-11",
+                "role": "origin",
+                "name": "味道手册"
               }
             ],
             "ref": "$1"
@@ -278,6 +288,15 @@
                 "on": "2026-12-09"
               }
             ]
+          },
+          {
+            "op": "remark",
+            "said": "c0000000021"
+          },
+          {
+            "op": "review",
+            "text": "别照做",
+            "why": "加盐去不了酸，只会咸。"
           }
         ]
       },
