@@ -6,6 +6,8 @@
 // 窗口变窄时先让掉详情比原版多出来的，再缩列表（到 456，工具栏放得下；侧栏收起时左边还要放红绿灯和「显示侧栏」，再宽出那一截）保住原版，
 // 再收起侧栏，还不够才缩原版（到 460）。别的来源拖出来的列表宽度在这里不管；分隔线照样能拖（2026-12-09 用户定），
 // 拖的是列表多宽、单独记，连着记下当时原版那一栏多宽：拖窄了原版的，窗口变窄时保住的是拖出来的那么宽，不弹回 680。
+// GitHub 反过来（2026-12-27 用户定）：墙是主角，详情就 552（detail-project-w），窗口多宽多出来的都给墙；
+// 窗口变窄时先缩墙（到 648），再缩详情（到 460），再收起侧栏，和别的来源在同一个地方跨过去。拖分隔线单独记，保住的是拖出来的详情多宽。
 // 没开详情时那一栏也有最窄：列表不窄过 list-min-w，设置不窄过 settings-min-w（设置照 settings-w 排，再窄下拉框、按钮就掉到文字下面）；
 // 窄过它侧栏自己收起，不把一行推文挤成一条、不把设置挤成一格一格（待定第 77 张，2026-12-05 用户定设置 600）。
 // 纸上的位置：侧栏离窗口边 win-inset，列表离侧栏 panel-gap + block-inset（侧栏收起时离窗口边 win-inset + block-inset），
@@ -25,6 +27,8 @@ export interface LayoutSizes {
   pageW: number;
   /** 公众号原版时列表最窄（list-page-min-w） */
   pageListMinW: number;
+  /** GitHub 点开一个项目时详情多宽（detail-project-w） */
+  projectW: number;
   /** 侧栏收起时列表工具栏左边多让出的：红绿灯和「显示侧栏」 */
   bareRoom: number;
   /** 设置那一栏最窄（settings-min-w） */
@@ -55,14 +59,18 @@ export interface LayoutInput {
   listWanted: number | null;
   /** 公众号原版时拖分隔线拖出来的（单独记，和 listWanted 互不相干）：列表多宽，和拖完那一下原版那一栏多宽；null 是没拖过 */
   pageWanted: PageWanted | null;
+  /** 在 GitHub 里拖出来的（也单独记）；null 是没拖过 */
+  projectWanted: PageWanted | null;
   /** 在公众号的列表里，点开的是存下来的原版：窗口变窄时先保住原版那么宽。全部来源一起的列表里点开公众号照常分，
    *  免得上下换一条时分界跳来跳去 */
   original: boolean;
+  /** 在 GitHub 里：详情定宽，多出来的给墙 */
+  project: boolean;
   /** 在设置里：那一栏最窄照 settings-min-w，不照列表的 */
   settings: boolean;
 }
 
-/** 公众号原版时拖出来的：列表多宽，拖完那一下详情多宽 */
+/** 公众号原版、GitHub 时拖出来的：列表多宽，拖完那一下详情多宽 */
 export interface PageWanted {
   list: number;
   detail: number;
@@ -78,14 +86,14 @@ type Split = { list: number; detail: number } | null;
 type Fit = (w: number, bare: boolean) => Split;
 
 export function computeLayout(input: LayoutInput): Layout {
-  const { width, sizes: s, sidebarWanted, detailOpen, full, photo, listWanted, pageWanted, original, settings } = input;
+  const { width, sizes: s, sidebarWanted, detailOpen, full, photo, settings } = input;
   const stage = (open: boolean) => stageWidth(width, s, open);
   const least = settings ? s.settingsMinW : s.listMinW;
   const roomy = sidebarWanted && stage(true) >= least;
   if (!detailOpen) return { sidebar: roomy ? 'open' : 'closed', mode: 'none', list: null, detail: 0 };
   if (photo) return { sidebar: roomy && !full ? 'open' : 'closed', mode: 'photo', list: null, detail: wallWidth(width, s, roomy && !full) };
   if (full) return { sidebar: 'closed', mode: 'full', list: 0, detail: width };
-  const fit = original ? fitPage(s, pageWanted) : fitList(s, listWanted);
+  const fit = input.project ? fitProject(s, input.projectWanted) : input.original ? fitPage(s, input.pageWanted) : fitList(s, input.listWanted);
   const withSidebar = sidebarWanted ? fit(stage(true), false) : null;
   if (withSidebar) return { sidebar: 'open', mode: 'split', ...withSidebar };
   const without = fit(stage(false), true);
@@ -117,5 +125,17 @@ const fitPage = (s: LayoutSizes, pageWanted: PageWanted | null): Fit => {
     const list = Math.max(listMin(s, bare, true), Math.min(wanted, room - keep));
     const detail = room - list;
     return detail >= (bare ? s.detailMinW : keep) ? { list, detail } : null;
+  };
+};
+
+/** GitHub：详情想要多宽就多宽（没拖过是 552），墙吃掉剩下的；放不下时墙先缩到 648（拖得比它窄的照拖的），再缩详情、不窄过最窄 */
+const fitProject = (s: LayoutSizes, wanted: PageWanted | null): Fit => {
+  const keep = wanted?.detail ?? s.projectW;
+  const least = Math.min(s.listSplitW, wanted?.list ?? s.listSplitW);
+  return (w, bare) => {
+    const room = w - s.blockInset;
+    const list = Math.max(listMin(s, bare), least, room - keep);
+    const detail = room - list;
+    return detail >= s.detailMinW ? { list, detail } : null;
   };
 };

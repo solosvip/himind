@@ -87,6 +87,30 @@ ab eval "$D.open('bookmark-attic')" >/dev/null
 expect "归档了的写明作者不再维护；有官网的多一颗按钮" "$D.text('.project-detail-archived') === '已归档，作者不再维护' && $D.dd('.project-detail-acts .button').length === 3"
 ab eval "$D.dd('.project-detail-acts .button')[1].click()" >/dev/null
 expect "点「官网」：浏览器打开它自己的网站" "$D.opened() === 'https://bookmark-attic.example.com' || $D.opened()"
+
+# 窗口宽：墙是主角（待定第 259 张）
+wide() { print -r -- "(() => { const l = $D.box($S.\$('.list-pane')).w, d = $D.box($S.\$('.detail-pane')).w, \
+  tile = $S.\$('.home-tile')?.offsetWidth; \
+  return !$S.animating() && $1 || JSON.stringify([l, d, tile]); })()"; }
+own="$S.px('--detail-project-w')"
+ab set viewport 1945 1000 >/dev/null
+expect "窗口宽：详情就 detail-project-w 那么宽，多出来的都给墙，封面放大（防：墙固定 648，封面挤成 284 的小图，详情两边空着一大片）" \
+  "$(wide "d === $own && l > 1000 && tile > 480")"
+ab eval "$S.\$('.divider').focus()" >/dev/null
+ab press ArrowLeft >/dev/null
+expect "拖分隔线（按 ← 一档）：详情宽一档" "$(wide "d === $own + $S.px('--sp-16')")"
+ab set viewport 2200 1000 >/dev/null
+expect "窗口再宽：详情还是拖出来的那么宽，墙跟着宽" "$(wide "d === $own + $S.px('--sp-16') && l > 1250")"
+ab eval "$S.\$('[data-source=x]').click()" >/dev/null
+expect "回到 X：列表照旧 648，在 GitHub 拖的不带过来" "$S.detail() === 'split' && !$S.animating() \
+  && $D.box($S.\$('.list-pane')).w === $S.px('--list-split-w') || $D.box($S.\$('.list-pane')).w"
+ab eval "$D.go()" >/dev/null
+expect "再回 GitHub：刚才那个还开着，还是拖出来的那么宽" "$(wide "$D.name() === 'bookmark-attic' && d === $own + $S.px('--sp-16')")"
+ab eval "$S.\$('.divider').focus()" >/dev/null
+ab press Enter >/dev/null
+expect "按 ↩（和双击一样）：回到默认" "$(wide "d === $own")"
+ab set viewport 1440 900 >/dev/null
+expect "13 寸那么宽：墙 648，剩下的给详情，侧栏还开着" "$(wide "l === $S.px('--list-split-w') && $S.win().dataset.sidebar === 'open'")"
 no_page_errors "GitHub：点开"
 fi
 

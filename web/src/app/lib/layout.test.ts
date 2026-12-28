@@ -5,11 +5,11 @@ import { computeLayout, listMin, type LayoutSizes } from './layout';
 // 列表最窄 400、设置那一栏最窄 600；公众号原版那一栏 680、这时列表最窄 456，侧栏收起时列表工具栏左边多让 98（红绿灯 80 加「显示侧栏」38 和后面的 8，减去平时的 28）
 const sizes: LayoutSizes = {
   winInset: 8, sidebarW: 272, panelGap: 8, blockInset: 8, listSplitW: 648, listMinW: 400, detailMinW: 460,
-  pageW: 680, pageListMinW: 456, bareRoom: 98, settingsMinW: 600,
+  pageW: 680, pageListMinW: 456, projectW: 552, bareRoom: 98, settingsMinW: 600,
 };
 const at = (width: number, more: Partial<Parameters<typeof computeLayout>[0]> = {}) =>
   computeLayout({ width, sizes, sidebarWanted: true, detailOpen: true, full: false, photo: false, listWanted: null, pageWanted: null,
-    original: false, settings: false, ...more,
+    projectWanted: null, original: false, project: false, settings: false, ...more,
   });
 
 describe('几栏怎么分宽度', () => {
@@ -204,5 +204,59 @@ describe('公众号原版：像推文那样列表不动、详情吃掉剩下的�
   it('铺满阅读、没开详情：和别的来源一样', () => {
     expect(page(1440, { full: true })).toEqual(at(1440, { full: true }));
     expect(page(1440, { detailOpen: false })).toEqual(at(1440, { detailOpen: false }));
+  });
+});
+
+describe('GitHub：墙是主角，详情定宽、多出来的给墙', () => {
+  const project = (width: number, more: Partial<Parameters<typeof computeLayout>[0]> = {}) => at(width, { project: true, ...more });
+  const open = (width: number) => width - 8 - 272 - 8 - 8 - 8;
+
+  it('窗口宽：详情就 552，多出来的都给墙，再宽详情也不动', () => {
+    // 防：点开一个项目墙被挤成窄窄两列小图，右边详情两边空着一大片（2026-12-27 用户给的图）
+    expect(project(1945)).toEqual({ sidebar: 'open', mode: 'split', list: open(1945) - 552, detail: 552 });
+    expect(project(2560)).toEqual({ sidebar: 'open', mode: 'split', list: open(2560) - 552, detail: 552 });
+    expect(project(1945, { sidebarWanted: false })).toEqual({ sidebar: 'closed', mode: 'split', list: 1945 - 8 - 8 - 8 - 552, detail: 552 });
+  });
+
+  it('窗口变窄：先缩墙到 648，再缩详情到 460；收侧栏、一次只剩一栏都和推文在同一个地方', () => {
+    // 防：窗口窄时墙比推文的列表还窄，或者侧栏早早收起
+    const roomy = 8 + 8 + 272 + 8 + 8 + 648 + 552;
+    expect(project(roomy + 100)).toMatchObject({ sidebar: 'open', list: 748, detail: 552 });
+    expect(project(roomy)).toMatchObject({ sidebar: 'open', list: 648, detail: 552 });
+    expect(project(1440)).toEqual(at(1440));
+    expect(project(1412)).toEqual({ sidebar: 'open', mode: 'split', list: 648, detail: 460 });
+    for (const width of [1412, 1411, 1132, 1131, 520]) {
+      const { sidebar, mode } = at(width);
+      expect(project(width)).toMatchObject({ sidebar, mode });
+    }
+  });
+
+  it('侧栏自己收了：宽出来的那截也给墙，再窄又是先缩墙、再缩详情', () => {
+    // 防：侧栏一收，详情突然变宽、墙还是 648
+    expect(project(1411)).toEqual({ sidebar: 'closed', mode: 'split', list: 1411 - 8 - 8 - 8 - 552, detail: 552 });
+    expect(project(1200)).toEqual({ sidebar: 'closed', mode: 'split', list: 648, detail: 1200 - 8 - 8 - 8 - 648 });
+  });
+
+  it('拖过分隔线：保住拖出来的详情多宽，窗口宽窄变的是墙；和推文、公众号各记各的', () => {
+    // 防：在 GitHub 拖宽了墙，回到推文列表也跟着变宽；或者一拉窗口详情又弹回去
+    const dragged = { list: open(1900) - 700, detail: 700 };
+    expect(project(1900, { projectWanted: dragged })).toMatchObject({ list: dragged.list, detail: 700 });
+    expect(project(2100, { projectWanted: dragged })).toMatchObject({ list: open(2100) - 700, detail: 700 });
+    expect(project(1440, { projectWanted: dragged })).toMatchObject({ sidebar: 'open', list: 648, detail: open(1440) - 648 });
+    expect(project(1900, { listWanted: 500, pageWanted: { list: 500, detail: 900 } })).toEqual(project(1900));
+    expect(at(1900, { projectWanted: dragged })).toEqual(at(1900));
+  });
+
+  it('墙拖得比 648 还窄：照拖的，窗口变窄时缩的是详情；侧栏收着时墙留得下工具栏', () => {
+    // 防：拖窄的墙自己弹回 648
+    const dragged = { list: 500, detail: open(1600) - 500 };
+    expect(project(1600, { projectWanted: dragged })).toMatchObject({ list: 500, detail: dragged.detail });
+    expect(project(1440, { projectWanted: dragged })).toMatchObject({ list: 500, detail: open(1440) - 500 });
+    expect(project(1200, { projectWanted: { list: 420, detail: 900 }, sidebarWanted: false }).list).toBe(400 + 98);
+  });
+
+  it('铺满阅读、没开详情：和别的来源一样', () => {
+    expect(project(1900, { full: true })).toEqual(at(1900, { full: true }));
+    expect(project(1900, { detailOpen: false })).toEqual(at(1900, { detailOpen: false }));
   });
 });

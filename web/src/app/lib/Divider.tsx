@@ -3,7 +3,7 @@
 // 它竖着穿过工具栏那一条，所以标成按钮区（data-band-control）：在那一截按住是拖分隔线，不是拖窗口。
 // 键盘也能用（AGENTS.md B 段无障碍基线）：Tab 停到它上面，← → 每次挪一档（sp-16），Home、End 到最窄、最宽，↩ 回到默认（和双击一样）。
 // 公众号原版（2026-12-09 用户定也能拖，和推文一样）：拖的也是列表多宽、单独记，连着记下当时原版那一栏多宽（layout.ts 的 fitPage）；
-// 列表最窄照 list-page-min-w，双击回到默认的 648。
+// 列表最窄照 list-page-min-w，双击回到默认的 648。GitHub 也单独记，保住的是拖出来的详情多宽（fitProject），双击回到详情 552。
 import { useState } from 'react';
 import { tokenPx } from '../../parts';
 import { listMin, type Layout, type PageWanted } from './layout';
@@ -23,14 +23,17 @@ export interface DividerProps {
   onDragging(dragging: boolean): void;
 }
 
-/** 拖分隔线拖出来的宽度：推文这些来源记列表多宽（listWanted），公众号原版单独记列表多宽和当时详情多宽（pageWanted）；null 是没拖过、双击回到默认。
- *  want(original, total)：交给 Divider 的 onWant，分隔线报的是列表多宽，公众号原版连着记下详情多宽（total 是列表加详情一共多宽） */
+/** 拖分隔线拖出来的宽度：推文这些来源记列表多宽（listWanted），公众号原版（pageWanted）、GitHub（projectWanted）各自单独记列表多宽和当时详情多宽；
+ *  null 是没拖过、双击回到默认。want(谁, total)：交给 Divider 的 onWant，分隔线报的是列表多宽，后两样连着记下详情多宽（total 是列表加详情一共多宽） */
 export function useDividerWant() {
   const [listWanted, setListWanted] = useState<number | null>(null);
   const [pageWanted, setPageWanted] = useState<PageWanted | null>(null);
-  const want = (original: boolean, total: number) => (list: number | null) =>
-    original ? setPageWanted(list === null ? null : { list, detail: total - list }) : setListWanted(list);
-  return { wanted: { listWanted, pageWanted }, want };
+  const [projectWanted, setProjectWanted] = useState<PageWanted | null>(null);
+  const want = (who: 'list' | 'page' | 'project', total: number) => (list: number | null) => {
+    if (who === 'list') return setListWanted(list);
+    (who === 'page' ? setPageWanted : setProjectWanted)(list === null ? null : { list, detail: total - list });
+  };
+  return { wanted: { listWanted, pageWanted, projectWanted }, want };
 }
 
 export function Divider({ list, detail, original, sidebar, onWant, onDragging }: DividerProps) {
