@@ -24,7 +24,8 @@ export function noticeOf({ unset, stopped, coming }: Pick<PromptsState, 'unset' 
   if (stopped) return { mark: `stopped:${stopped}`, text: `提示词整理已暂停：${stopped}`, act: 'retry' };
   const failed = coming.filter((one) => one.phase === 'failed');
   if (!failed.length) return null;
-  const why = failed[0]!.problem;
+  // 都是同一个原因才写出来
+  const whys = new Set(failed.map((one) => one.problem)), why = whys.size === 1 ? failed[0]!.problem : undefined;
   return {
     mark: `failed:${failed.map((one) => one.item).sort((a, b) => a - b).join()}`,
     text: `${countText(failed.length, ' ')} 条收藏的提示词整理失败${why ? `：${why}` : ''}`, act: 'retry',

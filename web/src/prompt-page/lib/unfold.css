@@ -20,7 +20,7 @@
   cursor: zoom-out;
 }
 .prompt-big:focus-visible { outline: var(--focus-w) solid var(--c-focus); }
-.prompt-big > img {
+.prompt-big > :is(img, .picture) {
   position: absolute;
   inset: 0;
   width: 100%;

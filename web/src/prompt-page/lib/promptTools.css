@@ -17,3 +17,7 @@
   transition: width var(--dur-layout) var(--ease-layout), box-shadow var(--dur-fast);
 }
 .prompt-find.search-field:is(:focus-within, :has(input:not(:placeholder-shown))) { width: var(--prompt-find-w-on); }
+/* 窄了：让「搜索提示词」这几个字写得全，不写按键 */
+@container promptbar (max-width: 560px) {
+  .prompt-find > .search-field-key { display: none; }
+}

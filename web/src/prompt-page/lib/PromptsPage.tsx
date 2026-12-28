@@ -149,7 +149,7 @@ function useTier(width: number, high: number, resizing: boolean): Tier {
   return held.current!;
 }
 
-/** 换到另一类：新的一面从那一边淡进来。resume：一打开这一页就看着的那一类，接着上回看到的地方；fresh：这一面刚摆上，去一组直接到，不滑 */
+/** 换到另一类：从最上面看起，新的一面从那一边淡进来。resume：一打开这一页就看着的那一类，接着上回看到的地方；fresh：这一面刚摆上，去一组直接到，不滑 */
 function useLift(kind: PromptKind) {
   const ref = useRef<HTMLDivElement>(null), was = useRef(kind), first = useRef<PromptKind | null>(kind), fresh = useRef(true);
   if (first.current !== kind) first.current = null;
@@ -158,6 +158,7 @@ function useLift(kind: PromptKind) {
     was.current = kind;
     if (!by) return;
     fresh.current = true;
+    scrollParent(ref.current)?.scrollTo(0, 0);
     const from = { opacity: 0, transform: `translateX(${Math.sign(by) * px('--prompt-lift')}px)` };
     animate(ref.current!, [from, { opacity: 1, transform: 'none' }], { duration: tokenMs('--t-control'), easing: tokenText('--ease-out') });
   }, [kind]);

@@ -16,4 +16,4 @@
 }
 .prompt-notice > .icon { flex: none; color: var(--c-danger); }
 .prompt-notice[data-act='pick'] > .icon { color: var(--c-accent); }
-.prompt-notice > span { flex: 1; min-width: 0; }
+.prompt-notice > span { flex: 1; min-width: 0; text-wrap: balance; }

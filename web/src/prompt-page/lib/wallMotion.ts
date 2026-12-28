@@ -123,6 +123,8 @@ export class WallMotion {
       this.halt = this.finish = null;
       done?.();
     };
+    // 减少动态效果：直接到位，展开的那块自己淡进来
+    if (reducedMotion()) return void (step(1), end());
     step(0);
     this.halt = tween(step, end);
     this.finish = done && (() => {
@@ -158,9 +160,12 @@ export class WallMotion {
     } else if (closing) {
       const its = edgeOf(plan, closing) === null ? null : row(closing);
       if (!its) return set(1), done();
-      const edge = base + its.bottom, start = edge - area.scrollTop, back = this.backs.get(closing.serial) ?? area.scrollTop;
-      // 合上以后那一格要看得见：能回到展开以前的地方就回
-      const aim = clamp(edge - back, lid + Math.min(its.bottom - its.top, view * 0.5), lid + view - px('--sp-24'));
+      const { box } = plan.byKey.get(closing.key)!, top = base + box.y, back = this.backs.get(closing.serial) ?? area.scrollTop;
+      // 回到展开以前的地方；在那儿它露不到一半的（本来就只露一条边、中间换过别的条），挪到整张露出来
+      const bare = Math.min(top + box.h, back + lid + view) - Math.max(top, back + lid);
+      const end = bare >= Math.min(box.h, view) / 2 ? back
+        : Math.min(top - lid - px('--sp-8'), Math.max(back, top + box.h - lid - view + px('--sp-24')));
+      const edge = base + its.bottom, start = edge - area.scrollTop, aim = edge - end;
       this.run((e) => {
         set(e);
         area.scrollTop = edge - (start + (aim - start) * e);

@@ -1,0 +1,55 @@
+import { expect, test } from 'vitest';
+import { createView, narrowed } from './view';
+
+test('换到另一类：从头看起、展开着的收起来，搜的字留着（三类一起搜）', () => {
+  const view = createView();
+  view.narrow({ q: '雨夜' });
+  view.set({ open: 7, at: 'recent' });
+  view.go('video');
+  expect(view.get()).toMatchObject({ kind: 'video', q: '雨夜', open: null, at: null, aim: null });
+  // 已经在这一类：回最上面，展开着的不动
+  view.set({ open: 9 });
+  view.go('video');
+  expect(view.get()).toMatchObject({ aim: { shelf: null }, open: 9 });
+});
+
+test('去一组：搜着、筛着的先放开，不然那一组根本没画（防：点了侧栏的分类没反应）', () => {
+  const view = createView();
+  view.narrow({ q: '雨夜', starred: true });
+  view.go('image', 12);
+  expect(view.get()).toMatchObject({ q: '', starred: false, aim: { shelf: 12 } });
+  // 没在筛这一类：别的类挑着的模型留着
+  view.narrow({ models: { ...view.get().models, video: 'Kling' } });
+  view.go('image', 'recent');
+  expect(view.get().models.video).toBe('Kling');
+});
+
+test('去一条：筛的全放开，等墙画好了展开它', () => {
+  const view = createView();
+  view.narrow({ models: { image: 'Seedream', video: null, text: null } });
+  view.show('text', 30);
+  expect(view.get()).toMatchObject({ kind: 'text', aim: { prompt: 30 }, open: null });
+  expect(narrowed(view.get(), 'image')).toBe(false);
+});
+
+test('模型各类挑各类的；全放开时没什么可放开的回 false（Esc 接着退别的）', () => {
+  const view = createView();
+  expect(view.clear()).toBe(false);
+  view.narrow({ models: { image: 'Seedream', video: null, text: null } });
+  expect([narrowed(view.get(), 'image'), narrowed(view.get(), 'video')]).toEqual([true, false]);
+  expect([view.clear(), view.clear()]).toEqual([true, false]);
+});
+
+test('换上的字一条记一份；换回原样、清空了的不算换过；恢复原文一起清掉', () => {
+  const view = createView();
+  view.fill(7, '[CITY]', '旧港');
+  view.fill(7, '[COLOR]', 'red');
+  view.fill(8, '[CITY]', '山城');
+  view.fill(7, '[COLOR]', '[COLOR]');
+  expect(view.get().fills.get(7)).toEqual({ '[CITY]': '旧港' });
+  view.fill(7, '[CITY]', '  ');
+  expect(view.get().fills.has(7)).toBe(false);
+  view.fill(8, '[COLOR]', 'red');
+  view.unfill(8);
+  expect(view.get().fills.size).toBe(0);
+});

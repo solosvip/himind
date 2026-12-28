@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { kbPage } from '../../nav';
+import { kbPage, promptsPage } from '../../nav';
 import { crumbed } from './KnowledgeCrumbs';
 import { pageTitle } from './pageTitle';
+
+it('「返回 …」里写得出提示词那一页的名字', () => {
+  expect(pageTitle(promptsPage())).toBe('提示词');
+});
 
 describe('知识库几页的标题', () => {
   it('在知识库里找到的：写着找的是哪一句，和搜索结果页一个写法（防：都写成「知识树」，不知道在哪）', () => {
