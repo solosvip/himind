@@ -1,8 +1,8 @@
 // 小窗和进度窗口列拆解方向用的那几样：名称、图标、开没开、适用什么内容。要到以前是 undefined；要不到时带着为什么。
 import { useMemo } from 'react';
 import type { WindowShell } from '../../bridge';
+import { directionIcon } from '../../icons';
 import { useDirections } from '../../knowledge';
-import { directionIcon } from '../../library';
 import type { SaveDirection } from './choose';
 
 export function useSaveDirections(shell: WindowShell, active: boolean): {

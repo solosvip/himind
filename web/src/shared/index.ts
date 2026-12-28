@@ -9,6 +9,7 @@ export { oneSwipe } from './lib/oneSwipe';
 export { flipSwipe } from './lib/flipSwipe';
 export { PENDING_NOTE, pendingTitle } from './lib/pendingText';
 export { pangu } from './lib/pangu';
+export { blanks } from './lib/blanks';
 export { markParts } from './lib/markParts';
 export { wordChunks } from './lib/wordChunks';
 export { wordCount } from './lib/wordCount';

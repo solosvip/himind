@@ -3,7 +3,7 @@ import Shared
 
 // 用户标了「不给其他 AI 看」的收藏（知识库第 07 张）：给其他 AI 的东西都先过这道关，窗口里的照旧全有。
 // 收藏自己搜不到、读不到（ItemPages.Scope.open、Library.itemForReader）；知识库里引自它的也不给：
-// - 拆自它的条目不给；只有它撑着的说法不给；别人也说了的那句，换成别人的原话，「凭什么」和总评的理由（都是照着它一起写的）不给；
+// - 拆自它的条目不给，主题的「相关资源」里也不列；只有它撑着的说法不给；别人也说了的那句，换成别人的原话，「凭什么」和总评的理由（都是照着它一起写的）不给；
 // - 主题里有引自它的：那句总结、还缺的不给，正文只留每一处都引自别的收藏的那几段（没标出处的分不清，也不给）；
 // - 只剩它撑着的主题，整个当没有。
 struct ReaderGate: Sendable {
@@ -40,6 +40,12 @@ struct ReaderGate: Sendable {
             if topics.contains(whole.id) || topics.contains(one.topic.id) { one.why = "" }
             return one
         }
+        let uses = whole.uses?.map { group in
+            var group = group
+            group.rows.removeAll { entries.contains($0.id) }
+            return group
+        }.filter { !$0.rows.isEmpty }
+        topic.rest.uses = uses?.isEmpty == true ? nil : uses
         guard topics.contains(whole.id) else { return topic }
         topic.first.line = nil
         topic.rest.gaps = []

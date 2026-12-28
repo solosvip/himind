@@ -22,6 +22,7 @@ export type HeldTopic = Own & {
   path: { id: string; name: string }[];
   claims: Claim[];
   paragraphs: Paragraph[];
+  uses?: { rows: { id: string; title: string }[] }[];
   history: { turn: string; at: string; text: string }[];
   /** 上次更新没做成，为什么 */
   trouble?: string;
@@ -30,6 +31,8 @@ export type HeldTopic = Own & {
 const held = new Map<string, HeldTopic>();
 const merged = new Set<string>();
 const before = new Map<string, HeldTopic>();
+/** 每一回改的是哪一栏字（别的动作没有） */
+const field = new Map<string, string>();
 /** 各主题里的说法、段落号是一样的：改的是最后打开的那一个 */
 let last = '';
 let made = 0;
@@ -143,6 +146,12 @@ function apply(change: TopicChange, topic: HeldTopic, pathTo: (node: string) => 
       if (!part(change.id)) return null;
       topic.paragraphs = topic.paragraphs.filter((one) => one.id !== change.id);
       return { said: '删了一段' };
+    case 'hide': {
+      const row = topic.uses?.flatMap((group) => group.rows).find((one) => one.id === change.id);
+      if (!row) return null;
+      topic.uses = topic.uses!.map((group) => ({ ...group, rows: group.rows.filter((one) => one !== row) })).filter((group) => group.rows.length);
+      return { said: `从「相关资源」移除「${row.title}」` };
+    }
     case 'undo':
       return null;
   }
@@ -154,6 +163,11 @@ export function answerChange(body: string | undefined, pathTo: (node: string) =>
   if (change.op === 'undo') {
     const old = before.get(change.turn);
     if (!old) return { status: 409, body: { error: '这一回撤不回来' } };
+    // 同一栏后来又改过的：留着不退，报出来
+    const turns = held.get(old.id)?.history.map((one) => one.turn) ?? [], which = field.get(change.turn);
+    if (which && turns.slice(0, Math.max(0, turns.indexOf(change.turn))).some((one) => field.get(one) === which)) {
+      return { status: 200, body: { turn, topics: [old.id], kept: [old.id] } };
+    }
     held.set(old.id, old);
     merged.delete(old.id);
     return { status: 200, body: { turn, topics: [old.id] } };
@@ -164,6 +178,7 @@ export function answerChange(body: string | undefined, pathTo: (node: string) =>
   const done = apply(change, topic, pathTo);
   if (!done) return { status: 404, body: { error: '找不到这一项，可能已被删除' } };
   before.set(turn, old);
+  if ('field' in change) field.set(turn, `${change.id} ${change.field}`);
   if (change.op !== 'star') topic.history.unshift({ turn, at: '2026-12-23T09:00:00Z', text: done.said });
   return { status: 200, body: { turn, topics: [topic.id], ...(done.id ? { id: done.id } : {}) } };
 }

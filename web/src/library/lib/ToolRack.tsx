@@ -3,9 +3,8 @@ import type { EntryRow, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import type { Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
-import { tokenPx } from '../../parts';
+import { LetterBadge, tokenPx } from '../../parts';
 import { shelved } from './Shelved';
-import { initial } from './text';
 import './toolRack.css';
 
 interface Props {
@@ -37,9 +36,7 @@ export function ToolRack({ shell, listing, onOpen, onView }: Props) {
         return (
           <li key={at.key} className="kb-tool" style={at.style} data-card-key={at.key}>
             <button type="button" className="kb-tool-open part-focus" onClick={() => onOpen(row.id)}>
-              <span className="kb-face" aria-hidden="true">
-                {initial(row.title)}
-              </span>
+              <LetterBadge name={row.title} />
               <span className="kb-tool-say">
                 <b>{row.title}</b>
                 <i>{row.summary}</i>

@@ -14,7 +14,7 @@ export type { ClaimKind, ClaimMark, ClaimMarks, Nearby, Place, Quote, Ref, Sourc
 export type { Original, OriginalNote, OriginalPlace, Standing } from './lib/knowledge/original';
 export type { Recent, Update, UpdateStep, Waiting, WaitingCell, WaitingTrunk } from './lib/knowledge/records';
 export type { KnowledgeBranch, KnowledgeNode, KnowledgeTree, River, TopicBrief, TopicPage, TopicRow, TreeNode, TreeTopic } from './lib/knowledge/tree';
-export type { Check, Claim, Facet, Paragraph, Support, Topic } from './lib/knowledge/topic';
+export type { Check, Claim, Facet, Paragraph, Support, Topic, Uses } from './lib/knowledge/topic';
 export type { Changed, DirectionChange, KnowledgeChange } from './lib/knowledge/change';
 export type { Note, NoteCard, NoteComment, NoteFileState, NoteImage, NoteLive, NoteOriginal, NoteVideo } from './lib/noteProtocol';
 export type {

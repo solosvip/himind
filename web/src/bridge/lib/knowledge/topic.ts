@@ -1,4 +1,5 @@
 // 一个主题的一页（后台那边是 KnowledgeTopicMessages.swift）。
+import { directionRef, use } from './entry';
 import { hand, item, kind, mark, marks, origin, quote, ref } from './parts';
 import { count, flag, list, maybe, oneOf, record, text, texts, time, withDefault, type Read } from './reader';
 
@@ -69,6 +70,20 @@ const paragraph = record({
 });
 export type Paragraph = Read<typeof paragraph>;
 
+/** 相关资源里的一组：同一个拆解方向拆出来、能直接拿去用的几个条目 */
+const uses = record({
+  direction: directionRef,
+  use,
+  rows: list(record({
+    id: text,
+    title: text,
+    summary: text,
+    /** 当场能拿走的：能照着填的一段，或者一个网址 */
+    take: maybe(record({ text: maybe(text), url: maybe(text) })),
+  })),
+});
+export type Uses = Read<typeof uses>;
+
 export const topic = record({
   id: text,
   name: text,
@@ -86,6 +101,7 @@ export const topic = record({
   verdicts: withDefault(list(record({ item: text, entry: text, text, why: text })), []),
   claims: list(claim),
   paragraphs: list(paragraph),
+  uses: withDefault(list(uses), []),
   gaps: list(record({ id: text, text, why: text })),
   related: list(record({ topic: ref, why: text, by: hand })),
   history: list(record({ turn: text, at: time, text })),

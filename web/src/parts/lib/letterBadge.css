@@ -1,0 +1,5 @@
+/* 首字方块：浅绿底、墨绿的宋体字 */
+.letter-badge {
+  display: grid; flex: none; place-items: center; width: var(--kb-face-w); height: var(--kb-face-w); border-radius: var(--kb-face-r);
+  background: var(--c-kb-face); font: var(--type-kb-face); color: var(--c-kb-face-ink);
+}

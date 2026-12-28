@@ -60,6 +60,43 @@ extension KnowledgeIndex {
         forgetChanges()
     }
 
+    /// 这几个条目各和一个主题多像：主题拿名称和那一句话，条目拿最前面那一段。没算好的不在里面。
+    /// 主题那一句空着时，第二段是头一个方面，不算；刚改过、只算好一段的先拿那一段比
+    func likeness(of topic: String, facets: [String], to entries: [String], dimensions: Int) throws -> [String: Float] {
+        try healing([:]) {
+            guard !entries.isEmpty, let thing = try number(of: Key(kind: .topic, id: topic)) else { return [:] }
+            var gist = [Float](repeating: 0, count: dimensions)
+            for row in try database.rows("SELECT seq, text, vector FROM pieces WHERE thing = ? AND seq < 2 AND paragraph = 0 AND vector IS NOT NULL",
+                                         [.integer(thing)]) {
+                guard let text = row[1].text, let data = row[2].blob, row[0].integer == 0 || !facets.contains(text) else { continue }
+                let vector = SemanticIndex.decode(data)
+                guard vector.count == dimensions else { continue }
+                for index in gist.indices { gist[index] += vector[index] }
+            }
+            let length = gist.reduce(0) { $0 + $1 * $1 }.squareRoot()
+            guard length > 0 else { return [:] }
+            for index in gist.indices { gist[index] /= length }
+            var found: [String: Float] = [:]
+            for chunk in KnowledgeStore.chunks(entries) {
+                try database.each(Self.entryHeads(chunk.count), chunk.map(SQLite.Value.text)) { row in
+                    guard let id = row[0].text, let data = row[1].blob else { return }
+                    let vector = SemanticIndex.decode(data)
+                    guard vector.count == dimensions else { return }
+                    found[id] = zip(gist, vector).reduce(0) { $0 + $1.0 * $1.1 }
+                }
+            }
+            return found
+        }
+    }
+
+    /// 几个条目各自最前面那一段
+    static func entryHeads(_ count: Int) -> String {
+        """
+        SELECT t.id, p.vector FROM things t JOIN pieces p ON p.thing = t.n AND p.seq = 0
+        WHERE t.kind = \(Kind.entry.rawValue) AND t.id IN (\(KnowledgeStore.marks(count))) AND p.vector IS NOT NULL
+        """
+    }
+
     /// 算好的几小段读进内存；things 给了只读这几样的
     func matrix(of things: Set<Int64>? = nil, dimensions: Int) throws -> SemanticMatrix {
         try healing(.empty) {

@@ -1,10 +1,9 @@
 // 在知识库里找到的：右边按主题一组一组列对上的说法，最后是条目；左边的知识树只亮找到的那几片叶子，各引一根线过来。
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { FoundClaim, FoundEntry, KnowledgeFound, KnowledgeTree } from '../../bridge';
-import { Icon } from '../../icons';
+import { directionIcon, Icon } from '../../icons';
 import type { Asked } from '../../knowledge';
 import { AskBox, focusAsk, justAsked, KnowledgeTreeView, useAskPlace, type RecentFocus, type Target } from '../../knowledge-tree';
-import { directionIcon } from '../../library';
 import { Button, EmptyState, isComposing } from '../../parts';
 import { ClaimMarkIcon, openTopic } from '../../topic-page';
 import { chainOf, groupsOf, MOST, type Group } from './groups';

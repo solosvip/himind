@@ -104,11 +104,19 @@ enum ReaderPages {
             parts.append("## 每句说法凭什么")
             parts.append(topic.claims.enumerated().map { claim($1, $0 + 1, sources, timeZone) }.joined(separator: "\n"))
         }
+        if let uses = topic.uses { parts.append(Self.uses(uses)) }
         if !topic.gaps.isEmpty { parts.append("## 还缺的\n\n" + topic.gaps.map { "- \($0.text)（\($0.why)）" }.joined(separator: "\n")) }
         if !topic.related.isEmpty {
             parts.append("## 相关主题\n\n" + topic.related.map { "- \($0.topic.name)：\($0.why)　编号 \($0.topic.id)" }.joined(separator: "\n"))
         }
         return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// 能直接拿去用的条目：全文照编号用 read 读
+    private static func uses(_ groups: [Knowledge.Uses]) -> String {
+        "## 相关资源\n\n" + groups.flatMap { group in
+            group.rows.map { one in "- \(group.direction.name)「\(one.title)」：\(one.summary)\(one.take?.url.map { "　" + $0 } ?? "")　编号 \(one.id)" }
+        }.joined(separator: "\n")
     }
 
     /// 正文里的 [^s…] 换成「〔已证实，说法 3〕」：对方不用翻到下面就知道这句靠不靠得住

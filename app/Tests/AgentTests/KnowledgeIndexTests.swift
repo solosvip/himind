@@ -28,6 +28,10 @@ import Testing
         "SELECT id FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL",
         "SELECT id FROM kb_gaps WHERE topic = ? ORDER BY position, id",
         "SELECT a, b FROM kb_related WHERE a = ?1 OR b = ?1",
+        // 主题的相关资源：几个方向拆出来的全部条目；条目没了，移除过的记录跟着没
+        KnowledgeStore.usefulEntries(3),
+        "SELECT topic, entry FROM kb_dropped WHERE topic = ?1",
+        "SELECT topic, entry FROM kb_dropped WHERE entry = ?1",
         "SELECT id FROM kb_sayings WHERE waiting = ?",
         "SELECT i.folder FROM kb_items k JOIN items i ON i.id = k.item_id WHERE k.filed IS NULL AND k.item_id IS NOT NULL",
         // 等着写的主题、主题里等着写的几面；退一回时跟着退的几回正文

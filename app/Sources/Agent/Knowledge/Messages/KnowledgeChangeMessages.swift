@@ -22,6 +22,8 @@ extension Knowledge {
             case order
             /// 拿掉：一段、一句说法、一个主题、空的分支、一个条目、待归类里的一格或一句、一根想添的主干、一个方向
             case remove
+            /// 从一个主题的「相关资源」里移除一个条目：id 是条目，to 是主题。条目还在知识库里
+            case hide
             /// 待归类里的一格（或一句）放进一个主题：id、to。to 是主干、分支的就新建一个主题，name 是它的名字（不写就用那一格的）
             case place
             /// 想添的主干点头：id，name、takes、excludes 可以改

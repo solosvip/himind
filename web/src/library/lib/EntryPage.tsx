@@ -2,15 +2,14 @@
 // 右边是知识点进了的主题、提示词的配图、写作方法的几个数。↑↓ 换上一条、下一条。
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { Direction, Entry, SourceItem, WindowShell } from '../../bridge';
-import { Icon } from '../../icons';
+import { directionIcon, Icon } from '../../icons';
 import { neighbours, useDirections, useEntry } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
-import { Button, Picture } from '../../parts';
+import { Button, LetterBadge, Picture } from '../../parts';
 import { countText } from '../../shared';
 import { LeafMark } from '../../strands';
 import { openTopic } from '../../topic-page';
 import { ageOf } from './age';
-import { directionIcon } from './directionIcon';
 import { drawWeaves } from './drawWeave';
 import { useEditing } from './editing';
 import { EntryBody } from './EntryBody';
@@ -21,7 +20,7 @@ import { canResplit, turnTo, type Resplit } from './EntryTools';
 import { Sheet } from './Sheet';
 import { reachable, Source } from './Source';
 import { onStep } from './step';
-import { field, initial } from './text';
+import { field } from './text';
 import { drawVine } from './vine';
 import './entryPage.css';
 
@@ -147,11 +146,7 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
         </aside>
         <article className="kb-en-art">
           <header className="kb-en-head" data-face={use === 'open' ? '' : undefined}>
-            {use === 'open' && (
-              <span className="kb-face" aria-hidden="true">
-                {initial(entry.title)}
-              </span>
-            )}
+            {use === 'open' && <LetterBadge name={entry.title} />}
             <div>
               <p className="kb-en-kind">
                 <Icon name={directionIcon(entry.direction.icon)} size="sm" />

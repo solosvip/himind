@@ -7,12 +7,11 @@
 // 提示词（提示词第 02 张）：「前往」里多一个，窗口里画提示词时才有。
 import type { Author, Category, Item, KnowledgeFound } from '../../bridge';
 import { categoryIcon, categoryPath } from '../../categories';
-import { directionIcon } from '../../library';
 import { ARCHIVE, authorPage, categoryPage, kbPage, PROMPTS, promptsPage, TRASH, unsortedPage, type Page } from '../../nav';
 import { agoText, pangu } from '../../shared';
 import { keyText } from '../../shortcuts';
 import { sourceById } from '../../sources';
-import type { IconName } from '../../icons';
+import { directionIcon, type IconName } from '../../icons';
 
 /** 对开着的这条（几条）做的事：和列表上按的键是同一件事 */
 export type ItemAct = 'star' | 'read' | 'file' | 'copy' | 'original' | 'kb';

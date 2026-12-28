@@ -9,8 +9,7 @@ export function History({ turns, now, run }: { turns: Topic['history']; now: Dat
   const undo = async (turn: string) => {
     const done = await run({ op: 'undo', turn });
     if (!done.ok) return;
-    const kept = done.value.kept ?? [];
-    showToast(kept.length ? `已撤回；后来又改过的没有退：${kept.join('、')}` : '已撤回', { icon: null });
+    showToast(done.value.kept?.length ? '已撤回，之后改过的内容保持不变' : '已撤回', { icon: null });
   };
   return (
     <>

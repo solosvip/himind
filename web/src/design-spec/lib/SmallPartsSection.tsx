@@ -1,8 +1,8 @@
-// 行里的小按钮、标签胶囊（搜索条件里带头像的作者、正在挑的「＋」）、搜到的词标黄、数字胶囊、文件的类型角标、状态小点、
+// 行里的小按钮、标签胶囊（搜索条件里带头像的作者、正在挑的「＋」）、搜到的词标黄、数字胶囊、文件的类型角标、首字方块、状态小点、
 // 勾选框、进度条、状态标记（设置里有状态的行左边，待定第 35 张）、分区标题条（评论区、说明书）、空状态
 import { useState } from 'react';
 import {
-  AddTag, Avatar, Button, CheckBox, CheckRow, Count, EmptyState, FileBadge, Marked, Progress, RowButton, SectionBar, StatusDot, StatusMark, Tag,
+  AddTag, Avatar, Button, CheckBox, CheckRow, Count, EmptyState, FileBadge, LetterBadge, Marked, Progress, RowButton, SectionBar, StatusDot, StatusMark, Tag,
 } from '../../parts';
 import { Row, Section } from './Section';
 
@@ -59,6 +59,10 @@ export function SmallPartsSection() {
         <FileBadge ext="TXT" />
         <FileBadge ext="PDF" big />
         <FileBadge ext="MD" big />
+      </Row>
+      <Row name="首字方块">
+        <LetterBadge name="冲煮计时小程序" />
+        <LetterBadge name="brew timer" />
       </Row>
       <Row name="状态小点">
         <span className="ds-inline">

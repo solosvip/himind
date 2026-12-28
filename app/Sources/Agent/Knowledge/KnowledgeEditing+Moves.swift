@@ -191,6 +191,15 @@ extension KnowledgeEditing {
         }
     }
 
+    /// 一个主题的「相关资源」里不要这一条
+    func hide(_ change: Change) throws {
+        let id = try needed(change.id, "移除哪一个"), row = try entry(id)
+        let topic = try turn.node(try needed(change.to, "从哪个主题移除"), [.topic], "主题").id
+        guard try turn.row(.dropped, topic, id) == nil else { return }
+        try turn.insert(.dropped, ["topic": .text(topic), "entry": .text(id), "at": .text(turn.stamp)])
+        try turn.did(topic, .remove, "从「相关资源」移除\(KnowledgeTurn.brief(KnowledgeTurn.shown(row, "title")))")
+    }
+
     /// 一句说法不要了：撑着它的几句也不再归
     private func drop(claim id: String, _ row: KnowledgeTable.Row) throws {
         try turn.update(.claims, id, ["gone_at": .text(turn.stamp), "mine": placed(row)])

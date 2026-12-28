@@ -13,7 +13,7 @@ const claim = (id: string, mark: Claim['mark'], supports: Support[], more: Parti
 const [甲, 乙, 丙] = [item('x/1', '甲'), item('x/2', '乙'), item('x/3', '丙')];
 const topicOf = (claims: Claim[], more: Partial<Topic> = {}) =>
   ({
-    id: 'n1', name: '手冲', line: '一句总结', written: true, sources: [甲, 乙, 丙], voices: 3, claims, paragraphs: [], facets: [],
+    id: 'n1', name: '手冲', line: '一句总结', written: true, sources: [甲, 乙, 丙], voices: 3, claims, paragraphs: [], facets: [], uses: [{}],
     gaps: [{ id: 'g1', text: '还缺一样', why: '' }], related: [{}], history: [{}], editedFields: ['name'], trouble: '上回没写成', ...more,
   }) as unknown as Topic;
 /** 走到第几步：这一步动到的、页上有的几句各标什么 */
@@ -75,14 +75,14 @@ describe('这一步带来了什么', () => {
     ]);
   });
 
-  test('还没来的不在页上：左边只有走到这一步的收藏和人数，总结、待补充、更新记录最后才出来（防：第一步就看得到后面的话）', () => {
+  test('还没来的不在页上：左边只有走到这一步的收藏和人数，总结、相关资源、待补充、更新记录最后才出来（防：第一步就看得到后面的话）', () => {
     const steps = stepsOf(topic), page = (n: number) => stepAt(topic, steps, n).topic;
     expect([1, 2, 3].map((n) => [page(n).sources.length, page(n).voices])).toEqual([[1, 1], [2, 2], [3, 3]]);
     expect(page(1).claims.map((one) => one.supports.map((held) => held.item))).toEqual([['x/1'], ['x/1']]);
     expect(page(3).claims.flatMap((one) => one.checked)).toEqual([]);
     const early = page(3), whole = page(4);
-    expect([early.line, early.gaps, early.related, early.history, early.trouble]).toEqual([null, [], [], [], null]);
-    expect([whole.line, whole.gaps, whole.history, whole.claims]).toEqual([topic.line, topic.gaps, topic.history, topic.claims]);
+    expect([early.line, early.uses, early.gaps, early.related, early.history, early.trouble]).toEqual([null, [], [], [], [], null]);
+    expect([whole.line, whole.uses, whole.gaps, whole.history, whole.claims]).toEqual([topic.line, topic.uses, topic.gaps, topic.history, topic.claims]);
   });
 
   test('前几步要剪字，最后一步都到齐了、一个字不剪（防：整页看着少了一句）', () => {

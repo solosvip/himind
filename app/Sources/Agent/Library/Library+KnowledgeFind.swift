@@ -41,14 +41,26 @@ extension Library {
         try knowledge.findHits(topics: topics, claims: claims, entries: entries)
     }
 
+    /// 一个主题的一页，连它的「相关资源」。dimensions 是一段向量几个数；nil 是没开语义搜索
+    func knowledgePage(_ asked: String, dimensions: Int?) throws -> Knowledge.Topic {
+        var page = try knowledgeTopic(asked)
+        let all = try knowledge.useful(on: page)
+        let near = try dimensions.map { try knowledgeIndex.likeness(of: page.id, facets: page.facets.map(\.name), to: all.map(\.entry), dimensions: $0) }
+        page.rest.uses = try knowledge.uses(KnowledgeFinder.picked(all, near ?? [:]))
+        return page
+    }
+
     // MARK: 向量
 
     func knowledgeWaiting(_ limit: Int) throws -> [KnowledgeIndex.Waiting] {
         try knowledgeIndex.waiting(limit)
     }
 
+    /// 主题的头两段、条目的头一段算好了，「相关资源」可能就多出几样：开着主题页的窗口重取
     func storeKnowledgeVectors(_ computed: [(piece: KnowledgeIndex.Waiting, vector: Data)]) throws {
         try knowledgeIndex.store(computed)
+        let heads = try knowledgeIndex.things(computed.filter { $0.piece.seq < 2 }.map(\.piece.thing)).values.map(\.key)
+        changes.recordKnowledge(heads.filter { $0.kind != .claim }.map(\.id).sorted())
     }
 
     func knowledgeHasVectors() throws -> Bool {

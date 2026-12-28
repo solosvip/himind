@@ -128,5 +128,15 @@ extension CoreDatabase {
         "ALTER TABLE filing_judgements ADD COLUMN prompt TEXT;",
         // 提示词第 06 张：用户什么时候把它移到废纸篓的；不在里面的空着。不自动清
         "ALTER TABLE prompts ADD COLUMN trashed_at TEXT;",
+        // 知识库第 22 张：用户从一个主题的「相关资源」里移除的条目。条目还在知识库里，别的主题照旧列
+        """
+        CREATE TABLE kb_dropped (
+          topic TEXT NOT NULL REFERENCES kb_nodes(id),
+          entry TEXT NOT NULL REFERENCES kb_entries(id),
+          at TEXT NOT NULL,
+          PRIMARY KEY (topic, entry)
+        ) WITHOUT ROWID;
+        CREATE INDEX kb_dropped_by_entry ON kb_dropped(entry);
+        """,
     ]
 }

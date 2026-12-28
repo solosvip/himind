@@ -263,7 +263,7 @@ final class KnowledgeTurn {
         case .supports:
             for found in try database.rows("SELECT facet FROM kb_claims WHERE id = ?", [row["claim"] ?? .null]) { try topic(ofFacet: found[0].text).map(touch) }
             for found in try database.rows("SELECT entry FROM kb_sayings WHERE id = ?", [row["saying"] ?? .null]) { found[0].text.map(touch) }
-        case .paragraphs, .gaps: row["topic"]?.text.map(touch)
+        case .paragraphs, .gaps, .dropped: row["topic"]?.text.map(touch)
         case .related:
             row["a"]?.text.map(touch)
             row["b"]?.text.map(touch)

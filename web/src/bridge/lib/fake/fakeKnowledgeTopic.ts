@@ -5,6 +5,7 @@ import type { WireItem } from '../protocol';
 import { WHOLE } from './fakeKnowledgeWhole';
 import { entryAt, lookEntry, quotesAsked } from './fakeLibrary';
 import { DIRECTIONS } from './fakeLibraryWords';
+import { usesOf } from './fakeKnowledgeUses';
 
 export interface AskedTopic {
   id: string;
@@ -190,7 +191,7 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
     : [];
   const marks = { confirmed: 0, single: 0, disputed: 0, wrong: 0, opinion: 0 };
   for (const claim of claims) marks[claim.mark as keyof typeof marks]++;
-  const seed = Number(asked.id.slice(1));
+  const seed = Number(asked.id.slice(1)), uses = usesOf();
   return {
     id: asked.id,
     name: asked.name,
@@ -206,6 +207,8 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
     voices: sources.length,
     claims,
     paragraphs,
+    // 后台一个都没有时不写这一栏
+    ...(uses.length ? { uses } : {}),
     gaps: asked.written ? script.gaps.map((gap, i) => ({ id: `g000000000${i + 1}`, ...gap })) : [],
     related: asked.siblings.slice(0, 2).map((topic, i) => ({ topic, why: i ? '说的是同一套器具' : '水温那一段单独讲得更细', by: 'ai' })),
     history: asked.written

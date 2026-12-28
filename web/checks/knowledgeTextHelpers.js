@@ -28,14 +28,19 @@ window.__text = (() => {
     const s = getComputedStyle(node.parentElement);
     const size = parseFloat(s.fontSize);
     const upright = s.writingMode.startsWith('vertical');
+    // 全角括号靠外的半个字本来是空的，写着 data-wide 的拿负的外边距收掉了它（主题页的模板）：这半个不算字，收多了照样算压着
+    const spare = node.parentElement.matches('[data-wide]') ? Math.min(size / 2, -parseFloat(s.marginLeft)) : 0;
     const range = new Range();
     range.selectNodeContents(node);
-    return [...range.getClientRects()].filter((r) => r.width && r.height).map((r) => {
+    return [...range.getClientRects()].filter((r) => r.width && r.height).map((r, i, lines) => {
       const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
       const [w, h] = upright ? [size, r.height] : [r.width, size];
-      return { left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 };
+      const [front, back] = [i ? 0 : spare, i < lines.length - 1 ? 0 : spare];
+      return { left: x - w / 2 + front, right: x + w / 2 - back, top: y - h / 2, bottom: y + h / 2 };
     });
   };
+  /** 遮罩从上往下、末尾一截全透明的（没展开的模板），那一截多高：里面的字看不见 */
+  const clear = (mask) => parseFloat(/^linear-gradient\((?!to ).*rgba\(0, 0, 0, 0\) calc\(100% - ([\d.]+)px\)\)$/.exec(mask)?.[1] ?? 0);
   /** 会把里面的字切掉的一层：rolls 是能滚的，dots 是放不下写省略号的 */
   const cutOf = (el) => {
     const s = getComputedStyle(el);
@@ -49,7 +54,7 @@ window.__text = (() => {
       left: box.left + (dots ? parseFloat(s.paddingLeft) : 0),
       right: box.right - (dots ? parseFloat(s.paddingRight) : 0),
       top: box.top + (el.matches(LIDS) ? parseFloat(s.getPropertyValue('--kb-lid')) || 0 : 0),
-      bottom: box.bottom,
+      bottom: box.bottom - (rolls ? 0 : clear(s.maskImage)),
     };
   };
   const cutsOver = (el, root, known) => {
