@@ -1,15 +1,15 @@
-// 点了一句话，旁边摆出它的依据：从哪几条收藏来、原话、为什么这么标、查证过哪里。
+// 点了一句话，旁边摆出它的依据：先说为什么这么标，再是查过哪几处，最后是收藏里的原话、那句话差在哪。
 // 点哪一份的标题进知识库里那一份，点原话去那条收藏、落到那句话上。
 import type { ReactNode } from 'react';
-import type { Claim, Quote, SourceItem, Support } from '../../bridge';
+import type { Check, Claim, Quote, SourceItem, Support } from '../../bridge';
 import { Icon } from '../../icons';
 import { dateText, dayDate } from '../../shared';
 import { From } from './From';
 import { quoteText } from './quoteIn';
+import { host, ROLE_WORDS } from './sites';
 
 const RELATION = { same: null, adds: '补充', against: '相反' } as const;
-
-const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]!;
+const FAULTS = { missing: '有遗漏', wrong: '有误', outdated: '已过时' } as const;
 
 function Said({ quote, to }: { quote: Quote; to: ((quote: string) => void) | null }) {
   const text = quoteText(quote);
@@ -25,6 +25,30 @@ function Said({ quote, to }: { quote: Quote; to: ((quote: string) => void) | nul
       {quote.state === 'changed' && <small>原文已修改</small>}
       {quote.state === 'missing' && <small>原文中找不到此句</small>}
     </p>
+  );
+}
+
+/** 查过的几处：那一页怎么说的，叫什么、是出处还是第三方。都是同一天查的，日子只写在标题上 */
+function Checked({ checked, now, onOpenUrl }: { checked: readonly Check[]; now: Date; onOpenUrl(url: string): void }) {
+  const day = (one: Check) => dateText(dayDate(one.on), now);
+  const same = new Set(checked.map((one) => one.on)).size === 1;
+  return (
+    <>
+      <h4>{same ? `${day(checked[0]!)}查证` : '查证'}</h4>
+      <ul>
+        {/* 同一个网址会查出两三句，key 带上第几个 */}
+        {checked.map((one, i) => (
+          <li key={`${i} ${one.url}`}>
+            <p title={one.quote && one.quote !== one.says ? `原话：${one.quote}` : undefined}>{one.says}</p>
+            <button type="button" className="tp-from part-focus" title={one.url} onClick={() => onOpenUrl(one.url)}>
+              <Icon name="globe" size="sm" />
+              <span>{one.name ?? host(one.url)}</span>
+              <time>{[one.role && ROLE_WORDS[one.role], !same && day(one)].filter(Boolean).join(' · ')}</time>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -45,6 +69,8 @@ export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOp
     <>
       {head}
       {claim.editedFields.includes('text') && <p className="tp-why">{claim.text}</p>}
+      <p className="tp-why">{claim.why}</p>
+      {claim.checked.length > 0 && <Checked checked={claim.checked} now={now} onOpenUrl={onOpenUrl} />}
       {from > 0 && <h4>{`来自 ${from} 条收藏`}</h4>}
       {claim.supports.map((support: Support) => {
         const item = sources.get(support.item);
@@ -66,31 +92,17 @@ export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOp
             {support.quotes.map((quote, i) => (
               <Said key={i} quote={quote} to={to} />
             ))}
+            {support.fault && (
+              <p className="tp-fault">
+                <b>{FAULTS[support.fault]}</b>
+                {support.note}
+              </p>
+            )}
             {support.stake && <p className="tp-stake">{support.stake}</p>}
             {item && <From item={item} now={now} onOpen={(one) => onOpenItem(one, first)} />}
           </blockquote>
         );
       })}
-      <h4>依据</h4>
-      <p className="tp-why">{claim.why}</p>
-      {claim.checked.length > 0 && (
-        <>
-          <h4>查证</h4>
-          <ul>
-            {/* 同一个网址会查出两三句，key 带上第几个 */}
-            {claim.checked.map((one, i) => (
-              <li key={`${i} ${one.url}`}>
-                <p>{one.says}</p>
-                <button type="button" className="tp-from part-focus" title={one.url} onClick={() => onOpenUrl(one.url)}>
-                  <Icon name="globe" size="sm" />
-                  <span>{host(one.url)}</span>
-                  <time>{dateText(dayDate(one.on), now)}</time>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </>
   );
 }

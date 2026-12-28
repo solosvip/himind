@@ -10,7 +10,7 @@ import { sourceById } from '../../sources';
 import { LeafMark } from '../../strands';
 import { Drop } from './Drop';
 import { pickBranch } from './PlacePanel';
-import { byTopic, chains, dayOf, movable, titleOf } from './recent';
+import { broughtBy, byTopic, chains, dayOf, movable, titleOf } from './recent';
 import './recent.css';
 
 export interface RecentPageProps {
@@ -34,13 +34,14 @@ function focusOf(tree: KnowledgeTree, rows: readonly Update[], current: Update):
   return { id: current.id, lit: chains(tree.trunks, current), all, day: current.item ? dayOf(current.item.savedAt) : undefined };
 }
 
-/** 哪条收藏、哪天更新的；用户自己改的写「我改的」 */
+/** 谁带来的、哪天更新的 */
 function From({ update, now }: { update: Update; now: string }) {
   const source = update.item ? sourceById(update.item.source) : undefined;
+  const plain = update.entry ? 'doc' : 'checkCircle';
   return (
     <span className="kb-feed-from">
-      <Icon name={update.by === 'user' ? 'pencil' : (source?.icon ?? 'doc')} size="sm" />
-      <span>{update.by === 'user' ? '我改的' : update.item?.author || source?.name || 'AI 归入'}</span>
+      <Icon name={update.by === 'user' ? 'pencil' : (source?.icon ?? plain)} size="sm" />
+      <span>{broughtBy(update, source?.name)}</span>
       <time>{dateText(new Date(update.at), new Date(now))}</time>
     </span>
   );

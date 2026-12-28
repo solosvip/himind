@@ -73,6 +73,7 @@ import Testing
         "b70def1da13d93da8c501e1edbccdec4adfdf3e6924817ca8579cb502bc9f809",  // 第 62 步：正在重新整理的项目（v0.4.813）
         "411a8d31b936b951996d953729dde79ec9948b581d8a83d81882ddd9df19285f",  // 第 63 步：停用的分类、跟着星标收的什么时候收好（v0.4.814）
         "d49e81ff37c8bdf152f44b1ace29b1d075c422e6d05b83affd774667cdbfb25f",  // 第 64 步：不给其他 AI 看的收藏（v0.4.823）
+        "005d50e2f2a21fdd9e87722d802f10d62572c9b1c84d286f1ba2a8d65d84a022",  // 第 65 步：收藏里原来那句差在哪、整条能信多少（v0.4.829）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

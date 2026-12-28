@@ -1,6 +1,6 @@
 // 一个主题那一页：左边是它从哪几条收藏来，中间是正文，点哪句，旁边摆出哪句的依据。
 // 窗口宽三栏（很宽、平常、挤一挤三档尺寸）；窄一档来源挪到题目下面；再窄依据也放到段落下面。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { AskBox, inks, useSize } from '../../knowledge-tree';
@@ -15,6 +15,7 @@ import { nearbyOf } from './nearby';
 import { planTopic } from './plan';
 import { Proof } from './Proof';
 import { quoteIn } from './quoteIn';
+import { ROLE_WORDS, sitesOf, type Site } from './sites';
 import { threadStart } from './thread';
 import { Trouble } from './Trouble';
 import { vineScene, type VineSource } from './vine';
@@ -45,7 +46,12 @@ interface TopicViewProps {
   onOpenUrl(url: string): void;
 }
 
-const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]!;
+/** 左边列查证翻过的几处：出处、第三方；以前查的没记是哪种，另放一组 */
+const SITE_GROUPS = [
+  ['origin', ROLE_WORDS.origin],
+  ['third', ROLE_WORDS.third],
+  [null, '查证来源'],
+] as const;
 
 export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEntry, onOpenUrl }: TopicViewProps) {
   const run = useChange(shell);
@@ -66,7 +72,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
   const picked = chosen && plan.byId.has(chosen) ? chosen : plan.first;
   const today = useMemo(() => new Date(now), [now]);
   const sources = useMemo(() => new Map(topic.sources.map((item) => [item.key, item])), [topic]);
-  const sites = useMemo(() => [...new Set(topic.claims.flatMap((claim) => claim.checked.map((one) => host(one.url))))], [topic]);
+  const sites = useMemo(() => sitesOf(topic.claims), [topic]);
 
   const scroller = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -120,10 +126,10 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
           const key = element.getAttribute('data-src')!;
           const rect = at(element);
           const site = element.hasAttribute('data-site');
-          const talks = (one: Claim) => (site ? one.checked.some((seen) => host(seen.url) === key) : one.supports.some((held) => held.item === key));
+          const talks = (one: Claim) => (site ? sites.of(one).includes(key) : one.supports.some((held) => held.item === key));
           return { key, x: rect.right, y: rect.y + rect.height / 2, site, facets: [...new Set(topic.claims.filter(talks).map((one) => one.facet))] };
         });
-        const lit = new Set([...(claim?.supports.map((one) => one.item) ?? []), ...(claim?.checked.map((one) => host(one.url)) ?? [])]);
+        const lit = new Set([...(claim?.supports.map((one) => one.item) ?? []), ...sites.of(claim)]);
         const colors = inks();
         const scene = vineScene(rows, facets, artBox.x, lit, claim?.facet ?? null, {
           line: colors.ink,
@@ -173,12 +179,14 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
       watch.disconnect();
       gone();
     };
-  }, [topic, plan, picked, columns, size]);
+  }, [topic, plan, sites, picked, columns, size]);
 
-  // 选中那句牵到的几条收藏、几个网站：左边跟着亮
+  // 选中那句牵到的几条收藏、查过的几处：左边跟着亮
   const said = picked ? plan.byId.get(picked) : undefined;
   const fromItems = new Set(said?.supports.map((one) => one.item));
-  const fromSites = new Set(said?.checked.map((one) => host(one.url)));
+  const fromSites = new Set(sites.of(said));
+  // 一处翻过好几页的：开选中那句查的那一页
+  const pageOf = (site: Site) => said?.checked.find((one) => site.urls.includes(one.url))?.url ?? site.urls[0]!;
   // 来源那一行点进去：标选中那句在这条收藏里的原话
   const openSource = (item: SourceItem) => onOpenItem(item, quoteIn([said, ...topic.claims], item.key));
   const list = (
@@ -191,21 +199,26 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
           </li>
         ))}
       </ol>
-      {sites.length > 0 && (
-        <>
-          <h4>{`查证来源 ${sites.length} 处`}</h4>
-          <ol>
-            {sites.map((site) => (
-              <li key={site} data-src={site} data-site="" data-on={fromSites.has(site) || undefined}>
-                <div className="tp-from">
-                  <Icon name="globe" size="sm" />
-                  <span>{site}</span>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
+      {SITE_GROUPS.map(([role, name]) => {
+        const rows = sites.all.filter((site) => site.role === role);
+        return (
+          rows.length > 0 && (
+            <Fragment key={name}>
+              <h4>{`${name} ${rows.length} 处`}</h4>
+              <ol>
+                {rows.map((site) => (
+                  <li key={site.key} data-src={site.key} data-site="" data-on={fromSites.has(site.key) || undefined}>
+                    <button type="button" className="tp-from part-focus" title={pageOf(site)} onClick={() => onOpenUrl(pageOf(site))}>
+                      <Icon name="globe" size="sm" />
+                      <span>{site.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </Fragment>
+          )
+        );
+      })}
     </>
   );
   const panel = (claim: Claim) => {

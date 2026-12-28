@@ -174,7 +174,7 @@ import Testing
     static func randomStep(_ ids: [String: [String]], _ number: Int, _ luck: inout Seeded) -> Knowledge.Settle.Step {
         func one(_ kinds: String...) -> String? { kinds.flatMap { ids[$0] ?? [] }.randomElement(using: &luck) }
         let text = "AI 第\(number)回写的"
-        switch Int.random(in: 0..<9, using: &luck) {
+        switch Int.random(in: 0..<11, using: &luck) {
         case 0: return .init(op: .claim, facet: one("facet"), said: one("saying"), text: text, kind: .fact)
         case 1: return .init(op: .support, claim: one("claim"), said: one("saying"), relation: .adds)
         case 2: return .init(op: .check, claim: one("claim"), text: text, mark: .confirmed, why: "查过了", checked: [])
@@ -183,6 +183,8 @@ import Testing
         case 5: return .init(op: .move, facet: one("facet"), claim: one("claim"))
         case 6: return .init(op: .topic, to: one("trunk", "branch"), name: text)
         case 7: return .init(op: .gap, topic: one("topic"), text: text, why: "")
+        case 8: return .init(op: .remark, said: one("saying"), fault: Bool.random(using: &luck) ? .missing : nil, why: text)
+        case 9: return .init(op: .review, text: text, why: "几句都查过了")
         default: return .init(op: .wait, claims: one("saying").map { [$0] }, name: text, why: "放不准")
         }
     }

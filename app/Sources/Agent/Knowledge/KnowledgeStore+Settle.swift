@@ -8,7 +8,7 @@ extension KnowledgeStore {
         let writes = settle.entry == nil
         let turn = try turn(.ai, at: at, entry: settle.entry, model: settle.model, writes: writes) { turn in
             if let entry = settle.entry, try turn.row(.entries, entry) == nil { throw Rejection(status: 404, message: "没有这个条目：\(entry)") }
-            let work = KnowledgeSettling(turn, writes: writes)
+            let work = KnowledgeSettling(turn, entry: settle.entry)
             for (index, step) in settle.ops.enumerated() {
                 do { try work.run(step) } catch let refusal as KnowledgeTurn.Declined {
                     reply.refused.append(.init(at: index, why: refusal.why))
@@ -75,8 +75,9 @@ final class KnowledgeSettling {
     typealias Step = Knowledge.Settle.Step
 
     private let turn: KnowledgeTurn
-    /// 照树上的说法写正文的一回
-    private let writes: Bool
+    /// 归的是哪个条目；没有的是照树上的说法写正文的一回
+    private let entry: String?
+    private var writes: Bool { entry == nil }
     private(set) var made: [String: String] = [:]
     /// 没做成的几步起的名
     private var missing: Set<String> = []
@@ -92,7 +93,7 @@ final class KnowledgeSettling {
     /// 重写以前引着的几句：换了字以后哪一段都没引的，重新轮到写
     private var left: Set<String> = []
 
-    init(_ turn: KnowledgeTurn, writes: Bool = false) { (self.turn, self.writes) = (turn, writes) }
+    init(_ turn: KnowledgeTurn, entry: String?) { (self.turn, self.entry) = (turn, entry) }
 
     func run(_ step: Step) throws {
         try turn.database.execute("SAVEPOINT step")
@@ -159,6 +160,17 @@ final class KnowledgeSettling {
         case .claim: return try claim(step)
         case .support: return try support(step)
         case .check: return try check(step)
+        case .remark:
+            let said = try turn.saying(step.said).id
+            // 要放上树的那一步没做成（用户刚把那一句删了）：这一笔也不记
+            guard try turn.row(.supports, said) != nil else { throw KnowledgeTurn.Declined(why: "这句说法没有归入知识树") }
+            try turn.update(.supports, said, ["fault": step.fault.map { .text($0.rawValue) } ?? .null,
+                                              "note": step.fault == nil ? .null : .text(step.why ?? "")])
+            return said
+        case .review:
+            guard let entry else { throw Rejection(status: 400, message: "没说是哪个条目的总评") }
+            try turn.update(.entries, entry, ["verdict": .text(Self.unmarked(try text(step.text))), "verdict_why": .text(step.why ?? "")])
+            return entry
         case .write: return try write(step)
         case .unused:
             let claim = try turn.claim(try real(step.claim))

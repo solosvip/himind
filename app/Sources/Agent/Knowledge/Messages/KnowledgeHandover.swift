@@ -97,6 +97,10 @@ extension Knowledge {
                 case support
                 /// 查证过了，换标记：claim、mark、why、checked。大意对、数旧了的带上 text，把字改准
                 case check
+                /// 收藏里原来那句和查到的差在哪：said、fault、why。没写 fault 的是对得上了，以前记的去掉
+                case remark
+                /// 这个条目的总评，能信多少：text 是短短一句，why 是一两句话
+                case review
                 /// 写一面的那一段（有了就重写）：facet、text。引到的几句记成写进正文了
                 case write
                 /// 一句没写进正文：claim、why
@@ -139,6 +143,7 @@ extension Knowledge {
             var kind: Kind?
             var mark: Mark?
             var relation: Relation?
+            var fault: Fault?
             var why: String?
             var checked: [Check]?
             var takes: String?

@@ -52,6 +52,17 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
     for (const claim of read.claims) for (const support of claim.supports) expect(sources).toContain(support.item);
   });
 
+  it('主题页：查过的写着是出处还是第三方、叫什么；原来那句差在哪；每条收藏能信多少。以前查的没有这几样，照样读得懂', () => {
+    const read = topic(topicSample)!;
+    const checked = read.claims.flatMap((claim) => claim.checked);
+    expect(checked.map((one) => [one.role, one.name])).toEqual([['third', '冲煮协会'], [null, null], ['origin', '味道手册'], ['origin', '味道手册']]);
+    const faults = read.claims.flatMap((claim) => claim.supports).filter((one) => one.fault);
+    expect(faults.map((one) => [one.fault, one.note])).toEqual([['missing', '只试了浅烘的豆子，深烘的没试'], ['wrong', '盐压的是苦味，去不了酸']]);
+    expect(read.verdicts.map((one) => [one.item, one.text])).toEqual([['youtube/sample00001', '大体可信'], ['xhs/6900000000000000000000a1', '别照做']]);
+    const { verdicts: _verdicts, ...old } = topicSample;
+    expect(topic(old)!.verdicts).toEqual([]);
+  });
+
   it('在知识库里找：找到的、模型还没起好先回的、只按字找的，三种都读得懂', () => {
     const read = found(findSample.found)!;
     expect(read.topics.map((one) => [one.name, one.line])).toEqual([['手冲发酸怎么调', '先磨细，再提水温，一次只动一样'], ['闷蒸要不要做', null]]);

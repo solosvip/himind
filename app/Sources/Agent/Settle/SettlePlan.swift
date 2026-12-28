@@ -46,12 +46,21 @@ struct SettlePlan: Sendable, Equatable {
 
     /// 查证给一句定的
     struct Verdict: Sendable, Equatable {
+        /// 收藏里原来那句差在哪。没写 fault 的是对得上了，以前记的去掉
+        struct Remark: Sendable, Equatable {
+            /// 条目里那一句的号
+            var said: String
+            var fault: Knowledge.Fault?
+            var note = ""
+        }
+
         /// 没有的是没查
         var mark: Knowledge.Mark?
         var why: String
         /// 改准、改对以后的那句
         var text: String?
         var checked: [Knowledge.Check] = []
+        var remarks: [Remark] = []
     }
 
     var topics: [NewTopic] = []
@@ -72,8 +81,8 @@ struct SettleSteps {
     private var topics: [String: String] = [:]
     private var facets: [SettlePlan.Spot: String] = [:]
 
-    /// fresh 照 plan.fresh 里第几句，old 照树上那句的号
-    init(_ plan: SettlePlan, fresh: [Int: SettlePlan.Verdict] = [:], old: [String: SettlePlan.Verdict] = [:]) {
+    /// fresh 照 plan.fresh 里第几句，old 照树上那句的号；review 是这个条目的总评
+    init(_ plan: SettlePlan, fresh: [Int: SettlePlan.Verdict] = [:], old: [String: SettlePlan.Verdict] = [:], review: VerifyAnswer.Review? = nil) {
         for topic in plan.topics { open(topic) }
         for (index, one) in plan.fresh.enumerated() { plant(one, fresh[index]) }
         var held: Set<String> = []
@@ -84,6 +93,7 @@ struct SettleSteps {
             for other in topic.related { steps.append(Step(op: .relate, topics: [real(.new(topic.code)), real(other.topic)], why: other.why)) }
         }
         steps += plan.rest
+        if let review { steps.append(Step(op: .review, text: review.text, why: review.why)) }
     }
 
     private mutating func ref() -> String {
@@ -134,7 +144,13 @@ struct SettleSteps {
         let wrong = mark == .wrong
         steps.append(Step(op: .claim, facet: facet, said: one.said.id, text: wrong ? nil : verdict.text, mark: mark, why: verdict.why,
                           checked: verdict.checked))
+        remark(verdict)
         if wrong { right(verdict, one.said.kind, in: facet) }
+    }
+
+    /// 收藏里原来的几句差在哪：等它们都放上树了再记
+    private mutating func remark(_ verdict: SettlePlan.Verdict) {
+        for one in verdict.remarks { steps.append(Step(op: .remark, said: one.said, fault: one.fault, why: one.fault == nil ? nil : one.note)) }
     }
 
     /// 改对的那一句：没有哪条收藏这么说，出处是查到的那几处。said 是正好这么说的那一句
@@ -152,6 +168,7 @@ struct SettleSteps {
         guard let verdict, let mark = verdict.mark else { return }
         steps.append(Step(op: .check, claim: claim.id, text: wrong ? nil : verdict.text, mark: mark, why: verdict.why, checked: verdict.checked))
         if wrong { self.right(verdict, claim.kind, in: claim.facet, said: right?.said.id) }
+        remark(verdict)
     }
 
     /// 两句是不是一个意思：数都在里头，字也重了一多半。拿不准的不算：宁可不写「这条收藏这么说」，不写错

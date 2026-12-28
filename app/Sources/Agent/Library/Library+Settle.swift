@@ -28,7 +28,7 @@ extension Library {
             topics[topic] = page
             guard let there = page.claims.first(where: { $0.id == claim.id }) else { continue }
             let items = Dictionary(page.sources.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
-            let old = there.supports.filter { $0.removed != true }.compactMap { one in items[one.item].map { (one.relation, source(one, $0, &days)) } }
+            let old = there.supports.filter { $0.removed != true }.compactMap { one in items[one.item].map { (one.relation, judged(one, $0, &days)) } }
             let new = holds.map { ($0.relation, source($0.said, entry.item, entry.stake, &days)) }, known = Set(old.map(\.1.voice))
             // 标着别的记号的，又来一处这么说，改不了什么
             guard holds.contains(where: { $0.relation != .same }) || (claim.mark == .single && new.contains { !known.contains($0.1.voice) }) else { continue }
@@ -40,11 +40,20 @@ extension Library {
     }
 
     private func source(_ said: Knowledge.Pending.Said, _ item: Knowledge.Item, _ stake: String?, _ days: inout [String: String]) -> SettleSource {
-        source(item, said.text, said.quotes, said.from, said.who, stake, &days)
+        var source = source(item, said.text, said.quotes, said.from, said.who, stake, &days)
+        source.said = said.id
+        return source
     }
 
     private func source(_ one: Knowledge.Support, _ item: Knowledge.Item, _ days: inout [String: String]) -> SettleSource {
         source(item, one.text, one.quotes.map { $0.now ?? $0.text }, one.from, one.who, one.stake, &days)
+    }
+
+    /// 树上的老句子再查一回：带上上回查出来他那句差在哪
+    private func judged(_ one: Knowledge.Support, _ item: Knowledge.Item, _ days: inout [String: String]) -> SettleSource {
+        var source = source(one, item, &days)
+        (source.said, source.fault, source.note) = (one.claim, one.fault, one.note)
+        return source
     }
 
     /// 撑着一句话的一处。哪天发的只有原件里有，同一条收藏只读一回

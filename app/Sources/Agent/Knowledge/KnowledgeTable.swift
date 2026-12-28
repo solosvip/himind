@@ -29,12 +29,12 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         switch self {
         case .entries:
             ["id", "item", "direction", "position", "title", "summary", "stake", "fields", "body", "media", "quotes", "direction_version", "model",
-             "made_at", "updated_at", "starred", "mine", "aside_at", "removed_at"]
+             "made_at", "updated_at", "starred", "mine", "aside_at", "removed_at", "verdict", "verdict_why"]
         case .sayings: ["id", "entry", "position", "text", "kind", "origin", "who", "quotes", "state", "waiting", "why"]
         case .nodes:
             ["id", "kind", "parent", "position", "name", "line", "takes", "excludes", "starred", "mine", "created_at", "updated_at", "gone_at", "gone_to"]
         case .claims: ["id", "facet", "position", "text", "kind", "mark", "why", "checked", "mine", "updated_at", "gone_at", "unused"]
-        case .supports: ["saying", "claim", "relation", "at"]
+        case .supports: ["saying", "claim", "relation", "at", "fault", "note"]
         case .paragraphs: ["id", "topic", "facet", "position", "text", "mine", "stale", "updated_at", "gone_at"]
         case .gaps: ["id", "topic", "position", "text", "why", "filled_at"]
         case .related: ["a", "b", "why", "hand"]
@@ -46,7 +46,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
     /// 跟着别的事变的几栏：后来动过不算「又改过」，退回时不拦着，也不报
     var quiet: Set<String> {
         switch self {
-        case .entries: ["item", "position", "quotes", "updated_at"]
+        case .entries: ["item", "position", "quotes", "updated_at", "verdict", "verdict_why"]
         case .sayings: ["position", "quotes"]
         case .nodes: ["position", "updated_at"]
         case .claims: ["position", "updated_at", "unused"]
@@ -54,9 +54,13 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .gaps: ["position"]
         case .directions: ["position"]
         case .waiting: ["added_at"]
-        case .supports, .related: []
+        case .supports: Self.remarks
+        case .related: []
         }
     }
+
+    /// kb_supports 里原来那句差在哪：别的收藏来了、又查一回，会跟着变
+    static let remarks: Set<String> = ["fault", "note"]
 
     /// 有 mine 一栏：用户改的单独放
     var ownable: Bool { columns.contains("mine") }

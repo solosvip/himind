@@ -46,7 +46,8 @@ test('还没写成正文：说法全列出来（防：新主题点开一片空�
 });
 
 test('「仅一处来源」：收藏里只有一个人说过、上网也没查到别处才写（防：旁边写着「已证实 4」，页头还说只有一处）', () => {
-  const said = (...checked: string[]) => ({ ...claim('s1', 'f1'), checked: checked.map((url) => ({ url, says: '编的', on: '2026-12-24' })) });
+  const seen = (url: string) => ({ url, says: '编的', quote: null, on: '2026-12-24', role: null, name: null });
+  const said = (...checked: string[]) => ({ ...claim('s1', 'f1'), checked: checked.map(seen) });
   expect(oneSource({ voices: 1, claims: [said(), said()] })).toBe(true);
   expect(oneSource({ voices: 1, claims: [said(), said('https://example.org/a')] })).toBe(false);
   expect(oneSource({ voices: 2, claims: [said()] })).toBe(false);
