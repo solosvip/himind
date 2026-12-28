@@ -25,6 +25,8 @@ export interface UnfoldActs {
 export interface UnfoldProps extends UnfoldActs {
   prompt: Prompt;
   fills: Fills | undefined;
+  /** 搜的词：全文里标黄 */
+  terms: readonly string[];
   /** 正看着第几张；视频是从第几秒起 */
   face: number;
   /** 墙多宽、工具栏下面露着多高 */

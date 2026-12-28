@@ -44,6 +44,7 @@
   --type-prompt-name: 600 21px/30px var(--font-sans); /* 文字那一类：左边一列题目 */
   --type-prompt-lead: 600 30px/42px var(--font-sans); /* 文字那一类：右边最上面，说它做什么的那一句 */
   --type-prompt-read: 400 16px/29px var(--font-sans); /* 文字那一类：右边的全文 */
+  --type-prompt-code: 400 13px/22px var(--font-mono); /* 右边的全文是代码、JSON 时 */
   --prompt-name-w: 344px; /* 左边那一列多宽 */
   --prompt-name-drop: 1px; /* 左边那一列往下让多少：头一个题目和右边那一句底线齐 */
   --prompt-read-gap: 48px; /* 两栏之间 */
@@ -87,4 +88,14 @@
   --prompt-name-w: 236px;
   --prompt-name-drop: -7px;
   --prompt-read-gap: 32px;
+}
+
+/* 提示词页这一栏极窄：620 以下：照旧左右两栏，字再小一号 */
+.prompts-page[data-size='tiny'] {
+  --type-prompt-name: 600 17px/25px var(--font-sans);
+  --type-prompt-lead: 600 18px/27px var(--font-sans);
+  --type-prompt-read: 400 15px/26px var(--font-sans);
+  --prompt-name-w: 36%;
+  --prompt-name-drop: -6px;
+  --prompt-read-gap: 20px;
 }

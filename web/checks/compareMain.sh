@@ -132,7 +132,7 @@ projects_there="$win_ready && !!document.querySelector(\".sb-nav [data-source=gi
 projects_ready='document.querySelectorAll(".list-pane .project-name").length > 4 && [...document.images].every((i) => i.complete)'
 project_open="$open_projects;;document.querySelectorAll(\".list-pane .note-card\")[1].click()"
 project_there='!!document.querySelector(".detail-pane .project-readme .md-body") && [...document.images].every((i) => i.complete)'
-# 「提示词」那一页（提示词第 02、03 张）：一条都没有、只有三张、分了组的墙；图都画出来、画面都落着
+# 「提示词」那一页（提示词第 02～04 张）：一条都没有、只有三张、分了组的墙；图都画出来、画面都落着
 open_prompts='document.querySelector(".sb-nav [data-prompts]").click()'
 prompts_there="$win_ready && !!document.querySelector(\".sb-nav [data-prompts]\")"
 prompts_ready='document.querySelectorAll(".prompt-wall [data-cell] img").length > 2 && [...document.images].every((i) => i.complete)'
@@ -147,12 +147,18 @@ film_open='fetch(new URL("../pages/film.webm", location.href)).then((r) => r.blo
     const v = document.querySelector(".prompt-unfold video"), t = document.querySelector(".prompt-track");
     if (!(v && v.src.startsWith("blob:") && v.readyState > 1)) return Date.now() - from < 15000 && setTimeout(stop, 50);
     const key = (name) => t.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+    // 画出来的是第几秒那一帧：跳到了，画面还会停在前一帧一小会儿
+    const drawn = (_, { mediaTime }) => { window.__drawn = mediaTime; v.requestVideoFrameCallback(drawn); };
+    v.requestVideoFrameCallback(drawn);
     v.pause(); key("Home"); for (let n = 0; n < 12; n++) key("ArrowRight");
   };
   stop();
 })'
 film_stopped='document.querySelector(".prompt-play-clock")?.textContent === "0:12 / 0:30" && document.querySelector(".prompt-screen").dataset.phase === "ready"
-  && !document.querySelector(".prompt-unfold video").seeking && document.querySelector(".prompt-unfold video").currentTime === 12'
+  && document.querySelector(".prompt-unfold video").currentTime === 12 && Math.abs(window.__drawn - 12) < 0.1'
+# 文字那一类：空着的、只有几条的、分了组的
+open_texts="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=text]').click()"
+texts_ready='!!document.querySelector(".prompt-read .prompt-text")'
 xhs_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=xhs]\")"
 note_ready='!!document.querySelector(".note-detail .note-cmts") && document.querySelectorAll(".note-card").length > 1 && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
 # Reddit 帖子的详情（Reddit这条线第 02 张）：等原帖、评论画出来，图都下好；main 上 Reddit 点开还是 AI 的阅读页，等阅读页各段也算。
@@ -234,6 +240,9 @@ shot_scenes=(
   "窗口-提示词视频|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films|$films_ready"
   "窗口-提示词视频指着|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films;;mouse 700,240;;mouse 703,240|$film_pointed"
   "窗口-提示词视频展开|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films;;$film_open|$film_stopped"
+  "窗口-提示词文字空着|1440x900|index.html?prompts=0|$prompts_there|$open_texts|!!document.querySelector(\".prompt-blank-desk\")"
+  "窗口-提示词文字几条|1440x900|index.html?prompts=0&texts=7|$prompts_there|$open_texts|$texts_ready"
+  "窗口-提示词文字|1440x900|index.html?prompts=0&texts=30|$prompts_there|$open_texts|$texts_ready"
   "窗口-GitHub|1440x900|index.html?sources=all&projects=48|$projects_there|$open_projects|$projects_ready"
   "窗口-GitHub点开|1440x1300|index.html?sources=all&projects=48|$projects_there|$project_open|$project_there"
   "窗口-GitHub放大读|1440x1300|index.html?sources=all&projects=48|$projects_there|$project_open;;$full_key|$project_there && !!document.querySelector(\".toc-side\")"

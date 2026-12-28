@@ -1,0 +1,98 @@
+/* 文字那一类：左边一列题目，右边读正指着的那条。整块多宽是算好写死的：收放侧栏时这一栏正在变宽，跟着变的话字会一直重排 */
+.prompt-desk {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--prompt-name-w) minmax(0, 1fr);
+  column-gap: var(--prompt-read-gap);
+  align-items: start;
+}
+/* 底下的空留在左边这一列里面：滚到最底，右边那一栏也不会被顶上去 */
+.prompts-page:has(.prompt-desk) { padding-bottom: 0; }
+.prompt-names { margin-top: var(--prompt-name-drop); padding-bottom: calc(3 * var(--sp-48)); }
+.prompt-names > section + section { margin-top: var(--sp-32); }
+.prompt-names-shelf {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-8);
+  margin: 0 0 var(--sp-6);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+}
+.prompt-names-shelf > span { font-variant-numeric: tabular-nums; }
+
+/* 一条题目占满这一列，一条挨着一条：指着哪儿都是指着其中一条 */
+.prompt-name {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: var(--sp-8) var(--sp-16) var(--sp-8) 0;
+  border: 0;
+  background: none;
+  font: var(--type-prompt-name);
+  color: var(--c-icon);
+  text-align: left;
+  cursor: default;
+  transition: color var(--dur-tick);
+}
+.prompts-page:is([data-size='slim'], [data-size='tiny']) .prompt-name { padding-right: 0; }
+.prompt-name[data-on] { color: var(--c-text); }
+.prompt-name[data-coming] { font-weight: 400; color: var(--c-text-2); }
+.prompt-name > span { position: relative; display: inline-block; }
+.prompt-name:focus-visible { outline: none; }
+.prompt-name:focus-visible > span { border-radius: var(--r-xs); outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-2); }
+
+/* 复制的小图标跟在题目最后一行后面，指着这一条才出来；它不占题目的地方，题目不因为它折行 */
+.prompt-name-copy {
+  position: absolute;
+  bottom: 0;
+  left: 100%;
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  margin-left: var(--sp-8);
+  opacity: 0;
+  white-space: nowrap;
+  transition: opacity var(--dur-fast);
+}
+.prompt-name:is(:hover, :focus-visible, [data-said]) .prompt-name-copy { opacity: 1; }
+
+/* 右边那一栏：停在工具栏下面，最高到窗口底（deskScroll.ts 跟着滚动写 max-height），全文在里面滚。
+   大字固定占两行高，出处只占一行：换来换去，按钮和全文都不上下跳 */
+.prompt-read { position: sticky; top: var(--sp-24); display: flex; flex-direction: column; min-width: 0; }
+.prompt-desk[data-shelved] .prompt-read { margin-top: var(--sp-24); }
+.prompt-lead {
+  flex: none;
+  max-width: 21.8em;
+  margin: 0;
+  font: var(--type-prompt-lead);
+  text-wrap: balance;
+}
+.prompt-chunk { white-space: nowrap; }
+.prompt-lead,
+.prompt-read > .prompt-box { animation: prompt-in var(--dur-fast) backwards; }
+
+.prompt-read > .prompt-meta { flex-wrap: nowrap; margin-block: var(--sp-12) var(--sp-16); }
+.prompt-read > .prompt-meta > span { flex: none; }
+.prompt-read > .prompt-meta > span:has(.prompt-from) { flex: 0 1 auto; min-width: 0; }
+.prompt-read > .prompt-meta .prompt-from { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+.prompt-read > .prompt-acts { padding-bottom: var(--sp-24); }
+.prompt-read > .prompt-acts > .row-button { margin-left: var(--sp-4); }
+/* 这一栏最窄只有两百来宽：按钮写短、收紧，标星还是排得进同一行，全文不会忽高忽低 */
+.prompts-page[data-size='tiny'] .prompt-read > .prompt-acts { gap: var(--sp-4); }
+.prompts-page[data-size='tiny'] .prompt-read > .prompt-acts > .button { padding-inline: var(--sp-12); }
+.prompts-page[data-size='tiny'] .prompt-read > .prompt-acts > .row-button { margin-left: 0; }
+.prompts-page[data-size='tiny'] .prompt-read .prompt-copy > span:last-child { min-width: 3em; }
+.prompts-page[data-size='tiny'] .prompt-read .prompt-copy > span > span { display: none; }
+
+.prompt-read > .prompt-box {
+  flex: 0 1 auto;
+  max-width: calc(var(--prompt-read-w) + var(--sp-24));
+  padding-right: var(--sp-24);
+}
+/* 有字没露完时才自己接住滚轮：短的一条上面滚，照样是滚左边那一列 */
+.prompt-read > .prompt-box[tabindex] { overscroll-behavior: contain; }
+/* 键盘停到全文上：字框的上下两头会淡掉，圈画在外面这一整栏上 */
+.prompt-read > .prompt-box:focus-visible { outline: none; }
+.prompt-read:has(> .prompt-box:focus-visible) { border-radius: var(--r-xs); outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-12); }
+.prompt-read .prompt-text { font: var(--type-prompt-read); }
+.prompt-read .prompt-text[data-code] { font: var(--type-prompt-code); }

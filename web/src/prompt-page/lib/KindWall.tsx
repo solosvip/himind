@@ -17,6 +17,8 @@ export interface WallControls {
   toShelf(key: ShelfKey | null, jump: boolean): void;
   /** 没有展开着的回 false */
   step(by: 1 | -1): boolean;
+  /** ↑ ↓：文字那一类也是换一条；墙不接，回 false，照旧滚页面 */
+  move(by: 1 | -1): boolean;
   copy(): boolean;
   /** 展开着的这条放、停；没有能放的回 false */
   play(): boolean;
@@ -80,7 +82,8 @@ interface KindLook {
 
 const keyOf = (id: number) => `p${id}`, comingKey = (item: number) => `c${item}`;
 
-function groupsOf(shelves: readonly Shelf[], coming: readonly ComingItem[]): WallGroup<Entry>[] {
+/** 分好组的，和正在来的摆在一起 */
+export function groupsOf(shelves: readonly Shelf[], coming: readonly ComingItem[]): WallGroup<Entry>[] {
   const groups = shelves.map(({ key, name, prompts }) => ({
     key, name, count: prompts.length, entries: prompts.map((prompt): Entry => ({ key: keyOf(prompt.id), prompt, coming: null })),
   }));
@@ -129,6 +132,7 @@ export function KindWall({ label, gap, arrange, renderCell, renderComing, render
     toShelf: (key, jump) => wall.current?.toShelf(key, jump),
     moved: () => wall.current?.moved(),
     step: (by) => latest.current.step(by),
+    move: () => false,
     play: () => latest.current.open !== null && (latest.current.play?.() ?? false),
     copy() {
       if (latest.current.open === null || !copyNow.current) return false;
@@ -146,7 +150,7 @@ export function KindWall({ label, gap, arrange, renderCell, renderComing, render
     const prompt = entries.get(key)?.prompt;
     if (!prompt) return null;
     return renderPanel({
-      ...acts, prompt, face, width, state, view: high, copyRef: copyNow, fills: view.fills.get(prompt.id),
+      ...acts, prompt, face, width, state, terms, view: high, copyRef: copyNow, fills: view.fills.get(prompt.id),
       onFill: (one, raw, to) => store.fill(one.id, raw, to), onUnfill: (one) => store.unfill(one.id), onClose: () => store.set({ open: null }),
     });
   };
