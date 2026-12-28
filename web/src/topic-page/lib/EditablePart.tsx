@@ -44,7 +44,7 @@ export function EditablePart({ part, topic, run, children }: { part: Part; topic
     );
   if (mine?.kind === 'paragraph') {
     return (
-      <div className="tp-part" data-facet={part.facet ?? undefined}>
+      <div className="tp-part">
         <Editor
           value={mine.draft ?? draft.text}
           label="这一段的内容"

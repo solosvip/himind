@@ -1,0 +1,198 @@
+/* 主题页正文里的几样东西：节、叶子枝、几格、表、榜、两栏清单、有争议的一件、能复制的一段。
+   中间那一栏（tp-art）不到 500、不到 400 时怎么折，写在最后。 */
+
+/* ————— 节：没有节题的（要点、自己添在最前面的）离上面近一点 ————— */
+.tp-sec { margin-top: var(--kb-s30); }
+.tp-sec > h2 { margin-bottom: var(--kb-s10); }
+.tp-lead .tp-say { font-weight: 900; }
+.tp-lead .tp-mkb { margin-right: 0; }
+
+/* 句末叶子旁边那个小数：几条收藏都说到 */
+.tp-mkb { white-space: nowrap; }
+.tp-many {
+  position: relative; top: calc(-1 * var(--kb-s5)); margin-left: var(--kb-leaf-gap); font: var(--type-kb-many); font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+.tp-mkb[data-mark='confirmed'] .tp-many { color: var(--c-kb-green-text); }
+/* 前面没有字的（代码块旁边那片），点中了底色垫在叶子自己底下 */
+.tp-mkb[data-claim][aria-pressed='true'] { background: var(--c-kb-mark); box-shadow: 0 0 0 3px var(--c-kb-mark); }
+
+/* 写着名字的那几个字：整块点得着的一格、一行、一件争议，底色只垫在它底下 */
+[data-pick] { cursor: pointer; }
+.tp-held { border-radius: var(--r-xs); transition: background-color var(--dur-fast); }
+:is(.tp-cell[data-pick]:hover, .tp-clash[data-pick]:hover > header, .tp-th[data-pick]:hover) .tp-held:not([data-on]) {
+  background: color-mix(in srgb, var(--c-kb-silk-2) 12%, transparent);
+}
+.tp-held[data-on] { background: var(--c-kb-mark); box-shadow: 0 0 0 3px var(--c-kb-mark); clip-path: inset(-3px -3px); }
+
+/* ————— 题目下面：一句一片叶子，照标记一组一组长在细枝上 ————— */
+.tp-twig {
+  display: flex; flex-wrap: wrap; gap: var(--sp-12) var(--sp-16); align-items: flex-end; margin: var(--kb-s22) 0 0;
+  font: var(--type-kb-tally); color: var(--c-text-2); text-align: left;
+}
+/* 一片占一格宽；放不下时几枝一起收窄（--room，leafRoom.ts），最窄收到一半。总是整像素，不然有的挨上、有的留缝 */
+.tp-twig > div {
+  --leaf: clamp(var(--kb-twig-leaf) / 2, round(down, var(--room), 1px), var(--kb-twig-leaf));
+  flex: none; max-width: 100%;
+}
+.tp-twig p { display: flex; flex-wrap: wrap; min-width: 100%; margin: 0; box-shadow: inset 0 -1px 0 var(--c-kb-line); }
+.tp-twig button {
+  display: grid; flex: none; place-items: end center; width: var(--leaf); height: var(--kb-twig-h); margin: 0; padding: 0;
+  border: 0; background: none; appearance: none; font: inherit; color: inherit; cursor: pointer;
+}
+/* 叶子跟着收小，两片之间总留一条缝 */
+.tp-twig .tp-mark {
+  width: min(var(--kb-mark), var(--leaf) - 1px); height: min(var(--kb-mark), var(--leaf) - 1px);
+  transform-origin: 50% 100%; transition: transform var(--dur-fast);
+}
+.tp-twig button:is(:hover, [data-on]) .tp-mark { transform: scale(1.28); }
+/* 划掉的那片没有叶柄：往下落一点，不悬在枝上面 */
+.tp-twig .tp-mark[data-mark='wrong'] { translate: 0 3px; }
+.tp-twig div > span { display: block; margin-top: var(--sp-4); white-space: nowrap; }
+.tp-twig b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--c-text); }
+.tp-twig em { display: flex; flex: none; gap: var(--sp-12); margin-left: auto; font-style: normal; white-space: nowrap; }
+.tp-lone { color: var(--c-kb-red); }
+
+/* ————— 几格：大字一句，下面一行小字 ————— */
+.tp-cells, .tp-sides { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); text-align: left; }
+.tp-cells {
+  row-gap: var(--kb-s18); margin: 0 0 var(--kb-s22); padding: var(--kb-s18) 0;
+  box-shadow: inset 0 .5px 0 var(--c-kb-line), inset 0 -.5px 0 var(--c-kb-line);
+}
+.tp-cell { position: relative; min-width: 0; padding-left: var(--sp-16); }
+/* 格和格之间一根细虚线，每一行的头一格没有 */
+.tp-cell::before {
+  content: ""; position: absolute; left: 0; top: var(--sp-4); bottom: var(--sp-4); width: 1px;
+  background: linear-gradient(90deg, var(--c-kb-line) 50%, transparent 50%);
+}
+[data-cols='1'] > .tp-cell, [data-cols='2'] > .tp-cell:nth-child(2n + 1),
+[data-cols='3'] > .tp-cell:nth-child(3n + 1), [data-cols='4'] > .tp-cell:nth-child(4n + 1) { padding-left: 0; }
+[data-cols='1'] > .tp-cell::before, [data-cols='2'] > .tp-cell:nth-child(2n + 1)::before,
+[data-cols='3'] > .tp-cell:nth-child(3n + 1)::before, [data-cols='4'] > .tp-cell:nth-child(4n + 1)::before { display: none; }
+.tp-cell > b { display: flex; align-items: baseline; font: var(--type-kb-h2); text-wrap: balance; }
+.tp[data-fit='wide'] .tp-cells .tp-cell > b { font: var(--type-kb-num-mid); }
+.tp-cell .tp-mkb { flex: none; margin: 0 0 0 var(--sp-6); }
+.tp-cell > span { display: block; margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+.tp-cell > span[data-more] { margin-top: 0; }
+
+/* ————— 表：要比大小的那一栏，在每行底下画一根横条 ————— */
+.tp-table {
+  display: grid; grid-template-columns: var(--cols); column-gap: var(--sp-16); margin: 0 0 var(--kb-s14);
+  font: var(--type-ui); font-variant-numeric: tabular-nums; text-align: left;
+}
+.tp-tr { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: var(--sp-12) 0 var(--kb-s9); }
+.tp-tr::before {
+  content: ""; position: absolute; inset: var(--sp-4) calc(-1 * var(--sp-8)) var(--sp-2); border-radius: var(--r-row);
+  transition: background-color var(--dur-fast);
+}
+.tp-tr[data-pick]:not(.tp-th):hover::before { background: color-mix(in srgb, var(--c-kb-silk-2) 7%, transparent); }
+.tp-tr[data-on]:not(.tp-th)::before { background: color-mix(in srgb, var(--c-kb-mark) 62%, transparent); }
+.tp-tr .tp-held[data-on] { background: none; box-shadow: none; clip-path: none; }
+.tp-tr > * { position: relative; min-width: 0; }
+.tp-tr [data-kind='name'] { white-space: nowrap; }
+.tp-table[data-long] [data-kind='name'] { white-space: normal; }
+.tp-tr:not(.tp-th) > [data-kind='name'], .tp-tr b, .tp-tr > [data-bar] { font-weight: 600; }
+.tp-tr[data-best] > [data-kind='name'], .tp-tr[data-best] > [data-kind='name'] b { font-weight: 700; }
+/* 行矮，叶子旁边的小数会冒出框外一丝：框往上多留一点，键盘走到时那一圈不贴着它 */
+.tp-tr .tp-mkb { margin: calc(-1 * var(--kb-leaf-gap)) 0 0 var(--sp-4); padding-top: var(--kb-leaf-gap); }
+.tp-tr [data-end] { text-align: right; }
+.tp-tr [data-quiet] { color: var(--c-text-2); }
+.tp-tr code { font-size: inherit; }
+.tp-th { padding: 0 0 var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }
+.tp-th .tp-held[data-on] { background: var(--c-kb-mark); box-shadow: 0 0 0 3px var(--c-kb-mark); clip-path: inset(-3px -3px); }
+.tp-meter {
+  grid-column: 1 / -1; height: var(--kb-bar); margin-top: var(--kb-s9); border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--c-kb-ink) 7%, transparent);
+}
+.tp-meter i { display: block; height: 100%; border-radius: inherit; background: var(--c-kb-leaf-2); }
+.tp-tr[data-best] .tp-meter i { background: var(--c-kb-leaf-4); }
+
+/* 紧跟在表后面、给表做的说明 */
+.tp-part > .tp-note { font: var(--type-kb-side); color: var(--c-text-2); }
+
+/* 榜：一行一条，横条跟在数后面，话跟在横条后面；横条最长到哪，照最长的那句话留（--note，几个字宽） */
+.tp-table[data-rank] { grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr); column-gap: var(--sp-12); }
+[data-rank] .tp-tr { align-items: center; min-height: var(--kb-rank-row); padding: 0; }
+[data-rank] .tp-tr::before { inset-block: 1px; }
+[data-rank] .tp-th { align-items: baseline; min-height: 0; padding: 0 0 var(--sp-2); }
+[data-rank] .tp-tr:not(.tp-th, [data-best]) > :is([data-kind='name'], [data-bar]) { font-weight: 400; }
+[data-rank] .tp-tr:not([data-best]) > [data-bar] { color: var(--c-text-2); }
+.tp-track { display: flex; gap: var(--sp-8); align-items: center; font: var(--type-caption); }
+.tp-track i {
+  flex: none; width: calc((100% - var(--sp-8) - var(--note) * 1em) * var(--part)); height: var(--kb-bar-rank);
+  border-radius: var(--r-full); background: color-mix(in srgb, var(--c-kb-ink) 24%, transparent);
+}
+[data-best] .tp-track i { background: var(--c-kb-leaf-4); }
+.tp-track small { font: inherit; color: var(--c-text-2); white-space: nowrap; }
+.tp-track small b { font-weight: 500; color: var(--c-text); }
+
+/* ————— 两栏清单：左边名字，右边一句 ————— */
+.tp-part > .tp-pairs {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-6) var(--sp-24); padding: 0; list-style: none; text-align: left;
+}
+.tp-pairs li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.tp-pairs b { font-weight: 900; }
+.tp-pairs span b { font-weight: 600; }
+
+/* ————— 有争议的一件：几方各说什么，下面写怎么看 ————— */
+.tp-clash { padding: var(--kb-s18) 0 var(--kb-s15); text-align: left; box-shadow: inset 0 .5px 0 var(--c-kb-line); }
+.tp-sec[data-use='clashes'] { box-shadow: inset 0 -.5px 0 var(--c-kb-line); }
+.tp-clash header { display: flex; gap: var(--sp-12); align-items: baseline; justify-content: space-between; }
+.tp-clash header > b { display: flex; align-items: baseline; font: var(--type-kb-link); }
+.tp-clash header .tp-mkb { flex: none; margin: 0 0 0 var(--sp-6); }
+.tp-clash header em { flex: none; font: var(--type-caption); font-style: normal; color: var(--c-text-2); }
+.tp-clash header em[data-open] { color: var(--c-kb-red); }
+.tp-sides { row-gap: var(--sp-12); margin: var(--sp-12) 0; }
+.tp-sides .tp-cell { padding-left: var(--sp-20); }
+.tp-sides[data-cols] > .tp-cell:first-child { padding-left: 0; }
+.tp-sides .tp-cell > b { font: var(--type-kb-num-mid); }
+.tp-sides .tp-held { text-decoration: underline wavy color-mix(in srgb, var(--c-kb-red) 60%, transparent) 1px; text-underline-offset: 7px; }
+.tp-sides .tp-cell > span { margin-top: var(--sp-8); color: var(--c-text); }
+.tp-sides .tp-cell > span[data-more] { margin-top: 0; font: var(--type-micro); color: var(--c-text-2); }
+.tp-clash p { margin: 0; font: var(--type-kb-more); }
+
+/* ————— 能照着用的一段：右上角「复制」，前面是它的出处 ————— */
+.tp-code { position: relative; margin: 0 0 var(--kb-s22); }
+.tp-code pre {
+  margin: 0; padding: var(--kb-s14) var(--kb-s18); border-radius: var(--r-float); background: var(--c-kb-tpl);
+  font: var(--type-kb-pre); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left;
+}
+.tp-code > span { position: absolute; top: var(--sp-8); right: var(--sp-8); display: flex; gap: var(--sp-8); align-items: center; }
+/* 叶子单独站着，不带正文那一行的高：点中时底色是方的 */
+.tp-code .tp-mkb { margin: 0; line-height: 0; }
+.tp-code .button { background: var(--c-block); box-shadow: var(--sh-control); }
+
+/* ————— 中间那一栏窄了 ————— */
+@container tp-art (width < 500px) { /* 样式例外：放不下四格、一整张表的宽 */
+  /* 几格折成两个一排 */
+  .tp-cells { grid-template-columns: repeat(min(2, var(--cols)), minmax(0, 1fr)); }
+  .tp-cells:not([data-cols='1']) > .tp-cell:nth-child(n) { padding-left: var(--sp-16); }
+  .tp-cells:not([data-cols='1']) > .tp-cell:nth-child(n)::before { display: block; }
+  .tp-cells:not([data-cols='1']) > .tp-cell:nth-child(2n + 1) { padding-left: 0; }
+  .tp-cells:not([data-cols='1']) > .tp-cell:nth-child(2n + 1)::before { display: none; }
+  .tp-sides .tp-cell { padding-left: var(--sp-12); }
+  .tp-sides .tp-cell > b { font: var(--type-kb-h2); }
+  /* 表里的一段话另起一行；有两段以上的，前面写上是哪一栏 */
+  .tp-table:not([data-rank]) { grid-template-columns: var(--cols-slim); }
+  .tp-tr:not(.tp-th) > [data-kind='text'] { order: 1; grid-column: 1 / -1; margin-top: var(--sp-2); font: var(--type-caption); }
+  .tp-th > [data-kind='text'] { display: none; }
+  [data-texts] .tp-tr:not(.tp-th) > [data-kind='text']::before { content: attr(data-name) "　"; color: var(--c-text-3); }
+  .tp-meter { order: 2; }
+  /* 榜上的话落到横条底下一行；名字、数和横条照旧在头一行对齐 */
+  [data-rank] .tp-tr:not(.tp-th) { grid-template-rows: var(--kb-rank-row); }
+  .tp-track { display: contents; }
+  .tp-track > * { position: relative; grid-column: 3; }
+  .tp-track i { width: calc(100% * var(--part)); }
+  .tp-track small { margin: calc(-1 * var(--sp-4)) 0 var(--sp-6); white-space: normal; }
+}
+@container tp-art (width < 400px) { /* 样式例外：三方并排、话会挤成一窄条的宽 */
+  /* 三方以上一方一行：大字、谁说的、哪天，各对齐成一栏 */
+  .tp-sides:is([data-cols='3'], [data-cols='4']) { grid-template-columns: repeat(2, minmax(0, max-content)) minmax(0, 1fr); column-gap: var(--sp-12); }
+  .tp-sides:is([data-cols='3'], [data-cols='4']) > .tp-cell:nth-child(n) {
+    display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding-left: 0;
+  }
+  .tp-sides:is([data-cols='3'], [data-cols='4']) > .tp-cell:nth-child(n)::before { display: none; }
+  .tp-sides:is([data-cols='3'], [data-cols='4']) > .tp-cell > span { margin-top: 0; }
+  .tp-sides:is([data-cols='3'], [data-cols='4']) > .tp-cell > [data-more] { grid-column: 3; }
+  .tp-part > .tp-pairs { column-gap: var(--sp-16); }
+}

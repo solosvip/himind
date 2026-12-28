@@ -20,7 +20,7 @@ open_topic() {
 # 三栏两两压着的、左右出了页面的
 tp_crowded="(() => {
   const page = document.querySelector('.tp').getBoundingClientRect();
-  const boxes = ['.tp-src', '.tp-art', '.tp > .tp-scroll > .tp-in > .tp-proof']
+  const boxes = ['.tp-src', '.tp-toc', '.tp-art', '.tp > .tp-scroll > .tp-in > .tp-proof']
     .map((at) => [at, document.querySelector(at)?.getBoundingClientRect()]).filter(([, box]) => box);
   const meet = boxes.flatMap(([a, p], i) => boxes.slice(i + 1).filter(([, q]) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1
     && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1).map(([b]) => a + '×' + b));

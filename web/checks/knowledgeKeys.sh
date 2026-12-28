@@ -61,7 +61,7 @@ by_keys
 to_page .kt-trunk '.kt-limb .kt-row'
 tab_through 分支页 .list-pane '.kt-group|.kt-row, .kt-ask >, .tb >'
 to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
-tab_through 主题页 .list-pane '.tp-src, .tp-more|.tp-undo|.tp-art, .tp-proof, .kt-ask >, .tb >'
+tab_through 主题页 .list-pane '.tp-src, .tp-toc, .tp-more|.tp-undo|.tp-art, .tp-proof, .kt-ask >, .tb >'
 heard "五种标记读屏都念得出来，跟着那一句（防：标记只画成一片叶子，或者只有颜色不一样）" .tp-art \
   '已证实：发酸先把豆子磨细一点' '单一来源：一次只动一样' '有争议：用刚烧开的水直接冲' '观点：浅烘本来就该带点酸' '有误：闷蒸要够一分钟' '单一来源豆子开封两周'
 no_page_errors "知识库：只用键盘走分支页和主题页"
@@ -125,4 +125,14 @@ check "小窗：每个方向、每颗按钮都走得到，看得见走到了，�
 ab press Tab >/dev/null
 check "小窗：走到头转回第一个方向（防：焦点跑到背后的页面上）" "document.activeElement === document.querySelector('.sheet .save-row')"
 no_page_errors "知识库：只用键盘走条目页和小窗"
+fi
+
+if section 6 几样东西齐全的主题页; then
+by_keys '&kbpage=whole'
+to_page .kt-trunk '.kt-limb .kt-row'
+to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
+tab_through 主题页-齐全 .list-pane '.tp-src, .tp-toc, .tp-more|.tp-undo|.tp-art, .tp-proof, .kt-ask >, .tb >'
+heard "几格、表、榜、代码块、争议里的说法，读屏都念得出标记和有几条收藏说到（防：点得着的只有鼠标，读屏经过时没有声音）" .tp-art \
+  '已证实：小号滤杯一次最多出240毫升，3条收藏都说到' '单一来源：十二个人蒙着眼喝' '单一来源：每冲一杯' '有争议：闷蒸要闷多久'
+no_page_errors "知识库：只用键盘走几样东西齐全的主题页"
 fi
