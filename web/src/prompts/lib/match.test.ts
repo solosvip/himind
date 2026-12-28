@@ -27,3 +27,10 @@ test('露出搜到的那一处：从整词开始，不跨过上一行', () => {
   expect(leadIn(text, text.indexOf('quick'))).toBe(text.indexOf('The'));
   expect(leadIn('短短一句', 2)).toBe(0);
 });
+
+test('中文从一小句的开头写起（防：开头是半个收尾的引号、时间码剩下的尾巴）', () => {
+  const lead = (text: string, word: string, back: number) => text.slice(leadIn(text, text.indexOf(word), back), text.indexOf(word));
+  expect(lead('「立春」。冰面裂开第一道缝，底下的水在动', '水', 14)).toBe('冰面裂开第一道缝，底下的');
+  expect(lead('15–21s：起风了，船身歪了一下', '歪', 10)).toBe('起风了，船身');
+  expect(lead('一个镜头拍完机位很低慢慢往前推', '推', 5)).toBe('低慢慢往前');
+});

@@ -1,9 +1,10 @@
 // 一条提示词的菜单（提示词第 06 张）：右键、「更多」是同一份。
 // 平时：复制、标星；重命名、移到（这一类的别的分类、新建一个，或者归到另外两类）；打开原收藏、在访达中显示、重新整理；移到废纸篓。
 // 废纸篓里的：复制、打开原收藏、在访达中显示；放回、彻底删除。
+// 合集的（bundleMenu，提示词第 07 张）：展开、收起；打开原收藏、重新整理；整个移到废纸篓。
 import { PROMPT_KINDS, type Prompt, type PromptCategory, type PromptKind } from '../../bridge';
 import type { MenuEntry } from '../../parts';
-import { KIND_NAMES } from '../../prompts';
+import { KIND_NAMES, type Bundle } from '../../prompts';
 import { keyText } from '../../shortcuts';
 
 export interface PromptMenuRun {
@@ -35,6 +36,27 @@ export function originOf({ item, url }: Pick<Prompt, 'item' | 'url'>): { label: 
 export function homeIn(kind: PromptKind, { category }: Pick<Prompt, 'category'>, categories: readonly PromptCategory[]): PromptCategory | undefined {
   const name = categories.find((one) => one.id === category)?.name, its = categories.filter((one) => one.kind === kind);
   return its.find((one) => one.name === name) ?? its.find((one) => one.rest);
+}
+
+export interface BundleMenuRun {
+  /** 摊开、收起 */
+  turn(): void;
+  origin(): void;
+  again(): void;
+  /** 里面的全移到废纸篓 */
+  remove(): void;
+}
+
+export function bundleMenu({ prompts }: Bundle, spread: boolean, run: BundleMenuRun): MenuEntry[] {
+  const [first] = prompts, { label, gone } = originOf(first!);
+  return [
+    { label: spread ? '收起合集' : '展开合集', icon: spread ? 'up' : 'down', onSelect: run.turn },
+    LINE,
+    { label, icon: 'external', disabled: gone, onSelect: run.origin },
+    { label: '重新整理', icon: 'retry', disabled: first!.item === null, onSelect: run.again },
+    LINE,
+    { label: '移到废纸篓', icon: 'trash', danger: true, onSelect: run.remove },
+  ];
 }
 
 export function promptMenu(prompt: Prompt, categories: readonly PromptCategory[], run: PromptMenuRun): MenuEntry[] {

@@ -67,6 +67,20 @@ describe('没有画面的：封面后面接着各段的字', () => {
   });
 });
 
+test('连封面都没有的：一条一栏，栏一样宽，字多的多占一栏，窄了只剩一栏（防：一篇一百条都没画面的，宽的宽窄的窄，一条占一整行）', () => {
+  const words = (...long: number[]) => {
+    const { prompt } = bare(...long), its = { ...prompt, media: [] };
+    return { film: filmOf(its), prompt: its };
+  };
+  const widths = (width: number, ...some: ReturnType<typeof words>[]) => filmRows(some, width, space).map((row) => row.boxes.map((one) => one.w));
+  const near = (some: number[], want: number) => some.every((one) => Math.abs(one - want) <= 1);
+  const [first, last] = widths(WALL, words(40), words(200), words(60, 30), words(90), words(40));
+  expect([first!.length, near(first!, 414), last!.length, near(last!, 414)]).toEqual([4, true, 1, true]);
+  // 段多的、字多的占两栏；不分段的字再多也只占两栏
+  expect(widths(WALL, words(60, 200, 90), words(4000)).map((some) => near(some, 853))).toEqual([true]);
+  expect(widths(464, words(40), words(4000))).toEqual([[464], [464]]);
+});
+
 test('指着胶片的一处是第几秒，和白线画在哪，来回是同一处', () => {
   const { film, prompt } = strip(58, 8, 16, 25, 34, 43, 51, 58), lines = linesOf(film, prompt, WALL, WALL, space), { high } = scaleOf(WALL, space);
   for (const line of [0, 1]) {

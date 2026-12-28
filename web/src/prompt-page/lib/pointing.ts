@@ -21,8 +21,8 @@ export interface Pointing {
   cancel(): void;
 }
 
-/** busy：页面正在滚，或者开着菜单、小面板。题目那个元素上写着 data-prompt（编号） */
-export function usePointing(busy: () => boolean, onPoint: (id: number) => void): Pointing {
+/** busy：页面正在滚，或者开着菜单、小面板。能指的那一行上写着 data-prompt（提示词）或者 data-bundle（合集），回它的 data-row */
+export function usePointing(busy: () => boolean, onPoint: (row: string) => void): Pointing {
   const latest = useRef({ busy, onPoint });
   latest.current = { busy, onPoint };
   const last = useRef<Point | null>(null), timer = useRef(0), cancel = () => window.clearTimeout(timer.current);
@@ -34,9 +34,9 @@ export function usePointing(busy: () => boolean, onPoint: (id: number) => void):
       if (was && was.x === x && was.y === y) return;
       last.current = { x, y };
       cancel();
-      const id = target instanceof Element ? target.closest<HTMLElement>('[data-prompt]')?.dataset.prompt : undefined;
-      if (id === undefined) return;
-      const reached = () => !latest.current.busy() && latest.current.onPoint(Number(id));
+      const row = target instanceof Element ? target.closest<HTMLElement>('[data-prompt], [data-bundle]')?.dataset.row : undefined;
+      if (row === undefined) return;
+      const reached = () => !latest.current.busy() && latest.current.onPoint(row);
       timer.current = window.setTimeout(reached, was && passing(was, { x, y }) ? PASS_MS : STAY_MS);
     },
     onPointerLeave() {

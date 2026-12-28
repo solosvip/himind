@@ -1,0 +1,22 @@
+/* 合集的目录：号码、题目，下面一行它做什么。号码对着上面的字的左线，题目另起一条线；指着的那条垫一块浅底，左右各伸出一点 */
+.prompt-read > .prompt-box:has(> .prompt-list) { margin-left: calc(-1 * var(--sp-12)); padding-left: var(--sp-12); }
+.prompt-list { margin: 0; padding: 0; list-style: none; }
+.prompt-list button {
+  display: grid;
+  grid-template-columns: var(--sp-32) minmax(0, 1fr);
+  width: calc(100% + 2 * var(--sp-12));
+  margin: 0 calc(-1 * var(--sp-12));
+  padding: var(--sp-8) var(--sp-12);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: var(--type-body-tight);
+  color: var(--c-text);
+  text-align: left;
+  cursor: default;
+}
+.prompt-list i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--c-text-3); }
+.prompt-list b { font: var(--type-body-strong); }
+.prompt-list button > span { grid-column: 2; color: var(--c-text-2); }
+.prompt-list button:hover { background: var(--c-hover); }
+.prompt-list button:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: calc(-1 * var(--focus-w)); }

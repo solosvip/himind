@@ -16,7 +16,7 @@ const FOOD = category(1, 'image', '食物'), POSTER = category(2, 'image', '海�
 const prompt = (id: number, over: Partial<Prompt> = {}): Prompt => ({
   id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '', handle: null, url: '', published: null,
-  saved: new Date(Date.UTC(2026, 11, 28, 2, id)), starred: false, heard: null, trashed: null, ...over,
+  saved: new Date(Date.UTC(2026, 11, 28, 2, id)), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
 
 /** 假的外框：每样都回一个撤销编号；no 里写着的那几样不成。sent 是叫过什么 */
@@ -99,6 +99,22 @@ test('没移成：放回来，原来开着的还开着', async () => {
   view.set({ open: 1 });
   await changes.remove(one(1));
   expect([data.get().trash, view.get().open, said(), undoCount()]).toEqual([[], 1, ['移到废纸篓失败：资料库不可写'], 0]);
+});
+
+test('整个合集移到废纸篓算一步，撤销一回全回来；没移成的一条不少（防：二十四条要撤二十四回）', async () => {
+  const { changes, one, view, folded, data, sent, shell, no } = await ready([prompt(1), prompt(2), prompt(3)]);
+  const bundle = { key: '甲', name: '二十四节气的画', prompts: [one(1), one(2)] };
+  no.set('trash', '资料库不可写');
+  await changes.removeBundle(bundle);
+  expect([data.get().trash, undoCount(), said()]).toEqual([[], 0, ['移到废纸篓失败：资料库不可写']]);
+  no.clear();
+  // 里面有一条正开着：先收起来
+  view.set({ open: 2 });
+  await changes.removeBundle(bundle);
+  expect([folded, data.get().prompts.map((each) => each.id), undoCount()]).toEqual([[2], [3], 1]);
+  expect([said().at(-1), sent.at(-1)]).toEqual(['已将「二十四节气的画」的 2 条提示词移到废纸篓', 'trash 1,2 true']);
+  await undoLatest(shell);
+  expect(data.get().trash).toEqual([]);
 });
 
 test('废纸篓里的再删是彻底删除：先问，取消了什么都不做（防：手一滑就找不回来）', async () => {

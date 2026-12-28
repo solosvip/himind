@@ -60,6 +60,29 @@ test('模型各类挑各类的；全放开时没什么可放开的回 false（Es
   expect([view.clear(), view.clear()]).toEqual([true, false]);
 });
 
+test('合集各开各的，后摊开的在后；在同一类里去一组照旧摊着，换一类、搜起来都收好（防：搜完回来，几百条还摊在那儿）', () => {
+  const view = createView(), open = () => view.get().spread;
+  for (const one of ['甲', '乙', '甲']) view.spread(one, true);
+  expect(open()).toEqual(['甲', '乙']);
+  view.go('image', 'recent');
+  expect(open()).toEqual(['甲', '乙']);
+  view.spread('甲', false);
+  expect(open()).toEqual(['乙']);
+  view.narrow({ q: '雨夜' });
+  expect(open()).toEqual([]);
+  view.spread('乙', true);
+  view.turn('video');
+  expect(open()).toEqual([]);
+});
+
+test('去收在合集里的一条，先摊开它的合集；去一个合集只摊开，不替人挑一条', () => {
+  const view = createView();
+  view.show('text', 30, '甲');
+  expect(view.get()).toMatchObject({ kind: 'text', aim: { prompt: 30 }, open: null, spread: ['甲'] });
+  view.toBundle('video', '乙');
+  expect(view.get()).toMatchObject({ kind: 'video', aim: { bundle: '乙' }, open: null, spread: ['乙'] });
+});
+
 test('换上的字一条记一份；换回原样、清空了的不算换过；恢复原文一起清掉', () => {
   const view = createView();
   view.fill(7, '[CITY]', '旧港');

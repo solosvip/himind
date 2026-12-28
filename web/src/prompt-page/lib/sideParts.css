@@ -11,10 +11,23 @@
   font: var(--type-ui);
   color: var(--c-text-2);
 }
-.prompt-meta > span { position: relative; padding-left: var(--gap); white-space: nowrap; }
+.prompt-meta > span { position: relative; max-width: 100%; box-sizing: border-box; padding-left: var(--gap); white-space: nowrap; }
 .prompt-meta > span::before { content: '·'; position: absolute; left: 0; width: var(--gap); color: var(--c-text-3); text-align: center; }
-.prompt-from { padding: 0; border: 0; border-radius: var(--r-xs); background: none; font: inherit; color: inherit; cursor: pointer; }
-.prompt-from:hover { color: var(--c-text); text-decoration: underline; text-underline-offset: var(--sp-2); }
+/* 作者、合集名：一行放不下的截短 */
+.prompt-from {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-overflow: ellipsis;
+}
+button.prompt-from { cursor: pointer; }
+button.prompt-from:hover { color: var(--c-text); text-decoration: underline; text-underline-offset: var(--sp-2); }
 
 .prompt-acts { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--sp-8); padding-bottom: var(--sp-20); }
 .prompt-acts > .button { height: var(--prompt-act); }

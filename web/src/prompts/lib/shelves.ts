@@ -1,10 +1,12 @@
 // 一类提示词怎么分组（规格「这一页长什么样」）：最上面是「最近」（七天里存的），再往下一个分类一组；七天过了自己落到它的分类里，
 // 用户自己放进哪个分类的（filed）当场就去那一组：不然点开那个分类，刚放进去的不在里面。
-// 一类还不到二十条、正在搜、正在筛的时候不分，从新到旧一整面，侧栏也不列分类。空的分类不列；用户自己建的空着也列，不然刚建好就不见了。
+// 一类还不到二十格、正在搜、正在筛的时候不分，从新到旧一整面，侧栏也不列分类。空的分类不列；用户自己建的空着也列，不然刚建好就不见了。
+// 一个合集（bundles）算一格，里面的一起走：七天里整个在「最近」，以后去里面最多的那个分类。搜着、筛着的时候不收，搜到哪条露哪条。
 import type { Prompt, PromptCategory, PromptKind } from '../../bridge';
+import { bundled, inside, isBundle, type Shelved } from './bundles';
 import { hasAll } from './match';
 
-/** 到这么多条才分组 */
+/** 到这么多格才分组 */
 const ENOUGH = 20;
 const RECENT_MS = 7 * 86_400_000;
 export const RECENT = '最近';
@@ -16,6 +18,9 @@ export interface Shelf {
   /** 不分组时是 null */
   key: ShelfKey | null;
   name: string;
+  /** 一格格的，合集收成一格 */
+  cells: readonly Shelved[];
+  /** 一共有哪几条，照先后：合集里的都算上 */
   prompts: readonly Prompt[];
 }
 
@@ -47,19 +52,33 @@ export function choose(
   return prompts.filter((one) => one.kind === kind && kept(one) && (!model || one.model === model) && hit(one));
 }
 
-/** 这么多条分不分组；flat：搜着、筛着 */
-export const shelved = (count: number, flat: boolean) => !flat && count >= ENOUGH;
+/** 这一类里的这些分不分组；flat：搜着、筛着 */
+export const shelved = (some: readonly Prompt[], flat: boolean) => !flat && bundled(some).length >= ENOUGH;
+
+const shelf = (key: ShelfKey | null, name: string, cells: readonly Shelved[]): Shelf => ({ key, name, cells, prompts: cells.flatMap(inside) });
+
+/** 去哪个分类：合集照里面最多的那个，一样多的照先出来的 */
+function homeOf(one: Shelved): number {
+  if (!isBundle(one)) return one.category;
+  const counts = new Map<number, number>();
+  for (const { category } of one.prompts) counts.set(category, (counts.get(category) ?? 0) + 1);
+  return [...counts].reduce((best, next) => (next[1] > best[1] ? next : best))[0];
+}
 
 /** chosen 是一类里挑好的，categories 是这一类的分类 */
 export function shelvesOf(chosen: readonly Prompt[], categories: readonly PromptCategory[], flat: boolean, now: Date): Shelf[] {
   if (!chosen.length) return [];
-  if (!shelved(chosen.length, flat)) return [{ key: null, name: '', prompts: chosen }];
-  const since = now.getTime() - RECENT_MS, recent: Prompt[] = [], rest = new Map<number, Prompt[]>(categories.map((one) => [one.id, []]));
+  const cells = flat ? chosen : bundled(chosen);
+  if (flat || cells.length < ENOUGH) return [shelf(null, '', cells)];
+  const since = now.getTime() - RECENT_MS, recent: Shelved[] = [], rest = new Map<number, Shelved[]>(categories.map((one) => [one.id, []]));
   // 分类刚删掉、名单还没跟上的，先放最后一组（「其他」）
   const last = rest.get(categories.at(-1)?.id ?? 0) ?? recent;
-  for (const one of chosen) (one.saved.getTime() >= since && !one.filed ? recent : (rest.get(one.category) ?? last)).push(one);
-  const listed = categories.filter(({ id, own }) => own || rest.get(id)!.length > 0).map(({ id, name }) => ({ key: id, name, prompts: rest.get(id)! }));
-  return recent.length ? [{ key: 'recent', name: RECENT, prompts: recent }, ...listed] : listed;
+  for (const one of cells) {
+    const [first] = inside(one);
+    (first!.saved.getTime() >= since && !first!.filed ? recent : (rest.get(homeOf(one)) ?? last)).push(one);
+  }
+  const listed = categories.filter(({ id, own }) => own || rest.get(id)!.length > 0).map(({ id, name }) => shelf(id, name, rest.get(id)!));
+  return recent.length ? [shelf('recent', RECENT, recent), ...listed] : listed;
 }
 
 export const shelfName = (key: ShelfKey, categories: readonly PromptCategory[]): string =>

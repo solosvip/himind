@@ -7,6 +7,7 @@ import type { IconName } from '../../icons';
 import { askConfirm, showToast, type ToastAction } from '../../parts';
 import { countText } from '../../shared';
 import { nameOf as nameOfItems, recordUndo, undoFromToast } from '../../undo';
+import type { Bundle } from './bundles';
 import { KIND_NAMES } from './kinds';
 import { promptData } from './promptData';
 import { shelved } from './shelves';
@@ -22,6 +23,8 @@ export interface PromptChanges {
   moveToNew(prompt: Prompt, name: string, again?: () => void): Promise<boolean>;
   /** 移到废纸篓；已经在里面的是彻底删除，先确认 */
   remove(prompt: Prompt): Promise<void>;
+  /** 整个合集移到废纸篓，一步撤得回来 */
+  removeBundle(bundle: Bundle): Promise<void>;
   putBack(prompt: Prompt): Promise<void>;
   /** 清空废纸篓，先确认 */
   empty(): Promise<void>;
@@ -60,7 +63,7 @@ export function promptChanges(shell: WindowShell, fold: (id: number) => Promise<
   /** 换了分类以后说一声；眼前没有它了的（去了别的类，或者别的组），带一颗「查看」 */
   const moved = ({ id, kind }: Prompt, to: PromptCategory, label: string, steps: readonly (number | null)[], fresh = false) => {
     const now = view.get(), other = to.kind !== kind, where = other ? `${KIND_NAMES[to.kind]} › ${to.name}` : to.name;
-    const away = other || (now.open !== id && shelved(data.get().prompts.filter((one) => one.kind === kind).length, narrowed(now)));
+    const away = other || (now.open !== id && shelved(data.get().prompts.filter((one) => one.kind === kind), narrowed(now)));
     const more = away ? [{ label: '查看', onClick: () => view.show(to.kind, id) }] : [];
     say(`已移到${fresh ? '新分类' : ''}「${where}」`, 'tag', label, steps, { more });
   };
@@ -129,6 +132,14 @@ export function promptChanges(shell: WindowShell, fold: (id: number) => Promise<
       // 名单要等后台说一声才变：撤销的那一下先放回来，不然没有它，打不开
       const after = () => (data.patch(id, { trashed: null }), reopen());
       say(`已将${name}移到${BIN}`, 'trash', `移到${BIN}${name}`, [done.value.undo], { after });
+    },
+    async removeBundle({ name, prompts }) {
+      const ids = prompts.map((one) => one.id), { open } = view.get(), what = nameOf({ title: name });
+      if (typeof open === 'number' && ids.includes(open)) await fold(open);
+      const back = data.patch(ids, { trashed: new Date() }), done = await api.trash(ids, true);
+      if (!done.ok) return back(), void refuse(`移到${BIN}失败`, done);
+      const after = () => void data.patch(ids, { trashed: null });
+      say(`已将${what}的 ${countText(ids.length, ' ')} 条提示词移到${BIN}`, 'trash', `移到${BIN}${what}`, [done.value.undo], { after });
     },
     async putBack(prompt) {
       const name = nameOf(prompt);

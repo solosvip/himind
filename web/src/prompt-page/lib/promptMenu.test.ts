@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { Prompt, PromptCategory } from '../../bridge';
 import type { MenuEntry } from '../../parts';
-import { homeIn, promptMenu, type PromptMenuRun } from './promptMenu';
+import { bundleMenu, homeIn, promptMenu, type BundleMenuRun, type PromptMenuRun } from './promptMenu';
 
 const category = (id: number, kind: PromptCategory['kind'], name: string, rest = false): PromptCategory => ({ id, kind, name, rest, own: false });
 const categories = [
@@ -11,10 +11,10 @@ const categories = [
 const prompt = (over: Partial<Prompt> = {}): Prompt => ({
   id: 7, kind: 'image', category: 2, filed: false, title: '窗台上的纸船', line: null, text: '', translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: 70, source: 'x', author: '', handle: null, url: 'https://example.com/7',
-  published: null, saved: new Date(0), starred: false, heard: null, trashed: null, ...over,
+  published: null, saved: new Date(0), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
-const RUNS = ['copy', 'star', 'rename', 'move', 'moveToNew', 'origin', 'reveal', 'again', 'remove', 'putBack'];
-const runs = () => Object.fromEntries(RUNS.map((name) => [name, vi.fn()])) as unknown as PromptMenuRun;
+const RUNS = ['copy', 'star', 'rename', 'move', 'moveToNew', 'origin', 'reveal', 'again', 'remove', 'putBack', 'turn'];
+const runs = () => Object.fromEntries(RUNS.map((name) => [name, vi.fn()])) as unknown as PromptMenuRun & BundleMenuRun;
 
 type Item = Extract<MenuEntry, { kind?: 'item' }>;
 /** 一项一个字串：右边的短字写在箭头后面，点不了的写「灰」，分隔线是「—」 */
@@ -40,6 +40,14 @@ test('废纸篓里的只能看、放回、彻底删除（防：在废纸篓里�
   expect(told(entries)).toEqual(['复制提示词', '—', '打开原收藏', '在访达中显示', '—', '从废纸篓放回', '彻底删除']);
   find(entries, '从废纸篓放回').onSelect!();
   expect([called(run.putBack), called(run.remove)]).toEqual([1, 0]);
+});
+
+test('合集的：展开、收起，去看原收藏，整个重新整理、移到废纸篓；原收藏彻底删了的不能重新整理', () => {
+  const run = runs(), made = (spread: boolean, over?: Partial<Prompt>) => bundleMenu({ key: '甲', name: '二十四节气的画', prompts: [prompt(over)] }, spread, run);
+  expect(told(made(false))).toEqual(['展开合集', '—', '打开原收藏', '重新整理', '—', '移到废纸篓']);
+  expect(told(made(true, { item: null, url: 'himind-local:7' }))).toEqual(['收起合集', '—', '原收藏已删除（灰）', '重新整理（灰）', '—', '移到废纸篓']);
+  find(made(true), '收起合集').onSelect!();
+  expect([called(run.turn), called(run.remove)]).toEqual([1, 0]);
 });
 
 test('移到：这一类的分类挑一个，新建一个，或者归到另外两类：右边写着会进哪个', () => {

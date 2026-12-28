@@ -31,8 +31,13 @@ export const hasAll = (text: string, terms: readonly string[]): boolean => {
   return terms.every((term) => spots(low, term).length > 0);
 };
 
-/** 要露出 at 这一处，从哪个字写起：往前带几个词，从整词或行首开始 */
+/** 断得开的地方：空格，中文的句读和收尾的标点 */
+const BREAK = /[\s，。！？；：、）】」』》〉”’…]+/;
+
+/** 要露出 at 这一处，从哪个字写起：往前带几个词，从行首、整词、一小句的开头开始 */
 export function leadIn(text: string, at: number, back = 34): number {
-  const from = Math.max(0, at - back), line = text.lastIndexOf('\n', at - 1) + 1, gap = from ? text.slice(from, at).indexOf(' ') : -1;
-  return Math.max(line, gap >= 0 ? from + gap + 1 : from);
+  const from = Math.max(0, at - back), line = text.lastIndexOf('\n', at - 1) + 1;
+  if (line >= from) return line;
+  const gap = BREAK.exec(text.slice(from, at));
+  return gap ? from + gap.index + gap[0].length : from;
 }

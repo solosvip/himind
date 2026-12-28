@@ -97,16 +97,6 @@
   cursor: default;
 }
 .prompt-film-foot > b { overflow: hidden; font: var(--type-ui-medium); text-overflow: ellipsis; white-space: nowrap; }
-.prompt-film-facts {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  font: var(--type-caption);
-  color: var(--c-text-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.prompt-film-facts[data-note] { color: var(--c-text-soft); }
 .prompt-film-foot > .prompt-copied { opacity: 0; transition: opacity var(--dur-fast); }
 .prompt-film:hover .prompt-copied,
 .prompt-film-foot:focus-visible > .prompt-copied,

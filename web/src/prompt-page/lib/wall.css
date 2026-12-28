@@ -1,19 +1,40 @@
 /* 一面墙：每一格照算好的数自己定位。展开的那块盖在一排下面，它下面的照它现在多高往下让（--push-a、--push-b，wallMotion.ts 一帧帧写）。
+   合集摊开、收起的路上，它下面的往上让（--tray，负的，trayMotion.ts 写），平时是 0。
    重排时的滑动用 transform，让开用 translate：两样各管各的，不打架 */
 .prompt-wall {
   position: relative;
-  height: calc(var(--wall-h) + var(--push-a, 0px) + var(--push-b, 0px));
+  height: calc(var(--wall-h) + var(--push-a, 0px) + var(--push-b, 0px) + var(--tray, 0px));
 }
 
-.prompt-wall [data-below-a] { --below-a: var(--push-a, 0px); }
-.prompt-wall [data-below-b] { --below-b: var(--push-b, 0px); }
-
+/* 摊开着的合集里面的格子从它那一块的左上角算，外面替它让过的不能再让一遍：先归零，自己上面开着哪块才写哪块 */
 .prompt-cell,
 .prompt-shelf,
-.prompt-unfold {
+.prompt-unfold,
+.prompt-tray {
+  --below-a: 0px;
+  --below-b: 0px;
+  --below-t: 0px;
   position: absolute;
-  translate: 0 calc(var(--below-a, 0px) + var(--below-b, 0px));
+  translate: 0 calc(var(--below-a) + var(--below-b) + var(--below-t));
 }
+.prompt-wall [data-below-a] { --below-a: var(--push-a, 0px); }
+.prompt-wall [data-below-b] { --below-b: var(--push-b, 0px); }
+.prompt-wall [data-below-tray] { --below-t: var(--tray, 0px); }
+
+/* 摊开着的合集：灰底铺到这一栏的两边，里面再展开一条，跟着长高 */
+.prompt-tray {
+  --in-a: 0px;
+  --in-b: 0px;
+  right: 0;
+  left: 0;
+  height: calc(var(--tray-h) + var(--in-a) + var(--in-b));
+}
+.prompt-tray[data-in-a] { --in-a: var(--push-a, 0px); }
+.prompt-tray[data-in-b] { --in-b: var(--push-b, 0px); }
+.prompt-tray-back { position: absolute; inset: 0 calc(-1 * var(--row-x)); background: var(--c-prompt-back); }
+/* 摊开、收起的路上：下面让开多少露多少，只裁底边，从上面飞下来的不裁。收得很深时，里面的用 --tray-in 补在原处 */
+.prompt-tray[data-moving] { clip-path: inset(-9999px -9999px calc(-1 * var(--tray, 0px)) -9999px); }
+.prompt-tray .prompt-cell { translate: 0 calc(var(--below-a) + var(--below-b) + var(--tray-in, 0px)); }
 
 .prompt-cell,
 .prompt-shelf { transition: opacity var(--dur-control); }

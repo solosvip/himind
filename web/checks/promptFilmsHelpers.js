@@ -8,7 +8,7 @@ Object.assign(window.__pp, (() => {
   const id = (n) => 300000 - n;
   const film = (n) => P.cell(id(n));
   const cuts = (n) => all(film(n), '.prompt-cut');
-  const facts = (n) => film(n).querySelector('.prompt-film-facts').textContent;
+  const facts = (n) => film(n).querySelector('.prompt-beside').textContent;
 
   // 编的视频换成真能放的那段：pages/film.webm，三十秒，每五秒一种颜色。用 ffmpeg 做的（没有真内容）：六个 color 源
   // （0xb05c5c、0xb0975c、0x6fae63、0x5ca9ae、0x5c6fb0、0x9a5cb0，160×90，10 帧一秒，各五秒）接起来，-c:v libvpx -g 5 -b:v 20k

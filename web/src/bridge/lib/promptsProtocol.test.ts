@@ -75,8 +75,8 @@ describe('提示词那一页（提示词第 02 张）', () => {
     expect(read({ stopped: undefined, unset: undefined, manual: undefined })).toMatchObject({ stopped: null, unset: false, manual: false });
     expect(list.coming).toEqual([{ item: 9, phase: 'finding', problem: null }, { item: 7, phase: 'failed', problem: '密钥不正确' }]);
     expect(film).toMatchObject({ id: 5, kind: 'video', model: 'Seedance 2.5', item: 8, handle: 'tester', starred: true });
-    expect(film).toMatchObject({ line: null, translation: null, heard: null, filed: false, trashed: null });
-    expect(boat).toMatchObject({ filed: true, trashed: new Date('2026-11-12T01:00:00Z') });
+    expect(film).toMatchObject({ line: null, translation: null, heard: null, filed: false, collection: '十二段纸船的提示词', trashed: null });
+    expect(boat).toMatchObject({ filed: true, collection: null, trashed: new Date('2026-11-12T01:00:00Z') });
     expect(film!.published).toEqual(new Date('2026-10-22T08:00:00Z'));
     expect(film!.segments.map((one) => film!.text.slice(one.at, one.at + one.length))).toEqual(['0-5s: 纸船漂出港口', '5-10s: 遇见一头纸鲸']);
     const [video, cover, later] = film!.media, written: { url: string; src?: string; frames?: object[] }[] = samples.prompts.prompts[0]!.media;

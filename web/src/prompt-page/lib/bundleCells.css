@@ -1,0 +1,100 @@
+/* 图片那面墙上的合集：一小张印样，一小格是一条，右下两格写名字和几条 */
+.prompt-set {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-float);
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.prompt-set:focus-visible,
+.prompt-film-set:focus-visible { outline: var(--focus-w) solid var(--c-focus); }
+.prompt-set:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+
+.prompt-mini { position: absolute; overflow: hidden; background: var(--c-prompt-back); }
+.prompt-mini > .picture { position: absolute; inset: 0; border-radius: 0; background: none; }
+/* 画面飞到摊开的那一块里去了：当场就没有，不留一个淡掉的影子 */
+[data-spread] > .prompt-mini > .picture { opacity: 0; }
+.prompt-mini-words {
+  position: absolute;
+  inset: 0;
+  padding: var(--sp-6) var(--sp-8) 0;
+  font: var(--type-micro);
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+  transition: opacity var(--dur-swap);
+  mask: linear-gradient(#000 calc(100% - var(--sp-16)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+}
+.prompt-mini-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: var(--type-ui-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+[data-spread] > .prompt-mini > .prompt-mini-words { opacity: 0; }
+
+.prompt-set-words {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: var(--sp-12) var(--sp-12) var(--sp-8);
+  background: var(--c-prompt-back);
+}
+.prompt-set-words > b {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--type-ui-medium);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.prompt-set-words[data-big] > b { font: var(--type-body-strong); }
+/* 格子小：名字一行，条数在它下面一行小字 */
+.prompt-set-words[data-small] { justify-content: center; padding-block: 0; }
+.prompt-set-words[data-small] > b { display: block; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-set-words[data-small] em { font: inherit; color: inherit; }
+.prompt-set-words > span { display: flex; align-items: baseline; gap: var(--sp-4); font: var(--type-ui); color: var(--c-text-2); }
+.prompt-set-words em { font: var(--type-title); font-variant-numeric: tabular-nums; color: var(--c-text); }
+.prompt-set-words .icon { align-self: center; margin-left: auto; color: var(--c-icon); }
+.prompt-set:hover .prompt-set-words .icon { color: var(--c-text); }
+
+/* 视频那面墙上的：两行小画面，底下和别的胶片一样一行名字 */
+.prompt-film-set {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.prompt-film-set > .prompt-mini { border-radius: var(--r-xs); }
+.prompt-film-set > .prompt-mini > .picture { border-radius: inherit; }
+.prompt-film-set > .prompt-film-foot { position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; }
+/* 地方不够先短名字：几条要看得见 */
+.prompt-film-set > .prompt-film-foot > b { min-width: 0; }
+.prompt-film-count { flex: 1 0 auto; font: var(--type-caption); color: var(--c-text-2); }
+.prompt-film-set > .prompt-film-foot > .icon { flex: none; color: var(--c-icon); }
+.prompt-film-set:hover > .prompt-film-foot > .icon { color: var(--c-text); }
+
+/* 右键点着的 */
+.prompt-set[data-context]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--sh-context); pointer-events: none; }
+.prompt-film-set[data-context]::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6)) calc(-1 * var(--sp-2));
+  border-radius: var(--r-float);
+  box-shadow: var(--sh-context);
+  pointer-events: none;
+}

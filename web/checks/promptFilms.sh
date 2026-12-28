@@ -159,7 +159,7 @@ expect "搜的词只写在第三段：只抬起第三段那几秒，标黄（防
     && $P.cuts(0)[2].querySelector('mark').textContent === '尾巴尖' || JSON.stringify($P.lifts(0))"
 ab eval "$P.seek('字幕')" >/dev/null
 expect "写在各段外面的：接在名字后面，画面不动" \
-  "$P.still() && $P.film(0).querySelector('.prompt-film-facts mark')?.textContent === '字幕' && $P.lifts(0).every((one) => one === 0)"
+  "$P.still() && $P.film(0).querySelector('.prompt-beside mark')?.textContent === '字幕' && $P.lifts(0).every((one) => one === 0)"
 ab eval "$P.seek('鱼尾巴')" >/dev/null
 expect "没有画面的：字本来就露着，标黄就在字里" "$P.still() && $P.cells().length === 1 && $P.film(6).querySelector('.prompt-cut-words mark')?.textContent === '鱼尾巴'"
 ab eval "$P.seek('')" >/dev/null

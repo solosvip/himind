@@ -4,7 +4,7 @@
 import { useMemo, useRef, type ReactNode, type RefObject, type UIEvent } from 'react';
 import type { Prompt } from '../../bridge';
 import { Button, RowButton, useNow } from '../../parts';
-import { slotNames, type Fills } from '../../prompts';
+import { bundleOf, slotNames, type Fills } from '../../prompts';
 import { dateText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { Copied } from './Copied';
@@ -19,13 +19,11 @@ import './sideParts.css';
 
 const HEARD = { picture: '识别自图片', video: '识别自视频' };
 
-/** 出处那一行。facts：模型后面的几样（比例、几秒、多少字） */
-export function PromptMeta({ prompt, facts, onItem }: { prompt: Prompt; facts: readonly string[]; onItem(prompt: Prompt): void }) {
+/** 从哪来：作者（点了打开原收藏）、哪天的 */
+export function PromptOrigin({ prompt, onItem }: { prompt: Prompt; onItem(prompt: Prompt): void }) {
   const now = useNow(60_000), { label, gone } = originOf(prompt), author = prompt.author || '原收藏';
   return (
-    <p className="prompt-meta">
-      {prompt.model && <span>{prompt.model}</span>}
-      {facts.map((one) => <span key={one}>{one}</span>)}
+    <>
       <span>
         {gone ? <span className="prompt-from" data-tip={label}>{author}</span> : (
           <button type="button" className="prompt-from part-focus" data-tip={label} onClick={() => onItem(prompt)}>
@@ -34,7 +32,35 @@ export function PromptMeta({ prompt, facts, onItem }: { prompt: Prompt; facts: r
         )}
       </span>
       <span>{dateText(prompt.published ?? prompt.saved, now)}</span>
-      {prompt.heard && <span>{HEARD[prompt.heard]}</span>}
+    </>
+  );
+}
+
+export interface PromptMetaProps {
+  prompt: Prompt;
+  /** 模型后面的几样（比例、几秒、多少字） */
+  facts: readonly string[];
+  onItem(prompt: Prompt): void;
+  /** 它在哪个合集里，点了去：搜着、筛着时才写，平时看得见它就在里面。废纸篓里的只写名字 */
+  onHome: ((prompt: Prompt) => void) | null;
+}
+
+/** 出处那一行 */
+export function PromptMeta({ prompt, facts, onItem, onHome }: PromptMetaProps) {
+  const { model, collection, heard, trashed } = prompt;
+  return (
+    <p className="prompt-meta">
+      {model && <span>{model}</span>}
+      {facts.map((one) => <span key={one}>{one}</span>)}
+      <PromptOrigin prompt={prompt} onItem={onItem} />
+      {heard && <span>{HEARD[heard]}</span>}
+      {(onHome || trashed) && bundleOf(prompt) !== null && (
+        <span>
+          {onHome
+            ? <button type="button" className="prompt-from part-focus" data-tip="查看合集" onClick={() => onHome(prompt)}>{collection}</button>
+            : <span className="prompt-from">{collection}</span>}
+        </span>
+      )}
     </p>
   );
 }
