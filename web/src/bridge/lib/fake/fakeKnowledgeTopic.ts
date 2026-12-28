@@ -1,6 +1,8 @@
 // 假外框的一个主题页：树上点哪个主题都照同一副内容编（冲咖啡的事，全是编的），换名字和它在树上的位置。
 // 来源指向假外框里真有的收藏，点得进去；只有一条收藏的主题只剩一个来源；没写成正文的只列说法。
+// 页面地址带 ?kbpage=whole 换成正文里几样东西齐全的那一副（fakeKnowledgeWhole.ts）。
 import type { WireItem } from '../protocol';
+import { WHOLE } from './fakeKnowledgeWhole';
 import { entryAt, lookEntry, quotesAsked } from './fakeLibrary';
 import { DIRECTIONS } from './fakeLibraryWords';
 
@@ -63,6 +65,15 @@ interface Said {
   unused?: string;
 }
 
+/** 一页写了什么：段落写第几面、谁写的、什么字 */
+export interface PageScript {
+  line: string;
+  facets: readonly string[];
+  said: readonly Said[];
+  paragraphs: readonly [number, 'ai' | 'user', string][];
+  gaps: readonly { text: string; why: string }[];
+}
+
 export const SAID: readonly Said[] = [
   {
     id: 'sk3m7qz0001', facet: 0, kind: '做法', text: '发酸先把豆子磨细一点', mark: 'confirmed', why: '两条收藏都这么说，冲煮协会的说明也是这个道理',
@@ -104,7 +115,7 @@ export const SAID: readonly Said[] = [
   },
 ];
 
-const PARAGRAPHS: readonly [number, 'ai' | 'user', string][] = [
+const PARAGRAPHS: PageScript['paragraphs'] = [
   [0, 'ai', '**先磨细，别的先别动。** 水流得太快，好味道还没出来，只剩酸[^sk3m7qz0001]。一次只拧一格，冲一杯尝一杯；两样一起改，不知道是谁起的作用[^sk3m7qz0002]。'],
   [1, 'ai', '**再把水温往上提。** 浅烘的豆子要九十二度以上[^sk3m7qz0003]。要不要用刚烧开的水，两边说法不一样：一个说直接冲，一个冲到九十六度就发苦[^sk3m7qz0004]。'],
   [2, 'ai', '**看总共滴了多久。** 十五克豆子配二百五十克水，两分半到三分钟滴完算正常[^sk3m7qz0005]。'],
@@ -112,15 +123,23 @@ const PARAGRAPHS: readonly [number, 'ai' | 'user', string][] = [
   [3, 'user', '自己记一笔：手上这包浅烘，磨到第 14 格就不酸了。'],
 ];
 
-const FACETS = ['先调哪样', '水温', '时间', '豆子本身'];
+const SOUR: PageScript = {
+  line: '先磨细一点，再把水温提高两三度；两样都试过还酸，多半是豆子烘得浅，本来就是这个味道。',
+  facets: ['先调哪样', '水温', '时间', '豆子本身'],
+  said: SAID,
+  paragraphs: PARAGRAPHS,
+  gaps: [{ text: '磨豆机没有刻度怎么办', why: '现有收藏用的都是带刻度的磨豆机' }],
+};
+
+const scriptAsked = () => (new URLSearchParams(globalThis.location?.search ?? '').get('kbpage') === 'whole' ? WHOLE : SOUR);
 
 export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
-  const all = sourcesOf(items);
+  const script = scriptAsked(), all = sourcesOf(items);
   const sources = asked.items === 1 ? all.slice(0, 1) : all;
   const facet = (i: number) => `f${String(i + 1).padStart(10, '0')}`;
   // 每个来源各拆出的那一条，条目列表里真有的
   const entries = [lookEntry(1), lookEntry(3), entryAt(DIRECTIONS[3]!, 0), lookEntry(8)];
-  const claims = SAID.filter((said) => said.by.some(([i]) => i < sources.length)).map((said) => ({
+  const claims = script.said.filter((said) => said.by.some(([i]) => i < sources.length)).map((said) => ({
     id: said.id,
     facet: facet(said.facet),
     kind: said.kind,
@@ -146,7 +165,7 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   }));
   const has = new Set(claims.map((claim) => claim.id));
   const paragraphs = asked.written
-    ? PARAGRAPHS.filter(([, , text]) => [...text.matchAll(/\[\^([^\]\s]+)\]/g)].every(([, id]) => has.has(id!))).map(([at, by, text], i) => ({
+    ? script.paragraphs.filter(([, , text]) => [...text.matchAll(/\[\^([^\]\s]+)\]/g)].every(([, id]) => has.has(id!))).map(([at, by, text], i) => ({
         id: `p${String(i + 1).padStart(10, '0')}`,
         facet: facet(at),
         by,
@@ -159,19 +178,19 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   return {
     id: asked.id,
     name: asked.name,
-    ...(asked.written ? { line: '先磨细一点，再把水温提高两三度；两样都试过还酸，多半是豆子烘得浅，本来就是这个味道。' } : {}),
+    ...(asked.written ? { line: script.line } : {}),
     items: sources.length,
     written: asked.written,
     starred: seed % 7 === 0,
     marks,
     updated_at: asked.updated_at,
     path: asked.path,
-    facets: FACETS.map((name, i) => ({ id: facet(i), name, updated_at: asked.updated_at })),
+    facets: script.facets.map((name, i) => ({ id: facet(i), name, updated_at: asked.updated_at })),
     sources,
     voices: sources.length,
     claims,
     paragraphs,
-    gaps: asked.written ? [{ id: 'g0000000001', text: '磨豆机没有刻度怎么办', why: '现有收藏用的都是带刻度的磨豆机' }] : [],
+    gaps: asked.written ? script.gaps.map((gap, i) => ({ id: `g000000000${i + 1}`, ...gap })) : [],
     related: asked.siblings.slice(0, 2).map((topic, i) => ({ topic, why: i ? '说的是同一套器具' : '水温那一段单独讲得更细', by: 'ai' })),
     history: asked.written
       ? [

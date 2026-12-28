@@ -95,3 +95,11 @@ to_page .kb-tool-open '.kb-en h1'
 fits 工具的条目页
 no_page_errors "知识库：选题、工具两种条目页的字和线"
 fi
+
+if section 8 几样东西齐全的主题页; then
+to_kb '&kbpage=whole' knowledgeTextHelpers.js
+to_page .kt-trunk '.kt-limb .kt-row'
+to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
+fits 齐全的主题 eachClaim
+no_page_errors "知识库：几样东西齐全的主题页的字和线"
+fi

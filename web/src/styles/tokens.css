@@ -187,7 +187,8 @@
   --type-kb-note: 400 14px/23px var(--font-sans); /* 有误的缘由、待补充和相关主题的说明 */
   --type-kb-tpl: 400 15px/27px var(--font-sans); /* 引用块里的字 */
   --type-kb-side: 400 13px/21px var(--font-sans); /* 依据那一栏 */
-  --type-kb-tally: 400 13px/20px var(--font-sans); /* 题目下面那排标记数 */
+  --type-kb-tally: 400 13px/20px var(--font-sans); /* 题目下面那排叶子底下的字 */
+  --type-kb-many: 500 10.5px/1 var(--font-sans); /* 句末叶子旁边那个小数：几条收藏都说到 */
   --type-kb-shelf: 900 28px/34px var(--font-serif); /* 列表里一组的名字（竖着写在左边） */
   --type-kb-card: 900 18px/27px var(--font-serif); /* 提示词卡片的题目 */
   --type-kb-card-say: 400 14px/22px var(--font-sans); /* 卡片题目下面那一句 */
@@ -470,6 +471,13 @@
   --kb-head: 22px; /* 依据栏顶上那一行高 */
   --kb-mark: 13px; /* 一句说法的标记（那片银杏叶）多大 */
   --kb-mark-listed: 14px; /* 没写进正文的那几条，左边那片 */
+  --kb-leaf-gap: 1px; /* 句末的叶子离前面的字、后面的小数；表里那一行矮，叶子的框也往上多留这么多 */
+  --kb-twig-leaf: 14px; /* 题目下面那排叶子，一片占多宽 */
+  --kb-twig-h: 24px; /* 那一排多高 */
+  --kb-toc-gap: 28px; /* 左边的目录离上面的来源 */
+  --kb-bar: 4px; /* 表里每行底下的横条多粗 */
+  --kb-bar-rank: 6px; /* 榜上名字后面的横条多粗 */
+  --kb-rank-row: 28px; /* 榜一行多高 */
   --kb-s5: 5px;
   --kb-s7: 7px;
   --kb-s9: 9px;

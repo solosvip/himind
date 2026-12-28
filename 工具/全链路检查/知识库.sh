@@ -11,8 +11,9 @@ points="[...document.querySelectorAll('.sb [data-kb-row^=d]')].find((one) => one
 # 详情里标黄的那几处接起来（不算空白）
 marked="[...(CSS.highlights.get('search-hit') ?? [])].map(String).join('').replace(/\\s/g, '')"
 in_sheet=".sheet-wrap:not([data-leaving]) .sheet"
-# 主题页的正文里有这几个字的一句（句末两个字和记号排在一起，不在这一段里，别写到句末）
-wrote="((said) => [...document.querySelectorAll('.tp-art .tp-say[data-claim]')].some((one) => one.textContent.includes(said)))"
+# 主题页的正文里有这几个字的一句。句末几个字和叶子排在一起，一句分成两截：同一处的接起来再找
+wrote="((said) => [...document.querySelectorAll('.tp-art .tp-say[data-claim]')].some((one) =>
+  [...document.querySelectorAll('.tp-art .tp-say[data-spot=\"' + one.dataset.spot + '\"]')].map((half) => half.textContent).join('').includes(said)))"
 # 打开这个人存的那一条，存到知识库，只勾「知识点」
 save_to_kb() {
   expect "列表里有 @$1 那一条" "$rows.some((row) => ($author)(row) === '@$1')"

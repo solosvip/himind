@@ -213,11 +213,11 @@ window.__text = (() => {
     }
     return fine(bad);
   };
-  /** 主题页：每一句都点一遍，每回换出来的依据、牵过去的线都看 */
+  /** 主题页：点得着的每一处都点一遍（同一句写在表里、写在正文里算两处），每回换出来的依据、牵过去的线都看 */
   const eachClaim = async () => {
     const bad = [];
-    for (const claim of new Set(all('.tp-art [data-claim]').map((el) => el.dataset.claim))) {
-      const said = q(`.tp-art [data-claim="${claim}"]`);
+    for (const spot of new Set(all('.tp-art [data-claim]').map((el) => el.dataset.spot))) {
+      const said = q(`.tp-art [data-claim][data-spot="${spot}"]`);
       said.click();
       await settled();
       if (q('.tp:not([data-columns="1"])') && !q('.tp-thread path')) bad.push(`点着「${said.textContent.slice(0, 10)}」没有牵线`);

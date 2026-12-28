@@ -17,15 +17,36 @@ export function inkText(ink: Ink): string {
   return text;
 }
 
+/** 画线的笔：一根根画，挨着的几根同一个 stem、样子也一样的，攒成一笔。画完要 lift */
+export function strandPen(ctx: Canvas) {
+  let held: { stem: string | undefined; color: string; width: number; alpha: number } | null = null;
+  const lift = () => {
+    if (!held) return;
+    ctx.globalAlpha = held.alpha;
+    ctx.strokeStyle = held.color;
+    ctx.lineWidth = held.width;
+    ctx.stroke();
+    held = null;
+  };
+  /** part 是画到几成 */
+  const draw = (path: Path, ink: Ink, width: number, alpha: number, part = 1, stem?: string) => {
+    if (alpha < FAINT || part <= 0) return;
+    const color = inkText(ink);
+    if (!held || stem === undefined || held.stem !== stem || held.color !== color || held.width !== width || held.alpha !== alpha) {
+      lift();
+      ctx.beginPath();
+      held = { stem, color, width, alpha };
+    }
+    trace(ctx, path, part);
+  };
+  return { draw, lift };
+}
+
 /** 画一根线；part 是画到几成 */
 export function drawStrand(ctx: Canvas, path: Path, ink: Ink, width: number, alpha: number, part = 1): void {
-  if (alpha < FAINT || part <= 0) return;
-  ctx.beginPath();
-  trace(ctx, path, part);
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = inkText(ink);
-  ctx.lineWidth = width;
-  ctx.stroke();
+  const pen = strandPen(ctx);
+  pen.draw(path, ink, width, alpha, part);
+  pen.lift();
 }
 
 // 叶子的形状只算一次：半径 100 的画好存着，用的时候缩
@@ -94,10 +115,12 @@ function touches(strand: Strand, top: number, bottom: number): boolean {
 /** 停着的一幕：先线、后叶子、再点。band 是只画从多高到多高的那一截（长页面分成几块画布，各画各的） */
 export function paint(ctx: Canvas, scene: Scene, band?: { top: number; bottom: number }): void {
   ctx.lineJoin = 'bevel';
+  const pen = strandPen(ctx);
   for (const strand of scene.strands) {
     if (band && !touches(strand, band.top, band.bottom)) continue;
-    drawStrand(ctx, strand.path, strand.ink, strand.width, strand.alpha);
+    pen.draw(strand.path, strand.ink, strand.width, strand.alpha, 1, strand.stem);
   }
+  pen.lift();
   const near = (y: number, reach: number) => !band || (y + reach >= band.top && y - reach <= band.bottom);
   for (const leaf of scene.leaves) if (near(leaf.y, leaf.radius * 1.2)) drawLeaf(ctx, leaf);
   for (const dot of scene.dots) if (near(dot.y, dot.radius + 1)) drawDot(ctx, dot);

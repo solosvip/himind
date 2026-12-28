@@ -2,6 +2,7 @@
 import type { Topic } from '../../bridge';
 import { showToast } from '../../parts';
 import { dateText, fullTimeText } from '../../shared';
+import { HEADS } from './outline';
 import type { Run } from './useChange';
 
 export function History({ turns, now, run }: { turns: Topic['history']; now: Date; run: Run }) {
@@ -13,7 +14,7 @@ export function History({ turns, now, run }: { turns: Topic['history']; now: Dat
   };
   return (
     <>
-      <h2>更新记录</h2>
+      <h2 data-head="history">{HEADS.history}</h2>
       <ol className="tp-history">
         {turns.map((turn) => (
           <li key={turn.turn}>
