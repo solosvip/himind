@@ -83,7 +83,7 @@ struct PromptRecords {
         let pictures = try mediaByPrompt(ids)
         return try database.rows("""
             SELECT id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, source, author, handle, url,
-              published_at, made_at, starred_at IS NOT NULL, trashed_at, edited
+              published_at, made_at, starred_at IS NOT NULL, trashed_at, edited, collection
             FROM prompts \(Self.only("id", ids)) ORDER BY made_at DESC, item_id DESC, position, id
             """, Self.bound(ids)).compactMap { row in
             guard let id = row[0].integer, let kind = row[1].text.flatMap(PromptAPI.Kind.init), let category = row[2].integer, let text = row[5].text,
@@ -96,7 +96,8 @@ struct PromptRecords {
                 media: (pictures[id] ?? []).enumerated().map { $1.shown(of: id, at: $0 + 1, segments) },
                 item: row[13].integer, source: row[14].text ?? "", author: row[15].text ?? "", handle: row[16].text, url: row[17].text ?? "",
                 published: row[18].text.flatMap(CoreDatabase.date(from:)), saved: made, starred: row[20].integer == 1,
-                heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder, trashed: row[21].text.flatMap(CoreDatabase.date(from:)))
+                heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder, collection: row[23].text,
+                trashed: row[21].text.flatMap(CoreDatabase.date(from:)))
         }
     }
 

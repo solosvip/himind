@@ -1,4 +1,4 @@
-// 提示词用的路和回话的格式（提示词第 01～06 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
+// 提示词用的路和回话的格式（提示词第 01～07 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 整份名单一次要来（以后变了只要那几条），没整理成的重试；把一条收藏里的提示词整理出来、整理到哪了。
 // 用户改的：标星、题目、分类、废纸篓、分类表，回话里带撤销编号的（Undoable）能撤。
 import type { ExportWire } from './exportProtocol';
@@ -113,6 +113,8 @@ export interface Prompt {
   starred: boolean;
   /** 字不是作者打的，是从图里认、从视频里听来的：可能有错字 */
   heard: 'picture' | 'video' | null;
+  /** 它在哪个合集里（一条收藏同一类有十条以上的收成一格）：合集的名字；不在的是 null */
+  collection: string | null;
   /** 什么时候移到废纸篓的；不在里面的是 null */
   trashed: Date | null;
 }

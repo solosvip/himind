@@ -20,7 +20,8 @@ extension WindowMessageSamplesTests {
                           small: .init(src: "himind://files/prompt/5/2.webp?v=0f1e2d3c4b5a", width: 1280, height: 720)),
                     .init(role: .video, url: "https://video.twimg.com/ext_tw_video/2/vid/1280x720/b.mp4")],
             item: 8, source: "x", author: "编的画师", handle: "tester", url: "https://x.com/tester/status/101",
-            published: Date(timeIntervalSince1970: 1_792_656_000), saved: saved, starred: true, folder: "2026-10-22 纸船遇见纸鲸")
+            published: Date(timeIntervalSince1970: 1_792_656_000), saved: saved, starred: true, folder: "2026-10-22 纸船遇见纸鲸",
+            collection: "十二段纸船的提示词")
         let boat = API.Prompt(
             id: 3, kind: .image, category: 4, filed: true, title: "漂在木桌上的纸船", text: "一只[纸船]漂在木桌上，水彩",
             translation: "A paper boat on a wooden table, watercolor", references: -1, slots: [.init(at: 2, length: 4)],

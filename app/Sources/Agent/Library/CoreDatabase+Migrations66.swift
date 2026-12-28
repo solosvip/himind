@@ -128,5 +128,7 @@ extension CoreDatabase {
         "ALTER TABLE filing_judgements ADD COLUMN prompt TEXT;",
         // 提示词第 06 张：用户什么时候把它移到废纸篓的；不在里面的空着。不自动清
         "ALTER TABLE prompts ADD COLUMN trashed_at TEXT;",
+        // 提示词第 07 张：它在哪个合集里（一条收藏同一类有十条以上的收成一格），写合集的名字；不在的空着
+        "ALTER TABLE prompts ADD COLUMN collection TEXT;",
     ]
 }

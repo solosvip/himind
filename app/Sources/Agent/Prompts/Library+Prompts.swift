@@ -189,6 +189,7 @@ extension Library {
                 }
             }
             for row in gone { try database.prompts.remove(row.id) }
+            try database.prompts.bundle(source.item, author: source.origin.author)
             try database.promptJobs.finish(source.item, made: entries.count - binned, missed: done.missed, none: done.none)
         }
         gone.forEach(removePromptFiles)

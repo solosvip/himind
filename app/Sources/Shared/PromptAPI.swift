@@ -132,13 +132,15 @@ public enum PromptAPI {
         public var heard: Heard?
         /// 在资料库「提示词」里的文件夹叫什么
         public var folder: String
+        /// 它在哪个合集里：一条收藏同一类有十条以上的收成一格，写合集的名字；不在的不写
+        public var collection: String?
         /// 什么时候移到废纸篓的；不在里面的不写
         public var trashed: Date?
 
         public init(id: Int64, kind: Kind, category: Int64, filed: Bool? = nil, title: String, line: String? = nil, text: String, translation: String? = nil,
                     model: String? = nil, references: Int = 0, slots: [Span] = [], segments: [Segment] = [], media: [Medium] = [], item: Int64? = nil,
                     source: String, author: String, handle: String? = nil, url: String, published: Date? = nil, saved: Date, starred: Bool = false,
-                    heard: Heard? = nil, folder: String, trashed: Date? = nil) {
+                    heard: Heard? = nil, folder: String, collection: String? = nil, trashed: Date? = nil) {
             self.id = id
             self.kind = kind
             self.category = category
@@ -162,6 +164,7 @@ public enum PromptAPI {
             self.starred = starred
             self.heard = heard
             self.folder = folder
+            self.collection = collection
             self.trashed = trashed
         }
     }
