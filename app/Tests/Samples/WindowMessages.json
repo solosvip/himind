@@ -4869,6 +4869,86 @@
       }
     ]
   },
+  "semanticNear": {
+    "preparing": false,
+    "near": true,
+    "items": [
+      {
+        "author_handle": "amu_tools",
+        "id": 7,
+        "lead": "第一行\n第二行",
+        "needs_completion": false,
+        "published_at": "2026-10-22T08:00:00Z",
+        "saved_at": "2026-11-10T01:00:00Z",
+        "source": "x",
+        "url": "https://x.com/amu_tools/status/1",
+        "author_id": "123456",
+        "author_name": "工具箱阿木",
+        "avatar": "himind://files/avatar/x/123456?v=1731301234",
+        "media": [
+          {
+            "kind": "image",
+            "width": 1200,
+            "height": 800,
+            "thumb": "himind://files/thumb/7/1.webp?v=1731301234"
+          },
+          {
+            "kind": "clip",
+            "width": 720,
+            "height": 720,
+            "thumb": null
+          },
+          {
+            "kind": "image",
+            "width": 1600,
+            "height": 900,
+            "thumb": "https://pbs.twimg.com/media/fake-2.jpg?name=small"
+          },
+          {
+            "kind": "image",
+            "width": 640,
+            "height": 480,
+            "thumb": null,
+            "gone": true
+          },
+          {
+            "kind": "video",
+            "width": 1280,
+            "height": 720,
+            "thumb": "himind://files/thumb/7/5.webp?v=1731301234"
+          }
+        ],
+        "stats": {
+          "replies": 128,
+          "reposts": 860,
+          "likes": 5400,
+          "views": 410000
+        },
+        "read": true,
+        "starred": true,
+        "categories": [
+          2
+        ]
+      }
+    ],
+    "hits": [
+      {
+        "id": 7,
+        "part": "body",
+        "text": "第一行\n第二行",
+        "exact": false
+      }
+    ]
+  },
+  "semanticNothing": {
+    "preparing": false,
+    "looked": {
+      "items": 640,
+      "left": 46
+    },
+    "items": [],
+    "hits": []
+  },
   "semanticPreparing": {
     "preparing": true,
     "items": [],

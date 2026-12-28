@@ -190,6 +190,11 @@ expect "只按字找的：最下面写一句（防：漏了意思相近的，用
 expect "（线长完了）" "$played"
 ab screenshot "$shots/知识库-找-仅按文字匹配.png" >/dev/null 2>&1
 
+open_tree '&kbfind=near'
+ask 手冲发酸
+expect "最像的也说不准是不是：照列，顶上说一声（防：树上没有的事也列一排，以为整理过）" "$note === '没有完全符合的结果，以下内容比较接近' && $groups.length === 6"
+check "这一句在第一行上面，不压着它" "document.querySelector('.kb-fd-note').getBoundingClientRect().bottom <= ${rows}[0].getBoundingClientRect().top + 0.5"
+
 open_tree '&kbfind=failed'
 ask 手冲发酸
 expect "没要到：说为什么，给「重试」（防：写成「没有找到」，以为真没有）" \

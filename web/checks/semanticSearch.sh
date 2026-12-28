@@ -2,7 +2,7 @@
 # 看：没打开语义搜索时面板里没有「文字 / 图片 / 视频 / 全部」那一排（只有关键词搜索）；打开了（本地模型下好、开着）才有，先选着「文字」，「含评论」默认不勾
 # （图片、视频后面的数和灰着在 semanticMedia.sh）；
 # 回车后第一次要加载模型，列表写「正在准备语义搜索」，好了换上后台排好的一串（照它的顺序，不按时间），没有时间轴；
-# 勾上「含评论」问的时候带着、标题写着；一条都没有时说「没有和…意思相近的」；关掉语义搜索又回到关键词搜索。假后台在 fakeSemantic.ts、fakeLocal.ts。每个 ✓ 后面写着它防什么问题。
+# 勾上「含评论」问的时候带着、标题写着；最像的也说不准是不是，最上面说一声；一条都没有时说「没有和…意思相近的」、查过几条；关掉语义搜索又回到关键词搜索。假后台在 fakeSemantic.ts、fakeLocal.ts。每个 ✓ 后面写着它防什么问题。
 L=window.__fakeShell.local
 ab eval "$(cat <<'JS'
 window.__ss = (() => {
@@ -17,6 +17,8 @@ window.__ss = (() => {
   const semantic = () => asked().filter((one) => one.startsWith('/v1/items/semantic?'));
   const rail = () => !!S.$('.list-pane .time-rail');
   const empty = () => S.$('.list-pane .empty-state-title')?.textContent ?? null;
+  // 列表最上面那一句
+  const note = () => S.$('.list-pane .trash-note')?.textContent ?? null;
   const ids = () => S.rows().map((one) => Number(one.dataset.itemId));
   // 照假后台的排法：打的字里有几个字（英文按词）在正文或名字里，多的在前，一样多的新的在前
   const ranked = (q) => {
@@ -30,7 +32,10 @@ window.__ss = (() => {
   const byTime = (list) => list.map((id) => F().items.find((one) => one.id === id)).sort((a, b) => b.saved_at.localeCompare(a.saved_at) || b.id - a.id).map((one) => one.id);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const toasts = () => S.$$('.toast:not([data-leaving]) .toast-message').map((one) => one.textContent);
-  return { row, whats, kinds, comments, asked, semantic, rail, empty, ids, ranked, byTime, same, toasts };
+  // 能搜的几条（推文、不在废纸篓里），有字的几条
+  const reach = () => F().items.filter((one) => one.source === 'x' && !one.trashed);
+  const seen = () => reach().filter((one) => one.lead.trim() !== '').length;
+  return { row, whats, kinds, comments, asked, semantic, rail, empty, note, ids, ranked, byTime, same, toasts, reach, seen };
 })();
 JS
 )" >/dev/null
@@ -68,11 +73,20 @@ ab eval "$Q.comments().click()" >/dev/null
 check "点「含评论」勾上" "$Q.comments()?.getAttribute('aria-checked') === 'true'"
 ab eval "window.__ssBefore = $Q.semantic().length; $P.key('Enter')" >/dev/null
 expect "回车：问的时候带着含评论，标题写着「含评论」；模型已经在内存里，不再先说正在准备（防：每搜一回都等一次加载）" "$S.title() === '搜索「$q」 · 含评论' && $Q.semantic().length === window.__ssBefore + 1 && $Q.semantic().at(-1).includes('comments=1') && !$Q.semantic().at(-1).includes('wait=')"
-expect "结果照样排好" "$Q.ids().length > 0 && $Q.empty() === null"
+expect "结果照样排好；有像的，最上面不多说（防：回回都说「比较接近」，看多了没人信）" "$Q.ids().length > 0 && $Q.empty() === null && $Q.note() === null"
+ab eval "$P.mag().click()" >/dev/null
+expect "（再打开面板）" "!!$P.panel()"
+ab eval "$P.type('的ㄅㄆㄇ'); $P.key('Enter')" >/dev/null
+expect "最像的也说不准是不是：照列，最上面说一声（防：没收过的事也是一整页，以为库里有）" \
+  "$S.title() === '搜索「的ㄅㄆㄇ」 · 含评论' && $Q.ids().length > 0 && $Q.note() === '没有完全符合的结果，以下内容比较接近'"
+check "这一句在第一条上面，不压着它" "$S.\$('.list-pane .trash-note').getBoundingClientRect().bottom <= $S.rows()[0].getBoundingClientRect().top + 0.5"
 ab eval "$P.mag().click()" >/dev/null
 expect "（再打开面板）" "!!$P.panel()"
 ab eval "$P.type('ㄅㄆ'); $P.key('Enter')" >/dev/null
 expect "一条意思相近的都没有：说「没有和「…」意思相近的推文」、劝换个说法（防：照关键词搜索说「没有包含」，像是没按意思搜）" "$Q.empty() === '没有与「ㄅㄆ」含义相近的推文' && $S.\$('.list-pane .empty-state-note')?.textContent.includes('更换说法')"
+check "写着查过几条，另有几条没有字（防：只说没有，不知道是查遍了还是没查到那几条）；最上面那一句收走" \
+  "(() => { const all = $Q.reach().length, seen = $Q.seen(), left = all - seen; return seen > 0 && $Q.note() === null
+    && $S.\$('.list-pane .empty-state-note').textContent.startsWith('已搜索 ' + seen + ' 条内容' + (left ? '，另有 ' + left + ' 条没有文字或尚未处理' : '') + '。'); })()"
 
 # —— 关掉语义搜索：又是关键词搜索
 ab eval "$L.models.semantic.on = false; window.__fakeShell.setActive(true)" >/dev/null

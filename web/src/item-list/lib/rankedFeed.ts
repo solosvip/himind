@@ -8,6 +8,7 @@
 // 新存的不往搜索结果里插，免得排好的顺序乱跳，要的话重新搜一回。后台说「全部重取」、断开又连上：重新搜一回。
 // 标记（patch）、收起来（leave、stay、drop）和按时间的那张一样。
 // 搜图片、视频（搜索第 07 张）：照 scope.meaning.what 问；每条命中的那张图、那一秒记在 hits 里（列表那一行框出来，点开详情到那里）。
+// 够不够像后台划了线（待定第 260 张）：说不准的记着 near，一条够得上的都没有的记着 looked，列表照它们写。
 import type { SemanticQuery, SemanticResults, Shell } from '../../bridge';
 import { showToast } from '../../parts';
 import { memoryYieldText, UPDATE_ONCE } from '../../shared';
@@ -83,9 +84,10 @@ export function createRankedFeed(shell: Shell, source: string | undefined, scope
       }
     }
     if (!result.ok) return core.failed(result);
+    const { near, looked } = result.value;
     const items = result.value.items.filter((item) => !item.trashed);
     const hits = new Map(result.value.hits.flatMap((hit) => (hit.media ? [[hit.id, hit.media] as const] : [])));
-    core.set({ items, start: 0, total: items.length, counted: true, status: 'ready', hits });
+    core.set({ items, start: 0, total: items.length, counted: true, status: 'ready', hits, ...(near && { near }), ...(looked && { looked }) });
     const heldId = core.heldId;
     if (heldId !== null && !items.some((item) => item.id === heldId)) await update([heldId]);
   }

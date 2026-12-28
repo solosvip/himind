@@ -9,6 +9,8 @@ extension Knowledge {
         var wordsOnly: Bool?
         /// 为了找，后台先停下让内存的那几件活（窗口弹提示条，和按意思搜收藏一样）
         var paused: String?
+        /// 最像的也说不准是不是，又没有哪一样整句写着它：窗口在最前面说一声
+        var near: Bool?
         var topics: [TopicHit]
         var claims: [ClaimHit]
         var entries: [EntryHit]

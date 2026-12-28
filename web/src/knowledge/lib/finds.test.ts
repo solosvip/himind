@@ -28,7 +28,7 @@ function backend() {
 const topic = (name: string) => ({ id: `n${name}`, name, line: null, path: [] });
 const found = (names: string[], more: Partial<KnowledgeFound> = {}): Result<KnowledgeFound> => ({
   ok: true,
-  value: { topics: names.map(topic), claims: [], entries: [], thinking: false, wordsOnly: false, paused: null, ...more },
+  value: { topics: names.map(topic), claims: [], entries: [], thinking: false, wordsOnly: false, near: false, paused: null, ...more },
 });
 const gone: Result<KnowledgeFound> = { ok: false, reason: 'offline', message: '无法连接后台' };
 

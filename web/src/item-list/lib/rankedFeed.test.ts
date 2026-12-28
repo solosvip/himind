@@ -32,6 +32,23 @@ test('一次装上后台排好的一串，照它的顺序（不按时间），�
   expect(feed.snapshot()).toMatchObject({ status: 'ready', start: 0, total: 3, counted: true });
 });
 
+test('最像的也说不准是不是：记着 near；重新搜一回有准的就去掉；一条够得上的都没有：记着查过几条', async () => {
+  const line = fakeShell();
+  const feed = createFeed(line.shell, 'x', scope);
+  feed.start();
+  await line.answer({ ok: true, value: { ...results([item(2), item(9)]).value, near: true } });
+  expect(feed.snapshot()).toMatchObject({ near: true, total: 2 });
+  line.say({ type: 'changed', ids: [2] });
+  await line.answer({ ok: true, value: [{ ...item(2), starred: true }] });
+  expect(feed.snapshot().near).toBe(true); // 防：标个星，那一句就没了
+  line.say({ type: 'changed', ids: null });
+  await line.answer(results([item(7)]));
+  expect('near' in feed.snapshot()).toBe(false);
+  line.say({ type: 'changed', ids: null });
+  await line.answer({ ok: true, value: { ...results([]).value, looked: { items: 640, left: 46 } } });
+  expect(feed.snapshot()).toMatchObject({ total: 0, looked: { items: 640, left: 46 } });
+});
+
 test('第一次搜要加载模型：先写「正在准备语义搜索」，马上带 wait 再问一回，好了直接换上结果', async () => {
   const line = fakeShell();
   const feed = createFeed(line.shell, 'x', scope);

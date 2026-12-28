@@ -62,7 +62,10 @@ export function ListBody(props: ListBodyProps) {
     width: props.width,
     place: props.place,
   };
-  const empty = listEmpty({ search, trash, category: props.category, pathOf: categories.pathOf, find: findNote, source: source.id, word: source.word });
+  const empty = listEmpty({
+    ...{ search, looked: items.looked, trash, category: props.category },
+    ...{ pathOf: categories.pathOf, find: findNote, source: source.id, word: source.word },
+  });
   const header = listHeader({
     ...{ shell, search, trash, scope, filter, items, findNote, profile: props.profile },
     ...{ found: props.found, author: props.author, onPin: props.authors.pin, onEmpty: props.onEmpty },

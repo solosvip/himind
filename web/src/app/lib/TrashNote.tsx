@@ -1,4 +1,5 @@
-// 废纸篓列表最上面一行（照新原型 行为.js 的 trashNote）：淡淡的说明，右边一个「清空」（先确认，和访达一样）。废纸篓空着时不画（列表画「废纸篓为空」）。
+// 列表最上面那一行淡淡的说明：废纸篓（照新原型 行为.js 的 trashNote，右边一个「清空」，先确认，和访达一样）、归档、搜索只搜到比较接近的。
+// 列表空着时都不画（各有各的空状态）。
 import { Button } from '../../parts';
 import './trashNote.css';
 
@@ -10,6 +11,15 @@ export function ArchiveNote() {
   return (
     <div className="trash-note">
       <span>{ARCHIVED}</span>
+    </div>
+  );
+}
+
+/** 按含义搜，最像的也说不准是不是（待定第 260 张） */
+export function NearNote() {
+  return (
+    <div className="trash-note" role="status">
+      <span>没有完全符合的结果，以下内容比较接近</span>
     </div>
   );
 }

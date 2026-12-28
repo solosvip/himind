@@ -25,6 +25,16 @@ test('排好的一串读得懂：照后台的顺序，命中的是正文还是�
   expect(parseSemantic({ ...samples.semanticPaused, paused: null })).toEqual({ preparing: true, items: [], hits: [] });
 });
 
+test('够不够像（待定第 260 张）：比较接近的带 near；一条都没有的带着查过几条、几条没字；没写的不多出来，写错了整个读不懂', () => {
+  expect(parseSemantic(samples.semanticNear)).toMatchObject({ near: true, items: [{ id: 7 }], hits: [{ part: 'body', exact: false }] });
+  expect(parseSemantic(samples.semanticNothing)).toEqual({ preparing: false, looked: { items: 640, left: 46 }, items: [], hits: [] });
+  const plain = parseSemantic(samples.semanticResults)!;
+  expect('near' in plain || 'looked' in plain).toBe(false);
+  expect(parseSemantic({ ...samples.semanticNear, near: 'yes' })).toBeNull();
+  expect(parseSemantic({ ...samples.semanticNothing, looked: { items: 640 } })).toBeNull();
+  expect(parseSemantic({ ...samples.semanticNothing, looked: { items: -1, left: 0 } })).toBeNull();
+});
+
 test('防：hits 和 items 对不上（少一条、顺序换了、part 写了 text 没写）时悄悄错位——整个算读不懂', () => {
   const good = samples.semanticResults;
   expect(parseSemantic({ ...good, hits: good.hits.slice(1) })).toBeNull();

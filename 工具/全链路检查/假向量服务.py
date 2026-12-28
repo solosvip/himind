@@ -1,6 +1,7 @@
 """假向量服务（检查用，搜索第 04 张起）：参数和接口跟 app/Sources/Agent/Semantic/embedding_service.py 一样，只用 Python 自带的库，不加载模型。
 
-回固定长度的小向量：照文字算（同一句话回一样的数），长度照模型文件夹里 dims.txt 写的（没有就 4）。
+回固定长度的小向量：照文字算（同一句话回一样的数，不同的话数不同，可是谁和谁都挺像，0.9 以上：不看「像不像」的检查搜什么都搜得到），
+长度照模型文件夹里 dims.txt 写的（没有就 4）。
 模型文件夹里有「概念.json」（词 → 第几维，搜索第 05 张）时不照哈希算：文字里有哪几个词，那几维是 1（不分大小写），一个都没有的放在最后一维；
 带不带检索指令一样。「意思相近的排前面」的检查用它定谁和谁像（「记忆」「memory」放同一维，就是中文搜得到英文）。每回算都重读，检查随时能换。
 也收图片（搜索第 07 张，"images": 文件路径）：概念.json 里写了「红」「绿」「蓝」「灰」的，照图上最多的颜色落在那一维
@@ -67,8 +68,8 @@ def vector(text, instruction, table=None):
         norm = math.sqrt(sum(x * x for x in raw))
         return [x / norm for x in raw]
     digest = hashlib.sha256(((instruction or "") + "\n" + text).encode()).digest()
-    raw = [digest[i % len(digest)] - 127.5 for i in range(dim)]
-    norm = math.sqrt(sum(x * x for x in raw)) or 1
+    raw = [1 + (digest[i % len(digest)] / 255 - 0.5) * 0.4 for i in range(dim)]
+    norm = math.sqrt(sum(x * x for x in raw))
     return [x / norm for x in raw]
 
 
