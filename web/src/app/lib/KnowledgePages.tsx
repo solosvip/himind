@@ -1,17 +1,17 @@
 // 知识库那几页：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
 import { useLayoutEffect, useMemo, type MouseEvent, type ReactNode } from 'react';
 import type { Ref, SourceItem, WindowShell } from '../../bridge';
-import { useBranch, useFind, useRecent, useTopic, useTree, useWaiting } from '../../knowledge';
+import { useBranch, useFind, useOriginal, useRecent, useTopic, useTopicIf, useTree, useWaiting } from '../../knowledge';
 import { FindPage } from '../../knowledge-find';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
 import { EntrySheet, EntryTools, Failed, LibraryPage, ListTools, markSource } from '../../library';
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
-import { kbPage, navGo, pageKey, searchPage } from '../../nav';
+import { kbPage, navGo, navReturn, ORIGINAL, originalPage, pageKey, searchPage } from '../../nav';
 import { CapButton, Capsule, EmptyState } from '../../parts';
 import { openSaveToLibrary } from '../../save-to-library';
 import { NO_QUERY, writeQuery } from '../../search';
 import { ALL_SOURCES } from '../../sources';
-import { openNodeMenu, openRename, TopicPeek, TopicTools, TopicView } from '../../topic-page';
+import { openNodeMenu, openRename, openTopic, OriginalView, TopicPeek, TopicTools, TopicView } from '../../topic-page';
 import { dropWalk } from '../../walk';
 import { BlankTree } from './BlankTree';
 
@@ -104,6 +104,30 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
       now={now}
       onOpenTopic={(next) => navGo(kbPage(['topic', next]))}
       onOpenItem={toItem(reach)}
+      onOpenOriginal={(key) => navGo(originalPage(key, id))}
+      onOpenEntry={(entry) => navGo(kbPage(['entry', entry]))}
+      onOpenUrl={(url) => shell.openLink(url)}
+    />
+  );
+}
+
+/** 一条收藏的原文，哪句能信。左边列的是从哪个主题点进来的那些来源；那个主题没了，只列它自己 */
+function OriginalPage({ shell, item, topicId, reach }: { shell: WindowShell; item: string; topicId: string | undefined; reach: Reach }) {
+  const { original, again } = useOriginal(shell, item);
+  const topic = useTopicIf(shell, topicId);
+  const now = useMemo(() => new Date().toISOString(), [original]);
+  if (original.phase === 'loading' || topic?.phase === 'loading') return null;
+  if (original.phase === 'failed') return <Failed title="无法打开这条收藏的原文" offline={original.offline} message={original.message} again={again} />;
+  return (
+    <OriginalView
+      key={`${item} ${topicId}`}
+      original={original.value}
+      topic={topic?.phase === 'ready' ? topic.value : null}
+      now={now}
+      onBack={() => topicId && navReturn(kbPage(['topic', topicId]))}
+      onOpenTopic={openTopic}
+      onOpenOriginal={(key) => navGo(originalPage(key, topicId))}
+      onOpenItem={toItem(reach)}
       onOpenEntry={(entry) => navGo(kbPage(['entry', entry]))}
       onOpenUrl={(url) => shell.openLink(url)}
     />
@@ -162,6 +186,7 @@ export function KnowledgePages({ shell, path, reach, items }: {
 }) {
   const [kind, id] = path;
   if (kind === 'topic' && id) return <TopicPage shell={shell} id={id} reach={reach} />;
+  if (kind === ORIGINAL && id) return <OriginalPage shell={shell} item={id} topicId={path[2]} reach={reach} />;
   if (kind === 'waiting') return <Waiting shell={shell} reach={reach} />;
   if (kind === 'recent') return <Updates shell={shell} />;
   if (kind === 'find' && id) return <Found shell={shell} q={id} />;

@@ -1,9 +1,7 @@
 # 网页检查：详情最底下那一条「我记的」（界面整理第 03 张；browserCheck.sh 拼进来跑，自己开页）：分类、为什么收、复制路径、在访达中显示，
 # 一直钉在这一栏最底下，窗口多窄都是一行。放进移出分类在 categories.sh、原因在 reasons.sh、复制路径在 copyPath.sh，这里查摆法。
 # 每个 ✓ 后面写着它防什么问题。
-ab set viewport 1440 900 >/dev/null
-open_shell "?sources=all"
-ab eval "$(cat <<'JS'
+bar_tools=$(cat <<'JS'
 window.__bar = (() => {
   const S = window.__shell, F = () => window.__fakeShell;
   const body = () => S.$('.detail-pane .detail-body:not(.detail-ghost)');
@@ -12,8 +10,9 @@ window.__bar = (() => {
   const box = (el) => el.getBoundingClientRect();
   const mid = (el) => (box(el).top + box(el).bottom) / 2;
   const group = (row) => bar().querySelector('.info-bar-group[data-row="' + row + '"]');
-  // 看得见的几样从左到右：每格的名字、「＋」、右边几颗
-  const parts = () => [...bar().querySelectorAll('.info-bar-k, .info-bar-tags, .info-bar-group > button, .info-bar-acts > button')];
+  // 看得见的几样从左到右：每格的名字、「＋」、总评、右边几颗
+  const parts = () => [...bar().querySelectorAll('.info-bar-k, .info-bar-tags, .info-bar-group > button, .info-bar-verdict, .info-bar-acts > button')]
+    .filter((el) => el.getClientRects().length > 0);
   // 一行、不出这一栏、谁也不压着谁。右边几颗按钮的圆比图标大出一圈，那一圈让到栏外，图标才对着正文的右边线：最后一颗量图标
   const oneLine = () => {
     const all = parts(), edge = box(bar());
@@ -24,10 +23,21 @@ window.__bar = (() => {
   };
   const open = (source) => { S.$('.sb-nav [data-source="' + source + '"]').click(); return true; };
   const toast = () => S.$('.toast:not([data-leaving])');
-  return { body, bar, scroller, box, mid, group, parts, oneLine, open, toast, item: (id) => F().items.find((one) => one.id === id) };
+  // 查证的总评现在画成哪样：写出来的几个字、一片叶子、没有
+  const verdict = () => parts().flatMap((el) => {
+    if (el.matches('.info-bar-verdict')) return [el.textContent];
+    return el.dataset.act === 'verdict' ? ['叶子：' + el.getAttribute('aria-label')] : [];
+  }).join() || '没有';
+  /** 标签那两格、总评都至少露着这么宽 */
+  const seen = () => box(bar().querySelector('.info-bar-verdict')).width >= 90
+    && ['categories', 'reasons'].every((row) => box(group(row).querySelector('.info-bar-tags')).width >= 60);
+  return { body, bar, scroller, box, mid, group, parts, oneLine, open, toast, verdict, seen, item: (id) => F().items.find((one) => one.id === id) };
 })();
 JS
-)" >/dev/null
+)
+ab set viewport 1440 900 >/dev/null
+open_shell "?sources=all"
+ab eval "$bar_tools" >/dev/null
 B=window.__bar
 expect "打开第一条，最底下有一条：分类、为什么收、复制路径、在访达中显示" "$B.bar()?.getAttribute('aria-label') === '我记的' \
   && $B.parts().filter((el) => el.className === 'info-bar-k').map((el) => el.textContent).join() === '分类,为什么收' \
@@ -50,6 +60,7 @@ expect "点复制路径：提示条在这一条上面（防：提示条盖住底
 # —— 放不下的时候：标签在自己那一格里左右滑，「＋」一直看得见
 ab eval "(() => { const f = window.__fakeShell, one = f.items.find((it) => it.id === Number($S.selected().dataset.itemId)); \
   f.mark([one.id], { categories: f.categories.map((c) => c.id), reasons: [1, 2, 3, 4, 5] }); return true; })()" >/dev/null
+expect "没查证过的，右边不多出东西（防：没核对过的也长一片叶子）" "$B.verdict() === '没有'"
 expect "放进好几个分类、记了好几个原因：还是一行，几颗「＋」和右边的按钮都看得见（防：标签把按钮挤出窗口、折成两行）" "$B.group('categories').querySelectorAll('.tag').length >= 4 \
   && $B.group('reasons').querySelectorAll('.tag').length === 5 && $B.oneLine() === true && Math.abs($B.box($B.bar()).height - $S.px('--h-foot')) <= 1"
 check "放不下的那一格能左右滑，不是截掉就没了" "(() => { const t = $B.group('categories').querySelector('.info-bar-tags'); \
@@ -68,4 +79,22 @@ done
 ab press Escape >/dev/null
 expect "关掉详情：提示条的位置回到右下角（防：底下空着一截，提示条悬在半空）" "!$S.\$('.detail-pane .info-bar') && getComputedStyle($S.\$('.toasts')).bottom === '24px'"
 no_page_errors "详情最底下那一条"
+
+# —— 查证过的（知识库第 13 张）：右边多一句总评，点了看它的原文哪句能信。地方够就写出来，不够只留一片叶子
+ab set viewport 1728 900 >/dev/null
+open_shell "?sources=all&kbpage=whole"
+ab eval "$bar_tools" >/dev/null
+expect "查证过的：右边写着总评，还是一行，谁也不压着谁（防：核对完了，看这条收藏时不知道）" "($B.verdict() === '大意可信，水温那句别照搬' && $B.oneLine() === true) || $B.verdict() + $B.oneLine()"
+ab eval "(() => { const f = window.__fakeShell, one = f.items.find((it) => it.id === Number($S.selected().dataset.itemId)); \
+  f.mark([one.id], { categories: f.categories.map((c) => c.id), reasons: [1, 2, 3, 4, 5] }); return true; })()" >/dev/null
+expect "分类、原因都很多：总评先让，几格都还露着，谁也不压着谁（防：「＋」叠到总评上）" "($B.group('reasons').querySelectorAll('.tag').length === 5 && $B.oneLine() === true \
+  && $B.seen()) || $B.oneLine()"
+ab set viewport 1440 900 >/dev/null
+expect "详情窄一点：只留一片叶子，指着它写总评，标签再多也不压着它（防：半句话夹在中间；「＋」叠到叶子上）" \
+  "($B.verdict() === '叶子：查证：大意可信，水温那句别照搬' && $B.oneLine() === true) || $B.verdict() + $B.oneLine()"
+ab eval "$B.bar().querySelector('[data-act=verdict]').click()" >/dev/null
+expect "点它：去看这条的原文，哪句能信（防：只有一句总评，不知道是哪句靠不住）" "$S.\$('.or-sheet') && $S.\$('.tp-art h1').textContent === '大意可信，水温那句别照搬'"
+ab eval "$S.\$('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
+expect "按「返回」：还开着刚才那一条（防：回来详情关了，要重新找）" "$B.verdict().startsWith('叶子')"
+no_page_errors "详情最底下那一条，查证过的"
 ab set viewport 1280 800 >/dev/null

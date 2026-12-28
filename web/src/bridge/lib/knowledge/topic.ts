@@ -28,7 +28,7 @@ const support = record({
 export type Support = Read<typeof support>;
 
 /** 查证时翻过的一处：says 是那一页怎么说的，quote 是页上的原话，on 是哪天 */
-const check = record({
+export const check = record({
   url: text,
   says: text,
   quote: maybe(text),

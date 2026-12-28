@@ -3,6 +3,7 @@ import type { Result } from '../shell';
 import { changed, type Changed, type KnowledgeChange } from './change';
 import { directions, entries, entry, type Directions, type Entry, type EntryList } from './entry';
 import { found, type FindAsk, type KnowledgeFound } from './find';
+import { original, type Original } from './original';
 import { recent, waiting, type Recent, type Waiting } from './records';
 import { topic, type Topic } from './topic';
 import { branch, topics, tree, type KnowledgeBranch, type KnowledgeTree, type TopicPage } from './tree';
@@ -11,6 +12,7 @@ export const KNOWLEDGE_TREE_PATH = '/v1/knowledge/tree';
 export const KNOWLEDGE_BRANCH_PATH = '/v1/knowledge/branch';
 export const KNOWLEDGE_TOPICS_PATH = '/v1/knowledge/topics';
 export const KNOWLEDGE_TOPIC_PATH = '/v1/knowledge/topic';
+export const KNOWLEDGE_ORIGINAL_PATH = '/v1/knowledge/original';
 export const KNOWLEDGE_CHANGE_PATH = '/v1/knowledge/change';
 export const KNOWLEDGE_DIRECTIONS_PATH = '/v1/knowledge/directions';
 export const KNOWLEDGE_ENTRIES_PATH = '/v1/knowledge/entries';
@@ -30,6 +32,8 @@ export interface KnowledgeApi {
   topics(id: string, offset: number): Promise<Result<TopicPage>>;
   /** 一个主题的一页 */
   topic(id: string): Promise<Result<Topic>>;
+  /** 一条收藏的原文，查过的几句标在字上；key 是「来源/平台编号」 */
+  original(key: string): Promise<Result<Original>>;
   /** 拆解方向，每个带着拆出了几个条目 */
   directions(): Promise<Result<Directions>>;
   /** 一个方向下的一截条目，新拆的在前；group 只要这一组 */
@@ -58,6 +62,7 @@ export function knowledgeApi(shell: {
     topics: (id, offset) =>
       shell.get(KNOWLEDGE_TOPICS_PATH, [at(id), `offset=${offset}`, `limit=${KNOWLEDGE_MOST}`], (body) => topics(body) ?? null, '这一页'),
     topic: (id) => shell.get(KNOWLEDGE_TOPIC_PATH, [at(id)], (body) => topic(body) ?? null, '这个主题'),
+    original: (key) => shell.get(KNOWLEDGE_ORIGINAL_PATH, [`key=${encodeURIComponent(key)}`], (body) => original(body) ?? null, '这条收藏的原文'),
     directions: () => shell.get(KNOWLEDGE_DIRECTIONS_PATH, [], (body) => directions(body) ?? null, '知识库'),
     entries: (direction, offset, group) =>
       shell.get(

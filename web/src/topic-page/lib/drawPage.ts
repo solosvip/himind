@@ -5,8 +5,8 @@ import { fitCanvas, paint, type Scene } from '../../strands';
 import { heldIn, sectionOf, type Chosen, type TopicPlan } from './plan';
 import type { Sites } from './sites';
 import { restingAt } from './slide';
-import { threadStart } from './thread';
-import { vineScene, type VineSource } from './vine';
+import { threadStart, wire } from './thread';
+import { vineScene, type VineInks, type VineSource } from './vine';
 
 export interface Thread {
   d: string;
@@ -18,51 +18,70 @@ export interface Thread {
 /** 依据离窗口顶、窗口底（提问框在那儿）至少多远 */
 const TOP = 16;
 const BOTTOM = 96;
-/** 依据那一栏顶上那一行的中线 */
-const HEAD = 11;
+/** 右边那一栏顶上那一行的中线 */
+export const HEAD = 11;
+/** 牵到右边那一栏跟前停下，离它的字多远 */
+export const SHORT = 13;
 
 /** 节题、大字的中线：折成两行的照头一行算 */
-function middle(element: Element): number {
+export function middle(element: Element): number {
   const rect = element.getBoundingClientRect(), line = parseFloat(getComputedStyle(element).lineHeight) || rect.height;
   return rect.top + Math.min(rect.height, line) / 2;
 }
 
+/** 左边一个个来源的名字：右边缘在哪、那一行的中线在哪。坐标以整页的左上角为 0, 0 */
+export const sourceRows = (page: HTMLElement) => {
+  const origin = page.getBoundingClientRect();
+  return [...page.querySelectorAll<HTMLElement>('.tp-src [data-src]')].map((element) => {
+    const rect = element.getBoundingClientRect();
+    return { key: element.dataset.src!, site: element.dataset.site !== undefined, x: rect.right - origin.left, y: rect.top + rect.height / 2 - origin.top };
+  });
+};
+
+/** 细线对着屏幕的整格画才不发虚：整页在窗口里可能停在半格上 */
+export const artLeftOf = (page: HTMLElement) => Math.round(page.querySelector('.tp-art')!.getBoundingClientRect().left) - page.getBoundingClientRect().left;
+
+export function vineInks(): VineInks {
+  const { ink, silk, leaf, red } = inks();
+  return { line: ink, lit: silk[1], leaf: leaf[1], leafLit: leaf[3], red };
+}
+
+/** 画布摆在哪、多大：从最左边那个名字到正文跟前，和整页一样高 */
+export interface VineBox {
+  left: number;
+  width: number;
+  height: number;
+}
+
+export function vineBox(page: HTMLElement, rows: readonly { x: number }[], artLeft: number): VineBox {
+  const origin = page.getBoundingClientRect(), left = Math.round(origin.left + Math.min(...rows.map((row) => row.x), artLeft - 60)) - origin.left;
+  return { left, width: artLeft - left, height: page.offsetHeight };
+}
+
+/** 把画布摆好、清空，拿笔：坐标照整页算 */
+export function vinePen(canvas: HTMLCanvasElement, { left, width, height }: VineBox) {
+  const pen = fitCanvas(canvas, width, height);
+  Object.assign(canvas.style, { left: `${left}px`, width: `${width}px`, height: `${height}px` });
+  pen.translate(-left, 0);
+  return pen;
+}
+
 /** 画左边那束线，交回这一幕（坐标以整页的左上角为 0, 0），换页时照它走 */
 export function drawVine(page: HTMLElement, canvas: HTMLCanvasElement, plan: TopicPlan, sites: Sites, chosen: Chosen | null): Scene {
-  const origin = page.getBoundingClientRect(), art = page.querySelector('.tp-art')!;
-  // 细线对着屏幕的整格画才不发虚：整页在窗口里可能停在半格上
-  const whole = (x: number) => Math.round(x) - origin.left;
-  const artLeft = whole(art.getBoundingClientRect().left);
+  const origin = page.getBoundingClientRect(), art = page.querySelector('.tp-art')!, artLeft = artLeftOf(page);
   const held = new Map(plan.sections.flatMap((one) => (one.facet ? [[one.facet, heldIn(plan, one)] as const] : [])));
   const facets = [...art.querySelectorAll<HTMLElement>('[data-facet]')].map((element) => {
     const id = element.dataset.facet!;
     return { id, y: middle(element.querySelector('h2, .tp-cell > b') ?? element) - origin.top, claims: held.get(id)?.length ?? 0 };
   });
-  const rows = [...page.querySelectorAll<HTMLElement>('.tp-src [data-src]')].map((element): VineSource => {
-    const key = element.dataset.src!, site = element.dataset.site !== undefined, rect = element.getBoundingClientRect();
-    const talks = (claim: Claim) => (site ? sites.of(claim).includes(key) : claim.supports.some((one) => one.item === key));
-    return {
-      key,
-      x: rect.right - origin.left,
-      y: rect.top + rect.height / 2 - origin.top,
-      site,
-      facets: [...held].filter(([, claims]) => claims.some(talks)).map(([id]) => id),
-    };
+  const rows = sourceRows(page).map((row): VineSource => {
+    const talks = (claim: Claim) => (row.site ? sites.of(claim).includes(row.key) : claim.supports.some((one) => one.item === row.key));
+    return { ...row, facets: [...held].filter(([, claims]) => claims.some(talks)).map(([id]) => id) };
   });
   const claim = chosen ? plan.byId.get(chosen.claim) : undefined;
   const lit = new Set([...(claim?.supports.map((one) => one.item) ?? []), ...sites.of(claim)]);
-  const colors = inks();
-  const scene = vineScene(rows, facets, artLeft, lit, chosen && claim ? sectionOf(plan, chosen) : null, {
-    line: colors.ink,
-    lit: colors.silk[1],
-    leaf: colors.leaf[1],
-    leafLit: colors.leaf[3],
-  });
-  const left = whole(origin.left + Math.min(...rows.map((row) => row.x), artLeft - 60)), width = artLeft - left;
-  const ctx = fitCanvas(canvas, width, page.offsetHeight);
-  Object.assign(canvas.style, { left: `${left}px`, width: `${width}px`, height: `${page.offsetHeight}px` });
-  ctx.translate(-left, 0);
-  paint(ctx, scene);
+  const scene = vineScene(rows, facets, artLeft, lit, chosen && claim ? sectionOf(plan, chosen) : null, vineInks());
+  paint(vinePen(canvas, vineBox(page, rows, artLeft)), scene);
   return scene;
 }
 
@@ -73,11 +92,7 @@ export function placeProof(page: HTMLElement, view: HTMLElement, panel: HTMLElem
   const y = start.y - origin.top, rest = restingAt(view), lowest = rest + view.clientHeight - BOTTOM - panel.offsetHeight;
   const top = Math.max(rest + TOP, Math.min(y - HEAD, lowest));
   panel.style.top = `${top}px`;
-  const from = start.x - origin.left, to = panel.getBoundingClientRect().left - origin.left - 13, end = top + HEAD;
-  const bend = Math.max(from + 10, art.getBoundingClientRect().right - origin.left + 14);
-  const d =
-    Math.abs(end - y) < 2
-      ? `M${from} ${y}L${to} ${y}`
-      : `M${from} ${y}L${bend} ${y}C${bend + (to - bend) * 0.55} ${y} ${bend + (to - bend) * 0.45} ${end} ${to} ${end}`;
-  return { d, x: to + 1, y: end, height: page.offsetHeight };
+  const to = { x: panel.getBoundingClientRect().left - origin.left - SHORT, y: top + HEAD };
+  const d = wire({ x: start.x - origin.left, y }, art.getBoundingClientRect().right - origin.left, to);
+  return { d, x: to.x + 1, y: to.y, height: page.offsetHeight };
 }

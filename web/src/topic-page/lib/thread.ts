@@ -1,9 +1,11 @@
-// 点着的那一处牵到右边依据的那根线，从哪儿起：这句话头一行写到的最右边，连它后面的叶子一起算。
-// 同一行后面还写着别的话，就从这一栏的右边起，线不从字上划过去。
+// 点着的那一处牵到右边的那根线，从哪儿起、怎么拐：这句话头一行写到的最右边起，连它后面的叶子一起算。
+// 同一行后面还写着别的话，就从这一栏的右边起，线不从字上划过去。看原文的那一页也照这里牵。
 import type { Chosen } from './plan';
 
 /** 线头离字空多少 */
 const CLEAR = 6;
+/** 后面只剩一个标点、一个字的，从它后面起 */
+const LAST = 20;
 /** 表里点着的那一行，底色比字宽出这么多（topicBlocks.css 的 --sp-8） */
 const ROW = 8;
 
@@ -24,19 +26,39 @@ function wordsIn(row: Element): DOMRect[] {
   return rects;
 }
 
-/** 线头在窗口里的位置；这句话不在页上就没有 */
+interface Line {
+  /** 这句话的几块字，后面的叶子也算 */
+  own: readonly Element[];
+  /** 它在的那一整行 */
+  row: Element;
+  /** 整行都算它的（表里的一行）：总从这一栏的右边起；底色比字宽出多少 */
+  whole?: number;
+}
+
+/** 线头在窗口里的位置，照头一块字的头一行 */
+export function lineStart(art: Element, { own, row, whole }: Line): { x: number; y: number } {
+  const first = own[0]!.getClientRects()[0]!, y = first.top + first.height / 2;
+  const onLine = (rects: Iterable<DOMRect>) => [...rects].filter((rect) => rect.width > 0 && rect.top < y && rect.bottom > y).map((rect) => rect.right);
+  const end = Math.max(first.right, ...own.flatMap((one) => onLine(one.getClientRects())));
+  const far = Math.max(end, ...onLine(wordsIn(row)));
+  if (whole !== undefined || far > end + LAST) return { x: art.getBoundingClientRect().right + (whole ?? 0) + CLEAR, y };
+  // 叶子右边自带一点空，字紧跟着的不用再往后挪
+  return { x: (far > end + CLEAR + 1 ? far : end) + CLEAR, y };
+}
+
+/** 点着的那一处的线头；这句话不在页上就没有 */
 export function threadStart(art: Element, chosen: Chosen): { x: number; y: number } | null {
   const pieces = piecesOf(art, chosen);
-  const first = pieces[0]?.getClientRects()[0];
-  if (!first) return null;
-  const y = first.top + first.height / 2;
-  const onLine = (rects: Iterable<DOMRect>) => [...rects].filter((rect) => rect.width > 0 && rect.top < y && rect.bottom > y).map((rect) => rect.right);
-  // 叶子也算这句话的
-  const own = [...pieces, ...art.querySelectorAll(`.tp-mkb[data-spot="${pieces[0]!.dataset.spot}"]`)];
-  const end = Math.max(first.right, ...own.flatMap((one) => onLine(one.getClientRects())));
+  if (!pieces[0]?.getClientRects().length) return null;
+  const leaves = art.querySelectorAll(`.tp-mkb[data-spot="${pieces[0].dataset.spot}"]`);
   // 表的一行、几格、争议的题目那一行各是一整行（data-row）；表里点着的那一行整行垫着底色
-  const row = pieces[0]!.closest('[data-row], p, li')!, whole = row.matches('.tp-tr:not(.tp-th)');
-  // 叶子右边自带一点空，不算还有字
-  const goesOn = whole || onLine(wordsIn(row)).some((right) => right > end + CLEAR + 1);
-  return { x: (goesOn ? art.getBoundingClientRect().right + (whole ? ROW : 0) : end) + CLEAR, y };
+  const row = pieces[0].closest('[data-row], p, li')!;
+  return lineStart(art, { own: [...pieces, ...leaves], row, ...(row.matches('.tp-tr:not(.tp-th)') ? { whole: ROW } : {}) });
+}
+
+/** 从 from 牵到右边 to 那么高的一根线；right 是正文这一栏的右边，过了它才拐弯 */
+export function wire(from: { x: number; y: number }, right: number, to: { x: number; y: number }): string {
+  if (Math.abs(to.y - from.y) < 2) return `M${from.x} ${from.y}L${to.x} ${from.y}`;
+  const bend = Math.max(from.x + 10, right + 14), half = to.x - bend;
+  return `M${from.x} ${from.y}L${bend} ${from.y}C${bend + half * 0.55} ${from.y} ${bend + half * 0.45} ${to.y} ${to.x} ${to.y}`;
 }

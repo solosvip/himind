@@ -65,6 +65,9 @@ enum Knowledge {
     /// 树上一句说法的标记：已证实、单一来源、有争议、有误、观点
     enum Mark: String, Codable, Sendable, CaseIterable {
         case confirmed, single, disputed, wrong, opinion
+
+        /// 和它说得相反的那一句算什么：它对，那一句就不对
+        var opposite: Mark { self == .confirmed ? .wrong : self == .wrong ? .confirmed : .disputed }
     }
 
     /// 条目里的一句怎么撑着树上的一句：同一句、补充、相反

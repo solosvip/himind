@@ -8,6 +8,10 @@ import Testing
     static let queries = [
         KnowledgeStore.uncheckedSQL(Library.entrySources),
         KnowledgeStore.uncheckedSQL(Library.topicSources),
+        KnowledgeStore.uncheckedSQL(Library.itemSources),
+        // 一条收藏的原文：长到树上的几句、先看哪一份
+        KnowledgeStore.grownSayings,
+        KnowledgeStore.rankedEntries,
         "SELECT id FROM kb_entries WHERE item = ? AND direction = ? ORDER BY aside_at IS NOT NULL, position, id",
         "SELECT id, text, quotes, state FROM kb_sayings WHERE entry = ? ORDER BY position, id",
         "SELECT id, text, kind, origin, who, quotes FROM kb_sayings WHERE entry = ? AND state = 'pending' ORDER BY position",

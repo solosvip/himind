@@ -56,7 +56,9 @@ const seconds: Reader<number> = (raw) => (typeof raw === 'number' && Number.isFi
 const take = record({ text: maybe(text), more: maybe(flag), url: maybe(text), seconds: maybe(seconds), cuts: maybe(list(seconds)) });
 export type Take = Read<typeof take>;
 
-const media = record({ kind: oneOf('image', 'video'), n: count, thumb: maybe(text) });
+/** 收藏里的一张图、一段视频，n 是第几张 */
+export const media = record({ kind: oneOf('image', 'video'), n: count, thumb: maybe(text) });
+export type Media = Read<typeof media>;
 
 /** 一句说法到哪一步了：等着沉淀、长到树上了、在待归类、不沉淀 */
 const state = oneOf('pending', 'settled', 'waiting', 'skipped');

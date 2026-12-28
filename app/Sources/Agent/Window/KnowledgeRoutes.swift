@@ -46,6 +46,12 @@ struct KnowledgeRoutes: Sendable {
             guard let number = Int(value), range.contains(number) else { throw Rejection(status: 400, message: "\(name) 要 \(range) 之间的整数") }
             return number
         }
+        /// 哪条收藏：来源、平台编号
+        func key() throws -> (String, String) {
+            let parts = try text("key").split(separator: "/", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else { throw Rejection(status: 400, message: "key 要写成 来源/平台编号") }
+            return (parts[0], parts[1])
+        }
         let offset = try number("offset", 0, in: 0...Int(Int32.max)), limit = try number("limit", Self.page, in: 1...Self.most)
 
         switch request.path {
@@ -65,9 +71,11 @@ struct KnowledgeRoutes: Sendable {
             return .encoded(try await library.withKnowledge { try $0.entries(direction: direction, group: group, offset: offset, limit: limit) })
         case KnowledgeAPI.entry: return .encoded(try await library.knowledgeEntry(try text("id")))
         case KnowledgeAPI.item:
-            let parts = try text("key").split(separator: "/", maxSplits: 1).map(String.init)
-            guard parts.count == 2 else { throw Rejection(status: 400, message: "key 要写成 来源/平台编号") }
-            return .encoded(try await library.withKnowledge { try $0.grown(source: parts[0], sourceId: parts[1]) })
+            let (source, sourceId) = try key()
+            return .encoded(try await library.withKnowledge { try $0.grown(source: source, sourceId: sourceId) })
+        case KnowledgeAPI.original:
+            let (source, sourceId) = try key()
+            return .encoded(try await library.knowledgeOriginal(source: source, sourceId: sourceId))
         case KnowledgeAPI.waiting: return .encoded(try await library.withKnowledge { try $0.waiting(offset: offset, limit: limit) })
         case KnowledgeAPI.recent: return .encoded(try await library.withKnowledge { try $0.recent(offset: offset, limit: limit) })
         default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)

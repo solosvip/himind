@@ -34,8 +34,11 @@ const REST = 0.3;
 const LOW = 0.6;
 
 /** 要看那一句，该滚到哪；就在眼前、不在页上的是 null */
-export function restFor(scroller: HTMLElement, claim: string): number | null {
-  const line = piecesOf(scroller.querySelector('.tp-art')!, { claim, spot: null })[0]?.getClientRects()[0];
+export const restFor = (scroller: HTMLElement, claim: string) => restAt(scroller, piecesOf(scroller.querySelector('.tp-art')!, { claim, spot: null })[0]);
+
+/** 要看页上的这几个字，该滚到哪 */
+export function restAt(scroller: HTMLElement, words: Element | null | undefined): number | null {
+  const line = words?.getClientRects()[0];
   if (!line) return null;
   const { top, height } = scroller.getBoundingClientRect(), y = scroller.scrollTop + line.top - top;
   const seen = y - restingAt(scroller);

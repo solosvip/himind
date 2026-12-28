@@ -62,9 +62,10 @@ extension Library {
 
     // MARK: - 带原话的几页：看到以前先对
 
-    /// 哪几条收藏的原话要对：等着沉淀的、这个条目的、这个主题引到的。都照号找（KnowledgeIndexTests 守着）
+    /// 哪几条收藏的原话要对：等着沉淀的、这个条目的、这一条的、这个主题引到的。都照号找（KnowledgeIndexTests 守着）
     static let pendingSources = "JOIN kb_entries e ON e.item = k.id JOIN kb_sayings s ON s.entry = e.id WHERE s.state = 'pending'"
     static let entrySources = "JOIN kb_entries e ON e.item = k.id WHERE e.id = ?"
+    static let itemSources = "WHERE k.id = ?"
     static let topicSources = """
         JOIN kb_entries e ON e.item = k.id JOIN kb_sayings s ON s.entry = e.id JOIN kb_supports u ON u.saying = s.id
         JOIN kb_claims c ON c.id = u.claim JOIN kb_nodes f ON f.id = c.facet WHERE f.parent = ?
@@ -87,6 +88,13 @@ extension Library {
     func knowledgeTopic(_ asked: String) throws -> Knowledge.Topic {
         try catchUpKnowledge(Self.topicSources, [.text(knowledge.home(asked) ?? asked)])
         return try knowledge.topic(asked)
+    }
+
+    /// 一条收藏的原文，长在树上的几句标在字上。彻底删掉的、原始数据读不出来的没有原文，当时的原话还在
+    func knowledgeOriginal(source: String, sourceId: String) throws -> Knowledge.Original {
+        let found = try knowledge.found(source: source, sourceId: sourceId)
+        if let kept = found.kept { try catchUpKnowledge(Self.itemSources, [.integer(kept)]) }
+        return try knowledge.original(found.item, kept: found.kept, text: found.item.id.flatMap { try? knowledgeMaterial($0).text })
     }
 
     /// 别的几页、用户改、沉淀：不用碰收藏文件夹的，直接照 KnowledgeStore 的样子给

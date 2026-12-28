@@ -96,7 +96,7 @@ export function holding(ids: readonly string[], spot: string, { byId, picked, on
 }
 
 /** 叶子坐在全角标点空着的那右半边里；末尾不是这种标点的（没写句号、英文、数字），叶子要让开一点，不然压在最后一个字上 */
-const SEAT = /[，。；：、？！）」』”]$/;
+export const SEAT = /[，。；：、？！）」』”]$/;
 
 /** at 是这一行在页上的哪一处：第几段、第几块、第几行 */
 export function SayLine({ line, at, ...picking }: Picking & { line: Line; at: string }) {

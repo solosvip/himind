@@ -136,3 +136,15 @@ heard "几格、表、榜、代码块、争议里的说法，读屏都念得出�
   '已证实：小号滤杯一次最多出240毫升，3条收藏都说到' '单一来源：十二个人蒙着眼喝' '单一来源：每冲一杯' '有争议：闷蒸要闷多久'
 no_page_errors "知识库：只用键盘走几样东西齐全的主题页"
 fi
+
+if section 7 一条收藏的原文; then
+by_keys '&kbpage=whole'
+to_page .kt-trunk '.kt-limb .kt-row'
+to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' '[data-src] button.tp-from'
+to_page '[data-src] button.tp-from' .or-sheet
+tab_through 原文 .list-pane '.tp-src, .tp-art, .tp-proof, .kt-ask >, .tb >'
+heard "原文里查过的每一句，读屏都念得出能不能信、说的是哪一句（防：线和叶子只有看得见的人知道）" .tp-art \
+  '已证实：发酸先把豆子磨细一点' '观点：每冲一杯都尝一口再说' '有争议：刚烧开的水能不能直接冲' '单一来源：每冲一杯'
+heard "旁边的理由也念得出为什么、写进了哪儿" .or-notes '写进「调味道」' '三条收藏都这么说' '滤杯说明书原始出处'
+no_page_errors "知识库：只用键盘走一条收藏的原文"
+fi

@@ -1,18 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Category, Item } from '../../bridge';
+import type { Category, Grown, Item } from '../../bridge';
 import { detailInfo, type DetailInfoActions } from './detailInfo';
 
 const item = (over: Partial<Item> = {}) => ({ id: 7, source: 'wechat', media: [], categories: [], ...over }) as Item;
 const cat = (id: number, name: string) => ({ id, name }) as Category;
+/** 拆出了几份、总评、写进了哪几个主题各几句 */
+const grown = (entries: number, verdict: string | null = null, topics: Record<string, number> = {}): Grown => ({
+  verdict,
+  entries: Array.from({ length: entries }, (_, i) => ({ id: `e${i}`, title: `第 ${i} 份`, direction: { id: 'd1', name: '知识点', icon: 'quote' } })),
+  none: [],
+  topics: Object.entries(topics).map(([id, claims]) => ({ id, name: `主题 ${id}`, claims })),
+  waiting: 0,
+});
 const actions = (over: Partial<DetailInfoActions> = {}): DetailInfoActions => ({
   categories: { all: [cat(1, '生图提示词'), cat(2, '写作方法'), cat(3, '一人公司')] },
-  grown: 0,
+  grown: undefined,
   openCategory: vi.fn(),
   filing: { pick: vi.fn(), file: vi.fn(), confirm: vi.fn(), refuse: vi.fn(), why: { pick: vi.fn(), remove: vi.fn() } },
   reasons: { reasons: [{ id: 5, name: '好工具', items: 2 }, { id: 4, name: '好看', items: 1 }], filling: true, toAgree: null },
   onCopy: vi.fn(),
   onReveal: vi.fn(),
   onKb: vi.fn(),
+  onVerdict: vi.fn(),
   ...over,
 });
 
@@ -73,10 +82,29 @@ describe('详情最底下我记的那一条', () => {
     const onKb = vi.fn();
     const shown = item();
     expect(detailInfo(shown, actions({ onKb })).kb.entries).toBe(0);
-    const info = detailInfo(shown, actions({ onKb, grown: 3 }));
+    const info = detailInfo(shown, actions({ onKb, grown: grown(3) }));
     expect(info.kb.entries).toBe(3);
     info.kb.open();
     expect(onKb).toHaveBeenCalledWith(shown);
+  });
+
+  it('「查证」写总评，点了去看它的原文，从它写进去最多的那个主题看；一样多的算先写进去的那个（防：写进好几个主题的，左边列的是不相干的那个）', () => {
+    const onVerdict = vi.fn();
+    const shown = item();
+    const open = (topics: Record<string, number>) => {
+      const { verdict } = detailInfo(shown, actions({ onVerdict, grown: grown(2, '大意可信，一处别照做', topics) }));
+      expect(verdict?.text).toBe('大意可信，一处别照做');
+      verdict!.open();
+    };
+    open({ n1: 1, n2: 4, n3: 4 });
+    expect(onVerdict).toHaveBeenLastCalledWith(shown, 'n2');
+    open({});
+    expect(onVerdict).toHaveBeenLastCalledWith(shown, undefined);
+  });
+
+  it('没拆过、拆过还没查证的，不写「查证」（防：底下空着一颗胶囊）', () => {
+    expect(detailInfo(item(), actions()).verdict).toBeNull();
+    expect(detailInfo(item(), actions({ grown: grown(1) })).verdict).toBeNull();
   });
 
   it('底下那一条的「在访达中显示」显示的是这一条（公众号这条线第 21 张；防：点了显示的是上一条、别的条）', () => {

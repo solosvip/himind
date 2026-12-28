@@ -13,6 +13,7 @@ const TOKENS: Record<string, string> = {
   'c-kb-leaf-3': '#84B255',
   'c-kb-leaf-4': '#97D046',
   'c-text-3': '#AEAEB2',
+  'c-kb-red': '#B23A24',
   'c-block': ' #FFFFFF ',
 };
 const inks = inksFrom((token) => TOKENS[token] ?? '');

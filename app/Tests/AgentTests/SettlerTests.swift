@@ -221,7 +221,7 @@ import Testing
         try await Self.keep(run, "101", [Self.warm])
         let topic = try await Self.topic(run)
         #expect(topic.claims.map(\.mark) == [.single] && topic.claims[0].why == "仅小林一处来源，未上网查证" && topic.paragraphs.count == 1)
-        #expect(topic.verdicts?.map(\.text) == ["未查证"], "一句都没查过，它写的「大体可信」不用")
+        #expect(topic.verdicts == nil, "一句都没查过，它写的「大体可信」不用，也不另写一个「未查证」")
         #expect(run.site.asked.isEmpty)
     }
 
