@@ -216,6 +216,11 @@ export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEnt
             正在按含义查找
           </p>
         )}
+        {value?.near && !value.thinking && some && (
+          <p className="kb-fd-note" role="status">
+            没有完全符合的结果，以下内容比较接近
+          </p>
+        )}
         {groups.map((group) => (
           <TopicGroup key={group.id} group={group} on={group.id === on} hold={hold} open={(row, id) => go(row, () => openTopic(id, row))} />
         ))}

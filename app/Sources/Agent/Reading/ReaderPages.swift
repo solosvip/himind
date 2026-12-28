@@ -2,12 +2,24 @@ import Foundation
 import Shared
 
 // 给其他 AI 看的字（知识库第 07 张）：搜到了什么、一个主题、一个条目、知识树，都写成 MD。
-// 每句说法带标记、凭什么、谁在哪天说的和网址，对方转述时有得可说。
+// 每句说法带标记、凭什么、谁在哪天说的和网址，对方转述时有得可说。能不能信的那几段在 ReaderPages+Proof.swift。
 enum ReaderPages {
     /// 搜到的一条收藏，和搜到的那一段
     struct Kept: Sendable {
         var item: WindowAPI.Item
         var passage: String?
+        /// 查证过的：能信多少
+        var review: Knowledge.Original.One?
+    }
+
+    /// 搜收藏搜到的
+    struct Search: Sendable {
+        var items: [Kept] = []
+        /// 最像的也说不准是不是在讲这件事
+        var near = false
+        /// 一条够得上的都没有：查过几条、其中最新一条是哪天存的
+        var looked: SemanticAPI.Looked?
+        var newest: Date?
     }
 
     /// 搜到的那一段、没有那一段时的正文开头，最多几个字
@@ -17,17 +29,31 @@ enum ReaderPages {
 
     // MARK: - 搜到的
 
-    static func found(_ kept: [Kept], _ known: Knowledge.Found?, timeZone: TimeZone, source: (String) -> String) -> String {
+    static func found(_ kept: Search, _ known: Knowledge.Found?, timeZone: TimeZone, source: (String) -> String) -> String {
         var parts: [String] = []
-        if let known, !(known.topics.isEmpty && known.entries.isEmpty && known.claims.isEmpty) { parts.append(notes(known)) }
-        if !kept.isEmpty {
-            parts.append("## 收藏\n\n" + kept.map { line($0, timeZone, source) }.joined(separator: "\n\n"))
+        // 知识是从收藏里拆出来的：收藏里一条够得上的都没有，知识库里那几样又只是比较接近，不算找到
+        if let known, !(known.topics.isEmpty && known.entries.isEmpty && known.claims.isEmpty), !(kept.looked != nil && known.near == true) {
+            parts.append(notes(known))
         }
-        return parts.isEmpty ? "没有找到。换一种说法再找一次；还是没有，就告诉用户库里没有。" : parts.joined(separator: "\n\n")
+        if !kept.items.isEmpty {
+            parts.append((["## 收藏"] + (kept.near ? [close] : []) + kept.items.map { line($0, timeZone, source) }).joined(separator: "\n\n"))
+        }
+        return parts.isEmpty ? nothing(kept, timeZone) : parts.joined(separator: "\n\n")
+    }
+
+    private static let close = "没有直接对得上的，下面几条比较接近。先看是不是在讲用户问的事，不是就说库里没有。"
+
+    private static func nothing(_ kept: Search, _ timeZone: TimeZone) -> String {
+        let again = "换一种说法再找一次；还是没有，就告诉用户库里没有。"
+        guard let looked = kept.looked else { return "没有找到。" + again }
+        guard looked.items + looked.left > 0 else { return "没有找到，这个范围里一条收藏都没有。" }
+        let newest = kept.newest.map { "，最新一条存于 " + LocalTime.day($0, timeZone) } ?? ""
+        let left = looked.left > 0 ? "；另有 \(looked.left) 条没有文字，或者还没处理完，没有查" : ""
+        return "没有找到。查了 \(looked.items) 条收藏\(newest)\(left)。" + again
     }
 
     private static func notes(_ known: Knowledge.Found) -> String {
-        var lines = ["## 知识库"]
+        var lines = ["## 知识库"] + (known.near == true ? ["", close] : [])
         let topics = known.topics.prefix(ReaderTools.notes).map { one in
             "- \(one.name)（\((one.path.map(\.name)).joined(separator: " › "))）\(one.line.map { "：" + $0 } ?? "")　编号 \(one.id)"
         }
@@ -46,6 +72,7 @@ enum ReaderPages {
         var lines = ["### \(title)", facts([source(item.source), item.authorName, "发布 " + LocalTime.day(item.publishedAt, timeZone),
                                              "存于 " + LocalTime.day(item.savedAt, timeZone)])]
         if !passage.isEmpty, passage != title { lines.append(passage) }
+        if let review = kept.review, let text = review.verdict { lines.append("能信多少：" + verdict(text, review.why)) }
         lines.append(item.url)
         lines.append(item.sourceId.map { "编号 \(item.source)/\($0)" } ?? "（只存了链接，还没有内容）")
         return lines.joined(separator: "\n")
@@ -72,6 +99,7 @@ enum ReaderPages {
             last = paragraph.facet
             parts.append(numbered(paragraph.text, topic.claims, numbers))
         }
+        if let verdicts = verdicts(topic) { parts.append(verdicts) }
         if !topic.claims.isEmpty {
             parts.append("## 每句说法凭什么")
             parts.append(topic.claims.enumerated().map { claim($1, $0 + 1, sources, timeZone) }.joined(separator: "\n"))
@@ -102,18 +130,19 @@ enum ReaderPages {
             let item = sources[support.item]
             let who = facts([item?.author ?? "", item.map { "存于 " + LocalTime.day($0.savedAt, timeZone) } ?? "", item?.url ?? ""])
             let stake = support.stake.map { "（利害关系：\($0)）" } ?? "", quote = support.quotes.first.map { "原话「\($0.now ?? $0.text)」" } ?? support.text
-            lines.append("   - \(relation)：\(quote)\(stake)　\(who)　编号 \(support.item)")
+            lines.append("   - \(relation)：\(quote)\(fault(support))\(stake)　\(who)　编号 \(support.item)")
         }
-        lines += claim.checked.map { "   - 查证（\($0.on)）：\($0.says)　\($0.url)" }
+        lines += claim.checked.map { "   - " + check($0) }
         return lines.joined(separator: "\n")
     }
 
     // MARK: - 一个条目
 
-    static func entry(_ entry: Knowledge.Entry, timeZone: TimeZone) -> String {
+    static func entry(_ entry: Knowledge.Entry, _ review: Knowledge.Original.One?, timeZone: TimeZone) -> String {
         let item = entry.item
         var parts = ["# \(entry.title)", entry.summary,
                      "拆自 \(facts([item.author, "存于 " + LocalTime.day(item.savedAt, timeZone), item.url]))　编号 \(item.key)"]
+        if let review, let text = review.verdict { parts.append("能信多少：" + verdict(text, review.why)) }
         if let stake = entry.stake { parts.append("利害关系：\(stake)") }
         if !entry.fields.isEmpty { parts.append(entry.fields.map { "- \($0.name)：\($0.text)" }.joined(separator: "\n")) }
         if let take = entry.take?.text ?? entry.take?.url, !entry.body.contains(take) { parts.append(take) }

@@ -73,11 +73,13 @@ extension Library {
     /// 用户拖进来的文件：里头可能是自己的稿子、合同
     private func isOwnFile(_ source: String) -> Bool { self.source(source)?.local ?? false }
 
-    /// 按意思找到的几段，写成材料里「别处提到的」。已经撑着它、反着它的那几条不算；彻底删了的、还没补全的跳过
+    /// 按意思找到的几段，写成材料里「别处提到的」。已经撑着它、反着它的那几条不算；彻底删了的、还没补全的跳过。
+    /// 用户标着不给其他 AI 看的也跳过：拿它作了参考，它的话会写进别句的「为什么」里
     func elsewhere(_ near: [SemanticSearch.Near], besides claim: VerifyQuestion.Claim) throws -> [VerifyQuestion.Elsewhere] {
         let held = Set((claim.supports + claim.against).map(\.item))
         return try near.compactMap { one in
-            guard let row = try knowledge.database.rows("SELECT source, source_id, saved_at FROM items WHERE id = ?", [.integer(one.item)]).first,
+            let asked = "SELECT source, source_id, saved_at FROM items WHERE id = ? AND withheld = 0"
+            guard let row = try knowledge.database.rows(asked, [.integer(one.item)]).first,
                   let source = row[0].text, let id = row[1].text, !held.contains(source + "/" + id),
                   let head = try? knowledgeHead(of: source + "/" + id) else { return nil }
             return .init(item: source + "/" + id, title: KnowledgeStore.title(head.title), author: head.author,

@@ -13,6 +13,8 @@ import Shared
 // 不并上关键词搜到的（只字里对上的没有能看的画面）；搜全部：字、图片、视频各照各的指令比一份、关键词一份，四份的名次合起来排。
 // 命中的那张图、那一秒放进 hit.media；搜全部时只在画面的名次不比字的差时才写（字取意思上、一字不差里靠前的那个名次：
 // 靠字搜到的，不框一张不相干的图），字的那段照旧写。
+// 字够不够像照 Likeness（待定第 260 张）：最像的也不像，按意思搜到的字都不算，只留一字不差的、作者对上的、画面搜到的，一条都不剩就回 looked（查过多少条）；
+// 说不准是不是的照排，回 near。
 // 没开语义搜索、一段都还没算好：只排关键词搜到的（照从新到旧），不起向量服务；向量服务这一回算不成（出错、起不来）也一样，只记日志。
 // 向量服务还没起来、网页没说等（wait）：先叫它起来，回「正在准备」，网页再问一回时等它起好（EmbeddingService 只起一个）。
 // 先要照新的版本单补装库（本地模型统一管理第 02 张）：「正在准备」带 updating；带 wait 的最多等 hold，没补完照旧这么回，网页接着问。
@@ -67,6 +69,10 @@ actor SemanticSearch {
     struct Ranked: Sendable {
         let kind: Kind
         let matches: [SemanticMatrix.Match]
+        /// 够不够像。画面没划过线，不看
+        var likeness: Likeness?
+        /// 字都不像时：范围里查过几条
+        var looked: SemanticAPI.Looked?
     }
 
     /// scope 里的 search 只用收藏时间（词照 q 拆）
@@ -136,7 +142,12 @@ actor SemanticSearch {
             let allowed = try await library.ids(in: scope)
             forgetLater()
             return zip(kinds, queries).map { kind, query in
-                Ranked(kind: kind, matches: matrix.best(query, comments: comments, media: kind.media, among: allowed, limit: Self.candidates))
+                let matches = matrix.best(query, comments: comments, media: kind.media, among: allowed, limit: Self.candidates)
+                guard kind.media == nil else { return Ranked(kind: kind, matches: matches) }
+                let likeness = Likeness(matches.first?.score)
+                guard likeness == .none else { return Ranked(kind: kind, matches: matches, likeness: likeness) }
+                let written = matrix.written(among: allowed).count
+                return Ranked(kind: kind, matches: matches, likeness: likeness, looked: .init(items: written, left: allowed.count - written))
             }
         } catch {
             AgentLog.write("按意思搜：这一回没算成\(urgent ? "，只排关键词搜到的" : "")：\(error)")
@@ -159,16 +170,18 @@ actor SemanticSearch {
         let names = Set((words + [q.trimmingCharacters(in: .whitespacesAndNewlines)]).map(Self.name))
         let named = Set(rows.values.filter { names.contains(Self.name($0.authorHandle)) || names.contains(Self.name($0.authorName)) }.map(\.id))
         let similarity = Dictionary(matches.map { ($0.item, $0.score) }, uniquingKeysWith: max)
-        let order = score.keys.sorted { a, b in
+        let pictures = Self.firsts(ranked.filter { $0.kind.media != nil })
+        let exactIds = Set(exact.map(\.id)), sure = exactIds.union(named)
+        // 字都不像：只是意思上最像的那几条不算
+        let meant = ranked.first { $0.kind.media == nil }, unlike = meant?.likeness == Likeness.none
+        let order = score.keys.filter { !unlike || sure.contains($0) || pictures[$0] != nil }.sorted { a, b in
             let (na, nb) = (named.contains(a), named.contains(b))
             if na != nb { return na }
             if score[a]! != score[b]! { return score[a]! > score[b]! }
             if similarity[a, default: -2] != similarity[b, default: -2] { return similarity[a, default: -2] > similarity[b, default: -2] }
             return a > b
         }.filter { rows[$0] != nil }.prefix(SemanticAPI.maxResults)  // 没有那一行的：刚删掉的
-        let text = Self.firsts(ranked.filter { $0.kind.media == nil })
-        let pictures = Self.firsts(ranked.filter { $0.kind.media != nil })
-        let exactIds = Set(exact.map(\.id))
+        let text = unlike ? [:] : Self.firsts(ranked.filter { $0.kind.media == nil })
         let exactRanks = Dictionary(exact.enumerated().map { ($1.id, $0) }, uniquingKeysWith: min)
         var items: [WindowAPI.Item] = []
         var hits: [SemanticAPI.Hit] = []
@@ -188,7 +201,9 @@ actor SemanticSearch {
             items.append(rows[id]!)
             hits.append(hit)
         }
-        return SemanticAPI.Results(preparing: false, items: items, hits: hits)
+        let doubtful = meant.map { $0.likeness != .clear } ?? false
+        return SemanticAPI.Results(preparing: false, near: doubtful && sure.isEmpty && !items.isEmpty ? true : nil,
+                                   looked: items.isEmpty ? meant?.looked : nil, items: items, hits: hits)
     }
 
     /// 每条收藏排得最前的那一回和它的名次（图片、视频都比了时，哪种里名次靠前用哪种的那张）

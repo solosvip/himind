@@ -2,7 +2,7 @@
 // 管的是：装着的这一份和看它的人；详情开着的那条（hold）跟着换上新的；标的那一下先改装着的（patch）；没要到时留着上次的（failed）；
 // 正在收起来的（leave、stay）；听后台——说哪几条变了、全部重取，断开后又连上（外框只说「后台在」，不知道连不上那会儿变了什么）。
 // 怎么装、怎么按编号再要，由用它的那张传进来（wants），各自攒着、一次做一件。
-import type { Item, Result, SemanticMedia, Shell } from '../../bridge';
+import type { Item, Result, SemanticLooked, SemanticMedia, Shell } from '../../bridge';
 
 export interface FeedState {
   /** 装着的这一段，从新到旧 */
@@ -20,6 +20,10 @@ export interface FeedState {
   held: Item | null;
   /** 按意思搜图片、视频（搜索第 07 张）：每条命中的那张图、那一秒（照编号找）；没比画面、画面排不上的不在里面 */
   hits?: ReadonlyMap<number, SemanticMedia>;
+  /** 按意思搜：最像的也说不准是不是（列表最上面说一声） */
+  near?: true;
+  /** 按意思搜：一条够得上的都没有，查过几条（写在空状态里） */
+  looked?: SemanticLooked;
 }
 
 export interface ItemsFeed {

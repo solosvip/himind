@@ -28,6 +28,11 @@ extension Library {
         try knowledgeIndex.matches(q, kind: kind, limit: limit, singles: singles)
     }
 
+    /// 字里整句写着它的几样（索引里的号）
+    func knowledgeWriting(_ q: String, kind: KnowledgeIndex.Kind, limit: Int) throws -> [Int64] {
+        try knowledgeIndex.writing(q, kind: kind, limit: limit)
+    }
+
     func knowledgeThings(_ numbers: [Int64]) throws -> [Int64: (key: KnowledgeIndex.Key, topic: String?)] {
         try knowledgeIndex.things(numbers)
     }

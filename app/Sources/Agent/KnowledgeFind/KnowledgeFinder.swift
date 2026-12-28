@@ -5,6 +5,7 @@ import Shared
 // 长短不混排；意思那一路占两份。排法和两句检索指令是定下做法时量过的那一套，改了要重量。
 // 主题按意思有多像：它自己的几小段和长在它上面的说法里最像的那一个。
 // 按意思那一路：没开语义搜索、一段向量都还没算好，只按字；向量模型还没起来、窗口没说等（wait），先回按字的、带 thinking。
+// 够不够像照 Likeness（待定第 260 张）：最像的也不像，按意思的都不算，按字的只留整句写着它的（撞上一两个字的不算）；说不准是不是的照列，带 near。
 // 向量在后台算（KnowledgeFinder+Fill.swift）。
 actor KnowledgeFinder {
     static let askInstruction = "Given a question, retrieve the notes that answer it."
@@ -52,7 +53,7 @@ actor KnowledgeFinder {
         guard !FindWords.plain(q).isEmpty else { return Knowledge.Found(topics: [], claims: [], entries: []) }
         try await catchUp()
         if !plain { wake() }
-        var meaning: [KnowledgeIndex.Kind: [String]]?
+        var meaning: [KnowledgeIndex.Kind: [String]]?, likeness = Likeness.clear
         var thinking = false, paused: [String] = []
         var usable = plain ? false : await setup.usable()
         if usable { usable = try await library.knowledgeHasVectors() }
@@ -65,10 +66,19 @@ actor KnowledgeFinder {
             thinking = true
         } else if usable {
             paused = await setup.makeRoom()
-            meaning = await byMeaning(q, instruction: Self.askInstruction, paragraphs: true, urgent: true)
+            if let near = await byMeaning(q, instruction: Self.askInstruction, paragraphs: true, urgent: true) {
+                (meaning, likeness) = (near.ids, Likeness(near.best))
+            }
         }
-        var words: [KnowledgeIndex.Kind: Words] = [:]
-        for kind in KnowledgeIndex.Kind.allCases { words[kind] = try await byWords(q, kind, singles: meaning == nil) }
+        var words: [KnowledgeIndex.Kind: Words] = [:], written = false
+        for kind in KnowledgeIndex.Kind.allCases {
+            words[kind] = try await byWords(q, kind, singles: meaning == nil)
+            guard likeness != .clear else { continue }
+            let whole = try await writing(q, kind), had = words[kind] ?? Words()
+            written = written || !whole.isEmpty || !had.named.isEmpty
+            if likeness == .none { words[kind] = Words(named: had.named, ids: had.ids.filter { had.named.contains($0) || whole.contains($0) }) }
+        }
+        if likeness == .none { meaning = [:] }
 
         let order = { (kind: KnowledgeIndex.Kind) in
             Self.merged(words[kind] ?? Words(), meaning?[kind] ?? [], limit: Self.limit(kind))
@@ -76,6 +86,7 @@ actor KnowledgeFinder {
         var found = try await library.knowledgeHits(topics: order(.topic), claims: order(.claim), entries: order(.entry))
         found.thinking = thinking ? true : nil
         found.wordsOnly = meaning == nil && !thinking ? true : nil
+        found.near = likeness == .near && !written ? true : nil
         found.paused = paused.isEmpty ? nil : paused.joined(separator: "、")
         return found
     }
@@ -100,7 +111,7 @@ actor KnowledgeFinder {
         var meaning: [KnowledgeIndex.Kind: [String]]?
         if await setup.usable(), try await library.knowledgeHasVectors() {
             let instruction = purpose == .placing ? Self.placeInstruction : Self.askInstruction
-            meaning = await byMeaning(text, instruction: instruction, paragraphs: purpose == .naming, urgent: false)
+            meaning = await byMeaning(text, instruction: instruction, paragraphs: purpose == .naming, urgent: false)?.ids
         }
         let words = try await byWords(text, .topic, singles: meaning == nil)
         return Self.merged(Words(ids: words.ids), meaning?[.topic] ?? [], limit: purpose.count)
@@ -126,9 +137,21 @@ actor KnowledgeFinder {
                      ids: found.numbers.compactMap { things[$0]?.key.id })
     }
 
-    /// 三样各自从最像往下；算不成（向量服务出错、起不来）只记日志、回 nil：按字找到的照样给。
+    /// 字里整句写着它的几样
+    private func writing(_ q: String, _ kind: KnowledgeIndex.Kind) async throws -> Set<String> {
+        let numbers = try await library.knowledgeWriting(q, kind: kind, limit: Self.candidates)
+        return Set(try await library.knowledgeThings(numbers).values.map(\.key.id))
+    }
+
+    /// 按意思一路找到的：三样各自从最像往下，best 是最像的那一小段的分数
+    private struct Meant {
+        var ids: [KnowledgeIndex.Kind: [String]]
+        var best: Float?
+    }
+
+    /// 算不成（向量服务出错、起不来）只记日志、回 nil：按字找到的照样给。
     /// urgent：用户在等（后台别的本地模型让路）；后台自己归类时不是
-    private func byMeaning(_ q: String, instruction: String, paragraphs: Bool, urgent: Bool) async -> [KnowledgeIndex.Kind: [String]]? {
+    private func byMeaning(_ q: String, instruction: String, paragraphs: Bool, urgent: Bool) async -> Meant? {
         do {
             let query = try await setup.vectors([q], instruction: instruction, urgent: urgent)[0]
             if query.count != dimensions {
@@ -151,7 +174,7 @@ actor KnowledgeFinder {
                 }
                 if thing.key.kind != .topic { found[thing.key.kind, default: []].append(thing.key.id) }
             }
-            return found.mapValues { Array($0.prefix(Self.candidates)) }
+            return Meant(ids: found.mapValues { Array($0.prefix(Self.candidates)) }, best: matches.first?.score)
         } catch {
             AgentLog.write("知识库里按意思找：这一回只按字找：\(error)")
             return nil

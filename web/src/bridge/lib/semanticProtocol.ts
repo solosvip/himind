@@ -4,6 +4,7 @@
 // updating：preparing 是因为先要照新的版本单补装库（himind 升级以后头一回用；本地模型统一管理第 02 张），网页写「正在更新语义搜索要用的库」；
 // 带 wait 的后台也只等一会儿（外框一个请求等太久算超时），没补完照旧回 preparing、updating，网页接着带 wait 问。
 // paused：内存不够、为这一回搜索停下让路的后台活（「转写」，本地模型统一管理第 04 张），网页弹提示条；没谁让路不写。
+// near、looked（待定第 260 张）：最像的也说不准是不是，后台照列、写 near，网页在最前面说一声；最像的也不像，一条都不列、写 looked（查过几条），网页写在空状态里。
 // 搜图片、视频画面（搜索第 07 张）：what 是 image、video、all 时，hit 多一个 media（画面上最像的是哪张图、视频第几秒）；
 // 面板「图片」「视频」后面的数另要一条（SEMANTIC_MEDIA_PATH，范围和搜索一样，不带 q）。
 import { isFields, isInteger, onlyTrue, parseItems, type Item } from './protocol';
@@ -59,6 +60,7 @@ export function parseMediaCounts(body: unknown): MediaCounts | null {
 const nullable = <T>(raw: unknown, fits: (value: unknown) => value is T): T | null | undefined =>
   raw === undefined || raw === null ? null : fits(raw) ? raw : undefined;
 const isText = (value: unknown): value is string => typeof value === 'string';
+const isLooked = (value: unknown): value is SemanticLooked => isFields(value) && count(value.items) && count(value.left);
 
 /** 没写是 null；写了读不懂是 undefined */
 function parseMedia(raw: unknown): SemanticMedia | null | undefined {
@@ -69,12 +71,24 @@ function parseMedia(raw: unknown): SemanticMedia | null | undefined {
   return { kind: raw.kind, name: raw.name, second, comment: raw.comment, tile, thumb };
 }
 
+/** 一条够得上的都没有时，范围里查过哪些 */
+export interface SemanticLooked {
+  /** 查过几条 */
+  items: number;
+  /** 没有字可查的几条：没有文字，或者还没处理完 */
+  left: number;
+}
+
 export interface SemanticResults {
   preparing: boolean;
   /** 先要补装库（只在 preparing 时有） */
   updating?: true;
   /** 为这一回搜索停下让路的（「转写」）；没谁让路不写 */
   paused?: string;
+  /** 最像的也说不准是不是，又没有一字不差搜到的 */
+  near?: true;
+  /** 一条够得上的都没有（只在 items 空着时有） */
+  looked?: SemanticLooked;
   /** 排好的，最像的在前 */
   items: Item[];
   /** 和 items 一条对一条 */
@@ -84,9 +98,9 @@ export interface SemanticResults {
 /** 一条读不懂、条数或编号和 items 对不上，整个算读不懂 */
 export function parseSemantic(body: unknown): SemanticResults | null {
   if (!isFields(body) || typeof body.preparing !== 'boolean' || !Array.isArray(body.hits)) return null;
-  const updating = onlyTrue(body, 'updating');
-  const paused = nullable(body.paused, isText);
-  if (updating === null || paused === undefined) return null;
+  const [updating, near] = [onlyTrue(body, 'updating'), onlyTrue(body, 'near')];
+  const [paused, looked] = [nullable(body.paused, isText), nullable(body.looked, isLooked)];
+  if (updating === null || near === null || paused === undefined || looked === undefined) return null;
   const items = parseItems(body);
   if (!items || items.length !== body.hits.length) return null;
   const hits: SemanticHit[] = [];
@@ -98,5 +112,6 @@ export function parseSemantic(body: unknown): SemanticResults | null {
     if (part === undefined || text === undefined || (part === null) !== (text === null) || media === undefined) return null;
     hits.push({ id: raw.id, part, text, exact: raw.exact, media });
   }
-  return { preparing: body.preparing, ...updating, ...(paused ? { paused } : {}), items, hits };
+  const seen = looked && { looked: { items: looked.items, left: looked.left } };
+  return { preparing: body.preparing, ...updating, ...near, ...(paused ? { paused } : {}), ...seen, items, hits };
 }

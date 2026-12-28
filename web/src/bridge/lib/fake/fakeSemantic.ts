@@ -1,6 +1,7 @@
 // 假外框的按意思搜（搜索第 05 张，后台的 SemanticAPI，app/Sources/Agent/Semantic/SemanticSearch.swift）：不算向量，
 // 照「打的字里有几个字在这一条里」排——中文一个字一个字算、英文一个词一个词算，对上的多的在前，一样多的新的在前，一个都对不上的不出；
 // 来源、分类、作者、收藏时间照列表的规矩过一遍（借 fakePages 的），废纸篓里的不出。正文里一字不差有整句的是 exact。
+// 够不够像（真后台照分数划线）：没有整句对上的、最多的也对不上一半的字，照列、写 near；一个字都对不上，写 looked（范围里有字的几条、没字的几条）。
 // 没打开语义搜索（本地模型那一行没下好、没开）：只回关键词搜到的（同 fakePages，从新到旧），和后台一样。
 // 模型不在内存里（running 是 false）、没带 wait：回 preparing，并把它「加载」起来（running 变 true）；带 wait 的照常搜。
 // 检查经 fakeLocal 的 searchPauses 假装内存不够：回 preparing 的那一回带 paused（谁停下让路，本地模型统一管理第 04 张）。
@@ -98,7 +99,8 @@ export function answerSemantic(items: readonly WireItem[], params: URLSearchPara
     return set && (what === 'all' || set.kind === (what === 'video' ? 'video' : 'image')) ? set : hitOf(item, what);
   };
   const terms = [...new Set(q.toLowerCase().match(/[a-z0-9]+|[^\s\p{P}a-z0-9]/gu) ?? [])];
-  const scored = scoped({ limit: '3000' })
+  const all = scoped({ limit: '3000' });
+  const scored = all
     .map((item) => {
       const text = `${item.lead}\n${item.author_name ?? ''}`.toLowerCase();
       return { item, score: terms.filter((term) => text.includes(term)).length };
@@ -107,15 +109,22 @@ export function answerSemantic(items: readonly WireItem[], params: URLSearchPara
     .sort((a, b) => b.score - a.score || Date.parse(b.item.saved_at) - Date.parse(a.item.saved_at) || b.item.id - a.item.id)
     .slice(0, MAX);
   const exactIds = new Set(exact.map((item) => item.id));
+  const best = scored[0]?.score ?? 0;
+  const written = all.filter((item) => item.lead.trim() !== '').length;
+  const near = !pictures && best > 0 && !exact.length && best * 2 < terms.length;
   return {
     status: 200,
-    body: results(
-      scored.map(({ item }) => {
-        const media = what === null || what === 'text' ? null : mediaOf(item);
-        const said = pictures ? {} : { part: 'body', text: item.lead };
-        return { item, hit: { id: item.id, ...said, exact: exactIds.has(item.id), ...(media ? { media } : {}) } };
-      }),
-    ),
+    body: {
+      ...(near ? { near } : {}),
+      ...(pictures || best > 0 ? {} : { looked: { items: written, left: all.length - written } }),
+      ...results(
+        scored.map(({ item }) => {
+          const media = what === null || what === 'text' ? null : mediaOf(item);
+          const said = pictures ? {} : { part: 'body', text: item.lead };
+          return { item, hit: { id: item.id, ...said, exact: exactIds.has(item.id), ...(media ? { media } : {}) } };
+        }),
+      ),
+    },
   };
 }
 

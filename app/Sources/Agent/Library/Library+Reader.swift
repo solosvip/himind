@@ -1,12 +1,16 @@
 import Foundation
 
-// 给其他 AI 看一条收藏的全文（知识库第 07 张）：和拆解时给 AI 看的同一份（KnowledgeText：正文、视频文字、图里的字）。
+// 给其他 AI 看一条收藏的全文（知识库第 07 张）：和拆解时给 AI 看的同一份（KnowledgeText：正文、视频文字、图里的字）；
+// 写进过知识库的，前面先写能信多少、哪几句有问题（第 16 张）。
 // 不写 内容.md 在电脑上哪里：照它找得到整个资料库，用户挡住的几条也在里面。
 extension Library {
     /// key 是「来源/平台编号」。在废纸篓里、彻底删了、用户标了不给其他 AI 看的，一律当没有
     func itemForReader(_ key: String) throws -> String {
         try checkReadable(key)
-        return try knowledgeText(of: key).text
+        let text = try knowledgeText(of: key).text, parts = key.split(separator: "/", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return text }
+        let page = try knowledge.readerGate().original(knowledgeOriginal(source: parts[0], sourceId: parts[1]))
+        return ReaderPages.judged(page).map { $0 + "\n\n## 原文\n\n" + text } ?? text
     }
 
     /// 其他 AI 看得到这一条（不在废纸篓里、没标着不给看）；看不到的照没有回

@@ -153,11 +153,12 @@ import Testing
         #expect(!off.preparing && off.items.isEmpty, "没下模型：照样回，只是关键词搜到的（这里一条都没存）")
     }
 
-    @Test("三边消息样例：排好的一串、只有一字不差的、正在准备、命中画面的、能搜的数，读得进写得出和样例一样；网页发的几条请求后台读得懂")
+    @Test("三边消息样例：排好的一串、只有一字不差的、正在准备、比较接近的、一条都没有的、命中画面的、能搜的数，读得进写得出和样例一样；网页发的几条请求后台读得懂")
     func samples() async throws {
         let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Samples/WindowMessages.json")
         let samples = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any] ?? [:]
-        for name in ["semanticResults", "semanticExactOnly", "semanticPreparing", "semanticUpdating", "semanticPaused", "semanticPictures"] {
+        for name in ["semanticResults", "semanticExactOnly", "semanticPreparing", "semanticUpdating", "semanticPaused", "semanticNear", "semanticNothing",
+                     "semanticPictures"] {
             let sample = try #require(samples[name], "\(name)")
             let decoded = try Self.decoder.decode(SemanticAPI.Results.self, from: JSONSerialization.data(withJSONObject: sample))
             // 防：后台改了字段名、没有的写不写（part、text 只有意思上搜到的才写），网页读不出搜到的是哪一段

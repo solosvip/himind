@@ -1,5 +1,6 @@
 // 假外框的「在知识库里找」。按字：名字、说法、标题里有这句话里连着的两个字；按含义：再加上最像的那个主题同一处的别的几个、它们的说法、知识点里别的几条。
-// 页面地址写 ?kbfind=thinking 模型还没起好（先回按字的，带 wait 再问才按含义），=paused 同一样、还说谁让了路，=words 只按字，=failed 头一回没要到。
+// 页面地址写 ?kbfind=thinking 模型还没起好（先回按字的，带 wait 再问才按含义），=paused 同一样、还说谁让了路，=words 只按字，=failed 头一回没要到，
+// =near 最像的也说不准是不是。
 // 回得多慢归 pace：knowledgeFind 是问一回，knowledgeModel 是等模型起好；检查里停得住。
 import { KNOWLEDGE_FIND_PATH } from '../knowledge/api';
 import { everyTopic, type EveryTopic } from './fakeKnowledge';
@@ -73,6 +74,7 @@ function found(query: URLSearchParams): { status: number; body: unknown } {
     failed = true;
     return { status: 500, body: { error: '知识库正在整理，稍后再试' } };
   }
+  if (kind === 'near') return { status: 200, body: { ...byMeaning(q, topics), near: true } };
   if ((kind !== 'thinking' && kind !== 'paused') || query.get('wait') === '1') return { status: 200, body: byMeaning(q, topics) };
   return { status: 200, body: { ...byWords(q, topics), thinking: true, ...(kind === 'paused' ? { paused: '转写' } : {}) } };
 }
