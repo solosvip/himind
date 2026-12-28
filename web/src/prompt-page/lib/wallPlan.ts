@@ -1,4 +1,5 @@
 // 一面墙怎么排（图片、视频都照它）：一组一个标题，下面一排一排；哪一格摆在哪全是照尺寸算出来的数，不量页面。
+// 空着的组也有标题，说一声空着：刚建好的分类，里面还没有。
 // 只画看得见的那几排、在哪一排下面展开、点了分类滑到哪、变宽变窄时钉住谁，都照这份数。
 import type { ShelfKey } from '../../prompts';
 import type { Box } from './mosaic';
@@ -31,8 +32,13 @@ export interface WallHead {
   key: ShelfKey;
   name: string;
   count: number;
+  /** 里面一条都没有，也没有正在来的 */
+  empty: boolean;
   y: number;
 }
+
+/** 空着的一组，标题后面不写数，写这个 */
+export const EMPTY = '暂无提示词';
 
 export interface WallPlan {
   height: number;
@@ -61,10 +67,10 @@ export function planWall<E extends { key: string }>(groups: readonly WallGroup<E
   const heads: WallHead[] = [], rows: { top: number; bottom: number }[] = [], cells: WallCell[] = [];
   let y = 0;
   for (const { key, name, count, entries } of groups) {
-    if (!entries.length) continue;
-    if (rows.length) y += space.between;
+    if (key === null && !entries.length) continue;
+    if (rows.length || heads.length) y += space.between;
     if (key !== null) {
-      heads.push({ key, name, count, y });
+      heads.push({ key, name, count, empty: !entries.length, y });
       y += space.head;
     }
     let at = 0;

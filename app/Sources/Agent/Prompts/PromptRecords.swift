@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-/// 核心库里的提示词和它们的图、视频（提示词第 01 张；几张表怎么用写在 CoreDatabase+Migrations66）。排队在 PromptJobs，文件在 PromptFolder。
+/// 核心库里的提示词和它们的图、视频（提示词第 01 张；几张表怎么用写在 CoreDatabase+Migrations66）。排队在 PromptJobs，文件在 Library+PromptFiles，用户改的在 PromptChanges。
 struct PromptRecords {
     let database: SQLite
 
@@ -14,6 +14,8 @@ struct PromptRecords {
         /// 用户改过哪几样，重来时不盖
         var edited: Set<Part>
         var starred: Bool
+        /// 在废纸篓里：重来时没再圈出来也留着，圈出来了也还在废纸篓里
+        var trashed: Bool
 
         /// 用户动过它：重来时没再圈出来也留着
         var mine: Bool { starred || !edited.isEmpty }
@@ -76,31 +78,34 @@ struct PromptRecords {
 
     // MARK: - 列
 
-    /// 新圈的在前；写了 only 只要那几条。废纸篓里的收藏圈出来的照样在：提示词自己一份
+    /// 新圈的在前；写了 only 只要那几条。在废纸篓里的提示词也给，写着什么时候放进去的；收藏在废纸篓里的照样在：提示词自己一份
     func list(only ids: [Int64]? = nil) throws -> [PromptAPI.Prompt] {
         let pictures = try mediaByPrompt(ids)
         return try database.rows("""
             SELECT id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, source, author, handle, url,
-              published_at, made_at, starred_at IS NOT NULL
+              published_at, made_at, starred_at IS NOT NULL, trashed_at, edited
             FROM prompts \(Self.only("id", ids)) ORDER BY made_at DESC, item_id DESC, position, id
             """, Self.bound(ids)).compactMap { row in
             guard let id = row[0].integer, let kind = row[1].text.flatMap(PromptAPI.Kind.init), let category = row[2].integer, let text = row[5].text,
                   let folder = row[12].text, let made = row[19].text.flatMap(CoreDatabase.date(from:)) else { return nil }
-            let segments: [PromptAPI.Segment] = Self.decoded(row[10])
+            let segments: [PromptAPI.Segment] = Self.decoded(row[10]), edited: [Part] = Self.decoded(row[22])
             return PromptAPI.Prompt(
-                id: id, kind: kind, category: category, title: row[3].text ?? "", line: row[4].text, text: text, translation: row[6].text, model: row[7].text,
+                id: id, kind: kind, category: category, filed: edited.contains(.category) ? true : nil,
+                title: row[3].text ?? "", line: row[4].text, text: text, translation: row[6].text, model: row[7].text,
                 references: Int(row[8].integer ?? 0), slots: Self.decoded(row[9]), segments: segments,
                 media: (pictures[id] ?? []).enumerated().map { $1.shown(of: id, at: $0 + 1, segments) },
                 item: row[13].integer, source: row[14].text ?? "", author: row[15].text ?? "", handle: row[16].text, url: row[17].text ?? "",
                 published: row[18].text.flatMap(CoreDatabase.date(from:)), saved: made, starred: row[20].integer == 1,
-                heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder)
+                heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder, trashed: row[21].text.flatMap(CoreDatabase.date(from:)))
         }
     }
 
+    /// 自带的都带着给模型看的说明（「其他」除外），用户建的没有
     func categories() throws -> [PromptAPI.Category] {
-        try database.rows("SELECT id, kind, name FROM prompt_categories ORDER BY kind, position, id").compactMap { row in
+        try database.rows("SELECT id, kind, name, rest, note FROM prompt_categories ORDER BY kind, rest, position, id").compactMap { row in
             guard let id = row[0].integer, let kind = row[1].text.flatMap(PromptAPI.Kind.init), let name = row[2].text else { return nil }
-            return .init(id: id, kind: kind, name: name)
+            let rest = row[3].integer == 1
+            return .init(id: id, kind: kind, name: name, rest: rest ? true : nil, own: rest || row[4].text != nil ? nil : true)
         }
     }
 
@@ -128,11 +133,18 @@ struct PromptRecords {
 
     func rows(of item: Int64) throws -> [Row] { try rows("WHERE item_id = ? ORDER BY position, id", [.integer(item)]) }
     func row(_ id: Int64) throws -> Row? { try rows("WHERE id = ?", [.integer(id)]).first }
+    /// 废纸篓里的这几条，不写是全部；后放进去的在前
+    func trashed(only ids: [Int64]?) throws -> [Row] {
+        let only = ids == nil ? "" : " AND id IN (SELECT value FROM json_each(?))"
+        return try rows("WHERE trashed_at IS NOT NULL\(only) ORDER BY trashed_at DESC, id DESC", Self.bound(ids))
+    }
 
     private func rows(_ filter: String, _ values: [SQLite.Value]) throws -> [Row] {
-        try database.rows("SELECT id, item_id, folder, text, edited, starred_at IS NOT NULL FROM prompts \(filter)", values).compactMap { row in
+        let columns = "id, item_id, folder, text, edited, starred_at IS NOT NULL, trashed_at IS NOT NULL"
+        return try database.rows("SELECT \(columns) FROM prompts \(filter)", values).compactMap { row in
             guard let id = row[0].integer, let folder = row[2].text, let text = row[3].text else { return nil }
-            return Row(id: id, item: row[1].integer, folder: folder, text: text, edited: Set(Self.decoded(row[4]) as [Part]), starred: row[5].integer == 1)
+            return Row(id: id, item: row[1].integer, folder: folder, text: text, edited: Set(Self.decoded(row[4]) as [Part]),
+                       starred: row[5].integer == 1, trashed: row[6].integer == 1)
         }
     }
 
@@ -183,20 +195,14 @@ struct PromptRecords {
 
     func remove(_ id: Int64) throws { try database.execute("DELETE FROM prompts WHERE id = ?", [.integer(id)]) }
 
-    /// 标星、去掉星，回真的变了没有
-    func star(_ id: Int64, _ on: Bool, at time: Date) throws -> Bool {
-        try !database.rows("UPDATE prompts SET starred_at = ? WHERE id = ? AND (starred_at IS NOT NULL) != ? RETURNING id",
-                           [on ? .text(CoreDatabase.timestamp(time)) : .null, .integer(id), .integer(on ? 1 : 0)]).isEmpty
-    }
-
     /// 从这几条收藏里圈出来的
     func ids(of items: [Int64]) throws -> [Int64] {
         try database.rows("SELECT id FROM prompts \(Self.only("item_id", items)) ORDER BY id", Self.bound(items)).compactMap { $0[0].integer }
     }
 
     /// 只要这几个的那半句；nil 是全部。编号装成一份带进去：清空废纸篓一次可能几万条，一个号一个问号装不下
-    private static func only(_ column: String, _ ids: [Int64]?) -> String { ids == nil ? "" : "WHERE \(column) IN (SELECT value FROM json_each(?))" }
-    private static func bound(_ ids: [Int64]?) -> [SQLite.Value] { ids.map { [.text("[\($0.map(String.init).joined(separator: ","))]")] } ?? [] }
+    static func only(_ column: String, _ ids: [Int64]?) -> String { ids == nil ? "" : "WHERE \(column) IN (SELECT value FROM json_each(?))" }
+    static func bound(_ ids: [Int64]?) -> [SQLite.Value] { ids.map { [.text("[\($0.map(String.init).joined(separator: ","))]")] } ?? [] }
 
     func folderTaken(_ name: String) throws -> Bool { try !database.rows("SELECT 1 FROM prompts WHERE folder = ?", [.text(name)]).isEmpty }
 
@@ -288,7 +294,7 @@ struct PromptRecords {
 
     // MARK: - JSON
 
-    private static func encoded<Value: Encodable>(_ value: Value) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
+    static func encoded<Value: Encodable>(_ value: Value) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
 
     private static func decoded<Value: Decodable>(_ value: SQLite.Value) -> [Value] {
         value.text.flatMap { try? JSONDecoder().decode([Value].self, from: Data($0.utf8)) } ?? []

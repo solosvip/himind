@@ -342,7 +342,8 @@ final class ItemCategories {
 
     // MARK: - 核对
 
-    private static func checked(_ name: String) throws -> String {
+    /// 头尾的空白去掉；提示词的分类也用它（PromptChanges）
+    static func checked(_ name: String) throws -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw Problem.emptyName }
         guard name.count <= CategoryAPI.maxName else { throw Problem.longName }

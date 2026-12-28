@@ -43,14 +43,14 @@ export function KindWords({ now, found, kept, controls, onGo }: KindWordsProps) 
 
 /** 工具栏的标题 */
 export function KindTitle({ shell }: { shell: WindowShell }) {
-  const { view, store, state } = usePrompts(shell), { kind, at } = view;
-  const name = at === null ? '' : shelfName(at, state.categories);
+  const { view, store, state } = usePrompts(shell), { kind, at, bin } = view;
+  const name = bin ? '废纸篓' : at === null ? '' : shelfName(at, state.categories);
   return (
     <>
       <span className="prompt-said">{PROMPTS}</span>
       <span className="prompt-title" aria-hidden="true">
         {PROMPT_KINDS.map((one) => (
-          <button key={one} type="button" data-kind={one} data-on={one === kind || undefined} tabIndex={-1} onClick={() => store.go(one)}>
+          <button key={one} type="button" data-kind={one} data-on={one === kind || undefined} tabIndex={-1} onClick={() => store.turn(one)}>
             {KIND_NAMES[one]}
           </button>
         ))}

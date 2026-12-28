@@ -247,6 +247,8 @@ final class Bridge {
             }
         case .item(let item):
             return await showItem(id: id, item)
+        case .prompt(let prompt):
+            return await showPrompt(id: id, prompt)
         case .original(let item):
             return await openOriginal(id: id, item)
         case .saved(let path):

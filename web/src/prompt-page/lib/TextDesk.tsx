@@ -4,7 +4,7 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import type { Prompt } from '../../bridge';
 import { recallPlace, rememberPlace } from '../../long-list';
-import { scrollParent } from '../../parts';
+import { layerOpen, scrollParent } from '../../parts';
 import type { Fills, Prompts, Shelf } from '../../prompts';
 import { saidOf } from './Coming';
 import { Copied, useCopied } from './Copied';
@@ -15,6 +15,7 @@ import { Hits } from './PromptWords';
 import { toFirstHit, useBoxAt } from './SideParts';
 import { sweep } from './sweep';
 import { TextPane } from './TextPane';
+import { EMPTY } from './wallPlan';
 import './textDesk.css';
 
 const NONE: Fills = {};
@@ -50,7 +51,7 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
   };
   const latest = useRef({ read, copy, step, order, reading, store, view });
   latest.current = { read, copy, step, order, reading, store, view };
-  const pointing = usePointing(() => scroll.current?.busy ?? false, (id) => {
+  const pointing = usePointing(() => layerOpen() || (scroll.current?.busy ?? false), (id) => {
     const one = order.find((each) => each.id === id);
     if (one) read(one, true);
   });
@@ -100,6 +101,7 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
     step: (by) => latest.current.step(by),
     move: (by) => latest.current.step(by),
     play: () => false,
+    fold: async () => undefined,
     copy() {
       const { reading, copy } = latest.current;
       if (reading) copy(reading);
@@ -120,7 +122,7 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
             {key !== null && (
               <h2 className="prompt-names-shelf" data-row={`shelf-${key}`} data-shelf={key}>
                 {name}
-                {count > 0 && <span>{count}</span>}
+                {(count > 0 || !entries.length) && <span>{count || EMPTY}</span>}
               </h2>
             )}
             {entries.map(({ key: row, prompt, coming: one }) =>

@@ -167,6 +167,7 @@ for size in "2082 1229" "1140 900" "760 900" "700 900" "520 700"; do
   walk_down "窗口 ${size/ /×}：从上到下指一遍，右边一动不动（防：很窄时按钮折成两排，全文忽高忽低）"
   ab eval "$P.read(0)" >/dev/null
   expect "窗口 ${size/ /×}：头一个题目和大字的底线齐" "$P.reading() === '把长信改短' && $P.level() === true || JSON.stringify([$P.reading(), $P.level()])"
+  expect "窗口 ${size/ /×}：「复制」的图标在，字和图标在按钮正中（防：写短了，图标跟着没了，左边空一块）" "$P.middle() === true || $P.middle()"
 done
 ab set viewport 1440 900 >/dev/null
 ab eval "$P.rename(0, { author: '名字特别长的一个作者'.repeat(9) })" >/dev/null

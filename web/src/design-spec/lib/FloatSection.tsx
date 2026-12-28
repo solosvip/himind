@@ -1,11 +1,14 @@
 // 菜单、下拉选择、悬停说明：「更多」菜单（图标、快捷键、打勾、下一级、灰掉的、危险的、小标题）、右键菜单、下拉选择；
 // 只有图标的按钮停一会儿出悬停说明。选了哪一项写在旁边，检查靠它看菜单真的执行了。
-// 小面板（第 13 张工单）：贴着按钮展开的一块浅玻璃，拿「放进分类」做样子（勾了只在这一页记着，不碰数据）
+// 小面板（第 13 张工单）：贴着按钮展开的一块浅玻璃，拿「放进分类」和起名、改名的做样子（勾了、改了只在这一页，不碰数据）
 // 搜索面板、⌘K 的框（第 18、19 张工单）：弹在窗口上方正中，顶上一行大字、下面一列（组名，↑↓ 挑着的垫灰；右边写是哪一种，或者下面一行灰字、右边一颗键帽）、底下按键说明
 import { useState, type MouseEvent } from 'react';
 import { openCategoryPicker } from '../../categories';
 import { Icon } from '../../icons';
-import { BigInput, CapButton, Capsule, Keycap, openMenu, Palette, PaletteFoot, PaletteHeading, PaletteList, PaletteRow, PaletteTop, Select, type MenuEntry } from '../../parts';
+import {
+  BigInput, CapButton, Capsule, Keycap, openMenu, openNamePanel, Palette, PaletteFoot, PaletteHeading, PaletteList, PaletteRow, PaletteTop, Select,
+  type MenuEntry,
+} from '../../parts';
 import { Row, Section } from './Section';
 
 const schedules = [
@@ -71,6 +74,7 @@ export function FloatSection() {
         <Row name="小面板">
           <Capsule>
             <CapButton icon="tag" label="放进分类" onClick={(event) => openCategoryPicker(event.currentTarget, SAMPLE_PICK)} data-part="panel-button" />
+            <CapButton icon="pencil" label="重命名" onClick={(event) => openNamePanel(event.currentTarget, SAMPLE_NAME)} />
           </Capsule>
         </Row>
         <Row name="搜索面板、⌘K 的框">
@@ -106,6 +110,9 @@ export function FloatSection() {
     </Section>
   );
 }
+
+/** 改名的小面板里的样子 */
+const SAMPLE_NAME = { title: '重命名', name: '生图提示词', label: '「生图提示词」的新名称', longest: 30, onSave: async () => true };
 
 /** 小面板里的样子：三个分类，这一条在第二个里 */
 const SAMPLE_PICK = {

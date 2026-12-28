@@ -9,16 +9,25 @@ const pairs = (entries: readonly { key: string }[]) =>
   }));
 const entries = (...keys: string[]) => keys.map((key) => ({ key }));
 
-test('一组一个标题，一排排往下摆；空的那组不留标题', () => {
+test('一组一个标题，一排排往下摆', () => {
   const plan = planWall([
     { key: 'recent', name: '最近', count: 3, entries: entries('a', 'b', 'c') },
-    { key: 7, name: '食物', count: 0, entries: [] },
     { key: 9, name: '海报', count: 1, entries: entries('d') },
   ], pairs, space);
-  expect(plan.heads).toEqual([{ key: 'recent', name: '最近', count: 3, y: 0 }, { key: 9, name: '海报', count: 1, y: 316 }]);
+  expect(plan.heads).toEqual([{ key: 'recent', name: '最近', count: 3, empty: false, y: 0 }, { key: 9, name: '海报', count: 1, empty: false, y: 316 }]);
   expect(plan.rows).toEqual([{ top: 44, bottom: 144 }, { top: 152, bottom: 252 }, { top: 360, bottom: 460 }]);
   expect(plan.cells.map((one) => [one.key, one.row, one.box.x, one.box.y])).toEqual([['a', 0, 0, 44], ['b', 0, 58, 44], ['c', 1, 0, 152], ['d', 2, 0, 360]]);
   expect(plan.height).toBe(460);
+});
+
+test('空着的一组只有标题，和前后隔得一样开（防：刚建的分类哪儿都没有；两个标题叠在一起）', () => {
+  const plan = planWall([
+    { key: 7, name: '水彩', count: 0, entries: [] },
+    { key: 9, name: '海报', count: 1, entries: entries('a') },
+    { key: 12, name: '木刻', count: 0, entries: [] },
+  ], pairs, space);
+  expect(plan.heads.map((one) => [one.name, one.empty, one.y])).toEqual([['水彩', true, 0], ['海报', false, 108], ['木刻', true, 316]]);
+  expect([plan.rows, plan.height]).toEqual([[{ top: 152, bottom: 252 }], 360]);
 });
 
 test('不分组的没有标题，从最上面摆起', () => {

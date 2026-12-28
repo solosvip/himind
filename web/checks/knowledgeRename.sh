@@ -3,11 +3,11 @@
 source $here/lib/knowledgePages.zsh
 
 pen="document.querySelector('.kb-pane .tb-right [aria-label=改名]')"
-field="document.querySelector('.panel:not([data-leaving]) .rename-panel input')"
+field="document.querySelector('.panel:not([data-leaving]) .name-panel input')"
 big="document.querySelector('.kt-limb-name')?.textContent"
 bar="document.querySelector('.kb-pane .tb').textContent"
 row="((name) => [...document.querySelectorAll('.sb-tree .sb-cat')].find((r) => r.querySelector('.nav-row-label').textContent === name))"
-press_button="((name) => [...document.querySelectorAll('.rename-panel button')].find((b) => b.textContent.trim() === name).click())"
+press_button="((name) => [...document.querySelectorAll('.name-panel button')].find((b) => b.textContent.trim() === name).click())"
 back="[...document.querySelectorAll('.toast button')].find((b) => b.textContent === '撤回')"
 renames="window.__fakeShell.sent.filter((m) => m.path === '/v1/knowledge/change').length"
 
@@ -36,10 +36,10 @@ expect "撤回：三处都换回来（防：改错了退不回去）" "$big === 
 ab eval "window.__renames = $renames; $pen.click()" >/dev/null
 ab wait --fn "$field === document.activeElement" >/dev/null 2>&1 || true
 ab press Backspace >/dev/null
-check "名字删空了：「保存」点不了（防：存出一个没名字的分支）" "[...document.querySelectorAll('.rename-panel button')].at(-1).disabled"
+check "名字删空了：「保存」点不了（防：存出一个没名字的分支）" "[...document.querySelectorAll('.name-panel button')].at(-1).disabled"
 ab keyboard type "不要的名字" >/dev/null
 ab press Escape >/dev/null
-expect "（框收掉了）" "!document.querySelector('.rename-panel')"
+expect "（框收掉了）" "!document.querySelector('.name-panel')"
 check "Esc 不改：没有发出去（防：按了取消还是改了）" "$renames === window.__renames && $big === '咖啡'"
 
 ab eval "$pen.click()" >/dev/null

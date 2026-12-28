@@ -32,6 +32,26 @@ test('去一条：筛的全放开，等墙画好了展开它', () => {
   expect(narrowed(view.get(), 'image')).toBe(false);
 });
 
+test('废纸篓：进去从头看、搜的筛的放开；点大字在里面换类，点侧栏的一类、去一条就出来', () => {
+  const view = createView();
+  view.narrow({ q: '雨夜', starred: true });
+  view.set({ open: 7, at: 12 });
+  view.toBin('video');
+  expect(view.get()).toMatchObject({ bin: true, kind: 'video', q: '', starred: false, open: null, at: null });
+  view.turn('text');
+  expect(view.get()).toMatchObject({ bin: true, kind: 'text' });
+  // 已经在里面：再点它是回最上面
+  view.set({ open: 9 });
+  view.toBin('image');
+  expect(view.get()).toMatchObject({ bin: true, kind: 'text', open: 9, aim: { shelf: null } });
+  view.narrow({ q: '港' });
+  view.go('text');
+  expect(view.get()).toMatchObject({ bin: false, kind: 'text', q: '', open: null, aim: null });
+  view.toBin('text');
+  view.show('image', 30);
+  expect(view.get()).toMatchObject({ bin: false, kind: 'image', aim: { prompt: 30 } });
+});
+
 test('模型各类挑各类的；全放开时没什么可放开的回 false（Esc 接着退别的）', () => {
   const view = createView();
   expect(view.clear()).toBe(false);

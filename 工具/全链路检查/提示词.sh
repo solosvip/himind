@@ -1,6 +1,8 @@
-# 全链路检查的一段：存一条收藏，里面的提示词自己整理出来，在「提示词」那一页点一下就能复制（提示词第 05 张）。跑检查.sh 拼进来跑（source），
-# 接在 AI模型 后面，用它留下的 $model_id（指着本机的假 AI 服务，怎么答在 假提示词模型.py）和 ev、expect、save、pasteboard、$bundle_id、$media_port、$work、$agent_port。
-# 开着那一页 → 存一条只讲思路的、一条带图带提示词的，什么都不点 → 墙上来了一格，画着它的图 → 指着它、点露出来的名字，剪贴板里和原文一样。
+# 全链路检查的一段：存一条收藏，里面的提示词自己整理出来，在「提示词」那一页点一下就能复制（提示词第 05 张），能改名、移到废纸篓、撤销（第 06 张）。
+# 跑检查.sh 拼进来跑（source），接在 AI模型 后面，用它留下的 $model_id（指着本机的假 AI 服务，怎么答在 假提示词模型.py）
+# 和 ev、expect、save、pasteboard、$press、$type_into、$bundle_id、$media_port、$work、$library、$agent_port。
+# 开着那一页 → 存一条只讲思路的、一条带图带提示词的，什么都不点 → 墙上来了一格，画着它的图 → 指着它、点露出来的名字，剪贴板里和原文一样
+# → 右键改名、移到废纸篓 → 按两回 ⌘Z，一样一样撤回来。
 # 做完两样模型都撤掉，后面几段存东西不再问。每个 ✓ 后面写着它防什么问题。
 
 # 给哪样功能选哪个模型（写 null 是不用了）
@@ -44,6 +46,42 @@ print -r -- "✓ 点名字：剪贴板里就是那段提示词，一个字不差
 prompt_asked=$(grep -c fake-model $work/AI.log || true)
 [[ $prompt_asked == 3 ]] || { print -r -- "✗ 一共该问三回，问了 $prompt_asked 回：$(cat $work/AI.log)"; exit 1; }
 print -r -- "✓ 只讲思路的那条没拿去整理，有没有提示词和归类是同一回问的（防：每存一条都多花一份钱）"
+
+# —— 改名、移到废纸篓、撤销：窗口里当场就变，资料库里那份 提示词.md 要跟着，文件夹还在原处
+prompt_page=($library/提示词/*/提示词.md(N))
+(( $#prompt_page == 1 )) || { print -r -- "✗ 资料库的「提示词」里该有一份 提示词.md：$(ls -R $library/提示词 2>&1)"; exit 1; }
+prompt_items="[...document.querySelectorAll('.menu:not([data-leaving]) .menu-item')]"
+prompt_name="${prompt_cells}[0]?.querySelector('.prompt-foot b')?.textContent"
+prompt_binned="(document.querySelector('.sb [data-prompt-scope=trash] .nav-row-count')?.textContent ?? '')"
+# 在墙上那一条点右键，挑「$1」
+prompt_pick() {
+  ev "(() => { const pic = ${prompt_cells}[0].querySelector('.prompt-pic'), r = pic.getBoundingClientRect(); \
+pic.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 60, clientY: r.top + 60 })); return true; })()" >/dev/null
+  expect "在它上面点右键：菜单里有「$1」" "$prompt_items.some((one) => one.textContent.startsWith('$1'))"
+  ev "$prompt_items.find((one) => one.textContent.startsWith('$1')).click(); true" >/dev/null
+}
+# 等到 提示词.md 里的题目是「$1」；$2 是这一步防什么
+prompt_filed() {
+  for _ in {1..50}; do
+    if grep -qxF "# $1" $prompt_page; then print -r -- "✓ 提示词.md 里的题目是「$1」（防：$2）"; return 0; fi
+    nap 0.1
+  done
+  print -r -- "✗ 提示词.md 里的题目不是「$1」：$(head -12 $prompt_page 2>&1)"
+  return 1
+}
+prompt_pick 重命名
+expect "起名的小面板开着，原来的名字在框里" "document.querySelector('.name-panel input')?.value === '巷口的纸灯笼'"
+ev "($type_into)('.name-panel input', '雨后巷口'); true" >/dev/null
+ev "[...document.querySelectorAll('.name-panel button')].at(-1).click(); true" >/dev/null
+expect "点「保存」：墙上换成新名字" "!document.querySelector('.name-panel') && $prompt_name === '雨后巷口' || $prompt_name"
+prompt_filed 雨后巷口 "改名只改了窗口里的，或者文件夹跟着改了名，交给过 AI 的路径找不到了"
+prompt_pick 移到废纸篓
+expect "移到废纸篓：墙上没有了，侧栏废纸篓写着 1" "$prompt_cells.length === 0 && $prompt_binned === '1' || $prompt_binned"
+ev "($press)('KeyZ', 'z'); true" >/dev/null
+expect "按 ⌘Z：它回到墙上，还是新名字（防：撤销只在网页里变，后台还当它在废纸篓里）" "$prompt_name === '雨后巷口' && $prompt_binned === '' || $prompt_binned"
+ev "($press)('KeyZ', 'z'); true" >/dev/null
+expect "再按 ⌘Z：名字也回来了" "$prompt_name === '巷口的纸灯笼' || $prompt_name"
+prompt_filed 巷口的纸灯笼 "撤回来了，文件里还是改过的名字"
 
 prompt_model promptGather null
 prompt_model quickDecide null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insideBoxes } from './detailMenu';
+import { insideBoxes } from './contextMenu';
 
 // 选中了两行字：第一行 100～300，第二行 100～180
 const lines = [

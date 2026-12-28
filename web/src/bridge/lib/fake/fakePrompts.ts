@@ -1,13 +1,15 @@
 // 假外框里提示词那几条（提示词第 01、02 张，照后台 app/Sources/Agent/Prompts/PromptRoutes.swift 的样子回）：记在内存里，刷新复原。
+// 用户改的那几样（标星、题目、分类、废纸篓）在 fakePromptEdits.ts。
 // 存着的是编的二十来条（promptSamples.ts）：网址带 ?prompts=3 是只有三条、?prompts=0 是一条都没有、?prompts=1000 是一千条；?empty 时也是一条都没有。
 // 带 ?films=14 的另有十四条视频的（filmSamples.ts），?texts=14 的另有十四条文字的（textSamples.ts）；平时没有。
 // 点了「整理提示词」先排着，再放一步是在找、又一步是找完（pace 的「prompts」管这两步），找完什么样照 controls.outcome，整理出几条就真多几条。
 // 没选模型（uses.promptGather）时回 428。网址带 ?live 照正式版的样子：提示词还没放出来，几条都说没有。
 import type { WireItem } from '../protocol';
-import { GATHER_PATH, PROMPTS_PATH, PROMPTS_PATHS, RETRY_PROMPTS_PATH, STAR_PROMPT_PATH } from '../promptsProtocol';
+import { GATHER_PATH, PROMPTS_PATH, PROMPTS_PATHS, RETRY_PROMPTS_PATH } from '../promptsProtocol';
+import { EDIT_PATHS, fakePromptEdits, type RecordUndo } from './fakePromptEdits';
 import { DEAD_FILM, sampleFilm } from './filmSamples';
 import { later } from './pace';
-import { PROMPT_CATEGORIES, samplePrompt, USUAL, type WirePrompt } from './promptSamples';
+import { PROMPT_CATEGORIES, samplePrompt, USUAL, type WireCategory, type WirePrompt } from './promptSamples';
 import { sampleText } from './textSamples';
 
 interface Run {
@@ -27,26 +29,30 @@ export interface FakePromptsControls {
   outcome: Run;
   /** 直接把一条摆成这样，说它变了 */
   put(id: number, run: Run): void;
-  /** 存着的，新的在前 */
+  /** 存着的，新的在前；废纸篓里的写着 trashed */
   list: WirePrompt[];
+  categories: WireCategory[];
   /** 存着的换成这样，说这几条变了 */
   change(ids: number[], next: (was: WirePrompt[]) => WirePrompt[]): void;
   /** 整队停住了：为什么 */
   stopped: string | null;
   /** 编的视频全换成这一段能放的，说它们变了 */
   film(src: string): void;
+  /** 在访达里显示过哪几条 */
+  revealed: number[];
 }
 
 type Around = () => { ai: { uses: Record<string, string | undefined> }; items: readonly WireItem[] };
-type Body = { id?: number; starred?: boolean };
 
-export function fakePrompts(around: Around, deliver: (message: unknown) => void) {
+export function fakePrompts(around: Around, deliver: (message: unknown) => void, recordUndo: RecordUndo) {
   const params = new URLSearchParams(globalThis.location?.search ?? '');
   const count = params.has('empty') ? 0 : Number(params.get('prompts') ?? USUAL), more = (name: string) => Number(params.get(name) ?? 0);
   let list: WirePrompt[] | null = null, next = 0;
   const controls: FakePromptsControls = {
     shown: !params.has('live'),
     runs: new Map(),
+    categories: [...PROMPT_CATEGORIES],
+    revealed: [],
     outcome: { phase: 'done', made: 3 },
     stopped: null,
     // 收藏读好了才知道出处是哪条：头一回问的时候再编
@@ -76,6 +82,7 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
   };
   const no = (status: number, error: string) => ({ status, body: { error } });
   const yes = (body: unknown) => ({ status: 200, body });
+  const edit = fakePromptEdits(controls, recordUndo);
 
   /** 从这条收藏里整理出几条，摆在最前面：有图的整理出图片提示词；网址带 ?texts 时，光有字的整理出文字提示词 */
   function create(item: number, made: number): number[] {
@@ -86,11 +93,14 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
     return fresh.map((one) => one.id);
   }
 
-  function gather(id = 0) {
+  /** back：在收藏上点的，废纸篓里的也拿回来 */
+  function gather(id = 0, back = false) {
     const item = around().items.find((one) => one.id === id);
     if (!item || item.source === 'github') return no(404, '找不到这条收藏，可能已被删除');
     if (item.needs_completion) return no(409, '这条收藏目前只有链接，还没有内容');
     if (!around().ai.uses.promptGather) return no(428, '未选择模型，请在设置的「AI 功能」中为「整理提示词」选择');
+    const binned = back ? controls.list.filter((one) => one.item === id && one.trashed).map((one) => one.id) : [];
+    if (binned.length) controls.change(binned, (was) => was.map((one) => (binned.includes(one.id) ? { ...one, trashed: undefined } : one)));
     controls.put(id, { phase: 'waiting' });
     later('prompts', () => {
       controls.put(id, { phase: 'finding' });
@@ -103,7 +113,7 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
     const only = ids === null ? null : new Set(ids.split(',').map(Number));
     const coming = [...controls.runs].filter(([, run]) => run.phase !== 'done').map(([item, { phase, problem }]) => ({ item, phase, problem }));
     return yes({
-      categories: PROMPT_CATEGORIES, prompts: controls.list.filter((one) => !only || only.has(one.id)), coming: coming.reverse(),
+      categories: controls.categories, prompts: controls.list.filter((one) => !only || only.has(one.id)), coming: coming.reverse(),
       ...(controls.stopped && { stopped: controls.stopped }), ...(!around().ai.uses.promptGather && { unset: true }),
       ...(!around().ai.uses.quickDecide && { manual: true }),
     });
@@ -111,18 +121,12 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
 
   async function answer(method: string, path: string, raw: string | undefined, asked = new URLSearchParams()) {
     if (!controls.shown) return no(404, `没有这个接口：${path}`);
-    const writes = [GATHER_PATH, STAR_PROMPT_PATH, RETRY_PROMPTS_PATH].includes(path);
+    const edits = EDIT_PATHS.includes(path), writes = edits || [GATHER_PATH, RETRY_PROMPTS_PATH].includes(path);
     if (writes !== (method === 'POST')) return no(405, `${path} 不收 ${method}`);
-    const { id, starred } = JSON.parse(raw ?? '{}') as Body;
-    if (path === GATHER_PATH) return gather(id);
+    const body = JSON.parse(raw ?? '{}') as { id?: number; back?: boolean };
+    if (edits) return edit(path, body);
+    if (path === GATHER_PATH) return gather(body.id, body.back);
     if (path === PROMPTS_PATH) return whole(asked.get('ids'));
-    if (path === STAR_PROMPT_PATH) {
-      const one = controls.list.find((each) => each.id === id);
-      if (!one) return no(404, '这条提示词已不存在');
-      if (one.starred === starred) return yes({ changed: [] });
-      controls.change([one.id], (was) => was.map((each) => (each === one ? { ...one, starred: starred === true } : each)));
-      return yes({ changed: [one.id] });
-    }
     if (path === RETRY_PROMPTS_PATH) {
       if (!around().ai.uses.promptGather) return no(428, '未选择模型，请在设置的「AI 功能」中为「整理提示词」选择');
       const failed = [...controls.runs].filter(([, run]) => run.phase === 'failed').map(([item]) => item);
@@ -135,5 +139,12 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
     return run ? yes(run) : no(404, '这条收藏没有整理过提示词');
   }
 
-  return { controls, paths: PROMPTS_PATHS, answer };
+  /** 在访达中显示一条的 提示词.md */
+  function place(id: number) {
+    if (!controls.list.some((one) => one.id === id)) return no(404, '找不到这条提示词，可能已被删除');
+    controls.revealed.push(id);
+    return yes({ path: `/假的资料库/提示词/${id}/提示词.md` });
+  }
+
+  return { controls, paths: PROMPTS_PATHS, answer, place };
 }

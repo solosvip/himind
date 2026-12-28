@@ -1,5 +1,6 @@
-// 一类提示词怎么分组（规格「这一页长什么样」）：最上面是「最近」（七天里存的），再往下一个分类一组；七天过了自己落到它的分类里。
-// 一类还不到二十条、正在搜、正在筛的时候不分，从新到旧一整面，侧栏也不列分类。
+// 一类提示词怎么分组（规格「这一页长什么样」）：最上面是「最近」（七天里存的），再往下一个分类一组；七天过了自己落到它的分类里，
+// 用户自己放进哪个分类的（filed）当场就去那一组：不然点开那个分类，刚放进去的不在里面。
+// 一类还不到二十条、正在搜、正在筛的时候不分，从新到旧一整面，侧栏也不列分类。空的分类不列；用户自己建的空着也列，不然刚建好就不见了。
 import type { Prompt, PromptCategory, PromptKind } from '../../bridge';
 import { hasAll } from './match';
 
@@ -46,18 +47,19 @@ export function choose(
   return prompts.filter((one) => one.kind === kind && kept(one) && (!model || one.model === model) && hit(one));
 }
 
-/** chosen 是一类里挑好的，categories 是这一类的分类；flat：搜着、筛着，不分组 */
+/** 这么多条分不分组；flat：搜着、筛着 */
+export const shelved = (count: number, flat: boolean) => !flat && count >= ENOUGH;
+
+/** chosen 是一类里挑好的，categories 是这一类的分类 */
 export function shelvesOf(chosen: readonly Prompt[], categories: readonly PromptCategory[], flat: boolean, now: Date): Shelf[] {
   if (!chosen.length) return [];
-  if (flat || chosen.length < ENOUGH) return [{ key: null, name: '', prompts: chosen }];
+  if (!shelved(chosen.length, flat)) return [{ key: null, name: '', prompts: chosen }];
   const since = now.getTime() - RECENT_MS, recent: Prompt[] = [], rest = new Map<number, Prompt[]>(categories.map((one) => [one.id, []]));
   // 分类刚删掉、名单还没跟上的，先放最后一组（「其他」）
   const last = rest.get(categories.at(-1)?.id ?? 0) ?? recent;
-  for (const one of chosen) (one.saved.getTime() >= since ? recent : (rest.get(one.category) ?? last)).push(one);
-  return [
-    { key: 'recent' as const, name: RECENT, prompts: recent },
-    ...categories.map(({ id, name }) => ({ key: id, name, prompts: rest.get(id)! })),
-  ].filter((one) => one.prompts.length > 0);
+  for (const one of chosen) (one.saved.getTime() >= since && !one.filed ? recent : (rest.get(one.category) ?? last)).push(one);
+  const listed = categories.filter(({ id, own }) => own || rest.get(id)!.length > 0).map(({ id, name }) => ({ key: id, name, prompts: rest.get(id)! }));
+  return recent.length ? [{ key: 'recent', name: RECENT, prompts: recent }, ...listed] : listed;
 }
 
 export const shelfName = (key: ShelfKey, categories: readonly PromptCategory[]): string =>

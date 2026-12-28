@@ -13,7 +13,8 @@ import Shared
 //                                    回 {path}；插件跟着himind走第 01 张）或 saved（看大图里刚存的图，带 path；
 //                                    只认这次开着时外框自己存的文件）或 exported（导出好的，带 path；只认这次开着时 place 给过网页的导出文件夹里面的，
 //                                    媒体下载第 04 张）或 item（一条收藏，带 item 编号：外框问后台它的 内容.md 在哪、选中它，回 {path}；
-//                                    详情下面「文件路径」那一行、本机文件的「O」，公众号这条线第 21 张）；外框回一条 response
+//                                    详情下面「文件路径」那一行、本机文件的「O」，公众号这条线第 21 张）或 prompt（一条提示词，item 是它的编号：
+//                                    选中它的 提示词.md，提示词第 06 张）；外框回一条 response
 //     save     {id, src, format, name, folder?}  导出一张图（第 20 张工单）：src 只认资料库里的原图（himind://files/item/…）
 //                                    或详情里记着的原网站地址（交给后台核对、下），format 是 webp、png 或 mp4（动图），name 是不带扩展名的文件名；
 //                                    folder 是 place 给过的导出文件夹（不写是「下载」），回 response {path}；不照办的（不是原图、没写对）回 400 和原因
@@ -106,6 +107,8 @@ enum BridgeMessage {
         case exported(String)
         /// 一条收藏的 内容.md（只带编号，路径外框自己问后台）
         case item(Int64)
+        /// 一条提示词的 提示词.md（同样只带编号）
+        case prompt(Int64)
         /// 用默认程序打开一条电脑上的文件的原件（同样只带编号）
         case original(Int64)
     }
@@ -181,6 +184,9 @@ enum BridgeMessage {
             case "item":
                 guard let item = message["item"] as? Int, item > 0 else { return nil }
                 return .reveal(id: id, what: .item(Int64(item)))
+            case "prompt":
+                guard let item = message["item"] as? Int, item > 0 else { return nil }
+                return .reveal(id: id, what: .prompt(Int64(item)))
             case "original":
                 guard let item = message["item"] as? Int, item > 0 else { return nil }
                 return .reveal(id: id, what: .original(Int64(item)))

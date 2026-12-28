@@ -81,6 +81,9 @@ extension Library {
             undone = TrashAPI.Undone(changed: try database.categories.undo(step), categories: true)
         case .media(let removal):
             undone = TrashAPI.Undone(changed: try restoreMedia(removal))
+        case .prompt(let step):
+            try undoPrompts(step)
+            undone = TrashAPI.Undone(changed: [])
         }
         undoLog.drop(request.undo)
         changes.record(undone.changed, content: false)

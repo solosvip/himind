@@ -4,11 +4,13 @@ import { termsOf } from './match';
 import { choose, modelsOf, shelfName, shelvesOf } from './shelves';
 
 const NOW = new Date('2026-12-28T10:00:00+08:00'), DAY = 86_400_000;
-const categories: PromptCategory[] = [{ id: 1, kind: 'image', name: '食物' }, { id: 2, kind: 'image', name: '海报' }, { id: 9, kind: 'image', name: '其他' }];
+const category = (id: number, name: string, over: Partial<PromptCategory> = {}): PromptCategory =>
+  ({ id, kind: 'image', name, rest: false, own: false, ...over });
+const categories = [category(1, '食物'), category(2, '海报'), category(9, '其他', { rest: true })];
 const prompt = (id: number, days: number, over: Partial<Prompt> = {}): Prompt => ({
-  id, kind: 'image', category: 1, title: `第 ${id} 条`, line: null, text: 'a bowl of rain', translation: null, model: null,
+  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: 'a bowl of rain', translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '作者', handle: null, url: '', published: null,
-  saved: new Date(NOW.getTime() - days * DAY), starred: false, heard: null, ...over,
+  saved: new Date(NOW.getTime() - days * DAY), starred: false, heard: null, trashed: null, ...over,
 });
 const many = (count: number, days: number, over?: Partial<Prompt>, from = 100) => Array.from({ length: count }, (_, k) => prompt(from + k, days, over));
 const told = (some: ReturnType<typeof shelvesOf>) => some.map((one) => [one.key, one.prompts.length]);
@@ -17,6 +19,16 @@ describe('怎么分组', () => {
   test('七天里的在「最近」，满七天落到它的分类里；一条只在一处；空的分类不列', () => {
     const some = [...many(5, 6.9), ...many(16, 7.1, {}, 200), ...many(3, 30, { category: 9 }, 300)];
     expect(told(shelvesOf(some, categories, false, NOW))).toEqual([['recent', 5], [1, 16], [9, 3]]);
+  });
+
+  test('自己放进一个分类的，才存的也直接在那一组（防：放进「海报」，点开「海报」却没有它）', () => {
+    const some = [...many(3, 1), prompt(1, 1, { category: 2, filed: true }), ...many(20, 30, {}, 200)];
+    expect(told(shelvesOf(some, categories, false, NOW))).toEqual([['recent', 3], [1, 20], [2, 1]]);
+  });
+
+  test('自己建的空着也列（防：刚建好就不见了，也没法往里挪）', () => {
+    const some = [...categories.slice(0, 2), category(31, '水彩', { own: true }), categories[2]!];
+    expect(told(shelvesOf(many(20, 30), some, false, NOW))).toEqual([[1, 20], [31, 0]]);
   });
 
   test('还不到二十条、正在搜、正在筛：一整面，不分（防：只有三条也分成三组）', () => {

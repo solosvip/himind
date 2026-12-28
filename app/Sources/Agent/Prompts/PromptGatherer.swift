@@ -52,8 +52,8 @@ actor PromptGatherer {
     }
 
     /// 用户点了整理这一条
-    func gather(_ item: Int64) async throws -> PromptAPI.Gathering {
-        try await library.askPrompts(item)
+    func gather(_ item: Int64, back: Bool = false) async throws -> PromptAPI.Gathering {
+        try await library.askPrompts(item, back: back)
         await carryOn()
         return try await gathering(of: item) ?? .init(phase: .waiting)
     }

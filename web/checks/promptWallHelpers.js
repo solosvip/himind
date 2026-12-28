@@ -77,7 +77,9 @@ window.__pp = (() => {
   const kind = (which) => S.$(`.prompt-kinds [data-kind="${which}"]`).click();
   const words = () => S.$$('.prompt-kinds > button').map((one) => one.textContent).join(' ');
   const shelves = () => S.$$('.prompt-shelf').map((one) => one.textContent);
-  const rail = () => S.$$('.sb-scope [data-prompt-scope]').filter((one) => !one.closest('[inert]')).map((one) => one.dataset.promptScope);
+  // 侧栏列着的三类和分组，最底下的废纸篓不算
+  const rail = () => S.$$('.sb-scope [data-prompt-scope]:not([data-prompt-scope="trash"])')
+    .filter((one) => !one.closest('[inert]')).map((one) => one.dataset.promptScope);
   const row = (scope) => S.$(`.sb-scope [data-prompt-scope="${scope}"]`);
   const lit = () => S.$('.sb-scope [aria-current]')?.dataset.promptScope;
   // 到了侧栏的这一组：标题停在工具栏下面，这一行亮着，工具栏上写着它

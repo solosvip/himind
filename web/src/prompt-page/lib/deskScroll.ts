@@ -90,7 +90,7 @@ export class DeskScroll {
 
   /** 题目重新排过了。still：正拖着窗口，直接到位 */
   lay(asked: string, still: boolean) {
-    const { motion, area, laid: was, eye } = this, top = this.seen.top, rows = this.measure();
+    const { motion, area, laid: was, eye } = this, { sliding } = motion, top = this.seen.top, rows = this.measure();
     motion.stop();
     const { base } = motion, its = eye === 'top' ? undefined : rows.find((one) => one.key === eye.key);
     this.laid = { asked, base, rows };
@@ -99,6 +99,8 @@ export class DeskScroll {
     else area.scrollTop = was ? top : 0;
     if (was && !still) this.carry(was, top);
     this.look();
+    // 正滑去一组时排法变了：照新的接着去
+    if (sliding && was?.asked === asked) this.toShelf(this.aimed, false);
   }
 
   /** 从 was 那时候屏幕上的地方滑到现在的地方；原来不在眼前的、新来的原地淡进来 */

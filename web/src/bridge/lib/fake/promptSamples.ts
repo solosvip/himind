@@ -16,6 +16,8 @@ export interface WirePrompt {
   id: number;
   kind: 'image' | 'video' | 'text';
   category: number;
+  /** 用户自己放进去的 */
+  filed?: boolean;
   title: string;
   line?: string;
   text: string;
@@ -32,6 +34,18 @@ export interface WirePrompt {
   published: string;
   saved: string;
   starred: boolean;
+  /** 什么时候移到废纸篓的 */
+  trashed?: string;
+}
+
+export interface WireCategory {
+  id: number;
+  kind: WirePrompt['kind'];
+  name: string;
+  /** 「其他」 */
+  rest?: boolean;
+  /** 用户自己建的 */
+  own?: boolean;
 }
 
 const NAMES = {
@@ -39,9 +53,9 @@ const NAMES = {
   video: ['动作', '剧情', '动画', '灾难', '运镜', '风景', '产品', '微缩', '人群拼图', '其他'],
   text: ['写作', '翻译与阅读', '思考', '编程与设计', '其他'],
 } as const;
-export const PROMPT_CATEGORIES = Object.entries(NAMES)
-  .flatMap(([kind, names]) => names.map((name) => ({ kind, name })))
-  .map((one, n) => ({ id: n + 1, ...one }));
+export const PROMPT_CATEGORIES: readonly WireCategory[] = (['image', 'video', 'text'] as const)
+  .flatMap((kind) => NAMES[kind].map((name) => ({ kind, name })))
+  .map((one, n) => ({ id: n + 1, ...one, ...(one.name === '其他' && { rest: true }) }));
 export const categoryOf = (kind: string, name: string) => PROMPT_CATEGORIES.find((one) => one.kind === kind && one.name === name)!.id;
 
 /** 题目、哪一类、配图的宽高（几张的写几组）、字；方括号里的是留给人换的 */

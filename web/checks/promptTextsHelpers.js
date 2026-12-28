@@ -41,6 +41,13 @@ Object.assign(window.__pp, (() => {
     return Math.abs(left - right) < 1.1 || JSON.stringify([left, right]);
   };
 
+  // 「复制」那颗：图标画着，图标和字合起来在按钮正中。图标两边本来就空一点，差几个像素的不算
+  const middle = () => {
+    const [frame, icon, word] = [part('.prompt-copy'), part('.prompt-copy .icon'), part('.prompt-copy > span:last-child')].map(box);
+    const [left, right] = [icon.x - frame.x, frame.right - word.right];
+    return (icon.w > 8 && Math.abs(left - right) < 8) || JSON.stringify([icon.w, left, right]);
+  };
+
   // 鼠标放哪：第几条题目上
   const at = (n) => { const b = box(name(n)); return `${Math.round(b.x + 40)} ${Math.round(b.y + b.h / 2)}`; };
 
@@ -115,7 +122,7 @@ Object.assign(window.__pp, (() => {
     return (left.right <= right.x && right.right <= innerWidth && page.scrollWidth <= page.clientWidth) || JSON.stringify([left, right, page.scrollWidth]);
   };
   return {
-    sample, rename, names, name, heads, part, tap, reading, saying, coded, level, at, read, walk, slip,
+    sample, rename, names, name, heads, part, tap, reading, saying, coded, level, middle, at, read, walk, slip,
     scopeOf, landed, eye, shown, tall, rolls, scrolled, marks, centered, plain, apart,
   };
 })());

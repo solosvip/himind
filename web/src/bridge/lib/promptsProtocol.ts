@@ -1,16 +1,30 @@
-// 提示词用的路和回话的格式（提示词第 01～03 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
-// 整份名单一次要来（以后变了只要那几条），标星，没整理成的重试；把一条收藏里的提示词整理出来、整理到哪了。
-import type { ImportWire } from './importProtocol';
+// 提示词用的路和回话的格式（提示词第 01～06 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
+// 整份名单一次要来（以后变了只要那几条），没整理成的重试；把一条收藏里的提示词整理出来、整理到哪了。
+// 用户改的：标星、题目、分类、废纸篓、分类表，回话里带撤销编号的（Undoable）能撤。
+import type { ExportWire } from './exportProtocol';
 import { parseMarked } from './markProtocol';
 import { isCount, isFields, isInteger, parseTime } from './protocol';
+import { parseSaved } from './saveProtocol';
 import type { Result } from './shell';
+import { parsePurged, undoable, type Undoable } from './trashProtocol';
 
 export const PROMPTS_PATH = '/v1/prompts';
 export const STAR_PROMPT_PATH = '/v1/prompts/star';
+export const EDIT_PROMPT_PATH = '/v1/prompts/edit';
+export const TRASH_PROMPTS_PATH = '/v1/prompts/trash';
+export const PURGE_PROMPTS_PATH = '/v1/prompts/purge';
+export const PROMPT_CATEGORIES_PATH = '/v1/prompts/categories';
+export const RENAME_PROMPT_CATEGORY_PATH = '/v1/prompts/categories/rename';
+export const REMOVE_PROMPT_CATEGORY_PATH = '/v1/prompts/categories/delete';
 export const RETRY_PROMPTS_PATH = '/v1/prompts/retry';
 export const GATHER_PATH = '/v1/prompts/gather';
 export const GATHERING_PATH = '/v1/prompts/gathering';
-export const PROMPTS_PATHS = [PROMPTS_PATH, STAR_PROMPT_PATH, RETRY_PROMPTS_PATH, GATHER_PATH, GATHERING_PATH];
+export const PROMPTS_PATHS = [
+  PROMPTS_PATH, STAR_PROMPT_PATH, EDIT_PROMPT_PATH, TRASH_PROMPTS_PATH, PURGE_PROMPTS_PATH, PROMPT_CATEGORIES_PATH, RENAME_PROMPT_CATEGORY_PATH,
+  REMOVE_PROMPT_CATEGORY_PATH, RETRY_PROMPTS_PATH, GATHER_PATH, GATHERING_PATH,
+];
+/** 题目最多几个字（后台的 PromptAPI.maxTitle） */
+export const MAX_PROMPT_TITLE = 60;
 
 /** waiting 排着；downloading 在等图片下到电脑上；finding 模型在找；done 做完了；failed 没成，等用户再点 */
 const PHASES = ['waiting', 'downloading', 'finding', 'done', 'failed'] as const;
@@ -36,6 +50,10 @@ export interface PromptCategory {
   id: number;
   kind: PromptKind;
   name: string;
+  /** 「其他」：都放不下的归它，改不了名、删不掉 */
+  rest: boolean;
+  /** 用户自己建的：里面空着也列出来 */
+  own: boolean;
 }
 
 /** 字里的一截：从 0 数的下标 */
@@ -69,6 +87,8 @@ export interface Prompt {
   id: number;
   kind: PromptKind;
   category: number;
+  /** 用户自己放进这个分类的：不排在「最近」里 */
+  filed: boolean;
   title: string;
   /** 它做什么，一句话；只有文字类有 */
   line: string | null;
@@ -93,6 +113,8 @@ export interface Prompt {
   starred: boolean;
   /** 字不是作者打的，是从图里认、从视频里听来的：可能有错字 */
   heard: 'picture' | 'video' | null;
+  /** 什么时候移到废纸篓的；不在里面的是 null */
+  trashed: Date | null;
 }
 
 /** 一条还没整理完的收藏 */
@@ -121,16 +143,32 @@ export interface PromptsApi {
   /** 整份；写了 ids 只要这几条（没有了的不在里面，空的一条都不要），分类和在来的每回都给 */
   list(ids?: readonly number[]): Promise<Result<PromptList>>;
   /** 回真的变了的；这一条没有了 reason 是 gone */
-  star(id: number, starred: boolean): Promise<Result<number[]>>;
+  star(id: number, starred: boolean): Promise<Result<Undoable<number[]>>>;
+  /** 用户改过的题目、分类，重新整理时不盖 */
+  retitle(id: number, title: string): Promise<Result<Undoable<number[]>>>;
+  /** 换分类：分类是哪一类的，它就去哪一类 */
+  move(id: number, category: number): Promise<Result<Undoable<number[]>>>;
+  /** 移到废纸篓；false 是放回 */
+  trash(ids: readonly number[], trashed: boolean): Promise<Result<Undoable<number[]>>>;
+  /** 彻底删除废纸篓里的这几条，all 是清空；回真删掉的 */
+  purge(which: readonly number[] | 'all'): Promise<Result<number[]>>;
+  /** 新建的排在「其他」前面；重名 reason 是 failed，message 说为什么 */
+  addCategory(kind: PromptKind, name: string): Promise<Result<Undoable<PromptCategory>>>;
+  renameCategory(id: number, name: string): Promise<Result<PromptCategory>>;
+  /** 里面的归到「其他」，回是哪几条 */
+  removeCategory(id: number): Promise<Result<Undoable<number[]>>>;
   /** 没整理成的都从头再来，停住的接上；没选模型 reason 是 unset */
   retry(): Promise<Result<number[]>>;
-  /** 把这条收藏里的提示词整理出来，整理过的重来一遍。没选模型 reason 是 unset，收藏没有了是 gone */
-  gather(id: number): Promise<Result<Gathering>>;
+  /** 把这条收藏里的提示词整理出来，整理过的重来一遍。没选模型 reason 是 unset，收藏没有了是 gone。
+   *  back：在收藏上点的，从它里面整理出来、移到废纸篓的也拿回来 */
+  gather(id: number, back?: boolean): Promise<Result<Gathering>>;
   /** 整理到哪了；没整理过 reason 是 gone */
   gathering(id: number): Promise<Result<Gathering>>;
+  /** 在访达中选中这条的 提示词.md */
+  reveal(id: number): Promise<Result<{ path: string }>>;
 }
 
-export function promptsApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): PromptsApi {
+export function promptsApi({ get, send, ask, read }: ExportWire): PromptsApi {
   const list = (ids?: readonly number[]) => get(PROMPTS_PATH, ids ? [`ids=${ids.join(',')}`] : [], parsePrompts, '提示词');
   return {
     async shown() {
@@ -138,10 +176,18 @@ export function promptsApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): Pro
       return reply.ok ? true : reply.reason === 'gone' ? false : null;
     },
     list,
-    star: (id, starred) => send('POST', STAR_PROMPT_PATH, { id, starred }, parseMarked, '提示词'),
+    star: (id, starred) => send('POST', STAR_PROMPT_PATH, { id, starred }, undoable(parseMarked), '提示词'),
+    retitle: (id, title) => send('POST', EDIT_PROMPT_PATH, { id, title }, undoable(parseMarked), '提示词'),
+    move: (id, category) => send('POST', EDIT_PROMPT_PATH, { id, category }, undoable(parseMarked), '提示词'),
+    trash: (ids, trashed) => send('POST', TRASH_PROMPTS_PATH, { ids, trashed }, undoable(parseMarked), '提示词'),
+    purge: (which) => send('POST', PURGE_PROMPTS_PATH, which === 'all' ? { all: true } : { ids: which }, parsePurged, '提示词'),
+    addCategory: (kind, name) => send('POST', PROMPT_CATEGORIES_PATH, { kind, name }, undoable(readCategory), '分类'),
+    renameCategory: (id, name) => send('POST', RENAME_PROMPT_CATEGORY_PATH, { id, name }, readCategory, '分类'),
+    removeCategory: (id) => send('POST', REMOVE_PROMPT_CATEGORY_PATH, { id }, undoable(parseMarked), '分类'),
     retry: () => send('POST', RETRY_PROMPTS_PATH, {}, parseMarked, '提示词'),
-    gather: (id) => send('POST', GATHER_PATH, { id }, parseGathering, '提示词'),
+    gather: (id, back) => send('POST', GATHER_PATH, { id, ...(back && { back }) }, parseGathering, '提示词'),
     gathering: (id) => get(GATHERING_PATH, [`id=${id}`], parseGathering, '提示词'),
+    reveal: async (item) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'prompt', item })), parseSaved, '文件位置'),
   };
 }
 
@@ -172,10 +218,12 @@ function every<T>(list: unknown, parse: (raw: Record<string, unknown>) => T | nu
   return read.some((one) => one === null) ? null : (read as T[]);
 }
 
-function parseCategory({ id, kind, name }: Record<string, unknown>): PromptCategory | null {
+function parseCategory({ id, kind, name, rest, own }: Record<string, unknown>): PromptCategory | null {
   const found = known(PROMPT_KINDS, kind);
-  return isInteger(id) && found && isText(name) ? { id, kind: found, name } : null;
+  return isInteger(id) && found && isText(name) ? { id, kind: found, name, rest: rest === true, own: own === true } : null;
 }
+
+const readCategory = (body: unknown) => (isFields(body) ? parseCategory(body) : null);
 
 function parseComing(raw: Record<string, unknown>): ComingPrompts | null {
   const phase = known(PHASES, raw.phase);
@@ -208,9 +256,9 @@ function parsePrompt(raw: Record<string, unknown>): Prompt | null {
   if (!isInteger(id) || !kind || !isInteger(category) || !isText(title) || !isText(words) || !isInteger(references)) return null;
   if (!slots || !segments || !media || !isText(source) || !isText(author) || !isText(url) || !saved) return null;
   return {
-    id, kind, category, title, line: text(raw.line), text: words, translation: text(raw.translation), model: text(raw.model),
+    id, kind, category, filed: raw.filed === true, title, line: text(raw.line), text: words, translation: text(raw.translation), model: text(raw.model),
     references, slots, segments, media,
     item: isInteger(raw.item) ? raw.item : null, source, author, handle: text(raw.handle), url, published: parseTime(raw.published), saved,
-    starred: raw.starred === true, heard: known(['picture', 'video'] as const, raw.heard) ?? null,
+    starred: raw.starred === true, heard: known(['picture', 'video'] as const, raw.heard) ?? null, trashed: parseTime(raw.trashed),
   };
 }

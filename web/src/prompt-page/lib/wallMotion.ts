@@ -62,6 +62,11 @@ export class WallMotion {
     return this.halt !== null;
   }
 
+  /** 正滑到一处去（不是在展开、合上） */
+  get sliding() {
+    return this.halt !== null && this.finish === null;
+  }
+
   /** 工具栏盖着多高 */
   get lid() {
     return parseFloat(getComputedStyle(this.area).paddingTop) || 0;

@@ -97,7 +97,7 @@
 #   localQueue.sh 接着：设置「AI 功能」里的处理进度、处理方式（平时也露出来、写处理了几条和还剩多久、现在开始和暂停）、列表右键「现在处理」（语义搜索开着才有、几条一起排）（搜索第 06 张）
 #   inbox.sh    再打开一遍：收件箱（侧栏齿轮右边的图标和条数、自己一页、在 Chrome 中打开、移出和撤销、存好了自己移走）（公众号这条线第 09 张）
 #   phone.sh    设置「收集」里 iPhone、Telegram 两页的开关、几种情况怎么说、二维码（第 1 段第 25 张工单）；githubStars.sh 是 GitHub 星标那一页（GitHub这条线第 07 张），higithubImport.sh 是从 HiGitHub 导入（第 06 张）
-#   promptGather.sh 再打开两遍：收藏菜单里的「整理提示词」（没选模型去设置、整理完说几条、几条一起先问）和设置里那一行，没放出来时都没有；promptWall.sh 那一页和图片墙，promptFilms.sh 视频那面墙，promptTexts.sh 文字那一类（第 01～04 张）
+#   promptGather.sh 再打开两遍：收藏菜单里的「整理提示词」和设置里那一行，没放出来时都没有；promptWall.sh 那一页和图片墙，promptFilms.sh 视频那面墙，promptTexts.sh 文字那一类，promptEdits.sh 改题目、换分类、废纸篓（提示词第 01～06 张）
 #   projectIntros.sh GitHub 项目的中文介绍；projectCover.sh 换封面、projectRedraw.sh 重做封面；projectRelated.sh 相近的几个；projectHome.sh 首页；
 #   projectEdit.sh 自己改介绍；projectArchive.sh 归档；githubTags.sh 设置「GitHub」的标签表，projectRework.sh 那一页的重新整理；categoryShelf.sh 停用分类、星标的同步记录；projectStart.sh 第一次收星标
 #   backup.sh   接着：设置「备份」（设密码输两遍、勾抄下来、选文件夹添加、立即备份的进度和结果、硬盘没连着、移除先问）（第 1 段第 27 张工单）
@@ -327,7 +327,7 @@ chains=(
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
-  "promptGather" "promptWall" "promptFilms" "promptTexts" "knowledgeOriginal"
+  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "knowledgeOriginal"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

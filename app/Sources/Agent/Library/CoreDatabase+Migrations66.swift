@@ -126,5 +126,7 @@ extension CoreDatabase {
         "ALTER TABLE prompt_media ADD COLUMN crop TEXT;",
         // 提示词第 05 张：判断分类时多问的那一道，里面有没有能直接复制的提示词：「是」的概率。问了没答的写 null，这回没问的空着
         "ALTER TABLE filing_judgements ADD COLUMN prompt TEXT;",
+        // 提示词第 06 张：用户什么时候把它移到废纸篓的；不在里面的空着。不自动清
+        "ALTER TABLE prompts ADD COLUMN trashed_at TEXT;",
     ]
 }

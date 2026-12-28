@@ -1,30 +1,28 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import type { ComingPrompts, Item, Prompt, PromptList, Result, ShellEvent, WindowShell } from '../../bridge';
-import { showToast } from '../../parts';
 import { createPromptData } from './promptData';
 import { createFinder } from './usePrompts';
 import { createView } from './view';
 
-vi.mock('../../parts', async (load) => ({ ...(await load<typeof import('../../parts')>()), showToast: vi.fn() }));
-
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 28, 2, minute));
 const prompt = (id: number, over: Partial<Prompt> = {}): Prompt => ({
-  id, kind: 'image', category: 1, title: `第 ${id} 条`, line: null, text: '', translation: null, model: null, references: 0, slots: [], segments: [], media: [],
-  item: id, source: 'x', author: '', handle: null, url: '', published: null, saved: at(id), starred: false, heard: null, ...over,
+  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', translation: null, model: null,
+  references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '', handle: null, url: '', published: null,
+  saved: at(id), starred: false, heard: null, trashed: null, ...over,
 });
 
 /** 假的外框：存着的摆在 kept 里，tell 说一声变了 */
 function shellWith(kept: Prompt[]) {
   const listeners = new Set<(event: ShellEvent) => void>(), asked: (readonly number[] | null)[] = [];
-  const now = { kept, coming: [] as ComingPrompts[], online: true, starred: true };
+  const now = { kept, coming: [] as ComingPrompts[], online: true };
   const offline = { ok: false, reason: 'offline', message: '无法连接后台' } as const;
   const list = async (ids?: readonly number[]): Promise<Result<PromptList>> => {
     asked.push(ids ?? null);
     if (!now.online) return offline;
     const prompts = now.kept.filter((one) => !ids || ids.includes(one.id));
-    return { ok: true, value: { categories: [{ id: 1, kind: 'image', name: '食物' }], prompts, coming: now.coming, stopped: null, unset: false, manual: false } };
+    const categories = [{ id: 1, kind: 'image' as const, name: '食物', rest: false, own: false }];
+    return { ok: true, value: { categories, prompts, coming: now.coming, stopped: null, unset: false, manual: false } };
   };
-  const star = async (): Promise<Result<void>> => (now.starred ? { ok: true, value: undefined } : { ok: false, reason: 'failed', message: '这条提示词已不存在' });
   const lookup = vi.fn(async (ids: readonly number[]): Promise<Result<Item[]>> => ({
     ok: true, value: ids.map((id) => ({ id, media: id === 50 ? [{ kind: 'video', thumb: null, width: 16, height: 9 }] : [] }) as unknown as Item),
   }));
@@ -32,13 +30,12 @@ function shellWith(kept: Prompt[]) {
     listeners.add(listener);
     return () => listeners.delete(listener);
   };
-  const shell = { prompts: { list, star, retry: async () => offline }, subscribe, lookup } as unknown as WindowShell;
+  const shell = { prompts: { list, retry: async () => offline }, subscribe, lookup } as unknown as WindowShell;
   return { shell, now, asked, lookup, tell: (event: ShellEvent) => [...listeners].forEach((one) => one(event)) };
 }
 const settled = () => new Promise((done) => setTimeout(done, 0));
 const ids = (some: readonly Prompt[]) => some.map((one) => one.id);
 
-beforeEach(() => vi.mocked(showToast).mockClear());
 afterEach(() => vi.restoreAllMocks());
 
 test('整份装一次；说哪几条变了就只再要那几条，删掉的跟着没了；新来的在前，一条收藏里的几条照原文先后', async () => {
@@ -109,17 +106,53 @@ test('正在来的几条照收藏里有什么猜是哪一类；同一条只问�
   expect(lookup).toHaveBeenCalledTimes(1);
 });
 
-test('标星当场就亮；没成的退回去、说一声', async () => {
-  const { shell, now } = shellWith([prompt(1)]), data = createPromptData(shell);
+test('废纸篓里的另成一份，后移进去的在前；放回来的回到原来的先后', async () => {
+  const { shell, now, tell } = shellWith([prompt(3, { trashed: at(10) }), prompt(2), prompt(1, { trashed: at(20) })]), data = createPromptData(shell);
   data.start();
   await settled();
-  const asking = data.star(1, true);
-  expect(data.get().prompts[0]!.starred).toBe(true);
-  await asking;
-  now.starred = false;
-  await data.star(1, false);
-  expect(data.get().prompts[0]!.starred).toBe(true);
-  expect(vi.mocked(showToast).mock.calls[0]?.[0]).toBe('这条提示词已不存在');
+  expect([ids(data.get().prompts), ids(data.get().trash)]).toEqual([[2], [1, 3]]);
+  now.kept = [prompt(3), prompt(2), prompt(1, { trashed: at(20) })];
+  tell({ type: 'prompts', ids: [3] });
+  await settled();
+  expect([ids(data.get().prompts), ids(data.get().trash)]).toEqual([[3, 2], [1]]);
+});
+
+test('窗口里先改上：进了废纸篓的当场就走，改回去只退改过的那几样（防：退一次标星，把这期间改的题目也退了）', async () => {
+  const { shell } = shellWith([prompt(2), prompt(1)]), data = createPromptData(shell);
+  data.start();
+  await settled();
+  const back = data.patch(1, { trashed: at(9), starred: true });
+  expect([ids(data.get().prompts), ids(data.get().trash)]).toEqual([[2], [1]]);
+  data.patch(1, { title: '改过的' });
+  back();
+  expect(data.get().prompts[1]).toMatchObject({ id: 1, title: '改过的', starred: false, trashed: null });
+});
+
+test('要来的和手里的一模一样，还是手里那份：墙不用重排（防：正滑去一组，名单又说了一遍，滑到一半停住）', async () => {
+  const { shell, now, tell } = shellWith([prompt(2), prompt(1)]), data = createPromptData(shell);
+  data.start();
+  await settled();
+  const { prompts, trash, categories, coming } = data.get();
+  now.kept = [prompt(2), prompt(1)];
+  tell({ type: 'prompts', ids: [1, 77] });
+  await settled();
+  const again = data.get();
+  expect([again.prompts === prompts, again.trash === trash, again.categories === categories, again.coming === coming]).toEqual([true, true, true, true]);
+  now.kept = [prompt(2), prompt(1, { starred: true })];
+  tell({ type: 'prompts', ids: [1] });
+  await settled();
+  expect([data.get().prompts === prompts, data.get().prompts[0] === prompts[0], data.get().prompts[1]!.starred]).toEqual([false, true, true]);
+});
+
+test('在废纸篓里挑的是里面的；回到外面还是外面那一份（防：废纸篓里搜，搜出来外面的）', () => {
+  const find = createFinder(), view = createView(), state = createPromptData(shellWith([]).shell).get();
+  const both = { ...state, prompts: [prompt(4), prompt(3)], trash: [prompt(1, { trashed: at(30) }), prompt(2, { trashed: at(20) })] };
+  view.toBin('image');
+  expect(ids(find(both, view.get()).image)).toEqual([1, 2]);
+  view.narrow({ q: '第 2' });
+  expect(ids(find(both, view.get()).image)).toEqual([2]);
+  view.go('image');
+  expect(ids(find(both, view.get()).image)).toEqual([4, 3]);
 });
 
 test('只看标星时取消了星的留在原处，换了搜的、筛的才走（防：点错一下，那张当场没了，找不回来）', () => {

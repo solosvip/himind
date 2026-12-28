@@ -41,6 +41,15 @@
 .prompt-name:focus-visible { outline: none; }
 .prompt-name:focus-visible > span { border-radius: var(--r-xs); outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-2); }
 
+/* 右键点着的：菜单开着时，字外面画一圈 */
+.prompt-name[data-context] > span::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-8));
+  border-radius: var(--r-row);
+  box-shadow: var(--sh-context);
+}
+
 /* 复制的小图标跟在题目最后一行后面，指着这一条才出来；它不占题目的地方，题目不因为它折行 */
 .prompt-name-copy {
   position: absolute;
@@ -55,6 +64,7 @@
   transition: opacity var(--dur-fast);
 }
 .prompt-name:is(:hover, :focus-visible, [data-said]) .prompt-name-copy { opacity: 1; }
+.prompt-name[data-context] .prompt-name-copy { opacity: 0; }
 
 /* 右边那一栏：停在工具栏下面，最高到窗口底（deskScroll.ts 跟着滚动写 max-height），全文在里面滚。
    大字固定占两行高，出处只占一行：换来换去，按钮和全文都不上下跳 */
@@ -77,12 +87,14 @@
 .prompt-read > .prompt-meta .prompt-from { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
 .prompt-read > .prompt-acts { padding-bottom: var(--sp-24); }
 .prompt-read > .prompt-acts > .row-button { margin-left: var(--sp-4); }
-/* 这一栏最窄只有两百来宽：按钮写短、收紧，标星还是排得进同一行，全文不会忽高忽低 */
+/* 这一栏最窄只有两百来宽：按钮写短、收紧，标星还是排得进同一行，全文不会忽高忽低。
+   「复制」照「已复制」那么宽留着，字放正中：换成「已复制」按钮不动 */
 .prompts-page[data-size='tiny'] .prompt-read > .prompt-acts { gap: var(--sp-4); }
 .prompts-page[data-size='tiny'] .prompt-read > .prompt-acts > .button { padding-inline: var(--sp-12); }
 .prompts-page[data-size='tiny'] .prompt-read > .prompt-acts > .row-button { margin-left: 0; }
-.prompts-page[data-size='tiny'] .prompt-read .prompt-copy > span:last-child { min-width: 3em; }
-.prompts-page[data-size='tiny'] .prompt-read .prompt-copy > span > span { display: none; }
+.prompts-page[data-size='tiny'] .prompt-read .prompt-copy { min-width: calc(var(--sp-12) * 2 + var(--icon-md) * 1.3 + var(--sp-6) + 3em); }
+.prompts-page[data-size='tiny'] .prompt-read .prompt-copy > span:last-child { min-width: 0; }
+.prompts-page[data-size='tiny'] .prompt-read .prompt-copy > span:last-child > span { display: none; }
 
 .prompt-read > .prompt-box {
   flex: 0 1 auto;

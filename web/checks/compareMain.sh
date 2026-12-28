@@ -132,7 +132,7 @@ projects_there="$win_ready && !!document.querySelector(\".sb-nav [data-source=gi
 projects_ready='document.querySelectorAll(".list-pane .project-name").length > 4 && [...document.images].every((i) => i.complete)'
 project_open="$open_projects;;document.querySelectorAll(\".list-pane .note-card\")[1].click()"
 project_there='!!document.querySelector(".detail-pane .project-readme .md-body") && [...document.images].every((i) => i.complete)'
-# 「提示词」那一页（提示词第 02～04 张）：一条都没有、只有三张、分了组的墙；图都画出来、画面都落着
+# 「提示词」那一页（提示词第 02～04、06 张）：一条都没有、只有三张、分了组的墙；图都画出来、画面都落着
 open_prompts='document.querySelector(".sb-nav [data-prompts]").click()'
 prompts_there="$win_ready && !!document.querySelector(\".sb-nav [data-prompts]\")"
 prompts_ready='document.querySelectorAll(".prompt-wall [data-cell] img").length > 2 && [...document.images].every((i) => i.complete)'
@@ -159,6 +159,22 @@ film_stopped='document.querySelector(".prompt-play-clock")?.textContent === "0:1
 # 文字那一类：空着的、只有几条的、分了组的
 open_texts="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=text]').click()"
 texts_ready='!!document.querySelector(".prompt-read .prompt-text")'
+# 墙上点右键，「移到」的下一级也开着；废纸篓里有六张，展开着第二张（提示词第 06 张）。先后几步写在一步里：等墙换成废纸篓的再点
+prompt_menu="$open_prompts;;((el) => { const b = el.getBoundingClientRect(), at = { clientX: b.left + 60, clientY: b.top + 40 };
+  el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...at })); })(document.querySelectorAll('.prompt-wall .prompt-pic')[1]);;"
+prompt_menu+="[...document.querySelectorAll('.menu-item')].find((one) => one.textContent === '移到')?.click()"
+open_bin='((P) => {
+  const ids = P.list.slice(0, 6).map((one) => one.id), trashed = new Date(2025, 9, 16).toISOString(), from = Date.now();
+  P.change(ids, (was) => was.map((one) => (ids.includes(one.id) ? { ...one, trashed } : one)));
+  const go = () => {
+    const there = !!document.querySelector(".prompt-bin"), some = document.querySelectorAll(".prompt-wall [data-face]");
+    if (there && some.length === 6) return some[1].click();
+    if (!there) document.querySelector("[data-prompt-scope=trash]")?.click();
+    return Date.now() - from < 8000 && setTimeout(go, 50);
+  };
+  go();
+})(window.__fakeShell.prompts)'
+bin_ready='!!document.querySelector(".prompt-unfold .prompt-acts") && [...document.images].every((i) => i.complete)'
 xhs_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=xhs]\")"
 note_ready='!!document.querySelector(".note-detail .note-cmts") && document.querySelectorAll(".note-card").length > 1 && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
 # Reddit 帖子的详情（Reddit这条线第 02 张）：等原帖、评论画出来，图都下好；main 上 Reddit 点开还是 AI 的阅读页，等阅读页各段也算。
@@ -237,6 +253,8 @@ shot_scenes=(
   "窗口-提示词还空着|1440x900|index.html?prompts=0|$prompts_there|$open_prompts|!!document.querySelector(\".prompt-blank\")"
   "窗口-提示词三张|1440x900|index.html?prompts=3|$prompts_there|$open_prompts|$prompts_ready"
   "窗口-提示词|1440x900|index.html?prompts=60|$prompts_there|$open_prompts|$prompts_ready"
+  "窗口-提示词右键|1440x900|index.html?prompts=60|$prompts_there|$prompt_menu|document.querySelectorAll(\".menu\").length === 2"
+  "窗口-提示词废纸篓|1440x900|index.html?prompts=60|$prompts_there|$open_prompts;;$open_bin|$bin_ready"
   "窗口-提示词视频|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films|$films_ready"
   "窗口-提示词视频指着|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films;;mouse 700,240;;mouse 703,240|$film_pointed"
   "窗口-提示词视频展开|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films;;$film_open|$film_stopped"

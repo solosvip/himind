@@ -25,6 +25,18 @@ extension Bridge {
         return BridgeMessage.response(id: id, status: 200, body: Self.path(path))
     }
 
+    /// 在访达里显示一条提示词（提示词第 06 张）：选中它文件夹里的 提示词.md，被删掉了的后台先重写一份
+    func showPrompt(id: Int, _ prompt: Int64) async -> [String: Any] {
+        guard let reply = try? await client.send("GET", "\(PromptAPI.place)?id=\(prompt)") else {
+            return BridgeMessage.response(id: id, status: 0, body: Self.error("无法连接后台"))
+        }
+        guard reply.status == 200, let place = try? WindowAPI.decoder.decode(PromptAPI.Place.self, from: reply.body) else {
+            return BridgeMessage.response(id: id, status: reply.status == 200 ? 500 : reply.status, body: Self.error("未能获取这条提示词的文件位置"))
+        }
+        reveal(URL(filePath: place.path))
+        return BridgeMessage.response(id: id, status: 200, body: Self.path(place.path))
+    }
+
     /// 用默认程序打开一条电脑上的文件的原件（himind 放不了的视频格式）：和上面一样只认编号，路径问后台
     func openOriginal(id: Int, _ item: Int64) async -> [String: Any] {
         switch await originalFile(id: id, item) {
