@@ -22,6 +22,8 @@ export interface WallRow {
 
 export interface WallCell {
   key: string;
+  /** 在哪一组 */
+  shelf: ShelfKey | null;
   /** 在第几排：展开的那块开在这一排下面 */
   row: number;
   /** 从墙的左上角算 */
@@ -76,13 +78,21 @@ export function planWall<E extends { key: string }>(groups: readonly WallGroup<E
     let at = 0;
     arrange(entries).forEach(({ height, boxes, order }, index) => {
       if (index) y += space.gap;
-      boxes.forEach((box, k) => cells.push({ key: entries[order?.[k] ?? at + k]!.key, row: rows.length, box: { ...box, y: y + box.y } }));
+      boxes.forEach((box, k) => cells.push({ key: entries[order?.[k] ?? at + k]!.key, shelf: key, row: rows.length, box: { ...box, y: y + box.y } }));
       at += boxes.length;
       rows.push({ top: y, bottom: y + height });
       y += height;
     });
   }
   return { height: y, gap: space.gap, heads, rows, cells, byKey: new Map(cells.map((one) => [one.key, one])) };
+}
+
+/** 重排时眼前头一条挪去了别的组、没有了：不跟着它走，让眼前别的大多数留在原处。moves 是它们各往下挪了多少，回滚动量该补多少；
+    挪得都不一样的照挪得最少的，一条都没留下的不补 */
+export function steadyBy(moves: readonly number[]): number {
+  const times = new Map<number, number>();
+  for (const one of moves) times.set(one, (times.get(one) ?? 0) + 1);
+  return [...times].sort(([a, n], [b, m]) => m - n || Math.abs(a) - Math.abs(b))[0]?.[0] ?? 0;
 }
 
 /** 滚到这儿时在看哪一组：标题已经过了 line 的最后一组；头一组还没过的是 null。below：一处往下多挪了多少（展开着的） */

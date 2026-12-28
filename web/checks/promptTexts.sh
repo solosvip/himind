@@ -112,6 +112,9 @@ ab eval "$S.\$('[aria-label=\"隐藏侧栏\"]').click()" >/dev/null
 expect "收起侧栏：还读着它，眼前头一条还在原处" "$P.still() && $P.box($S.\$('.prompt-pane')).x === 0 && $kept || $told"
 ab set viewport 1100 700 >/dev/null
 expect "窗口变小：也一样" "$P.still() && innerHeight === 700 && $kept || $told"
+ab eval "window.__first = Number($P.eye().split(' ')[0]); window.__stood = $P.stood(); $P.toLast(window.__first)" >/dev/null
+expect "眼前头一条换到最后那一组：别的都在原处（防：整列跟着它跑到底下去）" \
+  "$P.still() && $P.heads().at(-1) === '其他8' && $P.unmoved(window.__stood, window.__first) === true || JSON.stringify([$P.heads(), window.__stood, $P.stood()])"
 no_page_errors "提示词文字：走"
 fi
 

@@ -1,5 +1,6 @@
 // 一面墙（图片、视频都照它）：照排好的数（wallPlan）摆，只画看得见的那几排；点开一格，在它那一排下面分开一块。
-// 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开时眼前头一格不动。换了搜的、筛的，从头看起。
+// 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开时眼前头一格不动（它挪去了别的组、没有了，
+// 就让眼前别的大多数不动）。换了搜的、筛的，从头看起。
 // 记着看到哪：去看原来那条收藏、再回来（resume），还在原处，展开着的还开着（直接摆好，不再动一遍）。
 // 展开的那块多高由它自己量好了报上来（report）；怎么让开、怎么滑在 wallMotion、glide。
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
@@ -10,7 +11,7 @@ import { glide } from './glide';
 import type { Box } from './mosaic';
 import { px } from './sizes';
 import { abovePanels, edgeOf, fly, SLOT_NAMES, slotOf, WallMotion, type Laid, type OpenPanel, type Panels, type Rect } from './wallMotion';
-import { EMPTY, shelfAt, type WallPlan } from './wallPlan';
+import { EMPTY, shelfAt, steadyBy, type WallPlan } from './wallPlan';
 import './wall.css';
 
 /** 看不见的上下各多画多少；滚多少才重新算一回画哪几排 */
@@ -193,13 +194,13 @@ export function Wall(props: WallProps) {
     return first ? { key: first.key, offset: first.box.y - line + at.lid } : 'top';
   }
 
-  /** 眼前那一处现在在墙的哪儿 */
-  function spotNow(laid: Laid): number | null {
+  /** 眼前那一处现在在墙的哪儿；头一格挪去了别的组（was 是原来的排法）、没有了的是 null */
+  function spotNow(laid: Laid, was: Laid | null): number | null {
     const at = motion.current!, spot = eye.current;
     if (spot === 'top') return null;
     if (laid.panels.now) return at.panelTop(laid, laid.panels.now) - spot.offset;
-    const cell = plan.byKey.get(String(spot.key));
-    return cell ? cell.box.y + at.pushed(laid, cell.box.y) - spot.offset : null;
+    const key = String(spot.key), cell = plan.byKey.get(key);
+    return cell && (!was || was.plan.byKey.get(key)?.shelf === cell.shelf) ? cell.box.y + at.pushed(laid, cell.box.y) - spot.offset : null;
   }
 
   /** 排法变了：量好原来在屏幕上哪，摆好新的，再滑过去 */
@@ -217,9 +218,14 @@ export function Wall(props: WallProps) {
     const panelWas = was.panels.now && was.base + at.panelTop(was, was.panels.now) - top;
     const wasOpen = was.panels.now;
     at.settle(laid, laid.high);
-    const spot = was.asked === laid.asked ? spotNow(laid) : null;
-    at.area.scrollTop = was.asked !== laid.asked ? 0 : spot === null ? top : at.base + spot;
     laid.base = at.base;
+    const from = top - was.base, moves = [...olds].flatMap(([key, { y, h }]) => {
+      const cell = plan.byKey.get(key), shown = y + h > at.lid && y < at.area.clientHeight;
+      return shown && cell?.shelf === was.plan.byKey.get(key)!.shelf ? [Math.round(cell.box.y - from - y)] : [];
+    });
+    // 谁都不在原来那组了（忽然分了组、不分了）：还是照头一格
+    const spot = spotNow(laid, moves.length ? was : null) ?? from + steadyBy(moves);
+    at.area.scrollTop = was.asked !== laid.asked ? 0 : eye.current === 'top' ? top : laid.base + spot;
     const scroll = at.area.scrollTop;
     if (latest.current.resizing || !was.plan.cells.length) return;
     const newly = place(laid, laid.base, scroll);
@@ -253,7 +259,7 @@ export function Wall(props: WallProps) {
     before.current = laid;
     if (!was) {
       at.settle(laid, high);
-      const spot = spotNow(laid);
+      const spot = spotNow(laid, null);
       at.area.scrollTop = spot === null ? 0 : at.base + spot;
     } else {
       const { sliding } = at;

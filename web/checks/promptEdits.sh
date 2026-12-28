@@ -115,6 +115,7 @@ expect "「接着改」：打的字还在，已经选好" "$P.field() === docume
 ab keyboard type "夜景" >/dev/null
 ab press Enter >/dev/null
 expect "建好了，也放进去了；侧栏当场多一行" "$P.still() && $P.count('夜景') === 1 && $P.said() === '已移到新分类「夜景」' && $P.shelves().at(-1) === '夜景1' || $P.said()"
+expect "拿走的是眼前头一条：墙还停在「最近」（防：整面墙跟着它跑到最底下的新分类去）" "$P.still() && $P.lit() === 'image/recent' || $P.lit()"
 ab eval "$P.press('KeyZ', { metaKey: true })" >/dev/null
 expect "⌘Z 一回：退出来，刚建的分类也没了（防：留下一个空分类）" "$P.still() && !$P.scope('夜景') && $P.count('最近') === 6"
 

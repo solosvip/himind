@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { planWall, shelfAt } from './wallPlan';
+import { planWall, shelfAt, steadyBy } from './wallPlan';
 
 const space = { head: 44, between: 64, gap: 8 };
 /** 两个一排，每排 100 高 */
@@ -40,6 +40,16 @@ test('不照先后摆的一排（后面的提上来补空）：每一格还是�
   const rows = () => [{ height: 100, boxes: [box(0), box(58)], order: [0, 2] }, { height: 100, boxes: [box(0)], order: [1] }];
   const plan = planWall([{ key: null, name: '', count: 3, entries: entries('a', 'b', 'c') }], rows, space);
   expect(plan.cells.map((one) => [one.key, one.row, one.box.x])).toEqual([['a', 0, 0], ['c', 0, 58], ['b', 1, 0]]);
+});
+
+test('每一格写着自己在哪一组；眼前头一条挪走了，别的大多数挪多少就补多少（防：给一条换个分类，整面墙跟着它跑到底下去）', () => {
+  const plan = planWall([
+    { key: 'recent', name: '最近', count: 1, entries: entries('a') },
+    { key: 9, name: '海报', count: 1, entries: entries('b') },
+  ], pairs, space);
+  expect(plan.cells.map((one) => one.shelf)).toEqual(['recent', 9]);
+  // 头两样：两格都是 -142；谁也不一样，照动得最少的。末一样：眼前的一条都没留下，不补
+  expect([steadyBy([-234, -142, 90, -142]), steadyBy([-147, 361, 86, -92]), steadyBy([])]).toEqual([-142, 86, 0]);
 });
 
 test('滚到哪一组：标题过了那条线才算；展开着的把后面的往下推（防：展开一条，侧栏亮到下一组去）', () => {

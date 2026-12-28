@@ -1,12 +1,13 @@
 // 文字那一类怎么滚：左边那一列题目跟着页面滚，右边那一栏停在工具栏下面、一直长到窗口底（上面的大字滚走了，它就更高）。
-// 记着看到哪、说是滚到哪一组、去一组；题目多了少了、变宽变窄时，眼前头一条留在原处，别的滑过去。换了搜的、筛的，从头看起。
+// 记着看到哪、说是滚到哪一组、去一组；题目多了少了、变宽变窄时，眼前头一条留在原处（它挪去了别的组、没有了，就让眼前别的大多数不动），
+// 别的滑过去。换了搜的、筛的，从头看起。
 // 位置都照排版量（offsetTop），不量眼前看见的：正滑着的时候量，也是落定的地方。滑动、工具栏盖着多高这些和墙是同一份（WallMotion）。
 import { recallPlace, rememberPlace } from '../../long-list';
 import type { ShelfKey } from '../../prompts';
 import { glide } from './glide';
 import { px } from './sizes';
 import { WallMotion } from './wallMotion';
-import { shelfAt } from './wallPlan';
+import { shelfAt, steadyBy } from './wallPlan';
 import { fadeEdges } from './wordColumns';
 
 /** 停下来多久才算不在滚了 */
@@ -16,11 +17,12 @@ const LEAST = 120;
 /** 眼前上下多远以内的才滑，再远的直接到位 */
 const NEAR = 200;
 
-/** 左边的一行：题目、正在来的、一组的标题（shelf 是哪一组） */
+/** 左边的一行：题目、正在来的、一组的标题（shelf 是哪一组）；of 是在哪一组里 */
 interface Row {
   el: HTMLElement;
   key: string;
   shelf: ShelfKey | null;
+  of: ShelfKey | null;
   y: number;
   h: number;
 }
@@ -92,11 +94,18 @@ export class DeskScroll {
   lay(asked: string, still: boolean) {
     const { motion, area, laid: was, eye } = this, { sliding } = motion, top = this.seen.top, rows = this.measure();
     motion.stop();
-    const { base } = motion, its = eye === 'top' ? undefined : rows.find((one) => one.key === eye.key);
+    const { base } = motion, olds = new Map(was?.rows.map((one) => [one.key, one]));
+    const stayed = rows.filter((one) => !was || olds.get(one.key)?.of === one.of);
     this.laid = { asked, base, rows };
     if (was && was.asked !== asked) area.scrollTop = 0;
-    else if (its && eye !== 'top') area.scrollTop = base + its.y - eye.offset;
-    else area.scrollTop = was ? top : 0;
+    else if (eye === 'top') area.scrollTop = was ? top : 0;
+    else {
+      const seen = (y: number) => y > top && y < top + area.clientHeight;
+      const moves = stayed.flatMap(({ key, y }) => (was && seen(was.base + olds.get(key)!.y) ? [y - olds.get(key)!.y] : []));
+      // 谁都不在原来那组了（忽然分了组、不分了）：还是照头一条
+      const its = (moves.length ? stayed : rows).find((one) => one.key === eye.key);
+      area.scrollTop = its ? base + its.y - eye.offset : was ? base + top - was.base + steadyBy(moves) : 0;
+    }
     if (was && !still) this.carry(was, top);
     this.look();
     // 正滑去一组时排法变了：照新的接着去
@@ -114,9 +123,11 @@ export class DeskScroll {
   }
 
   private measure(): Row[] {
+    let of: ShelfKey | null = null;
     return [...this.root.querySelectorAll<HTMLElement>('[data-row]')].map((el) => {
-      const { row, shelf } = el.dataset;
-      return { el, key: row!, shelf: shelf === undefined ? null : shelf === 'recent' ? shelf : Number(shelf), y: el.offsetTop, h: el.offsetHeight };
+      const { row, shelf: at } = el.dataset, shelf = at === undefined ? null : at === 'recent' ? at : Number(at);
+      of = shelf ?? of;
+      return { el, key: row!, shelf, of, y: el.offsetTop, h: el.offsetHeight };
     });
   }
 
