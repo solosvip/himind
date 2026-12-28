@@ -1,17 +1,22 @@
-// 一类提示词的一面墙（图片、视频都照它）：把分好组的提示词和正在来的几条排成一面，点开一条在那一排下面展开，再换一条、复制它。
+// 一类提示词的一面墙（图片、视频都照它）：把分好组的提示词、合集和正在来的几条排成一面，点开一条在那一排下面展开，再换一条、复制它。
+// 合集占一格，点它在那一排下面摊开，里面的和外面的一样用；摊开、收起以前，展开着的那条先收好。
 // 怎么排、一格画成什么、展开的那块里是什么，各类自己给（KindLook：PictureWall、FilmWall）。
-// 展开着哪条、可替换的地方填了什么都在 promptView 里：离开这一页再回来还在。
+// 展开着哪条、摊开着哪几个合集、可替换的地方填了什么都在 promptView 里：离开这一页再回来还在。
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 import type { Prompt } from '../../bridge';
-import { RECENT, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey } from '../../prompts';
+import { bundleOf, narrowed, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey } from '../../prompts';
+import type { BundleCellProps } from './bundleCells';
+import { bundleKey, comingKey, groupsOf, keyOf, type Entry } from './entries';
 import type { Box } from './mosaic';
 import type { Tier } from './pictureRows';
 import { px } from './sizes';
+import { TrayTop } from './TrayTop';
 import type { UnfoldProps } from './Unfold';
 import type { PromptActs } from './usePromptActs';
+import { useTidy } from './useTidy';
 import { Wall, type CellState, type PanelState, type WallHandle } from './Wall';
-import type { OpenPanel, Rect } from './wallMotion';
-import { planWall, type WallGroup, type WallRow } from './wallPlan';
+import type { Flight, OpenPanel, Rect } from './wallMotion';
+import { planWall, type WallRow } from './wallPlan';
 
 /** 对墙能做的：去一组、换一条、复制展开着的那条、收起它 */
 export interface WallControls {
@@ -25,6 +30,10 @@ export interface WallControls {
   play(): boolean;
   /** 展开着的是这一条就收起来，收完了回话；不是它的当场回话 */
   fold(id: number): Promise<void>;
+  /** 摊开、收起一个合集（认它用的 key），走完了回话；本来就是那样的当场回话 */
+  turn(bundle: string, on: boolean): Promise<void>;
+  /** 滚到摊开着的一个合集 */
+  toBundle(bundle: string): void;
   /** 上面那一行来了、走了 */
   moved(): void;
 }
@@ -48,16 +57,11 @@ export interface KindWallProps {
   ref: Ref<WallControls>;
 }
 
-/** 墙上的一格：一条提示词，或者正在来的一条收藏 */
-export interface Entry {
-  key: string;
-  prompt: Prompt | null;
-  coming: ComingItem | null;
-}
-
 /** 画一格要的 */
 export interface CellProps extends CellState {
   prompt: Prompt;
+  /** 出自哪个合集：没收着、一条条露着的时候（搜着、筛着，废纸篓里）才写 */
+  home: string | null;
   width: number;
   height: number;
   terms: readonly string[];
@@ -74,6 +78,9 @@ interface KindLook {
   /** 一组怎么分成一排排 */
   arrange(some: readonly Entry[]): readonly WallRow[];
   renderCell(cell: CellProps): ReactNode;
+  renderBundle(cell: BundleCellProps): ReactNode;
+  /** 合集那一格的小格子里的画面，摊开时怎么对上里面那一条 */
+  flight: Flight;
   renderComing(one: ComingItem, box: Box): ReactNode;
   renderPanel(panel: UnfoldProps): ReactNode;
   /** 点开、收起时画面从墙上的哪一块飞起来、缩回哪一块；不写是那一格的画面 */
@@ -83,43 +90,59 @@ interface KindLook {
   play?(): boolean;
 }
 
-const keyOf = (id: number) => `p${id}`, comingKey = (item: number) => `c${item}`;
+/** 隔这么久以内的两下算连着点 */
+const TWICE_MS = 300;
 
-/** 分好组的，和正在来的摆在一起 */
-export function groupsOf(shelves: readonly Shelf[], coming: readonly ComingItem[]): WallGroup<Entry>[] {
-  const groups = shelves.map(({ key, name, prompts }) => ({
-    key, name, count: prompts.length, entries: prompts.map((prompt): Entry => ({ key: keyOf(prompt.id), prompt, coming: null })),
-  }));
-  if (!coming.length) return groups;
-  // 正在来的摆在最前面；这会儿没有「最近」那一组的，给它们单开一组
-  const first = coming.map((one): Entry => ({ key: comingKey(one.item), prompt: null, coming: one }));
-  const [head, ...rest] = groups;
-  if (head && (head.key === null || head.key === 'recent')) return [{ ...head, entries: [...first, ...head.entries] }, ...rest];
-  return [{ key: head ? 'recent' : null, name: RECENT, count: 0, entries: first }, ...groups];
-}
-
-export function KindWall({ label, gap, arrange, renderCell, renderComing, renderPanel, faceAt, again, play, ...props }: KindWallProps & KindLook) {
-  const { prompts, shelves, coming, width, high, terms, acts } = props, { store, view } = prompts;
+export function KindWall(all: KindWallProps & KindLook) {
+  const { label, gap, arrange, renderCell, renderBundle, renderComing, renderPanel, faceAt, again, play, flight, ...props } = all;
+  const { prompts, shelves, coming, width, high, terms, acts } = props, { store, view } = prompts, { spread } = view;
   const wall = useRef<WallHandle>(null), copyNow = useRef<(() => void) | null>(null);
   /** 哪条是怎么点开的：那一刻它露着第几张（第几秒）、是不是键盘点的 */
   const how = useRef({ id: 0, face: 0, keyed: false });
-  const groups = useMemo(() => groupsOf(shelves, coming), [shelves, coming]);
-  const entries = useMemo(() => new Map(groups.flatMap((one) => one.entries).map((one) => [one.key, one])), [groups]);
-  const plan = useMemo(() => planWall(groups, arrange, { head: px('--prompt-head'), between: px('--prompt-between'), gap }), [groups, arrange, gap]);
+  const groups = useMemo(() => groupsOf(shelves, coming, spread), [shelves, coming, spread]);
+  const entries = useMemo(() => {
+    const some = groups.flatMap((one) => one.entries);
+    return new Map(some.flatMap((one) => [one, ...(one.spread ?? [])]).map((one) => [one.key, one]));
+  }, [groups]);
+  const plan = useMemo(() => {
+    const [head, pad] = [px('--prompt-head'), px('--prompt-pad')];
+    return planWall(groups, arrange, { head, between: px('--prompt-between'), gap, lid: pad + head, foot: pad });
+  }, [groups, arrange, gap]);
 
-  const open = view.open !== null && entries.has(keyOf(view.open)) ? keyOf(view.open) : null;
+  const opened = typeof view.open === 'number' ? keyOf(view.open) : null, open = opened !== null && entries.has(opened) ? opened : null;
+  useTidy(prompts, shelves);
   useEffect(() => {
     // 展开着的那条没有了
-    if (view.open !== null && !entries.has(keyOf(view.open))) store.set({ open: null });
-  }, [view.open, entries, store]);
+    if (view.open !== null && !shelves.some((one) => one.prompts.some(({ id }) => id === view.open))) store.set({ open: null });
+  }, [view.open, shelves, store]);
 
+  /** 合集刚摊开、收好的那一刻 */
+  const turned = useRef(-TWICE_MS);
   const onOpen = useCallback((prompt: Prompt, face: number, keyed: boolean) => {
+    // 连着点两下合集，第二下落在刚换到鼠标底下的别的条上（减少动态效果时一下就换好了）：不算点它
+    if (!keyed && performance.now() - turned.current < TWICE_MS) return;
     if (store.get().open === prompt.id) return latest.current.again?.(face);
     how.current = { id: prompt.id, face, keyed };
     store.set({ open: prompt.id });
   }, [store]);
+  const turning = useRef(false);
+  const turn = useCallback(async (bundle: string, on: boolean) => {
+    if (turning.current || store.get().spread.includes(bundle) === on) return;
+    turning.current = true;
+    const { open } = latest.current;
+    if (open !== null) {
+      const folded = wall.current?.folded(open);
+      store.set({ open: null });
+      await folded;
+    }
+    if (on) wall.current?.spread(bundleKey(bundle));
+    else await wall.current?.gather(bundleKey(bundle));
+    turning.current = false;
+    turned.current = performance.now();
+    store.spread(bundle, on);
+  }, [store]);
   const bornAt = useCallback((key: string) => {
-    const item = entries.get(key)?.prompt?.item;
+    const one = entries.get(key), item = (one?.prompt ?? one?.bundle?.prompts[0])?.item;
     return item ? comingKey(item) : null;
   }, [entries]);
   const step = (by: 1 | -1) => {
@@ -136,6 +159,8 @@ export function KindWall({ label, gap, arrange, renderCell, renderComing, render
     moved: () => wall.current?.moved(),
     step: (by) => latest.current.step(by),
     move: () => false,
+    turn,
+    toBundle: (bundle) => wall.current?.toCell(bundleKey(bundle)),
     play: () => latest.current.open !== null && (latest.current.play?.() ?? false),
     async fold(id) {
       if (latest.current.open !== keyOf(id)) return;
@@ -150,18 +175,26 @@ export function KindWall({ label, gap, arrange, renderCell, renderComing, render
     },
   }), []);
 
+  const loose = view.bin || narrowed(view);
   const cell = (key: string, state: CellState) => {
-    const { prompt, coming: one } = entries.get(key)!, { box } = plan.byKey.get(key)!;
+    const { prompt, bundle, coming: one, spread } = entries.get(key)!, { box } = plan.byKey.get(key)!;
+    if (bundle) return renderBundle({ bundle, spread: spread !== undefined, width: box.w, height: box.h, onTurn: turn });
     if (!prompt) return one && renderComing(one, box);
-    return renderCell({ ...state, prompt, width: box.w, height: box.h, terms, fills: view.fills.get(prompt.id), onOpen, onCopy: acts.onCopy });
+    const home = loose && bundleOf(prompt) !== null ? prompt.collection : null;
+    return renderCell({ ...state, prompt, home, width: box.w, height: box.h, terms, fills: view.fills.get(prompt.id), onOpen, onCopy: acts.onCopy });
   };
   const panel = ({ key, face }: OpenPanel, state: PanelState) => {
     const prompt = entries.get(key)?.prompt;
     if (!prompt) return null;
     return renderPanel({
       ...acts, prompt, face, width, state, terms, view: high, copyRef: copyNow, fills: view.fills.get(prompt.id),
+      onHome: loose && !view.bin ? acts.onHome : null,
       onFill: (one, raw, to) => store.fill(one.id, raw, to), onUnfill: (one) => store.unfill(one.id), onClose: () => store.set({ open: null }),
     });
+  };
+  const tray = (key: string) => {
+    const bundle = entries.get(key)?.bundle;
+    return bundle && <TrayTop bundle={bundle} onItem={acts.onItem} onMore={acts.onBundle} onClose={() => void turn(bundle.key, false)} />;
   };
   const { id, face, keyed } = how.current;
   const rectAt = faceAt && ((key: string, at: HTMLElement) => {
@@ -171,6 +204,7 @@ export function KindWall({ label, gap, arrange, renderCell, renderComing, render
   return (
     <Wall ref={wall} plan={plan} label={label} width={width} asked={props.asked} place={props.place} resume={props.resume} resizing={props.resizing}
       open={open === null ? null : { key: open, ...(id === view.open ? { face, keyed } : { face: 0, keyed: false }) }}
-      onShelf={(at) => at !== view.at && store.set({ at })} renderCell={cell} renderPanel={panel} bornAt={bornAt} faceAt={rectAt} />
+      onShelf={(at) => at !== view.at && store.set({ at })} renderCell={cell} renderPanel={panel} renderTray={tray}
+      flight={flight} bornAt={bornAt} faceAt={rectAt} />
   );
 }

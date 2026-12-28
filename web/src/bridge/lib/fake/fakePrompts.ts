@@ -1,7 +1,7 @@
 // 假外框里提示词那几条（提示词第 01、02 张，照后台 app/Sources/Agent/Prompts/PromptRoutes.swift 的样子回）：记在内存里，刷新复原。
 // 用户改的那几样（标星、题目、分类、废纸篓）在 fakePromptEdits.ts。
 // 存着的是编的二十来条（promptSamples.ts）：网址带 ?prompts=3 是只有三条、?prompts=0 是一条都没有、?prompts=1000 是一千条；?empty 时也是一条都没有。
-// 带 ?films=14 的另有十四条视频的（filmSamples.ts），?texts=14 的另有十四条文字的（textSamples.ts）；平时没有。
+// 带 ?films=14 的另有十四条视频的（filmSamples.ts），?texts=14 的另有十四条文字的（textSamples.ts），?sets=24 的三类各有一个二十四条的合集（setSamples.ts）；平时没有。
 // 点了「整理提示词」先排着，再放一步是在找、又一步是找完（pace 的「prompts」管这两步），找完什么样照 controls.outcome，整理出几条就真多几条。
 // 没选模型（uses.promptGather）时回 428。网址带 ?live 照正式版的样子：提示词还没放出来，几条都说没有。
 import type { WireItem } from '../protocol';
@@ -10,6 +10,7 @@ import { EDIT_PATHS, fakePromptEdits, type RecordUndo } from './fakePromptEdits'
 import { DEAD_FILM, sampleFilm } from './filmSamples';
 import { later } from './pace';
 import { PROMPT_CATEGORIES, samplePrompt, USUAL, type WireCategory, type WirePrompt } from './promptSamples';
+import { sampleSets } from './setSamples';
 import { sampleText } from './textSamples';
 
 interface Run {
@@ -59,7 +60,10 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void,
     get list() {
       const { items } = around();
       const some = (length: number, sample: typeof samplePrompt) => Array.from({ length }, (_, n) => sample(n, items));
-      return (list ??= [...some(count, samplePrompt), ...some(more('films'), sampleFilm), ...some(more('texts'), sampleText)]);
+      // 合集插进它存的那一天；别的本来就是新的在前
+      const when = (one: WirePrompt) => Date.parse(one.saved);
+      const placed = (all: WirePrompt[]) => (more('sets') ? [...sampleSets(more('sets'), items), ...all].sort((a, b) => when(b) - when(a)) : all);
+      return (list ??= placed([...some(count, samplePrompt), ...some(more('films'), sampleFilm), ...some(more('texts'), sampleText)]));
     },
     set list(to) {
       list = to;

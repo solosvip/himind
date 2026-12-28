@@ -1,0 +1,51 @@
+/* 摊开着的合集头上那一行：平时就在那块灰底上；停在工具栏下面时和工具栏接成一块，细线只在它下面。
+   两行都是实的纸：图从底下过时不分成一截有颜色、一截没有（和详情里评论区那一行一样）。纸透出玻璃时把滚到底下的糊掉（paper-veil） */
+.prompt-tray-mark { height: var(--sp-24); }
+.prompt-tray-top {
+  position: sticky;
+  z-index: var(--z-sticky);
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  box-sizing: border-box;
+  height: var(--prompt-head);
+  margin: 0 calc(-1 * var(--row-x));
+  padding: 0 calc(var(--row-x) - var(--sp-8)) 0 var(--row-x);
+  transition: opacity var(--dur-control);
+}
+.prompt-tray-top::before {
+  content: '';
+  position: absolute;
+  z-index: -1; /* 样式例外：这一行自己的底 */
+  inset: 0;
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  opacity: 0;
+}
+.prompt-tray-top[data-stuck] { box-shadow: var(--sh-line-below); }
+.prompt-tray-top[data-stuck]::before { opacity: 1; -webkit-backdrop-filter: var(--paper-veil); backdrop-filter: var(--paper-veil); }
+.prompt-pane:has(.prompt-wall:not([data-open]) .prompt-tray-top[data-stuck]) > .edge {
+  box-shadow: none;
+  -webkit-backdrop-filter: var(--paper-veil);
+  backdrop-filter: var(--paper-veil);
+}
+.prompt-pane:has(.prompt-wall:not([data-open]) .prompt-tray-top[data-stuck]) > .edge::before { opacity: 1; }
+
+.prompt-tray-top > h3 { flex: 0 1 auto; min-width: 6em; margin: 0; overflow: hidden; font: var(--type-title); text-overflow: ellipsis; white-space: nowrap; }
+.prompt-tray-top > .prompt-meta { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; margin-block: 0; }
+.prompt-tray-top > .prompt-meta > span { flex: none; }
+.prompt-tray-top > .prompt-meta > span:has(.prompt-from) { flex: 0 1 auto; min-width: 0; }
+/* 最窄的时候只写几条，名字让给它 */
+.prompts-page[data-size='tiny'] .prompt-tray-top > .prompt-meta { flex: none; }
+.prompts-page[data-size='tiny'] .prompt-tray-top > .prompt-meta > span + span { display: none; }
+.prompts-page[data-size='tiny'] .prompt-tray-top > .prompt-meta + .row-button { margin-left: auto; }
+.prompt-tray-top > .row-button { margin-left: calc(-1 * var(--sp-8)); }
+.prompt-tray-top > .prompt-meta + .row-button { margin-left: 0; }
+
+/* 画面正往下飞、往回飞：从标题上面过，不从字底下钻 */
+.prompt-tray[data-flying] .prompt-tray-top { z-index: auto; } /* 样式例外：路上不分谁在上，照先后画 */
+
+/* 展开着里面的一条：在原处的跟着别的一起淡，停在工具栏下面的让开，不压在展开的那块上 */
+.prompt-wall[data-open] .prompt-tray-top { opacity: var(--prompt-dim); }
+.prompt-wall[data-open] .prompt-tray-top[data-stuck] { opacity: 0; pointer-events: none; }

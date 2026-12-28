@@ -51,9 +51,12 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
   const shelves = useMemo(() => shelvesOf(shown, categories, flat, now), [shown, categories, flat, now]);
   const coming = useMemo(() => (flat ? [] : state.coming.filter((one) => one.kind === kind && one.phase !== 'failed')), [flat, state.coming, kind]);
   const kept = useMemo(() => new Set(all.map((one) => one.kind)), [all]);
-  const dismiss = useDismiss(), { acts, changes, context } = usePromptActs({ shell, prompts, fold: async (id) => wall.current?.fold(id), onItem, openTab });
+  const dismiss = useDismiss();
+  const { acts, changes, context } = usePromptActs({
+    shell, prompts, shelves, onItem, openTab, fold: async (id) => wall.current?.fold(id), turn: async (bundle, on) => wall.current?.turn(bundle, on),
+  });
 
-  // 要去一组、去一条：名单到了、墙画好了再走
+  // 要去一组、去一条、去一个合集：名单到了、墙画好了再走
   const settled = state.status === 'ready' && width > 0, { aim } = view;
   useEffect(() => {
     if (!settled) return;
@@ -61,6 +64,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
     lift.fresh.current = false;
     if (!aim) return;
     if ('shelf' in aim) wall.current?.toShelf(aim.shelf, jump);
+    if ('bundle' in aim) wall.current?.toBundle(aim.bundle);
     store.set({ aim: null, ...('prompt' in aim && shown.some((one) => one.id === aim.prompt) && { open: aim.prompt }) });
   }, [aim, settled, shown, store, lift]);
 
@@ -83,9 +87,11 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
       back() {
         if (layerOpen()) return true;
         const find = document.activeElement?.closest('.prompt-find');
+        const { open, kind, spread } = keys.current.view, last = spread.at(-1);
+        // 先收展开着的，再收最后摊开的那个合集，再放开搜的。文字那一类一直读着一条，没有收起来这回事
         if (find) (document.activeElement as HTMLElement).blur();
-        // 文字那一类一直读着一条，没有收起来这回事
-        else if (keys.current.view.open !== null && keys.current.view.kind !== 'text') store.set({ open: null });
+        else if (open !== null && kind !== 'text') store.set({ open: null });
+        else if (last !== undefined) void wall.current?.turn(last, false);
         else return store.clear();
         return true;
       },

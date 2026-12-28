@@ -34,6 +34,8 @@ export interface WirePrompt {
   published: string;
   saved: string;
   starred: boolean;
+  /** 在哪个合集里 */
+  collection?: string;
   /** 什么时候移到废纸篓的 */
   trashed?: string;
 }

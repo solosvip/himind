@@ -1,10 +1,11 @@
 // 墙的动法：在一排下面分开一块、合上、换到另一条，和重排时一格格滑到新位置。
 // 展开的那块盖在墙上，它下面的都照它现在多高往下让（--push-a、--push-b：换到另一条时一块在收、一块在开，各占一个）；
 // 让的时候滚动量跟着补，正看着的那条线在屏幕上走一条直线，不跳。位置全从排好的数（wallPlan）算，动的时候不量页面。
+// 合集摊开、收起也用这里的几样，怎么走在 trayMotion：它下面的往上让多少写在 --tray 里。
 import { reducedMotion, tokenMs, tokenText } from '../../parts';
 import { px } from './sizes';
 import { tween } from './tween';
-import type { WallPlan } from './wallPlan';
+import type { WallPlan, WallTray } from './wallPlan';
 
 export interface OpenPanel {
   /** 第几回展开：同一条合上再开是新的一块 */
@@ -38,11 +39,11 @@ export function edgeOf(plan: WallPlan, panel: OpenPanel | null): number | null {
   return cell ? plan.rows[cell.row]!.bottom : null;
 }
 
-/** 墙里从上往下 y 的一处，上面开着哪几块 */
-export const abovePanels = (plan: WallPlan, { now, old }: Panels, y: number): OpenPanel[] =>
+/** 墙里从上往下 y 的一处，上面开着哪几块；写了 from 的只要开在它下面的（摊开着的合集自己让过了，里面的只再让开在它里面的） */
+export const abovePanels = (plan: WallPlan, { now, old }: Panels, y: number, from = -Infinity): OpenPanel[] =>
   [now, old].filter((one): one is OpenPanel => {
     const edge = edgeOf(plan, one);
-    return edge !== null && edge <= y;
+    return edge !== null && edge <= y && edge > from;
   });
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -55,6 +56,8 @@ export class WallMotion {
   private finish: (() => void) | null = null;
   /** 展开以前滚到哪：合上时能回去就回去 */
   private backs = new Map<number, number>();
+  /** 正在摊开、收起的合集：从哪儿往下的，现在往上让多少（负的） */
+  private shifted: { from: number; by: number } | null = null;
 
   constructor(readonly root: HTMLElement, readonly area: HTMLElement) {}
 
@@ -89,9 +92,21 @@ export class WallMotion {
     this.root.style.setProperty(PUSH[slot], `${height}px`);
   }
 
+  /** 一个合集下面的都往上让这么多；0 是到位了 */
+  shift({ top, height }: WallTray, by: number) {
+    this.shifted = by ? { from: top + height, by } : null;
+    this.root.style.setProperty('--tray', `${by}px`);
+  }
+
+  /** 收起合集的路上撑住整块的高，走完再放开：页面一边变短一边滚，短到滚不了那么下面时浏览器会半路拽一下 */
+  hold(on: boolean) {
+    this.root.style.minHeight = on ? `${this.root.offsetHeight}px` : '';
+  }
+
   /** 墙里 y 的一处，现在往下让了多少 */
   pushed({ plan, panels }: Laid, y: number): number {
-    return abovePanels(plan, panels, y).reduce((sum, one) => sum + this.pushes[slotOf(one)], 0);
+    const by = this.shifted && y >= this.shifted.from ? this.shifted.by : 0;
+    return abovePanels(plan, panels, y).reduce((sum, one) => sum + this.pushes[slotOf(one)], by);
   }
 
   /** 展开着的那块的上沿，从墙的上沿算 */
@@ -123,7 +138,8 @@ export class WallMotion {
     this.halt = this.finish = null;
   }
 
-  private run(step: (e: number) => void, done: (() => void) | null) {
+  /** 照同一条曲线从 0 走到 1。done：走完了，或者半路要它当场走完；没有的停在哪算哪 */
+  run(step: (e: number) => void, done: (() => void) | null) {
     const end = () => {
       this.halt = this.finish = null;
       done?.();
@@ -211,15 +227,29 @@ export class WallMotion {
 /** 屏幕上的一块 */
 export type Rect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 
-/** 画面从墙上的 a 那么大、那个地方长大到展开的那块里；back 是缩回去。画面被裁着的那一圈跟着放开 */
+/** 画面从墙上的 a 那么大、那个地方长大到展开的那块里；back 是缩回去 */
 export function fly(panel: HTMLElement, a: Rect | null, back: boolean) {
   const target = panel.querySelector<HTMLElement>('[data-fly]');
-  if (reducedMotion() || !target || !a) return;
+  if (target && a) flight(target, a, back, { round: [px('--r-float'), px('--r-float')], lead: 0.5 });
+}
+
+export interface Flight {
+  /** 圆角：在 a 那儿多大，到位了多大 */
+  round: readonly [small: number, big: number];
+  /** 在 a 那儿只露得出一截的，露哪一截：0 是开头，0.5 是正中 */
+  lead: number;
+}
+
+/** 一块东西从 a 那么大、那个地方长到它自己的位置，被裁着的那一圈跟着放开；back 是缩回去 */
+export function flight(target: HTMLElement, a: Rect, back: boolean, { round: [small, big], lead }: Flight) {
   const b = target.getBoundingClientRect();
-  if (!a.width || !b.width) return;
-  const k = Math.max(a.width / b.width, a.height / b.height), x = (b.width - a.width / k) / 2, y = (b.height - a.height / k) / 2, round = px('--r-float');
-  const to = `translate(${a.left - x * k - b.left}px, ${a.top - y * k - b.top}px) scale(${k})`;
-  const small = { transform: to, clipPath: `inset(${y}px ${x}px round ${round / k}px)` };
-  const big = { transform: 'none', clipPath: `inset(0px 0px round ${round}px)` };
-  target.animate(back ? [big, small] : [small, big], { duration: tokenMs('--t-layout'), easing: tokenText('--ease-layout'), fill: back ? 'forwards' : 'none' });
+  if (reducedMotion() || !a.width || !b.width) return;
+  const k = Math.max(a.width / b.width, a.height / b.height), [x, y] = [b.width - a.width / k, b.height - a.height / k];
+  const [left, top] = [x * lead, y * lead], origin = { transformOrigin: '0 0' };
+  const from = {
+    ...origin, transform: `translate(${a.left - left * k - b.left}px, ${a.top - top * k - b.top}px) scale(${k})`,
+    clipPath: `inset(${top}px ${x - left}px ${y - top}px ${left}px round ${small / k}px)`,
+  };
+  const to = { ...origin, transform: 'none', clipPath: `inset(0px 0px 0px 0px round ${big}px)` };
+  target.animate(back ? [to, from] : [from, to], { duration: tokenMs('--t-layout'), easing: tokenText('--ease-layout'), fill: back ? 'forwards' : 'none' });
 }

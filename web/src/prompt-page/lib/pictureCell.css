@@ -113,6 +113,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 出自哪个合集：接在名字后面 */
+.prompt-foot:has(> .prompt-beside) > b { flex: 0 1 auto; }
 .prompt-back:hover .prompt-copied { color: var(--c-text); }
 
 /* 右键点着的：菜单开着时画一圈，画在里面，不动两边的缝 */

@@ -3,20 +3,22 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { Prompt } from '../../bridge';
 import { scrollParent } from '../../parts';
+import { FilmBundle } from './bundleCells';
 import { ComingFilm } from './Coming';
+import type { Entry } from './entries';
 import { FilmCell, type FilmPoint } from './FilmCell';
 import { filmOf, type Film } from './filmClip';
 import type { PlayerHandle } from './FilmPlayer';
 import { filmRows, linesOf, scaleOf, spotAt } from './filmRows';
-import { KindWall, type Entry, type KindWallProps } from './KindWall';
+import { KindWall, type KindWallProps } from './KindWall';
 import { Loupe, type LoupeHandle } from './Loupe';
 import { filmSpace, px } from './sizes';
 import { UnfoldFilm } from './UnfoldFilm';
 import type { Rect } from './wallMotion';
 
-/** 正在来的还不知道多长，先占十五秒 */
-const COMING: Film = { clips: [], main: -1, strip: false, seconds: null, lay: 15 };
-const filmIn = ({ prompt }: Entry) => ({ film: prompt ? filmOf(prompt) : COMING, prompt });
+/** 正在来的还不知道多长，先占十五秒；合集也占这么宽 */
+const FIXED: Film = { clips: [], main: -1, strip: false, seconds: null, lay: 15 };
+const filmIn = ({ prompt }: Entry) => ({ film: prompt ? filmOf(prompt) : FIXED, prompt });
 
 export function FilmWall(props: KindWallProps) {
   const { width } = props, root = useRef<HTMLDivElement>(null), loupe = useRef<LoupeHandle>(null), player = useRef<PlayerHandle | null>(null);
@@ -44,6 +46,7 @@ export function FilmWall(props: KindWallProps) {
       <KindWall {...props} label="视频提示词" gap={px('--sp-32')} arrange={arrange} faceAt={faceAt}
         again={(seconds) => player.current?.go(seconds)} play={() => player.current !== null && (player.current.toggle(), true)}
         renderComing={(one) => <ComingFilm one={one} high={scaleOf(width, filmSpace()).high} />}
+        flight={{ round: [px('--r-xs'), px('--r-row')], lead: 0 }} renderBundle={(cell) => <FilmBundle {...cell} />}
         renderCell={(cell) => <FilmCell {...cell} wall={width} onPoint={onPoint} />}
         renderPanel={(panel) => (
           <UnfoldFilm {...panel} handle={player}

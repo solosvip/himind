@@ -20,52 +20,6 @@
 }
 .prompt-names-shelf > span { font-variant-numeric: tabular-nums; }
 
-/* 一条题目占满这一列，一条挨着一条：指着哪儿都是指着其中一条 */
-.prompt-name {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: var(--sp-8) var(--sp-16) var(--sp-8) 0;
-  border: 0;
-  background: none;
-  font: var(--type-prompt-name);
-  color: var(--c-icon);
-  text-align: left;
-  cursor: default;
-  transition: color var(--dur-tick);
-}
-.prompts-page:is([data-size='slim'], [data-size='tiny']) .prompt-name { padding-right: 0; }
-.prompt-name[data-on] { color: var(--c-text); }
-.prompt-name[data-coming] { font-weight: 400; color: var(--c-text-2); }
-.prompt-name > span { position: relative; display: inline-block; }
-.prompt-name:focus-visible { outline: none; }
-.prompt-name:focus-visible > span { border-radius: var(--r-xs); outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-2); }
-
-/* 右键点着的：菜单开着时，字外面画一圈 */
-.prompt-name[data-context] > span::after {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-8));
-  border-radius: var(--r-row);
-  box-shadow: var(--sh-context);
-}
-
-/* 复制的小图标跟在题目最后一行后面，指着这一条才出来；它不占题目的地方，题目不因为它折行 */
-.prompt-name-copy {
-  position: absolute;
-  bottom: 0;
-  left: 100%;
-  display: flex;
-  align-items: center;
-  height: 1lh;
-  margin-left: var(--sp-8);
-  opacity: 0;
-  white-space: nowrap;
-  transition: opacity var(--dur-fast);
-}
-.prompt-name:is(:hover, :focus-visible, [data-said]) .prompt-name-copy { opacity: 1; }
-.prompt-name[data-context] .prompt-name-copy { opacity: 0; }
-
 /* 右边那一栏：停在工具栏下面，最高到窗口底（deskScroll.ts 跟着滚动写 max-height），全文在里面滚。
    大字固定占两行高，出处只占一行：换来换去，按钮和全文都不上下跳 */
 .prompt-read { position: sticky; top: var(--sp-24); display: flex; flex-direction: column; min-width: 0; }
@@ -77,14 +31,14 @@
   font: var(--type-prompt-lead);
   text-wrap: balance;
 }
-.prompt-chunk { white-space: nowrap; }
 .prompt-lead,
 .prompt-read > .prompt-box { animation: prompt-in var(--dur-fast) backwards; }
 
 .prompt-read > .prompt-meta { flex-wrap: nowrap; margin-block: var(--sp-12) var(--sp-16); }
 .prompt-read > .prompt-meta > span { flex: none; }
 .prompt-read > .prompt-meta > span:has(.prompt-from) { flex: 0 1 auto; min-width: 0; }
-.prompt-read > .prompt-meta .prompt-from { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+/* 末一样是合集名：地方不够先短它，短到露六个字，才短作者。差得要够大：作者跟着缩一丝一毫，末一个字也会变成省略号 */
+.prompt-read > .prompt-meta > span:last-child:has(.prompt-from) { flex-shrink: 99999; min-width: min(100%, calc(var(--gap) + 6em)); }
 .prompt-read > .prompt-acts { padding-bottom: var(--sp-24); }
 .prompt-read > .prompt-acts > .row-button { margin-left: var(--sp-4); }
 /* 这一栏最窄只有两百来宽：按钮写短、收紧，标星还是排得进同一行，全文不会忽高忽低。

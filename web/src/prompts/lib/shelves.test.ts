@@ -10,7 +10,7 @@ const categories = [category(1, '食物'), category(2, '海报'), category(9, '�
 const prompt = (id: number, days: number, over: Partial<Prompt> = {}): Prompt => ({
   id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: 'a bowl of rain', translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '作者', handle: null, url: '', published: null,
-  saved: new Date(NOW.getTime() - days * DAY), starred: false, heard: null, trashed: null, ...over,
+  saved: new Date(NOW.getTime() - days * DAY), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
 const many = (count: number, days: number, over?: Partial<Prompt>, from = 100) => Array.from({ length: count }, (_, k) => prompt(from + k, days, over));
 const told = (some: ReturnType<typeof shelvesOf>) => some.map((one) => [one.key, one.prompts.length]);
@@ -39,6 +39,25 @@ describe('怎么分组', () => {
 
   test('分类刚删掉、名单还没跟上的，先放在最后一组，不凭空少掉', () => {
     expect(told(shelvesOf([...many(20, 30), prompt(1, 30, { category: 77 })], categories, false, NOW))).toEqual([[1, 20], [9, 1]]);
+  });
+});
+
+describe('合集算一格', () => {
+  const its = (days: number, ...each: number[]) =>
+    each.map((category, k) => prompt(500 + k, days, { url: 'https://example.com/set', collection: '二十四节气的画', category }));
+  const cells = (some: ReturnType<typeof shelvesOf>) => some.map((one) => [one.key, one.cells.length]);
+
+  test('够二十格才分；七天里的整个在「最近」，写的还是几条提示词（防：存一篇给二十四条的，整面墙忽然分了组）', () => {
+    const set = its(1, ...Array<number>(24).fill(1));
+    expect(cells(shelvesOf([...set, ...many(18, 30)], categories, false, NOW))).toEqual([[null, 19]]);
+    const some = shelvesOf([...set, ...many(19, 30)], categories, false, NOW);
+    expect([cells(some), told(some)]).toEqual([[['recent', 1], [1, 19]], [['recent', 24], [1, 19]]]);
+  });
+
+  test('满七天，整个去里面最多的那个分类（防：一篇散在三个分类里）；搜着、筛着的不收，搜到哪条露哪条', () => {
+    const set = its(30, 1, 2, 2, 9);
+    expect(cells(shelvesOf([...set, ...many(20, 30)], categories, false, NOW))).toEqual([[1, 20], [2, 1]]);
+    expect(shelvesOf(set, categories, true, NOW)[0]!.cells).toEqual(set);
   });
 });
 

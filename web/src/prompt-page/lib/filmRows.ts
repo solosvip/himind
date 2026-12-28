@@ -1,6 +1,7 @@
 // 视频那面墙怎么排：一条提示词一条胶片，长短就是秒数，一格 16:9 正好五秒；一行三十秒，窄的时候十五秒、十秒，再长的折成几行。
 // 都是照尺寸算出来的数，不量页面：一行放哪几条、一条折成几行、每一截摆在哪、鼠标那儿是第几秒，照的是同一份。
 // 没有画面的（没有视频、视频还没下到电脑上）：封面后面接着各段的字，每段多宽看字有多少。
+// 连封面都没有的，长短摆不出什么来：不照秒数，排成整齐的几栏，一栏一条，段多、字多的多占一栏（一篇文章里给一百条的，多半是这样）。
 import type { Prompt } from '../../bridge';
 import type { Film } from './filmClip';
 import type { Cut } from './filmCuts';
@@ -48,6 +49,8 @@ const STRETCH = 1.28, SQUEEZE = 1.08;
 const AHEAD = 8;
 /** 没有画面的：一段字最窄多少，左右一共留多少，最多几行；一行字多高，上面留多少 */
 const NARROWEST = 110, INSET = 26, BARE_LINES = 2, LINE = 17, TOP = 14;
+/** 连封面都没有的：一栏最窄多少；一段字想要多宽；差一点放不下的不多占一栏；不分段的字再多也只占两栏（点开看全） */
+const COLUMN = 340, ROOMY = 180, OVER = 1.25, PLAIN_MOST = 2;
 
 export function scaleOf(width: number, { gutter }: FilmSpace): FilmScale {
   const row = width >= 1400 ? 30 : width >= 640 ? 15 : 10, second = (width + gutter) / row;
@@ -57,7 +60,7 @@ export function scaleOf(width: number, { gutter }: FilmSpace): FilmScale {
 /** 一组怎么分成一排排：照先后往下排，剩的地方后面有正好放得下的就提上来 */
 export function filmRows(some: readonly { film: Film; prompt: Worded | null }[], width: number, space: FilmSpace): WallRow[] {
   const { row, second } = scaleOf(width, space), left = some.map((_, index) => index), rows: WallRow[] = [];
-  const lay = (index: number) => some[index]!.film.lay;
+  const lays = some.map(({ film, prompt }) => layOf(film, prompt, width, space)), lay = (index: number) => lays[index]!;
   while (left.length) {
     const order = [left.shift()!];
     let sum = lay(order[0]!);
@@ -79,6 +82,14 @@ export function filmRows(some: readonly { film: Film; prompt: Worded | null }[],
     rows.push({ height: Math.max(...boxes.map((one) => one.h)), boxes, order });
   }
   return rows;
+}
+
+/** 摆多少秒宽：有画面、有封面的照它多长；连封面都没有的占一栏，或者几栏 */
+function layOf({ clips, lay }: Film, prompt: Worded | null, width: number, space: FilmSpace): number {
+  if (clips.length || !prompt) return lay;
+  const { row, high } = scaleOf(width, space), columns = Math.max(1, Math.floor((width + space.gutter) / (COLUMN + space.gutter)));
+  const one = (width + space.gutter) / columns - space.gutter, want = needsOf(prompt, high, ROOMY).reduce((sum, each) => sum + each, 0);
+  return (row / columns) * Math.min(columns, Math.ceil(want / (one * OVER)), prompt.segments.length ? columns : PLAIN_MOST);
 }
 
 export function filmHeight(lines: number, width: number, space: FilmSpace): number {
@@ -132,11 +143,17 @@ function unitsOf(prompt: Worded): readonly number[] {
   return counted;
 }
 
+/** 每段字在 high 这么高的一行里要多宽，最窄 least */
+function needsOf(prompt: Worded, high: number, least: number): number[] {
+  const deep = Math.max(1, Math.floor((high - TOP) / LINE));
+  return unitsOf(prompt).map((one) => Math.max(least, (one * 12) / (deep * 0.84) + INSET));
+}
+
 function bareLines(film: Film, prompt: Worded, own: number, most: number, high: number, gap: number): FilmLine[] {
-  const { segments } = prompt, cover = film.clips[film.main]?.cover, deep = Math.max(1, Math.floor((high - TOP) / LINE));
+  const { segments } = prompt, cover = film.clips[film.main]?.cover;
   // 封面照它自己的比例，再宽也给字留一半
   const wide = cover ? Math.round(Math.min(own / 2, high * Math.min(16 / 9, cover.width / cover.height))) : 0;
-  const need = unitsOf(prompt).map((one) => Math.max(NARROWEST, (one * 12) / (deep * 0.84) + INSET)), sum = need.reduce((all, one) => all + one, wide);
+  const need = needsOf(prompt, high, NARROWEST), sum = need.reduce((all, one) => all + one, wide);
   const count = Math.min(most, need.length, Math.max(1, Math.ceil(sum / own - 0.15))), lines: number[][] = [[]];
   let at = wide;
   need.forEach((one, index) => {

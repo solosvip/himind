@@ -1,7 +1,9 @@
 // 图片那面墙：怎么拼在 pictureRows，一格是一张图（PictureCell），点开在那一排下面展开（Unfold）。
 import { useCallback } from 'react';
+import { PictureBundle } from './bundleCells';
 import { Coming } from './Coming';
-import { KindWall, type Entry, type KindWallProps } from './KindWall';
+import type { Entry } from './entries';
+import { KindWall, type KindWallProps } from './KindWall';
 import { PictureCell } from './PictureCell';
 import { pictureRows, shotsOf, wallRatio } from './pictureRows';
 import { px } from './sizes';
@@ -14,7 +16,8 @@ export function PictureWall(props: KindWallProps) {
   const { width, tier } = props, gap = px('--prompt-gap');
   const arrange = useCallback((some: readonly Entry[]) => pictureRows(some.map(ratioOf), width, tier, gap), [width, tier, gap]);
   return (
-    <KindWall {...props} label="图片提示词" gap={gap} arrange={arrange} renderComing={(one) => <Coming one={one} />}
-      renderCell={(cell) => <PictureCell {...cell} />} renderPanel={(panel) => <Unfold {...panel} />} />
+    <KindWall {...props} label="图片提示词" gap={gap} arrange={arrange} flight={{ round: [0, px('--r-float')], lead: 0.5 }}
+      renderCell={(cell) => <PictureCell {...cell} />} renderBundle={(cell) => <PictureBundle {...cell} />} renderComing={(one) => <Coming one={one} />}
+      renderPanel={(panel) => <Unfold {...panel} />} />
   );
 }

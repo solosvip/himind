@@ -1,0 +1,69 @@
+/* 一条题目占满这一列，一条挨着一条：指着哪儿都是指着其中一条 */
+.prompt-name {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: var(--sp-8) var(--sp-16) var(--sp-8) 0;
+  border: 0;
+  background: none;
+  font: var(--type-prompt-name);
+  color: var(--c-icon);
+  text-align: left;
+  text-wrap: balance;
+  cursor: default;
+  transition: color var(--dur-tick);
+}
+.prompts-page:is([data-size='slim'], [data-size='tiny']) .prompt-name { padding-right: 0; }
+.prompt-name[data-on] { color: var(--c-text); }
+.prompt-name[data-coming] { font-weight: 400; color: var(--c-text-2); }
+.prompt-name > span { position: relative; display: inline-block; }
+.prompt-name:focus-visible { outline: none; }
+.prompt-name:focus-visible > span { border-radius: var(--r-xs); outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-2); }
+
+/* 右键点着的：菜单开着时，字外面画一圈 */
+.prompt-name[data-context] > span::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-8));
+  border-radius: var(--r-row);
+  box-shadow: var(--sh-context);
+}
+
+/* 复制的小图标跟在题目最后一行后面，指着这一条才出来；它不占题目的地方，题目不因为它折行 */
+.prompt-name-copy {
+  position: absolute;
+  bottom: 0;
+  left: 100%;
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  margin-left: var(--sp-8);
+  opacity: 0;
+  white-space: nowrap;
+  transition: opacity var(--dur-fast);
+}
+.prompt-name:is(:hover, :focus-visible, [data-said]) .prompt-name-copy { opacity: 1; }
+.prompt-name[data-context] .prompt-name-copy { opacity: 0; }
+
+/* 合集：名字后面写几条、一个箭头，跟着最后一行字走 */
+.prompt-name-count { display: inline-flex; align-items: center; gap: var(--sp-4); margin-left: var(--sp-8); font: var(--type-ui); color: var(--c-text-2); }
+.prompt-name-count > span { font-variant-numeric: tabular-nums; }
+.prompt-name-count > .icon { color: var(--c-icon); }
+.prompt-name:hover > span > .prompt-name-count > .icon { color: var(--c-text); }
+
+/* 摊开着的合集：里面的往里缩一格；往下看时它自己停在工具栏下面，垫一条实的纸，底下淡一小截，里面的字不是一刀切断 */
+.prompt-names-in[data-moving] { overflow: hidden; }
+.prompt-names-in .prompt-name { padding-left: var(--sp-24); }
+.prompts-page[data-size='tiny'] .prompt-names-in .prompt-name { padding-left: var(--sp-12); }
+.prompt-name-set[data-spread] > .prompt-name { position: sticky; z-index: var(--z-sticky); top: 0; }
+.prompt-name-set[data-stuck] > .prompt-name::before {
+  content: '';
+  position: absolute;
+  z-index: -1; /* 样式例外：这一行自己的底 */
+  inset: 0 0 calc(-1 * var(--sp-12));
+  background: var(--paper-layer);
+  background-attachment: fixed;
+  -webkit-backdrop-filter: var(--paper-veil);
+  backdrop-filter: var(--paper-veil);
+  mask: linear-gradient(#000 calc(100% - var(--sp-12)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+}

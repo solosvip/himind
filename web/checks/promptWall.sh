@@ -88,6 +88,10 @@ expect "用键盘点开：光标直接在「复制提示词」上" "$P.still() &
 ab press Escape >/dev/null
 expect "再合上：光标回到那张图上（防：用键盘的人合上以后，不知道走到哪了）" \
   "$P.still() && !$S.\$('.prompt-unfold') && document.activeElement === $one.querySelector('[data-face]')"
+# 后台正好整理完别的：点开的那一刻名单又来一遍，正滑着的要接着滑到
+ab eval "$P.open($P.idOf($P.cells()[6])); $G.change([99950], (was) => was.map((each) => (each.id === 99950 ? { ...each, title: '改过的题目' } : each)))" >/dev/null
+expect "点开的那一刻名单又来了一遍：那块照样滑到眼前（防：卡在窗口底边，只露一条）" "$P.still() && $P.parted() === true && $P.seen() || JSON.stringify($P.box($P.panel()))"
+ab press Escape >/dev/null
 
 ab eval "window.__many = $P.find((each) => $P.images(each).length > 2); $P.open(window.__many)" >/dev/null
 expect "一条里有几张图：大图下面一行小图" "$P.still() && $P.panel().querySelectorAll('.prompt-thumb').length === 3"
@@ -229,9 +233,11 @@ fi
 
 if section 5 各种宽和很多条; then
 prompts_page "?prompts=60"
-for size in "2082 1229" "1000 760" "700 700" "520 600"; do
+for size in "2082 1229" "1000 760" "820 700" "700 700" "520 600"; do
   ab set viewport ${=size} >/dev/null
-  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽" "$P.still() && innerWidth === ${size% *} && $P.even() && $P.neat()"
+  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽，三个大字在一行（防：窄一点，「文字」掉到第二行）" \
+    "$P.still() && innerWidth === ${size% *} && $P.even() && $P.neat() \
+      && new Set($S.\$\$('.prompt-kinds > button').map((one) => Math.round($P.box(one).y))).size === 1"
 done
 ab eval "$P.open($P.idOf($P.cells()[0]))" >/dev/null
 expect "很窄时图在上、字在下，都在窗口里" \

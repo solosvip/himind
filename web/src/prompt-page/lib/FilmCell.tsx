@@ -6,6 +6,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Mouse
 import type { Prompt } from '../../bridge';
 import { Picture } from '../../parts';
 import { leadIn, type Stretch } from '../../prompts';
+import { Beside } from './Beside';
 import { Copied, useCopied } from './Copied';
 import { filmOf, type Clip, type Film } from './filmClip';
 import { findsIn } from './filmFinds';
@@ -54,17 +55,17 @@ function lookOf({ strip }: Film, lines: readonly FilmLine[]): Look {
   return lines.some((one) => one.parts.some((part) => part.beat !== null)) && wide / count >= NARROW ? 'beats' : 'page';
 }
 
-/** 名字后面那几样 */
-function factsOf({ model, references }: Prompt, { clips, main, seconds }: Film): string {
+/** 名字后面那几样；连封面都没有的，字就摆在眼前，不再说一句没有视频 */
+function factsOf({ model, references }: Prompt, { clips, main, seconds }: Film, home: string | null): string {
   const clip = clips[main];
   return [
     model, seconds && `${Math.max(1, Math.round(seconds))} 秒`, clips.length > 1 && `${clips.length} 段视频`,
     references !== 0 && (references > 0 ? `参考图 ${references} 张` : '需要参考图'),
-    clip?.src ? !clip.here && '视频未下载' : '没有视频',
+    clip && (clip.src ? !clip.here && '视频未下载' : '没有视频'), home,
   ].filter(Boolean).join(' · ');
 }
 
-export const FilmCell = memo(function FilmCell({ prompt, width, wall, terms, fills, out, busy, onOpen, onCopy, onPoint }: FilmCellProps) {
+export const FilmCell = memo(function FilmCell({ prompt, home, width, wall, terms, fills, out, busy, onOpen, onCopy, onPoint }: FilmCellProps) {
   const film = filmOf(prompt), clip = film.clips[film.main], { cut } = filmSpace(), { high } = scaleOf(wall, filmSpace());
   const lines = useMemo(() => linesOf(film, prompt, width, wall, filmSpace()), [film, prompt, width, wall]);
   const look = lookOf(film, lines), bare = look === 'bare', finding = terms.length > 0;
@@ -155,7 +156,7 @@ export const FilmCell = memo(function FilmCell({ prompt, width, wall, terms, fil
     // 用鼠标点的不要焦点：展开以后空格是放和停，不是再点一下它；点右键出菜单时，浮出来放大的那张先收掉
     <div ref={root} className="prompt-film" data-prompt={prompt.id} data-look={look} data-words={(up && !finding) || undefined}
       data-out={out || undefined} onPointerLeave={leave} onContextMenu={leave} onMouseDown={(event) => event.preventDefault()}>
-      <button type="button" className="prompt-strip" data-face="" aria-label={`展开「${prompt.title}」`} onClick={click} onPointerMove={point}
+      <button type="button" className="prompt-strip" data-face="" data-flier="" aria-label={`展开「${prompt.title}」`} onClick={click} onPointerMove={point}
         onPointerLeave={() => onPoint(null)} style={{ height: lines.length * (high + cut) - cut }}>
         {lines.map(({ w, parts }, n) => (
           <span key={n} className="prompt-strip-line" style={{ top: n * (high + cut), width: w, height: high }}>
@@ -172,11 +173,11 @@ export const FilmCell = memo(function FilmCell({ prompt, width, wall, terms, fil
           to(true, 0);
         }}>
         <b><Hits text={prompt.title} terms={terms} /></b>
-        <span className="prompt-film-facts" data-note={note ? '' : undefined}>
+        <Beside note={!!note}>
           {note
             ? <PromptWords prompt={prompt} from={leadIn(prompt.text, note[0], NOTE_LEAD)} to={note[1] + MOST} terms={terms} fills={fills} breaks="none" />
-            : factsOf(prompt, film)}
-        </span>
+            : factsOf(prompt, film, home)}
+        </Beside>
         <Copied said={said} />
       </button>
     </div>

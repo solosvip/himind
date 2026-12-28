@@ -1,0 +1,15 @@
+/* 只有一行高：里面的放不下它最少要的，就折到第二行去，看不见 */
+.prompt-beside {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+}
+.prompt-beside::before { content: ''; height: 100%; }
+.prompt-beside > span { flex: 1 1 3em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-beside[data-named] > span { flex-basis: 6em; }
+.prompt-beside[data-note] { color: var(--c-text-soft); }

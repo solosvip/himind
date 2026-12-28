@@ -1,13 +1,14 @@
 // 「提示词」这一页现在看哪一类、搜什么、筛什么、展开着哪条、可替换的地方填了什么：一扇窗口一份，不进前进后退。
 // 去看原来那条收藏、再「‹」回来，还是原来的样子；关掉 himind 就没了。侧栏的分类、工具栏、墙都看这一份。
 // 废纸篓（bin，提示词第 06 张）也是这一页，同样的三类、同样的墙，只画里面的；它里面不分组，也没有只看标星、只看哪个模型。
+// 合集（提示词第 07 张）摊开着哪几个也在这里：各开各的，换一类、搜起来都收好。
 import type { PromptKind, WindowShell } from '../../bridge';
 import { createStore } from '../../parts';
 import type { Fills } from './fill';
 import type { ShelfKey } from './shelves';
 
-/** 要去哪：一组（null 是最上面），或者一条。墙画好了走过去，去过就清掉 */
-export type Aim = { shelf: ShelfKey | null } | { prompt: number };
+/** 要去哪：一组（null 是最上面），一条，或者摊开着的一个合集。墙画好了走过去，去过就清掉 */
+export type Aim = { shelf: ShelfKey | null } | { prompt: number } | { bundle: string };
 
 export interface PromptView {
   kind: PromptKind;
@@ -19,8 +20,10 @@ export interface PromptView {
   models: Readonly<Record<PromptKind, string | null>>;
   /** 滚到哪一组了（侧栏亮它）；最上面、没分组时是 null */
   at: ShelfKey | null;
-  /** 展开着哪条 */
-  open: number | null;
+  /** 展开着哪条；文字那一类是正读着哪条，停在合集那一行上时是合集的 key */
+  open: number | string | null;
+  /** 摊开着哪几个合集，后摊开的在后 */
+  spread: readonly string[];
   aim: Aim | null;
   /** 可替换的地方换成了什么：提示词的编号 → 原来的字 → 换上的字 */
   fills: ReadonlyMap<number, Fills>;
@@ -30,7 +33,7 @@ const ANY = { image: null, video: null, text: null } as const;
 /** 什么都不筛 */
 const WIDE = { q: '', starred: false, models: ANY };
 /** 从头看起 */
-const AFRESH = { at: null, open: null };
+const AFRESH = { at: null, open: null, spread: [] };
 const START: PromptView = { kind: 'image', bin: false, ...WIDE, ...AFRESH, aim: null, fills: new Map() };
 
 export interface ViewStore {
@@ -43,8 +46,12 @@ export interface ViewStore {
   turn(kind: PromptKind): void;
   /** 去废纸篓，先看里面的哪一类；已经在里面的回最上面 */
   toBin(kind: PromptKind): void;
-  /** 去一条，展开它：搜的、筛的都放开 */
-  show(kind: PromptKind, prompt: number): void;
+  /** 去一条，展开它：搜的、筛的都放开。它在合集里的写上是哪个，先摊开 */
+  show(kind: PromptKind, prompt: number, bundle?: string | null): void;
+  /** 去一个合集，摊开它，不展开里面的 */
+  toBundle(kind: PromptKind, bundle: string): void;
+  /** 摊开一个合集、收起它；本来就是那样的不动 */
+  spread(bundle: string, on: boolean): void;
   /** 换搜的字、只看标星、只看哪个模型：展开着的收起来 */
   narrow(change: Partial<Pick<PromptView, 'q' | 'starred' | 'models'>>): void;
   /** 搜的、筛的都放开；本来就没有的回 false */
@@ -88,13 +95,19 @@ export function createView(): ViewStore {
         kind,
         bin: false,
         aim: moved && shelf === undefined ? null : { shelf: shelf ?? null },
-        ...((moved || shelf !== undefined) && AFRESH),
+        // 就在这一类里去另一组：摊开着的合集照旧摊着，不然眼前的一收，要去的地方跟着跑
+        ...(moved ? AFRESH : shelf !== undefined && { at: null, open: null }),
         ...((view.bin || (shelf !== undefined && narrowed(view, kind))) && WIDE),
       });
     },
     turn: (kind) => set(kind === store.get().kind ? { aim: top } : { kind, aim: null, ...AFRESH }),
     toBin: (kind) => set(store.get().bin ? { aim: top } : { kind, bin: true, aim: null, ...AFRESH, ...WIDE }),
-    show: (kind, prompt) => set({ kind, bin: false, aim: { prompt }, ...AFRESH, ...WIDE }),
+    show: (kind, prompt, bundle) => set({ kind, bin: false, aim: { prompt }, ...AFRESH, ...WIDE, ...(bundle && { spread: [bundle] }) }),
+    toBundle: (kind, bundle) => set({ kind, bin: false, aim: { bundle }, ...AFRESH, ...WIDE, spread: [bundle] }),
+    spread(bundle, on) {
+      const { spread } = store.get();
+      if (spread.includes(bundle) !== on) set({ spread: on ? [...spread, bundle] : spread.filter((one) => one !== bundle) });
+    },
     narrow: (change) => set({ ...AFRESH, ...change }),
     clear() {
       const view = store.get();
