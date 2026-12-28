@@ -43,12 +43,24 @@ struct PromptRecords {
         /// 换了文件、裁法变了就不一样：窗口照它认手里那张还算不算数
         var version: String { String(KnowledgeTable.digest([url, file ?? "", crop?.text ?? ""].joined(separator: "\n")).prefix(12)) }
 
-        /// 给窗口的：还没下下来的没有地址；视频没有小图
-        func shown(of id: Int64, at n: Int) -> PromptAPI.Medium {
+        /// 视频摊成胶片要的一格格画面；不是视频、量不出多长的没有
+        func spans(_ segments: [PromptAPI.Segment]) -> [PromptFrames.Span] {
+            guard role == .video, file != nil, let seconds, let width, let height else { return [] }
+            return PromptFrames.spans(seconds: seconds, width: width, height: height, segments: segments)
+        }
+
+        /// 给窗口的：还没下下来的没有地址；视频没有小图，有一格格画面
+        func shown(of id: Int64, at n: Int, _ segments: [PromptAPI.Segment]) -> PromptAPI.Medium {
             func address(_ small: Bool) -> String? { file == nil ? nil : ListImage.prompt(id: id, n: n, small: small, version: version)?.string }
             let size = crop.map { ($0.width, $0.height) } ?? width.flatMap { width in height.map { (width, $0) } }
             let small = role == .video ? nil : size.flatMap { size in address(true).map { PromptAPI.Small(src: $0, width: size.0, height: size.1) } }
-            return .init(role: role, file: file, url: url, width: width, height: height, seconds: seconds, src: address(false), small: small)
+            let frames = spans(segments).compactMap { span in
+                ListImage.frame(id: id, n: n, span, version: version).map {
+                    PromptAPI.Frame(at: Double(span.lowerBound + span.upperBound) / 2000, src: $0.string)
+                }
+            }
+            return .init(role: role, file: file, url: url, width: width, height: height, seconds: seconds, src: address(false), small: small,
+                         frames: frames.isEmpty ? nil : frames)
         }
     }
 
@@ -74,10 +86,11 @@ struct PromptRecords {
             """, Self.bound(ids)).compactMap { row in
             guard let id = row[0].integer, let kind = row[1].text.flatMap(PromptAPI.Kind.init), let category = row[2].integer, let text = row[5].text,
                   let folder = row[12].text, let made = row[19].text.flatMap(CoreDatabase.date(from:)) else { return nil }
+            let segments: [PromptAPI.Segment] = Self.decoded(row[10])
             return PromptAPI.Prompt(
                 id: id, kind: kind, category: category, title: row[3].text ?? "", line: row[4].text, text: text, translation: row[6].text, model: row[7].text,
-                references: Int(row[8].integer ?? 0), slots: Self.decoded(row[9]), segments: Self.decoded(row[10]),
-                media: (pictures[id] ?? []).enumerated().map { $1.shown(of: id, at: $0 + 1) },
+                references: Int(row[8].integer ?? 0), slots: Self.decoded(row[9]), segments: segments,
+                media: (pictures[id] ?? []).enumerated().map { $1.shown(of: id, at: $0 + 1, segments) },
                 item: row[13].integer, source: row[14].text ?? "", author: row[15].text ?? "", handle: row[16].text, url: row[17].text ?? "",
                 published: row[18].text.flatMap(CoreDatabase.date(from:)), saved: made, starred: row[20].integer == 1,
                 heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder)
@@ -215,6 +228,13 @@ struct PromptRecords {
 
     func media(of id: Int64) throws -> [Medium] {
         try mediaByPrompt([id])[id] ?? []
+    }
+
+    /// 第几样（从 1 数）要哪几格画面
+    func frames(of id: Int64, _ n: Int) throws -> [PromptFrames.Span] {
+        let media = try media(of: id)
+        guard media.indices.contains(n - 1), let row = try database.rows("SELECT segments FROM prompts WHERE id = ?", [.integer(id)]).first else { return [] }
+        return media[n - 1].spans(Self.decoded(row[0]))
     }
 
     private func mediaByPrompt(_ ids: [Int64]?) throws -> [Int64: [Medium]] {

@@ -259,7 +259,7 @@ AgentTests.YouTubeTranscribeTests	5	1.08	4/7
 AgentTests.YouTubeTranslateTests	3	0.52	5/7
 SharedTests.BackgroundServiceTests	1	0.00	2/7
 SharedTests.LibraryLocationTests	4	0.01	4/7
-SharedTests.ListImageTests	3	0.00	2/7
+SharedTests.ListImageTests	4	0.00	2/7
 SharedTests.LocalEndpointTests	5	0.00	2/7
 SharedTests.PageFileTests	4	0.01	4/7
 SharedTests.PluginHomeTests	6	0.04	3/7
@@ -273,3 +273,4 @@ AgentTests.PromptRunTests	6	-	7/7
 AgentTests.PromptTextTests	8	-	7/7
 AgentTests.PromptKeepTests	4	-	7/7
 AgentTests.PromptPageTests	6	-	7/7
+AgentTests.PromptFilmTests	5	-	7/7

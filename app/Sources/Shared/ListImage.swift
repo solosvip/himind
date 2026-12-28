@@ -4,7 +4,7 @@ import Foundation
 /// 列表的缩略图、头像，和详情里的原尺寸图片（图片/ 里的 1.webp，动图是 1.mp4，GitHub 说明书里的矢量图是 1.svg；第 10 张工单）；
 /// 公众号原版里的视频（公众号这条线第 20 张）：不在资料库里，后台点了现取、转给播放器；
 /// 还有电脑上的文件那一条的原文件（电脑上的文件第 01 张，视频能放、图片能看大图、PDF 能翻页都读它）；
-/// 提示词自己文件夹里的图、视频，和墙上用的小图（提示词第 02 张）。
+/// 提示词自己文件夹里的图、视频，和墙上用的小图（提示词第 02 张）；视频的一格格画面（第 03 张）。
 public struct ListImage: Sendable, Equatable {
     public enum Target: Sendable, Equatable {
         case thumb(item: Int64, name: String)
@@ -19,6 +19,8 @@ public struct ListImage: Sendable, Equatable {
         case cover(item: Int64, name: String)
         /// 一条提示词的第几样（从 1 数，照它自己那份名单的先后）；small 是墙上用的小图。地址里只有号，文件名后台自己查
         case prompt(id: Int64, n: Int, small: Bool)
+        /// 一条提示词的第几样是视频，从它的第几毫秒到第几毫秒里挑一张画面
+        case frame(id: Int64, n: Int, span: Range<Int>)
     }
 
     public static let prefix = "/v1/files"
@@ -49,6 +51,9 @@ public struct ListImage: Sendable, Equatable {
         case "cover":
             guard let item = Self.item(parts[2]), Self.component(parts[3]) else { return nil }
             target = .cover(item: item, name: parts[3])
+        case "prompt" where parts[3].contains("-"):
+            guard let id = Self.item(parts[2]), let (n, span) = Self.span(parts[3]) else { return nil }
+            target = .frame(id: id, n: n, span: span)
         case "prompt":
             let small = Self.numbered(parts[3], extensions: [".webp"]), digits = small ? String(parts[3].dropLast(5)) : parts[3]
             guard let id = Self.item(parts[2]), let n = Self.item(digits) else { return nil }
@@ -95,6 +100,11 @@ public struct ListImage: Sendable, Equatable {
         ListImage(path: "/prompt/\(id)/\(n)" + (small ? ".webp" : ""), version: version)
     }
 
+    /// 一条提示词的第几样是视频：从第几毫秒到第几毫秒里的一张画面；version 是哪个文件的指纹
+    public static func frame(id: Int64, n: Int, _ span: Range<Int>, version: String) -> ListImage? {
+        ListImage(path: "/prompt/\(id)/\(n)-\(span.lowerBound)-\(span.upperBound).webp", version: version)
+    }
+
     /// 公众号原版里的一段视频的地址（公众号这条线第 20 张）
     public static func wechatVideo(item: Int64, video: String) -> ListImage? {
         ListImage(path: "/wxvideo/\(item)/\(video)")
@@ -115,6 +125,15 @@ public struct ListImage: Sendable, Equatable {
         guard let ext = extensions.first(where: name.hasSuffix) else { return false }
         let number = name.dropLast(ext.count)
         return !number.isEmpty && number.utf8.allSatisfy({ (48...57).contains($0) }) && (Int64(number) ?? 0) > 0
+    }
+
+    /// 「第几样-从第几毫秒-到第几毫秒.webp」
+    private static func span(_ name: String) -> (n: Int, span: Range<Int>)? {
+        guard name.hasSuffix(".webp") else { return nil }
+        let parts = name.dropLast(5).split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 9 && $0.utf8.allSatisfy { (48...57).contains($0) } }),
+              let n = Int(parts[0]), let from = Int(parts[1]), let to = Int(parts[2]), n > 0, from < to else { return nil }
+        return (n, from..<to)
     }
 
     private static func component(_ value: String) -> Bool {

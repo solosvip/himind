@@ -68,15 +68,15 @@ import Testing
     }
 
     @Test("断成两截的接起来，中间空一行；另一种文字的那份存成译文；同一段字报两遍只留一条；包在代码框里回的也认") func joins() throws {
-        let text = try Self.text("第一截：雨停以后，\n中间说句闲话\n第二截：屋檐还在滴水\nAfter the rain, the eaves still drip")
+        let text = try Self.text("第一截：雨停以后，\n中间说句闲话\n第二截：屋檐还在滴水\nAfter the rain, the [eaves] still drip")
         let other = JSONValue.array([Model.mark(4, "After the ra", 4, " still drip")])
         let answer = try Self.read([
-            Pick("第一截：雨停以后，", "第二截：屋檐还在滴水", kind: "text", category: "写作", more: ["other": other]),
+            Pick("第一截：雨停以后，", "第二截：屋檐还在滴水", kind: "text", category: "写作", more: ["other": other, "slots": Model.words("[eaves]")]),
             Pick("第一截：雨停以后，", "第二截：屋檐还在滴水", kind: "text", category: "写作"),
         ], of: text)
         #expect(answer.found.map(\.text) == ["第一截：雨停以后，\n\n第二截：屋檐还在滴水"] && answer.troubles.isEmpty, "\(answer)")
-        #expect(answer.found.first?.translation == "After the rain, the eaves still drip")
-        let fenced = "好的：\n```json\n" + Model.answer([Pick("After the rain, the eaves still drip")], in: PromptTextTests.shown(text)) + "\n```"
+        #expect(answer.found.first?.translation == "After the rain, the [eaves] still drip" && answer.found.first?.slots == [], "只在另一份里有的可替换处不算错，不为它再问")
+        let fenced = "好的：\n```json\n" + Model.answer([Pick("After the rain, the [eaves] still drip")], in: PromptTextTests.shown(text)) + "\n```"
         #expect(try Self.read(fenced, of: text).found.count == 1)
     }
 
@@ -99,23 +99,22 @@ import Testing
         #expect(mixed.found.count == 1 && mixed.missed == 0)
     }
 
-    @Test("小处不对：分类归「其他」、图号拿掉、可替换处拿掉、秒数不往后走就不分段，这条照留，哪里不对都说清；没写明的模型不记、也不为它再问") func troubles() throws {
+    @Test("小处不对：分类归「其他」、图号拿掉、可替换处拿掉，这条照留，哪里不对都说清；没写明的模型不记、也不为它再问") func troubles() throws {
         let text = try Self.text()
         let answer = try Self.read([
             Pick(Self.film, kind: "video", category: "插画", title: "这个题目写得实在是太长太长太长太长了吧", more: [
                 "images": Model.numbers(7), "videos": Model.numbers(1), "slots": Model.words("[desk lamp]", "[花瓶]"),
-                "segments": Model.segments((3, 8, "0-3s: A tiny"), (0, 3, "3-8s: The boat")), "model": .string("Kling 3"), "said": .string("kling"),
+                "model": .string("Kling 3"), "said": .string("kling"),
             ]),
             Pick("一只纸船停在窗台上，水彩，暖色调", kind: "text", category: "写作", more: ["line": .string("替你画一只纸船"), "title": .string("")]),
         ], of: text)
         try #require(answer.found.count == 2 && answer.missed == 0)
         let (film, words) = (answer.found[0], answer.found[1])
-        #expect(film.category == "其他" && film.images.isEmpty && film.videos == [1] && film.slots.count == 2 && film.segments.isEmpty && film.model == nil)
+        #expect(film.category == "其他" && film.images.isEmpty && film.videos == [1] && film.slots.count == 2 && film.model == nil)
         #expect(answer.troubles == [
             "第 1 条「这个题目写得实在是太长太长太长太长了吧」：分类表里 video 底下没有「插画」",
             "第 1 条「这个题目写得实在是太长太长太长太长了吧」：images 里的 7 不对，原文里没有〔图 7〕",
             "第 1 条「这个题目写得实在是太长太长太长太长了吧」：slots 里的「[花瓶]」在圈出来的字里找不到",
-            "第 1 条「这个题目写得实在是太长太长太长太长了吧」：第 2 个时间段的秒数没有接着往后走",
             "第 2 条：没写 title",
         ], "\(answer.troubles)")
         #expect(words.line == "替你画一只纸船。" && words.title.hasPrefix("一只纸船停在窗台上") && words.segments.isEmpty, "\(words)")
@@ -129,6 +128,9 @@ import Testing
         let first = try Self.read([Pick("一只纸船漂在木桌上，水彩，[颜色]色调"), Pick("一只纸船停在窗台上，水彩，暖色调")], of: text)
         let second = try Self.read([Pick("一只纸船漂在木桌上，水彩，[颜色]色调", title: "改过的题目")], of: text)
         #expect(second.filled(from: first).found.map(\.title) == ["改过的题目", "编的一条"])
+        var worse = second
+        worse.missed = 2
+        #expect(worse.filled(from: first).missed == 1, "再问时抄错了一条、上一回是对的：补回来了就不算没对上")
     }
 
     @Test("说明书里写着分类、行号怎么报；长的说清是哪一块；再问那一回带上哪里不对") func asks() throws {
@@ -139,6 +141,10 @@ import Testing
         #expect(messages[1].content.contains("1｜今天的三条") && !messages[1].content.contains("窗台"))
         #expect(messages[2].content.contains("- 第 1 条：没写 title"))
         let whole = PromptAsk.messages(text, text.rows.indices, head: "", categories: Self.categories)
-        #expect(whole.count == 2 && whole[1].content.contains("# 原文\n1｜"))
+        #expect(whole.count == 2 && whole[1].content.contains("# 原文\n1｜") && !whole[1].content.contains("# 最前面几行"))
+        // 后面的几块：最前面几行不带行号，也给它看
+        let later = PromptAsk.messages(text, 2..<text.rows.count, head: "", categories: Self.categories)[1].content
+        #expect(later.contains("不用圈）\n今天的三条，") && later.contains("seedance2.5\n一只纸船漂在木桌上") && !later.contains("1｜今天的三条"), "\(later)")
+        #expect(text.opening(before: 3, characters: 5) == "今天的三条")
     }
 }

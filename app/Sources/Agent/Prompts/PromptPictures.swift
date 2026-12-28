@@ -5,6 +5,7 @@ import Shared
 import UniformTypeIdentifiers
 
 /// 提示词的图和视频怎么给窗口（提示词第 02 张）：原件照原样给；墙上用的小图要到了才做，存 缓存/提示词小图/<编号>/，缓存清了下回看到再做。
+/// 视频的一格格画面在 PromptFrames，存在一起。
 enum PromptPictures {
     static let folder = "提示词小图"
     /// 一格最大约 900×700，两倍屏上够清楚
@@ -16,7 +17,7 @@ enum PromptPictures {
     struct Place: Sendable {
         let file: URL
         let crop: WhiteMargin.Crop?
-        let small: URL
+        var small: URL
     }
 
     /// 第几样，从 1 数；没有这一样、版本对不上、文件没了是 nil

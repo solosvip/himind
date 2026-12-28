@@ -81,6 +81,21 @@ struct PromptText: Sendable, Equatable {
         }.joined(separator: "\n")
     }
 
+    /// 最前面几行，不带行号：分几回问的，后面几回也知道这条收藏在说什么
+    func opening(before end: Int, characters: Int) -> String {
+        var shown: [String] = [], size = 0
+        for row in rows[..<end] {
+            switch row {
+            case .words(let line): shown.append(String(line.text.prefix(characters - size)))
+            case .note(let note): shown.append(note)
+            case .blank, .fence: continue
+            }
+            size += shown.last?.count ?? 0
+            if size >= characters { break }
+        }
+        return shown.joined(separator: "\n")
+    }
+
     func line(_ row: Int) -> Line? { if case .words(let line) = rows[row] { line } else { nil } }
 
     /// 从 start 起、不超过 limit 个字的一块到哪为止；一行就超了的也算一块

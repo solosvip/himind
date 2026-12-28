@@ -1,4 +1,4 @@
-// 提示词用的路和回话的格式（提示词第 01、02 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
+// 提示词用的路和回话的格式（提示词第 01～03 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 整份名单一次要来（以后变了只要那几条），标星，没整理成的重试；把一条收藏里的提示词整理出来、整理到哪了。
 import type { ImportWire } from './importProtocol';
 import { parseMarked } from './markProtocol';
@@ -61,6 +61,8 @@ export interface PromptMedium {
   width: number | null;
   height: number | null;
   seconds: number | null;
+  /** 视频从头到尾的一格格画面，at 是第几秒左右的；不是视频、还没下下来的是空的 */
+  frames: { at: number; src: string }[];
 }
 
 export interface Prompt {
@@ -185,14 +187,16 @@ function parseSegment(raw: Record<string, unknown>): PromptSegment | null {
 }
 
 function parseMedium(raw: Record<string, unknown>): PromptMedium | null {
-  const role = known(ROLES, raw.role), small = isFields(raw.small) ? raw.small : null;
-  if (!role || !isText(raw.url)) return null;
+  const role = known(ROLES, raw.role), small = isFields(raw.small) ? raw.small : null, frames = every(raw.frames ?? [], parseFrame);
+  if (!role || !isText(raw.url) || !frames) return null;
   const width = size(small?.width), height = size(small?.height), src = text(small?.src);
   return {
     role, src: text(raw.src), url: /^https?:\/\//.test(raw.url) ? raw.url : null, small: src && width && height ? { src, width, height } : null,
-    width: size(raw.width), height: size(raw.height), seconds: Number.isFinite(raw.seconds) ? (raw.seconds as number) : null,
+    width: size(raw.width), height: size(raw.height), seconds: Number.isFinite(raw.seconds) ? (raw.seconds as number) : null, frames,
   };
 }
+
+const parseFrame = ({ at, src }: Record<string, unknown>) => (Number.isFinite(at) && isText(src) ? { at: at as number, src } : null);
 
 function parsePrompt(raw: Record<string, unknown>): Prompt | null {
   const { id, category, title, text: words, references, source, author, url } = raw;

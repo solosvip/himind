@@ -69,8 +69,10 @@ describe('提示词那一页（提示词第 02 张）', () => {
     expect(film).toMatchObject({ line: null, translation: null, heard: null });
     expect(film!.published).toEqual(new Date('2026-10-22T08:00:00Z'));
     expect(film!.segments.map((one) => film!.text.slice(one.at, one.at + one.length))).toEqual(['0-5s: 纸船漂出港口', '5-10s: 遇见一头纸鲸']);
-    const [video, cover] = film!.media;
-    expect(video).toEqual({ role: 'video', src: null, url: samples.prompts.prompts[0]!.media[0]!.url, small: null, width: null, height: null, seconds: null });
+    const [video, cover, later] = film!.media, written: { url: string; src?: string; frames?: object[] }[] = samples.prompts.prompts[0]!.media;
+    expect(video).toMatchObject({ role: 'video', src: written[0]!.src, small: null, width: 1280, height: 720, seconds: 10.5, frames: written[0]!.frames });
+    expect(video!.frames.map((one) => one.at)).toEqual([2.5, 7.75]);
+    expect(later).toEqual({ role: 'video', src: null, url: written[2]!.url, small: null, width: null, height: null, seconds: null, frames: [] });
     expect(cover).toMatchObject({ role: 'cover', src: 'himind://files/prompt/5/2?v=0f1e2d3c4b5a', width: 1280, height: 720 });
     expect(boat).toMatchObject({ references: -1, item: null, handle: null, published: null, starred: false, heard: 'picture', slots: [{ at: 2, length: 4 }] });
     expect(boat!.media[0]!.small).toEqual({ src: 'himind://files/prompt/3/1.webp?v=a1b2c3d4e5f6', width: 1160, height: 860 });
@@ -80,7 +82,8 @@ describe('提示词那一页（提示词第 02 张）', () => {
 
   test('有一处读不懂就整个不认', () => {
     const [film] = samples.prompts.prompts;
-    for (const bad of [{ kind: 'music' }, { text: null }, { saved: '昨天' }, { slots: [{ at: -1, length: 2 }] }, { media: [{ role: 'poster', url: 'x' }] }]) {
+    for (const bad of [{ kind: 'music' }, { text: null }, { saved: '昨天' }, { slots: [{ at: -1, length: 2 }] }, { media: [{ role: 'poster', url: 'x' }] },
+      { media: [{ role: 'video', url: 'x', frames: [{ at: '第二秒', src: 'x' }] }] }]) {
       expect(read({ prompts: [{ ...film, ...bad }] }), JSON.stringify(bad)).toBeNull();
     }
     expect(read({ coming: [{ item: 9, phase: 'done' }] })).toBeNull();

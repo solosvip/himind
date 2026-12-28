@@ -12,6 +12,8 @@ enum PromptAsk {
         static let slot = 160
         /// 一回给它看多少字：再长分几回问；接着问的往回带一截，免得正好断在一条中间
         static let block = 16_000, overlap = 2_000
+        /// 后面几回，把最前面几行也给它看：成品的图、视频和用的什么模型常常写在那儿
+        static let opening = 500
     }
 
     struct Category: Sendable, Equatable {
@@ -32,9 +34,10 @@ enum PromptAsk {
         case (true, true): "（接着上一块。最后一条要是没写完，照常报，圈到这一块的最后一行）"
         case (true, false): "（接着上一块，这是最后一块）"
         }
+        let opening = earlier ? "\n\n# 最前面几行（前面问过了，只给你看它在说什么，不用圈）\n\(text.opening(before: range.lowerBound, characters: Limits.opening))" : ""
         var messages: [AIClient.Message] = [
             .init(role: "system", content: rules),
-            .init(role: "user", content: "\(head)\n\n# 分类\n\(table(categories))\n\n# 原文\(place)\n\(text.shown(range))"),
+            .init(role: "user", content: "\(head)\n\n# 分类\n\(table(categories))\(opening)\n\n# 原文\(place)\n\(text.shown(range))"),
         ]
         if let complaints {
             let list = complaints.map { "- " + $0 }.joined(separator: "\n")
@@ -76,7 +79,7 @@ enum PromptAsk {
 
         - 单独拿去就能用的，算一条。十张图各有一段提示词，就是十条；一套模板换个主题写了几遍，也一遍算一条。
         - 一条提示词分在两条推文里发的，算一条，parts 里写两截。
-        - 说好了要按先后一段段发给 AI 的，合成一条。
+        - 说好了要按先后一段段发给 AI 的，合成一条。先画一张首帧图、再让它动起来的也是：从头圈到尾，中间写着哪份是哪份的字一起圈进去。
         - 正文里有、图里又写了一遍的，只报正文那份。
         - 同一条给了两种文字的，算一条：parts 圈作者拿去用的那份，看不出是哪份就圈外文那份；另一份圈进 other。
 
@@ -89,16 +92,18 @@ enum PromptAsk {
 
         # 每条写什么
 
-        - kind：拿去画图的写 image，做视频的写 video，别的写 text。
+        - kind：直接发给画图模型的写 image，直接发给做视频的模型的写 video，别的写 text。让写代码、干活的 AI 去出图、做动画、剪视频的，也是 text。
         - category：照抄分类表里这一类底下的一个名字；都不贴切写「\(rest)」。
         - title：中文，4～12 个字。画图、做视频的，说画面里是什么，像给一张照片起名：「雨夜的便利店」「纸船漂过台灯」。有几张图的，照第一张起。\
         别的，说它是干什么用的：「把会议记录理成待办」。「神级」「超写实」「提示词」这类字不写。
         - line：只有 text 写，别的留空。用上它，AI 替你做什么：一句中文大白话，动词开头，句号收尾，不超过 \(Limits.line) 个字。
         - model、said：原文写明了发给哪个模型用的，model 写它通行的名字（GPT Image 2、Nano Banana Pro、Seedance 2.5），said 照抄原文里写着它的那几个字。没写明，两样都留空，不猜。
-        - images、videos：照这条做出来的是哪几张图、哪几段视频，写〔〕里的号。几条共用一张图的，都写。
+        - images、videos：照这条做出来的是哪几张图、哪几段视频，写〔〕里的号。几条共用一张图的，都写。\
+        成品常常放在最前面，做它的提示词在后面，照样写。
         - references：作者拿来当参考、喂给 AI 的是哪几张图。
         - refs：用这条时，自己要另外放几张图进去。不用放写 0，要放、没说几张写 -1。
-        - slots：明摆着留给人换的那几处，照抄原文，连括号一起：「[城市名]」「{产品}」「XXX」。只是写得具体、没说要换的，不算。
+        - slots：parts 圈的那份里明摆着留给人换的那几处，照抄原文，连括号一起：「[城市名]」「{产品}」「XXX」。\
+        只是写得具体、没说要换的，不算；「@Image1」「<<<image_1>>>」这种说用哪张参考图的，也不算。
         - segments：做视频的，写明了第几秒到第几秒的，一段写一个：from、to 是秒数，start 照抄这一段最前面的 \(few) 个字，从写着时间的那几个字起。没写时间的留空。
 
         # 怎么回

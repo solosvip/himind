@@ -22,7 +22,7 @@ extension Library {
             guard let itemFolder = try database.folder(of: item), let kind = try database.previews.originalKind(item: item, name: file) else { return nil }
             folder = base.appending(path: itemFolder).appending(path: kind.folder)
             name = file
-        case .wechatVideo, .local, .cover, .prompt:
+        case .wechatVideo, .local, .cover, .prompt, .frame:
             return nil
         }
         let file = folder.appending(path: name).resolvingSymlinksInPath().standardizedFileURL
