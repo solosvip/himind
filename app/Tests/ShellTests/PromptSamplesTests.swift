@@ -11,10 +11,14 @@ extension WindowMessageSamplesTests {
         let film = API.Prompt(
             id: 5, kind: .video, category: 12, title: "纸船遇见纸鲸", text: "0-5s: 纸船漂出港口\n5-10s: 遇见一头纸鲸", model: "Seedance 2.5",
             segments: [.init(start: 0, end: 5, at: 0, length: 12), .init(start: 5, end: 10, at: 13, length: 13)],
-            media: [.init(role: .video, url: "https://video.twimg.com/ext_tw_video/1/vid/1280x720/a.mp4"),
+            media: [.init(role: .video, file: "视频 1.mp4", url: "https://video.twimg.com/ext_tw_video/1/vid/1280x720/a.mp4", width: 1280, height: 720,
+                          seconds: 10.5, src: "himind://files/prompt/5/1?v=9a8b7c6d5e4f",
+                          frames: [.init(at: 2.5, src: "himind://files/prompt/5/1-0-5000.webp?v=9a8b7c6d5e4f"),
+                                   .init(at: 7.75, src: "himind://files/prompt/5/1-5000-10500.webp?v=9a8b7c6d5e4f")]),
                     .init(role: .cover, file: "封面 1.webp", url: "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg", width: 1280, height: 720,
                           src: "himind://files/prompt/5/2?v=0f1e2d3c4b5a",
-                          small: .init(src: "himind://files/prompt/5/2.webp?v=0f1e2d3c4b5a", width: 1280, height: 720))],
+                          small: .init(src: "himind://files/prompt/5/2.webp?v=0f1e2d3c4b5a", width: 1280, height: 720)),
+                    .init(role: .video, url: "https://video.twimg.com/ext_tw_video/2/vid/1280x720/b.mp4")],
             item: 8, source: "x", author: "编的画师", handle: "tester", url: "https://x.com/tester/status/101",
             published: Date(timeIntervalSince1970: 1_792_656_000), saved: saved, starred: true, folder: "2026-10-22 纸船遇见纸鲸")
         let boat = API.Prompt(

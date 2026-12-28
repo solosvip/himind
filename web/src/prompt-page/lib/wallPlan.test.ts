@@ -26,6 +26,13 @@ test('不分组的没有标题，从最上面摆起', () => {
   expect([plan.heads, plan.cells[0]!.box.y, plan.height]).toEqual([[], 0, 100]);
 });
 
+test('不照先后摆的一排（后面的提上来补空）：每一格还是它自己那条（防：点开的是另一条）', () => {
+  const box = (x: number) => ({ x, y: 0, w: 50, h: 100 });
+  const rows = () => [{ height: 100, boxes: [box(0), box(58)], order: [0, 2] }, { height: 100, boxes: [box(0)], order: [1] }];
+  const plan = planWall([{ key: null, name: '', count: 3, entries: entries('a', 'b', 'c') }], rows, space);
+  expect(plan.cells.map((one) => [one.key, one.row, one.box.x])).toEqual([['a', 0, 0], ['c', 0, 58], ['b', 1, 0]]);
+});
+
 test('滚到哪一组：标题过了那条线才算；展开着的把后面的往下推（防：展开一条，侧栏亮到下一组去）', () => {
   const heads = [{ key: 'recent' as const, name: '最近', count: 3, y: 0 }, { key: 9, name: '海报', count: 1, y: 316 }];
   expect([shelfAt(heads, -1), shelfAt(heads, 0), shelfAt(heads, 315), shelfAt(heads, 316)]).toEqual([null, 'recent', 'recent', 9]);

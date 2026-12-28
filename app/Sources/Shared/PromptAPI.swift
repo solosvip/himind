@@ -176,9 +176,11 @@ public enum PromptAPI {
         public var src: String?
         /// 墙上用的小图；视频、还没下下来的没有
         public var small: Small?
+        /// 视频摊成胶片要的一格格画面，从头到尾；还没下下来的、不是视频的没有
+        public var frames: [Frame]?
 
         public init(role: Role, file: String? = nil, url: String, width: Int? = nil, height: Int? = nil, seconds: Double? = nil,
-                    src: String? = nil, small: Small? = nil) {
+                    src: String? = nil, small: Small? = nil, frames: [Frame]? = nil) {
             self.role = role
             self.file = file
             self.url = url
@@ -187,6 +189,18 @@ public enum PromptAPI {
             self.seconds = seconds
             self.src = src
             self.small = small
+            self.frames = frames
+        }
+    }
+
+    /// 视频里的一张画面：是第几秒左右的，从哪个地址读（ListImage.frame）
+    public struct Frame: Codable, Sendable, Equatable {
+        public var at: Double
+        public var src: String
+
+        public init(at: Double, src: String) {
+            self.at = at
+            self.src = src
         }
     }
 

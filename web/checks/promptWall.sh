@@ -5,10 +5,12 @@
 ab set viewport 1440 900 >/dev/null
 P=window.__pp
 G=window.__fakeShell.prompts
+# $1 网址后面带什么；$2 整理提示词选的模型，不写是选好了：没选的，大字下面会滑进来一行，墙跟着往下挪，正要点的那张就点空了
 prompts_page() {
+  local model=${2:-"'m00000001'"}
   open_shell "$1"
   # 上回收起来的提示记在浏览器里：先清掉
-  ab eval "localStorage.removeItem('himind.prompts.notice'); $(cat $here/promptWallHelpers.js)" >/dev/null
+  ab eval "localStorage.removeItem('himind.prompts.notice'); window.__fakeShell.ai.uses.promptGather = $model; $(cat $here/promptWallHelpers.js)" >/dev/null
   expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
 }
 # 鼠标放过去，再动一下：头一下可能撞上页面还在动，不算指着
@@ -66,7 +68,7 @@ one="$P.cell(window.__one)"
 point "$P.spot($one)"
 click_here
 expect "点一张：就在它那一排下面分开一块，下面的让开，整块露在眼前（防：弹出一层盖住墙；展开在看不见的地方）" \
-  "$P.still() && $P.parted() === true && $P.seen() && $P.title() === $P.of($one).title || JSON.stringify([$P.parted(), $P.box($P.panel())])"
+  "$P.still() && $P.parted() === true && $P.seen() && $P.title() === $P.of($one).title || JSON.stringify([$P.parted(), $P.panel() && $P.box($P.panel())])"
 expect "展开着时别的退到后面" \
   "$P.cells().filter((each) => each !== $one && !each.matches(':hover')).every((each) => getComputedStyle(each).opacity < 0.5)"
 ab press ArrowRight >/dev/null
@@ -164,7 +166,7 @@ prompts_page "?prompts=0"
 expect "一条都没有：说怎么才会有，画着空画框；工具栏上没有用不上的按钮（防：空空一页，搜索框摆着没东西可搜）" \
   "$S.\$('.prompt-blank h2').textContent === '还没有图片提示词' && $S.\$\$('.prompt-blank-row i').length > 4 && !$S.\$('.prompt-find, .prompt-model') \
     && $P.words() === '图片 视频 文字'"
-prompts_page "?prompts=3"
+prompts_page "?prompts=3" undefined
 expect "只有三张：排成一行、不分组，不比平常的一排高（防：三张图撑成三面墙那么大）" \
   "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 3 \
     && $P.cells().every((one) => $P.box(one).h < 380 && $P.box(one).y === $P.box($P.cells()[0]).y) || JSON.stringify($P.cells().map($P.box))"

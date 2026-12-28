@@ -86,7 +86,7 @@ import Testing
     /// 不看窗口从哪个地址读它（那两样在 PromptPageTests 里看）
     static func plain(_ one: PromptAPI.Medium) -> PromptAPI.Medium {
         var one = one
-        (one.src, one.small) = (nil, nil)
+        (one.src, one.small, one.frames) = (nil, nil, nil)
         return one
     }
 

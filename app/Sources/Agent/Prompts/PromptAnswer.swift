@@ -35,10 +35,12 @@ struct PromptAnswer: Sendable, Equatable {
         return answer
     }
 
-    /// 再问那一回只报了改过的几条：上一回对上了、这一回没提的补回来
+    /// 再问那一回只报了改过的几条、或者把本来对的抄错了：上一回对上了、这一回没有的补回来
     func filled(from earlier: PromptAnswer) -> PromptAnswer {
         var whole = self
-        whole.found += earlier.found.filter { one in !found.contains { $0.overlaps(one) || $0.same(as: one) } }
+        let back = earlier.found.filter { one in !found.contains { $0.overlaps(one) || $0.same(as: one) } }
+        whole.found += back
+        whole.missed = max(0, missed - back.count)
         return whole
     }
 }
@@ -76,7 +78,7 @@ private struct Check {
         // 参考图不是照它做出来的
         found.images.removeAll(where: found.inputs.contains)
         let units = Units(copied)
-        found.slots = slots(units)
+        found.slots = slots(units, other: found.translation ?? "")
         found.segments = kind == .video ? segments(units) : []
         (found.origin, found.quoted) = (line.origin, line.quoted)
         return found
@@ -192,12 +194,12 @@ private struct Check {
         func span(_ range: Range<Int>) -> PromptAPI.Span { .init(at: at[range.lowerBound], length: at[range.upperBound] - at[range.lowerBound]) }
     }
 
-    /// 同一处在字里出现几次就标几次：换一个，几处一起换
-    private mutating func slots(_ units: Units) -> [PromptAPI.Span] {
+    /// 同一处在字里出现几次就标几次：换一个，几处一起换。只在另一份里有的不用标
+    private mutating func slots(_ units: Units, other: String) -> [PromptAPI.Span] {
         var spans: [PromptAPI.Span] = []
         for slot in (said["slots"].array ?? []).map(Self.words) where !slot.isEmpty {
             let places = slot.count > Limits.slot ? [] : PromptText.places(of: slot, in: units.text)
-            if places.isEmpty { troubles.append("slots 里的「\(slot.prefix(30))」在圈出来的字里找不到") }
+            if places.isEmpty, !other.contains(slot) { troubles.append("slots 里的「\(slot.prefix(30))」在圈出来的字里找不到") }
             spans += places.map(units.span)
         }
         // 重着的留大的
@@ -206,36 +208,45 @@ private struct Check {
         }
     }
 
-    /// 一段接一段往后走的才算；有一段对不上，整个不分段
+    /// 时间段。它没标、标错了，字里又认得出一段接一段的，照字里的（PromptBeats），不为这个再问一回
     private mutating func segments(_ units: Units) -> [PromptAPI.Segment] {
-        let list = said["segments"].array ?? []
-        guard list.count > 1 else { return [] }
-        var starts: [(from: Double, to: Double, at: Int)] = []
-        for (index, one) in list.enumerated() {
-            let words = Self.words(one["start"]), before = starts.last
-            guard let from = Self.seconds(one["from"]), let to = Self.seconds(one["to"]),
-                  from >= 0, to > from, from >= before?.from ?? 0, to > before?.to ?? 0 else {
-                troubles.append("第 \(index + 1) 个时间段的秒数没有接着往后走")
-                return []
-            }
-            guard let at = PromptText.places(of: words, in: units.text).first(where: { $0.lowerBound > before?.at ?? -1 }) else {
-                troubles.append("第 \(index + 1) 个时间段的「\(words.prefix(30))」在圈出来的字里找不到")
-                return []
-            }
-            starts.append((from, to, at.lowerBound))
+        let before = troubles.count
+        var beats = marked(units)
+        if beats.isEmpty {
+            beats = PromptBeats.read(units.text)
+            if !beats.isEmpty { troubles.removeSubrange(before...) }
         }
-        let scalars = Array(units.text.unicodeScalars)
-        return starts.enumerated().map { index, one in
-            // 最后一段到空一行为止：后面常常是整条都管的要求
-            var end = index + 1 < starts.count ? starts[index + 1].at : Self.gap(scalars, after: one.at)
-            while end > one.at + 1, scalars[end - 1].properties.isWhitespace { end -= 1 }
-            let span = units.span(one.at..<end)
-            return .init(start: one.from, end: one.to, at: span.at, length: span.length)
+        let ends = PromptBeats.ends(beats.map(\.at), in: Array(units.text.unicodeScalars))
+        return zip(beats, ends).map { beat, end in
+            let span = units.span(beat.at..<end)
+            return .init(start: beat.from, end: beat.to, at: span.at, length: span.length)
         }
     }
 
-    private static func gap(_ scalars: [Unicode.Scalar], after start: Int) -> Int {
-        (start..<scalars.count).first { $0 + 1 < scalars.count && scalars[$0] == "\n" && scalars[$0 + 1] == "\n" } ?? scalars.count
+    /// 它标的：一段接一段往后走的才算；有一段对不上，整个不要。几个镜头各从 0 秒写起的，接着前一个往后加
+    private mutating func marked(_ units: Units) -> [PromptBeats.Beat] {
+        let list = said["segments"].array ?? []
+        guard list.count > 1 else { return [] }
+        let scalars = Array(units.text.unicodeScalars)
+        var beats: [PromptBeats.Beat] = [], base = 0.0, seen = -1
+        for (index, one) in list.enumerated() {
+            let words = Self.words(one["start"]), written = (from: Self.seconds(one["from"]) ?? -1, to: Self.seconds(one["to"]) ?? -1)
+            // 「第1段 0-15 秒」里面又分「0-3 秒」：外面那层不要
+            if let last = beats.last, written.from + base == last.from, written.to + base < last.to { beats.removeLast() }
+            if written.from == 0, beats.first?.from == 0, let last = beats.last { base = last.to }
+            let from = written.from + base, to = written.to + base
+            guard written.from >= 0, to > from, from >= beats.last?.from ?? 0, to > beats.last?.to ?? 0 else {
+                troubles.append("第 \(index + 1) 个时间段的秒数没有接着往后走")
+                return []
+            }
+            guard let at = PromptText.places(of: words, in: units.text).first(where: { $0.lowerBound > seen })?.lowerBound else {
+                troubles.append("第 \(index + 1) 个时间段的「\(words.prefix(30))」在圈出来的字里找不到")
+                return []
+            }
+            seen = at
+            beats.append(.init(from: from, to: to, at: PromptBeats.head(at, in: scalars)))
+        }
+        return beats.count > 1 ? beats : []
     }
 
     // MARK: 读几个字

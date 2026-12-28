@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
 import type { Shot } from './pictureRows';
-import { unfoldSizes } from './unfoldSizes';
+import { filmSizes, unfoldSizes } from './unfoldSizes';
 
 const space = { pad: 32, thumbs: 64 };
+const spaces = { pad: 32, least: 56, most: 144, bare: 8, above: 12, bar: 44 };
+const film = (width: number, height: number) => ({ width, height, src: 'film', frames: ['a'] });
 const shot = (fullWidth: number, fullHeight: number): Shot => ({ small: null, full: null, width: fullWidth, height: fullHeight, fullWidth, fullHeight });
 
 test('画面最多占满眼前这一屏，字那一栏的宽一直留着', () => {
@@ -26,4 +28,18 @@ test('小图不硬撑大（防：一张小图放得发糊）；窄得摆不下�
   expect(unfoldSizes([shot(400, 300)], 1786, 1159, space).shots[0]!.width).toBe(500);
   const narrow = unfoldSizes([shot(1600, 900)], 464, 700, space);
   expect([narrow.stacked, narrow.lane, narrow.shots[0]!.width]).toEqual([true, 464, 464]);
+});
+
+test('视频：画面、底下那条胶片、播放那一行一起占满眼前这一屏，照它自己的比例；字那一栏的宽一直留着', () => {
+  for (const [w, h] of [[1280, 720], [720, 1280], [2100, 900]] as const) {
+    const { width, height, under, gap } = filmSizes(film(w, h), 1730, 1159, spaces);
+    expect(height + under).toBeLessThanOrEqual(1159 - 2 * spaces.pad);
+    expect(width / height).toBeCloseTo(w / h, 1);
+    expect(1730 - width - gap).toBeGreaterThanOrEqual(480);
+  }
+});
+
+test('没有一格格画面的，底下只留一条细的；没有视频的没有那条、没有播放那一行', () => {
+  expect(filmSizes({ ...film(1280, 720), frames: [] }, 1730, 1159, spaces).track).toBe(spaces.bare);
+  expect(filmSizes({ ...film(1280, 720), src: null, frames: [] }, 1730, 1159, spaces).under).toBe(0);
 });

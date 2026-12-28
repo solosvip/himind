@@ -3663,7 +3663,19 @@
           { "start": 5, "end": 10, "at": 13, "length": 13 }
         ],
         "media": [
-          { "role": "video", "url": "https://video.twimg.com/ext_tw_video/1/vid/1280x720/a.mp4" },
+          {
+            "role": "video",
+            "file": "视频 1.mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1/vid/1280x720/a.mp4",
+            "width": 1280,
+            "height": 720,
+            "seconds": 10.5,
+            "src": "himind://files/prompt/5/1?v=9a8b7c6d5e4f",
+            "frames": [
+              { "at": 2.5, "src": "himind://files/prompt/5/1-0-5000.webp?v=9a8b7c6d5e4f" },
+              { "at": 7.75, "src": "himind://files/prompt/5/1-5000-10500.webp?v=9a8b7c6d5e4f" }
+            ]
+          },
           {
             "role": "cover",
             "file": "封面 1.webp",
@@ -3672,7 +3684,8 @@
             "height": 720,
             "src": "himind://files/prompt/5/2?v=0f1e2d3c4b5a",
             "small": { "src": "himind://files/prompt/5/2.webp?v=0f1e2d3c4b5a", "width": 1280, "height": 720 }
-          }
+          },
+          { "role": "video", "url": "https://video.twimg.com/ext_tw_video/2/vid/1280x720/b.mp4" }
         ],
         "item": 8,
         "source": "x",

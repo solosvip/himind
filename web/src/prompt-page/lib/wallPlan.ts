@@ -1,4 +1,4 @@
-// 一面墙怎么排（图片用，视频也照它）：一组一个标题，下面一排一排；哪一格摆在哪全是照尺寸算出来的数，不量页面。
+// 一面墙怎么排（图片、视频都照它）：一组一个标题，下面一排一排；哪一格摆在哪全是照尺寸算出来的数，不量页面。
 // 只画看得见的那几排、在哪一排下面展开、点了分类滑到哪、变宽变窄时钉住谁，都照这份数。
 import type { ShelfKey } from '../../prompts';
 import type { Box } from './mosaic';
@@ -12,10 +12,11 @@ export interface WallGroup<E> {
   entries: readonly E[];
 }
 
-/** 排好的一排：多高，几格各摆在哪（从这一排的左上角算） */
+/** 排好的一排：多高，几格各摆在哪（从这一排的左上角算）；不照先后摆的写明每格是这一组的第几条 */
 export interface WallRow {
   height: number;
   boxes: readonly Box[];
+  order?: readonly number[];
 }
 
 export interface WallCell {
@@ -35,6 +36,8 @@ export interface WallHead {
 
 export interface WallPlan {
   height: number;
+  /** 一排和一排之间；展开的那块上下也各留这么多 */
+  gap: number;
   heads: readonly WallHead[];
   /** 每一排的上沿、下沿 */
   rows: readonly { top: number; bottom: number }[];
@@ -65,14 +68,15 @@ export function planWall<E extends { key: string }>(groups: readonly WallGroup<E
       y += space.head;
     }
     let at = 0;
-    arrange(entries).forEach(({ height, boxes }, index) => {
+    arrange(entries).forEach(({ height, boxes, order }, index) => {
       if (index) y += space.gap;
-      for (const box of boxes) cells.push({ key: entries[at++]!.key, row: rows.length, box: { ...box, y: y + box.y } });
+      boxes.forEach((box, k) => cells.push({ key: entries[order?.[k] ?? at + k]!.key, row: rows.length, box: { ...box, y: y + box.y } }));
+      at += boxes.length;
       rows.push({ top: y, bottom: y + height });
       y += height;
     });
   }
-  return { height: y, heads, rows, cells, byKey: new Map(cells.map((one) => [one.key, one])) };
+  return { height: y, gap: space.gap, heads, rows, cells, byKey: new Map(cells.map((one) => [one.key, one])) };
 }
 
 /** 滚到这儿时在看哪一组：标题已经过了 line 的最后一组；头一组还没过的是 null。below：一处往下多挪了多少（展开着的） */

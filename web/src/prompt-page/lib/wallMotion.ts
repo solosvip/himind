@@ -94,13 +94,13 @@ export class WallMotion {
     const edge = edgeOf(plan, panel) ?? 0, { now, old } = panels, other = panel === now ? old : now, its = edgeOf(plan, other);
     // 同一排换一条：新的在上，收的那块被它往下推
     const above = other !== null && its !== null && (panel === now ? its < edge : its <= edge);
-    return edge + px('--prompt-gap') + (above ? this.pushes[slotOf(other)] : 0);
+    return edge + plan.gap + (above ? this.pushes[slotOf(other)] : 0);
   }
 
   /** 直接摆好，不动 */
-  settle({ now }: Panels, high: number) {
+  settle({ plan, panels: { now } }: Laid, high: number) {
     this.stop();
-    for (const slot of [0, 1] as const) this.push(slot, now && slotOf(now) === slot ? high + px('--prompt-gap') : 0);
+    for (const slot of [0, 1] as const) this.push(slot, now && slotOf(now) === slot ? high + plan.gap : 0);
   }
 
   /** 正动着的一下走完 */
@@ -136,7 +136,7 @@ export class WallMotion {
   /** opening 展开、closing 收起（两样都有是换一条）；high：展开那块多高 */
   unfold(laid: Laid, opening: OpenPanel | null, closing: OpenPanel | null, high: number, done: () => void) {
     this.stop();
-    const { area, base, lid, view } = this, { plan } = laid, gap = px('--prompt-gap');
+    const { area, base, lid, view } = this, { plan } = laid, { gap } = plan;
     const row = (panel: OpenPanel) => plan.rows[plan.byKey.get(panel.key)!.row]!;
     const from = closing ? this.pushes[slotOf(closing)] : 0, to = opening ? high + gap : 0;
     const set = (e: number) => {
@@ -176,7 +176,7 @@ export class WallMotion {
   /** 展开着的那块自己变高变矮（换看另一张）：上沿不动，放不下了才往上让 */
   resize(laid: Laid, panel: OpenPanel, high: number) {
     this.stop();
-    const slot = slotOf(panel), from = this.pushes[slot], to = high + px('--prompt-gap');
+    const slot = slotOf(panel), from = this.pushes[slot], to = high + laid.plan.gap;
     if (Math.abs(to - from) < 1) return;
     const { area, lid, view } = this, edge = this.base + this.panelTop(laid, panel), start = edge - area.scrollTop;
     const aim = clamp(start, lid, Math.max(lid, lid + view - high));
@@ -203,11 +203,14 @@ export class WallMotion {
   }
 }
 
-/** 画面从自己那一格长大到展开的那块里；back 是缩回去。画面被裁着的那一圈跟着放开 */
-export function fly(panel: HTMLElement, cell: HTMLElement, back: boolean) {
-  const target = panel.querySelector<HTMLElement>('[data-fly]'), face = cell.querySelector('[data-face]');
-  if (reducedMotion() || !target || !face) return;
-  const a = face.getBoundingClientRect(), b = target.getBoundingClientRect();
+/** 屏幕上的一块 */
+export type Rect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+
+/** 画面从墙上的 a 那么大、那个地方长大到展开的那块里；back 是缩回去。画面被裁着的那一圈跟着放开 */
+export function fly(panel: HTMLElement, a: Rect | null, back: boolean) {
+  const target = panel.querySelector<HTMLElement>('[data-fly]');
+  if (reducedMotion() || !target || !a) return;
+  const b = target.getBoundingClientRect();
   if (!a.width || !b.width) return;
   const k = Math.max(a.width / b.width, a.height / b.height), x = (b.width - a.width / k) / 2, y = (b.height - a.height / k) / 2, round = px('--r-float');
   const to = `translate(${a.left - x * k - b.left}px, ${a.top - y * k - b.top}px) scale(${k})`;

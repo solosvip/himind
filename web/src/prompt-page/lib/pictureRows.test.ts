@@ -36,7 +36,7 @@ describe('一组怎么分成一排排', () => {
 
 describe('一条里的几张图', () => {
   const medium = (over: Partial<PromptMedium>): PromptMedium =>
-    ({ role: 'image', src: 'file:a', url: 'https://example.com/a.jpg', small: null, width: 1600, height: 900, seconds: null, ...over });
+    ({ role: 'image', src: 'file:a', url: 'https://example.com/a.jpg', small: null, width: 1600, height: 900, seconds: null, frames: [], ...over });
 
   test('墙上用裁掉白边的小图、照它的比例；点开看的是原样', () => {
     const small = { src: 'file:small', width: 700, height: 800 };

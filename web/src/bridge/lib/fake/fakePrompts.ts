@@ -1,9 +1,11 @@
 // 假外框里提示词那几条（提示词第 01、02 张，照后台 app/Sources/Agent/Prompts/PromptRoutes.swift 的样子回）：记在内存里，刷新复原。
 // 存着的是编的二十来条（promptSamples.ts）：网址带 ?prompts=3 是只有三条、?prompts=0 是一条都没有、?prompts=1000 是一千条；?empty 时也是一条都没有。
+// 带 ?films=14 的另有十四条视频的（filmSamples.ts）；平时没有。
 // 点了「整理提示词」先排着，再放一步是在找、又一步是找完（pace 的「prompts」管这两步），找完什么样照 controls.outcome，整理出几条就真多几条。
 // 没选模型（uses.promptGather）时回 428。网址带 ?live 照正式版的样子：提示词还没放出来，几条都说没有。
 import type { WireItem } from '../protocol';
 import { GATHER_PATH, PROMPTS_PATH, PROMPTS_PATHS, RETRY_PROMPTS_PATH, STAR_PROMPT_PATH } from '../promptsProtocol';
+import { DEAD_FILM, sampleFilm } from './filmSamples';
 import { later } from './pace';
 import { PROMPT_CATEGORIES, samplePrompt, USUAL, type WirePrompt } from './promptSamples';
 
@@ -30,6 +32,8 @@ export interface FakePromptsControls {
   change(ids: number[], next: (was: WirePrompt[]) => WirePrompt[]): void;
   /** 整队停住了：为什么 */
   stopped: string | null;
+  /** 编的视频全换成这一段能放的，说它们变了 */
+  film(src: string): void;
 }
 
 type Around = () => { ai: { uses: Record<string, string | undefined> }; items: readonly WireItem[] };
@@ -37,7 +41,7 @@ type Body = { id?: number; starred?: boolean };
 
 export function fakePrompts(around: Around, deliver: (message: unknown) => void) {
   const params = new URLSearchParams(globalThis.location?.search ?? '');
-  const count = params.has('empty') ? 0 : Number(params.get('prompts') ?? USUAL);
+  const count = params.has('empty') ? 0 : Number(params.get('prompts') ?? USUAL), films = Number(params.get('films') ?? 0);
   let list: WirePrompt[] | null = null, next = 0;
   const controls: FakePromptsControls = {
     shown: !params.has('live'),
@@ -46,7 +50,8 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
     stopped: null,
     // 收藏读好了才知道出处是哪条：头一回问的时候再编
     get list() {
-      return (list ??= Array.from({ length: count }, (_, n) => samplePrompt(n, around().items)));
+      const { items } = around();
+      return (list ??= [...Array.from({ length: count }, (_, n) => samplePrompt(n, items)), ...Array.from({ length: films }, (_, n) => sampleFilm(n, items))]);
     },
     set list(to) {
       list = to;
@@ -60,6 +65,11 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
     change(ids, next) {
       controls.list = next(controls.list);
       deliver({ type: 'prompts', ids });
+    },
+    film(src) {
+      const has = (one: WirePrompt) => one.media.some((each) => each.src === DEAD_FILM);
+      const play = (one: WirePrompt) => ({ ...one, media: one.media.map((each) => (each.src === DEAD_FILM ? { ...each, src } : each)) });
+      controls.change(controls.list.filter(has).map((one) => one.id), (was) => was.map((one) => (has(one) ? play(one) : one)));
     },
   };
   const no = (status: number, error: string) => ({ status, body: { error } });

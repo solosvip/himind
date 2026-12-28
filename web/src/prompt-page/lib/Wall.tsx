@@ -1,4 +1,4 @@
-// 一面墙（图片用，视频也照它）：照排好的数（wallPlan）摆，只画看得见的那几排；点开一格，在它那一排下面分开一块。
+// 一面墙（图片、视频都照它）：照排好的数（wallPlan）摆，只画看得见的那几排；点开一格，在它那一排下面分开一块。
 // 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开时眼前头一格不动。换了搜的、筛的，从头看起。
 // 记着看到哪：去看原来那条收藏、再回来（resume），还在原处，展开着的还开着（直接摆好，不再动一遍）。
 // 展开的那块多高由它自己量好了报上来（report）；怎么让开、怎么滑在 wallMotion、glide。
@@ -9,7 +9,7 @@ import { scrollParent } from '../../parts';
 import { glide } from './glide';
 import type { Box } from './mosaic';
 import { px } from './sizes';
-import { abovePanels, edgeOf, fly, SLOT_NAMES, slotOf, WallMotion, type Laid, type OpenPanel, type Panels } from './wallMotion';
+import { abovePanels, edgeOf, fly, SLOT_NAMES, slotOf, WallMotion, type Laid, type OpenPanel, type Panels, type Rect } from './wallMotion';
 import { shelfAt, type WallPlan } from './wallPlan';
 import './wall.css';
 
@@ -61,6 +61,8 @@ export interface WallProps {
   open: { key: string; face: number; keyed: boolean } | null;
   /** 正拖着窗口：直接到位 */
   resizing: boolean;
+  /** 点开、收起时画面从墙上的哪一块飞起来、缩回哪一块；不写是那一格的画面（data-face） */
+  faceAt?(key: string, cell: HTMLElement): Rect | null;
   /** 新来的这一格从哪一格的位置长出来（正在来的那几条，好了换成提示词） */
   bornAt(key: string): string | null;
   /** 滚到哪一组了 */
@@ -209,7 +211,7 @@ export function Wall(props: WallProps) {
     const headsWere = new Map(was.plan.heads.map((one) => [one.key, was.base + one.y + at.pushed(was, one.y) - top]));
     const panelWas = was.panels.now && was.base + at.panelTop(was, was.panels.now) - top;
     const wasOpen = was.panels.now;
-    at.settle(laid.panels, laid.high);
+    at.settle(laid, laid.high);
     const spot = was.asked === laid.asked ? spotNow(laid) : null;
     at.area.scrollTop = was.asked !== laid.asked ? 0 : spot === null ? top : at.base + spot;
     laid.base = at.base;
@@ -245,7 +247,7 @@ export function Wall(props: WallProps) {
     const laid: Before = { plan, panels, asked, high, parts, drawn: new Set(drawn.map((one) => one.key)), base: was?.base ?? at.base };
     before.current = laid;
     if (!was) {
-      at.settle(panels, high);
+      at.settle(laid, high);
       const spot = spotNow(laid);
       at.area.scrollTop = spot === null ? 0 : at.base + spot;
     } else {
@@ -274,13 +276,15 @@ export function Wall(props: WallProps) {
       setState((was) => (was.old?.serial === closing.serial ? { ...was, old: null } : was));
     });
     if (opening && next) {
-      const cell = cellEl(opening.key);
-      if (cell) fly(next, cell, false);
+      fly(next, faceOf(opening.key), false);
       if (inside || latest.current.open?.keyed) next.querySelector<HTMLElement>('[data-main]')?.focus({ preventScroll: true });
-    } else if (closing && last) {
-      const cell = cellEl(closing.key);
-      if (cell) fly(last, cell, true);
-    }
+    } else if (closing && last) fly(last, faceOf(closing.key), true);
+  }
+
+  function faceOf(key: string): Rect | null {
+    const cell = cellEl(key);
+    if (!cell) return null;
+    return latest.current.faceAt ? latest.current.faceAt(key, cell) : (cell.querySelector('[data-face]')?.getBoundingClientRect() ?? null);
   }
 
   const calls = useRef({ look });
@@ -303,7 +307,8 @@ export function Wall(props: WallProps) {
   const below = (y: number) => Object.fromEntries(abovePanels(plan, panels, y).map((one) => [`data-below-${SLOT_NAMES[slotOf(one)]}`, '']));
   const order = useMemo(() => new Map(plan.cells.map((one, index) => [one.key, index + 1])), [plan]);
   return (
-    <div ref={root} className="prompt-wall" data-open={now ? '' : undefined} style={{ '--wall-h': `${plan.height}px` } as React.CSSProperties}
+    <div ref={root} className="prompt-wall" data-open={now ? '' : undefined}
+      style={{ '--wall-h': `${plan.height}px`, '--wall-gap': `${plan.gap}px` } as React.CSSProperties}
       onFocus={(event) => setFocused(event.target.closest<HTMLElement>('[data-cell]')?.dataset.cell ?? null)} onBlur={() => setFocused(null)}>
       {plan.heads.map(({ key, name, count, y }) => (
         <h2 key={key} className="prompt-shelf" data-shelf={key} {...below(y)} style={{ top: y }}>
@@ -329,7 +334,7 @@ export function Wall(props: WallProps) {
         const pushed = other && its !== null && (gone ? its <= edge : its < edge) ? { [`data-below-${SLOT_NAMES[slotOf(other)]}`]: '' } : {};
         return (
           <section key={serial} className="prompt-unfold" data-serial={serial} data-slot={SLOT_NAMES[slotOf(panel)]} data-gone={gone ? '' : undefined}
-            data-still={still ? '' : undefined} {...pushed} inert={gone} style={{ top: edge + px('--prompt-gap') }}>
+            data-still={still ? '' : undefined} {...pushed} inert={gone} style={{ top: edge + plan.gap }}>
             {props.renderPanel(panel, {
               gone, still,
               report: (high) => void highs.current.set(serial, high),

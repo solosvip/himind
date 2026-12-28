@@ -11,7 +11,7 @@
 .prompt-blank-row { position: relative; }
 .prompt-blank-row > i { position: absolute; border-radius: var(--r-float); }
 .prompt-blank-wall i { background: var(--c-prompt-blank); box-shadow: var(--sh-image-edge); }
-.prompt-blank-strip { display: flex; gap: var(--sp-4); margin-bottom: var(--prompt-foot); }
+.prompt-blank-strip { display: flex; gap: var(--sp-4); margin-bottom: calc(var(--prompt-film-foot) + var(--sp-32)); }
 .prompt-blank-strip > i { border-radius: var(--r-row); }
 
 .prompt-blank-desk {

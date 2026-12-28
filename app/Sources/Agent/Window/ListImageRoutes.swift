@@ -3,7 +3,7 @@ import Shared
 
 /// 窗口的三种图片（列表的缩略图、头像，详情里的原尺寸图片），只接受外框的原生请求；正文和资料库绝对路径都不在这里。
 /// 公众号原版里的视频（wxvideo）：存好在资料库里的按段给本机那份（第 23 张，断网也能放），没存的交给 WechatVideos 去微信现取（第 20 张）。
-/// 提示词的图、视频和墙上的小图（prompt）在 PromptPictures。
+/// 提示词的图、视频和墙上的小图（prompt）在 PromptPictures，视频的一格格画面（frame）在 PromptFrames。
 struct ListImageRoutes: Sendable {
     let library: Library
     let wechatVideos: WechatVideos
@@ -30,6 +30,9 @@ struct ListImageRoutes: Sendable {
         if case .local(let item) = address.target { return await original(range, address) { try await library.openLocalFile(item) } }
         if case .prompt(let id, let n, let small) = address.target {
             return await original(range, address) { try await PromptPictures.open(id, n, small: small, version: address.version, library: library) }
+        }
+        if case .frame(let id, let n, let span) = address.target {
+            return await original(range, address) { try await PromptFrames.open(id, n, span, version: address.version, library: library) }
         }
         do {
             var opened = try await library.openListImage(address)

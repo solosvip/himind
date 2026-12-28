@@ -49,6 +49,8 @@ struct PromptRun: Sendable {
             guard !Task.isCancelled else { return .stopped }
         }
         if progress.found.isEmpty, progress.missed > 0 { return .unfit("找到 \(progress.missed) 条，但没能和原文对上") }
+        // 长文里有的几块一条都没有：别的块里有，就不说「没有」
+        if !progress.found.isEmpty { progress.none = nil }
         return .done(progress)
     }
 

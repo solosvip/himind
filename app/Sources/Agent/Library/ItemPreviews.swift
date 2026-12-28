@@ -305,7 +305,7 @@ final class ItemPreviews {
         case .original(let item, let name):
             return try database.rows("SELECT updated_at FROM files WHERE item_id = ? AND name = ? AND state = 'done'",
                                      [.integer(item), .text(name)]).first?[0].text.map(Self.originalVersion)
-        case .wechatVideo, .local, .cover, .prompt:
+        case .wechatVideo, .local, .cover, .prompt, .frame:
             return nil
         }
     }

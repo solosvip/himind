@@ -40,8 +40,8 @@
   left: calc(-1 * var(--row-x));
   clip-path: inset(-9999px -9999px 0 -9999px);
 }
-.prompt-unfold[data-slot='a'] { height: calc(var(--push-a, 0px) - var(--prompt-gap)); }
-.prompt-unfold[data-slot='b'] { height: calc(var(--push-b, 0px) - var(--prompt-gap)); }
+.prompt-unfold[data-slot='a'] { height: calc(var(--push-a, 0px) - var(--wall-gap)); }
+.prompt-unfold[data-slot='b'] { height: calc(var(--push-b, 0px) - var(--wall-gap)); }
 .prompt-unfold::before {
   content: '';
   position: absolute;

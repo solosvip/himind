@@ -1,5 +1,5 @@
 // 假后台里存着的提示词（提示词第 02 张）：字、题目、作者全是编的，图是照编号画的渐变（pictures.ts）。图片的二十来条，宽高照平时存得到的那些比例；
-// 要更多时照这二十来条一轮轮往下排，字一样、图和编号不一样。分类和后台自带的一样（CoreDatabase+Migrations66.swift）。
+// 要更多时照这二十来条一轮轮往下排，字一样、图和编号不一样。分类和后台自带的一样（CoreDatabase+Migrations66.swift）。视频的在 filmSamples.ts。
 import { picture } from './pictures';
 
 interface Drawn {
@@ -8,7 +8,9 @@ interface Drawn {
   height: number;
 }
 
-type WireMedium = Partial<Drawn> & { role: 'image' | 'video' | 'cover' | 'reference'; url: string; small?: Drawn };
+export type WireMedium = Partial<Drawn> & {
+  role: 'image' | 'video' | 'cover' | 'reference'; url: string; small?: Drawn; seconds?: number; frames?: { at: number; src: string }[];
+};
 
 export interface WirePrompt {
   id: number;
@@ -39,6 +41,7 @@ const NAMES = {
 export const PROMPT_CATEGORIES = Object.entries(NAMES)
   .flatMap(([kind, names]) => names.map((name) => ({ kind, name })))
   .map((one, n) => ({ id: n + 1, ...one }));
+export const categoryOf = (kind: string, name: string) => PROMPT_CATEGORIES.find((one) => one.kind === kind && one.name === name)!.id;
 
 /** 题目、哪一类、配图的宽高（几张的写几组）、字；方括号里的是留给人换的 */
 type Sample = readonly [
@@ -147,23 +150,30 @@ const DAY = 86_400_000;
 /** 最新那条的编号，往旧的一条条减 */
 const FIRST = 100_000;
 
-const slotsIn = (text: string) => [...text.matchAll(/\[[^\]\n"]{1,16}\]/g)].map((one) => ({ at: one.index, length: one[0].length }));
+export const slotsIn = (text: string) => [...text.matchAll(/\[[^\]\n"]{1,16}\]/g)].map((one) => ({ at: one.index, length: one[0].length }));
 const drawn = (seed: number, [width, height]: readonly [number, number]): Drawn => ({ src: picture(seed, width, height), width, height });
 
-/** 第 n 条（从 0 数，越大越旧）；items 是假后台里的收藏，挨个当它们的出处 */
+/** 第 n 条从哪来、谁写的；items 是假后台里的收藏，挨个当它们的出处 */
+export function theirs(n: number, items: readonly { id: number }[]) {
+  const [author, handle] = PEOPLE[n % PEOPLE.length]!;
+  return {
+    item: items[n % Math.max(1, items.length)]?.id, source: 'x', author, handle, url: `https://x.com/${handle}/status/${9_000 + n}`,
+    published: new Date(Date.UTC(2026, 9, 28 - (n % 27), 3)).toISOString(),
+  };
+}
+
+/** 第 n 条（从 0 数，越大越旧） */
 export function samplePrompt(n: number, items: readonly { id: number }[], now = Date.now()): WirePrompt {
   const [title, category, sizes, text, more] = SAMPLES[n % SAMPLES.length]!;
-  const round = Math.floor(n / SAMPLES.length), [author, handle] = PEOPLE[n % PEOPLE.length]!;
+  const round = Math.floor(n / SAMPLES.length);
   const media: WireMedium[] = sizes.map((size, k) => {
     const small = drawn(n * 3 + k, size);
     return { role: 'image', url: `https://example.com/prompt/${n}/${k}.jpg`, ...small, small };
   });
   if (more.references === 1) media.push({ role: 'reference', url: `https://example.com/prompt/${n}/ref.jpg`, ...drawn(n * 3 + 7, [900, 900]) });
   return {
-    id: FIRST - n, kind: 'image', category: PROMPT_CATEGORIES.find((one) => one.kind === 'image' && one.name === category)!.id,
+    ...theirs(n, items), id: FIRST - n, kind: 'image', category: categoryOf('image', category),
     title: round ? `${title}（${round + 1}）` : title, text, model: more.model, references: more.references ?? 0, slots: slotsIn(text), segments: [], media,
-    item: items[n % Math.max(1, items.length)]?.id, source: 'x', author, handle, url: `https://x.com/${handle}/status/${9_000 + n}`,
-    published: new Date(Date.UTC(2026, 9, 28 - (n % 27), 3)).toISOString(),
     saved: new Date(now - more.seen * DAY - round * 60 * DAY - n * 60_000).toISOString(), starred: n % 9 === 3,
   };
 }

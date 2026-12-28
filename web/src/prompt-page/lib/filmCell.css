@@ -1,0 +1,117 @@
+/* 墙上的一条胶片：前面是一截截画面，背后是写着字的纸，底下一行名字。--rise 是抬多高（filmWords.ts 量好写上） */
+.prompt-film { --rise: 0px; position: absolute; inset: 0; }
+
+.prompt-strip {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  text-align: left;
+  cursor: default;
+  transition: opacity var(--dur-control);
+}
+.prompt-strip:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--sp-2); }
+/* 展开着的那条留在原处，淡一点；指着它找地方的时候亮回来 */
+.prompt-film[data-out] .prompt-strip:not(:hover) { opacity: var(--prompt-film-out); }
+
+.prompt-strip-line { position: absolute; left: 0; }
+.prompt-cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  border-radius: var(--r-row);
+  background: var(--c-prompt-back);
+}
+/* 还没出来的画面垫一张不透的纸：背后的字不透上来 */
+.prompt-cut-front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(var(--c-prompt-back), var(--c-prompt-back)) var(--c-block);
+  transition: transform var(--dur-layout) var(--ease-layout);
+}
+.prompt-cut-front::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--sh-image-edge); }
+.prompt-cut-front > .picture { position: absolute; top: 0; bottom: 0; border-radius: 0; background: none; }
+.prompt-cut-front > .picture:only-child { width: 100%; }
+
+.prompt-cut-words {
+  position: absolute;
+  inset: calc(100% - var(--rise)) 0 0;
+  overflow: hidden;
+  padding: var(--sp-8) var(--sp-12) 0;
+  font: var(--type-prompt-film);
+  color: var(--c-text-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompt-cut-words[data-measure] { inset: 0 0 auto; }
+.prompt-cut-words[data-more] { mask: linear-gradient(#000 calc(100% - var(--sp-24)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */ }
+/* 排成几栏的：前几栏接到下一栏，只淡最后一栏 */
+.prompt-cut-columns { display: block; columns: 260px auto; column-gap: var(--sp-24); /* 样式例外：一栏最窄多少，和 filmWords.ts 的 COLUMN 一个数 */ }
+.prompt-cut-words[data-more]:has(> .prompt-cut-columns) {
+  mask:
+    linear-gradient(#000, #000) 0 0 / calc(100% - var(--fade)) 100% no-repeat, /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(#000 calc(100% - var(--sp-24)), transparent) 100% 0 / var(--fade) 100% no-repeat; /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+}
+
+/* 指到名字上：画面往上抬，刚好露出字 */
+.prompt-film[data-words] .prompt-strip-line:not([data-still]) .prompt-cut-front,
+.prompt-cut[data-hit] > .prompt-cut-front { transform: translateY(calc(-1 * var(--rise))); }
+/* 铺满整行的那张纸：画面盖着的时候不画，不然截和截的缝里透出灰来 */
+.prompt-film[data-look='page'] .prompt-cut { background: none; }
+.prompt-strip-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--r-row);
+  background: var(--c-prompt-back);
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+.prompt-film[data-words] .prompt-strip-line:not([data-still]) > .prompt-strip-page { opacity: 1; }
+
+/* 搜到的那几截：抬到露三行 */
+.prompt-cut[data-hit] { --rise: var(--prompt-film-found); }
+.prompt-cut[data-hit] > .prompt-cut-words { padding-top: var(--sp-4); }
+
+/* 没有画面的：字一直露着 */
+.prompt-film[data-look='bare'] .prompt-cut-words { inset: 0 0 var(--sp-8); }
+.prompt-film[data-look='bare'] .prompt-cut-columns { height: 100%; column-fill: auto; }
+
+.prompt-film-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  width: 100%;
+  height: var(--prompt-film-foot);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.prompt-film-foot > b { overflow: hidden; font: var(--type-ui-medium); text-overflow: ellipsis; white-space: nowrap; }
+.prompt-film-facts {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--type-caption);
+  color: var(--c-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prompt-film-facts[data-note] { color: var(--c-text-soft); }
+.prompt-film-foot > .prompt-copied { opacity: 0; transition: opacity var(--dur-fast); }
+.prompt-film:hover .prompt-copied,
+.prompt-film-foot:focus-visible > .prompt-copied,
+.prompt-film-foot > .prompt-copied[data-said] { opacity: 1; }
+.prompt-film-foot:hover > .prompt-copied { color: var(--c-text); }
+
+/* 正在来的：封面在头一格，后面空着 */
+.prompt-film[data-coming] .prompt-film-foot > b { font-weight: 400; color: var(--c-text-2); }

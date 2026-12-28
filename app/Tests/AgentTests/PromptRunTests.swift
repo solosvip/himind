@@ -37,6 +37,10 @@ import Testing
         #expect((3...4).contains(model.asked.count) && result.kept.count == model.asked.count, "问了 \(model.asked.count) 回")
         #expect(model.asked[0].question.contains("太长，先给前面一块") && model.asked.last!.question.contains("这是最后一块"))
         #expect(model.asked.allSatisfy { $0.text.count < 20_000 })
+        // 后面几块一条都没有：前面圈出来了，就不留「没有」的话
+        let half = Model { _, nth in nth == 1 ? .picks(prompts.map { Pick($0) }) : .none("这一块只讲了思路") }
+        let some = Self.done(try await Self.run(text, half).outcome)
+        #expect(some?.found.isEmpty == false && some?.none == nil)
     }
 
     @Test("一条比一块还长的（整份规则文件）：给大的再问，不切成两条") func huge() async throws {

@@ -17,10 +17,20 @@ import Testing
         #expect(cover.contentType == "image/webp" && ListImage.cover(item: 12, name: "现用") == nil)
     }
 
+    @Test("提示词的三种地址：原件、墙上的小图、视频里从第几毫秒到第几毫秒的一张画面") func prompts() throws {
+        #expect(ListImage.prompt(id: 5, n: 1, small: false, version: "a1")?.string == "himind://files/prompt/5/1?v=a1")
+        #expect(ListImage(url: URL(string: "himind://files/prompt/5/2.webp?v=a1")!)?.target == .prompt(id: 5, n: 2, small: true))
+        let frame = try #require(ListImage.frame(id: 5, n: 1, 0..<4833, version: "a1"))
+        #expect(frame.string == "himind://files/prompt/5/1-0-4833.webp?v=a1" && frame == ListImage(url: frame.url))
+        #expect(frame.target == .frame(id: 5, n: 1, span: 0..<4833) && frame.contentType == "image/webp" && frame.cacheControl.contains("immutable"))
+    }
+
     @Test("路径、主机、端口和查询只认约定的样子", arguments: [
         "himind://files/thumb/0/1.webp", "himind://files/thumb/1/1.mp4", "himind://files/thumb/1/%2fetc%2fpasswd",
         "himind://files/thumb/1/%2e%2e", "himind://files/cover/0/original", "himind://files/cover/1/%2e%2e", "himind://files/cover/1/a%2fb",
-        "himind://files/avatar/x/..", "himind://files/avatar/x/%2fsecret",
+        "himind://files/avatar/x/..", "himind://files/avatar/x/%2fsecret", "himind://files/prompt/5/0-0-10.webp", "himind://files/prompt/5/1-10-10.webp",
+        "himind://files/prompt/5/1-0-10", "himind://files/prompt/5/1--5-10.webp",
+        "himind://files/prompt/5/1-0-9999999999.webp", "himind://files/prompt/5/1-0-1-2.webp",
         "himind://files/avatar/x/a?extra=1", "himind://files/avatar/x/a?v=", "himind://files/avatar/x/a?v=1&v=2",
         "himind://files:80/thumb/1/1.webp", "himind://user@files/thumb/1/1.webp", "http://files/thumb/1/1.webp",
         "himind://app/thumb/1/1.webp", "himind://files/thumb/1/1.webp#secret", "himind://files/thumb/1//1.webp",
