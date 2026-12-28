@@ -45,7 +45,7 @@ enum PromptFrames {
             // 等的时候别人可能已经截好了
             if let made = try? FileHandle(forReadingFrom: place.small) { return (made, "image/webp") }
             do {
-                let frame = try await take(place.file, span)
+                let frame = try await patiently { try await take(place.file, span) }
                 try FileManager.default.createDirectory(at: place.small.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try frame.write(to: place.small, options: .atomic)
                 return (try FileHandle(forReadingFrom: place.small), "image/webp")
@@ -54,6 +54,19 @@ enum PromptFrames {
                 return nil
             }
         }
+    }
+
+    /// 电脑忙的时候，视频解码器一时都占着，过一会儿又截得出（VideoFrames 也碰到过）：隔一会儿再来两回，不然那一格就一直空着。别的毛病再试也一样
+    static func patiently<Made>(_ waits: [Duration] = [.zero, .seconds(1), .seconds(4)], _ work: () async throws -> Made) async throws -> Made {
+        var problem: any Error = CancellationError()
+        for wait in waits {
+            try await Task.sleep(for: wait)
+            do { return try await work() } catch {
+                problem = error
+                guard (error as? AVError)?.code == .decoderTemporarilyUnavailable else { break }
+            }
+        }
+        throw problem
     }
 
     /// 在这一格中间截三张，留编出来最大的那张：糊的、正在换镜头的编出来小

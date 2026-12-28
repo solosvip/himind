@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Shared
 import Testing
@@ -93,6 +94,21 @@ import Testing
         let uneven = spans(30, 1280, 720, (0, 1), (1, 30))
         #expect(uneven.count == 7 && uneven.first == 0..<1000 && uneven.last?.upperBound == 30_000)
         #expect(zip(uneven, uneven.dropFirst()).allSatisfy { $0.upperBound == $1.lowerBound })
+    }
+
+    @Test("电脑忙，解码器一时都占着：隔一会儿再截两回；别的毛病不白试") func busy() async {
+        func tried(failing: Int, _ code: AVError.Code) async -> (times: Int, made: String?) {
+            var times = 0
+            let made = try? await PromptFrames.patiently([.zero, .zero, .zero]) {
+                times += 1
+                if times <= failing { throw AVError(code) }
+                return "画面"
+            }
+            return (times, made)
+        }
+        #expect(await tried(failing: 2, .decoderTemporarilyUnavailable) == (3, "画面"))
+        #expect(await tried(failing: 9, .decoderTemporarilyUnavailable) == (3, nil))
+        #expect(await tried(failing: 9, .decoderNotFound) == (1, nil))
     }
 
     @Test("一格格画面：窗口要到哪格才截哪格，截的就是那几秒，截过的存着；名单里没有的、版本不对的、不是视频的不给") func frames() async throws {
