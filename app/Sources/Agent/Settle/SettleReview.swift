@@ -57,26 +57,27 @@ struct SettleReview: Sendable, Equatable {
         }
     }
 
-    /// 要查的一句都没查成（没有上网的工具、交回来的凭据都不认）：AI 写的总评没凭没据，不用
-    var isBlind: Bool {
+    /// 要查的一句都没查成：没有上网的工具，或者交回来的凭据都不认
+    private var isBlind: Bool {
         let facts = said.map(Self.standing).filter { $0 != .opinion }
         return !facts.isEmpty && facts.allSatisfy { $0 == .unchecked }
     }
 
-    /// 能信多少。一句都没归进树上的是 nil
-    var summary: VerifyAnswer.Review? {
-        guard !said.isEmpty else { return nil }
+    /// 这条收藏能信多少：AI 写了的用它写的，没写的照记号写。
+    /// 一句都没归进树上的、要查的一句都没查成的没有总评，AI 写了也是没凭没据，不用
+    func verdict(_ written: VerifyAnswer.Review? = nil) -> VerifyAnswer.Review? {
+        guard !said.isEmpty, !isBlind else { return nil }
+        if let written { return written }
         let counts = Dictionary(grouping: said, by: Self.standing).mapValues(\.count), missing = said.count { $0.fault == .missing }
         var tally = Standing.allCases.compactMap { standing in counts[standing].map { "\(standing.name) \($0) 句" } }
         if missing > 0 { tally.append("其中有遗漏 \(missing) 句") }
-        return .init(text: Self.verdict(counts, missing), why: tally.joined(separator: "，"))
+        return .init(text: Self.wording(counts, missing), why: tally.joined(separator: "，"))
     }
 
-    private static func verdict(_ counts: [Standing: Int], _ missing: Int) -> String {
+    private static func wording(_ counts: [Standing: Int], _ missing: Int) -> String {
         func count(_ standing: Standing) -> Int { counts[standing] ?? 0 }
         let facts = counts.values.reduce(0, +) - count(.opinion), bad = count(.wrong) + count(.outdated)
         if facts == 0 { return "个人看法" }
-        if count(.unchecked) == facts { return "未查证" }
         if bad > 0 { return "\(bad) 处不准" }
         if count(.disputed) > 0 { return "\(count(.disputed)) 处有争议" }
         if count(.confirmed) == facts { return missing > 0 ? "可信，有遗漏" : "可信" }
@@ -87,9 +88,7 @@ struct SettleReview: Sendable, Equatable {
         if one.fault == .wrong { return .wrong }
         if one.fault == .outdated { return .outdated }
         guard let mark = one.mark else { return .unchecked }
-        // 说得相反的：树上那一句对，它就不对
-        if one.relation == .against { return mark == .confirmed ? .wrong : mark == .wrong ? .confirmed : .disputed }
-        switch mark {
+        switch one.relation == .against ? mark.opposite : mark {
         case .confirmed: return .confirmed
         case .single: return .single
         case .disputed: return .disputed

@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import branchSample from '../../../../../app/Tests/Samples/knowledge/branch.json';
 import changesSample from '../../../../../app/Tests/Samples/knowledge/changes.json';
 import findSample from '../../../../../app/Tests/Samples/knowledge/find.json';
+import originalSample from '../../../../../app/Tests/Samples/knowledge/original.json';
 import topicSample from '../../../../../app/Tests/Samples/knowledge/topic.json';
 import topicsSample from '../../../../../app/Tests/Samples/knowledge/topics.json';
 import treeSample from '../../../../../app/Tests/Samples/knowledge/tree.json';
 import { changed } from './change';
 import { found } from './find';
+import { original } from './original';
 import { count, list, maybe, record, text } from './reader';
 import { topic } from './topic';
 import { branch, topics, tree } from './tree';
@@ -61,6 +63,18 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
     expect(read.verdicts.map((one) => [one.item, one.text])).toEqual([['youtube/sample00001', '大体可信'], ['xhs/6900000000000000000000a1', '别照做']]);
     const { verdicts: _verdicts, ...old } = topicSample;
     expect(topic(old)!.verdicts).toEqual([]);
+  });
+
+  it('一条收藏的原文：查过的几句给的位置，正好是他的原话；找不到的没有位置（防：两边数字数的办法不一样，前面有个表情后面全歪）', () => {
+    const read = original(originalSample)!;
+    const said = read.notes.map((note) => note.at.map(({ block, from, to }) => read.text![block]!.slice(from, to)));
+    expect(said).toEqual(read.notes.map((note) => (note.at.length ? note.quotes : [])));
+    expect(read.notes.map((note) => note.mark)).toEqual(['confirmed', 'single', 'disputed', 'opinion', 'outdated']);
+    expect(read.notes.at(-1)).toMatchObject({ unused: '和闷蒸没有关系', at: [], topic: { name: '闷蒸要不要做' } });
+    expect(read.entries.map((one) => one.verdict)).toEqual(['大体可信', null]);
+    // 彻底删掉的没有原文，也没有小图
+    const { text: _text, media: _media, ...gone } = originalSample;
+    expect(original(gone)).toMatchObject({ text: null, media: [] });
   });
 
   it('在知识库里找：找到的、模型还没起好先回的、只按字找的，三种都读得懂', () => {

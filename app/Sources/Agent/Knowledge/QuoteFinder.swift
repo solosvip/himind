@@ -23,12 +23,15 @@ struct QuoteFinder {
     }
 
     /// 收的时候：找得到就回原文里的那一句（空白、标点照原文的）
-    func exact(_ quote: String) -> Place? {
+    func exact(_ quote: String) -> Place? { span(quote).map { place($0.lowerBound, $0.upperBound) } }
+
+    /// 这一句在原文第几个字到第几个字（照 unicodeScalars 数）
+    func span(_ quote: String) -> Range<Int>? {
         let whole = Array(quote.unicodeScalars)
-        if let start = Self.first(whole, in: scalars) { return place(start, start + whole.count) }
+        if let start = Self.first(whole, in: scalars) { return start..<(start + whole.count) }
         let squeezed = Squeezed(whole).letters
         guard squeezed.count > 1, let start = Self.first(squeezed, in: text.letters) else { return nil }
-        return place(text.at[start], text.at[start + squeezed.count - 1] + 1)
+        return text.at[start]..<(text.at[start + squeezed.count - 1] + 1)
     }
 
     /// 原文变了以后：还在是 found；字改了但认得出是 changed，now 是现在那句；没有了是 missing

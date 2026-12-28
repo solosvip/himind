@@ -1,0 +1,21 @@
+// 看原文那一页的题目写什么：总评；一条收藏拆出好几份的，挑和这个主题最有关系的那份写在题目上，别的几份列在下面。
+import type { Original, OriginalNote, Standing } from '../../../bridge';
+
+export type Entry = Original['entries'][number];
+
+/** 要当心的几种：线、叶子画成红的 */
+export const ALARMS: ReadonlySet<Standing> = new Set(['disputed', 'wrong', 'missing', 'outdated']);
+
+/** 几份照先后：在这个主题里有批注的在前，再看写没写总评，再看批注多少；一样的照原来的先后 */
+export function rankEntries({ entries, notes }: Pick<Original, 'entries' | 'notes'>, topic: string | undefined): Entry[] {
+  const held = (entry: Entry) => notes.filter((note) => note.entry === entry.id);
+  const score = (entry: Entry) => {
+    const own = held(entry);
+    return (own.some((note) => note.topic.id === topic) ? 2e6 : 0) + (entry.verdict ? 1e6 : 0) + own.length;
+  };
+  return [...entries].sort((a, b) => score(b) - score(a));
+}
+
+/** 最近一回是哪天查的；一处都没查过的是 null */
+export const checkedOn = (notes: readonly Pick<OriginalNote, 'checked'>[]): string | null =>
+  notes.flatMap((note) => note.checked.map((one) => one.on)).sort().at(-1) ?? null;

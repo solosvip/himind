@@ -32,3 +32,10 @@ test('以前查的没记名字和哪种：照网站合成一处，不混进出�
     ['某某手册', 'origin', 1],
   ]);
 });
+
+test('同一句给了两份（树上的、这条收藏里的），翻过的几处并在一起（防：后一份把前一份盖掉，点了那句少亮几处）', () => {
+  const book = seen('https://example.org/a', '冲煮手册', 'origin'), forum = seen('https://example.org/b', '咖啡论坛', 'third');
+  const sites = sitesOf([claim('s1', book), claim('s1', forum, book)]);
+  expect(sites.all.map((one) => one.name)).toEqual(['冲煮手册', '咖啡论坛']);
+  expect(sites.of({ id: 's1' })).toEqual(sites.all.map((one) => one.key));
+});

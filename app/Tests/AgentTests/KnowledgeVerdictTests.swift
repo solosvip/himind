@@ -64,12 +64,12 @@ import Testing
     @Test("几条收藏的总评：照头一回用到它的先后；移出知识库的不列") func order() async throws {
         let (library, spot) = try await Write.tree()
         let one = try await Self.support(library, spot.topic, spot.warm), other = try await Write.another(library)
-        try await Write.settle(library, [.init(op: .support, claim: spot.warm, said: other.claims[1].id, relation: .same), .init(op: .review, text: "未查证")],
+        try await Write.settle(library, [.init(op: .support, claim: spot.warm, said: other.claims[1].id, relation: .same), .init(op: .review, text: "单一来源")],
                                entry: other.entry, after: 1)
         try await Write.settle(library, [.init(op: .review, text: "可信")], entry: one.entry, after: 2)
         #expect(try await library.knowledgeTopic(spot.topic).verdicts?.map(\.entry) == [one.entry, other.entry])
         try await Write.change(library, .init(op: .remove, id: one.entry))
-        #expect(try await library.knowledgeTopic(spot.topic).verdicts?.map(\.text) == ["未查证"])
+        #expect(try await library.knowledgeTopic(spot.topic).verdicts?.map(\.text) == ["单一来源"])
     }
 
     // MARK: - 以前自己给自己作证的

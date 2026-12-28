@@ -41,9 +41,8 @@
 .tp-src h4, .tp-src-below h4 { margin: 0 0 var(--sp-8); font: var(--type-caption); font-weight: 500; color: var(--c-text-2); }
 .tp-src h4:not(:first-child), .tp-src-below h4:not(:first-child) { margin-top: var(--kb-s18); }
 .tp-src ol, .tp-src-below ol { margin: 0; padding: 0; list-style: none; }
-.tp-src li[data-on] .tp-from, .tp-src li[data-on] .tp-from .icon { color: var(--c-kb-green-text); font-weight: 500; }
 .tp-src li[data-site] .tp-from { color: var(--c-text-2); }
-.tp-src li[data-on][data-site] .tp-from { color: var(--c-kb-green-text); }
+:is(.tp-src, .tp-src-below) li[data-on] .tp-from, :is(.tp-src, .tp-src-below) li[data-on] .tp-from .icon { color: var(--c-kb-green-text); font-weight: 500; }
 .tp-src-below { margin: var(--sp-24) 0 0; font: var(--type-caption); color: var(--c-text-2); text-align: left; }
 /* 排在正文前面时横着排，不占满一屏 */
 .tp-src-below ol { display: flex; flex-wrap: wrap; gap: 0 var(--sp-20); }

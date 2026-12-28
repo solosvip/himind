@@ -86,6 +86,12 @@ export const KB = '知识库';
 export const inKb = (page: Page) => page.source === KB;
 export const kbPage = (path: readonly string[] = []): Page => ({ source: KB, path });
 
+/** 看一条收藏的原文那一页：[ORIGINAL, 收藏的 key, 从哪个主题看的]；没长到树上的收藏没有主题 */
+export const ORIGINAL = 'original';
+export const originalPage = (key: string, topic?: string): Page => kbPage([ORIGINAL, key, ...(topic ? [topic] : [])]);
+/** 知识库的这一页说的是哪个主题：主题页，和从它点进去看的原文 */
+export const topicAt = ([kind, id, topic]: readonly string[]): string | undefined => (kind === 'topic' ? id : kind === ORIGINAL ? topic : undefined);
+
 /** 提示词也自己算一页：看哪一类、搜什么不进前进后退（prompts 的 promptView 记着） */
 export const PROMPTS = '提示词';
 
@@ -160,6 +166,12 @@ export function forward(state: NavState): NavState | null {
 /** 从开着的一条点到相近的另一条：还在这一页，列表不动，记一步（在列表里换着看不记） */
 export function follow(state: NavState, trail: Trail): NavState {
   return arrive(state, state.page, state.deep, [...state.past, { ...here(state), trail }].slice(-MAX_STEPS), [], trail.to);
+}
+
+/** 回到 page：上一步就是它的退回去，不多记一步；不是的走过去 */
+export function returnTo(state: NavState, page: Page): NavState {
+  const last = state.past.at(-1);
+  return last && samePage(last.page, page) ? back(state)! : go(state, page, {});
 }
 
 export const canGo = (state: NavState, dir: 'back' | 'forward') => (dir === 'back' ? state.past : state.ahead).length > 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kbPage, promptsPage } from '../../nav';
+import { kbPage, originalPage, promptsPage } from '../../nav';
 import { crumbed } from './KnowledgeCrumbs';
 import { pageTitle } from './pageTitle';
 
@@ -11,6 +11,13 @@ describe('知识库几页的标题', () => {
   it('在知识库里找到的：写着找的是哪一句，和搜索结果页一个写法（防：都写成「知识树」，不知道在哪）', () => {
     expect(pageTitle(kbPage(['find', '手冲发酸']))).toBe('搜索「手冲发酸」');
     expect(pageTitle(kbPage(['waiting']))).toBe('待归类');
+  });
+
+  it('看一条收藏的原文：叫得出是谁的，还没要到时写「原文」（防：「返回 知识树」，其实回的是那篇原文）', () => {
+    const page = originalPage('x/101', 'n1');
+    expect(pageTitle(page)).toBe('原文');
+    expect(pageTitle(page, { category: () => undefined, author: () => undefined, kb: (id) => (id === 'x/101' ? '豆子记录员的原文' : undefined) })).toBe('豆子记录员的原文');
+    expect(crumbed(page.path)).toBe(true);
   });
 
   it('路径那一行只给走得进几层的页；搜的那句话不当成一层', () => {

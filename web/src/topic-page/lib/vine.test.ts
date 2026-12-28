@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { POINTS } from '../../strands';
 import { vineScene } from './vine';
 
-const inks = { line: [0, 0, 0], lit: [1, 1, 1], leaf: [2, 2, 2], leafLit: [3, 3, 3] } as unknown as Parameters<typeof vineScene>[5];
+const inks = { line: [0, 0, 0], lit: [1, 1, 1], leaf: [2, 2, 2], leafLit: [3, 3, 3], red: [4, 4, 4] } as unknown as Parameters<typeof vineScene>[5];
 const sources = [
   { key: 'a', x: 190, y: 120, site: false, facets: ['f1', 'f2'] },
   { key: 'b', x: 190, y: 146, site: false, facets: ['f2'] },
@@ -56,4 +56,23 @@ test('来源很多：整束不宽过留给它的地方（防：线压到来源�
   const many = Array.from({ length: 20 }, (_, i) => ({ key: `k${i}`, x: 190, y: 100 + i * 26, site: false, facets: ['f2'] }));
   const xs = vineScene(many, [{ id: 'f2', y: 900, claims: 20 }], 340, new Set(), null, inks).strands.map((one) => trunk(one.path)!);
   expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(26);
+});
+
+test('两头差不多高的斜着过去，不先拐弯竖着走一小截（防：差几像素时线拧成一个小疙瘩）', () => {
+  const near = [{ key: 'a', x: 190, y: 300, site: false, facets: ['f1'] }];
+  const [strand] = vineScene(near, [{ id: 'f1', y: 312, claims: 1 }], 340, new Set(), null, inks).strands;
+  const xs = Array.from({ length: POINTS }, (_, i) => strand!.path[i * 2]!), ys = Array.from({ length: POINTS }, (_, i) => strand!.path[i * 2 + 1]!);
+  expect([xs[0], ys[0], xs.at(-1), ys.at(-1)]).toEqual([196, 300, 315, 312]);
+  for (let i = 1; i < POINTS; i++) {
+    expect(xs[i]!).toBeGreaterThanOrEqual(xs[i - 1]!);
+    expect(ys[i]!).toBeGreaterThanOrEqual(ys[i - 1]!);
+  }
+});
+
+test('要当心的那一处，叶子是红的，点没点着都红（防：有误的长着绿叶子）', () => {
+  const marked = [{ ...facets[0]!, red: true }, facets[1]!];
+  const leaves = (lit: string | null) => vineScene(sources, marked, 340, new Set(['a']), lit, inks).leaves.map((leaf) => leaf.fill);
+  expect(leaves(null)).toEqual([inks.red, inks.leaf]);
+  expect(leaves('f1')).toEqual([inks.red, inks.leaf]);
+  expect(leaves('f2')).toEqual([inks.red, inks.leafLit]);
 });

@@ -40,8 +40,11 @@ describe('拆解的消息：后台给的样例都读得懂', () => {
     expect(read.entries).toHaveLength(itemSample.entries.length);
     expect(read.entries[0]).toMatchObject({ id: 'e0000000004', direction: { name: '知识点' } });
     expect(read.none[0]).toMatchObject({ why: '没有能直接拿去用的提示词' });
-    expect(read.topics.map((one) => one.name)).toContain('手冲发酸怎么调');
-    expect(read.waiting).toBe(2);
+    expect(read.topics.map((one) => [one.name, one.claims])).toEqual([['手冲发酸怎么调', 2], ['闷蒸要不要做', 1]]);
+    expect(read).toMatchObject({ waiting: 2, verdict: '大体可信' });
+    // 没查证过的没有总评
+    const { verdict: _verdict, ...unchecked } = itemSample;
+    expect(grown(unchecked)!.verdict).toBeNull();
   });
 
   it('AI 的原话、试跑的四种回话', () => {

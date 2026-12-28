@@ -1,6 +1,6 @@
 // 主题页中间那一栏：题目、一句总结、一句一片的叶子、查下来有误的、一节一节的正文、待补充、相关主题、相关条目、更新记录。
 import { Fragment, type ReactNode } from 'react';
-import type { Claim, SourceItem, Topic } from '../../bridge';
+import type { Claim, Topic } from '../../bridge';
 import { Chunk } from './Chunk';
 import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
 import { EditablePart } from './EditablePart';
@@ -33,7 +33,8 @@ interface ArticleProps {
   trouble: ReactNode;
   onCopy(text: string): void;
   onOpenTopic(id: string): void;
-  onOpenItem(item: SourceItem): void;
+  /** 看这条收藏的原文 */
+  onOpenOriginal(key: string): void;
   onOpenEntry(id: string): void;
   onOpenUrl(url: string): void;
 }
@@ -170,7 +171,7 @@ export function Article(props: ArticleProps) {
           <ul className="tp-raw">
             {topic.sources.map((item) => (
               <li key={item.key}>
-                <From item={item} now={now} onOpen={props.onOpenItem} />
+                <From item={item} now={now} onOpen={() => props.onOpenOriginal(item.key)} always />
                 <p>{item.title}</p>
               </li>
             ))}

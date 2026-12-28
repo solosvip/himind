@@ -1,11 +1,12 @@
 // 假外框的知识库树：照后台回的样子编一棵够大的树（四个主干、几十个主题），题目全是编的日常小事。
-import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
+import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_ORIGINAL_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
 import type { WireItem } from '../protocol';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
 import { LATELY, placeId } from './fakeKnowledgeNames';
 import { FAKE_KINDS, shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
-import { fakeTopicPage } from './fakeKnowledgeTopic';
+import { fakeTopicPage, wholeAsked } from './fakeKnowledgeTopic';
 import { answerLibrary } from './fakeLibrary';
+import { fakeOriginal, type OpenTopic } from './fakeOriginals';
 import { fakeRecords } from './fakeRecords';
 
 /** 存下的时间分成几组：八个星期 */
@@ -239,6 +240,20 @@ function rename(body: string | undefined): { status: number; body: unknown } | n
 }
 
 const records = fakeRecords();
+/** 最近打开的主题：看一条收藏的原文时，查过哪几句照它来 */
+let opened: OpenTopic | null = null;
+
+/** 几样东西齐全的那一副，一个主题都没打开过时算树上头一个：直接开一条收藏也有总评 */
+const asked = (items: readonly WireItem[]) => opened ?? (wholeAsked() ? (fakeTopic(everyTopic()[0]?.id ?? '', items) as unknown as OpenTopic | null) : null);
+
+/** 收藏那头问的：这一条拆出了什么、总评是什么、有几句长在那个主题里。那个主题没引着它的没有 */
+export function grownBefore(key: string, items: readonly WireItem[]) {
+  const topic = asked(items), whole = topic && fakeOriginal(key, topic);
+  if (!whole) return null;
+  const { id, name } = topic, claims = whole.notes.filter((note) => note.topic.id === id).length;
+  const entries = whole.entries.map((one) => ({ id: one.id, title: one.title, direction: { id: 'd0000000001', name: '知识点', icon: 'quote' } }));
+  return { verdict: whole.entries[0]!.verdict, entries, topics: [{ id, name, path: [], claims }] };
+}
 
 /** 不是知识库的路回 null（在知识库里找在 fakeFind.ts） */
 export function answerKnowledge(
@@ -265,7 +280,12 @@ export function answerKnowledge(
   if (path === KNOWLEDGE_TOPIC_PATH) {
     const id = query.get('id') ?? '';
     const topic = heldTopic(id, () => fakeTopic(id, items));
+    if (topic) opened = topic as unknown as OpenTopic;
     return topic ? { status: 200, body: topic } : { status: 404, body: { error: '找不到这个主题，可能已被删除' } };
+  }
+  if (path === KNOWLEDGE_ORIGINAL_PATH) {
+    const topic = asked(items), whole = topic && fakeOriginal(query.get('key') ?? '', topic);
+    return whole ? { status: 200, body: whole } : { status: 404, body: { error: '找不到这条收藏' } };
   }
   if (path !== KNOWLEDGE_BRANCH_PATH) return null;
   const page = fakeBranch(query.get('id') ?? '', Number(query.get('rows') ?? 6));

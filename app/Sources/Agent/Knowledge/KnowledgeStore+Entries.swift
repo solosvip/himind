@@ -157,17 +157,22 @@ extension KnowledgeStore {
 
     // MARK: - 一条收藏拆出了什么
 
-    /// source/平台编号；还没拆过的也答得上来：几样都空着
-    func grown(source: String, sourceId: String) throws -> Knowledge.ItemEntries {
+    /// 是哪条收藏，和它在知识库里的编号；还没拆过的没有编号
+    func found(source: String, sourceId: String) throws -> (item: Knowledge.Item, kept: Int64?) {
         let identity = [SQLite.Value.text(source), .text(sourceId)]
         let known = try database.rows("SELECT k.id FROM items i JOIN kb_items k ON k.item_id = i.id WHERE i.source = ? AND i.source_id = ?", identity)
             .first?[0].integer
             ?? database.rows("SELECT id FROM kb_items WHERE item_id IS NULL AND source = ? AND source_id = ? ORDER BY id DESC LIMIT 1", identity)
                 .first?[0].integer
-        guard let known, let item = try items([known])[known] else {
-            guard let item = try unsplit(source: source, sourceId: sourceId) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
-            return .init(item: item, entries: [], none: [], topics: [], waiting: 0)
-        }
+        if let known, let item = try items([known])[known] { return (item, known) }
+        guard let item = try unsplit(source: source, sourceId: sourceId) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
+        return (item, nil)
+    }
+
+    /// source/平台编号；还没拆过的也答得上来：几样都空着
+    func grown(source: String, sourceId: String) throws -> Knowledge.ItemEntries {
+        let (item, kept) = try found(source: source, sourceId: sourceId)
+        guard let known = kept else { return .init(item: item, entries: [], none: [], topics: [], waiting: 0) }
         let files = try directions.list()
         let entries = try rows("FROM kb_entries e WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL ORDER BY e.made_at, e.position, e.id",
             [.integer(known)])
@@ -184,7 +189,7 @@ extension KnowledgeStore {
         let waiting = try database.rows("""
             SELECT COUNT(DISTINCT s.waiting) FROM kb_sayings s JOIN kb_entries e ON e.id = s.entry WHERE e.item = ? AND s.state = 'waiting'
             """, [.integer(known)])[0][0].integer ?? 0
-        return .init(item: item, entries: entries.map { row in
+        return .init(item: item, verdict: try ranked(known).first?.verdict, entries: entries.map { row in
             .init(id: row["id"] ?? "", title: row["title"] ?? "", direction: ref(row["direction"], files), madeAt: row.date("made_at"),
                   outdated: files.first { $0.id == row["direction"] }.map { $0.version != row["direction_version"] } ?? false)
         }, none: none.map { .init(direction: ref($0[0].text, files), why: $0[1].text ?? "", at: Self.date($0[2])) }, topics: grown, waiting: Int(waiting))

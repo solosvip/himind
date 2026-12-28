@@ -20,6 +20,8 @@ public enum KnowledgeAPI {
     public static let entry = "/v1/knowledge/entry"
     /// ?key=来源/平台编号 一条收藏拆出了什么、长进了哪几个主题
     public static let item = "/v1/knowledge/item"
+    /// ?key=来源/平台编号 一条收藏的原文，长在树上的几句标在字上：站不站得住、为什么、写进了哪儿
+    public static let original = "/v1/knowledge/original"
     /// ?offset=&limit= 待归类
     public static let waiting = "/v1/knowledge/waiting"
     /// ?offset=&limit= 最近更新
@@ -39,5 +41,5 @@ public enum KnowledgeAPI {
     public static let extractTry = "/v1/knowledge/extract/try"
     public static let extracts: Set<String> = [extract, extractPlan, extractCancel, extractRetry, extractHeard, extractTry]
 
-    public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, waiting, recent, change, find]
+    public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, original, waiting, recent, change, find]
 }

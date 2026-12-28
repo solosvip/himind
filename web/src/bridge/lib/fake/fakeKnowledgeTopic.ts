@@ -21,12 +21,12 @@ export interface AskedTopic {
 function sourcesOf(items: readonly WireItem[]) {
   return ['x', 'youtube', 'wechat', 'xiaohongshu'].map((source, i) => {
     const one = items.find((item) => item.source === source);
-    const gone = !one || source === 'xiaohongshu';
+    const gone = !one || source === 'xiaohongshu', sourceId = one?.source_id ?? `sample-${i + 1}`;
     return {
-      key: `${source}/sample-${i + 1}`,
+      key: `${source}/${sourceId}`,
       ...(gone ? {} : { id: one.id }),
       source,
-      source_id: `sample-${i + 1}`,
+      source_id: sourceId,
       author: one?.author_name ?? ['豆子记录员', '一间小咖啡', '冲煮笔记', '周末烘豆'][i]!,
       title: ['手冲总是酸，我只改了一样就好了', '一支视频讲清手冲水温', '一张表：多少豆子、多少水、滴多久', '浅烘豆子酸不是你的问题'][i]!,
       saved_at: one?.saved_at ?? '2026-10-02T03:20:00Z',
@@ -131,7 +131,9 @@ const SOUR: PageScript = {
   gaps: [{ text: '磨豆机没有刻度怎么办', why: '现有收藏用的都是带刻度的磨豆机' }],
 };
 
-const scriptAsked = () => (new URLSearchParams(globalThis.location?.search ?? '').get('kbpage') === 'whole' ? WHOLE : SOUR);
+/** 页面地址要的是几样东西齐全的那一副 */
+export const wholeAsked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbpage') === 'whole';
+const scriptAsked = () => (wholeAsked() ? WHOLE : SOUR);
 
 export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   const script = scriptAsked(), all = sourcesOf(items);

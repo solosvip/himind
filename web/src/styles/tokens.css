@@ -478,6 +478,8 @@
   --kb-bar: 4px; /* 表里每行底下的横条多粗 */
   --kb-bar-rank: 6px; /* 榜上名字后面的横条多粗 */
   --kb-rank-row: 28px; /* 榜一行多高 */
+  --kb-sheet-pad: 28px; /* 看一条收藏原文：纸两边留白 */
+  --kb-shot-h: 120px; /* 纸上的小图多高 */
   --kb-s5: 5px;
   --kb-s7: 7px;
   --kb-s9: 9px;

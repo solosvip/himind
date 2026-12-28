@@ -2,7 +2,6 @@
 // 窗口宽三栏（很宽、平常、挤一挤三档尺寸）；窄一档来源挪到题目下面、不摆目录；再窄依据也放到段落下面。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
-import { AskBox, useSize } from '../../knowledge-tree';
 import { navBeforeChange } from '../../nav';
 import { showToast } from '../../parts';
 import { EMPTY_SCENE, type Scene } from '../../strands';
@@ -13,26 +12,21 @@ import { ClaimTools } from './ClaimTools';
 import { drawVine, placeProof, type Thread } from './drawPage';
 import { nearbyOf } from './nearby';
 import { outlineOf } from './outline';
+import { PageAsk } from './PageAsk';
 import { planTopic, type Chosen } from './plan';
 import { Proof } from './Proof';
 import { withDates } from './prose';
-import { quoteIn } from './quoteIn';
 import { sitesOf } from './sites';
 import { slideTo } from './slide';
 import { Sources } from './Sources';
 import { Toc } from './Toc';
 import { Trouble } from './Trouble';
 import { useChange } from './useChange';
+import { useColumns } from './useColumns';
 import './topicPage.css';
 import './topicBlocks.css';
 import './topicEdit.css';
 
-/** 内容区多宽开几栏；三栏里很宽和挤一挤各换一套尺寸 */
-const THREE = 880;
-const TWO = 700;
-const WIDE = 1400;
-const TIGHT = 1140;
-const ASK = { half: 170, height: 44, fromBottom: 66 };
 /** 页上不到这么几节的不摆目录 */
 const HEADS = 3;
 /** 每一页滚到哪了：回到这一页时还在原处 */
@@ -54,18 +48,17 @@ interface TopicViewProps {
   onOpenTopic(id: string): void;
   /** quote：到了那条收藏，标哪一句 */
   onOpenItem(item: SourceItem, quote?: string): void;
+  /** 看这条收藏的原文：哪句能信 */
+  onOpenOriginal(key: string): void;
   /** 去知识库里那一份 */
   onOpenEntry(id: string): void;
   onOpenUrl(url: string): void;
 }
 
-export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEntry, onOpenUrl }: TopicViewProps) {
+export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOriginal, onOpenEntry, onOpenUrl }: TopicViewProps) {
   const run = useChange(shell);
-  const [ref, size] = useSize();
-  const width = size?.width ?? 0;
-  const columns = width >= THREE ? 3 : width >= TWO ? 2 : 1;
-  const fit = columns < 3 ? undefined : width >= WIDE ? 'wide' : width < TIGHT ? 'tight' : undefined;
-  const ready = width > 0;
+  const { ref, size, columns, fit } = useColumns();
+  const ready = size !== null && size.width > 0;
   const today = useMemo(() => new Date(now), [now]);
   const shown = useMemo(() => topic.paragraphs.map((one) => ({ ...one, text: withDates(one.text, today) })), [topic, today]);
   const plan = useMemo(() => planTopic({ ...topic, paragraphs: shown }), [topic, shown]);
@@ -138,9 +131,8 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
     };
   }, [topic, plan, sites, chosen, columns, size]);
 
-  // 来源那一行点进去：标选中那句在这条收藏里的原话
-  const openSource = (item: SourceItem) => onOpenItem(item, quoteIn([current, ...topic.claims], item.key));
-  const list = <Sources topic={topic} sites={sites} claim={current} now={today} onOpenItem={openSource} onOpenUrl={onOpenUrl} />;
+  const lit = useMemo(() => new Set(current?.supports.map((one) => one.item)), [current]);
+  const list = <Sources items={topic.sources} {...{ sites, lit, onOpenOriginal, onOpenUrl }} claim={current} now={today} />;
   const panel = (claim: Claim) => {
     const head = <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />;
     return <Proof claim={claim} sources={sources} now={today} head={head} onOpenItem={onOpenItem} onOpenEntry={onOpenEntry} onOpenUrl={onOpenUrl} />;
@@ -186,7 +178,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
               below={columns < 3 && <div className="tp-src-below">{list}</div>}
               onCopy={copy}
               onOpenTopic={onOpenTopic}
-              onOpenItem={openSource}
+              onOpenOriginal={onOpenOriginal}
               onOpenEntry={onOpenEntry}
               onOpenUrl={onOpenUrl}
             />
@@ -198,13 +190,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
           </div>
         )}
       </div>
-      {size && askAt !== null && (
-        <AskBox
-          cx={Math.max(ASK.half + 12, Math.min(askAt, size.width - ASK.half - 12))}
-          stone={{ half: ASK.half, height: ASK.height, top: size.height - ASK.fromBottom }}
-          hint="在知识库中搜索"
-        />
-      )}
+      <PageAsk size={size} at={askAt} />
     </div>
   );
 }

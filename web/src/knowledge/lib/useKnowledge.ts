@@ -1,6 +1,9 @@
 // 页面用的那一层：一扇窗口里同一份数据只要一回。
 import { useSyncExternalStore } from 'react';
-import type { Changed, Directions, Entry, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Ref, Result, Topic, TreeNode, WindowShell } from '../../bridge';
+import type {
+  Changed, Directions, Entry, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Original, Result, Topic, TreeNode, WindowShell,
+} from '../../bridge';
+import { pangu } from '../../shared';
 import { createAsk, type Ask, type Asked } from './asked';
 import { createPages, type Listing, type Pages } from './entryPages';
 import { starAtOnce } from './starAtOnce';
@@ -14,6 +17,8 @@ interface Held {
   directions?: Ask<Directions>;
   lists: Map<string, Pages>;
   entries: Map<string, Ask<Entry>>;
+  /** 几条收藏的原文，照收藏的 key 存 */
+  originals: Map<string, Ask<Original>>;
 }
 
 const windows = new WeakMap<WindowShell, Held>();
@@ -21,7 +26,7 @@ const windows = new WeakMap<WindowShell, Held>();
 function heldOf(shell: WindowShell): Held {
   const found = windows.get(shell);
   if (found) return found;
-  const made: Held = { branches: new Map(), topics: new Map(), lists: new Map(), entries: new Map() };
+  const made: Held = { branches: new Map(), topics: new Map(), lists: new Map(), entries: new Map(), originals: new Map() };
   windows.set(shell, made);
   return made;
 }
@@ -67,6 +72,15 @@ function entryOf(shell: WindowShell, id: string): Ask<Entry> {
   return made;
 }
 
+function originalOf(shell: WindowShell, key: string): Ask<Original> {
+  const { originals } = heldOf(shell);
+  const found = originals.get(key);
+  if (found) return found;
+  const made = createAsk(shell, () => shell.knowledge.original(key));
+  originals.set(key, made);
+  return made;
+}
+
 /** 整棵树 */
 export function useTree(shell: WindowShell): { tree: Asked<KnowledgeTree>; again(): void } {
   const ask = treeOf(shell);
@@ -95,11 +109,16 @@ export function useKbCount(shell: WindowShell, active: boolean, path: readonly s
   return directions?.phase === 'ready' ? directions.value.directions.find((one) => one.id === id)?.entries : undefined;
 }
 
-/** 一个主题挂在哪几层下面（左栏跟着走用）；不在主题页时不去要 */
-export function useTopicPath(shell: WindowShell, id: string | undefined): readonly Ref[] | undefined {
+/** 不一定有主题的地方用（看原文的那一页、左栏）：没有主题时不去要 */
+export function useTopicIf(shell: WindowShell, id: string | undefined): Asked<Topic> | undefined {
   const ask = id ? topicOf(shell, id) : null;
-  const held = useSyncExternalStore(ask ? ask.subscribe : nothing, () => ask?.get());
-  return held?.phase === 'ready' ? held.value.path : undefined;
+  return useSyncExternalStore(ask ? ask.subscribe : nothing, () => ask?.get());
+}
+
+/** 一条收藏的原文，长在树上的几句标在字上 */
+export function useOriginal(shell: WindowShell, key: string): { original: Asked<Original>; again(): void } {
+  const ask = originalOf(shell, key);
+  return { original: useSyncExternalStore(ask.subscribe, ask.get), again: ask.again };
 }
 
 /** 一个主干、分支、下级分支的页 */
@@ -183,7 +202,9 @@ function inTree(nodes: readonly TreeNode[], id: string): string | undefined {
 
 /** 已经要来的数据里，这个号叫什么（工具栏的标题、「返回 …」用）；还没见过的回 undefined */
 export function knownName(shell: WindowShell, id: string): string | undefined {
-  const { tree, branches, topics, entries, directions } = heldOf(shell);
+  const { tree, branches, topics, entries, directions, originals } = heldOf(shell);
+  const whose = originals.get(id)?.get();
+  if (whose?.phase === 'ready') return pangu(`${whose.value.item.author || whose.value.item.title}的原文`);
   const read = entries.get(id)?.get();
   if (read?.phase === 'ready') return read.value.title;
   const named = directions?.get();

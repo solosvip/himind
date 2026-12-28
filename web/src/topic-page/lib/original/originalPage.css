@@ -1,0 +1,133 @@
+/* 看一条收藏原文的那一页：几栏、题目、左边的来源和主题页一样；中间是一张白纸，查过的话画着线，理由在旁边各挨着自己那句。 */
+
+/* 回主题页：题目上面一行，和左栏头一行小标题齐平（那一行的中线在正文顶下面 24 处） */
+.or-up {
+  display: flex; gap: var(--sp-4); align-items: center; max-width: 100%; height: var(--h-btn-sm);
+  margin: calc(var(--sp-24) - var(--h-btn-sm) / 2) 0 var(--sp-6) calc(-1 * var(--sp-8));
+  padding: 0 var(--sp-12) 0 var(--sp-8); border: 0; border-radius: var(--r-full); background: none; appearance: none;
+  font: var(--type-ui); color: var(--c-text-2); cursor: pointer;
+}
+.or-up span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.or-up:hover { background: var(--c-hover); color: var(--c-text); }
+
+/* ————— 纸 —————
+   长文照常排满一行再折：别处的 pretty 会让每行提前折、右边空一条 */
+.or-sheet {
+  margin: var(--kb-s30) 0 0; padding: var(--kb-s22) var(--kb-sheet-pad) var(--sp-24);
+  border-radius: var(--r-xs); background: var(--c-block); box-shadow: var(--sh-block);
+  font: var(--type-kb-full); color: var(--c-text); text-wrap: wrap;
+}
+.or-sheet > header { display: flex; gap: var(--sp-8); align-items: center; margin: 0 0 var(--sp-12); font: var(--type-caption); color: var(--c-text-2); }
+.or-sheet > header b { overflow: hidden; font-weight: 600; color: var(--c-text); white-space: nowrap; text-overflow: ellipsis; }
+.or-sheet > header > :nth-child(n + 3) { flex: none; }
+.or-sheet > header time { margin-right: auto; }
+.or-sheet > header .icon { color: var(--c-icon); }
+.or button:is(.or-sheet > header > button, .or-note header button) {
+  padding: 0; border: 0; border-radius: var(--r-xs); background: none; appearance: none;
+  font: var(--type-caption); color: var(--c-kb-green-text); white-space: nowrap; cursor: pointer;
+}
+.or button:is(.or-sheet > header > button, .or-note header button):hover { text-decoration: underline; text-underline-offset: 3px; }
+:is(.or-sheet > header > button, .or-note header button).part-focus:focus-visible { outline-offset: var(--sp-2); }
+
+/* 一段一块，里面一行一行 */
+.or-block, .or-gone { margin: 0 0 var(--sp-12); }
+.or-sheet > :last-child { margin-bottom: 0; }
+.or-line { margin: 0; }
+.or-line[data-kind='head'] { margin: var(--sp-8) 0 var(--sp-4); font: var(--type-body-strong); }
+.or-line[data-kind='head'][data-level='1'] { font: var(--type-title-sm); }
+.or-line[data-kind='text'][data-level] { padding-left: calc(var(--in) * 1em); }
+.or-line[data-kind='item'] { position: relative; padding-left: calc((var(--in, 0) + 1) * 1em); }
+.or-line[data-kind='item']::before {
+  content: "·"; position: absolute; width: 1em; margin-left: -1em; font-weight: 600; text-align: center; color: var(--c-text-2);
+}
+.or-block[data-quoted] { padding: var(--sp-12) var(--sp-16); border-radius: var(--r-row); background: var(--c-group); }
+.or-rule { height: 1px; margin: var(--sp-8) 0; border: 0; background: var(--c-kb-line); }
+.or-gone { color: var(--c-text-2); }
+.or-missing { display: block; margin-top: var(--sp-6); font: var(--type-caption); color: var(--c-text-2); }
+
+/* 代码：不和正文挤在一起；长的一行折下去 */
+.or-code {
+  margin: var(--sp-4) 0; padding: var(--kb-s10) var(--kb-s14); border-radius: var(--r-row); background: var(--c-kb-tpl); font: var(--type-kb-pre);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* 表：几个字的格不折行；字多的折几行，把表收进纸里。还是放不下就横着滑，那一头淡出 */
+.or-table { container-type: inline-size; margin: var(--sp-4) calc(-1 * var(--sp-8)); }
+.or-table > div { display: grid; grid-template-columns: var(--tracks); width: min-content; min-width: 100%; font: var(--type-kb-side); }
+.or-tr { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.or-tr > span { padding: var(--sp-6) var(--sp-8); white-space: nowrap; }
+.or-tr > span[data-long] { min-width: 8em; white-space: normal; }
+.or-tr > span[data-long='words'] { overflow-wrap: break-word; }
+.or-tr:not(:first-child) { box-shadow: var(--sh-line-top); }
+.or-tr[data-top] { font: var(--type-caption); color: var(--c-text-2); }
+/* 收起中间几行：那一条横跨整行，不撑宽表；表横着滑时它留在眼前 */
+.or-skip > span { grid-column: 1 / -1; contain: inline-size; }
+.or-skip .or-gap { position: sticky; left: var(--sp-8); width: min(100%, 100cqi - var(--sp-16)); margin: 0; }
+
+/* 图：小小一排，知道原文那里有图。横幅、小图标都照原来的长宽，不裁也不放大 */
+.or-shots { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: var(--sp-6) 0; }
+.or-shots > span { position: relative; overflow: hidden; border-radius: var(--r-row); box-shadow: var(--sh-outline); }
+.or-shots > [data-lost] { display: none; }
+.or-shots img { display: block; width: auto; max-width: 100%; height: auto; max-height: var(--kb-shot-h); }
+.or-shots .tw-play { width: var(--video-play-card); height: var(--video-play-card); }
+
+/* 收起来的一截 */
+.or-gap {
+  display: flex; gap: var(--sp-6); align-items: center; justify-content: center; width: 100%; height: var(--sp-32); margin: 0 0 var(--sp-12); padding: 0;
+  border: 0; border-radius: var(--r-row); background: var(--c-group); appearance: none;
+  font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); cursor: pointer;
+}
+.or-gap:hover { background: var(--c-fill); color: var(--c-text); }
+
+/* ————— 查过的话：底下画着线，说完的地方一片叶子 —————
+   三种笔：已证实是绿实线；单一来源、观点是灰点线；要当心的几种是红波浪线。
+   --pen 是字底下的线，--wash 是亮起来垫的底，--wire、--dot 是牵到理由去的线和线头 */
+.or [data-mark] {
+  --pen: 1.5px color-mix(in srgb, var(--c-kb-silk-2) 75%, transparent);
+  --wash: color-mix(in srgb, var(--c-kb-silk-2) 16%, transparent);
+  --wire: color-mix(in srgb, var(--c-kb-silk-2) 62%, transparent);
+  --dot: var(--c-kb-silk-2);
+}
+.or :is([data-mark='single'], [data-mark='opinion']) {
+  --pen: dotted 1.5px color-mix(in srgb, var(--c-kb-ink) 50%, transparent);
+  --wash: color-mix(in srgb, var(--c-kb-ink) 8%, transparent);
+  --wire: color-mix(in srgb, var(--c-kb-ink) 30%, transparent);
+  --dot: color-mix(in srgb, var(--c-kb-ink) 55%, transparent);
+}
+.or :is([data-mark='disputed'], [data-mark='wrong'], [data-mark='missing'], [data-mark='outdated']) {
+  --pen: wavy 1px color-mix(in srgb, var(--c-kb-red) 62%, transparent);
+  --wash: color-mix(in srgb, var(--c-kb-red) 10%, transparent);
+  --wire: color-mix(in srgb, var(--c-kb-red) 50%, transparent);
+  --dot: var(--c-kb-red);
+}
+.or-bit {
+  border-radius: var(--r-xs); text-decoration: underline var(--pen); text-underline-offset: 6px; cursor: pointer;
+  transition: background-color var(--dur-fast);
+}
+.or :is(.or-table, .or-code) .or-bit { text-underline-offset: 4px; } /* 行挤一点，线离字近一点，不压到下一行 */
+.or-bit[data-flat~='left'] { border-start-start-radius: 0; border-end-start-radius: 0; }
+.or-bit[data-flat~='right'] { border-start-end-radius: 0; border-end-end-radius: 0; }
+.or-bit:is([data-on], [data-hot]) { background: var(--wash); }
+.tp-mark:is([data-mark='missing'], [data-mark='outdated']) { color: var(--c-kb-red); }
+
+.or-line .tp-nb[data-spaced] .tp-mkb:last-child { margin-right: var(--sp-2); } /* 后面的字自己带着一个空格 */
+
+/* ————— 旁边的理由：各排多高由 drawOriginal.ts 摆 ————— */
+.tp .or-notes { top: 0; }
+.or-notes .or-note { position: absolute; left: 0; right: 0; }
+.or-note { font: var(--type-kb-side); text-align: left; cursor: pointer; }
+.or-note header { display: flex; gap: var(--kb-s7); align-items: center; height: var(--kb-head); }
+.or-note header b { flex: none; font-weight: 600; }
+.or-note header button { overflow: hidden; min-width: 0; margin-left: auto; text-overflow: ellipsis; }
+.or-note p { margin: 0; }
+.or-note[data-mark='confirmed'][data-on] header b { color: var(--c-kb-green-text); }
+.or-note:is([data-mark='disputed'], [data-mark='wrong'], [data-mark='missing'], [data-mark='outdated']) header b { color: var(--c-kb-red); }
+.or-note .tp-from { display: flex; gap: var(--sp-6); width: auto; max-width: 100%; height: auto; margin-top: var(--sp-2); color: var(--c-text-2); }
+/* 只剩一栏：理由排在那一段底下 */
+.or-sheet .or-note { margin: 0 0 var(--sp-16); padding: var(--sp-8) var(--sp-12) var(--kb-s10); border-radius: var(--r-side); background: var(--c-group); }
+
+/* 牵过去的线：平时淡，点着、指着的那根深一点、粗一点 */
+.or-wires { height: 100%; }
+.or-wires path { stroke: var(--wire); stroke-width: 1; }
+.or-wires circle { fill: var(--dot); }
+.or-wires g:is([data-on], [data-hot]) path { stroke-width: 1.8; }
