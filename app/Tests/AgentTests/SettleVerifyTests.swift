@@ -8,7 +8,7 @@ import Testing
 
     static func source(_ item: String, _ author: String, _ text: String, stake: String? = nil, local: Bool = false) -> SettleSource {
         .init(item: item, title: "\(author)的冲煮笔记", author: author, day: "2026-11-02", text: text, quotes: [text], from: .lived,
-              url: "https://example.org/notes/\(item.dropFirst(2))", stake: stake, local: local)
+              url: "https://example.org/notes/\(item.dropFirst(2))", stake: stake, local: local, said: "c\(item.dropFirst(2))")
     }
 
     static let claims: [VerifyQuestion.Claim] = [
@@ -30,15 +30,17 @@ import Testing
         S2
         记号：已证实
         为什么：官网的价目页就是这个价
-        查过：https://example.org/shop｜「滤杯（一只）129 元」
+        查过：出处｜滤杯官网｜https://example.org/shop｜「滤杯（一只）129 元」
         S3
         记号：有误
         为什么：说明书写的是三十到四十秒
-        查过：https://example.org/manual｜「Bloom for 30 to 40 seconds」｜闷蒸三十到四十秒
+        查过：出处｜冲煮说明书｜https://example.org/manual｜「Bloom for 30 to 40 seconds」｜闷蒸三十到四十秒
+        原来那句：C4 有误｜说要一分钟，说明书写的是三四十秒
         改成：闷蒸三十到四十秒就够
         """
-    static let shop = VerifyAnswer.Page(url: "https://example.org/shop", quote: "滤杯（一只）129 元")
-    static let manual = VerifyAnswer.Page(url: "https://example.org/manual", quote: "Bloom for 30 to 40 seconds", says: "闷蒸三十到四十秒")
+    static let shop = VerifyAnswer.Page(url: "https://example.org/shop", quote: "滤杯（一只）129 元", role: .origin, name: "滤杯官网")
+    static let manual = VerifyAnswer.Page(url: "https://example.org/manual", quote: "Bloom for 30 to 40 seconds", says: "闷蒸三十到四十秒", role: .origin,
+                                          name: "冲煮说明书")
 
     private static func read(_ answer: String, _ found: [VerifyAnswer.Page: VerifyReader.Found] = [shop: .there, manual: .there]) -> VerifyReader {
         .init(.read(answer), for: question, codes: question.codes, found: found, today: today)
@@ -54,12 +56,31 @@ import Testing
             今天是 2026-12-23。
 
             S1 这款滤杯卖 129 元［数据］
-            　撑着它的：《小满的冲煮笔记》，小满，2026-11-02，亲历，https://example.org/notes/3：「滤杯 129 元」。利害关系：滤杯是自己店里卖的
+            　C1 撑着它的：《小满的冲煮笔记》，小满，2026-11-02，亲历，https://example.org/notes/3：「滤杯 129 元」。利害关系：滤杯是自己店里卖的
             　别处提到的：《滤杯怎么挑》，周末烘豆，2026-10-01，https://example.org/pick：「一只 一百出头」
             S2 闷蒸要够一分钟［事实］
-            　撑着它的：《老周的冲煮笔记》，老周，2026-11-02，亲历，https://example.org/notes/4：「闷蒸一分钟再倒」
-            　反着说的：《小林的冲煮笔记》，小林，2026-11-02，亲历，https://example.org/notes/5：「闷蒸三十秒就够」
+            　C2 撑着它的：《老周的冲煮笔记》，老周，2026-11-02，亲历，https://example.org/notes/4：「闷蒸一分钟再倒」
+            　C3 反着说的：《小林的冲煮笔记》，小林，2026-11-02，亲历，https://example.org/notes/5：「闷蒸三十秒就够」
             """)
+    }
+
+    @Test("材料：上回查出来原来那句差在哪，跟在那一处后面；要写总评的列在末尾，带着前几问定好的几句") func materialMore() {
+        var claim = Self.claims[2]
+        (claim.supports[0].fault, claim.supports[0].note) = (.outdated, "现在的说明书改成\n三十秒了")
+        var question = VerifyQuestion([claim], online: true, today: Self.today)
+        #expect(!question.material.contains("总评"))
+        question.review = .init(head: "《老周的冲煮笔记》，老周", settled: ["先冲湿滤纸［已证实］", "水温要 88 度［有误］有误：说反了"])
+        #expect(question.material.hasSuffix("""
+            　C1 撑着它的：《老周的冲煮笔记》，老周，2026-11-02，亲历，https://example.org/notes/4：「闷蒸一分钟再倒」。上回查证：已过时，现在的说明书改成 三十秒了
+            　C2 反着说的：《小林的冲煮笔记》，小林，2026-11-02，亲历，https://example.org/notes/5：「闷蒸三十秒就够」
+
+            # 总评
+            要写总评的这条收藏：《老周的冲煮笔记》，老周
+            这条收藏里前面定好的几句：
+            - 先冲湿滤纸［已证实］
+            - 水温要 88 度［有误］有误：说反了
+            """), "\(question.material)")
+        #expect(question.numbers.spoken("C1 没说清，S1 也是") == "「老周那条」没说清，「闷蒸要够一分钟」也是")
     }
 
     @Test("用户自己的文件撑着的单独问、不开上网，不写它的网址；能上网的那一问里没有他文件里的字；一问最多六句") func split() {
@@ -72,15 +93,16 @@ import Testing
 
     // MARK: - 读回话
 
-    @Test("写得好的那份：三句各是什么记号、为什么、查过哪一页的哪一句、改成什么") func good() {
+    @Test("写得好的那份：三句各是什么记号、为什么、查过哪一处的哪一页哪一句、原来那句差在哪、改成什么") func good() {
         let read = Self.read(Self.answer)
         #expect(read.must.isEmpty && read.lost.isEmpty && read.unchecked.isEmpty, "\(read.must) \(read.lost)")
         #expect(read.better.isEmpty, "\(read.better)")
         #expect(read.verdicts["S1"] == .init(mark: .confirmed, why: "两个互不相干的人都试出来了"))
         #expect(read.verdicts["S2"] == .init(mark: .confirmed, why: "官网的价目页就是这个价", checked: [
-            .init(url: "https://example.org/shop", says: "滤杯（一只）129 元", quote: "滤杯（一只）129 元", on: Self.today)]))
+            .init(url: "https://example.org/shop", says: "滤杯（一只）129 元", quote: "滤杯（一只）129 元", on: Self.today, role: .origin, name: "滤杯官网")]))
         #expect(read.verdicts["S3"] == .init(mark: .wrong, why: "说明书写的是三十到四十秒", text: "闷蒸三十到四十秒就够", checked: [
-            .init(url: "https://example.org/manual", says: "闷蒸三十到四十秒", quote: "Bloom for 30 to 40 seconds", on: Self.today)]))
+            .init(url: "https://example.org/manual", says: "闷蒸三十到四十秒", quote: "Bloom for 30 to 40 seconds", on: Self.today, role: .origin, name: "冲煮说明书"),
+        ], remarks: [.init(said: "c4", fault: .wrong, note: "说要一分钟，说明书写的是三四十秒")]))
     }
 
     @Test("写法松一点也认得：加粗、半角冒号、号后面又抄一遍那句话、几个网址写在一个「查过」下面、MD 链接、原话里自己有引号和竖线") func loose() {
@@ -97,18 +119,28 @@ import Testing
             查过：
             - [价目页](https://example.org/shop_(new)) ｜“滤杯（一只）129 元”｜一只卖 129 元
             - <https://example.org/manual?a=1>|"Bloom | 30 to 40 seconds"
-            查过：https://example.org/faq｜「他说「先别急」，等一会儿」｜先等一会儿
+            查过：第三方：某某论坛｜https://example.org/faq｜「他说「先别急」，等一会儿」｜先等一会儿
+            查过：〔原始出处〕｜〔说明书〕｜https://example.org/manual｜「先别急着倒水」
             查过：官网上写着 129 元
+            原来那句：
+            - C3 有遗漏：没说是一只的价
+            - 〔C4〕、C5 〔已过时〕｜〔现在 139 元〕
+            原来那句：C9 和官网的对得上
+            原来那句：写得不清楚
+            总评：**〔大体可信〕**｜价钱照官网的算
             ```
             """)
         let one = read.lines["S1"], two = read.lines["S2"]
         #expect(read.lines.count == 2 && one?.mark == .confirmed && one?.why == "两个人都试出来了" && one?.pages == [] && one?.garbled == [] && one?.text == nil)
         #expect(two?.mark == .unchecked && two?.why == "没有上网的工具" && two?.garbled == ["官网上写着 129 元"])
         #expect(two?.pages == [
-            .init(url: "https://example.org/shop_(new)", quote: "滤杯（一只）129 元", says: "一只卖 129 元"),
+            .init(url: "https://example.org/shop_(new)", quote: "滤杯（一只）129 元", says: "一只卖 129 元", name: "价目页"),
             .init(url: "https://example.org/manual?a=1", quote: "Bloom | 30 to 40 seconds"),
-            .init(url: "https://example.org/faq", quote: "他说「先别急」，等一会儿", says: "先等一会儿"),
+            .init(url: "https://example.org/faq", quote: "他说「先别急」，等一会儿", says: "先等一会儿", role: .third, name: "某某论坛"),
+            .init(url: "https://example.org/manual", quote: "先别急着倒水", role: .origin, name: "说明书"),
         ])
+        #expect(two?.remarks == [.init(places: ["C3"], fault: .missing, note: "没说是一只的价"), .init(places: ["C4", "C5"], fault: .outdated, note: "现在 139 元")])
+        #expect(two?.blurred == ["写得不清楚"] && read.review == .init(text: "大体可信", why: "价钱照官网的算"))
         #expect(read.raw(["S1"]).hasPrefix("S1\n记号:** 已证实"), "退回去时带着它自己写的那一段")
     }
 
@@ -118,8 +150,8 @@ import Testing
         (answer.swapping("记号：有误\n", ""), "S3", "没写「记号」"),
         (answer.swapping("为什么：说明书写的是三十到四十秒\n", ""), "S3", "没写「为什么」"),
         (answer.swapping("改成：闷蒸三十到四十秒就够", ""), "S3", "要写「改成」"),
-        (answer.swapping("查过：https://example.org/shop｜「滤杯（一只）129 元」\n", ""), "S2", "没有核得到的网页"),
-        (answer.swapping("查过：https://example.org/manual｜「Bloom for 30 to 40 seconds」｜闷蒸三十到四十秒\n", ""), "S3", "要有一个写得不一样的原始出处"),
+        (answer.swapping("查过：出处｜滤杯官网｜https://example.org/shop｜「滤杯（一只）129 元」\n", ""), "S2", "没有核得到的网页"),
+        (answer.swapping("查过：出处｜冲煮说明书｜https://example.org/manual｜「Bloom for 30 to 40 seconds」｜闷蒸三十到四十秒\n", ""), "S3", "要有一个写得不一样的原始出处"),
         (answer.swapping("记号：已证实\n为什么：两个", "记号：有争议\n为什么：两个"), "S1", "另一边是谁说的没写"),
         (answer.swapping("记号：已证实\n为什么：官网", "记号：没查\n为什么：官网"), "S2", "写了没查，又给了查过的网页"),
     ] as [(String, String, String)]) func refused(answer: String, code: String, said: String) {
@@ -128,12 +160,55 @@ import Testing
         #expect(read.verdicts[code] == nil && read.verdicts.count == 2 && read.again.codes == [code])
     }
 
-    @Test("已证实的几种凭据：两个人都说；自己卖的东西自己夸不算；收藏本身就是原始出处的算，「没找到原始出处」不算") func evidence() {
+    @Test("已证实的凭据：两个互不相干的人、别处的出处、别人试过的都算；自己夸自己不算，光说一句「它就是原始出处」也不算") func evidence() {
         let bare = "S2\n记号：已证实\n为什么："
-        #expect(Self.read(bare + "店家自己的价目，就是原始出处").must["S2"] == nil)
-        #expect(Self.read(bare + "没有找到原始出处，但应该没错").must["S2"]?.isEmpty == false)
+        #expect(Self.read(Self.answer).must.isEmpty, "S1 两个人都说，S2 查到官网")
+        #expect(Self.read(bare + "店家自己的价目，就是原始出处").must["S2"]?.first?.contains("没有核得到的网页") == true)
         #expect(Self.read(bare + "小满自己说的").must["S2"]?.isEmpty == false)
         #expect(Self.read("S3\n记号：有争议\n为什么：两边都有人试过").must["S3"] == nil, "收藏里就有反着说的")
+    }
+
+    /// 一句话只有一条收藏撑着，查过的就写它自己那一页
+    private static func ownPage(_ item: String, _ elsewhere: [VerifyQuestion.Elsewhere] = [], page: String = "https://example.org/notes/1",
+                                role: String = "出处｜小林的发布帖") -> [String]? {
+        var said = source("x/1", "小林", "这只壶十秒就能烧开")
+        said.item = item
+        let claim = VerifyQuestion.Claim(key: .fresh(0), text: "这只壶十秒就能烧开", kind: .data, supports: [said], elsewhere: elsewhere)
+        let question = VerifyQuestion([claim], online: true, today: today)
+        let answer = VerifyAnswer.read("S1\n记号：已证实\n为什么：他自己量的\n查过：\(role)｜\(page)｜「这只壶十秒就能烧开」")
+        let found = Dictionary(uniqueKeysWithValues: answer.lines["S1"]!.pages.map { ($0, VerifyReader.Found.there) })
+        return VerifyReader(answer, for: question, codes: ["S1"], found: found, today: today).must["S1"]
+    }
+
+    @Test("作者讲自己的东西：拿他自己发的那条作证，标不成已证实，退回去；收藏的就是官网、代码仓库的可以；同一个人的另一条也不算") func ownWord() {
+        for post in ["x/1", "xhs/1", "douyin/1", "wechat/1", "reddit/1", "youtube/1", "bili/1", "ins/1"] {
+            #expect(Self.ownPage(post)?.first?.contains("只有这么说的人自己发的那条") == true, "\(post)")
+        }
+        #expect(Self.ownPage("web/1") == nil && Self.ownPage("github/1") == nil)
+        #expect(Self.ownPage("x/1", role: "第三方｜小林的发布帖")?.isEmpty == false, "写成第三方也一样")
+        func other(_ author: String, _ item: String = "x/2") -> [VerifyQuestion.Elsewhere] {
+            [.init(item: item, title: "又说一回", author: author, day: "2026-11-03", url: "https://example.org/notes/2", text: "这只壶十秒就能烧开")]
+        }
+        #expect(Self.ownPage("x/1", other("小林"), page: "https://example.org/notes/2")?.isEmpty == false)
+        #expect(Self.ownPage("x/1", other("阿木"), page: "https://example.org/notes/2", role: "第三方｜阿木试过") == nil)
+        #expect(Self.ownPage("x/1", other("小林", "web/2"), page: "https://example.org/notes/2") == nil, "他的官网，也收藏过")
+    }
+
+    @Test("原来那句差在哪：写的号不在这一句下面、没照样子写的退一回；标了有误没说是哪处错的，只有一处就是它；上回记着、这回没再说的去掉") func remarks() {
+        let line = "原来那句：C4 有误｜说要一分钟，说明书写的是三四十秒"
+        #expect(Self.read(Self.answer.swapping(line, "原来那句：C1 有误｜说错了")).lost["S3"] == ["「原来那句」写的 C1 不在这一句下面"])
+        #expect(Self.read(Self.answer.swapping(line, "原来那句：说错了")).lost["S3"]?.first?.contains("要照「C1 有遗漏｜差在哪」写") == true)
+        let both = Self.read(Self.answer.swapping(line, "原来那句：C4 有误｜说错了\n原来那句：C5 有遗漏｜S3 那句没说是哪种豆子"))
+        #expect(both.verdicts["S3"]?.remarks == [.init(said: "c4", fault: .wrong, note: "说错了"),
+                                                 .init(said: "c5", fault: .missing, note: "「闷蒸要够一分钟」那句没说是哪种豆子")])
+        let silent = Self.read(Self.answer.swapping(line + "\n", ""))
+        #expect(silent.verdicts["S3"]?.remarks == [.init(said: "c4", fault: .wrong, note: "说明书写的是三十到四十秒")] && silent.better["S3"]?.isEmpty == false)
+
+        var old = Self.claims[2]
+        (old.supports[0].fault, old.supports[0].note) = (.missing, "没说是哪种豆子")
+        let question = VerifyQuestion([old], online: true, today: Self.today)
+        let read = VerifyReader(.read("S1\n记号：有争议\n为什么：两边都有人试过"), for: question, codes: ["S1"], found: [:], today: Self.today)
+        #expect(read.verdicts["S1"]?.remarks == [.init(said: "c4")])
     }
 
     @Test("一处都没核到的退回去，说清是没有这句话、打不开，还是太短；有一处核到就够；剩下的凭据够的，核不到也收") func lost() {
@@ -141,8 +216,8 @@ import Testing
         #expect(missing.lost["S2"]?.first?.contains("https://example.org/shop 那一页上没有「滤杯（一只）129 元」") == true && missing.verdicts["S2"] == nil)
         #expect(Self.read(Self.answer, [Self.manual: .there]).lost["S2"]?.first?.contains("打不开") == true)
         #expect(Self.read(Self.answer.swapping("滤杯（一只）129 元」", "129」")).lost["S2"]?.first?.contains("太短") == true)
-        let two = Self.answer.replacingOccurrences(of: "查过：https://example.org/shop",
-                                                   with: "查过：https://example.org/old｜「旧的价钱 99 元」\n查过：https://example.org/shop")
+        let two = Self.answer.replacingOccurrences(of: "查过：出处｜滤杯官网｜https://example.org/shop",
+                                                   with: "查过：https://example.org/old｜「旧的价钱 99 元」\n查过：出处｜滤杯官网｜https://example.org/shop")
         let kept = Self.read(two)
         #expect(kept.lost.isEmpty && kept.verdicts["S2"]?.checked.map(\.url) == ["https://example.org/shop"])
         let enough = Self.read(Self.answer.swapping("试出来了\n", "试出来了\n查过：https://example.org/old｜「水温要高一点」\n"))
@@ -151,10 +226,14 @@ import Testing
 
     @Test("话里露的号换成那一句；「改成」和原来一样的不算改；太长、写了「他」、外文没说意思的，不为它单独退") func wording() {
         let long = "他和 S3 的老周都试过，水温一提上去，酸味马上就轻了，前前后后一共冲了二十来杯，换了三种豆子，换了两个磨豆机，结果都一样，没有一杯是例外的"
+        var foreign = Self.manual
+        foreign.says = ""
         let read = Self.read(Self.answer.swapping("两个互不相干的人都试出来了", long + "\n改成：水温从88度提到92度，酸味会轻。")
-            .swapping("」｜闷蒸三十到四十秒", "」"), [Self.shop: .there, .init(url: Self.manual.url, quote: Self.manual.quote): .there])
+            .swapping("」｜闷蒸三十到四十秒", "」"), [Self.shop: .there, foreign: .there])
         #expect(read.verdicts["S1"]?.why.hasPrefix("他和「闷蒸要够一分钟」的老周都试过") == true && read.verdicts["S1"]?.text == nil)
-        #expect(read.again.codes.isEmpty && read.better["S1"]?.count == 2 && read.better["S3"]?.first?.contains("是外文") == true, "\(read.better)")
+        #expect(read.again.codes.isEmpty && read.better["S1"]?.count == 3 && read.better["S3"]?.first?.contains("是外文") == true, "\(read.better)")
+        let bare = Self.read(Self.answer.swapping("出处｜滤杯官网｜", ""), [.init(url: Self.shop.url, quote: Self.shop.quote): .there, Self.manual: .there])
+        #expect(bare.again.codes.isEmpty && bare.better["S2"]?.first?.contains("是「出处」还是「第三方」") == true, "没写是哪种的也收")
     }
 
     // MARK: - 网页上有没有那句话
@@ -272,7 +351,7 @@ import Testing
             S2
             记号：单一来源
             为什么：只有店家自己写
-            查过：https://www.example.org/notes/3/｜「滤杯 129 元」
+            查过：出处｜小满那条｜https://www.example.org/notes/3/｜「滤杯 129 元」
             S3
             记号：有争议
             为什么：两边都有人试过

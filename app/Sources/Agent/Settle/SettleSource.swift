@@ -22,6 +22,11 @@ struct SettleSource: Sendable, Equatable {
     var stake: String?
     /// 用户拖进来的文件：里头可能是他自己的稿子、合同，不带着它的字上网
     var local = false
+    /// 条目里那一句的号
+    var said = ""
+    /// 上回查出来，这句差在哪
+    var fault: Knowledge.Fault?
+    var note: String?
 
     /// 算谁说的
     var voice: String { KnowledgeStore.voice(from, who, author: author, item: item) }
@@ -34,6 +39,9 @@ struct SettleSource: Sendable, Equatable {
 
     /// 自己夸自己的不算数
     var fair: Bool { stake?.isEmpty ?? true }
+
+    /// 发在谁都能发的地方的一条（推特、小红书……，不是网页、代码仓库、文件）：它自己的网址，证明不了它说得对
+    static func isPost(_ item: String) -> Bool { !["web", "github", "file", "video", "image"].contains(item.prefix { $0 != "/" }) }
 
     /// 《三杯都酸？先看水温》，小林，2026-11-02，亲历，https://……：「88 度全酸」。利害关系：……
     var line: String {

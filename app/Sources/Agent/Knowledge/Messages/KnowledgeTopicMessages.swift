@@ -23,6 +23,8 @@ extension Knowledge {
         var sources: [Item]
         /// 几处来源，数的是几个人：同一个人写的几条算一处，几条转的是同一处也算一处
         var voices: Int
+        /// 其中查证过的，各能信多少
+        var verdicts: [Verdict]?
         var claims: [Claim]
         var paragraphs: [Paragraph]
         var gaps: [Gap]
@@ -77,6 +79,9 @@ extension Knowledge {
         /// 利害关系
         var stake: String?
         var quotes: [Quote]
+        /// 查证下来，他这句差在哪；对得上的、没查过的没有
+        var fault: Fault?
+        var note: String?
         /// 用户把这个条目移出知识库了
         var removed: Bool?
     }

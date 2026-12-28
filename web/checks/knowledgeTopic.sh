@@ -61,8 +61,26 @@ check "有误那句的绿底只垫字、不铺满整行（防：牵线只剩一�
 check "左边来源的图标对在一条线上，查证的网站也有图标（防：名字参差不齐）" \
   "(() => { const xs = [...document.querySelectorAll('.tp-src li .tp-from > span:not(.icon)')].map((el) => Math.round(el.getBoundingClientRect().left));
      return new Set(xs).size === 1 && document.querySelectorAll('.tp-src li[data-site] .icon').length > 0; })()"
-check "左边写着几条收藏，列的就是那么多条（防：数和名单对不上）" \
-  "document.querySelector('.tp-src h4').textContent === '来自 ' + document.querySelectorAll('.tp-src ol:first-of-type li').length + ' 条收藏'"
+check "左边先收藏、再原始出处和第三方，每组写着几条就列着几条（防：数和名单对不上、出处和别人测的混在一起）" \
+  "(() => { const heads = [...document.querySelectorAll('.tp-src h4')], says = heads.map((h) => h.textContent);
+     const many = (h) => h.nextElementSibling.children.length;
+     return says[0] === '来自 ' + many(heads[0]) + ' 条收藏' && heads.slice(1).every((h) => h.textContent.endsWith(' ' + many(h) + ' 处'))
+       && says.slice(1, 3).map((one) => one.split(' ')[0]).join() === '原始出处,第三方'; })()"
+# 点开有误那一句：它查过两处网页，原话也写着差在哪
+ab eval "document.querySelector('.tp-wrong button').click()" >/dev/null
+expect "一句的依据：先为什么这么标，再是查过的几处，最后是收藏里的原话（防：先看到一堆原话，不知道能不能信）" \
+  "(() => { const says = ['.tp-why', 'ul', 'blockquote'].map((at) => document.querySelector('.tp-proof ' + at));
+     return says.every(Boolean) && says.every((el, i) => !i || !!(says[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)); })()"
+check "查过的每一处写着叫什么、是原始出处还是第三方，左边那几处跟着亮（防：只看见一串网址，不知道谁说的）" \
+  "(() => { const words = (el) => [...el.querySelectorAll('span:not(.icon), time')].map((one) => one.textContent).join(' ');
+     const rows = [...document.querySelectorAll('.tp-proof ul .tp-from')].map(words);
+     const lit = [...document.querySelectorAll('.tp-src li[data-site][data-on]')].map((el) => el.textContent);
+     return rows.join() === '冲煮说明书 原始出处,咖啡论坛 第三方' && lit.join() === '冲煮说明书,咖啡论坛'; })()"
+check "收藏里那句原话下面写着差在哪（防：只说这一句有误，不说原文哪儿不对）" \
+  "document.querySelector('.tp-fault')?.previousElementSibling?.tagName === 'P' && document.querySelector('.tp-fault').textContent === '有误说要一分钟，说明书写的是三四十秒'"
+ab eval "document.querySelector('.tp-src li[data-site] button').click()" >/dev/null
+check "点左边的原始出处，浏览器里开的就是查证时看的那一页（防：点了没反应、开错一页）" \
+  "window.__fakeShell.sent.filter((one) => one.type === 'open').at(-1)?.url === 'https://example.org/brewing/bloom' && !!document.querySelector('.tp-art')"
 ab eval "(() => { const s = document.querySelector('.tp-scroll'); s.scrollTop = 120; window.__top = s.scrollTop; })()" >/dev/null
 ab eval "document.querySelector('.tp-src li button.tp-from').click()" >/dev/null
 expect "点左边的来源：去那条收藏，打开它（防：看得到出处、点不进去）" \

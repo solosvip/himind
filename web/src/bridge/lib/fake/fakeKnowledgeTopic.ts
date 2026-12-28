@@ -56,7 +56,10 @@ interface Said {
   why: string;
   /** 哪几个来源（下标）、各自的原话；against 是那一处说的相反 */
   by: [number, string, boolean?][];
-  checked?: [string, string][];
+  /** 网址、那一页怎么说的、是哪种、叫什么。以前查的没有后两样 */
+  checked?: [string, string, ('origin' | 'third')?, string?][];
+  /** 哪个来源（下标）的那句原话差在哪 */
+  faults?: Record<number, ['missing' | 'wrong' | 'outdated', string]>;
   unused?: string;
 }
 
@@ -64,7 +67,7 @@ export const SAID: readonly Said[] = [
   {
     id: 'sk3m7qz0001', facet: 0, kind: '做法', text: '发酸先把豆子磨细一点', mark: 'confirmed', why: '两条收藏都这么说，冲煮协会的说明也是这个道理',
     by: [[0, '酸就先磨细一格，别的先别动'], [2, '两分钟就滴完的，磨细一点再来']],
-    checked: [['https://example.org/brewing/extraction', '磨得越细，水带出来的东西越多']],
+    checked: [['https://example.org/brewing/extraction', '磨得越细，水带出来的东西越多', 'third', '冲煮协会']],
   },
   {
     id: 'sk3m7qz0002', facet: 0, kind: '做法', text: '一次只动一样，冲一杯尝一杯', mark: 'single', why: '只有一条收藏这么说，没找到别的出处',
@@ -72,7 +75,7 @@ export const SAID: readonly Said[] = [
   },
   {
     id: 'sk3m7qz0003', facet: 1, kind: '数据', text: '浅烘的豆子，水温到九十二度以上才不酸', mark: 'confirmed', why: '作者拿十二杯对着喝过；另一家的说明写的是九十到九十六度',
-    by: [[1, '浅烘我都用九十二度往上，低了就是一股生酸']],
+    by: [[1, '浅烘我都用九十二度往上，低了就是一股生酸']], faults: { 1: ['missing', '只试了浅烘的豆子，深烘的没试'] },
     checked: [['https://example.org/brewing/temperature', '常见建议水温在九十到九十六度之间']],
   },
   {
@@ -85,8 +88,11 @@ export const SAID: readonly Said[] = [
   },
   {
     id: 'sk3m7qz0006', facet: 1, kind: '事实', text: '闷蒸要够一分钟，香气才出得来', mark: 'wrong', why: '查到的两处说明都写三十到四十秒就够，一分钟容易过度萃取',
-    by: [[2, '闷蒸一分钟再往下倒']],
-    checked: [['https://example.org/brewing/bloom', '闷蒸三十到四十秒']],
+    by: [[2, '闷蒸一分钟再往下倒']], faults: { 2: ['wrong', '说要一分钟，说明书写的是三四十秒'] },
+    checked: [
+      ['https://example.org/brewing/bloom', '闷蒸三十到四十秒', 'origin', '冲煮说明书'],
+      ['https://example.org/forum/bloom', '试了十来回，三十秒和一分钟喝不出差别', 'third', '咖啡论坛'],
+    ],
   },
   {
     id: 'sk3m7qz0007', facet: 3, kind: '观点', text: '浅烘本来就该带点酸', mark: 'opinion', why: '这是喜好，不是能查证的事',
@@ -131,9 +137,10 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
         relation: against ? 'against' : 'same',
         text: said.text,
         quotes: [quoteShown(quote, nth, items.find((item) => item.id === sources[i]!.id))],
+        ...(said.faults?.[i] ? { fault: said.faults[i][0], note: said.faults[i][1] } : {}),
         ...(against && quotesAsked() === 'old' ? { removed: true } : {}),
       })),
-    checked: (said.checked ?? []).map(([url, says]) => ({ url, says, on: '2026-12-20' })),
+    checked: (said.checked ?? []).map(([url, says, role, name]) => ({ url, says, on: '2026-12-20', ...(role ? { role, name } : {}) })),
     edited_fields: [],
     ...(said.unused ? { unused: said.unused } : {}),
   }));

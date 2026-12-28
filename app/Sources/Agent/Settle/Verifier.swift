@@ -19,6 +19,8 @@ struct Verifier: Sendable {
     struct Result: Sendable {
         /// 查出结果的；不在里头的，树上的老句子不动
         var verdicts: [VerifyQuestion.Key: SettlePlan.Verdict] = [:]
+        /// 这条收藏的总评；没让它写的、没写的没有
+        var review: VerifyAnswer.Review?
         var model = ""
         var searched: [String] = []
     }
@@ -32,7 +34,7 @@ struct Verifier: Sendable {
         var result = Result()
         let first = try await ask(SettleText.question(SettleGuides.verify, question.material), question.online)
         let answer = VerifyAnswer.read(first.text), read = await check(answer, question, question.codes, [first])
-        var done = question.codes.map { ($0, read) }
+        var done = question.codes.map { ($0, read) }, review = answer.review
         (result.model, result.searched) = (first.model, first.searched)
 
         let again = read.again
@@ -40,16 +42,20 @@ struct Verifier: Sendable {
             // 只退那几句：别的已经对了，重写一遍反而会变
             let raw = answer.raw(again.codes), ask = "这几句不对：\n" + again.troubles.map { "- " + $0 }.joined(separator: "\n")
                 + "\n\n照上面的说明改好，只交这几句：\(again.codes.joined(separator: "、"))。别的句子、别的话都不写。"
+                + (question.review == nil ? "" : "最后照改好的重写一行「总评」。")
             let second = try await self.ask(SettleText.question(SettleGuides.verify, question.material,
                                                                 again: .init(answer: raw.isEmpty ? first.text : raw, ask: ask)), question.online)
-            let better = await check(VerifyAnswer.read(second.text), question, again.codes, [first, second])
+            let fixed = VerifyAnswer.read(second.text), better = await check(fixed, question, again.codes, [first, second])
             done = question.codes.map { ($0, again.codes.contains($0) ? better : read) }
+            review = fixed.review ?? review
             result.searched += second.searched
         }
         for (code, read) in done {
             guard let claim = question.claim(code) else { continue }
             result.verdicts[claim.key] = read.verdicts[code] ?? Self.fallback(claim, read.unchecked.contains(code) ? "未上网查证" : "未找到可核实的出处")
         }
+        func shown(_ text: String) -> String { KnowledgeWording.ended(question.numbers.spoken(text, source: question.source)) }
+        if question.review != nil { result.review = review.map { .init(text: shown($0.text), why: shown($0.why)) } }
         return result
     }
 

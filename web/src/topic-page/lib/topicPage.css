@@ -31,6 +31,11 @@
 .tp-src li[data-site] .tp-from { color: var(--c-text-2); }
 .tp-src li[data-on][data-site] .tp-from { color: var(--c-kb-green-text); }
 .tp-src-below { margin: var(--sp-24) 0 0; font: var(--type-caption); color: var(--c-text-2); text-align: left; }
+/* 排在正文前面时横着排，不占满一屏 */
+.tp-src-below ol { display: flex; flex-wrap: wrap; gap: 0 var(--sp-20); }
+.tp-src-below .tp-from { width: auto; }
+/* 网站后面没有日期：不给它留那一格，两个之间的空和收藏那一排一样宽 */
+.tp-src-below li[data-site] .tp-from { grid-template-columns: var(--kb-src-icon) minmax(0, 1fr); }
 
 /* 一处来源：图标一格、名字、日期 */
 .tp-from {
@@ -174,6 +179,8 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp[data-columns='3'][data-fit='tight'] .tp-proof { left: auto; right: var(--sp-20); width: var(--kb-proof-mid); }
 .tp[data-columns='2'] .tp-proof { position: absolute; right: var(--sp-24); width: var(--kb-proof-mid); }
 .tp[data-columns='1'] .tp-proof { margin: 0 0 var(--sp-24); padding: var(--sp-16); border-radius: var(--r-side); background: var(--c-group); }
+/* 有误那一组底下有一根线，依据那一块离开它一点 */
+.tp[data-columns='1'] .tp-wrong + .tp-proof { margin-top: var(--sp-16); }
 .tp-proof header { display: flex; gap: var(--kb-s7); align-items: center; height: var(--kb-head); }
 .tp-proof header b { font-weight: 600; }
 .tp-proof header span { color: var(--c-text-2); }
@@ -199,6 +206,9 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp[data-fit='wide'] .tp-proof blockquote p { font: var(--type-kb-quote); }
 .tp-proof blockquote p small { display: block; font: var(--type-caption); color: var(--c-text-2); }
 .tp-proof blockquote p.tp-stake { font: var(--type-caption); color: var(--c-kb-red); }
+/* 查证下来，原来那句差在哪：贴着那句原话 */
+.tp-proof blockquote p.tp-fault { margin-top: calc(-1 * var(--sp-4)); font: var(--type-kb-side); color: var(--c-text); }
+.tp-fault b { margin-right: var(--sp-6); font-weight: 600; color: var(--c-kb-red); }
 .tp-why { margin: 0; }
 .tp-proof ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--kb-s14); }
 .tp-proof ul p { margin: 0; }

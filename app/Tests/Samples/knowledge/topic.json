@@ -106,6 +106,20 @@
     }
   ],
   "voices": 4,
+  "verdicts": [
+    {
+      "item": "youtube/sample00001",
+      "entry": "e0000000002",
+      "text": "大体可信",
+      "why": "水温要够这一条照着做没问题；九十六度会不会发苦，各人喝着不一样。"
+    },
+    {
+      "item": "xhs/6900000000000000000000a1",
+      "entry": "e0000000003",
+      "text": "别照做",
+      "why": "加盐去不了酸，只会咸。"
+    }
+  ],
   "edited_fields": [
     "name"
   ],
@@ -156,7 +170,9 @@
         {
           "url": "https://example.org/brewing/extraction",
           "says": "磨得越细，水带出来的东西越多",
-          "on": "2026-12-20"
+          "on": "2026-12-20",
+          "role": "third",
+          "name": "冲煮协会"
         }
       ],
       "edited_fields": []
@@ -210,7 +226,9 @@
               "text": "Below ninety-two, every light roast on this table tasted sour.",
               "state": "found"
             }
-          ]
+          ],
+          "fault": "missing",
+          "note": "只试了浅烘的豆子，深烘的没试"
         }
       ],
       "checked": [
@@ -314,14 +332,18 @@
               "text": "太酸就捏一点盐进去",
               "state": "found"
             }
-          ]
+          ],
+          "fault": "wrong",
+          "note": "盐压的是苦味，去不了酸"
         }
       ],
       "checked": [
         {
           "url": "https://example.org/taste/salt-and-bitterness",
           "says": "盐压的是苦味",
-          "on": "2026-12-11"
+          "on": "2026-12-11",
+          "role": "origin",
+          "name": "味道手册"
         }
       ],
       "edited_fields": []
@@ -339,6 +361,8 @@
           "url": "https://example.org/taste/salt-and-bitterness",
           "says": "盐压的是苦味",
           "on": "2026-12-11",
+          "role": "origin",
+          "name": "味道手册",
           "quote": "Salt suppresses bitterness; it does not remove sourness."
         }
       ],

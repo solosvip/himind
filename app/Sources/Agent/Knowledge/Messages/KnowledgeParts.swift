@@ -77,12 +77,30 @@ enum Knowledge {
         case ai, user
     }
 
-    /// 查证时翻过的一处：says 是那一页怎么说的，quote 是页上的原话（有就存），on 是哪天（2026-12-20）
+    /// 查证时翻过的一处：says 是那一页怎么说的，quote 是页上的原话（有就存），on 是哪天（2026-12-20）。
+    /// role、name 是哪种、叫什么：v0.4.829 以前查的没记
     struct Check: Codable, Sendable, Equatable {
+        /// 原始出处；不相干的人自己试过、核实过的（第三方）
+        enum Role: String, Codable, Sendable { case origin, third }
+
         var url: String
         var says: String
         var quote: String?
         var on: String
+        var role: Role?
+        var name: String?
+    }
+
+    /// 收藏里原来那句和查到的差在哪：有遗漏、有误、已过时
+    enum Fault: String, Codable, Sendable, CaseIterable { case missing, wrong, outdated }
+
+    /// 一条收藏查证以后的总评：能信多少。text 是短短一句结论，why 是一两句话
+    struct Verdict: Codable, Sendable, Equatable {
+        /// 哪条收藏（Item.key）、哪个条目
+        var item: String
+        var entry: String
+        var text: String
+        var why: String
     }
 
     /// 两份字段并在一层里写（一页是「一行」加别的几样）
