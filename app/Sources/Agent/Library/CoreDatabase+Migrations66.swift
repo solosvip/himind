@@ -122,5 +122,7 @@ extension CoreDatabase {
           ('text', '编程与设计', '写代码、做网页、画界面、给写代码的 AI 定规矩', 4, 0),
           ('text', '其他', NULL, 100, 1);
         """,
+        // 提示词第 02 张：crop 是裁掉图自己带的整圈白边以后剩下的那一块，「左,上,宽,高」，照转正以后的原图数；没有白边的是空的
+        "ALTER TABLE prompt_media ADD COLUMN crop TEXT;",
     ]
 }

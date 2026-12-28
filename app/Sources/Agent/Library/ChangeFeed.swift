@@ -26,6 +26,8 @@ final class ChangeFeed: Sendable {
         var content: Bool
         /// 知识库动到的几页（主题、条目、方向各记自己的号）；这一笔是知识库的才有
         var knowledge: [String]?
+        /// 提示词变了的几条；这一笔是提示词的才有
+        var prompts: [Int64]?
     }
 
     /// 收件取回话前记下位置，写回时复用同一份变化记录核对，不另建一套版本表。
@@ -56,6 +58,9 @@ final class ChangeFeed: Sendable {
     func recordKnowledge(_ ids: [String]) {
         if !ids.isEmpty { add([Change(id: nil, content: false, knowledge: ids)]) }
     }
+
+    /// 提示词变了（新的、改了的、没有了的）。空的是只有在来的那几条走到别处了
+    func recordPrompts(_ ids: [Int64]) { add([Change(id: nil, content: false, prompts: ids)]) }
 
     private func add(_ changes: [Change]) {
         guard !changes.isEmpty else { return }
@@ -115,8 +120,12 @@ final class ChangeFeed: Sendable {
             for id in fresh.compactMap(\.id) where !ids.contains(id) { ids.append(id) }
             var pages: [String] = []
             for id in fresh.flatMap({ $0.knowledge ?? [] }) where !pages.contains(id) { pages.append(id) }
+            let said = fresh.compactMap(\.prompts)
+            var prompts: [Int64] = []
+            for id in said.joined() where !prompts.contains(id) { prompts.append(id) }
             return WindowAPI.Events(instance: instance, seq: state.seq, changed: ids,
-                                    categories: fresh.contains { $0.id == nil && $0.knowledge == nil } ? true : nil, knowledge: pages.isEmpty ? nil : pages)
+                                    categories: fresh.contains { $0.id == nil && $0.knowledge == nil && $0.prompts == nil } ? true : nil,
+                                    knowledge: pages.isEmpty ? nil : pages, prompts: said.isEmpty ? nil : prompts)
         }
     }
 }

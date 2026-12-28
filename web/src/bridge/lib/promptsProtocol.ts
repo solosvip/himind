@@ -1,15 +1,24 @@
-// 提示词用的路和回话的格式（提示词第 01 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
-// 这里有：把一条收藏里的提示词整理出来、整理到哪了。
+// 提示词用的路和回话的格式（提示词第 01、02 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
+// 整份名单一次要来（以后变了只要那几条），标星，没整理成的重试；把一条收藏里的提示词整理出来、整理到哪了。
 import type { ImportWire } from './importProtocol';
-import { isCount, isFields } from './protocol';
+import { parseMarked } from './markProtocol';
+import { isCount, isFields, isInteger, parseTime } from './protocol';
 import type { Result } from './shell';
 
+export const PROMPTS_PATH = '/v1/prompts';
+export const STAR_PROMPT_PATH = '/v1/prompts/star';
+export const RETRY_PROMPTS_PATH = '/v1/prompts/retry';
 export const GATHER_PATH = '/v1/prompts/gather';
 export const GATHERING_PATH = '/v1/prompts/gathering';
-export const PROMPTS_PATHS = [GATHER_PATH, GATHERING_PATH];
+export const PROMPTS_PATHS = [PROMPTS_PATH, STAR_PROMPT_PATH, RETRY_PROMPTS_PATH, GATHER_PATH, GATHERING_PATH];
 
 /** waiting 排着；downloading 在等图片下到电脑上；finding 模型在找；done 做完了；failed 没成，等用户再点 */
 const PHASES = ['waiting', 'downloading', 'finding', 'done', 'failed'] as const;
+/** 拿去做什么，照页上的先后 */
+export const PROMPT_KINDS = ['image', 'video', 'text'] as const;
+export type PromptKind = (typeof PROMPT_KINDS)[number];
+/** cover 是视频的封面，紧跟在它那段视频后面（没有视频的只有封面）；reference 是作者喂给 AI 的参考图 */
+const ROLES = ['image', 'video', 'cover', 'reference'] as const;
 
 /** 一条收藏的提示词整理到哪了 */
 export interface Gathering {
@@ -23,9 +32,94 @@ export interface Gathering {
   problem: string | null;
 }
 
+export interface PromptCategory {
+  id: number;
+  kind: PromptKind;
+  name: string;
+}
+
+/** 字里的一截：从 0 数的下标 */
+export interface Span {
+  at: number;
+  length: number;
+}
+
+/** 从第几秒到第几秒，写的是字里的哪一截 */
+export interface PromptSegment extends Span {
+  start: number;
+  end: number;
+}
+
+export interface PromptMedium {
+  role: (typeof ROLES)[number];
+  /** 在电脑上的从哪读；还没下下来的是 null，先照 url 从原网站读 */
+  src: string | null;
+  /** 原网站的地址；拖进来的不是网址，是 null */
+  url: string | null;
+  /** 墙上用的小图，自带的整圈白边裁掉了；宽、高是裁完那一块的。视频没有 */
+  small: { src: string; width: number; height: number } | null;
+  width: number | null;
+  height: number | null;
+  seconds: number | null;
+}
+
+export interface Prompt {
+  id: number;
+  kind: PromptKind;
+  category: number;
+  title: string;
+  /** 它做什么，一句话；只有文字类有 */
+  line: string | null;
+  text: string;
+  /** 作者自己给的另一种文字的那份 */
+  translation: string | null;
+  model: string | null;
+  /** 要自己配几张参考图：0 不用，-1 要、没说几张 */
+  references: number;
+  /** 原文里留给人换的那几处 */
+  slots: Span[];
+  segments: PromptSegment[];
+  media: PromptMedium[];
+  /** 从哪条收藏来；收藏彻底删了的是 null */
+  item: number | null;
+  source: string;
+  author: string;
+  handle: string | null;
+  url: string;
+  published: Date | null;
+  saved: Date;
+  starred: boolean;
+  /** 字不是作者打的，是从图里认、从视频里听来的：可能有错字 */
+  heard: 'picture' | 'video' | null;
+}
+
+/** 一条还没整理完的收藏 */
+export interface ComingPrompts {
+  item: number;
+  phase: Exclude<Gathering['phase'], 'done'>;
+  problem: string | null;
+}
+
+export interface PromptList {
+  categories: PromptCategory[];
+  prompts: Prompt[];
+  /** 还没整理完的，后点的在前 */
+  coming: ComingPrompts[];
+  /** 整队停住了：为什么 */
+  stopped: string | null;
+  /** 没给「整理提示词」选模型 */
+  unset: boolean;
+}
+
 export interface PromptsApi {
   /** 这一版的窗口里画不画提示词（九张工单全做完才放出来，规格「工单」）；没连上后台、说不准的是 null */
   shown(): Promise<boolean | null>;
+  /** 整份；写了 ids 只要这几条（没有了的不在里面，空的一条都不要），分类和在来的每回都给 */
+  list(ids?: readonly number[]): Promise<Result<PromptList>>;
+  /** 回真的变了的；这一条没有了 reason 是 gone */
+  star(id: number, starred: boolean): Promise<Result<number[]>>;
+  /** 没整理成的都从头再来，停住的接上；没选模型 reason 是 unset */
+  retry(): Promise<Result<number[]>>;
   /** 把这条收藏里的提示词整理出来，整理过的重来一遍。没选模型 reason 是 unset，收藏没有了是 gone */
   gather(id: number): Promise<Result<Gathering>>;
   /** 整理到哪了；没整理过 reason 是 gone */
@@ -33,24 +127,83 @@ export interface PromptsApi {
 }
 
 export function promptsApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): PromptsApi {
+  const list = (ids?: readonly number[]) => get(PROMPTS_PATH, ids ? [`ids=${ids.join(',')}`] : [], parsePrompts, '提示词');
   return {
     async shown() {
-      // 不写是哪一条：画的回「没写是哪一条」，不画的说没有这条路
-      const reply = await get(GATHERING_PATH, [], parseGathering, '提示词');
-      if (reply.ok || reply.reason === 'failed') return true;
-      return reply.reason === 'gone' ? false : null;
+      const reply = await list([]);
+      return reply.ok ? true : reply.reason === 'gone' ? false : null;
     },
+    list,
+    star: (id, starred) => send('POST', STAR_PROMPT_PATH, { id, starred }, parseMarked, '提示词'),
+    retry: () => send('POST', RETRY_PROMPTS_PATH, {}, parseMarked, '提示词'),
     gather: (id) => send('POST', GATHER_PATH, { id }, parseGathering, '提示词'),
     gathering: (id) => get(GATHERING_PATH, [`id=${id}`], parseGathering, '提示词'),
   };
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+const isText = (value: unknown): value is string => typeof value === 'string';
+const size = (value: unknown) => (isCount(value) && value > 0 ? value : null);
+const known = <T extends string>(names: readonly T[], value: unknown) => names.find((one) => one === value);
 
 export function parseGathering(body: unknown): Gathering | null {
   if (!isFields(body)) return null;
-  const phase = PHASES.find((one) => one === body.phase);
+  const phase = known(PHASES, body.phase);
   const { made = 0, missed = 0 } = body;
   if (!phase || !isCount(made) || !isCount(missed)) return null;
   return { phase, made, missed, none: text(body.none), problem: text(body.problem) };
+}
+
+/** 有一处读不懂就整个算读不懂 */
+export function parsePrompts(body: unknown): PromptList | null {
+  if (!isFields(body)) return null;
+  const categories = every(body.categories, parseCategory), prompts = every(body.prompts, parsePrompt), coming = every(body.coming, parseComing);
+  return categories && prompts && coming && { categories, prompts, coming, stopped: text(body.stopped), unset: body.unset === true };
+}
+
+function every<T>(list: unknown, parse: (raw: Record<string, unknown>) => T | null): T[] | null {
+  if (!Array.isArray(list)) return null;
+  const read = list.map((raw) => (isFields(raw) ? parse(raw) : null));
+  return read.some((one) => one === null) ? null : (read as T[]);
+}
+
+function parseCategory({ id, kind, name }: Record<string, unknown>): PromptCategory | null {
+  const found = known(PROMPT_KINDS, kind);
+  return isInteger(id) && found && isText(name) ? { id, kind: found, name } : null;
+}
+
+function parseComing(raw: Record<string, unknown>): ComingPrompts | null {
+  const phase = known(PHASES, raw.phase);
+  return isInteger(raw.item) && phase && phase !== 'done' ? { item: raw.item, phase, problem: text(raw.problem) } : null;
+}
+
+const parseSpan = ({ at, length }: Record<string, unknown>): Span | null => (isCount(at) && isCount(length) ? { at, length } : null);
+
+function parseSegment(raw: Record<string, unknown>): PromptSegment | null {
+  const { start, end } = raw, span = parseSpan(raw);
+  return span && Number.isFinite(start) && Number.isFinite(end) ? { ...span, start: start as number, end: end as number } : null;
+}
+
+function parseMedium(raw: Record<string, unknown>): PromptMedium | null {
+  const role = known(ROLES, raw.role), small = isFields(raw.small) ? raw.small : null;
+  if (!role || !isText(raw.url)) return null;
+  const width = size(small?.width), height = size(small?.height), src = text(small?.src);
+  return {
+    role, src: text(raw.src), url: /^https?:\/\//.test(raw.url) ? raw.url : null, small: src && width && height ? { src, width, height } : null,
+    width: size(raw.width), height: size(raw.height), seconds: Number.isFinite(raw.seconds) ? (raw.seconds as number) : null,
+  };
+}
+
+function parsePrompt(raw: Record<string, unknown>): Prompt | null {
+  const { id, category, title, text: words, references, source, author, url } = raw;
+  const kind = known(PROMPT_KINDS, raw.kind), saved = parseTime(raw.saved);
+  const slots = every(raw.slots, parseSpan), segments = every(raw.segments, parseSegment), media = every(raw.media, parseMedium);
+  if (!isInteger(id) || !kind || !isInteger(category) || !isText(title) || !isText(words) || !isInteger(references)) return null;
+  if (!slots || !segments || !media || !isText(source) || !isText(author) || !isText(url) || !saved) return null;
+  return {
+    id, kind, category, title, line: text(raw.line), text: words, translation: text(raw.translation), model: text(raw.model),
+    references, slots, segments, media,
+    item: isInteger(raw.item) ? raw.item : null, source, author, handle: text(raw.handle), url, published: parseTime(raw.published), saved,
+    starred: raw.starred === true, heard: known(['picture', 'video'] as const, raw.heard) ?? null,
+  };
 }

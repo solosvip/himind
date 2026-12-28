@@ -3,7 +3,8 @@ import Foundation
 /// 窗口可读的图片和原文件。只认几种固定地址，网页经外框转取，不暴露资料库里的路径：
 /// 列表的缩略图、头像，和详情里的原尺寸图片（图片/ 里的 1.webp，动图是 1.mp4，GitHub 说明书里的矢量图是 1.svg；第 10 张工单）；
 /// 公众号原版里的视频（公众号这条线第 20 张）：不在资料库里，后台点了现取、转给播放器；
-/// 还有电脑上的文件那一条的原文件（电脑上的文件第 01 张，视频能放、图片能看大图、PDF 能翻页都读它）。
+/// 还有电脑上的文件那一条的原文件（电脑上的文件第 01 张，视频能放、图片能看大图、PDF 能翻页都读它）；
+/// 提示词自己文件夹里的图、视频，和墙上用的小图（提示词第 02 张）。
 public struct ListImage: Sendable, Equatable {
     public enum Target: Sendable, Equatable {
         case thumb(item: Int64, name: String)
@@ -16,6 +17,8 @@ public struct ListImage: Sendable, Equatable {
         case local(item: Int64)
         /// GitHub 项目能换的一张封面（GitHub这条线第 09 张，收藏文件夹里隐藏的 .封面/）：名字由后台给
         case cover(item: Int64, name: String)
+        /// 一条提示词的第几样（从 1 数，照它自己那份名单的先后）；small 是墙上用的小图。地址里只有号，文件名后台自己查
+        case prompt(id: Int64, n: Int, small: Bool)
     }
 
     public static let prefix = "/v1/files"
@@ -46,6 +49,10 @@ public struct ListImage: Sendable, Equatable {
         case "cover":
             guard let item = Self.item(parts[2]), Self.component(parts[3]) else { return nil }
             target = .cover(item: item, name: parts[3])
+        case "prompt":
+            let small = Self.numbered(parts[3], extensions: [".webp"]), digits = small ? String(parts[3].dropLast(5)) : parts[3]
+            guard let id = Self.item(parts[2]), let n = Self.item(digits) else { return nil }
+            target = .prompt(id: id, n: Int(n), small: small)
         default: return nil
         }
         self.path = path
@@ -82,6 +89,11 @@ public struct ListImage: Sendable, Equatable {
 
     /// GitHub 项目能换的一张封面；名字里有不认的字是 nil
     public static func cover(item: Int64, name: String) -> ListImage? { ListImage(path: "/cover/\(item)/\(name)") }
+
+    /// 一条提示词的第几样（从 1 数）；version 是哪个文件的指纹
+    public static func prompt(id: Int64, n: Int, small: Bool, version: String) -> ListImage? {
+        ListImage(path: "/prompt/\(id)/\(n)" + (small ? ".webp" : ""), version: version)
+    }
 
     /// 公众号原版里的一段视频的地址（公众号这条线第 20 张）
     public static func wechatVideo(item: Int64, video: String) -> ListImage? {

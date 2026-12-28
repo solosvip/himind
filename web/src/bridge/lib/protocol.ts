@@ -104,6 +104,8 @@ export type Incoming =
   | { type: 'changed'; ids: number[] | null }
   /** 知识库变了（第 34 张工单，这一段只有检查里的假外框说）；分类名单变了（待定第 140 张：新建、改名、图标、说明、删掉、顺序、挪上一层） */
   | { type: 'kb'; ids?: string[] } | { type: 'categories' }
+  /** 提示词变了的几条（提示词第 02 张）；空的是只有在来的那几条走到别处了 */
+  | { type: 'prompts'; ids: number[] }
   | { type: 'active'; active: boolean }
   | { type: 'command'; name: Command }
   /** 资料库还没定放哪（第一次打开，第 1 段第 36 张）：出第一屏，先给「文稿」里那个（选到一半网页重新加载了，给最后看到的那个） */
@@ -330,6 +332,8 @@ export function parseIncoming(raw: unknown): Incoming | null {
     case 'kb':
       // 带着号的照着分：有的页只管内容的号，拆解进度只管 j 开头的号；不是一串字的当没带
       return Array.isArray(raw.ids) && raw.ids.every((one) => typeof one === 'string') ? { type: 'kb', ids: raw.ids } : { type: 'kb' };
+    case 'prompts':
+      return Array.isArray(raw.ids) && raw.ids.every(isInteger) ? { type: 'prompts', ids: raw.ids } : null;
     case 'categories':
       return { type: raw.type };
     case 'active':

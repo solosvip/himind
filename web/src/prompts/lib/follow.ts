@@ -1,13 +1,15 @@
 // 点了「整理提示词」以后跟着这几条，全有了结果说一句。后台每走一步都说这条收藏变了，听到了再问走到哪了。
 // 中间停下来等的（模型忙、过一会儿再来）也说一声，同一个原因只说一遍。窗口关了就不跟了。
-import type { Gathering, WindowShell } from '../../bridge';
+import type { Gathering, PromptsApi, WindowShell } from '../../bridge';
 import { showToast } from '../../parts';
 import { heldText, outcome } from './outcome';
 
 /** 每一条现在归哪一批跟着：又点了一回的归新的那一批，免得说两遍 */
 const owners = new Map<number, object>();
 
-export function follow(shell: Pick<WindowShell, 'prompts' | 'subscribe'>, ids: readonly number[]): void {
+type Heard = Pick<WindowShell, 'subscribe'> & { prompts: Pick<PromptsApi, 'gathering'> };
+
+export function follow(shell: Heard, ids: readonly number[]): void {
   const batch = {}, left = new Set(ids), results: Gathering[] = [];
   let held: string | null = null;
   for (const id of ids) owners.set(id, batch);

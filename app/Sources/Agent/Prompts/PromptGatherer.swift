@@ -58,12 +58,34 @@ actor PromptGatherer {
         return try await gathering(of: item) ?? .init(phase: .waiting)
     }
 
+    /// 没整理成的都从头再来，停住的接上
+    func retry() async throws -> MarkAPI.Marked {
+        let items = try await library.retryPrompts()
+        await carryOn()
+        return .init(changed: items)
+    }
+
     func gathering(of item: Int64) async throws -> PromptAPI.Gathering? {
         guard var one = try await library.promptGathering(of: item) else { return nil }
-        if one.phase == .waiting {
-            if working == item { one.phase = .finding } else if one.problem == nil, let pause, pause.until > Date() { one.problem = pause.why }
-        }
+        (one.phase, one.problem) = live(item, one.phase, one.problem)
         return one
+    }
+
+    /// 整份名单，写了 ids 只给那几条提示词的
+    func list(_ ids: [Int64]?) async throws -> PromptAPI.Reply {
+        var reply = try await library.promptList(ids)
+        for index in reply.coming.indices {
+            let one = reply.coming[index]
+            (reply.coming[index].phase, reply.coming[index].problem) = live(one.item, one.phase, one.problem)
+        }
+        return reply
+    }
+
+    /// 队伍里只记着它排着：正在问的是哪一条、停下来等什么，只有这里知道
+    private func live(_ item: Int64, _ phase: PromptAPI.Gathering.Phase, _ problem: String?) -> (PromptAPI.Gathering.Phase, String?) {
+        guard phase == .waiting else { return (phase, problem) }
+        if working == item { return (.finding, problem) }
+        return (phase, problem ?? pause.flatMap { $0.until > Date() ? $0.why : nil })
     }
 
     // MARK: - 一步
@@ -125,7 +147,7 @@ actor PromptGatherer {
         }
         working = job.item
         defer { working = nil }
-        await library.promptsMoved(job.item)
+        await library.promptsMoved([job.item])
         let ready = try await read(source)
         let run = PromptRun(text: ready.text, head: ready.head, categories: try await library.promptChoices())
         let outcome = try await run.go(asker, from: job.progress) { [library] in try await library.keepPromptProgress(job.item, $0) }
@@ -165,10 +187,10 @@ actor PromptGatherer {
             if let temporary = failure.temporary {
                 busy += 1
                 pause = (Date().addingTimeInterval(failure.wait ?? pace.delays[min(busy, pace.delays.count) - 1]), temporary.waits)
-                await library.promptsMoved(job.item)
+                await library.promptsMoved([job.item])
             } else if failure.reach == .everything {
                 try await library.setPromptsStopped(failure.plain)
-                await library.promptsMoved(job.item)
+                await library.promptsMoved([job.item])
             } else {
                 try await miss(job, failure.plain, counts: failure.reach == .unsure, clean: false)
             }

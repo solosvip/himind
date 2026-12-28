@@ -33,8 +33,11 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
         if let address = ListImage(url: url) ?? page?.image {
             guard let client else { return .missing }
             do {
-                // 电脑上的原文件网址里认不出类型（可能是几个 G 的视频），和视频一样按段转
-                let ranged = if case .local = address.target { true } else { address.contentType.hasPrefix("video/") }
+                // 电脑上的原文件、提示词的图和视频，网址里认不出类型（可能是几个 G 的视频），和视频一样按段转
+                let ranged = switch address.target {
+                case .local, .prompt(_, _, small: false): true
+                default: address.contentType.hasPrefix("video/")
+                }
                 let reply = try await client.send("GET", address.requestPath, range: ranged ? range : nil)
                 if reply.status == 206 || reply.status == 416, let contentRange = reply.contentRange {
                     return Resource(status: reply.status, headers: ["Content-Type": reply.contentType ?? address.contentType, "Content-Length": String(reply.body.count),

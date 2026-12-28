@@ -83,6 +83,13 @@ import Testing
         try String(contentsOf: agent.library.appending(path: "提示词/\(one.folder)/提示词.md"), encoding: .utf8)
     }
 
+    /// 不看窗口从哪个地址读它（那两样在 PromptPageTests 里看）
+    static func plain(_ one: PromptAPI.Medium) -> PromptAPI.Medium {
+        var one = one
+        (one.src, one.small) = (nil, nil)
+        return one
+    }
+
     static let boat = "一只纸船漂在木桌上，水彩", window = "一只纸船停在窗台上，暖色"
 
     // MARK: -
@@ -116,7 +123,7 @@ import Testing
         #expect(made.map(\.text) == [Self.boat, Self.window, PromptAnswerTests.film])
         #expect(made.map(\.title) == ["漂在木桌上的纸船", "窗台上的纸船", "纸船遇见纸鲸"])
         try #require(made.count == 3)
-        #expect(made[0].media == [.init(role: .image, file: "图 1.webp", url: images.url("/photo/600x400.jpg"), width: 600, height: 400)], "\(made[0].media)")
+        #expect(made[0].media.map(Self.plain) == [.init(role: .image, file: "图 1.webp", url: images.url("/photo/600x400.jpg"), width: 600, height: 400)])
         #expect(made[1].media.map(\.file) == ["图 1.webp", "参考图 1.webp"] && made[1].references == 1)
         #expect(made[2].media.map(\.role) == [.video, .cover] && made[2].media.map(\.file) == ["视频 1.mp4", "封面 1.webp"] && made[2].model == "Seedance 2.5")
         #expect(made.allSatisfy { $0.item == item && $0.source == "x" && $0.author == "编的画师" && $0.handle == "tester" })
@@ -203,7 +210,7 @@ import Testing
         images.release("/photo/30x20.jpg")
         for _ in Patience() { guard try await Self.list(agent).first?.media.first?.file == nil else { break }; try await Task.sleep(for: .milliseconds(10)) }
         let filled = try #require(try await Self.list(agent).first)
-        #expect(filled.media == [.init(role: .image, file: "图 1.webp", url: images.url("/photo/30x20.jpg"), width: 30, height: 20)])
+        #expect(filled.media.map(Self.plain) == [.init(role: .image, file: "图 1.webp", url: images.url("/photo/30x20.jpg"), width: 30, height: 20)])
         #expect(try Self.page(agent, filled).contains("![](<图 1.webp>)"))
 
         // 下不来的（没有了）：不干等，照样圈

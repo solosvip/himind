@@ -284,15 +284,19 @@ public enum WindowAPI {
         public var categories: Bool?
         /// 知识库动到的几页（主题、条目、方向各自的号）：开着知识库那几页的照它重取；没变不写
         public var knowledge: [String]?
+        /// 提示词变了的几条（新的、改了的、没有了的）；空的是只有在来的那几条走到别处了。都没变不写
+        public var prompts: [Int64]?
         /// 后台的进程号：窗口一连上就知道，后台卡住时信号发给谁（旧后台不说）。只给外框用，不转给网页
         public var pid: Int32?
 
-        public init(instance: String, seq: Int, changed: [Int64]?, categories: Bool? = nil, knowledge: [String]? = nil, pid: Int32? = nil) {
+        public init(instance: String, seq: Int, changed: [Int64]?, categories: Bool? = nil, knowledge: [String]? = nil, prompts: [Int64]? = nil,
+                    pid: Int32? = nil) {
             self.instance = instance
             self.seq = seq
             self.changed = changed
             self.categories = categories
             self.knowledge = knowledge
+            self.prompts = prompts
             self.pid = pid
         }
     }

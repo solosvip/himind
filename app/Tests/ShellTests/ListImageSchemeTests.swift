@@ -76,7 +76,7 @@ import WebKit
         #expect(image.status == 200 && image.body.count == 4096, "图片不转 Range，外框自己切")
     }
 
-    @Test("电脑上的原文件：网址里认不出是不是视频，Range 一样转给后台，拿回来的只有那一段（防：几个 G 的视频整份读进内存）") func localFile() async throws {
+    @Test("电脑上的原文件、提示词的视频：网址里认不出是不是视频，Range 一样转给后台，拿回来的只有那一段（防：几个 G 的视频整份读进内存）") func localFile() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RangeProtocol.self]
         let scheme = AppScheme(root: URL(filePath: "/tmp/未用的网页"), client: AgentClient(port: 18095, configuration: config))
@@ -86,6 +86,9 @@ import WebKit
         #expect(part.headers["Content-Range"] == "bytes 0-99/9000000" && part.headers["Content-Type"] == "video/quicktime")
         let whole = await scheme.resource(for: original)
         #expect(whole.status == 200 && whole.body.count == 4096, "没写 Range 的照旧回整份")
+        // 提示词的视频（提示词第 02 张）网址里一样认不出；墙上的小图是图片，不转
+        #expect(await scheme.resource(for: URL(string: "himind://files/prompt/3/1?v=a1")!, range: "bytes=0-99").status == 206)
+        #expect(await scheme.resource(for: URL(string: "himind://files/prompt/3/1.webp?v=a1")!, range: "bytes=0-99").status == 200)
     }
 }
 

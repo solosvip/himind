@@ -36,6 +36,7 @@ extension Library {
         let folder = promptFolder(row.folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let media = try database.prompts.media(of: id)
+        var placed = false
         if let item = row.item, media.contains(where: { $0.file == nil }) {
             let here = try promptFiles(of: item)
             var used = Set(media.compactMap(\.file))
@@ -46,11 +47,17 @@ extension Library {
                 used.insert(one.file!)
                 let target = folder.appending(path: one.file!)
                 try Self.place(file, at: target, moving: false)
-                (one.width, one.height, one.seconds) = await Self.measured(target, video: medium.role == .video)
-                try database.prompts.setFile(one, of: id)
+                try database.prompts.setFile(await Self.measured(target, one), of: id)
+                placed = true
             }
         }
+        if placed { changes.recordPrompts([id]) }
         try writePromptFile(id)
+    }
+
+    /// 拿掉了的一条：它的文件夹和缓存里的小图
+    func removePromptFiles(_ row: PromptRecords.Row) {
+        for folder in [promptFolder(row.folder), promptPictures(row.id)] { try? FileManager.default.removeItem(at: folder) }
     }
 
     /// 图 1.webp、视频 1.mp4、封面 1.webp、参考图 1.webp
@@ -76,21 +83,25 @@ extension Library {
         return files
     }
 
-    /// 转正以后的宽高；视频多长。量不出来的空着，不挡着存
-    private static func measured(_ file: URL, video: Bool) async -> (Int?, Int?, Double?) {
-        guard video else {
-            guard let source = try? ImageCoder.source(file), let size = try? ImageCoder.uprightSize(source) else { return (nil, nil, nil) }
-            return (size.width, size.height, nil)
+    /// 转正以后的宽高；视频多长；效果图自己带的白边裁掉以后剩哪一块（封面、参考图不裁）。量不出来的空着，不挡着存
+    private static func measured(_ file: URL, _ medium: PromptRecords.Medium) async -> PromptRecords.Medium {
+        var one = medium
+        if medium.role == .video {
+            let reading = try? await VideoFileReader().read(file)
+            (one.width, one.height, one.seconds) = (reading?.width, reading?.height, reading?.seconds)
+        } else {
+            let size = try? ImageCoder.uprightSize(ImageCoder.source(file))
+            (one.width, one.height) = (size?.width, size?.height)
+            if medium.role == .image { one.crop = (try? WhiteMargin.crop(of: file)) ?? nil }
         }
-        guard let reading = try? await VideoFileReader().read(file) else { return (nil, nil, nil) }
-        return (reading.width, reading.height, reading.seconds)
+        return one
     }
 
     // MARK: - 提示词.md
 
     /// 给人和 AI 读的那份，改了什么照库里的重写
     func writePromptFile(_ id: Int64) throws {
-        guard let one = try database.prompts.list(only: id).first,
+        guard let one = try database.prompts.list(only: [id]).first,
               let category = try database.prompts.categories().first(where: { $0.id == one.category }) else { return }
         let page = Self.promptText(one, category: category, timeZone: timeZone)
         try Data(page.utf8).write(to: promptFolder(one.folder).appending(path: Self.promptFile), options: .atomic)

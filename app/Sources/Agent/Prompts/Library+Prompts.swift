@@ -11,11 +11,32 @@ extension Library {
 
     /// 整队停住了是为什么
     func promptsStopped() throws -> String? { try database.setting(Self.stoppedKey).flatMap { $0.isEmpty ? nil : $0 } }
-    func setPromptsStopped(_ why: String?) throws { try database.setSetting(Self.stoppedKey, why ?? "") }
+    func setPromptsStopped(_ why: String?) throws {
+        guard try promptsStopped() != why else { return }
+        try database.setSetting(Self.stoppedKey, why ?? "")
+        changes.recordPrompts([])
+    }
 
     /// 换了模型：没成的从头来；不用了就都不整理了。停住的由 PromptGatherer 接上（splitBell）
-    func promptModelChanged() throws {
-        changes.record(try gathersPrompts() ? database.promptJobs.retry() : database.promptJobs.clear(), content: false)
+    func promptModelChanged() throws { promptsMoved(try gathersPrompts() ? database.promptJobs.retry() : database.promptJobs.clear()) }
+
+    private func needPromptModel() throws {
+        guard try gathersPrompts() else { throw Rejection(status: 428, message: "未选择模型，请在设置的「AI 功能」中为「整理提示词」选择") }
+    }
+
+    /// 没整理成的都从头再来，回哪几条收藏
+    func retryPrompts() throws -> [Int64] {
+        try needPromptModel()
+        let items = try database.promptJobs.retry()
+        promptsMoved(items)
+        return items
+    }
+
+    func starPrompt(_ ask: PromptAPI.Starring) throws -> MarkAPI.Marked {
+        guard try database.prompts.row(ask.id) != nil else { throw Rejection(status: 404, message: "找不到这条提示词，可能已被删除") }
+        guard try database.prompts.star(ask.id, ask.starred, at: now()) else { return .init(changed: []) }
+        changes.recordPrompts([ask.id])
+        return .init(changed: [ask.id])
     }
 
     /// 用户点了整理这一条
@@ -25,9 +46,9 @@ extension Library {
             throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除")
         }
         guard !found.needsCompletion else { throw Rejection(status: 409, message: "这条收藏目前只有链接，还没有内容") }
-        guard try gathersPrompts() else { throw Rejection(status: 428, message: "未选择模型，请在设置的「AI 功能」中为「整理提示词」选择") }
+        try needPromptModel()
         try database.promptJobs.add(item, .asked, at: now())
-        changes.record([item], content: false)
+        promptsMoved([item])
     }
 
     /// 这条收藏整理到哪了；没整理过是 nil。整队停住时排着的也写停住的原因
@@ -49,10 +70,20 @@ extension Library {
     func promptWait() throws -> TimeInterval? { try database.promptJobs.nextAt().map { max(0, $0.timeIntervalSince(now())) } }
     func promptChoices() throws -> [PromptAsk.Category] { try database.prompts.choices() }
     func keepPromptProgress(_ item: Int64, _ progress: PromptRun.Progress) throws { try database.promptJobs.keep(item, progress) }
-    /// 这一条走到下一步了：跟开着的窗口说一声
-    func promptsMoved(_ item: Int64) { changes.record([item], content: false) }
+    /// 这几条收藏走到下一步了：跟开着的窗口说一声。made 是因此多出来、改了、没有了的提示词
+    func promptsMoved(_ items: [Int64], made: [Int64] = []) {
+        changes.record(items, content: false)
+        changes.recordPrompts(made)
+    }
 
-    func promptList() throws -> PromptAPI.Reply { try .init(categories: database.prompts.categories(), prompts: database.prompts.list()) }
+    /// 给窗口的那一份；写了 ids 只给那几条提示词
+    func promptList(_ ids: [Int64]?) throws -> PromptAPI.Reply {
+        let coming = try database.promptJobs.unfinished().compactMap { item in
+            try promptGathering(of: item).map { PromptAPI.Coming(item: item, phase: $0.phase, problem: $0.problem) }
+        }
+        return .init(categories: try database.prompts.categories(), prompts: try database.prompts.list(only: ids), coming: coming,
+                     stopped: try promptsStopped(), unset: try gathersPrompts() ? nil : true)
+    }
 
     // MARK: - 给模型看的
 
@@ -127,7 +158,7 @@ extension Library {
         let queued = try countingBackfill { try names.flatMap { try database.singles.queue(.init(ids: [item], file: $0), slowly: false, at: now()) } }
         if !queued.isEmpty { relinkContents(item: item) }
         try database.promptJobs.awaitMedia(item, until: until)
-        changes.record([item], content: false)
+        promptsMoved([item])
     }
 
     /// 要认字的图：在这台电脑上、还没认过的
@@ -165,8 +196,8 @@ extension Library {
             for row in gone { try database.prompts.remove(row.id) }
             try database.promptJobs.finish(source.item, made: entries.count, missed: done.missed, none: done.none)
         }
-        for row in gone { try? FileManager.default.removeItem(at: promptFolder(row.folder)) }
-        changes.record([source.item], content: false)
+        gone.forEach(removePromptFiles)
+        promptsMoved([source.item], made: try database.prompts.ids(of: [source.item]) + gone.map(\.id))
     }
 
     /// 〔图 1〕的号换成文件，模型名照以前用过的写法
@@ -192,7 +223,7 @@ extension Library {
 
     func missPrompts(_ job: PromptJobs.Job, _ why: String, again: Date?, clean: Bool) throws {
         try database.promptJobs.fail(job, why, again: again, clean: clean)
-        changes.record([job.item], content: false)
+        promptsMoved([job.item])
     }
 
     /// 两条收藏并成一条以后：字一样的只留一条，用户动过的那条优先
@@ -207,8 +238,9 @@ extension Library {
         }
         for row in doubled {
             try database.prompts.remove(row.id)
-            try? FileManager.default.removeItem(at: promptFolder(row.folder))
+            removePromptFiles(row)
         }
+        changes.recordPrompts((kept + doubled).map(\.id))
     }
 }
 

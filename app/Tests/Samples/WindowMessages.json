@@ -1601,6 +1601,32 @@
       "method": "GET",
       "path": "/v1/prompts/gathering?id=7"
     },
+    "requestPrompts": {
+      "type": "request",
+      "id": 1020,
+      "method": "GET",
+      "path": "/v1/prompts"
+    },
+    "requestSomePrompts": {
+      "type": "request",
+      "id": 1021,
+      "method": "GET",
+      "path": "/v1/prompts?ids=3,5"
+    },
+    "starPrompt": {
+      "type": "request",
+      "id": 1022,
+      "method": "POST",
+      "path": "/v1/prompts/star",
+      "body": "{\"id\":3,\"starred\":true}"
+    },
+    "retryPrompts": {
+      "type": "request",
+      "id": 1023,
+      "method": "POST",
+      "path": "/v1/prompts/retry",
+      "body": "{}"
+    },
     "requestRework": {
       "type": "request",
       "id": 1004,
@@ -2031,6 +2057,10 @@
     "kb": {
       "type": "kb",
       "ids": ["n0000000301", "e0000000002"]
+    },
+    "prompts": {
+      "type": "prompts",
+      "ids": [3, 5]
     },
     "changed": {
       "type": "changed",
@@ -3612,6 +3642,84 @@
   "gatheringHeld": {
     "phase": "waiting",
     "problem": "模型繁忙，稍后自动继续"
+  },
+  "prompts": {
+    "categories": [
+      { "id": 4, "kind": "image", "name": "插画" },
+      { "id": 12, "kind": "video", "name": "剧情" }
+    ],
+    "prompts": [
+      {
+        "id": 5,
+        "kind": "video",
+        "category": 12,
+        "title": "纸船遇见纸鲸",
+        "text": "0-5s: 纸船漂出港口\n5-10s: 遇见一头纸鲸",
+        "model": "Seedance 2.5",
+        "references": 0,
+        "slots": [],
+        "segments": [
+          { "start": 0, "end": 5, "at": 0, "length": 12 },
+          { "start": 5, "end": 10, "at": 13, "length": 13 }
+        ],
+        "media": [
+          { "role": "video", "url": "https://video.twimg.com/ext_tw_video/1/vid/1280x720/a.mp4" },
+          {
+            "role": "cover",
+            "file": "封面 1.webp",
+            "url": "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg",
+            "width": 1280,
+            "height": 720,
+            "src": "himind://files/prompt/5/2?v=0f1e2d3c4b5a",
+            "small": { "src": "himind://files/prompt/5/2.webp?v=0f1e2d3c4b5a", "width": 1280, "height": 720 }
+          }
+        ],
+        "item": 8,
+        "source": "x",
+        "author": "编的画师",
+        "handle": "tester",
+        "url": "https://x.com/tester/status/101",
+        "published": "2026-10-22T08:00:00Z",
+        "saved": "2026-11-10T01:00:00Z",
+        "starred": true,
+        "folder": "2026-10-22 纸船遇见纸鲸"
+      },
+      {
+        "id": 3,
+        "kind": "image",
+        "category": 4,
+        "title": "漂在木桌上的纸船",
+        "text": "一只[纸船]漂在木桌上，水彩",
+        "translation": "A paper boat on a wooden table, watercolor",
+        "references": -1,
+        "slots": [{ "at": 2, "length": 4 }],
+        "segments": [],
+        "media": [
+          {
+            "role": "image",
+            "file": "图 1.webp",
+            "url": "https://mp.weixin.qq.com/boat.jpg",
+            "width": 1200,
+            "height": 900,
+            "src": "himind://files/prompt/3/1?v=a1b2c3d4e5f6",
+            "small": { "src": "himind://files/prompt/3/1.webp?v=a1b2c3d4e5f6", "width": 1160, "height": 860 }
+          }
+        ],
+        "source": "wechat",
+        "author": "编的公众号",
+        "url": "https://mp.weixin.qq.com/s/boat",
+        "saved": "2026-11-10T01:00:00Z",
+        "starred": false,
+        "heard": "picture",
+        "folder": "2026-11-10 漂在木桌上的纸船"
+      }
+    ],
+    "coming": [
+      { "item": 9, "phase": "finding" },
+      { "item": 7, "phase": "failed", "problem": "密钥不正确" }
+    ],
+    "stopped": "密钥不正确",
+    "unset": true
   },
   "projectRework": {
     "plans": [],

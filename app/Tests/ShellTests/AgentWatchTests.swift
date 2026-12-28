@@ -100,6 +100,11 @@ import Testing
         agent.push(.init(instance: "a", seq: 4, changed: [8], categories: true))
         try await waitFor(signals, count: 5)
         #expect(signals.all == [.online(true), .categories, .changed([7]), .changed([8]), .categories])
+        // 提示词那一页（提示词第 02 张）：变了的几条；空的是只有在来的那几条走到别处了，也要说
+        agent.push(.init(instance: "a", seq: 5, changed: [], prompts: [3, 5]))
+        agent.push(.init(instance: "a", seq: 6, changed: [8], prompts: []))
+        try await waitFor(signals, count: 8)
+        #expect(Array(signals.all.dropFirst(5)) == [.prompts([3, 5]), .changed([8]), .prompts([])])
     }
 
     @Test("后台要用户在系统设置里允许：说一回要允许，一直试；允许了自己连上；没开、要允许换了一种再说一回（待定 07）") func approval() async throws {

@@ -3,6 +3,7 @@ import Shared
 
 /// 窗口的三种图片（列表的缩略图、头像，详情里的原尺寸图片），只接受外框的原生请求；正文和资料库绝对路径都不在这里。
 /// 公众号原版里的视频（wxvideo）：存好在资料库里的按段给本机那份（第 23 张，断网也能放），没存的交给 WechatVideos 去微信现取（第 20 张）。
+/// 提示词的图、视频和墙上的小图（prompt）在 PromptPictures。
 struct ListImageRoutes: Sendable {
     let library: Library
     let wechatVideos: WechatVideos
@@ -25,7 +26,11 @@ struct ListImageRoutes: Sendable {
                 return .rejected("没读成这段视频", status: 500)
             }
         }
-        if case .local(let item) = address.target { return await original(item, range: request.head.headers["range"], address: address) }
+        let range = request.head.headers["range"]
+        if case .local(let item) = address.target { return await original(range, address) { try await library.openLocalFile(item) } }
+        if case .prompt(let id, let n, let small) = address.target {
+            return await original(range, address) { try await PromptPictures.open(id, n, small: small, version: address.version, library: library) }
+        }
         do {
             var opened = try await library.openListImage(address)
             // 电脑上的图片的小图：缓存里没有就现做一张再开
@@ -34,7 +39,7 @@ struct ListImageRoutes: Sendable {
             }
             guard let file = opened else { return .rejected("没有这张列表图片", status: 404) }
             defer { try? file.close() }
-            if let range = request.head.headers["range"], address.contentType.hasPrefix("video/") { return try Self.slice(file, range: range, address: address) }
+            if let range, address.contentType.hasPrefix("video/") { return try Self.slice(file, range: range, address: address) }
             let data = try file.readToEnd() ?? Data()
             return Response(status: 200, headers: [("Content-Type", address.contentType), ("Cache-Control", address.cacheControl)], body: data)
         } catch {
@@ -43,10 +48,10 @@ struct ListImageRoutes: Sendable {
         }
     }
 
-    /// 电脑上的文件那一条的原文件：类型照后缀认，视频按段回
-    private func original(_ item: Int64, range: String?, address: ListImage) async -> Response {
+    /// 电脑上的文件那一条的原文件、提示词的图和视频：类型照后缀认，视频按段回
+    private func original(_ range: String?, _ address: ListImage, _ open: () async throws -> (file: FileHandle, type: String)?) async -> Response {
         do {
-            guard let found = try await library.openLocalFile(item) else { return .rejected("没有这个文件", status: 404) }
+            guard let found = try await open() else { return .rejected("没有这个文件", status: 404) }
             defer { try? found.file.close() }
             if let range, found.type.hasPrefix("video/") { return try Self.slice(found.file, range: range, address: address, type: found.type) }
             let data = try found.file.readToEnd() ?? Data()

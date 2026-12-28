@@ -161,6 +161,8 @@
   "/v1/prompts",
   "/v1/prompts/gather",
   "/v1/prompts/gathering",
+  "/v1/prompts/retry",
+  "/v1/prompts/star",
   "/v1/reading",
   "/v1/reading/change",
   "/v1/reading/guide",

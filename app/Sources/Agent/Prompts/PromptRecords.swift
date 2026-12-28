@@ -36,8 +36,20 @@ struct PromptRecords {
         var width: Int?
         var height: Int?
         var seconds: Double?
+        /// 裁掉图自己带的整圈白边以后剩下的那一块；没有白边的是 nil
+        var crop: WhiteMargin.Crop?
 
         var milliseconds: Int? { seconds.map { Int(($0 * 1000).rounded()) } }
+        /// 换了文件、裁法变了就不一样：窗口照它认手里那张还算不算数
+        var version: String { String(KnowledgeTable.digest([url, file ?? "", crop?.text ?? ""].joined(separator: "\n")).prefix(12)) }
+
+        /// 给窗口的：还没下下来的没有地址；视频没有小图
+        func shown(of id: Int64, at n: Int) -> PromptAPI.Medium {
+            func address(_ small: Bool) -> String? { file == nil ? nil : ListImage.prompt(id: id, n: n, small: small, version: version)?.string }
+            let size = crop.map { ($0.width, $0.height) } ?? width.flatMap { width in height.map { (width, $0) } }
+            let small = role == .video ? nil : size.flatMap { size in address(true).map { PromptAPI.Small(src: $0, width: size.0, height: size.1) } }
+            return .init(role: role, file: file, url: url, width: width, height: height, seconds: seconds, src: address(false), small: small)
+        }
     }
 
     /// 出处：收藏删了也留着
@@ -52,20 +64,20 @@ struct PromptRecords {
 
     // MARK: - 列
 
-    /// 新圈的在前；写了 only 只要那一条。废纸篓里的收藏圈出来的照样在：提示词自己一份
-    func list(only one: Int64? = nil) throws -> [PromptAPI.Prompt] {
-        let pictures = try one.map { [$0: try self.media(of: $0)] } ?? mediaByPrompt()
+    /// 新圈的在前；写了 only 只要那几条。废纸篓里的收藏圈出来的照样在：提示词自己一份
+    func list(only ids: [Int64]? = nil) throws -> [PromptAPI.Prompt] {
+        let pictures = try mediaByPrompt(ids)
         return try database.rows("""
             SELECT id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, source, author, handle, url,
               published_at, made_at, starred_at IS NOT NULL
-            FROM prompts \(one == nil ? "" : "WHERE id = ?") ORDER BY made_at DESC, item_id DESC, position, id
-            """, one.map { [.integer($0)] } ?? []).compactMap { row in
+            FROM prompts \(Self.only("id", ids)) ORDER BY made_at DESC, item_id DESC, position, id
+            """, (ids ?? []).map(SQLite.Value.integer)).compactMap { row in
             guard let id = row[0].integer, let kind = row[1].text.flatMap(PromptAPI.Kind.init), let category = row[2].integer, let text = row[5].text,
                   let folder = row[12].text, let made = row[19].text.flatMap(CoreDatabase.date(from:)) else { return nil }
             return PromptAPI.Prompt(
                 id: id, kind: kind, category: category, title: row[3].text ?? "", line: row[4].text, text: text, translation: row[6].text, model: row[7].text,
                 references: Int(row[8].integer ?? 0), slots: Self.decoded(row[9]), segments: Self.decoded(row[10]),
-                media: (pictures[id] ?? []).map { .init(role: $0.role, file: $0.file, url: $0.url, width: $0.width, height: $0.height, seconds: $0.seconds) },
+                media: (pictures[id] ?? []).enumerated().map { $1.shown(of: id, at: $0 + 1) },
                 item: row[13].integer, source: row[14].text ?? "", author: row[15].text ?? "", handle: row[16].text, url: row[17].text ?? "",
                 published: row[18].text.flatMap(CoreDatabase.date(from:)), saved: made, starred: row[20].integer == 1,
                 heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder)
@@ -150,12 +162,29 @@ struct PromptRecords {
         // 已经拷进来的同一张图照用
         let had = Dictionary(try media(of: row.id).filter { $0.file != nil }.map { ($0.url, $0) }, uniquingKeysWith: { a, _ in a })
         try setMedia(entry.media.map { one in
-            guard let kept = had[one.url] else { return one }
-            return Medium(role: one.role, url: one.url, file: kept.file, width: kept.width, height: kept.height, seconds: kept.seconds)
+            guard var kept = had[one.url] else { return one }
+            kept.role = one.role
+            return kept
         }, of: row.id)
     }
 
     func remove(_ id: Int64) throws { try database.execute("DELETE FROM prompts WHERE id = ?", [.integer(id)]) }
+
+    /// 标星、去掉星，回真的变了没有
+    func star(_ id: Int64, _ on: Bool, at time: Date) throws -> Bool {
+        try !database.rows("UPDATE prompts SET starred_at = ? WHERE id = ? AND (starred_at IS NOT NULL) != ? RETURNING id",
+                           [on ? .text(CoreDatabase.timestamp(time)) : .null, .integer(id), .integer(on ? 1 : 0)]).isEmpty
+    }
+
+    /// 从这几条收藏里圈出来的
+    func ids(of items: [Int64]) throws -> [Int64] {
+        try database.rows("SELECT id FROM prompts \(Self.only("item_id", items)) ORDER BY id", items.map(SQLite.Value.integer)).compactMap { $0[0].integer }
+    }
+
+    /// 只要这几个的那半句；nil 是全部
+    private static func only(_ column: String, _ ids: [Int64]?) -> String {
+        ids.map { "WHERE \(column) IN (\(Array(repeating: "?", count: $0.count).joined(separator: ",")))" } ?? ""
+    }
 
     func folderTaken(_ name: String) throws -> Bool { try !database.rows("SELECT 1 FROM prompts WHERE folder = ?", [.text(name)]).isEmpty }
 
@@ -186,30 +215,30 @@ struct PromptRecords {
     // MARK: - 图和视频
 
     func media(of id: Int64) throws -> [Medium] {
-        try database.rows("SELECT role, url, file, width, height, milliseconds FROM prompt_media WHERE prompt_id = ? ORDER BY position", [.integer(id)])
-            .compactMap(Self.medium)
+        try mediaByPrompt([id])[id] ?? []
     }
 
-    private func mediaByPrompt() throws -> [Int64: [Medium]] {
-        try database.rows("SELECT role, url, file, width, height, milliseconds, prompt_id FROM prompt_media ORDER BY prompt_id, position")
-            .reduce(into: [:]) { found, row in
-                if let id = row[6].integer, let medium = Self.medium(row) { found[id, default: []].append(medium) }
+    private func mediaByPrompt(_ ids: [Int64]?) throws -> [Int64: [Medium]] {
+        try database.rows("""
+            SELECT role, url, file, width, height, milliseconds, crop, prompt_id FROM prompt_media \(Self.only("prompt_id", ids)) ORDER BY prompt_id, position
+            """, (ids ?? []).map(SQLite.Value.integer)).reduce(into: [:]) { found, row in
+                if let id = row[7].integer, let medium = Self.medium(row) { found[id, default: []].append(medium) }
             }
     }
 
     private static func medium(_ row: [SQLite.Value]) -> Medium? {
         guard let role = row[0].text.flatMap(PromptAPI.Medium.Role.init), let url = row[1].text else { return nil }
         return Medium(role: role, url: url, file: row[2].text, width: row[3].integer.map(Int.init), height: row[4].integer.map(Int.init),
-                      seconds: row[5].integer.map { Double($0) / 1000 })
+                      seconds: row[5].integer.map { Double($0) / 1000 }, crop: row[6].text.flatMap(WhiteMargin.Crop.init))
     }
 
     func setMedia(_ media: [Medium], of id: Int64) throws {
         try database.execute("DELETE FROM prompt_media WHERE prompt_id = ?", [.integer(id)])
         for (position, one) in media.enumerated() {
             try database.execute("""
-                INSERT INTO prompt_media (prompt_id, position, role, url, file, width, height, milliseconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO prompt_media (prompt_id, position, role, url, file, width, height, milliseconds, crop) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, [.integer(id), .integer(Int64(position)), .text(one.role.rawValue), .text(one.url), .optional(one.file),
-                      .optional(one.width), .optional(one.height), .optional(one.milliseconds)])
+                      .optional(one.width), .optional(one.height), .optional(one.milliseconds), .optional(one.crop?.text)])
         }
     }
 
@@ -232,8 +261,9 @@ struct PromptRecords {
     /// 拷进来一个，量过了
     func setFile(_ medium: Medium, of id: Int64) throws {
         try database.execute("""
-            UPDATE prompt_media SET file = ?, width = ?, height = ?, milliseconds = ? WHERE prompt_id = ? AND url = ? AND role = ? AND file IS NULL
-            """, [.optional(medium.file), .optional(medium.width), .optional(medium.height), .optional(medium.milliseconds),
+            UPDATE prompt_media SET file = ?, width = ?, height = ?, milliseconds = ?, crop = ?
+            WHERE prompt_id = ? AND url = ? AND role = ? AND file IS NULL
+            """, [.optional(medium.file), .optional(medium.width), .optional(medium.height), .optional(medium.milliseconds), .optional(medium.crop?.text),
                   .integer(id), .text(medium.url), .text(medium.role.rawValue)])
     }
 
