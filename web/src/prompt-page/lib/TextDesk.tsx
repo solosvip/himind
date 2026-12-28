@@ -27,13 +27,13 @@ const NONE: Fills = {};
 const rowAt = (root: HTMLElement, row: string) => root.querySelector<HTMLElement>(`[data-row="${CSS.escape(row)}"]`);
 
 export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, resizing, resume, place, acts, ref }: KindWallProps) {
-  const { store, view } = prompts, { groups, stops, at, reading } = useReading(prompts, shelves, coming);
+  const { store, view } = prompts, { groups, stops, reading } = useReading(prompts, shelves, coming);
   const text = useBoxAt(), root = useRef<HTMLDivElement>(null);
   const scroll = useRef<DeskScroll | null>(null), [said, say] = useCopied(), [copied, setCopied] = useState<{ id: number } | null>(null);
   /** 换的那一行本来就在眼前（鼠标指着换的，收起合集停回它那一行的），不用让它露出来 */
   const seen = useRef(false), back = useRef(resume), readPlace = `${place}/全文`;
-  /** 点了目录里的一条：合集一摊开就让它露出来 */
-  const showing = useRef<string | null>(null), turning = useRef(false);
+  /** 点了目录里的一条：合集一摊开就让它露出来；turning：正在摊开、收起的那个合集 */
+  const showing = useRef<string | null>(null), turning = useRef<string | null>(null);
   useTidy(prompts, shelves);
 
   const read = (open: number | string, inSight: boolean) => {
@@ -53,7 +53,9 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
     read(prompt.id, true);
   };
   const step = (by: 1 | -1) => {
-    const next = stops[at + by];
+    // 正在收起的合集，里面的已经不算：刚收起就按 ↓，是到它后面那条，不又钻回去把它摊开
+    const left = stops.filter(({ prompt }) => !turning.current || !prompt || bundleOf(prompt) !== turning.current);
+    const next = left[left.findIndex((one) => one.key === reading?.key) + by];
     pointing.cancel();
     if (next) {
       letFocus();
@@ -63,7 +65,7 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
   };
   const turn = async (bundle: string, on: boolean) => {
     if (turning.current || store.get().spread.includes(bundle) === on) return;
-    turning.current = true;
+    turning.current = bundle;
     pointing.cancel();
     // 正读着里面的一条时收起：停回合集自己那一行
     if (on || (reading?.prompt && bundleOf(reading.prompt) === bundle)) {
@@ -72,7 +74,7 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
     }
     if (on) scroll.current?.spread(bundleKey(bundle));
     else await scroll.current?.gather(bundleKey(bundle));
-    turning.current = false;
+    turning.current = null;
     store.spread(bundle, on);
   };
   const pick = (prompt: Prompt) => {

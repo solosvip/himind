@@ -5,6 +5,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { Picture, unavailableLabel } from '../../parts';
 import { hitsIn, leadIn } from '../../prompts';
+import { Beside } from './Beside';
 import { Copied, useCopied } from './Copied';
 import type { CellProps } from './KindWall';
 import { shotsOf } from './pictureRows';
@@ -102,7 +103,7 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
         {(drawn || finding || bare) && (
           <span className="prompt-foot">
             <b><Hits text={prompt.title} terms={terms} /></b>
-            {home && <span className="prompt-foot-home">{home}</span>}
+            {home && <Beside named>{home}</Beside>}
             <Copied said={said} />
           </span>
         )}

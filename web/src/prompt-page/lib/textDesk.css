@@ -37,7 +37,8 @@
 .prompt-read > .prompt-meta { flex-wrap: nowrap; margin-block: var(--sp-12) var(--sp-16); }
 .prompt-read > .prompt-meta > span { flex: none; }
 .prompt-read > .prompt-meta > span:has(.prompt-from) { flex: 0 1 auto; min-width: 0; }
-.prompt-read > .prompt-meta .prompt-from { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+/* 末一样是合集名：地方不够先短它，短到露六个字，才短作者。差得要够大：作者跟着缩一丝一毫，末一个字也会变成省略号 */
+.prompt-read > .prompt-meta > span:last-child:has(.prompt-from) { flex-shrink: 99999; min-width: min(100%, calc(var(--gap) + 6em)); }
 .prompt-read > .prompt-acts { padding-bottom: var(--sp-24); }
 .prompt-read > .prompt-acts > .row-button { margin-left: var(--sp-4); }
 /* 这一栏最窄只有两百来宽：按钮写短、收紧，标星还是排得进同一行，全文不会忽高忽低。

@@ -21,5 +21,5 @@ export function useReading({ store, view: { open, aim, spread } }: Prompts, shel
     was.current = at;
     if (reading && openOf(reading) !== open) store.set({ open: openOf(reading) });
   });
-  return { groups, stops, at, reading };
+  return { groups, stops, reading };
 }

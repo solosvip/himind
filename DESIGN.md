@@ -236,10 +236,15 @@
   type-prompt-kind-n: 500 14px/18px var(--font-sans)
   prompt-kind-gap: 32px
 
-提示词页窗口很窄 @ @media (max-width: 760px) | :root → promptPage.css:
+提示词页窗口窄 @ @media (max-width: 880px) | :root → promptPage.css:   # 侧栏开着，三个大字也排得进一行
   type-prompt-kind: 600 44px/54px var(--font-sans)
   type-prompt-kind-n: 500 13px/16px var(--font-sans)
   prompt-kind-gap: 24px
+
+提示词页窗口很窄 @ @media (max-width: 760px) | :root → promptPage.css:
+  type-prompt-kind: 600 36px/46px var(--font-sans)
+  type-prompt-kind-n: 500 12px/16px var(--font-sans)
+  prompt-kind-gap: 20px
 
 提示词页这一栏够宽 @ .prompts-page[data-size='wide'] → promptPage.css:   # 照这一栏的宽分（1400 以上）
   type-prompt-name: 600 24px/34px var(--font-sans)

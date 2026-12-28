@@ -84,7 +84,7 @@
 .prompt-film-set > .prompt-film-foot { position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; }
 /* 地方不够先短名字：几条要看得见 */
 .prompt-film-set > .prompt-film-foot > b { min-width: 0; }
-.prompt-film-set > .prompt-film-foot > .prompt-film-facts { flex: 1 0 auto; }
+.prompt-film-count { flex: 1 0 auto; font: var(--type-caption); color: var(--c-text-2); }
 .prompt-film-set > .prompt-film-foot > .icon { flex: none; color: var(--c-icon); }
 .prompt-film-set:hover > .prompt-film-foot > .icon { color: var(--c-text); }
 

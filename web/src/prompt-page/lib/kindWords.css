@@ -24,6 +24,7 @@
   font: var(--type-prompt-kind);
   letter-spacing: -.02em;
   color: var(--c-text-3);
+  white-space: nowrap;
   cursor: default;
   transition: color var(--dur-fast);
 }

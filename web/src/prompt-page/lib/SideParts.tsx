@@ -4,7 +4,7 @@
 import { useMemo, useRef, type ReactNode, type RefObject, type UIEvent } from 'react';
 import type { Prompt } from '../../bridge';
 import { Button, RowButton, useNow } from '../../parts';
-import { slotNames, type Fills } from '../../prompts';
+import { bundleOf, slotNames, type Fills } from '../../prompts';
 import { dateText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { Copied } from './Copied';
@@ -41,22 +41,24 @@ export interface PromptMetaProps {
   /** 模型后面的几样（比例、几秒、多少字） */
   facts: readonly string[];
   onItem(prompt: Prompt): void;
-  /** 它在哪个合集里，点了去：搜着、筛着时才写，平时看得见它就在里面 */
+  /** 它在哪个合集里，点了去：搜着、筛着时才写，平时看得见它就在里面。废纸篓里的只写名字 */
   onHome: ((prompt: Prompt) => void) | null;
 }
 
 /** 出处那一行 */
 export function PromptMeta({ prompt, facts, onItem, onHome }: PromptMetaProps) {
-  const { model, collection, filed, heard } = prompt;
+  const { model, collection, heard, trashed } = prompt;
   return (
     <p className="prompt-meta">
       {model && <span>{model}</span>}
       {facts.map((one) => <span key={one}>{one}</span>)}
       <PromptOrigin prompt={prompt} onItem={onItem} />
       {heard && <span>{HEARD[heard]}</span>}
-      {onHome && collection && !filed && (
+      {(onHome || trashed) && bundleOf(prompt) !== null && (
         <span>
-          <button type="button" className="prompt-from part-focus" data-tip="查看合集" onClick={() => onHome(prompt)}>{collection}</button>
+          {onHome
+            ? <button type="button" className="prompt-from part-focus" data-tip="查看合集" onClick={() => onHome(prompt)}>{collection}</button>
+            : <span className="prompt-from">{collection}</span>}
         </span>
       )}
     </p>

@@ -6,6 +6,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Mouse
 import type { Prompt } from '../../bridge';
 import { Picture } from '../../parts';
 import { leadIn, type Stretch } from '../../prompts';
+import { Beside } from './Beside';
 import { Copied, useCopied } from './Copied';
 import { filmOf, type Clip, type Film } from './filmClip';
 import { findsIn } from './filmFinds';
@@ -172,11 +173,11 @@ export const FilmCell = memo(function FilmCell({ prompt, home, width, wall, term
           to(true, 0);
         }}>
         <b><Hits text={prompt.title} terms={terms} /></b>
-        <span className="prompt-film-facts" data-note={note ? '' : undefined}>
+        <Beside note={!!note}>
           {note
             ? <PromptWords prompt={prompt} from={leadIn(prompt.text, note[0], NOTE_LEAD)} to={note[1] + MOST} terms={terms} fills={fills} breaks="none" />
             : factsOf(prompt, film, home)}
-        </span>
+        </Beside>
         <Copied said={said} />
       </button>
     </div>

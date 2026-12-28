@@ -229,9 +229,11 @@ fi
 
 if section 5 各种宽和很多条; then
 prompts_page "?prompts=60"
-for size in "2082 1229" "1000 760" "700 700" "520 600"; do
+for size in "2082 1229" "1000 760" "820 700" "700 700" "520 600"; do
   ab set viewport ${=size} >/dev/null
-  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽" "$P.still() && innerWidth === ${size% *} && $P.even() && $P.neat()"
+  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽，三个大字在一行（防：窄一点，「文字」掉到第二行）" \
+    "$P.still() && innerWidth === ${size% *} && $P.even() && $P.neat() \
+      && new Set($S.\$\$('.prompt-kinds > button').map((one) => Math.round($P.box(one).y))).size === 1"
 done
 ab eval "$P.open($P.idOf($P.cells()[0]))" >/dev/null
 expect "很窄时图在上、字在下，都在窗口里" \

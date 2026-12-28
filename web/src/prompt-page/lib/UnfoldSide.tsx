@@ -1,7 +1,7 @@
 // 展开的那块右边那一栏：题目、出处、按钮、全文（图片、视频共用，几样零件在 SideParts）。字分几栏照 wordColumns，排好了把多高报出去（onLaid）。
 // 视频放着时（beats），全文自己滚到正放的那一段；刚自己滚过的不抢。
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { RowButton } from '../../parts';
+import { RowButton, Words } from '../../parts';
 import type { Fills } from '../../prompts';
 import { useCopied } from './Copied';
 import { startFilling, type Beats } from './PromptText';
@@ -66,7 +66,7 @@ export function UnfoldSide({ prompt, fills = NONE, terms, wide, tall, most, fact
   return (
     <div ref={side} className="prompt-side" data-part="side" style={{ width: wide }}>
       <header className="prompt-top">
-        <h2>{prompt.title}</h2>
+        <h2><Words text={prompt.title} /></h2>
         <PromptStar prompt={prompt} onStar={acts.onStar} />
         <PromptMore prompt={prompt} onMore={acts.onMore} />
         <RowButton icon="close" label="收起" shortcut="Esc" onClick={acts.onClose} />

@@ -116,7 +116,7 @@ export const FilmBundle = memo(function FilmBundle({ width, height, ...rest }: B
       {more > 0 && <span className="prompt-mini" style={at(shown)}><span className="prompt-mini-more">{`+${countText(more, ' ')}`}</span></span>}
       <span className="prompt-film-foot">
         <b>{name}</b>
-        <span className="prompt-film-facts">{`合集 · ${countText(prompts.length, ' ')} 条`}</span>
+        <span className="prompt-film-count">{`合集 · ${countText(prompts.length, ' ')} 条`}</span>
         <Icon name={spread ? 'up' : 'down'} size="md" />
       </span>
     </BundleButton>

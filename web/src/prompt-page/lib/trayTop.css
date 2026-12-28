@@ -40,7 +40,6 @@
 .prompts-page[data-size='tiny'] .prompt-tray-top > .prompt-meta { flex: none; }
 .prompts-page[data-size='tiny'] .prompt-tray-top > .prompt-meta > span + span { display: none; }
 .prompts-page[data-size='tiny'] .prompt-tray-top > .prompt-meta + .row-button { margin-left: auto; }
-.prompt-tray-top .prompt-from { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
 .prompt-tray-top > .row-button { margin-left: calc(-1 * var(--sp-8)); }
 .prompt-tray-top > .prompt-meta + .row-button { margin-left: 0; }
 
