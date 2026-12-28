@@ -5,6 +5,7 @@ import type { Check, Claim, Quote, SourceItem, Support } from '../../bridge';
 import { Icon } from '../../icons';
 import { dateText, dayDate } from '../../shared';
 import { From } from './From';
+import { withDates } from './prose';
 import { quoteText } from './quoteIn';
 import { host, ROLE_WORDS } from './sites';
 
@@ -39,7 +40,7 @@ function Checked({ checked, now, onOpenUrl }: { checked: readonly Check[]; now: 
         {/* 同一个网址会查出两三句，key 带上第几个 */}
         {checked.map((one, i) => (
           <li key={`${i} ${one.url}`}>
-            <p title={one.quote && one.quote !== one.says ? `原话：${one.quote}` : undefined}>{one.says}</p>
+            <p title={one.quote && one.quote !== one.says ? `原话：${one.quote}` : undefined}>{one.quote === one.says ? one.says : withDates(one.says, now)}</p>
             <button type="button" className="tp-from part-focus" title={one.url} onClick={() => onOpenUrl(one.url)}>
               <Icon name="globe" size="sm" />
               <span>{one.name ?? host(one.url)}</span>
@@ -69,7 +70,7 @@ export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOp
     <>
       {head}
       {claim.editedFields.includes('text') && <p className="tp-why">{claim.text}</p>}
-      <p className="tp-why">{claim.why}</p>
+      <p className="tp-why">{withDates(claim.why, now)}</p>
       {claim.checked.length > 0 && <Checked checked={claim.checked} now={now} onOpenUrl={onOpenUrl} />}
       {from > 0 && <h4>{`来自 ${from} 条收藏`}</h4>}
       {claim.supports.map((support: Support) => {
@@ -95,7 +96,7 @@ export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOp
             {support.fault && (
               <p className="tp-fault">
                 <b>{FAULTS[support.fault]}</b>
-                {support.note}
+                {withDates(support.note ?? '', now)}
               </p>
             )}
             {support.stake && <p className="tp-stake">{support.stake}</p>}

@@ -62,6 +62,12 @@ describe('「要点」和「有争议」', () => {
     expect(plan.sections.map((one) => [one.use, one.name])).toEqual([['points', null], [null, '磨豆'], [null, '水温'], ['clashes', '有争议']]);
   });
 
+  test('里头装着说法的，就是一面，照它的名字、照它的先后排（防：用户自己起名「有争议」的一面被挪到最后）', () => {
+    const paragraphs = [paragraph('p1', 'v1', '**先看这个。** 编的[^s1]。'), paragraph('p2', 'f1', '再看那个[^s2]。')];
+    const own = planTopic({ facets, claims: [claim('s1', 'v1'), claim('s2', 'f1')], paragraphs });
+    expect(own.sections.map((one) => [one.use, one.name])).toEqual([[null, '有争议'], [null, '磨豆']]);
+  });
+
   test('一打开先选正文里头一句，不选要点里的数', () => {
     const paragraphs = [paragraph('p1', 'f1', '先说[^s2]。'), paragraph('p2', 'k1', '- **15 克**｜豆子[^s1]')];
     expect(planTopic({ facets, claims: [claim('s1', 'f1'), claim('s2', 'f1')], paragraphs }).first).toBe('s2');

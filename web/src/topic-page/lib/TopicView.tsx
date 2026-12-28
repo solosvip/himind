@@ -15,6 +15,7 @@ import { nearbyOf } from './nearby';
 import { outlineOf } from './outline';
 import { planTopic, type Chosen } from './plan';
 import { Proof } from './Proof';
+import { withDates } from './prose';
 import { quoteIn } from './quoteIn';
 import { sitesOf } from './sites';
 import { slideTo } from './slide';
@@ -65,7 +66,9 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
   const columns = width >= THREE ? 3 : width >= TWO ? 2 : 1;
   const fit = columns < 3 ? undefined : width >= WIDE ? 'wide' : width < TIGHT ? 'tight' : undefined;
   const ready = width > 0;
-  const plan = useMemo(() => planTopic(topic), [topic]);
+  const today = useMemo(() => new Date(now), [now]);
+  const shown = useMemo(() => topic.paragraphs.map((one) => ({ ...one, text: withDates(one.text, today) })), [topic, today]);
+  const plan = useMemo(() => planTopic({ ...topic, paragraphs: shown }), [topic, shown]);
   const heads = useMemo(() => outlineOf(topic, plan), [topic, plan]);
   // 从哪一句走来的，先点中它
   const [aim] = useState(() => aimOf(topic.id, plan));
@@ -80,7 +83,6 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenEn
     return plan.first ? { claim: plan.first, spot: null } : null;
   }, [asked, plan]);
   const current = chosen ? plan.byId.get(chosen.claim) : undefined;
-  const today = useMemo(() => new Date(now), [now]);
   const sources = useMemo(() => new Map(topic.sources.map((item) => [item.key, item])), [topic]);
   const sites = useMemo(() => sitesOf(topic.claims), [topic]);
 
