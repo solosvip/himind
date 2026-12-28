@@ -1,12 +1,14 @@
 // 不进设置，当场给一样功能选模型（GitHub这条线第 19 张）：GitHub 首页的「选择模型」按钮点开是一个菜单，列的和设置「功能分配」那个下拉框一样，
-// 选完还在原来那一页。一个能用的都没有时到设置「模型」去登录或添加；要选用它的哪个模型、思考深度，菜单最下面能去设置「AI 功能」。
+// 选完还在原来那一页（选给自动归类、还没同意过发给它的，和设置里一样先问一句）。一个能用的都没有时到设置「模型」去登录或添加；
+// 要选用它的哪个模型、思考深度，菜单最下面能去设置「AI 功能」。
 import type { AIFeature, WindowShell } from '../../bridge';
 import { openMenu, showToast, type MenuEntry } from '../../parts';
+import { askToUse } from './askToUse';
 import { chatgptOption } from './chatgpt';
 import { featureOptions } from './localTools';
 
 export interface PickModel {
-  shell: Pick<WindowShell, 'ai' | 'chatgpt'>;
+  shell: Pick<WindowShell, 'ai' | 'chatgpt' | 'prompts'>;
   feature: AIFeature;
   /** 菜单挨着哪颗按钮 */
   at: HTMLElement;
@@ -21,7 +23,9 @@ export async function pickFeatureModel({ shell, feature, at, openTab, onPicked }
   const chosen = ai.value.uses[feature] ?? '';
   const options = featureOptions(ai.value, feature, chosen, chatgptOption(account.ok ? account.value : undefined, chosen));
   const use = async (id: string, name: string) => {
-    const result = await shell.ai.use(feature, id);
+    const allowed = await askToUse(shell, ai.value, feature, id);
+    if (!allowed) return;
+    const result = await shell.ai.use(feature, id, allowed);
     if (!result.ok) return void showToast(result.reason === 'offline' ? '无法连接后台，未能选择模型' : `未能选择模型：${result.message}`, { icon: 'alert' });
     showToast(`已选择 ${name}`, { icon: 'check' });
     onPicked?.();

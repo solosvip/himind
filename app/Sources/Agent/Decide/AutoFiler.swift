@@ -1,7 +1,8 @@
 import Foundation
 
 // 自动放分类那件活（快速决策和技能第 12 张）：照资料库里的队伍一次问一条（Library+Filing），后台重开接着问。
-// 一条：它的文字、每个分类一道是非题、每个收藏原因一道（第 14 张，用户同意过才问）→ 问设置里给「快速决策」选的那个（AIModelBook.decider）→ 够有把握的放进去。
+// 一条：它的文字、每个分类一道是非题、每个收藏原因一道（第 14 张，用户同意过才问）、有没有提示词一道（PromptSpotting）→
+// 问设置里给「快速决策」选的那个（AIModelBook.decider）→ 够有把握的放进去。
 // - 多有把握才放、多少算拿不准，两个数在 FilingRecords（sure、unsure）；拿不准的不放，详情里写「可能是」（第 13 张）。
 // - 子分类中了就不再另放上一层：在子分类里，上一层的列表里本来就看得到它。
 // - 没问通不影响收藏：过 1 分钟、5 分钟、半小时、2 小时、半天各再试一次，还不行就停下，侧栏底部说一句、能点重试。
@@ -87,12 +88,7 @@ actor AutoFiler {
                 try await library.failFiling(work.job, "所选的模型不可用，请在设置的「AI 功能」中重新选择", retry: delays)
                 return true
             }
-            let asking = work.questions.map(\.text) + work.whys.map(\.text)
-            guard !asking.isEmpty else {
-                try await library.settleFiling(work, by: decider.label, answers: [])
-                return true
-            }
-            let answer = await decider.decide(asking, about: work.material)
+            let answer = await decider.decide(work.asking, about: work.material)
             // 停后台时断掉的不算没问通
             guard !Task.isCancelled else { return false }
             switch answer {

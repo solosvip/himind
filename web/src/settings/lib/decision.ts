@@ -97,8 +97,8 @@ export function reasonAgreement(ai: AIModels, id: string): ConfirmOptions {
   };
 }
 
-/** 选给快速决策以前弹的那一句（还没同意过发给这一家才弹） */
-export function agreement(ai: AIModels, id: string): ConfirmOptions {
+/** 选给快速决策以前弹的那一句（还没同意过发给这一家才弹）；prompts：窗口里画提示词，存进来的也会认里面有没有（发的内容不多一样） */
+export function agreement(ai: AIModels, id: string, prompts = false): ConfirmOptions {
   return {
     title: `允许将收藏发送给「${recipientOf(ai, id)}」？`,
     facts: [
@@ -106,8 +106,7 @@ export function agreement(ai: AIModels, id: string): ConfirmOptions {
       ['一同发送', '分类的名称和说明、收藏原因的名称、拆解方向的说明'],
       ['不发送', '图片、视频'],
     ],
-    detail:
-      '存入新收藏后自动归类、填写收藏原因；点「存到知识库」时，用这条收藏的开头（最多 4000 字）选出合适的拆解方向。可随时停用。',
+    detail: `存入新收藏后自动归类、填写收藏原因${prompts ? '、识别提示词' : ''}；点「存到知识库」时，用这条收藏的开头（最多 4000 字）选出合适的拆解方向。可随时停用。`,
     confirmLabel: '允许并使用',
     tone: 'choice',
     // 在填写窗口里按 ↩ 保存以后紧接着弹它：焦点停在「取消」上，多按一下 ↩ 不算同意

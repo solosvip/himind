@@ -105,6 +105,7 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
     return yes({
       categories: PROMPT_CATEGORIES, prompts: controls.list.filter((one) => !only || only.has(one.id)), coming: coming.reverse(),
       ...(controls.stopped && { stopped: controls.stopped }), ...(!around().ai.uses.promptGather && { unset: true }),
+      ...(!around().ai.uses.quickDecide && { manual: true }),
     });
   }
 

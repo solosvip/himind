@@ -29,7 +29,8 @@ extension WindowMessageSamplesTests {
                           small: .init(src: "himind://files/prompt/3/1.webp?v=a1b2c3d4e5f6", width: 1160, height: 860))],
             source: "wechat", author: "编的公众号", url: "https://mp.weixin.qq.com/s/boat", saved: saved, heard: .picture, folder: "2026-11-10 漂在木桌上的纸船")
         let reply = API.Reply(categories: [.init(id: 4, kind: .image, name: "插画"), .init(id: 12, kind: .video, name: "剧情")], prompts: [film, boat],
-                              coming: [.init(item: 9, phase: .finding), .init(item: 7, phase: .failed, problem: "密钥不正确")], stopped: "密钥不正确", unset: true)
+                              coming: [.init(item: 9, phase: .finding), .init(item: 7, phase: .failed, problem: "密钥不正确")],
+                              stopped: "密钥不正确", unset: true, manual: true)
         #expect(try written(reply) == json(sample("prompts")))
         #expect(try json(BridgeMessage.prompts([3, 5])) == json(sample("shellToWeb", "prompts")))
 

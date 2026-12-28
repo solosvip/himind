@@ -104,7 +104,7 @@ export function fakeTransport(): Transport {
   let waiting: WireItem[] = [];
   // 「视频转写」选了本机模型时，设好没有看本地语音识别下好、开着没有（models 在下面才有，问的时候才读）
   const settings = fakeSettings(() => models.controls.models.asr);
-  const ai = fakeAI();
+  const ai = fakeAI(() => deliver({ type: 'prompts', ids: [] }));
   const phone = fakePhone(), telegram = fakeTelegram(), stars = fakeStars(), higithub = fakeHiGitHub(), intros = fakeIntroWriting(() => controls, deliver);
   // 整理备份那边动了：详情里「从备份恢复」跟着换（detailBackups 在下面才有，动的时候才读）
   const backup = fakeBackup({ touched: (folders) => detailBackups.touched(folders) });

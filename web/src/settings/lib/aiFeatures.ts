@@ -27,7 +27,7 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
   {
     key: 'promptGather',
     name: '整理提示词',
-    desc: '从收藏中找出可直接复制的提示词，单独保存',
+    desc: '自动找出新收藏中可直接复制的提示词，单独保存',
     unset: '未选择模型，无法整理提示词',
   },
   {
@@ -46,6 +46,8 @@ export const looksUp = (id: string | undefined): boolean => id === 'claude';
 export function chosenDesc({ key, desc }: Pick<(typeof FEATURES)[number], 'key' | 'desc'>, ai: AIModels): string {
   const id = ai.uses[key];
   if (key === 'quickDecide' && !ai.models.find((one) => one.id === id)?.format) return '新收藏自动归类，准确度不如专门的决策模型';
+  // 认里面有没有提示词，和归类是同一次提问
+  if (key === 'promptGather' && !ai.uses.quickDecide) return '未选择自动归类的模型，新收藏中的提示词不会自动识别';
   return key === 'knowledgeSettle' && !looksUp(id) ? '将提取的内容归入知识树，仅 Claude Code 能上网查证' : desc;
 }
 

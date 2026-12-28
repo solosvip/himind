@@ -7,7 +7,8 @@ G=window.__fakeShell.prompts
 # $1 网址后面带什么；$2 进去以后先做的一句，不写是换上能放的视频
 films_page() {
   open_shell "$1"
-  ab eval "window.__fakeShell.ai.uses.promptGather = 'm00000001'; $(cat $here/promptWallHelpers.js $here/promptFilmsHelpers.js)" >/dev/null
+  ab eval "Object.assign(window.__fakeShell.ai.uses, { promptGather: 'm00000001', quickDecide: 'm00000001' }); \
+    $(cat $here/promptWallHelpers.js $here/promptFilmsHelpers.js)" >/dev/null
   expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
   ab eval "${2-$P.playable()}" >/dev/null
   ab eval "$P.kind('video')" >/dev/null

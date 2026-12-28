@@ -77,7 +77,8 @@ const isURL = (url: string) => {
 };
 const isLocal = (url: string) => /\/\/(127\.0\.0\.1|localhost)([:/]|$)/.test(url);
 
-export function fakeAI(): {
+/** onPrompts：换了提示词那一页要写明的模型（整理提示词、自动归类），和后台一样说一声 */
+export function fakeAI(onPrompts: () => void): {
   controls: FakeAIControls;
   /** 这里回的几条路：AI 模型的，加上 ChatGPT 订阅的 */
   paths: readonly string[];
@@ -251,6 +252,7 @@ export function fakeAI(): {
         if (effort) controls.efforts = { ...controls.efforts, [feature]: effort };
         if (toolModel && onTool(feature)) controls.toolModels = { ...controls.toolModels, [feature]: toolModel };
       }
+      if (feature === 'promptGather' || feature === 'quickDecide') onPrompts();
       return present();
     }
     return { status: 404, body: { error: `没有这个接口：${path}` } };

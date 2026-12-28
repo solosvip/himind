@@ -99,7 +99,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
         {width === 0 || state.status === 'loading' ? null : state.status !== 'ready' ? (
           <Unread offline={state.status === 'offline'} message={state.message} again={() => data.again()} />
         ) : none ? (
-          <Blank kind={kind} width={width} tier={tier} />
+          <Blank kind={kind} width={width} tier={tier} manual={state.manual && !state.unset} />
         ) : !shown.length && !coming.length ? (
           <EmptyState icon="search" title={noneTitle(kind, view.q)} note={elsewhere(kind, found)} />
         ) : (

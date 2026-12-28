@@ -1,6 +1,6 @@
 // 一条都没有的时候：画成这面墙还空着的样子，位置和以后一样；上面一句说怎么才会有。存进第一条，它就落在第一格。
 import type { PromptKind } from '../../bridge';
-import { BLANK } from './blankText';
+import { blankText } from './blankText';
 import { scaleOf } from './filmRows';
 import { pictureRows, type Tier } from './pictureRows';
 import { filmSpace, px } from './sizes';
@@ -13,8 +13,9 @@ const STRIPS = [[[1, 1, 1, 1, 1, 1], [2, 1, 3], [1, 2, 1, 2]], [[1, 1, 1], [1, 2
 /** 左边一列题目，和右边一行行字，各多宽 */
 const NAMES = [52, 66, 44, 60, 50, 40, 56, 48], WORDS = [98, 94, 100, 96, 60];
 
-export function Blank({ kind, width, tier }: { kind: PromptKind; width: number; tier: Tier }) {
-  const { title, note } = BLANK[kind];
+/** manual：没给「自动归类」选模型，新收藏里的不会自己认 */
+export function Blank({ kind, width, tier, manual }: { kind: PromptKind; width: number; tier: Tier; manual: boolean }) {
+  const { title, note } = blankText(kind, manual);
   return (
     <section className="prompt-blank" data-kind={kind}>
       <h2>{title}</h2>

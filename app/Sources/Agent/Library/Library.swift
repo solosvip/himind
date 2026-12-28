@@ -120,6 +120,7 @@ actor Library {
         try Self.redoFourPictures(database, root: root, timeZone: timeZone, sources: sources)
         try Self.redoLocalVideoCovers(database, root: root, timeZone: timeZone, sources: sources)
         try Self.queueWebCovers(database)
+        if prompts { try PromptSpotting.begin(database, at: startedAt) }
         try database.backfill.queueOwnCovers(at: startedAt)
         try Self.backfillSearch(database, root: root, timeZone: timeZone, sources: sources)
         Self.moveWechatNotes(database, root: root, sources: sources)

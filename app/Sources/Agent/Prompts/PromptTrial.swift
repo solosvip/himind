@@ -4,12 +4,24 @@ import Synchronization
 
 /// 试跑：拿一条收藏圈圈看，改说明书（PromptAsk）的时候对着真内容看它圈得准不准（提示词第 01 张）。和真整理走同一套读法、问法、核对；
 /// 什么都不存：图不去下，认出来的字也不记。标了「不给其他 AI 看」的不收。「整理提示词」还没选模型时，借别的功能选的那个问。
+/// 写了 questions 的只看认得准不准（提示词第 05 张）：拿判断分类时给它看的那份，问「自动归类」选的那个，几种问法一回问完。
 struct PromptTrial: Sendable {
-    /// 正文写什么：id 是哪条收藏，feature 借哪个功能选的模型，effort 换一档思考深度
+    /// 正文写什么：id 是哪条收藏，feature 借哪个功能选的模型，effort 换一档思考深度；questions 是几道是非题，空着就问正式的那一道
     struct Ask: Decodable, Sendable {
         let id: Int64
         var feature: AIModelAPI.Feature?
         var effort: AIModelAPI.Effort?
+        var questions: [String]?
+    }
+
+    struct Spotted: Encodable, Sendable {
+        /// 问的是哪个模型，给它看了多少字；一个字都没有的没问
+        let by: String
+        let sent: Int
+        let questions: [String]
+        /// 每道「是」的概率，没答的是 null
+        let chances: [Double?]
+        let seconds: Double
     }
 
     struct Result: Encodable, Sendable {
@@ -44,6 +56,25 @@ struct PromptTrial: Sendable {
     let models: AIModelBook
     var reader: any PictureReading = PictureReader()
 
+    func spot(_ id: Int64, _ questions: [String]) async throws -> Spotted {
+        guard let decider = try await models.decider() else {
+            throw Rejection(status: 428, message: "未选择模型，请在设置的「AI 功能」中为「自动归类」选择")
+        }
+        try await refuseWithheld(id)
+        let asking = questions.isEmpty ? [PromptSpotting.question] : questions
+        guard let material = try await library.filingMaterial(id) else { return .init(by: decider.label, sent: 0, questions: asking, chances: [], seconds: 0) }
+        let start = ContinuousClock.now
+        switch await decider.decide(asking, about: material) {
+        case .success(let chances):
+            return .init(by: decider.label, sent: material.count, questions: asking, chances: chances, seconds: AIClient.seconds(since: start))
+        case .failure(let failure): throw Rejection(status: 502, message: failure.message)
+        }
+    }
+
+    private func refuseWithheld(_ id: Int64) async throws {
+        guard try await !library.withheld(id) else { throw Rejection(status: 409, message: "这条收藏标了「不给其他 AI 看」，不拿去试") }
+    }
+
     func run(_ ask: Ask) async throws -> Result {
         guard var asker = try await models.asker(for: ask.feature ?? .promptGather) else {
             throw Rejection(status: 428, message: "未选择模型，请在设置的「AI 功能」中为「整理提示词」选择")
@@ -52,7 +83,7 @@ struct PromptTrial: Sendable {
             online.effort = effort
             asker = online
         }
-        guard try await !library.withheld(ask.id) else { throw Rejection(status: 409, message: "这条收藏标了「不给其他 AI 看」，不拿去试") }
+        try await refuseWithheld(ask.id)
         var source = try await library.promptSource(ask.id), words: [String: String] = [:]
         for picture in await library.picturesToRead(source) {
             if let path = picture.path { words[picture.url] = try? await reader.read(source.folder.appending(path: path)) }

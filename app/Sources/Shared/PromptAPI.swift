@@ -14,7 +14,7 @@ public enum PromptAPI {
     public static let gather = "/v1/prompts/gather"
     /// GET ?id= 这条收藏圈到哪了，回 Gathering；没圈过的 404
     public static let gathering = "/v1/prompts/gathering"
-    /// POST 试跑：拿一条收藏圈圈看，回它一路上说了什么，什么都不存。正文和回话见后台的 PromptTrial，窗口不用
+    /// POST 试跑：拿一条收藏圈圈看，回它一路上说了什么；或者只问有没有提示词，回答了几成。什么都不存。正文和回话见后台的 PromptTrial，窗口不用
     public static let trial = "/v1/prompts/try"
     public static let paths: Set<String> = [prompts, star, retry, gather, gathering, trial]
     /// 窗口用得到的，外框转给后台
@@ -33,13 +33,16 @@ public enum PromptAPI {
         public var stopped: String?
         /// 没给「整理提示词」选模型；选了的不写
         public var unset: Bool?
+        /// 没给「自动归类」选模型：新存的不会自己认出来，要用户一条条点「整理提示词」；选了的不写
+        public var manual: Bool?
 
-        public init(categories: [Category], prompts: [Prompt], coming: [Coming] = [], stopped: String? = nil, unset: Bool? = nil) {
+        public init(categories: [Category], prompts: [Prompt], coming: [Coming] = [], stopped: String? = nil, unset: Bool? = nil, manual: Bool? = nil) {
             self.categories = categories
             self.prompts = prompts
             self.coming = coming
             self.stopped = stopped
             self.unset = unset
+            self.manual = manual
         }
     }
 

@@ -63,7 +63,8 @@ describe('提示词那一页（提示词第 02 张）', () => {
   test('整份名单：读得懂后台写的，没写的是 null、false；还没下下来的只有原网站的地址；拖进来的不是网址', () => {
     const list = read()!, [film, boat] = list.prompts;
     expect(list.categories).toEqual(samples.prompts.categories);
-    expect(list).toMatchObject({ stopped: '密钥不正确', unset: true });
+    expect(list).toMatchObject({ stopped: '密钥不正确', unset: true, manual: true });
+    expect(read({ stopped: undefined, unset: undefined, manual: undefined })).toMatchObject({ stopped: null, unset: false, manual: false });
     expect(list.coming).toEqual([{ item: 9, phase: 'finding', problem: null }, { item: 7, phase: 'failed', problem: '密钥不正确' }]);
     expect(film).toMatchObject({ id: 5, kind: 'video', model: 'Seedance 2.5', item: 8, handle: 'tester', starred: true });
     expect(film).toMatchObject({ line: null, translation: null, heard: null });

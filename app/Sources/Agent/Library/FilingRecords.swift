@@ -7,6 +7,7 @@ import Foundation
 //   还没有字可看的（只存了链接、视频还没有文字稿）due 空着、没写原因，内容来了再问（again）。
 //   只有选好模型以后新存的才进得来：用户同意发出去的不包括以前的收藏（设置里选模型时弹的那句），所以重新抓取一条以前的不会排上。
 // - 每回判断留一份：哪个模型、什么时候、每个分类的概率。给以后「越用越准」用，也用来认「内容没变，不用再问」。
+// - 有没有提示词也在这一回里问（提示词第 05 张，PromptSpotting）：有把握的，记判断的同一笔里排进整理提示词那一队。
 struct FilingRecords {
     /// 「是」的概率分三段，两个数只写在这里：够 sure 的直接放；够 unsure 的写「可能是」；再低的不提。
     /// 先定得保守：放错了用户要自己移出去，比没放更烦。第 05 张拿真收藏考过再换。会写字的模型回的「是」算 1、「拿不准」算 0.5
@@ -18,6 +19,8 @@ struct FilingRecords {
     let database: SQLite
     /// 连收藏原因一起问（第 14 张）：用户亲手放进分类的也要问，问到用户动过原因为止
     var reasons = false
+    /// 连有没有提示词一起问：从哪一刻起存的才问（PromptSpotting）；不问是 nil
+    var prompts: Date?
 
     struct Job: Equatable, Sendable {
         var item: Int64
@@ -26,9 +29,11 @@ struct FilingRecords {
 
     /// 还能让 AI 放的：还尚未归类、不在废纸篓里
     static let openSQL = "trashed_at IS NULL AND \(ItemPages.Scope.unsortedSQL)"
-    /// 还有东西可问的：能放的，或者原因还没被用户动过的
+    /// 还有东西可问的：能放的、原因还没被用户动过的、还没问过有没有提示词的，占一样就算
     private var askableSQL: String {
-        reasons ? "trashed_at IS NULL AND (\(ItemPages.Scope.unsortedSQL) OR id NOT IN (SELECT item_id FROM reason_touches))" : Self.openSQL
+        let any = [ItemPages.Scope.unsortedSQL] + (reasons ? ["id NOT IN (SELECT item_id FROM reason_touches)"] : [])
+            + (prompts.map { [Self.unspottedSQL(since: $0)] } ?? [])
+        return "trashed_at IS NULL AND (\(any.joined(separator: " OR ")))"
     }
 
     // MARK: - 排队
@@ -118,11 +123,12 @@ struct FilingRecords {
         try !database.rows("SELECT 1 FROM items WHERE id = ? AND \(Self.openSQL)", [.integer(item)]).isEmpty
     }
 
-    /// 这几个分类、这几个原因照同样的文字都问过了（不管哪个模型：换模型不重问）
-    func judged(_ item: Int64, material: String, categories: [Int64], reasons: [Int64] = []) throws -> Bool {
-        let rows = try database.rows("SELECT chances, reasons FROM filing_judgements WHERE item_id = ? AND material = ?", [.integer(item), .text(material)])
+    /// 这几个分类、这几个原因、有没有提示词，照同样的文字都问过了（不管哪个模型：换模型不重问）
+    func judged(_ item: Int64, material: String, categories: [Int64], reasons: [Int64] = [], prompt: Bool = false) throws -> Bool {
+        let rows = try database.rows("SELECT chances, reasons, prompt FROM filing_judgements WHERE item_id = ? AND material = ?",
+                                     [.integer(item), .text(material)])
         func asked(_ at: Int) -> Set<Int64> { Set(rows.compactMap { $0[at].text }.flatMap { Self.asked(in: $0) }) }
-        return asked(0).isSuperset(of: categories) && asked(1).isSuperset(of: reasons)
+        return asked(0).isSuperset(of: categories) && asked(1).isSuperset(of: reasons) && (!prompt || rows.contains { $0[2].text != nil })
     }
 
     private static func asked(in chances: String) -> [Int64] {
@@ -131,19 +137,23 @@ struct FilingRecords {
     }
 
     /// 记下这回判断，把它放进选中的几个分类。问的那会儿用户可能动过它：已经放进了别的分类、进了废纸篓、没了，就只记判断、不放；
-    /// 选中的分类没了、用户刚从里面移出过它的跳过
+    /// 选中的分类没了、用户刚从里面移出过它的跳过。prompt 是有没有提示词那一道，没问的不写；回认出来、刚排进整理的没有
+    @discardableResult
     func settle(_ item: Int64, by model: String, material: String, chances: [Answer], into chosen: [Int64],
-                why: [Answer] = [], because: [Int64] = [], at time: Date) throws {
+                why: [Answer] = [], because: [Int64] = [], prompt: Spotted? = nil, at time: Date) throws -> Bool {
         try database.transaction {
             try finish(item)
             let open = try open(item)
             let stamp = SQLite.Value.text(CoreDatabase.timestamp(time))
             try database.execute("""
-                INSERT INTO filing_judgements (item_id, model, judged_at, material, chances, reasons) SELECT id, ?, ?, ?, ?, ? FROM items WHERE id = ?
-                """, [.text(model), stamp, .text(material), .text(try Self.json(chances)), why.isEmpty ? .null : .text(try Self.json(why)), .integer(item)])
+                INSERT INTO filing_judgements (item_id, model, judged_at, material, chances, reasons, prompt)
+                SELECT id, ?, ?, ?, ?, ?, ? FROM items WHERE id = ?
+                """, [.text(model), stamp, .text(material), .text(try Self.json(chances)), why.isEmpty ? .null : .text(try Self.json(why)),
+                      .optional(prompt.map { $0.chance.map { "\($0)" } ?? "null" }), .integer(item)])
             if !why.isEmpty { try ReasonRecords(database: database).fill(item, with: because, at: time) }
-            guard open else { return }
-            for category in chosen { try place(item, in: category, by: model, at: time) }
+            if open { for category in chosen { try place(item, in: category, by: model, at: time) } }
+            guard let chance = prompt?.chance, chance >= Self.sure else { return false }
+            return try PromptJobs(database: database).found(item, at: time)
         }
     }
 
