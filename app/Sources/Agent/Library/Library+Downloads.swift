@@ -122,6 +122,8 @@ extension Library {
                 relinkWhenStored(item: item)  // 公众号：这一篇的图都下完了，原版改回本地的图（补下载的由 backfilled 改）
             }
             changes.record([item])
+            // 提示词在等这个文件（先整理、后下好的视频），或者在等这条收藏的图
+            if (try? database.promptJobs.awaits(item)) == true || (try? database.prompts.awaits(url, of: item)) == true { promptBell.ring() }
         case .avatar(let source, let author): changes.record(try database.previews.itemsWithAvatar(source: source, author: author))
         }
         return written

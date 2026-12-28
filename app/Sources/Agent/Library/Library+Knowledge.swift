@@ -102,6 +102,22 @@ extension Library {
 
     // MARK: - 一条收藏现在的样子
 
+    /// 照原始数据现算的原文。不带译文、视频文字：视频文字按视频一段段接在原文里，译文不算原文（拆解、圈提示词都从这里读）
+    struct Original {
+        let source: Source
+        let folder: URL
+        let raw: JSONValue
+        let contents: Contents
+    }
+
+    func original(_ id: Int64) throws -> Original {
+        guard let item = try database.detailItem(id), let source = source(item.source) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
+        guard !item.needsCompletion else { throw Rejection(status: 409, message: "这条收藏目前只有链接，还没有内容") }
+        let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
+        guard let raw = try existingRawData(in: folder) else { throw Rejection(status: 409, message: "这条收藏的原始数据已丢失") }
+        return Original(source: source, folder: folder, raw: raw, contents: try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone))
+    }
+
     struct KnowledgeMaterial {
         let item: Int64
         let source: String
@@ -120,18 +136,13 @@ extension Library {
     }
 
     func knowledgeMaterial(_ id: Int64) throws -> KnowledgeMaterial {
-        guard let item = try database.detailItem(id), let source = source(item.source) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
-        guard !item.needsCompletion else { throw Rejection(status: 409, message: "这条收藏目前只有链接，还没有内容") }
-        let folder = root.appending(path: item.folder, directoryHint: .isDirectory)
-        guard let raw = try existingRawData(in: folder) else { throw Rejection(status: 409, message: "这条收藏的原始数据已丢失") }
-        // 不带译文、视频文字算：视频文字按视频一段段接在原文里，译文不算原文
-        let contents = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone)
+        let kept = try original(id), source = kept.source, contents = kept.contents, folder = kept.folder
         // YouTube、电脑上的文件，视频不算要下载的文件，照适配器列的认（同 Library+Transcribe 的 videoFiles）
-        let videos = source.playsOnline || source.local ? source.adapter.speechVideos(in: raw).map(\.url)
+        let videos = source.playsOnline || source.local ? source.adapter.speechVideos(in: kept.raw).map(\.url)
             : contents.files.filter { $0.kind == .video && !$0.live }.map(\.url)
         let text = KnowledgeText(contents, videos: videos, transcripts: .read(in: folder), seen: KnowledgeText.seen(in: folder))
-        let views = contents.preview?.stats?.views.map(Int.init), saves = source.adapter.saves(in: raw)
-        return KnowledgeMaterial(item: id, source: item.source, head: KnowledgeHead(contents, title: text.title, saves: saves), text: text,
+        let views = contents.preview?.stats?.views.map(Int.init), saves = source.adapter.saves(in: kept.raw)
+        return KnowledgeMaterial(item: id, source: source.id, head: KnowledgeHead(contents, title: text.title, saves: saves), text: text,
                                  stats: views == nil && saves == nil ? nil : .init(views: views, saves: saves))
     }
 }

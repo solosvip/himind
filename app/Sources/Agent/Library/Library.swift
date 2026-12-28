@@ -18,6 +18,8 @@ actor Library {
         case cache = "缓存"
         /// 排版样式（公众号这条线第 10 张）：用户自己写的，跟着备份
         case styles = "排版样式"
+        /// 从收藏里圈出来的提示词，一条一个文件夹（提示词第 01 张）：头一条存下时才建
+        case prompts = "提示词"
 
         /// 能重新下载或重建的，设成时间机器不备份
         var rebuildable: Bool { [.models, .runtimes, .cache].contains(self) }
@@ -62,6 +64,8 @@ actor Library {
     nonisolated let shotBell = Bell()
     /// 图片的画面算好了、分类改过了、打开了图片自动归类：按一下，照画面归类那件活（PhotoFiler）醒过来
     nonisolated let photoBell = Bell()
+    /// 有等着整理提示词的收藏了，提示词等着的图、视频下好了
+    nonisolated let promptBell = Bell()
     /// 模型设置改过了：「拆」和「沉淀」停住的队伍接上（Library+AIModels）
     nonisolated let splitBell = Bell()
     /// 知识库改过了、有一件拆完了、停下了：按一下，归进知识树那件活（Settler）醒过来去看有没有要归的、要写的
@@ -79,6 +83,8 @@ actor Library {
     let timeZone: TimeZone
     /// 认得的来源（Source.all）；检查另给一份，看各处是不是按来源分派
     nonisolated let sources: [Source]
+    /// 提示词那一页给不给用（九张工单做完以前，用户正在用的 himind 里不给；第 09 张删掉这个开关）
+    nonisolated let showsPrompts: Bool
 
     /// 这个编号的来源；不认得是 nil
     nonisolated func source(_ id: String) -> Source? { sources.first { $0.id == id } }
@@ -90,8 +96,9 @@ actor Library {
     }
 
     /// 没有就建好；now、timeZone 给检查固定时间和时区用
-    init(root: URL, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current, sources: [Source] = Source.all) throws {
-        for area in Area.allCases {
+    init(root: URL, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current, sources: [Source] = Source.all,
+         prompts: Bool = false) throws {
+        for area in Area.allCases where area != .prompts {
             var folder = root.appending(path: area.rawValue, directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             if area.rebuildable {
@@ -106,6 +113,7 @@ actor Library {
         startedAt = now()
         self.timeZone = timeZone
         self.sources = sources
+        showsPrompts = prompts
         database = try CoreDatabase(path: root.appending(path: Area.database.rawValue).appending(path: CoreDatabase.fileName).path)
         try Self.backfillPreviews(database, root: root, timeZone: timeZone, sources: sources)
         try Self.redoTranslatedSummaries(database, root: root, timeZone: timeZone, sources: sources)

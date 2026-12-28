@@ -1,10 +1,10 @@
 import Foundation
 
 // 核心库的结构，一步一步加（CoreDatabase 的 migrate 照顺序走没走过的）：只在末尾加，已经发出去的不改、不删（CoreDatabaseTests 记着每一步的指纹）。
-// 步骤按段放：这个文件是第 1～40 步（都已发出去，不再动），第 41 步起在 CoreDatabase+Migrations41.swift，新步骤加在那里的末尾；
-// 结构只会越加越多，分开放免得一个文件撞上行数线（待定第 160 张）。
+// 步骤按段放：这个文件是第 1～40 步，CoreDatabase+Migrations41.swift 是第 41～65 步（都已发出去，不再动），第 66 步起在 CoreDatabase+Migrations66.swift，
+// 新步骤加在那里的末尾；结构只会越加越多，分开放免得一个文件撞上行数线（待定第 160 张）。
 extension CoreDatabase {
-    static let migrations: [String] = steps01 + steps41
+    static let migrations: [String] = steps01 + steps41 + steps66
 
     /// 第 1～40 步
     static let steps01 = [

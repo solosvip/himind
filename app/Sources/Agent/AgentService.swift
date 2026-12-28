@@ -52,6 +52,8 @@ struct AgentService: Sendable {
     /// 拆出来的归进知识树、写成正文（知识库第 05 张）
     let settler: Settler
     let introWriter: IntroWriter
+    /// 把收藏里的提示词圈出来（提示词第 01 张）
+    let promptGatherer: PromptGatherer
     /// 把已有的 GitHub 项目重新整理一遍（GitHub这条线第 16 张）
     let reworker: Reworker
     let coverPainter: CoverPainter
@@ -104,6 +106,7 @@ struct AgentService: Sendable {
     /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的、shotPace 是去仓库里找封面的（同上）
     /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）；
     /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久，insPages、insPace 是 Instagram 的
+    /// prompts 是给不给用提示词那一页（Library.showsPrompts），promptPace 是整理提示词那件活隔多久再来
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
@@ -137,10 +140,11 @@ struct AgentService: Sendable {
                       introPace: IntroWriter.Pace = .init(), coverPace: CoverPainter.Pace = .init(), shotPace: ShotFinder.Pace = .init(),
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
-                      insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace) throws -> AgentService {
+                      insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace,
+                      prompts: Bool = false, promptPace: PromptGatherer.Pace = .init()) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
-        let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
+        let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources, prompts: prompts)
         // 公众号原版里的视频：窗口点了现取、下载工人要下时也找它现取文章页拿新地址（公众号这条线第 20、23 张）
         let wechatVideos = WechatVideos(library: library, network: network, endpoints: wechatEndpoints)
         // 没有字幕的 YouTube 视频转文字、导出 YouTube 视频、哔哩哔哩的视频下到本机要的两样小工具，放在资料库的运行环境里（YouTube这条线第 08、09 张；检查换成本机的假 GitHub）
@@ -214,6 +218,7 @@ struct AgentService: Sendable {
                               near: { (try? await search.near($0, limit: 12)) ?? [] }, pace: settlePace)
         // AI 给 GitHub 项目写中文介绍（GitHub这条线第 08 张）；换了模型、标签表以后全部重新整理（第 16 张）
         let introWriter = IntroWriter(library: library, models: ai, pace: introPace), reworker = Reworker(library: library, models: ai, pace: introPace)
+        let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, pace: promptPace)
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
         let coverPainter = CoverPainter(library: library, models: ai, fetcher: downloads.fetcher, desk: coverDesk, pace: coverPace)
@@ -227,28 +232,10 @@ struct AgentService: Sendable {
         let saver = SaverTools(library: library, links: LinkSaver(library: library, collector: links, waiting: waiting), files: localFiles, desk: desk)
         let door = MCPDoor(tools: ReaderTools(library: library, search: search, finder: knowledgeFinder), saver: saver)
         let (sharingServer, sharingError) = SharingServer.open(port: sharingPort, sharing: sharing, models: shared, readers: readers, door: door)
-        // 视频下好了、选了马上转：资料库排上以后叫它接着转（开本地接口之前接上，收进来的第一条也不漏）；新存的排进语义索引，叫它接着算
-        library.transcriptionBell.listen { [weak transcriber] in Task { await transcriber?.wake() } }
-        library.semanticBell.listen { [weak semanticWorker, weak photoFiler] in
-            Task {
-                await semanticWorker?.wake()
-                await photoFiler?.wake()
-            }
-        }
-        library.photoBell.listen { [weak photoFiler] in Task { await photoFiler?.wake() } }
-        library.knowledgeBell.listen { [weak knowledgeFinder] in Task { await knowledgeFinder?.wake() } }
-        library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
-        library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
-        library.introBell.listen { [weak introWriter] in Task { await introWriter?.wake() } }
-        library.shotBell.listen { [weak shotFinder] in Task { await shotFinder?.wake() } }
-        library.splitBell.listen { [weak extractor, weak settler, weak introWriter] in
-            Task {
-                await extractor?.carryOn()
-                await settler?.carryOn()
-                await introWriter?.carryOn()
-            }
-        }
-        library.settleBell.listen { [weak settler] in Task { await settler?.wake() } }
+        // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
+        AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, photoFiler: photoFiler, knowledgeFinder: knowledgeFinder, filer: filer,
+                   categoryFinder: categoryFinder, introWriter: introWriter, shotFinder: shotFinder, extractor: extractor, settler: settler,
+                   promptGatherer: promptGatherer).listen(to: library)
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
         // 原版齐了：列表封面用截图的，照它重拍（网页这条线第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
@@ -295,6 +282,7 @@ struct AgentService: Sendable {
             let homeDesk = ProjectHomeDesk(library: library)
             let homeRoutes = ProjectHomeRoutes(desk: homeDesk, library: library), tagRoutes = TagRoutes(desk: homeDesk, library: library)
             let coverRoutes = CoverRoutes(desk: coverDesk, painter: coverPainter, library: library)
+            let promptRoutes = PromptRoutes(gatherer: promptGatherer, library: library)
             let backfill = BackfillRoutes(library: library, slow: slow, downloads: downloads, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
             let media = MediaRoutes(library: library, downloads: downloads, slow: slow, storage: storage, converter: videoConverter)
@@ -351,6 +339,7 @@ struct AgentService: Sendable {
                 if ProjectHomeAPI.paths.contains(request.path) { return await homeRoutes.handle(request) }
                 if ProjectTagsAPI.paths.contains(request.path) { return await tagRoutes.handle(request) }
                 if ProjectCoverAPI.paths.contains(request.path) { return await coverRoutes.handle(request) }
+                if PromptAPI.paths.contains(request.path) { return await promptRoutes.handle(request) }
                 if BackfillAPI.paths.contains(request.path) { return await backfill.handle(request) }
                 if VideoAPI.paths.contains(request.path) { return await videos.handle(request) }
                 if WechatVideoAPI.paths.contains(request.path) { return await wechatVideoRoutes.handle(request) }
@@ -428,6 +417,7 @@ struct AgentService: Sendable {
         Task { await extractor.resume() }
         Task { await settler.resume() }
         Task { await introWriter.wake() }
+        Task { await promptGatherer.wake() }
         Task { await reworker.wake() }
         Task { await coverPainter.wake() }
         Task { await shotFinder.resume() }
@@ -442,7 +432,7 @@ struct AgentService: Sendable {
                             scheduler: scheduler, restorer: restorer, importer: importer, higithub: higithub, exporter: exporter, transcriber: transcriber,
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
-                            categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter,
+                            categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter, promptGatherer: promptGatherer,
                             reworker: reworker, coverPainter: coverPainter, shotFinder: shotFinder, localQueue: localQueue, port: server.port,
                             pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
@@ -458,7 +448,7 @@ struct AgentService: Sendable {
         oldCovers.cancel()
         return Task { [inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
                 transcriber, semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
-                introWriter, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
+                introWriter, promptGatherer, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -483,6 +473,7 @@ struct AgentService: Sendable {
             await extractor.stop()
             await settler.stop()
             await introWriter.stop()
+            await promptGatherer.stop()
             await reworker.stop()
             await coverPainter.stop()
             await shotFinder.stop()
