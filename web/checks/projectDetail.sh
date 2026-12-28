@@ -90,7 +90,7 @@ expect "点「官网」：浏览器打开它自己的网站" "$D.opened() === 'h
 
 # 窗口宽：墙是主角（待定第 259 张）
 wide() { print -r -- "(() => { const l = $D.box($S.\$('.list-pane')).w, d = $D.box($S.\$('.detail-pane')).w, \
-  tile = $D.box($S.\$('.home-tile')).w; \
+  tile = $S.\$('.home-tile')?.offsetWidth; \
   return !$S.animating() && $1 || JSON.stringify([l, d, tile]); })()"; }
 own="$S.px('--detail-project-w')"
 ab set viewport 1945 1000 >/dev/null
@@ -105,9 +105,7 @@ ab eval "$S.\$('[data-source=x]').click()" >/dev/null
 expect "回到 X：列表照旧 648，在 GitHub 拖的不带过来" "$S.detail() === 'split' && !$S.animating() \
   && $D.box($S.\$('.list-pane')).w === $S.px('--list-split-w') || $D.box($S.\$('.list-pane')).w"
 ab eval "$D.go()" >/dev/null
-expect "再回 GitHub：整面墙" "$S.detail() === 'none' && !!$D.card('tidepool')"
-ab eval "$D.open('tidepool')" >/dev/null
-expect "点开一个：还是拖出来的那么宽" "$S.detail() === 'split' && $(wide "d === $own + $S.px('--sp-16')") === true"
+expect "再回 GitHub：刚才那个还开着，还是拖出来的那么宽" "$(wide "$D.name() === 'bookmark-attic' && d === $own + $S.px('--sp-16')")"
 ab eval "$S.\$('.divider').focus()" >/dev/null
 ab press Enter >/dev/null
 expect "按 ↩（和双击一样）：回到默认" "$(wide "d === $own")"
