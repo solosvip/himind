@@ -4,16 +4,16 @@
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   -webkit-mask-image: /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
-    linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(to right, transparent, #000 var(--part-fade-l), #000 calc(100% - var(--part-fade-r)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
   mask-image: /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
-    linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(to right, transparent, #000 var(--part-fade-l), #000 calc(100% - var(--part-fade-r)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
   /* 时长随便写一个不是 0 的：跟着滚动走，不看时间；写 0 会一上来就停在最后一帧 */
-  animation: fade-l 1s linear both, fade-r 1s linear both;
+  animation: part-fade-l 1s linear both, part-fade-r 1s linear both;
   animation-timeline: scroll(self x);
   animation-range: 0 var(--sp-24), calc(100% - var(--sp-24)) 100%;
 }
 .part-fade-x::-webkit-scrollbar { display: none; }
-@property --fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@keyframes fade-l { from { --fade-l: 0px; } to { --fade-l: var(--sp-24); } }
-@keyframes fade-r { from { --fade-r: var(--sp-24); } to { --fade-r: 0px; } }
+@property --part-fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --part-fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes part-fade-l { from { --part-fade-l: 0px; } to { --part-fade-l: var(--sp-24); } }
+@keyframes part-fade-r { from { --part-fade-r: var(--sp-24); } to { --part-fade-r: 0px; } }
