@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { authorOf, authorPage, back, canGo, directoryPage, follow, forward, go, inDirectory, inSearch, kbPage, open, replace, start } from './history';
-import { categoryOf, categoryPage, inPrompts, promptsPage, searchPage, searchText, sourcePage, type Page } from './history';
+import { categoryOf, categoryPage, inPrompts, originalPage, promptsPage, returnTo, searchPage, searchText, sourcePage, topicAt, type Page } from './history';
 
 const all: Page = { source: 'x', path: [] };
 const trash: Page = { source: 'x', path: ['废纸篓'] };
@@ -211,5 +211,28 @@ describe('换掉当前页（合并掉的主题）', () => {
     const state = replace(go(start(a), gone, {}), kept);
     expect(state.page).toEqual(kept);
     expect(back(state)!.page).toEqual(a);
+  });
+});
+
+describe('看一条收藏的原文', () => {
+  const topic = kbPage(['topic', 'n1']), one = originalPage('x/101', 'n1'), other = originalPage('youtube/7', 'n1');
+
+  it('是从主题页点进来的：回主题页就是退一步，还能再前进（防：来回点几趟，「返回」要按一长串）', () => {
+    const s = returnTo(go(go(start(all), topic, {}), one, {}), topic);
+    expect(s.page).toEqual(topic);
+    expect(forward(s)!.page).toEqual(one);
+    expect(back(s)!.page).toEqual(all);
+  });
+
+  it('中间又换着看过别的几条、或者不是从主题页来的：走过去，退回来还是刚才那条', () => {
+    const between = returnTo(go(go(go(start(all), topic, {}), one, {}), other, {}), topic);
+    expect([between.page, back(between)!.page]).toEqual([topic, other]);
+    const straight = returnTo(go(start(all), one, {}), topic);
+    expect([straight.page, back(straight)!.page]).toEqual([topic, one]);
+  });
+
+  it('认得出是从哪个主题看的；没长到树上的收藏没有主题', () => {
+    const others = [originalPage('x/101'), kbPage(['node', 'n2']), kbPage()];
+    expect([topic, one, ...others].map((page) => topicAt(page.path))).toEqual(['n1', 'n1', undefined, undefined, undefined]);
   });
 });

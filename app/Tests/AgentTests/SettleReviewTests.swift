@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import Agent
 
-// 一条收藏的总评：最后一问才写、前面几问定好的列给它看；它没写的、一句都没查成的，照记号写。内容全是编的。
+// 一条收藏的总评：最后一问才写、前面几问定好的列给它看；它没写的，照记号写；一句都没查成的，没有总评。内容全是编的。
 @Suite struct SettleReviewTests {
     typealias Said = SettleReview.Said
 
-    @Test("照记号写：有不准的先说几处不准，再是有争议；全查实了才叫可信，有遗漏的写明；一句没查的是未查证；只有看法的是个人看法", arguments: [
+    @Test("照记号写：有不准的先说几处不准，再是有争议；全查实了才叫可信，有遗漏的写明；只有看法的是个人看法", arguments: [
         ([Said(text: "一", mark: .confirmed), Said(text: "二", mark: .confirmed)], "可信", "已证实 2 句"),
         ([Said(text: "一", mark: .confirmed, fault: .missing), Said(text: "二", mark: .opinion)], "可信，有遗漏", "已证实 1 句，观点 1 句，其中有遗漏 1 句"),
         ([Said(text: "一", mark: .confirmed), Said(text: "二", mark: .single), Said(text: "三")], "部分已证实", "已证实 1 句，单一来源 1 句，未查证 1 句"),
@@ -14,21 +14,22 @@ import Testing
         ([Said(text: "一", mark: .confirmed), Said(text: "二", mark: .disputed)], "1 处有争议", "已证实 1 句，有争议 1 句"),
         ([Said(text: "一", mark: .confirmed, fault: .outdated), Said(text: "二", mark: .wrong), Said(text: "三", mark: .disputed)], "2 处不准",
          "有争议 1 句，有误 1 句，已过时 1 句"),
-        ([Said(text: "一"), Said(text: "二"), Said(text: "三", mark: .opinion)], "未查证", "未查证 2 句，观点 1 句"),
         ([Said(text: "一", mark: .opinion)], "个人看法", "观点 1 句"),
         // 和树上一句说得相反：树上那句对，它就不对；树上那句错，它就对
         ([Said(text: "一", mark: .confirmed, relation: .against)], "1 处不准", "有误 1 句"),
         ([Said(text: "一", mark: .wrong, relation: .against)], "可信", "已证实 1 句"),
         ([Said(text: "一", mark: .single, relation: .against)], "1 处有争议", "有争议 1 句"),
-    ] as [([Said], String, String)]) func summary(said: [Said], text: String, why: String) {
-        #expect(SettleReview(said).summary == .init(text: text, why: why))
+    ] as [([Said], String, String)]) func byMarks(said: [Said], text: String, why: String) {
+        #expect(SettleReview(said).verdict() == .init(text: text, why: why))
     }
 
-    @Test("一句都没归进树上的，不写总评；要查的一句都没查成的，AI 写的不算数") func blind() {
-        #expect(SettleReview([]).summary == nil && !SettleReview([]).isBlind)
-        #expect(SettleReview([Said(text: "一"), Said(text: "二", mark: .opinion)]).isBlind)
-        #expect(!SettleReview([Said(text: "一"), Said(text: "二", mark: .single)]).isBlind)
-        #expect(!SettleReview([Said(text: "二", mark: .opinion)]).isBlind, "只有看法的，没有要查的")
+    @Test("一句都没归进树上的、要查的一句都没查成的：没有总评，AI 写了也不算数；查成了一句、只有看法的，用 AI 写的") func blind() {
+        let written = VerifyAnswer.Review(text: "大体可信", why: "几句都照着做过")
+        for said in [[], [Said(text: "一"), Said(text: "二"), Said(text: "三", mark: .opinion)]] {
+            #expect(SettleReview(said).verdict() == nil && SettleReview(said).verdict(written) == nil, "\(said.count) 句")
+        }
+        #expect(SettleReview([Said(text: "一"), Said(text: "二", mark: .single)]).verdict(written) == written)
+        #expect(SettleReview([Said(text: "二", mark: .opinion)]).verdict(written) == written, "只有看法的，没有要查的")
     }
 
     @Test("给最后一问看的：一句一行，写着记号、差在哪、和树上哪句相反；从待归类里带上来的别人那句、正要问的不写") func lines() {

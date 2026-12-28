@@ -81,9 +81,12 @@ const directionName = record({ id: text, name: text, icon: text });
 
 /** 一条收藏拆出了什么、长进了哪几个主题（/v1/knowledge/item） */
 export const grown = record({
+  /** 查证以后的总评；没查证过的是 null */
+  verdict: maybe(text),
   entries: list(record({ id: text, title: text, direction: directionName })),
   none: withDefault(list(record({ direction: directionName, why: text })), []),
-  topics: withDefault(list(record({ id: text, name: text })), []),
+  /** claims：有几句长在那儿 */
+  topics: withDefault(list(record({ id: text, name: text, claims: withDefault(count, 0) })), []),
   /** 待归类几句 */
   waiting: withDefault(count, 0),
 });

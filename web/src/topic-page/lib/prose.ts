@@ -52,7 +52,7 @@ const NEAR = 24;
 const LONG_WORD = 10;
 
 /** 末尾那个词几个字：连着标点和记号一起不折行，叶子不落单，词也不从中间断开 */
-function lastWord(text: string): number {
+export function lastWord(text: string): number {
   const word = wordChunks(text.slice(-NEAR)).at(-1) ?? '';
   return word.length <= LONG_WORD ? word.length : 1;
 }

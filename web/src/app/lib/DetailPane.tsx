@@ -22,7 +22,7 @@ import { FileDetail, VideoDetail } from '../../media-detail';
 import { NoteDetail } from '../../note-detail';
 import { RedditDetail } from '../../reddit-detail';
 import { InfoBar, ItemInfo } from '../../item-info';
-import { navBack, type Trail } from '../../nav';
+import { navBack, navGo, originalPage, type Trail } from '../../nav';
 import { PhotoFacts } from '../../photo-detail';
 import { ProjectDetail } from '../../project-detail';
 import { ArticlePage } from '../../original-page';
@@ -121,9 +121,10 @@ export function DetailPane(props: DetailPaneProps) {
   const reasons = useReasons(props.shell);
   // 我记的那几样：所有来源照同一份画（detailInfo.ts）
   const onReveal = (item: Item) => revealInFinder(props.shell, item);
-  // 这一条拆出过几份
-  const grown = useGrown(props.shell, shown && keyOf(shown))?.entries.length ?? 0;
-  const info = shown && detailInfo(shown, { ...props, reasons, grown, openCategory: toCategory, onReveal });
+  // 这一条拆出了什么、查证以后的总评
+  const grown = useGrown(props.shell, shown && keyOf(shown));
+  const onVerdict = (item: Item, topic: string | undefined) => navGo(originalPage(keyOf(item)!, topic));
+  const info = shown && detailInfo(shown, { ...props, reasons, grown, openCategory: toCategory, onReveal, onVerdict });
   return (
     <section
       ref={props.pane}

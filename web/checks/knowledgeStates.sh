@@ -133,8 +133,8 @@ tap "$tree"
 tap "$line"
 # 有两处依据的那一句：头一处的原文改过，第二处找不到了
 tap '.tp-say[data-claim~=sk3m7qz0001]'
-expect "收藏删了的来源：写着「原文已删」，点不动（防：点了没反应，不知道为什么）" \
-  "[...document.querySelectorAll('.tp-from[data-gone]')].some((el) => el.textContent.includes('原文已删') && el.tagName !== 'BUTTON')"
+expect "收藏删了的来源：左边写着「原文已删」，照样点得开，去看当时存下的原话（防：以为什么都没留下；点开什么样在 knowledgeOriginal.sh）" \
+  "[...document.querySelectorAll('.tp-src .tp-from[data-gone]')].some((el) => el.textContent.includes('原文已删') && el.tagName === 'BUTTON')"
 expect "原文后来改过的那句：写着「原文已修改」，还点得过去（防：看着像原话，其实已经不是了）" \
   "[...document.querySelectorAll('.tp-proof blockquote')].some((el) => el.textContent.includes('原文已修改') && !!el.querySelector('p .tp-go'))"
 expect "原文里找不到的那句：写明找不到，不给点（防：点过去落在不相干的地方）" \

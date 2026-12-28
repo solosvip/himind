@@ -240,6 +240,8 @@ extension Knowledge {
         }
 
         var item: Item
+        /// 查证以后的总评；几份各有各的，写最要紧的那一份的（Original.entries 排头的）。没查证过的没有
+        var verdict: String?
         var entries: [One]
         var none: [Nothing]
         var topics: [Grown]

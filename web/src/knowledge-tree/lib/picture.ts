@@ -13,6 +13,8 @@ export interface Inks {
   leaf: readonly [Ink, Ink, Ink, Ink];
   /** 还没归类的空心点那一圈 */
   hollow: Ink;
+  /** 有争议、有误的 */
+  red: Ink;
   paper: Ink;
 }
 
@@ -32,6 +34,7 @@ export function inksFrom(read: (token: string) => string): Inks {
     silk: [ink('c-kb-silk-1'), ink('c-kb-silk-2'), ink('c-kb-silk-3')],
     leaf: [ink('c-kb-leaf-1'), ink('c-kb-leaf-2'), ink('c-kb-leaf-3'), ink('c-kb-leaf-4')],
     hollow: ink('c-text-3'),
+    red: ink('c-kb-red'),
     paper: ink('c-block'),
   };
 }

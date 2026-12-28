@@ -1,14 +1,15 @@
-// 详情最底下那一条（界面整理第 03 张，2026-12-22 用户看小样定「我记的放一处」）：左边是在哪几个分类、为什么收，右边是知识库、复制路径、在访达中显示。
+// 详情最底下那一条（界面整理第 03 张，2026-12-22 用户看小样定「我记的放一处」）：左边是在哪几个分类、为什么收，右边是查证、知识库、复制路径、在访达中显示。
 // 一直钉在这一栏最底下，内容怎么滚都在，窗口再窄也是一行；放不下的标签在自己那一格里左右滑，「＋」一直看得见。所有来源都是这一条。
 // 「分类」（第 13 张工单）：一个分类一颗胶囊，前面是它自己的图标，子分类连着上一层写（「生图提示词 › 人像」），点名字去看那个分类，
 //   指到了右边出 ×，从这个分类移出。AI 放进去的（快速决策和技能第 12 张）名字后面多一颗小标记，点了确认，从此和自己放的一样；
 //   AI 拿不准的（第 13 张）是虚线胶囊「可能是 …」，点名字放进去，× 是「不是」。
 // 「为什么收」（快速决策和技能第 14 张）：记着的几个原因，一个一颗。
+// 「查证」（知识库第 13 张）：查证过的写着总评，点了看它的原文哪句能信；没查证过的没有。
 // 分类是什么、点了去哪、放进移出怎么做都由用的地方给（这里只画）。
 import type { MouseEvent, ReactNode } from 'react';
 import type { Reason } from '../../bridge';
 import { categoryIcon, type ShownCategory } from '../../categories';
-import { RowButton, Tag } from '../../parts';
+import { Button, RowButton, Tag } from '../../parts';
 import { useKeyText } from '../../shortcuts';
 import './infoBar.css';
 
@@ -35,14 +36,16 @@ export interface InfoBarProps {
   copy(): void;
   /** 在访达中显示、选中 内容.md */
   reveal(): void;
+  /** 查证以后的总评，点了看它的原文哪句能信；没查证过是 null */
+  verdict: { text: string; open(): void } | null;
   /** 知识库：这一条拆出过几份（没拆过是 0），点了开「存到知识库」的小窗 */
   kb: { entries: number; open(): void };
 }
 
 export function InfoBar(props: InfoBarProps) {
   const { categories, byAI, confirm, maybe, accept, refuse, openCategory, removeFrom, addTo } = props;
-  const { reasons, addReason, removeReason, copy, reveal, kb, lead } = props;
-  const key = useKeyText();
+  const { reasons, addReason, removeReason, copy, reveal, verdict, kb, lead } = props;
+  const key = useKeyText(), checked = `查证：${verdict?.text ?? ''}`;
   return (
     // 分类、原因不是收藏的字，从搜索结果点开时不标黄（待定第 44 张）
     <footer className="info-bar" aria-label="我记的" data-no-hits="">
@@ -85,7 +88,16 @@ export function InfoBar(props: InfoBarProps) {
           </Tag>
         ))}
       </Group>
+      {verdict && (
+        <div className="info-bar-verdict part-fade-x">
+          <Button variant="plain" icon="ginkgo" data-tip={checked} onClick={verdict.open}>
+            {verdict.text}
+          </Button>
+        </div>
+      )}
       <div className="info-bar-acts" data-row="ai">
+        {/* 地方不够写出来的，只留一片叶子（infoBar.css 两样里挑一样画） */}
+        {verdict && <RowButton icon="ginkgo" iconSize="md" label={checked} data-act="verdict" onClick={verdict.open} />}
         <RowButton
           icon={kb.entries ? 'bookFill' : 'book'}
           iconSize="md"
@@ -108,7 +120,7 @@ function Group({ row, name, add, children }: { row: string; name: string; add: R
   return (
     <div className="info-bar-group" role="group" aria-label={name} data-row={row}>
       <span className="info-bar-k">{name}</span>
-      {some && <div className="info-bar-tags">{children}</div>}
+      {some && <div className="info-bar-tags part-fade-x">{children}</div>}
       {add}
     </div>
   );

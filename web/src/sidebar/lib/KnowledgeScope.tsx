@@ -1,9 +1,9 @@
 // 知识库那一页侧栏的下半截：知识树、最近更新、待归类三行不跟着滚；下面是主干。
 import { useEffect, useRef } from 'react';
 import type { WindowShell } from '../../bridge';
-import { useTopicPath, useTree } from '../../knowledge';
+import { useTopicIf, useTree } from '../../knowledge';
 import { DirectionRows, useDirectionAt } from '../../library';
-import { kbPage, navGo, type Page } from '../../nav';
+import { kbPage, navGo, topicAt, type Page } from '../../nav';
 import { Icon } from '../../icons';
 import { NavRow, tokenMs } from '../../parts';
 import { settingsTab } from '../../settings';
@@ -21,9 +21,9 @@ export function KnowledgeScope({ shell, page }: { shell: WindowShell; page: Page
   const shut = useRemembered('himind.kb.shut');
   const value = tree.phase === 'ready' ? tree.value : null;
   const at = page.path[0] ?? '';
-  // 左栏跟着走：分支页是它自己，主题页是它挂着的那一层；展开到那一层，那一行标成当前
-  const above = useTopicPath(shell, at === 'topic' ? page.path[1] : undefined);
-  const here = at === 'node' ? page.path[1] : above?.at(-1)?.id;
+  // 左栏跟着走：分支页是它自己，主题页、从它点进去看的原文是主题挂着的那一层；展开到那一层，那一行标成当前
+  const topic = useTopicIf(shell, topicAt(page.path));
+  const here = at === 'node' ? page.path[1] : topic?.phase === 'ready' ? topic.value.path.at(-1)?.id : undefined;
   const followed = useRef('');
   useEffect(() => {
     // 只在换了地方时展开：人收起来以后不再替他打开

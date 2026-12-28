@@ -2,8 +2,8 @@
 import { Fragment } from 'react';
 import type { Ref, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
-import { useBranch, useEntry, useTopic } from '../../knowledge';
-import { kbPage, navGo } from '../../nav';
+import { useBranch, useEntry, useTopicIf } from '../../knowledge';
+import { kbPage, navGo, ORIGINAL, topicAt } from '../../nav';
 import './knowledgeCrumbs.css';
 
 /** 上面几层点得回去；here 是现在这一页的名字，数据没到时不写 */
@@ -37,10 +37,10 @@ function BranchCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
   return <Trail above={page?.path ?? []} here={page?.node.name} />;
 }
 
-/** 主题页：路上只写到它挂着的那一层，题目在页面里写着 */
-function TopicCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
-  const { topic } = useTopic(shell, id);
-  return <Trail above={topic.phase === 'ready' ? topic.value.path : []} here={undefined} />;
+/** 主题页：路上只写到它挂着的那一层，题目在页面里写着。看一条收藏的原文也一样，那个主题的名字在题目上面；没有主题的写「原文」 */
+function TopicCrumbs({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
+  const topic = useTopicIf(shell, topicAt(path)), alone = path[0] === ORIGINAL && (!topic || topic.phase === 'failed');
+  return <Trail above={topic?.phase === 'ready' ? topic.value.path : []} here={alone ? '原文' : undefined} />;
 }
 
 /** 条目页：它是哪个拆解方向的（点一下看那个方向的列表） › 题目 */
@@ -62,11 +62,11 @@ function EntryCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
   );
 }
 
-/** 走进去的那几页才写成一条路：主干、分支、主题、条目 */
+/** 走进去的那几页才写成一条路：主干、分支、主题、一条收藏的原文、条目 */
 export const crumbed = ([kind, id]: readonly string[]) => id !== undefined && kind !== 'list' && kind !== 'find';
 
 export function KnowledgeCrumbs({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
   const [kind, id] = path;
   if (kind === 'entry') return <EntryCrumbs shell={shell} id={id!} />;
-  return kind === 'topic' ? <TopicCrumbs shell={shell} id={id!} /> : <BranchCrumbs shell={shell} id={id!} />;
+  return kind === 'topic' || kind === ORIGINAL ? <TopicCrumbs shell={shell} path={path} /> : <BranchCrumbs shell={shell} id={id!} />;
 }

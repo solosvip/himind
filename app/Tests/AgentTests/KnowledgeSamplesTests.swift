@@ -26,13 +26,14 @@ import Testing
         #expect(try text(written) == text(value), "\(name) 写回去和样例不一样")
     }
 
-    @Test("读的十份：读得进、写回去一样") func reads() throws {
+    @Test("读的十一份：读得进、写回去一样") func reads() throws {
         try same(Knowledge.Directions.self, sample("directions"), "directions")
         try same(Knowledge.Tree.self, sample("tree"), "tree")
         try same(Knowledge.Branch.self, sample("branch"), "branch")
         try same(Knowledge.Topics.self, sample("topics"), "topics")
         try same(Knowledge.Topic.self, sample("topic"), "topic")
         try same(Knowledge.ItemEntries.self, sample("item"), "item")
+        try same(Knowledge.Original.self, sample("original"), "original")
         try same(Knowledge.Waiting.self, sample("waiting"), "waiting")
         try same(Knowledge.Recent.self, sample("recent"), "recent")
         for (id, one) in try #require(sample("entries")["by_direction"] as? [String: Any]) { try same(Knowledge.Entries.self, one, "entries \(id)") }

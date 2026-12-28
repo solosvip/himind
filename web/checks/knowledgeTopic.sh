@@ -1,5 +1,5 @@
 # 网页检查：知识库的主题页（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
-# 三种窗口大小：题目、来源、依据摆得下、互不压；点句子换依据；点来源去那条收藏、返回回到原处；没写成正文的先列说法。
+# 三种窗口大小：题目、来源、依据摆得下、互不压；点句子换依据；点来源看它的原文、去那条收藏，返回回到原处；没写成正文的先列说法。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪），改样子时拿来看。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
@@ -83,11 +83,16 @@ check "点左边的原始出处，浏览器里开的就是查证时看的那一�
   "window.__fakeShell.sent.filter((one) => one.type === 'open').at(-1)?.url === 'https://example.org/brewing/bloom' && !!document.querySelector('.tp-art')"
 ab eval "(() => { const s = document.querySelector('.tp-scroll'); s.scrollTop = 120; window.__top = s.scrollTop; })()" >/dev/null
 ab eval "document.querySelector('.tp-src li button.tp-from').click()" >/dev/null
-expect "点左边的来源：去那条收藏，打开它（防：看得到出处、点不进去）" \
+expect "点左边的收藏：看它的原文，哪句能信（防：看得到出处、点不进去；细的在 knowledgeOriginal.sh）" "!!document.querySelector('.or-sheet')"
+back_here() {
+  ab eval "document.querySelector('.list-pane [data-act=back], .list-pane .tb button[aria-label^=返回]').click()" >/dev/null
+  expect "$1" "!!document.querySelector('.tp-say') && Math.abs(document.querySelector('.tp-scroll').scrollTop - window.__top) < 2"
+}
+back_here "按「返回」回到主题页，还停在刚才滚到的地方（防：看完原文回来要从头找）"
+ab eval "document.querySelector('.tp-proof blockquote button.tp-from').click()" >/dev/null
+expect "点依据里的来源：去那条收藏，打开它（防：依据里的原话找不到出自哪一条）" \
   "!document.querySelector('.tp') && !!document.querySelector('.list-pane [data-item-id][data-selected]')"
-ab eval "document.querySelector('.list-pane [data-act=back], .list-pane .tb button[aria-label^=返回]').click()" >/dev/null
-expect "按「返回」回到主题页，还停在刚才滚到的地方（防：看完原文回来要从头找）" \
-  "!!document.querySelector('.tp-art') && Math.abs(document.querySelector('.tp-scroll').scrollTop - window.__top) < 2"
+back_here "从那条收藏按「返回」，也回到刚才滚到的地方"
 
 open_topic '[data-soft]'
 expect "还没写成正文的主题：先列说法和相关收藏（防：点开新主题一片空白）" \

@@ -72,8 +72,7 @@ struct SettleWork: Sendable {
             }
             review = result.review
         }
-        let settled = SettleReview(plan, of: entry.entry, fresh: fresh, old: old)
-        return (fresh, old, settled.isBlind ? settled.summary : review ?? settled.summary)
+        return (fresh, old, SettleReview(plan, of: entry.entry, fresh: fresh, old: old).verdict(review))
     }
 
     /// 查证一问。这一问不肯答、答不了的，不耽误归类：照没查的放

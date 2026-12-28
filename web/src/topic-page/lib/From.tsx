@@ -1,22 +1,26 @@
-// 一处来源怎么写：平台图标、作者、哪天存的。原文还在才点得开；删掉的写明「原文已删」。
+// 一处来源怎么写：平台图标、作者、哪天存的。去那条收藏的，原文还在才点得开；always 是去看它的原文，删掉的也点得开。删掉的写明「原文已删」。
 import type { SourceItem } from '../../bridge';
 import { Icon } from '../../icons';
 import { dateText } from '../../shared';
 import { sourceById } from '../../sources';
 
-const GONE = { here: null, trashed: '在废纸篓', archived: '已归档', deleted: '原文已删' } as const;
+export const GONE = { here: null, trashed: '在废纸篓', archived: '已归档', deleted: '原文已删' } as const;
 
-export function From({ item, now, onOpen }: { item: SourceItem; now: Date; onOpen?(item: SourceItem): void }) {
-  const source = sourceById(item.source);
+/** 去得了那条收藏 */
+export const reachable = (item: SourceItem) => item.state === 'here' && item.id !== null;
+/** 这条收藏叫什么：作者，没有的写平台、标题 */
+export const nameOf = (item: SourceItem) => item.author || sourceById(item.source)?.name || item.title;
+
+export function From({ item, now, onOpen, always = false }: { item: SourceItem; now: Date; onOpen?(item: SourceItem): void; always?: boolean }) {
   const inside = (
     <>
-      <Icon name={source?.icon ?? 'doc'} size="sm" />
-      <span>{item.author || source?.name || item.title}</span>
+      <Icon name={sourceById(item.source)?.icon ?? 'doc'} size="sm" />
+      <span>{nameOf(item)}</span>
       <time>{GONE[item.state] ?? dateText(new Date(item.savedAt), now)}</time>
     </>
   );
-  return onOpen && item.state === 'here' && item.id !== null ? (
-    <button type="button" className="tp-from part-focus" title={item.title} onClick={() => onOpen(item)}>
+  return onOpen && (always || reachable(item)) ? (
+    <button type="button" className="tp-from part-focus" title={item.title} data-gone={item.state !== 'here' || undefined} onClick={() => onOpen(item)}>
       {inside}
     </button>
   ) : (

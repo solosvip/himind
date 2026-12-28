@@ -2,6 +2,8 @@
 // 对外只有这一个入口；零件的样子只引用令牌（web/src/styles/tokens.css，从 DESIGN.md 生成）。
 // 设计规范页（design.html，只在检查里打开）列着每个零件的各种状态。
 // 菜单、悬停说明、提示条、确认框这些浮起来的东西画在 <PartsLayer /> 里：每个页面的根上挂一次。
+import './lib/fadeX.css';
+
 export { Button } from './lib/Button';
 export type { ButtonProps } from './lib/Button';
 export { Capsule, CapButton, CapSeparator } from './lib/Capsule';

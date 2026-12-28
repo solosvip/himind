@@ -129,6 +129,7 @@
   "/v1/knowledge/extract/try",
   "/v1/knowledge/find",
   "/v1/knowledge/item",
+  "/v1/knowledge/original",
   "/v1/knowledge/recent",
   "/v1/knowledge/topic",
   "/v1/knowledge/topics",

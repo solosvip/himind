@@ -4,7 +4,7 @@
 // 检查照 __fakeShell.extract 摆：先不先说在想、开不了始的话、下一件出什么岔子。
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
-import { fakeTree } from './fakeKnowledge';
+import { fakeTree, grownBefore } from './fakeKnowledge';
 import { retryWriting } from './fakeKnowledgeChange';
 import { later } from './pace';
 
@@ -141,9 +141,9 @@ export function fakeExtract(hooks: FakeExtractHooks) {
     for (const job of fresh) run(job.id, directions, outcome);
     return fresh.map(({ id, key }) => ({ id, key }));
   };
-  /** 做完的那几件合起来：这一条拆出了什么 */
+  /** 知识库里本来就有的，加上做完的那几件：这一条拆出了什么 */
   const grown = (key: string) => {
-    const done = controls.jobs.filter((job) => job.key === key && job.state === 'done');
+    const before = grownBefore(key, hooks.items()), done = controls.jobs.filter((job) => job.key === key && job.state === 'done');
     const entries = done.flatMap((job) =>
       (job.made ?? []).flatMap((one) =>
         Array.from({ length: one.entries }, (_, n) => ({
@@ -153,7 +153,14 @@ export function fakeExtract(hooks: FakeExtractHooks) {
         })),
       ),
     );
-    return { entries, none: [], topics: done.flatMap((job) => (job.grew ?? []).map((one) => ({ ...one.topic, path: [], claims: 1 }))), waiting: 0 };
+    const topics = done.flatMap((job) => (job.grew ?? []).map((one) => ({ ...one.topic, path: [], claims: 1 })));
+    return {
+      ...(before?.verdict ? { verdict: before.verdict } : {}),
+      entries: [...(before?.entries ?? []), ...entries],
+      none: [],
+      topics: [...(before?.topics ?? []), ...topics],
+      waiting: 0,
+    };
   };
   const plan = (keys: string[], waited: boolean): FakeReply | Promise<FakeReply> => {
     const split: Record<string, number> = {};

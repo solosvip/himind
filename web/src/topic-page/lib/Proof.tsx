@@ -4,13 +4,15 @@ import type { ReactNode } from 'react';
 import type { Check, Claim, Quote, SourceItem, Support } from '../../bridge';
 import { Icon } from '../../icons';
 import { dateText, dayDate } from '../../shared';
+import { FAULT_WORDS } from './ClaimMark';
 import { From } from './From';
 import { withDates } from './prose';
-import { quoteText } from './quoteIn';
 import { host, ROLE_WORDS } from './sites';
 
+/** 原话现在的样子；原文里已经找不到的没法标 */
+const quoteText = (quote: Quote): string | undefined => (quote.state === 'missing' ? undefined : (quote.now ?? quote.text));
+
 const RELATION = { same: null, adds: '补充', against: '相反' } as const;
-const FAULTS = { missing: '有遗漏', wrong: '有误', outdated: '已过时' } as const;
 
 function Said({ quote, to }: { quote: Quote; to: ((quote: string) => void) | null }) {
   const text = quoteText(quote);
@@ -95,7 +97,7 @@ export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOp
             ))}
             {support.fault && (
               <p className="tp-fault">
-                <b>{FAULTS[support.fault]}</b>
+                <b>{FAULT_WORDS[support.fault]}</b>
                 {withDates(support.note ?? '', now)}
               </p>
             )}

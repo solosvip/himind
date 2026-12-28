@@ -1,0 +1,19 @@
+/* 横着滑的一格（class 写 part-fade-x）：滑得动时两头淡出，看得出那边还有；放得下时时间线不走，两头都是实的 */
+.part-fade-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(to right, transparent, #000 var(--part-fade-l), #000 calc(100% - var(--part-fade-r)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  mask-image: /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(to right, transparent, #000 var(--part-fade-l), #000 calc(100% - var(--part-fade-r)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  /* 时长随便写一个不是 0 的：跟着滚动走，不看时间；写 0 会一上来就停在最后一帧 */
+  animation: part-fade-l 1s linear both, part-fade-r 1s linear both;
+  animation-timeline: scroll(self x);
+  animation-range: 0 var(--sp-24), calc(100% - var(--sp-24)) 100%;
+}
+.part-fade-x::-webkit-scrollbar { display: none; }
+@property --part-fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --part-fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes part-fade-l { from { --part-fade-l: 0px; } to { --part-fade-l: var(--sp-24); } }
+@keyframes part-fade-r { from { --part-fade-r: var(--sp-24); } to { --part-fade-r: 0px; } }
