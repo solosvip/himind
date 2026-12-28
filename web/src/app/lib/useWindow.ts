@@ -42,6 +42,7 @@ export const layoutSizes = (): LayoutSizes => ({
   detailMinW: tokenPx('--detail-min-w'),
   pageW: tokenPx('--detail-page-w'),
   pageListMinW: tokenPx('--list-page-min-w'),
+  projectW: tokenPx('--detail-project-w'),
   settingsMinW: tokenPx('--settings-min-w'),
   // 和 shell.css 里侧栏收起时列表工具栏的 --tb-min-l 同一笔账（红绿灯让的 traffic-room，加「显示侧栏」和它后面的空），减去平时离白块边的 row-x
   bareRoom: tokenPx('--sp-12') + tokenPx('--traffic-w') + tokenPx('--sp-16') + tokenPx('--h-control') + tokenPx('--sp-8') - tokenPx('--row-x'),

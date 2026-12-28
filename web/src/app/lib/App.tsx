@@ -185,9 +185,10 @@ export function App({ shell }: { shell: WindowShell }) {
   useEffect(() => feed.hold(itemNav.detail, detailItem), [feed, itemNav.detail]);
   const opened = detailItem;
   const original = listed && (source.original === true || source.wide === true);
+  const kind = { photo: photoWall, original, project: listed && source.look === 'project', settings: !!settings };
   const filled = full && opened !== null;
   const layoutWith = (sidebar: boolean, detailOpen = opened !== null, wide = filled) =>
-    computeLayout({ width, sizes: layoutSizes(), sidebarWanted: sidebar, detailOpen, full: wide, photo: photoWall, ...wanted, original, settings: !!settings });
+    computeLayout({ width, sizes: layoutSizes(), sidebarWanted: sidebar, detailOpen, full: wide, ...wanted, ...kind });
   const layout = layoutWith(sidebarWanted);
   const peek = usePeek(() => sidebar.current, layout.sidebar === 'closed');
   const motion = useDetailMotion(layout.mode, opened, here, photoWall);
@@ -449,7 +450,7 @@ export function App({ shell }: { shell: WindowShell }) {
         )}
         <div className="scrim" onClick={closeDetail} />
         <Divider list={layout.list ?? 0} detail={layout.detail} original={original} sidebar={layout.sidebar} onDragging={setDragging}
-          onWant={want(original, (layout.list ?? 0) + layout.detail)} />
+          onWant={want(kind.project ? 'project' : original ? 'page' : 'list', (layout.list ?? 0) + layout.detail)} />
         <DetailPane
           shell={shell}
           shown={motion.shown}
