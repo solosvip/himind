@@ -193,7 +193,7 @@ import Testing
         }
         var renamed: TestAgent.Reply?
         let said = try await P.said(agent) { renamed = try await rename(id, "淡彩") }
-        #expect(renamed?.body["name"].string == "淡彩" && said.prompts == [made[0].id])
+        #expect(renamed?.body["name"].string == "淡彩" && said.prompts == [], "分类每回都跟着名单给，提示词自己没变")
         #expect(try G.page(agent, made[0]).contains("分类: \"图片 / 淡彩\""))
         #expect(try await rename(id, "淡彩").status == 200)
         #expect(try await rename(id, "插画").status == 409)

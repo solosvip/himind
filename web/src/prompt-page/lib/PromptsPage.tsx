@@ -19,6 +19,7 @@ import { tierOf, type Tier } from './pictureRows';
 import { PictureWall } from './PictureWall';
 import { px } from './sizes';
 import { TextDesk } from './TextDesk';
+import { useDismiss } from './useDismiss';
 import { usePromptActs } from './usePromptActs';
 import './promptsPage.css';
 
@@ -50,7 +51,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
   const shelves = useMemo(() => shelvesOf(shown, categories, flat, now), [shown, categories, flat, now]);
   const coming = useMemo(() => (flat ? [] : state.coming.filter((one) => one.kind === kind && one.phase !== 'failed')), [flat, state.coming, kind]);
   const kept = useMemo(() => new Set(all.map((one) => one.kind)), [all]);
-  const { acts, changes, context } = usePromptActs({ shell, prompts, fold: async (id) => wall.current?.fold(id), onItem, openTab });
+  const dismiss = useDismiss(), { acts, changes, context } = usePromptActs({ shell, prompts, fold: async (id) => wall.current?.fold(id), onItem, openTab });
 
   // 要去一组、去一条：名单到了、墙画好了再走
   const settled = state.status === 'ready' && width > 0, { aim } = view;
@@ -102,7 +103,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
         {offline || line}
       </NoticeLine>
       <div key={`${bin}/${kind}`} ref={lift.ref} id={body} className="prompts-body" role="tabpanel" aria-label={`${KIND_NAMES[kind]}提示词`}
-        {...context}>
+        onClickCapture={dismiss} {...context}>
         {width === 0 || state.status === 'loading' ? null : state.status !== 'ready' ? (
           <Unread offline={state.status === 'offline'} message={state.message} again={() => data.again()} />
         ) : none && !bin ? (

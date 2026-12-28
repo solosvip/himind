@@ -36,16 +36,19 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
   const made = useMemo(() => {
     const changes = promptChanges(shell, (id) => latest.current.fold(id));
 
+    /** 接着改时面板贴着谁：原来那一处；它不画了（滚走了、收起来了）贴着墙上那一格，也不在眼前的贴着工具栏的标题 */
+    const near = ({ id }: Prompt, at: HTMLElement) =>
+      at.isConnected ? at : (document.querySelector<HTMLElement>(`.prompt-pane [data-prompt="${id}"]`) ?? document.querySelector<HTMLElement>('.prompt-title'));
     /** 改名；点别处时没存成的，提示条上能接着改 */
-    const rename = (prompt: Prompt, at: HTMLElement, align: 'start' | 'end', draft?: string) =>
-      openNamePanel(at, {
+    const rename = (prompt: Prompt, at: HTMLElement | null, align: 'start' | 'end', draft?: string) =>
+      at && openNamePanel(at, {
         title: '重命名', name: prompt.title, draft, label: `「${prompt.title}」的新名称`, longest: MAX_PROMPT_TITLE, align,
-        onSave: (title, left) => changes.retitle(prompt, title, left && at.isConnected ? () => rename(prompt, at, align, title) : undefined),
+        onSave: (title, left) => changes.retitle(prompt, title, left ? () => rename(prompt, near(prompt, at), align, title) : undefined),
       });
-    const moveToNew = (prompt: Prompt, at: HTMLElement, align: 'start' | 'end', draft?: string) =>
-      openNamePanel(at, {
+    const moveToNew = (prompt: Prompt, at: HTMLElement | null, align: 'start' | 'end', draft?: string) =>
+      at && openNamePanel(at, {
         title: '新建分类', draft, label: '新分类的名称', placeholder: '分类名称', longest: MAX_NAME, saveLabel: '新建并移入', align,
-        onSave: (name, left) => changes.moveToNew(prompt, name, left && at.isConnected ? () => moveToNew(prompt, at, align, name) : undefined),
+        onSave: (name, left) => changes.moveToNew(prompt, name, left ? () => moveToNew(prompt, near(prompt, at), align, name) : undefined),
       });
     const reveal = async (prompt: Prompt) => {
       const done = await shell.prompts.reveal(prompt.id);

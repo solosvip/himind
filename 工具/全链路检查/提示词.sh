@@ -51,7 +51,8 @@ print -r -- "✓ 只讲思路的那条没拿去整理，有没有提示词和归
 prompt_page=($library/提示词/*/提示词.md(N))
 (( $#prompt_page == 1 )) || { print -r -- "✗ 资料库的「提示词」里该有一份 提示词.md：$(ls -R $library/提示词 2>&1)"; exit 1; }
 prompt_items="[...document.querySelectorAll('.menu:not([data-leaving]) .menu-item')]"
-prompt_name="${prompt_cells}[0]?.querySelector('.prompt-foot b')?.textContent"
+# 墙上那一条叫什么：画面后面的名字要指着才画，照画面那颗按钮报的认
+prompt_name="${prompt_cells}[0]?.querySelector('[data-face]')?.getAttribute('aria-label')"
 prompt_binned="(document.querySelector('.sb [data-prompt-scope=trash] .nav-row-count')?.textContent ?? '')"
 # 在墙上那一条点右键，挑「$1」
 prompt_pick() {
@@ -73,14 +74,14 @@ prompt_pick 重命名
 expect "起名的小面板开着，原来的名字在框里" "document.querySelector('.name-panel input')?.value === '巷口的纸灯笼'"
 ev "($type_into)('.name-panel input', '雨后巷口'); true" >/dev/null
 ev "[...document.querySelectorAll('.name-panel button')].at(-1).click(); true" >/dev/null
-expect "点「保存」：墙上换成新名字" "!document.querySelector('.name-panel') && $prompt_name === '雨后巷口' || $prompt_name"
+expect "点「保存」：墙上换成新名字" "!document.querySelector('.name-panel') && $prompt_name === '展开「雨后巷口」' || $prompt_name"
 prompt_filed 雨后巷口 "改名只改了窗口里的，或者文件夹跟着改了名，交给过 AI 的路径找不到了"
 prompt_pick 移到废纸篓
 expect "移到废纸篓：墙上没有了，侧栏废纸篓写着 1" "$prompt_cells.length === 0 && $prompt_binned === '1' || $prompt_binned"
 ev "($press)('KeyZ', 'z'); true" >/dev/null
-expect "按 ⌘Z：它回到墙上，还是新名字（防：撤销只在网页里变，后台还当它在废纸篓里）" "$prompt_name === '雨后巷口' && $prompt_binned === '' || $prompt_binned"
+expect "按 ⌘Z：它回到墙上，还是新名字（防：撤销只在网页里变，后台还当它在废纸篓里）" "$prompt_name === '展开「雨后巷口」' && $prompt_binned === '' || JSON.stringify([$prompt_name, $prompt_binned])"
 ev "($press)('KeyZ', 'z'); true" >/dev/null
-expect "再按 ⌘Z：名字也回来了" "$prompt_name === '巷口的纸灯笼' || $prompt_name"
+expect "再按 ⌘Z：名字也回来了" "$prompt_name === '展开「巷口的纸灯笼」' || $prompt_name"
 prompt_filed 巷口的纸灯笼 "撤回来了，文件里还是改过的名字"
 
 prompt_model promptGather null

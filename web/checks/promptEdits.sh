@@ -108,6 +108,8 @@ expect "重名：说为什么，面板和打的字都在" "$P.said() === '新建
 ab mouse move 1100 160 >/dev/null
 ab mouse down >/dev/null; ab mouse up >/dev/null
 expect "点别处：面板收了，提示条上能接着改（防：打的字没了）" "!$P.sheet() && $P.offers() === '接着改' || $P.offers()"
+expect "那一下落在一张图上：只收面板，没把它点开（防：收个面板，墙整个动了）" \
+  "!!document.elementFromPoint(1100, 160).closest('[data-cell]') && $P.still() && !$P.panel() || String($P.title())"
 ab eval "$P.tapToast('接着改')" >/dev/null
 expect "「接着改」：打的字还在，已经选好" "$P.field() === document.activeElement && $P.field().value === '食物'"
 ab keyboard type "夜景" >/dev/null
@@ -182,7 +184,9 @@ expect "放回：说一声；里面空了" "$P.still() && !$P.binned() && $P.sai
 ab eval "$P.scope('图片').click()" >/dev/null
 expect "回到外面：它在墙上原来的地方" "$P.still() && $P.words() === '图片60 视频 文字14' && $P.idOf($P.cells().find((one) => one.contains($P.drawn($it)))) === $it"
 
-ab eval "$P.toBin($P.list().filter((one) => one.kind === 'text').slice(0, 2)); $P.scope('废纸篓').click()" >/dev/null
+ab eval "$P.toBin($P.list().filter((one) => one.kind === 'text').slice(0, 2))" >/dev/null
+expect "侧栏写着里面有两条（检查自己的准备）" "$P.count('废纸篓') === 2"
+ab eval "$P.scope('废纸篓').click()" >/dev/null
 expect "图片在里面一条都没有、文字有：直接看文字的（防：进去一看是空的，以为没删）" \
   "$P.still() && $S.\$('.prompt-kinds [aria-selected=true]').dataset.kind === 'text' && !!$S.\$('.prompt-read')"
 ab eval "$P.kind('video')" >/dev/null
