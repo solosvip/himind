@@ -6,9 +6,10 @@ export interface PageKeys {
   step(by: 1 | -1): boolean;
   /** ↑ ↓：文字那一类换一条，别的回 false */
   move(by: 1 | -1): boolean;
-  /** 给展开着的这条标星；复制它 */
+  /** 给展开着的这条标星；复制它；移到废纸篓（在里面的是彻底删除） */
   star(): boolean;
   copy(): boolean;
+  trash(): boolean;
   /** 空格：展开着的视频放、停；没有的回 false */
   play(): boolean;
   /** Esc：展开着的收起，再放开搜的、筛的；没有可退的回 false */
@@ -29,7 +30,7 @@ export function promptKey(key: string): boolean {
   if (key === 'next' || key === 'prev') return at.step(key === 'next' ? 1 : -1);
   if (key === 'down' || key === 'up') return at.move(key === 'down' ? 1 : -1);
   if (key === 'toggle') return at.play();
-  return key === 'star' ? at.star() : key === 'copy' ? at.copy() : false;
+  return key === 'star' ? at.star() : key === 'copy' ? at.copy() : key === 'trash' ? at.trash() : false;
 }
 
 export const promptBack = (): boolean => at?.back() ?? false;

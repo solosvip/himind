@@ -1,4 +1,5 @@
 // 一面墙怎么排（图片、视频都照它）：一组一个标题，下面一排一排；哪一格摆在哪全是照尺寸算出来的数，不量页面。
+// 空着的组也有标题，说一声空着：刚建好的分类，里面还没有。
 // 只画看得见的那几排、在哪一排下面展开、点了分类滑到哪、变宽变窄时钉住谁，都照这份数。
 import type { ShelfKey } from '../../prompts';
 import type { Box } from './mosaic';
@@ -21,6 +22,8 @@ export interface WallRow {
 
 export interface WallCell {
   key: string;
+  /** 在哪一组 */
+  shelf: ShelfKey | null;
   /** 在第几排：展开的那块开在这一排下面 */
   row: number;
   /** 从墙的左上角算 */
@@ -31,8 +34,13 @@ export interface WallHead {
   key: ShelfKey;
   name: string;
   count: number;
+  /** 里面一条都没有，也没有正在来的 */
+  empty: boolean;
   y: number;
 }
+
+/** 空着的一组，标题后面不写数，写这个 */
+export const EMPTY = '暂无提示词';
 
 export interface WallPlan {
   height: number;
@@ -61,22 +69,30 @@ export function planWall<E extends { key: string }>(groups: readonly WallGroup<E
   const heads: WallHead[] = [], rows: { top: number; bottom: number }[] = [], cells: WallCell[] = [];
   let y = 0;
   for (const { key, name, count, entries } of groups) {
-    if (!entries.length) continue;
-    if (rows.length) y += space.between;
+    if (key === null && !entries.length) continue;
+    if (rows.length || heads.length) y += space.between;
     if (key !== null) {
-      heads.push({ key, name, count, y });
+      heads.push({ key, name, count, empty: !entries.length, y });
       y += space.head;
     }
     let at = 0;
     arrange(entries).forEach(({ height, boxes, order }, index) => {
       if (index) y += space.gap;
-      boxes.forEach((box, k) => cells.push({ key: entries[order?.[k] ?? at + k]!.key, row: rows.length, box: { ...box, y: y + box.y } }));
+      boxes.forEach((box, k) => cells.push({ key: entries[order?.[k] ?? at + k]!.key, shelf: key, row: rows.length, box: { ...box, y: y + box.y } }));
       at += boxes.length;
       rows.push({ top: y, bottom: y + height });
       y += height;
     });
   }
   return { height: y, gap: space.gap, heads, rows, cells, byKey: new Map(cells.map((one) => [one.key, one])) };
+}
+
+/** 重排时眼前头一条挪去了别的组、没有了：不跟着它走，让眼前别的大多数留在原处。moves 是它们各往下挪了多少，回滚动量该补多少；
+    挪得都不一样的照挪得最少的，一条都没留下的不补 */
+export function steadyBy(moves: readonly number[]): number {
+  const times = new Map<number, number>();
+  for (const one of moves) times.set(one, (times.get(one) ?? 0) + 1);
+  return [...times].sort(([a, n], [b, m]) => m - n || Math.abs(a) - Math.abs(b))[0]?.[0] ?? 0;
 }
 
 /** 滚到这儿时在看哪一组：标题已经过了 line 的最后一组；头一组还没过的是 null。below：一处往下多挪了多少（展开着的） */

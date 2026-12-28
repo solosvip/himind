@@ -88,7 +88,8 @@ export const PictureCell = memo(function PictureCell({ prompt, width, height, te
     </span>
   );
   return (
-    <div className="prompt-pic" data-bare={bare || undefined} data-up={(!out && up) || undefined} data-found={finding || undefined} data-out={out || undefined}
+    <div className="prompt-pic" data-prompt={prompt.id} data-bare={bare || undefined} data-up={(!out && up) || undefined}
+      data-found={finding || undefined} data-out={out || undefined}
       style={{ '--rise': `${rise}px` } as React.CSSProperties} onPointerEnter={peek} onPointerMove={peek} onPointerLeave={leave}>
       <button type="button" className="prompt-back" aria-label={`复制「${prompt.title}」的提示词`} onClick={copy}
         onPointerEnter={() => up && !busy() && to('words', READ_MS)} onBlur={() => to('', 0)}

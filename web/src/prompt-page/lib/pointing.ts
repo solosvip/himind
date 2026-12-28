@@ -21,7 +21,7 @@ export interface Pointing {
   cancel(): void;
 }
 
-/** busy：页面正在滚。题目那个元素上写着 data-prompt（编号） */
+/** busy：页面正在滚，或者开着菜单、小面板。题目那个元素上写着 data-prompt（编号） */
 export function usePointing(busy: () => boolean, onPoint: (id: number) => void): Pointing {
   const latest = useRef({ busy, onPoint });
   latest.current = { busy, onPoint };

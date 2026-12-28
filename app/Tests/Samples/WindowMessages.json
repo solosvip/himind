@@ -1627,6 +1627,75 @@
       "path": "/v1/prompts/retry",
       "body": "{}"
     },
+    "gatherPromptsBack": {
+      "type": "request",
+      "id": 1024,
+      "method": "POST",
+      "path": "/v1/prompts/gather",
+      "body": "{\"id\":7,\"back\":true}"
+    },
+    "titlePrompt": {
+      "type": "request",
+      "id": 1025,
+      "method": "POST",
+      "path": "/v1/prompts/edit",
+      "body": "{\"id\":3,\"title\":\"窗台上的纸船\"}"
+    },
+    "movePrompt": {
+      "type": "request",
+      "id": 1026,
+      "method": "POST",
+      "path": "/v1/prompts/edit",
+      "body": "{\"id\":3,\"category\":12}"
+    },
+    "trashPrompts": {
+      "type": "request",
+      "id": 1027,
+      "method": "POST",
+      "path": "/v1/prompts/trash",
+      "body": "{\"ids\":[3,5],\"trashed\":true}"
+    },
+    "purgePrompts": {
+      "type": "request",
+      "id": 1028,
+      "method": "POST",
+      "path": "/v1/prompts/purge",
+      "body": "{\"ids\":[3]}"
+    },
+    "emptyPromptTrash": {
+      "type": "request",
+      "id": 1029,
+      "method": "POST",
+      "path": "/v1/prompts/purge",
+      "body": "{\"all\":true}"
+    },
+    "addPromptCategory": {
+      "type": "request",
+      "id": 1030,
+      "method": "POST",
+      "path": "/v1/prompts/categories",
+      "body": "{\"kind\":\"image\",\"name\":\"水彩\"}"
+    },
+    "renamePromptCategory": {
+      "type": "request",
+      "id": 1031,
+      "method": "POST",
+      "path": "/v1/prompts/categories/rename",
+      "body": "{\"id\":4,\"name\":\"画出来的\"}"
+    },
+    "removePromptCategory": {
+      "type": "request",
+      "id": 1032,
+      "method": "POST",
+      "path": "/v1/prompts/categories/delete",
+      "body": "{\"id\":4}"
+    },
+    "revealPrompt": {
+      "type": "reveal",
+      "id": 1033,
+      "what": "prompt",
+      "item": 3
+    },
     "requestRework": {
       "type": "request",
       "id": 1004,
@@ -3646,6 +3715,8 @@
   "prompts": {
     "categories": [
       { "id": 4, "kind": "image", "name": "插画" },
+      { "id": 31, "kind": "image", "name": "水彩", "own": true },
+      { "id": 10, "kind": "image", "name": "其他", "rest": true },
       { "id": 12, "kind": "video", "name": "剧情" }
     ],
     "prompts": [
@@ -3701,6 +3772,7 @@
         "id": 3,
         "kind": "image",
         "category": 4,
+        "filed": true,
         "title": "漂在木桌上的纸船",
         "text": "一只[纸船]漂在木桌上，水彩",
         "translation": "A paper boat on a wooden table, watercolor",
@@ -3724,7 +3796,8 @@
         "saved": "2026-11-10T01:00:00Z",
         "starred": false,
         "heard": "picture",
-        "folder": "2026-11-10 漂在木桌上的纸船"
+        "folder": "2026-11-10 漂在木桌上的纸船",
+        "trashed": "2026-11-12T01:00:00Z"
       }
     ],
     "coming": [

@@ -1,5 +1,6 @@
 // 一条提示词字这一边的几样，展开的那块（UnfoldSide）和文字那一类的右边一栏（TextPane）共用：
-// 出处那一行、标星、按钮那一排、全文那个框。各占多大、怎么滚由它们自己排。
+// 出处那一行、标星、更多、按钮那一排、全文那个框。各占多大、怎么滚由它们自己排。
+// 在废纸篓里的只能看、复制：不出标星和「填写」，换成放回、彻底删除。
 import { useMemo, useRef, type ReactNode, type RefObject, type UIEvent } from 'react';
 import type { Prompt } from '../../bridge';
 import { Button, RowButton, useNow } from '../../parts';
@@ -7,9 +8,11 @@ import { slotNames, type Fills } from '../../prompts';
 import { dateText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { Copied } from './Copied';
+import { originOf } from './promptMenu';
 import { PromptText, type PromptTextProps } from './PromptText';
 import { References } from './References';
 import { isCode } from './textPieces';
+import type { PromptActs as Acts } from './usePromptActs';
 import { fadeEdges } from './wordColumns';
 import './promptWords.css';
 import './sideParts.css';
@@ -18,15 +21,17 @@ const HEARD = { picture: '识别自图片', video: '识别自视频' };
 
 /** 出处那一行。facts：模型后面的几样（比例、几秒、多少字） */
 export function PromptMeta({ prompt, facts, onItem }: { prompt: Prompt; facts: readonly string[]; onItem(prompt: Prompt): void }) {
-  const now = useNow(60_000);
+  const now = useNow(60_000), { label, gone } = originOf(prompt), author = prompt.author || '原收藏';
   return (
     <p className="prompt-meta">
       {prompt.model && <span>{prompt.model}</span>}
       {facts.map((one) => <span key={one}>{one}</span>)}
       <span>
-        <button type="button" className="prompt-from part-focus" data-tip="打开原收藏" onClick={() => onItem(prompt)}>
-          {prompt.author || '原收藏'}
-        </button>
+        {gone ? <span className="prompt-from" data-tip={label}>{author}</span> : (
+          <button type="button" className="prompt-from part-focus" data-tip={label} onClick={() => onItem(prompt)}>
+            {author}
+          </button>
+        )}
       </span>
       <span>{dateText(prompt.published ?? prompt.saved, now)}</span>
       {prompt.heard && <span>{HEARD[prompt.heard]}</span>}
@@ -36,13 +41,19 @@ export function PromptMeta({ prompt, facts, onItem }: { prompt: Prompt; facts: r
 
 export function PromptStar({ prompt, onStar }: { prompt: Prompt; onStar(prompt: Prompt): void }) {
   const key = useKeyText();
+  if (prompt.trashed) return null;
   return (
     <RowButton icon={prompt.starred ? 'starFill' : 'star'} label={prompt.starred ? '取消标星' : '标星'} shortcut={key('star')} tone="star"
       pressed={prompt.starred} onClick={() => onStar(prompt)} />
   );
 }
 
-export interface PromptActsProps {
+/** 和右键是同一份菜单 */
+export function PromptMore({ prompt, onMore }: { prompt: Prompt; onMore: Acts['onMore'] }) {
+  return <RowButton icon="more" label="更多" data-prompt-more="" onClick={(event) => onMore(prompt, event.currentTarget)} />;
+}
+
+export interface PromptActsProps extends Pick<Acts, 'onPutBack' | 'onRemove'> {
   prompt: Prompt;
   fills: Fills;
   /** 刚复制过 */
@@ -55,7 +66,7 @@ export interface PromptActsProps {
   children?: ReactNode;
 }
 
-export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, children }: PromptActsProps) {
+export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, onPutBack, onRemove, children }: PromptActsProps) {
   const places = slotNames(prompt).length;
   return (
     <div className="prompt-acts">
@@ -63,8 +74,17 @@ export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, chil
         <Copied said={said} quiet />
         <span>{said ? '已复制' : <>复制<span>提示词</span></>}</span>
       </Button>
-      {places > 0 && <Button onClick={onFill}>{`填写 ${places} 处`}</Button>}
-      {Object.keys(fills).length > 0 && <Button onClick={onUnfill}>恢复原文</Button>}
+      {prompt.trashed ? (
+        <>
+          <Button onClick={() => onPutBack(prompt)}>放回</Button>
+          <Button variant="danger" onClick={() => onRemove(prompt)}>彻底删除</Button>
+        </>
+      ) : (
+        <>
+          {places > 0 && <Button onClick={onFill}>{`填写 ${places} 处`}</Button>}
+          {Object.keys(fills).length > 0 && <Button onClick={onUnfill}>恢复原文</Button>}
+        </>
+      )}
       {children}
       <References prompt={prompt} />
     </div>

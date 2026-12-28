@@ -7,12 +7,13 @@ import { RECENT, type ComingItem, type Fills, type Prompts, type Shelf, type She
 import type { Box } from './mosaic';
 import type { Tier } from './pictureRows';
 import { px } from './sizes';
-import type { UnfoldActs, UnfoldProps } from './Unfold';
+import type { UnfoldProps } from './Unfold';
+import type { PromptActs } from './usePromptActs';
 import { Wall, type CellState, type PanelState, type WallHandle } from './Wall';
 import type { OpenPanel, Rect } from './wallMotion';
 import { planWall, type WallGroup, type WallRow } from './wallPlan';
 
-/** 对墙能做的：去一组、换一条、复制展开着的那条 */
+/** 对墙能做的：去一组、换一条、复制展开着的那条、收起它 */
 export interface WallControls {
   toShelf(key: ShelfKey | null, jump: boolean): void;
   /** 没有展开着的回 false */
@@ -22,6 +23,8 @@ export interface WallControls {
   copy(): boolean;
   /** 展开着的这条放、停；没有能放的回 false */
   play(): boolean;
+  /** 展开着的是这一条就收起来，收完了回话；不是它的当场回话 */
+  fold(id: number): Promise<void>;
   /** 上面那一行来了、走了 */
   moved(): void;
 }
@@ -41,7 +44,7 @@ export interface KindWallProps {
   resizing: boolean;
   resume: boolean;
   place: string;
-  acts: Pick<UnfoldActs, 'onCopy' | 'onStar' | 'onItem'>;
+  acts: PromptActs;
   ref: Ref<WallControls>;
 }
 
@@ -134,6 +137,12 @@ export function KindWall({ label, gap, arrange, renderCell, renderComing, render
     step: (by) => latest.current.step(by),
     move: () => false,
     play: () => latest.current.open !== null && (latest.current.play?.() ?? false),
+    async fold(id) {
+      if (latest.current.open !== keyOf(id)) return;
+      const folded = wall.current?.folded(keyOf(id));
+      store.set({ open: null });
+      await folded;
+    },
     copy() {
       if (latest.current.open === null || !copyNow.current) return false;
       copyNow.current();

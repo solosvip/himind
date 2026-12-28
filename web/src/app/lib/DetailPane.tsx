@@ -13,11 +13,11 @@
 // 点详情里的头像、名字、分类标签去那一页：从内容里点进去的，工具栏有「‹」（第 13、14 张工单）。
 // 选了几条时（第 16 张工单）里面换成叠起来的卡片（picked，Picked.tsx 的 PickedStack），工具栏只有「关闭」和「已选 N 条」。
 // 从关键词搜索的结果点开的（marks）：详情里搜到的词全标黄、一打开滚到第一处（search 模块的 useDetailHits，待定第 44 张）。
-// 详情里点右键（待定第 48 张）：没选中字的地方出这一条的菜单，图、视频上最前面多看大图、存图、下载视频；选中的字上、链接上照旧是系统的（detailMenu.ts）。
+// 详情里点右键（待定第 48 张）：没选中字的地方出这一条的菜单，图、视频上最前面多看大图、存图、下载视频；选中的字上、链接上照旧是系统的（parts 的 useContextMenu）。
 import { useRef, type ReactNode, type RefObject } from 'react';
 import type { Item, SemanticMedia, WindowShell } from '../../bridge';
 import { shownCategories, type Categories } from '../../categories';
-import { Avatar, Capsule, SiteIcon, CapButton, type MenuAnchor, type MenuEntry } from '../../parts';
+import { Avatar, Capsule, SiteIcon, CapButton, useContextMenu, type MenuAnchor, type MenuEntry } from '../../parts';
 import { FileDetail, VideoDetail } from '../../media-detail';
 import { NoteDetail } from '../../note-detail';
 import { RedditDetail } from '../../reddit-detail';
@@ -38,7 +38,6 @@ import { TranslateBadge } from '../../translate-flow';
 import { TweetDetail } from '../../tweet-detail';
 import { detailInfo } from './detailInfo';
 import type { Filing } from './useFiling';
-import { useDetailMenu } from './detailMenu';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { Pane } from './Pane';
 import { dismissCover, drawCover } from './redrawCover';
@@ -110,7 +109,7 @@ export function DetailPane(props: DetailPaneProps) {
   // 点过来的不是搜到的：不标搜的词，也不滚过去
   const back = shown && props.trail?.to === shown.id ? props.trail.from.name : null;
   useDetailHits(scroller, shown && !props.picked && !back ? props.marks : undefined, shown?.id, props.quoted);
-  const menu = useDetailMenu((at, extra) => shown && props.onMenu(shown, at, extra));
+  const menu = useContextMenu((at, extra) => shown && props.onMenu(shown, at, extra));
   const source = shown ? sourceById(shown.source) : undefined;
   // 图文的详情：小红书、Instagram 整个来源都是；公众号里只有小绿书是（列表那一条带着图文的卡片数据，公众号这条线第 08 张）；
   // 抖音的图文作品也是（视频来源里带着图文卡片数据的那几条，抖音这条线第 06 张）

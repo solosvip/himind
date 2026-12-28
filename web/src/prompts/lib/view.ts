@@ -1,5 +1,6 @@
 // 「提示词」这一页现在看哪一类、搜什么、筛什么、展开着哪条、可替换的地方填了什么：一扇窗口一份，不进前进后退。
 // 去看原来那条收藏、再「‹」回来，还是原来的样子；关掉 himind 就没了。侧栏的分类、工具栏、墙都看这一份。
+// 废纸篓（bin，提示词第 06 张）也是这一页，同样的三类、同样的墙，只画里面的；它里面不分组，也没有只看标星、只看哪个模型。
 import type { PromptKind, WindowShell } from '../../bridge';
 import { createStore } from '../../parts';
 import type { Fills } from './fill';
@@ -10,6 +11,8 @@ export type Aim = { shelf: ShelfKey | null } | { prompt: number };
 
 export interface PromptView {
   kind: PromptKind;
+  /** 看的是废纸篓里的 */
+  bin: boolean;
   q: string;
   starred: boolean;
   /** 只看哪个模型的：三类各选各的 */
@@ -28,14 +31,18 @@ const ANY = { image: null, video: null, text: null } as const;
 const WIDE = { q: '', starred: false, models: ANY };
 /** 从头看起 */
 const AFRESH = { at: null, open: null };
-const START: PromptView = { kind: 'image', ...WIDE, ...AFRESH, aim: null, fills: new Map() };
+const START: PromptView = { kind: 'image', bin: false, ...WIDE, ...AFRESH, aim: null, fills: new Map() };
 
 export interface ViewStore {
   get(): PromptView;
   subscribe(listener: () => void): () => void;
   set(change: Partial<PromptView>): void;
-  /** 去一类；写了 shelf 是去那一组，搜着、筛着的先放开。已经在这一类、没写 shelf 的回最上面 */
+  /** 去一类；写了 shelf 是去那一组，搜着、筛着的先放开。已经在这一类、没写 shelf 的回最上面。在废纸篓里的先出来 */
   go(kind: PromptKind, shelf?: ShelfKey): void;
+  /** 点那三个大字：换一类，在不在废纸篓里照旧 */
+  turn(kind: PromptKind): void;
+  /** 去废纸篓，先看里面的哪一类；已经在里面的回最上面 */
+  toBin(kind: PromptKind): void;
   /** 去一条，展开它：搜的、筛的都放开 */
   show(kind: PromptKind, prompt: number): void;
   /** 换搜的字、只看标星、只看哪个模型：展开着的收起来 */
@@ -63,6 +70,7 @@ export const narrowed = (view: PromptView, kind = view.kind) => view.q.trim() !=
 
 export function createView(): ViewStore {
   const store = createStore(START);
+  const top: Aim = { shelf: null };
   const set = (change: Partial<PromptView>) => store.set({ ...store.get(), ...change });
   const refill = (prompt: number, to: Fills) => {
     const fills = new Map(store.get().fills);
@@ -75,15 +83,18 @@ export function createView(): ViewStore {
     subscribe: store.subscribe,
     set,
     go(kind, shelf) {
-      const view = store.get(), moved = kind !== view.kind;
+      const view = store.get(), moved = kind !== view.kind || view.bin;
       set({
         kind,
+        bin: false,
         aim: moved && shelf === undefined ? null : { shelf: shelf ?? null },
         ...((moved || shelf !== undefined) && AFRESH),
-        ...(shelf !== undefined && narrowed(view, kind) && WIDE),
+        ...((view.bin || (shelf !== undefined && narrowed(view, kind))) && WIDE),
       });
     },
-    show: (kind, prompt) => set({ kind, aim: { prompt }, ...AFRESH, ...WIDE }),
+    turn: (kind) => set(kind === store.get().kind ? { aim: top } : { kind, aim: null, ...AFRESH }),
+    toBin: (kind) => set(store.get().bin ? { aim: top } : { kind, bin: true, aim: null, ...AFRESH, ...WIDE }),
+    show: (kind, prompt) => set({ kind, bin: false, aim: { prompt }, ...AFRESH, ...WIDE }),
     narrow: (change) => set({ ...AFRESH, ...change }),
     clear() {
       const view = store.get();

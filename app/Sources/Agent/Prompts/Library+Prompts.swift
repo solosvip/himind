@@ -32,23 +32,17 @@ extension Library {
         return items
     }
 
-    func starPrompt(_ ask: PromptAPI.Starring) throws -> MarkAPI.Marked {
-        guard try database.prompts.row(ask.id) != nil else { throw Rejection(status: 404, message: "找不到这条提示词，可能已被删除") }
-        guard try database.prompts.star(ask.id, ask.starred, at: now()) else { return .init(changed: []) }
-        changes.recordPrompts([ask.id])
-        return .init(changed: [ask.id])
-    }
-
-    /// 用户点了整理这一条
-    func askPrompts(_ item: Int64) throws {
+    /// 用户点了整理这一条。back：在收藏上点的，从它里面整理出来、移到废纸篓的也拿回来
+    func askPrompts(_ item: Int64, back: Bool = false) throws {
         // GitHub 的项目不整理：一个合集几百条，会把那一页淹掉
         guard let found = try database.detailItem(item), found.source != Source.github.id else {
             throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除")
         }
         guard !found.needsCompletion else { throw Rejection(status: 409, message: "这条收藏目前只有链接，还没有内容") }
         try needPromptModel()
+        let restored = back ? try database.prompts.mark(database.prompts.ids(of: [item]), .trashed, false, at: now()).keys.sorted() : []
         try database.promptJobs.add(item, .asked, at: now())
-        promptsMoved([item])
+        promptsMoved([item], made: restored)
     }
 
     /// 这条收藏整理到哪了；没整理过是 nil。整队停住时排着的也写停住的原因
@@ -171,7 +165,8 @@ extension Library {
 
     // MARK: - 存
 
-    /// 圈好了，连同这一条做完了一次记下。原来就有的（字一样、只多圈少圈几个字）留着编号和星，用户改过的不盖；没再圈出来的拿掉，用户标过星、改过的留着。
+    /// 圈好了，连同这一条做完了一次记下。原来就有的（字一样、只多圈少圈几个字）留着编号和星，用户改过的不盖，在废纸篓里的还在里面、不算这回整理出来的；
+    /// 没再圈出来的拿掉，用户标过星、改过、移到废纸篓的留着。
     /// 图和视频另外拷（fillPrompts）
     func keepPrompts(_ done: PromptRun.Progress, from source: PromptSource, by model: String) throws {
         // 问的那会儿收藏彻底删掉了：不存
@@ -183,7 +178,7 @@ extension Library {
                 if let at = left.firstIndex(where: { matches($0.text, one.finding.text) }) { known[index] = left.remove(at: at) }
             }
         }
-        let gone = left.filter { !$0.mine }
+        let gone = left.filter { !$0.mine && !$0.trashed }, binned = known.values.count(where: \.trashed)
         try database.together {
             for (index, one) in entries.enumerated() {
                 if let row = known[index] {
@@ -194,7 +189,7 @@ extension Library {
                 }
             }
             for row in gone { try database.prompts.remove(row.id) }
-            try database.promptJobs.finish(source.item, made: entries.count, missed: done.missed, none: done.none)
+            try database.promptJobs.finish(source.item, made: entries.count - binned, missed: done.missed, none: done.none)
         }
         gone.forEach(removePromptFiles)
         promptsMoved([source.item], made: try database.prompts.ids(of: [source.item]) + gone.map(\.id))
@@ -226,15 +221,16 @@ extension Library {
         promptsMoved([job.item])
     }
 
-    /// 两条收藏并成一条以后：字一样的只留一条，用户动过的那条优先
+    /// 两条收藏并成一条以后：字一样的只留一条，不在废纸篓里的优先，再是用户动过的
     func dropSamePrompts(of item: Int64) throws {
         var kept: [PromptRecords.Row] = [], doubled: [PromptRecords.Row] = []
-        for row in try database.prompts.rows(of: item) {
+        let rows = try database.prompts.rows(of: item)
+        for row in rows.filter({ !$0.trashed }) + rows.filter(\.trashed) {
             guard let at = kept.firstIndex(where: { PromptFinding.key($0.text) == PromptFinding.key(row.text) }) else {
                 kept.append(row)
                 continue
             }
-            if row.mine, !kept[at].mine { (kept[at], doubled) = (row, doubled + [kept[at]]) } else { doubled.append(row) }
+            if row.mine, !kept[at].mine, row.trashed == kept[at].trashed { (kept[at], doubled) = (row, doubled + [kept[at]]) } else { doubled.append(row) }
         }
         for row in doubled {
             try database.prompts.remove(row.id)

@@ -119,7 +119,7 @@ export function fakeTransport(): Transport {
     const data = window.HMC as Partial<Record<'authors' | 'wechatAccounts' | 'redditUsers' | 'xhsAuthors' | 'insAuthors', Record<string, PrototypeProfile>>> | undefined;
     return { ...data?.wechatAccounts, ...data?.redditUsers, ...data?.xhsAuthors, ...data?.insAuthors, ...data?.authors };
   });
-  const notes = fakeNotes(), shelf = fakeCategoryShelf(), prompts = fakePrompts(() => controls, deliver);
+  const notes = fakeNotes(), shelf = fakeCategoryShelf(), prompts = fakePrompts(() => controls, deliver, (custom) => undos.recordCustom(custom));
   const media = fakeMedia();
   // 统计页「AI 处理」：检查摆的数，语义搜索照假的本地模型下好、开着没有（controls 下面才有，要统计时才读）
   const semanticOn = () => models.controls.models.semantic.state === 'ready' && models.controls.models.semantic.on;
@@ -337,11 +337,8 @@ export function fakeTransport(): Transport {
       // 用默认程序打开原件：假外框不开任何东西，检查看 sent
       if (message.type === 'reveal' && message.what === 'original') return reply({ status: 200, body: { path: '/假的原文件' } });
       if (!controls.online) return reply({ status: 0, body: { error: '无法连接后台' } });
-      if (message.type === 'reveal' && message.what === 'item') {
-        const revealed = revealFile(controls.items, message.item);
-        if (revealed.status === 200) controls.revealed.push(message.item);
-        return reply(revealed);
-      }
+      if (message.type === 'reveal' && message.what === 'prompt') return reply(prompts.place(message.item));
+      if (message.type === 'reveal' && message.what === 'item') return reply(revealFile(controls.items, message.item, controls.revealed));
       if (message.type === 'save') return held ? void held.push({ type: 'response', id: message.id, ...saves.save(message) }) : reply(saves.save(message)); // pause 时存图的回话也先扣着（看「正在下载原图」）
       void settings.reveal().then(reply);
       return;

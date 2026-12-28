@@ -81,7 +81,7 @@ export { GITHUB_PROFILE_SETTINGS, NEW_STARS_KEY } from './lib/starsProtocol';
 export type { GitHubStars, StarLogEntry, StarsTrouble } from './lib/starsProtocol';
 export type { HiGitHubImport, HiGitHubLook } from './lib/higithubProtocol';
 export type { IntroEdit, IntrosAction, ProjectIntros, ProjectIntrosApi } from './lib/introsProtocol';
-export { PROMPT_KINDS } from './lib/promptsProtocol';
+export { MAX_PROMPT_TITLE, PROMPT_KINDS } from './lib/promptsProtocol';
 export type {
   ComingPrompts, Gathering, Prompt, PromptCategory, PromptKind, PromptList, PromptMedium, PromptsApi, PromptSegment, Span,
 } from './lib/promptsProtocol';

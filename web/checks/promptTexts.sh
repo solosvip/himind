@@ -112,6 +112,9 @@ ab eval "$S.\$('[aria-label=\"隐藏侧栏\"]').click()" >/dev/null
 expect "收起侧栏：还读着它，眼前头一条还在原处" "$P.still() && $P.box($S.\$('.prompt-pane')).x === 0 && $kept || $told"
 ab set viewport 1100 700 >/dev/null
 expect "窗口变小：也一样" "$P.still() && innerHeight === 700 && $kept || $told"
+ab eval "window.__first = Number($P.eye().split(' ')[0]); window.__stood = $P.stood(); $P.toLast(window.__first)" >/dev/null
+expect "眼前头一条换到最后那一组：别的都在原处（防：整列跟着它跑到底下去）" \
+  "$P.still() && $P.heads().at(-1) === '其他8' && $P.unmoved(window.__stood, window.__first) === true || JSON.stringify([$P.heads(), window.__stood, $P.stood()])"
 no_page_errors "提示词文字：走"
 fi
 
@@ -167,6 +170,7 @@ for size in "2082 1229" "1140 900" "760 900" "700 900" "520 700"; do
   walk_down "窗口 ${size/ /×}：从上到下指一遍，右边一动不动（防：很窄时按钮折成两排，全文忽高忽低）"
   ab eval "$P.read(0)" >/dev/null
   expect "窗口 ${size/ /×}：头一个题目和大字的底线齐" "$P.reading() === '把长信改短' && $P.level() === true || JSON.stringify([$P.reading(), $P.level()])"
+  expect "窗口 ${size/ /×}：「复制」的图标在，字和图标在按钮正中（防：写短了，图标跟着没了，左边空一块）" "$P.middle() === true || $P.middle()"
 done
 ab set viewport 1440 900 >/dev/null
 ab eval "$P.rename(0, { author: '名字特别长的一个作者'.repeat(9) })" >/dev/null

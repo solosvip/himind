@@ -1,10 +1,11 @@
-// 详情里点右键出什么（待定第 48 张，2026-11-28 用户定）：选中的字上、链接上、能打字的地方照旧出系统的（拷贝、查询、打开链接……）；
-// 别的地方出这一条的菜单（和右上角「更多」、列表里的右键是同一个 itemMenu），图上、视频上最前面多几项
+// 能读字的地方（收藏的详情、提示词的全文）点右键出什么（待定第 48 张，2026-11-28 用户定）：选中的字上、链接上、能打字的地方照旧出系统的
+// （拷贝、查询、打开链接……）；别的地方出这一条的菜单（和它的「更多」、列表里的右键是同一份）。详情里图上、视频上最前面多几项
 // （看大图、存原尺寸图片、下载视频：那些零件自己经 addContextEntries 加上，这里取出来）。
 // 「点在选中的字上」照按下鼠标那一刻判：macOS 上右键时浏览器先把点到的那个词选上再出菜单，到出菜单时再看，点在哪个字上都像选中了字。
 // 出这一条的菜单时，选中的字还原成按下之前那样（不然菜单开着，后面多一个灰着的词）。
 import { useRef, type MouseEvent } from 'react';
-import { contextEntries, type MenuEntry } from '../../parts';
+import { contextEntries } from './contextEntries';
+import type { MenuEntry } from './menuModel';
 
 export type Box = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 
@@ -34,8 +35,10 @@ function restore(ranges: readonly Range[]) {
   for (const range of ranges) selection.addRange(range);
 }
 
-/** 接在详情那一栏上：open 出这一条的菜单，extra 是图、视频上多的那几项（放最前面） */
-export function useDetailMenu(open: (at: { x: number; y: number }, extra: readonly MenuEntry[]) => void) {
+type Open = (at: { x: number; y: number }, extra: readonly MenuEntry[], target: Element) => void;
+
+/** 接在装着字的那一块上：open 出这一条的菜单，extra 是图、视频上多的那几项（放最前面）；on：点在这儿出不出，不写哪儿都出 */
+export function useContextMenu(open: Open, on: (target: Element) => boolean = () => true) {
   const pressed = useRef<Pressed | null>(null);
   return {
     onMouseDown(event: MouseEvent<HTMLElement>) {
@@ -45,10 +48,11 @@ export function useDetailMenu(open: (at: { x: number; y: number }, extra: readon
     onContextMenu(event: MouseEvent<HTMLElement>) {
       const before = pressed.current ?? snapshot(event.clientX, event.clientY);
       pressed.current = null;
-      if (event.defaultPrevented || before.inSelection || systemWanted(event.target)) return;
+      const target = event.target as Element;
+      if (event.defaultPrevented || before.inSelection || systemWanted(target) || !on(target)) return;
       event.preventDefault();
       restore(before.ranges);
-      open({ x: event.clientX, y: event.clientY }, contextEntries(event));
+      open({ x: event.clientX, y: event.clientY }, contextEntries(event), target);
     },
   };
 }

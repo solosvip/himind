@@ -7,9 +7,10 @@ import { countText, wordChunks, wordCount } from '../../shared';
 import { leadLines } from './leadLines';
 import { startFilling } from './PromptText';
 import { Hits } from './PromptWords';
-import { PromptActs, PromptBox, PromptMeta, PromptStar, type BoxAt } from './SideParts';
+import { PromptActs, PromptBox, PromptMeta, PromptMore, PromptStar, type BoxAt } from './SideParts';
+import type { PromptActs as Acts } from './usePromptActs';
 
-export interface TextPaneProps {
+export interface TextPaneProps extends Omit<Acts, 'onCopy'> {
   prompt: Prompt;
   fills: Fills;
   terms: readonly string[];
@@ -19,9 +20,6 @@ export interface TextPaneProps {
   /** 刚复制过这一条 */
   said: boolean;
   onCopy(): void;
-  onStar(prompt: Prompt): void;
-  /** 打开原来那条收藏 */
-  onItem(prompt: Prompt): void;
   onFill(raw: string, to: string): void;
   onUnfill(): void;
   /** 全文滚到哪了 */
@@ -34,7 +32,7 @@ export function TextPane({ prompt, fills, terms, width, at, said, onRead, ...act
   const { id, text } = prompt, { lead, most } = useLeadRoom(width);
   const size = useMemo(() => sizeOf(Object.values(wordCount(text)).reduce((sum, one) => sum + one)), [text]);
   return (
-    <section className="prompt-read" aria-label={prompt.title}>
+    <section className="prompt-read" data-prompt={id} aria-label={prompt.title}>
       <p key={`lead${id}`} ref={lead} className="prompt-lead" style={{ minHeight: `${Math.max(2, Math.ceil(LONGEST / Math.floor(most)))}lh` }}>
         {leadLines(prompt.line ?? prompt.title, most).map((line, n) => (
           <Fragment key={n}>
@@ -44,8 +42,9 @@ export function TextPane({ prompt, fills, terms, width, at, said, onRead, ...act
         ))}
       </p>
       <PromptMeta prompt={prompt} facts={[size]} onItem={acts.onItem} />
-      <PromptActs prompt={prompt} fills={fills} said={said} onCopy={acts.onCopy} onFill={() => startFilling(at.text.current)} onUnfill={acts.onUnfill}>
+      <PromptActs {...acts} prompt={prompt} fills={fills} said={said} onFill={() => startFilling(at.text.current)}>
         <PromptStar prompt={prompt} onStar={acts.onStar} />
+        <PromptMore prompt={prompt} onMore={acts.onMore} />
       </PromptActs>
       <PromptBox key={`text${id}`} at={at} prompt={prompt} fills={fills} terms={terms} onCopy={acts.onCopy} onFill={acts.onFill}
         onScroll={(event) => onRead(event.currentTarget.scrollTop)} />

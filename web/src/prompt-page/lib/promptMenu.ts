@@ -1,0 +1,72 @@
+// 一条提示词的菜单（提示词第 06 张）：右键、「更多」是同一份。
+// 平时：复制、标星；重命名、移到（这一类的别的分类、新建一个，或者归到另外两类）；打开原收藏、在访达中显示、重新整理；移到废纸篓。
+// 废纸篓里的：复制、打开原收藏、在访达中显示；放回、彻底删除。
+import { PROMPT_KINDS, type Prompt, type PromptCategory, type PromptKind } from '../../bridge';
+import type { MenuEntry } from '../../parts';
+import { KIND_NAMES } from '../../prompts';
+import { keyText } from '../../shortcuts';
+
+export interface PromptMenuRun {
+  copy(): void;
+  star(): void;
+  rename(): void;
+  move(to: PromptCategory): void;
+  /** 新建一个分类，放进去 */
+  moveToNew(): void;
+  /** 打开它原来那条收藏；收藏没有了的，打开原网页 */
+  origin(): void;
+  reveal(): void;
+  /** 把原来那条收藏重新整理一遍 */
+  again(): void;
+  /** 移到废纸篓；已经在里面的是彻底删除 */
+  remove(): void;
+  putBack(): void;
+}
+
+const LINE: MenuEntry = { kind: 'separator' };
+
+/** 它从哪来，点了去哪：收藏还在的去那条收藏，彻底删了的去原网页；都没有的点不了 */
+export function originOf({ item, url }: Pick<Prompt, 'item' | 'url'>): { label: string; gone: boolean } {
+  if (item !== null) return { label: '打开原收藏', gone: false };
+  return /^https?:/.test(url) ? { label: '打开原网页', gone: false } : { label: '原收藏已删除', gone: true };
+}
+
+/** 归到另一类时进哪个分类：有同名的进同名的，没有的进「其他」 */
+export function homeIn(kind: PromptKind, { category }: Pick<Prompt, 'category'>, categories: readonly PromptCategory[]): PromptCategory | undefined {
+  const name = categories.find((one) => one.id === category)?.name, its = categories.filter((one) => one.kind === kind);
+  return its.find((one) => one.name === name) ?? its.find((one) => one.rest);
+}
+
+export function promptMenu(prompt: Prompt, categories: readonly PromptCategory[], run: PromptMenuRun): MenuEntry[] {
+  const { kind, category, item, starred, trashed } = prompt, origin = originOf(prompt);
+  const copy: MenuEntry = { label: '复制提示词', icon: 'copy', shortcut: keyText('copy'), onSelect: run.copy };
+  const source: MenuEntry[] = [
+    { label: origin.label, icon: 'external', disabled: origin.gone, onSelect: run.origin },
+    { label: '在访达中显示', icon: 'folder', onSelect: run.reveal },
+  ];
+  const remove = { icon: 'trash', shortcut: keyText('trash'), danger: true, onSelect: run.remove } as const;
+  if (trashed) {
+    return [copy, LINE, ...source, LINE, { label: '从废纸篓放回', icon: 'undo', onSelect: run.putBack }, { ...remove, label: '彻底删除' }];
+  }
+  const own = categories.filter((one) => one.kind === kind);
+  const others = PROMPT_KINDS.filter((one) => one !== kind).flatMap((one): MenuEntry[] => {
+    const to = homeIn(one, prompt, categories);
+    return to ? [{ label: `${KIND_NAMES[one]}提示词`, value: to.name, onSelect: () => run.move(to) }] : [];
+  });
+  const places: MenuEntry[] = [
+    ...own.map((one): MenuEntry => ({ label: one.name, radio: true, checked: one.id === category, onSelect: () => run.move(one) })),
+    LINE, { label: '新建分类', onSelect: run.moveToNew }, LINE, ...others,
+  ];
+  return [
+    copy,
+    { label: starred ? '取消标星' : '标星', icon: starred ? 'starFill' : 'star', shortcut: keyText('star'), onSelect: run.star },
+    LINE,
+    { label: '重命名', icon: 'pencil', onSelect: run.rename },
+    { label: '移到', icon: 'arrowRight', submenu: places },
+    LINE,
+    ...source,
+    { label: '重新整理', icon: 'retry', disabled: item === null, onSelect: run.again },
+    LINE,
+    { ...remove, label: '移到废纸篓' },
+  ];
+}

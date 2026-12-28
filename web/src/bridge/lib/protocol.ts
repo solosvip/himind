@@ -39,8 +39,8 @@ export type Outgoing =
    *  plugin 是浏览器插件的固定文件夹（插件跟着himind走第 01 张：外框先放好再选中它，回 {path}，后台没开也行） */
   | { type: 'reveal'; id: number; what: 'library' | 'plugin' }
   | { type: 'reveal'; id: number; what: 'saved' | 'exported'; path: string }
-  // 一条收藏的 内容.md（公众号这条线第 21 张）：只给编号，外框自己问后台在哪
-  | { type: 'reveal'; id: number; what: 'item' | 'original'; item: number }
+  // 一条收藏的 内容.md（公众号这条线第 21 张）、一条提示词的 提示词.md（提示词第 06 张）：只给编号，外框自己问后台在哪
+  | { type: 'reveal'; id: number; what: 'item' | 'original' | 'prompt'; item: number }
   /** 导出一张图（第 20 张工单，saveProtocol.ts）：src 只能是资料库里的原图或详情里记着的原网站地址，name 不带扩展名；
    *  folder 是 place 给过的文件夹（不写是「下载」）；外框回 {path} */
   | { type: 'save'; id: number; src: string; format: ImageFormat; name: string; folder?: string }

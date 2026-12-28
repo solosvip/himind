@@ -6,8 +6,22 @@ import Foundation
 public enum PromptAPI {
     /// GET 全部提示词和分类，回 Reply。写了 ?ids=1,2 只给这几条的（已经没有了的不在里面），空着就一条都不给；分类、在来的每回都给
     public static let prompts = "/v1/prompts"
-    /// POST 标星、去掉星：正文 Starring，回 MarkAPI.Marked。没有这一条的 404
+    /// POST 标星、去掉星：正文 Starring，回 Undoable<MarkAPI.Marked>。没有这一条的 404
     public static let star = "/v1/prompts/star"
+    /// POST 改题目、换分类：正文 Edit，回 Undoable<MarkAPI.Marked>；用户改过的，重新整理时不盖。没有这一条、没有这个分类 404
+    public static let edit = "/v1/prompts/edit"
+    /// POST 几条移到废纸篓、放回：正文 TrashAPI.Trash（写提示词的编号），回 Undoable<MarkAPI.Marked>。废纸篓不自动清
+    public static let trash = "/v1/prompts/trash"
+    /// POST 彻底删除废纸篓里的：正文 Purge，回 TrashAPI.Purged；文件夹一起删，不能撤
+    public static let purge = "/v1/prompts/purge"
+    /// POST 新建一个分类，排在「其他」前面：正文 NewCategory，回 Undoable<Category>。同一类里重名 409
+    public static let addCategory = "/v1/prompts/categories"
+    /// POST 给分类改名：正文 CategoryName，回 Category；不能撤（再改回去就行）。「其他」改不了，409
+    public static let renameCategory = "/v1/prompts/categories/rename"
+    /// POST 删掉一个分类，里面的归到「其他」：正文 Pick（分类的编号），回 Undoable<MarkAPI.Marked>（挪过去的那几条）。「其他」删不掉，409
+    public static let removeCategory = "/v1/prompts/categories/delete"
+    /// GET ?id= 这条提示词的 提示词.md 在哪，回 Place：外框在访达中选中它
+    public static let place = "/v1/prompts/place"
     /// POST 没整理成的收藏都从头再来，停住的接着做，回 MarkAPI.Marked（哪几条收藏）
     public static let retry = "/v1/prompts/retry"
     /// POST 把这条收藏里的提示词圈出来（以前圈过的重来一遍）：正文 Pick，回 Gathering。没选模型 428，没有这一条、不能整理的来源 404
@@ -16,9 +30,13 @@ public enum PromptAPI {
     public static let gathering = "/v1/prompts/gathering"
     /// POST 试跑：拿一条收藏圈圈看，回它一路上说了什么；或者只问有没有提示词，回答了几成。什么都不存。正文和回话见后台的 PromptTrial，窗口不用
     public static let trial = "/v1/prompts/try"
-    public static let paths: Set<String> = [prompts, star, retry, gather, gathering, trial]
+    public static let paths: Set<String> = forwarded.union([place, trial])
     /// 窗口用得到的，外框转给后台
-    public static let forwarded: Set<String> = [prompts, star, retry, gather, gathering]
+    public static let forwarded: Set<String> = [
+        prompts, star, edit, trash, purge, addCategory, renameCategory, removeCategory, retry, gather, gathering,
+    ]
+    /// 题目最多几个字：墙上写不下更长的
+    public static let maxTitle = 60
 
     /// 拿去做什么
     public enum Kind: String, Codable, Sendable, CaseIterable { case image, video, text }
@@ -64,11 +82,17 @@ public enum PromptAPI {
         public var id: Int64
         public var kind: Kind
         public var name: String
+        /// 「其他」：都放不下的归它，改不了名、删不掉；别的不写
+        public var rest: Bool?
+        /// 用户自己建的：里面空着也列出来；自带的不写
+        public var own: Bool?
 
-        public init(id: Int64, kind: Kind, name: String) {
+        public init(id: Int64, kind: Kind, name: String, rest: Bool? = nil, own: Bool? = nil) {
             self.id = id
             self.kind = kind
             self.name = name
+            self.rest = rest
+            self.own = own
         }
     }
 
@@ -76,6 +100,8 @@ public enum PromptAPI {
         public var id: Int64
         public var kind: Kind
         public var category: Int64
+        /// 用户自己放进这个分类的：不排在「最近」里，直接在这一组；AI 分的不写
+        public var filed: Bool?
         public var title: String
         /// 它做什么，一句话；只有文字类有
         public var line: String?
@@ -106,14 +132,17 @@ public enum PromptAPI {
         public var heard: Heard?
         /// 在资料库「提示词」里的文件夹叫什么
         public var folder: String
+        /// 什么时候移到废纸篓的；不在里面的不写
+        public var trashed: Date?
 
-        public init(id: Int64, kind: Kind, category: Int64, title: String, line: String? = nil, text: String, translation: String? = nil,
+        public init(id: Int64, kind: Kind, category: Int64, filed: Bool? = nil, title: String, line: String? = nil, text: String, translation: String? = nil,
                     model: String? = nil, references: Int = 0, slots: [Span] = [], segments: [Segment] = [], media: [Medium] = [], item: Int64? = nil,
                     source: String, author: String, handle: String? = nil, url: String, published: Date? = nil, saved: Date, starred: Bool = false,
-                    heard: Heard? = nil, folder: String) {
+                    heard: Heard? = nil, folder: String, trashed: Date? = nil) {
             self.id = id
             self.kind = kind
             self.category = category
+            self.filed = filed
             self.title = title
             self.line = line
             self.text = text
@@ -133,6 +162,7 @@ public enum PromptAPI {
             self.starred = starred
             self.heard = heard
             self.folder = folder
+            self.trashed = trashed
         }
     }
 
@@ -232,8 +262,64 @@ public enum PromptAPI {
 
     public struct Pick: Codable, Sendable, Equatable {
         public var id: Int64
+        /// 只有 gather 认：在收藏上点的，从它里面整理出来、移到废纸篓的也拿回来；在提示词那一页点「重新整理」的不写
+        public var back: Bool?
 
-        public init(id: Int64) { self.id = id }
+        public init(id: Int64, back: Bool? = nil) {
+            self.id = id
+            self.back = back
+        }
+    }
+
+    /// 改题目，或者换分类：一次写一样
+    public struct Edit: Codable, Sendable, Equatable {
+        public var id: Int64
+        public var title: String?
+        /// 换到哪个分类；它是哪一类的，这条就去哪一类
+        public var category: Int64?
+
+        public init(id: Int64, title: String? = nil, category: Int64? = nil) {
+            self.id = id
+            self.title = title
+            self.category = category
+        }
+    }
+
+    /// 写一样：这几条（不在废纸篓里的不删），或者整个废纸篓
+    public struct Purge: Codable, Sendable, Equatable {
+        public var ids: [Int64]?
+        public var all: Bool?
+
+        public init(ids: [Int64]? = nil, all: Bool? = nil) {
+            self.ids = ids
+            self.all = all
+        }
+    }
+
+    public struct NewCategory: Codable, Sendable, Equatable {
+        public var kind: Kind
+        public var name: String
+
+        public init(kind: Kind, name: String) {
+            self.kind = kind
+            self.name = name
+        }
+    }
+
+    public struct CategoryName: Codable, Sendable, Equatable {
+        public var id: Int64
+        public var name: String
+
+        public init(id: Int64, name: String) {
+            self.id = id
+            self.name = name
+        }
+    }
+
+    public struct Place: Codable, Sendable, Equatable {
+        public var path: String
+
+        public init(path: String) { self.path = path }
     }
 
     /// 一条收藏圈到哪了

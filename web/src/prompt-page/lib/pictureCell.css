@@ -115,6 +115,9 @@
 }
 .prompt-back:hover .prompt-copied { color: var(--c-text); }
 
+/* 右键点着的：菜单开着时画一圈，画在里面，不动两边的缝 */
+.prompt-pic[data-context]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--sh-context); pointer-events: none; }
+
 /* 画面在展开的那块里：这一格只剩一张空纸 */
 .prompt-pic[data-out] .prompt-face { visibility: hidden; }
 .prompt-pic[data-out] .prompt-back { opacity: 0; }

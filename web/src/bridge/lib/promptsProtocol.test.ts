@@ -57,17 +57,26 @@ describe('整理提示词（提示词第 01 张）', () => {
   });
 });
 
+/** 发出去的里跟提示词有关的，照先后；编号换成样例里的好比 */
+function sentLike(sent: Record<string, unknown>[], names: readonly (keyof typeof samples.webToShell)[]) {
+  const mine = sent.filter((one) => one.what === 'prompt' || PROMPTS_PATHS.includes(String(one.path).split('?')[0]!));
+  return names.map((name, index) => ({ ...mine[index], id: (samples.webToShell[name] as { id?: number }).id }));
+}
+
 describe('提示词那一页（提示词第 02 张）', () => {
   const read = (over: object = {}) => parsePrompts({ ...samples.prompts, ...over });
 
   test('整份名单：读得懂后台写的，没写的是 null、false；还没下下来的只有原网站的地址；拖进来的不是网址', () => {
     const list = read()!, [film, boat] = list.prompts;
-    expect(list.categories).toEqual(samples.prompts.categories);
+    expect(list.categories.map((one) => [one.id, one.kind, one.name, one.own, one.rest])).toEqual([
+      [4, 'image', '插画', false, false], [31, 'image', '水彩', true, false], [10, 'image', '其他', false, true], [12, 'video', '剧情', false, false],
+    ]);
     expect(list).toMatchObject({ stopped: '密钥不正确', unset: true, manual: true });
     expect(read({ stopped: undefined, unset: undefined, manual: undefined })).toMatchObject({ stopped: null, unset: false, manual: false });
     expect(list.coming).toEqual([{ item: 9, phase: 'finding', problem: null }, { item: 7, phase: 'failed', problem: '密钥不正确' }]);
     expect(film).toMatchObject({ id: 5, kind: 'video', model: 'Seedance 2.5', item: 8, handle: 'tester', starred: true });
-    expect(film).toMatchObject({ line: null, translation: null, heard: null });
+    expect(film).toMatchObject({ line: null, translation: null, heard: null, filed: false, trashed: null });
+    expect(boat).toMatchObject({ filed: true, trashed: new Date('2026-11-12T01:00:00Z') });
     expect(film!.published).toEqual(new Date('2026-10-22T08:00:00Z'));
     expect(film!.segments.map((one) => film!.text.slice(one.at, one.at + one.length))).toEqual(['0-5s: 纸船漂出港口', '5-10s: 遇见一头纸鲸']);
     const [video, cover, later] = film!.media, written: { url: string; src?: string; frames?: object[] }[] = samples.prompts.prompts[0]!.media;
@@ -98,10 +107,52 @@ describe('提示词那一页（提示词第 02 张）', () => {
     void shell.prompts.list([3, 5]);
     void shell.prompts.star(3, true);
     void shell.prompts.retry();
-    const mine = sent.filter((one) => PROMPTS_PATHS.includes(String(one.path).split('?')[0]!));
-    (['requestPrompts', 'requestSomePrompts', 'starPrompt', 'retryPrompts'] as const)
-      .forEach((name, index) => expect({ ...mine[index], id: samples.webToShell[name].id }).toEqual(samples.webToShell[name]));
+    const names = ['requestPrompts', 'requestSomePrompts', 'starPrompt', 'retryPrompts'] as const;
+    expect(sentLike(sent, names)).toEqual(names.map((name) => samples.webToShell[name]));
     expect(parseIncoming(samples.shellToWeb.prompts)).toEqual({ type: 'prompts', ids: [3, 5] });
     expect(parseIncoming({ type: 'prompts', ids: ['3'] })).toBeNull();
+  });
+});
+
+describe('认错了能改，不要的能删（提示词第 06 张）', () => {
+  test('发给外框的和样例一样；在访达中显示只给编号', () => {
+    const { shell: { prompts }, sent } = shellWith();
+    void prompts.gather(7, true);
+    void prompts.retitle(3, '窗台上的纸船');
+    void prompts.move(3, 12);
+    void prompts.trash([3, 5], true);
+    void prompts.purge([3]);
+    void prompts.purge('all');
+    void prompts.addCategory('image', '水彩');
+    void prompts.renameCategory(4, '画出来的');
+    void prompts.removeCategory(4);
+    void prompts.reveal(3);
+    const names = [
+      'gatherPromptsBack', 'titlePrompt', 'movePrompt', 'trashPrompts', 'purgePrompts', 'emptyPromptTrash', 'addPromptCategory', 'renamePromptCategory',
+      'removePromptCategory', 'revealPrompt',
+    ] as const;
+    expect(sentLike(sent, names)).toEqual(names.map((name) => samples.webToShell[name]));
+  });
+
+  test('改成了回撤销编号，和原来一样的没有；重名的说为什么；这条没有了是 gone', async () => {
+    const { shell: { prompts }, answer } = shellWith();
+    const moved = prompts.move(3, 12);
+    answer(200, { changed: [3], undo: 8 });
+    expect(await moved).toEqual({ ok: true, value: { value: [3], undo: 8 } });
+    const same = prompts.retitle(3, '纸船');
+    answer(200, { changed: [] });
+    expect(await same).toEqual({ ok: true, value: { value: [], undo: null } });
+    const made = prompts.addCategory('image', '水彩');
+    answer(200, { ...samples.prompts.categories[1], undo: 9 });
+    expect(await made).toEqual({ ok: true, value: { value: { id: 31, kind: 'image', name: '水彩', own: true, rest: false }, undo: 9 } });
+    const taken = prompts.renameCategory(4, '水彩');
+    answer(409, { error: '已有名为「水彩」的分类' });
+    expect(await taken).toEqual({ ok: false, reason: 'failed', message: '已有名为「水彩」的分类' });
+    const gone = prompts.star(3, true);
+    answer(404, { error: '找不到这条提示词，可能已被删除' });
+    expect(await gone).toMatchObject({ ok: false, reason: 'gone' });
+    const emptied = prompts.purge('all');
+    answer(200, { purged: [3, 5] });
+    expect(await emptied).toEqual({ ok: true, value: [3, 5] });
   });
 });

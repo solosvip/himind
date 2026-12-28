@@ -41,6 +41,13 @@ Object.assign(window.__pp, (() => {
     return Math.abs(left - right) < 1.1 || JSON.stringify([left, right]);
   };
 
+  // 「复制」那颗：图标画着，图标和字合起来在按钮正中。图标两边本来就空一点，差几个像素的不算
+  const middle = () => {
+    const [frame, icon, word] = [part('.prompt-copy'), part('.prompt-copy .icon'), part('.prompt-copy > span:last-child')].map(box);
+    const [left, right] = [icon.x - frame.x, frame.right - word.right];
+    return (icon.w > 8 && Math.abs(left - right) < 8) || JSON.stringify([icon.w, left, right]);
+  };
+
   // 鼠标放哪：第几条题目上
   const at = (n) => { const b = box(name(n)); return `${Math.round(b.x + 40)} ${Math.round(b.y + b.h / 2)}`; };
 
@@ -89,6 +96,13 @@ Object.assign(window.__pp, (() => {
   // 眼前头一条是哪条、在哪；正读着的那条露着
   const eye = () => { const one = names().find((each) => box(each).bottom > 70); return `${one?.dataset.prompt} ${one && Math.round(box(one).y)}`; };
   const shown = () => { const b = box(S.$('.prompt-name[data-on]')); return (b.y >= 70 && b.bottom <= innerHeight) || JSON.stringify(b); };
+  // 眼前的题目各在哪；一条换到最后那一组去（后台改的）；除了 gone，原来在眼前的都没动
+  const stood = () => Object.fromEntries(names().map((one) => [one.dataset.prompt, Math.round(box(one).y)]).filter(([, y]) => y > 70 && y < innerHeight));
+  const toLast = (its) => {
+    const category = F.prompts.categories.filter((one) => one.kind === 'text').at(-1).id;
+    F.prompts.change([its], (was) => was.map((one) => (one.id === its ? { ...one, category, filed: true } : one)));
+  };
+  const unmoved = (was, gone) => { const now = stood(); return Object.entries(was).every(([key, y]) => key === String(gone) || now[key] === y); };
   // 字多的那条，右边一直长到窗口底
   const tall = () => { const pane = S.$('.prompt-read'), bottom = pane ? box(pane).bottom : 0; return Math.abs(innerHeight - 24 - bottom) < 1.1 || bottom; };
   // 全文那个框自己滚不滚。装不下的才滚：Tab 停得进去，滚到头不带着左边那一列；装得下的什么都不拦，在它上面滚的是左边那一列。
@@ -115,7 +129,7 @@ Object.assign(window.__pp, (() => {
     return (left.right <= right.x && right.right <= innerWidth && page.scrollWidth <= page.clientWidth) || JSON.stringify([left, right, page.scrollWidth]);
   };
   return {
-    sample, rename, names, name, heads, part, tap, reading, saying, coded, level, at, read, walk, slip,
-    scopeOf, landed, eye, shown, tall, rolls, scrolled, marks, centered, plain, apart,
+    sample, rename, names, name, heads, part, tap, reading, saying, coded, level, middle, at, read, walk, slip,
+    scopeOf, landed, eye, stood, toLast, unmoved, shown, tall, rolls, scrolled, marks, centered, plain, apart,
   };
 })());

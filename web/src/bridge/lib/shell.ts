@@ -329,7 +329,7 @@ export function createShell(transport: Transport): WindowShell {
   };
   const backup = backupApi({ get, send, pickFolder: () => pick('folder') });
   const higithub = higithubApi({ get, send, pick: () => pick('higithub-export') }), intros = introsApi({ get, send }), rework = reworkApi({ get, send });
-  const projectHome = projectHomeApi({ get, send }), projectTags = projectTagsApi({ get, send }), prompts = promptsApi({ get, send });
+  const projectHome = projectHomeApi({ get, send }), projectTags = projectTagsApi({ get, send }), prompts = promptsApi({ get, send, ask, read });
   const covers = coversApi({ get, send, pick: () => pick('cover-image') });
   const oldTweets = importApi({ get, send, pick: () => pick('tweet-database') });
   const backfill = backfillApi({ get, send });

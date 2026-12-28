@@ -87,8 +87,9 @@ import Testing
                                           "/v1/reasons/order", "/v1/reasons/mark", "/v1/reasons/filling",
                                           "/v1/finds", "/v1/finds/start", "/v1/finds/stop", "/v1/finds/close"])
             .union(["/v1/youtube-tools"]).union(KnowledgeAPI.paths).union(KnowledgeAPI.extracts)
-            // 把一条收藏里的提示词整理出来、整理到哪了、整份名单（提示词第 01 张）
+            // 把一条收藏里的提示词整理出来、整理到哪了、整份名单（提示词第 01 张），改题目、换分类、废纸篓、分类表（第 06 张）
             .union([PromptAPI.prompts, PromptAPI.star, PromptAPI.retry, PromptAPI.gather, PromptAPI.gathering])
+            .union([PromptAPI.edit, PromptAPI.trash, PromptAPI.purge, PromptAPI.addCategory, PromptAPI.renameCategory, PromptAPI.removeCategory])
             // 拖进窗口时蒙层要知道现在收哪几种（电脑上的文件第 01 张）；收文件那条（add）外框自己叫后台，不转
             .union(["/v1/local-files/kinds"]))
     }

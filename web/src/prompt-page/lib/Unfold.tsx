@@ -8,17 +8,14 @@ import { px } from './sizes';
 import { UnfoldPictures } from './UnfoldPictures';
 import { UnfoldSide } from './UnfoldSide';
 import { mostWords, unfoldSizes } from './unfoldSizes';
+import type { PromptActs } from './usePromptActs';
 import type { PanelState } from './Wall';
 import './unfold.css';
 
 /** 对展开着的这一条能做的 */
-export interface UnfoldActs {
-  onCopy(prompt: Prompt): void;
-  onStar(prompt: Prompt): void;
+export interface UnfoldActs extends PromptActs {
   onFill(prompt: Prompt, raw: string, to: string): void;
   onUnfill(prompt: Prompt): void;
-  /** 打开原来那条收藏 */
-  onItem(prompt: Prompt): void;
   onClose(): void;
 }
 
@@ -44,7 +41,7 @@ export function Unfold(props: UnfoldProps) {
   // 字那一栏先排好（它是里面的，先跑），再报整块多高
   useLayoutEffect(() => state.report((stacked && high ? high + gap : 0) + words.current + 2 * pad));
   return (
-    <div className="prompt-in" data-stacked={stacked || undefined} style={{ gap }} role="group" aria-label={prompt.title}>
+    <div className="prompt-in" data-prompt={prompt.id} data-stacked={stacked || undefined} style={{ gap }} role="group" aria-label={prompt.title}>
       {shots.length > 0 && <UnfoldPictures {...{ shots, sizes, onClose }} face={at} onFace={state.onFace} />}
       <UnfoldSide {...props} wide={shots.length && !stacked ? width - lane - gap : width} tall={stacked ? 0 : high} most={mostWords(view, pad, stacked)}
         facts={shot ? [ratioName(shot.fullWidth, shot.fullHeight)] : []} onLaid={(tall) => void (words.current = tall)} />

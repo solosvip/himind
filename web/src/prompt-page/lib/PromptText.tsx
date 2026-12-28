@@ -1,6 +1,7 @@
 // 全文（展开的那块、文字那一类的右边）：留给人换的那几处点一下整段选中，打字就换掉，同名的一起变；Tab 去下一处，回车、Esc 收手。别的字只看不能改。
 // 能改的那几处是空的 contentEditable，字从外面写进去：正在里面打字时不写，不然光标会跳。
 // 有视频在放、又写着时间段的（beats）：一段一块，正放到的那段是黑的（unfold.css），时间点了就到那一秒。
+// 在废纸篓里的只能看：那几处就是普通的字，换过的写着换上的。
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import type { Prompt } from '../../bridge';
 import { isComposing } from '../../parts';
@@ -52,6 +53,7 @@ export function PromptText({ prompt, fills, terms, onFill, beats }: PromptTextPr
       if (kind === 'mark') return <mark key={at}>{text}</mark>;
       if (kind === 'clock') return <Clock key={at} text={text} onGo={() => beats!.onGo(beat!)} />;
       if (kind !== 'slot') return <span key={at} className="prompt-dim">{text}</span>;
+      if (prompt.trashed) return hit ? <mark key={at}>{fills[text] ?? text}</mark> : (fills[text] ?? text);
       const first = !named.has(text);
       named.add(text);
       return <Slot key={at} raw={text} now={fills[text]} first={first} hit={hit} onFill={onFill} />;

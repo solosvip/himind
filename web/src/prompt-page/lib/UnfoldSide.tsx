@@ -5,7 +5,7 @@ import { RowButton } from '../../parts';
 import type { Fills } from '../../prompts';
 import { useCopied } from './Copied';
 import { startFilling, type Beats } from './PromptText';
-import { PromptActs, PromptBox, PromptMeta, PromptStar, toFirstHit, useBoxAt } from './SideParts';
+import { PromptActs, PromptBox, PromptMeta, PromptMore, PromptStar, toFirstHit, useBoxAt } from './SideParts';
 import { slide } from './slide';
 import { sweep } from './sweep';
 import { isCode } from './textPieces';
@@ -68,10 +68,12 @@ export function UnfoldSide({ prompt, fills = NONE, terms, wide, tall, most, fact
       <header className="prompt-top">
         <h2>{prompt.title}</h2>
         <PromptStar prompt={prompt} onStar={acts.onStar} />
+        <PromptMore prompt={prompt} onMore={acts.onMore} />
         <RowButton icon="close" label="收起" shortcut="Esc" onClick={acts.onClose} />
       </header>
       <PromptMeta prompt={prompt} facts={facts} onItem={acts.onItem} />
-      <PromptActs prompt={prompt} fills={fills} said={said} onCopy={copy} onFill={() => startFilling(at.text.current)} onUnfill={() => acts.onUnfill(prompt)} />
+      <PromptActs prompt={prompt} fills={fills} said={said} onCopy={copy} onFill={() => startFilling(at.text.current)}
+        onUnfill={() => acts.onUnfill(prompt)} onPutBack={acts.onPutBack} onRemove={acts.onRemove} />
       <PromptBox at={at} prompt={prompt} fills={fills} terms={terms} live={live} onCopy={copy} onFill={(raw, to) => acts.onFill(prompt, raw, to)}
         onWheel={() => void (hands.current = performance.now())}
         beats={beats && { ...beats, onGo: (beat) => (hands.current = -HANDS_MS, beats.onGo(beat)) }} />

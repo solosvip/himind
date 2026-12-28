@@ -1,16 +1,17 @@
 // 一面墙（图片、视频都照它）：照排好的数（wallPlan）摆，只画看得见的那几排；点开一格，在它那一排下面分开一块。
-// 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开时眼前头一格不动。换了搜的、筛的，从头看起。
+// 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开时眼前头一格不动（它挪去了别的组、没有了，
+// 就让眼前别的大多数不动）。换了搜的、筛的，从头看起。
 // 记着看到哪：去看原来那条收藏、再回来（resume），还在原处，展开着的还开着（直接摆好，不再动一遍）。
 // 展开的那块多高由它自己量好了报上来（report）；怎么让开、怎么滑在 wallMotion、glide。
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { recallPlace, rememberPlace } from '../../long-list';
 import type { ShelfKey } from '../../prompts';
-import { scrollParent } from '../../parts';
+import { layerOpen, scrollParent } from '../../parts';
 import { glide } from './glide';
 import type { Box } from './mosaic';
 import { px } from './sizes';
 import { abovePanels, edgeOf, fly, SLOT_NAMES, slotOf, WallMotion, type Laid, type OpenPanel, type Panels, type Rect } from './wallMotion';
-import { shelfAt, type WallPlan } from './wallPlan';
+import { EMPTY, shelfAt, steadyBy, type WallPlan } from './wallPlan';
 import './wall.css';
 
 /** 看不见的上下各多画多少；滚多少才重新算一回画哪几排 */
@@ -25,7 +26,7 @@ export interface CellState {
   out: boolean;
   /** 缩回来时先是第几张 */
   face: number;
-  /** 页面自己在动（滚着、正展开）：这时从鼠标底下经过的不算指着它 */
+  /** 页面自己在动（滚着、正展开），或者开着菜单、小面板：这时从鼠标底下经过的不算指着它 */
   busy(): boolean;
 }
 
@@ -44,6 +45,8 @@ export interface WallHandle {
   toShelf(key: ShelfKey | null, jump: boolean): void;
   /** 上面的东西变高变矮了，滚动量已经补好 */
   moved(): void;
+  /** 展开着的这一条收完了（这一页不画了也算） */
+  folded(key: string): Promise<void>;
 }
 
 export interface WallProps {
@@ -101,6 +104,8 @@ export function Wall(props: WallProps) {
   const scrolled = useRef({ top: 0, at: 0 });
   /** 合上以后焦点回到哪一格 */
   const refocus = useRef<string | null>(null);
+  /** 等着哪一条收完 */
+  const folding = useRef<{ key: string; done(): void }[]>([]);
   const [seen, setSeen] = useState<{ top: number; height: number } | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
 
@@ -151,6 +156,7 @@ export function Wall(props: WallProps) {
     return () => {
       motion.current?.quit();
       motion.current = null;
+      for (const { done } of folding.current.splice(0)) done();
       resized.disconnect();
       area.removeEventListener('scroll', onScroll);
       area.removeEventListener('wheel', onWheel);
@@ -188,13 +194,13 @@ export function Wall(props: WallProps) {
     return first ? { key: first.key, offset: first.box.y - line + at.lid } : 'top';
   }
 
-  /** 眼前那一处现在在墙的哪儿 */
-  function spotNow(laid: Laid): number | null {
+  /** 眼前那一处现在在墙的哪儿；头一格挪去了别的组（was 是原来的排法）、没有了的是 null */
+  function spotNow(laid: Laid, was: Laid | null): number | null {
     const at = motion.current!, spot = eye.current;
     if (spot === 'top') return null;
     if (laid.panels.now) return at.panelTop(laid, laid.panels.now) - spot.offset;
-    const cell = plan.byKey.get(String(spot.key));
-    return cell ? cell.box.y + at.pushed(laid, cell.box.y) - spot.offset : null;
+    const key = String(spot.key), cell = plan.byKey.get(key);
+    return cell && (!was || was.plan.byKey.get(key)?.shelf === cell.shelf) ? cell.box.y + at.pushed(laid, cell.box.y) - spot.offset : null;
   }
 
   /** 排法变了：量好原来在屏幕上哪，摆好新的，再滑过去 */
@@ -212,9 +218,14 @@ export function Wall(props: WallProps) {
     const panelWas = was.panels.now && was.base + at.panelTop(was, was.panels.now) - top;
     const wasOpen = was.panels.now;
     at.settle(laid, laid.high);
-    const spot = was.asked === laid.asked ? spotNow(laid) : null;
-    at.area.scrollTop = was.asked !== laid.asked ? 0 : spot === null ? top : at.base + spot;
     laid.base = at.base;
+    const from = top - was.base, moves = [...olds].flatMap(([key, { y, h }]) => {
+      const cell = plan.byKey.get(key), shown = y + h > at.lid && y < at.area.clientHeight;
+      return shown && cell?.shelf === was.plan.byKey.get(key)!.shelf ? [Math.round(cell.box.y - from - y)] : [];
+    });
+    // 谁都不在原来那组了（忽然分了组、不分了）：还是照头一格
+    const spot = spotNow(laid, moves.length ? was : null) ?? from + steadyBy(moves);
+    at.area.scrollTop = was.asked !== laid.asked ? 0 : eye.current === 'top' ? top : laid.base + spot;
     const scroll = at.area.scrollTop;
     if (latest.current.resizing || !was.plan.cells.length) return;
     const newly = place(laid, laid.base, scroll);
@@ -248,10 +259,13 @@ export function Wall(props: WallProps) {
     before.current = laid;
     if (!was) {
       at.settle(laid, high);
-      const spot = spotNow(laid);
+      const spot = spotNow(laid, null);
       at.area.scrollTop = spot === null ? 0 : at.base + spot;
     } else {
+      const { sliding } = at;
       if (was.plan !== plan || was.asked !== asked) replan(at, was, laid);
+      // 正滑去一组时排法变了：照新的接着去
+      if (sliding && was.plan !== plan && was.asked === asked) toShelf(aimed.current, false);
       const opening = now && now.serial !== was.panels.now?.serial ? now : null;
       const closing = old && old.serial === was.panels.now?.serial ? old : null;
       if (opening || closing) turn(at, laid, opening, closing);
@@ -262,6 +276,9 @@ export function Wall(props: WallProps) {
       cellEl(refocus.current)?.querySelector<HTMLElement>('[data-face]')?.focus({ preventScroll: true });
       refocus.current = null;
     }
+    const waiting = folding.current, still = ({ key }: { key: string }) => key === now?.key || key === old?.key;
+    folding.current = waiting.filter(still);
+    for (const one of waiting) if (!still(one)) one.done();
     look();
   });
 
@@ -281,39 +298,42 @@ export function Wall(props: WallProps) {
     } else if (closing && last) fly(last, faceOf(closing.key), true);
   }
 
+  function toShelf(key: ShelfKey | null, jump: boolean) {
+    const at = motion.current, laid = before.current;
+    if (!at || !laid) return;
+    at.stop();
+    const { heads } = laid.plan, index = heads.findIndex((one) => one.key === key), head = heads[index];
+    aimed.current = head ? head.key : null;
+    // 头一组就是最上面；别的停在工具栏下面一点
+    at.scrollTo(!head || index === 0 ? 0 : at.base + head.y + at.pushed(laid, head.y) - at.lid - px('--sp-32'), jump);
+    look();
+  }
+
   function faceOf(key: string): Rect | null {
     const cell = cellEl(key);
     if (!cell) return null;
     return latest.current.faceAt ? latest.current.faceAt(key, cell) : (cell.querySelector('[data-face]')?.getBoundingClientRect() ?? null);
   }
 
-  const calls = useRef({ look });
-  calls.current = { look };
+  const calls = useRef({ look, toShelf });
+  calls.current = { look, toShelf };
   useImperativeHandle(props.ref, () => ({
     moved: () => calls.current.look(true),
-    toShelf(key, jump) {
-      const at = motion.current, laid = before.current;
-      if (!at || !laid) return;
-      at.stop();
-      const { heads } = laid.plan, index = heads.findIndex((one) => one.key === key), head = heads[index];
-      aimed.current = head ? head.key : null;
-      // 头一组就是最上面；别的停在工具栏下面一点
-      at.scrollTo(!head || index === 0 ? 0 : at.base + head.y + at.pushed(laid, head.y) - at.lid - px('--sp-32'), jump);
-      calls.current.look();
-    },
+    folded: (key) => new Promise((done) => void folding.current.push({ key, done })),
+    toShelf: (key, jump) => calls.current.toShelf(key, jump),
   }), []);
 
-  const busy = useRef(() => (motion.current?.moving ?? false) || performance.now() - scrolled.current.at < STILL_MS).current;
+  const busy = useRef(() => (motion.current?.moving ?? false) || performance.now() - scrolled.current.at < STILL_MS || layerOpen()).current;
   const below = (y: number) => Object.fromEntries(abovePanels(plan, panels, y).map((one) => [`data-below-${SLOT_NAMES[slotOf(one)]}`, '']));
   const order = useMemo(() => new Map(plan.cells.map((one, index) => [one.key, index + 1])), [plan]);
   return (
     <div ref={root} className="prompt-wall" data-open={now ? '' : undefined}
       style={{ '--wall-h': `${plan.height}px`, '--wall-gap': `${plan.gap}px` } as React.CSSProperties}
       onFocus={(event) => setFocused(event.target.closest<HTMLElement>('[data-cell]')?.dataset.cell ?? null)} onBlur={() => setFocused(null)}>
-      {plan.heads.map(({ key, name, count, y }) => (
+      {plan.heads.map(({ key, name, count, empty, y }) => (
         <h2 key={key} className="prompt-shelf" data-shelf={key} {...below(y)} style={{ top: y }}>
           {name}
-          <span>{count}</span>
+          {(count > 0 || empty) && <span>{count || EMPTY}</span>}
         </h2>
       ))}
       <div role="list" aria-label={props.label}>

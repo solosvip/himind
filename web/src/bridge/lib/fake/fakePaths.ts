@@ -38,8 +38,9 @@ export function answerPaths(items: readonly WireItem[], path: string, params: UR
 }
 
 /** 在访达里显示一条收藏（公众号这条线第 21 张，照外框的 Bridge+RevealItem）：有 内容.md 的回它的路径，只存了链接、没有这一条的说找不到 */
-export function revealFile(items: readonly WireItem[], id: number): FakeReply {
+export function revealFile(items: readonly WireItem[], id: number, revealed: number[]): FakeReply {
   const item = items.find((one) => one.id === id);
   if (!item || item.needs_completion) return { status: 404, body: { error: '找不到这一条的文件，可能已被移动或删除' } };
+  revealed.push(id);
   return { status: 200, body: { path: fakeFile(item) } };
 }

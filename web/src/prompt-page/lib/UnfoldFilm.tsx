@@ -31,7 +31,7 @@ export function UnfoldFilm({ handle, onTime, ...props }: UnfoldFilmProps) {
   const playable = clip !== undefined && clip.src !== null, { seconds } = clip ?? film;
   const facts = [seconds && `${Math.max(1, Math.round(seconds))} 秒`, clip?.sized && ratioName(clip.width, clip.height)].filter((one): one is string => !!one);
   return (
-    <div className="prompt-in" data-stacked={stacked || undefined} style={{ gap }} role="group" aria-label={prompt.title}>
+    <div className="prompt-in" data-prompt={prompt.id} data-stacked={stacked || undefined} style={{ gap }} role="group" aria-label={prompt.title}>
       {clip && playable && (
         <FilmPlayer key={at} {...{ prompt, clip, sizes, handle }} start={at === first.current.at ? first.current.face : 0} auto={!state.still} gone={state.gone}
           onBeat={setBeat} onLive={() => setLive(true)} onTime={(now) => onTime(at === film.main ? now : 0)}>
