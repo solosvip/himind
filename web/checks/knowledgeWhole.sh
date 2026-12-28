@@ -73,10 +73,10 @@ check "题目下面一句一片叶子，照标记一组一组，和写着的数�
      return groups.length === 5 && groups.every((one) => $W.all('button', one).length === Number($W.q('b', one).textContent)); })()"
 check "几枝的叶子一样宽，都是整像素（防：有的挨上、有的留缝）" "$W.twig() === '14 宽，1 行' || $W.twig()"
 ab eval "$W.q('.tp-art').style.width = '330px'" >/dev/null
-expect "正文窄到放不下：几枝一起收窄，还是一样宽、整像素、一行（防：挤到第二行去）" "$W.twig() === '13 宽，1 行' || $W.twig()"
+expect "正文窄到放不下：几枝一起收窄，还是一样宽、整像素、一行（防：挤到第二行去）" "$W.twig() === '10 宽，1 行' || $W.twig()"
 ab eval "$W.q('.tp-art').style.width = ''" >/dev/null
-check "点其中一片：滑到页上那一句，依据跟着摆到它旁边（防：依据照滑之前的地方摆，滑到了看不见）" "$W.jump(13)"
-check "再点很靠下的一片，一样" "$W.jump(11)"
+check "点其中一片：滑到页上那一句，依据跟着摆到它旁边（防：依据照滑之前的地方摆，滑到了看不见）" "$W.jump(14)"
+check "再点很靠下的一片，一样" "$W.jump(12)"
 check "目录和页上的节题一样多、一个先后（防：点目录里一行，页上没有这一节）" \
   "$W.all('.tp-toc button').map((one) => one.textContent).join() === $W.all('.tp-art h2').map((one) => one.textContent).join()"
 check "点目录：滑到那一节，亮的就是它（防：点了这一行，亮的是别的）" "$W.go(2)"

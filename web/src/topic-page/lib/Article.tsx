@@ -11,6 +11,7 @@ import { entriesOf, HEADS } from './outline';
 import { blockOf, chunkOf, type Chosen, type Part, type TopicPlan } from './plan';
 import { withDates } from './prose';
 import type { Picking } from './Say';
+import { lookOf, type Fresh } from './steps/steps';
 import { TitleInput } from './TitleInput';
 import { Twig } from './Twig';
 import { Words } from './Words';
@@ -22,6 +23,8 @@ interface ArticleProps {
   now: Date;
   run: Change;
   chosen: Chosen | null;
+  /** 一步步看时，这一步动到了哪几句：不能改字，点一句回到整页。看着整页是 null */
+  fresh: ReadonlyMap<string, Fresh> | null;
   onPick(chosen: Chosen): void;
   /** 去页上那一句 */
   onGo(claim: string): void;
@@ -40,7 +43,7 @@ interface ArticleProps {
 }
 
 /** 说法一条一条列出来的样子：正文没提到的、没写进正文的（后面带原因）、还没写成正文时的全部 */
-function Listed({ claims, at, picked, onPick }: Pick<Picking, 'picked' | 'onPick'> & { claims: readonly Claim[]; at: string }) {
+function Listed({ claims, at, picked, fresh, onPick }: Pick<Picking, 'picked' | 'fresh' | 'onPick'> & { claims: readonly Claim[]; at: string }) {
   return (
     <ul className="tp-listed">
       {claims.map((claim, i) => (
@@ -51,6 +54,7 @@ function Listed({ claims, at, picked, onPick }: Pick<Picking, 'picked' | 'onPick
             aria-pressed={picked === claim.id}
             data-claim={claim.id}
             data-spot={`${at}.${i}`}
+            data-fresh={lookOf([claim.id], fresh)}
             onClick={() => onPick({ claim: claim.id, spot: `${at}.${i}` })}
           >
             <ClaimMarkIcon mark={claim.mark} />
@@ -75,7 +79,7 @@ interface ParagraphProps extends Picking {
 function Paragraph({ part, proof, onCopy, ...picking }: ParagraphProps) {
   // stale 说的是它引的说法后来变了，不是原文改过
   const waiting = part.by === 'user' ? '引用的说法有变化' : '说法有变化，待更新';
-  const tags = [part.by === 'user' && '已编辑', part.stale && waiting].filter(Boolean).join(' · ');
+  const tags = picking.fresh ? '' : [part.by === 'user' && '已编辑', part.stale && waiting].filter(Boolean).join(' · ');
   return (
     <div className="tp-part">
       {part.blocks.map((block, i) => (
@@ -92,7 +96,7 @@ function Paragraph({ part, proof, onCopy, ...picking }: ParagraphProps) {
 }
 
 export function Article(props: ArticleProps) {
-  const { topic, plan, now, run, chosen, onPick, onGo, onOpenUrl, inline, below } = props;
+  const { topic, plan, now, run, chosen, fresh, onPick, onGo, onOpenUrl, inline, below } = props;
   const editing = useEditing();
   const rename = async (name: string) => {
     await run({ op: 'edit', id: topic.id, field: 'name', text: name }, { label: '接着改', run: () => startEditing({ kind: 'title', id: topic.id, draft: name }) });
@@ -102,7 +106,7 @@ export function Article(props: ArticleProps) {
   /** 点着的那一处在这一组里，就接着摆依据 */
   const panel = (id: string) => inline && current && home === id && inline(current);
   const proofIn = (part: Part) => (chosen && home === part.id ? { after: chunkOf(part, chosen), panel: panel(part.id) } : null);
-  const picking: Picking = { byId: plan.byId, picked: chosen?.claim ?? null, onPick, onOpenUrl };
+  const picking: Picking = { byId: plan.byId, picked: chosen?.claim ?? null, fresh, onPick, onOpenUrl };
   const entries = entriesOf(topic);
   return (
     <article className="tp-art">
@@ -114,7 +118,7 @@ export function Article(props: ArticleProps) {
         </h1>
       )}
       <p className="tp-gist">{topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'}</p>
-      <Twig topic={topic} plan={plan} picked={picking.picked} onGo={onGo} />
+      <Twig {...{ topic, plan, fresh, onGo }} picked={picking.picked} />
       {below}
       {plan.wrong.length > 0 && (
         <>
@@ -129,7 +133,7 @@ export function Article(props: ArticleProps) {
                   onClick={() => onPick({ claim: claim.id, spot: `wrong.${i}` })}
                 >
                   {/* 绿底和牵线只跟着字 */}
-                  <s data-claim={claim.id} data-spot={`wrong.${i}`}>
+                  <s data-claim={claim.id} data-spot={`wrong.${i}`} data-fresh={lookOf([claim.id], fresh)}>
                     {claim.text}
                   </s>
                   <span>{claim.why}</span>
@@ -144,11 +148,10 @@ export function Article(props: ArticleProps) {
       {plan.sections.map((section, i) => (
         <section key={section.facet ?? `own-${i}`} className="tp-sec" data-facet={section.facet ?? undefined} data-use={section.use ?? undefined}>
           {section.name && <h2 data-head={section.facet}>{section.name}</h2>}
-          {section.parts.map((part) => (
-            <EditablePart key={part.id} part={part} topic={topic} run={run}>
-              <Paragraph part={part} proof={proofIn(part)} onCopy={props.onCopy} {...picking} />
-            </EditablePart>
-          ))}
+          {section.parts.map((part) => {
+            const body = <Paragraph key={part.id} part={part} proof={proofIn(part)} onCopy={props.onCopy} {...picking} />;
+            return fresh ? body : <EditablePart key={part.id} {...{ part, topic, run }}>{body}</EditablePart>;
+          })}
         </section>
       ))}
       {plan.loose.length > 0 && (

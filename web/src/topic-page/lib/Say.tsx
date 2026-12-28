@@ -5,10 +5,13 @@ import type { Claim } from '../../bridge';
 import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
 import { heldBy, type Chosen } from './plan';
 import type { Line, Piece } from './prose';
+import { lookOf, type Fresh } from './steps/steps';
 
 export interface Picking {
   byId: ReadonlyMap<string, Claim>;
   picked: string | null;
+  /** 一步步看时，这一步动到了哪几句；看着整页是 null */
+  fresh: ReadonlyMap<string, Fresh> | null;
   onPick(chosen: Chosen): void;
   onOpenUrl(url: string): void;
 }
@@ -46,7 +49,7 @@ export function Pieces({ pieces, onOpenUrl }: { pieces: readonly Piece[]; onOpen
 /** 记号指的几句；挪走了、拿掉了的不算 */
 export const claimsOf = (ids: readonly string[] | null, byId: Picking['byId']): Claim[] => ids?.flatMap((id) => byId.get(id) ?? []) ?? [];
 
-interface LeavesProps extends Pick<Picking, 'picked' | 'onPick'> {
+interface LeavesProps extends Pick<Picking, 'picked' | 'fresh' | 'onPick'> {
   claims: readonly Claim[];
   spot: string;
   /** 前面没有字的（代码块下面那一排）：线就牵到叶子上 */
@@ -54,7 +57,7 @@ interface LeavesProps extends Pick<Picking, 'picked' | 'onPick'> {
 }
 
 /** 一句一片叶子 */
-export function Leaves({ claims, spot, bare = false, picked, onPick }: LeavesProps) {
+export function Leaves({ claims, spot, bare = false, picked, fresh, onPick }: LeavesProps) {
   return claims.map((claim) => {
     const many = heldBy(claim);
     const pick = (event: MouseEvent) => {
@@ -69,6 +72,7 @@ export function Leaves({ claims, spot, bare = false, picked, onPick }: LeavesPro
         data-mark={claim.mark}
         data-spot={spot}
         data-claim={bare ? claim.id : undefined}
+        data-fresh={lookOf([claim.id], fresh)}
         aria-pressed={picked === claim.id}
         aria-label={`${MARK_WORDS[claim.mark]}：${claim.text}${many > 1 ? `，${many} 条收藏都说到` : ''}`}
         onClick={pick}
@@ -81,17 +85,18 @@ export function Leaves({ claims, spot, bare = false, picked, onPick }: LeavesPro
 }
 
 /** 整块点得着的（一格、表里一行、一件争议），点了选它挂着的头一句：box 放在那一块上，text 放在写着名字的那几个字上 */
-export function holding(ids: readonly string[], spot: string, { byId, picked, onPick }: Picking) {
+export function holding(ids: readonly string[], spot: string, { byId, picked, fresh, onPick }: Picking) {
   const claims = claimsOf(ids, byId), first = claims[0];
   const on = claims.some((claim) => claim.id === picked) || undefined;
+  const look = lookOf(claims.map((claim) => claim.id), fresh);
   const pick = (event: MouseEvent) => {
     event.stopPropagation();
     onPick({ claim: first!.id, spot });
   };
   return {
     claims,
-    box: first && { 'data-pick': '', 'data-on': on, onClick: pick },
-    text: first && { 'data-claim': claims.map((claim) => claim.id).join(' '), 'data-spot': spot, 'data-on': on },
+    box: first && { 'data-pick': '', 'data-on': on, 'data-fresh': look, onClick: pick },
+    text: first && { 'data-claim': claims.map((claim) => claim.id).join(' '), 'data-spot': spot, 'data-on': on, 'data-fresh': look },
   };
 }
 
@@ -100,7 +105,7 @@ export const SEAT = /[，。；：、？！）」』”]$/;
 
 /** at 是这一行在页上的哪一处：第几段、第几块、第几行 */
 export function SayLine({ line, at, ...picking }: Picking & { line: Line; at: string }) {
-  const { byId, picked, onPick, onOpenUrl } = picking;
+  const { byId, picked, fresh, onPick, onOpenUrl } = picking;
   return line.map((run, i) => {
     const claims = claimsOf(run.claims, byId), first = claims[0];
     if (!first) return <Pieces key={i} pieces={[...run.body, ...run.tail]} onOpenUrl={onOpenUrl} />;
@@ -109,6 +114,7 @@ export function SayLine({ line, at, ...picking }: Picking & { line: Line; at: st
       className: 'tp-say',
       'data-mark': first.mark,
       'data-on': claims.some((claim) => claim.id === picked) || undefined,
+      'data-fresh': lookOf(claims.map((claim) => claim.id), fresh),
       'data-spot': spot,
       // 几个记号跟着同一句的，几个编号都写上：点中后面那个，线也牵得到这一句
       'data-claim': claims.map((claim) => claim.id).join(' '),
@@ -130,7 +136,7 @@ export function SayLine({ line, at, ...picking }: Picking & { line: Line; at: st
               <Pieces pieces={run.tail} onOpenUrl={onOpenUrl} />
             </span>
           )}
-          <Leaves claims={claims} spot={spot} bare={bare} picked={picked} onPick={onPick} />
+          <Leaves claims={claims} spot={spot} bare={bare} picked={picked} fresh={fresh} onPick={onPick} />
         </span>
       </Fragment>
     );

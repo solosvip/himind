@@ -1,5 +1,5 @@
 // 主题页排哪些东西：正文照方面分成一节一节，节的名字就是方面的名字；「要点」提到最前、不写名字，「有争议」排在正文最后。
-// 正文里没提到的说法跟在它那一面最后一段后面；有误的单拎到开头。
+// 正文里没提到的说法跟在它那一面最后一段后面；有误的单拎到开头。按存入顺序看时（steps/），还没来的字先由 trim 拿掉。
 import type { Claim, Topic } from '../../bridge';
 import { cited, readBlocks, type Block } from './blocks';
 
@@ -56,10 +56,13 @@ const ids = (claims: readonly Claim[]) => claims.map((claim) => claim.id);
 /** 一段里从上到下有哪几句 */
 export const saidIn = (part: Part): string[] => [...part.blocks.flatMap(cited), ...ids(part.more)];
 
-export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>): TopicPlan {
+export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>, trim?: (blocks: Block[], by: 'ai' | 'user') => Block[]): TopicPlan {
   const byId = new Map(topic.claims.map((claim) => [claim.id, claim]));
   const names = new Map(topic.facets.map((facet) => [facet.id, facet.name])), filled = new Set(topic.claims.map((claim) => claim.facet));
-  const texts = topic.paragraphs.map((paragraph) => ({ paragraph, blocks: readBlocks(paragraph.text) }));
+  const texts = topic.paragraphs.map((paragraph) => {
+    const blocks = readBlocks(paragraph.text);
+    return { paragraph, blocks: trim ? trim(blocks, paragraph.by) : blocks };
+  });
   const inBody = new Set(texts.flatMap((one) => one.blocks.flatMap(cited)));
   const wrong = topic.claims.filter((claim) => claim.mark === 'wrong');
   const unused = topic.claims.filter((claim) => claim.unused && claim.mark !== 'wrong' && !inBody.has(claim.id));
@@ -78,6 +81,8 @@ export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>
   for (const [i, { paragraph, blocks }] of texts.entries()) {
     const { id, by, facet } = paragraph;
     const part: Part = { id, blocks, by, stale: paragraph.stale ?? false, more: more[i]! };
+    // 这一段的字都还没来：不留一截空的
+    if (trim && !blocks.length && !part.more.length) continue;
     const last = sections.at(-1);
     if (last && last.facet === facet) {
       last.parts.push(part);

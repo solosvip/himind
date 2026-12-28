@@ -16,9 +16,9 @@ const GROUPS = [
 interface SourcesProps {
   items: readonly SourceItem[];
   sites: Sites;
-  /** 亮着哪几条收藏（key） */
+  /** 亮着哪几处：收藏、查证翻过的网页都写它自己的 key */
   lit: ReadonlySet<string>;
-  /** 点中的那一句：它查过的几处亮着 */
+  /** 点中的那一句：一处翻过好几页的，开它查的那一页 */
   claim: Checked | undefined;
   now: Date;
   onOpenOriginal(key: string): void;
@@ -26,13 +26,11 @@ interface SourcesProps {
 }
 
 export function Sources({ items, sites, lit, claim, now, onOpenOriginal, onOpenUrl }: SourcesProps) {
-  const checked = new Set(sites.of(claim));
-  // 一处翻过好几页的：开点中那句查的那一页
   const pageOf = (site: Site) => claim?.checked.find((one) => site.urls.includes(one.url))?.url ?? site.urls[0]!;
   return (
     <>
-      <h4>{`来自 ${items.length} 条收藏`}</h4>
-      <ol>
+      <h4 data-group="items">{`来自 ${items.length} 条收藏`}</h4>
+      <ol data-group="items">
         {items.map((item) => (
           <li key={item.key} data-src={item.key} data-on={lit.has(item.key) || undefined}>
             <From item={item} now={now} onOpen={() => onOpenOriginal(item.key)} always />
@@ -44,10 +42,10 @@ export function Sources({ items, sites, lit, claim, now, onOpenOriginal, onOpenU
         return (
           rows.length > 0 && (
             <Fragment key={name}>
-              <h4>{`${name} ${rows.length} 处`}</h4>
-              <ol>
+              <h4 data-group={name}>{`${name} ${rows.length} 处`}</h4>
+              <ol data-group={name}>
                 {rows.map((site) => (
-                  <li key={site.key} data-src={site.key} data-site="" data-on={checked.has(site.key) || undefined}>
+                  <li key={site.key} data-src={site.key} data-site="" data-on={lit.has(site.key) || undefined}>
                     <button type="button" className="tp-from part-focus" title={pageOf(site)} onClick={() => onOpenUrl(pageOf(site))}>
                       <Icon name="globe" size="sm" />
                       <span>{site.name}</span>

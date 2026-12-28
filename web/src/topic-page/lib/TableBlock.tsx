@@ -23,7 +23,7 @@ type Held = ReturnType<typeof holding>;
 
 function TableRow({ table, row, at, whole, ...picking }: Picking & { table: Table; row: Row; at: string; whole: Held }) {
   const own = holding(row.claims, at, picking);
-  const box = own.box ?? (whole.box && { ...whole.box, 'data-on': undefined });
+  const box = own.box ?? (whole.box && { ...whole.box, 'data-on': undefined, 'data-fresh': undefined });
   const words = (i: number) => <Pieces pieces={row.cells[i]!} onOpenUrl={picking.onOpenUrl} />;
   const cell = (i: number) => {
     const { kind, name, end, quiet } = table.columns[i]!;

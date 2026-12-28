@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { Button } from '../../parts';
 import type { Block, Cell, Clash, Pairs } from './blocks';
+import { heldBy } from './plan';
 import type { Line } from './prose';
 import { claimsOf, holding, Leaves, Pieces, SayLine, type Picking } from './Say';
 import { TableBlock } from './TableBlock';
@@ -37,7 +38,8 @@ function CellBox({ cell, at, ...picking }: Drawn & { cell: Cell }) {
 
 function Cells({ cells, className, at, ...picking }: Drawn & { cells: readonly Cell[]; className: string }) {
   const row = useRef<HTMLDivElement>(null);
-  useCols(row, colsOf(cells.length), JSON.stringify(cells.map((cell) => [cell.big, cell.says])));
+  const words = cells.map((cell) => [cell.big, cell.says, claimsOf(cell.claims, picking.byId).map(heldBy)]);
+  useCols(row, colsOf(cells.length), JSON.stringify(words));
   return (
     <div className={className} ref={row} data-row="">
       {cells.map((cell, i) => (

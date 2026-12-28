@@ -56,7 +56,9 @@ function bone(start: number, from: number, x: number, to: number, end: number): 
   }
   const down = to >= from ? 1 : -1, bend = Math.min(15, Math.abs(to - from) / 3);
   const a = from + bend * down, z = to - bend * down, straight = POINTS - 8;
-  const path = [start, from, mix(start, x, 0.5), from, x - 9, from + 0.5 * down, x - 1, from + bend * 0.45 * down];
+  // 来源多了，靠左的几根紧挨着名字：拐弯跟着收小，不往回绕
+  const turn = Math.min(9, (x - start) / 2);
+  const path = [start, from, mix(start, x - turn, 0.5), from, x - turn, from + 0.5 * down, x - turn / 9, from + bend * 0.45 * down];
   for (let n = 0; n < straight; n++) path.push(x, mix(a, z, n / (straight - 1)));
   path.push(x + 1, to - bend * 0.45 * down, x + 8, to - 0.5 * down, mix(x, end, 0.6), to, end, to);
   return Float64Array.from(path);
@@ -67,11 +69,11 @@ export function vineScene(
   facets: readonly VineFacet[],
   artLeft: number,
   lit: ReadonlySet<string>,
-  litFacet: string | null,
+  litFacets: ReadonlySet<string>,
   inks: VineInks,
 ): Scene {
   const at = new Map(facets.map((facet) => [facet.id, facet.y]));
-  const isLit = (source: VineSource, facet: string) => facet === litFacet && lit.has(source.key);
+  const isLit = (source: VineSource, facet: string) => litFacets.has(facet) && lit.has(source.key);
   const vines = sources.flatMap((source) => {
     const to = source.facets.filter((id) => at.has(id) && (!source.site || isLit(source, id)));
     return to.length ? [{ source, to, lane: source.site ? 'site' : source.key }] : [];
@@ -104,7 +106,7 @@ export function vineScene(
     y: facet.y,
     radius: 9 + Math.min(6, facet.claims) * 0.8,
     turn: 52,
-    fill: facet.red ? inks.red : facet.id === litFacet ? inks.leafLit : inks.leaf,
+    fill: facet.red ? inks.red : litFacets.has(facet.id) ? inks.leafLit : inks.leaf,
     vein: 0.35,
     alpha: 1,
   }));

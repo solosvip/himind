@@ -1,5 +1,6 @@
 // 一个主题那一页：左边是它从哪几条收藏来、页上有哪几节，中间是正文，点哪句，旁边摆出哪句的依据。
 // 窗口宽三栏（很宽、平常、挤一挤三档尺寸）；窄一档来源挪到题目下面、不摆目录；再窄依据也放到段落下面。
+// 两条以上收藏长出来的，底下能按存入顺序一步步看（steps/）：正文只留到那一步为止说过的话，旁边换成这一步带来了什么。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
 import { navBeforeChange } from '../../nav';
@@ -9,16 +10,21 @@ import { showWalkPage } from '../../walk';
 import { aimDone, aimOf, restFor } from './aim';
 import { Article } from './Article';
 import { ClaimTools } from './ClaimTools';
-import { drawVine, placeProof, type Thread } from './drawPage';
+import { growVine, measureVine, paintVine, placeProof, type Drawn, type Lit, type Thread } from './drawPage';
 import { nearbyOf } from './nearby';
 import { outlineOf } from './outline';
 import { PageAsk } from './PageAsk';
-import { planTopic, type Chosen } from './plan';
+import { heldIn, planTopic, sectionOf, type Chosen } from './plan';
 import { Proof } from './Proof';
 import { withDates } from './prose';
 import { sitesOf } from './sites';
 import { slideTo } from './slide';
 import { Sources } from './Sources';
+import { Dock } from './steps/Dock';
+import { glide, holdStill, placesOf, type Place } from './steps/glide';
+import { flash, landingOf, landOn, type Landing } from './steps/spots';
+import { StepPanel } from './steps/StepPanel';
+import { useSteps } from './steps/useSteps';
 import { Toc } from './Toc';
 import { Trouble } from './Trouble';
 import { useChange } from './useChange';
@@ -60,29 +66,54 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   const { ref, size, columns, fit } = useColumns();
   const ready = size !== null && size.width > 0;
   const today = useMemo(() => new Date(now), [now]);
-  const shown = useMemo(() => topic.paragraphs.map((one) => ({ ...one, text: withDates(one.text, today) })), [topic, today]);
-  const plan = useMemo(() => planTopic({ ...topic, paragraphs: shown }), [topic, shown]);
-  const heads = useMemo(() => outlineOf(topic, plan), [topic, plan]);
   // 从哪一句走来的，先点中它
-  const [aim] = useState(() => aimOf(topic.id, plan));
-  const [asked, setAsked] = useState<Chosen | null>(() => (aim ? { claim: aim, spot: null } : (picks.get(topic.id) ?? null)));
-  const pick = (next: Chosen) => {
-    picks.set(topic.id, next);
-    setAsked(next);
-  };
-  // 选中的那句改没了、挪走了：回到默认那一句
-  const chosen = useMemo((): Chosen | null => {
-    if (asked && plan.byId.has(asked.claim)) return asked;
-    return plan.first ? { claim: plan.first, spot: null } : null;
-  }, [asked, plan]);
-  const current = chosen ? plan.byId.get(chosen.claim) : undefined;
-  const sources = useMemo(() => new Map(topic.sources.map((item) => [item.key, item])), [topic]);
-  const sites = useMemo(() => sitesOf(topic.claims), [topic]);
+  const [aim] = useState(() => aimOf(topic.id, planTopic(topic)));
 
   const scroller = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const proof = useRef<HTMLElement>(null);
+  const drawn = useRef<Drawn | null>(null);
+  /** 换一步以前各样东西在窗口哪、线是哪一幕：换完从那儿挪过去。held：滚到哪已经定好了 */
+  const before = useRef<{ places: readonly Place[]; scene: Scene | undefined; held: boolean } | null>(null);
+  /** 分步时点了一句，正要回到整页的那一处 */
+  const landing = useRef<Landing | null>(null);
+  const stepping = useSteps(topic, {
+    whole: aim !== null,
+    onMove: (rewind) => {
+      if (rewind) scroller.current!.scrollTo({ top: 0, behavior: 'instant' });
+      before.current = { places: placesOf(page.current!), scene: drawn.current?.scene, held: rewind };
+    },
+  });
+  const { at, view } = stepping, seen = view?.topic ?? topic;
+
+  const shown = useMemo(() => seen.paragraphs.map((one) => ({ ...one, text: withDates(one.text, today) })), [seen, today]);
+  const plan = useMemo(() => planTopic({ ...seen, paragraphs: shown }, view?.trim), [seen, shown, view]);
+  const heads = useMemo(() => outlineOf(seen, plan), [seen, plan]);
+  const [asked, setAsked] = useState<Chosen | null>(() => (aim ? { claim: aim, spot: null } : (picks.get(topic.id) ?? null)));
+  const pick = (next: Chosen) => {
+    picks.set(topic.id, next);
+    setAsked(next);
+  };
+  // 选中的那句改没了、挪走了：回到默认那一句。一步步看时不点中哪一句
+  const chosen = useMemo((): Chosen | null => {
+    if (view) return null;
+    if (asked && plan.byId.has(asked.claim)) return asked;
+    return plan.first ? { claim: plan.first, spot: null } : null;
+  }, [asked, plan, view]);
+  const current = chosen ? plan.byId.get(chosen.claim) : undefined;
+  const sources = useMemo(() => new Map(topic.sources.map((item) => [item.key, item])), [topic]);
+  const sites = useMemo(() => sitesOf(seen.claims), [seen]);
+  /** 亮着的：点中那句的来源到它那一节；一步步看时是这一步的收藏（查证那步是翻过的网页）到它动到的几节 */
+  const lit = useMemo((): Lit => {
+    if (at === null || !view) {
+      const facet = chosen && sectionOf(plan, chosen);
+      return { sources: new Set([...(current?.supports.map((one) => one.item) ?? []), ...sites.of(current)]), facets: new Set(facet ? [facet] : []) };
+    }
+    const step = stepping.steps[at - 1], touched = plan.sections.filter((one) => heldIn(plan, one).some((claim) => view.fresh.has(claim.id)));
+    return { sources: new Set(step ? [step.key] : sites.all.map((one) => one.key)), facets: new Set(touched.flatMap((one) => one.facet ?? [])) };
+  }, [at, view, stepping.steps, plan, chosen, current, sites]);
+
   /** 换好点着的那一句以后，要滑到它眼前 */
   const seek = useRef<string | null>(null);
   const [thread, setThread] = useState<Thread | null>(null);
@@ -107,40 +138,80 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   useLayoutEffect(() => {
     const root = page.current;
     if (!root || !size) return;
+    // 换了一步：正读着的停在原来那么高。点了一句回到整页的，停住的是那一句，点着的换成页上那一处，马上又排一遍，那时再画
+    const was = before.current, back = landing.current;
+    if (was && !was.held) {
+      was.held = true;
+      landing.current = null;
+      if (!back) holdStill(scroller.current!, root, was.places);
+      const spot = back && landOn(scroller.current!, back);
+      if (spot) return pick({ claim: back.claim, spot });
+    }
     const rest = seek.current ? restFor(scroller.current!, seek.current) : null;
     seek.current = null;
     if (rest !== null) slideTo(scroller.current!, rest);
-    // 左边那束线：换页时从它走出去、走进来
-    let bundle: Scene = EMPTY_SCENE;
-    let gone = () => {};
+    let gone = () => {}, halt: (() => void) | null = null, drew = '';
+    const sized = () => `${root.offsetWidth} ${root.offsetHeight}`;
     const draw = () => {
+      halt?.();
+      halt = null;
       const box = root.getBoundingClientRect(), art = root.querySelector('.tp-art')!.getBoundingClientRect();
+      drawn.current = columns === 3 ? measureVine(root, plan, sites, lit) : null;
       setAskAt(art.left + art.width / 2 - box.left);
-      if (columns === 3 && canvas.current) bundle = ownedBy(drawVine(root, canvas.current, plan, sites, chosen), topic.id);
       setThread(columns > 1 && proof.current && chosen ? placeProof(root, scroller.current!, proof.current, chosen) : null);
       gone();
-      gone = showWalkPage({ id: topic.id, root: ref.current!, origin: root, scene: bundle });
+      // 左边那束线：换页时从它走出去、走进来
+      gone = showWalkPage({ id: topic.id, root: ref.current!, origin: root, scene: drawn.current ? ownedBy(drawn.current.scene, topic.id) : EMPTY_SCENE });
+      drew = sized();
     };
+    const still = () => void (drawn.current && canvas.current && paintVine(canvas.current, drawn.current));
     draw();
-    // 字体晚到、段落换行变了：再量一遍
-    const watch = new ResizeObserver(draw);
+    before.current = null;
+    if (was) {
+      const settle = glide(root, was.places), grown = canvas.current && growVine(canvas.current, () => drawn.current, still, was.scene);
+      halt = () => {
+        settle();
+        grown?.();
+      };
+    } else still();
+    // 字体晚到、段落换行变了：再量一遍。头一声说的是刚量过的大小，不理
+    const watch = new ResizeObserver(() => {
+      if (sized() === drew) return;
+      draw();
+      still();
+    });
     watch.observe(root);
     return () => {
       watch.disconnect();
+      halt?.();
       gone();
     };
-  }, [topic, plan, sites, chosen, columns, size]);
+  }, [topic, plan, sites, lit, chosen, columns, size]);
 
-  const lit = useMemo(() => new Set(current?.supports.map((one) => one.item)), [current]);
-  const list = <Sources items={topic.sources} {...{ sites, lit, onOpenOriginal, onOpenUrl }} claim={current} now={today} />;
+  const list = <Sources items={seen.sources} {...{ sites, onOpenOriginal, onOpenUrl }} lit={lit.sources} claim={current} now={today} />;
   const panel = (claim: Claim) => {
     const head = <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />;
     return <Proof claim={claim} sources={sources} now={today} head={head} onOpenItem={onOpenItem} onOpenEntry={onOpenEntry} onOpenUrl={onOpenUrl} />;
   };
+  /** 去页上那一句；一步步看时只滑过去、亮一下，还停在这一步 */
   const go = (claim: string) => {
-    seek.current = claim;
-    pick({ claim, spot: null });
+    if (!view) {
+      seek.current = claim;
+      return pick({ claim, spot: null });
+    }
+    const box = scroller.current!, rest = restFor(box, claim);
+    if (rest !== null) slideTo(box, rest);
+    flash(box.querySelector('.tp-art')!, claim);
   };
+  /** 点正文里的一句，看它的依据；一步步看时先回到整页，点的那一处不动 */
+  const choose = (next: Chosen) => {
+    if (view) {
+      landing.current = landingOf(scroller.current!.querySelector('.tp-art')!, next);
+      stepping.go(null);
+    }
+    pick(view ? { claim: next.claim, spot: null } : next);
+  };
+  const brought = view && <StepPanel step={stepping.steps[at! - 1]!} at={at!} {...{ view, plan, sites, onOpenOriginal }} now={today} onGo={go} />;
   const copy = (text: string) => {
     shell.copyText(text);
     showToast('已复制', { icon: 'copy' });
@@ -155,7 +226,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
             {columns === 3 && (
               <div className="tp-left">
                 <aside className="tp-src">{list}</aside>
-                {heads.length >= HEADS && <Toc heads={heads} scroller={scroller} />}
+                {heads.length >= HEADS && <Toc heads={heads} lit={view && lit.facets} scroller={scroller} />}
               </div>
             )}
             {/* 写在正文前面：段落右边那颗「更多」盖在线上 */}
@@ -166,16 +237,24 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
               </svg>
             )}
             <Article
-              topic={topic}
+              topic={seen}
               run={run}
               plan={plan}
-              trouble={<Trouble shell={shell} topic={topic} />}
+              trouble={<Trouble shell={shell} topic={seen} />}
               now={today}
               chosen={chosen}
-              onPick={pick}
+              fresh={view?.fresh ?? null}
+              onPick={choose}
               onGo={go}
               inline={columns === 1 ? (claim) => <aside className="tp-proof">{panel(claim)}</aside> : null}
-              below={columns < 3 && <div className="tp-src-below">{list}</div>}
+              below={
+                columns < 3 && (
+                  <>
+                    {columns === 1 && brought && <aside className="tp-proof">{brought}</aside>}
+                    <div className="tp-src-below">{list}</div>
+                  </>
+                )
+              }
               onCopy={copy}
               onOpenTopic={onOpenTopic}
               onOpenOriginal={onOpenOriginal}
@@ -187,10 +266,12 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
                 {panel(current)}
               </aside>
             )}
+            {columns > 1 && brought && <aside className="tp-proof tp-lane">{brought}</aside>}
           </div>
         )}
       </div>
-      <PageAsk size={size} at={askAt} />
+      {!stepping.steps.length && <PageAsk size={size} at={askAt} />}
+      {stepping.steps.length > 0 && size && askAt !== null && <Dock stepping={stepping} now={today} size={size} middle={askAt} />}
     </div>
   );
 }

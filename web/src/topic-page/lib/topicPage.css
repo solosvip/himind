@@ -131,6 +131,8 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
   display: grid; grid-template-columns: var(--kb-src-icon) minmax(0, 1fr); gap: var(--kb-s9); width: 100%; padding: var(--sp-4) 0;
   border-radius: var(--r-xs); font: var(--type-kb-more); color: var(--c-kb-quote);
 }
+/* 底色只垫到字的末尾，不铺满一行 */
+.tp-listed button > span { justify-self: start; }
 .tp-listed .tp-mark { width: var(--kb-mark-listed); height: var(--kb-mark-listed); margin-top: var(--kb-s5); }
 /* 空当留在说法的末尾：折到下一行时，后面的灰字从最左边写起 */
 .tp-listed :has(+ small) { margin-right: var(--sp-8); }
@@ -142,6 +144,9 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-wrong { margin: var(--kb-s30) 0 0; padding: 0; list-style: none; text-align: left; }
 .tp-wrong li { padding: var(--kb-s14) 0 var(--kb-s15); box-shadow: inset 0 .5px 0 var(--c-kb-line); }
 .tp-wrong li:last-child { box-shadow: inset 0 .5px 0 var(--c-kb-line), inset 0 -.5px 0 var(--c-kb-line); }
+/* 紧跟着的就是那几格：合用一根线，中间不空一截 */
+.tp-wrong:has(+ .tp-sec[data-use='points'] .tp-cells) li:last-child { box-shadow: inset 0 .5px 0 var(--c-kb-line); }
+.tp-wrong + .tp-sec[data-use='points']:has(.tp-cells) { margin-top: 0; }
 .tp-wrong button { display: block; width: 100%; }
 .tp-wrong s {
   font: var(--type-kb-wrong); color: var(--c-text);
