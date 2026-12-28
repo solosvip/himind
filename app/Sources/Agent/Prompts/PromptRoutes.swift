@@ -13,7 +13,13 @@ struct PromptRoutes: Sendable {
         guard library.showsPrompts || request.path == PromptAPI.trial else { return .rejected("没有这个接口：\(request.path)", status: 404) }
         do {
             switch (request.method, request.path) {
-            case ("GET", PromptAPI.prompts): return .encoded(try await library.promptList())
+            case ("GET", PromptAPI.prompts): return .encoded(try await gatherer.list(try request.query["ids"].map(Self.ids)))
+            case ("POST", PromptAPI.star):
+                guard let ask = try? JSONDecoder().decode(PromptAPI.Starring.self, from: request.body) else {
+                    throw Rejection.badRequest("id 要写提示词的编号，starred 要写 true 或 false")
+                }
+                return .encoded(try await library.starPrompt(ask))
+            case ("POST", PromptAPI.retry): return .encoded(try await gatherer.retry())
             case ("POST", PromptAPI.gather):
                 guard let id = try RequestBody.fields(request.body, known: ["id"])["id"]?.int else { throw Rejection.badRequest("id 要写收藏的编号") }
                 return .encoded(try await gatherer.gather(id))
@@ -32,7 +38,15 @@ struct PromptRoutes: Sendable {
             return .rejected(rejection.message, status: rejection.status)
         } catch {
             AgentLog.write("\(request.method) \(request.path) 出错：\(error)")
-            return .rejected("整理提示词时出错，详细信息已记录在后台日志中", status: 500)
+            return .rejected("处理提示词时出错，详细信息已记录在后台日志中", status: 500)
+        }
+    }
+
+    /// 「1,2」；空着是一条都不要
+    private static func ids(_ text: String) throws -> [Int64] {
+        try text.split(separator: ",").map { one in
+            guard let id = Int64(one) else { throw Rejection.badRequest("ids 要写提示词的编号，用逗号隔开") }
+            return id
         }
     }
 }

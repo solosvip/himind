@@ -5,7 +5,8 @@ like	heart	推文的「喜欢数」；小红书笔记和评论的点赞数
 upvote	arrowshape.up	Reddit 评论的赞数（Reddit 自己那个朝上的箭头）
 views	chart.bar	推文的「查看数」；推文大图没加载出来时的占位图
 tag	tag	「放进分类」按钮；范围栏里每个分类前面；搜索里的分类建议
-prompt	text.below.photo	收藏菜单里的「整理提示词」和它的提示条
+prompt	text.below.photo	侧栏的「提示词」；收藏菜单里的「整理提示词」和它的提示条
+page	text.page	侧栏里「提示词」下面的「文字」
 book	book	「进知识库」按钮；推文上的「已入库」；笔记里的「例子」提示框
 bookFill	book.fill	已经进了知识库的那条，「进知识库」按钮换成这个实心的
 link	link	知识库条目里的「来源」「回到原文」

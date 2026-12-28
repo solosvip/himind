@@ -4,10 +4,11 @@
 //   名字或拼音开头就对上的地方排到最前面（打「设置」回车是去设置）。后台搜到的内容排在后面，最后一行总是「在全部内容中搜索」。
 // 只算列哪些、各做什么（act），不碰页面：做由 CommandPalette 交给 App。
 // 知识库：对开着的这条多一行「存到知识库」，「前往」里多一个「知识库」；打了字，分类后面、内容前面多主题、条目两组。
+// 提示词（提示词第 02 张）：「前往」里多一个，窗口里画提示词时才有。
 import type { Author, Category, Item, KnowledgeFound } from '../../bridge';
 import { categoryIcon, categoryPath } from '../../categories';
 import { directionIcon } from '../../library';
-import { ARCHIVE, authorPage, categoryPage, kbPage, TRASH, unsortedPage, type Page } from '../../nav';
+import { ARCHIVE, authorPage, categoryPage, kbPage, PROMPTS, promptsPage, TRASH, unsortedPage, type Page } from '../../nav';
 import { agoText, pangu } from '../../shared';
 import { keyText } from '../../shortcuts';
 import { sourceById } from '../../sources';
@@ -64,6 +65,8 @@ export interface PaletteData {
   found: readonly Item[] | null;
   /** 知识库里按字找到的；还没问回来是 null */
   known: Pick<KnowledgeFound, 'topics' | 'entries'> | null;
+  /** 有没有「提示词」那一页 */
+  prompts: boolean;
   now: Date;
 }
 
@@ -120,12 +123,14 @@ export function results(input: string, data: PaletteData): Group[] {
   // 尚未归类（待定第 31 张）：现在这个来源里还没放进分类的
   const unsorted: Place = { key: 'unsorted', icon: 'inbox', title: pangu(`${nameOf(data.source)}的尚未归类`), keys: 'swgl shangweiguilei unsorted', act: { kind: 'go', page: unsortedPage(data.source) } };
   const knowledge: Place = { key: 'library', icon: 'library', title: '知识库', keys: 'zsk zhishiku kb knowledge', act: { kind: 'go', page: kbPage() } };
+  const prompts: Place = { key: 'prompts', icon: 'prompt', title: PROMPTS, keys: 'tsc tishici prompt', act: { kind: 'go', page: promptsPage() } };
   const places = [
     ...data.sources.map((id): Place => {
       const source = sourceById(id);
       return { key: `source-${id}`, icon: source?.icon ?? 'stack', title: nameOf(id), keys: source?.keys ?? '', act: { kind: 'go', page: { source: id, path: [] } } };
     }),
     knowledge,
+    ...(data.prompts ? [prompts] : []),
     settings,
     unsorted,
     ...(data.source === 'github' ? [archive] : []),

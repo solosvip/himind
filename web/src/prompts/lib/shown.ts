@@ -12,7 +12,7 @@ export async function promptsShown({ prompts }: Pick<WindowShell, 'prompts'>): P
   return said ?? false;
 }
 
-export function usePromptsShown(shell: WindowShell): boolean {
+export function usePromptsShown(shell: Pick<WindowShell, 'prompts' | 'subscribe'>): boolean {
   const [shown, setShown] = useState(() => known.get(shell.prompts) ?? false);
   useEffect(() => {
     let live = true;

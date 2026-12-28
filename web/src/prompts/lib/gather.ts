@@ -4,6 +4,7 @@ import type { Item, Result, WindowShell } from '../../bridge';
 import { askConfirm, showToast } from '../../parts';
 import { countText } from '../../shared';
 import { follow } from './follow';
+import { viewPrompts } from './viewPrompts';
 
 /** 能整理的：GitHub 的项目不整理（一个合集几百条，会把那一页占满），废纸篓里的也不 */
 export const canGather = (item: Item): boolean => item.source !== 'github' && !item.trashed;
@@ -27,7 +28,7 @@ export async function gatherPrompts(shell: WindowShell, items: readonly Item[], 
   const skipped = picked.length - started.length;
   const now = many ? `正在整理 ${countText(started.length, ' ')} 条收藏中的提示词` : '正在整理提示词';
   showToast(`${now}，完成后显示在「提示词」中${skipped ? `；${countText(skipped, ' ')} 条已跳过` : ''}`, { icon: 'prompt' });
-  follow(shell, started);
+  follow(shell, started, (made) => void viewPrompts(shell, made));
 }
 
 /** 几条一起的先问：发给谁、每条会做什么 */

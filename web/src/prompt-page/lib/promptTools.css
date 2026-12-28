@@ -1,0 +1,23 @@
+/* 工具栏右边那一组能缩：窗口很窄时搜索框让出地方，标题留着 */
+.prompt-pane .tb { container: promptbar / inline-size; }
+.prompt-pane .tb-title { flex: 1 0 auto; }
+.prompt-pane .tb-right { flex: 0 1 auto; min-width: 0; }
+
+.prompt-model .cap-button > .icon { margin-right: calc(-1 * var(--sp-2)); color: var(--c-icon); }
+.prompt-model .cap-button[data-on] { color: var(--c-accent); }
+.prompt-model .cap-button[data-on] > .icon { color: inherit; }
+.prompt-model .cap-button > span { overflow: hidden; max-width: calc(var(--sp-48) * 3); text-overflow: ellipsis; }
+
+/* 和旁边的胶囊一样高 */
+.prompt-find.search-field {
+  flex: 0 1 auto;
+  width: var(--prompt-find-w);
+  min-width: var(--prompt-find-min);
+  height: var(--h-control);
+  transition: width var(--dur-layout) var(--ease-layout), box-shadow var(--dur-fast);
+}
+.prompt-find.search-field:is(:focus-within, :has(input:not(:placeholder-shown))) { width: var(--prompt-find-w-on); }
+/* 窄了：让「搜索提示词」这几个字写得全，不写按键 */
+@container promptbar (max-width: 560px) {
+  .prompt-find > .search-field-key { display: none; }
+}

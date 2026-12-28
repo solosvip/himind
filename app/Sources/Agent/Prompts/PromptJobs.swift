@@ -60,6 +60,13 @@ struct PromptJobs {
         }
     }
 
+    /// 还没做完的，后排上的在前；在废纸篓里的不算
+    func unfinished() throws -> [Int64] {
+        try database.rows("""
+            SELECT item_id FROM prompt_jobs JOIN items ON items.id = item_id WHERE state != 'done' AND trashed_at IS NULL ORDER BY asked_at DESC, item_id DESC
+            """).compactMap { $0[0].integer }
+    }
+
     /// 没做成、等着自己再来的，最早什么时候
     func nextAt() throws -> Date? {
         try database.rows("SELECT MIN(again_at) FROM prompt_jobs JOIN items ON items.id = item_id WHERE state = 'queued' AND trashed_at IS NULL")[0][0].text

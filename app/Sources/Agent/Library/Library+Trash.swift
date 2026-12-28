@@ -17,8 +17,9 @@ extension Library {
         let changed = try database.trash.move(ids, to: place, at: now())
         let ids = changed.map(\.id)
         changes.record(ids, content: false)
-        // 放回来的有等着写介绍的，接着写
-        if place == .here { introBell.ring() }
+        // 放回来的有等着写介绍、整理提示词的，接着做；在来的那几条里也要有它
+        if place == .here { [introBell, promptBell].forEach { $0.ring() } }
+        if showsPrompts { changes.recordPrompts([]) }
         let undo = ids.isEmpty ? nil : undoLog.record(.trash(Dictionary(uniqueKeysWithValues: changed.map { ($0.id, $0.before) })))
         return Undoable(MarkAPI.Marked(changed: ids), undo: undo)
     }
@@ -29,7 +30,7 @@ extension Library {
         let doomed = try database.trash.purgeable(ids: request.ids, source: request.source)
         let ids = doomed.map(\.id)
         guard !ids.isEmpty else { return TrashAPI.Purged(purged: []) }
-        let originals = try originalsToHash(ids)
+        let originals = try originalsToHash(ids), prompts = try database.prompts.ids(of: ids)
         try database.trash.delete(ids) { try database.purged.note(ids, at: now()) }
         for (id, folder) in doomed {
             // 拖进来的整个挪走、在后台收拾，下面就找不到它的文件夹了；挪不动的照旧当场删
@@ -43,6 +44,8 @@ extension Library {
         undoLog.forget(items: Set(ids))
         removeSemantic(ids)
         changes.record(ids, content: false)
+        // 圈出来的提示词留着，只是没有收藏可以打开了
+        if !prompts.isEmpty { changes.recordPrompts(prompts) }
         return TrashAPI.Purged(purged: ids)
     }
 
@@ -55,7 +58,8 @@ extension Library {
             undone = TrashAPI.Undone(changed: try database.marks.restore(states, read: read, starred: starred, withheld: withheld))
         case .trash(let before):
             undone = TrashAPI.Undone(changed: try database.trash.restore(before))
-            introBell.ring()
+            [introBell, promptBell].forEach { $0.ring() }
+            if showsPrompts { changes.recordPrompts([]) }
         case .filed(let category, let items):
             undone = TrashAPI.Undone(changed: try database.categories.take(items, from: category))
         case .unfiled(let category, let members):

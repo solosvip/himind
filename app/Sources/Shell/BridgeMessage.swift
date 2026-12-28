@@ -272,6 +272,7 @@ enum BridgeMessage {
 
     static var categories: [String: Any] { ["type": "categories"] }
     static func knowledge(_ pages: [String]) -> [String: Any] { ["type": "kb", "ids": pages] }
+    static func prompts(_ ids: [Int64]) -> [String: Any] { ["type": "prompts", "ids": ids] }
 
     static func adding(done: Int, total: Int, progress: Double, name: String) -> [String: Any] {
         ["type": "adding", "done": done, "total": total, "progress": progress, "name": name]

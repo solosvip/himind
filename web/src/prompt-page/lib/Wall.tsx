@@ -1,0 +1,355 @@
+// 一面墙（图片用，视频也照它）：照排好的数（wallPlan）摆，只画看得见的那几排；点开一格，在它那一排下面分开一块。
+// 重排时（搜、筛、变宽变窄、来了新的）留下的滑到新位置；展开着的那块上沿不动，没展开时眼前头一格不动。换了搜的、筛的，从头看起。
+// 记着看到哪：去看原来那条收藏、再回来（resume），还在原处，展开着的还开着（直接摆好，不再动一遍）。
+// 展开的那块多高由它自己量好了报上来（report）；怎么让开、怎么滑在 wallMotion、glide。
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { recallPlace, rememberPlace } from '../../long-list';
+import type { ShelfKey } from '../../prompts';
+import { scrollParent } from '../../parts';
+import { glide } from './glide';
+import type { Box } from './mosaic';
+import { px } from './sizes';
+import { abovePanels, edgeOf, fly, SLOT_NAMES, slotOf, WallMotion, type Laid, type OpenPanel, type Panels } from './wallMotion';
+import { shelfAt, type WallPlan } from './wallPlan';
+import './wall.css';
+
+/** 看不见的上下各多画多少；滚多少才重新算一回画哪几排 */
+const OVERSCAN = 600, STEP = 200;
+/** 停下来多久才算不在滚了 */
+const STILL_MS = 140;
+/** 记住看到哪时，展开着的那块叫这个 */
+const OPEN = '展开';
+
+export interface CellState {
+  /** 画面在展开的那块里 */
+  out: boolean;
+  /** 缩回来时先是第几张 */
+  face: number;
+  /** 页面自己在动（滚着、正展开）：这时从鼠标底下经过的不算指着它 */
+  busy(): boolean;
+}
+
+export interface PanelState {
+  /** 正在收 */
+  gone: boolean;
+  /** 一打开这一页它就开着：直接摆好 */
+  still: boolean;
+  /** 报多高 */
+  report(high: number): void;
+  onFace(face: number): void;
+}
+
+export interface WallHandle {
+  /** 去一组的开头（null 是最上面）；jump 直接到，不滑 */
+  toShelf(key: ShelfKey | null, jump: boolean): void;
+  /** 上面的东西变高变矮了，滚动量已经补好 */
+  moved(): void;
+}
+
+export interface WallProps {
+  plan: WallPlan;
+  label: string;
+  /** 内容多宽；0 是还没量到 */
+  width: number;
+  /** 搜的、筛的写成一串：变了从头看起 */
+  asked: string;
+  /** 记住看到哪用的名字 */
+  place: string;
+  /** 接着上回看到的地方；不写从最上面看起（换到另一类） */
+  resume: boolean;
+  /** 展开着哪一格；face 是点开那一刻它露着的那张，keyed 是用键盘点开的 */
+  open: { key: string; face: number; keyed: boolean } | null;
+  /** 正拖着窗口：直接到位 */
+  resizing: boolean;
+  /** 新来的这一格从哪一格的位置长出来（正在来的那几条，好了换成提示词） */
+  bornAt(key: string): string | null;
+  /** 滚到哪一组了 */
+  onShelf(key: ShelfKey | null): void;
+  renderCell(key: string, cell: CellState): ReactNode;
+  renderPanel(panel: OpenPanel, state: PanelState): ReactNode;
+  ref?: Ref<WallHandle>;
+}
+
+interface Before extends Laid {
+  asked: string;
+  high: number;
+  base: number;
+  /** 展开的那块里，画面和字各在哪（从那块的左上角算） */
+  parts: ReadonlyMap<string, Box>;
+}
+
+interface PanelsState extends Panels {
+  asked: string;
+  /** 用到第几个号了 */
+  last: number;
+  /** 这一号是一打开这一页就开着的 */
+  still: number;
+}
+
+export function Wall(props: WallProps) {
+  const latest = useRef(props);
+  latest.current = props;
+  const { plan, width, asked, open } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const motion = useRef<WallMotion | null>(null);
+  const before = useRef<Before | null>(null);
+  const highs = useRef(new Map<number, number>());
+  const eye = useRef((props.resume && recallPlace(props.place)) || 'top');
+  const aimed = useRef<ShelfKey | null>(null);
+  const scrolled = useRef({ top: 0, at: 0 });
+  /** 合上以后焦点回到哪一格 */
+  const refocus = useRef<string | null>(null);
+  const [seen, setSeen] = useState<{ top: number; height: number } | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+
+  const [state, setState] = useState<PanelsState>(() => ({ asked, now: open && { serial: 1, key: open.key, face: open.face }, old: null, last: 1, still: 1 }));
+  if ((open?.key ?? null) !== (state.now?.key ?? null) || state.asked !== asked) {
+    const same = open?.key === state.now?.key, serial = state.last + 1;
+    setState({
+      ...state, asked, last: serial,
+      now: same ? state.now : open && { serial, key: open.key, face: open.face },
+      old: same || state.asked !== asked ? null : state.now,
+    });
+  }
+  const { now, old } = state;
+  const panels = useMemo<Panels>(() => ({ now, old }), [now, old]);
+
+  // 画哪几格：眼前这几排，加上展开着的、焦点在的（滚出去了也留着）
+  const base = before.current?.base ?? 0;
+  const held = [now, old].flatMap((one) => plan.byKey.get(one?.key ?? '')?.row ?? []);
+  const drawn = !seen ? [] : plan.cells.filter(({ key, row, box }) => {
+    const from = seen.top - base - OVERSCAN, to = seen.top - base + seen.height + OVERSCAN;
+    const push = abovePanels(plan, panels, box.y).reduce((sum, one) => sum + (highs.current.get(one.serial) ?? 0), 0);
+    return (box.y + box.h + push > from && box.y < to) || held.includes(row) || key === focused;
+  });
+
+  useLayoutEffect(() => {
+    const el = root.current, area = scrollParent(el);
+    if (!el || !area) return;
+    motion.current = new WallMotion(el, area);
+    let frame = 0;
+    const onScroll = () => {
+      const at = performance.now();
+      // 自己滚的：刚点的那个分类不再一直亮着
+      if (!motion.current?.moving && at - scrolled.current.at > STILL_MS) aimed.current = null;
+      scrolled.current.at = at;
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        calls.current.look();
+      });
+    };
+    const onWheel = () => {
+      aimed.current = null;
+      motion.current?.letGo();
+    };
+    const resized = new ResizeObserver(() => calls.current.look(true));
+    resized.observe(area);
+    area.addEventListener('scroll', onScroll, { passive: true });
+    area.addEventListener('wheel', onWheel, { passive: true });
+    return () => {
+      motion.current?.quit();
+      motion.current = null;
+      resized.disconnect();
+      area.removeEventListener('scroll', onScroll);
+      area.removeEventListener('wheel', onWheel);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const panelEl = (panel: OpenPanel | null) => (panel ? root.current?.querySelector<HTMLElement>(`[data-serial="${panel.serial}"]`) : null) ?? null;
+  const cellEl = (key: string) => root.current?.querySelector<HTMLElement>(`[data-cell="${CSS.escape(key)}"]`) ?? null;
+
+  /** 滚到哪了：记下来，说是哪一组，该画哪几排。
+      resized：窗口刚变大变小、上面的字折了行；眼前那一处照变之前记的，排好新的再摆回原处 */
+  function look(resized = false) {
+    const at = motion.current, laid = before.current;
+    if (!at || !laid) return;
+    const { area, lid } = at, top = (scrolled.current.top = area.scrollTop);
+    laid.base = at.base;
+    if (!resized) {
+      eye.current = inSight(at, laid, top);
+      rememberPlace(latest.current.place, eye.current);
+    }
+    // 快到底的几组滚不到最上面：到底了算最后一组，刚点的那组照样亮它
+    const ended = top + area.clientHeight > area.scrollHeight - 3, { heads } = laid.plan, under = (y: number) => at.pushed(laid, y);
+    const on = top < px('--sp-48') ? null : ended ? (heads.at(-1)?.key ?? null) : shelfAt(heads, top + lid + px('--sp-48') - laid.base, under);
+    latest.current.onShelf(heads.some((one) => one.key === aimed.current) ? aimed.current : on);
+    const step = Math.round(top / STEP) * STEP;
+    if (seen?.top !== step || seen.height !== area.clientHeight) setSeen({ top: step, height: area.clientHeight });
+  }
+
+  /** 眼前是哪一处、离滚动区上沿多远：展开着的那块，没展开就是露着的头一格；还没滚过头一格的是 top */
+  function inSight(at: WallMotion, laid: Before, top: number) {
+    if (laid.panels.now) return { key: OPEN, offset: laid.base + at.panelTop(laid, laid.panels.now) - top };
+    const line = top + at.lid - laid.base;
+    const first = line <= 0 ? undefined : laid.plan.cells.find(({ box }) => box.y + box.h + at.pushed(laid, box.y) > line);
+    return first ? { key: first.key, offset: first.box.y - line + at.lid } : 'top';
+  }
+
+  /** 眼前那一处现在在墙的哪儿 */
+  function spotNow(laid: Laid): number | null {
+    const at = motion.current!, spot = eye.current;
+    if (spot === 'top') return null;
+    if (laid.panels.now) return at.panelTop(laid, laid.panels.now) - spot.offset;
+    const cell = plan.byKey.get(String(spot.key));
+    return cell ? cell.box.y + at.pushed(laid, cell.box.y) - spot.offset : null;
+  }
+
+  /** 排法变了：量好原来在屏幕上哪，摆好新的，再滑过去 */
+  function replan(at: WallMotion, was: Before, laid: Before) {
+    const top = scrolled.current.top, onScreen = (y: number, h: number) => y + h > -STEP && y < at.area.clientHeight + STEP;
+    const place = (from: Laid, wall: number, scroll: number) => (key: string): Box | null => {
+      const cell = from.drawn.has(key) ? from.plan.byKey.get(key) : undefined;
+      return cell ? { ...cell.box, y: wall + cell.box.y + at.pushed(from, cell.box.y) - scroll } : null;
+    };
+    const olds = new Map([...was.drawn].flatMap((key) => {
+      const box = place(was, was.base, top)(key);
+      return box && onScreen(box.y, box.h) ? [[key, box] as const] : [];
+    }));
+    const headsWere = new Map(was.plan.heads.map((one) => [one.key, was.base + one.y + at.pushed(was, one.y) - top]));
+    const panelWas = was.panels.now && was.base + at.panelTop(was, was.panels.now) - top;
+    const wasOpen = was.panels.now;
+    at.settle(laid.panels, laid.high);
+    const spot = was.asked === laid.asked ? spotNow(laid) : null;
+    at.area.scrollTop = was.asked !== laid.asked ? 0 : spot === null ? top : at.base + spot;
+    laid.base = at.base;
+    const scroll = at.area.scrollTop;
+    if (latest.current.resizing || !was.plan.cells.length) return;
+    const newly = place(laid, laid.base, scroll);
+    for (const el of root.current!.querySelectorAll<HTMLElement>('[data-cell]')) {
+      const key = el.dataset.cell!, box = newly(key);
+      if (!box || !onScreen(box.y, box.h)) continue;
+      const born = olds.has(key) || was.plan.byKey.has(key) ? key : latest.current.bornAt(key);
+      glide(el, (born !== null && olds.get(born)) || null, box);
+    }
+    for (const el of root.current!.querySelectorAll<HTMLElement>('[data-shelf]')) {
+      const head = plan.heads.find((one) => String(one.key) === el.dataset.shelf);
+      if (!head) continue;
+      const y = laid.base + head.y + at.pushed(laid, head.y) - scroll, from = headsWere.get(head.key), box = { x: 0, w: 1, h: 1 };
+      glide(el, from === undefined ? null : { ...box, y: from }, { ...box, y }, false);
+    }
+    // 展开着的那块：画面从原来那么大长成新的，字挪过去
+    const el = laid.panels.now && laid.panels.now.serial === wasOpen?.serial ? panelEl(laid.panels.now) : null;
+    if (!el || panelWas === null) return;
+    const down = panelWas - (laid.base + at.panelTop(laid, laid.panels.now!) - scroll);
+    for (const [name, box] of partsOf(el)) {
+      const from = was.parts.get(name), part = el.querySelector<HTMLElement>(`[data-part="${name}"]`);
+      if (from && part) glide(part, { ...from, y: from.y + down }, box, name === 'face');
+    }
+  }
+
+  useLayoutEffect(() => {
+    const at = motion.current, was = before.current;
+    if (!at || width <= 0) return;
+    const high = now ? (highs.current.get(now.serial) ?? 0) : 0, el = panelEl(now), parts = el ? partsOf(el) : new Map<string, Box>();
+    const laid: Before = { plan, panels, asked, high, parts, drawn: new Set(drawn.map((one) => one.key)), base: was?.base ?? at.base };
+    before.current = laid;
+    if (!was) {
+      at.settle(panels, high);
+      const spot = spotNow(laid);
+      at.area.scrollTop = spot === null ? 0 : at.base + spot;
+    } else {
+      if (was.plan !== plan || was.asked !== asked) replan(at, was, laid);
+      const opening = now && now.serial !== was.panels.now?.serial ? now : null;
+      const closing = old && old.serial === was.panels.now?.serial ? old : null;
+      if (opening || closing) turn(at, laid, opening, closing);
+      else if (was.plan === plan && now && Math.abs(high - was.high) >= 1) at.resize(laid, now, high);
+    }
+    // 收完了：焦点回到原来那一格
+    if (!old && refocus.current) {
+      cellEl(refocus.current)?.querySelector<HTMLElement>('[data-face]')?.focus({ preventScroll: true });
+      refocus.current = null;
+    }
+    look();
+  });
+
+  /** 展开、收起、换一条 */
+  function turn(at: WallMotion, laid: Before, opening: OpenPanel | null, closing: OpenPanel | null) {
+    const [next, last] = [panelEl(opening), panelEl(closing)], inside = last?.contains(document.activeElement) ?? false;
+    aimed.current = null;
+    at.unfold(laid, opening, closing, laid.high, () => {
+      if (!closing) return;
+      if (!opening && inside) refocus.current = closing.key;
+      highs.current.delete(closing.serial);
+      setState((was) => (was.old?.serial === closing.serial ? { ...was, old: null } : was));
+    });
+    if (opening && next) {
+      const cell = cellEl(opening.key);
+      if (cell) fly(next, cell, false);
+      if (inside || latest.current.open?.keyed) next.querySelector<HTMLElement>('[data-main]')?.focus({ preventScroll: true });
+    } else if (closing && last) {
+      const cell = cellEl(closing.key);
+      if (cell) fly(last, cell, true);
+    }
+  }
+
+  const calls = useRef({ look });
+  calls.current = { look };
+  useImperativeHandle(props.ref, () => ({
+    moved: () => calls.current.look(true),
+    toShelf(key, jump) {
+      const at = motion.current, laid = before.current;
+      if (!at || !laid) return;
+      at.stop();
+      const { heads } = laid.plan, index = heads.findIndex((one) => one.key === key), head = heads[index];
+      aimed.current = head ? head.key : null;
+      // 头一组就是最上面；别的停在工具栏下面一点
+      at.scrollTo(!head || index === 0 ? 0 : at.base + head.y + at.pushed(laid, head.y) - at.lid - px('--sp-32'), jump);
+      calls.current.look();
+    },
+  }), []);
+
+  const busy = useRef(() => (motion.current?.moving ?? false) || performance.now() - scrolled.current.at < STILL_MS).current;
+  const below = (y: number) => Object.fromEntries(abovePanels(plan, panels, y).map((one) => [`data-below-${SLOT_NAMES[slotOf(one)]}`, '']));
+  const order = useMemo(() => new Map(plan.cells.map((one, index) => [one.key, index + 1])), [plan]);
+  return (
+    <div ref={root} className="prompt-wall" data-open={now ? '' : undefined} style={{ '--wall-h': `${plan.height}px` } as React.CSSProperties}
+      onFocus={(event) => setFocused(event.target.closest<HTMLElement>('[data-cell]')?.dataset.cell ?? null)} onBlur={() => setFocused(null)}>
+      {plan.heads.map(({ key, name, count, y }) => (
+        <h2 key={key} className="prompt-shelf" data-shelf={key} {...below(y)} style={{ top: y }}>
+          {name}
+          <span>{count}</span>
+        </h2>
+      ))}
+      <div role="list" aria-label={props.label}>
+        {drawn.map(({ key, box }) => {
+          const panel = now?.key === key ? now : !now && old?.key === key ? old : null;
+          return (
+            <div key={key} role="listitem" className="prompt-cell" data-cell={key} data-out={panel ? '' : undefined} {...below(box.y)}
+              aria-posinset={order.get(key)} aria-setsize={plan.cells.length} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+              {props.renderCell(key, { out: panel !== null, face: panel?.face ?? 0, busy })}
+            </div>
+          );
+        })}
+      </div>
+      {[old, now].map((panel) => {
+        const edge = edgeOf(plan, panel);
+        if (!panel || edge === null) return null;
+        const { serial } = panel, gone = panel === old, still = serial === state.still, other = gone ? now : old, its = edgeOf(plan, other);
+        const pushed = other && its !== null && (gone ? its <= edge : its < edge) ? { [`data-below-${SLOT_NAMES[slotOf(other)]}`]: '' } : {};
+        return (
+          <section key={serial} className="prompt-unfold" data-serial={serial} data-slot={SLOT_NAMES[slotOf(panel)]} data-gone={gone ? '' : undefined}
+            data-still={still ? '' : undefined} {...pushed} inert={gone} style={{ top: edge + px('--prompt-gap') }}>
+            {props.renderPanel(panel, {
+              gone, still,
+              report: (high) => void highs.current.set(serial, high),
+              onFace: (face) => setState((was) => (was.now?.serial === serial ? { ...was, now: { ...was.now, face } } : was)),
+            })}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 展开的那块里，画面和字排在哪。照排版量，不照眼前看见的：正飞着、滑着的时候量，也是它落定的地方 */
+function partsOf(panel: HTMLElement): Map<string, Box> {
+  return new Map([...panel.querySelectorAll<HTMLElement>('[data-part]')].map((el) => {
+    let x = 0, y = 0;
+    for (let one: HTMLElement | null = el; one && one !== panel; one = one.offsetParent as HTMLElement | null) {
+      x += one.offsetLeft;
+      y += one.offsetTop;
+    }
+    return [el.dataset.part!, { x, y, w: el.offsetWidth, h: el.offsetHeight }];
+  }));
+}

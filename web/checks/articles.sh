@@ -69,8 +69,8 @@ for pair in "reddit:帖子:全部作者" "wechat:文章:全部公众号" "web:�
    === $A.item($A.rows()[0].dataset.itemId).article.title"
   expect "$id 侧栏里去作者目录的那一行照来源叫「$sec」" "$A.authorSec() === '$sec'"
 done
-ab eval "$S.slotKey(6)" >/dev/null
-expect "⌘6：照侧栏从上到下切到第六个（第一个是知识库，公众号是第五个来源；第四个是 YouTube）" "!!document.querySelector('.sb-nav [data-kb]') && $S.title().startsWith('全部文章')"
+ab eval "$S.slotKey(7)" >/dev/null
+expect "⌘7：照侧栏从上到下切到第七个（头两个是知识库、提示词，公众号是第五个来源；第四个是 YouTube）" "!!document.querySelector('.sb-nav [data-kb]') && $S.title().startsWith('全部文章')"
 
 # —— 文章一行
 expect "工具栏右边是「全部 / 未读 / 星标」，读屏念「筛选文章」" "$S.\$('.list-pane .segmented')?.getAttribute('aria-label') === '筛选文章'"

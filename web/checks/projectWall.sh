@@ -69,8 +69,8 @@ check "侧栏里它自成一行，在知识库底下，不在来源格子里" "(
   return !row.closest('.sb-sources') && $J.near($J.box(row).x, $J.box(kb).x) && $J.box(row).y > $J.box(kb).y \
     && $J.box(row).y < $J.box($S.\$('.sb-sources')).y; })()"
 expect "四列，封面都是 2:1，左右顶到边、列缝一样宽" "$J.cols().length === 4 && $J.wrong().length === 0 || JSON.stringify([$J.cols().length, $J.wrong()])"
-check "悬停说明写着几条、⌘2（防：别的来源有，这一行没有）" "(() => { const row = $S.\$('.sb-nav [data-source=github]'); \
-  return row.dataset.tip === 'GitHub · 60 条' && row.dataset.tipKey === '⌘2' || JSON.stringify(row.dataset); })()"
+check "悬停说明写着几条、⌘3（防：别的来源有，这一行没有）" "(() => { const row = $S.\$('.sb-nav [data-source=github]'); \
+  return row.dataset.tip === 'GitHub · 60 条' && row.dataset.tipKey === '⌘3' || JSON.stringify(row.dataset); })()"
 check "有封面的用封面，没有的画星图" "$J.cards().every((one) => { const item = $J.F.items.find((two) => two.id === Number(one.dataset.itemId)); \
   return !!one.querySelector('[data-star-chart]') === !(item.media?.length); })"
 # 从最窄到最宽
@@ -135,8 +135,8 @@ fi
 if section 3 混着排、几千个; then
 open_shell "?sources=all&projects=48"
 ab eval "$project_tools" >/dev/null
-ab eval "$S.slotKey(2)" >/dev/null
-expect "⌘2 去 GitHub，原来那几格往后挪一位" "$S.title() === '全部项目' && $S.\$('.sb-source').dataset.tipKey === '⌘3' || $S.title()"
+ab eval "$S.slotKey(3)" >/dev/null
+expect "⌘3 去 GitHub，原来那几格往后挪一位" "$S.title() === '全部项目' && $S.\$('.sb-source').dataset.tipKey === '⌘4' || $S.title()"
 ab eval "$S.\$('.sb-search .search-entry').click()" >/dev/null
 expect "搜索面板开了" "!!$S.\$('.search-panel .search-input')"
 ab eval "$J.type($S.\$('.search-panel .search-input'), 'er')" >/dev/null

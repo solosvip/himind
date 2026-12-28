@@ -1,0 +1,29 @@
+import { expect, test } from 'vitest';
+import { hasAll, hitsIn, leadIn, termsOf } from './match';
+
+const cut = (text: string, q: string) => hitsIn(text, termsOf(q)).map(([from, to]) => text.slice(from, to));
+
+test('英文从词头对起、不分大小写；中文哪儿对上都算', () => {
+  expect(cut('An Arrow flies narrowly past the arrowhead', 'arrow')).toEqual(['Arrow', 'arrow']);
+  expect(cut('雨夜，便利店外的雨夜倒影', '雨夜')).toEqual(['雨夜', '雨夜']);
+  expect(cut('f/2.8, 85mm lens', '85')).toEqual(['85']);
+});
+
+test('几个词都要有才算找到；重叠的只标一处', () => {
+  expect(hasAll('雨夜，暖黄的灯', termsOf('灯 雨夜'))).toBe(true);
+  expect(hasAll('雨夜，暖黄的灯', termsOf('灯 雪'))).toBe(false);
+  expect(hasAll('narrowly', termsOf('arrow'))).toBe(false);
+  expect(cut('film grain', 'film fil')).toEqual(['film']);
+});
+
+test('换大小写不挪位置（防：前面有特别的字母，标黄标歪了）', () => {
+  expect(cut('İstanbul at DAWN', 'dawn')).toEqual(['DAWN']);
+});
+
+test('露出搜到的那一处：从整词开始，不跨过上一行', () => {
+  const text = 'first line\nThe quick brown fox jumps over the lazy dog near the old lighthouse';
+  const at = text.indexOf('lighthouse'), from = leadIn(text, at);
+  expect(text.slice(from, at)).toBe('over the lazy dog near the old ');
+  expect(leadIn(text, text.indexOf('quick'))).toBe(text.indexOf('The'));
+  expect(leadIn('短短一句', 2)).toBe(0);
+});

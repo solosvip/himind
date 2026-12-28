@@ -1,0 +1,83 @@
+// 一面墙怎么排（图片用，视频也照它）：一组一个标题，下面一排一排；哪一格摆在哪全是照尺寸算出来的数，不量页面。
+// 只画看得见的那几排、在哪一排下面展开、点了分类滑到哪、变宽变窄时钉住谁，都照这份数。
+import type { ShelfKey } from '../../prompts';
+import type { Box } from './mosaic';
+
+export interface WallGroup<E> {
+  /** 不分组时是 null，没有标题 */
+  key: ShelfKey | null;
+  name: string;
+  /** 标题后面写几条：正在来的不算进去 */
+  count: number;
+  entries: readonly E[];
+}
+
+/** 排好的一排：多高，几格各摆在哪（从这一排的左上角算） */
+export interface WallRow {
+  height: number;
+  boxes: readonly Box[];
+}
+
+export interface WallCell {
+  key: string;
+  /** 在第几排：展开的那块开在这一排下面 */
+  row: number;
+  /** 从墙的左上角算 */
+  box: Box;
+}
+
+export interface WallHead {
+  key: ShelfKey;
+  name: string;
+  count: number;
+  y: number;
+}
+
+export interface WallPlan {
+  height: number;
+  heads: readonly WallHead[];
+  /** 每一排的上沿、下沿 */
+  rows: readonly { top: number; bottom: number }[];
+  /** 从前到后 */
+  cells: readonly WallCell[];
+  byKey: ReadonlyMap<string, WallCell>;
+}
+
+export interface WallSpace {
+  /** 标题那一行连它下面的空 */
+  head: number;
+  /** 上一组最后一排到下一组的标题 */
+  between: number;
+  /** 一排和一排之间 */
+  gap: number;
+}
+
+type Arrange<E> = (entries: readonly E[]) => readonly WallRow[];
+
+export function planWall<E extends { key: string }>(groups: readonly WallGroup<E>[], arrange: Arrange<E>, space: WallSpace): WallPlan {
+  const heads: WallHead[] = [], rows: { top: number; bottom: number }[] = [], cells: WallCell[] = [];
+  let y = 0;
+  for (const { key, name, count, entries } of groups) {
+    if (!entries.length) continue;
+    if (rows.length) y += space.between;
+    if (key !== null) {
+      heads.push({ key, name, count, y });
+      y += space.head;
+    }
+    let at = 0;
+    arrange(entries).forEach(({ height, boxes }, index) => {
+      if (index) y += space.gap;
+      for (const box of boxes) cells.push({ key: entries[at++]!.key, row: rows.length, box: { ...box, y: y + box.y } });
+      rows.push({ top: y, bottom: y + height });
+      y += height;
+    });
+  }
+  return { height: y, heads, rows, cells, byKey: new Map(cells.map((one) => [one.key, one])) };
+}
+
+/** 滚到这儿时在看哪一组：标题已经过了 line 的最后一组；头一组还没过的是 null。below：一处往下多挪了多少（展开着的） */
+export function shelfAt(heads: readonly WallHead[], line: number, below: (y: number) => number = () => 0): ShelfKey | null {
+  let now: ShelfKey | null = null;
+  for (const { key, y } of heads) if (y + below(y) <= line) now = key;
+  return now;
+}

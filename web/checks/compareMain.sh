@@ -132,6 +132,10 @@ projects_there="$win_ready && !!document.querySelector(\".sb-nav [data-source=gi
 projects_ready='document.querySelectorAll(".list-pane .project-name").length > 4 && [...document.images].every((i) => i.complete)'
 project_open="$open_projects;;document.querySelectorAll(\".list-pane .note-card\")[1].click()"
 project_there='!!document.querySelector(".detail-pane .project-readme .md-body") && [...document.images].every((i) => i.complete)'
+# 「提示词」那一页（提示词第 02 张）：一条都没有、只有三张、分了组的墙；图都画出来、画面都落着
+open_prompts='document.querySelector(".sb-nav [data-prompts]").click()'
+prompts_there="$win_ready && !!document.querySelector(\".sb-nav [data-prompts]\")"
+prompts_ready='document.querySelectorAll(".prompt-wall [data-cell] img").length > 2 && [...document.images].every((i) => i.complete)'
 xhs_ready="$win_ready && !!document.querySelector(\".sb-nav [data-source=xhs]\")"
 note_ready='!!document.querySelector(".note-detail .note-cmts") && document.querySelectorAll(".note-card").length > 1 && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
 # Reddit 帖子的详情（Reddit这条线第 02 张）：等原帖、评论画出来，图都下好；main 上 Reddit 点开还是 AI 的阅读页，等阅读页各段也算。
@@ -207,6 +211,9 @@ shot_scenes=(
   "窗口-小红书|1440x900|index.html?sources=all|$xhs_ready|$open_xhs|$note_ready"
   "窗口-图片|1440x900|index.html?sources=all&photos=40|$xhs_ready|$open_photos|$photos_ready"
   "窗口-图片放大|1440x900|index.html?sources=all&photos=40|$xhs_ready|$open_photos;;$open_photo|$photo_ready"
+  "窗口-提示词还空着|1440x900|index.html?prompts=0|$prompts_there|$open_prompts|!!document.querySelector(\".prompt-blank\")"
+  "窗口-提示词三张|1440x900|index.html?prompts=3|$prompts_there|$open_prompts|$prompts_ready"
+  "窗口-提示词|1440x900|index.html?prompts=60|$prompts_there|$open_prompts|$prompts_ready"
   "窗口-GitHub|1440x900|index.html?sources=all&projects=48|$projects_there|$open_projects|$projects_ready"
   "窗口-GitHub点开|1440x1300|index.html?sources=all&projects=48|$projects_there|$project_open|$project_there"
   "窗口-GitHub放大读|1440x1300|index.html?sources=all&projects=48|$projects_there|$project_open;;$full_key|$project_there && !!document.querySelector(\".toc-side\")"

@@ -4,17 +4,21 @@ import Foundation
 // 网页经外框转过来，后台只收不带 Origin 的。网页那边照同一份写（web/src/bridge/lib/promptsProtocol.ts），样例在 app/Tests/Samples/WindowMessages.json。
 // 字里的位置（at、length）从 0 数、按 UTF-16 算，和网页里字符串的下标一样。
 public enum PromptAPI {
-    /// GET 全部提示词和分类，回 Reply
+    /// GET 全部提示词和分类，回 Reply。写了 ?ids=1,2 只给这几条的（已经没有了的不在里面），空着就一条都不给；分类、在来的每回都给
     public static let prompts = "/v1/prompts"
+    /// POST 标星、去掉星：正文 Starring，回 MarkAPI.Marked。没有这一条的 404
+    public static let star = "/v1/prompts/star"
+    /// POST 没整理成的收藏都从头再来，停住的接着做，回 MarkAPI.Marked（哪几条收藏）
+    public static let retry = "/v1/prompts/retry"
     /// POST 把这条收藏里的提示词圈出来（以前圈过的重来一遍）：正文 Pick，回 Gathering。没选模型 428，没有这一条、不能整理的来源 404
     public static let gather = "/v1/prompts/gather"
     /// GET ?id= 这条收藏圈到哪了，回 Gathering；没圈过的 404
     public static let gathering = "/v1/prompts/gathering"
     /// POST 试跑：拿一条收藏圈圈看，回它一路上说了什么，什么都不存。正文和回话见后台的 PromptTrial，窗口不用
     public static let trial = "/v1/prompts/try"
-    public static let paths: Set<String> = [prompts, gather, gathering, trial]
+    public static let paths: Set<String> = [prompts, star, retry, gather, gathering, trial]
     /// 窗口用得到的，外框转给后台
-    public static let forwarded: Set<String> = [prompts, gather, gathering]
+    public static let forwarded: Set<String> = [prompts, star, retry, gather, gathering]
 
     /// 拿去做什么
     public enum Kind: String, Codable, Sendable, CaseIterable { case image, video, text }
@@ -23,10 +27,33 @@ public enum PromptAPI {
         public var categories: [Category]
         /// 新存的在前；一条收藏里的几条照原文的先后
         public var prompts: [Prompt]
+        /// 还没整理完的收藏，后排上的在前；做完的不在里面
+        public var coming: [Coming]
+        /// 整队停住了：为什么。没停不写
+        public var stopped: String?
+        /// 没给「整理提示词」选模型；选了的不写
+        public var unset: Bool?
 
-        public init(categories: [Category], prompts: [Prompt]) {
+        public init(categories: [Category], prompts: [Prompt], coming: [Coming] = [], stopped: String? = nil, unset: Bool? = nil) {
             self.categories = categories
             self.prompts = prompts
+            self.coming = coming
+            self.stopped = stopped
+            self.unset = unset
+        }
+    }
+
+    /// 一条还没整理完的收藏：标题、封面窗口照编号去收藏里要
+    public struct Coming: Codable, Sendable, Equatable {
+        public var item: Int64
+        /// 不会是 done
+        public var phase: Gathering.Phase
+        public var problem: String?
+
+        public init(item: Int64, phase: Gathering.Phase, problem: String? = nil) {
+            self.item = item
+            self.phase = phase
+            self.problem = problem
         }
     }
 
@@ -74,7 +101,7 @@ public enum PromptAPI {
         public var starred: Bool
         /// 字不是作者打的，是从图里认、从视频里听来的：可能有错字。作者打的不写
         public var heard: Heard?
-        /// 相对资料库的路径
+        /// 在资料库「提示词」里的文件夹叫什么
         public var folder: String
 
         public init(id: Int64, kind: Kind, category: Int64, title: String, line: String? = nil, text: String, translation: String? = nil,
@@ -145,14 +172,44 @@ public enum PromptAPI {
         public var width: Int?
         public var height: Int?
         public var seconds: Double?
+        /// 窗口从哪个地址读它（ListImage.prompt）；还没下下来的不写
+        public var src: String?
+        /// 墙上用的小图；视频、还没下下来的没有
+        public var small: Small?
 
-        public init(role: Role, file: String? = nil, url: String, width: Int? = nil, height: Int? = nil, seconds: Double? = nil) {
+        public init(role: Role, file: String? = nil, url: String, width: Int? = nil, height: Int? = nil, seconds: Double? = nil,
+                    src: String? = nil, small: Small? = nil) {
             self.role = role
             self.file = file
             self.url = url
             self.width = width
             self.height = height
             self.seconds = seconds
+            self.src = src
+            self.small = small
+        }
+    }
+
+    /// 缩小了的一张：图自己带的整圈白边裁掉了。宽、高是裁完以后的那块在原图里多大，墙照它的比例排
+    public struct Small: Codable, Sendable, Equatable {
+        public var src: String
+        public var width: Int
+        public var height: Int
+
+        public init(src: String, width: Int, height: Int) {
+            self.src = src
+            self.width = width
+            self.height = height
+        }
+    }
+
+    public struct Starring: Codable, Sendable, Equatable {
+        public var id: Int64
+        public var starred: Bool
+
+        public init(id: Int64, starred: Bool) {
+            self.id = id
+            self.starred = starred
         }
     }
 

@@ -4,10 +4,12 @@
 // 后台卡住不回话、外框正在叫它重来时（待定 33，agent 消息的 restarting），改说正在重新启动；起来了这一行自己消失，列表重取。
 import { useEffect, useState } from 'react';
 import type { Shell } from '../../bridge';
+import { Icon } from '../../icons';
 import { Button } from '../../parts';
 import './offlineNote.css';
 
-export function OfflineNote({ shell }: { shell: Pick<Shell, 'subscribe' | 'openLoginItems'> }) {
+/** icon：前面带个图标（提示词那一页，和它自己的提示一个样子） */
+export function OfflineNote({ shell, icon = false }: { shell: Pick<Shell, 'subscribe' | 'openLoginItems'>; icon?: boolean }) {
   const [approval, setApproval] = useState(false);
   const [restarting, setRestarting] = useState(false);
   useEffect(
@@ -19,20 +21,22 @@ export function OfflineNote({ shell }: { shell: Pick<Shell, 'subscribe' | 'openL
       }),
     [shell],
   );
+  const mark = icon && <Icon name="alert" size="md" />;
   if (restarting)
     return (
       <p className="app-offline" role="status" data-restarting="">
-        后台没有响应，正在重新启动
+        {mark}后台没有响应，正在重新启动
       </p>
     );
   if (!approval)
     return (
       <p className="app-offline" role="status">
-        无法连接后台，列表暂停更新；后台恢复后会自动重新连接。
+        {mark}无法连接后台，列表暂停更新；后台恢复后会自动重新连接。
       </p>
     );
   return (
     <div className="app-offline" role="status" data-approval="">
+      {mark}
       <span>需要允许 himind 在后台运行：请在「系统设置 › 通用 › 登录项与扩展」中打开 himind，打开后将自动连接。</span>
       <Button size="sm" onClick={() => shell.openLoginItems()}>
         打开登录项设置

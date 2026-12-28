@@ -1,0 +1,232 @@
+# 网页检查：「提示词」那一页和图片那面墙（browserCheck.sh 拼进来跑，提示词第 02 张；用 browserCheck.sh 的 open_shell、$S、$pace）。
+# 1 墙：从侧栏进去、排得齐、分组、指着抬起来、点名字复制；2 展开：在那一排下面分开、换一条、几张图、换字再复制、去原收藏再回来；
+# 3 找：搜、只看标星、只看一个模型的、没找到；4 空着的、只有几条的、正在来的、整理不动了、后台没开；5 各种宽、收侧栏、一千条、没放出来。
+# 假后台记在内存里（fakePrompts.ts，?prompts=几条），字和图都是编的。每个 ✓ 后面写着它防什么问题。
+ab set viewport 1440 900 >/dev/null
+P=window.__pp
+G=window.__fakeShell.prompts
+prompts_page() {
+  open_shell "$1"
+  # 上回收起来的提示记在浏览器里：先清掉
+  ab eval "localStorage.removeItem('himind.prompts.notice'); $(cat $here/promptWallHelpers.js)" >/dev/null
+  expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
+}
+# 鼠标放过去，再动一下：头一下可能撞上页面还在动，不算指着
+point() {
+  local at=$(ab eval "$1")
+  at=${at//\"/}
+  ab mouse move ${=at} >/dev/null
+  ab mouse move $(( ${at% *} + 3 )) ${at#* } >/dev/null
+}
+click_here() { ab mouse down >/dev/null; ab mouse up >/dev/null; }
+
+if section 1 墙; then
+prompts_page "?prompts=60"
+expect "侧栏里「提示词」紧跟着知识库；点进去就是整面墙" \
+  "$S.\$('[data-kb]').nextElementSibling.matches('[data-prompts]') && $P.cells().length > 5 || String($P.cells().length)"
+expect "每一排左右都顶到边、缝处处是 8、谁也不压着谁，图一点不变形（防：右边参差、缝有宽有窄）" "$P.still() && $P.neat()"
+expect "平时墙上没有字" "$P.cells().every((one) => !one.querySelector('.prompt-foot') && $P.raised(one) === 0)"
+expect "大字右上角写这一类几条，没存过的不写 0" "$P.words() === '图片60 视频 文字' || $P.words()"
+expect "最上面「最近」，再往下一个分类一组；侧栏照着列，只列正看着的这一类的（防：三类的分类全摊开）" \
+  "$P.shelves()[0] === '最近6' && $P.rail().length === $P.shelves().length + 3 && $P.rail()[1] === 'image/recent' \
+    || JSON.stringify([$P.shelves(), $P.rail()])"
+
+ab eval "window.__one = $P.idOf($P.cells()[1])" >/dev/null
+one="$P.cell(window.__one)"
+point "$P.spot($one)"
+expect "指着一张停一小会儿：画面往上抬 44，露出名字和复制，只有这一张动" \
+  "$P.raised($one) === 44 && $P.lifted() === 1 && $one.querySelector('.prompt-foot').textContent === $P.of($one).title || String($P.raised($one))"
+point "$P.spot($one, 'name')"
+expect "指到名字那一行：再往上抬，露出提示词" \
+  "$P.raised($one) > 80 && $one.querySelector('.prompt-words').textContent.length > 40 || String($P.raised($one))"
+click_here
+expect "点名字那一行：复制的是全文，一个字不差；那儿写着已复制，不展开" \
+  "$P.copied() === $P.of($one).text && $one.querySelector('.prompt-copied').textContent.includes('已复制') && !$P.panel() \
+    || String($P.copied()).slice(0, 80)"
+ab mouse move 1300 8 >/dev/null
+expect "鼠标移开：落回去" "$P.lifted() === 0"
+
+ab eval "window.__to = $P.rail()[4]; $P.row(window.__to).click()" >/dev/null
+expect "点侧栏的一个分类：滑到那一组，标题停在工具栏下面，这一行亮着，工具栏上写着组名（防：点了看不出到没到）" \
+  "$P.still() && $P.arrived(window.__to)"
+ab eval "$P.kind('image')" >/dev/null
+expect "再点大字「图片」：回到最上面" "$P.still() && $P.area().scrollTop === 0 && $P.lit() === 'image'"
+
+ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
+expect "去知识库（检查自己的准备）" "!$S.\$('.prompt-pane')"
+ab eval "$P.press('Digit2', { metaKey: true })" >/dev/null
+expect "⌘2 就是它" "!!$S.\$('.prompt-pane') && $P.cells().length > 5"
+no_page_errors "提示词：墙"
+fi
+
+if section 2 展开; then
+prompts_page "?prompts=60"
+ab eval "window.__one = $P.idOf($P.cells()[2]); window.__top = $P.area().scrollTop" >/dev/null
+one="$P.cell(window.__one)"
+point "$P.spot($one)"
+click_here
+expect "点一张：就在它那一排下面分开一块，下面的让开，整块露在眼前（防：弹出一层盖住墙；展开在看不见的地方）" \
+  "$P.still() && $P.parted() === true && $P.seen() && $P.title() === $P.of($one).title || JSON.stringify([$P.parted(), $P.box($P.panel())])"
+expect "展开着时别的退到后面" \
+  "$P.cells().filter((each) => each !== $one && !each.matches(':hover')).every((each) => getComputedStyle(each).opacity < 0.5)"
+ab press ArrowRight >/dev/null
+expect "→：换到下一条，旧的合上、新的开在自己那一排下面，只剩一块" \
+  "$P.still() && $P.parted() === true && $P.title() === $G.list.find((each) => each.id === window.__one - 1).title || String($P.title())"
+ab press ArrowLeft >/dev/null
+expect "←：换回来" "$P.still() && $P.parted() === true && $P.title() === $P.of($one).title"
+ab eval "$P.press('KeyS')" >/dev/null
+expect "S：给展开着的这条标星，后台也记下了" "!!$P.act('取消标星') && $P.of($one).starred === true"
+ab press Escape >/dev/null
+expect "Esc：合上，回到点开以前的地方" "$P.still() && !$S.\$('.prompt-unfold') && $P.area().scrollTop === window.__top || String($P.area().scrollTop)"
+ab eval "$one.querySelector('[data-face]').focus()" >/dev/null
+ab press Enter >/dev/null
+expect "用键盘点开：光标直接在「复制提示词」上" "$P.still() && !!$P.panel() && document.activeElement === $P.act('复制提示词')"
+ab press Escape >/dev/null
+expect "再合上：光标回到那张图上（防：用键盘的人合上以后，不知道走到哪了）" \
+  "$P.still() && !$S.\$('.prompt-unfold') && document.activeElement === $one.querySelector('[data-face]')"
+
+ab eval "window.__many = $P.find((each) => $P.images(each).length > 2); $P.open(window.__many)" >/dev/null
+expect "一条里有几张图：大图下面一行小图" "$P.still() && $P.panel().querySelectorAll('.prompt-thumb').length === 3"
+ab eval "window.__side = $P.box($P.inside('.prompt-side')).x; $P.act('第 3 张').click()" >/dev/null
+expect "点第三张：换成它、照它自己的比例，字那一栏不动（防：换一张图，旁边的字跟着跳）" \
+  "$P.still() && $P.showing($P.images($P.of($P.cell(window.__many)))[2]) && $P.box($P.inside('.prompt-side')).x === window.__side \
+    || JSON.stringify([$P.box($P.inside('.prompt-big')), window.__side])"
+
+ab eval "$P.open(100000)" >/dev/null
+expect "留给人换的地方标着，按钮写要填几处，同名的算一处" \
+  "$P.still() && $P.slots() === '[PLANT],[ANIMAL],[PLANT]' && !!$P.act('填写 2 处') || $P.slots()"
+ab eval "$P.act('填写').click()" >/dev/null
+expect "点「填写」：光标到头一处、整段选中" "String(getSelection()) === '[PLANT]'"
+ab keyboard type "青苔" >/dev/null
+expect "打字就换掉，同名的一起变" "$P.slots() === '青苔,[ANIMAL],青苔' || $P.slots()"
+ab press Tab >/dev/null
+expect "Tab 到下一处" "String(getSelection()) === '[ANIMAL]'"
+ab press Escape >/dev/null
+expect "Esc 只收手，展开着的不收" "!!$P.panel() && !document.activeElement.matches('.prompt-slot')"
+ab eval "$P.act('复制提示词').click()" >/dev/null
+expect "复制出来的是换好的，别的一字不差" \
+  "$P.copied() === $P.of($P.cell(100000)).text.replaceAll('[PLANT]', '青苔') && $P.inside('.prompt-copy').textContent.includes('已复制')"
+ab eval "$P.act('恢复原文').click()" >/dev/null
+expect "「恢复原文」：全变回去，这颗按钮也没了" "$P.slots() === '[PLANT],[ANIMAL],[PLANT]' && !$P.act('恢复原文')"
+
+ab eval "window.__at = $P.box($P.panel()).y; $P.inside('.prompt-from').click()" >/dev/null
+expect "点作者：到原来那条收藏，开着它" "!$S.\$('.prompt-pane') && $S.detail() !== 'none'"
+ab eval "$P.press('BracketLeft', { key: '[', metaKey: true })" >/dev/null
+expect "「‹」回来：还在原处，那条还开着（防：看一眼原文回来，得从头再找）" \
+  "$P.still() && $P.title() === '晨雾里的温室' && Math.abs($P.box($P.panel()).y - window.__at) < 1 \
+    || JSON.stringify([$P.title(), $P.panel() && $P.box($P.panel()).y, window.__at])"
+no_page_errors "提示词：展开"
+fi
+
+if section 3 找; then
+prompts_page "?prompts=60"
+ab eval "$P.press('KeyF', { metaKey: true })" >/dev/null
+expect "⌘F：光标进这一页的搜索框" "!!document.activeElement?.closest('.prompt-find')"
+ab eval "$P.seek('齿轮')" >/dev/null
+expect "搜：留下有这个词的，不分组，大字旁写搜到几条" \
+  "$P.still() && $P.having('齿轮') > 2 && $P.words() === '图片' + $P.having('齿轮') + ' 视频 文字' && !$P.shelves().length \
+    && $P.cells().length === $P.having('齿轮') || JSON.stringify([$P.cells().length, $P.having('齿轮'), $P.words()])"
+expect "每张都抬起来，露出写着它的那两行或名字，标黄（防：搜到了，看不出哪儿对上）" \
+  "$P.cells().every((one) => $P.raised(one) >= 44 && one.querySelector('mark')?.textContent === '齿轮')"
+ab eval "$P.seek('没有这回事')" >/dev/null
+expect "没搜到：说没有，词写在里面" "$P.empty().includes('没有包含「没有这回事」的图片提示词') || $P.empty()"
+ab press Escape >/dev/null
+expect "Esc：清掉搜的，回到整面墙，光标还在框里（和别处的搜索框一样）" \
+  "$P.still() && $P.shelves().length > 3 && $S.\$('.prompt-find input').value === '' && !!document.activeElement.closest('.prompt-find')"
+ab press Escape >/dev/null
+expect "再 Esc：从搜索框出来" "!document.activeElement.closest('.prompt-find')"
+
+ab eval "$P.tool('只看标星').click()" >/dev/null
+expect "只看标星：只剩标过的" \
+  "$P.still() && $P.cells().length === $G.list.filter((one) => one.starred).length && $P.cells().length > 2 || String($P.cells().length)"
+ab eval "window.__n = $P.cells().length; window.__one = $P.idOf($P.cells()[1]); $P.open(window.__one)" >/dev/null
+expect "展开一条（检查自己的准备）" "$P.still() && !!$P.act('取消标星')"
+ab eval "$P.act('取消标星').click()" >/dev/null
+expect "取消它的星：还留在原处（防：点错一下，当场没了，找不回来）" \
+  "$P.still() && $P.cells().length === window.__n && !!$P.act('标星') && !!$P.cell(window.__one)"
+ab eval "$P.tool('显示全部').click()" >/dev/null
+expect "再点一下：全都回来，展开着的收起" "$P.still() && $P.shelves().length > 3 && !$P.panel()"
+
+ab eval "$S.\$('.prompt-model button').click()" >/dev/null
+expect "模型：列出现过的、各几条，用得多的在前" \
+  "$P.menu()[0]?.textContent.startsWith('全部模型') && $P.menu()[1].textContent.startsWith('GPT Image 2') || $P.menu().map((one) => one.textContent).join()"
+ab eval "$P.menu()[1].click()" >/dev/null
+expect "挑一个：只剩写明是它的，按钮上写着它" \
+  "$P.still() && $P.cells().every((one) => $P.of(one).model === 'GPT Image 2') && $S.\$('.prompt-model').textContent === 'GPT Image 2'"
+ab eval "$P.kind('video')" >/dev/null
+expect "换到视频：各类挑各类的，那边一条都没有就没有标星、模型两颗，搜索还在" \
+  "!$S.\$('.prompt-model') && !$P.tool('只看标星') && !!$S.\$('.prompt-find') && $S.\$('.prompt-blank h2').textContent === '还没有视频提示词'"
+no_page_errors "提示词：找"
+fi
+
+if section 4 空着和来的; then
+prompts_page "?prompts=0"
+expect "一条都没有：说怎么才会有，画着空画框；工具栏上没有用不上的按钮（防：空空一页，搜索框摆着没东西可搜）" \
+  "$S.\$('.prompt-blank h2').textContent === '还没有图片提示词' && $S.\$\$('.prompt-blank-row i').length > 4 && !$S.\$('.prompt-find, .prompt-model') \
+    && $P.words() === '图片 视频 文字'"
+prompts_page "?prompts=3"
+expect "只有三张：排成一行、不分组，不比平常的一排高（防：三张图撑成三面墙那么大）" \
+  "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 3 \
+    && $P.cells().every((one) => $P.box(one).h < 380 && $P.box(one).y === $P.box($P.cells()[0]).y) || JSON.stringify($P.cells().map($P.box))"
+expect "没选整理的模型：大字下面说一声，按钮去选" \
+  "$P.notice().startsWith('未选择整理提示词的模型') && $P.notice().includes('选择模型') || $P.notice()"
+ab eval "$S.\$('.prompt-notice [aria-label=\"不再提示\"]').click()" >/dev/null
+expect "收起来：不再占地方" "$P.notice() === '' && $P.still()"
+
+ab eval "window.__fakeShell.ai.uses.promptGather = 'm00000001'; window.__item = $P.pictured(); $G.put(window.__item, { phase: 'finding' })" >/dev/null
+expect "正在来的：在最前面占一格，写着走到哪了" \
+  "$P.still() && $S.\$('.prompt-wall [data-cell]').textContent === '正在找出提示词' && $P.cells().length === 3"
+ab eval "$G.put(window.__item, { phase: 'done', made: 2 })" >/dev/null
+expect "整理好了：那一格换成真的两条" "$P.still() && !$S.\$('[data-coming]') && $P.cells().length === 5 && $P.words().startsWith('图片5')"
+ab eval "$G.put(window.__item, { phase: 'failed', problem: '模型的回复不符合要求' })" >/dev/null
+expect "没成的：不占墙上的格子，大字下面说一声、能重试" \
+  "$P.notice().startsWith('1 条收藏的提示词整理失败：模型的回复不符合要求') && $P.notice().includes('重试') && $P.cells().length === 5 || $P.notice()"
+ab eval "window.__fakeShell.setOnline(false)" >/dev/null
+expect "后台没开：说连不上，墙照旧摆着；那一行不压着大字（防：小字叠在「视频」上）" \
+  "$P.still() && $P.notice().includes('无法连接后台') && $P.cells().length === 5 && $P.between('.prompt-kinds', '.app-offline', '.prompt-wall') || $P.notice()"
+ab eval "window.__fakeShell.setOnline(true)" >/dev/null
+expect "又开了：那一行自己没了" "!$S.\$('.app-offline')"
+
+ab eval "$S.\$('.sb-nav [data-source=\"x\"]').click()" >/dev/null
+expect "回收藏（检查自己的准备）" "$S.rows().length > 3"
+ab eval "$pace.hold('prompts'); window.__row = Number($S.rows()[1].dataset.itemId); $P.right($S.rows()[1])" >/dev/null
+expect "右键（检查自己的准备）" "$P.menu().some((one) => one.textContent.startsWith('整理提示词'))"
+ab eval "$P.menu().find((one) => one.textContent.startsWith('整理提示词')).click(); $pace.release('prompts')" >/dev/null
+expect "右键整理完：提示条带「查看」" "$P.toast()?.textContent === '查看'"
+ab eval "$P.toast().click()" >/dev/null
+expect "点它：到这一页，展开刚整理出来的头一条（防：整理完了，自己去翻在哪）" \
+  "$P.still() && $P.title() === $G.list.find((one) => one.item === window.__row).title && $P.parted() === true || String($P.title())"
+no_page_errors "提示词：空着和来的"
+fi
+
+if section 5 各种宽和很多条; then
+prompts_page "?prompts=60"
+for size in "2082 1229" "1000 760" "700 700" "520 600"; do
+  ab set viewport ${=size} >/dev/null
+  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽" "$P.still() && innerWidth === ${size% *} && $P.even() && $P.neat()"
+done
+ab eval "$P.open($P.idOf($P.cells()[0]))" >/dev/null
+expect "很窄时图在上、字在下，都在窗口里" \
+  "$P.still() && $P.box($P.inside('.prompt-side')).y >= $P.box($P.inside('.prompt-big')).bottom && $P.box($P.inside('.prompt-side')).right <= innerWidth"
+ab press Escape >/dev/null
+ab set viewport 1440 900 >/dev/null
+expect "放大回来（检查自己的准备）" "$P.still() && innerWidth === 1440 && !$P.panel()"
+ab eval "$S.\$('[aria-label=\"隐藏侧栏\"]').click()" >/dev/null
+expect "收起侧栏：墙长过去，左右离窗口边一样宽" "$P.still() && $P.box($S.\$('.prompt-pane')).x === 0 && $P.even() && $P.neat()"
+
+prompts_page "?prompts=1000"
+expect "一千条：页面上只有看得见的那些（防：全画出来，滚起来卡）" "$P.cells().length > 5 && $P.cells().length < 90 || String($P.cells().length)"
+ab eval "$P.area().scrollTop = $P.area().scrollHeight" >/dev/null
+expect "滚到最底：最后一条画出来，还是只有那么些；侧栏亮着最后一组" \
+  "$P.cells().some((one) => one.getAttribute('aria-posinset') === '1000') && $P.cells().length < 90 \
+    && $P.lit() === $P.rail().filter((one) => one.startsWith('image/')).at(-1) || JSON.stringify([$P.cells().length, $P.lit()])"
+
+open_shell "?live"
+expect "正式版的样子：侧栏没有这一行（防：没做完的先露出来）" "!!$S.\$('.sb-nav [data-kb]') && !$S.\$('.sb-nav [data-prompts]')"
+ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: true, bubbles: true }))" >/dev/null
+expect "⌘K（检查自己的准备）" "!!$S.\$('.command-palette .command-input')"
+ab keyboard type "提示词" >/dev/null
+expect "⌘K 里也没有" "$S.\$('.command-palette .command-input').value === '提示词' \
+  && $S.\$\$('.command-palette .palette-row .palette-t').every((one) => one.textContent !== '提示词')"
+no_page_errors "提示词：各种宽和很多条"
+fi

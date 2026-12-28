@@ -1,0 +1,22 @@
+/* 「提示词」那一页铺满这一栏。侧栏收着时这一栏伸到窗口最左边：点开一条，那条灰底才铺满，墙左右也留得一样宽；工具栏还在原来的地方 */
+.list-pane.prompt-pane {
+  --col-w: 100%;
+  transition: margin-left var(--dur-layout) var(--ease-layout), width var(--dur-layout) var(--ease-layout), opacity var(--dur-layout);
+}
+.win[data-resizing] .list-pane.prompt-pane { transition: opacity var(--dur-layout); }
+.win[data-sidebar='closed'] .prompt-pane {
+  --out: calc(var(--win-inset) + var(--block-inset));
+  width: calc(100% + var(--out));
+  margin-left: calc(-1 * var(--out));
+}
+.prompt-pane .tb { transition: left var(--dur-layout) var(--ease-layout), opacity var(--dur-layout); }
+.win[data-sidebar='closed'] .prompt-pane .tb { left: var(--out); }
+.prompt-pane .scroller { overflow-x: hidden; }
+
+.prompts-page {
+  position: relative;
+  padding: 0 var(--row-x) calc(3 * var(--sp-48));
+  container: prompts / inline-size;
+  /* 滚动量由墙自己补（wallMotion、NoticeLine）：浏览器别再补一回 */
+  overflow-anchor: none;
+}

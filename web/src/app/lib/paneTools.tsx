@@ -1,10 +1,12 @@
-// 列表那一栏工具栏右边那一组：挑了几条时对它们的操作；知识库的提问、主题页的星标和更多；作者目录的排法；列表的筛选、文件排法、图片大小、在此页中搜索。
+// 列表那一栏工具栏右边那一组：挑了几条时对它们的操作；知识库的提问、主题页的星标和更多；提示词的标星、模型、搜索；作者目录的排法；
+// 列表的筛选、文件排法、图片大小、在此页中搜索。
 // 哪样都没有的时候回 false：那一组整个不出现。
 import type { ReactNode } from 'react';
 import { DirectorySortControl } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
 import { PhotoSizeControl } from '../../item-list';
 import { CapButton, Capsule, Segmented } from '../../parts';
+import { PromptTools } from '../../prompt-page';
 import type { Source } from '../../sources';
 import { FileSortControl } from './fileSort';
 import { KbTools } from './KnowledgePages';
@@ -17,6 +19,7 @@ interface PaneToolsOptions {
   picked: readonly Item[];
   pickedRun: PickedRun;
   kb: false | { shell: WindowShell; path: readonly string[] };
+  prompts: false | WindowShell;
   directory: boolean;
   /** 列表的筛选那几样：废纸篓里、一条都没收过时没有 */
   filtering: boolean;
@@ -34,6 +37,7 @@ interface PaneToolsOptions {
 export function paneTools(o: PaneToolsOptions): ReactNode {
   if (o.listed && o.picked.length) return <PickedTools items={o.picked} run={o.pickedRun} />;
   if (o.kb) return <KbTools shell={o.kb.shell} path={o.kb.path} />;
+  if (o.prompts) return <PromptTools shell={o.prompts} />;
   if (o.directory) return <DirectorySortControl />;
   if (!o.listed || !o.filtering) return false;
   return (

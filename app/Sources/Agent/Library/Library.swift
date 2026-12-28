@@ -205,6 +205,9 @@ actor Library {
             throw error
         }
         changes.record([id])
+        // 彻底删掉以前圈出来的提示词，又连上了
+        let prompts = try database.prompts.ids(of: [id])
+        if !prompts.isEmpty { changes.recordPrompts(prompts) }
         // 导入的、以前点过星的那一大批不马上算：排成不急的，本地处理队列夜里分批算（搜索第 06 张）
         let old = imported != nil || dated?.old == true
         if old { queueSemantic([id], later: [id: CoreDatabase.timestamp(saved)]) } else { queueSemantic([id]) }

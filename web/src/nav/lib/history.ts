@@ -63,7 +63,7 @@ export const searchPage = (source: string, text: string): Page => ({ source, pat
  *  两个来源用的不是同一套分类（图片、GitHub 各有自己的，图片页第 02 张）时没有同一个分类，到新来源的全部；
  *  别的（作者页这种只属于一个来源的）到新来源的全部。点的就是正在看的来源：回到它的全部 */
 export function sourcePage(current: Page, source: string): Page {
-  const elsewhere = current.source !== source && current.source !== SETTINGS && current.source !== KB;
+  const elsewhere = current.source !== source && ![SETTINGS, KB, PROMPTS].includes(current.source);
   const sameCategory = categoryOf(current) !== null && categorySet(current.source) === categorySet(source);
   const keep = elsewhere && (sameCategory || inUnsorted(current) || (inTrash(current) && current.path.length === 1));
   return { source, path: keep ? current.path : [] };
@@ -85,6 +85,12 @@ export const KB = '知识库';
 
 export const inKb = (page: Page) => page.source === KB;
 export const kbPage = (path: readonly string[] = []): Page => ({ source: KB, path });
+
+/** 提示词也自己算一页：看哪一类、搜什么不进前进后退（prompts 的 promptView 记着） */
+export const PROMPTS = '提示词';
+
+export const inPrompts = (page: Page) => page.source === PROMPTS;
+export const promptsPage = (): Page => ({ source: PROMPTS, path: [] });
 
 /** 从开着的一条点到了别的一条（GitHub 的相近的项目）：从哪条、到哪条。name 写在「返回 …」里 */
 export interface Trail {

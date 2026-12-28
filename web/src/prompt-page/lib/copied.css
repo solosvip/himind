@@ -1,0 +1,28 @@
+/* 复制的小图标：两张纸 ⇄ 勾；换成勾的时候轻轻弹出来 */
+.prompt-copied {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-4);
+  font: var(--type-caption);
+  color: var(--c-icon);
+}
+.prompt-copied[data-said] { color: var(--c-text); }
+.prompt-copied[data-said] > .icon { animation: prompt-check var(--dur-control) var(--ease-control); }
+
+@keyframes prompt-check { from { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .prompt-copied[data-said] > .icon { animation: none; }
+}
+
+/* 只给读屏念的那一行 */
+.prompt-said {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
