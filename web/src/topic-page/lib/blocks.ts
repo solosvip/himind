@@ -1,0 +1,171 @@
+// 主题页的一段里有哪几块。后台一个方面存一段标准 MD，分块照全应用认 MD 的那一套（markdown）；
+// 下面这几样字还是标准 MD，只是排得不一样，说明书（SettleGuides.write）教 AI 照着写：
+//   几格    - **350 亿**｜参数，每次用 30 亿[^s1]          每一项都是一个加黑的短词、一道 ｜、一句说明，还能再跟一段
+//   两栏    - **专家**：不常用的放硬盘[^s2]               每一项都是一个加黑的名字、一个冒号
+//   表      普通的表，哪一栏画横条、怎么对齐见 tables.ts
+//   有争议的一件  整段就是 **标题**（标签）[^s3]，紧跟一串「几格」（几方各说什么），再后面的段落是怎么看
+import { parseBlocks, type MdBlock } from '../../markdown';
+import { textWidth } from '../../tweet';
+import { marked, marker, markersAfterFence } from './marker';
+import { citedIn, join, pieces, runs, type Line, type Piece } from './prose';
+import { readTable, type Table } from './tables';
+
+/** 普通的一块；note 是紧跟在表后面、给表做说明的那一段 */
+export interface Plain {
+  kind: 'p' | 'note' | 'list' | 'steps' | 'quote' | 'code';
+  /** 段首加黑的那半句，和它挂着的说法 */
+  lead: Line;
+  /** 代码块里这一列放的是引到的出处 */
+  lines: readonly Line[];
+  /** 步骤从几开始 */
+  start?: number;
+  /** 代码块里原样的字 */
+  code?: string;
+}
+
+/** 一格：大字一句，下面一行小字，还能再跟更小的一行 */
+export interface Cell {
+  big: string;
+  says: readonly (readonly Piece[])[];
+  claims: readonly string[];
+}
+
+export interface Grid {
+  kind: 'grid';
+  cells: readonly Cell[];
+}
+
+/** 两栏清单：左边名字，右边说法 */
+export interface Pairs {
+  kind: 'pairs';
+  rows: readonly { name: string; line: Line }[];
+}
+
+/** 有争议的一件：几方各说什么，怎么看 */
+export interface Clash {
+  kind: 'clash';
+  title: string;
+  tag: string;
+  claims: readonly string[];
+  sides: readonly Cell[];
+  reads: readonly Line[];
+}
+
+export type Block = Plain | Grid | Pairs | Clash | Table;
+
+const CELL = /^\*\*([^*]+)\*\*\s*[｜|]\s*(.+)$/;
+/** 冒号写在加黑里面、外面都算 */
+const PAIR = /^\*\*([^*]+?)(?:[：:]\*\*|\*\*\s*[：:])\s*(.+)$/;
+const CLASH = /^\*\*([^*]+)\*\*\s*[（(]([^（）()]+)[）)]$/;
+/** 一格的大字、一栏的名字最多几个字（中文一个算一个，英文、数字算半个多一点）：再长就排不成格子，照普通的清单排 */
+const LONGEST_BIG = 10;
+const LONGEST_NAME = 9;
+
+function cellOf(text: string): Cell | null {
+  const match = CELL.exec(text.replace(marker(), '').trim());
+  if (!match || textWidth(match[1]!) > LONGEST_BIG) return null;
+  const says = match[2]!.split(/[｜|]/).map((one) => one.trim()).filter(Boolean);
+  return { big: match[1]!.trim(), says: says.map(pieces), claims: [...new Set(marked(text))] };
+}
+
+type Items = Extract<MdBlock, { k: 'list' }>['items'];
+
+function gridOf(items: Items): Grid | null {
+  const cells = items.map((item) => (item.ordered ? null : cellOf(join(item.text))));
+  return cells.every((one) => one !== null) ? { kind: 'grid', cells } : null;
+}
+
+function pairsOf(items: Items): Pairs | null {
+  if (items.length < 2) return null;
+  const rows = items.map((item) => {
+    const match = item.ordered ? null : PAIR.exec(join(item.text));
+    return match && textWidth(match[1]!) <= LONGEST_NAME ? { name: match[1]!.trim(), line: runs(match[2]!) } : null;
+  });
+  return rows.every((one) => one !== null) ? { kind: 'pairs', rows } : null;
+}
+
+function paragraph(line: string): Plain {
+  // 加黑的半句后面紧跟着记号的，记号归这半句
+  const lead = /^\*\*(.+?)\*\*((?:\[\^[^\]\s]+\])+[，。；：、？！]?)?\s*/.exec(line);
+  return { kind: 'p', lead: lead ? runs(lead[1]! + (lead[2] ?? '')) : [], lines: [runs(lead ? line.slice(lead[0].length) : line)] };
+}
+
+/** 一串清单：带号的画成步骤，不带号的画成清单，挨着换了样就分开 */
+function lists(items: Items): Block[] {
+  const shaped = gridOf(items) ?? pairsOf(items);
+  if (shaped) return [shaped];
+  const out: (Plain & { lines: Line[] })[] = [];
+  for (const item of items) {
+    const kind = item.ordered ? 'steps' : 'list';
+    if (out.at(-1)?.kind !== kind) out.push({ kind, lead: [], lines: [], ...(item.ordered && { start: item.num }) });
+    out.at(-1)!.lines.push(runs(join(item.text)));
+  }
+  return out;
+}
+
+function shown(one: MdBlock): Block[] {
+  if (one.k === 'p') return [paragraph(join(one.lines))];
+  if (one.k === 'h') return [{ kind: 'p', lead: runs(one.text), lines: [[]] }];
+  if (one.k === 'quote') return [{ kind: 'quote', lead: [], lines: one.lines.map(runs) }];
+  if (one.k === 'list') return lists(one.items);
+  if (one.k === 'table') return [readTable(one)];
+  if (one.k === 'hr') return [];
+  const marks = one.text.match(marker()) ?? [];
+  return [{ kind: 'code', lead: [], code: one.text.replace(marker(), ''), lines: marks.length ? [runs(marks.join(''))] : [] }];
+}
+
+/** 这一段是不是一件争议的开头；后面得紧跟着几方 */
+function clashAt(all: readonly MdBlock[], i: number): Clash | null {
+  const [head, next] = [all[i], all[i + 1]];
+  if (head?.k !== 'p' || next?.k !== 'list') return null;
+  const line = join(head.lines), title = CLASH.exec(line.replace(marker(), '').trim()), sides = gridOf(next.items);
+  if (!title || !sides) return null;
+  return { kind: 'clash', title: title[1]!.trim(), tag: title[2]!.trim(), claims: [...new Set(marked(line))], sides: sides.cells, reads: [] };
+}
+
+/** 一段里只有记号、没有字：说的是它前面那一整块（代码、表） */
+const onlyMarks = (one: MdBlock) => one.k === 'p' && join(one.lines).replace(marker(), '').trim() === '';
+
+/** 代码块、表后面单独的一串记号归它；收下了返回换好的那一块 */
+function withMarks(last: Block | undefined, one: MdBlock): Block | null {
+  if (one.k !== 'p' || !onlyMarks(one)) return null;
+  const marks = join(one.lines);
+  if (last?.kind === 'code') return { ...last, lines: [...last.lines, runs(marks)] };
+  if (last?.kind === 'table') return { ...last, claims: [...new Set([...last.claims, ...marked(marks)])] };
+  return null;
+}
+
+/** 紧跟在表后面、一处出处都没有、也没有加黑开头的一段：是给表做的说明 */
+const isNote = (last: Block | undefined, [block]: readonly Block[]) =>
+  last?.kind === 'table' && block?.kind === 'p' && block.lead.length === 0 && cited(block).length === 0;
+
+/** 收尾的三个反引号后面紧跟着记号的，挪到下一行，不然认不出代码块到哪完 */
+export function readBlocks(text: string): Block[] {
+  const all = parseBlocks(text.replace(/\r\n?/g, '\n').replace(markersAfterFence(), '$1\n$2\n').split('\n'));
+  const out: Block[] = [];
+  for (let i = 0; i < all.length; i++) {
+    const clash = clashAt(all, i);
+    if (!clash) {
+      const last = out.at(-1), marks = withMarks(last, all[i]!), own = shown(all[i]!);
+      if (marks) out.splice(-1, 1, marks);
+      else if (isNote(last, own)) out.push({ ...(own[0] as Plain), kind: 'note' });
+      else out.push(...own);
+      continue;
+    }
+    // 几方后面的段落都是怎么看，到下一件、下一块别的为止
+    const reads: Line[] = [];
+    for (i += 2; all[i]?.k === 'p' && !clashAt(all, i); i++) reads.push(runs(join((all[i] as { lines: string[] }).lines)));
+    i--;
+    out.push({ ...clash, reads });
+  }
+  return out;
+}
+
+/** 一块里引到的说法，按出现的先后，不重复 */
+export function cited(block: Block): string[] {
+  if (block.kind === 'grid') return [...new Set(block.cells.flatMap((one) => one.claims))];
+  if (block.kind === 'pairs') return citedIn(block.rows.map((one) => one.line));
+  if (block.kind === 'table') return [...new Set([...block.claims, ...block.rows.flatMap((one) => one.claims)])];
+  if (block.kind === 'clash') return [...new Set([...block.claims, ...block.sides.flatMap((one) => one.claims), ...citedIn(block.reads)])];
+  return citedIn([block.lead, ...block.lines]);
+}

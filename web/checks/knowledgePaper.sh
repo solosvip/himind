@@ -6,10 +6,10 @@
 K=window.__paper
 source $here/lib/knowledgePages.zsh
 
-# 打开窗口，把每种纸读出来，再走进知识库
+# 打开窗口，把每种纸读出来，再走进知识库；$1 是页面地址里多带的参数
 on_papers() {
   ab set viewport 1440 900 >/dev/null
-  open_shell "?sources=all"
+  open_shell "?sources=all${1:-}"
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
   ab eval "$(cat $here/settingsHelpers.js); $(cat $here/appearanceHelpers.js); $(cat $here/knowledgePaperHelpers.js)" >/dev/null
   T=window.__set
@@ -94,4 +94,17 @@ expect "指针移到「复制」上：底下还是不透的（防：停上去换
   return el.matches(':hover') && window.__look.rgba(getComputedStyle(el).backgroundColor)[3] === 1; })()"
 [[ -z ${HIMIND_KN_SHOTS-} ]] || ab screenshot "$HIMIND_KN_SHOTS/图上的复制.png" >/dev/null 2>&1
 no_page_errors "知识库：图上的白线"
+fi
+
+if section 4 几样东西齐全的主题页; then
+on_papers '&kbpage=whole'
+to_page .kt-trunk '.kt-limb .kt-row'
+to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
+# 一屏看不完：点中哪一处，那一处滚到中间，连着上下一起量
+for name at in 几格 '.tp-cells .tp-cell' 表 '.tp-table:not([data-rank]) .tp-tr:nth-child(3)' 代码 '.tp-code .tp-mkb' \
+  榜 '.tp-table[data-rank] .tp-th' 争议 '.tp-clash .tp-cell'; do
+  ab eval "(() => { const el = document.querySelector('$at'); el.scrollIntoView({ block: 'center' }); el.click(); })()" >/dev/null
+  clear_on_paper 主题页-$name
+done
+no_page_errors "知识库：几样东西齐全的主题页在每种纸上"
 fi
