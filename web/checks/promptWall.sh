@@ -5,12 +5,14 @@
 ab set viewport 1440 900 >/dev/null
 P=window.__pp
 G=window.__fakeShell.prompts
-# $1 网址后面带什么；$2 整理提示词选的模型，不写是选好了：没选的，大字下面会滑进来一行，墙跟着往下挪，正要点的那张就点空了
+# $1 网址后面带什么；$2 整理提示词选的模型，不写是选好了（自动归类的也选好了）：没选的，大字下面会滑进来一行，墙跟着往下挪，正要点的那张就点空了
 prompts_page() {
   local model=${2:-"'m00000001'"}
   open_shell "$1"
   # 上回收起来的提示记在浏览器里：先清掉
-  ab eval "localStorage.removeItem('himind.prompts.notice'); window.__fakeShell.ai.uses.promptGather = $model; $(cat $here/promptWallHelpers.js)" >/dev/null
+  ab eval "localStorage.removeItem('himind.prompts.notice'); \
+    Object.assign(window.__fakeShell.ai.uses, { promptGather: $model, quickDecide: 'm00000001' }); \
+    $(cat $here/promptWallHelpers.js)" >/dev/null
   expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
 }
 # 鼠标放过去，再动一下：头一下可能撞上页面还在动，不算指着
@@ -175,11 +177,21 @@ expect "没选整理的模型：大字下面说一声，按钮去选" \
 ab eval "$S.\$('.prompt-notice [aria-label=\"不再提示\"]').click()" >/dev/null
 expect "收起来：不再占地方" "$P.notice() === '' && $P.still()"
 
-ab eval "window.__fakeShell.ai.uses.promptGather = 'm00000001'; window.__item = $P.pictured(); $G.put(window.__item, { phase: 'finding' })" >/dev/null
-expect "正在来的：在最前面占一格，写着走到哪了" \
-  "$P.still() && $S.\$('.prompt-wall [data-cell]').textContent === '正在找出提示词' && $P.cells().length === 3"
+ab eval "window.__fakeShell.ai.uses.promptGather = 'm00000001'; window.__item = $P.pictured(); $G.put(window.__item, { phase: 'waiting' })" >/dev/null
+expect "存进来一条、里面有提示词：最前面占一格，写着排着" "$P.still() && $P.coming() === '等待整理' && $P.cells().length === 3 || String($P.coming())"
+ab eval "window.__places = $P.places()" >/dev/null
+for step in "downloading 正在下载图片" "finding 正在找出提示词"; do
+  ab eval "$G.put(window.__item, { phase: '${step% *}' })" >/dev/null
+  expect "往下走一步，写着${step#* }；墙上别的一动不动（防：每走一步，整面墙跳一下）" \
+    "$P.still() && $P.coming() === '${step#* }' && $P.places() === window.__places || JSON.stringify([$P.coming(), $P.places(), window.__places])"
+done
 ab eval "$G.put(window.__item, { phase: 'done', made: 2 })" >/dev/null
-expect "整理好了：那一格换成真的两条" "$P.still() && !$S.\$('[data-coming]') && $P.cells().length === 5 && $P.words().startsWith('图片5')"
+expect "整理好了：那一格换成真的两条" "$P.still() && $P.coming() === null && $P.cells().length === 5 && $P.words().startsWith('图片5')"
+ab eval "$G.put(window.__item, { phase: 'finding' })" >/dev/null
+expect "又来一条（检查自己的准备）" "$P.still() && $P.coming() === '正在找出提示词'"
+ab eval "$G.put(window.__item, { phase: 'done', made: 0, none: '只讲了思路，没有给出全文' })" >/dev/null
+expect "找完发现没有：那一格悄悄拿走，什么都不说（防：自己来的也弹一句「未找到」，用户没点过）" \
+  "$P.still() && $P.coming() === null && $P.cells().length === 5 && $P.notice() === '' && !$S.\$('.toast:not([data-leaving])')"
 ab eval "$G.put(window.__item, { phase: 'failed', problem: '模型的回复不符合要求' })" >/dev/null
 expect "没成的：不占墙上的格子，大字下面说一声、能重试" \
   "$P.notice().startsWith('1 条收藏的提示词整理失败：模型的回复不符合要求') && $P.notice().includes('重试') && $P.cells().length === 5 || $P.notice()"
@@ -188,6 +200,20 @@ expect "后台没开：说连不上，墙照旧摆着；那一行不压着大字
   "$P.still() && $P.notice().includes('无法连接后台') && $P.cells().length === 5 && $P.between('.prompt-kinds', '.app-offline', '.prompt-wall') || $P.notice()"
 ab eval "window.__fakeShell.setOnline(true)" >/dev/null
 expect "又开了：那一行自己没了" "!$S.\$('.app-offline')"
+
+ab eval "delete window.__fakeShell.ai.uses.quickDecide; $G.change([], (was) => was)" >/dev/null
+expect "没给「自动归类」选模型的：先还是说没成的那条" "$P.notice().includes('整理失败') || $P.notice()"
+ab eval "$P.line('不再提示').click()" >/dev/null
+expect "收起它：才说新收藏里的不会自己认出来（防：一直等它自己来，等不到）" \
+  "$P.notice().startsWith('未选择自动归类的模型，新收藏中的提示词不会自动识别') || $P.notice()"
+ab eval "$P.line('选择模型').click()" >/dev/null
+expect "点「选择模型」：当场列出能用的" "$P.menu().some((one) => one.textContent.startsWith('Gemini 轻量')) || $P.menu().map((one) => one.textContent).join()"
+ab eval "$P.menu().find((one) => one.textContent.startsWith('Gemini 轻量')).click()" >/dev/null
+expect "先问一句，写着发什么、拿去还会识别提示词（防：收藏发给了谁、做什么用，用户不知道）" \
+  "$S.\$('.confirm-title')?.textContent === '允许将收藏发送给「OpenRouter」？' && $S.\$('.confirm-detail').textContent.includes('识别提示词')"
+ab eval "$P.answer('允许并使用')" >/dev/null
+expect "选上了：这一行没了，前面收起的那条也不回来" \
+  "$P.still() && window.__fakeShell.ai.uses.quickDecide === 'm00000001' && $P.notice() === '' || $P.notice()"
 
 ab eval "$S.\$('.sb-nav [data-source=\"x\"]').click()" >/dev/null
 expect "回收藏（检查自己的准备）" "$S.rows().length > 3"

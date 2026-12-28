@@ -6,7 +6,8 @@ P=window.__pp
 G=window.__fakeShell.prompts
 texts_page() {
   open_shell "$1"
-  ab eval "localStorage.removeItem('himind.prompts.notice'); window.__fakeShell.ai.uses.promptGather = 'm00000001'; \
+  ab eval "localStorage.removeItem('himind.prompts.notice'); \
+    Object.assign(window.__fakeShell.ai.uses, { promptGather: 'm00000001', quickDecide: 'm00000001' }); \
     $(cat $here/promptWallHelpers.js $here/promptTextsHelpers.js)" >/dev/null
   expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
   ab eval "$P.kind('text')" >/dev/null

@@ -7,15 +7,17 @@ import Testing
 @Suite struct AutoFilingTests {
     typealias T = FakeTweets
 
-    /// 一个后台、一个假决策模型，选给了快速决策（choose 是 false 的不选；reasons 是 true 的连收藏原因一起问，第 14 张）；MaybeFilingTests、ReasonTests 也用它
+    /// 一个后台（agent 不写就新开一个）、一个假决策模型，选给了快速决策（choose 是 false 的不选；reasons 是 true 的连收藏原因一起问，第 14 张）；
+    /// MaybeFilingTests、ReasonTests、PromptSpottingTests 也用它
     struct Desk {
         let agent: TestAgent
         let fake: FakeDecisionServer
         let clock: TestClock
 
-        static func open(choose: Bool = true, reasons: Bool = false) async throws -> Desk {
-            let clock = TestClock()
-            let desk = Desk(agent: try await TestAgent.start(clock: clock), fake: try FakeDecisionServer.start(), clock: clock)
+        static func open(choose: Bool = true, reasons: Bool = false, clock: TestClock = TestClock(), agent: TestAgent? = nil) async throws -> Desk {
+            let started: TestAgent
+            if let agent { started = agent } else { started = try await TestAgent.start(clock: clock) }
+            let desk = Desk(agent: started, fake: try FakeDecisionServer.start(), clock: clock)
             desk.fake.chance = { _ in 0.02 }
             let model = #"{"name":"假的 Jev","url":"\#(desk.fake.typesafe)","model":"jev-1","key":"\#(FakeDecisionServer.key)","format":"typesafe"}"#
             let id = try #require(try await desk.post(AIModelAPI.models, model).body["models"].array?.last?["id"].string)

@@ -67,6 +67,7 @@ async function watch() {
         if (events.changed == null || events.changed.length) tell({ type: 'changed', ids: events.changed ?? null });
         if (events.categories === true) tell({ type: 'categories' });
         if (events.knowledge) tell({ type: 'kb', ids: events.knowledge });
+        if (events.prompts) tell({ type: 'prompts', ids: events.prompts });
       }
       ({ seq: after, instance } = events);
     } catch (error) {

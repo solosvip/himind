@@ -124,5 +124,7 @@ extension CoreDatabase {
         """,
         // 提示词第 02 张：crop 是裁掉图自己带的整圈白边以后剩下的那一块，「左,上,宽,高」，照转正以后的原图数；没有白边的是空的
         "ALTER TABLE prompt_media ADD COLUMN crop TEXT;",
+        // 提示词第 05 张：判断分类时多问的那一道，里面有没有能直接复制的提示词：「是」的概率。问了没答的写 null，这回没问的空着
+        "ALTER TABLE filing_judgements ADD COLUMN prompt TEXT;",
     ]
 }

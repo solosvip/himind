@@ -18,6 +18,7 @@ export interface PromptsState {
   coming: readonly ComingItem[];
   stopped: string | null;
   unset: boolean;
+  manual: boolean;
 }
 
 export interface PromptData {
@@ -35,7 +36,9 @@ export interface PromptData {
 
 type DataShell = Pick<WindowShell, 'prompts' | 'subscribe' | 'lookup'>;
 
-const START: PromptsState = { status: 'loading', message: null, prompts: [], categories: [], coming: [], stopped: null, unset: false };
+const START: PromptsState = {
+  status: 'loading', message: null, prompts: [], categories: [], coming: [], stopped: null, unset: false, manual: false,
+};
 const made = new WeakMap<WindowShell['prompts'], PromptData>();
 
 export function promptData(shell: DataShell): PromptData {
@@ -77,10 +80,10 @@ export function createPromptData(shell: DataShell): PromptData {
         if (store.get().status !== 'ready') set({ status: reply.reason === 'offline' ? 'offline' : 'failed', message: reply.message });
         continue;
       }
-      const { prompts, categories, stopped, unset } = reply.value, asked = new Set(only);
+      const { prompts, categories, stopped, unset, manual } = reply.value, asked = new Set(only);
       const coming = await dress(reply.value.coming), before = store.get().prompts;
       const next = only ? (only.length ? [...before.filter((one) => !asked.has(one.id)), ...prompts].sort(newer) : before) : prompts;
-      set({ status: 'ready', message: null, prompts: next, categories, coming, stopped, unset });
+      set({ status: 'ready', message: null, prompts: next, categories, coming, stopped, unset, manual });
     }
     running = null;
   }

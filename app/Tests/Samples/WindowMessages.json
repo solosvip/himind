@@ -3732,7 +3732,8 @@
       { "item": 7, "phase": "failed", "problem": "密钥不正确" }
     ],
     "stopped": "密钥不正确",
-    "unset": true
+    "unset": true,
+    "manual": true
   },
   "projectRework": {
     "plans": [],

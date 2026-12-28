@@ -85,7 +85,7 @@ start_agent() {
   [[ $agent_stranger != *\"pid\":${agent_pid}[,}]* ]] || agent_stranger=""  # 是它自己，只是起得慢：照样算没起来，不当成别人占着
   print -r -- "✗ 后台 5 秒内没开起来：$(agent_stuck)${agent_stranger:+；$agent_port 这个端口上回话的是：$agent_stranger}"; cat $work/后台.log; return 1
 }
-# 经本地接口存一条推文（照插件发的第 2 版的样子，内容是编的；转文字.sh 照第 1 版发，旧插件那条路也在真窗口里走）：编号 作者 正文 [配图地址 动图地址]
+# 经本地接口存一条推文（照插件发的第 2 版的样子，内容是编的；转文字.sh 照第 1 版发，旧插件那条路也在真窗口里走）：编号 作者 正文 [配图地址 [动图地址]]
 save() {
   local code
   code=$(python3 - "$@" <<'PY' | curl -s -o $work/存.txt -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
@@ -100,11 +100,11 @@ legacy = {"id_str": tid, "user_id_str": "u-" + handle, "conversation_id_str": ti
 if lang:
     legacy["lang"] = lang
 if media:
-    photo, clip = media
+    photo, *clips = media
     legacy["extended_entities"] = {"media": [
         {"type": "photo", "media_url_https": photo, "original_info": {"width": 600, "height": 400}},
-        {"type": "animated_gif", "original_info": {"width": 64, "height": 48},
-         "video_info": {"variants": [{"content_type": "video/mp4", "url": clip}]}}]}
+        *({"type": "animated_gif", "original_info": {"width": 64, "height": 48},
+           "video_info": {"variants": [{"content_type": "video/mp4", "url": clip}]}} for clip in clips)]}
 tweet = {"__typename": "Tweet", "rest_id": tid, "core": {"user_results": {"result": user}}, "legacy": legacy}
 print(json.dumps({"version": 2, "source": "x", "action": "save", "page_url": "https://x.com/home",
                   "root": {"kind": "tweet", "id": tid, "url": f"https://x.com/i/status/{tid}"},

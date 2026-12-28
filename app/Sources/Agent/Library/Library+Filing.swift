@@ -9,6 +9,7 @@ import Shared
 // - 为什么收（第 14 张）和分类一回问完：原因表上每个一道，用户亲手放进分类的也问，用户动过原因的不问；没同意过发原因的（Library+Reasons）一道都不问。
 // - 发出去的照选模型时用户同意的那句（web 的 settings/lib/decision.ts 的 agreement）：标题、正文、文字稿和分类的名字、说明、原因的名字，多一样都不行——
 //   作者、来源不发，以前的收藏不发。要多发一样，先改那句、让用户重新同意。评论不算这条的内容，图片、视频画面不看。一个字都没有的先放着，有了再问。
+// - 有没有能直接复制的提示词也一起问（提示词第 05 张，PromptSpotting）：已经放好分类、又不填原因的也为它问一回。
 // - 内容和上回问的时候一样、几个分类都问过了，不再问（重新抓取常常什么都没变）。
 extension Library {
     /// 要问的一条
@@ -27,15 +28,21 @@ extension Library {
         let material: String
         let questions: [Question]
         var whys: [Why] = []
+        /// 问不问有没有提示词
+        var spots = false
+
+        /// 一回里要问的，先分类、再原因，最后是有没有提示词；回答照这个先后切（settleFiling）
+        var asking: [String] { questions.map(\.text) + whys.map(\.text) + (spots ? [PromptSpotting.question] : []) }
 
         /// 给它看的文字的指纹
         var fingerprint: String { SHA256.hash(data: Data(material.utf8)).map { String(format: "%02x", $0) }.joined() }
     }
 
-    /// 判断记录，带着现在问不问原因
+    /// 判断记录，带着现在问不问原因、问不问有没有提示词
     private func filingRecords() throws -> FilingRecords {
         var filing = database.categories.filing
         filing.reasons = try storedAIModels().fillsReasons
+        filing.prompts = try promptsSince()
         return filing
     }
 
@@ -47,9 +54,9 @@ extension Library {
         do {
             let filing = try filingRecords()
             guard try usesQuickDecide() else { return }
-            // 它用的那一套里一个分类都没有、原因也不填：没什么可问的
+            // 它用的那一套里一个分类都没有、原因也不填、也不用问有没有提示词：没什么可问的
             let sets = Set(try database.categories.all().map(\.source))
-            let asked = try filing.reasons ? ids : ids.filter { sets.contains(try database.categories.set(of: $0)) }
+            let asked = try filing.reasons ? ids : ids.filter { try sets.contains(database.categories.set(of: $0)) || filing.unspotted($0) }
             guard !asked.isEmpty else { return }
             if try (changed ? filing.again(asked, at: now()) : filing.enqueue(asked, at: now())) > 0 { filingBell.ring() }
         } catch {
@@ -63,6 +70,8 @@ extension Library {
             let filing = database.categories.filing
             let using = try usesQuickDecide()
             changes.record(using ? try filing.retry(at: now()) : try filing.clear(), content: false)
+            // 开着的提示词那一页写着会不会自己认
+            if showsPrompts { changes.recordPrompts([]) }
             if using { filingBell.ring() }
         } catch {
             AgentLog.write("自动放分类：换模型以后没重新排好：\(error)")
@@ -79,10 +88,9 @@ extension Library {
                     continue
                 }
                 let work = FilingWork(job: job, material: material, questions: try filing.open(job.item) ? try filingQuestions(job.item) : [],
-                                      whys: filing.reasons ? try filingWhys(job.item) : [])
-                let (categories, reasons) = (work.questions.map(\.category), work.whys.map(\.reason))
-                let nothing = categories.isEmpty && reasons.isEmpty
-                if try nothing || filing.judged(job.item, material: work.fingerprint, categories: categories, reasons: reasons) {
+                                      whys: filing.reasons ? try filingWhys(job.item) : [], spots: try filing.unspotted(job.item))
+                if try work.asking.isEmpty || filing.judged(job.item, material: work.fingerprint, categories: work.questions.map(\.category),
+                                                            reasons: work.whys.map(\.reason), prompt: work.spots) {
                     try filing.finish(job.item)
                     continue
                 }
@@ -150,16 +158,22 @@ extension Library {
         return text.prefix(head) + "\n……\n" + text.suffix(most - head)
     }
 
-    /// 答完了（answers 先是每个分类的，接着是每个原因的）：记下判断，放进有把握的几个分类、记上有把握的几个原因；
+    /// 答完了（answers 照 FilingWork.asking 的先后）：记下判断，放进有把握的几个分类、记上有把握的几个原因，有提示词的排进整理那一队；
     /// 问的那会儿用户动过它就不改（FilingRecords.settle）
     func settleFiling(_ work: FilingWork, by model: String, answers: [Double?]) throws {
-        let chances = Array(answers.prefix(work.questions.count)), why = Array(answers.dropFirst(work.questions.count))
-        try database.categories.filing.settle(
+        let asked = work.questions.count, chances = Array(answers.prefix(asked)), rest = answers.dropFirst(asked)
+        let why = Array(rest.prefix(work.whys.count))
+        // 问的那会儿「整理提示词」刚好不用了：当没问过，不排
+        let prompt = try work.spots && gathersPrompts() ? rest.dropFirst(work.whys.count).first.map(FilingRecords.Spotted.init) : nil
+        let found = try database.categories.filing.settle(
             work.job.item, by: model, material: work.fingerprint,
             chances: zip(work.questions, chances).map { .init(id: $0.category, chance: $1) }, into: AutoFiler.chosen(work.questions, chances),
-            why: zip(work.whys, why).map { .init(id: $0.reason, chance: $1) }, because: AutoFiler.because(work.whys, why), at: now())
+            why: zip(work.whys, why).map { .init(id: $0.reason, chance: $1) }, because: AutoFiler.because(work.whys, why), prompt: prompt, at: now())
         // 放了、没放都告诉窗口：没放的，「可能是」哪几个也变了
         changes.record([work.job.item], content: false)
+        guard found else { return }
+        changes.recordPrompts([])
+        promptBell.ring()
     }
 
     /// 没问通：过一会儿再试；delays 用完了不再自己试，侧栏底部说一句、能点重试

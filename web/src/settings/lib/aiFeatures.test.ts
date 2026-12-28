@@ -13,11 +13,15 @@ describe('功能分配里列哪几样', () => {
       models: [{ ...model, id: 'm1' }, { ...model, id: 'm2', format: 'google' }],
       uses: {}, toolModels: {}, efforts: {}, local: [], searching: false, looked: [], toAgree: [],
     };
-    const desc = (key: string, id: string) => chosenDesc(FEATURES.find((one) => one.key === key)!, { ...ai, uses: { [key]: id } });
+    const desc = (key: string, id: string, more: AIModels['uses'] = {}) =>
+      chosenDesc(FEATURES.find((one) => one.key === key)!, { ...ai, uses: { ...more, [key]: id } });
     expect(desc('knowledgeSettle', 'claude')).toBe('将提取的内容归入知识树，并上网查证');
     expect(desc('knowledgeSettle', 'm1')).toBe('将提取的内容归入知识树，仅 Claude Code 能上网查证');
     expect(desc('knowledgeSplit', 'm1')).toBe('按拆解方向，从收藏中提取内容');
     expect(desc('quickDecide', 'm1')).toContain('准确度不如专门的决策模型');
     expect(desc('quickDecide', 'm2')).toBe('新收藏自动归类，有把握的才放进分类');
+    // 认提示词和归类是同一次提问：没选自动归类的，写着「自动找出」就是假话
+    expect(desc('promptGather', 'm1', { quickDecide: 'm2' })).toBe('自动找出新收藏中可直接复制的提示词，单独保存');
+    expect(desc('promptGather', 'm1')).toBe('未选择自动归类的模型，新收藏中的提示词不会自动识别');
   });
 });

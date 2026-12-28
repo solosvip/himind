@@ -51,7 +51,8 @@ expect "点它：到设置「AI 功能」，有「整理提示词」这一行，
 ab eval "$P.setting().querySelector('.select').click()" >/dev/null
 expect "点下拉（检查自己的准备）" "$P.names().includes('Gemini 轻量')"
 ab eval "$P.pick('Gemini 轻量')" >/dev/null
-expect "选上了：写它替你做什么" "window.__fakeShell.ai.uses.promptGather === 'm00000001' && $P.desc() === '从收藏中找出可直接复制的提示词，单独保存'"
+expect "选上了：自动归类还没选，写着不会自己认（防：写着「自动找出」，一直等不到）" \
+  "window.__fakeShell.ai.uses.promptGather === 'm00000001' && $P.desc() === '未选择自动归类的模型，新收藏中的提示词不会自动识别'"
 ab press Escape >/dev/null
 expect "按 Esc 回到列表（检查自己的准备）" "!!$P.rowOf(window.__ids[0]) && !$P.setting()"
 

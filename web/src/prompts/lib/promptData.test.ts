@@ -22,7 +22,7 @@ function shellWith(kept: Prompt[]) {
     asked.push(ids ?? null);
     if (!now.online) return offline;
     const prompts = now.kept.filter((one) => !ids || ids.includes(one.id));
-    return { ok: true, value: { categories: [{ id: 1, kind: 'image', name: '食物' }], prompts, coming: now.coming, stopped: null, unset: false } };
+    return { ok: true, value: { categories: [{ id: 1, kind: 'image', name: '食物' }], prompts, coming: now.coming, stopped: null, unset: false, manual: false } };
   };
   const star = async (): Promise<Result<void>> => (now.starred ? { ok: true, value: undefined } : { ok: false, reason: 'failed', message: '这条提示词已不存在' });
   const lookup = vi.fn(async (ids: readonly number[]): Promise<Result<Item[]>> => ({

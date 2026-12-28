@@ -88,6 +88,12 @@ window.__pp = (() => {
   };
   const tool = (label) => S.$(`.prompt-pane .tb-right [aria-label="${label}"]`);
   const notice = () => S.$('.prompt-line')?.textContent ?? '';
+  // 那一行里的按钮；弹出来问的那一句，点哪颗
+  const line = (label) => S.$$('.prompt-notice button').find((one) => one.textContent === label || one.getAttribute('aria-label') === label);
+  const answer = (label) => S.$$('.confirm-actions button').find((one) => one.textContent === label).click();
+  // 正在来的那一格写着什么；墙上摆好的那些各在哪
+  const coming = () => S.$('.prompt-wall [data-coming]')?.textContent ?? null;
+  const places = () => cells().map((one) => [idOf(one), ...Object.values(box(one)).map(Math.round)].join(':')).join(' ');
   const empty = () => S.$('.prompts-body .empty-state')?.textContent ?? '';
   // 一条只有图的收藏
   const pictured = () => F.items.find((one) => one.media.length > 0 && one.media.every((each) => each.kind === 'image')).id;
@@ -135,6 +141,7 @@ window.__pp = (() => {
   const toast = () => S.$$('.toast:not([data-leaving])').at(-1)?.querySelector('button') ?? null;
   return {
     area, box, cells, cell, idOf, list, of, images, find, still, crooked, neat, even, raised, lifted, spot, go, kind, words, shelves, rail, row, lit, arrived,
-    tool, notice, empty, pictured, between, panel, inside, open, title, act, slots, parted, seen, showing, copied, seek, having, press, right, menu, toast,
+    tool, notice, line, answer, coming, places,
+    empty, pictured, between, panel, inside, open, title, act, slots, parted, seen, showing, copied, seek, having, press, right, menu, toast,
   };
 })();

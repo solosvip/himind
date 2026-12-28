@@ -48,6 +48,14 @@ struct PromptJobs {
             """, [.integer(item), .integer(rank.rawValue), .text(CoreDatabase.timestamp(time))])
     }
 
+    /// 存进来自己认出来的：排上。早就排着、整理过的不动，收藏没了的不排；回排上了没有
+    func found(_ item: Int64, at time: Date) throws -> Bool {
+        try !database.rows("""
+            INSERT INTO prompt_jobs (item_id, rank, state, asked_at) SELECT id, ?, 'queued', ? FROM items WHERE id = ? ON CONFLICT (item_id) DO NOTHING
+            RETURNING item_id
+            """, [.integer(Rank.found.rawValue), .text(CoreDatabase.timestamp(time)), .integer(item)]).isEmpty
+    }
+
     /// 排着、到时候了的，照先后
     func waiting(at time: Date) throws -> [Job] {
         try database.rows("""
