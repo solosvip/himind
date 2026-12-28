@@ -4,7 +4,7 @@
 [data-kb-walking] .kt-canvas, [data-kb-walking] .kt-tile, [data-kb-walking] .tp-vine, [data-kb-walking] [data-walk] { visibility: hidden; }
 /* 一层的页几十行字一起淡：一行一行各淡各的，浏览器要给每一行单开一层，走完那一下卡 */
 [data-kb-walking] :is(.kt-intro, .kt-legend, .kt-date, .kt-say, .kt-limb .kt-field),
-[data-kb-walking] :is(.tp-src, .tp-art, .tp-proof, .tp-thread) {
+[data-kb-walking] :is(.tp-left, .tp-art, .tp-proof, .tp-thread) {
   animation: kb-walk-in var(--dur-walk) var(--ease-walk);
 }
 @keyframes kb-walk-in { 0%, 35% { opacity: 0; } }

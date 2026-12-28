@@ -1,7 +1,7 @@
 // 从一页走到另一页：前后两幕（scene.ts）里，同一根线、同一片叶子从旧位置走到新位置；对不上的，从它归的那一层分出来，或者并回去。
 // 分两步：pairUp 先定好每样东西从哪来、到哪去（纯计算，有检查守着），tween 照它画第几成的样子。
 import { mix, type Path } from './curve';
-import { drawDot, drawLeaf, drawStrand, type Canvas } from './draw';
+import { drawDot, drawLeaf, strandPen, type Canvas } from './draw';
 import { drawLetters, pairLetters, type Letter, type LetterPair } from './letters';
 import type { Dot, Ink, Leaf, Moment, Scene, Strand } from './scene';
 
@@ -258,22 +258,24 @@ export function tween(from: Scene, to: Scene, move: Move = {}): Tween {
   return {
     draw(ctx, t, ratio) {
       ctx.lineJoin = 'bevel';
+      const pen = strandPen(ctx);
       for (const pair of strands) {
         const { how, from: a, to: b, start, end, delay } = pair;
         if (how === 'grow') {
-          drawStrand(ctx, end, b.ink, b.width, b.alpha, ease(within(t, pair.grow!)));
+          pen.draw(end, b.ink, b.width, b.alpha, ease(within(t, pair.grow!)), b.stem);
           continue;
         }
         const e = how === 'leave' ? ease(t * 1.5) : at(t, delay);
         const alpha = alphaOf(pair, e, t);
         if (alpha <= 0) continue;
         if (e >= 1) {
-          drawStrand(ctx, end, b.ink, b.width, alpha);
+          pen.draw(end, b.ink, b.width, alpha, 1, b.stem);
           continue;
         }
         for (let i = 0; i < now.length; i++) now[i] = start[i]! + (end[i]! - start[i]!) * e;
-        drawStrand(ctx, now, blend(a.ink, b.ink, e), mix(a.width, b.width, e), alpha);
+        pen.draw(now, blend(a.ink, b.ink, e), mix(a.width, b.width, e), alpha, 1, b.stem);
       }
+      pen.lift();
       for (const { from: a, to: b, delay, quick, pop } of leaves) {
         const e = pop ? ease(within(t, pop)) : quick ? ease(t * 1.5) : at(t, delay);
         drawLeaf(ctx, {

@@ -12,6 +12,8 @@ export interface Strand {
   key: string;
   /** 它归谁：主题、下级分支、分支、主干，从细到粗。换页时照它找「我是从哪根线里分出来的」 */
   kin: readonly string[];
+  /** 同一根线的几个分岔写一样的，挨着排：样子一样时一笔画完，重叠的那一段不会越描越深 */
+  stem?: string;
   path: Path;
   ink: Ink;
   width: number;

@@ -22,10 +22,10 @@ expect "改名：题目原地变成框，原来的名字选好了（防：要先
 ab keyboard type "闷蒸要多久" >/dev/null
 ab press Enter >/dev/null
 expect "改名：回车就存，题目换成新名字、写着「已编辑」，更新记录多一条" \
-  "$title?.textContent === '闷蒸要多久' && document.querySelector('.tp-tally').textContent.includes('已编辑')
+  "$title?.textContent === '闷蒸要多久' && document.querySelector('.tp-twig').textContent.includes('已编辑')
    && document.querySelector('.tp-history li').textContent.includes('改名')"
 ab eval "document.querySelector('.tp-history .tp-undo').click()" >/dev/null
-expect "更新记录里撤回这一回：题目换回原来的（防：改错了退不回去）" "$title.textContent === window.__name && !document.querySelector('.tp-tally').textContent.includes('已编辑')"
+expect "更新记录里撤回这一回：题目换回原来的（防：改错了退不回去）" "$title.textContent === window.__name && !document.querySelector('.tp-twig').textContent.includes('已编辑')"
 
 ab eval "window.__said = $part.querySelectorAll('.tp-mkb').length; $part.parentElement.querySelector('.tp-more').click()" >/dev/null
 pick 编辑

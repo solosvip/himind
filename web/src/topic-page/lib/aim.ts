@@ -1,6 +1,8 @@
 // 从别处的一句话走进一个主题：主题页一打开就点中那一句、滚到眼前。只管这一回：看过就忘掉，再来照上回看到的样子。
 import { kbPage, navGo } from '../../nav';
 import type { TopicPlan } from './plan';
+import { restingAt } from './slide';
+import { piecesOf } from './thread';
 
 let aimed: { topic: string; from: string } | null = null;
 
@@ -31,12 +33,11 @@ const REST = 0.3;
 /** 露在这以上就算在眼前，不滚 */
 const LOW = 0.6;
 
-/** 那一句不在眼前就滚过去 */
-export function showClaim(scroller: HTMLElement, claim: string): void {
-  const line = scroller.querySelector(`.tp-art [data-claim~="${claim}"]`)?.getClientRects()[0];
-  if (!line) return;
-  const view = scroller.getBoundingClientRect();
-  const y = line.top - view.top;
-  if (y >= 0 && y <= view.height * LOW) return;
-  scroller.scrollTop += y - view.height * REST;
+/** 要看那一句，该滚到哪；就在眼前、不在页上的是 null */
+export function restFor(scroller: HTMLElement, claim: string): number | null {
+  const line = piecesOf(scroller.querySelector('.tp-art')!, { claim, spot: null })[0]?.getClientRects()[0];
+  if (!line) return null;
+  const { top, height } = scroller.getBoundingClientRect(), y = scroller.scrollTop + line.top - top;
+  const seen = y - restingAt(scroller);
+  return seen >= 0 && seen <= height * LOW ? null : y - height * REST;
 }

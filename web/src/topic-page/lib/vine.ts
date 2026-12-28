@@ -1,22 +1,23 @@
-// 左边那束线：每个来源一根（或几根），从它的名字出来，顺着正文往下，到它讲到的那一面分出去，末端一片叶子。
-// 只算位置；量页面、上颜色在外面。
-import { clamp, mix, POINTS, type Ink, type Scene } from '../../strands';
+// 左边那束线：一个来源一根，从它的名字出来，顺着正文往下，讲到哪一节就在哪一节分出去，末端一片叶子。
+// 查证翻过的网页平时不画线：点中的那一句用到哪几处，才从那几处牵过来，汇成一根再分出去，不然十来根挨着会糊成一条带子。
+// 只算位置；量页面、上颜色在外面（drawPage.ts）。
+import { clamp, mix, POINTS, type Ink, type Scene, type Strand } from '../../strands';
 
 export interface VineSource {
   key: string;
   /** 名字右边缘、它那一行的中线 */
   x: number;
   y: number;
-  /** 查证翻过的网页，画得淡一些 */
+  /** 查证翻过的网页 */
   site: boolean;
-  /** 它讲到哪几面 */
+  /** 它讲到哪几节 */
   facets: readonly string[];
 }
 
 export interface VineFacet {
   id: string;
   y: number;
-  /** 这一面有几句说法：叶子多大 */
+  /** 这一节有几句说法：叶子多大 */
   claims: number;
 }
 
@@ -25,6 +26,29 @@ export interface VineInks {
   lit: Ink;
   leaf: Ink;
   leafLit: Ink;
+}
+
+/** 竖着那一段的最右边离正文多远；落在半个像素上，细线才不发虚 */
+const TRUNK = 39.5;
+/** 线头、叶柄离正文多远 */
+const END = 25;
+/** 两根之间空多少；挤不下时整束最多这么宽 */
+const GAP = 3;
+const BUNDLE = 26;
+
+/** 竖着那几根从右往左第 i 根离最右边多远：多于九根的靠紧一点 */
+function shift(i: number, many: number): number {
+  return i * (many > 9 ? Math.min(2, BUNDLE / (many - 1)) : GAP);
+}
+
+/** 从来源牵到一片叶子的那条骨架；x 是它竖着那一段在哪 */
+function bone(start: number, from: number, x: number, to: number, end: number): Float64Array {
+  const down = to >= from ? 1 : -1, bend = Math.min(15, Math.abs(to - from) / 3);
+  const a = from + bend * down, z = to - bend * down, straight = POINTS - 8;
+  const path = [start, from, mix(start, x, 0.5), from, x - 9, from + 0.5 * down, x - 1, from + bend * 0.45 * down];
+  for (let n = 0; n < straight; n++) path.push(x, mix(a, z, n / (straight - 1)));
+  path.push(x + 1, to - bend * 0.45 * down, x + 8, to - 0.5 * down, mix(x, end, 0.6), to, end, to);
+  return Float64Array.from(path);
 }
 
 export function vineScene(
@@ -36,39 +60,36 @@ export function vineScene(
   inks: VineInks,
 ): Scene {
   const at = new Map(facets.map((facet) => [facet.id, facet.y]));
-  const lines = sources.flatMap((source, k) =>
-    source.facets.filter((id) => at.has(id)).map((id) => ({ source, facet: id, k, to: at.get(id)! })),
-  );
-  const trunk = artLeft - 52, end = artLeft - 25;
-  const gap = Math.min(2.1, 26 / Math.max(1, lines.length - 1));
-  // 越早离开这束线的越靠右，谁也不穿过谁
-  const order = [...lines].sort((a, b) => a.to - b.to || b.k - a.k);
-  const strands = order.map((line, i) => {
-    const { source, to } = line;
-    const x = trunk + 13 - i * gap, from = source.y, start = source.x + 6;
-    const down = to >= from ? 1 : -1, bend = Math.min(15, Math.abs(to - from) / 3);
-    const a = from + bend * down, z = to - bend * down, straight = POINTS - 8;
-    const path = [start, from, mix(start, x, 0.5), from, x - 9, from + 0.5 * down, x - 1, from + bend * 0.45 * down];
-    for (let n = 0; n < straight; n++) path.push(x, mix(a, z, n / (straight - 1)));
-    path.push(x + 1, to - bend * 0.45 * down, x + 8, to - 0.5 * down, mix(x, end, 0.6), to, end, to);
-    const on = lit.has(source.key) && line.facet === litFacet;
-    return {
-      key: `${source.key}|${line.facet}`,
-      kin: [line.facet],
-      path: Float64Array.from(path),
-      ink: on ? inks.lit : inks.line,
-      width: on ? 1.6 : 0.8,
-      alpha: on ? 1 : source.site ? 0.34 : 0.62,
-      order: clamp((to - 200) / 1400, 0, 1),
-      on,
-    };
+  const isLit = (source: VineSource, facet: string) => facet === litFacet && lit.has(source.key);
+  const vines = sources.flatMap((source) => {
+    const to = source.facets.filter((id) => at.has(id) && (!source.site || isLit(source, id)));
+    return to.length ? [{ source, to, lane: source.site ? 'site' : source.key }] : [];
   });
-  // 亮着的最后画，压在上面
-  strands.sort((a, b) => Number(a.on) - Number(b.on));
+  // 越靠上的来源拐得越靠右：弯道一层套一层，谁也不穿过谁
+  const lanes = [...new Set(vines.map((one) => one.lane))];
+  const strands = [false, true].flatMap((on) =>
+    lanes.flatMap((lane, i): Strand[] => {
+      const own = vines
+        .filter((one) => one.lane === lane)
+        .flatMap(({ source, to }) => to.filter((id) => isLit(source, id) === on).map((id) => ({ source, id })));
+      // 同一根的几个分岔一起起步
+      const order = clamp((Math.min(...own.map(({ id }) => at.get(id)!)) - 200) / 1400, 0, 1);
+      return own.map(({ source, id }) => ({
+        key: `${source.key}|${id}`,
+        kin: [id],
+        stem: `${lane}|${on}`,
+        path: bone(source.x + 6, source.y, artLeft - TRUNK - shift(i, lanes.length), at.get(id)!, artLeft - END),
+        ink: on ? inks.lit : inks.line,
+        width: on ? 1.6 : 0.8,
+        alpha: on ? 1 : 0.26,
+        order,
+      }));
+    }),
+  );
   const leaves = facets.map((facet) => ({
     key: facet.id,
     under: [facet.id],
-    x: end,
+    x: artLeft - END,
     y: facet.y,
     radius: 9 + Math.min(6, facet.claims) * 0.8,
     turn: 52,
