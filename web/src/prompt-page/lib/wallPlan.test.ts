@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest';
 import { planWall, shelfAt, steadyBy } from './wallPlan';
 
-const space = { head: 44, between: 64, gap: 8 };
+const space = { head: 44, between: 64, gap: 8, lid: 76, foot: 32 };
 /** 两个一排，每排 100 高 */
 const pairs = (entries: readonly { key: string }[]) =>
   Array.from({ length: Math.ceil(entries.length / 2) }, (_, row) => ({
     height: 100, boxes: entries.slice(row * 2, row * 2 + 2).map((_one, k) => ({ x: k * 58, y: 0, w: 50, h: 100 })),
   }));
-const entries = (...keys: string[]) => keys.map((key) => ({ key }));
+const entries = (...keys: string[]): { key: string; spread?: { key: string }[] }[] => keys.map((key) => ({ key }));
 
 test('一组一个标题，一排排往下摆', () => {
   const plan = planWall([
@@ -28,6 +28,28 @@ test('空着的一组只有标题，和前后隔得一样开（防：刚建的�
   ], pairs, space);
   expect(plan.heads.map((one) => [one.name, one.empty, one.y])).toEqual([['水彩', true, 0], ['海报', false, 108], ['木刻', true, 316]]);
   expect([plan.rows, plan.height]).toEqual([[{ top: 152, bottom: 252 }], 360]);
+});
+
+test('摊开着的合集：里面的接在它那一排下面，后面的往下让；收着时一点地方不占（防：摊开以后两排叠在一起）', () => {
+  const [a, b, c] = entries('a', 'b', 'c'), group = (spread: boolean) => [
+    { key: null, name: '', count: 6, entries: [a!, { ...b!, ...(spread && { spread: entries('x', 'y', 'z') }) }, c!] },
+  ];
+  const plan = planWall(group(true), pairs, space);
+  // 那一块从 108 起：上面留 76，两排各 100、中间隔 8，底下留 32
+  expect(plan.trays).toEqual([{ key: 'b', top: 108, height: 316 }]);
+  expect(plan.cells.map((one) => [one.key, one.tray, one.row, one.box.y])).toEqual([
+    ['a', null, 0, 0], ['b', null, 0, 0], ['x', 'b', 1, 184], ['y', 'b', 1, 184], ['z', 'b', 2, 292], ['c', null, 3, 432],
+  ]);
+  expect(plan.height).toBe(532);
+  const shut = planWall(group(false), pairs, space);
+  expect([shut.trays, shut.height, shut.byKey.get('c')!.box.y]).toEqual([[], 208, 108]);
+});
+
+test('同一排的两个合集都摊开：一块接一块，不重叠', () => {
+  const [a, b] = entries('a', 'b'), some = [{ ...a!, spread: entries('x') }, { ...b!, spread: entries('y') }];
+  const { trays, height } = planWall([{ key: null, name: '', count: 2, entries: some }], pairs, space);
+  expect(trays).toEqual([{ key: 'a', top: 108, height: 208 }, { key: 'b', top: 324, height: 208 }]);
+  expect(height).toBe(532);
 });
 
 test('不分组的没有标题，从最上面摆起', () => {

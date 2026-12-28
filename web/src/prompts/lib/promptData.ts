@@ -35,8 +35,8 @@ export interface PromptData {
   /** 整份重新要来（没要到时点「重试」） */
   again(): void;
   retry(): Promise<void>;
-  /** 窗口里先改上，不等后台；回的是改回去（后台没改成） */
-  patch(id: number, change: Partial<Prompt>): () => void;
+  /** 窗口里先改上，不等后台，一条、几条都行；回的是改回去（后台没改成） */
+  patch(which: number | readonly number[], change: Partial<Prompt>): () => void;
   /** 分类也是；回的是改回去 */
   shelve(next: (was: readonly PromptCategory[]) => readonly PromptCategory[]): () => void;
 }
@@ -146,11 +146,11 @@ export function createPromptData(shell: DataShell): PromptData {
       const done = await shell.prompts.retry();
       if (!done.ok) showToast(done.reason === 'offline' ? '无法连接后台，未能重试' : `未能重试：${done.message}`, { icon: 'alert' });
     },
-    patch(id, change) {
-      const was = all().find((one) => one.id === id);
-      const put = (next: Partial<Prompt>) => set(split(all().map((one) => (one.id === id ? { ...one, ...next } : one))));
-      put(change);
-      return () => was && put(Object.fromEntries(Object.keys(change).map((key) => [key, was[key as keyof Prompt]])));
+    patch(which, change) {
+      const ids = new Set([which].flat()), was = new Map(all().map((one) => [one.id, one]));
+      const put = (next: (id: number) => Partial<Prompt>) => set(split(all().map((one) => (ids.has(one.id) ? { ...one, ...next(one.id) } : one))));
+      put(() => change);
+      return () => put((id) => Object.fromEntries(Object.keys(change).flatMap((key) => (was.has(id) ? [[key, was.get(id)![key as keyof Prompt]]] : []))));
     },
     shelve(next) {
       const was = store.get().categories;

@@ -71,7 +71,7 @@ export function UnfoldSide({ prompt, fills = NONE, terms, wide, tall, most, fact
         <PromptMore prompt={prompt} onMore={acts.onMore} />
         <RowButton icon="close" label="收起" shortcut="Esc" onClick={acts.onClose} />
       </header>
-      <PromptMeta prompt={prompt} facts={facts} onItem={acts.onItem} />
+      <PromptMeta prompt={prompt} facts={facts} onItem={acts.onItem} onHome={acts.onHome} />
       <PromptActs prompt={prompt} fills={fills} said={said} onCopy={copy} onFill={() => startFilling(at.text.current)}
         onUnfill={() => acts.onUnfill(prompt)} onPutBack={acts.onPutBack} onRemove={acts.onRemove} />
       <PromptBox at={at} prompt={prompt} fills={fills} terms={terms} live={live} onCopy={copy} onFill={(raw, to) => acts.onFill(prompt, raw, to)}

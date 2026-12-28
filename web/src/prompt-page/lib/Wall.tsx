@@ -3,6 +3,8 @@
 // 就让眼前别的大多数不动）。换了搜的、筛的，从头看起。
 // 记着看到哪：去看原来那条收藏、再回来（resume），还在原处，展开着的还开着（直接摆好，不再动一遍）。
 // 展开的那块多高由它自己量好了报上来（report）；怎么让开、怎么滑在 wallMotion、glide。
+// 摊开着的合集（plan 里的 trays）是墙里的一块，里面的格子和外面的是同一种，照样点开、换条、滑；摊开、收起那一下由外面先叫 spread、gather，
+// 再换排法，动法在 useTrayMotion。
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { recallPlace, rememberPlace } from '../../long-list';
 import type { ShelfKey } from '../../prompts';
@@ -10,8 +12,9 @@ import { layerOpen, scrollParent } from '../../parts';
 import { glide } from './glide';
 import type { Box } from './mosaic';
 import { px } from './sizes';
-import { abovePanels, edgeOf, fly, SLOT_NAMES, slotOf, WallMotion, type Laid, type OpenPanel, type Panels, type Rect } from './wallMotion';
-import { EMPTY, shelfAt, steadyBy, type WallPlan } from './wallPlan';
+import { useTrayMotion } from './useTrayMotion';
+import { abovePanels, edgeOf, fly, SLOT_NAMES, slotOf, WallMotion, type Flight, type Laid, type OpenPanel, type Panels, type Rect } from './wallMotion';
+import { EMPTY, shelfAt, steadyBy, type WallCell, type WallPlan, type WallTray } from './wallPlan';
 import './wall.css';
 
 /** 看不见的上下各多画多少；滚多少才重新算一回画哪几排 */
@@ -47,6 +50,12 @@ export interface WallHandle {
   moved(): void;
   /** 展开着的这一条收完了（这一页不画了也算） */
   folded(key: string): Promise<void>;
+  /** 下一回的排法里，这个合集要摊开：从它那一排下面撑开。先叫它，再换排法 */
+  spread(key: string): void;
+  /** 收起这个合集：走完了才回话，这时换成没有它的排法，位置正好一样。没摊开着的当场回话 */
+  gather(key: string): Promise<void>;
+  /** 直接滚到这一格（从别处点过来的） */
+  toCell(key: string): void;
 }
 
 export interface WallProps {
@@ -72,6 +81,10 @@ export interface WallProps {
   onShelf(key: ShelfKey | null): void;
   renderCell(key: string, cell: CellState): ReactNode;
   renderPanel(panel: OpenPanel, state: PanelState): ReactNode;
+  /** 摊开着的合集头上那一行（最外面写着 data-tray-top） */
+  renderTray(key: string): ReactNode;
+  /** 合集那一格的小格子里的画面，和里面那一条怎么对上 */
+  flight: Flight;
   ref?: Ref<WallHandle>;
 }
 
@@ -122,12 +135,13 @@ export function Wall(props: WallProps) {
   const panels = useMemo<Panels>(() => ({ now, old }), [now, old]);
 
   // 画哪几格：眼前这几排，加上展开着的、焦点在的（滚出去了也留着）
+  const trays = useTrayMotion({ root, motion, before, plan, flight: props.flight });
   const base = before.current?.base ?? 0;
   const held = [now, old].flatMap((one) => plan.byKey.get(one?.key ?? '')?.row ?? []);
-  const drawn = !seen ? [] : plan.cells.filter(({ key, row, box }) => {
-    const from = seen.top - base - OVERSCAN, to = seen.top - base + seen.height + OVERSCAN;
+  const drawn = !seen ? [] : plan.cells.filter((cell) => {
+    const { key, row, box } = cell, from = seen.top - base - OVERSCAN, to = seen.top - base + seen.height + OVERSCAN;
     const push = abovePanels(plan, panels, box.y).reduce((sum, one) => sum + (highs.current.get(one.serial) ?? 0), 0);
-    return (box.y + box.h + push > from && box.y < to) || held.includes(row) || key === focused;
+    return (box.y + box.h + push > from && box.y < to) || held.includes(row) || key === focused || trays.keeps(cell, seen.height + OVERSCAN);
   });
 
   useLayoutEffect(() => {
@@ -262,8 +276,15 @@ export function Wall(props: WallProps) {
       const spot = spotNow(laid, null);
       at.area.scrollTop = spot === null ? 0 : at.base + spot;
     } else {
-      const { sliding } = at;
-      if (was.plan !== plan || was.asked !== asked) replan(at, was, laid);
+      const { sliding } = at, changed = was.plan !== plan || was.asked !== asked;
+      if (changed && was.asked === asked && trays.turned(was.plan)) {
+        at.settle(laid, high);
+        laid.base = at.base;
+      } else if (changed) {
+        trays.drop();
+        replan(at, was, laid);
+      }
+      trays.go();
       // 正滑去一组时排法变了：照新的接着去
       if (sliding && was.plan !== plan && was.asked === asked) toShelf(aimed.current, false);
       const opening = now && now.serial !== was.panels.now?.serial ? now : null;
@@ -315,17 +336,54 @@ export function Wall(props: WallProps) {
     return latest.current.faceAt ? latest.current.faceAt(key, cell) : (cell.querySelector('[data-face]')?.getBoundingClientRect() ?? null);
   }
 
-  const calls = useRef({ look, toShelf });
-  calls.current = { look, toShelf };
+  function toCell(key: string) {
+    const at = motion.current, cell = plan.byKey.get(key);
+    if (at && cell) at.scrollTo(at.base + plan.rows[cell.row]!.top - at.lid - px('--sp-32'), true);
+  }
+
+  const calls = useRef({ look, toShelf, toCell, trays });
+  calls.current = { look, toShelf, toCell, trays };
   useImperativeHandle(props.ref, () => ({
     moved: () => calls.current.look(true),
     folded: (key) => new Promise((done) => void folding.current.push({ key, done })),
     toShelf: (key, jump) => calls.current.toShelf(key, jump),
+    toCell: (key) => calls.current.toCell(key),
+    spread: (key) => calls.current.trays.spread(key),
+    gather: (key) => calls.current.trays.gather(key),
   }), []);
 
   const busy = useRef(() => (motion.current?.moving ?? false) || performance.now() - scrolled.current.at < STILL_MS || layerOpen()).current;
-  const below = (y: number) => Object.fromEntries(abovePanels(plan, panels, y).map((one) => [`data-below-${SLOT_NAMES[slotOf(one)]}`, '']));
-  const order = useMemo(() => new Map(plan.cells.map((one, index) => [one.key, index + 1])), [plan]);
+  /** 照上面开着的几块往下让；在摊开着的合集里的，合集那一块已经替它让过外面的了 */
+  const below = (y: number, tray?: WallTray) => ({
+    ...Object.fromEntries(abovePanels(plan, panels, y, tray?.top).map((one) => [`data-below-${SLOT_NAMES[slotOf(one)]}`, ''])),
+    ...(!tray && trays.under(y) && { 'data-below-tray': '' }),
+  });
+  const order = useMemo(() => orderOf(plan.cells), [plan]);
+  const cellOf = ({ key, box }: WallCell, tray?: WallTray) => {
+    const panel = now?.key === key ? now : !now && old?.key === key ? old : null, { at, all } = order.get(key)!;
+    return (
+      <div key={key} role="listitem" className="prompt-cell" data-cell={key} data-out={panel ? '' : undefined} {...below(box.y, tray)}
+        aria-posinset={at} aria-setsize={all} style={{ left: box.x, top: box.y - (tray?.top ?? 0), width: box.w, height: box.h }}>
+        {props.renderCell(key, { out: panel !== null, face: panel?.face ?? 0, busy })}
+      </div>
+    );
+  };
+  const trayOf = (tray: WallTray) => {
+    const { key, top, height } = tray, inside = abovePanels(plan, panels, top + height, top).map((one) => [`data-in-${SLOT_NAMES[slotOf(one)]}`, '']);
+    return (
+      <div key={`摊开 ${key}`} role="listitem" className="prompt-tray" data-tray={key} data-moving={trays.moves(key) ? '' : undefined}
+        {...below(top)} {...Object.fromEntries(inside)} style={{ top, '--tray-h': `${height}px` } as React.CSSProperties}>
+        <i className="prompt-tray-back" aria-hidden="true" />
+        {props.renderTray(key)}
+        <div role="list">{drawn.filter((one) => one.tray === key).map((one) => cellOf(one, tray))}</div>
+      </div>
+    );
+  };
+  // 摊开的一块接在它那一排后面：Tab 键从合集那一格往下走，先到它里面
+  const listed = [
+    ...drawn.filter((one) => one.tray === null).map((one) => ({ row: one.row, node: cellOf(one) })),
+    ...plan.trays.map((tray) => ({ row: plan.byKey.get(tray.key)!.row + 0.5, node: trayOf(tray) })),
+  ].sort((a, b) => a.row - b.row);
   return (
     <div ref={root} className="prompt-wall" data-open={now ? '' : undefined}
       style={{ '--wall-h': `${plan.height}px`, '--wall-gap': `${plan.gap}px` } as React.CSSProperties}
@@ -336,17 +394,7 @@ export function Wall(props: WallProps) {
           {(count > 0 || empty) && <span>{count || EMPTY}</span>}
         </h2>
       ))}
-      <div role="list" aria-label={props.label}>
-        {drawn.map(({ key, box }) => {
-          const panel = now?.key === key ? now : !now && old?.key === key ? old : null;
-          return (
-            <div key={key} role="listitem" className="prompt-cell" data-cell={key} data-out={panel ? '' : undefined} {...below(box.y)}
-              aria-posinset={order.get(key)} aria-setsize={plan.cells.length} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
-              {props.renderCell(key, { out: panel !== null, face: panel?.face ?? 0, busy })}
-            </div>
-          );
-        })}
-      </div>
+      <div role="list" aria-label={props.label}>{listed.map((one) => one.node)}</div>
       {[old, now].map((panel) => {
         const edge = edgeOf(plan, panel);
         if (!panel || edge === null) return null;
@@ -365,6 +413,16 @@ export function Wall(props: WallProps) {
       })}
     </div>
   );
+}
+
+/** 每一格是第几个、一共几个：外面的一份，每个摊开着的合集里面各一份 */
+function orderOf(cells: readonly WallCell[]): Map<string, { at: number; all: number }> {
+  const counts = new Map<string | null, number>(), placed = cells.map(({ key, tray }) => {
+    const at = (counts.get(tray) ?? 0) + 1;
+    counts.set(tray, at);
+    return { key, tray, at };
+  });
+  return new Map(placed.map(({ key, tray, at }) => [key, { at, all: counts.get(tray)! }]));
 }
 
 /** 展开的那块里，画面和字排在哪。照排版量，不照眼前看见的：正飞着、滑着的时候量，也是它落定的地方 */

@@ -261,6 +261,7 @@ function parsePrompt(raw: Record<string, unknown>): Prompt | null {
     id, kind, category, filed: raw.filed === true, title, line: text(raw.line), text: words, translation: text(raw.translation), model: text(raw.model),
     references, slots, segments, media,
     item: isInteger(raw.item) ? raw.item : null, source, author, handle: text(raw.handle), url, published: parseTime(raw.published), saved,
-    starred: raw.starred === true, heard: known(['picture', 'video'] as const, raw.heard) ?? null, trashed: parseTime(raw.trashed),
+    starred: raw.starred === true, heard: known(['picture', 'video'] as const, raw.heard) ?? null, collection: text(raw.collection),
+    trashed: parseTime(raw.trashed),
   };
 }

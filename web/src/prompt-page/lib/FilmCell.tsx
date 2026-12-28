@@ -155,7 +155,7 @@ export const FilmCell = memo(function FilmCell({ prompt, width, wall, terms, fil
     // 用鼠标点的不要焦点：展开以后空格是放和停，不是再点一下它；点右键出菜单时，浮出来放大的那张先收掉
     <div ref={root} className="prompt-film" data-prompt={prompt.id} data-look={look} data-words={(up && !finding) || undefined}
       data-out={out || undefined} onPointerLeave={leave} onContextMenu={leave} onMouseDown={(event) => event.preventDefault()}>
-      <button type="button" className="prompt-strip" data-face="" aria-label={`展开「${prompt.title}」`} onClick={click} onPointerMove={point}
+      <button type="button" className="prompt-strip" data-face="" data-flier="" aria-label={`展开「${prompt.title}」`} onClick={click} onPointerMove={point}
         onPointerLeave={() => onPoint(null)} style={{ height: lines.length * (high + cut) - cut }}>
         {lines.map(({ w, parts }, n) => (
           <span key={n} className="prompt-strip-line" style={{ top: n * (high + cut), width: w, height: high }}>

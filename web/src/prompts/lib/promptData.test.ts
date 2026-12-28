@@ -8,7 +8,7 @@ const at = (minute: number) => new Date(Date.UTC(2026, 11, 28, 2, minute));
 const prompt = (id: number, over: Partial<Prompt> = {}): Prompt => ({
   id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '', handle: null, url: '', published: null,
-  saved: at(id), starred: false, heard: null, trashed: null, ...over,
+  saved: at(id), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
 
 /** 假的外框：存着的摆在 kept 里，tell 说一声变了 */

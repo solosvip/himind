@@ -11,7 +11,7 @@ const categories = [
 const prompt = (over: Partial<Prompt> = {}): Prompt => ({
   id: 7, kind: 'image', category: 2, filed: false, title: '窗台上的纸船', line: null, text: '', translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: 70, source: 'x', author: '', handle: null, url: 'https://example.com/7',
-  published: null, saved: new Date(0), starred: false, heard: null, trashed: null, ...over,
+  published: null, saved: new Date(0), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
 const RUNS = ['copy', 'star', 'rename', 'move', 'moveToNew', 'origin', 'reveal', 'again', 'remove', 'putBack'];
 const runs = () => Object.fromEntries(RUNS.map((name) => [name, vi.fn()])) as unknown as PromptMenuRun;

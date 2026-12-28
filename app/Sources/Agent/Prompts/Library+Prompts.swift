@@ -178,14 +178,15 @@ extension Library {
                 if let at = left.firstIndex(where: { matches($0.text, one.finding.text) }) { known[index] = left.remove(at: at) }
             }
         }
-        let gone = left.filter { !$0.mine && !$0.trashed }, binned = known.values.count(where: \.trashed)
+        // 这一回的都算同一刻整理出来的：跨了一秒，名单里就排不成原文的先后了
+        let gone = left.filter { !$0.mine && !$0.trashed }, binned = known.values.count(where: \.trashed), time = now()
         try database.together {
             for (index, one) in entries.enumerated() {
                 if let row = known[index] {
                     try database.prompts.update(row, one, by: model)
                 } else {
                     let origin = source.origin.quoting(one.finding.quoted), folder = try newPromptFolder(one.finding.title, origin.published)
-                    _ = try database.prompts.add(one, item: source.item, origin: origin, folder: folder, by: model, at: now())
+                    _ = try database.prompts.add(one, item: source.item, origin: origin, folder: folder, by: model, at: time)
                 }
             }
             for row in gone { try database.prompts.remove(row.id) }

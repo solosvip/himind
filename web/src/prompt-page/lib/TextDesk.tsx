@@ -1,61 +1,100 @@
 // 文字那一类（提示词第 04 张）：没有画面，让题目撑起来。左边一列题目，指着哪条，右边（TextPane）就读哪条；点题目就是复制它，全文上扫过一道。
-// 正读着哪条记在 promptView 的 open 里：离开这一页再回来、收放侧栏、来了新的，读的还是它。
+// 合集（第 07 张）在左边占一行，点它在下面摊开；停在它上，右边是它的目录（BundlePane）。
+// 正读着哪条、停在哪个合集记在 promptView 的 open 里（useReading）：离开这一页再回来、收放侧栏、来了新的，读的还是它。
 // 怎么滚、右边那一栏长到哪在 deskScroll，怎么算指着一条在 pointing。
-import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import type { Prompt } from '../../bridge';
 import { recallPlace, rememberPlace } from '../../long-list';
 import { layerOpen, scrollParent } from '../../parts';
-import type { Fills, Prompts, Shelf } from '../../prompts';
+import { bundleOf, narrowed, type Fills } from '../../prompts';
+import { BundlePane } from './BundlePane';
 import { saidOf } from './Coming';
-import { Copied, useCopied } from './Copied';
+import { useCopied } from './Copied';
 import { DeskScroll } from './deskScroll';
-import { groupsOf, type KindWallProps } from './KindWall';
+import { bundleKey, keyOf, openOf, type Entry } from './entries';
+import type { KindWallProps } from './KindWall';
 import { usePointing } from './pointing';
-import { Hits } from './PromptWords';
 import { toFirstHit, useBoxAt } from './SideParts';
 import { sweep } from './sweep';
+import { Name, SetName } from './TextNames';
 import { TextPane } from './TextPane';
+import { useReading } from './useReading';
+import { useTidy } from './useTidy';
 import { EMPTY } from './wallPlan';
 import './textDesk.css';
 
 const NONE: Fills = {};
-const rowOf = (id: number) => `p${id}`;
-const rowAt = (root: HTMLElement, id: number) => root.querySelector<HTMLElement>(`[data-row="${rowOf(id)}"]`);
+const rowAt = (root: HTMLElement, row: string) => root.querySelector<HTMLElement>(`[data-row="${CSS.escape(row)}"]`);
 
 export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, resizing, resume, place, acts, ref }: KindWallProps) {
-  const { store, view } = prompts, groups = useMemo(() => groupsOf(shelves, coming), [shelves, coming]);
-  const { order, at, reading } = useReading(prompts, shelves), text = useBoxAt(), root = useRef<HTMLDivElement>(null);
+  const { store, view } = prompts, { groups, stops, at, reading } = useReading(prompts, shelves, coming);
+  const text = useBoxAt(), root = useRef<HTMLDivElement>(null);
   const scroll = useRef<DeskScroll | null>(null), [said, say] = useCopied(), [copied, setCopied] = useState<{ id: number } | null>(null);
-  /** 鼠标指着换的，那一行本来就在眼前；别的办法换的要让它露出来 */
-  const pointed = useRef(false), back = useRef(resume), readPlace = `${place}/全文`;
+  /** 换的那一行本来就在眼前（鼠标指着换的，收起合集停回它那一行的），不用让它露出来 */
+  const seen = useRef(false), back = useRef(resume), readPlace = `${place}/全文`;
+  /** 点了目录里的一条：合集一摊开就让它露出来 */
+  const showing = useRef<string | null>(null), turning = useRef(false);
+  useTidy(prompts, shelves);
 
-  const read = (prompt: Prompt, byMouse: boolean) => {
-    if (prompt.id === reading?.id) return;
-    pointed.current = byMouse;
-    store.set({ open: prompt.id });
+  const read = (open: number | string, inSight: boolean) => {
+    if (reading && open === openOf(reading)) return;
+    seen.current = inSight;
+    store.set({ open });
+  };
+  /** 右边那一栏要换掉了：停在里面的焦点先交给左边这一列 */
+  const letFocus = () => {
+    if (text.box.current?.contains(document.activeElement)) rowAt(root.current!, reading!.key)?.focus({ preventScroll: true });
   };
   const copy = (prompt: Prompt) => {
     pointing.cancel();
     acts.onCopy(prompt);
     say();
     setCopied({ id: prompt.id });
-    read(prompt, true);
+    read(prompt.id, true);
   };
   const step = (by: 1 | -1) => {
-    const next = order[at + by];
+    const next = stops[at + by];
     pointing.cancel();
-    // 停在全文上按的：那个框要换掉，先把焦点交给左边这一列
-    if (next && text.box.current?.contains(document.activeElement)) rowAt(root.current!, reading!.id)?.focus({ preventScroll: true });
-    if (next) read(next, false);
+    if (next) {
+      letFocus();
+      read(openOf(next)!, false);
+    }
     return reading !== null;
   };
-  const latest = useRef({ read, copy, step, order, reading, store, view });
-  latest.current = { read, copy, step, order, reading, store, view };
-  const pointing = usePointing(() => layerOpen() || (scroll.current?.busy ?? false), (id) => {
-    const one = order.find((each) => each.id === id);
-    if (one) read(one, true);
+  const turn = async (bundle: string, on: boolean) => {
+    if (turning.current || store.get().spread.includes(bundle) === on) return;
+    turning.current = true;
+    pointing.cancel();
+    // 正读着里面的一条时收起：停回合集自己那一行
+    if (on || (reading?.prompt && bundleOf(reading.prompt) === bundle)) {
+      letFocus();
+      read(bundle, true);
+    }
+    if (on) scroll.current?.spread(bundleKey(bundle));
+    else await scroll.current?.gather(bundleKey(bundle));
+    turning.current = false;
+    store.spread(bundle, on);
+  };
+  const pick = (prompt: Prompt) => {
+    letFocus();
+    showing.current = keyOf(prompt.id);
+    store.spread(bundleOf(prompt)!, true);
+    read(prompt.id, false);
+  };
+  const latest = useRef({ read, copy, step, turn, stops, reading, store, view });
+  latest.current = { read, copy, step, turn, stops, reading, store, view };
+  const pointing = usePointing(() => layerOpen() || (scroll.current?.busy ?? false), (row) => {
+    const one = stops.find((each) => each.key === row);
+    if (one) read(openOf(one)!, true);
   });
-  const calls = useMemo(() => ({ copy: (prompt: Prompt) => latest.current.copy(prompt) }), []);
+  const calls = useMemo(() => ({
+    copy: (prompt: Prompt) => latest.current.copy(prompt),
+    /** 点了它那一行 */
+    tap(bundle: string, on: boolean) {
+      latest.current.read(bundle, true);
+      void latest.current.turn(bundle, on);
+    },
+  }), []);
 
   useLayoutEffect(() => {
     const el = root.current!, area = scrollParent(el);
@@ -73,26 +112,29 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
       scroll.current = null;
     };
   }, []);
-  useLayoutEffect(() => scroll.current?.lay(asked, resizing), [groups, asked, width, high]);
+  useLayoutEffect(() => {
+    scroll.current?.lay(asked, resizing, showing.current);
+    showing.current = null;
+  }, [groups, asked, width, high]);
 
   // 换了一条：看不见的滚到看得见，全文从头读起；搜着的，头一处搜到的露出来
   useLayoutEffect(() => {
-    const box = text.box.current, first = back.current, byMouse = pointed.current, going = view.aim;
-    back.current = pointed.current = false;
+    const box = text.box.current, first = back.current, inSight = seen.current, going = view.aim;
+    back.current = seen.current = false;
     if (!reading || !box) return;
     scroll.current?.fit();
     // 离开这一页再回来：滚到哪照原来的，全文也接着上回读到的地方
     const left = first ? recallPlace(readPlace) : null;
-    if (left && left !== 'top' && left.key === reading.id) box.scrollTop = left.offset;
+    if (left && left !== 'top' && left.key === reading.key) box.scrollTop = left.offset;
     else toFirstHit(box);
-    rememberPlace(readPlace, { key: reading.id, offset: box.scrollTop });
-    const row = rowAt(root.current!, reading.id);
+    rememberPlace(readPlace, { key: reading.key, offset: box.scrollTop });
+    const row = rowAt(root.current!, reading.key);
     if (row && root.current!.firstElementChild!.contains(document.activeElement)) row.focus({ preventScroll: true });
     // 去一组的，由去的那一下滚
-    if (!byMouse && !(going ? 'shelf' in going : first)) scroll.current?.reveal(rowOf(reading.id));
-  }, [reading?.id, asked]);
+    if (!inSight && !(going ? 'shelf' in going : first)) scroll.current?.reveal(reading.key);
+  }, [reading?.key, asked]);
   useLayoutEffect(() => {
-    if (copied && copied.id === reading?.id) sweep([text.run.current]);
+    if (copied && copied.id === reading?.prompt?.id) sweep([text.run.current]);
   }, [copied]);
 
   useImperativeHandle(ref, () => ({
@@ -100,20 +142,29 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
     moved: () => scroll.current?.fit(),
     step: (by) => latest.current.step(by),
     move: (by) => latest.current.step(by),
+    turn: (bundle, on) => latest.current.turn(bundle, on),
+    toBundle: (bundle) => scroll.current?.reveal(bundleKey(bundle)),
     play: () => false,
     fold: async () => undefined,
     copy() {
       const { reading, copy } = latest.current;
-      if (reading) copy(reading);
-      return reading !== null;
+      if (reading?.prompt) copy(reading.prompt);
+      return Boolean(reading?.prompt);
     },
   }), []);
 
   const onFocus = (event: FocusEvent) => {
-    const id = Number(event.target.closest<HTMLElement>('[data-prompt]')?.dataset.prompt), one = order.find((each) => each.id === id);
-    if (one && event.target.matches(':focus-visible')) read(one, false);
+    const row = event.target.closest<HTMLElement>('[data-row]')?.dataset.row, one = stops.find((each) => each.key === row);
+    if (one && event.target.matches(':focus-visible')) read(openOf(one)!, false);
   };
   const saidOne = said && copied ? copied.id : null;
+  const onRead = (offset: number) => reading && rememberPlace(readPlace, { key: reading.key, offset });
+  const rowOf = ({ key, prompt, bundle, coming: one, spread }: Entry): ReactNode => {
+    const its = { row: key, on: key === reading?.key };
+    if (prompt) return <Name key={key} {...its} prompt={prompt} terms={terms} said={prompt.id === saidOne} onCopy={calls.copy} />;
+    if (bundle) return <SetName key={key} {...its} bundle={bundle} spread={spread !== undefined} onTurn={calls.tap}>{spread?.map(rowOf)}</SetName>;
+    return one && <p key={key} className="prompt-name" data-row={key} data-coming="" title={one.problem ?? undefined}>{saidOf(one)}</p>;
+  };
   return (
     <div ref={root} className="prompt-desk" style={{ width }} data-shelved={groups.some((one) => one.key !== null) || undefined}>
       <div className="prompt-names" onPointerMove={pointing.onPointerMove} onPointerLeave={pointing.onPointerLeave} onFocus={onFocus}>
@@ -125,60 +176,19 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
                 {(count > 0 || !entries.length) && <span>{count || EMPTY}</span>}
               </h2>
             )}
-            {entries.map(({ key: row, prompt, coming: one }) =>
-              prompt ? (
-                <Name key={row} {...{ row, prompt, terms }} on={prompt.id === reading?.id} said={prompt.id === saidOne} onCopy={calls.copy} />
-              ) : (
-                one && <p key={row} className="prompt-name" data-row={row} data-coming="" title={one.problem ?? undefined}>{saidOf(one)}</p>
-              ))}
+            {entries.map(rowOf)}
           </section>
         ))}
       </div>
-      {reading && (
-        <TextPane {...acts} prompt={reading} fills={view.fills.get(reading.id) ?? NONE} terms={terms} width={width} at={text} said={reading.id === saidOne}
-          onCopy={() => copy(reading)} onFill={(raw, to) => store.fill(reading.id, raw, to)} onUnfill={() => store.unfill(reading.id)}
-          onRead={(offset) => rememberPlace(readPlace, { key: reading.id, offset })} />
+      {reading?.prompt && (
+        <TextPane {...acts} prompt={reading.prompt} fills={view.fills.get(reading.prompt.id) ?? NONE} terms={terms} width={width} at={text}
+          said={reading.prompt.id === saidOne} onHome={narrowed(view) ? acts.onHome : null} onCopy={() => copy(reading.prompt!)}
+          onFill={(raw, to) => store.fill(reading.prompt!.id, raw, to)} onUnfill={() => store.unfill(reading.prompt!.id)} onRead={onRead} />
+      )}
+      {reading?.bundle && (
+        <BundlePane bundle={reading.bundle} spread={reading.spread !== undefined} width={width} at={text} onItem={acts.onItem} onMore={acts.onBundle}
+          onTurn={calls.tap} onPick={pick} onRead={onRead} />
       )}
     </div>
   );
-}
-
-interface NameProps {
-  row: string;
-  prompt: Prompt;
-  terms: readonly string[];
-  /** 正读着它 */
-  on: boolean;
-  said: boolean;
-  onCopy(prompt: Prompt): void;
-}
-
-/** 左边的一条题目。Tab 只停在正读着的那条上，在这一列里用 ↑ ↓ 换；鼠标点了不留焦点，不然空格就按到它了 */
-const Name = memo(function Name({ row, prompt, terms, on, said, onCopy }: NameProps) {
-  return (
-    <button type="button" className="prompt-name" data-row={row} data-prompt={prompt.id} data-on={on || undefined} data-said={said || undefined}
-      aria-current={on || undefined} tabIndex={on ? 0 : -1} onMouseDown={(event) => event.preventDefault()} onClick={() => onCopy(prompt)}>
-      <span>
-        <Hits text={prompt.title} terms={terms} />
-        {on && (
-          <span className="prompt-name-copy">
-            <Copied said={said} />
-          </span>
-        )}
-      </span>
-    </button>
-  );
-});
-
-/** 正读着哪条：正要去的（点了侧栏的一组、提示条上的「查看」）先算；没定过的、换了搜的以后读头一条；原来那条没有了的，读顶上来的那条 */
-function useReading({ store, view: { open, aim } }: Prompts, shelves: readonly Shelf[]) {
-  const order = useMemo(() => shelves.flatMap((one) => one.prompts), [shelves]), was = useRef(0);
-  const inShelf = (key: Shelf['key']) => (key === null ? undefined : shelves.find((one) => one.key === key)?.prompts[0]?.id);
-  const want = (aim && ('prompt' in aim ? aim.prompt : inShelf(aim.shelf))) ?? open, found = order.findIndex((one) => one.id === want);
-  const at = found >= 0 ? found : want === null ? 0 : Math.min(was.current, order.length - 1), reading = order[at] ?? null;
-  useEffect(() => {
-    was.current = at;
-    if (reading && reading.id !== open) store.set({ open: reading.id });
-  });
-  return { order, at, reading };
 }

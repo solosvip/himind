@@ -13,7 +13,9 @@ import type { PanelState } from './Wall';
 import './unfold.css';
 
 /** 对展开着的这一条能做的 */
-export interface UnfoldActs extends PromptActs {
+export interface UnfoldActs extends Omit<PromptActs, 'onHome'> {
+  /** 去它在的那个合集；搜着、筛着时才有 */
+  onHome: PromptActs['onHome'] | null;
   onFill(prompt: Prompt, raw: string, to: string): void;
   onUnfill(prompt: Prompt): void;
   onClose(): void;

@@ -1,11 +1,11 @@
-// 对一条提示词能做的都在这里接上：复制、标星、打开原收藏、放回、删除，和它的菜单（promptMenu：右键、「更多」是同一份）。
+// 对一条提示词、一个合集能做的都在这里接上：复制、标星、打开原收藏、放回、删除，和它的菜单（promptMenu：右键、「更多」是同一份）。
 // 改名、新建分类的小面板：在墙上点右键的贴着那一格，展开着的、文字那一类右边那一栏的贴着「更多」。
 // 一直是同一份：墙上几百格都拿着它，换一份就全要重画。
 import { useMemo, useRef } from 'react';
 import { MAX_NAME, MAX_PROMPT_TITLE, type Prompt, type WindowShell } from '../../bridge';
 import { openMenu, openNamePanel, showToast, useContextMenu, type MenuAnchor } from '../../parts';
-import { filledText, gatherAgain, promptChanges, type PromptChanges, type Prompts } from '../../prompts';
-import { promptMenu } from './promptMenu';
+import { bundleOf, filledText, gatherAgain, isBundle, promptChanges, type Bundle, type PromptChanges, type Prompts, type Shelf } from '../../prompts';
+import { bundleMenu, promptMenu } from './promptMenu';
 
 export interface PromptActs {
   onCopy(prompt: Prompt): void;
@@ -14,6 +14,10 @@ export interface PromptActs {
   onItem(prompt: Prompt): void;
   /** 「更多」 */
   onMore(prompt: Prompt, at: HTMLElement): void;
+  /** 合集的「更多」 */
+  onBundle(bundle: Bundle, at: HTMLElement): void;
+  /** 去它在的那个合集：搜的、筛的放开。文字那一类照旧读着它，墙上的只摊开合集；合集已经散了的，去这一条 */
+  onHome(prompt: Prompt): void;
   onPutBack(prompt: Prompt): void;
   /** 移到废纸篓；在里面的是彻底删除 */
   onRemove(prompt: Prompt): void;
@@ -22,8 +26,12 @@ export interface PromptActs {
 export interface PromptActsInput {
   shell: WindowShell;
   prompts: Prompts;
+  /** 眼前这一类怎么分的组 */
+  shelves: readonly Shelf[];
   /** 展开着的收起来，收完了回话 */
   fold(id: number): Promise<void>;
+  /** 摊开、收起一个合集，走完了回话 */
+  turn(bundle: string, on: boolean): Promise<void>;
   onItem(prompt: Prompt): void;
   openTab(tab: string): void;
 }
@@ -55,11 +63,20 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
       if (!done.ok) showToast(done.reason === 'offline' ? '无法连接后台，无法在访达中显示' : `无法在访达中显示：${done.message}`, { icon: 'alert' });
     };
 
+    const again = ({ item }: Prompt) => item !== null && void gatherAgain(shell, item, () => latest.current.openTab('AI 功能'));
+
     const acts: PromptActs = {
       onCopy: (prompt) => shell.copyText(filledText(prompt, store.get().fills.get(prompt.id))),
       onStar: (prompt) => void changes.star(prompt),
       onItem: (prompt) => latest.current.onItem(prompt),
       onMore: (prompt, at) => open(prompt, at, at, 'end'),
+      onBundle: (bundle, at) => openBundle(bundle, at, 'end'),
+      onHome(prompt) {
+        const { kind, id } = prompt, key = bundleOf(prompt), its = data.get().prompts.filter((one) => bundleOf(one) === key);
+        const home = its.length > 1 ? key : null;
+        if (home && kind !== 'text') store.toBundle(kind, home);
+        else store.show(kind, id, home);
+      },
       onPutBack: (prompt) => void changes.putBack(prompt),
       onRemove: (prompt) => void changes.remove(prompt),
     };
@@ -76,24 +93,36 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
         moveToNew: () => moveToNew(prompt, at, align),
         origin: () => acts.onItem(prompt),
         reveal: () => void reveal(prompt),
-        again: () => prompt.item !== null && void gatherAgain(shell, prompt.item, () => latest.current.openTab('AI 功能')),
+        again: () => again(prompt),
         remove: () => acts.onRemove(prompt),
         putBack: () => acts.onPutBack(prompt),
       }), { align, target });
 
-    /** 点在哪一条上：写着 data-prompt 的那一格、那一块 */
-    const spotOf = (target: Element) => {
-      const spot = target.closest<HTMLElement>('[data-prompt]'), id = Number(spot?.dataset.prompt), { prompts, trash } = data.get();
-      const prompt = [...prompts, ...trash].find((one) => one.id === id);
-      return spot && prompt ? { spot, prompt } : null;
+    const openBundle = (bundle: Bundle, from: MenuAnchor, align: 'start' | 'end', target?: HTMLElement) => {
+      const { key, prompts: [first] } = bundle, spread = store.get().spread.includes(key), turn = (on: boolean) => latest.current.turn(key, on);
+      openMenu(from, bundleMenu(bundle, spread, {
+        turn: () => void turn(!spread),
+        origin: () => acts.onItem(first!),
+        again: () => again(first!),
+        // 摊开着的先收起来，看得见它是从哪一格拿走的
+        remove: () => void turn(false).then(() => changes.removeBundle(bundle)),
+      }), { align, target });
     };
-    return { changes, acts, open, spotOf };
+
+    /** 点在哪一条、哪个合集上：写着 data-prompt、data-bundle 的那一格、那一块 */
+    const spotOf = (target: Element) => {
+      const spot = target.closest<HTMLElement>('[data-prompt], [data-bundle]'), id = Number(spot?.dataset.prompt), { prompts, trash } = data.get();
+      const prompt = [...prompts, ...trash].find((one) => one.id === id);
+      const bundle = latest.current.shelves.flatMap((one) => one.cells).filter(isBundle).find((one) => one.key === spot?.dataset.bundle);
+      return spot && (prompt || bundle) ? { spot, prompt, bundle } : null;
+    };
+    return { changes, acts, open, openBundle, spotOf };
   }, [shell, data, store]);
 
   const context = useContextMenu((point, _extra, target) => {
-    const { spot, prompt } = made.spotOf(target)!, more = spot.querySelector<HTMLElement>('[data-prompt-more]');
-    if (more) made.open(prompt, point, more, 'end');
-    else made.open(prompt, point, spot, 'start', spot);
+    const { spot, prompt, bundle } = made.spotOf(target)!, more = spot.querySelector<HTMLElement>('[data-prompt-more]');
+    if (prompt) made.open(prompt, point, more ?? spot, more ? 'end' : 'start', more ? undefined : spot);
+    else made.openBundle(bundle!, point, more ? 'end' : 'start', more ? undefined : spot);
   }, (target) => made.spotOf(target) !== null);
   return { acts: made.acts, changes: made.changes, context };
 }

@@ -16,7 +16,7 @@ const FOOD = category(1, 'image', '食物'), POSTER = category(2, 'image', '海�
 const prompt = (id: number, over: Partial<Prompt> = {}): Prompt => ({
   id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '', handle: null, url: '', published: null,
-  saved: new Date(Date.UTC(2026, 11, 28, 2, id)), starred: false, heard: null, trashed: null, ...over,
+  saved: new Date(Date.UTC(2026, 11, 28, 2, id)), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
 
 /** 假的外框：每样都回一个撤销编号；no 里写着的那几样不成。sent 是叫过什么 */
