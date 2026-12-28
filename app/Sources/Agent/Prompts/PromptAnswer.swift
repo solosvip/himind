@@ -233,7 +233,7 @@ private struct Check {
             let words = Self.words(one["start"]), written = (from: Self.seconds(one["from"]) ?? -1, to: Self.seconds(one["to"]) ?? -1)
             // 「第1段 0-15 秒」里面又分「0-3 秒」：外面那层不要
             if let last = beats.last, written.from + base == last.from, written.to + base < last.to { beats.removeLast() }
-            if written.from == 0, let last = beats.last { base = last.to }
+            if written.from == 0, beats.first?.from == 0, let last = beats.last { base = last.to }
             let from = written.from + base, to = written.to + base
             guard written.from >= 0, to > from, from >= beats.last?.from ?? 0, to > beats.last?.to ?? 0 else {
                 troubles.append("第 \(index + 1) 个时间段的秒数没有接着往后走")

@@ -24,7 +24,7 @@ click_here() { ab mouse down >/dev/null; ab mouse up >/dev/null; }
 # 只留搜得到的那一条，点开它
 only() {
   ab eval "$P.seek('$1')" >/dev/null
-  expect "只剩「$1」这一条（检查自己的准备）" "$P.still() && $P.cells().length === 1"
+  expect "只剩「$1」这一条（检查自己的准备）" "$P.still() && $P.cells().length === 1 && !!$P.film($2)"
   ab eval "$P.openFilm($2)" >/dev/null
 }
 

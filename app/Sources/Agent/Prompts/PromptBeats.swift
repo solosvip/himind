@@ -21,7 +21,7 @@ enum PromptBeats {
 
     static func read(_ text: String) -> [Beat] {
         let found = matches("^(?:[ \\t\\-•#>]|\\*\\s)*(\(label)\(range)(\(unit))?)(?![\\da-z]|[.:]\\d)", in: text)
-            + matches("(?<![\\d.:])([（(\\[【]?\(range)(秒|(?:\(unit))(?=\\s*[:：)）\\]】]))", in: text)
+            + matches("(?<![\\d.:])([（(\\[【]?\(range)(秒|(?:\(unit))(?=\\s*[:：)）\\]】])))", in: text)
         var beats: [Beat] = []
         for beat in found.sorted(by: { ($0.at, -$0.to) < ($1.at, -$1.to) }) where beat.to > beat.from {
             // 「第1段（0-15秒）」里面又分「0-3秒」：外面那层不要
