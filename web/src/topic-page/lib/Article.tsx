@@ -9,6 +9,7 @@ import { From } from './From';
 import { History } from './History';
 import { entriesOf, HEADS } from './outline';
 import { blockOf, chunkOf, type Chosen, type Part, type TopicPlan } from './plan';
+import { withDates } from './prose';
 import type { Picking } from './Say';
 import { TitleInput } from './TitleInput';
 import { Twig } from './Twig';
@@ -111,7 +112,7 @@ export function Article(props: ArticleProps) {
           <Words text={topic.name} />
         </h1>
       )}
-      <p className="tp-gist">{topic.line ?? (topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。')}</p>
+      <p className="tp-gist">{topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'}</p>
       <Twig topic={topic} plan={plan} picked={picking.picked} onGo={onGo} />
       {below}
       {plan.wrong.length > 0 && (

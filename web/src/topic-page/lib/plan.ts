@@ -42,7 +42,7 @@ export interface Chosen {
   spot: string | null;
 }
 
-/** 这两个名字的方面排法不一样，后台写的时候也认它们（app/Sources/Agent/Settle/WriteQuestion.swift） */
+/** 这两个名字的一节排法不一样。里头装着说法的，是碰巧叫这个名字的一面，照平常的排 */
 const USES: Record<string, Section['use']> = { 要点: 'points', 有争议: 'clashes' };
 const PLACE = { points: 0, clashes: 2 } as const;
 
@@ -58,7 +58,7 @@ export const saidIn = (part: Part): string[] => [...part.blocks.flatMap(cited), 
 
 export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>): TopicPlan {
   const byId = new Map(topic.claims.map((claim) => [claim.id, claim]));
-  const names = new Map(topic.facets.map((facet) => [facet.id, facet.name]));
+  const names = new Map(topic.facets.map((facet) => [facet.id, facet.name])), filled = new Set(topic.claims.map((claim) => claim.facet));
   const texts = topic.paragraphs.map((paragraph) => ({ paragraph, blocks: readBlocks(paragraph.text) }));
   const inBody = new Set(texts.flatMap((one) => one.blocks.flatMap(cited)));
   const wrong = topic.claims.filter((claim) => claim.mark === 'wrong');
@@ -83,7 +83,7 @@ export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>
       last.parts.push(part);
       continue;
     }
-    const name = facet ? (names.get(facet) ?? null) : null, use = USES[name ?? ''] ?? null;
+    const name = facet ? (names.get(facet) ?? null) : null, use = facet && filled.has(facet) ? null : (USES[name ?? ''] ?? null);
     sections.push({ facet, name: use === 'points' ? null : name, use, parts: [part] });
   }
   const place = ({ use }: Section) => (use ? PLACE[use] : 1);

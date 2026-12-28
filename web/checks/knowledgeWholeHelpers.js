@@ -100,5 +100,42 @@ window.__whole = (() => {
     await frames(3);
     return q('.tp-proof').previousElementSibling === el.closest('.tp-table, .tp-clash, .tp-code');
   };
-  return { q, all, box, near, frames, tap, bars, ranks, twig, jump, go, roll, under };
+  /** 能复制的几段：字不钻到叶子和「复制」底下，开关、文件名不从中间断开，按钮和头一行齐 */
+  const codes = () => all('.tp-code').flatMap((one, i) => {
+    const text = document.createRange(), middle = (at) => (at.top + at.bottom) / 2, button = box(q('.button', one));
+    text.selectNodeContents(q('pre', one));
+    const lines = [...text.getClientRects()].filter((line) => line.width > 0), free = box(q(':scope > span', one)).left;
+    return [
+      lines.some((line) => line.right > free && middle(line) < button.bottom) && '有字压在「复制」底下',
+      all('pre span', one).some((part) => part.getClientRects().length > 1) && '有个开关从中间断开了',
+      !near(middle(lines[0]), middle(button), 1) && `按钮比头一行低 ${middle(button) - middle(lines[0])}`,
+    ].filter(Boolean).map((wrong) => `第 ${i + 1} 段${wrong}`);
+  }).join('；') || true;
+  /** 一行来源的名字写得很长：名字截断，日子还是整个的一行 */
+  const longName = (at) => {
+    const name = q(`${at} > span:not(.icon)`), day = q(`${at} time`), was = name.firstChild.data, tall = box(day).height;
+    name.firstChild.data = '名字很长的一处来源'.repeat(6);
+    const same = near(box(day).height, tall, 0.5) && box(day).right <= box(q('.tp-proof')).right + 1;
+    name.firstChild.data = was;
+    return same;
+  };
+  /** 要点换成这几句大字：排成几格一行、最多占几行；一格一行的，小字对不对得齐。折了行的点中它，每一行的字都还在（没被裁掉） */
+  const bigs = async (...words) => {
+    const cells = all('.tp-cells .tp-cell'), held = cells.map((one) => q('.tp-held', one)), was = held.map((one) => one.firstChild.data);
+    const write = async (says, width) => {
+      says.forEach((say, i) => { held[i].firstChild.data = say; });
+      q('.tp-art').style.width = width; // 宽窄一变就重新量
+      await frames(4);
+    };
+    await write(words, '539px');
+    const each = new Set(cells.map((one) => box(one).left)).size, lines = held.map((one) => one.getClientRects().length), tall = Math.max(...lines);
+    const long = held[lines.indexOf(tall)];
+    long.click();
+    await frames(3);
+    const gone = [...long.getClientRects()].some((at) => document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2) !== long);
+    const even = new Set(cells.map((one) => box(q(':scope > span', one)).left)).size === 1;
+    await write(was, '');
+    return `一行 ${each} 格，字占 ${tall} 行${gone ? '，有一行不见了' : ''}${each === 1 ? (even ? '，对齐' : '，小字没对齐') : ''}`;
+  };
+  return { q, all, box, near, frames, tap, bars, ranks, twig, jump, go, roll, under, codes, longName, bigs };
 })();

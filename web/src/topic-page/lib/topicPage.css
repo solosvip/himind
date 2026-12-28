@@ -61,7 +61,7 @@ button.tp-from { cursor: pointer; }
 button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-from .icon { justify-self: center; color: var(--c-icon); }
 .tp-from > span:not(.icon) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tp-from time { font: var(--type-micro); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.tp-from time { font: var(--type-micro); font-variant-numeric: tabular-nums; color: var(--c-text-2); white-space: nowrap; }
 .tp-from[data-gone] { color: var(--c-text-2); }
 
 /* ————— 中间：正文 ————— */
@@ -110,8 +110,6 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 :is(.tp-from, .tp-toc button, .tp-listed button, .tp-go, .tp-undo, .tp-mkb).part-focus:focus-visible { outline-offset: var(--sp-2); }
 .tp-wrong button.part-focus:focus-visible { outline-offset: var(--sp-4); }
 .tp-link { text-decoration: underline; text-underline-offset: 4px; }
-/* 写在句子里的长网址填满这一行再换，不然两端对齐会把前面几个字拉散 */
-.tp-link[data-bare] { word-break: break-all; }
 .tp-mark { flex: none; width: var(--kb-mark); height: var(--kb-mark); color: var(--c-kb-mark-weak); }
 .tp-mark[data-mark='confirmed'] { color: var(--c-kb-mark-ok); }
 .tp-mark[data-mark='disputed'], .tp-mark[data-mark='wrong'] { color: var(--c-kb-red); }
