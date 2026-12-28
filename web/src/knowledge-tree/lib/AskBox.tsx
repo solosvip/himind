@@ -1,5 +1,5 @@
 // 知识库每一页底下那个框：打一句话，回车或点圆按钮在整个知识库里找，去找到的那一页。在哪一页找都到那里，退得回来；再搜一句也记一步。
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { Icon } from '../../icons';
 import { kbPage, navGo } from '../../nav';
 import { isComposing } from '../../parts';
@@ -38,11 +38,16 @@ export interface AskBoxProps {
   q?: string;
   /** 字没改又按了回车：再找一回 */
   onAgain?(): void;
+  /** 一开始框里有什么字 */
+  draft?: string;
+  /** 焦点离开了框，带着打了一半的字；escape 是按 Esc 走的 */
+  onLeave?(text: string, by: 'escape' | 'away'): void;
 }
 
-export function AskBox({ cx, stone, hint = '在知识库中搜索', q = '', onAgain }: AskBoxProps) {
-  const [text, setText] = useState(q);
+export function AskBox({ cx, stone, hint = '在知识库中搜索', q = '', onAgain, draft, onLeave }: AskBoxProps) {
+  const [text, setText] = useState(draft ?? q);
   const input = useRef<HTMLInputElement>(null);
+  const escaped = useRef(false);
   // 刚搜过来的：换了一页，焦点接着在框里，光标在字后面
   useLayoutEffect(() => {
     if (!justAsked(q)) return;
@@ -63,11 +68,27 @@ export function AskBox({ cx, stone, hint = '在知识库中搜索', q = '', onAg
   const leave = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Escape' || isComposing(event.nativeEvent)) return;
     event.preventDefault();
+    escaped.current = true;
     event.currentTarget.blur();
+  };
+  const left = () => {
+    // 切到别的窗口去了：焦点还算在框里
+    if (document.activeElement === input.current) return;
+    onLeave?.(text, escaped.current ? 'escape' : 'away');
+    escaped.current = false;
+  };
+  // 按在框里别处，焦点不离开打字的地方：Mac 上点按钮它不拿焦点，框会先收走，那一下就落空了
+  const hold = (event: MouseEvent) => {
+    if (event.target !== input.current) event.preventDefault();
   };
 
   return (
-    <form className="kt-ask" style={{ left: cx - stone.half, top: stone.top, width: stone.half * 2, height: stone.height }} onSubmit={submit}>
+    <form
+      className="kt-ask"
+      style={{ left: cx - stone.half, top: stone.top, width: stone.half * 2, height: stone.height }}
+      onSubmit={submit}
+      onMouseDown={hold}
+    >
       <Icon name="search" size="md" />
       <input
         ref={input}
@@ -80,6 +101,7 @@ export function AskBox({ cx, stone, hint = '在知识库中搜索', q = '', onAg
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={leave}
+        onBlur={left}
       />
       {/* 在框里按回车是同一件事：Tab 不停在它上面，直接到结果 */}
       <button type="submit" className="part-focus" aria-label="搜索" tabIndex={-1} disabled={!text.trim()}>

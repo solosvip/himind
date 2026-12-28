@@ -103,3 +103,14 @@ to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-proof
 fits 齐全的主题 eachClaim
 no_page_errors "知识库：几样东西齐全的主题页的字和线"
 fi
+
+if section 9 按存入顺序看; then
+to_kb '&kbpage=whole' knowledgeTextHelpers.js
+to_page .kt-trunk '.kt-limb .kt-row'
+to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-dock
+to_page '.tp-dock-row button:nth-child(3)' .tp-step
+fits 按存入顺序看-第3条
+ab eval "document.querySelector('.tp-dock-row button:nth-child(5)').click()" >/dev/null
+fits 按存入顺序看-查证
+no_page_errors "知识库：按存入顺序看的字和线"
+fi

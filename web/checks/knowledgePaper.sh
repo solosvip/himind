@@ -108,3 +108,18 @@ for name at in 几格 '.tp-cells .tp-cell' 表 '.tp-table:not([data-rank]) .tp-t
 done
 no_page_errors "知识库：几样东西齐全的主题页在每种纸上"
 fi
+
+if section 5 按存入顺序看; then
+on_papers '&kbpage=whole'
+to_page .kt-trunk '.kt-limb .kt-row'
+to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-dock
+# 第 2 条：新的、重合的、有争议的都有；查证：改正、补充、证实都有
+to_page '.tp-dock-row button:nth-child(2)' .tp-step
+clear_on_paper 按存入顺序看-第2条
+ab eval "document.querySelector('.tp-dock-row button:nth-child(5)').click()" >/dev/null
+# 右边那一栏、页上新露出来的是淡进来的：淡完再量
+expect "走到查证（检查自己的准备）" "document.querySelector('.tp-step header').textContent.startsWith('查证')
+  && !document.getAnimations().some((one) => one.playState === 'running' && one.effect.getTiming().iterations !== Infinity)"
+clear_on_paper 按存入顺序看-查证
+no_page_errors "知识库：按存入顺序看，在每种纸上"
+fi

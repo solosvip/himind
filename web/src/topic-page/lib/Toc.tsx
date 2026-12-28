@@ -10,7 +10,14 @@ const LINE = 190;
 
 const headIn = (view: Element, key: string) => view.querySelector(`.tp-art [data-head="${key}"]`);
 
-export function Toc({ heads, scroller }: { heads: readonly Head[]; scroller: RefObject<HTMLElement | null> }) {
+interface TocProps {
+  heads: readonly Head[];
+  /** 一步步看时，这一步动到了哪几节：名字后面一个绿点 */
+  lit?: ReadonlySet<string> | null;
+  scroller: RefObject<HTMLElement | null>;
+}
+
+export function Toc({ heads, lit = null, scroller }: TocProps) {
   const [here, setHere] = useState<string | null>(null);
   const box = useRef<HTMLElement>(null);
   /** 点了目录正滑过去：路上、停下来都亮点的那一节。最后几节够不到那条线，照滚到哪算会亮成别的 */
@@ -63,7 +70,7 @@ export function Toc({ heads, scroller }: { heads: readonly Head[]; scroller: Ref
       <ol>
         {heads.map(({ key, name }) => (
           <li key={key}>
-            <button type="button" className="part-focus" aria-current={here === key || undefined} onClick={() => go(key)}>
+            <button type="button" className="part-focus" aria-current={here === key || undefined} data-lit={lit?.has(key) || undefined} onClick={() => go(key)}>
               {name}
             </button>
           </li>

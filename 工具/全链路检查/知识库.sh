@@ -1,5 +1,6 @@
 # 全链路检查的一段（知识库第 08 张工单）：头一次用知识库的人从头走到尾。空着的那一页指路去选模型 → 一条收藏存到知识库、拆出一条知识点 →
-# 待归类里点头加一根主干，自己归上去、树上长一处、正文写好 → 从正文的一句进条目、从条目的原话回到收藏里那一句 → 第二条写进同一篇 → 看头一条的原文哪句能信 → 一回一回撤回，树又空了。
+# 待归类里点头加一根主干，自己归上去、树上长一处、正文写好 → 从正文的一句进条目、从条目的原话回到收藏里那一句 → 第二条写进同一篇 → 按存入顺序看 →
+# 看头一条的原文哪句能信 → 一回一回撤回，树又空了。
 # 收藏是编的，模型是本机的假 AI 服务（怎么答在 假知识库模型.py）。只加主干不算正改着主题，归好接着就写，这里等得到；撤回以后要歇两分钟才再写，那一段由后台的检查管。
 # 跑检查.sh 拼进来跑（source），接在 AI模型.sh 后面（设置开着、加好了一个模型），用它留下的 $model_id 和 小工具.sh 的 save、ev、check、expect、$rows、$author、$library、$work。
 
@@ -93,6 +94,14 @@ expect "第二条自己归进同一个主题：「最近更新」头一回说的
 expect "两回，都是同一个主题" "[...document.querySelectorAll('.kb-feed > li:not([data-undone])')].length >= 2"
 tap ".kb-feed > li[data-on] ul button" 手冲发酸怎么调
 expect "点它：第二条写进了同一篇，头一条那句还在（防：归进去了，正文还是旧的）" "$wrote('水温先提到 93') && $wrote('豆子再磨细')"
+
+# —— 按存入顺序看：先存的那条在前
+ev "document.querySelector('.tp-dock-row button').click(); true" >/dev/null
+expect "两条收藏以后，底下能按存入顺序看：第 1 条是先存的那条，后存的那句还没来（防：真的存入先后没传到网页，先后反着排）" \
+  "document.querySelectorAll('.tp-dock-row button').length === 3 && document.querySelector('.tp-step header b')?.textContent === '第 1 条'
+    && document.querySelector('.tp-step .tp-from')?.textContent.includes('e2e_brew') === true && $wrote('水温先提到 93') && !$wrote('豆子再磨细')"
+ev "[...document.querySelectorAll('.tp-dock-row button')].at(-1).click(); true" >/dev/null
+expect "点「整页」：两句都回来了" "!document.querySelector('.tp-step') && $wrote('水温先提到 93') && $wrote('豆子再磨细')"
 
 # —— 从主题看一条收藏的原文哪句能信，再去那条收藏
 tap "[data-src] button.tp-from" e2e_brew

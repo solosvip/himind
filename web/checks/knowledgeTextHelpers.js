@@ -4,8 +4,10 @@ window.__text = (() => {
   const q = (selector, root = document) => root.querySelector(selector);
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
   const SEEN = { opacityProperty: true, visibilityProperty: true };
+  /** 底下浮着的那一条：提问框，或者按存入顺序看的那一条 */
+  const FOOT = '.kt-ask, .tp-dock';
   /** 自己带底、浮在页面上面的几层：页面上的字从它后面过，不算压着 */
-  const LAYERS = '.tb, .kt-ask, .kt-peek, .toast, .kb-full > header';
+  const LAYERS = `.tb, ${FOOT}, .kt-peek, .toast, .kb-full > header`;
   /** 能滚的几处 */
   const ROLLS = '.tp-scroll, .kb-lib-scroll, .kt-scroll, .kb-rc-side, .kb-fd-side, .scroller';
   /** 后台没开时顶上多一行字，这两处滚动区顶上有一截是淡没了的，高 --kb-lid（app 的 offlineNote.css） */
@@ -105,7 +107,7 @@ window.__text = (() => {
   /** 底下不淡出的页（知识树、最近更新），字不能躲在提问框后面；没往下滚的时候，也不能躲在工具栏的标题和按钮后面 */
   const hidden = (list) => {
     const boxes = (css) => all(css, page()).filter((el) => el.checkVisibility(SEEN)).map((el) => el.getBoundingClientRect());
-    const asks = boxes('.kt-ask');
+    const asks = boxes(FOOT);
     const bar = [...boxes('.tb .capsule, .tb .segmented, .tb .search-field'), ...list.filter((one) => one.layer?.matches('.tb')).map((one) => one.ink)];
     const under = (one, over) => over.some((box) => solid(meet(one.seen, box)));
     return list.filter((one) => !one.layer && one.seen).flatMap((one) => [
@@ -170,7 +172,7 @@ window.__text = (() => {
   const places = () => {
     const at = (said, r) => `「${said}」在 ${[r.left, r.top].map((v) => Math.round(v * 10) / 10).join(' ')}`;
     const text = words(page()).filter((one) => !one.el.closest('.app-offline')).map((one) => at(one.said, one.raw));
-    return [...all('.kt-ask').map((el) => at('提问框', el.getBoundingClientRect())), ...text];
+    return [...all(FOOT).map((el) => at('提问框', el.getBoundingClientRect())), ...text];
   };
   /** 两回之间挪了地方的 */
   const moved = (was, now) => was.filter((one) => !now.includes(one)).map((one, i) => `${one}，后来${now.filter((at) => !was.includes(at))[i] ?? '没了'}`);
@@ -236,7 +238,7 @@ window.__text = (() => {
       await settled();
     };
     // 知识树在很矮的窗口里要往下滚才看得到提问框，那不算
-    const whole = () => ((ask) => !!ask && ask.top >= 0 && ask.bottom <= innerHeight)(q('.kt-ask')?.getBoundingClientRect());
+    const whole = () => ((ask) => !!ask && ask.top >= 0 && ask.bottom <= innerHeight)(q(FOOT)?.getBoundingClientRect());
     const round = async (how, name) => {
       await settled();
       const [before, shown] = [places(), whole()];

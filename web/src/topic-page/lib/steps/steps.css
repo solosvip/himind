@@ -1,0 +1,101 @@
+/* 主题页按存入顺序一步步看：底下那一条、右边「这一步带来了什么」、正文里动到的那几句。 */
+
+/* ————— 底下那一条：和知识库别的页底下那个框一样高、离底边一样远 ————— */
+.tp-dock {
+  position: absolute; bottom: var(--kb-s22); display: flex; gap: var(--sp-8); align-items: center; width: max-content;
+  font: var(--type-ui); white-space: nowrap;
+}
+.tp-dock-bar, .tp-dock .tp-dock-find {
+  height: calc(var(--h-kb-go) + var(--sp-8)); border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-float);
+}
+.tp-dock-bar { display: flex; align-items: center; box-sizing: border-box; padding: 0 var(--sp-6) 0 var(--sp-4); }
+.tp-dock button {
+  position: relative; display: grid; flex: none; place-items: center; height: var(--sp-32); margin: 0; padding: 0 var(--sp-12); border: 0;
+  border-radius: var(--r-full); background: none; appearance: none; font: inherit; color: var(--c-text-2); cursor: pointer;
+}
+/* 点得着的地方和这一条一样高 */
+.tp-dock button::after { content: ""; position: absolute; inset: calc(-1 * var(--sp-6)) 0; }
+.tp-dock button[data-num] { width: var(--sp-32); padding: 0; font-variant-numeric: tabular-nums; }
+.tp-dock button:enabled:hover { background: var(--c-hover); color: var(--c-text); }
+.tp-dock button:disabled { color: var(--c-text-3); cursor: default; }
+.tp-dock .tp-dock-play { width: var(--h-kb-go); height: var(--h-kb-go); padding: 0; background: var(--c-kb-leaf-4); color: var(--c-kb-ink); }
+.tp-dock .tp-dock-play:enabled:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-kb-leaf-4); color: var(--c-kb-ink); }
+.tp-dock .tp-dock-play:disabled { background: var(--c-fill); }
+.tp-dock [data-play='off'] .icon { translate: 1px; } /* 三角形往右一点才显得居中 */
+.tp-dock .tp-dock-find { width: calc(var(--h-kb-go) + var(--sp-8)); padding: 0; }
+.tp-dock .tp-dock-find:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-block); }
+.tp-dock-name { margin: 0 var(--sp-12); color: var(--c-text); }
+.tp-dock-row, .tp-dock-turn { display: flex; gap: var(--sp-2); align-items: center; }
+/* 停在哪一步：收藏和查证是绿的，整页是灰的 */
+.tp-dock-row button[aria-checked='true'] { background: var(--c-kb-mark); font-weight: 600; color: var(--c-kb-green-text); }
+.tp-dock-row button:last-child[aria-checked='true'], .tp-dock-turn button[aria-pressed='true'] {
+  background: var(--c-select); font-weight: 600; color: var(--c-text);
+}
+.tp-dock-turn > span { min-width: 5em; font-variant-numeric: tabular-nums; color: var(--c-text); text-align: center; }
+/* 摆哪种由 Dock.tsx 量了定 */
+.tp-dock:not([data-look~='name']) .tp-dock-name { display: none; }
+.tp-dock:not([data-look~='name']) .tp-dock-play { margin-right: var(--sp-6); }
+.tp-dock:not([data-look~='row']) .tp-dock-row, .tp-dock[data-look~='row'] .tp-dock-turn { display: none; }
+
+/* ————— 右边：滚的时候停在顶上，太长了自己上下滑，两头淡出 ————— */
+.tp .tp-lane { top: calc(var(--kb-page-top) - var(--pane-top)); bottom: var(--kb-page-foot); }
+.tp-lane .tp-step {
+  position: sticky; top: calc(var(--kb-page-top) - var(--pane-top) - var(--sp-16));
+  max-height: calc(100vh - var(--kb-page-top) - var(--kb-page-foot) + var(--sp-48));
+  box-sizing: border-box; margin: 0 calc(-1 * var(--sp-8)); padding: var(--sp-16) var(--sp-8) var(--sp-24); overflow-y: auto; scrollbar-width: none;
+  mask-image: linear-gradient(transparent, black var(--sp-16), black calc(100% - var(--sp-24)), transparent);
+}
+.tp-lane .tp-step header { margin-top: -3px; } /* 样式例外：和左边「来自几条收藏」那一行齐 */
+.tp-step .tp-entry { margin: var(--sp-8) 0 var(--sp-2); }
+.tp-step .tp-why { margin-top: var(--sp-6); text-wrap: balance; }
+.tp-step h4 { margin-bottom: var(--sp-4); }
+.tp-proof ul.tp-got { gap: 0; }
+.tp-got button {
+  display: grid; grid-template-columns: var(--kb-mark) minmax(0, 1fr) auto; gap: var(--kb-s7); align-items: baseline;
+  width: calc(100% + var(--sp-16)); margin: 0 calc(-1 * var(--sp-8)); padding: var(--sp-4) var(--sp-8); border: 0; border-radius: var(--r-row);
+  background: none; appearance: none; font: var(--type-kb-side); color: var(--c-text); text-align: left; cursor: pointer;
+}
+.tp-got button:hover { background: color-mix(in srgb, var(--c-kb-ink) 4.5%, transparent); }
+.tp-got .tp-mark { translate: 0 1.5px; }
+.tp-got span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tp-got small { font: var(--type-caption); color: var(--c-text-2); white-space: nowrap; }
+.tp[data-columns='1'] .tp-art > .tp-proof:has(> .tp-step) { margin: var(--sp-24) 0 0; }
+
+/* ————— 正文里：新来的、改正过的、补上的垫绿，对不上的垫红；早就有的只亮叶子旁那个数；查证以后站住了的，叶子底下垫一小块绿 ————— */
+.tp-say:is([data-fresh='new'], [data-fresh='clash']) {
+  background: var(--fresh); padding-block: 4px; border-radius: var(--kb-s5) 0 0 var(--kb-s5); text-decoration-color: transparent; /* 样式例外：和点中的那一句一样高 */
+}
+.tp-nb .tp-say:is([data-fresh='new'], [data-fresh='clash']) { border-radius: 0 var(--kb-s5) var(--kb-s5) 0; }
+[data-fresh='new'] { --fresh: var(--c-kb-mark); }
+[data-fresh='clash'] { --fresh: color-mix(in srgb, var(--c-kb-red) 9%, transparent); }
+.tp-held:is([data-fresh='new'], [data-fresh='clash']), .tp-mkb[data-claim]:is([data-fresh='new'], [data-fresh='clash']) {
+  background: var(--fresh); box-shadow: 0 0 0 3px var(--fresh);
+}
+.tp-tr:not(.tp-th):is([data-fresh='new'], [data-fresh='clash'])::before { background: var(--fresh); }
+.tp-tr:not(.tp-th) .tp-held[data-fresh] { background: none; box-shadow: none; }
+.tp-listed button:is([data-fresh='new'], [data-fresh='clash']) > span, .tp-wrong s:is([data-fresh='new'], [data-fresh='clash']) {
+  background: var(--fresh); border-radius: var(--r-xs);
+}
+.tp-mkb[data-fresh='again']:not([data-mark='disputed']) .tp-mark { color: var(--c-kb-silk-3); }
+.tp-mkb[data-fresh='again'] .tp-many {
+  margin-left: var(--sp-2); padding: 1.5px 3.5px; border-radius: var(--r-full); /* 样式例外：一个数的是圆的，和叶子一样大 */
+  background: var(--c-kb-leaf-4); font-weight: 600; color: var(--c-kb-ink);
+}
+/* 几格、表里：连叶子一起占的地方和平常一样宽，不把旁边挤得换行，也不碰到格和格之间那根虚线 */
+.tp-cell .tp-mkb[data-fresh='again']:last-child { margin: 0 calc(-1 * var(--kb-s5)) 0 var(--sp-4); }
+.tp-cell .tp-mkb[data-fresh='again']:last-child .tp-many { margin-left: var(--kb-leaf-gap); }
+.tp-tr .tp-mkb[data-fresh='again']:last-child { margin-right: calc(-1 * var(--sp-8)); }
+.tp-mkb[data-fresh='proved'] .tp-mark { background: var(--c-kb-mark); border-radius: 50%; box-shadow: 0 0 0 3px var(--c-kb-mark); color: var(--c-kb-silk-2); }
+.tp-twig button[data-fresh] .tp-mark[data-mark='confirmed'] { color: var(--c-kb-silk-3); }
+
+/* 左边目录：这一步动到的那几节 */
+.tp-toc button[data-lit]::after {
+  content: ""; display: inline-block; width: var(--kb-s5); height: var(--kb-s5); margin-left: var(--sp-6);
+  border-radius: 50%; background: var(--c-kb-silk-3); vertical-align: 2px;
+}
+
+/* 从右边点了一句，页上那一处亮一下 */
+[data-flash] { animation: tp-flash var(--dur-walk) ease-in-out; }
+.tp-tr[data-flash] { animation: none; }
+.tp-tr[data-flash]::before { animation: tp-flash var(--dur-walk) ease-in-out; }
+@keyframes tp-flash { 40% { background: color-mix(in srgb, var(--c-kb-silk-2) 45%, transparent); } }

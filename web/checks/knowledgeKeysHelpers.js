@@ -47,7 +47,7 @@ window.__keys = (() => {
     if (!box) return false;
     const [x, y] = [box.left + Math.min(box.width / 2, 60), box.top + Math.min(box.height / 2, 20)];
     const over = document.elementFromPoint(x, y);
-    if (!over || ['.kt-ask', '.tb', '.sb-foot'].some((one) => over.closest(one) && !el.closest(one))) return false;
+    if (!over || ['.kt-ask', '.tp-dock', '.tb', '.sb-foot'].some((one) => over.closest(one) && !el.closest(one))) return false;
     const scroller = el.closest('.tp-scroll, .kb-lib-scroll, .kt-limb .kt-scroll');
     return !scroller || y <= scroller.getBoundingClientRect().bottom - FADED;
   };

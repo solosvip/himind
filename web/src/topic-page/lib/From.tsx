@@ -11,12 +11,21 @@ export const reachable = (item: SourceItem) => item.state === 'here' && item.id 
 /** 这条收藏叫什么：作者，没有的写平台、标题 */
 export const nameOf = (item: SourceItem) => item.author || sourceById(item.source)?.name || item.title;
 
-export function From({ item, now, onOpen, always = false }: { item: SourceItem; now: Date; onOpen?(item: SourceItem): void; always?: boolean }) {
+interface FromProps {
+  item: SourceItem;
+  now: Date;
+  onOpen?(item: SourceItem): void;
+  always?: boolean;
+  /** 日子写在别处了 */
+  dated?: boolean;
+}
+
+export function From({ item, now, onOpen, always = false, dated = true }: FromProps) {
   const inside = (
     <>
       <Icon name={sourceById(item.source)?.icon ?? 'doc'} size="sm" />
       <span>{nameOf(item)}</span>
-      <time>{GONE[item.state] ?? dateText(new Date(item.savedAt), now)}</time>
+      <time>{GONE[item.state] ?? (dated && dateText(new Date(item.savedAt), now))}</time>
     </>
   );
   return onOpen && (always || reachable(item)) ? (

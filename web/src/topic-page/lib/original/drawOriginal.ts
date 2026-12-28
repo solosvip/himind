@@ -1,8 +1,7 @@
 // 看原文那一页排好以后量一遍再画：旁边的理由各排多高、从哪几个字牵过去；左边的线，这一条自己的接到纸头，查过的网页接到它撑着的那一句。
 import type { OriginalNote } from '../../../bridge';
-import { animate, reducedMotion, tokenMs, tokenText } from '../../../parts';
-import { EMPTY_SCENE, paint, tween, type Scene, type Tween } from '../../../strands';
-import { artLeftOf, HEAD, middle, SHORT, sourceRows, vineBox, vineInks, vinePen, type VineBox } from '../drawPage';
+import { animate, tokenMs, tokenText } from '../../../parts';
+import { artLeftOf, HEAD, middle, SHORT, sourceRows, vineBox, vineInks, type Drawn } from '../drawPage';
 import type { Sites } from '../sites';
 import { lineStart, wire } from '../thread';
 import { vineScene, type VineFacet } from '../vine';
@@ -70,11 +69,6 @@ interface Vined {
   picked: number | null;
 }
 
-export interface Drawn {
-  box: VineBox;
-  scene: Scene;
-}
-
 const WHOSE = 'whose';
 
 /** 量好左边那束线：平时亮着这一条自己的那根，点着一处就亮它翻过的几处；没翻过别处的不变 */
@@ -96,25 +90,8 @@ export function vineOf(page: HTMLElement, { item, notes, sites, picked }: Vined)
     facets: row.site ? facets.filter((one) => one.notes.some((note) => checked(note).includes(row.key))).map((one) => one.id) : row.key === item ? [WHOSE] : [],
   }));
   const asked = picked === null ? [] : checked(picked), at = asked.length ? facets.find((one) => one.notes.includes(picked!))?.id : WHOSE;
-  return { box: vineBox(page, rows, artLeft), scene: vineScene(reached, facets, artLeft, new Set(asked.length ? asked : [item]), at ?? null, vineInks()) };
-}
-
-export const paintVine = (canvas: HTMLCanvasElement, { box, scene }: Drawn) => paint(vinePen(canvas, box), scene);
-
-/** 线从来源一根根长到纸上；now 是现在该画成什么样，路上变了照新的接着长。交回半路停下用的 */
-export function growVine(canvas: HTMLCanvasElement, now: () => Drawn | null, done: () => void): () => void {
-  const lasts = tokenMs('--t-walk'), began = performance.now();
-  let made: { of: Drawn; tween: Tween } | null = null, frame = 0;
-  const step = (time: number) => {
-    const drawn = now(), t = Math.min(1, Math.max(0, time - began) / lasts);
-    if (!drawn || t >= 1) return done();
-    if (made?.of !== drawn) made = { of: drawn, tween: tween(EMPTY_SCENE, drawn.scene, { enter: 'grow' }) };
-    made.tween.draw(vinePen(canvas, drawn.box), t, window.devicePixelRatio || 1);
-    frame = requestAnimationFrame(step);
-  };
-  if (reducedMotion()) done();
-  else step(began);
-  return () => cancelAnimationFrame(frame);
+  const lit = new Set(asked.length ? asked : [item]);
+  return { box: vineBox(page, rows, artLeft), scene: vineScene(reached, facets, artLeft, lit, new Set(at ? [at] : []), vineInks()) };
 }
 
 /** 理由再多，这么久也都起步了（毫秒） */

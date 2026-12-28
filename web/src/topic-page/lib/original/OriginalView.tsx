@@ -7,6 +7,7 @@ import { navBeforeChange } from '../../../nav';
 import { dateText, dayDate } from '../../../shared';
 import { restAt } from '../aim';
 import { STANDINGS } from '../ClaimMark';
+import { growVine, paintVine, type Drawn } from '../drawPage';
 import { PageAsk } from '../PageAsk';
 import { withDates } from '../prose';
 import { sitesOf } from '../sites';
@@ -15,7 +16,7 @@ import { Sources } from '../Sources';
 import { Sprigs } from '../Twig';
 import { useColumns } from '../useColumns';
 import { Words } from '../Words';
-import { growVine, paintVine, placeReasons, settleIn, showInTables, vineOf, type Drawn, type Wire } from './drawOriginal';
+import { placeReasons, settleIn, showInTables, vineOf, type Wire } from './drawOriginal';
 import { checkedOn, rankEntries } from './heading';
 import { Reason } from './Reason';
 import { Sheet } from './Sheet';
@@ -156,7 +157,7 @@ export function OriginalView(props: OriginalViewProps) {
 
   const current = picked === null ? undefined : { id: notes[picked]!.claim, checked: notes[picked]!.checked };
   const turn = (key: string) => (key === item.key ? props.onBack() : onOpenOriginal(key));
-  const list = <Sources {...{ items, sites, onOpenUrl }} lit={new Set([item.key])} claim={current} now={today} onOpenOriginal={turn} />;
+  const list = <Sources {...{ items, sites, onOpenUrl }} lit={new Set([item.key, ...sites.of(current)])} claim={current} now={today} onOpenOriginal={turn} />;
   const groups = STANDINGS.map((mark) => ({ mark, leaves: notes.flatMap((note, i) => (note.mark === mark ? [{ id: String(i), text: note.text }] : [])) }));
   const day = checkedOn(notes), tail = notes.length ? [{ text: day ? `${dateText(dayDate(day), today)}查证` : '未查证' }] : [];
   const gist = head?.verdict ? head.why : head?.summary;
