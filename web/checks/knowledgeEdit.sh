@@ -166,4 +166,18 @@ for size in 1100x700 520x400; do
   ab press Escape >/dev/null
 done
 ab set viewport 1440 900 >/dev/null
+
+# 连着改两回名，撤回前一回
+open_topic
+for name in 闷蒸要多久 闷三十秒就够; do
+  ab eval "document.querySelector('.kb-pane .tb-right [aria-label=更多]').click()" >/dev/null
+  pick 改名
+  ab wait --fn "!!document.querySelector('.tp-title-input')" >/dev/null 2>&1 || true
+  ab keyboard type $name >/dev/null
+  ab press Enter >/dev/null
+  ab wait --fn "$title?.textContent === '$name'" >/dev/null 2>&1 || true
+done
+ab eval "document.querySelectorAll('.tp-history .tp-undo')[1].click()" >/dev/null
+expect "撤回前一回：后来又改过的名字不动，提示里说一句（防：印出一串编号，看不懂留了什么）" \
+  "$title.textContent === '闷三十秒就够' && [...document.querySelectorAll('.toast-message')].some((one) => one.textContent === '已撤回，之后改过的内容保持不变')"
 no_page_errors "知识库：主题页改内容"

@@ -1,27 +1,6 @@
 // 五种列表和条目页里用得到的几种写法。
 import type { EntryRow, Field } from '../../bridge';
 
-/** 要换成自己的那几处：【】〔〕和英文方括号 */
-const BLANK = /【[^】]*】|〔[^〕]*〕|\[[A-Za-z][^\]\n]{1,40}\]/g;
-
-export interface Piece {
-  text: string;
-  blank: boolean;
-}
-
-/** 把一段模板切开，要换的那几处单独成段（标出来） */
-export function blanks(text: string): Piece[] {
-  const out: Piece[] = [];
-  let from = 0;
-  for (const found of text.matchAll(BLANK)) {
-    if (found.index > from) out.push({ text: text.slice(from, found.index), blank: false });
-    out.push({ text: found[0], blank: true });
-    from = found.index + found[0].length;
-  }
-  if (from < text.length) out.push({ text: text.slice(from), blank: false });
-  return out;
-}
-
 /** 短栏里叫这个名字的那一栏写的什么 */
 export const field = (fields: readonly Field[], name: string): string | undefined => fields.find((one) => one.name === name)?.text;
 
@@ -69,9 +48,6 @@ export function savedRate(stats: { views: number | null; saves: number | null } 
 
 /** 网址前面那几个不用念的去掉，只留站名 */
 export const host = (url: string): string => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] ?? '';
-
-/** 格子左边那个首字：第一个汉字或字母（大写），开头的符号、引号跳过 */
-export const initial = (name: string): string => (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '·').toUpperCase();
 
 /** 标题照标点分成几段：折行落在标点后面，不把一个词劈成两半 */
 export const phrases = (text: string): string[] => text.split(/(?<=[，。：；？！、])/);

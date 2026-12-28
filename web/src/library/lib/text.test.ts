@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blanks, facts, filmOf, host, initial, phrases, savedRate, ticks } from './text';
-
-describe('要换的那几处', () => {
-  it('三种方括号都标出来，别的字原样（防复制的人看不出哪里要改）', () => {
-    const out = blanks('主角是【豆子名】，〔花色〕的猫，[herb name] in a pot, [1] 不算');
-    expect(out.filter((one) => one.blank).map((one) => one.text)).toEqual(['【豆子名】', '〔花色〕', '[herb name]']);
-    expect(out.map((one) => one.text).join('')).toBe('主角是【豆子名】，〔花色〕的猫，[herb name] in a pot, [1] 不算');
-  });
-});
+import { facts, filmOf, host, phrases, savedRate, ticks } from './text';
 
 describe('视频提示词那一行', () => {
   const row = (text: string, seconds?: number, cuts?: number[]) => ({
@@ -35,12 +27,6 @@ describe('数', () => {
   });
   it('网址只留站名', () => {
     expect(host('https://www.example.com/a/b')).toBe('example.com');
-  });
-});
-
-describe('工具那一格的首字', () => {
-  it('跳过开头的引号和符号，字母大写（防格子里写个引号）', () => {
-    expect([initial('「手冲」记录'), initial('brew timer'), initial('《 》')]).toEqual(['手', 'B', '·']);
   });
 });
 

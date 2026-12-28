@@ -47,6 +47,7 @@ final class KnowledgeEditing {
         case .create: return try create(change)
         case .order: try order(change)
         case .remove: try remove(change)
+        case .hide: try hide(change)
         case .place: return try place(change)
         case .accept: return try accept(change)
         case .undo: break

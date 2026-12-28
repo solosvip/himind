@@ -27,6 +27,8 @@ extension Knowledge {
         var verdicts: [Verdict]?
         var claims: [Claim]
         var paragraphs: [Paragraph]
+        /// 能直接拿去用的条目（相关资源）；一个都没有的不写
+        var uses: [Uses]?
         var gaps: [Gap]
         var related: [Related]
         var history: [History]
@@ -97,6 +99,21 @@ extension Knowledge {
         var stale: Bool?
         /// 用户改过的段：AI 原来写的是什么（自己添的段没有）
         var ai: [String: String]?
+    }
+
+    /// 相关资源里的一组：同一个拆解方向的几个条目
+    struct Uses: Codable, Sendable, Equatable {
+        struct One: Codable, Sendable, Equatable {
+            var id: String
+            var title: String
+            var summary: String
+            /// 当场能拿走的：能照着填的一段（text），或者一个网址（url）；没有的不写
+            var take: Take?
+        }
+
+        var direction: DirectionRef
+        var use: Direction.Use
+        var rows: [One]
     }
 
     struct Gap: Codable, Sendable, Equatable {

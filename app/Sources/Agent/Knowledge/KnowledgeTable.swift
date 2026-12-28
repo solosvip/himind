@@ -14,6 +14,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
     case gaps = "kb_gaps"
     case related = "kb_related"
     case waiting = "kb_waiting"
+    case dropped = "kb_dropped"
     /// 拆解方向不在库里，一份一个 MD（DirectionFiles）；改它也算一回，照样能退
     case directions
 
@@ -21,6 +22,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         switch self {
         case .supports: ["saying"]
         case .related: ["a", "b"]
+        case .dropped: ["topic", "entry"]
         default: ["id"]
         }
     }
@@ -39,6 +41,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .gaps: ["id", "topic", "position", "text", "why", "filled_at"]
         case .related: ["a", "b", "why", "hand"]
         case .waiting: ["id", "kind", "name", "why", "near", "takes", "excludes", "trunk", "added_at", "done_at", "declined"]
+        case .dropped: ["topic", "entry", "at"]
         case .directions: DirectionFiles.columns
         }
     }
@@ -55,7 +58,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .directions: ["position"]
         case .waiting: ["added_at"]
         case .supports: Self.remarks
-        case .related: []
+        case .related, .dropped: []
         }
     }
 
@@ -73,7 +76,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .claims: ("facet", .nodes)
         case .supports: ("claim", .claims)
         case .paragraphs, .gaps: ("topic", .nodes)
-        case .entries, .related, .waiting, .directions: nil
+        case .entries, .related, .waiting, .dropped, .directions: nil
         }
     }
 
@@ -83,7 +86,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .nodes: ["parent"]
         case .claims: ["facet"]
         case .paragraphs: ["topic", "facet"]
-        case .gaps: ["topic"]
+        case .gaps, .dropped: ["topic"]
         case .related: ["a", "b"]
         default: []
         }

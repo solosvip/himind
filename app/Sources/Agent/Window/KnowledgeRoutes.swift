@@ -5,6 +5,7 @@ import Shared
 // 读的几条是 GET，改只有 POST change 一个门。回什么照 app/Tests/Samples/knowledge/ 里同名的样例。
 struct KnowledgeRoutes: Sendable {
     let library: Library
+    let finder: KnowledgeFinder
 
     /// 一页没说要几个时给多少、最多给多少
     private static let page = 50, most = 200
@@ -65,7 +66,7 @@ struct KnowledgeRoutes: Sendable {
         case KnowledgeAPI.topics:
             let id = try text("id")
             return .encoded(try await library.withKnowledge { try $0.topics(under: id, offset: offset, limit: limit) })
-        case KnowledgeAPI.topic: return .encoded(try await library.knowledgeTopic(try text("id")))
+        case KnowledgeAPI.topic: return .encoded(try await finder.topic(try text("id")))
         case KnowledgeAPI.entries:
             let direction = try text("direction"), group = query["group"]
             return .encoded(try await library.withKnowledge { try $0.entries(direction: direction, group: group, offset: offset, limit: limit) })

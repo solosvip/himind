@@ -88,7 +88,7 @@ struct ReaderTools: Sendable {
         if id.contains("/") {
             text = try await library.itemForReader(id)
         } else if id.hasPrefix("n") {
-            text = ReaderPages.topic(try await gate(after: library.knowledgeTopic(id), ReaderGate.topic), timeZone: library.timeZone)
+            text = ReaderPages.topic(try await gate(after: finder.topic(id), ReaderGate.topic), timeZone: library.timeZone)
         } else if id.hasPrefix("e") {
             let whole = try await library.knowledgeEntry(id), review = try await library.withKnowledge { try $0.review(entry: id) }
             let gate = try await gate()

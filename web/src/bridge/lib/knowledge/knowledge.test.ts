@@ -65,6 +65,18 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
     expect(topic(old)!.verdicts).toEqual([]);
   });
 
+  it('主题页：能直接用的一组一组列着，写着当场拿得走的是什么；一个都没有时后台不写这一栏，读成空的（防：整页打不开）', () => {
+    const handy = (take: object | null) => Object.entries(take ?? {}).find(([, value]) => value)?.[0] ?? null;
+    const says = topic(topicSample)!.uses.map((one) => [one.direction.name, one.use, one.rows.map((row) => [row.title, handy(row.take)])]);
+    expect(says).toEqual([
+      ['写作方法', 'read', [['一张表撑起一篇', 'text']]],
+      ['工具', 'open', [['冲煮计时小程序', 'url'], ['带温控的手冲壶', null]]],
+      ['选题', 'pick', [['上班前五分钟，冲得好一杯吗', null]]],
+    ]);
+    const { uses: _uses, ...bare } = topicSample;
+    expect(topic(bare)!.uses).toEqual([]);
+  });
+
   it('一条收藏的原文：查过的几句给的位置，正好是他的原话；找不到的没有位置（防：两边数字数的办法不一样，前面有个表情后面全歪）', () => {
     const read = original(originalSample)!;
     const said = read.notes.map((note) => note.at.map(({ block, from, to }) => read.text![block]!.slice(from, to)));

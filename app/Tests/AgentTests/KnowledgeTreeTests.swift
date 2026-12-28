@@ -103,7 +103,7 @@ import Testing
     static func random(_ ids: [String: [String]], _ step: Int, _ luck: inout Seeded) -> Knowledge.Change {
         func one(_ kinds: String...) -> String? { kinds.flatMap { ids[$0] ?? [] }.randomElement(using: &luck) }
         let text = "改过第\(step)回"
-        switch Int.random(in: 0..<12, using: &luck) {
+        switch Int.random(in: 0..<13, using: &luck) {
         case 0:
             let id = one("topic", "branch", "claim", "paragraph", "entry", "trunk", "facet") ?? ""
             let field = switch KnowledgeID.kind(of: id) {
@@ -126,6 +126,7 @@ import Testing
         case 8: return .init(op: .create, to: one("topic", "facet"), text: text, kind: .paragraph)
         case 9: return .init(op: .order, ids: (ids[["topic", "branch", "claim", "trunk"].randomElement(using: &luck) ?? "topic"] ?? []).shuffled(using: &luck))
         case 10: return .init(op: .remove, id: one("claim", "paragraph", "topic", "branch", "entry", "waiting", "saying"))
+        case 11: return .init(op: .hide, id: one("entry"), to: one("topic"))
         default: return .init(op: .place, id: one("waiting"), to: one("topic", "branch", "trunk"))
         }
     }

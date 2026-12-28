@@ -2,8 +2,7 @@
 // 开着的方向才会在「存到知识库」的小窗里列出来。后台连不上时开关、按钮点不了，列表照上次读到的画。
 import { useRef, useState } from 'react';
 import type { Direction, Directions, KnowledgeChange, WindowShell } from '../../bridge';
-import { Icon } from '../../icons';
-import { directionIcon } from '../../library';
+import { directionIcon, Icon } from '../../icons';
 import { Button, showToast, Switch, useSortable } from '../../parts';
 import { DirectionSheet } from './DirectionSheet';
 import { Group } from './Group';

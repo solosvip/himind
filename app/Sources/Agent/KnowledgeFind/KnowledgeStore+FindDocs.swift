@@ -70,7 +70,7 @@ extension KnowledgeStore {
             case .paragraphs:
                 children.append(id)
                 if let topic = try one("SELECT topic FROM kb_paragraphs WHERE id = ?", id) { keys.insert(FindKey(kind: .topic, id: topic)) }
-            case .supports, .gaps, .related, .waiting, .directions: break
+            case .supports, .gaps, .related, .waiting, .dropped, .directions: break
             }
         }
         keys.formUnion(try owners(children))

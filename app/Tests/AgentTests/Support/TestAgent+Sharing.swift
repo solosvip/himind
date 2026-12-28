@@ -64,8 +64,6 @@ extension TestAgent {
     /// 回话照 Shared 的类型读；不是 200 的报出来
     static func decoded<T: Decodable>(_ reply: Reply) throws -> T {
         guard reply.status == 200 else { throw RawHTTP.Failure(description: "回了 \(reply.status)：\(String(decoding: reply.data, as: UTF8.self))") }
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return try decoder.decode(T.self, from: reply.data)
+        return try WindowAPI.decoder.decode(T.self, from: reply.data)
     }
 }

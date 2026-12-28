@@ -27,6 +27,8 @@ export type KnowledgeChange =
   | { op: 'accept'; id: string; name: string }
   /** 删一段、移出一个条目；待归类里的一项、一句、一根提议的主干 */
   | { op: 'remove'; id: string }
+  /** 从主题 to 的「相关资源」里移除一个条目：它还在知识库里 */
+  | { op: 'hide'; id: string; to: string }
   | { op: 'undo'; turn: string }
   | DirectionChange;
 

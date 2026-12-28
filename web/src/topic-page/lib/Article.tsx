@@ -1,4 +1,4 @@
-// 主题页中间那一栏：题目、一句总结、一句一片的叶子、查下来有误的、一节一节的正文、待补充、相关主题、相关条目、更新记录。
+// 主题页中间那一栏：题目、一句总结、一句一片的叶子、查下来有误的、一节一节的正文、相关资源、待补充、相关主题、更新记录。
 import { Fragment, type ReactNode } from 'react';
 import type { Claim, Topic } from '../../bridge';
 import { Chunk } from './Chunk';
@@ -7,7 +7,7 @@ import { EditablePart } from './EditablePart';
 import { stopEditing, startEditing, useEditing } from './editing';
 import { From } from './From';
 import { History } from './History';
-import { entriesOf, HEADS } from './outline';
+import { HEADS } from './outline';
 import { blockOf, chunkOf, type Chosen, type Part, type TopicPlan } from './plan';
 import { withDates } from './prose';
 import type { Picking } from './Say';
@@ -16,6 +16,7 @@ import { TitleInput } from './TitleInput';
 import { Twig } from './Twig';
 import { Words } from './Words';
 import type { Run as Change } from './useChange';
+import { Uses } from './uses/Uses';
 
 interface ArticleProps {
   topic: Topic;
@@ -34,7 +35,8 @@ interface ArticleProps {
   below: ReactNode;
   /** 上次更新没做成的那一行 */
   trouble: ReactNode;
-  onCopy(text: string): void;
+  /** said：复制好了说哪句话 */
+  onCopy(text: string, said?: string): void;
   onOpenTopic(id: string): void;
   /** 看这条收藏的原文 */
   onOpenOriginal(key: string): void;
@@ -107,7 +109,6 @@ export function Article(props: ArticleProps) {
   const panel = (id: string) => inline && current && home === id && inline(current);
   const proofIn = (part: Part) => (chosen && home === part.id ? { after: chunkOf(part, chosen), panel: panel(part.id) } : null);
   const picking: Picking = { byId: plan.byId, picked: chosen?.claim ?? null, fresh, onPick, onOpenUrl };
-  const entries = entriesOf(topic);
   return (
     <article className="tp-art">
       {editing?.kind === 'title' && editing.id === topic.id ? (
@@ -181,6 +182,8 @@ export function Article(props: ArticleProps) {
           </ul>
         </>
       )}
+      {/* 一步步看时，前几步没有，走到最后和别的几节一起出来 */}
+      {(!fresh || topic.uses.length > 0) && <Uses topic={topic} run={run} onCopy={props.onCopy} onOpenEntry={props.onOpenEntry} onOpenUrl={onOpenUrl} />}
       {topic.gaps.length > 0 && (
         <>
           <h2 data-head="gaps">{HEADS.gaps}</h2>
@@ -203,20 +206,6 @@ export function Article(props: ArticleProps) {
                 <button type="button" className="part-focus" onClick={() => props.onOpenTopic(one.topic.id)}>
                   <b>{one.topic.name}</b>
                   <span>{one.why}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {entries.length > 0 && (
-        <>
-          <h2 data-head="entries">{HEADS.entries}</h2>
-          <ul className="tp-entries">
-            {entries.map(([id, title]) => (
-              <li key={id}>
-                <button type="button" className="tp-go part-focus" onClick={() => props.onOpenEntry(id)}>
-                  {title}
                 </button>
               </li>
             ))}

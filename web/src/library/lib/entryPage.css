@@ -43,7 +43,7 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
 }
 /* 工具：题目左边一格首字，绿字和题目在它右边；从来源牵来的线接到格子左边正中 */
 .kb-en-head[data-face] { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-20); align-items: center; }
-.kb-en-head .kb-face { width: var(--kb-face-big); height: var(--kb-face-big); border-radius: var(--kb-face-big-r); font: var(--type-kb-face-big); }
+.kb-en-head .letter-badge { width: var(--kb-face-big); height: var(--kb-face-big); border-radius: var(--kb-face-big-r); font: var(--type-kb-face-big); }
 .kb-en-kind {
   display: flex; gap: var(--kb-s7); align-items: center; height: var(--sp-20); margin: 0 0 var(--kb-s10);
   font: var(--type-ui-medium); color: var(--c-kb-green-text); text-align: left;
@@ -171,7 +171,7 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   .kb-en-art h1.kb-en-said { font: var(--type-kb-said-tight); }
   .kb-en-art .kb-op-rate { grid-template-columns: minmax(0, var(--kb-aside-w)) auto; }
   .kb-en-head[data-face] { gap: var(--sp-16); }
-  .kb-en-head .kb-face { width: var(--kb-face-mid); height: var(--kb-face-mid); border-radius: var(--kb-face-mid-r); font: var(--type-kb-face-mid); }
+  .kb-en-head .letter-badge { width: var(--kb-face-mid); height: var(--kb-face-mid); border-radius: var(--kb-face-mid-r); font: var(--type-kb-face-mid); }
   .kb-en-side { left: auto; right: var(--sp-20); width: var(--kb-proof-mid); }
 }
 /* 再窄一点（常见的小窗口）：三栏还留着，线还看得见；右边那一栏空着的，正文占过去 */

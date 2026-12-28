@@ -255,7 +255,7 @@ open_list d0000000005
 ab wait --fn "!!document.querySelector('.kb-tool-open')" >/dev/null 2>&1 || true
 ab eval "document.querySelector('.kb-tool-open').click()" >/dev/null
 expect "工具条目页：题目左边有首字那一格，从来源牵来的线停在它左边正中（防：线接到空处、压到格子上）" "(() => {
-  const face = document.querySelector('.kb-en-head .kb-face')?.getBoundingClientRect();
+  const face = document.querySelector('.kb-en-head .letter-badge')?.getBoundingClientRect();
   const line = document.querySelector('.kb-en-main')?.getBoundingClientRect();
   if (!face || !line) return false;
   const middle = face.top + face.height / 2;

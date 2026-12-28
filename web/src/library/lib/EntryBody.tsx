@@ -4,9 +4,10 @@ import type { Entry, EntryUse, Said, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { MarkdownBody, parseMarkdown, type MarkdownLinks, type MdDoc } from '../../markdown';
 import { showToast } from '../../parts';
+import { blanks } from '../../shared';
 import { Beat } from './Beat';
 import { Rate } from './ReadList';
-import { blanks, facts, filmOf, host, savedRate } from './text';
+import { facts, filmOf, host, savedRate } from './text';
 
 const STATE = { found: null, changed: '原文已修改', missing: '原文中找不到此句' } as const;
 

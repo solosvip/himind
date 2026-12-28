@@ -7,7 +7,8 @@ import { Icon } from '../../icons';
 import type { Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
 import { Picture, showToast, tokenPx } from '../../parts';
-import { blanks, facts, filmOf, type Film } from './text';
+import { blanks } from '../../shared';
+import { facts, filmOf, type Film } from './text';
 import { shelved } from './Shelved';
 import './promptWall.css';
 

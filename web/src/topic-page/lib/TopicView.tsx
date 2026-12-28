@@ -212,9 +212,9 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     pick(view ? { claim: next.claim, spot: null } : next);
   };
   const brought = view && <StepPanel step={stepping.steps[at! - 1]!} at={at!} {...{ view, plan, sites, onOpenOriginal }} now={today} onGo={go} />;
-  const copy = (text: string) => {
+  const copy = (text: string, said = '已复制') => {
     shell.copyText(text);
-    showToast('已复制', { icon: 'copy' });
+    showToast(said, { icon: 'copy' });
   };
 
   return (

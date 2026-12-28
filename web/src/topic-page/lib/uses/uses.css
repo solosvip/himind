@@ -1,0 +1,73 @@
+/* 主题页的「相关资源」：看完能直接拿去用的，一个拆解方向一组。当场能拿走的（复制、打开）一直在右边，「移除」指着那一行才出来。 */
+.tp-use { padding: var(--kb-s18) 0 var(--sp-20); box-shadow: inset 0 .5px 0 var(--c-kb-line); text-align: left; }
+/* 最后一组底下那一截空让回去：每组的框都一样，收走哪一组，别的都不跳 */
+.tp-uses { margin-bottom: calc(-1 * var(--sp-20)); }
+/* 方向的图标和名字：和条目页题目上面那一行一个写法。图标有宽有窄，都占一样宽，几组的名字才对齐 */
+.tp-use h3 {
+  display: grid; grid-template-columns: var(--kb-src-icon) minmax(0, 1fr); gap: var(--kb-s7); align-items: center; height: var(--sp-20);
+  margin: 0 0 var(--sp-6); font: var(--type-ui-medium); color: var(--c-kb-green-text);
+}
+.tp-use h3 .icon { justify-self: center; }
+.tp-use ul { margin: 0; padding: 0; list-style: none; }
+
+.tp-use-open, .tp-use-drop, .tp-use-all, .tp-tpl-more {
+  margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+/* 一个：指着它时整个垫浅一层，连着它的模板，看得出「移除」拿掉的是哪些 */
+.tp-use li {
+  margin: 0 calc(-1 * var(--sp-12)); padding: 0 var(--sp-12); border-radius: var(--r-float); transition: background-color var(--dur-fast);
+}
+.tp-use li:hover { background: color-mix(in srgb, var(--c-kb-ink) 3.5%, transparent); }
+/* 左边整块点进它自己那一页，「移除」叠在名字那一行的右头。几颗只有字的按钮左右各留一点边再让回去：键盘走到时那一圈不贴着字 */
+.tp-use-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.tp-use-row > .button { margin-left: var(--sp-16); }
+.tp-use-open {
+  display: flex; grid-area: 1 / 1; gap: var(--kb-s14); align-items: center; margin: 0 calc(-1 * var(--sp-8)); padding: var(--sp-8);
+  border-radius: var(--r-row);
+}
+.tp-use-say { flex: 1; min-width: 0; }
+.tp-use-say b { display: block; padding-right: var(--sp-48); font: var(--type-kb-entry); }
+.tp-use-say > span {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: var(--sp-2);
+  font: var(--type-kb-tally); color: var(--c-kb-say); text-wrap: wrap;
+}
+.tp-use-drop {
+  position: relative; grid-area: 1 / 1; align-self: start; justify-self: end; margin: var(--sp-8) calc(-1 * var(--sp-6)) 0 0; padding: 0 var(--sp-6);
+  border-radius: var(--r-xs); font: var(--type-kb-entry); color: var(--c-text-2); opacity: 0; transition: opacity var(--dur-fast);
+}
+/* 行高跟着名字，两个字落在同一条线上 */
+.tp-use-drop small { font: var(--type-caption); }
+/* 点得着的地方比字大一圈 */
+.tp-use-drop::after { content: ""; position: absolute; inset: calc(-1 * var(--sp-8)) calc(-1 * var(--sp-6)); }
+.tp-use li:hover .tp-use-drop, .tp-use-drop:focus-visible { opacity: 1; }
+.tp-use-drop:hover { color: var(--c-kb-red); }
+.tp-use .button { background: var(--c-block); box-shadow: var(--sh-control); }
+
+/* 组里还有的 */
+.tp-use-all {
+  display: inline-flex; gap: var(--sp-4); align-items: center; height: var(--h-btn-sm); margin: var(--sp-4) 0 0 calc(-1 * var(--sp-6));
+  padding: 0 var(--sp-6); border-radius: var(--r-xs); font: var(--type-caption); color: var(--c-text-2);
+}
+.tp-use-all:hover, .tp-tpl-more:hover { color: var(--c-kb-green-text); }
+.tp-use :is(.tp-use-all, .tp-tpl-more) .icon { transition: transform var(--dur-control) var(--ease-out); }
+.tp-use :is(.tp-use-all, .tp-tpl-more)[aria-expanded='true'] .icon { transform: rotate(180deg); }
+
+/* ————— 模板：先露五行，底下淡出；复制的总是整段 ————— */
+.tp-tpl { position: relative; display: flow-root; margin-top: var(--sp-2); border-radius: var(--r-row); background: var(--c-kb-tpl); }
+.tp-use li:has(.tp-tpl) { padding-bottom: var(--sp-12); }
+.tp-tpl-in { display: flow-root; overflow: clip; font: var(--type-kb-note); }
+.tp-tpl:not([data-open]) .tp-tpl-in { max-height: calc(5lh + var(--kb-s14) + var(--kb-s14)); }
+/* 最后一行空出来放「展开全文」 */
+.tp-tpl[data-cut]:not([data-open]) .tp-tpl-in { mask-image: linear-gradient(black calc(100% - 3lh), transparent calc(100% - 1.5lh)); }
+.tp-tpl-in > span { float: right; display: flex; align-items: center; height: 1lh; margin: var(--kb-s14) var(--sp-12) 0; }
+.tp-tpl pre {
+  margin: 0; padding: var(--kb-s14) var(--kb-s18); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; text-spacing-trim: space-all;
+}
+.tp-tpl mark { background: none; font-weight: 500; color: var(--c-kb-green-text); }
+.tp-tpl mark[data-wide] { margin: 0 -.45em; }
+/* 展开、收起时离底边一样远：收起来它还在鼠标底下 */
+.tp-tpl-more {
+  display: flex; gap: var(--sp-4); align-items: center; justify-content: center; width: 100%; height: var(--sp-32); margin-bottom: var(--sp-2);
+  border-radius: var(--r-float); font: var(--type-caption); color: var(--c-text-2);
+}
+.tp-tpl:not([data-open]) .tp-tpl-more { position: absolute; bottom: 0; }

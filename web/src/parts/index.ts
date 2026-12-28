@@ -32,6 +32,7 @@ export type { SheetProps } from './lib/sheet/Sheet';
 export { EmptyState } from './lib/EmptyState';
 export { Facts, type Fact } from './lib/Facts';
 export { IconBadge } from './lib/IconBadge';
+export { LetterBadge } from './lib/LetterBadge';
 export { Avatar, tone as avatarTone } from './lib/Avatar';
 export type { AvatarProps, AvatarSize } from './lib/Avatar';
 export { SiteIcon } from './lib/SiteIcon';

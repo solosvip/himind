@@ -146,14 +146,14 @@ final class KnowledgeUndo {
         case .nodes: 4 + level(row)
         case .claims: 20
         case .paragraphs, .gaps: 21
-        case .supports, .related: 22
+        case .supports, .related, .dropped: 22
         }
     }
 
     /// 拿掉：挂在下面的先拿
     private static func depth(_ table: KnowledgeTable) -> Int {
         switch table {
-        case .supports, .related: 0
+        case .supports, .related, .dropped: 0
         case .paragraphs, .gaps: 1
         case .claims: 2
         case .nodes: 3
@@ -376,12 +376,21 @@ final class KnowledgeUndo {
             try turn.update(spot.table, key: spot.key, ["gone_at": .text(turn.stamp)])
             return
         }
-        if spot.table == .nodes {
-            for pair in try database.rows("SELECT a, b FROM kb_related WHERE a = ?1 OR b = ?1", [.text(spot.key[0])]) {
-                try turn.delete(.related, key: pair.compactMap(\.text))
-            }
-        }
+        for one in try hung(on: spot) { try turn.delete(one.table, key: one.key) }
         try turn.delete(spot.table, key: spot.key)
+    }
+
+    /// 它没了就跟着没的几行：和别处的「相关」、从「相关资源」里移除的
+    private func hung(on spot: Spot) throws -> [Spot] {
+        let asked: [(table: KnowledgeTable, filter: String)] = switch spot.table {
+        case .nodes: [(.related, "a = ?1 OR b = ?1"), (.dropped, "topic = ?1")]
+        case .entries: [(.dropped, "entry = ?1")]
+        default: []
+        }
+        return try asked.flatMap { table, filter in
+            try database.rows("SELECT \(table.keys.joined(separator: ", ")) FROM \(table.rawValue) WHERE \(filter)", [.text(spot.key[0])])
+                .map { Spot(table: table, key: $0.compactMap(\.text)) }
+        }
     }
 
     /// 待归类里新开的一格：后来别的几句也放进来了就留着
