@@ -120,6 +120,19 @@ import Testing
         #expect(words.line == "替你画一只纸船。" && words.title.hasPrefix("一只纸船停在窗台上") && words.segments.isEmpty, "\(words)")
     }
 
+    @Test("模型的版本号照原文：报错了改回来，丢了点的不算错；写了几个都能用的当没写明") func versions() throws {
+        let text = try Self.text("用 GPT Image 2.5 画的，动起来用 seedance25，换成 Kling 3 / Veo 3.1 也行\n一只纸船漂在木桌上，水彩")
+        func model(_ name: String, _ said: String) throws -> String? {
+            try Self.read([Pick("一只纸船漂在木桌上，水彩", more: ["model": .string(name), "said": .string(said)])], of: text).found.first?.model
+        }
+        #expect(try model("GPT Image 2", "GPT Image 2.5") == "GPT Image 2.5")
+        #expect(try model("Seedance 2.5", "seedance25") == "Seedance 2.5")
+        #expect(try model("Kling 3 / Veo 3.1", "Kling 3 / Veo 3.1") == nil)
+        #expect(try model("Veo 3.1", "Kling 3 / Veo 3.1") == "Veo 3.1", "照抄的字里有两个数字，分不出是哪个，不动")
+        #expect(try model("GPT Image 2", "gpt 生图") == nil, "照抄的字找不着，原文里的 2.5 又是另一版")
+        #expect(try model("GPT Image 2.5", "") == "GPT Image 2.5")
+    }
+
     @Test("一条都没有的写着为什么；回的不是那个对象，整份不用；再问那回只报了改过的几条，上一回对上的补回来") func none() throws {
         let text = try Self.text()
         #expect(try Self.read(Model.json(["prompts": .array([]), "none": .string("只讲了思路")]), of: text) == .init(none: "只讲了思路"))

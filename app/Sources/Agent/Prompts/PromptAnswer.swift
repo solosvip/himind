@@ -151,15 +151,28 @@ private struct Check {
         return line.last.map { "。！？".contains($0) } == true ? line : line + "。"
     }
 
-    /// 原文里找不着的当没写明：不拿它的猜测当真，也不为这个再问一回
+    /// 原文里找不着的当没写明：不拿它的猜测当真，也不为这个再问一回。写了几个都能用的（「甲 / 乙」）也当没写明
     private func model() -> String? {
         let name = Self.words(said["model"]), quote = Self.words(said["said"])
-        guard !name.isEmpty else { return nil }
+        guard !name.isEmpty, !name.contains(where: "/、，|".contains) else { return nil }
         let whole = PromptFinding.key(text.numbers.compactMap { text.line($0)?.text }.joined(separator: "\n"))
-        return [quote, name].contains { words in
+        func written(_ words: String) -> Bool {
             let key = PromptFinding.key(words)
             return key.count > 1 && whole.contains(key)
-        } ? name : nil
+        }
+        if written(quote) { return Self.numbered(name, as: quote) }
+        // 「GPT Image 2」在「GPT Image 2.5」里也找得着，那是另一版
+        let longer = name.last?.isNumber == true ? (0...9).flatMap { [name + "\($0)", name + ".\($0)"] } : []
+        return written(name) && !longer.contains(where: written) ? name : nil
+    }
+
+    /// 版本号照原文：原文写 2.5、它报成 2 的，写 2.5。两边都只有一个数字才改；丢了点的（「25」和「2.5」）是同一个，不改
+    static func numbered(_ name: String, as quote: String) -> String {
+        let version = /\d+(?:[.,]\d+)*/
+        let ours = name.matches(of: version), theirs = quote.matches(of: version)
+        guard ours.count == 1, theirs.count == 1 else { return name }
+        let right = theirs[0].output.replacing(",", with: ".")
+        return ours[0].output.filter(\.isNumber) == right.filter(\.isNumber) ? name : name.replacingCharacters(in: ours[0].range, with: right)
     }
 
     // MARK: 图、视频
