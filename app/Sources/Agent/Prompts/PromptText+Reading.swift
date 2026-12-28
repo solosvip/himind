@@ -230,7 +230,8 @@ extension PromptText {
                 while own.last?.isEmpty == true { own.removeLast() }
                 guard own.contains(where: { !$0.isEmpty }) else { return }
                 reader.quoted = nil
-                reader.rows += [.blank, .note("〔作者自己的评论〕")]
+                if reader.rows.last != .blank { reader.rows.append(.blank) }
+                reader.rows.append(.note("〔作者自己的评论〕"))
                 reader.add(own)
                 own = []
             }

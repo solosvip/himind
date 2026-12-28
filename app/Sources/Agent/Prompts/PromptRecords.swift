@@ -54,7 +54,7 @@ struct PromptRecords {
 
     /// 新圈的在前；写了 only 只要那一条。废纸篓里的收藏圈出来的照样在：提示词自己一份
     func list(only one: Int64? = nil) throws -> [PromptAPI.Prompt] {
-        let media = try one.map { [$0: try media(of: $0)] } ?? mediaByPrompt()
+        let pictures = try one.map { [$0: try self.media(of: $0)] } ?? mediaByPrompt()
         return try database.rows("""
             SELECT id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, source, author, handle, url,
               published_at, made_at, starred_at IS NOT NULL
@@ -65,7 +65,7 @@ struct PromptRecords {
             return PromptAPI.Prompt(
                 id: id, kind: kind, category: category, title: row[3].text ?? "", line: row[4].text, text: text, translation: row[6].text, model: row[7].text,
                 references: Int(row[8].integer ?? 0), slots: Self.decoded(row[9]), segments: Self.decoded(row[10]),
-                media: (media[id] ?? []).map { .init(role: $0.role, file: $0.file, url: $0.url, width: $0.width, height: $0.height, seconds: $0.seconds) },
+                media: (pictures[id] ?? []).map { .init(role: $0.role, file: $0.file, url: $0.url, width: $0.width, height: $0.height, seconds: $0.seconds) },
                 item: row[13].integer, source: row[14].text ?? "", author: row[15].text ?? "", handle: row[16].text, url: row[17].text ?? "",
                 published: row[18].text.flatMap(CoreDatabase.date(from:)), saved: made, starred: row[20].integer == 1,
                 heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder)

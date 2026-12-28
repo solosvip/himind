@@ -133,7 +133,7 @@ import Testing
 
     @Test("说明书里写着分类、行号怎么报；长的说清是哪一块；再问那一回带上哪里不对") func asks() throws {
         let text = try Self.text()
-        let messages = PromptAsk.messages(text, 0..<3, head: "来源：X\n作者：编的", categories: Self.categories, complaints: ["第 1 条：没写 title"])
+        let messages = PromptAsk.messages(text, 0..<2, head: "来源：X\n作者：编的", categories: Self.categories, complaints: ["第 1 条：没写 title"])
         #expect(messages.count == 3 && messages[0].role == "system" && messages[0].content.contains("\"parts\""))
         #expect(messages[1].content.hasPrefix("来源：X\n作者：编的\n\n# 分类\nimage：插画\nvideo：剧情\ntext：写作\n\n# 原文（太长，先给前面一块"))
         #expect(messages[1].content.contains("1｜今天的三条") && !messages[1].content.contains("窗台"))

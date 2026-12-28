@@ -282,7 +282,7 @@ struct AgentService: Sendable {
             let homeDesk = ProjectHomeDesk(library: library)
             let homeRoutes = ProjectHomeRoutes(desk: homeDesk, library: library), tagRoutes = TagRoutes(desk: homeDesk, library: library)
             let coverRoutes = CoverRoutes(desk: coverDesk, painter: coverPainter, library: library)
-            let promptRoutes = PromptRoutes(gatherer: promptGatherer, library: library)
+            let promptRoutes = PromptRoutes(gatherer: promptGatherer, trial: PromptTrial(library: library, models: ai), library: library)
             let backfill = BackfillRoutes(library: library, slow: slow, downloads: downloads, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
             let media = MediaRoutes(library: library, downloads: downloads, slow: slow, storage: storage, converter: videoConverter)

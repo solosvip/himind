@@ -10,7 +10,9 @@ public enum PromptAPI {
     public static let gather = "/v1/prompts/gather"
     /// GET ?id= 这条收藏圈到哪了，回 Gathering；没圈过的 404
     public static let gathering = "/v1/prompts/gathering"
-    public static let paths: Set<String> = [prompts, gather, gathering]
+    /// POST 试跑：拿一条收藏圈圈看，回它一路上说了什么，什么都不存。正文和回话见后台的 PromptTrial，窗口不用
+    public static let trial = "/v1/prompts/try"
+    public static let paths: Set<String> = [prompts, gather, gathering, trial]
 
     /// 拿去做什么
     public enum Kind: String, Codable, Sendable, CaseIterable { case image, video, text }

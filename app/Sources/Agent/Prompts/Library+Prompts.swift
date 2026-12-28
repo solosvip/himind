@@ -64,18 +64,22 @@ extension Library {
         let folder: URL
     }
 
-    func promptSource(_ id: Int64) throws -> PromptSource {
+    /// also：另外认出来、没有记下的图里的字（试跑）
+    func promptSource(_ id: Int64, also words: [String: String] = [:]) throws -> PromptSource {
         let kept = try original(id), head = KnowledgeHead(kept.contents, title: "", saves: nil)
         // 公众号正文里不写视频在哪，拖进来的图、视频就是那个文件自己
         var unwritten: [PromptText.Unwritten] = kept.contents.files.filter { $0.kind == .video && !$0.live }
             .map { (.video, .init(url: $0.url, path: $0.kind.folder + "/" + $0.name)) }
         if let own = try ownFile(kept) { unwritten.append(own) }
         let text = PromptText(kept.contents, source: kept.source, unwritten: unwritten,
-                              transcripts: .read(in: kept.folder), seen: KnowledgeText.seen(in: kept.folder))
+                              transcripts: .read(in: kept.folder), seen: KnowledgeText.seen(in: kept.folder).merging(words) { $1 })
         let lines = [("来源", head.source), ("作者", head.author)].filter { !$0.1.isEmpty }.map { $0.0 + "：" + $0.1 }
         return .init(item: id, text: text, head: lines.joined(separator: "\n"),
                      origin: try database.prompts.origin(of: id, author: kept.contents.preview?.authorName), folder: kept.folder)
     }
+
+    /// 标了「不给其他 AI 看」
+    func withheld(_ item: Int64) throws -> Bool { try database.marks.states([item])[item]?.withheld ?? false }
 
     /// 电脑上拖进来的一张图、一段视频；别的是 nil
     func ownFile(_ kept: Original) throws -> PromptText.Unwritten? {

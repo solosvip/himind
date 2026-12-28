@@ -21,6 +21,11 @@ import Testing
         return PromptText(contents, source: source, unwritten: unwritten, transcripts: transcripts, seen: seen)
     }
 
+    /// 照插件发来的收件请求收成一条，再读
+    static func collected(_ body: JSONValue, _ source: Source) throws -> PromptText {
+        try read(source.adapter.capture(CollectRequest(body: body)).rawData([]), source)
+    }
+
     static func tweets(_ tweets: [JSONValue], transcripts: Transcripts = .none, seen: [String: String] = [:]) throws -> PromptText {
         try read(T.capture(T.collect(root: "100", tweets)).rawData([]), .x, transcripts: transcripts, seen: seen)
     }
@@ -71,7 +76,7 @@ import Testing
             〔作者自己的评论〕
             8｜忘了写参数：--v 7
             """)
-        #expect(text.media == [.init(kind: .image, n: 1, file: .init(url: "https://pbs.twimg.com/media/fake-100-1.jpg", path: "图片/1.webp"))])
+        #expect(text.media == [.init(kind: .image, n: 1, file: .init(url: "https://pbs.twimg.com/media/fake-100-1.jpg?name=orig", path: "图片/1.webp"))])
         #expect(Self.copy(text, 3, "A paper boat", 5, "--ar 16:9") == Self.prompt)
         #expect(Self.copy(text, 3, "drifting", 3, "wooden desk") == "drifting across a wooden desk")
     }
@@ -133,7 +138,7 @@ import Testing
             <h2>画法</h2><p><strong>Prompt：</strong>A tiny *glass* house, [city] at dusk, 3~5 lamps</p>\
             <pre><code>first line\n  second **line**</code></pre><p>参数看<a href="https://example.com/more_a_b">这里</a>，网址 https://example.com/x_y_z</p>
             """
-        let text = try Self.read(FakeWechat.article(title: "编的*标题*", page: FakeWechat.page(body: body)), .wechat)
+        let text = try Self.collected(FakeWechat.collect(raw: FakeWechat.article(title: "编的*标题*", page: FakeWechat.page(body: body))), .wechat)
         #expect(Self.shown(text) == """
             1｜编的*标题*
 
@@ -150,11 +155,11 @@ import Testing
             """)
         #expect(Self.copy(text, 3, "A tiny", 3, "3~5 lamps") == "A tiny *glass* house, [city] at dusk, 3~5 lamps")
 
-        let note = try Self.read(FakeXhs.note(), .xhs)
+        let note = try Self.collected(FakeXhs.collect(), .xhs)
         #expect(Self.shown(note).contains("｜第二行 *不是加粗*"), "\(Self.shown(note))")
         #expect(Self.shown(note).contains("〔作者自己的评论〕") && Self.shown(note).contains("｜青岛的，傍晚去") && !Self.shown(note).contains("在哪个海边"))
 
-        let post = try Self.read(FakeReddit.raw(), .reddit)
+        let post = try Self.collected(FakeReddit.collect(), .reddit)
         #expect(Self.shown(post).contains("｜Small models are fine for notes, see my notes."), "\(Self.shown(post))")
         #expect(Self.shown(post).contains("｜# not a heading") && Self.shown(post).contains("｜run --small"))
         #expect(Self.shown(post).contains("｜The tiny one.") && !Self.shown(post).contains("Which one do you use"))
@@ -183,7 +188,7 @@ import Testing
     }
 
     @Test("图里认出来的字、视频里说的话接在它下面，抄正文时跳过、只空一行；只圈图里的字也抄得出来；视频和它的封面算一段") func pictures() throws {
-        let photo = "https://pbs.twimg.com/media/fake-100-1.jpg"
+        let photo = "https://pbs.twimg.com/media/fake-100-1.jpg?name=orig"
         let video = ListFixtures.video(poster: "https://example.com/p.jpg", variants: [("https://example.com/v.mp4", 900)])
         let root = T.tweet("100", text: "第一段画面", conversation: "100", media: .photos(1))
         let next = ListFixtures.tweet("101", media: [video]).setting(["legacy", "full_text"], .string("第二段画面"))
