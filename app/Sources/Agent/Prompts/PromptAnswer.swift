@@ -156,11 +156,14 @@ private struct Check {
         let name = Self.words(said["model"]), quote = Self.words(said["said"])
         guard !name.isEmpty, !name.contains(where: "/、，|".contains) else { return nil }
         let whole = PromptFinding.key(text.numbers.compactMap { text.line($0)?.text }.joined(separator: "\n"))
-        func written(_ key: [UInt32]) -> Bool { key.count > 1 && whole.contains(key) }
-        if written(PromptFinding.key(quote)) { return Self.numbered(name, as: quote) }
+        func written(_ words: String) -> Bool {
+            let key = PromptFinding.key(words)
+            return key.count > 1 && whole.contains(key)
+        }
+        if written(quote) { return Self.numbered(name, as: quote) }
         // 「GPT Image 2」在「GPT Image 2.5」里也找得着，那是另一版
-        let key = PromptFinding.key(name), longer = name.last?.isNumber == true ? "0123456789".unicodeScalars.map { key + [$0.value] } : []
-        return written(key) && !longer.contains(where: written) ? name : nil
+        let longer = name.last?.isNumber == true ? (0...9).flatMap { [name + "\($0)", name + ".\($0)"] } : []
+        return written(name) && !longer.contains(where: written) ? name : nil
     }
 
     /// 版本号照原文：原文写 2.5、它报成 2 的，写 2.5。两边都只有一个数字才改；丢了点的（「25」和「2.5」）是同一个，不改
