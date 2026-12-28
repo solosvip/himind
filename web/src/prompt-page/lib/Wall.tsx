@@ -300,7 +300,10 @@ export function Wall(props: WallProps) {
         at.settle(laid, high);
         laid.base = at.base;
       } else if (changed) {
+        const midway = at.moving && !sliding;
         trays.drop();
+        // 正展开、收起的时候名单又来了一遍：当场走完了，照走完停的地方重排；照还没动的时候摆，那块就卡在窗口底边
+        if (midway) eye.current = inSight(at, was, (scrolled.current.top = at.area.scrollTop));
         replan(at, was, laid);
       }
       trays.go();
@@ -327,6 +330,8 @@ export function Wall(props: WallProps) {
     const [next, last] = [panelEl(opening), panelEl(closing)], inside = last?.contains(document.activeElement) ?? false;
     aimed.current = null;
     at.unfold(laid, opening, closing, laid.high, () => {
+      // 停在哪当场记下，不等滚动那一声：名单赶在它前面来，又会照没动的时候摆
+      calls.current.look();
       if (!closing) return;
       if (!opening && inside) refocus.current = closing.key;
       highs.current.delete(closing.serial);

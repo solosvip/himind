@@ -136,11 +136,13 @@ project_there='!!document.querySelector(".detail-pane .project-readme .md-body")
 open_prompts='document.querySelector(".sb-nav [data-prompts]").click()'
 prompts_there="$win_ready && !!document.querySelector(\".sb-nav [data-prompts]\")"
 prompts_ready='document.querySelectorAll(".prompt-wall [data-cell] img").length > 2 && [...document.images].every((i) => i.complete)'
-# 视频那面墙：平时；指着第一条的一处，那一刻浮出来（编的视频放不了，画面停在那一格，不会自己往下放）；展开着、停在第十二秒（能放的那段是 pages/film.webm）
+# 视频那面墙：平时；指着第一条的一处，那一刻浮出来（编的视频放不了，画面停在那一格，不会自己往下放）；展开着、停在第十二秒。
+# 能放的那段（pages/film-still.webm）从头到尾一个颜色：检查机上拍到的画面偶尔还是跳过去以前的那一帧，每秒颜色不一样的话两边就对不上（待定第 266 张）。
+# 用 ffmpeg 做的（没有真内容）：color 源 0x6fae63，160×90，10 帧一秒，三十秒，-c:v libvpx -g 5 -b:v 20k
 open_films="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=video]').click()"
 films_ready="$prompts_ready && !!document.querySelector('.prompt-films')"
 film_pointed="$films_ready && !!document.querySelector('.prompt-loupe[data-on]')"
-film_open='fetch(new URL("../pages/film.webm", location.href)).then((r) => r.blob()).then((b) => {
+film_open='fetch(new URL("../pages/film-still.webm", location.href)).then((r) => r.blob()).then((b) => {
   window.__fakeShell.prompts.film(URL.createObjectURL(b));
   document.querySelector(".prompt-films [data-face]").click();
   const from = Date.now(), stop = () => {
