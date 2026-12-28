@@ -15,6 +15,7 @@ import { PageNotice } from './PageNotice';
 import { tierOf, type Tier } from './pictureRows';
 import { PictureWall } from './PictureWall';
 import { px } from './sizes';
+import { TextDesk } from './TextDesk';
 import './promptsPage.css';
 
 export interface PromptsPageProps {
@@ -31,6 +32,8 @@ export interface PromptsPageProps {
 }
 
 const HOUR = 3_600_000;
+/** 各类一面，各是各的样子 */
+const KINDS = { image: PictureWall, video: FilmWall, text: TextDesk } as const;
 
 export function PromptsPage({ shell, width: lane, resizing, offline, onItem, openTab }: PromptsPageProps) {
   const prompts = usePrompts(shell), { data, state, store, view, found } = prompts, { kind } = view;
@@ -65,6 +68,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
   keys.current = { shown, view };
   useEffect(() => onPromptKeys({
     step: (by) => wall.current?.step(by) ?? false,
+    move: (by) => wall.current?.move(by) ?? false,
     copy: () => wall.current?.copy() ?? false,
     play: () => wall.current?.play() ?? false,
     star() {
@@ -76,14 +80,15 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
       if (layerOpen()) return true;
       const find = document.activeElement?.closest('.prompt-find');
       if (find) (document.activeElement as HTMLElement).blur();
-      else if (keys.current.view.open !== null) store.set({ open: null });
+      // 文字那一类一直读着一条，没有收起来这回事
+      else if (keys.current.view.open !== null && keys.current.view.kind !== 'text') store.set({ open: null });
       else return store.clear();
       return true;
     },
   }), [acts, store]);
 
-  const size = width >= 1400 ? 'wide' : width < 900 ? 'slim' : undefined;
-  const none = !kept.has(kind) && !coming.length, KindOf = kind === 'image' ? PictureWall : kind === 'video' ? FilmWall : null;
+  const size = width >= 1400 ? 'wide' : width < 620 ? 'tiny' : width < 900 ? 'slim' : undefined;
+  const none = !kept.has(kind) && !coming.length, KindOf = KINDS[kind];
   return (
     <div ref={root} className="prompts-page" data-size={size}>
       <KindWords now={kind} found={found} kept={(one) => kept.has(one)} controls={body} onGo={(one) => store.go(one)} />
@@ -97,10 +102,10 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
           <Blank kind={kind} width={width} tier={tier} />
         ) : !shown.length && !coming.length ? (
           <EmptyState icon="search" title={noneTitle(kind, view.q)} note={elsewhere(kind, found)} />
-        ) : KindOf ? (
+        ) : (
           <KindOf ref={wall} asked={JSON.stringify([view.q, view.starred, view.models[kind]])} place={`prompts/${kind}`} resume={lift.resume}
             {...{ prompts, shelves, coming, width, high, tier, terms, resizing, acts }} />
-        ) : null}
+        )}
       </div>
       <SaidLine />
     </div>

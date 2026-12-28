@@ -16,7 +16,6 @@
 .prompts-page {
   position: relative;
   padding: 0 var(--row-x) calc(3 * var(--sp-48));
-  container: prompts / inline-size;
   /* 滚动量由墙自己补（wallMotion、NoticeLine）：浏览器别再补一回 */
   overflow-anchor: none;
 }

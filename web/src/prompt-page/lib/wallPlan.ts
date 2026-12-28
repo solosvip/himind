@@ -80,7 +80,7 @@ export function planWall<E extends { key: string }>(groups: readonly WallGroup<E
 }
 
 /** 滚到这儿时在看哪一组：标题已经过了 line 的最后一组；头一组还没过的是 null。below：一处往下多挪了多少（展开着的） */
-export function shelfAt(heads: readonly WallHead[], line: number, below: (y: number) => number = () => 0): ShelfKey | null {
+export function shelfAt(heads: readonly Pick<WallHead, 'key' | 'y'>[], line: number, below: (y: number) => number = () => 0): ShelfKey | null {
   let now: ShelfKey | null = null;
   for (const { key, y } of heads) if (y + below(y) <= line) now = key;
   return now;

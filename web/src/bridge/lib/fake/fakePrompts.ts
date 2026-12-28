@@ -1,6 +1,6 @@
 // 假外框里提示词那几条（提示词第 01、02 张，照后台 app/Sources/Agent/Prompts/PromptRoutes.swift 的样子回）：记在内存里，刷新复原。
 // 存着的是编的二十来条（promptSamples.ts）：网址带 ?prompts=3 是只有三条、?prompts=0 是一条都没有、?prompts=1000 是一千条；?empty 时也是一条都没有。
-// 带 ?films=14 的另有十四条视频的（filmSamples.ts）；平时没有。
+// 带 ?films=14 的另有十四条视频的（filmSamples.ts），?texts=14 的另有十四条文字的（textSamples.ts）；平时没有。
 // 点了「整理提示词」先排着，再放一步是在找、又一步是找完（pace 的「prompts」管这两步），找完什么样照 controls.outcome，整理出几条就真多几条。
 // 没选模型（uses.promptGather）时回 428。网址带 ?live 照正式版的样子：提示词还没放出来，几条都说没有。
 import type { WireItem } from '../protocol';
@@ -8,6 +8,7 @@ import { GATHER_PATH, PROMPTS_PATH, PROMPTS_PATHS, RETRY_PROMPTS_PATH, STAR_PROM
 import { DEAD_FILM, sampleFilm } from './filmSamples';
 import { later } from './pace';
 import { PROMPT_CATEGORIES, samplePrompt, USUAL, type WirePrompt } from './promptSamples';
+import { sampleText } from './textSamples';
 
 interface Run {
   phase: 'waiting' | 'downloading' | 'finding' | 'done' | 'failed';
@@ -41,7 +42,7 @@ type Body = { id?: number; starred?: boolean };
 
 export function fakePrompts(around: Around, deliver: (message: unknown) => void) {
   const params = new URLSearchParams(globalThis.location?.search ?? '');
-  const count = params.has('empty') ? 0 : Number(params.get('prompts') ?? USUAL), films = Number(params.get('films') ?? 0);
+  const count = params.has('empty') ? 0 : Number(params.get('prompts') ?? USUAL), more = (name: string) => Number(params.get(name) ?? 0);
   let list: WirePrompt[] | null = null, next = 0;
   const controls: FakePromptsControls = {
     shown: !params.has('live'),
@@ -51,7 +52,8 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
     // 收藏读好了才知道出处是哪条：头一回问的时候再编
     get list() {
       const { items } = around();
-      return (list ??= [...Array.from({ length: count }, (_, n) => samplePrompt(n, items)), ...Array.from({ length: films }, (_, n) => sampleFilm(n, items))]);
+      const some = (length: number, sample: typeof samplePrompt) => Array.from({ length }, (_, n) => sample(n, items));
+      return (list ??= [...some(count, samplePrompt), ...some(more('films'), sampleFilm), ...some(more('texts'), sampleText)]);
     },
     set list(to) {
       list = to;
@@ -75,10 +77,11 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void)
   const no = (status: number, error: string) => ({ status, body: { error } });
   const yes = (body: unknown) => ({ status: 200, body });
 
-  /** 从这条收藏里整理出几条，摆在最前面 */
+  /** 从这条收藏里整理出几条，摆在最前面：有图的整理出图片提示词；网址带 ?texts 时，光有字的整理出文字提示词 */
   function create(item: number, made: number): number[] {
-    const saved = new Date().toISOString();
-    const fresh = Array.from({ length: made }, () => ({ ...samplePrompt(++next * 5, []), id: 200_000 + next, item, saved }));
+    const saved = new Date().toISOString(), pictured = !!around().items.find((one) => one.id === item)?.media?.length;
+    const sample = params.has('texts') && !pictured ? sampleText : samplePrompt;
+    const fresh = Array.from({ length: made }, () => ({ ...sample(++next * 5, []), id: 200_000 + next, item, saved }));
     controls.list = [...fresh, ...controls.list];
     return fresh.map((one) => one.id);
   }

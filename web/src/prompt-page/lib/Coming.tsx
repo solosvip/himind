@@ -4,7 +4,7 @@ import type { ComingItem } from '../../prompts';
 import './filmCell.css';
 
 const PHASE = { waiting: '等待整理', downloading: '正在下载图片', finding: '正在找出提示词', failed: '整理失败' } as const;
-const saidOf = ({ phase, problem }: ComingItem) => problem ?? PHASE[phase];
+export const saidOf = ({ phase, problem }: ComingItem) => problem ?? PHASE[phase];
 
 /** 图片那面墙：封面往上抬一截，露出那一行 */
 export function Coming({ one }: { one: ComingItem }) {

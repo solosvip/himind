@@ -1,4 +1,4 @@
-// 展开的那块里的全文：留给人换的那几处点一下整段选中，打字就换掉，同名的一起变；Tab 去下一处，回车、Esc 收手。别的字只看不能改。
+// 全文（展开的那块、文字那一类的右边）：留给人换的那几处点一下整段选中，打字就换掉，同名的一起变；Tab 去下一处，回车、Esc 收手。别的字只看不能改。
 // 能改的那几处是空的 contentEditable，字从外面写进去：正在里面打字时不写，不然光标会跳。
 // 有视频在放、又写着时间段的（beats）：一段一块，正放到的那段是黑的（unfold.css），时间点了就到那一秒。
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
@@ -18,6 +18,8 @@ export interface Beats {
 export interface PromptTextProps {
   prompt: Prompt;
   fills: Fills;
+  /** 搜的词：标黄 */
+  terms: readonly string[];
   onFill(raw: string, to: string): void;
   beats?: Beats | null;
 }
@@ -41,17 +43,18 @@ export function startFilling(text: HTMLElement | null) {
   if (next) pick(next);
 }
 
-export function PromptText({ prompt, fills, onFill, beats }: PromptTextProps) {
+export function PromptText({ prompt, fills, terms, onFill, beats }: PromptTextProps) {
   const named = new Set<string>();
   const draw = (from: number, to: number, beat: number | null) => {
     const clock = beat === null ? null : clockIn(prompt.text, prompt.segments[beat]!);
-    return piecesOf(prompt, { from, to, clock }).map(({ kind, at, text }) => {
+    return piecesOf(prompt, { from, to, terms, clock }).map(({ kind, at, text, hit }) => {
       if (kind === 'plain') return text;
+      if (kind === 'mark') return <mark key={at}>{text}</mark>;
       if (kind === 'clock') return <Clock key={at} text={text} onGo={() => beats!.onGo(beat!)} />;
       if (kind !== 'slot') return <span key={at} className="prompt-dim">{text}</span>;
       const first = !named.has(text);
       named.add(text);
-      return <Slot key={at} raw={text} now={fills[text]} first={first} onFill={onFill} />;
+      return <Slot key={at} raw={text} now={fills[text]} first={first} hit={hit} onFill={onFill} />;
     });
   };
   if (!beats || !prompt.segments.length) return draw(0, prompt.text.length, null);
@@ -72,8 +75,17 @@ function Clock({ text, onGo }: { text: string; onGo(): void }) {
   );
 }
 
-/** first：同名的几处里头一处，Tab 只停在它上面 */
-function Slot({ raw, now, first, onFill }: { raw: string; now: string | undefined; first: boolean; onFill(raw: string, to: string): void }) {
+interface SlotProps {
+  raw: string;
+  now: string | undefined;
+  /** 同名的几处里头一处，Tab 只停在它上面 */
+  first: boolean;
+  /** 里面有搜的词 */
+  hit: boolean | undefined;
+  onFill(raw: string, to: string): void;
+}
+
+function Slot({ raw, now, first, hit, onFill }: SlotProps) {
   const at = useRef<HTMLSpanElement>(null), fresh = useRef(false);
   useLayoutEffect(() => {
     const el = at.current!;
@@ -95,7 +107,7 @@ function Slot({ raw, now, first, onFill }: { raw: string; now: string | undefine
   };
   return (
     <span ref={at} className="prompt-slot" role="textbox" aria-label={slotName(raw)} contentEditable="plaintext-only" spellCheck={false}
-      data-slot-raw={raw} data-set={now === undefined ? undefined : ''} tabIndex={first ? undefined : -1} onKeyDown={onKeyDown}
+      data-slot-raw={raw} data-set={now === undefined ? undefined : ''} data-hit={hit} tabIndex={first ? undefined : -1} onKeyDown={onKeyDown}
       onFocus={(event) => {
         fresh.current = now === undefined;
         if (fresh.current) selectAll(event.currentTarget);

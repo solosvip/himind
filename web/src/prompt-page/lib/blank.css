@@ -31,8 +31,3 @@
 .prompt-blank-desk u[data-look='meta'] { width: calc(var(--sp-48) * 3.5); margin: var(--sp-12) 0 var(--sp-16); font: var(--type-ui); }
 .prompt-blank-desk u[data-look='pill'] { width: calc(var(--sp-48) * 2.6); height: var(--prompt-act); margin-bottom: var(--sp-24); }
 .prompt-blank-desk u[data-look='pill']::before { height: 100%; }
-/* 一栏放不下两边：只留左边那一列 */
-@container prompts (max-width: 620px) {
-  .prompt-blank-desk { display: block; }
-  .prompt-blank-desk > :last-child { display: none; }
-}

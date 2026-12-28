@@ -1,5 +1,5 @@
 // 假后台里存着的提示词（提示词第 02 张）：字、题目、作者全是编的，图是照编号画的渐变（pictures.ts）。图片的二十来条，宽高照平时存得到的那些比例；
-// 要更多时照这二十来条一轮轮往下排，字一样、图和编号不一样。分类和后台自带的一样（CoreDatabase+Migrations66.swift）。视频的在 filmSamples.ts。
+// 要更多时照这二十来条一轮轮往下排，字一样、图和编号不一样。分类和后台自带的一样（CoreDatabase+Migrations66.swift）。视频的在 filmSamples.ts，文字的在 textSamples.ts。
 import { picture } from './pictures';
 
 interface Drawn {
@@ -17,6 +17,7 @@ export interface WirePrompt {
   kind: 'image' | 'video' | 'text';
   category: number;
   title: string;
+  line?: string;
   text: string;
   model?: string;
   references: number;
