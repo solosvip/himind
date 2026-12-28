@@ -1,0 +1,38 @@
+// 在提示词里找字：几个词用空格隔开，每个都要有。英文不分大小写、从词头对起（搜 arrow 不带出 narrowly），中文哪儿对上都算。
+
+/** 字里的一截：从第几个字到第几个字 */
+export type Stretch = readonly [from: number, to: number];
+
+const LETTER = /[a-z0-9]/;
+/** 只换 A–Z：别的字换了大小写长短会变，位置就对不上了 */
+const lower = (text: string) => text.replace(/[A-Z]+/g, (some) => some.toLowerCase());
+
+export const termsOf = (q: string): string[] => lower(q).split(/\s+/).filter(Boolean);
+
+function spots(low: string, term: string): Stretch[] {
+  const found: Stretch[] = [], head = LETTER.test(term[0]!);
+  for (let at = low.indexOf(term); at >= 0; at = low.indexOf(term, at + term.length)) {
+    if (!head || !LETTER.test(low[at - 1] ?? '')) found.push([at, at + term.length]);
+  }
+  return found;
+}
+
+/** 这几个词在哪几处，从前到后，不重叠 */
+export function hitsIn(text: string, terms: readonly string[]): Stretch[] {
+  if (!terms.length) return [];
+  const low = lower(text), found = terms.flatMap((term) => spots(low, term)).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  let end = 0;
+  return found.filter(([from, to]) => from >= end && (end = to));
+}
+
+/** 每个词都有 */
+export const hasAll = (text: string, terms: readonly string[]): boolean => {
+  const low = lower(text);
+  return terms.every((term) => spots(low, term).length > 0);
+};
+
+/** 要露出 at 这一处，从哪个字写起：往前带几个词，从整词或行首开始 */
+export function leadIn(text: string, at: number, back = 34): number {
+  const from = Math.max(0, at - back), line = text.lastIndexOf('\n', at - 1) + 1, gap = from ? text.slice(from, at).indexOf(' ') : -1;
+  return Math.max(line, gap >= 0 ? from + gap + 1 : from);
+}

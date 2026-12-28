@@ -2,7 +2,9 @@
 // （删掉了的分类叫「分类」，第 13 张工单）；作者目录叫「全部作者」，一个作者的作者页是他的名字（还不知道是谁时叫「作者」，第 14 张）；
 // 搜索结果页把条件都写出来：搜索「词」 · 分类 · 作者 · 本周收藏的（第 18 张，「‹ 返回 …」也照它写）；全部来源一起搜的最后写「全部来源」（侧栏哪个来源都不亮，搜索第 08 张）。
 // 知识库的几页写分类、条目类型的名字；在知识库里找到的那一页和搜索结果页一个写法。
-import { ARCHIVE, authorOf, categoryOf, INBOX, inArchive, inDirectory, inInbox, inKb, inTrash, inUnsorted, searchText, UNSORTED, type Page } from '../../nav';
+import {
+  ARCHIVE, authorOf, categoryOf, INBOX, inArchive, inDirectory, inInbox, inKb, inPrompts, inTrash, inUnsorted, PROMPTS, searchText, UNSORTED, type Page,
+} from '../../nav';
 import { NO_QUERY, readQuery, searchTitle } from '../../search';
 import { ALL_SOURCES, allTitle, directoryTitle, sourceById } from '../../sources';
 
@@ -23,6 +25,7 @@ export function pageTitle(page: Page, names: TitleNames = NO_NAMES): string {
   if (inKb(page) && kind === 'find') return searchTitle({ ...NO_QUERY, q: part ?? '' }, names);
   const unnamed = kind === 'list' || kind === 'entry' ? '知识库' : '知识树';
   if (inKb(page)) return (part !== undefined && names.kb?.(part)) || unnamed;
+  if (inPrompts(page)) return PROMPTS;
   if (inInbox(page)) return INBOX;
   if (inTrash(page)) return '废纸篓';
   if (inArchive(page)) return ARCHIVE;

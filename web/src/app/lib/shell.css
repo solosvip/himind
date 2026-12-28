@@ -344,14 +344,14 @@ body {
   opacity: var(--bar-mix);
 }
 
-/* 每个来源的列表、图墙、详情：几乎不透，下面一条细线收住，不淡出（图多字多，透出来就花） */
-:is(.lane-pane, .gallery-pane, .video-pane, .detail-body) > .edge {
+/* 每个来源的列表、图墙、提示词的墙、详情：几乎不透，下面一条细线收住，不淡出（图多字多，透出来就花） */
+:is(.lane-pane, .gallery-pane, .video-pane, .prompt-pane, .detail-body) > .edge {
   height: var(--pane-top);
   -webkit-mask-image: none;
   mask-image: none;
   box-shadow: var(--sh-line-below);
 }
-:is(.lane-pane, .gallery-pane, .video-pane, .detail-body) > .edge::before { opacity: var(--bar-mix-flush); }
+:is(.lane-pane, .gallery-pane, .video-pane, .prompt-pane, .detail-body) > .edge::before { opacity: var(--bar-mix-flush); }
 /* 详情那条细线单独画：有小标题停在它下面时（评论区那一行），两行算一条，线挪到标题下沿 */
 .detail-body > .edge { box-shadow: none; }
 .detail-body > .edge::after {

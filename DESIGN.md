@@ -2,7 +2,7 @@
 
 这份文件是 himind 长什么样、怎么动的唯一依据：网页原型（新原型/）照它做到定稿，正式版也照它做。
 
-- **令牌区**（下面第一个 yaml 代码块）是全部数值的唯一来源：颜色、字号、间距、圆角、阴影、尺寸、快慢。正式版网页的 `web/src/styles/tokens.css` 由 `python3 工具/生成令牌.py` 从这里生成；只一处用的一大组颜色在组名后面写「→ 文件名」，单独生成一张颜色卡（现在只有安装引导示意图的 `guideIllustration.css`），tokens.css 不跟着变长。`新原型/设计令牌.css` 是原型定稿时从这里生成的，之后不再跟着改。
+- **令牌区**（下面第一个 yaml 代码块）是全部数值的唯一来源：颜色、字号、间距、圆角、阴影、尺寸、快慢。正式版网页的 `web/src/styles/tokens.css` 由 `python3 工具/生成令牌.py` 从这里生成；只一处用的一大组颜色在组名后面写「→ 文件名」，单独生成一张颜色卡（安装引导示意图的 `guideIllustration.css`、「提示词」那一页的 `promptPage.css`），tokens.css 不跟着变长。`新原型/设计令牌.css` 是原型定稿时从这里生成的，之后不再跟着改。
 - 页面和零件的样式里不写死颜色、字号、尺寸（宽高、圆角、停的位置，2px 以内的不算）；内外边距、空隙只用间距档。提交前检查（`工具/提交前检查.py`）会拦。确实要例外的（比如来源原色），在那一行写 `样式例外：原因`。
 - 改风格 = 改这里的令牌，不逐页去改。
 - 令牌区后面是正文：总体原则、骨架、颜色、字、间距、圆角阴影、图标、零件、动效与反馈、布局、交互、规模、状态。数值一律写令牌名或令牌里的数，正文不另定数。
@@ -181,6 +181,69 @@
   ill-brand-ribbon: "#0087FF"   # 插件图标：书签条
   ill-cursor: "#000000"   # 鼠标箭头
   ill-cursor-edge: "#FFFFFF"   # 鼠标箭头的白边
+
+提示词页 → promptPage.css:   # 「提示词」那一页（prompt-page 模块）的字和尺寸；2026-12-28 用户点头的样子。只这一页用，不进 tokens.css
+  type-prompt-kind: 600 72px/88px var(--font-sans)   # 最上面三个大字：图片、视频、文字
+  type-prompt-kind-n: 500 15px/20px var(--font-sans)   # 大字右上角的条数
+  type-prompt-words: 400 13px/20px var(--font-sans)   # 画面背后露出来的提示词
+  c-prompt-back: rgba(15, 15, 55, .05)   # 画面背后那张纸、墙分开以后露出来的底：半透明，换了纸跟着纸走（白纸上是 #F3F3F5）
+  c-prompt-sweep: color-mix(in srgb, var(--c-accent) 20%, transparent)   # 复制的时候字上扫过的那一道
+  c-prompt-slot-hover: color-mix(in srgb, var(--c-accent) 18%, transparent)   # 留给人换的那几处指着的时候（平时是 c-accent-soft）
+  c-prompt-blank: rgba(0, 0, 0, .015)   # 一条都没有时，空画框里面
+  prompt-dim: .32   # 展开着一条时，墙上别的退到这么淡
+  prompt-kind-gap: 48px   # 三个大字之间
+  prompt-gap: 8px   # 图和图之间，四面一样
+  prompt-head: 44px   # 一组的标题连它下面的空
+  prompt-between: 64px   # 上一组最后一排到下一组的标题
+  prompt-foot: 44px   # 画面抬起来，露出的名字那一行
+  prompt-bar: 3px   # 一条里有几张图时，指着它底下那几截短杠多高
+  sh-prompt-bar: 0 0 2px rgba(0, 0, 0, .25)   # 短杠的影子：压在白图上也看得见
+  prompt-pad: 32px   # 展开的那块，上下各留
+  prompt-thumb: 52px   # 一条里有几张图时，大图底下的一颗小图
+  sh-prompt-now: inset 0 0 0 2px var(--c-text)   # 正看着的那颗小图，里面一圈
+  sh-prompt-fill: 0 0 0 1.5px var(--c-accent)   # 正在改的那一处，外面一圈
+  prompt-ref: 34px   # 参考图那一小张，和它旁边的按钮一样高
+  prompt-ref-big: 440px   # 指着参考图浮出来的那张，最宽、最高
+  prompt-act: 34px   # 「复制提示词」那一排按钮
+  prompt-lift: 28px   # 换到另一类时，新的一面从旁边这么远淡进来
+  prompt-find-w: 220px   # 工具栏的搜索框
+  prompt-find-w-on: 320px   # 点进去打字的时候
+  prompt-find-min: 96px   # 窗口很窄时最窄缩到这
+  prompt-blank-h: 640px   # 一条都没有时，空着的墙露这么高，往下淡掉
+  type-prompt-name: 600 21px/30px var(--font-sans)   # 文字那一类：左边一列题目
+  type-prompt-lead: 600 30px/42px var(--font-sans)   # 文字那一类：右边最上面，说它做什么的那一句
+  type-prompt-read: 400 16px/29px var(--font-sans)   # 文字那一类：右边的全文
+  prompt-name-w: 344px   # 左边那一列多宽
+  prompt-name-drop: 1px   # 左边那一列往下让多少：头一个题目和右边那一句底线齐
+  prompt-read-gap: 48px   # 两栏之间
+  prompt-read-w: 640px   # 右边全文最宽
+
+提示词页窗口不宽 @ @media (max-width: 1280px) | :root → promptPage.css:   # 三个大字小一档。照窗口宽分，不照这一栏：收放侧栏时字号不跳
+  type-prompt-kind: 600 58px/70px var(--font-sans)
+  type-prompt-kind-n: 500 14px/18px var(--font-sans)
+  prompt-kind-gap: 32px
+
+提示词页窗口很窄 @ @media (max-width: 760px) | :root → promptPage.css:
+  type-prompt-kind: 600 44px/54px var(--font-sans)
+  type-prompt-kind-n: 500 13px/16px var(--font-sans)
+  prompt-kind-gap: 24px
+
+提示词页这一栏够宽 @ .prompts-page[data-size='wide'] → promptPage.css:   # 照这一栏的宽分（1400 以上）
+  type-prompt-name: 600 24px/34px var(--font-sans)
+  type-prompt-lead: 600 38px/54px var(--font-sans)
+  type-prompt-read: 400 17px/31px var(--font-sans)
+  prompt-name-w: 500px
+  prompt-name-drop: 7px
+  prompt-read-gap: 72px
+  prompt-read-w: 760px
+
+提示词页这一栏很窄 @ .prompts-page[data-size='slim'] → promptPage.css:   # 900 以下
+  type-prompt-name: 600 19px/28px var(--font-sans)
+  type-prompt-lead: 600 20px/30px var(--font-sans)
+  type-prompt-read: 400 15px/27px var(--font-sans)
+  prompt-name-w: 236px
+  prompt-name-drop: -7px
+  prompt-read-gap: 32px
 
 登录按钮:
   c-chatgpt: "#000000"   # 「用 ChatGPT 登录」按钮的底：OpenAI 的规定是黑底白字、带 ChatGPT 标识（https://developers.openai.com/siwc/website）

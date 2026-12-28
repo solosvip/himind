@@ -21,16 +21,16 @@
 // 搜索（第 18 张工单）：⌘F、工具栏的放大镜在这一页里搜，⇧⌘F、侧栏的「搜索全部内容」搜全部，都是打开搜索面板（search 模块）；
 // 回车以后到搜索结果页（path ['搜索', 条件]）：列表照条件要（useListPage）、搜到的词标黄，最上面是对得上的作者，工具栏标题写着条件，条数数好了才写。
 // 收件箱（公众号这条线第 09 张，nav 的 INBOX）是专门的一页：手机发来、要在 Chrome 里打开才存得了的链接，入口在侧栏齿轮右边。
-// 知识库是专门的一页（nav 的 KB），整栏铺开，没有详情那一栏：画什么在 KnowledgePages.tsx。
+// 知识库、提示词是专门的一页（nav 的 KB、PROMPTS），整栏铺开，没有详情那一栏：画什么在 PaneBody.tsx。
 // 收藏那一套（useBrowse、标记、废纸篓……）这时看到的是「没开着哪一条」。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { AuthorDirectory, useAuthors, useProfile } from '../../authors';
+import { useAuthors, useProfile } from '../../authors';
 import type { Item, WindowShell } from '../../bridge';
 import { useCategories, withChildren } from '../../categories';
 import { CommandPalette, openCommandPalette } from '../../command-palette';
 import { DropVeil } from '../../drop';
 import { createItemsFeed, findItem, orderTime, ranked } from '../../item-list';
-import { InboxPage, useInbox } from '../../inbox';
+import { useInbox } from '../../inbox';
 import { openSaveToLibrary, ProgressSheet, SaveSheet, useAnnounceDone } from '../../save-to-library';
 import { stepEntry, useSourceMarks } from '../../library';
 import { knownName, useKbCount } from '../../knowledge';
@@ -42,6 +42,7 @@ import {
   inDirectory,
   inInbox,
   inKb,
+  inPrompts,
   kbPage,
   inSettings,
   inArchive, inTrash,
@@ -55,10 +56,11 @@ import {
   type Page,
 } from '../../nav';
 import { usePaperLook } from '../../paper';
+import { focusPromptFind, promptBack, promptKey } from '../../prompt-page';
 import { BLANK, closeSearch, openSearch, queryHere, SearchPanel, searchWords } from '../../search';
 import { useKeyText } from '../../shortcuts';
 import { layerOpen, PartsLayer } from '../../parts';
-import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, SettingsPage, tabByName, useAdvanced } from '../../settings';
+import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, tabByName, useAdvanced } from '../../settings';
 import { Sidebar } from '../../sidebar';
 import { PhotoStage, type PhotoStageHandle } from '../../photo-detail';
 import { clearHome, createHomeFeed, findInHome, focusHomeFinder } from '../../project-home';
@@ -76,10 +78,10 @@ import { ListBody } from './ListBody';
 import { ListLeft } from './ListLeft';
 import { SideFoot } from './SideFoot';
 import { listTitle } from './listTitle';
-import { KnowledgePages } from './KnowledgePages';
 import { PickedStack } from './Picked';
 import { computeLayout, stageWidth, wallWidth } from './layout';
 import { Pane } from './Pane';
+import { PaneBody } from './PaneBody';
 import { pageTitle } from './pageTitle';
 import { paneOf } from './paneOf';
 import { photoAt } from './photoAt';
@@ -100,7 +102,6 @@ import { usePicking } from './usePicking';
 import { useWindowCommands } from './useWindowCommands';
 import { useListPage } from './useListPage';
 import { useSearchData } from './useSearchData';
-import { OfflineNote } from './OfflineNote';
 import type { FilterChoice } from './listFilters';
 import { paneTools } from './paneTools';
 import { useUnreadCount } from './useUnreadCount';
@@ -118,13 +119,13 @@ export function App({ shell }: { shell: WindowShell }) {
   // 设置的「高级」露不露（待定第 37 张）：变了重画，地址里写着「高级」时照它
   const advanced = useAdvanced(shell);
   const settings = inSettings(nav.page) ? tabByName(nav.page.path[0]) : null;
-  const kbHere = inKb(nav.page);
+  const kbHere = inKb(nav.page), promptsHere = inPrompts(nav.page);
   useAnnounceDone(shell, (id) => navGo(kbPage(['topic', id])));
   const inbox = useInbox(shell);
   const inboxHere = inInbox(nav.page);
-  const listed = !settings && !directory && !kbHere && !inboxHere;
-  // 收藏那一套看的「开着哪一条」：在知识库那一页是没有
-  const itemNav = kbHere ? { ...nav, detail: null } : nav;
+  const listed = !settings && !directory && !kbHere && !promptsHere && !inboxHere;
+  // 收藏那一套看的「开着哪一条」：在知识库、提示词那一页是没有
+  const itemNav = kbHere || promptsHere ? { ...nav, detail: null } : nav;
   const list = useListPage(nav.page, listed);
   const { filter, category, author, trash: binned, search, scope, chooseFilter: keepFilter } = list;
   // 列表是哪个来源的（别的来源第 31 张起先藏着，sourceCounts.ts）
@@ -234,7 +235,8 @@ export function App({ shell }: { shell: WindowShell }) {
     else if (kbHere && nav.page.path.length) {
       if (focusOf(document.activeElement) === 'typing') (document.activeElement as HTMLElement).blur();
       else if (!layerOpen()) navBack();
-    } else if (browse.selectedId === null && listed && home) {
+    } else if (promptsHere) void promptBack();
+    else if (browse.selectedId === null && listed && home) {
       if (!clearHome(shell)) (document.activeElement as HTMLElement | null)?.blur();
     } else browse.clear();
   };
@@ -294,12 +296,12 @@ export function App({ shell }: { shell: WindowShell }) {
     picking.selectAll();
   };
   // ⌘F：先放好这一页的条件（废纸篓、作者目录、设置没有，搜全部）；⇧⌘F：什么都不放
-  const find = () => (listed && home && focusHomeFinder()) || openSearch(queryHere(nav.page) ?? BLANK);
+  const find = () => (listed && home && focusHomeFinder()) || (promptsHere && focusPromptFind()) || openSearch(queryHere(nav.page) ?? BLANK);
   const findAll = () => openSearch(BLANK);
   const sidebarShown = layout.sidebar === 'open' || peek.state === 'in';
   const run = { toggleSidebar, toggleFull, back: () => navBack(), forward: () => navForward(),
     openSettings, openAdvanced: () => openAdvanced(shell), undo, selectAll, find, findAll, commandPalette: openCommandPalette, help: openShortcuts, escape,
-    list: kbHere ? stepEntry : listKey, wall: photoWall || (listed && home) };
+    list: kbHere ? stepEntry : promptsHere ? promptKey : listKey, wall: photoWall || promptsHere || (listed && home) };
   useWindowCommands(shell, { ...run, reach: browse.reach }, {
     sidebar: sidebarShown,
     full: filled,
@@ -318,7 +320,7 @@ export function App({ shell }: { shell: WindowShell }) {
     if (at >= 0) rail.current?.viewing(timeOf(rows[at]!), before);
   };
 
-  const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, directory };
+  const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, prompts: promptsHere, directory };
   const listCount = listed && !home && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
   const kbTotal = useKbCount(shell, kbHere, nav.page.path);
   const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, list: listCount };
@@ -335,7 +337,7 @@ export function App({ shell }: { shell: WindowShell }) {
   noteSettingsTab(nav.page);
   // 列表那一栏变完以后多宽：大图铺满窗口时墙照没铺满的宽排着，缩回去不用重排
   const still = layoutWith(sidebarWanted, opened !== null, false);
-  const laneWidth = still.list ?? (photoWall ? wallWidth : stageWidth)(width, layoutSizes(), still.sidebar === 'open');
+  const laneWidth = still.list ?? (photoWall || promptsHere ? wallWidth : stageWidth)(width, layoutSizes(), still.sidebar === 'open');
 
   return (
     <div
@@ -404,29 +406,21 @@ export function App({ shell }: { shell: WindowShell }) {
             )
           }
           // 资料卡在列表最上面（装着的这一段从第一条开始）时，它滚上去以后才写标题
-          titleAfter={listed && viewedAuthor && items.start === 0 && !picked.length ? '[data-author-head]' : undefined}
+          titleAfter={promptsHere ? '[data-prompt-kinds]' : listed && viewedAuthor && items.start === 0 && !picked.length ? '[data-author-head]' : undefined}
           title={listTitle({
-            ...{ shell, page: nav.page, settings, kb: kbHere, plain: titleHere },
+            ...{ shell, page: nav.page, settings, kb: kbHere, prompts: promptsHere, plain: titleHere },
             ...(listed ? { picked: picked.length, author: viewedAuthor } : { picked: 0, author: undefined }),
           })}
           count={pane.count}
           right={paneTools({
             listed, picked, pickedRun, directory, filtering: !trash && collected.size > 0, source, unread: unreadHere,
-            kb: kbHere && { shell, path: nav.page.path },
+            kb: kbHere && { shell, path: nav.page.path }, prompts: promptsHere && shell,
             filter, onFilter: chooseFilter, searching: search !== null, home, findKey: key('find'), onFind: find,
           })}
           left={<ListLeft nav={nav} settings={settings !== null} titleOf={titleOf} onSidebar={toggleSidebar} />}
         >
-          {online === false && !settings && <OfflineNote shell={shell} />}
-          {settings ? (
-            <SettingsPage shell={shell} tab={settings} page={nav.page} online={online} />
-          ) : inboxHere ? (
-            <InboxPage shell={shell} inbox={inbox} />
-          ) : kbHere ? (
-            <KnowledgePages shell={shell} path={nav.page.path} reach={browse.reach} items={SOURCES.find((one) => collected.has(one.id))?.id ?? sourceId} />
-          ) : directory ? (
-            <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(sourceId, one.id))} />
-          ) : (
+          <PaneBody {...{ shell, nav, at, settings, online, inbox, authors, source, openTab, resizing }} reach={browse.reach} width={laneWidth}
+            items={SOURCES.find((one) => collected.has(one.id))?.id ?? sourceId}>
             <ListBody
               {...{ shell, items, source, categories, browse, picking, showMenu, authors, findNote, profile, onViewing, openTab, list, inbox }}
               feed={shown.feed}
@@ -441,7 +435,7 @@ export function App({ shell }: { shell: WindowShell }) {
               width={laneWidth}
               place={shown.place}
             />
-          )}
+          </PaneBody>
         </Pane>
         {photoWall && (
           <PhotoStage ref={photo} shell={shell} page={here} {...photoAt(items, opened)} sidebar={layout.sidebar === 'open'} width={layout.detail}

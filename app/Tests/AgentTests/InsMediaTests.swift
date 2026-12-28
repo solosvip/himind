@@ -126,11 +126,12 @@ import Testing
     func tickedAfterUpdate() async throws {
         let images = try FakeImageServer.start()
         defer { images.stop() }
-        let old = try await start()
-        try old.sql(#"UPDATE settings SET value = '{"enabled":false,"sources":["x"],"images":["x"],"videos":[]}' WHERE key = 'media_download'"#)
-        try old.sql(#"INSERT OR IGNORE INTO settings (key, value) VALUES ('media_download', '{"enabled":false,"sources":["x"],"images":["x"],"videos":[]}')"#)
-        old.stop(keepLibrary: true)
         func shown(_ agent: TestAgent) async throws -> JSONValue { try await agent.get(SettingsAPI.settings).body["media_download"] }
+        let old = try await start()
+        // 后台开起来自己会把这一行定下来（看说明书的图要不要存）：先问一次、等它定了再改，不然改在它前头，又被它盖回去（2026-12-28 试跑没过）
+        _ = try await shown(old)
+        try old.sql(#"UPDATE settings SET value = '{"enabled":false,"sources":["x"],"images":["x"],"videos":[]}' WHERE key = 'media_download'"#)
+        old.stop(keepLibrary: true)
         func saved(_ images: [String], _ videos: [String]) -> JSONValue {
             .object(["enabled": .bool(false), "images": .array(images.map(JSONValue.string)), "videos": .array(videos.map(JSONValue.string))])
         }

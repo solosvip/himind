@@ -1,0 +1,50 @@
+/* 一面墙：每一格照算好的数自己定位。展开的那块盖在一排下面，它下面的照它现在多高往下让（--push-a、--push-b，wallMotion.ts 一帧帧写）。
+   重排时的滑动用 transform，让开用 translate：两样各管各的，不打架 */
+.prompt-wall {
+  position: relative;
+  height: calc(var(--wall-h) + var(--push-a, 0px) + var(--push-b, 0px));
+}
+
+.prompt-wall [data-below-a] { --below-a: var(--push-a, 0px); }
+.prompt-wall [data-below-b] { --below-b: var(--push-b, 0px); }
+
+.prompt-cell,
+.prompt-shelf,
+.prompt-unfold {
+  position: absolute;
+  translate: 0 calc(var(--below-a, 0px) + var(--below-b, 0px));
+}
+
+.prompt-cell,
+.prompt-shelf { transition: opacity var(--dur-control); }
+
+/* 一组的标题：名字后面几条 */
+.prompt-shelf {
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-8);
+  margin: 0;
+  font: var(--type-title);
+}
+.prompt-shelf > span { font: var(--type-ui); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+
+/* 展开着一条：别的退到后面，指着的亮回来 */
+.prompt-wall[data-open] :is(.prompt-cell:not([data-out]), .prompt-shelf) { opacity: var(--prompt-dim); }
+.prompt-wall[data-open] .prompt-cell:is(:hover, :focus-within) { opacity: 1; }
+
+/* 展开的那块：左右伸到这一栏的两边，高跟着让开的那么高；只裁底边，里面的画面从墙上飞过来时不被裁掉 */
+.prompt-unfold {
+  right: calc(-1 * var(--row-x));
+  left: calc(-1 * var(--row-x));
+  clip-path: inset(-9999px -9999px 0 -9999px);
+}
+.prompt-unfold[data-slot='a'] { height: calc(var(--push-a, 0px) - var(--prompt-gap)); }
+.prompt-unfold[data-slot='b'] { height: calc(var(--push-b, 0px) - var(--prompt-gap)); }
+.prompt-unfold::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--c-prompt-back);
+}

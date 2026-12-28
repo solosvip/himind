@@ -1,0 +1,10 @@
+/* 提示词的字，墙上和展开的那块共用：留给人换的那几处、搜到的词、放淡的星号、复制时扫过的那一道 */
+@property --prompt-ink {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+.prompt-run { background: linear-gradient(var(--prompt-ink), var(--prompt-ink)) no-repeat 0 0 / 0 100%; }
+.prompt-slot { color: var(--c-accent-press); }
+.prompt-dim { color: var(--c-text-3); }

@@ -1,0 +1,19 @@
+/* 大字和墙之间：里面有话才占高，连它下面的空一起算 */
+.prompt-line { display: flow-root; }
+
+/* 一行提示：和下面的墙一样宽 */
+.prompt-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-bottom: var(--sp-24);
+  padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);
+  border-radius: var(--r-float);
+  background: var(--c-group);
+  font: var(--type-ui);
+  color: var(--c-text);
+  animation: prompt-in var(--dur-control);
+}
+.prompt-notice > .icon { flex: none; color: var(--c-danger); }
+.prompt-notice[data-act='pick'] > .icon { color: var(--c-accent); }
+.prompt-notice > span { flex: 1; min-width: 0; }

@@ -1,4 +1,4 @@
-// 点了「整理提示词」以后跟着这几条，全有了结果说一句。后台每走一步都说这条收藏变了，听到了再问走到哪了。
+// 点了「整理提示词」以后跟着这几条，全有了结果说一句，整理出来了的带一颗「查看」。后台每走一步都说这条收藏变了，听到了再问走到哪了。
 // 中间停下来等的（模型忙、过一会儿再来）也说一声，同一个原因只说一遍。窗口关了就不跟了。
 import type { Gathering, PromptsApi, WindowShell } from '../../bridge';
 import { showToast } from '../../parts';
@@ -9,8 +9,9 @@ const owners = new Map<number, object>();
 
 type Heard = Pick<WindowShell, 'subscribe'> & { prompts: Pick<PromptsApi, 'gathering'> };
 
-export function follow(shell: Heard, ids: readonly number[]): void {
-  const batch = {}, left = new Set(ids), results: Gathering[] = [];
+/** onView：点了「查看」，看这几条收藏里整理出来的 */
+export function follow(shell: Heard, ids: readonly number[], onView: (items: number[]) => void): void {
+  const batch = {}, left = new Set(ids), results: Gathering[] = [], made: number[] = [];
   let held: string | null = null;
   for (const id of ids) owners.set(id, batch);
 
@@ -18,11 +19,12 @@ export function follow(shell: Heard, ids: readonly number[]): void {
     left.delete(id);
     if (owners.get(id) === batch) owners.delete(id);
     if (result) results.push(result);
+    if (result?.made) made.push(id);
     if (left.size) return;
     stop();
     if (!results.length) return;
     const { text, icon } = outcome(results);
-    showToast(text, { icon });
+    showToast(text, { icon, ...(made.length && { actions: [{ label: '查看', onClick: () => onView(made) }] }) });
   };
   const look = async (id: number) => {
     const reply = await shell.prompts.gathering(id);

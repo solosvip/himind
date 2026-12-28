@@ -1,7 +1,7 @@
 // 窗口这一级的命令（DESIGN.md「交互」）：快捷键、外框菜单栏「显示」那几项，都走同一份 run。
 // 快捷键网页先接（shortcuts.ts 认键）；没接住的（焦点不在网页上）外框菜单栏再接，点了告诉网页同一个名字。
 // 菜单栏那几项怎么写、点不点得了，跟着 menu 变就告诉外框。Esc 一层层退（浮着的侧栏、铺满、详情）由 run.escape 定。
-// 列表的按键（↑↓ J K、空格、↩，listKeys.ts 认）交给 run.list；菜单、确认框开着时不接。
+// 列表的按键（↑↓ J K、空格、↩，listKeys.ts 认）交给 run.list，它回 false 的（提示词那一页没有要做的）留给浏览器：↑↓ 照旧滚页面；菜单、确认框开着时不接。
 // 菜单、确认框接住的按键（defaultPrevented）不算。
 // ⌘Z、⌘A、⌘C 焦点在输入框里时永远归输入框，不管在设置里给了谁：还归「撤销」「全选」时不接（浏览器、真窗口里是外框菜单栏那两项撤、全选打的字）；
 // 改给别的以后菜单栏没有这两个键了，这里替输入框撤、全选。
@@ -21,7 +21,8 @@ import { commandFor } from './shortcuts';
 /** wall：列表是图片墙，多认几个键（listKeys.ts） */
 export type WindowRun = Record<Command, () => void> & {
   escape(): void;
-  list(key: ListKey): void;
+  /** 回 false 是没有要做的 */
+  list(key: ListKey): unknown;
   help(): void;
   reach(page: string, id: number): void;
   /** 现在是不是图片墙：← → 走前后一张 */
@@ -80,9 +81,9 @@ export function useWindowCommands(shell: Shell, run: WindowRun, menu: Omit<MenuS
       } else if (!layerOpen()) {
         const key = listKeyFor(event, focusOf(event.target), latest.current.wall);
         if (!key) return;
-        event.preventDefault();
         if (key === 'help') latest.current.help();
-        else latest.current.list(key);
+        else if (latest.current.list(key) === false) return;
+        event.preventDefault();
       }
     };
     window.addEventListener('keydown', key);

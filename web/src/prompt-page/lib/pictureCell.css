@@ -1,0 +1,128 @@
+/* 墙上的一张图：前面是画面，背后是一张写着提示词的纸。--up 是画面抬起多高 */
+.prompt-pic {
+  --up: 0px;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--r-float);
+  background: var(--c-prompt-back);
+}
+.prompt-pic[data-up='name'] { --up: var(--prompt-foot); }
+.prompt-pic:is([data-up='words'], [data-found]) { --up: var(--rise); }
+
+.prompt-face,
+.prompt-back {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+/* 格子外面的会被裁掉：键盘走到时那一圈画在里面 */
+.prompt-face:focus-visible,
+.prompt-back:focus-visible {
+  outline: var(--focus-w) solid var(--c-focus);
+  outline-offset: calc(-1 * var(--focus-w));
+  border-radius: var(--r-float);
+}
+
+.prompt-face {
+  overflow: hidden;
+  border-radius: var(--r-float);
+  transform: translateY(calc(-1 * var(--up)));
+  transition: transform var(--dur-layout) var(--ease-layout);
+}
+/* 透明底的图垫白；还没出来的垫一张不透的纸，背后的字不透上来 */
+.prompt-face > .picture {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--c-prompt-back), var(--c-prompt-back)) var(--c-block);
+}
+.prompt-face > .picture:is([data-phase='shown'], [data-phase='lost']) { background: var(--c-block); }
+.prompt-face > .picture:not(:first-child) { opacity: 0; transition: opacity var(--dur-tick); }
+.prompt-face > .picture[data-on] { opacity: 1; }
+
+/* 一条里有几张图：指着时底下几截短杠，亮的是正看着的那张 */
+.prompt-many {
+  position: absolute;
+  right: var(--sp-12);
+  bottom: var(--sp-12);
+  left: var(--sp-12);
+  display: flex;
+  gap: var(--sp-4);
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+.prompt-pic[data-up] .prompt-many { opacity: 1; }
+.prompt-many > i {
+  flex: 1;
+  height: var(--prompt-bar);
+  border-radius: var(--r-full);
+  background: var(--c-dot-on-image);
+  box-shadow: var(--sh-prompt-bar);
+}
+.prompt-many > i[data-on] { background: var(--c-on-scrim); }
+
+/* 背后的字：从抬起的画面底下写到名字那一行上面 */
+.prompt-words {
+  position: absolute;
+  top: calc(100% - var(--rise));
+  right: 0;
+  bottom: var(--prompt-foot);
+  left: 0;
+  overflow: hidden;
+  padding: var(--sp-12) var(--sp-16) 0;
+  font: var(--type-prompt-words);
+  color: var(--c-text-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 搜的时候只露两行：行首的空格（JSON 的缩进）不要，几张的字才对齐 */
+.prompt-pic[data-found] .prompt-words { white-space: pre-line; }
+.prompt-words[data-measure] { top: 0; bottom: auto; }
+.prompt-words[data-two] { columns: 2; column-gap: var(--row-x); }
+/* 写不下的往下淡掉；分两栏时左边那栏接到右边，只淡右边 */
+.prompt-words[data-more] { mask: linear-gradient(#000 calc(100% - var(--row-x)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */ }
+.prompt-words[data-two][data-more] {
+  mask:
+    linear-gradient(#000, #000) 0 0 / 50% 100% no-repeat, /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(#000 calc(100% - var(--row-x)), transparent) 100% 0 / 50% 100% no-repeat; /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+}
+
+.prompt-foot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: var(--prompt-foot);
+  padding: 0 var(--sp-16);
+}
+.prompt-foot > b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--type-ui-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prompt-back:hover .prompt-copied { color: var(--c-text); }
+
+/* 画面在展开的那块里：这一格只剩一张空纸 */
+.prompt-pic[data-out] .prompt-face { visibility: hidden; }
+.prompt-pic[data-out] .prompt-back { opacity: 0; }
+
+/* 没有配图的：字直接露着 */
+.prompt-pic[data-bare] .prompt-face { bottom: var(--prompt-foot); height: auto; transform: none; }
+.prompt-pic[data-bare] .prompt-words { top: 0; bottom: 0; mask: linear-gradient(#000 calc(100% - var(--row-x)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */ }
+
+/* 正在来的：写着走到哪了 */
+.prompt-pic[data-coming] .prompt-foot > b { font-weight: 400; color: var(--c-text-2); }
+.prompt-pic[data-coming] .prompt-face { background: var(--c-prompt-back); }
