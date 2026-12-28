@@ -148,7 +148,7 @@ describe('知识库（第 34 张）', () => {
   };
 
   test('打了字：分类后面、内容前面多「主题」「条目」，各最多三行，右边写在哪、是哪个方向；回车就到', () => {
-    const groups = results('提示词', data({ known, found: [item(7, '提示词')] }));
+    const groups = results('提示词', data({ prompts: false, known, found: [item(7, '提示词')] }));
     expect(titles(groups)).toEqual(['分类', '主题', '条目', '内容', '']);
     const [topics, entries] = [groups[1]!.rows, groups[2]!.rows];
     expect(topics.map((row) => row.title)).toEqual(['手冲发酸怎么调', '水温多少合适', '闷蒸要不要做']);

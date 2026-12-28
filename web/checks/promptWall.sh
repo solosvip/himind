@@ -77,9 +77,13 @@ expect "←：换回来" "$P.still() && $P.parted() === true && $P.title() === $
 ab eval "$P.press('KeyS')" >/dev/null
 expect "S：给展开着的这条标星，后台也记下了" "!!$P.act('取消标星') && $P.of($one).starred === true"
 ab press Escape >/dev/null
-expect "Esc：合上，回到点开以前的地方，焦点在那张图上" \
-  "$P.still() && !$S.\$('.prompt-unfold') && $P.area().scrollTop === window.__top && document.activeElement === $one.querySelector('[data-face]') \
-    || String($P.area().scrollTop)"
+expect "Esc：合上，回到点开以前的地方" "$P.still() && !$S.\$('.prompt-unfold') && $P.area().scrollTop === window.__top || String($P.area().scrollTop)"
+ab eval "$one.querySelector('[data-face]').focus()" >/dev/null
+ab press Enter >/dev/null
+expect "用键盘点开：光标直接在「复制提示词」上" "$P.still() && !!$P.panel() && document.activeElement === $P.act('复制提示词')"
+ab press Escape >/dev/null
+expect "再合上：光标回到那张图上（防：用键盘的人合上以后，不知道走到哪了）" \
+  "$P.still() && !$S.\$('.prompt-unfold') && document.activeElement === $one.querySelector('[data-face]')"
 
 ab eval "window.__many = $P.find((each) => $P.images(each).length > 2); $P.open(window.__many)" >/dev/null
 expect "一条里有几张图：大图下面一行小图" "$P.still() && $P.panel().querySelectorAll('.prompt-thumb').length === 3"
@@ -127,9 +131,10 @@ expect "每张都抬起来，露出写着它的那两行或名字，标黄（防
 ab eval "$P.seek('没有这回事')" >/dev/null
 expect "没搜到：说没有，词写在里面" "$P.empty().includes('没有包含「没有这回事」的图片提示词') || $P.empty()"
 ab press Escape >/dev/null
-expect "Esc：先从搜索框出来，搜的还在" "!document.activeElement.closest('.prompt-find') && $P.empty() !== ''"
+expect "Esc：清掉搜的，回到整面墙，光标还在框里（和别处的搜索框一样）" \
+  "$P.still() && $P.shelves().length > 3 && $S.\$('.prompt-find input').value === '' && !!document.activeElement.closest('.prompt-find')"
 ab press Escape >/dev/null
-expect "再 Esc：放开搜的，回到整面墙" "$P.still() && $P.shelves().length > 3 && $S.\$('.prompt-find input').value === ''"
+expect "再 Esc：从搜索框出来" "!document.activeElement.closest('.prompt-find')"
 
 ab eval "$P.tool('只看标星').click()" >/dev/null
 expect "只看标星：只剩标过的" \
@@ -160,9 +165,9 @@ expect "一条都没有：说怎么才会有，画着空画框；工具栏上没
   "$S.\$('.prompt-blank h2').textContent === '还没有图片提示词' && $S.\$\$('.prompt-blank-row i').length > 4 && !$S.\$('.prompt-find, .prompt-model') \
     && $P.words() === '图片 视频 文字'"
 prompts_page "?prompts=3"
-expect "只有三张：排成一行、不分组、不撑满（防：三张图撑成三面墙那么大）" \
-  "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.box($P.cells()[2]).right < $P.box($S.\$('.prompt-wall')).right \
-    && $P.rail().length === 3 || JSON.stringify([$P.shelves(), $P.rail()])"
+expect "只有三张：排成一行、不分组，不比平常的一排高（防：三张图撑成三面墙那么大）" \
+  "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 3 \
+    && $P.cells().every((one) => $P.box(one).h < 380 && $P.box(one).y === $P.box($P.cells()[0]).y) || JSON.stringify($P.cells().map($P.box))"
 expect "没选整理的模型：大字下面说一声，按钮去选" \
   "$P.notice().startsWith('未选择整理提示词的模型') && $P.notice().includes('选择模型') || $P.notice()"
 ab eval "$S.\$('.prompt-notice [aria-label=\"不再提示\"]').click()" >/dev/null

@@ -28,13 +28,13 @@ ab eval "$S.\$('[data-source=x]').click()" >/dev/null
 expect "点侧栏的「X」：回到它的全部推文" "$S.title() === '全部推文' && $S.rows().length > 0"
 ab eval "$S.scopeRow('废纸篓').click()" >/dev/null
 expect "再到废纸篓" "$S.title() === '废纸篓'"
-ab eval "$S.slotKey(3)" >/dev/null
+ab eval "$S.slotKey(4)" >/dev/null
 sleep 0.2
-check "⌘3：侧栏里没有第二个来源，不管用" "$S.title() === '废纸篓'"
+check "⌘4：侧栏里没有第二个来源，不管用" "$S.title() === '废纸篓'"
 ab eval "$S.slotKey(1)" >/dev/null
 expect "⌘1：侧栏最上面的知识库（防：按的和看到的先后对不上）" "$S.\$('.sb-nav [data-kb]')?.hasAttribute('aria-current') === true"
-ab eval "$S.slotKey(2)" >/dev/null
-expect "⌘2：切到侧栏里第一个来源（X）的全部推文" "$S.title() === '全部推文' && $S.scopeRow('').hasAttribute('aria-current')"
+ab eval "$S.slotKey(3)" >/dev/null
+expect "⌘3：切到侧栏里第一个来源（X，上面是知识库、提示词）的全部推文" "$S.title() === '全部推文' && $S.scopeRow('').hasAttribute('aria-current')"
 
 # —— 侧栏图标是蓝的
 check "侧栏导航（各来源）的图标是强调色，选中的那一行也是" "$S.\$\$('.sb-nav .sb-source-icon').length > 0 \
@@ -477,9 +477,9 @@ no_page_errors "减少动态效果"
 open_shell "?empty"
 expect "一条都没收过：侧栏里一个来源都没有，列表那里说怎么收进来" "$S.sources().length === 0 && $S.\$('.list-pane .empty-state')?.textContent.includes('himind 按钮') === true"
 check "没收过东西时工具栏不写「全部推文」" "$S.title() === ''"
-ab eval "$S.slotKey(2)" >/dev/null
+ab eval "$S.slotKey(3)" >/dev/null
 sleep 0.2
-check "一条都没收过：⌘2 不管用（侧栏里还没有来源）" "$S.sources().length === 0 && $S.title() === ''"
+check "一条都没收过：⌘3 不管用（侧栏里还没有来源）" "$S.sources().length === 0 && $S.title() === ''"
 ab eval "window.__fakeShell.add({ authorHandle: 'first_one', lead: '收进来的第一条' })" >/dev/null
 expect "收进第一条推文：侧栏里 X 那一行出现，列表里有了这一条" "JSON.stringify($S.sources()) === '[\"x\"]' && $S.title() === '全部推文' && $S.rows().length === 1"
 no_page_errors "一条都没收过的窗口"

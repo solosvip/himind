@@ -48,8 +48,8 @@ check "同一排的图标中线、名字顶边各在一条线上，都居中（�
 check "名字写得下，没有省略号（防：「Instagram」「哔哩哔哩」被截掉）" "$G.cells().every((one) => $G.name(one).scrollWidth <= $G.name(one).clientWidth)"
 check "读屏念得到名字和几条，只有正看着的那一格标着「当前」" "$G.cells().every((one) => /^.+，\\d+ 条\$/.test(one.getAttribute('aria-label'))) \
   && $G.cells().filter((one) => one.getAttribute('aria-current') === 'page').map((one) => one.dataset.source).join() === 'x'"
-check "悬停说明写着「公众号 · 几条」，⌘6 跟在后面（防：格子上没有数字，也没处看）" "(() => { const one = $G.cell('wechat'); \
-  return one.dataset.tip === '公众号 · ' + one.dataset.count + ' 条' && one.dataset.tipKey === '⌘6' && Number(one.dataset.count) > 0; })()"
+check "悬停说明写着「公众号 · 几条」，⌘7 跟在后面（防：格子上没有数字，也没处看）" "(() => { const one = $G.cell('wechat'); \
+  return one.dataset.tip === '公众号 · ' + one.dataset.count + ' 条' && one.dataset.tipKey === '⌘7' && Number(one.dataset.count) > 0; })()"
 
 # —— 分类那几行的数字：平时收着
 ab mouse move 1200 600 >/dev/null
