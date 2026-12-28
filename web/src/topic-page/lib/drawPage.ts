@@ -1,8 +1,9 @@
 // 排好以后量一遍再画：左边那束线（怎么摆在 vine.ts），右边的依据摆多高，从点着的那一处牵过去的那根线。
 import type { Claim } from '../../bridge';
 import { inks } from '../../knowledge-tree';
-import { fitCanvas, paint, type Scene } from '../../strands';
-import { heldIn, sectionOf, type Chosen, type TopicPlan } from './plan';
+import { reducedMotion, tokenMs } from '../../parts';
+import { EMPTY_SCENE, fitCanvas, paint, tween, type Scene, type Tween } from '../../strands';
+import { heldIn, type Chosen, type TopicPlan } from './plan';
 import type { Sites } from './sites';
 import { restingAt } from './slide';
 import { threadStart, wire } from './thread';
@@ -66,8 +67,48 @@ export function vinePen(canvas: HTMLCanvasElement, { left, width, height }: Vine
   return pen;
 }
 
-/** 画左边那束线，交回这一幕（坐标以整页的左上角为 0, 0），换页时照它走 */
-export function drawVine(page: HTMLElement, canvas: HTMLCanvasElement, plan: TopicPlan, sites: Sites, chosen: Chosen | null): Scene {
+/** 量好的一束线：画布摆在哪，线怎么走（坐标以整页的左上角为 0, 0），换页时也照它走 */
+export interface Drawn {
+  box: VineBox;
+  scene: Scene;
+}
+
+export const paintVine = (canvas: HTMLCanvasElement, { box, scene }: Drawn) => paint(vinePen(canvas, box), scene);
+
+/** 按存入顺序换一步时，原来就有的线和字在前几成时间里站定，后面留给新长出来的 */
+export const SETTLE = 0.7;
+
+/** 前后两幕里一样的那几根挪过去，新来的从自己那个来源长出来：不从别的来源那里分 */
+const alone = (scene: Scene): Scene => ({ ...scene, strands: scene.strands.map((one) => ({ ...one, kin: [] })) });
+
+/** 线从 from 那一幕走到现在这一幕，没有就从来源一根根长出来；now 是现在该画成什么样，路上变了照新的接着长。交回半路停下用的 */
+export function growVine(canvas: HTMLCanvasElement, now: () => Drawn | null, done: () => void, from: Scene = EMPTY_SCENE): () => void {
+  const lasts = tokenMs('--t-walk');
+  // 从下一帧起算，和正文里挪着的那几样同时起步
+  let made: { of: Drawn; tween: Tween } | null = null, frame = 0, began = Infinity;
+  const step = (time: number) => {
+    const drawn = now(), t = Math.min(1, Math.max(0, time - began) / lasts);
+    if (!drawn || t >= 1) return done();
+    if (made?.of !== drawn) made = { of: drawn, tween: tween(alone(from), alone(drawn.scene), { enter: 'grow', spread: 0, settle: SETTLE }) };
+    made.tween.draw(vinePen(canvas, drawn.box), t, window.devicePixelRatio || 1);
+    frame = requestAnimationFrame((next) => {
+      began = Math.min(began, next);
+      step(next);
+    });
+  };
+  if (reducedMotion()) done();
+  else step(0);
+  return () => cancelAnimationFrame(frame);
+}
+
+/** 亮着的：哪几个来源（收藏、查证翻过的几处）到哪几节的线 */
+export interface Lit {
+  sources: ReadonlySet<string>;
+  facets: ReadonlySet<string>;
+}
+
+/** 量好左边那束线 */
+export function measureVine(page: HTMLElement, plan: TopicPlan, sites: Sites, lit: Lit): Drawn {
   const origin = page.getBoundingClientRect(), art = page.querySelector('.tp-art')!, artLeft = artLeftOf(page);
   const held = new Map(plan.sections.flatMap((one) => (one.facet ? [[one.facet, heldIn(plan, one)] as const] : [])));
   const facets = [...art.querySelectorAll<HTMLElement>('[data-facet]')].map((element) => {
@@ -78,11 +119,7 @@ export function drawVine(page: HTMLElement, canvas: HTMLCanvasElement, plan: Top
     const talks = (claim: Claim) => (row.site ? sites.of(claim).includes(row.key) : claim.supports.some((one) => one.item === row.key));
     return { ...row, facets: [...held].filter(([, claims]) => claims.some(talks)).map(([id]) => id) };
   });
-  const claim = chosen ? plan.byId.get(chosen.claim) : undefined;
-  const lit = new Set([...(claim?.supports.map((one) => one.item) ?? []), ...sites.of(claim)]);
-  const scene = vineScene(rows, facets, artLeft, lit, chosen && claim ? sectionOf(plan, chosen) : null, vineInks());
-  paint(vinePen(canvas, vineBox(page, rows, artLeft)), scene);
-  return scene;
+  return { box: vineBox(page, rows, artLeft), scene: vineScene(rows, facets, artLeft, lit.sources, lit.facets, vineInks()) };
 }
 
 /** 右边的依据对着点着的那一处摆，摆不下时整块留在窗口里；交回从那一处牵过去的线 */

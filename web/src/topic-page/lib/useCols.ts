@@ -7,7 +7,7 @@ export function triesOf(cols: number, most: number): readonly number[] {
   return (cols === 4 ? [4, 2] : [cols]).filter((many) => many <= most);
 }
 
-/** cols 是最想摆几格一行，words 是这几格里的字（换了字也要再量） */
+/** cols 是最想摆几格一行，words 是这几格里的字和叶子旁边的数（换了也要再量） */
 export function useCols(ref: RefObject<HTMLElement | null>, cols: number, words: string): void {
   useLayoutEffect(() => {
     const row = ref.current!;
@@ -16,9 +16,11 @@ export function useCols(ref: RefObject<HTMLElement | null>, cols: number, words:
       row.style.setProperty('--cols', String(many));
       row.toggleAttribute('data-whole', whole);
     };
+    // 几栏的宽加起来比：按存入顺序换一步时，格子正从别处挪过来，scrollWidth 会把挪开的那一截也算进去
     const fits = (many: number) => {
       set(many, true);
-      return row.scrollWidth <= row.clientWidth;
+      const cols = getComputedStyle(row).gridTemplateColumns.split(' ');
+      return cols.reduce((sum, one) => sum + parseFloat(one), 0) < row.clientWidth + 1;
     };
     const look = () => {
       // 一栏窄了最多摆几格，写在样式里

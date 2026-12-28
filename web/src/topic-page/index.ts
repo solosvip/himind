@@ -6,6 +6,7 @@ export { openNodeMenu, openRename } from './lib/RenamePanel';
 export { TopicPeek } from './lib/TopicPeek';
 export { TopicTools } from './lib/TopicTools';
 export { TopicView } from './lib/TopicView';
+export { stepBack } from './lib/steps/useSteps';
 export { Editor } from './lib/Editor';
 export { TitleInput } from './lib/TitleInput';
 export { useChange } from './lib/useChange';

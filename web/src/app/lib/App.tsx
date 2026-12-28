@@ -66,6 +66,7 @@ import { PhotoStage, type PhotoStageHandle } from '../../photo-detail';
 import { clearHome, createHomeFeed, findInHome, focusHomeFinder } from '../../project-home';
 import { SOURCES } from '../../sources';
 import { TimeRail, type TimeRailHandle } from '../../time-rail';
+import { stepBack } from '../../topic-page';
 import { ImageViewer } from '../../viewer';
 import { commandPaletteProps } from './commandWiring';
 import { focusOf } from './listKeys';
@@ -225,7 +226,7 @@ export function App({ shell }: { shell: WindowShell }) {
     if (canFull) setFull(!full);
   };
   // Esc 一层层退：浮着的侧栏、铺满（和系统里退出全屏一样）、详情、设置（回到进来之前那一页）、
-  // 知识库里走进去的那一页（整棵树是头一页，不退；框里打着字先离开框，开着小窗、菜单、⌘K 先归它们）、列表里选中的灰块
+  // 知识库里走进去的那一页（整棵树是头一页，不退；框里打着字先离开框，开着小窗、菜单、⌘K 先归它们；主题页按存入顺序看着的先回整页）、列表里选中的灰块
   const escape = () => {
     if (peek.state === 'in') peek.hide();
     else if (picking.cancel()) return;
@@ -234,7 +235,7 @@ export function App({ shell }: { shell: WindowShell }) {
     else if (inSettings(nav.page)) navLeaveSettings();
     else if (kbHere && nav.page.path.length) {
       if (focusOf(document.activeElement) === 'typing') (document.activeElement as HTMLElement).blur();
-      else if (!layerOpen()) navBack();
+      else if (!layerOpen() && !stepBack()) navBack();
     } else if (promptsHere) void promptBack();
     else if (browse.selectedId === null && listed && home) {
       if (!clearHome(shell)) (document.activeElement as HTMLElement | null)?.blur();

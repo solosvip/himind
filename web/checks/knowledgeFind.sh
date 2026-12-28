@@ -72,7 +72,9 @@ ab eval "$back" >/dev/null
 expect "（退回那根主干）" "$S.title().startsWith('知识树咖啡') && document.querySelectorAll('.kt-limb .kt-row').length > 3"
 ab eval "document.querySelector('.kt-limb .kt-row:not([data-soft]):not(.kt-more)').click()" >/dev/null
 expect "（点进一个主题）" "!!document.querySelector('.tp-art h1') && !document.querySelector('.kb-walk')"
-ab eval "$box.focus()" >/dev/null
+# 好几条收藏讲的主题，搜索框收成一颗放大镜
+ab eval "document.querySelector('.tp-dock-find').click()" >/dev/null
+expect "（点开放大镜）" "!!$box && document.activeElement === $box"
 ab keyboard type "豆子" >/dev/null
 ab eval "document.querySelector('.kt-ask button').click()" >/dev/null
 expect "主题页：点圆按钮和按回车一样，也到同一页（防：按钮只是个摆设）" "$S.title() === '搜索「豆子」' && ${groups}[0] === '豆子放多久还能喝'"

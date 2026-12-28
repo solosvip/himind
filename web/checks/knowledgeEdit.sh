@@ -141,15 +141,15 @@ expect "点「重试」：换成等着写，下面的字不跳（防：点了没
 ab eval "$pace.release('extract')" >/dev/null
 expect "写好了：这一行自己没了（防：写好了还说没成）" "!!$title && !$trouble"
 
-# 窗口不够高时编辑框开在提问框上面。.kt-ask 是底下那个提问框
-above_ask="document.querySelector('.tp-editor-foot').getBoundingClientRect().bottom <= document.querySelector('.kt-ask').getBoundingClientRect().top"
+# 窗口不够高时编辑框开在底下那一条上面。.tp-dock 是按存入顺序看的那一条
+above_dock="document.querySelector('.tp-editor-foot').getBoundingClientRect().bottom <= document.querySelector('.tp-dock').getBoundingClientRect().top"
 for size in 1100x700 520x400; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   open_topic
   ab eval "$part.parentElement.querySelector('.tp-more').click()" >/dev/null
   pick 编辑
   ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
-  expect "改一段（$size）：「取消」「保存」整排在提问框上面（防：按钮躲在提问框后面，点不着）" "$above_ask"
+  expect "改一段（$size）：「取消」「保存」整排在底下那一条上面（防：按钮躲在它后面，点不着）" "$above_dock"
   sleep 0.4
   ab screenshot "$shots/知识库-主题页-改一段-$size.png" >/dev/null 2>&1
   ab press Escape >/dev/null
@@ -160,7 +160,7 @@ for size in 1100x700 520x400; do
   ab eval "document.querySelector('.tp-proof .tp-claim-more').click()" >/dev/null
   pick 改这句
   ab wait --fn "!!document.querySelector('.tp-proof .tp-editor textarea')" >/dev/null 2>&1 || true
-  expect "改一句（$size）：按钮也在提问框上面" "$above_ask"
+  expect "改一句（$size）：按钮也在它上面" "$above_dock"
   sleep 0.4
   ab screenshot "$shots/知识库-主题页-改一句-$size.png" >/dev/null 2>&1
   ab press Escape >/dev/null

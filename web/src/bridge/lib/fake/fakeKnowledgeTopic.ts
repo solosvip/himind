@@ -17,9 +17,15 @@ export interface AskedTopic {
   siblings: { id: string; name: string }[];
 }
 
+/** 这四条照先后哪天存的：按存入顺序看时，一条在一条后面 */
+const SAVED = ['2026-10-02T03:20:00Z', '2026-10-19T11:05:00Z', '2026-11-06T02:40:00Z', '2026-11-28T08:15:00Z'];
+
+/** 页面地址带 ?kbitems=14：一共 14 条收藏，多出来的都存得更晚，原文已删，说的都是同一句；?kbitems=1 只有头一条 */
+const itemsAsked = () => Number(new URLSearchParams(globalThis.location?.search ?? '').get('kbitems') ?? 0);
+
 /** 左边列谁：假外框里每个来源头一条收藏；没有的那样当作原文已删 */
 function sourcesOf(items: readonly WireItem[]) {
-  return ['x', 'youtube', 'wechat', 'xiaohongshu'].map((source, i) => {
+  const real = ['x', 'youtube', 'wechat', 'xiaohongshu'].map((source, i) => {
     const one = items.find((item) => item.source === source);
     const gone = !one || source === 'xiaohongshu', sourceId = one?.source_id ?? `sample-${i + 1}`;
     return {
@@ -29,11 +35,16 @@ function sourcesOf(items: readonly WireItem[]) {
       source_id: sourceId,
       author: one?.author_name ?? ['豆子记录员', '一间小咖啡', '冲煮笔记', '周末烘豆'][i]!,
       title: ['手冲总是酸，我只改了一样就好了', '一支视频讲清手冲水温', '一张表：多少豆子、多少水、滴多久', '浅烘豆子酸不是你的问题'][i]!,
-      saved_at: one?.saved_at ?? '2026-10-02T03:20:00Z',
+      saved_at: SAVED[i]!,
       url: `https://example.org/sample/${i + 1}`,
       state: gone ? 'deleted' : 'here',
     };
   });
+  const more = Array.from({ length: Math.max(0, itemsAsked() - real.length) }, (_, i): (typeof real)[number] => ({
+    key: `x/more-${i + 1}`, source: 'x', source_id: `more-${i + 1}`, author: `试喝员 ${i + 1}`, title: `第 ${i + 1} 回试喝记下的`,
+    saved_at: `2026-12-${String(i + 1).padStart(2, '0')}T02:00:00Z`, url: `https://example.org/sample/more/${i + 1}`, state: 'deleted',
+  }));
+  return [...real, ...more];
 }
 
 /**
@@ -56,7 +67,7 @@ interface Said {
   text: string;
   mark: string;
   why: string;
-  /** 哪几个来源（下标）、各自的原话；against 是那一处说的相反 */
+  /** 哪几个来源（下标）、各自的原话；against 是那一处说的相反。查证时补上的没有来源 */
   by: [number, string, boolean?][];
   /** 网址、那一页怎么说的、是哪种、叫什么。以前查的没有后两样 */
   checked?: [string, string, ('origin' | 'third')?, string?][];
@@ -137,23 +148,26 @@ const scriptAsked = () => (wholeAsked() ? WHOLE : SOUR);
 
 export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   const script = scriptAsked(), all = sourcesOf(items);
-  const sources = asked.items === 1 ? all.slice(0, 1) : all;
+  const alone = asked.items === 1 || itemsAsked() === 1, sources = alone ? all.slice(0, 1) : all;
   const facet = (i: number) => `f${String(i + 1).padStart(10, '0')}`;
+  const common = script.said.find((said) => said.by.length > 1);
+  const later = sources.slice(SAVED.length).map(({ author }, i): Said['by'][0] => [SAVED.length + i, `${author}也这么说`]);
+  const byOf = (said: Said) => (said === common ? [...said.by, ...later] : said.by);
   // 每个来源各拆出的那一条，条目列表里真有的
   const entries = [lookEntry(1), lookEntry(3), entryAt(DIRECTIONS[3]!, 0), lookEntry(8)];
-  const claims = script.said.filter((said) => said.by.some(([i]) => i < sources.length)).map((said) => ({
+  const claims = script.said.filter((said) => !said.by.length || said.by.some(([i]) => i < sources.length)).map((said) => ({
     id: said.id,
     facet: facet(said.facet),
     kind: said.kind,
     text: said.text,
-    mark: asked.items === 1 && said.mark === 'confirmed' ? 'single' : said.mark,
+    mark: alone && said.mark === 'confirmed' ? 'single' : said.mark,
     why: said.why,
-    supports: said.by
+    supports: byOf(said)
       .filter(([i]) => i < sources.length)
       .map(([i, quote, against], nth) => ({
         claim: `c${said.id.slice(1)}${i}`,
-        entry: entries[i]!.id,
-        title: entries[i]!.title,
+        entry: entries[i % entries.length]!.id,
+        title: entries[i % entries.length]!.title,
         item: sources[i]!.key,
         relation: against ? 'against' : 'same',
         text: said.text,
