@@ -1,0 +1,126 @@
+import Foundation
+
+// 核心库的结构第 66 步起（CoreDatabase+Migrations.swift 把几段接起来）：新步骤只加在这一段的末尾，已经发出去的不改、不删。
+// 这个文件快到 300 行时另开一段（CoreDatabase+Migrations<下一步的号>.swift），接在 CoreDatabase+Migrations.swift 里 migrations 的最后。
+extension CoreDatabase {
+    static let steps66 = [
+        // 提示词第 01 张（docs/adr/0027）：从收藏里圈出来的提示词，一条自己存全，收藏彻底删掉时只断开连线。
+        // - prompt_categories 三类各有一套分类，rest 是「其他」：都放不下的归它，改不了名、删不掉。note 是给模型看的，说明什么样的放这里
+        // - prompts：slots、segments 是 JSON（PromptAPI 的 Span、Segment）；heard 是字从图里认、从视频里听来的；folder 是「提示词/」底下的文件夹名；
+        //   source_id 是收藏在平台上的编号，删了又收进来的照它接回去；made_at 是圈出来的时间，「最近」照它算；edited 是用户改过哪几样（JSON），重来时不盖
+        // - prompt_media：file 是在文件夹里的名字，还没下到电脑上的是空的，下好了补上；milliseconds 是视频多长
+        // - prompt_jobs：要整理的收藏，一条一行，做完留着（它整理过了）。media_until 是等图片下好等到几点，progress 是长文问到哪了（PromptRun.Progress）
+        """
+        CREATE TABLE prompt_categories (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          kind TEXT NOT NULL CHECK (kind IN ('image', 'video', 'text')),
+          name TEXT NOT NULL,
+          note TEXT,
+          position INTEGER NOT NULL,
+          rest INTEGER NOT NULL DEFAULT 0 CHECK (rest IN (0, 1)),
+          UNIQUE (kind, name)
+        );
+        CREATE TABLE prompts (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          kind TEXT NOT NULL CHECK (kind IN ('image', 'video', 'text')),
+          category_id INTEGER NOT NULL REFERENCES prompt_categories(id),
+          title TEXT NOT NULL,
+          line TEXT,
+          text TEXT NOT NULL,
+          translation TEXT,
+          model TEXT,
+          refs INTEGER NOT NULL DEFAULT 0,
+          slots TEXT NOT NULL,
+          segments TEXT NOT NULL,
+          heard TEXT CHECK (heard IN ('picture', 'video')),
+          folder TEXT NOT NULL UNIQUE,
+          item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+          position INTEGER NOT NULL,
+          source TEXT NOT NULL,
+          source_id TEXT NOT NULL,
+          author TEXT NOT NULL,
+          handle TEXT,
+          url TEXT NOT NULL,
+          published_at TEXT,
+          made_at TEXT NOT NULL,
+          made_by TEXT NOT NULL,
+          starred_at TEXT,
+          edited TEXT,
+          withheld INTEGER NOT NULL DEFAULT 0 CHECK (withheld IN (0, 1))
+        );
+        CREATE INDEX prompts_by_item ON prompts(item_id);
+        CREATE INDEX prompts_by_category ON prompts(category_id);
+        CREATE INDEX prompts_left ON prompts(source, source_id) WHERE item_id IS NULL;
+        CREATE TABLE prompt_media (
+          prompt_id INTEGER NOT NULL REFERENCES prompts(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          role TEXT NOT NULL CHECK (role IN ('image', 'video', 'cover', 'reference')),
+          url TEXT NOT NULL,
+          file TEXT,
+          width INTEGER,
+          height INTEGER,
+          milliseconds INTEGER,
+          PRIMARY KEY (prompt_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX prompt_media_waiting ON prompt_media(url) WHERE file IS NULL;
+        CREATE TABLE prompt_jobs (
+          item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          rank INTEGER NOT NULL,
+          state TEXT NOT NULL CHECK (state IN ('queued', 'done', 'failed')),
+          asked_at TEXT NOT NULL,
+          media_until TEXT,
+          tries INTEGER NOT NULL DEFAULT 0,
+          again_at TEXT,
+          problem TEXT,
+          progress TEXT,
+          made INTEGER,
+          missed INTEGER,
+          none TEXT
+        );
+        CREATE INDEX prompt_jobs_waiting ON prompt_jobs(rank, asked_at) WHERE state = 'queued';
+        -- 不给其他 AI 看：跟着收藏记一份，收藏删了照样挡，同一条再收进来也照原来的挡（和 kb_items 一样）
+        CREATE TRIGGER items_withheld_prompts AFTER UPDATE OF withheld ON items BEGIN
+          UPDATE prompts SET withheld = new.withheld WHERE item_id = new.id;
+        END;
+        CREATE TRIGGER prompts_enrolled AFTER INSERT ON prompts WHEN new.item_id IS NOT NULL BEGIN
+          UPDATE prompts SET withheld = (SELECT withheld FROM items WHERE id = new.item_id) WHERE id = new.id;
+        END;
+        CREATE TRIGGER prompts_withheld_back AFTER UPDATE OF item_id ON prompts WHEN new.item_id IS NOT NULL AND new.withheld = 1 BEGIN
+          UPDATE items SET withheld = 1 WHERE id = new.item_id;
+        END;
+        -- 彻底删掉了又收进来的同一条：提示词接回去，再整理时认得出是原来那几条
+        CREATE TRIGGER items_prompts_left BEFORE DELETE ON items BEGIN
+          UPDATE prompts SET source = old.source, source_id = old.source_id WHERE item_id = old.id;
+        END;
+        CREATE TRIGGER items_prompts_back AFTER INSERT ON items BEGIN
+          UPDATE prompts SET item_id = new.id WHERE item_id IS NULL AND source = new.source AND source_id = new.source_id;
+        END;
+        INSERT INTO prompt_categories (kind, name, note, position, rest) VALUES
+          ('image', '产品', '拍一样东西给人看：商品图、包装、拆开来的零件图', 1, 0),
+          ('image', '食物', '吃的喝的', 2, 0),
+          ('image', '微缩', '小人、小房子、盆景、沙盘一样的小世界', 3, 0),
+          ('image', '插画', '画出来的：卡通、漫画、水彩、线稿', 4, 0),
+          ('image', '创意', '妙在点子上：换了材质、合成一个、看着不可能的画面', 5, 0),
+          ('image', '电影画面', '像从电影里截下来的一帧', 6, 0),
+          ('image', '海报', '带着标题文字的宣传画、封面、菜单、贺卡', 7, 0),
+          ('image', '信息图', '拿图讲清一件事：图解、流程、对比、地图', 8, 0),
+          ('image', '人像', '主要拍一个人', 9, 0),
+          ('image', '其他', NULL, 100, 1),
+          ('video', '动作', '打斗、追逐、运动', 1, 0),
+          ('video', '剧情', '有人物、有情节的一小段故事', 2, 0),
+          ('video', '动画', '卡通、三维动画、黏土、定格', 3, 0),
+          ('video', '灾难', '爆炸、坍塌、怪兽、末日', 4, 0),
+          ('video', '运镜', '妙在镜头怎么走：一镜到底、穿越、环绕', 5, 0),
+          ('video', '风景', '自然、城市，没有主角', 6, 0),
+          ('video', '产品', '给一样东西拍的广告', 7, 0),
+          ('video', '微缩', '小人国、盆景一样的小世界', 8, 0),
+          ('video', '人群拼图', '很多人、很多格同时在一个画面里', 9, 0),
+          ('video', '其他', NULL, 100, 1),
+          ('text', '写作', '写文章、改文章、起标题、写文案', 1, 0),
+          ('text', '翻译与阅读', '翻译、总结、拆解读到的东西', 2, 0),
+          ('text', '思考', '帮人想清楚、做决定、学东西', 3, 0),
+          ('text', '编程与设计', '写代码、做网页、画界面、给写代码的 AI 定规矩', 4, 0),
+          ('text', '其他', NULL, 100, 1);
+        """,
+    ]
+}

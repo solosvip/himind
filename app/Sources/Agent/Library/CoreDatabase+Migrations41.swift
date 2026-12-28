@@ -1,7 +1,6 @@
 import Foundation
 
-// 核心库的结构第 41 步起（CoreDatabase+Migrations.swift 把几段接起来）：新步骤只加在这一段的末尾，已经发出去的不改、不删。
-// 这个文件快到 300 行时另开一段（CoreDatabase+Migrations<下一步的号>.swift），接在 CoreDatabase+Migrations.swift 里 migrations 的最后。
+// 核心库的结构第 41～65 步（CoreDatabase+Migrations.swift 把几段接起来）：都已发出去，不改、不删。第 66 步起在 CoreDatabase+Migrations66.swift。
 extension CoreDatabase {
     static let steps41 = [
         // 待定第 150 张（2026-12-15 用户定）：不同的上一层下面可以有同名的子分类（「提示词 › 写作」「Skill › 写作」），同一层里照旧不重名。

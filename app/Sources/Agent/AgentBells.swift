@@ -1,0 +1,43 @@
+import Foundation
+
+/// 资料库里来了活，叫哪件醒过来（几个铃写在 Library 里，各说什么时候响）
+struct AgentBells {
+    let transcriber: Transcriber
+    let semanticWorker: SemanticWorker
+    let photoFiler: PhotoFiler
+    let knowledgeFinder: KnowledgeFinder
+    let filer: AutoFiler
+    let categoryFinder: CategoryFinder
+    let introWriter: IntroWriter
+    let shotFinder: ShotFinder
+    let extractor: Extractor
+    let settler: Settler
+    let promptGatherer: PromptGatherer
+
+    func listen(to library: Library) {
+        // 视频下好了、选了马上转：资料库排上以后叫它接着转；新存的排进语义索引，叫它接着算
+        library.transcriptionBell.listen { [weak transcriber] in Task { await transcriber?.wake() } }
+        library.semanticBell.listen { [weak semanticWorker, weak photoFiler] in
+            Task {
+                await semanticWorker?.wake()
+                await photoFiler?.wake()
+            }
+        }
+        library.photoBell.listen { [weak photoFiler] in Task { await photoFiler?.wake() } }
+        library.knowledgeBell.listen { [weak knowledgeFinder] in Task { await knowledgeFinder?.wake() } }
+        library.filingBell.listen { [weak filer] in Task { await filer?.wake() } }
+        library.findingBell.listen { [weak categoryFinder] in Task { await categoryFinder?.wake() } }
+        library.introBell.listen { [weak introWriter] in Task { await introWriter?.wake() } }
+        library.promptBell.listen { [weak promptGatherer] in Task { await promptGatherer?.wake() } }
+        library.shotBell.listen { [weak shotFinder] in Task { await shotFinder?.wake() } }
+        library.splitBell.listen { [weak extractor, weak settler, weak introWriter, weak promptGatherer] in
+            Task {
+                await extractor?.carryOn()
+                await settler?.carryOn()
+                await introWriter?.carryOn()
+                await promptGatherer?.carryOn()
+            }
+        }
+        library.settleBell.listen { [weak settler] in Task { await settler?.wake() } }
+    }
+}

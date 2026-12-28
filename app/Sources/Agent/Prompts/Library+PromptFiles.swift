@@ -1,0 +1,127 @@
+import Foundation
+import Shared
+
+// 一条提示词在资料库里的文件夹：提示词/<发布日期 题目>/，里面是它的图、视频（另拷一份，同一块盘上不另占地方）和读得懂的 提示词.md。
+// 名字定了就不改：以后改题目、换分类，交给过 AI 的路径照样有效。
+extension Library {
+    static let promptFile = "提示词.md"
+
+    func promptFolder(_ name: String) -> URL { folder(.prompts).appending(path: name, directoryHint: .isDirectory) }
+
+    func newPromptFolder(_ title: String, _ published: Date?) throws -> String {
+        let name = FolderName.title(published: published ?? now(), text: title, fallback: "提示词", timeZone: timeZone)
+        return try FolderName.unique(name) { name in
+            if FileManager.default.fileExists(atPath: promptFolder(name).path) { return true }
+            return try database.prompts.folderTaken(name)
+        }
+    }
+
+    /// 这条收藏刚圈出来的：建好文件夹，图和视频在的都拷进来
+    func fillPrompts(of item: Int64) async {
+        await fill((try? database.prompts.rows(of: item).map(\.id)) ?? [])
+    }
+
+    /// 后来才下好的、上回拷到一半停了的，补上
+    func fillArrivedPrompts() async { await fill((try? database.prompts.arrived()) ?? []) }
+
+    private func fill(_ ids: [Int64]) async {
+        for id in ids {
+            // 没拷成的下回开后台再来
+            do { try await fillPrompt(id) } catch { AgentLog.write("提示词：第 \(id) 条的文件没放好：\(error)") }
+        }
+    }
+
+    private func fillPrompt(_ id: Int64) async throws {
+        guard let row = try database.prompts.row(id) else { return }
+        let folder = promptFolder(row.folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let media = try database.prompts.media(of: id)
+        if let item = row.item, media.contains(where: { $0.file == nil }) {
+            let here = try promptFiles(of: item)
+            var used = Set(media.compactMap(\.file))
+            for (index, medium) in media.enumerated() where medium.file == nil {
+                guard let file = here[medium.url], FileManager.default.fileExists(atPath: file.path) else { continue }
+                var one = medium
+                one.file = Self.mediaName(media[...index].count { $0.role == medium.role }, medium.role, file.pathExtension, not: used)
+                used.insert(one.file!)
+                let target = folder.appending(path: one.file!)
+                try Self.place(file, at: target, moving: false)
+                (one.width, one.height, one.seconds) = await Self.measured(target, video: medium.role == .video)
+                try database.prompts.setFile(one, of: id)
+            }
+        }
+        try writePromptFile(id)
+    }
+
+    /// 图 1.webp、视频 1.mp4、封面 1.webp、参考图 1.webp
+    private static func mediaName(_ n: Int, _ role: PromptAPI.Medium.Role, _ ending: String, not used: Set<String>) -> String {
+        let label = switch role {
+        case .image: "图"
+        case .video: "视频"
+        case .cover: "封面"
+        case .reference: "参考图"
+        }
+        var n = n
+        while used.contains("\(label) \(n).\(ending)") { n += 1 }
+        return "\(label) \(n).\(ending)"
+    }
+
+    /// 这条收藏里已经在电脑上的文件：下载地址 → 在哪
+    private func promptFiles(of item: Int64) throws -> [String: URL] {
+        guard let relative = try database.folder(of: item) else { return [:] }
+        let folder = root.appending(path: relative, directoryHint: .isDirectory)
+        var files = Dictionary(try database.downloads.completed(of: item).map { ($0.file.url, Self.mediaFile($0.file.name, kind: $0.file.kind, in: folder)) },
+                               uniquingKeysWith: { a, _ in a })
+        if let own = try? ownFile(original(item)), let path = own.file.path { files[own.file.url] = folder.appending(path: path) }
+        return files
+    }
+
+    /// 转正以后的宽高；视频多长。量不出来的空着，不挡着存
+    private static func measured(_ file: URL, video: Bool) async -> (Int?, Int?, Double?) {
+        guard video else {
+            guard let source = try? ImageCoder.source(file), let size = try? ImageCoder.uprightSize(source) else { return (nil, nil, nil) }
+            return (size.width, size.height, nil)
+        }
+        guard let reading = try? await VideoFileReader().read(file) else { return (nil, nil, nil) }
+        return (reading.width, reading.height, reading.seconds)
+    }
+
+    // MARK: - 提示词.md
+
+    /// 给人和 AI 读的那份，改了什么照库里的重写
+    func writePromptFile(_ id: Int64) throws {
+        guard let one = try database.prompts.list(only: id).first,
+              let category = try database.prompts.categories().first(where: { $0.id == one.category }) else { return }
+        let page = Self.promptText(one, category: category, timeZone: timeZone)
+        try Data(page.utf8).write(to: promptFolder(one.folder).appending(path: Self.promptFile), options: .atomic)
+    }
+
+    static func promptText(_ one: PromptAPI.Prompt, category: PromptAPI.Category, timeZone: TimeZone) -> String {
+        let kind = switch one.kind {
+        case .image: "图片"
+        case .video: "视频"
+        case .text: "文字"
+        }
+        var lines = ["---", "题目: \(FrontMatter.quoted(one.title))", "分类: \(FrontMatter.quoted(kind + " / " + category.name))"]
+        if let model = one.model { lines.append("模型: \(FrontMatter.quoted(model))") }
+        if !one.author.isEmpty { lines.append("作者: \(FrontMatter.quoted(one.author + (one.handle.map { "（@\($0)）" } ?? "")))") }
+        if one.url.hasPrefix("http") { lines.append("链接: \(one.url)") }
+        if let published = one.published { lines.append("发布: \(LocalTime.minute(published, timeZone))") }
+        lines += ["保存: \(LocalTime.minute(one.saved, timeZone))", "---", "", "# \(HTMLToMarkdown.escaped(one.title))", ""]
+        if let line = one.line { lines += [HTMLToMarkdown.escaped(line), ""] }
+        lines += fenced(one.text)
+        if let translation = one.translation { lines += ["", "## 译文", ""] + fenced(translation) }
+        func pictures(_ roles: [PromptAPI.Medium.Role]) -> [String] { one.media.filter { roles.contains($0.role) }.compactMap(\.file).map { "![](<\($0)>)" } }
+        let made = pictures([.image, .video, .cover]), inputs = pictures([.reference])
+        if !made.isEmpty { lines += ["", "## 效果", ""] + made }
+        if !inputs.isEmpty { lines += ["", "## 参考图", ""] + inputs }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// 原文放在代码框里，一个记号都不会被排掉；原文自己带着反引号的，框多打几个
+    private static func fenced(_ text: String) -> [String] {
+        let longest = text.matches(of: /`+/).map(\.output.count).max() ?? 0
+        let mark = String(repeating: "`", count: max(3, longest + 1))
+        return [mark] + text.components(separatedBy: "\n") + [mark]
+    }
+}

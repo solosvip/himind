@@ -1,7 +1,7 @@
 import Foundation
 
 // 知识库在核心库里的表（第 48 步，v0.4.719；为什么分三堆、树为什么放数据库、条目和说法为什么是两样，见 docs/adr/0022）。
-// 已经发出去就不能改：要改结构，在 CoreDatabase+Migrations41.swift 末尾另加一步。
+// 已经发出去就不能改：要改结构，在 CoreDatabase.migrations 末尾另加一步。
 //
 // 条目、说法、树上的每一行都经 KnowledgeTurn 写（KnowledgeTurn.swift）：一回一回记着改前的样子，整回能退。
 // 有 mine 一栏的表：别的几栏一律是 AI 写的那份，用户改的只放 mine（{"title":"…"}），显示时有用户的用用户的。

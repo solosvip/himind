@@ -70,9 +70,9 @@ check "在输入框里按 ⌘C：拷贝打的字，不复制路径" "$P.copies()
 
 # —— 菜单：「复制路径给 AI」⌘C，在存到知识库下面
 ab eval "$P.rightClick(window.__c2); true" >/dev/null
-expect "右键一条：菜单里有「复制路径给 AI」，写着 ⌘C，在「存到知识库」下面" "(() => {
+expect "右键一条：菜单里有「复制路径给 AI」，写着 ⌘C，在「存到知识库」「整理提示词」下面" "(() => {
   const names = $P.menu().map(([name]) => name), at = names.indexOf('复制路径给 AI');
-  return at > 0 && names[at - 1] === '存到知识库' && $P.menu()[at][1].includes('⌘C');
+  return at > 1 && names[at - 2] === '存到知识库' && names[at - 1] === '整理提示词' && $P.menu()[at][1].includes('⌘C');
 })()"
 ab eval "window.__n = $P.copies().length; $P.pick('复制路径给 AI'); true" >/dev/null
 expect "点它：复制右键的那条（不是开着的那条）" "$P.copies().length === window.__n + 1 && $P.isFile($P.copied(), window.__c2)"

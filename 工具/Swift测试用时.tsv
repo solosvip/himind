@@ -267,3 +267,8 @@ SharedTests.WindowAPITests	5	0.01	4/7
 SharedTests.YouTubeEmbedTests	4	0.00	2/7
 AgentTests.SettlerStuckTests	9	-	4/7
 AgentTests.SettlerTests	10	-	4/7
+AgentTests.PromptAnswerTests	6	-	7/7
+AgentTests.PromptGatherTests	8	-	7/7
+AgentTests.PromptRunTests	6	-	7/7
+AgentTests.PromptTextTests	8	-	7/7
+AgentTests.PromptKeepTests	4	-	7/7

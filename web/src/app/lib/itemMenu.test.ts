@@ -88,6 +88,16 @@ test('不给其他 AI 看（知识库第 07 张）：都标过了才写「允许
   expect(labels(itemMenu([item(3, { trashed: true })], run)).filter((label) => label.includes('其他 AI'))).toEqual([]);
 });
 
+test('整理提示词（提示词第 01 张）：排在存到知识库后面，几条一起也行；没放出来、废纸篓里的、GitHub 的项目没有（防：正式版里提前露出来）', () => {
+  const run = { ...runner(), prompts: vi.fn() };
+  const some = [item(1), item(2)], names = labels(itemMenu(some, run));
+  expect(names[names.indexOf('整理提示词') - 1]).toBe('存到知识库');
+  pick(itemMenu(some, run), '整理提示词');
+  expect(run.prompts).toHaveBeenCalledWith(some);
+  const none = [itemMenu(some, runner()), itemMenu([item(3, { trashed: true })], run), itemMenu([item(4, { source: 'github' })], run)];
+  for (const entries of none) expect(labels(entries)).not.toContain('整理提示词');
+});
+
 test('下载、导出（下载与导出第 03 张）：复制路径下面是下载、删除已下载的、导出 ▸ 图片和视频 / MD 文档 / HTML 网页，几条一起时对这几条', () => {
   const run = runner({ images: counts({ remote: 2, done: 1 }), videos: counts({ remote: 1 }) });
   const some = [item(1), item(2)];

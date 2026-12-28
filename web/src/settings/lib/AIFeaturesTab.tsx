@@ -2,6 +2,7 @@
 // 归类时挑的收藏原因（ReasonsGroup）、视频转文字（TranscribeGroup）、本机上慢慢算的那些什么时候算（LocalQueueTab）。
 // 模型从哪来、接没接通在「模型」页。
 import type { WindowShell } from '../../bridge';
+import { usePromptsShown } from '../../prompts';
 import './aiModels.css';
 import { CoverPromptButton } from './CoverPromptButton';
 import { FeatureGroup } from './FeatureGroup';
@@ -16,12 +17,14 @@ import { useChatGPT } from './useChatGPT';
 export function AIFeaturesTab({ shell, online }: { shell: WindowShell; online: boolean | null }) {
   const { ai, use, usedName, off } = useAIModels(shell, online);
   const login = useChatGPT(shell, online);
+  const prompts = usePromptsShown(shell);
   return (
     <>
       <FeatureGroup
         ai={ai}
         chatgpt={login.state}
         disabled={off}
+        prompts={prompts}
         photos={<PhotoFilingRow shell={shell} online={online} />}
         intros={(subscribed) => <IntroRows shell={shell} online={online} subscribed={subscribed} />}
         prompt={<CoverPromptButton shell={shell} disabled={off} />}

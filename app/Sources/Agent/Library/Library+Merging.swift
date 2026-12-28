@@ -25,6 +25,7 @@ extension Library {
         let contents = try write(capture, capture.rawData(existing), saved: item.savedAt, to: folder, item: item.id, rule: rule)
         let plan = try database.refresh(item, with: capture, contents: contents, rule: rule, at: now(), merging: others)
         rename(plan, item: item.id, in: folder)
+        if !others.isEmpty { try dropSamePrompts(of: item.id) }
         var uncopied = false
         for copy in copies {
             guard let original = others.first(where: { $0.id == copy.file.item }) else { continue }

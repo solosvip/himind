@@ -48,7 +48,7 @@ extension Library {
     /// 读出来、改、写回去，中间不让别的改插进来（两个窗口同时加模型，不会一个冲掉另一个）；change 抛错就什么都不写
     func updateAIModels(_ change: @Sendable (inout StoredAIModels) throws -> Void) throws -> StoredAIModels {
         var stored = try storedAIModels()
-        let settler = stored.asked(for: .knowledgeSettle), writer = stored.asked(for: .projectIntro)
+        let settler = stored.asked(for: .knowledgeSettle), writer = stored.asked(for: .projectIntro), gatherer = stored.asked(for: .promptGather)
         try change(&stored)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -56,6 +56,7 @@ extension Library {
         // 换了沉淀用的模型：没归成、没写成的都重新来
         if stored.asked(for: .knowledgeSettle) != settler { try forgetSettleTries() }
         if stored.asked(for: .projectIntro) != writer { try introModelChanged() }
+        if stored.asked(for: .promptGather) != gatherer { try promptModelChanged() }
         splitBell.ring()
         return stored
     }

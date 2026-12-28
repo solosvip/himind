@@ -54,6 +54,8 @@ public enum AIModelAPI {
         case projectIntro
         /// 重做封面：照一个 GitHub 项目画一张封面（GitHub这条线第 09 张）。只能用图片生成模型，图片生成模型也只给它用
         case projectCover
+        /// 整理提示词：把收藏里能直接复制的提示词圈出来（提示词第 01 张）
+        case promptGather
     }
 
     /// 思考深度：答以前想多少（本机 AI 工具第 12 张，2026-12-25 用户要的）。越深答得越仔细，也越慢、越费额度。

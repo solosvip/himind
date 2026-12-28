@@ -3,7 +3,7 @@ import Shared
 
 // 核心库：资料库/数据库/核心库.sqlite，每条收藏一行（规格「资料库」）。原始数据不在这里，在各条的文件夹里，所以它不大。
 // 结构只加不删：已经发出去的步骤不改、不删，要改结构就在 migrations 末尾加一步；用户的库打开时自动补上没走过的步骤。
-// 改了已经发出去的步骤，CoreDatabaseTests 会拦下（它记着每一步的指纹）。一步步的结构在 CoreDatabase+Migrations.swift（第 1～40 步）和 CoreDatabase+Migrations41.swift（第 41 步起，新步骤加在它的末尾）。
+// 改了已经发出去的步骤，CoreDatabaseTests 会拦下（它记着每一步的指纹）。一步步的结构在 CoreDatabase+Migrations.swift，分几段放（它的开头写着新步骤加在哪）。
 final class CoreDatabase {
     static let fileName = "核心库.sqlite"
 
@@ -77,6 +77,9 @@ final class CoreDatabase {
     /// 等着 AI 写介绍的 GitHub 项目
     var intros: IntroRecords { IntroRecords(database: database) }
     var reworks: ReworkRecords { ReworkRecords(database: database) }
+    /// 从收藏里圈出来的提示词，和等着整理的收藏（提示词第 01 张）
+    var prompts: PromptRecords { PromptRecords(database: database) }
+    var promptJobs: PromptJobs { PromptJobs(database: database) }
     /// 用途标签表和待确认的建议
     var tags: TagRecords { TagRecords(database: database) }
     var projectHome: ProjectHomeRecords { ProjectHomeRecords(database: database) }
@@ -281,6 +284,7 @@ final class CoreDatabase {
                 try database.execute("DELETE FROM item_members WHERE item_id = ?", [.integer(other.id)])
                 try database.execute("DELETE FROM files WHERE item_id = ?", [.integer(other.id)])
                 try knowledge?.merge(other.id, into: item.id)
+                try prompts.merge(other.id, into: item.id)
                 try database.execute("DELETE FROM items WHERE id = ?", [.integer(other.id)])
             }
             try database.execute("UPDATE items SET updated_at = ?, lead = ?, lead_translated = ? WHERE id = ?",

@@ -7,7 +7,7 @@ import Testing
 // 核心库的结构只加不删（规格「资料库」，AGENTS.md G 段「数据迁移只增不删」）。
 @Suite struct CoreDatabaseTests {
     /// 已经发出去的每一步的指纹。用户的库已经走过这些步骤，改了它们，用户的库和新装的就不一样了。
-    /// 要改结构：在 CoreDatabase.migrations 末尾加一步（加在最后一段 CoreDatabase+Migrations41.swift 的末尾），再把那一步的指纹加在这里末尾（检查没过时会打出来）。
+    /// 要改结构：在 CoreDatabase.migrations 末尾加一步（加在最后一段 CoreDatabase+Migrations66.swift 的末尾），再把那一步的指纹加在这里末尾（检查没过时会打出来）。
     static let shipped = [
         "0f4c5d3280c4d1191e2fe10769a11050fbfe6575bfc972a6aae7e021ada2f420",  // 第 1 步：收藏和它的成员（v0.4.31）
         "7dabdf5b804bbf4e6adbef5d3729acc04143abf38004733ea2d72fdba3fdab9e",  // 第 2 步：图片和头像的下载记录、设置（v0.4.33）
@@ -74,6 +74,7 @@ import Testing
         "411a8d31b936b951996d953729dde79ec9948b581d8a83d81882ddd9df19285f",  // 第 63 步：停用的分类、跟着星标收的什么时候收好（v0.4.814）
         "d49e81ff37c8bdf152f44b1ace29b1d075c422e6d05b83affd774667cdbfb25f",  // 第 64 步：不给其他 AI 看的收藏（v0.4.823）
         "005d50e2f2a21fdd9e87722d802f10d62572c9b1c84d286f1ba2a8d65d84a022",  // 第 65 步：收藏里原来那句差在哪、整条能信多少（v0.4.829）
+        "13377fdc14acdc60ca203441dc09a534e4e3242454dcdeb65b32d8245997bdc2",  // 第 66 步：提示词、它们的分类和图、整理的队伍（提示词第 01 张）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {
