@@ -13,9 +13,9 @@ const CELLS = 12;
 /** 左边一列题目，和右边一行行字，各多宽 */
 const NAMES = [52, 66, 44, 60, 50, 40, 56, 48], WORDS = [98, 94, 100, 96, 60];
 
-/** manual：没给「自动归类」选模型，新收藏里的不会自己认 */
-export function Blank({ kind, width, tier, manual }: { kind: PromptKind; width: number; tier: Tier; manual: boolean }) {
-  const { title, note } = blankText(kind, manual);
+/** manual：没给「自动归类」选模型，新收藏里的不会自己认；inSets：有，都收在成套的里头 */
+export function Blank({ kind, width, tier, manual, inSets }: { kind: PromptKind; width: number; tier: Tier; manual: boolean; inSets: boolean }) {
+  const { title, note } = blankText(kind, manual, inSets);
   return (
     <section className="prompt-blank" data-kind={kind}>
       <h2>{title}</h2>
