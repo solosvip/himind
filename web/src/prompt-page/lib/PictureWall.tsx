@@ -11,10 +11,11 @@ import { Unfold } from './Unfold';
 
 const FRESH = { width: 4, height: 3 };
 const ratioOf = ({ prompt, coming }: Entry) => wallRatio((prompt ? shotsOf(prompt)[0] : coming?.cover) ?? FRESH);
+const isPaper = ({ prompt }: Entry) => !!prompt && !shotsOf(prompt).length;
 
 export function PictureWall(props: KindWallProps) {
   const { width, tier } = props, gap = px('--prompt-gap');
-  const arrange = useCallback((some: readonly Entry[]) => pictureRows(some.map(ratioOf), width, tier, gap), [width, tier, gap]);
+  const arrange = useCallback((some: readonly Entry[]) => pictureRows(some.map(ratioOf), width, tier, gap, some.map(isPaper)), [width, tier, gap]);
   return (
     <KindWall {...props} label="图片提示词" gap={gap} arrange={arrange} flight={{ round: [0, px('--r-float')], lead: 0.5 }}
       renderCell={(cell) => <PictureCell {...cell} />} renderBundle={(cell) => <PictureBundle {...cell} />} renderComing={(one) => <Coming one={one} />}

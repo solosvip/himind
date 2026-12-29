@@ -61,7 +61,7 @@ export function UnfoldFilm({ handle, onTime, ...props }: UnfoldFilmProps) {
         </div>
       )}
       <UnfoldSide {...props} wide={clip && !stacked ? width - sizes.width - gap : width} tall={stacked ? 0 : high}
-        most={mostWords(view, pad, stacked)} facts={facts} onLaid={(tall) => void (words.current = tall)} live={live && prompt.segments.length > 1}
+        most={mostWords(view, pad, stacked, !high)} facts={facts} onLaid={(tall) => void (words.current = tall)} live={live && prompt.segments.length > 1}
         beats={playable && prompt.segments.length > 1 ? { on: beat, onGo: (one) => handle.current?.go(prompt.segments[one]!.start + 0.02) } : null} />
     </div>
   );

@@ -2,7 +2,7 @@
 // 合集占一格，点它在那一排下面摊开，里面的和外面的一样用；摊开、收起以前，展开着的那条先收好。
 // 怎么排、一格画成什么、展开的那块里是什么，各类自己给（KindLook：PictureWall、FilmWall）。
 // 展开着哪条、摊开着哪几个合集、可替换的地方填了什么都在 promptView 里：离开这一页再回来还在。
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
 import type { Prompt } from '../../bridge';
 import { bundleOf, fillIn, fillsIn, narrowed, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey } from '../../prompts';
 import type { BundleCellProps } from './bundleCells';
@@ -85,7 +85,7 @@ interface KindLook {
   renderPanel(panel: UnfoldProps): ReactNode;
   /** 点开、收起时画面从墙上的哪一块飞起来、缩回哪一块；不写是那一格的画面 */
   faceAt?(prompt: Prompt, cell: HTMLElement): Rect | null;
-  /** 又点了展开着的那条 */
+  /** 又点了展开着的那条；不写是收起 */
   again?(face: number): void;
   play?(): boolean;
 }
@@ -116,13 +116,16 @@ export function KindWall(all: KindWallProps & KindLook) {
     if (view.open !== null && !shelves.some((one) => one.prompts.some(({ id }) => id === view.open))) store.set({ open: null });
   }, [view.open, shelves, store]);
 
-  /** 合集刚摊开、收好的那一刻 */
+  /** 刚点开一条、刚摊开或收好一个合集的那一刻 */
   const turned = useRef(-TWICE_MS);
+  // 连着点两下的，第二下不算：它落在正飞过去的画面上会又收起来（视频是停住），落在刚换到鼠标底下的别的条上会点开它
+  const onTap = useCallback((event: MouseEvent) => {
+    if (event.detail > 0 && performance.now() - turned.current < TWICE_MS) event.stopPropagation();
+  }, []);
   const onOpen = useCallback((prompt: Prompt, face: number, keyed: boolean) => {
-    // 连着点两下合集，第二下落在刚换到鼠标底下的别的条上（减少动态效果时一下就换好了）：不算点它
-    if (!keyed && performance.now() - turned.current < TWICE_MS) return;
-    if (store.get().open === prompt.id) return latest.current.again?.(face);
+    if (store.get().open === prompt.id) return latest.current.again ? latest.current.again(face) : store.set({ open: null });
     how.current = { id: prompt.id, face, keyed };
+    turned.current = performance.now();
     store.set({ open: prompt.id });
   }, [store]);
   const turning = useRef(false);
@@ -206,6 +209,6 @@ export function KindWall(all: KindWallProps & KindLook) {
     <Wall ref={wall} plan={plan} label={label} width={width} asked={props.asked} place={props.place} resume={props.resume} resizing={props.resizing}
       open={open === null ? null : { key: open, ...(id === view.open ? { face, keyed } : { face: 0, keyed: false }) }}
       onShelf={(at) => at !== view.at && store.set({ at })} renderCell={cell} renderPanel={panel} renderTray={tray}
-      flight={flight} bornAt={bornAt} faceAt={rectAt} />
+      flight={flight} bornAt={bornAt} faceAt={rectAt} onTap={onTap} />
   );
 }

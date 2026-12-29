@@ -88,6 +88,15 @@ expect "用键盘点开：光标直接在「复制提示词」上" "$P.still() &
 ab press Escape >/dev/null
 expect "再合上：光标回到那张图上（防：用键盘的人合上以后，不知道走到哪了）" \
   "$P.still() && !$S.\$('.prompt-unfold') && document.activeElement === $one.querySelector('[data-face]')"
+# 第二下紧跟着来：真鼠标点两下，机器忙时隔得太久，就不算连着点了
+ab eval "(async () => { const click = (el, detail) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+  click($one.querySelector('[data-face]'), 1); await new Promise((done) => setTimeout(done)); click($P.inside('.prompt-big'), 2); })()" >/dev/null
+expect "连着点两下：照样展开着（防：第二下落在正飞过去的大图上，刚展开又收了回去）" \
+  "$P.still() && $P.parted() === true && $P.title() === $P.of($one).title || String($P.title())"
+ab eval "(async () => { window.__was = $P.copied(); await new Promise((done) => setTimeout(done, 350));
+  $one.querySelector('.prompt-back').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); })()" >/dev/null
+expect "点墙上它空出来的那一格：收起来，剪贴板没动（防：看着是空的，点一下不声不响把提示词复制走了）" \
+  "$P.still() && !$S.\$('.prompt-unfold') && $P.copied() === window.__was"
 # 后台正好整理完别的：点开的那一刻名单又来一遍，正滑着的要接着滑到
 ab eval "$P.open($P.idOf($P.cells()[6])); $G.change([99950], (was) => was.map((each) => (each.id === 99950 ? { ...each, title: '改过的题目' } : each)))" >/dev/null
 expect "点开的那一刻名单又来了一遍：那块照样滑到眼前（防：卡在窗口底边，只露一条）" "$P.still() && $P.parted() === true && $P.seen() || JSON.stringify($P.box($P.panel()))"
@@ -177,13 +186,33 @@ expect "一条都没有：说怎么才会有，画着空画框；工具栏上没
 prompts_page "?prompts=3" undefined
 expect "只有三张：排成一行、不分组，不比平常的一排高（防：三张图撑成三面墙那么大）" \
   "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 3 \
-    && $P.cells().every((one) => $P.box(one).h < 380 && $P.box(one).y === $P.box($P.cells()[0]).y) || JSON.stringify($P.cells().map($P.box))"
+    && $P.cells().every((one) => $P.box(one).h < 480 && $P.box(one).y === $P.box($P.cells()[0]).y) || JSON.stringify($P.cells().map($P.box))"
 expect "没选整理的模型：大字下面说一声，按钮去选" \
   "$P.notice().startsWith('未选择整理提示词的模型') && $P.notice().includes('选择模型') || $P.notice()"
 ab eval "$S.\$('.prompt-notice [aria-label=\"不再提示\"]').click()" >/dev/null
 expect "收起来：不再占地方" "$P.notice() === '' && $P.still()"
 
-ab eval "window.__fakeShell.ai.uses.promptGather = 'm00000001'; window.__item = $P.pictured(); $G.put(window.__item, { phase: 'waiting' })" >/dev/null
+ab eval "window.__two = $P.cells().slice(1).map($P.idOf); $G.change(window.__two, (was) => was.map((one) => !window.__two.includes(one.id) ? one \
+  : { ...one, media: [], slots: [], text: '雨夜的港口，浅景深，'.repeat(one.id === window.__two[0] ? 1 : 20) + '只留一盏灯 --ar 16:9' }))" >/dev/null
+expect "没有配图的：字少的写得大、字多的写得小，都写得下，参数不折成两行（防：小字缩在上半张纸里，底下空一大片；行尾剩一个「--」）" \
+  "$P.still() && $P.papers($P.cells().slice(1)) || JSON.stringify($P.cells().map($P.paper))"
+ab eval "$P.open(window.__two[1])" >/dev/null
+expect "点开它：字到下面那块里去了，纸空着；没几行的只排一栏（防：短短六行拆成两栏）" \
+  "$P.still() && $P.parted() === true && $P.paper($P.cell(window.__two[1])).ink === 0 && $P.inside('.prompt-text').style.columnCount === '1' \
+    || JSON.stringify([$P.paper($P.cell(window.__two[1])), $P.inside('.prompt-text')?.style.columnCount])"
+ab press Escape >/dev/null
+expect "收起来：字回到纸上，还是那么大" "$P.still() && !$S.\$('.prompt-unfold') && $P.papers($P.cells().slice(1))"
+ab eval "window.__low = $P.idOf($P.cells()[0]); $G.change([window.__low], (was) => was.map((one) => (one.id !== window.__low ? one \
+  : { ...one, slots: [], media: [{ ...one.media[0], width: 300, height: 400 }], text: '雨夜的港口，浅景深，'.repeat(66) })))" >/dev/null
+expect "头一条换成小图、字比图长一点的（检查自己的准备）" "$P.still() && $P.of($P.cells()[0]).text.length === 660"
+ab eval "$P.open(window.__low)" >/dev/null
+expect "点开它：字撑到末一行全露着（防：末一行淡着，要滚一下才看得清）" \
+  "$P.still() && $P.parted() === true && 'fits' in $P.inside('.prompt-box').dataset \
+      && $P.box($P.inside('.prompt-side')).h > $P.box($P.inside('.prompt-big')).h \
+    || JSON.stringify([$P.box($P.inside('.prompt-side')), $P.box($P.inside('.prompt-big')), { ...$P.inside('.prompt-box').dataset }])"
+
+prompts_page "?prompts=3"
+ab eval "window.__item = $P.pictured(); $G.put(window.__item, { phase: 'waiting' })" >/dev/null
 expect "存进来一条、里面有提示词：最前面占一格，写着排着" "$P.still() && $P.coming() === '等待整理' && $P.cells().length === 3 || String($P.coming())"
 ab eval "window.__places = $P.places()" >/dev/null
 for step in "downloading 正在下载图片" "finding 正在找出提示词"; do
@@ -249,6 +278,17 @@ ab set viewport 1440 900 >/dev/null
 expect "放大回来（检查自己的准备）" "$P.still() && innerWidth === 1440 && !$P.panel()"
 ab eval "$S.\$('[aria-label=\"隐藏侧栏\"]').click()" >/dev/null
 expect "收起侧栏：墙长过去，左右离窗口边一样宽" "$P.still() && $P.box($S.\$('.prompt-pane')).x === 0 && $P.even() && $P.neat()"
+
+ab set viewport 2082 1229 >/dev/null
+prompts_page "?prompts=3"
+ab eval "window.__long = $P.idOf($P.cells()[0]); $G.change([window.__long], (was) => was.map((one) => (one.id !== window.__long ? one \
+  : { ...one, media: [], slots: [], text: '雨夜的港口，浅景深，只留一盏灯。\\n'.repeat(90) })))" >/dev/null
+expect "头一条换成没有配图的（检查自己的准备）" "$P.still() && !!$P.paper($P.cell(window.__long))"
+ab eval "$P.open(window.__long)" >/dev/null
+expect "没有配图、字又很长的：点开分几栏全露着，都在眼前（防：挤在左边一栏里滚，右边空着一大片）" \
+  "$P.still() && $P.parted() === true && 'fits' in $P.inside('.prompt-box').dataset && $P.box($P.panel()).h > 720 && $P.seen() \
+    || JSON.stringify([$P.panel() && $P.box($P.panel()), { ...$P.inside('.prompt-box')?.dataset }])"
+ab set viewport 1440 900 >/dev/null
 
 prompts_page "?prompts=1000"
 expect "一千条：页面上只有看得见的那些（防：全画出来，滚起来卡）" "$P.cells().length > 5 && $P.cells().length < 90 || String($P.cells().length)"

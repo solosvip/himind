@@ -5,6 +5,10 @@
   --type-prompt-kind: 600 72px/88px var(--font-sans); /* 最上面三个大字：图片、视频、文字 */
   --type-prompt-kind-n: 500 15px/20px var(--font-sans); /* 大字右上角的条数 */
   --type-prompt-words: 400 13px/20px var(--font-sans); /* 画面背后露出来的提示词 */
+  --type-prompt-paper-1: 400 15px/23px var(--font-sans); /* 没有配图的那张纸：写得下就用大一号，一共五号，最小的是上面那行 */
+  --type-prompt-paper-2: 400 17px/26px var(--font-sans);
+  --type-prompt-paper-3: 400 20px/30px var(--font-sans);
+  --type-prompt-paper-4: 400 24px/35px var(--font-sans);
   --c-prompt-back: rgba(15, 15, 55, .05); /* 画面背后那张纸、墙分开以后露出来的底：半透明，换了纸跟着纸走（白纸上是 #F3F3F5） */
   --c-prompt-sweep: color-mix(in srgb, var(--c-accent) 20%, transparent); /* 复制的时候字上扫过的那一道 */
   --c-prompt-slot-hover: color-mix(in srgb, var(--c-accent) 18%, transparent); /* 留给人换的那几处指着的时候（平时是 c-accent-soft） */

@@ -33,7 +33,7 @@ export interface MosaicSizes {
   to: number;
 }
 
-/** 一排：放第 from 张到第 to 张（不含），怎么套；plan 是 null 的是剩下的几张靠左排一行 */
+/** 一排：放第 from 张到第 to 张（不含），怎么套；plan 是 null 的是剩下的几张排一行 */
 export interface Band {
   from: number;
   to: number;
@@ -127,8 +127,11 @@ const shares = Array.from({ length: 9 }, (_, n) => {
   return some.map((one) => (one * n) / sum);
 });
 
+/** 主角让给有画面的：没有配图的（一张写着字的纸）比平均大、和它们排在一起的图比平均小，都扣这么多倍 */
+const HUMBLE = 8;
+
 /** 第 first 张起 n 张排成一排，哪种套法最好；cost 越小越好 */
-function best(ratios: readonly number[], first: number, n: number, sizes: MosaicSizes): { plan: Plan; cost: number } | null {
+function best(ratios: readonly number[], first: number, n: number, sizes: MosaicSizes, papers: readonly boolean[]): { plan: Plan; cost: number } | null {
   const { width, gap, area, least, low, tall } = sizes, want = shares[n]!;
   let win: { plan: Plan; cost: number } | null = null;
   for (const plan of plansOf(n)) {
@@ -140,11 +143,12 @@ function best(ratios: readonly number[], first: number, n: number, sizes: Mosaic
     const boxes: Box[] = [];
     place(plan, true, { x: 0, y: 0, w: width, h: height }, ratios, first, gap, lines, { line: 0 }, boxes);
     if (boxes.some((one) => one.w < 40 || one.h < 40)) continue;
-    const areas = boxes.map((one) => one.w * one.h).sort((x, y) => y - x);
+    const areas = boxes.map((one) => one.w * one.h).sort((x, y) => y - x), mixed = boxes.some((_, k) => papers[first + k]);
     for (let k = 0; k < n; k++) {
       const { w, h } = boxes[k]!, short = Math.min(w, h * 1.15);
       if (short < least) cost += ((least - short) / 36) ** 2;
       cost += Math.log(areas[k]! / (want[k]! * area)) ** 2;
+      if (mixed) cost += HUMBLE * Math.max(0, Math.log((w * h) / area) * (papers[first + k] ? 1 : -1)) ** 2;
     }
     cost /= n;
     if (!win || cost < win.cost) win = { plan, cost };
@@ -152,8 +156,8 @@ function best(ratios: readonly number[], first: number, n: number, sizes: Mosaic
   return win;
 }
 
-/** 几张图分成几排：在哪儿断最匀称就在哪儿断 */
-export function bandsOf(ratios: readonly number[], sizes: MosaicSizes): Band[] {
+/** 几张图分成几排：在哪儿断最匀称就在哪儿断。papers：哪几张是没有配图的 */
+export function bandsOf(ratios: readonly number[], sizes: MosaicSizes, papers: readonly boolean[] = []): Band[] {
   const n = ratios.length;
   if (n < sizes.from) return n ? [{ from: 0, to: n, plan: null }] : [];
   /** 排到第 end 张为止，最好的那种一共多少、最后一排从哪张起 */
@@ -161,7 +165,7 @@ export function bandsOf(ratios: readonly number[], sizes: MosaicSizes): Band[] {
   for (let end = 1; end <= n; end++) {
     let win: { cost: number; band: Band } | null = null;
     for (let count = sizes.from; count <= Math.min(sizes.to, end); count++) {
-      const before = upTo[end - count], one = before && best(ratios, end - count, count, sizes);
+      const before = upTo[end - count], one = before && best(ratios, end - count, count, sizes, papers);
       const cost = one ? before.cost + one.cost : Infinity;
       if (one && (!win || cost < win.cost)) win = { cost, band: { from: end - count, to: end, plan: one.plan } };
     }
@@ -185,6 +189,9 @@ const snap = ({ x, y, w, h }: Box): Box => {
 
 type Edges = Pick<MosaicSizes, 'gap' | 'few'>;
 
+/** 剩下的几张撑满一整排，最多比平常高这么多：差一点就满的不撑，右边缺一小条，看着像没对齐 */
+const STRETCH = 1.25;
+
 /** 照真的宽把一排摆出来 */
 export function bandBoxes({ from, to, plan }: Band, ratios: readonly number[], width: number, sizes: Edges): { height: number; boxes: Box[] } {
   const { gap, few } = sizes;
@@ -192,8 +199,8 @@ export function bandBoxes({ from, to, plan }: Band, ratios: readonly number[], w
     const { height, boxes } = fill(plan, ratios, from, width, gap);
     return { height: Math.round(height), boxes: boxes.map(snap) };
   }
-  // 剩得太少：不硬撑满，靠左排一行
-  const some = ratios.slice(from, to), height = Math.min((width - gap * (some.length - 1)) / some.reduce((x, y) => x + y, 0), few);
+  // 剩得太少：不硬撑满，靠左排一行；差一点就满的撑满
+  const some = ratios.slice(from, to), full = (width - gap * (some.length - 1)) / some.reduce((x, y) => x + y, 0), height = full <= few * STRETCH ? full : few;
   let x = 0;
   const boxes = some.map((ratio) => {
     const box = { x, y: 0, w: ratio * height, h: height };

@@ -5,7 +5,7 @@
 // 展开的那块多高由它自己量好了报上来（report）；怎么让开、怎么滑在 wallMotion、glide。
 // 摊开着的合集（plan 里的 trays）是墙里的一块，里面的格子和外面的是同一种，照样点开、换条、滑；摊开、收起那一下由外面先叫 spread、gather，
 // 再换排法，动法在 useTrayMotion。
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { recallPlace, rememberPlace } from '../../long-list';
 import type { ShelfKey } from '../../prompts';
 import { layerOpen, scrollParent } from '../../parts';
@@ -81,6 +81,8 @@ export interface WallProps {
   bornAt(key: string): string | null;
   /** 滚到哪一组了 */
   onShelf(key: ShelfKey | null): void;
+  /** 墙上不管点了哪儿，都先问它一声：不算的它自己拦下 */
+  onTap(event: MouseEvent): void;
   renderCell(key: string, cell: CellState): ReactNode;
   renderPanel(panel: OpenPanel, state: PanelState): ReactNode;
   /** 摊开着的合集头上那一行（最外面写着 data-tray-top） */
@@ -385,8 +387,9 @@ export function Wall(props: WallProps) {
   const order = useMemo(() => orderOf(plan.cells), [plan]);
   const cellOf = ({ key, box }: WallCell, tray?: WallTray) => {
     const panel = now?.key === key ? now : !now && old?.key === key ? old : null, { at, all } = order.get(key)!;
+    const out = panel ? (panel === old ? 'back' : '') : undefined;
     return (
-      <div key={key} role="listitem" className="prompt-cell" data-cell={key} data-out={panel ? '' : undefined} {...below(box.y, tray)}
+      <div key={key} role="listitem" className="prompt-cell" data-cell={key} data-out={out} {...below(box.y, tray)}
         aria-posinset={at} aria-setsize={all} style={{ left: box.x, top: box.y - (tray?.top ?? 0), width: box.w, height: box.h }}>
         {props.renderCell(key, { out: panel !== null, face: panel?.face ?? 0, busy })}
       </div>
@@ -409,7 +412,7 @@ export function Wall(props: WallProps) {
     ...plan.trays.map((tray) => ({ row: plan.byKey.get(tray.key)!.row + 0.5, node: trayOf(tray) })),
   ].sort((a, b) => a.row - b.row);
   return (
-    <div ref={root} className="prompt-wall" data-open={now ? '' : undefined}
+    <div ref={root} className="prompt-wall" data-open={now ? '' : undefined} onClickCapture={props.onTap}
       style={{ '--wall-h': `${plan.height}px`, '--wall-gap': `${plan.gap}px` } as React.CSSProperties}
       onFocus={(event) => setFocused(event.target.closest<HTMLElement>('[data-cell]')?.dataset.cell ?? null)} onBlur={() => setFocused(null)}>
       {plan.heads.map(({ key, name, count, empty, y }) => (

@@ -17,7 +17,7 @@ export interface UnfoldSideProps extends UnfoldProps {
   wide: number;
   /** 画面那边多高，字跟它齐；0 是字有多少就多高 */
   tall: number;
-  /** 画面矮的时候，字最多撑到多高 */
+  /** 画面矮的时候、没有画面的时候，字最多撑到多高 */
   most: number;
   /** 出处那一行里，模型后面的几样 */
   facts: readonly string[];

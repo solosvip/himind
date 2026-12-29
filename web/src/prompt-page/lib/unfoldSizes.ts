@@ -34,8 +34,11 @@ function split(width: number, view: number, pad: number) {
   return { stacked, gap, lane: stacked ? width : width - words - gap, most: stacked ? view * 0.6 : view - 2 * pad - 72 };
 }
 
-/** 画面矮的时候，字最多撑到多高 */
-export const mostWords = (view: number, pad: number, stacked: boolean) => (stacked ? 480 : Math.min(view - 2 * pad - 72, 640));
+/** 画面矮的时候，字最多撑到多高；没有画面的（alone）能占满眼前这一屏 */
+export function mostWords(view: number, pad: number, stacked: boolean, alone: boolean): number {
+  const room = view - 2 * pad - 72, most = stacked ? 480 : Math.min(room, 640);
+  return alone ? Math.max(most, room) : most;
+}
 
 export function unfoldSizes(shots: readonly Shot[], width: number, view: number, { pad, thumbs }: UnfoldSpace): UnfoldSizes {
   const { stacked, gap, lane, most: room } = split(width, view, pad), under = shots.length > 1 ? thumbs : 0, high = room - under;

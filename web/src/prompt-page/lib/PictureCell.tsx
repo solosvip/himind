@@ -1,6 +1,6 @@
 // 墙上的一张图。平时没有字；指着它停一小会儿，画面往上抬一截，露出背后纸上的名字和复制；指到那一行，再往上抬，提示词露出来。
 // 点名字那一行（连同露出来的字）复制，点画面在下面展开。一条里有几张图的，左右划就看别的。正在搜时每张都抬着，露出搜到的那两行。
-// 没有配图的：一张纸，字直接露着，点字展开、点名字复制。
+// 没有配图的：一张纸，字直接露着，大到铺满这张纸（usePaper），点字展开、点名字复制。展开着的那一格空着，点它收起。
 // 路过不算指着；页面自己在滚、在展开时从鼠标底下经过的也不算（busy）。背后的字抬起来才画：平时看不见，几十格都画会拖慢滚动。
 import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { Picture, unavailableLabel } from '../../parts';
@@ -12,15 +12,18 @@ import { shotsOf } from './pictureRows';
 import { Hits, PromptWords } from './PromptWords';
 import { px } from './sizes';
 import { sweep } from './sweep';
+import { usePaper } from './usePaper';
 import './promptWords.css';
 import './pictureCell.css';
 
 /** 停多久才抬、才再抬；移开多久落回去 */
 const PEEK_MS = 110, READ_MS = 130, BACK_MS = 120, LEAVE_MS = 60;
-/** 搜到的露两行多高，画面最少还留多高（留不下的不露那两行）；背后最多写这么多字，再多也看不见；够宽的分两栏 */
-const FOUND = 52, FACE = 60, MOST = 900, TWO = 600;
+/** 搜到的露两行多高，画面最少还留多高（留不下的不露那两行）；够宽的分两栏 */
+const FOUND = 52, FACE = 60, TWO = 600;
 /** 背后的字一行多高（type-prompt-words）；抬到顶，画面底下也留着这么一条 */
 const LINE = 20, SLIVER = 28;
+/** 写到第几个字为止：照小字满满一格算，再多也看不见 */
+const enough = (width: number, height: number) => Math.ceil((width * height) / 60_000) * 500;
 
 type Up = '' | 'name' | 'words';
 
@@ -43,6 +46,7 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
     setFit({ rise: all ? need : most, more: !all });
   }, [drawn, finding, bare, most, width, height, prompt, fills]);
   const rise = finding ? foot + (hit && height >= foot + FOUND + FACE ? FOUND : 0) : fit.rise;
+  const paper = usePaper(words, { on: bare, finding, width, room: height - foot, prompt, fills });
 
   const to = (next: Up, wait: number) => {
     window.clearTimeout(timer.current);
@@ -85,9 +89,10 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
 
   const shown = out ? face : at, many = shots.length > 1;
   const text = (drawn || finding || bare) && (
-    <span ref={words} className="prompt-words" data-two={(width >= TWO && !finding) || undefined} data-more={(fit.more && !finding) || undefined}>
+    <span ref={words} className="prompt-words" data-two={(width >= TWO && !finding) || undefined} data-size={paper.size || undefined}
+      data-more={(bare ? paper.more : fit.more && !finding) || undefined}>
       <span ref={run} className="prompt-run">
-        <PromptWords prompt={prompt} from={from} to={from + MOST} terms={terms} fills={fills} />
+        <PromptWords prompt={prompt} from={from} to={from + enough(width, height)} terms={terms} fills={fills} />
       </span>
     </span>
   );
@@ -95,7 +100,7 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
     <div className="prompt-pic" data-prompt={prompt.id} data-bare={bare || undefined} data-up={(!out && up) || undefined}
       data-found={finding || undefined} data-out={out || undefined}
       style={{ '--rise': `${rise}px` } as React.CSSProperties} onPointerEnter={peek} onPointerMove={peek} onPointerLeave={leave}>
-      <button type="button" className="prompt-back" aria-label={`复制「${prompt.title}」的提示词`} onClick={copy}
+      <button type="button" className="prompt-back" aria-label={out ? `收起「${prompt.title}」` : `复制「${prompt.title}」的提示词`} onClick={out ? open : copy}
         onPointerEnter={() => up && !busy() && to('words', READ_MS)} onBlur={() => to('', 0)}
         onFocus={(event) => {
           if (!event.currentTarget.matches(':focus-visible')) return;
@@ -111,7 +116,7 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
           </span>
         )}
       </button>
-      <button type="button" className="prompt-face" data-face="" aria-label={`展开「${prompt.title}」`} onClick={open}
+      <button type="button" className="prompt-face" data-face="" aria-label={`${out ? '收起' : '展开'}「${prompt.title}」`} onClick={open}
         onPointerEnter={() => up && to('name', BACK_MS)} onPointerMove={many ? look : undefined}>
         {bare ? text : shots.map(({ small }, index) => (index === 0 || drawn || index === shown) && (
           <Picture key={index} src={small} edge={index === shown} lostLabel={unavailableLabel('image')} data-on={index === shown || undefined} />
