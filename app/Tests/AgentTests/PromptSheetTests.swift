@@ -77,13 +77,13 @@ import Testing
         #expect(Self.marked(made) == ["0 [纸动物]", "2 [N]", "3 [纸动物]"])
     }
 
-    @Test("一行末尾的参数照抄，里面可替换的还标着；一句话中间的「--strict」不是参数；已经是中文的、没有话的不发") func parameters() {
+    @Test("一行末尾的参数照抄，里面可替换的还标着；一句话中间的「--quiet」不是参数；已经是中文的、没有话的不发") func parameters() {
         let drawn = "A lantern fish in ink --ar [RATIO] --style raw --v 7\nIt glows. --no blur, heavy shadow"
-        let text = drawn + "\n\ntsc --strict passes with zero errors\n\n背景留白。\n\n---\n\n16:9"
+        let text = drawn + "\n\nlint --quiet stays silent for the whole folder\n\n背景留白。\n\n---\n\n16:9"
         let sheet = PromptSheet(text, slots: Self.slots(text, ["[RATIO]"]), segments: [])
-        #expect(Self.asked(sheet) == ["A lantern fish in ink", "It glows.", "tsc --strict passes with zero errors"])
-        let made = sheet.joined(Self.said(sheet, "一条水墨灯笼鱼", "它发着光。", "tsc --strict 零错误通过"))
-        #expect(made.text == "一条水墨灯笼鱼 --ar [RATIO] --style raw --v 7\n它发着光。 --no blur, heavy shadow\n\ntsc --strict 零错误通过\n\n背景留白。\n\n---\n\n16:9")
+        #expect(Self.asked(sheet) == ["A lantern fish in ink", "It glows.", "lint --quiet stays silent for the whole folder"])
+        let made = sheet.joined(Self.said(sheet, "一条水墨灯笼鱼", "它发着光。", "lint --quiet 扫完整个文件夹没有动静"))
+        #expect(made.text == "一条水墨灯笼鱼 --ar [RATIO] --style raw --v 7\n它发着光。 --no blur, heavy shadow\n\nlint --quiet 扫完整个文件夹没有动静\n\n背景留白。\n\n---\n\n16:9")
         #expect(Self.marked(made) == ["0 [RATIO]"])
     }
 

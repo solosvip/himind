@@ -74,7 +74,7 @@ struct PromptSheet: Sendable {
 
     // MARK: - 切
 
-    /// 一行末尾的参数：「--ar 16:9 --style raw --v 7」，「--no 模糊，变形」后面那一串也算。一句话中间的「tsc --strict passes with」不是
+    /// 一行末尾的参数：「--ar 16:9 --style raw --v 7」，「--no 模糊，变形」后面那一串也算。一句话中间的「lint --quiet stays silent」不是
     private static let parameters = "(?m)(?:^|(?<=[ \\t]))"
         + "(?:--(?:no|neg|negative(?:[-_]prompt)?)\\b[^\\n]*|--[A-Za-z][\\w-]*(?:(?:=|[ \\t]+)(?!--)\\S+)?[ \\t]*)+$"
     /// 1 是打头那几个反引号，2 是写明的哪种，3 是框里的，4 是收尾那一行
