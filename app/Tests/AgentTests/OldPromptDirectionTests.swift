@@ -75,7 +75,7 @@ import Testing
         defer { after.stop() }
         #expect(try await Self.names(now) == ["知识点", "写作方法", "选题", "工具"])
         #expect(try await Self.words(now) == BuiltInDirections.words)
-        #expect(!BuiltInDirections.words.contains("提示词"))
+        #expect(!BuiltInDirections.words.contains("提示词用途"))
         #expect(!FileManager.default.fileExists(atPath: after.library.appending(path: "拆解方向/提示词.md").path))
         #expect(try await Self.entries(now, Self.old).isEmpty)
         #expect(try await Self.entries(now, TopicUsesTests.writing) == [method])
