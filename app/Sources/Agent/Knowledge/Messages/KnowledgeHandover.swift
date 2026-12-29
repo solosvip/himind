@@ -88,7 +88,7 @@ extension Knowledge {
                 case branch
                 /// 新建主题：to、name
                 case topic
-                /// 主题里添一面：topic、name。first 是排在最前头
+                /// 主题里添一面：topic、name。first 是排在最前头。「从哪开始」「要点」「有争议」这几面不装说法，用户删掉了的不再添
                 case facet
                 /// 添一句说法：facet、said（条目里的哪一句）、text、kind。mark、why、checked 可以不写：观点记 opinion，别的记 single。
                 /// 查证时改对的一句没有哪条收藏这么说：不写 said，这时 text、checked 不能空
@@ -103,6 +103,8 @@ extension Knowledge {
                 case review
                 /// 写一面的那一段（有了就重写）：facet、text。引到的几句记成写进正文了
                 case write
+                /// 不装说法的一面（「有争议」）没有要写的了：facet，收掉 AI 写的那段，面留着
+                case clear
                 /// 一句没写进正文：claim、why
                 case unused
                 /// 写主题的一句话：topic、text
@@ -115,6 +117,8 @@ extension Knowledge {
                 case relate
                 /// 一句挪到同一个主题的另一面：claim、facet
                 case move
+                /// 一个主题里几面换先后：topic、facets。没写到的几面留在原来的位置
+                case order
                 /// 放不准的进待归类：claims、name、why、near。放进已有的一格写 to（name 写了就是改名）；哪根主干都不收的写 trunk
                 case wait
                 /// 不上树，留在知识库里：claims、why
@@ -136,6 +140,7 @@ extension Knowledge {
             var gap: String?
             var said: String?
             var claims: [String]?
+            var facets: [String]?
             var topics: [String]?
             var near: [String]?
             var name: String?

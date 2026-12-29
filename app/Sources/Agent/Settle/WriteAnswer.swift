@@ -17,8 +17,10 @@ struct WriteAnswer: Sendable, Equatable {
 
     /// 一句话；结论没变的写「不变」
     var line: String?
-    /// F1 → 正文，出处还是这一问里的号（[^S12]）
+    /// F1 → 正文，出处还是这一问里的号（[^S12]）；「要点」「有争议」是 K0、V0
     var bodies: [String: String] = [:]
+    /// 两节里写了「没有」的：页上有就收掉
+    var emptied: Set<String> = []
     /// N1 → 那一句
     var added: [String: Added] = [:]
     var gaps: [Gap] = []
@@ -28,6 +30,8 @@ struct WriteAnswer: Sendable, Equatable {
     var unused: [String: String] = [:]
     /// S31 → F2
     var moves: [String: String] = [:]
+    /// 几面换成这个先后：F3、F1
+    var order: [String] = []
 
     /// names：F1 → 水温，认哪一行是标题
     static func read(_ answer: String, names: [String: String]) -> WriteAnswer {
@@ -40,17 +44,18 @@ struct WriteAnswer: Sendable, Equatable {
 
     /// 照交回来的样子写回去：再问时带上，它才知道自己写到哪了
     var written: String {
-        var lines = line.map { ["一句话：" + $0] } ?? [], shown: Set<String> = []
+        var lines = (line.map { ["一句话：" + $0] } ?? []) + (order.isEmpty ? [] : ["先后：" + order.joined(separator: "、")]), shown: Set<String> = []
         for code in bodies.keys.sorted(by: Self.before) {
             let text = bodies[code] ?? ""
             lines += ["", code]
             for one in KnowledgePage.cited(text) where shown.insert(one).inserted {
                 guard let added = added[one] else { continue }
                 lines.append("添 \(one)：\(added.text)")
-                lines += added.pages.map { "查过：\($0.url)｜「\($0.quote)」" + ($0.says.isEmpty ? "" : "｜" + $0.says) } + added.garbled.map { "查过：" + $0 }
+                lines += (added.pages.map(\.written) + added.garbled).map { "查过：" + $0 }
             }
             lines.append(text)
         }
+        for code in emptied.sorted(by: Self.before) { lines += ["", code, "没有"] }
         lines.append("")
         lines += gaps.map { "还缺：\($0.text)" + ($0.why.isEmpty ? "" : "｜" + $0.why) }
         if !filled.isEmpty { lines.append("补上了：" + filled.sorted(by: Self.before).joined(separator: "、")) }
@@ -77,9 +82,15 @@ struct WriteAnswer: Sendable, Equatable {
         }
         for (code, text) in other.bodies where parts.contains(code) {
             merged.bodies[code] = text.replacing(/\[\^(N[0-9]+)\]/) { match in "[^\(names[String(match.output.1)] ?? String(match.output.1))]" }
+            merged.emptied.remove(code)
+        }
+        for code in other.emptied where parts.contains(code) {
+            merged.bodies[code] = nil
+            merged.emptied.insert(code)
         }
         if parts.contains(WriteReader.line), let line = other.line { merged.line = line }
         if parts.contains(WriteReader.gaps), !other.gaps.isEmpty { merged.gaps = other.gaps }
+        if !other.order.isEmpty { merged.order = other.order }
         merged.filled.formUnion(other.filled)
         merged.unused.merge(other.unused) { $1 }
         merged.moves.merge(other.moves) { $1 }
@@ -153,20 +164,20 @@ private struct WriteReading {
         if !bare.isEmpty { note = "" }
     }
 
-    /// 「F1」「# F1 水温」「**F0 从哪开始**」：单独一行，后面空着或者跟着这一面的名字
+    /// 「F1」「# F1 水温」「**V0 有争议**」：单独一行，后面空着或者跟着这一面的名字
     private func title(_ line: Substring) -> String? {
-        guard let match = line.prefixMatch(of: /[#*\s]*(F[0-9]+)(?![0-9A-Za-z.])/) else { return nil }
+        guard let match = line.prefixMatch(of: /[#*\s]*([FKV][0-9]+)(?![0-9A-Za-z.])/) else { return nil }
         let code = String(match.output.1), rest = line[match.range.upperBound...]
         guard let name = names[code] else { return nil }
         let said = SettleText.letters(String(rest.prefix { !"［[（(".contains($0) }))
         if said.isEmpty || said == SettleText.letters(name) { return code }
-        // 名字抄得不大一样的：短短一行、这一面还没写过
-        return !fence && parts[code] == nil && said.count <= 20 && !rest.contains(where: { "。，；！？".contains($0) }) ? code : nil
+        // 名字抄得不大一样的：短短一行、这一面还没写过。V0 也是个产品的名字，不这么松
+        return code.first == "F" && !fence && parts[code] == nil && said.count <= 20 && !rest.contains(where: { "。，；！？".contains($0) }) ? code : nil
     }
 
     private static func labelled(_ line: String) -> (name: String, value: String)? {
         if let match = line.prefixMatch(of: /添[\s*]*(N[0-9]+)[\s*]*[：:]?[\s*]*/) { return (String(match.output.1), String(line[match.range.upperBound...])) }
-        return SettleText.labelled(line, [WriteReader.line, "查过"] + listed)
+        return SettleText.labelled(line, [WriteReader.line, "先后", "查过"] + listed)
     }
 
     /// 收下一样；看着像、其实是正文里一句话的，回 false
@@ -176,6 +187,9 @@ private struct WriteReading {
         case WriteReader.line:
             guard answer.line == nil else { return false }
             answer.line = value
+        case "先后":
+            guard empty || value.first == "F" else { return false }
+            answer.order = value.matches(of: /F[0-9]+/).map { String($0.output) }
         case "查过":
             note = name
             if empty { return true }
@@ -206,7 +220,14 @@ private struct WriteReading {
 
     func finish() -> WriteAnswer {
         var answer = answer
-        answer.bodies = parts.mapValues { WriteTidy.tidy($0.joined(separator: "\n")) }.filter { !$0.value.isEmpty }
+        // 写「不变」的等于没交
+        answer.bodies = parts.mapValues { WriteTidy.tidy($0.joined(separator: "\n")) }.filter { !$0.value.isEmpty && SettleText.letters($0.value) != "不变" }
+        for code in [WriteQuestion.points.code, WriteQuestion.clashes.code] {
+            let said = SettleText.letters(answer.bodies[code] ?? "")
+            guard said.count <= 8, said.starts(with: /没有|暂?无/) else { continue }
+            answer.bodies[code] = nil
+            answer.emptied.insert(code)
+        }
         // 页上已经有「从哪开始」了，又写成 F0 的，就是那一面
         let start = WriteQuestion.start
         if let there = names.first(where: { $0.key != start.code && $0.value == start.name })?.key, let text = answer.bodies.removeValue(forKey: start.code) {
@@ -231,6 +252,8 @@ enum WriteTidy {
             if let match = line.wholeMatch(of: /\s*#{1,6}\s+(.+)/) { line = "**" + match.output.1.filter { $0 != "*" } + "**" }
             line = line.replacing(/!\[([^\]]*)\]\([^)]*\)/) { String($0.output.1) }
             line = marks(line)
+            // 几格里的一格，后面没有字的竖线不留：不知道哪天说的，它常写成「- **越细越好**｜小林｜」
+            if line.hasPrefix("- **") { line = line.replacing(/(?:\s*[｜|])+\s*((?:\[\^[^\]]+\])*)$/) { String($0.output.1) } }
             if line.isEmpty, kept.last?.isEmpty ?? true { continue }
             kept.append(line)
         }
@@ -239,7 +262,25 @@ enum WriteTidy {
         if !kept.count(where: { SettleText.isFence($0) }).isMultiple(of: 2) {
             if SettleText.isFence(kept.last ?? "") { kept.removeLast() } else { kept.append("```") }
         }
-        return kept.joined(separator: "\n").trimmingCharacters(in: .newlines)
+        return spaced(kept.joined(separator: "\n")).trimmingCharacters(in: .newlines)
+    }
+
+    /// 页上照空行分块：清单后面顶格的一段、表的前后、单独一行记号后面的一段、第二件争议的题目，少了空行会和前面的并成一块
+    private static func spaced(_ text: String) -> String {
+        var kept: [Substring] = [], before = PageForm.Kind.blank
+        for (line, kind) in PageForm.lines(text) {
+            let opens = switch (before, kind) {
+            case (.blank, _), (_, .blank), (.code, _), (_, .code), (.table, .table), (.table, .marks): false
+            case (.table, _), (_, .table), (.marks, .text): true
+            case (.item, .text): line.first?.isWhitespace != true
+            case (.text, .text): PageForm.isTitle(line)
+            default: false
+            }
+            if opens { kept.append("") }
+            kept.append(line)
+            before = kind
+        }
+        return kept.joined(separator: "\n")
     }
 
     /// [S12]、［^S12］、[^S1、S2] 都写成一个个 [^S12]，前头的空格去掉。[S3](https://……) 是个链接，不动

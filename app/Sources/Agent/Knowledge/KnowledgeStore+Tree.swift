@@ -7,7 +7,8 @@ extension KnowledgeStore {
         let river = KnowledgeRiver(saved, timeZone), listed = topics.count < Knowledge.Tree.listLimit
         var flows: [Knowledge.River.Flow] = [], grown = ItemBits(), facets: [String: Int] = [:]
         if listed {
-            for row in try database.rows("SELECT parent, COUNT(*) FROM kb_nodes WHERE kind = 'facet' AND gone_at IS NULL GROUP BY parent") {
+            let count = "SELECT parent, COUNT(*) FROM kb_nodes f WHERE kind = 'facet' AND gone_at IS NULL AND NOT \(Self.isSection) GROUP BY parent"
+            for row in try database.rows(count) {
                 if let topic = row[0].text { facets[topic] = Int(row[1].integer ?? 0) }
             }
         }

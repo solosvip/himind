@@ -30,7 +30,7 @@ extension KnowledgeStore {
         guard let id, let spot = try shape[id], spot.kind == .topic, let row = try row(.nodes, id), let line = try topicRows([spot]).first else {
             throw Rejection(status: 404, message: "找不到这个主题，可能已被删除")
         }
-        let facets = try facets(of: [id])[id] ?? []
+        let facets = try facets(of: [id], sections: true)[id] ?? []
         let claims = try claims(in: facets.map(\.id)), files = Set(claims.map(\.id))
         var paragraphs = try self.rows(.paragraphs, "WHERE topic = ? AND gone_at IS NULL ORDER BY position, id", [.text(id)]).compactMap { row in
             row["id"].map { id in
@@ -101,12 +101,12 @@ extension KnowledgeStore {
             .map { OwnedRow(Dictionary(uniqueKeysWithValues: zip(table.columns, $0))) }
     }
 
-    /// 几个主题各有哪几面，照先后
-    private func facets(of topics: [String]) throws -> [String: [Knowledge.Facet]] {
+    /// 几个主题各有哪几面，照先后。sections：连「要点」「有争议」这两节一起要
+    private func facets(of topics: [String], sections: Bool) throws -> [String: [Knowledge.Facet]] {
         var found: [String: [Knowledge.Facet]] = [:]
+        let which = "AND kind = 'facet' AND gone_at IS NULL" + (sections ? "" : " AND NOT " + Self.isSection)
         for chunk in Self.chunks(topics) {
-            for row in try rows(.nodes, "WHERE parent IN (\(Self.marks(chunk.count))) AND kind = 'facet' AND gone_at IS NULL ORDER BY parent, position, id",
-                chunk.map(SQLite.Value.text)) {
+            for row in try rows(.nodes, "f WHERE parent IN (\(Self.marks(chunk.count))) \(which) ORDER BY parent, position, id", chunk.map(SQLite.Value.text)) {
                 if let topic = row["parent"], let id = row["id"] {
                     found[topic, default: []].append(.init(id: id, name: row["name"] ?? "", updatedAt: row.date("updated_at")))
                 }
@@ -179,7 +179,7 @@ extension KnowledgeStore {
 
     /// 一回一行，新的在前；退掉的不写。并进来的主题原来的更新也算这一页的
     private func history(_ id: String) throws -> [Knowledge.History] {
-        var found: [Knowledge.History] = []
+        var found: [(turn: String, at: Date, did: [String])] = []
         for row in try database.rows("""
             WITH RECURSIVE was(id) AS (SELECT ?1 UNION SELECT n.id FROM kb_nodes n JOIN was ON n.gone_to = was.id)
             SELECT t.id, t.at, d.text FROM kb_did d JOIN kb_turns t ON t.seq = d.turn
@@ -187,18 +187,18 @@ extension KnowledgeStore {
             """, [.text(id)]) {
             guard let turn = row[0].text, let text = row[2].text else { continue }
             if found.last?.turn == turn {
-                found[found.count - 1].text += "；" + text
+                found[found.count - 1].did.append(text)
             } else {
-                found.append(.init(turn: turn, at: Self.date(row[1]), text: text))
+                found.append((turn, Self.date(row[1]), [text]))
             }
         }
-        return found
+        return found.map { .init(turn: $0.turn, at: $0.at, text: KnowledgeWording.did($0.did)) }
     }
 
     // MARK: - 列表里的一行
 
     func topicRows(_ spots: [KnowledgeShape.Spot]) throws -> [Knowledge.TopicRow] {
-        let ids = spots.map(\.id), facets = try facets(of: ids)
+        let ids = spots.map(\.id), facets = try facets(of: ids, sections: false)
         var marks: [String: Knowledge.TopicRow.Marks] = [:], lines: [String: (line: String?, starred: Bool)] = [:]
         for chunk in Self.chunks(ids) {
             let asked = chunk.map(SQLite.Value.text), many = Self.marks(chunk.count)

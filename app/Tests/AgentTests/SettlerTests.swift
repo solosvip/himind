@@ -178,13 +178,16 @@ import Testing
         #expect(Set(after.claims[0].supports.map(\.item)) == ["x/101", "x/102"] && after.voices == 2)
     }
 
-    @Test("说反了的：标「有争议」，两边都在，那一段照新的重写") func against() async throws {
+    @Test("说反了的：标「有争议」，两边都在，那一段照新的重写，页尾多一节「有争议」把两边摆在一起") func against() async throws {
         let run = try await Self.start()
         defer { run.stop() }
         try await Self.keep(run, "101", [Self.warm])
         try await Self.keep(run, "102", [Self.cooler], by: Self.mu)
         let claim = try #require(try await Self.topic(run).claims.first)
         #expect(claim.mark == .disputed && Set(claim.supports.map(\.relation)) == [.same, .against] && claim.why == "两边都有人试过", "\(claim)")
+        let page = try await Self.topic(run)
+        #expect(page.facets.map(\.name) == ["水温", "有争议"] && page.paragraphs.last?.facet == page.facets.last?.id)
+        #expect(page.paragraphs.last?.text.hasPrefix("**怎么做才对**（没有定论）[^\(claim.id)]") == true, "\(page.paragraphs)")
         #expect(run.model.asked == "拆归查写拆归查写")
     }
 

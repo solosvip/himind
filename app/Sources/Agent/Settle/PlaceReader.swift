@@ -109,6 +109,7 @@ struct PlaceReader {
         if code.first == "T", !fresh { better.append("第 \(index + 1) 句：\(code) 里没有「\(name)」这个方面。放进已有的，照抄它的名字；真要开新的，写「新方面：\(name)」") }
         if facets[topic]!.count == Self.mostFacets + 1 { better.append("\(code) 超过 \(Self.mostFacets) 个方面了：放进最近的那个") }
         if ["其他", "其它", "杂项"].contains(name) || SettleText.width(name) > 10 { better.append("第 \(index + 1) 句的方面叫「\(name)」：起两到六个字的名字，说清是哪一面") }
+        if KnowledgePage.sections.contains(name) { better.append("第 \(index + 1) 句的方面叫「\(name)」：这个名字页上另有用处，换一个说清是哪一面的") }
         return spot
     }
 

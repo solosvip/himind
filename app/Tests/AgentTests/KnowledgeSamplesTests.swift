@@ -46,6 +46,8 @@ import Testing
         try cases("settle", Knowledge.Settle.self, Knowledge.SettleReply.self)
         let asked = try #require(sample("changes")["cases"] as? [[String: Any]]).compactMap { ($0["request"] as? [String: Any])?["op"] as? String }
         #expect(Set(asked) == Set(Knowledge.Change.Action.allCases.map(\.rawValue)))
+        let steps = try #require(sample("settle")["cases"] as? [[String: Any]]).compactMap { ($0["request"] as? [String: Any])?["ops"] as? [[String: Any]] }
+        #expect(Set(steps.joined().compactMap { $0["op"] as? String }) == Set(Knowledge.Settle.Step.Action.allCases.map(\.rawValue)))
     }
 
     @Test("「拆」那几样：读得进、写回去一样") func extracts() throws {

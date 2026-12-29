@@ -32,12 +32,12 @@ import Testing
 
         F1
         添 N1：没有温度计的，水烧开以后揭开盖子放一分钟，大约是 92 度
-        查过：https://example.org/kettle｜「水烧开后揭盖静置一分钟，约 92 度」
+        查过：出处｜水壶官网｜https://example.org/kettle｜「水烧开后揭盖静置一分钟，约 92 度」
         **先把水温提到 92 度。** 88 度冲出来是酸的，提到 92 度，酸味就轻了[^S1]。没有温度计，水烧开以后揭开盖子放一分钟，大约就是 92 度[^N1]。别再往上加太多：阿木有一回冲到 97 度，喝着是苦的[^S2]。
 
         还缺：豆子烘得浅的，92 度够不够｜照着调了还酸，就不知道该怪水温还是怪豆子
         """
-    static let kettle = VerifyAnswer.Page(url: "https://example.org/kettle", quote: "水烧开后揭盖静置一分钟，约 92 度")
+    static let kettle = VerifyAnswer.Page(url: "https://example.org/kettle", quote: "水烧开后揭盖静置一分钟，约 92 度", role: .origin, name: "水壶官网")
 
     static func read(_ answer: String, _ page: WriteQuestion.Page = page, _ found: [VerifyAnswer.Page: VerifyReader.Found] = [kettle: .there]) -> WriteReader {
         let question = WriteQuestion(page, today: today)
@@ -56,6 +56,7 @@ import Testing
 
             主题：手冲发酸怎么调（咖啡 › 冲煮）
             几处来源：2
+            整页最多 1100 个字，现在 28 个
             一句话：还没有
 
             # 来自
@@ -63,10 +64,10 @@ import Testing
 
             # F1 水温［要写］
             S1 水温从 88 度提到 92 度，酸味会轻［做法，已证实］两个互不相干的人都试出来了
-            　小林，亲历：「88 度全酸，92 度就不酸了」
-            　阿木，亲历：「水温拉到 92，酸味一下就下去了」
+            　小林，2026-11-02，亲历：「88 度全酸，92 度就不酸了」
+            　阿木，2026-11-02，亲历：「水温拉到 92，酸味一下就下去了」
             S2 水温别超过 96 度，会发苦［做法，单一来源］仅阿木一处来源
-            　阿木，亲历：「有一回冲到 97，苦的」
+            　阿木，2026-11-02，亲历：「有一回冲到 97，苦的」
 
             # F2 粗细［不动］
             **还酸，就磨细一格。** 两分钟就滴完的，水走得太快，酸先出来[^S3]。
@@ -127,7 +128,7 @@ import Testing
         let added = "水烧开后揭盖静置一分钟，约 92 度"
         #expect(Self.steps(Self.answer) == [
             Step(op: .claim, facet: "fA", text: "没有温度计的，水烧开以后揭开盖子放一分钟，大约是 92 度", mark: .confirmed, why: "查证时补充",
-                 checked: [.init(url: "https://example.org/kettle", says: added, quote: added, on: Self.today)], ref: "$1"),
+                 checked: [.init(url: "https://example.org/kettle", says: added, quote: added, on: Self.today, role: .origin, name: "水壶官网")], ref: "$1"),
             Step(op: .write, facet: "fA", text: "**先把水温提到 92 度。** 88 度冲出来是酸的，提到 92 度，酸味就轻了[^sA]。没有温度计，水烧开以后揭开盖子放一分钟，大约就是 92 度[^$1]。"
                 + "别再往上加太多：阿木有一回冲到 97 度，喝着是苦的[^sB]。"),
             Step(op: .line, topic: "nT", text: "先把水温提到 92 度；还酸，再磨细一格。"),
@@ -171,10 +172,11 @@ import Testing
     @Test("收不了的说清差在哪", arguments: [
         (answer.swapping("F1\n", "F1 水温\n").swapping("[^S2]", "[^S8]"), "标了 S8，材料里没有这个号"),
         (answer.swapping("提到 92 度，酸味", "提到 93.5 度，酸味"), "材料里找不到这几样：93.5 度"),
+        (answer.swapping("阿木有一回", "阿木 2026-11-19 有一回"), "材料里找不到这几样：2026-11-19。"),
         (answer.swapping("别再往上加太多", "运行 `brew install kettle`，别再往上加太多"), "材料里找不到这几样：`brew install kettle`"),
         (answer.swapping("别再往上加太多", "壶在 https://example.org/shop 买，别再往上加太多"), "材料里找不到这几样：https://example.org/shop"),
-        (answer.swapping("查过：https://example.org/kettle｜「水烧开后揭盖静置一分钟，约 92 度」\n", ""), "「添 N1」没写「查过」"),
-        (answer.swapping("查过：https://example.org/kettle｜「水烧开后揭盖静置一分钟，约 92 度」", "查过：壶的说明书上写着"), "「查过」写的是「壶的说明书上写着」"),
+        (answer.swapping("查过：出处｜水壶官网｜https://example.org/kettle｜「水烧开后揭盖静置一分钟，约 92 度」\n", ""), "「添 N1」没写「查过」"),
+        (answer.swapping("查过：出处｜水壶官网｜https://example.org/kettle｜「水烧开后揭盖静置一分钟，约 92 度」", "查过：壶的说明书上写着"), "「查过」写的是「壶的说明书上写着」"),
         (answer.swapping("https://example.org/kettle", "https://example.org/other"), "没有就把「添 N1」和用到它的话去掉"),
         (answer.swapping("放一分钟，大约是 92 度", "放一分钟，大约是 91 度"), "「添 N1」里的 91 度"),
     ] as [(String, String)]) func refused(answer: String, said: String) {
@@ -216,6 +218,16 @@ import Testing
         page.facets[0].claims[1].sources = [Self.source("Mira Lunden（写邮件的）", "有一回冲到 97，苦的")]
         let said = Self.answer.swapping("阿木有一回", "其他壶也一样，就说「我要 92 度的水」。Mira 有一回")
         #expect(Self.read(said, page).better.isEmpty, "\(Self.read(said, page).better)")
+        // 存下的网页常常只认得出「谁/哪个仓库」
+        page.facets[0].claims[1].sources = [Self.source("lunden/kettle-notes", "有一回冲到 97，苦的")]
+        #expect(Self.read(Self.answer.swapping("阿木有一回", "lunden 有一回"), page).better.isEmpty)
+        #expect(Self.read(Self.answer, page).better["F1"]?.contains { $0.contains("看不出是谁说的") } == true)
+        // 查到了出处的，写出处叫什么、「发布的人」也算；名字里光一个数不算
+        page.facets[0].claims[1].checked = [.init(url: "https://example.org/97", says: "97 度发苦", on: "2026-12-20", role: .origin, name: "97 号壶 说明页")]
+        for named in ["说明页上写着", "发布的人自己"] {
+            #expect(Self.read(Self.answer.swapping("阿木有一回", named), page).better.isEmpty, "\(named)")
+        }
+        #expect(Self.read(Self.answer, page).better["F1"]?.contains { $0.contains("看不出是谁说的") } == true)
     }
 
     // MARK: - 重写时
@@ -264,6 +276,41 @@ import Testing
         #expect(!Self.steps(bad, page).contains { $0.op == .unused || $0.facet == "fB" })
     }
 
+    @Test("头一节用不着写也能改：说法照样给它看；没交、写「不变」、照原样抄回来的都照旧；交了就换，写坏了的不收，也不算没写成") func first() {
+        var page = Self.page
+        (page.facets[0].writes, page.facets[0].mayWrite, page.facets[1].writes) = (false, true, true)
+        page.facets[0].text = "**先提水温。** 提到 92 度就不酸了[^sA]，阿木冲到 97 度是苦的[^sB]。"
+        let question = WriteQuestion(page, today: Self.today), old = "**先提水温。** 提到 92 度就不酸了[^S1]，阿木冲到 97 度是苦的[^S2]。"
+        #expect(question.material.contains("# F1 水温［可以改］\n现在的正文：\n\(old)\nS1 水温从 88 度提到 92 度，酸味会轻［做法，已证实］"))
+        #expect(question.wanted == ["F2"] && question.open == ["F1", "F2"])
+
+        let finer = "一句话：先提水温\n\nF2\n**还酸，就磨细一格。** 两分钟就滴完的，小林磨细一格就好了[^S3]。"
+        for same in ["", "\n\nF1\n不变", "\n\nF1\n" + old] {
+            let read = Self.read(finer + same, page)
+            #expect(read.must.isEmpty && read.better.isEmpty && read.kept == ["F2"], "\(same)：\(read.must) \(read.better)")
+            #expect(!Self.steps(finer + same, page).contains { $0.facet == "fA" || $0.op == .unused })
+        }
+        let changed = Self.steps(finer + "\n\nF1\n**水温、粗细一样样调。** 先提到 92 度[^S1]，还酸再磨细[^S3]，小林这么试过。\n没写：S2｜和「粗细」没关系", page)
+        #expect(changed.contains(Step(op: .write, facet: "fA", text: "**水温、粗细一样样调。** 先提到 92 度[^sA]，还酸再磨细[^sC]，小林这么试过。")))
+        #expect(changed.contains(Step(op: .unused, claim: "sB", why: "和「粗细」没关系")))
+        let wrong = finer + "\n\nF1\n**先提到 93.5 度。** 就不酸了[^S1]。", read = Self.read(wrong, page)
+        #expect(Array(read.must.keys) == ["F1"] && read.kept == ["F2"] && !Self.steps(wrong, page).contains { $0.facet == "fA" || $0.op == .unused })
+    }
+
+    @Test("几面的先后：写到的照它排，没写到的接在后面，「从哪开始」总在最前；本来就这样排的、写了没有的号的不动；放在挪前头") func order() {
+        var page = Self.page
+        page.facets[1].writes = true
+        let two = Self.answer + "\n\nF2\n**还酸，就磨细一格。** 小林磨细一格就好了[^S3]，阿木冲到 97 度是苦的[^S2]。\n挪：S2 → F2"
+        func order(_ line: String) -> [String]? { Self.steps(line + "\n" + two, page).first { $0.op == .order }?.facets }
+        #expect(order("先后：F2、F1") == ["fB", "fA"] && order("先后：F2 粗细 → F1 水温") == ["fB", "fA"] && order("先后：F2") == ["fB", "fA"])
+        #expect(order("先后：F1、F2") == nil && order("先后：F1") == nil && order("先后：F9") == nil && order("先后：") == nil)
+        let steps = Self.steps("先后：F2、F1\n" + two, page)
+        #expect(steps.firstIndex { $0.op == .order }.flatMap { at in steps.firstIndex { $0.op == .move }.map { at < $0 } } == true)
+        page.facets.append(.init(id: "fS", name: "从哪开始", writes: false, text: "旧的一段。"))
+        #expect(order("先后：F2、F1") == ["fS", "fB", "fA"] && order("先后：F3、F1、F2") == ["fS", "fA", "fB"])
+        #expect(Self.read("先后：F2、F1\n" + two, page).answer.written.contains("\n先后：F2、F1\n"), "退回去的时候带上")
+    }
+
     @Test("还缺的一共最多三条，说过的不再说") func gaps() {
         var page = Self.page
         page.gaps = [.init(id: "gA", text: "用什么壶"), .init(id: "gB", text: "水要多软")]
@@ -291,6 +338,7 @@ import Testing
         ("等一小时", "60 分钟", []),
         ("等一下", "60 分钟", ["60 分钟"]),
         ("两个人试过", "7 个人试过", ["7 个人试"]),
+        ("发在 2026-11-02，12 月 23 日又改过", "2026 年 11 月 2 日发，12/23 改，11 月 4 日再改", ["11 月 4 日"]),
     ] as [(String, String, [String])]) func numerals(source: String, text: String, unknown: [String]) {
         #expect(SettleNumerals(source).unknown(in: text) == unknown)
     }
@@ -347,6 +395,7 @@ import Testing
         #expect(asked.count == 2)
         #expect(asked[1].question.contains("- F1：材料里找不到这几样：93.5 度") && asked[1].question.contains("只交这几段：F1，用到的「添」"))
         #expect(asked[1].question.contains("<上一回>\n一句话：先把水温提到 92 度；还酸，再磨细一格。\n\nF1\n添 N1："))
+        #expect(asked[1].question.contains("\n查过：出处｜水壶官网｜https://example.org/kettle｜「水烧开后"), "交过的那一行原样带回去：少了叫什么，再交就丢了")
         #expect(result.steps.filter { $0.op == .write }.map(\.text) == ["**先把水温提到 92 度。** 酸味就轻了[^sA]。阿木冲到 97 度是苦的[^sB]。",
                                                                         "**还酸，就磨细一格。** 小林两分钟就滴完，磨细一格就好了[^sC]。"])
         #expect(!result.steps.contains { $0.op == .claim }, "没用到的「添」不存")

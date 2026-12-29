@@ -273,10 +273,19 @@ import Testing
 
     // MARK: - 从库里搭一问，写好的存回去
 
-    /// 照一问写出来的一份：要写的每一面都写一句，把让它讲的都引上
+    /// 照一问写出来的一份：要写的每一面都写一句，把让它讲的都引上；「要点」「有争议」让写就写，「有争议」写过的隔一回收掉
     static func steps(_ page: WriteQuestion.Page) throws -> [Step] {
-        let question = WriteQuestion(page, today: SettleWriteTests.today)
-        let bodies = question.wanted.map { code in "\(code)\n**先这样。** tester 说的" + question.asked(code).map { "[^\($0)]" }.joined() + "。" }
+        let question = WriteQuestion(page, today: SettleWriteTests.today), all = page.facets.flatMap(\.claims).compactMap { question.code($0.id) }
+        var bodies = question.wanted.map { code in "\(code)\n**先这样。** tester 说的" + question.asked(code).map { "[^\($0)]" }.joined() + "。" }
+        for (code, _, now) in page.sections {
+            let points = code == WriteQuestion.points.code, keeps = points || now.text.isEmpty || !all.count.isMultiple(of: 2)
+            guard keeps, let first = all.first, let last = all.last else {
+                bodies.append("\(code)\n没有")
+                continue
+            }
+            bodies.append("\(code)\n" + (points ? "- **头一样**｜tester 说的[^\(first)]\n- **第二样**｜也是 tester 说的[^\(last)]"
+                : "**怎么做才对**（没有定论）[^\(first)][^\(last)]\n- **这样**｜tester\n- **那样**｜另一个人\n\n先照 tester 的来。"))
+        }
         let answer = WriteAnswer.read((["一句话：先磨细"] + bodies).joined(separator: "\n"), names: question.names)
         let read = WriteReader(answer, for: question, found: [:])
         try #require(read.must.isEmpty, "\(read.must)")
@@ -293,6 +302,7 @@ import Testing
 
             主题：主题0（冲煮 › 分支0）
             几处来源：1
+            整页最多 1100 个字，现在 11 个
             一句话：酸了先磨细
             G1 还缺水温
 
@@ -303,10 +313,14 @@ import Testing
             现在的正文：
             先磨细。
             S1 磨细一点酸味就少了［做法，单一来源］仅 tester 一处来源
-            　tester，作者说：「\(title.prefix(3))：磨细一点酸味就少了」
+            　tester，2026-10-22，作者说：「\(title.prefix(3))：磨细一点酸味就少了」
 
             # F2 手法［不动］
             水温提两三度[^S2]。
+
+            # K0 要点［可以写］
+
+            # V0 有争议［可以写］
             """)
         let reply = try #require(try await library.storeWritten(try Self.steps(page), asked: page, model: "编的模型"))
         #expect(reply.refused.isEmpty && reply.turn.hasPrefix("r"))

@@ -33,9 +33,15 @@ struct SettleNumerals: Sendable {
     /// 没有来处的几个，照它写的样子、带上后面两三个字
     func unknown(in text: String) -> [String] {
         // 行首的 1. 2、 3）和「第 2 步」是排的号
-        let text = text.split(separator: "\n").map { $0.replacing(/^[\s>*•-]*[0-9]{1,2}[.、)）](?![0-9])/, with: "") }.joined(separator: "\n")
+        var text = text.split(separator: "\n").map { $0.replacing(/^[\s>*•-]*[0-9]{1,2}[.、)）](?![0-9])/, with: "") }.joined(separator: "\n")
             .replacing(/第\s?[0-9]+\s?(?:步|条|点|种|个|段|档|层|样)/, with: "")
-        return Self.figures(in: text).filter { !has($0) && !$0.isCount && !converts($0) }.map(\.shown)
+        // 日子差了一个数的，报整个日子：光说一个「17」，它不知道是哪一处
+        var days: [String] = []
+        text = text.replacing(/[0-9]{4}\s?[-\/年]\s?[0-9]{1,2}\s?[-\/月]\s?[0-9]{1,2}(?:\s?日)?|[0-9]{1,2}\s?月\s?[0-9]{1,2}\s?日/) { match in
+            if match.output.matches(of: /[0-9]+/).contains(where: { !known.contains(Self.key(Double($0.output) ?? 0)) }) { days.append(String(match.output)) }
+            return " "
+        }
+        return days + Self.figures(in: text).filter { !has($0) && !$0.isCount && !converts($0) }.map(\.shown)
     }
 
     private func has(_ figure: Figure) -> Bool { [figure.value, figure.scaled].contains { $0.map { known.contains(Self.key($0)) } ?? false } }

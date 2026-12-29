@@ -107,6 +107,10 @@ expect "第二条自己归进同一个主题：「最近更新」头一回说的
 expect "两回，都是同一个主题" "[...document.querySelectorAll('.kb-feed > li:not([data-undone])')].length >= 2"
 tap ".kb-feed > li[data-on] ul button" 手冲发酸怎么调
 expect "点它：第二条写进了同一篇，头一条那句还在（防：归进去了，正文还是旧的）" "$wrote('水温先提到 93') && $wrote('豆子再磨细')"
+expect "讲到两句了，开头多出「要点」两格，排在正文前头、字里没有记号（防：后台写的样子和网页认的对不上，散成一行行）" \
+  "((cells) => cells.map((one) => one.querySelector('.tp-held').textContent).join() === '93 度,细一格'
+    && cells[0].closest('.tp-sec') === document.querySelector('.tp-art .tp-sec') && !cells[0].closest('.tp-cells').textContent.includes('[^')
+  )([...document.querySelectorAll('.tp-art .tp-cells .tp-cell')])"
 
 # —— 按存入顺序看：先存的那条在前
 ev "document.querySelector('.tp-dock-row button').click(); true" >/dev/null

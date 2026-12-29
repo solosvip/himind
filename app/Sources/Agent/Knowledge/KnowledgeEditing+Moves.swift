@@ -310,7 +310,7 @@ extension KnowledgeEditing {
         case .trunk, .branch, .twig:
             let name = try change.name == nil ? name : named(change.name)
             topic = try turn.child(of: to.id, .topic, named: name) ?? turn.grow(.topic, under: to.id, name: name)
-            facet = try self.facet(in: topic, named: "要点")
+            facet = try self.facet(in: topic, named: "概况")
             made = topic
         }
         for saying in said { _ = try turn.plant(saying, in: facet) }
