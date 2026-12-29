@@ -31,8 +31,10 @@ window.__cv = (() => {
     const panel = rect(S.$('.panel'));
     return panel.left >= 0 && panel.top >= 0 && panel.right <= innerWidth && panel.bottom <= innerHeight;
   };
-  // 从现在起一帧一帧看两处封面：__bare 是哪一帧没有一张盖满的（露出灰底），__faint 是正淡进来的
+  // 从现在起一帧一帧看两处封面：__bare 是哪一帧没有一张盖满的（露出灰底），__faint 是正淡进来的。
+  // 淡进来放长到一秒多：平时不到两百毫秒，机器正好卡在那一下，一帧都没画，就数成没有淡（待定第 264 张）
   const watch = () => {
+    document.documentElement.style.setProperty('--t-swap', '1200');
     Object.assign(window, { __bare: 0, __faint: 0 });
     const step = () => {
       for (const box of boxes()) {
@@ -44,6 +46,11 @@ window.__cv = (() => {
     };
     cancelAnimationFrame(window.__watching);
     step();
+  };
+  /** 看完了：不再数，淡进来改回平时那么快 */
+  const unwatch = () => {
+    cancelAnimationFrame(window.__watching);
+    document.documentElement.style.removeProperty('--t-swap');
   };
   // —— 重做
   /** 加一个图片生成模型；used：选给「重做封面」；parallel：最多同时画几张 */
@@ -77,6 +84,6 @@ window.__cv = (() => {
   const answer = (text) => S.$$('.confirm:not([data-leaving]) button').find((one) => one.textContent === text).click();
   const many = { tile, entries, choose, menu, pick, ask, answer };
   const one = { model, drawing, trouble, troubleAct, task, picture, go, open, act, cells, says, worn, both };
-  return { ...many, ...one, still, charts, toast, corner, even, inside, watch };
+  return { ...many, ...one, still, charts, toast, corner, even, inside, watch, unwatch };
 })();
 true;
