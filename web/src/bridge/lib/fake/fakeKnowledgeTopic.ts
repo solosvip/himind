@@ -121,7 +121,8 @@ export const SAID: readonly Said[] = [
     by: [[2, '闷蒸一分钟再往下倒']], faults: { 2: ['wrong', '说要一分钟，说明书写的是三四十秒'] },
     checked: [
       ['https://example.org/brewing/bloom', '闷蒸三十到四十秒', 'origin', '冲煮说明书'],
-      ['https://example.org/forum/bloom', '试了十来回，三十秒和一分钟喝不出差别', 'third', '咖啡论坛'],
+      // 名字带一长串说明的：依据那一栏里要折行写全，左边只写前半截
+      ['https://example.org/forum/bloom', '试了十来回，三十秒和一分钟喝不出差别', 'third', '咖啡论坛（用的是六十克粉的大滤杯，不是这里说的十五克）'],
     ],
   },
   {

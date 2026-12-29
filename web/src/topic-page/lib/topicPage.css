@@ -158,20 +158,20 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
   font: var(--type-kb-wrong); color: var(--c-text);
   text-decoration: line-through color-mix(in srgb, var(--c-kb-red) 82%, transparent) 1px;
 }
-.tp-wrong span { display: block; margin-top: var(--sp-2); font: var(--type-kb-note); color: var(--c-kb-red); }
+.tp-wrong button > span { display: block; margin-top: var(--sp-2); font: var(--type-kb-note); color: var(--c-kb-red); }
 .tp-wrong button:hover s { background: color-mix(in srgb, var(--c-kb-silk-2) 12%, transparent); border-radius: var(--r-xs); }
 .tp-wrong button[aria-pressed='true'] s { background: var(--c-kb-mark); border-radius: var(--r-xs); }
 
 .tp-gaps, .tp-related, .tp-raw, .tp-history { margin: 0; padding: 0; list-style: none; text-align: left; }
 .tp-gaps li { padding-bottom: var(--kb-s18); }
 .tp-gaps b { display: block; font: var(--type-kb-wrong); }
-.tp-gaps span { display: block; margin-top: var(--sp-2); font: var(--type-kb-note); color: var(--c-text-2); }
+.tp-gaps li > span { display: block; margin-top: var(--sp-2); font: var(--type-kb-note); color: var(--c-text-2); }
 .tp-related button {
   display: block; margin: 0 0 var(--sp-4) calc(-1 * var(--sp-12)); padding: var(--sp-8) var(--sp-12) var(--kb-s10); border-radius: var(--r-side);
 }
 .tp-related button:hover { background: color-mix(in srgb, var(--c-kb-ink) 4.5%, transparent); }
 .tp-related b { display: block; font: var(--type-kb-link); }
-.tp-related span { display: block; margin-top: var(--sp-2); font: var(--type-kb-note); color: var(--c-text-2); }
+.tp-related button > span { display: block; margin-top: var(--sp-2); font: var(--type-kb-note); color: var(--c-text-2); }
 .tp-raw li { padding-bottom: var(--sp-20); }
 .tp-raw p { margin: var(--sp-2) 0 0; font: var(--type-kb-raw); }
 .tp-history { display: grid; grid-template-columns: var(--kb-date-w) minmax(0, 1fr) auto; column-gap: var(--kb-s14); }
@@ -179,7 +179,8 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-history time { font: var(--type-kb-date); font-variant-numeric: tabular-nums; color: var(--c-text-2); white-space: nowrap; }
 
 /* ————— 右边：这一句的依据 ————— */
-.tp-proof { font: var(--type-kb-side); color: var(--c-text); text-align: left; }
+/* 窄栏里照常折满一行：pretty 在 Mac 自带的引擎里每行都提前折，右边空一截 */
+.tp-proof { font: var(--type-kb-side); color: var(--c-text); text-align: left; text-wrap: wrap; overflow-wrap: anywhere; }
 .tp[data-columns='3'] .tp-proof {
   position: absolute; left: calc(var(--kb-art-left) + var(--kb-art-mid) + var(--sp-48));
   width: min(var(--kb-proof-w), 100% - var(--kb-art-left) - var(--kb-art-mid) - var(--sp-48) - var(--sp-24));
@@ -219,9 +220,14 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-proof blockquote p.tp-fault { margin-top: calc(-1 * var(--sp-4)); font: var(--type-kb-side); color: var(--c-text); }
 .tp-fault b { margin-right: var(--sp-6); font-weight: 600; color: var(--c-kb-red); }
 .tp-why { margin: 0; }
-.tp-proof ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--kb-s14); }
+.tp-proof ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--kb-s14); }
 .tp-proof ul p { margin: 0; }
 /* 依据里的来源那一行：图标、名字、日期挨着写 */
 .tp-proof .tp-from { display: flex; gap: var(--sp-6); width: auto; max-width: 100%; height: auto; margin-top: var(--sp-2); color: var(--c-text-2); }
 .tp-proof .tp-from > span:not(.icon) { min-width: 0; }
 .tp-proof .tp-from time { font: var(--type-caption); }
+/* 查过的网页，名字长了折行写全：括号里说着测的是哪一版 */
+.tp-proof ul .tp-from { align-items: flex-start; }
+.tp-proof ul .tp-from .icon { height: 1lh; }
+.tp-proof ul .tp-from > span:not(.icon) { overflow: visible; white-space: normal; }
+.tp-proof ul .tp-from i { word-spacing: var(--sp-2); }

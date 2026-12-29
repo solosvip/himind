@@ -115,7 +115,7 @@
 /* ————— 旁边的理由：各排多高由 drawOriginal.ts 摆 ————— */
 .tp .or-notes { top: 0; }
 .or-notes .or-note { position: absolute; left: 0; right: 0; }
-.or-note { font: var(--type-kb-side); text-align: left; cursor: pointer; }
+.or-note { font: var(--type-kb-side); text-align: left; text-wrap: wrap; overflow-wrap: anywhere; cursor: pointer; }
 .or-note header { display: flex; gap: var(--kb-s7); align-items: center; height: var(--kb-head); }
 .or-note header b { flex: none; font-weight: 600; }
 .or-note header button { overflow: hidden; min-width: 0; margin-left: auto; text-overflow: ellipsis; }

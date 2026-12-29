@@ -11,6 +11,7 @@ import { HEADS } from './outline';
 import { blockOf, chunkOf, type Chosen, type Part, type TopicPlan } from './plan';
 import { withDates } from './prose';
 import type { Picking } from './Say';
+import { Spelled } from './Spelled';
 import { lookOf, type Fresh } from './steps/steps';
 import { TitleInput } from './TitleInput';
 import { Twig } from './Twig';
@@ -61,8 +62,8 @@ function Listed({ claims, at, picked, fresh, onPick }: Pick<Picking, 'picked' | 
           >
             <ClaimMarkIcon mark={claim.mark} />
             <span>
-              <span>{claim.text}</span>
-              {claim.unused && <small>{claim.unused}</small>}
+              <span><Spelled text={claim.text} /></span>
+              {claim.unused && <small><Spelled text={claim.unused} /></small>}
             </span>
           </button>
         </li>
@@ -118,7 +119,9 @@ export function Article(props: ArticleProps) {
           <Words text={topic.name} />
         </h1>
       )}
-      <p className="tp-gist">{topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'}</p>
+      <p className="tp-gist">
+        <Spelled text={topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'} />
+      </p>
       <Twig {...{ topic, plan, fresh, onGo }} picked={picking.picked} />
       {below}
       {plan.wrong.length > 0 && (
@@ -135,9 +138,9 @@ export function Article(props: ArticleProps) {
                 >
                   {/* 绿底和牵线只跟着字 */}
                   <s data-claim={claim.id} data-spot={`wrong.${i}`} data-fresh={lookOf([claim.id], fresh)}>
-                    {claim.text}
+                    <Spelled text={claim.text} />
                   </s>
-                  <span>{claim.why}</span>
+                  <span><Spelled text={claim.why} /></span>
                 </button>
               </li>
             ))}
@@ -190,8 +193,8 @@ export function Article(props: ArticleProps) {
           <ul className="tp-gaps">
             {topic.gaps.map((gap) => (
               <li key={gap.id}>
-                <b>{gap.text}</b>
-                <span>{gap.why}</span>
+                <b><Spelled text={gap.text} /></b>
+                <span><Spelled text={gap.why} /></span>
               </li>
             ))}
           </ul>
@@ -205,7 +208,7 @@ export function Article(props: ArticleProps) {
               <li key={one.topic.id}>
                 <button type="button" className="part-focus" onClick={() => props.onOpenTopic(one.topic.id)}>
                   <b>{one.topic.name}</b>
-                  <span>{one.why}</span>
+                  <span><Spelled text={one.why} /></span>
                 </button>
               </li>
             ))}

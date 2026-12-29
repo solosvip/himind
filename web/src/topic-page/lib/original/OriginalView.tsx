@@ -13,6 +13,7 @@ import { withDates } from '../prose';
 import { sitesOf } from '../sites';
 import { slideTo } from '../slide';
 import { Sources } from '../Sources';
+import { Spelled } from '../Spelled';
 import { Sprigs } from '../Twig';
 import { useColumns } from '../useColumns';
 import { Words } from '../Words';
@@ -208,7 +209,7 @@ export function OriginalView(props: OriginalViewProps) {
               <h1>
                 <Words text={head?.verdict ?? head?.title ?? item.title} />
               </h1>
-              {gist && <p className="tp-gist">{withDates(gist, today)}</p>}
+              {gist && <p className="tp-gist"><Spelled text={withDates(gist, today)} /></p>}
               <Sprigs groups={groups} tail={tail} picked={picked === null ? null : String(picked)} onGo={(id) => go(Number(id))} />
               {columns < 3 && <div className="tp-src-below">{list}</div>}
               <Sheet
