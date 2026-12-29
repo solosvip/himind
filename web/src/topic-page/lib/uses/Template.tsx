@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../../icons';
 import { Button } from '../../../parts';
 import { blanks } from '../../../shared';
-import { resize } from './folding';
+import { resize } from '../fold/folding';
 
 /** 全角的括号自带半个字的空，写在一行开头像是缩进了：收掉它（data-wide） */
 const WIDE = /^[〔【]/;

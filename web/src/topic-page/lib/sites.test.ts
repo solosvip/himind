@@ -33,6 +33,15 @@ test('以前查的没记名字和哪种：照网站合成一处，不混进出�
   ]);
 });
 
+test('用到的句子多的排前面，一样多的照先后；括号里的说明不列，去掉以后一样的算一处（防：先收着的正好是最常用的；同一家挨着列三回）', () => {
+  const sites = sitesOf([
+    claim('s1', seen('https://example.org/a', '冲煮协会', 'third'), seen('https://example.org/b', '咖啡论坛（说的是深烘，不是浅烘）', 'third')),
+    claim('s2', seen('https://example.org/c', '咖啡论坛', 'third'), seen('https://example.org/d', '说明书 (2024 版)', 'origin')),
+    claim('s3', seen('https://example.org/e', '（没写名字）', 'origin')),
+  ]);
+  expect(sites.all.map(({ name, urls }) => [name, urls.length])).toEqual([['咖啡论坛', 2], ['冲煮协会', 1], ['说明书', 1], ['（没写名字）', 1]]);
+});
+
 test('同一句给了两份（树上的、这条收藏里的），翻过的几处并在一起（防：后一份把前一份盖掉，点了那句少亮几处）', () => {
   const book = seen('https://example.org/a', '冲煮手册', 'origin'), forum = seen('https://example.org/b', '咖啡论坛', 'third');
   const sites = sitesOf([claim('s1', book), claim('s1', forum, book)]);

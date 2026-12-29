@@ -4,7 +4,7 @@ import { Fragment, type MouseEvent } from 'react';
 import type { Claim } from '../../bridge';
 import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
 import { heldBy, type Chosen } from './plan';
-import type { Line, Piece } from './prose';
+import { amounts, type Line, type Piece } from './prose';
 import { lookOf, type Fresh } from './steps/steps';
 
 export interface Picking {
@@ -19,9 +19,13 @@ export interface Picking {
 /** 行内代码不长的不折行；一整条命令那么长的照常折 */
 const SHORT_CODE = 24;
 
+/** 数和单位不拆到两行 */
+const spelled = (text: string) =>
+  amounts(text).map((one, i) => (one.whole ? <span key={i} className="tp-amount">{one.text}</span> : one.text));
+
 export function Pieces({ pieces, onOpenUrl }: { pieces: readonly Piece[]; onOpenUrl(url: string): void }) {
   return pieces.map((piece, i) => {
-    if (piece.style === 'bold') return <b key={i}>{piece.text}</b>;
+    if (piece.style === 'bold') return <b key={i}>{spelled(piece.text)}</b>;
     if (piece.style === 'code') {
       return (
         <code key={i} data-short={piece.text.length <= SHORT_CODE || undefined}>
@@ -42,7 +46,7 @@ export function Pieces({ pieces, onOpenUrl }: { pieces: readonly Piece[]; onOpen
         </a>
       );
     }
-    return <Fragment key={i}>{piece.text}</Fragment>;
+    return <Fragment key={i}>{spelled(piece.text)}</Fragment>;
   });
 }
 

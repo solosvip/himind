@@ -4,28 +4,16 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Topic, Uses as Group } from '../../../bridge';
 import { directionIcon, Icon } from '../../../icons';
 import { Button, LetterBadge, showToast, tokenMs } from '../../../parts';
+import { keepFoot } from '../fold/folding';
+import { Grow } from '../fold/Grow';
+import { useOpened } from '../fold/useOpened';
 import { HEADS } from '../outline';
 import type { Run as Change } from '../useChange';
-import { keepFoot } from './folding';
-import { Grow } from './Grow';
 import { Template } from './Template';
 import './uses.css';
 
 /** 一组先列几个 */
 const FIRST = 3;
-
-/** 展开着的几组、几段模板：点进一个条目再回来还是刚才那样，停的地方才不会变 */
-const opened = new Set<string>();
-
-function useOpened(key: string): [boolean, () => void] {
-  const [open, setOpen] = useState(() => opened.has(key));
-  const toggle = () => {
-    if (open) opened.delete(key);
-    else opened.add(key);
-    setOpen(!open);
-  };
-  return [open, toggle];
-}
 
 interface Acts {
   /** said：复制好了说哪句话 */

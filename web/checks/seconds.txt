@@ -117,6 +117,7 @@ knowledgeSave.3 6.7
 knowledgeSave.4 4.8
 knowledgeSave.5 5.6
 knowledgeSettings 7.1
+knowledgeSources 9.0
 knowledgeStates.1 2.0
 knowledgeStates.2 2.7
 knowledgeStates.3 4.5

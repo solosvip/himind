@@ -56,6 +56,13 @@ describe('跟在表后面的', () => {
     expect(kinds('横条是一次最多放多少。\n\n先买一个试试。')).toEqual(['table', 'note', 'p']);
   });
 
+  it('最后一句冒号收尾、引出下面名单的，那一句照正文排（防：名单上头一行小灰字，读着像在说上面的表）', () => {
+    const [, note, lead, list] = readBlocks(`${TABLE}\n\n三档能放在一起比。还有两种没测过：\n\n- 陶瓷的\n- 树脂的`);
+    expect([note, lead].map((one) => [one!.kind, plain(one!).lines.map(words)])).toEqual([['note', ['三档能放在一起比。']], ['p', ['还有两种没测过：']]]);
+    expect(list!.kind).toBe('list');
+    expect(kinds('还有两种没测过：\n\n- 陶瓷的')).toEqual(['table', 'p', 'list']);
+  });
+
   it('单独的一串记号管整张表，不自己占一行（防：表底下孤零零几片叶子）', () => {
     const [table, ...rest] = readBlocks(`${TABLE}\n\n[^s2][^s3]`);
     expect(rest).toEqual([]);

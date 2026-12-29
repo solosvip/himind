@@ -1,7 +1,7 @@
 // 看原文那一页排好以后量一遍再画：旁边的理由各排多高、从哪几个字牵过去；左边的线，这一条自己的接到纸头，查过的网页接到它撑着的那一句。
 import type { OriginalNote } from '../../../bridge';
 import { animate, tokenMs, tokenText } from '../../../parts';
-import { artLeftOf, HEAD, middle, SHORT, sourceRows, vineBox, vineInks, type Drawn } from '../drawPage';
+import { artLeftOf, HEAD, litRows, middle, SHORT, sourceRows, vineBox, vineInks, type Drawn } from '../drawPage';
 import type { Sites } from '../sites';
 import { lineStart, wire } from '../thread';
 import { vineScene, type VineFacet } from '../vine';
@@ -83,14 +83,16 @@ export function vineOf(page: HTMLElement, { item, notes, sites, picked }: Vined)
     else facets.push({ id: `n${i}`, y, claims: 0, notes: [i], red });
   });
   const checked = (note: number) => sites.of({ id: notes[note]!.claim });
+  /** 这一处批注翻没翻过左边这一行替着的哪一处 */
+  const used = (note: number, held: readonly string[]) => checked(note).some((key) => held.includes(key));
   const reached = rows.map((row) => ({
     ...row,
     // 主题页上网页的线平时不画；这里只有这一条的几处，都画
     site: false,
-    facets: row.site ? facets.filter((one) => one.notes.some((note) => checked(note).includes(row.key))).map((one) => one.id) : row.key === item ? [WHOSE] : [],
+    facets: row.site ? facets.filter((one) => one.notes.some((note) => used(note, row.holds))).map((one) => one.id) : row.key === item ? [WHOSE] : [],
   }));
   const asked = picked === null ? [] : checked(picked), at = asked.length ? facets.find((one) => one.notes.includes(picked!))?.id : WHOSE;
-  const lit = new Set(asked.length ? asked : [item]);
+  const lit = litRows(rows, new Set(asked.length ? asked : [item]));
   return { box: vineBox(page, rows, artLeft), scene: vineScene(reached, facets, artLeft, lit, new Set(at ? [at] : []), vineInks()) };
 }
 

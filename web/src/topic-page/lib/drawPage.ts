@@ -30,14 +30,29 @@ export function middle(element: Element): number {
   return rect.top + Math.min(rect.height, line) / 2;
 }
 
-/** 左边一个个来源的名字：右边缘在哪、那一行的中线在哪。坐标以整页的左上角为 0, 0 */
-export const sourceRows = (page: HTMLElement) => {
+/** 左边的一行：右边缘在哪、中线在哪，坐标以整页的左上角为 0, 0。平常一行一处，「还有几处」那一行替收着的几处 */
+interface SourceRow {
+  key: string;
+  holds: readonly string[];
+  site: boolean;
+  x: number;
+  y: number;
+}
+
+export const sourceRows = (page: HTMLElement): SourceRow[] => {
   const origin = page.getBoundingClientRect();
-  return [...page.querySelectorAll<HTMLElement>('.tp-src [data-src]')].map((element) => {
-    const rect = element.getBoundingClientRect();
-    return { key: element.dataset.src!, site: element.dataset.site !== undefined, x: rect.right - origin.left, y: rect.top + rect.height / 2 - origin.top };
+  const rows = [...page.querySelectorAll<HTMLElement>('.tp-src [data-src]')].map((element) => {
+    const rect = element.getBoundingClientRect(), key = element.dataset.src!, site = element.dataset.site !== undefined;
+    return { key, holds: site ? key.split(' ') : [key], site, x: rect.right - origin.left, y: rect.top + rect.height / 2 - origin.top };
   });
+  // 正往回收的几行还在页上，已经算在「还有几处」里了
+  const folded = new Set(rows.filter((row) => row.holds.length > 1).flatMap((row) => row.holds));
+  return rows.filter((row) => !folded.has(row.key));
 };
+
+/** 亮着的几处在哪几行 */
+export const litRows = (rows: readonly SourceRow[], lit: ReadonlySet<string>) =>
+  new Set(rows.filter((row) => row.holds.some((key) => lit.has(key))).map((row) => row.key));
 
 /** 细线对着屏幕的整格画才不发虚：整页在窗口里可能停在半格上 */
 export const artLeftOf = (page: HTMLElement) => Math.round(page.querySelector('.tp-art')!.getBoundingClientRect().left) - page.getBoundingClientRect().left;
@@ -115,11 +130,11 @@ export function measureVine(page: HTMLElement, plan: TopicPlan, sites: Sites, li
     const id = element.dataset.facet!;
     return { id, y: middle(element.querySelector('h2, .tp-cell > b') ?? element) - origin.top, claims: held.get(id)?.length ?? 0 };
   });
-  const rows = sourceRows(page).map((row): VineSource => {
-    const talks = (claim: Claim) => (row.site ? sites.of(claim).includes(row.key) : claim.supports.some((one) => one.item === row.key));
+  const listed = sourceRows(page), rows = listed.map((row): VineSource => {
+    const talks = (claim: Claim) => (row.site ? sites.of(claim).some((key) => row.holds.includes(key)) : claim.supports.some((one) => one.item === row.key));
     return { ...row, facets: [...held].filter(([, claims]) => claims.some(talks)).map(([id]) => id) };
   });
-  return { box: vineBox(page, rows, artLeft), scene: vineScene(rows, facets, artLeft, lit.sources, lit.facets, vineInks()) };
+  return { box: vineBox(page, rows, artLeft), scene: vineScene(rows, facets, artLeft, litRows(listed, lit.sources), lit.facets, vineInks()) };
 }
 
 /** 右边的依据对着点着的那一处摆，摆不下时整块留在窗口里；交回从那一处牵过去的线 */

@@ -24,6 +24,13 @@ const SAVED = ['2026-10-02T03:20:00Z', '2026-10-19T11:05:00Z', '2026-11-06T02:40
 /** 页面地址带 ?kbitems=14：一共 14 条收藏，多出来的都存得更晚，原文已删，说的都是同一句；?kbitems=1 只有头一条 */
 const itemsAsked = () => Number(new URLSearchParams(globalThis.location?.search ?? '').get('kbitems') ?? 0);
 
+/** 页面地址带 ?kbsites=12：查得细的一页，讲时间的那一句另外翻过 12 处原始出处 */
+const sitesAsked = () => Number(new URLSearchParams(globalThis.location?.search ?? '').get('kbsites') ?? 0);
+function manualsOf(said: Said): NonNullable<Said['checked']> {
+  const many = said.id === 'sk3m7qz0005' ? sitesAsked() : 0;
+  return Array.from({ length: many }, (_, i) => [`https://example.org/manual/${i + 1}`, '两分半到三分钟滴完', 'origin', `第 ${i + 1} 份说明书`]);
+}
+
 /** 左边列谁：假外框里每个来源头一条收藏；没有的那样当作原文已删 */
 function sourcesOf(items: readonly WireItem[]) {
   const real = ['x', 'youtube', 'wechat', 'xiaohongshu'].map((source, i) => {
@@ -179,7 +186,7 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
         ...(said.faults?.[i] ? { fault: said.faults[i][0], note: said.faults[i][1] } : {}),
         ...(against && quotesAsked() === 'old' ? { removed: true } : {}),
       })),
-    checked: (said.checked ?? []).map(([url, says, role, name]) => ({ url, says, on: '2026-12-20', ...(role ? { role, name } : {}) })),
+    checked: [...(said.checked ?? []), ...manualsOf(said)].map(([url, says, role, name]) => ({ url, says, on: '2026-12-20', ...(role ? { role, name } : {}) })),
     edited_fields: [],
     ...(said.unused ? { unused: said.unused } : {}),
   }));

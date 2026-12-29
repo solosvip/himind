@@ -150,18 +150,22 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     const rest = seek.current ? restFor(scroller.current!, seek.current) : null;
     seek.current = null;
     if (rest !== null) slideTo(scroller.current!, rest);
-    let gone = () => {}, halt: (() => void) | null = null, drew = '';
+    const side = root.querySelector<HTMLElement>('.tp-src');
+    let gone = () => {}, halt: (() => void) | null = null, drew = '', tall = side?.offsetHeight;
     const sized = () => `${root.offsetWidth} ${root.offsetHeight}`;
-    const draw = () => {
+    /** 左边那束线：换页时从它走出去、走进来 */
+    const vine = () => {
       halt?.();
       halt = null;
-      const box = root.getBoundingClientRect(), art = root.querySelector('.tp-art')!.getBoundingClientRect();
       drawn.current = columns === 3 ? measureVine(root, plan, sites, lit) : null;
+      gone();
+      gone = showWalkPage({ id: topic.id, root: ref.current!, origin: root, scene: drawn.current ? ownedBy(drawn.current.scene, topic.id) : EMPTY_SCENE });
+    };
+    const draw = () => {
+      vine();
+      const box = root.getBoundingClientRect(), art = root.querySelector('.tp-art')!.getBoundingClientRect();
       setAskAt(art.left + art.width / 2 - box.left);
       setThread(columns > 1 && proof.current && chosen ? placeProof(root, scroller.current!, proof.current, chosen) : null);
-      gone();
-      // 左边那束线：换页时从它走出去、走进来
-      gone = showWalkPage({ id: topic.id, root: ref.current!, origin: root, scene: drawn.current ? ownedBy(drawn.current.scene, topic.id) : EMPTY_SCENE });
       drew = sized();
     };
     const still = () => void (drawn.current && canvas.current && paintVine(canvas.current, drawn.current));
@@ -174,13 +178,16 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
         grown?.();
       };
     } else still();
-    // 字体晚到、段落换行变了：再量一遍。头一声说的是刚量过的大小，不理
+    // 字体晚到、段落换行变了：再量一遍；左边收着的几处展开了，只有那束线跟着走。头一声说的是刚量过的大小，不理
     const watch = new ResizeObserver(() => {
-      if (sized() === drew) return;
-      draw();
+      if (sized() !== drew) draw();
+      else if (side?.offsetHeight !== tall) vine();
+      else return;
+      tall = side?.offsetHeight;
       still();
     });
     watch.observe(root);
+    if (side) watch.observe(side);
     return () => {
       watch.disconnect();
       halt?.();
@@ -188,7 +195,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     };
   }, [topic, plan, sites, lit, chosen, columns, size]);
 
-  const list = <Sources items={seen.sources} {...{ sites, onOpenOriginal, onOpenUrl }} lit={lit.sources} claim={current} now={today} />;
+  const list = <Sources of={topic.id} items={seen.sources} {...{ sites, onOpenOriginal, onOpenUrl }} lit={lit.sources} claim={current} now={today} />;
   const panel = (claim: Claim) => {
     const head = <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />;
     return <Proof {...{ claim, sources, head, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }} now={today} />;

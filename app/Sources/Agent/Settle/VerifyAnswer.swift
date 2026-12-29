@@ -170,8 +170,21 @@ extension VerifyAnswer.Page {
     /// 网址前面那两截：哪种、叫什么
     private static func head(_ text: Substring) -> (Knowledge.Check.Role?, String) {
         var parts = SettleText.parts(String(text)).map { $0.trimmingCharacters(in: edges) }.filter { !$0.isEmpty && $0 != "网址" }
-        guard let first = parts.first, let found = roles.first(where: { first.hasPrefix($0.word) }) else { return (nil, parts.first ?? "") }
+        guard let first = parts.first, let found = roles.first(where: { first.hasPrefix($0.word) }) else { return (nil, whole(parts.first ?? "")) }
         parts[0] = first.dropFirst(found.word.count).trimmingCharacters(in: edges)
-        return (found.role, parts.first { !$0.isEmpty } ?? "")
+        return (found.role, whole(parts.first { !$0.isEmpty } ?? ""))
+    }
+
+    /// 两头的括号是一起去掉的，名字自己带的那一对（「某某文档（测的是原版）」）少了半个，补回来
+    private static func whole(_ name: String) -> String {
+        var name = name
+        for (open, close) in ["（": "）", "(": ")", "〔": "〕", "[": "]"] as [Character: Character] {
+            var inside = 0, bare = 0
+            for one in name {
+                if one == open { inside += 1 } else if one == close { if inside > 0 { inside -= 1 } else { bare += 1 } }
+            }
+            name = String(repeating: open, count: bare) + name + String(repeating: close, count: inside)
+        }
+        return name
     }
 }
