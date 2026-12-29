@@ -5,7 +5,7 @@
 ab set viewport 1440 900 >/dev/null
 P=window.__pp
 G=window.__fakeShell.prompts
-# $1 网址后面带什么；$2 整理提示词选的模型，不写是选好了（自动归类的也选好了）：没选的，大字下面会滑进来一行，墙跟着往下挪，正要点的那张就点空了
+# $1 网址后面带什么；$2 整理提示词选的模型，不写是选好了（自动归类的也选好了）：没选的，墙上面会滑进来一行，墙跟着往下挪，正要点的那张就点空了
 prompts_page() {
   local model=${2:-"'m00000001'"}
   open_shell "$1"
@@ -30,7 +30,7 @@ expect "侧栏里「提示词」紧跟着知识库；点进去就是整面墙" \
   "$S.\$('[data-kb]').nextElementSibling.matches('[data-prompts]') && $P.cells().length > 5 || String($P.cells().length)"
 expect "每一排左右都顶到边、缝处处是 8、谁也不压着谁，图一点不变形（防：右边参差、缝有宽有窄）" "$P.still() && $P.neat()"
 expect "平时墙上没有字" "$P.cells().every((one) => !one.querySelector('.prompt-foot') && $P.raised(one) === 0)"
-expect "大字右上角写这一类几条，没存过的不写 0" "$P.words() === '图片60 视频 文字' || $P.words()"
+expect "工具栏上的三个字后面写这一类几条，没存过的不写 0" "$P.words() === '图片60 视频 文字' || $P.words()"
 expect "最上面「最近」，再往下一个分类一组；侧栏照着列，只列正看着的这一类的（防：三类的分类全摊开）" \
   "$P.shelves()[0] === '最近6' && $P.rail().length === $P.shelves().length + 3 && $P.rail()[1] === 'image/recent' \
     || JSON.stringify([$P.shelves(), $P.rail()])"
@@ -54,7 +54,7 @@ ab eval "window.__to = $P.rail()[4]; $P.row(window.__to).click()" >/dev/null
 expect "点侧栏的一个分类：滑到那一组，标题停在工具栏下面，这一行亮着，工具栏上写着组名（防：点了看不出到没到）" \
   "$P.still() && $P.arrived(window.__to)"
 ab eval "$P.kind('image')" >/dev/null
-expect "再点大字「图片」：回到最上面" "$P.still() && $P.area().scrollTop === 0 && $P.lit() === 'image'"
+expect "再点工具栏上的「图片」：回到最上面" "$P.still() && $P.area().scrollTop === 0 && $P.lit() === 'image'"
 
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 expect "去知识库（检查自己的准备）" "!$S.\$('.prompt-pane')"
@@ -142,7 +142,7 @@ prompts_page "?prompts=60"
 ab eval "$P.press('KeyF', { metaKey: true })" >/dev/null
 expect "⌘F：光标进这一页的搜索框" "!!document.activeElement?.closest('.prompt-find')"
 ab eval "$P.seek('齿轮')" >/dev/null
-expect "搜：留下有这个词的，不分组，大字旁写搜到几条" \
+expect "搜：留下有这个词的，不分组，「图片」后面写搜到几条" \
   "$P.still() && $P.having('齿轮') > 2 && $P.words() === '图片' + $P.having('齿轮') + ' 视频 文字' && !$P.shelves().length \
     && $P.cells().length === $P.having('齿轮') || JSON.stringify([$P.cells().length, $P.having('齿轮'), $P.words()])"
 expect "每张都抬起来，露出写着它的那两行或名字，标黄（防：搜到了，看不出哪儿对上）" \
@@ -187,7 +187,7 @@ prompts_page "?prompts=3" undefined
 expect "只有三张：排成一行、不分组，不比平常的一排高（防：三张图撑成三面墙那么大）" \
   "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 3 \
     && $P.cells().every((one) => $P.box(one).h < 480 && $P.box(one).y === $P.box($P.cells()[0]).y) || JSON.stringify($P.cells().map($P.box))"
-expect "没选整理的模型：大字下面说一声，按钮去选" \
+expect "没选整理的模型：墙上面说一声，按钮去选" \
   "$P.notice().startsWith('未选择整理提示词的模型') && $P.notice().includes('选择模型') || $P.notice()"
 ab eval "$S.\$('.prompt-notice [aria-label=\"不再提示\"]').click()" >/dev/null
 expect "收起来：不再占地方" "$P.notice() === '' && $P.still()"
@@ -228,10 +228,10 @@ ab eval "$G.put(window.__item, { phase: 'done', made: 0, none: '只讲了思路�
 expect "找完发现没有：那一格悄悄拿走，什么都不说（防：自己来的也弹一句「未找到」，用户没点过）" \
   "$P.still() && $P.coming() === null && $P.cells().length === 5 && $P.notice() === '' && !$S.\$('.toast:not([data-leaving])')"
 ab eval "$G.put(window.__item, { phase: 'failed', problem: '模型的回复不符合要求' })" >/dev/null
-expect "没成的：不占墙上的格子，大字下面说一声、能重试" \
+expect "没成的：不占墙上的格子，墙上面说一声、能重试" \
   "$P.notice().startsWith('1 条收藏的提示词整理失败：模型的回复不符合要求') && $P.notice().includes('重试') && $P.cells().length === 5 || $P.notice()"
 ab eval "window.__fakeShell.setOnline(false)" >/dev/null
-expect "后台没开：说连不上，墙照旧摆着；那一行不压着大字（防：小字叠在「视频」上）" \
+expect "后台没开：说连不上，墙照旧摆着；那一行在工具栏下面、墙上面，谁也不压着谁" \
   "$P.still() && $P.notice().includes('无法连接后台') && $P.cells().length === 5 && $P.between('.prompt-kinds', '.app-offline', '.prompt-wall') || $P.notice()"
 ab eval "window.__fakeShell.setOnline(true)" >/dev/null
 expect "又开了：那一行自己没了" "!$S.\$('.app-offline')"
@@ -266,9 +266,9 @@ if section 5 各种宽和很多条; then
 prompts_page "?prompts=60"
 for size in "2082 1229" "1000 760" "820 700" "700 700" "520 600"; do
   ab set viewport ${=size} >/dev/null
-  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽，三个大字在一行（防：窄一点，「文字」掉到第二行）" \
-    "$P.still() && innerWidth === ${size% *} && $P.even() && $P.neat() \
-      && new Set($S.\$\$('.prompt-kinds > button').map((one) => Math.round($P.box(one).y))).size === 1"
+  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽；三个字都在，和右边的按钮不叠着（防：窄一点，搜索框伸到窗口外面）" \
+    "$P.still() && innerWidth === ${size% *} && $P.even() && $P.neat() && $P.barFits() === true \
+      || JSON.stringify([$P.even(), $P.crooked(), $P.barFits()])"
 done
 ab eval "$P.open($P.idOf($P.cells()[0]))" >/dev/null
 expect "很窄时图在上、字在下，都在窗口里" \

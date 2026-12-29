@@ -8,6 +8,12 @@ Object.assign(window.__pp, (() => {
   // —— 墙上：收着的那几格；name 里的几个字认是哪一个
   const sets = () => S.$$('.prompt-wall [data-bundle][data-face]');
   const setOf = (name) => sets().find((one) => one.getAttribute('aria-label').includes(name));
+  // 合集那一格写着的字上下都露全：没有一样比自己的框高，也没伸到那一格外面
+  const wordsWhole = (cell) => {
+    const all = [...cell.querySelectorAll('.prompt-set-words > *')], edge = box(cell.querySelector('.prompt-set-words'));
+    return all.every((one) => one.scrollHeight <= one.clientHeight && box(one).y >= edge.y && box(one).bottom <= edge.bottom)
+      || JSON.stringify([edge.h, ...all.map((one) => [one.scrollHeight, one.clientHeight])]);
+  };
   // 摊开着的几块，从上往下；k 是第几块
   const trays = () => S.$$('.prompt-tray');
   const trayNames = () => trays().map((one) => one.querySelector('h3').textContent).join();
@@ -50,6 +56,14 @@ Object.assign(window.__pp, (() => {
   const row = () => S.$('.prompt-name[data-bundle]');
   const kidNames = () => S.$$('.prompt-names-in .prompt-name').length;
   const picks = () => S.$$('.prompt-read [data-pick]');
+  // 目录里第 n 条（从 0 数）往哪儿指：题目上，或者它右头的「复制」上；这会儿露着「复制」的、写着「已复制」的各是第几条
+  const pickSpot = (n, copy = false) => {
+    const b = box(copy ? picks()[n].nextElementSibling : picks()[n]);
+    return `${Math.round(copy ? b.x + b.w / 2 : b.x + 90)} ${Math.round(b.y + b.h / 2)}`;
+  };
+  const rowsWhere = (test) => picks().filter((one) => test(one.nextElementSibling)).map((one) => one.firstElementChild.textContent).join();
+  const pickReady = () => rowsWhere((copy) => getComputedStyle(copy).opacity === '1');
+  const pickSaid = () => rowsWhere((copy) => copy.textContent === '已复制');
   // 停在合集那一行上：只有它是黑的，右边是目录
   const onRow = () => {
     const on = S.$$('.prompt-name[data-on]'), its = on.length === 1 && on[0] === row();
@@ -67,7 +81,7 @@ Object.assign(window.__pp, (() => {
   // 出处那一行末尾的合集名：点得了的是按钮，废纸篓里的只写着
   const homeName = () => S.$$('.prompt-unfold:not([data-gone]) .prompt-meta .prompt-from, .prompt-read .prompt-meta .prompt-from').at(-1);
   return {
-    sets, setOf, trays, trayNames, kidsOf, trayButton, sits, topSeen, sameWide, addTwin, strip, drop, idAt,
-    bundleRow: row, kidNames, picks, onRow, pointRow, homeName,
+    sets, setOf, wordsWhole, trays, trayNames, kidsOf, trayButton, sits, topSeen, sameWide, addTwin, strip, drop, idAt,
+    bundleRow: row, kidNames, picks, pickSpot, pickReady, pickSaid, onRow, pointRow, homeName,
   };
 })());

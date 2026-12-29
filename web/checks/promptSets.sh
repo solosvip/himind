@@ -1,6 +1,6 @@
 # 网页检查：「提示词」里的合集（browserCheck.sh 拼进来跑，提示词第 07 张；用 browserCheck.sh 的 open_shell、$S）：一条收藏里给了一长串的，收成一格。
 # 1 图片：只占一格，点开在原地摊开、再收起，里面照样展开、换条，两个一起摊开，离开再回来；2 找和改：搜到里面的一条、去它的合集、整个移走再撤销、
-# 废纸篓里的、来了新的、少了一条；3 视频：胶片那一格、里面的排得齐、全没画面的排成几栏；4 文字：指着看目录、点开、点一条、上下键、收起。
+# 废纸篓里的、来了新的、少了一条；3 视频：胶片那一格、里面的排得齐、全没画面的排成几栏；4 文字：指着看目录、目录里直接复制、点开、点一条、上下键、收起。
 # 编的合集每类一个，二十四条（setSamples.ts，?sets=24）。每个 ✓ 后面写着它防什么问题。
 P=window.__pp
 G=window.__fakeShell.prompts
@@ -21,7 +21,7 @@ spread() {
 if section 1 图片; then
 ab set viewport 2082 1229 >/dev/null
 sets_page "?prompts=26&sets=24" image
-expect "给了二十四条的一篇只占一格，写着名字和几条；大字上数的还是提示词（防：一篇把整面墙占满）" \
+expect "给了二十四条的一篇只占一格，写着名字和几条；工具栏上数的还是提示词（防：一篇把整面墙占满）" \
   "$P.sets().length === 1 && $P.sets()[0].textContent === '二十四节气的画：一天一份提示词24条' && $P.cells().every((one) => $P.idOf(one) < 500000) \
     && $P.words() === '图片50 视频24 文字24' && $P.sets()[0].querySelectorAll('img').length > 7 || JSON.stringify([$P.sets()[0].textContent, $P.words()])"
 ab eval "window.__places = $P.places(); window.__top = $P.area().scrollTop" >/dev/null
@@ -61,6 +61,11 @@ expect "换到视频（检查自己的准备）" "$P.still() && !!$S.\$('.prompt
 ab eval "$P.kind('image')" >/dev/null
 expect "换一类再换回来：都收好了" "$P.still() && $P.sets().length === 2 && !$P.trays().length"
 no_page_errors "提示词合集：图片"
+ab set viewport 1000 700 >/dev/null
+sets_page "?prompts=3&sets=24" image
+expect "窗口不大、墙上没几张，合集那一格矮：名字和条数写成一行，上下都露全（防：照两行写，字只露半截）" \
+  "innerWidth === 1000 && $P.box($P.sets()[0]).h < 108 && $P.wordsWhole($P.sets()[0]) === true || $P.wordsWhole($P.sets()[0])"
+no_page_errors "提示词合集：矮的那一格"
 fi
 
 if section 2 找和改; then
@@ -126,9 +131,17 @@ expect "左边一列里只占一行，写着几条" "$P.bundleRow().textContent 
 ab eval "$P.pointRow()" >/dev/null
 expect "指着它，右边是里面的目录：二十四条各叫什么、做什么" \
   "$P.onRow() === true && $P.picks().length === 24 && $P.picks()[17].textContent.includes('霜降那天写的信') || JSON.stringify([$P.onRow(), $P.picks().length])"
-ab eval "window.__y = Math.round($P.box($P.bundleRow()).y); $P.bundleRow().click()" >/dev/null
+at=$(ab eval "$P.pickSpot(2)"); at=${at//\"/}
+ab mouse move ${=at} >/dev/null
+expect "指着目录里的一条：右头出「复制」，别的几条没有" "$P.pickReady() === '3' || $P.pickReady()"
+at=$(ab eval "$P.pickSpot(2, true)"); at=${at//\"/}
+ab mouse move ${=at} >/dev/null; ab mouse down >/dev/null; ab mouse up >/dev/null
+expect "点它：复制的是这一条的全文，写着已复制；还看着目录，合集没摊开（防：要先点进去，才复制得了）" \
+  "$S.sentLast('copy')?.text === $P.list().find((one) => one.id === $P.idAt('text', 2)).text && $P.pickSaid() === '3' && $P.onRow() === true && !$P.kidNames() \
+    || JSON.stringify([$S.sentLast('copy'), $P.pickSaid(), $P.onRow()])"
+ab eval "window.__sent = $S.sentLast('copy'); window.__y = Math.round($P.box($P.bundleRow()).y); $P.bundleRow().click()" >/dev/null
 expect "点它：在它下面摊开，它自己不动；不当成复制（防：点开合集，剪贴板里的字没了）" \
-  "$P.still() && $P.kidNames() === 24 && Math.round($P.box($P.bundleRow()).y) === window.__y && !$S.sentLast('copy') \
+  "$P.still() && $P.kidNames() === 24 && Math.round($P.box($P.bundleRow()).y) === window.__y && $S.sentLast('copy') === window.__sent \
     || JSON.stringify([$P.kidNames(), window.__y])"
 ab eval "$P.picks()[17].click()" >/dev/null
 expect "点目录里的第十八条：读它，左边滚到看得见" "$P.still() && $P.reading() === '霜降那天写的信' && $P.shown() === true || JSON.stringify([$P.reading(), $P.shown()])"

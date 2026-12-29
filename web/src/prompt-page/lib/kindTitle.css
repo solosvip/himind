@@ -1,0 +1,43 @@
+/* 工具栏上的三个字：和别的页的标题一样大，头一个贴着内容的左线；一个个都往外多让一圈，好点 */
+.tb-h:has(> .prompt-kinds) { display: flex; align-items: baseline; overflow: visible; }
+.prompt-kinds { display: flex; flex: none; gap: var(--sp-4); margin-left: calc(-1 * var(--sp-8)); }
+.prompt-kinds > button {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-6);
+  padding: var(--sp-8);
+  border: 0;
+  border-radius: var(--r-row);
+  background: none;
+  font: inherit;
+  color: var(--c-icon);
+  white-space: nowrap;
+  cursor: default;
+  transition: color var(--dur-fast);
+}
+.prompt-kinds > button:is(:hover, [aria-selected='true']) { color: var(--c-text); }
+.prompt-kinds > button > span { font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+
+/* 滚到哪一组：前面一条细线隔开，不和条数连成一串 */
+.prompt-where {
+  min-width: 0;
+  overflow: hidden;
+  margin-left: var(--sp-8);
+  padding-left: var(--sp-16);
+  box-shadow: var(--sh-line-left);
+  font: var(--type-ui);
+  color: var(--c-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: prompt-in var(--dur-control);
+}
+.prompt-where:empty { display: none; }
+
+/* 窄了先不写滚到哪一组，再不写条数，三个字总在 */
+@container promptbar (max-width: 720px) {
+  .prompt-where { display: none; }
+}
+@container promptbar (max-width: 540px) {
+  .prompt-kinds { gap: 0; }
+  .prompt-kinds > button > span { display: none; }
+}

@@ -1,14 +1,16 @@
-/* 合集的目录：号码、题目，下面一行它做什么。号码对着上面的字的左线，题目另起一条线；指着的那条垫一块浅底，左右各伸出一点 */
+/* 合集的目录：号码、题目，下面一行它做什么。号码对着上面的字的左线，题目另起一条线；指着的那条垫一块浅底，左右各伸出一点，右头出「复制」 */
 .prompt-read > .prompt-box:has(> .prompt-list) { margin-left: calc(-1 * var(--sp-12)); padding-left: var(--sp-12); }
 .prompt-list { margin: 0; padding: 0; list-style: none; }
-.prompt-list button {
+.prompt-list > li { position: relative; margin: 0 calc(-1 * var(--sp-12)); border-radius: var(--r-row); }
+.prompt-list > li:is(:hover, :has(:focus-visible)) { background: var(--c-hover); }
+/* 右边一直给「复制」留着地方：指着的时候字不挪 */
+.prompt-list [data-pick] {
   display: grid;
   grid-template-columns: var(--sp-32) minmax(0, 1fr);
-  width: calc(100% + 2 * var(--sp-12));
-  margin: 0 calc(-1 * var(--sp-12));
-  padding: var(--sp-8) var(--sp-12);
+  width: 100%;
+  padding: var(--sp-8) calc(var(--prompt-list-copy) + var(--sp-24)) var(--sp-8) var(--sp-12);
   border: 0;
-  border-radius: var(--r-row);
+  border-radius: inherit;
   background: none;
   font: var(--type-body-tight);
   color: var(--c-text);
@@ -17,6 +19,24 @@
 }
 .prompt-list i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--c-text-3); }
 .prompt-list b { font: var(--type-body-strong); }
-.prompt-list button > span { grid-column: 2; color: var(--c-text-2); }
-.prompt-list button:hover { background: var(--c-hover); }
-.prompt-list button:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: calc(-1 * var(--focus-w)); }
+.prompt-list [data-pick] > span { grid-column: 2; color: var(--c-text-2); }
+.prompt-list [data-pick]:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: calc(-1 * var(--focus-w)); }
+
+/* 照「已复制」那么宽定死，换字时不动 */
+.prompt-list-copy.button {
+  position: absolute;
+  top: calc(50% - var(--h-btn-sm) / 2);
+  right: var(--sp-12);
+  width: var(--prompt-list-copy);
+  padding: 0;
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+.prompt-list > li:is(:hover, :has(:focus-visible), [data-said]) > .prompt-list-copy { opacity: 1; }
+.prompt-list-copy > .prompt-copied { color: var(--c-icon); }
+.prompt-list > li[data-said] .prompt-copied { color: inherit; }
+/* 很窄的时候只留图标 */
+.prompts-page[data-size='tiny'] .prompt-list { --prompt-list-copy: var(--h-row-btn); }
+.prompts-page[data-size='tiny'] .prompt-list [data-pick] { padding-right: calc(var(--prompt-list-copy) + var(--sp-12)); }
+.prompts-page[data-size='tiny'] .prompt-list-copy { right: var(--sp-6); }
+.prompts-page[data-size='tiny'] .prompt-list-copy > span:last-child { display: none; }

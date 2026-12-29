@@ -73,7 +73,8 @@ compare_scene() {
   fi
   if [[ $said == 没变 ]]; then rm -rf -- $dir
   elif [[ $said == 变了 ]]; then ab screenshot ${full:+--full} $dir/这次.png >/dev/null; fi
-  printf '%s\n%s\n%.1f\n%s\n' $said "$how" $(( EPOCHREALTIME - from )) "$main_from" >$work/截图/结果/$1.写着
+  # 等的那几句有折行的，写成一行：下面一行一样地读
+  printf '%s\n%s\n%.1f\n%s\n' $said "${how//$'\n'/ }" $(( EPOCHREALTIME - from )) "$main_from" >$work/截图/结果/$1.写着
   mv $work/截图/结果/$1.写着 $work/截图/结果/$1
 }
 # 一路：单开一个浏览器，领一页比一页；完了、出错了都关掉它

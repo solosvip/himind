@@ -62,6 +62,11 @@
 .prompt-set-words[data-small] { justify-content: center; padding-block: 0; }
 .prompt-set-words[data-small] > b { display: block; text-overflow: ellipsis; white-space: nowrap; }
 .prompt-set-words[data-small] em { font: inherit; color: inherit; }
+/* 更矮的写不下两行：名字后面跟着几条，不写「条」字 */
+.prompt-set-words[data-small='line'] { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sp-6); }
+.prompt-set-words[data-small='line'] > b { min-width: 0; }
+.prompt-set-words[data-small='line'] > span { flex: none; }
+.prompt-set-words[data-small='line'] em + span { display: none; }
 .prompt-set-words > span { display: flex; align-items: baseline; gap: var(--sp-4); font: var(--type-ui); color: var(--c-text-2); }
 .prompt-set-words em { font: var(--type-title); font-variant-numeric: tabular-nums; color: var(--c-text); }
 .prompt-set-words .icon { align-self: center; margin-left: auto; color: var(--c-icon); }

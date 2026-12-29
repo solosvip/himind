@@ -1,4 +1,4 @@
-/* 废纸篓里的那一句：和大字、墙的左边对齐，「清空」挨着它，不甩到最右边 */
+/* 废纸篓里的那一句：和墙的左边对齐，「清空」挨着它，不甩到最右边 */
 .prompt-bin { display: flex; align-items: center; gap: var(--sp-12); margin-bottom: var(--sp-24); font: var(--type-ui); color: var(--c-text-2); }
 .prompt-bin > span { min-width: 0; text-wrap: balance; }
 .prompt-bin > .button { flex: none; }

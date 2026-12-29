@@ -68,7 +68,7 @@
 }
 
 /* ===== 提示词那一页 =====
-   写在大字和墙之间，和那一页自己的提示（pageNotice.css）一个位置、一个样子 */
+   写在墙上面，和那一页自己的提示（pageNotice.css）一个位置、一个样子 */
 .prompt-line > .app-offline {
   display: flex;
   align-items: center;

@@ -46,7 +46,7 @@ Object.assign(window.__pp, (() => {
   const naming = () => S.$('.sb-scope .sb-edit');
   const rowTop = (label) => Math.round(box(scope(label)).y);
 
-  // —— 废纸篓：里面是哪几条、大字下面那一句、这一页上写着 label 的按钮、弹出来问的
+  // —— 废纸篓：里面是哪几条、墙上面那一句、这一页上写着 label 的按钮、弹出来问的
   const binned = () => P.list().filter((each) => each.trashed).map((each) => each.id).join();
   const toBin = (some) => {
     const ids = some.map((each) => each.id), trashed = new Date().toISOString();

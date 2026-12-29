@@ -36,7 +36,7 @@ main_web=$work/main/web
 mkdir -p $work/main
 git -C $repo archive $base web | tar -x -C $work/main
 if cmp -s $main_web/package-lock.json $web/package-lock.json; then
-  ln -s $web/node_modules $main_web/node_modules
+  ln -sfn $web/node_modules $main_web/node_modules
 else
   # 不来数据的 20 秒就重试（npm 自己要等 5 分钟）
   (cd $main_web && npm ci --silent --no-audit --no-fund --fetch-timeout=20000 --fetch-retries=3)
@@ -50,11 +50,12 @@ if [[ -z $only_keep ]] && diff -rq $web/dist $main_web/dist >/dev/null 2>&1; the
 fi
 spent_on 打包主线
 mkdir -p $site/main
-ln -s $main_web/dist $site/main/web
-ln -s $repo/新原型 $site/main/新原型
+# 第一回没过又从头跑的，这几个链接上一回已经建过：换掉，不当成错
+ln -sfn $main_web/dist $site/main/web
+ln -sfn $repo/新原型 $site/main/新原型
 # 公众号的假原版也是两边同一份（main 那一边原来没摆，公众号那一页在 main 上搭不起来，凡是网页有改动都报它变了）；
 # 假原版里框里那一段写的是相对地址，两边各用各的 page-frame.js
-ln -s $web/checks/pages $site/main/pages
+ln -sfn $web/checks/pages $site/main/pages
 
 # —— 比哪几页：名字｜窗口宽x高｜打开哪一页｜先等到什么样｜然后做什么｜再等到什么样
 # 「然后做什么」用 ;; 隔开一步一步做：写成 mouse x,y 的是把鼠标挪到那里，别的是页面里跑的一句。
@@ -147,7 +148,9 @@ film_open='fetch(new URL("../pages/film-still.webm", location.href)).then((r) =>
   document.querySelector(".prompt-films [data-face]").click();
   const from = Date.now(), stop = () => {
     const v = document.querySelector(".prompt-unfold video"), t = document.querySelector(".prompt-track");
-    if (!(v && v.src.startsWith("blob:") && v.readyState > 1)) return Date.now() - from < 15000 && setTimeout(stop, 50);
+    // 等它自己放起来了再停：机器慢的时候早一步停，它随后才知道能放了，又接着往下放
+    const going = v?.src.startsWith("blob:") && !v.paused && document.querySelector(".prompt-screen").dataset.phase === "ready";
+    if (!going) return Date.now() - from < 15000 && setTimeout(stop, 50);
     const key = (name) => t.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
     // 画出来的是第几秒那一帧：跳到了，画面还会停在前一帧一小会儿
     const drawn = (_, { mediaTime }) => { window.__drawn = mediaTime; v.requestVideoFrameCallback(drawn); };

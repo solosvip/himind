@@ -32,7 +32,7 @@ test('去一条：筛的全放开，等墙画好了展开它', () => {
   expect(narrowed(view.get(), 'image')).toBe(false);
 });
 
-test('废纸篓：进去从头看、搜的筛的放开；点大字在里面换类，点侧栏的一类、去一条就出来', () => {
+test('废纸篓：进去从头看、搜的筛的放开；点工具栏上的三个字在里面换类，点侧栏的一类、去一条就出来', () => {
   const view = createView();
   view.narrow({ q: '雨夜', starred: true });
   view.set({ open: 7, at: 12 });
