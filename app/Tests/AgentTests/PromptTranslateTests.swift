@@ -248,6 +248,12 @@ import Testing
         #expect(!page.contains("## 译文"))
     }
 
+    @Test("整条都是参数，没有要翻的：不去问模型，照实说（防：说成模型没翻，叫人白换一个模型）") func bare() async throws {
+        let interpreter = Self.interpreter(), bare = PromptTranslation("--ar 16:9 --style raw --v 7", slots: [], segments: [])
+        let refused = await #expect(throws: Rejection.self) { try await bare.run(with: interpreter) }
+        #expect(refused?.message == "这条提示词没有需要翻译的文字" && interpreter.asked.isEmpty)
+    }
+
     @Test("试翻：和点「中文」问的一样，翻成什么、说了什么都回，什么都不存；没翻成的写原因。位置写错的、标了「不给其他 AI 看」的不收") func trial() async throws {
         let interpreter = Self.interpreter()
         let (agent, _, item) = try await Self.start(interpreter)

@@ -27,7 +27,7 @@ extension PromptAPI.Chinese {
 extension PromptFinding {
     /// 作者自己给的中文；原文就是中文的、他给的是别的外文的没有
     var chinese: PromptAPI.Chinese? {
-        guard let translation, ChineseText.isChinese(translation), !ChineseText.isChinese(text) else { return nil }
+        guard let translation, ChineseText.isChinese(translation), PromptSheet.isForeign(text) else { return nil }
         return .init(written: translation, slots: slots, segments: segments)
     }
 }

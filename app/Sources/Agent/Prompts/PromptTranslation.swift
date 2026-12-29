@@ -35,6 +35,8 @@ final class PromptTranslation: Sendable {
 
     /// 翻完接成整条中文。没问通的翻好的几截还在，再叫一回只翻剩下的
     func run(with asker: any AIAsker) async throws -> PromptAPI.Chinese {
+        // 整条都是参数、代号的
+        guard !sheet.pieces.isEmpty else { throw Rejection(status: 409, message: "这条提示词没有需要翻译的文字") }
         let rest = left
         switch await Self.translator.translate(rest, with: asker, resumed: rest.count < sheet.pieces.count, done: { self.keep([$0.id: $1]) }) {
         case .failure(let failure): throw Rejection(status: 502, message: failure.message)

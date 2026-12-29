@@ -60,6 +60,14 @@ struct PromptSheet: Sendable {
         }
     }
 
+    /// 原文是不是外文，能不能看中文。比平常认中文宽一些：行尾那串参数里的词不算字（「一只猫 --ar 16:9 --v 7」），中文里夹一两句日文台词的照样是中文。
+    /// 名单一次要认几百条：长的只看开头，汉字没有词多的才去掉参数再数一遍
+    static func isForeign(_ text: String) -> Bool {
+        let head = text.unicodeScalars.prefix(2000), all = ChineseText.tally(head)
+        guard all.han > 0, all.kana * 4 < all.han else { return true }
+        return all.han <= all.words && !ChineseText.isChinese(withoutParameters(String(String.UnicodeScalarView(head))))
+    }
+
     private var chunks: [Chunk] { parts.compactMap { if case .sent(let chunk) = $0 { chunk } else { nil } } }
     /// 要交给模型的几截；一截都没有的是用不着翻
     var pieces: [Translator.Piece] { chunks.map(\.piece) }
@@ -75,6 +83,12 @@ struct PromptSheet: Sendable {
         "css", "scss", "less", "html", "vue", "svelte", "jsx", "tsx", "js", "javascript", "ts", "typescript", "py", "python", "swift", "java", "kotlin", "go",
         "rust", "c", "cpp", "c++", "cs", "csharp", "php", "rb", "ruby", "sql", "sh", "bash", "zsh", "shell", "glsl", "lua", "diff",
     ]
+
+    private static func withoutParameters(_ text: String) -> String {
+        var units = Array(text.utf16)
+        for one in matches(parameters, in: text).reversed() { units.removeSubrange(one[0]) }
+        return String(decoding: units, as: UTF16.self)
+    }
 
     /// 代码框里照抄的：写明是哪种代码的整块；别的框里装的常常就是提示词，只有头尾那两行
     private static func code(_ text: String) -> [Range<Int>] {

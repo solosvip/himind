@@ -36,6 +36,13 @@ import Testing
         chinese.slots.map { "\($0.of) \(part(chinese.text, $0.at, $0.length))" }
     }
 
+    @Test("行尾跟着一长串参数的、夹着日文台词的中文不算外文（防：中文的也出「原文 | 中文」）；日文写的、英文里夹几个汉字的算") func foreign() {
+        #expect(!PromptSheet.isForeign("窗台上一只打盹的橘猫 --ar 16:9 --style raw --v 7 --no blur, text, watermark, logo, frame, extra paws"))
+        #expect(!PromptSheet.isForeign("夜里的渔港，老人推着一车热汤沿石阶往下走，回头笑着用日语喊：「いらっしゃい」。镜头慢慢推近，雾气漫过灯笼。"))
+        #expect(PromptSheet.isForeign("港の朝、霧の中を小さな紙の船がゆっくり進む。"))
+        #expect(PromptSheet.isForeign("A paper boat in a harbor, a wooden sign reads 早安, soft morning light"))
+    }
+
     @Test("空一行的地方、时间段的头尾切开；接回来段和段中间照原样，时间段一段对一段；前面有表情的位置也数得准") func beats() throws {
         let first = "0-3s: The camera glides beside the boat 🚤.", second = "3-6s: A paper whale rises and lifts it."
         let text = "A paper boat 🌊 drifts down a narrow canal at dawn.\n\n\(first)\n- \(second)\n\nSoft morning light, no text."

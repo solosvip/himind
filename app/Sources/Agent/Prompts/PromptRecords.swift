@@ -91,7 +91,7 @@ struct PromptRecords {
             let segments: [PromptAPI.Segment] = Self.decoded(row[10]), edited: [Part] = Self.decoded(row[22]), chinese = Self.chinese(row[24])
             return PromptAPI.Prompt(
                 id: id, kind: kind, category: category, filed: edited.contains(.category) ? true : nil,
-                title: row[3].text ?? "", line: row[4].text, text: text, foreign: ChineseText.isChinese(text.unicodeScalars.prefix(2000)) ? nil : true,
+                title: row[3].text ?? "", line: row[4].text, text: text, foreign: PromptSheet.isForeign(text) ? true : nil,
                 chinese: chinese, translation: row[6].text == chinese?.text ? nil : row[6].text, model: row[7].text,
                 references: Int(row[8].integer ?? 0), slots: Self.decoded(row[9]), segments: segments,
                 media: (pictures[id] ?? []).enumerated().map { $1.shown(of: id, at: $0 + 1, segments) },
