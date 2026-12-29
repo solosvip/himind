@@ -66,7 +66,7 @@ struct ChatGPTAsker: AIAsker {
         request.httpBody = try? body(model: model, effort: effort, messages: messages).encoded()
         let host = url.host ?? endpoints.api
         do {
-            let (bytes, response) = try await session.bytes(for: request)
+            let (bytes, response) = try await AIClient.connecting { try await session.bytes(for: request) }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard status == 200 else {
                 var data = Data()

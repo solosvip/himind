@@ -60,7 +60,7 @@ struct ChatGPTTokens: Sendable {
         request.httpBody = Data(Self.formEncoded(form).utf8)
         let data: Data, response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await AIClient.connecting { try await session.data(for: request) }
         } catch let error as URLError {
             return .failure(Failure(error: nil, said: AIClient.reason(error, host: url.host ?? endpoints.issuer)))
         } catch {
