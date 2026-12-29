@@ -54,6 +54,7 @@ struct AgentService: Sendable {
     let introWriter: IntroWriter
     /// 把收藏里的提示词圈出来（提示词第 01 张）
     let promptGatherer: PromptGatherer
+    let promptTranslator: PromptTranslator
     /// 把已有的 GitHub 项目重新整理一遍（GitHub这条线第 16 张）
     let reworker: Reworker
     let coverPainter: CoverPainter
@@ -219,6 +220,7 @@ struct AgentService: Sendable {
         // AI 给 GitHub 项目写中文介绍（GitHub这条线第 08 张）；换了模型、标签表以后全部重新整理（第 16 张）
         let introWriter = IntroWriter(library: library, models: ai, pace: introPace), reworker = Reworker(library: library, models: ai, pace: introPace)
         let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, pace: promptPace)
+        let promptTranslator = PromptTranslator(library: library, models: ai)
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
         let coverPainter = CoverPainter(library: library, models: ai, fetcher: downloads.fetcher, desk: coverDesk, pace: coverPace)
@@ -282,7 +284,8 @@ struct AgentService: Sendable {
             let homeDesk = ProjectHomeDesk(library: library)
             let homeRoutes = ProjectHomeRoutes(desk: homeDesk, library: library), tagRoutes = TagRoutes(desk: homeDesk, library: library)
             let coverRoutes = CoverRoutes(desk: coverDesk, painter: coverPainter, library: library)
-            let promptRoutes = PromptRoutes(gatherer: promptGatherer, trial: PromptTrial(library: library, models: ai), library: library)
+            let promptRoutes = PromptRoutes(gatherer: promptGatherer, translator: promptTranslator, trial: PromptTrial(library: library, models: ai),
+                                            library: library)
             let backfill = BackfillRoutes(library: library, slow: slow, downloads: downloads, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
             let media = MediaRoutes(library: library, downloads: downloads, slow: slow, storage: storage, converter: videoConverter)
@@ -433,7 +436,8 @@ struct AgentService: Sendable {
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter, promptGatherer: promptGatherer,
-                            reworker: reworker, coverPainter: coverPainter, shotFinder: shotFinder, localQueue: localQueue, port: server.port,
+                            promptTranslator: promptTranslator, reworker: reworker, coverPainter: coverPainter, shotFinder: shotFinder,
+                            localQueue: localQueue, port: server.port,
                             pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
@@ -448,7 +452,7 @@ struct AgentService: Sendable {
         oldCovers.cancel()
         return Task { [inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
                 transcriber, semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
-                introWriter, promptGatherer, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
+                introWriter, promptGatherer, promptTranslator, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -474,6 +478,7 @@ struct AgentService: Sendable {
             await settler.stop()
             await introWriter.stop()
             await promptGatherer.stop()
+            await promptTranslator.stop()
             await reworker.stop()
             await coverPainter.stop()
             await shotFinder.stop()

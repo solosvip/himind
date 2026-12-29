@@ -83,15 +83,16 @@ struct PromptRecords {
         let pictures = try mediaByPrompt(ids)
         return try database.rows("""
             SELECT id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, source, author, handle, url,
-              published_at, made_at, starred_at IS NOT NULL, trashed_at, edited, collection
+              published_at, made_at, starred_at IS NOT NULL, trashed_at, edited, collection, chinese
             FROM prompts \(Self.only("id", ids)) ORDER BY made_at DESC, item_id DESC, position, id
             """, Self.bound(ids)).compactMap { row in
             guard let id = row[0].integer, let kind = row[1].text.flatMap(PromptAPI.Kind.init), let category = row[2].integer, let text = row[5].text,
                   let folder = row[12].text, let made = row[19].text.flatMap(CoreDatabase.date(from:)) else { return nil }
-            let segments: [PromptAPI.Segment] = Self.decoded(row[10]), edited: [Part] = Self.decoded(row[22])
+            let segments: [PromptAPI.Segment] = Self.decoded(row[10]), edited: [Part] = Self.decoded(row[22]), chinese = Self.chinese(row[24])
             return PromptAPI.Prompt(
                 id: id, kind: kind, category: category, filed: edited.contains(.category) ? true : nil,
-                title: row[3].text ?? "", line: row[4].text, text: text, translation: row[6].text, model: row[7].text,
+                title: row[3].text ?? "", line: row[4].text, text: text, foreign: ChineseText.isChinese(text.unicodeScalars.prefix(2000)) ? nil : true,
+                chinese: chinese, translation: row[6].text == chinese?.text ? nil : row[6].text, model: row[7].text,
                 references: Int(row[8].integer ?? 0), slots: Self.decoded(row[9]), segments: segments,
                 media: (pictures[id] ?? []).enumerated().map { $1.shown(of: id, at: $0 + 1, segments) },
                 item: row[13].integer, source: row[14].text ?? "", author: row[15].text ?? "", handle: row[16].text, url: row[17].text ?? "",
@@ -159,10 +160,11 @@ struct PromptRecords {
             .text(try Self.encoded(one.segments)), .optional(one.heard?.rawValue), .text(folder), .integer(item), .integer(Int64(entry.position)),
             .text(origin.source), .text(origin.sourceId), .text(origin.author), .optional(origin.handle), .text(origin.url),
             .optional(origin.published.map(CoreDatabase.timestamp)), .text(CoreDatabase.timestamp(time)), .text(model),
+            .optional(try one.chinese.map(Self.encoded)),
         ]
         try database.execute("""
             INSERT INTO prompts (kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, position, source,
-              source_id, author, handle, url, published_at, made_at, made_by)
+              source_id, author, handle, url, published_at, made_at, made_by, chinese)
             VALUES (\(Array(repeating: "?", count: values.count).joined(separator: ", ")))
             """, values)
         let id = try database.rows("SELECT last_insert_rowid()")[0][0].integer ?? 0
@@ -175,11 +177,11 @@ struct PromptRecords {
         let one = entry.finding
         try database.execute("""
             UPDATE prompts SET translation = COALESCE(?1, CASE WHEN text = ?2 THEN translation END), text = ?2, line = ?3, model = ?4, refs = ?5, slots = ?6,
-              segments = ?7, heard = ?8, position = ?9, made_by = ?10
-            WHERE id = ?11
+              segments = ?7, heard = ?8, position = ?9, made_by = ?10, chinese = ?11
+            WHERE id = ?12
             """, [.optional(one.translation), .text(one.text), .optional(one.line), .optional(one.model), .integer(Int64(one.references)),
                   .text(try Self.encoded(one.slots)), .text(try Self.encoded(one.segments)), .optional(one.heard?.rawValue), .integer(Int64(entry.position)),
-                  .text(model), .integer(row.id)])
+                  .text(model), .optional(try (one.chinese ?? chinese(kept: row, for: one)).map(Self.encoded)), .integer(row.id)])
         if !row.edited.contains(.title) { try database.execute("UPDATE prompts SET title = ? WHERE id = ?", [.text(one.title), .integer(row.id)]) }
         if !row.edited.contains(.category) {
             try database.execute("UPDATE prompts SET kind = ?, category_id = ? WHERE id = ?",
@@ -192,6 +194,19 @@ struct PromptRecords {
             kept.role = one.role
             return kept
         }, of: row.id)
+    }
+
+    /// 翻好的那份中文还能不能用：字没变的能；这回标的可替换处、时间段不一样的，在中文里重新对一遍
+    private func chinese(kept row: Row, for one: PromptFinding) throws -> PromptAPI.Chinese? {
+        guard row.text == one.text, let had = try database.rows("SELECT chinese, slots, segments FROM prompts WHERE id = ?", [.integer(row.id)]).first,
+              let chinese = Self.chinese(had[0]) else { return nil }
+        let same = Self.decoded(had[1]) == one.slots && Self.decoded(had[2]) == one.segments
+        return same ? chinese : .init(written: chinese.text, slots: one.slots, segments: one.segments)
+    }
+
+    /// 翻好了
+    func setChinese(_ chinese: PromptAPI.Chinese, of id: Int64) throws {
+        try database.execute("UPDATE prompts SET chinese = ? WHERE id = ?", [.text(try Self.encoded(chinese)), .integer(id)])
     }
 
     func remove(_ id: Int64) throws { try database.execute("DELETE FROM prompts WHERE id = ?", [.integer(id)]) }
@@ -296,6 +311,10 @@ struct PromptRecords {
     // MARK: - JSON
 
     static func encoded<Value: Encodable>(_ value: Value) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
+
+    private static func chinese(_ value: SQLite.Value) -> PromptAPI.Chinese? {
+        value.text.flatMap { try? JSONDecoder().decode(PromptAPI.Chinese.self, from: Data($0.utf8)) }
+    }
 
     private static func decoded<Value: Decodable>(_ value: SQLite.Value) -> [Value] {
         value.text.flatMap { try? JSONDecoder().decode([Value].self, from: Data($0.utf8)) } ?? []

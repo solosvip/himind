@@ -1690,6 +1690,19 @@
       "path": "/v1/prompts/categories/delete",
       "body": "{\"id\":4}"
     },
+    "translatePrompt": {
+      "type": "request",
+      "id": 1034,
+      "method": "POST",
+      "path": "/v1/prompts/translate",
+      "body": "{\"id\":6}"
+    },
+    "requestPromptTranslating": {
+      "type": "request",
+      "id": 1035,
+      "method": "GET",
+      "path": "/v1/prompts/translate?id=6"
+    },
     "revealPrompt": {
       "type": "reveal",
       "id": 1033,
@@ -3712,6 +3725,7 @@
     "phase": "waiting",
     "problem": "模型繁忙，稍后自动继续"
   },
+  "promptTranslating": { "percent": 35 },
   "prompts": {
     "categories": [
       { "id": 4, "kind": "image", "name": "插画" },
@@ -3799,6 +3813,36 @@
         "heard": "picture",
         "folder": "2026-11-10 漂在木桌上的纸船",
         "trashed": "2026-11-12T01:00:00Z"
+      },
+      {
+        "id": 6,
+        "kind": "video",
+        "category": 12,
+        "title": "纸船穿过石桥",
+        "text": "0-3s: A [BOAT] drifts\n3-6s: under a bridge",
+        "foreign": true,
+        "chinese": {
+          "text": "0–3 秒：一只[船]漂着\n3–6 秒：穿过桥下",
+          "slots": [{ "at": 8, "length": 3, "of": 0 }],
+          "segments": [
+            { "start": 0, "end": 3, "at": 0, "length": 13 },
+            { "start": 3, "end": 6, "at": 14, "length": 10 }
+          ]
+        },
+        "references": 0,
+        "slots": [{ "at": 8, "length": 6 }],
+        "segments": [
+          { "start": 0, "end": 3, "at": 0, "length": 21 },
+          { "start": 3, "end": 6, "at": 22, "length": 20 }
+        ],
+        "media": [],
+        "source": "x",
+        "author": "编的画师",
+        "handle": "tester",
+        "url": "https://x.com/tester/status/102",
+        "saved": "2026-11-10T01:00:00Z",
+        "starred": false,
+        "folder": "2026-11-10 纸船穿过石桥"
       }
     ],
     "coming": [

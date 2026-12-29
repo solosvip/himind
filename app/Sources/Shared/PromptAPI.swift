@@ -20,6 +20,10 @@ public enum PromptAPI {
     public static let renameCategory = "/v1/prompts/categories/rename"
     /// POST 删掉一个分类，里面的归到「其他」：正文 Pick（分类的编号），回 Undoable<MarkAPI.Marked>（挪过去的那几条）。「其他」删不掉，409
     public static let removeCategory = "/v1/prompts/categories/delete"
+    /// POST 把一条外文的翻成中文：正文 Pick，翻好、存好了才回 MarkAPI.Marked（已经有中文的 changed 是空的）。用「外文翻译」选的模型，
+    /// 没选 428；没有这一条 404，本来就是中文、翻到一半原文换了 409，模型那边没成 502（翻好的几段留着，再点只翻剩下的）。
+    /// GET ?id= 翻到几成，回 Translating；没在翻的 404
+    public static let translate = "/v1/prompts/translate"
     /// GET ?id= 这条提示词的 提示词.md 在哪，回 Place：外框在访达中选中它
     public static let place = "/v1/prompts/place"
     /// POST 没整理成的收藏都从头再来，停住的接着做，回 MarkAPI.Marked（哪几条收藏）
@@ -33,7 +37,7 @@ public enum PromptAPI {
     public static let paths: Set<String> = forwarded.union([place, trial])
     /// 窗口用得到的，外框转给后台
     public static let forwarded: Set<String> = [
-        prompts, star, edit, trash, purge, addCategory, renameCategory, removeCategory, retry, gather, gathering,
+        prompts, star, edit, trash, purge, addCategory, renameCategory, removeCategory, retry, gather, gathering, translate,
     ]
     /// 题目最多几个字：墙上写不下更长的
     public static let maxTitle = 60
@@ -107,7 +111,11 @@ public enum PromptAPI {
         public var line: String?
         /// 原文，一字不改
         public var text: String
-        /// 作者自己给的另一种文字的那份；没给的不写
+        /// 原文不是中文：能看中文；是中文的不写
+        public var foreign: Bool?
+        /// 中文的那份：作者自己给的，或者翻好的；还没有的不写
+        public var chinese: Chinese?
+        /// 作者自己给的另一种文字的那份；没给的、给的就是中文那份的不写
         public var translation: String?
         /// 原文写明的模型；没写明的不写
         public var model: String?
@@ -137,9 +145,10 @@ public enum PromptAPI {
         /// 什么时候移到废纸篓的；不在里面的不写
         public var trashed: Date?
 
-        public init(id: Int64, kind: Kind, category: Int64, filed: Bool? = nil, title: String, line: String? = nil, text: String, translation: String? = nil,
-                    model: String? = nil, references: Int = 0, slots: [Span] = [], segments: [Segment] = [], media: [Medium] = [], item: Int64? = nil,
-                    source: String, author: String, handle: String? = nil, url: String, published: Date? = nil, saved: Date, starred: Bool = false,
+        public init(id: Int64, kind: Kind, category: Int64, filed: Bool? = nil, title: String, line: String? = nil, text: String,
+                    foreign: Bool? = nil, chinese: Chinese? = nil, translation: String? = nil, model: String? = nil,
+                    references: Int = 0, slots: [Span] = [], segments: [Segment] = [], media: [Medium] = [], item: Int64? = nil, source: String,
+                    author: String, handle: String? = nil, url: String, published: Date? = nil, saved: Date, starred: Bool = false,
                     heard: Heard? = nil, folder: String, collection: String? = nil, trashed: Date? = nil) {
             self.id = id
             self.kind = kind
@@ -148,6 +157,8 @@ public enum PromptAPI {
             self.title = title
             self.line = line
             self.text = text
+            self.foreign = foreign
+            self.chinese = chinese
             self.translation = translation
             self.model = model
             self.references = references
@@ -193,6 +204,33 @@ public enum PromptAPI {
             self.end = end
             self.at = at
             self.length = length
+        }
+    }
+
+    /// 中文的那份：字，和原文里那几处可替换的、那几段时间在这份字里是哪里。对不上的不写在里面
+    public struct Chinese: Codable, Sendable, Equatable {
+        /// of 是原文里的第几处（从 0 数）；一处在中文里说了两遍的，两处都是它
+        public struct Slot: Codable, Sendable, Equatable {
+            public var at: Int
+            public var length: Int
+            public var of: Int
+
+            public init(at: Int, length: Int, of: Int) {
+                self.at = at
+                self.length = length
+                self.of = of
+            }
+        }
+
+        public var text: String
+        public var slots: [Slot]
+        /// 和原文一样多、秒数一样；一段都没有的是对不上
+        public var segments: [Segment]
+
+        public init(text: String, slots: [Slot] = [], segments: [Segment] = []) {
+            self.text = text
+            self.slots = slots
+            self.segments = segments
         }
     }
 
@@ -317,6 +355,13 @@ public enum PromptAPI {
             self.id = id
             self.name = name
         }
+    }
+
+    /// 翻到几成：0～100
+    public struct Translating: Codable, Sendable, Equatable {
+        public var percent: Int
+
+        public init(percent: Int) { self.percent = percent }
     }
 
     public struct Place: Codable, Sendable, Equatable {

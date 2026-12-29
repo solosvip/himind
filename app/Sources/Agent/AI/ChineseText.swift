@@ -5,11 +5,21 @@ import Foundation
 // 汉字比别的文字的词多、又没有日文假名的算中文：英文这类按词数（连着的一串字母算一个词，不按字母数，免得「用 Swift 写的 API」
 // 这种夹几个英文词的中文被判成外文）；数字、标点、空白、表情不算。日文汉字多但有假名，算外文。
 enum ChineseText {
-    static func isChinese(_ text: String) -> Bool {
+    static func isChinese(_ text: String) -> Bool { isChinese(text.unicodeScalars) }
+
+    /// 只看一截的（提示词的名单一次几百条，长的只看开头）
+    static func isChinese(_ scalars: some Sequence<Unicode.Scalar>) -> Bool {
         var han = 0
         var words = 0
         var inWord = false
-        for scalar in text.unicodeScalars {
+        for scalar in scalars {
+            // 英文、数字不用去查表：一次认几百条时快得多
+            if scalar.isASCII {
+                let letter = (0x61...0x7A).contains(scalar.value | 0x20)
+                if letter, !inWord { words += 1 }
+                inWord = letter
+                continue
+            }
             if isKana(scalar) { return false }
             if isHan(scalar) {
                 han += 1

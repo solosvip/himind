@@ -116,7 +116,7 @@ final class FakeAgent: Sendable {
         state.withLock { $0.requests.append(request) }
         if let path = request.url?.path, let wait = state.withLock({ $0.slow[path] }) {
             try? await Task.sleep(for: wait)
-            if path == TranslateAPI.path { return (200, Data("{}".utf8)) }
+            if [TranslateAPI.path, PromptAPI.translate].contains(path) { return (200, Data("{}".utf8)) }
         }
         switch request.url?.path {
         case AgentStatus.path: return state.withLock { $0.status }

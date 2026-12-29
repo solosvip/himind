@@ -140,5 +140,7 @@ extension CoreDatabase {
         """,
         // 提示词第 07 张：它在哪个合集里（一条收藏同一类有十条以上的收成一格），写合集的名字；不在的空着
         "ALTER TABLE prompts ADD COLUMN collection TEXT;",
+        // 提示词第 08 张：中文的那份（PromptAPI.Chinese）：作者自己给的，或者翻好的；没有的空着
+        "ALTER TABLE prompts ADD COLUMN chinese TEXT;",
     ]
 }
