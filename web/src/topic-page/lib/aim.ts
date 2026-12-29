@@ -1,15 +1,26 @@
-// 从别处的一句话走进一个主题：主题页一打开就点中那一句、滚到眼前。只管这一回：看过就忘掉，再来照上回看到的样子。
-import { kbPage, navGo } from '../../nav';
+// 从别处的一句话走进一个主题、一条收藏的原文：一打开就点中那一句、滚到眼前。只管这一回：看过就忘掉，再来照上回看到的样子。
+import type { OriginalNote } from '../../bridge';
+import { kbPage, navGo, navReplace, originalPage } from '../../nav';
 import type { TopicPlan } from './plan';
 import { restingAt } from './slide';
 import { piecesOf } from './thread';
 
-let aimed: { topic: string; from: string } | null = null;
+/** at：哪个主题的号、哪条收藏的 key */
+let aimed: { at: string; from: string } | null = null;
 
-/** 走进一个主题；from 是从哪儿来的：知识树上的一句，或知识库里的一个条目、条目里的一句 */
-export function openTopic(topic: string, from?: string): void {
-  aimed = from ? { topic, from } : null;
-  navGo(kbPage(['topic', topic]));
+/** 走进一个主题；from 是从哪儿来的：知识树上的一句，或知识库里的一个条目、条目里的一句。
+ *  replace：眼前这一页没有东西可看，换掉它、不多记一步；root：从侧栏、⌘K 切过去的（不出「‹」） */
+export function openTopic(topic: string, from?: string, { replace = false, root = false } = {}): void {
+  aimed = from ? { at: topic, from } : null;
+  const page = kbPage(['topic', topic]);
+  if (replace) navReplace(page);
+  else navGo(page, { root });
+}
+
+/** 看一条收藏的原文；topic 是从哪个主题看的，claim 是树上的哪一句：点中它在原文里的那一处 */
+export function readOriginal(item: string, topic?: string, claim?: string): void {
+  aimed = claim ? { at: item, from: claim } : null;
+  navGo(originalPage(item, topic));
 }
 
 /** from 说的是这一页上哪一句：条目有几句进了这个主题的，取页上最前面那一句；已经不在了是 null */
@@ -22,7 +33,13 @@ export function claimFrom(plan: Pick<TopicPlan, 'byId' | 'order'>, from: string)
 }
 
 /** 这一页先点中哪一句；不是从哪一句走来的是 null */
-export const aimOf = (topic: string, plan: TopicPlan) => (aimed?.topic === topic ? claimFrom(plan, aimed.from) : null);
+export const aimOf = (topic: string, plan: TopicPlan) => (aimed?.at === topic ? claimFrom(plan, aimed.from) : null);
+
+/** 原文那一页先点中第几处；不是从哪一句走来的、那一处已经不在了是 null */
+export function noteAimed(item: string, notes: readonly Pick<OriginalNote, 'claim'>[]): number | null {
+  const at = aimed?.at === item ? notes.findIndex((note) => note.claim === aimed!.from) : -1;
+  return at < 0 ? null : at;
+}
 
 export function aimDone(): void {
   aimed = null;

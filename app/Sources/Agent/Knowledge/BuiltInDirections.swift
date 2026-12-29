@@ -15,7 +15,7 @@ struct BuiltInDirections {
 
     static let wordsVersion = KnowledgeTable.digest(words)
 
-    private static let points = Self(id: "d0000000001", name: "知识点", text: """
+    static let points = Self(id: "d0000000001", name: "知识点", text: """
         ---
         编号: d0000000001
         名称: 知识点

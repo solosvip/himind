@@ -20,8 +20,10 @@
 
 /* 只给方向自己的图标上色：勾选框里那个勾是白的。图标有宽有窄，摆在一样宽的一列里，名字才对得齐 */
 .save-row > .icon { display: flex; flex: none; justify-content: center; width: var(--lead-w); color: var(--c-icon); }
-.save-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.save-split { flex: none; font: var(--type-caption); color: var(--c-text-2); }
+.save-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 名字后面那一句勾上会怎样：放不下时先截它 */
+.save-note { flex: 0 99 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--type-caption); color: var(--c-text-2); }
+.save-split { flex: none; margin-left: auto; font: var(--type-caption); color: var(--c-text-2); }
 
 .save-line {
   display: flex;

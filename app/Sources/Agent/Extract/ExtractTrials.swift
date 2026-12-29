@@ -29,7 +29,7 @@ actor ExtractTrials {
     func start(_ key: String, body: String, direction: String?, settles: Bool? = nil) async throws -> String {
         guard let asker = try await models.asker(for: .knowledgeSplit) else { throw Rejection(status: 409, message: Extractor.noModel) }
         guard let item = try await library.extractItem(key) else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
-        var file: (name: String, settles: Bool, version: String)?
+        var file: (name: String, settles: Bool, onTree: Bool, version: String)?
         if let direction { file = try await library.extractDirection(direction) }
         let instructions = try await library.knowledgeInstructions(of: direction, body: body)
         let settling = settles ?? file?.settles ?? false

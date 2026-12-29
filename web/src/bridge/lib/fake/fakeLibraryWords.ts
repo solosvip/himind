@@ -1,14 +1,23 @@
 // 假外框知识库条目里的字：全是编的日常小事（冲咖啡、修单车、阳台种菜、做饭）。
-export const DIRECTIONS = [
-  { id: 'd0000000001', name: '知识点', icon: 'quote', use: 'look', settles: true },
+const BUILT = [
+  // 拆出来的都长在知识树上：没有自己的一页，勾它写另一句（label）
+  { id: 'd0000000001', name: '知识点', icon: 'quote', use: 'look', settles: true, onTree: true, label: '长到知识树' },
   // 以前自带的，这份用户改过、留了下来：往后是用户自己的方向（提示词第 09 张）
   { id: 'd0000000002', name: '提示词', icon: 'sparkles', use: 'copy', group: '用途', settles: false, own: true },
   { id: 'd0000000003', name: '写作方法', icon: 'pencil', use: 'read', group: '内容类型', settles: false },
   { id: 'd0000000004', name: '选题', icon: 'lightbulb', use: 'pick', settles: false },
   { id: 'd0000000005', name: '工具', icon: 'toolbox', use: 'open', group: '用途', settles: false },
 ] as const;
+/** 用户自己建的一个查阅方向：照旧有自己的列表和条目页。页面地址写 ?kbown 才有 */
+const OWN = { id: 'd0000000006', name: '小窍门', icon: 'list', use: 'look', settles: true, own: true } as const;
 
-export type FakeUse = (typeof DIRECTIONS)[number]['use'];
+export type FakeDirection = (typeof BUILT)[number] | typeof OWN;
+export type FakeUse = FakeDirection['use'];
+const own = new URLSearchParams(globalThis.location?.search ?? '').has('kbown');
+export const DIRECTIONS: readonly FakeDirection[] = own ? [...BUILT, OWN] : BUILT;
+
+/** 别处提到一个方向时带的那几样 */
+export const directionRef = (d: FakeDirection) => ({ id: d.id, name: d.name, icon: d.icon, ...('onTree' in d ? { on_tree: true } : {}) });
 
 export const GROUPS: Record<string, readonly string[]> = {
   copy: ['排计划', '出图', '做视频', '改文章'],

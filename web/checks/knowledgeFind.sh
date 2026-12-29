@@ -54,7 +54,7 @@ expect "知识树：打字、回车，到找到的那一页，工具栏写着找
 check "框里留着搜的字，光标还在框里（防：想改两个字得整句重打）" "document.activeElement === $box && $box.value === '手冲发酸'"
 ab eval "$back" >/dev/null
 expect "⌘[ 退回整棵树（防：找了一回就退不出去）" "$S.title().startsWith('知识树') && document.querySelectorAll('.kt-trunk').length > 0"
-for way in "waiting 待归类" "recent 最近更新" "d0000000001 知识点"; do
+for way in "waiting 待归类" "recent 最近更新" "d0000000003 写作方法"; do
   ab eval "document.querySelector('[data-kb-row=${way% *}]').click()" >/dev/null
   expect "（到${way#* }）" "$S.title().startsWith('${way#* }') && !!$box && $box.placeholder === '在知识库中搜索'"
   ask 豆子
@@ -87,6 +87,8 @@ fi
 
 if section 2 点进去再退回来; then
 ab set viewport 1440 900 >/dev/null
+# 右边「条目」里叫这个名字的那一行
+entry="((title) => [...document.querySelectorAll('.kb-fd-entry')].find((one) => one.querySelector('b').textContent === title))"
 open_tree
 ask 手冲发酸
 expect "右边按主题一组一组，最多六个主题、一个主题最多三句、最多八个条目（防：一找几十行，要翻很久）" \
@@ -112,9 +114,14 @@ expect "点主题名：进那个主题（防：点了没反应）" "document.que
 ab eval "$back" >/dev/null
 expect "退回来：还是那几组，停在刚才点的那一行上（防：从头再找一遍、找不到看到哪了）" \
   "$groups.length === 6 && document.activeElement?.textContent === '手冲壶要不要控温'"
-ab eval "(() => { const side = document.querySelector('.kb-fd-side'), last = [...document.querySelectorAll('.kb-fd-entry')].at(-1);
-  side.scrollTop = side.scrollHeight; window.__top = side.scrollTop; window.__title = last.querySelector('b').textContent; last.click(); })()" >/dev/null
-expect "点条目：进那个条目（防：点进去是「找不到这个条目」）" "document.querySelector('.kb-en h1')?.textContent.includes(window.__title)"
+ab eval "$entry('三十秒手冲短片分镜').click()" >/dev/null
+expect "点条目：进那个条目（防：点进去是「找不到这个条目」）" "document.querySelector('.kb-en h1')?.textContent.includes('三十秒手冲短片分镜')"
+ab eval "$back" >/dev/null
+expect "（退回来）" "$groups.length === 6 && !document.querySelector('.kb-walk')"
+ab eval "(() => { const side = document.querySelector('.kb-fd-side'); side.scrollTop = side.scrollHeight; window.__top = side.scrollTop;
+  $entry('水温差一两度，盲喝分不出来').click(); })()" >/dev/null
+expect "拆成一句句长在知识树上的那一份：点了去它长进的主题，点中从它来的那一句（防：进到一页孤零零的条目，左栏里也没有它的去处）" \
+  "document.querySelector('.tp-art h1')?.textContent === '朝北的阳台能种什么' && document.querySelector('.tp-say[data-on]')?.dataset.claim === 'sk3m7qz0003'"
 ab eval "$back" >/dev/null
 expect "退回来：右边一栏还滚在原处（防：每回都从头看起）" \
   "$groups.length === 6 && window.__top > 0 && Math.abs(document.querySelector('.kb-fd-side').scrollTop - window.__top) < 2"
@@ -130,6 +137,17 @@ expect "这一句在主题页靠下的地方：一打开就滚到眼前，点着
   if (on?.dataset.claim !== 'sk3m7qz0008' || !document.querySelector('.tp-thread path')) return false;
   const at = on.getBoundingClientRect(), view = box.getBoundingClientRect();
   return box.scrollTop > 0 && at.top > view.top + 70 && at.bottom < view.top + view.height * 0.6; })()"
+ab eval "$back" >/dev/null
+expect "（退回来）" "$groups.length > 0 && !document.querySelector('.kb-walk')"
+ask 刹车皮
+off_tree="[...document.querySelectorAll('.kb-fd-entry')].filter((one) => one.querySelector('b').textContent === '刹车皮磨到沟没了就换')[1]"
+expect "（换一句搜）" "!!$off_tree"
+ab eval "$off_tree.click()" >/dev/null
+expect "拆出的话一句都没长上树的那一份：点了去那条收藏，标出它的原话（防：左栏没有它的列表了，点过去是空的一页）" \
+  "!document.querySelector('.kb-en') && !!document.querySelector('.detail-pane .prose')
+    && [...(CSS.highlights.get('search-hit') ?? [])].map(String).join('').length > 5"
+ab eval "$back" >/dev/null
+expect "返回：还是找到的那几样（防：退到一页空的，或者又被送回收藏）" "!!$off_tree && !document.querySelector('.kb-walk')"
 no_page_errors "知识库：找到的，点进去再退回来"
 fi
 
@@ -171,8 +189,8 @@ open_shell "?sources=all&kbtree=none"
 ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
 expect "一个主题都没有：树那一页没有框，放大镜也不出（防：点了没反应）" "!!document.querySelector('.kt-first .kt-next') && !$box && !$magnifier"
-ab eval "document.querySelector('[data-kb-row=d0000000001]').click()" >/dev/null
-expect "（到知识点那一页）" "$S.title().startsWith('知识点') && !!$box && !!$magnifier"
+ab eval "document.querySelector('[data-kb-row=d0000000003]').click()" >/dev/null
+expect "（到写作方法那一页）" "$S.title().startsWith('写作方法') && !!$box && !!$magnifier"
 ab eval "$magnifier.click()" >/dev/null
 ab keyboard type "手冲发酸" >/dev/null
 ab press Enter >/dev/null
@@ -286,14 +304,22 @@ check "排在收藏内容前面、「在全部内容中搜索」照旧最后（�
   const all = $heads, [topic, entry, item] = ['主题', '条目', '内容'].map((name) => all.indexOf(name));
   return topic >= 0 && entry === topic + 1 && (item < 0 || item > entry)
     && [...document.querySelectorAll('.palette-t')].at(-1).textContent.startsWith('在全部内容中搜索'); })()"
-check "主题右边写在哪、条目右边写哪个方向（防：重名的分不清）" \
-  "$in_group('主题')[0].textContent.includes('咖啡 › ') && ['知识点', '提示词', '写作方法', '选题', '工具'].some((name) => $in_group('条目')[0].textContent.endsWith(name))"
+check "主题右边写在哪；条目右边写哪个方向，拆成一句句长在知识树上的写长进了哪个主题（防：重名的分不清；左栏没有「知识点」，这里还写着它）" "(() => {
+  const aside = (row) => [...row.querySelectorAll('[data-content]')].at(-1).textContent;
+  const said = [...$in_group('条目')].map((row) => [row.querySelector('.palette-t').textContent, aside(row)].join('·'));
+  return ($in_group('主题')[0].textContent.includes('咖啡 › ') && said.join() === '手冲发酸，先磨细一格·水温多少合适,三十秒手冲短片分镜·提示词') || said.join(); })()"
 check "只按字问（防：⌘K 里打几个字就把占几个 GB 的模型叫起来）" "$finds.length > 0 && $finds.every((path) => path.includes('words=1'))"
 ab screenshot "$shots/知识库-命令面板.png" >/dev/null 2>&1
-ab eval "window.__title = $in_group('条目')[0].querySelector('.palette-t').textContent; $in_group('条目')[0].click()" >/dev/null
-expect "点一个条目：进那个条目（防：点了没反应、进错了）" "document.querySelector('.kb-en h1')?.textContent.includes(window.__title) && !document.querySelector('.command-palette')"
+ab eval "$in_group('条目')[1].click()" >/dev/null
+expect "点一个条目：进那个条目（防：点了没反应、进错了）" "document.querySelector('.kb-en h1')?.textContent.includes('三十秒手冲短片分镜') && !document.querySelector('.command-palette')"
+ab eval "$open_palette" >/dev/null
+expect "（面板又打开了）" "document.activeElement?.matches('.command-palette input')"
+ab keyboard type "手冲" >/dev/null
+expect "（条目列出来了）" "$in_group('条目').length > 0"
+ab eval "$in_group('条目')[0].click()" >/dev/null
+expect "点长在知识树上的那一份：去它长进的主题（防：进到一页孤零零的条目）" "document.querySelector('.tp-art h1')?.textContent === '水温多少合适' && !document.querySelector('.command-palette')"
 
-ab eval "$back" >/dev/null
+ab eval "$S.\$('.sb-nav [data-source=x]').click()" >/dev/null
 expect "（退回收藏那一页）" "$S.rows().length > 0"
 ab eval "$open_palette" >/dev/null
 expect "（面板又打开了）" "document.activeElement?.matches('.command-palette input')"

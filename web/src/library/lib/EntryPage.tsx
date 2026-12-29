@@ -3,12 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { Direction, Entry, SourceItem, WindowShell } from '../../bridge';
 import { directionIcon, Icon } from '../../icons';
-import { neighbours, useDirections, useEntry } from '../../knowledge';
+import { neighbours, OFF_TREE, useDirections, useEntry } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import { Button, LetterBadge, Picture } from '../../parts';
 import { countText } from '../../shared';
 import { LeafMark } from '../../strands';
-import { openTopic } from '../../topic-page';
+import { readOriginal, openTopic } from '../../topic-page';
 import { ageOf } from './age';
 import { drawWeaves } from './drawWeave';
 import { useEditing } from './editing';
@@ -19,7 +19,7 @@ import { IdeaLink, IdeaMark } from './Idea';
 import { Phrased } from './Phrased';
 import { canResplit, turnTo, type Resplit } from './EntryTools';
 import { Sheet } from './Sheet';
-import { reachable, Source } from './Source';
+import { firstQuote, reachable, Source } from './Source';
 import { onStep } from './step';
 import { field } from './text';
 import { drawVine } from './vine';
@@ -91,7 +91,6 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
 
   const item = entry.item;
   const to = reachable(item) ? (quote?: string) => onOpenItem(item, quote) : null;
-  const first = entry.quotes[0] ?? entry.claims[0]?.quotes[0];
   const group = direction?.group ? field(entry.fields, direction.group) : undefined;
   const said = use === 'read' ? entry.take?.text : undefined;
   const changing = editing?.id === entry.id ? editing.field : undefined;
@@ -105,7 +104,7 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
         <aside className="kb-en-src">
           <h4>来自</h4>
           {to ? (
-            <button type="button" className="kb-en-from part-focus" title={item.title} onClick={() => to(first?.now ?? first?.text)}>
+            <button type="button" className="kb-en-from part-focus" title={item.title} onClick={() => to(firstQuote(entry))}>
               <Source item={item} />
             </button>
           ) : (
@@ -120,7 +119,12 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
               <ul>
                 {entry.siblings.map((one) => (
                   <li key={one.id}>
-                    <button type="button" className="part-focus" data-limb="" onClick={() => navGo(kbPage(['entry', one.id]))}>
+                    <button
+                      type="button"
+                      className="part-focus"
+                      data-limb=""
+                      onClick={() => (one.direction.onTree ? readOriginal(item.key) : navGo(kbPage(['entry', one.id])))}
+                    >
                       <Icon name={directionIcon(one.direction.icon)} size="sm" />
                       <span>{one.title}</span>
                     </button>
@@ -151,7 +155,7 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
             <div>
               <p className="kb-en-kind">
                 <Icon name={directionIcon(entry.direction.icon)} size="sm" />
-                {[entry.direction.name, group].filter(Boolean).join(' · ')}
+                {[entry.direction.onTree ? OFF_TREE : entry.direction.name, group].filter(Boolean).join(' · ')}
                 {entry.idea && <IdeaMark shell={shell} id={entry.id} idea={entry.idea} />}
                 {entry.idea?.url && <IdeaLink shell={shell} url={entry.idea.url} />}
               </p>

@@ -55,13 +55,13 @@ if section 1 小窗; then
 open_save
 check "没拆过的：详情底下那颗没按下，悬停写「存到知识库」和快捷键 L" "$K.button().getAttribute('aria-pressed') === 'false' && $K.button().dataset.tip.startsWith('存到知识库')"
 ab eval "$pace.hold('extractPlan'); $S.hit('KeyL', 'l')" >/dev/null
-expect "按 L：小窗开了，焦点在里面，先照默认勾、写着在挑" "$K.title() === '存到知识库' && $K.sheet().contains(document.activeElement) && $K.checked() === '知识点' && \
+expect "按 L：小窗开了，焦点在里面，先照默认勾、写着在挑" "$K.title() === '存到知识库' && $K.sheet().contains(document.activeElement) && $K.checked() === '长到知识树' && \
   $K.why().includes('正在挑选')"
 check "开着的方向一行一个（五个），「开始」能点（防：等建议时点不了）" "$K.checks().length === 5 && !$K.start().disabled"
 ab wait --fn "!window.__shell.animating()" >/dev/null 2>&1 || true
 ab eval "window.__tall = $K.sheet().offsetHeight" >/dev/null
 ab eval "$pace.release('extractPlan')" >/dev/null
-expect "想好了：多勾上「提示词」，底下一句为什么" "$K.checked() === '知识点,提示词' && $K.why().includes('讲了能照做的步骤')"
+expect "想好了：多勾上「提示词」，底下一句为什么" "$K.checked() === '长到知识树,提示词' && $K.why().includes('讲了能照做的步骤')"
 check "打开以后窗口没有自己长高（防：名单和「为什么」晚到，按钮往下跳）" "$K.sheet().offsetHeight === window.__tall"
 from=$(ab eval "$K.xy($S.\$('.sheet .save-name'))"); from=${from//\"/}
 ab mouse move ${from% *} ${from#* } >/dev/null
@@ -73,6 +73,10 @@ check "标题、要存的那条、勾选框、底下那句左边对齐；几个�
   const want = x('.sheet .sheet-title'), names = [...document.querySelectorAll('.sheet .save-name')].map((el) => el.getBoundingClientRect().left);
   return ['.sheet .save-item > .icon', '.sheet .save-row > :first-child', '.sheet .save-line'].every((s) => Math.abs(x(s) - want) < 0.5) &&
   names.every((v) => Math.abs(v - names[0]) < 0.5); })()"
+check "「长到知识树」后面写着勾上会怎样，写得全；别的几个名字说得清，不写（防：没有「知识点」了，看不出这一样是做什么的）" "(() => {
+  const notes = $S.\$\$('.sheet .save-row').map((row) => row.querySelector('.save-note'));
+  return notes[0]?.textContent === '拆成一句句说法，查证后写进知识树' && notes[0].scrollWidth <= notes[0].clientWidth && notes.slice(1).every((one) => !one);
+})()"
 snap save-sheet-1440
 ab eval "$K.esc()" >/dev/null
 expect "Esc 关掉，什么都没开始（防：关窗口也当成了开始）" "!$K.sheet() && $K.fake().started.length === 0"
@@ -80,7 +84,7 @@ expect "Esc 关掉，什么都没开始（防：关窗口也当成了开始）" 
 ab eval "$pace.hold('extractPlan'); $S.hit('KeyL', 'l')" >/dev/null
 expect "再开：又在挑" "$K.why().includes('正在挑选')"
 ab eval "$S.\$('.sheet .save-row').click()" >/dev/null
-expect "去掉「知识点」的勾" "$K.checked() === ''"
+expect "去掉「长到知识树」的勾" "$K.checked() === ''"
 check "一个都没勾：「开始」点不了" "$K.start().disabled"
 ab eval "$pace.release('extractPlan')" >/dev/null
 expect "晚到的建议不把点过的勾回来，别的照建议勾上（防：刚取消又被勾上）" "$K.checked() === '提示词' && !$K.why().includes('正在挑选')"
@@ -145,7 +149,7 @@ fi
 if section 2 进度和结果; then
 open_save
 ab eval "window.__t = Number($S.selected().dataset.itemId); $pace.hold('extract'); $S.hit('KeyL', 'l')" >/dev/null
-expect "（小窗挑好了）" "$K.checked() === '知识点,提示词'"
+expect "（小窗挑好了）" "$K.checked() === '长到知识树,提示词'"
 ab eval "$K.start().click()" >/dev/null
 expect "点「开始」：窗口马上关掉，侧栏底下写着正在拆解 1 条" "!$K.sheet() && $K.tasks() === '正在拆解 1 条'"
 ab eval "$S.\$('.sb-task').click()" >/dev/null
@@ -158,7 +162,7 @@ check "没做完：按钮写「关闭」不是蓝的，左边说关了也接着�
 ab eval "$pace.step('extract')" >/dev/null
 expect "走一步：在认图里的字" "$K.jobState() === '正在识别图片中的文字'"
 ab eval "$pace.step('extract')" >/dev/null
-expect "再走一步：写着在拆哪个方向" "$K.jobState() === '正在拆解：知识点'"
+expect "再走一步：写着在拆哪个方向" "$K.jobState() === '正在拆解：说法'"
 snap save-progress-running-1440
 ab eval "$pace.step('extract'); $pace.step('extract')" >/dev/null
 expect "都拆完了、还没轮到归：写着在等，侧栏换成在归（防：拆完了还说正在拆）" "$K.jobState() === '等待归入知识树' && $K.tasks() === '正在归入知识树 1 条'"
@@ -167,11 +171,11 @@ expect "轮到了：正在归入知识树，还能「停止」" "$K.jobState() =
 ab eval "$pace.step('extract')" >/dev/null
 expect "归好了、正文还没更新：长进哪个主题先看得到（防：等正文写完才知道归到哪了）" \
   "$K.jobState() === '已归入知识树，等待更新正文' && !!$S.\$('.sheet [data-go=topic]') && $S.\$('.sheet-foot button').textContent === '关闭'"
-check "下面先说拆出几条，再说归到哪了（防：拆出几条掉在最底下，像另一件事）" \
-  "$S.\$('.sheet .save-job-results').firstElementChild.textContent === '已拆出 5 条：知识点 3 条、提示词 2 条'"
+check "下面先说拆出多少，再说归到哪了（防：拆出多少掉在最底下，像另一件事）" \
+  "$S.\$('.sheet .save-job-results').firstElementChild.textContent === '已拆出 9 句说法、提示词 2 条'"
 snap save-progress-settling-1440
 ab eval "$pace.release('extract')" >/dev/null
-expect "走完：一句写完拆出几条，下面长进哪个主题一行、几句待归类一行" "$K.jobState() === '已拆出 5 条：知识点 3 条、提示词 2 条' && \
+expect "走完：一句写完拆出多少，说法照句数（防：一条收藏拆出九句，写成「1 条」）；下面长进哪个主题一行、几句待归类一行" "$K.jobState() === '已拆出 9 句说法、提示词 2 条' && \
   $S.\$\$('.sheet .save-go').map((b) => b.dataset.go).join() === 'topic,waiting' && $S.\$('.sheet [data-go=waiting]').textContent === '2 句待归类'"
 check "做完了：按钮写「完成」，左边不说话" "$S.\$('.sheet-foot button').textContent === '完成' && $S.\$('.sheet-foot button').dataset.variant === 'primary' && \
   $S.\$('.sheet-foot .sheet-note').textContent === ''"
@@ -191,9 +195,9 @@ done
 ab set viewport 1440 900 >/dev/null
 ab eval "$K.esc()" >/dev/null
 expect "关掉进度窗口：侧栏不再写拆解" "!$K.sheet() && $K.tasks() === ''"
-expect "详情底下那颗按下了，悬停写拆出了几条" "$K.button().getAttribute('aria-pressed') === 'true' && $K.button().dataset.tip.startsWith('已拆出 5 条')"
+expect "详情底下那颗按下了，悬停写拆出了多少" "$K.button().getAttribute('aria-pressed') === 'true' && $K.button().dataset.tip === '已拆出 9 句说法、2 条其他内容'"
 ab eval "$S.hit('KeyL', 'l')" >/dev/null
-expect "再开小窗：拆过的方向后面写已拆几条（防：以为没拆过、又拆一遍）" "$S.\$\$('.sheet .save-split').map((s) => s.textContent).join() === '已拆出 3 条,已拆出 2 条'"
+expect "再开小窗：拆过的方向后面写已拆出多少（防：以为没拆过、又拆一遍）" "$S.\$\$('.sheet .save-split').map((s) => s.textContent).join() === '已拆出 9 句,已拆出 2 条'"
 ab eval "$K.esc()" >/dev/null
 ab eval "window.__topic = $K.fake().jobs[0].grew[0].topic.name; $K.toastAct('已补充到', '查看')" >/dev/null
 expect "提示条的「查看」：到那个主题的页面" "document.querySelector('.tp-art h1')?.textContent === window.__topic"
@@ -240,7 +244,7 @@ ab eval "$K.esc()" >/dev/null
 
 open_save
 ab eval "$K.fake().next = 'failed'; $S.hit('KeyL', 'l')" >/dev/null
-expect "（小窗挑好了）" "$K.checked() === '知识点,提示词'"
+expect "（小窗挑好了）" "$K.checked() === '长到知识树,提示词'"
 ab eval "$K.start().click()" >/dev/null
 expect "没拆成：侧栏写「1 条拆解失败」，右下角说一声" "$K.tasks() === '1 条拆解失败' && $K.toasts().some((t) => t.endsWith('拆解失败'))"
 ab eval "$K.toastAct('「', '查看')" >/dev/null
@@ -259,13 +263,13 @@ ab eval "$S.\$('.sb-task').click()" >/dev/null
 ab eval "$K.pick('查看拆解进度')" >/dev/null
 expect "（进度窗口开着）" "$K.jobState().startsWith('拆解失败')"
 ab eval "[...$K.job().querySelectorAll('button')].find((b) => b.textContent === '重试').click()" >/dev/null
-expect "重试：这一件重新走一遍，走完了" "$K.jobState().startsWith('已拆出 5 条：') && $K.fake().jobs.length === 1"
+expect "重试：这一件重新走一遍，走完了" "$K.jobState().startsWith('已拆出 9 句说法') && $K.fake().jobs.length === 1"
 ab eval "$S.\$('.sheet [data-go=topic]').click()" >/dev/null
 expect "点长进去的主题那一行：关了窗口，到那个主题的页面" "!$K.sheet() && !!document.querySelector('.tp-art h1')"
 
 open_save
 ab eval "$K.fake().next = 'stuck'; $S.hit('KeyL', 'l')" >/dev/null
-expect "（小窗挑好了）" "$K.checked() === '知识点,提示词'"
+expect "（小窗挑好了）" "$K.checked() === '长到知识树,提示词'"
 ab eval "$K.start().click()" >/dev/null
 expect "整队停住：侧栏写「拆解已暂停」" "$K.tasks() === '拆解已暂停'"
 ab eval "$S.\$('.sb-task').click()" >/dev/null
@@ -276,12 +280,12 @@ expect "进度窗口：已暂停，有「重试」和「前往设置」" "$K.job
 
 open_save
 ab eval "$K.fake().next = 'unplaced'; $S.hit('KeyL', 'l')" >/dev/null
-expect "（小窗挑好了）" "$K.checked() === '知识点,提示词'"
+expect "（小窗挑好了）" "$K.checked() === '长到知识树,提示词'"
 ab eval "$K.start().click()" >/dev/null
 expect "拆成了、有几份没归入知识树：侧栏红着写一条，右下角说一声（防：看着像做完了，树上却没有）" \
   "$K.tasks() === '1 条未能归入知识树' && $K.toasts().some((t) => t.endsWith('有 2 条未能归入知识树'))"
 ab eval "$K.toastAct('「', '查看')" >/dev/null
-expect "点「查看」：拆出几条照写，下面一行红着写几条没归成、为什么，有「重试」" "$K.jobState() === '已拆出 5 条：知识点 3 条、提示词 2 条' && \
+expect "点「查看」：拆出多少照写，下面一行红着写几条没归成、为什么，有「重试」" "$K.jobState() === '已拆出 9 句说法、提示词 2 条' && \
   $S.\$('.sheet .save-job-note[data-tone=error]')?.textContent === '有 2 条未能归入知识树：无法识别 AI 的回复' && \
   [...$K.job().querySelectorAll('button')].some((b) => b.textContent === '重试')"
 expect "看过了：侧栏不再红着" "$K.tasks() === ''"

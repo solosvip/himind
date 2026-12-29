@@ -22,7 +22,7 @@ export interface FindPageProps {
   /** 没要到时右边写什么 */
   failed: ReactNode;
   onOpen(target: Target): void;
-  onOpenEntry(id: string): void;
+  onOpenEntry(entry: FoundEntry): void;
   /** 带着这句话去全部内容里搜 */
   onSearchAll(): void;
   topicPeek(id: string): ReactNode;
@@ -114,14 +114,14 @@ function TopicGroup({ group, on, hold, open }: TopicGroupProps) {
   );
 }
 
-function Entries({ entries, open }: { entries: readonly FoundEntry[]; open(entry: string): void }) {
+function Entries({ entries, open }: { entries: readonly FoundEntry[]; open(entry: FoundEntry): void }) {
   return (
     <section className="kb-fd-entries">
       <h2>条目</h2>
       <ul>
         {entries.slice(0, MOST.entries).map((entry) => (
           <li key={entry.id}>
-            <Row id={entry.id} className="kb-fd-entry" onOpen={() => open(entry.id)}>
+            <Row id={entry.id} className="kb-fd-entry" onOpen={() => open(entry)}>
               <Icon name={directionIcon(entry.direction.icon)} size="md" />
               <span>
                 <b>{entry.title}</b>
@@ -223,7 +223,7 @@ export function FindPage({ q, found, tree, now, again, failed, onOpen, onOpenEnt
         {groups.map((group) => (
           <TopicGroup key={group.id} group={group} on={group.id === on} hold={hold} open={(row, id) => go(row, () => openTopic(id, row))} />
         ))}
-        {value && value.entries.length > 0 && <Entries entries={value.entries} open={(id) => go(id, () => onOpenEntry(id))} />}
+        {value && value.entries.length > 0 && <Entries entries={value.entries} open={(entry) => go(entry.id, () => onOpenEntry(entry))} />}
         {value?.wordsOnly && !value.thinking && some && <p className="kb-fd-foot">本次仅按文字匹配</p>}
         {none && (
           <EmptyState icon="search" title="没有找到相关内容" note={value.wordsOnly ? '本次仅按文字匹配' : undefined}>

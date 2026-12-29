@@ -11,6 +11,8 @@
       "on": true,
       "preset": true,
       "settles": true,
+      "on_tree": true,
+      "label": "长到知识树",
       "builtin": true,
       "version": "3f0c9a7be21d",
       "outdated": 0,

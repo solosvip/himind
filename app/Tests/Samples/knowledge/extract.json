@@ -5,7 +5,7 @@
     {
       "checked": ["d0000000001", "d0000000002"],
       "why": "讲了能照做的步骤",
-      "split": [{ "direction": "d0000000001", "entries": 3 }],
+      "split": [{ "direction": "d0000000001", "entries": 1, "says": 9 }],
       "note": "这条视频还没转成文字，开始后先转成文字，再拆解"
     },
     { "checked": ["d0000000001"], "cannot": "未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择" }
@@ -16,7 +16,7 @@
       {
         "id": "j0000000012", "key": "x/123", "title": "手冲咖啡怎么冲", "directions": ["d0000000001", "d0000000002"],
         "state": "splitting", "at": "2026-12-20T02:28:00Z", "doing": "d0000000002",
-        "made": [{ "direction": "d0000000001", "entries": 3 }],
+        "made": [{ "direction": "d0000000001", "entries": 1, "says": 9 }],
         "spent": { "asks": 2, "sent": 18400, "got": 5200, "cost": 0.0123 }
       },
       {
@@ -51,7 +51,7 @@
       },
       {
         "id": "j0000000019", "key": "x/130", "title": "第一次手冲买哪几样", "directions": ["d0000000001"],
-        "state": "done", "at": "2026-12-20T02:05:00Z", "made": [{ "direction": "d0000000001", "entries": 3 }],
+        "state": "done", "at": "2026-12-20T02:05:00Z", "made": [{ "direction": "d0000000001", "entries": 1, "says": 6 }],
         "grew": [
           { "topic": { "id": "n0000000004", "name": "手冲发酸怎么调" }, "did": "新增「先调研磨」；增加来源" },
           { "topic": { "id": "n0000000005", "name": "磨豆机怎么选" }, "did": "新增主题" }

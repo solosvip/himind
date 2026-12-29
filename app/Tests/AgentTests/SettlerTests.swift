@@ -133,6 +133,8 @@ import Testing
         let job = try await Self.keep(run, "101", [Self.warm, Self.finer])
         #expect(run.model.asked == "拆归查写" && job.state == .done && job.spent?.asks == 4, "\(run.model.asked) \(job)")
         #expect(job.grew?.map(\.topic.name) == ["手冲发酸怎么调"] && job.waiting == nil && job.unplaced == nil, "\(job)")
+        #expect(job.made?.map(\.says) == [2], "拆出两句：进度里照句数写")
+        #expect(try await run.library.extractHad("x/101").map(\.says) == [2], "再开小窗，那一行也写几句")
 
         let topic = try await Self.topic(run)
         #expect(topic.path.map(\.name) == ["咖啡"] && topic.facets.map(\.name) == ["水温", "粗细"] && topic.line == Self.warm)

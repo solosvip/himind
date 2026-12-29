@@ -25,6 +25,8 @@ const support = record({
   note: maybe(text),
   /** 用户把这个条目移出知识库了 */
   removed: maybe(flag),
+  /** 这个条目没有自己的一页，它的话都长在知识树上：要看它，看那条收藏的原文 */
+  onTree: withDefault(flag, false),
 });
 export type Support = Read<typeof support>;
 

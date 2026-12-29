@@ -86,6 +86,8 @@ extension Knowledge {
         var note: String?
         /// 用户把这个条目移出知识库了
         var removed: Bool?
+        /// 这个条目没有自己的一页，它的话都长在知识树上：要看它，看那条收藏的原文
+        var onTree: Bool?
     }
 
     struct Paragraph: Codable, Sendable, Equatable {

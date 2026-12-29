@@ -28,6 +28,10 @@ extension Knowledge {
         var preset: Bool
         /// 里面的说法沉淀到知识树上
         var settles: Bool
+        /// 拆出来的都长到知识树上，不单独列一页：自带的「知识点」开着沉淀时。别的不带
+        var onTree: Bool?
+        /// 窗口里怎么叫它，和 name 不一样才带（name 拼进给 AI 的说明里，不能跟着改）
+        var label: String?
         /// himind 自带的
         var builtin: Bool
         /// 自带的说明改过了（和现在内置的那一份不一样）；没改过、自己建的不带
@@ -67,6 +71,8 @@ extension Knowledge {
         var id: String
         var name: String
         var icon: String
+        /// 拆出来的长在知识树上，没有自己的列表（Direction.onTree）
+        var onTree: Bool?
     }
 
     /// 只有一行字的短栏（价格、用途……）
@@ -265,6 +271,21 @@ extension Knowledge {
             var claims: Int
         }
 
+        /// 拆出的一句：长到了哪；没长上去的，为什么
+        struct Say: Codable, Sendable, Equatable {
+            var id: String
+            var text: String
+            var state: SaidState
+            /// 长进了哪个主题（topics 里的）
+            var topic: String?
+            /// 他这一句站不站得住，和原文页上标的一样。没长上去的没有
+            var mark: Standing?
+            /// 在待归类里的哪一格
+            var waiting: String?
+            /// 没上树：为什么。用户自己移除的没有
+            var why: String?
+        }
+
         var item: Item
         /// 查证以后的总评；几份各有各的，写最要紧的那一份的（Original.entries 排头的）。没查证过的没有
         var verdict: String?
@@ -273,5 +294,7 @@ extension Knowledge {
         var topics: [Grown]
         /// 待归类里有它几条
         var waiting: Int
+        /// 一句一句，照在条目里的先后。不沉淀的方向拆出的不在里面：它们在自己那一页
+        var says: [Say]?
     }
 }

@@ -136,9 +136,11 @@ extension KnowledgeStore {
 
     private func supports(of claims: [String]) throws -> [String: [Knowledge.Support]] {
         var found: [String: [(item: Int64, support: Knowledge.Support)]] = [:], seen: Set<Int64> = []
+        let onTree = try directions.onTree()
         for chunk in Self.chunks(claims) {
             for row in try database.rows("""
-                SELECT u.claim, s.id, s.entry, s.text, s.origin, s.who, s.quotes, u.relation, e.title, e.stake, e.mine, e.item, e.removed_at, u.fault, u.note
+                SELECT u.claim, s.id, s.entry, s.text, s.origin, s.who, s.quotes, u.relation, e.title, e.stake, e.mine, e.item, e.removed_at, u.fault, u.note,
+                  e.direction
                 FROM kb_supports u JOIN kb_sayings s ON s.id = u.saying JOIN kb_entries e ON e.id = s.entry
                 WHERE u.claim IN (\(Self.marks(chunk.count))) ORDER BY u.at, e.made_at, s.position, s.id
                 """, chunk.map(SQLite.Value.text)) {
@@ -151,7 +153,7 @@ extension KnowledgeStore {
                     text: row[3].text ?? "", from: row[4].text.flatMap(Knowledge.Origin.init(rawValue:)), who: row[5].text,
                         stake: stake?.isEmpty == true ? nil : stake,
                     quotes: (Self.read([KeptQuote].self, row[6]) ?? []).map(\.shown), fault: row[13].text.flatMap(Knowledge.Fault.init(rawValue:)),
-                        note: row[14].text, removed: row[12] == .null ? nil : true)))
+                        note: row[14].text, removed: row[12] == .null ? nil : true, onTree: row[15].text == onTree ? true : nil)))
             }
         }
         let items = try items(seen)

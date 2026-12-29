@@ -9,6 +9,7 @@ import type { Act, CommandPaletteProps, ItemAct } from '../../command-palette';
 import { navGo, reachItem, searchPage } from '../../nav';
 import { NO_QUERY, writeQuery } from '../../search';
 import { ALL_SOURCES, originalLabel, SOURCES, sourceById } from '../../sources';
+import { openTopic } from '../../topic-page';
 import type { ListKey } from './listKeys';
 import { openOriginal } from './openOriginal';
 
@@ -50,6 +51,7 @@ export function commandPaletteProps(w: CommandWiring): CommandPaletteProps {
       w.categories.startNew();
     } else if (act.kind === 'settings') w.openSettings();
     else if (act.kind === 'go') navGo(act.page, { root: true });
+    else if (act.kind === 'topic') openTopic(act.id, act.from, { root: true });
     else if (act.kind === 'open') reachItem(w.reach, act.source, act.id);
     else navGo(searchPage(w.source, writeQuery({ ...NO_QUERY, q: act.q })));
   };

@@ -44,7 +44,7 @@ ab wait --fn "!!document.querySelector('.set-nav [data-tab=\"知识库\"]')" >/d
 ab eval "$S.\$('.set-nav [data-tab=\"知识库\"]').click()" >/dev/null
 ab wait --fn "document.querySelectorAll('.set-dir').length > 0" >/dev/null 2>&1 || true
 
-expect "五个方向一行一个，照后台的先后（防：名单空着、顺序乱）" "$D.names() === '知识点,提示词,写作方法,选题,工具'"
+expect "五个方向一行一个，照后台的先后（防：名单空着、顺序乱）" "$D.names() === '长到知识树,提示词,写作方法,选题,工具'"
 check "每行写着适用内容、有「管理」和开关（防：看不出这个方向拆什么）" \
   "$D.rows().every((r) => r.querySelector('.set-desc').textContent.length > 2 && !!r.querySelector('[role=switch]') \
    && r.querySelector('button').textContent === '管理')"
@@ -67,7 +67,7 @@ expect "拖着时这一行浮起来、别的行让开（防：拖了看不出放
   "$D.row('工具').classList.contains('sort-lift') && $D.rows().some((r) => r.classList.contains('sort-shift') && r.style.transform)"
 ab mouse up >/dev/null
 expect "松手落到第一行，后台记下新顺序（防：关掉再开又跳回去）" \
-  "$D.names() === '工具,知识点,提示词,写作方法,选题' && $D.sent().at(-1).op === 'order' && $D.sent().at(-1).ids[0] === 'd0000000005'"
+  "$D.names() === '工具,长到知识树,提示词,写作方法,选题' && $D.sent().at(-1).op === 'order' && $D.sent().at(-1).ids[0] === 'd0000000005'"
 
 ab eval "$D.row('选题').querySelector('button').click()" >/dev/null
 expect "点「管理」：窗口写着方向的名字，各栏照存着的填好" \
@@ -84,7 +84,7 @@ ab eval "$D.foot('保存').click()" >/dev/null
 expect "改了两样：只发这两样（防：没改的也被当成改过）" \
   "!$D.sheet() && $D.sent().slice(window.__before).map((c) => c.field).sort().join() === 'settles,写给谁看'"
 
-ab eval "$D.row('知识点').querySelector('button').click()" >/dev/null
+ab eval "$D.row('写作方法').querySelector('button').click()" >/dev/null
 ab wait --fn "!!window.__d.sheet()" >/dev/null 2>&1 || true
 ab eval "$D.type($D.field('name'), '提示词'); $D.foot('保存').click()" >/dev/null
 expect "改成已经有的名字：窗口不关、说清楚为什么（防：以为改好了）" "!!$D.sheet() && $D.status().includes('已有名为「提示词」')"
@@ -105,12 +105,15 @@ expect "删自己建的方向：先问一句" "[...document.querySelectorAll('.c
 ab eval "[...document.querySelectorAll('.confirm button')].find((b) => b.textContent === '删除').click()" >/dev/null
 expect "确认后那一行没了、窗口关掉" "!$D.sheet() && !$D.row('读书笔记')"
 
-ab eval "$D.row('知识点').querySelector('button').click()" >/dev/null
+ab eval "$D.row('长到知识树').querySelector('button').click()" >/dev/null
 ab wait --fn "!!window.__d.sheet()" >/dev/null 2>&1 || true
+check "管理「长到知识树」：没有名称、使用方式、沉淀这三样（防：关了沉淀，拆出来的说法没有一页可看）" \
+  "$D.title() === '管理「长到知识树」' && !!$D.field('body')
+    && ['name', 'use', 'settles'].every((name) => !document.querySelector('.sheet [data-field=\"' + name + '\"]'))"
 check "自带的说明没改过：不摆「恢复内置说明」" "!$D.button('恢复内置说明')"
 ab eval "$D.type($D.field('body'), '只记做法'); $D.foot('保存').click()" >/dev/null
 expect "（改了说明、存上）" "!$D.sheet()"
-ab eval "$D.row('知识点').querySelector('button').click()" >/dev/null
+ab eval "$D.row('长到知识树').querySelector('button').click()" >/dev/null
 expect "改过了：出来「恢复内置说明」" "!!$D.button('恢复内置说明')"
 ab eval "$D.button('恢复内置说明').click()" >/dev/null
 ab wait --fn "!![...document.querySelectorAll('.confirm button')].find((b) => b.textContent === '恢复')" >/dev/null 2>&1 || true

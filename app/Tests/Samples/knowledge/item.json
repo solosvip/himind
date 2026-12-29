@@ -19,7 +19,8 @@
       "direction": {
         "id": "d0000000001",
         "name": "知识点",
-        "icon": "quote"
+        "icon": "quote",
+        "on_tree": true
       },
       "made_at": "2026-12-20T02:28:00Z",
       "outdated": false
@@ -102,5 +103,15 @@
       "claims": 1
     }
   ],
-  "waiting": 2
+  "waiting": 2,
+  "says": [
+    { "id": "c0000000041", "text": "十五克豆子、二百五十克水，两分半到三分钟滴完", "state": "settled", "topic": "n0000000301", "mark": "single" },
+    { "id": "c0000000042", "text": "两分钟就滴完的，磨细一点", "state": "settled", "topic": "n0000000301", "mark": "confirmed" },
+    { "id": "c0000000043", "text": "闷蒸三十秒，等气泡停了再接着倒", "state": "settled", "topic": "n0000000303", "mark": "missing" },
+    { "id": "c0000000044", "text": "这张表印成杯垫，一套卖三十九块", "state": "skipped", "why": "只是自家的定价，照着做不了什么" },
+    { "id": "c0000000045", "text": "两个人喝，豆子和水都加一倍", "state": "skipped" },
+    { "id": "c0000000091", "text": "教程的结尾只留一个动作，照着做的人最多", "state": "waiting", "waiting": "w0000000003" },
+    { "id": "c0000000092", "text": "教程一开头就给结论，急着用的人看一行就够", "state": "waiting", "waiting": "w0000000004" },
+    { "id": "c0000000093", "text": "一张表撑得起一篇，字越少转得越多", "state": "pending" }
+  ]
 }

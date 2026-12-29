@@ -1,15 +1,15 @@
 // 一条收藏的原文，长在树上的几句标在字上（后台那边是 KnowledgeOriginalMessages.swift，样例 original）。
 import { media } from './entry';
 import { item, ref } from './parts';
-import { count, list, maybe, oneOf, record, text, withDefault, type Read } from './reader';
+import { count, flag, list, maybe, oneOf, record, text, withDefault, type Read } from './reader';
 import { check } from './topic';
 
 /** 他的那一句站不站得住：查出来差在哪的照那个写，别的照树上那一句的标记 */
-const standing = oneOf('confirmed', 'single', 'disputed', 'wrong', 'missing', 'outdated', 'opinion');
+export const standing = oneOf('confirmed', 'single', 'disputed', 'wrong', 'missing', 'outdated', 'opinion');
 export type Standing = Read<typeof standing>;
 
-/** 拆出来的一份；没查证过的没有总评 */
-const one = record({ id: text, title: text, summary: text, verdict: maybe(text), why: maybe(text) });
+/** 拆出来的一份；没查证过的没有总评。onTree：它的话都长在知识树上，没有自己的一页 */
+const one = record({ id: text, title: text, summary: text, verdict: maybe(text), why: maybe(text), onTree: withDefault(flag, false) });
 
 /** 在原文的第几段、第几个字到第几个字（从 0 数，和网页里的字串一样数） */
 const place = record({ block: count, from: count, to: count });

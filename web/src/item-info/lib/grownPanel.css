@@ -1,0 +1,102 @@
+/* 详情最底下那本书点开的小面板：上面一段一段自己滚，最底下一排按钮不动。
+   一行左边留一格（--gutter）放叶子、图标，字都从它右边开始；茎在这一格里 --stem 的地方。 */
+/* 窗口矮时跟着矮，留出最底下那条：不盖着打开它的那本书 */
+.panel:has(> .grown) { width: var(--grown-w); max-height: calc(100vh - var(--h-foot) - 2 * var(--sp-8)); padding: 0; }
+.grown { --stem: var(--kb-s18); --gutter: calc(var(--stem) + var(--kb-s22)); display: flex; flex-direction: column; max-height: inherit; }
+.grown-list { flex: 0 1 auto; min-height: 0; max-height: var(--grown-h); padding: var(--sp-6) var(--sp-6) var(--sp-8); }
+.grown h3 { margin: 0; padding: var(--sp-8) var(--sp-8) var(--sp-4); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.grown section + section { margin-top: var(--sp-8); }
+.grown ul { margin: 0; padding: 0; list-style: none; }
+
+.grown-list button { margin: 0; border: 0; border-radius: var(--r-row); background: none; appearance: none; text-align: left; cursor: pointer; }
+.grown-list button:is(:hover, :focus-visible) { background: var(--c-fill); }
+/* 一句一句：说法、没上树的。写满一行再折（窗口里的 pretty 会每行提前折，右边参差不齐） */
+.grown-say, .grown-left > * { position: relative; display: block; width: 100%; box-sizing: border-box; margin: 0; }
+.grown-list :is(.grown-say, .grown-left > *) {
+  padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--gutter); font: var(--type-kb-peek); color: var(--c-text); text-wrap: wrap;
+}
+.grown-left small { display: block; font: var(--type-caption); color: var(--c-text-2); }
+
+/* ————— 一个主题一枝 ————— */
+.grown-branch { position: relative; }
+.grown-branch:has(> ul) + .grown-branch, .grown-branch + .grown-branch:has(> ul) { margin-top: var(--sp-6); }
+.grown-topic { display: flex; align-items: center; }
+.grown-list .grown-name {
+  --leaf: var(--kb-s18);
+  position: relative; flex: 1; min-width: 0; padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--gutter);
+  font: var(--type-kb-leaf); color: var(--c-text);
+}
+/* 叶柄的末端正落在茎上（LeafMark 的柄在它那一格的 59%、83% 处） */
+.grown-leaf {
+  position: absolute; left: calc(var(--stem) - .59 * var(--leaf)); top: var(--sp-8);
+  width: var(--leaf); height: var(--leaf); fill: var(--c-kb-leaf-3);
+}
+.grown-name > [data-node] { position: absolute; left: var(--stem); top: calc(var(--sp-8) + .83 * var(--leaf)); }
+.grown-count { flex: none; padding: 0 var(--sp-8); font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.grown-list button.grown-count {
+  display: inline-flex; align-items: center; gap: var(--sp-4); height: var(--h-btn-sm); font: var(--type-caption); color: var(--c-text-2);
+}
+.grown-count > .icon { transition: rotate var(--dur-fast); }
+.grown-count[aria-expanded='true'] > .icon { rotate: 180deg; }
+
+/* 茎盖在指着那一行的灰底上面 */
+.grown-stem {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+  z-index: 1; /* 样式例外：小面板里面的前后（茎、叶子盖在指着那一行的灰底上面），不是页面上谁盖住谁 */
+}
+.grown-stem > path {
+  fill: none; stroke: var(--c-kb-mark-ok); stroke-width: 1.25; stroke-linecap: round; stroke-dasharray: 1;
+  animation: grown-stem var(--dur-layout) var(--ease-out);
+}
+/* 底下还收着几句：茎往下淡掉 */
+.grown-stem[data-more] {
+  -webkit-mask-image: linear-gradient(to top, transparent var(--sp-8), #000 var(--sp-32)); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  mask-image: linear-gradient(to top, transparent var(--sp-8), #000 var(--sp-32)); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+}
+@keyframes grown-stem { from { stroke-dashoffset: 1; } }
+
+/* 一句一片叶子，柄长在茎上，叶面朝右上；观点是银杏果，挂着；划掉的那片没有柄，那一道线从茎上伸出去 */
+.grown-at {
+  --kb-mark: var(--kb-s15); position: absolute; left: var(--stem); top: calc(var(--sp-4) + .76lh); width: 0; height: 0;
+  z-index: 1; /* 样式例外：同上 */
+}
+.grown-at > [data-node] { position: absolute; }
+.grown-at > .tp-mark {
+  --x: .43; --y: .965; --turn: 38deg;
+  position: absolute; left: calc(var(--kb-mark) * -1 * var(--x)); top: calc(var(--kb-mark) * -1 * var(--y));
+  transform-origin: calc(100% * var(--x)) calc(100% * var(--y)); rotate: var(--turn);
+  transition: scale var(--dur-fast);
+  animation: grown-leaf var(--dur-control) var(--ease-control) calc(var(--dur-fast) + var(--n) * var(--dur-tick) / 4) backwards;
+}
+.grown-at > .tp-mark[data-mark='opinion'] { --x: .62; --y: .06; --turn: -70deg; }
+.grown-at > .tp-mark[data-mark='wrong'] { --x: .014; --y: .75; --turn: 0deg; }
+.grown-say:is(:hover, :focus-visible) .tp-mark { scale: 1.2; }
+@keyframes grown-leaf { from { scale: 0; } }
+
+/* 后面还收着几句 */
+.grown-list .grown-more {
+  position: relative; display: block; width: 100%; padding: var(--sp-6) var(--sp-8) var(--sp-6) var(--gutter);
+  font: var(--type-caption); color: var(--c-text-2);
+}
+.grown-more > .icon { margin-left: var(--sp-4); vertical-align: -1px; }
+.grown-more > [data-node] { position: absolute; left: var(--stem); top: 100%; }
+
+/* 别的几样：图标、名字、哪个方向的 */
+.grown-list .grown-other {
+  display: grid; grid-template-columns: var(--sp-20) minmax(0, 1fr) auto; align-items: center; width: 100%; min-height: var(--h-menu-item);
+  padding: 0 var(--sp-8); column-gap: var(--sp-12); font: var(--type-ui); color: var(--c-text);
+}
+.grown-other > .icon { color: var(--c-icon); }
+.grown-other > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grown-other > small { font: var(--type-caption); color: var(--c-text-2); }
+
+.grown > footer {
+  display: flex; flex: none; align-items: center; gap: var(--sp-20); height: var(--sp-48); padding: 0 var(--kb-s14);
+  box-shadow: var(--sh-line-top); font: var(--type-ui);
+}
+.grown > footer > .grown-remove { margin-left: auto; color: var(--c-text-2); }
+.grown > footer > .grown-remove:is(:hover, :focus-visible) { color: var(--c-danger-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .grown-stem > path, .grown-at > .tp-mark { animation: none; }
+}

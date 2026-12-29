@@ -59,9 +59,10 @@ no_page_errors "知识库：树和主题在每种纸上"
 fi
 
 if section 2 列表和条目; then
-on_papers
-to_page '[data-kb-row=d0000000001]' .kb-wv
-clear_on_paper 知识点
+# 查阅那一种看用户自己建的「小窍门」：自带的「知识点」没有自己的列表
+on_papers '&kbown'
+to_page '[data-kb-row=d0000000006]' .kb-wv
+clear_on_paper 小窍门
 to_page '[data-kb-row=d0000000002]' .kb-card
 clear_on_paper 提示词
 to_page .kb-open '.kb-en h1'

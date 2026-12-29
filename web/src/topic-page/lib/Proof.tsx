@@ -1,5 +1,5 @@
 // 点了一句话，旁边摆出它的依据：先说为什么这么标，再是查过哪几处，最后是收藏里的原话、那句话差在哪。
-// 点哪一份的标题进知识库里那一份，点原话去那条收藏、落到那句话上。
+// 点哪一份的标题进知识库里那一份（没有自己一页的，去看那条收藏的原文、点中这一句），点原话去那条收藏、落到那句话上。
 import type { ReactNode } from 'react';
 import type { Check, Claim, Quote, SourceItem, Support } from '../../bridge';
 import { Icon } from '../../icons';
@@ -61,12 +61,14 @@ interface ProofProps {
   now: Date;
   onOpenItem(item: SourceItem, quote?: string): void;
   onOpenEntry(id: string): void;
+  /** 看那条收藏的原文，点中树上的这一句 */
+  onOpenOriginal(item: string, claim: string): void;
   onOpenUrl(url: string): void;
   /** 最上面那一行：标记和能改的几样 */
   head: ReactNode;
 }
 
-export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOpenUrl }: ProofProps) {
+export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }: ProofProps) {
   const from = new Set(claim.supports.map((support) => support.item)).size;
   return (
     <>
@@ -85,7 +87,11 @@ export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOp
               {support.removed ? (
                 support.title
               ) : (
-                <button type="button" className="tp-go part-focus" onClick={() => onOpenEntry(support.entry)}>
+                <button
+                  type="button"
+                  className="tp-go part-focus"
+                  onClick={() => (support.onTree ? onOpenOriginal(support.item, claim.id) : onOpenEntry(support.entry))}
+                >
                   {support.title}
                 </button>
               )}

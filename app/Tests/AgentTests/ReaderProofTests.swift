@@ -85,6 +85,22 @@ import Testing
         #expect((secrets + own).allSatisfy(back.contains))
     }
 
+    @Test("照编号读一份知识点：拆出的每一句都在，写着在哪个主题；没长到树上的也写明")
+    func sayings() async throws {
+        let open = try await Open.start()
+        defer { open.agent.stop() }
+        let library = open.agent.agent.library, (topic, _, _, second) = try await Self.shared(library), said = second.claims
+        try await Write.settle(library, [.init(op: .skip, claims: [said[1].id], why: "谁都知道")], entry: second.entry)
+        let page = try await Self.read(open, second.entry)
+        #expect(page.contains("""
+            ## 拆出的说法
+
+            - \(said[0].text)　在主题「手冲咖啡发酸」，编号 \(topic)
+            - \(said[1].text)　没有归入知识树
+            - \(said[2].text)　还没有归入知识树
+            """), "\(page)")
+    }
+
     @Test("查证一句时，不拿挡住的收藏当参考：它的话会写进别句的理由里")
     func elsewhere() async throws {
         let library = try KnowledgeLibraryTests.library()

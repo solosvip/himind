@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptyChoice, isChecked, picked, suggest, toggle, type SaveDirection } from './choose';
 
-const directions: SaveDirection[] = [
-  { id: 'd1', name: '知识点', icon: 'book', on: true, when: '' },
-  { id: 'd2', name: '提示词', icon: 'book', on: true, when: '' },
-  { id: 'd3', name: '关掉的', icon: 'book', on: false, when: '' },
-];
+const direction = (id: string, name: string, on = true): SaveDirection => ({ id, name, note: null, thing: name, icon: 'book', on, when: '' });
+const directions = [direction('d1', '长到知识树'), direction('d2', '提示词'), direction('d3', '关掉的', false)];
 
 describe('小窗里勾哪几样', () => {
   it('先照默认勾，想好了换成建议的', () => {

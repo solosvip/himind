@@ -1,0 +1,17 @@
+/* 竖着滑的一格（class 写 part-fade-y）：滑得动时上下两头淡出，不把一行字齐腰切断；放得下时时间线不走，两头都是实的。
+   横着的那种在 fadeX.css，写法一样 */
+.part-fade-y {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-mask-image: /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(to bottom, transparent, #000 var(--part-fade-t), #000 calc(100% - var(--part-fade-b)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  mask-image: /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+    linear-gradient(to bottom, transparent, #000 var(--part-fade-t), #000 calc(100% - var(--part-fade-b)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+  animation: part-fade-t 1s linear both, part-fade-b 1s linear both;
+  animation-timeline: scroll(self y);
+  animation-range: 0 var(--sp-32), calc(100% - var(--sp-32)) 100%;
+}
+@property --part-fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --part-fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes part-fade-t { from { --part-fade-t: 0px; } to { --part-fade-t: var(--sp-32); } }
+@keyframes part-fade-b { from { --part-fade-b: var(--sp-32); } to { --part-fade-b: 0px; } }

@@ -4,7 +4,12 @@ import type { IconName } from '../../icons';
 /** 小窗里列的一个方向（图标是网页里有的那个名字） */
 export interface SaveDirection {
   id: string;
+  /** 勾选那一行怎么叫它 */
   name: string;
+  /** 名字后面跟的一句：勾上会怎样。名字说得清的没有 */
+  note: string | null;
+  /** 进度里它拆出来的东西怎么叫 */
+  thing: string;
   icon: IconName;
   on: boolean;
   /** 适用什么内容：悬停在这一行上时说 */

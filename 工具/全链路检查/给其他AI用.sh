@@ -1,7 +1,7 @@
 # 全链路检查的一段（知识库第 07 张）：其他 AI 照着复制来的说明，真的查得到收藏和知识库；挡住的一条、关掉以后都查不到。
 # 设置里打开「允许其他 AI 查阅」→ 复制接入说明 → 只拿说明里的地址和密钥去连，搜得到、读得到 → 右键一条「不给其他 AI 看」，马上搜不到也读不到
 # → 打开「允许其他 AI 存入」，存一篇文档、一个网址，窗口里都看得到 → 关掉开关，同一把密钥不管用了。主题里的话怎么挡在后台的 ReaderGateTests 里查，这里只走一条收藏。
-# 跑检查.sh 拼进来跑（source），接在 知识库.sh 后面：库里有 @e2e_brew（9601）、@e2e_grind（9602）两条推文，各拆出了一条知识点，9601 还有一个选题。
+# 跑检查.sh 拼进来跑（source），接在 知识库.sh 后面：库里有 @e2e_brew（9601）、@e2e_grind（9602）两条推文，各拆出了一句说法，9601 还有一个选题。
 # 用它们的 ev、expect、pasteboard、$bundle_id、$rows、$author、$work。
 
 # 照 MCP 的写法问一句（方法、参数）：状态码写进 $asked，回话放在 $work/问.json
@@ -48,10 +48,10 @@ told=$tools
 [[ $asked == 200 && $tools == "search read tree" ]] || reader_no "照说明连上，该有搜索、阅读、看知识树三个工具"
 print -r -- "✓ 照说明连上了，有搜索、阅读、看知识树三个工具（防：说明里的地址或密钥是错的，对方装好了也连不上）"
 use_himind search '{"query": "手冲发酸"}'
-[[ $told == *"编号 x/9601"* && $told == *"## 知识库"*"水温先提到 93 度"* ]] || reader_no "搜「手冲发酸」，该有 @e2e_brew 那条收藏，和它拆出的知识点"
+[[ $told == *"编号 x/9601"* && $told == *"## 知识库"*"水温先提到 93 度"* ]] || reader_no "搜「手冲发酸」，该有 @e2e_brew 那条收藏，和它拆出的说法"
 use_himind read '{"id": "x/9601"}'
 [[ $told == *"水温先提到 93 度，酸味就收住了"* ]] || reader_no "照搜到的编号读，该是那条收藏的原文"
-print -r -- "✓ 搜得到收藏和它拆出的知识点，照编号读得到原文"
+print -r -- "✓ 搜得到收藏和它拆出的说法，照编号读得到原文"
 
 # —— 挡住一条
 ev "document.querySelector('.sb [data-leave]').click(); true" >/dev/null
@@ -69,12 +69,12 @@ brew_menu() {
 }
 brew_menu "不给其他 AI 看" "其他 AI 将无法查阅此内容"
 use_himind search '{"query": "手冲发酸"}'
-[[ $asked == 200 && $told != *9601* && $told != *e2e_brew* && $told != *"水温先提到"* ]] || reader_no "挡住以后，搜出来的里还有它（或者它拆出的知识点）"
+[[ $asked == 200 && $told != *9601* && $told != *e2e_brew* && $told != *"水温先提到"* ]] || reader_no "挡住以后，搜出来的里还有它（或者它拆出的说法）"
 use_himind search '{"query": "豆子再磨细一格"}'
 [[ $told == *"编号 x/9602"* && $told != *9601* ]] || reader_no "只挡了一条，另一条 @e2e_grind 该照旧搜得到"
 use_himind read '{"id": "x/9601"}'
 [[ $told == "找不到这条收藏"* ]] || reader_no "挡住以后，照编号还读得到它"
-print -r -- "✓ 挡住的那条马上搜不到、读不到，它拆出的知识点也不给；另一条照旧（防：标了没用，或者把别的一起挡了）"
+print -r -- "✓ 挡住的那条马上搜不到、读不到，它拆出的说法也不给；另一条照旧（防：标了没用，或者把别的一起挡了）"
 brew_menu "允许其他 AI 看" "其他 AI 可以查阅此内容"
 use_himind read '{"id": "x/9601"}'
 [[ $told == *"水温先提到 93 度"* ]] || reader_no "又允许了，该读得到"
@@ -100,8 +100,8 @@ expect "窗口里「文件」多出这一篇，没点过头的那篇不在（防
   "document.querySelector('.list-pane').textContent.includes('周末 野餐带什么') && !document.body.textContent.includes('没点过头的一篇')"
 use_himind save_link '{"url": "https://picnic.example.com/made-up"}'
 [[ $told == *"收件箱"* ]] || reader_no "普通网页该进收件箱，请用户在 Chrome 里打开"
-use_himind add_to_knowledge '{"ids": ["x/9601"], "directions": ["知识点"]}'
-[[ $told == *"没有重拆"* ]] || reader_no "@e2e_brew 照「知识点」拆过，不该再花一回钱"
+use_himind add_to_knowledge '{"ids": ["x/9601"], "directions": ["长到知识树"]}'
+[[ $told == *"没有重拆"* ]] || reader_no "@e2e_brew 照「长到知识树」拆过，不该再花一回钱"
 print -r -- "✓ 存得进文档和网址，拆过的不重拆；没打开时存不进"
 
 # —— 关掉

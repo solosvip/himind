@@ -9,7 +9,7 @@ export type { Field, Media as KnowledgeMedia, Near, Said, SaidBrief, Sibling, Ta
 export type { FindAsk, FoundClaim, FoundEntry, FoundTopic, KnowledgeFound } from './lib/knowledge/find';
 export type { ExtractApi } from './lib/knowledge/extractApi';
 export type { ExtractDropped, ExtractGrew, ExtractJob, ExtractMade, ExtractMissed } from './lib/knowledge/extract';
-export type { ExtractPlan, ExtractState, ExtractTrial, ExtractTried, ExtractTryEntry, Grown } from './lib/knowledge/extract';
+export type { ExtractPlan, ExtractState, ExtractTrial, ExtractTried, ExtractTryEntry, Grown, GrownSay } from './lib/knowledge/extract';
 export type { ClaimKind, ClaimMark, ClaimMarks, Nearby, Place, Quote, Ref, SourceItem } from './lib/knowledge/parts';
 export type { Original, OriginalNote, OriginalPlace, Standing } from './lib/knowledge/original';
 export type { Recent, Update, UpdateStep, Waiting, WaitingCell, WaitingTrunk } from './lib/knowledge/records';

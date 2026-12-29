@@ -1,9 +1,12 @@
 // 「拆」：存到知识库的小窗、进度、试跑（后台的 /v1/knowledge/extract…，样例 app/Tests/Samples/knowledge/extract.json）。
 // 没有的字段线上不出现。后台一状态一变只推一声 {"type":"kb","ids":["j…"]}，听到了再取一回进度。
 import { count, flag, list, maybe, oneOf, record, text, time, withDefault, type Read } from './reader';
+import { directionRef, saidState } from './entry';
+import { standing } from './original';
 import { kind, origin, ref } from './parts';
 
-const made = record({ direction: text, entries: count });
+/** says：拆出来的都长在树上的那个方向，收下了几句。别的方向没有，以前拆的没记 */
+const made = record({ direction: text, entries: count, says: maybe(count) });
 export type ExtractMade = Read<typeof made>;
 
 /** 没有可拆的、没拆成的：哪个方向、一句为什么 */
@@ -77,18 +80,33 @@ export const plan = record({
 });
 export type ExtractPlan = Read<typeof plan>;
 
-const directionName = record({ id: text, name: text, icon: text });
+/** 拆出的一句：长到了哪；没长上去的，为什么（用户自己移除的没有为什么） */
+const say = record({
+  id: text,
+  text,
+  state: saidState,
+  /** 长进了哪个主题（topics 里的号） */
+  topic: maybe(text),
+  /** 他这一句站不站得住，和原文页上标的一样 */
+  mark: maybe(standing),
+  /** 在待归类里的哪一格 */
+  waiting: maybe(text),
+  why: maybe(text),
+});
+export type GrownSay = Read<typeof say>;
 
 /** 一条收藏拆出了什么、长进了哪几个主题（/v1/knowledge/item） */
 export const grown = record({
   /** 查证以后的总评；没查证过的是 null */
   verdict: maybe(text),
-  entries: list(record({ id: text, title: text, direction: directionName })),
-  none: withDefault(list(record({ direction: directionName, why: text })), []),
+  entries: list(record({ id: text, title: text, direction: directionRef })),
+  none: withDefault(list(record({ direction: directionRef, why: text })), []),
   /** claims：有几句长在那儿 */
   topics: withDefault(list(record({ id: text, name: text, claims: withDefault(count, 0) })), []),
   /** 待归类几句 */
   waiting: withDefault(count, 0),
+  /** 一句一句，照在条目里的先后。不沉淀的方向拆出的不在里面 */
+  says: withDefault(list(say), []),
 });
 export type Grown = Read<typeof grown>;
 

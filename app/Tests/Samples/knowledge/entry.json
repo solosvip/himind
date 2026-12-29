@@ -81,7 +81,7 @@
           ],
           "settled": {
             "claim": "sk3m7qz0011",
-            "relation": "same"
+            "relation": "adds"
           }
         },
         {
@@ -110,7 +110,8 @@
       "direction": {
         "id": "d0000000001",
         "name": "知识点",
-        "icon": "quote"
+        "icon": "quote",
+        "on_tree": true
       },
       "body": "",
       "quotes": [],
@@ -153,7 +154,8 @@
           "direction": {
             "id": "d0000000001",
             "name": "知识点",
-            "icon": "quote"
+            "icon": "quote",
+            "on_tree": true
           },
           "item": {
             "key": "x/9000000000000000101",
@@ -370,7 +372,8 @@
           "direction": {
             "id": "d0000000001",
             "name": "知识点",
-            "icon": "quote"
+            "icon": "quote",
+            "on_tree": true
           }
         },
         {
@@ -468,7 +471,8 @@
           "direction": {
             "id": "d0000000001",
             "name": "知识点",
-            "icon": "quote"
+            "icon": "quote",
+            "on_tree": true
           }
         },
         {

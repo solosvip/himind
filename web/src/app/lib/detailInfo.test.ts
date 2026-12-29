@@ -7,10 +7,11 @@ const cat = (id: number, name: string) => ({ id, name }) as Category;
 /** 拆出了几份、总评、写进了哪几个主题各几句 */
 const grown = (entries: number, verdict: string | null = null, topics: Record<string, number> = {}): Grown => ({
   verdict,
-  entries: Array.from({ length: entries }, (_, i) => ({ id: `e${i}`, title: `第 ${i} 份`, direction: { id: 'd1', name: '知识点', icon: 'quote' } })),
+  entries: Array.from({ length: entries }, (_, i) => ({ id: `e${i}`, title: `第 ${i} 份`, direction: { id: 'd1', name: '知识点', icon: 'quote', onTree: true } })),
   none: [],
   topics: Object.entries(topics).map(([id, claims]) => ({ id, name: `主题 ${id}`, claims })),
   waiting: 0,
+  says: [],
 });
 const actions = (over: Partial<DetailInfoActions> = {}): DetailInfoActions => ({
   categories: { all: [cat(1, '生图提示词'), cat(2, '写作方法'), cat(3, '一人公司')] },
@@ -22,6 +23,7 @@ const actions = (over: Partial<DetailInfoActions> = {}): DetailInfoActions => ({
   onReveal: vi.fn(),
   onKb: vi.fn(),
   onVerdict: vi.fn(),
+  onGrown: vi.fn(),
   ...over,
 });
 
@@ -78,14 +80,20 @@ describe('详情最底下我记的那一条', () => {
     expect(run.onCopy).toHaveBeenCalledWith(shown);
   });
 
-  it('存到知识库：按钮带着这一条拆出过几份，点了开小窗（防：拆过的和没拆过的一个样）', () => {
-    const onKb = vi.fn();
-    const shown = item();
-    expect(detailInfo(shown, actions({ onKb })).kb.entries).toBe(0);
-    const info = detailInfo(shown, actions({ onKb, grown: grown(3) }));
-    expect(info.kb.entries).toBe(3);
-    info.kb.open();
+  it('知识库那颗：没拆过的开「存到知识库」；拆过的写着拆出多少，点了看拆出了什么（防：拆过的和没拆过的一个样，拆出的说法没处看）', () => {
+    const [onKb, onGrown, button, shown] = [vi.fn(), vi.fn(), {} as HTMLElement, item()];
+    const fresh = detailInfo(shown, actions({ onKb, onGrown }));
+    expect(fresh.kb.got).toBe('');
+    fresh.kb.open(button);
     expect(onKb).toHaveBeenCalledWith(shown);
+    expect(onGrown).not.toHaveBeenCalled();
+    const says = ['c1', 'c2'].map((id) => ({ id, text: id, state: 'settled' as const, topic: 'n1', mark: null, waiting: null, why: null }));
+    const known = grown(2, null, { n1: 2 }), prompt = { ...known.entries[1]!, direction: { id: 'd2', name: '提示词', icon: 'sparkles', onTree: false } };
+    const split = detailInfo(shown, actions({ onKb, onGrown, grown: { ...known, entries: [known.entries[0]!, prompt], says } }));
+    expect(split.kb.got).toBe('2 句说法、1 条其他内容');
+    split.kb.open(button);
+    expect(onGrown).toHaveBeenCalledWith(shown, button);
+    expect(onKb).toHaveBeenCalledTimes(1);
   });
 
   it('「查证」写总评，点了去看它的原文，从它写进去最多的那个主题看；一样多的算先写进去的那个（防：写进好几个主题的，左边列的是不相干的那个）', () => {

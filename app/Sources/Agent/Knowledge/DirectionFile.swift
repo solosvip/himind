@@ -72,7 +72,11 @@ struct DirectionFile {
     var on: Bool { self["on"].map(Self.yes) ?? true }
     var preset: Bool { self["preset"].map(Self.yes) ?? false }
     var settles: Bool { self["settles"].map(Self.yes) ?? false }
-    var ref: Knowledge.DirectionRef { .init(id: id ?? "", name: name, icon: icon) }
+    /// 拆出来的都长到知识树上、不单独列一页：自带的「知识点」。用户把它的沉淀关了，拆出来的没处看，照旧列
+    var onTree: Bool { id == BuiltInDirections.points.id && settles }
+    /// 窗口里的叫法：勾上它，内容会长到知识树上。用户改过名字的照他的
+    var label: String? { onTree && name == BuiltInDirections.points.name ? "长到知识树" : nil }
+    var ref: Knowledge.DirectionRef { .init(id: id ?? "", name: name, icon: icon, onTree: onTree ? true : nil) }
     /// 说明的指纹；头上那几行、词表改了不算改版
     var version: String { String(KnowledgeTable.digest(body).prefix(12)) }
 
@@ -132,6 +136,11 @@ struct DirectionFile {
         url.deletingPathExtension().lastPathComponent.precomposedStringWithCanonicalMapping.lowercased()
             == fileName(name).precomposedStringWithCanonicalMapping.lowercased()
     }
+}
+
+extension DirectionFiles {
+    /// 拆出来的都长在知识树上、没有自己那一页的是哪个方向；没有这样的是 nil
+    func onTree() throws -> String? { try list().first(where: \.onTree)?.id }
 }
 
 /// 词表（「拆解方向/词表.md」）：几张单子，一行一张「内容类型: 清单、教程、其他」。几个方向共用，用户改一处，写着照它挑的都跟着变
