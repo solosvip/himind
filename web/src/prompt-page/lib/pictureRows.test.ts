@@ -34,7 +34,7 @@ describe('一组怎么分成一排排', () => {
       const near = rows.slice(1).flatMap((_, k) =>
         edge(k, (box) => box.y + box.h === rows[k]!.height).flatMap((a) => edge(k + 1, (box) => !box.y).filter((b) => a !== b && Math.abs(a - b) <= 5)));
       expect(near).toEqual([]);
-      seen.forEach(({ w, h }, k) => expect(Math.abs(Math.log(w / h / ratios[k]!))).toBeLessThanOrEqual(0.06));
+      seen.forEach(({ w, h }, k) => expect(Math.abs(Math.log(w / h / ratios[k]!))).toBeLessThanOrEqual(0.07));
     }
   });
 

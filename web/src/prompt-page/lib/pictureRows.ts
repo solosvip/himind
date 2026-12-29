@@ -38,8 +38,8 @@ function bandsFor(ratios: readonly number[], tier: Tier, gap: number): readonly 
 const SLIMMEST = 1 / 3, WIDEST = 3.5;
 export const wallRatio = ({ width, height }: { width: number; height: number }) => Math.min(WIDEST, Math.max(SLIMMEST, width / height));
 
-/** 为了把缝对齐，一张的宽高比最多差这么多：每边裁掉不到三个百分点，看不出来 */
-const CROP = 0.06;
+/** 为了把缝对齐，一张的宽高比最多差这么多：每边裁掉三个百分点上下，看不出来 */
+const CROP = 0.07;
 
 export function pictureRows(ratios: readonly number[], width: number, tier: Tier, gap: number): WallRow[] {
   const sizes = mosaicSizes(tier.width, tier.view, gap), rows: WallRow[] = [], starts: number[] = [];
