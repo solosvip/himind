@@ -7,18 +7,40 @@ const shade = (hue: number, saturation: number, lightness: number) => `hsl(${hue
 const svg = (body: string, width: number, height: number) =>
   `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${body}</svg>`)}`;
 
-/** 一张配图：上浅下深的低饱和渐变，加两团柔光，看着像照片的明暗 */
-export function picture(seed: number, width: number, height: number): string {
+/** 上浅下深的低饱和渐变，加两团柔光，看着像照片的明暗；一张里画几块的，渐变各起各的名字 */
+function scene(seed: number, width: number, height: number, id = 'g'): string {
   const hue = HUES[seed % HUES.length]!;
   const r = Math.max(width, height);
-  return svg(
-    `<defs><linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${shade(hue, 32, 82)}"/><stop offset="1" stop-color="${shade((hue + 24) % 360, 26, 52)}"/></linearGradient></defs>` +
-      `<rect width="${width}" height="${height}" fill="url(#g)"/>` +
-      `<circle cx="${width * 0.72}" cy="${height * 0.3}" r="${r * 0.22}" fill="${shade(hue, 40, 92)}" opacity="0.55"/>` +
-      `<circle cx="${width * 0.22}" cy="${height * 0.86}" r="${r * 0.34}" fill="${shade((hue + 40) % 360, 24, 40)}" opacity="0.35"/>`,
-    width,
-    height,
+  return (
+    `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${shade(hue, 32, 82)}"/>` +
+    `<stop offset="1" stop-color="${shade((hue + 24) % 360, 26, 52)}"/></linearGradient></defs>` +
+    `<rect width="${width}" height="${height}" fill="url(#${id})"/>` +
+    `<circle cx="${width * 0.72}" cy="${height * 0.3}" r="${r * 0.22}" fill="${shade(hue, 40, 92)}" opacity="0.55"/>` +
+    `<circle cx="${width * 0.22}" cy="${height * 0.86}" r="${r * 0.34}" fill="${shade((hue + 40) % 360, 24, 40)}" opacity="0.35"/>`
   );
+}
+
+/** 一张配图 */
+export const picture = (seed: number, width: number, height: number): string => svg(scene(seed, width, height), width, height);
+
+interface Sheet {
+  across: number;
+  down: number;
+  /** 一格多大，格子之间、四周留多少 */
+  wide: number;
+  high: number;
+  space: number;
+}
+
+/** 一张拼图：白底上一格格配图，第 n 格和 picture(seed + n) 一样；连每一格在哪 */
+export function sheet(seed: number, { across, down, wide, high, space }: Sheet) {
+  const width = across * (wide + space) + space, height = down * (high + space) + space;
+  const tiles = Array.from({ length: across * down }, (_, n) => ({
+    x: space + (n % across) * (wide + space), y: space + Math.floor(n / across) * (high + space), width: wide, height: high,
+  }));
+  const drawn = tiles.map(({ x, y }, n) =>
+    `<svg x="${x}" y="${y}" width="${wide}" height="${high}" viewBox="0 0 ${wide} ${high}">${scene(seed + n, wide, high, `g${n}`)}</svg>`);
+  return { src: svg(`<rect width="${width}" height="${height}" fill="${shade(0, 0, 100)}"/>${drawn.join('')}`, width, height), width, height, tiles };
 }
 
 /** 一张头像：像一张虚化了的人像照片，斜着从亮到暗的低对比渐变，加一团柔光（不画人形剪影：那像「没有头像」） */

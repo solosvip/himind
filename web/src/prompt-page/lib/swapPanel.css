@@ -1,0 +1,67 @@
+/* 「更换图片」的小面板：图和图之间、图到面板边上，一圈都是匀的 */
+.panel:has(> .swap-panel) { width: auto; min-width: var(--panel-w); }
+.swap-panel { display: grid; gap: var(--sp-8); padding: var(--sp-6); }
+.swap-panel-h {
+  overflow: hidden;
+  /* 名字再长也不把面板撑宽 */
+  width: 0;
+  min-width: 100%;
+  font: var(--type-ui-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.swap-panel-h > span { margin-left: var(--sp-8); font: var(--type-ui); color: var(--c-text-2-glass); }
+.swap-panel-note { margin: 0; font: var(--type-caption); color: var(--c-text-2-glass); }
+/* 要等的多半是图多的长文：先占满那么大，图来了不跳 */
+.swap-panel-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-8);
+  margin: 0;
+  font: var(--type-ui);
+  color: var(--c-text-2-glass);
+}
+.swap-panel[data-late] .swap-wall { animation: swap-late-in var(--dur-swap) var(--ease-out) backwards; }
+@keyframes swap-late-in { from { opacity: 0; } }
+
+/* 四周让出一点：键盘走到的那一圈画得全 */
+.swap-list { margin: calc(-1 * var(--sp-4)); padding: var(--sp-4); scrollbar-width: none; }
+.swap-wall { position: relative; }
+.swap-cell {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-row);
+  background: var(--c-fill);
+  cursor: default;
+  scroll-margin-block: var(--sp-32);
+}
+.swap-cell:focus-visible { outline: var(--focus-w) solid var(--c-focus); }
+.swap-cell-in { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.swap-cell-in > :is(.picture, video) { position: absolute; transition: transform var(--dur-layout) var(--ease-out); }
+.swap-cell:hover > .swap-cell-in > * { transform: scale(var(--prompt-swap-zoom)); }
+@media (prefers-reduced-motion: reduce) {
+  .swap-cell:hover > .swap-cell-in > * { transform: none; }
+}
+/* 圈画在图上面 */
+.swap-cell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--sh-image-edge);
+  pointer-events: none;
+}
+.swap-cell[aria-pressed='true']::after { box-shadow: var(--sh-hit); }
+.swap-mark {
+  position: absolute;
+  right: var(--sp-6);
+  bottom: var(--sp-6);
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-key);
+  background: var(--c-scrim);
+  backdrop-filter: var(--scrim-blur);
+  font: var(--type-micro-strong);
+  color: var(--c-on-scrim);
+}

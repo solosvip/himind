@@ -36,6 +36,8 @@ export type OpenPanel = {
   label: string;
   /** 换到别的软件去再回来，还开着（要去浏览器里拷贝链接的） */
   stays?: boolean;
+  /** at 不是按钮，是右键点的那一格，x 是点在哪：面板不盖住它，开着时它写着 data-context（画一圈），点它也是关 */
+  spot?: { x: number };
   content: (close: () => void) => ReactNode;
   returnFocus: HTMLElement | null;
 };
@@ -73,7 +75,7 @@ export function openMenu(at: MenuAnchor, entries: readonly MenuEntry[], { align 
 export function openPanel(
   at: HTMLElement,
   content: (close: () => void) => ReactNode,
-  { align = 'start', label, stays }: Pick<OpenPanel, 'label' | 'stays'> & { align?: 'start' | 'end' },
+  { align = 'start', label, stays, spot }: Pick<OpenPanel, 'label' | 'stays' | 'spot'> & { align?: 'start' | 'end' },
 ) {
   const open = store.get().open;
   if (open && open.at === at) {
@@ -82,7 +84,7 @@ export function openPanel(
   }
   const returnFocus = at.isConnected ? at : document.activeElement instanceof HTMLElement ? document.activeElement : null;
   closeFloat({ instant: true });
-  store.set({ ...store.get(), open: { kind: 'panel', id: nextId++, at, align, label, stays, content, returnFocus } });
+  store.set({ ...store.get(), open: { kind: 'panel', id: nextId++, at, align, label, stays, spot, content, returnFocus } });
 }
 
 /** 关掉开着的那个；instant：不等淡出（开新的、窗口大小变了）；only：开着的还是这一个才关（等后台回话才关的，这期间可能已经换成别的了） */

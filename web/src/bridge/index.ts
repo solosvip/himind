@@ -85,6 +85,7 @@ export { MAX_PROMPT_TITLE, PROMPT_KINDS } from './lib/promptsProtocol';
 export type {
   ComingPrompts, Gathering, Prompt, PromptCategory, PromptChinese, PromptKind, PromptList, PromptMedium, PromptsApi, PromptSegment, Span,
 } from './lib/promptsProtocol';
+export type { PictureChoice, PictureTile, PromptPictures } from './lib/promptPicturesProtocol';
 export { REWORK_SAMPLES } from './lib/reworkProtocol';
 export type { ProjectRework, ReworkAct, ReworkMode, ReworkRun, ReworkSample } from './lib/reworkProtocol';
 export type { HomeFacts, ProjectHomeApi } from './lib/projectHomeProtocol';

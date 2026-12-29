@@ -79,6 +79,22 @@ extension WindowMessageSamplesTests {
         #expect(BridgeMessage.parse(try sample("webToShell", "revealPrompt")) == .reveal(id: 1033, what: .prompt(3)))
     }
 
+    @Test("更换图片（提示词第 13 张）：能换成哪几张、换上拼图里的一格，后台写的、认的都和样例一样，外框转得过去") func promptPictures() throws {
+        typealias API = PromptAPI
+        let sheet = "https://pbs.twimg.com/media/boats.jpg", drawn = "himind://files/item/8/2.webp?v=c3d4e5f6a7b8"
+        let tile = API.Tile(x: 12, y: 8, width: 580, height: 440)
+        let film = API.Choice(url: "https://video.twimg.com/ext_tw_video/1/vid/1280x720/a.mp4", film: true, src: "himind://files/item/8/4.webp?v=d4e5f6a7b8c9",
+                              width: 1280, height: 720, current: true)
+        let pictures = API.Pictures(choices: [.init(url: sheet, tile: tile, src: drawn, width: 1200, height: 900),
+                                              .init(url: sheet, src: drawn, width: 1200, height: 900), film], missing: 2)
+        #expect(try written(pictures) == json(sample("promptPictures")))
+        let asked = BridgeMessage.parse(try sample("webToShell", "requestPromptPictures"))
+        #expect(asked == .request(id: 1036, method: "GET", path: API.pictures + "?id=5", body: nil))
+        let body = #"{"id":5,"url":"\#(sheet)","tile":{"x":12,"y":8,"width":580,"height":440}}"#
+        #expect(BridgeMessage.parse(try sample("webToShell", "swapPromptPicture")) == .request(id: 1037, method: "POST", path: API.pictures, body: body))
+        #expect(try JSONDecoder().decode(API.Swap.self, from: Data(body.utf8)) == .init(id: 5, url: sheet, tile: tile))
+    }
+
     @Test("整理提示词：整理到哪了，后台写出来的和样例一样，没有的不写；网页点整理、问到哪了，外框转得过去，试跑的那条不转") func prompts() throws {
         typealias API = PromptAPI
         #expect(try written(API.Gathering(phase: .done, made: 3, missed: 1)) == json(sample("gathering")))

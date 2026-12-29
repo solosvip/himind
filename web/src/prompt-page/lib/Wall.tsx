@@ -279,10 +279,11 @@ export function Wall(props: WallProps) {
     // 展开着的那块：画面从原来那么大长成新的，字挪过去
     const el = laid.panels.now && laid.panels.now.serial === wasOpen?.serial ? panelEl(laid.panels.now) : null;
     if (!el || panelWas === null) return;
-    const down = panelWas - (laid.base + at.panelTop(laid, laid.panels.now!) - scroll);
-    for (const [name, box] of partsOf(el)) {
+    const down = panelWas - (laid.base + at.panelTop(laid, laid.panels.now!) - scroll), parts = partsOf(el), slides = sameSplit(was.parts, parts);
+    for (const [name, box] of parts) {
       const from = was.parts.get(name), part = el.querySelector<HTMLElement>(`[data-part="${name}"]`);
-      if (from && part) glide(part, { ...from, y: from.y + down }, box, name === 'face');
+      // 换上了别的图的，画面自己在长（data-grows）
+      if (from && part && !('grows' in part.dataset)) glide(part, slides ? { ...from, y: from.y + down } : null, box, name === 'face');
     }
   }
 
@@ -314,7 +315,13 @@ export function Wall(props: WallProps) {
       const opening = now && now.serial !== was.panels.now?.serial ? now : null;
       const closing = old && old.serial === was.panels.now?.serial ? old : null;
       if (opening || closing) turn(at, laid, opening, closing);
-      else if (was.plan === plan && now && Math.abs(high - was.high) >= 1) at.resize(laid, now, high);
+      else if (was.plan === plan && now) {
+        // 里面换了一张、换了一段：画面宽了窄了，字那一栏从原来的地方滑过去
+        const side = el?.querySelector<HTMLElement>('[data-part="side"]'), [from, to] = [was.parts.get('side'), parts.get('side')];
+        const same = now.serial === was.panels.now?.serial && !latest.current.resizing;
+        if (same && side && from && to) glide(side, sameSplit(was.parts, parts) ? from : null, to, false);
+        if (Math.abs(high - was.high) >= 1) at.resize(laid, now, high);
+      }
     }
     // 收完了：焦点回到原来那一格
     if (!old && refocus.current) {
@@ -451,6 +458,9 @@ function orderOf(cells: readonly WallCell[]): Map<string, { at: number; all: num
   });
   return new Map(placed.map(({ key, tray, at }) => [key, { at, all: counts.get(tray)! }]));
 }
+
+/** 画面从无到有、从有到无的，字那一栏整个重排了：不滑过去，在新的地方淡进来 */
+const sameSplit = (was: ReadonlyMap<string, Box>, now: ReadonlyMap<string, Box>) => was.has('face') === now.has('face');
 
 /** 展开的那块里，画面和字排在哪。照排版量，不照眼前看见的：正飞着、滑着的时候量，也是它落定的地方 */
 function partsOf(panel: HTMLElement): Map<string, Box> {

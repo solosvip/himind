@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';
+import { parsePictures } from './promptPicturesProtocol';
 import { parseIncoming } from './protocol';
 import { parseGathering, parsePrompts, PROMPTS_PATHS } from './promptsProtocol';
 import { createShell } from './shell';
@@ -140,6 +141,34 @@ describe('外文的看中文（提示词第 08 张）', () => {
     const done = prompts.translate(6);
     answer(200, { changed: [6] });
     expect(await done).toEqual({ ok: true, value: [6] });
+  });
+});
+
+describe('更换图片（提示词第 13 张）', () => {
+  const [tile, whole, film] = samples.promptPictures.choices;
+  test('读得懂后台写的：是整张、拼图上的哪一格、视频，现在用着哪张，几张没下载', () => {
+    expect(parsePictures(samples.promptPictures)).toEqual({
+      choices: [{ ...tile, film: false, current: false }, { ...whole, tile: null, film: false, current: false }, { ...film, tile: null }], missing: 2,
+    });
+    expect(parsePictures({ choices: [] })).toEqual({ choices: [], missing: 0 });
+  });
+  test('有一张读不懂就整个不认（防：裁出来的那一格是歪的，换上了才发现）', () => {
+    for (const bad of [{ url: null }, { src: '' }, { width: 0 }, { tile: null }, { tile: { ...tile!.tile, x: -1 } }, { tile: { ...tile!.tile, height: 0 } }]) {
+      expect(parsePictures({ choices: [whole, { ...tile, ...bad }] }), JSON.stringify(bad)).toBeNull();
+    }
+    expect([parsePictures({ choices: [whole], missing: -1 }), parsePictures({ missing: 2 })]).toEqual([null, null]);
+  });
+  test('发给外框的和样例一样；挑整张的不写是哪一格；原收藏删了的把后台那句话带回来', async () => {
+    const { shell: { prompts }, sent, answer } = shellWith(), names = ['requestPromptPictures', 'swapPromptPicture'] as const, { url } = tile!;
+    const asked = prompts.pictures(5);
+    answer(409, { error: '原收藏已删除，没有可更换的图片' });
+    expect(await asked).toMatchObject({ ok: false, message: '原收藏已删除，没有可更换的图片' });
+    const swapped = prompts.swap(5, { url, tile: tile!.tile! });
+    answer(200, { changed: [5], undo: 11 });
+    expect(await swapped).toEqual({ ok: true, value: { value: [5], undo: 11 } });
+    expect(sentLike(sent, names)).toEqual(names.map((name) => samples.webToShell[name]));
+    void prompts.swap(5, { url, tile: null });
+    expect(JSON.parse(String(sent.at(-1)!.body))).toEqual({ id: 5, url });
   });
 });
 

@@ -8,6 +8,7 @@
 .prompt-in[data-stacked] { flex-direction: column; }
 
 .prompt-pics { flex: none; }
+.prompt-pics[data-late] { animation: prompt-in var(--dur-layout); }
 .prompt-big {
   position: relative;
   display: block;

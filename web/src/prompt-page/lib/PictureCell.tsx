@@ -120,7 +120,7 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
       <button type="button" className="prompt-face" data-face="" aria-label={`${out ? '收起' : '展开'}「${prompt.title}」`} onClick={open}
         onPointerEnter={() => up && to('name', BACK_MS)} onPointerMove={many ? look : undefined}>
         {bare ? text : shots.map(({ small }, index) => (index === 0 || drawn || index === shown) && (
-          <Picture key={index} src={small} edge={index === shown} lostLabel={unavailableLabel('image')} data-on={index === shown || undefined} />
+          <Picture key={index} src={small} keep edge={index === shown} lostLabel={unavailableLabel('image')} data-on={index === shown || undefined} />
         ))}
         {many && drawn && (
           <span className="prompt-many" aria-hidden="true">

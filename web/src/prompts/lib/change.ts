@@ -1,8 +1,8 @@
-// 用户改提示词的几样（提示词第 06 张）：标星、改题目、换分类、移到废纸篓、放回、彻底删除，和三类的分类表。
+// 用户改提示词的几样（提示词第 06、13 张）：标星、改题目、换分类、换图、移到废纸篓、放回、彻底删除，和三类的分类表。
 // 窗口里当场就变，不等后台；没改成的退回去、说为什么。能撤的都进撤销记录（undo 模块，和收藏那边是同一份，⌘Z 撤的也是它）。
-// 眼前看得见的（标星、改题目）不另说；结果不在眼前的出提示条，带「撤销」。
+// 眼前看得见的（标星、改题目、换图）不另说；结果不在眼前的出提示条，带「撤销」。
 // 正展开着的要离开眼前（删掉、放回、换到另一类）：先收起来，看得见它回到哪一格，再拿走（fold）。
-import type { Prompt, PromptCategory, PromptKind, Result, WindowShell } from '../../bridge';
+import type { PictureChoice, Prompt, PromptCategory, PromptKind, PromptPictures, Result, WindowShell } from '../../bridge';
 import type { IconName } from '../../icons';
 import { askConfirm, showToast, type ToastAction } from '../../parts';
 import { countText } from '../../shared';
@@ -21,6 +21,10 @@ export interface PromptChanges {
   move(prompt: Prompt, to: PromptCategory): Promise<void>;
   /** 新建一个分类并放进去，一步撤销；建成了回 true。again 同上 */
   moveToNew(prompt: Prompt, name: string, again?: () => void): Promise<boolean>;
+  /** 能换成哪几张图、哪几段视频；没要到的说一声，回 null。what 是在做什么：「更换图片」「添加图片」 */
+  pictures(prompt: Prompt, what: string): Promise<PromptPictures | null>;
+  /** 换上这一张，墙上也换好了回 true。连着点几张的，一张换完再换下一张 */
+  swap(prompt: Prompt, to: PictureChoice, what: string): Promise<boolean>;
   /** 移到废纸篓；已经在里面的是彻底删除，先确认 */
   remove(prompt: Prompt): Promise<void>;
   /** 整个合集移到废纸篓，一步撤得回来 */
@@ -48,6 +52,9 @@ function refuse(failed: string, { reason, message }: Refused, again?: () => void
   told = { text, close: showToast(text, { icon: 'alert', actions }).close };
   return false;
 }
+
+/** 换图的排成一队：同时发出去，谁先换上说不准，撤销的先后也会乱 */
+let swapping: Promise<unknown> = Promise.resolve();
 
 /** fold：这一条正展开着的话收起来，收完了回话；没有墙的地方（侧栏）不用给 */
 export function promptChanges(shell: WindowShell, fold: (id: number) => Promise<void> = async () => undefined): PromptChanges {
@@ -110,6 +117,22 @@ export function promptChanges(shell: WindowShell, fold: (id: number) => Promise<
       if (done) moved(prompt, made, `${label}并移入${nameOf(prompt)}`, [undo, done.undo], true);
       else recordUndo({ label, items: [], steps: [undo] });
       return true;
+    },
+    async pictures({ id }, what) {
+      const got = await api.pictures(id);
+      return got.ok ? got.value : (refuse(`${what}失败`, got), null);
+    },
+    swap(prompt, to, what) {
+      const mine = swapping.then(async () => {
+        const done = await api.swap(prompt.id, to);
+        if (!done.ok) return refuse(`${what}失败`, done);
+        // 后台也会说一声，晚一点才到：先要来，小面板收起的那一下墙上已经是新的
+        await data.renew([prompt.id]);
+        if (done.value.undo !== null) recordUndo({ label: `${what}${nameOf(prompt)}`, items: [], steps: [done.value.undo] });
+        return true;
+      });
+      swapping = mine;
+      return mine;
     },
     async remove(prompt) {
       const { id, trashed, item } = prompt, name = nameOf(prompt);

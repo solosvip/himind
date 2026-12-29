@@ -45,8 +45,10 @@ import Testing
         let scene = try await Self.scene()
         defer { scene.stop() }
         let made = try await scene.list(), listed = try await Self.choices(scene.agent, made[1].id)
-        let tiles = [12, 184].flatMap { y in [12, 264, 516].map { x in PromptAPI.Tile(x: x, y: y, width: 240, height: 160) } }
-        #expect(listed.choices.map(\.tile) == tiles + [nil, nil] && listed.missing == nil)
+        // 图压过一遍（WebP），切在哪差一两个点
+        let tiles = listed.choices.prefix(6).compactMap(\.tile), drawn = [12, 184].flatMap { y in [12, 264, 516].map { x in [x, y, 240, 160] } }
+        let near = zip(tiles, drawn).allSatisfy { tile, wanted in zip([tile.x, tile.y, tile.width, tile.height], wanted).allSatisfy { abs($0 - $1) <= 2 } }
+        #expect(tiles.count == 6 && near && listed.choices.suffix(2).allSatisfy { $0.tile == nil } && listed.missing == nil, "\(tiles)")
         #expect(listed.choices.map(\.url) == Array(repeating: scene.sheet, count: 7) + [scene.single])
         #expect(listed.choices.map(\.current) == [nil, nil, true, nil, nil, nil, nil, nil], "绿的那条露着第三格")
         #expect(listed.choices.map { [$0.width, $0.height] } == Array(repeating: [768, 356], count: 7) + [[240, 160]], "一格也照整张多大写，窗口从整张上裁")
@@ -124,12 +126,13 @@ import Testing
         #expect(try await scene.shown() == [["拼图 240x160 绿", whole]], "挑里面没有的：原来那几张不留")
 
         try scene.agent.sql("DELETE FROM prompt_media")
+        let left = G.files(scene.agent, before)
         #expect(try await Self.choices(scene.agent, before.id).choices.allSatisfy { $0.current == nil })
         let filled = try await Self.swap(scene.agent, before.id, choices[7])
         #expect(try await scene.shown() == [[single]])
         #expect(try await E.undo(scene.agent, filled).status == 200)
-        let empty = try await scene.list()[0]
-        #expect(empty.media.isEmpty && !G.files(scene.agent, empty).contains { $0.hasSuffix(".webp") })
+        #expect(try await scene.list()[0].media.isEmpty)
+        #expect(G.files(scene.agent, before) == left, "防：撤回去了，换上的那张还留在文件夹里")
     }
 
     @Test("换过的是用户自己挑的：重新整理、重新配图都不动，这回没圈到它也留着，关了再开还是它；别的几条照旧") func keeps() async throws {

@@ -1,5 +1,5 @@
 // 一条提示词的菜单（提示词第 06 张）：右键、「更多」是同一份。
-// 平时：复制、标星；重命名、移到（这一类的别的分类、新建一个，或者归到另外两类）；打开原收藏、在访达中显示、重新整理；移到废纸篓。
+// 平时：复制、标星；重命名、移到（这一类的别的分类、新建一个，或者归到另外两类）、更换图片；打开原收藏、在访达中显示、重新整理；移到废纸篓。
 // 外文的在「复制」下面多一项：翻译为中文，有了中文的换着看（提示词第 08 张）。
 // 废纸篓里的：复制、打开原收藏、在访达中显示；放回、彻底删除。
 // 合集的（bundleMenu，提示词第 07 张）：展开、收起；打开原收藏、重新整理；整个移到废纸篓。
@@ -7,6 +7,7 @@ import { PROMPT_KINDS, type Prompt, type PromptCategory, type PromptKind } from 
 import type { MenuEntry } from '../../parts';
 import { faceOf, hasFaces, KIND_NAMES, type Bundle, type Face } from '../../prompts';
 import { keyText } from '../../shortcuts';
+import { swapName } from './swapWords';
 
 export interface PromptMenuRun {
   copy(): void;
@@ -17,6 +18,8 @@ export interface PromptMenuRun {
   move(to: PromptCategory): void;
   /** 新建一个分类，放进去 */
   moveToNew(): void;
+  /** 图配错了，换成原文里的另一张；还空着的补上一张 */
+  swap(): void;
   /** 打开它原来那条收藏；收藏没有了的，打开原网页 */
   origin(): void;
   reveal(): void;
@@ -90,6 +93,10 @@ export function promptMenu(prompt: Prompt, categories: readonly PromptCategory[]
     ...own.map((one): MenuEntry => ({ label: one.name, radio: true, checked: one.id === category, onSelect: () => run.move(one) })),
     LINE, { label: '新建分类', onSelect: run.moveToNew }, LINE, ...others,
   ];
+  // 文字那一类没有画面
+  const picture: MenuEntry[] = kind === 'text' ? [] : [
+    { label: swapName(prompt), icon: 'image', disabled: item === null, detail: item === null ? '原收藏已删除' : undefined, onSelect: run.swap },
+  ];
   return [
     copy,
     ...face,
@@ -97,6 +104,7 @@ export function promptMenu(prompt: Prompt, categories: readonly PromptCategory[]
     LINE,
     { label: '重命名', icon: 'pencil', onSelect: run.rename },
     { label: '移到', icon: 'arrowRight', submenu: places },
+    ...picture,
     LINE,
     ...source,
     { label: '重新整理', icon: 'retry', disabled: item === null, onSelect: run.again },

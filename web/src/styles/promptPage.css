@@ -51,6 +51,12 @@
   --prompt-read-gap: 48px; /* 两栏之间 */
   --prompt-read-w: 640px; /* 右边全文最宽 */
   --prompt-list-copy: 80px; /* 合集的目录里，指着一条出来的「复制」多宽：照「已复制」定死 */
+  --prompt-swap-w: 640px; /* 「更换图片」的小面板：图那一块最宽 */
+  --prompt-swap-h: 540px; /* 最高，再多就在里面滚 */
+  --prompt-swap-least: 120px; /* 一排图最矮：再矮就认不出是哪张了 */
+  --prompt-swap-most: 200px; /* 一排图最高：图少的时候 */
+  --prompt-swap-rest: 60px; /* 图上面、下面的字一共多高：窗口矮的时候要给它留着 */
+  --prompt-swap-zoom: 1.05; /* 指着的那一格，图在框里放大到多大 */
 }
 
 /* 提示词页这一栏够宽：照这一栏的宽分（1400 以上） */

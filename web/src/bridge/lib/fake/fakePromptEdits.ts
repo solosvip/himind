@@ -1,9 +1,11 @@
 // 假后台里用户改提示词的那几条路（提示词第 06 张，照后台 app/Sources/Agent/Prompts/Library+PromptChanges.swift 回）：
-// 标星、题目、分类、废纸篓、分类表。每样记一步撤销（fakeUndo.ts 的 recordCustom），撤的时候只改回当时动过的那一样。
+// 标星、题目、分类、换图、废纸篓、分类表。每样记一步撤销（fakeUndo.ts 的 recordCustom），撤的时候只改回当时动过的那一样。
 import type { FakeReply } from './fakePages';
+import { isShown, type FakePictures } from './fakePromptPictures';
 import type { createUndoLog } from './fakeUndo';
 import type { WireCategory, WirePrompt } from './promptSamples';
 import { MAX_NAME } from '../categoryProtocol';
+import { PROMPT_PICTURES_PATH, type PictureTile } from '../promptPicturesProtocol';
 import {
   EDIT_PROMPT_PATH, MAX_PROMPT_TITLE, PROMPT_CATEGORIES_PATH, PURGE_PROMPTS_PATH, REMOVE_PROMPT_CATEGORY_PATH, RENAME_PROMPT_CATEGORY_PATH, STAR_PROMPT_PATH,
   TRASH_PROMPTS_PATH, type PromptKind,
@@ -11,6 +13,7 @@ import {
 
 export const EDIT_PATHS = [
   STAR_PROMPT_PATH, EDIT_PROMPT_PATH, TRASH_PROMPTS_PATH, PURGE_PROMPTS_PATH, PROMPT_CATEGORIES_PATH, RENAME_PROMPT_CATEGORY_PATH, REMOVE_PROMPT_CATEGORY_PATH,
+  PROMPT_PICTURES_PATH,
 ];
 
 export type RecordUndo = ReturnType<typeof createUndoLog>['recordCustom'];
@@ -20,6 +23,8 @@ interface Kept {
   categories: WireCategory[];
   /** 存着的换成这样，说这几条变了 */
   change(ids: number[], next: (was: WirePrompt[]) => WirePrompt[]): void;
+  /** 一条能换成哪几张 */
+  pictures(prompt: WirePrompt): FakePictures;
 }
 
 interface Body {
@@ -32,6 +37,8 @@ interface Body {
   category?: number;
   kind?: PromptKind;
   name?: string;
+  url?: string;
+  tile?: PictureTile;
 }
 
 const no = (status: number, error: string): FakeReply => ({ status, body: { error } });
@@ -68,6 +75,15 @@ export function fakePromptEdits(kept: Kept, recordUndo: RecordUndo) {
     const written = title.replace(/\s+/g, ' ').trim();
     if (!written) return no(400, '题目不能为空');
     return written.length > MAX_PROMPT_TITLE ? no(400, `题目最多 ${MAX_PROMPT_TITLE} 个字`) : put([id], { title: written });
+  }
+
+  function swap({ id = 0, url, tile }: Body): FakeReply {
+    const its = kept.list.find((one) => one.id === id);
+    if (!its) return no(404, GONE);
+    if (its.item === undefined) return no(409, '原收藏已删除，没有可更换的图片');
+    const to = kept.pictures(its).choices.find((one) => one.url === url && JSON.stringify(one.tile) === JSON.stringify(tile));
+    if (!to) return no(400, tile ? '这张图上没有这一格' : '原收藏中没有这张图，或者还没有下载');
+    return isShown(its, to) ? yes({ changed: [] }) : put([id], { media: [...to.media, ...its.media.filter((one) => one.role === 'reference')] });
   }
 
   function purge({ ids, all }: Body): FakeReply {
@@ -123,6 +139,7 @@ export function fakePromptEdits(kept: Kept, recordUndo: RecordUndo) {
   return function answer(path: string, body: Body): FakeReply {
     if (path === STAR_PROMPT_PATH) return kept.list.some((one) => one.id === body.id) ? put([body.id!], { starred: body.starred === true }) : no(404, GONE);
     if (path === EDIT_PROMPT_PATH) return edit(body);
+    if (path === PROMPT_PICTURES_PATH) return swap(body);
     if (path === TRASH_PROMPTS_PATH) {
       // 已经在里面的不算动过：时间照旧
       const ids = (body.ids ?? []).filter((id) => kept.list.some((one) => one.id === id && !one.trashed === body.trashed));

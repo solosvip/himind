@@ -9,6 +9,7 @@ import { px } from './sizes';
 import type { UnfoldProps } from './Unfold';
 import { UnfoldSide } from './UnfoldSide';
 import { filmSizes, mostWords } from './unfoldSizes';
+import { useNewLead } from './useNewLead';
 import './unfold.css';
 
 export interface UnfoldFilmProps extends UnfoldProps {
@@ -28,25 +29,30 @@ export function UnfoldFilm({ handle, onTime, ...props }: UnfoldFilmProps) {
   // 字那一栏先排好（它是里面的，先跑），再报整块多高
   useLayoutEffect(() => state.report((stacked && high ? high + gap : 0) + words.current + 2 * pad));
   useLayoutEffect(() => () => onTime(null), []);
+  /** 换到第几段，从头放起；换了大小，叫墙重新量这一块 */
+  const show = (index: number) => {
+    setAt(index);
+    setLive(false);
+    state.onFace(0);
+  };
+  useNewLead(prompt, () => {
+    first.current = { at: Math.max(0, film.main), face: 0 };
+    show(first.current.at);
+  });
 
   const playable = clip !== undefined && clip.src !== null, { seconds } = clip ?? film;
   const facts = [seconds && `${Math.max(1, Math.round(seconds))} 秒`, clip?.sized && ratioName(clip.width, clip.height)].filter((one): one is string => !!one);
   return (
     <div className="prompt-in" data-prompt={prompt.id} data-stacked={stacked || undefined} style={{ gap }} role="group" aria-label={prompt.title}>
       {clip && playable && (
-        <FilmPlayer key={at} {...{ clip, sizes, handle }} prompt={laid} start={at === first.current.at ? first.current.face : 0} auto={!state.still}
-          gone={state.gone} onBeat={setBeat} onLive={() => setLive(true)} onTime={(now) => onTime(at === film.main ? now : 0)}>
+        <FilmPlayer key={`${at} ${clip.url}`} {...{ clip, sizes, handle }} prompt={laid} start={at === first.current.at ? first.current.face : 0}
+          auto={!state.still} gone={state.gone} onBeat={setBeat} onLive={() => setLive(true)} onTime={(now) => onTime(at === film.main ? now : 0)}>
           {film.clips.length > 1 && (
             <span className="prompt-clips">
               视频
               {film.clips.map((_, index) => (
                 <button key={index} type="button" className="part-focus" aria-label={`第 ${index + 1} 段视频`} aria-current={index === at || undefined}
-                  onClick={() => {
-                    setAt(index);
-                    setLive(false);
-                    // 换了大小：叫墙重新量这一块
-                    state.onFace(0);
-                  }}>
+                  onClick={() => show(index)}>
                   {index + 1}
                 </button>
               ))}
