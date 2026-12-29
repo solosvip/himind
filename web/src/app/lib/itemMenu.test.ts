@@ -11,7 +11,7 @@ const runner = (files: MediaFiles = NO_FILES) => ({
   open: vi.fn(), original: vi.fn(), reveal: vi.fn(), author: vi.fn(),
   toggleRead: vi.fn(), toggleStar: vi.fn(), toggleWithheld: vi.fn(), file: vi.fn(), copy: vi.fn(),
   trash: vi.fn(), archive: vi.fn(), purge: vi.fn(), redraw: vi.fn(),
-  kb: vi.fn(), files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(), intro: vi.fn(), editIntro: vi.fn(),
+  kb: vi.fn(), files, download: vi.fn(), removeFiles: vi.fn(), export: vi.fn(), transcribe: vi.fn(), intro: vi.fn(), editIntro: vi.fn(), prompts: vi.fn(),
 });
 const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
   const entry = entries.find((one) => 'label' in one && one.label === label);
@@ -19,11 +19,13 @@ const pick = (entries: ReturnType<typeof itemMenu>, label: string) => {
   return entry;
 };
 
-test('一条：打开、原帖，分开一道，再是已读、星标、放进分类、存到知识库、复制路径、导出、不给其他 AI 看，再分开一道是移到废纸篓；字跟着它现在的样子写', () => {
+test('一条：打开、原帖，分开一道，再是已读、星标、放进分类、存到知识库、整理提示词、复制路径、导出、不给其他 AI 看，再分开一道是移到废纸篓；字跟着它现在的样子写', () => {
   const run = runner();
-  expect(labels(itemMenu([item(1)], run))).toEqual(['打开', '在浏览器打开原帖', '—', '标为已读', '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓']);
+  expect(labels(itemMenu([item(1)], run))).toEqual([
+    '打开', '在浏览器打开原帖', '—', '标为已读', '标星', '放进分类', '存到知识库', '整理提示词', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓',
+  ]);
   expect(labels(itemMenu([item(1, { read: true, starred: true })], run))).toEqual([
-    '打开', '在浏览器打开原帖', '—', '标为未读', '取消标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓',
+    '打开', '在浏览器打开原帖', '—', '标为未读', '取消标星', '放进分类', '存到知识库', '整理提示词', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓',
   ]);
 });
 
@@ -32,7 +34,7 @@ test('知道是谁的那一条：原帖下面「打开作者页」，点了去�
   const run = runner();
   const one = item(1, { authorId: '9001' });
   const entries = itemMenu([one], run);
-  expect(labels(entries)).toEqual(['打开', '在浏览器打开原帖', '打开作者页', '—', '标为已读', '标星', '放进分类', '存到知识库', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓']);
+  expect(labels(entries)).toEqual(['打开', '在浏览器打开原帖', '打开作者页', '—', '标为已读', '标星', '放进分类', '存到知识库', '整理提示词', '复制路径给 AI', '导出', '不给其他 AI 看', '—', '移到废纸篓']);
   const open = entries.find((entry) => 'label' in entry && entry.label === '打开作者页');
   if (open && 'onSelect' in open) open.onSelect?.();
   expect(run.author).toHaveBeenCalledWith(one);
@@ -42,7 +44,7 @@ test('知道是谁的那一条：原帖下面「打开作者页」，点了去�
 test('几条：没有「打开」「原帖」；都标过才写「取消」（防：有一条没标，点了却把标过的也取消了）', () => {
   const run = runner();
   const some = [item(1, { starred: true, read: true }), item(2)];
-  expect(labels(itemMenu(some, run))).toEqual(['标为已读', '标星', '放进分类', '存到知识库', '复制 2 条的路径给 AI', '导出 2 条', '不给其他 AI 看', '—', '将 2 条移到废纸篓']);
+  expect(labels(itemMenu(some, run))).toEqual(['标为已读', '标星', '放进分类', '存到知识库', '整理提示词', '复制 2 条的路径给 AI', '导出 2 条', '不给其他 AI 看', '—', '将 2 条移到废纸篓']);
   // 防：选了几条，菜单里的「复制路径」只复制了右键的那一条
   pick(itemMenu(some, run), '复制 2 条的路径给 AI');
   expect(run.copy).toHaveBeenCalledWith(some);
@@ -88,13 +90,13 @@ test('不给其他 AI 看（知识库第 07 张）：都标过了才写「允许
   expect(labels(itemMenu([item(3, { trashed: true })], run)).filter((label) => label.includes('其他 AI'))).toEqual([]);
 });
 
-test('整理提示词（提示词第 01 张）：排在存到知识库后面，几条一起也行；没放出来、废纸篓里的、GitHub 的项目没有（防：正式版里提前露出来）', () => {
-  const run = { ...runner(), prompts: vi.fn() };
+test('整理提示词（提示词第 01 张）：排在存到知识库后面，几条一起也行；废纸篓里的、GitHub 的项目没有（防：点了才说不行）', () => {
+  const run = runner();
   const some = [item(1), item(2)], names = labels(itemMenu(some, run));
   expect(names[names.indexOf('整理提示词') - 1]).toBe('存到知识库');
   pick(itemMenu(some, run), '整理提示词');
   expect(run.prompts).toHaveBeenCalledWith(some);
-  const none = [itemMenu(some, runner()), itemMenu([item(3, { trashed: true })], run), itemMenu([item(4, { source: 'github' })], run)];
+  const none = [itemMenu([item(3, { trashed: true })], run), itemMenu([item(4, { source: 'github' })], run)];
   for (const entries of none) expect(labels(entries)).not.toContain('整理提示词');
 });
 
@@ -102,7 +104,7 @@ test('下载、导出（下载与导出第 03 张）：复制路径下面是下�
   const run = runner({ images: counts({ remote: 2, done: 1 }), videos: counts({ remote: 1 }) });
   const some = [item(1), item(2)];
   const entries = itemMenu(some, run);
-  expect(labels(entries).slice(4, 8)).toEqual(['复制 2 条的路径给 AI', '下载 2 条的图片和视频', '删除 2 条已下载的图片', '导出 2 条']);
+  expect(labels(entries).slice(5, 9)).toEqual(['复制 2 条的路径给 AI', '下载 2 条的图片和视频', '删除 2 条已下载的图片', '导出 2 条']);
   pick(entries, '下载 2 条的图片和视频');
   expect(run.download).toHaveBeenCalledWith(some);
   pick(entries, '删除 2 条已下载的图片');

@@ -3,7 +3,7 @@
 // 存着的是编的二十来条（promptSamples.ts）：网址带 ?prompts=3 是只有三条、?prompts=0 是一条都没有、?prompts=1000 是一千条；?empty 时也是一条都没有。
 // 带 ?films=14 的另有十四条视频的（filmSamples.ts），?texts=14 的另有十四条文字的（textSamples.ts），?sets=24 的三类各有一个二十四条的合集（setSamples.ts）；平时没有。
 // 点了「整理提示词」先排着，再放一步是在找、又一步是找完（pace 的「prompts」管这两步），找完什么样照 controls.outcome，整理出几条就真多几条。
-// 没选模型（uses.promptGather）时回 428。网址带 ?live 照正式版的样子：提示词还没放出来，几条都说没有。
+// 没选模型（uses.promptGather）时回 428。
 import type { WireItem } from '../protocol';
 import { GATHER_PATH, PROMPTS_PATH, PROMPTS_PATHS, RETRY_PROMPTS_PATH, TRANSLATE_PROMPT_PATH } from '../promptsProtocol';
 import { fakePromptChinese, type FakePromptChinese } from './fakePromptChinese';
@@ -23,8 +23,6 @@ interface Run {
 }
 
 export interface FakePromptsControls {
-  /** 这一版画不画提示词 */
-  shown: boolean;
   /** 每条收藏整理到哪了 */
   runs: Map<number, Run>;
   /** 找完什么样 */
@@ -57,7 +55,6 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void,
     save: (id, chinese) => controls.change([id], (was) => was.map((one) => (one.id === id ? { ...one, chinese } : one))),
   });
   const controls: FakePromptsControls = {
-    shown: !params.has('live'),
     runs: new Map(),
     categories: [...PROMPT_CATEGORIES],
     revealed: [],
@@ -132,7 +129,6 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void,
   }
 
   async function answer(method: string, path: string, raw: string | undefined, asked = new URLSearchParams()) {
-    if (!controls.shown) return no(404, `没有这个接口：${path}`);
     if (path === TRANSLATE_PROMPT_PATH) return chinese.answer(method, method === 'GET' ? Number(asked.get('id')) : (JSON.parse(raw!) as { id: number }).id);
     const edits = EDIT_PATHS.includes(path), writes = edits || [GATHER_PATH, RETRY_PROMPTS_PATH].includes(path);
     if (writes !== (method === 'POST')) return no(405, `${path} 不收 ${method}`);

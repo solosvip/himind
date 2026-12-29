@@ -10,7 +10,7 @@ struct SharingRoutes: Sendable {
     let models: [any SharedModel]
     /// 那个服务没开起来的原因（端口被占）；开着是 nil
     let error: String?
-    /// 同一页上面那一组「收藏和知识库」
+    /// 同一页上面那一组「收藏、知识库和提示词」
     let reading: ReadingRoutes
 
     /// port 是给别的程序用的那个服务开在哪个端口：两组的地址都照它写

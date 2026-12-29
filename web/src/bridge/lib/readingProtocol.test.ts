@@ -1,4 +1,4 @@
-// 「收藏和知识库」那几条的格式（知识库第 07 张）：后台照样例写的网页读得懂，网页发的和样例一样
+// 「收藏、知识库和提示词」那几条的格式（知识库第 07 张）：后台照样例写的网页读得懂，网页发的和样例一样
 // （app/Tests/Samples/WindowMessages.json，Swift 那边 ShellTests/ReadingSamplesTests 照同一份核对）。
 import { expect, test } from 'vitest';
 import samples from '../../../../app/Tests/Samples/WindowMessages.json';

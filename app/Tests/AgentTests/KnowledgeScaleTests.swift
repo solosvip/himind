@@ -73,8 +73,8 @@ import Testing
     /// 一次动几千份：撤回一回小的、删掉一个有五千份条目的方向、再撤回它，都不让人等（收藏文件夹里那些文件后面慢慢写，不算）
     private func bulk(_ library: Library, _ ruler: MachineRuler) async throws {
         try await library.withKnowledge { store in
-            try store.database.execute("UPDATE kb_entries SET direction = 'd0000000002' WHERE id <= 'e0000005000'")
-            try store.database.execute("UPDATE kb_splits SET direction = 'd0000000002' WHERE item <= 5000")
+            try store.database.execute("UPDATE kb_entries SET direction = '\(TopicUsesTests.tools)' WHERE id <= 'e0000005000'")
+            try store.database.execute("UPDATE kb_splits SET direction = '\(TopicUsesTests.tools)' WHERE item <= 5000")
         }
         var took: [String: [Double]] = [:]
         func once(_ name: String, _ change: Knowledge.Change) async throws -> String {
@@ -88,7 +88,7 @@ import Testing
         for _ in 0..<3 {
             let small = try await library.withKnowledge { try $0.change(renaming, at: TestAgent.now).reply.turn }
             _ = try await once("撤回一回小的", .init(op: .undo, turn: small))
-            let gone = try await once("删掉有五千份条目的方向", .init(op: .remove, id: "d0000000002"))
+            let gone = try await once("删掉有五千份条目的方向", .init(op: .remove, id: TopicUsesTests.tools))
             _ = try await once("撤回删方向", .init(op: .undo, turn: gone))
         }
         for (name, limit) in [("撤回一回小的", 500.0), ("删掉有五千份条目的方向", 2000), ("撤回删方向", 2000)] {

@@ -3,7 +3,7 @@ import Shared
 import Testing
 @testable import Shell
 
-// 设置「收藏和知识库」那一组、和「不给其他 AI 看」的消息样例（app/Tests/Samples/WindowMessages.json，知识库第 07 张）：
+// 设置「收藏、知识库和提示词」那一组、和「不给其他 AI 看」的消息样例（app/Tests/Samples/WindowMessages.json，知识库第 07 张）：
 // 后台写出来的和样例一样；网页发的外框读得懂、转得过去，后台读得懂正文。
 extension WindowMessageSamplesTests {
     @Test("给其他 AI 看（知识库第 07 张）：后台写出来的和样例一样，没出错的不写 error") func reading() throws {

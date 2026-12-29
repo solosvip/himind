@@ -1,7 +1,8 @@
 // 假外框知识库条目里的字：全是编的日常小事（冲咖啡、修单车、阳台种菜、做饭）。
 export const DIRECTIONS = [
   { id: 'd0000000001', name: '知识点', icon: 'quote', use: 'look', settles: true },
-  { id: 'd0000000002', name: '提示词', icon: 'sparkles', use: 'copy', group: '用途', settles: false },
+  // 以前自带的，这份用户改过、留了下来：往后是用户自己的方向（提示词第 09 张）
+  { id: 'd0000000002', name: '提示词', icon: 'sparkles', use: 'copy', group: '用途', settles: false, own: true },
   { id: 'd0000000003', name: '写作方法', icon: 'pencil', use: 'read', group: '内容类型', settles: false },
   { id: 'd0000000004', name: '选题', icon: 'lightbulb', use: 'pick', settles: false },
   { id: 'd0000000005', name: '工具', icon: 'toolbox', use: 'open', group: '用途', settles: false },

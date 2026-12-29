@@ -8,7 +8,7 @@ import type { Item, MediaFiles, WindowShell } from '../../bridge';
 import { findItem, zoomBy, zoomTo, type FeedState, type RowActions } from '../../item-list';
 import { downloadItems, exportItems, filesOf, removeItemFiles } from '../../media-files';
 import { openMenu, type MenuAnchor, type MenuEntry } from '../../parts';
-import { gatherPrompts, promptsShown } from '../../prompts';
+import { gatherPrompts } from '../../prompts';
 import { openSaveToLibrary } from '../../save-to-library';
 import { copyPaths } from './copyPaths';
 import { itemMenu } from './itemMenu';
@@ -108,7 +108,7 @@ export function itemActions(input: ItemActionsInput) {
     }
   };
 
-  const menuOf = (targets: Items, files: MediaFiles, prompts: boolean) =>
+  const menuOf = (targets: Items, files: MediaFiles) =>
     itemMenu(targets, {
       open: (item) => {
         browse.open(item.id);
@@ -138,13 +138,13 @@ export function itemActions(input: ItemActionsInput) {
         browse.open(item.id);
         browse.list.current?.reveal(item.id);
       },
-      prompts: prompts ? (targets) => void gatherPrompts(shell, targets, pickModel) : undefined,
+      prompts: (targets) => void gatherPrompts(shell, targets, pickModel),
       process: semantic ? (targets) => void processItems(shell, targets) : undefined,
     });
   // extra：详情里右键点在图、视频上多的几项（看大图、存图、下载视频，待定第 48 张），放在这一条的菜单前面、隔一条线。
   // 打开前先问后台这几条的图片和视频下没下（菜单写「下载」还是「删除已下载的」照它，下载与导出第 03 张；后台在本机，平时几毫秒就回）
   const showMenu = async (targets: Items, at: MenuAnchor, ring?: HTMLElement, extra: readonly MenuEntry[] = []) => {
-    const menu = menuOf(targets, ...(await Promise.all([filesOf(shell, targets), promptsShown(shell)])));
+    const menu = menuOf(targets, await filesOf(shell, targets));
     openMenu(at, extra.length > 0 ? [...extra, { kind: 'separator' }, ...menu] : menu, { align: at instanceof HTMLElement ? 'end' : 'start', target: ring });
   };
 

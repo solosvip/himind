@@ -19,7 +19,7 @@ extension Library {
         changes.record(ids, content: false)
         // 放回来的有等着写介绍、整理提示词的，接着做；在来的那几条里也要有它
         if place == .here { [introBell, promptBell].forEach { $0.ring() } }
-        if showsPrompts { changes.recordPrompts([]) }
+        changes.recordPrompts([])
         let undo = ids.isEmpty ? nil : undoLog.record(.trash(Dictionary(uniqueKeysWithValues: changed.map { ($0.id, $0.before) })))
         return Undoable(MarkAPI.Marked(changed: ids), undo: undo)
     }
@@ -59,7 +59,7 @@ extension Library {
         case .trash(let before):
             undone = TrashAPI.Undone(changed: try database.trash.restore(before))
             [introBell, promptBell].forEach { $0.ring() }
-            if showsPrompts { changes.recordPrompts([]) }
+            changes.recordPrompts([])
         case .filed(let category, let items):
             undone = TrashAPI.Undone(changed: try database.categories.take(items, from: category))
         case .unfiled(let category, let members):

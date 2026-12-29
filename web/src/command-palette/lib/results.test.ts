@@ -23,7 +23,6 @@ const data = (more: Partial<PaletteData> = {}): PaletteData => ({
   ],
   found: null,
   known: null,
-  prompts: true,
   now,
   ...more,
 });
@@ -132,11 +131,10 @@ describe('知识库（第 34 张）', () => {
     expect(results('知识库', data())[0]!.rows[0]!.act).toEqual({ kind: 'go', page: { source: '知识库', path: [] } });
   });
 
-  test('打「tsc」「提示词」：去提示词那一页；窗口里还不画提示词时没有这一行（防：没放出来就能从 ⌘K 进去）', () => {
+  test('打「tsc」「提示词」：去提示词那一页', () => {
     for (const q of ['tsc', '提示词', 'prompt']) {
       const row = results(q, data()).flatMap((group) => group.rows).find((one) => one.key === 'prompts');
       expect(row, q).toMatchObject({ title: '提示词', act: { kind: 'go', page: { source: '提示词', path: [] } } });
-      expect(results(q, data({ prompts: false })).flatMap((group) => group.rows).some((one) => one.key === 'prompts'), q).toBe(false);
     }
   });
 
@@ -148,9 +146,9 @@ describe('知识库（第 34 张）', () => {
   };
 
   test('打了字：分类后面、内容前面多「主题」「条目」，各最多三行，右边写在哪、是哪个方向；回车就到', () => {
-    const groups = results('提示词', data({ prompts: false, known, found: [item(7, '提示词')] }));
-    expect(titles(groups)).toEqual(['分类', '主题', '条目', '内容', '']);
-    const [topics, entries] = [groups[1]!.rows, groups[2]!.rows];
+    const groups = results('提示词', data({ known, found: [item(7, '提示词')] }));
+    expect(titles(groups)).toEqual(['前往', '分类', '主题', '条目', '内容', '']);
+    const [topics, entries] = [groups[2]!.rows, groups[3]!.rows];
     expect(topics.map((row) => row.title)).toEqual(['手冲发酸怎么调', '水温多少合适', '闷蒸要不要做']);
     expect(topics[0]).toMatchObject({ aside: '咖啡 › 冲煮', act: { kind: 'go', page: { source: '知识库', path: ['topic', 'n10'] } } });
     expect(entries).toHaveLength(3);

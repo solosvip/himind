@@ -11,10 +11,10 @@ import Testing
     typealias Model = PromptModel
     typealias Pick = PromptModel.Pick
 
-    static func start(_ model: Model, choose: Bool = true, on library: URL? = nil, clock: TestClock? = nil, prompts: Bool = true,
+    static func start(_ model: Model, choose: Bool = true, on library: URL? = nil, clock: TestClock? = nil,
                       pace: PromptGatherer.Pace = .init()) async throws -> TestAgent {
         let agent = try await TestAgent.start(library: library, clock: clock, downloadMedia: false, localAskers: { id, _ in id == "fake" ? model : nil },
-                                              prompts: prompts, promptPace: pace)
+                                              promptPace: pace)
         if choose { try await use(agent, "fake") }
         return agent
     }
@@ -310,7 +310,7 @@ import Testing
         #expect(try await agent.agent.library.promptsStopped() == nil)
     }
 
-    @Test("接口：带 Origin 的不收；没有这一条、只有链接的、GitHub 的项目、写错的都说清楚；没放出来时一样都没有，文件夹也不建") func routes() async throws {
+    @Test("接口：带 Origin 的不收；没有这一条、只有链接的、GitHub 的项目、写错的都说清楚；一条都没整理过时文件夹不建") func routes() async throws {
         let model = Model(Pick(Self.boat)), agent = try await Self.start(model)
         defer { agent.stop() }
         let item = try await Self.save(agent, [T.tweet("100", text: Self.boat)])
@@ -327,13 +327,6 @@ import Testing
         #expect(try await Self.ask(agent, hub).status == 404)
         let categories = try WindowAPI.decoder.decode(PromptAPI.Reply.self, from: try await agent.get(PromptAPI.prompts).data).categories
         #expect(PromptAPI.Kind.allCases.allSatisfy { kind in categories.last { $0.kind == kind }?.name == "其他" } && categories.count == 25)
-
-        let closed = try await Self.start(model, choose: false, prompts: false)
-        defer { closed.stop() }
-        let there = try await Self.save(closed, [T.tweet("100", text: Self.boat)])
-        #expect(try await closed.get(PromptAPI.prompts).status == 404)
-        #expect(try await Self.ask(closed, there).status == 404)
-        #expect(try await closed.get("\(PromptAPI.gathering)?id=\(there)").status == 404)
-        #expect(!FileManager.default.fileExists(atPath: closed.library.appending(path: "提示词").path))
+        #expect(!FileManager.default.fileExists(atPath: agent.library.appending(path: "提示词").path))
     }
 }

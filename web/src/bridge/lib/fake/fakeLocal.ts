@@ -53,7 +53,7 @@ export interface FakeLocalControls {
   mediaHits: FakeHits;
   /** 给本机其他程序用：开没开、有哪些程序（本地模型共享第 03 张） */
   sharing: FakeSharingControls;
-  /** 给其他 AI 看收藏和知识库（知识库第 07 张） */
+  /** 给其他 AI 看收藏、知识库和提示词（知识库第 07 张） */
   reading: FakeReadingControls;
 }
 

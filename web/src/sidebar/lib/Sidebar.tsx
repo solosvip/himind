@@ -15,7 +15,6 @@ import type { Categories } from '../../categories';
 import { categoryOf, inKb, inPrompts, inSettings, kbPage, navGo, navLeaveSettings, PROMPTS, promptsPage, sourcePage, type Page } from '../../nav';
 import { NavRow, RowButton } from '../../parts';
 import { InboxButton } from '../../inbox';
-import { usePromptsShown } from '../../prompts';
 import { SearchEntry } from '../../search';
 import { settingsHome, SettingsNav, tabByName } from '../../settings';
 import { useKeyText } from '../../shortcuts';
@@ -81,7 +80,7 @@ export function Sidebar(props: SidebarProps) {
   // 知识库底下自成一行的（GitHub），和放进格子里的
   const [rows, tiles] = [shown.filter((s) => s.row), shown.filter((s) => !s.row)];
   // ⌘1–9 从上到下：知识库、提示词，再往下是来源
-  const apart = [kbPage(), ...(usePromptsShown(shell) ? [promptsPage()] : [])], firstSlot = apart.length + 1;
+  const apart = [kbPage(), promptsPage()], firstSlot = apart.length + 1;
   useSlotKeys([...apart.map((to) => () => navGo(to, { root: true })), ...[...rows, ...tiles].map((s) => () => open(s.id))]);
   const source = !inside && shown.some((s) => s.id === page.source) ? sourceById(page.source) : undefined;
   const top = (

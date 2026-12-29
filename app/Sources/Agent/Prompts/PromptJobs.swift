@@ -49,11 +49,20 @@ struct PromptJobs {
     }
 
     /// 存进来自己认出来的：排上。早就排着、整理过的不动，收藏没了的不排；回排上了没有
-    func found(_ item: Int64, at time: Date) throws -> Bool {
+    func found(_ item: Int64, at time: Date) throws -> Bool { try enlist(item, .found, problem: nil, at: time) }
+
+    /// 从知识库挪过来的：排上。还没选整理的模型的先记成没做成，选了和别的没成的一起从头来（retry）
+    func moved(_ item: Int64, gathers: Bool, at time: Date) throws { _ = try enlist(item, .moved, problem: gathers ? nil : Self.unset, at: time) }
+
+    /// 没给「整理提示词」选模型（窗口里也这么写）
+    static let unset = "未选择整理提示词的模型"
+
+    private func enlist(_ item: Int64, _ rank: Rank, problem: String?, at time: Date) throws -> Bool {
         try !database.rows("""
-            INSERT INTO prompt_jobs (item_id, rank, state, asked_at) SELECT id, ?, 'queued', ? FROM items WHERE id = ? ON CONFLICT (item_id) DO NOTHING
+            INSERT INTO prompt_jobs (item_id, rank, state, asked_at, problem) SELECT id, ?, ?, ?, ? FROM items WHERE id = ? ON CONFLICT (item_id) DO NOTHING
             RETURNING item_id
-            """, [.integer(Rank.found.rawValue), .text(CoreDatabase.timestamp(time)), .integer(item)]).isEmpty
+            """, [.integer(rank.rawValue), .text((problem == nil ? State.queued : .failed).rawValue), .text(CoreDatabase.timestamp(time)), .optional(problem),
+                  .integer(item)]).isEmpty
     }
 
     /// 排着、到时候了的，照先后
@@ -125,10 +134,13 @@ struct PromptJobs {
         return failed
     }
 
-    /// 不用了：排着的、没成的都不留，做完的留着
+    /// 不用了：排着的、没成的都不留，做完的留着。从知识库挪过来的那几条不丢，等再选了模型
     func clear() throws -> [Int64] {
         let gone = try database.rows("SELECT item_id FROM prompt_jobs WHERE state != 'done'").compactMap { $0[0].integer }
-        try database.execute("DELETE FROM prompt_jobs WHERE state != 'done'")
+        try database.execute("DELETE FROM prompt_jobs WHERE state != 'done' AND rank != ?", [.integer(Rank.moved.rawValue)])
+        try database.execute("""
+            UPDATE prompt_jobs SET state = 'failed', problem = ?, media_until = NULL, tries = 0, again_at = NULL, progress = NULL WHERE state != 'done'
+            """, [.text(Self.unset)])
         return gone
     }
 }

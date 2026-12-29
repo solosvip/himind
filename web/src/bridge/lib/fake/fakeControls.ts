@@ -104,7 +104,7 @@ export interface FakeShellControls {
   higithub: FakeHiGitHubControls;
   /** AI 写 GitHub 项目的介绍（GitHub这条线第 08 张） */
   intros: FakeIntrosControls;
-  /** 整理提示词（提示词第 01 张）：画不画、整理到哪了、找完什么样 */
+  /** 整理提示词（提示词第 01 张）：整理到哪了、找完什么样 */
   prompts: FakePromptsControls;
   /** 给 GitHub 项目换封面（GitHub这条线第 09 张） */
   covers: FakeCoversControls;

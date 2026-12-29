@@ -7,7 +7,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import type { Result, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { Avatar, BigInput, isComposing, Keycap, Palette, PaletteEmpty, PaletteFoot, PaletteHeading, PaletteList, PaletteRow, PaletteTop } from '../../parts';
-import { usePromptsShown } from '../../prompts';
 import { askedSource } from '../../sources';
 import { closeCommandPalette, useCommandPalette } from './paletteStore';
 import { MAX_FOUND, results, SEARCH_ROW, type Act, type PaletteData, type Row } from './results';
@@ -17,11 +16,11 @@ import './commandPalette.css';
 export const FIND_DELAY = 120;
 
 export interface CommandPaletteProps {
-  /** 问后台要内容、在知识库里找，有没有「提示词」那一页 */
-  shell: Pick<WindowShell, 'page' | 'knowledge' | 'prompts' | 'subscribe'>;
+  /** 问后台要内容、在知识库里找 */
+  shell: Pick<WindowShell, 'page' | 'knowledge'>;
   /** 搜内容的来源 */
   source: string;
-  data: Omit<PaletteData, 'found' | 'known' | 'prompts' | 'now'>;
+  data: Omit<PaletteData, 'found' | 'known' | 'now'>;
   /** 选了一行：做这件事（面板已经关了） */
   onAct(act: Act): void;
 }
@@ -42,7 +41,7 @@ function Panel({ shell, source, data, onAct }: CommandPaletteProps) {
   const found = useFound(text, (q) => shell.page({ source: askedSource(source), limit: MAX_FOUND, search: { q } }), source)?.items ?? null;
   const known = useFound(text, (q) => shell.knowledge.find(q, { words: true }));
   const input = useRef<HTMLInputElement>(null);
-  const groups = results(text, { ...data, found, known, prompts: usePromptsShown(shell), now: new Date() });
+  const groups = results(text, { ...data, found, known, now: new Date() });
   const rows = groups.flatMap((group) => group.rows);
   const at = Math.max(0, rows.findIndex((row) => row.key === hi));
   const first = rows[0]?.key;

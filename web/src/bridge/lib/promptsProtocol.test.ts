@@ -43,18 +43,6 @@ describe('整理提示词（提示词第 01 张）', () => {
     answer(404, { error: '这条收藏没有整理过提示词' });
     expect(await gone).toMatchObject({ ok: false, reason: 'gone' });
   });
-
-  test('这一版画不画提示词：后台说没有这条路就不画，给了名单就画；没连上、出错是说不准（防：正式版里提前露出来；断线那一下判成没有，再也不出来）', async () => {
-    const { shell, sent, answer, offline } = shellWith();
-    // 外框没说过后台在不在，桥会一直等它说
-    offline();
-    for (const [status, shown] of [[404, false], [200, true], [500, null], [0, null]] as const) {
-      const asked = shell.prompts.shown();
-      expect(sent.at(-1)).toMatchObject({ method: 'GET', path: '/v1/prompts?ids=' });
-      answer(status, status === 200 ? { categories: [], prompts: [], coming: [] } : { error: '编的' });
-      expect(await asked).toBe(shown);
-    }
-  });
 });
 
 /** 发出去的里跟提示词有关的，照先后；编号换成样例里的好比 */

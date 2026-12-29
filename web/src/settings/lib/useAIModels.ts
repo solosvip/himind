@@ -16,7 +16,7 @@ export function useAIModels(shell: WindowShell, online: boolean | null) {
 
   /** 给功能选用哪个。选给快速决策、还没同意过发给它的先问一句，不允许就还是原来的；回选上了没有 */
   const use = async (feature: AIFeature, id: string | null, options: Omit<AIUseOptions, 'agree'> = {}, models = ai): Promise<boolean> => {
-    const allowed = models ? await askToUse(shell, models, feature, id) : {};
+    const allowed = models ? await askToUse(models, feature, id) : {};
     if (!allowed) return false;
     const result = await shell.ai.use(feature, id, { ...options, ...allowed });
     if (!result.ok) {

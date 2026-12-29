@@ -1,5 +1,5 @@
 # 网页检查：设置「给其他 AI 用」（本地模型共享第 03 张；browserCheck.sh 拼进来跑，自己开页，用 open_settings_page 装的 $T）。
-# 「收藏和知识库」（知识库第 07 张，假后台 fakeReading.ts）：「允许其他 AI 查阅」打开后，多出「允许其他 AI 存入」（另一个开关，默认也关）和能复制的接入说明。
+# 「收藏、知识库和提示词」（知识库第 07 张，假后台 fakeReading.ts）：「允许其他 AI 查阅」打开后，多出「允许其他 AI 存入」（另一个开关，默认也关）和能复制的接入说明。
 # 「本地模型」：默认关着只有一个开关；打开后多出接口地址、添加程序；添程序起名字、↩ 等于点「添加」，添好了同一个窗口列出接口地址、密钥和每个能用的模型
 # （前面写它是干什么的），「全部复制」一次复制这几样；程序一行写用过没有、「复制接入信息」问后台要了密钥再一次复制地址、密钥、模型名，
 # 「管理」里「查看接入信息」打开同一屏、删除先问一句；端口被占红字；后台没开点不了。
@@ -36,9 +36,9 @@ H=window.__share
 ab eval "$T.\$('[data-foot=settings]').click()" >/dev/null
 ab eval "$T.tab('给其他 AI 用').click()" >/dev/null
 
-# —— 收藏和知识库（知识库第 07 张）：第一组，默认关着
+# —— 收藏、知识库和提示词（知识库第 07 张）：第一组，默认关着
 ab eval "window.__read = (() => {
-  const group = () => document.querySelector('.settings [data-group=\"收藏和知识库\"]');
+  const group = () => document.querySelector('.settings [data-group=\"收藏、知识库和提示词\"]');
   const row = (name) => group()?.querySelector('[data-row=\"' + name + '\"]');
   const rows = () => [...group().querySelectorAll('[data-row]')].map((one) => one.dataset.row).join();
   const desc = (name) => row(name)?.querySelector('.set-desc')?.textContent ?? null;
@@ -50,7 +50,7 @@ ab eval "window.__read = (() => {
 })()" >/dev/null
 Q=window.__read
 G=window.__fakeShell.local.reading
-expect "「收藏和知识库」是第一组，默认关着，只有一个开关，说关了会怎样（防：没点过头就给看了）" \
+expect "「收藏、知识库和提示词」是第一组，默认关着，只有一个开关，说关了会怎样（防：没点过头就给看了）" \
   "$T.\$\$('.settings [data-group]').indexOf($Q.group()) === 0 && $Q.rows() === '查阅' && $Q.toggle().getAttribute('aria-checked') === 'false' && \
   $Q.desc('查阅') === '关闭时，其他 AI 无法查阅任何内容'"
 ab eval "$Q.toggle().click()" >/dev/null

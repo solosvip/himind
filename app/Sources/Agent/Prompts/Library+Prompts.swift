@@ -7,7 +7,7 @@ extension Library {
     private static let stoppedKey = "prompts_stopped"
 
     /// 设置里给「整理提示词」选了模型
-    func gathersPrompts() throws -> Bool { try storedAIModels().uses[AIModelAPI.Feature.promptGather.rawValue] != nil }
+    func gathersPrompts() throws -> Bool { try storedAIModels().gathersPrompts }
 
     /// 整队停住了是为什么
     func promptsStopped() throws -> String? { try database.setting(Self.stoppedKey).flatMap { $0.isEmpty ? nil : $0 } }

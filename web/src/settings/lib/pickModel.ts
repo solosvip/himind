@@ -8,7 +8,7 @@ import { chatgptOption } from './chatgpt';
 import { featureOptions } from './localTools';
 
 export interface PickModel {
-  shell: Pick<WindowShell, 'ai' | 'chatgpt' | 'prompts'>;
+  shell: Pick<WindowShell, 'ai' | 'chatgpt'>;
   feature: AIFeature;
   /** 菜单挨着哪颗按钮 */
   at: HTMLElement;
@@ -23,7 +23,7 @@ export async function pickFeatureModel({ shell, feature, at, openTab, onPicked }
   const chosen = ai.value.uses[feature] ?? '';
   const options = featureOptions(ai.value, feature, chosen, chatgptOption(account.ok ? account.value : undefined, chosen));
   const use = async (id: string, name: string) => {
-    const allowed = await askToUse(shell, ai.value, feature, id);
+    const allowed = await askToUse(ai.value, feature, id);
     if (!allowed) return;
     const result = await shell.ai.use(feature, id, allowed);
     if (!result.ok) return void showToast(result.reason === 'offline' ? '无法连接后台，未能选择模型' : `未能选择模型：${result.message}`, { icon: 'alert' });

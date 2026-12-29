@@ -2,7 +2,7 @@ import Foundation
 
 /// 拆解方向：资料库最外层「拆解方向」文件夹，一份一个 MD（DirectionFile），用户自己的东西，进备份。每回都现看文件夹，
 /// 用户在访达里加的、改的、删的，下回就照新的。没写号的补一个写进文件；拷了一份出来、号重了的，新的那份换个号。
-/// 自带的五份（BuiltInDirections）第一次有人要的时候才放进来，放过就不再放：删掉的不会自己回来，改过的不会被盖掉；
+/// 自带的四份（BuiltInDirections）第一次有人要的时候才放进来，放过就不再放：删掉的不会自己回来，改过的不会被盖掉；
 /// 说明一个字没改过的，应用更新以后跟着换成新的。先后、放过哪几份记在设置表里。
 /// 改动都从 KnowledgeTurn 走，这里只管读写文件；一回没做成，动过的文件由 restore 放回原样。
 final class DirectionFiles {
@@ -105,12 +105,29 @@ final class DirectionFiles {
                 try save(file)
             }
         }
-        if words {
+        // 用户留着的那份「提示词」还照词表里的「提示词用途」挑：有它在，词表不换
+        if words, !present.contains(where: { $0.id == OldPromptDirection.id }) {
             let old = kept.installed[Self.words]
             let now = (try? String(contentsOf: wordsFile, encoding: .utf8)).map(KnowledgeTable.digest)
             kept.installed[Self.words] = BuiltInDirections.wordsVersion
             if old == nil ? now == nil : now == old { try write(BuiltInDirections.words, to: wordsFile) }
         }
+        try keep(kept)
+    }
+
+    // MARK: - 以前自带、现在不带了的
+
+    /// 说明和头上几行是不是还和放进来时一样；heading 是那时头上写着的。没放过的、定过了的、用户已经删掉的是 nil
+    func untouched(_ id: String, _ heading: Row) throws -> Bool? {
+        guard let version = try kept().installed[id], let file = try file(id) else { return nil }
+        let row = file.row
+        return file.version == version && heading.allSatisfy { row[$0.key] == $0.value }
+    }
+
+    /// 定了：往后不当自带的看，还在的就是用户自己的
+    func disown(_ id: String) throws {
+        var kept = try self.kept()
+        kept.installed[id] = nil
         try keep(kept)
     }
 

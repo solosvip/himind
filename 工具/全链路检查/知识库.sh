@@ -23,7 +23,7 @@ save_to_kb() {
   expect "打开 @$1 那一条，最底下有「存到知识库」" "document.querySelector('.detail-pane .detail-body:not(.detail-ghost)')?.textContent.includes('$2') === true
     && !!document.querySelector('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]:enabled')"
   ev "document.querySelector('.detail-pane .detail-body:not(.detail-ghost) .info-bar [data-act=kb]').click(); true" >/dev/null
-  expect "点它：小窗里列着几个拆解方向，能开始了" "document.querySelectorAll('$in_sheet .save-row').length === 5
+  expect "点它：小窗里列着几个拆解方向，能开始了" "document.querySelectorAll('$in_sheet .save-row').length === 4
     && !!document.querySelector('$in_sheet .sheet-foot [data-variant=primary]:enabled')"
   ev "for (const row of document.querySelectorAll('$in_sheet .save-row')) {
     if ((row.querySelector('.save-name').textContent === '$only') !== (row.getAttribute('aria-checked') === 'true')) row.click();

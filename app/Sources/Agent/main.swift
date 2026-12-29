@@ -28,9 +28,7 @@ do {
                                        // 找本机 AI 工具：和发通知一样只给装好的 himind 开着用户的资料库时（检查版、裸后台不找）
                                        localTools: notifies ? LocalToolSearch.system : nil,
                                        // 共享给本机其他程序的那个服务（docs/adr/0018）：正式的 17862，检查写的或者系统挑的
-                                       sharingPort: options.sharingPort,
-                                       // 提示词那一页九张工单做完以前，用户正在用的 himind 里不给用（第 09 张删掉这一行）
-                                       prompts: !options.usesUserLibrary)
+                                       sharingPort: options.sharingPort)
     let sharingPort = agent.sharingServer.map { "，共享端口 \($0.port)" } ?? "，共享端口没开起来"
     FileHandle.standardOutput.write(Data("himind 后台开着：资料库 \(options.library.path)，端口 \(agent.port)\(sharingPort)\n".utf8))
     if options.savesLocation {

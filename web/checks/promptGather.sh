@@ -1,6 +1,6 @@
 # 网页检查：收藏菜单里的「整理提示词」和设置里那一行（browserCheck.sh 拼进来跑，提示词第 01 张；用 browserCheck.sh 的 open_shell、$S、$pace）。
-# 1 右键：没选模型指路去设置、选了说正在整理、整理完说几条、没有的和没成的说为什么、停下来等的也说一声、几条一起先问；
-# 2 没放出来（?live）时菜单、设置里都没有。假后台记在内存里（fakePrompts.ts）。每个 ✓ 后面写着它防什么问题。
+# 右键：没选模型指路去设置、选了说正在整理、整理完说几条、没有的和没成的说为什么、停下来等的也说一声、几条一起先问。
+# 假后台记在内存里（fakePrompts.ts）。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 1600 >/dev/null
 P=window.__pg
 G=window.__fakeShell.prompts
@@ -87,18 +87,4 @@ expect "确认：两条都排上，说一句" "$P.asked().length === window.__n 
 ab eval "$pace.release('prompts')" >/dev/null
 expect "全整理完才说，合成一句（防：几十条一条条往外弹）" "$P.said() === '已从 2 条收藏中整理出 4 条提示词'"
 no_page_errors "整理提示词：右键"
-fi
-
-if section 2 没放出来; then
-open_shell "?live"
-prompt_helpers
-expect "照正式版的样子（检查自己的准备）" "$S.rows().length > 3 && !$G.shown"
-ab eval "$P.right($P.ids()[0])" >/dev/null
-expect "右键没有「整理提示词」，别的都在（防：没做完的先露出来）" "$P.names().includes('存到知识库') && !$P.names().includes('整理提示词')"
-ab press Escape >/dev/null
-ab eval "$S.\$('[data-foot=settings]').click()" >/dev/null
-expect "进了设置（检查自己的准备）" "!!$S.\$('.sb [data-tab=\"AI 功能\"]')"
-ab eval "$S.\$('.sb [data-tab=\"AI 功能\"]').click()" >/dev/null
-expect "设置里也没有这一行，别的功能都在" "!!$S.\$('.settings [data-row=\"GitHub 项目介绍\"]') && !$P.setting()"
-no_page_errors "整理提示词：没放出来"
 fi

@@ -13,7 +13,6 @@ function shellWith() {
   let online = true;
   const tell = (event: ShellEvent) => { for (const one of [...listeners]) one(event); };
   const prompts = {
-    shown: async () => true,
     gather: async (id: number): Promise<Result<Gathering>> => ({ ok: true, value: runs.get(id)! }),
     gathering: vi.fn(async (id: number): Promise<Result<Gathering>> => {
       if (!online) return { ok: false, reason: 'offline', message: '无法连接后台' };

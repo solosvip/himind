@@ -5,7 +5,7 @@ import Foundation
 enum ReaderGuide {
     static func text(address: String, key: String, saving: Bool) -> String {
         """
-        请帮我接入 himind。接入后，你可以搜索和阅读我的收藏和知识库\(saving ? "，也可以在我要求时替我存入内容" : "")。
+        请帮我接入 himind。接入后，你可以搜索和阅读我的收藏、知识库和提示词\(saving ? "，也可以在我要求时替我存入内容" : "")。
 
         himind 是这台 Mac 上的 MCP 服务：
         - 名称：himind

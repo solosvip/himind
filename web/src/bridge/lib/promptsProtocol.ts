@@ -154,8 +154,6 @@ export interface PromptList {
 }
 
 export interface PromptsApi {
-  /** 这一版的窗口里画不画提示词（九张工单全做完才放出来，规格「工单」）；没连上后台、说不准的是 null */
-  shown(): Promise<boolean | null>;
   /** 整份；写了 ids 只要这几条（没有了的不在里面，空的一条都不要），分类和在来的每回都给 */
   list(ids?: readonly number[]): Promise<Result<PromptList>>;
   /** 回真的变了的；这一条没有了 reason 是 gone */
@@ -190,13 +188,8 @@ export interface PromptsApi {
 }
 
 export function promptsApi({ get, send, ask, read }: ExportWire): PromptsApi {
-  const list = (ids?: readonly number[]) => get(PROMPTS_PATH, ids ? [`ids=${ids.join(',')}`] : [], parsePrompts, '提示词');
   return {
-    async shown() {
-      const reply = await list([]);
-      return reply.ok ? true : reply.reason === 'gone' ? false : null;
-    },
-    list,
+    list: (ids) => get(PROMPTS_PATH, ids ? [`ids=${ids.join(',')}`] : [], parsePrompts, '提示词'),
     star: (id, starred) => send('POST', STAR_PROMPT_PATH, { id, starred }, undoable(parseMarked), '提示词'),
     retitle: (id, title) => send('POST', EDIT_PROMPT_PATH, { id, title }, undoable(parseMarked), '提示词'),
     move: (id, category) => send('POST', EDIT_PROMPT_PATH, { id, category }, undoable(parseMarked), '提示词'),
