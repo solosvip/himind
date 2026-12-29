@@ -5,9 +5,11 @@ import Foundation
 struct Writer: Sendable {
     struct Result: Sendable {
         var steps: [Knowledge.Settle.Step] = []
-        /// 没写成的几面叫什么，差在哪
+        /// 要写、没写成的几面叫什么，差在哪
         var failed: [String] = []
         var troubles: [String] = []
+        /// 要写的一面都没写成
+        var isBlank = false
         var model = ""
         var searched: [String] = []
     }
@@ -38,9 +40,10 @@ struct Writer: Sendable {
         read = await salvaged(read, question, asked)
 
         var result = Result(model: first.model, searched: asked.flatMap(\.searched))
-        let failed = question.wanted.filter { read.must[$0] != nil }
-        result.failed = failed.compactMap { question.facet($0)?.name }
-        result.troubles = read.troubles(Set(failed))
+        let wanted = question.wanted + question.page.sections.filter { $0.now.state == .must }.map(\.code), failed = wanted.filter { read.must[$0] != nil }
+        result.failed = failed.compactMap { question.names[$0] }
+        result.isBlank = !failed.isEmpty && failed.count == wanted.count
+        result.troubles = read.troubles(Set(failed + question.page.sections.map(\.code).filter { read.must[$0] != nil }), only: true)
         result.steps = WriteSteps(read, for: question, today: today).steps
         return result
     }

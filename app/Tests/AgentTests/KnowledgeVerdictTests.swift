@@ -72,6 +72,19 @@ import Testing
         #expect(try await library.knowledgeTopic(spot.topic).verdicts?.map(\.text) == ["单一来源"])
     }
 
+    @Test("没说凭什么的，「为什么」写是谁说的：转述来的写原来说的那位，不写转述的人；没写清转述谁的，写这条收藏的作者") func teller() async throws {
+        let (library, spot) = try await Write.tree(), pending = try await Write.another(library), said = pending.claims.map(\.id)
+        try await library.withKnowledge { store in
+            for (id, who) in zip(said, ["老周", "Zhou", nil]) {
+                try store.database.execute("UPDATE kb_sayings SET origin = 'relayed', who = ? WHERE id = ?", [who.map(SQLite.Value.text) ?? .null, .text(id)])
+            }
+        }
+        let steps = said.enumerated().map { Step(op: .claim, facet: spot.taste, said: $1, kind: $0 == 1 ? .opinion : .method, ref: "$\($0)") }
+        let made = try await Write.settle(library, steps, entry: pending.entry).made, claims = try await library.knowledgeTopic(spot.topic).claims
+        let why = said.indices.map { index in claims.first { $0.id == made["$\(index)"] }?.why }
+        #expect(why == ["仅老周一处来源", "个人观点，出自 Zhou，tester 转述", "仅 tester 一处来源"], "\(why)")
+    }
+
     // MARK: - 以前自己给自己作证的
 
     /// 几句 AI 都标着已证实：只有一个人、两个人、查过网页、用户改成了有争议

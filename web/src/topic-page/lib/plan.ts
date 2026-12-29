@@ -42,7 +42,7 @@ export interface Chosen {
   spot: string | null;
 }
 
-/** 这两个名字的一节排法不一样。里头装着说法的，是碰巧叫这个名字的一面，照平常的排 */
+/** 这两节排法不一样，后台写的时候也认它们（app/Sources/Agent/Knowledge/KnowledgeSections.swift）。里头装着说法的，是碰巧叫这个名字的一面 */
 const USES: Record<string, Section['use']> = { 要点: 'points', 有争议: 'clashes' };
 const PLACE = { points: 0, clashes: 2 } as const;
 

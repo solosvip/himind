@@ -167,6 +167,9 @@ extension VerifyAnswer.Page {
     private static let roles: [(word: String, role: Knowledge.Check.Role)] = [("原始出处", .origin), ("出处", .origin), ("第三方", .third)]
     private static let edges = CharacterSet(charactersIn: "[]()<>（）〔〕：: ")
 
+    /// 照交回来的样子写：再问时带上
+    var written: String { [role.map { $0 == .third ? "第三方" : "出处" } ?? "", name, url, "「\(quote)」", says].filter { !$0.isEmpty }.joined(separator: "｜") }
+
     /// 网址前面那两截：哪种、叫什么
     private static func head(_ text: Substring) -> (Knowledge.Check.Role?, String) {
         var parts = SettleText.parts(String(text)).map { $0.trimmingCharacters(in: edges) }.filter { !$0.isEmpty && $0 != "网址" }

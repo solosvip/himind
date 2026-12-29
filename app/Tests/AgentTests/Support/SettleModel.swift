@@ -172,6 +172,11 @@ final class SettleModel: AIAsker, @unchecked Sendable {
             line = line ?? bold
             bodies.append("\(material[index].dropFirst(2).prefix { $0 != " " })\n**\(bold)。** " + said.joined())
         }
+        // 标着有争议的，每一句在「有争议」里写成一件
+        let open = "标着有争议的："
+        if let codes = material.first(where: { $0.hasPrefix(open) })?.dropFirst(open.count).components(separatedBy: "、") {
+            bodies.append("V0\n" + codes.map { "**怎么做才对**（没有定论）[^\($0)]\n- **这样**｜一边\n- **那样**｜另一边\n\n照说得多的来。" }.joined(separator: "\n\n"))
+        }
         let kept = material.contains { $0.hasPrefix("一句话（用户自己写的") }
         return (["一句话：" + (kept ? "不变" : line ?? "不变")] + bodies + ["还缺：无"]).joined(separator: "\n\n")
     }

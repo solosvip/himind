@@ -135,8 +135,9 @@ extension KnowledgeTurn {
             FROM kb_entries e JOIN kb_items k ON k.id = e.item LEFT JOIN items i ON i.id = k.item_id LEFT JOIN item_previews p ON p.item_id = i.id
             WHERE e.id = ?
             """, [.text(entry)]).first?[0].text ?? ""
-        guard mark == .opinion else { return KnowledgeWording.alone(author) }
-        return KnowledgeWording.opinion(of: author, relayed: said["origin"]?.text == Knowledge.Origin.relayed.rawValue, who: said["who"]?.text)
+        let relayed = said["origin"]?.text == Knowledge.Origin.relayed.rawValue, who = said["who"]?.text
+        guard mark == .opinion else { return KnowledgeWording.alone((relayed ? who : nil) ?? author) }
+        return KnowledgeWording.opinion(of: author, relayed: relayed, who: who)
     }
 
     /// 条目里的一句撑着树上的一句：离开待归类，记成长到树上了。以前长在别处、那一处已经拿掉的，挪过来

@@ -257,6 +257,9 @@ import Testing
         #expect(page.has(["35折", "注释里的不算", "把水倒完……先不磨", "……"]) == [false, false, false, false])
         let split = PageWords(html: "<body><span>$35</span><sup>.99</sup> 一个月，<b>v1.</b>2 版起</body>")
         #expect(split.has(["$35.99", "3599", "v1.2 版起"]) == [true, false, true], "价钱拆成两截写的")
+        let source = PageWords(html: "每月 3 块，见[价目表](/price)。\n括号没收住的：[一](二，照旧算字。")
+        #expect(source.has(["见[价目表](https://example.org/price)", "每月3块，见价目表", "[一](二，照旧算字", "见 /price"]) == [true, true, true, false],
+                "网页的原文里写着短网址，抄下来的写全了")
     }
 
     @Test("正文写在脚本里的（打开了才画）：转义过一层、两层的字，写成实体字的标签，都找得到") func scripted() {

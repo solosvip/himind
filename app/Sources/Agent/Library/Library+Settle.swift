@@ -98,19 +98,28 @@ extension Library {
         var asked = WriteQuestion.Page(id: page.id, name: page.name, place: page.path.map(\.name).joined(separator: " › "), line: page.line ?? "",
                                        lineOwned: page.editedFields.contains("line"), voices: page.voices)
         asked.gaps = page.gaps.map { .init(id: $0.id, text: $0.text) }
-        asked.own = page.paragraphs.filter { $0.by == .user && $0.facet == nil }.map(\.text)
+        // 用户自己写了「有争议」的，里头那几句不用再讲；「要点」只是摘几个数，正文里照讲
+        let sections = try knowledge.sections(of: page.id)
+        asked.own = page.paragraphs.filter { $0.by == .user && ($0.facet.map { sections[$0] == KnowledgePage.clashes } ?? true) }.map(\.text)
+        asked.points = try knowledge.section(KnowledgePage.points, in: page, bodies)
+        asked.clashes = try knowledge.section(KnowledgePage.clashes, in: page, bodies)
 
         var days: [String: String] = [:], supports: [Knowledge.Support] = []
-        asked.facets = page.facets.map { facet in
+        asked.facets = page.facets.filter { sections[$0.id] == nil }.map { facet in
             let here = page.paragraphs.filter { $0.facet == facet.id }
             let written = here.compactMap { $0.by == .ai ? bodies[$0.id] : nil }.joined(separator: "\n\n")
             return .init(id: facet.id, name: facet.name, writes: waits.contains(facet.id), text: written, own: here.filter { $0.by == .user }.map(\.text))
         }
-        // 只有要写的几面、它们引着的几句要说得出是谁说的：哪天发的得读原件，不用的不读
-        let told = Set(asked.facets.filter(\.writes).map(\.text).flatMap(KnowledgePage.cited))
+        // 头一节讲的是整页是什么：别的节变了，它也能跟着改
+        if let first = asked.facets.firstIndex(where: { $0.name != WriteQuestion.start.name }), case let one = asked.facets[first] {
+            asked.facets[first].mayWrite = !one.writes && !one.text.isEmpty && one.own.isEmpty
+        }
+        // 只有要写的几处、它们引着的、标着有争议的几句要说得出是谁说的：哪天发的得读原件，不用的不读
+        let writing = asked.facets.filter(\.isOpen).map(\.text) + asked.sections.map(\.now).filter { $0.state == .must }.map(\.text)
+        let told = Set(writing.flatMap(KnowledgePage.cited)).union(asked.clashes == nil ? [] : page.claims.filter { $0.mark == .disputed }.map(\.id))
         for (index, facet) in asked.facets.enumerated() {
             asked.facets[index].claims = page.claims.filter { $0.facet == facet.id }.map { claim in
-                let used = facet.writes || told.contains(claim.id) ? Self.picked(claim.supports) : []
+                let used = facet.isOpen || told.contains(claim.id) ? Self.picked(claim.supports) : []
                 supports += used
                 return .init(id: claim.id, text: claim.text, kind: claim.kind, mark: claim.mark, why: claim.why,
                              sources: used.compactMap { one in items[one.item].map { .init(relation: one.relation, from: source(one, $0, &days)) } },

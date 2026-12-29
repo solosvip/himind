@@ -90,7 +90,7 @@ struct SettleWork: Sendable {
         let question = WriteQuestion(page, today: today)
         let written = try await Writer(ask: ask, web: web, today: today).write(question)
         if !written.troubles.isEmpty { AgentLog.write("沉淀：\(topic) 没写成的几面：\(written.troubles.joined(separator: "；"))") }
-        guard written.failed.count < question.wanted.count else { throw Missed(why: "正文未通过核对", unsure: true) }
+        guard !written.isBlank else { throw Missed(why: "正文未通过核对", unsure: true) }
         try Task.checkCancellation()
         let left: Set<String>?
         do { left = try await library.finishWriting(written.steps, asked: page, model: written.model) } catch let rejection as Rejection {

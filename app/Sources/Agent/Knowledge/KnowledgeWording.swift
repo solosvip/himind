@@ -39,6 +39,20 @@ enum KnowledgeWording {
     private static func isNarrow(_ one: Character) -> Bool { (one.unicodeScalars.first?.value ?? 0) < 0x1100 }
     private static func isWord(_ one: Character) -> Bool { isNarrow(one) && !one.isWhitespace }
 
+    /// 一回里动了哪几样，写成一行。挨着的同一个动作只写一遍：「补充「甲」」「补充「乙」」写成「补充「甲」「乙」」
+    static func did(_ parts: [String]) -> String {
+        func verb(_ part: String) -> Substring? { part.wholeMatch(of: /([^「」]+)(?:「[^「」]*」)+/)?.output.1 }
+        var lines: [String] = []
+        for part in parts {
+            if let last = lines.last, let said = verb(part), verb(last) == said {
+                lines[lines.count - 1] = last + part.dropFirst(said.count)
+            } else {
+                lines.append(part)
+            }
+        }
+        return lines.joined(separator: "；")
+    }
+
     private static func bare(_ text: String) -> String {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         while let last = text.last, open.contains(last) || last.isWhitespace { text.removeLast() }

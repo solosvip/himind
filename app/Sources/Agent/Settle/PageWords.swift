@@ -6,6 +6,8 @@ struct PageWords {
     /// 字不到这么多、又写着要验证的，是一张验证页，不是「这一页没有这句」；几乎没有字的，正文多半要跑过脚本才有
     static let few = 3000
     static let empty = 200
+    /// 一个链接的网址最多这么长
+    private static let longestLink = 1000
 
     private let page: [UInt8]
     private let shown: Data
@@ -45,12 +47,17 @@ struct PageWords {
         quote.replacing(/\]\([^)]*\)/, with: "]").split(separator: /…+|\.{3,}/).map { plain(Array($0.utf8)) }.filter { !$0.isEmpty }
     }
 
-    /// 只留字和数；[12] 这种脚注号也不要
+    /// 只留字和数；[12] 这种脚注号、MD 链接的网址也不要：网页的原文里写着短网址，抄下来的写全了
     private static func plain(_ text: [UInt8]) -> Data {
         var kept: [UInt8] = [], at = 0
         kept.reserveCapacity(text.count)
         while at < text.count {
-            if text[at] == UInt8(ascii: "["), let end = noteEnd(text, at) { at = end } else {
+            let end: Int? = switch text[at] {
+            case UInt8(ascii: "["): noteEnd(text, at)
+            case UInt8(ascii: "]"): linkEnd(text, at)
+            default: nil
+            }
+            if let end { at = end } else {
                 kept.append(text[at])
                 at += 1
             }
@@ -70,6 +77,13 @@ struct PageWords {
             at += 1
         }
         return nil
+    }
+
+    /// [说明](https://……) 里从 ] 到 ) 的那一截
+    private static func linkEnd(_ text: [UInt8], _ start: Int) -> Int? {
+        guard start + 1 < text.count, text[start + 1] == UInt8(ascii: "(") else { return nil }
+        let end = text[start...].prefix(longestLink).firstIndex { $0 == UInt8(ascii: ")") || $0 == UInt8(ascii: "\n") }
+        return end.flatMap { text[$0] == UInt8(ascii: ")") ? $0 + 1 : nil }
     }
 
     private static func wall(_ text: String) -> Bool {

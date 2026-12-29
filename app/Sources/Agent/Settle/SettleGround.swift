@@ -74,7 +74,9 @@ extension KnowledgeStore {
     /// 「放哪」要看的那份树，一次取齐
     func ground() throws -> SettleGround {
         var facets: [String: [SettleGround.Facet]] = [:], inside: [String: [SettleGround.Claim]] = [:], ground = SettleGround()
-        try database.each("SELECT id, parent, name, mine FROM kb_nodes WHERE kind = 'facet' AND gone_at IS NULL ORDER BY position, id") { row in
+        try database.each("""
+            SELECT id, parent, name, mine FROM kb_nodes f WHERE kind = 'facet' AND gone_at IS NULL AND NOT \(Self.isSection) ORDER BY position, id
+            """) { row in
             guard let id = row[0].text, let topic = row[1].text else { return }
             facets[topic, default: []].append(.init(id: id, name: KnowledgeTable.mine(row[3].text)["name"] ?? row[2].text ?? ""))
         }

@@ -117,6 +117,8 @@ final class KnowledgeSettling {
         var topics: [String] = [], first: [String: String] = [:], again: [String: String] = [:]
         for facet in reworded where writes || !moved.contains(facet) {
             guard let topic = try turn.topic(ofFacet: facet), !fresh.contains(topic) else { continue }
+            // 「要点」是照别的面摘的：跟着它们一起换的，不另说
+            if try reworded.count > 1 && turn.row(.nodes, facet)?["name"] == .text(KnowledgePage.points) { continue }
             if !topics.contains(topic) { topics.append(topic) }
             let name = "「\(try turn.name(of: facet))」"
             if opened.contains(facet) { first[topic, default: ""] += name } else { again[topic, default: ""] += name }
@@ -150,7 +152,7 @@ final class KnowledgeSettling {
             let topic = try turn.node(try real(step.topic), [.topic], "主题").id, name = try named(step.name)
             if let there = try turn.child(of: topic, .facet, named: name) { return there }
             // 「从哪开始」这样它自己加的一面：用户改了名字的还是那一面，删掉了的不再加
-            if step.first == true, let old = try turn.database.rows("""
+            if step.first == true || KnowledgePage.sections.contains(name), let old = try turn.database.rows("""
                 SELECT id, gone_at FROM kb_nodes WHERE parent = ? AND kind = 'facet' AND name = ? ORDER BY gone_at IS NOT NULL LIMIT 1
                 """, [.text(topic), .text(name)]).first {
                 guard old[1] == .null else { throw KnowledgeTurn.Declined(why: "「\(name)」用户已经删除") }
@@ -172,6 +174,7 @@ final class KnowledgeSettling {
             try turn.update(.entries, entry, ["verdict": .text(Self.unmarked(try text(step.text))), "verdict_why": .text(step.why ?? "")])
             return entry
         case .write: return try write(step)
+        case .clear: return try clear(step)
         case .unused:
             let claim = try turn.claim(try real(step.claim))
             guard let why = step.why, !why.isEmpty else { throw Rejection(status: 400, message: "没说为什么没写进正文") }
@@ -212,6 +215,7 @@ final class KnowledgeSettling {
             try touched(facet)
             try turn.sweep(facet: claim.facet, into: facet)
             return claim.id
+        case .order: return try order(step)
         case .wait: return try wait(step)
         case .skip:
             for saying in try sayings(step) { try turn.move(saying, to: "skipped", why: step.why ?? "") }
@@ -316,6 +320,38 @@ final class KnowledgeSettling {
         if !same { try turn.bump(facet: facet) }
         written.insert(facet)
         return id
+    }
+
+    /// 不装说法的一面没有要写的了：AI 写的那段收掉。面留着：收了面，就和用户删掉的分不开，以后再有也写不进来
+    private func clear(_ step: Step) throws -> String {
+        let facet = try turn.node(try real(step.facet), [.facet], "这一面").id
+        guard try turn.database.rows("SELECT 1 FROM kb_claims WHERE facet = ? AND gone_at IS NULL LIMIT 1", [.text(facet)]).isEmpty else {
+            throw KnowledgeTurn.Declined(why: "这一面里还有说法")
+        }
+        written.insert(facet)
+        var cleared = false
+        for row in try turn.database.rows("SELECT id, mine, text FROM kb_paragraphs WHERE facet = ? AND text != '' AND gone_at IS NULL", [.text(facet)]) {
+            guard let id = row[0].text, KnowledgeTable.mine(row[1].text)["text"] == nil else { continue }
+            try turn.update(.paragraphs, id, ["gone_at": .text(turn.stamp)])
+            left.formUnion(KnowledgePage.cited(row[2].text ?? ""))
+            cleared = true
+        }
+        guard cleared, let topic = try turn.topic(ofFacet: facet) else { return facet }
+        try turn.bump(facet: facet)
+        try turn.did(topic, .edit, "移除「\(turn.name(of: facet))」一节")
+        return facet
+    }
+
+    /// 写到的几面，在它们原来占着的几个位置上换着坐
+    private func order(_ step: Step) throws -> String {
+        let topic = try turn.node(try real(step.topic), [.topic], "主题").id, all = try turn.children(of: topic, .facet).map(\.id)
+        var wanted = try (step.facets ?? []).map { try turn.node(try real($0), [.facet], "这一面").id }
+        guard Set(wanted).count == wanted.count, Set(wanted).isSubset(of: all) else { throw Rejection(status: 400, message: "先后写得不对：几面要都在这个主题里") }
+        let moving = Set(wanted)
+        for (index, id) in all.map({ moving.contains($0) ? wanted.removeFirst() : $0 }).enumerated() {
+            try turn.update(.nodes, id, ["position": .integer(Int64(index))])
+        }
+        return topic
     }
 
     // MARK: - 待归类

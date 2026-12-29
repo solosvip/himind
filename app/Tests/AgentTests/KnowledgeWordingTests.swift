@@ -31,6 +31,15 @@ import Testing
         #expect(KnowledgeWording.ended(said) == shown)
     }
 
+    @Test("更新记录一回写成一行：挨着的同一个动作只写一遍", arguments: [
+        (["补充「水温」", "补充「粗细」", "写成正文"], "补充「水温」「粗细」；写成正文"),
+        (["重写「水温」「粗细」", "补充「豆子」", "重写「一句话」"], "重写「水温」「粗细」；补充「豆子」；重写「一句话」"),
+        (["「92 度更甜」新增一条补充", "「磨细一格」新增一条补充"], "「92 度更甜」新增一条补充；「磨细一格」新增一条补充"),
+        (["把「水温」移到「冲煮」", "把「粗细」移到「磨豆」"], "把「水温」移到「冲煮」；把「粗细」移到「磨豆」"),
+    ]) func did(_ parts: [String], _ shown: String) {
+        #expect(KnowledgeWording.did(parts) == shown)
+    }
+
     @Test("几截接成一句：每截自己带的句号先去掉，空的不接") func joined() {
         #expect(KnowledgeWording.joined(["只有这一句，撑不起一页。", "还差一条讲怎么存豆子的。"]) == "只有这一句，撑不起一页；还差一条讲怎么存豆子的")
         #expect(KnowledgeWording.joined(["只有这一句。", ""]) == "只有这一句")
