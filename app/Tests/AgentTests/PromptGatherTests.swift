@@ -190,6 +190,20 @@ import Testing
         #expect(question.hasPrefix("来源：X\n作者：") && question.contains("image：产品（"), "\(question)")
     }
 
+    @Test("拖进来的一张图：圈出来的带着它自己，另存一份；能换的也只列它") func ownPicture() async throws {
+        let agent = try await Self.start(Model(Pick("画一盏纸灯笼，暖光", title: "一盏纸灯笼", more: ["images": Model.numbers(1)])))
+        defer { agent.stop() }
+        let item = try await LocalFilesTests.added(agent, "灯笼.png", DrawnPicture.png(DrawnPicture.photo("红"))).id
+        let source = try await agent.agent.library.promptSource(item), own = try #require(source.text.media.first?.file?.url)
+        try await agent.agent.library.keepPictureText(own, "画一盏纸灯笼，暖光", in: source.folder)
+        #expect(try await Self.gather(agent, item).made == 1)
+        let one = try #require(try await Self.list(agent).first)
+        #expect(one.media.map(\.file) == ["图 1.png"] && one.media.map(\.url) == [own], "防：它没有下载记录，当成不在电脑上。\(one.media)")
+        #expect(Self.files(agent, one) == ["图 1.png", "提示词.md"].sorted())
+        let listed = try await PromptSwapTests.choices(agent, one.id)
+        #expect(listed.choices.map(\.url) == [own] && listed.missing == nil, "\(listed)")
+    }
+
     @Test("图先下到电脑上再问：在下的时候写着，下好了接着来；等满十分钟不等了，后来才下好的补进去") func waitsForPictures() async throws {
         let images = try FakeImageServer.start()
         defer { images.stop() }

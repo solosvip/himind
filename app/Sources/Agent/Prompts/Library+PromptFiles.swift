@@ -113,7 +113,10 @@ extension Library {
         let folder = root.appending(path: relative, directoryHint: .isDirectory)
         var files = Dictionary(try database.downloads.completed(of: item).map { ($0.file.url, Self.mediaFile($0.file.name, kind: $0.file.kind, in: folder)) },
                                uniquingKeysWith: { a, _ in a })
-        if let own = try? ownFile(original(item)), let path = own.file.path { files[own.file.url] = folder.appending(path: path) }
+        // 拖进来的图、视频没有下载记录，文件就是它自己。只有这种才去读原文：整篇重排一遍很慢
+        if try database.detailItem(item).flatMap({ source($0.source) })?.local == true, let own = try? ownFile(original(item)), let path = own.file.path {
+            files[own.file.url] = folder.appending(path: path)
+        }
         return files
     }
 

@@ -1,5 +1,6 @@
 import Foundation
 import Shared
+import Synchronization
 
 // 「更换图片」在资料库这一头（提示词第 13 张）：列出一条提示词能换成哪几张，换上其中一张。
 // 能换的是它原来那条收藏里、已经在电脑上的：拼图切开的每一格单独列，视频提示词连视频也列。
@@ -114,7 +115,21 @@ extension Library {
         return (width, height)
     }
 
-    private static func tiles(_ file: URL) async -> [PictureTiles.Tile] { (try? PictureTiles.read(file))?.tiles ?? [] }
+    /// 看过的图切成哪几格，几百张够用，多了从头记起：再打开、点一格换上，都不用重看一遍
+    private static let cuts = Mutex<[String: [PictureTiles.Tile]]>([:])
+
+    private static func tiles(_ file: URL) async -> [PictureTiles.Tile] {
+        // 换了文件的要重看：照多大、什么时候改的认
+        let facts = try? FileManager.default.attributesOfItem(atPath: file.path)
+        let key = "\(file.path) \((facts?[.size] as? Int) ?? 0) \((facts?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+        if let known = cuts.withLock({ $0[key] }) { return known }
+        guard let tiles = (try? PictureTiles.read(file))?.tiles else { return [] }
+        cuts.withLock { kept in
+            if kept.count >= 500 { kept.removeAll() }
+            kept[key] = tiles
+        }
+        return tiles
+    }
 }
 
 extension PromptText.Medium {
