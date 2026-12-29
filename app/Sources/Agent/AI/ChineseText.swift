@@ -38,9 +38,22 @@ enum ChineseText {
         return all
     }
 
+    /// 汉字和字母、数字之间空一格；本来就空着的、隔着标点的不动。只用在模型写的几个字上，原文一个字不改
+    static func spaced(_ text: String) -> String {
+        var out = String.UnicodeScalarView(), last: Unicode.Scalar?
+        for scalar in text.unicodeScalars {
+            if let last, isHan(last) && isLatin(scalar) || isLatin(last) && isHan(scalar) { out.append(" ") }
+            out.append(scalar)
+            last = scalar
+        }
+        return String(out)
+    }
+
     static func hasHan(_ text: String) -> Bool { text.unicodeScalars.contains(where: isHan) }
 
     static func hasKana(_ text: String) -> Bool { text.unicodeScalars.contains(where: isKana) }
+
+    private static func isLatin(_ scalar: Unicode.Scalar) -> Bool { scalar.isASCII && (scalar.properties.isAlphabetic || scalar.properties.numericType != nil) }
 
     private static func isHan(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {

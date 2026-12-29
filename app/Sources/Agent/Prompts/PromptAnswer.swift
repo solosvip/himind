@@ -138,7 +138,7 @@ private struct Check {
             return String(copied.split(whereSeparator: \.isNewline).first?.prefix(Limits.title) ?? "")
         }
         if title.count > Limits.title { troubles.append("title 有 \(title.count) 个字，最多 12 个") }
-        return title
+        return ChineseText.spaced(title)
     }
 
     private mutating func purpose() -> String? {
@@ -148,7 +148,7 @@ private struct Check {
             return nil
         }
         if line.count > Limits.line { troubles.append("line 有 \(line.count) 个字，最多 \(Limits.line) 个") }
-        return line.last.map { "。！？".contains($0) } == true ? line : line + "。"
+        return ChineseText.spaced(line) + (line.last.map { "。！？".contains($0) } == true ? "" : "。")
     }
 
     /// 原文里找不着的当没写明：不拿它的猜测当真，也不为这个再问一回。写了几个都能用的（「甲 / 乙」）也当没写明

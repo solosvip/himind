@@ -16,6 +16,14 @@ test('几个词都要有才算找到；重叠的只标一处', () => {
   expect(cut('film grain', 'film fil')).toEqual(['film']);
 });
 
+test('汉字挨着英文、数字的，原文空不空格都找得到，连着标黄（防：题目写「用 Excel」，搜「用Excel」没有）', () => {
+  expect(cut('用 Excel 排班，再用Excel画图', '用excel')).toEqual(['用 Excel', '用Excel']);
+  expect(cut('第 3 张（1.5x）', '第3张')).toEqual(['第 3 张']);
+  expect(cut('镜头 1.5 倍，镜头 125 倍', '镜头1.5倍')).toEqual(['镜头 1.5 倍']);
+  expect(cut('会用 excel 的人', '用  excel')).toEqual(['用', 'excel']);
+  expect(hasAll('排班用 Excel', termsOf('excel排班'))).toBe(false);
+});
+
 test('换大小写不挪位置（防：前面有特别的字母，标黄标歪了）', () => {
   expect(cut('İstanbul at DAWN', 'dawn')).toEqual(['DAWN']);
 });

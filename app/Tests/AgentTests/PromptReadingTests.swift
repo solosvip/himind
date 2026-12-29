@@ -58,7 +58,7 @@ import Testing
             ("提示词", [], [], true), ("图片提示词 赛博朋克 城市", ["赛博朋克", "城市"], [.image], true), ("海报的提示词", ["海报"], [], true),
             ("产品海报的图片提示词", ["产品海报"], [.image], true), ("Seedance 视频提示词：雨夜", ["seedance", "雨夜"], [.video], true),
             ("Image Prompts for a poster", ["for", "a", "poster"], [.image], true), ("prompting guide", ["prompting", "guide"], [], false),
-            ("咖啡喝起来太酸", ["咖啡喝起来太酸"], [], false),
+            ("咖啡喝起来太酸", ["咖啡喝起来太酸"], [], false), ("用Excel排班的提示词", ["用", "excel", "排班"], [], true),
         ]
         for (query, words, kinds, asks) in asked {
             let one = PromptQuery(query)

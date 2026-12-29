@@ -5,7 +5,7 @@ import Shared
 
 /// 找提示词的那一句，拆成要对的几样
 struct PromptQuery: Sendable, Equatable {
-    /// 每个都要有；「提示词」这几个字自己不算，每条都是
+    /// 每个都要有；「提示词」这几个字自己不算，每条都是。汉字挨着英文、数字的拆开：原文里空不空格都对得上
     let words: [String]
     /// 写明了「图片提示词」这样的，只要这几类；没写是空的，三类都要
     let kinds: [PromptAPI.Kind]
@@ -19,7 +19,7 @@ struct PromptQuery: Sendable, Equatable {
     init(_ query: String, source: String? = nil, from: Int64? = nil, to: Int64? = nil) {
         let low = ItemSearch.asciiLower(query)
         let rest = low.replacing(/的?(?:图片|视频|文字)?提示词|\b(?:(?:image|video|text)\s+)?prompts?\b/, with: " ")
-        words = ItemSearch.words(rest).map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }
+        words = ItemSearch.words(ChineseText.spaced(rest)).map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }
         kinds = PromptAPI.Kind.allCases.filter { low.contains($0.name + "提示词") || low.contains($0.rawValue + " prompt") }
         asks = rest != low
         (self.source, self.from, self.to) = (source, from, to)
