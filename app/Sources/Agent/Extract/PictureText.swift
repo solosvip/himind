@@ -29,12 +29,13 @@ enum PictureText {
         return (lines.filter { $0.bottom <= at + 4 }, Int(at) - 4)
     }
 
-    /// 一段一行；一段里的几行接起来，两头都是西文的中间空一格
+    /// 一段一行；一段里的几行接起来，两头都是西文的中间空一格。一个词在连字符那儿断到下一行的（dew-／covered）不空
     static func join(_ lines: [SeenLine]) -> String {
         var out: [String] = [], last: Int?
         for line in lines {
             if line.paragraph == last, let held = out.last {
-                let spaced = held.last?.isASCII == true && line.text.first?.isASCII == true
+                let broken = held.contains(/[A-Za-z]-$/) && line.text.first?.isLowercase == true
+                let spaced = held.last?.isASCII == true && line.text.first?.isASCII == true && !broken
                 out[out.count - 1] = held + (spaced ? " " : "") + line.text
             } else {
                 out.append(line.text)

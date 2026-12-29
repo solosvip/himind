@@ -154,8 +154,10 @@ actor PromptGatherer {
         // 停后台时断掉的不算没成
         guard !Task.isCancelled else { return .rest(nil) }
         if case .done(let done) = outcome {
-            try await library.keepPrompts(done, from: ready, by: asker.name)
+            let made = try await library.keepPrompts(done, from: ready, by: asker.name)
+            // 图拷好了再说：先说的话，窗口会去原网站取一遍图，多大也不知道，墙先排错一回
             await library.fillPrompts(of: job.item)
+            await library.promptsMoved([job.item], made: made)
             (busy, missed) = (0, [])
             return .more
         }

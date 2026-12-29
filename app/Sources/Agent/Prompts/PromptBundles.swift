@@ -25,23 +25,30 @@ extension PromptRecords {
         try database.rows("SELECT COALESCE(lead_translated, lead) FROM items WHERE id = ?", [.integer(item)]).first?[0].text.flatMap(Self.headline)
     }
 
-    /// 合集叫收藏自己的题目。推文没有题目，拿第一行有字的顶上；网址、两头的表情去掉，太长的截短
+    /// 名字最多多宽，两行写得下；一小句不到 clause 这么宽的，后面接着算（「收藏吧，」）。汉字算一个，字母、数字算半个
+    private static let roomy = 30.0, clause = 8.0
+
+    /// 合集叫收藏自己的题目。推文没有题目，拿第一行有字的顶上；网址、两头的表情去掉。太长的是一整句话，只留头一小句；头一小句也太长，截短
     static func headline(_ lead: String) -> String? {
         for line in lead.split(whereSeparator: \.isNewline) {
             let plain = line.replacing(/https?:\/\/\S+/, with: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
             guard plain.contains(where: { $0.isLetter || $0.isNumber }) else { continue }
             let name = trimmed(plain[...])
-            guard name.count > 60 else { return String(name) }
+            guard wide(name) > roomy else { return String(name) }
+            let pauses = name.matches(of: /[，。；：！？（｜—]|[,;:!?.](?=\s)|\s[(\[|–\-]/).map { name[..<$0.range.lowerBound] }
+            if let first = pauses.first(where: { wide($0) >= clause }), wide(first) <= roomy { return String(trimmed(first)) }
             // 截短时不把一个英文词切成两半，也不停在开着的括号上
-            var short = name.prefix(59)
-            if let last = short.last, let next = name.dropFirst(59).first, isLatin(last), isLatin(next), let gap = short.lastIndex(of: " "),
-               short[..<gap].count > 30 { short = short[..<gap] }
+            var short = name
+            while wide(short) > roomy - 0.5 { short.removeLast() }
+            if let last = short.last, let next = name[short.endIndex...].first, isLatin(last), isLatin(next), let gap = short.lastIndex(of: " "),
+               wide(short[..<gap]) > roomy / 2 { short = short[..<gap] }
             return trimmed(short, "。.（(「『《【[“‘") + "…"
         }
         return nil
     }
 
     private static func isLatin(_ one: Character) -> Bool { one.isASCII && (one.isLetter || one.isNumber) }
+    private static func wide(_ text: Substring) -> Double { text.reduce(0) { $0 + ($1.isASCII ? 0.5 : 1) } }
 
     /// 两头的空白、表情、悬着的标点去掉；more 是另外要去掉的
     private static func trimmed(_ text: Substring, _ more: String = "") -> Substring {

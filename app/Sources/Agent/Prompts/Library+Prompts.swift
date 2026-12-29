@@ -167,8 +167,8 @@ extension Library {
 
     /// 圈好了，连同这一条做完了一次记下。原来就有的（字一样、只多圈少圈几个字）留着编号和星，用户改过的不盖，在废纸篓里的还在里面、不算这回整理出来的；
     /// 没再圈出来的拿掉，用户标过星、改过、移到废纸篓的留着。
-    /// 图和视频另外拷（fillPrompts）
-    func keepPrompts(_ done: PromptRun.Progress, from source: PromptSource, by model: String) throws {
+    /// 图和视频另外拷（fillPrompts），拷好了再跟窗口说（promptsMoved）。回多出来、改了、没有了的是哪几条
+    func keepPrompts(_ done: PromptRun.Progress, from source: PromptSource, by model: String) throws -> [Int64] {
         // 问的那会儿收藏彻底删掉了：不存
         guard try database.detailItem(source.item) != nil else { throw Rejection(status: 404, message: "找不到这条收藏，可能已被删除") }
         let entries = try done.found.enumerated().map { index, one in try entry(one, source, position: index) }
@@ -194,7 +194,7 @@ extension Library {
             try database.promptJobs.finish(source.item, made: entries.count - binned, missed: done.missed, none: done.none)
         }
         gone.forEach(removePromptFiles)
-        promptsMoved([source.item], made: try database.prompts.ids(of: [source.item]) + gone.map(\.id))
+        return try database.prompts.ids(of: [source.item]) + gone.map(\.id)
     }
 
     /// 〔图 1〕的号换成文件，模型名照以前用过的写法

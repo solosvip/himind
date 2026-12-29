@@ -218,6 +218,23 @@ import Testing
         #expect(try await Self.gather(agent, gone).made == 1)
     }
 
+    @Test("圈好了，图拷进它自己的文件夹以后才跟窗口说") func tellsWhenFilled() async throws {
+        let images = try FakeImageServer.start()
+        defer { images.stop() }
+        let agent = try await Self.start(Model(Pick(Self.boat, more: ["images": Model.numbers(1)])))
+        defer { agent.stop() }
+        let tweet = L.tweet("100", media: [L.photo(images.url("/photo/30x20.jpg"), width: 30, height: 20)]).setting(["legacy", "full_text"], .string(Self.boat))
+        let item = try await Self.save(agent, [tweet]), feed = agent.agent.library.changes
+        var heard = await feed.next(after: 0, instance: nil, hold: .zero)
+        #expect(try await Self.ask(agent, item).status == 200)
+        for _ in Patience() {
+            heard = await feed.next(after: heard.seq, instance: heard.instance, hold: .seconds(5))
+            guard heard.prompts?.isEmpty ?? true else { break }
+        }
+        #expect(heard.prompts?.count == 1)
+        #expect(try await Self.list(agent).first?.media.map(\.file) == ["图 1.webp"], "防：窗口先去原网站取一遍图，多大也不知道，墙先排错一回")
+    }
+
     @Test("后台半路重开：做完的不再问，问到一半的长文接着问，排着的照样做") func survivesRestart() async throws {
         let (_, prompts) = try PromptRunTests.long(40)
         let words = prompts.enumerated().map { "说明 \($0 + 1)：下面这条拿去用\n" + $1 }.joined(separator: "\n")

@@ -1,5 +1,5 @@
 // 「提示词」那一页的底子（提示词第 02 张）：存着的全部一次装进来（搜、筛、数、分组都在窗口里算），以后后台说哪几条变了就只再要那几条。
-// 一扇窗口一份，头一回打开那一页才开始装；离开了照旧跟着变，再回来是现成的。正在来的几条只有收藏的编号，封面、是哪一类照编号去收藏里要。
+// 一扇窗口一份，头一回打开那一页才开始装；离开了照旧跟着变，再回来是现成的。正在来的几条只有收藏的编号，封面、是哪一类照编号去收藏里要，图下好了再要一回。
 // 移到废纸篓的另成一份（trash）。用户改了什么，窗口里先改上（patch），不等后台；怎么改在 change.ts。
 import type { ComingPrompts, Item, Prompt, PromptCategory, PromptKind, WindowShell } from '../../bridge';
 import { createStore, showToast } from '../../parts';
@@ -78,8 +78,9 @@ export function createPromptData(shell: DataShell): PromptData {
   /** 整份都要；要哪几条；只有在来的动了也要问一回 */
   let whole = false, moved = false, running: Promise<void> | null = null, started = false;
   const ids = new Set<number>();
-  /** 在来的那几条收藏长什么样，要过的留着 */
+  /** 在来的那几条收藏长什么样，要过的留着；图还没下好的下回再要 */
   const looks = new Map<number, Pick<ComingItem, 'kind' | 'cover'>>();
+  const blank = (item: number) => looks.get(item)?.cover?.src === null;
 
   function ask(which: readonly number[] | null) {
     if (which) for (const id of which) ids.add(id);
@@ -116,7 +117,7 @@ export function createPromptData(shell: DataShell): PromptData {
   }
 
   async function dress(coming: readonly ComingPrompts[]): Promise<ComingItem[]> {
-    const fresh = coming.map((one) => one.item).filter((id) => !looks.has(id));
+    const fresh = coming.map((one) => one.item).filter((id) => !looks.has(id) || blank(id));
     if (fresh.length) {
       const found = await shell.lookup(fresh);
       if (found.ok) for (const item of found.value) looks.set(item.id, lookOf(item));
@@ -130,6 +131,7 @@ export function createPromptData(shell: DataShell): PromptData {
     shell.subscribe((event) => {
       if (event.type === 'prompts') ask(event.ids);
       else if ((event.type === 'agent' && event.online) || (event.type === 'changed' && event.ids === null)) ask(null);
+      else if (event.type === 'changed' && store.get().coming.some(({ item }) => event.ids?.includes(item) && blank(item))) ask([]);
     });
     ask(null);
   }
