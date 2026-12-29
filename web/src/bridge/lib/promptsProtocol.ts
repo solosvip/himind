@@ -1,5 +1,5 @@
-// 提示词用的路和回话的格式（提示词第 01～07 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
-// 整份名单一次要来（以后变了只要那几条），没整理成的重试；把一条收藏里的提示词整理出来、整理到哪了。
+// 提示词用的路和回话的格式（提示词第 01～08 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
+// 整份名单一次要来（以后变了只要那几条），没整理成的重试；把一条收藏里的提示词整理出来、整理到哪了；外文的翻成中文、翻到几成。
 // 用户改的：标星、题目、分类、废纸篓、分类表，回话里带撤销编号的（Undoable）能撤。
 import type { ExportWire } from './exportProtocol';
 import { parseMarked } from './markProtocol';
@@ -19,9 +19,10 @@ export const REMOVE_PROMPT_CATEGORY_PATH = '/v1/prompts/categories/delete';
 export const RETRY_PROMPTS_PATH = '/v1/prompts/retry';
 export const GATHER_PATH = '/v1/prompts/gather';
 export const GATHERING_PATH = '/v1/prompts/gathering';
+export const TRANSLATE_PROMPT_PATH = '/v1/prompts/translate';
 export const PROMPTS_PATHS = [
   PROMPTS_PATH, STAR_PROMPT_PATH, EDIT_PROMPT_PATH, TRASH_PROMPTS_PATH, PURGE_PROMPTS_PATH, PROMPT_CATEGORIES_PATH, RENAME_PROMPT_CATEGORY_PATH,
-  REMOVE_PROMPT_CATEGORY_PATH, RETRY_PROMPTS_PATH, GATHER_PATH, GATHERING_PATH,
+  REMOVE_PROMPT_CATEGORY_PATH, RETRY_PROMPTS_PATH, GATHER_PATH, GATHERING_PATH, TRANSLATE_PROMPT_PATH,
 ];
 /** 题目最多几个字（后台的 PromptAPI.maxTitle） */
 export const MAX_PROMPT_TITLE = 60;
@@ -68,6 +69,15 @@ export interface PromptSegment extends Span {
   end: number;
 }
 
+/** 中文的那份：作者自己给的，或者翻好的 */
+export interface PromptChinese {
+  text: string;
+  /** of 是原文里的第几处（从 0 数）；对不上的不在里面 */
+  slots: (Span & { of: number })[];
+  /** 和原文一样多、秒数一样；一段都没有的是对不上 */
+  segments: PromptSegment[];
+}
+
 export interface PromptMedium {
   role: (typeof ROLES)[number];
   /** 在电脑上的从哪读；还没下下来的是 null，先照 url 从原网站读 */
@@ -93,7 +103,11 @@ export interface Prompt {
   /** 它做什么，一句话；只有文字类有 */
   line: string | null;
   text: string;
-  /** 作者自己给的另一种文字的那份 */
+  /** 原文不是中文：能看中文 */
+  foreign: boolean;
+  /** 还没有的是 null */
+  chinese: PromptChinese | null;
+  /** 作者自己给的另一种文字的那份；给的就是中文那份的不写 */
   translation: string | null;
   model: string | null;
   /** 要自己配几张参考图：0 不用，-1 要、没说几张 */
@@ -166,6 +180,11 @@ export interface PromptsApi {
   gather(id: number, back?: boolean): Promise<Result<Gathering>>;
   /** 整理到哪了；没整理过 reason 是 gone */
   gathering(id: number): Promise<Result<Gathering>>;
+  /** 把一条外文的翻成中文：翻好、存好了才回，回真的变了的（已经有中文的是空的）。没给「外文翻译」选模型 reason 是 unset；
+   *  翻到一半断了的，翻好的几段后台留着，再点只翻剩下的 */
+  translate(id: number): Promise<Result<number[]>>;
+  /** 翻到几成（0～100）；没在翻的 reason 是 gone */
+  translating(id: number): Promise<Result<number>>;
   /** 在访达中选中这条的 提示词.md */
   reveal(id: number): Promise<Result<{ path: string }>>;
 }
@@ -189,6 +208,8 @@ export function promptsApi({ get, send, ask, read }: ExportWire): PromptsApi {
     retry: () => send('POST', RETRY_PROMPTS_PATH, {}, parseMarked, '提示词'),
     gather: (id, back) => send('POST', GATHER_PATH, { id, ...(back && { back }) }, parseGathering, '提示词'),
     gathering: (id) => get(GATHERING_PATH, [`id=${id}`], parseGathering, '提示词'),
+    translate: (id) => send('POST', TRANSLATE_PROMPT_PATH, { id }, parseMarked, '译文'),
+    translating: (id) => get(TRANSLATE_PROMPT_PATH, [`id=${id}`], (body) => (isFields(body) && isCount(body.percent) ? body.percent : null), '翻译进度'),
     reveal: async (item) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'prompt', item })), parseSaved, '文件位置'),
   };
 }
@@ -239,6 +260,17 @@ function parseSegment(raw: Record<string, unknown>): PromptSegment | null {
   return span && Number.isFinite(start) && Number.isFinite(end) ? { ...span, start: start as number, end: end as number } : null;
 }
 
+function parseSlotOf(raw: Record<string, unknown>) {
+  const span = parseSpan(raw);
+  return span && isCount(raw.of) ? { ...span, of: raw.of } : null;
+}
+
+function parseChinese(raw: unknown): PromptChinese | null {
+  if (!isFields(raw)) return null;
+  const slots = every(raw.slots, parseSlotOf), segments = every(raw.segments, parseSegment);
+  return isText(raw.text) && slots && segments ? { text: raw.text, slots, segments } : null;
+}
+
 function parseMedium(raw: Record<string, unknown>): PromptMedium | null {
   const role = known(ROLES, raw.role), small = isFields(raw.small) ? raw.small : null, frames = every(raw.frames ?? [], parseFrame);
   if (!role || !isText(raw.url) || !frames) return null;
@@ -255,11 +287,12 @@ function parsePrompt(raw: Record<string, unknown>): Prompt | null {
   const { id, category, title, text: words, references, source, author, url } = raw;
   const kind = known(PROMPT_KINDS, raw.kind), saved = parseTime(raw.saved);
   const slots = every(raw.slots, parseSpan), segments = every(raw.segments, parseSegment), media = every(raw.media, parseMedium);
+  const chinese = raw.chinese === undefined ? undefined : parseChinese(raw.chinese);
   if (!isInteger(id) || !kind || !isInteger(category) || !isText(title) || !isText(words) || !isInteger(references)) return null;
-  if (!slots || !segments || !media || !isText(source) || !isText(author) || !isText(url) || !saved) return null;
+  if (!slots || !segments || !media || chinese === null || !isText(source) || !isText(author) || !isText(url) || !saved) return null;
   return {
-    id, kind, category, filed: raw.filed === true, title, line: text(raw.line), text: words, translation: text(raw.translation), model: text(raw.model),
-    references, slots, segments, media,
+    id, kind, category, filed: raw.filed === true, title, line: text(raw.line), text: words, foreign: raw.foreign === true, chinese: chinese ?? null,
+    translation: text(raw.translation), model: text(raw.model), references, slots, segments, media,
     item: isInteger(raw.item) ? raw.item : null, source, author, handle: text(raw.handle), url, published: parseTime(raw.published), saved,
     starred: raw.starred === true, heard: known(['picture', 'video'] as const, raw.heard) ?? null, collection: text(raw.collection),
     trashed: parseTime(raw.trashed),

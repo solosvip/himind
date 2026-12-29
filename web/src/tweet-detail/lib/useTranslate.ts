@@ -6,8 +6,8 @@
 // 翻到一半没成的，翻好的留着，那一行写「继续翻译」，点了只翻剩下的。
 // 评论区的「全部翻译」（translateGroups.ts）：几条一组接着要，在翻的那几条各自那一行也写「正在翻译」；一组没翻成就停下、按钮变「重试全部翻译」。
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
-import { TRANSLATE_MAIN, translateComments, type Detail, type Post, type Result, type Shell, type TranslationProgress } from '../../bridge';
-import { showToast } from '../../parts';
+import { TRANSLATE_MAIN, translateComments, type Detail, type Post, type Shell, type TranslationProgress } from '../../bridge';
+import { showTranslateRefused } from '../../translate-flow';
 import { commentPosts, groups, IN_FLIGHT, type AllLine } from './translateGroups';
 import { halfTranslated, hasTranslation, inChinese, mainIds, needsTranslation, partOf } from './translation';
 
@@ -81,17 +81,7 @@ export function useTranslate(shell: Shell, item: number, detail: Detail | null, 
     if (current.current !== of) return;
     change(of, (now) => ({ ...now, running: minus(now.running, part), failed: result.ok || result.reason === 'unset' ? now.failed : plus(now.failed, part) }));
     if (result.ok) return put(result.value);
-    tellFailed(result, part === TRANSLATE_MAIN && kept.current);
-  }
-
-  /** half：翻到一半停下的，已经翻好的还在 */
-  function tellFailed(result: Extract<Result<Detail>, { ok: false }>, half = false) {
-    if (result.reason === 'unset') {
-      showToast(result.message, { icon: 'alert', actions: onPickModel ? [{ label: '打开设置', onClick: onPickModel }] : [] });
-      return;
-    }
-    const why = result.reason === 'offline' ? '无法连接后台' : result.message;
-    showToast(half ? `翻译中断：${why}。已翻译的部分已保留` : `翻译失败：${why}`, { icon: 'alert' });
+    showTranslateRefused(result, onPickModel, part === TRANSLATE_MAIN && kept.current);
   }
 
   function startAll() {
@@ -123,7 +113,7 @@ export function useTranslate(shell: Shell, item: number, detail: Detail | null, 
     else if (!run.stopped) {
       run.stopped = true;
       if (result.reason !== 'unset') change(run.item, (now) => ({ ...now, allFailed: true }));
-      tellFailed(result);
+      showTranslateRefused(result, onPickModel);
     }
     return nextGroup(run);
   }

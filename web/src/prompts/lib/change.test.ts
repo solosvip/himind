@@ -14,7 +14,7 @@ vi.mock('../../parts', async (load) => ({
 const category = (id: number, kind: PromptCategory['kind'], name: string, rest = false): PromptCategory => ({ id, kind, name, rest, own: false });
 const FOOD = category(1, 'image', '食物'), POSTER = category(2, 'image', '海报'), REST = category(9, 'image', '其他', true), MOVES = category(12, 'video', '运镜');
 const prompt = (id: number, over: Partial<Prompt> = {}): Prompt => ({
-  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', translation: null, model: null,
+  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', foreign: false, chinese: null, translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '', handle: null, url: '', published: null,
   saved: new Date(Date.UTC(2026, 11, 28, 2, id)), starred: false, heard: null, collection: null, trashed: null, ...over,
 });

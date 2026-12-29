@@ -83,7 +83,7 @@ export type { HiGitHubImport, HiGitHubLook } from './lib/higithubProtocol';
 export type { IntroEdit, IntrosAction, ProjectIntros, ProjectIntrosApi } from './lib/introsProtocol';
 export { MAX_PROMPT_TITLE, PROMPT_KINDS } from './lib/promptsProtocol';
 export type {
-  ComingPrompts, Gathering, Prompt, PromptCategory, PromptKind, PromptList, PromptMedium, PromptsApi, PromptSegment, Span,
+  ComingPrompts, Gathering, Prompt, PromptCategory, PromptChinese, PromptKind, PromptList, PromptMedium, PromptsApi, PromptSegment, Span,
 } from './lib/promptsProtocol';
 export { REWORK_SAMPLES } from './lib/reworkProtocol';
 export type { ProjectRework, ReworkAct, ReworkMode, ReworkRun, ReworkSample } from './lib/reworkProtocol';

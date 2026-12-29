@@ -8,8 +8,8 @@ const category = (id: number, name: string, over: Partial<PromptCategory> = {}):
   ({ id, kind: 'image', name, rest: false, own: false, ...over });
 const categories = [category(1, '食物'), category(2, '海报'), category(9, '其他', { rest: true })];
 const prompt = (id: number, days: number, over: Partial<Prompt> = {}): Prompt => ({
-  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: 'a bowl of rain', translation: null, model: null,
-  references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '作者', handle: null, url: '', published: null,
+  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: 'a bowl of rain', foreign: false, chinese: null, translation: null,
+  model: null, references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '作者', handle: null, url: '', published: null,
   saved: new Date(NOW.getTime() - days * DAY), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
 const many = (count: number, days: number, over?: Partial<Prompt>, from = 100) => Array.from({ length: count }, (_, k) => prompt(from + k, days, over));

@@ -73,7 +73,7 @@ export function UnfoldSide({ prompt, fills = NONE, terms, wide, tall, most, fact
       </header>
       <PromptMeta prompt={prompt} facts={facts} onItem={acts.onItem} onHome={acts.onHome} />
       <PromptActs prompt={prompt} fills={fills} said={said} onCopy={copy} onFill={() => startFilling(at.text.current)}
-        onUnfill={() => acts.onUnfill(prompt)} onPutBack={acts.onPutBack} onRemove={acts.onRemove} />
+        onUnfill={() => acts.onUnfill(prompt)} onPutBack={acts.onPutBack} onRemove={acts.onRemove} onFace={acts.onFace} translating={acts.translating} />
       <PromptBox at={at} prompt={prompt} fills={fills} terms={terms} live={live} onCopy={copy} onFill={(raw, to) => acts.onFill(prompt, raw, to)}
         onWheel={() => void (hands.current = performance.now())}
         beats={beats && { ...beats, onGo: (beat) => (hands.current = -HANDS_MS, beats.onGo(beat)) }} />

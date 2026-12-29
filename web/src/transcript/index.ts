@@ -20,4 +20,4 @@ export type { ManualClock, PlayClock } from './lib/playClock';
 // 声音要临时下、下载工具还没下过时先问的那一句（详情和列表多选两处共用）
 export { askSpeechTools } from './lib/askSpeechTools';
 // 没开始转时的提示条（详情和列表多选两处共用）
-export { showTranscribeRefused, showTranslateRefused } from './lib/refused';
+export { showTranscribeRefused } from './lib/refused';

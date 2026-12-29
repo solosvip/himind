@@ -40,15 +40,9 @@
 /* 末一样是合集名：地方不够先短它，短到露六个字，才短作者。差得要够大：作者跟着缩一丝一毫，末一个字也会变成省略号 */
 .prompt-read > .prompt-meta > span:last-child:has(.prompt-from) { flex-shrink: 99999; min-width: min(100%, calc(var(--gap) + 6em)); }
 .prompt-read > .prompt-acts { padding-bottom: var(--sp-24); }
-.prompt-read > .prompt-acts > .row-button { margin-left: var(--sp-4); }
-/* 这一栏最窄只有两百来宽：按钮写短、收紧，标星还是排得进同一行，全文不会忽高忽低。
-   「复制」照「已复制」那么宽留着，字放正中：换成「已复制」按钮不动 */
-.prompts-page[data-size='tiny'] .prompt-read > .prompt-acts { gap: var(--sp-4); }
-.prompts-page[data-size='tiny'] .prompt-read > .prompt-acts > .button { padding-inline: var(--sp-12); }
-.prompts-page[data-size='tiny'] .prompt-read > .prompt-acts > .row-button { margin-left: 0; }
-.prompts-page[data-size='tiny'] .prompt-read .prompt-copy { min-width: calc(var(--sp-12) * 2 + var(--icon-md) * 1.3 + var(--sp-6) + 3em); }
-.prompts-page[data-size='tiny'] .prompt-read .prompt-copy > span:last-child { min-width: 0; }
-.prompts-page[data-size='tiny'] .prompt-read .prompt-copy > span:last-child > span { display: none; }
+/* 标星和更多：这一栏窄到一行怎么都排不下时，两颗一起折下去 */
+.prompt-marks { display: flex; gap: var(--sp-12); margin-left: var(--sp-4); }
+.prompt-acts[data-tight~='near'] > .prompt-marks { gap: var(--sp-4); margin-left: 0; }
 
 .prompt-read > .prompt-box {
   flex: 0 1 auto;

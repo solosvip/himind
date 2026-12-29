@@ -9,8 +9,9 @@ import { useEffect, useState } from 'react';
 import { TRANSCRIBE_UNSET, type Shell, type TranscribeSettings } from '../../bridge';
 import { showToast } from '../../parts';
 import { memoryQueuedText } from '../../shared';
+import { showTranslateRefused } from '../../translate-flow';
 import { askSpeechTools } from './askSpeechTools';
-import { showTranscribeRefused, showTranslateRefused } from './refused';
+import { showTranscribeRefused } from './refused';
 
 export interface TranscribeActions {
   /** 服务没设好时差什么：设好了、问回来之前是 null（照设好了画，不闪一下）；点了才知道没设好的照后台说的改上 */

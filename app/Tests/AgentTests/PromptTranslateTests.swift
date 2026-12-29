@@ -239,10 +239,11 @@ import Testing
         try await G.gather(agent, item)
         #expect(try await Self.first(agent).chinese == before)
 
-        model.now(Pick(Self.boat, more: ["slots": Model.words("[PAPER BOAT]")]))
+        let trimmed = "\(Self.boat)\n\n\(Self.light)"
+        model.now(Pick(trimmed, more: ["slots": Model.words("[PAPER BOAT]")]))
         try await G.gather(agent, item)
         let shorter = try await Self.first(agent)
-        #expect(shorter.id == id && shorter.text == Self.boat && shorter.chinese == nil)
+        #expect(shorter.id == id && shorter.text == trimmed && shorter.chinese == nil)
         let page = try G.page(agent, shorter)
         #expect(!page.contains("## 译文"))
     }

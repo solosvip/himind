@@ -4,7 +4,7 @@ import { bundled, inside, isBundle } from './bundles';
 
 const SET = { url: 'https://example.com/set', collection: '二十四节气的画' };
 const prompt = (id: number, over: Partial<Prompt> = {}): Prompt => ({
-  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', translation: null, model: null,
+  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', foreign: false, chinese: null, translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '', handle: null, url: `https://example.com/${id}`,
   published: null, saved: new Date(0), starred: false, heard: null, collection: null, trashed: null, ...over,
 });

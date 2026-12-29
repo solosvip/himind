@@ -92,6 +92,7 @@ expect "再合上：光标回到那张图上（防：用键盘的人合上以后
 ab eval "$P.open($P.idOf($P.cells()[6])); $G.change([99950], (was) => was.map((each) => (each.id === 99950 ? { ...each, title: '改过的题目' } : each)))" >/dev/null
 expect "点开的那一刻名单又来了一遍：那块照样滑到眼前（防：卡在窗口底边，只露一条）" "$P.still() && $P.parted() === true && $P.seen() || JSON.stringify($P.box($P.panel()))"
 ab press Escape >/dev/null
+expect "收好了，墙回到原处（检查自己的准备：没等它就去挑，挑到的是另一条）" "$P.still() && !$S.\$('.prompt-unfold')"
 
 ab eval "window.__many = $P.find((each) => $P.images(each).length > 2); $P.open(window.__many)" >/dev/null
 expect "一条里有几张图：大图下面一行小图" "$P.still() && $P.panel().querySelectorAll('.prompt-thumb').length === 3"
@@ -114,8 +115,8 @@ expect "Esc 只收手，展开着的不收" "!!$P.panel() && !document.activeEle
 ab eval "$P.act('复制提示词').click()" >/dev/null
 expect "复制出来的是换好的，别的一字不差" \
   "$P.copied() === $P.of($P.cell(100000)).text.replaceAll('[PLANT]', '青苔') && $P.inside('.prompt-copy').textContent.includes('已复制')"
-ab eval "$P.act('恢复原文').click()" >/dev/null
-expect "「恢复原文」：全变回去，这颗按钮也没了" "$P.slots() === '[PLANT],[ANIMAL],[PLANT]' && !$P.act('恢复原文')"
+ab eval "$P.act('清除填写').click()" >/dev/null
+expect "「清除填写」：全变回去，这颗按钮也没了" "$P.slots() === '[PLANT],[ANIMAL],[PLANT]' && !$P.act('清除填写')"
 
 ab eval "window.__at = $P.box($P.panel()).y; $P.inside('.prompt-from').click()" >/dev/null
 expect "点作者：到原来那条收藏，开着它" "!$S.\$('.prompt-pane') && $S.detail() !== 'none'"
