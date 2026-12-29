@@ -33,7 +33,7 @@ ab eval "$C.watch(); $pace.release('covers')" >/dev/null
 expect "换上了：点开的这张、墙上那张一起换，面板还开着能接着比" "$C.both(1) && $C.still() && $C.worn() === 1 || $C.says()"
 check "换的时候新的盖着旧的淡进来，一帧都没露出灰底（防：闪一下空白）" \
   "window.__bare === 0 && window.__faint > 0 || JSON.stringify([window.__bare, window.__faint])"
-ab eval "$C.cells()[1].click()" >/dev/null
+ab eval "$C.unwatch(); $C.cells()[1].click()" >/dev/null
 check "点正用着的那张：不再问后台" "$cover_posts.length === 1"
 ab eval "$C.cells()[2].click(); $C.cells()[0].click()" >/dev/null
 expect "接连点两张：换成后点的那张，默认的还是原来的样子" "$cover_posts.length === 3 && $C.worn() === 0 && $C.both(0) && $C.still()"
@@ -64,7 +64,7 @@ check "正在换时点不开面板" "$C.cells().length === 0"
 ab eval "$C.watch(); $pace.release('covers')" >/dev/null
 expect "换好了：两处都从星图换成选的那张，按钮变回「更换封面」" "$C.act().textContent === '更换封面' && $C.still() && $C.charts() === 0"
 check "从星图换过去也没露出灰底" "window.__bare === 0 || window.__bare"
-ab eval "$C.act().click()" >/dev/null
+ab eval "$C.unwatch(); $C.act().click()" >/dev/null
 expect "再打开：多了一格自选、圈着它，默认那格还是星图" \
   "$C.cells().length === 3 && $C.worn() === 1 && $C.both(1) && !!$C.cells()[0].querySelector('[data-star-chart]')"
 ab eval "$C.cells()[0].click()" >/dev/null

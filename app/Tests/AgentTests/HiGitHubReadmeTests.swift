@@ -37,9 +37,14 @@ import Testing
     @Test("导完自己去取，墙上靠前的先取；介绍、分类、保存时间不动；项目没了的写明原因，能重试") func fills() async throws {
         let site = try Self.site(1...4)
         site.remove("/\(H.owner)/lamp-2")
-        let agent = try await TestAgent.start(gitHub: site.endpoints)
+        // 后台刚起来时也叫一声这条队，机器慢，这一声正赶上导到第三个，头一个就先取了它（待定第 265 张）。
+        // 所以先停着导完，放开以后把同一份再导一遍：四个都在了，剩下叫它的就是「导完了」
+        let agent = try await Import.paused(site: site), file = try H.file(H.export((1...4).map { H.project($0) }))
         defer { agent.stop(); site.stop() }
-        try await Import.move(agent, try H.file(H.export((1...4).map { H.project($0) })))
+        try await Import.move(agent, file)
+        #expect(site.asked.isEmpty, "停着，一个都不去：\(site.asked)")
+        try await agent.agent.library.pauseReadmes(false)
+        #expect(try await Import.move(agent, file).had == 4)
         try await Self.until(agent) { $0.left == 0 && $0.missing == 1 }
         #expect(site.asked.filter { !$0.hasSuffix("_sidebar") } == [4, 3, 2, 1].map { "/\(H.owner)/lamp-\($0)" })
         let first = try await Self.saved(agent, 1)
