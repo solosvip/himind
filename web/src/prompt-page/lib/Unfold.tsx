@@ -39,7 +39,9 @@ export interface UnfoldProps extends UnfoldActs {
 export function Unfold(props: UnfoldProps) {
   const { prompt, face, width, view, state, onClose } = props, pad = px('--prompt-pad'), shots = shotsOf(prompt), at = Math.min(face, shots.length - 1);
   const sizes = unfoldSizes(shots, width, view, { pad, thumbs: px('--prompt-thumb') + px('--sp-12') });
-  const { stacked, gap, lane, under } = sizes, high = shots.length ? sizes.shots[at]!.height + under : 0, shot = shots[at], words = useRef(0);
+  const { stacked, gap, lane, under } = sizes, high = shots.length ? sizes.shots[at]!.height + under : 0, words = useRef(0);
+  // 正看着整张拼图时，比例还写它自己那一格的
+  const shot = shots[at]?.sheet ? shots[at - 1] : shots[at];
   // 字那一栏先排好（它是里面的，先跑），再报整块多高
   useLayoutEffect(() => state.report((stacked && high ? high + gap : 0) + words.current + 2 * pad));
   return (

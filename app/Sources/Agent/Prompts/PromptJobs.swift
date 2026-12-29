@@ -114,8 +114,30 @@ struct PromptJobs {
 
     func finish(_ item: Int64, made: Int, missed: Int, none: String?) throws {
         try database.execute("""
-            UPDATE prompt_jobs SET state = 'done', progress = NULL, problem = NULL, again_at = NULL, made = ?, missed = ?, none = ? WHERE item_id = ?
+            UPDATE prompt_jobs SET state = 'done', progress = NULL, problem = NULL, again_at = NULL, made = ?, missed = ?, none = ?, matched = NULL
+            WHERE item_id = ?
             """, [.integer(Int64(made)), .integer(Int64(missed)), .optional(none), .integer(item)])
+    }
+
+    // MARK: 配图（PromptMatcher）
+
+    /// 整理好了、还没照这一版配过图的，后整理的在前；在废纸篓里的先放着
+    func unmatched(before version: Int) throws -> [Int64] {
+        try database.rows("""
+            SELECT item_id FROM prompt_jobs JOIN items ON items.id = item_id
+            WHERE state = 'done' AND trashed_at IS NULL AND (matched IS NULL OR matched < ?) ORDER BY asked_at DESC, item_id DESC
+            """, [.integer(Int64(version))]).compactMap { $0[0].integer }
+    }
+
+    /// 又多了一张图：配过的当没配过；回这条收藏里有没有配过的
+    func rematch(_ item: Int64) throws -> Bool {
+        try !database.rows("UPDATE prompt_jobs SET matched = NULL WHERE item_id = ? AND state = 'done' AND matched IS NOT NULL RETURNING item_id",
+                           [.integer(item)]).isEmpty
+    }
+
+    /// 配过了。配的时候又重新整理上了的不记
+    func match(_ item: Int64, _ version: Int) throws {
+        try database.execute("UPDATE prompt_jobs SET matched = ? WHERE item_id = ? AND state = 'done'", [.integer(Int64(version)), .integer(item)])
     }
 
     /// 没做成。again 是什么时候自己再来；nil 等用户再点。clean：问到一半的不接着用了

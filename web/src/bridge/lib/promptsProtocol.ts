@@ -91,6 +91,8 @@ export interface PromptMedium {
   seconds: number | null;
   /** 视频从头到尾的一格格画面，at 是第几秒左右的；不是视频、还没下下来的是空的 */
   frames: { at: number; src: string }[];
+  /** 整张拼图，前面那一张就是从它上面切下来的一格：它只是出处，墙上不翻出来 */
+  sheet: boolean;
 }
 
 export interface Prompt {
@@ -270,7 +272,7 @@ function parseMedium(raw: Record<string, unknown>): PromptMedium | null {
   const width = size(small?.width), height = size(small?.height), src = text(small?.src);
   return {
     role, src: text(raw.src), url: /^https?:\/\//.test(raw.url) ? raw.url : null, small: src && width && height ? { src, width, height } : null,
-    width: size(raw.width), height: size(raw.height), seconds: Number.isFinite(raw.seconds) ? (raw.seconds as number) : null, frames,
+    width: size(raw.width), height: size(raw.height), seconds: Number.isFinite(raw.seconds) ? (raw.seconds as number) : null, frames, sheet: raw.sheet === true,
   };
 }
 

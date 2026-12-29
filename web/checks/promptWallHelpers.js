@@ -67,6 +67,12 @@ window.__pp = (() => {
   // 画面抬起了多高；有几张抬着
   const raised = (one) => Math.round(box(one).bottom - box(one.querySelector('[data-face]')).bottom);
   const lifted = () => cells().filter((one) => raised(one) > 0).length;
+  // 鼠标在画面的右半边动一下，回这时抬了多高。放在 expect 里反复指着也不碍事
+  const toRight = (one) => {
+    const face = one.querySelector('[data-face]'), b = box(face);
+    face.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: b.right - 10, clientY: b.y + 20 }));
+    return raised(one);
+  };
   // 鼠标放哪：画面上半截的正中，或者露出来的名字那一行
   const spot = (one, on = 'face') => {
     const b = box(one), y = on === 'name' ? b.bottom - 20 : Math.max(b.y, 90) + 40;
@@ -136,7 +142,8 @@ window.__pp = (() => {
   // 上沿露在工具栏下面，下沿没到窗口外面
   const seen = () => { const p = box(panel()); return p.y >= 70 && p.bottom <= innerHeight; };
   // 大图正画着这一张：照它自己的比例
-  const showing = ({ width, height }) => { const big = box(inside('.prompt-big')); return Math.abs(big.w / big.h - width / height) < 0.02; };
+  const alike = (a, b) => Math.abs(a.width / a.height - b.width / b.height) < 0.02;
+  const showing = (one) => { const { w, h } = box(inside('.prompt-big')); return alike({ width: w, height: h }, one); };
 
   const copied = () => S.sentLast('copy')?.text;
   const seek = (text) => {
@@ -158,8 +165,8 @@ window.__pp = (() => {
   // 最新一条提示条上的按钮
   const toast = () => S.$$('.toast:not([data-leaving])').at(-1)?.querySelector('button') ?? null;
   return {
-    area, box, cells, cell, idOf, list, of, images, find, still, crooked, neat, even, raised, lifted, spot, paper, papers,
+    area, box, cells, cell, idOf, list, of, images, find, still, crooked, neat, even, raised, lifted, toRight, spot, paper, papers,
     go, kind, words, barFits, shelves, rail, row, lit, arrived, tool, notice, line, answer, coming, places,
-    empty, pictured, between, panel, inside, open, title, act, slots, parted, seen, showing, copied, seek, having, press, right, menu, toast,
+    empty, pictured, between, panel, inside, open, title, act, slots, parted, seen, alike, showing, copied, seek, having, press, right, menu, toast,
   };
 })();

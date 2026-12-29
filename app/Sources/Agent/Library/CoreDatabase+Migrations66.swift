@@ -149,5 +149,12 @@ extension CoreDatabase {
         """,
         // 提示词第 08 张：中文的那份（PromptAPI.Chinese）：作者自己给的，或者翻好的；没有的空着
         "ALTER TABLE prompts ADD COLUMN chinese TEXT;",
+        // 提示词第 12 张：said 是整理时模型说的那几样（JSON，PromptRecords.Said），这一步以前存的空着，那时放着的就是它说的；
+        // tile 是从拼图里切出来的一格，「左,上,宽,高」，照转正以后的原图数，整张的空着；matched 是照第几版配法配过图，0 是还没有看图模型、只照先后配的，没配过的空着
+        """
+        ALTER TABLE prompts ADD COLUMN said TEXT;
+        ALTER TABLE prompt_media ADD COLUMN tile TEXT;
+        ALTER TABLE prompt_jobs ADD COLUMN matched INTEGER;
+        """,
     ]
 }

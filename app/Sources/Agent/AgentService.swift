@@ -54,6 +54,7 @@ struct AgentService: Sendable {
     let introWriter: IntroWriter
     /// 把收藏里的提示词圈出来（提示词第 01 张）
     let promptGatherer: PromptGatherer
+    let promptMatcher: PromptMatcher
     let promptTranslator: PromptTranslator
     /// 把已有的 GitHub 项目重新整理一遍（GitHub这条线第 16 张）
     let reworker: Reworker
@@ -107,7 +108,7 @@ struct AgentService: Sendable {
     /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的、shotPace 是去仓库里找封面的（同上）
     /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）；
     /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久，insPages、insPace 是 Instagram 的
-    /// promptPace 是整理提示词那件活隔多久再来
+    /// promptPace 是整理提示词那件活隔多久再来；promptEyes 是配图用的看图模型，不写就是语义搜索那个
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
@@ -142,7 +143,7 @@ struct AgentService: Sendable {
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
                       insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace,
-                      promptPace: PromptGatherer.Pace = .init()) throws -> AgentService {
+                      promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
@@ -219,7 +220,8 @@ struct AgentService: Sendable {
                               near: { (try? await search.near($0, limit: 12)) ?? [] }, pace: settlePace)
         // AI 给 GitHub 项目写中文介绍（GitHub这条线第 08 张）；换了模型、标签表以后全部重新整理（第 16 张）
         let introWriter = IntroWriter(library: library, models: ai, pace: introPace), reworker = Reworker(library: library, models: ai, pace: introPace)
-        let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, pace: promptPace)
+        let promptMatcher = PromptMatcher(library: library, eyes: promptEyes ?? SemanticEyes(setup: semantic))
+        let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, matcher: promptMatcher, pace: promptPace)
         let promptTranslator = PromptTranslator(library: library, models: ai)
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
@@ -237,7 +239,7 @@ struct AgentService: Sendable {
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
         AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, photoFiler: photoFiler, knowledgeFinder: knowledgeFinder, filer: filer,
                    categoryFinder: categoryFinder, introWriter: introWriter, shotFinder: shotFinder, extractor: extractor, settler: settler,
-                   promptGatherer: promptGatherer).listen(to: library)
+                   promptGatherer: promptGatherer, promptMatcher: promptMatcher).listen(to: library)
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
         // 原版齐了：列表封面用截图的，照它重拍（网页这条线第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
@@ -420,7 +422,10 @@ struct AgentService: Sendable {
         Task { await extractor.resume() }
         Task { await settler.resume() }
         Task { await introWriter.wake() }
-        Task { await promptGatherer.wake() }
+        Task {
+            await promptGatherer.wake()
+            await promptMatcher.wake()
+        }
         Task { await reworker.wake() }
         Task { await coverPainter.wake() }
         Task { await shotFinder.resume() }
@@ -436,8 +441,8 @@ struct AgentService: Sendable {
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter, promptGatherer: promptGatherer,
-                            promptTranslator: promptTranslator, reworker: reworker, coverPainter: coverPainter, shotFinder: shotFinder,
-                            localQueue: localQueue, port: server.port,
+                            promptMatcher: promptMatcher, promptTranslator: promptTranslator, reworker: reworker, coverPainter: coverPainter,
+                            shotFinder: shotFinder, localQueue: localQueue, port: server.port,
                             pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
     }
@@ -452,7 +457,7 @@ struct AgentService: Sendable {
         oldCovers.cancel()
         return Task { [inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
                 transcriber, semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
-                introWriter, promptGatherer, promptTranslator, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
+                introWriter, promptGatherer, promptMatcher, promptTranslator, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await covers.stop()
             await inbox.stop()
@@ -478,6 +483,7 @@ struct AgentService: Sendable {
             await settler.stop()
             await introWriter.stop()
             await promptGatherer.stop()
+            await promptMatcher.stop()
             await promptTranslator.stop()
             await reworker.stop()
             await coverPainter.stop()

@@ -3,7 +3,7 @@ import type { PromptMedium, PromptSegment } from '../../bridge';
 import { filmOf } from './filmClip';
 
 const medium = (role: PromptMedium['role'], over: Partial<PromptMedium> = {}): PromptMedium =>
-  ({ role, src: null, url: 'https://example.com/1', small: null, width: null, height: null, seconds: null, frames: [], ...over });
+  ({ role, src: null, url: 'https://example.com/1', small: null, width: null, height: null, seconds: null, frames: [], sheet: false, ...over });
 const here = { src: 'film', seconds: 10, width: 1280, height: 720, frames: [{ at: 2, src: 'a' }, { at: 7, src: 'b' }] };
 const segments: PromptSegment[] = [{ start: 0, end: 4, at: 0, length: 5 }, { start: 4, end: 12, at: 5, length: 5 }];
 const film = (media: PromptMedium[], written: PromptSegment[] = []) => filmOf({ media, segments: written });

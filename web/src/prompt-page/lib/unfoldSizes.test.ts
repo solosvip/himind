@@ -5,7 +5,8 @@ import { filmSizes, mostWords, unfoldSizes } from './unfoldSizes';
 const space = { pad: 32, thumbs: 64 };
 const spaces = { pad: 32, least: 56, most: 144, bare: 8, above: 12, bar: 44 };
 const film = (width: number, height: number) => ({ width, height, src: 'film', frames: ['a'] });
-const shot = (fullWidth: number, fullHeight: number): Shot => ({ small: null, full: null, width: fullWidth, height: fullHeight, fullWidth, fullHeight });
+const shot = (fullWidth: number, fullHeight: number): Shot =>
+  ({ small: null, full: null, width: fullWidth, height: fullHeight, fullWidth, fullHeight, sheet: false });
 
 test('画面最多占满眼前这一屏，字那一栏的宽一直留着', () => {
   for (const [width, view] of [[1786, 1159], [1144, 830], [860, 700]] as const) {

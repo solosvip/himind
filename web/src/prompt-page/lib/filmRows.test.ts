@@ -5,7 +5,7 @@ import { filmRows, linesOf, partAt, scaleOf, shotsFor, spotAt, timeIn } from './
 
 const space = { gutter: 24, cut: 4, foot: 36 }, WALL = 1730;
 const medium = (role: PromptMedium['role'], over: Partial<PromptMedium>): PromptMedium =>
-  ({ role, src: 'one', url: null, small: null, width: 1280, height: 720, seconds: null, frames: [], ...over });
+  ({ role, src: 'one', url: null, small: null, width: 1280, height: 720, seconds: null, frames: [], sheet: false, ...over });
 /** 一条有画面的：多长，各段到第几秒 */
 function strip(seconds: number, ...ends: number[]) {
   const segments = ends.map((end, k) => ({ start: ends[k - 1] ?? 0, end, at: k, length: 1 }));

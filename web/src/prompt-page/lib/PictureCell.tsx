@@ -8,7 +8,7 @@ import { hitsIn, leadIn } from '../../prompts';
 import { Beside } from './Beside';
 import { Copied, useCopied } from './Copied';
 import type { CellProps } from './KindWall';
-import { shotsOf } from './pictureRows';
+import { shotsOf, wallFaces } from './pictureRows';
 import { Hits, PromptWords } from './PromptWords';
 import { px } from './sizes';
 import { sweep } from './sweep';
@@ -76,9 +76,10 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
     setAt(0);
     to('', LEAVE_MS);
   };
+  const faces = wallFaces(shots), many = faces.length > 1;
   const look = (event: PointerEvent<HTMLElement>) => {
     const { left, width: wide } = event.currentTarget.getBoundingClientRect();
-    setAt(Math.min(shots.length - 1, Math.max(0, Math.floor(((event.clientX - left) / wide) * shots.length))));
+    setAt(faces[Math.min(faces.length - 1, Math.max(0, Math.floor(((event.clientX - left) / wide) * faces.length)))]!);
   };
   const open = (event: MouseEvent) => onOpen(prompt, at, event.detail === 0);
   const copy = () => {
@@ -87,7 +88,7 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
     say();
   };
 
-  const shown = out ? face : at, many = shots.length > 1;
+  const shown = out ? face : at;
   const text = (drawn || finding || bare) && (
     <span ref={words} className="prompt-words" data-two={(width >= TWO && !finding) || undefined} data-size={paper.size || undefined}
       data-more={(bare ? paper.more : fit.more && !finding) || undefined}>
@@ -123,7 +124,7 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
         ))}
         {many && drawn && (
           <span className="prompt-many" aria-hidden="true">
-            {shots.map((_, index) => <i key={index} data-on={index === shown || undefined} />)}
+            {faces.map((index) => <i key={index} data-on={index === shown || undefined} />)}
           </span>
         )}
       </button>

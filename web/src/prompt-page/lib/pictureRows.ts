@@ -67,6 +67,8 @@ export interface Shot {
   full: string | null;
   fullWidth: number;
   fullHeight: number;
+  /** 整张拼图，前面那一张是从它上面切下来的一格 */
+  sheet: boolean;
 }
 
 /** 还不知道多大的当它是横的 4:3 */
@@ -75,12 +77,15 @@ const UNKNOWN = { width: 1200, height: 900 };
 /** 图片提示词的效果图；一张都没有的是空的 */
 export function shotsOf({ media }: Pick<Prompt, 'media'>): Shot[] {
   const some = media.filter((one) => one.role === 'image');
-  return (some.length ? some : media.filter((one) => one.role === 'cover')).map(({ src, url, small, width, height }) => {
+  return (some.length ? some : media.filter((one) => one.role === 'cover')).map(({ src, url, small, width, height, sheet }) => {
     const full = src ?? url, own = width && height ? { width, height } : (small ?? UNKNOWN);
     const seen = small ?? { src: full, ...own };
-    return { small: seen.src, width: seen.width, height: seen.height, full, fullWidth: own.width, fullHeight: own.height };
+    return { small: seen.src, width: seen.width, height: seen.height, full, fullWidth: own.width, fullHeight: own.height, sheet };
   });
 }
+
+/** 在墙上左右划能翻到的是第几张：整张拼图是出处，点开了才看 */
+export const wallFaces = (shots: readonly Shot[]) => shots.flatMap((one, index) => (one.sheet ? [] : [index]));
 
 /** 平常见到的长宽比，差一点点的也叫这个名字：1080×603 说成 16:9 */
 const NAMES = [[1, 1], [4, 5], [5, 4], [3, 4], [4, 3], [2, 3], [3, 2], [9, 16], [16, 9], [21, 9], [1, 2], [2, 1], [4, 1], [1, 4]] as const;

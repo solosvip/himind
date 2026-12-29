@@ -71,7 +71,7 @@ struct TestAgent {
                       biliPace: CollectQueue.Pace = .init(gap: 0, tooFast: [1], offline: [0.2]),
                       insPages: PublicPages.Endpoints = .nobody,
                       insPace: CollectQueue.Pace = .init(gap: 0, tooFast: [1], offline: [0.2]),
-                      promptPace: PromptGatherer.Pace = .init()) async throws -> TestAgent {
+                      promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil) async throws -> TestAgent {
         let fresh = library == nil
         if let library { try await waitForLast(on: library) }
         let library = library ?? TestTemp.root.appending(path: "himind-agent-test-\(UUID().uuidString)")
@@ -105,7 +105,7 @@ struct TestAgent {
                                            // 哔哩哔哩：不给假的就指着连不上的地址（绝不连真的哔哩哔哩）
                                            biliPlays: bili?.plays(now: { clock.date }), biliAPI: bili?.api ?? URL(string: "http://127.0.0.1:9")!,
                                            biliPages: biliPages, biliPace: biliPace, insPages: insPages, insPace: insPace,
-                                           promptPace: promptPace)
+                                           promptPace: promptPace, promptEyes: promptEyes)
         // 等后台读完上回的导入记录再交出去：机器忙时它读得晚，会读到检查自己另开的导入器刚写的「正在导」，跟着又导一份（待定第 01 张；2026-12-01 检查同时跑时查清）
         await agent.importResumed.value
         if fresh, downloadMedia { try await agent.library.setMediaDownload(.init(enabled: true, sources: [Source.x.id])) }

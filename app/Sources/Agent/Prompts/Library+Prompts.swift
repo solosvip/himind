@@ -180,10 +180,11 @@ extension Library {
         }
         // 这一回的都算同一刻整理出来的：跨了一秒，名单里就排不成原文的先后了
         let gone = left.filter { !$0.mine && !$0.trashed }, binned = known.values.count(where: \.trashed), time = now()
+        var replaced: [Int64: [PromptRecords.Medium]] = [:]
         try database.together {
             for (index, one) in entries.enumerated() {
                 if let row = known[index] {
-                    try database.prompts.update(row, one, by: model)
+                    replaced[row.id] = try database.prompts.update(row, one, by: model)
                 } else {
                     let origin = source.origin.quoting(one.finding.quoted), folder = try newPromptFolder(one.finding.title, origin.published)
                     _ = try database.prompts.add(one, item: source.item, origin: origin, folder: folder, by: model, at: time)
@@ -194,6 +195,7 @@ extension Library {
             try database.promptJobs.finish(source.item, made: entries.count - binned, missed: done.missed, none: done.none)
         }
         gone.forEach(removePromptFiles)
+        for (id, had) in replaced { dropPromptFiles(had, of: id) }
         return try database.prompts.ids(of: [source.item]) + gone.map(\.id)
     }
 

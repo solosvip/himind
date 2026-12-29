@@ -17,6 +17,13 @@ enum Likeness: Sendable {
     /// 图片和视频画面没量过，不照它。换了向量模型要重新量
     static let least: Float = 0.53, enough: Float = 0.62
 
+    /// 两段算好的向量有多像：对应相乘再加起来（向量服务回的长度都是 1）
+    static func between(_ one: [Float], _ other: [Float]) -> Float {
+        var sum: Float = 0
+        for at in 0..<min(one.count, other.count) { sum += one[at] * other[at] }
+        return sum
+    }
+
     /// best 是最像的那一段的分数；一段都没有是 nil
     init(_ best: Float?) {
         let best = best ?? -1

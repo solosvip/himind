@@ -53,8 +53,9 @@ extension ImageCoder {
     }
 
     /// 交给向量模型看的一份 JPEG（模型自己还会缩到约 131 万像素）
-    static func modelCopy(of file: URL, to target: URL) throws(Failure) {
-        let image = try shrunk(try source(file), longest: 1600)
+    static func modelCopy(of file: URL, to target: URL) throws(Failure) { try modelCopy(shrunk(source(file), longest: 1600), to: target) }
+
+    static func modelCopy(_ image: CGImage, to target: URL) throws(Failure) {
         guard let destination = CGImageDestinationCreateWithURL(target as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
             throw Failure(description: "无法写临时图片")
         }

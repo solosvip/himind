@@ -135,10 +135,11 @@ private struct SemanticUse: ModelUser {
         await service.stop()
     }
 
-    /// 打开了：排着的接着算（第 05 张）
+    /// 打开了：排着的接着算（第 05 张），等着看图的提示词配图（提示词第 12 张）
     func turnedOn() async {
         library.semanticBell.ring()
         library.knowledgeBell.ring()
+        library.promptBell.ring()
     }
 
     func removed() async {

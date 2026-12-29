@@ -286,3 +286,6 @@ AgentTests.PromptTranslateTests	10	-	7/7
 AgentTests.OldPromptDirectionTests	4	-	7/7
 AgentTests.PromptReadingTests	6	-	7/7
 AgentTests.KnowledgeOnTreeTests	4	-	4/7
+AgentTests.PictureTilesTests	5	-	7/7
+AgentTests.PromptMatchTests	13	-	7/7
+AgentTests.PromptPictureTests	8	-	7/7

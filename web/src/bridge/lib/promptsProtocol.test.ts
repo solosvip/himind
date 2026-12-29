@@ -70,10 +70,11 @@ describe('提示词那一页（提示词第 02 张）', () => {
     const [video, cover, later] = film!.media, written: { url: string; src?: string; frames?: object[] }[] = samples.prompts.prompts[0]!.media;
     expect(video).toMatchObject({ role: 'video', src: written[0]!.src, small: null, width: 1280, height: 720, seconds: 10.5, frames: written[0]!.frames });
     expect(video!.frames.map((one) => one.at)).toEqual([2.5, 7.75]);
-    expect(later).toEqual({ role: 'video', src: null, url: written[2]!.url, small: null, width: null, height: null, seconds: null, frames: [] });
+    expect(later).toEqual({ role: 'video', src: null, url: written[2]!.url, small: null, width: null, height: null, seconds: null, frames: [], sheet: false });
     expect(cover).toMatchObject({ role: 'cover', src: 'himind://files/prompt/5/2?v=0f1e2d3c4b5a', width: 1280, height: 720 });
     expect(boat).toMatchObject({ references: -1, item: null, handle: null, published: null, starred: false, heard: 'picture', slots: [{ at: 2, length: 4 }] });
     expect(boat!.media[0]!.small).toEqual({ src: 'himind://files/prompt/3/1.webp?v=a1b2c3d4e5f6', width: 1160, height: 860 });
+    expect(boat!.media.map((one) => one.sheet)).toEqual([false, true]);
     const dragged = { ...samples.prompts.prompts[1]!, media: [{ role: 'image', url: 'himind-local:1' }] };
     expect(read({ prompts: [dragged] })!.prompts[0]!.media[0]).toMatchObject({ url: null, src: null, small: null });
   });
