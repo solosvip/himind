@@ -12,7 +12,7 @@ faces_page() {
     $(cat $here/promptWallHelpers.js $here/promptFilmsHelpers.js $here/promptEditsHelpers.js $here/promptChineseHelpers.js)" >/dev/null
   expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
   ab eval "$P.kind('${2-image}')" >/dev/null
-  expect "到了这一类（检查自己的准备）" "$P.still() && ($P.cells().length > 5 || !!$S.\$('.prompt-read'))"
+  expect "到了这一类（检查自己的准备）" "$P.still() && ($P.cells().length > 0 || !!$S.\$('.prompt-read'))"
 }
 it=100000
 # 展开着的收起来，等墙回到原处

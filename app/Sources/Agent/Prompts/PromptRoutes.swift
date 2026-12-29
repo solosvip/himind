@@ -51,9 +51,10 @@ struct PromptRoutes: Sendable {
                 return .encoded(one)
             case ("POST", PromptAPI.trial):
                 guard let ask = try? JSONDecoder().decode(PromptTrial.Ask.self, from: request.body) else {
-                    throw Rejection.badRequest("id 要写收藏的编号，feature、effort 要写认得的名字，questions 要写几句问话")
+                    throw Rejection.badRequest("id 要写收藏的编号，feature、effort 要写认得的名字，questions 要写几句问话，translate 要写 text")
                 }
                 if let questions = ask.questions { return .encoded(try await trial.spot(ask.id, questions)) }
+                if let foreign = ask.translate { return .encoded(try await trial.translate(foreign, ask)) }
                 return .encoded(try await trial.run(ask))
             default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)
             }

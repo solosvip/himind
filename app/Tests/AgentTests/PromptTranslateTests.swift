@@ -117,7 +117,7 @@ import Testing
         let page = try G.page(agent, now)
         #expect(page.contains(Self.poster) && page.contains("## 译文\n\n```\n\(Self.chinese)\n```"), "\(page)")
         #expect(interpreter.asked.map(\.texts) == [["Fold a ⟦0|[PAPER BOAT]⟧ out of blue paper and float it on a quiet pond.", Self.light]])
-        #expect(interpreter.asked.first?.rules == PromptTranslator.instructions)
+        #expect(interpreter.asked.first?.rules == PromptTranslation.instructions)
 
         #expect(P.changed(try await Self.translate(agent, made[0].id)) == [] && interpreter.asked.count == 1)
         let plain = try await Self.translate(agent, made[1].id), none = try await Self.translate(agent, 999)
@@ -200,7 +200,7 @@ import Testing
         #expect(try await Self.translate(other, try await Self.first(other).id).status == 200)
         let made = try #require(try await Self.first(other).chinese)
         #expect(made.text == "折一只[纸船]。\n\n\(sign)" && made.slots.map(\.of) == [0])
-        #expect(careless.asked.map(\.texts.count) == [2, 1, 1] && careless.asked.last?.rules.contains(PromptTranslator.dropped) == true)
+        #expect(careless.asked.map(\.texts.count) == [2, 1, 1] && careless.asked.last?.rules.contains(PromptTranslation.dropped) == true)
     }
 
     @Test("作者自己给了中文的直接用、不花钱，可替换处对得上；原文是中文、另给了英文的，英文照留着，不当成要翻的") func own() async throws {
@@ -246,6 +246,35 @@ import Testing
         #expect(shorter.id == id && shorter.text == trimmed && shorter.chinese == nil)
         let page = try G.page(agent, shorter)
         #expect(!page.contains("## 译文"))
+    }
+
+    @Test("试翻：和点「中文」问的一样，翻成什么、说了什么都回，什么都不存；没翻成的写原因。位置写错的、标了「不给其他 AI 看」的不收") func trial() async throws {
+        let interpreter = Self.interpreter()
+        let (agent, _, item) = try await Self.start(interpreter)
+        defer { agent.stop() }
+        let slot = try #require(try await Self.first(agent).slots.first)
+        func ask(at: Int, _ length: Int) async throws -> TestAgent.Reply {
+            let slots = JSONValue.array([.object(["at": .int(Int64(at)), "length": .int(Int64(length))])])
+            let foreign = JSONValue.object(["text": .string(Self.poster), "slots": slots])
+            return try await agent.post(PromptAPI.trial, .object(["id": .int(item), "translate": foreign]), origin: nil)
+        }
+        let reply = try await ask(at: slot.at, slot.length)
+        #expect(reply.status == 200 && reply.body["chinese"]["text"].string == Self.chinese && reply.body["problem"].string == nil, "\(reply.body)")
+        #expect(reply.body["slots"].array?.map(\.string) == ["[纸船]"])
+        let turns = reply.body["turns"].array ?? []
+        #expect(turns.count == 1 && turns[0]["pieces"].string?.contains(Self.light) == true && turns[0]["complaint"].string == nil)
+        #expect(try await Self.first(agent).chinese == nil, "防：试一试把没看过的译文存进去了")
+
+        interpreter.breaks = 1
+        let broken = try await ask(at: slot.at, slot.length)
+        #expect(broken.status == 200 && broken.body["problem"].string == "编的：说到一半断了" && broken.body["chinese"]["text"].string == nil)
+        #expect(try await G.post(agent, PromptAPI.trial, #"{"id": \#(item), "translate": {}}"#).status == 400)
+        for (at, length) in [(-1, 3), (0, 0), (Self.poster.utf16.count, 1), (4, Int.max), (Int.max, 1)] {
+            #expect(try await ask(at: at, length).status == 400, "防：位置写错，整个后台停掉")
+        }
+        #expect(try await G.post(agent, MarkAPI.mark, #"{"ids": [\#(item)], "withheld": true}"#).status == 200)
+        #expect(try await ask(at: slot.at, slot.length).status == 409)
+        #expect(interpreter.asked.count == 2)
     }
 
     @Test("收藏的题目后来翻成了中文：从它里面整理出来的合集跟着换名字，窗口听得到") func bundle() async throws {

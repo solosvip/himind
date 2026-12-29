@@ -29,7 +29,7 @@ move_to() {
 if section 1 菜单; then
 ab set viewport 1440 900 >/dev/null
 edits_page "?prompts=60&texts=14"
-ab eval "$it = $P.idOf($P.cells()[1]); $P.rightOn($it)" >/dev/null
+ab eval "$it = $P.find((one) => !one.foreign); $P.rightOn($it)" >/dev/null
 expect "墙上点右键：能做的都在，删除在最后；这一格圈着（防：墙上几十张，不知道要改的是哪张）" \
   "$P.items().join() === '复制提示词,标星,重命名,移到,打开原收藏,在访达中显示,重新整理,移到废纸篓' && $P.drawn($it).hasAttribute('data-context') || $P.items().join()"
 ab eval "$P.pick('复制提示词')" >/dev/null

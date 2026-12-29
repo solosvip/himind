@@ -32,7 +32,7 @@ public enum PromptAPI {
     public static let gather = "/v1/prompts/gather"
     /// GET ?id= 这条收藏圈到哪了，回 Gathering；没圈过的 404
     public static let gathering = "/v1/prompts/gathering"
-    /// POST 试跑：拿一条收藏圈圈看，回它一路上说了什么；或者只问有没有提示词，回答了几成。什么都不存。正文和回话见后台的 PromptTrial，窗口不用
+    /// POST 试跑：拿一条收藏圈圈看，回它一路上说了什么；或者只问有没有提示词、拿圈出来的一条翻成中文看看。什么都不存。正文和回话见后台的 PromptTrial，窗口不用
     public static let trial = "/v1/prompts/try"
     public static let paths: Set<String> = forwarded.union([place, trial])
     /// 窗口用得到的，外框转给后台

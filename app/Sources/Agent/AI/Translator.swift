@@ -7,7 +7,7 @@ import Shared
 // 少回了几段的（多半是写到上限断了）只再问少的那几段，问满 rounds 回还不齐才算格式不对。
 // 模型爱在外面包一层 ```json 或者先说两句：取第一个 [ 到最后一个 ] 之间的来读。回成空的当没回。
 // 回来还是外文的段（Untranslated，待定第 197 张）单独再问一回，还不行照 askAgain 定算不算没翻成。
-// 提示词（PromptTranslator）换一份说明书，也宽一些（lenient）：里面常有整段照原样留的英文。
+// 提示词（PromptTranslation）换一份说明书，也宽一些（lenient）：里面常有整段照原样留的英文。
 struct Translator: Sendable {
     struct Piece: Sendable, Equatable {
         let id: String
