@@ -50,21 +50,28 @@ extension Library {
         if let item = row.item, media.contains(where: { $0.file == nil }) {
             let here = try places[item] ?? promptFiles(of: item)
             places[item] = here
-            var used = Set(media.compactMap(\.file))
-            for (index, medium) in media.enumerated() where medium.file == nil {
+            for medium in media where medium.file == nil {
                 guard let file = here[medium.url], FileManager.default.fileExists(atPath: file.path) else { continue }
-                var one = medium
-                one.file = Self.mediaName(media[...index].count { $0.role == medium.role }, medium.role, medium.tile == nil ? file.pathExtension : "webp",
-                                          not: used)
-                used.insert(one.file!)
-                let target = folder.appending(path: one.file!)
-                if let tile = medium.tile { try await Self.cut(tile, of: file, to: target) } else { try Self.place(file, at: target, moving: false) }
-                try database.prompts.setFile(await Self.measured(target, one), of: id)
-                placed = true
+                // 先拷成临时的名字：切、量的这会儿，用户可能又换了一张
+                let copy = folder.appending(path: ".拷贝中-\(UUID().uuidString).\(medium.tile == nil ? file.pathExtension : "webp")")
+                defer { try? FileManager.default.removeItem(at: copy) }
+                if let tile = medium.tile { try await Self.cut(tile, of: file, to: copy) } else { try FileManager.default.copyItem(at: file, to: copy) }
+                if try keepCopy(copy, await Self.measured(copy, medium), of: id, in: folder) { placed = true }
             }
         }
         try writePromptFile(id)
         return placed
+    }
+
+    /// 拷好、量好的一份：照现在的名单起名字、记进库里，中间不停。这会儿已经不要它了（又换了一张、整条删了）的回 false
+    private func keepCopy(_ copy: URL, _ medium: PromptRecords.Medium, of id: Int64, in folder: URL) throws -> Bool {
+        let media = try database.prompts.media(of: id)
+        guard let at = media.firstIndex(where: { $0.key == medium.key && $0.role == medium.role && $0.file == nil }) else { return false }
+        var one = medium
+        one.file = Self.mediaName(media[...at].count { $0.role == one.role }, one.role, copy.pathExtension, not: Set(media.compactMap(\.file)))
+        try Self.place(copy, at: folder.appending(path: one.file!), moving: true)
+        try database.prompts.setFile(one, of: id)
+        return true
     }
 
     /// 拿掉了的一条：它的文件夹和缓存里的小图

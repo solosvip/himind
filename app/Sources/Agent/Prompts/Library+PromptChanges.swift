@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-// 用户在「提示词」那一页改的（提示词第 06 张）：题目、分类、标星、废纸篓、分类表。库里怎么改在 PromptChanges；这里记一步撤销、
+// 用户在「提示词」那一页改的（提示词第 06 张）：题目、分类、标星、废纸篓、分类表。换图在 Library+PromptChoices。库里怎么改在 PromptChanges；这里记一步撤销、
 // 把它的 提示词.md 照新的重写、告诉开着的窗口。文件夹的名字不跟着改：交给过 AI 的路径照样有效。
 extension Library {
     func editPrompt(_ ask: PromptAPI.Edit) throws -> Undoable<MarkAPI.Marked> {
@@ -70,9 +70,16 @@ extension Library {
 
     // MARK: - 撤销，和改完要跟着做的
 
-    func undoPrompts(_ step: PromptRecords.Step) throws {
-        let ids = try database.together { try database.prompts.undo(step) }
-        promptsChanged(ids, rewriting: ids)
+    /// 撤一步。换回了原来的图的回是哪几条：文件还要再拷一份，拷好了才跟窗口说（showPictures）
+    func undoPrompts(_ step: PromptRecords.Step) throws -> [Int64] {
+        guard case .pictured(let id, _, _) = step else {
+            let ids = try database.together { try database.prompts.undo(step) }
+            promptsChanged(ids, rewriting: ids)
+            return []
+        }
+        let had = try database.prompts.media(of: id), ids = try database.together { try database.prompts.undo(step) }
+        dropPromptFiles(had, of: id)
+        return ids
     }
 
     /// 记一步撤销，回它的编号

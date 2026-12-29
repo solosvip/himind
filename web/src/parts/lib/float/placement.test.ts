@@ -1,6 +1,6 @@
 // 菜单、下一级、悬停说明摆在哪：靠窗口边时往里弹，不出窗口（docs/adr/0003，第 1 段第 07 张工单的验收）
 import { describe, expect, it } from 'vitest';
-import { placeAbove, placeAtPoint, placeBelow, placeSubmenu } from './placement';
+import { placeAbove, placeAtPoint, placeBelow, placeBeside, placeSubmenu } from './placement';
 
 const view = { width: 800, height: 600 };
 const size = { width: 200, height: 150 };
@@ -50,6 +50,32 @@ describe('贴着按钮展开', () => {
   it('上下都放不下（窗口很矮）：放下面，夹在窗口里', () => {
     const p = placeBelow({ left: 100, top: 60, width: 38, height: 38 }, size, { width: 800, height: 200 }, { gap: 6, margin });
     expect(p.top).toBe(200 - 8 - 150);
+  });
+});
+
+describe('贴着正在改的那一格', () => {
+  const beside = (cell: { left: number; top: number; width: number; height: number }, x = cell.left + 10, big = size, was?: number) =>
+    placeBeside(cell, big, view, { x, gap: 6, margin, was });
+  it('下面放得下放下面，放不下放上面', () => {
+    expect(beside({ left: 100, top: 100, width: 180, height: 200 })).toMatchObject({ left: 100, top: 306, origin: 'top left' });
+    expect(beside({ left: 100, top: 300, width: 180, height: 200 })).toMatchObject({ left: 100, top: 144, origin: 'bottom left' });
+  });
+  it('上下都不够高的放旁边：右边够就右边，不够左边（防：面板盖住正在换的那张图，看不见换成了什么）', () => {
+    expect(beside({ left: 100, top: 120, width: 180, height: 400 })).toMatchObject({ left: 286, top: 120, origin: 'top left' });
+    expect(beside({ left: 600, top: 100, width: 180, height: 480 })).toMatchObject({ left: 394, top: 100, origin: 'top right' });
+  });
+  it('很宽的一格：从鼠标点的那儿展开；比面板窄的，左边和它对齐', () => {
+    expect(beside({ left: 20, top: 100, width: 700, height: 120 }, 430)).toMatchObject({ left: 430, top: 226 });
+    expect(beside({ left: 20, top: 100, width: 700, height: 120 }, 780).left).toBe(592);
+    expect(beside({ left: 300, top: 100, width: 150, height: 120 }, 420).left).toBe(300);
+  });
+  it('哪边都放不下：挑盖住最少的，不出窗口', () => {
+    expect(beside({ left: 200, top: 60, width: 400, height: 480 }, 300, { width: 500, height: 500 })).toMatchObject({ left: 292, top: 60, origin: 'top left' });
+  });
+  it('里面变小了再摆：原来那一边还放得下就不换（防：图读出来的那一下，面板从右边跳到下面）', () => {
+    const cell = { left: 100, top: 100, width: 180, height: 200 }, { side } = beside(cell, 110, { width: 200, height: 400 });
+    expect(beside(cell, 110, size, side)).toMatchObject({ left: 286, top: 100, side });
+    expect(beside(cell, 110, { width: 560, height: 150 }, side)).toMatchObject({ left: 100, top: 306 });
   });
 });
 

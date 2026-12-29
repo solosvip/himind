@@ -1,6 +1,7 @@
-# 网页检查：「提示词」里能改的几样（browserCheck.sh 拼进来跑，提示词第 06 张；用 browserCheck.sh 的 open_shell、$S）。
+# 网页检查：「提示词」里能改的几样（browserCheck.sh 拼进来跑，提示词第 06、13 张；用 browserCheck.sh 的 open_shell、$S）。
 # 1 菜单：右键、「更多」是同一份，复制、标星、在访达中显示、重命名、重新整理、打开原收藏，选着字点右键留给系统；2 换分类：换一组、去看它、新建并移入、重名、归到视频；
-# 3 侧栏的分类：新建、改名、删掉里面的归到「其他」；4 废纸篓：拿走、撤销、里面能做的、放回、彻底删除、清空。
+# 3 侧栏的分类：新建、改名、删掉里面的归到「其他」；4 废纸篓：拿走、撤销、里面能做的、放回、彻底删除、清空；
+# 5 换图：小面板里有哪几张、摆在哪，点一张、连着点、键盘走、没换成，空着的补上，视频那一类。
 # 改动都记在假后台里（fakePromptEdits.ts），撤销走的是应用里的那一份。每个 ✓ 后面写着它防什么问题。
 P=window.__pp
 G=window.__fakeShell.prompts
@@ -31,7 +32,7 @@ ab set viewport 1440 900 >/dev/null
 edits_page "?prompts=60&texts=14"
 ab eval "$it = $P.find((one) => !one.foreign && !one.starred); $P.rightOn($it)" >/dev/null
 expect "墙上点右键：能做的都在，删除在最后；这一格圈着（防：墙上几十张，不知道要改的是哪张）" \
-  "$P.items().join() === '复制提示词,标星,重命名,移到,打开原收藏,在访达中显示,重新整理,移到废纸篓' && $P.drawn($it).hasAttribute('data-context') || $P.items().join()"
+  "$P.items().join() === '复制提示词,标星,重命名,移到,更换图片,打开原收藏,在访达中显示,重新整理,移到废纸篓' && $P.drawn($it).hasAttribute('data-context') || $P.items().join()"
 ab eval "$P.pick('复制提示词')" >/dev/null
 expect "从菜单里复制：说一声已复制（防：菜单一收，不知道复制上没有）" "$P.copied() === $P.one($it).text && $P.said() === '已复制'"
 ab eval "$P.rightOn($it)" >/dev/null
@@ -56,7 +57,7 @@ expect "回车就存：墙上当场换了题目，不另说" \
 ab eval "$P.open($it)" >/dev/null
 expect "展开着的也是新题目" "$P.still() && $P.title() === '窗台上的纸船' || String($P.title())"
 ab eval "$P.act('更多').click()" >/dev/null
-expect "右上角「更多」和右键是同一份" "$P.items().length === 8 && $P.items()[7] === '移到废纸篓' || $P.items().join()"
+expect "右上角「更多」和右键是同一份" "$P.items().length === 9 && $P.items()[8] === '移到废纸篓' || $P.items().join()"
 ab eval "$P.pick('重命名')" >/dev/null
 expect "面板贴着「更多」，不压在题目上（防：正要改的题目被盖住）" \
   "$P.field() === document.activeElement && $P.beside($P.act('更多')) === true || String($P.sheet() && $P.beside($P.act('更多')))"
@@ -207,4 +208,88 @@ expect "清空也先问，写着几条" "$P.asks().includes('1 条') || $P.asks(
 ab eval "$P.answer('清空废纸篓')" >/dev/null
 expect "清空：里面空了，那一句也没了" "$P.still() && !$P.binned() && $P.empty() === '废纸篓为空' && !$P.binLine()"
 no_page_errors "改提示词：废纸篓"
+fi
+
+if section 5 换图; then
+ab set viewport 1650 964 >/dev/null
+edits_page "?prompts=60&films=14"
+ab eval "$it = $P.idOf($P.cells()[0]); $pace.hold('/v1/prompts/pictures'); $P.rightOn($it)" >/dev/null
+pick 更换图片
+expect "后台还在看图：小面板先开着，写着在读什么（防：点了没反应，又点一回）" "$P.swapSays() === '正在读取原文中的图片' && !$P.choices().length || $P.swapSays()"
+ab eval "window.__at = $P.swapAt().slice(0, 2).join(); $pace.release('/v1/prompts/pictures')" >/dev/null
+expect "图到了：拼图切开的每一格、整张、单独的几张都在，现在用着的圈着，焦点也在它上面" \
+  "$P.choices().map($P.called).join() === '第 1 张图的第 1 格,第 1 张图的第 2 格,第 1 张图的第 3 格,第 1 张图的第 4 格,第 1 张图的第 5 格,第 1 张图的第 6 格,第 1 张图，整张,第 2 张图,第 3 张图' \
+    && $P.ringed() === '第 2 张图' && document.activeElement === $P.choice('第 2 张图') && $P.swapSays() === '另有 2 张未下载' \
+    || JSON.stringify([$P.choices().map($P.called), $P.ringed(), $P.swapSays()])"
+expect "小面板没挪地方，也没盖住要换的那一格（防：图一到，面板从右边跳到下面；换成了什么看不见）" \
+  "$P.swapAt().slice(0, 2).join() === window.__at && $P.apart($P.drawn($it)) === true || JSON.stringify([window.__at, $P.swapAt(), $P.apart($P.drawn($it))])"
+expect "拼图里的一格：只露它自己那一块，铺满了（防：格子里露着旁边那张的边）" "$P.cropped(2) === true || String($P.cropped(2))"
+ab eval "$pace.hold('/v1/prompts/pictures'); $P.choice('第 1 张图的第 3 格').click()" >/dev/null
+expect "点一格：圈马上过去，不等后台" "$P.ringed() === '第 1 张图的第 3 格' && !!$P.swapping() || $P.ringed()"
+ab eval "$P.choice('第 3 张图').click()" >/dev/null
+expect "没换完又点一张：圈跟着走（检查自己的准备）" "$P.ringed() === '第 3 张图' || $P.ringed()"
+ab eval "$pace.release('/v1/prompts/pictures')" >/dev/null
+expect "照后点的换上：小面板自己收，墙上画着它，不另说，那一格不再圈着" \
+  "$P.still() && !$P.swapping() && $P.wears($it, 8) === true && !$P.said() && !$S.\$('[data-context]') || JSON.stringify([$P.wears($it, 8), $P.said()])"
+ab eval "$P.press('KeyZ', { metaKey: true })" >/dev/null
+expect "⌘Z：退到先点的那一格，说撤的是什么（防：两张一起退了，或者退到没见过的一张）" \
+  "$P.still() && $P.wears($it, 2) === true && $P.said() === '已撤销：更换图片「' + $P.one($it).title + '」' || JSON.stringify([$P.wears($it, 2), $P.said()])"
+
+ab eval "$P.rightOn($it)" >/dev/null
+pick 更换图片
+expect "再打开：圈着现在用的那一格，焦点就在它上面（防：要从头一张一张按过去）" "$P.ringed() === '第 1 张图的第 3 格' && document.activeElement === $P.choice('第 1 张图的第 3 格') || $P.ringed()"
+ab press ArrowRight >/dev/null
+expect "→：到下一格，还没换" \
+  "document.activeElement === $P.choice('第 1 张图的第 4 格') && $P.ringed() === '第 1 张图的第 3 格' || document.activeElement.getAttribute('aria-label')"
+ab press Enter >/dev/null
+expect "回车：换上它" "$P.still() && !$P.swapping() && $P.wears($it, 3) === true || String($P.wears($it, 3))"
+
+ab eval "$P.rightOn($it)" >/dev/null
+pick 更换图片
+expect "打开着（检查自己的准备）" "$P.ringed() === '第 1 张图的第 4 格'"
+ab eval "window.__pictures = $G.pictures; $G.pictures = () => ({ choices: [] }); $P.choice('第 2 张图').click()" >/dev/null
+expect "没换成：圈退回原来那张，说为什么，小面板还开着（防：以为换上了）" \
+  "$P.ringed() === '第 1 张图的第 4 格' && $P.said().startsWith('更换图片失败：') && $P.wears($it, 3, window.__pictures) === true \
+    || JSON.stringify([$P.ringed(), $P.said()])"
+ab press Escape >/dev/null
+ab eval "$P.rightOn($it)" >/dev/null
+pick 更换图片
+expect "原文里一张都没有：只写这一句" "$P.swapSays() === '原文中没有图片' && !$P.choices().length || $P.swapSays()"
+ab press Escape >/dev/null
+
+ab eval "$G.pictures = window.__pictures; $G.change([$it], (was) => was.map((one) => (one.id === $it ? { ...one, media: [] } : one)))" >/dev/null
+expect "一条没有配图的（检查自己的准备）" "$P.still() && !$P.swapping() && !!$P.paper($P.cell($it))"
+ab eval "$P.open($it)" >/dev/null
+expect "展开着，只有字（检查自己的准备）" "$P.still() && !!$P.panel() && !$P.inside('.prompt-big')"
+ab eval "$P.act('更多').click()" >/dev/null
+pick 添加图片
+expect "空着的叫「添加图片」：小面板贴着「更多」，没有哪张圈着" "$P.choices().length === 9 && !$P.ringed() || JSON.stringify([$P.choices().length, $P.ringed()])"
+ab eval "$P.choice('第 1 张图的第 2 格').click()" >/dev/null
+expect "补上了：展开着的那块当场有了画面，底下能看整张拼图，还开着（防：补完得收起来重新点开才看得到）" \
+  "$P.still() && !!$P.panel() && !!$P.inside('.prompt-big img') && $P.inside('.prompt-thumbs').children.length === 2 \
+    && $P.showing($P.one($it).media[0]) && $P.parted() === true || JSON.stringify([!!$P.panel(), $P.inside('.prompt-thumbs')?.children.length, $P.parted()])"
+ab eval "$P.press('Escape')" >/dev/null
+expect "收起来：墙上那一格也是它" "$P.still() && !$P.panel() && $P.wears($it, 1) === true || String($P.wears($it, 1))"
+
+ab eval "$P.kind('video')" >/dev/null
+expect "到了视频这一类（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-film')"
+ab eval "$it = $P.idOf($P.cells()[0]); $P.rightOn($it)" >/dev/null
+pick 更换视频
+expect "视频那一类：图和视频都能换，哪张是视频写着" \
+  "$P.ringed() === '第 1 段视频' && $P.choices().filter((one) => one.textContent === '视频').length === 2 && $P.swapSays() === '另有 2 个文件未下载' \
+    || JSON.stringify([$P.ringed(), $P.swapSays()])"
+ab press Escape >/dev/null
+ab eval "$S.sampleClip().then((src) => { $G.pictures = () => ({ choices: [{ url: 'https://example.com/bare.mp4', film: true, bare: true, src, \
+  width: 320, height: 180, media: [{ role: 'video', url: 'https://example.com/bare.mp4', src }] }] }); $P.rightOn($it); return true; })" >/dev/null
+pick 更换视频
+expect "视频没有封面：格子里画它自己开头那一帧（防：只读到头就停，在 himind 的窗口里是一格空白）" \
+  "(() => { const film = $P.choices()[0]?.querySelector('video'); return film?.readyState > 1 && film.currentTime === 0.1 \
+    || JSON.stringify([film?.readyState, film?.currentTime]); })()"
+ab press Escape >/dev/null
+ab eval "$G.pictures = window.__pictures; $G.change([$it], (was) => was.map(({ item, ...one }) => (one.id === $it ? one : { item, ...one })))" >/dev/null
+expect "原收藏没有了（检查自己的准备）" "$P.still() && !$P.swapping() && $P.one($it).item === undefined"
+ab eval "$P.rightOn($it)" >/dev/null
+expect "原收藏彻底删了的：这一项点不了，写着为什么" \
+  "$P.menu().some((one) => one.disabled && one.textContent === '更换视频原收藏已删除') || $P.menu().map((one) => one.textContent).join()"
+no_page_errors "改提示词：换图"
 fi

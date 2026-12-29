@@ -1,4 +1,5 @@
 // 小面板（DESIGN.md「零件」，docs/adr/0003 菜单自己画的那一套）：浅色玻璃，贴着打开它的按钮下方展开，放不下翻到上面；
+// 从右键打开的（spot）贴着点的那一格，不盖住它，开着时给它画一圈；
 // 里面画什么由开它的给（放进分类：上面一个搜索框，下面勾选的一列）。和菜单一样同一时间只开一个、出现时轻轻放大淡入、关的时候淡出；
 // 点外面、Esc、窗口大小变了、窗口失去焦点（stays 的不关）、打开它的按钮跟着滚走了都关（和菜单同一套，useShut）；
 // 关的时候焦点还在面板里的，还给打开它的按钮。
@@ -7,26 +8,27 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { isComposing } from '../composing';
 import { tokenPx } from '../cssToken';
 import { closeFloat, goneMenu, type OpenPanel } from './floatStore';
-import { placeBelow } from './placement';
+import { placeBelow, placeBeside, type Box } from './placement';
 import { useShut } from './useShut';
 import './menu.css';
 import './panel.css';
 
 export function PanelView({ panel, leaving }: { panel: OpenPanel; leaving: boolean }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), { at, spot, align } = panel;
 
   useLayoutEffect(() => {
     const el = box.current;
-    if (!el) return;
+    // 正在收的留在原处：贴着的那一格可能已经挪了
+    if (!el || leaving) return;
+    let side: number | undefined;
     const place = () => {
-      if (!panel.at.isConnected) return;
+      if (!at.isConnected) return;
       const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
-      const r = panel.at.getBoundingClientRect();
-      const placed = placeBelow({ left: r.left, top: r.top, width: r.width, height: r.height }, { width: el.offsetWidth, height: el.offsetHeight }, view, {
-        align: panel.align,
-        gap: tokenPx('--sp-6'),
-        margin: tokenPx('--sp-8'),
-      });
+      const by: Box = at.getBoundingClientRect(), size = { width: el.offsetWidth, height: el.offsetHeight };
+      // 贴着一格的：那一圈画在格子外面，给它让出来
+      const room = { gap: tokenPx(spot ? '--sp-12' : '--sp-6'), margin: tokenPx('--sp-8') };
+      const beside = spot && placeBeside(by, size, view, { ...room, x: spot.x, was: side }), placed = beside ?? placeBelow(by, size, view, { ...room, align });
+      side = beside?.side;
       el.style.left = `${placed.left}px`;
       el.style.top = `${placed.top}px`;
       el.style.transformOrigin = placed.origin;
@@ -34,12 +36,11 @@ export function PanelView({ panel, leaving }: { panel: OpenPanel; leaving: boole
     };
     place();
     // 摆好、看得见了才聚焦（还藏着的时候聚焦不上）
-    if (!leaving && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>('input, textarea') ?? el).focus({ preventScroll: true });
-    if (leaving) return;
+    if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>('input, textarea') ?? el).focus({ preventScroll: true });
     const watch = new ResizeObserver(place);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [panel, leaving]);
+  }, [at, spot, align, leaving]);
 
   useEffect(() => {
     if (leaving) return;
@@ -54,19 +55,22 @@ export function PanelView({ panel, leaving }: { panel: OpenPanel; leaving: boole
     document.addEventListener('keydown', key, true);
     return () => document.removeEventListener('keydown', key, true);
   }, [leaving]);
-  useShut({ leaving, opener: panel.at, anchor: panel.at, inside: (node) => !!box.current?.contains(node), stays: panel.stays });
+  useShut({ leaving, opener: spot ? null : at, anchor: at, inside: (node) => !!box.current?.contains(node), stays: panel.stays });
 
   useEffect(() => {
-    const anchor = panel.at;
     if (leaving) {
       const focusInside = !!box.current?.contains(document.activeElement);
       if ((focusInside || document.activeElement === document.body) && panel.returnFocus?.isConnected) panel.returnFocus.focus({ preventScroll: true });
       return;
     }
-    anchor.setAttribute('aria-haspopup', 'dialog');
-    anchor.setAttribute('aria-expanded', 'true');
-    return () => anchor.setAttribute('aria-expanded', 'false');
-  }, [leaving, panel]);
+    if (spot) {
+      at.setAttribute('data-context', '');
+      return () => at.removeAttribute('data-context');
+    }
+    at.setAttribute('aria-haspopup', 'dialog');
+    at.setAttribute('aria-expanded', 'true');
+    return () => at.setAttribute('aria-expanded', 'false');
+  }, [leaving, panel, at, spot]);
 
   return (
     <div

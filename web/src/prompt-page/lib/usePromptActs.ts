@@ -1,5 +1,5 @@
 // 对一条提示词、一个合集能做的都在这里接上：复制、标星、换看原文和中文、打开原收藏、放回、删除，和它的菜单（promptMenu：右键、「更多」是同一份）。
-// 改名、新建分类的小面板：在墙上点右键的贴着那一格，展开着的、文字那一类右边那一栏的贴着「更多」。
+// 改名、新建分类、换图的小面板：在墙上点右键的贴着那一格，展开着的、文字那一类右边那一栏的贴着「更多」。
 // 一直是同一份：墙上几百格都拿着它，换一份就全要重画。
 import { useMemo, useRef } from 'react';
 import { MAX_NAME, MAX_PROMPT_TITLE, type Prompt, type WindowShell } from '../../bridge';
@@ -8,6 +8,7 @@ import {
   bundleOf, filledText, fillsIn, gatherAgain, inFace, isBundle, promptChanges, promptTranslating,
   type Bundle, type Face, type PromptChanges, type Prompts, type Shelf, type Translating,
 } from '../../prompts';
+import { openSwap } from './openSwap';
 import { bundleMenu, promptMenu } from './promptMenu';
 
 export interface PromptActs {
@@ -108,6 +109,7 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
         rename: () => rename(prompt, at, align),
         move: (to) => void changes.move(prompt, to),
         moveToNew: () => moveToNew(prompt, at, align),
+        swap: () => void openSwap({ prompt, changes, align, at: () => near(prompt, at), spot: target && 'x' in from ? { x: from.x } : undefined }),
         origin: () => acts.onItem(prompt),
         reveal: () => void reveal(prompt),
         again: () => again(prompt),

@@ -4,6 +4,8 @@ import type { Prompt, PromptMedium } from '../../bridge';
 import { cutsOf, type Cut } from './filmCuts';
 
 export interface Clip {
+  /** 原网站的地址：认是不是同一段 */
+  url: string | null;
   /** 从哪放；还没下到电脑上的是原网站的地址，平台没给片子的是 null */
   src: string | null;
   /** 在电脑上了 */
@@ -40,7 +42,7 @@ type Filmed = Pick<Prompt, 'media' | 'segments'>;
 
 function clipsOf({ media, segments }: Filmed): Clip[] {
   const clips: Clip[] = [], written = segments.at(-1)?.end ?? null;
-  const add = (clip: Pick<Clip, 'src' | 'here' | 'cover'> & { seconds: number | null; size: PromptMedium | null; frames?: Clip['frames'] }) => {
+  const add = (clip: Pick<Clip, 'url' | 'src' | 'here' | 'cover'> & { seconds: number | null; size: PromptMedium | null; frames?: Clip['frames'] }) => {
     const { size, frames = [], seconds, ...rest } = clip, sized = !!size?.width && !!size.height, long = seconds ?? written;
     const shape = sized ? { width: size!.width!, height: size!.height! } : SHAPE;
     clips.push({ ...rest, ...shape, frames, seconds: long, sized, cuts: cutsOf(long ?? UNKNOWN, segments) });
@@ -52,11 +54,13 @@ function clipsOf({ media, segments }: Filmed): Clip[] {
   media.forEach((one, index) => {
     if (one.role === 'video') {
       const next = media[index + 1], cover = next?.role === 'cover' ? next : undefined, size = one.width && one.height ? one : (cover ?? null);
-      add({ src: one.src ?? one.url, here: one.src !== null, seconds: one.seconds, size, frames: one.frames, cover: picture(cover) });
-    } else if (one.role === 'cover' && media[index - 1]?.role !== 'video') add({ src: null, here: false, seconds: null, size: one, cover: picture(one) });
+      add({ url: one.url, src: one.src ?? one.url, here: one.src !== null, seconds: one.seconds, size, frames: one.frames, cover: picture(cover) });
+    } else if (one.role === 'cover' && media[index - 1]?.role !== 'video') {
+      add({ url: one.url, src: null, here: false, seconds: null, size: one, cover: picture(one) });
+    }
   });
   const image = media.find((one) => one.role === 'image');
-  if (!clips.length && image) add({ src: null, here: false, seconds: null, size: image, cover: picture(image) });
+  if (!clips.length && image) add({ url: image.url, src: null, here: false, seconds: null, size: image, cover: picture(image) });
   return clips;
 }
 

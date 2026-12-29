@@ -70,12 +70,11 @@ struct PromptPairing: Sendable {
     }
 
     private static func media(_ cell: Cell, _ shown: Shown) -> [PromptRecords.Medium] {
-        let medium = shown.medium
-        guard medium.kind == .video else {
-            return medium.file.map { [.init(role: .image, url: $0.url, tile: cell.tile.flatMap { shown.reading?.tiles[$0] })] } ?? []
+        shown.medium.placed.map { one in
+            var one = one
+            one.tile = cell.tile.flatMap { shown.reading?.tiles[$0] }
+            return one
         }
-        // 不存进资料库的（YouTube）只有封面
-        return (medium.file?.path == nil ? [] : [.init(role: .video, url: medium.file!.url)]) + (medium.cover.map { [.init(role: .cover, url: $0.url)] } ?? [])
     }
 
     private func match(_ shown: [Shown]) -> PromptMatch {

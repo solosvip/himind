@@ -17,6 +17,8 @@ struct PromptRoutes: Sendable {
                 let fields = try RequestBody.fields(request.body, known: ["id", "starred"])
                 return .encoded(try await library.starPrompt(.init(id: try Self.id(fields), starred: try Self.flag(fields, "starred"))))
             case ("POST", PromptAPI.edit): return .encoded(try await library.editPrompt(try Self.edit(request.body)))
+            case ("GET", PromptAPI.pictures): return .encoded(try await library.pictureChoices(try Self.asked(request, "id 要写提示词的编号")))
+            case ("POST", PromptAPI.pictures): return .encoded(try await library.swapPicture(try Self.swap(request.body)))
             case ("POST", PromptAPI.trash):
                 let fields = try RequestBody.fields(request.body, known: ["ids", "trashed"])
                 return .encoded(try await library.trashPrompts(.init(ids: try Self.ids(fields["ids"]), trashed: try Self.flag(fields, "trashed"))))
@@ -98,6 +100,14 @@ struct PromptRoutes: Sendable {
         case (nil, _?): return .init(id: id, category: try Self.id(fields, "category"))
         default: throw .badRequest("title、category 要写一样")
         }
+    }
+
+    private static func swap(_ body: Data) throws(Rejection) -> PromptAPI.Swap {
+        _ = try RequestBody.fields(body, known: ["id", "url", "tile"])
+        guard let ask = try? JSONDecoder().decode(PromptAPI.Swap.self, from: body), ask.id > 0 else {
+            throw .badRequest("id 要写提示词的编号，url、tile 照名单里的写")
+        }
+        return ask
     }
 
     /// 要删哪几条；整个废纸篓是 nil。两样只能写一样：防着写错了一个字段名，把整个废纸篓清空

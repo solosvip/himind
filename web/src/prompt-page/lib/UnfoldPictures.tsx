@@ -1,5 +1,6 @@
 // 展开的那块左边：大图，底下一行小图（一条里有几张的）。先垫墙上那张小的，原样取来、解好码再盖上去：不先解码，大图会卡一下。
-// 比例不一样的几张，换看时钉住左上角长成新的大小，字那一栏不动。点大图收起。两张都加载不出来的，写一句原图没了。
+// 比例不一样的几张，换看时钉住左上角长成新的大小，字那一栏不动；换上了别的图（提示词第 13 张）也一样，新的淡进来盖住原来那张。
+// 点大图收起。两张都加载不出来的，写一句原图没了。
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, Picture, tokenMs, tokenText, unavailableLabel } from '../../parts';
 import type { Shot } from './pictureRows';
@@ -10,22 +11,26 @@ export interface UnfoldPicturesProps {
   sizes: UnfoldSizes;
   /** 正看着第几张 */
   face: number;
+  /** 早就展开着了：头一回画这一栏时，是刚补上的图，没有哪张可以接，淡进来 */
+  opened: boolean;
   onFace(face: number): void;
   onClose(): void;
 }
 
-export function UnfoldPictures({ shots, sizes, face, onFace, onClose }: UnfoldPicturesProps) {
-  const big = useRef<HTMLButtonElement>(null), was = useRef({ face, width: 0, height: 0 });
-  const { width, height } = sizes.shots[face]!;
+export function UnfoldPictures({ shots, sizes, face, opened, onFace, onClose }: UnfoldPicturesProps) {
+  const big = useRef<HTMLButtonElement>(null), { width, height } = sizes.shots[face]!, src = shots[face]!.full;
+  const was = useRef({ face, src, width: 0, height: 0 }), [late] = useState(opened);
   useLayoutEffect(() => {
-    const from = was.current;
-    was.current = { face, width, height };
-    if (from.face === face || (from.width === width && from.height === height)) return;
+    const from = was.current, el = big.current!;
+    was.current = { face, src, width, height };
+    if ((from.face === face && from.src === src) || (from.width === width && from.height === height)) return;
     const frames = [from, { width, height }].map((one) => ({ width: `${one.width}px`, height: `${one.height}px` }));
-    animate(big.current!, frames, { duration: tokenMs('--t-layout'), easing: tokenText('--ease-layout') });
-  }, [face, width, height]);
+    // 换上别的图，墙多半也跟着重排：让它别再把画面拉伸着放大一回
+    el.dataset.grows = '';
+    animate(el, frames, { duration: tokenMs('--t-layout'), easing: tokenText('--ease-layout') }).finished.then(() => delete el.dataset.grows, () => undefined);
+  }, [face, src, width, height]);
   return (
-    <div className="prompt-pics" style={{ width: sizes.lane }}>
+    <div className="prompt-pics" data-late={late || undefined} style={{ width: sizes.lane }}>
       <button ref={big} type="button" className="prompt-big" data-fly="" data-part="face" aria-label="收起" style={{ width, height }} onClick={onClose}>
         <Whole shot={shots[face]!} />
       </button>
@@ -43,22 +48,34 @@ export function UnfoldPictures({ shots, sizes, face, onFace, onClose }: UnfoldPi
   );
 }
 
+/** 解好码了回 true。偶尔有解不了、画得出来的：量得到多大就算好 */
+function decoded(src: string): Promise<boolean> {
+  const image = new Image();
+  image.src = src;
+  return image.decode().then(() => true, () => image.naturalWidth > 0);
+}
+
 function Whole({ shot: { small, full } }: { shot: Shot }) {
-  const [ready, setReady] = useState<string | null>(null), [bad, setBad] = useState<readonly string[]>([]);
+  const [ready, setReady] = useState<readonly string[]>([]), [bad, setBad] = useState<readonly string[]>([]), top = useRef<string | null>(null);
+  /** 换了一张的：原来那张垫在底下，新的淡进来盖满了再拿掉 */
+  const [laid, setLaid] = useState({ small, full, was: null as string | null });
+  if (laid.small !== small || laid.full !== full) setLaid({ small, full, was: top.current });
   useEffect(() => {
-    if (!full || full === small) return;
     let live = true;
-    const image = new Image();
-    image.src = full;
-    image.decode().then(() => live && setReady(full), () => live && setBad((was) => [...was, full]));
+    for (const src of new Set([small, full])) if (src) void decoded(src).then((good) => live && (good ? setReady : setBad)((some) => [...some, src]));
     return () => void (live = false);
-  }, [full, small]);
-  const under = small !== null && !bad.includes(small), over = ready !== null && ready === full;
-  if (!under && !over && (!full || bad.includes(full))) return <Picture src={null} edge={false} lostLabel={unavailableLabel('image')} />;
+  }, [small, full]);
+  const under = small !== null && !bad.includes(small) && (!laid.was || ready.includes(small)), over = full !== null && full !== small && ready.includes(full);
+  useEffect(() => void (top.current = over ? full : under ? small : laid.was));
+  if ([small, full].every((src) => src === null || bad.includes(src))) return <Picture src={null} edge={false} lostLabel={unavailableLabel('image')} />;
+  const covered = () => setLaid((now) => ({ ...now, was: null }));
   return (
     <>
-      {under && <img key={small} src={small} alt="" draggable={false} onError={() => setBad((was) => [...was, small])} />}
-      {over && <img key={full} className="prompt-whole" src={full} alt="" decoding="sync" draggable={false} />}
+      {laid.was && <img src={laid.was} alt="" draggable={false} />}
+      {under && (
+        <img key={small} className={laid.was ? 'prompt-whole' : undefined} src={small} alt="" decoding="sync" draggable={false} onAnimationEnd={covered} />
+      )}
+      {over && <img key={full} className="prompt-whole" src={full} alt="" decoding="sync" draggable={false} onAnimationEnd={covered} />}
     </>
   );
 }

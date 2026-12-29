@@ -32,6 +32,32 @@ Object.assign(window.__pp, (() => {
     return (shown && p.x < at.right && p.right > at.x) || JSON.stringify([p, at]);
   };
 
+  // —— 换图的小面板：每一格读屏念什么、圈着哪一张、最底下（还在等的时候是正中）那一句、摆在哪、有没有盖住 el
+  const swapping = () => live('.panel').find((each) => each.querySelector('.swap-panel')) ?? null;
+  const choices = () => [...(swapping()?.querySelectorAll('.swap-cell') ?? [])];
+  const called = (each) => each.getAttribute('aria-label');
+  const choice = (name) => choices().find((each) => called(each) === name);
+  const ringed = () => choices().filter((each) => each.getAttribute('aria-pressed') === 'true').map(called).join();
+  const swapSays = () => swapping()?.querySelector('.swap-panel-wait, .swap-panel-note')?.textContent ?? '';
+  const swapAt = () => { const { x, y, w, h } = box(swapping()); return [x, y, w, h].map(Math.round); };
+  const apart = (el) => {
+    const [p, at] = [box(swapping()), box(el)];
+    return p.right <= at.x || p.x >= at.right || p.bottom <= at.y || p.y >= at.bottom || JSON.stringify([p, at]);
+  };
+  // 第 n 格从整张上裁出来的，正好是它自己那一块
+  const cropped = (n) => {
+    const { tile, width } = F.prompts.pictures(one(P.idOf(P.cells()[0]))).choices[n];
+    const [whole, cell] = [choices()[n].querySelector('.picture'), choices()[n]].map(box);
+    const by = whole.w / width, left = (cell.x - whole.x) / by, top = (cell.y - whole.y) / by;
+    const fits = left >= tile.x - 1 && top >= tile.y - 1 && left + cell.w / by <= tile.x + tile.width + 1 && top + cell.h / by <= tile.y + tile.height + 1;
+    return fits || JSON.stringify([tile, left, top, cell.w / by, cell.h / by]);
+  };
+  // 这一条换上了能换的第 n 张：记下了，墙上画的也是它
+  const wears = (id, n, pictures = F.prompts.pictures) => {
+    const own = one(id), { src } = pictures(own).choices[n].media[0], face = [...(drawn(id)?.querySelectorAll('.picture[data-on] > img') ?? [])].at(-1);
+    return (own.media[0].src === src && face?.src === src) || JSON.stringify([own.media[0].url, own.media[0].src === src, face?.src === src]);
+  };
+
   // —— 提示条：最新的一条写着什么、上面有哪几颗、点一颗
   const buttons = () => [...(live('.toast').at(-1)?.querySelectorAll('button') ?? [])];
   const said = () => live('.toast').at(-1)?.querySelector('.toast-message').textContent ?? '';
@@ -57,6 +83,7 @@ Object.assign(window.__pp, (() => {
   const asks = () => live('.confirm-backdrop')[0]?.querySelector('.confirm').textContent ?? '';
   return {
     drawn, one, items, checked, pick, rightOn, rightText, gathered, sheet, field, save, beside, said, offers, tapToast,
+    swapping, choices, called, choice, ringed, swapSays, swapAt, apart, cropped, wears,
     scope, count, more, naming, rowTop, binned, toBin, binLine, button, asks,
   };
 })());

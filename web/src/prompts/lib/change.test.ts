@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { Prompt, PromptCategory, PromptList, Result, ShellEvent, WindowShell } from '../../bridge';
+import type { PictureChoice, Prompt, PromptCategory, PromptList, Result, ShellEvent, WindowShell } from '../../bridge';
 import { askConfirm, showToast } from '../../parts';
 import { forgetUndo, undoCount, undoLatest } from '../../undo';
 import { promptChanges } from './change';
@@ -37,6 +37,7 @@ function shellWith(kept: Prompt[] = [prompt(1), prompt(2)]) {
     purge: (which: number[] | 'all') => say('purge', [], which), renameCategory: (id: number, name: string) => say('rename', null, id, name),
     addCategory: (kind: PromptCategory['kind'], name: string) => say('add', { value: { ...category(31, kind, name), own: true }, undo: ++step }, kind, name),
     removeCategory: (id: number) => say('drop', { value: [1, 2], undo: ++step }, id),
+    pictures: (id: number) => say('pictures', { choices: [], missing: 2 }, id), swap: (id: number, { url }: PictureChoice) => undoable('swap', id, url),
   };
   const undo = async (id: number) => (sent.push(`undo ${id}`), { ok: true, value: { changed: [], categories: false } });
   const subscribe = (listener: (event: ShellEvent) => void) => (listeners.add(listener), () => listeners.delete(listener));
@@ -153,6 +154,31 @@ test('分了组的（二十条以上）放进一个分类，当场就去那一�
   view.narrow({ q: '第' });
   await changes.move(one(3), POSTER);
   expect(buttons().map((each) => each.label)).toEqual(['撤销']);
+});
+
+test('换图：换上了不另说，撤得回来；连着点两张的，前一张换完、墙上也换好了才发后一张（防：后点的先换上，撤一回退到的不是上一张）', async () => {
+  const { changes, one, sent, shell, no } = await ready(), { list } = shell.prompts;
+  vi.spyOn(shell.prompts, 'list').mockImplementation((ids) => (sent.push(`list ${ids}`), list(ids)));
+  const put = (url: string) => changes.swap(one(1), { url, tile: null, film: false, bare: false, src: url, width: 4, height: 3, current: false }, '更换图片');
+  expect(await Promise.all([put('甲'), put('乙')])).toEqual([true, true]);
+  expect([sent, said(), undoCount()]).toEqual([['swap 1 甲', 'list 1', 'swap 1 乙', 'list 1'], [], 2]);
+  // 换成了和原来一样的：没有可撤的
+  vi.spyOn(shell.prompts, 'swap').mockResolvedValueOnce({ ok: true, value: { value: [], undo: null } });
+  expect([await put('乙'), undoCount()]).toEqual([true, 2]);
+  await undoLatest(shell);
+  expect([sent.includes('undo 2'), undoCount()]).toEqual([true, 1]);
+  no.set('swap', '原收藏中没有这张图，或者还没有下载');
+  expect([await put('丙'), undoCount(), said().at(-1)]).toEqual([false, 1, '更换图片失败：原收藏中没有这张图，或者还没有下载']);
+  // 前一张没换成，不挡着后面的
+  no.clear();
+  expect(await put('丁')).toBe(true);
+});
+
+test('能换成哪几张没要到：说在做什么、为什么（防：点了「添加图片」，小面板不开，也不知道怎么了）', async () => {
+  const { changes, one, no } = await ready();
+  expect([await changes.pictures(one(1), '更换图片'), said()]).toEqual([{ choices: [], missing: 2 }, []]);
+  no.set('pictures', '原收藏已删除，没有可更换的图片');
+  expect([await changes.pictures(one(2), '添加图片'), said()]).toEqual([null, ['添加图片失败：原收藏已删除，没有可更换的图片']]);
 });
 
 test('新建一个分类并放进去：算一步，撤销一回两样都退（防：退了一步，留下一个空分类）', async () => {

@@ -164,10 +164,12 @@ film_stopped='document.querySelector(".prompt-play-clock")?.textContent === "0:1
 # 文字那一类：空着的、只有几条的、分了组的
 open_texts="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=text]').click()"
 texts_ready='!!document.querySelector(".prompt-read .prompt-text")'
-# 墙上点右键，「移到」的下一级也开着；废纸篓里有六张，展开着第二张（提示词第 06 张）。先后几步写在一步里：等墙换成废纸篓的再点
-prompt_menu="$open_prompts;;((el) => { const b = el.getBoundingClientRect(), at = { clientX: b.left + 60, clientY: b.top + 40 };
+# 墙上点右键，「移到」的下一级也开着；从那儿点「更换图片」（提示词第 13 张）；废纸篓里有六张，展开着第二张（提示词第 06 张）。先后几步写在一步里：等墙换成废纸篓的再点
+prompt_right="$open_prompts;;((el) => { const b = el.getBoundingClientRect(), at = { clientX: b.left + 60, clientY: b.top + 40 };
   el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...at })); })(document.querySelectorAll('.prompt-wall .prompt-pic')[1]);;"
-prompt_menu+="[...document.querySelectorAll('.menu-item')].find((one) => one.textContent === '移到')?.click()"
+prompt_menu="${prompt_right}[...document.querySelectorAll('.menu-item')].find((one) => one.textContent === '移到')?.click()"
+prompt_swap="${prompt_right}[...document.querySelectorAll('.menu-item')].find((one) => one.textContent === '更换图片')?.click()"
+swap_ready='document.querySelectorAll(".swap-cell img").length === 9 && [...document.images].every((i) => i.complete)'
 open_bin='((P) => {
   const ids = P.list.slice(0, 6).map((one) => one.id), trashed = new Date(2025, 9, 16).toISOString(), from = Date.now();
   P.change(ids, (was) => was.map((one) => (ids.includes(one.id) ? { ...one, trashed } : one)));
@@ -273,6 +275,7 @@ shot_scenes=(
   "窗口-提示词三张|1440x900|index.html?prompts=3|$prompts_there|$open_prompts|$prompts_ready"
   "窗口-提示词|1440x900|index.html?prompts=60|$prompts_there|$open_prompts|$prompts_ready"
   "窗口-提示词右键|1440x900|index.html?prompts=60|$prompts_there|$prompt_menu|document.querySelectorAll(\".menu\").length === 2"
+  "窗口-提示词换图|1440x900|index.html?prompts=60|$prompts_there|$prompt_swap|$swap_ready"
   "窗口-提示词废纸篓|1440x900|index.html?prompts=60|$prompts_there|$open_prompts;;$open_bin|$bin_ready"
   "窗口-提示词视频|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films|$films_ready"
   "窗口-提示词视频指着|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films;;mouse 700,240;;mouse 703,240|$film_pointed"

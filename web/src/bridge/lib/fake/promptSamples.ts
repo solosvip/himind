@@ -10,6 +10,8 @@ interface Drawn {
 
 export type WireMedium = Partial<Drawn> & {
   role: 'image' | 'video' | 'cover' | 'reference'; url: string; small?: Drawn; seconds?: number; frames?: { at: number; src: string }[];
+  /** 整张拼图，前面那一张是从它上面切下来的 */
+  sheet?: true;
 };
 
 /** 中文的那份；of 是原文里的第几处 */

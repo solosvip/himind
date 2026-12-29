@@ -1,8 +1,9 @@
-// 提示词用的路和回话的格式（提示词第 01～08 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
+// 提示词用的路和回话的格式（提示词第 01～13 张），照后台的 app/Sources/Shared/PromptAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 整份名单一次要来（以后变了只要那几条），没整理成的重试；把一条收藏里的提示词整理出来、整理到哪了；外文的翻成中文、翻到几成。
-// 用户改的：标星、题目、分类、废纸篓、分类表，回话里带撤销编号的（Undoable）能撤。
+// 用户改的：标星、题目、分类、图、废纸篓、分类表，回话里带撤销编号的（Undoable）能撤。能换成哪几张图的格式在 promptPicturesProtocol.ts。
 import type { ExportWire } from './exportProtocol';
 import { parseMarked } from './markProtocol';
+import { parsePictures, PROMPT_PICTURES_PATH, type PictureChoice, type PromptPictures } from './promptPicturesProtocol';
 import { isCount, isFields, isInteger, parseTime } from './protocol';
 import { parseSaved } from './saveProtocol';
 import type { Result } from './shell';
@@ -22,7 +23,7 @@ export const GATHERING_PATH = '/v1/prompts/gathering';
 export const TRANSLATE_PROMPT_PATH = '/v1/prompts/translate';
 export const PROMPTS_PATHS = [
   PROMPTS_PATH, STAR_PROMPT_PATH, EDIT_PROMPT_PATH, TRASH_PROMPTS_PATH, PURGE_PROMPTS_PATH, PROMPT_CATEGORIES_PATH, RENAME_PROMPT_CATEGORY_PATH,
-  REMOVE_PROMPT_CATEGORY_PATH, RETRY_PROMPTS_PATH, GATHER_PATH, GATHERING_PATH, TRANSLATE_PROMPT_PATH,
+  REMOVE_PROMPT_CATEGORY_PATH, RETRY_PROMPTS_PATH, GATHER_PATH, GATHERING_PATH, TRANSLATE_PROMPT_PATH, PROMPT_PICTURES_PATH,
 ];
 /** 题目最多几个字（后台的 PromptAPI.maxTitle） */
 export const MAX_PROMPT_TITLE = 60;
@@ -164,6 +165,10 @@ export interface PromptsApi {
   retitle(id: number, title: string): Promise<Result<Undoable<number[]>>>;
   /** 换分类：分类是哪一类的，它就去哪一类 */
   move(id: number, category: number): Promise<Result<Undoable<number[]>>>;
+  /** 能换成哪几张图、哪几段视频。原来那条收藏彻底删了的 reason 是 failed，message 说为什么 */
+  pictures(id: number): Promise<Result<PromptPictures>>;
+  /** 换上其中一张：文件拷好了才回，回真的变了的。用户换过的，重新整理、重新配图都不动 */
+  swap(id: number, to: Pick<PictureChoice, 'url' | 'tile'>): Promise<Result<Undoable<number[]>>>;
   /** 移到废纸篓；false 是放回 */
   trash(ids: readonly number[], trashed: boolean): Promise<Result<Undoable<number[]>>>;
   /** 彻底删除废纸篓里的这几条，all 是清空；回真删掉的 */
@@ -195,6 +200,8 @@ export function promptsApi({ get, send, ask, read }: ExportWire): PromptsApi {
     star: (id, starred) => send('POST', STAR_PROMPT_PATH, { id, starred }, undoable(parseMarked), '提示词'),
     retitle: (id, title) => send('POST', EDIT_PROMPT_PATH, { id, title }, undoable(parseMarked), '提示词'),
     move: (id, category) => send('POST', EDIT_PROMPT_PATH, { id, category }, undoable(parseMarked), '提示词'),
+    pictures: (id) => get(PROMPT_PICTURES_PATH, [`id=${id}`], parsePictures, '图片'),
+    swap: (id, { url, tile }) => send('POST', PROMPT_PICTURES_PATH, { id, url, ...(tile && { tile }) }, undoable(parseMarked), '提示词'),
     trash: (ids, trashed) => send('POST', TRASH_PROMPTS_PATH, { ids, trashed }, undoable(parseMarked), '提示词'),
     purge: (which) => send('POST', PURGE_PROMPTS_PATH, which === 'all' ? { all: true } : { ids: which }, parsePurged, '提示词'),
     addCategory: (kind, name) => send('POST', PROMPT_CATEGORIES_PATH, { kind, name }, undoable(readCategory), '分类'),

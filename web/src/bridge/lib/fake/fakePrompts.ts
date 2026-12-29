@@ -1,15 +1,17 @@
 // 假外框里提示词那几条（提示词第 01、02 张，照后台 app/Sources/Agent/Prompts/PromptRoutes.swift 的样子回）：记在内存里，刷新复原。
-// 用户改的那几样（标星、题目、分类、废纸篓）在 fakePromptEdits.ts，外文的翻成中文在 fakePromptChinese.ts。
+// 用户改的那几样（标星、题目、分类、换图、废纸篓）在 fakePromptEdits.ts，能换成哪几张图在 fakePromptPictures.ts，外文的翻成中文在 fakePromptChinese.ts。
 // 存着的是编的二十来条（promptSamples.ts）：网址带 ?prompts=3 是只有三条、?prompts=0 是一条都没有、?prompts=1000 是一千条；?empty 时也是一条都没有。
 // 带 ?films=14 的另有十四条视频的（filmSamples.ts），?texts=14 的另有十四条文字的（textSamples.ts），?sets=24 的三类各有一个二十四条的合集（setSamples.ts）；平时没有。
 // 点了「整理提示词」先排着，再放一步是在找、又一步是找完（pace 的「prompts」管这两步），找完什么样照 controls.outcome，整理出几条就真多几条。
 // 没选模型（uses.promptGather）时回 428。
 import type { WireItem } from '../protocol';
+import { PROMPT_PICTURES_PATH } from '../promptPicturesProtocol';
 import { GATHER_PATH, PROMPTS_PATH, PROMPTS_PATHS, RETRY_PROMPTS_PATH, TRANSLATE_PROMPT_PATH } from '../promptsProtocol';
 import { fakePromptChinese, type FakePromptChinese } from './fakePromptChinese';
 import { EDIT_PATHS, fakePromptEdits, type RecordUndo } from './fakePromptEdits';
+import { isShown, picturesOf, type FakePictures } from './fakePromptPictures';
 import { DEAD_FILM, sampleFilm } from './filmSamples';
-import { later } from './pace';
+import { later, paceControls, pause } from './pace';
 import { PROMPT_CATEGORIES, samplePrompt, USUAL, type WireCategory, type WirePrompt } from './promptSamples';
 import { sampleSets } from './setSamples';
 import { sampleText } from './textSamples';
@@ -40,6 +42,8 @@ export interface FakePromptsControls {
   film(src: string): void;
   /** 在访达里显示过哪几条 */
   revealed: number[];
+  /** 一条能换成哪几张图；问一回叫一回。要看慢的，先 pace.hold('/v1/prompts/pictures') */
+  pictures(prompt: WirePrompt): FakePictures;
   /** 外文的翻成中文 */
   chinese: FakePromptChinese;
 }
@@ -58,6 +62,7 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void,
     runs: new Map(),
     categories: [...PROMPT_CATEGORIES],
     revealed: [],
+    pictures: picturesOf,
     chinese: chinese.controls,
     outcome: { phase: 'done', made: 3 },
     stopped: null,
@@ -118,6 +123,14 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void,
     return yes({ phase: 'waiting' });
   }
 
+  function pictured(id: number) {
+    const prompt = controls.list.find((one) => one.id === id);
+    if (!prompt) return no(404, '找不到这条提示词，可能已被删除');
+    if (prompt.item === undefined) return no(409, '原收藏已删除，没有可更换的图片');
+    const { choices, missing } = controls.pictures(prompt);
+    return yes({ choices: choices.map(({ media, ...one }) => ({ ...one, ...(isShown(prompt, { media, ...one }) && { current: true }) })), missing });
+  }
+
   function whole(ids: string | null) {
     const only = ids === null ? null : new Set(ids.split(',').map(Number));
     const coming = [...controls.runs].filter(([, run]) => run.phase !== 'done').map(([item, { phase, problem }]) => ({ item, phase, problem }));
@@ -130,6 +143,10 @@ export function fakePrompts(around: Around, deliver: (message: unknown) => void,
 
   async function answer(method: string, path: string, raw: string | undefined, asked = new URLSearchParams()) {
     if (path === TRANSLATE_PROMPT_PATH) return chinese.answer(method, method === 'GET' ? Number(asked.get('id')) : (JSON.parse(raw!) as { id: number }).id);
+    if (path === PROMPT_PICTURES_PATH) {
+      if (paceControls.held(path)) await pause(path);
+      if (method === 'GET') return pictured(Number(asked.get('id')));
+    }
     const edits = EDIT_PATHS.includes(path), writes = edits || [GATHER_PATH, RETRY_PROMPTS_PATH].includes(path);
     if (writes !== (method === 'POST')) return no(405, `${path} 不收 ${method}`);
     const body = JSON.parse(raw ?? '{}') as { id?: number; back?: boolean };
