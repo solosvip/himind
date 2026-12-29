@@ -1,6 +1,6 @@
 // 「提示词」这一页现在看哪一类、搜什么、筛什么、展开着哪条、可替换的地方填了什么、外文的看原文还是中文：一扇窗口一份，不进前进后退。
 // 去看原来那条收藏、再「‹」回来，还是原来的样子；关掉 himind 就没了。侧栏的分类、工具栏、墙都看这一份。
-// 废纸篓（bin，提示词第 06 张）也是这一页，同样的三类、同样的墙，只画里面的；它里面不分组，也没有只看标星、只看哪个模型。
+// 废纸篓（bin，提示词第 06 张）也是这一页，同样的几类、同样的墙，只画里面的；它里面不分组，也没有只看标星、只看哪个模型。
 // 合集（提示词第 07 张）摊开着哪几个也在这里：各开各的，换一类、搜起来都收好。
 import type { PromptKind, WindowShell } from '../../bridge';
 import { createStore } from '../../parts';
@@ -19,12 +19,14 @@ export interface PromptView {
   bin: boolean;
   q: string;
   starred: boolean;
-  /** 只看哪个模型的：三类各选各的 */
+  /** 只看哪个模型的：几类各选各的 */
   models: Readonly<Record<PromptKind, string | null>>;
   /** 滚到哪一组了（侧栏亮它）；最上面、没分组时是 null */
   at: ShelfKey | null;
   /** 展开着哪条；文字那一类是正读着哪条，停在合集那一行上时是合集的 key */
   open: number | string | null;
+  /** 展开着的是一套时，正看着哪一步；看的是成品自己、换了一条是 null */
+  step: number | null;
   /** 摊开着哪几个合集，后摊开的在后 */
   spread: readonly string[];
   aim: Aim | null;
@@ -34,11 +36,11 @@ export interface PromptView {
   faces: ReadonlyMap<number, { face: Face; q: string }>;
 }
 
-const ANY = { image: null, video: null, text: null } as const;
+const ANY = { image: null, video: null, web: null, text: null } as const;
 /** 什么都不筛 */
 const WIDE = { q: '', starred: false, models: ANY };
 /** 从头看起 */
-const AFRESH = { at: null, open: null, spread: [] };
+const AFRESH = { at: null, open: null, step: null, spread: [] };
 const START: PromptView = { kind: 'image', bin: false, ...WIDE, ...AFRESH, aim: null, fills: new Map(), faces: new Map() };
 
 export interface ViewStore {
@@ -47,7 +49,7 @@ export interface ViewStore {
   set(change: Partial<PromptView>): void;
   /** 去一类；写了 shelf 是去那一组，搜着、筛着的先放开。已经在这一类、没写 shelf 的回最上面。在废纸篓里的先出来 */
   go(kind: PromptKind, shelf?: ShelfKey): void;
-  /** 点工具栏上的「图片」「视频」「文字」：换一类，在不在废纸篓里照旧 */
+  /** 点工具栏上的「图片」「视频」「前端」「文字」：换一类，在不在废纸篓里照旧 */
   turn(kind: PromptKind): void;
   /** 去废纸篓，先看里面的哪一类；已经在里面的回最上面 */
   toBin(kind: PromptKind): void;
@@ -85,7 +87,10 @@ export const narrowed = (view: PromptView, kind = view.kind) => view.q.trim() !=
 export function createView(): ViewStore {
   const store = createStore(START);
   const top: Aim = { shelf: null };
-  const set = (change: Partial<PromptView>) => store.set({ ...store.get(), ...change });
+  const set = (change: Partial<PromptView>) => {
+    const was = store.get(), turned = change.open !== undefined && change.open !== was.open;
+    store.set({ ...was, ...(turned && { step: null }), ...change });
+  };
   const refill = (prompt: number, to: Fills) => {
     const fills = new Map(store.get().fills);
     if (Object.keys(to).length) fills.set(prompt, to);

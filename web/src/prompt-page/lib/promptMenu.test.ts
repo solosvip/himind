@@ -15,7 +15,7 @@ const medium = (role: PromptMedium['role']): PromptMedium => ({
 const prompt = (over: Partial<Prompt> = {}): Prompt => ({
   id: 7, kind: 'image', category: 2, filed: false, title: '窗台上的纸船', line: null, text: '', foreign: false, chinese: null, translation: null, model: null,
   references: 0, slots: [], segments: [], media: [medium('image')], item: 70, source: 'x', author: '', handle: null, url: 'https://example.com/7',
-  published: null, saved: new Date(0), starred: false, heard: null, collection: null, trashed: null, ...over,
+  published: null, saved: new Date(0), starred: false, heard: null, collection: null, steps: [], trashed: null, ...over,
 });
 const RUNS = ['copy', 'face', 'star', 'rename', 'move', 'moveToNew', 'swap', 'origin', 'reveal', 'again', 'remove', 'putBack', 'turn'];
 const runs = () => Object.fromEntries(RUNS.map((name) => [name, vi.fn()])) as unknown as PromptMenuRun & BundleMenuRun;
@@ -79,7 +79,7 @@ test('合集的：展开、收起，去看原收藏，整个重新整理、移�
   expect([called(run.turn), called(run.remove)]).toEqual([1, 0]);
 });
 
-test('移到：这一类的分类挑一个，新建一个，或者归到另外两类：右边写着会进哪个', () => {
+test('移到：这一类的分类挑一个，新建一个，或者归到别的几类：右边写着会进哪个', () => {
   const run = runs(), places = find(of({}, run), '移到').submenu!;
   expect(told(places)).toEqual(['食物', '产品', '其他', '—', '新建分类', '—', '视频提示词→产品', '文字提示词→其他']);
   expect(told(places.filter((one) => (one as Item).checked))).toEqual(['产品']);

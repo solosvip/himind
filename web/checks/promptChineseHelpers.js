@@ -1,4 +1,4 @@
-// 外文提示词看中文的检查用的小工具（promptChinese.sh）：接在墙、视频、改动那三份后面，添到 window.__pp 上（视频那份的 said 和改动那份的重名，改动的放后面）
+// 外文提示词看中文的检查用的小工具（promptChinese.sh）：接在墙、视频、改动那三份后面，添到 window.__pp 上
 Object.assign(window.__pp, (() => {
   const P = window.__pp, S = window.__shell, { box } = P;
   // 正看着的那一条：墙上展开的那块，文字那一类是右边那一栏

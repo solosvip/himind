@@ -137,12 +137,12 @@ project_there='!!document.querySelector(".detail-pane .project-readme .md-body")
 open_prompts='document.querySelector(".sb-nav [data-prompts]").click()'
 prompts_there="$win_ready && !!document.querySelector(\".sb-nav [data-prompts]\")"
 prompts_ready='document.querySelectorAll(".prompt-wall [data-cell] img").length > 2 && [...document.images].every((i) => i.complete)'
-# 视频那面墙：平时；指着第一条的一处，那一刻浮出来（编的视频放不了，画面停在那一格，不会自己往下放）；展开着、停在第十二秒。
+# 视频那面墙：平时；指着第一条，底下写着这几秒在演什么（编的视频放不了，不会自己往下放）；展开着、停在第十二秒。
 # 能放的那段（pages/film-still.webm）从头到尾一个颜色：检查机上拍到的画面偶尔还是跳过去以前的那一帧，每秒颜色不一样的话两边就对不上（待定第 266 张）。
 # 用 ffmpeg 做的（没有真内容）：color 源 0x6fae63，160×90，10 帧一秒，三十秒，-c:v libvpx -g 5 -b:v 20k
 open_films="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=video]').click()"
 films_ready="$prompts_ready && !!document.querySelector('.prompt-films')"
-film_pointed="$films_ready && !!document.querySelector('.prompt-loupe[data-on]')"
+film_pointed="$films_ready && !!document.querySelector('.prompt-loupe[data-on], .prompt-film[data-on] [data-told]')"
 film_open='fetch(new URL("../pages/film-still.webm", location.href)).then((r) => r.blob()).then((b) => {
   window.__fakeShell.prompts.film(URL.createObjectURL(b));
   document.querySelector(".prompt-films [data-face]").click();
@@ -161,6 +161,10 @@ film_open='fetch(new URL("../pages/film-still.webm", location.href)).then((r) =>
 })'
 film_stopped='document.querySelector(".prompt-play-clock")?.textContent === "0:12 / 0:30" && document.querySelector(".prompt-screen").dataset.phase === "ready"
   && document.querySelector(".prompt-unfold video").currentTime === 12 && Math.abs(window.__drawn - 12) < 0.1'
+# 前端那面墙；一套（先画两张图再做片子的）点开，停在第一步那张图上
+open_webs="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=web]')?.click()"
+open_steps="$open_films;;document.querySelector('.prompt-films [data-face]')?.click();;document.querySelector('.prompt-step-go')?.click()"
+all_drawn="!!document.querySelector('.prompt-pane') && [...document.images].every((i) => i.complete)"
 # 文字那一类：空着的、只有几条的、分了组的
 open_texts="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=text]').click()"
 texts_ready='!!document.querySelector(".prompt-read .prompt-text")'
@@ -278,8 +282,10 @@ shot_scenes=(
   "窗口-提示词换图|1440x900|index.html?prompts=60|$prompts_there|$prompt_swap|$swap_ready"
   "窗口-提示词废纸篓|1440x900|index.html?prompts=60|$prompts_there|$open_prompts;;$open_bin|$bin_ready"
   "窗口-提示词视频|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films|$films_ready"
-  "窗口-提示词视频指着|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films;;mouse 700,240;;mouse 703,240|$film_pointed"
+  "窗口-提示词视频指着|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films;;mouse 500,180;;mouse 503,180|$film_pointed"
   "窗口-提示词视频展开|1440x900|index.html?prompts=0&films=14|$prompts_there|$open_films;;$film_open|$film_stopped"
+  "窗口-提示词前端|1440x900|index.html?prompts=0&webs=4|$prompts_there|$open_webs|$all_drawn"
+  "窗口-提示词一套|1440x900|index.html?prompts=0&steps=1|$prompts_there|$open_steps|$all_drawn"
   "窗口-提示词文字空着|1440x900|index.html?prompts=0|$prompts_there|$open_texts|!!document.querySelector(\".prompt-blank-desk\")"
   "窗口-提示词文字几条|1440x900|index.html?prompts=0&texts=7|$prompts_there|$open_texts|$texts_ready"
   "窗口-提示词文字|1440x900|index.html?prompts=0&texts=30|$prompts_there|$open_texts|$texts_ready"

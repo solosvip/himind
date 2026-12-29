@@ -59,10 +59,12 @@ enum PromptBeats {
     private static func seconds(_ clock: Substring) -> Double { clock.split(separator: ":").reduce(0) { $0 * 60 + (Double($1) ?? 0) } }
 
     /// 每一段的字到哪为止：到下一段的头上（它前面的列表记号不算）；最后一段到空一行为止，后面常常是整条都管的要求。
-    /// 「0-3s」自己占一行、隔一行才写内容的，带上内容
+    /// 「0-3s」自己占一行、隔一行才写内容的，带上内容。两段中间夹着一大篇说明的（几段片子接着写，后一段另有开场白），前一段也只到空一行
     static func ends(_ starts: [Int], in text: [Unicode.Scalar]) -> [Int] {
-        starts.enumerated().map { index, start in
-            var end = index + 1 < starts.count ? starts[index + 1] : tail(text, after: start)
+        let gaps = zip(starts, starts.dropFirst()).map { $1 - $0 }.sorted(), long = max(500, 3 * (gaps.isEmpty ? 0 : gaps[gaps.count / 2]))
+        return starts.enumerated().map { index, start in
+            let next = index + 1 < starts.count ? starts[index + 1] : nil
+            var end = next.map { $0 - start > long ? min($0, tail(text, after: start)) : $0 } ?? tail(text, after: start)
             while end > start + 1 {
                 if text[end - 1].properties.isWhitespace {
                     end -= 1

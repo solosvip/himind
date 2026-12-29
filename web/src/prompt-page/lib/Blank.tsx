@@ -1,15 +1,15 @@
 // 一条都没有的时候：画成这面墙还空着的样子，位置和以后一样；上面一句说怎么才会有。存进第一条，它就落在第一格。
 import type { PromptKind } from '../../bridge';
 import { blankText } from './blankText';
-import { scaleOf } from './filmRows';
+import { gridRows } from './gridRows';
 import { pictureRows, type Tier } from './pictureRows';
-import { filmSpace, px } from './sizes';
+import { gridSpace, px } from './sizes';
 import './blank.css';
 
 /** 空画框的宽高比：照平时存下来的图常见的那几种 */
 const FRAMES = [1, 2 / 3, 16 / 9, 3 / 2, 3 / 4, 16 / 9, 1, 3 / 2, 2 / 3, 16 / 9, 4 / 5, 3 / 2];
-/** 胶片：每条剪成几段、各多长；一行三十秒的、更短的各画三条 */
-const STRIPS = [[[1, 1, 1, 1, 1, 1], [2, 1, 3], [1, 2, 1, 2]], [[1, 1, 1], [1, 2], [2, 1]]];
+/** 视频、前端：空着几格 */
+const CELLS = 12;
 /** 左边一列题目，和右边一行行字，各多宽 */
 const NAMES = [52, 66, 44, 60, 50, 40, 56, 48], WORDS = [98, 94, 100, 96, 60];
 
@@ -21,7 +21,7 @@ export function Blank({ kind, width, tier, manual }: { kind: PromptKind; width: 
       <h2>{title}</h2>
       <p>{note}</p>
       <div className="prompt-blank-wall" aria-hidden="true">
-        {kind === 'image' ? <Frames width={width} tier={tier} /> : kind === 'video' ? <Strips width={width} /> : <Reading />}
+        {kind === 'image' ? <Frames width={width} tier={tier} /> : kind === 'text' ? <Reading /> : <Cells width={width} />}
       </div>
     </section>
   );
@@ -36,11 +36,11 @@ function Frames({ width, tier }: { width: number; tier: Tier }) {
   ));
 }
 
-function Strips({ width }: { width: number }) {
-  const { row, high } = scaleOf(width, filmSpace());
-  return STRIPS[row === 30 ? 0 : 1]!.map((cuts, at) => (
-    <div key={at} className="prompt-blank-strip" style={{ height: high }}>
-      {cuts.map((part, index) => <i key={index} style={{ flex: `${part} 0 0` }} />)}
+function Cells({ width }: { width: number }) {
+  const space = gridSpace();
+  return gridRows(CELLS, width, space).map(({ height, boxes }, row) => (
+    <div key={row} className="prompt-blank-row" style={{ height, marginBottom: px('--prompt-film-row') }}>
+      {boxes.map(({ x, w, h }) => <i key={x} style={{ left: x, top: 0, width: w, height: h - space.foot }} />)}
     </div>
   ));
 }

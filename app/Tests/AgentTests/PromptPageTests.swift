@@ -48,7 +48,7 @@ import UniformTypeIdentifiers
         let boat = try #require(all.prompts.last)
         #expect(try await Self.reply(agent, "?ids=\(boat.id),999").prompts == [boat], "没有了的不在里面")
         let none = try await Self.reply(agent, "?ids=")
-        #expect(none.prompts.isEmpty && none.categories == all.categories && none.categories.count == 25)
+        #expect(none.prompts.isEmpty && none.categories == all.categories && none.categories.count == 31)
         #expect(try await agent.get(PromptAPI.prompts + "?ids=纸船".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!).status == 400)
 
         let said = try await Self.said(agent) { try await G.use(agent, nil) }

@@ -44,7 +44,7 @@ export function openTray(at: WallMotion, plan: WallPlan, tray: WallTray, { tray:
   el.toggleAttribute('data-flying', fliers.length > 0);
   for (const { cell, part, a } of fliers) {
     flight(part, a, false, how);
-    // 画面以外的（胶片底下的名字）淡进来
+    // 画面以外的（格子底下的名字）淡进来
     if (part !== cell) for (const one of part.parentElement!.children) if (one !== part) fade(one, 1, 120);
   }
   at.run((e) => {

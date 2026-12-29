@@ -7,7 +7,7 @@ import Shared
 struct PromptQuery: Sendable, Equatable {
     /// 每个都要有；「提示词」这几个字自己不算，每条都是。汉字挨着英文、数字的拆开：原文里空不空格都对得上
     let words: [String]
-    /// 写明了「图片提示词」这样的，只要这几类；没写是空的，三类都要
+    /// 写明了「图片提示词」这样的，只要这几类；没写是空的，几类都要
     let kinds: [PromptAPI.Kind]
     /// 说了是在找提示词
     let asks: Bool
@@ -18,7 +18,7 @@ struct PromptQuery: Sendable, Equatable {
 
     init(_ query: String, source: String? = nil, from: Int64? = nil, to: Int64? = nil) {
         let low = ItemSearch.asciiLower(query)
-        let rest = low.replacing(/的?(?:图片|视频|文字)?提示词|\b(?:(?:image|video|text)\s+)?prompts?\b/, with: " ")
+        let rest = low.replacing(/的?(?:图片|视频|前端|文字)?提示词|\b(?:(?:image|video|web|text)\s+)?prompts?\b/, with: " ")
         words = ItemSearch.words(ChineseText.spaced(rest)).map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }
         kinds = PromptAPI.Kind.allCases.filter { low.contains($0.name + "提示词") || low.contains($0.rawValue + " prompt") }
         asks = rest != low
@@ -63,13 +63,14 @@ extension Library {
         return .init(hits: hits, exact: exact.count)
     }
 
-    /// 读一条。item 是它那条收藏的编号，收藏读不到了（删了、在废纸篓里）是 nil
-    func promptForReader(_ id: Int64) throws -> (hit: PromptHits.Hit, item: String?) {
+    /// 读一条。item 是它那条收藏的编号，收藏读不到了（删了、在废纸篓里）是 nil；steps 是要先做的那几条里读得到的
+    func promptForReader(_ id: Int64) throws -> (hit: PromptHits.Hit, item: String?, steps: [(id: Int64, title: String)]) {
         guard try database.prompts.isOpen(id), let one = try database.prompts.list(only: [id]).first else {
             throw Rejection(status: 404, message: "找不到这条提示词，可能已被删除")
         }
         let category = try database.prompts.categories().first { $0.id == one.category }?.name ?? ""
-        return (.init(prompt: one, category: category), try one.item.flatMap(database.prompts.readableItem))
+        let steps = try (one.steps ?? []).filter(database.prompts.isOpen), titles = try database.prompts.titles(steps)
+        return (.init(prompt: one, category: category), try one.item.flatMap(database.prompts.readableItem), zip(steps, titles).map { ($0, $1) })
     }
 }
 

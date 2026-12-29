@@ -2,14 +2,15 @@ import Foundation
 
 // 一条收藏给了很多条的，在页上收成一格「合集」（提示词第 07 张）。整理完那一刻定：以后删掉几条、换了分类，剩下的还在一起；重新整理时再定一回。
 extension PromptRecords {
-    /// 同一类有几条以上收成一个；废纸篓里的一起数
+    /// 同一类有几条以上收成一个；废纸篓里的一起数，收在一套里的前几步不数
     static let crowd = 10
 
     /// 这条收藏里够多的那一类记下合集叫什么，不够的不记
     func bundle(_ item: Int64, author: String) throws {
         try database.execute("""
             UPDATE prompts SET collection =
-              CASE WHEN (SELECT COUNT(*) FROM prompts AS same WHERE same.item_id = prompts.item_id AND same.kind = prompts.kind) >= ?1 THEN ?2 END
+              CASE WHEN (SELECT COUNT(*) FROM prompts AS same WHERE same.item_id = prompts.item_id AND same.kind = prompts.kind
+                AND NOT EXISTS (SELECT 1 FROM prompt_steps WHERE step_id = same.id)) >= ?1 THEN ?2 END
             WHERE item_id = ?3
             """, [.integer(Int64(Self.crowd)), .text(try headline(of: item) ?? "\(author) 的提示词"), .integer(item)])
     }

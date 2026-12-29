@@ -4,7 +4,9 @@
 // 展开着哪条、摊开着哪几个合集、可替换的地方填了什么都在 promptView 里：离开这一页再回来还在。
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
 import type { Prompt } from '../../bridge';
-import { bundleOf, fillIn, fillsIn, narrowed, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey } from '../../prompts';
+import {
+  bundleOf, fillIn, fillsIn, inFace, inView, narrowed, stepsOf, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey,
+} from '../../prompts';
 import type { BundleCellProps } from './bundleCells';
 import { bundleKey, comingKey, groupsOf, keyOf, type Entry } from './entries';
 import type { Box } from './mosaic';
@@ -12,6 +14,7 @@ import type { Tier } from './pictureRows';
 import { px } from './sizes';
 import { TrayTop } from './TrayTop';
 import type { UnfoldProps } from './Unfold';
+import { UnfoldSteps } from './UnfoldSteps';
 import type { PromptActs } from './usePromptActs';
 import { useTidy } from './useTidy';
 import { Wall, type CellState, type PanelState, type WallHandle } from './Wall';
@@ -60,6 +63,8 @@ export interface KindWallProps {
 /** 画一格要的 */
 export interface CellProps extends CellState {
   prompt: Prompt;
+  /** 做它以前要先做的几步；自己就能用的是空的 */
+  steps: readonly Prompt[];
   /** 出自哪个合集：没收着、一条条露着的时候（搜着、筛着，废纸篓里）才写 */
   home: string | null;
   width: number;
@@ -178,23 +183,29 @@ export function KindWall(all: KindWallProps & KindLook) {
     },
   }), []);
 
-  const loose = view.bin || narrowed(view);
+  const loose = view.bin || narrowed(view), existing = inView(prompts.state, view);
   const cell = (key: string, state: CellState) => {
     const { prompt, bundle, coming: one, spread } = entries.get(key)!, { box } = plan.byKey.get(key)!;
     if (bundle) return renderBundle({ bundle, spread: spread !== undefined, width: box.w, height: box.h, onTurn: turn });
     if (!prompt) return one && renderComing(one, box);
     const home = loose && bundleOf(prompt) !== null ? prompt.collection : null;
     const fills = fillsIn(prompt, view.fills.get(prompt.id));
-    return renderCell({ ...state, prompt, home, width: box.w, height: box.h, terms, fills, onOpen, onCopy: acts.onCopy });
+    return renderCell({ ...state, prompt, steps: stepsOf(existing, prompt.id), home, width: box.w, height: box.h, terms, fills, onOpen, onCopy: acts.onCopy });
   };
   const panel = ({ key, face }: OpenPanel, state: PanelState) => {
     const prompt = entries.get(key)?.prompt;
     if (!prompt) return null;
-    return renderPanel({
+    const steps = stepsOf(existing, prompt.id).map((one) => inFace(one, view));
+    const props: UnfoldProps = {
       ...acts, prompt, face, width, state, terms, view: high, copyRef: copyNow, fills: fillsIn(prompt, view.fills.get(prompt.id)),
       onHome: loose && !view.bin ? acts.onHome : null,
       onFill: (one, raw, to) => fillIn(store, one, raw, to), onUnfill: (one) => store.unfill(one.id), onClose: () => store.set({ open: null }),
-    });
+    };
+    if (!steps.length) return renderPanel(props);
+    return (
+      <UnfoldSteps {...props} steps={steps} at={view.step} onStep={(step) => store.set({ step })}
+        fillsOf={(one) => fillsIn(one, view.fills.get(one.id))} render={renderPanel} />
+    );
   };
   const tray = (key: string) => {
     const bundle = entries.get(key)?.bundle;

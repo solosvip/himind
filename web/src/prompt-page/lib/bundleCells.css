@@ -72,26 +72,22 @@
 .prompt-set-words .icon { align-self: center; margin-left: auto; color: var(--c-icon); }
 .prompt-set:hover .prompt-set-words .icon { color: var(--c-text); }
 
-/* 视频那面墙上的：两行小画面，底下和别的胶片一样一行名字 */
+/* 视频、前端那两面墙上的：九小格画面，外面一圈和别的格子一样圆，底下两行字 */
 .prompt-film-set {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   width: 100%;
   padding: 0;
   border: 0;
-  border-radius: var(--r-row);
+  border-radius: var(--r-row) var(--r-row) 0 0;
   background: none;
   text-align: left;
   cursor: default;
 }
-.prompt-film-set > .prompt-mini { border-radius: var(--r-xs); }
-.prompt-film-set > .prompt-mini > .picture { border-radius: inherit; }
-.prompt-film-set > .prompt-film-foot { position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; }
-/* 地方不够先短名字：几条要看得见 */
-.prompt-film-set > .prompt-film-foot > b { min-width: 0; }
-.prompt-film-count { flex: 1 0 auto; font: var(--type-caption); color: var(--c-text-2); }
-.prompt-film-set > .prompt-film-foot > .icon { flex: none; color: var(--c-icon); }
-.prompt-film-set:hover > .prompt-film-foot > .icon { color: var(--c-text); }
+.prompt-film-set > .prompt-film-foot { position: absolute; right: 0; bottom: 0; left: 0; }
+.prompt-film-set > .prompt-film-foot .icon { flex: none; color: var(--c-icon); }
+.prompt-film-set:hover > .prompt-film-foot .icon { color: var(--c-text); }
 
 /* 右键点着的 */
 .prompt-set[data-context]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--sh-context); pointer-events: none; }

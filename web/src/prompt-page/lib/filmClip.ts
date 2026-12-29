@@ -1,6 +1,7 @@
 // 一条视频提示词的片子：有哪几段、墙上用哪一段、多长、剪成几截。
 // 一段视频后面紧跟着的封面是它的；单独一张封面，是平台没给片子的一段。
 import type { Prompt, PromptMedium } from '../../bridge';
+import { clockText } from '../../shared';
 import { cutsOf, type Cut } from './filmCuts';
 
 export interface Clip {
@@ -26,17 +27,16 @@ export interface Film {
   clips: readonly Clip[];
   /** 墙上用第几段：在电脑上的头一段；一段都没有的是 -1 */
   main: number;
-  /** 一格格画面都有的才摊成胶片；没有的，封面后面接着字 */
-  strip: boolean;
   /** 多长：墙上那一段的，没有视频的照字里写到第几秒；说不准的是 null */
   seconds: number | null;
-  /** 墙上摆多少秒宽 */
-  lay: number;
 }
 
-/** 最短也摆这么宽：再短放不下名字；说不准多长的摆这么宽 */
-const SHORTEST = 5, UNKNOWN = 15;
+/** 说不准多长的当它这么长 */
+const UNKNOWN = 15;
 const SHAPE = { width: 16, height: 9 };
+
+/** 多长写成字：一分钟以上的写几分几秒 */
+export const longText = (seconds: number): string => (seconds < 60 ? `${Math.max(1, Math.round(seconds))} 秒` : clockText(Math.round(seconds)));
 
 type Filmed = Pick<Prompt, 'media' | 'segments'>;
 
@@ -72,7 +72,7 @@ export function filmOf(prompt: Filmed): Film {
   const clips = clipsOf(prompt), tests: ((one: Clip) => boolean)[] = [(one) => one.frames.length > 0, (one) => one.here, (one) => one.src !== null, () => true];
   const main = tests.reduce((at, test) => (at >= 0 ? at : clips.findIndex(test)), -1), clip = clips[main];
   const seconds = clip ? clip.seconds : (prompt.segments.at(-1)?.end ?? null);
-  const film = { clips, main, strip: !!clip?.frames.length, seconds, lay: Math.max(SHORTEST, seconds ?? UNKNOWN) };
+  const film = { clips, main, seconds };
   films.set(prompt, film);
   return film;
 }

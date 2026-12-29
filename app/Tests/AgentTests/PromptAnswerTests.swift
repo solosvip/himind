@@ -9,7 +9,8 @@ import Testing
     typealias Pick = PromptModel.Pick
 
     static let categories: [PromptAsk.Category] = [
-        .init(kind: .image, name: "插画", note: nil), .init(kind: .video, name: "剧情", note: nil), .init(kind: .text, name: "写作", note: nil),
+        .init(kind: .image, name: "插画", note: nil), .init(kind: .video, name: "剧情", note: nil), .init(kind: .web, name: "三维", note: nil),
+        .init(kind: .text, name: "写作", note: nil),
     ]
     static let film = """
         0-3s: A tiny boat drifts past the [desk lamp].
@@ -120,6 +121,52 @@ import Testing
         #expect(words.line == "替你画一只纸船。" && words.title.hasPrefix("一只纸船停在窗台上") && words.segments.isEmpty, "\(words)")
     }
 
+    @Test("前端的：那句说明短一些，长了、没写的说一声；时间段只有视频要") func web() throws {
+        let words = "用 Three.js 做一座能拖着转的灯塔\n0-3s: 灯亮\n3-8s: 灯灭", text = try Self.text(words)
+        func read(_ line: String) throws -> (one: PromptFinding, troubles: [String]) {
+            let answer = try Self.read([Pick(words, kind: "web", category: "三维", title: "夜空灯塔", more: ["line": .string(line)])], of: text)
+            return (try #require(answer.found.first), answer.troubles)
+        }
+        let good = try read("能拖着转、滚轮缩放的夜空灯塔")
+        #expect(good.one.kind == .web && good.one.category == "三维" && good.one.segments.isEmpty && good.troubles.isEmpty, "\(good.troubles)")
+        #expect(good.one.line == "能拖着转、滚轮缩放的夜空灯塔。")
+        #expect(try read(String(repeating: "长", count: 25)).troubles == ["第 1 条「夜空灯塔」：line 有 25 个字，最多 24 个"])
+        #expect(try read("").troubles == ["第 1 条「夜空灯塔」：没写 line"])
+    }
+
+    @Test("每一段在演什么：一段对一段，多一段少一段的照第几秒起对，两头的标点去掉；没写、太长、一段都没标的再问一回") func lines() throws {
+        let words = "0-3s: 纸船出港\n3-6s: 遇见纸鲸\n6-9s: 靠岸", text = try Self.text(words)
+        func told(_ list: [(Double, Double, String, String?)]) throws -> (lines: [String?], troubles: [String]) {
+            let segments = JSONValue.array(list.map { from, to, start, line in
+                var one: [String: JSONValue] = ["from": .double(from), "to": .double(to), "start": .string(start)]
+                one["line"] = line.map(JSONValue.string)
+                return .object(one)
+            })
+            let answer = try Self.read([Pick(words, kind: "video", category: "剧情", title: "纸船", more: ["segments": segments])], of: text)
+            return (try #require(answer.found.first).segments.map(\.line), answer.troubles)
+        }
+        let all = try told([(0, 3, "0-3s: 纸船", "纸船漂出港口。"), (3, 6, "3-6s: 遇见", "遇见 1头纸鲸"), (6, 9, "6-9s: 靠岸", "纸船靠岸")])
+        #expect(all.lines == ["纸船漂出港口", "遇见 1 头纸鲸", "纸船靠岸"] && all.troubles.isEmpty, "\(all)")
+        // 有一段抄错了，时间段照字里的来；它写的那几句照第几秒起对上
+        let fewer = try told([(0, 3, "没有的字", "纸船漂出港口"), (6, 9, "6-9s: 靠岸", "纸船靠岸")])
+        #expect(fewer.lines == ["纸船漂出港口", nil, "纸船靠岸"] && fewer.troubles.isEmpty, "\(fewer)")
+        let bare = try told([(0, 3, "0-3s: 纸船", "纸船漂出港口"), (3, 6, "3-6s: 遇见", nil), (6, 9, "6-9s: 靠岸", String(repeating: "长", count: 21))])
+        #expect(bare.lines[1] == nil && bare.troubles.count == 2 && bare.troubles[0].hasSuffix("segments 里有 1 段没写 line"), "\(bare)")
+        let none = try told([])
+        #expect(none.lines == [nil, nil, nil] && none.troubles == ["第 1 条「纸船」：圈出来的字里分了 3 段，segments 是空的，每段都要写上"], "\(none)")
+    }
+
+    @Test("先用哪几条画图：说的是第几条，换成那条在哪；没圈准的、说成自己的不算") func uses() throws {
+        let text = try Self.text()
+        let answer = try Self.read([
+            Pick("一只纸船漂在木桌上，水彩，[颜色]色调"), Pick("今天的三条", more: ["parts": .array([Model.mark(99, "没有的字", 99, "没有的字")])]),
+            Pick("一只纸船停在窗台上，水彩，暖色调"), Pick(Self.film, kind: "video", category: "剧情", more: ["uses": Model.numbers(3, 2, 1, 4, 9)]),
+        ], of: text)
+        #expect(answer.found.count == 3 && answer.missed == 1)
+        #expect(answer.found.map { $0.uses?.count ?? 0 } == [0, 0, 2])
+        #expect(PromptFinding.steps(answer.found) == [[], [], [1, 0]], "照它说的先后")
+    }
+
     @Test("题目、那句说明里汉字和字母、数字之间空一格；本来就空着的、隔着标点的不动，圈出来的字一个不改") func spaced() throws {
         let words = "帮我把README翻成3种文字", text = try Self.text(words)
         let one = try #require(try Self.read([
@@ -158,7 +205,7 @@ import Testing
         let text = try Self.text()
         let messages = PromptAsk.messages(text, 0..<2, head: "来源：X\n作者：编的", categories: Self.categories, complaints: ["第 1 条：没写 title"])
         #expect(messages.count == 3 && messages[0].role == "system" && messages[0].content.contains("\"parts\""))
-        #expect(messages[1].content.hasPrefix("来源：X\n作者：编的\n\n# 分类\nimage：插画\nvideo：剧情\ntext：写作\n\n# 原文（太长，先给前面一块"))
+        #expect(messages[1].content.hasPrefix("来源：X\n作者：编的\n\n# 分类\nimage：插画\nvideo：剧情\nweb：三维\ntext：写作\n\n# 原文（太长，先给前面一块"))
         #expect(messages[1].content.contains("1｜今天的三条") && !messages[1].content.contains("窗台"))
         #expect(messages[2].content.contains("- 第 1 条：没写 title"))
         let whole = PromptAsk.messages(text, text.rows.indices, head: "", categories: Self.categories)

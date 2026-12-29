@@ -8,12 +8,12 @@ const slotsIn = (text: string) => [...text.matchAll(/\[[^\]]+\]/g)].map((one) =>
 const TEXT = 'A [SHADE] lamp in [CITY], [CITY] again, [TINT] light', ZH = '[城市]里一盏[颜色]的灯，又是[城市]，[颜色]的光';
 /** 中文里的四处依次是原文的第几处：先后不一样，两种颜色译成了一样的 */
 const OF = [1, 0, 2, 3];
-const segment = (at: number) => ({ start: at, end: at + 1, at, length: 1 });
+const segment = (at: number) => ({ start: at, end: at + 1, at, length: 1, line: null });
 const made = (over: Partial<Prompt> = {}): Prompt => ({
   id: 7, kind: 'image', category: 1, filed: false, title: '巷子里的夜', line: null, text: TEXT, foreign: true,
   chinese: { text: ZH, slots: slotsIn(ZH).map((one, n) => ({ ...one, of: OF[n]! })), segments: [] }, translation: null, model: null,
   references: 0, slots: slotsIn(TEXT), segments: [], media: [], item: 7, source: 'x', author: '', handle: null, url: '', published: null,
-  saved: new Date(0), starred: false, heard: null, collection: null, trashed: null, ...over,
+  saved: new Date(0), starred: false, heard: null, collection: null, steps: [], trashed: null, ...over,
 });
 
 test('中文的那份只换了字，一直是同一份（防：每问一回都是新的，墙上那一格跟着重画）', () => {

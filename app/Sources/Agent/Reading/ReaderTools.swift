@@ -98,7 +98,7 @@ struct ReaderTools: Sendable {
             text = ReaderPages.entry(try gate.entry(whole), review.map(gate.review), timeZone: library.timeZone)
         } else if id.hasPrefix("p"), let number = Int64(id.dropFirst()) {
             let one = try await library.promptForReader(number)
-            text = ReaderPages.prompt(one.hit, item: one.item, timeZone: library.timeZone)
+            text = ReaderPages.prompt(one.hit, item: one.item, steps: one.steps, timeZone: library.timeZone)
         } else {
             throw Rejection.badRequest("不认识这个编号，要照 search 列出来的写")
         }

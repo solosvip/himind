@@ -25,6 +25,8 @@ struct PromptFinding: Codable, Sendable, Equatable {
     var segments: [PromptAPI.Segment] = []
     /// 照它做出来的图、视频，和喂给 AI 的参考图：都是号
     var images: [Int] = [], videos: [Int] = [], inputs: [Int] = []
+    /// 喂给它的参考图是前面哪几条做出来的：记那几条的第一个字在哪，几回问的合起来也认得
+    var uses: [PromptText.Spot]?
     var origin = PromptText.Origin.written
     /// 圈在引用、转发的那条里的：那条是谁写的
     var quoted: String?

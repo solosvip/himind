@@ -92,14 +92,14 @@ window.__pp = (() => {
   const go = () => S.$('.sb-nav [data-prompts]').click();
   const kind = (which) => S.$(`.prompt-kinds [data-kind="${which}"]`).click();
   const words = () => S.$$('.prompt-kinds > button').map((one) => one.textContent).join(' ');
-  // 工具栏从左到右：三个字、右边的几颗，都画得出来、谁也不压着谁，两头不出这一栏
+  // 工具栏从左到右：四个字、右边的几颗，都画得出来、谁也不压着谁，两头不出这一栏
   const barFits = () => {
     const pane = box(S.$('.prompt-pane')), all = S.$$('.prompt-kinds > button, .prompt-pane .tb-right > *').map(box);
     const wrong = all.findIndex((one, n) => one.w < 20 || one.x < (n ? all[n - 1].right : pane.x) - 0.5 || one.right > pane.right);
     return wrong < 0 || JSON.stringify([wrong, all.map((one) => [one.x, one.right].map(Math.round)), pane.right]);
   };
   const shelves = () => S.$$('.prompt-shelf').map((one) => one.textContent);
-  // 侧栏列着的三类和分组，最底下的废纸篓不算
+  // 侧栏列着的四类和分组，最底下的废纸篓不算
   const rail = () => S.$$('.sb-scope [data-prompt-scope]:not([data-prompt-scope="trash"])')
     .filter((one) => !one.closest('[inert]')).map((one) => one.dataset.promptScope);
   const row = (scope) => S.$(`.sb-scope [data-prompt-scope="${scope}"]`);
@@ -131,7 +131,7 @@ window.__pp = (() => {
   const title = () => inside('h2')?.textContent;
   const act = (label) => [...panel().querySelectorAll('button')].find((one) => one.textContent.startsWith(label) || one.getAttribute('aria-label') === label);
   const slots = () => [...panel().querySelectorAll('.prompt-slot')].map((one) => one.textContent).join();
-  // 开在那一排的正下面，底下的都让开了，没有压着谁。gap：一排和一排之间多宽（图片 8，视频 32）
+  // 开在那一排的正下面，底下的都让开了，没有压着谁。gap：一排和一排之间多宽（图片 8，视频 28）
   const parted = (gap = GAP) => {
     if (!panel() || S.$('.prompt-unfold[data-gone]')) return '还没展开好';
     const p = box(panel()), pushed = (one) => 'belowA' in one.dataset || 'belowB' in one.dataset;

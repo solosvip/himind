@@ -20,18 +20,16 @@ export function Coming({ one }: { one: ComingItem }) {
   );
 }
 
-/** 视频那面墙：一条胶片，封面在头一格，后面空着 */
+/** 视频、前端那两面墙：和别的格子一样大，封面铺满 */
 export function ComingFilm({ one, high }: { one: ComingItem; high: number }) {
-  const { cover } = one, wide = cover && Math.round(high * Math.min(16 / 9, cover.width / cover.height));
   return (
     <div className="prompt-film" data-coming="">
-      <span className="prompt-strip" style={{ height: high }}>
-        <span className="prompt-cut" style={{ left: 0, width: '100%' }}>
-          {cover && <span className="prompt-cut-front" style={{ width: wide! }}><Picture src={cover.src} edge={false} /></span>}
-        </span>
+      <span className="prompt-shot" style={{ height: high }}>
+        {one.cover?.src && <span className="prompt-pane"><Picture src={one.cover.src} edge={false} /></span>}
       </span>
       <span className="prompt-film-foot">
-        <b title={one.problem ?? undefined}>{saidOf(one)}</b>
+        <span><b title={one.problem ?? undefined}>{saidOf(one)}</b></span>
+        <span />
       </span>
     </div>
   );

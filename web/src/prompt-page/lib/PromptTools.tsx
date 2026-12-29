@@ -1,5 +1,5 @@
-// 工具栏右边：只看标星、只看哪个模型的、搜索。三类一起搜，模型各类各挑各的。用不上的不出来：一条都没有时没有标星和模型，
-// 都没写明模型的没有模型那颗，三类全空时搜索也没有。在废纸篓里只有搜索，搜的是里面的。
+// 工具栏右边：只看标星、只看哪个模型的、搜索。几类一起搜，模型各类各挑各的。用不上的不出来：一条都没有时没有标星和模型，
+// 都没写明模型的没有模型那颗，几类全空时搜索也没有。在废纸篓里只有搜索，搜的是里面的。
 import { useEffect, useRef, useState } from 'react';
 import type { WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
@@ -34,6 +34,7 @@ export function PromptTools({ shell }: { shell: WindowShell }) {
         <Capsule className="prompt-model">
           <CapButton label={`${KIND_NAMES[kind]}提示词的模型`} aria-haspopup="menu" data-on={model !== null || undefined}
             onClick={(event) => menu(event.currentTarget)}>
+            <Icon name="filter" />
             <span>{model ?? ALL}</span>
             <Icon name="chevronD" size="sm" />
           </CapButton>

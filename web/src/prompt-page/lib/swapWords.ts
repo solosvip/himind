@@ -5,7 +5,7 @@ import { shotsOf } from './pictureRows';
 
 /** 照墙上现在露着的说：是图、是视频，还是空着 */
 export function swapName(prompt: Prompt): string {
-  if (prompt.kind !== 'video') return shotsOf(prompt).length ? '更换图片' : '添加图片';
+  if (prompt.kind !== 'video' && prompt.kind !== 'web') return shotsOf(prompt).length ? '更换图片' : '添加图片';
   if (!filmOf(prompt).clips.length) return '添加图片或视频';
   return prompt.media.some((one) => one.role === 'video' || one.role === 'cover') ? '更换视频' : '更换图片';
 }
@@ -31,8 +31,8 @@ export const markOf = ({ url, tile, film }: PictureChoice, choices: readonly Pic
 
 /** 最底下那一句：还有几张没下载、原文里没有；没什么要说的是 null */
 export function swapNote({ choices: { length }, missing }: PromptPictures, kind: PromptKind): string | null {
-  const what = kind === 'video' ? '图片和视频' : '图片';
+  const films = kind === 'video' || kind === 'web', what = films ? '图片和视频' : '图片';
   if (!length) return missing ? `原文中的${what}未下载` : `原文中没有${what}`;
-  if (missing) return kind === 'video' ? `另有 ${missing} 个文件未下载` : `另有 ${missing} 张未下载`;
-  return length > 1 ? null : `原文中只有这一${kind === 'video' ? '个' : '张'}`;
+  if (missing) return films ? `另有 ${missing} 个文件未下载` : `另有 ${missing} 张未下载`;
+  return length > 1 ? null : `原文中只有这一${films ? '个' : '张'}`;
 }

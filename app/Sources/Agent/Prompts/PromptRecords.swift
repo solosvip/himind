@@ -97,7 +97,7 @@ struct PromptRecords {
 
     /// 新圈的在前；写了 only 只要那几条。在废纸篓里的提示词也给，写着什么时候放进去的；收藏在废纸篓里的照样在：提示词自己一份
     func list(only ids: [Int64]? = nil) throws -> [PromptAPI.Prompt] {
-        let pictures = try mediaByPrompt(ids)
+        let pictures = try mediaByPrompt(ids), steps = try steps(ids)
         return try database.rows("""
             SELECT id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, source, author, handle, url,
               published_at, made_at, starred_at IS NOT NULL, trashed_at, edited, collection, chinese
@@ -116,7 +116,7 @@ struct PromptRecords {
                 item: row[13].integer, source: row[14].text ?? "", author: row[15].text ?? "", handle: row[16].text, url: row[17].text ?? "",
                 published: row[18].text.flatMap(CoreDatabase.date(from:)), saved: made, starred: row[20].integer == 1,
                 heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder, collection: row[23].text,
-                trashed: row[21].text.flatMap(CoreDatabase.date(from:)))
+                steps: steps[id], trashed: row[21].text.flatMap(CoreDatabase.date(from:)))
         }
     }
 
@@ -216,7 +216,9 @@ struct PromptRecords {
     private func chinese(kept row: Row, for one: PromptFinding) throws -> PromptAPI.Chinese? {
         guard row.text == one.text, let had = try database.rows("SELECT chinese, slots, segments FROM prompts WHERE id = ?", [.integer(row.id)]).first,
               let chinese = Self.chinese(had[0]) else { return nil }
-        let same = Self.decoded(had[1]) == one.slots && Self.decoded(had[2]) == one.segments
+        // 哪一段在演什么不管：中文那份只要位置对得上
+        func places(_ segments: [PromptAPI.Segment]) -> [[Double]] { segments.map { [$0.start, $0.end, Double($0.at), Double($0.length)] } }
+        let same = Self.decoded(had[1]) == one.slots && places(Self.decoded(had[2])) == places(one.segments)
         return same ? chinese : .init(written: chinese.text, slots: one.slots, segments: one.segments)
     }
 

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { cutsOf } from './filmCuts';
 
 const cut = (seconds: number, ...list: (readonly [number, number])[]) =>
-  cutsOf(seconds, list.map(([start, end]) => ({ start, end, at: 0, length: 1 })));
+  cutsOf(seconds, list.map(([start, end]) => ({ start, end, at: 0, length: 1, line: null })));
 const edges = (...asked: Parameters<typeof cut>) => cut(...asked).map(({ from, to }) => [from, to]);
 
 test('和后台截画面剪在同一处（后台 PromptFilmTests 的 spans 也是这几组数；防：这一截里摆着隔壁那截的画面）', () => {

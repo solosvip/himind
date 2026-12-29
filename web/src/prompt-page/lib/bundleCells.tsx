@@ -1,6 +1,6 @@
 // 墙上的合集（提示词第 07 张）：一条收藏里给了很多条提示词的，收成一格，点它在那一排下面摊开，再点收起。
 // 图片的是一小张印样：每一小格是一条的画面，右下两格写名字、几条（格子小的时候最下面一整行都写字）。
-// 视频的占十五秒宽，两行小画面，底下照旧一行名字。
+// 视频、前端的和别的格子一样大：九小格画面，每格也是 16:9，底下照旧两行字。
 // 小格子里有画面的在前，同一张画面只放一回；没有画面的写题目。摊开的时候画面飞到自己的位置上去（data-mini 写着去哪一格），这里只剩空格子。
 import { Fragment, memo, useMemo, type MouseEvent, type ReactNode } from 'react';
 import type { Prompt } from '../../bridge';
@@ -12,7 +12,7 @@ import { keyOf } from './entries';
 import { filmOf } from './filmClip';
 import { leadLines } from './leadLines';
 import { shotsOf } from './pictureRows';
-import { filmSpace, px } from './sizes';
+import { px } from './sizes';
 import './filmCell.css';
 import './bundleCells.css';
 
@@ -73,8 +73,10 @@ function BundleButton({ bundle: { key, name, prompts }, spread, onTurn, classNam
 }
 
 const PICTURES = { columns: 4, lines: 3 };
-/** 图片的比这窄，名字要占最下面一整行才写得下，比这宽的名字大一档；视频的比这窄，一行少放两格 */
-const SMALL_SET = 340, BIG_SET = 480, SMALL_FILM = 480;
+/** 图片的比这窄，名字要占最下面一整行才写得下，比这宽的名字大一档 */
+const SMALL_SET = 340, BIG_SET = 480;
+/** 视频的横着、竖着各几格 */
+const FILMS = 3;
 /** 写字的那一排比这矮（窗口很窄），名字一行、条数一行写不下，挤成一行 */
 const TWO_LINES = 36;
 /** 名字一个字多大（type-ui-medium、大一档的 type-body-strong）：两行怎么分照它算 */
@@ -108,25 +110,27 @@ export const PictureBundle = memo(function PictureBundle({ width, height, ...res
 });
 
 export const FilmBundle = memo(function FilmBundle({ width, height, ...rest }: BundleCellProps) {
-  const { bundle: { name, prompts }, spread } = rest, { cut, foot } = filmSpace(), columns = width < SMALL_FILM ? 4 : 6, cells = columns * 2;
-  const high = height - foot, more = prompts.length > cells ? prompts.length - cells + 1 : 0, shown = more ? cells - 1 : cells;
+  const { bundle: { name, prompts }, spread } = rest, cells = FILMS * FILMS, high = height - px('--prompt-film-foot');
+  const more = prompts.length > cells ? prompts.length - cells + 1 : 0, shown = more ? cells - 1 : cells;
   const minis = useMemo(() => minisOf(prompts, pictureIn, shown), [prompts, shown]);
-  const at = gridOf({ width, height: high, gap: cut, columns, lines: 2 });
+  const at = gridOf({ width, height: high, gap: px('--sp-2'), columns: FILMS, lines: FILMS });
   return (
     <BundleButton className="prompt-film-set" {...rest}>
       {Array.from({ length: shown }, (_, n) => <MiniCell key={n} mini={minis[n]} style={at(n)} />)}
       {more > 0 && <span className="prompt-mini" style={at(shown)}><span className="prompt-mini-more">{`+${countText(more, ' ')}`}</span></span>}
       <span className="prompt-film-foot">
-        <b>{name}</b>
-        <span className="prompt-film-count">{`合集 · ${countText(prompts.length, ' ')} 条`}</span>
-        <Icon name={spread ? 'up' : 'down'} size="md" />
+        <span>
+          <b>{name}</b>
+          <Icon name={spread ? 'up' : 'down'} size="md" />
+        </span>
+        <span>{`合集 · ${countText(prompts.length, ' ')} 条`}</span>
       </span>
     </BundleButton>
   );
 });
 
-/** 视频的取头一格：摊开时它正好是胶片的开头 */
+/** 视频的取墙上露着的那一张：摊开时它正好飞到那一格 */
 function pictureIn(prompt: Prompt): string | null {
   const { clips, main } = filmOf(prompt), clip = clips[main];
-  return clip?.frames[0]?.src ?? clip?.cover?.src ?? null;
+  return clip?.cover?.src ?? clip?.frames[0]?.src ?? null;
 }

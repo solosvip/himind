@@ -90,9 +90,9 @@ final class PromptModel: AIAsker, @unchecked Sendable {
             guard parts.count == pick.parts.count else { return nil }
             let plain: [String: JSONValue] = [
                 "kind": .string(pick.kind), "category": .string(pick.category), "title": .string(pick.title),
-                "line": .string(pick.kind == "text" ? "替你做编出来的那件事。" : ""), "parts": .array(parts), "other": .array([]),
+                "line": .string(["text": "替你做编出来的那件事。", "web": "编出来的一样东西。"][pick.kind] ?? ""), "parts": .array(parts), "other": .array([]),
                 "model": .string(""), "said": .string(""), "images": .array([]), "videos": .array([]), "references": .array([]), "refs": .int(0),
-                "slots": .array([]), "segments": .array([]),
+                "slots": .array([]), "uses": .array([]), "segments": pick.kind == "video" ? beats(pick.parts) : .array([]),
             ]
             return .object(plain.merging(pick.more) { $1 })
         }
@@ -126,8 +126,22 @@ final class PromptModel: AIAsker, @unchecked Sendable {
     static func json(_ fields: [String: JSONValue]) -> String { String(decoding: (try? JSONValue.object(fields).encoded()) ?? Data(), as: UTF8.self) }
     static func numbers(_ numbers: Int...) -> JSONValue { .array(numbers.map { .int(Int64($0)) }) }
     static func words(_ words: String...) -> JSONValue { .array(words.map(JSONValue.string)) }
-    /// 时间段：几秒到几秒、开头几个字
+    /// 字里写着一段接一段的，照真模型那样一段段标出来
+    static func beats(_ parts: [String]) -> JSONValue {
+        let text = parts.joined(separator: "\n\n"), scalars = Array(text.unicodeScalars)
+        return .array(PromptBeats.read(text).enumerated().map { index, beat in
+            var head = String.UnicodeScalarView()
+            head.append(contentsOf: scalars[beat.at...].prefix { $0 != "\n" }.prefix(12))
+            return beatOf(beat.from, beat.to, String(head), index)
+        })
+    }
+
+    private static func beatOf(_ from: Double, _ to: Double, _ start: String, _ index: Int) -> JSONValue {
+        .object(["from": .double(from), "to": .double(to), "start": .string(start), "line": .string("编的第 \(index + 1) 段")])
+    }
+
+    /// 时间段：几秒到几秒、开头几个字；在演什么写「编的第几段」
     static func segments(_ list: (Double, Double, String)...) -> JSONValue {
-        .array(list.map { .object(["from": .double($0.0), "to": .double($0.1), "start": .string($0.2)]) })
+        .array(list.enumerated().map { beatOf($1.0, $1.1, $1.2, $0) })
     }
 }

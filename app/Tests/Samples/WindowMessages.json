@@ -3778,7 +3778,8 @@
       { "id": 4, "kind": "image", "name": "插画" },
       { "id": 31, "kind": "image", "name": "水彩", "own": true },
       { "id": 10, "kind": "image", "name": "其他", "rest": true },
-      { "id": 12, "kind": "video", "name": "剧情" }
+      { "id": 12, "kind": "video", "name": "剧情" },
+      { "id": 27, "kind": "web", "name": "三维" }
     ],
     "prompts": [
       {
@@ -3791,7 +3792,7 @@
         "references": 0,
         "slots": [],
         "segments": [
-          { "start": 0, "end": 5, "at": 0, "length": 12 },
+          { "start": 0, "end": 5, "at": 0, "length": 12, "line": "纸船漂出港口" },
           { "start": 5, "end": 10, "at": 13, "length": 13 }
         ],
         "media": [
@@ -3828,7 +3829,8 @@
         "saved": "2026-11-10T01:00:00Z",
         "starred": true,
         "folder": "2026-10-22 纸船遇见纸鲸",
-        "collection": "十二段纸船的提示词"
+        "collection": "十二段纸船的提示词",
+        "steps": [3]
       },
       {
         "id": 3,
@@ -3900,6 +3902,25 @@
         "saved": "2026-11-10T01:00:00Z",
         "starred": false,
         "folder": "2026-11-10 纸船穿过石桥"
+      },
+      {
+        "id": 7,
+        "kind": "web",
+        "category": 27,
+        "title": "纸船港口",
+        "line": "能拖着转的纸船港口。",
+        "text": "用 Three.js 做一个能拖着转的纸船港口",
+        "references": 0,
+        "slots": [],
+        "segments": [],
+        "media": [],
+        "source": "x",
+        "author": "编的画师",
+        "handle": "tester",
+        "url": "https://x.com/tester/status/103",
+        "saved": "2026-11-10T01:00:00Z",
+        "starred": false,
+        "folder": "2026-11-10 纸船港口"
       }
     ],
     "coming": [

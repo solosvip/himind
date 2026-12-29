@@ -33,6 +33,8 @@ export interface UnfoldProps extends UnfoldActs {
   width: number;
   view: number;
   state: PanelState;
+  /** 是一套的：前几步能做出几张图来，那几张不用自己另配 */
+  made?: number;
   /** 按 ⌘C 时用的：和点「复制提示词」一样 */
   copyRef: Ref<() => void>;
 }

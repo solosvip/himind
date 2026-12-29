@@ -17,12 +17,13 @@ struct PromptAnswer: Sendable, Equatable {
     static func read(_ reply: String, of text: PromptText, in range: Range<Int>, categories: [PromptAsk.Category]) throws(Unfit) -> PromptAnswer {
         let said = try IntroAnswer.object(in: reply)
         guard let list = said["prompts"].array else { throw Unfit(why: "没有 prompts 这一项") }
-        var answer = PromptAnswer()
+        var answer = PromptAnswer(), heads: [Int: PromptText.Spot] = [:]
         for (index, one) in list.enumerated() {
             var check = Check(text: text, range: range, categories: categories, said: one)
             let title = Check.words(one["title"]), name = "第 \(index + 1) 条" + (title.isEmpty ? "" : "「\(title)」") + "："
             do {
                 let finding = try check.finding()
+                heads[index + 1] = finding.parts.first?.start
                 // 同一段字报了两遍的留先报的
                 if !answer.found.contains(where: { $0.same(as: finding) }) { answer.found.append(finding) }
             } catch {
@@ -30,6 +31,12 @@ struct PromptAnswer: Sendable, Equatable {
                 answer.troubles.append(name + error.why)
             }
             answer.troubles += check.troubles.map { name + $0 }
+        }
+        // 它说的「前面第几条」换成那一条的头在哪：没圈准的、说成自己的不算
+        for (index, one) in list.enumerated() {
+            guard let head = heads[index + 1], let at = answer.found.firstIndex(where: { $0.parts.first?.start == head }) else { continue }
+            let uses = (one["uses"].array ?? []).compactMap(Check.number).compactMap { heads[$0] }.filter { $0 != head }
+            if !uses.isEmpty { answer.found[at].uses = uses }
         }
         if list.isEmpty { answer.none = Check.words(said["none"]) }
         return answer
@@ -62,12 +69,13 @@ private struct Check {
     }
 
     mutating func finding() throws(Unfit) -> PromptFinding {
-        guard let kind = PromptAPI.Kind(rawValue: Self.words(said["kind"]).lowercased()) else { throw Unfit(why: "kind 要写 image、video、text 里的一个") }
+        guard let kind = PromptAPI.Kind(rawValue: Self.words(said["kind"]).lowercased()) else { throw Unfit(why: "kind 要写 image、video、web、text 里的一个") }
         let parts = try self.parts(said["parts"])
         guard let first = parts.first, let line = text.line(first.start.row) else { throw Unfit(why: "parts 是空的，没说从哪圈到哪") }
         let copied = copy(parts)
         guard copied.contains(where: { !$0.isWhitespace }) else { throw Unfit(why: "圈的地方一个字都没有") }
-        var found = PromptFinding(kind: kind, category: category(kind), title: title(copied), line: kind == .text ? purpose() : nil, parts: parts, text: copied)
+        var found = PromptFinding(kind: kind, category: category(kind), title: title(copied), line: [.web, .text].contains(kind) ? purpose(kind) : nil,
+                                  parts: parts, text: copied)
         found.translation = translation(besides: copied)
         found.model = model()
         found.images = numbers("images", .image)
@@ -141,13 +149,13 @@ private struct Check {
         return ChineseText.spaced(title)
     }
 
-    private mutating func purpose() -> String? {
-        let line = Self.words(said["line"])
+    private mutating func purpose(_ kind: PromptAPI.Kind) -> String? {
+        let line = Self.words(said["line"]), most = kind == .web ? Limits.webLine : Limits.line
         guard !line.isEmpty else {
             troubles.append("没写 line")
             return nil
         }
-        if line.count > Limits.line { troubles.append("line 有 \(line.count) 个字，最多 \(Limits.line) 个") }
+        if line.count > most { troubles.append("line 有 \(line.count) 个字，最多 \(most) 个") }
         return ChineseText.spaced(line) + (line.last.map { "。！？".contains($0) } == true ? "" : "。")
     }
 
@@ -229,10 +237,23 @@ private struct Check {
             beats = PromptBeats.read(units.text)
             if !beats.isEmpty { troubles.removeSubrange(before...) }
         }
-        let ends = PromptBeats.ends(beats.map(\.at), in: Array(units.text.unicodeScalars))
-        return zip(beats, ends).map { beat, end in
-            let span = units.span(beat.at..<end)
-            return .init(start: beat.from, end: beat.to, at: span.at, length: span.length)
+        let ends = PromptBeats.ends(beats.map(\.at), in: Array(units.text.unicodeScalars)), lines = told(beats)
+        return beats.indices.map { index in
+            let beat = beats[index], span = units.span(beat.at..<ends[index])
+            return .init(start: beat.from, end: beat.to, at: span.at, length: span.length, line: lines[index])
+        }
+    }
+
+    /// 每一段在演什么：一段对一段；多一段少一段的，照从第几秒起对
+    private mutating func told(_ beats: [PromptBeats.Beat]) -> [String?] {
+        let list = said["segments"].array ?? [], lines = list.map { Self.words($0["line"]) }
+        if list.isEmpty, !beats.isEmpty { troubles.append("圈出来的字里分了 \(beats.count) 段，segments 是空的，每段都要写上") }
+        if lines.contains(where: \.isEmpty) { troubles.append("segments 里有 \(lines.count(where: \.isEmpty)) 段没写 line") }
+        if let long = lines.first(where: { $0.count > Limits.beat }) { troubles.append("segments 里的 line「\(long)」太长，最多 14 个字") }
+        return beats.indices.map { index in
+            let at = list.count == beats.count ? index : list.firstIndex { Self.seconds($0["from"]) == beats[index].from }
+            guard let line = at.map({ lines[$0] }), !line.isEmpty else { return nil }
+            return ChineseText.spaced(line.trimmingCharacters(in: CharacterSet(charactersIn: "。，；、 ")))
         }
     }
 
