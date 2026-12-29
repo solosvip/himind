@@ -143,8 +143,11 @@ import Testing
         let agent = try await Self.start(site, phone)
         defer { agent.stop(); site.stop() }
         phone.put(Self.lamp)
-        try await PhoneInboxTests.waitUntil { try await Self.waiting(agent).first?.fetch?.why == "无法连接 GitHub" }
-        #expect(try await Self.waiting(agent).first?.fetch?.canRetry == true)
+        // 0.2 秒后自己会再试，试的那一下不写原因、也点不了重试：两样要在同一回里看
+        try await PhoneInboxTests.waitUntil {
+            let fetch = try await Self.waiting(agent).first?.fetch
+            return fetch?.why == "无法连接 GitHub" && fetch?.canRetry == true
+        }
         site.offline = false
         try await PhoneInboxTests.waitUntil { try Self.saved(agent) == [G.id] }
         try await PhoneInboxTests.waitUntil { try await Self.waiting(agent).isEmpty }
