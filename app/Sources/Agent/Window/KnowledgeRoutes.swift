@@ -12,7 +12,7 @@ struct KnowledgeRoutes: Sendable {
     /// 主干、分支那一页，下一层每一处先给几个主题
     private static let rows = 6
     private static let changeFields: Set<String> = ["op", "id", "ids", "to", "into", "field", "text", "on", "kind", "name", "takes",
-                                                    "excludes", "when", "use", "turn"]
+                                                    "excludes", "when", "use", "state", "url", "turn"]
 
     func handle(_ request: Request) async -> Response {
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
@@ -68,8 +68,11 @@ struct KnowledgeRoutes: Sendable {
             return .encoded(try await library.withKnowledge { try $0.topics(under: id, offset: offset, limit: limit) })
         case KnowledgeAPI.topic: return .encoded(try await finder.topic(try text("id")))
         case KnowledgeAPI.entries:
-            let direction = try text("direction"), group = query["group"]
-            return .encoded(try await library.withKnowledge { try $0.entries(direction: direction, group: group, offset: offset, limit: limit) })
+            let direction = try text("direction"), group = query["group"], state = query["state"].flatMap(Knowledge.Idea.State.init(rawValue:))
+            guard state != nil || query["state"] == nil else { throw Rejection(status: 400, message: "没有「\(query["state"] ?? "")」这个状态") }
+            return .encoded(try await library.withKnowledge {
+                try $0.entries(direction: direction, group: group, state: state, offset: offset, limit: limit)
+            })
         case KnowledgeAPI.entry: return .encoded(try await library.knowledgeEntry(try text("id")))
         case KnowledgeAPI.item:
             let (source, sourceId) = try key()

@@ -88,3 +88,7 @@
 .kt-ask button:enabled { background: var(--c-accent); color: var(--c-on-accent); cursor: pointer; }
 .kt-ask button:enabled:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-accent); }
 .kt-ask button:enabled:active { background: var(--c-accent-press); }
+/* 宽的时候提示条和它在一条线上、各占一头；窄了会叠在一起，提示条抬到它上面 */
+@media (max-width: 1400px) {
+  body:has(.kt-ask) .toasts { bottom: calc(var(--sp-24) + var(--h-toast) + var(--sp-12)); }
+}

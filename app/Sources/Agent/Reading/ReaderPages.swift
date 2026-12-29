@@ -152,12 +152,23 @@ enum ReaderPages {
                      "拆自 \(facts([item.author, "存于 " + LocalTime.day(item.savedAt, timeZone), item.url]))　编号 \(item.key)"]
         if let review, let text = review.verdict { parts.append("能信多少：" + verdict(text, review.why)) }
         if let stake = entry.stake { parts.append("利害关系：\(stake)") }
+        if let idea = entry.idea { parts.append("状态：" + state(idea, timeZone)) }
         if !entry.fields.isEmpty { parts.append(entry.fields.map { "- \($0.name)：\($0.text)" }.joined(separator: "\n")) }
         if let take = entry.take?.text ?? entry.take?.url, !entry.body.contains(take) { parts.append(take) }
         parts.append(entry.body)
         if !entry.quotes.isEmpty { parts.append("## 原话\n\n" + entry.quotes.map { "> \($0.now ?? $0.text)" }.joined(separator: "\n>\n")) }
         if !entry.topics.isEmpty { parts.append("## 所在主题\n\n" + entry.topics.map { "- \($0.name)　编号 \($0.id)" }.joined(separator: "\n")) }
         return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// 选题写没写过、还来不来得及
+    private static func state(_ idea: Knowledge.Idea, _ timeZone: TimeZone) -> String {
+        let at = idea.at.map { "（用户标记于 \(LocalTime.day($0, timeZone))）" } ?? ""
+        return switch idea.state {
+        case .written: "已写" + at + (idea.url.map { "，发布在 " + $0 } ?? "")
+        case .passed: "已过时" + at
+        case .unwritten: "未写" + (idea.due.map { "，写着最晚到 " + $0 } ?? "") + (idea.late == true ? "，那天已经过了，可能已过时" : "")
+        }
     }
 
     // MARK: - 知识树

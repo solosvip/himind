@@ -31,7 +31,7 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         switch self {
         case .entries:
             ["id", "item", "direction", "position", "title", "summary", "stake", "fields", "body", "media", "quotes", "direction_version", "model",
-             "made_at", "updated_at", "starred", "mine", "aside_at", "removed_at", "verdict", "verdict_why"]
+             "made_at", "updated_at", "starred", "mine", "aside_at", "removed_at", "verdict", "verdict_why", "status", "status_at", "status_url"]
         case .sayings: ["id", "entry", "position", "text", "kind", "origin", "who", "quotes", "state", "waiting", "why"]
         case .nodes:
             ["id", "kind", "parent", "position", "name", "line", "takes", "excludes", "starred", "mine", "created_at", "updated_at", "gone_at", "gone_to"]

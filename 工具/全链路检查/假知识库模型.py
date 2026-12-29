@@ -1,9 +1,9 @@
-# 全链路检查用的假模型，知识库那四种长问话（知识库第 08 张，假AI服务.py 用它）：拆、归到哪、查证、写正文，照说明书要的格式答。
+# 全链路检查用的假模型，知识库那四种长问话（知识库第 08 张，假AI服务.py 用它）：拆（知识点、选题两个方向）、归到哪、查证、写正文，照说明书要的格式答。
 # 只看这一问的材料，不记前面问过什么：重来几回、后台重开，该怎么答还怎么答。收藏里哪句话归到哪，写在 SAYS 里（全是编的）。
 # 后台检查里也有一份一样的（app/Tests/AgentTests/Support/SettleModel.swift），那份还管出错、停下；这里只要顺着走完。
 import re
 
-TOPIC, TRUNK = "手冲发酸怎么调", "咖啡"
+TOPIC, TRUNK, IDEA = "手冲发酸怎么调", "咖啡", "手冲发酸，先调水温还是先调研磨？"
 SAYS = {"水温先提到 93 度": "水温", "豆子再磨细一格": "研磨"}
 
 
@@ -25,6 +25,8 @@ def split(question):
     said = [text for text in SAYS if text in kept]
     if not said:
         return "没有：没讲怎么做"
+    if "\n拆解方向：选题\n" in question:
+        return f"# {IDEA}\n## 摘要\n一杯一杯试过来，看哪一步最管用\n## 时效\n要赶在 2025 年 11 月 11 日以前\n## 灵感来源\n原话：{said[0]}"
     claims = "\n".join(f"{n}. {text}\n类别：做法\n出自：作者说\n原话：{text}" for n, text in enumerate(said, 1))
     return f"# 手冲发酸：{said[0]}\n## 摘要\n手冲咖啡发酸时怎么调\n## 说法\n{claims}"
 

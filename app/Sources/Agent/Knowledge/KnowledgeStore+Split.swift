@@ -194,8 +194,8 @@ private final class KnowledgeSplitting {
     private func retire(_ entry: Old) throws {
         let states = try database.rows("SELECT id, state FROM kb_sayings WHERE entry = ?", [.text(entry.id)]).map { ($0[0].text ?? "", $0[1].text ?? "") }
         for (id, state) in states where !["settled", "waiting", "aside"].contains(state) { try turn.move(id, to: "aside") }
-        guard entry.row.mine.isEmpty, entry.row.int("starred") == 0, !states.contains(where: { ["settled", "waiting"].contains($0.1) }),
-            !entry.row.has("aside_at") else {
+        guard entry.row.mine.isEmpty, entry.row.int("starred") == 0, !entry.row.has("status"),
+              !states.contains(where: { ["settled", "waiting"].contains($0.1) }), !entry.row.has("aside_at") else {
             return
         }
         try turn.update(.entries, entry.id, ["aside_at": .text(turn.stamp)])

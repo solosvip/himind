@@ -1,6 +1,6 @@
 // 小面板（DESIGN.md「零件」，docs/adr/0003 菜单自己画的那一套）：浅色玻璃，贴着打开它的按钮下方展开，放不下翻到上面；
 // 里面画什么由开它的给（放进分类：上面一个搜索框，下面勾选的一列）。和菜单一样同一时间只开一个、出现时轻轻放大淡入、关的时候淡出；
-// 点外面、Esc、窗口大小变了、窗口失去焦点、打开它的按钮跟着滚走了都关（和菜单同一套，useShut）；
+// 点外面、Esc、窗口大小变了、窗口失去焦点（stays 的不关）、打开它的按钮跟着滚走了都关（和菜单同一套，useShut）；
 // 关的时候焦点还在面板里的，还给打开它的按钮。
 // 里面的东西变高变矮（打字筛掉几行）时跟着重新摆。一打开焦点就在里面第一个输入框（没有就是面板自己），不用先点一下才能打字。
 import { useEffect, useLayoutEffect, useRef } from 'react';
@@ -54,7 +54,7 @@ export function PanelView({ panel, leaving }: { panel: OpenPanel; leaving: boole
     document.addEventListener('keydown', key, true);
     return () => document.removeEventListener('keydown', key, true);
   }, [leaving]);
-  useShut({ leaving, opener: panel.at, anchor: panel.at, inside: (node) => !!box.current?.contains(node) });
+  useShut({ leaving, opener: panel.at, anchor: panel.at, inside: (node) => !!box.current?.contains(node), stays: panel.stays });
 
   useEffect(() => {
     const anchor = panel.at;

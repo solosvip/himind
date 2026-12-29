@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import branchSample from '../../../../../app/Tests/Samples/knowledge/branch.json';
 import changesSample from '../../../../../app/Tests/Samples/knowledge/changes.json';
+import directionsSample from '../../../../../app/Tests/Samples/knowledge/directions.json';
+import entriesSample from '../../../../../app/Tests/Samples/knowledge/entries.json';
+import entrySample from '../../../../../app/Tests/Samples/knowledge/entry.json';
 import findSample from '../../../../../app/Tests/Samples/knowledge/find.json';
 import originalSample from '../../../../../app/Tests/Samples/knowledge/original.json';
 import topicSample from '../../../../../app/Tests/Samples/knowledge/topic.json';
 import topicsSample from '../../../../../app/Tests/Samples/knowledge/topics.json';
 import treeSample from '../../../../../app/Tests/Samples/knowledge/tree.json';
 import { changed } from './change';
+import { directions, entries, entry } from './entry';
 import { found } from './find';
 import { original } from './original';
 import { count, list, maybe, record, text } from './reader';
@@ -98,6 +102,19 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
     expect(found(findSample.early)).toMatchObject({ thinking: true, paused: '转写', topics: [] });
     expect(found(findSample.near)).toMatchObject({ near: true, topics: [{ name: '闷蒸要不要做' }] });
     expect(found(findSample.words_only)).toMatchObject({ thinking: false, wordsOnly: true, near: false });
+  });
+
+  it('拆解方向、一个方向的条目、条目的页都读得懂；选题带着写没写过、哪天标的、发在哪、日子过没过（防：读不出来，写过的又列在未写里）', () => {
+    const counted = directions(directionsSample)!.directions.filter((one) => one.ideas);
+    expect(counted.map((one) => [one.name, one.use, one.ideas])).toEqual([['选题', 'pick', { unwritten: 2, written: 1, passed: 0 }]]);
+    const ideas = Object.values(entriesSample.by_direction).flatMap((one) => entries(one)!.rows.flatMap((row) => row.idea ?? []));
+    const written = { state: 'written', at: '2026-12-19T13:20:00Z', url: 'https://mp.weixin.qq.com/s/sample-grinder', due: null, late: null };
+    expect(ideas).toEqual([
+      { state: 'unwritten', at: null, url: null, due: '2026-12-18', late: true },
+      { state: 'unwritten', at: null, url: null, due: null, late: null },
+      written,
+    ]);
+    expect(Object.values(entrySample.by_id).flatMap((one) => entry(one)!.idea ?? [])).toEqual([written]);
   });
 
   it('改一样东西的回话：每一种都读得懂（防：改成了却当没改成，字退回去）', () => {

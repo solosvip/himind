@@ -1,6 +1,6 @@
 # 全链路检查的一段（知识库第 08 张工单）：头一次用知识库的人从头走到尾。空着的那一页指路去选模型 → 一条收藏存到知识库、拆出一条知识点 →
 # 待归类里点头加一根主干，自己归上去、树上长一处、正文写好 → 从正文的一句进条目、从条目的原话回到收藏里那一句 → 第二条写进同一篇 → 按存入顺序看 →
-# 看头一条的原文哪句能信 → 一回一回撤回，树又空了。
+# 看头一条的原文哪句能信 → 一回一回撤回，树又空了 → 再拆出一个选题，标成已写、撤回来（第 25 张）。
 # 收藏是编的，模型是本机的假 AI 服务（怎么答在 假知识库模型.py）。只加主干不算正改着主题，归好接着就写，这里等得到；撤回以后要歇两分钟才再写，那一段由后台的检查管。
 # 跑检查.sh 拼进来跑（source），接在 AI模型.sh 后面（设置开着、加好了一个模型），用它留下的 $model_id 和 小工具.sh 的 save、ev、check、expect、$rows、$author、$library、$work。
 
@@ -15,8 +15,9 @@ in_sheet=".sheet-wrap:not([data-leaving]) .sheet"
 # 主题页的正文里有这几个字的一句。句末几个字和叶子排在一起，一句分成两截：同一处的接起来再找
 wrote="((said) => [...document.querySelectorAll('.tp-art .tp-say[data-claim]')].some((one) =>
   [...document.querySelectorAll('.tp-art .tp-say[data-spot=\"' + one.dataset.spot + '\"]')].map((half) => half.textContent).join('').includes(said)))"
-# 打开这个人存的那一条，存到知识库，只勾「知识点」
+# 打开这个人存的那一条，存到知识库，只勾一个方向（不写是「知识点」）
 save_to_kb() {
+  local only=${3-知识点}
   expect "列表里有 @$1 那一条" "$rows.some((row) => ($author)(row) === '@$1')"
   ev "$rows.find((row) => ($author)(row) === '@$1').click(); true" >/dev/null
   expect "打开 @$1 那一条，最底下有「存到知识库」" "document.querySelector('.detail-pane .detail-body:not(.detail-ghost)')?.textContent.includes('$2') === true
@@ -25,9 +26,9 @@ save_to_kb() {
   expect "点它：小窗里列着几个拆解方向，能开始了" "document.querySelectorAll('$in_sheet .save-row').length === 5
     && !!document.querySelector('$in_sheet .sheet-foot [data-variant=primary]:enabled')"
   ev "for (const row of document.querySelectorAll('$in_sheet .save-row')) {
-    if ((row.querySelector('.save-name').textContent === '知识点') !== (row.getAttribute('aria-checked') === 'true')) row.click();
+    if ((row.querySelector('.save-name').textContent === '$only') !== (row.getAttribute('aria-checked') === 'true')) row.click();
   } true" >/dev/null
-  expect "只留「知识点」" "[...document.querySelectorAll('$in_sheet .save-row[aria-checked=true] .save-name')].map((one) => one.textContent).join() === '知识点'"
+  expect "只留「$only」" "[...document.querySelectorAll('$in_sheet .save-row[aria-checked=true] .save-name')].map((one) => one.textContent).join() === '$only'"
   ev "document.querySelector('$in_sheet .sheet-foot [data-variant=primary]').click(); true" >/dev/null
   expect "点「开始」：小窗收起" "!document.querySelector('$in_sheet')"
 }
@@ -138,3 +139,22 @@ for said in "水温先提到 93 度" "豆子再磨细一格"; do
   grep -rqF --include=内容.md $said $library || { print -r -- "✗ 收藏的 内容.md 里找不到「$said」"; exit 1; }
 done
 print -r -- "✓ 两条收藏的 内容.md 都在（防：拆的时候动了收藏）"
+
+# —— 选题：同一条收藏再拆出一个，标成已写，撤回来
+ev "document.querySelector('.sb-nav [data-source=x]').click(); true" >/dev/null
+save_to_kb e2e_brew 水温先提到 选题
+ev "document.querySelector('.sb-nav [data-kb]').click(); true" >/dev/null
+ideas="[...document.querySelectorAll('.sb [data-kb-row^=d]')].find((one) => one.textContent.startsWith('选题'))"
+expect "左栏「选题」有 1 条没写的（防：后台回的几种各几个，窗口读不懂）" "($ideas)?.textContent === '选题1'"
+ev "($ideas).click(); true" >/dev/null
+idea_state="document.querySelector('.kb-pi:not([data-leaving]) .kb-idea')?.textContent"
+expect "列表里有它：未写，它要赶的那天早过了（防：后台认不出时效里写的日子）" "$idea_state === '未写可能已过时' || $idea_state"
+ev "document.querySelector('.kb-pi .kb-idea-state').click(); true" >/dev/null
+expect "点「未写」：小面板开着" "!!document.querySelector('.idea-panel input')"
+ev "($type_into)('.idea-panel input', 'https://mp.weixin.qq.com/s/e2e-idea'); true" >/dev/null
+tap ".idea-panel button" 已写
+expect "贴上链接、标成已写：没写的一条都没有了（防：外框不转这条路）" "!document.querySelector('.kb-pi:not([data-leaving])') && ($ideas)?.textContent === '选题' || ($ideas)?.textContent"
+tap .segmented-option 已写
+expect "切到「已写」：它在这里，写着发在公众号（防：存的时候漏了链接）" "document.querySelector('.kb-pi .kb-idea-link')?.textContent === '公众号'"
+tap .toast-action 撤销
+expect "点「撤销」：又是没写的 1 条" "!document.querySelector('.kb-pi:not([data-leaving])') && ($ideas)?.textContent === '选题1' || ($ideas)?.textContent"

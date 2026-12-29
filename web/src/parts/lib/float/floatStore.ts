@@ -34,6 +34,8 @@ export type OpenPanel = {
   align: 'start' | 'end';
   /** 读屏软件念的名字 */
   label: string;
+  /** 换到别的软件去再回来，还开着（要去浏览器里拷贝链接的） */
+  stays?: boolean;
   content: (close: () => void) => ReactNode;
   returnFocus: HTMLElement | null;
 };
@@ -68,7 +70,11 @@ export function openMenu(at: MenuAnchor, entries: readonly MenuEntry[], { align 
 }
 
 /** 打开一个小面板，贴着 at 下方；再点一下同一颗按钮收起。content 拿到 close，选完了自己关 */
-export function openPanel(at: HTMLElement, content: (close: () => void) => ReactNode, { align = 'start', label }: { align?: 'start' | 'end'; label: string }) {
+export function openPanel(
+  at: HTMLElement,
+  content: (close: () => void) => ReactNode,
+  { align = 'start', label, stays }: Pick<OpenPanel, 'label' | 'stays'> & { align?: 'start' | 'end' },
+) {
   const open = store.get().open;
   if (open && open.at === at) {
     closeFloat();
@@ -76,7 +82,7 @@ export function openPanel(at: HTMLElement, content: (close: () => void) => React
   }
   const returnFocus = at.isConnected ? at : document.activeElement instanceof HTMLElement ? document.activeElement : null;
   closeFloat({ instant: true });
-  store.set({ ...store.get(), open: { kind: 'panel', id: nextId++, at, align, label, content, returnFocus } });
+  store.set({ ...store.get(), open: { kind: 'panel', id: nextId++, at, align, label, stays, content, returnFocus } });
 }
 
 /** 关掉开着的那个；instant：不等淡出（开新的、窗口大小变了）；only：开着的还是这一个才关（等后台回话才关的，这期间可能已经换成别的了） */

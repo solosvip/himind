@@ -1,6 +1,6 @@
 // 知识库里改东西只有一个门（后台那边是 KnowledgeChangeMessages.swift）：每改一次算一回，能撤回。
 // 这里只列窗口里用得到的几种；每种的样子见 app/Tests/Samples/knowledge/changes.json。
-import type { EntryUse } from './entry';
+import type { EntryUse, IdeaState } from './entry';
 import { list, maybe, record, text, type Read } from './reader';
 
 /** 只有拆解方向有的两种（设置「拆解方向」那一页）：几个开关，新建一个方向（名称、给 AI 的说明、适用内容） */
@@ -14,6 +14,8 @@ export type KnowledgeChange =
   /** 恢复为 AI 写的内容 */
   | { op: 'reset'; id: string; field: string }
   | { op: 'star'; id: string; on: boolean }
+  /** 选题写没写过；写了的可以带发出去的网址，不带就是没有 */
+  | { op: 'status'; id: string; state: IdeaState; url?: string }
   /** 主题移到别的分支；说法、一个方面移到别的主题 */
   | { op: 'move'; ids: readonly string[]; to: string }
   | { op: 'merge'; ids: readonly string[]; into: string }

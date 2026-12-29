@@ -1,12 +1,12 @@
 // 页面用的那一层：一扇窗口里同一份数据只要一回。
 import { useSyncExternalStore } from 'react';
 import type {
-  Changed, Directions, Entry, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Original, Result, Topic, TreeNode, WindowShell,
+  Changed, Directions, Entry, IdeaState, KnowledgeBranch, KnowledgeChange, KnowledgeTree, Original, Result, Topic, TreeNode, WindowShell,
 } from '../../bridge';
 import { pangu } from '../../shared';
 import { createAsk, type Ask, type Asked } from './asked';
+import { atOnce } from './atOnce';
 import { createPages, type Listing, type Pages } from './entryPages';
-import { starAtOnce } from './starAtOnce';
 import { refreshRecords, useWaiting } from './useRecords';
 import { wholeBranch } from './wholeBranch';
 
@@ -15,10 +15,19 @@ interface Held {
   branches: Map<string, Ask<KnowledgeBranch>>;
   topics: Map<string, Ask<Topic>>;
   directions?: Ask<Directions>;
+  /** 一个方向一份；选题未写、已写、已过时各一份 */
   lists: Map<string, Pages>;
+  /** 每一条上回在列表里的前后两条：刚标成写过了、离开这张列表的，还照它换上一条、下一条 */
+  beside: Map<string, Beside>;
   entries: Map<string, Ask<Entry>>;
   /** 几条收藏的原文，照收藏的 key 存 */
   originals: Map<string, Ask<Original>>;
+}
+
+/** 同一个方向里排在它前面、后面的那一条 */
+interface Beside {
+  prev?: string;
+  next?: string;
 }
 
 const windows = new WeakMap<WindowShell, Held>();
@@ -26,7 +35,7 @@ const windows = new WeakMap<WindowShell, Held>();
 function heldOf(shell: WindowShell): Held {
   const found = windows.get(shell);
   if (found) return found;
-  const made: Held = { branches: new Map(), topics: new Map(), lists: new Map(), entries: new Map(), originals: new Map() };
+  const made: Held = { branches: new Map(), topics: new Map(), lists: new Map(), beside: new Map(), entries: new Map(), originals: new Map() };
   windows.set(shell, made);
   return made;
 }
@@ -53,12 +62,12 @@ function topicOf(shell: WindowShell, id: string): Ask<Topic> {
 
 const directionsOf = (shell: WindowShell): Ask<Directions> => (heldOf(shell).directions ??= createAsk(shell, () => shell.knowledge.directions()));
 
-function listOf(shell: WindowShell, direction: string, grouped: boolean): Pages {
+function listOf(shell: WindowShell, direction: string, grouped: boolean, state?: IdeaState): Pages {
   const { lists } = heldOf(shell);
-  const key = `${direction}${grouped ? ' grouped' : ''}`;
+  const key = `${direction} ${state ?? (grouped ? 'grouped' : '')}`;
   const found = lists.get(key);
   if (found) return found;
-  const made = createPages(shell, (offset, group) => shell.knowledge.entries(direction, offset, group), grouped);
+  const made = createPages(shell, (offset, group) => shell.knowledge.entries(direction, offset, group, state), grouped);
   lists.set(key, made);
   return made;
 }
@@ -98,15 +107,16 @@ export function useTopicTotal(shell: WindowShell, active: boolean): number | und
   });
 }
 
-/** 工具栏标题后面那个数：知识树是一共几个主题，一个方向的列表是拆出了几个条目，待归类是还有几项；别的页不写 */
-export function useKbCount(shell: WindowShell, active: boolean, path: readonly string[]): number | undefined {
+/** 工具栏标题后面那个数：知识树是一共几个主题，一个方向的列表是拆出了几个条目（选题是正看着的 state 那一种），待归类是还有几项；别的页不写 */
+export function useKbCount(shell: WindowShell, active: boolean, path: readonly string[], state: IdeaState): number | undefined {
   const [kind, id] = path;
   const topics = useTopicTotal(shell, active && !path.length);
   const { directions } = useDirections(shell, active && kind === 'list');
   const { held: waiting } = useWaiting(shell, active && kind === 'waiting');
   if (kind === 'waiting') return waiting?.phase === 'ready' ? waiting.value.total : undefined;
   if (kind !== 'list') return topics;
-  return directions?.phase === 'ready' ? directions.value.directions.find((one) => one.id === id)?.entries : undefined;
+  const one = directions?.phase === 'ready' ? directions.value.directions.find((it) => it.id === id) : undefined;
+  return one?.ideas ? one.ideas[state] : one?.entries;
 }
 
 /** 不一定有主题的地方用（看原文的那一页、左栏）：没有主题时不去要 */
@@ -139,9 +149,9 @@ export function useDirections(shell: WindowShell, active = true): { directions: 
   return { directions: useSyncExternalStore(ask ? ask.subscribe : nothing, () => ask?.get()), again: () => ask?.again() };
 }
 
-/** 一个方向下的条目 */
-export function useEntryList(shell: WindowShell, direction: string, grouped: boolean): { list: Asked<Listing>; pages: Pages } {
-  const pages = listOf(shell, direction, grouped);
+/** 一个方向下的条目；选题的带上要哪一种 */
+export function useEntryList(shell: WindowShell, direction: string, grouped: boolean, state?: IdeaState): { list: Asked<Listing>; pages: Pages } {
+  const pages = listOf(shell, direction, grouped, state);
   return { list: useSyncExternalStore(pages.subscribe, pages.get), pages };
 }
 
@@ -158,24 +168,27 @@ export function useEntryDirection(shell: WindowShell, id: string | undefined): s
   return held?.phase === 'ready' ? held.value.direction.id : undefined;
 }
 
-/** 同一个方向里排在它前面、后面的那一条（↑↓ 换着看），照列表要过的那些算 */
-export function neighbours(shell: WindowShell, direction: string, id: string): { prev?: string; next?: string } {
-  const lists = heldOf(shell).lists;
-  const held = (lists.get(direction) ?? lists.get(`${direction} grouped`))?.get();
-  if (held?.phase !== 'ready') return {};
-  const rows = held.value.sections.flatMap((section) => section.rows);
-  const at = rows.findIndex((row) => row.id === id);
-  return at < 0 ? {} : { prev: rows[at - 1]?.id, next: rows[at + 1]?.id };
+/** 同一个方向里排在它前面、后面的那一条（↑↓ 换着看），照列表要过的那些算；它刚离开那张列表的，照离开以前的 */
+export function neighbours(shell: WindowShell, direction: string, id: string): Beside {
+  const { lists, beside } = heldOf(shell);
+  for (const [key, pages] of lists) {
+    const list = key.startsWith(`${direction} `) ? pages.get() : undefined;
+    if (list?.phase !== 'ready') continue;
+    const rows = list.value.sections.flatMap((section) => section.rows);
+    const at = rows.findIndex((row) => row.id === id);
+    if (at < 0) continue;
+    const found = { prev: rows[at - 1]?.id, next: rows[at + 1]?.id };
+    beside.set(id, found);
+    return found;
+  }
+  return beside.get(id) ?? {};
 }
 
 /** 改一样东西。改成了把动到的主题重新要一次（后台随后也会说知识库变了）；没改成原样交回原因 */
 export async function changeKnowledge(shell: WindowShell, change: KnowledgeChange): Promise<Result<Changed>> {
   const held = heldOf(shell);
   const send = () => shell.knowledge.change(change);
-  const done =
-    change.op === 'star'
-      ? await starAtOnce({ entry: held.entries.get(change.id), lists: [...held.lists.values()] }, change.id, change.on, send)
-      : await send();
+  const done = 'id' in change ? await atOnce({ entry: held.entries.get(change.id), lists: [...held.lists.values()] }, change.id, change, send) : await send();
   if (!done.ok) return done;
   refreshRecords(shell);
   for (const id of done.value.topics) held.topics.get(id)?.again();

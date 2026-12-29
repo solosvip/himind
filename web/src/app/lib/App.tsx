@@ -32,7 +32,7 @@ import { DropVeil } from '../../drop';
 import { createItemsFeed, findItem, orderTime, ranked } from '../../item-list';
 import { useInbox } from '../../inbox';
 import { openSaveToLibrary, ProgressSheet, SaveSheet, useAnnounceDone } from '../../save-to-library';
-import { stepEntry, useSourceMarks } from '../../library';
+import { stepEntry, useIdeaState, useSourceMarks } from '../../library';
 import { knownName, useKbCount } from '../../knowledge';
 import { forgetPlace } from '../../long-list';
 import {
@@ -323,7 +323,7 @@ export function App({ shell }: { shell: WindowShell }) {
 
   const at = { settings: settings !== null, inbox: inboxHere, kb: kbHere, prompts: promptsHere, directory };
   const listCount = listed && !home && author === null && items.status === 'ready' && items.counted && !picked.length ? items.total : undefined;
-  const kbTotal = useKbCount(shell, kbHere, nav.page.path);
+  const kbTotal = useKbCount(shell, kbHere, nav.page.path, useIdeaState(nav.page.path[1]));
   const counts = { inbox: inbox.links.length, kb: kbTotal, directory: authors.list?.length, list: listCount };
   const pane = paneOf(at, source.look, counts);
   const titleHere = !listed || collected.size > 0 || trash || category !== null || author !== null || search ? titleOf(nav.page) : '';

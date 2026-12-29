@@ -1,4 +1,4 @@
-// 左栏下半那一组「知识库」：拆解方向一个一行（开着的，和关了但拆出过东西的），右边是拆出了几个。点一下看它的列表。
+// 左栏下半那一组「知识库」：拆解方向一个一行（开着的，和关了但拆出过东西的），右边是拆出了几个（选题只数没写的）。点一下看它的列表。
 import type { Direction, WindowShell } from '../../bridge';
 import { directionIcon } from '../../icons';
 import { useDirections, useEntryDirection } from '../../knowledge';
@@ -25,7 +25,7 @@ export function DirectionRows({ shell, at }: { shell: WindowShell; at: string | 
           key={one.id}
           icon={directionIcon(one.icon)}
           label={one.name}
-          count={one.entries || undefined}
+          count={(one.ideas ? one.ideas.unwritten : one.entries) || undefined}
           selected={at === one.id}
           data-kb-row={one.id}
           onClick={() => navGo(kbPage(['list', one.id]), { root: true })}

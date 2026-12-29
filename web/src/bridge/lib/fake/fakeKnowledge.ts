@@ -272,7 +272,7 @@ export function answerKnowledge(
   }
   const kept = records(method, path, query, items, body);
   if (kept) return kept;
-  const library = answerLibrary(method, path, query, items, body);
+  const library = answerLibrary(method, path, query, items, body, changed);
   if (library) return library;
   if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return answerChange(body, pathTo);
   if (method !== 'GET') return null;

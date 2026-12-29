@@ -15,6 +15,7 @@ import { useEditing } from './editing';
 import { EntryBody } from './EntryBody';
 import { EntryEdit } from './EntryEdit';
 import { Failed } from './Failed';
+import { IdeaLink, IdeaMark } from './Idea';
 import { Phrased } from './Phrased';
 import { canResplit, turnTo, type Resplit } from './EntryTools';
 import { Sheet } from './Sheet';
@@ -151,6 +152,8 @@ function View({ shell, entry, direction, onOpenItem, onResplit }: Omit<Props, 'i
               <p className="kb-en-kind">
                 <Icon name={directionIcon(entry.direction.icon)} size="sm" />
                 {[entry.direction.name, group].filter(Boolean).join(' · ')}
+                {entry.idea && <IdeaMark shell={shell} id={entry.id} idea={entry.idea} />}
+                {entry.idea?.url && <IdeaLink shell={shell} url={entry.idea.url} />}
               </p>
               {said ? (
                 <h1 className="kb-en-said">

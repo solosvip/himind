@@ -200,10 +200,9 @@ check "选题：题目是大字、按整句排（防：题目里分段的小块�
   "(() => { const b = document.querySelector('.kb-pi-open b'); const parts = [...b.querySelectorAll('span')];
     return parseFloat(getComputedStyle(b).fontSize) >= 28 && parts.every((s) => getComputedStyle(s).display !== 'block'
       && getComputedStyle(s).fontSize === getComputedStyle(b).fontSize); })()"
-expect "选题：工具栏上能只看已标星的（防：挑过的找不回来）" \
-  "[...document.querySelectorAll('.list-pane .tb button, .list-pane .tb [role=radio]')].some((b) => b.textContent.includes('已标星'))"
-ab eval "[...document.querySelectorAll('.list-pane .tb button, .list-pane .tb [role=radio]')].find((b) => b.textContent.includes('已标星')).click()" >/dev/null
-expect "选题：点「已标星」只剩标星的那几个（防：按了没变化）" \
+expect "选题：工具栏上能只看已标星的（防：挑过的找不回来）" "!!document.querySelector('.kb-only-wide [aria-label=只看已标星]')"
+ab eval "document.querySelector('.kb-only-wide [aria-label=只看已标星]').click()" >/dev/null
+expect "选题：点那颗星只剩标星的那几个（防：按了没变化）" \
   "document.querySelectorAll('.kb-pi').length > 0 && document.querySelectorAll('.kb-pi').length < 6"
 no_page_errors "知识库：列表里能点的"
 fi

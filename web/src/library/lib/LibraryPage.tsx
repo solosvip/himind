@@ -1,12 +1,14 @@
 // 一个拆解方向的列表页：按这个方向主要拿来做什么排（查：连线；复制：一面墙；读、挑、打开各排各的）。
 // 数据一截截要（看到快到头了再要），没到、没要到、还空着各写一句；底下是向知识库提问的那一条。
-import { useCallback, useEffect, useMemo } from 'react';
-import type { Direction, WindowShell } from '../../bridge';
-import { useDirections, useEntryList, type Listing, type Pages } from '../../knowledge';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import type { Direction, IdeaState, WindowShell } from '../../bridge';
+import { directionIcon } from '../../icons';
+import { useDirections, useEntryList, type Asked, type Listing, type Pages } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import { EmptyState } from '../../parts';
 import { Failed } from './Failed';
-import { STARRED, useFilter, type Filter } from './filter';
+import { useFilter, type Filter } from './filter';
+import { NO_IDEAS } from './ideaWords';
 import { PickList } from './PickList';
 import { PromptWall } from './PromptWall';
 import { ReadList } from './ReadList';
@@ -23,16 +25,30 @@ const open = (id: string) => navGo(kbPage(['entry', id]));
 
 function Entries({ shell, direction }: { shell: WindowShell; direction: Direction }) {
   const grouped = direction.use === 'copy' || direction.use === 'read' || direction.use === 'open';
-  const { list, pages } = useEntryList(shell, direction.id, grouped);
+  const wanted = useFilter(direction.id).state;
+  const { list, pages, state } = useSteady({ ...useEntryList(shell, direction.id, grouped, direction.ideas ? wanted : undefined), state: wanted });
   if (list.phase === 'loading') return null;
   if (list.phase === 'failed') return <Failed offline={list.offline} message={list.message} again={pages.again} />;
-  if (!list.value.total) {
+  if (!(direction.ideas ? direction.entries : list.value.total)) {
     return <EmptyState icon="book" title={`还没有${direction.name}`} note={`在任意一条收藏下方点「存到知识库」，勾选「${direction.name}」后，拆解出的内容会列在这里。`} />;
   }
-  return <Body shell={shell} direction={direction} listing={list.value} pages={pages} />;
+  return <Body shell={shell} direction={direction} listing={list.value} pages={pages} state={state} />;
 }
 
-function Body({ shell, direction, listing, pages }: { shell: WindowShell; direction: Direction; listing: Listing; pages: Pages }) {
+interface Shown {
+  list: Asked<Listing>;
+  pages: Pages;
+  state: IdeaState;
+}
+
+/** 换着看未写、已写、已过时：新的那份到之前接着摆手上这份，不闪空 */
+function useSteady(next: Shown): Shown {
+  const held = useRef(next);
+  if (next.list.phase !== 'loading' || held.current.list.phase === 'loading') held.current = next;
+  return held.current;
+}
+
+function Body({ shell, direction, listing, pages, state }: { shell: WindowShell; direction: Direction; listing: Listing; pages: Pages; state: IdeaState }) {
   const filter = useFilter(direction.id);
   const looking = sifting(filter);
   // 挑着看、找字的时候，没要来的查不到：把这一个方向全要来
@@ -45,12 +61,14 @@ function Body({ shell, direction, listing, pages }: { shell: WindowShell; direct
   const rows = useMemo(() => sift(all, direction.use, filter), [all, direction.use, filter]);
   return (
     <Sheet hint="在知识库中搜索">
-      {looking && !rows.length ? (
+      {!listing.total ? (
+        <EmptyState icon={directionIcon(direction.icon)} {...NO_IDEAS[state]} />
+      ) : looking && !rows.length ? (
         listing.complete && <p className="kb-none">{nothing(filter)}</p>
       ) : direction.use === 'copy' ? (
         <PromptWall shell={shell} listing={listing} onOpen={open} onView={onView} />
       ) : direction.use === 'pick' ? (
-        <PickList shell={shell} listing={listing} rows={rows} onOpen={open} onView={onView} />
+        <PickList key={state} shell={shell} listing={listing} state={state} starred={filter.starred} rows={rows} onOpen={open} onView={onView} />
       ) : direction.use === 'open' ? (
         <ToolRack shell={shell} listing={listing} onOpen={open} onView={onView} />
       ) : direction.use === 'look' ? (
@@ -63,9 +81,9 @@ function Body({ shell, direction, listing, pages }: { shell: WindowShell; direct
 }
 
 /** 挑完、找完什么都不剩时那一句 */
-function nothing({ only, q }: Filter): string {
+function nothing({ only, q, starred }: Filter): string {
   if (q.trim()) return `没有找到「${q.trim()}」`;
-  return only === STARRED ? '还没有标星的选题' : `没有${only}类的说法`;
+  return starred ? '此列表中没有标星的选题' : `没有${only}类的说法`;
 }
 
 export function LibraryPage({ shell, id }: { shell: WindowShell; id: string }) {

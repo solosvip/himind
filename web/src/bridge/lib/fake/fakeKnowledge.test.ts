@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { changed } from '../knowledge/change';
+import { directions, entries } from '../knowledge/entry';
 import { found } from '../knowledge/find';
 import { recent, waiting } from '../knowledge/records';
 import { branch, tree } from '../knowledge/tree';
@@ -108,6 +110,33 @@ describe('几份编的数据对得上', () => {
     const entries = [...rows.flatMap((row) => row.entry ?? []), ...answers.flatMap((one) => one.entries)];
     expect(entries.length).toBeGreaterThan(5);
     for (const { id, title } of entries) expect(ask('entry', `id=${id}`), id).toMatchObject({ id, title });
+  });
+});
+
+describe('编的选题', () => {
+  const of = 'direction=d0000000004&limit=200';
+  const list = (state = '') => entries(answerKnowledge('GET', '/v1/knowledge/entries', new URLSearchParams(`${of}${state && `&state=${state}`}`))!.body)!;
+  const three = () => ['unwritten', 'written', 'passed'].map((state) => list(state).total);
+  const said: number[] = [];
+  const change = (want: object) => answerKnowledge('POST', '/v1/knowledge/change', undefined, [], JSON.stringify(want), () => said.push(1))!;
+
+  it('三种加起来是全部，和左栏的数一样；日子过了的排在未写的最后（防：页面照一份自己对不上的假数据查）', () => {
+    expect(three()).toEqual([18, 4, 2]);
+    expect(list().total).toBe(24);
+    const counted = directions(answerKnowledge('GET', '/v1/knowledge/directions')!.body)!.directions.find((one) => one.ideas)!;
+    expect(Object.values(counted.ideas!)).toEqual(three());
+    expect(list('unwritten').rows.map((row) => !!row.idea!.late)).toEqual([...Array(16).fill(false), true, true]);
+  });
+
+  it('标成已写：从未写里出去，排到已写的头一条，说一声变了；撤销了回原处；网址写错的不收（防：假的那份标了不动，页面检查查不出毛病）', () => {
+    const { id } = list('unwritten').rows[2]!;
+    const done = changed(change({ op: 'status', id, state: 'written', url: 'example.com/mine' }).body)!;
+    expect(list('written').rows[0]).toMatchObject({ id, idea: { state: 'written', url: 'https://example.com/mine' } });
+    expect([three(), said.length]).toEqual([[17, 5, 2], 1]);
+    change({ op: 'undo', turn: done.turn });
+    expect([three(), list('unwritten').rows[2]!.id, said.length]).toEqual([[18, 4, 2], id, 2]);
+    expect(change({ op: 'status', id, state: 'written', url: '还没发' })).toMatchObject({ status: 400, body: { error: '这不是一个网址' } });
+    expect(three()).toEqual([18, 4, 2]);
   });
 });
 

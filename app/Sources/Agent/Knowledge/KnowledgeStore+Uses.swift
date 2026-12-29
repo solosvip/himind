@@ -21,10 +21,11 @@ extension KnowledgeStore {
         var tie: Tie
     }
 
-    /// 可能列在这一页的几个。用户移除过的不算；这一页有它的话、句句都有误的也不算
+    /// 可能列在这一页的几个。用户移除过的不算；这一页有它的话、句句都有误的也不算；选题写过了、过时了、日子过了的不算
     func useful(on page: Knowledge.Topic) throws -> [Useful] {
-        let files = try directions.list().filter { Self.useful.contains($0.use) }.compactMap(\.id)
+        let useful = try directions.list().filter { Self.useful.contains($0.use) }, files = useful.compactMap(\.id)
         guard !files.isEmpty else { return [] }
+        let late = try late(useful.filter { $0.use == .pick }.compactMap(\.id))
         var here: [String: Int] = [:], wrong: Set<String> = []
         for (index, claim) in page.claims.enumerated() {
             for one in claim.supports {
@@ -33,16 +34,17 @@ extension KnowledgeStore {
         }
         let dropped = try dropped(from: page.id), sources = Set(try shape[page.id]?.items ?? [])
         return try database.rows(Self.usefulEntries(files.count), files.map(SQLite.Value.text)).compactMap { row in
-            guard let id = row[0].text, let direction = row[1].text, let item = row[2].integer, !dropped.contains(id) else { return nil }
+            guard let id = row[0].text, let direction = row[1].text, let item = row[2].integer, !dropped.contains(id), !late.contains(id) else { return nil }
             if let at = here[id] { return .init(entry: id, direction: direction, tie: .here(at)) }
             return wrong.contains(id) ? nil : .init(entry: id, direction: direction, tie: sources.contains(item) ? .beside : .apart)
         }
     }
 
-    /// 这几个方向拆出来、还在知识库里的全部条目
+    /// 这几个方向拆出来、还在知识库里的全部条目。标过已写、已过时的选题除外
     static func usefulEntries(_ directions: Int) -> String {
         """
-        SELECT id, direction, item FROM kb_entries WHERE direction IN (\(marks(directions))) AND aside_at IS NULL AND removed_at IS NULL
+        SELECT id, direction, item FROM kb_entries
+        WHERE direction IN (\(marks(directions))) AND status IS NULL AND aside_at IS NULL AND removed_at IS NULL
         ORDER BY made_at, position, id
         """
     }

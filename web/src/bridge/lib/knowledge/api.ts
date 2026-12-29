@@ -1,7 +1,7 @@
 // 知识库的请求（后台那边的路径在 app/Sources/Shared/KnowledgeAPI.swift）。读不懂整个算没读到，不画一半对一半错的树。
 import type { Result } from '../shell';
 import { changed, type Changed, type KnowledgeChange } from './change';
-import { directions, entries, entry, type Directions, type Entry, type EntryList } from './entry';
+import { directions, entries, entry, type Directions, type Entry, type EntryList, type IdeaState } from './entry';
 import { found, type FindAsk, type KnowledgeFound } from './find';
 import { original, type Original } from './original';
 import { recent, waiting, type Recent, type Waiting } from './records';
@@ -36,8 +36,8 @@ export interface KnowledgeApi {
   original(key: string): Promise<Result<Original>>;
   /** 拆解方向，每个带着拆出了几个条目 */
   directions(): Promise<Result<Directions>>;
-  /** 一个方向下的一截条目，新拆的在前；group 只要这一组 */
-  entries(direction: string, offset: number, group?: string): Promise<Result<EntryList>>;
+  /** 一个方向下的一截条目，新拆的在前；group 只要这一组，state 只要这一种选题 */
+  entries(direction: string, offset: number, group?: string, state?: IdeaState): Promise<Result<EntryList>>;
   /** 一个条目的页 */
   entry(id: string): Promise<Result<Entry>>;
   /** 待归类的一截 */
@@ -64,12 +64,13 @@ export function knowledgeApi(shell: {
     topic: (id) => shell.get(KNOWLEDGE_TOPIC_PATH, [at(id)], (body) => topic(body) ?? null, '这个主题'),
     original: (key) => shell.get(KNOWLEDGE_ORIGINAL_PATH, [`key=${encodeURIComponent(key)}`], (body) => original(body) ?? null, '这条收藏的原文'),
     directions: () => shell.get(KNOWLEDGE_DIRECTIONS_PATH, [], (body) => directions(body) ?? null, '知识库'),
-    entries: (direction, offset, group) =>
+    entries: (direction, offset, group, state) =>
       shell.get(
         KNOWLEDGE_ENTRIES_PATH,
         [
           `direction=${encodeURIComponent(direction)}`,
           group === undefined ? null : `group=${encodeURIComponent(group)}`,
+          state ? `state=${state}` : null,
           `offset=${offset}`,
           `limit=${KNOWLEDGE_MOST}`,
         ],
