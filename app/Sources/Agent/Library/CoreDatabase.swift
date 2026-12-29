@@ -126,7 +126,14 @@ final class CoreDatabase {
         try migrate()
         try previews.backfillVersions()
         try KnowledgeStore.dropStrayMarks(database)
+        if try setting(Self.speakersKey) == nil {
+            try KnowledgeStore.nameSpeakers(database)
+            try setSetting(Self.speakersKey, "1")
+        }
     }
+
+    /// 核心库 settings 里记「知识库里写错是谁说的那几句改过了」的那一格
+    static let speakersKey = "knowledge_speakers"
 
     /// 一项设置；没设过是 nil
     func setting(_ key: String) throws -> String? {

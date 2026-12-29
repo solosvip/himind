@@ -67,7 +67,7 @@ struct Verifier: Sendable {
     /// 新来的一句没查出结果：标什么由「存」照类别定，写清差在哪
     private static func fallback(_ claim: VerifyQuestion.Claim, _ why: String) -> SettlePlan.Verdict? {
         guard case .fresh = claim.key else { return nil }
-        return .init(why: (claim.supports.first?.name.map { "仅\($0)一处来源" } ?? "仅一处来源") + "，" + why)
+        return .init(why: KnowledgeWording.alone(claim.supports.first?.name) + "，" + why)
     }
 
     /// 网页一处一处打开核过，再认记号和凭据

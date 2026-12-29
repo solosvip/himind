@@ -56,13 +56,8 @@ extension KnowledgeTurn {
     static func name(_ row: Row) -> String { KnowledgeTable.mine(row["mine"]?.text)["name"] ?? row["name"]?.text ?? "" }
     func name(of id: String) throws -> String { try row(.nodes, id).map(Self.name) ?? "" }
 
-    /// 更新记录里提到一句说法：太长的断在停顿的地方，不从半个词中间断开；停顿太靠前的不算，剩那几个字认不出是哪一句
-    static func brief(_ text: String, _ limit: Int = 24) -> String {
-        guard text.count > limit else { return "「\(text)」" }
-        let head = text.prefix(limit), pause = head.lastIndex { "，。；：、！？".contains($0) }
-        let clause = pause.map { head[..<$0] }.flatMap { $0.count * 2 >= limit ? $0 : nil }
-        return "「\(clause ?? head.dropLast())…」"
-    }
+    /// 更新记录里提到一句说法：太长的只写开头
+    static func brief(_ text: String) -> String { "「\(KnowledgeWording.head(of: text))」" }
     static func shown(_ row: Row, _ field: String = "text") -> String { KnowledgeTable.mine(row["mine"]?.text)[field] ?? row[field]?.text ?? "" }
 
     /// 在着的下一层，照先后
@@ -132,7 +127,7 @@ extension KnowledgeTurn {
         return id
     }
 
-    /// 没说凭什么的：单一来源写是谁说的
+    /// 没说凭什么的：看法写是谁的，单一来源写是谁说的
     private func reason(for mark: Knowledge.Mark, _ said: Row) throws -> String {
         guard let entry = said["entry"]?.text else { return "" }
         let author = try database.rows("""
@@ -140,8 +135,8 @@ extension KnowledgeTurn {
             FROM kb_entries e JOIN kb_items k ON k.id = e.item LEFT JOIN items i ON i.id = k.item_id LEFT JOIN item_previews p ON p.item_id = i.id
             WHERE e.id = ?
             """, [.text(entry)]).first?[0].text ?? ""
-        if mark == .opinion { return author.isEmpty ? "个人观点" : "\(author)的个人观点" }
-        return author.isEmpty ? "仅一处来源" : "仅\(author)一处来源"
+        guard mark == .opinion else { return KnowledgeWording.alone(author) }
+        return KnowledgeWording.opinion(of: author, relayed: said["origin"]?.text == Knowledge.Origin.relayed.rawValue, who: said["who"]?.text)
     }
 
     /// 条目里的一句撑着树上的一句：离开待归类，记成长到树上了。以前长在别处、那一处已经拿掉的，挪过来
