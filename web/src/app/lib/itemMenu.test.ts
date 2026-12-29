@@ -104,7 +104,7 @@ test('下载、导出（下载与导出第 03 张）：复制路径下面是下�
   const run = runner({ images: counts({ remote: 2, done: 1 }), videos: counts({ remote: 1 }) });
   const some = [item(1), item(2)];
   const entries = itemMenu(some, run);
-  expect(labels(entries).slice(4, 8)).toEqual(['复制 2 条的路径给 AI', '下载 2 条的图片和视频', '删除 2 条已下载的图片', '导出 2 条']);
+  expect(labels(entries).slice(5, 9)).toEqual(['复制 2 条的路径给 AI', '下载 2 条的图片和视频', '删除 2 条已下载的图片', '导出 2 条']);
   pick(entries, '下载 2 条的图片和视频');
   expect(run.download).toHaveBeenCalledWith(some);
   pick(entries, '删除 2 条已下载的图片');

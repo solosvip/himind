@@ -4,7 +4,7 @@ import Testing
 @testable import Agent
 
 /// 知识库以前自带的「提示词」方向退下来（提示词第 09 张）：没动过的，那几条收藏自己重新整理、出现在「提示词」那一页；动过的整个留着，往后是用户自己的方向。
-/// 老资料库照那时候的样子摆：说明是 Samples/knowledge/old-prompts-direction.md（以前放进资料库的原文，一字没改）。内容全是编的。
+/// 老资料库照那时候的样子摆：说明是 Samples/knowledge/old-prompts-direction.json（以前放进资料库的原文，一字没改）。内容全是编的。
 @Suite struct OldPromptDirectionTests {
     typealias G = PromptGatherTests
     typealias K = KnowledgeLibraryTests
@@ -20,7 +20,8 @@ import Testing
     static func age(_ library: Library) async throws {
         _ = try await library.knowledgeDirections()
         let tests = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let text = try String(contentsOf: tests.appending(path: "Samples/knowledge/old-prompts-direction.md"), encoding: .utf8)
+        let sample = try Data(contentsOf: tests.appending(path: "Samples/knowledge/old-prompts-direction.json"))
+        let text = try #require(try JSONDecoder().decode([String: String].self, from: sample)["text"])
         try await library.withKnowledge { store in
             let file = store.directions.folder.appending(path: "提示词.md")
             try Data(text.utf8).write(to: file)
