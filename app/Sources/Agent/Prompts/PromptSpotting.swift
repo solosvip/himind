@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 /// 存进来自己认出来（提示词第 05 张）：判断分类的那次提问里多答一道是非题，够有把握的排进整理提示词那一队，往后和用户点「整理提示词」走同一条路。
-/// - 只问从那天起新存的：提示词那一页头一回开起来时记下一个时间，以前存的一条不问（用户 2026-12-28 定），想要哪条在那条上点「整理提示词」。
+/// - 只问从那天起新存的：有了提示词那一页的 himind 头一回打开资料库时记下一个时间，以前存的一条不问（用户 2026-12-28 定），想要哪条在那条上点「整理提示词」。
 /// - 「整理提示词」选了模型才问：没选的，认出来也没人整理。「自动归类」没选模型的，整条线都不问（Library+Filing）。
 /// - GitHub 的项目不问（一个合集几百条）；排着的、整理过的不问，一条收藏只自己整理一回。内容没变的不再问，变了的再问（FilingRecords.judged）。
 /// - 给它看的就是判断分类的那份（标题、正文、文字稿的开头和结尾），不为这一道多发一样。只写在图里的、埋在长文正中间的认不出来，要用户点。
@@ -12,7 +12,7 @@ enum PromptSpotting {
 
     fileprivate static let sinceKey = "prompts_since"
 
-    /// 提示词那一页头一回开起来：记下从哪一刻起存的才问
+    /// 每回打开资料库都叫，头一回记下从哪一刻起存的才问
     static func begin(_ database: CoreDatabase, at time: Date) throws {
         guard try database.setting(sinceKey) == nil else { return }
         try database.setSetting(sinceKey, CoreDatabase.timestamp(time))
@@ -22,7 +22,7 @@ enum PromptSpotting {
 extension Library {
     /// 从哪一刻起存的要问；不问是 nil
     func promptsSince() throws -> Date? {
-        guard showsPrompts, try gathersPrompts() else { return nil }
+        guard try gathersPrompts() else { return nil }
         return try database.setting(PromptSpotting.sinceKey).flatMap(CoreDatabase.date(from:))
     }
 }

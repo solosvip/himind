@@ -108,12 +108,7 @@ extension Library {
     }
 
     static func promptText(_ one: PromptAPI.Prompt, category: PromptAPI.Category, timeZone: TimeZone) -> String {
-        let kind = switch one.kind {
-        case .image: "图片"
-        case .video: "视频"
-        case .text: "文字"
-        }
-        var lines = ["---", "题目: \(FrontMatter.quoted(one.title))", "分类: \(FrontMatter.quoted(kind + " / " + category.name))"]
+        var lines = ["---", "题目: \(FrontMatter.quoted(one.title))", "分类: \(FrontMatter.quoted(one.kind.name + " / " + category.name))"]
         if let model = one.model { lines.append("模型: \(FrontMatter.quoted(model))") }
         if !one.author.isEmpty { lines.append("作者: \(FrontMatter.quoted(one.author + (one.handle.map { "（@\($0)）" } ?? "")))") }
         if one.url.hasPrefix("http") { lines.append("链接: \(one.url)") }
@@ -130,9 +125,19 @@ extension Library {
     }
 
     /// 原文放在代码框里，一个记号都不会被排掉；原文自己带着反引号的，框多打几个
-    private static func fenced(_ text: String) -> [String] {
+    static func fenced(_ text: String) -> [String] {
         let longest = text.matches(of: /`+/).map(\.output.count).max() ?? 0
         let mark = String(repeating: "`", count: max(3, longest + 1))
         return [mark] + text.components(separatedBy: "\n") + [mark]
+    }
+}
+
+extension PromptAPI.Kind {
+    var name: String {
+        switch self {
+        case .image: "图片"
+        case .video: "视频"
+        case .text: "文字"
+        }
     }
 }

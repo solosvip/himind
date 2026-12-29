@@ -24,7 +24,7 @@ import Testing
             try $0.database.rows("SELECT url, lead, read_state, saved_at FROM items").map { $0.map { $0.text ?? "" } }
         }
         #expect(kept == [["https://x.com/tester/status/100", "原来的正文", "read", "2026-11-10T01:00:00Z"]])
-        #expect(try await library.knowledgeDirections().directions.count == 5)
+        #expect(try await library.knowledgeDirections().directions.count == 4)
         let stats = try await library.stats()
         #expect(stats.knowledge == nil && stats.saved.all == 1)
     }

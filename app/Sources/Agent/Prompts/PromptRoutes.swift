@@ -10,8 +10,6 @@ struct PromptRoutes: Sendable {
 
     func handle(_ request: Request) async -> Response {
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
-        // 试跑什么都不存，没放出来的时候也能用
-        guard library.showsPrompts || request.path == PromptAPI.trial else { return .rejected("没有这个接口：\(request.path)", status: 404) }
         do {
             switch (request.method, request.path) {
             case ("GET", PromptAPI.prompts): return .encoded(try await gatherer.list(try request.query["ids"].map(Self.ids)))

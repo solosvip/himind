@@ -1,6 +1,6 @@
 # 网页检查：「提示词」那一页和图片那面墙（browserCheck.sh 拼进来跑，提示词第 02 张；用 browserCheck.sh 的 open_shell、$S、$pace）。
 # 1 墙：从侧栏进去、排得齐、分组、指着抬起来、点名字复制；2 展开：在那一排下面分开、换一条、几张图、换字再复制、去原收藏再回来；
-# 3 找：搜、只看标星、只看一个模型的、没找到；4 空着的、只有几条的、正在来的、整理不动了、后台没开；5 各种宽、收侧栏、一千条、没放出来。
+# 3 找：搜、只看标星、只看一个模型的、没找到；4 空着的、只有几条的、正在来的、整理不动了、后台没开；5 各种宽、收侧栏、一千条。
 # 假后台记在内存里（fakePrompts.ts，?prompts=几条），字和图都是编的。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 P=window.__pp
@@ -256,13 +256,5 @@ ab eval "$P.area().scrollTop = $P.area().scrollHeight" >/dev/null
 expect "滚到最底：最后一条画出来，还是只有那么些；侧栏亮着最后一组" \
   "$P.cells().some((one) => one.getAttribute('aria-posinset') === '1000') && $P.cells().length < 90 \
     && $P.lit() === $P.rail().filter((one) => one.startsWith('image/')).at(-1) || JSON.stringify([$P.cells().length, $P.lit()])"
-
-open_shell "?live"
-expect "正式版的样子：侧栏没有这一行（防：没做完的先露出来）" "!!$S.\$('.sb-nav [data-kb]') && !$S.\$('.sb-nav [data-prompts]')"
-ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: true, bubbles: true }))" >/dev/null
-expect "⌘K（检查自己的准备）" "!!$S.\$('.command-palette .command-input')"
-ab keyboard type "提示词" >/dev/null
-expect "⌘K 里也没有" "$S.\$('.command-palette .command-input').value === '提示词' \
-  && $S.\$\$('.command-palette .palette-row .palette-t').every((one) => one.textContent !== '提示词')"
 no_page_errors "提示词：各种宽和很多条"
 fi

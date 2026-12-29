@@ -83,8 +83,6 @@ actor Library {
     let timeZone: TimeZone
     /// 认得的来源（Source.all）；检查另给一份，看各处是不是按来源分派
     nonisolated let sources: [Source]
-    /// 提示词那一页给不给用（九张工单做完以前，用户正在用的 himind 里不给；第 09 张删掉这个开关）
-    nonisolated let showsPrompts: Bool
 
     /// 这个编号的来源；不认得是 nil
     nonisolated func source(_ id: String) -> Source? { sources.first { $0.id == id } }
@@ -96,8 +94,7 @@ actor Library {
     }
 
     /// 没有就建好；now、timeZone 给检查固定时间和时区用
-    init(root: URL, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current, sources: [Source] = Source.all,
-         prompts: Bool = false) throws {
+    init(root: URL, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current, sources: [Source] = Source.all) throws {
         for area in Area.allCases where area != .prompts {
             var folder = root.appending(path: area.rawValue, directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -113,14 +110,13 @@ actor Library {
         startedAt = now()
         self.timeZone = timeZone
         self.sources = sources
-        showsPrompts = prompts
         database = try CoreDatabase(path: root.appending(path: Area.database.rawValue).appending(path: CoreDatabase.fileName).path)
         try Self.backfillPreviews(database, root: root, timeZone: timeZone, sources: sources)
         try Self.redoTranslatedSummaries(database, root: root, timeZone: timeZone, sources: sources)
         try Self.redoFourPictures(database, root: root, timeZone: timeZone, sources: sources)
         try Self.redoLocalVideoCovers(database, root: root, timeZone: timeZone, sources: sources)
         try Self.queueWebCovers(database)
-        if prompts { try PromptSpotting.begin(database, at: startedAt) }
+        try PromptSpotting.begin(database, at: startedAt)
         try database.backfill.queueOwnCovers(at: startedAt)
         try Self.backfillSearch(database, root: root, timeZone: timeZone, sources: sources)
         Self.moveWechatNotes(database, root: root, sources: sources)
@@ -141,11 +137,15 @@ actor Library {
             settleBell.ring()
         }
         let more = knowledge.fileSplits() != nil  // 上回没写成的、后来并过的几条，先写一批
-        let store = knowledge
+        let store = knowledge, core = database
         store.unfiled = { [weak self] in Task { await self?.fileMoreSplits() } }
         if more { store.unfiled() }
         // 没改成的下回打开再来，不挡着开库
         do { try store.unproveOwnWord(at: startedAt) } catch { AgentLog.write("知识库：以前自己给自己作证的几句没改成：\(error)") }
+        do {
+            let gathers = try Self.storedAIModels(core).gathersPrompts
+            try OldPromptDirection(database: core, knowledge: store).retire(gathers: gathers, at: startedAt)
+        } catch { AgentLog.write("知识库：自带的「提示词」方向没挪成：\(error)") }
     }
 
     /// 保存时间不照现在的：at 是哪天；old 是以前的一大批（不马上算、不自动归类）

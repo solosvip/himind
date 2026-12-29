@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 // 给其他 AI 看的字（知识库第 07 张）：搜到了什么、一个主题、一个条目、知识树，都写成 MD。
-// 每句说法带标记、凭什么、谁在哪天说的和网址，对方转述时有得可说。能不能信的那几段在 ReaderPages+Proof.swift。
+// 每句说法带标记、凭什么、谁在哪天说的和网址，对方转述时有得可说。能不能信的那几段在 ReaderPages+Proof.swift，提示词在 ReaderPages+Prompts.swift。
 enum ReaderPages {
     /// 搜到的一条收藏，和搜到的那一段
     struct Kept: Sendable {
@@ -29,19 +29,20 @@ enum ReaderPages {
 
     // MARK: - 搜到的
 
-    static func found(_ kept: Search, _ known: Knowledge.Found?, timeZone: TimeZone, source: (String) -> String) -> String {
+    static func found(_ kept: Search, _ known: Knowledge.Found?, _ prompts: PromptHits = .init(), timeZone: TimeZone, source: (String) -> String) -> String {
         var parts: [String] = []
         // 知识是从收藏里拆出来的：收藏里一条够得上的都没有，知识库里那几样又只是比较接近，不算找到
         if let known, !(known.topics.isEmpty && known.entries.isEmpty && known.claims.isEmpty), !(kept.looked != nil && known.near == true) {
             parts.append(notes(known))
         }
+        if let prompts = Self.prompts(prompts) { parts.append(prompts) }
         if !kept.items.isEmpty {
             parts.append((["## 收藏"] + (kept.near ? [close] : []) + kept.items.map { line($0, timeZone, source) }).joined(separator: "\n\n"))
         }
         return parts.isEmpty ? nothing(kept, timeZone) : parts.joined(separator: "\n\n")
     }
 
-    private static let close = "没有直接对得上的，下面几条比较接近。先看是不是在讲用户问的事，不是就说库里没有。"
+    static let close = "没有直接对得上的，下面几条比较接近。先看是不是在讲用户问的事，不是就说库里没有。"
 
     private static func nothing(_ kept: Search, _ timeZone: TimeZone) -> String {
         let again = "换一种说法再找一次；还是没有，就告诉用户库里没有。"
@@ -78,12 +79,12 @@ enum ReaderPages {
         return lines.joined(separator: "\n")
     }
 
-    private static func flat(_ text: String) -> String {
+    static func flat(_ text: String, _ most: Int = brief) -> String {
         let one = text.split(whereSeparator: \.isNewline).joined(separator: " ")
-        return one.count > brief ? one.prefix(brief) + "…" : one
+        return one.count > most ? one.prefix(most) + "…" : one
     }
 
-    private static func facts(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
+    static func facts(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
 
     // MARK: - 一个主题
 

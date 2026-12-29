@@ -10,7 +10,7 @@ import Testing
     typealias Ready = SemanticSearchTests.Ready
 
     static let concepts = ["开头": 0, "剪辑": 1, "字幕": 2, "封面": 3]
-    static let writing = "d0000000003", ideas = "d0000000004", tools = "d0000000005", prompts = "d0000000002"
+    static let writing = "d0000000003", ideas = "d0000000004", tools = "d0000000005"
 
     static func subject(_ word: String, _ name: String) -> F.Subject {
         .init(trunk: "视频", name: name, line: word + "的几个做法", facets: [word + "上篇", word + "下篇"],
@@ -105,7 +105,7 @@ import Testing
         #expect(plan.allSatisfy { $0.hasPrefix("SEARCH") } && plan.contains { $0.contains("(thing=? AND seq=?)") }, "防：一个条目的几段全读出来：\(plan)")
     }
 
-    @Test("模板、工具、选题各一组，照这个先后；句句有误的、提示词、知识点不列；一样都没有的整节没有；向量后来才算好的，开着的窗口自己多出来")
+    @Test("模板、工具、选题各一组，照这个先后；句句有误的、知识点、拿来复制的不列；一样都没有的整节没有；向量后来才算好的，开着的窗口自己多出来")
     func finds() async throws {
         let ready = try await Ready.start(concepts: Self.concepts)
         defer { ready.stop() }
@@ -127,7 +127,9 @@ import Testing
         let far = try await Self.entry(library, "9504", Self.tools, "剪辑开头通用站", "开头和剪辑都有")
         let idea = try await Self.entry(library, "9505", Self.ideas, "开头写废的十次", "开头改了十次的记录")
         let cut = try await Self.entry(library, "9506", Self.ideas, "剪辑最费时间的一步", "剪辑卡在找素材")
-        try await Self.entry(library, "9507", Self.prompts, "开头提示词", "开头让 AI 写", body: "```\n写一句开头\n```")
+        let own = Knowledge.Change(op: .create, text: "把开头的话抄下来。", kind: .direction, name: "现成的话", use: .copy)
+        let lines = try #require(try await KnowledgeTreeTests.change(library, own).id)
+        try await Self.entry(library, "9507", lines, "开头十句", "开头照抄就行", body: "```\n先别划走\n```")
         await KnowledgeFindMeaningTests.filled(finder)
 
         let page = try await Self.page(agent, ids[0]), groups = try #require(page.uses)

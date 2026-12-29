@@ -34,10 +34,15 @@ extension Library {
         var agreedReasons: [String] = []
         /// 用户关掉了「AI 填写收藏原因」
         var reasonsOff = false
+
+        /// 给「整理提示词」选了模型
+        var gathersPrompts: Bool { uses[AIModelAPI.Feature.promptGather.rawValue] != nil }
     }
 
-    func storedAIModels() throws -> StoredAIModels {
-        guard let text = try database.setting(Self.aiModelsKey) else { return StoredAIModels() }
+    func storedAIModels() throws -> StoredAIModels { try Self.storedAIModels(database) }
+
+    static func storedAIModels(_ database: CoreDatabase) throws -> StoredAIModels {
+        guard let text = try database.setting(aiModelsKey) else { return StoredAIModels() }
         return try JSONDecoder().decode(StoredAIModels.self, from: Data(text.utf8))
     }
 

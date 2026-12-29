@@ -127,7 +127,7 @@ actor PromptGatherer {
             let films = try await library.biliVideosLeft(.init(ids: [item], file: nil))
             do { if !films.isEmpty { try await downloads.fetcher.bili?.allow(films, agreed: false) } } catch is Rejection { wanted.removeAll(where: \.video) }
         }
-        try await library.fetchForPrompts(item, wanted.map(\.name), until: await library.now().addingTimeInterval(pace.media))
+        try await library.fetchForPrompts(item, wanted.map(\.name), until: library.now().addingTimeInterval(pace.media))
         if !wanted.isEmpty { await downloads.kick() }
     }
 
@@ -200,7 +200,7 @@ actor PromptGatherer {
 
     private func miss(_ job: PromptJobs.Job, _ why: String, counts: Bool, clean: Bool) async throws {
         AgentLog.write("提示词：第 \(job.item) 条收藏没整理成：\(why)")
-        let again = job.tries < pace.retries.count ? await library.now().addingTimeInterval(pace.retries[job.tries]) : nil
+        let again = job.tries < pace.retries.count ? library.now().addingTimeInterval(pace.retries[job.tries]) : nil
         try await library.missPrompts(job, why, again: again, clean: clean)
         guard counts else { return }
         missed.insert(job.item)

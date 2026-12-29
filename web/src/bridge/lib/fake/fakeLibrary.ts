@@ -291,7 +291,7 @@ export function answerLibrary(
   if (method !== 'GET') return null;
   if (path === KNOWLEDGE_DIRECTIONS_PATH) {
     const directions = DIRECTIONS.map((d) => ({
-      ...ref(d), when: '', use: d.use, ...('group' in d ? { group: d.group } : {}), on: true, preset: true, settles: d.settles, builtin: true,
+      ...ref(d), when: '', use: d.use, ...('group' in d ? { group: d.group } : {}), on: true, preset: true, settles: d.settles, builtin: !('own' in d),
       version: 'a1b2c3d4e5f6', body: '', entries: countOf(d.use), outdated: 0, ...(d.use === 'pick' ? { ideas: ideaCounts() } : {}),
     }));
     return { status: 200, body: { directions, words: [] } };

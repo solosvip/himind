@@ -55,11 +55,8 @@ describe('决策模型', () => {
     expect(reasonAgreement(ai, 'm1').facts!.at(-1)).toEqual(['不发送', '图片、视频']);
   });
 
-  it('窗口里画提示词的，那句里写着也会识别提示词，发的内容一样不多；没画的不提（防：拿去多做一件事，同意时没说）', () => {
-    const said = agreement(ai, 'm1', true), plain = agreement(ai, 'm1');
-    expect(said.detail).toContain('存入新收藏后自动归类、填写收藏原因、识别提示词；');
-    expect(plain.detail).not.toContain('提示词');
-    expect(said.facts).toEqual(plain.facts);
+  it('那句里写着也会识别提示词（防：拿去多做一件事，同意时没说）', () => {
+    expect(agreement(ai, 'm1').detail).toContain('存入新收藏后自动归类、填写收藏原因、识别提示词；');
   });
 
   it('决策模型只在快速决策的下拉框里，排在最前面；翻译里没有', () => {

@@ -71,7 +71,7 @@ extension Library {
             let using = try usesQuickDecide()
             changes.record(using ? try filing.retry(at: now()) : try filing.clear(), content: false)
             // 开着的提示词那一页写着会不会自己认
-            if showsPrompts { changes.recordPrompts([]) }
+            changes.recordPrompts([])
             if using { filingBell.ring() }
         } catch {
             AgentLog.write("自动放分类：换模型以后没重新排好：\(error)")

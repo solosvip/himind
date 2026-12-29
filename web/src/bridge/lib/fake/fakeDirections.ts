@@ -26,7 +26,7 @@ interface Held {
   outdated: number;
 }
 
-/** 自带五个各写着什么 */
+/** 自带四个、和用户留着的那一份各写着什么 */
 const WROTE: Record<string, { when: string; whenNot?: string; body: string }> = {
   d0000000001: { when: '讲清了一件事怎么做、为什么', whenNot: '只是发个心情、晒张图', body: '把能单独记住的结论一条一条拆出来，每条带上原文里的依据。' },
   d0000000002: { when: '给了一段能直接拿去用的话', body: '原样抄下提示词，配上它做出来的样子，按用途分组。' },
@@ -56,7 +56,8 @@ const done = (id?: string): FakeReply => ({ status: 200, body: { turn: 't0000000
 export function fakeDirections() {
   let list: Held[] = DIRECTIONS.map((d) => ({
     id: d.id, name: d.name, icon: d.icon, when: WROTE[d.id]!.when, ...(WROTE[d.id]!.whenNot ? { when_not: WROTE[d.id]!.whenNot } : {}), use: d.use,
-    ...('group' in d ? { group: d.group } : {}), on: true, preset: true, settles: d.settles, builtin: true, version: 'a1b2c3d4e5f6', body: WROTE[d.id]!.body,
+    ...('group' in d ? { group: d.group } : {}), on: true, preset: true, settles: d.settles, builtin: !('own' in d),
+    version: 'a1b2c3d4e5f6', body: WROTE[d.id]!.body,
     ...(d.name === '选题' ? { blanks: [{ name: '写给谁看' }] } : {}), entries: countOf(d.use), outdated: 0,
   }));
   const words = [
@@ -112,8 +113,8 @@ export function fakeDirections() {
     if (!id.startsWith('d')) return null;
     if (change.op === 'reset') {
       const one = list.find((d) => d.id === id);
-      if (!one || !WROTE[id]) return no(400, '这一项不能恢复');
-      one.body = WROTE[id].body;
+      if (!one?.builtin) return no(400, '这一项不能恢复');
+      one.body = WROTE[id]!.body;
       return done();
     }
     if (change.op === 'remove') {

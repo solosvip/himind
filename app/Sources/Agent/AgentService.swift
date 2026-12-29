@@ -107,7 +107,7 @@ struct AgentService: Sendable {
     /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的、shotPace 是去仓库里找封面的（同上）
     /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）；
     /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久，insPages、insPace 是 Instagram 的
-    /// prompts 是给不给用提示词那一页（Library.showsPrompts），promptPace 是整理提示词那件活隔多久再来
+    /// promptPace 是整理提示词那件活隔多久再来
     /// localTools 是找本机 AI 工具用的（本机 AI 工具第 03 张，LocalToolSearch.system）：只有装好的 himind 开着用户的资料库时给，
     /// 检查、检查版不给，不跑用户的登录 shell、不碰用户装的 AI 工具
     static func start(library root: URL, port: UInt16, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
@@ -142,10 +142,10 @@ struct AgentService: Sendable {
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
                       insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace,
-                      prompts: Bool = false, promptPace: PromptGatherer.Pace = .init()) throws -> AgentService {
+                      promptPace: PromptGatherer.Pace = .init()) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
-        let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources, prompts: prompts)
+        let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
         // 公众号原版里的视频：窗口点了现取、下载工人要下时也找它现取文章页拿新地址（公众号这条线第 20、23 张）
         let wechatVideos = WechatVideos(library: library, network: network, endpoints: wechatEndpoints)
         // 没有字幕的 YouTube 视频转文字、导出 YouTube 视频、哔哩哔哩的视频下到本机要的两样小工具，放在资料库的运行环境里（YouTube这条线第 08、09 张；检查换成本机的假 GitHub）

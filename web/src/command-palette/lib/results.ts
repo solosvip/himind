@@ -64,8 +64,6 @@ export interface PaletteData {
   found: readonly Item[] | null;
   /** 知识库里按字找到的；还没问回来是 null */
   known: Pick<KnowledgeFound, 'topics' | 'entries'> | null;
-  /** 有没有「提示词」那一页 */
-  prompts: boolean;
   now: Date;
 }
 
@@ -129,7 +127,7 @@ export function results(input: string, data: PaletteData): Group[] {
       return { key: `source-${id}`, icon: source?.icon ?? 'stack', title: nameOf(id), keys: source?.keys ?? '', act: { kind: 'go', page: { source: id, path: [] } } };
     }),
     knowledge,
-    ...(data.prompts ? [prompts] : []),
+    prompts,
     settings,
     unsorted,
     ...(data.source === 'github' ? [archive] : []),

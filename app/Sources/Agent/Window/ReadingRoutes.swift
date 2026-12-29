@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-// 设置「给其他 AI 用」里「收藏和知识库」那一块的接口（Shared 的 ReadingAPI，知识库第 07 张）：网页经外框转过来，带 Origin 的一律不收
+// 设置「给其他 AI 用」里「收藏、知识库和提示词」那一块的接口（Shared 的 ReadingAPI，知识库第 07 张）：网页经外框转过来，带 Origin 的一律不收
 // （防：插件、网页自己打开、自己要密钥）。
 struct ReadingRoutes: Sendable {
     let library: Library
@@ -34,7 +34,7 @@ struct ReadingRoutes: Sendable {
             return .rejected(rejection.message, status: rejection.status)
         } catch {
             AgentLog.write("\(request.method) \(request.path) 出错：\(error)")
-            return .rejected("处理「收藏和知识库」时出错，详细信息已记录在后台日志中", status: 500)
+            return .rejected("处理「收藏、知识库和提示词」时出错，详细信息已记录在后台日志中", status: 500)
         }
     }
 

@@ -1,4 +1,4 @@
-// 设置「给其他 AI 用」里「收藏和知识库」那几条路和回话的格式（知识库第 07 张），照后台的 app/Sources/Shared/ReadingAPI.swift 写；
+// 设置「给其他 AI 用」里「收藏、知识库和提示词」那几条路和回话的格式（知识库第 07 张），照后台的 app/Sources/Shared/ReadingAPI.swift 写；
 // 样例在 app/Tests/Samples/WindowMessages.json 的 reading、readingTaken、readingGuide。接入说明里带着密钥：点「复制」时才要，网页不存。
 import { isFields } from './protocol';
 

@@ -83,9 +83,9 @@ import Testing
         #expect(try agent.rows("SELECT withheld FROM items WHERE id = \(back)") == [[.integer(1)]], "防：删了再收进来，又给别的 AI 看了")
     }
 
-    @Test("试跑：没放出来的时候也能用，借别的功能选的模型；圈了什么、说了什么都回，什么都不存；标了「不给其他 AI 看」的不收") func trial() async throws {
+    @Test("试跑：没给「整理提示词」选模型也能用，借别的功能选的；圈了什么、说了什么都回，什么都不存；标了「不给其他 AI 看」的不收") func trial() async throws {
         let model = Model(Pick(G.boat, category: "没有的分类", title: "漂着的纸船", more: ["slots": Model.words("木桌")]))
-        let agent = try await G.start(model, choose: false, prompts: false)
+        let agent = try await G.start(model, choose: false)
         defer { agent.stop() }
         let item = try await G.save(agent, [T.tweet("100", text: "拿去用\n\(G.boat)")])
         #expect(try await G.post(agent, PromptAPI.trial, #"{"id": \#(item)}"#).status == 428)

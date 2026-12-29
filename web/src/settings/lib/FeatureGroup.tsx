@@ -19,13 +19,11 @@ import { featureOptions, featureProblem, modelOptions, SEARCHING, toolFor } from
 const NONE = '还没有可用的模型：登录或装好本机 AI 工具，或添加接口模型';
 const NO_IMAGE_MODEL = '还没有图片生成模型，请先在「模型」中添加';
 
-export function FeatureGroup({ ai, chatgpt, disabled, prompts, photos, intros, prompt, onUse }: {
+export function FeatureGroup({ ai, chatgpt, disabled, photos, intros, prompt, onUse }: {
   ai: AIModels | undefined;
   /** ChatGPT 的登录状态（还没读到是 undefined） */
   chatgpt: ChatGPTState | undefined;
   disabled: boolean;
-  /** 画不画「整理提示词」那一行（提示词放出来以前不画） */
-  prompts: boolean;
   /** 接在「自动归类」下面的一行：图片照画面归，不用选模型（PhotoFilingRow） */
   photos: ReactNode;
   /** 选了写 GitHub 项目介绍的模型以后，接在那一行下面的几行（IntroRows）；subscribed：用的是订阅里的额度 */
@@ -39,7 +37,7 @@ export function FeatureGroup({ ai, chatgpt, disabled, prompts, photos, intros, p
   const noTools = ai?.searching ? SEARCHING : NONE;
   return (
     <Group title="功能分配" note="为各项功能选择使用的模型或本机 AI 工具。" data-group="功能分配">
-      {FEATURES.filter((feature) => prompts || feature.key !== 'promptGather').map((feature) => {
+      {FEATURES.map((feature) => {
         const chosen = ai?.uses[feature.key] ?? '';
         const options = ai ? featureOptions(ai, feature.key, chosen, chatgptOption(chatgpt, chosen)) : [];
         const onPlan = chosen === CHATGPT_ID;

@@ -64,7 +64,7 @@ export interface SettingsApi {
   sharing(): Promise<Result<Sharing>>;
   changeSharing(change: SharingChange): Promise<Result<Sharing>>;
   programKey(id: string): Promise<Result<ProgramKey>>;
-  /** 给其他 AI 看收藏和知识库（知识库第 07 张，readingProtocol.ts）：允许看、允许存没有（一回改一样）；复制给 AI 的接入说明 */
+  /** 给其他 AI 看收藏、知识库和提示词（知识库第 07 张，readingProtocol.ts）：允许看、允许存没有（一回改一样）；复制给 AI 的接入说明 */
   reading(): Promise<Result<Reading>>;
   changeReading(change: ReadingChange): Promise<Result<Reading>>;
   readingGuide(): Promise<Result<string>>;
@@ -102,8 +102,8 @@ export function settingsApi({ get, send, ask, read, openInChrome }: SettingsWire
     sharing: () => get(SHARING_PATH, [], parseSharing, '共享设置'),
     changeSharing: (change) => send('POST', SHARING_CHANGE_PATH, change, parseSharing, '共享设置'),
     programKey: (id) => send('POST', SHARING_KEY_PATH, { id }, parseProgramKey, '程序密钥'),
-    reading: () => get(READING_PATH, [], parseReading, '收藏和知识库的设置'),
-    changeReading: (change) => send('POST', READING_CHANGE_PATH, change, parseReading, '收藏和知识库的设置'),
+    reading: () => get(READING_PATH, [], parseReading, '查阅设置'),
+    changeReading: (change) => send('POST', READING_CHANGE_PATH, change, parseReading, '查阅设置'),
     readingGuide: () => send('POST', READING_GUIDE_PATH, {}, parseReadingGuide, '接入说明'),
   };
 }

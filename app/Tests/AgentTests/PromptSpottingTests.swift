@@ -68,21 +68,23 @@ import Testing
         #expect(try await Page.reply(desk.agent).coming.isEmpty)
     }
 
-    @Test("「提示词」那一页开起来以前存的一条不问，重新抓取、内容变了也不问；从那天起存的才问，再重开记的还是头一回那天") func onlyNew() async throws {
+    @Test("还没有「提示词」那一页时存的一条不问，重新抓取、内容变了也不问；从那天起存的才问，再重开记的还是头一回那天") func onlyNew() async throws {
         let model = Model(Pick(G.boat)), clock = TestClock(), secrets = MemorySecrets()
-        func start(_ library: URL? = nil, prompts: Bool) async throws -> TestAgent {
+        func start(_ library: URL? = nil) async throws -> TestAgent {
             try await TestAgent.start(library: library, clock: clock, secrets: secrets, downloadMedia: false,
-                                      localAskers: { id, _ in id == "fake" ? model : nil }, prompts: prompts)
+                                      localAskers: { id, _ in id == "fake" ? model : nil })
         }
-        let before = try await Desk.open(clock: clock, agent: try await start(prompts: false))
-        try await G.use(before.agent, "fake")
+        let before = try await Desk.open(clock: clock, agent: try await start())
         _ = try await before.create("露营")
         try await before.save("100", "以前存的，\(G.boat)")
         #expect(before.fake.asked.count == 1 && Self.spots(before) == 0)
+        // 那时候的资料库里没记着从哪天起
+        try await before.agent.agent.library.withKnowledge { try $0.database.execute("DELETE FROM settings WHERE key = 'prompts_since'") }
         before.agent.stop(keepLibrary: true)
 
         clock.advance(hours: 1)
-        let desk = Desk(agent: try await start(before.agent.library, prompts: true), fake: before.fake, clock: clock)
+        let desk = Desk(agent: try await start(before.agent.library), fake: before.fake, clock: clock)
+        try await G.use(desk.agent, "fake")
         try await desk.save("100", "以前存的，补了一段，\(G.boat)", action: "refresh")
         #expect(desk.fake.asked.count == 2 && Self.spots(desk) == 0)
         try await desk.save("200", G.window)
@@ -90,7 +92,7 @@ import Testing
         desk.agent.stop(keepLibrary: true)
 
         clock.advance(hours: 1)
-        let again = Desk(agent: try await start(before.agent.library, prompts: true), fake: before.fake, clock: clock)
+        let again = Desk(agent: try await start(before.agent.library), fake: before.fake, clock: clock)
         defer { again.close() }
         try await again.save("200", "改了一句，\(G.window)", action: "refresh")
         #expect(Self.spots(again) == 2, "防：重开一次就把那天往后挪，中间存的再也不问")
