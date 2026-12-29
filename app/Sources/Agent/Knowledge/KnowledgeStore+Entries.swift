@@ -9,35 +9,43 @@ extension KnowledgeStore {
         for row in try database.rows("""
             SELECT direction, direction_version, COUNT(*) FROM kb_entries WHERE aside_at IS NULL AND removed_at IS NULL GROUP BY direction, direction_version
             """) { if let id = row[0].text, let version = row[1].text { counts[id, default: [:]][version] = Int(row[2].integer ?? 0) } }
-        return .init(directions: try directions.list().map { file in
+        let files = try directions.list(), ideas = try ideas(files)
+        return .init(directions: files.map { file in
             let versions = counts[file.id ?? ""] ?? [:], total = versions.values.reduce(0, +), blanks = file.blanks
             let original = BuiltInDirections.all.first { $0.id == file.id }
             let edited: Bool? = original.map { $0.version != file.version } == true ? true : nil
             return .init(id: file.id ?? "", name: file.name, icon: file.icon, when: file["when"] ?? "", whenNot: file["when_not"], use: file.use,
                          group: file["group"], on: file.on, preset: file.preset, settles: file.settles,
                          builtin: original != nil, edited: edited, version: file.version,
-                         body: file.body, blanks: blanks.isEmpty ? nil : blanks, entries: total, outdated: total - (versions[file.version] ?? 0))
+                         body: file.body, blanks: blanks.isEmpty ? nil : blanks, entries: total, outdated: total - (versions[file.version] ?? 0),
+                         ideas: ideas[file.id ?? ""])
         }, words: try directions.wordLists().lists)
     }
 
     // MARK: - 一个方向下的条目
 
-    /// 新拆的在前
-    func entries(direction id: String, group: String? = nil, offset: Int, limit: Int) throws -> Knowledge.Entries {
+    /// 新拆的在前。用法是「挑」的方向带上 state 就只列这一种：未写的里日子过了的排到最后，已写、已过时的刚标的在前
+    func entries(direction id: String, group: String? = nil, state asked: Knowledge.Idea.State? = nil, offset: Int, limit: Int) throws -> Knowledge.Entries {
         let files = try directions.list()
         guard let direction = files.first(where: { $0.id == id }) else { throw Rejection(status: 404, message: "找不到这个拆解方向，可能已被删除") }
         try regroup(direction)
+        let state = direction.use == .pick ? asked : nil
+        let live = "e.aside_at IS NULL AND e.removed_at IS NULL"
+            + (state.map { $0 == .unwritten ? " AND e.status IS NULL" : " AND e.status = '\($0.rawValue)'" } ?? "")
         var groups: [Knowledge.Entries.Group]?
         if direction["group"] != nil {
-            groups = try database.rows("SELECT name, COUNT(*) FROM kb_entry_groups WHERE direction = ? GROUP BY name ORDER BY COUNT(*) DESC, name", [.text(id)])
-                .map { .init(name: $0[0].text ?? "", entries: Int($0[1].integer ?? 0)) }
+            let kept = state == nil ? "" : "JOIN kb_entries e ON e.id = g.entry AND \(live)"
+            let counted = "SELECT g.name, COUNT(*) FROM kb_entry_groups g \(kept) WHERE g.direction = ? GROUP BY g.name ORDER BY COUNT(*) DESC, g.name"
+            groups = try database.rows(counted, [.text(id)]).map { .init(name: $0[0].text ?? "", entries: Int($0[1].integer ?? 0)) }
         }
-        let live = "aside_at IS NULL AND removed_at IS NULL"
         let picked = group == nil ? "FROM kb_entries e WHERE direction = ?"
             : "FROM kb_entry_groups g JOIN kb_entries e ON e.id = g.entry WHERE g.direction = ? AND g.name = ?"
         let values = [SQLite.Value.text(id)] + (group.map { [.text($0)] } ?? [])
         let total = try database.rows("SELECT COUNT(*) \(picked) AND \(live)", values)[0][0].integer ?? 0
-        let rows = try rows("\(picked) AND \(live) ORDER BY e.made_at DESC, e.id LIMIT ? OFFSET ?", values + [.integer(Int64(limit)), .integer(Int64(offset))])
+        let late = state == .unwritten ? try late([id]) : []
+        let first = state == .written || state == .passed ? "e.status_at DESC, " : late.isEmpty ? "" : "e.id IN (SELECT value FROM json_each(?)), "
+        let rows = try rows("\(picked) AND \(live) ORDER BY \(first)e.made_at DESC, e.id LIMIT ? OFFSET ?",
+                            values + (late.isEmpty ? [] : [try Self.json(late.sorted())]) + [.integer(Int64(limit)), .integer(Int64(offset))])
         let heads = try heads(rows, files, whole: false)
         let claims = direction.use == .look ? Dictionary(grouping: try said(entries: heads.map(\.id), files), by: \.entry) : [:]
         return .init(direction: direction.ref, total: Int(total), offset: offset, groups: groups,
@@ -64,7 +72,8 @@ extension KnowledgeStore {
                          coverSize: cover.flatMap { $0.size.allSatisfy { $0 > 0 } ? $0.size : nil }, item: item,
                          madeAt: row.date("made_at"), updatedAt: row.date("updated_at"), edited: !Self.edited(row).fields.isEmpty,
                              starred: row.int("starred") == 1,
-                         outdated: direction != nil && direction?.version != row["direction_version"], topics: topics[id] ?? [])
+                         outdated: direction != nil && direction?.version != row["direction_version"], topics: topics[id] ?? [],
+                         idea: direction?.use == .pick ? idea(row) : nil)
         }
     }
 

@@ -10,6 +10,10 @@ export type EntryUse = Read<typeof use>;
 export const directionRef = record({ id: text, name: text, icon: text });
 export type DirectionRef = Read<typeof directionRef>;
 
+/** 选题写没写过：未写、已写、已过时。只由用户标，日子过了也不自动改 */
+export const ideaState = oneOf('unwritten', 'written', 'passed');
+export type IdeaState = Read<typeof ideaState>;
+
 /** 要用户填的一格；还没填的没有 text */
 const blank = record({ name: text, text: maybe(text) });
 
@@ -39,6 +43,8 @@ const direction = record({
   /** 拆出了几个条目，其中照旧说明拆的几个 */
   entries: count,
   outdated: count,
+  /** 拿来挑的方向（选题）：未写、已写、已过时各几个 */
+  ideas: maybe(record({ unwritten: count, written: count, passed: count })),
 });
 export type Direction = Read<typeof direction>;
 /** words：词表，几个方向共用的几张单子 */
@@ -70,6 +76,10 @@ const settled = record({ claim: text, relation: oneOf('same', 'add', 'against') 
 export const said = record({ ...brief, quotes: list(quote), settled: maybe(settled), waiting: maybe(text), why: maybe(text) });
 export type Said = Read<typeof said>;
 
+/** at 是哪天标的，url 是发出去的网址；due 是照时效写着的，最晚写到哪天（「2026-12-20」），late 是还没写、那天已经过了 */
+const idea = record({ state: ideaState, at: maybe(time), url: maybe(text), due: maybe(text), late: maybe(flag) });
+export type Idea = Read<typeof idea>;
+
 /** 列表和条目页里每个样子都有的几样 */
 const head = {
   id: text,
@@ -90,6 +100,8 @@ const head = {
   /** 照旧说明拆的 */
   outdated: flag,
   topics: list(ref),
+  /** 拿来挑的方向（选题）才有 */
+  idea: maybe(idea),
 };
 
 const row = record({ ...head, claims: maybe(list(saidBrief)) });

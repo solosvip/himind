@@ -48,6 +48,10 @@ button.kb-en-from:hover .kb-from > span:not(.icon) { color: var(--c-kb-green-tex
   display: flex; gap: var(--kb-s7); align-items: center; height: var(--sp-20); margin: 0 0 var(--kb-s10);
   font: var(--type-ui-medium); color: var(--c-kb-green-text); text-align: left;
 }
+/* 选题：分类后面是写没写过、哪天标的、发在哪 */
+.kb-en-kind > :is(.kb-idea, .kb-idea-link) { font: var(--type-ui); }
+.kb-en-kind > .kb-idea { margin-left: var(--sp-12); }
+.kb-en-kind > .kb-idea-link.part-focus { margin-left: var(--sp-4); }
 .kb-en-art h1 { margin: 0; font: var(--type-kb-h1); letter-spacing: .005em; text-align: left; text-wrap: balance; }
 /* 第一句：引号挂在左边外面，字和下面的对齐 */
 .kb-en-art h1.kb-en-said { position: relative; font: var(--type-kb-said); }

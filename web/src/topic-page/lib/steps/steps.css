@@ -5,6 +5,10 @@
   position: absolute; bottom: var(--kb-s22); display: flex; gap: var(--sp-8); align-items: center; width: max-content;
   font: var(--type-ui); white-space: nowrap;
 }
+/* 窄了提示条抬到它上面，和底下是搜索框的时候一样 */
+@media (max-width: 1400px) {
+  body:has(.tp-dock) .toasts { bottom: calc(var(--sp-24) + var(--h-toast) + var(--sp-12)); }
+}
 .tp-dock-bar, .tp-dock .tp-dock-find {
   height: calc(var(--h-kb-go) + var(--sp-8)); border-radius: var(--r-full); background: var(--c-block); box-shadow: var(--sh-float);
 }

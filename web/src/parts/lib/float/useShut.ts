@@ -1,4 +1,4 @@
-// 菜单、小面板什么时候自己收起（两样同一套）：点了外面、打开它的那一处挪了、窗口真的变了大小、窗口失去焦点。
+// 菜单、小面板什么时候自己收起（两样同一套）：点了外面、打开它的那一处挪了、窗口真的变了大小、窗口失去焦点（stays 的不收）。
 // 外面滚动了不一定收：只有跟着滚走的才收。别处自己滚一下（换了一页，左栏把现在这一行滚到看得见）不收，不然菜单一闪就没（待定第 246 张）。
 import { useEffect, useRef } from 'react';
 import { closeFloat } from './floatStore';
@@ -12,9 +12,11 @@ interface Shut {
   anchor: Element | null;
   /** 点的、滚的这一处在不在它里面 */
   inside: (node: Node) => boolean;
+  /** 窗口失去焦点时不收：要去别的软件里拷贝东西再回来贴的 */
+  stays?: boolean;
 }
 
-export function useShut({ leaving, opener, anchor, inside }: Shut): void {
+export function useShut({ leaving, opener, anchor, inside, stays }: Shut): void {
   const holds = useRef(inside);
   holds.current = inside;
   useEffect(() => {
@@ -38,12 +40,12 @@ export function useShut({ leaving, opener, anchor, inside }: Shut): void {
     document.addEventListener('pointerdown', down, true);
     document.addEventListener('scroll', scroll, true);
     window.addEventListener('resize', resize);
-    window.addEventListener('blur', blur);
+    if (!stays) window.addEventListener('blur', blur);
     return () => {
       document.removeEventListener('pointerdown', down, true);
       document.removeEventListener('scroll', scroll, true);
       window.removeEventListener('resize', resize);
       window.removeEventListener('blur', blur);
     };
-  }, [leaving, opener, anchor]);
+  }, [leaving, opener, anchor, stays]);
 }

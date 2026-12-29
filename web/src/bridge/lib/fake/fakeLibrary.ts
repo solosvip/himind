@@ -2,6 +2,8 @@
 // 第几条是照号算出来的，编多少条都一样快；每个方向默认几十条，页面地址写 ?kbentries=30000 就每个方向编三万条，?kbentries=0 看空着的样子。
 import type { WireItem } from '../protocol';
 import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_DIRECTIONS_PATH, KNOWLEDGE_ENTRIES_PATH, KNOWLEDGE_ENTRY_PATH } from '../knowledge/api';
+import type { IdeaState } from '../knowledge/entry';
+import { dueText, ideaAt, inOrder, markedIdea, type FakeIdea } from './fakeIdeas';
 import { topicNamed } from './fakeKnowledgeNames';
 import { AUTHORS, CLAIMS, DIRECTIONS, GROUPS, LINES, LONG_QUOTE, PROMPTS, TITLES, TOPICS, type FakeUse } from './fakeLibraryWords';
 import { picture } from './pictures';
@@ -94,8 +96,30 @@ function claimsOf(d: Direction, i: number) {
 
 const topicAt = (t: number) => topicNamed(TOPICS[t]!);
 
-/** 这扇窗口里用户改过的：标星、改字、移出知识库 */
-const changes = new Map<string, { starred?: boolean; edited?: Record<string, string>; removed?: boolean }>();
+/** 这扇窗口里用户改过的：标星、改字、选题写没写过、移出知识库 */
+interface Mine {
+  starred?: boolean;
+  edited?: Record<string, string>;
+  idea?: FakeIdea;
+  removed?: boolean;
+}
+const changes = new Map<string, Mine>();
+/** 每一回改的是哪一条、改之前是什么样：撤销换回去 */
+const turns = new Map<string, { id: string; was: Mine }>();
+
+const pickDirection = DIRECTIONS.find((d) => d.use === 'pick')!;
+const ideaNow = (i: number): FakeIdea => changes.get(idOf(pickDirection, i))?.idea ?? ideaAt(i);
+function allIdeas(): readonly { i: number; idea: FakeIdea }[] {
+  const mine = new Map([...changes].flatMap(([id, one]) => (id.startsWith(idOf(pickDirection, 0).slice(0, 2)) ? [[Number(id.slice(2)), one] as const] : [])));
+  return Array.from({ length: countOf('pick') }, (_, i) => ({ i, idea: mine.get(i)?.idea ?? ideaAt(i) })).filter(({ i }) => !mine.get(i)?.removed);
+}
+
+/** 选题三种各几个 */
+export function ideaCounts(): Record<IdeaState, number> {
+  const counts = { unwritten: 0, written: 0, passed: 0 };
+  for (const { idea } of allIdeas()) counts[idea.state] += 1;
+  return counts;
+}
 
 /** 头一组的头两张：垫着全白的图、很花的图 */
 const [WHITE, BUSY] = [0, GROUPS.copy!.length];
@@ -114,7 +138,7 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
     look: [],
     copy: [{ name: '用途', text: group }, ...(i % 2 ? [{ name: '适用模型', text: pick(['图像模型', '视频模型', '对话模型'], i) }] : [])],
     read: [{ name: '内容类型', text: group }],
-    pick: [{ name: '目标读者', text: pick(['早上赶时间的人', '第一次养植物的人', '周末自己修车的人'], i) }, { name: '时效', text: pick(['一直能写', '这个季节', '这周'], i) }],
+    pick: [{ name: '目标读者', text: pick(['早上赶时间的人', '第一次养植物的人', '周末自己修车的人'], i) }, { name: '时效', text: dueText(i) }],
     open: [{ name: '用途', text: group }, { name: '价格', text: pick(['免费', '买断', '按月'], i) }],
   }[d.use];
   const take = {
@@ -143,11 +167,16 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
     outdated: i % 23 === 7,
     topics: claims ? [...new Map(claims.flatMap((one) => (one.topic ? [[one.topic.id, one.topic]] : []))).values()] : linked,
     ...(claims ? { claims } : {}),
+    ...(d.use === 'pick' ? { idea: ideaNow(i) } : {}),
     ...mine?.edited,
   };
 }
 
-function list(d: Direction, offset: number, limit: number, group: string | null, items: readonly WireItem[]) {
+function list(d: Direction, offset: number, limit: number, group: string | null, state: IdeaState | null, items: readonly WireItem[]) {
+  if (d.use === 'pick' && state) {
+    const all = inOrder(state, allIdeas());
+    return { direction: ref(d), total: all.length, offset, rows: all.slice(offset, offset + limit).map(({ i }) => row(d, i, items)) };
+  }
   const total = countOf(d.use);
   const names = 'group' in d ? GROUPS[d.use]! : [];
   const g = group === null ? -1 : names.indexOf(group);
@@ -191,16 +220,32 @@ function placeOf(id: string): { d: Direction; i: number } | null {
   return d && Number.isInteger(i) && i < countOf(d.use) && id === idOf(d, i) && !changes.get(id)?.removed ? { d, i } : null;
 }
 
-/** 改一个条目；不是条目回 null（那是树上的东西） */
-function change(body: string | undefined): { status: number; body: unknown } | null {
-  const want = JSON.parse(body ?? '{}') as { op?: string; id?: string; field?: string; text?: string; on?: boolean };
-  if (!want.id || !placeOf(want.id)) return null;
-  const mine = changes.get(want.id) ?? {};
-  if (want.op === 'star') changes.set(want.id, { ...mine, starred: !!want.on });
-  else if (want.op === 'edit') changes.set(want.id, { ...mine, edited: { ...mine.edited, [want.field ?? '']: want.text ?? '' } });
-  else if (want.op === 'remove') changes.set(want.id, { ...mine, removed: true });
-  else return null;
-  return { status: 200, body: { turn: 'r0000000001', topics: [] } };
+/** 改一个条目，或者撤回一回；不是条目回 null（那是树上的东西） */
+function change(body: string | undefined, changed?: () => void): { status: number; body: unknown } | null {
+  const want = JSON.parse(body ?? '{}') as {
+    op?: string; id?: string; field?: string; text?: string; on?: boolean; state?: IdeaState; url?: string; turn?: string;
+  };
+  const back = want.op === 'undo' ? turns.get(want.turn ?? '') : undefined;
+  const id = back?.id ?? want.id;
+  const at = id ? placeOf(id) : null;
+  if (!id || (!at && !back)) return null;
+  const mine = changes.get(id) ?? {};
+  let next: Mine;
+  if (back) next = back.was;
+  else if (want.op === 'star') next = { ...mine, starred: !!want.on };
+  else if (want.op === 'edit') next = { ...mine, edited: { ...mine.edited, [want.field ?? '']: want.text ?? '' } };
+  else if (want.op === 'remove') next = { ...mine, removed: true };
+  else if (want.op === 'status' && at!.d === pickDirection) {
+    const idea = markedIdea(ideaNow(at!.i), want.state!, want.url);
+    if (!idea) return { status: 400, body: { error: '这不是一个网址' } };
+    next = { ...mine, idea };
+  } else return null;
+  const turn = `r7${String(turns.size + 1).padStart(9, '0')}`;
+  turns.set(turn, { id, was: mine });
+  changes.set(id, next);
+  // 选题那三个数也变了：和后台一样说一声
+  if (back || want.op === 'status') changed?.();
+  return { status: 200, body: { turn, topics: [] } };
 }
 
 function page(id: string, items: readonly WireItem[]) {
@@ -239,20 +284,23 @@ export function answerLibrary(
   query: URLSearchParams,
   items: readonly WireItem[] = [],
   sent?: string,
+  /** 知识库变了，说一声 */
+  changed?: () => void,
 ): { status: number; body: unknown } | null {
-  if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return change(sent);
+  if (method === 'POST' && path === KNOWLEDGE_CHANGE_PATH) return change(sent, changed);
   if (method !== 'GET') return null;
   if (path === KNOWLEDGE_DIRECTIONS_PATH) {
     const directions = DIRECTIONS.map((d) => ({
       ...ref(d), when: '', use: d.use, ...('group' in d ? { group: d.group } : {}), on: true, preset: true, settles: d.settles, builtin: true,
-      version: 'a1b2c3d4e5f6', body: '', entries: countOf(d.use), outdated: 0,
+      version: 'a1b2c3d4e5f6', body: '', entries: countOf(d.use), outdated: 0, ...(d.use === 'pick' ? { ideas: ideaCounts() } : {}),
     }));
     return { status: 200, body: { directions, words: [] } };
   }
   if (path === KNOWLEDGE_ENTRIES_PATH) {
     const d = DIRECTIONS.find((one) => one.id === query.get('direction'));
     if (!d) return { status: 404, body: { error: '找不到这个拆解方向，可能已被删除' } };
-    return { status: 200, body: list(d, Number(query.get('offset') ?? 0), Number(query.get('limit') ?? 50), query.get('group'), items) };
+    const state = query.get('state') as IdeaState | null;
+    return { status: 200, body: list(d, Number(query.get('offset') ?? 0), Number(query.get('limit') ?? 50), query.get('group'), state, items) };
   }
   if (path !== KNOWLEDGE_ENTRY_PATH) return null;
   const found = page(query.get('id') ?? '', items);

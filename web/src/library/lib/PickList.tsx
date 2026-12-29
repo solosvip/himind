@@ -1,21 +1,29 @@
-// 选题（拿来挑的方向）：题目放大了看，下面是从哪个角度讲；右边是给谁看、趁不趁早这些短栏和来源。左边一颗星，工具栏里能只看标星的。
+// 选题（拿来挑的方向）：题目放大了看，下面是从哪个角度讲；右边是给谁看、趁不趁早这些短栏，写没写过（点开改），从哪条收藏来的。
+// 左边一颗星，工具栏里能只看标星的。日子过了的题目浅一档。标成另一种、取消了星的那条在原处淡出，下面的滑上来。
 import { Fragment } from 'react';
-import type { EntryRow, WindowShell } from '../../bridge';
+import type { EntryRow, IdeaState, WindowShell } from '../../bridge';
 import { changeKnowledge, type Listing } from '../../knowledge';
 import { CardWall } from '../../long-list';
 import { RowButton, showToast, tokenPx } from '../../parts';
+import { IdeaLink, IdeaMark } from './Idea';
 import { Source } from './Source';
 import { Phrased } from './Phrased';
 import './pickList.css';
 
-async function star(shell: WindowShell, row: EntryRow): Promise<void> {
-  const done = await changeKnowledge(shell, { op: 'star', id: row.id, on: !row.starred });
-  if (!done.ok) showToast(`无法${row.starred ? '取消星标' : '标星'}：${done.message}`, { icon: 'alert' });
+/** leaves：只看标星的时候取消一颗，这条就从眼前走了，说一声、能撤销 */
+async function star(shell: WindowShell, id: string, on: boolean, leaves = false): Promise<void> {
+  const done = await changeKnowledge(shell, { op: 'star', id, on });
+  if (!done.ok) showToast(`无法${on ? '标星' : '取消星标'}：${done.message}`, { icon: 'alert' });
+  else if (leaves) showToast('已取消星标', { actions: [{ label: '撤销', onClick: () => void star(shell, id, true) }] });
 }
 
 interface Props {
   shell: WindowShell;
   listing: Listing;
+  /** 看的是哪一种；自己建的方向也有 */
+  state: IdeaState;
+  /** 只看标星的 */
+  starred: boolean;
   rows: readonly EntryRow[];
   onOpen(id: string): void;
   onView(index: number): void;
@@ -29,7 +37,7 @@ function estimate(row: EntryRow, width: number): number {
   return tokenPx('--kb-pick-rest') + title + lines(row.summary, '--kb-pick-say-letter') * tokenPx('--kb-pick-say-line');
 }
 
-export function PickList({ shell, listing, rows, onOpen, onView }: Props) {
+export function PickList({ shell, listing, state, starred, rows, onOpen, onView }: Props) {
   const first = rows[0]?.id;
   return (
     <CardWall
@@ -37,12 +45,20 @@ export function PickList({ shell, listing, rows, onOpen, onView }: Props) {
       rows={rows}
       rowKey={(row) => row.id}
       estimate={estimate}
-      place={`kb/${listing.direction.id}`}
+      place={`kb/${listing.direction.id}/${state}`}
       fromStart
+      moves
       label={listing.direction.name}
       onView={onView}
       renderCard={(row, _, at) => (
-        <li key={at.key} className="kb-pi" style={at.style} data-card-key={at.key} data-first={row.id === first || undefined}>
+        <li
+          key={at.key}
+          className="kb-pi"
+          style={at.style}
+          data-card-key={at.key}
+          data-first={row.id === first || undefined}
+          data-late={row.idea?.late || undefined}
+        >
           <div className="kb-pi-in">
             <RowButton
               icon={row.starred ? 'starFill' : 'star'}
@@ -50,7 +66,7 @@ export function PickList({ shell, listing, rows, onOpen, onView }: Props) {
               tone="star"
               label={row.starred ? '取消星标' : '标星'}
               pressed={row.starred}
-              onClick={() => void star(shell, row)}
+              onClick={() => void star(shell, row.id, !row.starred, starred)}
             />
             <button type="button" className="kb-pi-open part-focus" onClick={() => onOpen(row.id)}>
               <b>
@@ -65,6 +81,22 @@ export function PickList({ shell, listing, rows, onOpen, onView }: Props) {
                   <dd>{one.text}</dd>
                 </Fragment>
               ))}
+              {row.idea && (
+                <>
+                  <dt>状态</dt>
+                  <dd>
+                    <IdeaMark shell={shell} id={row.id} idea={row.idea} />
+                  </dd>
+                </>
+              )}
+              {row.idea?.url && (
+                <>
+                  <dt>发布</dt>
+                  <dd>
+                    <IdeaLink shell={shell} url={row.idea.url} />
+                  </dd>
+                </>
+              )}
               <dt>来自</dt>
               <dd>
                 <Source item={row.item} />

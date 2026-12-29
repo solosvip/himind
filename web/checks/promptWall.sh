@@ -92,6 +92,8 @@ expect "再合上：光标回到那张图上（防：用键盘的人合上以后
 ab eval "$P.open($P.idOf($P.cells()[6])); $G.change([99950], (was) => was.map((each) => (each.id === 99950 ? { ...each, title: '改过的题目' } : each)))" >/dev/null
 expect "点开的那一刻名单又来了一遍：那块照样滑到眼前（防：卡在窗口底边，只露一条）" "$P.still() && $P.parted() === true && $P.seen() || JSON.stringify($P.box($P.panel()))"
 ab press Escape >/dev/null
+# 墙往回滑着的时候，眼前是下面那些，头上几张还没画出来
+expect "合上，墙滑回去停好（检查自己的准备）" "$P.still() && !$S.\$('.prompt-unfold')"
 
 ab eval "window.__many = $P.find((each) => $P.images(each).length > 2); $P.open(window.__many)" >/dev/null
 expect "一条里有几张图：大图下面一行小图" "$P.still() && $P.panel().querySelectorAll('.prompt-thumb').length === 3"

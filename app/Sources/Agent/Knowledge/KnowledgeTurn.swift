@@ -225,7 +225,7 @@ final class KnowledgeTurn {
 
     private func guardUser(_ table: KnowledgeTable, _ key: [String], _ current: Row, _ columns: some Collection<String>, under: Bool) throws {
         // 移出去的条目 AI 拿不回来；只有整份都移出去过、用户自己又点了一次拆的，跟着回来
-        for column in columns where ["mine", "starred", "removed_at"].contains(column) && !(under && column == "removed_at") {
+        for column in columns where Self.userOnly.contains(column) && !(under && column == "removed_at") {
             throw UserOwned(table: table, key: key, column: column)
         }
         let mine = KnowledgeTable.mine(current["mine"]?.text)
@@ -236,6 +236,9 @@ final class KnowledgeTurn {
             if mine[Self.place] != nil, table.places.contains(column) || column == "gone_at" { throw UserOwned(table: table, key: key, column: column) }
         }
     }
+
+    /// 只有用户能动的几栏
+    private static let userOnly: Set<String> = ["mine", "starred", "removed_at", "status", "status_at", "status_url"]
 
     /// mine 里的一样：这一处是用户放在这儿的
     static let place = "place"

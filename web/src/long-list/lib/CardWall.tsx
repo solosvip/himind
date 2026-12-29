@@ -7,8 +7,10 @@
 // 上下两张隔多远 --wall-vgap，图片墙改小）；
 // aligned 是一排排对齐（视频网格，第 33 张工单），不写是错开排。
 // sections 是分段：每段左边一栏放它的名字（知识库的提示词墙照用途分组），左边空出多宽读 --wall-lead。
+// moves 是名单里少了几张、多了几张时动着换（crossing.ts）。
 import { Fragment, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { reducedMotion, RowList, scrollParent, tokenMs, tokenPx, tokenText } from '../../parts';
+import { crossOver, lookBefore, type Before } from './crossing';
 import { endWidth } from './endWidth';
 import type { RowKey } from './heights';
 import type { LongListHandle } from './LongList';
@@ -47,6 +49,8 @@ export interface CardWallProps<R> {
   aligned?: boolean;
   /** 分段：from 是这一段第一张在 rows 里排第几（从小到大），head 画在这一段左边 */
   sections?: readonly { key: string; from: number; head: ReactNode }[];
+  /** 名单里少了几张、多了几张时动着换：留下的滑过去，走的淡出，来的淡入（知识库的选题） */
+  moves?: boolean;
   /** 放在卡片墙最外面那一层上的（竖屏视频的 data-tall） */
   data?: Record<`data-${string}`, string | undefined>;
   ref?: Ref<CardWallHandle>;
@@ -116,6 +120,8 @@ export function CardWall<R>(props: CardWallProps<R>) {
   const laid = useRef<{ width: number; wall: Wall; order: ReadonlyMap<string, number> } | null>(null);
   /** 正在滑的那一下 */
   const flying = useRef(new WeakMap<Element, Animation>());
+  /** 要动着换时，换之前画着哪几张 */
+  const before = useRef<Before | null>(null);
   /** 换宽之前每段的名字停在哪 */
   const heads = useRef<number[]>([]);
   /** 每张排第几（画着的卡片上写的键是一串字）。几万张时滚一下找几十回，不能一张张比 */
@@ -149,6 +155,7 @@ export function CardWall<R>(props: CardWallProps<R>) {
   const seen = useRef(rows);
   if (seen.current !== rows) {
     seen.current = rows;
+    if (props.moves && box.current) before.current = lookBefore(box.current);
     if (coming.current !== null && indexOf(coming.current) >= 0) {
       pin.current = { key: coming.current, offset: line.current + spec.top };
       coming.current = null;
@@ -267,17 +274,19 @@ export function CardWall<R>(props: CardWallProps<R>) {
     return true;
   }
 
-  /** 宽度变了：画着的卡片从眼前的位置、大小滑到新的（图片墙同理，RowWall 的 slide）。shift 是钉回眼前那张时滚动条挪了多少。
+  /** 宽度变了、名单换了（moves）：画着的卡片从眼前的位置、大小滑到新的（图片墙同理，RowWall 的 slide）。shift 是钉回眼前那张时滚动条挪了多少。
    *  一条占整行的（知识库里只排一列的那几面）只挪不缩放：里面多是字，缩放会忽大忽小；知识点那页还照眼前的位置画连线 */
   function slide(list: HTMLOListElement, shift: number) {
-    const was = laid.current;
+    const was = laid.current, turned = before.current;
     laid.current = { width, wall, order: order.current!.at };
-    if (!was || was.width === width || reducedMotion()) return;
+    before.current = null;
+    if (was && turned) crossOver(list, turned, was.order, order.current!.at, shift);
+    if (!was || (was.width === width && !turned) || reducedMotion()) return;
     const single = was.wall.cols === 1 && wall.cols === 1;
     const moves = [...list.children].flatMap((el) => {
       const key = (el as HTMLElement).dataset.cardKey!;
       const from = was.wall.spots[was.order.get(key) ?? -1], to = wall.spots[indexOf(key)];
-      if (!from || !to) return [];
+      if (!from || !to || turned?.drawn.has(key) === false) return [];
       // 上一下还没滑完又来一下：接着眼前看得见的
       const m = flying.current.get(el)?.playState === 'running' ? new DOMMatrix(getComputedStyle(el).transform) : new DOMMatrix();
       const x = from.x + m.e - to.x, y = from.y + m.f - to.y + shift, k = single ? 1 : (was.wall.colW * m.a) / wall.colW;
@@ -285,7 +294,7 @@ export function CardWall<R>(props: CardWallProps<R>) {
     });
     const timing = { duration: tokenMs('--t-layout'), easing: tokenText('--ease-layout') };
     // 每段的名字也跟着滑；正停在顶上的本来就没动
-    headsOf().forEach((el, k) => {
+    if (was.width !== width) headsOf().forEach((el, k) => {
       const y = (heads.current[k] ?? 0) - el.getBoundingClientRect().top;
       if (heads.current[k] !== undefined && Math.abs(y) >= 0.5) moves.push({ el, start: `translateY(${y}px)` });
     });

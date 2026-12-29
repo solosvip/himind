@@ -42,6 +42,14 @@ extension Knowledge {
         var entries: Int
         /// 其中照旧说明拆的几个
         var outdated: Int
+        /// 用法是「挑」的方向（选题）：未写、已写、已过时各几个
+        var ideas: Ideas?
+    }
+
+    struct Ideas: Codable, Sendable, Equatable {
+        var unwritten: Int
+        var written: Int
+        var passed: Int
     }
 
     struct Directions: Codable, Sendable, Equatable {
@@ -93,6 +101,22 @@ extension Knowledge {
         var thumb: String?
     }
 
+    /// 一条选题写没写过、还来不来得及
+    struct Idea: Codable, Sendable, Equatable {
+        /// 未写、已写、已过时。只由用户标：日子过了也不替他改成已过时
+        enum State: String, Codable, Sendable, CaseIterable { case unwritten, written, passed }
+
+        var state: State
+        /// 哪天标的；未写的没有
+        var at: Date?
+        /// 发出去的网址，标已写时填的
+        var url: String?
+        /// 照它写着的时效，最晚写到哪天（含那天）：「2026-12-20」。没写日子的没有
+        var due: String?
+        /// 还没写，那天已经过了
+        var late: Bool?
+    }
+
     /// 条目里的每个样子都有的几样
     struct EntryHead: Codable, Sendable, Equatable {
         var id: String
@@ -115,6 +139,8 @@ extension Knowledge {
         var outdated: Bool
         /// 长进了哪几个主题
         var topics: [Ref]
+        /// 用法是「挑」的方向（选题）才有
+        var idea: Idea?
     }
 
     struct Entries: Codable, Sendable, Equatable {

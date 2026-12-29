@@ -10,6 +10,8 @@ extension Knowledge {
             case reset
             /// 标星：id、on
             case star
+            /// 选题写没写过：id、state；写了的可以带发出去的网址 url，不带就是没有
+            case status
             /// 挪：ids 是几个主题、分支、下级分支、几句说法、几面；to 是挪到哪
             case move
             /// 几个主题并成一个：ids 并进 into
@@ -50,6 +52,8 @@ extension Knowledge {
         var excludes: String?
         var when: String?
         var use: Direction.Use?
+        var state: Idea.State?
+        var url: String?
         var turn: String?
     }
 

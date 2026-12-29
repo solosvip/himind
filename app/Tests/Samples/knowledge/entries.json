@@ -1,5 +1,5 @@
 {
-  "_说明": "一个方向下的条目：GET /v1/knowledge/entries?direction=&group=&offset=&limit=。这里六个方向各放一份，有分组的可以带 &group=。内容全是编的",
+  "_说明": "一个方向下的条目：GET /v1/knowledge/entries?direction=&group=&offset=&limit=。这里六个方向各放一份，有分组的可以带 &group=，选题能带 &state= 只要未写、已写、已过时里的一种。内容全是编的",
   "by_direction": {
     "d0000000001": {
       "direction": {
@@ -605,15 +605,60 @@
         "name": "选题",
         "icon": "lightbulb"
       },
-      "total": 1,
+      "total": 3,
       "offset": 0,
       "groups": [
+        {
+          "name": "先讲翻车",
+          "entries": 2
+        },
         {
           "name": "只留一个动作",
           "entries": 1
         }
       ],
       "rows": [
+        {
+          "id": "e0000000015",
+          "title": "新磨豆机发布前，旧的那台先别卖",
+          "summary": "三样能自己换的零件，换完和新的差多少。",
+          "fields": [
+            {
+              "name": "目标读者",
+              "text": "想换磨豆机、又嫌贵的人"
+            },
+            {
+              "name": "时效",
+              "text": "要赶在 12 月 18 日的发布会以前"
+            },
+            {
+              "name": "内容类型",
+              "text": "先讲翻车"
+            }
+          ],
+          "item": {
+            "key": "reddit/t3_sample2",
+            "id": 107,
+            "source": "reddit",
+            "source_id": "t3_sample2",
+            "author": "slowrider",
+            "title": "My grinder just died, what now?",
+            "saved_at": "2026-12-12T09:30:00Z",
+            "url": "https://www.reddit.com/r/Coffee/comments/sample2/",
+            "state": "here"
+          },
+          "made_at": "2026-12-12T10:02:00Z",
+          "updated_at": "2026-12-12T10:02:00Z",
+          "edited": false,
+          "starred": false,
+          "outdated": false,
+          "topics": [],
+          "idea": {
+            "state": "unwritten",
+            "due": "2026-12-18",
+            "late": true
+          }
+        },
         {
           "id": "e0000000012",
           "title": "上班前五分钟，冲得好一杯吗",
@@ -653,7 +698,51 @@
           "edited": false,
           "starred": false,
           "outdated": false,
-          "topics": []
+          "topics": [],
+          "idea": {
+            "state": "unwritten"
+          }
+        },
+        {
+          "id": "e0000000016",
+          "title": "磨豆机三年没清，倒出来的是什么",
+          "summary": "拆开拍一遍，再写清多久该清一回。",
+          "fields": [
+            {
+              "name": "目标读者",
+              "text": "买了磨豆机就没拆开过的人"
+            },
+            {
+              "name": "时效",
+              "text": "一直能写"
+            },
+            {
+              "name": "内容类型",
+              "text": "先讲翻车"
+            }
+          ],
+          "item": {
+            "key": "reddit/t3_sample2",
+            "id": 107,
+            "source": "reddit",
+            "source_id": "t3_sample2",
+            "author": "slowrider",
+            "title": "My grinder just died, what now?",
+            "saved_at": "2026-12-12T09:30:00Z",
+            "url": "https://www.reddit.com/r/Coffee/comments/sample2/",
+            "state": "here"
+          },
+          "made_at": "2026-12-12T10:02:00Z",
+          "updated_at": "2026-12-12T10:02:00Z",
+          "edited": false,
+          "starred": false,
+          "outdated": false,
+          "topics": [],
+          "idea": {
+            "state": "written",
+            "at": "2026-12-19T13:20:00Z",
+            "url": "https://mp.weixin.qq.com/s/sample-grinder"
+          }
         }
       ]
     },

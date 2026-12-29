@@ -131,6 +131,15 @@ import Testing
         try await within(400, "列到很后面") { _ = try $0.entries(direction: Self.direction, offset: 25_000, limit: 50) }
         try await within(400, "一个主干的页") { _ = try $0.branch(Self.trunk, rows: 6) }
         try await within(400, "各方向几条") { _ = try $0.directionList() }
+        // 三千条选题都写着日子，一条条认完再排
+        try await library.withKnowledge { store in
+            let due = #"[{"name":"目标读者","text":"周末自己修车的人"},{"name":"时效","text":"要赶在 9 月 20 日的发布会以前"}]"#
+            try store.database.execute("UPDATE kb_entries SET direction = '\(TopicUsesTests.ideas)', fields = ? WHERE id > 'e0000027000'", [.text(due)])
+        }
+        try await within(300, "列三千条写着日子的选题") { store in
+            let listed = try store.entries(direction: TopicUsesTests.ideas, state: .unwritten, offset: 0, limit: 50)
+            #expect(listed.total == 3000 && listed.rows.first?.first.idea?.due != nil)
+        }
         // 沉淀每归一份、每写一页都要问一回；这里八百个主题全等着写，是最多的时候
         try await within(400, "列等着写的主题") { _ = try $0.unwritten(limit: 20) }
         try await within(1000, "归类时看整棵树") { _ = try $0.ground() }

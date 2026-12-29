@@ -133,6 +133,7 @@ actor Library {
         Self.clearDiscarded(root: root)
         semanticIndex = try SemanticIndex(folder: root.appending(path: Area.database.rawValue).appending(path: SemanticIndex.folderName))
         knowledge = database.attachKnowledge(root: root)
+        knowledge.clock = (now, timeZone)
         knowledgeIndex = try KnowledgeIndex(folder: root.appending(path: Area.database.rawValue).appending(path: KnowledgeIndex.folderName))
         knowledge.changed = { [changes, knowledgeBell, settleBell] in
             changes.recordKnowledge($0)

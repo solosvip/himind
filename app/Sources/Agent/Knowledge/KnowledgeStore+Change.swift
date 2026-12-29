@@ -41,6 +41,7 @@ final class KnowledgeEditing {
         case .edit: try edit(change)
         case .reset: try reset(change)
         case .star: try star(change)
+        case .status: try status(change)
         case .move: try move(change)
         case .merge: try merge(change)
         case .divide: return try divide(change)
@@ -250,6 +251,28 @@ final class KnowledgeEditing {
             try turn.update(.entries, id, ["starred": .integer(on ? 1 : 0)])
         default: throw Rejection(status: 400, message: "只有主题和条目能标星")
         }
+    }
+
+    /// 选题写没写过。标成哪一种就整个换成哪一种：网址只有已写的留着；还是原来那一种的，日子照第一次标的算
+    private func status(_ change: Change) throws {
+        let id = try needed(change.id, "哪一个")
+        guard KnowledgeID.kind(of: id) == .entry else { throw Rejection(status: 400, message: "只有条目能标记写没写过") }
+        guard let state = change.state else { throw Rejection(status: 400, message: "没说标记成什么") }
+        let row = try entry(id), new = state == .unwritten ? nil : state.rawValue
+        let at: SQLite.Value = new == nil ? .null : row["status"]?.text == new ? row["status_at"] ?? .null : .text(turn.stamp)
+        let url = state == .written ? try published(change.url ?? "") : nil
+        try turn.update(.entries, id, ["status": new.map(SQLite.Value.text) ?? .null, "status_at": at, "status_url": url.map(SQLite.Value.text) ?? .null])
+    }
+
+    /// 发出去的网址：贴的是一整段分享的话，认里面头一个；没写 https:// 的补上
+    private func published(_ text: String) throws -> String? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let bare = text.wholeMatch(of: /[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(:\d+)?([\/?#]\S*)?/) == nil ? nil : "https://" + text
+        guard let link = (LinkText.links(in: text).first ?? bare).flatMap(WebLink.init), link.host.contains(".") else {
+            throw Rejection(status: 400, message: "这不是一个网址")
+        }
+        return link.url
     }
 
     // MARK: - 新建、排先后

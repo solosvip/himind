@@ -66,6 +66,8 @@ if section 5 选题、工具两张列表; then
 to_kb "" knowledgeTextHelpers.js
 to_page '[data-kb-row=d0000000004]' .kb-pi
 fits 选题
+to_ideas_of 已写
+fits 选题-已写
 to_page '[data-kb-row=d0000000005]' .kb-tool
 fits 工具
 no_page_errors "知识库：选题、工具两张列表的字和线"
@@ -88,6 +90,7 @@ fi
 if section 7 选题、工具的条目页; then
 to_kb "" knowledgeTextHelpers.js
 to_page '[data-kb-row=d0000000004]' .kb-pi
+to_ideas_of 已写
 to_page .kb-pi-open '.kb-en h1'
 fits 选题的条目页
 to_page '[data-kb-row=d0000000005]' .kb-tool
