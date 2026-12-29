@@ -75,6 +75,8 @@ function BundleButton({ bundle: { key, name, prompts }, spread, onTurn, classNam
 const PICTURES = { columns: 4, lines: 3 };
 /** 图片的比这窄，名字要占最下面一整行才写得下，比这宽的名字大一档；视频的比这窄，一行少放两格 */
 const SMALL_SET = 340, BIG_SET = 480, SMALL_FILM = 480;
+/** 写字的那一排比这矮（窗口很窄），名字一行、条数一行写不下，挤成一行 */
+const TWO_LINES = 36;
 /** 名字一个字多大（type-ui-medium、大一档的 type-body-strong）：两行怎么分照它算 */
 const NAME_SIZE = 13, BIG_NAME = 15;
 
@@ -86,7 +88,7 @@ export const PictureBundle = memo(function PictureBundle({ width, height, ...res
   return (
     <BundleButton className="prompt-set" {...rest}>
       {Array.from({ length: shown }, (_, n) => <MiniCell key={n} mini={minis[n]} style={at(n)} />)}
-      <span className="prompt-set-words" data-small={span === 4 || undefined} data-big={big || undefined} style={words}>
+      <span className="prompt-set-words" data-small={span < 4 ? undefined : words.height < TWO_LINES ? 'line' : ''} data-big={big || undefined} style={words}>
         <b>
           {(span === 4 ? [name] : leadLines(name, most)).map((line, k) => (
             <Fragment key={k}>

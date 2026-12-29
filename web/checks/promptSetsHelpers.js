@@ -8,6 +8,12 @@ Object.assign(window.__pp, (() => {
   // —— 墙上：收着的那几格；name 里的几个字认是哪一个
   const sets = () => S.$$('.prompt-wall [data-bundle][data-face]');
   const setOf = (name) => sets().find((one) => one.getAttribute('aria-label').includes(name));
+  // 合集那一格写着的字上下都露全：没有一样比自己的框高，也没伸到那一格外面
+  const wordsWhole = (cell) => {
+    const all = [...cell.querySelectorAll('.prompt-set-words > *')], edge = box(cell.querySelector('.prompt-set-words'));
+    return all.every((one) => one.scrollHeight <= one.clientHeight && box(one).y >= edge.y && box(one).bottom <= edge.bottom)
+      || JSON.stringify([edge.h, ...all.map((one) => [one.scrollHeight, one.clientHeight])]);
+  };
   // 摊开着的几块，从上往下；k 是第几块
   const trays = () => S.$$('.prompt-tray');
   const trayNames = () => trays().map((one) => one.querySelector('h3').textContent).join();
@@ -75,7 +81,7 @@ Object.assign(window.__pp, (() => {
   // 出处那一行末尾的合集名：点得了的是按钮，废纸篓里的只写着
   const homeName = () => S.$$('.prompt-unfold:not([data-gone]) .prompt-meta .prompt-from, .prompt-read .prompt-meta .prompt-from').at(-1);
   return {
-    sets, setOf, trays, trayNames, kidsOf, trayButton, sits, topSeen, sameWide, addTwin, strip, drop, idAt,
+    sets, setOf, wordsWhole, trays, trayNames, kidsOf, trayButton, sits, topSeen, sameWide, addTwin, strip, drop, idAt,
     bundleRow: row, kidNames, picks, pickSpot, pickReady, pickSaid, onRow, pointRow, homeName,
   };
 })());

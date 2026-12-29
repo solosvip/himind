@@ -61,6 +61,11 @@ expect "换到视频（检查自己的准备）" "$P.still() && !!$S.\$('.prompt
 ab eval "$P.kind('image')" >/dev/null
 expect "换一类再换回来：都收好了" "$P.still() && $P.sets().length === 2 && !$P.trays().length"
 no_page_errors "提示词合集：图片"
+ab set viewport 1000 700 >/dev/null
+sets_page "?prompts=3&sets=24" image
+expect "窗口不大、墙上没几张，合集那一格矮：名字和条数写成一行，上下都露全（防：照两行写，字只露半截）" \
+  "innerWidth === 1000 && $P.box($P.sets()[0]).h < 108 && $P.wordsWhole($P.sets()[0]) === true || $P.wordsWhole($P.sets()[0])"
+no_page_errors "提示词合集：矮的那一格"
 fi
 
 if section 2 找和改; then
