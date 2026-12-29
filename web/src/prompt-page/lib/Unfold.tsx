@@ -45,7 +45,7 @@ export function Unfold(props: UnfoldProps) {
   return (
     <div className="prompt-in" data-prompt={prompt.id} data-stacked={stacked || undefined} style={{ gap }} role="group" aria-label={prompt.title}>
       {shots.length > 0 && <UnfoldPictures {...{ shots, sizes, onClose }} face={at} onFace={state.onFace} />}
-      <UnfoldSide {...props} wide={shots.length && !stacked ? width - lane - gap : width} tall={stacked ? 0 : high} most={mostWords(view, pad, stacked)}
+      <UnfoldSide {...props} wide={shots.length && !stacked ? width - lane - gap : width} tall={stacked ? 0 : high} most={mostWords(view, pad, stacked, !high)}
         facts={shot ? [ratioName(shot.fullWidth, shot.fullHeight)] : []} onLaid={(tall) => void (words.current = tall)} />
     </div>
   );

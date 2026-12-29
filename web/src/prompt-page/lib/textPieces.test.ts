@@ -16,6 +16,14 @@ test('可替换的地方、搜到的词、加粗的星号各是各的；乘号�
   expect(said(piecesOf({ text, slots }, { terms: ['雨夜'] }))).toEqual(['dim:**', 'dim:**', 'slot:[CITY]', 'mark:雨夜', 'dim:*', 'dim:*', 'slot:[CITY]']);
 });
 
+test('画图参数连它的值单独一截，不许从中间折行（防：行尾剩一个「--」，下一行才是 ar 16:9）；搜着它时照样标黄；别的横线不管', () => {
+  const words = (one: string, terms: string[] = []) => said(piecesOf({ text: one, slots: [] }, { terms }));
+  expect(words('雨夜，浅景深 --ar 16:9 --style raw --v 7.0')).toEqual(['tight:--ar 16:9', 'tight:--style raw', 'tight:--v 7.0']);
+  expect(words('--no text, watermark --raw --ar 3:4')).toEqual(['tight:--no text', 'tight:--raw', 'tight:--ar 3:4']);
+  expect(words('film grain --ar 16:9', ['16:9'])).toEqual(['mark:16:9']);
+  expect(words('hand-painted，a--b，写完了——再看，git commit --allow-empty')).toEqual(['tight:--allow']);
+});
+
 test('搜的词在可替换的地方里：不切开，记着它有；两处叠着的只算前一处', () => {
   const [slot] = piecesOf({ text, slots }, { terms: ['city'] }).filter((one) => one.kind === 'slot');
   expect(slot).toMatchObject({ text: '[CITY]', hit: true });

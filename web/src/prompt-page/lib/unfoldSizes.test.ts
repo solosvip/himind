@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Shot } from './pictureRows';
-import { filmSizes, unfoldSizes } from './unfoldSizes';
+import { filmSizes, mostWords, unfoldSizes } from './unfoldSizes';
 
 const space = { pad: 32, thumbs: 64 };
 const spaces = { pad: 32, least: 56, most: 144, bare: 8, above: 12, bar: 44 };
@@ -28,6 +28,13 @@ test('小图不硬撑大（防：一张小图放得发糊）；窄得摆不下�
   expect(unfoldSizes([shot(400, 300)], 1786, 1159, space).shots[0]!.width).toBe(500);
   const narrow = unfoldSizes([shot(1600, 900)], 464, 700, space);
   expect([narrow.stacked, narrow.lane, narrow.shots[0]!.width]).toEqual([true, 464, 464]);
+});
+
+test('有画面的，字最多撑到一处；没有画面的能占满眼前这一屏（防：很长的字挤在左边一栏里滚，右边空着一大片）', () => {
+  expect(mostWords(1159, 32, false, false)).toBe(640);
+  expect(mostWords(1159, 32, false, true)).toBe(1159 - 64 - 72);
+  expect(mostWords(1159, 32, true, false)).toBe(480);
+  expect(mostWords(400, 32, true, true)).toBe(480);
 });
 
 test('视频：画面、底下那条胶片、播放那一行一起占满眼前这一屏，照它自己的比例；字那一栏的宽一直留着', () => {

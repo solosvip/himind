@@ -1,4 +1,4 @@
-// 一条提示词的字（只看，不能改）：换过的地方写换上的字，搜到的词标黄，作者用来加粗加重的星号放淡。标黄的题目也在这里。
+// 一条提示词的字（只看，不能改）：换过的地方写换上的字，搜到的词标黄，作者用来加粗加重的星号放淡，参数不折行。标黄的题目也在这里。
 import { memo } from 'react';
 import type { Prompt } from '../../bridge';
 import { hitsIn, type Fills } from '../../prompts';
@@ -19,7 +19,7 @@ export const PromptWords = memo(function PromptWords({ prompt, from, to, terms, 
   return piecesOf(prompt, { from, to, terms }).map(({ kind, at, text, hit }) => {
     if (kind === 'plain') return breaks === 'none' ? text.replace(/\s*\n\s*/g, ' ') : breaks ? text.replace(/\n\s*\n/g, '\n') : text;
     if (kind === 'mark') return <mark key={at}>{text}</mark>;
-    if (kind === 'dim') return <span key={at} className="prompt-dim">{text}</span>;
+    if (kind === 'dim' || kind === 'tight') return <span key={at} className={`prompt-${kind}`}>{text}</span>;
     const words = fills?.[text] ?? text;
     return <span key={at} className="prompt-slot">{hit ? <mark>{words}</mark> : words}</span>;
   });

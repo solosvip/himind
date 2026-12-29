@@ -73,6 +73,16 @@ window.__pp = (() => {
     return `${Math.round(b.x + b.w / 2)} ${Math.round(y)}`;
   };
 
+  // 没有配图的一格：字多大、写不写得下、参数是不是都在一行里，字看不看得见
+  const paper = (one) => {
+    const el = one.querySelector('[data-bare] .prompt-words');
+    const whole = el && [...el.querySelectorAll('.prompt-tight')].every((each) => each.getClientRects().length === 1);
+    const over = el && el.scrollHeight > el.clientHeight;
+    return el && { size: parseFloat(getComputedStyle(el).fontSize), over, whole, ink: +getComputedStyle(el.closest('[data-face]')).opacity };
+  };
+  // 两张没有配图的，前一张字少：字少的写得大，两张都写得下、都看得见，参数都没折断
+  const papers = ([few, many]) => paper(few).size > paper(many).size && [few, many].map(paper).every((one) => !one.over && one.whole && one.ink === 1);
+
   const go = () => S.$('.sb-nav [data-prompts]').click();
   const kind = (which) => S.$(`.prompt-kinds [data-kind="${which}"]`).click();
   const words = () => S.$$('.prompt-kinds > button').map((one) => one.textContent).join(' ');
@@ -142,8 +152,8 @@ window.__pp = (() => {
   // 最新一条提示条上的按钮
   const toast = () => S.$$('.toast:not([data-leaving])').at(-1)?.querySelector('button') ?? null;
   return {
-    area, box, cells, cell, idOf, list, of, images, find, still, crooked, neat, even, raised, lifted, spot, go, kind, words, shelves, rail, row, lit, arrived,
-    tool, notice, line, answer, coming, places,
+    area, box, cells, cell, idOf, list, of, images, find, still, crooked, neat, even, raised, lifted, spot, paper, papers,
+    go, kind, words, shelves, rail, row, lit, arrived, tool, notice, line, answer, coming, places,
     empty, pictured, between, panel, inside, open, title, act, slots, parted, seen, showing, copied, seek, having, press, right, menu, toast,
   };
 })();

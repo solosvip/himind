@@ -52,6 +52,7 @@ export function PromptText({ prompt, fills, terms, onFill, beats }: PromptTextPr
       if (kind === 'plain') return text;
       if (kind === 'mark') return <mark key={at}>{text}</mark>;
       if (kind === 'clock') return <Clock key={at} text={text} onGo={() => beats!.onGo(beat!)} />;
+      if (kind === 'tight') return <span key={at} className="prompt-tight">{text}</span>;
       if (kind !== 'slot') return <span key={at} className="prompt-dim">{text}</span>;
       if (prompt.trashed) return hit ? <mark key={at}>{fills[text] ?? text}</mark> : (fills[text] ?? text);
       const first = !named.has(text);

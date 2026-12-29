@@ -124,9 +124,21 @@
 .prompt-pic[data-out] .prompt-face { visibility: hidden; }
 .prompt-pic[data-out] .prompt-back { opacity: 0; }
 
-/* 没有配图的：字直接露着 */
+/* 没有配图的：字直接露着，大到铺满这张纸（usePaper 挑第几号）。大字只排一栏；挑的时候词不许折断，宽过一行的看得出来 */
 .prompt-pic[data-bare] .prompt-face { bottom: var(--prompt-foot); height: auto; transform: none; }
-.prompt-pic[data-bare] .prompt-words { top: 0; bottom: 0; mask: linear-gradient(#000 calc(100% - var(--row-x)), transparent); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */ }
+/* 没有画面可以飞：展开时字淡下去，一开始收就淡回来 */
+.prompt-pic[data-bare] > button { transition: opacity var(--dur-control); }
+.prompt-pic[data-bare][data-out] .prompt-face { visibility: visible; opacity: 0; }
+.prompt-cell[data-out='back'] > .prompt-pic[data-bare] > button { opacity: 1; }
+.prompt-pic[data-bare] .prompt-words { top: 0; bottom: 0; }
+.prompt-pic[data-bare] .prompt-words[data-measure] { bottom: auto; }
+/* 头一行从字的顶边量起：几号字挨在一起，头一行也在同一条线上 */
+.prompt-words[data-size] { columns: auto; padding-top: calc(var(--sp-12) + var(--sp-6)); text-box: trim-start cap alphabetic; }
+.prompt-words[data-size][data-measure] { overflow-wrap: normal; }
+.prompt-words[data-size='1'] { font: var(--type-prompt-paper-1); }
+.prompt-words[data-size='2'] { font: var(--type-prompt-paper-2); }
+.prompt-words[data-size='3'] { font: var(--type-prompt-paper-3); }
+.prompt-words[data-size='4'] { font: var(--type-prompt-paper-4); }
 
 /* 正在来的：写着走到哪了 */
 .prompt-pic[data-coming] .prompt-foot > b { font-weight: 400; color: var(--c-text-2); }

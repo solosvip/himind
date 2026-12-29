@@ -20,15 +20,15 @@ export interface Tier {
 const step = (size: number, by: number) => Math.max(by, Math.round(size / by) * by);
 export const tierOf = (width: number, view: number): Tier => ({ width: step(width, WIDE_STEP), view: step(view, HIGH_STEP) });
 
-function bandsFor(ratios: readonly number[], tier: Tier, gap: number): readonly Band[] {
-  const name = `${tier.width}|${tier.view}|${gap}|${ratios.map((one) => one.toFixed(3)).join()}`, before = known.get(name);
+function bandsFor(ratios: readonly number[], papers: readonly boolean[], tier: Tier, gap: number): readonly Band[] {
+  const name = `${tier.width}|${tier.view}|${gap}|${ratios.map((one, index) => one.toFixed(3) + (papers[index] ? 'p' : '')).join()}`, before = known.get(name);
   if (before) {
     // 刚用过的排到最后，满了先扔最久没用的
     known.delete(name);
     known.set(name, before);
     return before;
   }
-  const bands = bandsOf(ratios, mosaicSizes(tier.width, tier.view, gap));
+  const bands = bandsOf(ratios, mosaicSizes(tier.width, tier.view, gap), papers);
   known.set(name, bands);
   if (known.size > KEEP) known.delete(known.keys().next().value!);
   return bands;
@@ -41,14 +41,15 @@ export const wallRatio = ({ width, height }: { width: number; height: number }) 
 /** 为了把缝对齐，一张的宽高比最多差这么多：每边裁掉三个百分点上下，看不出来 */
 const CROP = 0.07;
 
-export function pictureRows(ratios: readonly number[], width: number, tier: Tier, gap: number): WallRow[] {
+/** papers：哪几张是没有配图的，不让它们排得最大 */
+export function pictureRows(ratios: readonly number[], width: number, tier: Tier, gap: number, papers: readonly boolean[] = []): WallRow[] {
   const sizes = mosaicSizes(tier.width, tier.view, gap), rows: WallRow[] = [], starts: number[] = [];
   let first = ratios.length % SOME;
   // 最前面剩得太少，凑不成一排，和下一段一起排
   if (first && first < sizes.from && ratios.length > first) first += SOME;
   for (let from = 0, to = first || SOME; from < ratios.length; from = to, to += SOME) {
     const some = ratios.slice(from, to);
-    for (const band of bandsFor(some, tier, gap)) {
+    for (const band of bandsFor(some, papers.slice(from, to), tier, gap)) {
       rows.push(bandBoxes(band, some, width, { gap, few: sizes.few }));
       starts.push(from + band.from);
     }

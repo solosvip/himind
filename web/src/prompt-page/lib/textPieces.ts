@@ -1,9 +1,9 @@
-// 一条提示词的字切成几截画出来：可替换的地方、搜到的词、作者用来加粗加重的星号，和每段开头写着的时间。只切不改：几截接起来就是原文。
+// 一条提示词的字切成几截画出来：可替换的地方、搜到的词、作者用来加粗加重的星号、每段开头写着的时间，和不许折行的参数。只切不改：几截接起来就是原文。
 import type { Prompt, PromptSegment } from '../../bridge';
 import { hitsIn, type Stretch } from '../../prompts';
 
 export interface Piece {
-  kind: 'plain' | 'slot' | 'mark' | 'dim' | 'clock';
+  kind: 'plain' | 'slot' | 'mark' | 'dim' | 'clock' | 'tight';
   /** 从原文第几个字起 */
   at: number;
   text: string;
@@ -13,6 +13,8 @@ export interface Piece {
 
 /** 成对的星号：`**重点**` 的两头，不是乘号、列表前面的那种 */
 const STARS = /\*\*|(?<![*\w])\*(?=[^\s*])|(?<=[^\s*])\*(?![*\w])/g;
+/** 画图参数连它的值：`--ar 16:9`、`--style raw`。照平常的规矩会从「--」后面折断。长的不管，窄的地方放不下 */
+const PARAMETER = /(?<![\w-])--[a-z]{1,10}(?: [\w.:][\w.:/-]{0,7}(?![\w.:/-]))?(?![a-z])/gi;
 const meets = (a: Stretch, b: Stretch) => a[0] < b[1] && a[1] > b[0];
 
 /** 「0–3s」「SHOT 1 (0–5 seconds)」「第1镜 0:03–0:08」：一段开头写着时间的那几个字，前面加粗的星号不算 */
@@ -47,6 +49,10 @@ export function piecesOf({ text, slots }: Pick<Prompt, 'text' | 'slots'>, { from
   for (const star of text.matchAll(STARS)) {
     const span = [star.index, star.index + star[0].length] as const;
     if (free(span, now)) marks.push({ kind: 'dim', span });
+  }
+  for (const one of text.matchAll(PARAMETER)) {
+    const span = [one.index, one.index + one[0].length] as const;
+    if (free(span, now)) marks.push({ kind: 'tight', span });
   }
   const pieces: Piece[] = [];
   let at = from;
