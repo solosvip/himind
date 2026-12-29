@@ -27,6 +27,13 @@ struct XLinkClient: Sendable {
         do { return .success(try await fx(link)) } catch { return .failure(Failure(message: "FxTwitter：\(error.localizedDescription)")) }
     }
 
+    /// 这一条自己和它这一串，不要评论：只为拿到里头的视频在哪（XVideoFiller）
+    func tweet(_ id: String) async throws -> [JSONValue] {
+        let response = try await json(endpoints.fx.appending(path: "2/conversation/\(id)"))
+        guard response["code"].int == 200 else { throw Failure(message: "接口未返回推文") }
+        return ((response["thread"].array ?? []) + [response["status"]]).compactMap(XRemoteTweet.fx)
+    }
+
     private func fx(_ link: XLink) async throws -> Capture {
         let response = try await json(endpoints.fx.appending(path: "2/conversation/\(link.id)"))
         guard response["code"].int == 200 else { throw Failure(message: "接口未返回推文") }

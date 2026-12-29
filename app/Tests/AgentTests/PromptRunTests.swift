@@ -43,6 +43,23 @@ import Testing
         #expect(some?.found.isEmpty == false && some?.none == nil)
     }
 
+    @Test("先画图、隔了两三万字才写怎么拿去做片子的：后一块认得前面圈过的画图提示词，合成一套；说成没有的那一条不算") func across() async throws {
+        let ship = "一只纸船停在窗台上，水彩，暖色调", lamp = "一盏灯立在木桌上，水彩，暖色调"
+        let film = "镜头从窗台推向木桌，纸船慢慢漂过去，灯亮起来", talk = (1...60).map { "第 \($0) 天：" + String(repeating: "今天又改了一遍，", count: 60) }
+        let text = try PromptTextTests.file("怎么做一支片子.md", (["先画两张图", ship, lamp] + talk + ["再拿它们做成片子", film]).joined(separator: "\n\n"))
+        let model = Model { asked, _ in
+            // 照给它看的那张单子答：灯写在第几，就回第几；多报一个单子上没有的
+            let listed = asked.question.components(separatedBy: "\n").filter { $0.hasPrefix("前") && $0.contains("｜") }
+            let used = listed.first { $0.contains("桌上的灯") }?.components(separatedBy: "｜")[0]
+            return .picks([Pick(ship, title: "窗台上的纸船"), Pick(lamp, title: "桌上的灯"),
+                           Pick(film, kind: "video", title: "纸船漂向灯", more: ["uses": .array([used ?? "", "前9"].map(JSONValue.string))])])
+        }
+        let found = Self.done(try await Self.run(text, model).outcome)?.found ?? []
+        #expect(model.asked.count > 1 && found.map(\.text) == [ship, lamp, film], "问了 \(model.asked.count) 回")
+        #expect(!model.asked[0].question.contains("前面已经圈出来的") && model.asked.last!.question.contains("前1｜窗台上的纸船\n前2｜桌上的灯"))
+        #expect(PromptFinding.steps(found) == [[], [], [1]])
+    }
+
     @Test("一条比一块还长的（整份规则文件）：给大的再问，不切成两条") func huge() async throws {
         let rules = "规则从这里开始\n" + (1...30).map { "第 \($0) 条规则：" + String(repeating: "写清楚一点，", count: 160) }.joined(separator: "\n") + "\n规则到这里为止"
         let text = try PromptTextTests.file("规则.md", "这一份是我自己在用的\n\n\(rules)\n\n另外送一条\n\n一只纸船停在窗台上，暖色调")

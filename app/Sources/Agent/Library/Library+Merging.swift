@@ -26,6 +26,8 @@ extension Library {
         let plan = try database.refresh(item, with: capture, contents: contents, rule: rule, at: now(), merging: others)
         rename(plan, item: item.id, in: folder)
         if !others.isEmpty { try dropSamePrompts(of: item.id) }
+        noteLostVideos(item.id, capture.source)
+        do { try bringPromptFilms(of: item.id) } catch { AgentLog.write("第 \(item.id) 条收藏重新抓到的视频，没换到提示词上：\(error)") }
         var uncopied = false
         for copy in copies {
             guard let original = others.first(where: { $0.id == copy.file.item }) else { continue }

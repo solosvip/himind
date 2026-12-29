@@ -156,7 +156,7 @@ import Testing
         #expect(none.lines == [nil, nil, nil] && none.troubles == ["第 1 条「纸船」：圈出来的字里分了 3 段，segments 是空的，每段都要写上"], "\(none)")
     }
 
-    @Test("先用哪几条画图：说的是第几条，换成那条在哪；没圈准的、说成自己的不算") func uses() throws {
+    @Test("先用哪几条画图：说的是第几条，换成那条在哪；没圈准的、说成自己的不算，续集不把上一集收成前一步") func uses() throws {
         let text = try Self.text()
         let answer = try Self.read([
             Pick("一只纸船漂在木桌上，水彩，[颜色]色调"), Pick("今天的三条", more: ["parts": .array([Model.mark(99, "没有的字", 99, "没有的字")])]),
@@ -165,6 +165,9 @@ import Testing
         #expect(answer.found.count == 3 && answer.missed == 1)
         #expect(answer.found.map { $0.uses?.count ?? 0 } == [0, 0, 2])
         #expect(PromptFinding.steps(answer.found) == [[], [], [1, 0]], "照它说的先后")
+        let sequel = try Self.read([Pick("一只纸船漂在木桌上，水彩，[颜色]色调", kind: "video"),
+                                    Pick(Self.film, kind: "video", category: "剧情", more: ["uses": Model.numbers(1)])], of: text)
+        #expect(sequel.found.map(\.uses) == [nil, nil])
     }
 
     @Test("题目、那句说明里汉字和字母、数字之间空一格；本来就空着的、隔着标点的不动，圈出来的字一个不改") func spaced() throws {

@@ -12,9 +12,9 @@ import Testing
     typealias Pick = PromptModel.Pick
 
     static func start(_ model: Model, choose: Bool = true, on library: URL? = nil, clock: TestClock? = nil,
-                      pace: PromptGatherer.Pace = .init()) async throws -> TestAgent {
-        let agent = try await TestAgent.start(library: library, clock: clock, downloadMedia: false, localAskers: { id, _ in id == "fake" ? model : nil },
-                                              promptPace: pace)
+                      pace: PromptGatherer.Pace = .init(), links: XLinkClient.Endpoints = .live) async throws -> TestAgent {
+        let agent = try await TestAgent.start(library: library, clock: clock, linkEndpoints: links, downloadMedia: false,
+                                              localAskers: { id, _ in id == "fake" ? model : nil }, promptPace: pace)
         if choose { try await use(agent, "fake") }
         return agent
     }

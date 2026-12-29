@@ -225,6 +225,12 @@ final class ItemPreviews {
         }
     }
 
+    /// 这个来源里列表上露着视频的
+    func filmed(source: String) throws -> [Int64] {
+        try database.rows("SELECT id FROM items WHERE source = ? AND EXISTS (SELECT 1 FROM preview_media WHERE item_id = id AND kind = 'video') ORDER BY id",
+                          [.text(source)]).compactMap { $0[0].integer }
+    }
+
     /// 列表里正好 4 张图的推文：以前一条最多记 4 张，后面的可能没记上（Library.redoFourPictures）
     func withFourPictures() throws -> [(id: Int64, source: String, folder: String, saved: Date)] {
         try database.rows("""
