@@ -70,4 +70,34 @@ import Testing
             #expect(left == (renamed ? 1 : 0))
         }
     }
+
+    @Test("转述的看法以前记在发帖人头上，升级上来改成原来那个人；本人说的只把英文名空开，AI 写的不动；改过的那一回照样撤得掉") func speakers() async throws {
+        let library = try await KnowledgeTreeTests.tree()
+        let split = try await KnowledgeWriteTests.another(library)
+        // 照以前的写法放上树：头一句转述老周、又有发帖人自己说的一句撑着别的一句
+        let old = ["tester的个人观点", "tester的个人观点", "作者自己量的，没找到别人量过"]
+        let turn = try await library.withKnowledge { store in
+            let facet = try #require(try store.database.rows("SELECT id FROM kb_nodes WHERE kind = 'facet' AND gone_at IS NULL ORDER BY id").first?[0].text)
+            try store.database.execute("UPDATE kb_sayings SET kind = 'opinion', origin = 'relayed', who = '老周' WHERE id = ?", [.text(split.claims[0].id)])
+            return try store.turn(.user, at: TestAgent.now) { turn in
+                for (at, why) in old.enumerated() {
+                    try turn.insert(.claims, ["id": .text("s000000000\(at)"), "facet": .text(facet), "position": .integer(Int64(90 + at)),
+                                              "text": .text("第 \(at) 句"), "kind": .text("opinion"), "mark": .text("opinion"), "why": .text(why),
+                                              "checked": .text("[]"), "updated_at": .text(turn.stamp)])
+                    try turn.hold("s000000000\(at)", by: split.claims[at].id, .same)
+                }
+            }.id
+        }
+        func whys(_ library: Library) async throws -> [String] {
+            try await library.withKnowledge { store in
+                try store.database.rows("SELECT why FROM kb_claims WHERE id LIKE 's000000000_' AND gone_at IS NULL ORDER BY id").map { $0[0].text ?? "" }
+            }
+        }
+        #expect(try await whys(library) == old)
+        try await library.withKnowledge { try $0.database.execute("DELETE FROM settings WHERE key = ?", [.text(CoreDatabase.speakersKey)]) }
+        let upgraded = try Library(root: await library.root)
+        #expect(try await whys(upgraded) == ["个人观点，出自老周，tester 转述", "tester 的个人观点", old[2]])
+        _ = try await KnowledgeTreeTests.change(upgraded, .init(op: .undo, turn: turn))
+        #expect(try await whys(upgraded) == [], "写法是 himind 自己换的，不算后来又改过")
+    }
 }

@@ -113,7 +113,9 @@ import Testing
         #expect(run.model.directions == Array(run.names.prefix(2)))
         #expect(run.model.asked.allSatisfy { $0.contains(Self.text) })
         let had = try await run.library.extractHad("x/101")
-        #expect(had.map(\.entries) == [1, 1] && job.made?.last?.says == nil && had.last?.says == nil, "有自己一页的方向只数几份：\(had)")
+        // 同一秒里存下的两份谁先谁后不一定，照方向认
+        let bare = had.filter { $0.says == nil }.map(\.direction)
+        #expect(had.map(\.entries) == [1, 1] && job.made?.last?.says == nil && bare == [run.ids[1]], "有自己一页的方向只数几份：\(had)")
         let listed = try await run.agent.send("GET", KnowledgeAPI.extract, origin: nil)
         #expect(listed.body["jobs"].array?.first?["state"].string == "done")
         // 插件、别的网页带着 Origin 打过来的不收
