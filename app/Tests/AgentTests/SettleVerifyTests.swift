@@ -144,6 +144,15 @@ import Testing
         #expect(read.raw(["S1"]).hasPrefix("S1\n记号:** 已证实"), "退回去时带着它自己写的那一段")
     }
 
+    @Test("叫什么：套在外面的括号去掉，名字自己带的那一对留着（防：旁边写着「某某文档（测的是旧版」，少半个括号）", arguments: [
+        ("出处｜[冲煮手册](", "冲煮手册"), ("第三方｜（冲煮手册）｜", "冲煮手册"), ("出处（冲煮手册）｜", "冲煮手册"),
+        ("第三方｜冲煮手册（测的是旧版）｜", "冲煮手册（测的是旧版）"), ("第三方：（小满）冲煮手册 (old)｜", "（小满）冲煮手册 (old)"),
+        ("出处｜冲煮手册（旧版（2024 年））｜<", "冲煮手册（旧版（2024 年））"), ("〔出处〕冲煮手册｜", "冲煮手册"),
+    ]) func called(_ before: String, _ name: String) {
+        let page = VerifyAnswer.Page(before + "https://example.org/manual｜「先润一下」")
+        #expect(page?.name == name && page?.role != nil, "\(before)")
+    }
+
     @Test("收不了的说清差在哪", arguments: [
         (answer.swapping("S2\n", ""), "S2", "漏了 S2 这一段"),
         (answer.swapping("记号：有误", "记号：大概不对"), "S3", "「记号」写的是「大概不对」"),

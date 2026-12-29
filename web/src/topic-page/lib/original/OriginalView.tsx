@@ -107,17 +107,22 @@ export function OriginalView(props: OriginalViewProps) {
   useLayoutEffect(() => {
     const root = page.current;
     if (!root || !size) return;
+    const vine = () => {
+      drawn.current = columns === 3 ? vineOf(root, { item: item.key, notes, sites, picked }) : null;
+      if (drawn.current && canvas.current && !growing.current) paintVine(canvas.current, drawn.current);
+    };
     const draw = () => {
       const art = root.querySelector('.tp-art')!.getBoundingClientRect();
       setWires(placeReasons(root));
       setAskAt(art.left + art.width / 2 - root.getBoundingClientRect().left);
-      drawn.current = columns === 3 ? vineOf(root, { item: item.key, notes, sites, picked }) : null;
-      if (drawn.current && canvas.current && !growing.current) paintVine(canvas.current, drawn.current);
+      vine();
     };
     draw();
-    // 字体、图片晚到，段落换行变了：再量一遍
-    const watch = new ResizeObserver(draw);
+    // 字体、图片晚到，段落换行变了：再量一遍；左边收着的几处展开了，只有那束线跟着走
+    const watch = new ResizeObserver((seen) => (seen.some((one) => one.target === root) ? draw() : vine()));
+    const side = root.querySelector('.tp-src');
     watch.observe(root);
+    if (side) watch.observe(side);
     return () => watch.disconnect();
   }, [item.key, notes, text, sites, picked, opened, columns, size]);
 
@@ -167,7 +172,8 @@ export function OriginalView(props: OriginalViewProps) {
 
   const current = picked === null ? undefined : { id: notes[picked]!.claim, checked: notes[picked]!.checked };
   const turn = (key: string) => (key === item.key ? props.onBack() : onOpenOriginal(key));
-  const list = <Sources {...{ items, sites, onOpenUrl }} lit={new Set([item.key, ...sites.of(current)])} claim={current} now={today} onOpenOriginal={turn} />;
+  const lit = new Set([item.key, ...sites.of(current)]);
+  const list = <Sources of={item.key} {...{ items, sites, lit, onOpenUrl }} claim={current} now={today} onOpenOriginal={turn} />;
   const groups = STANDINGS.map((mark) => ({ mark, leaves: notes.flatMap((note, i) => (note.mark === mark ? [{ id: String(i), text: note.text }] : [])) }));
   const day = checkedOn(notes), tail = notes.length ? [{ text: day ? `${dateText(dayDate(day), today)}查证` : '未查证' }] : [];
   const gist = head?.verdict ? head.why : head?.summary;

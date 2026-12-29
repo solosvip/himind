@@ -135,9 +135,16 @@ function withMarks(last: Block | undefined, one: MdBlock): Block | null {
   return null;
 }
 
-/** 紧跟在表后面、一处出处都没有、也没有加黑开头的一段：是给表做的说明 */
-const isNote = (last: Block | undefined, [block]: readonly Block[]) =>
-  last?.kind === 'table' && block?.kind === 'p' && block.lead.length === 0 && cited(block).length === 0;
+/** 冒号收尾的最后一句：引出下面那一块的 */
+const LEADS_ON = /(?:^|(?<=[。！？]))[^。！？]*[：:]\s*$/;
+
+/** 紧跟在表后面、一处出处都没有、也没有加黑开头的一段，是给表做的说明；最后一句引出下面的，那一句照正文排 */
+function noteOf(last: Block | undefined, one: MdBlock): Block[] | null {
+  if (last?.kind !== 'table' || one.k !== 'p') return null;
+  const text = join(one.lines), whole = paragraph(text), next = LEADS_ON.exec(text)?.[0] ?? '', said = text.slice(0, text.length - next.length);
+  if (whole.lead.length || cited(whole).length) return null;
+  return [...(said ? [{ ...paragraph(said), kind: 'note' as const }] : []), ...(next ? [paragraph(next)] : [])];
+}
 
 /** 收尾的三个反引号后面紧跟着记号的，挪到下一行，不然认不出代码块到哪完 */
 export function readBlocks(text: string): Block[] {
@@ -146,10 +153,9 @@ export function readBlocks(text: string): Block[] {
   for (let i = 0; i < all.length; i++) {
     const clash = clashAt(all, i);
     if (!clash) {
-      const last = out.at(-1), marks = withMarks(last, all[i]!), own = shown(all[i]!);
+      const last = out.at(-1), marks = withMarks(last, all[i]!);
       if (marks) out.splice(-1, 1, marks);
-      else if (isNote(last, own)) out.push({ ...(own[0] as Plain), kind: 'note' });
-      else out.push(...own);
+      else out.push(...(noteOf(last, all[i]!) ?? shown(all[i]!)));
       continue;
     }
     // 几方后面的段落都是怎么看，到下一件、下一块别的为止

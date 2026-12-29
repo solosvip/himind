@@ -1,5 +1,5 @@
 // 查证翻过的网页归成几处：同一页的、名字一样的算一处，分「原始出处」和「第三方」。
-// 左边的来源、那束线、依据里的「查证」都照这里认；以前查的没记名字和哪种，照网站合成一处。
+// 左边的来源、那束线、依据里的「查证」都照这里认；以前查的没记名字和哪种，照网站合成一处。用到的句子多的排前面。
 import type { Check } from '../../bridge';
 
 export type SiteRole = NonNullable<Check['role']>;
@@ -15,6 +15,9 @@ export interface Site {
 export const ROLE_WORDS: Record<SiteRole, string> = { origin: '原始出处', third: '第三方' };
 
 export const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]!;
+
+/** 名字后面括号里的是说明（「测的是原版」），旁边的依据里写着，这里只列名字 */
+const titled = (name: string) => name.replace(/\s*[（(][^（）()]*[）)]?$/, '') || name;
 
 /** 是不是同一页：开头的 www、末尾的斜杠、# 后面那截不算 */
 const page = (url: string) => url.toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/#.*$/, '').replace(/\/+$/, '');
@@ -38,7 +41,7 @@ export function sitesOf(claims: readonly Checked[]): Sites {
   for (const claim of claims) {
     const keys = new Set<string>();
     for (const { url, name, role } of claim.checked) {
-      const called = name ?? host(url), named = `${role ?? ''} ${called}`;
+      const called = name === null ? host(url) : titled(name), named = `${role ?? ''} ${called}`;
       let site = (role && at.get(page(url))) || at.get(named);
       if (!site) {
         site = { key: `site-${found.length + 1}`, name: called, role, urls: [] };
@@ -51,5 +54,8 @@ export function sitesOf(claims: readonly Checked[]): Sites {
     }
     byClaim.set(claim.id, [...new Set([...(byClaim.get(claim.id) ?? []), ...keys])]);
   }
-  return { all: found, of: (claim) => (claim && byClaim.get(claim.id)) || [] };
+  const uses = new Map<string, number>();
+  for (const key of [...byClaim.values()].flat()) uses.set(key, (uses.get(key) ?? 0) + 1);
+  const all = found.toSorted((a, b) => uses.get(b.key)! - uses.get(a.key)!);
+  return { all, of: (claim) => (claim && byClaim.get(claim.id)) || [] };
 }

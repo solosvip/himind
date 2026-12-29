@@ -72,7 +72,7 @@
 #   knowledge.sh 知识树、分支页、左栏（三种窗口大小，名字压不压、走进去走回来）；knowledgeFirst.sh 一个主题都没有时；knowledgeStates.sh 没开、在取、空着；knowledgeWhole.sh 样样齐全的主题页
 #   knowledgeTopic.sh 主题页；knowledgeUses.sh 相关资源；knowledgeOriginal.sh 看原文哪句能信；knowledgeEdit.sh、knowledgeMove.sh 在页上改内容；knowledgeRename.sh 改名；knowledgeFind.sh 找
 #   knowledgeSave.sh 存到知识库；knowledgeSettings.sh 拆解方向；knowledgeKeys.sh 只用键盘；knowledgePaper.sh 每种纸上看不看得清；knowledgeText.sh 字压不压、线穿不穿；knowledgeSteps.sh 按存入顺序看
-#   knowledgeLibrary.sh 列表和条目页；knowledgeIdeas.sh 选题写没写过；knowledgeUpdates.sh 待归类和最近更新；knowledgeWalk.sh 走过去退回来；knowledgeGrown.sh 一条收藏长到了哪
+#   knowledgeLibrary.sh 列表和条目页；knowledgeIdeas.sh 选题写没写过；knowledgeUpdates.sh 待归类和最近更新；knowledgeWalk.sh 走过去退回来；knowledgeGrown.sh 一条收藏长到哪；knowledgeSources.sh 左边的来源
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
 #   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
@@ -327,7 +327,7 @@ chains=(
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
   "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese"
-  "knowledgeOriginal" "knowledgeSteps" "knowledgeUses" "knowledgeIdeas" "knowledgeGrown"
+  "knowledgeOriginal" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

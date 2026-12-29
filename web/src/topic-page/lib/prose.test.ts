@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pieces, runs, withDates } from './prose';
+import { amounts, lastWord, pieces, runs, withDates } from './prose';
 
 const words = (run: { body: readonly { text: string }[]; tail: readonly { text: string }[] }) => [...run.body, ...run.tail].map((one) => one.text).join('');
 
@@ -58,6 +58,25 @@ describe('正文里的日子', () => {
   it('命令、网址、文件名里的，和不是日子的不动（防：照着敲的命令被改了字）', () => {
     const commands = ['`run --on 2026-12-05`', '```\n2026-12-05 开始\n```', 'https://example.org/2026-12-05', 'notes-2026-12-05', '2026-12-05.txt'];
     for (const one of [...commands, '2026-13-45 试的']) expect(said(one)).toBe(one);
+  });
+});
+
+describe('数和它的单位', () => {
+  const whole = (text: string) => amounts(text).flatMap((one) => (one.whole ? [one.text] : []));
+
+  it('连着，一段范围也连着，拆开以后一个字不少（防：「占 2」落在行尾，「GB」跑到下一行）', () => {
+    const text = '约占 2 GB，写了 188 个词，要 21–25 GB、6～7 天，快 1.5 倍，共 7,719 道';
+    expect(whole(text)).toEqual(['2 GB', '188 个', '21–25 GB', '6～7 天', '1.5 倍', '7,719 道']);
+    expect(amounts(text).map((one) => one.text).join('')).toBe(text);
+  });
+
+  it('型号、日期里的数，后面不是单位的不算（防：一长串都不许折，行尾空出一大截）', () => {
+    for (const text of ['Nimbus Q4-35B 版', 'RTX 5090 显卡', 'v1.2 和旧版', '2026-12-28 存的', '35GB 左右', '分数是 73.62']) expect(whole(text), text).toEqual([]);
+  });
+
+  it('在一句话末尾的，从数字算起和标点、叶子一起不折行', () => {
+    expect(['这一档要 35 GiB', '一共测了 188 个', '先看 35 GiB 那档'].map(lastWord)).toEqual([6, 5, 2]);
+    expect(runs('这一档要 35 GiB[^s1]。')[0]).toMatchObject({ body: [{ text: '这一档要 ' }], tail: [{ text: '35 GiB' }, { text: '。' }] });
   });
 });
 

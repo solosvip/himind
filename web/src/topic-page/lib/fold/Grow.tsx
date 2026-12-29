@@ -1,4 +1,4 @@
-// 相关资源里的一块（一行、一组、整节）怎么来、怎么走：页面摆好以后才有的，从没有长到这么高；不要了的先收到没有，再从页上拿掉。
+// 页上能收放的一块（一行、一组、整节）怎么来、怎么走：页面摆好以后才有的，从没有长到这么高；不要了的先收到没有，再从页上拿掉。
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type RefObject } from 'react';
 import { reducedMotion } from '../../../parts';
 import { fold, unfold } from './folding';

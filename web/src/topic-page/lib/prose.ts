@@ -46,15 +46,36 @@ export function pieces(text: string): Piece[] {
   return out;
 }
 
+// 数和它的单位、一段范围：「2 GB」「188 个」「6～7」「21–25 GB」。夹在型号、文件名里的数（Q4-35B）不算
+const UNIT = '(?:[A-Za-z%°]{1,6}(?![\\w-])|[个位条只张件本篇部台辆支颗粒块片份组套双家次回遍步种类样项点段节章页行句字词天周月年岁日时分秒元米克斤倍成层万亿千百道款档])';
+const NUMBER = '\\d[\\d.,]*[A-Za-z%]*';
+const AMOUNT = new RegExp(`(?<![\\w.-])${NUMBER}(?:\\s?[–—~～]\\s?${NUMBER})?(?:\\s${UNIT})?`, 'g');
+const ENDS_IN_AMOUNT = new RegExp(`(?<![\\w.-])${NUMBER}(?:\\s?[–—~～]\\s?${NUMBER})?\\s${UNIT}$`);
+
+/** 一截字切成几块，whole 的不许从中间折行：数字单独落在行尾、单位跑到下一行，得回头看 */
+export function amounts(text: string): { text: string; whole: boolean }[] {
+  const out: { text: string; whole: boolean }[] = [];
+  let at = 0;
+  for (const hit of text.matchAll(AMOUNT)) {
+    // 中间没有空格、没有「～」的本来就拆不开
+    if (!/[\s–—~～]/.test(hit[0])) continue;
+    if (hit.index > at) out.push({ text: text.slice(at, hit.index), whole: false });
+    out.push({ text: hit[0], whole: true });
+    at = hit.index + hit[0].length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), whole: false });
+  return out;
+}
+
 /** 看末尾这么多字就够切出最后一个词 */
 const NEAR = 24;
 /** 比这长的词（多半是英文）不整个绑着：一行里剩得少时会空出一大截 */
 const LONG_WORD = 10;
 
-/** 末尾那个词几个字：连着标点和记号一起不折行，叶子不落单，词也不从中间断开 */
+/** 末尾那个词几个字：连着标点和记号一起不折行，叶子不落单，词也不从中间断开。末尾是数和单位的，从数字算起 */
 export function lastWord(text: string): number {
-  const word = wordChunks(text.slice(-NEAR)).at(-1) ?? '';
-  return word.length <= LONG_WORD ? word.length : 1;
+  const end = text.slice(-NEAR), word = wordChunks(end).at(-1) ?? '';
+  return Math.max(word.length <= LONG_WORD ? word.length : 1, ENDS_IN_AMOUNT.exec(end)?.[0].length ?? 0);
 }
 
 /** 从末尾摘下一个词，和后面的标点放一起 */
