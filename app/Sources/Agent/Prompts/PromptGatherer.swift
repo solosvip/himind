@@ -22,6 +22,7 @@ actor PromptGatherer {
     private let library: Library
     private let models: AIModelBook
     private let downloads: Downloads
+    private let matcher: PromptMatcher
     private let reader: any PictureReading
     private let pace: Pace
     private lazy var loop = StepLoop { [weak self] in await self?.step() ?? .rest(nil) }
@@ -31,10 +32,12 @@ actor PromptGatherer {
     /// 正在问的是哪一条
     private var working: Int64?
 
-    init(library: Library, models: AIModelBook, downloads: Downloads, reader: any PictureReading = PictureReader(), pace: Pace = Pace()) {
+    init(library: Library, models: AIModelBook, downloads: Downloads, matcher: PromptMatcher, reader: any PictureReading = PictureReader(),
+         pace: Pace = Pace()) {
         self.library = library
         self.models = models
         self.downloads = downloads
+        self.matcher = matcher
         self.reader = reader
         self.pace = pace
     }
@@ -78,13 +81,15 @@ actor PromptGatherer {
             let one = reply.coming[index]
             (reply.coming[index].phase, reply.coming[index].problem) = live(one.item, one.phase, one.problem)
         }
+        if let working, !reply.coming.contains(where: { $0.item == working }) { reply.coming.insert(.init(item: working, phase: .finding), at: 0) }
         return reply
     }
 
     /// 队伍里只记着它排着：正在问的是哪一条、停下来等什么，只有这里知道
     private func live(_ item: Int64, _ phase: PromptAPI.Gathering.Phase, _ problem: String?) -> (PromptAPI.Gathering.Phase, String?) {
+        // 圈好了、还在配图拷图的也算在做：一篇长的要配一会儿
+        if working == item, [.waiting, .done].contains(phase) { return (.finding, problem) }
         guard phase == .waiting else { return (phase, problem) }
-        if working == item { return (.finding, problem) }
         return (phase, problem ?? pause.flatMap { $0.until > Date() ? $0.why : nil })
     }
 
@@ -155,8 +160,12 @@ actor PromptGatherer {
         guard !Task.isCancelled else { return .rest(nil) }
         if case .done(let done) = outcome {
             let made = try await library.keepPrompts(done, from: ready, by: asker.name)
+            // 先配图再拷：拷进来的几张照配好的先后编号
+            await matcher.match(job.item)
             // 图拷好了再说：先说的话，窗口会去原网站取一遍图，多大也不知道，墙先排错一回
             await library.fillPrompts(of: job.item)
+            // 窗口一听到就来要名单：先算做完
+            working = nil
             await library.promptsMoved([job.item], made: made)
             (busy, missed) = (0, [])
             return .more

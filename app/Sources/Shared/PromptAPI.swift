@@ -252,9 +252,11 @@ public enum PromptAPI {
         public var small: Small?
         /// 视频摊成胶片要的一格格画面，从头到尾；还没下下来的、不是视频的没有
         public var frames: [Frame]?
+        /// 整张拼图，前面那一张就是从它上面切下来的一格：它只是出处，墙上不翻出来，点开了才看。不是的不写
+        public var sheet: Bool?
 
         public init(role: Role, file: String? = nil, url: String, width: Int? = nil, height: Int? = nil, seconds: Double? = nil,
-                    src: String? = nil, small: Small? = nil, frames: [Frame]? = nil) {
+                    src: String? = nil, small: Small? = nil, frames: [Frame]? = nil, sheet: Bool? = nil) {
             self.role = role
             self.file = file
             self.url = url
@@ -264,6 +266,7 @@ public enum PromptAPI {
             self.src = src
             self.small = small
             self.frames = frames
+            self.sheet = sheet
         }
     }
 

@@ -27,7 +27,10 @@ extension WindowMessageSamplesTests {
             translation: "A paper boat on a wooden table, watercolor", references: -1, slots: [.init(at: 2, length: 4)],
             media: [.init(role: .image, file: "图 1.webp", url: "https://mp.weixin.qq.com/boat.jpg", width: 1200, height: 900,
                           src: "himind://files/prompt/3/1?v=a1b2c3d4e5f6",
-                          small: .init(src: "himind://files/prompt/3/1.webp?v=a1b2c3d4e5f6", width: 1160, height: 860))],
+                          small: .init(src: "himind://files/prompt/3/1.webp?v=a1b2c3d4e5f6", width: 1160, height: 860)),
+                    .init(role: .image, file: "图 2.webp", url: "https://mp.weixin.qq.com/boat.jpg", width: 2400, height: 1800,
+                          src: "himind://files/prompt/3/2?v=b1c2d3e4f5a6",
+                          small: .init(src: "himind://files/prompt/3/2.webp?v=b1c2d3e4f5a6", width: 2400, height: 1800), sheet: true)],
             source: "wechat", author: "编的公众号", url: "https://mp.weixin.qq.com/s/boat", saved: saved, heard: .picture, folder: "2026-11-10 漂在木桌上的纸船",
             trashed: saved.addingTimeInterval(2 * 86400))
         let bridge = API.Prompt(

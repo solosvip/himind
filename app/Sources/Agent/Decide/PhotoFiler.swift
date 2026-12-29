@@ -34,7 +34,7 @@ actor PhotoFiler {
             guard let work = try await library.nextPhotos(most: Self.batch) else { return .rest(nil) }
             let asked = try await vectors(work.match.texts)
             let judged = work.photos.map { photo in
-                (photo.item, work.match.chances { text in photo.vectors.map { Self.likeness($0, asked[text] ?? []) }.max() ?? 0 })
+                (photo.item, work.match.chances { text in photo.vectors.map { Likeness.between($0, asked[text] ?? []) }.max() ?? 0 })
             }
             try await library.settlePhotos(work, Dictionary(uniqueKeysWithValues: judged))
             return .more
@@ -42,13 +42,6 @@ actor PhotoFiler {
             if !Task.isCancelled { AgentLog.write("图片照画面归类：这一回没判成：\(error)") }
             return .rest(nil)
         }
-    }
-
-    /// 两个算好的向量有多像：对应相乘再加起来（向量服务回的长度都是 1）
-    private static func likeness(_ a: [Float], _ b: [Float]) -> Float {
-        var sum: Float = 0
-        for at in 0..<min(a.count, b.count) { sum += a[at] * b[at] }
-        return sum
     }
 
     private func vectors(_ texts: [String]) async throws -> [String: [Float]] {

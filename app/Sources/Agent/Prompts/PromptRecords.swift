@@ -8,6 +8,7 @@ struct PromptRecords {
     /// 存着的一条里，存文件、重来时对着看要用的几样
     struct Row: Sendable, Equatable {
         let id: Int64
+        let kind: PromptAPI.Kind
         var item: Int64?
         var folder: String
         var text: String
@@ -21,7 +22,13 @@ struct PromptRecords {
         var mine: Bool { starred || !edited.isEmpty }
     }
 
-    enum Part: String, Codable, Sendable { case title, category }
+    enum Part: String, Codable, Sendable { case title, category, picture }
+
+    /// 整理时模型说的一样：照它做出来的图、视频，要喂给 AI 的参考图。它看不见图，配图（PromptMatch）只拿它当参考
+    struct Said: Codable, Sendable, Equatable {
+        var role: PromptAPI.Medium.Role
+        var url: String
+    }
 
     /// 要存的一条；图和视频已经对上文件
     struct Entry: Sendable, Equatable {
@@ -29,6 +36,8 @@ struct PromptRecords {
         var media: [Medium]
         /// 在这条收藏里排第几
         var position: Int
+
+        var said: [Said] { media.map { Said(role: $0.role, url: $0.url) } }
     }
 
     struct Medium: Sendable, Equatable {
@@ -40,10 +49,18 @@ struct PromptRecords {
         var seconds: Double?
         /// 裁掉图自己带的整圈白边以后剩下的那一块；没有白边的是 nil
         var crop: WhiteMargin.Crop?
+        /// 从拼图里切出来的一格：是 url 那张图的哪一块，照转正以后的原图数；整张的是 nil
+        var tile: PictureTiles.Tile?
+
+        /// 认是不是同一样：同一张拼图里能有好几格
+        struct Key: Hashable { let url: String, tile: String? }
+        var key: Key { Key(url: url, tile: tile?.text) }
 
         var milliseconds: Int? { seconds.map { Int(($0 * 1000).rounded()) } }
         /// 换了文件、裁法变了就不一样：窗口照它认手里那张还算不算数
-        var version: String { String(KnowledgeTable.digest([url, file ?? "", crop?.text ?? ""].joined(separator: "\n")).prefix(12)) }
+        var version: String {
+            String(KnowledgeTable.digest(([url, file ?? "", crop?.text ?? ""] + (tile.map { [$0.text] } ?? [])).joined(separator: "\n")).prefix(12))
+        }
 
         /// 视频摊成胶片要的一格格画面；不是视频、量不出多长的没有
         func spans(_ segments: [PromptAPI.Segment]) -> [PromptFrames.Span] {
@@ -51,8 +68,8 @@ struct PromptRecords {
             return PromptFrames.spans(seconds: seconds, width: width, height: height, segments: segments)
         }
 
-        /// 给窗口的：还没下下来的没有地址；视频没有小图，有一格格画面
-        func shown(of id: Int64, at n: Int, _ segments: [PromptAPI.Segment]) -> PromptAPI.Medium {
+        /// 给窗口的：还没下下来的没有地址；视频没有小图，有一格格画面。before 是排在它前面的那一样
+        func shown(of id: Int64, at n: Int, _ segments: [PromptAPI.Segment], before: Medium?) -> PromptAPI.Medium {
             func address(_ small: Bool) -> String? { file == nil ? nil : ListImage.prompt(id: id, n: n, small: small, version: version)?.string }
             let size = crop.map { ($0.width, $0.height) } ?? width.flatMap { width in height.map { (width, $0) } }
             let small = role == .video ? nil : size.flatMap { size in address(true).map { PromptAPI.Small(src: $0, width: size.0, height: size.1) } }
@@ -62,7 +79,7 @@ struct PromptRecords {
                 }
             }
             return .init(role: role, file: file, url: url, width: width, height: height, seconds: seconds, src: address(false), small: small,
-                         frames: frames.isEmpty ? nil : frames)
+                         frames: frames.isEmpty ? nil : frames, sheet: tile == nil && before?.tile != nil && before?.url == url ? true : nil)
         }
     }
 
@@ -89,12 +106,13 @@ struct PromptRecords {
             guard let id = row[0].integer, let kind = row[1].text.flatMap(PromptAPI.Kind.init), let category = row[2].integer, let text = row[5].text,
                   let folder = row[12].text, let made = row[19].text.flatMap(CoreDatabase.date(from:)) else { return nil }
             let segments: [PromptAPI.Segment] = Self.decoded(row[10]), edited: [Part] = Self.decoded(row[22]), chinese = Self.chinese(row[24])
+            let media = pictures[id] ?? []
             return PromptAPI.Prompt(
                 id: id, kind: kind, category: category, filed: edited.contains(.category) ? true : nil,
                 title: row[3].text ?? "", line: row[4].text, text: text, foreign: PromptSheet.isForeign(text) ? true : nil,
                 chinese: chinese, translation: row[6].text == chinese?.text ? nil : row[6].text, model: row[7].text,
                 references: Int(row[8].integer ?? 0), slots: Self.decoded(row[9]), segments: segments,
-                media: (pictures[id] ?? []).enumerated().map { $1.shown(of: id, at: $0 + 1, segments) },
+                media: media.indices.map { media[$0].shown(of: id, at: $0 + 1, segments, before: $0 > 0 ? media[$0 - 1] : nil) },
                 item: row[13].integer, source: row[14].text ?? "", author: row[15].text ?? "", handle: row[16].text, url: row[17].text ?? "",
                 published: row[18].text.flatMap(CoreDatabase.date(from:)), saved: made, starred: row[20].integer == 1,
                 heard: row[11].text.flatMap(PromptAPI.Heard.init), folder: folder, collection: row[23].text,
@@ -142,10 +160,11 @@ struct PromptRecords {
     }
 
     private func rows(_ filter: String, _ values: [SQLite.Value]) throws -> [Row] {
-        let columns = "id, item_id, folder, text, edited, starred_at IS NOT NULL, trashed_at IS NOT NULL"
+        let columns = "id, item_id, folder, text, edited, starred_at IS NOT NULL, trashed_at IS NOT NULL, kind"
         return try database.rows("SELECT \(columns) FROM prompts \(filter)", values).compactMap { row in
-            guard let id = row[0].integer, let folder = row[2].text, let text = row[3].text else { return nil }
-            return Row(id: id, item: row[1].integer, folder: folder, text: text, edited: Set(Self.decoded(row[4]) as [Part]),
+            guard let id = row[0].integer, let folder = row[2].text, let text = row[3].text,
+                  let kind = row[7].text.flatMap(PromptAPI.Kind.init) else { return nil }
+            return Row(id: id, kind: kind, item: row[1].integer, folder: folder, text: text, edited: Set(Self.decoded(row[4]) as [Part]),
                        starred: row[5].integer == 1, trashed: row[6].integer == 1)
         }
     }
@@ -160,11 +179,11 @@ struct PromptRecords {
             .text(try Self.encoded(one.segments)), .optional(one.heard?.rawValue), .text(folder), .integer(item), .integer(Int64(entry.position)),
             .text(origin.source), .text(origin.sourceId), .text(origin.author), .optional(origin.handle), .text(origin.url),
             .optional(origin.published.map(CoreDatabase.timestamp)), .text(CoreDatabase.timestamp(time)), .text(model),
-            .optional(try one.chinese.map(Self.encoded)),
+            .optional(try one.chinese.map(Self.encoded)), .text(try Self.encoded(entry.said)),
         ]
         try database.execute("""
             INSERT INTO prompts (kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, position, source,
-              source_id, author, handle, url, published_at, made_at, made_by, chinese)
+              source_id, author, handle, url, published_at, made_at, made_by, chinese, said)
             VALUES (\(Array(repeating: "?", count: values.count).joined(separator: ", ")))
             """, values)
         let id = try database.rows("SELECT last_insert_rowid()")[0][0].integer ?? 0
@@ -172,8 +191,8 @@ struct PromptRecords {
         return id
     }
 
-    /// 重来时原来就有的那条：编号、星、文件夹、圈出来的时间不动，用户改过的不盖，别的换成这一回的。字没变的译文留着
-    func update(_ row: Row, _ entry: Entry, by model: String) throws {
+    /// 重来时原来就有的那条：编号、星、文件夹、圈出来的时间不动，用户改过的不盖，别的换成这一回的。字没变的译文留着。回换下来了哪几样
+    func update(_ row: Row, _ entry: Entry, by model: String) throws -> [Medium] {
         let one = entry.finding
         try database.execute("""
             UPDATE prompts SET translation = COALESCE(?1, CASE WHEN text = ?2 THEN translation END), text = ?2, line = ?3, model = ?4, refs = ?5, slots = ?6,
@@ -187,13 +206,10 @@ struct PromptRecords {
             try database.execute("UPDATE prompts SET kind = ?, category_id = ? WHERE id = ?",
                                  [.text(one.kind.rawValue), .integer(try category(one.kind, one.category)), .integer(row.id)])
         }
-        // 已经拷进来的同一张图照用
-        let had = Dictionary(try media(of: row.id).filter { $0.file != nil }.map { ($0.url, $0) }, uniquingKeysWith: { a, _ in a })
-        try setMedia(entry.media.map { one in
-            guard var kept = had[one.url] else { return one }
-            kept.role = one.role
-            return kept
-        }, of: row.id)
+        // 模型这回说的和上回一样，图先不动，等着重新配；用户自己挑过的一直不动
+        let same = try said(of: row.id) == entry.said
+        try database.execute("UPDATE prompts SET said = ? WHERE id = ?", [.text(try Self.encoded(entry.said)), .integer(row.id)])
+        return same || row.edited.contains(.picture) ? [] : try change(entry.media, of: row.id) ?? []
     }
 
     /// 翻好的那份中文还能不能用：字没变的能；这回标的可替换处、时间段不一样的，在中文里重新对一遍
@@ -241,7 +257,7 @@ struct PromptRecords {
         try database.execute("""
             INSERT INTO prompt_jobs (item_id, rank, state, asked_at, made, missed, none)
             SELECT ?1, rank, state, asked_at, made, missed, none FROM prompt_jobs WHERE item_id = ?2
-            ON CONFLICT (item_id) DO UPDATE SET rank = MIN(rank, excluded.rank), media_until = NULL, progress = NULL,
+            ON CONFLICT (item_id) DO UPDATE SET rank = MIN(rank, excluded.rank), media_until = NULL, progress = NULL, matched = NULL,
               state = CASE WHEN 'queued' IN (state, excluded.state) THEN 'queued' ELSE state END
             """, [.integer(item), .integer(other)])
     }
@@ -261,7 +277,8 @@ struct PromptRecords {
 
     private func mediaByPrompt(_ ids: [Int64]?) throws -> [Int64: [Medium]] {
         try database.rows("""
-            SELECT role, url, file, width, height, milliseconds, crop, prompt_id FROM prompt_media \(Self.only("prompt_id", ids)) ORDER BY prompt_id, position
+            SELECT role, url, file, width, height, milliseconds, crop, prompt_id, tile FROM prompt_media \(Self.only("prompt_id", ids))
+            ORDER BY prompt_id, position
             """, Self.bound(ids)).reduce(into: [:]) { found, row in
                 if let id = row[7].integer, let medium = Self.medium(row) { found[id, default: []].append(medium) }
             }
@@ -270,17 +287,40 @@ struct PromptRecords {
     private static func medium(_ row: [SQLite.Value]) -> Medium? {
         guard let role = row[0].text.flatMap(PromptAPI.Medium.Role.init), let url = row[1].text else { return nil }
         return Medium(role: role, url: url, file: row[2].text, width: row[3].integer.map(Int.init), height: row[4].integer.map(Int.init),
-                      seconds: row[5].integer.map { Double($0) / 1000 }, crop: row[6].text.flatMap(WhiteMargin.Crop.init))
+                      seconds: row[5].integer.map { Double($0) / 1000 }, crop: row[6].text.flatMap(WhiteMargin.Crop.init),
+                      tile: row[8].text.flatMap(PictureTiles.Tile.init))
     }
 
     func setMedia(_ media: [Medium], of id: Int64) throws {
         try database.execute("DELETE FROM prompt_media WHERE prompt_id = ?", [.integer(id)])
         for (position, one) in media.enumerated() {
             try database.execute("""
-                INSERT INTO prompt_media (prompt_id, position, role, url, file, width, height, milliseconds, crop) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO prompt_media (prompt_id, position, role, url, file, width, height, milliseconds, crop, tile) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, [.integer(id), .integer(Int64(position)), .text(one.role.rawValue), .text(one.url), .optional(one.file),
-                      .optional(one.width), .optional(one.height), .optional(one.milliseconds), .optional(one.crop?.text)])
+                      .optional(one.width), .optional(one.height), .optional(one.milliseconds), .optional(one.crop?.text), .optional(one.tile?.text)])
         }
+    }
+
+    /// 换成这几样，已经拷进来的同一样照用；回原来是哪几样。和现在一样的什么都不做，回 nil
+    func change(_ media: [Medium], of id: Int64) throws -> [Medium]? {
+        let was = try self.media(of: id)
+        guard was.map(\.key) != media.map(\.key) || was.map(\.role) != media.map(\.role) else { return nil }
+        // 第 74 步以前存的：换掉以前先把模型说的另记下来
+        try database.execute("UPDATE prompts SET said = ? WHERE id = ? AND said IS NULL",
+                             [.text(try Self.encoded(was.map { Said(role: $0.role, url: $0.url) })), .integer(id)])
+        let had = Dictionary(was.filter { $0.file != nil }.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        try setMedia(media.map { one in
+            guard var kept = had[one.key] else { return one }
+            kept.role = one.role
+            return kept
+        }, of: id)
+        return was
+    }
+
+    /// 整理时模型说的那几样。第 74 步以前存的没有另记，那时放着的就是模型说的
+    func said(of id: Int64) throws -> [Said] {
+        guard let row = try database.rows("SELECT said FROM prompts WHERE id = ?", [.integer(id)]).first else { return [] }
+        return try row[0].text == nil ? media(of: id).map { Said(role: $0.role, url: $0.url) } : Self.decoded(row[0])
     }
 
     /// 收藏里已经下好、还没拷进来的几条
@@ -303,9 +343,9 @@ struct PromptRecords {
     func setFile(_ medium: Medium, of id: Int64) throws {
         try database.execute("""
             UPDATE prompt_media SET file = ?, width = ?, height = ?, milliseconds = ?, crop = ?
-            WHERE prompt_id = ? AND url = ? AND role = ? AND file IS NULL
+            WHERE prompt_id = ? AND url = ? AND tile IS ? AND role = ? AND file IS NULL
             """, [.optional(medium.file), .optional(medium.width), .optional(medium.height), .optional(medium.milliseconds), .optional(medium.crop?.text),
-                  .integer(id), .text(medium.url), .text(medium.role.rawValue)])
+                  .integer(id), .text(medium.url), .optional(medium.tile?.text), .text(medium.role.rawValue)])
     }
 
     // MARK: - JSON

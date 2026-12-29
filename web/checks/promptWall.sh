@@ -110,6 +110,21 @@ ab eval "window.__side = $P.box($P.inside('.prompt-side')).x; $P.act('第 3 张'
 expect "点第三张：换成它、照它自己的比例，字那一栏不动（防：换一张图，旁边的字跟着跳）" \
   "$P.still() && $P.showing($P.images($P.of($P.cell(window.__many)))[2]) && $P.box($P.inside('.prompt-side')).x === window.__side \
     || JSON.stringify([$P.box($P.inside('.prompt-big')), window.__side])"
+ab press Escape >/dev/null
+expect "合上（检查自己的准备）" "$P.still() && !$S.\$('.prompt-unfold')"
+# 从拼图上切下来的一格：后面跟着整张拼图，只当出处
+ab eval "window.__sheet = { ...$P.images($P.of($P.cell(window.__many)))[2], sheet: true };
+  window.__own = $P.find((each) => each.id < 100000 && $P.images(each).length === 1 && !$P.alike(each.media[0], window.__sheet));
+  $G.change([window.__own], (was) => was.map((each) => (each.id === window.__own ? { ...each, media: [each.media[0], window.__sheet] } : each)))" >/dev/null
+own="$P.cell(window.__own)"
+expect "从拼图上切下来的：鼠标在右半边，露的还是它自己那一格（防：翻出六张拼在一起的，看不出哪张是它的）" \
+  "$P.toRight($own) > 0 && !$own.querySelector('.prompt-many') && $own.querySelector('.picture').hasAttribute('data-on')"
+ab eval "$P.open(window.__own)" >/dev/null
+expect "点开先看它自己那一格" "$P.still() && $P.showing($P.of($own).media[0]) || JSON.stringify($P.box($P.inside('.prompt-big')))"
+ab eval "window.__facts = $P.inside('.prompt-meta').textContent; $P.act('整张拼图').click()" >/dev/null
+expect "点「整张拼图」：换成整张，比例还写它自己那一格的（防：照着整张的比例去画）" \
+  "$P.still() && $P.showing(window.__sheet) && $P.inside('.prompt-meta').textContent === window.__facts \
+    || JSON.stringify([$P.box($P.inside('.prompt-big')), $P.inside('.prompt-meta').textContent, window.__facts])"
 
 ab eval "$P.open(100000)" >/dev/null
 expect "留给人换的地方标着，按钮写要填几处，同名的算一处" \

@@ -71,7 +71,7 @@ enum MediaVectors {
 
     /// 向量服务读图用 Pillow，读不了苹果的 HEIC，AVIF 看它装的版本：这两种（用户拖进来的照片，电脑上的文件第 02 张）
     /// 先照转正的方向缩成一张 JPEG 交给它。转不出来的照原样交，读不出来走上面「这张先不算」
-    private static func readable(_ files: [URL], copies: URL) -> [URL] {
+    static func readable(_ files: [URL], copies: URL) -> [URL] {
         files.enumerated().map { index, file in
             guard ["heic", "avif"].contains(file.pathExtension.lowercased()) else { return file }
             let copy = copies.appending(path: "\(index).jpg")
@@ -86,7 +86,7 @@ enum MediaVectors {
         }
     }
 
-    private static func inBatches(_ files: [URL], _ embed: Embed) async throws -> [[Float]?] {
+    static func inBatches(_ files: [URL], _ embed: Embed) async throws -> [[Float]?] {
         var all: [[Float]?] = []
         for start in stride(from: 0, to: files.count, by: batch) {
             try Task.checkCancellation()

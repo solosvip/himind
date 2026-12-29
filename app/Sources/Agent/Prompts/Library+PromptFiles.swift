@@ -17,40 +17,48 @@ extension Library {
     }
 
     /// 这条收藏刚圈出来的：建好文件夹，图和视频在的都拷进来
-    func fillPrompts(of item: Int64) async {
-        for row in (try? database.prompts.rows(of: item)) ?? [] { await fill(row.id) }
+    func fillPrompts(of item: Int64) async { await fillPrompts((try? database.prompts.rows(of: item).map(\.id)) ?? []) }
+    func fillPrompts(_ ids: [Int64]) async {
+        var places = Places()
+        for id in ids { await fill(id, &places) }
     }
 
     /// 后来才下好的、上回拷到一半停了的，补上，跟窗口说一声
     func fillArrivedPrompts() async {
-        for id in (try? database.prompts.arrived()) ?? [] where await fill(id) { changes.recordPrompts([id]) }
+        var places = Places()
+        for id in (try? database.prompts.arrived()) ?? [] where await fill(id, &places) { changes.recordPrompts([id]) }
     }
+
+    /// 每条收藏的文件各在哪。一篇里有几十上百条的，只找一回：找一回要把整篇原文读一遍
+    private typealias Places = [Int64: [String: URL]]
 
     /// 回有没有补上文件。没拷成的下回开后台再来
     @discardableResult
-    private func fill(_ id: Int64) async -> Bool {
-        do { return try await fillPrompt(id) } catch {
+    private func fill(_ id: Int64, _ places: inout Places) async -> Bool {
+        do { return try await fillPrompt(id, &places) } catch {
             AgentLog.write("提示词：第 \(id) 条的文件没放好：\(error)")
             return false
         }
     }
 
-    private func fillPrompt(_ id: Int64) async throws -> Bool {
+    private func fillPrompt(_ id: Int64, _ places: inout Places) async throws -> Bool {
         guard let row = try database.prompts.row(id) else { return false }
         let folder = promptFolder(row.folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let media = try database.prompts.media(of: id)
         var placed = false
         if let item = row.item, media.contains(where: { $0.file == nil }) {
-            let here = try promptFiles(of: item)
+            let here = try places[item] ?? promptFiles(of: item)
+            places[item] = here
             var used = Set(media.compactMap(\.file))
             for (index, medium) in media.enumerated() where medium.file == nil {
                 guard let file = here[medium.url], FileManager.default.fileExists(atPath: file.path) else { continue }
                 var one = medium
-                one.file = Self.mediaName(media[...index].count { $0.role == medium.role }, medium.role, file.pathExtension, not: used)
+                one.file = Self.mediaName(media[...index].count { $0.role == medium.role }, medium.role, medium.tile == nil ? file.pathExtension : "webp",
+                                          not: used)
                 used.insert(one.file!)
                 let target = folder.appending(path: one.file!)
-                try Self.place(file, at: target, moving: false)
+                if let tile = medium.tile { try await Self.cut(tile, of: file, to: target) } else { try Self.place(file, at: target, moving: false) }
                 try database.prompts.setFile(await Self.measured(target, one), of: id)
                 placed = true
             }
@@ -62,6 +70,21 @@ extension Library {
     /// 拿掉了的一条：它的文件夹和缓存里的小图
     func removePromptFiles(_ row: PromptRecords.Row) {
         for folder in [promptFolder(row.folder), promptPictures(row.id)] { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    /// 换下来的几样：文件夹里的，和缓存里它们的小图、画面。还用着的不动
+    func dropPromptFiles(_ had: [PromptRecords.Medium], of id: Int64) {
+        guard !had.isEmpty, let row = try? database.prompts.row(id), let now = try? database.prompts.media(of: id) else { return }
+        let used = Set(now.compactMap(\.file)), versions = Set(now.map(\.version)), cache = promptPictures(id)
+        for file in Set(had.compactMap(\.file)).subtracting(used) { try? FileManager.default.removeItem(at: promptFolder(row.folder).appending(path: file)) }
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: cache.path)) ?? [] where !versions.contains(where: name.hasPrefix) {
+            try? FileManager.default.removeItem(at: cache.appending(path: name))
+        }
+    }
+
+    /// 拼图里的一格存成单独的一张，原来多清楚就多清楚
+    private static func cut(_ tile: PictureTiles.Tile, of file: URL, to target: URL) async throws {
+        for part in try PictureTiles.cut([tile], from: file) { try ImageCoder.encode(part, quality: 92).write(to: target, options: .atomic) }
     }
 
     /// 图 1.webp、视频 1.mp4、封面 1.webp、参考图 1.webp
@@ -78,7 +101,7 @@ extension Library {
     }
 
     /// 这条收藏里已经在电脑上的文件：下载地址 → 在哪
-    private func promptFiles(of item: Int64) throws -> [String: URL] {
+    func promptFiles(of item: Int64) throws -> [String: URL] {
         guard let relative = try database.folder(of: item) else { return [:] }
         let folder = root.appending(path: relative, directoryHint: .isDirectory)
         var files = Dictionary(try database.downloads.completed(of: item).map { ($0.file.url, Self.mediaFile($0.file.name, kind: $0.file.kind, in: folder)) },

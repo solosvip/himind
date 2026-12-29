@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PromptMedium } from '../../bridge';
-import { pictureRows, ratioName, shotsOf, tierOf, wallRatio } from './pictureRows';
+import { pictureRows, ratioName, shotsOf, tierOf, wallFaces, wallRatio } from './pictureRows';
 
 const GAP = 8;
 const some = (n: number, from = 0) => Array.from({ length: n }, (_, k) => [0.8, 1.5, 0.67, 1, 1.78, 0.56, 1.33][(from + k) % 7]!);
@@ -47,13 +47,15 @@ describe('一组怎么分成一排排', () => {
 });
 
 describe('一条里的几张图', () => {
-  const medium = (over: Partial<PromptMedium>): PromptMedium =>
-    ({ role: 'image', src: 'file:a', url: 'https://example.com/a.jpg', small: null, width: 1600, height: 900, seconds: null, frames: [], ...over });
+  const medium = (over: Partial<PromptMedium>): PromptMedium => ({
+    role: 'image', src: 'file:a', url: 'https://example.com/a.jpg', small: null, width: 1600, height: 900,
+    seconds: null, frames: [], sheet: false, ...over,
+  });
 
   test('墙上用裁掉白边的小图、照它的比例；点开看的是原样', () => {
     const small = { src: 'file:small', width: 700, height: 800 };
     expect(shotsOf({ media: [medium({ small, width: 1000, height: 1000 })] })).toEqual([
-      { small: 'file:small', width: 700, height: 800, full: 'file:a', fullWidth: 1000, fullHeight: 1000 },
+      { small: 'file:small', width: 700, height: 800, full: 'file:a', fullWidth: 1000, fullHeight: 1000, sheet: false },
     ]);
   });
 
@@ -62,6 +64,10 @@ describe('一条里的几张图', () => {
     expect(shotsOf({ media: [medium({}), reference, cover] })).toHaveLength(1);
     expect(shotsOf({ media: [reference, cover] }).map((one) => one.full)).toEqual(['file:cover']);
     expect(shotsOf({ media: [reference] })).toEqual([]);
+  });
+
+  test('整张拼图墙上翻不到（防：鼠标划到右半边，自己那一格变成六张拼在一起的）', () => {
+    expect(wallFaces(shotsOf({ media: [medium({}), medium({ sheet: true }), medium({})] }))).toEqual([0, 2]);
   });
 
   test('还没下下来的照原网站的地址画；多大都不知道的当它是 4:3', () => {

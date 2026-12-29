@@ -3803,6 +3803,16 @@
             "height": 900,
             "src": "himind://files/prompt/3/1?v=a1b2c3d4e5f6",
             "small": { "src": "himind://files/prompt/3/1.webp?v=a1b2c3d4e5f6", "width": 1160, "height": 860 }
+          },
+          {
+            "role": "image",
+            "file": "图 2.webp",
+            "url": "https://mp.weixin.qq.com/boat.jpg",
+            "width": 2400,
+            "height": 1800,
+            "src": "himind://files/prompt/3/2?v=b1c2d3e4f5a6",
+            "small": { "src": "himind://files/prompt/3/2.webp?v=b1c2d3e4f5a6", "width": 2400, "height": 1800 },
+            "sheet": true
           }
         ],
         "source": "wechat",

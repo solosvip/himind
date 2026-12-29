@@ -32,8 +32,8 @@ export function UnfoldPictures({ shots, sizes, face, onFace, onClose }: UnfoldPi
       {shots.length > 1 && (
         <div className="prompt-thumbs">
           {shots.map((shot, index) => (
-            <button key={index} type="button" className="prompt-thumb part-focus" aria-label={`第 ${index + 1} 张`} aria-current={index === face || undefined}
-              onClick={() => onFace(index)}>
+            <button key={index} type="button" className="prompt-thumb part-focus" aria-label={shot.sheet ? '整张拼图' : `第 ${index + 1} 张`}
+              aria-current={index === face || undefined} onClick={() => onFace(index)}>
               {shot.small && <img src={shot.small} alt="" draggable={false} onError={(event) => void (event.currentTarget.style.visibility = 'hidden')} />}
             </button>
           ))}

@@ -172,7 +172,10 @@ import UniformTypeIdentifiers
         #expect(try await Self.said(agent) { try await G.save(agent, tweets) }.prompts == [one.id])
         let back = try #require(try await Self.reply(agent).prompts.first?.item)
         model.now(Pick(G.window))
-        let said = try await Self.said(agent) { try await G.gather(agent, back) }
+        let said = try await Self.said(agent) {
+            try await G.gather(agent, back)
+            await agent.agent.promptGatherer.idle()
+        }
         #expect(said.prompts?.contains(one.id) == true, "没有了的也要说，不然窗口里一直留着它")
         #expect(try await Self.reply(agent).prompts.map(\.text) == [G.window] && files(cache) == nil && files(folder) == nil)
     }
