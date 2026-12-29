@@ -83,7 +83,16 @@ test('去收在合集里的一条，先摊开它的合集；去一个合集只�
   expect(view.get()).toMatchObject({ kind: 'video', aim: { bundle: '乙' }, open: null, spread: ['乙'] });
 });
 
-test('换上的字一条记一份；换回原样、清空了的不算换过；恢复原文一起清掉', () => {
+test('外文的看哪份：一条记一份，连那会儿搜着什么；换一类、去一组都还记着', () => {
+  const view = createView();
+  view.look(7, 'chinese');
+  view.narrow({ q: '雨夜' });
+  view.look(8, 'original');
+  view.go('video', 12);
+  expect([...view.get().faces]).toEqual([[7, { face: 'chinese', q: '' }], [8, { face: 'original', q: '雨夜' }]]);
+});
+
+test('换上的字一条记一份；换回原样、清空了的不算换过；清除填写一起清掉', () => {
   const view = createView();
   view.fill(7, '[CITY]', '旧港');
   view.fill(7, '[COLOR]', 'red');

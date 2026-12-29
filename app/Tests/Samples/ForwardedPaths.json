@@ -169,6 +169,7 @@
   "/v1/prompts/purge",
   "/v1/prompts/retry",
   "/v1/prompts/star",
+  "/v1/prompts/translate",
   "/v1/prompts/trash",
   "/v1/reading",
   "/v1/reading/change",

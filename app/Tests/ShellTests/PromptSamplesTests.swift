@@ -30,9 +30,15 @@ extension WindowMessageSamplesTests {
                           small: .init(src: "himind://files/prompt/3/1.webp?v=a1b2c3d4e5f6", width: 1160, height: 860))],
             source: "wechat", author: "编的公众号", url: "https://mp.weixin.qq.com/s/boat", saved: saved, heard: .picture, folder: "2026-11-10 漂在木桌上的纸船",
             trashed: saved.addingTimeInterval(2 * 86400))
+        let bridge = API.Prompt(
+            id: 6, kind: .video, category: 12, title: "纸船穿过石桥", text: "0-3s: A [BOAT] drifts\n3-6s: under a bridge", foreign: true,
+            chinese: .init(text: "0–3 秒：一只[船]漂着\n3–6 秒：穿过桥下", slots: [.init(at: 8, length: 3, of: 0)],
+                           segments: [.init(start: 0, end: 3, at: 0, length: 13), .init(start: 3, end: 6, at: 14, length: 10)]),
+            slots: [.init(at: 8, length: 6)], segments: [.init(start: 0, end: 3, at: 0, length: 21), .init(start: 3, end: 6, at: 22, length: 20)],
+            source: "x", author: "编的画师", handle: "tester", url: "https://x.com/tester/status/102", saved: saved, folder: "2026-11-10 纸船穿过石桥")
         let reply = API.Reply(categories: [.init(id: 4, kind: .image, name: "插画"), .init(id: 31, kind: .image, name: "水彩", own: true),
                                            .init(id: 10, kind: .image, name: "其他", rest: true), .init(id: 12, kind: .video, name: "剧情")],
-                              prompts: [film, boat],
+                              prompts: [film, boat, bridge],
                               coming: [.init(item: 9, phase: .finding), .init(item: 7, phase: .failed, problem: "密钥不正确")],
                               stopped: "密钥不正确", unset: true, manual: true)
         #expect(try written(reply) == json(sample("prompts")))
@@ -41,11 +47,13 @@ extension WindowMessageSamplesTests {
         let sent: [(String, Int, String, String, String?)] = [
             ("requestPrompts", 1020, "GET", API.prompts, nil), ("requestSomePrompts", 1021, "GET", API.prompts + "?ids=3,5", nil),
             ("starPrompt", 1022, "POST", API.star, #"{"id":3,"starred":true}"#), ("retryPrompts", 1023, "POST", API.retry, "{}"),
+            ("translatePrompt", 1034, "POST", API.translate, #"{"id":6}"#), ("requestPromptTranslating", 1035, "GET", API.translate + "?id=6", nil),
         ]
         for (name, id, method, path, body) in sent {
             #expect(BridgeMessage.parse(try sample("webToShell", name)) == .request(id: id, method: method, path: path, body: body), "\(name)")
         }
         #expect(try JSONDecoder().decode(API.Starring.self, from: Data(#"{"id":3,"starred":true}"#.utf8)) == .init(id: 3, starred: true))
+        #expect(try written(API.Translating(percent: 35)) == json(sample("promptTranslating")))
     }
 
     @Test("提示词：改题目、换分类、废纸篓、分类表（提示词第 06 张），外框转得过去，写的和后台认的一样；在访达中显示只带编号") func promptEdits() throws {

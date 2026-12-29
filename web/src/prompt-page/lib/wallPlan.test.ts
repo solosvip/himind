@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { planWall, shelfAt, steadyBy } from './wallPlan';
+import { keepPlan, planWall, shelfAt, steadyBy } from './wallPlan';
 
 const space = { head: 44, between: 64, gap: 8, lid: 76, foot: 32 };
 /** 两个一排，每排 100 高 */
@@ -50,6 +50,14 @@ test('同一排的两个合集都摊开：一块接一块不重叠，后摊开�
   const { trays, height } = planWall([{ key: null, name: '', count: 2, entries: some }], pairs, space);
   expect(trays).toEqual([{ key: 'b', top: 108, height: 208 }, { key: 'a', top: 324, height: 208 }]);
   expect(height).toBe(532);
+});
+
+test('排出来一样的还用原来那份，真变了才换（防：标一颗星、换看中文，墙以为重排了，正滑着的停在半路）', () => {
+  const plan = (...keys: string[]) => planWall([{ key: 9, name: '海报', count: keys.length, entries: entries(...keys) }], pairs, space);
+  const first = plan('a', 'b', 'c'), more = plan('a', 'b', 'c', 'd');
+  expect(keepPlan(null, first)).toBe(first);
+  expect(keepPlan(first, plan('a', 'b', 'c'))).toBe(first);
+  expect(keepPlan(first, more)).toBe(more);
 });
 
 test('不分组的没有标题，从最上面摆起', () => {

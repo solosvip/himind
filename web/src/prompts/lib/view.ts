@@ -1,4 +1,4 @@
-// 「提示词」这一页现在看哪一类、搜什么、筛什么、展开着哪条、可替换的地方填了什么：一扇窗口一份，不进前进后退。
+// 「提示词」这一页现在看哪一类、搜什么、筛什么、展开着哪条、可替换的地方填了什么、外文的看原文还是中文：一扇窗口一份，不进前进后退。
 // 去看原来那条收藏、再「‹」回来，还是原来的样子；关掉 himind 就没了。侧栏的分类、工具栏、墙都看这一份。
 // 废纸篓（bin，提示词第 06 张）也是这一页，同样的三类、同样的墙，只画里面的；它里面不分组，也没有只看标星、只看哪个模型。
 // 合集（提示词第 07 张）摊开着哪几个也在这里：各开各的，换一类、搜起来都收好。
@@ -9,6 +9,9 @@ import type { ShelfKey } from './shelves';
 
 /** 要去哪：一组（null 是最上面），一条，或者摊开着的一个合集。墙画好了走过去，去过就清掉 */
 export type Aim = { shelf: ShelfKey | null } | { prompt: number } | { bundle: string };
+
+/** 外文的一条看哪份（face.ts） */
+export type Face = 'original' | 'chinese';
 
 export interface PromptView {
   kind: PromptKind;
@@ -25,8 +28,10 @@ export interface PromptView {
   /** 摊开着哪几个合集，后摊开的在后 */
   spread: readonly string[];
   aim: Aim | null;
-  /** 可替换的地方换成了什么：提示词的编号 → 原来的字 → 换上的字 */
+  /** 可替换的地方换成了什么：提示词的编号 → 原文里的字 → 换上的字 */
   fills: ReadonlyMap<number, Fills>;
+  /** 自己换过的看哪份，没换过的看原文；q 是换的那会儿搜着什么 */
+  faces: ReadonlyMap<number, { face: Face; q: string }>;
 }
 
 const ANY = { image: null, video: null, text: null } as const;
@@ -34,7 +39,7 @@ const ANY = { image: null, video: null, text: null } as const;
 const WIDE = { q: '', starred: false, models: ANY };
 /** 从头看起 */
 const AFRESH = { at: null, open: null, spread: [] };
-const START: PromptView = { kind: 'image', bin: false, ...WIDE, ...AFRESH, aim: null, fills: new Map() };
+const START: PromptView = { kind: 'image', bin: false, ...WIDE, ...AFRESH, aim: null, fills: new Map(), faces: new Map() };
 
 export interface ViewStore {
   get(): PromptView;
@@ -58,8 +63,10 @@ export interface ViewStore {
   clear(): boolean;
   /** 把一条里的 raw 换成 to；换回原样、清空了的不记 */
   fill(prompt: number, raw: string, to: string): void;
-  /** 一条里换过的全变回原文 */
+  /** 一条里换过的全变回去 */
   unfill(prompt: number): void;
+  /** 换成看哪一份 */
+  look(prompt: number, face: Face): void;
 }
 
 const views = new WeakMap<WindowShell['prompts'], ViewStore>();
@@ -120,5 +127,6 @@ export function createView(): ViewStore {
       refill(prompt, to.trim() && to !== raw ? { ...rest, [raw]: to } : rest);
     },
     unfill: (prompt) => refill(prompt, {}),
+    look: (prompt, face) => set({ faces: new Map(store.get().faces).set(prompt, { face, q: store.get().q }) }),
   };
 }

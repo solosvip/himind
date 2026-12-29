@@ -34,6 +34,8 @@ export interface PromptData {
   from(items: readonly number[]): Promise<Prompt[]>;
   /** 整份重新要来（没要到时点「重试」） */
   again(): void;
+  /** 这几条重新要来，要到了（没要成也）回话 */
+  renew(ids: readonly number[]): Promise<void>;
   retry(): Promise<void>;
   /** 窗口里先改上，不等后台，一条、几条都行；回的是改回去（后台没改成） */
   patch(which: number | readonly number[], change: Partial<Prompt>): () => void;
@@ -142,6 +144,10 @@ export function createPromptData(shell: DataShell): PromptData {
       return items.flatMap((item) => store.get().prompts.filter((one) => one.item === item));
     },
     again: () => ask(null),
+    async renew(ids) {
+      ask(ids);
+      await running;
+    },
     async retry() {
       const done = await shell.prompts.retry();
       if (!done.ok) showToast(done.reason === 'offline' ? '无法连接后台，未能重试' : `未能重试：${done.message}`, { icon: 'alert' });

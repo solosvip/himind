@@ -2,7 +2,7 @@
 # 跑检查.sh 拼进来跑（source），接在 AI模型 后面，用它留下的 $model_id（指着本机的假 AI 服务，怎么答在 假提示词模型.py）
 # 和 ev、expect、save、pasteboard、$press、$type_into、$bundle_id、$media_port、$work、$library、$agent_port。
 # 开着那一页 → 存一条只讲思路的、一条带图带提示词的，什么都不点 → 墙上来了一格，画着它的图 → 指着它、点露出来的名字，剪贴板里和原文一样
-# → 右键改名、移到废纸篓 → 按两回 ⌘Z，一样一样撤回来。
+# → 右键改名、移到废纸篓 → 按两回 ⌘Z，一样一样撤回来 → 再存一条英文的，点「中文」翻好换过去，复制的是中文（第 08 张）。
 # 做完两样模型都撤掉，后面几段存东西不再问。每个 ✓ 后面写着它防什么问题。
 
 # 给哪样功能选哪个模型（写 null 是不用了）
@@ -34,14 +34,18 @@ pic.dispatchEvent(new PointerEvent('pointermove', { bubbles: true })); \
 return pic.dataset.up === 'name' && pic.querySelector('.prompt-foot b').textContent === '巷口的纸灯笼' || pic.innerText; })()"
 pasteboard "\$.NSPasteboard.pasteboardWithName('$bundle_id').clearContents" >/dev/null
 ev "${prompt_cells}[0].querySelector('.prompt-back').click(); true" >/dev/null
-prompt_copied=""
-for _ in {1..30}; do
-  prompt_copied=$(pasteboard "ObjC.unwrap(\$.NSPasteboard.pasteboardWithName('$bundle_id').stringForType(\$.NSPasteboardTypeString))")
-  [[ -z $prompt_copied ]] || break
-  nap 0.1
-done
-[[ $prompt_copied == "$prompt_words" ]] || { print -r -- "✗ 剪贴板里和原文不一样：「$prompt_copied」"; exit 1; }
-print -r -- "✓ 点名字：剪贴板里就是那段提示词，一个字不差，前后的招呼没带上"
+# 剪贴板里就是 $1；$2 是这一步在看什么。先清空，点完再叫它
+prompt_pasted() {
+  local copied=""
+  for _ in {1..30}; do
+    copied=$(pasteboard "ObjC.unwrap(\$.NSPasteboard.pasteboardWithName('$bundle_id').stringForType(\$.NSPasteboardTypeString))")
+    [[ -z $copied ]] || break
+    nap 0.1
+  done
+  [[ $copied == "$1" ]] || { print -r -- "✗ $2，剪贴板里却是「$copied」"; return 1; }
+  print -r -- "✓ $2"
+}
+prompt_pasted "$prompt_words" "点名字：剪贴板里就是那段提示词，一个字不差，前后的招呼没带上"
 # 两条各判断一回，有提示词的那条整理一回
 prompt_asked=$(grep -c fake-model $work/AI.log || true)
 [[ $prompt_asked == 3 ]] || { print -r -- "✗ 一共该问三回，问了 $prompt_asked 回：$(cat $work/AI.log)"; exit 1; }
@@ -83,6 +87,31 @@ expect "按 ⌘Z：它回到墙上，还是新名字（防：撤销只在网页�
 ev "($press)('KeyZ', 'z'); true" >/dev/null
 expect "再按 ⌘Z：名字也回来了" "$prompt_name === '展开「巷口的纸灯笼」' || $prompt_name"
 prompt_filed 巷口的纸灯笼 "撤回来了，文件里还是改过的名字"
+
+# —— 外文的看中文：真的去问、真的存下，窗口里换过去，复制的就是看着的那份
+prompt_model translate "\"$model_id\""
+prompt_english="A paper lantern above a wet alley, warm light on the stones, watercolor, soft edges"
+prompt_face() { ev "[...document.querySelectorAll('.prompt-swap [role=radio]')].find((one) => one.textContent === '$1').click(); true" >/dev/null; }
+prompt_reads="(document.querySelector('.prompt-turn') ? '还在换' : document.querySelector('.prompt-unfold .prompt-text')?.textContent)"
+save 9703 e2e_english "Here is the one I use"$'\n'"提示词："$'\n'"$prompt_english"
+expect "英文写的也自己来到墙上" "$prompt_cells.length === 2 || document.querySelector('.prompts-page')?.innerText"
+ev "${prompt_cells}[0].querySelector('[data-face]').click(); true" >/dev/null
+expect "点开：能换着看，先看原文" "$prompt_reads === '$prompt_english' && !!document.querySelector('.prompt-swap') || $prompt_reads"
+: >$work/AI.log
+prompt_face 中文
+expect "点「中文」：当场翻，翻好自己换过去（防：后台翻好了，窗口里还是英文）" "$prompt_reads === '译文：$prompt_english' || $prompt_reads"
+pasteboard "\$.NSPasteboard.pasteboardWithName('$bundle_id').clearContents" >/dev/null
+ev "document.querySelector('.prompt-unfold .prompt-copy').click(); true" >/dev/null
+prompt_pasted "译文：$prompt_english" "复制的是看着的中文"
+prompt_face 原文
+expect "换回原文" "$prompt_reads === '$prompt_english' || $prompt_reads"
+prompt_face 中文
+expect "再看中文：直接有" "$prompt_reads === '译文：$prompt_english' || $prompt_reads"
+prompt_asked=$(grep -c fake-model $work/AI.log || true)
+[[ $prompt_asked == 1 ]] || { print -r -- "✗ 只该翻一回，问了 $prompt_asked 回：$(cat $work/AI.log)"; exit 1; }
+print -r -- "✓ 来回换着看，只翻过一回（防：看一眼花一份钱）"
+grep -qF "译文：$prompt_english" $library/提示词/*/提示词.md || { print -r -- "✗ 译文没写进 提示词.md：$(cat $library/提示词/*/提示词.md)"; exit 1; }
+print -r -- "✓ 译文也写进了资料库的 提示词.md"
 
 prompt_model promptGather null
 prompt_model quickDecide null

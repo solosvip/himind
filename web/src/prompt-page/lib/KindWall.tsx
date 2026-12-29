@@ -4,7 +4,7 @@
 // 展开着哪条、摊开着哪几个合集、可替换的地方填了什么都在 promptView 里：离开这一页再回来还在。
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 import type { Prompt } from '../../bridge';
-import { bundleOf, narrowed, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey } from '../../prompts';
+import { bundleOf, fillIn, fillsIn, narrowed, type ComingItem, type Fills, type Prompts, type Shelf, type ShelfKey } from '../../prompts';
 import type { BundleCellProps } from './bundleCells';
 import { bundleKey, comingKey, groupsOf, keyOf, type Entry } from './entries';
 import type { Box } from './mosaic';
@@ -16,7 +16,7 @@ import type { PromptActs } from './usePromptActs';
 import { useTidy } from './useTidy';
 import { Wall, type CellState, type PanelState, type WallHandle } from './Wall';
 import type { Flight, OpenPanel, Rect } from './wallMotion';
-import { planWall, type WallRow } from './wallPlan';
+import { keepPlan, planWall, type WallPlan, type WallRow } from './wallPlan';
 
 /** 对墙能做的：去一组、换一条、复制展开着的那条、收起它 */
 export interface WallControls {
@@ -104,9 +104,9 @@ export function KindWall(all: KindWallProps & KindLook) {
     const some = groups.flatMap((one) => one.entries);
     return new Map(some.flatMap((one) => [one, ...(one.spread ?? [])]).map((one) => [one.key, one]));
   }, [groups]);
-  const plan = useMemo(() => {
+  const kept = useRef<WallPlan | null>(null), plan = useMemo(() => {
     const [head, pad] = [px('--prompt-head'), px('--prompt-pad')];
-    return planWall(groups, arrange, { head, between: px('--prompt-between'), gap, lid: pad + head, foot: pad });
+    return (kept.current = keepPlan(kept.current, planWall(groups, arrange, { head, between: px('--prompt-between'), gap, lid: pad + head, foot: pad })));
   }, [groups, arrange, gap]);
 
   const opened = typeof view.open === 'number' ? keyOf(view.open) : null, open = opened !== null && entries.has(opened) ? opened : null;
@@ -181,15 +181,16 @@ export function KindWall(all: KindWallProps & KindLook) {
     if (bundle) return renderBundle({ bundle, spread: spread !== undefined, width: box.w, height: box.h, onTurn: turn });
     if (!prompt) return one && renderComing(one, box);
     const home = loose && bundleOf(prompt) !== null ? prompt.collection : null;
-    return renderCell({ ...state, prompt, home, width: box.w, height: box.h, terms, fills: view.fills.get(prompt.id), onOpen, onCopy: acts.onCopy });
+    const fills = fillsIn(prompt, view.fills.get(prompt.id));
+    return renderCell({ ...state, prompt, home, width: box.w, height: box.h, terms, fills, onOpen, onCopy: acts.onCopy });
   };
   const panel = ({ key, face }: OpenPanel, state: PanelState) => {
     const prompt = entries.get(key)?.prompt;
     if (!prompt) return null;
     return renderPanel({
-      ...acts, prompt, face, width, state, terms, view: high, copyRef: copyNow, fills: view.fills.get(prompt.id),
+      ...acts, prompt, face, width, state, terms, view: high, copyRef: copyNow, fills: fillsIn(prompt, view.fills.get(prompt.id)),
       onHome: loose && !view.bin ? acts.onHome : null,
-      onFill: (one, raw, to) => store.fill(one.id, raw, to), onUnfill: (one) => store.unfill(one.id), onClose: () => store.set({ open: null }),
+      onFill: (one, raw, to) => fillIn(store, one, raw, to), onUnfill: (one) => store.unfill(one.id), onClose: () => store.set({ open: null }),
     });
   };
   const tray = (key: string) => {

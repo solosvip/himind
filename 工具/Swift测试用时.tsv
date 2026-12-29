@@ -281,3 +281,5 @@ AgentTests.LikenessTests	6	-	4/7
 AgentTests.ReaderProofTests	3	-	4/7
 AgentTests.TopicUsesTests	5	-	1/7
 AgentTests.KnowledgeIdeaTests	5	-	2/7
+AgentTests.PromptSheetTests	9	-	7/7
+AgentTests.PromptTranslateTests	10	-	7/7

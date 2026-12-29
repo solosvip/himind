@@ -12,6 +12,13 @@ export type WireMedium = Partial<Drawn> & {
   role: 'image' | 'video' | 'cover' | 'reference'; url: string; small?: Drawn; seconds?: number; frames?: { at: number; src: string }[];
 };
 
+/** 中文的那份；of 是原文里的第几处 */
+export interface WireChinese {
+  text: string;
+  slots: { at: number; length: number; of: number }[];
+  segments: { start: number; end: number; at: number; length: number }[];
+}
+
 export interface WirePrompt {
   id: number;
   kind: 'image' | 'video' | 'text';
@@ -21,6 +28,9 @@ export interface WirePrompt {
   title: string;
   line?: string;
   text: string;
+  /** 不是中文的；翻好的在 chinese */
+  foreign?: boolean;
+  chinese?: WireChinese;
   model?: string;
   references: number;
   slots: { at: number; length: number }[];

@@ -134,10 +134,9 @@ function frames(seed: number, seconds: number, [width, height]: Sample['size'], 
   });
 }
 
-/** 第 n 条（从 0 数，越大越旧） */
-export function sampleFilm(n: number, items: readonly { id: number }[], now = Date.now()): WirePrompt {
-  const { title, category, size, clips, away, first, beats = [], last, model, references = 0, seen } = SAMPLES[n % SAMPLES.length]!;
-  const round = Math.floor(n / SAMPLES.length), segments: WirePrompt['segments'] = [], [width, height] = size;
+/** 前面几句、一段一段、最后几句写成一份，每段开头写着第几秒到第几秒 */
+export function written({ first, beats = [], last }: Pick<Sample, 'first' | 'beats' | 'last'>): Pick<WirePrompt, 'text' | 'segments'> {
+  const segments: WirePrompt['segments'] = [];
   let text = first ?? '', start = 0;
   for (const [end, words] of beats) {
     if (text) text += segments.length ? '\n' : '\n\n';
@@ -146,7 +145,13 @@ export function sampleFilm(n: number, items: readonly { id: number }[], now = Da
     text += part;
     start = end;
   }
-  if (last) text += `\n\n${last}`;
+  return { text: last ? `${text}\n\n${last}` : text, segments };
+}
+
+/** 第 n 条（从 0 数，越大越旧） */
+export function sampleFilm(n: number, items: readonly { id: number }[], now = Date.now()): WirePrompt {
+  const { title, category, size, clips, away, first, beats = [], last, model, references = 0, seen } = SAMPLES[n % SAMPLES.length]!;
+  const round = Math.floor(n / SAMPLES.length), [width, height] = size, { text, segments } = written({ first, beats, last });
   const url = (name: string) => `https://example.com/film/${n}/${name}`;
   const poster = (k: number): WireMedium => ({ role: 'cover', url: url(`${k}.jpg`), src: picture(n + k, width, height), width, height });
   const played = (seconds: number, k: number) => (away ? {} : { src: DEAD_FILM, frames: frames(n * 3 + k, seconds, size, beats) });

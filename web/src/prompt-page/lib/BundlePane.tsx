@@ -36,7 +36,9 @@ export function BundlePane({ bundle, spread, width, at, onItem, onMore, onTurn, 
       </p>
       <div className="prompt-acts">
         <Button data-main="" onClick={() => onTurn(key, !spread)}>{spread ? '收起合集' : '展开合集'}</Button>
-        <RowButton icon="more" label="更多" data-prompt-more="" onClick={(event) => onMore(bundle, event.currentTarget)} />
+        <span className="prompt-marks">
+          <RowButton icon="more" label="更多" data-prompt-more="" onClick={(event) => onMore(bundle, event.currentTarget)} />
+        </span>
       </div>
       <div key={`list${key}`} ref={at.box} className="prompt-box"
         onScroll={(event) => {

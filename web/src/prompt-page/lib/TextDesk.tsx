@@ -6,7 +6,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type F
 import type { Prompt } from '../../bridge';
 import { recallPlace, rememberPlace } from '../../long-list';
 import { layerOpen, scrollParent } from '../../parts';
-import { bundleOf, narrowed, type Fills } from '../../prompts';
+import { bundleOf, fillIn, fillsIn, narrowed, type Fills } from '../../prompts';
 import { BundlePane } from './BundlePane';
 import { saidOf } from './Coming';
 import { useCopied } from './Copied';
@@ -183,9 +183,9 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
         ))}
       </div>
       {reading?.prompt && (
-        <TextPane {...acts} prompt={reading.prompt} fills={view.fills.get(reading.prompt.id) ?? NONE} terms={terms} width={width} at={text}
-          said={reading.prompt.id === saidOne} onHome={narrowed(view) && !view.bin ? acts.onHome : null} onCopy={() => copy(reading.prompt!)}
-          onFill={(raw, to) => store.fill(reading.prompt!.id, raw, to)} onUnfill={() => store.unfill(reading.prompt!.id)} onRead={onRead} />
+        <TextPane {...acts} prompt={reading.prompt} fills={fillsIn(reading.prompt, view.fills.get(reading.prompt.id)) ?? NONE} terms={terms} width={width}
+          at={text} said={reading.prompt.id === saidOne} onHome={narrowed(view) && !view.bin ? acts.onHome : null} onCopy={() => copy(reading.prompt!)}
+          onFill={(raw, to) => fillIn(store, reading.prompt!, raw, to)} onUnfill={() => store.unfill(reading.prompt!.id)} onRead={onRead} />
       )}
       {reading?.bundle && (
         <BundlePane bundle={reading.bundle} spread={reading.spread !== undefined} width={width} at={text} onItem={acts.onItem} onMore={acts.onBundle}

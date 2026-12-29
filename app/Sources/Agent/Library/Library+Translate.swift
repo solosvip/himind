@@ -52,6 +52,9 @@ extension Library {
                                      rule: .init(download: try downloadsMedia(item.source)))
             try database.annotated(item: request.id, contents: contents, at: now())
             changes.record([request.id])
+            // 从它里面整理出来的合集叫它的题目
+            let renamed = try database.prompts.renameBundles(of: request.id)
+            if !renamed.isEmpty { changes.recordPrompts(renamed) }
             queueSemantic([request.id])
         }
         return used

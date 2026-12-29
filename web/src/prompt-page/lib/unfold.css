@@ -60,6 +60,7 @@
 
 /* 字那一栏：画面飞过来的时候晚一点浮上来；收的时候先淡掉 */
 .prompt-side {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;

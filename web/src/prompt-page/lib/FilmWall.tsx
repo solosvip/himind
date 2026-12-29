@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { Prompt } from '../../bridge';
 import { scrollParent } from '../../parts';
+import { laidBy } from '../../prompts';
 import { FilmBundle } from './bundleCells';
 import { ComingFilm } from './Coming';
 import type { Entry } from './entries';
@@ -18,7 +19,10 @@ import type { Rect } from './wallMotion';
 
 /** 正在来的还不知道多长，先占十五秒；合集也占这么宽 */
 const FIXED: Film = { clips: [], main: -1, strip: false, seconds: null, lay: 15 };
-const filmIn = ({ prompt }: Entry) => ({ film: prompt ? filmOf(prompt) : FIXED, prompt });
+const filmIn = ({ prompt: seen }: Entry) => {
+  const prompt = seen && laidBy(seen);
+  return { film: prompt ? filmOf(prompt) : FIXED, prompt };
+};
 
 export function FilmWall(props: KindWallProps) {
   const { width } = props, root = useRef<HTMLDivElement>(null), loupe = useRef<LoupeHandle>(null), player = useRef<PlayerHandle | null>(null);
@@ -33,8 +37,8 @@ export function FilmWall(props: KindWallProps) {
 
   /** 画面从胶片上的哪一块飞起来：正对那一刻，高和胶片一样，照画面自己的比例；没有画面的是封面那一格 */
   const faceAt = (prompt: Prompt, cell: HTMLElement): Rect | null => {
-    const film = filmOf(prompt), clip = film.clips[film.main], space = filmSpace(), { high } = scaleOf(width, space);
-    const { left, top } = cell.getBoundingClientRect(), lines = linesOf(film, prompt, cell.offsetWidth, width, space);
+    const laid = laidBy(prompt), film = filmOf(laid), clip = film.clips[film.main], space = filmSpace(), { high } = scaleOf(width, space);
+    const { left, top } = cell.getBoundingClientRect(), lines = linesOf(film, laid, cell.offsetWidth, width, space);
     if (!clip) return null;
     if (!film.strip) return clip.cover && { left, top, width: lines[0]!.parts[0]!.w, height: high };
     const { line, x } = spotAt(lines, seen.current?.id === prompt.id ? seen.current.seconds : 0), long = lines[line]!.w;

@@ -116,8 +116,8 @@ expect "Esc 只收手，展开着的不收" "!!$P.panel() && !document.activeEle
 ab eval "$P.act('复制提示词').click()" >/dev/null
 expect "复制出来的是换好的，别的一字不差" \
   "$P.copied() === $P.of($P.cell(100000)).text.replaceAll('[PLANT]', '青苔') && $P.inside('.prompt-copy').textContent.includes('已复制')"
-ab eval "$P.act('恢复原文').click()" >/dev/null
-expect "「恢复原文」：全变回去，这颗按钮也没了" "$P.slots() === '[PLANT],[ANIMAL],[PLANT]' && !$P.act('恢复原文')"
+ab eval "$P.act('清除填写').click()" >/dev/null
+expect "「清除填写」：全变回去，这颗按钮也没了" "$P.slots() === '[PLANT],[ANIMAL],[PLANT]' && !$P.act('清除填写')"
 
 ab eval "window.__at = $P.box($P.panel()).y; $P.inside('.prompt-from').click()" >/dev/null
 expect "点作者：到原来那条收藏，开着它" "!$S.\$('.prompt-pane') && $S.detail() !== 'none'"
