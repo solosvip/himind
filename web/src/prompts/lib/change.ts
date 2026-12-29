@@ -123,14 +123,16 @@ export function promptChanges(shell: WindowShell, fold: (id: number) => Promise<
       return got.ok ? got.value : (refuse(`${what}失败`, got), null);
     },
     swap(prompt, to, what) {
-      const mine = swapping.then(async () => {
+      const run = async () => {
         const done = await api.swap(prompt.id, to);
         if (!done.ok) return refuse(`${what}失败`, done);
         // 后台也会说一声，晚一点才到：先要来，小面板收起的那一下墙上已经是新的
         await data.renew([prompt.id]);
         if (done.value.undo !== null) recordUndo({ label: `${what}${nameOf(prompt)}`, items: [], steps: [done.value.undo] });
         return true;
-      });
+      };
+      // 前一张半路出了错，也不挡着后面的
+      const mine = swapping.then(run, run);
       swapping = mine;
       return mine;
     },

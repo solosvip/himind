@@ -25,7 +25,8 @@ export function PanelView({ panel, leaving }: { panel: OpenPanel; leaving: boole
       if (!at.isConnected) return;
       const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
       const by: Box = at.getBoundingClientRect(), size = { width: el.offsetWidth, height: el.offsetHeight };
-      const room = { gap: tokenPx('--sp-6'), margin: tokenPx('--sp-8') };
+      // 贴着一格的：那一圈画在格子外面，给它让出来
+      const room = { gap: tokenPx(spot ? '--sp-12' : '--sp-6'), margin: tokenPx('--sp-8') };
       const beside = spot && placeBeside(by, size, view, { ...room, x: spot.x, was: side }), placed = beside ?? placeBelow(by, size, view, { ...room, align });
       side = beside?.side;
       el.style.left = `${placed.left}px`;
