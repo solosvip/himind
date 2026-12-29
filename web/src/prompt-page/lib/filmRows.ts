@@ -5,6 +5,7 @@
 import type { Prompt } from '../../bridge';
 import type { Film } from './filmClip';
 import type { Cut } from './filmCuts';
+import { alignRows } from './seams';
 import type { WallRow } from './wallPlan';
 
 /** 没有画面的，照各段的字分宽窄 */
@@ -81,7 +82,7 @@ export function filmRows(some: readonly { film: Film; prompt: Worded | null }[],
     });
     rows.push({ height: Math.max(...boxes.map((one) => one.h)), boxes, order });
   }
-  return rows;
+  return alignRows(rows, space.gutter);
 }
 
 /** 摆多少秒宽：有画面、有封面的照它多长；连封面都没有的占一栏，或者几栏 */

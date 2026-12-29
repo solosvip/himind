@@ -1,5 +1,5 @@
 # Swift 测试每组几秒、归哪台：组名、几条、加起来几秒、第几台（3/7 是七台里的第三台；「-」是没量过、或者不在这几台上跑）。几秒是一条一条跑量的，GitHub 的 Linux 机器 ubuntu-24.04。更新：跑Swift测试.py 量用时、重分
-AgentTests.AIModelRoutesTests	6	0.65	1/7
+AgentTests.AIModelRoutesTests	7	0.65	1/7
 AgentTests.AgentOptionsTests	13	0.46	2/7
 AgentTests.AgentStatusTests	4	1.53	3/7
 AgentTests.AgyAskTests	7	3.41	4/7
@@ -267,8 +267,8 @@ SharedTests.WindowAPITests	5	0.01	4/7
 SharedTests.YouTubeEmbedTests	4	0.00	2/7
 AgentTests.SettlerStuckTests	9	-	4/7
 AgentTests.SettlerTests	10	-	4/7
-AgentTests.PromptAnswerTests	7	-	7/7
-AgentTests.PromptGatherTests	8	-	7/7
+AgentTests.PromptAnswerTests	8	-	7/7
+AgentTests.PromptGatherTests	9	-	7/7
 AgentTests.PromptRunTests	6	-	7/7
 AgentTests.PromptTextTests	8	-	7/7
 AgentTests.PromptKeepTests	4	-	7/7
@@ -281,7 +281,7 @@ AgentTests.LikenessTests	6	-	4/7
 AgentTests.ReaderProofTests	4	-	4/7
 AgentTests.TopicUsesTests	5	-	1/7
 AgentTests.KnowledgeIdeaTests	5	-	2/7
-AgentTests.PromptSheetTests	9	-	7/7
+AgentTests.PromptSheetTests	10	-	7/7
 AgentTests.PromptTranslateTests	10	-	7/7
 AgentTests.OldPromptDirectionTests	4	-	7/7
 AgentTests.PromptReadingTests	6	-	7/7

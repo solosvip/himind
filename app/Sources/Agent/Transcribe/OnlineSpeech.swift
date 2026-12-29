@@ -112,7 +112,7 @@ struct OnlineSpeech: SpeechEngine {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await AIClient.connecting { try await session.data(for: request) }
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch let error as URLError {

@@ -2,6 +2,7 @@
 // 分法照一档一档的宽高定（换档才重分），摆的时候照真的宽：拖窗口时图跟着长大缩小，不会每挪一点就换一次排法。算过的记着。
 import type { Prompt } from '../../bridge';
 import { bandBoxes, bandsOf, mosaicSizes, type Band } from './mosaic';
+import { alignRows } from './seams';
 import type { WallRow } from './wallPlan';
 
 const SOME = 24;
@@ -37,16 +38,22 @@ function bandsFor(ratios: readonly number[], tier: Tier, gap: number): readonly 
 const SLIMMEST = 1 / 3, WIDEST = 3.5;
 export const wallRatio = ({ width, height }: { width: number; height: number }) => Math.min(WIDEST, Math.max(SLIMMEST, width / height));
 
+/** 为了把缝对齐，一张的宽高比最多差这么多：每边裁掉三个百分点上下，看不出来 */
+const CROP = 0.07;
+
 export function pictureRows(ratios: readonly number[], width: number, tier: Tier, gap: number): WallRow[] {
-  const sizes = mosaicSizes(tier.width, tier.view, gap), rows: WallRow[] = [];
+  const sizes = mosaicSizes(tier.width, tier.view, gap), rows: WallRow[] = [], starts: number[] = [];
   let first = ratios.length % SOME;
   // 最前面剩得太少，凑不成一排，和下一段一起排
   if (first && first < sizes.from && ratios.length > first) first += SOME;
   for (let from = 0, to = first || SOME; from < ratios.length; from = to, to += SOME) {
     const some = ratios.slice(from, to);
-    for (const band of bandsFor(some, tier, gap)) rows.push(bandBoxes(band, some, width, { gap, few: sizes.few }));
+    for (const band of bandsFor(some, tier, gap)) {
+      rows.push(bandBoxes(band, some, width, { gap, few: sizes.few }));
+      starts.push(from + band.from);
+    }
   }
-  return rows;
+  return alignRows(rows, gap, (row, index, { w, h }) => Math.abs(Math.log(w / h / ratios[starts[row]! + index]!)) <= CROP);
 }
 
 /** 一条里的一张图 */

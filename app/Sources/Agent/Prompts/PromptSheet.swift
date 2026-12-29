@@ -56,7 +56,7 @@ struct PromptSheet: Sendable {
         for (from, to) in zip(stops, stops.dropFirst()) {
             let value = values.first { $0.range.lowerBound <= from && to <= $0.range.upperBound }
             let copied = value == nil && fixed.contains { $0.lowerBound <= from && to <= $0.upperBound }
-            for range in Self.cut(from..<to, at: lines) { copied ? keep(range) : send(range, value) }
+            for range in cut(from..<to, at: lines) { copied ? keep(range) : send(range, value) }
         }
     }
 
@@ -110,18 +110,27 @@ struct PromptSheet: Sendable {
         }
     }
 
-    /// 太长的在换行的地方切开，每一截尽量装满
-    private static func cut(_ range: Range<Int>, at lines: [Int]) -> [Range<Int>] {
-        guard range.count > longest else { return [range] }
-        var out: [Range<Int>] = [], from = range.lowerBound, last = from
+    /// 太长的在换行的地方切开，每一截尽量装满。照宽度硬折的，一句话中间也有换行：前面不太远处有一句说完了的，切在那儿
+    private func cut(_ range: Range<Int>, at lines: [Int]) -> [Range<Int>] {
+        guard range.count > Self.longest else { return [range] }
+        var out: [Range<Int>] = [], from = range.lowerBound, last = from, whole = from
         for stop in lines.filter({ range.contains($0) }) + [range.upperBound] {
-            if stop - from > longest, last > from {
-                out.append(from..<last)
-                from = last
+            while stop - from > Self.longest, last > from {
+                let at = whole - from > Self.longest / 2 ? whole : last
+                out.append(from..<at)
+                from = at
             }
             last = stop
+            if ends(stop) { whole = stop }
         }
         return out + [from..<range.upperBound]
+    }
+
+    /// 在这儿换行时一句说完了，或者后面另起一条
+    private func ends(_ line: Int) -> Bool {
+        let blank: (UInt16) -> Bool = { [32, 9, 13].contains($0) }
+        guard let before = units[..<line].last(where: { !blank($0) }), let after = units.dropFirst(line + 1).first(where: { !blank($0) }) else { return true }
+        return ".!?:;。！？：；)）]】\"”".utf16.contains(before) || "-*•#>|".utf16.contains(after)
     }
 
     private mutating func keep(_ range: Range<Int>) {

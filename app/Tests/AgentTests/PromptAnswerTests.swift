@@ -120,6 +120,14 @@ import Testing
         #expect(words.line == "替你画一只纸船。" && words.title.hasPrefix("一只纸船停在窗台上") && words.segments.isEmpty, "\(words)")
     }
 
+    @Test("题目、那句说明里汉字和字母、数字之间空一格；本来就空着的、隔着标点的不动，圈出来的字一个不改") func spaced() throws {
+        let words = "帮我把README翻成3种文字", text = try Self.text(words)
+        let one = try #require(try Self.read([
+            Pick(words, kind: "text", category: "写作", title: "把README翻成3种文字", more: ["line": .string("把 README（含图注）翻成中文、English和日文，共3份")]),
+        ], of: text).found.first)
+        #expect([one.title, one.line, one.text] == ["把 README 翻成 3 种文字", "把 README（含图注）翻成中文、English 和日文，共 3 份。", words])
+    }
+
     @Test("模型的版本号照原文：报错了改回来，丢了点的不算错；写了几个都能用的当没写明") func versions() throws {
         let text = try Self.text("用 GPT Image 2.5 画的，动起来用 seedance25，换成 Kling 3 / Veo 3.1 也行\n一只纸船漂在木桌上，水彩")
         func model(_ name: String, _ said: String) throws -> String? {

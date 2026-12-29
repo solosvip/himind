@@ -26,6 +26,18 @@ describe('一组怎么分成一排排', () => {
     }
   });
 
+  test('挨着的两排的竖缝不会只差几像素；为了对齐，一张最多裁掉一点点边', () => {
+    const ratios = Array.from({ length: 120 }, (_, k) => [2 / 3, 0.75, 1, 16 / 9, 9 / 16, 4 / 3, 1.5, 0.8, 0.71, 1.91][(k * 7 + (k >> 3)) % 10]!);
+    for (const width of [1786, 1500, 1144]) {
+      const rows = spots(ratios, width), seen = rows.flatMap((one) => one.boxes);
+      const edge = (row: number, at: (box: (typeof seen)[number]) => boolean) => rows[row]!.boxes.filter((box) => box.x && at(box)).map((box) => box.x);
+      const near = rows.slice(1).flatMap((_, k) =>
+        edge(k, (box) => box.y + box.h === rows[k]!.height).flatMap((a) => edge(k + 1, (box) => !box.y).filter((b) => a !== b && Math.abs(a - b) <= 5)));
+      expect(near).toEqual([]);
+      seen.forEach(({ w, h }, k) => expect(Math.abs(Math.log(w / h / ratios[k]!))).toBeLessThanOrEqual(0.07));
+    }
+  });
+
   test('拖窗口时排法不换，图跟着变大变小（防：每挪一点整面墙换一次排法）', () => {
     const tier = tierOf(1700, 900), at = (width: number) => spots(some(24), width, tier);
     expect(at(1720).map((one) => one.boxes.length)).toEqual(at(1660).map((one) => one.boxes.length));

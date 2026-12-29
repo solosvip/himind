@@ -210,7 +210,7 @@ struct AIClient: Sendable {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await sessions[patience]!.data(for: request)
+            (data, response) = try await Self.connecting { try await sessions[patience]!.data(for: request) }
         } catch let error as URLError {
             // 长活、画图等满了：不是断网，是这一件做不完，等一等再问还是这样，白花钱
             let full = patience != .short && error.code == .timedOut && Date().timeIntervalSince(began) > Double(patience.seconds) * 0.9
@@ -222,6 +222,14 @@ struct AIClient: Sendable {
         }
         let http = response as? HTTPURLResponse
         return http?.statusCode == 200 ? .success(data) : .failure(Self.refused(http, data))
+    }
+
+    /// 加密连接偶尔握不上手（中转站常见）：话还没发出去，不花钱，隔一会儿再连；连着几回都不成的才报
+    static func connecting<Got>(again pauses: [Duration] = [.seconds(1), .seconds(2)], _ work: () async throws -> Got) async throws -> Got {
+        for pause in pauses {
+            do { return try await work() } catch let error as URLError where error.code == .secureConnectionFailed { try await Task.sleep(for: pause) }
+        }
+        return try await work()
     }
 
     // MARK: - 不通的原因
@@ -251,15 +259,17 @@ struct AIClient: Sendable {
         case .cannotFindHost, .dnsLookupFailed: "找不到 \(host)，请检查接口地址"
         case .cannotConnectToHost: "无法连接 \(host)，该服务可能未启动（本机模型需先打开）"
         case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed: "网络已断开，无法连接 \(host)"
-        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid,
+        case .secureConnectionFailed: "无法与 \(host) 建立加密连接，请稍后重试，或检查地址是否应以 http:// 开头"
+        case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid,
              .serverCertificateHasUnknownRoot, .clientCertificateRejected:
             "无法与 \(host) 建立加密连接，请检查地址是否应以 http:// 开头"
         default: "无法连接 \(host)：\(error.localizedDescription)"
         }
     }
 
-    /// 网断了、连不上、超时：过一会儿多半就好（找不到地址的多半是地址写错了，不算）
-    static let offline: Set<URLError.Code> = [.timedOut, .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .dataNotAllowed]
+    /// 网断了、连不上、握不上手、超时：过一会儿多半就好（找不到地址的多半是地址写错了，不算）
+    static let offline: Set<URLError.Code> = [.timedOut, .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost,
+                                              .secureConnectionFailed, .dataNotAllowed]
 
     /// 包装过的一句，不带接口的原话、不带状态码
     static func brief(status: Int) -> String {

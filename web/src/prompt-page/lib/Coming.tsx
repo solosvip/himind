@@ -6,7 +6,7 @@ import './filmCell.css';
 const PHASE = { waiting: '等待整理', downloading: '正在下载图片', finding: '正在找出提示词', failed: '整理失败' } as const;
 export const saidOf = ({ phase, problem }: ComingItem) => problem ?? PHASE[phase];
 
-/** 图片那面墙：封面往上抬一截，露出那一行 */
+/** 图片那面墙：封面往上抬一截，露出那一行；图还没下好的是一张空纸 */
 export function Coming({ one }: { one: ComingItem }) {
   return (
     <div className="prompt-pic" data-up="name" data-coming="">
@@ -15,7 +15,7 @@ export function Coming({ one }: { one: ComingItem }) {
           <b title={one.problem ?? undefined}>{saidOf(one)}</b>
         </span>
       </span>
-      <span className="prompt-face">{one.cover && <Picture src={one.cover.src} data-on="" />}</span>
+      <span className="prompt-face">{one.cover?.src && <Picture src={one.cover.src} data-on="" />}</span>
     </div>
   );
 }

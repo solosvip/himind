@@ -119,6 +119,8 @@ import UniformTypeIdentifiers
         #expect(PictureText.join([SeenLine(text: "grind", paragraph: 0, top: 0, bottom: 1), SeenLine(text: "finer", paragraph: 0, top: 2, bottom: 3),
                                   SeenLine(text: "磨细", paragraph: 1, top: 4, bottom: 5), SeenLine(text: "一点", paragraph: 1, top: 6, bottom: 7)])
             == "grind finer\n磨细一点")
+        #expect(PictureText.join([SeenLine(text: "a dew-", paragraph: 0, top: 0, bottom: 1), SeenLine(text: "covered fern -", paragraph: 0, top: 2, bottom: 3),
+                                  SeenLine(text: "macro", paragraph: 0, top: 4, bottom: 5)]) == "a dew-covered fern - macro", "防：断到下一行的一个词，中间多个空格")
     }
 
 #if os(macOS)

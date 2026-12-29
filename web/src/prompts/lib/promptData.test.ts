@@ -24,7 +24,7 @@ function shellWith(kept: Prompt[]) {
     return { ok: true, value: { categories, prompts, coming: now.coming, stopped: null, unset: false, manual: false } };
   };
   const lookup = vi.fn(async (ids: readonly number[]): Promise<Result<Item[]>> => ({
-    ok: true, value: ids.map((id) => ({ id, media: id === 50 ? [{ kind: 'video', thumb: null, width: 16, height: 9 }] : [] }) as unknown as Item),
+    ok: true, value: ids.map((id) => ({ id, media: id === 50 ? [{ kind: 'video', thumb: 'file:50', width: 16, height: 9 }] : [] }) as unknown as Item),
   }));
   const subscribe = (listener: (event: ShellEvent) => void) => {
     listeners.add(listener);
@@ -95,7 +95,7 @@ test('没连上：头一回说连不上，装过的照旧摆着；连上了自�
   expect([data.get().status, ids(data.get().prompts)]).toEqual(['ready', [1]]);
 });
 
-test('正在来的几条照收藏里有什么猜是哪一类；同一条只问一回', async () => {
+test('正在来的几条照收藏里有什么猜是哪一类；有了封面的只问一回', async () => {
   const { shell, now, lookup, tell } = shellWith([]), data = createPromptData(shell);
   now.coming = [{ item: 50, phase: 'finding', problem: null }, { item: 51, phase: 'waiting', problem: null }];
   data.start();
@@ -104,6 +104,29 @@ test('正在来的几条照收藏里有什么猜是哪一类；同一条只问�
   tell({ type: 'prompts', ids: [] });
   await settled();
   expect(lookup).toHaveBeenCalledTimes(1);
+});
+
+test('正在来的那条图下好了，封面跟着有；有了就不再问，别的收藏变了也不问（防：那一格一直是空的，直到整理完）', async () => {
+  const { shell, now, asked, lookup, tell } = shellWith([]), data = createPromptData(shell);
+  let thumb: string | null = null;
+  const withCover = (id: number) => ({ id, media: [{ kind: 'image', thumb, width: 30, height: 20 }] }) as unknown as Item;
+  lookup.mockImplementation(async (ids) => ({ ok: true, value: ids.map(withCover) }));
+  now.coming = [{ item: 60, phase: 'downloading', problem: null }];
+  data.start();
+  await settled();
+  const cover = () => data.get().coming[0]!.cover!.src;
+  expect([cover(), lookup.mock.calls.length]).toEqual([null, 1]);
+  tell({ type: 'changed', ids: [61] });
+  await settled();
+  expect(lookup).toHaveBeenCalledTimes(1);
+  thumb = 'file:60';
+  tell({ type: 'changed', ids: [60, 61] });
+  await settled();
+  expect([cover(), asked.at(-1)]).toEqual(['file:60', []]);
+  tell({ type: 'changed', ids: [60] });
+  tell({ type: 'prompts', ids: [] });
+  await settled();
+  expect(lookup).toHaveBeenCalledTimes(2);
 });
 
 test('废纸篓里的另成一份，后移进去的在前；放回来的回到原来的先后', async () => {

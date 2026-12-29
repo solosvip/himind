@@ -126,6 +126,17 @@ import Testing
         #expect(made.text == text && Self.marked(made) == ["0 \(slot)"])
     }
 
+    @Test("照宽度硬折行的长文，切在一句说完的那一行（防：半句话各翻各的，接起来不成句）") func wrapped() {
+        let lines = (1...30).flatMap {
+            ["Boat \($0) leaves the old stone harbor at first light and", "follows the slow green current past the mill, the bridge and the",
+             "sleeping ducks until it reaches the quiet lake."]
+        }
+        let text = lines.joined(separator: "\n"), sheet = PromptSheet(text, slots: [], segments: [])
+        #expect(sheet.pieces.count == 3 && sheet.pieces.allSatisfy { $0.text.hasPrefix("Boat") && $0.text.hasSuffix("lake.") },
+                "\(sheet.pieces.map { $0.text.suffix(20) })")
+        #expect(sheet.joined([:]).text == text)
+    }
+
     @Test("作者自己给了中文的：可替换处照括号的先后对，时间段照他写的认；一多一少对不上的不标，字照用") func written() throws {
         let text = "0-3s: A [BOAT] drifts.\n3-6s: It meets a <WHALE>."
         let slots = Self.slots(text, ["[BOAT]", "<WHALE>"])

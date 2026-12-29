@@ -194,6 +194,22 @@ import Testing
         #expect(try await agent.get(AIModelAPI.models).body["models"].array?.map { $0["name"].string } == ["Gemini 轻量 副本"])
     }
 
+    @Test("加密连接偶尔握不上手的自己再连，连着三回才算不通，那也只是暂时的；别的错不重来") func connects() async throws {
+        func tries(_ codes: URLError.Code...) async -> (got: String?, times: Int) {
+            var times = 0
+            let got = try? await AIClient.connecting(again: [.zero, .zero]) {
+                times += 1
+                guard times > codes.count else { throw URLError(codes[times - 1]) }
+                return "好"
+            }
+            return (got, times)
+        }
+        #expect(await tries(.secureConnectionFailed, .secureConnectionFailed) == ("好", 3), "防：中转站偶尔一回没连上，整队就停下来等人点")
+        #expect(await tries(.secureConnectionFailed, .secureConnectionFailed, .secureConnectionFailed) == (nil, 3))
+        #expect(await tries(.timedOut) == (nil, 1), "防：等满了的又问一遍，花两份钱")
+        #expect(AIClient.offline.contains(.secureConnectionFailed) && !AIClient.offline.contains(.serverCertificateUntrusted))
+    }
+
     @Test("接口地址：写到 /v1 为止、末尾多个 /、写到 /chat/completions 都问同一处；不是 http、https 的不认") func endpoints() {
         #expect(AIClient.endpoint("https://openrouter.ai/api/v1")?.absoluteString == "https://openrouter.ai/api/v1/chat/completions")
         #expect(AIClient.endpoint(" https://openrouter.ai/api/v1/ ")?.absoluteString == "https://openrouter.ai/api/v1/chat/completions")

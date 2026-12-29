@@ -56,15 +56,21 @@ import Testing
         #expect(left.count == 10 && left.allSatisfy { $0.collection == nil }, "只剩九条画图的了，不再收着：\(left.map(\.collection))")
     }
 
-    @Test("名字：拿第一行有字的，网址去掉，太长的截短；一个字都没有的写是谁的") func names() async throws {
+    @Test("名字：拿第一行有字的，网址去掉；一整句话的只留头一小句，还太长就截短；一个字都没有的写是谁的") func names() async throws {
         #expect(PromptRecords.headline("🔥🔥\nhttps://t.co/a\n  十段   纸船 \n第二行") == "十段 纸船")
         #expect(PromptRecords.headline("🔥 用 C++ 写的《纸船》（附图）：👇") == "用 C++ 写的《纸船》（附图）", "两头的去掉，正文里的留着")
-        #expect(PromptRecords.headline(String(repeating: "长", count: 61)) == String(repeating: "长", count: 59) + "…")
-        #expect(PromptRecords.headline(String(repeating: "长", count: 60))?.count == 60)
+        #expect(PromptRecords.headline("折纸船以前先问的 10 句话，每句都能单独用，按场景挑一句贴进去，剩下的让它自己想") == "折纸船以前先问的 10 句话", "防：名字是一整句话，占两三行")
+        #expect(PromptRecords.headline("收藏吧，100 条纸船提示词（附图）") == "收藏吧，100 条纸船提示词（附图）", "写得下的原样")
+        #expect(PromptRecords.headline("收藏吧，这里有整整 100 条折纸船的提示词。照着折就行，连池塘和桥都替你想好了") == "收藏吧，这里有整整 100 条折纸船的提示词", "防：只剩一句招呼")
+        #expect(PromptRecords.headline(String(repeating: "长", count: 31)) == String(repeating: "长", count: 29) + "…")
+        #expect(PromptRecords.headline(String(repeating: "长", count: 30))?.count == 30)
+        #expect(PromptRecords.headline(String(repeating: "长", count: 28) + "【长长长") == String(repeating: "长", count: 28) + "…", "防：停在开着的括号上")
         #expect(PromptRecords.headline("How to fold a paper boat that crosses the whole pond without sinking")
             == "How to fold a paper boat that crosses the whole pond…", "防：英文截在一个词当中")
         #expect(PromptRecords.headline("How to fold a paper boat that floats across the wide pond (with every step drawn)")
-            == "How to fold a paper boat that floats across the wide pond…", "防：停在开着的括号上")
+            == "How to fold a paper boat that floats across the wide pond", "括号里的补充不要")
+        #expect(PromptRecords.headline("Paper Boats 2.5 - how to get 101% of the best boat model ( full folding course)")
+            == "Paper Boats 2.5 - how to get 101% of the best boat model", "版本号里的点、太靠前的横线不算停顿")
         #expect(PromptRecords.headline("https://t.co/a\n👇") == nil)
         let model = Model { _, _ in .picks(Self.picks(10)) }, agent = try await G.start(model)
         defer { agent.stop() }

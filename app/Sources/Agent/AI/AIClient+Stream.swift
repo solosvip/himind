@@ -37,7 +37,7 @@ extension AIClient {
     private func listen(_ request: URLRequest, patience: Patience, _ heard: Heard) async -> Listened {
         let host = request.url?.host ?? ""
         do {
-            let (bytes, response) = try await sessions[patience]!.bytes(for: request)
+            let (bytes, response) = try await Self.connecting { try await sessions[patience]!.bytes(for: request) }
             let http = response as? HTTPURLResponse
             guard http?.statusCode == 200, http?.value(forHTTPHeaderField: "Content-Type")?.contains("event-stream") == true else {
                 var data = Data()

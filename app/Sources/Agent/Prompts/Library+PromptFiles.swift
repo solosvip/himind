@@ -18,21 +18,25 @@ extension Library {
 
     /// 这条收藏刚圈出来的：建好文件夹，图和视频在的都拷进来
     func fillPrompts(of item: Int64) async {
-        await fill((try? database.prompts.rows(of: item).map(\.id)) ?? [])
+        for row in (try? database.prompts.rows(of: item)) ?? [] { await fill(row.id) }
     }
 
-    /// 后来才下好的、上回拷到一半停了的，补上
-    func fillArrivedPrompts() async { await fill((try? database.prompts.arrived()) ?? []) }
+    /// 后来才下好的、上回拷到一半停了的，补上，跟窗口说一声
+    func fillArrivedPrompts() async {
+        for id in (try? database.prompts.arrived()) ?? [] where await fill(id) { changes.recordPrompts([id]) }
+    }
 
-    private func fill(_ ids: [Int64]) async {
-        for id in ids {
-            // 没拷成的下回开后台再来
-            do { try await fillPrompt(id) } catch { AgentLog.write("提示词：第 \(id) 条的文件没放好：\(error)") }
+    /// 回有没有补上文件。没拷成的下回开后台再来
+    @discardableResult
+    private func fill(_ id: Int64) async -> Bool {
+        do { return try await fillPrompt(id) } catch {
+            AgentLog.write("提示词：第 \(id) 条的文件没放好：\(error)")
+            return false
         }
     }
 
-    private func fillPrompt(_ id: Int64) async throws {
-        guard let row = try database.prompts.row(id) else { return }
+    private func fillPrompt(_ id: Int64) async throws -> Bool {
+        guard let row = try database.prompts.row(id) else { return false }
         let folder = promptFolder(row.folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let media = try database.prompts.media(of: id)
@@ -51,8 +55,8 @@ extension Library {
                 placed = true
             }
         }
-        if placed { changes.recordPrompts([id]) }
         try writePromptFile(id)
+        return placed
     }
 
     /// 拿掉了的一条：它的文件夹和缓存里的小图

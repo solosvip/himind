@@ -19,6 +19,8 @@ import './pictureCell.css';
 const PEEK_MS = 110, READ_MS = 130, BACK_MS = 120, LEAVE_MS = 60;
 /** 搜到的露两行多高，画面最少还留多高（留不下的不露那两行）；背后最多写这么多字，再多也看不见；够宽的分两栏 */
 const FOUND = 52, FACE = 60, MOST = 900, TWO = 600;
+/** 背后的字一行多高（type-prompt-words）；抬到顶，画面底下也留着这么一条 */
+const LINE = 20, SLIVER = 28;
 
 type Up = '' | 'name' | 'words';
 
@@ -28,8 +30,8 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
   const words = useRef<HTMLSpanElement>(null), run = useRef<HTMLSpanElement>(null), timer = useRef(0), waiting = useRef(false);
   const hit = finding ? hitsIn(prompt.text, terms)[0] : undefined, from = hit ? leadIn(prompt.text, hit[0]) : 0;
 
-  // 抬多高：刚好露出这些字；字多的抬到三分之二，底下淡出
-  const most = Math.round(Math.min(height - foot, Math.max(Math.min(148, height - 28), height * 0.66)));
+  // 抬多高：刚好露出这些字；字多的抬到三分之二，底下淡出。只差一行就露全的，再抬一点
+  const most = Math.round(Math.min(height - foot, Math.max(Math.min(148, height - SLIVER), height * 0.66)));
   const [fit, setFit] = useState({ rise: foot, more: false });
   useLayoutEffect(() => {
     const el = words.current;
@@ -37,8 +39,9 @@ export const PictureCell = memo(function PictureCell({ prompt, home, width, heig
     el.dataset.measure = '';
     const need = el.offsetHeight + foot + 8;
     delete el.dataset.measure;
-    setFit({ rise: Math.min(most, need), more: need > most });
-  }, [drawn, finding, bare, most, width, prompt, fills]);
+    const all = need <= Math.max(most, Math.min(most + LINE, height - SLIVER));
+    setFit({ rise: all ? need : most, more: !all });
+  }, [drawn, finding, bare, most, width, height, prompt, fills]);
   const rise = finding ? foot + (hit && height >= foot + FOUND + FACE ? FOUND : 0) : fit.rise;
 
   const to = (next: Up, wait: number) => {
