@@ -86,6 +86,12 @@ window.__pp = (() => {
   const go = () => S.$('.sb-nav [data-prompts]').click();
   const kind = (which) => S.$(`.prompt-kinds [data-kind="${which}"]`).click();
   const words = () => S.$$('.prompt-kinds > button').map((one) => one.textContent).join(' ');
+  // 工具栏从左到右：三个字、右边的几颗，都画得出来、谁也不压着谁，两头不出这一栏
+  const barFits = () => {
+    const pane = box(S.$('.prompt-pane')), all = S.$$('.prompt-kinds > button, .prompt-pane .tb-right > *').map(box);
+    const wrong = all.findIndex((one, n) => one.w < 20 || one.x < (n ? all[n - 1].right : pane.x) - 0.5 || one.right > pane.right);
+    return wrong < 0 || JSON.stringify([wrong, all.map((one) => [one.x, one.right].map(Math.round)), pane.right]);
+  };
   const shelves = () => S.$$('.prompt-shelf').map((one) => one.textContent);
   // 侧栏列着的三类和分组，最底下的废纸篓不算
   const rail = () => S.$$('.sb-scope [data-prompt-scope]:not([data-prompt-scope="trash"])')
@@ -153,7 +159,7 @@ window.__pp = (() => {
   const toast = () => S.$$('.toast:not([data-leaving])').at(-1)?.querySelector('button') ?? null;
   return {
     area, box, cells, cell, idOf, list, of, images, find, still, crooked, neat, even, raised, lifted, spot, paper, papers,
-    go, kind, words, shelves, rail, row, lit, arrived, tool, notice, line, answer, coming, places,
+    go, kind, words, barFits, shelves, rail, row, lit, arrived, tool, notice, line, answer, coming, places,
     empty, pictured, between, panel, inside, open, title, act, slots, parted, seen, showing, copied, seek, having, press, right, menu, toast,
   };
 })();

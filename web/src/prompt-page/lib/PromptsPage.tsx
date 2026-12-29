@@ -1,7 +1,7 @@
-// 「提示词」那一页（提示词第 02 张）：三个大字，下面一类一面。换类时新的一面从旁边淡进来，从最上面看起；离开这一页再回来，还在原处。
+// 「提示词」那一页（提示词第 02 张）：一类一面，在工具栏的标题那儿换（KindTitle）。换类时新的一面从旁边淡进来，从最上面看起；离开这一页再回来，还在原处。
 // 存着的一次全装在窗口里（prompts 的 promptData），搜、筛、分组都当场算；看哪一类、展开着哪条记在 promptView。
 // 废纸篓（提示词第 06 张）也是这一页，只画里面的，不分组；进去是从右边来，出来从左边来。
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { PROMPT_KINDS, type Prompt, type WindowShell } from '../../bridge';
 import { animate, layerOpen, scrollParent, tokenMs, tokenText, useNow } from '../../parts';
 import { inView, KIND_NAMES, narrowed, shelvesOf, termsOf, usePrompts } from '../../prompts';
@@ -11,7 +11,7 @@ import { SaidLine } from './Copied';
 import { FilmWall } from './FilmWall';
 import { onPromptKeys } from './keys';
 import type { WallControls } from './KindWall';
-import { KindWords } from './KindWords';
+import { PAGE_BODY } from './KindTitle';
 import { NoneHere, Unread } from './NoneHere';
 import { NoticeLine } from './NoticeLine';
 import { PageNotice } from './PageNotice';
@@ -29,7 +29,7 @@ export interface PromptsPageProps {
   width: number;
   /** 正拖着窗口 */
   resizing: boolean;
-  /** 后台没开时那一句说明：写在大字和墙之间，这时不说别的 */
+  /** 后台没开时那一句说明：写在墙的上面，这时不说别的 */
   offline: ReactNode;
   /** 打开它原来那条收藏 */
   onItem(prompt: Prompt): void;
@@ -42,7 +42,7 @@ const KINDS = { image: PictureWall, video: FilmWall, text: TextDesk } as const;
 
 export function PromptsPage({ shell, width: lane, resizing, offline, onItem, openTab }: PromptsPageProps) {
   const prompts = usePrompts(shell), { data, state, store, view, found } = prompts, { kind, bin } = view, all = inView(state, view);
-  const root = useRef<HTMLDivElement>(null), wall = useRef<WallControls>(null), body = useId(), now = useNow(HOUR);
+  const root = useRef<HTMLDivElement>(null), wall = useRef<WallControls>(null), now = useNow(HOUR);
   const { gutter, high } = useRoom(root), width = Math.max(0, lane - gutter - 2 * px('--row-x'));
   const tier = useTier(width, high, resizing), lift = useLift(PROMPT_KINDS.indexOf(kind) + (bin ? PROMPT_KINDS.length : 0));
 
@@ -104,11 +104,10 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
     : <PageNotice shell={shell} state={state} onRetry={() => data.retry()} openTab={openTab} />;
   return (
     <div ref={root} className="prompts-page" data-size={size}>
-      <KindWords now={kind} found={found} kept={(one) => kept.has(one)} controls={body} onGo={(one) => store.turn(one)} />
       <NoticeLine still={resizing} onMoved={() => wall.current?.moved()}>
         {offline || line}
       </NoticeLine>
-      <div key={`${bin}/${kind}`} ref={lift.ref} id={body} className="prompts-body" role="tabpanel" aria-label={`${KIND_NAMES[kind]}提示词`}
+      <div key={`${bin}/${kind}`} ref={lift.ref} id={PAGE_BODY} className="prompts-body" role="tabpanel" aria-label={`${KIND_NAMES[kind]}提示词`}
         onClickCapture={dismiss} {...context}>
         {width === 0 || state.status === 'loading' ? null : state.status !== 'ready' ? (
           <Unread offline={state.status === 'offline'} message={state.message} again={() => data.again()} />

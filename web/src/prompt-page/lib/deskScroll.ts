@@ -1,4 +1,4 @@
-// 文字那一类怎么滚：左边那一列题目跟着页面滚，右边那一栏停在工具栏下面、一直长到窗口底（上面的大字滚走了，它就更高）。
+// 文字那一类怎么滚：左边那一列题目跟着页面滚，右边那一栏停在工具栏下面、一直长到窗口底（上面那一行提示滚走了，它就更高）。
 // 记着看到哪、说是滚到哪一组、去一组；题目多了少了、变宽变窄时，眼前头一条留在原处（它挪去了别的组、没有了，就让眼前别的大多数不动），
 // 别的滑过去。换了搜的、筛的，从头看起。合集在它那一行下面摊开、收起（第 07 张）：由外面先叫 spread、gather，再换名单，怎么动在 kidsMotion。
 // 位置都照排版量（offsetTop），不量眼前看见的：正滑着的时候量，也是落定的地方。滑动、工具栏盖着多高这些和墙是同一份（WallMotion）。
@@ -67,7 +67,7 @@ export class DeskScroll {
   constructor(private readonly root: HTMLElement, private readonly area: HTMLElement, private readonly options: DeskScrollOptions) {
     this.motion = new WallMotion(root, area);
     this.eye = (options.resume && recallPlace(options.place)) || ('top' as const);
-    // 上面那几个大字、那一行提示变高变矮，窗口变高变矮：右边那一栏跟着
+    // 上面那一行提示变高变矮，窗口变高变矮：右边那一栏跟着
     this.resized = new ResizeObserver(() => this.fit());
     this.resized.observe(area);
     const page = root.closest('.prompts-page');

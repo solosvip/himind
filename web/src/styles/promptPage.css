@@ -2,8 +2,6 @@
 
 :root {
   /* 提示词页：「提示词」那一页（prompt-page 模块）的字和尺寸；2026-12-28 用户点头的样子。只这一页用，不进 tokens.css */
-  --type-prompt-kind: 600 72px/88px var(--font-sans); /* 最上面三个大字：图片、视频、文字 */
-  --type-prompt-kind-n: 500 15px/20px var(--font-sans); /* 大字右上角的条数 */
   --type-prompt-words: 400 13px/20px var(--font-sans); /* 画面背后露出来的提示词 */
   --type-prompt-paper-1: 400 15px/23px var(--font-sans); /* 没有配图的那张纸：写得下就用大一号，一共五号，最小的是上面那行 */
   --type-prompt-paper-2: 400 17px/26px var(--font-sans);
@@ -14,7 +12,6 @@
   --c-prompt-slot-hover: color-mix(in srgb, var(--c-accent) 18%, transparent); /* 留给人换的那几处指着的时候（平时是 c-accent-soft） */
   --c-prompt-blank: rgba(0, 0, 0, .015); /* 一条都没有时，空画框里面 */
   --prompt-dim: .32; /* 展开着一条时，墙上别的退到这么淡 */
-  --prompt-kind-gap: 48px; /* 三个大字之间 */
   --prompt-gap: 8px; /* 图和图之间，四面一样 */
   --prompt-head: 44px; /* 一组的标题连它下面的空 */
   --prompt-between: 64px; /* 上一组最后一排到下一组的标题 */
@@ -53,33 +50,7 @@
   --prompt-name-drop: 1px; /* 左边那一列往下让多少：头一个题目和右边那一句底线齐 */
   --prompt-read-gap: 48px; /* 两栏之间 */
   --prompt-read-w: 640px; /* 右边全文最宽 */
-}
-
-/* 提示词页窗口不宽：三个大字小一档。照窗口宽分，不照这一栏：收放侧栏时字号不跳 */
-@media (max-width: 1280px) {
-  :root {
-    --type-prompt-kind: 600 58px/70px var(--font-sans);
-    --type-prompt-kind-n: 500 14px/18px var(--font-sans);
-    --prompt-kind-gap: 32px;
-  }
-}
-
-/* 提示词页窗口窄：侧栏开着，三个大字也排得进一行 */
-@media (max-width: 880px) {
-  :root {
-    --type-prompt-kind: 600 44px/54px var(--font-sans);
-    --type-prompt-kind-n: 500 13px/16px var(--font-sans);
-    --prompt-kind-gap: 24px;
-  }
-}
-
-/* 提示词页窗口很窄 */
-@media (max-width: 760px) {
-  :root {
-    --type-prompt-kind: 600 36px/46px var(--font-sans);
-    --type-prompt-kind-n: 500 12px/16px var(--font-sans);
-    --prompt-kind-gap: 20px;
-  }
+  --prompt-list-copy: 80px; /* 合集的目录里，指着一条出来的「复制」多宽：照「已复制」定死 */
 }
 
 /* 提示词页这一栏够宽：照这一栏的宽分（1400 以上） */

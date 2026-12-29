@@ -47,7 +47,7 @@ export interface ViewStore {
   set(change: Partial<PromptView>): void;
   /** 去一类；写了 shelf 是去那一组，搜着、筛着的先放开。已经在这一类、没写 shelf 的回最上面。在废纸篓里的先出来 */
   go(kind: PromptKind, shelf?: ShelfKey): void;
-  /** 点那三个大字：换一类，在不在废纸篓里照旧 */
+  /** 点工具栏上的「图片」「视频」「文字」：换一类，在不在废纸篓里照旧 */
   turn(kind: PromptKind): void;
   /** 去废纸篓，先看里面的哪一类；已经在里面的回最上面 */
   toBin(kind: PromptKind): void;

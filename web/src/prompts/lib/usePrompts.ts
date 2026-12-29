@@ -1,4 +1,4 @@
-// 「提示词」那一页几处（大字、工具栏、墙、侧栏）共用的：存着的、现在看哪一类搜什么、照它挑出来的三类各有哪些。挑一回大家用。
+// 「提示词」那一页几处（工具栏、墙、侧栏）共用的：存着的、现在看哪一类搜什么、照它挑出来的三类各有哪些。挑一回大家用。
 // 在废纸篓里时，挑的是废纸篓里的。外文的挑出来就是现在看着的那一份（face.ts），画的、复制的都照它。
 import { useEffect, useSyncExternalStore } from 'react';
 import { PROMPT_KINDS, type Prompt, type PromptKind, type WindowShell } from '../../bridge';

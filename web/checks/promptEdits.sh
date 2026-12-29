@@ -120,7 +120,7 @@ ab eval "$P.press('KeyZ', { metaKey: true })" >/dev/null
 expect "⌘Z 一回：退出来，刚建的分类也没了（防：留下一个空分类）" "$P.still() && !$P.scope('夜景') && $P.count('最近') === 6"
 
 move_to 视频提示词
-expect "归到视频：这面墙上没有它了，大字上的数跟着变" \
+expect "归到视频：这面墙上没有它了，工具栏上的数跟着变" \
   "$P.still() && !$P.drawn($it) && $P.words() === '图片59 视频15 文字' && $P.said().startsWith('已移到「视频 › ') || JSON.stringify([$P.words(), $P.said()])"
 ab eval "$P.tapToast('查看')" >/dev/null
 expect "「查看」：换到视频，展开着它" "$P.still() && $P.title() === $P.one($it).title && $P.lit() === 'video' || String($P.lit())"
@@ -172,7 +172,7 @@ pick 移到废纸篓
 expect "从「更多」里也一样（检查自己的准备）" "$P.still() && $P.binned() === String($it)"
 
 ab eval "window.__y = $P.rowTop('废纸篓'); $P.scope('废纸篓').click()" >/dev/null
-expect "点侧栏的废纸篓：只看里面的，大字写着各有几条；点的那一行还在原处（防：上面的分类一收，那一行从鼠标底下跑了）" \
+expect "点侧栏的废纸篓：只看里面的，工具栏上写着各有几条；点的那一行还在原处（防：上面的分类一收，那一行从鼠标底下跑了）" \
   "$P.still() && $P.words() === '图片1 视频 文字' && $P.cells().length === 1 && $P.lit() === 'trash' && $P.rowTop('废纸篓') === window.__y \
     || JSON.stringify([$P.words(), $P.lit(), $P.rowTop('废纸篓'), window.__y])"
 expect "里面不分组，只有搜索，没有只看标星、模型两颗" \

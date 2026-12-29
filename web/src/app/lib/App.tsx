@@ -407,7 +407,7 @@ export function App({ shell }: { shell: WindowShell }) {
             )
           }
           // 资料卡在列表最上面（装着的这一段从第一条开始）时，它滚上去以后才写标题
-          titleAfter={promptsHere ? '[data-prompt-kinds]' : listed && viewedAuthor && items.start === 0 && !picked.length ? '[data-author-head]' : undefined}
+          titleAfter={listed && viewedAuthor && items.start === 0 && !picked.length ? '[data-author-head]' : undefined}
           title={listTitle({
             ...{ shell, page: nav.page, settings, kb: kbHere, prompts: promptsHere, plain: titleHere },
             ...(listed ? { picked: picked.length, author: viewedAuthor } : { picked: 0, author: undefined }),

@@ -45,11 +45,15 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
   const letFocus = () => {
     if (text.box.current?.contains(document.activeElement)) rowAt(root.current!, reading!.key)?.focus({ preventScroll: true });
   };
-  const copy = (prompt: Prompt) => {
-    pointing.cancel();
+  /** 只复制，正读着谁不变：目录里的一条 */
+  const copyOnly = (prompt: Prompt) => {
     acts.onCopy(prompt);
     say();
     setCopied({ id: prompt.id });
+  };
+  const copy = (prompt: Prompt) => {
+    pointing.cancel();
+    copyOnly(prompt);
     read(prompt.id, true);
   };
   const step = (by: 1 | -1) => {
@@ -188,8 +192,8 @@ export function TextDesk({ prompts, shelves, coming, width, high, terms, asked, 
           onFill={(raw, to) => fillIn(store, reading.prompt!, raw, to)} onUnfill={() => store.unfill(reading.prompt!.id)} onRead={onRead} />
       )}
       {reading?.bundle && (
-        <BundlePane bundle={reading.bundle} spread={reading.spread !== undefined} width={width} at={text} onItem={acts.onItem} onMore={acts.onBundle}
-          onTurn={calls.tap} onPick={pick} onRead={onRead} />
+        <BundlePane bundle={reading.bundle} spread={reading.spread !== undefined} width={width} at={text} said={saidOne} onCopy={copyOnly}
+          onItem={acts.onItem} onMore={acts.onBundle} onTurn={calls.tap} onPick={pick} onRead={onRead} />
       )}
     </div>
   );
