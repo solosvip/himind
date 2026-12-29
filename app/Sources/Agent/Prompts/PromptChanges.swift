@@ -1,8 +1,8 @@
 import Foundation
 import Shared
 
-/// 用户改提示词的几样，和三类各自的分类表（提示词第 06 张）。改成了回怎么改回去（Step），撤销记录（UndoLog）拿着它；和原来一样的什么都不改、回 nil。
-/// - 改过的题目、分类记在 edited 里，重新整理时不盖；撤回去了，那以前没改过的也就不算改过。
+/// 用户改提示词的几样，和三类各自的分类表（提示词第 06、13 张）。改成了回怎么改回去（Step），撤销记录（UndoLog）拿着它；和原来一样的什么都不改、回 nil。
+/// - 改过的题目、分类、图记在 edited 里，重新整理时不盖；撤回去了，那以前没改过的也就不算改过。
 /// - 只改这一步动的那一样：提示条上的「撤销」不一定撤的是最近一步，别把后来改的也带回去。
 /// - 新建的分类排在「其他」前面；「其他」改不了名、删不掉，删别的分类时里面的归它。
 extension PromptRecords {
@@ -11,6 +11,8 @@ extension PromptRecords {
         case titled(Int64, was: String, mine: Bool)
         /// 换了分类（换到另一类的也是）
         case moved(Int64, was: Home, mine: Bool)
+        /// 换了图：原来放着哪几样
+        case pictured(Int64, was: [Medium], mine: Bool)
         /// 标星、去掉星，移到废纸篓、放回：这几条原来是什么时候，空的是没有
         case starred([Int64: String?])
         case trashed([Int64: String?])
@@ -50,6 +52,22 @@ extension PromptRecords {
         try place(id, home)
         try setEdited(id, edited.union([.category]))
         return .moved(id, was: .init(kind: was[0].text ?? "", category: was[1].integer ?? 0), mine: edited.contains(.category))
+    }
+
+    /// 换上用户挑的：picked 头一样就是挑中的那张，拼图上的一格后面跟着整张，视频后面跟着封面。
+    /// 本来就在里面的挪到最前，别的留着；不在里面的，原来那几样都不要了。参考图不动
+    func swap(_ id: Int64, to picked: [Medium]) throws -> Step? {
+        let (values, edited) = try kept(id, "kind"), was = try media(of: id), lead = picked[0], keys = Set(picked.map(\.key))
+        let others = was.filter { !keys.contains($0.key) }, inputs = others.filter { $0.role == .reference }
+        var left = was.contains { $0.key == lead.key && $0.role != .reference } ? others.filter { $0.role != .reference } : []
+        if lead.role == .image {
+            // 挑了整张的，从它上面切下来的那一格不留；视频提示词挑了图的，视频不留：留着的话，墙上露的还是它
+            if lead.tile == nil { left.removeAll { $0.url == lead.url } }
+            if values[0].text == PromptAPI.Kind.video.rawValue { left.removeAll { $0.role != .image } }
+        }
+        guard try change(picked + left + inputs, of: id) != nil else { return nil }
+        try setEdited(id, edited.union([.picture]))
+        return .pictured(id, was: was, mine: edited.contains(.picture))
     }
 
     private func kept(_ id: Int64, _ columns: String) throws -> (values: [SQLite.Value], edited: Set<Part>) {
@@ -151,6 +169,20 @@ extension PromptRecords {
         case .moved(let id, let was, let mine):
             try place(id, was)
             if !mine { try unedit(id, .category) }
+            before = [id]
+        case .pictured(let id, let was, let mine):
+            guard let row = try row(id) else { return [] }
+            // 换下来的文件当时就拿掉了，要从收藏里再拷一份：file 空着的由 fillPrompts 补
+            let here = Set(try media(of: id).filter { $0.file != nil }.map(\.key))
+            guard row.item != nil || was.allSatisfy({ $0.file == nil || here.contains($0.key) }) else {
+                throw Rejection(status: 409, message: "原收藏已删除，无法换回原来的图片")
+            }
+            _ = try change(was.map { one in
+                var one = one
+                one.file = nil
+                return one
+            }, of: id)
+            if !mine { try unedit(id, .picture) }
             before = [id]
         case .starred(let times):
             try put(times, .starred)

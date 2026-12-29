@@ -50,9 +50,10 @@ extension Library {
     }
 
     /// 撤一步；撤过了、太早记不住了回 410。撤不成（比如删掉的分类的名字已经被别的分类用了）的那一步留着，用户改好了还能再撤
-    func undo(_ request: TrashAPI.Undo) throws -> TrashAPI.Undone {
+    func undo(_ request: TrashAPI.Undo) async throws -> TrashAPI.Undone {
         guard let step = undoLog.step(request.undo) else { throw Rejection(status: 410, message: "此操作已撤销，或时间过久无法撤销") }
         let undone: TrashAPI.Undone
+        var pictured: [Int64] = []
         switch step {
         case .marks(let states, let read, let starred, let withheld):
             undone = TrashAPI.Undone(changed: try database.marks.restore(states, read: read, starred: starred, withheld: withheld))
@@ -82,12 +83,14 @@ extension Library {
         case .media(let removal):
             undone = TrashAPI.Undone(changed: try restoreMedia(removal))
         case .prompt(let step):
-            try undoPrompts(step)
+            pictured = try undoPrompts(step)
             undone = TrashAPI.Undone(changed: [])
         }
+        // 等拷图以前先记上撤过了：这会儿又按一下 ⌘Z，不会撤两回
         undoLog.drop(request.undo)
         changes.record(undone.changed, content: false)
         if undone.categories { categoriesChanged() }
+        if !pictured.isEmpty { await showPictures(pictured) }
         return undone
     }
 }

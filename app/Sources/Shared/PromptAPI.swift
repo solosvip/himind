@@ -24,6 +24,9 @@ public enum PromptAPI {
     /// 没选 428；没有这一条 404，本来就是中文、翻到一半原文换了 409，模型那边没成 502（翻好的几段留着，再点只翻剩下的）。
     /// GET ?id= 翻到几成，回 Translating；没在翻的 404
     public static let translate = "/v1/prompts/translate"
+    /// GET ?id= 这条提示词能换成哪几张图，回 Pictures。POST 换上其中一张：正文 Swap，回 Undoable<MarkAPI.Marked>（文件拷好了才回）；
+    /// 用户自己换过的，重新整理、重新配图都不动。没有这一条 404，原收藏彻底删除了 409，不是它能换的 400
+    public static let pictures = "/v1/prompts/pictures"
     /// GET ?id= 这条提示词的 提示词.md 在哪，回 Place：外框在访达中选中它
     public static let place = "/v1/prompts/place"
     /// POST 没整理成的收藏都从头再来，停住的接着做，回 MarkAPI.Marked（哪几条收藏）
@@ -38,6 +41,7 @@ public enum PromptAPI {
     /// 窗口用得到的，外框转给后台
     public static let forwarded: Set<String> = [
         prompts, star, edit, trash, purge, addCategory, renameCategory, removeCategory, retry, gather, gathering, translate,
+        pictures,
     ]
     /// 题目最多几个字：墙上写不下更长的
     public static let maxTitle = 60
@@ -291,6 +295,73 @@ public enum PromptAPI {
             self.src = src
             self.width = width
             self.height = height
+        }
+    }
+
+    /// 一条提示词能换成的：它原来那条收藏里、已经在电脑上的。图片提示词只列图，视频提示词连视频也列
+    public struct Pictures: Codable, Sendable, Equatable {
+        /// 照原文的先后；一张拼图先是一格格，再是整张
+        public var choices: [Choice]
+        /// 另有几张不在电脑上，没列；都在的不写
+        public var missing: Int?
+
+        public init(choices: [Choice], missing: Int? = nil) {
+            self.choices = choices
+            self.missing = missing
+        }
+    }
+
+    /// 能换成的一张：整张图、拼图上的一格，或者一段视频
+    public struct Choice: Codable, Sendable, Equatable {
+        /// 原网站的地址：换的时候照它说是哪张
+        public var url: String
+        /// 是整张上的哪一格；整张的、视频不写
+        public var tile: Tile?
+        /// 是视频，src 是它的封面；图不写
+        public var film: Bool?
+        /// 窗口从哪个地址读整张（ListImage），整张多大：一格从整张上裁出来画
+        public var src: String
+        public var width: Int
+        public var height: Int
+        /// 墙上现在露着的就是它；别的不写
+        public var current: Bool?
+
+        public init(url: String, tile: Tile? = nil, film: Bool? = nil, src: String, width: Int, height: Int, current: Bool? = nil) {
+            self.url = url
+            self.tile = tile
+            self.film = film
+            self.src = src
+            self.width = width
+            self.height = height
+            self.current = current
+        }
+    }
+
+    /// 拼图上的一格是整张的哪一块，照转正以后的原图数
+    public struct Tile: Codable, Sendable, Hashable {
+        public var x: Int
+        public var y: Int
+        public var width: Int
+        public var height: Int
+
+        public init(x: Int, y: Int, width: Int, height: Int) {
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+        }
+    }
+
+    /// 换上哪张：照 Choice 里写的 url、tile
+    public struct Swap: Codable, Sendable, Equatable {
+        public var id: Int64
+        public var url: String
+        public var tile: Tile?
+
+        public init(id: Int64, url: String, tile: Tile? = nil) {
+            self.id = id
+            self.url = url
+            self.tile = tile
         }
     }
 

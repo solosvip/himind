@@ -28,7 +28,7 @@ struct UndoLog {
         case tags(TagRecords.Step)
         /// 单独删除了已下载的图片、视频（下载与导出第 02 张）：撤的时候把文件挪回来
         case media(Library.MediaRemoval)
-        /// 提示词的题目、分类、标星、废纸篓（提示词第 06 张）
+        /// 提示词的题目、分类、图、标星、废纸篓（提示词第 06、13 张）
         case prompt(PromptRecords.Step)
 
         /// 拿掉这几条以后还剩什么；只跟这几条有关、拿光了的是 nil
