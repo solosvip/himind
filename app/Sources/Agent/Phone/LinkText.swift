@@ -61,10 +61,15 @@ enum LinkText {
 
     static func find(in text: String) -> Found {
         var found = Found()
-        for match in text.matches(of: /https?:\/\/[^\s<>"]+/) {
-            found.add(one(String(match.output).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}'。，；：！？）」』"))))
-        }
+        for link in links(in: text) { found.add(one(link)) }
         return found
+    }
+
+    /// 写着的每个网址，照原来的先后
+    static func links(in text: String) -> [String] {
+        text.matches(of: /https?:\/\/[^\s<>"]+/).map {
+            String($0.output).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}'。，；：！？）」』"))
+        }
     }
 
     /// 一个链接归哪一样（跳转问到的去处也照它认）

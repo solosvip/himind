@@ -1,5 +1,5 @@
 {
-  "_说明": "一个条目：GET /v1/knowledge/entry?id=。这里放四份。内容全是编的",
+  "_说明": "一个条目：GET /v1/knowledge/entry?id=。这里放五份。内容全是编的",
   "by_id": {
     "e0000000002": {
       "id": "e0000000002",
@@ -478,6 +478,79 @@
             "id": "d0000000005",
             "name": "工具",
             "icon": "toolbox"
+          }
+        }
+      ],
+      "near": []
+    },
+    "e0000000016": {
+      "id": "e0000000016",
+      "title": "磨豆机三年没清，倒出来的是什么",
+      "summary": "拆开拍一遍，再写清多久该清一回。",
+      "fields": [
+        {
+          "name": "目标读者",
+          "text": "买了磨豆机就没拆开过的人"
+        },
+        {
+          "name": "时效",
+          "text": "一直能写"
+        },
+        {
+          "name": "内容类型",
+          "text": "先讲翻车"
+        }
+      ],
+      "item": {
+        "key": "reddit/t3_sample2",
+        "id": 107,
+        "source": "reddit",
+        "source_id": "t3_sample2",
+        "author": "slowrider",
+        "title": "My grinder just died, what now?",
+        "saved_at": "2026-12-12T09:30:00Z",
+        "url": "https://www.reddit.com/r/Coffee/comments/sample2/",
+        "state": "here"
+      },
+      "made_at": "2026-12-12T10:02:00Z",
+      "updated_at": "2026-12-12T10:02:00Z",
+      "edited": false,
+      "starred": false,
+      "outdated": false,
+      "topics": [],
+      "idea": {
+        "state": "written",
+        "at": "2026-12-19T13:20:00Z",
+        "url": "https://mp.weixin.qq.com/s/sample-grinder"
+      },
+      "direction": {
+        "id": "d0000000004",
+        "name": "选题",
+        "icon": "lightbulb"
+      },
+      "body": "## 灵感来源\n\n原话：三年没拆过，倒出来半杯粉\n\n## 新角度\n\n原文只说自己的坏了。这一篇拆开拍一遍，讲清哪几处最容易积粉。",
+      "quotes": [
+        {
+          "text": "三年没拆过，倒出来半杯粉",
+          "state": "found"
+        }
+      ],
+      "claims": [],
+      "made": {
+        "direction_version": "5a90fe1b7c38",
+        "current": true,
+        "model": "示例模型",
+        "at": "2026-12-12T10:02:00Z"
+      },
+      "edited_fields": [],
+      "siblings": [
+        {
+          "id": "e0000000015",
+          "title": "新磨豆机发布前，旧的那台先别卖",
+          "direction": {
+            "id": "d0000000004",
+            "name": "选题",
+            "icon": "lightbulb"
           }
         }
       ],

@@ -8,6 +8,12 @@ to_kb() {
   (( $# < 2 )) || ab eval "$(cat $here/${^@[2,-1]})" >/dev/null
   to_page '.sb-nav [data-kb]' .kt-trunk
 }
+# 选题那张列表切到 $1（未写、已写、已过时），等它换好
+to_ideas_of() {
+  ab eval "[...document.querySelectorAll('.segmented-option')].find((one) => one.textContent === '$1').click()" >/dev/null
+  ab wait --fn "document.querySelector('.kb-pi:not([data-leaving]) .kb-idea-state')?.textContent === '$1'" >/dev/null 2>&1 || true
+  steady "document.getElementsByTagName('*').length"
+}
 # 点 $1，等 $2 出来、走动的过渡放完、页面停稳
 to_page() {
   ab wait --fn "!!document.querySelector('$1')" >/dev/null 2>&1 || true

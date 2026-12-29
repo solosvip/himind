@@ -71,7 +71,12 @@
           "name": "写给谁看"
         }
       ],
-      "entries": 1
+      "entries": 3,
+      "ideas": {
+        "unwritten": 2,
+        "written": 1,
+        "passed": 0
+      }
     },
     {
       "id": "d0000000005",

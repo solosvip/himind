@@ -69,10 +69,10 @@
 #   notes.sh    再接着：图文页（小红书、Instagram：卡片墙、↑↓ 按眼睛看到的走、详情两种排法、轮播一次一张、看大图、评论）（第 1 段第 32 张工单）
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
 #   tasks.sh    设置里的本地处理和本地模型（第 1 段第 34 张工单）
-#   knowledge.sh 知识树、分支页、左栏（三种窗口大小，名字压不压、走进去走回来）；knowledgeFirst.sh 还一个主题都没有时；knowledgeWhole.sh 几样东西齐全的主题页
+#   knowledge.sh 知识树、分支页、左栏（三种窗口大小，名字压不压、走进去走回来）；knowledgeFirst.sh 还一个主题都没有时；knowledgeStates.sh 没开、在取、空着；knowledgeWhole.sh 几样东西齐全的主题页
 #   knowledgeTopic.sh 主题页；knowledgeUses.sh 相关资源；knowledgeOriginal.sh 点来源看原文哪句能信；knowledgeEdit.sh、knowledgeMove.sh 在页上改内容；knowledgeRename.sh 主干、分支改名
 #   knowledgeSave.sh 存到知识库；knowledgeSettings.sh 拆解方向；knowledgeKeys.sh 只用键盘；knowledgePaper.sh 每种纸上看不看得清；knowledgeText.sh 字压不压、线穿不穿
-#   knowledgeSteps.sh 按存入顺序看；knowledgeLibrary.sh 列表和条目页；knowledgeUpdates.sh 待归类和最近更新；knowledgeFind.sh 找；knowledgeWalk.sh 走过去退回来；knowledgeStates.sh 没开、在取、空着
+#   knowledgeSteps.sh 按存入顺序看；knowledgeLibrary.sh 列表和条目页；knowledgeIdeas.sh 选题写没写过；knowledgeUpdates.sh 待归类和最近更新；knowledgeFind.sh 找；knowledgeWalk.sh 走过去退回来
 #   partsPage.sh  设计规范页（design.html）：用真鼠标、真键盘按一遍公用零件（第 1 段第 07 张工单）
 #   partsFloat.sh 设计规范页：菜单、右键菜单、下拉选择、悬停说明（同一张工单）
 #   partsFeedback.sh 设计规范页：提示条和确认框（同一张工单）；弹出窗口、勾选框、进度条（第 34 张工单）
@@ -311,8 +311,7 @@ source $here/lib/checks.zsh
 # 几台机器一起跑（GitHub 上）：HIMIND_WEB_SHARE=3/14 只跑十四份里的第三份，怎么分见 lib/shares.zsh；截图对比要拿 main 比，单独一台，不分在里头。
 # 看每份是哪些、约几秒：HIMIND_WEB_PLAN=14（只看不跑）。
 # 只跑其中几串（改了哪几个脚本时）：HIMIND_WEB_ONLY="partsFloat importOldTweets"，跑含这些脚本的那几串。
-# 半路加开：HIMIND_WEB_MORE 写着一个文件，那个文件一出现（工具/跑检查.py 在别的几路都跑完、机器空出来时写），
-# 还有没人领的串，就加开浏览器到 HIMIND_WEB_MORE_LANES 个（默认 6）去领；已经在跑的串不动。
+# 半路加开：HIMIND_WEB_MORE 写着一个文件，那个文件一出现（工具/跑检查.py 在别的几路都跑完、机器空出来时写），还有没人领的串，就加开浏览器到 HIMIND_WEB_MORE_LANES 个（默认 6）去领；已经在跑的串不动。
 chains=(
   "compareMain" "knowledgeWhole" "partsPage" "partsFloat" "partsFeedback" "noteClips" "projectHome" "githubTags" "projectRework" "categoryShelf" "projectStart"
   "projectEdit" "projectArchive" "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
@@ -327,7 +326,8 @@ chains=(
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
-  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "knowledgeOriginal" "knowledgeSteps" "knowledgeUses"
+  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese"
+  "knowledgeOriginal" "knowledgeSteps" "knowledgeUses" "knowledgeIdeas"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

@@ -17,6 +17,8 @@ final class KnowledgeStore {
     var unfiled: () -> Void = {}
     /// 那件活在不在做、做着的时候又有没写的
     var filing = (running: false, again: false)
+    /// 现在几点、用户在哪个时区：选题的日子过没过照它算。资料库挂上
+    var clock: (now: () -> Date, zone: TimeZone) = ({ Date() }, .current)
 
     init(_ database: SQLite, root: URL) {
         self.database = database

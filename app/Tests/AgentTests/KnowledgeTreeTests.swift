@@ -115,7 +115,11 @@ import Testing
         case 1:
             let id = one("topic", "claim", "entry") ?? ""
             return .init(op: .reset, id: id, field: KnowledgeID.kind(of: id) == .claim ? "text" : KnowledgeID.kind(of: id) == .entry ? "title" : "name")
-        case 2: return .init(op: .star, id: one("topic", "entry"), on: Bool.random(using: &luck))
+        case 2:
+            // 标星和标写没写过轮着来，不另抽一回：多抽一回，每粒种子往后走的全变了，挑好的几粒就不管用了
+            let id = one("topic", "entry"), on = Bool.random(using: &luck)
+            guard step.isMultiple(of: 2) else { return .init(op: .star, id: id, on: on) }
+            return .init(op: .status, id: id, state: Knowledge.Idea.State.allCases[step % 3], url: "https://example.com/\(step)")
         case 3:
             let what = one("claim", "facet", "topic", "branch") ?? ""
             return .init(op: .move, ids: [what], to: one("topic", "branch", "trunk", "facet"))

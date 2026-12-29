@@ -140,6 +140,13 @@ extension CoreDatabase {
         """,
         // 提示词第 07 张：它在哪个合集里（一条收藏同一类有十条以上的收成一格），写合集的名字；不在的空着
         "ALTER TABLE prompts ADD COLUMN collection TEXT;",
+        // 知识库第 25 张：选题写没写过，只由用户标。status 空着是未写，written 是已写，passed 是已过时；status_at 哪天标的，status_url 发出去的网址
+        """
+        ALTER TABLE kb_entries ADD COLUMN status TEXT;
+        ALTER TABLE kb_entries ADD COLUMN status_at TEXT;
+        ALTER TABLE kb_entries ADD COLUMN status_url TEXT;
+        CREATE INDEX kb_entries_by_status ON kb_entries(direction, status, made_at DESC, id) WHERE aside_at IS NULL AND removed_at IS NULL;
+        """,
         // 提示词第 08 张：中文的那份（PromptAPI.Chinese）：作者自己给的，或者翻好的；没有的空着
         "ALTER TABLE prompts ADD COLUMN chinese TEXT;",
     ]

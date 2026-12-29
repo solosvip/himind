@@ -84,8 +84,8 @@ function keep(one: Own, fields: Record<string, unknown>, field: string, text: st
   fields[field] = text;
 }
 
-/** 这里只管主题页上的改动；拆解方向的归 fakeDirections.ts，待归类那两种归 fakeRecords.ts */
-type TopicChange = Exclude<KnowledgeChange, DirectionChange | { op: 'place' | 'accept' }>;
+/** 这里只管主题页上的改动；拆解方向的归 fakeDirections.ts，待归类那两种归 fakeRecords.ts，选题写没写过归 fakeLibrary.ts */
+type TopicChange = Exclude<KnowledgeChange, DirectionChange | { op: 'place' | 'accept' | 'status' }>;
 
 /** 回记进更新记录的那句话；null 是没找到要改的那一样 */
 function apply(change: TopicChange, topic: HeldTopic, pathTo: (node: string) => HeldTopic['path']): { said: string; id?: string } | null {

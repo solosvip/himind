@@ -1,7 +1,7 @@
 // 假外框的拆解方向（设置「知识库」那一页）：名单、改这个方向的几栏和词表、恢复自带的说明、新建、排序、删除，和试跑。
 // 改了就记着，「存到知识库」的小窗照它列；拆解方向以外的改动交给别处。字全是编的日常小事。
 import type { FakeReply } from './fakePages';
-import { countOf } from './fakeLibrary';
+import { countOf, ideaCounts } from './fakeLibrary';
 import { DIRECTIONS, GROUPS } from './fakeLibraryWords';
 import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_DIRECTIONS_PATH } from '../knowledge/api';
 import { EXTRACT_TRY_PATH } from '../knowledge/extractApi';
@@ -139,7 +139,10 @@ export function fakeDirections() {
   return {
     answer(method: string, path: string, query: URLSearchParams, raw: string | undefined): FakeReply | Promise<FakeReply> | null {
       if (path === KNOWLEDGE_DIRECTIONS_PATH && method === 'GET') {
-        const marked = list.map((d) => (d.builtin && d.body !== WROTE[d.id]!.body ? { ...d, edited: true } : d));
+        const none = { unwritten: 0, written: 0, passed: 0 };
+        const marked = list.map((d) => ({
+          ...d, ...(d.builtin && d.body !== WROTE[d.id]!.body ? { edited: true } : {}), ...(d.use === 'pick' ? { ideas: d.builtin ? ideaCounts() : none } : {}),
+        }));
         return { status: 200, body: { directions: marked, words } };
       }
       if (path === KNOWLEDGE_CHANGE_PATH && method === 'POST') return apply(JSON.parse(raw || '{}') as Change);

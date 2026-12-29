@@ -7,20 +7,24 @@
   --wall-vgap: 0px;
   --wall-pad: var(--sp-24);
 }
+/* 每一条上面的空都一样高：头一条的从墙顶让出去，它走了、下一条补上来时字不多挪一截 */
+.kb-pick .card-wall-box { margin-top: calc(-1 * var(--kb-s34)); }
 
 .kb-pi { position: absolute; box-sizing: border-box; container-type: inline-size; }
 .kb-pi-in {
   display: grid; grid-template-columns: var(--kb-pick-star) minmax(0, 1fr) var(--kb-pick-side); column-gap: var(--sp-12);
-  padding: var(--kb-s34) 0; box-shadow: inset 0 .5px 0 var(--c-kb-line);
+  padding: var(--kb-s34) 0; box-shadow: inset 0 .5px 0 var(--c-kb-line); transition: box-shadow var(--dur-swap);
 }
-.kb-pi[data-first] .kb-pi-in { box-shadow: none; padding-top: 0; }
+.kb-pi[data-first] .kb-pi-in { box-shadow: inset 0 0 0 transparent; }
 .kb-pi .row-button { align-self: start; justify-self: start; margin-top: var(--kb-s9); }
 .kb-pi-open {
   align-self: start; margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text); text-align: left;
   cursor: pointer;
 }
 .kb-pi-open b { display: block; font: var(--type-kb-pick); text-wrap: balance; overflow-wrap: anywhere; }
-.kb-pi-open:hover b { color: var(--c-kb-green-text); }
+/* 写着的日子过了：题目浅一档 */
+.kb-pi[data-late] .kb-pi-open b { color: var(--c-text-2); }
+.kb-pi .kb-pi-open:hover b { color: var(--c-kb-green-text); }
 .kb-pi-open > span {
   display: block; max-width: var(--kb-pick-say-w); margin-top: var(--kb-s10); font: var(--type-kb-pick-say); color: var(--c-kb-quote); text-wrap: pretty;
 }

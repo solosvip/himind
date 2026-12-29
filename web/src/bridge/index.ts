@@ -4,7 +4,7 @@ export { binOf, MAX_LIMIT } from './lib/protocol';
 export type { ArticleFacts, Binned, Command, Counts, FileFacts, Item, Media, MenuState, NoteFacts, Page, Rect, Stats, VideoFacts } from './lib/protocol';
 export type { MediaDetail, MediaFile, TranscriptLine, Uncaptioned, VideoCounts, VideoPart } from './lib/mediaProtocol';
 export type { KnowledgeApi } from './lib/knowledge/api';
-export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse } from './lib/knowledge/entry';
+export type { Direction, DirectionRef, Directions, Entry, EntryGroup, EntryList, EntryRow, EntryUse, Idea, IdeaState } from './lib/knowledge/entry';
 export type { Field, Media as KnowledgeMedia, Near, Said, SaidBrief, Sibling, Take } from './lib/knowledge/entry';
 export type { FindAsk, FoundClaim, FoundEntry, FoundTopic, KnowledgeFound } from './lib/knowledge/find';
 export type { ExtractApi } from './lib/knowledge/extractApi';

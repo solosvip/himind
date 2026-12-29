@@ -155,6 +155,43 @@
       }
     },
     {
+      "name": "选题标记为已写，带上发出去的网址",
+      "request": {
+        "op": "status",
+        "id": "e0000000016",
+        "state": "written",
+        "url": "https://mp.weixin.qq.com/s/sample-grinder"
+      },
+      "reply": {
+        "turn": "r0000000044",
+        "topics": []
+      }
+    },
+    {
+      "name": "选题标记为已过时",
+      "request": {
+        "op": "status",
+        "id": "e0000000015",
+        "state": "passed"
+      },
+      "reply": {
+        "turn": "r0000000045",
+        "topics": []
+      }
+    },
+    {
+      "name": "选题改回未写",
+      "request": {
+        "op": "status",
+        "id": "e0000000015",
+        "state": "unwritten"
+      },
+      "reply": {
+        "turn": "r0000000046",
+        "topics": []
+      }
+    },
+    {
       "name": "主题挪到别处",
       "request": {
         "op": "move",

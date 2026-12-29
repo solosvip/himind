@@ -28,6 +28,12 @@ import Testing
         "SELECT id FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL",
         "SELECT id FROM kb_gaps WHERE topic = ? ORDER BY position, id",
         "SELECT a, b FROM kb_related WHERE a = ?1 OR b = ?1",
+        // 选题只列未写的、各几个
+        """
+        SELECT id FROM kb_entries e WHERE direction = ? AND e.aside_at IS NULL AND e.removed_at IS NULL AND e.status IS NULL
+        ORDER BY e.made_at DESC, e.id LIMIT 50
+        """,
+        "SELECT direction, status, COUNT(*) FROM kb_entries WHERE direction IN (?, ?) AND aside_at IS NULL AND removed_at IS NULL GROUP BY direction, status",
         // 主题的相关资源：几个方向拆出来的全部条目；条目没了，移除过的记录跟着没
         KnowledgeStore.usefulEntries(3),
         "SELECT topic, entry FROM kb_dropped WHERE topic = ?1",

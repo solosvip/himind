@@ -70,6 +70,12 @@ to_page '[data-kb-row=d0000000003]' .kb-op
 clear_on_paper 写作方法
 to_page '[data-kb-row=d0000000004]' .kb-pi
 clear_on_paper 选题
+# 日子过了的题目浅一档，排在最后；已写的多一行发在哪
+expect "滚到最后（检查自己的准备）" "(() => { const box = document.querySelector('.kb-lib-scroll'); box.scrollTop = box.scrollHeight; \
+  return !!document.querySelector('.kb-pi[data-late]'); })()"
+clear_on_paper 选题-日子过了
+to_ideas_of 已写
+clear_on_paper 选题-已写
 to_page '[data-kb-row=d0000000005]' .kb-tool
 clear_on_paper 工具
 to_page .kb-tool-open '.kb-en h1'
