@@ -20,11 +20,11 @@
 /* 展开着的那一格留在原处，淡一点 */
 .prompt-film[data-out] .prompt-shot:not(:hover) { opacity: var(--prompt-film-out); }
 
-.prompt-pane { position: relative; flex: 1 0 0; overflow: hidden; }
+.prompt-shot-part { position: relative; flex: 1 0 0; overflow: hidden; }
 /* 并排摆着几个时刻的：在其中一格里放，别的退后 */
-.prompt-pane:not([data-stage]) > .picture { transition: opacity var(--dur-swap); }
-.prompt-film[data-on] .prompt-pane:not([data-stage]) > .picture { opacity: var(--prompt-dim); }
-.prompt-pane > .picture,
+.prompt-shot-part:not([data-stage]) > .picture { transition: opacity var(--dur-swap); }
+.prompt-film[data-on] .prompt-shot-part:not([data-stage]) > .picture { opacity: var(--prompt-dim); }
+.prompt-shot-part > .picture,
 .prompt-shot-whole > .picture { position: absolute; inset: 0; border-radius: 0; background: none; }
 /* 摆不满的一张：居中，背后是它自己放大虚化的 */
 .prompt-shot-haze { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(var(--sp-24)) saturate(1.2); opacity: .7; }

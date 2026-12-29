@@ -98,7 +98,9 @@ import Testing
         // 收藏那边的三个触发器照旧管用：标了不给别的 AI 看，提示词跟着；删了留着，又收进来连回去
         try agent.sql("UPDATE items SET withheld = 1 WHERE id = 1")
         #expect(try agent.rows("SELECT SUM(withheld) FROM prompts") == [[.integer(3)]])
-        try agent.sql("DELETE FROM items WHERE id = 1")
+        let library = try SQLite(path: folder.appending(path: CoreDatabase.fileName).path)
+        try library.execute("PRAGMA foreign_keys = ON")  // 和 himind 自己打开时一样
+        try library.execute("DELETE FROM items WHERE id = 1")
         #expect(try agent.rows("SELECT COUNT(*), COUNT(item_id) FROM prompts") == [[.integer(3), .integer(0)]])
         try agent.sql("""
             INSERT INTO items (source, source_id, url, author_id, author_handle, published_at, saved_at, updated_at, folder, read_state, lead)

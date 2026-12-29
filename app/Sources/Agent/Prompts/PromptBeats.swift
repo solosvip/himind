@@ -20,7 +20,8 @@ enum PromptBeats {
         + "[（(\\[【*]*\\s*"
 
     static func read(_ text: String) -> [Beat] {
-        let found = matches("^(?:[ \\t\\-•#>]|\\*\\s)*(\(label)\(range)(\(unit))?)(?![\\da-z]|[.:]\\d)", in: text)
+        // 空着的一行不能当一段的开头，不然这一段的字前头多带一个换行
+        let found = matches("^(?:[ \\t\\-•#>]|\\*\\s)*(?!\\s*\\n)(\(label)\(range)(\(unit))?)(?![\\da-z]|[.:]\\d)", in: text)
             + matches("(?<![\\d.:])([（(\\[【]?\(range)(秒|(?:\(unit))(?=\\s*[:：)）\\]】])))", in: text)
         var beats: [Beat] = []
         for beat in found.sorted(by: { ($0.at, -$0.to) < ($1.at, -$1.to) }) where beat.to > beat.from {

@@ -116,7 +116,7 @@ export const FilmCell = memo(function FilmCell({ prompt, steps, home, width, hei
           </>
         )}
         {still?.panes.map((src, n) => (
-          <span key={n} className="prompt-pane" data-stage={n === still.stage || undefined}>
+          <span key={n} className="prompt-shot-part" data-stage={n === still.stage || undefined}>
             <Picture src={src} edge={false} />
             {n === still.stage && playing}
           </span>

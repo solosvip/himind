@@ -12,7 +12,7 @@ films_page() {
   expect "侧栏「提示词」点进去（检查自己的准备）" "$S.detail() === 'none' && !!$P.words() || ($P.go(), false)"
   ab eval "${2-$P.playable()}" >/dev/null
   ab eval "$P.kind('${3-video}')" >/dev/null
-  expect "到了这一类（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-films .prompt-film, .prompt-blank')"
+  expect "到了这一类（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-wall .prompt-film, .prompt-blank')"
 }
 # 鼠标放过去，再动一下：头一下可能撞上页面还在动，不算指着
 point() {

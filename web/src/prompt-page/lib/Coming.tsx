@@ -25,7 +25,7 @@ export function ComingFilm({ one, high }: { one: ComingItem; high: number }) {
   return (
     <div className="prompt-film" data-coming="">
       <span className="prompt-shot" style={{ height: high }}>
-        {one.cover?.src && <span className="prompt-pane"><Picture src={one.cover.src} edge={false} /></span>}
+        {one.cover?.src && <span className="prompt-shot-part"><Picture src={one.cover.src} edge={false} /></span>}
       </span>
       <span className="prompt-film-foot">
         <span><b title={one.problem ?? undefined}>{saidOf(one)}</b></span>

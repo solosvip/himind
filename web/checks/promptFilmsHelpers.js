@@ -9,7 +9,7 @@ Object.assign(window.__pp, (() => {
   const film = (n) => P.cell(id(n));
   // 名字底下那一行写着什么；画面分几格；底下那条细线断成几截
   const facts = (n) => film(n).querySelector('.prompt-film-foot > span:last-child').textContent;
-  const panes = (n) => all(film(n), '.prompt-pane').length;
+  const panes = (n) => all(film(n), '.prompt-shot-part').length;
   const parts = (n) => all(film(n), '.prompt-rule > i').map(box);
 
   // 编的视频换成真能放的那段：pages/film.webm，三十秒，每五秒一种颜色。用 ffmpeg 做的（没有真内容）：六个 color 源

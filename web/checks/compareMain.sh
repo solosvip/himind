@@ -141,11 +141,11 @@ prompts_ready='document.querySelectorAll(".prompt-wall [data-cell] img").length 
 # 能放的那段（pages/film-still.webm）从头到尾一个颜色：检查机上拍到的画面偶尔还是跳过去以前的那一帧，每秒颜色不一样的话两边就对不上（待定第 266 张）。
 # 用 ffmpeg 做的（没有真内容）：color 源 0x6fae63，160×90，10 帧一秒，三十秒，-c:v libvpx -g 5 -b:v 20k
 open_films="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=video]').click()"
-films_ready="$prompts_ready && !!document.querySelector('.prompt-films')"
+films_ready="$prompts_ready && !!document.querySelector('.prompt-film')"
 film_pointed="$films_ready && !!document.querySelector('.prompt-loupe[data-on], .prompt-film[data-on] [data-told]')"
 film_open='fetch(new URL("../pages/film-still.webm", location.href)).then((r) => r.blob()).then((b) => {
   window.__fakeShell.prompts.film(URL.createObjectURL(b));
-  document.querySelector(".prompt-films [data-face]").click();
+  document.querySelector(".prompt-film [data-face]").click();
   const from = Date.now(), stop = () => {
     const v = document.querySelector(".prompt-unfold video"), t = document.querySelector(".prompt-track");
     // 等它自己放起来了再停：机器慢的时候早一步停，它随后才知道能放了，又接着往下放
@@ -163,7 +163,7 @@ film_stopped='document.querySelector(".prompt-play-clock")?.textContent === "0:1
   && document.querySelector(".prompt-unfold video").currentTime === 12 && Math.abs(window.__drawn - 12) < 0.1'
 # 前端那面墙；一套（先画两张图再做片子的）点开，停在第一步那张图上
 open_webs="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=web]')?.click()"
-open_steps="$open_films;;document.querySelector('.prompt-films [data-face]')?.click();;document.querySelector('.prompt-step-go')?.click()"
+open_steps="$open_films;;document.querySelector('.prompt-film [data-face]')?.click();;document.querySelector('.prompt-step-go')?.click()"
 all_drawn="!!document.querySelector('.prompt-pane') && [...document.images].every((i) => i.complete)"
 # 文字那一类：空着的、只有几条的、分了组的
 open_texts="$open_prompts;;document.querySelector('.prompt-kinds [data-kind=text]').click()"

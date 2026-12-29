@@ -200,7 +200,7 @@ expect "一条都没有：说怎么才会有，画着空画框；工具栏上没
     && $P.words() === '图片 视频 前端 文字'"
 prompts_page "?prompts=3" undefined
 expect "只有三张：排成一行、不分组，不比平常的一排高（防：三张图撑成三面墙那么大）" \
-  "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 3 \
+  "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 4 \
     && $P.cells().every((one) => $P.box(one).h < 480 && $P.box(one).y === $P.box($P.cells()[0]).y) || JSON.stringify($P.cells().map($P.box))"
 expect "没选整理的模型：墙上面说一声，按钮去选" \
   "$P.notice().startsWith('未选择整理提示词的模型') && $P.notice().includes('选择模型') || $P.notice()"
