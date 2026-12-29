@@ -57,7 +57,7 @@ expect "去了知识库（检查自己的准备）" "!$S.\$('.prompt-pane')"
 ab eval "$P.go()" >/dev/null
 expect "离开再回来：两个都还摊开着（防：看一眼别的，又要重新点开）" "$P.still() && $P.trays().length === 2 && $P.sits(0) === true || $P.trayNames()"
 ab eval "$P.kind('video')" >/dev/null
-expect "换到视频（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-film')"
+expect "换到视频（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-wall [aria-label=视频提示词]')"
 ab eval "$P.kind('image')" >/dev/null
 expect "换一类再换回来：都收好了" "$P.still() && $P.sets().length === 2 && !$P.trays().length"
 no_page_errors "提示词合集：图片"
