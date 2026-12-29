@@ -33,11 +33,11 @@ export interface Choice {
 }
 
 const words = new WeakMap<Prompt, { category: string; text: string }>();
-/** 一条里能搜的字：题目、它做什么、全文、模型、分类 */
+/** 一条里能搜的字：题目、它做什么、全文（有中文的，中文也算）、模型、分类 */
 function wordsOf(prompt: Prompt, category: string): string {
   const known = words.get(prompt);
   if (known?.category === category) return known.text;
-  const text = [prompt.title, prompt.line, prompt.text, prompt.model, category].filter(Boolean).join('\n');
+  const text = [prompt.title, prompt.line, prompt.text, prompt.chinese?.text, prompt.model, category].filter(Boolean).join('\n');
   words.set(prompt, { category, text });
   return text;
 }

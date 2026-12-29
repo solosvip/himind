@@ -61,8 +61,8 @@ ab eval "$P.read(1)" >/dev/null
 expect "换到第二条（检查自己的准备）" "$P.reading() === '外婆也会用的说明' || $P.reading()"
 ab eval "$P.read(0)" >/dev/null
 expect "换一条再回来：换好的字还在（防：看一眼别的，填的白填了）" "$P.part('.prompt-text').textContent.includes('写给房东的一封信')"
-ab eval "$P.tap('恢复原文')" >/dev/null
-expect "「恢复原文」" "$P.reading() === '把长信改短' || $P.reading()"
+ab eval "$P.tap('清除填写')" >/dev/null
+expect "「清除填写」：全变回去" "$P.reading() === '把长信改短' || $P.reading()"
 no_page_errors "提示词文字：读"
 fi
 

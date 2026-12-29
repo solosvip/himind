@@ -6,7 +6,7 @@ import { createView } from './view';
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 28, 2, minute));
 const prompt = (id: number, over: Partial<Prompt> = {}): Prompt => ({
-  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', translation: null, model: null,
+  id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: '', foreign: false, chinese: null, translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '', handle: null, url: '', published: null,
   saved: at(id), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
@@ -142,6 +142,32 @@ test('要来的和手里的一模一样，还是手里那份：墙不用重排�
   tell({ type: 'prompts', ids: [1] });
   await settled();
   expect([data.get().prompts === prompts, data.get().prompts[0] === prompts[0], data.get().prompts[1]!.starred]).toEqual([false, true, true]);
+});
+
+test('刚翻好的一条重新要来，要到了才回话；没连上也回（防：换过去看，那一下还是英文；没连上就一直转）', async () => {
+  const { shell, now, asked } = shellWith([prompt(1, { foreign: true, text: 'a lamp' })]), data = createPromptData(shell);
+  data.start();
+  await settled();
+  const chinese = { text: '一盏灯', slots: [], segments: [] };
+  now.kept = [prompt(1, { foreign: true, text: 'a lamp', chinese })];
+  await data.renew([1]);
+  expect([asked.at(-1), data.get().prompts[0]!.chinese]).toEqual([[1], chinese]);
+  now.online = false;
+  await data.renew([1]);
+  expect(data.get().prompts[0]!.chinese).toEqual(chinese);
+});
+
+test('挑出来的就是看着的那一份；中文里的字也搜得到；换看一条，别的几条还是原来那份（防：换一条，墙上几百格跟着重画）', () => {
+  const find = createFinder(), view = createView(), chinese = { text: '一盏灯', slots: [], segments: [] };
+  const prompts = [prompt(2, { text: 'rain' }), prompt(1, { foreign: true, text: 'a lamp', chinese })];
+  const state = { ...createPromptData(shellWith([]).shell).get(), prompts };
+  const before = find(state, view.get()).image;
+  view.look(1, 'chinese');
+  const after = find(state, view.get()).image;
+  expect([after.map((one) => one.text), after[0] === before[0]]).toEqual([['rain', '一盏灯'], true]);
+  view.look(1, 'original');
+  view.narrow({ q: '灯' });
+  expect(find(state, view.get()).image.map((one) => one.text)).toEqual(['一盏灯']);
 });
 
 test('在废纸篓里挑的是里面的；回到外面还是外面那一份（防：废纸篓里搜，搜出来外面的）', () => {

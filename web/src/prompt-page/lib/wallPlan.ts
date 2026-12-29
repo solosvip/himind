@@ -121,6 +121,12 @@ export function planWall<E extends WallEntry<E>>(groups: readonly WallGroup<E>[]
   return { height: y, gap: space.gap, heads, rows, trays, cells, byKey: new Map(cells.map((one) => [one.key, one])) };
 }
 
+/** 排出来和原来一模一样的（只改了题目、标了星、换看中文），还用原来那一份：墙看它是不是同一份，认有没有重排 */
+export function keepPlan(was: WallPlan | null, now: WallPlan): WallPlan {
+  const told = ({ byKey: _, ...rest }: WallPlan) => JSON.stringify(rest);
+  return was && told(was) === told(now) ? was : now;
+}
+
 /** 重排时眼前头一条挪去了别的组、没有了：不跟着它走，让眼前别的大多数留在原处。moves 是它们各往下挪了多少，回滚动量该补多少；
     挪得都不一样的照挪得最少的，一条都没留下的不补 */
 export function steadyBy(moves: readonly number[]): number {

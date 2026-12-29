@@ -1,0 +1,17 @@
+/* 全文换成另一份：旧的盖在原处，一道柔边从上往下扫，前头是旧的、扫过的是新的。--prompt-turn 是扫到哪了，从各自的上沿算。
+   新的先淡完、旧的才淡起，中间留一窄条空：两份字不叠在一起 */
+@property --prompt-turn {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.prompt-turn {
+  position: absolute;
+  pointer-events: none;
+  mask: linear-gradient(transparent calc(var(--prompt-turn) + var(--sp-20)), #000 calc(var(--prompt-turn) + var(--sp-48))); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+}
+.prompt-turn > .prompt-box { height: 100%; }
+.prompt-turn > .prompt-box:not([data-fits]) { overflow: hidden; }
+.prompt-text[data-turning] {
+  mask: linear-gradient(#000 var(--prompt-turn), transparent calc(var(--prompt-turn) + var(--sp-24) + var(--sp-4))); /* 样式例外：同上 */
+}

@@ -1,14 +1,17 @@
 // 一条提示词的菜单（提示词第 06 张）：右键、「更多」是同一份。
 // 平时：复制、标星；重命名、移到（这一类的别的分类、新建一个，或者归到另外两类）；打开原收藏、在访达中显示、重新整理；移到废纸篓。
+// 外文的在「复制」下面多一项：翻译为中文，有了中文的换着看（提示词第 08 张）。
 // 废纸篓里的：复制、打开原收藏、在访达中显示；放回、彻底删除。
 // 合集的（bundleMenu，提示词第 07 张）：展开、收起；打开原收藏、重新整理；整个移到废纸篓。
 import { PROMPT_KINDS, type Prompt, type PromptCategory, type PromptKind } from '../../bridge';
 import type { MenuEntry } from '../../parts';
-import { KIND_NAMES, type Bundle } from '../../prompts';
+import { faceOf, hasFaces, KIND_NAMES, type Bundle, type Face } from '../../prompts';
 import { keyText } from '../../shortcuts';
 
 export interface PromptMenuRun {
   copy(): void;
+  /** 换看这一份；还没有中文的先翻 */
+  face(to: Face): void;
   star(): void;
   rename(): void;
   move(to: PromptCategory): void;
@@ -59,8 +62,16 @@ export function bundleMenu({ prompts }: Bundle, spread: boolean, run: BundleMenu
   ];
 }
 
-export function promptMenu(prompt: Prompt, categories: readonly PromptCategory[], run: PromptMenuRun): MenuEntry[] {
-  const { kind, category, item, starred, trashed } = prompt, origin = originOf(prompt);
+/** 外文的：看着中文时回到原文，看着原文时换成中文，还没有中文的翻译 */
+function faceItem(prompt: Prompt, busy: boolean, turn: PromptMenuRun['face']): MenuEntry[] {
+  if (!hasFaces(prompt)) return [];
+  const back = faceOf(prompt) === 'chinese', label = busy ? '正在翻译' : back ? '显示原文' : prompt.chinese ? '显示中文' : '翻译为中文';
+  return [{ label, icon: 'cat-translate', disabled: busy, onSelect: () => turn(back ? 'original' : 'chinese') }];
+}
+
+/** prompt 是正看着的那一份；busy：正在翻成中文 */
+export function promptMenu(prompt: Prompt, categories: readonly PromptCategory[], busy: boolean, run: PromptMenuRun): MenuEntry[] {
+  const { kind, category, item, starred, trashed } = prompt, origin = originOf(prompt), face = faceItem(prompt, busy, run.face);
   const copy: MenuEntry = { label: '复制提示词', icon: 'copy', shortcut: keyText('copy'), onSelect: run.copy };
   const source: MenuEntry[] = [
     { label: origin.label, icon: 'external', disabled: origin.gone, onSelect: run.origin },
@@ -68,7 +79,7 @@ export function promptMenu(prompt: Prompt, categories: readonly PromptCategory[]
   ];
   const remove = { icon: 'trash', shortcut: keyText('trash'), danger: true, onSelect: run.remove } as const;
   if (trashed) {
-    return [copy, LINE, ...source, LINE, { label: '从废纸篓放回', icon: 'undo', onSelect: run.putBack }, { ...remove, label: '彻底删除' }];
+    return [copy, ...face, LINE, ...source, LINE, { label: '从废纸篓放回', icon: 'undo', onSelect: run.putBack }, { ...remove, label: '彻底删除' }];
   }
   const own = categories.filter((one) => one.kind === kind);
   const others = PROMPT_KINDS.filter((one) => one !== kind).flatMap((one): MenuEntry[] => {
@@ -81,6 +92,7 @@ export function promptMenu(prompt: Prompt, categories: readonly PromptCategory[]
   ];
   return [
     copy,
+    ...face,
     { label: starred ? '取消标星' : '标星', icon: starred ? 'starFill' : 'star', shortcut: keyText('star'), onSelect: run.star },
     LINE,
     { label: '重命名', icon: 'pencil', onSelect: run.rename },

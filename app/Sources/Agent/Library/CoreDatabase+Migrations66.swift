@@ -147,5 +147,7 @@ extension CoreDatabase {
         ALTER TABLE kb_entries ADD COLUMN status_url TEXT;
         CREATE INDEX kb_entries_by_status ON kb_entries(direction, status, made_at DESC, id) WHERE aside_at IS NULL AND removed_at IS NULL;
         """,
+        // 提示词第 08 张：中文的那份（PromptAPI.Chinese）：作者自己给的，或者翻好的；没有的空着
+        "ALTER TABLE prompts ADD COLUMN chinese TEXT;",
     ]
 }

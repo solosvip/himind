@@ -1,15 +1,22 @@
-// 对一条提示词、一个合集能做的都在这里接上：复制、标星、打开原收藏、放回、删除，和它的菜单（promptMenu：右键、「更多」是同一份）。
+// 对一条提示词、一个合集能做的都在这里接上：复制、标星、换看原文和中文、打开原收藏、放回、删除，和它的菜单（promptMenu：右键、「更多」是同一份）。
 // 改名、新建分类的小面板：在墙上点右键的贴着那一格，展开着的、文字那一类右边那一栏的贴着「更多」。
 // 一直是同一份：墙上几百格都拿着它，换一份就全要重画。
 import { useMemo, useRef } from 'react';
 import { MAX_NAME, MAX_PROMPT_TITLE, type Prompt, type WindowShell } from '../../bridge';
 import { openMenu, openNamePanel, showToast, useContextMenu, type MenuAnchor } from '../../parts';
-import { bundleOf, filledText, gatherAgain, isBundle, promptChanges, type Bundle, type PromptChanges, type Prompts, type Shelf } from '../../prompts';
+import {
+  bundleOf, filledText, fillsIn, gatherAgain, inFace, isBundle, promptChanges, promptTranslating,
+  type Bundle, type Face, type PromptChanges, type Prompts, type Shelf, type Translating,
+} from '../../prompts';
 import { bundleMenu, promptMenu } from './promptMenu';
 
 export interface PromptActs {
   onCopy(prompt: Prompt): void;
   onStar(prompt: Prompt): void;
+  /** 换看原文、中文；还没有中文的当场翻，翻好了换过去 */
+  onFace(prompt: Prompt, face: Face): void;
+  /** 正在翻哪几条、翻到几成 */
+  translating: Translating;
   /** 打开原来那条收藏 */
   onItem(prompt: Prompt): void;
   /** 「更多」 */
@@ -42,7 +49,7 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
   const { shell, prompts: { data, store } } = input;
 
   const made = useMemo(() => {
-    const changes = promptChanges(shell, (id) => latest.current.fold(id));
+    const changes = promptChanges(shell, (id) => latest.current.fold(id)), translating = promptTranslating(shell);
 
     /** 接着改时面板贴着谁：原来那一处；它不画了（滚走了、收起来了）贴着墙上那一格，也不在眼前的贴着工具栏的标题 */
     const near = ({ id }: Prompt, at: HTMLElement) =>
@@ -66,8 +73,13 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
     const again = ({ item }: Prompt) => item !== null && void gatherAgain(shell, item, () => latest.current.openTab('AI 功能'));
 
     const acts: PromptActs = {
-      onCopy: (prompt) => shell.copyText(filledText(prompt, store.get().fills.get(prompt.id))),
+      translating,
+      onCopy: (prompt) => shell.copyText(filledText(prompt, fillsIn(prompt, store.get().fills.get(prompt.id)))),
       onStar: (prompt) => void changes.star(prompt),
+      onFace({ id, chinese }, face) {
+        if (chinese || face === 'original') store.look(id, face);
+        else void translating.run(id, () => latest.current.openTab('AI 功能'));
+      },
       onItem: (prompt) => latest.current.onItem(prompt),
       onMore: (prompt, at) => open(prompt, at, at, 'end'),
       onBundle: (bundle, at) => openBundle(bundle, at, 'end'),
@@ -82,10 +94,15 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
     };
     /** target：右键点的那一格；at：小面板贴着哪 */
     const open = (prompt: Prompt, from: MenuAnchor, at: HTMLElement, align: 'start' | 'end', target?: HTMLElement) =>
-      openMenu(from, promptMenu(prompt, data.get().categories, {
+      openMenu(from, promptMenu(prompt, data.get().categories, translating.get().has(prompt.id), {
         copy: () => {
           acts.onCopy(prompt);
           showToast('已复制', { icon: 'copy' });
+        },
+        face: (to) => {
+          // 看得见它换、翻到几成
+          if (store.get().open !== prompt.id) store.set({ open: prompt.id });
+          acts.onFace(prompt, to);
         },
         star: () => acts.onStar(prompt),
         rename: () => rename(prompt, at, align),
@@ -109,10 +126,10 @@ export function usePromptActs(input: PromptActsInput): { acts: PromptActs; chang
       }), { align, target });
     };
 
-    /** 点在哪一条、哪个合集上：写着 data-prompt、data-bundle 的那一格、那一块 */
+    /** 点在哪一条（正看着的那一份）、哪个合集上：写着 data-prompt、data-bundle 的那一格、那一块 */
     const spotOf = (target: Element) => {
       const spot = target.closest<HTMLElement>('[data-prompt], [data-bundle]'), id = Number(spot?.dataset.prompt), { prompts, trash } = data.get();
-      const prompt = [...prompts, ...trash].find((one) => one.id === id);
+      const found = [...prompts, ...trash].find((one) => one.id === id), prompt = found && inFace(found, store.get());
       const bundle = latest.current.shelves.flatMap((one) => one.cells).filter(isBundle).find((one) => one.key === spot?.dataset.bundle);
       return spot && (prompt || bundle) ? { spot, prompt, bundle } : null;
     };

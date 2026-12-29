@@ -4,6 +4,7 @@ import Shared
 // 提示词的接口（Shared 的 PromptAPI，提示词第 01 张）：网页经外框转过来，外框是本机程序、不带 Origin。带 Origin 的一律不收。
 struct PromptRoutes: Sendable {
     let gatherer: PromptGatherer
+    let translator: PromptTranslator
     let trial: PromptTrial
     let library: Library
 
@@ -32,6 +33,13 @@ struct PromptRoutes: Sendable {
                 return .encoded(try await library.renamePromptCategory(.init(id: try Self.id(fields), name: try Self.name(fields))))
             case ("POST", PromptAPI.removeCategory):
                 return .encoded(try await library.removePromptCategory(try Self.id(RequestBody.fields(request.body, known: ["id"]))))
+            case ("POST", PromptAPI.translate):
+                return .encoded(try await translator.translate(try Self.id(RequestBody.fields(request.body, known: ["id"]))))
+            case ("GET", PromptAPI.translate):
+                guard let one = await translator.progress(of: try Self.asked(request, "id 要写提示词的编号")) else {
+                    throw Rejection(status: 404, message: "这条提示词没有在翻译")
+                }
+                return .encoded(one)
             case ("POST", PromptAPI.retry): return .encoded(try await gatherer.retry())
             case ("POST", PromptAPI.gather):
                 let fields = try RequestBody.fields(request.body, known: ["id", "back"])
@@ -43,9 +51,10 @@ struct PromptRoutes: Sendable {
                 return .encoded(one)
             case ("POST", PromptAPI.trial):
                 guard let ask = try? JSONDecoder().decode(PromptTrial.Ask.self, from: request.body) else {
-                    throw Rejection.badRequest("id 要写收藏的编号，feature、effort 要写认得的名字，questions 要写几句问话")
+                    throw Rejection.badRequest("id 要写收藏的编号，feature、effort 要写认得的名字，questions 要写几句问话，translate 要写 text")
                 }
                 if let questions = ask.questions { return .encoded(try await trial.spot(ask.id, questions)) }
+                if let foreign = ask.translate { return .encoded(try await trial.translate(foreign, ask)) }
                 return .encoded(try await trial.run(ask))
             default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)
             }

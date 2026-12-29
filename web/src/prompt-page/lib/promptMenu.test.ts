@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { Prompt, PromptCategory } from '../../bridge';
 import type { MenuEntry } from '../../parts';
+import { inFace } from '../../prompts';
 import { bundleMenu, homeIn, promptMenu, type BundleMenuRun, type PromptMenuRun } from './promptMenu';
 
 const category = (id: number, kind: PromptCategory['kind'], name: string, rest = false): PromptCategory => ({ id, kind, name, rest, own: false });
@@ -9,18 +10,18 @@ const categories = [
   category(12, 'video', '产品'), category(19, 'video', '其他', true), category(29, 'text', '其他', true),
 ];
 const prompt = (over: Partial<Prompt> = {}): Prompt => ({
-  id: 7, kind: 'image', category: 2, filed: false, title: '窗台上的纸船', line: null, text: '', translation: null, model: null,
+  id: 7, kind: 'image', category: 2, filed: false, title: '窗台上的纸船', line: null, text: '', foreign: false, chinese: null, translation: null, model: null,
   references: 0, slots: [], segments: [], media: [], item: 70, source: 'x', author: '', handle: null, url: 'https://example.com/7',
   published: null, saved: new Date(0), starred: false, heard: null, collection: null, trashed: null, ...over,
 });
-const RUNS = ['copy', 'star', 'rename', 'move', 'moveToNew', 'origin', 'reveal', 'again', 'remove', 'putBack', 'turn'];
+const RUNS = ['copy', 'face', 'star', 'rename', 'move', 'moveToNew', 'origin', 'reveal', 'again', 'remove', 'putBack', 'turn'];
 const runs = () => Object.fromEntries(RUNS.map((name) => [name, vi.fn()])) as unknown as PromptMenuRun & BundleMenuRun;
 
 type Item = Extract<MenuEntry, { kind?: 'item' }>;
 /** 一项一个字串：右边的短字写在箭头后面，点不了的写「灰」，分隔线是「—」 */
 const told = (entries: readonly MenuEntry[]) =>
   (entries as readonly Item[]).map(({ label, value, disabled }) => (label ? label + (value ? `→${value}` : '') + (disabled ? '（灰）' : '') : '—'));
-const of = (over?: Partial<Prompt>, run = runs()) => promptMenu(prompt(over), categories, run);
+const of = (over?: Partial<Prompt>, run = runs()) => promptMenu(prompt(over), categories, false, run);
 const find = (entries: readonly MenuEntry[], label: string) => (entries as readonly Item[]).find((one) => one.label === label)!;
 const called = (one: () => void) => vi.mocked(one).mock.calls.length;
 
@@ -40,6 +41,19 @@ test('废纸篓里的只能看、放回、彻底删除（防：在废纸篓里�
   expect(told(entries)).toEqual(['复制提示词', '—', '打开原收藏', '在访达中显示', '—', '从废纸篓放回', '彻底删除']);
   find(entries, '从废纸篓放回').onSelect!();
   expect([called(run.putBack), called(run.remove)]).toEqual([1, 0]);
+});
+
+test('外文的在「复制」下面能换着看；还没有中文的翻译，正翻着的点不了（防：看着中文，菜单里还写「翻译」）', () => {
+  const run = runs(), chinese = { text: '窗台上的纸船', slots: [], segments: [] }, both = prompt({ text: 'A paper boat', foreign: true, chinese });
+  const second = (one: Prompt, busy = false) => told(promptMenu(one, categories, busy, run))[1];
+  const seen = inFace(both, { faces: new Map([[both.id, { face: 'chinese', q: '' }]]), q: '' });
+  expect([second(prompt({ foreign: true })), second(prompt({ foreign: true }), true)]).toEqual(['翻译为中文', '正在翻译（灰）']);
+  expect([second(both), second(seen), second(prompt())]).toEqual(['显示中文', '显示原文', '标星']);
+  find(promptMenu(seen, categories, false, run), '显示原文').onSelect!();
+  expect(vi.mocked(run.face).mock.calls).toEqual([['original']]);
+  // 废纸篓里的：有中文的照样换着看，没有的不翻
+  const trashed = new Date(1);
+  expect([second({ ...both, trashed }), second(prompt({ foreign: true, trashed }))]).toEqual(['显示中文', '—']);
 });
 
 test('合集的：展开、收起，去看原收藏，整个重新整理、移到废纸篓；原收藏彻底删了的不能重新整理', () => {

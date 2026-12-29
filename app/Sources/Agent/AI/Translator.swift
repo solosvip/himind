@@ -7,11 +7,18 @@ import Shared
 // 少回了几段的（多半是写到上限断了）只再问少的那几段，问满 rounds 回还不齐才算格式不对。
 // 模型爱在外面包一层 ```json 或者先说两句：取第一个 [ 到最后一个 ] 之间的来读。回成空的当没回。
 // 回来还是外文的段（Untranslated，待定第 197 张）单独再问一回，还不行照 askAgain 定算不算没翻成。
+// 提示词（PromptTranslation）换一份说明书，也宽一些（lenient）：里面常有整段照原样留的英文。
 struct Translator: Sendable {
     struct Piece: Sendable, Equatable {
         let id: String
         let text: String
+        /// 帮模型看懂这一段说的是什么，不用翻（JSON 里的键名）
+        var note: String? = nil
     }
+
+    var prompt = Self.prompt
+    /// 再问过还是外文的也收下，别的翻成了就算成
+    var lenient = false
 
     /// 一回最多交多少字（一条长文几十段，分几回问，免得回话太长被截断）
     static let batchChars = 6000
@@ -48,8 +55,9 @@ struct Translator: Sendable {
             case .success(let texts): out.merge(texts) { $1 }
             }
         }
-        if let failure = await askAgain(pieces, into: &out, with: asker, resumed: resumed, done) { return .failure(failure) }
-        return .success(out)
+        let failure = lenient ? await askOnce(pieces, into: &out, with: asker, resumed: resumed, done)
+            : await askAgain(pieces, into: &out, with: asker, resumed: resumed, done)
+        return failure.map { .failure($0) } ?? .success(out)
     }
 
     /// 一回交的几段都要回来：少了的只再问少的
@@ -63,7 +71,7 @@ struct Translator: Sendable {
                 done(piece, text)
             }
             let reader = PieceReader(tell)
-            switch await ask(left, system: Self.prompt, with: asker, heard: { reader.hear($0) }) {
+            switch await ask(left, system: prompt, with: asker, heard: { reader.hear($0) }) {
             case .failure(let failure): return .failure(failure)
             case .success(let said):
                 // 边收边认时漏了的（外面多包了一层，最后才配上），照整段再读一遍补上
@@ -82,7 +90,9 @@ struct Translator: Sendable {
 
     private func ask(_ batch: [Piece], system: String, with asker: any AIAsker,
                      heard: @escaping AIClient.Heard = { _ in }) async -> Result<String, AIClient.Failure> {
-        let list = JSONValue.array(batch.map { .object(["id": .string($0.id), "text": .string($0.text)]) })
+        let list = JSONValue.array(batch.map { piece in
+            .object(["id": .string(piece.id), "text": .string(piece.text)].merging(piece.note.map { ["note": .string($0)] } ?? [:]) { $1 })
+        })
         guard let encoded = try? list.encoded(), let question = String(data: encoded, encoding: .utf8) else {
             return .failure(.init(message: "无法准备要翻译的内容"))
         }
@@ -97,7 +107,7 @@ struct Translator: Sendable {
         let foreign = pieces.filter { Untranslated.isForeign(out[$0.id] ?? "", from: $0.text) }
         var stuck = false
         for piece in foreign.sorted(by: { $0.text.count > $1.text.count }) {
-            switch await ask([piece], system: Self.prompt + "\n" + Self.again, with: asker) {
+            switch await ask([piece], system: prompt + "\n" + Self.again, with: asker) {
             case .failure(let failure): return failure
             case .success(let said):
                 if let text = Self.read(said, expecting: [piece.id])?[piece.id], !Untranslated.isForeign(text, from: piece.text) {
@@ -115,6 +125,35 @@ struct Translator: Sendable {
             return ChineseText.hasHan(said) && !Untranslated.isForeign(said, from: piece.text)
         }
         return stuck && !translated ? Self.notChinese : nil
+    }
+
+    /// lenient 的：还是外文的合起来再问一回，翻成了的换上，别的照模型回的收下。一段中文都没翻出来才算没翻成
+    private func askOnce(_ pieces: [Piece], into out: inout [String: String], with asker: any AIAsker, resumed: Bool,
+                         _ done: Done) async -> AIClient.Failure? {
+        switch await redo(pieces.filter { Untranslated.isForeign(out[$0.id] ?? "", from: $0.text) }, saying: Self.again, with: asker) {
+        case .failure(let failure): return failure
+        case .success(let texts):
+            for piece in pieces {
+                guard let text = texts[piece.id] else { continue }
+                out[piece.id] = text
+                done(piece, text)
+            }
+        }
+        return resumed || pieces.contains { ChineseText.hasHan(out[$0.id] ?? "") } ? nil : Self.notChinese
+    }
+
+    /// 这几段再问一回，说明书后面多说一句上一回哪里不对。只回翻成了中文的
+    func redo(_ pieces: [Piece], saying more: String, with asker: any AIAsker) async -> Result<[String: String], AIClient.Failure> {
+        var out: [String: String] = [:]
+        for batch in Self.batches(pieces) {
+            switch await ask(batch, system: prompt + "\n" + more, with: asker) {
+            case .failure(let failure): return .failure(failure)
+            case .success(let said):
+                let texts = Self.texts(said)
+                for piece in batch { if let text = texts[piece.id], !Untranslated.isForeign(text, from: piece.text) { out[piece.id] = text } }
+            }
+        }
+        return .success(out)
     }
 
     /// 按顺序装，一回装满 batchChars 个字就换下一回；一段本身就超了的单独一回

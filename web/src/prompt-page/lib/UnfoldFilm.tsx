@@ -1,6 +1,7 @@
 // 点开一条视频提示词，在它那一排下面展开的那块：左边能放、能拖的大画面（FilmPlayer），右边题目、按钮、全文（UnfoldSide）。
 // 放到哪一段，全文里那一段是黑的、别的退成灰的；点一段开头的时间，画面跳过去。平台没给视频的，左边只有封面。
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { laidBy } from '../../prompts';
 import { filmOf } from './filmClip';
 import { FilmPlayer, type PlayerHandle } from './FilmPlayer';
 import { ratioName } from './pictureRows';
@@ -17,7 +18,7 @@ export interface UnfoldFilmProps extends UnfoldProps {
 }
 
 export function UnfoldFilm({ handle, onTime, ...props }: UnfoldFilmProps) {
-  const { prompt, face, width, view, state } = props, film = filmOf(prompt), pad = px('--prompt-pad');
+  const { prompt, face, width, view, state } = props, laid = laidBy(prompt), film = filmOf(laid), pad = px('--prompt-pad');
   const [at, setAt] = useState(Math.max(0, film.main)), [beat, setBeat] = useState<number | null>(null), [live, setLive] = useState(false);
   const clip = film.clips[at], words = useRef(0), first = useRef({ at, face });
   const sizes = filmSizes(clip ?? { width: 16, height: 9, src: null, frames: [] }, width, view, {
@@ -33,8 +34,8 @@ export function UnfoldFilm({ handle, onTime, ...props }: UnfoldFilmProps) {
   return (
     <div className="prompt-in" data-prompt={prompt.id} data-stacked={stacked || undefined} style={{ gap }} role="group" aria-label={prompt.title}>
       {clip && playable && (
-        <FilmPlayer key={at} {...{ prompt, clip, sizes, handle }} start={at === first.current.at ? first.current.face : 0} auto={!state.still} gone={state.gone}
-          onBeat={setBeat} onLive={() => setLive(true)} onTime={(now) => onTime(at === film.main ? now : 0)}>
+        <FilmPlayer key={at} {...{ clip, sizes, handle }} prompt={laid} start={at === first.current.at ? first.current.face : 0} auto={!state.still}
+          gone={state.gone} onBeat={setBeat} onLive={() => setLive(true)} onTime={(now) => onTime(at === film.main ? now : 0)}>
           {film.clips.length > 1 && (
             <span className="prompt-clips">
               视频

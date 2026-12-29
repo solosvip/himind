@@ -1,7 +1,8 @@
 // 「提示词」那一页几处（大字、工具栏、墙、侧栏）共用的：存着的、现在看哪一类搜什么、照它挑出来的三类各有哪些。挑一回大家用。
-// 在废纸篓里时，挑的是废纸篓里的。
+// 在废纸篓里时，挑的是废纸篓里的。外文的挑出来就是现在看着的那一份（face.ts），画的、复制的都照它。
 import { useEffect, useSyncExternalStore } from 'react';
 import { PROMPT_KINDS, type Prompt, type PromptKind, type WindowShell } from '../../bridge';
+import { inFace } from './face';
 import { termsOf } from './match';
 import { promptData, type PromptData, type PromptsState } from './promptData';
 import { choose } from './shelves';
@@ -15,17 +16,18 @@ export const inView = (state: PromptsState, { bin }: PromptView) => (bin ? state
 /** 只看标星时取消了星的，留在原处，换了搜的、筛的才走 */
 export function createFinder(): (state: PromptsState, view: PromptView) => Found {
   let asked = '', stay = new Set<number>();
-  let last: { prompts: PromptsState['prompts']; categories: PromptsState['categories']; found: Found } | null = null;
+  let last: { prompts: PromptsState['prompts']; categories: PromptsState['categories']; faces: PromptView['faces']; found: Found } | null = null;
   return (state, view) => {
-    const { categories } = state, { bin, q, starred, models } = view, prompts = inView(state, view), now = JSON.stringify([bin, q, starred, models]);
-    if (last && now === asked && last.prompts === prompts && last.categories === categories) return last.found;
+    const { categories } = state, { bin, q, starred, models, faces } = view, prompts = inView(state, view);
+    const now = JSON.stringify([bin, q, starred, models]);
+    if (last && now === asked && last.prompts === prompts && last.categories === categories && last.faces === faces) return last.found;
     if (now !== asked) stay = new Set();
     asked = now;
     const terms = termsOf(q);
-    const of = (kind: PromptKind) => choose(prompts, kind, { terms, starred, model: models[kind] }, categories, stay);
+    const of = (kind: PromptKind) => choose(prompts, kind, { terms, starred, model: models[kind] }, categories, stay).map((one) => inFace(one, view));
     const found = Object.fromEntries(PROMPT_KINDS.map((kind) => [kind, of(kind)])) as Record<PromptKind, Prompt[]>;
     if (starred) for (const { id } of Object.values(found).flat()) stay.add(id);
-    last = { prompts, categories, found };
+    last = { prompts, categories, faces, found };
     return found;
   };
 }

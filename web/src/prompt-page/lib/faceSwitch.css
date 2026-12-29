@@ -1,0 +1,58 @@
+/* 换着看原文和中文的那颗：灰底胶囊，和旁边的按钮一样高；白的那块自己画，才滑得过去、长得出进度 */
+.prompt-swap {
+  --swap-pad: var(--sp-16);
+  position: relative;
+  flex: none;
+  height: var(--prompt-act);
+  border-radius: var(--r-full);
+  background: var(--c-fill);
+  isolation: isolate;
+}
+.prompt-swap > .segmented { height: 100%; background: none; transition: opacity var(--dur-fast); }
+.prompt-swap > .segmented[data-surface] > .segmented-option,
+.prompt-swap > .segmented[data-surface] > .segmented-option[aria-checked] { height: 100%; padding: 0 var(--swap-pad); background: none; box-shadow: none; }
+
+/* 白的带一圈淡影，平时放它露出来；翻着时裁在里面这一圈，翻好了等它落稳再放开 */
+.prompt-swap-track {
+  position: absolute;
+  inset: var(--sp-2);
+  clip-path: inset(calc(-1 * var(--sp-12)) round var(--r-full));
+  transition: clip-path var(--dur-fast) var(--dur-control);
+}
+.prompt-swap-track > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc((100% - var(--sp-2)) / 2);
+  border-radius: var(--r-full);
+  background: var(--c-block);
+  box-shadow: var(--sh-control);
+  transition: left var(--dur-control) var(--ease-out), width var(--dur-control) var(--ease-out), box-shadow var(--dur-control);
+}
+.prompt-swap[data-shows='chinese'] > .prompt-swap-track > i { left: calc((100% + var(--sp-2)) / 2); }
+
+/* 正在翻：白的占满一整条，露出几成就是翻到几成 */
+.prompt-swap[data-busy] > .prompt-swap-track { clip-path: inset(0 round var(--r-full)); transition: none; }
+.prompt-swap[data-busy] > .prompt-swap-track > i { left: calc((var(--done) - 1) * 100%); width: 100%; box-shadow: none; }
+.prompt-swap[data-busy] > .segmented { opacity: 0; }
+/* 用键盘点的：里面那一格看不见了，圈画在外面 */
+.prompt-swap[data-busy]:has(:focus-visible) { outline: var(--focus-w) solid var(--c-focus); }
+.prompt-swap-busy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--swap-pad);
+  font: var(--type-ui);
+  color: var(--c-text);
+  white-space: nowrap;
+  cursor: default;
+  animation: prompt-in var(--dur-swap);
+}
+.prompt-swap-busy > b { font-weight: inherit; font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt-swap-track > i { transition: none; }
+}

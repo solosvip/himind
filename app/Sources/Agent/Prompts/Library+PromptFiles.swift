@@ -121,7 +121,7 @@ extension Library {
         lines += ["保存: \(LocalTime.minute(one.saved, timeZone))", "---", "", "# \(HTMLToMarkdown.escaped(one.title))", ""]
         if let line = one.line { lines += [HTMLToMarkdown.escaped(line), ""] }
         lines += fenced(one.text)
-        if let translation = one.translation { lines += ["", "## 译文", ""] + fenced(translation) }
+        if let translation = one.chinese?.text ?? one.translation { lines += ["", "## 译文", ""] + fenced(translation) }
         func pictures(_ roles: [PromptAPI.Medium.Role]) -> [String] { one.media.filter { roles.contains($0.role) }.compactMap(\.file).map { "![](<\($0)>)" } }
         let made = pictures([.image, .video, .cover]), inputs = pictures([.reference])
         if !made.isEmpty { lines += ["", "## 效果", ""] + made }

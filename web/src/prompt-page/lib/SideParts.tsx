@@ -1,13 +1,16 @@
 // 一条提示词字这一边的几样，展开的那块（UnfoldSide）和文字那一类的右边一栏（TextPane）共用：
 // 出处那一行、标星、更多、按钮那一排、全文那个框。各占多大、怎么滚由它们自己排。
+// 外文的在按钮那一排里换着看原文和中文（FaceSwitch），全文跟着换（FaceTurn）。
 // 在废纸篓里的只能看、复制：不出标星和「填写」，换成放回、彻底删除。
-import { useMemo, useRef, type ReactNode, type RefObject, type UIEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject, type UIEvent } from 'react';
 import type { Prompt } from '../../bridge';
 import { Button, RowButton, useNow } from '../../parts';
-import { bundleOf, slotNames, type Fills } from '../../prompts';
+import { bundleOf, faceOf, hasFaces, slotNames, type Fills } from '../../prompts';
 import { dateText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { Copied } from './Copied';
+import { FaceSwitch } from './FaceSwitch';
+import { FaceTurn } from './FaceTurn';
 import { originOf } from './promptMenu';
 import { PromptText, type PromptTextProps } from './PromptText';
 import { References } from './References';
@@ -79,7 +82,7 @@ export function PromptMore({ prompt, onMore }: { prompt: Prompt; onMore: Acts['o
   return <RowButton icon="more" label="更多" data-prompt-more="" onClick={(event) => onMore(prompt, event.currentTarget)} />;
 }
 
-export interface PromptActsProps extends Pick<Acts, 'onPutBack' | 'onRemove'> {
+export interface PromptActsProps extends Pick<Acts, 'onPutBack' | 'onRemove' | 'onFace' | 'translating'> {
   prompt: Prompt;
   fills: Fills;
   /** 刚复制过 */
@@ -87,15 +90,17 @@ export interface PromptActsProps extends Pick<Acts, 'onPutBack' | 'onRemove'> {
   onCopy(): void;
   /** 「填写」：到头一处能改的 */
   onFill(): void;
+  /** 「清除填写」 */
   onUnfill(): void;
   /** 排在几颗按钮后面、参考图前面的 */
   children?: ReactNode;
 }
 
-export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, onPutBack, onRemove, children }: PromptActsProps) {
-  const places = slotNames(prompt).length;
+export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, onPutBack, onRemove, onFace, translating, children }: PromptActsProps) {
+  const places = slotNames(prompt).length, row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => tighten(row.current!));
   return (
-    <div className="prompt-acts">
+    <div ref={row} className="prompt-acts">
       <Button variant="primary" className="prompt-copy" data-main="" onClick={onCopy}>
         <Copied said={said} quiet />
         <span>{said ? '已复制' : <>复制<span>提示词</span></>}</span>
@@ -107,14 +112,30 @@ export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, onPu
         </>
       ) : (
         <>
-          {places > 0 && <Button onClick={onFill}>{`填写 ${places} 处`}</Button>}
-          {Object.keys(fills).length > 0 && <Button onClick={onUnfill}>恢复原文</Button>}
+          {places > 0 && <Button data-fill="" onClick={onFill}>{`填写 ${places} 处`}</Button>}
+          {Object.keys(fills).length > 0 && <Button data-unfill="" onClick={onUnfill}>清除填写</Button>}
         </>
       )}
+      {hasFaces(prompt) && <FaceSwitch prompt={prompt} translating={translating} onFace={onFace} />}
       {children}
       <References prompt={prompt} />
     </div>
   );
+}
+
+/** 按钮那一排在一行里排不下，照这个先后一样样收紧（写在 data-tight 上，样子在 sideParts.css）：
+ * 填过的不出「填写」，按钮写短，收掉换着看的那颗，挨近些 */
+const TIGHTER = ['fill', 'short', 'face', 'near'];
+
+/** 开始填了、多出「清除填写」了，按钮都还是一行，全文不上下跳。参考图照旧可以折到下一行 */
+function tighten(row: HTMLElement) {
+  const own = [...row.children].filter((one): one is HTMLElement => !one.matches('.prompt-need, .prompt-refs'));
+  const fits = () => new Set(own.filter((one) => one.offsetWidth > 0).map((one) => Math.round(one.offsetTop + one.offsetHeight / 2))).size <= 1;
+  row.dataset.tight = '';
+  for (const one of TIGHTER) {
+    if (fits()) return;
+    row.dataset.tight += ` ${one}`;
+  }
 }
 
 /** 全文那个框的三层：会滚的框、排字的那一块、复制时从头扫到尾的那一长条 */
@@ -140,24 +161,27 @@ export interface PromptBoxProps extends PromptTextProps {
 
 /** 点字也是复制；正在选字的、点的是能改的那几处和时间的不算 */
 export function PromptBox({ at, live, onCopy, onScroll, onWheel, ...text }: PromptBoxProps) {
-  const picked = useRef('');
+  const picked = useRef(''), face = faceOf(text.prompt);
   return (
-    <div ref={at.box} className="prompt-box" onWheel={onWheel}
-      onScroll={(event) => {
-        fadeEdges(event.currentTarget);
-        onScroll?.(event);
-      }}>
-      <div ref={at.text} className="prompt-text" data-code={isCode(text.prompt.text) || undefined} data-live={live || undefined}
-        onPointerDown={() => void (picked.current = String(getSelection()))}
-        onClick={(event) => {
-          const own = event.target instanceof Element && event.target.closest('.prompt-slot, .prompt-clock');
-          if (!own && !picked.current && !String(getSelection())) onCopy();
+    <>
+      <div ref={at.box} className="prompt-box" onWheel={onWheel}
+        onScroll={(event) => {
+          fadeEdges(event.currentTarget);
+          onScroll?.(event);
         }}>
-        <span ref={at.run} className="prompt-run">
-          <PromptText {...text} />
-        </span>
+        <div key={face} ref={at.text} className="prompt-text" data-code={isCode(text.prompt.text) || undefined} data-live={live || undefined}
+          onPointerDown={() => void (picked.current = String(getSelection()))}
+          onClick={(event) => {
+            const own = event.target instanceof Element && event.target.closest('.prompt-slot, .prompt-clock');
+            if (!own && !picked.current && !String(getSelection())) onCopy();
+          }}>
+          <span ref={at.run} className="prompt-run">
+            <PromptText {...text} />
+          </span>
+        </div>
       </div>
-    </div>
+      <FaceTurn face={face} box={at.box} text={at.text} />
+    </>
   );
 }
 

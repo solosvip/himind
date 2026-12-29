@@ -5,7 +5,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import type { Prompt } from '../../bridge';
 import { Picture } from '../../parts';
-import { leadIn, type Stretch } from '../../prompts';
+import { laidBy, leadIn, type Stretch } from '../../prompts';
 import { Beside } from './Beside';
 import { Copied, useCopied } from './Copied';
 import { filmOf, type Clip, type Film } from './filmClip';
@@ -66,8 +66,8 @@ function factsOf({ model, references }: Prompt, { clips, main, seconds }: Film, 
 }
 
 export const FilmCell = memo(function FilmCell({ prompt, home, width, wall, terms, fills, out, busy, onOpen, onCopy, onPoint }: FilmCellProps) {
-  const film = filmOf(prompt), clip = film.clips[film.main], { cut } = filmSpace(), { high } = scaleOf(wall, filmSpace());
-  const lines = useMemo(() => linesOf(film, prompt, width, wall, filmSpace()), [film, prompt, width, wall]);
+  const laid = laidBy(prompt), film = filmOf(laid), clip = film.clips[film.main], { cut } = filmSpace(), { high } = scaleOf(wall, filmSpace());
+  const lines = useMemo(() => linesOf(film, laid, width, wall, filmSpace()), [film, laid, width, wall]);
   const look = lookOf(film, lines), bare = look === 'bare', finding = terms.length > 0;
   const [up, setUp] = useState(false), [drawn, setDrawn] = useState(false), [said, say] = useCopied();
   const root = useRef<HTMLDivElement>(null), timer = useRef(0), aim = useRef(false);

@@ -37,8 +37,10 @@ export function TextPane({ prompt, fills, terms, width, at, said, onRead, ...act
       <Lead id={id} text={prompt.line ?? prompt.title} terms={terms} width={width} />
       <PromptMeta prompt={prompt} facts={[size]} onItem={acts.onItem} onHome={acts.onHome} />
       <PromptActs {...acts} prompt={prompt} fills={fills} said={said} onFill={() => startFilling(at.text.current)}>
-        <PromptStar prompt={prompt} onStar={acts.onStar} />
-        <PromptMore prompt={prompt} onMore={acts.onMore} />
+        <span className="prompt-marks">
+          <PromptStar prompt={prompt} onStar={acts.onStar} />
+          <PromptMore prompt={prompt} onMore={acts.onMore} />
+        </span>
       </PromptActs>
       <PromptBox key={`text${id}`} at={at} prompt={prompt} fills={fills} terms={terms} onCopy={acts.onCopy} onFill={acts.onFill}
         onScroll={(event) => onRead(event.currentTarget.scrollTop)} />

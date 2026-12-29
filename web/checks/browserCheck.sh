@@ -97,7 +97,7 @@
 #   localQueue.sh 接着：设置「AI 功能」里的处理进度、处理方式（平时也露出来、写处理了几条和还剩多久、现在开始和暂停）、列表右键「现在处理」（语义搜索开着才有、几条一起排）（搜索第 06 张）
 #   inbox.sh    再打开一遍：收件箱（侧栏齿轮右边的图标和条数、自己一页、在 Chrome 中打开、移出和撤销、存好了自己移走）（公众号这条线第 09 张）
 #   phone.sh    设置「收集」里 iPhone、Telegram 两页的开关、几种情况怎么说、二维码（第 1 段第 25 张工单）；githubStars.sh 是 GitHub 星标那一页（GitHub这条线第 07 张），higithubImport.sh 是从 HiGitHub 导入（第 06 张）
-#   promptGather.sh 再打开两遍：收藏菜单「整理提示词」和设置里那一行，没放出来时都没有；promptWall.sh 图片墙，promptFilms.sh 视频，promptTexts.sh 文字，promptEdits.sh 改和废纸篓，promptSets.sh 合集（提示词第 01～07 张）
+#   promptGather.sh 收藏菜单「整理提示词」、设置那一行，没放出来时没有；promptWall.sh 图片墙、promptFilms.sh 视频、promptTexts.sh 文字、promptEdits.sh 改和废纸篓、promptSets.sh 合集、promptChinese.sh 外文看中文
 #   projectIntros.sh GitHub 项目的中文介绍；projectCover.sh 换封面、projectRedraw.sh 重做封面；projectRelated.sh 相近的几个；projectHome.sh 首页；
 #   projectEdit.sh 自己改介绍；projectArchive.sh 归档；githubTags.sh 设置「GitHub」的标签表，projectRework.sh 那一页的重新整理；categoryShelf.sh 停用分类、星标的同步记录；projectStart.sh 第一次收星标
 #   backup.sh   接着：设置「备份」（设密码输两遍、勾抄下来、选文件夹添加、立即备份的进度和结果、硬盘没连着、移除先问）（第 1 段第 27 张工单）
@@ -311,8 +311,7 @@ source $here/lib/checks.zsh
 # 几台机器一起跑（GitHub 上）：HIMIND_WEB_SHARE=3/14 只跑十四份里的第三份，怎么分见 lib/shares.zsh；截图对比要拿 main 比，单独一台，不分在里头。
 # 看每份是哪些、约几秒：HIMIND_WEB_PLAN=14（只看不跑）。
 # 只跑其中几串（改了哪几个脚本时）：HIMIND_WEB_ONLY="partsFloat importOldTweets"，跑含这些脚本的那几串。
-# 半路加开：HIMIND_WEB_MORE 写着一个文件，那个文件一出现（工具/跑检查.py 在别的几路都跑完、机器空出来时写），
-# 还有没人领的串，就加开浏览器到 HIMIND_WEB_MORE_LANES 个（默认 6）去领；已经在跑的串不动。
+# 半路加开：HIMIND_WEB_MORE 写着一个文件，那个文件一出现（工具/跑检查.py 在别的几路都跑完、机器空出来时写），还有没人领的串，就加开浏览器到 HIMIND_WEB_MORE_LANES 个（默认 6）去领；已经在跑的串不动。
 chains=(
   "compareMain" "knowledgeWhole" "partsPage" "partsFloat" "partsFeedback" "noteClips" "projectHome" "githubTags" "projectRework" "categoryShelf" "projectStart"
   "projectEdit" "projectArchive" "imageViewer" "lostMedia" "videoDownload" "playerControls" "detailMenu exportImage" "exportVideo" "viewerFiles" "transcribe"
@@ -327,7 +326,8 @@ chains=(
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
-  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "knowledgeOriginal" "knowledgeSteps" "knowledgeUses" "knowledgeIdeas"
+  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese"
+  "knowledgeOriginal" "knowledgeSteps" "knowledgeUses" "knowledgeIdeas"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

@@ -114,6 +114,46 @@ describe('提示词那一页（提示词第 02 张）', () => {
   });
 });
 
+describe('外文的看中文（提示词第 08 张）', () => {
+  const [film, , bridge] = samples.prompts.prompts;
+  const read = (chinese: unknown) => parsePrompts({ ...samples.prompts, prompts: [film, { ...bridge, chinese }] })?.prompts;
+
+  test('中文的那份：可替换处写着是原文的第几处，时间段一段对一段；中文写的、还没翻的没有这一份', () => {
+    const [plain, prompt] = read(bridge!.chinese)!, chinese = prompt!.chinese!;
+    const cut = (some: readonly { at: number; length: number }[]) => some.map(({ at, length }) => chinese.text.slice(at, at + length));
+    expect([prompt!.foreign, cut(chinese.slots), chinese.slots[0]!.of]).toEqual([true, ['[船]'], 0]);
+    expect(cut(chinese.segments)).toEqual(['0–3 秒：一只[船]漂着', '3–6 秒：穿过桥下']);
+    expect(chinese.segments.map((one) => [one.start, one.end])).toEqual([[0, 3], [3, 6]]);
+    expect(plain).toMatchObject({ foreign: false, chinese: null });
+    expect(read(undefined)![1]).toMatchObject({ foreign: true, chinese: null });
+  });
+
+  test('中文那份有一处读不懂就整个不认', () => {
+    for (const bad of [null, '一只船', { text: null }, { slots: [{ at: 8, length: 3 }] }, { segments: [{ at: 0, length: 13 }] }]) {
+      const chinese = bad && typeof bad === 'object' ? { ...bridge!.chinese, ...bad } : bad;
+      expect(read(chinese), JSON.stringify(bad)).toBeUndefined();
+    }
+  });
+
+  test('发给外框的和样例一样；没选模型说的是翻译那一句，没在翻的是 gone', async () => {
+    const { shell: { prompts }, sent, answer } = shellWith();
+    const unset = prompts.translate(6);
+    answer(428, {});
+    expect(await unset).toEqual({ ok: false, reason: 'unset', message: '未选择翻译模型' });
+    const half = prompts.translating(6);
+    answer(200, samples.promptTranslating);
+    expect(await half).toEqual({ ok: true, value: 35 });
+    const names = ['translatePrompt', 'requestPromptTranslating'] as const;
+    expect(sentLike(sent, names)).toEqual(names.map((name) => samples.webToShell[name]));
+    const over = prompts.translating(6);
+    answer(404, { error: '没在翻译' });
+    expect(await over).toMatchObject({ ok: false, reason: 'gone' });
+    const done = prompts.translate(6);
+    answer(200, { changed: [6] });
+    expect(await done).toEqual({ ok: true, value: [6] });
+  });
+});
+
 describe('认错了能改，不要的能删（提示词第 06 张）', () => {
   test('发给外框的和样例一样；在访达中显示只给编号', () => {
     const { shell: { prompts }, sent } = shellWith();
