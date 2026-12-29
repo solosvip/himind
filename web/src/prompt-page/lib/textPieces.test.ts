@@ -37,7 +37,7 @@ test('代码、JSON 那种用等宽字；平常的方括号开头不算', () => 
 
 test('一段开头的时间写在哪几个字上：各种写法都认，前面加粗的星号不算；没写时间的不认', () => {
   const clock = (words: string) => {
-    const whole = `前面一句。\n${words}`, span = clockIn(whole, { start: 0, end: 1, at: 6, length: words.length });
+    const whole = `前面一句。\n${words}`, span = clockIn(whole, { start: 0, end: 1, at: 6, length: words.length, line: null });
     return span && whole.slice(...span);
   };
   expect(['0–3s：贴着水面', '**SHOT 1 (0–5 seconds)** wide', '第1镜 0:03–0:08，雨停了', '从 3 秒到 6 秒，灯灭', '灯一盏盏灭了'].map(clock))
@@ -52,7 +52,7 @@ test('时间单独切出来，接起来还是原文', () => {
 
 test('照时间段切成几块，从头接到尾（防：放到哪一段，亮的是隔壁那段；段和段中间的字丢了）', () => {
   const words = '开头。\n0–3s：一。\n3–6s：二。\n\n最后。';
-  const beat = (start: number, part: string) => ({ start, end: start + 3, at: words.indexOf(part), length: part.length });
+  const beat = (start: number, part: string) => ({ start, end: start + 3, at: words.indexOf(part), length: part.length, line: null });
   const blocks = blocksOf({ text: words, segments: [beat(0, '0–3s：一。'), beat(3, '3–6s：二。')] });
   expect(blocks.map(({ from, to, beat: at }) => [words.slice(from, to), at]))
     .toEqual([['开头。\n', null], ['0–3s：一。', 0], ['\n', null], ['3–6s：二。', 1], ['\n\n最后。', null]]);

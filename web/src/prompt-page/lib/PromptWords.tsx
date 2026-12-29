@@ -11,13 +11,13 @@ export interface PromptWordsProps {
   to?: number;
   terms?: readonly string[];
   fills?: Fills;
-  /** 换行：tight 空着的几行收掉，none 全接成一行（地方小的时候） */
-  breaks?: 'tight' | 'none';
+  /** none：换行全去掉，接成一行（地方小的时候） */
+  breaks?: 'none';
 }
 
 export const PromptWords = memo(function PromptWords({ prompt, from, to, terms, fills, breaks }: PromptWordsProps) {
   return piecesOf(prompt, { from, to, terms }).map(({ kind, at, text, hit }) => {
-    if (kind === 'plain') return breaks === 'none' ? text.replace(/\s*\n\s*/g, ' ') : breaks ? text.replace(/\n\s*\n/g, '\n') : text;
+    if (kind === 'plain') return breaks ? text.replace(/\s*\n\s*/g, ' ') : text;
     if (kind === 'mark') return <mark key={at}>{text}</mark>;
     if (kind === 'dim' || kind === 'tight') return <span key={at} className={`prompt-${kind}`}>{text}</span>;
     const words = fills?.[text] ?? text;

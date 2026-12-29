@@ -46,8 +46,8 @@ public enum PromptAPI {
     /// 题目最多几个字：墙上写不下更长的
     public static let maxTitle = 60
 
-    /// 拿去做什么
-    public enum Kind: String, Codable, Sendable, CaseIterable { case image, video, text }
+    /// 拿去做什么。web 是前端：让 AI 做出一样看得见的东西，网页、三维场景、小游戏、界面
+    public enum Kind: String, Codable, Sendable, CaseIterable { case image, video, web, text }
 
     public struct Reply: Codable, Sendable, Equatable {
         public var categories: [Category]
@@ -111,7 +111,7 @@ public enum PromptAPI {
         /// 用户自己放进这个分类的：不排在「最近」里，直接在这一组；AI 分的不写
         public var filed: Bool?
         public var title: String
-        /// 它做什么，一句话；只有文字类有
+        /// 它做什么，一句话；前端、文字类才有
         public var line: String?
         /// 原文，一字不改
         public var text: String
@@ -146,6 +146,8 @@ public enum PromptAPI {
         public var folder: String
         /// 它在哪个合集里：一条收藏同一类有十条以上的收成一格，写合集的名字；不在的不写
         public var collection: String?
+        /// 一套里最后做成的那条：做它以前要先用哪几条把图做出来，照先后；不是的不写
+        public var steps: [Int64]?
         /// 什么时候移到废纸篓的；不在里面的不写
         public var trashed: Date?
 
@@ -153,7 +155,7 @@ public enum PromptAPI {
                     foreign: Bool? = nil, chinese: Chinese? = nil, translation: String? = nil, model: String? = nil,
                     references: Int = 0, slots: [Span] = [], segments: [Segment] = [], media: [Medium] = [], item: Int64? = nil, source: String,
                     author: String, handle: String? = nil, url: String, published: Date? = nil, saved: Date, starred: Bool = false,
-                    heard: Heard? = nil, folder: String, collection: String? = nil, trashed: Date? = nil) {
+                    heard: Heard? = nil, folder: String, collection: String? = nil, steps: [Int64]? = nil, trashed: Date? = nil) {
             self.id = id
             self.kind = kind
             self.category = category
@@ -180,6 +182,7 @@ public enum PromptAPI {
             self.heard = heard
             self.folder = folder
             self.collection = collection
+            self.steps = steps
             self.trashed = trashed
         }
     }
@@ -202,12 +205,15 @@ public enum PromptAPI {
         public var end: Double
         public var at: Int
         public var length: Int
+        /// 这一段在演什么，一句中文，整理时写的；以前整理的没有
+        public var line: String?
 
-        public init(start: Double, end: Double, at: Int, length: Int) {
+        public init(start: Double, end: Double, at: Int, length: Int, line: String? = nil) {
             self.start = start
             self.end = end
             self.at = at
             self.length = length
+            self.line = line
         }
     }
 

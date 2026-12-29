@@ -462,5 +462,5 @@ extension CoreDatabase {
 
     /// 要先关外键才能跑的几步（照 migrations 的下标）：重建一张别的表连着的表，外键开着时删旧表会连带删掉连着它的行。
     /// 跑完核对一遍外键（foreign_key_check），对不上就整步撤回
-    static let rebuildSteps: Set<Int> = [40]
+    static let rebuildSteps: Set<Int> = [40, 74]
 }

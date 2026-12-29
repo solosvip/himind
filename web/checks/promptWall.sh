@@ -30,9 +30,9 @@ expect "侧栏里「提示词」紧跟着知识库；点进去就是整面墙" \
   "$S.\$('[data-kb]').nextElementSibling.matches('[data-prompts]') && $P.cells().length > 5 || String($P.cells().length)"
 expect "每一排左右都顶到边、缝处处是 8、谁也不压着谁，图一点不变形（防：右边参差、缝有宽有窄）" "$P.still() && $P.neat()"
 expect "平时墙上没有字" "$P.cells().every((one) => !one.querySelector('.prompt-foot') && $P.raised(one) === 0)"
-expect "工具栏上的三个字后面写这一类几条，没存过的不写 0" "$P.words() === '图片60 视频 文字' || $P.words()"
-expect "最上面「最近」，再往下一个分类一组；侧栏照着列，只列正看着的这一类的（防：三类的分类全摊开）" \
-  "$P.shelves()[0] === '最近6' && $P.rail().length === $P.shelves().length + 3 && $P.rail()[1] === 'image/recent' \
+expect "工具栏上的四个字后面写这一类几条，没存过的不写 0" "$P.words() === '图片60 视频 前端 文字' || $P.words()"
+expect "最上面「最近」，再往下一个分类一组；侧栏照着列，只列正看着的这一类的（防：四类的分类全摊开）" \
+  "$P.shelves()[0] === '最近6' && $P.rail().length === $P.shelves().length + 4 && $P.rail()[1] === 'image/recent' \
     || JSON.stringify([$P.shelves(), $P.rail()])"
 
 ab eval "window.__one = $P.idOf($P.cells()[1])" >/dev/null
@@ -158,7 +158,7 @@ ab eval "$P.press('KeyF', { metaKey: true })" >/dev/null
 expect "⌘F：光标进这一页的搜索框" "!!document.activeElement?.closest('.prompt-find')"
 ab eval "$P.seek('齿轮')" >/dev/null
 expect "搜：留下有这个词的，不分组，「图片」后面写搜到几条" \
-  "$P.still() && $P.having('齿轮') > 2 && $P.words() === '图片' + $P.having('齿轮') + ' 视频 文字' && !$P.shelves().length \
+  "$P.still() && $P.having('齿轮') > 2 && $P.words() === '图片' + $P.having('齿轮') + ' 视频 前端 文字' && !$P.shelves().length \
     && $P.cells().length === $P.having('齿轮') || JSON.stringify([$P.cells().length, $P.having('齿轮'), $P.words()])"
 expect "每张都抬起来，露出写着它的那两行或名字，标黄（防：搜到了，看不出哪儿对上）" \
   "$P.cells().every((one) => $P.raised(one) >= 44 && one.querySelector('mark')?.textContent === '齿轮')"
@@ -197,10 +197,10 @@ if section 4 空着和来的; then
 prompts_page "?prompts=0"
 expect "一条都没有：说怎么才会有，画着空画框；工具栏上没有用不上的按钮（防：空空一页，搜索框摆着没东西可搜）" \
   "$S.\$('.prompt-blank h2').textContent === '还没有图片提示词' && $S.\$\$('.prompt-blank-row i').length > 4 && !$S.\$('.prompt-find, .prompt-model') \
-    && $P.words() === '图片 视频 文字'"
+    && $P.words() === '图片 视频 前端 文字'"
 prompts_page "?prompts=3" undefined
 expect "只有三张：排成一行、不分组，不比平常的一排高（防：三张图撑成三面墙那么大）" \
-  "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 3 \
+  "$P.still() && $P.cells().length === 3 && !$P.shelves().length && $P.rail().length === 4 \
     && $P.cells().every((one) => $P.box(one).h < 480 && $P.box(one).y === $P.box($P.cells()[0]).y) || JSON.stringify($P.cells().map($P.box))"
 expect "没选整理的模型：墙上面说一声，按钮去选" \
   "$P.notice().startsWith('未选择整理提示词的模型') && $P.notice().includes('选择模型') || $P.notice()"
@@ -281,7 +281,7 @@ if section 5 各种宽和很多条; then
 prompts_page "?prompts=60"
 for size in "2082 1229" "1000 760" "820 700" "700 700" "520 600"; do
   ab set viewport ${=size} >/dev/null
-  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽；三个字都在，和右边的按钮不叠着（防：窄一点，搜索框伸到窗口外面）" \
+  expect "窗口 ${size/ /×}：照样排得齐，左右留的一样宽；四个字都在，和右边的按钮不叠着（防：窄一点，搜索框伸到窗口外面）" \
     "$P.still() && innerWidth === ${size% *} && $P.even() && $P.neat() && $P.barFits() === true \
       || JSON.stringify([$P.even(), $P.crooked(), $P.barFits()])"
 done

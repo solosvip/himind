@@ -61,9 +61,9 @@ extension PromptRecords {
         let others = was.filter { !keys.contains($0.key) }, inputs = others.filter { $0.role == .reference }
         var left = was.contains { $0.key == lead.key && $0.role != .reference } ? others.filter { $0.role != .reference } : []
         if lead.role == .image {
-            // 挑了整张的，从它上面切下来的那一格不留；视频提示词挑了图的，视频不留：留着的话，墙上露的还是它
+            // 挑了整张的，从它上面切下来的那一格不留；视频、前端的挑了图，视频不留：留着的话，墙上露的还是它
             if lead.tile == nil { left.removeAll { $0.url == lead.url } }
-            if values[0].text == PromptAPI.Kind.video.rawValue { left.removeAll { $0.role != .image } }
+            if values[0].text != PromptAPI.Kind.image.rawValue { left.removeAll { $0.role != .image } }
         }
         guard try change(picked + left + inputs, of: id) != nil else { return nil }
         try setEdited(id, edited.union([.picture]))

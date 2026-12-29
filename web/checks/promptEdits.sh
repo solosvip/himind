@@ -88,7 +88,7 @@ edits_page "?prompts=60&films=14"
 ab eval "$it = $P.idOf($P.cells()[1]); window.__n = $P.count('食物')" >/dev/null
 ab eval "$P.rightOn($it)" >/dev/null
 pick 移到
-expect "「移到」：列着这一类的分类，现在在哪个打着勾；另外两类写着会进哪个" \
+expect "「移到」：列着这一类的分类，现在在哪个打着勾；别的几类写着会进哪个" \
   "$P.checked() !== '' && $P.items().includes('新建分类') && $P.menu().at(-1).textContent.startsWith('文字提示词') || $P.items().join()"
 ab eval "$P.pick('食物')" >/dev/null
 expect "放进「食物」：当场离开「最近」去那一组，能过去看（防：放进去了，点开那个分类却没有它）" \
@@ -122,7 +122,7 @@ expect "⌘Z 一回：退出来，刚建的分类也没了（防：留下一个�
 
 move_to 视频提示词
 expect "归到视频：这面墙上没有它了，工具栏上的数跟着变" \
-  "$P.still() && !$P.drawn($it) && $P.words() === '图片59 视频15 文字' && $P.said().startsWith('已移到「视频 › ') || JSON.stringify([$P.words(), $P.said()])"
+  "$P.still() && !$P.drawn($it) && $P.words() === '图片59 视频15 前端 文字' && $P.said().startsWith('已移到「视频 › ') || JSON.stringify([$P.words(), $P.said()])"
 ab eval "$P.tapToast('查看')" >/dev/null
 expect "「查看」：换到视频，展开着它" "$P.still() && $P.title() === $P.one($it).title && $P.lit() === 'video' || String($P.lit())"
 no_page_errors "改提示词：换分类"
@@ -174,7 +174,7 @@ expect "从「更多」里也一样（检查自己的准备）" "$P.still() && $
 
 ab eval "window.__y = $P.rowTop('废纸篓'); $P.scope('废纸篓').click()" >/dev/null
 expect "点侧栏的废纸篓：只看里面的，工具栏上写着各有几条；点的那一行还在原处（防：上面的分类一收，那一行从鼠标底下跑了）" \
-  "$P.still() && $P.words() === '图片1 视频 文字' && $P.cells().length === 1 && $P.lit() === 'trash' && $P.rowTop('废纸篓') === window.__y \
+  "$P.still() && $P.words() === '图片1 视频 前端 文字' && $P.cells().length === 1 && $P.lit() === 'trash' && $P.rowTop('废纸篓') === window.__y \
     || JSON.stringify([$P.words(), $P.lit(), $P.rowTop('废纸篓'), window.__y])"
 expect "里面不分组，只有搜索，没有只看标星、模型两颗" \
   "!$P.shelves().length && !$P.tool('只看标星') && !$S.\$('.prompt-model') && $S.\$('.prompt-find input').placeholder === '搜索废纸篓'"
@@ -184,7 +184,7 @@ expect "展开：能复制、放回、彻底删除；没有标星，能改的地
 ab eval "$P.act('放回').click()" >/dev/null
 expect "放回：说一声；里面空了" "$P.still() && !$P.binned() && $P.said().endsWith('从废纸篓放回') && $P.empty() === '废纸篓为空' || JSON.stringify([$P.said(), $P.empty()])"
 ab eval "$P.scope('图片').click()" >/dev/null
-expect "回到外面：它在墙上原来的地方" "$P.still() && $P.words() === '图片60 视频 文字14' && $P.idOf($P.cells().find((one) => one.contains($P.drawn($it)))) === $it"
+expect "回到外面：它在墙上原来的地方" "$P.still() && $P.words() === '图片60 视频 前端 文字14' && $P.idOf($P.cells().find((one) => one.contains($P.drawn($it)))) === $it"
 
 ab eval "$P.toBin($P.list().filter((one) => one.kind === 'text').slice(0, 2))" >/dev/null
 expect "侧栏写着里面有两条（检查自己的准备）" "$P.count('废纸篓') === 2"

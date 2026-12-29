@@ -28,7 +28,7 @@ import Testing
         #expect(PromptBeats.read(text).map { [$0.from, $0.to] } == wanted)
     }
 
-    @Test("每段的字到下一段为止，它前面的记号不算；时间自己占一行的带上后面那段；最后到空一行为止。模型标错了、没标的，照字里的，不为它再问") func words() throws {
+    @Test("每段的字到下一段为止，它前面的记号不算；时间自己占一行的带上后面那段；最后到空一行为止。模型标错了的照字里的，不为它再问；一段都没标的再问一回，要它写每段在演什么") func words() throws {
         func parts(_ text: String) -> [String] {
             let scalars = Array(text.unicodeScalars), beats = PromptBeats.read(text)
             return zip(beats, PromptBeats.ends(beats.map(\.at), in: scalars)).map { beat, end in
@@ -38,7 +38,12 @@ import Testing
             }
         }
         #expect(parts("- 0-3s: 纸船出港🐳\n- 3-8s: 靠岸。\n\n不要水印") == ["0-3s: 纸船出港🐳", "3-8s: 靠岸。"])
+        #expect(parts("0-3s: 纸船出港\n\n3-8s: 靠岸") == ["0-3s: 纸船出港", "3-8s: 靠岸"], "防：隔着空行的，后一段前头多带一个换行")
         #expect(parts("**第1镜 0–3s**\n\n纸船出港\n\n**第2镜 3–8s**\n\n靠岸\n\n不要水印") == ["**第1镜 0–3s**\n\n纸船出港", "**第2镜 3–8s**\n\n靠岸"])
+
+        // 两段中间夹着一大篇说明的：前一段只到空一行，后面那篇不算它演的
+        let preface = String(repeating: "第二段片子单独发，画幅、光、颜色都照前面的来。", count: 30)
+        #expect(parts("0-3s: 纸船出港\n3-6s: 遇见纸鲸\n\n\(preface)\n\n6-9s: 靠岸\n9-12s: 下船") == ["0-3s: 纸船出港", "3-6s: 遇见纸鲸", "6-9s: 靠岸", "9-12s: 下船"])
 
         typealias A = PromptAnswerTests
         let text = try A.text()
@@ -50,7 +55,8 @@ import Testing
         for segments in [Model.segments(), backwards, unfound] {
             let answer = try film(segments)
             let one = try #require(answer.found.first)
-            #expect(one.segments.map { [$0.start, $0.end] } == [[0, 3], [3, 8]] && answer.troubles.isEmpty, "\(answer.troubles)")
+            #expect(one.segments.map { [$0.start, $0.end] } == [[0, 3], [3, 8]], "\(answer)")
+            #expect(answer.troubles.count == (one.segments.contains { $0.line == nil } ? 1 : 0), "\(answer.troubles)")
             #expect(one.segments.first.map { A.part(one.text, .init(at: $0.at, length: $0.length)) } == "0-3s: A tiny boat drifts past the [desk lamp].")
         }
         let wrong = try film(Model.segments((3, 8, "一只纸船"), (0, 3, "停在窗台上")), "一只纸船停在窗台上，水彩，暖色调")

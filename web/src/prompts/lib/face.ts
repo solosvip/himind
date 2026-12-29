@@ -12,7 +12,8 @@ const faces = new WeakMap<Prompt, Prompt>(), sources = new WeakMap<Prompt, Promp
 export function inChinese(prompt: Prompt): Prompt | null {
   const known = faces.get(prompt);
   if (known || !prompt.chinese) return known ?? null;
-  const { text, slots, segments } = prompt.chinese, made = { ...prompt, text, slots, segments };
+  const { text, slots } = prompt.chinese, segments = prompt.chinese.segments.map((one, n) => ({ ...one, line: prompt.segments[n]?.line ?? null }));
+  const made = { ...prompt, text, slots, segments };
   faces.set(prompt, made);
   sources.set(made, prompt);
   return made;

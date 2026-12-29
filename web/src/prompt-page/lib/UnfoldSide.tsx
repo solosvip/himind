@@ -33,7 +33,7 @@ const NONE: Fills = {};
 /** 自己滚过以后，这么久不抢 */
 const HANDS_MS = 3000;
 
-export function UnfoldSide({ prompt, fills = NONE, terms, wide, tall, most, facts, onLaid, state, copyRef, beats, live, ...acts }: UnfoldSideProps) {
+export function UnfoldSide({ prompt, fills = NONE, terms, wide, tall, most, facts, onLaid, state, copyRef, beats, live, made, ...acts }: UnfoldSideProps) {
   const side = useRef<HTMLDivElement>(null), at = useBoxAt(), [said, say] = useCopied(), hands = useRef(-HANDS_MS);
   const code = isCode(prompt.text);
 
@@ -71,8 +71,9 @@ export function UnfoldSide({ prompt, fills = NONE, terms, wide, tall, most, fact
         <PromptMore prompt={prompt} onMore={acts.onMore} />
         <RowButton icon="close" label="收起" shortcut="Esc" onClick={acts.onClose} />
       </header>
+      {prompt.kind === 'web' && prompt.line && <p className="prompt-for">{prompt.line}</p>}
       <PromptMeta prompt={prompt} facts={facts} onItem={acts.onItem} onHome={acts.onHome} />
-      <PromptActs prompt={prompt} fills={fills} said={said} onCopy={copy} onFill={() => startFilling(at.text.current)}
+      <PromptActs prompt={prompt} fills={fills} said={said} made={made} onCopy={copy} onFill={() => startFilling(at.text.current)}
         onUnfill={() => acts.onUnfill(prompt)} onPutBack={acts.onPutBack} onRemove={acts.onRemove} onFace={acts.onFace} translating={acts.translating} />
       <PromptBox at={at} prompt={prompt} fills={fills} terms={terms} live={live} onCopy={copy} onFill={(raw, to) => acts.onFill(prompt, raw, to)}
         onWheel={() => void (hands.current = performance.now())}

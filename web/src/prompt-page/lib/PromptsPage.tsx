@@ -4,11 +4,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { PROMPT_KINDS, type Prompt, type WindowShell } from '../../bridge';
 import { animate, layerOpen, scrollParent, tokenMs, tokenText, useNow } from '../../parts';
-import { inView, KIND_NAMES, narrowed, shelvesOf, termsOf, usePrompts } from '../../prompts';
+import { inView, KIND_NAMES, narrowed, shelvesOf, termsOf, tucked, usePrompts } from '../../prompts';
 import { BinLine } from './BinLine';
 import { Blank } from './Blank';
 import { SaidLine } from './Copied';
-import { FilmWall } from './FilmWall';
+import { FilmWall, WebWall } from './FilmWall';
 import { onPromptKeys } from './keys';
 import type { WallControls } from './KindWall';
 import { PAGE_BODY } from './KindTitle';
@@ -38,7 +38,7 @@ export interface PromptsPageProps {
 
 const HOUR = 3_600_000;
 /** 各类一面，各是各的样子 */
-const KINDS = { image: PictureWall, video: FilmWall, text: TextDesk } as const;
+const KINDS = { image: PictureWall, video: FilmWall, web: WebWall, text: TextDesk } as const;
 
 export function PromptsPage({ shell, width: lane, resizing, offline, onItem, openTab }: PromptsPageProps) {
   const prompts = usePrompts(shell), { data, state, store, view, found } = prompts, { kind, bin } = view, all = inView(state, view);
@@ -50,7 +50,7 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
   const flat = bin || narrowed(view), shown = found[kind], terms = useMemo(() => termsOf(view.q), [view.q]);
   const shelves = useMemo(() => shelvesOf(shown, categories, flat, now), [shown, categories, flat, now]);
   const coming = useMemo(() => (flat ? [] : state.coming.filter((one) => one.kind === kind && one.phase !== 'failed')), [flat, state.coming, kind]);
-  const kept = useMemo(() => new Set(all.map((one) => one.kind)), [all]);
+  const kept = useMemo(() => new Set(all.filter((one) => !tucked(all, one)).map((one) => one.kind)), [all]);
   const dismiss = useDismiss();
   const { acts, changes, context } = usePromptActs({
     shell, prompts, shelves, onItem, openTab, fold: async (id) => wall.current?.fold(id), turn: async (bundle, on) => wall.current?.turn(bundle, on),
@@ -68,12 +68,13 @@ export function PromptsPage({ shell, width: lane, resizing, offline, onItem, ope
     store.set({ aim: null, ...('prompt' in aim && shown.some((one) => one.id === aim.prompt) && { open: aim.prompt }) });
   }, [aim, settled, shown, store, lift]);
 
-  const keys = useRef({ shown, view });
-  keys.current = { shown, view };
+  const keys = useRef({ all, shown, view });
+  keys.current = { all, shown, view };
   useEffect(() => {
-    /** 对展开着的那条做（文字那一类是正读着的）；没有的回 false */
+    /** 对展开着的那条做（文字那一类是正读着的，一套的是眼前那一步）；没有的回 false */
     const withOpen = (act: (prompt: Prompt) => void) => {
-      const { shown, view } = keys.current, open = shown.find((one) => one.id === view.open);
+      const { all, shown, view } = keys.current, whole = shown.find((one) => one.id === view.open);
+      const open = (whole && view.step !== null && all.find((one) => one.id === view.step)) || whole;
       if (open) act(open);
       return open !== undefined;
     };
@@ -150,7 +151,7 @@ function useTier(width: number, high: number, resizing: boolean): Tier {
   return held.current!;
 }
 
-/** 换到另一面（side 是从左往右第几面：外面三类，再是废纸篓里三类）：从最上面看起，新的一面从那一边淡进来。
+/** 换到另一面（side 是从左往右第几面：外面四类，再是废纸篓里四类）：从最上面看起，新的一面从那一边淡进来。
  *  resume：一打开这一页就看着的那一面，接着上回看到的地方；fresh：这一面刚摆上，去一组直接到，不滑 */
 function useLift(side: number) {
   const ref = useRef<HTMLDivElement>(null), was = useRef(side), first = useRef<number | null>(side), fresh = useRef(true);

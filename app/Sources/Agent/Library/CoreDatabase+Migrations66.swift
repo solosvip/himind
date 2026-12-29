@@ -156,5 +156,106 @@ extension CoreDatabase {
         ALTER TABLE prompt_media ADD COLUMN tile TEXT;
         ALTER TABLE prompt_jobs ADD COLUMN matched INTEGER;
         """,
+        // 提示词第 15 张：多一类「前端」（web）。kind 只许哪几类写在表上，改不了，只能照 SQLite 说的办法重建这两张表：编号照旧，连着它们的表不动。
+        // 外键先关着跑（rebuildSteps）：开着时删旧表会连带删掉图和分类。收藏那边的三个触发器提到 prompts，先拿掉再照原样建；
+        // 编号只增不重用，用到几号了（sqlite_sequence）也搬过来。「编程与设计」的说明没改过的，去掉「做网页、画界面」：那是前端的
+        """
+        DROP TRIGGER items_withheld_prompts;
+        DROP TRIGGER items_prompts_left;
+        DROP TRIGGER items_prompts_back;
+        CREATE TABLE prompt_categories_rebuilt (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          kind TEXT NOT NULL CHECK (kind IN ('image', 'video', 'web', 'text')),
+          name TEXT NOT NULL,
+          note TEXT,
+          position INTEGER NOT NULL,
+          rest INTEGER NOT NULL DEFAULT 0 CHECK (rest IN (0, 1)),
+          UNIQUE (kind, name)
+        );
+        INSERT INTO prompt_categories_rebuilt (id, kind, name, note, position, rest)
+          SELECT id, kind, name, note, position, rest FROM prompt_categories;
+        DELETE FROM sqlite_sequence WHERE name = 'prompt_categories_rebuilt';
+        INSERT INTO sqlite_sequence (name, seq) SELECT 'prompt_categories_rebuilt', seq FROM sqlite_sequence WHERE name = 'prompt_categories';
+        DROP TABLE prompt_categories;
+        ALTER TABLE prompt_categories_rebuilt RENAME TO prompt_categories;
+        CREATE TABLE prompts_rebuilt (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          kind TEXT NOT NULL CHECK (kind IN ('image', 'video', 'web', 'text')),
+          category_id INTEGER NOT NULL REFERENCES prompt_categories(id),
+          title TEXT NOT NULL,
+          line TEXT,
+          text TEXT NOT NULL,
+          translation TEXT,
+          model TEXT,
+          refs INTEGER NOT NULL DEFAULT 0,
+          slots TEXT NOT NULL,
+          segments TEXT NOT NULL,
+          heard TEXT CHECK (heard IN ('picture', 'video')),
+          folder TEXT NOT NULL UNIQUE,
+          item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+          position INTEGER NOT NULL,
+          source TEXT NOT NULL,
+          source_id TEXT NOT NULL,
+          author TEXT NOT NULL,
+          handle TEXT,
+          url TEXT NOT NULL,
+          published_at TEXT,
+          made_at TEXT NOT NULL,
+          made_by TEXT NOT NULL,
+          starred_at TEXT,
+          edited TEXT,
+          withheld INTEGER NOT NULL DEFAULT 0 CHECK (withheld IN (0, 1)),
+          trashed_at TEXT,
+          collection TEXT,
+          chinese TEXT,
+          said TEXT
+        );
+        INSERT INTO prompts_rebuilt (id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, position,
+            source, source_id, author, handle, url, published_at, made_at, made_by, starred_at, edited, withheld, trashed_at, collection, chinese, said)
+          SELECT id, kind, category_id, title, line, text, translation, model, refs, slots, segments, heard, folder, item_id, position,
+            source, source_id, author, handle, url, published_at, made_at, made_by, starred_at, edited, withheld, trashed_at, collection, chinese, said
+          FROM prompts;
+        DELETE FROM sqlite_sequence WHERE name = 'prompts_rebuilt';
+        INSERT INTO sqlite_sequence (name, seq) SELECT 'prompts_rebuilt', seq FROM sqlite_sequence WHERE name = 'prompts';
+        DROP TABLE prompts;
+        ALTER TABLE prompts_rebuilt RENAME TO prompts;
+        CREATE INDEX prompts_by_item ON prompts(item_id);
+        CREATE INDEX prompts_by_category ON prompts(category_id);
+        CREATE INDEX prompts_left ON prompts(source, source_id) WHERE item_id IS NULL;
+        CREATE TRIGGER items_withheld_prompts AFTER UPDATE OF withheld ON items BEGIN
+          UPDATE prompts SET withheld = new.withheld WHERE item_id = new.id;
+        END;
+        CREATE TRIGGER prompts_enrolled AFTER INSERT ON prompts WHEN new.item_id IS NOT NULL BEGIN
+          UPDATE prompts SET withheld = (SELECT withheld FROM items WHERE id = new.item_id) WHERE id = new.id;
+        END;
+        CREATE TRIGGER prompts_withheld_back AFTER UPDATE OF item_id ON prompts WHEN new.item_id IS NOT NULL AND new.withheld = 1 BEGIN
+          UPDATE items SET withheld = 1 WHERE id = new.item_id;
+        END;
+        CREATE TRIGGER items_prompts_left BEFORE DELETE ON items BEGIN
+          UPDATE prompts SET source = old.source, source_id = old.source_id WHERE item_id = old.id;
+        END;
+        CREATE TRIGGER items_prompts_back AFTER INSERT ON items BEGIN
+          UPDATE prompts SET item_id = new.id WHERE item_id IS NULL AND source = new.source AND source_id = new.source_id;
+        END;
+        INSERT INTO prompt_categories (kind, name, note, position, rest) VALUES
+          ('web', '网页', '一整页给人看的：官网、落地页、作品集、个人主页', 1, 0),
+          ('web', '三维', '能转着看、能走进去的三维场景、三维模型', 2, 0),
+          ('web', '动效', '会动的画面、背景、转场，重在怎么动', 3, 0),
+          ('web', '游戏', '能玩的小游戏', 4, 0),
+          ('web', '界面', '应用的界面、后台、一个组件', 5, 0),
+          ('web', '其他', NULL, 100, 1);
+        UPDATE prompt_categories SET note = '写代码、改代码、审代码、写测试，给写代码的 AI、做设计的 AI 定规矩'
+          WHERE kind = 'text' AND name = '编程与设计' AND note = '写代码、做网页、画界面、给写代码的 AI 定规矩';
+        """,
+        // 提示词第 16 张：做 prompt_id 这一条以前，要先用哪几条把图做出来，照先后；前几步自己还要更前面的，也排在里面。哪一头没了，这一行跟着没
+        """
+        CREATE TABLE prompt_steps (
+          prompt_id INTEGER NOT NULL REFERENCES prompts(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          step_id INTEGER NOT NULL REFERENCES prompts(id) ON DELETE CASCADE,
+          PRIMARY KEY (prompt_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX prompt_steps_by_step ON prompt_steps(step_id);
+        """,
     ]
 }

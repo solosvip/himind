@@ -56,9 +56,10 @@ describe('提示词那一页（提示词第 02 张）', () => {
   const read = (over: object = {}) => parsePrompts({ ...samples.prompts, ...over });
 
   test('整份名单：读得懂后台写的，没写的是 null、false；还没下下来的只有原网站的地址；拖进来的不是网址', () => {
-    const list = read()!, [film, boat] = list.prompts;
+    const list = read()!, [film, boat] = list.prompts, harbor = list.prompts.at(-1);
     expect(list.categories.map((one) => [one.id, one.kind, one.name, one.own, one.rest])).toEqual([
       [4, 'image', '插画', false, false], [31, 'image', '水彩', true, false], [10, 'image', '其他', false, true], [12, 'video', '剧情', false, false],
+      [27, 'web', '三维', false, false],
     ]);
     expect(list).toMatchObject({ stopped: '密钥不正确', unset: true, manual: true });
     expect(read({ stopped: undefined, unset: undefined, manual: undefined })).toMatchObject({ stopped: null, unset: false, manual: false });
@@ -68,6 +69,9 @@ describe('提示词那一页（提示词第 02 张）', () => {
     expect(boat).toMatchObject({ filed: true, collection: null, trashed: new Date('2026-11-12T01:00:00Z') });
     expect(film!.published).toEqual(new Date('2026-10-22T08:00:00Z'));
     expect(film!.segments.map((one) => film!.text.slice(one.at, one.at + one.length))).toEqual(['0-5s: 纸船漂出港口', '5-10s: 遇见一头纸鲸']);
+    expect(film!.segments.map((one) => one.line)).toEqual(['纸船漂出港口', null]);
+    expect(harbor).toMatchObject({ kind: 'web', line: '能拖着转的纸船港口。', steps: [] });
+    expect(film!.steps).toEqual([3]);
     const [video, cover, later] = film!.media, written: { url: string; src?: string; frames?: object[] }[] = samples.prompts.prompts[0]!.media;
     expect(video).toMatchObject({ role: 'video', src: written[0]!.src, small: null, width: 1280, height: 720, seconds: 10.5, frames: written[0]!.frames });
     expect(video!.frames.map((one) => one.at)).toEqual([2.5, 7.75]);

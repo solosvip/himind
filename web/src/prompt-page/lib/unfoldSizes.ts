@@ -72,15 +72,19 @@ export interface FilmSpaces {
   /** 画面和胶片之间；播放那一行 */
   above: number;
   bar: number;
+  /** 没有能放的：封面底下那几句一共多高，照画面多宽算 */
+  told?(width: number): number;
 }
 
 /** 视频的：画面照它自己的比例，不怕放大（视频本来就是放大看的） */
 export function filmSizes(
   { width: w, height: h, src, frames }: { width: number; height: number; src: string | null; frames: readonly unknown[] }, width: number, view: number,
-  { pad, least, most, bare, above, bar }: FilmSpaces,
+  { pad, least, most, bare, above, bar, told }: FilmSpaces,
 ): FilmSizes {
   const { stacked, gap, lane, most: room } = split(width, view, pad);
   const track = src === null ? 0 : frames.length ? Math.min(most, Math.max(least, Math.round(((lane / 6) * 9) / 16))) : bare;
-  const under = track && above + track + bar, high = Math.min((lane * h) / w, room - under);
+  // 句子再多，封面也留一半，多的在里面滚
+  const listed = src === null ? Math.min(told?.(lane) ?? 0, Math.round(room / 2)) : 0, under = track ? above + track + bar : listed && above + listed;
+  const high = Math.min((lane * h) / w, room - under);
   return { stacked, gap, width: Math.round((high * w) / h), height: Math.round(high), track, under };
 }

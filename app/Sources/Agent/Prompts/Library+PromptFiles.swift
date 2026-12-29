@@ -138,13 +138,14 @@ extension Library {
 
     /// 给人和 AI 读的那份，改了什么照库里的重写
     func writePromptFile(_ id: Int64) throws {
-        guard let one = try database.prompts.list(only: [id]).first,
-              let category = try database.prompts.categories().first(where: { $0.id == one.category }) else { return }
-        let page = Self.promptText(one, category: category, timeZone: timeZone)
+        let prompts = database.prompts
+        guard let one = try prompts.list(only: [id]).first,
+              let category = try prompts.categories().first(where: { $0.id == one.category }) else { return }
+        let page = Self.promptText(one, category: category, steps: try prompts.titles(one.steps ?? []), timeZone: timeZone)
         try Data(page.utf8).write(to: promptFolder(one.folder).appending(path: Self.promptFile), options: .atomic)
     }
 
-    static func promptText(_ one: PromptAPI.Prompt, category: PromptAPI.Category, timeZone: TimeZone) -> String {
+    static func promptText(_ one: PromptAPI.Prompt, category: PromptAPI.Category, steps: [String] = [], timeZone: TimeZone) -> String {
         var lines = ["---", "题目: \(FrontMatter.quoted(one.title))", "分类: \(FrontMatter.quoted(one.kind.name + " / " + category.name))"]
         if let model = one.model { lines.append("模型: \(FrontMatter.quoted(model))") }
         if !one.author.isEmpty { lines.append("作者: \(FrontMatter.quoted(one.author + (one.handle.map { "（@\($0)）" } ?? "")))") }
@@ -152,6 +153,7 @@ extension Library {
         if let published = one.published { lines.append("发布: \(LocalTime.minute(published, timeZone))") }
         lines += ["保存: \(LocalTime.minute(one.saved, timeZone))", "---", "", "# \(HTMLToMarkdown.escaped(one.title))", ""]
         if let line = one.line { lines += [HTMLToMarkdown.escaped(line), ""] }
+        if !steps.isEmpty { lines += ["先做：" + steps.map(HTMLToMarkdown.escaped).joined(separator: "、"), ""] }
         lines += fenced(one.text)
         if let translation = one.chinese?.text ?? one.translation { lines += ["", "## 译文", ""] + fenced(translation) }
         func pictures(_ roles: [PromptAPI.Medium.Role]) -> [String] { one.media.filter { roles.contains($0.role) }.compactMap(\.file).map { "![](<\($0)>)" } }
@@ -174,6 +176,7 @@ extension PromptAPI.Kind {
         switch self {
         case .image: "图片"
         case .video: "视频"
+        case .web: "前端"
         case .text: "文字"
         }
     }

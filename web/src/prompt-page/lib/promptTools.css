@@ -1,11 +1,13 @@
-/* 工具栏右边那一组能缩：窗口窄时先缩搜索框，再缩模型，三个字总留着 */
+/* 工具栏右边那一组能缩：窗口窄时先缩搜索框，再把模型收成一颗图标，四个字总留着 */
 .prompt-pane .tb { container: promptbar / inline-size; }
 .prompt-pane .tb-title { flex: 1 0 auto; }
 .prompt-pane .tb-right { flex: 0 1 auto; min-width: 0; }
 
 .prompt-model { flex: 0 1 auto; min-width: 0; }
 .prompt-model .cap-button { min-width: 0; }
-.prompt-model .cap-button > .icon { flex: none; margin-right: calc(-1 * var(--sp-2)); color: var(--c-icon); }
+.prompt-model .cap-button > .icon { flex: none; color: var(--c-icon); }
+.prompt-model .cap-button > .icon:first-child { display: none; }
+.prompt-model .cap-button > .icon:last-child { margin-right: calc(-1 * var(--sp-2)); }
 .prompt-model .cap-button[data-on] { color: var(--c-accent); }
 .prompt-model .cap-button[data-on] > .icon { color: inherit; }
 .prompt-model .cap-button > span { overflow: hidden; max-width: calc(var(--sp-48) * 3); text-overflow: ellipsis; }
@@ -22,6 +24,10 @@
 /* 窄了：让「搜索提示词」这几个字写得全，不写按键 */
 @container promptbar (max-width: 560px) {
   .prompt-find > .search-field-key { display: none; }
+  .prompt-model .cap-button > span, .prompt-model .cap-button > .icon:last-child { display: none; }
+  .prompt-model .cap-button > .icon:first-child { display: block; }
+  .prompt-model { flex: none; }
+  .prompt-model .cap-button { width: var(--h-control-in); padding: 0; }
 }
 /* 很窄了：搜索框只留放大镜（点它哪儿都是点进框里），点进去才伸开，模型先让一让 */
 @container promptbar (max-width: 460px) {

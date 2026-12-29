@@ -30,8 +30,8 @@ export const MAX_PROMPT_TITLE = 60;
 
 /** waiting 排着；downloading 在等图片下到电脑上；finding 模型在找；done 做完了；failed 没成，等用户再点 */
 const PHASES = ['waiting', 'downloading', 'finding', 'done', 'failed'] as const;
-/** 拿去做什么，照页上的先后 */
-export const PROMPT_KINDS = ['image', 'video', 'text'] as const;
+/** 拿去做什么，照页上的先后；web 是前端：让写代码的 AI 做出看得见的东西 */
+export const PROMPT_KINDS = ['image', 'video', 'web', 'text'] as const;
 export type PromptKind = (typeof PROMPT_KINDS)[number];
 /** cover 是视频的封面，紧跟在它那段视频后面（没有视频的只有封面）；reference 是作者喂给 AI 的参考图 */
 const ROLES = ['image', 'video', 'cover', 'reference'] as const;
@@ -68,6 +68,8 @@ export interface Span {
 export interface PromptSegment extends Span {
   start: number;
   end: number;
+  /** 这几秒在演什么，一句中文；没有的是 null */
+  line: string | null;
 }
 
 /** 中文的那份：作者自己给的，或者翻好的 */
@@ -103,7 +105,7 @@ export interface Prompt {
   /** 用户自己放进这个分类的：不排在「最近」里 */
   filed: boolean;
   title: string;
-  /** 它做什么，一句话；只有文字类有 */
+  /** 它做什么，一句话；文字、前端两类有 */
   line: string | null;
   text: string;
   /** 原文不是中文：能看中文 */
@@ -132,6 +134,8 @@ export interface Prompt {
   heard: 'picture' | 'video' | null;
   /** 它在哪个合集里（一条收藏同一类有十条以上的收成一格）：合集的名字；不在的是 null */
   collection: string | null;
+  /** 一套里最后做成的那条：做它以前要先做的是哪几条，照先后；自己就能用的是空的 */
+  steps: number[];
   /** 什么时候移到废纸篓的；不在里面的是 null */
   trashed: Date | null;
 }
@@ -259,7 +263,7 @@ const parseSpan = ({ at, length }: Record<string, unknown>): Span | null => (isC
 
 function parseSegment(raw: Record<string, unknown>): PromptSegment | null {
   const { start, end } = raw, span = parseSpan(raw);
-  return span && Number.isFinite(start) && Number.isFinite(end) ? { ...span, start: start as number, end: end as number } : null;
+  return span && Number.isFinite(start) && Number.isFinite(end) ? { ...span, start: start as number, end: end as number, line: text(raw.line) } : null;
 }
 
 function parseSlotOf(raw: Record<string, unknown>) {
@@ -297,6 +301,6 @@ function parsePrompt(raw: Record<string, unknown>): Prompt | null {
     translation: text(raw.translation), model: text(raw.model), references, slots, segments, media,
     item: isInteger(raw.item) ? raw.item : null, source, author, handle: text(raw.handle), url, published: parseTime(raw.published), saved,
     starred: raw.starred === true, heard: known(['picture', 'video'] as const, raw.heard) ?? null, collection: text(raw.collection),
-    trashed: parseTime(raw.trashed),
+    steps: Array.isArray(raw.steps) ? raw.steps.filter(isInteger) : [], trashed: parseTime(raw.trashed),
   };
 }

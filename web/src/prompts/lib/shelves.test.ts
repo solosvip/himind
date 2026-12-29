@@ -10,7 +10,7 @@ const categories = [category(1, '食物'), category(2, '海报'), category(9, '�
 const prompt = (id: number, days: number, over: Partial<Prompt> = {}): Prompt => ({
   id, kind: 'image', category: 1, filed: false, title: `第 ${id} 条`, line: null, text: 'a bowl of rain', foreign: false, chinese: null, translation: null,
   model: null, references: 0, slots: [], segments: [], media: [], item: id, source: 'x', author: '作者', handle: null, url: '', published: null,
-  saved: new Date(NOW.getTime() - days * DAY), starred: false, heard: null, collection: null, trashed: null, ...over,
+  saved: new Date(NOW.getTime() - days * DAY), starred: false, heard: null, collection: null, steps: [], trashed: null, ...over,
 });
 const many = (count: number, days: number, over?: Partial<Prompt>, from = 100) => Array.from({ length: count }, (_, k) => prompt(from + k, days, over));
 const told = (some: ReturnType<typeof shelvesOf>) => some.map((one) => [one.key, one.prompts.length]);
@@ -35,6 +35,12 @@ describe('怎么分组', () => {
     expect(told(shelvesOf(many(19, 30), categories, false, NOW))).toEqual([[null, 19]]);
     expect(told(shelvesOf(many(30, 30), categories, true, NOW))).toEqual([[null, 30]]);
     expect(shelvesOf([], categories, false, NOW)).toEqual([]);
+  });
+
+  test('视频、前端一格一样大，到四十格才分（防：一组就三五条，每组后面空出半排）', () => {
+    const film = { kind: 'video' as const };
+    expect(told(shelvesOf(many(39, 30, film), categories, false, NOW))).toEqual([[null, 39]]);
+    expect(told(shelvesOf(many(40, 30, film), categories, false, NOW))).toEqual([[1, 40]]);
   });
 
   test('分类刚删掉、名单还没跟上的，先放在最后一组，不凭空少掉', () => {
@@ -79,6 +85,12 @@ describe('挑哪些', () => {
   test('只看标星、只看一个模型的，和搜的一起算；留在原处的算上', () => {
     expect([ids({ starred: true }), ids({ model: 'GPT Image 2' }), ids({ model: 'GPT Image 2', terms: termsOf('旧港') })]).toEqual([[1], [1, 4], [4]]);
     expect(ids({ starred: true }, new Set([2]))).toEqual([1, 2]);
+  });
+
+  test('一套的前几步平时不露，搜着、只看标星时一条条露出来（防：想单独拿一张参考图，怎么都找不到）', () => {
+    const some = [prompt(1, 1, { steps: [2, 3] }), prompt(2, 1, { starred: true }), prompt(3, 1, { title: '纸船三视图' })];
+    const got = (q: string, starred = false) => choose(some, 'image', { terms: termsOf(q), starred, model: null }, categories).map((one) => one.id);
+    expect([got(''), got('纸船'), got('', true)]).toEqual([[1], [3], [2]]);
   });
 
   test('模型用得多的在前，没写明的不算；组叫什么照分类现在的名字', () => {

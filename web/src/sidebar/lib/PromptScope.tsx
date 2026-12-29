@@ -1,11 +1,11 @@
-// 提示词那一页侧栏的下半截：图片、视频、文字各一行，右边一共几条；正看着的那一类下面列出它的各组，点一组滚到那里，滚到哪组哪一行亮着。
+// 提示词那一页侧栏的下半截：图片、视频、前端、文字各一行，右边一共几条（收在一套里的几步不算）；正看着的那一类下面列出它的各组，点一组滚到那里，滚到哪组哪一行亮着。
 // 搜着、筛着时照旧列全部的（点一组就是放开了再去）；一类不到二十条不分组，下面就没有。
 // 分类能改（提示词第 06 张）：列着分组的那一类，行尾有「＋」新建；每个分类点右键、点「⋯」重命名、删除（「最近」「其他」不能）。
 // 最下面是废纸篓：同一页，只看里面的。进去以后列着的分组照旧列着，点的那一行不会从鼠标底下跑掉。
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { PROMPT_KINDS, type PromptCategory, type PromptKind, type WindowShell } from '../../bridge';
 import { NavRow, openMenu, RowButton, useNow, type MenuAnchor } from '../../parts';
-import { KIND_ICONS, KIND_NAMES, promptChanges, shelvesOf, usePrompts, type Shelf } from '../../prompts';
+import { KIND_ICONS, KIND_NAMES, promptChanges, shelvesOf, tucked, usePrompts, type Shelf } from '../../prompts';
 import { NameEdit } from './NameEdit';
 import { reveal } from './reveal';
 
@@ -22,7 +22,7 @@ export function PromptScope({ shell }: { shell: WindowShell }) {
   const kinds = useMemo(
     () =>
       PROMPT_KINDS.map((kind) => {
-        const all = prompts.filter((one) => one.kind === kind);
+        const all = prompts.filter((one) => one.kind === kind && !tucked(prompts, one));
         return { kind, count: all.length, shelves: shelvesOf(all, categories.filter((one) => one.kind === kind), false, now) };
       }),
     [prompts, categories, now],

@@ -10,7 +10,7 @@ extension WindowMessageSamplesTests {
         let saved = Date(timeIntervalSince1970: 1_794_272_400)
         let film = API.Prompt(
             id: 5, kind: .video, category: 12, title: "纸船遇见纸鲸", text: "0-5s: 纸船漂出港口\n5-10s: 遇见一头纸鲸", model: "Seedance 2.5",
-            segments: [.init(start: 0, end: 5, at: 0, length: 12), .init(start: 5, end: 10, at: 13, length: 13)],
+            segments: [.init(start: 0, end: 5, at: 0, length: 12, line: "纸船漂出港口"), .init(start: 5, end: 10, at: 13, length: 13)],
             media: [.init(role: .video, file: "视频 1.mp4", url: "https://video.twimg.com/ext_tw_video/1/vid/1280x720/a.mp4", width: 1280, height: 720,
                           seconds: 10.5, src: "himind://files/prompt/5/1?v=9a8b7c6d5e4f",
                           frames: [.init(at: 2.5, src: "himind://files/prompt/5/1-0-5000.webp?v=9a8b7c6d5e4f"),
@@ -21,7 +21,7 @@ extension WindowMessageSamplesTests {
                     .init(role: .video, url: "https://video.twimg.com/ext_tw_video/2/vid/1280x720/b.mp4")],
             item: 8, source: "x", author: "编的画师", handle: "tester", url: "https://x.com/tester/status/101",
             published: Date(timeIntervalSince1970: 1_792_656_000), saved: saved, starred: true, folder: "2026-10-22 纸船遇见纸鲸",
-            collection: "十二段纸船的提示词")
+            collection: "十二段纸船的提示词", steps: [3])
         let boat = API.Prompt(
             id: 3, kind: .image, category: 4, filed: true, title: "漂在木桌上的纸船", text: "一只[纸船]漂在木桌上，水彩",
             translation: "A paper boat on a wooden table, watercolor", references: -1, slots: [.init(at: 2, length: 4)],
@@ -39,9 +39,13 @@ extension WindowMessageSamplesTests {
                            segments: [.init(start: 0, end: 3, at: 0, length: 13), .init(start: 3, end: 6, at: 14, length: 10)]),
             slots: [.init(at: 8, length: 6)], segments: [.init(start: 0, end: 3, at: 0, length: 21), .init(start: 3, end: 6, at: 22, length: 20)],
             source: "x", author: "编的画师", handle: "tester", url: "https://x.com/tester/status/102", saved: saved, folder: "2026-11-10 纸船穿过石桥")
+        let harbor = API.Prompt(id: 7, kind: .web, category: 27, title: "纸船港口", line: "能拖着转的纸船港口。", text: "用 Three.js 做一个能拖着转的纸船港口",
+                                source: "x", author: "编的画师", handle: "tester", url: "https://x.com/tester/status/103", saved: saved,
+                                folder: "2026-11-10 纸船港口")
         let reply = API.Reply(categories: [.init(id: 4, kind: .image, name: "插画"), .init(id: 31, kind: .image, name: "水彩", own: true),
-                                           .init(id: 10, kind: .image, name: "其他", rest: true), .init(id: 12, kind: .video, name: "剧情")],
-                              prompts: [film, boat, bridge],
+                                           .init(id: 10, kind: .image, name: "其他", rest: true), .init(id: 12, kind: .video, name: "剧情"),
+                                           .init(id: 27, kind: .web, name: "三维")],
+                              prompts: [film, boat, bridge, harbor],
                               coming: [.init(item: 9, phase: .finding), .init(item: 7, phase: .failed, problem: "密钥不正确")],
                               stopped: "密钥不正确", unset: true, manual: true)
         #expect(try written(reply) == json(sample("prompts")))

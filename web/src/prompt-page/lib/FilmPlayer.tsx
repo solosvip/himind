@@ -8,10 +8,9 @@ import { clockText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import type { Clip } from './filmClip';
 import { cutsOf } from './filmCuts';
-import { frameAt, oneLine, partAt, shotsFor, spotAt, timeIn } from './filmRows';
-import { filmSpace } from './sizes';
+import { frameAt, oneLine, partIn, shotsFor, spotAt, timeAt } from './filmRows';
+import { px } from './sizes';
 import type { FilmSizes } from './unfoldSizes';
-import './loupe.css';
 import './filmPlayer.css';
 
 export interface PlayerHandle {
@@ -32,8 +31,6 @@ export interface FilmPlayerProps {
   gone: boolean;
   /** 放到第几段字；这几秒字里没写的是 null */
   onBeat(beat: number | null): void;
-  /** 放到第几秒，每一帧说一次 */
-  onTime(seconds: number): void;
   /** 动起来了（在放、拖过） */
   onLive(): void;
   handle: RefObject<PlayerHandle | null>;
@@ -46,26 +43,25 @@ let quiet = true;
 /** 不知道多长的，先当它这么长 */
 const UNKNOWN = 15;
 
-export function FilmPlayer({ prompt, clip, sizes, start, auto, gone, onBeat, onTime, onLive, handle, children }: FilmPlayerProps) {
+export function FilmPlayer({ prompt, clip, sizes, start, auto, gone, onBeat, onLive, handle, children }: FilmPlayerProps) {
   const video = useRef<HTMLVideoElement>(null), line = useRef<HTMLElement>(null), clock = useRef<HTMLSpanElement>(null), track = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(clip.seconds), [paused, setPaused] = useState(true), [loud, setLoud] = useState(!quiet), key = useKeyText();
   const [phase, setPhase] = useState<'wait' | 'ready' | 'lost'>('wait'), [now, setNow] = useState(0);
   const at = useRef(start), want = useRef<number | null>(null), held = useRef(false);
   const total = long ?? UNKNOWN, still = useMemo(() => frameAt(start, clip.frames) ?? clip.cover?.src, [clip, start]);
-  const strip = useMemo(() => oneLine(cutsOf(total, prompt.segments), sizes.width, filmSpace().cut), [total, prompt, sizes.width]);
+  const strip = useMemo(() => oneLine(cutsOf(total, prompt.segments), sizes.width, px('--sp-4')), [total, prompt, sizes.width]);
 
   /** 放到第几秒：线走到哪、几分几秒、哪一截亮着 */
   const light = (seconds: number) => {
     at.current = seconds;
-    onTime(seconds);
-    line.current!.style.transform = `translateX(${spotAt([strip], seconds).x}px)`;
+    line.current!.style.transform = `translateX(${spotAt(strip, seconds)}px)`;
     const said = `${clockText(seconds)} / ${clockText(total)}`;
     if (clock.current!.textContent !== said) {
       clock.current!.textContent = said;
       track.current!.setAttribute('aria-valuenow', String(Math.floor(seconds)));
       track.current!.setAttribute('aria-valuetext', said);
     }
-    const index = strip.parts.findIndex((one) => seconds < one.to), next = index < 0 ? strip.parts.length - 1 : index;
+    const next = partIn(strip, seconds);
     if (next !== now) setNow(next);
   };
   useLayoutEffect(() => light(at.current), [strip]);
@@ -126,8 +122,7 @@ export function FilmPlayer({ prompt, clip, sizes, start, auto, gone, onBeat, onT
   }, []);
 
   const drag = (event: PointerEvent<HTMLElement>) => {
-    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
-    go(timeIn(partAt([strip], sizes.track, 0, x, 0), x));
+    go(timeAt(strip, event.clientX - event.currentTarget.getBoundingClientRect().left));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === ' ') return event.preventDefault(), toggle();
@@ -136,7 +131,7 @@ export function FilmPlayer({ prompt, clip, sizes, start, auto, gone, onBeat, onT
     event.preventDefault();
     go(to);
   };
-  const lost = phase === 'lost', each = (sizes.track * clip.width) / clip.height;
+  const say = prompt.segments[strip.parts[now]?.beat ?? -1]?.line, lost = phase === 'lost', each = (sizes.track * clip.width) / clip.height;
   return (
     <div className="prompt-play" style={{ width: sizes.width }}>
       <div className="prompt-screen" data-fly="" data-part="face" data-phase={phase} data-sized={clip.sized || undefined}
@@ -182,6 +177,8 @@ export function FilmPlayer({ prompt, clip, sizes, start, auto, gone, onBeat, onT
       <div className="prompt-play-bar">
         <RowButton icon={paused ? 'play' : 'pause'} label={paused ? '播放' : '暂停'} shortcut={key('toggle')} iconSize="md" disabled={lost} onClick={toggle} />
         <span ref={clock} className="prompt-play-clock" />
+        {/* 正放到的这几秒在演什么 */}
+        <span key={now} className="prompt-play-say">{say}</span>
         {!clip.here && <span className="prompt-play-note">视频未下载</span>}
         {children}
         <RowButton icon={loud ? 'volume' : 'volumeOff'} label={loud ? '静音' : '取消静音'} iconSize="md" disabled={lost}

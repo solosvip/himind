@@ -10,6 +10,7 @@ export { KIND_ICONS, KIND_NAMES } from './lib/kinds';
 export { filledText, slotName, slotNames, type Fills } from './lib/fill';
 export { hasAll, hitsIn, leadIn, termsOf, type Stretch } from './lib/match';
 export { promptData, type ComingItem, type PromptData, type PromptsState } from './lib/promptData';
+export { stepsOf, tucked } from './lib/steps';
 export { modelsOf, RECENT, shelfName, shelvesOf, type Shelf, type ShelfKey } from './lib/shelves';
 export { promptTranslating, type Translating } from './lib/translating';
 export { inView, usePrompts, type Found, type Prompts } from './lib/usePrompts';

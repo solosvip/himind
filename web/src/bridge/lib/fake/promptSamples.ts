@@ -1,5 +1,5 @@
 // 假后台里存着的提示词（提示词第 02 张）：字、题目、作者全是编的，图是照编号画的渐变（pictures.ts）。图片的二十来条，宽高照平时存得到的那些比例；
-// 要更多时照这二十来条一轮轮往下排，字一样、图和编号不一样。分类和后台自带的一样（CoreDatabase+Migrations66.swift）。视频的在 filmSamples.ts，文字的在 textSamples.ts。
+// 要更多时照这二十来条一轮轮往下排，字一样、图和编号不一样。分类和后台自带的一样（CoreDatabase+Migrations66.swift）。视频的在 filmSamples.ts，前端的在 webSamples.ts，文字的在 textSamples.ts，一套的在 stepSamples.ts。
 import { picture } from './pictures';
 
 interface Drawn {
@@ -23,7 +23,7 @@ export interface WireChinese {
 
 export interface WirePrompt {
   id: number;
-  kind: 'image' | 'video' | 'text';
+  kind: 'image' | 'video' | 'web' | 'text';
   category: number;
   /** 用户自己放进去的 */
   filed?: boolean;
@@ -36,7 +36,7 @@ export interface WirePrompt {
   model?: string;
   references: number;
   slots: { at: number; length: number }[];
-  segments: { start: number; end: number; at: number; length: number }[];
+  segments: { start: number; end: number; at: number; length: number; line?: string }[];
   media: WireMedium[];
   item?: number;
   source: string;
@@ -48,6 +48,8 @@ export interface WirePrompt {
   starred: boolean;
   /** 在哪个合集里 */
   collection?: string;
+  /** 做它以前要先做的几条 */
+  steps?: number[];
   /** 什么时候移到废纸篓的 */
   trashed?: string;
 }
@@ -66,8 +68,9 @@ const NAMES = {
   image: ['产品', '食物', '微缩', '插画', '创意', '电影画面', '海报', '信息图', '人像', '其他'],
   video: ['动作', '剧情', '动画', '灾难', '运镜', '风景', '产品', '微缩', '人群拼图', '其他'],
   text: ['写作', '翻译与阅读', '思考', '编程与设计', '其他'],
+  web: ['网页', '三维', '动效', '游戏', '界面', '其他'],
 } as const;
-export const PROMPT_CATEGORIES: readonly WireCategory[] = (['image', 'video', 'text'] as const)
+export const PROMPT_CATEGORIES: readonly WireCategory[] = (['image', 'video', 'text', 'web'] as const)
   .flatMap((kind) => NAMES[kind].map((name) => ({ kind, name })))
   .map((one, n) => ({ id: n + 1, ...one, ...(one.name === '其他' && { rest: true }) }));
 export const categoryOf = (kind: string, name: string) => PROMPT_CATEGORIES.find((one) => one.kind === kind && one.name === name)!.id;

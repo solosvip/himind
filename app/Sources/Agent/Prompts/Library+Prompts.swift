@@ -182,14 +182,15 @@ extension Library {
         let gone = left.filter { !$0.mine && !$0.trashed }, binned = known.values.count(where: \.trashed), time = now()
         var replaced: [Int64: [PromptRecords.Medium]] = [:]
         try database.together {
-            for (index, one) in entries.enumerated() {
+            let ids = try entries.enumerated().map { index, one in
                 if let row = known[index] {
                     replaced[row.id] = try database.prompts.update(row, one, by: model)
-                } else {
-                    let origin = source.origin.quoting(one.finding.quoted), folder = try newPromptFolder(one.finding.title, origin.published)
-                    _ = try database.prompts.add(one, item: source.item, origin: origin, folder: folder, by: model, at: time)
+                    return row.id
                 }
+                let origin = source.origin.quoting(one.finding.quoted), folder = try newPromptFolder(one.finding.title, origin.published)
+                return try database.prompts.add(one, item: source.item, origin: origin, folder: folder, by: model, at: time)
             }
+            for (id, steps) in zip(ids, PromptFinding.steps(done.found)) { try database.prompts.setSteps(steps.map { ids[$0] }, of: id) }
             for row in gone { try database.prompts.remove(row.id) }
             try database.prompts.bundle(source.item, author: source.origin.author)
             try database.promptJobs.finish(source.item, made: entries.count - binned, missed: done.missed, none: done.none)

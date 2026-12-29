@@ -94,9 +94,11 @@ export interface PromptActsProps extends Pick<Acts, 'onPutBack' | 'onRemove' | '
   onUnfill(): void;
   /** 排在几颗按钮后面、参考图前面的 */
   children?: ReactNode;
+  /** 前几步能做出几张图来 */
+  made?: number;
 }
 
-export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, onPutBack, onRemove, onFace, translating, children }: PromptActsProps) {
+export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, onPutBack, onRemove, onFace, translating, children, made }: PromptActsProps) {
   const places = slotNames(prompt).length, row = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => tighten(row.current!));
   return (
@@ -118,7 +120,7 @@ export function PromptActs({ prompt, fills, said, onCopy, onFill, onUnfill, onPu
       )}
       {hasFaces(prompt) && <FaceSwitch prompt={prompt} translating={translating} onFace={onFace} />}
       {children}
-      <References prompt={prompt} />
+      <References prompt={prompt} made={made} />
     </div>
   );
 }

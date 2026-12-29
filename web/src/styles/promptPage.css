@@ -30,13 +30,14 @@
   --prompt-find-w-on: 320px; /* 点进去打字的时候 */
   --prompt-find-min: 96px; /* 窗口很窄时最窄缩到这 */
   --prompt-blank-h: 640px; /* 一条都没有时，空着的墙露这么高，往下淡掉 */
-  --type-prompt-film: 400 12px/17px var(--font-sans); /* 视频那一类：胶片背后露出来的字 */
-  --prompt-film-foot: 36px; /* 胶片下面名字那一行 */
-  --prompt-film-slit: 26px; /* 画面抬到最高，也留这么一条边 */
-  --prompt-film-found: 59px; /* 搜到的那几秒抬这么高：正好露三行 */
-  --prompt-film-out: .6; /* 展开着的那条胶片，留在原处淡到这么淡 */
-  --prompt-loupe: 252px; /* 指着胶片浮出来的那一格：横的多高 */
-  --prompt-loupe-tall: 340px; /* 竖的多高 */
+  --type-prompt-card: 600 17px/26px var(--font-sans); /* 视频、前端那两类：连封面都没有的，格子里写的那句 */
+  --c-prompt-rule: rgba(15, 15, 55, .16); /* 格子底下那条分段的细线，还没放到的 */
+  --prompt-cell-w: 330px; /* 一格差不多这么宽：一行几格照它分 */
+  --prompt-film-foot: 56px; /* 画面下面：细线、名字、几秒几句 */
+  --prompt-film-row: 28px; /* 一排和一排之间 */
+  --prompt-film-rule: 3px; /* 那条细线多粗 */
+  --prompt-film-out: .6; /* 展开着的那一格，留在原处淡到这么淡 */
+  --prompt-step: 56px; /* 一套点开以后，最上面那排步骤多高 */
   --sh-prompt-line: 0 0 0 .5px rgba(0, 0, 0, .35), 0 0 6px rgba(0, 0, 0, .35); /* 指着哪一刻、放到哪的那条白线：压在白的画面上也看得见 */
   --prompt-track-min: 56px; /* 展开以后画面底下那条胶片：最矮 */
   --prompt-track-max: 144px; /* 最高 */

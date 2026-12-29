@@ -30,7 +30,7 @@ extension Library {
 
     func promptScene(_ item: Int64) throws -> PromptScene {
         let source = try promptSource(item), prompts = database.prompts
-        return .init(text: source.text, prompts: try prompts.rows(of: item).filter { $0.kind != .text }.map { row in
+        return .init(text: source.text, prompts: try prompts.rows(of: item).filter { [.image, .video].contains($0.kind) }.map { row in
             .init(id: row.id, text: row.text, film: row.kind == .video, said: try prompts.said(of: row.id), media: try prompts.media(of: row.id),
                   fixed: row.edited.contains(.picture))
         }, files: try promptFiles(of: item).filter { FileManager.default.fileExists(atPath: $0.value.path) },

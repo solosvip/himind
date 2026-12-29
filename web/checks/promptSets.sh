@@ -1,6 +1,6 @@
 # 网页检查：「提示词」里的合集（browserCheck.sh 拼进来跑，提示词第 07 张；用 browserCheck.sh 的 open_shell、$S）：一条收藏里给了一长串的，收成一格。
 # 1 图片：只占一格，点开在原地摊开、再收起，里面照样展开、换条，两个一起摊开，离开再回来；2 找和改：搜到里面的一条、去它的合集、整个移走再撤销、
-# 废纸篓里的、来了新的、少了一条；3 视频：胶片那一格、里面的排得齐、全没画面的排成几栏；4 文字：指着看目录、目录里直接复制、点开、点一条、上下键、收起。
+# 废纸篓里的、来了新的、少了一条；3 视频：合集那一格、里面的排得齐、全没画面的；4 文字：指着看目录、目录里直接复制、点开、点一条、上下键、收起。
 # 编的合集每类一个，二十四条（setSamples.ts，?sets=24）。每个 ✓ 后面写着它防什么问题。
 P=window.__pp
 G=window.__fakeShell.prompts
@@ -23,7 +23,7 @@ ab set viewport 2082 1229 >/dev/null
 sets_page "?prompts=26&sets=24" image
 expect "给了二十四条的一篇只占一格，写着名字和几条；工具栏上数的还是提示词（防：一篇把整面墙占满）" \
   "$P.sets().length === 1 && $P.sets()[0].textContent === '二十四节气的画：一天一份提示词24条' && $P.cells().every((one) => $P.idOf(one) < 500000) \
-    && $P.words() === '图片50 视频24 文字24' && $P.sets()[0].querySelectorAll('img').length > 7 || JSON.stringify([$P.sets()[0].textContent, $P.words()])"
+    && $P.words() === '图片50 视频24 前端 文字24' && $P.sets()[0].querySelectorAll('img').length > 7 || JSON.stringify([$P.sets()[0].textContent, $P.words()])"
 ab eval "window.__places = $P.places(); window.__top = $P.area().scrollTop" >/dev/null
 spread 二十四节气
 expect "点它：在它那一排正下面摊开，名字那一行看得见，别的让开，谁也不压着谁（防：摊在几屏以外，像没反应）" \
@@ -57,7 +57,7 @@ expect "去了知识库（检查自己的准备）" "!$S.\$('.prompt-pane')"
 ab eval "$P.go()" >/dev/null
 expect "离开再回来：两个都还摊开着（防：看一眼别的，又要重新点开）" "$P.still() && $P.trays().length === 2 && $P.sits(0) === true || $P.trayNames()"
 ab eval "$P.kind('video')" >/dev/null
-expect "换到视频（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-films')"
+expect "换到视频（检查自己的准备）" "$P.still() && !!$S.\$('.prompt-wall [aria-label=视频提示词]')"
 ab eval "$P.kind('image')" >/dev/null
 expect "换一类再换回来：都收好了" "$P.still() && $P.sets().length === 2 && !$P.trays().length"
 no_page_errors "提示词合集：图片"
@@ -109,18 +109,21 @@ fi
 if section 3 视频; then
 ab set viewport 1440 900 >/dev/null
 sets_page "?prompts=0&films=14&sets=24" video
-expect "胶片那面墙上也只占一格：小画面放不下的写还有几条，底下写着名字和几条" \
-  "$P.sets().length === 1 && $P.sets()[0].textContent.endsWith('+13二十四节气，每个拍十秒合集 · 24 条') && $P.words() === '图片24 视频38 文字24' \
-    || JSON.stringify([$P.sets()[0].textContent, $P.words()])"
+expect "视频那面墙上也只占一格，和别的格子一样大：小画面放不下的写还有几条，底下写着名字和几条" \
+  "$P.sets().length === 1 && $P.sets()[0].textContent.endsWith('+16二十四节气，每个拍十秒合集 · 24 条') && $P.words() === '图片24 视频38 前端 文字24' \
+    && ['w', 'h'].every((side) => $P.box($P.sets()[0])[side] === $P.box($P.cells()[0])[side]) || JSON.stringify([$P.sets()[0].textContent, $P.words()])"
 spread 二十四节气
-expect "点开：摊在它那一排下面，里面的胶片和外面一样排（防：里外两种排法）" "$P.sits(0, 32) === true && $P.topSeen() === true || JSON.stringify([$P.sits(0, 32), $P.topSeen()])"
+expect "点开：摊在它那一排下面，里面的和外面一样大（防：里外两种排法）" \
+  "$P.sits(0, 28) === true && $P.topSeen() === true && $P.sameWide() === true || JSON.stringify([$P.sits(0, 28), $P.topSeen(), $P.sameWide()])"
 ab eval "$P.trayButton('收起').focus(); document.activeElement.click()" >/dev/null
 expect "点右上角的「收起」也行，焦点回到那一格（防：接着按键盘，不知道停在哪）" \
   "$P.still() && !$P.trays().length && document.activeElement === $P.sets()[0] || document.activeElement.outerHTML.slice(0, 80)"
 ab eval "$P.strip('video')" >/dev/null
 expect "全没有画面了：小格子里写题目（检查自己的准备）" "$P.still() && !$P.sets()[0].querySelector('img') && $P.sets()[0].textContent.startsWith('立春：冰面裂开第一道缝')"
 spread 二十四节气
-expect "全没画面的排成一样宽的几栏（防：一百条各占一长条，宽的宽窄的窄）" "$P.sameWide() === true && $P.sits(0, 32) === true || String($P.sameWide())"
+expect "全没画面的照样排，格子里写着提示词的开头（防：一片空格子）" \
+  "$P.sameWide() === true && $P.sits(0, 28) === true && $P.kidsOf().every((one) => one.querySelector('.prompt-shot-words')?.textContent.length > 4) \
+    || JSON.stringify([$P.sameWide(), $P.sits(0, 28)])"
 no_page_errors "提示词合集：视频"
 fi
 

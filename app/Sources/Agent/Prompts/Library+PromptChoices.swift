@@ -73,7 +73,7 @@ extension Library {
                 .map { (here, $0.string) }
         }
         var shots: [Shot] = [], missing = 0, known: Set<String> = []
-        for medium in try promptSource(item).text.media where medium.kind == .image || row.kind == .video {
+        for medium in try promptSource(item).text.media where medium.kind == .image || row.kind != .image {
             let media = medium.placed
             guard let first = media.first, known.insert(first.url).inserted else { continue }
             let cover = shown(medium.cover)
@@ -86,11 +86,11 @@ extension Library {
         return (row.kind, shots, missing)
     }
 
-    /// 墙上露着的是哪一样，和窗口认的一样：图片提示词是头一张图；视频提示词是头一段在电脑上的视频，没有视频的才看图
+    /// 墙上露着的是哪一样，和窗口认的一样：图片提示词是头一张图；视频、前端的是头一段在电脑上的视频，没有视频的才看图
     private static func leading(_ media: [PromptRecords.Medium], _ kind: PromptAPI.Kind) -> PromptRecords.Medium? {
         let film = media.first { $0.role == .video && $0.file != nil } ?? media.first { [.video, .cover].contains($0.role) }
         let image = media.first { $0.role == .image }
-        return kind == .video ? film ?? image : image ?? film
+        return kind == .image ? image ?? film : film ?? image
     }
 
     // MARK: - 看图：都在资料库外面算，不让别的事停着等

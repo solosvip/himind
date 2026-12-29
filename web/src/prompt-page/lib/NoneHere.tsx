@@ -5,7 +5,7 @@ import { KIND_NAMES, narrowed, type Found, type PromptView } from '../../prompts
 
 export interface NoneHereProps {
   view: PromptView;
-  /** 照现在搜的、筛的挑出来的三类 */
+  /** 照现在搜的、筛的挑出来的各类 */
   found: Found;
   /** 在废纸篓里，里面一条都没有 */
   empty: boolean;

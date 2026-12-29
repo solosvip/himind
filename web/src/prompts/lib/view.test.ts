@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { createView, narrowed } from './view';
 
-test('换到另一类：从头看起、展开着的收起来，搜的字留着（三类一起搜）', () => {
+test('换到另一类：从头看起、展开着的收起来，搜的字留着（几类一起搜）', () => {
   const view = createView();
   view.narrow({ q: '雨夜' });
   view.set({ open: 7, at: 'recent' });
@@ -26,13 +26,13 @@ test('去一组：搜着、筛着的先放开，不然那一组根本没画（�
 
 test('去一条：筛的全放开，等墙画好了展开它', () => {
   const view = createView();
-  view.narrow({ models: { image: 'Seedream', video: null, text: null } });
+  view.narrow({ models: { image: 'Seedream', video: null, web: null, text: null } });
   view.show('text', 30);
   expect(view.get()).toMatchObject({ kind: 'text', aim: { prompt: 30 }, open: null });
   expect(narrowed(view.get(), 'image')).toBe(false);
 });
 
-test('废纸篓：进去从头看、搜的筛的放开；点工具栏上的三个字在里面换类，点侧栏的一类、去一条就出来', () => {
+test('废纸篓：进去从头看、搜的筛的放开；点工具栏上的几个字在里面换类，点侧栏的一类、去一条就出来', () => {
   const view = createView();
   view.narrow({ q: '雨夜', starred: true });
   view.set({ open: 7, at: 12 });
@@ -55,7 +55,7 @@ test('废纸篓：进去从头看、搜的筛的放开；点工具栏上的三�
 test('模型各类挑各类的；全放开时没什么可放开的回 false（Esc 接着退别的）', () => {
   const view = createView();
   expect(view.clear()).toBe(false);
-  view.narrow({ models: { image: 'Seedream', video: null, text: null } });
+  view.narrow({ models: { image: 'Seedream', video: null, web: null, text: null } });
   expect([narrowed(view.get(), 'image'), narrowed(view.get(), 'video')]).toEqual([true, false]);
   expect([view.clear(), view.clear()]).toEqual([true, false]);
 });
@@ -81,6 +81,16 @@ test('去收在合集里的一条，先摊开它的合集；去一个合集只�
   expect(view.get()).toMatchObject({ kind: 'text', aim: { prompt: 30 }, open: null, spread: ['甲'] });
   view.toBundle('video', '乙');
   expect(view.get()).toMatchObject({ kind: 'video', aim: { bundle: '乙' }, open: null, spread: ['乙'] });
+});
+
+test('一套里正看着哪一步：换一条、收起来就回到成品（防：点开别的，标星标到了上一套的那一步）', () => {
+  const view = createView();
+  view.set({ open: 9 });
+  view.set({ step: 3 });
+  view.set({ q: '', open: 9 });
+  expect(view.get().step).toBe(3);
+  view.set({ open: 8 });
+  expect(view.get().step).toBe(null);
 });
 
 test('外文的看哪份：一条记一份，连那会儿搜着什么；换一类、去一组都还记着', () => {

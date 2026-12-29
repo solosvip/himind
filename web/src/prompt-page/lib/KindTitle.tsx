@@ -1,19 +1,19 @@
-// 工具栏上的标题「图片 视频 文字」：这一页就在这儿换着看三类，一直写着，每个字后面淡淡写着几条（搜着、筛着时是搜到几条）。← → 换着走。
-// 滚下去以后，隔一条细线写滚到哪一组了。窗口窄了先收它，再收条数，三个字总留着。
+// 工具栏上的标题「图片 视频 前端 文字」：这一页就在这儿换着看四类，一直写着，每个字后面淡淡写着几条（搜着、筛着时是搜到几条）。← → 换着走。
+// 滚下去以后，隔一条细线写滚到哪一组了。窗口窄了先收它，再收条数，四个名字总留着。
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PROMPT_KINDS, type WindowShell } from '../../bridge';
 import { PROMPTS } from '../../nav';
-import { inView, KIND_NAMES, shelfName, usePrompts } from '../../prompts';
+import { inView, KIND_NAMES, shelfName, tucked, usePrompts } from '../../prompts';
 import { countText } from '../../shared';
 import './kindTitle.css';
 
-/** 下面那一面的 id：三个字换的是它 */
+/** 下面那一面的 id：这一排换的是它 */
 export const PAGE_BODY = 'prompts-body';
 
 export function KindTitle({ shell }: { shell: WindowShell }) {
   const { view, store, state, found } = usePrompts(shell), { kind: now, at, bin } = view, root = useRef<HTMLSpanElement>(null);
   // 一条都没存过的不写条数；存过、没搜到的写 0
-  const kept = new Set(inView(state, view).map((one) => one.kind));
+  const all = inView(state, view), kept = new Set(all.filter((one) => !tucked(all, one)).map((one) => one.kind));
   const onKeyDown = (event: KeyboardEvent) => {
     const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0, next = PROMPT_KINDS[PROMPT_KINDS.indexOf(now) + by];
     if (!by) return;

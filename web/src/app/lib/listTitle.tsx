@@ -1,5 +1,5 @@
 // 列表那一栏工具栏上的标题（从 App.tsx 拆出来）：选着几条写「已选 N 条」，设置写在哪一页，知识库走进去的写一路怎么来的，
-// 提示词写三类和滚到哪一组，作者页是头像加名字，别的就是这一页的名字（plain）。
+// 提示词写四类和滚到哪一组，作者页是头像加名字，别的就是这一页的名字（plain）。
 import type { ReactNode } from 'react';
 import type { WindowShell } from '../../bridge';
 import type { Page } from '../../nav';

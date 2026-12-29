@@ -357,7 +357,7 @@ import Testing
         let hub = try #require(try agent.rows("SELECT id FROM items WHERE source = 'github'").first?[0].integer)
         #expect(try await Self.ask(agent, hub).status == 404)
         let categories = try WindowAPI.decoder.decode(PromptAPI.Reply.self, from: try await agent.get(PromptAPI.prompts).data).categories
-        #expect(PromptAPI.Kind.allCases.allSatisfy { kind in categories.last { $0.kind == kind }?.name == "其他" } && categories.count == 25)
+        #expect(PromptAPI.Kind.allCases.allSatisfy { kind in categories.last { $0.kind == kind }?.name == "其他" } && categories.count == 31)
         #expect(!FileManager.default.fileExists(atPath: agent.library.appending(path: "提示词").path))
     }
 }
