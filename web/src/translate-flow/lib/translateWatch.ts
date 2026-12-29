@@ -1,7 +1,7 @@
 // 正在翻、「翻译」那一行滚出去看不见了：工具栏上留一个小的进度（TranslateBadge），点了滑回那一行。
 // 那一行自己登记（useTranslateWatch）；同时有两处在翻（正文和文字稿）的，写后登记的那处。
 import { useEffect, useSyncExternalStore, type RefObject } from 'react';
-import { reducedMotion, scrollParent } from '../../parts';
+import { reducedMotion, scrollParent, watchSeen } from '../../parts';
 
 interface Away {
   percent: number;
@@ -37,11 +37,10 @@ export function useTranslateWatch(line: RefObject<HTMLElement | null>, percent: 
     const back = () => el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
     // 工具栏盖着的那一截不算看得见
     const covered = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
-    const watch = new IntersectionObserver(
-      ([seen]) => {
-        if (!seen) return;
+    const watch = watchSeen(
+      (now) => {
         // 整个没画出来（网页切到「原版」）的滑不过去，不留
-        const out = !seen.isIntersecting && el.getClientRects().length > 0;
+        const out = !now.isIntersecting && el.getClientRects().length > 0;
         set(who, out ? { percent: Number(el.dataset.percent ?? 0), back } : null);
       },
       { root: scroller, rootMargin: `-${covered}px 0px 0px 0px` },

@@ -4,7 +4,7 @@
 // 那一块晚一点才出来、或者换成新画的一份，都跟着看新的（MutationObserver）。
 // 内容里有停在顶上的一层（data-pinned，视频详情的播放区，第 33 张工单）时，那一行钻到它底下也算看不见了：这条线跟着播放区缩，跟着滚动量。
 import { useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode, type Ref } from 'react';
-import { Count } from '../../parts';
+import { Count, watchSeen } from '../../parts';
 
 export interface PaneProps {
   className: string;
@@ -60,9 +60,9 @@ export function Pane({ className, left, title, titleAfter, count, right, childre
       setPast(head.getBoundingClientRect().bottom < Math.max(pin.getBoundingClientRect().bottom, tb.getBoundingClientRect().bottom));
       return true;
     };
-    const watch = new IntersectionObserver(
-      ([seen]) => {
-        if (seen && !underPin()) setPast(!seen.isIntersecting && seen.boundingClientRect.top < (seen.rootBounds?.top ?? 0));
+    const watch = watchSeen(
+      (now) => {
+        if (!underPin()) setPast(!now.isIntersecting && now.boundingClientRect.top < (now.rootBounds?.top ?? 0));
       },
       { root: scroller, rootMargin: `-${covered}px 0px 0px 0px` },
     );

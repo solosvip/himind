@@ -73,3 +73,4 @@ export { tokenMs, tokenPx, tokenText } from './lib/cssToken';
 export { animate, celebrate, flyTo, reducedMotion } from './lib/motion';
 export { scrollParent } from './lib/scrollParent';
 export { useStuck } from './lib/useStuck';
+export { watchSeen } from './lib/watchSeen';
