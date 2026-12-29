@@ -229,5 +229,9 @@ ab eval "$P.kind('image'); $P.seek('深蓝毛衣')" >/dev/null
 expect "想单独找一张：搜得到" "$P.still() && $P.cells().map($P.idOf).join() === '479999' || $P.cells().map($P.idOf).join()"
 ab eval "$P.seek(''); $G.change([480000], (was) => was.filter((one) => one.id !== 480000))" >/dev/null
 expect "成品没有了：前几步回到图片那面墙上（防：两张图从此哪儿都找不到）" "$P.still() && $P.words() === '图片5 视频 前端 文字' && $P.cells().length === 5 || $P.words()"
+films_page "?prompts=0&steps=1"
+ab eval "$P.kind('image')" >/dev/null
+expect "图片全收在成套的里头：说去哪儿找（防：明明有两张，写着还没有图片提示词）" \
+  "$P.still() && $S.\$('.prompt-blank').textContent.startsWith('图片提示词都在成套的提示词中点开标有「共几步」的提示词') || $S.\$('.prompts-page').textContent"
 no_page_errors "视频提示词：一套"
 fi
