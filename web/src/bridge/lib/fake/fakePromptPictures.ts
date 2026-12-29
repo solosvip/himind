@@ -8,6 +8,7 @@ export interface FakeChoice {
   url: string;
   tile?: PictureTile;
   film?: true;
+  bare?: true;
   src: string;
   width: number;
   height: number;
@@ -45,7 +46,8 @@ function ownChoices({ id, media }: WirePrompt): FakeChoice[] {
     const next = media[n + 1], cover = one.role === 'video' && next?.role === 'cover' ? next : undefined;
     const { src = one.src, width = 0, height = 0 } = cover ?? one;
     if (!src || !['image', 'video'].includes(one.role) || one.sheet || one.url.endsWith('/sheet.jpg')) return [];
-    return [{ url: one.url, src, width, height, ...(one.role === 'video' && { film: true }), media: cover ? [one, cover] : [one] }];
+    const film = one.role === 'video' && { film: true as const, ...(!cover && { bare: true as const }) };
+    return [{ url: one.url, src, width, height, ...film, media: cover ? [one, cover] : [one] }];
   });
   if (own.length) owned.set(id, own);
   return own;

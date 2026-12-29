@@ -145,10 +145,10 @@ describe('外文的看中文（提示词第 08 张）', () => {
 });
 
 describe('更换图片（提示词第 13 张）', () => {
-  const [tile, whole, film] = samples.promptPictures.choices;
+  const [tile, whole, film, bare] = samples.promptPictures.choices, no = { tile: null, film: false, bare: false, current: false };
   test('读得懂后台写的：是整张、拼图上的哪一格、视频，现在用着哪张，几张没下载', () => {
     expect(parsePictures(samples.promptPictures)).toEqual({
-      choices: [{ ...tile, film: false, current: false }, { ...whole, tile: null, film: false, current: false }, { ...film, tile: null }], missing: 2,
+      choices: [{ ...no, ...tile }, { ...no, ...whole }, { ...no, ...film }, { ...no, ...bare }], missing: 2,
     });
     expect(parsePictures({ choices: [] })).toEqual({ choices: [], missing: 0 });
   });

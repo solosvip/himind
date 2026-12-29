@@ -16,8 +16,10 @@ export interface PictureChoice {
   /** 原网站的地址：换的时候照它说是哪张 */
   url: string;
   tile: PictureTile | null;
-  /** 是视频：src 是它的封面，没有封面的是视频自己 */
+  /** 是视频，src 是它的封面 */
   film: boolean;
+  /** 视频没有封面，src 是它自己 */
+  bare: boolean;
   src: string;
   /** 整张多大：一格从整张上裁出来画 */
   width: number;
@@ -45,7 +47,7 @@ function parseChoice(raw: unknown): PictureChoice | null {
   if (!isFields(raw)) return null;
   const { url, src, width, height } = raw, tile = raw.tile === undefined ? null : parseTile(raw.tile);
   if (typeof url !== 'string' || typeof src !== 'string' || !src || !size(width) || !size(height) || (raw.tile !== undefined && !tile)) return null;
-  return { url, tile, film: raw.film === true, src, width, height, current: raw.current === true };
+  return { url, tile, film: raw.film === true, bare: raw.bare === true, src, width, height, current: raw.current === true };
 }
 
 /** 有一张读不懂就整个算读不懂 */

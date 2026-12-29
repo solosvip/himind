@@ -3,7 +3,7 @@ import type { PictureChoice } from '../../bridge';
 import { cropOf, swapRows } from './swapRows';
 
 const choice = (url: string, width: number, height: number, over: Partial<PictureChoice> = {}): PictureChoice => ({
-  url, tile: null, film: false, src: `himind://files/item/1/${url}.webp`, width, height, current: false, ...over,
+  url, tile: null, film: false, bare: false, src: `himind://files/item/1/${url}.webp`, width, height, current: false, ...over,
 });
 /** 一张 across × down 的拼图：一格格，再是整张 */
 const sheet = (url: string, across: number, down: number, wide: number, high: number): PictureChoice[] => [

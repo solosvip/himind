@@ -3,7 +3,7 @@ import type { PictureChoice, Prompt, PromptMedium } from '../../bridge';
 import { choiceNames, markOf, swapName, swapNote } from './swapWords';
 
 const choice = (url: string, over: Partial<PictureChoice> = {}): PictureChoice => ({
-  url, tile: null, film: false, src: `himind://files/item/1/${url}.webp`, width: 900, height: 600, current: false, ...over,
+  url, tile: null, film: false, bare: false, src: `himind://files/item/1/${url}.webp`, width: 900, height: 600, current: false, ...over,
 });
 const tile = (n: number) => ({ x: n * 300, y: 0, width: 300, height: 600 });
 const medium = (role: PromptMedium['role']): PromptMedium => ({

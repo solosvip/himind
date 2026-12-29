@@ -319,6 +319,8 @@ public enum PromptAPI {
         public var tile: Tile?
         /// 是视频，src 是它的封面；图不写
         public var film: Bool?
+        /// 视频没有封面，src 是它自己：窗口画它开头那一帧
+        public var bare: Bool?
         /// 窗口从哪个地址读整张（ListImage），整张多大：一格从整张上裁出来画
         public var src: String
         public var width: Int
@@ -326,10 +328,11 @@ public enum PromptAPI {
         /// 墙上现在露着的就是它；别的不写
         public var current: Bool?
 
-        public init(url: String, tile: Tile? = nil, film: Bool? = nil, src: String, width: Int, height: Int, current: Bool? = nil) {
+        public init(url: String, tile: Tile? = nil, film: Bool? = nil, bare: Bool? = nil, src: String, width: Int, height: Int, current: Bool? = nil) {
             self.url = url
             self.tile = tile
             self.film = film
+            self.bare = bare
             self.src = src
             self.width = width
             self.height = height

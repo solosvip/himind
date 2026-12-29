@@ -45,9 +45,10 @@ import Testing
         let scene = try await Self.scene()
         defer { scene.stop() }
         let made = try await scene.list(), listed = try await Self.choices(scene.agent, made[1].id)
-        // 图压过一遍（WebP），切在哪差一两个点
-        let tiles = listed.choices.prefix(6).compactMap(\.tile), drawn = [12, 184].flatMap { y in [12, 264, 516].map { x in [x, y, 240, 160] } }
-        let near = zip(tiles, drawn).allSatisfy { tile, wanted in zip([tile.x, tile.y, tile.width, tile.height], wanted).allSatisfy { abs($0 - $1) <= 2 } }
+        // 图压过一遍（WebP），四条边各差一两个点
+        let tiles = listed.choices.prefix(6).compactMap(\.tile), drawn = [12, 184].flatMap { y in [12, 264, 516].map { x in [x, y, x + 240, y + 160] } }
+        let edges = tiles.map { [$0.x, $0.y, $0.x + $0.width, $0.y + $0.height] }
+        let near = zip(edges, drawn).allSatisfy { edge, wanted in zip(edge, wanted).allSatisfy { abs($0 - $1) <= 2 } }
         #expect(tiles.count == 6 && near && listed.choices.suffix(2).allSatisfy { $0.tile == nil } && listed.missing == nil, "\(tiles)")
         #expect(listed.choices.map(\.url) == Array(repeating: scene.sheet, count: 7) + [scene.single])
         #expect(listed.choices.map(\.current) == [nil, nil, true, nil, nil, nil, nil, nil], "绿的那条露着第三格")
@@ -106,33 +107,31 @@ import Testing
     }
 
     @Test("还空着的也能换上，撤了又空着；一条里放着几张的，挑里面的挪到最前、别的留着，不另拷一份") func fills() async throws {
-        // 没看过图：照模型说的放着，红的两张都是，绿的一张都没有
+        // 没看过图：照模型说的放着，红的两张都是，蓝的一张都没有
         let scene = try await Pictures.scene(FakeEyes(on: false))
         defer { scene.stop() }
-        scene.model.now(.init(Pictures.red, title: "红纸船", more: ["images": Model.numbers(1, 2)]))
+        scene.model.now(.init(Pictures.red, title: "红纸船", more: ["images": Model.numbers(1, 2)]), .init(Pictures.blue, title: "蓝灯笼"))
         try await G.gather(scene.agent, scene.item)
         await scene.settled()
         let whole = "拼图 \(Pictures.size)", single = "单张 240x160 红"
-        let before = try await scene.list()[0]
-        try #require(try await scene.shown() == [[whole, single]])
+        let made = try await scene.list(), before = made[0], bare = made[1]
+        try #require(try await scene.shown() == [[whole, single], []])
         let choices = try await Self.choices(scene.agent, before.id).choices
         let moved = try await Self.swap(scene.agent, before.id, choices[7])
-        #expect(try await scene.shown() == [[single, whole]])
+        #expect(try await scene.shown() == [[single, whole], []])
         let after = try await scene.list()[0]
         #expect(after.media.map(\.file) == before.media.reversed().map(\.file) && Self.tidy(scene.agent, after), "防：同一张又拷了一份")
         #expect(try await E.undo(scene.agent, moved).status == 200)
-        #expect(try await scene.list() == [before])
+        #expect(try await scene.list() == made)
         #expect(P.changed(try await Self.swap(scene.agent, before.id, choices[2])) == [before.id])
-        #expect(try await scene.shown() == [["拼图 240x160 绿", whole]], "挑里面没有的：原来那几张不留")
+        #expect(try await scene.shown() == [["拼图 240x160 绿", whole], []], "挑里面没有的：原来那几张不留")
 
-        try scene.agent.sql("DELETE FROM prompt_media")
-        let left = G.files(scene.agent, before)
-        #expect(try await Self.choices(scene.agent, before.id).choices.allSatisfy { $0.current == nil })
-        let filled = try await Self.swap(scene.agent, before.id, choices[7])
-        #expect(try await scene.shown() == [[single]])
+        #expect(try await Self.choices(scene.agent, bare.id).choices.allSatisfy { $0.current == nil })
+        let filled = try await Self.swap(scene.agent, bare.id, choices[7])
+        #expect(try await scene.shown()[1] == [single])
         #expect(try await E.undo(scene.agent, filled).status == 200)
-        #expect(try await scene.list()[0].media.isEmpty)
-        #expect(G.files(scene.agent, before) == left, "防：撤回去了，换上的那张还留在文件夹里")
+        let back = try await scene.list()[1]
+        #expect(back == bare && Self.tidy(scene.agent, back), "防：撤回去了，换上的那张还留在文件夹里：\(G.files(scene.agent, back))")
     }
 
     @Test("换过的是用户自己挑的：重新整理、重新配图都不动，这回没圈到它也留着，关了再开还是它；别的几条照旧") func keeps() async throws {
@@ -255,6 +254,7 @@ import Testing
         let listed = try await Self.choices(agent, was.id)
         #expect(listed.choices.map(\.url) == [film, lone, photo] && listed.missing == nil)
         #expect(listed.choices.map(\.film) == [true, true, nil] && listed.choices.map(\.current) == [true, nil, nil])
+        #expect(listed.choices.allSatisfy { $0.bare == nil })
         #expect(listed.choices.map { [$0.width, $0.height] } == [[640, 360], [360, 640], [300, 500]])
         let still = try await Self.choices(agent, made[1].id)
         #expect(still.choices.map(\.url) == [photo] && still.choices.map(\.current) == [true])
@@ -289,7 +289,7 @@ import Testing
         // 正文里的那张图没勾下载，另一段视频发布者删了
         #expect(listed.missing == 2 && listed.choices.map(\.url) == [WechatVideoFile.address("wxv_1001")])
         let film = try #require(listed.choices.first), file = try await P.file(agent, film.src)
-        #expect(film.film == true && film.current == true && [film.width, film.height] == [64, 48])
+        #expect(film.film == true && film.bare == true && film.current == true && [film.width, film.height] == [64, 48])
         #expect(file.http.statusCode == 200 && file.http.mimeType == "video/mp4")
     }
 }

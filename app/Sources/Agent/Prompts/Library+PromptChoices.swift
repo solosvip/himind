@@ -10,6 +10,8 @@ extension Library {
         /// 换上它要放哪几样；认它照头一样的地址
         let media: [PromptRecords.Medium]
         let film: Bool
+        /// 视频没有封面
+        let bare: Bool
         /// 拿哪个文件给用户看（视频是封面，没有封面的是它自己），窗口从哪读
         let file: URL
         let src: String
@@ -73,11 +75,12 @@ extension Library {
         for medium in try promptSource(item).text.media where medium.kind == .image || row.kind == .video {
             let media = medium.placed
             guard let first = media.first, known.insert(first.url).inserted else { continue }
-            guard let (file, src) = shown(medium.cover) ?? shown(medium.file) else {
+            let cover = shown(medium.cover)
+            guard let (file, src) = cover ?? shown(medium.file) else {
                 missing += 1
                 continue
             }
-            shots.append(.init(media: media, film: medium.kind == .video, file: file, src: src))
+            shots.append(.init(media: media, film: medium.kind == .video, bare: medium.kind == .video && cover == nil, file: file, src: src))
         }
         return (row.kind, shots, missing)
     }
@@ -99,8 +102,8 @@ extension Library {
         }
         let tiles = shot.film ? [] : await tiles(shot.file)
         return (tiles.map(Optional.some) + [nil]).map { tile in
-            .init(url: shot.url, tile: tile.map(PromptAPI.Tile.init), film: shot.film ? true : nil, src: shot.src, width: size.width, height: size.height,
-                  current: now?.url == shot.url && now?.tile == tile ? true : nil)
+            .init(url: shot.url, tile: tile.map(PromptAPI.Tile.init), film: shot.film ? true : nil, bare: shot.bare ? true : nil, src: shot.src,
+                  width: size.width, height: size.height, current: now?.url == shot.url && now?.tile == tile ? true : nil)
         }
     }
 

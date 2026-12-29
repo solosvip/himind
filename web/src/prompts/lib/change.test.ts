@@ -159,14 +159,14 @@ test('分了组的（二十条以上）放进一个分类，当场就去那一�
 test('换图：换上了不另说，撤得回来；连着点两张的，前一张换完、墙上也换好了才发后一张（防：后点的先换上，撤一回退到的不是上一张）', async () => {
   const { changes, one, sent, shell, no } = await ready(), { list } = shell.prompts;
   vi.spyOn(shell.prompts, 'list').mockImplementation((ids) => (sent.push(`list ${ids}`), list(ids)));
-  const put = (url: string) => changes.swap(one(1), { url, tile: null, film: false, src: url, width: 4, height: 3, current: false }, '更换图片');
+  const put = (url: string) => changes.swap(one(1), { url, tile: null, film: false, bare: false, src: url, width: 4, height: 3, current: false }, '更换图片');
   expect(await Promise.all([put('甲'), put('乙')])).toEqual([true, true]);
   expect([sent, said(), undoCount()]).toEqual([['swap 1 甲', 'list 1', 'swap 1 乙', 'list 1'], [], 2]);
   // 换成了和原来一样的：没有可撤的
   vi.spyOn(shell.prompts, 'swap').mockResolvedValueOnce({ ok: true, value: { value: [], undo: null } });
   expect([await put('乙'), undoCount()]).toEqual([true, 2]);
   await undoLatest(shell);
-  expect([sent.includes('undo 2'), said()]).toEqual([true, ['已撤销：更换图片「第 1 条」']]);
+  expect([sent.includes('undo 2'), undoCount()]).toEqual([true, 1]);
   no.set('swap', '原收藏中没有这张图，或者还没有下载');
   expect([await put('丙'), undoCount(), said().at(-1)]).toEqual([false, 1, '更换图片失败：原收藏中没有这张图，或者还没有下载']);
   // 前一张没换成，不挡着后面的

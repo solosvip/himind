@@ -279,7 +279,14 @@ expect "视频那一类：图和视频都能换，哪张是视频写着" \
   "$P.ringed() === '第 1 段视频' && $P.choices().filter((one) => one.textContent === '视频').length === 2 && $P.swapSays() === '另有 2 个文件未下载' \
     || JSON.stringify([$P.ringed(), $P.swapSays()])"
 ab press Escape >/dev/null
-ab eval "$G.change([$it], (was) => was.map(({ item, ...one }) => (one.id === $it ? one : { item, ...one })))" >/dev/null
+ab eval "$S.sampleClip().then((src) => { $G.pictures = () => ({ choices: [{ url: 'https://example.com/bare.mp4', film: true, bare: true, src, \
+  width: 320, height: 180, media: [{ role: 'video', url: 'https://example.com/bare.mp4', src }] }] }); $P.rightOn($it); return true; })" >/dev/null
+pick 更换视频
+expect "视频没有封面：格子里画它自己开头那一帧（防：只读到头就停，在 himind 的窗口里是一格空白）" \
+  "(() => { const film = $P.choices()[0]?.querySelector('video'); return film?.readyState > 1 && film.currentTime === 0.1 \
+    || JSON.stringify([film?.readyState, film?.currentTime]); })()"
+ab press Escape >/dev/null
+ab eval "$G.pictures = window.__pictures; $G.change([$it], (was) => was.map(({ item, ...one }) => (one.id === $it ? one : { item, ...one })))" >/dev/null
 expect "原收藏没有了（检查自己的准备）" "$P.still() && !$P.swapping() && $P.one($it).item === undefined"
 ab eval "$P.rightOn($it)" >/dev/null
 expect "原收藏彻底删了的：这一项点不了，写着为什么" \

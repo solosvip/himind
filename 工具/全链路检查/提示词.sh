@@ -116,8 +116,8 @@ ev "window.__whole = $prompt_drawn.src; true" >/dev/null
 prompt_pick 更换图片
 expect "能换的都列出来，图也画得出来：拼图切开的四格、整张，现在用着的整张圈着（防：外框没放行这条路，或者图的地址窗口读不了）" \
   "$prompt_swaps.length === 5 && $prompt_swaps.every((one) => one.querySelector('img')?.naturalWidth > 0) \
-    && $prompt_swaps[4].getAttribute('aria-pressed') === 'true' || document.querySelector('.swap-panel')?.innerText + $prompt_swaps.length"
-ev "$prompt_swaps[1].click(); true" >/dev/null
+    && ${prompt_swaps}[4].getAttribute('aria-pressed') === 'true' || document.querySelector('.swap-panel')?.innerText + $prompt_swaps.length"
+ev "${prompt_swaps}[1].click(); true" >/dev/null
 expect "点第二格：小面板收了，墙上只画那一格（防：后台说换好了，墙上还是整张拼图）" "(() => { const img = $prompt_drawn; \
 return !document.querySelector('.swap-panel') && img?.src !== window.__whole && img.complete && img.naturalWidth > 200 && img.naturalWidth < 300 \
 || JSON.stringify([img?.src, img?.naturalWidth]); })()"

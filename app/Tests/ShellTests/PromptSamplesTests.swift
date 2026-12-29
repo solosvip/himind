@@ -85,8 +85,10 @@ extension WindowMessageSamplesTests {
         let tile = API.Tile(x: 12, y: 8, width: 580, height: 440)
         let film = API.Choice(url: "https://video.twimg.com/ext_tw_video/1/vid/1280x720/a.mp4", film: true, src: "himind://files/item/8/4.webp?v=d4e5f6a7b8c9",
                               width: 1280, height: 720, current: true)
+        let bare = API.Choice(url: "https://video.twimg.com/ext_tw_video/2/vid/640x480/b.mp4", film: true, bare: true,
+                              src: "himind://files/item/8/6.mp4?v=e5f6a7b8c9d0", width: 640, height: 480)
         let pictures = API.Pictures(choices: [.init(url: sheet, tile: tile, src: drawn, width: 1200, height: 900),
-                                              .init(url: sheet, src: drawn, width: 1200, height: 900), film], missing: 2)
+                                              .init(url: sheet, src: drawn, width: 1200, height: 900), film, bare], missing: 2)
         #expect(try written(pictures) == json(sample("promptPictures")))
         let asked = BridgeMessage.parse(try sample("webToShell", "requestPromptPictures"))
         #expect(asked == .request(id: 1036, method: "GET", path: API.pictures + "?id=5", body: nil))

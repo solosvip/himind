@@ -108,14 +108,16 @@ function Choices({ choices, room, onPick, close }: Pick<SwapPanelProps, 'onPick'
   );
 }
 
-/** 从整张上裁出这一格。视频没有封面的，画它自己开头那一帧 */
+/** 从整张上裁出这一格。视频没有封面的，画它自己开头那一帧：只读到头、不跳一下，苹果的内核什么都不画 */
 function Face({ choice, wide, high }: { choice: PictureChoice; wide: number; high: number }) {
-  const { src } = choice, { x, y, width, height } = cropOf(choice, wide, high);
+  const { src, bare } = choice, { x, y, width, height } = cropOf(choice, wide, high);
   // 指着时从露着的这一块正中放大
   const style = { left: -x, top: -y, width, height, transformOrigin: `${x + wide / 2}px ${y + high / 2}px` };
-  const bare = choice.film && /\.(mp4|m4v|mov|webm)$/i.test(src.split('?')[0]!);
-  if (bare) return <video src={`${src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} style={style} />;
-  return <Picture src={src} edge={false} style={style} />;
+  if (!bare) return <Picture src={src} edge={false} style={style} />;
+  return (
+    <video src={src} preload="metadata" muted playsInline tabIndex={-1} style={style}
+      onLoadedMetadata={({ currentTarget: video }) => void (video.currentTime = 0.1)} />
+  );
 }
 
 /** 面板连它外面的空都在窗口里：图那一块最宽、最高能到多少 */
