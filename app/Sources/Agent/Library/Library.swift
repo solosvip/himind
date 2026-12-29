@@ -66,6 +66,8 @@ actor Library {
     nonisolated let photoBell = Bell()
     /// 有等着整理提示词的收藏了，提示词等着的图、视频下好了
     nonisolated let promptBell = Bell()
+    /// 存下的推文有视频缺地址（XVideoFiller）
+    nonisolated let lostVideoBell = Bell()
     /// 模型设置改过了：「拆」和「沉淀」停住的队伍接上（Library+AIModels）
     nonisolated let splitBell = Bell()
     /// 知识库改过了、有一件拆完了、停下了：按一下，归进知识树那件活（Settler）醒过来去看有没有要归的、要写的
@@ -214,6 +216,7 @@ actor Library {
         let old = imported != nil || dated?.old == true
         if old { queueSemantic([id], later: [id: CoreDatabase.timestamp(saved)]) } else { queueSemantic([id]) }
         startCategories(for: capture.source.id)
+        noteLostVideos(id, capture.source)
         if capture.source == .github { shotBell.ring() }
         // 以前的收藏一大批进来，不自动判断该放哪个分类（规格「什么时候问」）
         if !old {

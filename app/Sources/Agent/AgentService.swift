@@ -239,7 +239,7 @@ struct AgentService: Sendable {
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
         AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, photoFiler: photoFiler, knowledgeFinder: knowledgeFinder, filer: filer,
                    categoryFinder: categoryFinder, introWriter: introWriter, shotFinder: shotFinder, extractor: extractor, settler: settler,
-                   promptGatherer: promptGatherer, promptMatcher: promptMatcher).listen(to: library)
+                   promptGatherer: promptGatherer, promptMatcher: promptMatcher, videoFiller: links.videos).listen(to: library)
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
         // 原版齐了：列表封面用截图的，照它重拍（网页这条线第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
@@ -419,6 +419,8 @@ struct AgentService: Sendable {
         Task { await knowledgeFinder.wake() }
         Task { await filer.wake() }
         Task { await photoFiler.wake() }
+        // 缺了地址的视频，自己去补（提示词第 17 张）
+        Task { await links.videos.wake() }
         Task { await extractor.resume() }
         Task { await settler.resume() }
         Task { await introWriter.wake() }
@@ -455,10 +457,11 @@ struct AgentService: Sendable {
         // 补记视频那一遍（以前存的收藏）跟着停：不然检查删了临时资料库，它还一条条接着试、每条报一回错
         oldVideos.cancel()
         oldCovers.cancel()
-        return Task { [inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
+        return Task { [links, inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
                 transcriber, semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
                 introWriter, promptGatherer, promptMatcher, promptTranslator, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
+            await links.videos.stop()
             await covers.stop()
             await inbox.stop()
             await bot.stop()

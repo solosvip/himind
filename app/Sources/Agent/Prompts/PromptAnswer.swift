@@ -13,8 +13,9 @@ struct PromptAnswer: Sendable, Equatable {
     var none: String?
     var troubles: [String] = []
 
-    /// 回的不是那个对象，整份不用
-    static func read(_ reply: String, of text: PromptText, in range: Range<Int>, categories: [PromptAsk.Category]) throws(Unfit) -> PromptAnswer {
+    /// made 是前面几块圈出来的。回的不是那个对象，整份不用
+    static func read(_ reply: String, of text: PromptText, in range: Range<Int>, categories: [PromptAsk.Category],
+                     made: [PromptFinding] = []) throws(Unfit) -> PromptAnswer {
         let said = try IntroAnswer.object(in: reply)
         guard let list = said["prompts"].array else { throw Unfit(why: "没有 prompts 这一项") }
         var answer = PromptAnswer(), heads: [Int: PromptText.Spot] = [:]
@@ -32,10 +33,17 @@ struct PromptAnswer: Sendable, Equatable {
             }
             answer.troubles += check.troubles.map { name + $0 }
         }
-        // 它说的「前面第几条」换成那一条的头在哪：没圈准的、说成自己的不算
+        // 它说的「前面第几条」换成那一条的头在哪：没圈准的、说成自己的不算；不是画图的也不算，续集不把上一集收成前一步
+        let pictures = answer.found.filter { $0.kind == .image }.compactMap { $0.parts.first?.start }
+        let drawn = PromptAsk.drawn(made).map { $0.parts.first?.start }
+        func used(_ one: JSONValue) -> PromptText.Spot? {
+            guard let n = Check.number(one) else { return nil }
+            if one.string?.contains(PromptAsk.drawnMark) == true { return drawn.indices.contains(n - 1) ? drawn[n - 1] : nil }
+            return heads[n].flatMap { pictures.contains($0) ? $0 : nil }
+        }
         for (index, one) in list.enumerated() {
             guard let head = heads[index + 1], let at = answer.found.firstIndex(where: { $0.parts.first?.start == head }) else { continue }
-            let uses = (one["uses"].array ?? []).compactMap(Check.number).compactMap { heads[$0] }.filter { $0 != head }
+            let uses = (one["uses"].array ?? []).compactMap(used).filter { $0 != head }
             if !uses.isEmpty { answer.found[at].uses = uses }
         }
         if list.isEmpty { answer.none = Check.words(said["none"]) }

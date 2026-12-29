@@ -14,6 +14,7 @@ struct AgentBells {
     let settler: Settler
     let promptGatherer: PromptGatherer
     let promptMatcher: PromptMatcher
+    let videoFiller: XVideoFiller
 
     func listen(to library: Library) {
         // 视频下好了、选了马上转：资料库排上以后叫它接着转；新存的排进语义索引，叫它接着算
@@ -44,6 +45,7 @@ struct AgentBells {
                 await promptGatherer?.carryOn()
             }
         }
+        library.lostVideoBell.listen { [weak videoFiller] in Task { await videoFiller?.wake() } }
         library.settleBell.listen { [weak settler] in Task { await settler?.wake() } }
     }
 }

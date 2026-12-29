@@ -8,6 +8,13 @@ struct XLinkCollector: Sendable {
     let downloads: Downloads
     let client: XLinkClient
     let waiting: WaitingLinks
+    /// 已经存着的推文里，缺了地址的视频补上
+    let videos: XVideoFiller
+
+    init(library: Library, downloads: Downloads, client: XLinkClient, waiting: WaitingLinks) {
+        (self.library, self.downloads, self.client, self.waiting) = (library, downloads, client, waiting)
+        videos = XVideoFiller(library: library, downloads: downloads, client: client)
+    }
 
     enum Outcome: Equatable, Sendable {
         /// 存下了，或者早就存过（插件那边的说法）

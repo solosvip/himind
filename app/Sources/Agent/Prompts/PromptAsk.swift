@@ -16,6 +16,8 @@ enum PromptAsk {
         static let block = 16_000, overlap = 2_000
         /// 后面几回，把最前面几行也给它看：成品的图、视频和用的什么模型常常写在那儿
         static let opening = 500
+        /// 前面圈出来的画图的，最多提几条
+        static let drawn = 40
     }
 
     struct Category: Sendable, Equatable {
@@ -27,8 +29,13 @@ enum PromptAsk {
     /// 都放不下的归这一个，每一类都有
     static let rest = "其他"
 
-    /// range 是这一回给它看的那一块；complaints 是上一回哪几处不对
-    static func messages(_ text: PromptText, _ range: Range<Int>, head: String, categories: [Category], complaints: [String]? = nil) -> [AIClient.Message] {
+    /// 前面几块圈出来的画图的：后面一块里的可能要用它们画的图（uses）。号照这份的先后，写「前1」
+    static func drawn(_ made: [PromptFinding]) -> [PromptFinding] { made.filter { $0.kind == .image }.suffix(Limits.drawn) }
+    static let drawnMark = "前"
+
+    /// range 是这一回给它看的那一块；made 是前面几块圈出来的；complaints 是上一回哪几处不对
+    static func messages(_ text: PromptText, _ range: Range<Int>, head: String, categories: [Category], made: [PromptFinding] = [],
+                         complaints: [String]? = nil) -> [AIClient.Message] {
         let earlier = range.lowerBound > 0, later = range.upperBound < text.rows.count
         let place = switch (earlier, later) {
         case (false, false): ""
@@ -37,9 +44,14 @@ enum PromptAsk {
         case (true, false): "（接着上一块，这是最后一块）"
         }
         let opening = earlier ? "\n\n# 最前面几行（前面问过了，只给你看它在说什么，不用圈）\n\(text.opening(before: range.lowerBound, characters: Limits.opening))" : ""
+        let drawn = drawn(made).enumerated().map { index, one in
+            "\(drawnMark)\(index + 1)｜\(one.title)" + (one.images.isEmpty ? "" : "｜做出来的是" + one.images.map { "〔图 \($0)〕" }.joined())
+        }.joined(separator: "\n")
+        let before = drawn.isEmpty ? "" : "\n\n# 前面已经圈出来的画图提示词（不用再圈）\n"
+            + "这一块里哪条是拿它们画出来的图去用的，uses 里写它们的号，像 \"\(drawnMark)1\"；用的是这一回报的，照旧写数字。\n\(drawn)"
         var messages: [AIClient.Message] = [
             .init(role: "system", content: rules),
-            .init(role: "user", content: "\(head)\n\n# 分类\n\(table(categories))\(opening)\n\n# 原文\(place)\n\(text.shown(range))"),
+            .init(role: "user", content: "\(head)\n\n# 分类\n\(table(categories))\(opening)\(before)\n\n# 原文\(place)\n\(text.shown(range))"),
         ]
         if let complaints {
             let list = complaints.map { "- " + $0 }.joined(separator: "\n")
@@ -83,7 +95,8 @@ enum PromptAsk {
         - 单独拿去就能用的，算一条。十张图各有一段提示词，就是十条；一套模板换个主题写了几遍，也一遍算一条。
         - 一条提示词分在两条推文里发的，算一条，parts 里写两截。
         - 说好了在同一个对话里按先后一段段发给 AI 的，合成一条：从头圈到尾，中间写着哪份是哪份的字一起圈进去。
-        - 先拿几段提示词把图画出来，再把这些图喂给后面一条去用的，一段算一条，后面那条写 uses。先画首帧、再让它动起来的也是：画图一条，让它动的一条。
+        - 先拿几段提示词把图画出来，再把这些图喂给后面一条去用的，一段算一条，后面那条写 uses。先画首帧、再让它动起来的也是：画图一条，让它动的一条。\
+        作者常常不明说先后，只写着「设定图」「角色图」「Sheet」、两个模型的名字，或者「把图都带上」：图里画的就是后面那条里的角色、场景，就是这种。
         - 正文里有、图里又写了一遍的，只报正文那份。
         - 同一条给了两种文字的，算一条：parts 圈作者拿去用的那份，看不出是哪份就圈外文那份；另一份圈进 other。
 
@@ -96,7 +109,7 @@ enum PromptAsk {
 
         # 每条写什么
 
-        - kind：直接发给画图模型的写 image，直接发给做视频的模型的写 video。让 AI 写代码做出一样看得见的东西的写 web：网页、三维场景、小游戏、界面、动效。\
+        - kind：直接发给画图模型的写 image，直接发给做视频的模型的写 video。让 AI 写代码做出一样看得见的东西的写 web：网页、三维场景、小游戏、界面、动效；叫它把这样的东西反复打磨到更好的也是。\
         别的写 text：写东西、想事情，改代码、审代码、写测试，让干活的 AI 去出图、剪视频、抠像。
         - category：照抄分类表里这一类底下的一个名字；都不贴切写「\(rest)」。
         - title：中文，4～12 个字。画图、做视频的，说画面里是什么，像给一张照片起名：「雨夜的便利店」「纸船漂过台灯」。有几张图的，照第一张起。\
@@ -109,7 +122,8 @@ enum PromptAsk {
         - images、videos：照这条做出来的是哪几张图、哪几段视频，写〔〕里的号。几条共用一张图的，都写。\
         成品常常放在最前面，做它的提示词在后面，照样写。
         - references：作者拿来当参考、喂给 AI 的是哪几张图。
-        - uses：作者先用前面哪几条画出图、再拿来喂给这一条的，写那几条在 prompts 里排第几，从 1 数，照先后写。没有的、拿不准的写 []。
+        - uses：作者先用前面哪几条画出图、再拿来喂给这一条的，写那几条在 prompts 里排第几，从 1 数，照先后写。\
+        画图的和做视频的在同一篇里、角色或者场景对得上，就要写；各做各的才写 []。
         - refs：用这条时，自己要另外放几张图进去。不用放写 0，要放、没说几张写 -1。
         - slots：parts 圈的那份里明摆着留给人换的那几处，照抄原文，连括号一起：「[城市名]」「{产品}」「XXX」。\
         只是写得具体、没说要换的，不算；「@Image1」「<<<image_1>>>」这种说用哪张参考图的，也不算。

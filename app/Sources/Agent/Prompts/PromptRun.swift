@@ -35,7 +35,7 @@ struct PromptRun: Sendable {
         var stuck = 0
         while let start = progress.next {
             let range = text.block(from: start, limit: progress.limit)
-            switch await ask(asker, range) {
+            switch await ask(asker, range, made: progress.found) {
             case .answer(let answer): progress.take(answer, range, of: text)
             case .unfit(let why): return .unfit(why)
             case .failed(let failure) where failure.reach == .shorter && range.count > 1 && progress.scale > Progress.scales.lowerBound:
@@ -60,17 +60,17 @@ struct PromptRun: Sendable {
         case failed(AIClient.Failure)
     }
 
-    private func ask(_ asker: any AIAsker, _ range: Range<Int>) async -> Block {
+    private func ask(_ asker: any AIAsker, _ range: Range<Int>, made: [PromptFinding]) async -> Block {
         var best: PromptAnswer?, complaints: [String]?
         for _ in 1...2 {
-            switch await asker.askLong(PromptAsk.messages(text, range, head: head, categories: categories, complaints: complaints)) {
+            switch await asker.askLong(PromptAsk.messages(text, range, head: head, categories: categories, made: made, complaints: complaints)) {
             case .failure(let failure):
                 // 头一回已经都圈准了、只差别的几样：不等它再通
                 if let best, best.missed == 0 { return .answer(best) }
                 return .failed(failure)
             case .success(let reply):
                 do {
-                    let answer = try PromptAnswer.read(reply.text, of: text, in: range, categories: categories)
+                    let answer = try PromptAnswer.read(reply.text, of: text, in: range, categories: categories, made: made)
                     let whole = best.map(answer.filled) ?? answer
                     if answer.troubles.isEmpty { return .answer(whole) }
                     (best, complaints) = (whole, answer.troubles)
