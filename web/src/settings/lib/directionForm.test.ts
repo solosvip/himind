@@ -6,6 +6,7 @@ const words = [{ name: '用途', items: ['出图', '做视频'] }];
 const stored: Direction = {
   id: 'd0000000002', name: '提示词', icon: 'sparkles', when: '给了一段能拿去用的话', use: 'copy', group: '用途', on: true, preset: true,
   settles: false, builtin: true, edited: null, version: 'a1', body: '原样抄下来。\n', whenNot: null, blanks: null, entries: 3, outdated: 0, ideas: null,
+  onTree: false, label: null,
 };
 const before = formOf(stored, words);
 

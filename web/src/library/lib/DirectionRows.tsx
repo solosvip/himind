@@ -1,4 +1,5 @@
 // 左栏下半那一组「知识库」：拆解方向一个一行（开着的，和关了但拆出过东西的），右边是拆出了几个（选题只数没写的）。点一下看它的列表。
+// 拆出来的都长在知识树上的那一样（自带的「知识点」）不列：树上每一句的依据里、那条收藏的详情里看得到。
 import type { Direction, WindowShell } from '../../bridge';
 import { directionIcon } from '../../icons';
 import { useDirections, useEntryDirection } from '../../knowledge';
@@ -12,7 +13,7 @@ export function useDirectionAt(shell: WindowShell, page: Page): string | undefin
   return kind === 'list' ? id : ofEntry;
 }
 
-export const listed = (directions: readonly Direction[]) => directions.filter((one) => one.on || one.entries > 0);
+const listed = (directions: readonly Direction[]) => directions.filter((one) => !one.onTree && (one.on || one.entries > 0));
 
 /** at：现在在哪个方向上 */
 export function DirectionRows({ shell, at }: { shell: WindowShell; at: string | undefined }) {

@@ -3,7 +3,7 @@ import { firstWords, type FirstFacts } from './firstSteps';
 
 /** 模型都选好了、收过东西、还没拆过 */
 const READY: FirstFacts = {
-  saved: 230, split: 'OpenRouter', settle: 'Claude Code', looksUp: true, direction: '知识点',
+  saved: 230, split: 'OpenRouter', settle: 'Claude Code', looksUp: true, direction: '长到知识树',
   entries: 0, fitting: 0, waiting: 0, trunks: [], splitting: 0, settling: 0, paused: null, failed: 0,
 };
 const nextOf = (facts: Partial<FirstFacts>) => {
@@ -32,7 +32,7 @@ describe('知识树还空着时那一页写什么', () => {
 
   it('没成的、拆出来的都不归入知识树的，说清楚该怎么办（防：拆了好几条，树一直空着，不知道为什么）', () => {
     expect(nextOf({ failed: 2, entries: 1 })).toEqual([1, '2 条收藏处理失败', '查看进度', 'progress']);
-    expect(nextOf({ entries: 4 })).toEqual([1, '拆解时选中「知识点」，才会归入知识树', '前往收藏', 'items']);
+    expect(nextOf({ entries: 4 })).toEqual([1, '拆解时选中「长到知识树」，才会归入知识树', '前往收藏', 'items']);
     // 归上去过、又全撤回了的
     expect(nextOf({ entries: 4, fitting: 1 })[1]).toBe('在任意一条收藏下方点「存到知识库」');
     expect(nextOf({ direction: null })).toEqual([1, '没有开启会归入知识树的拆解方向', '前往设置', 'directions']);

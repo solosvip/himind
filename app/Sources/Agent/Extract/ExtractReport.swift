@@ -5,6 +5,8 @@ struct ExtractReport: Codable, Equatable, Sendable {
     struct Made: Codable, Equatable, Sendable {
         var direction: String
         var entries: Int
+        /// 拆出来的都长在树上的那个方向收下了几句：几份说明不了拆出了多少。0.4.850 以前拆的没记
+        var says: Int?
     }
 
     struct Nothing: Codable, Equatable, Sendable {

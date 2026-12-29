@@ -1,11 +1,13 @@
 // 假外框的知识库树：照后台回的样子编一棵够大的树（四个主干、几十个主题），题目全是编的日常小事。
 import { KNOWLEDGE_BRANCH_PATH, KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_ORIGINAL_PATH, KNOWLEDGE_TOPIC_PATH, KNOWLEDGE_TREE_PATH } from '../knowledge/api';
 import type { WireItem } from '../protocol';
+import { sayIn, straySays } from './fakeGrown';
 import { answerChange, heldTopic } from './fakeKnowledgeChange';
 import { LATELY, placeId } from './fakeKnowledgeNames';
 import { FAKE_KINDS, shapeOf, type Below, type FakeKind } from './fakeKnowledgeShapes';
 import { fakeTopicPage, wholeAsked } from './fakeKnowledgeTopic';
 import { answerLibrary } from './fakeLibrary';
+import { directionRef, DIRECTIONS } from './fakeLibraryWords';
 import { fakeOriginal, type OpenTopic } from './fakeOriginals';
 import { fakeRecords } from './fakeRecords';
 
@@ -250,9 +252,12 @@ const asked = (items: readonly WireItem[]) => opened ?? (wholeAsked() ? (fakeTop
 export function grownBefore(key: string, items: readonly WireItem[]) {
   const topic = asked(items), whole = topic && fakeOriginal(key, topic);
   if (!whole) return null;
-  const { id, name } = topic, claims = whole.notes.filter((note) => note.topic.id === id).length;
-  const entries = whole.entries.map((one) => ({ id: one.id, title: one.title, direction: { id: 'd0000000001', name: '知识点', icon: 'quote' } }));
-  return { verdict: whole.entries[0]!.verdict, entries, topics: [{ id, name, path: [], claims }] };
+  // 一句一句照依据里的来：号是条目里那一句的，点了在主题页上找得到它
+  const own = topic.claims.flatMap((claim) =>
+    claim.supports.filter((one) => one.item === key).map((one) => sayIn(topic.id, one.claim, claim.text, one.fault ?? claim.mark)));
+  const says = [...own, ...straySays()], { id, name } = topic;
+  const entries = whole.entries.map((one) => ({ id: one.id, title: one.title, direction: directionRef(DIRECTIONS['on_tree' in one ? 0 : 1]!) }));
+  return { verdict: whole.entries[0]!.verdict, entries, topics: [{ id, name, path: [], claims: own.length }], says };
 }
 
 /** 不是知识库的路回 null（在知识库里找在 fakeFind.ts） */

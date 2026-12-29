@@ -5,7 +5,8 @@
       "direction": {
         "id": "d0000000001",
         "name": "知识点",
-        "icon": "quote"
+        "icon": "quote",
+        "on_tree": true
       },
       "total": 6,
       "offset": 0,

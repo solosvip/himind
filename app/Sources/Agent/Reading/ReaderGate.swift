@@ -78,6 +78,7 @@ struct ReaderGate: Sendable {
         guard !entries.contains(whole.id), !items.contains(whole.item.key) else { throw Self.missingEntry }
         var entry = whole
         entry.first.topics.removeAll { hidden.contains($0.id) }
+        for index in entry.claims.indices where entry.claims[index].topic.map({ hidden.contains($0.id) }) == true { entry.rest.claims[index].first.topic = nil }
         return entry
     }
 

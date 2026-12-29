@@ -5,7 +5,9 @@ import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_DIRECTIONS_PATH, KNOWLEDGE_ENTRIES_PAT
 import type { IdeaState } from '../knowledge/entry';
 import { dueText, ideaAt, inOrder, markedIdea, type FakeIdea } from './fakeIdeas';
 import { topicNamed } from './fakeKnowledgeNames';
-import { AUTHORS, CLAIMS, DIRECTIONS, GROUPS, LINES, LONG_QUOTE, PROMPTS, TITLES, TOPICS, type FakeUse } from './fakeLibraryWords';
+import {
+  AUTHORS, CLAIMS, directionRef as ref, DIRECTIONS, GROUPS, LINES, LONG_QUOTE, PROMPTS, TITLES, TOPICS, type FakeDirection as Direction, type FakeUse,
+} from './fakeLibraryWords';
 import { picture } from './pictures';
 
 const NOW = Date.parse('2026-12-23T09:00:00Z');
@@ -14,17 +16,15 @@ const KINDS = ['做法', '事实', '数据', '观点'] as const;
 /** 提示词配图的几种长宽 */
 const SHAPES = [[720, 1280], [1280, 720], [1000, 1000], [960, 1200], [1280, 854]] as const;
 
-type Direction = (typeof DIRECTIONS)[number];
 
 const asked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbentries');
 export const countOf = (use: FakeUse, many = asked()) => (many === null ? USUAL[use] : Math.max(0, Number(many) || 0));
 const pick = <T,>(list: readonly T[], n: number): T => list[n % list.length]!;
-const ref = ({ id, name, icon }: Direction) => ({ id, name, icon });
 const idOf = (d: Direction, i: number) => `e${d.id.slice(-1)}${String(i).padStart(9, '0')}`;
 const pad = (n: number) => String(n).padStart(10, '0');
 /** 一个方向的第 i 条叫什么：别的几份编的数据提到条目，都拿这里真有的（点得开） */
 export const entryAt = (d: Direction, i: number) => ({ id: idOf(d, i), title: pick(TITLES[d.use], i) });
-export const lookEntry = (i: number) => entryAt(DIRECTIONS[0], i);
+export const lookEntry = (i: number) => entryAt(DIRECTIONS[0]!, i);
 const at = (i: number) => new Date(NOW - i * 37 * 60000).toISOString().replace('.000', '');
 
 /** 纯白的一张、很花的一张：看白线和勾选在上面看不看得清 */
@@ -95,6 +95,9 @@ function claimsOf(d: Direction, i: number) {
 }
 
 const topicAt = (t: number) => topicNamed(TOPICS[t]!);
+/** 第 i 条知识点长进了哪几个主题 */
+export const topicsOf = (d: Direction, i: number) =>
+  [...new Map(claimsOf(d, i).flatMap((one) => (one.topic ? [[one.topic.id, one.topic]] : []))).values()];
 
 /** 这扇窗口里用户改过的：标星、改字、选题写没写过、移出知识库 */
 interface Mine {
@@ -104,6 +107,8 @@ interface Mine {
   removed?: boolean;
 }
 const changes = new Map<string, Mine>();
+/** 已经移出知识库的 */
+export const isRemoved = (id: string) => !!changes.get(id)?.removed;
 /** 每一回改的是哪一条、改之前是什么样：撤销换回去 */
 const turns = new Map<string, { id: string; was: Mine }>();
 
@@ -165,7 +170,7 @@ function row(d: Direction, i: number, items: readonly WireItem[]) {
     edited: !!mine?.edited,
     starred: mine?.starred ?? i % 9 === 4,
     outdated: i % 23 === 7,
-    topics: claims ? [...new Map(claims.flatMap((one) => (one.topic ? [[one.topic.id, one.topic]] : []))).values()] : linked,
+    topics: claims ? topicsOf(d, i) : linked,
     ...(claims ? { claims } : {}),
     ...(d.use === 'pick' ? { idea: ideaNow(i) } : {}),
     ...mine?.edited,
@@ -243,8 +248,8 @@ function change(body: string | undefined, changed?: () => void): { status: numbe
   const turn = `r7${String(turns.size + 1).padStart(9, '0')}`;
   turns.set(turn, { id, was: mine });
   changes.set(id, next);
-  // 选题那三个数也变了：和后台一样说一声
-  if (back || want.op === 'status') changed?.();
+  // 选题那三个数、那条收藏拆出了什么也变了：和后台一样说一声
+  if (back || want.op === 'status' || want.op === 'remove') changed?.();
   return { status: 200, body: { turn, topics: [] } };
 }
 
@@ -292,7 +297,8 @@ export function answerLibrary(
   if (path === KNOWLEDGE_DIRECTIONS_PATH) {
     const directions = DIRECTIONS.map((d) => ({
       ...ref(d), when: '', use: d.use, ...('group' in d ? { group: d.group } : {}), on: true, preset: true, settles: d.settles, builtin: !('own' in d),
-      version: 'a1b2c3d4e5f6', body: '', entries: countOf(d.use), outdated: 0, ...(d.use === 'pick' ? { ideas: ideaCounts() } : {}),
+      ...('onTree' in d ? { label: d.label } : {}), version: 'a1b2c3d4e5f6', body: '', entries: countOf(d.use), outdated: 0,
+      ...(d.use === 'pick' ? { ideas: ideaCounts() } : {}),
     }));
     return { status: 200, body: { directions, words: [] } };
   }

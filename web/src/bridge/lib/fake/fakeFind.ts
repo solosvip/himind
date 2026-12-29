@@ -6,8 +6,8 @@ import { KNOWLEDGE_FIND_PATH } from '../knowledge/api';
 import { everyTopic, type EveryTopic } from './fakeKnowledge';
 import { topicNamed } from './fakeKnowledgeNames';
 import { SAID } from './fakeKnowledgeTopic';
-import { entryAt } from './fakeLibrary';
-import { DIRECTIONS, LINES, TITLES } from './fakeLibraryWords';
+import { entryAt, topicsOf } from './fakeLibrary';
+import { directionRef, DIRECTIONS, LINES, TITLES } from './fakeLibraryWords';
 import { pause } from './pace';
 
 /** 主题页里那八句（fakeKnowledgeTopic.ts），这里各归一个主题 */
@@ -20,9 +20,11 @@ const ENTRIES = 10;
 const kindAsked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbfind');
 let failed = false;
 
+/** 知识点里拆出的话一句都没长上树的那一份 */
+const OFF_TREE = 16;
 const entries = DIRECTIONS.flatMap((d) =>
-  TITLES[d.use].map((_, i) => ({
-    ...entryAt(d, i), summary: LINES[i % LINES.length]!, direction: { id: d.id, name: d.name, icon: d.icon }, topics: [],
+  [...TITLES[d.use].keys(), ...(d.use === 'look' ? [OFF_TREE] : [])].map((i) => ({
+    ...entryAt(d, i), summary: LINES[i % LINES.length]!, direction: directionRef(d), topics: d.use === 'look' ? topicsOf(d, i) : [],
   })),
 );
 const claims = SAID.map(({ id, text, mark }, i) => ({ id, text, mark, topic: topicNamed(ABOUT[i]!) }));

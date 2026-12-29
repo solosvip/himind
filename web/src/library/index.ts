@@ -6,8 +6,9 @@ export { EntryTools } from './lib/EntryTools';
 export { DirectionRows, useDirectionAt } from './lib/DirectionRows';
 export { useIdeaState } from './lib/filter';
 export { markSource, useSourceMarks } from './lib/sourceMark';
+export { removeEntries } from './lib/removeEntries';
 export { stepEntry } from './lib/step';
 // 知识库别的页也用：没要到时那一屏；滚动区和提问框，一条收藏是谁、哪天（待归类、最近更新）
 export { Failed } from './lib/Failed';
 export { Sheet } from './lib/Sheet';
-export { Source, reachable } from './lib/Source';
+export { firstQuote, reachable, Source } from './lib/Source';

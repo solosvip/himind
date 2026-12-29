@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { checkedOn, rankEntries, type Entry } from './heading';
 
-const entry = (id: string, verdict: string | null = null): Entry => ({ id, title: id, summary: '', verdict, why: null });
+const entry = (id: string, verdict: string | null = null): Entry => ({ id, title: id, summary: '', verdict, why: null, onTree: true });
 const note = (entry: string, topic: string, on: readonly string[] = []) =>
   ({ entry, topic: { id: topic, name: topic }, checked: on.map((day) => ({ on: day })) });
 const rank = (entries: Entry[], notes: ReturnType<typeof note>[], topic?: string) =>

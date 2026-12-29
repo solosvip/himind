@@ -1,8 +1,10 @@
 // 「管理」一个拆解方向（也是「新建方向」的窗口）：名称、适用内容、不适用、使用方式、默认选中、沉淀、说明、分组和词表、要用户填的几格；
 // 最下面能拿一条收藏试跑（DirectionTrial）。「保存」只发改过的几样；自带的能把说明恢复原样，自己建的能删。
 // 打开时照存着的填好，开着时别处改了也不盖掉正在改的。
+// 拆出来的都长在知识树上的那一样（自带的「知识点」）不列名称、使用方式、沉淀：它没有自己的一页，关了沉淀拆出来的就没处看。
 import { useState } from 'react';
 import type { Direction, Directions, WindowShell } from '../../bridge';
+import { labelOf } from '../../knowledge';
 import { askConfirm, Button, Select, Sheet, Switch, TextArea } from '../../parts';
 import { changesOf, formOf, missing, USE_OPTIONS, wordsOf, type DirectionForm } from './directionForm';
 import { DirectionTrial } from './DirectionTrial';
@@ -31,6 +33,7 @@ export function DirectionSheet({ open, direction, directions, shell, onClose, on
   };
   // 照现在存着的那一份看（恢复以后它马上变回没改过）
   const rewritten = !!directions.directions.find((one) => one.id === kept.id)?.edited;
+  const grows = !!direction?.onTree;
   const sharing = directions.directions.filter((one) => one.group === form.group && one.id !== kept.id).map((one) => `「${one.name}」`);
 
   const save = async () => {
@@ -108,7 +111,7 @@ export function DirectionSheet({ open, direction, directions, shell, onClose, on
       open={open}
       onClose={onClose}
       width="wide"
-      title={direction ? `管理「${direction.name}」` : '新建方向'}
+      title={direction ? `管理「${labelOf(direction)}」` : '新建方向'}
       foot={
         <>
           {direction && !direction.builtin && (
@@ -125,22 +128,26 @@ export function DirectionSheet({ open, direction, directions, shell, onClose, on
       }
     >
       <div className="set-form">
-        <FormField
-          label="名称"
-          name="name"
-          value={form.name}
-          placeholder="例如 读书笔记"
-          onChange={(name) => edit({ name })}
-          onEnter={enterTo(() => void save())}
-        />
+        {!grows && (
+          <FormField
+            label="名称"
+            name="name"
+            value={form.name}
+            placeholder="例如 读书笔记"
+            onChange={(name) => edit({ name })}
+            onEnter={enterTo(() => void save())}
+          />
+        )}
         {area('适用内容', 'when', 2, '适合按此方向拆解的收藏')}
         {area('不适用', 'whenNot', 2, '不适合此方向的收藏')}
-        <div className="set-form-row" data-field="use">
-          <span>使用方式</span>
-          <Select value={form.use} options={USE_OPTIONS} label="使用方式" onChange={(use) => edit({ use })} />
-        </div>
+        {!grows && (
+          <div className="set-form-row" data-field="use">
+            <span>使用方式</span>
+            <Select value={form.use} options={USE_OPTIONS} label="使用方式" onChange={(use) => edit({ use })} />
+          </div>
+        )}
         {flag('默认选中', 'preset', '打开「存到知识库」时默认选中')}
-        {flag('沉淀', 'settles', '将拆出的说法写入知识树')}
+        {!grows && flag('沉淀', 'settles', '将拆出的说法写入知识树')}
         {area('说明', 'body', 10, '供 AI 参照的拆解要求和产出内容')}
         {rewritten && (
           <div className="set-dir-under">

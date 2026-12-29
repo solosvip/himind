@@ -53,7 +53,7 @@ export const TABS: readonly [Tab, ...Tab[]] = [
     name: '知识库',
     icon: 'library',
     summary: '设置收藏按哪些方向拆解、存进知识库。',
-    keywords: '知识库 拆解 方向 知识点 写作方法 选题 工具 词表 试跑 沉淀 知识树',
+    keywords: '知识库 拆解 方向 说法 写作方法 选题 工具 词表 试跑 沉淀 长到知识树',
     group: '沉淀',
   },
   {

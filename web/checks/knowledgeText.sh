@@ -51,15 +51,16 @@ no_page_errors "知识库：主题页另外几种的字和线"
 fi
 
 # 五种分两串跑：一串三种、一串两种（一串别超过二十秒）
-if section 4 知识点、提示词、写作方法三张列表; then
-to_kb "" knowledgeTextHelpers.js
-to_page '[data-kb-row=d0000000001]' .kb-wv
-fits 知识点
+# 查阅那一种看用户自己建的「小窍门」（地址带 &kbown）：自带的「知识点」长在知识树上，没有自己的列表和条目页
+if section 4 小窍门、提示词、写作方法三张列表; then
+to_kb '&kbown' knowledgeTextHelpers.js
+to_page '[data-kb-row=d0000000006]' .kb-wv
+fits 小窍门
 to_page '[data-kb-row=d0000000002]' .kb-card
 fits 提示词
 to_page '[data-kb-row=d0000000003]' .kb-op
 fits 写作方法
-no_page_errors "知识库：知识点、提示词、写作方法三张列表的字和线"
+no_page_errors "知识库：小窍门、提示词、写作方法三张列表的字和线"
 fi
 
 if section 5 选题、工具两张列表; then
@@ -73,18 +74,18 @@ fits 工具
 no_page_errors "知识库：选题、工具两张列表的字和线"
 fi
 
-if section 6 知识点、提示词、写作方法的条目页; then
-to_kb "" knowledgeTextHelpers.js
-to_page '[data-kb-row=d0000000001]' .kb-wv
+if section 6 小窍门、提示词、写作方法的条目页; then
+to_kb '&kbown' knowledgeTextHelpers.js
+to_page '[data-kb-row=d0000000006]' .kb-wv
 to_page .kb-wv-src '.kb-en h1'
-fits 知识点的条目页
+fits 小窍门的条目页
 to_page '[data-kb-row=d0000000002]' .kb-card
 to_page .kb-open '.kb-en h1'
 fits 提示词的条目页
 to_page '[data-kb-row=d0000000003]' .kb-op
 to_page .kb-op-open '.kb-en h1'
 fits 写作方法的条目页
-no_page_errors "知识库：知识点、提示词、写作方法三种条目页的字和线"
+no_page_errors "知识库：小窍门、提示词、写作方法三种条目页的字和线"
 fi
 
 if section 7 选题、工具的条目页; then

@@ -1,13 +1,19 @@
 // 知识库的条目：拆解方向、一个方向下的列表、一个条目的页（后台那边是 KnowledgeEntryMessages.swift，
 // 样例 app/Tests/Samples/knowledge/ 的 directions、entries、entry）。
 import { item, kind, origin, quote, ref } from './parts';
-import { count, flag, list, maybe, oneOf, record, text, texts, time, type Read, type Reader } from './reader';
+import { count, flag, list, maybe, oneOf, record, text, texts, time, withDefault, type Read, type Reader } from './reader';
 
 /** 拆出来的主要拿来做什么：查、复制、读、挑、打开。列表照它排 */
 export const use = oneOf('look', 'copy', 'read', 'pick', 'open');
 export type EntryUse = Read<typeof use>;
 
-export const directionRef = record({ id: text, name: text, icon: text });
+export const directionRef = record({
+  id: text,
+  name: text,
+  icon: text,
+  /** 拆出来的都长在知识树上，没有自己的列表（自带的「知识点」） */
+  onTree: withDefault(flag, false),
+});
 export type DirectionRef = Read<typeof directionRef>;
 
 /** 选题写没写过：未写、已写、已过时。只由用户标，日子过了也不自动改 */
@@ -32,6 +38,10 @@ const direction = record({
   preset: flag,
   /** 里面的说法沉淀到知识树上 */
   settles: flag,
+  /** 拆出来的都长在知识树上，不单独列一页 */
+  onTree: withDefault(flag, false),
+  /** 窗口里的叫法，和 name 一样的不带（labelOf） */
+  label: maybe(text),
   builtin: flag,
   /** 自带的说明改过了 */
   edited: maybe(flag),
@@ -67,12 +77,12 @@ export const media = record({ kind: oneOf('image', 'video'), n: count, thumb: ma
 export type Media = Read<typeof media>;
 
 /** 一句说法到哪一步了：等着沉淀、长到树上了、在待归类、不沉淀 */
-const state = oneOf('pending', 'settled', 'waiting', 'skipped');
-const brief = { id: text, text, kind, from: maybe(origin), who: maybe(text), state, topic: maybe(ref) };
+export const saidState = oneOf('pending', 'settled', 'waiting', 'skipped');
+const brief = { id: text, text, kind, from: maybe(origin), who: maybe(text), state: saidState, topic: maybe(ref) };
 const saidBrief = record(brief);
 export type SaidBrief = Read<typeof saidBrief>;
 
-const settled = record({ claim: text, relation: oneOf('same', 'add', 'against') });
+const settled = record({ claim: text, relation: oneOf('same', 'adds', 'against') });
 export const said = record({ ...brief, quotes: list(quote), settled: maybe(settled), waiting: maybe(text), why: maybe(text) });
 export type Said = Read<typeof said>;
 

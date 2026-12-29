@@ -1,7 +1,7 @@
-// 从一句话走进主题，先点中哪一句（第 04 张知识库工单）
+// 从一句话走进主题、走进一条收藏的原文，先点中哪一句（第 04、23 张知识库工单）
 import { expect, test } from 'vitest';
 import type { Claim, Support } from '../../bridge';
-import { claimFrom } from './aim';
+import { aimDone, claimFrom, noteAimed, readOriginal } from './aim';
 
 const support = (entry: string, claim: string, removed = false) => ({ entry, claim, removed }) as unknown as Support;
 const claim = (id: string, ...supports: Support[]) => ({ id, supports }) as unknown as Claim;
@@ -30,4 +30,16 @@ test('那一句不在了、条目移出了知识库：不硬点一句（防：�
   const plan = page(['s1', 's2', 's3', 's4']);
   expect(claimFrom(plan, 's9')).toBeNull();
   expect(claimFrom(plan, 'e4')).toBeNull();
+});
+
+test('从树上一句的依据去看原文：先点中那一句的头一处；只管这一回，不是那条收藏的不算（防：翻到别的来源，也点着一处不相干的）', () => {
+  const notes = ['s1', 's2', 's2'].map((claim) => ({ claim }));
+  readOriginal('x/1', 'n1', 's2');
+  expect(noteAimed('x/2', notes)).toBeNull();
+  expect(noteAimed('x/1', [])).toBeNull();
+  expect(noteAimed('x/1', notes)).toBe(1);
+  aimDone();
+  expect(noteAimed('x/1', notes)).toBeNull();
+  readOriginal('x/1', 'n1');
+  expect(noteAimed('x/1', notes)).toBeNull();
 });

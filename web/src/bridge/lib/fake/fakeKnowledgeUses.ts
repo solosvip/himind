@@ -1,7 +1,7 @@
 // 假外框主题页的「相关资源」：条目都是假条目列表里真有的（点得开），字另编，长的短的都有。
 // 页面地址带 ?kbuses=none 一个都没有；?kbuses=one 只有一样工具。
 import { entryAt } from './fakeLibrary';
-import { DIRECTIONS } from './fakeLibraryWords';
+import { directionRef, DIRECTIONS } from './fakeLibraryWords';
 
 const SHORT = '〔做成什么样〕，只要〔多久〕。\n〔一张表：一行一种情况〕\n今天就先〔一个动作〕。';
 const LONG = [
@@ -59,6 +59,6 @@ export function usesOf() {
     const rows = scripts
       .slice(0, asked === 'one' ? 1 : undefined)
       .map(({ nth, summary, take }) => ({ ...entryAt(direction, nth), summary, ...(take ? { take } : {}) }));
-    return { direction: { id: direction.id, name: direction.name, icon: direction.icon }, use, rows };
+    return { direction: directionRef(direction), use, rows };
   });
 }

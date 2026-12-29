@@ -6,6 +6,7 @@ import { kbPage, navBack, navReplace } from '../../nav';
 import { CapButton, Capsule, openMenu, showToast } from '../../parts';
 import { useKeyText } from '../../shortcuts';
 import { setEditing } from './editing';
+import { removeEntries } from './removeEntries';
 
 export const turnTo = (id: string) => navReplace(kbPage(['entry', id]));
 
@@ -15,13 +16,7 @@ export const canResplit = (entry: Entry, direction: Direction | undefined) => en
 /** 重新拆解要开的小窗归上层：这里只说是哪条收藏、哪个方向 */
 export type Resplit = (item: SourceItem, direction: string) => void;
 
-async function remove(shell: WindowShell, entry: Entry): Promise<void> {
-  const done = await changeKnowledge(shell, { op: 'remove', id: entry.id });
-  if (!done.ok) return void showToast(`无法移出知识库：${done.message}`, { icon: 'alert' });
-  navBack();
-  const undo = () => void changeKnowledge(shell, { op: 'undo', turn: done.value.turn });
-  showToast('已移出知识库', { actions: [{ label: '撤销', onClick: undo }] });
-}
+const remove = async (shell: WindowShell, entry: Entry) => (await removeEntries(shell, [entry.id])) && navBack();
 
 async function star(shell: WindowShell, entry: Entry): Promise<void> {
   const done = await changeKnowledge(shell, { op: 'star', id: entry.id, on: !entry.starred });
@@ -63,7 +58,7 @@ export function EntryTools({ shell, id, onResplit }: { shell: WindowShell; id: s
     );
   return (
     <>
-      {direction && <Turn shell={shell} entry={value} grouped={direction.use === 'copy' || direction.use === 'read' || direction.use === 'open'} />}
+      {direction && !direction.onTree && <Turn shell={shell} entry={value} grouped={['copy', 'read', 'open'].includes(direction.use)} />}
       <Capsule>
         <CapButton
           icon={value.starred ? 'starFill' : 'star'}

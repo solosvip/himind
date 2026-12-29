@@ -114,21 +114,21 @@ struct SaverTools: Sendable {
             _ = try await desk.start([key], directions: new.map(\.id))
             started.append(key)
         }
-        let names = wanted.map(\.name).joined(separator: "、")
+        let names = Self.names(wanted)
         var said: [String] = []
         if !started.isEmpty { said.append("开始拆解 \(started.count) 条，方向：\(names)。拆完自动归进知识树，进度在 himind 的窗口里") }
         if !had.isEmpty { said.append("这几条以前照同样的方向拆过，没有重拆：\(had.joined(separator: "、"))") }
         return said.joined(separator: "\n")
     }
 
-    /// 照哪几个方向拆：写了的照写的（名字），没写的照小窗里替用户勾的
+    /// 照哪几个方向拆：写了的照写的（名字，窗口里换了叫法的两个都认），没写的照小窗里替用户勾的
     private func directions(_ asked: JSONValue, _ keys: [String]) async throws -> [Knowledge.Direction] {
         let all = try await library.knowledgeDirections().directions.filter(\.on)
         let names = asked["directions"].array?.compactMap(\.string) ?? []
         guard names.isEmpty else {
             return try names.map { name in
-                guard let one = all.first(where: { $0.name == name }) else {
-                    throw Rejection.badRequest("没有「\(name)」这个拆解方向，只能写：\(all.map(\.name).joined(separator: "、"))")
+                guard let one = all.first(where: { $0.name == name || $0.label == name }) else {
+                    throw Rejection.badRequest("没有「\(name)」这个拆解方向，只能写：\(Self.names(all))")
                 }
                 return one
             }
@@ -137,10 +137,13 @@ struct SaverTools: Sendable {
         if let cannot = plan.cannot { throw Rejection(status: 409, message: cannot) }
         let checked = all.filter { plan.checked.contains($0.id) }
         guard !checked.isEmpty else {
-            throw Rejection(status: 409, message: "没有判断出适合的拆解方向，请问用户要哪几个，写进 directions：\(all.map(\.name).joined(separator: "、"))")
+            throw Rejection(status: 409, message: "没有判断出适合的拆解方向，请问用户要哪几个，写进 directions：\(Self.names(all))")
         }
         return checked
     }
+
+    /// 照用户在窗口里看到的叫法写
+    private static func names(_ directions: [Knowledge.Direction]) -> String { directions.map { $0.label ?? $0.name }.joined(separator: "、") }
 
     private static func word(_ asked: JSONValue, _ name: String) -> String {
         (asked[name].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -168,7 +171,7 @@ extension SaverTools.Tool {
                 把已经存下的收藏拆成条目，归进用户的知识树。会用掉用户的模型额度，只在用户说要存到知识库时用。做完要几分钟，不用等。
                 """, fields: [
                 "ids": ToolCard.list("收藏的编号，照 search 或存下时回的写，一次最多 \(SaverTools.most) 条", most: SaverTools.most),
-                "directions": ToolCard.list("照哪几个方向拆，写名字，比如 知识点、提示词。用户没指定就不写，由 himind 判断"),
+                "directions": ToolCard.list("照哪几个方向拆，写名字，比如 长到知识树、写作方法。用户没指定就不写，由 himind 判断"),
             ], required: ["ids"])
         }
     }

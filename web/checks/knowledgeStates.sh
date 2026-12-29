@@ -20,6 +20,7 @@ tree=.kt-trunk
 level='.kt-limb .kt-row'
 topic='.tp-art h1'
 entry='.kb-en h1'
+original=.or-sheet
 list=.kb-lib
 waiting=.kb-wts
 recent=.kb-feed
@@ -80,7 +81,7 @@ at_door
 gone_then_back 整棵树 "$door" "$tree"
 gone_then_back 一个主干 "$tree" "$level" 走
 gone_then_back 一个主题 "$line" "$topic" 走
-gone_then_back 一份条目 '.tp-proof .tp-entry button' "$entry"
+gone_then_back 一条收藏的原文 '.tp-src button.tp-from' "$original"
 no_page_errors "知识库：后台没开时的树和主题"
 fi
 
@@ -88,7 +89,8 @@ if section 2 后台没开时的列表; then
 ab set viewport 1440 900 >/dev/null
 at_door
 tap "$door"
-gone_then_back 列表 '[data-kb-row=d0000000001]' "$list"
+gone_then_back 列表 '[data-kb-row=d0000000005]' "$list"
+gone_then_back 一份条目 .kb-tool-open "$entry"
 gone_then_back 待归类 '[data-kb-row=waiting]' "$waiting"
 gone_then_back 最近更新 '[data-kb-row=recent]' "$recent"
 # 这两种要人去做点什么、或者说的是另一件事，页面自己没说，照旧写在顶上
@@ -109,9 +111,9 @@ at_door
 held_then_here 整棵树 "$door" "$tree"
 held_then_here 一个主干 "$tree" "$level"
 held_then_here 一个主题 "$line" "$topic"
-held_then_here 一份条目 '.tp-proof .tp-entry button' "$entry"
-# 知识点那张表条目页要用来排上一条、下一条，早就取好了，点过去当场就有；换一张没取过的
+held_then_here 一条收藏的原文 '.tp-src button.tp-from' "$original"
 held_then_here 列表 '[data-kb-row=d0000000003]' .kb-op
+held_then_here 一份条目 .kb-op-open "$entry"
 held_then_here 待归类 '[data-kb-row=waiting]' "$waiting"
 held_then_here 最近更新 '[data-kb-row=recent]' "$recent"
 no_page_errors "知识库：正在取"
@@ -194,19 +196,20 @@ steady_offline 待归类
 no_page_errors "知识库：看着时断开的更新和待归类"
 fi
 
-if section 8 看着时断开的主题和知识点; then
-to_kb "" knowledgeTextHelpers.js
+# 查阅那一种看用户自己建的「小窍门」（地址带 &kbown）：自带的「知识点」没有自己的列表和条目页
+if section 8 看着时断开的主题和小窍门; then
+to_kb '&kbown' knowledgeTextHelpers.js
 to_page "$tree" "$level"
 to_page "$line" "$topic"
 steady_offline 主题页
-to_page '[data-kb-row=d0000000001]' .kb-wv
-steady_offline 知识点
-no_page_errors "知识库：看着时断开的主题和知识点"
+to_page '[data-kb-row=d0000000006]' .kb-wv
+steady_offline 小窍门
+no_page_errors "知识库：看着时断开的主题和小窍门"
 fi
 
 if section 9 看着时断开的条目页和提示词; then
-to_kb "" knowledgeTextHelpers.js
-to_page '[data-kb-row=d0000000001]' .kb-wv
+to_kb '&kbown' knowledgeTextHelpers.js
+to_page '[data-kb-row=d0000000006]' .kb-wv
 to_page .kb-wv-src "$entry"
 steady_offline 条目页
 to_page '[data-kb-row=d0000000002]' .kb-card

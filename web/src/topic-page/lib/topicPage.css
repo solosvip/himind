@@ -109,7 +109,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 :is(.tp-from, .tp-toc button, .tp-listed button, .tp-go, .tp-undo, .tp-mkb).part-focus:focus-visible { outline-offset: var(--sp-2); }
 .tp-wrong button.part-focus:focus-visible { outline-offset: var(--sp-4); }
 .tp-link { text-decoration: underline; text-underline-offset: 4px; }
-.tp-mark { flex: none; width: var(--kb-mark); height: var(--kb-mark); color: var(--c-kb-mark-weak); }
+.tp-mark { flex: none; width: var(--kb-mark); height: var(--kb-mark); overflow: visible; color: var(--c-kb-mark-weak); }
 .tp-mark[data-mark='confirmed'] { color: var(--c-kb-mark-ok); }
 .tp-mark[data-mark='disputed'], .tp-mark[data-mark='wrong'] { color: var(--c-kb-red); }
 

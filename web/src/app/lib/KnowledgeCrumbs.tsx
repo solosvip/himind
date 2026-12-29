@@ -43,10 +43,11 @@ function TopicCrumbs({ shell, path }: { shell: WindowShell; path: readonly strin
   return <Trail above={topic?.phase === 'ready' ? topic.value.path : []} here={alone ? '原文' : undefined} />;
 }
 
-/** 条目页：它是哪个拆解方向的（点一下看那个方向的列表） › 题目 */
+/** 条目页：它是哪个拆解方向的（点一下看那个方向的列表） › 题目。没有自己列表的那一样写「知识树」 */
 function EntryCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
   const { entry } = useEntry(shell, id);
   const page = entry?.phase === 'ready' ? entry.value : null;
+  if (page?.direction.onTree) return <Trail above={[]} here={page.title} />;
   return (
     <span className="tb-crumb">
       {page && (

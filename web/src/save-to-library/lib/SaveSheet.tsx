@@ -122,7 +122,8 @@ export function SaveSheet({ shell, openSettings }: {
             >
               <Icon name={direction.icon} size="sm" />
               <span className="save-name">{direction.name}</span>
-              {split && <span className="save-split">已拆出 {split.entries} 条</span>}
+              {direction.note && <span className="save-note">{direction.note}</span>}
+              {split && <span className="save-split">已拆出 {split.says === null ? `${split.entries} 条` : `${split.says} 句`}</span>}
             </CheckRow>
           );
         })}

@@ -3,6 +3,7 @@
 // 设计规范页（design.html，只在检查里打开）列着每个零件的各种状态。
 // 菜单、悬停说明、提示条、确认框这些浮起来的东西画在 <PartsLayer /> 里：每个页面的根上挂一次。
 import './lib/fadeX.css';
+import './lib/fadeY.css';
 
 export { Button } from './lib/Button';
 export type { ButtonProps } from './lib/Button';

@@ -15,7 +15,7 @@ extension KnowledgeStore {
             let original = BuiltInDirections.all.first { $0.id == file.id }
             let edited: Bool? = original.map { $0.version != file.version } == true ? true : nil
             return .init(id: file.id ?? "", name: file.name, icon: file.icon, when: file["when"] ?? "", whenNot: file["when_not"], use: file.use,
-                         group: file["group"], on: file.on, preset: file.preset, settles: file.settles,
+                         group: file["group"], on: file.on, preset: file.preset, settles: file.settles, onTree: file.onTree ? true : nil, label: file.label,
                          builtin: original != nil, edited: edited, version: file.version,
                          body: file.body, blanks: blanks.isEmpty ? nil : blanks, entries: total, outdated: total - (versions[file.version] ?? 0),
                          ideas: ideas[file.id ?? ""])
@@ -186,22 +186,47 @@ extension KnowledgeStore {
         let entries = try rows("FROM kb_entries e WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL ORDER BY e.made_at, e.position, e.id",
             [.integer(known)])
         let none = try database.rows("SELECT direction, none, at FROM kb_splits WHERE item = ? AND none IS NOT NULL ORDER BY at, direction", [.integer(known)])
+        let says = try says(known, files)
         var grown: [Knowledge.ItemEntries.Grown] = []
-        for row in try database.rows("""
-            SELECT f.parent, COUNT(*) FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id AND s.state = 'settled' JOIN kb_supports u ON u.saying = s.id
-              JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL JOIN kb_nodes f ON f.id = c.facet
-              WHERE e.item = ? GROUP BY f.parent ORDER BY MIN(e.made_at), f.parent
-            """, [.integer(known)]) {
-            guard let topic = try row[0].text.flatMap({ try shape[$0] }) else { continue }
-            grown.append(.init(id: topic.id, name: topic.name, path: try shape.path(to: topic.id).map(\.name), claims: Int(row[1].integer ?? 0)))
+        for id in says.compactMap(\.topic) {
+            if let at = grown.firstIndex(where: { $0.id == id }) { grown[at].claims += 1 } else if let topic = try shape[id] {
+                grown.append(.init(id: id, name: topic.name, path: try shape.path(to: id).map(\.name), claims: 1))
+            }
         }
-        let waiting = try database.rows("""
-            SELECT COUNT(DISTINCT s.waiting) FROM kb_sayings s JOIN kb_entries e ON e.id = s.entry WHERE e.item = ? AND s.state = 'waiting'
-            """, [.integer(known)])[0][0].integer ?? 0
         return .init(item: item, verdict: try ranked(known).first?.verdict, entries: entries.map { row in
             .init(id: row["id"] ?? "", title: row["title"] ?? "", direction: ref(row["direction"], files), madeAt: row.date("made_at"),
                   outdated: files.first { $0.id == row["direction"] }.map { $0.version != row["direction_version"] } ?? false)
-        }, none: none.map { .init(direction: ref($0[0].text, files), why: $0[1].text ?? "", at: Self.date($0[2])) }, topics: grown, waiting: Int(waiting))
+        }, none: none.map { .init(direction: ref($0[0].text, files), why: $0[1].text ?? "", at: Self.date($0[2])) }, topics: grown,
+            waiting: Set(says.compactMap(\.waiting)).count, says: says.isEmpty ? nil : says)
+    }
+
+    /// 一份里有几句说法
+    func said(in entry: String) throws -> Int {
+        Int(try database.rows("SELECT COUNT(*) FROM kb_sayings WHERE entry = ? AND state != 'aside'", [.text(entry)])[0][0].integer ?? 0)
+    }
+
+    /// 一条收藏拆出的每一句，和它长成的那一句
+    static let saidOfItem = """
+        SELECT s.id, s.text, s.state, s.waiting, s.why, u.relation, u.fault, COALESCE(json_extract(c.mine, '$.mark'), c.mark), f.parent, e.direction
+        FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id AND s.state != 'aside' LEFT JOIN kb_supports u ON u.saying = s.id AND s.state = 'settled'
+          LEFT JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL LEFT JOIN kb_nodes f ON f.id = c.facet
+        WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL ORDER BY e.made_at, e.position, e.id, s.position, s.id
+        """
+
+    /// 长到树上的写着长进了哪个主题；没长上去的，AI 写了为什么就带着。不沉淀的方向拆出的不算：它们不等着长到树上
+    private func says(_ kept: Int64, _ files: [DirectionFile]) throws -> [Knowledge.ItemEntries.Say] {
+        let settling = Set(files.filter(\.settles).compactMap(\.id))
+        return try database.rows(Self.saidOfItem, [.integer(kept)]).compactMap { row in
+            guard let id = row[0].text, let text = row[1].text, let state = row[2].text.flatMap(Knowledge.SaidState.init(rawValue:)) else { return nil }
+            if state == .pending, !settling.contains(row[9].text ?? "") { return nil }
+            let topic = try row[8].text.flatMap { try shape[$0]?.id }
+            let mark = row[7].text.flatMap(Knowledge.Mark.init(rawValue:)).map { mark in
+                Knowledge.Standing(fault: row[6].text.flatMap(Knowledge.Fault.init(rawValue:)), mark: mark,
+                                   relation: row[5].text.flatMap(Knowledge.Relation.init(rawValue:)) ?? .same)
+            }
+            return .init(id: id, text: text, state: state, topic: topic, mark: mark, waiting: state == .waiting ? row[3].text : nil,
+                         why: state == .skipped ? row[4].text.flatMap { $0.isEmpty ? nil : $0 } : nil)
+        }
     }
 
     /// 收藏里有、还没拆过的

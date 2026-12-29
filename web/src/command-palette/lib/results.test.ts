@@ -139,7 +139,7 @@ describe('知识库（第 34 张）', () => {
   });
 
   const topic = (id: string, name: string) => ({ id, name, line: null, path: [{ id: 'n1', name: '咖啡' }, { id: 'n2', name: '冲煮' }] });
-  const entry = (id: string, title: string) => ({ id, title, summary: '', direction: { id: 'd1', name: '知识点', icon: 'quote' }, topics: [] });
+  const entry = (id: string, title: string) => ({ id, title, summary: '', direction: { id: 'd2', name: '写作方法', icon: 'quote', onTree: false }, topics: [] });
   const known = {
     topics: ['手冲发酸怎么调', '水温多少合适', '闷蒸要不要做', '豆子放多久'].map((name, i) => topic(`n${10 + i}`, name)),
     entries: ['手冲的比例\n和时间', '第二条', '第三条', '第四条'].map((title, i) => entry(`e${i}`, title)),
@@ -152,7 +152,16 @@ describe('知识库（第 34 张）', () => {
     expect(topics.map((row) => row.title)).toEqual(['手冲发酸怎么调', '水温多少合适', '闷蒸要不要做']);
     expect(topics[0]).toMatchObject({ aside: '咖啡 › 冲煮', act: { kind: 'go', page: { source: '知识库', path: ['topic', 'n10'] } } });
     expect(entries).toHaveLength(3);
-    expect(entries[0]).toMatchObject({ title: '手冲的比例 和时间', aside: '知识点', act: { kind: 'go', page: { source: '知识库', path: ['entry', 'e0'] } } });
+    expect(entries[0]).toMatchObject({ title: '手冲的比例 和时间', aside: '写作方法', act: { kind: 'go', page: { source: '知识库', path: ['entry', 'e0'] } } });
+  });
+
+  test('拆成一句句长在知识树上的那一份：右边写长进了哪个主题，回车去那个主题；一句都没长上去的写明白（防：左栏没有「知识点」了，这里还写着它、进到一页孤零零的条目）', () => {
+    const direction = { id: 'd1', name: '知识点', icon: 'quote', onTree: true };
+    const onTree = (id: string, topics: { id: string; name: string }[]) => ({ ...entry(id, id), direction, topics });
+    const grown = { topics: [], entries: [onTree('e1', [{ id: 'n10', name: '水温多少合适' }, { id: 'n11', name: '闷蒸' }]), onTree('e2', [])] };
+    const rows = results('水温', data({ known: grown, found: [] })).find((group) => group.title === '条目')!.rows;
+    expect(rows[0]).toMatchObject({ aside: '水温多少合适', act: { kind: 'topic', id: 'n10', from: 'e1' } });
+    expect(rows[1]).toMatchObject({ aside: '未归入知识树', act: { kind: 'go', page: { source: '知识库', path: ['entry', 'e2'] } } });
   });
 
   test('每一行的 key 整张面板里不重（防：选中的那一行照 key 认，重了会跳到另一行上）', () => {

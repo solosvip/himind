@@ -1,4 +1,5 @@
 // 知识树还空着时那一页写什么：左上角三步各到哪了，底下那个框里写现在该做的一件、点了去哪，框下面写会把什么发给谁。只有计算，不碰页面。
+import { spaced } from '../../shared';
 
 /** 现在到哪了：都是用的地方问来的 */
 export interface FirstFacts {
@@ -80,9 +81,6 @@ function sendsOf({ split, settle, looksUp }: FirstFacts): [string, string] {
     `沉淀时将拆出的内容发送给${spaced(settle ?? '所选模型')}${looksUp ? '，并上网查证' : ONLY}`,
   ];
 }
-
-/** 英文名字和前面的中文之间空一格 */
-const spaced = (name: string) => (/^[\x21-\x7e]/.test(name) ? ` ${name}` : name);
 
 const STEP_OF: Record<FirstGo, number> = { models: 0, directions: 1, items: 1, waiting: 2, progress: 1 };
 

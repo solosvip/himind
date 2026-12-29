@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AIFeature, AIModels, KnowledgeTree, WindowShell } from '../../bridge';
 import { FirstTree, firstWords, type FirstGo } from '../../knowledge-tree';
-import { useDirections } from '../../knowledge';
+import { labelOf, useDirections } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import { openProgress, useSplitSummary } from '../../save-to-library';
 import { looksUp, recipientOf, settingsTab } from '../../settings';
@@ -43,7 +43,8 @@ export function BlankTree({ shell, tree, items }: {
   const { splitting, settling: placing, paused, failed, unplaced } = useSplitSummary(shell);
   const settling = directions?.phase === 'ready' ? directions.value.directions.filter((one) => one.settles) : null;
   // 没要到时当它是出厂的那一个：名字用不上，别说成一个都没开
-  const direction = settling ? (settling.find((one) => one.on)?.name ?? null) : '知识点';
+  const open = settling?.find((one) => one.on);
+  const direction = settling ? (open ? labelOf(open) : null) : '长到知识树';
   const fitting = settling ? settling.reduce((sum, one) => sum + one.entries, 0) : tree.totals.entries;
   const words = useMemo(
     () =>
