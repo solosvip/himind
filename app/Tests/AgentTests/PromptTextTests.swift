@@ -44,6 +44,14 @@ import Testing
         return text.copy(from: first, to: last)
     }
 
+    @Test("上万行的长文两三秒内读完（防：每一行都把认记号的规则从头建一遍，读一篇的几十秒里整个资料库都在等）") func long() throws {
+        let line = "the hush of a harbor, where he holds her hand", words = Array(repeating: line, count: 12_000).joined(separator: "\n")
+        let start = ContinuousClock.now, text = try Self.tweets([T.tweet("100", text: words, conversation: "100")])
+        #expect(text.rows.count == 12_000)
+        let took = start.duration(to: .now)
+        #expect(took < .seconds(3), "\(took)")
+    }
+
     @Test("推文串：作者写的一行行编号，himind 加的不编；别人的评论不给，作者自己的给；抄第二条里的那段，空行、星号、方括号都在，前后的话没进来")
     func thread() throws {
         let text = try Self.tweets([

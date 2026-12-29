@@ -3,6 +3,7 @@ import Foundation
 // 把 内容.md（没带译文、视频文字的那一趟）读成一行行（PromptText）。照各来源写它的样子认：
 // - 推文、拖进来的 MD 是原样写的，里面的星号、反引号都是作者打的；别的来源写的时候字里的记号转了义，没转义的就是排版带来的。
 // - 只有封面的视频（X 常常不给片子地址）也算一段视频，封面后面跟着片子的并成一段。
+// 正则写在函数里的，每回都要从头建一遍，比照着找还慢得多：一行一行都要过的，先看有没有它要的那几个字，有才用。
 extension PromptText {
     /// unwritten 是正文里没写到的图和视频：公众号原版里的视频，拖进来的那个文件自己
     init(_ contents: Contents, source: Source, unwritten: [Unwritten], transcripts: Transcripts, seen: [String: String]) {
@@ -111,7 +112,7 @@ extension PromptText {
             }
             if source == .x, !raw.hasPrefix(">") { quoted = nil }
             var rest = raw
-            for match in raw.matches(of: /!\[((?:\\.|[^\]\\])*)\]\(<?([^)>]*)>?\)/) {
+            for match in raw.contains("![") ? raw.matches(of: /!\[((?:\\.|[^\]\\])*)\]\(<?([^)>]*)>?\)/) : [] {
                 let label = String(match.output.1), target = String(match.output.2)
                 guard picture(label, target) else { continue }
                 rest = rest.replacingOccurrences(of: String(match.output.0), with: "")
@@ -135,20 +136,21 @@ extension PromptText {
         private func note(_ raw: String) -> (shown: String, quoted: String?)? {
             let line = String(raw.drop { $0 == ">" || $0 == " " })
             if source == .x {
-                if line.wholeMatch(of: /## 推文串（共 \d+ 条，上面是第 1 条）/) != nil { return ("〔作者接着发的〕", nil) }
-                if let part = line.wholeMatch(of: /\*\*(\d+)\/\d+\*\*( · .*)?/) { return ("〔第 \(part.output.1) 条〕", nil) }
-                if raw.hasPrefix(">"), let who = line.wholeMatch(of: /引用 (.+?（@\w+）)( · .*)?/) { return ("〔引用 \(who.output.1) 的推文〕", String(who.output.1)) }
-                if line.wholeMatch(of: /\[嵌入的推文\]\(.*\)/) != nil { return ("〔嵌入的推文〕", nil) }
-                return nil
+                if line.hasPrefix("## 推文串"), line.wholeMatch(of: /## 推文串（共 \d+ 条，上面是第 1 条）/) != nil { return ("〔作者接着发的〕", nil) }
+                if line.hasPrefix("**"), let part = line.wholeMatch(of: /\*\*(\d+)\/\d+\*\*( · .*)?/) { return ("〔第 \(part.output.1) 条〕", nil) }
+                if raw.hasPrefix(">"), line.hasPrefix("引用 "), let who = line.wholeMatch(of: /引用 (.+?（@\w+）)( · .*)?/) {
+                    return ("〔引用 \(who.output.1) 的推文〕", String(who.output.1))
+                }
+                return line.hasPrefix("[嵌入的推文](") && line.hasSuffix(")") ? ("〔嵌入的推文〕", nil) : nil
             }
             if source == .bili {
                 if line == "## 原动态" { return ("〔转发的原动态〕", "") }
-                if quoted == "", let who = line.wholeMatch(of: /\[(.+?)\]\(.*\)( · .*)?/) {
+                if quoted == "", line.hasPrefix("["), let who = line.wholeMatch(of: /\[(.+?)\]\(.*\)( · .*)?/) {
                     let name = Self.plain(String(who.output.1))
                     return ("〔\(name) 发的〕", name)
                 }
             }
-            if source.local, let page = line.wholeMatch(of: /## 第 (\d+) 页/) { return ("〔第 \(page.output.1) 页〕", nil) }
+            if source.local, line.hasPrefix("## 第"), let page = line.wholeMatch(of: /## 第 (\d+) 页/) { return ("〔第 \(page.output.1) 页〕", nil) }
             return !typed && line == "---" ? ("———", nil) : nil
         }
 
@@ -236,12 +238,12 @@ extension PromptText {
                 own = []
             }
             for line in lines {
-                if let head = line.wholeMatch(of: Self.commenter), source != .x || handle(String(head.output.2)) != nil {
+                if line.contains("- **"), let head = line.wholeMatch(of: Self.commenter), source != .x || handle(String(head.output.2)) != nil {
                     flush(&self)
                     let name = Self.plain(String(head.output.2))
                     mine = source == .x ? handle(name) == handle(author) : Self.owners.contains(where: name.hasSuffix)
                     indent = head.output.1.count + 2
-                } else if mine, line.wholeMatch(of: /\s*- （还有 \d+ 条回复，存的时候页面上没展开）/) == nil {
+                } else if mine, !line.contains("- （还有") || line.wholeMatch(of: /\s*- （还有 \d+ 条回复，存的时候页面上没展开）/) == nil {
                     own.append(Self.dedented(line, indent))
                 }
             }
@@ -293,6 +295,7 @@ extension PromptText {
         static func typed(_ line: String) -> String {
             var rest = line
             while rest.hasPrefix(">") { rest = PromptText.unquoted(rest) }
+            guard rest.contains("](http") else { return rest }
             return rest.replacing(/\[([^\]\n]+)\]\(https?:\/\/[^)\s]*\)/) { $0.output.1 }
         }
 
@@ -302,7 +305,7 @@ extension PromptText {
             let indent = rest.prefix { $0 == " " }
             rest = rest.dropFirst(indent.count)
             while rest.hasPrefix(">") { rest = Substring(PromptText.unquoted(String(rest))) }
-            if let heading = rest.prefixMatch(of: /[#]{1,6}\s/) { rest = rest[heading.range.upperBound...] }
+            if rest.first == "#", let heading = rest.prefixMatch(of: /[#]{1,6}\s/) { rest = rest[heading.range.upperBound...] }
             return String(indent) + unmarked(rest)
         }
 
@@ -318,7 +321,7 @@ extension PromptText {
                 } else if first == "[", let link = rest.prefixMatch(of: /\[((?:\\.|[^\]\\])*)\]\(<?(\S*?)>?\)/) {
                     out += unmarked(link.output.1)
                     rest = rest[link.range.upperBound...]
-                } else if first == "h", let address = rest.prefixMatch(of: /https?:\/\/[^\s\\*\[\]<>()（）「」，。、；！？]+/) {
+                } else if first == "h", rest.hasPrefix("http"), let address = rest.prefixMatch(of: /https?:\/\/[^\s\\*\[\]<>()（）「」，。、；！？]+/) {
                     out += address.output
                     rest = rest[address.range.upperBound...]
                 } else {

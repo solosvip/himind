@@ -61,6 +61,16 @@ import Testing
         let red = try await Self.choices(scene.agent, made[0].id)
         #expect(red.choices.map(\.current) == Array(repeating: nil, count: 7) + [true], "红的那条露着单独那张")
 
+        // 拼图的文件换成了一张单图：格子跟着没了，不照记着的切
+        let folder = try #require(try scene.agent.rows("SELECT folder FROM items").first?[0].text)
+        let pictures = scene.agent.library.appending(path: folder).appending(path: "图片")
+        let sheet = pictures.appending(path: "1.webp"), aside = pictures.appending(path: "先放着.webp")
+        try FileManager.default.moveItem(at: sheet, to: aside)
+        try FileManager.default.copyItem(at: pictures.appending(path: "2.webp"), to: sheet)
+        #expect(try await Self.choices(scene.agent, made[1].id).choices.map(\.tile) == [nil, nil], "防：换了文件，还照原来那张切")
+        _ = try FileManager.default.replaceItemAt(sheet, withItemAt: aside)
+        #expect(try await Self.choices(scene.agent, made[1].id) == listed)
+
         _ = try await scene.agent.agent.library.removeMedia(.init(ids: [scene.item], file: "1.webp"))
         let left = try await Self.choices(scene.agent, made[1].id)
         #expect(left.choices.map(\.url) == [scene.single] && left.missing == 1, "防：删了下载的那张，点开是一格灰的，也不说为什么少了")

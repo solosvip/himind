@@ -6,7 +6,7 @@ import { SwapPanel } from './SwapPanel';
 import { swapName } from './swapWords';
 
 /** 等这么久还没回来，先开着 */
-const SOON_MS = 200;
+const SOON_MS = 300;
 
 export interface SwapOptions {
   prompt: Prompt;
