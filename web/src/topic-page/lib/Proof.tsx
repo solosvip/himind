@@ -8,6 +8,7 @@ import { FAULT_WORDS } from './ClaimMark';
 import { From } from './From';
 import { withDates } from './prose';
 import { host, ROLE_WORDS } from './sites';
+import { Spelled } from './Spelled';
 
 /** 原话现在的样子；原文里已经找不到的没法标 */
 const quoteText = (quote: Quote): string | undefined => (quote.state === 'missing' ? undefined : (quote.now ?? quote.text));
@@ -20,10 +21,10 @@ function Said({ quote, to }: { quote: Quote; to: ((quote: string) => void) | nul
     <p>
       {to && text ? (
         <button type="button" className="tp-go part-focus" onClick={() => to(text)}>
-          {text}
+          <Spelled text={text} />
         </button>
       ) : (
-        (quote.now ?? quote.text)
+        <Spelled text={quote.now ?? quote.text} />
       )}
       {quote.state === 'changed' && <small>原文已修改</small>}
       {quote.state === 'missing' && <small>原文中找不到此句</small>}
@@ -42,11 +43,17 @@ function Checked({ checked, now, onOpenUrl }: { checked: readonly Check[]; now: 
         {/* 同一个网址会查出两三句，key 带上第几个 */}
         {checked.map((one, i) => (
           <li key={`${i} ${one.url}`}>
-            <p title={one.quote && one.quote !== one.says ? `原话：${one.quote}` : undefined}>{one.quote === one.says ? one.says : withDates(one.says, now)}</p>
+            <p title={one.quote && one.quote !== one.says ? `原话：${one.quote}` : undefined}>
+              <Spelled text={one.quote === one.says ? one.says : withDates(one.says, now)} />
+            </p>
             <button type="button" className="tp-from part-focus" title={one.url} onClick={() => onOpenUrl(one.url)}>
               <Icon name="globe" size="sm" />
-              <span>{one.name ?? host(one.url)}</span>
-              <time>{[one.role && ROLE_WORDS[one.role], !same && day(one)].filter(Boolean).join(' · ')}</time>
+              <span>
+                {one.name ?? host(one.url)}
+                {/* 名字长了折行，这几个字跟在最后一个字后面；中间那一格单独放一格空，折到下一行开头不留空 */}
+                <i> </i>
+                <time>{[one.role && ROLE_WORDS[one.role], !same && day(one)].filter(Boolean).join(' · ')}</time>
+              </span>
             </button>
           </li>
         ))}
@@ -73,8 +80,8 @@ export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOp
   return (
     <>
       {head}
-      {claim.editedFields.includes('text') && <p className="tp-why">{claim.text}</p>}
-      <p className="tp-why">{withDates(claim.why, now)}</p>
+      {claim.editedFields.includes('text') && <p className="tp-why"><Spelled text={claim.text} /></p>}
+      <p className="tp-why"><Spelled text={withDates(claim.why, now)} /></p>
       {claim.checked.length > 0 && <Checked checked={claim.checked} now={now} onOpenUrl={onOpenUrl} />}
       {from > 0 && <h4>{`来自 ${from} 条收藏`}</h4>}
       {claim.supports.map((support: Support) => {
@@ -104,10 +111,10 @@ export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOp
             {support.fault && (
               <p className="tp-fault">
                 <b>{FAULT_WORDS[support.fault]}</b>
-                {withDates(support.note ?? '', now)}
+                <Spelled text={withDates(support.note ?? '', now)} />
               </p>
             )}
-            {support.stake && <p className="tp-stake">{support.stake}</p>}
+            {support.stake && <p className="tp-stake"><Spelled text={support.stake} /></p>}
             {item && <From item={item} now={now} onOpen={(one) => onOpenItem(one, first)} />}
           </blockquote>
         );

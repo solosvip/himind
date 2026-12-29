@@ -11,7 +11,7 @@ export { PENDING_NOTE, pendingTitle } from './lib/pendingText';
 export { pangu, spaced } from './lib/pangu';
 export { blanks } from './lib/blanks';
 export { markParts } from './lib/markParts';
-export { wordChunks } from './lib/wordChunks';
+export { MEASURES, wordChunks } from './lib/wordChunks';
 export { wordCount } from './lib/wordCount';
 export { memoryQueuedText, memorySize, memoryWaitText, memoryYieldText, SEARCH_WORK, UPDATE_ONCE } from './lib/memoryText';
 export type { MarkPart } from './lib/markParts';

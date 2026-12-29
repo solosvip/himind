@@ -7,6 +7,7 @@ import { From } from '../From';
 import { checkedOn } from '../original/heading';
 import { heldBy, type TopicPlan } from '../plan';
 import type { Site, Sites } from '../sites';
+import { Spelled } from '../Spelled';
 import { GROUPS, type Step, type StepView } from './steps';
 import './steps.css';
 
@@ -81,7 +82,7 @@ export function StepPanel({ step, at, view, plan, sites, now, onOpenOriginal, on
                   <li key={claim.id}>
                     <button type="button" className="part-focus" onClick={() => onGo(claim.id)}>
                       <ClaimMarkIcon mark={claim.mark} />
-                      <span>{claim.text}</span>
+                      <span><Spelled text={claim.text} /></span>
                       <small>{aside(claim)}</small>
                     </button>
                   </li>

@@ -61,7 +61,7 @@
 }
 .tp-got button:hover { background: color-mix(in srgb, var(--c-kb-ink) 4.5%, transparent); }
 .tp-got .tp-mark { translate: 0 1.5px; }
-.tp-got span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tp-got button > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tp-got small { font: var(--type-caption); color: var(--c-text-2); white-space: nowrap; }
 .tp[data-columns='1'] .tp-art > .tp-proof:has(> .tp-step) { margin: var(--sp-24) 0 0; }
 

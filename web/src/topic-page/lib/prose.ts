@@ -1,7 +1,7 @@
 // 主题页的一行字怎么读：加黑、等宽、网址，和 [^s…] 这种出处记号。记号归它前面那一句话管；
 // 记号写在标点前面还是后面，画出来都排在标点后面，记号不落到下一行开头。一段里分几块在 blocks.ts。
 import { BARE_URL } from '../../markdown';
-import { dateText, dayDate, wordChunks } from '../../shared';
+import { dateText, dayDate, MEASURES, wordChunks } from '../../shared';
 import { marked, markersWithPunctuation } from './marker';
 
 export interface Piece {
@@ -46,11 +46,12 @@ export function pieces(text: string): Piece[] {
   return out;
 }
 
-// 数和它的单位、一段范围：「2 GB」「188 个」「6～7」「21–25 GB」。夹在型号、文件名里的数（Q4-35B）不算
-const UNIT = '(?:[A-Za-z%°]{1,6}(?![\\w-])|[个位条只张件本篇部台辆支颗粒块片份组套双家次回遍步种类样项点段节章页行句字词天周月年岁日时分秒元米克斤倍成层万亿千百道款档])';
+// 数和它的单位、一段范围：「2 GB」「188 个」「5 分钟」「第 3 步」「6～7」「21–25 GB」。夹在型号、文件名里的数（Q4-35B）不算
+const UNIT = `(?:[A-Za-z%°]{1,6}(?![\\w-])|分钟|小时|个月|版本|[美欧]元|[${MEASURES}])`;
 const NUMBER = '\\d[\\d.,]*[A-Za-z%]*';
-const AMOUNT = new RegExp(`(?<![\\w.-])${NUMBER}(?:\\s?[–—~～]\\s?${NUMBER})?(?:\\s${UNIT})?`, 'g');
-const ENDS_IN_AMOUNT = new RegExp(`(?<![\\w.-])${NUMBER}(?:\\s?[–—~～]\\s?${NUMBER})?\\s${UNIT}$`);
+const SPAN = `(?<![\\w.-])(?:第\\s?)?${NUMBER}(?:\\s?[–—~～]\\s?${NUMBER})?`;
+const AMOUNT = new RegExp(`${SPAN}(?:\\s${UNIT})?`, 'g');
+const ENDS_IN_AMOUNT = new RegExp(`${SPAN}\\s${UNIT}$`);
 
 /** 一截字切成几块，whole 的不许从中间折行：数字单独落在行尾、单位跑到下一行，得回头看 */
 export function amounts(text: string): { text: string; whole: boolean }[] {

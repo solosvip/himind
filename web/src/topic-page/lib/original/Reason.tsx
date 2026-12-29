@@ -5,6 +5,7 @@ import { Icon } from '../../../icons';
 import { ClaimMarkIcon, STANDING_WORDS } from '../ClaimMark';
 import { withDates } from '../prose';
 import { ROLE_WORDS, sitesOf } from '../sites';
+import { Spelled } from '../Spelled';
 
 interface ReasonProps {
   /** 第几处 */
@@ -32,7 +33,7 @@ export function Reason({ nth, note, topic, now, onOpenTopic, onOpenUrl }: Reason
           {note.unused !== null ? '未写入正文' : `写进「${note.topic.id === topic ? note.facet : note.topic.name}」`}
         </button>
       </header>
-      {note.why && <p>{withDates(note.why, now)}</p>}
+      {note.why && <p><Spelled text={withDates(note.why, now)} /></p>}
       {sitesOf([{ id: note.claim, checked: note.checked }]).all.map(({ key, name, role, urls }) => (
         <button key={key} type="button" className="tp-from part-focus" title={urls[0]} onClick={go(() => onOpenUrl(urls[0]!))}>
           <Icon name="globe" size="sm" />

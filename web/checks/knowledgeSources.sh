@@ -14,6 +14,11 @@ list="$U.q('ol[data-group=原始出处]')"
 rows="$U.all('li', $list).map((one) => one.textContent)"
 more="$U.q('.tp-src-more button')"
 lit="$U.all('li[data-site][data-on]').map((one) => one.textContent).join()"
+# 点中的那一句的依据：每一样都在那一栏里头，查过的网页名字没被截掉（「咖啡论坛」那一处的名字带一长串说明）
+fits="(() => { const box = $U.q('.tp-proof'), edge = box.getBoundingClientRect().right + 0.6, names = $U.all('ul .tp-from > span:not(.icon)', box);
+  const out = $U.all('*', box).filter((one) => one.getBoundingClientRect().right > edge).map((one) => one.textContent.slice(0, 20));
+  const long = names.find((one) => one.textContent.includes('大滤杯'));
+  return (!out.length && !!long && long.getClientRects().length === 1 && long.scrollWidth <= long.clientWidth + 1) || out.join('；') || '名字没写全'; })()"
 # 名字右边那一截有没有画着线
 wired() { print -r -- "(() => { const row = $U.all('.tp-src li').find((one) => one.textContent === '$1'), c = $U.q('.tp-vine');
   const { right, top, height } = row.getBoundingClientRect(), at = c.getBoundingClientRect(), k = c.width / at.width;
@@ -26,6 +31,7 @@ check "多过八处的先列五处，剩下的收成一行，写着还有几处�
   "($U.q('h4[data-group=原始出处]').textContent === '原始出处 13 处' && $rows.join('、') === '$five、还有 8 处' && $U.all('.tp-src-more').length === 1) || $rows.join('、')"
 ab eval "$U.q('.tp-wrong button').click()" >/dev/null
 expect "点中的句子用到收着的那几处：亮的是「还有 8 处」（防：点了一句，左边没有一处亮，看不出查没查过）" "$lit === '还有 8 处,咖啡论坛' || $lit"
+expect "依据里网站的名字写全，长的折行，不伸出那一栏（防：「测的是哪一版」截掉了看不出来，字伸到窗口外面）" "$fits"
 expect "线从「还有 8 处」牵出去，没用到的几处不牵" "$(wired '还有 8 处') && $(wired 咖啡论坛) && !$(wired '第 1 份说明书')"
 check "点「还有 8 处」：一点点露出来，正文一直在原处（防：左边一展开，正读着的字跟着跳）" \
   "$U.still(() => $more.click(), () => $U.q('.tp-art h2'))"
@@ -45,4 +51,6 @@ expect "窗口窄、名单排在正文前面，一样能展开" "$rows.length ==
 ab eval "$U.roll($U.q('.tp-part'), 200)" >/dev/null
 check "滚到正文再收起：正读着的字不动（防：上面一收，整页往上跳）" "$U.still(() => $more.click(), () => $U.q('.tp-part'))"
 expect "收回去了" "$rows.join('、') === '$five、还有 8 处'"
+ab eval "$U.q('.tp-wrong button').click()" >/dev/null
+expect "依据那一栏窄了，网站的名字照样写全、不伸出去" "$fits"
 no_page_errors "知识库：主题页的来源"

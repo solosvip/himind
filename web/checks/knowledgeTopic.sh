@@ -72,10 +72,9 @@ expect "一句的依据：先为什么这么标，再是查过的几处，最后
   "(() => { const says = ['.tp-why', 'ul', 'blockquote'].map((at) => document.querySelector('.tp-proof ' + at));
      return says.every(Boolean) && says.every((el, i) => !i || !!(says[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)); })()"
 check "查过的每一处写着叫什么、是原始出处还是第三方，左边那几处跟着亮（防：只看见一串网址，不知道谁说的）" \
-  "(() => { const words = (el) => [...el.querySelectorAll('span:not(.icon), time')].map((one) => one.textContent).join(' ');
-     const rows = [...document.querySelectorAll('.tp-proof ul .tp-from')].map(words);
+  "(() => { const rows = [...document.querySelectorAll('.tp-proof ul .tp-from')].map((el) => el.textContent);
      const lit = [...document.querySelectorAll('.tp-src li[data-site][data-on]')].map((el) => el.textContent);
-     return rows.join() === '冲煮说明书 原始出处,咖啡论坛 第三方' && lit.join() === '冲煮说明书,咖啡论坛'; })()"
+     return rows.join() === '冲煮说明书 原始出处,咖啡论坛（用的是六十克粉的大滤杯，不是这里说的十五克） 第三方' && lit.join() === '冲煮说明书,咖啡论坛'; })()"
 check "收藏里那句原话下面写着差在哪（防：只说这一句有误，不说原文哪儿不对）" \
   "document.querySelector('.tp-fault')?.previousElementSibling?.tagName === 'P' && document.querySelector('.tp-fault').textContent === '有误说要一分钟，说明书写的是三四十秒'"
 ab eval "document.querySelector('.tp-src li[data-site] button').click()" >/dev/null
