@@ -15,6 +15,8 @@ extension Knowledge {
             var summary: String
             var verdict: String?
             var why: String?
+            /// 它的话都长在知识树上，没有自己的一页
+            var onTree: Bool?
         }
 
         /// 在原文的第几段、第几个字到第几个字（从 0 数，照 UTF-16，和网页里的字串一样数）

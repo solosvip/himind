@@ -8,7 +8,9 @@ const job = (over: Partial<ExtractJob> = {}): ExtractJob => ({
   unplaced: null,
   ...over,
 });
-const names = (id: string) => ({ d1: '知识点', d2: '提示词' })[id] ?? id;
+const names = (id: string) => ({ d1: '说法', d2: '提示词' })[id] ?? id;
+/** 一个方向拆出了几份；拆成一句句说法的那个另有几句 */
+const made = (direction: string, entries: number, says: number | null = null) => ({ direction, entries, says });
 
 describe('侧栏那一行数什么', () => {
   it('正在做的、整队停住的、没看过的失败分开数', () => {
@@ -104,11 +106,19 @@ describe('这一件现在说什么', () => {
     expect(stateLine(job({ doing: 'd2' }), names)).toBe('正在拆解：提示词');
     expect(stateLine(job({ waits: '模型繁忙，稍后自动继续' }), names)).toBe('模型繁忙，稍后自动继续');
     expect(stateLine(job({ state: 'queued', why: '余额不足' }), names)).toBe('已暂停：余额不足');
-    expect(stateLine(job({ state: 'done', made: [{ direction: 'd1', entries: 3 }, { direction: 'd2', entries: 2 }] }), names))
-      .toBe('已拆出 5 条：知识点 3 条、提示词 2 条');
+    expect(stateLine(job({ doing: 'd1' }), names)).toBe('正在拆解：说法');
+    expect(stateLine(job({ state: 'done', made: [made('d1', 3, 17), made('d2', 2)] }), names)).toBe('已拆出 17 句说法、提示词 2 条');
     expect(stateLine(job({ state: 'done' }), names)).toBe('没有可拆出的内容');
     expect(stateLine(job({ state: 'failed', why: '密钥不对' }), names)).toBe('拆解失败：密钥不对');
     expect(stateLine(job({ state: 'canceled', why: '收藏已移到最近删除' }), names)).toBe('已停止：收藏已移到最近删除');
+  });
+
+  it('说法照句数；以前拆的没记几句，只说拆出了说法；一句都没收下的不写（防：旧的写成「0 句说法」）', () => {
+    const done = (...of: ExtractJob['made']) => stateLine(job({ state: 'done', made: of }), names);
+    expect(done(made('d1', 1))).toBe('已拆出说法');
+    expect(done(made('d1', 1), made('d2', 2))).toBe('已拆出说法、提示词 2 条');
+    expect(done(made('d1', 1, 0), made('d2', 2))).toBe('已拆出提示词 2 条');
+    expect(done(made('d1', 1, 0))).toBe('没有可拆出的内容');
   });
 
   it('拆完以后：在归、没轮到、停住；几点接着做，不是今天的带上哪天（防：隔一天才再来的只写 02:20，当成今天）', () => {
@@ -122,7 +132,7 @@ describe('这一件现在说什么', () => {
 
   it('下面几行：长进哪个主题、几句待归类排在前面（点得过去），没有可拆的、没看到的图和视频跟在后面', () => {
     const done = job({
-      state: 'done', made: [{ direction: 'd1', entries: 3 }], nothing: [{ direction: 'd2', why: '没有提示词' }], waiting: 2, unseen: 1,
+      state: 'done', made: [made('d1', 3, 9)], nothing: [{ direction: 'd2', why: '没有提示词' }], waiting: 2, unseen: 1,
       grew: [{ topic: { id: 'n1', name: '手冲发酸怎么调' }, did: '补了一段水温' }],
     });
     expect(resultLines(done, names)).toEqual([
@@ -131,24 +141,25 @@ describe('这一件现在说什么', () => {
       { kind: 'note', text: '提示词没有可拆出的内容：没有提示词' },
       { kind: 'note', text: '1 张图片不在这台电脑上，图中文字未识别' },
     ]);
+    expect(resultLines(job({ state: 'done', nothing: [{ direction: 'd1', why: '只是打招呼' }] }), names)).toEqual([{ kind: 'note', text: '没有可拆出的说法：只是打招呼' }]);
   });
 
   it('没归入知识树的写几条、为什么、自己几点再来；不会自己再来的不写', () => {
     const until = new Date(new Date().setHours(15, 20, 0, 0)).toISOString(), why = '无法识别 AI 的回复';
-    const left = (over: Partial<ExtractJob>) => resultLines(job({ state: 'done', made: [{ direction: 'd1', entries: 3 }], ...over }), names);
+    const left = (over: Partial<ExtractJob>) => resultLines(job({ state: 'done', made: [made('d1', 3, 9)], ...over }), names);
     expect(left({ unplaced: { entries: 2, why, until } })).toEqual([{ kind: 'note', text: `有 2 条未能归入知识树：${why}（15:20 自动重试）` }]);
     expect(left({ unplaced: { entries: 2, why, until: null } })).toEqual([{ kind: 'note', text: `有 2 条未能归入知识树：${why}`, error: true }]);
   });
 
-  it('拆完在归的：先说拆出几条，再说归到哪了（防：拆出几条掉在最底下，像另一件事）', () => {
+  it('拆完在归的：先说拆出多少，再说归到哪了（防：拆出多少掉在最底下，像另一件事）', () => {
     const grew = [{ topic: { id: 'n1', name: '滤杯怎么挑' }, did: '增加来源' }];
-    const settling = job({ state: 'settling', made: [{ direction: 'd1', entries: 4 }], waiting: 2, grew });
-    expect(resultLines(settling, names).map((line) => (line.kind === 'note' ? line.text : line.kind))).toEqual(['已拆出 4 条：知识点 4 条', 'topic', 'waiting']);
+    const settling = job({ state: 'settling', made: [made('d1', 1, 14)], waiting: 2, grew });
+    expect(resultLines(settling, names).map((line) => (line.kind === 'note' ? line.text : line.kind))).toEqual(['已拆出 14 句说法', 'topic', 'waiting']);
   });
 
   it('没做完就没拆成的：已经拆出来的那几个方向照写', () => {
-    const failed = job({ state: 'failed', why: '回复太长', made: [{ direction: 'd1', entries: 3 }] });
-    expect(resultLines(failed, names)).toEqual([{ kind: 'note', text: '知识点 3 条' }]);
+    const failed = job({ state: 'failed', why: '回复太长', made: [made('d1', 1, 9), made('d2', 3)] });
+    expect(resultLines(failed, names)).toEqual([{ kind: 'note', text: '9 句说法' }, { kind: 'note', text: '提示词 3 条' }]);
   });
 
   it('整件没拆成、几个方向原因一样：上面那一行说过了，不一个方向再说一遍；原因不一样的照写', () => {
@@ -176,11 +187,12 @@ describe('做完说一声', () => {
     expect(justFinished(before, now).map((one) => one.id)).toEqual(['j1']);
   });
 
-  it('长进一个主题说主题名、能点过去；长进几个说几个；没沉淀的说拆出几条；失败说失败', () => {
+  it('长进一个主题说主题名、能点过去；长进几个说几个；没沉淀的说拆出多少；失败说失败', () => {
     const grew = [{ topic: { id: 'n1', name: '手冲发酸怎么调' }, did: '' }];
     expect(announcement(job({ state: 'done', grew }))).toEqual({ text: '已补充到「手冲发酸怎么调」', topic: 'n1', failed: false });
     expect(announcement(job({ state: 'done', grew: [...grew, ...grew] })).text).toBe('已补充到 2 个主题');
-    expect(announcement(job({ state: 'done', made: [{ direction: 'd1', entries: 2 }] })).text).toBe('「手冲咖啡怎么冲」已拆出 2 条');
+    expect(announcement(job({ state: 'done', made: [made('d2', 2)] })).text).toBe('「手冲咖啡怎么冲」已拆出 2 条');
+    expect(announcement(job({ state: 'done', made: [made('d1', 1, 9), made('d2', 2), made('d3', 1)] })).text).toBe('「手冲咖啡怎么冲」已拆出 9 句说法、3 条其他内容');
     expect(announcement(job({ state: 'failed' })).text).toBe('「手冲咖啡怎么冲」拆解失败');
     expect(announcement(job({ state: 'done', grew, unplaced: { entries: 1, why: '', until: null } })))
       .toEqual({ text: '「手冲咖啡怎么冲」有 1 条未能归入知识树', topic: null, failed: true });
@@ -188,6 +200,6 @@ describe('做完说一声', () => {
 
   it('名字长的截短（防：推文没有标题，名字是正文开头，一行全被它占满，看不到拆出了几条）', () => {
     const title = '阳台上的薄荷养了两年，把几条管用的记在这里，省得每次都去翻';
-    expect(announcement(job({ title, state: 'done', made: [{ direction: 'd1', entries: 2 }] })).text).toBe('「阳台上的薄荷养了两年，把…」已拆出 2 条');
+    expect(announcement(job({ title, state: 'done', made: [made('d2', 2)] })).text).toBe('「阳台上的薄荷养了两年，把…」已拆出 2 条');
   });
 });

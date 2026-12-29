@@ -108,7 +108,7 @@ report() { print -r -- "  当时：$(ab eval "JSON.stringify(window.__gauge$1)")
 # 上一页量的先收起来，开下一页再放回去接着记
 kept='{"opened":{},"worst":{},"when":{},"rules":{}}'
 for round in 1 2 3; do
-  open_shell "?sources=all&kbtree=huge&kbentries=$count"
+  open_shell "?sources=all&kbtree=huge&kbentries=$count&kbown"
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
   steady "document.getElementsByTagName('*').length"
   ab eval "$gauge; Object.assign(window.__gauge, $kept); window.__gauge.ruler(); true" >/dev/null
@@ -119,7 +119,7 @@ for round in 1 2 3; do
   check "走进主干了（防：点空了，量的是没动的页面）" "document.querySelectorAll('.kt-limb .kt-row').length > 3"
   ab eval "window.__gauge.move('走回整棵树', document.querySelector('.list-pane .tb button[aria-label^=返回]'), 1200).then(() => true)" >/dev/null
   check "走回来了" "!!document.querySelector('.kt-trunk') && !document.querySelector('.kt-limb')"
-  for one in '1 知识点 .kb-wv' '2 提示词 .kb-card' '3 写作方法 .kb-op' '4 选题 .kb-pi' '5 工具 .kb-tool'; do
+  for one in '6 小窍门 .kb-wv' '2 提示词 .kb-card' '3 写作方法 .kb-op' '4 选题 .kb-pi' '5 工具 .kb-tool'; do
     row=(${=one})
     ab eval "window.__gauge.open('${row[2]}', '[data-kb-row=d000000000${row[1]}]', '${row[3]}').then(() => true)" >/dev/null
   done

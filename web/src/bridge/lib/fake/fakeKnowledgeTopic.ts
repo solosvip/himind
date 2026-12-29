@@ -154,8 +154,10 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   const common = script.said.find((said) => said.by.length > 1);
   const later = sources.slice(SAVED.length).map(({ author }, i): Said['by'][0] => [SAVED.length + i, `${author}也这么说`]);
   const byOf = (said: Said) => (said === common ? [...said.by, ...later] : said.by);
-  // 每个来源各拆出的那一条，条目列表里真有的
-  const entries = [lookEntry(1), lookEntry(3), entryAt(DIRECTIONS[3]!, 0), lookEntry(8)];
+  // 每个来源各拆出的那一条，条目列表里真有的。有用户自己建的查阅方向时（?kbown）是它拆的，有自己的列表和条目页
+  const own = DIRECTIONS[5];
+  const look = (i: number) => (own ? { ...entryAt(own, i), on_tree: false } : { ...lookEntry(i), on_tree: true });
+  const entries = [look(1), look(3), { ...entryAt(DIRECTIONS[3]!, 0), on_tree: false }, look(8)];
   const claims = script.said.filter((said) => !said.by.length || said.by.some(([i]) => i < sources.length)).map((said) => ({
     id: said.id,
     facet: facet(said.facet),
@@ -169,6 +171,7 @@ export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
         claim: `c${said.id.slice(1)}${i}`,
         entry: entries[i % entries.length]!.id,
         title: entries[i % entries.length]!.title,
+        ...(entries[i % entries.length]!.on_tree ? { on_tree: true } : {}),
         item: sources[i]!.key,
         relation: against ? 'against' : 'same',
         text: said.text,

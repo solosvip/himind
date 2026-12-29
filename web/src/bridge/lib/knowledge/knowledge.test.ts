@@ -87,7 +87,7 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
     expect(said).toEqual(read.notes.map((note) => (note.at.length ? note.quotes : [])));
     expect(read.notes.map((note) => note.mark)).toEqual(['confirmed', 'single', 'disputed', 'opinion', 'outdated']);
     expect(read.notes.at(-1)).toMatchObject({ unused: '和闷蒸没有关系', at: [], topic: { name: '闷蒸要不要做' } });
-    expect(read.entries.map((one) => one.verdict)).toEqual(['大体可信', null]);
+    expect(read.entries.map((one) => [one.verdict, one.onTree])).toEqual([['大体可信', true], [null, false]]);
     // 彻底删掉的没有原文，也没有小图
     const { text: _text, media: _media, ...gone } = originalSample;
     expect(original(gone)).toMatchObject({ text: null, media: [] });
@@ -115,6 +115,27 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
       written,
     ]);
     expect(Object.values(entrySample.by_id).flatMap((one) => entry(one)!.idea ?? [])).toEqual([written]);
+  });
+
+  it('长在知识树上的那一样：方向、条目、主题页的依据上都写着，没写的算不是（防：点它的来源，打开一页已经拿掉的列表）', () => {
+    const read = directions(directionsSample)!.directions;
+    expect(read.filter((one) => one.onTree).map((one) => [one.name, one.label])).toEqual([['知识点', '长到知识树']]);
+    expect(read.filter((one) => !one.onTree && one.label)).toEqual([]);
+    const pages = Object.values(entriesSample.by_direction).map((one) => entries(one)!.direction);
+    expect(pages.filter((one) => one.onTree).map((one) => one.name)).toEqual(['知识点']);
+    const supports = (sample: object) => topic(sample)!.claims.flatMap((claim) => claim.supports.map((one) => one.onTree));
+    expect(new Set(supports(topicSample))).toEqual(new Set([true]));
+    const bare = topicSample.claims.map((claim) => ({ ...claim, supports: claim.supports.map(({ on_tree: _onTree, ...support }) => support) }));
+    expect(new Set(supports({ ...topicSample, claims: bare }))).toEqual(new Set([false]));
+  });
+
+  it('条目里的一句和树上那一句是什么关系，三种都读得懂（防：有一句是「补充」，整页打不开）', () => {
+    const sample = Object.values(entrySample.by_id).find((one) => one.claims.some((claim) => 'settled' in claim))!;
+    const relations = ['same', 'adds', 'against'];
+    const turned = relations.map((relation) => ({
+      ...sample, claims: sample.claims.map((claim) => ('settled' in claim ? { ...claim, settled: { claim: 'k1', relation } } : claim)),
+    }));
+    expect(turned.map((one) => entry(one)?.claims.flatMap((claim) => claim.settled?.relation ?? [])[0])).toEqual(relations);
   });
 
   it('改一样东西的回话：每一种都读得懂（防：改成了却当没改成，字退回去）', () => {

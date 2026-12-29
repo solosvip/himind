@@ -1,10 +1,13 @@
 // 假外框的拆解（后台那边是 /v1/knowledge/extract…，样例 app/Tests/Samples/knowledge/extract.json）：
 // 小窗问勾哪几样、开始、进度自己一步步往下走、停下和重试、读不懂时 AI 的原话、一条收藏拆出了什么。
-// 假装的：先照默认勾「知识点」，想一下再加「提示词」；一件活拆完归进知识树上现成的一个主题，等一下、把那一页写完才算做完。
+// 假装的：先照默认勾长到知识树的那一样，想一下再加「提示词」；一件活拆完归进知识树上现成的一个主题，等一下、把那一页写完才算做完。
 // 检查照 __fakeShell.extract 摆：先不先说在想、开不了始的话、下一件出什么岔子。
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
-import { fakeTree, grownBefore } from './fakeKnowledge';
+import { everyTopic, fakeTree, grownBefore } from './fakeKnowledge';
+import { grownAsked, pendingSays, settledSays, straySays } from './fakeGrown';
+import { isRemoved } from './fakeLibrary';
+import { directionRef, DIRECTIONS } from './fakeLibraryWords';
 import { retryWriting } from './fakeKnowledgeChange';
 import { later } from './pace';
 
@@ -20,7 +23,7 @@ export interface FakeJob {
   waits?: string;
   until?: string;
   why?: string;
-  made?: { direction: string; entries: number }[];
+  made?: { direction: string; entries: number; says?: number }[];
   missed?: { direction: string; why: string; heard: boolean }[];
   dropped?: { direction: string; text: string; why: string }[];
   grew?: { topic: { id: string; name: string }; did: string }[];
@@ -52,10 +55,9 @@ export interface FakeExtractHooks {
   push(ids: string[]): void;
 }
 
-const NAMES: Record<string, string> = { d0000000001: '知识点', d0000000002: '提示词', d0000000003: '写作方法', d0000000004: '选题', d0000000005: '工具' };
 const NO_MODEL = '未选择模型，请在设置的「AI 功能」中为「知识库拆解」选择';
-/** 拆出的说法会沉淀到树上的那个方向 */
-const SETTLES = 'd0000000001';
+/** 拆成一句句说法、长到树上的那个方向，一条收藏拆出这么多句；六句长上去了 */
+const SETTLES = DIRECTIONS[0]!.id, SAYS = 9, GREW = 6;
 
 const keyOf = (item: WireItem) => `${item.source}/${item.source_id}`;
 
@@ -114,7 +116,7 @@ export function fakeExtract(hooks: FakeExtractHooks) {
     }
     const settles = directions.includes(SETTLES);
     const topic = settles ? someTopic(fakeTree(undefined, true).trunks as { list?: unknown; children?: unknown }[]) : null;
-    const made = directions.map((direction, i) => ({ direction, entries: 3 - (i % 3) }));
+    const made = directions.map((direction, i) => (direction === SETTLES ? { direction, entries: 1, says: SAYS } : { direction, entries: 3 - (i % 3) }));
     // 和真后台一样：拆完先排着、归进去、等着写、写完那一页才算做完
     const settling = (over: Partial<FakeJob>) => () => ({ state: 'settling' as const, doing: undefined, waits: undefined, ...over });
     const placed = topic ? { grew: [{ topic, did: '补了一段水温，多了两条来源' }], waiting: 2 } : {};
@@ -143,29 +145,36 @@ export function fakeExtract(hooks: FakeExtractHooks) {
   };
   /** 知识库里本来就有的，加上做完的那几件：这一条拆出了什么 */
   const grown = (key: string) => {
-    const before = grownBefore(key, hooks.items()), done = controls.jobs.filter((job) => job.key === key && job.state === 'done');
+    const before = grownAsked(everyTopic()) ?? grownBefore(key, hooks.items()), done = controls.jobs.filter((job) => job.key === key && job.state === 'done');
     const entries = done.flatMap((job) =>
       (job.made ?? []).flatMap((one) =>
         Array.from({ length: one.entries }, (_, n) => ({
           id: `e${one.direction.slice(-1)}${String(n).padStart(9, '0')}`,
           title: `${job.title.slice(0, 20)}（${n + 1}）`,
-          direction: { id: one.direction, name: NAMES[one.direction] ?? '知识点', icon: 'quote' },
+          direction: directionRef(DIRECTIONS.find((d) => d.id === one.direction) ?? DIRECTIONS[0]!),
         })),
       ),
     );
-    const topics = done.flatMap((job) => (job.grew ?? []).map((one) => ({ ...one.topic, path: [], claims: 1 })));
+    const split = done.filter((job) => job.made?.some((one) => one.says));
+    const topics = split.flatMap((job) => (job.grew ?? []).map((one) => ({ ...one.topic, path: [], claims: GREW })));
+    const says = split.flatMap((job) => (job.grew ? [...settledSays(job.grew[0]!.topic.id, GREW), ...straySays().slice(0, SAYS - GREW)] : pendingSays(SAYS)));
+    // 移出去的那一份，它的说法跟着走
+    const all = [...(before?.entries ?? []), ...entries], kept = all.filter((one) => !isRemoved(one.id));
+    const grows = kept.some((one) => 'on_tree' in one.direction);
     return {
-      ...(before?.verdict ? { verdict: before.verdict } : {}),
-      entries: [...(before?.entries ?? []), ...entries],
+      ...(before?.verdict && kept.length ? { verdict: before.verdict } : {}),
+      entries: kept,
       none: [],
-      topics: [...(before?.topics ?? []), ...topics],
+      topics: grows ? [...(before?.topics ?? []), ...topics] : [],
       waiting: 0,
+      ...(grows ? { says: [...(before?.says ?? []), ...says] } : {}),
     };
   };
   const plan = (keys: string[], waited: boolean): FakeReply | Promise<FakeReply> => {
-    const split: Record<string, number> = {};
-    for (const one of keys.length === 1 ? grown(keys[0]!).entries : []) split[one.direction.id] = (split[one.direction.id] ?? 0) + 1;
-    const common = { split: Object.entries(split).map(([direction, entries]) => ({ direction, entries })), ...(controls.note ? { note: controls.note } : {}) };
+    const split: Record<string, number> = {}, had = keys.length === 1 ? grown(keys[0]!) : null;
+    for (const one of had?.entries ?? []) split[one.direction.id] = (split[one.direction.id] ?? 0) + 1;
+    const splitOf = ([direction, entries]: [string, number]) => ({ direction, entries, ...(direction === SETTLES ? { says: had?.says?.length ?? 0 } : {}) });
+    const common = { split: Object.entries(split).map(splitOf), ...(controls.note ? { note: controls.note } : {}) };
     const first = controls.suggested.slice(0, 1);
     if (controls.cannot) return { status: 200, body: { checked: first, cannot: controls.cannot, ...common } };
     if (controls.thinking && !waited) return { status: 200, body: { checked: first, thinking: true, ...common } };

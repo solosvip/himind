@@ -29,7 +29,7 @@ export function ProgressSheet({ shell, openSettings, openPage }: {
   useEffect(() => {
     if (open) markSeen(list.shown.filter((job) => job.state === 'failed' || isUnplaced(job)).map((job) => job.id));
   }, [open, list]);
-  const nameOf = (id: string) => directions?.find((one) => one.id === id)?.name ?? '已删除的方向';
+  const nameOf = (id: string) => directions?.find((one) => one.id === id)?.thing ?? '已删除的方向';
   /** 关了窗口再过去 */
   const leave = (go: () => void) => {
     closeProgress();

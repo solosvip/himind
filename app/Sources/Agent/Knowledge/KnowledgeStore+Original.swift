@@ -11,7 +11,8 @@ extension KnowledgeStore {
         """
     /// 一条收藏拆出来的几份，先看哪一份：查证过的在前，再看哪份长到树上的句子多
     static let rankedEntries = """
-        SELECT e.id, e.title, e.summary, e.mine, e.verdict, e.verdict_why FROM kb_entries e LEFT JOIN kb_sayings s ON s.entry = e.id AND s.state = 'settled'
+        SELECT e.id, e.title, e.summary, e.mine, e.verdict, e.verdict_why, e.direction
+        FROM kb_entries e LEFT JOIN kb_sayings s ON s.entry = e.id AND s.state = 'settled'
           LEFT JOIN kb_supports u ON u.saying = s.id LEFT JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL
         WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL GROUP BY e.id
         ORDER BY COALESCE(e.verdict, '') = '', COUNT(c.id) DESC, e.made_at, e.position, e.id
@@ -25,11 +26,12 @@ extension KnowledgeStore {
     }
 
     func ranked(_ kept: Int64) throws -> [Knowledge.Original.One] {
-        try database.rows(Self.rankedEntries, [.integer(kept)]).compactMap { row in
+        let onTree = try directions.onTree()
+        return try database.rows(Self.rankedEntries, [.integer(kept)]).compactMap { row in
             guard let id = row[0].text else { return nil }
             let mine = KnowledgeTable.mine(row[3].text), verdict = row[4].text.flatMap { $0.isEmpty ? nil : $0 }
             return .init(id: id, title: mine["title"] ?? row[1].text ?? "", summary: mine["summary"] ?? row[2].text ?? "",
-                         verdict: verdict, why: verdict == nil ? nil : row[5].text)
+                         verdict: verdict, why: verdict == nil ? nil : row[5].text, onTree: row[6].text == onTree ? true : nil)
         }
     }
 

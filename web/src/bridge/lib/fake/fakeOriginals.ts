@@ -1,6 +1,9 @@
 // 假外框的一条收藏的原文（GET /v1/knowledge/original）：主题页那四条来源各有一篇，全是编的。
 // 查过哪几句照主题页上的说法来，在字里找得到的给出位置；四篇各管一种情形：两句挨着、一句套着一句的；很长、要收起一截的；
 // 带表、有一句在原文里找不到的；原文已经删掉的。
+import { entryAt } from './fakeLibrary';
+import { DIRECTIONS } from './fakeLibraryWords';
+
 interface Said {
   id: string;
   facet: string;
@@ -9,7 +12,10 @@ interface Said {
   text: string;
   unused?: string;
   checked: unknown[];
-  supports: { item: string; entry: string; title: string; quotes: { text: string; now?: string }[]; fault?: string; note?: string }[];
+  supports: {
+    claim: string; item: string; entry: string; title: string; on_tree?: boolean;
+    quotes: { text: string; now?: string }[]; fault?: string; note?: string;
+  }[];
 }
 
 export interface OpenTopic {
@@ -147,10 +153,11 @@ export function fakeOriginal(key: string, topic: OpenTopic) {
       {
         id: own?.entry ?? 'e0000000001',
         title: own?.title ?? item.title,
+        ...(own?.on_tree ? { on_tree: true } : {}),
         summary: '先调磨度，再调水温；一次只动一样',
         ...(verdict ? { verdict: verdict[0], why: verdict[1] } : {}),
       },
-      ...(at === 0 ? [{ id: 'e0000000099', title: '磨度对照：几款磨豆机各拧到第几格', summary: '常见的几款磨豆机，中细研磨各在哪一格' }] : []),
+      ...(at === 0 ? [{ ...entryAt(DIRECTIONS[1]!, 0), summary: '把每包的烘焙日期和剩多少贴进去，回一张表' }] : []),
     ],
     ...(blocks ? { text: blocks } : {}),
     media: MEDIA[at] ?? [],

@@ -157,9 +157,15 @@ enum ReaderPages {
         if !entry.fields.isEmpty { parts.append(entry.fields.map { "- \($0.name)：\($0.text)" }.joined(separator: "\n")) }
         if let take = entry.take?.text ?? entry.take?.url, !entry.body.contains(take) { parts.append(take) }
         parts.append(entry.body)
+        if !entry.claims.isEmpty { parts.append("## 拆出的说法\n\n" + entry.claims.map(said).joined(separator: "\n")) }
         if !entry.quotes.isEmpty { parts.append("## 原话\n\n" + entry.quotes.map { "> \($0.now ?? $0.text)" }.joined(separator: "\n>\n")) }
         if !entry.topics.isEmpty { parts.append("## 所在主题\n\n" + entry.topics.map { "- \($0.name)　编号 \($0.id)" }.joined(separator: "\n")) }
         return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// 条目里的一句，长进了哪个主题
+    private static func said(_ one: Knowledge.Said) -> String {
+        "- \(one.text)　" + (one.topic.map { "在主题「\($0.name)」，编号 \($0.id)" } ?? (one.state == .skipped ? "没有归入知识树" : "还没有归入知识树"))
     }
 
     /// 选题写没写过、还来不来得及

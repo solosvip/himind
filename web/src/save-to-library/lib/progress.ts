@@ -1,8 +1,10 @@
 // 进度和结果的话：侧栏那一行、进度窗口、右下角的提示条都照这里写。只有计算。
 import type { ExtractJob } from '../../bridge';
-import { dateText } from '../../shared';
+import { gotText, SAYING } from '../../knowledge';
+import { dateText, spaced } from '../../shared';
 import { nameOf as itemName } from '../../undo';
 
+/** 一个方向拆出来的东西怎么叫（knowledge 的 thingOf） */
 type NameOf = (direction: string) => string;
 
 const RUNNING = new Set<ExtractJob['state']>(['queued', 'reading', 'splitting', 'settling']);
@@ -14,9 +16,22 @@ export const isStuck = (job: ExtractJob) => isWaiting(job) && job.why !== null;
 /** 有几份没归入知识树，自己也不会再来了：等用户点重试 */
 export const isUnplaced = (job: ExtractJob) => job.state === 'done' && job.unplaced !== null && job.unplaced.until === null;
 
-const total = (job: ExtractJob) => job.made.reduce((sum, one) => sum + one.entries, 0);
-const made = (job: ExtractJob, nameOf: NameOf) => job.made.map((one) => `${nameOf(one.direction)} ${one.entries} 条`);
-const madeLine = (job: ExtractJob, nameOf: NameOf) => (total(job) ? `已拆出 ${total(job)} 条：${made(job, nameOf).join('、')}` : '没有可拆出的内容');
+/** 每个方向拆出了多少：说法照句数，别的照条数。以前拆的没记几句，只写拆出了说法 */
+const made = (job: ExtractJob, nameOf: NameOf) =>
+  job.made.flatMap(({ direction, entries, says }) => {
+    const name = nameOf(direction);
+    if (says !== null) return says ? [gotText(says, 0)] : [];
+    return [name === SAYING ? name : `${name} ${entries} 条`];
+  });
+const madeLine = (job: ExtractJob, nameOf: NameOf) => {
+  const got = made(job, nameOf);
+  return got.length ? `已拆出${spaced(got.join('、'))}` : '没有可拆出的内容';
+};
+/** 一共拆出了多少；什么都没有是空的 */
+const total = (job: ExtractJob) => {
+  const sum = (of: (one: ExtractJob['made'][number]) => number) => job.made.reduce((all, one) => all + of(one), 0);
+  return gotText(sum((one) => one.says ?? 0), sum((one) => (one.says === null ? one.entries : 0)));
+};
 
 /** 整队停住时该去设置的哪一页：话里说了「模型」的去那一页，别的（没选模型、余额）去「AI 功能」 */
 export const settingsFor = (why: string) => (why.includes('「模型」') ? '模型' : 'AI 功能');
@@ -110,7 +125,7 @@ export function resultLines(job: ExtractJob, nameOf: NameOf): ResultLine[] {
   // 做完了的，上面那一句已经说了拆出几条；拆完在归的，先说拆出几条，再说归到哪了
   const split = job.state === 'done' ? [] : job.state === 'settling' ? [madeLine(job, nameOf)] : made(job, nameOf);
   const notes = [
-    ...job.nothing.map((one) => `${nameOf(one.direction)}没有可拆出的内容：${one.why}`),
+    ...job.nothing.map(({ direction, why }) => `${nameOf(direction) === SAYING ? `没有可拆出的${SAYING}` : `${nameOf(direction)}没有可拆出的内容`}：${why}`),
     // 整件没拆成、原因和上面那一行一样的，不再一个方向说一遍
     ...job.missed.filter((one) => !(job.state === 'failed' && one.why === job.why)).map((one) => `${nameOf(one.direction)}拆解失败：${one.why}`),
     ...(job.unseen ? [`${job.unseen} 张图片不在这台电脑上，图中文字未识别`] : []),
@@ -146,7 +161,7 @@ export function announcement(job: ExtractJob): Announcement {
   const [first] = job.grew;
   if (first && job.grew.length === 1) return { text: `已补充到「${first.topic.name}」`, topic: first.topic.id, failed: false };
   if (first) return { text: `已补充到 ${job.grew.length} 个主题`, topic: null, failed: false };
-  return { text: total(job) ? `${name}已拆出 ${total(job)} 条` : `${name}没有可拆出的内容`, topic: null, failed: false };
+  return { text: total(job) ? `${name}已拆出 ${total(job)}` : `${name}没有可拆出的内容`, topic: null, failed: false };
 }
 
 /** 一批（一次存了几条）全做完了说的那一句；全是自己停下的不说 */

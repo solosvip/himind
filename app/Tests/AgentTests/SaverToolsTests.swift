@@ -144,7 +144,9 @@ import Testing
             _ = try await open.agent.post("/v1/collect", FakeTweets.collect(root: id, [FakeTweets.tweet(id, text: ExtractTests.text)]))
         }
         await open.agent.downloaded()
-        let name = try #require(try await library.knowledgeDirections().directions.first(where: \.on)?.name)
+        // 头一个是知识点：窗口里叫「长到知识树」，用户照那个说，拼给模型的还是原来的名字
+        let first = try #require(try await library.knowledgeDirections().directions.first(where: \.on)), name = first.name
+        let label = try #require(first.label)
         func ask(_ ids: [String], _ directions: [String]) async throws -> (text: String, failed: Bool) {
             try await open.use("add_to_knowledge", ["ids": .array(ids.map { .string($0) }), "directions": .array(directions.map { .string($0) })])
         }
@@ -153,7 +155,7 @@ import Testing
         let refusals: [([String], [String], String)] = [
             ([], [name], "1～10"),
             ((0..<11).map { "x/\($0)" }, [name], "1～10"),
-            (["x/101"], ["没有的方向"], "只能写"),
+            (["x/101"], ["没有的方向"], "只能写：\(label)、"),
             (["x/404"], [name], "找不到"),
             (["x/101", "x/102"], [name], "找不到"),
         ]
@@ -163,8 +165,8 @@ import Testing
         }
         #expect(model.asked.isEmpty, "没答应拆的，一回都不问模型（会花钱）")
 
-        let begun = try await ask(["x/101", "x/101"], [name])
-        #expect(!begun.failed && begun.text.contains("开始拆解 1 条") && begun.text.contains(name), "\(begun.text)")
+        let begun = try await ask(["x/101", "x/101"], [label])
+        #expect(!begun.failed && begun.text.contains("开始拆解 1 条") && begun.text.contains(label), "\(begun.text)")
         await open.agent.agent.extractor.idle()
         #expect(model.directions == [name])
         #expect(try await library.extractHad("x/101").map(\.entries) == [1])

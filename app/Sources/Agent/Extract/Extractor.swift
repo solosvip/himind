@@ -290,8 +290,10 @@ actor Extractor {
         switch outcome {
         case .answer(let answer):
             (busy, unsure, answered[mark]) = (0, 0, nil)
-            try await keep(answer, id, Knowledge.Split(item: source.key, textVersion: source.version, direction: direction,
-                                                       directionVersion: file.version, model: asker.name, entries: answer.entries, none: answer.none))
+            try await keep(answer, id, onTree: file.onTree, Knowledge.Split(
+                item: source.key, textVersion: source.version, direction: direction, directionVersion: file.version, model: asker.name,
+                entries: answer.entries, none: answer.none
+            ))
         case .unreadable(let heard):
             unsure += 1
             answered[mark] = nil
@@ -328,7 +330,7 @@ actor Extractor {
     }
 
     /// 交给「存」：原话由它逐句核对，没收下的记进丢掉了几句
-    private func keep(_ answer: ExtractAnswer, _ id: Int64, _ split: Knowledge.Split) async throws {
+    private func keep(_ answer: ExtractAnswer, _ id: Int64, onTree: Bool, _ split: Knowledge.Split) async throws {
         let direction = split.direction
         let reply: Knowledge.SplitReply
         do { reply = try await library.storeSplit(split) } catch let rejection as Rejection {
@@ -339,7 +341,7 @@ actor Extractor {
             if reply.entries.isEmpty {
                 job.report.nothing.append(.init(direction: direction, why: split.none ?? ""))
             } else {
-                job.report.made.append(.init(direction: direction, entries: reply.entries.count))
+                job.report.made.append(.init(direction: direction, entries: reply.entries.count, says: onTree ? reply.claims.count : nil))
             }
             job.report.dropped += answer.dropped.map { .init(direction: direction, text: $0, why: "原文中没有这一处") }
             job.report.dropped += reply.refused.map { .init(direction: direction, text: $0.text, why: $0.why) }

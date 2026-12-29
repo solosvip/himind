@@ -3,6 +3,7 @@
 import type { Grown, Item, Reasons } from '../../bridge';
 import { shownCategories, type Categories } from '../../categories';
 import type { InfoBarProps } from '../../item-info';
+import { gotText } from '../../knowledge';
 import { shownReasons } from '../../reasons';
 import type { Filing } from './useFiling';
 
@@ -21,6 +22,8 @@ export interface DetailInfoActions {
   onReveal(item: Item): void;
   /** 存到知识库 */
   onKb(item: Item): void;
+  /** 拆过的：看拆出了什么，贴着那颗按钮开 */
+  onGrown(item: Item, button: HTMLElement): void;
   /** 看它的原文哪句能信；topic 是它写进去最多的那个主题，没长到树上的没有 */
   onVerdict(item: Item, topic: string | undefined): void;
 }
@@ -30,6 +33,7 @@ const mostIn = (topics: Grown['topics']) => [...topics].sort((a, b) => b.claims 
 
 export function detailInfo(shown: Item, actions: DetailInfoActions): InfoBarProps {
   const { filing, grown } = actions;
+  const got = grown ? gotText(grown.says.length, grown.entries.filter((one) => !one.direction.onTree).length) : '';
   const list = actions.categories.all ?? [];
   return {
     categories: shownCategories(shown.categories, list),
@@ -48,6 +52,6 @@ export function detailInfo(shown: Item, actions: DetailInfoActions): InfoBarProp
     copy: () => actions.onCopy(shown),
     reveal: () => actions.onReveal(shown),
     verdict: grown?.verdict ? { text: grown.verdict, open: () => actions.onVerdict(shown, mostIn(grown.topics)) } : null,
-    kb: { entries: grown?.entries.length ?? 0, open: () => actions.onKb(shown) },
+    kb: { got, open: (button) => (got ? actions.onGrown(shown, button) : actions.onKb(shown)) },
   };
 }

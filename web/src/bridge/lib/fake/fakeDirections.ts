@@ -18,6 +18,10 @@ interface Held {
   on: boolean;
   preset: boolean;
   settles: boolean;
+  /** 沉淀着才有：关了「沉淀到知识树」就照旧单列一页 */
+  on_tree?: boolean;
+  /** 改过名的没有：照用户的叫 */
+  label?: string;
   builtin: boolean;
   version: string;
   body: string;
@@ -54,10 +58,11 @@ const no = (status: number, error: string): FakeReply => ({ status, body: { erro
 const done = (id?: string): FakeReply => ({ status: 200, body: { turn: 't0000000001', topics: [], ...(id ? { id } : {}) } });
 
 export function fakeDirections() {
+  const [onTree] = DIRECTIONS;
   let list: Held[] = DIRECTIONS.map((d) => ({
-    id: d.id, name: d.name, icon: d.icon, when: WROTE[d.id]!.when, ...(WROTE[d.id]!.whenNot ? { when_not: WROTE[d.id]!.whenNot } : {}), use: d.use,
-    ...('group' in d ? { group: d.group } : {}), on: true, preset: true, settles: d.settles, builtin: !('own' in d),
-    version: 'a1b2c3d4e5f6', body: WROTE[d.id]!.body,
+    id: d.id, name: d.name, icon: d.icon, when: WROTE[d.id]?.when ?? '', ...(WROTE[d.id]?.whenNot ? { when_not: WROTE[d.id]!.whenNot } : {}), use: d.use,
+    ...('group' in d ? { group: d.group } : {}), on: true, preset: true, settles: d.settles, builtin: !('own' in d), version: 'a1b2c3d4e5f6',
+    body: WROTE[d.id]?.body ?? '',
     ...(d.name === '选题' ? { blanks: [{ name: '写给谁看' }] } : {}), entries: countOf(d.use), outdated: 0,
   }));
   const words = [
@@ -141,8 +146,13 @@ export function fakeDirections() {
     answer(method: string, path: string, query: URLSearchParams, raw: string | undefined): FakeReply | Promise<FakeReply> | null {
       if (path === KNOWLEDGE_DIRECTIONS_PATH && method === 'GET') {
         const none = { unwritten: 0, written: 0, passed: 0 };
+        const grows = (d: Held) => d.id === onTree!.id && d.settles;
+        const label = (d: Held) => (d.name === onTree!.name && 'label' in onTree! ? { label: onTree.label } : {});
         const marked = list.map((d) => ({
-          ...d, ...(d.builtin && d.body !== WROTE[d.id]!.body ? { edited: true } : {}), ...(d.use === 'pick' ? { ideas: d.builtin ? ideaCounts() : none } : {}),
+          ...d,
+          ...(grows(d) ? { on_tree: true, ...label(d) } : {}),
+          ...(d.builtin && d.body !== WROTE[d.id]!.body ? { edited: true } : {}),
+          ...(d.use === 'pick' ? { ideas: d.builtin ? ideaCounts() : none } : {}),
         }));
         return { status: 200, body: { directions: marked, words } };
       }

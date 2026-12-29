@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import type { Direction, Directions, KnowledgeChange, WindowShell } from '../../bridge';
 import { directionIcon, Icon } from '../../icons';
+import { GROWS, labelOf } from '../../knowledge';
 import { Button, showToast, Switch, useSortable } from '../../parts';
 import { DirectionSheet } from './DirectionSheet';
 import { Group } from './Group';
@@ -56,17 +57,17 @@ export function KnowledgeTab({ shell, online }: { shell: WindowShell; online: bo
       <Group title="拆解方向" note="已开启的方向列在「存到知识库」中，按住拖动可调整顺序。" data-group="directions">
         {remote.state === 'error' && !data && <p className="set-dir-note">{remote.offline ? '无法连接后台' : remote.message}</p>}
         {data?.directions.map((d) => (
-          <div key={d.id} className="set-row set-dir" data-two="" data-sort={d.id} data-row={d.name}>
+          <div key={d.id} className="set-row set-dir" data-two="" data-sort={d.id} data-row={labelOf(d)}>
             <Icon name={directionIcon(d.icon)} />
             <div className="set-text">
-              <div className="set-label">{d.name}</div>
-              <div className="set-desc">{d.when || '未填写适用内容'}</div>
+              <div className="set-label">{labelOf(d)}</div>
+              <div className="set-desc">{d.onTree ? GROWS : d.when || '未填写适用内容'}</div>
             </div>
             <div className="set-end" data-no-sort="">
               <Button size="sm" disabled={off} onClick={() => setManaging({ direction: d })}>
                 管理
               </Button>
-              <Switch checked={d.on} disabled={off} label={`启用「${d.name}」`} onChange={(on) => turn(d.id, on)} />
+              <Switch checked={d.on} disabled={off} label={`启用「${labelOf(d)}」`} onChange={(on) => turn(d.id, on)} />
             </div>
           </div>
         ))}

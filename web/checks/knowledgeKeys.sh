@@ -87,10 +87,11 @@ no_page_errors "知识库：只用键盘走三百行的一页"
 fi
 
 if section 4 五种列表; then
-by_keys
+# 查阅那一种看用户自己建的「小窍门」：自带的「知识点」长在知识树上，没有自己的列表和条目页
+by_keys '&kbown'
 # 名单都有几十条、只画看得见的：各走头二十几处
-to_page '[data-kb-row=d0000000001]' .kb-wv
-tab_through 知识点 .list-pane '.kb-wv-src|.kb-wv-says|.kb-wv-tops, .kt-ask >, .tb >' 26
+to_page '[data-kb-row=d0000000006]' .kb-wv
+tab_through 小窍门 .list-pane '.kb-wv-src|.kb-wv-says|.kb-wv-tops, .kt-ask >, .tb >' 26
 to_page '[data-kb-row=d0000000002]' .kb-card
 tab_through 提示词 .list-pane '.kb-card, .kt-ask >, .tb >' 22
 to_page '[data-kb-row=d0000000003]' .kb-op
@@ -103,10 +104,10 @@ no_page_errors "知识库：只用键盘走五种列表"
 fi
 
 if section 5 条目页和小窗; then
-by_keys
-to_page '[data-kb-row=d0000000001]' .kb-wv
+by_keys '&kbown'
+to_page '[data-kb-row=d0000000006]' .kb-wv
 to_page .kb-wv-src '.kb-en h1'
-tab_through 条目页-知识点 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'
+tab_through 条目页-小窍门 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'
 to_page '[data-kb-row=d0000000002]' .kb-card
 to_page .kb-open '.kb-en h1'
 tab_through 条目页-提示词 .list-pane '.kb-en-src, .kb-en-art, .kb-en-side, .kt-ask >, .tb >'

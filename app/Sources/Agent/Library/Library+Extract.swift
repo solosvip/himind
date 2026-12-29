@@ -84,9 +84,10 @@ extension Library {
         guard parts.count == 2 else { return [] }
         var had: [Knowledge.ExtractPlan.Had] = []
         for entry in try knowledge.grown(source: parts[0], sourceId: parts[1]).entries {
-            if let at = had.firstIndex(where: { $0.direction == entry.direction.id }) { had[at].entries += 1 } else {
-                had.append(.init(direction: entry.direction.id, entries: 1))
-            }
+            let at = had.firstIndex { $0.direction == entry.direction.id } ?? had.endIndex
+            if at == had.endIndex { had.append(.init(direction: entry.direction.id, entries: 0)) }
+            had[at].entries += 1
+            if entry.direction.onTree == true { had[at].says = try (had[at].says ?? 0) + knowledge.said(in: entry.id) }
         }
         return had
     }
@@ -158,7 +159,7 @@ extension Library {
     }
 
     /// 一个拆解方向拆的时候要的几样；删掉了是 nil
-    func extractDirection(_ id: String) throws -> (name: String, settles: Bool, version: String)? {
-        try knowledge.directions.file(id).map { ($0.name, $0.settles, $0.version) }
+    func extractDirection(_ id: String) throws -> (name: String, settles: Bool, onTree: Bool, version: String)? {
+        try knowledge.directions.file(id).map { ($0.name, $0.settles, $0.onTree, $0.version) }
     }
 }

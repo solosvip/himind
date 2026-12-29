@@ -38,6 +38,7 @@ import { TranslateBadge } from '../../translate-flow';
 import { TweetDetail } from '../../tweet-detail';
 import { detailInfo } from './detailInfo';
 import type { Filing } from './useFiling';
+import { openGrown } from './openGrown';
 import { openOriginal, revealInFinder } from './openOriginal';
 import { Pane } from './Pane';
 import { dismissCover, drawCover } from './redrawCover';
@@ -123,7 +124,8 @@ export function DetailPane(props: DetailPaneProps) {
   // 这一条拆出了什么、查证以后的总评
   const grown = useGrown(props.shell, shown && keyOf(shown));
   const onVerdict = (item: Item, topic: string | undefined) => navGo(originalPage(keyOf(item)!, topic));
-  const info = shown && detailInfo(shown, { ...props, reasons, grown, openCategory: toCategory, onReveal, onVerdict });
+  const onGrown = (item: Item, button: HTMLElement) => openGrown(props.shell, keyOf(item)!, button, () => props.onKb(item));
+  const info = shown && detailInfo(shown, { ...props, reasons, grown, openCategory: toCategory, onReveal, onVerdict, onGrown });
   return (
     <section
       ref={props.pane}

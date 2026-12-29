@@ -1,17 +1,17 @@
 // 知识库那几页：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
 import { useLayoutEffect, useMemo, type MouseEvent, type ReactNode } from 'react';
-import type { Ref, SourceItem, WindowShell } from '../../bridge';
-import { useBranch, useFind, useOriginal, useRecent, useTopic, useTopicIf, useTree, useWaiting } from '../../knowledge';
+import type { FoundEntry, Ref, SourceItem, WindowShell } from '../../bridge';
+import { homeOf, useBranch, useDirections, useEntry, useFind, useOriginal, useRecent, useTopic, useTopicIf, useTree, useWaiting } from '../../knowledge';
 import { FindPage } from '../../knowledge-find';
 import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
-import { EntrySheet, EntryTools, Failed, LibraryPage, ListTools, markSource } from '../../library';
+import { EntrySheet, EntryTools, Failed, firstQuote, LibraryPage, ListTools, markSource, reachable } from '../../library';
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
-import { kbPage, navGo, navReturn, ORIGINAL, originalPage, pageKey, searchPage } from '../../nav';
+import { kbPage, navGo, navReplace, navReturn, ORIGINAL, pageKey, searchPage, type Page } from '../../nav';
 import { CapButton, Capsule, EmptyState } from '../../parts';
 import { openSaveToLibrary } from '../../save-to-library';
 import { NO_QUERY, writeQuery } from '../../search';
 import { ALL_SOURCES } from '../../sources';
-import { openNodeMenu, openRename, openTopic, OriginalView, TopicPeek, TopicTools, TopicView } from '../../topic-page';
+import { openNodeMenu, readOriginal, openRename, openTopic, OriginalView, TopicPeek, TopicTools, TopicView } from '../../topic-page';
 import { dropWalk } from '../../walk';
 import { BlankTree } from './BlankTree';
 
@@ -19,11 +19,11 @@ import { BlankTree } from './BlankTree';
 type Reach = (page: string, id: number) => void;
 
 /** 点来源、原话：去那条收藏所在的来源页打开它，那一句标出来；工具栏有「‹」回到原来那一页 */
-const toItem = (reach: Reach) => (item: SourceItem, quote?: string) => {
+const toItem = (reach: Reach, go: (page: Page) => void = navGo) => (item: SourceItem, quote?: string) => {
   markSource(item.id!, quote);
   const page = { source: item.source, path: [] };
   reach(pageKey(page), item.id!);
-  navGo(page);
+  go(page);
 };
 
 /** 照现在的说明把这一份重新拆一回：开「存到知识库」那个小窗，只勾着它那个方向 */
@@ -32,6 +32,13 @@ const resplit = (item: SourceItem, direction: string) =>
 
 /** 树上、名单里点一下：走进那一处 */
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
+const openEntry = (id: string) => navGo(kbPage(['entry', id]));
+/** 找到的一份：没有自己一页的，去它长进的主题、点中它那一句 */
+const openFound = (entry: FoundEntry) => {
+  const home = homeOf(entry);
+  if (home) openTopic(home.id, entry.id);
+  else openEntry(entry.id);
+};
 const menuOn = (shell: WindowShell) => (node: Ref, event: MouseEvent<HTMLElement>) => openNodeMenu(shell, node, event);
 
 /** 走进来不接走动过渡的（没要到、还没有内容）：旧页留着等走过来的那张画马上撤掉 */
@@ -104,8 +111,8 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
       now={now}
       onOpenTopic={(next) => navGo(kbPage(['topic', next]))}
       onOpenItem={toItem(reach)}
-      onOpenOriginal={(key) => navGo(originalPage(key, id))}
-      onOpenEntry={(entry) => navGo(kbPage(['entry', entry]))}
+      onOpenOriginal={(key, claim) => readOriginal(key, id, claim)}
+      onOpenEntry={openEntry}
       onOpenUrl={(url) => shell.openLink(url)}
     />
   );
@@ -126,9 +133,9 @@ function OriginalPage({ shell, item, topicId, reach }: { shell: WindowShell; ite
       now={now}
       onBack={() => topicId && navReturn(kbPage(['topic', topicId]))}
       onOpenTopic={openTopic}
-      onOpenOriginal={(key) => navGo(originalPage(key, topicId))}
+      onOpenOriginal={(key) => readOriginal(key, topicId)}
       onOpenItem={toItem(reach)}
-      onOpenEntry={(entry) => navGo(kbPage(['entry', entry]))}
+      onOpenEntry={openEntry}
       onOpenUrl={(url) => shell.openLink(url)}
     />
   );
@@ -170,11 +177,35 @@ function Found({ shell, q }: { shell: WindowShell; q: string }) {
       again={again}
       failed={found.phase === 'failed' && <Failed offline={found.offline} message={found.message} again={again} />}
       onOpen={open}
-      onOpenEntry={(id) => navGo(kbPage(['entry', id]))}
+      onOpenEntry={openFound}
       onSearchAll={() => navGo(searchPage(ALL_SOURCES.id, writeQuery({ ...NO_QUERY, q })))}
       topicPeek={(id) => <TopicPeek shell={shell} id={id} />}
     />
   );
+}
+
+/** 一个方向的列表。拆出来的都长在知识树上的那一样不单列（列着的时候，设置里又把「沉淀到知识树」打开了）：换成知识树 */
+function List({ shell, id }: { shell: WindowShell; id: string }) {
+  const { directions } = useDirections(shell);
+  const grown = directions?.phase === 'ready' && directions.value.directions.some((one) => one.id === id && one.onTree);
+  useLayoutEffect(() => {
+    if (grown) navReplace(kbPage());
+  }, [grown]);
+  return grown ? null : <LibraryPage shell={shell} id={id} />;
+}
+
+/** 一个条目。没有自己一页的那一样换成别的页：它长进的主题；一句都没长上去的去那条收藏，标出它的原话。收藏也没了，才在这里看 */
+function OneEntry({ shell, id, reach }: { shell: WindowShell; id: string; reach: Reach }) {
+  const { entry } = useEntry(shell, id);
+  const page = entry.phase === 'ready' && entry.value.direction.onTree ? entry.value : null;
+  const away = page !== null && (homeOf(page) !== undefined || reachable(page.item));
+  useLayoutEffect(() => {
+    if (!away) return;
+    const home = homeOf(page!);
+    if (home) openTopic(home.id, id, { replace: true });
+    else toItem(reach, navReplace)(page!.item, firstQuote(page!));
+  }, [away, id]);
+  return away ? null : <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} onResplit={resplit} />;
 }
 
 export function KnowledgePages({ shell, path, reach, items }: {
@@ -190,8 +221,8 @@ export function KnowledgePages({ shell, path, reach, items }: {
   if (kind === 'waiting') return <Waiting shell={shell} reach={reach} />;
   if (kind === 'recent') return <Updates shell={shell} />;
   if (kind === 'find' && id) return <Found shell={shell} q={id} />;
-  if (kind === 'list' && id) return <LibraryPage shell={shell} id={id} />;
-  if (kind === 'entry' && id) return <EntrySheet shell={shell} id={id} onOpenItem={toItem(reach)} onResplit={resplit} />;
+  if (kind === 'list' && id) return <List shell={shell} id={id} />;
+  if (kind === 'entry' && id) return <OneEntry shell={shell} id={id} reach={reach} />;
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} items={items} />;
 }
 

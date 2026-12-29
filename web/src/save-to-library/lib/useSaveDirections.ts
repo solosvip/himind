@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import type { WindowShell } from '../../bridge';
 import { directionIcon } from '../../icons';
-import { useDirections } from '../../knowledge';
+import { GROWS, labelOf, thingOf, useDirections } from '../../knowledge';
 import type { SaveDirection } from './choose';
 
 export function useSaveDirections(shell: WindowShell, active: boolean): {
@@ -13,7 +13,14 @@ export function useSaveDirections(shell: WindowShell, active: boolean): {
 } {
   const { directions, again } = useDirections(shell, active);
   const held = directions?.phase === 'ready' ? directions.value.directions : undefined;
-  const list = useMemo(() => held?.map(({ id, name, icon, on, when }) => ({ id, name, icon: directionIcon(icon), on, when })), [held]);
+  const list = useMemo(
+    () =>
+      held?.map((one) => ({
+        ...{ id: one.id, name: labelOf(one), note: one.onTree ? GROWS : null, thing: thingOf(one) },
+        ...{ icon: directionIcon(one.icon), on: one.on, when: one.when },
+      })),
+    [held],
+  );
   const lost = directions?.phase === 'failed' ? (directions.offline ? '无法连接后台' : directions.message) : null;
   return { list, loading: directions?.phase === 'loading', lost, again };
 }

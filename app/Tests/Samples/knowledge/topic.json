@@ -148,7 +148,8 @@
               "text": "酸就先磨细一格，别的先别动",
               "state": "found"
             }
-          ]
+          ],
+          "on_tree": true
         },
         {
           "claim": "c0000000042",
@@ -163,7 +164,8 @@
               "text": "两分钟就滴完的，磨细一点再来",
               "state": "found"
             }
-          ]
+          ],
+          "on_tree": true
         }
       ],
       "checked": [
@@ -198,7 +200,8 @@
               "text": "一次只拧一格，冲一杯尝一杯，两样一起改你就不知道是谁起的作用",
               "state": "found"
             }
-          ]
+          ],
+          "on_tree": true
         }
       ],
       "checked": [],
@@ -228,7 +231,8 @@
             }
           ],
           "fault": "missing",
-          "note": "只试了浅烘的豆子，深烘的没试"
+          "note": "只试了浅烘的豆子，深烘的没试",
+          "on_tree": true
         }
       ],
       "checked": [
@@ -261,7 +265,8 @@
               "text": "浅烘别怕，刚烧开的水直接冲",
               "state": "found"
             }
-          ]
+          ],
+          "on_tree": true
         },
         {
           "claim": "c0000000023",
@@ -278,7 +283,8 @@
               "state": "changed",
               "now": "At ninety-six it starts to turn bitter for me."
             }
-          ]
+          ],
+          "on_tree": true
         }
       ],
       "checked": [],
@@ -305,7 +311,8 @@
               "text": "15 克｜250 克｜2:30～3:00",
               "state": "found"
             }
-          ]
+          ],
+          "on_tree": true
         }
       ],
       "checked": [],
@@ -334,7 +341,8 @@
             }
           ],
           "fault": "wrong",
-          "note": "盐压的是苦味，去不了酸"
+          "note": "盐压的是苦味，去不了酸",
+          "on_tree": true
         }
       ],
       "checked": [
@@ -390,7 +398,8 @@
               "text": "说到底，一点酸都没有的豆子我不买",
               "state": "found"
             }
-          ]
+          ],
+          "on_tree": true
         }
       ],
       "checked": [],

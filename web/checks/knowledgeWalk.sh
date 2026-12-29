@@ -1,5 +1,6 @@
 # 网页检查：知识库里一路走过去、一路退回来（browserCheck.sh 拼进来跑，自己开页）。开页带 ?sources=all，几个来源的收藏都有。
-# 主题页的一句 → 知识库里那一份 → 收藏里那句原话，一步步返回都回到原处；从知识点列表走一遍也一样；原话在公众号、网页里的，原版里也标着。
+# 主题页的一句 → 那条收藏的原文、知识库里那一份 → 收藏里那句原话，一步步返回都回到原处；从一个方向的列表走一遍也一样；
+# 原话在公众号、网页里的，原版里也标着。
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪）。每个 ✓ 后面写着它防什么问题。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
@@ -42,15 +43,34 @@ ab set viewport 1440 900 >/dev/null
 # 头一条推文的头一句中间夹着一个链接
 to_topic '&kbquotes=real' "window.__fakeShell.items.find((item) => item.source === 'x').lead = '先照 https://example.org/grind 里的表磨细一格，冲一杯尝一杯。别的先别动。'"
 # 换一句点着、往下滚一截，记下现在的样子
-ab eval "[...document.querySelectorAll('.tp-say')].filter((el) => !el.hasAttribute('data-on')).at(1).click()" >/dev/null
-ab wait --fn "!!document.querySelector('.tp-proof blockquote .tp-entry button')" >/dev/null 2>&1 || true
-ab eval "document.querySelector('.tp-scroll').scrollTop = 100" >/dev/null
-steady "$topic_at"
-ab eval "window.__topic = $topic_at" >/dev/null
-ab screenshot "$shots/走查-主题页-点着一句.png" >/dev/null 2>&1
+stand_on() {
+  ab eval "document.querySelector('.tp-say[data-claim~=$1]').click()" >/dev/null
+  ab wait --fn "document.querySelector('.tp-say[data-on]')?.dataset.claim.split(' ').includes('$1') && !!$title" >/dev/null 2>&1 || true
+  ab eval "document.querySelector('.tp-scroll').scrollTop = 100" >/dev/null
+  steady "$topic_at"
+  ab eval "window.__topic = $topic_at" >/dev/null
+}
 title="document.querySelector('.tp-proof blockquote .tp-entry button')"
+stand_on sk3m7qz0002
+ab screenshot "$shots/走查-主题页-点着一句.png" >/dev/null 2>&1
+ab eval "$title.click()" >/dev/null
+expect "右边依据里点那一份的标题：拆成一句句长在知识树上的没有自己的一页，去看那条收藏的原文，点中的就是这一句（防：点不进去；进去了还得自己找是哪一句）" \
+  "!!document.querySelector('.or-sheet') && document.querySelector('.or-note[data-on]')?.textContent.includes('只有一条收藏这么说')"
+ab eval "$back" >/dev/null
+expect "返回：回到主题页，滚到原处、点着原来那一句、右边还是它的依据（防：回来要从头找）" "$topic_at === window.__topic"
+walked
+# 依据里直接点原话
+said="document.querySelector('.tp-proof blockquote p .tp-go')"
+ab eval "window.__said = $said.textContent.replace(/\\s/g, ''); $said.click()" >/dev/null
+expect "依据里点原话：直接去那条收藏，标黄的就是那一整句，中间夹着链接也不断（防：标到别的话上；有链接、加粗的句子一处都标不出来）" \
+  "!document.querySelector('.tp') && $marked === window.__said.replace('https://', '') && !!document.querySelector('.detail-pane .prose a')"
+ab eval "$back" >/dev/null
+expect "返回：还是走之前的样子（防：点着的那一句丢了）" "$topic_at === window.__topic"
+walked
+# 从选题那样有自己一页的条目来的一句
+stand_on sk3m7qz0005
 ab eval "window.__title = $title.textContent; $title.click()" >/dev/null
-expect "右边依据里点那一份的标题：进知识库里那一份（防：看得到出处、点不进去，或者进错一份）" \
+expect "有自己一页的那一份（选题）：点标题进知识库里那一份（防：看得到出处、点不进去，或者进错一份）" \
   "document.querySelector('.kb-en h1')?.textContent === window.__title && !document.querySelector('.tp')"
 ab wait --fn "!!document.querySelector('.kb-en .kb-en-from')" >/dev/null 2>&1 || true
 ab eval "window.__entry = document.querySelector('.kb-en h1').textContent" >/dev/null
@@ -61,22 +81,16 @@ ab eval "$back" >/dev/null
 expect "返回一步：回到知识库里那一份（防：一下退到别处）" "document.querySelector('.kb-en h1')?.textContent === window.__entry"
 walked
 ab eval "$back" >/dev/null
-expect "再返回一步：回到主题页，滚到原处、点着原来那一句、右边还是它的依据（防：回来要从头找）" "$topic_at === window.__topic"
-# 依据里直接点原话
-said="document.querySelector('.tp-proof blockquote p .tp-go')"
-ab eval "window.__said = $said.textContent.replace(/\\s/g, ''); $said.click()" >/dev/null
-expect "依据里点原话：直接去那条收藏，标黄的就是那一整句，中间夹着链接也不断（防：标到别的话上；有链接、加粗的句子一处都标不出来）" \
-  "!document.querySelector('.tp') && $marked === window.__said.replace('https://', '') && !!document.querySelector('.detail-pane .prose a')"
-ab eval "$back" >/dev/null
-expect "返回：还是走之前的样子（防：点着的那一句丢了）" "$topic_at === window.__topic"
+expect "再返回一步：回到主题页，滚到原处、点着原来那一句（防：回来要从头找）" "$topic_at === window.__topic"
 no_page_errors "知识库：从主题页走过去、退回来"
 fi
 
-if section 2 从知识点列表的一句; then
+if section 2 从查阅方向列表的一句; then
 ab set viewport 1440 900 >/dev/null
-to_kb
-ab wait --fn "!!document.querySelector('[data-kb-row=d0000000001]')" >/dev/null 2>&1 || true
-ab eval "document.querySelector('[data-kb-row=d0000000001]').click()" >/dev/null
+# 用户自己建的「小窍门」：自带的「知识点」长在知识树上，没有自己的列表
+to_kb '&kbown'
+ab wait --fn "!!document.querySelector('[data-kb-row=d0000000006]')" >/dev/null 2>&1 || true
+ab eval "document.querySelector('[data-kb-row=d0000000006]').click()" >/dev/null
 ab wait --fn "document.querySelectorAll('.kb-wv').length > 3" >/dev/null 2>&1 || true
 ab eval "document.querySelector('.kb-lib-scroll').scrollTop = 260" >/dev/null
 steady "Math.round(document.querySelector('.kb-lib-scroll').scrollTop)"
@@ -101,7 +115,7 @@ ab eval "$back" >/dev/null
 expect "返回：那个主题" "document.querySelector('.tp-art h1')?.textContent === window.__name"
 walked
 ab eval "$back" >/dev/null
-expect "返回：知识点列表，还停在原来滚到的地方（防：回来又从头翻）" \
+expect "返回：那张列表，还停在原来滚到的地方（防：回来又从头翻）" \
   "!!document.querySelector('.kb-weave') && Math.abs(document.querySelector('.kb-lib-scroll').scrollTop - window.__list) < 2"
 no_page_errors "知识库：从列表走过去、退回来"
 fi

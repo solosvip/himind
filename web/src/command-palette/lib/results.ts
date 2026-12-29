@@ -7,6 +7,7 @@
 // 提示词（提示词第 02 张）：「前往」里多一个，窗口里画提示词时才有。
 import type { Author, Category, Item, KnowledgeFound } from '../../bridge';
 import { categoryIcon, categoryPath } from '../../categories';
+import { homeOf, OFF_TREE } from '../../knowledge';
 import { ARCHIVE, authorPage, categoryPage, kbPage, PROMPTS, promptsPage, TRASH, unsortedPage, type Page } from '../../nav';
 import { agoText, pangu } from '../../shared';
 import { keyText } from '../../shortcuts';
@@ -21,6 +22,8 @@ export type Act =
   | { kind: 'sidebar' }
   | { kind: 'newCategory' }
   | { kind: 'go'; page: Page }
+  /** 去一个主题，点中 from 那一份的头一句 */
+  | { kind: 'topic'; id: string; from: string }
   | { kind: 'settings' }
   | { kind: 'open'; id: number; source: string }
   | { kind: 'search'; q: string };
@@ -34,7 +37,7 @@ export interface Row {
   title: string;
   /** 名字下面一行灰字（「X · 3 条 · @amu_tools」） */
   sub?: string;
-  /** 右边灰字：主题挂在哪几层下面、条目是哪个方向的 */
+  /** 右边灰字：主题挂在哪几层下面、条目是哪个方向的（长在知识树上的写长进了哪个主题） */
   aside?: string;
   /** 右边的键帽（这件事平时按什么） */
   shortcut?: string;
@@ -184,13 +187,16 @@ export function results(input: string, data: PaletteData): Group[] {
   if (entries.length)
     groups.push({
       title: '条目',
-      rows: entries.slice(0, MAX_KNOWN).map(({ id, title, direction }) => ({
-        key: `entry-${id}`,
-        icon: directionIcon(direction.icon),
-        title: oneLine(title),
-        aside: direction.name,
-        act: { kind: 'go', page: kbPage(['entry', id]) },
-      })),
+      rows: entries.slice(0, MAX_KNOWN).map((entry) => {
+        const { id, title, direction } = entry, home = homeOf(entry);
+        return {
+          key: `entry-${id}`,
+          icon: directionIcon(direction.icon),
+          title: oneLine(title),
+          aside: direction.onTree ? (home?.name ?? OFF_TREE) : direction.name,
+          act: home ? { kind: 'topic', id: home.id, from: id } : { kind: 'go', page: kbPage(['entry', id]) },
+        };
+      }),
     });
 
   const found = (data.found ?? []).slice(0, MAX_FOUND);

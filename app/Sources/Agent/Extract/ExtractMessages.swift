@@ -79,10 +79,11 @@ extension Knowledge {
 
     /// 打开「存到知识库」小窗要的几样
     struct ExtractPlan: Codable, Sendable, Equatable {
-        /// 这条已经照哪个方向拆过、几份
+        /// 这条已经照哪个方向拆过、几份；拆出来的都长在树上的那个方向另写几句
         struct Had: Codable, Sendable, Equatable {
             var direction: String
             var entries: Int
+            var says: Int?
         }
 
         /// 替用户勾上的方向

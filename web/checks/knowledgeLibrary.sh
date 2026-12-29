@@ -2,8 +2,10 @@
 # 图顺手存一份（HIMIND_KN_SHOTS 指到哪就存哪），改样子时拿来和定稿并排看。每个 ✓ 后面写着它防什么问题。
 # 要开四十来回页面，连成一串要一百来秒，拖住整份网页检查（2026-12-23）；所以切成几段（lib/sections.zsh），分给几台机器同时跑。
 # 再加检查放进短的那几段，一段别超过二十秒。
+# 自带的「知识点」长在知识树上，没有自己的列表和条目页；查阅那一种用用户自己建的「小窍门」看（页面地址带 &kbown 才有它）。
 shots=${HIMIND_KN_SHOTS:-$HIMIND_WEB_SHOTS}
 mkdir -p $shots
+tips=d0000000006
 
 # 从左栏「知识库」那一组点开一个方向的列表：$1 是方向号，$2 是页面地址里多带的参数
 open_list() {
@@ -26,13 +28,13 @@ kb_crowded() {
 })()"
 }
 
-# 三种窗口大小各开一回：$1 是「方向号 叫法 摆出来的是什么」
+# 三种窗口大小各开一回：$1 是「方向号 叫法 摆出来的是什么」，$2 是页面地址里多带的参数
 list_fits() {
   local -a parts; parts=(${=1})
   local size
   for size in 1440x900 1100x700 520x400; do
     ab set viewport ${size%x*} ${size#*x} >/dev/null
-    open_list $parts[1]
+    open_list $parts[1] "${2:-}"
     expect "$parts[2]（$size）：摆出来了（防：点开一片空白）" "document.querySelectorAll('$parts[3]').length > 2"
     sleep 0.6
     check "$parts[2]（$size）：一条一条不压、不出页面（防：高度估错，叠在一起）" "JSON.stringify($(kb_crowded $parts[3])) === '[0,0]'"
@@ -42,13 +44,13 @@ list_fits() {
   done
 }
 
-# 三种窗口大小各开一回：$1 是「方向号 叫法 从列表点哪里进去」
+# 三种窗口大小各开一回：$1 是「方向号 叫法 从列表点哪里进去」，$2 是页面地址里多带的参数
 entry_fits() {
   local -a parts; parts=(${=1})
   local size
   for size in 1440x900 1100x700 520x400; do
     ab set viewport ${size%x*} ${size#*x} >/dev/null
-    open_list $parts[1]
+    open_list $parts[1] "${2:-}"
     ab wait --fn "!!document.querySelector('$parts[3]')" >/dev/null 2>&1 || true
     ab eval "document.querySelector('$parts[3]').click()" >/dev/null
     expect "$parts[2]条目页（$size）：点一条进得去（防：点了没反应）" "!!document.querySelector('.kb-en h1')"
@@ -115,10 +117,10 @@ expect "选题一个都没有：说清怎么开始，没有占位（防：空白
 no_page_errors "知识库：条数很多和一条没有"
 fi
 
-if section 3 知识点和写作方法的列表; then
-list_fits 'd0000000001 知识点 .kb-wv'
+if section 3 查阅和写作方法的列表; then
+list_fits "$tips 小窍门 .kb-wv" '&kbown'
 list_fits 'd0000000003 写作方法 .kb-op'
-no_page_errors "知识库：知识点和写作方法的列表"
+no_page_errors "知识库：查阅和写作方法的列表"
 fi
 
 if section 4 选题和工具的列表; then
@@ -131,18 +133,18 @@ if section 5 列表里能点的; then
 # ————— 照定稿量过的几处 —————
 for size in 1440x900 1100x700; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
-  open_list d0000000001
+  open_list $tips '&kbown'
   ab wait --fn "!!document.querySelector('.kb-wv-seed')" >/dev/null 2>&1 || true
   sleep 0.6
-  check "知识点（$size）：从来源出来的圆点上下对成一条线（防：来源那一行收着字宽，圆点东一个西一个）" \
+  check "小窍门（$size）：从来源出来的圆点上下对成一条线（防：来源那一行收着字宽，圆点东一个西一个）" \
     "new Set([...document.querySelectorAll('.kb-wv .kb-wv-seed')].map((dot) => Math.round(dot.getBoundingClientRect().left))).size === 1"
-  check "知识点（$size）：每一组的头一句和来源名那一行一样高（防：两栏一高一低，差两三个像素）" "(() => {
+  check "小窍门（$size）：每一组的头一句和来源名那一行一样高（防：两栏一高一低，差两三个像素）" "(() => {
     const middle = (el) => { const all = new Range(); all.selectNodeContents(el); const line = all.getClientRects()[0]; return line.top + line.height / 2; };
     const off = [...document.querySelectorAll('.kb-wv')].map((one) =>
       Math.abs(middle(one.querySelector('.kb-from')) - middle(one.querySelector('.kb-wv-says button'))));
     return Math.max(...off) <= 1 || '差 ' + Math.max(...off);
   })()"
-  check "知识点（$size）：工具栏上那几组一样高、上下对齐（防：「查找说法」比旁边矮一截）" "(() => {
+  check "小窍门（$size）：工具栏上那几组一样高、上下对齐（防：「查找说法」比旁边矮一截）" "(() => {
     const all = [...document.querySelectorAll('.list-pane .tb-right :is(.search-field, .segmented, .capsule)')];
     const boxes = all.map((el) => el.getBoundingClientRect()).filter((box) => box.width);
     return boxes.length > 1 && new Set(boxes.map((box) => Math.round(box.top) + ' ' + Math.round(box.height))).size === 1;
@@ -155,20 +157,20 @@ check "写作方法（1100x700）：「每 100 个看到的人…」只占一行
   "[...document.querySelectorAll('.kb-op-rate em')].every((em) => em.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(em).lineHeight))"
 
 ab set viewport 520 400 >/dev/null
-open_list d0000000001
-check "知识点（520x400）：「只看」收成一颗按钮（防：一整排把别的挤出屏幕）" \
+open_list $tips '&kbown'
+check "小窍门（520x400）：「只看」收成一颗按钮（防：一整排把别的挤出屏幕）" \
   "getComputedStyle(document.querySelector('.kb-only-wide')).display === 'none'
     && document.querySelector('.kb-only-narrow button').getBoundingClientRect().width > 0"
 ab eval "document.querySelector('.kb-only-narrow button').click()" >/dev/null
 ab wait --fn "!!document.querySelector('.menu:not([data-leaving]) button')" >/dev/null 2>&1 || true
 ab eval "[...document.querySelectorAll('.menu:not([data-leaving]) button')].find((b) => b.textContent.includes('数据')).click()" >/dev/null
-expect "知识点：菜单里选「数据」就只看数据（防：收进菜单后选了没用）" \
+expect "小窍门：菜单里选「数据」就只看数据（防：收进菜单后选了没用）" \
   "document.querySelector('.kb-only-narrow button').getAttribute('aria-label') === '只看：数据'"
 
 ab set viewport 1440 900 >/dev/null
-open_list d0000000001
-expect "知识点：每一组从来源牵线到句子和主题（防：线没画出来）" "document.querySelectorAll('.kb-wv svg.kb-lines path').length > 3"
-check "知识点：一组里右边的主题名互相不压（防：两个主题叠着看不清）" "[...document.querySelectorAll('.kb-wv')].every((group) => {
+open_list $tips '&kbown'
+expect "小窍门：每一组从来源牵线到句子和主题（防：线没画出来）" "document.querySelectorAll('.kb-wv svg.kb-lines path').length > 3"
+check "小窍门：一组里右边的主题名互相不压（防：两个主题叠着看不清）" "[...document.querySelectorAll('.kb-wv')].every((group) => {
   const boxes = [...group.querySelectorAll('.kb-wv-tops button')].map((el) => el.getBoundingClientRect());
   return boxes.every((a, i) => boxes.slice(i + 1).every((b) => a.bottom <= b.top + 1 || b.bottom <= a.top + 1));
 })"
@@ -176,7 +178,7 @@ check "知识点：一组里右边的主题名互相不压（防：两个主题�
 for size in 1100x700 1440x900; do
   ab set viewport ${size%x*} ${size#*x} >/dev/null
   sleep 0.6
-  expect "知识点：窗口变成 $size，每片叶子还在它那个主题左边、组和组不压（防：线停在原来的地方，和字对不上）" "[...document.querySelectorAll('.kb-wv')].every((group) => {
+  expect "小窍门：窗口变成 $size，每片叶子还在它那个主题左边、组和组不压（防：线停在原来的地方，和字对不上）" "[...document.querySelectorAll('.kb-wv')].every((group) => {
     const middle = (box) => box.top + box.height / 2;
     return [...group.querySelectorAll('.kb-wv-tops button')].every((button) => {
       const leaf = group.querySelector('g[data-t=\"' + button.dataset.t + '\"] .kb-wv-leaf').getBoundingClientRect();
@@ -186,13 +188,13 @@ for size in 1100x700 1440x900; do
   }) && JSON.stringify($(kb_crowded .kb-wv)) === '[0,0]'"
 done
 
-open_list d0000000001
+open_list $tips '&kbown'
 ab wait --fn "!!document.querySelector('.kb-wv-tops button')" >/dev/null 2>&1 || true
 ab eval "document.querySelector('.kb-wv-tops button').click()" >/dev/null
-expect "知识点：点右边的主题名走过去（防：线牵过去了点不进去）" \
+expect "小窍门：点右边的主题名走过去（防：线牵过去了点不进去）" \
   "!document.querySelector('.kb-wv') && !!document.querySelector('.list-pane .tb button[aria-label^=返回]')"
 ab eval "document.querySelector('.list-pane .tb button[aria-label^=返回]').click()" >/dev/null
-expect "从主题退回来：还是知识点那张列表（防：退到树上，丢了刚才看的地方）" "!!document.querySelector('.kb-wv')"
+expect "从主题退回来：还是「小窍门」那张列表（防：退到树上，丢了刚才看的地方）" "!!document.querySelector('.kb-wv')"
 
 open_list d0000000004
 ab wait --fn "!!document.querySelector('.kb-pi-open')" >/dev/null 2>&1 || true
@@ -207,16 +209,16 @@ expect "选题：点那颗星只剩标星的那几个（防：按了没变化）
 no_page_errors "知识库：列表里能点的"
 fi
 
-if section 6 知识点和提示词的条目页; then
-entry_fits 'd0000000001 知识点 .kb-wv-src'
+if section 6 查阅和提示词的条目页; then
+entry_fits "$tips 小窍门 .kb-wv-src" '&kbown'
 entry_fits 'd0000000002 提示词 .kb-open'
 
 # 真收藏里的原话多半比那一句还长，一行写不下
 ab set viewport 1440 900 >/dev/null
-open_list d0000000001 '&kbquotes=long'
+open_list $tips '&kbown&kbquotes=long'
 ab wait --fn "document.querySelectorAll('.kb-wv-src').length > 1" >/dev/null 2>&1 || true
 ab eval "document.querySelectorAll('.kb-wv-src')[1].click()" >/dev/null
-expect "知识点条目页：往主题去的线绕开句子和它下面的原话（防：从字上划过去）" "(() => {
+expect "小窍门条目页：往主题去的线绕开句子和它下面的原话（防：从字上划过去）" "(() => {
   const words = [...document.querySelectorAll('.kb-en-says li > *')].flatMap((el) => {
     const all = new Range(); all.selectNodeContents(el); return [...all.getClientRects()]; });
   const on = (p) => words.some((b) => p.x > b.left + 1 && p.x < b.right - 1 && p.y > b.top + 2 && p.y < b.bottom - 2);
@@ -225,7 +227,7 @@ expect "知识点条目页：往主题去的线绕开句子和它下面的原话
     (_, i) => line.getPointAtLength(i * 3).matrixTransform(line.getScreenCTM())).some(on)).length;
   return (lines.length > 3 && over === 0) || JSON.stringify([lines.length, over]);
 })()"
-no_page_errors "知识库：知识点和提示词的条目页"
+no_page_errors "知识库：查阅和提示词的条目页"
 fi
 
 if section 7 写作方法和选题的条目页; then

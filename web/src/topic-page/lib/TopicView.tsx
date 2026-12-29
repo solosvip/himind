@@ -54,8 +54,8 @@ interface TopicViewProps {
   onOpenTopic(id: string): void;
   /** quote：到了那条收藏，标哪一句 */
   onOpenItem(item: SourceItem, quote?: string): void;
-  /** 看这条收藏的原文：哪句能信 */
-  onOpenOriginal(key: string): void;
+  /** 看这条收藏的原文：哪句能信；claim 是点中哪一句 */
+  onOpenOriginal(key: string, claim?: string): void;
   /** 去知识库里那一份 */
   onOpenEntry(id: string): void;
   onOpenUrl(url: string): void;
@@ -191,7 +191,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   const list = <Sources items={seen.sources} {...{ sites, onOpenOriginal, onOpenUrl }} lit={lit.sources} claim={current} now={today} />;
   const panel = (claim: Claim) => {
     const head = <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />;
-    return <Proof claim={claim} sources={sources} now={today} head={head} onOpenItem={onOpenItem} onOpenEntry={onOpenEntry} onOpenUrl={onOpenUrl} />;
+    return <Proof {...{ claim, sources, head, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }} now={today} />;
   };
   /** 去页上那一句；一步步看时只滑过去、亮一下，还停在这一步 */
   const go = (claim: string) => {
