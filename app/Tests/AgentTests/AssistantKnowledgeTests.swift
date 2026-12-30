@@ -78,6 +78,7 @@ import Testing
         #expect(scene.given.contains("记作 b1") && scene.given.contains(one.told), "改了什么要告诉它：\(scene.given)")
         let row = try #require(try await E.batch(desk).rows.first), after = try await scene.snapshot()
         #expect(row.kind == one.kind && row.state == .done && row.item == nil && row.known != nil, "\(row)")
+        #expect((row.known?.passage != nil) == one.order.contains(#""was":"#), "换几个字的，窗口要知道是哪一段：\(row)")
         #expect(after != before)
 
         desk.clock.advance(hours: 5)

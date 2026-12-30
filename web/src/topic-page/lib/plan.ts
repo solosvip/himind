@@ -4,7 +4,7 @@
 // 按存入顺序看时（steps/），还没来的字先由 trim 拿掉。
 import type { Claim, Past, Topic } from '../../bridge';
 import { cited, isBrief, readBlocks, type Block } from './blocks';
-import type { Line } from './prose';
+import type { Line, Piece } from './prose';
 import { MANY, rowsId, rowsOf, strayPast } from './rows/rows';
 import { asChoices, asMyths } from './verdict/read';
 
@@ -52,6 +52,8 @@ export interface TopicPlan {
   folded: boolean;
   /** 开头写了结论的，头一条在哪：一打开先选它，下面各节先收着。没写的是 null */
   verdict: Chosen | null;
+  /** 单列着的几句里，助手刚改过字的那一句画成什么样（edited/placeEdited.ts） */
+  redrawn?: { claim: string; pieces: readonly Piece[] };
 }
 
 /** 点中的是哪一句、页上哪一处（Say.tsx 的 data-spot，开头是那一段的号）；从别的页、从题目下面那排叶子来的不知道是哪一处，就算头一处 */
@@ -205,6 +207,14 @@ export function basisOf(plan: TopicPlan, { spot, whole }: Chosen): readonly Clai
   const at = plan.sections.flatMap((one) => one.parts).find((part) => part.id === id)?.blocks[Number(block)];
   const held = at?.kind === 'choices' ? at.rows[Number(row)]?.claims.flatMap((one) => plan.byId.get(one) ?? []) : undefined;
   return held?.length ? held : null;
+}
+
+/** 点着的一整条结论写的是什么：什么情况，选什么，要付出什么 */
+export function wordsOf(plan: TopicPlan, { spot, whole }: Chosen): string | undefined {
+  const [id, block, row] = (whole && spot ? spot : '').split('.'), parts = plan.sections.flatMap((one) => one.parts);
+  const at = parts.find((part) => part.id === id)?.blocks[Number(block)];
+  const one = at?.kind === 'choices' ? at.rows[Number(row)] : undefined, text = (all: readonly Piece[]) => all.map((piece) => piece.text).join('');
+  return one && [`${one.when.map(text).join('，')}：${text(one.pick)}`, text(one.cost)].filter(Boolean).join('，');
 }
 
 /** 点着的那一处在哪一块里：一段的号，或者 wrong、loose、unused 那几组。不知道是哪一处的先认正文里的，和 thread.ts 的 piecesOf 一样 */

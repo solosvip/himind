@@ -1,6 +1,7 @@
 // 一个主题那一页：左边是它从哪几条收藏来、页上有哪几节，中间是正文，点哪句，旁边摆出哪句的依据。
 // 窗口宽三栏（很宽、平常、挤一挤三档尺寸）；窄一档来源挪到题目下面、不摆目录；再窄依据也放到段落下面。
 // 两条以上收藏长出来的，底下能按存入顺序一步步看（steps/）：正文只留到那一步为止说过的话，旁边换成这一步带来了什么。
+// 助手刚改过一处、走来看它的（edited/）：滑到它眼前、点中它，旧的划掉、新的挨着写，旁边先只放一张小卡；再点一下那句话，平常的依据照样列在小卡下面。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useBarSeat } from '../../assistant';
 import type { Claim, SourceItem, Topic, WindowShell } from '../../bridge';
@@ -8,13 +9,15 @@ import { navBeforeChange } from '../../nav';
 import { showToast } from '../../parts';
 import { EMPTY_SCENE, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
-import { aimDone, aimOf, restFor } from './aim';
+import { aimDone, aimOf, restAt, restFor } from './aim';
 import { Article } from './Article';
 import { ClaimTools } from './ClaimTools';
 import { growVine, measureVine, paintVine, placeProof, type Drawn, type Lit, type Thread } from './drawPage';
+import { keepPick, pickedIn } from './edited/picked';
+import { placeEdited, type Edited } from './edited/placeEdited';
 import { nearbyOf } from './nearby';
 import { outlineOf } from './outline';
-import { basisOf, heldIn, planTopic, sectionOf, type Chosen } from './plan';
+import { basisOf, heldIn, planTopic, sectionOf, wordsOf, type Chosen } from './plan';
 import { Proof } from './Proof';
 import { agesOf } from './rows/ages';
 import { Also } from './rows/Also';
@@ -42,8 +45,6 @@ import './topicEdit.css';
 const HEADS = 3;
 /** 每一页滚到哪了：回到这一页时还在原处 */
 const scrolled = new Map<string, number>();
-/** 每个主题点着哪一处：走出去再回来，右边列的还是它的依据 */
-const picks = new Map<string, Chosen>();
 
 /** 这一束线、这几片叶子都归这个主题：换页时树上、名单里它那几根线才接得过来 */
 const ownedBy = (scene: Scene, topic: string): Scene => ({
@@ -56,6 +57,8 @@ interface TopicViewProps {
   shell: WindowShell;
   topic: Topic;
   now: string;
+  /** 助手刚改过、走来看的那一处 */
+  edited?: Edited | null;
   onOpenTopic(id: string): void;
   /** quote：到了那条收藏，标哪一句 */
   onOpenItem(item: SourceItem, quote?: string): void;
@@ -66,7 +69,7 @@ interface TopicViewProps {
   onOpenUrl(url: string): void;
 }
 
-export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOriginal, onOpenEntry, onOpenUrl }: TopicViewProps) {
+export function TopicView({ shell, topic, now, edited = null, onOpenTopic, onOpenItem, onOpenOriginal, onOpenEntry, onOpenUrl }: TopicViewProps) {
   const run = useChange(shell);
   const { ref, size, columns, fit } = useColumns();
   const ready = size !== null && size.width > 0;
@@ -92,16 +95,21 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   });
   const { at, view } = stepping, seen = view?.topic ?? topic;
 
-  const plan = useMemo(() => {
+  const base = useMemo(() => {
     const paragraphs = seen.paragraphs.map((one) => ({ ...one, text: withDates(one.text, today) }));
     const facets = seen.facets.map((one) => ({ ...one, line: one.line && withDates(one.line, today) }));
     return planTopic({ ...seen, paragraphs, facets }, { trim: view?.trim, now: today });
   }, [seen, today, view]);
+  const placed = useMemo(() => (edited && !view ? placeEdited(base, edited, today) : null), [base, edited, view, today]), plan = placed?.plan ?? base;
   const heads = useMemo(() => outlineOf(seen, plan), [seen, plan]);
-  const [asked, setAsked] = useState<Chosen | null>(() => (aim ? { claim: aim, spot: null } : (picks.get(topic.id) ?? null)));
+  /** 旁边只放小卡：刚走过来，还没点过哪一句 */
+  const [alone, setAlone] = useState(false);
+  const [asked, setAsked] = useState<Chosen | null>(() => (aim ? { claim: aim, spot: null } : pickedIn(topic.id)));
   const pick = (next: Chosen) => {
-    picks.set(topic.id, next);
+    const said = wordsOf(plan, next);
+    keepPick(topic.id, { ...next, ...(said && { said }) });
     setAsked(next);
+    setAlone(false);
   };
   // 选中的那句改没了、挪走了：回到默认那一句。一步步看时不点中哪一句
   const chosen = useMemo((): Chosen | null => {
@@ -132,7 +140,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   }, [at, view, stepping.steps, plan, chosen, current, basis, sites]);
 
   /** 换好点着的那一句以后，要滑到它眼前 */
-  const seek = useRef<string | null>(null);
+  const seek = useRef<Pick<Chosen, 'claim' | 'spot'> | null>(null);
   /** 换好以后，要滑到哪一节 */
   const seekHead = useRef<string | null>(null);
   const [thread, setThread] = useState<Thread | null>(null);
@@ -142,7 +150,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
 
   useEffect(() => {
     aimDone();
-    if (aim) picks.set(topic.id, { claim: aim, spot: null });
+    if (aim) keepPick(topic.id, { claim: aim, spot: null });
   }, [topic.id, aim]);
 
   // 正文排出来了才滚得过去：滚到走来的那一句，不是从哪一句来的滚回上次看到的地方；换页前一刻记下
@@ -168,7 +176,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
       const spot = back && landOn(scroller.current!, back);
       if (spot) return pick({ claim: back.claim, spot, ...(back.whole && { whole: true }) });
     }
-    const rest = seek.current ? restFor(scroller.current!, seek.current) : null;
+    const to = seek.current, rest = to && restFor(scroller.current!, to.claim, to.spot);
     seek.current = null;
     if (rest !== null) slideTo(scroller.current!, rest);
     if (seekHead.current) slideToHead(scroller.current!, seekHead.current);
@@ -218,11 +226,27 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     };
   }, [topic, plan, sites, lit, chosen, columns, size, folds]);
 
+  /** 刚改好的正一样样出来 */
+  const [arriving, setArriving] = useState(false);
+  // 助手改好一处：回到整页、滑到它眼前、点中它。撤了、又标注了的不滑
+  useLayoutEffect(() => {
+    if (!edited?.key || !ready) return;
+    if (!placed) return stepping.go(null);
+    setArriving(true);
+    const { chosen: to } = placed, box = scroller.current!, rest = to ? null : restAt(box, box.querySelector('.tp-note'));
+    if (rest !== null) slideTo(box, rest);
+    if (!to) return;
+    reveal(to.claim, to.spot);
+    seek.current = to;
+    pick(to);
+    setAlone(true);
+  }, [ready, edited?.key, placed?.drawn]);
+
   /** 去页上那一句；一步步看时只滑过去、亮一下，还停在这一步 */
   const go = (claim: string) => {
     if (!view) {
       reveal(claim);
-      seek.current = claim;
+      seek.current = { claim, spot: null };
       return pick({ claim, spot: null });
     }
     const box = scroller.current!, rest = restFor(box, claim);
@@ -237,7 +261,12 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   };
   const ages = view ? null : agesOf(topic, sources, { now: today, onOpenOriginal, onGo: go });
   const list = <Sources of={topic.id} items={seen.sources} {...{ sites, onOpenOriginal, onOpenUrl }} lit={lit.sources} claim={current} now={today} />;
-  const panel = (claim: Claim) => {
+  const card = edited && placed && <div className="tp-note">{edited.card(placed.drawn)}</div>;
+  /** 点着的就是刚改过的那一处：小卡跟着它 */
+  const its = placed?.chosen, sameSpot = !chosen?.spot || !its?.spot || chosen.spot === its.spot;
+  const onIt = its && chosen?.claim === its.claim && (edited!.claim !== null || sameSpot);
+  const panel = (claim: Claim) => <>{onIt && card}{!(onIt && alone) && proven(claim)}</>;
+  const proven = (claim: Claim) => {
     if (basis) return <Basis claims={basis} sources={sources} now={today} onOpen={(one) => pick({ claim: one, spot: chosen!.spot })} />;
     // 从一整条结论里点开的一句：上面留着回去的路
     const within = chosen !== null && basisOf(plan, { ...chosen, whole: true }) !== null;
@@ -266,7 +295,8 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   };
 
   return (
-    <div className="tp" ref={ref} data-columns={columns} data-fit={fit}>
+    <div className="tp" ref={ref} data-columns={columns} data-fit={fit} data-arriving={arriving || undefined}
+      onAnimationEnd={({ animationName }) => void (animationName === 'tp-note-in' && setArriving(false))}>
       <div className="tp-scroll" ref={scroller}>
         {ready && (
           <div className="tp-in" ref={page}>
@@ -299,6 +329,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
               onGo={go}
               onTimeLine={toTimeLine}
               folds={folds}
+              note={card && !placed!.chosen ? { part: placed!.part, card } : null}
               wrongs={wrongs}
               inline={columns === 1 ? (claim) => <aside className="tp-proof">{panel(claim)}</aside> : null}
               below={

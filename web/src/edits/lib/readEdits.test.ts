@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { EditBatch, EditPlace, EditRow } from '../../bridge';
-import { changesOf, chartOf, countsOf, didText, leadText, shownIn, sortedOf, spotOf, tabsOf } from './readEdits';
+import { changesOf, chartOf, countsOf, didText, isTitled, leadText, shownIn, sortedOf, spotOf, tabsOf } from './readEdits';
 
 let next = 1;
 const place = (id: number | null, name: string, up: string | null = null): EditPlace => ({ id, name, up });
@@ -108,12 +108,12 @@ test('改了什么写成几个字：标星、改名、挪到哪、并进哪', ()
     row(1, { kind: 'starred', on: true }), row(1, { kind: 'trashed', on: false }), row(null, { kind: 'renamed', place: photo, text: '影视' }),
     row(null, { kind: 'moved', place: cook, from: [photo], to: [] }), row(null, { kind: 'merged', place: cook, to: [photo] }),
     row(1, { kind: 'reason', text: '写作用', on: false }),
-  ].map(didText);
+  ].map((one) => didText(one));
   expect(said).toEqual(['已标星', '已放回', '「影像」改名为「影视」', '「做菜」从「影像」下面挪到了最上层', '「做菜」并进了「影像」', '去掉了收藏原因「写作用」']);
 });
 
 test('改知识库、改提示词的写成几个字：哪一页、哪一句、改成什么；整页的和一句的说法不同', () => {
-  const page = { topic: 'n1', name: '手冲咖啡', claim: null, said: null, section: null }, claim = { ...page, claim: 's1', said: '水温 92 度' };
+  const page = { topic: 'n1', name: '手冲咖啡', claim: null, said: null, section: null, passage: null }, claim = { ...page, claim: 's1', said: '水温 92 度' };
   const said = [
     row(null, { kind: 'worded', known: { ...page, claim: 's1' }, was: '一分半', text: '两分钟' }),
     row(null, { kind: 'worded', known: { ...page, section: '结论' }, was: '一分半', text: '' }),
@@ -124,10 +124,28 @@ test('改知识库、改提示词的写成几个字：哪一页、哪一句、�
     row(null, { kind: 'renamed', prompt: { id: 3, title: '雪夜' }, was: '写一段雪夜', text: '雪夜' }),
     row(null, { kind: 'moved', prompt: { id: 3, title: '雪夜' }, was: '文字 › 其他', text: '文字 › 写作' }),
     row(null, { kind: 'trashed', prompt: { id: null, title: '雪夜' }, on: true }),
-  ].map(didText);
+  ].map((one) => didText(one));
   expect(said).toEqual([
     '「手冲咖啡」里的一句改为「两分钟」', '「手冲咖啡」的「结论」里，去掉了「一分半」', '「手冲咖啡」里的「水温 92 度」标为有误', '「水温 92 度」挪到了「烧水」',
     '「手冲咖啡」挪到了「喝的」', '从「手冲咖啡」拿掉了「水温 92 度」', '删除了主题「手冲咖啡」', '去掉了「手冲咖啡」的简介', '「手冲咖啡」已标星',
     '提示词「写一段雪夜」改名为「雪夜」', '提示词「雪夜」挪到了「文字 › 写作」', '提示词「雪夜」已移到废纸篓',
   ]);
+});
+
+test('几处全在同一页、题目上写着是哪一页：一行行不再重复页名（防：五行都从「手冲咖啡」念起）', () => {
+  const page = { topic: 'n1', name: '手冲咖啡', claim: null, said: null, section: null, passage: null }, claim = { ...page, claim: 's1', said: '水温 92 度' };
+  const rows = [
+    row(null, { kind: 'worded', known: { ...page, claim: 's1' }, was: '一分半', text: '两分钟' }),
+    row(null, { kind: 'worded', known: { ...page, section: '结论' }, was: '大概', text: '' }),
+    row(null, { kind: 'marked', known: claim, was: 'single', text: 'wrong' }), row(null, { kind: 'moved', known: claim, was: '手冲咖啡', text: '烧水' }),
+    row(null, { kind: 'removed', known: claim }), row(null, { kind: 'noted', known: page, was: '旧简介', text: '新简介' }),
+    row(null, { kind: 'starred', known: page, on: true }), row(null, { kind: 'moved', known: page, was: '做饭', text: '喝的' }),
+  ];
+  expect(rows.map((one) => didText(one, isTitled({ title: '修改「手冲咖啡」', rows })))).toEqual([
+    '「一分半」改为「两分钟」', '「结论」里，去掉了「大概」', '「水温 92 度」标为有误', '「水温 92 度」挪到了「烧水」',
+    '拿掉了「水温 92 度」', '简介改为「新简介」', '已标星', '挪到了「喝的」',
+  ]);
+  const other = row(null, { kind: 'starred', known: { ...page, name: '烧水' }, on: true });
+  const apart = [{ title: '修改「手冲咖啡」', rows: [...rows, other] }, { title: '改几处', rows }, { title: '标星', rows: [] }];
+  expect(apart.map(isTitled), '混着别的页、题目上没写的照旧写全').toEqual([false, false, false]);
 });

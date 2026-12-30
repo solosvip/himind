@@ -23,6 +23,7 @@ export type HeldTopic = Own & {
   claims: Claim[];
   facets: { id: string; name: string }[];
   paragraphs: Paragraph[];
+  sources: { key: string; id?: number; title: string; author: string }[];
   uses?: { rows: { id: string; title: string }[] }[];
   history: { turn: string; at: string; text: string }[];
   /** 上次更新没做成，为什么 */
@@ -50,6 +51,9 @@ export function heldTopic(id: string, make: () => object | null): HeldTopic | nu
   last = id;
   return topic;
 }
+
+/** 打开过的主题现在什么样；没打开过、并走了的没有 */
+export const topicHeld = (id: string) => (merged.has(id) ? undefined : held.get(id));
 
 /** 检查用：最后打开的那个主题，上次更新没做成 */
 export function failWriting(why: string) {

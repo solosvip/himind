@@ -35,7 +35,7 @@ export function AnswerText({ line, here, onOpen }: AnswerTextProps) {
       {(batch || cited.length > 0) && (
         <ul className="ask-refs">
           {batch && (
-            <RefRow one={{ ref: batch, quote: undefined }} n={null} note={madeText(edit)} icon={edit.kind === 'sort' ? 'grid' : 'pencil'}
+            <RefRow one={{ ref: batch, quote: undefined }} n={null} note={madeText(edit)} icon={edit.at ? 'ginkgo' : edit.kind === 'sort' ? 'grid' : 'pencil'}
               here={here(batch)} onOpen={onOpen} />
           )}
           {cited.map((one, at) => <RefRow key={one.ref.key} one={one} n={numbered ? at + 1 : null} here={here(one.ref)} onOpen={onOpen} />)}

@@ -1,17 +1,17 @@
 // 底下的框接到窗口上（助手第 04、05 张）：停在哪一栏底下（右边开着详情时是左边那一栏，详情盖上来、铺满时是整个窗口），
 // 挑了一行、去看全部交给谁做。收藏到搜到的那一页里打开（记一步，「‹」退回来），主题、条目、提示词到它自己那一页。
-// 跟助手说话时带上窗口里正开着什么；它指着的点了去哪看在 openRef.ts。
+// 跟助手说话时带上窗口里正开着什么、主题页上点着哪一句；它指着的点了去哪看在 openRef.ts，刚改过的知识库的一处去那一页看（edits 的 walkTo）。
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AskBar, foldOpen, type BarGo } from '../../assistant';
 import type { AssistantPlace, AssistantRef, WindowShell } from '../../bridge';
-import { useNotes } from '../../edits';
+import { leaveWalked, useNotes, useWalked, walkTo } from '../../edits';
 import { goFind } from '../../knowledge-find';
 import { editOf, inPrompts, inUnsorted, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
 import { tokenPx } from '../../parts';
 import { promptView } from '../../prompts';
 import { resultSource, writeQuery, type Conditions, type PickData, type PickNames } from '../../search';
 import { pickFeatureModel } from '../../settings';
-import { openTopic } from '../../topic-page';
+import { openTopic, usePicked } from '../../topic-page';
 import { openFound } from './KnowledgePages';
 import { stageWidth, type Layout } from './layout';
 import { openRef } from './openRef';
@@ -47,11 +47,16 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
   const view = promptView(shell), openPrompt = useSyncExternalStore(view.subscribe, () => view.get().open);
   const prompt = inPrompts(page) ? openPrompt : null, [kind, id] = page.path, spot = `${pageKey(page)}|${detail ?? ''}|${prompt ?? ''}`;
   const topic = topicAt(page.path) ?? (kind === 'entry' ? id : undefined), several = picked.length > 1;
-  const report = reportOf(page), edit = editOf(page), notes = useNotes(edit);
+  const report = reportOf(page), edit = editOf(page), onTopic = kind === 'topic' ? id : undefined, picks = usePicked(onTopic);
+  // 走来看的那一处改动也能标注：写在主题页上的，说话时一起交过去
+  const walked = useWalked(), walk = walked?.topic === onTopic ? walked : null, notes = useNotes(edit ?? walk?.batch ?? null);
+  useEffect(() => leaveWalked(onTopic), [page]);
   const showing: AssistantPlace = {
     page: title,
     ...(detail !== null && !several && { item: detail }),
     ...(topic !== undefined && { topic }),
+    // 点着一整条结论的，它不是哪一句说法：把那一条的字交过去
+    ...(picks && (picks.said ? { quote: picks.said } : { claim: picks.claim })),
     ...(prompt !== null && { prompt }),
     ...(report !== null && { report }),
     ...(edit !== null && { edit }),
@@ -63,8 +68,8 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
       ref.kind === 'item' ? ref.id === detail
         : ref.kind === 'prompt' ? ref.id === prompt
           : ref.kind === 'report' ? ref.id === report
-            : ref.kind === 'edit' ? ref.id === edit : ref.key === topic && page.path.length <= 2,
-    [spot],
+            : ref.kind === 'edit' ? ref.id === (edit ?? walk?.batch) : ref.key === topic && page.path.length <= 2,
+    [spot, walk?.batch],
   );
 
   const go = (to: BarGo) => {
@@ -97,7 +102,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
       lift={whole ? tokenPx('--h-foot') : 0}
       away={layout.mode === 'photo'}
       onGo={go}
-      onOpen={(ref, quote) => openRef(shell, reach, ref, quote)}
+      onOpen={(ref, quote) => (ref.at ? walkTo({ ...ref.at, batch: ref.id!, row: null }, onTopic) : openRef(shell, reach, ref, quote))}
       onChoose={(at, again) => void pickFeatureModel({ shell, feature: 'assistant', at, openTab, title: '选择助手使用的模型', onPicked: again })}
     />
   );

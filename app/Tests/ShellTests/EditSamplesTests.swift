@@ -66,7 +66,7 @@ extension WindowMessageSamplesTests {
             .init(id: 91, kind: .worded, state: .done, text: "第二遍水等两分钟", was: "第一遍水等两分钟",
                   known: .init(topic: page, name: "折纸船", claim: "s0000000012"), quote: .init(item: item, text: "第二遍等两分钟再下水"),
                   mine: true, why: "原文说的是第二遍"),
-            .init(id: 92, kind: .worded, state: .undone, text: "", was: "大概", known: .init(topic: nil, name: "折纸船", section: "结论"),
+            .init(id: 92, kind: .worded, state: .undone, text: "", was: "大概", known: .init(topic: nil, name: "折纸船", section: "结论", passage: "p0000000003"),
                   quote: .init(item: nil, text: "原文没有了")),
             .init(id: 93, kind: .marked, state: .done, text: "wrong", was: "single",
                   known: .init(topic: page, name: "折纸船", claim: "s0000000013", said: "蜡纸不能折")),

@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, type MouseEvent, type ReactNode } from 'react
 import { openBar } from '../../assistant';
 import type { FoundEntry, Ref, SourceItem, WindowShell } from '../../bridge';
 import { homeOf, useBranch, useDirections, useEntry, useFind, useOriginal, useRecent, useTopic, useTopicIf, useTree, useWaiting } from '../../knowledge';
+import { useEdited } from '../../edits';
 import { FindPage } from '../../knowledge-find';
 import { KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
 import { EntrySheet, EntryTools, Failed, firstQuote, LibraryPage, ListTools, markSource, reachable } from '../../library';
@@ -15,6 +16,7 @@ import { ALL_SOURCES } from '../../sources';
 import { openNodeMenu, readOriginal, openRename, openTopic, OriginalView, TopicPeek, TopicTools, TopicView } from '../../topic-page';
 import { dropWalk } from '../../walk';
 import { BlankTree } from './BlankTree';
+import { openRef } from './openRef';
 
 /** 让 page 那一页打开 id 这一条 */
 type Reach = (page: string, id: number) => void;
@@ -94,7 +96,7 @@ function LevelPage({ shell, id }: { shell: WindowShell; id: string }) {
 
 /** 一个主题 */
 function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach: Reach }) {
-  const { topic, again } = useTopic(shell, id);
+  const { topic, again } = useTopic(shell, id), edited = useEdited(shell, id, (item, quote) => openRef(shell, reach, item, quote));
   const now = useMemo(() => new Date().toISOString(), [topic]);
   if (topic.phase === 'loading') return null;
   if (topic.phase === 'failed') {
@@ -110,6 +112,7 @@ function TopicPage({ shell, id, reach }: { shell: WindowShell; id: string; reach
       shell={shell}
       topic={topic.value}
       now={now}
+      edited={edited}
       onOpenTopic={(next) => navGo(kbPage(['topic', next]))}
       onOpenItem={toItem(reach)}
       onOpenOriginal={(key, claim) => readOriginal(key, id, claim)}

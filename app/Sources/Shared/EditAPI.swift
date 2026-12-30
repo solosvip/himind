@@ -106,14 +106,15 @@ public enum EditAPI {
         public init(id: Int64?, name: String, up: String? = nil) { (self.id, self.name, self.up) = (id, name, up) }
     }
 
-    /// 改的是知识库里的：在哪一页（topic 是它现在的编号，没有了的不写；name 是那时候叫什么）；说的是哪一句（claim、said），或者整段的正文里哪一节（section）
+    /// 改的是知识库里的：在哪一页（topic 是它现在的编号，没有了的不写；name 是那时候叫什么）；说的是哪一句（claim、said），
+    /// 或者整段的正文里换了几个字：哪一节（section）、哪一段（passage）
     public struct Known: Codable, Sendable, Equatable {
         public var topic: String?
         public var name: String
         public var claim: String?, said: String?
-        public var section: String?
-        public init(topic: String?, name: String, claim: String? = nil, said: String? = nil, section: String? = nil) {
-            (self.topic, self.name, self.claim, self.said, self.section) = (topic, name, claim, said, section)
+        public var section: String?, passage: String?
+        public init(topic: String?, name: String, claim: String? = nil, said: String? = nil, section: String? = nil, passage: String? = nil) {
+            (self.topic, self.name, self.claim, self.said, self.section, self.passage) = (topic, name, claim, said, section, passage)
         }
     }
 

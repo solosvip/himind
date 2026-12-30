@@ -53,3 +53,11 @@ test('改了好几条收藏：换到那一批，框收着；只改一条、已�
   expect(afterwards(changed(1), still).open?.ref.key, '只改了一条：去看那一条').toBe('x/1');
   expect(afterwards(line('都拿不准。', { edit: edit(0, 6) }), still).open?.ref.key, '一条都没放进去，拿不准的等他点').toBe('b7');
 });
+
+test('只改了知识库里的一处：去那一页那一句；已经走到那儿的不再走（防：改完一句，先看一页只有一行的单子）', () => {
+  const at = { topic: 'n1', claim: 's1' }, one = { id: 7, kind: 'change' as const, title: '修改「手冲咖啡」', state: 'done' as const };
+  const fixed = line('已照原文改好。[[x/1]]', { undo: 'can', edit: { ...one, beganAt: new Date(0), done: 1, undone: 0, unsure: 0, at } });
+  expect(afterwards(fixed, still)).toEqual({ open: { ref: expect.objectContaining({ key: 'b7', kind: 'edit', at }), quote: undefined }, show: false });
+  expect(afterwards(fixed, { ...still, here: ({ kind }) => kind === 'edit' })).toEqual({ open: null, show: false });
+  expect(afterwards(fixed, { ...still, moved: true })).toEqual({ open: null, show: false });
+});

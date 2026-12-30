@@ -1,13 +1,15 @@
 // 假外框里助手改过的（助手第 07 张，照后台 app/Sources/Agent/Assistant/Library+Edits.swift 的样子回）：记在内存里，刷新复原。
 // 平常有编好的三批（editSamples.ts）；什么都没收过时一批都没有。撤、再改、点放哪，编的收藏和分类真的跟着变；用户后来又动过的不撤，写在 kept 里。
 // 在聊天里说「归一下」就现场归一批（begin，一步看几条），说「标星」「放进」就点名改一批（change），都在 fakeAssistant.ts 里叫。
-// 指着几处写的标注照字改（redo）：写了分类名字的换到那一类，写「拿出来」的拿出来，别的看不懂、不动。
+// 指着几处写的标注照字改（redo）：写了分类名字的换到那一类，写「拿出来」的拿出来，别的看不懂、不动。改知识库、提示词的（edit）在 fakeKnowledgeEdits.ts。
 // 检查经 window.__fakeShell.edits 摆布。
 import type { Category } from '../categoryProtocol';
 import { categorySet } from '../categoryProtocol';
 import { EDIT_PATH, EDIT_PATHS, EDIT_PICK_PATH, EDIT_REDO_PATH, EDITS_PATH } from '../editProtocol';
+import type { AssistantPlace } from '../assistantProtocol';
 import type { WireItem } from '../protocol';
 import { editSamples, placeOf, type WireBatch, type WirePlace, type WireRow } from './editSamples';
+import { fakeKnowledgeEdits, type KnowledgeEditsAround } from './fakeKnowledgeEdits';
 
 export interface FakeEditsControls {
   /** 新的在前 */
@@ -16,8 +18,7 @@ export interface FakeEditsControls {
   change(id: number, next: (was: WireBatch) => WireBatch): void;
 }
 
-export interface FakeEditsAround {
-  items(): readonly WireItem[];
+export interface FakeEditsAround extends KnowledgeEditsAround {
   categories(): readonly Category[];
   /** 收藏、分类换成这样，说这几条变了 */
   put(next: { items?: WireItem[]; categories?: Category[] }, ids: number[]): void;
@@ -28,8 +29,9 @@ export interface FakeEditsAround {
 const TRIP = 6;
 const without = <T>(all: readonly T[], gone: readonly T[]) => all.filter((one) => !gone.includes(one));
 
-export function fakeEdits({ items, categories, put, moved }: FakeEditsAround) {
+export function fakeEdits({ items, categories, put, moved, prompted, kb }: FakeEditsAround) {
   let list: WireBatch[] | null = null, nextRow = 10_000;
+  const spots = fakeKnowledgeEdits({ items, prompted, kb });
   const empty = () => new URLSearchParams(globalThis.location?.search ?? '').has('empty');
   const controls: FakeEditsControls = {
     get list() {
@@ -45,15 +47,19 @@ export function fakeEdits({ items, categories, put, moved }: FakeEditsAround) {
   };
   const yes = (body: unknown) => ({ status: 200, body }), no = (status: number, error: string) => ({ status, body: { error } });
   const count = (batch: WireBatch, state: WireRow['state']) => batch.rows.filter((one) => one.state === state).length;
-  const summary = (one: WireBatch) => ({
-    id: one.id, kind: one.kind, title: one.title, state: one.state, began_at: one.began_at,
-    done: count(one, 'done'), undone: count(one, 'undone'), unsure: count(one, 'unsure'),
-  });
+  const summary = (one: WireBatch) => {
+    const [only] = one.rows, { topic, claim } = only?.known ?? {}, at = topic && one.rows.length === 1 && only!.state === 'done' && { topic, claim };
+    return {
+      id: one.id, kind: one.kind, title: one.title, state: one.state, began_at: one.began_at,
+      done: count(one, 'done'), undone: count(one, 'undone'), unsure: count(one, 'unsure'), ...(at && only!.kind !== 'removed' && { at }),
+    };
+  };
   const set = (id: number, change: Partial<WireBatch>) => void (controls.list = controls.list.map((one) => (one.id === id ? { ...one, ...change } : one)));
   const idsOf = (places: readonly WirePlace[]) => places.flatMap((one) => one.id ?? []);
 
   /** 真的改过去、退回来；现在已经不是那个样子了回 false，什么都不动 */
   function apply(row: WireRow, forward: boolean): boolean {
+    if (row.known || row.prompt) return spots.turn(row, forward);
     if (row.kind === 'made') {
       const id = row.place!.id!, had = categories().find((one) => one.id === id);
       if (forward === !!had || (had && items().some((one) => one.categories?.includes(id)))) return false;
@@ -174,6 +180,15 @@ export function fakeEdits({ items, categories, put, moved }: FakeEditsAround) {
     take(id, some.map((item) => (star ? { ...filed(item, []), kind: 'starred', on: true } : filed(item, [place]))));
     return id;
   }
+  /** 改知识库、提示词的几处 */
+  function edit(said: string, place: AssistantPlace) {
+    const rows = spots.ask(said, place).map((one): WireRow => ({ ...one, id: nextRow++ })), first = rows[0]!;
+    const title = `修改「${first.known?.name ?? first.prompt!.title}」`;
+    const id = add({ kind: 'change', title, state: 'done', total: 0, seen: 0, unsorted: 0, counts: [], rows: [] });
+    take(id, rows);
+    return id;
+  }
+  const asks = (said: string, place: AssistantPlace) => spots.ask(said, place).length > 0;
   /** 照标注就地改。was 是动过的几处改以前的样子，撤这一句时照着放回去 */
   function redo(notes: readonly { row: number; text: string }[]) {
     const batch = controls.list.find((one) => one.rows.some((row) => row.id === notes[0]!.row))!, was: WireRow[] = [], said: string[] = [];
@@ -183,7 +198,15 @@ export function fakeEdits({ items, categories, put, moved }: FakeEditsAround) {
       set(batch.id, { rows: controls.list.find((one) => one.id === batch.id)!.rows.map((one) => (one.id === old.id ? next : one)) });
     };
     for (const { row: id, text } of notes) {
-      const row = now(id), shelf = row.kind === 'filed' ? categories().find((one) => text.includes(one.name)) : undefined;
+      const row = now(id), known = row.known && spots.renote(row, text);
+      if (known) {
+        apply(row, false);
+        if (known.state === 'done') apply(known, true);
+        swap(row, known);
+        said.push(known.state === 'done' ? `「${row.known!.name}」里的一句改为「${known.text}」` : `「${row.known!.name}」恢复为原来的写法`);
+        continue;
+      }
+      const shelf = row.kind === 'filed' ? categories().find((one) => text.includes(one.name)) : undefined;
       if (row.item === undefined || !(shelf || text.includes('拿出来'))) continue;
       if (row.state === 'done') apply(row, false);
       const back = !shelf || idsOf(row.from).includes(shelf.id), to = shelf && placeOf(shelf, categories());
@@ -211,13 +234,15 @@ export function fakeEdits({ items, categories, put, moved }: FakeEditsAround) {
   /** 标注的那一处是哪条收藏、哪一类 */
   const nameOf = (id: number) => {
     const row = controls.list.flatMap((one) => one.rows).find((one) => one.id === id);
-    return row && (row.item === undefined ? (row.place?.name ?? '') : titleOf(row.item));
+    return row && (row.item === undefined ? (row.place?.name ?? row.known?.name ?? row.prompt?.title ?? '') : titleOf(row.item));
   };
 
   const summaryOf = (id: number) => {
     const batch = controls.list.find((one) => one.id === id);
     return batch && summary(batch);
   };
+  /** 凭着原话改的 */
+  const quotes = (id: number) => controls.list.find((one) => one.id === id)?.rows.some((one) => one.quote) ?? false;
   const undo = (id: number) => turn(id, undefined, false);
-  return { controls, paths: EDIT_PATHS as readonly string[], answer, begin, change, redo, unredo, nameOf, summaryOf, undo };
+  return { controls, paths: EDIT_PATHS as readonly string[], answer, begin, change, edit, asks, redo, unredo, nameOf, summaryOf, quotes, undo };
 }

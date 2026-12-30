@@ -1,6 +1,6 @@
 // 假外框里和助手说话那几条路（助手第 05 张，照后台 app/Sources/Agent/Assistant/ 的样子回）：说过的记在内存里，刷新复原。
 // 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；「写成报告」写一份、看着报告说「再细一点」改选中的那一段（fakeReports.ts）；
-// 「归一下」归一遍类、「标星」「放进」点名改几条、带着标注的照着改那几处（fakeEdits.ts）；别的只回一句话。
+// 「归一下」归一遍类、「标星」「放进」点名改几条、带着标注的照着改那几处（fakeEdits.ts），开着主题、提示词说「这里写的不对」这类的改它（fakeKnowledgeEdits.ts）；别的只回一句话。
 // 一步步走：在想 → 在找 → 在读 → 写一半 → 答完（pace 的「assistant」管一步）。没给「助手」选模型照后台回 428。
 // 检查经 window.__fakeShell.assistant 摆布：talk 是现在这段，past 是收起来的；outcome 写了就照它收尾（没答成、换一段答话）。
 import {
@@ -53,7 +53,7 @@ export interface FakeAssistantControls {
   places: AssistantPlace[];
 }
 
-export interface FakeAssistantAround extends FakeReportsAround, FakeEditsAround {
+export interface FakeAssistantAround extends Omit<FakeReportsAround, 'prompts'>, FakeEditsAround {
   /** 给「助手」选了模型没有 */
   ready(): boolean;
 }
@@ -61,7 +61,7 @@ export interface FakeAssistantAround extends FakeReportsAround, FakeEditsAround 
 const CLIP = 24;
 
 export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
-  const { items, moved } = around, reports = fakeReports(around), edits = fakeEdits(around);
+  const { items, moved } = around, reports = fakeReports({ ...around, prompts: () => around.prompted().list }), edits = fakeEdits(around);
   let nextLine = 1, nextTalk = 1;
   const controls: FakeAssistantControls = { talk: [], past: [], outcome: null, places: [] };
   const no = (status: number, error: string) => ({ status, body: { error } });
@@ -177,14 +177,15 @@ export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
     step();
   }
 
-  /** 点名改几条：在改 → 改好 */
-  function change(line: WireLine) {
+  /** 点名改几条、改知识库的几处：在改 → 改好 */
+  function change(line: WireLine, make = () => edits.change(line.said)) {
     line.doing = { kind: 'change' };
     later('assistant', () => {
       if (line.state !== 'running') return;
-      const id = edits.change(line.said);
+      const id = make();
       edited.set(line.id, id);
-      Object.assign(line, { state: 'done', doing: undefined, answer: `改好了，一共 ${edits.summaryOf(id)!.done} 条。` });
+      const { done } = edits.summaryOf(id)!;
+      Object.assign(line, { state: 'done', doing: undefined, answer: edits.quotes(id) ? '已照原文改好。' : `改好了，一共 ${done} 条。` });
       moved();
     });
   }
@@ -210,6 +211,7 @@ export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
     if (!controls.outcome && report && line.said.includes('再细一点')) return revise(line, report, place);
     if (!controls.outcome && line.said.includes('写成报告')) return write(line);
     if (!controls.outcome && line.said.includes('归一下')) return sort(line);
+    if (!controls.outcome && edits.asks(line.said, place)) return change(line, () => edits.edit(line.said, place));
     if (!controls.outcome && /标星|放进/.test(line.said)) return change(line);
     const { answer, refs, state = 'done', problem } = { refs: [], ...(controls.outcome ?? reply(line.said)) } as WireLine;
     controls.outcome = null;

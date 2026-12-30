@@ -21,6 +21,8 @@ const TOP = 16;
 const BOTTOM = 96;
 /** 右边那一栏顶上那一行的中线 */
 export const HEAD = 11;
+/** 最上面是助手刚改过的那张小卡时，它题目那一行的中线 */
+const NOTE_HEAD = 26;
 /** 牵到右边那一栏跟前停下，离它的字多远 */
 export const SHORT = 13;
 
@@ -148,9 +150,9 @@ export function placeProof(page: HTMLElement, view: HTMLElement, panel: HTMLElem
   const origin = page.getBoundingClientRect(), art = page.querySelector('.tp-art')!, start = threadStart(art, chosen);
   if (!start) return null;
   const y = start.y - origin.top, rest = restingAt(view), lowest = rest + view.clientHeight - BOTTOM - panel.offsetHeight;
-  const top = Math.max(rest + TOP, Math.min(y - HEAD, lowest));
+  const head = panel.firstElementChild?.matches('.tp-note') ? NOTE_HEAD : HEAD, top = Math.max(rest + TOP, Math.min(y - head, lowest));
   panel.style.top = `${top}px`;
-  const to = { x: panel.getBoundingClientRect().left - origin.left - SHORT, y: top + HEAD };
+  const to = { x: panel.getBoundingClientRect().left - origin.left - SHORT, y: top + head };
   const d = wire({ x: start.x - origin.left, y }, art.getBoundingClientRect().right - origin.left, to);
   return { d, x: to.x + 1, y: to.y, height: page.offsetHeight };
 }

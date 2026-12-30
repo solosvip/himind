@@ -34,14 +34,14 @@ export function hasSide(paper: Paper | null, lane: boolean): boolean {
   return !lane && (known !== null || paper.feed.snapshot().status === 'loading');
 }
 
-export interface PaperPageProps extends Omit<EditPageProps, 'feed' | 'onOpen'>, Pick<ReportPageProps, 'beside'> {
+export interface PaperPageProps extends Omit<EditPageProps, 'feed' | 'onOpen' | 'onSpot'>, Pick<ReportPageProps, 'beside'> {
   paper: Paper;
-  side: { open: ReportPageProps['onOpen']; show: EditPageProps['onOpen'] };
+  side: { open: ReportPageProps['onOpen']; show: EditPageProps['onOpen']; goTo: EditPageProps['onSpot'] };
 }
 
 export function PaperPage({ paper, side, beside, opened, ...rest }: PaperPageProps) {
   if (paper.kind === 'report') return <ReportPage key={paper.feed.id} feed={paper.feed} {...{ beside, opened }} onOpen={side.open} onAsk={toggleAsk} />;
-  return <EditPage key={paper.feed.id} feed={paper.feed} {...{ opened, ...rest }} onOpen={side.show} />;
+  return <EditPage key={paper.feed.id} feed={paper.feed} {...{ opened, ...rest }} onOpen={side.show} onSpot={side.goTo} />;
 }
 
 export function paperTools(shell: WindowShell, paper: Paper): ReactNode {
