@@ -19,7 +19,7 @@ enum ReportReading {
     /// 只留 room 个字。close 是按意思比过的几段，像的在前；没有的照 topic 里的字对得上多少挑
     static func trimmed(_ text: String, to room: Int, topic: String, close: [String]) -> String {
         guard text.count > room else { return text }
-        let pieces = pieces(of: text)
+        let pieces = pieces(of: text, by: max(min(piece, room / 2), 1))
         var kept: Set<Int> = [0], left = room - pieces[0].count
         for index in ranked(pieces, topic, close) where !kept.contains(index) && pieces[index].count <= left {
             kept.insert(index)
@@ -40,7 +40,7 @@ enum ReportReading {
     }
 
     /// 照行攒成一段段；一行就太长的（视频文字常常整篇一行）照句子切
-    static func pieces(of text: String) -> [String] {
+    static func pieces(of text: String, by piece: Int = piece) -> [String] {
         let lines = text.components(separatedBy: "\n").flatMap { line -> [String] in
             guard line.count > piece else { return [line] }
             return ReportCheck.sentences(line).reduce(into: [""]) { parts, sentence in

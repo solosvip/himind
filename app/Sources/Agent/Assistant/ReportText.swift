@@ -49,10 +49,16 @@ struct ReportText: Equatable, Sendable {
         self.blocks = blocks
     }
 
-    /// 模型写的。whole 是写完了：没写完的，最后一块不算。题目另外写着，正文前面又写了一遍的不要
+    /// 模型写的。whole 是写完了：没写完的，最后那一段、那一步、那一行不算。题目另外写着，正文前面又写了一遍的不要
     static func drafted(_ text: String, whole: Bool) -> ReportText {
         var blocks = ReportText(text).blocks
-        if !whole { blocks = blocks.dropLast() }
+        if !whole, let last = blocks.popLast() {
+            switch last {
+            case .list(let items, let ordered) where items.count > 1: blocks.append(.list(items.dropLast(), ordered: ordered))
+            case .table(let head, let rows) where rows.count > 1: blocks.append(.table(head: head, rows: rows.dropLast()))
+            default: break
+            }
+        }
         if case .heading = blocks.first { blocks.removeFirst() }
         return .init(blocks: blocks)
     }
@@ -126,8 +132,9 @@ struct ReportText: Equatable, Sendable {
         }
     }
 
+    /// 摆录像的，有的模型写成「[视频 x/12 视频1]」
     private static func figure(_ line: String) -> Figure? {
-        guard let match = line.wholeMatch(of: /[-*•]?\s*\[图\s+([a-z0-9]+(?:\/[^\s\]]+)?)(?:\s+(图|视频)\s*([0-9]{1,3}))?\]\s*(.*)/) else { return nil }
+        guard let match = line.wholeMatch(of: /[-*•]?\s*\[(?:图|视频)\s+([a-z0-9]+(?:\/[^\s\]]+)?)(?:\s+(图|视频)\s*([0-9]{1,3}))?\]\s*(.*)/) else { return nil }
         let kind = match.output.2.flatMap { Figure.Kind(rawValue: String($0)) } ?? .made
         return Figure(key: String(match.output.1), kind: kind, n: match.output.3.flatMap { Int($0) } ?? 0, text: String(match.output.4))
     }

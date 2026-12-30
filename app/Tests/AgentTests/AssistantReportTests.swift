@@ -139,8 +139,8 @@ import Testing
         let model = Desk.Listener("甲")
         let desk = try await desk(model)
         defer { desk.agent.stop() }
-        // 第二问写了半份就停住，等人来停
-        let half = String(Self.draft.prefix(while: { $0 != "3" }))
+        // 第二问写到第 3 步一半就停住，等人来停
+        let half = try #require(Self.draft.range(of: " 70 天").map { String(Self.draft[..<$0.lowerBound]) })
         model.writes = { $0.contains("要写的报告") ? half : nil }
         model.plays(Self.order)
         let line = try await desk.begin("番茄怎么种")
@@ -148,17 +148,19 @@ import Testing
         #expect(writing.doing == .init(kind: .write, what: "番茄怎么种", report: 1) && writing.answer.isEmpty, "\(writing)")
         var page = try await report(desk)
         for _ in Patience() {
-            if page.blocks.count == 2 { break }
+            if page.blocks.count == 3 { break }
             try await Task.sleep(for: .milliseconds(10))
             page = try await report(desk)
         }
-        #expect(page.state == .writing && page.blocks.map(\.kind) == [.text, .heading] && page.sources.count == 3, "没写完的那块先不给看：\(page)")
+        #expect(page.state == .writing && page.blocks.map(\.kind) == [.text, .heading, .list] && page.sources.count == 3, "\(page)")
+        #expect(page.blocks.last?.items?.count == 2, "没写完的那一步先不给看：\(page.blocks)")
         #expect(try await desk.post(ReportAPI.remove, ["id": .int(1)]).status == 409)
         #expect(try await reports(desk).map(\.state) == [.writing])
         _ = try await desk.post(API.stop)
         let stopped = try await desk.line(line.id), kept = try await report(desk)
         #expect(stopped.state == .stopped && stopped.answer == "报告没有写完，写好的部分已保存。[[r1]]", "\(stopped)")
-        #expect(kept.state == .stopped && kept.problem == nil && kept.blocks.map(\.kind) == [.text], "空了的那一节连小标题一起去掉：\(kept.blocks)")
+        #expect(kept.state == .stopped && kept.problem == nil && kept.blocks.map(\.kind) == [.text, .heading, .list], "\(kept)")
+        #expect(kept.blocks.last?.items?.map(\.text) == ["土要 15 厘米深[[x/9601|土要十五厘米深]]。"], "写好的几步留着，编的那一步去掉：\(kept.blocks)")
 
         model.writes = { $0.contains("要写的报告") ? "" : nil }
         model.plays(Self.order)
@@ -171,13 +173,13 @@ import Testing
 
     @Test("说太长了，材料减半再来一回；写的都对不上原文，照实说没写成；挑的几条一条都读不到，让它重挑") func fails() async throws {
         let model = Desk.Listener("甲")
-        let desk = try await desk(model, limits: .init(material: 400))
+        let desk = try await desk(model, limits: .init(material: 2000))
         defer { desk.agent.stop() }
-        let long = "很长的一条。" + (1...60).map { "第\($0)天去看了一回，没什么要说的。" }.joined()
+        let long = "很长的一条。" + (1...200).map { "第\($0)天去看了一回，没什么要说的。" }.joined()
         _ = try await KnowledgeLibraryTests.keep(desk.agent.agent.library, "9604", long)
         model.answer = { said in
             if said.contains("要写的报告") {
-                return said.count > 600 ? .failure(.init(message: "太长", reach: .shorter)) : .success("只有编的话[[x/9604|没有写过这句]]。")
+                return said.count > 1500 ? .failure(.init(message: "太长", reach: .shorter)) : .success("只有编的话[[x/9604|没有写过这句]]。")
             }
             return .success(said.contains("对不上，照原文重写") ? "【1】还是编的[[x/9604|也没有写过]]。" : #"{"do":[{"report":"去看了几回","use":["x/9604"]}]}"#)
         }

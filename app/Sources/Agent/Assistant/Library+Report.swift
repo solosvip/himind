@@ -105,7 +105,8 @@ extension Library {
                 continue
             }
             let media = sources.first { $0.key == key }?.media ?? []
-            let wanted = some.compactMap { one in media.first { one.shows($0) }.map { (one.spot, $0) } }
+            var wanted: [(String, ReportRecords.Source.Medium)] = []
+            for one in some { if let medium = media.first(where: { one.shows($0) }) { wanted.append((one.spot, medium)) } }
             guard !wanted.isEmpty, let item = try extractItem(key) else { continue }
             let pictures = try pictures(of: item, wanted.map(\.1))
             for ((spot, _), picture) in zip(wanted, pictures) where picture.src != nil || picture.poster != nil { found[spot] = picture }
@@ -114,9 +115,10 @@ extension Library {
     }
 
     private func pictures(of item: Int64, _ media: [ReportRecords.Source.Medium]) throws -> [ReportPicture] {
-        let urls = Array(Set(media.flatMap { [$0.url, $0.cover].compactMap(\.self) }))
+        var urls: [String] = []
+        for one in media { for url in [one.url, one.cover] { if let url, !urls.contains(url) { urls.append(url) } } }
         let small = try database.previews.thumbs(item: item, urls: urls), kept = try database.downloads.kept(of: item, urls), own = try localOriginal(item)
-        let folder = try database.folder(of: item) ?? "", source = try database.detailItem(item).flatMap { source($0.source) }
+        let folder = try database.folder(of: item) ?? "", home = try database.detailItem(item).flatMap { source($0.source) }
         /// 在电脑上的读那一份；不在的从原网站读：原地址是网页、自己不是图的（Instagram）读小一档，视频只有直接是 mp4 的放得了
         func read(_ url: String, film: Bool) -> (src: String?, file: URL?, place: String?) {
             if let own, url.hasPrefix("himind-local:") {
@@ -127,8 +129,13 @@ extension Library {
                 let path = "\(folder)/\(one.kind.folder)/\(one.name)"
                 return (ListImage(path: "/item/\(item)/\(one.name)", version: one.version)?.string, root.appending(path: path), path)
             }
-            if !film { return (small[url].map { source?.expires == true ? $0 : one.download }, nil, source.map { $0.adapter.contentsLink(one.download) }) }
-            return (URL(string: one.download).flatMap { $0.scheme == "https" && $0.pathExtension == "mp4" ? one.download : nil }, nil, url)
+            if film {
+                let link = URL(string: one.download), plays = link?.scheme == "https" && link?.pathExtension == "mp4"
+                return (plays ? one.download : nil, nil, url)
+            }
+            let shown: String? = one.gone ? nil : home?.expires == true ? small[url] : one.download
+            let link: String? = home?.adapter.contentsLink(one.download)
+            return (shown, nil, link)
         }
         return media.map { one in
             let film = one.kind == .video, main = read(one.url, film: film)
@@ -183,6 +190,8 @@ extension Library {
 extension DownloadRecords {
     struct Kept {
         let name: String, kind: Contents.File.Kind, stored: Bool, version: String?
+        /// 原网站上也没有了
+        let gone: Bool
         /// 现在存着、在线放的那一档
         let download: String
     }
@@ -193,7 +202,7 @@ extension DownloadRecords {
         return rows.reduce(into: [:]) { found, row in
             guard let url = row[0].text, urls.contains(url), let name = row[1].text, let kind = row[2].text.flatMap(Contents.File.Kind.init) else { return }
             found[url] = Kept(name: name, kind: kind, stored: row[3].text == State.done.rawValue, version: row[4].text.map(ItemPreviews.originalVersion),
-                              download: row[5].text ?? url)
+                              gone: row[3].text == State.gone.rawValue, download: row[5].text ?? url)
         }
     }
 }

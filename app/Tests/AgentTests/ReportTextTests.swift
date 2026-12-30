@@ -22,7 +22,7 @@ import Testing
             ## **怎么种**[[x/1|编的]]
             1. 装土
             [图 x/1 图2] 装好的土
-            [图 x/1 视频1]
+            [视频 x/1 视频1]
             2、浇水
             3.5 倍的水太多
             - 甲
@@ -48,6 +48,8 @@ import Testing
         #expect(ReportText(report.markdown) == report, "\(report.markdown)")
         #expect(report.keys == ["x/2", "x/1", "p12"], "\(report.keys)")
         #expect(ReportText.drafted("# 番茄怎么种\n先说答案。\n## 怎么", whole: false).blocks == [.text("先说答案。")], "题目不重写一遍，没写完的那块不给看")
+        #expect(ReportText.drafted("1. 装土\n2. 浇", whole: false).blocks == [.list([.init(text: "装土")], ordered: true)], "写好的几步先给看")
+        #expect(ReportText.drafted("| | 甲 |\n|---|---|\n| 浇水 | 三天 |\n| 掰", whole: false).blocks == [.table(head: ["", "甲"], rows: [["浇水", "三天"]])])
         #expect(ReportText.drafted("```markdown\n先说答案。\n```", whole: true).blocks == [.text("先说答案。")])
     }
 
@@ -107,6 +109,13 @@ import Testing
             .heading("没弄清的"), .text("多久结果，这几条都没有写清楚。"),
         ], "\(settled.markdown)")
         #expect(check.run(settled).faults.allSatisfy { $0.bare }, "\(check.run(settled).faults)")
+    }
+
+    @Test("原文页眉上的日子不当成别的数的来处：10 月不是 10 周；说日子的照旧认") func days() {
+        let check = Check(sources: ["x/1": .init(full: Self.deep, given: "发布 2026-10-22 08:00\n" + Self.deep, asked: "")])
+        let faults = check.run(ReportText(["种下去 70 天能收", "这是 2026 年 10 月 22 日写的", "是 10 月写的", "是 9 月写的"]
+            .map { $0 + "[[x/1|浇水三天一回]]。" }.joined(separator: "\n"))).faults
+        #expect(faults.map(\.at) == [0, 3], "\(faults)")
     }
 
     @Test("小标题里编的数也不留；摆得了的图才留") func headings() {

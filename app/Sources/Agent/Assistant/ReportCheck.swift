@@ -7,13 +7,21 @@ struct ReportCheck: Sendable {
     struct Source: Sendable {
         /// 收藏的全文，原话在里面找；知识库、提示词只认编号，不用抄原话
         let finder: QuoteFinder?
-        /// 交过去的那些字里有哪些数
-        let numerals: SettleNumerals
+        /// 交过去的那些字里有哪些数，日子不算：数会换单位认，「10 月」的 10 当成 10 周，编的「70 天」就混过去了
+        private let numerals: SettleNumerals
+        /// 连日子一起。只给「10 月 22 日」「2026 年」这种说日子的认
+        private let days: SettleNumerals
 
         /// asked 是他问的那句：里面写着的数也算有来处
         init(full: String?, given: String, asked: String) {
             finder = full.map(QuoteFinder.init)
-            numerals = SettleNumerals(given + "\n" + asked)
+            days = SettleNumerals(given + "\n" + asked)
+            numerals = SettleNumerals(given.replacing(/[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[ T][0-9]{1,2}:[0-9]{2})?/, with: " ") + "\n" + asked)
+        }
+
+        /// 这一句里哪几个数没有来处
+        func unknown(in text: String) -> [String] {
+            numerals.unknown(in: text).filter { $0.prefixMatch(of: /[0-9]{4}\s?[-\/年]|[0-9]{1,2}\s?[月日号]/) == nil || !days.unknown(in: $0).isEmpty }
         }
     }
 
@@ -49,9 +57,12 @@ struct ReportCheck: Sendable {
         return (report, faults)
     }
 
-    /// 重写过的换上去：nil 是它自己说去掉
+    /// 重写过的换上去：nil 是它自己说去掉。开头那一段说去掉的先留着，再核对一回，去不去掉照 settled
     static func redone(_ report: ReportText, _ new: [Int: String?]) -> ReportText {
-        change(report) { at, _, unit in new[at] ?? unit }
+        change(report) { at, place, unit in
+            guard let said = new[at] else { return unit }
+            return said ?? (place.block == 0 ? unit : nil)
+        }
     }
 
     /// 还对不上的几句去掉。开头那一段没写出处的留着：没有它，这份报告就没有答话
@@ -96,7 +107,7 @@ struct ReportCheck: Sendable {
     private func numbers(in unit: String, _ cited: [String]) -> [String] {
         let plain = AssistantCites.bare(unit)
         guard plain.contains(where: \.isNumber), !plain.contains(Self.reckoned) else { return [] }
-        let near = Set(cited).compactMap { sources[$0]?.numerals }, all = near.isEmpty ? sources.values.map(\.numerals) : near
+        let near = Set(cited).compactMap { sources[$0] }, all = near.isEmpty ? Array(sources.values) : near
         guard let first = all.first else { return [] }
         let unknown = all.dropFirst().reduce(first.unknown(in: plain)) { left, one in
             guard !left.isEmpty else { return left }

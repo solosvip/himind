@@ -39,11 +39,14 @@ enum ReportFile {
                     "---", "", "# \(HTMLToMarkdown.escaped(row.title))"].joined(separator: "\n")
         let foot = notes.enumerated().map { index, cite in
             let link = links[cite.key], who = link?.author.map { $0 + "，" } ?? "", quote = cite.quote.map { "「\(HTMLToMarkdown.escaped(oneLine($0)))」" } ?? ""
-            return "[^\(index + 1)]: \(HTMLToMarkdown.escaped(who + "《\(titles[cite.key] ?? link?.title ?? cite.key)》"))\(quote)"
+            return "[^\(index + 1)]: \(HTMLToMarkdown.escaped(who + "《\(short(titles[cite.key] ?? link?.title ?? cite.key))》"))\(quote)"
                 + (link?.url.map { " <\($0)>" } ?? "")
         }.joined(separator: "\n")
         return ([head] + body + (foot.isEmpty ? [] : [foot])).joined(separator: "\n\n") + "\n"
     }
+
+    /// 推文的标题就是正文开头，照全了抄太长
+    private static func short(_ title: String) -> String { title.count > 30 ? title.prefix(30) + "…" : title }
 
     private static func oneLine(_ text: String) -> String { text.split(whereSeparator: \.isNewline).joined(separator: " ") }
 }
