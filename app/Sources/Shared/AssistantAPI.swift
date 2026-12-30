@@ -13,7 +13,11 @@ public enum AssistantAPI {
     public static let stop = "/v1/assistant/stop"
     /// POST 新对话：现在这段收着，从头开始，回 Talk（空的）。正在答的先停下
     public static let fresh = "/v1/assistant/new"
-    public static let paths: Set<String> = [talk, line, say, stop, fresh]
+    /// GET 收起来的那几段，最近说过的在前，回 Past
+    public static let past = "/v1/assistant/past"
+    /// POST Reopening 接着收起来的那段说：现在这段收着，回那一段的 Talk。正在答的先停下；没有那一段 404
+    public static let reopen = "/v1/assistant/reopen"
+    public static let paths: Set<String> = [talk, line, say, stop, fresh, past, reopen]
 
     public static let noModelStatus = 428
     public static let noModel = "未选择模型，请在设置的「AI 功能」中为「助手」选择"
@@ -50,6 +54,29 @@ public enum AssistantAPI {
         public init(lines: [Line]) { self.lines = lines }
     }
 
+    public struct Past: Codable, Sendable, Equatable {
+        public var talks: [Closed]
+        public init(talks: [Closed]) { self.talks = talks }
+    }
+
+    /// 收起来的一段
+    public struct Closed: Codable, Sendable, Equatable {
+        public var id: Int64
+        /// 用户说的头一句，最多 longestOpener 个字
+        public var said: String
+        /// 最后一句是什么时候说的
+        public var at: Date
+        public init(id: Int64, said: String, at: Date) { (self.id, self.said, self.at) = (id, said, at) }
+    }
+
+    public struct Reopening: Codable, Sendable, Equatable {
+        public var id: Int64
+        public init(id: Int64) { self.id = id }
+    }
+
+    /// 收起来的一段露多少字；最多列几段
+    public static let longestOpener = 80, mostPast = 50
+
     /// 用户说的一句和它的答
     public struct Line: Codable, Sendable, Equatable {
         /// running 正在答；stopped 用户停下的，或者答到一半 himind 关了；failed 没答成，problem 写着为什么
@@ -62,13 +89,16 @@ public enum AssistantAPI {
         /// 写到哪了；停下的、没答成的留着已经写出来的。说到哪一条写着 [[编号]] 或 [[编号|原话]]，编号在 refs 里查
         public var answer: String
         public var problem: String?
+        /// 说的时候选中的那段字
+        public var quote: String?
         /// 正在做哪一步；正在写、答完了不写
         public var doing: Doing?
         public var refs: [Ref]
 
-        public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil, doing: Doing? = nil, refs: [Ref] = []) {
+        public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil, quote: String? = nil,
+                    doing: Doing? = nil, refs: [Ref] = []) {
             (self.id, self.said, self.askedAt, self.state) = (id, said, askedAt, state)
-            (self.answer, self.problem, self.doing, self.refs) = (answer, problem, doing, refs)
+            (self.answer, self.problem, self.quote, self.doing, self.refs) = (answer, problem, quote, doing, refs)
         }
     }
 

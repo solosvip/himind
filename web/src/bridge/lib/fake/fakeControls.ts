@@ -24,6 +24,7 @@ import type { FakeReworkControls } from './fakeRework';
 import type { FakeProjectHomeControls } from './fakeProjectHome';
 import type { FakeProjectTagsControls } from './fakeProjectTags';
 import type { FakeCoversControls } from './fakeProjectCovers';
+import type { FakeAssistantControls } from './fakeAssistant';
 import type { FakePromptsControls } from './fakePrompts';
 import type { FakeStarsControls } from './fakeStars';
 import type { FakeTranslateControls } from './fakeTranslate';
@@ -89,6 +90,8 @@ export interface FakeShellControls {
   ai: FakeAIControls;
   /** 翻译：模型那边没成时说什么、问过模型几回（第 23 张工单；只有 setDetail 编的、写了 translatable 的能翻） */
   translate: FakeTranslateControls;
+  /** 和助手说过的话、答什么（助手第 05 张） */
+  assistant: FakeAssistantControls;
   /** 设置里「保存后自动翻译」那几行：几条没翻、翻到哪了（待定第 274 张） */
   autoTranslate: FakeAutoTranslateControls;
   /** 视频另下一档：下不成时说什么、叫过下哪几档（媒体下载第 03 张；只有 setDetail 编的、写了 video 的能下） */

@@ -13,11 +13,13 @@ export interface PickModel {
   /** 菜单挨着哪颗按钮 */
   at: HTMLElement;
   openTab(tab: string): void;
+  /** 菜单最上面写给谁选：按钮自己写着「选择模型」的不用 */
+  title?: string;
   /** 选好了 */
   onPicked?(): void;
 }
 
-export async function pickFeatureModel({ shell, feature, at, openTab, onPicked }: PickModel): Promise<void> {
+export async function pickFeatureModel({ shell, feature, at, openTab, title, onPicked }: PickModel): Promise<void> {
   const [ai, account] = await Promise.all([shell.ai.list(), shell.chatgpt.state()]);
   if (!ai.ok) return void showToast(ai.reason === 'offline' ? '无法连接后台，无法选择模型' : `无法读取模型：${ai.message}`, { icon: 'alert' });
   const chosen = ai.value.uses[feature] ?? '';
@@ -35,5 +37,6 @@ export async function pickFeatureModel({ shell, feature, at, openTab, onPicked }
     return one.value ? [{ label: one.label, radio: true, checked: one.value === chosen, onSelect: () => void use(one.value, one.label) }] : [];
   });
   if (!entries.some((one) => 'onSelect' in one)) return openTab('模型');
-  openMenu(at, [...entries, { kind: 'separator' }, { label: '更多选项', onSelect: () => openTab('AI 功能') }], { align: 'end' });
+  const head: MenuEntry[] = title ? [{ kind: 'heading', label: title }, { kind: 'separator' }] : [];
+  openMenu(at, [...head, ...entries, { kind: 'separator' }, { label: '更多选项', onSelect: () => openTab('AI 功能') }], { align: 'end' });
 }

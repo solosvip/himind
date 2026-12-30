@@ -57,6 +57,7 @@ import { introsApi, type ProjectIntrosApi } from './introsProtocol';
 import { reworkApi, type ProjectReworkApi } from './reworkProtocol';
 import { projectHomeApi, type ProjectHomeApi } from './projectHomeProtocol';
 import { projectTagsApi, type ProjectTagsApi } from './projectTagsProtocol';
+import { assistantApi, type AssistantApi } from './assistantProtocol';
 import { promptsApi, type PromptsApi } from './promptsProtocol';
 import { readReply as read } from './readReply';
 import { backfillApi, type BackfillApi } from './backfillProtocol';
@@ -248,6 +249,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   covers: ProjectCoversApi;
   /** 从收藏里整理提示词（提示词第 01 张） */
   prompts: PromptsApi;
+  /** 和助手说话（助手第 05 张） */
+  assistant: AssistantApi;
   backup: BackupApi;
   oldTweets: ImportApi;
   /** 补下载、删掉已下载的（媒体下载第 02 张） */
@@ -469,7 +472,7 @@ export function createShell(transport: Transport): WindowShell {
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
     settings, ai, chatgpt, phone, stars, higithub, intros, rework, projectHome, projectTags, covers, prompts, backup, oldTweets, backfill, mediaFiles,
-    exports, setup, start, stats, autoTranslate: autoTranslateApi({ get, send }),
+    exports, setup, start, stats, autoTranslate: autoTranslateApi({ get, send }), assistant: assistantApi({ get, send }),
     ...knowledge,
   };
 }

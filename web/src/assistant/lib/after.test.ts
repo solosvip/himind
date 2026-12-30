@@ -1,0 +1,29 @@
+import { expect, test } from 'vitest';
+import type { AssistantLine, AssistantRef } from '../../bridge';
+import { afterwards, type AfterInput } from './after';
+
+const ref = (key: string): AssistantRef => ({ key, kind: 'item', title: key, id: 1, author: null, source: 'x' });
+const line = (answer: string, over: Partial<AssistantLine> = {}): AssistantLine => ({
+  id: 1, said: '是哪条', askedAt: new Date(0), state: 'done', answer, problem: null, quote: null, doing: null, refs: [ref('x/1'), ref('x/2')], ...over,
+});
+const still: AfterInput = { moved: false, typing: false, here: () => false };
+const one = line('就是这条[[x/1|漂出港口]]。');
+
+test('只指着一条：打开它，标那句原话，框收着；话长的框也展开', () => {
+  expect(afterwards(one, still)).toEqual({ open: { ref: ref('x/1'), quote: '漂出港口' }, show: false });
+  expect(afterwards(line(`${'很长的一段话'.repeat(20)}[[x/1]]`), still)).toMatchObject({ open: { ref: ref('x/1') }, show: true });
+});
+
+test('只有话、指着几条、说的就是正开着的这条、没答成：不换页，框展开', () => {
+  for (const said of [line('没有讲过这个。'), line('两条[[x/1]]，还有[[x/2]]'), line('', { state: 'failed', problem: '余额不足' })]) {
+    expect(afterwards(said, still)).toEqual({ open: null, show: true });
+  }
+  expect(afterwards(one, { ...still, here: () => true })).toEqual({ open: null, show: true });
+});
+
+test('走开了、正打着字、自己按了停下：什么都不动（防：看着别的，页面自己跳走）', () => {
+  const gone = afterwards(one, { ...still, moved: true }), typing = afterwards(one, { ...still, typing: true });
+  for (const after of [gone, typing, afterwards({ ...one, state: 'stopped' }, still)]) {
+    expect(after).toEqual({ open: null, show: false });
+  }
+});

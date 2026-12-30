@@ -1,5 +1,6 @@
 // 后台的一次回话读成 Result：没连上、没有了、没选模型、要先下小工具，各是一种原因（网页别处照 reason 决定说什么、给不给「去设置」的按钮），
 // 别的没成照后台的原话。
+import { ASSISTANT_PATHS } from './assistantProtocol';
 import { COVERS_PATHS } from './coversProtocol';
 import { DETAIL_PATH } from './detailProtocol';
 import { INTROS_PATHS } from './introsProtocol';
@@ -17,6 +18,7 @@ const UNSET: readonly [paths: readonly string[], message: string][] = [
   [[...INTROS_PATHS, ...REWORK_PATHS], '未选择生成中文介绍的模型'],
   [COVERS_PATHS, '未选择图片生成模型'],
   [PROMPTS_PATHS, '未选择整理提示词的模型'],
+  [ASSISTANT_PATHS, '未选择助手使用的模型'],
 ];
 /** 404 是「这一样没有了」，不是出错 */
 const GONE: readonly string[] = [ITEMS_PATH, DETAIL_PATH, ...PROMPTS_PATHS];

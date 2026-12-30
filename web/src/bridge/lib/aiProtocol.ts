@@ -22,7 +22,7 @@ export const AI_PATHS: readonly string[] = [
 
 /** 用得到模型的功能 */
 export const AI_FEATURES = [
-  'translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'promptGather', 'projectIntro', 'projectCover',
+  'assistant', 'translate', 'tidyTranscript', 'quickDecide', 'knowledgeSplit', 'knowledgeSettle', 'promptGather', 'projectIntro', 'projectCover',
 ] as const;
 export type AIFeature = (typeof AI_FEATURES)[number];
 

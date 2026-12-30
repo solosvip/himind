@@ -244,6 +244,9 @@ $find_box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: tr
 all_ready='document.querySelectorAll(".list-pane .item-row").length > 1
   && (document.querySelector(".detail-pane .reading") ? !!document.querySelector(".reading .rd-sec") : true)
   && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
+# 和助手说过的话（助手第 05 张）：给它选好模型，问一句，等它答完、框展开着列出三样
+ask_all="window.__fakeShell.ai.uses.assistant = 'm00000002';;${search_all/的/哪几条讲过这个}"
+answered='document.querySelectorAll(".askbar[data-open] .ask-ref").length === 3 && !document.querySelector(".askbar[data-busy]")'
 # 外观（第 37 张工单）：到设置的外观，等纸样能点（读到后台记着的）；纸透的样子：选米灰、拉到 40%、回到列表
 open_look='document.querySelector("[data-tab=\"外观\"]").click()'
 look_ready='!!document.querySelector(".settings .set-paper:enabled")'
@@ -309,6 +312,7 @@ shot_scenes=(
   "窗口-视频放不了|1440x900|index.html?sources=all&live|$win_ready|$drop_avi|$cannot_ready"
   "窗口-知识库|1440x900|index.html?sources=all|$kb_ready|$open_kb|$tree_ready"
   "窗口-搜索全部来源|1440x900|index.html?sources=all|$wechat_ready|$search_all|$all_ready"
+  "窗口-助手答完|1440x900|index.html?sources=all|$wechat_ready|$ask_all|$answered"
   "窗口-知识库还空着|1440x900|index.html?sources=all&kbtree=none|$kb_ready|$open_kb|$first_ready"
   "窗口-存到知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$save_ready"
   "窗口-浮出侧栏|1280x800|index.html|$win_ready|$open_row;;mouse 600,400;;mouse 2,400|document.querySelector(\".win\")?.dataset.peek === \"in\""

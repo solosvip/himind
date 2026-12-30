@@ -60,7 +60,7 @@ check "窗口里的界面：界面自己的字，中文和英文字母之间都�
 check "窗口里的界面：快捷键的修饰键按 ⌃⌥⇧⌘ 的顺序（⇧⌘↩、⌥⌘S），键帽里只有键" "$W.keys.has('⇧⌘↩') && $W.keys.has('⌥⌘S') && $W.badKeys()"
 ab set viewport 1440 900 >/dev/null
 
-# —— 底下的框（助手第 04 张）：在 X、分类页、作者页、搜全部、挑条件时框里的占位字，上面列的条件，回车会做什么，收着时的「搜索全部内容 ⇧⌘F」
+# —— 底下的框（助手第 04 张）：在 X、分类页、作者页、搜全部、挑条件时框里的占位字，上面列的条件，回车会做什么，收着时的「搜索或提问 ⌘J」
 open_shell ""
 ab eval "$wording_js; $W.collect()" >/dev/null
 search_key() { ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', metaKey: true, shiftKey: $1, bubbles: true, cancelable: true }))" >/dev/null; }
@@ -85,18 +85,18 @@ expect "写法：作者页上按 ⌘F" "$S.\$('.askbar[data-on] input')?.placeho
 ab eval "$W.collect()" >/dev/null
 search_close
 search_key true
-expect "写法：⇧⌘F 搜全部" "$S.\$('.askbar[data-on] input')?.placeholder === '搜索全部内容'"
+expect "写法：⇧⌘F 搜全部" "$S.\$('.askbar[data-on] input')?.placeholder === '搜索或提问'"
 ab eval "(() => { const el = $find_input; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'sgy');
   el.dispatchEvent(new Event('input', { bubbles: true })); })()" >/dev/null
 expect "写法：打「sgy」，上面有收藏时间" "$S.\$\$('.askbar[data-on] .askbar-hint').length > 0"
 ab eval "$W.collect()" >/dev/null
 search_close
 check "底下的框收集到了要看的字（防检查空转）：各处的占位字、挑条件时的占位字、回车会做什么、能挑的时间" \
-  "['在 X 中搜索', '选择作者，可输入文字筛选', '搜索全部内容', '选中', '收藏时间', '上个月', '在此页中搜索',
+  "['在 X 中搜索', '选择作者，可输入文字筛选', '搜索或提问', '选中', '收藏时间', '上个月', '在此页中搜索',
     '在「生图提示词」中搜索', '在「工具箱阿木」的内容中搜索'].every((s) => $W.texts.has(s))
     || JSON.stringify([...$W.texts].filter((s) => /搜|作者|收藏时间/.test(s)))"
 check "底下的框：界面自己的字，中文和英文字母之间都空了一格（「在 X 中搜索」）" "$W.unspaced()"
-check "底下的框：快捷键的修饰键照 ⌃⌥⇧⌘ 的顺序（「搜索全部内容」旁的 ⇧⌘F）" "$W.keys.has('⇧⌘F') && $W.badKeys()"
+check "底下的框：快捷键的修饰键照 ⌃⌥⇧⌘ 的顺序，「搜索或提问」旁的 ⌘J 也收集到了" "$W.keys.has('⌘J') && $W.badKeys()"
 
 # —— ⌘K（第 19 张工单）：框里的占位字、对开着的这条做的事和键帽、「操作」、打了字以后的「前往」「作者」「分类」、最后一行、底下的说明
 ab eval "$wording_js" >/dev/null

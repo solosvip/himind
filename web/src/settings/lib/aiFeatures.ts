@@ -1,9 +1,10 @@
 // 功能分配里列哪几样功能（第 1 段第 22 张工单）：名字、一句话说它干什么、还没选模型时怎么说。
 // 外文翻译（第 23 张工单）、整理视频文字（视频转文字第 05 张）、快速决策（快速决策和技能第 10 张，真开始判断在第 12 张）、GitHub 项目介绍、
-// 重做封面（GitHub这条线第 08、09 张）、整理提示词（提示词第 01 张）；以后整理公众号、生成阅读页面、编译知识库跟各自的工单加一行（后台的 AIModelAPI.Feature 也加一样）。
+// 重做封面（GitHub这条线第 08、09 张）、整理提示词（提示词第 01 张）、助手（助手第 05 张）；以后整理公众号、生成阅读页面、编译知识库跟各自的工单加一行（后台的 AIModelAPI.Feature 也加一样）。
 import type { AIFeature, AIModels } from '../../bridge';
 
 export const FEATURES: readonly { key: AIFeature; name: string; desc: string; unset: string }[] = [
+  { key: 'assistant', name: '助手', desc: '在底部的框中提问，由它查找收藏和知识库后回答', unset: '未选择模型，只能搜索，无法提问' },
   { key: 'translate', name: '翻译', desc: '将外文内容译为中文', unset: '未选择模型，无法翻译' },
   {
     key: 'tidyTranscript',

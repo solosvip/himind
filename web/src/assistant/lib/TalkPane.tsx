@@ -1,0 +1,98 @@
+// 展开以后的上半截：最上面一条能拖，右边是以前的聊天、新对话、收起；下面是这段聊天说过的话，正在答的边写边出。
+// 自己往下滚，滚到最后一句顶着最上面就停，长的答话从头读起；用户自己滚过的不拽回来，再说一句才又跟着走。
+import { Fragment, memo, useLayoutEffect, useRef } from 'react';
+import type { AssistantLine } from '../../bridge';
+import { Button, RowButton, StatusDot, tokenPx } from '../../parts';
+import { dateText, daysFrom, hourText } from '../../shared';
+import { useKeyText } from '../../shortcuts';
+import { AnswerText, type AnswerTextProps } from './AnswerText';
+import { doingText } from './answer';
+import type { useGrip } from './useGrip';
+
+export interface TalkPaneProps extends Omit<AnswerTextProps, 'line'> {
+  lines: readonly AssistantLine[];
+  /** 有收起来的几段 */
+  older: boolean;
+  grip: ReturnType<typeof useGrip>;
+  onAgain(line: AssistantLine): void;
+  onOlder(at: HTMLElement): void;
+  onRenew(): void;
+  onFold(): void;
+}
+
+/** 隔这么久再说的，上面写是什么时候 */
+const GAP = 3_600_000;
+const whenText = (at: Date, now: Date) => (daysFrom(at, now) ? `${dateText(at, now)} ${hourText(at)}` : hourText(at));
+
+export function TalkPane({ lines, older, grip, onAgain, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
+  const log = useRef<HTMLDivElement>(null), follow = useRef(true), put = useRef(0), key = useKeyText(), now = new Date(), last = lines.at(-1);
+  useLayoutEffect(() => void (follow.current = true), [last?.id]);
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (!el || !follow.current) return;
+    const top = (el.lastElementChild as HTMLElement | null)?.offsetTop ?? 0;
+    el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, top - tokenPx('--sp-24'));
+    put.current = el.scrollTop;
+  });
+  return (
+    <div className="ask-talk">
+      <header className="ask-bar" {...grip}>
+        <i className="ask-grip" />
+        {older && <RowButton icon="clock" label="以前的聊天" onClick={(event) => onOlder(event.currentTarget)} />}
+        {lines.length > 0 && <RowButton icon="cat-edit" label="新对话" onClick={onRenew} />}
+        <RowButton icon="chevronD" label="收起" shortcut={key('ask')} onClick={onFold} />
+      </header>
+      {lines.length > 0 && (
+        <div
+          ref={log}
+          className="ask-log part-fade-y"
+          role="log"
+          aria-label="聊天"
+          tabIndex={-1}
+          onScroll={({ currentTarget: el }) => {
+            follow.current = Math.abs(el.scrollTop - put.current) <= 1;
+          }}
+        >
+          {lines.map((line, at) => {
+            // 头一句是刚说的不写
+            const since = line.askedAt.getTime() - (lines[at - 1]?.askedAt.getTime() ?? now.getTime() - GAP);
+            return (
+              <Fragment key={line.id}>
+                {Math.abs(since) > GAP && <time className="ask-when">{whenText(line.askedAt, now)}</time>}
+                <Said line={line} {...answer} onAgain={line === last ? onAgain : undefined} />
+              </Fragment>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface SaidProps extends AnswerTextProps {
+  /** 最后一句没答成的，能再来一回 */
+  onAgain?(line: AssistantLine): void;
+}
+
+const Said = memo(function Said({ line, onAgain, ...answer }: SaidProps) {
+  const { said, quote, state, problem, doing } = line, running = state === 'running';
+  return (
+    <section className="ask-said">
+      <div className="ask-me" data-content="">
+        {quote && <q>{quote}</q>}
+        <p>{said}</p>
+      </div>
+      <div className="ask-ai" data-content="">
+        <AnswerText line={line} {...answer} />
+        {running && (doing || !line.answer) && <p className="ask-doing"><StatusDot state="running" /><span>{doingText(line)}</span></p>}
+        {state === 'stopped' && <p className="ask-doing">已停止</p>}
+        {state === 'failed' && (
+          <p className="ask-doing" data-bad="">
+            <span>{problem ?? '未能回答'}</span>
+            {onAgain && <Button variant="secondary" size="sm" onClick={() => onAgain(line)}>重试</Button>}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+});

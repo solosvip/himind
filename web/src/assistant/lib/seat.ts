@@ -23,7 +23,7 @@ export const seats = createStore<Seat | null>(null);
 export const yielding = createStore(false);
 let going = 0;
 
-/** 这一页的框停在哪；null 是照平常的。回的 on 是它开着没有，away 是用户把它拖到别处去了 */
+/** 这一页的框停在哪；null 是照平常的。回的 on 是它开着、展开着没有，away 是用户把它拖到别处去了 */
 export function useBarSeat(seat: Seat | null): { on: boolean; away: boolean } {
   const { x, bottom, width, round } = seat ?? { x: null };
   useLayoutEffect(() => {
@@ -35,7 +35,7 @@ export function useBarSeat(seat: Seat | null): { on: boolean; away: boolean } {
       going = window.setTimeout(() => seats.get() === mine && seats.set(null), GRACE);
     };
   }, [x, bottom, width, round]);
-  const on = useSyncExternalStore(bar.subscribe, () => bar.get().on);
+  const on = useSyncExternalStore(bar.subscribe, () => bar.get().on || bar.get().talk);
   const away = useSyncExternalStore(moved.subscribe, () => moved.get() !== null);
   return { on, away };
 }

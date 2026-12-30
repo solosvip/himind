@@ -188,6 +188,42 @@ import Testing
         #expect(try desk.agent.rows("SELECT COUNT(*) FROM assistant_lines WHERE state = 'running'")[0][0] == .integer(0))
     }
 
+    @Test("收起来的几段：露头一句和哪天说的，最近说过的在前；接着哪一段说，就带上那一段的，现在这段换过去收着；说到一半换的先停下")
+    func goesBack() async throws {
+        let model = Desk.Listener("甲", talks: true)
+        let desk = try await Desk.start(model)
+        defer { desk.agent.stop() }
+        func past() async throws -> [API.Closed] { try Desk.read(try await desk.agent.get(API.past), API.Past.self).talks }
+        #expect(try await past().isEmpty)
+        try await desk.say(Self.two)
+        #expect(try await past().isEmpty, "防：正说着的这段也列进去了")
+        #expect(try await desk.post(API.fresh).status == 200)
+        desk.clock.advance(hours: 1)
+        let long = String(repeating: "长", count: API.longestOpener + 20)
+        try await desk.say(long)
+        #expect(try await desk.post(API.fresh).status == 200)
+        let closed = try await past()
+        #expect(closed.map(\.said) == [String(long.prefix(API.longestOpener)), Self.two])
+        #expect(closed.map(\.at) == [TestAgent.now.addingTimeInterval(3600), TestAgent.now])
+
+        desk.clock.advance(hours: 1)
+        model.holding = true
+        let cut = try await desk.begin("说到一半的")
+        let first = try #require(closed.last)
+        let talk = try Desk.read(try await desk.post(API.reopen, ["id": .int(first.id)]), API.Talk.self)
+        #expect(talk.lines.map(\.said) == [Self.two])
+        #expect(try await desk.line(cut.id).state == .stopped, "防：换了一段，原来那句还在后面写")
+        #expect(try await past().map(\.said) == ["说到一半的", String(long.prefix(API.longestOpener))])
+        model.holding = false
+        try await desk.say(Self.back)
+        #expect(model.opened.last?.said.first?.contains(Self.two) == true, "防：回到那一段，它不记得那一段说过什么")
+        #expect(try await desk.lines().map(\.said) == [Self.two, Self.back])
+
+        #expect(try await desk.post(API.reopen, ["id": .int(99)]).status == 404)
+        #expect(try await desk.post(API.reopen, [:]).status == 400)
+        #expect(try await desk.lines().count == 2, "没有那一段，现在这段照旧")
+    }
+
     @Test("没选模型回 428、什么都不记；空的、太长的、写错名字的、网页来的不收") func refuses() async throws {
         let desk = try await Desk.start()
         defer { desk.agent.stop() }

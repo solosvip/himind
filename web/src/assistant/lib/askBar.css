@@ -1,26 +1,32 @@
-/* 底下的框（助手第 04 张）：浮在每一页底下的一块玻璃。收着是两头圆的一小条，点进去变宽、往上长，列着东西。停在哪、多大由 place.ts 算好写在它身上。
-   只引用令牌 */
+/* 底下的框（助手第 04、05 张）：浮在每一页底下的一块玻璃。收着是两头圆的一小条，点进去变宽、往上长，列着东西。停在哪、多大由 place.ts 算好写在它身上。
+   外面一层管位置，里面一层（askbar-body）才是那块玻璃：在答的时候有一道光绕着边走，要画在玻璃外面。说过的话在 talk.css。只引用令牌 */
 .askbar {
   position: fixed;
   z-index: var(--z-ask);
-  overflow: hidden;
   margin: 0;
   box-sizing: border-box;
   border-radius: var(--r-ask);
-  background: var(--glass-ask);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--sh-float);
   color: var(--c-text-2);
   transition:
     left var(--dur-layout) var(--ease-layout), bottom var(--dur-layout) var(--ease-layout),
     width var(--dur-layout) var(--ease-layout), height var(--dur-layout) var(--ease-layout),
-    background-color var(--dur-fast), box-shadow var(--dur-fast), opacity var(--dur-control), visibility 0s;
+    opacity var(--dur-control), visibility 0s;
 }
-.askbar:not([data-on]):hover { background-color: var(--c-block); }
-.askbar[data-on] { box-shadow: 0 0 0 1px var(--c-accent), var(--sh-float); }
+.askbar-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--glass-ask);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float);
+  transition: background-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.askbar:not([data-on]):hover .askbar-body { background-color: var(--c-block); }
+.askbar[data-on]:not([data-open]) .askbar-body { box-shadow: 0 0 0 1px var(--c-accent), var(--sh-float); }
 .askbar[data-away] { opacity: 0; visibility: hidden; transition: opacity var(--dur-control), visibility 0s var(--dur-control); }
-.askbar[data-drag], .win[data-resizing] .askbar { transition: background-color var(--dur-fast), box-shadow var(--dur-fast); }
+.askbar[data-drag], .win[data-resizing] .askbar { transition: none; }
 
 /* 打字那一行贴着底 */
 .askbar-line {
@@ -35,18 +41,22 @@
 }
 .askbar[data-on] .askbar-line { height: var(--h-ask-on); }
 
-/* 放大镜：按住能拖。收成一颗圆时整颗都是它 */
+/* 左边的图标：按住能拖。收成一颗圆时整颗都是它 */
 .askbar-grip {
   display: grid; flex: none; place-items: center; align-self: stretch; width: var(--h-ask);
-  color: var(--c-icon); cursor: grab; touch-action: none;
+  color: var(--c-icon); cursor: grab; touch-action: none; box-sizing: border-box;
+  transition: width var(--dur-layout) var(--ease-layout), padding var(--dur-layout) var(--ease-layout);
 }
-.askbar[data-drag] .askbar-grip { cursor: grabbing; }
+/* 开着时和上面列着的一行对齐：图标对图标，字对字 */
+.askbar[data-on] .askbar-grip { width: calc(var(--sp-8) * 2 + var(--palette-ic) + var(--sp-12)); padding-left: var(--sp-4); }
+.askbar[data-drag] :is(.askbar-grip, .ask-bar) { cursor: grabbing; }
 
 /* 从一颗圆伸开的头几帧也得有宽度：0 宽时浏览器挪不动光标，打的字会倒过来 */
+.askbar-field { position: relative; flex: 1; min-width: var(--sp-48); height: 100%; }
 .askbar-line input {
-  flex: 1;
-  min-width: var(--sp-48);
+  width: 100%;
   height: 100%;
+  box-sizing: border-box;
   padding: 0;
   border: 0;
   outline: none;
@@ -56,7 +66,16 @@
   color: var(--c-text);
   text-overflow: ellipsis;
 }
-.askbar-line input::placeholder { color: var(--c-text-2); }
+/* 灰字由 SayLine 画（换的时候有动静），占位字只给读屏软件 */
+.askbar-line input::placeholder { color: transparent; }
+.askbar-says { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.askbar[data-typed] .askbar-says { visibility: hidden; }
+.askbar-say {
+  position: absolute; inset: 0; overflow: hidden; font: var(--type-body); line-height: var(--h-ask); color: var(--c-text-2);
+  text-overflow: ellipsis; white-space: nowrap; transition: line-height var(--dur-layout) var(--ease-layout), color var(--dur-fast);
+}
+.askbar[data-on] .askbar-say { line-height: var(--h-ask-on); }
+.askbar[data-busy]:not([data-open]) .askbar-say { color: var(--c-text); }
 
 .askbar-chips { display: flex; flex: 0 1 auto; gap: var(--sp-6); min-width: 0; max-width: 60%; }
 .askbar-chips:not(:empty) { margin-right: var(--sp-8); }
@@ -83,11 +102,38 @@
 .askbar-go:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--c-accent); }
 .askbar-go:active { background: var(--c-accent-press); }
 .askbar-go:disabled { background: var(--c-fill); color: var(--c-text-3); }
-.askbar:not([data-on]) .askbar-go { display: none; }
+.askbar-go > .icon { display: grid; rotate: -90deg; }
+.askbar-more { flex: none; margin-inline: var(--sp-2) var(--sp-4); }
+.askbar-stop {
+  display: grid; flex: none; place-items: center; width: var(--h-kb-go); height: var(--h-kb-go); padding: 0;
+  border: 0; border-radius: var(--r-full); background: none; color: var(--c-text-2); transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.askbar-stop:hover { background: var(--c-fill); color: var(--c-text); }
+.askbar-stop > i { width: var(--ask-stop); height: var(--ask-stop); border-radius: var(--sp-2); background: currentColor; }
+
+/* 在答的时候：一道光绕着边走，底下有一点晕。转的是里面那块方的，外面只露出一圈边 */
+.askbar-glow, .askbar-haze {
+  position: absolute; inset: calc(-1 * var(--ask-ring)); overflow: hidden; border-radius: calc(var(--r-ask) + var(--ask-ring));
+  opacity: 0; pointer-events: none;
+  transition: opacity var(--dur-control);
+}
+.askbar-glow {
+  padding: var(--ask-ring);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); /* 样式例外：遮罩只看不透明度，黑色不是颜色 */
+}
+.askbar-haze { filter: var(--ask-haze); }
+.askbar[data-busy] .askbar-glow { opacity: 1; }
+.askbar[data-busy] .askbar-haze { opacity: .32; }
+.askbar[data-busy] :is(.askbar-glow, .askbar-haze)::before {
+  content: ''; position: absolute; top: 50%; left: 50%; width: 150%; aspect-ratio: 1; translate: -50% -50%;
+  background: conic-gradient(transparent 8%, var(--c-accent) 26%, var(--ask-glow) 38%, transparent 52%);
+  animation: ask-turn var(--dur-ask-turn) linear infinite;
+}
+@keyframes ask-turn { to { rotate: 1turn; } }
 
 /* 收成一颗圆：只露放大镜，点哪儿都是它 */
 .askbar[data-round] .askbar-line { padding: 0; }
-.askbar[data-round] :is(input, .keycap) { position: absolute; opacity: 0; pointer-events: none; }
+.askbar[data-round] :is(.askbar-field, .keycap, .askbar-more, .askbar-stop) { position: absolute; opacity: 0; pointer-events: none; }
 
 /* 上面列着的：宽照开着时的，框伸缩的时候里面不跟着重排 */
 .askbar-up {
@@ -138,9 +184,15 @@
 .askbar-words > b { font: var(--type-ui-medium); color: var(--c-text); }
 .askbar-words > small { font: var(--type-caption); color: var(--c-text-2); }
 .askbar-where { flex: none; font: var(--type-caption); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+/* 能说的几句、另一种用法：矮一点，上面列着东西时贴近它 */
+.askbar-row[data-slim] { min-height: var(--h-ask-line); }
+.askbar-row[data-slim] .askbar-words { font: var(--type-body); color: var(--c-text); }
+.askbar-row[data-slim] .askbar-lead { background: none; }
+:is(.askbar-others[data-tight], .ask-talk + .askbar-others) { padding-top: 0; }
 .askbar-none { margin: 0; padding: var(--sp-8) var(--sp-8) var(--sp-12); font: var(--type-ui); color: var(--c-text-2); }
 
 /* 减少动态效果：不伸缩、不滑过去 */
 @media (prefers-reduced-motion: reduce) {
-  .askbar, .askbar-line { transition: opacity var(--dur-control); }
+  .askbar, .askbar-line, .askbar-grip, .askbar-say { transition: opacity var(--dur-control); }
+  .askbar[data-busy] :is(.askbar-glow, .askbar-haze)::before { animation: none; }
 }

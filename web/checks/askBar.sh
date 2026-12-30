@@ -1,5 +1,6 @@
-# 网页检查：底下的框（助手第 04 张；browserCheck.sh 拼进来跑，自己开页，用 open_shell 和 $S）。
-# 停在哪、开着往上长、边打边列、↑↓ 和回车（1）；拖走、换页和重开还在、拖回去吸住（2）；碰到提示条、滚到底、GitHub 首页打字、图片铺开时怎么让（3）。
+# 网页检查：底下的框（助手第 04、05 张；browserCheck.sh 拼进来跑，自己开页，用 open_shell 和 $S）。
+# 停在哪、开着往上长、边打边列、↑↓ 和回车（1）；拖走、换页和重开还在、拖回去吸住（2）；碰到提示条、滚到底、GitHub 首页打字、图片铺开时怎么让（3）；
+# 说一句、选模型、答完打开那一条、走开了不拽、停下、没答成（4）；展开着：几条的小数字、接着说、新对话、以前的聊天、选中的字、自己滚过的不拽（5）。
 # 条件胶囊、搜到的那一页在 searchPanel.sh、searchAll.sh；知识库几页停在哪在 knowledge*.sh；主题页收成一颗圆在 knowledgeSteps.sh。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 bar_tools=$(cat <<'JS'
@@ -14,18 +15,28 @@ window.__ab = (() => {
   const at = () => { const { x, y, w, h } = box(bar()); return [x, y, w, h].map(Math.round).join(' '); };
   const type = (text) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input(), text);
     input().dispatchEvent(new Event('input', { bubbles: true })); };
-  const press = (key) => input().dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+  const press = (key, more = {}) => input().dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true, ...more }));
   const rows = () => S.$$('.askbar[data-on] .askbar-list[aria-label="搜索结果"] .askbar-row');
   const name = (row) => row?.querySelector('b').textContent ?? null, where = (row) => row.querySelector('.askbar-where').textContent.split(' · ')[0];
   const hi = () => name(S.$('.askbar[data-on] .askbar-row[data-hi]'));
   const does = () => S.$('.askbar-does')?.textContent ?? null, none = () => S.$('.askbar[data-on] .askbar-none')?.textContent ?? null;
   const page = () => S.$('.list-pane');
-  // 左边放大镜的正中：按住它拖
+  // 左边图标的正中：按住它拖
   const grip = () => { const b = box(S.$('.askbar-grip')); return Math.round(b.mid) + ' ' + Math.round(b.y + b.h / 2); };
   const kept = () => localStorage.getItem('himind.askbar');
   const go = (source) => S.$('.sb-nav [data-source="' + source + '"]').click();
   const apart = (a, b) => a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y;
-  return { bar, on, input, box, at, type, press, rows, name, where, hi, does, none, page, grip, kept, go, apart, F };
+  // 和助手说话：⌘J；框里那句灰字；最末几行能点的（能说的几句、⌘↩ 那一种）；展开着的那段聊天；它指着的几条；页上标黄的字
+  const call = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', metaKey: true, bubbles: true, cancelable: true }));
+  const grey = () => input().placeholder, busy = () => bar().hasAttribute('data-busy');
+  const others = () => S.$$('.askbar[data-on] .askbar-others .askbar-row'), words = () => others().map((row) => row.querySelector('.askbar-words').textContent);
+  const talk = () => S.$('.askbar[data-open] .ask-talk'), said = () => S.$$('.askbar[data-open] .ask-me p').map((one) => one.textContent);
+  const refs = () => S.$$('.askbar[data-open] .ask-ref'), tool = (label) => S.$('.askbar[data-open] .ask-bar [aria-label="' + label + '"]');
+  const lines = () => F.assistant.talk, last = () => lines().at(-1), opened = () => Number(S.selected()?.dataset.itemId ?? 0);
+  const marked = () => [...(CSS.highlights.get('search-hit') ?? [])].map(String).join('');
+  const menu = () => S.$$('.menu:not([data-leaving]) .menu-item'), head = () => S.$('.menu:not([data-leaving]) .menu-head')?.textContent ?? null;
+  return { bar, on, input, box, at, type, press, rows, name, where, hi, does, none, page, grip, kept, go, apart, F,
+    call, grey, busy, others, words, talk, said, refs, tool, lines, last, opened, marked, menu, head };
 })();
 true
 JS
@@ -68,7 +79,7 @@ expect "右边写回车会做什么、一共几条，和那一页的一样多" "
 check "打字不问 AI：只读，知识库只按字找（防：每打一个字花一回钱）" \
   "(() => { const bad = window.__fakeShell.sent.slice(window.__sent).filter((one) => one.type === 'request' && one.path !== '/v1/items/mark'
     && (one.method !== 'GET'
-    || (one.path.startsWith('/v1/knowledge/find') && !one.path.includes('words=1')) || one.path.includes('/assistant')));
+    || (one.path.startsWith('/v1/knowledge/find') && !one.path.includes('words=1')) || one.path.includes('/assistant/say')));
     return !bad.length || JSON.stringify(bad); })()"
 check "开着的时候没先挑着哪一行（防：打完字回车，开了一条没想开的）" "$B.hi() === null"
 # 一个键一步：第二下要看到头一下的结果
@@ -95,7 +106,7 @@ expect "收藏里没有、知识库里有：回车写着去知识库" "$B.does()
 ab eval "$B.press('Enter')" >/dev/null
 expect "回车：到知识库找到的那一页（防：去了一页空的收藏）" "!$B.on() && $S.title() === '搜索「咖啡」' && !!$S.\$('.kb-fd')"
 ask_all zqxj
-expect "哪儿都没有：当场说没有（防：空着，不知道是没有还是没找完）" "$B.none() === '没有匹配的内容'"
+expect "哪儿都没有：当场说没有，回车写着交给助手（防：空着，不知道是没有还是没找完）" "$B.none() === '没有匹配的内容' && $B.does() === '交给助手' || $B.does()"
 ab eval "$B.type('')" >/dev/null
 expect "删空了：不再说没有，也没列着东西" "$B.none() === null && $B.rows().length === 0"
 ab eval "$B.go('x')" >/dev/null
@@ -108,7 +119,7 @@ no_page_errors "底下的框：停在哪、边打边列"
 fi
 
 if section 2 拖走再拖回来; then
-# 按住放大镜拖：横着、竖着各挪多少
+# 按住左边的图标拖：横着、竖着各挪多少
 pull() {
   local xy=$(ab eval "$B.grip()")
   xy=(${=xy//\"/})
@@ -119,7 +130,7 @@ pull() {
 open_bar "?sources=all"
 ab eval "window.__home = $B.box($B.bar())" >/dev/null
 pull 260 -180
-expect "按住放大镜拖：跟着走，松手停在那里，还是收着的（防：拖一下当成点开了）" \
+expect "按住左边的图标拖：跟着走，松手停在那里，还是收着的（防：拖一下当成点开了）" \
   "(() => { const b = $B.box($B.bar()), w = window.__home;
     return !$B.on() && Math.abs(b.x - w.x - 260) <= 1 && Math.abs(b.y - w.y + 180) <= 1 || JSON.stringify([b, w]); })()"
 ab eval "window.__there = $B.at(); $B.go('reddit')" >/dev/null
@@ -189,4 +200,172 @@ expect "一张图铺开看着：框不在（防：压在图上）" "!!$S.\$('.ph
 ab eval "$S.press('Escape')" >/dev/null
 expect "收回墙上：框回来" "!$S.\$('.photo-big') && !$B.bar().hasAttribute('data-away')"
 no_page_errors "底下的框：图片铺开"
+fi
+
+# 打 $1，回车交给助手；$2 写 held 的停在头一步（正在思考）
+say() {
+  [[ $2 != held ]] || ab eval "$pace.hold('assistant')" >/dev/null
+  ab eval "$B.type('$1')" >/dev/null
+  expect "（打着「$1」，回车是交给助手）" "$B.does() === '交给助手' || $B.does()"
+  ab eval "$B.press('Enter')" >/dev/null
+}
+
+if section 4 说一句; then
+open_bar "?sources=all&prompts=30"
+ask_all 讲同样的话的是哪条
+expect "打一句话：回车写着交给助手，不列搜到的，最末一行是只搜（防：打一个字搜一回，回车还去了一页空的）" \
+  "$B.does() === '交给助手' && !$B.rows().length && $B.none() === null && $B.words().join() === '搜索「讲同样的话的是哪条」' || $B.words().join()"
+ab eval "$pace.hold('assistant'); $B.press('Enter')" >/dev/null
+expect "还没给助手选模型：当场弹出来选，打的字还在（防：叫人去设置里选，回来还要重打一遍）" \
+  "$B.head() === '选择助手使用的模型' && $B.menu().some((one) => one.textContent.includes('Claude 强'))
+    && $B.on() && $B.input().value === '讲同样的话的是哪条' && !$B.lines().length"
+ab eval "$B.menu().find((one) => one.textContent.includes('Claude 强')).click()" >/dev/null
+expect "选好了自己接着说：话交出去，框收回去，灰字写在做哪一步（防：选完还得再按一回发送）" \
+  "$B.F.ai.uses.assistant === 'm00000002' && $B.lines().length === 1 && !$B.on() && $B.busy() && $B.grey() === '正在思考' && $B.input().value === '' || $B.grey()"
+check "说的时候把正开着的那条一起交过去（防：问「这条」，它不知道是哪条）" "$B.F.assistant.places[0].item === $B.opened() && $B.opened() > 0"
+ab eval "$pace.step('assistant')" >/dev/null
+expect "在找" "$B.grey() === '正在查找「讲同样的话的是哪条」' || $B.grey()"
+ab eval "$pace.step('assistant')" >/dev/null
+expect "在读哪一条" "$B.grey().startsWith('正在阅读「') || $B.grey()"
+ab eval "window.__was = $B.opened(); $pace.release('assistant')" >/dev/null
+expect "答完：自己打开它指着的那条，抄的那句标黄，框还收着、写着答的话（防：只告诉你是哪条，还要自己去找）" \
+  "(() => { const line = $B.last(), ref = line.refs[0], quote = line.answer.split('|')[1]?.split(']]')[0];
+    return line.state === 'done' && $B.opened() === ref.id && ref.id !== window.__was && !!quote && $B.marked() === quote && !$B.on() && !$B.talk()
+      && $B.grey().startsWith('是') && !$B.grey().includes('[[') || JSON.stringify([$B.opened(), ref.id, quote, $B.marked(), $B.grey()]); })()"
+check "收着的框右边换成「展开说过的话」" "!!$S.\$('.askbar-more') && !$S.\$('.askbar-line .keycap')"
+
+# 答到一半人走开了
+ab eval "$B.go('reddit')" >/dev/null
+expect "（到 Reddit）" "$S.title() !== '全部推文' && !$S.animating()"
+ask_all ''
+say 再找一下是哪条 held
+expect "（在答）" "$B.busy() && $B.last().said === '再找一下是哪条'"
+ab eval "$B.go('wechat')" >/dev/null
+expect "（又换到公众号）" "$S.title() === '全部文章' && !!$S.selected()"
+ab eval "window.__was = $B.opened(); $pace.release('assistant')" >/dev/null
+expect "答完了人已经走开：不拽回去，框里写着答了什么（防：正看着别的，页面自己跳走）" \
+  "!$B.busy() && $B.last().state === 'done' && $B.grey().startsWith('是') && $S.title() === '全部文章' && $B.opened() === window.__was && !$B.talk() || $B.grey()"
+
+# 停下、没答成、几个词哪儿都没有
+ask_all ''
+say 帮我再找一遍 held
+expect "（在答，右边有「停止」）" "$B.busy() && !!$S.\$('.askbar-stop')"
+ab eval "$S.\$('.askbar-stop').click()" >/dev/null
+expect "停下：马上不答了，写着已停止，框不自己展开" "$B.last().state === 'stopped' && !$B.busy() && $B.grey() === '已停止' && !$B.talk() || $B.grey()"
+ab eval "$pace.release('assistant'); $B.F.assistant.outcome = { answer: '', state: 'failed', problem: '模型没有回应' }; true" >/dev/null
+ask_all ''
+say 为什么会这样
+expect "没答成：框自己展开，写着为什么，能重试（防：一直转，或者悄悄没了）" \
+  "!!$B.talk() && $S.\$('.askbar .ask-doing[data-bad]')?.textContent === '模型没有回应重试' || $S.\$('.askbar .ask-doing[data-bad]')?.textContent"
+ab eval "$S.\$('.askbar .ask-doing[data-bad] button').click()" >/dev/null
+expect "重试：同一句再说一回（防：要自己重打）" "$B.lines().length === 5 && $B.last().said === '为什么会这样' && $B.last().state === 'done' && !$S.\$('.askbar .ask-doing')"
+ab eval "$B.tool('收起').click()" >/dev/null
+expect "（收起来）" "!$B.talk() && !$B.on()"
+ask_all zqxj
+expect "几个词哪儿都没有：说没有，回车写着交给助手（防：去了一页空的）" "$B.none() === '没有匹配的内容' && $B.does() === '交给助手' || $B.does()"
+ab eval "$B.press('Enter')" >/dev/null
+expect "回车就是问助手" "$B.last().said === 'zqxj' && $B.last().state === 'done'"
+ab eval "$B.talk() && $B.tool('收起').click(); true" >/dev/null
+
+# 放了条件的是在指定的地方搜
+ab eval "$S.ask()" >/dev/null
+expect "（⌘F：放着公众号）" "$B.on() && $S.\$('.askbar-chip')?.textContent === '公众号'"
+ab eval "$B.type('怎么做才对')" >/dev/null
+expect "放着条件打一句话：回车照旧是搜，⌘↩ 那一行才是问助手（防：在这个来源里找，却拿去问了）" \
+  "$B.does() !== '交给助手' && $B.does() !== '' && $B.words().join() === '向助手提问「怎么做才对」' || JSON.stringify([$B.does(), $B.words()])"
+ab eval "$B.press('Enter', { metaKey: true })" >/dev/null
+expect "⌘↩：问助手" "$B.last().said === '怎么做才对' && $S.title() === '全部文章'"
+no_page_errors "底下的框：说一句"
+fi
+
+if section 5 展开说过的话; then
+open_bar "?sources=all&prompts=30"
+ab eval "$B.F.ai.uses.assistant = 'm00000002'; $B.call()" >/dev/null
+expect "⌘J：光标到框里，还没打字列着照这一条能问的两句（防：开了不知道能问什么）" \
+  "$B.on() && document.activeElement === $B.input() && $B.words().join() === '这条讲了什么,还有哪几条讲同一件事' || $B.words().join()"
+ab eval "$B.press('ArrowDown')" >/dev/null
+expect "↓ 挑着头一句，右边写交给助手" "$S.\$('.askbar-others .askbar-row[data-hi]')?.textContent.startsWith('这条讲了什么') && $B.does() === '交给助手'"
+ab eval "$B.press('ArrowDown')" >/dev/null
+expect "再 ↓ 到第二句" "$S.\$('.askbar-others .askbar-row[data-hi]')?.textContent.startsWith('还有哪几条')"
+ab eval "$B.press('Enter')" >/dev/null
+expect "回车就说这一句。指着几样的：框自己展开，下面一样一行标着数字，话里的小数字对得上（防：说有三条，不知道是哪三条）" \
+  "$B.said().join() === '还有哪几条讲同一件事' && $B.refs().length === 3 && $B.refs().map((one) => one.querySelector('.ask-cite').textContent).join('') === '123'
+    && $S.\$\$('.askbar :is(p, li) > .ask-cite').map((one) => one.textContent).join('') === '123' || JSON.stringify([$B.said(), $B.refs().length])"
+expect "展开着整个在窗口里，不盖住顶上那一条" \
+  "(() => { const b = $B.box($B.bar()); return !$S.animating() && b.y >= $S.px('--tb-band') && b.bottom <= innerHeight && b.h > 250 || JSON.stringify(b); })()"
+ab eval "$B.refs()[1].click()" >/dev/null
+expect "点第二条：在它那个来源里打开、标黄，框还展开着，那一行写正在看（防：点一条框就没了，看不了下一条）" \
+  "$B.opened() === $B.last().refs[1].id && $B.marked() !== '' && !!$B.talk()
+    && $B.refs().map((one) => one.hasAttribute('aria-current')).join() === 'false,true,false'
+    && $B.refs()[1].textContent.endsWith('正在看') || JSON.stringify([$B.opened(), $B.last().refs[1].id, $B.marked()])"
+ab eval "$B.input().focus()" >/dev/null
+expect "（光标回到框里，灰字写继续提问）" "$B.grey() === '继续提问'"
+ab eval "$B.type('咖啡')" >/dev/null
+expect "展开着时打两个字也是接着说，最末一行是搜索（防：聊着聊着跳去搜）" "$B.does() === '交给助手' && $B.words().join() === '搜索「咖啡」' && !$B.rows().length || $B.does()"
+ab eval "$B.press('Enter')" >/dev/null
+expect "接着说：两句在同一段里，光标还在框里" \
+  "$B.said().join() === '还有哪几条讲同一件事,咖啡' && $B.last().state === 'done' && $B.input().value === '' && document.activeElement === $B.input()"
+
+# 收起、再展开；收着时光标不在框里也收得起来
+ab eval "$B.press('Escape')" >/dev/null
+expect "Esc：收回一小条，右边那条还开着" "!$B.talk() && !$B.on() && $S.detail() === 'split' && $B.box($B.bar()).h === $S.px('--h-ask')"
+ab eval "$S.\$('.askbar-more').click()" >/dev/null
+expect "点右边那颗：展开，两句都在" "$B.said().length === 2 && document.activeElement === $B.input()"
+ab eval "$B.input().blur()" >/dev/null
+expect "光标离开了还展开着（防：点一下详情，正对照着的那段没了）" "!!$B.talk() && document.activeElement !== $B.input()"
+ab eval "$S.press('Escape')" >/dev/null
+expect "这时按 Esc：先收它，右边那条不动" "!$B.talk() && $S.detail() === 'split'"
+
+# 新对话、以前的聊天
+ab eval "$S.\$('.askbar-more').click()" >/dev/null
+expect "（又展开）" "$B.said().length === 2 && !$B.tool('以前的聊天')"
+ab eval "$B.tool('新对话').click()" >/dev/null
+expect "新对话：空出来，框还展开着、等着打字，照正开着的列能问的两句" \
+  "$B.lines().length === 0 && !!$B.talk() && !$B.said().length && $B.grey() === '输入问题'
+    && $B.words().length === 2 && document.activeElement === $B.input() || $B.grey()"
+expect "收起来的那段在「以前的聊天」里" "!!$B.tool('以前的聊天')"
+ab eval "$B.tool('以前的聊天').click()" >/dev/null
+expect "点开列着那段的头一句" "$B.menu().length === 1 && $B.menu()[0].textContent.startsWith('还有哪几条讲同一件事')"
+ab eval "$B.menu()[0].click()" >/dev/null
+expect "点它：那段回来了，接着说（防：点了新对话，前面说过的就找不回来）" "$B.said().join() === '还有哪几条讲同一件事,咖啡' && !!$B.talk() && !$B.tool('以前的聊天')"
+
+# 选中的字
+ab eval "$B.tool('收起').click(); (() => { const say = document.createTreeWalker($S.\$('.detail-pane .tweet-detail-text'), NodeFilter.SHOW_TEXT);
+  let node = say.nextNode(); while (node && node.data.trim().length < 6) node = say.nextNode();
+  const range = document.createRange(); range.setStart(node, 0); range.setEnd(node, 6); getSelection().removeAllRanges(); getSelection().addRange(range);
+  window.__picked = String(getSelection()).trim(); })(); true" >/dev/null
+expect "（选中了详情里的几个字）" "window.__picked.length > 2 && !$B.talk()"
+ab eval "$B.call()" >/dev/null
+expect "选中几个字按 ⌘J：放在框里，能去掉，看得见交过去的是哪几个字" \
+  "$S.\$('.askbar-chip')?.textContent.includes(window.__picked.slice(0, 4)) && !!$S.\$('.askbar-chip .tag-x') && $B.grey() === '就选中的内容提问' || $B.grey()"
+say 讲的什么
+expect "说完：选中的字一起交过去，展开看写在那句话上面（防：回头看不出「这句」是哪句）" \
+  "$B.last().quote === window.__picked && $B.F.assistant.places.at(-1).quote === window.__picked && !$S.\$('.askbar-chip')"
+ab eval "$B.talk() || $S.\$('.askbar-more').click(); true" >/dev/null
+expect "（那句话上面写着选中的字）" "$S.\$\$('.askbar .ask-me').at(-1)?.querySelector('q')?.textContent === window.__picked"
+
+# 长的答话从头读起；自己滚过的不拽
+ab eval "$B.F.assistant.outcome = { answer: Array.from({ length: 40 }, (_, n) => '第 ' + (n + 1) + ' 段编的话。').join('\n\n') }; $B.input().focus()" >/dev/null
+say 写长一点 held
+ab eval "$pace.step('assistant')" >/dev/null
+ab eval "$pace.step('assistant')" >/dev/null
+log="$S.\$('.askbar .ask-log')"
+expect "写到一半：停在你那句顶着最上面，答的从头读起（防：字往外冒，一直滚到最后，得自己翻回去）" \
+  "(() => { const mine = $S.\$\$('.askbar .ask-me').at(-1), top = $B.box(mine).y - $B.box($log).y;
+    return $S.\$('.askbar .ask-said:last-child .ask-ai').textContent.includes('第 9 段') && top >= 0 && top <= 48 || top; })()"
+ab eval "$log.scrollTop = 0; true" >/dev/null
+ab wait 200 >/dev/null
+ab eval "$pace.release('assistant')" >/dev/null
+expect "自己往上翻了：接着写的不把他拽回来" "$B.last().state === 'done' && $S.\$('.askbar .ask-log').textContent.includes('第 40 段') && $log.scrollTop === 0 || $log.scrollTop"
+
+# 窗口窄，详情盖满
+ab set viewport 760 800 >/dev/null
+expect "窗口窄到详情盖满：展开着的收起来（防：正好压在要看的那条上）" "$S.detail() === 'overlay' && !$B.talk() && !$S.animating()"
+ab eval "$S.press('Escape')" >/dev/null
+expect "（关掉详情，剩列表）" "$S.detail() === 'none'"
+ab eval "$S.\$('.askbar-more').click()" >/dev/null
+expect "（在列表上展开）" "$B.refs().length === 3 && !$S.animating()"
+ab eval "$B.refs()[0].click()" >/dev/null
+expect "点它指着的一条：详情盖上来，框收成一小条" "$S.detail() === 'overlay' && !$B.talk() && $B.opened() === $B.F.assistant.talk[0].refs[0].id || $B.opened()"
+no_page_errors "底下的框：展开说过的话"
 fi

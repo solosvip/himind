@@ -94,7 +94,7 @@ extension Library {
         if let picked = place.picked, !picked.isEmpty { try named(Array(picked.prefix(50)), "选中了 \(picked.count) 条收藏：") }
         // 选中的字可能就在不给看的那条里：跟着不说
         if !hidden, let quote = place.quote?.trimmingCharacters(in: .whitespacesAndNewlines), !quote.isEmpty {
-            parts.append("选中了这段字：「\(quote.prefix(500))」")
+            parts.append(PickedWords.note(quote))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "；")
     }
@@ -102,5 +102,28 @@ extension Library {
     func closeAssistantTalk() throws {
         try database.assistant.close(at: now())
         changes.recordAssistant()
+    }
+
+    func closedAssistantTalks() throws -> [AssistantAPI.Closed] {
+        try database.assistant.closed(most: AssistantAPI.mostPast, opener: AssistantAPI.longestOpener)
+    }
+
+    /// 没有那一段回 false，什么都不动
+    func reopenAssistantTalk(_ id: Int64) throws -> Bool {
+        guard try database.assistant.talk(id) != nil else { return false }
+        try database.together { try database.assistant.reopen(id, at: now()) }
+        changes.recordAssistant()
+        return true
+    }
+}
+
+/// 附注最后写着的、他选中的那段字：怎么写进去，怎么认回来给窗口看
+enum PickedWords {
+    static let lead = "选中了这段字：「", longest = 500
+    static func note(_ quote: String) -> String { "\(lead)\(quote.prefix(longest))」" }
+
+    static func read(in place: String?) -> String? {
+        guard let place, place.hasSuffix("」"), let lead = place.range(of: lead) else { return nil }
+        return String(place[lead.upperBound...].dropLast())
     }
 }

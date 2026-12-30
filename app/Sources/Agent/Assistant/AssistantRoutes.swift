@@ -25,6 +25,13 @@ struct AssistantRoutes: Sendable {
                 return .encoded(try await assistant.say(saying))
             case ("POST", AssistantAPI.stop): return .encoded(try await assistant.halt())
             case ("POST", AssistantAPI.fresh): return .encoded(try await assistant.fresh())
+            case ("GET", AssistantAPI.past): return .encoded(try await assistant.past())
+            case ("POST", AssistantAPI.reopen):
+                _ = try RequestBody.fields(request.body, known: ["id"])
+                guard let asked = try? WindowAPI.decoder.decode(AssistantAPI.Reopening.self, from: request.body) else {
+                    throw Rejection.badRequest("id 要写那一段的编号")
+                }
+                return .encoded(try await assistant.reopen(asked.id))
             default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)
             }
         } catch let rejection as Rejection {

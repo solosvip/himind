@@ -1,12 +1,16 @@
-// 底下的框接到窗口上（助手第 04 张）：停在哪一栏底下（右边开着详情时是左边那一栏，详情盖上来、铺满时是整个窗口），
+// 底下的框接到窗口上（助手第 04、05 张）：停在哪一栏底下（右边开着详情时是左边那一栏，详情盖上来、铺满时是整个窗口），
 // 挑了一行、去看全部交给谁做。收藏到搜到的那一页里打开（记一步，「‹」退回来），主题、条目、提示词到它自己那一页。
-import { AskBar, type BarGo } from '../../assistant';
-import type { WindowShell } from '../../bridge';
+// 跟助手说话时带上窗口里正开着什么；它指着的收藏到那个来源的列表里打开，标出它抄的那句原话。
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { AskBar, foldOpen, type BarGo } from '../../assistant';
+import type { AssistantPlace, AssistantRef, WindowShell } from '../../bridge';
 import { goFind } from '../../knowledge-find';
-import { navGo, pageKey, promptsPage, searchPage } from '../../nav';
-import { tokenPx } from '../../parts';
-import { promptView } from '../../prompts';
+import { markSource } from '../../library';
+import { inPrompts, kbPage, navGo, pageKey, promptsPage, searchPage, topicAt, type NavState } from '../../nav';
+import { showToast, tokenPx } from '../../parts';
+import { promptData, promptView } from '../../prompts';
 import { resultSource, writeQuery, type Conditions, type PickData, type PickNames } from '../../search';
+import { pickFeatureModel } from '../../settings';
 import { openTopic } from '../../topic-page';
 import { openFound } from './KnowledgePages';
 import { stageWidth, type Layout } from './layout';
@@ -19,22 +23,64 @@ export interface AskLayerProps {
   layout: Layout;
   /** 窗口多宽 */
   width: number;
+  /** 哪一页、开着哪条；这一页窗口上写的名字；列表里选中的几条 */
+  nav: Pick<NavState, 'page' | 'detail'>;
+  title: string;
+  picked: readonly number[];
   reach(page: string, id: number): void;
+  openTab(tab: string): void;
 }
 
-export function AskLayer({ shell, search: { data, names }, fallbackSource, layout, width, reach }: AskLayerProps) {
+export function AskLayer({ shell, search: { data, names }, fallbackSource, layout, width, nav, title, picked, reach, openTab }: AskLayerProps) {
+  const { page, detail } = nav;
   const whole = layout.mode === 'overlay' || layout.mode === 'full', stage = whole ? width : stageWidth(width, layoutSizes(), layout.sidebar === 'open');
+
+  // 详情盖满窗口的时候打开了一条：展开着的收起来，不然正好挡着它
+  useEffect(() => void (whole && detail !== null && foldOpen()), [whole, detail]);
 
   /** 搜到的那一页：开着语义搜索的照意思排 */
   const found = (query: Conditions) => {
     const how = data.semantic && query.q ? { what: query.what ?? '文字' } : { what: null, comments: false };
     return searchPage(resultSource(query, data, fallbackSource), writeQuery({ ...query, ...how }));
   };
+  const view = promptView(shell), openPrompt = useSyncExternalStore(view.subscribe, () => view.get().open);
+  const prompt = inPrompts(page) ? openPrompt : null, [kind, id] = page.path, spot = `${pageKey(page)}|${detail ?? ''}|${prompt ?? ''}`;
+  const topic = topicAt(page.path) ?? (kind === 'entry' ? id : undefined), several = picked.length > 1;
+  const showing: AssistantPlace = {
+    page: title,
+    ...(detail !== null && !several && { item: detail }),
+    ...(topic !== undefined && { topic }),
+    ...(prompt !== null && { prompt }),
+    ...(several && { picked: [...picked] }),
+  };
+  /** 正开着的就是助手指着的这一样；停在哪没变，就一直是同一个函数（说过的话不跟着重画） */
+  const here = useMemo(
+    () => (ref: AssistantRef) =>
+      ref.kind === 'item' ? ref.id === detail : ref.kind === 'prompt' ? ref.id === prompt : ref.key === topic && page.path.length <= 2,
+    [spot],
+  );
+  const openRef = (ref: AssistantRef, quote: string | undefined) => {
+    if (ref.kind === 'topic') return openTopic(ref.key);
+    if (ref.kind === 'entry') return navGo(kbPage(['entry', ref.key]));
+    if (ref.kind === 'item') {
+      const to = { source: ref.source!, path: [] };
+      markSource(ref.id!, quote);
+      reach(pageKey(to), ref.id!);
+      return navGo(to);
+    }
+    // 归在哪一类，名单里才有
+    void promptData(shell).from([]).then(() => {
+      const one = promptData(shell).get().prompts.find((had) => had.id === ref.id);
+      if (!one) return void showToast('这条提示词已删除', { icon: 'info' });
+      view.show(one.kind, one.id);
+      navGo(promptsPage());
+    });
+  };
+
   const go = (to: BarGo) => {
     if (to.to !== 'row') {
       if (to.to === 'list') return navGo(found(to.query));
       if (to.to === 'library') return goFind(to.query.q);
-      const view = promptView(shell);
       view.clear();
       view.go(to.found!.prompts[0]!.kind);
       view.narrow({ q: to.query.q });
@@ -45,21 +91,23 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
     if (row.kind === 'claim') return openTopic(row.claim.topic.id, row.claim.id);
     if (row.kind === 'entry') return openFound(row.entry);
     if (row.kind === 'prompt') {
-      promptView(shell).show(row.prompt.kind, row.prompt.id);
+      view.show(row.prompt.kind, row.prompt.id);
       return navGo(promptsPage());
     }
-    const page = found(to.query);
-    reach(pageKey(page), row.item.id);
-    navGo(page);
+    const results = found(to.query);
+    reach(pageKey(results), row.item.id);
+    navGo(results);
   };
   return (
     <AskBar
-      {...{ shell, data, names, fallbackSource }}
+      {...{ shell, data, names, fallbackSource, showing, spot, here }}
       lane={{ left: width - stage, width: whole ? width : (layout.list ?? stage) }}
       window={{ width, height: window.innerHeight }}
       lift={whole ? tokenPx('--h-foot') : 0}
       away={layout.mode === 'photo'}
       onGo={go}
+      onOpen={openRef}
+      onChoose={(at, again) => void pickFeatureModel({ shell, feature: 'assistant', at, openTab, title: '选择助手使用的模型', onPicked: again })}
     />
   );
 }

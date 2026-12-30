@@ -100,22 +100,22 @@ import Testing
         #expect(edit.items.filter { $0.keyEquivalent == "a" && $0.keyEquivalentModifierMask == .command }.map { $0.target === commands } == [true])
     }
 
-    @Test("编辑菜单里的「在此页中搜索」⌘F、「搜索全部内容」⇧⌘F、「查找或执行操作」⌘K：点了告诉网页打开搜索面板、⌘K（第 18、19 张工单），一直点得了") func find() throws {
+    @Test("编辑菜单里的「在此页中搜索」⌘F、「搜索全部内容」⇧⌘F、「查找或执行操作」⌘K、「向助手提问」⌘J：点了告诉网页，一直点得了") func find() throws {
         let commands = WindowCommands()
         let items = commands.findItems()
-        #expect(items.map(\.title) == ["在此页中搜索", "搜索全部内容", "查找或执行操作"])
-        #expect(items.map(\.keyEquivalent) == ["f", "f", "k"])
-        #expect(items.map(\.keyEquivalentModifierMask) == [.command, [.command, .shift], .command])
+        #expect(items.map(\.title) == ["在此页中搜索", "搜索全部内容", "查找或执行操作", "向助手提问"])
+        #expect(items.map(\.keyEquivalent) == ["f", "f", "k", "j"])
+        #expect(items.map(\.keyEquivalentModifierMask) == [.command, [.command, .shift], .command, .command])
         var sent: [String] = []
         commands.send = { sent.append($0["name"] as? String ?? "?") }
         for item in items {
             #expect(item.target === commands && commands.validateMenuItem(item))
             _ = commands.perform(item.action, with: item)
         }
-        #expect(sent == ["find", "findAll", "commandPalette"])
+        #expect(sent == ["find", "findAll", "commandPalette", "ask"])
         _ = NSApplication.shared
         let edit = try #require(MainMenu.build(commands: commands).items.first { $0.title == "编辑" }?.submenu)
-        #expect(edit.items.suffix(3).map(\.title) == ["在此页中搜索", "搜索全部内容", "查找或执行操作"])
+        #expect(edit.items.suffix(4).map(\.title) == ["在此页中搜索", "搜索全部内容", "查找或执行操作", "向助手提问"])
     }
 
     @Test("设置里改了键（待定第 40 张）：菜单栏写的、按了管用的跟着换；没有快捷键的不写；恢复默认又是原来的") func rebinds() throws {
