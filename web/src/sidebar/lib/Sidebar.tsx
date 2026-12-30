@@ -3,7 +3,8 @@
 // 再下面是选中那个来源的全部、尚未归类（待定第 31 张）、分类（第 13 张工单）、作者（第 14 张）、废纸篓（ScopeColumn）。这一栏以后还要放的：
 // 知识库（第 34 张工单）：一行放在来源上面（收藏的来源再多也不会把它挤下去），进去以后下面那一栏换成
 // 知识库自己的知识树、最近更新、待归类和主干（KnowledgeScope）；⌘1 是它。底部正在进行的任务由外壳放进来（tasks）。
-// 提示词（提示词第 02 张）：知识库下面一行，进去以后下面那一栏是四类和各组（PromptScope）；⌘2 是它，来源接着往后数。
+// 提示词（提示词第 02 张）：知识库下面一行，进去以后下面那一栏是四类和各组（PromptScope）；⌘2 是它。
+// 助手（助手第 06 张）：再下面一行，进去是写过的报告（ReportScope）；⌘3 是它，来源接着往后数。
 // 底部是设置（第 21 张）：齿轮，点了到设置（⌘, 也是）。设置是专门的一页（2026-11-18 用户定）：进了设置，整个侧栏换成设置自己的——
 // 顶上一行「‹ 返回」（回到进设置之前那一页，⌘[、Esc 也是），下面是搜索设置和分好组的各页（SettingsNav）；来源、底部的齿轮都不出现。
 // 侧栏是最上一层：从这里切过去不出「‹」返回按钮。点正在看的来源，回到它的全部；已经在它的全部了，什么都不变。
@@ -12,7 +13,9 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import type { Authors } from '../../authors';
 import type { Categories } from '../../categories';
-import { categoryOf, inKb, inPrompts, inSettings, kbPage, navGo, navLeaveSettings, PROMPTS, promptsPage, sourcePage, type Page } from '../../nav';
+import {
+  ASSISTANT, assistantPage, categoryOf, inAssistant, inKb, inPrompts, inSettings, kbPage, navGo, navLeaveSettings, PROMPTS, promptsPage, sourcePage, type Page,
+} from '../../nav';
 import { NavRow, RowButton } from '../../parts';
 import { InboxButton } from '../../inbox';
 import { settingsHome, SettingsNav, tabByName } from '../../settings';
@@ -21,6 +24,7 @@ import { SOURCES, sourceById } from '../../sources';
 import { KnowledgeScope } from './KnowledgeScope';
 import { useOpenBranches } from './openBranches';
 import { PromptScope } from './PromptScope';
+import { ReportScope } from './ReportScope';
 import { ScopeColumn } from './ScopeColumn';
 import { SourceGrid } from './SourceGrid';
 import { slotFor } from './slotKey';
@@ -78,8 +82,8 @@ export function Sidebar(props: SidebarProps) {
   const open = (id: string) => navGo(sourcePage(page, id), { root: true });
   // 知识库底下自成一行的（GitHub），和放进格子里的
   const [rows, tiles] = [shown.filter((s) => s.row), shown.filter((s) => !s.row)];
-  // ⌘1–9 从上到下：知识库、提示词，再往下是来源
-  const apart = [kbPage(), promptsPage()], firstSlot = apart.length + 1;
+  // ⌘1–9 从上到下：知识库、提示词、助手，再往下是来源
+  const apart = [kbPage(), promptsPage(), assistantPage()], firstSlot = apart.length + 1;
   useSlotKeys([...apart.map((to) => () => navGo(to, { root: true })), ...[...rows, ...tiles].map((s) => () => open(s.id))]);
   const source = !inside && shown.some((s) => s.id === page.source) ? sourceById(page.source) : undefined;
   const top = (
@@ -104,10 +108,10 @@ export function Sidebar(props: SidebarProps) {
       <div className="sb-nav">
         <NavRow icon="library" label="知识库" tone="accent" data-kb="" data-drop="kb" selected={inside ? 'quiet' : false}
           onClick={() => navGo(kbPage(), { root: true })} />
-        {apart.length > 1 && (
-          <NavRow icon="prompt" label={PROMPTS} tone="accent" data-prompts="" selected={inPrompts(page) ? 'quiet' : false}
-            onClick={() => navGo(promptsPage(), { root: true })} />
-        )}
+        <NavRow icon="prompt" label={PROMPTS} tone="accent" data-prompts="" selected={inPrompts(page) ? 'quiet' : false}
+          onClick={() => navGo(promptsPage(), { root: true })} />
+        <NavRow icon="reply" label={ASSISTANT} tone="accent" data-assistant="" selected={inAssistant(page) ? 'quiet' : false}
+          onClick={() => navGo(assistantPage(), { root: true })} />
         {rows.map((s, k) => (
           <NavRow
             key={s.id}
@@ -133,6 +137,7 @@ export function Sidebar(props: SidebarProps) {
       </div>
       {inside && <KnowledgeScope shell={shell} page={page} />}
       {inPrompts(page) && <PromptScope shell={shell} />}
+      {inAssistant(page) && <ReportScope shell={shell} page={page} />}
       {source && (
         <ScopeColumn
           page={page}
@@ -165,7 +170,7 @@ export function Sidebar(props: SidebarProps) {
   );
 }
 
-/** ⌘1–9：侧栏从上到下第几个（知识库、提示词、各来源；菜单、确认框接住的按键不算） */
+/** ⌘1–9：侧栏从上到下第几个（知识库、提示词、助手、各来源；菜单、确认框接住的按键不算） */
 function useSlotKeys(slots: readonly (() => void)[]) {
   const latest = useRef(slots);
   latest.current = slots;

@@ -1,0 +1,22 @@
+/* 凭哪几条写的：分组，一条一行（号、头像、题目和谁说的、小图）。只引用令牌 */
+.rp-sources ul { margin: 0; padding: 0; list-style: none; }
+.rp-sources > section + section { margin-top: var(--sp-20); }
+.rp-sources h3 { margin: 0 0 var(--sp-4); font: var(--type-ui-strong); color: var(--c-text-2); }
+.rp-source {
+  display: flex; align-items: center; gap: var(--sp-12); width: calc(100% + 2 * var(--sp-12)); min-height: var(--report-row); margin: 0 calc(-1 * var(--sp-12));
+  padding: var(--sp-8) var(--sp-12); box-sizing: border-box; border: 0; border-radius: var(--r-side); background: none; color: var(--c-text); text-align: left;
+  user-select: none; transition: background-color var(--dur-fast);
+}
+.rp-source:not([aria-disabled]):hover { background: var(--c-hover); }
+.rp-source-n { flex: none; width: var(--report-n-w); font: var(--type-report-n); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.rp-source > .avatar[data-size] { --avatar-size: var(--report-face); }
+.rp-source-text { flex: 1; min-width: 0; }
+.rp-source-text > b {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: var(--type-ui-medium); overflow-wrap: anywhere;
+}
+.rp-source-text > b[data-repo] { font: var(--type-report-repo); }
+.rp-source-text > small {
+  display: block; overflow: hidden; margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap;
+}
+.rp-source[aria-disabled] .rp-source-text > b { color: var(--c-text-2); }
+.rp-source-pic { flex: none; width: var(--report-thumb-w); height: var(--report-thumb-h); border-radius: var(--report-thumb-r); }

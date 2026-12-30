@@ -55,7 +55,8 @@ export function itemActions(input: ItemActionsInput) {
   const { openTab, semantic, photo } = input;
   const pickModel = () => openTab('AI 功能');
   const many = picking.picked.length > 0;
-  const selected = listed ? findItem(items, browse.selectedId) : null;
+  // 报告那一页不是列表，右边开着的那条照样能按键做
+  const selected = listed || detail !== null ? findItem(items, browse.selectedId) : null;
   // 按键对哪几条
   const chosen: Items = many ? picking.picked : selected ? [selected] : [];
   const trash = (targets: Items, back: boolean) => void bin.trash(targets, back);

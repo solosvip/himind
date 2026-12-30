@@ -43,7 +43,7 @@ extension WindowMessageSamplesTests {
         typealias API = ReportAPI
         let began = Date(timeIntervalSince1970: 1_794_272_580)
         let list = API.List(reports: [.init(id: 5, title: "纸鲸有几种", state: .writing, beganAt: began.addingTimeInterval(120)),
-                                      .init(id: 4, title: "纸船怎么折", state: .done, beganAt: began)])
+                                      .init(id: 4, title: "纸船怎么折", state: .done, beganAt: began, lead: "两种折法，差在底。", used: 3)])
         #expect(try written(list) == json(sample("assistantReports")))
         let line = AssistantAPI.Line(id: 13, said: "纸船怎么折，我存过的都怎么说", askedAt: began, state: .running, answer: "",
                                      doing: .init(kind: .write, what: "纸船怎么折", report: 4),

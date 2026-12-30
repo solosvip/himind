@@ -56,7 +56,7 @@
 #   transcribe.sh 接着：详情里视频的「转写」（没设好去设置、排着在转几成、转好的原文收起展开、几个视频各一份、没转成重试）（视频转文字第 01 张）；
 #                 列表多选「更多 → 转写」（几条一起排上、说跳过几个转过的、没设好去设置、没视频的没有这一项）（第 04 张）
 #   searchPanel.sh 再打开一遍：关键词搜索（放大镜和 ⌘F 在这一页里搜、⇧⌘F 搜全部、条件胶囊、挑作者分类时间、结果页标题和条数、标黄、「‹」一步步退）（第 1 段第 18 张工单）
-#   askBar.sh   底下的框：停在哪、边打边列、↑↓ 和回车、拖走再拖回来、提示条碰到和图片铺开时怎么让（助手第 04 张）；说一句、选模型、答完怎么动、展开说过的话（第 05 张）
+#   askBar.sh   底下的框：停在哪、边打边列、↑↓ 和回车、拖走再拖回来、提示条碰到和图片铺开时怎么让（助手第 04 张）；说一句、选模型、答完怎么动、展开说过的话（第 05 张）；assistantReport.sh 助手写的报告（第 06 张）
 #   semanticSearch.sh 再接着：按意思搜（打开了语义搜索时搜到的那一页多一颗「搜什么」：文字、图片、视频、全部，含评论，正在准备、排好的一串、没有时间轴，关掉又是关键词搜索）（搜索第 05 张）
 #   semanticMedia.sh 接着：按意思搜图片、视频（「搜什么」里的数和灰着、为什么灰着去哪设，行里框出命中的那张、视频写第几秒、命中评论里的图写一句，点开滚到那张、展开评论、从那一秒放）（搜索第 07 张）
 #   searchAll.sh 接着：全部来源一起搜（?sources=all：没有来源胶囊时回车是全部来源、同一副骨架、名字后面写来源、点开去自己来源的详情、名字去自己那个来源的作者页、挑了来源照它自己的列表）（搜索第 08 张）
@@ -326,7 +326,7 @@ chains=(
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
-  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar" "knowledgeStudy"
+  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar" "knowledgeStudy" "assistantReport"
   "knowledgeOriginal" "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown" "knowledgeRows" "knowledgeUnder"
 )
 browsers=${HIMIND_WEB_LANES:-3}

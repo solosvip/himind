@@ -10,6 +10,7 @@ export { flipSwipe } from './lib/flipSwipe';
 export { PENDING_NOTE, pendingTitle } from './lib/pendingText';
 export { pangu, spaced } from './lib/pangu';
 export { blanks } from './lib/blanks';
+export { bareText, CITE, citedBits, replaceCites, type Bit } from './lib/citedText';
 export { markParts } from './lib/markParts';
 export { amounts, ENDS_IN_AMOUNT } from './lib/amounts';
 export { wordChunks } from './lib/wordChunks';

@@ -75,8 +75,7 @@ extension Assistant {
             if !body.isEmpty { draft.add("报告没有写完，写好的部分已保存。\(mark)") }
             return .failure(problem)
         }
-        let lead = report.blocks.first.flatMap { block in if case .text(let text) = block { AssistantCites.bare(text).replacing("**", with: "") } else { nil } }
-        return .success(["写好了，用了 \(count) 条。\(mark)", lead].compactMap(\.self).joined(separator: "\n\n"))
+        return .success(["写好了，用了 \(count) 条。\(mark)", report.lead].compactMap(\.self).joined(separator: "\n\n"))
     }
 
     // MARK: - 给窗口的

@@ -67,6 +67,9 @@
   .kb-pane:has(.app-offline) .kb-feed > li:first-child:not(:last-child) { box-shadow: none; }
 }
 
+/* ===== 助手写的报告 ===== 这一栏比收藏的列表宽一点：和题目、正文对齐 */
+.scroller:has(.rp, .rp-list-page) .app-offline { box-sizing: border-box; max-width: var(--col-w); padding-inline: var(--col-pad); }
+
 /* ===== 提示词那一页 =====
    写在墙上面，和那一页自己的提示（pageNotice.css）一个位置、一个样子 */
 .prompt-line > .app-offline {
@@ -87,5 +90,5 @@
 .prompt-line > .app-offline > span { flex: 1; min-width: 0; text-wrap: balance; }
 .prompt-line > .app-offline[data-approval] { padding-right: var(--sp-8); }
 
-/* 页面自己已经说了连不上（知识库、提示词）：平常那一句不再说一遍，读屏念页面那一句；要去允许的、正在重新启动的照旧写着 */
-:is(.kb-pane .scroller, .prompts-page):has([data-offline]) .app-offline:not([data-approval], [data-restarting]) { display: none; }
+/* 页面自己已经说了连不上（知识库、提示词、报告）：平常那一句不再说一遍，读屏念页面那一句；要去允许的、正在重新启动的照旧写着 */
+:is(.scroller, .prompts-page):has([data-offline]) .app-offline:not([data-approval], [data-restarting]) { display: none; }

@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { kbPage, originalPage, promptsPage } from '../../nav';
+import { assistantPage, kbPage, originalPage, promptsPage, reportPage } from '../../nav';
 import { crumbed } from './KnowledgeCrumbs';
 import { pageTitle } from './pageTitle';
 
 it('「返回 …」里写得出提示词那一页的名字', () => {
   expect(pageTitle(promptsPage())).toBe('提示词');
+});
+
+it('助手的两页：写过的报告，和一份报告的题目（还没要到时写「报告」）', () => {
+  const names = { category: () => undefined, author: () => undefined, report: (id: number) => (id === 4 ? '纸船怎么折' : undefined) };
+  expect([assistantPage(), reportPage(4), reportPage(5)].map((page) => pageTitle(page, names))).toEqual(['写过的报告', '纸船怎么折', '报告']);
 });
 
 describe('知识库几页的标题', () => {

@@ -3806,8 +3806,8 @@
   },
   "assistantReports": {
     "reports": [
-      { "id": 5, "title": "纸鲸有几种", "state": "writing", "began_at": "2026-11-10T01:05:00Z" },
-      { "id": 4, "title": "纸船怎么折", "state": "done", "began_at": "2026-11-10T01:03:00Z" }
+      { "id": 5, "title": "纸鲸有几种", "state": "writing", "began_at": "2026-11-10T01:05:00Z", "used": 0 },
+      { "id": 4, "title": "纸船怎么折", "state": "done", "began_at": "2026-11-10T01:03:00Z", "lead": "两种折法，差在底。", "used": 3 }
     ]
   },
   "assistantReport": {

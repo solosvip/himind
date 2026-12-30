@@ -9,7 +9,7 @@ const sizes: LayoutSizes = {
 };
 const at = (width: number, more: Partial<Parameters<typeof computeLayout>[0]> = {}) =>
   computeLayout({ width, sizes, sidebarWanted: true, detailOpen: true, full: false, photo: false, listWanted: null, pageWanted: null,
-    projectWanted: null, original: false, project: false, settings: false, ...more,
+    projectWanted: null, original: false, project: false, settings: false, beside: false, ...more,
   });
 
 describe('几栏怎么分宽度', () => {
@@ -258,5 +258,15 @@ describe('GitHub：墙是主角，详情定宽、多出来的给墙', () => {
   it('铺满阅读、没开详情：和别的来源一样', () => {
     expect(project(1900, { full: true })).toEqual(at(1900, { full: true }));
     expect(project(1900, { detailOpen: false })).toEqual(at(1900, { detailOpen: false }));
+  });
+
+  it('看着报告：没开哪条，放得下两栏时右边也占着；放不下就一栏，不收侧栏（防：报告挤成一条，或者右边空一大块）', () => {
+    const report = (width: number, more: Parameters<typeof at>[1] = {}) => at(width, { beside: true, detailOpen: false, ...more });
+    expect(report(1440)).toEqual(at(1440));
+    expect(report(900)).toEqual({ sidebar: 'open', mode: 'none', list: null, detail: 0 });
+    expect(report(900, { detailOpen: true }).mode).toBe('overlay');
+    // 铺满的是开着的那条：关了它，报告照旧两栏
+    expect(report(1440, { full: true }).mode).toBe('split');
+    expect(report(1440, { full: true, detailOpen: true }).mode).toBe('full');
   });
 });

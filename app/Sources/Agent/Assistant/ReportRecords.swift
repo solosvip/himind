@@ -79,8 +79,9 @@ struct ReportRecords {
 
     /// 列出来的：新的在前。一个字都没写出来的不列，正在写的列
     func list() throws -> [ReportAPI.Summary] {
-        try rows("trashed_at IS NULL AND (body != '' OR state = 'writing') ORDER BY id DESC", []).map {
-            .init(id: $0.id, title: $0.title, state: $0.state, beganAt: $0.beganAt)
+        try rows("trashed_at IS NULL AND (body != '' OR state = 'writing') ORDER BY id DESC", []).map { row in
+            let text = ReportText(row.body)
+            return .init(id: row.id, title: row.title, state: row.state, beganAt: row.beganAt, lead: text.lead, used: text.keys.count)
         }
     }
 

@@ -1,5 +1,6 @@
 // 和助手说话用的路和回话的格式（助手第 05 张），照后台的 app/Sources/Shared/AssistantAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
 // 说一句记下就回，它在后台接着答；正在答的写到哪了隔一会儿问一次（line）。说完、停下、换了一段，外框推一声「assistant」，整段再要一遍。
+import { every, known, words } from './assistantRead';
 import type { ImportWire } from './importProtocol';
 import { isFields, isInteger, parseTime } from './protocol';
 import type { Result } from './shell';
@@ -23,29 +24,33 @@ export interface AssistantPlace {
   /** 知识库的主题、条目 */
   topic?: string;
   prompt?: number;
+  /** 助手写的一份报告 */
+  report?: number;
   /** 列表里选中的几条 */
   picked?: number[];
   /** 选中的一段字 */
   quote?: string;
 }
 
-const KINDS = ['item', 'topic', 'entry', 'prompt'] as const;
+const KINDS = ['item', 'topic', 'entry', 'prompt', 'report'] as const;
 /** 答里指着的一样；后来删了的不在里面 */
 export interface AssistantRef {
   key: string;
   kind: (typeof KINDS)[number];
   title: string;
-  /** 收藏、提示词的编号 */
+  /** 收藏、提示词、报告的编号 */
   id: number | null;
   author: string | null;
   source: string | null;
 }
 
-/** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树 */
-const DOINGS = ['think', 'search', 'read', 'tree'] as const;
+/** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它，what 是题目 */
+const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check'] as const;
 export interface AssistantDoing {
   kind: (typeof DOINGS)[number];
   what: string | null;
+  /** 正在写、正在核对的是哪一份报告 */
+  report: number | null;
 }
 
 /** running 正在答；stopped 用户停下的，或者答到一半 himind 关了；failed 没答成，problem 写着为什么 */
@@ -101,26 +106,16 @@ export function assistantApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): A
   };
 }
 
-/** 一串里每个都读得懂才算；读不懂回 null */
-function every<T>(raw: unknown, read: (one: unknown) => T | null): T[] | null {
-  if (!Array.isArray(raw)) return null;
-  const read1 = raw.map(read);
-  return read1.every((one) => one !== null) ? (read1 as T[]) : null;
-}
-
-const words = (value: unknown) => (typeof value === 'string' && value ? value : null);
-const known = <T extends string>(names: readonly T[], value: unknown) => names.find((one) => one === value) ?? null;
-
 export const parseTalk = (body: unknown) => (isFields(body) ? every(body.lines, parseLine) : null);
 
 export function parseLine(raw: unknown): AssistantLine | null {
   if (!isFields(raw) || !isInteger(raw.id) || typeof raw.said !== 'string' || typeof raw.answer !== 'string') return null;
   const askedAt = parseTime(raw.asked_at), state = known(STATES, raw.state), refs = every(raw.refs, parseRef);
   if (!askedAt || !state || !refs) return null;
-  const kind = isFields(raw.doing) ? known(DOINGS, raw.doing.kind) : null;
+  const step = isFields(raw.doing) ? raw.doing : {}, kind = known(DOINGS, step.kind);
   return {
     id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote),
-    doing: kind && { kind, what: words((raw.doing as { what?: unknown }).what) }, refs,
+    doing: kind && { kind, what: words(step.what), report: isInteger(step.report) ? step.report : null }, refs,
   };
 }
 

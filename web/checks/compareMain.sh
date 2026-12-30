@@ -246,6 +246,13 @@ all_ready='document.querySelectorAll(".list-pane .item-row").length > 1
   && [...document.querySelectorAll(".picture")].every((p) => p.dataset.phase !== "loading")'
 # 和助手说过的话（助手第 05 张）：给它选好模型，问一句，等它答完、框展开着列出三样
 ask_all="window.__fakeShell.ai.uses.assistant = 'm00000002';;${search_all/的/哪几条讲过这个}"
+report_url='index.html?sources=all&projects=12&prompts=12&films=6'
+open_reports="document.querySelector('[data-assistant]')?.click()"
+reports_ready="document.querySelectorAll('.rp-list-page .rp-row').length === 3"
+report_page="$open_reports;;document.querySelector('.rp-list-page .rp-row')?.click()"
+open_cite="$report_page;;document.querySelector('.rp-body .rp-cite')?.click()"
+cite_there='!!document.querySelector(".rp-cite[aria-pressed=true]") && !!document.querySelector(".detail-rest[inert]")'
+report_ready='document.querySelectorAll(".detail-rest .rp-source").length === 9 && !document.querySelector(".rp-wait")'
 answered='document.querySelectorAll(".askbar[data-open] .ask-ref").length === 3 && !document.querySelector(".askbar[data-busy]")'
 # 外观（第 37 张工单）：到设置的外观，等纸样能点（读到后台记着的）；纸透的样子：选米灰、拉到 40%、回到列表
 open_look='document.querySelector("[data-tab=\"外观\"]").click()'
@@ -313,6 +320,9 @@ shot_scenes=(
   "窗口-知识库|1440x900|index.html?sources=all|$kb_ready|$open_kb|$tree_ready"
   "窗口-搜索全部来源|1440x900|index.html?sources=all|$wechat_ready|$search_all|$all_ready"
   "窗口-助手答完|1440x900|index.html?sources=all|$wechat_ready|$ask_all|$answered"
+  "窗口-写过的报告|1440x900|$report_url|$wechat_ready|$open_reports|$reports_ready"
+  "窗口-一份报告|1440x1300|$report_url|$wechat_ready|$report_page|$report_ready"
+  "窗口-报告点开出处|1440x900|$report_url|$wechat_ready|$open_cite|$cite_there"
   "窗口-知识库还空着|1440x900|index.html?sources=all&kbtree=none|$kb_ready|$open_kb|$first_ready"
   "窗口-存到知识库|1440x900|index.html?sources=all|$kb_ready|$press_l|$save_ready"
   "窗口-浮出侧栏|1280x800|index.html|$win_ready|$open_row;;mouse 600,400;;mouse 2,400|document.querySelector(\".win\")?.dataset.peek === \"in\""

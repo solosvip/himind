@@ -230,6 +230,12 @@ struct ReportText: Equatable, Sendable {
 
     var figures: [Figure] { blocks.flatMap(Self.figures) }
 
+    /// 开头那段答，去掉记号；一上来不是一段话的是 nil
+    var lead: String? {
+        guard case .text(let text) = blocks.first else { return nil }
+        return AssistantCites.bare(text).replacing("**", with: "")
+    }
+
     /// 说到的、摆了图的是哪几条，照先后
     var keys: [String] {
         var had: Set<String> = []
