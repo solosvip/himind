@@ -301,7 +301,7 @@ AgentTests.KnowledgeTablesTests	5	-	4/7
 AgentTests.AssistantTests	9	-	4/7
 AgentTests.LocalTalkTests	6	-	5/7
 AgentTests.AssistantFindTests	7	-	4/7
-AgentTests.AssistantOrderTests	2	-	4/7
+AgentTests.AssistantOrderTests	3	-	4/7
 AgentTests.StudyTests	7	-	4/7
 AgentTests.StudyDeskTests	6	-	3/7
 AgentTests.StudyQueueTests	10	-	4/7
@@ -315,3 +315,5 @@ AgentTests.ReportTextTests	7	-	4/7
 AgentTests.KnowledgeLooseTests	6	-	2/7
 AgentTests.ReaderPageTests	7	-	1/7
 AgentTests.AssistantReviseTests	7	-	4/7
+AgentTests.AssistantEditTests	5	-	4/7
+AgentTests.AssistantSortTests	5	-	4/7

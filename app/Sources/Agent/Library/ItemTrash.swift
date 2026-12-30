@@ -27,7 +27,7 @@ final class ItemTrash {
         try database.transaction { try moveTogether(ids, to: place, at: time) }
     }
 
-    /// 和 move 一样，用在已经开着的一笔里（CoreDatabase.together）：数据库一笔里不能再开一笔
+    /// 和 move 一样，用在已经开着的一笔里（CoreDatabase.together）
     func moveTogether(_ ids: [Int64], to place: Place, at time: Date) throws -> [(id: Int64, before: State)] {
         var changed: [(id: Int64, before: State)] = []
         for id in ids {
@@ -66,6 +66,12 @@ final class ItemTrash {
     /// 这几条里是 GitHub 项目的，照原来的顺序
     func projects(_ ids: [Int64]) throws -> [Int64] {
         try ids.filter { try !database.rows("SELECT 1 FROM items WHERE id = ? AND source = 'github'", [.integer($0)]).isEmpty }
+    }
+
+    /// 那两栏现在什么样（已经没有了是 nil）
+    func state(_ id: Int64) throws -> State? {
+        try database.rows("SELECT trashed_at, archived FROM items WHERE id = ?", [.integer(id)])
+            .first.map { State(trashedAt: $0[0].text, archived: $0[1].text) }
     }
 
     /// 这一条在不在废纸篓里（已经没有了是 nil）

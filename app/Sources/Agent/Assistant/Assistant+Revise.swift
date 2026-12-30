@@ -80,6 +80,7 @@ extension Assistant {
 
     /// 撤掉这一句改的。撤过了的照样回，不当出错
     func undo(_ line: Int64) async throws -> AssistantAPI.Talk {
+        if try await library.undoEdits(by: line) { return try await talk() }
         switch try await library.reportEdit(by: line) {
         case nil: throw Rejection(status: 409, message: "这一处后来又改过，或者报告已被删除，无法撤销")
         case (let report, .can)?: try await undoReport(report)

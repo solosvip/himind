@@ -130,7 +130,7 @@ struct AssistantRecords {
                   .optional(round.said), .optional(did)])
     }
 
-    /// 答这几句的时候读过、列出来过哪几样：读过的、写报告用到的在前
+    /// 答这几句的时候读过、列出来过哪几样：读过的、写报告用到的、改过的在前
     func seen(for lines: [Int64]) throws -> [Int64: [AssistantHands.Seen]] {
         guard !lines.isEmpty else { return [:] }
         let marks = Array(repeating: "?", count: lines.count).joined(separator: ", ")
@@ -139,7 +139,7 @@ struct AssistantRecords {
                                      lines.map { .integer($0) }) {
             guard let line = row[0].integer, let did = row[1].text else { continue }
             for one in (try? JSONDecoder().decode([AssistantHands.Did].self, from: Data(did.utf8))) ?? [] {
-                if [.read, .write].contains(one.kind) { read[line, default: []] += one.seen } else { listed[line, default: []] += one.seen }
+                if [.read, .write, .change, .sort].contains(one.kind) { read[line, default: []] += one.seen } else { listed[line, default: []] += one.seen }
             }
         }
         return Dictionary(uniqueKeysWithValues: lines.map { line in

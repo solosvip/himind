@@ -34,18 +34,18 @@ struct AssistantHands: Sendable {
     }
 
     /// 照单子做，做一样说一声
-    func run(_ steps: [Step], _ doing: @Sendable (AssistantAPI.Doing) -> Void) async -> (text: String, did: [Did]) {
+    func run(_ steps: [Step], by: Library.EditBy, _ doing: @Sendable (AssistantAPI.Doing) -> Void) async -> (text: String, did: [Did]) {
         var parts: [String] = [], dids: [Did] = []
         for step in steps where !Task.isCancelled {
             doing(await self.doing(step))
-            let (text, did) = await run(step)
+            let (text, did) = await run(step, by: by)
             parts.append(Self.heading(step) + "\n" + text)
             dids.append(did)
         }
         return (Self.wrapped(parts), dids)
     }
 
-    private func run(_ step: Step, limit: Int? = nil) async -> (String, Did) {
+    private func run(_ step: Step, limit: Int? = nil, by: Library.EditBy? = nil) async -> (String, Did) {
         switch step {
         case .search(let words, let source, let from, let to):
             var asked: [String: JSONValue] = ["query": .string(words)]
@@ -55,19 +55,25 @@ struct AssistantHands: Sendable {
             let found = await tools.run(.search, .object(asked)).text
             return (found, .init(kind: .search, what: words, seen: await seen(Self.keys(in: found))))
         case .read(let id, let from):
-            let reply = id.hasPrefix("r") ? await report(id, from: from) : await tools.run(.read, .object(["id": .string(id), "from": .int(Int64(from))]))
+            let own = Self.own(id), asked: [String: JSONValue] = ["id": .string(id), "from": .int(Int64(from))]
+            let reply = own ? await written(id, from: from) : await tools.run(.read, .object(asked))
             return (reply.text, .init(kind: .read, what: id, seen: reply.failed ? [] : await seen([id])))
         case .tree: return (await tools.run(.tree, .object([:])).text, .init(kind: .tree))
+        case .list, .categories, .change, .category, .undo: return await edit(step, by: by)
         }
     }
 
-    /// 助手自己写过的一份报告：只有它读得到，给其他 AI 的那套里没有
-    private func report(_ id: String, from: Int) async -> ToolReply {
+    /// 助手自己写的报告、改过的一批：r12、b7
+    private static func own(_ id: String) -> Bool { id.wholeMatch(of: /[rb][0-9]+/) != nil }
+
+    /// 只有它自己读得到，给其他 AI 的那套里没有
+    private func written(_ id: String, from: Int) async -> ToolReply {
         do {
             guard let number = Int64(id.dropFirst()) else { throw Rejection.badRequest("不认识这个编号，要照列出来的写") }
-            return .init(text: try ReaderTools.part(of: try await library.reportForReader(number), from: from))
+            let whole = id.hasPrefix("r") ? try await library.reportForReader(number) : try await library.editForReader(number)
+            return .init(text: try ReaderTools.part(of: whole, from: from))
         } catch let rejection as Rejection { return .init(text: rejection.message, failed: true) } catch {
-            AgentLog.write("助手：报告 \(id) 没读出来：\(error)")
+            AgentLog.write("助手：\(id) 没读出来：\(error)")
             return .init(text: "himind 出错了，详细信息已记录在后台日志中", failed: true)
         }
     }
@@ -75,7 +81,7 @@ struct AssistantHands: Sendable {
     /// 写报告要读的一条：整页。读不到的（删了、标了「不给其他 AI 看」、编号写错了）是 nil
     func material(_ key: String) async -> ReportMaterial? {
         do {
-            guard let ref = try await library.assistantRefs([key]).first, ref.kind != .report else { return nil }
+            guard let ref = try await library.assistantRefs([key]).first, ![.report, .edit].contains(ref.kind) else { return nil }
             let source = ReportRecords.Source(key: key, kind: ref.kind, title: ref.title, author: ref.author, source: ref.source)
             guard ref.kind == .item else { return .init(source: source, page: try await tools.text(of: key)) }
             return try await library.reportItem(source)
@@ -90,10 +96,12 @@ struct AssistantHands: Sendable {
         case .search(let words, _, _, _): .init(kind: .search, what: String(words.prefix(80)))
         case .read(let id, _): .init(kind: .read, what: await seen([id]).first?.title)
         case .tree: .init(kind: .tree)
+        case .list, .categories: .init(kind: .search, what: "收藏和分类")
+        case .change, .category, .undo: .init(kind: .change)
         }
     }
 
-    private func seen(_ keys: [String]) async -> [Seen] {
+    func seen(_ keys: [String]) async -> [Seen] {
         ((try? await library.assistantRefs(keys)) ?? []).map { .init(key: $0.key, title: $0.title) }
     }
 
@@ -102,6 +110,11 @@ struct AssistantHands: Sendable {
         case .search(let words, _, _, _): "# 找「\(words)」"
         case .read(let id, let from): "# 读 \(id)\(from > 0 ? "，从第 \(from) 个字起" : "")"
         case .tree: "# 知识树"
+        case .list: "# 列收藏"
+        case .categories: "# 分类"
+        case .change: "# 改收藏"
+        case .category(let one): "# 改分类「\(one.name)」"
+        case .undo(let one): "# \(one.redo ? "再改一次" : "撤回") b\(one.batch)"
         }
     }
 

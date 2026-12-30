@@ -241,5 +241,38 @@ extension CoreDatabase {
         CREATE INDEX assistant_report_edits_by_report ON assistant_report_edits(report_id);
         CREATE INDEX assistant_report_edits_by_line ON assistant_report_edits(line_id) WHERE line_id IS NOT NULL;
         """,
+        // 助手第 07 张（docs/adr/0028）：助手改过的。用户说一句，改的算一批；一批里一处一行，照着原来的样子撤得回去，过几天、重开以后也一样。
+        // - assistant_batches：kind 是 sort 归一遍类、change 点名改；total、seen 是归类的一共几条、看了几条；was 是开始时还有几条没分类、
+        //   每一类几条（JSON，EditRecords.Was）
+        // - assistant_changes：change 是改了什么、原来什么样（JSON，Edit），和拿不准的像哪几类；item_id 空着的是改分类自己；
+        //   state 是 done 改了、undone 撤了、unsure 拿不准没动
+        """
+        CREATE TABLE assistant_batches (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          line_id INTEGER REFERENCES assistant_lines(id) ON DELETE SET NULL,
+          kind TEXT NOT NULL,
+          title TEXT NOT NULL,
+          model TEXT NOT NULL,
+          state TEXT NOT NULL CHECK (state IN ('running', 'done', 'stopped', 'failed')),
+          total INTEGER NOT NULL DEFAULT 0,
+          seen INTEGER NOT NULL DEFAULT 0,
+          was TEXT,
+          problem TEXT,
+          began_at TEXT NOT NULL,
+          ended_at TEXT
+        );
+        CREATE INDEX assistant_batches_by_line ON assistant_batches(line_id) WHERE line_id IS NOT NULL;
+        CREATE TABLE assistant_changes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          batch_id INTEGER NOT NULL REFERENCES assistant_batches(id) ON DELETE CASCADE,
+          item_id INTEGER REFERENCES items(id) ON DELETE CASCADE,
+          change TEXT NOT NULL,
+          why TEXT,
+          state TEXT NOT NULL CHECK (state IN ('done', 'undone', 'unsure')),
+          changed_at TEXT NOT NULL
+        );
+        CREATE INDEX assistant_changes_by_batch ON assistant_changes(batch_id, id);
+        CREATE INDEX assistant_changes_by_item ON assistant_changes(item_id) WHERE item_id IS NOT NULL;
+        """,
     ]
 }

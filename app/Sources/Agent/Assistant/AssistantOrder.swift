@@ -9,6 +9,8 @@ enum AssistantOrder: Equatable {
     case report(String, use: [String])
     /// 改写好的一份里的一段。同样，单子里别的就不做了
     case revise(Revision)
+    /// 把收藏的分类整理一遍。同样，单子里别的就不做了
+    case sort(Sorting)
     /// 看得出是单子，可是读不出来：为什么
     case broken(String)
 
@@ -28,10 +30,17 @@ enum AssistantOrder: Equatable {
         case search(String, source: String?, from: String?, to: String?)
         case read(String, from: Int)
         case tree
+        case list(Filter)
+        case categories
+        case change(Change)
+        case category(Shelf)
+        case undo(Undo)
     }
 
     /// 一回最多几样
     static let most = 6
+    /// 改东西的那几样，一回最多几样
+    static let edits = ["change", "category", "undo", "redo"], mostEdits = 30
     /// 一份报告最多照几条写
     static let mostUsed = 20
 
@@ -70,13 +79,24 @@ enum AssistantOrder: Equatable {
         }
         let list = value["do"].array ?? (value["do"] == .null ? [value] : [value["do"]])
         do throws(Unfit) {
-            guard (1...Self.most).contains(list.count) else { throw Unfit(why: "do 里要写 1～\(Self.most) 样") }
+            let edits = list.filter { one in Self.edits.contains { one[$0] != .null } }.count
+            guard !list.isEmpty, list.count - edits <= Self.most, edits <= Self.mostEdits else {
+                throw Unfit(why: "do 里要写 1～\(Self.most) 样，改东西的最多 \(Self.mostEdits) 样")
+            }
+            // 写报告、整理做完就答完了，轮不到后面的：别把要改的悄悄丢了
+            if edits > 0, list.contains(where: { one in ["report", "revise", "tidy"].contains { one[$0] != .null } }) {
+                throw Unfit(why: "要改的先单独写一回，做完了再写报告、再整理")
+            }
             if let one = list.first(where: { $0["report"] != .null }) {
                 self = try Self.report(one)
                 return
             }
             if let one = list.first(where: { $0["revise"] != .null }) {
                 self = .revise(try Self.revision(one))
+                return
+            }
+            if let one = list.first(where: { $0["tidy"] != .null }) {
+                self = .sort(try Self.sorting(one))
                 return
             }
             var steps: [Step] = []
@@ -90,15 +110,16 @@ enum AssistantOrder: Equatable {
     /// 边写边给用户看的：单子不给看，前面说的那句给。末尾刚写出「{"d」、还看不出是不是单子的，也先不给看
     static func shown(_ draft: String) -> String {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines), said = start(of: text).map { text[..<$0] } ?? text[...]
-        return said.replacing(/(?:```[a-z]*\s*)?(?:\{\s*(?:"[a-z]{0,6}"?\s*)?)?$/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return said.replacing(/(?:```[a-z]*\s*)?(?:\{\s*(?:"[a-z]{0,10}"?\s*)?)?$/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private struct Unfit: Error { let why: String }
+    struct Unfit: Error { let why: String }
 
     /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON，别的都算是答用户的话
     private static func start(of text: String) -> String.Index? {
         if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
-        return text.prefixMatch(of: /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report|revise)"\s*:)/)?.range.upperBound
+        let first = /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report|revise|list|categories|change|category|undo|redo|tidy)"\s*:)/
+        return text.prefixMatch(of: first)?.range.upperBound
     }
 
     /// 从这里起的那个对象：后面又带了话的，从最后一个括号往前试
@@ -134,6 +155,8 @@ enum AssistantOrder: Equatable {
     }
 
     private static func step(_ one: JSONValue) throws(Unfit) -> Step {
+        // 改收藏也写 read（标成读过没有）：先认是不是要改东西
+        if let step = try editing(one) { return step }
         func text(_ name: String) -> String? {
             let text = one[name].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return text.isEmpty ? nil : text
@@ -146,7 +169,7 @@ enum AssistantOrder: Equatable {
             guard let id = text("read") else { throw Unfit(why: "read 要写一个编号") }
             return .read(id, from: max(Int(one["from"].int ?? 0), 0))
         }
-        guard one["tree"] == .bool(true) else { throw Unfit(why: "每一样只能是 search、read、tree") }
+        guard one["tree"] == .bool(true) else { throw Unfit(why: "每一样只能是 search、read、tree、list、categories、change、category、undo") }
         return .tree
     }
 }

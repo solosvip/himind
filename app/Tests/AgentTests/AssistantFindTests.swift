@@ -176,6 +176,37 @@ import Testing
         for text in ["就是这条", "价钱是 {30}", "写成 {\"name\": 1}"] { #expect(Order.shown(text) == text) }
     }
 
+    @Test("改东西的单子：一个名字、一串名字都认，编号写成数字也认；没写怎么改、条件空着的说写坏了；和写报告、整理写在一起的不悄悄丢掉")
+    func edits() {
+        typealias Order = AssistantOrder
+        let good: [(String, Order.Step)] = [
+            (#"{"change":["x/1",12],"into":"影像","out":["设计","AI"],"why":"拍的"}"#,
+             .change(.init(keys: ["x/1", "12"], into: ["影像"], out: ["设计", "AI"], why: "拍的"))),
+            (#"{"change":{"in":"没分类","source":"X"},"star":true}"#, .change(.init(filter: .init(unsorted: true, source: "X"), star: true))),
+            (#"{"change":["x/1"],"read":true}"#, .change(.init(keys: ["x/1"], read: true))),
+            (#"{"change":"r3","trash":true}"#, .change(.init(keys: ["r3"], trash: true))),
+            (#"{"list":{"in":"影像","from":"2026-11-01","read":false}}"#, .list(.init(category: "影像", from: "2026-11-01", read: false))),
+            (#"{"categories":true}"#, .categories),
+            (#"{"category":"露营","new":true,"under":"户外"}"#, .category(.init(name: "露营", work: [.make(under: "户外", note: nil)]))),
+            (#"{"category":"影像","rename":"影视","note":"","under":""}"#, .category(.init(name: "影像", work: [.rename("影视"), .note(""), .move("")]))),
+            (#"{"category":"影像","remove":true}"#, .category(.init(name: "影像", work: [.remove(children: false)]))),
+            (#"{"undo":"b7","only":[3,"x/1"]}"#, .undo(.init(batch: 7, only: ["3", "x/1"]))),
+            (#"{"redo":"b7"}"#, .undo(.init(batch: 7, redo: true))),
+        ]
+        for (text, step) in good { #expect(Order(text) == .order([step]), "\(text)：\(Order(text))") }
+        #expect(Order("我来整理。" + #"{"do":[{"tidy":["没分类的","放错的"],"where":{"source":"X"},"ask":"图片别动"}]}"#)
+            == .sort(.init(unsorted: true, sorted: true, filter: .init(source: "X"), ask: "图片别动")))
+        #expect(Order(#"{"tidy":"没分类的"}"#) == .sort(.init(unsorted: true)))
+        #expect(Order(#"{"tidy":[],"where":{"in":"影像"}}"#) == .sort(.init(sorted: true, filter: .init(category: "影像"))), "说了哪一类的，就是看它里面放没放错")
+        let bad = [#"{"change":["x/1"]}"#, #"{"change":[],"star":true}"#, #"{"change":{},"trash":true}"#, #"{"category":"影像"}"#, #"{"undo":"7"}"#,
+                   #"{"tidy":"全部"}"#,
+                   #"{"do":[{"change":["x/1"],"star":true},{"tidy":"没分类的"}]}"#, #"{"do":[{"report":"番茄","use":["x/1"]},{"change":["x/1"],"star":true}]}"#]
+        for text in bad {
+            guard case .broken = Order(text) else { Issue.record("该说写坏了：\(text)"); continue }
+        }
+        for half in ["{\"change", "{\"categories\"", "{\"do\": [{\"tidy\": ["] { #expect(Order.shown("我来改。" + half) == "我来改。", "防：单子闪一下：\(half)") }
+    }
+
     @Test("出处的记号：原话里有竖线、单个括号也认；写到一半的先不给看；换的时候别的字一个不动") func cites() {
         typealias Cites = AssistantCites
         let text = "甲 [[x/1|他说 a|b [c] 的]] 乙[[ n12 ]]丙 [[]] [x](y)"
