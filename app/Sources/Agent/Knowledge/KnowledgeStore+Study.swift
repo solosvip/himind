@@ -57,6 +57,8 @@ private final class KnowledgeStudying {
         var fresh = false
         var added = 0
         var changed: [String] = []
+        /// 这一份没直接说到，跟着别的一条改的
+        var followed: [String] = []
         var same: [String] = []
     }
 
@@ -73,6 +75,7 @@ private final class KnowledgeStudying {
         for at in draft.claims.indices where draft.claims[at].isNew && draft.claims[at].was == nil { try step { try self.write(at) } }
         for at in draft.claims.indices where !draft.claims[at].isNew { try step { try self.move(at) } }
         for at in draft.pages.indices { try step { try self.name(at) } }
+        for at in draft.pages.indices where draft.pages[at].retold && draft.pages[at].into == nil { try step { try self.retell(at) } }
         for at in draft.pages.indices where draft.pages[at].id != nil && draft.pages[at].into != nil { try step { try self.merge(at) } }
         guard wrote else { return }
         for id in order where said[id]?.fresh != true { try turn.bump(topic: id) }
@@ -143,6 +146,17 @@ private final class KnowledgeStudying {
                                        "item": here ? .integer(kept) : .null, "said": .integer(here ? 1 : 0)])
             wrote = true
         }
+    }
+
+    /// 开头那句「是什么」过时了，换一句。用户自己改过简介的不动
+    private func retell(_ at: Int) throws {
+        guard let id = pages[at], let row = try turn.row(.nodes, id), row["gone_at"] ?? .null == .null else { return }
+        guard KnowledgeTable.mine(row["mine"]?.text)["line"] == nil else { throw KnowledgeTurn.Declined(why: "简介是用户自己写的，不动") }
+        let what = SQLite.Value.text(draft.pages[at].what)
+        // 以前那条路写的简介在 line 里，页上照它显示：两处一起换
+        try turn.update(.nodes, id, row["line"]?.text?.orNil == nil ? ["what": what] : ["what": what, "line": what])
+        wrote = true
+        tell(id) { $0.followed.append("跟着改了简介") }
     }
 
     private func isHere(_ name: String) -> Bool { !PageNames([("", name)]).counts(in: source.text).isEmpty }
@@ -242,8 +256,9 @@ private final class KnowledgeStudying {
         let old = try turn.claim(one.said.id), mine = KnowledgeTable.mine(old.row["mine"]?.text)
         let homes = try turn.places(of: old.id).compactMap { place in try turn.topic(ofFacet: place.facet).map { (page: $0, place: place) } }
         if one.cited, try database.rows("SELECT 1 FROM kb_sources WHERE claim = ? AND item = ?", [.text(old.id), .integer(kept)]).isEmpty {
+            let first = try voices(old.id).isEmpty
             try cite(old.id, one, relation: .same)
-            try mark(old.id)
+            try mark(old.id, again: first)
             try turn.update(.claims, old.id, ["updated_at": .text(turn.stamp)])
             wrote = true
             for home in homes { tell(home.page) { $0.same.append(KnowledgeTurn.brief(KnowledgeTurn.shown(old.row))) } }
@@ -251,42 +266,49 @@ private final class KnowledgeStudying {
         guard let how = one.how else { return }
         guard mine["text"] == nil, mine["mark"] == nil else { throw KnowledgeTurn.Declined(why: "这一句是用户自己定的，不动") }
         let brief = KnowledgeTurn.brief(KnowledgeTurn.shown(old.row))
+        // 跟着改的写上为什么：这一份里没有一句直接说它
+        let why = one.follows && !one.why.isEmpty ? "（\(KnowledgeWording.ended(one.why))）" : ""
+        func say(_ page: String, _ text: String) { tell(page) { if one.follows { $0.followed.append("跟着" + text + why) } else { $0.changed.append(text) } } }
         switch how {
         case .same: return
         case .unsure:
             try turn.update(.claims, old.id, ["state": .text("unsure"), "because": .text(one.why), "updated_at": .text(turn.stamp)])
-            for home in homes { tell(home.page) { $0.changed.append("\(brief)现在说不准") } }
+            for home in homes { say(home.page, one.follows ? "标为说不准：\(brief)" : "\(brief)现在说不准") }
         case .ended, .wrong:
             try strike(old.id, one, how)
-            for home in homes { tell(home.page) { $0.changed.append("划掉\(brief)" + (how == .wrong ? "：有误" : "")) } }
+            for home in homes { say(home.page, "划掉\(brief)" + (how == .wrong ? "：有误" : "")) }
         case .changed:
             guard let code = one.became, let next = draft.claim(code) else { return }
-            let new = try replace(old, with: next, homes)
+            let new = try replace(old, with: next, homes, one.why)
             claims[next] = new
             try strike(old.id, one, how)
             for spot in draft.claims[next].spots {
                 guard let home = homes.first(where: { $0.page == draft.page(spot.page).flatMap { pages[$0] } }) else { continue }
                 let label = spot.label.orNil ?? home.place.row["label"]?.text
                 let text = spot.short.orNil ?? KnowledgeWording.head(of: draft.claims[next].said.text)
-                tell(home.page) { $0.changed.append("改了\(label.map { "「\($0)」" } ?? brief)：\(text)") }
+                say(home.page, "改了\(label.map { "「\($0)」" } ?? brief)：\(text)")
             }
         }
         try turn.stale(citing: old.id)
         wrote = true
     }
 
-    /// 改成的那一条：原来在哪几页、哪一节、叫什么小名字都照旧（它另写了的照它的），旧的几处出处跟过来，再加这一份的
-    private func replace(_ old: (id: String, row: Row), with at: Int, _ homes: [(page: String, place: KnowledgeTurn.Place)]) throws -> String {
+    private typealias Home = (page: String, place: KnowledgeTurn.Place)
+
+    /// 改成的那一条：原来在哪几页、哪一节、叫什么小名字都照旧（它另写了的照它的）；这一份的出处在头一个，旧的几处跟在后面
+    private func replace(_ old: (id: String, row: Row), with at: Int, _ homes: [Home], _ why: String) throws -> String {
         let one = draft.claims[at], kind = old.row["kind"]?.text.flatMap(Knowledge.Kind.init(rawValue:)) ?? .fact
         let id = try insert(one, kind: kind)
+        // 跟着改的，这一份说的是它靠着的那件事，没直接说它
+        if one.cited { try cite(id, one, relation: one.follows ? .adds : .same) }
         for row in try database.rows("SELECT id FROM kb_sources WHERE claim = ? ORDER BY position, id", [.text(old.id)]) {
             guard var source = try row[0].text.flatMap({ try turn.row(.sources, $0) }) else { continue }
             (source["id"], source["claim"], source["saying"]) = (.text(KnowledgeID.new(.source)), .text(id), .null)
             source["relation"] = .text(Knowledge.Relation.adds.rawValue)
             source["at"] = .text(turn.stamp)
+            source["position"] = try turn.next(.sources, "claim", id)
             try turn.insert(.sources, source)
         }
-        if one.cited { try cite(id, one, relation: .same) }
         let spots = try placed(one)
         for home in homes {
             var spot = spots.first { $0.page == home.page }?.spot ?? .init(page: "")
@@ -295,7 +317,7 @@ private final class KnowledgeStudying {
             try put(id, spot, on: home.page)
         }
         for spot in spots where !homes.contains(where: { $0.page == spot.page }) { try put(id, spot.spot, on: spot.page) }
-        try mark(id)
+        try mark(id, because: why)
         return id
     }
 
@@ -319,31 +341,38 @@ private final class KnowledgeStudying {
         let speaker = relayed ? people[PageNames.key(who)] ?? people[PageNames.key(Speaker.name(who))] : people[PageNames.key(source.author)]
         try turn.insert(.sources, [
             "id": .text(KnowledgeID.new(.source)), "claim": .text(claim), "item": .integer(kept), "position": try turn.next(.sources, "claim", claim),
-            "text": .text(one.isNew ? one.said.text : one.quote?.text ?? one.said.text), "quotes": try KnowledgeStore.json(one.quote.map { [$0] } ?? []),
+            "text": .text(one.isNew && !one.follows ? one.said.text : one.quote?.text ?? one.said.text),
+            "quotes": try KnowledgeStore.json(one.quote.map { [$0] } ?? []),
             "origin": .text((relayed ? Knowledge.Origin.relayed : .author).rawValue), "who": relayed ? .text(who) : .null,
             "speaker": speaker.map(SQLite.Value.text) ?? .null, "day": source.day.map(SQLite.Value.text) ?? .null, "relation": .text(relation.rawValue),
             "at": .text(turn.stamp),
         ])
     }
 
-    /// 标记：看法是观点；两个认得出名字、又不是同一个人的都这么说，已证实；别的单一来源。有争议、有误、用户自己标的不动
-    private func mark(_ claim: String) throws {
+    /// 直接说了这一句的几个人，不重复
+    private func voices(_ claim: String) throws -> [(key: String, name: String)] {
+        try database.rows(KnowledgeStore.voicesOfClaim, [.text(claim)]).reduce(into: []) { found, row in
+            let name = Speaker.name(row[1].text ?? ""), key = row[0].text ?? PageNames.key(name)
+            if !key.isEmpty, !found.contains(where: { $0.key == key }) { found.append((key, name)) }
+        }
+    }
+
+    /// 标记：看法是观点；两个认得出名字、又不是同一个人的都这么说，已证实；别的单一来源。有争议、有误、用户自己标的不动。
+    /// 一处直接这么说的都没有，是照 because 推出来的，写明；后来头一回有人直接说了（again），理由重写
+    private func mark(_ claim: String, because: String = "", again: Bool = false) throws {
         let row = try turn.claim(claim).row
         guard KnowledgeTable.mine(row["mine"]?.text)["mark"] == nil, let old = row["mark"]?.text.flatMap(Knowledge.Mark.init(rawValue:)),
               old == .single || old == .opinion else { return }
-        var voices: [(key: String, name: String)] = []
-        for row in try database.rows(KnowledgeStore.voicesOfClaim, [.text(claim)]) {
-            let name = Speaker.name(row[1].text ?? ""), key = row[0].text ?? PageNames.key(name)
-            if !key.isEmpty, !voices.contains(where: { $0.key == key }) { voices.append((key, name)) }
-        }
-        let first = voices.first?.name ?? ""
-        if old == .opinion {
-            guard row["why"]?.text?.isEmpty != false else { return }
+        let voices = try voices(claim), first = voices.first?.name ?? "", unsaid = row["why"]?.text?.isEmpty != false || again
+        if voices.isEmpty {
+            if unsaid { try turn.update(.claims, claim, ["why": .text(KnowledgeWording.derived(because))]) }
+        } else if old == .opinion {
+            guard unsaid else { return }
             let relayed = first != source.author && !first.isEmpty
             try turn.update(.claims, claim, ["why": .text(KnowledgeWording.opinion(of: source.author, relayed: relayed, who: relayed ? first : nil))])
         } else if voices.count > 1 {
             try turn.update(.claims, claim, ["mark": .text(Knowledge.Mark.confirmed.rawValue), "why": .text(KnowledgeWording.agreed(voices.map(\.name)))])
-        } else if row["why"]?.text?.isEmpty != false {
+        } else if unsaid {
             try turn.update(.claims, claim, ["why": .text(KnowledgeWording.alone(first))])
         }
     }
@@ -355,13 +384,14 @@ private final class KnowledgeStudying {
         change(&said[page, default: .init()])
     }
 
-    /// 一页一句，有改过的几页在前
+    /// 一页一句：这一份直接改了的几页在前，跟着改的其次，只多了几句的在后
     private func tell() throws {
-        let pages = order.filter { !said[$0]!.changed.isEmpty } + order.filter { said[$0]!.changed.isEmpty }
+        func rank(_ page: String) -> Int { said[page]!.changed.isEmpty ? said[page]!.followed.isEmpty ? 2 : 1 : 0 }
+        let pages = (0...2).flatMap { wanted in order.filter { rank($0) == wanted } }
         for page in pages {
             guard let one = said[page] else { continue }
             if one.fresh { try turn.did(page, .newTopic, one.added > 0 ? "新建这一页，\(one.added) 句" : "新建这一页") }
-            for text in one.changed { try turn.did(page, .correct, text) }
+            for text in one.changed + one.followed { try turn.did(page, .correct, text) }
             if !one.fresh, one.added > 0 { try turn.did(page, .add, "新增 \(one.added) 句") }
             if !one.same.isEmpty { try turn.did(page, .support, one.same.count == 1 ? one.same[0] + "又有一处这么说" : "\(one.same.count) 句又有一处这么说") }
         }
@@ -369,10 +399,10 @@ private final class KnowledgeStudying {
 }
 
 extension KnowledgeStore {
-    /// 一条说法是谁说的：认到了页的给页的号，转述的给他转的那一位，别的给作者
+    /// 一条说法是谁直接说的（补充的、相反的不算）：认到了页的给页的号，转述的给他转的那一位，别的给作者
     static let voicesOfClaim = """
         SELECT o.speaker, CASE WHEN o.origin = 'relayed' THEN COALESCE(o.who, k.author) ELSE COALESCE(NULLIF(p.author_name, ''), i.author_handle, k.author) END
         FROM kb_sources o JOIN kb_items k ON k.id = o.item LEFT JOIN items i ON i.id = k.item_id LEFT JOIN item_previews p ON p.item_id = i.id
-        WHERE o.claim = ? AND o.relation != 'against' ORDER BY o.position, o.id
+        WHERE o.claim = ? AND o.relation = 'same' ORDER BY o.position, o.id
         """
 }

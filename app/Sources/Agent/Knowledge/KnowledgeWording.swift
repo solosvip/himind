@@ -70,6 +70,12 @@ extension KnowledgeWording {
         return amid("仅", name, "一处来源")
     }
 
+    /// 没有一处直接这么说，是照别的一条推出来的：why 是推的理由
+    static func derived(_ why: String) -> String {
+        let why = ended(why)
+        return why.isEmpty ? "由 AI 推断，原文没有直接说" : "由 AI 推断，原文没有直接说：" + why
+    }
+
     /// 几个不相干的人都这么说：写头两个
     static func agreed(_ names: [String]) -> String {
         names.count > 2 ? names.prefix(2).joined(separator: "、") + "等 \(names.count) 人都这么说" : amid("", names.joined(separator: "、"), "都这么说")

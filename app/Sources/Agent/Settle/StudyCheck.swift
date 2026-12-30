@@ -3,11 +3,21 @@ import Foundation
 /// 核对 AI 读一份收藏交回来的那份（知识库第 15 张）。kept 是收得下的：不对的几样拿掉了，重名的在名字后面补了括号；
 /// troubles 是哪里不对，写给它看，让它再交一回；dropped 是拿掉了哪几条，两回都不对时记下来给人看。
 struct StudyCheck {
-    enum Round: Sendable {
+    enum Round: Sendable, Equatable {
         /// 头一遍：读全文
         case read
         /// 再看一眼：只看旧的要不要动，全文没给它看，不要原话
         case glance
+        /// 旧的变了，靠着它的跟着改（第 20 张）：只许动列出来的几条（草稿里第几条），只许改这几页的页头
+        case follow(claims: Set<Int>, pages: Set<Int>)
+
+        var hows: [StudyAnswer.How] {
+            switch self {
+            case .read: StudyAnswer.How.allCases
+            case .glance: [.ended, .changed, .wrong, .unsure]
+            case .follow: [.ended, .changed, .unsure]
+            }
+        }
     }
 
     /// 新开的一样，和已经有的一页重名
@@ -43,7 +53,9 @@ struct StudyCheck {
             kept.claims = answer.claims.compactMap { said($0) }
             fresh = Set(kept.claims.map(\.id))
         }
-        kept.joins = answer.joins.compactMap { join($0) }
+        if case .follow(_, let pages) = round { kept.heads = answer.heads.filter { head($0, pages) } } else {
+            kept.joins = answer.joins.compactMap { join($0) }
+        }
         kept.turned = answer.turned.compactMap { turned($0) }
         var seen: Set<Int> = []
         kept.turned.removeAll { one in draft.claim(one.id).map { !seen.insert($0).inserted } ?? true }
@@ -165,13 +177,12 @@ struct StudyCheck {
     // MARK: - 动旧的
 
     private mutating func turned(_ one: StudyAnswer.Turned) -> StudyAnswer.Turned? {
-        guard let at = draft.claim(one.id), draft.claims[at].isLive else {
+        guard let at = draft.claim(one.id), draft.claims[at].isLive, isListed(at) else {
             troubles.append("「动旧的」里的 \(one.id) 不在给你的那几条里")
             return nil
         }
-        let hows = StudyAnswer.How.allCases.filter { round == .read || $0 != .same }
-        guard let how = one.how, hows.contains(how) else {
-            if one.how != .same { troubles.append("动 \(one.id) 的「怎样」只能是：\(hows.map(\.rawValue).joined(separator: "、"))") }
+        guard let how = one.how, round.hows.contains(how) else {
+            if one.how != .same { troubles.append("动 \(one.id) 的「怎样」只能是：\(round.hows.map(\.rawValue).joined(separator: "、"))") }
             return nil
         }
         var one = one
@@ -191,6 +202,20 @@ struct StudyCheck {
         one.from = Self.day(one.from)
         one.spots = one.spots.filter { isPage($0.page) }.map { tidy($0, basics: false) }
         return one
+    }
+
+    /// 跟着改的那一问，没列给它的不许动
+    private func isListed(_ at: Int) -> Bool {
+        if case .follow(let claims, _) = round { claims.contains(at) } else { true }
+    }
+
+    /// 页头：给它看过的几页，字真变了的
+    private mutating func head(_ one: StudyAnswer.Head, _ pages: Set<Int>) -> Bool {
+        guard let at = draft.page(one.id), pages.contains(at) else {
+            troubles.append("「页头」里的 \(one.id) 不在给你的那几页里")
+            return false
+        }
+        return one.what != draft.pages[at].what
     }
 
     // MARK: - 小件
