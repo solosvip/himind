@@ -63,14 +63,6 @@ import Testing
         #expect(WriteQuestion(page, online: true, today: Write.today).material.contains("别超过 96 度［观点］阿木的个人观点"), "种类和记号一样的只写一遍")
     }
 
-    @Test("讲到跑不跑得动的页，才告诉它用户的电脑什么样；上头的数算有来处") func machine() {
-        var page = Self.page
-        #expect(!WriteQuestion(page, online: true, today: Write.today, machine: "Apple M9，128 GB 内存").material.contains("M9"))
-        page.facets[0].claims[1].text = "最小的一版要 16 GB 内存"
-        let question = WriteQuestion(page, online: true, today: Write.today, machine: "Apple M9，128 GB 内存")
-        #expect(question.material.hasPrefix("今天是 2026-12-23。\n用户的电脑：Apple M9，128 GB 内存。\n") && question.evidence.contains("128 GB"))
-    }
-
     // MARK: - 收不收
 
     @Test("写得好的：两节各开一面，要点排在「从哪开始」上面；出处换回真的号") func good() {

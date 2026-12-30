@@ -124,11 +124,9 @@ struct WriteQuestion: Sendable {
     /// 能不能去官网补缺
     let online: Bool
 
-    /// machine：用户的电脑是什么样，讲到跑不跑得动的页才告诉它。这是用户自己电脑的事，用户点头以前不带（知识库第 12 张）
-    init(_ page: Page, online: Bool, today: String, machine: String? = nil) {
+    init(_ page: Page, online: Bool, today: String) {
         self.page = page
         self.online = online && !page.isPrivate
-        let machine = page.facets.flatMap(\.claims).contains { $0.text.contains(/内存|显存|显卡|芯片|GPU|[0-9]\s?Gi?B(?![A-Za-z])/) } ? machine : nil
         var codes: [String: String] = [:], claims: [String: Claim] = [:], numbers = SettleNumbers()
         for claim in page.facets.flatMap(\.claims) {
             let code = "S\(codes.count + 1)"
@@ -140,9 +138,8 @@ struct WriteQuestion: Sendable {
         for (index, gap) in page.gaps.enumerated() { numbers.add("G\(index + 1)", call: gap.text) }
         let told = Set((page.own + page.facets.flatMap(\.own)).flatMap(KnowledgePage.cited))
         (self.codes, self.claims, self.numbers, self.told) = (codes, claims, numbers, told)
-        evidence = Self.evidence(page, [today, machine ?? ""], codes)
-        let head = ["今天是 \(today)。"] + (machine.map { ["用户的电脑：\($0)。"] } ?? [])
-            + (self.online ? [] : ["这一问不能上网：缺的写进「还缺」，别写「添」。"])
+        evidence = Self.evidence(page, [today], codes)
+        let head = ["今天是 \(today)。"] + (self.online ? [] : ["这一问不能上网：缺的写进「还缺」，别写「添」。"])
         material = Self.limits.lazy.map { Self.material(page, head, codes, told, $0) }.first { $0.count <= Self.longest }
             ?? Self.material(page, head, codes, told, Self.limits.last!)
     }
