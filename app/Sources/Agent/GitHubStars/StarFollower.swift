@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-/// 跟着用户的 GitHub 星标（GitHub这条线第 07 张，docs/adr/0023）：每十五分钟看一眼点了哪些星，新的记下排上，交给 GitHubCollector 一个个去收。
+/// 跟着用户的 GitHub 星标（GitHub这条线第 07 张，docs/adr/0023）：每五分钟看一眼点了哪些星，新的记下排上，交给 GitHubCollector 一个个去收。
 /// - 头一回从头数一遍，数完等用户选剩下的收不收；之后翻到认得的那一个就停；每天从头看一遍，顺带把墙上的星数换成现在的。
 /// - 先问接口，次数用完了换公开的星标网页；填了只读钥匙的只问接口。两边都不行就等着，过后从断的地方接着翻。
 /// - 从头看完、名单上少了的，再去 GitHub 问一声项目还在不在：还在就是取消了星标，归档；项目自己没了的留着（第 14 张）。
@@ -10,7 +10,8 @@ import Shared
 actor StarFollower {
     /// 歇多久（秒）；检查调短
     struct Pace: Sendable {
-        var every = 900.0
+        /// 看一眼问一次接口：不带钥匙每小时只有 60 次，和 ProjectCounts 问星数的合用，再调短先算算够不够
+        var every = 300.0
         /// 多久从头看一遍
         var daily = 86_400.0
         /// 翻下一页以前

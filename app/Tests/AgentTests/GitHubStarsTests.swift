@@ -169,6 +169,13 @@ import Testing
         #expect(try Self.names(agent).count == 48)
     }
 
+    @Test("五分钟看一眼星标（用户 2026-12-30 定）；连着问星数的一起算，一小时不超过不登录能问的 60 次（防：调快了把次数用光）")
+    func pace() {
+        let pace = StarFollower.Pace()
+        #expect(pace.every == 300)
+        #expect(3600 / pace.every + 3600 / pace.counts.every <= 60)
+    }
+
     @Test("开着就自己隔一会儿看一次；后台重开（开机、装新版）先看一次；电脑睡着、断网那会儿点的，过后都收进来")
     func byItself() async throws {
         let site = try Self.site(1...2)

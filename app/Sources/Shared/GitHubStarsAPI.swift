@@ -1,7 +1,7 @@
 import Foundation
 
 // 跟着 GitHub 星标（GitHub这条线第 07 张，docs/adr/0023）：设置「收集」里填一次 GitHub 用户名，himind 先数一遍点过多少个星、已经收了多少，
-// 用户选「剩下的也收进来」还是「只收以后点的」；之后每十五分钟看一眼星标列表，新点的自己收进来。
+// 用户选「剩下的也收进来」还是「只收以后点的」；之后每五分钟看一眼星标列表，新点的自己收进来。
 // 网页经外框转过来（docs/adr/0007），后台只收不带 Origin 的。网页那边照同一份格式写（web/src/bridge），样例在 app/Tests/Samples/WindowMessages.json。
 public enum GitHubStarsAPI {
     /// GET 现在怎样，回 Status；PUT 打开、关掉：正文 {"on": true}，回 Status。下面几个也都回 Status
