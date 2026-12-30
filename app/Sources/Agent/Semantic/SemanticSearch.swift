@@ -162,6 +162,22 @@ actor SemanticSearch {
         return found
     }
 
+    /// 这几条收藏里，和这句话最像的几段字，像的在前：写报告时长文带不下，照它挑着带（助手第 06 张）。没开语义搜索、算不成的回空的
+    func closest(in items: [Int64], to text: String) async -> [Int64: [String]] {
+        guard await setup.usable(), !(await setup.needsUpdate()),
+              let query = try? await setup.vectors([text], instruction: Self.instruction, urgent: true).first else { return [:] }
+        var found: [Int64: [String]] = [:]
+        for item in items {
+            let stored = (try? await library.semanticPassages(of: item)) ?? []
+            let scored = stored.compactMap { one -> (text: String, score: Float)? in
+                guard !one.comment, let vector = one.vector.map(SemanticIndex.decode), vector.count == query.count else { return nil }
+                return (one.text, zip(vector, query).reduce(0) { $0 + $1.0 * $1.1 })
+            }
+            found[item] = scored.sorted { $0.score > $1.score }.map(\.text)
+        }
+        return found
+    }
+
     /// 每一种段里意思上最像的几条。算不成（向量服务出错、起不来，读语义索引出错）只记日志、回空的：关键词搜到的照样排（规格：两样都管用）。
     /// urgent 是有人在搜（见 SemanticSetup.vectors）
     private func closest(_ q: String, kinds: [Kind], scope: ItemPages.Scope, comments: Bool, urgent: Bool = true) async -> [Ranked] {

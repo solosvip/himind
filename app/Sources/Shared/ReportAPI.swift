@@ -1,0 +1,139 @@
+import Foundation
+
+// 助手写的报告（助手第 06 张）：在聊天里说一句就开始写（AssistantAPI.Doing 的 write 带着是哪一份），写到哪了照 one 问。
+// 写完记在资料库里，另存一份 MD 在「报告」文件夹。写好、停下、删了、放回来，推送里说一声（WindowAPI.Events.assistant）。
+public enum ReportAPI {
+    /// GET 写过的报告，新的在前，回 List。删了的、一个字都没写出来的不在里面
+    public static let list = "/v1/assistant/reports"
+    /// GET ?id= 一份报告，回 Report；正在写的，回写到哪了
+    public static let one = "/v1/assistant/report"
+    /// POST Change 删掉一份，存在「报告」文件夹里的那份一起删；三十天内放得回来。正在写的 409
+    public static let remove = "/v1/assistant/report/remove"
+    /// POST Change 放回来
+    public static let restore = "/v1/assistant/report/restore"
+    public static let paths: Set<String> = [list, one, remove, restore]
+
+    /// 删了多少天还放得回来
+    public static let keptDays = 30
+
+    /// writing 正在写；stopped 用户停下的，或者写到一半 himind 关了；failed 没写成，problem 写着为什么。后两样留着已经写出来的
+    public enum State: String, Codable, Sendable { case writing, done, stopped, failed }
+
+    public struct Change: Codable, Sendable, Equatable {
+        public var id: Int64
+        public init(id: Int64) { self.id = id }
+    }
+
+    public struct List: Codable, Sendable, Equatable {
+        public var reports: [Summary]
+        public init(reports: [Summary]) { self.reports = reports }
+    }
+
+    public struct Summary: Codable, Sendable, Equatable {
+        public var id: Int64
+        public var title: String
+        public var state: State
+        public var beganAt: Date
+        public init(id: Int64, title: String, state: State, beganAt: Date) { (self.id, self.title, self.state, self.beganAt) = (id, title, state, beganAt) }
+    }
+
+    public struct Report: Codable, Sendable, Equatable {
+        public var id: Int64
+        public var title: String
+        /// 用户当时说的那句
+        public var asked: String
+        public var state: State
+        /// 写完了，正在回原文里逐句核对：出处的小数字等核对过了才算数
+        public var checking: Bool?
+        public var problem: String?
+        public var beganAt: Date
+        /// 正文：一块一块，从头到尾
+        public var blocks: [Block]
+        /// 凭哪几条写的，第几条就是正文里的几号；正在写的是交给模型的全部
+        public var sources: [Source]
+
+        public init(id: Int64, title: String, asked: String, state: State, checking: Bool? = nil, problem: String? = nil, beganAt: Date,
+                    blocks: [Block], sources: [Source]) {
+            (self.id, self.title, self.asked, self.state, self.checking) = (id, title, asked, state, checking)
+            (self.problem, self.beganAt, self.blocks, self.sources) = (problem, beganAt, blocks, sources)
+        }
+    }
+
+    /// 一块正文。字里指着哪一条写成 [[编号]]、[[编号|原话]]，编号在 sources 里查；加粗写成 **字**
+    public struct Block: Codable, Sendable, Equatable {
+        public enum Kind: String, Codable, Sendable { case heading, text, list, table, figures }
+
+        public var kind: Kind
+        /// 小标题、一段话
+        public var text: String?
+        /// 一步步的是 true，并排的几点是 false
+        public var ordered: Bool?
+        public var items: [Item]?
+        /// 表头，和一行行：一行的格数和表头一样
+        public var head: [String]?
+        public var rows: [[String]]?
+        /// 并排的几张图
+        public var figures: [Figure]?
+
+        public init(kind: Kind, text: String? = nil, ordered: Bool? = nil, items: [Item]? = nil, head: [String]? = nil, rows: [[String]]? = nil,
+                    figures: [Figure]? = nil) {
+            (self.kind, self.text, self.ordered, self.items) = (kind, text, ordered, items)
+            (self.head, self.rows, self.figures) = (head, rows, figures)
+        }
+    }
+
+    /// 一步、一点，和紧跟着它的图
+    public struct Item: Codable, Sendable, Equatable {
+        public var text: String
+        public var figures: [Figure]?
+        public init(text: String, figures: [Figure]? = nil) { (self.text, self.figures) = (text, figures) }
+    }
+
+    /// 从收藏、提示词里拿来的一张图、一段视频
+    public struct Figure: Codable, Sendable, Equatable {
+        /// 是哪一条的，在 sources 里查；n 是那条原文里的第几张图、第几段视频，提示词的不写
+        public var key: String
+        public var n: Int?
+        /// 图下面的字
+        public var text: String
+        public var film: Bool
+        /// 窗口从哪里读：图本身、能放的视频。视频没下到电脑上、只能去原网站看的不写
+        public var src: String?
+        /// 视频的封面
+        public var poster: String?
+        /// 图、封面多大；量不出来的不写
+        public var width: Int?
+        public var height: Int?
+
+        public init(key: String, n: Int? = nil, text: String, film: Bool, src: String? = nil, poster: String? = nil, width: Int? = nil, height: Int? = nil) {
+            (self.key, self.n, self.text, self.film) = (key, n, text, film)
+            (self.src, self.poster, self.width, self.height) = (src, poster, width, height)
+        }
+    }
+
+    /// 凭它写的一条
+    public struct Source: Codable, Sendable, Equatable {
+        /// 窗口照这四组排
+        public enum Group: String, Codable, Sendable, CaseIterable { case knowledge, item, github, prompt }
+
+        public var key: String
+        public var group: Group
+        public var kind: AssistantAPI.Ref.Kind
+        /// 现在的标题；已经没有了的，是写报告时的
+        public var title: String
+        /// 标题下面那一行：主题在知识树的哪儿、提示词用在哪个模型；收藏的在 item 里
+        public var note: String?
+        /// 收藏、提示词的编号
+        public var id: Int64?
+        /// 收藏现在的样子，和列表里的一行一样
+        public var item: WindowAPI.Item?
+        /// 已经删了，点不开
+        public var gone: Bool?
+
+        public init(key: String, group: Group, kind: AssistantAPI.Ref.Kind, title: String, note: String? = nil, id: Int64? = nil,
+                    item: WindowAPI.Item? = nil, gone: Bool? = nil) {
+            (self.key, self.group, self.kind, self.title) = (key, group, kind, title)
+            (self.note, self.id, self.item, self.gone) = (note, id, item, gone)
+        }
+    }
+}

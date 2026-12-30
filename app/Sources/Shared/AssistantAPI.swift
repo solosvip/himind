@@ -17,7 +17,7 @@ public enum AssistantAPI {
     public static let past = "/v1/assistant/past"
     /// POST Reopening 接着收起来的那段说：现在这段收着，回那一段的 Talk。正在答的先停下；没有那一段 404
     public static let reopen = "/v1/assistant/reopen"
-    public static let paths: Set<String> = [talk, line, say, stop, fresh, past, reopen]
+    public static let paths = Set([talk, line, say, stop, fresh, past, reopen]).union(ReportAPI.paths)
 
     public static let noModelStatus = 428
     public static let noModel = "未选择模型，请在设置的「AI 功能」中为「助手」选择"
@@ -34,17 +34,20 @@ public enum AssistantAPI {
     public struct Place: Codable, Sendable, Equatable {
         /// 哪一页，窗口上写的名字：「X」「提示词」「知识库」
         public var page: String?
-        /// 打开着的收藏、知识库的主题或条目（n、e 开头）、提示词
+        /// 打开着的收藏、知识库的主题或条目（n、e 开头）、提示词、报告
         public var item: Int64?
         public var topic: String?
         public var prompt: Int64?
+        public var report: Int64?
         /// 列表里选中的几条收藏
         public var picked: [Int64]?
         /// 选中的一段字
         public var quote: String?
 
-        public init(page: String? = nil, item: Int64? = nil, topic: String? = nil, prompt: Int64? = nil, picked: [Int64]? = nil, quote: String? = nil) {
-            (self.page, self.item, self.topic, self.prompt, self.picked, self.quote) = (page, item, topic, prompt, picked, quote)
+        public init(page: String? = nil, item: Int64? = nil, topic: String? = nil, prompt: Int64? = nil, report: Int64? = nil,
+                    picked: [Int64]? = nil, quote: String? = nil) {
+            (self.page, self.item, self.topic, self.prompt, self.report) = (page, item, topic, prompt, report)
+            (self.picked, self.quote) = (picked, quote)
         }
     }
 
@@ -103,20 +106,22 @@ public enum AssistantAPI {
     }
 
     public struct Doing: Codable, Sendable, Equatable {
-        /// think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树
-        public enum Kind: String, Codable, Sendable { case think, search, read, tree }
+        /// think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；
+        /// write 在写报告、check 在核对它，what 是报告的题目，report 是它的编号
+        public enum Kind: String, Codable, Sendable { case think, search, read, tree, write, check }
         public var kind: Kind
         public var what: String?
-        public init(kind: Kind, what: String? = nil) { (self.kind, self.what) = (kind, what) }
+        public var report: Int64?
+        public init(kind: Kind, what: String? = nil, report: Int64? = nil) { (self.kind, self.what, self.report) = (kind, what, report) }
     }
 
     /// 答里指着的一样东西。后来删了的、标了不给 AI 看的，refs 里没有
     public struct Ref: Codable, Sendable, Equatable {
-        public enum Kind: String, Codable, Sendable { case item, topic, entry, prompt }
+        public enum Kind: String, Codable, Sendable { case item, topic, entry, prompt, report }
         public var key: String
         public var kind: Kind
         public var title: String
-        /// 收藏的编号、作者、哪个平台；提示词的编号也写在 id
+        /// 收藏的编号、作者、哪个平台；提示词、报告的编号也写在 id
         public var id: Int64?
         public var author: String?
         public var source: String?

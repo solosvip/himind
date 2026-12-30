@@ -1581,6 +1581,10 @@
     "newAssistantTalk": { "type": "request", "id": 1044, "method": "POST", "path": "/v1/assistant/new", "body": "{}" },
     "requestPastTalks": { "type": "request", "id": 1045, "method": "GET", "path": "/v1/assistant/past" },
     "reopenAssistantTalk": { "type": "request", "id": 1046, "method": "POST", "path": "/v1/assistant/reopen", "body": "{\"id\":3}" },
+    "requestReports": { "type": "request", "id": 1047, "method": "GET", "path": "/v1/assistant/reports" },
+    "requestReport": { "type": "request", "id": 1048, "method": "GET", "path": "/v1/assistant/report?id=4" },
+    "removeReport": { "type": "request", "id": 1049, "method": "POST", "path": "/v1/assistant/report/remove", "body": "{\"id\":4}" },
+    "restoreReport": { "type": "request", "id": 1050, "method": "POST", "path": "/v1/assistant/report/restore", "body": "{\"id\":4}" },
     "requestIntros": {
       "type": "request",
       "id": 975,
@@ -3790,6 +3794,73 @@
         "refs": []
       }
     ]
+  },
+  "assistantReporting": {
+    "id": 13,
+    "said": "纸船怎么折，我存过的都怎么说",
+    "asked_at": "2026-11-10T01:03:00Z",
+    "state": "running",
+    "answer": "",
+    "doing": { "kind": "write", "what": "纸船怎么折", "report": 4 },
+    "refs": [{ "key": "r4", "kind": "report", "title": "纸船怎么折", "id": 4 }]
+  },
+  "assistantReports": {
+    "reports": [
+      { "id": 5, "title": "纸鲸有几种", "state": "writing", "began_at": "2026-11-10T01:05:00Z" },
+      { "id": 4, "title": "纸船怎么折", "state": "done", "began_at": "2026-11-10T01:03:00Z" }
+    ]
+  },
+  "assistantReport": {
+    "id": 4,
+    "title": "纸船怎么折",
+    "asked": "纸船怎么折，我存过的都怎么说",
+    "state": "done",
+    "began_at": "2026-11-10T01:03:00Z",
+    "blocks": [
+      { "kind": "text", "text": "两种折法[[x/101|纸船漂出港口]]，差在底。" },
+      { "kind": "heading", "text": "怎么折" },
+      {
+        "kind": "list",
+        "ordered": true,
+        "items": [
+          {
+            "text": "对折两回[[n0000000301]]",
+            "figures": [
+              { "key": "x/101", "n": 1, "text": "折到一半", "film": false, "src": "himind://files/item/7/1.webp?v=0123abcd", "width": 1200, "height": 800 }
+            ]
+          },
+          { "text": "把底撑开" }
+        ]
+      },
+      { "kind": "table", "head": ["", "薄纸", "厚纸"], "rows": [["漂多久", "一刻钟", "没写到"]] },
+      {
+        "kind": "figures",
+        "figures": [
+          {
+            "key": "p5",
+            "text": "画出来的样子",
+            "film": true,
+            "src": "himind://files/prompt/5/1?v=0123abcd",
+            "poster": "himind://files/prompt/5/2.webp?v=0123abcd"
+          }
+        ]
+      }
+    ],
+    "sources": [
+      { "key": "n0000000301", "group": "knowledge", "kind": "topic", "title": "纸船怎么折", "note": "手工 › 折纸" },
+      { "key": "x/101", "group": "item", "kind": "item", "title": "纸船遇见纸鲸", "gone": true },
+      { "key": "p5", "group": "prompt", "kind": "prompt", "title": "纸船出港", "note": "视频提示词 · 编的模型", "id": 5 }
+    ]
+  },
+  "assistantReportWriting": {
+    "id": 5,
+    "title": "纸鲸有几种",
+    "asked": "纸鲸都有哪几种",
+    "state": "writing",
+    "checking": true,
+    "began_at": "2026-11-10T01:05:00Z",
+    "blocks": [],
+    "sources": []
   },
   "assistantPast": {
     "talks": [{ "id": 3, "said": "纸船怎么折才不沉", "at": "2026-11-09T06:00:00Z" }]

@@ -7,9 +7,10 @@ extension AIClient {
     /// 又来了一截字
     typealias Heard = @Sendable (String) -> Void
 
-    /// 问一句，来一截叫一回 heard，回整段话。只要一直有字来就等着；断在半路回原因（已经来的 heard 都听到了）
+    /// 问一句，来一截叫一回 heard，回整段话。只要一直有字来就等着；断在半路回原因（已经来的 heard 都听到了）。
+    /// long 是长活：想好几分钟才开口的也等
     func stream(url: String, model: String, key: String?, messages: [Message], effort: AIModelAPI.Effort? = nil,
-                heard: @escaping Heard) async -> Result<String, Failure> {
+                long: Bool = false, heard: @escaping Heard) async -> Result<String, Failure> {
         guard let endpoint = Self.endpoint(url) else { return .failure(Self.badAddress) }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
@@ -17,12 +18,13 @@ extension AIClient {
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         for (name, value) in Self.bearer(key) { request.setValue(value, forHTTPHeaderField: name) }
         request.httpBody = try? Self.body(model: model, messages: messages, effort: effort, host: endpoint.host, stream: true).encoded()
-        switch await listen(request, patience: Self.slow(effort) ? .long : .flowing, heard) {
+        switch await listen(request, patience: long || Self.slow(effort) ? .long : .flowing, heard) {
         case .whole(let text): return .success(text)
         case .failed(let failure): return .failure(Self.refusedEffort(failure, effort))
         case .refused: break
         }
-        let whole = await chat(url: url, model: model, key: key, messages: messages, effort: effort)
+        let whole = long ? await ask(url: url, model: model, key: key, messages: messages, long: true, effort: effort).map(\.text)
+            : await chat(url: url, model: model, key: key, messages: messages, effort: effort)
         if case .success(let text) = whole { heard(text) }
         return whole
     }

@@ -84,6 +84,7 @@ final class CoreDatabase {
     var translateJobs: TranslateJobs { TranslateJobs(database: database) }
     /// 和助手说过的话（docs/adr/0029）
     var assistant: AssistantRecords { AssistantRecords(database: database) }
+    var reports: ReportRecords { ReportRecords(database: database) }
     /// 用途标签表和待确认的建议
     var tags: TagRecords { TagRecords(database: database) }
     var projectHome: ProjectHomeRecords { ProjectHomeRecords(database: database) }

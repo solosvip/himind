@@ -193,6 +193,11 @@ extension Library {
         return .whole(try semanticIndex.matrix(dimensions: wanted))
     }
 
+    /// 这条收藏切好的几段字和向量，图片、视频画面的不算
+    func semanticPassages(of item: Int64) throws -> [SemanticIndex.Stored] {
+        try semanticIndex.passages(of: item).filter { !$0.text.hasPrefix(Self.mediaMark) }
+    }
+
     /// 搜到的那一段：字、是不是评论
     func semanticPassage(item: Int64, seq: Int64) throws -> Contents.Passage? {
         try semanticIndex.passage(item: item, seq: seq)

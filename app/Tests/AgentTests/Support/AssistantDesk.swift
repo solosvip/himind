@@ -12,6 +12,7 @@ struct AssistantDesk {
         let name: String, talks: Bool
         private let lock = NSLock()
         private var questions: [[AIClient.Message]] = [], sessions: [Talk] = [], held = false
+        private var partly: @Sendable (String) -> String? = { _ in nil }
         private var replying: @Sendable (String) -> Result<String, AIClient.Failure> = { .success("答：" + AssistantDesk.said(in: $0)) }
 
         init(_ name: String, talks: Bool = false) { (self.name, self.talks) = (name, talks) }
@@ -29,6 +30,12 @@ struct AssistantDesk {
         func plays(_ lines: String...) {
             let left = Mutex(lines[...])
             answer = { _ in .success(left.withLock { $0.count > 1 ? $0.removeFirst() : $0.first ?? "" }) }
+        }
+
+        /// 这一问写到哪儿就停住，等人来停；nil 是照平常答完
+        var writes: @Sendable (String) -> String? {
+            get { lock.withLock { partly } }
+            set { lock.withLock { partly = newValue } }
         }
 
         /// 写了头两个字就停住，等检查放开
@@ -52,6 +59,11 @@ struct AssistantDesk {
         }
 
         fileprivate func reply(_ said: String, _ heard: AIClient.Heard) async -> Result<String, AIClient.Failure> {
+            if let part = writes(said) {
+                heard(part)
+                while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+                return .failure(.init(message: "已取消"))
+            }
             let result = answer(said)
             if holding, case .success(let text) = result { heard(String(text.prefix(2))) }
             while holding, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }

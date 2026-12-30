@@ -84,22 +84,25 @@ struct ReaderTools: Sendable {
         guard let id = asked["id"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else {
             throw Rejection.badRequest("id 要写 search 列出来的编号")
         }
-        let text: String
-        if id.contains("/") {
-            text = try await library.itemForReader(id)
-        } else if id.hasPrefix("n") {
-            text = ReaderPages.topic(try await gate(after: finder.topic(id), ReaderGate.topic), timeZone: library.timeZone)
-        } else if id.hasPrefix("e") {
+        return try Self.part(of: try await text(of: id), from: Int(asked["from"].int ?? 0))
+    }
+
+    /// 这个编号的整页，不切：助手写报告也从这里拿
+    func text(of id: String) async throws -> String {
+        if id.contains("/") { return try await library.itemForReader(id) }
+        if id.hasPrefix("n") {
+            return ReaderPages.topic(try await gate(after: finder.topic(id), ReaderGate.topic), timeZone: library.timeZone)
+        }
+        if id.hasPrefix("e") {
             let whole = try await library.knowledgeEntry(id), review = try await library.withKnowledge { try $0.review(entry: id) }
             let gate = try await gate()
-            text = ReaderPages.entry(try gate.entry(whole), review.map(gate.review), timeZone: library.timeZone)
-        } else if id.hasPrefix("p"), let number = Int64(id.dropFirst()) {
-            let one = try await library.promptForReader(number)
-            text = ReaderPages.prompt(one.hit, item: one.item, steps: one.steps, timeZone: library.timeZone)
-        } else {
-            throw Rejection.badRequest("不认识这个编号，要照 search 列出来的写")
+            return ReaderPages.entry(try gate.entry(whole), review.map(gate.review), timeZone: library.timeZone)
         }
-        return try Self.part(of: text, from: Int(asked["from"].int ?? 0))
+        if id.hasPrefix("p"), let number = Int64(id.dropFirst()) {
+            let one = try await library.promptForReader(number)
+            return ReaderPages.prompt(one.hit, item: one.item, steps: one.steps, timeZone: library.timeZone)
+        }
+        throw Rejection.badRequest("不认识这个编号，要照 search 列出来的写")
     }
 
     /// 从第几个字起给一段；没给完的在末尾写明接着读要写几

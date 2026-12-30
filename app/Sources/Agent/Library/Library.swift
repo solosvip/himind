@@ -20,6 +20,8 @@ actor Library {
         case styles = "排版样式"
         /// 从收藏里圈出来的提示词，一条一个文件夹（提示词第 01 张）：头一条存下时才建
         case prompts = "提示词"
+        /// 助手写的报告另存的 MD，一份一个文件（助手第 06 张）：头一份写好时才建
+        case reports = "报告"
 
         /// 能重新下载或重建的，设成时间机器不备份
         var rebuildable: Bool { [.models, .runtimes, .cache].contains(self) }
@@ -101,7 +103,7 @@ actor Library {
 
     /// 没有就建好；now、timeZone 给检查固定时间和时区用
     init(root: URL, now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current, sources: [Source] = Source.all) throws {
-        for area in Area.allCases where area != .prompts {
+        for area in Area.allCases where ![.prompts, .reports].contains(area) {
             var folder = root.appending(path: area.rawValue, directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             if area.rebuildable {

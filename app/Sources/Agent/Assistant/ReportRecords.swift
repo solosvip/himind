@@ -1,0 +1,105 @@
+import Foundation
+import Shared
+
+/// 写过的报告（核心库的 assistant_reports，助手第 06 张）：正文是 ReportText 写回去的那份，每句凭哪一条、哪句原话的记号都在里面。
+struct ReportRecords {
+    typealias State = ReportAPI.State
+
+    struct Row: Sendable, Equatable {
+        let id: Int64
+        /// 为聊天里哪一句写的；那段聊天没有了是 nil
+        let line: Int64?
+        let title: String, asked: String
+        var state: State
+        var body: String
+        let sources: [Source]
+        /// 另存的那份 MD 在「报告」文件夹里叫什么；没存、删了的是 nil
+        var file: String?
+        let beganAt: Date
+        var problem: String?
+        var trashed = false
+    }
+
+    /// 交给模型写的一条，照那时候的样子记着：后来收藏删了，照它说这是哪一条
+    struct Source: Codable, Equatable, Sendable {
+        /// 原文里的一张图、一段视频；url 是下载地址，换了文件名也认得，cover 是视频的封面
+        struct Medium: Codable, Equatable, Sendable {
+            var kind: Knowledge.Media.Kind
+            var n: Int
+            var url: String
+            var cover: String?
+        }
+
+        var key: String
+        var kind: AssistantAPI.Ref.Kind
+        var title: String
+        var author: String?
+        var source: String?
+        /// 收藏在原网站的地址
+        var url: String?
+        var media: [Medium]?
+
+        var group: ReportAPI.Source.Group {
+            switch kind {
+            case .topic, .entry, .report: .knowledge
+            case .item: source == Agent.Source.github.id ? .github : .item
+            case .prompt: .prompt
+            }
+        }
+    }
+
+    let database: SQLite
+
+    /// 开始写一份。还记着「正在写」的是上回写到一半 himind 关了的；一个字都没写出来的、删了够久的，趁这时候清掉
+    func begin(_ title: String, asked: String, line: Int64, model: String, _ sources: [Source], at time: Date) throws -> Int64 {
+        try database.execute("UPDATE assistant_reports SET state = 'stopped', ended_at = ? WHERE state = 'writing'", [Self.stamp(time)])
+        try database.execute("DELETE FROM assistant_reports WHERE body = '' OR trashed_at < ?",
+                             [Self.stamp(time.addingTimeInterval(-Double(ReportAPI.keptDays) * 86_400))])
+        try database.execute("""
+            INSERT INTO assistant_reports (line_id, title, asked, state, sources, model, began_at) VALUES (?, ?, ?, 'writing', ?, ?, ?)
+            """, [.integer(line), .text(title), .text(asked), try KnowledgeStore.json(sources), .text(model), Self.stamp(time)])
+        return try database.rows("SELECT last_insert_rowid()")[0][0].integer ?? 0
+    }
+
+    func end(_ id: Int64, _ state: State, body: String, problem: String?, at time: Date) throws {
+        try database.execute("UPDATE assistant_reports SET state = ?, body = ?, problem = ?, ended_at = ? WHERE id = ?",
+                             [.text(state.rawValue), .text(body), .optional(problem), Self.stamp(time), .integer(id)])
+    }
+
+    func setFile(_ file: String?, of id: Int64) throws {
+        try database.execute("UPDATE assistant_reports SET file = ? WHERE id = ?", [.optional(file), .integer(id)])
+    }
+
+    func setTrashed(_ time: Date?, _ id: Int64) throws {
+        try database.execute("UPDATE assistant_reports SET trashed_at = ? WHERE id = ?", [.optional(time.map(CoreDatabase.timestamp)), .integer(id)])
+    }
+
+    /// 删了的也回，看 trashed
+    func row(_ id: Int64) throws -> Row? { try rows("id = ?", [.integer(id)]).first }
+
+    /// 列出来的：新的在前。一个字都没写出来的不列，正在写的列
+    func list() throws -> [ReportAPI.Summary] {
+        try rows("trashed_at IS NULL AND (body != '' OR state = 'writing') ORDER BY id DESC", []).map {
+            .init(id: $0.id, title: $0.title, state: $0.state, beganAt: $0.beganAt)
+        }
+    }
+
+    /// 这几份现在叫什么；删了的不在里面
+    func titles(_ ids: [Int64]) throws -> [Int64: String] {
+        try ids.reduce(into: [:]) { found, id in
+            found[id] = try database.rows("SELECT title FROM assistant_reports WHERE id = ? AND trashed_at IS NULL", [.integer(id)]).first?[0].text
+        }
+    }
+
+    private func rows(_ which: String, _ values: [SQLite.Value]) throws -> [Row] {
+        let columns = "id, line_id, title, asked, state, body, sources, file, began_at, problem, trashed_at IS NOT NULL"
+        return try database.rows("SELECT \(columns) FROM assistant_reports WHERE \(which)", values).compactMap { row in
+            guard let id = row[0].integer, let state = row[4].text.flatMap(State.init) else { return nil }
+            return Row(id: id, line: row[1].integer, title: row[2].text ?? "", asked: row[3].text ?? "", state: state, body: row[5].text ?? "",
+                       sources: KnowledgeStore.read([Source].self, row[6]) ?? [], file: row[7].text,
+                       beganAt: row[8].text.flatMap(CoreDatabase.date) ?? .distantPast, problem: row[9].text, trashed: row[10].integer == 1)
+        }
+    }
+
+    private static func stamp(_ time: Date) -> SQLite.Value { .text(CoreDatabase.timestamp(time)) }
+}

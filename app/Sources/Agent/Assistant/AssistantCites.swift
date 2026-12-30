@@ -28,7 +28,13 @@ enum AssistantCites {
     }
 
     /// 每个记号照 change 换一个，回 nil 的去掉
-    static func rewritten(_ text: String, _ change: (Cite) -> Cite?) -> String {
+    static func rewritten(_ text: String, _ change: (Cite) -> Cite?) -> String { replaced(text) { change($0)?.mark ?? "" } }
+
+    /// 去掉记号，只剩话
+    static func bare(_ text: String) -> String { replaced(text) { _ in "" } }
+
+    /// 每个记号换成别的字
+    static func replaced(_ text: String, _ change: (Cite) -> String) -> String {
         guard text.contains("[["), let regex = try? NSRegularExpression(pattern: pattern, options: .dotMatchesLineSeparators) else { return text }
         var out = "", at = text.startIndex
         for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
@@ -36,7 +42,7 @@ enum AssistantCites {
             let quote = Range(match.range(at: 2), in: text).map { text[$0].trimmingCharacters(in: .whitespacesAndNewlines) }
             out += text[at..<whole.lowerBound]
             let cite = Cite(key: text[key].trimmingCharacters(in: .whitespaces), quote: quote?.isEmpty == false ? quote : nil)
-            out += change(cite)?.mark ?? ""
+            out += change(cite)
             at = whole.upperBound
         }
         return out + text[at...]
