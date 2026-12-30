@@ -71,7 +71,11 @@ extension Library {
         """
 
     /// 全部拆解方向（带正文和版本）、词表
-    func knowledgeDirections() throws -> Knowledge.Directions { try knowledge.directionList() }
+    func knowledgeDirections() throws -> Knowledge.Directions {
+        var list = try knowledge.directionList()
+        if try studySince() != nil { list.studies = true }
+        return list
+    }
 
     /// ready 写了现在几点：没归成、先放着的不在里面
     func knowledgePending(limit: Int, ready now: Date? = nil) throws -> [Knowledge.Pending] {

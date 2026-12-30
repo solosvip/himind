@@ -117,7 +117,8 @@ extension KnowledgeEditing {
         let old = try turn.place(of: node.id),
             last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_nodes WHERE parent = ?", [.text(above.id)])[0][0]
         try turn.update(.nodes, node.id, ["parent": .text(above.id), "kind": .text(kind.rawValue), "position": last, "mine": placed(node.row)])
-        if kind == .topic { try turn.did(node.id, .move, "从「\(old.joined(separator: " › "))」移动到「\(turn.place(of: node.id).joined(separator: " › "))」") }
+        let from = old.isEmpty ? "" : "从「\(old.joined(separator: " › "))」"
+        if kind == .topic { try turn.did(node.id, .move, from + "移动到「\(turn.place(of: node.id).joined(separator: " › "))」") }
     }
 
     // MARK: - 并、分
@@ -129,8 +130,9 @@ extension KnowledgeEditing {
         guard !ids.isEmpty else { throw Rejection(status: 400, message: "没说把哪几个主题并进来") }
         for from in ids where try turn.home(of: from)?.id == from {
             let name = try turn.name(of: from)
+            try turn.rehang(from, onto: into)
             // 拿掉了的几面也搬过去：以后退回那一回，才有地方放
-            for found in try database.rows("SELECT id, gone_at FROM kb_nodes WHERE parent = ? ORDER BY position, id", [.text(from)]) {
+            for found in try database.rows("SELECT id, gone_at FROM kb_nodes WHERE parent = ? AND kind = 'facet' ORDER BY position, id", [.text(from)]) {
                 guard let id = found[0].text, let row = try turn.row(.nodes, id) else { continue }
                 if found[1] == .null { try carry(id, row, to: into) } else { try turn.update(.nodes, id, ["parent": .text(into)]) }
             }
@@ -154,7 +156,8 @@ extension KnowledgeEditing {
             throw Rejection(status: 400, message: facets.isEmpty ? "没说把哪几面分出去" : "一次只能拆分同一个主题里的内容")
         }
         let beside = try turn.row(.nodes, from)?["parent"]?.text
-        let above = try turn.node(change.to ?? beside, [.trunk, .branch, .twig], "要放的地方").id
+        // 原来那个还没上树的，分出来的也先不上
+        let above = try change.to == nil && beside == nil ? nil : turn.node(change.to ?? beside, [.trunk, .branch, .twig, .topic], "要放的地方").id
         guard try turn.child(of: above, .topic, named: name) == nil else { throw Rejection(status: 409, message: "这里已有主题「\(name)」，可以直接移动过去") }
         let id = try turn.grow(.topic, under: above, name: name)
         for facet in facets { try carry(facet.id, facet.row, to: id) }
@@ -250,6 +253,8 @@ extension KnowledgeEditing {
             return
         }
         for facet in try turn.children(of: node.id, .facet) { try drop(facet: facet.id) }
+        // 挂在它下面的几个主题，交给上一层
+        for page in try turn.children(of: node.id, .topic) { try turn.hang(page.id, under: node.row["parent"]?.text) }
         for found in try database.rows("SELECT id FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL", [.text(node.id)]) {
             if let paragraph = found[0].text { try turn.update(.paragraphs, paragraph, ["gone_at": .text(turn.stamp)]) }
         }

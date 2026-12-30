@@ -333,7 +333,9 @@ final class KnowledgeEditing {
             guard Set(ids).isSubset(of: all) else { throw Rejection(status: 409, message: "内容刚有变动，请重新排序") }
             for (index, id) in (ids + all.filter { !ids.contains($0) }).enumerated() { try turn.update(.directions, id, ["position": .integer(Int64(index))]) }
         case .node?, .facet?:
-            let parent = try turn.node(first, Set(Level.allCases), "这一处").row["parent"]?.text, all = try turn.children(of: parent)
+            let one = try turn.node(first, Set(Level.allCases), "这一处"), parent = one.row["parent"]?.text
+            // 没上树的主题也没有上一层，不和几根主干一起排
+            let all = try turn.children(of: parent, parent == nil ? one.kind : nil)
             guard Set(ids).isSubset(of: all.map(\.id)) else { throw Rejection(status: 409, message: "内容刚有变动，请重新排序") }
             for (index, id) in (ids + all.map(\.id).filter { !ids.contains($0) }).enumerated() {
                 try turn.update(.nodes, id, ["position": .integer(Int64(index))])

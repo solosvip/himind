@@ -38,6 +38,8 @@ describe('最近更新', () => {
     expect(broughtBy({ ...checked, entry: { id: 'e', title: '条目题' } }, undefined)).toBe('AI 归入');
     expect(broughtBy({ ...checked, item: { author: '陈默' } as unknown as Update['item'] }, 'X')).toBe('陈默');
     expect(broughtBy({ ...checked, by: 'user' }, undefined)).toBe('我改的');
+    // himind 自己读一份拖进来的文件写的：没有条目、没有作者，写是哪一栏的
+    expect(broughtBy({ ...checked, item: { author: '' } as unknown as Update['item'] }, '文件')).toBe('文件');
   });
 
   it('只有新建出来的主题能挪，撤回过的不能', () => {

@@ -1,10 +1,10 @@
 import Foundation
 
-// 没归进知识树的条目、没写成正文的主题（核心库 kb_stuck，知识库第 05 张）：先放着，不拦着别的，到时候自己再来一回。
+// 没归进知识树的条目、没写成正文的主题、没读成的收藏（核心库 kb_stuck，知识库第 05、15 张）：先放着，不拦着别的，到时候自己再来一回。
 // 记着没成时它是什么样（那一行的 updated_at）：后来又变过的等于没记，照新的样子重新来。
 struct SettleStuck {
     struct Row: Equatable, Sendable {
-        /// 条目 e…、主题 n…
+        /// 条目 e…、主题 n…、收藏 i…（item 加它在资料库里的编号）
         var what: String
         /// 没成时那一行是什么时候改的
         var seen: String
@@ -15,13 +15,18 @@ struct SettleStuck {
         var why: String
     }
 
+    static let item = "i"
+
     private let database: SQLite
 
     init(_ database: SQLite) { self.database = database }
 
     /// 一行（条目、主题；row 是它在那句 SQL 里的叫法）眼下先放着。带一个参数：现在几点
-    static func held(_ row: String) -> String {
-        "EXISTS (SELECT 1 FROM kb_stuck h WHERE h.what = \(row).id AND h.seen = \(row).updated_at AND (h.again_at IS NULL OR h.again_at > ?))"
+    static func held(_ row: String) -> String { held("\(row).id", "\(row).updated_at", "?") }
+
+    /// what 是它在这里叫什么，seen 是它什么时候改的
+    static func held(_ what: String, _ seen: String, _ now: String) -> String {
+        "EXISTS (SELECT 1 FROM kb_stuck h WHERE h.what = \(what) AND h.seen = \(seen) AND (h.again_at IS NULL OR h.again_at > \(now)))"
     }
 
     func row(_ what: String) throws -> Row? {
@@ -59,6 +64,7 @@ struct SettleStuck {
         try database.execute("""
             DELETE FROM kb_stuck WHERE NOT EXISTS (SELECT 1 FROM kb_entries WHERE id = what AND updated_at = seen)
               AND NOT EXISTS (SELECT 1 FROM kb_nodes WHERE id = what AND updated_at = seen)
+              AND NOT (what LIKE '\(Self.item)%' AND EXISTS (SELECT 1 FROM items WHERE id = CAST(substr(what, 2) AS INTEGER) AND updated_at = seen))
             """)
     }
 }

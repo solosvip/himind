@@ -80,16 +80,7 @@ struct KnowledgeSplitCheck {
 
     private static let missing = "原文中没有这句话"
 
-    /// 原文里的那一句（空白、标点照原文的）；AI 在外面多包了一对引号的，去掉再找
-    private func kept(_ quote: String) -> KeptQuote? {
-        let quote = quote.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !quote.isEmpty else { return nil }
-        var place = finder.exact(quote)
-        if place == nil, quote.count > 2, let pair = ["「」", "“”", "\"\"", "『』", "‘’"].first(where: { quote.first == $0.first && quote.last == $0.last }) {
-            place = finder.exact(String(quote.dropFirst().dropLast()).trimmingCharacters(in: CharacterSet(charactersIn: pair)))
-        }
-        return place.map { KeptQuote(text: $0.text, before: $0.before, after: $0.after) }
-    }
+    private func kept(_ quote: String) -> KeptQuote? { finder.kept(quote) }
 
     /// 只留字的样子，拿来比两句话像不像
     static func squeezed(_ text: String) -> String {

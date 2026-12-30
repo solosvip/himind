@@ -41,7 +41,7 @@ actor ExtractDesk {
     /// wait：快速决策还没想好时等它一会儿
     func plan(_ keys: [String], wait: Bool) async throws -> Knowledge.ExtractPlan {
         let items = try await items(keys)
-        let directions = try await library.knowledgeDirections().directions.filter(\.on)
+        let directions = try await library.knowledgeDirections().offered
         let pick = await picker.pick(items, directions, wait: wait)
         var plan = Knowledge.ExtractPlan(checked: pick.answer?.checked ?? directions.filter(\.preset).map(\.id), why: pick.answer?.why,
                                          thinking: pick.thinking ? true : nil, cannot: await noModel())
@@ -97,7 +97,7 @@ actor ExtractDesk {
         }
         let ahead = Dictionary(uniqueKeysWithValues: try await library.openExtracts().enumerated().map { ($1.id, $0) })
         let stopped = try await library.extractStopped()
-        let settled = try await library.settleProgress(found), settles = settler == nil ? false : try await library.settles()
+        let settled = try await library.settleProgress(found), settles = settler == nil ? false : try await library.settlesEntries()
         let settling = await settler?.status ?? .init(), settleStopped = try await library.settleStopped()
         var jobs: [Knowledge.ExtractJob] = []
         for job in found {

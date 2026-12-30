@@ -57,9 +57,10 @@ extension KnowledgeStore {
     /// 动过树的一回一回，新的在前
     func recent(offset: Int, limit: Int) throws -> Knowledge.Recent {
         let total = try database.rows("SELECT COUNT(*) FROM kb_turns WHERE kind = 'tree'")[0][0].integer ?? 0
-        let turns = try database.rows("SELECT seq, id, at, hand, entry, undone_at FROM kb_turns WHERE kind = 'tree' ORDER BY seq DESC LIMIT ? OFFSET ?",
-                                      [.integer(Int64(limit)), .integer(Int64(offset))])
-        let entries = try titles(turns.compactMap { $0[4].text }), items = try items(entries.values.map(\.item))
+        let turns = try database.rows("""
+            SELECT seq, id, at, hand, entry, undone_at, item FROM kb_turns WHERE kind = 'tree' ORDER BY seq DESC LIMIT ? OFFSET ?
+            """, [.integer(Int64(limit)), .integer(Int64(offset))])
+        let entries = try titles(turns.compactMap { $0[4].text }), items = try items(entries.values.map(\.item) + turns.compactMap { $0[6].integer })
         return .init(total: Int(total), offset: offset, rows: try turns.map { row in
             let entry = row[4].text.flatMap { id in entries[id].map { (id: id, title: $0.title, item: $0.item) } }
             let did = try database.rows("SELECT topic, what, text FROM kb_did WHERE turn = ? ORDER BY n", [row[0]])
@@ -71,7 +72,8 @@ extension KnowledgeStore {
                 return .init(what: what, topic: place, text: step[2].text ?? "")
             }
             let hand: Knowledge.Hand = row[3].text == Knowledge.Hand.user.rawValue ? .user : .ai
-            return .init(id: row[1].text ?? "", at: Self.date(row[2]), by: hand, kind: hand == .ai ? .settle : .edit, item: entry.flatMap { items[$0.item] },
+            return .init(id: row[1].text ?? "", at: Self.date(row[2]), by: hand, kind: hand == .ai ? .settle : .edit,
+                         item: (entry?.item ?? row[6].integer).flatMap { items[$0] },
                          entry: entry.map { .init(id: $0.id, title: $0.title) }, canUndo: row[5] == .null, undoneAt: row[5] == .null ? nil : Self.date(row[5]),
                              did: did)
         })

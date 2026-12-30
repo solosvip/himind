@@ -148,5 +148,27 @@ extension CoreDatabase {
         CREATE INDEX assistant_rounds_by_line ON assistant_rounds(line_id);
         CREATE INDEX assistant_rounds_by_talk ON assistant_rounds(talk_id);
         """,
+        // 知识库第 15 张：每存一条，自己读一遍，写进知识树（Library+Study）。
+        // - kb_turns.item：这一回是读哪条收藏来的（归条目的那几回照旧写 entry）
+        // - kb_nodes：wants 是 AI 说它归在哪下面（别的页的号，或者大类几个字），够三条了照它上树；maybe 是可能和哪一页是同一样（别的页的号）
+        // - kb_studied：读过的收藏，一条一行。seen 是读的那一刻收藏是什么时候改的（items.updated_at），unheard 是那时候几段视频还没有文字：
+        //   后来有了，再读一遍；outcome 是 read 写了、nothing 读了没有要记的、skipped 没有字可读，没问 AI；turn 是写进树的那一回；
+        //   report 是丢了哪几条、问了几回花了多少（JSON，Library.StudyReport）
+        """
+        ALTER TABLE kb_turns ADD COLUMN item INTEGER REFERENCES kb_items(id);
+        CREATE INDEX kb_turns_by_item ON kb_turns(item) WHERE item IS NOT NULL;
+        ALTER TABLE kb_nodes ADD COLUMN wants TEXT;
+        ALTER TABLE kb_nodes ADD COLUMN maybe TEXT;
+        CREATE INDEX kb_nodes_by_wants ON kb_nodes(wants) WHERE wants IS NOT NULL;
+        CREATE TABLE kb_studied (
+          item INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+          seen TEXT NOT NULL,
+          unheard INTEGER NOT NULL DEFAULT 0,
+          outcome TEXT NOT NULL CHECK (outcome IN ('read', 'nothing', 'skipped')),
+          turn TEXT,
+          at TEXT NOT NULL,
+          report TEXT
+        );
+        """,
     ]
 }

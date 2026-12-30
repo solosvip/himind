@@ -39,6 +39,8 @@ public enum KnowledgeAPI {
     public static let extractHeard = "/v1/knowledge/extract/heard"
     /// 试跑：POST 开始、GET 看拆成什么样，什么都不存
     public static let extractTry = "/v1/knowledge/extract/try"
+    /// 每存一条自己读一遍，开没开：GET、POST {"on": true}（知识库第 15 张）。只有本机程序叫得到，外框不转
+    public static let study = "/v1/knowledge/study"
     public static let extracts: Set<String> = [extract, extractPlan, extractCancel, extractRetry, extractHeard, extractTry]
 
     public static let paths: Set<String> = [directions, tree, branch, topics, topic, entries, entry, item, original, waiting, recent, change, find]

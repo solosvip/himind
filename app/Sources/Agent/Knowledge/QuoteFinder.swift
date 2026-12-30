@@ -25,6 +25,17 @@ struct QuoteFinder {
     /// 收的时候：找得到就回原文里的那一句（空白、标点照原文的）
     func exact(_ quote: String) -> Place? { span(quote).map { place($0.lowerBound, $0.upperBound) } }
 
+    /// AI 交来的一句原话，要存的那份：原文里的那一句（空白、标点照原文的）；在外面多包了一对引号的，去掉再找
+    func kept(_ quote: String) -> KeptQuote? {
+        let quote = quote.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !quote.isEmpty else { return nil }
+        var place = exact(quote)
+        if place == nil, quote.count > 2, let pair = ["「」", "“”", "\"\"", "『』", "‘’"].first(where: { quote.first == $0.first && quote.last == $0.last }) {
+            place = exact(String(quote.dropFirst().dropLast()).trimmingCharacters(in: CharacterSet(charactersIn: pair)))
+        }
+        return place.map { KeptQuote(text: $0.text, before: $0.before, after: $0.after) }
+    }
+
     /// 这一句在原文第几个字到第几个字（照 unicodeScalars 数）
     func span(_ quote: String) -> Range<Int>? {
         let whole = Array(quote.unicodeScalars)

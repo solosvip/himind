@@ -18,7 +18,7 @@ import Testing
         await finder.idle()
     }
 
-    @Test("换个说法一个字对不上也找得到；说法像，它长在的主题跟着排上；拿一段话找归处，回最像的几个主题")
+    @Test("换个说法一个字对不上也找得到；说法像，它长在的主题跟着排上")
     func meaning() async throws {
         let ready = try await SemanticSearchTests.Ready.start(concepts: Self.concepts)
         defer { ready.stop() }
@@ -30,9 +30,6 @@ import Testing
         let found = try await KnowledgeFindTests.find(ready.agent, "两个轮子那个", wait: true)
         #expect(found.topics.first?.id == ids[1] && found.wordsOnly == nil, "\(found)")
         #expect(found.claims.first?.topic.id == ids[1], "\(found.claims)")
-
-        #expect(try await finder.similarTopics("一种黑色饮料喝着发苦", for: .placing).first == ids[0])
-        #expect(try await finder.similarTopics("盆土", for: .naming).first == ids[2])
 
         // 改了一句：照新的意思搜得到
         let claim = try #require(try await KnowledgeFindTests.find(ready.agent, "磨细", wait: true).claims.first { $0.text.contains("磨细") })

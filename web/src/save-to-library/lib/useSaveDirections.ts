@@ -12,12 +12,13 @@ export function useSaveDirections(shell: WindowShell, active: boolean): {
   again(): void;
 } {
   const { directions, again } = useDirections(shell, active);
-  const held = directions?.phase === 'ready' ? directions.value.directions : undefined;
+  const held = directions?.phase === 'ready' ? directions.value : undefined;
   const list = useMemo(
     () =>
-      held?.map((one) => ({
+      held?.directions.map((one) => ({
         ...{ id: one.id, name: labelOf(one), note: one.onTree ? GROWS : null, thing: thingOf(one) },
-        ...{ icon: directionIcon(one.icon), on: one.on, when: one.when },
+        // himind 自己读进知识树的，不用再挑这一个
+        ...{ icon: directionIcon(one.icon), on: one.on && !(held.studies && one.onTree), when: one.when },
       })),
     [held],
   );

@@ -5,12 +5,19 @@ enum KnowledgeCheck {
     private static let rules: [(what: String, sql: String)] = [
         ("上一层不在树上", """
             SELECT n.id FROM kb_nodes n LEFT JOIN kb_nodes u ON u.id = n.parent WHERE n.gone_at IS NULL
-              AND CASE n.kind WHEN 'trunk' THEN n.parent IS NOT NULL ELSE u.id IS NULL OR u.gone_at IS NOT NULL END
+              AND CASE WHEN n.kind = 'trunk' THEN n.parent IS NOT NULL WHEN n.kind = 'topic' AND n.parent IS NULL THEN 0
+                ELSE u.id IS NULL OR u.gone_at IS NOT NULL END
             """),
         ("放错了层", """
             SELECT n.id FROM kb_nodes n JOIN kb_nodes u ON u.id = n.parent WHERE n.gone_at IS NULL AND NOT CASE n.kind
-              WHEN 'branch' THEN u.kind = 'trunk' WHEN 'twig' THEN u.kind = 'branch' WHEN 'topic' THEN u.kind IN ('trunk', 'branch', 'twig')
+              WHEN 'branch' THEN u.kind = 'trunk' WHEN 'twig' THEN u.kind = 'branch' WHEN 'topic' THEN u.kind != 'facet'
               WHEN 'facet' THEN u.kind = 'topic' ELSE 0 END
+            """),
+        ("主题绕着圈挂", """
+            WITH RECURSIVE up(id, above, far) AS (
+              SELECT n.id, n.parent, 0 FROM kb_nodes n JOIN kb_nodes u ON u.id = n.parent AND u.kind = 'topic' WHERE n.gone_at IS NULL AND n.kind = 'topic'
+              UNION ALL SELECT up.id, n.parent, up.far + 1 FROM up JOIN kb_nodes n ON n.id = up.above WHERE n.parent IS NOT NULL AND up.far < 40
+            ) SELECT DISTINCT id FROM up WHERE far = 40
             """),
         ("说法没落在哪一面里", """
             SELECT c.id FROM kb_claims c WHERE c.gone_at IS NULL AND NOT EXISTS (SELECT 1 FROM kb_places WHERE claim = c.id AND gone_at IS NULL)

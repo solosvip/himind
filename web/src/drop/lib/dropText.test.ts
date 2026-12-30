@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AddSummary, LocalKind } from '../../bridge';
-import { addedText, joinNames, refusedText, veilNote } from './dropText';
+import { addedText, joinNames, keptBackText, refusedText, veilNote } from './dropText';
 
 const kind = (label: string, name: string): LocalKind => ({ source: label, label, name, extensions: [] });
 const file = (name: string, id = 1) => ({ id, source: 'video', name });
@@ -42,6 +42,18 @@ describe('收完说的话', () => {
     expect(addedText(summary({ existed: [file('a.mp4')] })).done).toBe('「a.mp4」此前已添加');
     expect(addedText(summary({ existed: [file('a.mp4'), file('b.mp4', 2)] })).done).toBe('这 2 个文件此前均已添加');
     expect(addedText(summary({ added: [file('a.mp4')], existed: [file('b.mp4', 2)] })).done).toBe('已添加 1 个文件，另有 1 个此前已添加');
+  });
+  it('开着自动读的：有新收的才说什么时候读进知识树', () => {
+    expect(addedText(summary({ added: [file('很长很长的名字.md')] }), true).done).toBe('已添加，10 分钟后读进知识树');
+    expect(addedText(summary({ added: [file('a.md'), file('b.md', 2)] }), true).done).toBe('已添加 2 个，10 分钟后读进知识树');
+    // 别的各说一句，不挤在同一行
+    const mixed = addedText(summary({ cancelled: true, added: [file('a.md')], existed: [file('b.md', 2)], hints: ['老的 .doc'] }), true);
+    expect([mixed.done, ...mixed.hints]).toEqual(['已添加，10 分钟后读进知识树', '「b.md」此前已添加', '其余文件已取消添加', '老的 .doc']);
+    expect(addedText(summary({ existed: [file('a.md')] }), true).done).toBe('「a.md」此前已添加');
+    expect(addedText(summary({ cancelled: true }), true).done).toBe('已取消添加');
+    expect(addedText(summary({ unsupported: ['x.zip'] }), true).done).toBeNull();
+    expect(keptBackText([file('a.md')])).toBe('「a.md」');
+    expect(keptBackText([file('a.md'), file('b.md', 2)])).toBe(' 2 个文件');
   });
   it('没成的写原因，取消了的说一声', () => {
     const failed = [{ name: 'c.mp4', reason: '磁盘空间不足' }];

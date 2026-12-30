@@ -8,8 +8,8 @@ extension KnowledgeStore {
         let spent = try KnowledgeSpending(database).total(since: day), items = try shape.savedDates().count
         guard spent.asks > 0 || items > 0 else { return nil }
         // 底下有主题的才算「分在几个主干下」
-        let trunks = try shape.children(of: nil).filter { try $0.kind == .trunk && !shape.topics(under: $0.id).isEmpty }
-        return .init(topics: try shape.all(.topic).count, trunks: trunks.count, entries: try entryCount(), items: items, waiting: try waitingCount(),
+        let trunks = try shape.trunks().map { try shape.topics(under: $0.id).count }.filter { $0 > 0 }
+        return .init(topics: trunks.reduce(0, +), trunks: trunks.count, entries: try entryCount(), items: items, waiting: try waitingCount(),
                      asks: spent.asks, recentAsks: spent.recent, sent: spent.sent, got: spent.got, cost: spent.cost.map { Double($0) / 1_000_000 })
     }
 

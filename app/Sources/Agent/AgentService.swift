@@ -220,7 +220,7 @@ struct AgentService: Sendable {
         // 拆出来的归进知识树、写成正文；查证时顺带看看用户别的收藏里有没有说同一件事的
         let search = SemanticSearch(library: library, setup: semantic, hold: eventsHold)
         let settler = Settler(library: library, models: ai, web: settleWeb ?? WebQuotes(network: network),
-                              near: { (try? await search.near($0, limit: 12)) ?? [] }, online: settleOnline, pace: settlePace)
+                              near: { (try? await search.near($0, limit: 12)) ?? [] }, finder: knowledgeFinder, online: settleOnline, pace: settlePace)
         // AI 给 GitHub 项目写中文介绍（GitHub这条线第 08 张）；换了模型、标签表以后全部重新整理（第 16 张）
         let introWriter = IntroWriter(library: library, models: ai, pace: introPace), reworker = Reworker(library: library, models: ai, pace: introPace)
         let promptMatcher = PromptMatcher(library: library, eyes: promptEyes ?? SemanticEyes(setup: semantic))
@@ -321,7 +321,7 @@ struct AgentService: Sendable {
                 if MarkAPI.paths.contains(request.path) { return await marks.handle(request) }
                 if CategoryAPI.paths.contains(request.path) { return await categories.handle(request) }
                 if request.path == KnowledgeAPI.find { return await knowledgeFind.handle(request) }
-                if KnowledgeAPI.paths.contains(request.path) { return await knowledge.handle(request) }
+                if KnowledgeAPI.paths.contains(request.path) || request.path == KnowledgeAPI.study { return await knowledge.handle(request) }
                 if KnowledgeAPI.extracts.contains(request.path) { return await extracts.handle(request) }
                 if TrashAPI.paths.contains(request.path) { return await trash.handle(request) }
                 if AuthorAPI.paths.contains(request.path) { return await authors.handle(request) }

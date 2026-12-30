@@ -7,6 +7,7 @@ import { createBatches } from './batches';
 import { announcement, batchSaid, justFinished, type Announcement } from './progress';
 import { openProgress } from './saveStore';
 import { unsee } from './seen';
+import { createStudied } from './studied';
 
 /** 上回看到的每一件什么状态 */
 const before = new Map<string, ExtractJob['state']>();
@@ -45,6 +46,11 @@ export function useAnnounceDone(shell: WindowShell, openTopic: (id: string) => v
     };
     const leave = jobs.subscribe(look);
     look();
-    return leave;
+    // himind 自己读了一条收藏、写进了知识树
+    const studied = createStudied(shell, (text, topic) => say({ text, topic, failed: false }));
+    return () => {
+      leave();
+      studied();
+    };
   }, [shell]);
 }

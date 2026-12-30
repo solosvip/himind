@@ -1,0 +1,219 @@
+import Foundation
+
+/// 核对 AI 读一份收藏交回来的那份（知识库第 15 张）。kept 是收得下的：不对的几样拿掉了，重名的在名字后面补了括号；
+/// troubles 是哪里不对，写给它看，让它再交一回；dropped 是拿掉了哪几条，两回都不对时记下来给人看。
+struct StudyCheck {
+    enum Round: Sendable {
+        /// 头一遍：读全文
+        case read
+        /// 再看一眼：只看旧的要不要动，全文没给它看，不要原话
+        case glance
+    }
+
+    /// 新开的一样，和已经有的一页重名
+    struct Clash {
+        var name: String
+        /// 库里的号；这次先前几问里开的、已经给它看过的，编的号在 code
+        var page: String?
+        var code: String?
+    }
+
+    private(set) var kept = StudyAnswer()
+    private(set) var troubles: [String] = []
+    private(set) var dropped: [String] = []
+    private(set) var clashes: [Clash] = []
+
+    private let draft: StudyDraft
+    private let finder: QuoteFinder
+    /// 库里的名字和别的叫法（PageNames.key）→ 哪几页
+    private let names: [String: [String]]
+    private let round: Round
+    /// 这一份里它自己编的号：新开的几样、新写的几条
+    private var things: Set<String> = []
+    private var fresh: Set<String> = []
+
+    init(_ answer: StudyAnswer, draft: StudyDraft, finder: QuoteFinder, names: [String: [String]], round: Round) {
+        (self.draft, self.finder, self.names, self.round) = (draft, finder, names, round)
+        if round == .read {
+            things = Set(answer.things.map(\.id).filter { !$0.isEmpty })
+            for one in answer.things { if let one = thing(one) { kept.things.append(one) } }
+            things = Set(kept.things.map(\.id))
+            name()
+            kept.aliases = answer.aliases.compactMap { more($0) }
+            kept.claims = answer.claims.compactMap { said($0) }
+            fresh = Set(kept.claims.map(\.id))
+        }
+        kept.joins = answer.joins.compactMap { join($0) }
+        kept.turned = answer.turned.compactMap { turned($0) }
+        var seen: Set<Int> = []
+        kept.turned.removeAll { one in draft.claim(one.id).map { !seen.insert($0).inserted } ?? true }
+    }
+
+    // MARK: - 东西
+
+    private mutating func thing(_ one: StudyAnswer.Thing) -> StudyAnswer.Thing? {
+        guard !one.id.isEmpty, !one.name.isEmpty else {
+            troubles.append("「东西」里有一样没写编号或者名字")
+            return nil
+        }
+        guard !kept.things.contains(where: { $0.id == one.id }) else {
+            troubles.append("「东西」里有两样都编成了 \(one.id)")
+            return nil
+        }
+        var one = one, seen = [PageNames.key(one.name)]
+        one.aliases = one.aliases.filter { name in
+            let key = PageNames.key(name)
+            guard !key.isEmpty, !seen.contains(key) else { return false }
+            seen.append(key)
+            return true
+        }
+        // 写着像个编号、其实没有这个编号的，当没写
+        if StudyDraft.bare(one.under).contains(/^(t|新)\d+$/), !isPage(one.under) || one.under == one.id { one.under = "" }
+        if !isPage(one.maybe) || one.maybe == one.id { one.maybe = "" }
+        return one
+    }
+
+    /// 名字、别的叫法和已经有的一页一样：退回去再认；还是这么写的，名字后面补上括号，别的叫法不要了
+    private mutating func name() {
+        var taken: [String: String] = [:]
+        for (at, page) in draft.pages.enumerated() where page.into == nil {
+            for name in [page.name] + page.aliases { taken[PageNames.key(name)] = StudyDraft.pageCode(at) }
+        }
+        var mine: Set<String> = []
+        for index in kept.things.indices {
+            let one = kept.things[index]
+            func clash(_ name: String) -> Clash? {
+                let key = PageNames.key(name)
+                if let code = taken[key] { return .init(name: name, code: code) }
+                return names[key]?.first.map { .init(name: name, page: $0) }
+            }
+            for name in one.aliases { if let found = clash(name) { clashes.append(found) } }
+            kept.things[index].aliases.removeAll { clash($0) != nil || mine.contains(PageNames.key($0)) }
+            if let found = clash(one.name) {
+                clashes.append(found)
+            } else if mine.contains(PageNames.key(one.name)) {
+                troubles.append("这次新开的两样都叫「\(one.name)」。是同一样就只开一样；不是，名字后面用括号写清是哪一个")
+            } else {
+                mine.formUnion(([one.name] + kept.things[index].aliases).map(PageNames.key))
+                continue
+            }
+            kept.things[index].name = bracketed(one) { taken[$0] == nil && names[$0] == nil && !mine.contains($0) }
+            mine.insert(PageNames.key(kept.things[index].name))
+        }
+    }
+
+    /// 名字后面用括号写清是哪一个：它归在谁下面，没有就取「是什么」开头几个字，都不行编个数
+    private func bracketed(_ one: StudyAnswer.Thing, _ free: (String) -> Bool) -> String {
+        let above = draft.page(one.under).map { draft.pages[$0].name } ?? kept.things.first { $0.id == one.under }?.name ?? one.under
+        let what = one.what.prefix { !"，。；：、,;:（(".contains($0) }
+        let tries = [above, String(what)].filter { !$0.isEmpty && $0 != one.name }.map { String($0.prefix(12)) } + (2...99).map(String.init)
+        return tries.lazy.map { "\(one.name)（\($0)）" }.first { free(PageNames.key($0)) } ?? one.name
+    }
+
+    private mutating func more(_ one: StudyAnswer.More) -> StudyAnswer.More? {
+        guard isPage(one.id) else {
+            troubles.append("「补别名」里的 \(one.id) 没有这个编号")
+            return nil
+        }
+        var one = one
+        let own = draft.page(one.id).flatMap { draft.pages[$0].id }
+        // 和别的一页重名的不添：添上了，以后提到它就分不出说的是哪一页
+        one.aliases.removeAll { name in
+            let key = PageNames.key(name)
+            return key.isEmpty || names[key]?.contains { $0 != own } == true || kept.things.contains { $0.id != one.id && PageNames.key($0.name) == key }
+        }
+        return one.aliases.isEmpty ? nil : one
+    }
+
+    private mutating func join(_ one: StudyAnswer.Join) -> StudyAnswer.Join? {
+        guard isPage(one.keep), isPage(one.gone) else {
+            troubles.append("「合并」里的 \(isPage(one.keep) ? one.gone : one.keep) 没有这个编号")
+            return nil
+        }
+        return one.keep == one.gone ? nil : one
+    }
+
+    private func isPage(_ code: String) -> Bool { things.contains(code) || draft.page(code) != nil }
+
+    // MARK: - 说法
+
+    private mutating func said(_ one: StudyAnswer.Said) -> StudyAnswer.Said? {
+        let what = one.id.isEmpty ? "说法「\(KnowledgeWording.head(of: one.text))」" : "说法 \(one.id) "
+        guard !one.text.isEmpty else {
+            troubles.append("\(what)没写内容")
+            return nil
+        }
+        if !one.whole, finder.kept(one.quote) == nil {
+            troubles.append("\(what)的原话在这份里找不到，要一字不差地抄这份里连着的一小段")
+            dropped.append(Self.lost(one.text, one.quote.isEmpty ? "没有原话" : "原话在原文中找不到"))
+            return nil
+        }
+        var one = one
+        for spot in one.spots where !isPage(spot.page) { troubles.append("\(what)放的页 \(spot.page) 没有这个编号") }
+        one.spots = one.spots.filter { isPage($0.page) }.map { tidy($0, basics: true) }
+        guard !one.spots.isEmpty else {
+            troubles.append("\(what)没写放在哪一页")
+            dropped.append(Self.lost(one.text, "没有写放在哪一页"))
+            return nil
+        }
+        (one.since, one.until) = (Self.day(one.since), Self.day(one.until))
+        return one
+    }
+
+    private static func lost(_ text: String, _ why: String) -> String { "「\(KnowledgeWording.head(of: text))」：\(why)" }
+
+    // MARK: - 动旧的
+
+    private mutating func turned(_ one: StudyAnswer.Turned) -> StudyAnswer.Turned? {
+        guard let at = draft.claim(one.id), draft.claims[at].isLive else {
+            troubles.append("「动旧的」里的 \(one.id) 不在给你的那几条里")
+            return nil
+        }
+        let hows = StudyAnswer.How.allCases.filter { round == .read || $0 != .same }
+        guard let how = one.how, hows.contains(how) else {
+            if one.how != .same { troubles.append("动 \(one.id) 的「怎样」只能是：\(hows.map(\.rawValue).joined(separator: "、"))") }
+            return nil
+        }
+        var one = one
+        one.id = StudyDraft.bare(one.id)
+        if !fresh.contains(one.by), draft.claim(one.by) == nil { one.by = "" }
+        if how == .changed, one.text.isEmpty {
+            troubles.append("\(one.id) 写了改成，没写改好以后的整句")
+            dropped.append(Self.lost(draft.claims[at].said.text, "要改，没有写改成什么"))
+            return nil
+        }
+        // 凭这次新写的哪一条改的，那一条的原话就是它的
+        if round == .read, how == .same || (how == .changed && one.by.isEmpty), finder.kept(one.quote) == nil {
+            troubles.append("动 \(one.id) 的原话在这份里找不到，要一字不差地抄这份里连着的一小段")
+            dropped.append(Self.lost(draft.claims[at].said.text, "\(how == .same ? "又说了一遍" : "要改")，原话在原文中找不到"))
+            return nil
+        }
+        one.from = Self.day(one.from)
+        one.spots = one.spots.filter { isPage($0.page) }.map { tidy($0, basics: false) }
+        return one
+    }
+
+    // MARK: - 小件
+
+    /// 页上写的几样：太长的不要（页上改写整句），不许用的节名换掉
+    private func tidy(_ spot: Spot, basics: Bool) -> Spot {
+        var spot = spot
+        if (KnowledgePage.sections + [KnowledgePage.old]).contains(spot.section) || SettleText.width(spot.section) > Self.longest.section { spot.section = "" }
+        if basics, spot.section.isEmpty { spot.section = StudyDraft.basics }
+        if SettleText.width(spot.label) > Self.longest.label { spot.label = "" }
+        if SettleText.width(spot.short) > Self.longest.short { spot.short = "" }
+        if SettleText.width(spot.event) > Self.longest.short { spot.event = "" }
+        return spot
+    }
+
+    private typealias Spot = StudyAnswer.Spot
+    /// 节名、小名字、短句最多几个字（SettleText.width：连着的英文、一个数算两个）
+    static let longest = (section: 12, label: 10, short: 40)
+
+    /// 2025、2025-07、2025-07-30；别的写法不要
+    static func day(_ text: String) -> String {
+        guard let found = text.wholeMatch(of: /(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/) else { return "" }
+        func fits(_ part: Substring?, _ range: ClosedRange<Int>) -> Bool { part.map { range.contains(Int($0) ?? 0) } ?? true }
+        return fits(found.output.2, 1...12) && fits(found.output.3, 1...31) ? text : ""
+    }
+}

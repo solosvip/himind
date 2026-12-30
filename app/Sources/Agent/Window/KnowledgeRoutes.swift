@@ -18,6 +18,13 @@ struct KnowledgeRoutes: Sendable {
         guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
         do {
             switch (request.method, request.path) {
+            case ("GET", KnowledgeAPI.study): return .json(.object(["on": .bool(try await library.studySince() != nil)]))
+            case ("POST", KnowledgeAPI.study):
+                guard case .bool(let on)? = try RequestBody.fields(request.body, known: ["on"])["on"] else {
+                    throw Rejection(status: 400, message: "要带上 on")
+                }
+                try await library.setStudies(on)
+                return .json(.object(["on": .bool(on)]))
             case ("GET", _): return try await read(request)
             case ("POST", KnowledgeAPI.change):
                 _ = try RequestBody.fields(request.body, known: Self.changeFields)

@@ -228,6 +228,7 @@ actor Library {
             queueIntro(id, source: capture.source)
             queueFiling([id])
             queueTranslation(id)
+            settleBell.ring()
         }
         try queueCaptions(item: id)
         return .accepted

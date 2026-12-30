@@ -15,6 +15,7 @@ extension KnowledgeStore {
         try database.execute("UPDATE kb_entries SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
         try database.execute("UPDATE kb_sources SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
         try database.execute("UPDATE kb_aliases SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
+        try database.execute("UPDATE kb_turns SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
         // 同一个方向两条都拆过的，留着并进去的那条自己的
         try database.execute("UPDATE OR IGNORE kb_splits SET item = ? WHERE item = ?", [.integer(to), .integer(from)])
         try database.execute("DELETE FROM kb_items WHERE id = ?", [.integer(from)])

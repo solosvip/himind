@@ -58,7 +58,12 @@ const direction = record({
 });
 export type Direction = Read<typeof direction>;
 /** words：词表，几个方向共用的几张单子 */
-export const directions = record({ directions: list(direction), words: list(record({ name: text, items: list(text) })) });
+export const directions = record({
+  directions: list(direction),
+  words: list(record({ name: text, items: list(text) })),
+  /** 开着「每存一条，自己读一遍」：说法直接从收藏读进知识树，长到知识树的那个方向存的时候不列 */
+  studies: withDefault(flag, false),
+});
 export type Directions = Read<typeof directions>;
 
 /** 只有一行字的短栏（用途、价格……） */

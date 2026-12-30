@@ -30,6 +30,8 @@ extension KnowledgeStore {
         var aliases: [String] = []
         var what: String?
         var claims: [PastClaim] = []
+        /// 每条在这一页的哪一节（说法的号 → 节名）
+        var shelf: [String: String] = [:]
         /// 装不下、没给的还有几条
         var left = 0
 
@@ -60,7 +62,8 @@ extension KnowledgeStore {
 
     /// 一页上还算数的几条，照页上的先后
     static let onPage = """
-        SELECT p.claim FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim AND \(live)
+        SELECT p.claim, COALESCE(json_extract(f.mine, '$.name'), f.name) FROM kb_nodes f
+          JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim AND \(live)
         WHERE f.parent = ? AND f.gone_at IS NULL ORDER BY f.position, p.position, p.rowid
         """
 
@@ -116,18 +119,22 @@ extension KnowledgeStore {
         let gate = try readerGate(), pages = pages.filter { !gate.hidden.contains($0) }
         let nodes = Dictionary(try rows(.nodes, "WHERE kind = 'topic' AND gone_at IS NULL AND id IN (\(Self.marks(pages.count)))", pages.map(SQLite.Value.text))
             .compactMap { row in row["id"].map { ($0, row) } }, uniquingKeysWith: { a, _ in a })
-        let aliases = Dictionary(grouping: try rows(.aliases, "WHERE gone_at IS NULL AND topic IN (\(Self.marks(pages.count))) ORDER BY rowid",
-                                                    pages.map(SQLite.Value.text))) { $0["topic"] ?? "" }
+        // 只有「不给其他 AI 看」的那条这么叫过它的，也不给
+        let aliases = Dictionary(grouping: try rows(.aliases, """
+            WHERE gone_at IS NULL AND topic IN (\(Self.marks(pages.count)))
+              AND NOT EXISTS (SELECT 1 FROM kb_items k WHERE k.id = kb_aliases.item AND k.withheld = 1) ORDER BY rowid
+            """, pages.map(SQLite.Value.text))) { $0["topic"] ?? "" }
         let rank = Dictionary(best.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-        var used = 0, whole: [(page: PastPage, claims: [PastClaim])] = []
+        var used = 0, shelves: [[String: String]] = [], whole: [(page: PastPage, claims: [PastClaim])] = []
         for id in pages {
             guard let node = nodes[id] else { continue }
             let page = PastPage(id: id, name: node["name"] ?? "", aliases: (aliases[id] ?? []).compactMap { $0["name"] },
                                 what: gate.topics.contains(id) ? nil : node["what"] ?? node["line"].flatMap { $0.isEmpty ? nil : $0 })
             guard used + page.head.count < room else { break }
             used += page.head.count
-            let on = try database.rows(Self.onPage, [.text(id)]).compactMap { $0[0].text }
-            whole.append((page, try past(on, gate, zone)))
+            let on = try database.rows(Self.onPage, [.text(id)]).compactMap { row in row[0].text.map { (claim: $0, section: row[1].text ?? "") } }
+            whole.append((page, try past(on.map(\.claim), gate, zone)))
+            shelves.append(Dictionary(on.map { ($0.claim, $0.section) }, uniquingKeysWith: { a, _ in a }))
         }
         // 先轮到最像的那几条，再一页一页往下装，新存的在前
         var kept: [Set<String>] = whole.map { _ in [] }
@@ -142,6 +149,7 @@ extension KnowledgeStore {
         return whole.indices.map { index in
             var page = whole[index].page
             page.claims = whole[index].claims.filter { kept[index].contains($0.id) }
+            page.shelf = shelves[index].filter { kept[index].contains($0.key) }
             page.left = whole[index].claims.count - page.claims.count
             return page
         }

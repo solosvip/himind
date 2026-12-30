@@ -66,7 +66,7 @@ actor KnowledgeFinder {
             thinking = true
         } else if usable {
             paused = await setup.makeRoom()
-            if let near = await byMeaning(q, instruction: Self.askInstruction, paragraphs: true, urgent: true) {
+            if let near = await byMeaning(q) {
                 (meaning, likeness) = (near.ids, Likeness(near.best))
             }
         }
@@ -89,32 +89,6 @@ actor KnowledgeFinder {
         found.near = likeness == .near && !written ? true : nil
         found.paused = paused.isEmpty ? nil : paused.joined(separator: "、")
         return found
-    }
-
-    // MARK: 一段话最像哪些主题（后台自己用，不走接口）
-
-    enum Purpose {
-        /// 一张新卡该归到哪：AI 先看这二十个
-        case placing
-        /// AI 想新开主题：拿它起的名称和那一句话再找一遍，确认真没有
-        case naming
-
-        var count: Int { self == .placing ? 20 : 5 }
-    }
-
-    /// 回主题的号，最像的在前
-    func similarTopics(_ text: String, for purpose: Purpose) async throws -> [String] {
-        guard !FindWords.plain(text).isEmpty else { return [] }
-        try await catchUp()
-        // 刚开的几个主题还没算向量：先补上，不然「拿新名字再找一遍」漏掉它们
-        await fill(most: 200)
-        var meaning: [KnowledgeIndex.Kind: [String]]?
-        if await setup.usable(), try await library.knowledgeHasVectors() {
-            let instruction = purpose == .placing ? Self.placeInstruction : Self.askInstruction
-            meaning = await byMeaning(text, instruction: instruction, paragraphs: purpose == .naming, urgent: false)?.ids
-        }
-        let words = try await byWords(text, .topic, singles: meaning == nil)
-        return Self.merged(Words(ids: words.ids), meaning?[.topic] ?? [], limit: purpose.count)
     }
 
     // MARK: 两路
@@ -149,12 +123,11 @@ actor KnowledgeFinder {
         var best: Float?
     }
 
-    /// 算不成（向量服务出错、起不来）只记日志、回 nil：按字找到的照样给。
-    /// urgent：用户在等（后台别的本地模型让路）；后台自己归类时不是
-    private func byMeaning(_ q: String, instruction: String, paragraphs: Bool, urgent: Bool) async -> Meant? {
+    /// 算不成（向量服务出错、起不来）只记日志、回 nil：按字找到的照样给。用户在等，后台别的本地模型让路
+    private func byMeaning(_ q: String) async -> Meant? {
         do {
-            let query = try await setup.vectors([q], instruction: instruction, urgent: urgent)
-            let matches = try await nearest(query, paragraphs: paragraphs, limit: Self.pool)[0]
+            let query = try await setup.vectors([q], instruction: Self.askInstruction, urgent: true)
+            let matches = try await nearest(query, paragraphs: true, limit: Self.pool)[0]
             let things = try await library.knowledgeThings(matches.map(\.item))
             var found: [KnowledgeIndex.Kind: [String]] = [:]
             var topics: Set<String> = []
