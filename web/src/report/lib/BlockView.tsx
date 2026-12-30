@@ -56,7 +56,15 @@ export const BlockView = memo(function BlockView({ block, sources, numberOf, lea
     case 'figures': return figures(block.figures);
     case 'list': {
       const List = block.ordered ? 'ol' : 'ul';
-      return <List className="rp-list">{block.items.map((item, at) => <li key={at}>{words(item.text)}{figures(item.figures)}</li>)}</List>;
+      return (
+        <List className="rp-list">
+          {block.items.map((item, at) => (
+            <li key={at} data-passage={writing ? undefined : ''} data-changing={item.changing} aria-busy={item.changing}>
+              {words(item.text)}{figures(item.figures)}
+            </li>
+          ))}
+        </List>
+      );
     }
     case 'table': {
       const [corner, ...names] = block.head;

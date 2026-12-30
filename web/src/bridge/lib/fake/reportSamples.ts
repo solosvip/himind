@@ -18,10 +18,11 @@ export interface WireBlock {
   kind: 'heading' | 'text' | 'list' | 'table' | 'figures';
   text?: string;
   ordered?: boolean;
-  items?: { text: string; figures?: WireFigure[] }[];
+  items?: { text: string; figures?: WireFigure[]; changing?: boolean }[];
   head?: string[];
   rows?: string[][];
   figures?: WireFigure[];
+  changing?: boolean;
 }
 
 export interface WireSource {
@@ -43,6 +44,7 @@ export interface WireReport {
   checking?: boolean;
   problem?: string;
   began_at: string;
+  edits?: number;
   blocks: WireBlock[];
   sources: WireSource[];
 }

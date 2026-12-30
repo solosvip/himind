@@ -1,9 +1,10 @@
-// 写过的报告，新的在前：题目、开头那段答、哪天写的用了几条。右键能删。一份都没有时说清怎么让助手写。
+// 写过的报告，新的在前：题目、开头那段答、哪天写的用了几条。右键能在访达里看、能删。一份都没有时说清怎么让助手写。
 import type { ReportSummary, WindowShell } from '../../bridge';
 import { Failed } from '../../library';
 import { navGo, reportPage } from '../../nav';
 import { Button, EmptyState, StatusDot, useContextMenu, openMenu } from '../../parts';
 import { dateText } from '../../shared';
+import { reportMenu } from './reportMenu';
 import { useReports } from './reportsData';
 import '../../styles/reportPage.css';
 import './reportList.css';
@@ -18,7 +19,7 @@ export function ReportList({ shell, onAsk }: ReportListProps) {
   const { status, message, reports, data } = useReports(shell), now = new Date();
   const menu = useContextMenu((at, _, target) => {
     const one = reports.find((had) => String(had.id) === target.closest<HTMLElement>('[data-report]')?.dataset.report);
-    if (one) openMenu(at, [{ label: '删除报告', icon: 'trash', danger: true, onSelect: () => void data.remove(one) }]);
+    if (one) openMenu(at, reportMenu(one, data, () => void data.remove(one)));
   }, (target) => target.closest('[data-report]') !== null);
   if (status === 'loading') return null;
   if (status !== 'ready') return <Failed title="无法读取报告" offline={status === 'offline'} message={message ?? ''} again={data.again} />;

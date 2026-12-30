@@ -475,7 +475,8 @@ export function createShell(transport: Transport): WindowShell {
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
     settings, ai, chatgpt, phone, stars, higithub, intros, rework, projectHome, projectTags, covers, prompts, backup, oldTweets, backfill, mediaFiles,
-    exports, setup, start, stats, autoTranslate: autoTranslateApi({ get, send }), assistant: assistantApi({ get, send }), reports: reportsApi({ get, send }),
+    exports, setup, start, stats, autoTranslate: autoTranslateApi({ get, send }), assistant: assistantApi({ get, send }),
+    reports: reportsApi({ get, send, ask, read }),
     ...knowledge,
   };
 }

@@ -24,6 +24,7 @@ extension WindowMessageSamplesTests {
         #expect(try json(BridgeMessage.command(.ask)) == json(sample("shellToWeb", "commandAsk")))
 
         let saying = #"{"text":"这条讲了什么","place":{"page":"X","item":7,"quote":"纸船漂出港口"}}"#
+        let revising = #"{"text":"这里再细一点","place":{"page":"纸船怎么折","report":4,"quote":"差在底","passage":"两种折法1，差在底。"}}"#
         let sent: [(String, Int, String, String, String?)] = [
             ("requestAssistant", 1040, "GET", API.talk, nil), ("requestAssistantLine", 1041, "GET", API.line + "?id=12", nil),
             ("sayToAssistant", 1042, "POST", API.say, saying), ("stopAssistant", 1043, "POST", API.stop, "{}"),
@@ -31,12 +32,17 @@ extension WindowMessageSamplesTests {
             ("reopenAssistantTalk", 1046, "POST", API.reopen, #"{"id":3}"#),
             ("requestReports", 1047, "GET", ReportAPI.list, nil), ("requestReport", 1048, "GET", ReportAPI.one + "?id=4", nil),
             ("removeReport", 1049, "POST", ReportAPI.remove, #"{"id":4}"#), ("restoreReport", 1050, "POST", ReportAPI.restore, #"{"id":4}"#),
+            ("undoReport", 1051, "POST", ReportAPI.undo, #"{"id":4}"#), ("undoAssistantLine", 1052, "POST", API.undo, #"{"id":14}"#),
+            ("sayAboutReport", 1053, "POST", API.say, revising),
         ]
         for (name, id, method, path, body) in sent {
             #expect(BridgeMessage.parse(try sample("webToShell", name)) == .request(id: id, method: method, path: path, body: body), "\(name)")
         }
         let read = try WindowAPI.decoder.decode(API.Saying.self, from: Data(saying.utf8))
         #expect(read == .init(text: "这条讲了什么", place: .init(page: "X", item: 7, quote: "纸船漂出港口")), "防：网页写的，后台读不出来")
+        let asked = try WindowAPI.decoder.decode(API.Saying.self, from: Data(revising.utf8))
+        #expect(asked.place == .init(page: "纸船怎么折", report: 4, quote: "差在底", passage: "两种折法1，差在底。"))
+        #expect(BridgeMessage.parse(try sample("webToShell", "revealReport")) == .reveal(id: 1054, what: .report(4)))
     }
 
     @Test("写好的报告、正在写的、写过的那几份，后台写出来的和样例一样，没有的不写") func report() throws {
@@ -49,12 +55,20 @@ extension WindowMessageSamplesTests {
                                      doing: .init(kind: .write, what: "纸船怎么折", report: 4),
                                      refs: [.init(key: "r4", kind: .report, title: "纸船怎么折", id: 4)])
         #expect(try written(line) == json(sample("assistantReporting")))
+        var revised = AssistantAPI.Line(id: 14, said: "这里再细一点", askedAt: began.addingTimeInterval(180), state: .running, answer: "", quote: "差在底",
+                                        doing: .init(kind: .revise, what: "纸船怎么折", report: 4))
+        #expect(try written(revised) == json(sample("assistantRevising")))
+        (revised.state, revised.answer, revised.doing) = (.done, "改好了这一段。[[r4]]", nil)
+        (revised.refs, revised.undo) = (line.refs, .can)
+        #expect(try written(revised) == json(sample("assistantRevised")))
         let photo = API.Figure(key: "x/101", n: 1, text: "折到一半", film: false, src: "himind://files/item/7/1.webp?v=0123abcd", width: 1200, height: 800)
         let film = API.Figure(key: "p5", text: "画出来的样子", film: true, src: "himind://files/prompt/5/1?v=0123abcd",
                               poster: "himind://files/prompt/5/2.webp?v=0123abcd")
-        let done = API.Report(id: 4, title: "纸船怎么折", asked: "纸船怎么折，我存过的都怎么说", state: .done, beganAt: began, blocks: [
-            .init(kind: .text, text: "两种折法[[x/101|纸船漂出港口]]，差在底。"), .init(kind: .heading, text: "怎么折"),
-            .init(kind: .list, ordered: true, items: [.init(text: "对折两回[[n0000000301]]", figures: [photo]), .init(text: "把底撑开")]),
+        var changing = API.Block(kind: .text, text: "两种折法[[x/101|纸船漂出港口]]，差在底。")
+        changing.changing = true
+        let done = API.Report(id: 4, title: "纸船怎么折", asked: "纸船怎么折，我存过的都怎么说", state: .done, beganAt: began, edits: 1, blocks: [
+            changing, .init(kind: .heading, text: "怎么折"),
+            .init(kind: .list, ordered: true, items: [.init(text: "对折两回[[n0000000301]]", figures: [photo]), .init(text: "把底撑开", changing: true)]),
             .init(kind: .table, head: ["", "薄纸", "厚纸"], rows: [["漂多久", "一刻钟", "没写到"]]), .init(kind: .figures, figures: [film]),
         ], sources: [.init(key: "n0000000301", group: .knowledge, kind: .topic, title: "纸船怎么折", note: "手工 › 折纸"),
                      .init(key: "x/101", group: .item, kind: .item, title: "纸船遇见纸鲸", gone: true),

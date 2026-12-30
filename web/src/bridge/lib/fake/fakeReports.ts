@@ -1,10 +1,11 @@
 // 假外框里助手写的报告（助手第 06 张，照后台 app/Sources/Agent/Assistant/ReportRoutes.swift 的样子回）：记在内存里，刷新复原。
 // 平常有编好的三份：写全的、只凭知识库的、写到一半停下的（reportSamples.ts）；什么都没收过时一份都没有。
-// 在聊天里说「写成报告」就再写一份（fakeAssistant.ts 叫 begin），一步写出一块，最后核对。检查经 window.__fakeShell.reports 摆布。
-import { REPORT_PATH, REPORT_PATHS, REPORT_REMOVE_PATH, REPORT_RESTORE_PATH, REPORTS_PATH } from '../reportProtocol';
+// 在聊天里说「写成报告」就再写一份（fakeAssistant.ts 叫 begin），一步写出一块，最后核对；说「再细一点」改选中的那一段（revise）。检查经 window.__fakeShell.reports 摆布。
+import type { AssistantPlace } from '../assistantProtocol';
+import { REPORT_PATH, REPORT_PATHS, REPORT_REMOVE_PATH, REPORT_RESTORE_PATH, REPORT_UNDO_PATH, REPORTS_PATH } from '../reportProtocol';
 import type { WireItem } from '../protocol';
 import type { WirePrompt } from './promptSamples';
-import { fullReport, itemSource, shortReport, type WireReport } from './reportSamples';
+import { fullReport, itemSource, shortReport, type WireBlock, type WireReport } from './reportSamples';
 
 export interface FakeReportsControls {
   /** 新的在前 */
@@ -21,6 +22,12 @@ export interface FakeReportsAround {
 
 const DAY = 86_400_000;
 const CITED = /\[\[([^\]|]+)[^\]]*\]\]/g;
+/** 只留字：和后台一样，照它认选中的是哪一段 */
+const lettersOf = (text: string) => text.replace(CITED, '').replace(/[^\p{L}]/gu, '');
+function wordsIn({ text = '', items = [], head = [], rows = [], figures = [] }: WireBlock) {
+  const steps = items.flatMap((one) => [one.text, ...(one.figures ?? []).map((had) => had.text)]);
+  return lettersOf([text, ...steps, ...head, ...rows.flat(), ...figures.map((one) => one.text)].join(''));
+}
 /** 开头那段答，去掉记号 */
 const leadOf = ({ blocks }: WireReport) => blocks[0]?.text?.replace(CITED, '').replaceAll('**', '');
 
@@ -32,6 +39,8 @@ function usedIn(blocks: WireReport['blocks'], sources: WireReport['sources']) {
 
 export function fakeReports({ items, prompts, moved }: FakeReportsAround) {
   let list: WireReport[] | null = null, gone: WireReport[] = [], next = 4;
+  /** 改以前的样子，后改的在后面；line 是聊天里哪一句叫它改的 */
+  let edits: { id: number; line: number; was: WireReport }[] = [];
   const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
   const start = (): WireReport[] => {
     if (new URLSearchParams(globalThis.location?.search ?? '').has('empty')) return [];
@@ -59,6 +68,43 @@ export function fakeReports({ items, prompts, moved }: FakeReportsAround) {
     ({ id: one.id, title: one.title, state: one.state, began_at: one.began_at, lead: leadOf(one), used: one.sources.length });
   const summaries = () => yes({ reports: controls.list.map(summary) });
 
+  const put = (id: number, change: Partial<WireReport>) => void (controls.list = controls.list.map((one) => (one.id === id ? { ...one, ...change } : one)));
+
+  /** 撤掉最近改的一处；没有可撤的回 false */
+  function undo(id: number) {
+    const last = edits.findLast((one) => one.id === id);
+    if (!last) return false;
+    edits = edits.filter((one) => one !== last);
+    put(id, { edits: 0, ...last.was });
+    return true;
+  }
+  /** 聊天里的这一句改的还撤不撤得了 */
+  const undoOf = (id: number, line: number) =>
+    edits.some((one) => one.line === line) ? (edits.findLast((one) => one.id === id)?.line === line ? 'can' as const : undefined) : 'done' as const;
+
+  /** 改选中的那一段：选中的字在哪一块（一步步里的只改那一步），先标着，改好了多一句、多一段 */
+  function revise(line: number, id: number, { quote = '', passage = '' }: AssistantPlace) {
+    const was = controls.list.find((one) => one.id === id)!, near = lettersOf(passage), words = lettersOf(quote);
+    const holds = (text: string) => (near ? text.startsWith(near) || near.startsWith(text) : text.includes(words));
+    const stepAt = (one: WireBlock) => one.items?.findIndex((item) => holds(lettersOf(item.text))) ?? -1;
+    const at = Math.max(was.blocks.findIndex((one) => holds(wordsIn(one)) || stepAt(one) >= 0), 0), old = was.blocks[at]!, step = stepAt(old);
+    const more = '每一处都回原文里对过，改的只有这一段。', after: WireBlock = { kind: 'text', text: '原来的几句一个字没动。' };
+    const swap = (fresh: WireBlock[]) => [...was.blocks.slice(0, at), ...fresh, ...was.blocks.slice(at + 1)];
+    const steps = (change: (text: string) => object) =>
+      [{ ...old, items: old.items!.map((one, n) => (n === step ? { ...one, ...change(one.text) } : one)) }];
+    return {
+      title: was.title,
+      begin: () => put(id, { blocks: swap(step < 0 ? [{ ...old, changing: true }] : steps(() => ({ changing: true }))) }),
+      done: () => {
+        edits = [...edits, { id, line, was }];
+        const fresh = step >= 0 ? steps((text) => ({ text: text + more }))
+          : old.kind === 'text' ? [{ ...old, text: `${old.text}${more}` }, after] : [old, after];
+        put(id, { edits: (was.edits ?? 0) + 1, blocks: swap(fresh) });
+      },
+      stop: () => put(id, was),
+    };
+  }
+
   async function answer(method: string, path: string, raw: string | undefined, params = new URLSearchParams()) {
     if (path === REPORTS_PATH && method === 'GET') return summaries();
     if (path === REPORT_PATH && method === 'GET') {
@@ -80,6 +126,7 @@ export function fakeReports({ items, prompts, moved }: FakeReportsAround) {
       gone = gone.filter((had) => had !== one);
       controls.list = [...controls.list, one].sort((a, b) => b.id - a.id);
     }
+    if (path === REPORT_UNDO_PATH && !undo(id ?? 0)) return no(404, '没有可以撤销的修改');
     moved();
     return summaries();
   }
@@ -90,20 +137,21 @@ export function fakeReports({ items, prompts, moved }: FakeReportsAround) {
     const others = items().filter((one) => one.source === 'x' && !one.trashed && !full.sources.some((had) => had.item === one)).slice(0, 3).map(itemSource);
     const sources = [...full.sources, ...others], began_at = new Date().toISOString();
     controls.list = [{ id, title: full.title, asked, state: 'writing', began_at, blocks: [], sources }, ...controls.list];
-    const put = (change: Partial<WireReport>) => void (controls.list = controls.list.map((one) => (one.id === id ? { ...one, ...change } : one)));
     return {
       id,
       title: full.title,
-      blocks: full.blocks.map((_, at) => () => put({ blocks: full.blocks.slice(0, at + 1) })),
-      check: () => put({ checking: true }),
-      done: () => put({ state: 'done', checking: undefined, sources: full.sources }),
+      blocks: full.blocks.map((_, at) => () => put(id, { blocks: full.blocks.slice(0, at + 1) })),
+      check: () => put(id, { checking: true }),
+      done: () => put(id, { state: 'done', checking: undefined, sources: full.sources }),
       stop: () => {
         const written = controls.list.find((one) => one.id === id)?.blocks ?? [];
-        put({ state: 'stopped', checking: undefined, sources: usedIn(written, sources) });
+        put(id, { state: 'stopped', checking: undefined, sources: usedIn(written, sources) });
       },
       answer: `写好了，用了 ${full.sources.length} 条。[[r${id}]]\n\n${full.blocks[0]!.text!.replace(CITED, '')}`,
     };
   }
 
-  return { controls, paths: REPORT_PATHS as readonly string[], answer, begin };
+  /** 在访达里显示：假外框不开，检查看 sent */
+  const place = (id: number) => (controls.list.some((one) => one.id === id) ? yes({ path: `/假的资料库/报告/${id}.md` }) : no(404, '找不到这份报告，可能已被删除'));
+  return { controls, paths: REPORT_PATHS as readonly string[], answer, begin, revise, undo, undoOf, place };
 }

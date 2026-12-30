@@ -15,8 +15,8 @@ final class FakeAgent: Sendable {
         var library = Data(#"{"path":"/"}"#.utf8)
         /// 各条收藏的 内容.md 在哪（ContentPaths，「在访达中显示」一条收藏问的）
         var contentPaths: [Int64: String] = [:]
-        /// 各条提示词的 提示词.md 在哪（PromptAPI.place）
-        var promptPlaces: [Int64: String] = [:]
+        /// 各条提示词、各份报告的 MD 在哪（PromptAPI.place、ReportAPI.place）
+        var places: [Int64: String] = [:]
         var files: [String: Data] = [:]
         /// 存只记了原地址的图时后台回什么（OriginalAPI，待定第 42 张）；问过哪些地址
         var original = (404, Data(#"{"error":"收藏中没有此图片"}"#.utf8))
@@ -59,7 +59,7 @@ final class FakeAgent: Sendable {
     }
 
     func setItems(_ json: String) { state.withLock { $0.items = Data(json.utf8) } }
-    func setPromptPlace(_ id: Int64, _ path: String) { state.withLock { $0.promptPlaces[id] = path } }
+    func setPlace(_ id: Int64, _ path: String) { state.withLock { $0.places[id] = path } }
     func setStatus(_ code: Int, _ json: String) { state.withLock { $0.status = (code, Data(json.utf8)) } }
 
     /// 资料库在哪（设置页「在访达中显示」问的）
@@ -127,10 +127,10 @@ final class FakeAgent: Sendable {
                 .split(separator: ",").compactMap { Int64($0) }
             let paths = state.withLock { state in ids.compactMap { id in state.contentPaths[id].map { ContentPaths.Entry(id: id, path: $0) } } }
             return (200, (try? WindowAPI.encoder.encode(ContentPaths.Paths(paths: paths))) ?? Data())
-        case PromptAPI.place:
+        case PromptAPI.place, ReportAPI.place:
             let id = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value.flatMap { Int64($0) }
-            let place = state.withLock { state in id.flatMap { state.promptPlaces[$0] } }
-            return place.map { (200, (try? WindowAPI.encoder.encode(PromptAPI.Place(path: $0))) ?? Data()) } ?? (404, Data(#"{"error":"找不到"}"#.utf8))
+            let place = state.withLock { state in id.flatMap { state.places[$0] } }
+            return place.map { (200, (try? WindowAPI.encoder.encode(FilePlace(path: $0))) ?? Data()) } ?? (404, Data(#"{"error":"找不到"}"#.utf8))
         case ExportAPI.state: return (200, state.withLock { $0.exports })
         case LocalFilesAPI.kinds: return state.withLock { $0.kinds }.map { (200, $0) } ?? (404, Data())
         case LocalFilesAPI.add:

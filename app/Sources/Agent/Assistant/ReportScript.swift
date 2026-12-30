@@ -31,6 +31,55 @@ enum ReportScript {
         "他说的：\(asked)\n要写的报告：\(title)\n\n" + AssistantHands.wrapped(texts)
     }
 
+    /// 改写好的一份里的一段：整份、要改的那一段、他说的话、原文
+    static func revise(_ row: ReportRecords.Row, _ report: ReportText, _ part: ReportText, said: String, picked: String?, how: String,
+                       _ texts: [String]) -> String {
+        """
+        下面这份报告已经写好了，用户指着里面的一段要改。照他说的只改那一段，写法照旧，记号照样带着。
+
+        他当时问的：\(row.asked)
+        报告《\(row.title)》全文：
+
+        \(report.markdown)
+
+        ————
+        要改的那一段：
+
+        \(part.markdown)
+
+        ————
+        他说的：\(said)\(picked.map { "\n说的时候选中的字：「\($0)」" } ?? "")
+        也就是：\(how)
+
+        只回这一段改好以后的样子，解释和别的段落都不写。没要改的句子一字不动留着。
+        - 要再细一点的，把原文里讲了、这里没写到的补进来；原文里也没有更细的，不硬凑。
+        - 说哪里不对的，回原文里核对，写错了就改。原文就是这么写的，不改。他自己补充的事照他说的写，句子里写上「\(ReportCheck.told)」，不用带记号。
+        - 不用改、改不了的，只回一行：\(kept)为什么，一两句话说给他听，带着凭哪一条的记号。
+        - 他不要这一段了的，只回：\(dropped)
+
+        """ + AssistantHands.wrapped(texts)
+    }
+
+    private static let kept = "【不改】", dropped = "【拿掉】"
+
+    enum Revised: Equatable {
+        /// 改好的那一段
+        case text(ReportText)
+        /// 不改：为什么
+        case kept(String)
+        case dropped
+    }
+
+    /// heading 是那一段上面的小标题：要改的不带它，回来的又写了一遍的不要
+    static func revised(_ reply: String, under heading: String?) -> Revised {
+        let reply = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        if reply.hasPrefix(dropped) { return .dropped }
+        if reply.hasPrefix(kept) { return .kept(reply.dropFirst(kept.count).trimmingCharacters(in: .whitespacesAndNewlines)) }
+        var text = ReportText(reply)
+        if let heading, text.blocks.first == .heading(heading) { text.blocks.removeFirst() }
+        return .text(text)
+    }
+
     /// 对不上的几句，让它重写
     static func redo(_ faults: [ReportCheck.Fault]) -> String {
         """

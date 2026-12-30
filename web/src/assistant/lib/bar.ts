@@ -5,6 +5,12 @@ import { useSyncExternalStore } from 'react';
 import { createStore } from '../../parts';
 import { BLANK, type Conditions, type Kind } from '../../search';
 
+/** 选中的一段字；在报告正文里的，连那一段开头的字一起（页面在那一段上写了 data-passage） */
+export interface Quoted {
+  text: string;
+  passage?: string;
+}
+
 export interface Bar {
   /** 开着：光标在里面 */
   on: boolean;
@@ -17,7 +23,7 @@ export interface Bar {
   /** 展开着说过的话。光标不在框里也开着，边看别的边对照 */
   talk: boolean;
   /** ⌘J 时选中的那段字，说的时候一起交过去 */
-  quote: string | null;
+  quote: Quoted | null;
   /** 每叫开一回加一：光标放进去，里面的字全选上 */
   turn: number;
 }
@@ -38,13 +44,23 @@ export function openBar(query: Conditions | null = null) {
 }
 
 /** ⌘J：把光标放进去，跟助手说话。quote 是页面上选中的那段字；展开着的照旧展开 */
-export function askBar(quote: string | null) {
+export function askBar(quote: Quoted | null) {
   const was = bar.get();
   set({ ...START, on: true, talk: was.talk, quote: quote ?? was.quote, text: draft(was), turn: was.turn + 1 });
 }
 
 /** ⌘J：光标不在里面就放进去，带上页面上选中的那段字；已经在里面的收起来 */
-export const toggleAsk = () => (bar.get().on ? foldBar() : askBar(String(getSelection()).trim() || null));
+export const toggleAsk = () => (bar.get().on ? foldBar() : askBar(picked()));
+
+/** 那一段开头带这么多字，认得出是哪一段就够 */
+const PASSAGE = 80;
+function picked(): Quoted | null {
+  const at = getSelection(), text = String(at).trim();
+  if (!at?.rangeCount || !text) return null;
+  const node = at.getRangeAt(0).startContainer, el = node instanceof Element ? node : node.parentElement;
+  const passage = el?.closest('[data-passage]')?.textContent?.trim().slice(0, PASSAGE);
+  return { text, ...(passage && { passage }) };
+}
 
 /** 展开说过的话，光标放进去接着说 */
 export function openTalk() {

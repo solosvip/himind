@@ -33,7 +33,7 @@ interface PaneBodyProps {
   onPeek(on: boolean): void;
   openTab(tab: string): void;
   /** 正看着的那份报告；不是是 null */
-  report: ReportPageProps | null;
+  report: Omit<ReportPageProps, 'onAsk'> | null;
   /** 这一栏多宽，是不是正拖着窗口 */
   width: number;
   resizing: boolean;
@@ -56,7 +56,7 @@ export function PaneBody(props: PaneBodyProps) {
         <PromptsPage {...{ shell, width, resizing, openTab }} offline={offline && <OfflineNote shell={shell} icon />}
           onItem={(prompt) => void openPromptItem(shell, reach, prompt)} />
       ) : report ? (
-        <ReportPage key={report.feed.id} {...report} />
+        <ReportPage key={report.feed.id} {...report} onAsk={toggleAsk} />
       ) : at.assistant ? (
         <ReportList shell={shell} onAsk={toggleAsk} />
       ) : at.directory ? (

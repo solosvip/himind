@@ -27,12 +27,8 @@ struct AssistantRoutes: Sendable {
             case ("POST", AssistantAPI.stop): return .encoded(try await assistant.halt())
             case ("POST", AssistantAPI.fresh): return .encoded(try await assistant.fresh())
             case ("GET", AssistantAPI.past): return .encoded(try await assistant.past())
-            case ("POST", AssistantAPI.reopen):
-                _ = try RequestBody.fields(request.body, known: ["id"])
-                guard let asked = try? WindowAPI.decoder.decode(AssistantAPI.Reopening.self, from: request.body) else {
-                    throw Rejection.badRequest("id 要写那一段的编号")
-                }
-                return .encoded(try await assistant.reopen(asked.id))
+            case ("POST", AssistantAPI.reopen): return .encoded(try await assistant.reopen(try Self.one(request, "那一段的编号")))
+            case ("POST", AssistantAPI.undo): return .encoded(try await assistant.undo(try Self.one(request, "那一句的编号")))
             default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)
             }
         } catch let rejection as Rejection {
@@ -41,5 +37,11 @@ struct AssistantRoutes: Sendable {
             AgentLog.write("\(request.method) \(request.path) 出错：\(error)")
             return .rejected("助手出错，详细信息已记录在后台日志中", status: 500)
         }
+    }
+
+    private static func one(_ request: Request, _ what: String) throws -> Int64 {
+        _ = try RequestBody.fields(request.body, known: ["id"])
+        guard let asked = try? WindowAPI.decoder.decode(AssistantAPI.One.self, from: request.body) else { throw Rejection.badRequest("id 要写\(what)") }
+        return asked.id
     }
 }

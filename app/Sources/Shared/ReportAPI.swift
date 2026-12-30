@@ -11,7 +11,11 @@ public enum ReportAPI {
     public static let remove = "/v1/assistant/report/remove"
     /// POST Change 放回来
     public static let restore = "/v1/assistant/report/restore"
-    public static let paths: Set<String> = [list, one, remove, restore]
+    /// POST Change 撤掉最近改的一处，正文退回改以前的。没改过的 404，正在改的 409
+    public static let undo = "/v1/assistant/report/undo"
+    /// GET ?id= 另存的那份 MD 在哪，回 FilePlace；被挪走了的先重写一份
+    public static let place = "/v1/assistant/report/place"
+    public static let paths: Set<String> = [list, one, remove, restore, undo, place]
 
     /// 删了多少天还放得回来
     public static let keptDays = 30
@@ -53,15 +57,17 @@ public enum ReportAPI {
         public var checking: Bool?
         public var problem: String?
         public var beganAt: Date
+        /// 让助手改过几处，都撤得回去
+        public var edits: Int
         /// 正文：一块一块，从头到尾
         public var blocks: [Block]
         /// 凭哪几条写的，第几条就是正文里的几号；正在写的是交给模型的全部
         public var sources: [Source]
 
-        public init(id: Int64, title: String, asked: String, state: State, checking: Bool? = nil, problem: String? = nil, beganAt: Date,
+        public init(id: Int64, title: String, asked: String, state: State, checking: Bool? = nil, problem: String? = nil, beganAt: Date, edits: Int = 0,
                     blocks: [Block], sources: [Source]) {
             (self.id, self.title, self.asked, self.state, self.checking) = (id, title, asked, state, checking)
-            (self.problem, self.beganAt, self.blocks, self.sources) = (problem, beganAt, blocks, sources)
+            (self.problem, self.beganAt, self.edits, self.blocks, self.sources) = (problem, beganAt, edits, blocks, sources)
         }
     }
 
@@ -80,6 +86,8 @@ public enum ReportAPI {
         public var rows: [[String]]?
         /// 并排的几张图
         public var figures: [Figure]?
+        /// 助手正在改这一整块；只改里面一步的写在那一步上，别的不写
+        public var changing: Bool?
 
         public init(kind: Kind, text: String? = nil, ordered: Bool? = nil, items: [Item]? = nil, head: [String]? = nil, rows: [[String]]? = nil,
                     figures: [Figure]? = nil) {
@@ -92,7 +100,9 @@ public enum ReportAPI {
     public struct Item: Codable, Sendable, Equatable {
         public var text: String
         public var figures: [Figure]?
-        public init(text: String, figures: [Figure]? = nil) { (self.text, self.figures) = (text, figures) }
+        /// 助手正在改这一步；别的不写
+        public var changing: Bool?
+        public init(text: String, figures: [Figure]? = nil, changing: Bool? = nil) { (self.text, self.figures, self.changing) = (text, figures, changing) }
     }
 
     /// 从收藏、提示词里拿来的一张图、一段视频

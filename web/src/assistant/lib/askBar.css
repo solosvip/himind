@@ -103,6 +103,7 @@
 .askbar-go:active { background: var(--c-accent-press); }
 .askbar-go:disabled { background: var(--c-fill); color: var(--c-text-3); }
 .askbar-go > .icon { display: grid; rotate: -90deg; }
+.askbar-undo { flex: none; margin-left: var(--sp-8); }
 .askbar-more { flex: none; margin-inline: var(--sp-2) var(--sp-4); }
 .askbar-stop {
   display: grid; flex: none; place-items: center; width: var(--h-kb-go); height: var(--h-kb-go); padding: 0;
@@ -133,7 +134,7 @@
 
 /* 收成一颗圆：只露放大镜，点哪儿都是它 */
 .askbar[data-round] .askbar-line { padding: 0; }
-.askbar[data-round] :is(.askbar-field, .keycap, .askbar-more, .askbar-stop) { position: absolute; opacity: 0; pointer-events: none; }
+.askbar[data-round] :is(.askbar-field, .keycap, .askbar-undo, .askbar-more, .askbar-stop) { position: absolute; opacity: 0; pointer-events: none; }
 
 /* 上面列着的：宽照开着时的，框伸缩的时候里面不跟着重排 */
 .askbar-up {

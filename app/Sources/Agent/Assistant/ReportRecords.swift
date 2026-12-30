@@ -66,6 +66,40 @@ struct ReportRecords {
                              [.text(state.rawValue), .text(body), .optional(problem), Self.stamp(time), .integer(id)])
     }
 
+    /// 改了一段：改以前的整份留一份
+    func revise(_ id: Int64, body: String, sources: [Source], line: Int64, at time: Date) throws {
+        try database.execute("""
+            INSERT INTO assistant_report_edits (report_id, line_id, body, sources, at) SELECT id, ?, body, sources, ? FROM assistant_reports WHERE id = ?
+            """, [.integer(line), Self.stamp(time), .integer(id)])
+        try database.execute("UPDATE assistant_reports SET body = ?, sources = ? WHERE id = ?",
+                             [.text(body), try KnowledgeStore.json(sources), .integer(id)])
+    }
+
+    /// 退回最近那次改以前的；没有可撤的回 false。撤过的那一行留着，只记是哪一句改的
+    func undo(_ id: Int64, at time: Date) throws -> Bool {
+        let last = "SELECT id FROM assistant_report_edits WHERE report_id = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1"
+        guard let edit = try database.rows(last, [.integer(id)]).first else { return false }
+        try database.execute("""
+            UPDATE assistant_reports SET (body, sources) = (SELECT body, sources FROM assistant_report_edits WHERE id = ?) WHERE id = ?
+            """, [edit[0], .integer(id)])
+        try database.execute("UPDATE assistant_report_edits SET undone_at = ?, body = '', sources = '[]' WHERE id = ?", [Self.stamp(time), edit[0]])
+        return true
+    }
+
+    /// 改过几处、都还撤得回去
+    func edits(_ id: Int64) throws -> Int {
+        Int(try database.rows("SELECT COUNT(*) FROM assistant_report_edits WHERE report_id = ? AND undone_at IS NULL", [.integer(id)])[0][0].integer ?? 0)
+    }
+
+    /// 聊天里的这一句改过哪份报告；撤没撤过，后来又改过没有。没改过的是 nil
+    func edit(by line: Int64) throws -> (report: Int64, undone: Bool, last: Bool)? {
+        try database.rows("""
+            SELECT report_id, undone_at IS NOT NULL, NOT EXISTS (
+              SELECT 1 FROM assistant_report_edits later WHERE later.report_id = edits.report_id AND later.id > edits.id AND later.undone_at IS NULL)
+            FROM assistant_report_edits edits WHERE line_id = ? ORDER BY id DESC LIMIT 1
+            """, [.integer(line)]).first.flatMap { row in row[0].integer.map { ($0, row[1].integer == 1, row[2].integer == 1) } }
+    }
+
     func setFile(_ file: String?, of id: Int64) throws {
         try database.execute("UPDATE assistant_reports SET file = ? WHERE id = ?", [.optional(file), .integer(id)])
     }

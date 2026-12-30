@@ -447,11 +447,7 @@ public enum PromptAPI {
         public init(percent: Int) { self.percent = percent }
     }
 
-    public struct Place: Codable, Sendable, Equatable {
-        public var path: String
-
-        public init(path: String) { self.path = path }
-    }
+    public typealias Place = FilePlace
 
     /// 一条收藏圈到哪了
     public struct Gathering: Codable, Sendable, Equatable {

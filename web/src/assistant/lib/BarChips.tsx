@@ -5,14 +5,14 @@ import { KB } from '../../nav';
 import { Avatar, Tag } from '../../parts';
 import { KIND_NAME, remove, type Conditions, type Kind, type PickData, type PickNames } from '../../search';
 import { sourceById } from '../../sources';
-import { dropQuote } from './bar';
+import { dropQuote, type Quoted } from './bar';
 
 /** 胶囊里最多放这么多字，再长也看不见 */
 const SHOWN = 60;
 
 export interface BarChipsProps {
   query: Conditions;
-  quote: string | null;
+  quote: Quoted | null;
   data: PickData;
   names: PickNames;
   onChange(query: Conditions): void;
@@ -23,7 +23,7 @@ export function BarChips({ query, quote, data, names, onChange }: BarChipsProps)
   if (quote !== null) {
     return (
       <span className="askbar-chip" data-content="">
-        <Tag icon="quote" keepFocus onRemove={dropQuote} removeLabel="移除选中的内容">{quote.replace(/\s+/g, ' ').slice(0, SHOWN)}</Tag>
+        <Tag icon="quote" keepFocus onRemove={dropQuote} removeLabel="移除选中的内容">{quote.text.replace(/\s+/g, ' ').slice(0, SHOWN)}</Tag>
       </span>
     );
   }

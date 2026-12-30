@@ -1,10 +1,10 @@
 // 假外框里和助手说话那几条路（助手第 05 张，照后台 app/Sources/Agent/Assistant/ 的样子回）：说过的记在内存里，刷新复原。
-// 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；「写成报告」写一份（fakeReports.ts）；别的只回一句话。
+// 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；「写成报告」写一份、看着报告说「再细一点」改选中的那一段（fakeReports.ts）；别的只回一句话。
 // 一步步走：在想 → 在找 → 在读 → 写一半 → 答完（pace 的「assistant」管一步）。没给「助手」选模型照后台回 428。
 // 检查经 window.__fakeShell.assistant 摆布：talk 是现在这段，past 是收起来的；outcome 写了就照它收尾（没答成、换一段答话）。
 import {
   ASSISTANT_LINE_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_PATH, ASSISTANT_PATHS, ASSISTANT_REOPEN_PATH, ASSISTANT_SAY_PATH,
-  ASSISTANT_STOP_PATH, type AssistantPlace,
+  ASSISTANT_STOP_PATH, ASSISTANT_UNDO_PATH, type AssistantPlace,
 } from '../assistantProtocol';
 import type { WireItem } from '../protocol';
 import { topicNamed } from './fakeKnowledgeNames';
@@ -28,8 +28,9 @@ interface WireLine {
   answer: string;
   problem?: string;
   quote?: string;
-  doing?: { kind: 'think' | 'search' | 'read' | 'tree' | 'write' | 'check'; what?: string; report?: number };
+  doing?: { kind: 'think' | 'search' | 'read' | 'tree' | 'write' | 'check' | 'revise'; what?: string; report?: number };
   refs: WireRef[];
+  undo?: 'can' | 'done';
 }
 
 export interface FakeAssistantControls {
@@ -55,7 +56,13 @@ export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
   const controls: FakeAssistantControls = { talk: [], past: [], outcome: null, places: [] };
   const no = (status: number, error: string) => ({ status, body: { error } });
   const yes = (body: unknown) => ({ status: 200, body });
-  const talk = () => yes({ lines: controls.talk });
+  /** 哪一句改过哪份报告 */
+  const revised = new Map<number, number>();
+  const shown = (line: WireLine): WireLine => {
+    const undo = revised.has(line.id) ? reports.undoOf(revised.get(line.id)!, line.id) : undefined;
+    return { ...line, ...(undo && { undo }) };
+  };
+  const talk = () => yes({ lines: controls.talk.map(shown) });
   const running = () => controls.talk.find((one) => one.state === 'running');
 
   const refOf = (item: WireItem): WireRef => ({
@@ -105,8 +112,31 @@ export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
     step();
   }
 
+  /** 改报告的一段：在想 → 在改 → 改好 */
+  function revise(line: WireLine, id: number, place: AssistantPlace) {
+    const { title, begin, done, stop } = reports.revise(line.id, id, place);
+    stopWriting = stop;
+    later('assistant', () => {
+      if (line.state !== 'running') return;
+      line.doing = { kind: 'revise', what: title, report: id };
+      begin();
+      moved();
+      later('assistant', () => {
+        if (line.state !== 'running') return;
+        stopWriting = null;
+        done();
+        revised.set(line.id, id);
+        Object.assign(line, { state: 'done', doing: undefined, answer: `改好了这一段。[[r${id}]]`, refs: [{ key: `r${id}`, kind: 'report', title, id }] });
+        moved();
+      });
+    });
+  }
+
   /** 一步步往下走；停下了、换了一段就不走了 */
-  function run(line: WireLine) {
+  function run(line: WireLine, place: AssistantPlace) {
+    // 没开着报告说的，是这段聊天里写过、改过的那一份
+    const report = place.report ?? controls.talk.flatMap((one) => one.refs ?? []).findLast((one) => one.kind === 'report')?.id;
+    if (!controls.outcome && report && line.said.includes('再细一点')) return revise(line, report, place);
     if (!controls.outcome && line.said.includes('写成报告')) return write(line);
     const { answer, refs, state = 'done', problem } = { refs: [], ...(controls.outcome ?? reply(line.said)) } as WireLine;
     controls.outcome = null;
@@ -144,7 +174,7 @@ export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
     if (method === 'GET' && path === ASSISTANT_PATH) return talk();
     if (method === 'GET' && path === ASSISTANT_LINE_PATH) {
       const line = controls.talk.find((one) => one.id === Number(params.get('id')));
-      return line ? yes(line) : no(404, '没有这一句');
+      return line ? yes(shown(line)) : no(404, '没有这一句');
     }
     if (method === 'GET' && path === ASSISTANT_PAST_PATH) {
       return yes({ talks: controls.past.map(({ id, lines }) => ({ id, said: lines[0]!.said, at: lines.at(-1)!.asked_at })) });
@@ -160,11 +190,16 @@ export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
       controls.places.push(place);
       controls.talk.push(line);
       const first = { ...line };
-      run(line);
+      run(line, place);
       return yes(first);
     }
     if (path === ASSISTANT_STOP_PATH) halt();
     if (path === ASSISTANT_NEW_PATH) close();
+    if (path === ASSISTANT_UNDO_PATH) {
+      const report = revised.get(body.id ?? 0);
+      if (!report || !reports.undoOf(report, body.id!)) return no(409, '这一处后来又改过，或者报告已被删除，无法撤销');
+      if (reports.undoOf(report, body.id!) === 'can') reports.undo(report);
+    }
     if (path === ASSISTANT_REOPEN_PATH) {
       const back = controls.past.find((one) => one.id === body.id);
       if (!back) return no(404, '没有这一段聊天');

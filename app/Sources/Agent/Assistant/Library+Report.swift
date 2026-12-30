@@ -53,6 +53,46 @@ extension Library {
         return true
     }
 
+    /// 换上改好的正文，另存的 MD 跟着换
+    func reviseReport(_ id: Int64, body: String, sources: [ReportRecords.Source], line: Int64) throws {
+        try database.together { try database.reports.revise(id, body: body, sources: sources, line: line, at: now()) }
+        fileReport(id)
+        changes.recordAssistant()
+    }
+
+    /// 没改过、已经删了的回 false
+    func undoReport(_ id: Int64) throws -> Bool {
+        guard let row = try database.reports.row(id), !row.trashed, try database.together({ try database.reports.undo(id, at: now()) }) else { return false }
+        fileReport(id)
+        changes.recordAssistant()
+        return true
+    }
+
+    func reportEdits(_ id: Int64) throws -> Int { try database.reports.edits(id) }
+
+    /// 聊天里的这一句改过哪份报告，现在撤不撤得了；报告删了、后来又改过的是 nil
+    func reportEdit(by line: Int64) throws -> (report: Int64, undo: AssistantAPI.Line.Undo)? {
+        guard let edit = try database.reports.edit(by: line) else { return nil }
+        if edit.undone { return (edit.report, .done) }
+        guard edit.last, try database.reports.row(edit.report)?.trashed == false else { return nil }
+        return (edit.report, .can)
+    }
+
+    /// 开始改、改完了：窗口来看一眼
+    func touchedReport() { changes.recordAssistant() }
+
+    /// 另存的那份 MD 在哪；被挪走了、删掉了的先重写一份
+    func reportPlace(_ id: Int64) throws -> FilePlace {
+        let missing = Rejection(status: 404, message: "找不到这份报告，可能已被删除")
+        guard let row = try database.reports.row(id), !row.trashed, !row.body.isEmpty else { throw missing }
+        func place(_ file: String?) -> URL? {
+            file.map { folder(.reports).appending(path: $0) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        }
+        if place(row.file) == nil { fileReport(id) }
+        guard let file = place(try database.reports.row(id)?.file) else { throw Rejection(status: 500, message: "无法保存这份报告的文件，详细信息已记录在后台日志中") }
+        return .init(path: file.path)
+    }
+
     // MARK: - 凭哪几条
 
     /// 这几条现在是什么样，照四组排；用户自己看的，标了「不给其他 AI 看」的照样列。标题照现在的，没有了的照写报告那时候的

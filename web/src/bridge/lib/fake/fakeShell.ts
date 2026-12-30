@@ -113,8 +113,7 @@ export function fakeTransport(): Transport {
   const picks = { folder: backup.pick, 'tweet-database': settings.pickDatabase, 'higithub-export': higithub.pick, 'cover-image': covers.pick };
   let extras = new Map<number, PrototypeExtras>();
   let authors: Record<string, PrototypeAuthor> = {};
-  const custom = new Map<number, unknown>();
-  const undos = createUndoLog();
+  const custom = new Map<number, unknown>(), undos = createUndoLog();
   // 作者的名单：推文的、公众号的、Reddit 的、小红书的、Instagram 的（新原型各放一份）
   const people = fakeAuthors(() => {
     const data = window.HMC as Partial<Record<'authors' | 'wechatAccounts' | 'redditUsers' | 'xhsAuthors' | 'insAuthors', Record<string, PrototypeProfile>>> | undefined;
@@ -340,6 +339,7 @@ export function fakeTransport(): Transport {
       if (message.type === 'reveal' && message.what === 'original') return reply({ status: 200, body: { path: '/假的原文件' } });
       if (!controls.online) return reply({ status: 0, body: { error: '无法连接后台' } });
       if (message.type === 'reveal' && message.what === 'prompt') return reply(prompts.place(message.item));
+      if (message.type === 'reveal' && message.what === 'report') return reply(reports.place(message.item));
       if (message.type === 'reveal' && message.what === 'item') return reply(revealFile(controls.items, message.item, controls.revealed));
       if (message.type === 'save') return held ? void held.push({ type: 'response', id: message.id, ...saves.save(message) }) : reply(saves.save(message)); // pause 时存图的回话也先扣着（看「正在下载原图」）
       void settings.reveal().then(reply);

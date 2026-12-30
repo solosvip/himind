@@ -6,7 +6,7 @@ const item = (id: number, lead = `第 ${id} 条`) => ({ id, lead }) as Item;
 const source = (id: number, lead?: string): ReportSource =>
   ({ key: `x/${id}`, group: 'item', kind: 'item', title: `第 ${id} 条`, note: null, id, item: item(id, lead), gone: false });
 const report = (change: Partial<Report> = {}): Report => ({
-  id: 4, title: '纸船怎么折', asked: '', state: 'done', checking: false, problem: null, beganAt: new Date(0),
+  id: 4, title: '纸船怎么折', asked: '', state: 'done', checking: false, problem: null, beganAt: new Date(0), edits: 0,
   blocks: [{ kind: 'text', text: '两种折法' }], sources: [source(7), source(8)], ...change,
 });
 

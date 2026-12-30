@@ -51,7 +51,7 @@ public enum WindowAPI {
         .union(LocalModelAPI.paths).union(ModelSharingAPI.paths).union(ReadingAPI.paths)
         .union(StartAPI.paths).union(SemanticAPI.paths).union(TypesetStyleAPI.paths)
         .union(StatsAPI.paths).union(YouTubeToolsAPI.paths).union(LocalFilesAPI.forwarded).union(PromptAPI.forwarded)
-        .union(AssistantAPI.paths)
+        .union(AssistantAPI.paths.subtracting([ReportAPI.place]))
 
     /// 列表、时间轴只要哪一类（MarkAPI）
     public enum Filter: String, Sendable, CaseIterable {

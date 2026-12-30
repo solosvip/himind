@@ -25,13 +25,13 @@ extension Bridge {
         return BridgeMessage.response(id: id, status: 200, body: Self.path(path))
     }
 
-    /// 在访达里显示一条提示词（提示词第 06 张）：选中它文件夹里的 提示词.md，被删掉了的后台先重写一份
-    func showPrompt(id: Int, _ prompt: Int64) async -> [String: Any] {
-        guard let reply = try? await client.send("GET", "\(PromptAPI.place)?id=\(prompt)") else {
+    /// 在访达里显示一条提示词（提示词第 06 张）、一份报告（助手第 06 张）：文件在哪问后台，被删掉了的后台先重写一份
+    func showPlace(id: Int, _ route: String, _ one: Int64, _ what: String) async -> [String: Any] {
+        guard let reply = try? await client.send("GET", "\(route)?id=\(one)") else {
             return BridgeMessage.response(id: id, status: 0, body: Self.error("无法连接后台"))
         }
-        guard reply.status == 200, let place = try? WindowAPI.decoder.decode(PromptAPI.Place.self, from: reply.body) else {
-            return BridgeMessage.response(id: id, status: reply.status == 200 ? 500 : reply.status, body: Self.error("未能获取这条提示词的文件位置"))
+        guard reply.status == 200, let place = try? WindowAPI.decoder.decode(FilePlace.self, from: reply.body) else {
+            return BridgeMessage.response(id: id, status: reply.status == 200 ? 500 : reply.status, body: Self.error("未能获取\(what)的文件位置"))
         }
         reveal(URL(filePath: place.path))
         return BridgeMessage.response(id: id, status: 200, body: Self.path(place.path))

@@ -93,6 +93,7 @@ import Testing
         "1630ab098cf4faeb360cd2b8ed76b89cb706f6188b8d7d9f3139edb1a3751c32",  // 第 82 步：助手写的报告（v0.4.897）
         "189d418bccf78fb5ba4021aeea41a27dea279a9d4464f03be14b671559f7a940",  // 第 83 步：可能是同一样的两页，凭什么这么觉得（v0.4.898）
         "ba632c1fd03ab4bae1eff51326d30f4f9ced776a99d53898efbd60099f42eb56",  // 第 84 步：自己读收藏花了多少、用户点了要读哪几条（知识库第 39 张）
+        "572e09409093e1bdc718a99e8d76b0f947f856604e5c61aa97b370dfed6e2f79",  // 第 85 步：报告改过一段的，改以前的整份（v0.4.905）
     ]
 
     @Test("发出去的结构步骤一字不改，只往后加") func migrationsOnlyGrow() {

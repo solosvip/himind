@@ -15,7 +15,7 @@ import { dateText } from '../../shared';
 import { useKeyText } from '../../shortcuts';
 import { doingText, endText } from './answer';
 import {
-  bar, clearBar, dropQuote, endPick, enterBar, foldBar, leaveBar, openTalk, pickedOne, putQuery, saidBar, startPick, typeInBar, useBar,
+  bar, clearBar, dropQuote, endPick, enterBar, foldBar, leaveBar, openTalk, pickedOne, putQuery, saidBar, startPick, typeInBar, useBar, type Quoted,
 } from './bar';
 import { BarChips } from './BarChips';
 import { BarEnd } from './BarEnd';
@@ -69,6 +69,9 @@ const WAIT = 400;
 /** 收着时那一行写得下的，再长也看不见 */
 const SEEN = 120;
 
+/** 选中的字、它在哪一段，写进「他正看着什么」里 */
+const placed = (quote: Quoted | null) => (quote ? { quote: quote.text, ...(quote.passage && { passage: quote.passage }) } : {});
+
 const sizesNow = (): Sizes => ({
   width: tokenPx('--ask-w'), height: tokenPx('--h-ask'), wide: tokenPx('--ask-w-on'), tall: tokenPx('--h-ask-on'), bottom: tokenPx('--ask-bottom'),
   margin: tokenPx('--sp-24'), edge: tokenPx('--sp-12'), top: tokenPx('--tb-band'), snap: SNAP,
@@ -90,7 +93,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, spot, here
   const { shown, found, latest } = useFound({ shell, query, q, data, fallbackSource, on: on && !only && !saying });
   const hints = only || saying ? [] : hintsOf(list), rows = only || saying ? [] : rowsOf(shown, query, words);
   const idle = big && !busy && !q && !only && !narrowedTo(query) && (quote !== null || !talk || !lines.length);
-  const says = idle ? hintsFor({ ...showing, ...(quote && { quote }) }) : [];
+  const says = idle ? hintsFor({ ...showing, ...placed(quote) }) : [];
 
   // 停在哪一样上：挑条件时是第几个（一直停着一个），平时记着是哪一样，后到的排到它前面也不把它挤走
   const typed = JSON.stringify([text, picking, query]);
@@ -139,8 +142,8 @@ export function AskBar({ shell, data, names, fallbackSource, showing, spot, here
     onGo(to);
   };
   const openRow = (one: Row) => go({ to: 'row', row: one, query: { ...query, q } });
-  const say = useStable(async (words: string, about: string | null = quote) => {
-    const reply = await talks.say(words, { ...showing, ...(about && { quote: about }) }, spot), now = bar.get().text.trim();
+  const say = useStable(async (words: string, about: Quoted | null = quote) => {
+    const reply = await talks.say(words, { ...showing, ...placed(about) }, spot), now = bar.get().text.trim();
     if (reply.ok) return void ((!now || now === words) && saidBar());
     if (reply.reason === 'unset') return onChoose(form.current!.querySelector<HTMLElement>('.askbar-go') ?? input.current!, () => void say(words, about));
     showToast(reply.reason === 'offline' ? '无法连接后台，未能发送' : `未能发送：${reply.message}`, { icon: 'alert' });
@@ -191,7 +194,11 @@ export function AskBar({ shell, data, names, fallbackSource, showing, spot, here
     const reply = await talks.reopen(id);
     if (!reply.ok) showToast(reply.reason === 'offline' ? '无法连接后台，未能打开这段聊天' : `未能打开这段聊天：${reply.message}`, { icon: 'alert' });
   };
-  const again = useStable((one: (typeof lines)[number]) => void say(one.said, one.quote));
+  const again = useStable((one: (typeof lines)[number]) => void say(one.said, one.quote === null ? null : { text: one.quote }));
+  const undo = useStable(async ({ id }: Pick<(typeof lines)[number], 'id'>) => {
+    const reply = await talks.undo(id);
+    if (!reply.ok) showToast(reply.reason === 'offline' ? '无法连接后台，未能撤销' : `未能撤销：${reply.message}`, { icon: 'alert' });
+  });
   const show = useStable(onOpen);
 
   const grip = useGrip({ at, place, onDrag: setDragging, onTap: () => input.current!.focus() });
@@ -199,7 +206,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, spot, here
   const upper = (
     <>
       {talk && (
-        <TalkPane {...{ lines, grip }} here={open} onOpen={show} older={past.length > 0} onAgain={again} onOlder={older} onFold={foldBar}
+        <TalkPane {...{ lines, grip }} here={open} onOpen={show} older={past.length > 0} onAgain={again} onUndo={undo} onOlder={older} onFold={foldBar}
           onRenew={() => { void talks.renew(); input.current!.focus(); }} />
       )}
       <BarUpper
@@ -284,6 +291,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, spot, here
             does={doesText(enter, busy, { q, found, semantic: data.semantic })}
             asks={enter === 'ask'}
             shortcut={key('ask')}
+            onUndo={!big && ended?.undo === 'can' ? () => void undo(ended) : null}
             onMore={openTalk}
             onStop={() => void talks.stop()}
           />

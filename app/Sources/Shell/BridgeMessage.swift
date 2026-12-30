@@ -14,7 +14,7 @@ import Shared
 //                                    只认这次开着时外框自己存的文件）或 exported（导出好的，带 path；只认这次开着时 place 给过网页的导出文件夹里面的，
 //                                    媒体下载第 04 张）或 item（一条收藏，带 item 编号：外框问后台它的 内容.md 在哪、选中它，回 {path}；
 //                                    详情下面「文件路径」那一行、本机文件的「O」，公众号这条线第 21 张）或 prompt（一条提示词，item 是它的编号：
-//                                    选中它的 提示词.md，提示词第 06 张）；外框回一条 response
+//                                    选中它的 提示词.md，提示词第 06 张）或 report（助手写的一份报告，item 是它的编号，助手第 06 张）；外框回一条 response
 //     save     {id, src, format, name, folder?}  导出一张图（第 20 张工单）：src 只认资料库里的原图（himind://files/item/…）
 //                                    或详情里记着的原网站地址（交给后台核对、下），format 是 webp、png 或 mp4（动图），name 是不带扩展名的文件名；
 //                                    folder 是 place 给过的导出文件夹（不写是「下载」），回 response {path}；不照办的（不是原图、没写对）回 400 和原因
@@ -109,6 +109,8 @@ enum BridgeMessage {
         case item(Int64)
         /// 一条提示词的 提示词.md（同样只带编号）
         case prompt(Int64)
+        /// 助手写的一份报告另存的 MD（同样只带编号）
+        case report(Int64)
         /// 用默认程序打开一条电脑上的文件的原件（同样只带编号）
         case original(Int64)
     }
@@ -183,15 +185,10 @@ enum BridgeMessage {
             switch what {
             case "library": return .reveal(id: id, what: .library)
             case "plugin": return .reveal(id: id, what: .plugin)
-            case "item":
-                guard let item = message["item"] as? Int, item > 0 else { return nil }
-                return .reveal(id: id, what: .item(Int64(item)))
-            case "prompt":
-                guard let item = message["item"] as? Int, item > 0 else { return nil }
-                return .reveal(id: id, what: .prompt(Int64(item)))
-            case "original":
-                guard let item = message["item"] as? Int, item > 0 else { return nil }
-                return .reveal(id: id, what: .original(Int64(item)))
+            case "item", "prompt", "report", "original":
+                guard let item = (message["item"] as? Int).map(Int64.init), item > 0 else { return nil }
+                let one: Reveal = what == "item" ? .item(item) : what == "prompt" ? .prompt(item) : what == "report" ? .report(item) : .original(item)
+                return .reveal(id: id, what: one)
             case "saved", "exported":
                 guard let path = message["path"] as? String, path.hasPrefix("/") else { return nil }
                 return .reveal(id: id, what: what == "saved" ? .saved(path) : .exported(path))

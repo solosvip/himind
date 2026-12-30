@@ -15,9 +15,11 @@ public enum AssistantAPI {
     public static let fresh = "/v1/assistant/new"
     /// GET 收起来的那几段，最近说过的在前，回 Past
     public static let past = "/v1/assistant/past"
-    /// POST Reopening 接着收起来的那段说：现在这段收着，回那一段的 Talk。正在答的先停下；没有那一段 404
+    /// POST One 接着收起来的那段说：现在这段收着，回那一段的 Talk。正在答的先停下；没有那一段 404
     public static let reopen = "/v1/assistant/reopen"
-    public static let paths = Set([talk, line, say, stop, fresh, past, reopen]).union(ReportAPI.paths)
+    /// POST One 撤掉这一句改的，回 Talk。后来又改过的、正在改的 409
+    public static let undo = "/v1/assistant/undo"
+    public static let paths = Set([talk, line, say, stop, fresh, past, reopen, undo]).union(ReportAPI.paths)
 
     public static let noModelStatus = 428
     public static let noModel = "未选择模型，请在设置的「AI 功能」中为「助手」选择"
@@ -43,11 +45,13 @@ public enum AssistantAPI {
         public var picked: [Int64]?
         /// 选中的一段字
         public var quote: String?
+        /// 选中的字在报告里的：那一段开头的几十个字。只选了两三个字时，别处也会有一样的
+        public var passage: String?
 
         public init(page: String? = nil, item: Int64? = nil, topic: String? = nil, prompt: Int64? = nil, report: Int64? = nil,
-                    picked: [Int64]? = nil, quote: String? = nil) {
+                    picked: [Int64]? = nil, quote: String? = nil, passage: String? = nil) {
             (self.page, self.item, self.topic, self.prompt, self.report) = (page, item, topic, prompt, report)
-            (self.picked, self.quote) = (picked, quote)
+            (self.picked, self.quote, self.passage) = (picked, quote, passage)
         }
     }
 
@@ -72,7 +76,8 @@ public enum AssistantAPI {
         public init(id: Int64, said: String, at: Date) { (self.id, self.said, self.at) = (id, said, at) }
     }
 
-    public struct Reopening: Codable, Sendable, Equatable {
+    /// 哪一段、哪一句
+    public struct One: Codable, Sendable, Equatable {
         public var id: Int64
         public init(id: Int64) { self.id = id }
     }
@@ -84,6 +89,8 @@ public enum AssistantAPI {
     public struct Line: Codable, Sendable, Equatable {
         /// running 正在答；stopped 用户停下的，或者答到一半 himind 关了；failed 没答成，problem 写着为什么
         public enum State: String, Codable, Sendable { case running, done, stopped, failed }
+        /// can 这一句改过东西，撤得回去；done 已经撤了
+        public enum Undo: String, Codable, Sendable { case can, done }
 
         public var id: Int64
         public var said: String
@@ -97,18 +104,20 @@ public enum AssistantAPI {
         /// 正在做哪一步；正在写、答完了不写
         public var doing: Doing?
         public var refs: [Ref]
+        /// 没改过东西、撤不了的不写
+        public var undo: Undo?
 
         public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil, quote: String? = nil,
-                    doing: Doing? = nil, refs: [Ref] = []) {
+                    doing: Doing? = nil, refs: [Ref] = [], undo: Undo? = nil) {
             (self.id, self.said, self.askedAt, self.state) = (id, said, askedAt, state)
-            (self.answer, self.problem, self.quote, self.doing, self.refs) = (answer, problem, quote, doing, refs)
+            (self.answer, self.problem, self.quote, self.doing, self.refs, self.undo) = (answer, problem, quote, doing, refs, undo)
         }
     }
 
     public struct Doing: Codable, Sendable, Equatable {
         /// think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；
-        /// write 在写报告、check 在核对它，what 是报告的题目，report 是它的编号
-        public enum Kind: String, Codable, Sendable { case think, search, read, tree, write, check }
+        /// write 在写报告、check 在核对它、revise 在改它的一段，what 是报告的题目，report 是它的编号
+        public enum Kind: String, Codable, Sendable { case think, search, read, tree, write, check, revise }
         public var kind: Kind
         public var what: String?
         public var report: Int64?

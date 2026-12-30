@@ -29,10 +29,12 @@ export interface TalkData {
   renew(): Promise<void>;
   /** 接着收起来的那一段说 */
   reopen(id: number): Promise<Result<unknown>>;
+  /** 撤掉这一句改的 */
+  undo(id: number): Promise<Result<unknown>>;
   look(): Promise<void>;
   seen(): void;
   onEnd(listener: Ended): () => void;
-  /** 刚开始写一份报告：正在答的那句 doing 里带着是哪一份 */
+  /** 刚开始写、改一份报告：正在答的那句 doing 里带着是哪一份 */
   onWrite(listener: Ended): () => void;
 }
 
@@ -135,6 +137,7 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
       await look();
       return reply;
     },
+    undo: (id) => whole(assistant.undo(id)),
     look,
     seen: () => void (store.get().fresh !== null && set({ fresh: null })),
     onEnd(listener) {

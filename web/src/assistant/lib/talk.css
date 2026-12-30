@@ -43,6 +43,7 @@
 .ask-ai b { font-weight: 600; }
 .ask-doing { display: flex; align-items: center; gap: var(--sp-8); color: var(--c-text-2); }
 .ask-doing > span:not(.status-dot) { min-width: 0; }
+.ask-undo { justify-self: start; }
 .ask-doing[data-bad] > span { flex: 1; color: var(--c-danger-text); }
 
 /* 指着哪一样：行里的小数字，和下面那一行前面的是同一颗 */

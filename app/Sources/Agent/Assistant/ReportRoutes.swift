@@ -12,6 +12,12 @@ struct ReportRoutes: Sendable {
             guard let id = request.query["id"].flatMap(Int64.init) else { throw Rejection.badRequest("id 要写那份报告的编号") }
             guard let report = try await assistant.report(id) else { throw Rejection(status: 404, message: "找不到这份报告，可能已被删除") }
             return .encoded(report)
+        case ("GET", ReportAPI.place):
+            guard let id = request.query["id"].flatMap(Int64.init) else { throw Rejection.badRequest("id 要写那份报告的编号") }
+            return .encoded(try await assistant.library.reportPlace(id))
+        case ("POST", ReportAPI.undo):
+            try await assistant.undoReport(try Self.change(request))
+            return .encoded(try await assistant.reports())
         case ("POST", ReportAPI.remove):
             try await assistant.removeReport(try Self.change(request))
             return .encoded(try await assistant.reports())

@@ -1,6 +1,6 @@
-/* 一份报告：题目、一行说明、正文；指着小数字出来的小卡。只引用令牌（styles/reportPage.css 和 tokens.css） */
+/* 一份报告：题目、一行说明、正文；指着小数字出来的小卡；选中几个字浮出来的「修改这一段」。只引用令牌（styles/reportPage.css 和 tokens.css） */
 .rp {
-  box-sizing: border-box; max-width: var(--col-w); margin: 0 auto; padding: var(--sp-8) var(--col-pad) var(--report-foot);
+  position: relative; box-sizing: border-box; max-width: var(--col-w); margin: 0 auto; padding: var(--sp-8) var(--col-pad) var(--report-foot);
   font: var(--type-body); color: var(--c-text); overflow-wrap: anywhere; text-autospace: normal;
 }
 .rp > h1 { margin: 0; font: var(--type-title); }
@@ -8,9 +8,16 @@
 .rp-meta { display: flex; align-items: center; gap: var(--sp-6); margin: var(--sp-4) 0 0; font: var(--type-caption); color: var(--c-text-2); }
 .rp-meta[data-bad] { color: var(--c-danger-text); }
 
-.rp-body > h2, .rp-from > h2 { margin: var(--report-part) 0 0; font: var(--type-title-sm); }
-.rp-body > p { margin: var(--sp-12) 0 0; }
-.rp-body > .rp-lead { margin-top: var(--sp-20); font: var(--type-report-lead); }
+/* 一块一个壳。正在改的那几块、那一步变淡，慢慢呼吸；换上新的以后底下垫一层浅蓝，亮一下就淡掉 */
+.rp-body [data-changing] { animation: rp-changing var(--dur-breathe) ease-in-out infinite alternate; }
+@keyframes rp-changing { from { opacity: .5; } to { opacity: .25; } }
+.rp-lit {
+  position: absolute; right: var(--sp-8); left: var(--sp-8); border-radius: var(--r-block); background: var(--c-now); opacity: 0; pointer-events: none;
+}
+
+.rp-block > h2, .rp-from > h2 { margin: var(--report-part) 0 0; font: var(--type-title-sm); }
+.rp-block > p { margin: var(--sp-12) 0 0; }
+.rp-block > .rp-lead { margin-top: var(--sp-20); font: var(--type-report-lead); }
 /* 正在写的：写好一块淡进来一块 */
 .rp[data-writing] .rp-body > * { animation: rp-rise var(--dur-layout) var(--ease-out) backwards; }
 @keyframes rp-rise { from { opacity: 0; transform: translateY(var(--report-rise)); } }
@@ -108,8 +115,20 @@ ul.rp-list > li::before { content: '•'; }
   font: var(--type-report-cell); overflow-wrap: anywhere;
 }
 
+/* 选中几个字：旁边浮出来的一颗 */
+.rp-pick {
+  position: fixed; z-index: var(--z-tip); display: inline-flex; align-items: center; gap: var(--sp-6); height: var(--h-btn);
+  padding: 0 var(--sp-8) 0 var(--sp-12); border: 0; border-radius: var(--r-full);
+  background: var(--glass-float); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--sh-float);
+  font: var(--type-ui-medium); color: var(--c-text); white-space: nowrap; animation: rp-peek var(--dur-fast) var(--ease-out);
+}
+.rp-pick > .icon { color: var(--c-accent); }
+.rp-pick > .keycap { margin: 0; }
+.rp-pick:hover { background: linear-gradient(var(--c-hover), var(--c-hover)) var(--glass-float); }
+
 /* 减少动态效果：只淡，不挪 */
 @media (prefers-reduced-motion: reduce) {
   .rp { --report-rise: 0px; }
+  .rp-body [data-changing] { animation: none; opacity: .4; }
   @keyframes rp-peek { from { opacity: 0; } }
 }

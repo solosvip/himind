@@ -16,10 +16,12 @@ describe('助手写的报告', () => {
   test('一份：小标题、段落、带图的一步步、表格、并排的图都读得懂；删了的那条写着没有了', () => {
     const report = parseReport(samples.assistantReport)!;
     expect(report.blocks.map((one) => one.kind)).toEqual(['text', 'heading', 'list', 'table', 'figures']);
+    expect([report.edits, ...report.blocks.map((one) => one.changing)]).toEqual([1, true, undefined, undefined, undefined, undefined]);
     expect(report.blocks[2]).toMatchObject({
       ordered: true,
       items: [
-        { text: '对折两回[[n0000000301]]', figures: [{ key: 'x/101', film: false, width: 1200, height: 800, poster: null }] }, { text: '把底撑开', figures: [] },
+        { text: '对折两回[[n0000000301]]', figures: [{ key: 'x/101', film: false, width: 1200, height: 800, poster: null }] },
+        { text: '把底撑开', figures: [], changing: true },
       ],
     });
     expect(report.blocks[4]).toMatchObject({ figures: [{ key: 'p5', film: true, width: null }] });
@@ -36,16 +38,18 @@ describe('助手写的报告', () => {
     expect(parseReports({ reports: [{ id: 1, title: '缺日子', state: 'done' }] })).toBeNull();
   });
 
-  test('网页发的和样例一样：要名单、要一份、删掉、放回来', () => {
+  test('网页发的和样例一样：要名单、要一份、删掉、放回来、撤掉最近改的、在访达中显示', () => {
     const sent: object[] = [];
     const { reports } = createShell({ post: (message) => sent.push(message), listen: () => {} });
     void reports.list();
     void reports.one(4);
     void reports.remove(4);
     void reports.restore(4);
-    const web = samples.webToShell, mine = sent.slice(-4);
-    (['requestReports', 'requestReport', 'removeReport', 'restoreReport'] as const)
+    void reports.undo(4);
+    void reports.reveal(4);
+    const web = samples.webToShell, mine = sent.slice(-6);
+    (['requestReports', 'requestReport', 'removeReport', 'restoreReport', 'undoReport', 'revealReport'] as const)
       .forEach((name, at) => expect({ ...mine[at], id: web[name].id }, name).toEqual(web[name]));
-    expect(REPORT_PATHS).toHaveLength(4);
+    expect(REPORT_PATHS).toHaveLength(5);
   });
 });
