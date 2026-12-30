@@ -1,6 +1,6 @@
 // 大标题：折行先落在标点后面；一段太长的在词和词之间折，不把一个词拆到两行。
 import { Fragment } from 'react';
-import { Words } from '../../topic-page';
+import { Words } from '../../parts';
 import { phrases } from './text';
 import './library.css';
 
