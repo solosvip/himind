@@ -185,7 +185,9 @@ expect "点「‹」退出这次搜索：详情里不再标黄（防：搜完了
 ab eval "(() => { const ids = Object.values(window.__dh); window.__fakeShell.items = window.__fakeShell.items.filter((one) => !ids.includes(one.id)); window.__fakeShell.mark(ids, {}); return true; })()" >/dev/null
 
 # —— 搜不到：说清楚；点别处收起来
-# 没放条件时哪儿都没有的，回车是交给助手（askBar.sh 看着）：这里放着「X」
+# 没放条件时哪儿都没有的，回车是交给助手（askBar.sh 看着）：先回到全部推文，⌘F 放着「X」
+ab eval "$S.\$('.sb-nav [data-source=x]').click()" >/dev/null
+expect "（回到全部推文）" "$S.title() === '全部推文'"
 ab eval "$P.find()" >/dev/null
 expect "再打开框，在 X 里搜" "!!$P.panel() && $P.chips().length === 1"
 ab eval "$P.type('没有这种字zqx')" >/dev/null

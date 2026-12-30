@@ -249,7 +249,7 @@ expect "答完了人已经走开：不拽回去，框里写着答了什么（防
 # 停下、没答成、几个词哪儿都没有
 ask_all ''
 say 帮我再找一遍 held
-expect "（在答，右边有「停下」）" "$B.busy() && !!$S.\$('.askbar-stop')"
+expect "（在答，右边有「停止」）" "$B.busy() && !!$S.\$('.askbar-stop')"
 ab eval "$S.\$('.askbar-stop').click()" >/dev/null
 expect "停下：马上不答了，写着已停止，框不自己展开" "$B.last().state === 'stopped' && !$B.busy() && $B.grey() === '已停止' && !$B.talk() || $B.grey()"
 ab eval "$pace.release('assistant'); $B.F.assistant.outcome = { answer: '', state: 'failed', problem: '模型没有回应' }; true" >/dev/null
