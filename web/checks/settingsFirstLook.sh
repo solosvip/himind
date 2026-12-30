@@ -13,10 +13,18 @@ ab eval "window.__firstLook = (() => {
       T.\$\$('[role=switch]', page).map((s) => [s.getAttribute('aria-label'), s.getAttribute('aria-checked'), s.disabled, Math.round((T.box(s.firstElementChild).left - T.box(s).left) * 10)]),
       T.\$\$('.set-row', page).length, Math.round(T.box(page).height), T.\$\$('button', page).map((b) => b.disabled)]) };
   };
+  // 后台隔多久回：点进来当场去要的（头一拨）过 wait 毫秒，头一样回来以后才去要的过 later 毫秒。照先后分，不照过了多久分，机器慢也不会认错
+  const pace = (wait, later = wait) => {
+    let asked = false, back = false;
+    Object.defineProperty(window.__fakeShell, 'wait', { configurable: true, get() {
+      if (!asked) { asked = true; setTimeout(() => (back = true), wait); }
+      return back ? later : wait;
+    } });
+  };
   return {
     frames,
-    async go(tab, wait, ms, stall = 0) {
-      window.__fakeShell.wait = wait;
+    async go(tab, wait, ms, { stall = 0, later } = {}) {
+      pace(wait, later);
       frames.length = 0;
       // 点进来紧接着网页卡住 stall 毫秒（主线程被别的活占住；排成点击之后的下一件活，和点击不在同一件里）
       if (stall) setTimeout(() => { const until = performance.now() + stall; while (performance.now() < until); }, 0);
@@ -30,7 +38,7 @@ ab eval "window.__firstLook = (() => {
         const one = look(tab);
         if (one) frames.push({ at: Math.round(performance.now() - start), ...one });
       }
-      window.__fakeShell.wait = 0;
+      pace(0);
       return true;
     },
     seen: () => frames.filter((one) => one.seen),
@@ -43,11 +51,11 @@ ab eval "window.__firstLook = (() => {
 ab eval "$T.key('Comma', ',')" >/dev/null
 expect "打开设置" "!!$T.\$('.settings')"
 for tab in 收集 'AI 功能' 备份; do
-  # 一页最多等 150 毫秒就露。「AI 功能」每样 100 毫秒才回：有哪样等别的回来才去要的，加起来过了 150，露出来以后还要冒（待定第 276 张）
-  back=40; [ "$tab" = 'AI 功能' ] && back=100
+  # 一页最多等 150 毫秒就露，所以要的几样都得点进来当场去要。等别的回来才去要的，这里过 400 毫秒才回，露出来以后一定还要冒（待定第 276 张）；
+  # 当场去要的 40 毫秒就回：原来靠「一趟 100 毫秒、两趟超过 150」来分，机器一慢，一趟也超（待定 291）
   ab eval "$T.tab('关于').click()" >/dev/null
   expect "（先到「关于」）" "$T.title() === '关于'"
-  ab eval "$F.go('$tab', $back, 900)" >/dev/null
+  ab eval "$F.go('$tab', 40, 900, { later: 400 })" >/dev/null
   check "头一次进「$tab」：数据回来再露出来，露出来就是最后的样子（防：开关先画成关着再滑开，几行先没有再冒出来）" "$F.seen().length > 5 && $F.steady() && !$F.seen().some((one) => one.reading) || $F.show()"
   check "「$tab」里开着的开关画成开着（防：一直照没数据的画，前后一样也算过）" "JSON.parse($F.seen()[0].look)[0].some((s) => s[1] === 'true') || $F.show()"
   check "「$tab」的数据回来马上就露，不等满时间" "$F.frames.filter((one) => !one.seen && one.look === $F.seen()[0].look).length <= 2 || $F.show()"
@@ -62,7 +70,7 @@ done
 # 用「给其他 AI 用」：头一次进要等它的数据；「允许其他程序使用」开着，开关有得滑
 ab eval "window.__fakeShell.local.sharing.on = true; $T.tab('关于').click()" >/dev/null
 expect "（先到「关于」）" "$T.title() === '关于'"
-ab eval "$F.go('给其他 AI 用', 1075, 1600, 1000)" >/dev/null
+ab eval "$F.go('给其他 AI 用', 1075, 1600, { stall: 1000 })" >/dev/null
 check "卡住 1 秒以后头一次进「给其他 AI 用」：露出来就是最后的样子（防：钟在卡住时走完，照没数据的先露，开关、几行随后才冒出来）" "$F.seen().length > 5 && $F.steady() && !$F.seen().some((one) => one.reading) \
   || $F.show()"
 check "「给其他 AI 用」开着的开关画成开着、头一帧是等过的（检查自己的准备）" "JSON.parse($F.seen()[0].look)[0].some((s) => s[1] === 'true') && !$F.frames[0].seen || $F.show()"

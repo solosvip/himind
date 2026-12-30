@@ -94,6 +94,10 @@ window.__paper = (() => {
     return Math.round(Math.min(...names.flatMap((name) => grounds().map((base) => apart(look.tok(`--c-kb-${name}`), base)))));
   };
 
+  /** 该放完的动画都放完了。跟着滚动走的（钟不是整页那一个）、一直转的永远在放，不算 */
+  const settled = () => !document.getAnimations().some((one) => one.timeline === document.timeline && one.playState === 'running'
+    && one.effect.getTiming().iterations !== Infinity);
+
   /** 这一块在每种纸上都量一遍；量完停在最难的那一种上，好拍一张看。选错了地方、没几个字的也算没过 */
   const everyPaper = (selector) => {
     counted = 0;
@@ -142,5 +146,5 @@ window.__paper = (() => {
     return lows;
   };
 
-  return { readPapers, everyPaper, layAt, filmLines };
+  return { readPapers, settled, everyPaper, layAt, filmLines };
 })();

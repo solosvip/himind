@@ -19,8 +19,9 @@ on_papers() {
   ab eval "$T.\$('.sb [data-leave]').click()" >/dev/null
   to_page '.sb-nav [data-kb]' .kt-trunk
 }
-# 现在开着的这一页叫 $1：每种纸上量一遍（没量到几个字的也算没过）
+# 现在开着的这一页叫 $1：每种纸上量一遍（没量到几个字的也算没过）。刚露出来的几样是淡进来的，淡完再量，不然量到的是淡到一半的颜色（待定 291）
 clear_on_paper() {
+  ab wait --fn "$K.settled()" >/dev/null 2>&1 || true
   check "$1：要读的字在每种纸上都过 4.5:1，叶子和线认得出（防：换一种纸、调透以后，绿字和小字糊进纸里）" "$K.everyPaper('.list-pane')"
   [[ -z ${HIMIND_KN_SHOTS-} ]] || ab screenshot "$HIMIND_KN_SHOTS/纸上-$1.png" >/dev/null 2>&1
 }
@@ -124,9 +125,7 @@ to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-dock
 to_page '.tp-dock-row button:nth-child(2)' .tp-step
 clear_on_paper 按存入顺序看-第2条
 ab eval "document.querySelector('.tp-dock-row button:nth-child(5)').click()" >/dev/null
-# 右边那一栏、页上新露出来的是淡进来的：淡完再量
-expect "走到查证（检查自己的准备）" "document.querySelector('.tp-step header').textContent.startsWith('查证')
-  && !document.getAnimations().some((one) => one.playState === 'running' && one.effect.getTiming().iterations !== Infinity)"
+expect "走到查证（检查自己的准备）" "document.querySelector('.tp-step header').textContent.startsWith('查证')"
 clear_on_paper 按存入顺序看-查证
 no_page_errors "知识库：按存入顺序看，在每种纸上"
 fi
