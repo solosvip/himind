@@ -118,6 +118,38 @@ import Testing
         #expect(try await S.recent(run).first?.did.map(\.text) == ["从「人 › 小林」移动到「人 › 老王」"])
     }
 
+    @Test("撤回放上树的那一回：后来归在它下面的不跟着掉，去它原来在的那一处；放它的主干也跟着没了的，各回以前在的地方；再撤一次都回去")
+    func undone() async throws {
+        let run = try await Self.start()
+        defer { run.agent.stop() }
+        try await Self.keep(run, "101", "小林", "老王")
+        let coffee = try #require(try await run.library.withKnowledge { try $0.shape.trunks().first?.id })
+        let friends = try #require(try await Self.change(run, .init(op: .create, to: coffee, kind: .branch, name: "熟人")).id)
+        let lin = try await Self.id(run, "小林"), wang = try await Self.id(run, "老王")
+        let up = try await Self.change(run, .init(op: .move, ids: [lin], to: friends))
+        try await Self.keep(run, "102", "小林的工作室")
+        try await Self.change(run, .init(op: .move, ids: [wang], to: lin))
+        func places() async throws -> [[String]] { [try await Self.place(run, "小林的工作室"), try await Self.place(run, "老王")] }
+        let under = Array(repeating: ["咖啡", "熟人", "小林"], count: 2)
+        #expect(try await places() == under)
+
+        let down = try await Self.change(run, .init(op: .undo, turn: up.turn))
+        #expect(try await Self.waiting(run).stacks.map { $0.pages.map(\.name) } == [["小林"]], "只有它自己回去等着")
+        #expect(try await places() == [["咖啡", "熟人"], ["咖啡", "熟人"]])
+        try await Self.change(run, .init(op: .undo, turn: down.turn))
+        #expect(try await places() == under, "又放回去了，跟着回到它下面")
+
+        // 放它的主干是那一回新添的：主干没了，用户后来挪进来的回原来在的分支；从来没在别处待过的跟着它
+        try await Self.change(run, .init(op: .undo, turn: up.turn))
+        let made = try await Self.change(run, .init(op: .create, kind: .trunk, name: "人"))
+        #expect(try await Self.place(run, "小林") == ["人"])
+        try await Self.change(run, .init(op: .move, ids: [wang], to: lin))
+        try await Self.change(run, .init(op: .undo, turn: made.turn))
+        #expect(try await Self.waiting(run).stacks.map { $0.pages.map(\.name) } == [["小林"]])
+        #expect(try await places() == [["咖啡", "熟人"], ["咖啡", "熟人"]])
+        #expect(try await run.library.withKnowledge { try $0.shape.trunks().map(\.name) } == ["咖啡"])
+    }
+
     @Test("两页写着互相归在对方下面：不绕圈，收成一摞；放好头一页，另一页跟着上去") func circle() async throws {
         let run = try await Self.start()
         defer { run.agent.stop() }

@@ -286,7 +286,7 @@ AgentTests.PromptSheetTests	10	0.02	5/7
 AgentTests.PromptTranslateTests	10	1.33	3/7
 AgentTests.OldPromptDirectionTests	4	1.37	4/7
 AgentTests.PromptReadingTests	6	0.90	6/7
-AgentTests.KnowledgeOnTreeTests	4	0.87	4/7
+AgentTests.KnowledgeOnTreeTests	5	0.87	4/7
 AgentTests.PictureTilesTests	5	2.18	2/7
 AgentTests.PromptMatchTests	13	0.02	7/7
 AgentTests.PromptPictureTests	8	9.06	6/7
@@ -309,11 +309,11 @@ AgentTests.StudyCheckTests	9	0.02	6/7
 AgentTests.StudyFollowTests	6	1.72	1/7
 AgentTests.StudyVoiceTests	5	1.20	3/7
 AgentTests.ReaderRosterTests	4	0.24	1/7
-AgentTests.KnowledgeRowsTests	8	0.96	3/7
+AgentTests.KnowledgeRowsTests	9	0.96	3/7
 AgentTests.TopTests	7	1.45	3/7
 AgentTests.AssistantReportTests	4	1.14	1/7
 AgentTests.ReportTextTests	8	0.10	7/7
-AgentTests.KnowledgeLooseTests	6	0.66	3/7
+AgentTests.KnowledgeLooseTests	7	0.66	3/7
 AgentTests.ReaderPageTests	7	1.77	3/7
 AgentTests.AssistantReviseTests	7	1.67	2/7
 AgentTests.AssistantEditTests	5	-	2/7

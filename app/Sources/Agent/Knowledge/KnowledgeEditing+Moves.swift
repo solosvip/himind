@@ -39,9 +39,9 @@ extension KnowledgeEditing {
         let facet = try target.kind == .facet ? target.id : self.facet(in: target.id, named: turn.name(of: place.facet))
         guard facet != place.facet, let from = try turn.topic(ofFacet: place.facet), let there = try turn.topic(ofFacet: facet) else { return }
         try turn.stale(citing: id, onPageOf: place.facet)
-        if try from != there && turn.place(of: id, on: there) != nil {
+        if from != there, let same = try turn.place(of: id, on: there) {
             // 那一页上本来就有它：这一处拿掉就行
-            try turn.lift(place)
+            try turn.lift(place, for: same)
         } else {
             try turn.update(.places, place.id, ["facet": .text(facet), "position": turn.last(in: facet), "mine": turn.placed])
             try turn.reconsider(moved: place, to: facet)
@@ -92,8 +92,8 @@ extension KnowledgeEditing {
     private func carry(_ id: String, _ row: KnowledgeTable.Row, to topic: String) throws {
         let there = try turn.child(of: topic, .facet, named: KnowledgeTurn.name(row))
         for found in try database.rows("SELECT claim FROM kb_places WHERE facet = ? AND gone_at IS NULL ORDER BY position, id", [.text(id)]) {
-            guard let claim = found[0].text, try turn.place(of: claim, on: topic) != nil else { continue }
-            for place in try turn.places(of: claim) where place.facet == id { try turn.lift(place) }
+            guard let claim = found[0].text, let same = try turn.place(of: claim, on: topic) else { continue }
+            for place in try turn.places(of: claim) where place.facet == id { try turn.lift(place, for: same) }
         }
         for found in try database.rows("SELECT id FROM kb_paragraphs WHERE facet = ? ORDER BY position, id", [.text(id)]) {
             guard let paragraph = found[0].text else { continue }
@@ -355,10 +355,10 @@ extension KnowledgeEditing {
         let id = try needed(change.id, "放哪一格"), to = try turn.node(try needed(change.to, "放到哪"), Set(Level.allCases), "要放的地方")
         let said: [String], name: String
         if KnowledgeID.kind(of: id) == .saying {
+            // 还在树上的，种的时候会拦（KnowledgeTurn.hold）；树上那句删掉了的放得回去
             let one = try turn.saying(id)
-            guard one.row["state"]?.text != "settled" else { throw Rejection(status: 409, message: "这条说法已经归入知识树") }
             said = [id]
-            name = try one.row["waiting"]?.text.flatMap { try turn.row(.waiting, $0)?["name"]?.text } ?? KnowledgeStore.title(KnowledgeTurn.shown(one.row))
+            name = try one.row["waiting"]?.text.flatMap { try turn.row(.waiting, $0)?["name"]?.text } ?? ""
         } else {
             let row = try cell(id)
             guard row["kind"]?.text == "claims" else { throw Rejection(status: 400, message: "新主干需要先确认，不能移动到别处") }
@@ -368,9 +368,10 @@ extension KnowledgeEditing {
         let facet: String, topic: String
         switch to.kind {
         case .facet: (facet, topic) = (to.id, to.row["parent"]?.text ?? "")
-        case .topic: (facet, topic) = (try self.facet(in: to.id, named: name), to.id)
+        case .topic: (facet, topic) = (try self.facet(in: to.id, named: name.isEmpty ? StudyDraft.basics : name), to.id)
         case .trunk, .branch, .twig:
-            let name = try change.name == nil ? name : named(change.name)
+            var name = try change.name == nil ? name : named(change.name)
+            if name.isEmpty { name = KnowledgeStore.title(KnowledgeTurn.shown(try turn.saying(said[0]).row)) }
             topic = try turn.child(of: to.id, .topic, named: name) ?? turn.grow(.topic, under: to.id, name: name)
             facet = try self.facet(in: topic, named: "概况")
             made = topic
