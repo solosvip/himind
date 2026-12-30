@@ -135,8 +135,9 @@ import UniformTypeIdentifiers
         #expect(try await first.wall() == nil)
         agent.stop(keepLibrary: true)
         agent = try await TestAgent.start(library: agent.library, downloadMedia: false)
-        await agent.downloaded()
-        #expect(try await Stage(agent: agent, images: images).wall() == "blue")
+        // 接着下是开起来以后另起的：这时问「下完没有」，还没开始也会当成没活
+        let again = Stage(agent: agent, images: images)
+        try await PhoneInboxTests.waitUntil { try await again.wall() == "blue" }
         // 从备份恢复：图片/ 里缺了这一张
         let library = agent.agent.library, stored = try await library.restoreStored(after: 0, limit: 10)
         for one in stored { try FileManager.default.removeItem(at: agent.library.appending(path: "\(one.folder)/\(one.place)")) }

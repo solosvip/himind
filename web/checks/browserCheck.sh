@@ -275,12 +275,12 @@ no_page_errors() {
   passed "$1：页面没报错"
 }
 # 提示条平时停 4 秒就走。电脑忙时一句命令要好几秒才回，去看时它已经走了，再等也等不到（待定第 217 张：近一周 11 回）。
-# 检查里从下面两个函数开的页让它停 15 秒，产品照旧 4 秒；量它自己几时走的在零件页（partsFeedback.sh），不从这里开。
+# 检查里从下面两个函数开的页让它停 45 秒，产品照旧 4 秒（浏览器偶尔一句命令卡满 30 秒才回，停 15 秒不够）；量它自己几时走的在零件页（partsFeedback.sh），不从这里开。
 # 要等上一批都收起来再往下看的，叫一声 window.__dropToasts()，不干等
 long_toasts="(() => { const real = window.setTimeout, due = [];
   window.setTimeout = (run, ms, ...rest) => {
     if (ms === 4000) due.push(run);
-    return real.call(window, run, ms === 4000 ? 15000 : ms, ...rest);
+    return real.call(window, run, ms === 4000 ? 45000 : ms, ...rest);
   };
   window.__dropToasts = () => { due.splice(0).forEach((run) => run()); return true; }; })();"
 # 打开窗口里的界面（index.html 后面接的是假外框认的参数，见 src/bridge/lib/fake/fakeShell.ts），等假外框装好数据，装上检查用的小工具（$S）
