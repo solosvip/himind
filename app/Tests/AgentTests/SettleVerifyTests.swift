@@ -85,10 +85,12 @@ import Testing
 
     @Test("用户自己的文件撑着的单独问、不开上网，不写它的网址；能上网的那一问里没有他文件里的字；一问最多六句") func split() {
         let many = Self.claims + [Self.mine] + (0..<5).map { VerifyQuestion.Claim(key: .fresh(10 + $0), text: "编的第 \($0) 句", kind: .fact) }
-        let asked = VerifyQuestion.split(many, today: Self.today)
+        let asked = VerifyQuestion.split(many, online: true, today: Self.today)
         #expect(asked.map(\.online) == [true, true, false] && asked.map(\.claims.count) == [6, 2, 1])
         #expect(asked[0].codes == ["S1", "S2", "S3", "S4", "S5", "S6"] && asked[1].claims.first?.text == "编的第 3 句")
         #expect(!asked[0].material.contains("第 14 格") && asked[2].material.contains("第 14 格") && !asked[2].material.contains("https://"))
+        let quiet = VerifyQuestion.split(many, online: false, today: Self.today)
+        #expect(quiet.allSatisfy { !$0.online } && quiet.map(\.codes) == asked.map(\.codes) && quiet.map(\.material) == asked.map(\.material), "都不上网：分法一样")
     }
 
     // MARK: - 读回话
@@ -105,7 +107,7 @@ import Testing
         ], remarks: [.init(said: "c4", fault: .wrong, note: "说要一分钟，说明书写的是三四十秒")]))
     }
 
-    @Test("写法松一点也认得：加粗、半角冒号、号后面又抄一遍那句话、几个网址写在一个「查过」下面、MD 链接、原话里自己有引号和竖线") func loose() {
+    @Test("写法松一点也认得：加粗、半角冒号、号后面又抄一遍那句话、几个网址写在一个「查过」下面、MD 链接、网址套着〔〕、原话里自己有引号和竖线") func loose() {
         let read = VerifyAnswer.read("""
             ```
             **S1** 水温从 88 度提到 92 度，酸味会轻
@@ -120,7 +122,7 @@ import Testing
             - [价目页](https://example.org/shop_(new)) ｜“滤杯（一只）129 元”｜一只卖 129 元
             - <https://example.org/manual?a=1>|"Bloom | 30 to 40 seconds"
             查过：第三方：某某论坛｜https://example.org/faq｜「他说「先别急」，等一会儿」｜先等一会儿
-            查过：〔原始出处〕｜〔说明书〕｜https://example.org/manual｜「先别急着倒水」
+            查过：〔原始出处〕｜〔说明书〕｜〔https://example.org/manual〕｜「先别急着倒水」
             查过：官网上写着 129 元
             原来那句：
             - C3 有遗漏：没说是一只的价
@@ -379,7 +381,7 @@ import Testing
         let guess = "S1\n记号：已证实\n为什么：官网也这么写\n查过：https://example.org/shop?q=第14格｜「滤杯两只 220 元」"
         let (result, asked, opened) = try await Self.verify([guess, "S1\n记号：没查\n为什么：没有上网"], question)
         #expect(asked.map(\.online) == [false, false] && opened.isEmpty)
-        #expect(result.verdicts == [.fresh(3): .init(why: "仅一处来源，未上网查证")])
+        #expect(result.verdicts == [.fresh(3): .init(mark: .single, why: "仅一处来源")])
     }
 
     // MARK: - 从资料库里取
@@ -410,12 +412,25 @@ import Testing
                       .init(said: cell.said, entry: cell.entry, spot: spot)]
         plan.holds = [.init(claim: old[0], said: said[0], relation: .against), .init(claim: old[1], said: said[1], relation: .same),
                       .init(claim: owned, said: said[0], relation: .against)]
-        let asked = try await library.claimsToVerify(plan, from: pending, on: ground)
+        let asked = try await library.claimsToVerify(plan, from: pending, on: ground, online: true)
         #expect(asked.map(\.key) == [.fresh(1), .fresh(2), .old(old[0].id), .old(old[1].id)])
         #expect(asked[0].supports.first?.line == "《磨细了反而更酸。水温提两三度味道更厚。》，阿木，2026-10-22，亲历，https://x.com/amu/status/301：「水温提两三度味道更厚」。利害关系：豆子是自己店里的")
         #expect(asked[1].supports.first?.item != "x/301" && asked[1].supports.first?.stake == nil, "带上来的那句是别的收藏的")
         #expect(asked[2].supports.count == 1 && asked[2].against.map(\.author) == ["阿木"])
         #expect(asked[3].supports.count == 2 && asked[3].against.isEmpty)
+
+        // 不上网：新来的照旧问；老句子只问有人说反了的（标着有争议、有误的分不出更多，不问）、单一来源又来了另一个人的
+        #expect(try await library.claimsToVerify(plan, from: pending, on: ground, online: false).map(\.key) == asked.map(\.key))
+        for mark in [Knowledge.Mark.single, .confirmed, .disputed, .wrong] {
+            for relation in [Knowledge.Relation.same, .adds, .against] {
+                var claim = old[1], one = SettlePlan()
+                claim.mark = mark
+                one.holds = [.init(claim: claim, said: said[1], relation: relation)]
+                let quiet = try await library.claimsToVerify(one, from: pending, on: ground, online: false)
+                #expect(quiet.isEmpty == !(mark == .single || (mark == .confirmed && relation == .against)), "\(mark) \(relation)")
+                #expect(quiet.allSatisfy { $0.mark == mark })
+            }
+        }
 
         // 同一个人又说一遍：没添新的来源
         var again = plan
@@ -423,7 +438,7 @@ import Testing
         let same = try await library.knowledgeEntry(cell.entry)
         var from = pending
         (from.item, from.stake) = (same.item, nil)
-        #expect(try await library.claimsToVerify(again, from: from, on: ground).allSatisfy { if case .fresh = $0.key { true } else { false } })
+        #expect(try await library.claimsToVerify(again, from: from, on: ground, online: true).allSatisfy { if case .fresh = $0.key { true } else { false } })
     }
 
     // MARK: - 「放哪」走完一问

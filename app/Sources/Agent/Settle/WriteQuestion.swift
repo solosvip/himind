@@ -121,11 +121,13 @@ struct WriteQuestion: Sendable {
     /// 用户那几段里引过的，不用它再讲
     private let told: Set<String>
 
-    var online: Bool { !page.isPrivate }
+    /// 能不能去官网补缺
+    let online: Bool
 
     /// machine：用户的电脑是什么样，讲到跑不跑得动的页才告诉它。这是用户自己电脑的事，用户点头以前不带（知识库第 12 张）
-    init(_ page: Page, today: String, machine: String? = nil) {
+    init(_ page: Page, online: Bool, today: String, machine: String? = nil) {
         self.page = page
+        self.online = online && !page.isPrivate
         let machine = page.facets.flatMap(\.claims).contains { $0.text.contains(/内存|显存|显卡|芯片|GPU|[0-9]\s?Gi?B(?![A-Za-z])/) } ? machine : nil
         var codes: [String: String] = [:], claims: [String: Claim] = [:], numbers = SettleNumbers()
         for claim in page.facets.flatMap(\.claims) {
@@ -140,6 +142,7 @@ struct WriteQuestion: Sendable {
         (self.codes, self.claims, self.numbers, self.told) = (codes, claims, numbers, told)
         evidence = Self.evidence(page, [today, machine ?? ""], codes)
         let head = ["今天是 \(today)。"] + (machine.map { ["用户的电脑：\($0)。"] } ?? [])
+            + (self.online ? [] : ["这一问不能上网：缺的写进「还缺」，别写「添」。"])
         material = Self.limits.lazy.map { Self.material(page, head, codes, told, $0) }.first { $0.count <= Self.longest }
             ?? Self.material(page, head, codes, told, Self.limits.last!)
     }
@@ -219,9 +222,7 @@ struct WriteQuestion: Sendable {
         }
         /// 不写的那几面的说法：要写的一段引着它，也得给它看现在是怎么说的
         let others = Dictionary(page.facets.filter { !$0.isOpen }.flatMap(\.claims).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        var lines = head
-        if page.isPrivate { lines.append("这一问不能上网：缺的写进「还缺」，别写「添」。") }
-        lines += ["", "主题：\(SettleText.line(page.name))（\(SettleText.line(page.place))）", "几处来源：\(page.voices)",
+        var lines = head + ["", "主题：\(SettleText.line(page.name))（\(SettleText.line(page.place))）", "几处来源：\(page.voices)",
                   "整页最多 \(page.longest) 个字，现在 \(page.size) 个"]
         lines.append((page.lineOwned ? "一句话（用户自己写的，不动，你写「不变」）：" : "一句话：") + (page.line.isEmpty ? "还没有" : SettleText.line(page.line)))
         lines += page.gaps.enumerated().map { "G\($0 + 1) " + SettleText.line($1.text) }
@@ -292,7 +293,7 @@ private extension WriteQuestion.Source {
     }
 }
 
-private extension Knowledge.Check {
+extension Knowledge.Check {
     /// 第三方｜冲煮协会｜https://……｜「……」｜……
     func line(longest: Int) -> String {
         let said = [quote.map { "「" + $0 + "」" }, quote == says ? nil : says].compactMap { $0 }.filter { !$0.isEmpty && $0 != "「」" }

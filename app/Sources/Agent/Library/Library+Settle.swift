@@ -6,8 +6,8 @@ extension Library {
     // MARK: - 查证
 
     /// 归好的一份里哪几句要查证，照先后：新放上树的；树上的老句子，这回有人说得相反、有补充的，或者只有一处来源、又来了另一个人的。
-    /// 观点没有对错可查；用户自己定过的不再动
-    func claimsToVerify(_ plan: SettlePlan, from entry: Knowledge.Pending, on ground: SettleGround) throws -> [VerifyQuestion.Claim] {
+    /// 观点没有对错可查；用户自己定过的不再动。不上网的（online 是 false），多一处补充比不出新的来，标着有争议、有误的也分不出更多，都不问
+    func claimsToVerify(_ plan: SettlePlan, from entry: Knowledge.Pending, on ground: SettleGround, online: Bool) throws -> [VerifyQuestion.Claim] {
         var days: [String: String] = [:], others: [String: Knowledge.Entry] = [:], asked: [VerifyQuestion.Claim] = []
         for (index, one) in plan.fresh.enumerated() where one.said.kind != .opinion {
             var from = (item: entry.item, stake: entry.stake)
@@ -31,10 +31,11 @@ extension Library {
             let old = there.supports.filter { $0.removed != true }.compactMap { one in items[one.item].map { (one.relation, judged(one, $0, &days)) } }
             let new = holds.map { ($0.relation, source($0.said, entry.item, entry.stake, &days)) }, known = Set(old.map(\.1.voice))
             // 标着别的记号的，又来一处这么说，改不了什么
-            guard holds.contains(where: { $0.relation != .same }) || (claim.mark == .single && new.contains { !known.contains($0.1.voice) }) else { continue }
+            let turned = holds.contains { online ? $0.relation != .same : $0.relation == .against && (claim.mark == .single || claim.mark == .confirmed) }
+            guard turned || (claim.mark == .single && new.contains { !known.contains($0.1.voice) }) else { continue }
             let all = old + new
             asked.append(.init(key: .old(claim.id), text: claim.text, kind: claim.kind, supports: all.filter { $0.0 != .against }.map(\.1),
-                               against: all.filter { $0.0 == .against }.map(\.1)))
+                               against: all.filter { $0.0 == .against }.map(\.1), mark: claim.mark, checked: there.checked))
         }
         return asked
     }
@@ -73,16 +74,20 @@ extension Library {
     /// 用户拖进来的文件：里头可能是自己的稿子、合同
     private func isOwnFile(_ source: String) -> Bool { self.source(source)?.local ?? false }
 
-    /// 按意思找到的几段，写成材料里「别处提到的」。已经撑着它、反着它的那几条不算；彻底删了的、还没补全的跳过。
+    /// 按意思找到的几段，写成材料里「别处提到的」。作者、标题和知识库里的来源（KnowledgeStore.items）写得一样：两边不一样，同一个人就数成了两个。
+    /// 已经撑着它、反着它的那几条不算；彻底删了的、还没补全的跳过。
     /// 用户标着不给其他 AI 看的也跳过：拿它作了参考，它的话会写进别句的「为什么」里
     func elsewhere(_ near: [SemanticSearch.Near], besides claim: VerifyQuestion.Claim) throws -> [VerifyQuestion.Elsewhere] {
         let held = Set((claim.supports + claim.against).map(\.item))
         return try near.compactMap { one in
-            let asked = "SELECT source, source_id, saved_at FROM items WHERE id = ? AND withheld = 0"
+            let asked = """
+                SELECT i.source, i.source_id, i.saved_at, COALESCE(NULLIF(p.author_name, ''), i.author_handle), COALESCE(i.lead_translated, i.lead)
+                FROM items i LEFT JOIN item_previews p ON p.item_id = i.id WHERE i.id = ? AND i.withheld = 0
+                """
             guard let row = try knowledge.database.rows(asked, [.integer(one.item)]).first,
                   let source = row[0].text, let id = row[1].text, !held.contains(source + "/" + id),
                   let head = try? knowledgeHead(of: source + "/" + id) else { return nil }
-            return .init(item: source + "/" + id, title: KnowledgeStore.title(head.title), author: head.author,
+            return .init(item: source + "/" + id, title: KnowledgeStore.title(row[4].text ?? ""), author: row[3].text ?? "",
                          day: head.published.isEmpty ? LocalTime.day(KnowledgeStore.date(row[2]), timeZone) + " 存下" : head.published,
                          url: head.url, text: one.text, local: isOwnFile(source))
         }

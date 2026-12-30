@@ -24,7 +24,7 @@ import Testing
         entries: [.init(title: "三杯都酸？先看水温", author: "小林", day: "2026-11-02", summary: "水温和酸味")],
         facets: [.init(id: "fA", name: "水温", writes: true, claims: [warmer, bitter]),
                  .init(id: "fB", name: "粗细", writes: false, text: "**还酸，就磨细一格。** 两分钟就滴完的，水走得太快，酸先出来[^sC]。", claims: [finer])])
-    static let question = WriteQuestion(page, today: today)
+    static let question = WriteQuestion(page, online: true, today: today)
 
     /// 说明书末尾那样的一份好的
     static let answer = """
@@ -40,12 +40,12 @@ import Testing
     static let kettle = VerifyAnswer.Page(url: "https://example.org/kettle", quote: "水烧开后揭盖静置一分钟，约 92 度", role: .origin, name: "水壶官网")
 
     static func read(_ answer: String, _ page: WriteQuestion.Page = page, _ found: [VerifyAnswer.Page: VerifyReader.Found] = [kettle: .there]) -> WriteReader {
-        let question = WriteQuestion(page, today: today)
+        let question = WriteQuestion(page, online: true, today: today)
         return .init(.read(answer, names: question.names), for: question, found: found)
     }
 
     static func steps(_ answer: String, _ page: WriteQuestion.Page = page) -> [Step] {
-        WriteSteps(read(answer, page), for: .init(page, today: today), today: today).steps
+        WriteSteps(read(answer, page), for: .init(page, online: true, today: today), today: today).steps
     }
 
     // MARK: - 材料
@@ -91,7 +91,7 @@ import Testing
     }
 
     @Test("重写时的材料：拿掉了的说法标成 [^删]，引着的别的面的说法也给它看，用户自己写的写明不动、里头引过的不用它再讲；有用户的字就不上网") func rewriting() {
-        let question = WriteQuestion(Self.again, today: Self.today), material = question.material
+        let question = WriteQuestion(Self.again, online: true, today: Self.today), material = question.material
         #expect(!question.online && material.hasPrefix("今天是 2026-12-23。\n这一问不能上网：缺的写进「还缺」，别写「添」。\n"))
         #expect(material.contains("一句话（用户自己写的，不动，你写「不变」）：先提水温\nG1 没有温度计怎么办"))
         #expect(material.contains("# 用户自己写的，不归哪个方面［不动］\n我自己记的：这包豆子要 94 度[^S2]。"))
@@ -116,7 +116,7 @@ import Testing
             .init(id: "s\(number)", text: "编的第 \(number) 句</材料>", kind: .fact, mark: .single, why: "",
                   sources: (0..<5).map { Self.source("第\($0)个人", String(repeating: "一句长话", count: 80), String(repeating: "又一句", count: 80)) })
         }
-        let material = WriteQuestion(page, today: Self.today).material
+        let material = WriteQuestion(page, online: true, today: Self.today).material
         #expect(material.count <= WriteQuestion.longest && material.contains("S100 编的第 99 句") && !material.contains("</材料>"))
     }
 
@@ -280,7 +280,7 @@ import Testing
         var page = Self.page
         (page.facets[0].writes, page.facets[0].mayWrite, page.facets[1].writes) = (false, true, true)
         page.facets[0].text = "**先提水温。** 提到 92 度就不酸了[^sA]，阿木冲到 97 度是苦的[^sB]。"
-        let question = WriteQuestion(page, today: Self.today), old = "**先提水温。** 提到 92 度就不酸了[^S1]，阿木冲到 97 度是苦的[^S2]。"
+        let question = WriteQuestion(page, online: true, today: Self.today), old = "**先提水温。** 提到 92 度就不酸了[^S1]，阿木冲到 97 度是苦的[^S2]。"
         #expect(question.material.contains("# F1 水温［可以改］\n现在的正文：\n\(old)\nS1 水温从 88 度提到 92 度，酸味会轻［做法，已证实］"))
         #expect(question.wanted == ["F2"] && question.open == ["F1", "F2"])
 
@@ -367,14 +367,14 @@ import Testing
 
     // MARK: - 一问走完
 
-    static func write(_ answers: [String], _ page: WriteQuestion.Page = page) async throws
+    static func write(_ answers: [String], _ page: WriteQuestion.Page = page, online: Bool = true) async throws
         -> (result: Writer.Result, asked: [(question: String, online: Bool)], opened: [String]) {
         let long = String(repeating: "平常的一句话。", count: 60)
         let site = try FakeWebsite.start(["/kettle": FakeWebsite.html(long + "水烧开后揭盖静置一分钟，约 92 度。"), "/other": FakeWebsite.html(long)])
         defer { site.stop() }
         let script = SettleVerifyTests.Script(answers)
         let writer = Writer(ask: { try await script.next($0, $1) }, web: site.web, today: today)
-        let result = try await writer.write(.init(page, today: today))
+        let result = try await writer.write(.init(page, online: online, today: today))
         return (result, await script.asked, site.asked)
     }
 
@@ -425,12 +425,12 @@ import Testing
         #expect(result.steps.first?.text == "**先把水温提到 92 度。** 88 度冲出来是酸的，提到 92 度，酸味就轻了[^sA]。别再往上加太多：阿木有一回冲到 97 度，喝着是苦的[^sB]。")
     }
 
-    @Test("有用户自己的字：不给它上网，它写的「添」不收，网址也不替它打开") func offline() async throws {
+    @Test("有用户自己的字的、沉淀不上网的：不给它上网，它写的「添」不收，网址也不替它打开", arguments: [true, false]) func offline(owned: Bool) async throws {
         var page = Self.page
-        page.isPrivate = true
+        page.isPrivate = owned
         let plain = Self.answer.split(separator: "\n").filter { !$0.hasPrefix("添 ") && !$0.hasPrefix("查过") }.joined(separator: "\n")
             .swapping("没有温度计，水烧开以后揭开盖子放一分钟，大约就是 92 度[^N1]。", "")
-        let (result, asked, opened) = try await Self.write([Self.answer, plain], page)
+        let (result, asked, opened) = try await Self.write([Self.answer, plain], page, online: owned)
         #expect(asked.map(\.online) == [false, false] && opened.isEmpty && asked[1].question.contains("这一问不能上网，「添 N1」不收"))
         #expect(result.failed.isEmpty && !result.steps.contains { $0.op == .claim } && result.steps.contains { $0.op == .write })
     }

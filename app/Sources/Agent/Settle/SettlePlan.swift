@@ -60,6 +60,8 @@ struct SettlePlan: Sendable, Equatable {
         /// 改准、改对以后的那句
         var text: String?
         var checked: [Knowledge.Check] = []
+        /// 树上的老句子以前核过、还作数的几处：和这回的一起存回去，改对的那一句不带
+        var earlier: [Knowledge.Check] = []
         var remarks: [Remark] = []
     }
 
@@ -166,7 +168,8 @@ struct SettleSteps {
         let right = wrong ? holds.first { $0.relation == .against && Self.says($0.said.text, verdict?.text ?? "") } : nil
         for hold in holds where hold != right { steps.append(Step(op: .support, claim: claim.id, said: hold.said.id, relation: hold.relation)) }
         guard let verdict, let mark = verdict.mark else { return }
-        steps.append(Step(op: .check, claim: claim.id, text: wrong ? nil : verdict.text, mark: mark, why: verdict.why, checked: verdict.checked))
+        steps.append(Step(op: .check, claim: claim.id, text: wrong ? nil : verdict.text, mark: mark, why: verdict.why,
+                          checked: verdict.earlier + verdict.checked))
         if wrong { self.right(verdict, claim.kind, in: claim.facet, said: right?.said.id) }
         remark(verdict)
     }

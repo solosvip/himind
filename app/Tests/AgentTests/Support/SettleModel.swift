@@ -33,7 +33,7 @@ final class SettleModel: AIAsker, @unchecked Sendable {
     let cost: Int64?
     private let rules: [Rule]
     private let lock = NSLock()
-    private var questions: [(kind: Kind, text: String)] = []
+    private var questions: [(kind: Kind, text: String, web: Bool)] = []
     private var turn: @Sendable (Kind, Int) async -> Turn
 
     /// turn 拿到的是哪一种、那一种的第几问
@@ -49,6 +49,9 @@ final class SettleModel: AIAsker, @unchecked Sendable {
     /// 问过哪几种，照先后：「拆归查写」
     var asked: String { lock.withLock { questions.map(\.kind.rawValue).joined() } }
 
+    /// 开着上网问的是哪几问，照先后：「查写」。问的人开没开，和它会不会上网没关系
+    var searched: String { lock.withLock { questions.filter(\.web).map(\.kind.rawValue).joined() } }
+
     func asked(_ kind: Kind) -> [String] { lock.withLock { questions.filter { $0.kind == kind }.map(\.text) } }
 
     func now(_ turn: @escaping @Sendable (Kind, Int) async -> Turn) { lock.withLock { self.turn = turn } }
@@ -58,7 +61,7 @@ final class SettleModel: AIAsker, @unchecked Sendable {
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> {
         let text = messages.last?.content ?? "", kind = Self.kind(text), looks = web && online
         let (nth, turn) = lock.withLock {
-            questions.append((kind, text))
+            questions.append((kind, text, web))
             return (questions.filter { $0.kind == kind }.count, self.turn)
         }
         let answer: String
@@ -75,7 +78,7 @@ final class SettleModel: AIAsker, @unchecked Sendable {
 
     private static func kind(_ question: String) -> Kind {
         if question.hasPrefix(SettleGuides.place) { return .place }
-        if question.hasPrefix(SettleGuides.verify) { return .verify }
+        if [true, false].contains(where: { question.hasPrefix(SettleGuides.verify(online: $0)) }) { return .verify }
         return question.hasPrefix(SettleGuides.write) ? .write : .split
     }
 
@@ -86,7 +89,7 @@ final class SettleModel: AIAsker, @unchecked Sendable {
         let material = Array(inside)
         switch kind {
         case .place: return place(material)
-        case .verify: return verify(material, looks)
+        case .verify: return verify(material, looks, compares: question.hasPrefix(SettleGuides.verify(online: false)))
         default: return write(material)
         }
     }
@@ -144,10 +147,12 @@ final class SettleModel: AIAsker, @unchecked Sendable {
 
     // MARK: - 查证
 
-    private func verify(_ material: [String], _ looks: Bool) -> String {
+    /// 上网的那一问，有网的每句都查得到，没有网的都写「没查」；不上网的那一问（compares），两处都这么说的已证实，一处的单一来源
+    private func verify(_ material: [String], _ looks: Bool, compares: Bool) -> String {
         let said = material.indices.filter { material[$0].hasPrefix("S") }.map { index in
             let below = material[(index + 1)...].prefix { $0.hasPrefix("　") }
             let said = if below.contains(where: { $0.contains("反着说的：") }) { "有争议\n为什么：两边都有人试过" }
+                else if compares { below.count { $0.contains("撑着它的：") } > 1 ? "已证实\n为什么：两个人都试过" : "单一来源" }
                 else if looks { "已证实\n为什么：说明书上也这么写\n查过：第三方｜\(Self.site)｜\(Self.page)｜「\(Self.proof)」" }
                 else { "没查\n为什么：没有上网的工具" }
             return "\(material[index].prefix { $0 != " " })\n记号：" + said

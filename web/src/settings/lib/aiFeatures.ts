@@ -21,7 +21,7 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
   {
     key: 'knowledgeSettle',
     name: '知识树沉淀',
-    desc: '将提取的内容归入知识树，并上网查证',
+    desc: '将提取的内容归入知识树，核对后写成正文',
     unset: '未选择模型，提取的内容不会归入知识树',
   },
   {
@@ -39,16 +39,13 @@ export const FEATURES: readonly { key: AIFeature; name: string; desc: string; un
   { key: 'projectCover', name: '重做封面', desc: '在 GitHub 项目中点击「重做封面」时，生成一张新封面', unset: '未选择模型，无法重做封面' },
 ];
 
-/** 沉淀时能上网查证的只有 Claude Code */
-export const looksUp = (id: string | undefined): boolean => id === 'claude';
-
 /** 选好了模型的一行写什么；选的这个有做不到的，换成说清楚的那一句 */
 export function chosenDesc({ key, desc }: Pick<(typeof FEATURES)[number], 'key' | 'desc'>, ai: AIModels): string {
   const id = ai.uses[key];
   if (key === 'quickDecide' && !ai.models.find((one) => one.id === id)?.format) return '新收藏自动归类，准确度不如专门的决策模型';
   // 认里面有没有提示词，和归类是同一次提问
   if (key === 'promptGather' && !ai.uses.quickDecide) return '未选择自动归类的模型，新收藏中的提示词不会自动识别';
-  return key === 'knowledgeSettle' && !looksUp(id) ? '将提取的内容归入知识树，仅 Claude Code 能上网查证' : desc;
+  return desc;
 }
 
 /** 这个模型用在哪几样功能（照上面的顺序） */

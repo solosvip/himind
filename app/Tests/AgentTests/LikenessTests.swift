@@ -51,6 +51,15 @@ import Testing
         #expect(try await semantic.search(agent, "长记忆").near == nil)
     }
 
+    @Test("查证时找别的收藏：沾边的才给，和哪条都不像的一段都不给") func elsewhere() async throws {
+        let ready = try await Ready.start(concepts: SemanticSearchTests.concepts)
+        defer { ready.stop() }
+        try await keepFour(ready.agent)
+        let all = ready.agent.agent, search = SemanticSearch(library: all.library, setup: all.semantic, hold: .zero)
+        #expect(try await search.near("煲汤要煮多久", limit: 12) == [])
+        #expect(try await search.near("跑步怎么不伤膝盖", limit: 12).map(\.item) == [3])
+    }
+
     // MARK: - 知识库里找
 
     @Test("整句写着它：空格隔开的每一截都要连着写在里面，隔着的标点不管；英文没打完也算，只打一个字按那个字")

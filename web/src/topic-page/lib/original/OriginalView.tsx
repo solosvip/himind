@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { Original, SourceItem, Topic } from '../../../bridge';
 import { Icon } from '../../../icons';
 import { navBeforeChange } from '../../../nav';
-import { dateText, dayDate } from '../../../shared';
 import { aimDone, noteAimed, restAt } from '../aim';
 import { STANDINGS } from '../ClaimMark';
 import { growVine, paintVine, type Drawn } from '../drawPage';
@@ -18,7 +17,7 @@ import { Sprigs } from '../Twig';
 import { useColumns } from '../useColumns';
 import { Words } from '../Words';
 import { placeReasons, settleIn, showInTables, vineOf, type Wire } from './drawOriginal';
-import { checkedOn, rankEntries } from './heading';
+import { checkedWords, rankEntries } from './heading';
 import { Reason } from './Reason';
 import { Sheet } from './Sheet';
 import { sheetOf, wordsAt } from './sheetText';
@@ -176,7 +175,7 @@ export function OriginalView(props: OriginalViewProps) {
   const lit = new Set([item.key, ...sites.of(current)]);
   const list = <Sources of={item.key} {...{ items, sites, lit, onOpenUrl }} claim={current} now={today} onOpenOriginal={turn} />;
   const groups = STANDINGS.map((mark) => ({ mark, leaves: notes.flatMap((note, i) => (note.mark === mark ? [{ id: String(i), text: note.text }] : [])) }));
-  const day = checkedOn(notes), tail = notes.length ? [{ text: day ? `${dateText(dayDate(day), today)}查证` : '未查证' }] : [];
+  const checked = checkedWords(original, today), tail = checked ? [{ text: checked }] : [];
   const gist = head?.verdict ? head.why : head?.summary;
   return (
     <div className="tp" ref={ref} data-columns={columns} data-fit={fit}>

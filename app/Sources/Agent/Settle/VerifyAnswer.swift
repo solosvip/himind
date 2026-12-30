@@ -143,13 +143,13 @@ extension VerifyAnswer.Review {
 extension VerifyAnswer.Page {
     private static let quotes: [Character: Character] = ["「": "」", "“": "”", "\"": "\"", "『": "』"]
 
-    /// 出处｜叫什么｜网址｜「原话」｜说的是什么。前两截没写的也认；网址写成 MD 链接、套着尖括号的也认；
+    /// 出处｜叫什么｜网址｜「原话」｜说的是什么。前两截没写的也认；网址写成 MD 链接、套着尖括号和〔〕的也认；
     /// 原话里自己有引号、竖线的，找后面跟着竖线或到头的那个收尾
     init?(_ value: String) {
-        guard let link = value.firstMatch(of: /https?:\/\/[^\s｜|「」“”"<>]+/) else { return nil }
+        guard let link = value.firstMatch(of: /https?:\/\/[^\s｜|「」“”"<>〔〕]+/) else { return nil }
         var url = String(link.output)
         while url.last == ")", url.count(where: { $0 == ")" }) > url.count(where: { $0 == "(" }) { url.removeLast() }
-        let rest = value[link.range.upperBound...].drop { ")>）｜|：:，,".contains($0) || $0.isWhitespace }
+        let rest = value[link.range.upperBound...].drop { ")>）〕｜|：:，,".contains($0) || $0.isWhitespace }
         guard let open = rest.first, let close = Self.quotes[open] else { return nil }
         let inside = rest.dropFirst()
         var end: Substring.Index?

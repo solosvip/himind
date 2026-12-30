@@ -1,12 +1,16 @@
 import Foundation
 
-// 归进知识树那件活（知识库第 05 张）：拆出来的条目一份一份归类、上网查证、交进去，说法动过的主题一页一页写成正文（SettleWork）。
+// 归进知识树那件活（知识库第 05 张）：拆出来的条目一份一份归类、查证、交进去，说法动过的主题一页一页写成正文（SettleWork）。
 // 队伍是现查的（Library+SettleQueue），后台重开不用接着谁：没归的还没归，没写的还没写。
 // - 先归后写：一批几十条一起拆的，归完再写，一页不反复写；等了半小时还没轮到的先写。用户正改着知识树时也先不写。
 // - 没成的先放着，不拦后面的：过一小时、过一天自己各再来一回，往后等用户点重试（SettleStuck）。
 // - 模型忙、连不上：整队等着，这一件问成过的几问记着，接上时不重问。密钥不对、余额不足、连着三件一样都没做成：整队停住，写清原因，
 //   改了模型设置、点重试、又点了开始，接上。
 actor Settler {
+    /// 存到知识库以后上不上网：查证时去找出处、找别人试过没有，写正文时去官网补缺。2026-12-30 用户定先不做，只在用户自己的收藏里比。
+    /// 再开只改这一处：怎么查、怎么核、怎么写都还在；窗口里说这几步做什么的几句（FirstTree、firstSteps、aiFeatures、labelOf）跟着写会上网
+    static let online = false
+
     struct Pace: Sendable {
         /// 接口没说等多久时，头几回各等多少秒
         var delays: [TimeInterval] = [30, 60, 120, 300, 600]
@@ -56,6 +60,7 @@ actor Settler {
     private let models: AIModelBook
     private let web: WebQuotes
     private let near: @Sendable (String) async -> [SemanticSearch.Near]
+    private let online: Bool
     private let pace: Pace
     private lazy var loop = StepLoop { [weak self] in await self?.step() ?? .rest(nil) }
     /// 手上这一件：停下时取消它
@@ -74,11 +79,13 @@ actor Settler {
     /// 归着的时候知识树动过，各重来了几回
     private var moved: [String: Int] = [:]
 
-    init(library: Library, models: AIModelBook, web: WebQuotes, near: @escaping @Sendable (String) async -> [SemanticSearch.Near], pace: Pace = Pace()) {
+    init(library: Library, models: AIModelBook, web: WebQuotes, near: @escaping @Sendable (String) async -> [SemanticSearch.Near], online: Bool,
+         pace: Pace = Pace()) {
         self.library = library
         self.models = models
         self.web = web
         self.near = near
+        self.online = online
         self.pace = pace
     }
 
@@ -180,7 +187,7 @@ actor Settler {
     }
 
     private func carry(_ work: Work, _ asker: any AIAsker, _ chosen: [String?]) async throws {
-        let what = work.what, library = library, job = SettleWork(library: library, ask: asking(asker), web: web, near: near)
+        let what = work.what, library = library, job = SettleWork(library: library, ask: asking(asker), web: web, online: online, near: near)
         let task = Task(priority: .utility) {
             // 挑中以后、开工以前点了停下的
             guard try await !library.settleHeld(what) else { throw Held() }

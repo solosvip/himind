@@ -13,11 +13,15 @@ struct SettleReview: Sendable, Equatable {
     }
 
     private(set) var said: [Said] = []
+    /// 查证时上没上网
+    private let online: Bool
 
-    init(_ said: [Said]) { self.said = said }
+    init(_ said: [Said], online: Bool = true) { (self.said, self.online) = (said, online) }
 
     /// 一份归好的里头，这个条目自己的几句。asking 是正要问的，还没有结果，不算
-    init(_ plan: SettlePlan, of entry: String, fresh: [Int: SettlePlan.Verdict], old: [String: SettlePlan.Verdict], asking: Set<VerifyQuestion.Key> = []) {
+    init(_ plan: SettlePlan, of entry: String, online: Bool, fresh: [Int: SettlePlan.Verdict], old: [String: SettlePlan.Verdict],
+         asking: Set<VerifyQuestion.Key> = []) {
+        self.online = online
         func add(_ one: Knowledge.Pending.Said, _ verdict: SettlePlan.Verdict?, _ known: Knowledge.Mark?, _ relation: Knowledge.Relation) {
             let remark = verdict?.remarks.first { $0.said == one.id }
             said.append(.init(text: one.text, mark: verdict?.mark ?? known, relation: relation, fault: remark?.fault, note: remark?.note ?? ""))
@@ -57,10 +61,10 @@ struct SettleReview: Sendable, Equatable {
         }
     }
 
-    /// 要查的一句都没查成：没有上网的工具，或者交回来的凭据都不认
+    /// 要查的一句都没查成：没有上网的工具，或者交回来的凭据都不认；不上网时，没有一句和别处对上过
     private var isBlind: Bool {
         let facts = said.map(Self.standing).filter { $0 != .opinion }
-        return !facts.isEmpty && facts.allSatisfy { $0 == .unchecked }
+        return !facts.isEmpty && facts.allSatisfy { $0 == .unchecked || (!online && $0 == .single) }
     }
 
     /// 这条收藏能信多少：AI 写了的用它写的，没写的照记号写。

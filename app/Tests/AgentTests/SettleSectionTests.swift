@@ -27,7 +27,7 @@ import Testing
     // MARK: - 材料
 
     @Test("材料：两节排在各方面后面，写着要写、可以改还是可以写；有争议的列出是哪几句，别处没写全的在这儿写全") func material() {
-        let material = WriteQuestion(Self.page, today: Write.today).material
+        let material = WriteQuestion(Self.page, online: true, today: Write.today).material
         #expect(material.hasSuffix("""
             水走得太快，酸先出来[^S3]。
 
@@ -44,7 +44,7 @@ import Testing
         var page = Self.page
         page.points = .init(id: "fK", state: .must, text: "- **磨细**｜两分钟就滴完的[^sC]\n- **温度计**｜先买一支[^sGone]")
         page.clashes = .init(id: "fV", state: .may, text: "**要闷多久**（没有定论）[^sE]")
-        let again = WriteQuestion(page, today: Write.today)
+        let again = WriteQuestion(page, online: true, today: Write.today)
         #expect(again.material.contains("""
             # K0 要点［要写］
             现在写的：
@@ -58,16 +58,16 @@ import Testing
             现在写的：
             **要闷多久**（没有定论）[^S4]
             """), "\(again.material)")
-        #expect(again.wanted == ["F1"] && !WriteQuestion(Write.page, today: Write.today).material.contains("K0"), "用户改过、删过的不列")
+        #expect(again.wanted == ["F1"] && !WriteQuestion(Write.page, online: true, today: Write.today).material.contains("K0"), "用户改过、删过的不列")
         page.facets[0].claims[1] = .init(id: "sB", text: "阿木觉得别超过 96 度", kind: .opinion, mark: .opinion, why: "阿木的个人观点")
-        #expect(WriteQuestion(page, today: Write.today).material.contains("别超过 96 度［观点］阿木的个人观点"), "种类和记号一样的只写一遍")
+        #expect(WriteQuestion(page, online: true, today: Write.today).material.contains("别超过 96 度［观点］阿木的个人观点"), "种类和记号一样的只写一遍")
     }
 
     @Test("讲到跑不跑得动的页，才告诉它用户的电脑什么样；上头的数算有来处") func machine() {
         var page = Self.page
-        #expect(!WriteQuestion(page, today: Write.today, machine: "Apple M9，128 GB 内存").material.contains("M9"))
+        #expect(!WriteQuestion(page, online: true, today: Write.today, machine: "Apple M9，128 GB 内存").material.contains("M9"))
         page.facets[0].claims[1].text = "最小的一版要 16 GB 内存"
-        let question = WriteQuestion(page, today: Write.today, machine: "Apple M9，128 GB 内存")
+        let question = WriteQuestion(page, online: true, today: Write.today, machine: "Apple M9，128 GB 内存")
         #expect(question.material.hasPrefix("今天是 2026-12-23。\n用户的电脑：Apple M9，128 GB 内存。\n") && question.evidence.contains("128 GB"))
     }
 
