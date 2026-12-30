@@ -40,7 +40,7 @@ export interface TopicPlan {
   order: readonly string[];
   /** 一打开先选哪一句：有误的第一句，没有就是正文里第一句 */
   first: string | null;
-  /** 写了结论的一页：正文一行一件事，每行写着谁说的（一步步看时，结论还没出来也算） */
+  /** 照新写法写的一页：正文一行一件事，每行写着谁说的。没什么可选的，「结论」一面是空的，也算；一步步看时，结论还没出来也算 */
   judged: boolean;
   /** 开头写了结论的，头一条在哪：一打开先选它，下面各节先收着。没写的是 null */
   verdict: Chosen | null;
@@ -77,7 +77,7 @@ export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>
   const byId = new Map(topic.claims.map((claim) => [claim.id, claim]));
   const names = new Map(topic.facets.map((facet) => [facet.id, facet.name])), filled = new Set(topic.claims.map((claim) => claim.facet));
   const useOf = (facet: string | null) => (facet && !filled.has(facet) ? (USES[names.get(facet) ?? ''] ?? null) : null);
-  const judged = topic.paragraphs.some((one) => useOf(one.facet) === 'verdict');
+  const judged = topic.facets.some((one) => useOf(one.id) === 'verdict');
   const texts = topic.paragraphs.map((paragraph) => {
     const use = useOf(paragraph.facet), read = readBlocks(paragraph.text, use === 'myths' ? 'myths' : judged ? 'rows' : null);
     const blocks = trim ? trim(read, paragraph.by) : read;
@@ -143,7 +143,8 @@ export function briefOf({ parts }: Section): string {
   const blocks = parts.flatMap((part) => part.blocks), clashes = blocks.flatMap((block) => (block.kind === 'clash' ? [block.title] : []));
   if (clashes.length) return clashes.join('；');
   const text = blocks.flatMap((block) => (block.kind === 'p' ? [plainOf(block.lead) || plainOf(block.lines[0]!)] : [])).find(Boolean) ?? '';
-  return text.replace(/（[^（）]*）/g, '').replace(/[。.]$/, '');
+  // 拿掉括号以后，英文、数字和汉字挨上了的空一格
+  return text.replace(/（[^（）]*）/g, '\0').replace(/(?<=\w)\0(?=\p{Script=Han})|(?<=\p{Script=Han})\0(?=\w)/gu, ' ').replace(/\0/g, '').replace(/[。.]$/, '');
 }
 
 /** 收成一行时写在名字后面的那一句，正文里是头一段的第几块；展开以后不写第二遍 */

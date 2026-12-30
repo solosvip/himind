@@ -140,7 +140,14 @@ describe('开头写了「结论」的一页', () => {
     const one = (text: string) => planTopic({ facets: judged, claims: said, paragraphs: [paragraph('p1', 'f1', text)] }).sections[0]!;
     expect(briefOf(one('**先磨细。**（刻度往小拧） 再提水温[^s1]。'))).toBe('先磨细');
     expect(briefOf(one('只有一句话[^s1]。'))).toBe('只有一句话');
+    expect(briefOf(one('**都在 Kettle（卖壶的网站）上买**'))).toBe('都在 Kettle 上买');
     expect([toldIn(plan.sections[2]!), toldIn(one('**先磨细**（刻度往小拧）[^s1]。'))]).toEqual([0, -1]);
+  });
+
+  test('没什么可选的一页，「结论」是空的一面：没有开头那几条，正文照样一行一件事（防：每行后面不写是谁说的）', () => {
+    const none = planTopic({ facets: judged, claims: said, paragraphs: [paragraph('p1', 'f1', '**磨细一格**\n\n- **刻度**：第 14 格[^s1]')] });
+    expect([none.judged, none.verdict, none.sections.map((one) => one.name)]).toEqual([true, null, ['磨豆']]);
+    expect(none.sections[0]!.parts[0]!.blocks.map((one) => one.kind)).toEqual(['p', 'pairs']);
   });
 
   test('用户拿「结论」这个名字叫自己的一面、里头装着说法：照平常的一节排', () => {

@@ -138,12 +138,13 @@ import Testing
         #expect(try await run.library.extractHad("x/101").map(\.says) == [2], "再开小窗，那一行也写几句")
 
         let topic = try await Self.topic(run)
-        #expect(topic.path.map(\.name) == ["咖啡"] && topic.facets.map(\.name) == ["水温", "粗细"] && topic.line == Self.warm)
+        #expect(topic.path.map(\.name) == ["咖啡"] && topic.facets.map(\.name) == ["结论", "水温", "粗细"] && topic.line == Self.warm)
         #expect(topic.claims.map(\.mark) == [.confirmed, .confirmed] && topic.claims.allSatisfy { $0.checked.first?.url == Model.page })
         #expect(topic.claims.allSatisfy { $0.checked.first?.role == .third && $0.checked.first?.name == Model.site })
         #expect(topic.verdicts?.map { [$0.item, $0.text, $0.why] } == [["x/101", "大体可信", "几句都照着做过，没问题"]], "\(topic.verdicts ?? [])")
-        let written = topic.paragraphs[0].text
-        #expect(topic.paragraphs.map(\.by) == [.ai, .ai] && written == "**\(Self.warm)。** 小林说，\(Self.warm)[^\(topic.claims[0].id)]。", "\(written)")
+        let id = topic.claims[0].id
+        #expect(topic.paragraphs.map(\.by) == [.ai, .ai, .ai] && topic.paragraphs[0].text.contains("| 碰上了 | 先这样[^\(id)] | 要自己试 |"), "\(topic.paragraphs)")
+        #expect(topic.paragraphs[1].text == "**\(Self.warm)**\n\n- **做法**：\(Self.warm)[^\(id)]", "\(topic.paragraphs[1].text)")
 
         let rows = try await Self.recent(run).filter { $0.kind == .settle }
         #expect(rows.contains { $0.entry != nil && $0.item?.key == "x/101" && $0.canUndo })
@@ -187,7 +188,7 @@ import Testing
         let claim = try #require(try await Self.topic(run).claims.first)
         #expect(claim.mark == .disputed && Set(claim.supports.map(\.relation)) == [.same, .against] && claim.why == "两边都有人试过", "\(claim)")
         let page = try await Self.topic(run)
-        #expect(page.facets.map(\.name) == ["水温", "有争议"] && page.paragraphs.last?.facet == page.facets.last?.id)
+        #expect(page.facets.map(\.name) == ["结论", "水温", "有争议"] && page.paragraphs.last?.facet == page.facets.last?.id)
         #expect(page.paragraphs.last?.text.hasPrefix("**怎么做才对**（没有定论）[^\(claim.id)]") == true, "\(page.paragraphs)")
         #expect(run.model.asked == "拆归查写拆归查写")
     }
@@ -196,12 +197,13 @@ import Testing
         let run = try await Self.start(Model(Self.rules + [.init(says: "先冲湿滤纸水温就稳了")]))
         defer { run.stop() }
         try await Self.keep(run, "101", [Self.warm])
-        let first = try #require(try await Self.topic(run).paragraphs.first)
+        let page = try await Self.topic(run), warm = try #require(page.facets.first { $0.name == "水温" }?.id)
+        let first = try #require(page.paragraphs.first { $0.facet == warm })
         try await Self.change(run, .init(op: .edit, id: first.id, field: "text", text: "我自己记的：这包豆子要 94 度。"))
         try await Self.keep(run, "102", ["先冲湿滤纸水温就稳了"], by: Self.mu)
-        let paragraphs = try await Self.topic(run).paragraphs
+        let paragraphs = try await Self.topic(run).paragraphs.filter { $0.facet == warm }
         #expect(paragraphs.map(\.by) == [.user, .ai] && paragraphs.first?.text == "我自己记的：这包豆子要 94 度。", "\(paragraphs)")
-        #expect(paragraphs.last?.text.contains("阿木说，先冲湿滤纸水温就稳了") == true && Set(paragraphs.map(\.facet)).count == 1)
+        #expect(paragraphs.last?.text.contains("- **做法**：先冲湿滤纸水温就稳了[^") == true)
     }
 
     @Test("哪根主干都不收：不自己添，待归类里多两格，都等着那一根；用户点头以后两格一起归好、写好") func newTrunk() async throws {
@@ -226,7 +228,7 @@ import Testing
         defer { run.stop() }
         try await Self.keep(run, "101", [Self.warm])
         let topic = try await Self.topic(run)
-        #expect(topic.claims.map(\.mark) == [.single] && topic.claims[0].why == "仅小林一处来源，未上网查证" && topic.paragraphs.count == 1)
+        #expect(topic.claims.map(\.mark) == [.single] && topic.claims[0].why == "仅小林一处来源，未上网查证" && topic.paragraphs.count == 2)
         #expect(topic.verdicts == nil, "一句都没查过，它写的「大体可信」不用，也不另写一个「未查证」")
         #expect(run.site.asked.isEmpty)
     }
@@ -247,7 +249,7 @@ import Testing
         _ = try await Self.begin(run, [("101", Self.lin, [Self.warm]), ("102", Self.mu, [Self.finer])])
         await Self.settle(run)
         #expect(run.model.asked(.write).count == 1 && run.model.asked.hasSuffix("查写"), "\(run.model.asked)")
-        #expect(try await Self.topic(run).paragraphs.count == 2)
+        #expect(try await Self.topic(run).paragraphs.count == 3, "结论、水温、粗细")
         for id in ["101", "102"] { #expect(try await Self.job(run, id).grew?.count == 1) }
     }
 
@@ -263,7 +265,7 @@ import Testing
         defer { again.stop() }
         await Self.settle(again)
         let topic = try await Self.topic(again)
-        #expect(again.model.asked == asks && topic.claims.count == 1 && topic.paragraphs.count == 1, "\(again.model.asked)")
+        #expect(again.model.asked == asks && topic.claims.count == 1 && topic.paragraphs.count == 2, "\(again.model.asked)")
         #expect(try await Self.job(again, "101").state == .done)
     }
 }

@@ -1,16 +1,18 @@
 import Foundation
 
-// 主题页上的「要点」「有争议」两节（知识库第 12 张）：讲的是各个方面里的说法，自己一句都没有，所以不算一个方面。
+// 主题页上的「结论」「常见误解」「有争议」三节（知识库第 12、32 张）：讲的是各个方面里的说法，自己一句都没有，所以不算一个方面。
 // 认的是 AI 起的那个名字，用户改了名还是它；里头装着说法的，就是普通的一面。
 extension KnowledgePage {
-    static let points = "要点", clashes = "有争议"
-    static let sections = [points, clashes]
+    static let verdict = "结论", myths = "常见误解", clashes = "有争议"
+    static let sections = [verdict, myths, clashes]
+    /// 早先开头写的是它，现在不写了：重写到那一页时收掉
+    static let old = "要点"
 }
 
 extension KnowledgeStore {
     /// 一面（SQL 里叫 f）是不是这样的一节：树上数几面、挑哪几面放说法，都不算它
     static let isSection = """
-        (f.name IN (\(KnowledgePage.sections.map { "'\($0)'" }.joined(separator: ", ")))
+        (f.name IN (\((KnowledgePage.sections + [KnowledgePage.old]).map { "'\($0)'" }.joined(separator: ", ")))
           AND NOT EXISTS (SELECT 1 FROM kb_claims WHERE facet = f.id AND gone_at IS NULL))
         """
 

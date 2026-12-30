@@ -43,9 +43,9 @@ import Testing
         let job = try await Walk.keep(run, "101", [Walk.warm, Walk.finer]), topic = try await Walk.topic(run)
         #expect(run.model.asked == "拆归查写" && run.model.searched == "" && run.site.asked.isEmpty, "\(run.model.asked)，开着上网的：\(run.model.searched)")
         #expect(run.model.asked(.verify).first?.hasPrefix(SettleGuides.verify(online: false)) == true)
-        #expect(run.model.asked(.write).first?.contains("\n这一问不能上网：缺的写进「还缺」，别写「添」。\n") == true)
+        #expect(run.model.asked(.write).first?.hasPrefix(SettleGuides.write(online: false)) == true && !SettleGuides.write(online: false).contains("添 N1"))
         #expect(topic.claims.map(\.why) == [Self.aloneWhy, Self.aloneWhy] && topic.claims.allSatisfy { $0.mark == .single && $0.checked.isEmpty })
-        #expect(topic.paragraphs.count == 2 && topic.verdicts == nil && job.state == .done && job.spent?.asks == 4, "\(job)")
+        #expect(topic.paragraphs.count == 3 && topic.verdicts == nil && job.state == .done && job.spent?.asks == 4, "\(job)")
     }
 
     @Test("另一个人也这么说，改成已证实；又有人说得相反，改成有争议，两边都在；照样不上网") func three() async throws {

@@ -101,7 +101,7 @@ extension KnowledgeStore {
             .map { OwnedRow(Dictionary(uniqueKeysWithValues: zip(table.columns, $0))) }
     }
 
-    /// 几个主题各有哪几面，照先后。sections：连「要点」「有争议」这两节一起要
+    /// 几个主题各有哪几面，照先后。sections：连「结论」「常见误解」「有争议」这三节一起要
     private func facets(of topics: [String], sections: Bool) throws -> [String: [Knowledge.Facet]] {
         var found: [String: [Knowledge.Facet]] = [:]
         let which = "AND kind = 'facet' AND gone_at IS NULL" + (sections ? "" : " AND NOT " + Self.isSection)

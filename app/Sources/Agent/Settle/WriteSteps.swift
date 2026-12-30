@@ -1,6 +1,6 @@
 import Foundation
 
-/// 写好的一页，变成交给「存」的一步步。先开页上还没有的几面（从哪开始、要点、有争议）、添上查来的几句，再换正文；挪一句放在换正文后面：
+/// 写好的一页，变成交给「存」的一步步。先开页上还没有的几面（从哪开始、结论、常见误解、有争议）、添上查来的几句，再换正文；挪一句放在换正文后面：
 /// 先挪的话，搬空了的那一面会被收掉，它的正文就没处写。
 struct WriteSteps {
     typealias Step = Knowledge.Settle.Step
@@ -10,7 +10,7 @@ struct WriteSteps {
     private let answer: WriteAnswer
     /// 要写的几面、查来的几句现在的号：F0 → $1，N1 → $2
     private var made: [String: String] = [:]
-    /// 这一回以后，「要点」「有争议」里引着的几句
+    /// 这一回以后，「结论」「常见误解」「有争议」里引着的几句
     private let summed: Set<String>
 
     init(_ read: WriteReader, for question: WriteQuestion, today: String) {
@@ -20,10 +20,11 @@ struct WriteSteps {
         summed = Set((sections.map(\.text) + still).flatMap(KnowledgePage.cited))
         for code in kept { made[code] = question.facet(code)?.id }
         if kept.contains(WriteQuestion.start.code) { open(WriteQuestion.start, first: true) }
-        for one in sections where !one.text.isEmpty {
-            // 「要点」要在「从哪开始」上面：都是放到最前头，后开的在上
-            if one.id == nil { open((one.code, one.name), first: one.code == WriteQuestion.points.code) } else { made[one.code] = one.id }
+        // 「结论」「常见误解」在「从哪开始」上面，「有争议」接在最后：都是放到最前头，后开的在上，所以倒着开
+        for one in sections.reversed() where !one.text.isEmpty {
+            if one.id == nil { open((one.code, one.name), first: one.code != WriteQuestion.clashes.code) } else { made[one.code] = one.id }
         }
+        if read.opensVerdict { open(WriteQuestion.verdict, first: true) }
         for code in kept { for one in KnowledgePage.cited(answer.bodies[code] ?? "") where made[one] == nil { add(one, read.proved(one), to: code, today) } }
         for section in sections {
             for one in KnowledgePage.cited(section.text) where made[one] == nil {
@@ -34,6 +35,7 @@ struct WriteSteps {
         for one in sections {
             steps.append(one.text.isEmpty ? Step(op: .clear, facet: one.id) : Step(op: .write, facet: made[one.code], text: real(one.text)))
         }
+        if let old = question.page.old { steps.append(Step(op: .clear, facet: old)) }
         // 换先后放在挪前头：挪空了的那一面会被收掉，就排不着它了
         if !kept.isEmpty, !read.order.isEmpty { steps.append(Step(op: .order, topic: topic, facets: read.order.compactMap { question.facet($0)?.id })) }
         leave(kept, read.moves, question.open.filter { read.must[$0] != nil })
@@ -57,7 +59,7 @@ struct WriteSteps {
         steps.append(Step(op: .facet, topic: question.page.id, name: facet.name, ref: made[facet.code], first: first ? true : nil))
     }
 
-    /// 查来的一句只有「要点」「有争议」里用到的，放哪一面：和它讲同一件的那几句在哪面，就在哪面
+    /// 查来的一句只有「结论」「常见误解」「有争议」里用到的，放哪一面：和它讲同一件的那几句在哪面，就在哪面
     private func home(of code: String, in text: String, _ kept: [String]) -> String? {
         let lines = text.split(separator: "\n").map { KnowledgePage.cited(String($0)) }
         let clashes = PageForm.clashes(in: text).found.map { $0.cited + $0.sides.flatMap(\.cited) + $0.reads.flatMap(KnowledgePage.cited) }
@@ -97,7 +99,7 @@ struct WriteSteps {
         }
     }
 
-    /// 补上了的去掉，还缺的添上。一共最多三条：每回都换个说法再写一遍，会越攒越多
+    /// 补上了的去掉，还缺的添上。一共最多四条：每回都换个说法再写一遍，会越攒越多
     private mutating func fill(_ topic: String) {
         let filled = answer.filled.sorted(by: WriteAnswer.before).compactMap(question.gap), open = question.page.gaps.filter { gap in !filled.contains(gap) }
         steps += filled.map { Step(op: .filled, gap: $0.id) }

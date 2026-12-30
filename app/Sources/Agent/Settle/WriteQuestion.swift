@@ -1,11 +1,12 @@
 import Foundation
 
 /// 「写成一页」的一问：一个主题，哪几面要写，每一面有哪几句说法、各是谁说的、凭什么。F1、S1、G1 是这一问里临时编的号；
-/// K0、V0 是页上不归哪个方面的两节：「要点」和「有争议」。
+/// J0、M0、V0 是页上不归哪个方面的三节：「结论」「常见误解」「有争议」。
 struct WriteQuestion: Sendable {
     /// 页上没有「从哪开始」的，它可以自己加一段，写成 F0
     static let start = (code: "F0", name: "从哪开始")
-    static let points = (code: "K0", name: KnowledgePage.points), clashes = (code: "V0", name: KnowledgePage.clashes)
+    static let verdict = (code: "J0", name: KnowledgePage.verdict), myths = (code: "M0", name: KnowledgePage.myths)
+    static let clashes = (code: "V0", name: KnowledgePage.clashes)
     /// 现在的正文里引着、可是已经拿掉了、挪走了的说法，记号写成 [^删]：靠它说的话要一起去掉
     static let gone = "删"
     /// 材料太长时一档一档少带：每句最多几处来源、每处几句原话、一句多长
@@ -46,10 +47,10 @@ struct WriteQuestion: Sendable {
         var isOpen: Bool { writes || mayWrite }
     }
 
-    /// 「要点」「有争议」里的一节：讲的是各个方面里的说法，自己一句都没有
+    /// 「结论」「常见误解」「有争议」里的一节：讲的是各个方面里的说法，自己一句都没有
     struct Section: Sendable, Equatable {
         enum State: String, Sendable {
-            /// 它讲的那几句变了
+            /// 它讲的那几句变了；从没定过结论的一页，「结论」也是
             case must = "要写"
             case may = "可以改"
             /// 页上还没有
@@ -93,21 +94,29 @@ struct WriteQuestion: Sendable {
         var facets: [Facet] = []
         /// 用户自己写的、不归哪一面的几段
         var own: [String] = []
-        /// 两节现在的样子；用户改过、删过的不再写，是 nil
-        var points: Section?
+        /// 三节现在的样子；用户改过、删过的不再写，是 nil
+        var verdict: Section?
+        var myths: Section?
         var clashes: Section?
+        /// 早先写的「要点」是哪一面：这一回收掉
+        var old: String?
         /// 里头有用户自己的文件、自己写的字：这一问不开上网，搜一句就等于发出去一句
         var isPrivate = false
 
-        /// 让它写的两节
+        /// 让它写的几节，照页上的先后
         var sections: [(code: String, name: String, now: Section)] {
-            [(WriteQuestion.points, points), (WriteQuestion.clashes, clashes)].compactMap { one, now in now.map { (one.code, one.name, $0) } }
+            [(WriteQuestion.verdict, verdict), (WriteQuestion.myths, myths), (WriteQuestion.clashes, clashes)]
+                .compactMap { one, now in now.map { (one.code, one.name, $0) } }
         }
 
         /// 整页几个字
         var size: Int { (own + facets.flatMap { [$0.text] + $0.own } + sections.map(\.now.text)).map { PageForm.size($0) }.reduce(0, +) }
-        /// 整页最多几个字：表、命令先占个底，再照说法多少放宽，一句约 45 个字
-        var longest: Int { min(2000, max(1100, 500 + 45 * facets.map(\.claims.count).reduce(0, +))) }
+        /// 整页最多几个字：开头几条、一张表先占个底，再照说法多少放宽，一句约 20 个字
+        var longest: Int { min(1600, max(700, 300 + 20 * facets.map(\.claims.count).reduce(0, +))) }
+        /// 各节一起重写的一回
+        var isWhole: Bool { facets.allSatisfy(\.writes) }
+        /// 这一回写到几个字为止。只补几句的一回照它现在有多长，不然每来一条收藏就瘦一圈，把有用的也删了；可也不能一回回涨上去，最多放宽四分之一
+        var most: Int { isWhole ? longest : min(max(longest, size), longest * 5 / 4) }
     }
 
     let page: Page
@@ -134,12 +143,12 @@ struct WriteQuestion: Sendable {
             numbers.add(code, call: String(KnowledgeTurn.brief(claim.text).dropFirst().dropLast()))
         }
         for (index, facet) in page.facets.enumerated() { numbers.add("F\(index + 1)", call: facet.name) }
-        for one in [Self.start, Self.points, Self.clashes] { numbers.add(one.code, call: one.name) }
+        for one in [Self.start, Self.verdict, Self.myths, Self.clashes] { numbers.add(one.code, call: one.name) }
         for (index, gap) in page.gaps.enumerated() { numbers.add("G\(index + 1)", call: gap.text) }
         let told = Set((page.own + page.facets.flatMap(\.own)).flatMap(KnowledgePage.cited))
         (self.codes, self.claims, self.numbers, self.told) = (codes, claims, numbers, told)
         evidence = Self.evidence(page, [today], codes)
-        let head = ["今天是 \(today)。"] + (self.online ? [] : ["这一问不能上网：缺的写进「还缺」，别写「添」。"])
+        let head = ["今天是 \(today)。"]
         material = Self.limits.lazy.map { Self.material(page, head, codes, told, $0) }.first { $0.count <= Self.longest }
             ?? Self.material(page, head, codes, told, Self.limits.last!)
     }
@@ -151,9 +160,9 @@ struct WriteQuestion: Sendable {
     /// 交了就收的几面：要写的，和可以改的
     var open: [String] { page.facets.indices.filter { page.facets[$0].isOpen }.map { "F\($0 + 1)" } }
 
-    /// F1 → 水温；F0 是「从哪开始」，K0、V0 是那两节：没让它写的也认得，写了不收
+    /// F1 → 水温；F0 是「从哪开始」，J0、M0、V0 是那三节：没让它写的也认得，写了不收
     var names: [String: String] {
-        let own = [Self.start, Self.points, Self.clashes].map { ($0.code, $0.name) }
+        let own = [Self.start, Self.verdict, Self.myths, Self.clashes].map { ($0.code, $0.name) }
         return Dictionary(page.facets.enumerated().map { ("F\($0 + 1)", $1.name) } + own, uniquingKeysWith: { a, _ in a })
     }
 
@@ -181,10 +190,11 @@ struct WriteQuestion: Sendable {
     /// 这一面里要它讲的几句：S1、S2
     func asked(_ code: String) -> [String] { (facet(code)?.claims ?? []).filter { !told.contains($0.id) }.compactMap { codes[$0.id] } }
 
-    /// 标着有争议的几句：S5
-    var disputed: [String] { Self.disputed(page, told).compactMap { codes[$0.id] } }
-    private static func disputed(_ page: Page, _ told: Set<String>) -> [Claim] {
-        page.facets.flatMap(\.claims).filter { $0.mark == .disputed && !told.contains($0.id) }
+    /// 一节里该讲到的几句：「常见误解」是标着有误的，「有争议」是标着有争议的
+    func due(_ code: String) -> [String] { Self.due(code, page, told).compactMap { codes[$0.id] } }
+    private static func due(_ code: String, _ page: Page, _ told: Set<String>) -> [Claim] {
+        let marks: [String: Knowledge.Mark] = [myths.code: .wrong, clashes.code: .disputed]
+        return page.facets.flatMap(\.claims).filter { $0.mark == marks[code] && !told.contains($0.id) }
     }
 
     /// 上一版就没写进去、写着为什么的几句：S9
@@ -220,7 +230,7 @@ struct WriteQuestion: Sendable {
         /// 不写的那几面的说法：要写的一段引着它，也得给它看现在是怎么说的
         let others = Dictionary(page.facets.filter { !$0.isOpen }.flatMap(\.claims).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var lines = head + ["", "主题：\(SettleText.line(page.name))（\(SettleText.line(page.place))）", "几处来源：\(page.voices)",
-                  "整页最多 \(page.longest) 个字，现在 \(page.size) 个"]
+                  "整页最多 \(page.most) 个字，现在 \(page.size) 个"]
         lines.append((page.lineOwned ? "一句话（用户自己写的，不动，你写「不变」）：" : "一句话：") + (page.line.isEmpty ? "还没有" : SettleText.line(page.line)))
         lines += page.gaps.enumerated().map { "G\($0 + 1) " + SettleText.line($1.text) }
         if !page.entries.isEmpty { lines += ["", "# 来自"] + page.entries.map(\.line) }
@@ -240,11 +250,9 @@ struct WriteQuestion: Sendable {
             lines += ["", "# \(code) \(name)［\(now.state.rawValue)］"] + (now.text.isEmpty ? [] : ["现在写的：", coded(now.text)])
             // 要写的那几面里的，上面写过了；不写的那几面里的，在这儿说清
             var about = now.state == .must ? KnowledgePage.cited(now.text) : []
-            if code == clashes.code {
-                let all = disputed(page, told).map(\.id)
-                if !all.isEmpty { lines.append("标着有争议的：" + all.compactMap { codes[$0] }.joined(separator: "、")) }
-                about += all.filter { !about.contains($0) }
-            }
+            let all = due(code, page, told)
+            if let mark = all.first?.mark.name { lines.append("标着\(mark)的：" + all.compactMap { codes[$0.id] }.joined(separator: "、")) }
+            about += all.map(\.id).filter { !about.contains($0) }
             let described = about.compactMap { others[$0] }.flatMap(described)
             if !described.isEmpty { lines += ["上面提到的、别的方面的："] + described }
         }

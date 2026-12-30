@@ -1,6 +1,6 @@
 import Foundation
 
-/// 页上有自己排法的几样字：几格、两栏清单、表、有争议的一件。怎么认和网页是同一套（web/src/topic-page/lib/blocks.ts、tables.ts），
+/// 页上有自己排法的几样字：结论、误解、几格、两栏清单、表、有争议的一件。怎么认和网页是同一套（web/src/topic-page/lib/ 的 blocks.ts、tables.ts、verdict/read.ts），
 /// 两边对着同一份样例查（app/Tests/Samples/knowledge/page-forms.json）。认不出来的，页上照普通的段落、清单排。
 enum PageForm {
     /// 几格里的一格：- **350 亿**｜参数，每次用 30 亿[^s1]
@@ -29,9 +29,19 @@ enum PageForm {
         var cited: [String] = []
     }
 
-    /// 一格的大字、一栏的名字最多几个字宽，再长页上就排不成格子
+    /// 一条结论：| 一个人喝，桌子小 | 小号滤杯[^s1] | 来了客人要冲两回 |
+    struct Choice: Sendable, Equatable {
+        /// 什么情况：用逗号隔开的几种，一种一行
+        var when: [String]
+        var pick: String
+        var cost: String
+        var cited: [String]
+    }
+
+    /// 一格的大字、一栏的名字、流传的一句话最多几个字宽，再长页上就排不成格子
     static let longestBig = 10.0
     static let longestName = 9.0
+    static let longestMyth = 24.0
 
     // MARK: - 一行
 
@@ -49,6 +59,13 @@ enum PageForm {
     static func pair(_ line: some StringProtocol) -> (name: String, text: String)? {
         guard let match = item(line)?.wholeMatch(of: /\*\*([^*]+?)(?:[：:]\*\*|\*\*\s*[：:])\s*(.+)/), width(match.output.1) <= longestName else { return nil }
         return (match.output.1.trimmingCharacters(in: .whitespaces), String(match.output.2))
+    }
+
+    /// 「常见误解」里的一行：- **滤纸不用先冲水**[^s3]：不冲喝得出纸味[^s4]。流传的那句话后面可以挂着记号
+    static func myth(_ line: some StringProtocol) -> (said: String, text: String, cited: [String])? {
+        guard let text = item(line), let match = text.wholeMatch(of: /\*\*([^*]+?)(?:[：:]\*\*|\*\*(?:\[\^[^\]\s]+\])*\s*[：:])\s*(.+)/),
+              width(match.output.1) <= longestMyth else { return nil }
+        return (match.output.1.trimmingCharacters(in: .whitespaces), String(match.output.2), KnowledgePage.cited(text))
     }
 
     /// 一件争议开头那一行
@@ -123,6 +140,17 @@ enum PageForm {
         return found
     }
 
+    /// 「结论」：整段就是一张三栏的表，情况、选择、代价。不是这个样子的是 nil
+    static func choices(in text: String) -> [Choice]? {
+        let found = tables(in: text), others = lines(text).filter { $0.kind != .blank && $0.kind != .table }
+        guard found.count == 1, others.isEmpty, found[0].head.count == 3, !found[0].rows.isEmpty,
+              found[0].rows.allSatisfy({ $0.count == 3 }) else { return nil }
+        return found[0].rows.map { row in
+            let when = bare(row[0]).split { "，,".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            return Choice(when: when, pick: bare(row[1]), cost: bare(row[2]), cited: KnowledgePage.cited(row.joined(separator: " ")))
+        }
+    }
+
     /// 一段里从上到下有几件争议；strays 是哪一件都不属于的几行
     static func clashes(in text: String) -> (found: [Clash], strays: [String]) {
         var found: [Clash] = [], strays: [String] = []
@@ -163,6 +191,9 @@ enum PageForm {
     }
 
     // MARK: - 小件
+
+    /// 一句话有多宽：记号不算，链接只算露在外面的字
+    static func spoken(_ text: some StringProtocol) -> Double { width(bare(text).replacing(/\[([^\]]*)\]\([^)]*\)/) { $0.output.1 }) }
 
     /// 去掉记号
     private static func bare(_ text: some StringProtocol) -> String {

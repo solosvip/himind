@@ -94,19 +94,27 @@ enum ReaderPages {
         let facets = Dictionary(topic.facets.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         var parts = ["# \(topic.name)", topic.path.map(\.name).joined(separator: " › ")]
         if let line = topic.line { parts.append(line) }
-        var last: String?
-        for paragraph in topic.paragraphs {
-            if let facet = paragraph.facet, facet != last, let name = facets[facet] { parts.append("## \(name)") }
-            last = paragraph.facet
-            parts.append(numbered(paragraph.text, topic.claims, numbers))
+        // 和窗口里一个先后：怎么选、哪些话信不得、还缺什么，再是一节节的正文。一回读不完全文的，头几行就是最用得上的
+        let filled = Set(topic.claims.map(\.facet)), front = [KnowledgePage.verdict, KnowledgePage.myths]
+        func written(_ paragraphs: [Knowledge.Paragraph]) -> [String] {
+            var last: String?
+            return paragraphs.flatMap { paragraph -> [String] in
+                defer { last = paragraph.facet }
+                let name = paragraph.facet == last ? nil : paragraph.facet.flatMap { facets[$0] }
+                return (name.map { ["## \($0)"] } ?? []) + [numbered(paragraph.text, topic.claims, numbers)]
+            }
         }
+        let leading = front.flatMap { name in topic.paragraphs.filter { one in one.facet.map { facets[$0] == name && !filled.contains($0) } ?? false } }
+        let ids = Set(leading.map(\.id))
+        parts += written(leading)
+        if !topic.gaps.isEmpty { parts.append("## 还缺的\n\n" + topic.gaps.map { "- \($0.text)（\($0.why)）" }.joined(separator: "\n")) }
+        parts += written(topic.paragraphs.filter { !ids.contains($0.id) })
         if let verdicts = verdicts(topic) { parts.append(verdicts) }
         if !topic.claims.isEmpty {
             parts.append("## 每句说法凭什么")
             parts.append(topic.claims.enumerated().map { claim($1, $0 + 1, sources, timeZone) }.joined(separator: "\n"))
         }
         if let uses = topic.uses { parts.append(Self.uses(uses)) }
-        if !topic.gaps.isEmpty { parts.append("## 还缺的\n\n" + topic.gaps.map { "- \($0.text)（\($0.why)）" }.joined(separator: "\n")) }
         if !topic.related.isEmpty {
             parts.append("## 相关主题\n\n" + topic.related.map { "- \($0.topic.name)：\($0.why)　编号 \($0.topic.id)" }.joined(separator: "\n"))
         }

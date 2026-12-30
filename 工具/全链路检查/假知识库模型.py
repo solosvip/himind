@@ -5,8 +5,8 @@ import re
 
 TOPIC, TRUNK, IDEA = "手冲发酸怎么调", "咖啡", "手冲发酸，先调水温还是先调研磨？"
 SAYS = {"水温先提到 93 度": "水温", "豆子再磨细一格": "研磨"}
-# 「要点」里一格写什么：大字、说明，照哪一句
-POINTS = {"水温先提到 93 度": ("93 度", "水温先到这儿"), "豆子再磨细一格": ("细一格", "豆子磨多细")}
+# 「结论」里一行写什么：碰上什么情况、要付出什么，照哪一句选
+CHOICES = {"水温先提到 93 度": ("冲出来是酸的", "要等水再烧热一点"), "豆子再磨细一格": ("水温够了还是酸", "要多冲几杯试")}
 
 
 def answer(question):
@@ -60,26 +60,24 @@ def verify(material):
 
 
 def write(material):
-    """要写的那几面，把说法一句句接起来，句末引着它；讲到两句了，就写「要点」"""
+    """要写的那几面，头一行一句加粗的，下面一句说法一行，行末引着它；「结论」每回照页上有的几句重写"""
     bodies, first = [], ""
     for at, head in enumerate(material):
         if not (head.startswith("# F") and head.endswith("［要写］")):
             continue
-        said, who = [], []
+        said = []
         for line in material[at + 1:]:
             if line.startswith("# "):
                 break
             if re.match(r"S\d+ ", line):
                 said.append((line.split(" ")[0], line.split(" ", 1)[1].split("［")[0]))
-            elif said and line.startswith("　") and len(who) < len(said):
-                who.append(re.split("[，（：]", line[1:])[0])
         first = first or said[0][1]
-        bodies.append(f"{head[2:].split(' ')[0]}\n**{said[0][1]}。** " + "".join(f"{name}说，{text}[^{mark}]。" for (mark, text), name in zip(said, who)))
-    points = []
-    for said, (big, about) in POINTS.items():
+        bodies.append(f"{head[2:].split(' ')[0]}\n**{said[0][1]}**\n\n" + "\n".join(f"- **做法**：{text}[^{mark}]" for mark, text in said))
+    rows = []
+    for said, (when, cost) in CHOICES.items():
         mark = re.search(rf"^(S\d+) {said}|{said}[^\n\[]*\[\^(S\d+)\]", "\n".join(material), re.M)
         if mark:
-            points.append(f"- **{big}**｜{about}[^{mark[1] or mark[2]}]")
-    if len(points) > 1 and any(line.startswith("# K0 ") for line in material):
-        bodies.append("\n".join(["K0", *points]))
+            rows.append(f"| {when} | {said}[^{mark[1] or mark[2]}] | {cost} |")
+    if rows and any(line.startswith("# J0 ") for line in material):
+        bodies.append("\n".join(["J0", "| 情况 | 选择 | 代价 |", "| --- | --- | --- |", *rows]))
     return "\n\n".join([f"一句话：{first or '不变'}", *bodies, "还缺：无"])
