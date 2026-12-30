@@ -10,8 +10,7 @@ import type { Run } from './useChange';
 
 /** page 是正看着的这一页（主题） */
 export function ClaimTools({ claim, page, run, nearby }: { claim: Claim; page: string; run: Run; nearby(): Promise<Ref[]> }) {
-  const editing = useEditing();
-  const open = editing?.kind === 'claim' && editing.id === claim.id ? editing : null;
+  const open = useEditing('claim', claim.id);
   // 类别和标记是同一个词（观点）时只写一遍
   const about = [claim.kind === MARK_WORDS[claim.mark] ? '' : claim.kind, claim.editedFields.length ? '已编辑' : ''].filter(Boolean).join(' · ');
   // 点的就是现在这个：不发出去，更新记录里不多一句没变化的话
@@ -64,7 +63,7 @@ export function ClaimTools({ claim, page, run, nearby }: { claim: Claim; page: s
       const change = { op: 'edit', id: claim.id, text } as const;
       await run(short ? { ...change, to: page, field: 'short' } : { ...change, field: 'text' }, { label: '接着改', run: again });
     }
-    stopEditing(claim.id);
+    stopEditing('claim', claim.id);
   };
   return (
     <>
@@ -78,7 +77,7 @@ export function ClaimTools({ claim, page, run, nearby }: { claim: Claim; page: s
           <Icon name="more" size="sm" />
         </button>
       </header>
-      {open && <Editor value={open.draft ?? base} label="这句话" onSave={(text) => void save(text)} onCancel={() => stopEditing(claim.id)} />}
+      {open && <Editor at={open} value={base} label="这句话" onSave={(text) => void save(text)} onCancel={() => stopEditing('claim', claim.id)} />}
     </>
   );
 }

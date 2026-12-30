@@ -8,5 +8,6 @@ export { TopicTools } from './lib/TopicTools';
 export { TopicView } from './lib/TopicView';
 export { stepBack } from './lib/steps/useSteps';
 export { Editor } from './lib/Editor';
+export { startEditing, stopEditing, useEditing } from './lib/editing';
 export { TitleInput } from './lib/TitleInput';
 export { useChange } from './lib/useChange';

@@ -119,10 +119,10 @@ function Paragraph({ part, proof, told, onCopy, ...picking }: ParagraphProps) {
 /** 页上从上到下的几样，先后照这一页有没有结论排 */
 export function Article(props: ArticleProps) {
   const { topic, plan, by, ages, now, run, chosen, fresh, folds, onPick, onGo, onOpenUrl, inline, below } = props;
-  const editing = useEditing();
+  const renaming = useEditing('title', topic.id);
   const rename = async (name: string) => {
     await run({ op: 'edit', id: topic.id, field: 'name', text: name }, { label: '接着改', run: () => startEditing({ kind: 'title', id: topic.id, draft: name }) });
-    stopEditing(topic.id);
+    stopEditing('title', topic.id);
   };
   const current = chosen && plan.byId.get(chosen.claim), home = chosen && inline ? blockOf(plan, chosen) : null;
   /** 点着的那一处在这一组里，就接着摆依据 */
@@ -174,8 +174,8 @@ export function Article(props: ArticleProps) {
   );
   return (
     <article className="tp-art" data-judged={plan.judged || undefined}>
-      {editing?.kind === 'title' && editing.id === topic.id ? (
-        <TitleInput value={topic.name} draft={editing.draft} onSave={(name) => void rename(name)} onCancel={() => stopEditing(topic.id)} />
+      {renaming ? (
+        <TitleInput value={topic.name} draft={renaming.draft} onSave={(name) => void rename(name)} onCancel={() => stopEditing('title', topic.id)} />
       ) : (
         <h1 data-walk={topic.id}>
           <Words text={topic.name} />

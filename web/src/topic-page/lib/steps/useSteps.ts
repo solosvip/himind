@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Topic } from '../../../bridge';
 import { useNav, type Page } from '../../../nav';
-import { useEditing } from '../editing';
+import { useAnyEditing } from '../editing';
 import { stepAt, stepsOf, type Step, type StepView } from './steps';
 
 /** 放的时候一步停多久（毫秒） */
@@ -43,8 +43,7 @@ export function useSteps(topic: Topic, { whole, onMove }: Options): Stepping {
   const [playing, setPlaying] = useState(false);
   const last = steps.length, at = asked === null || !last ? null : Math.min(asked, last);
   const view = useMemo(() => (at === null ? null : stepAt(topic, steps, at)), [topic, steps, at]);
-  const editing = useEditing();
-  const busy = useMemo(() => [topic, ...topic.paragraphs, ...topic.claims].some((one) => one.id === editing?.id), [topic, editing]);
+  const busy = useAnyEditing(useMemo(() => new Set([topic, ...topic.paragraphs, ...topic.claims].map((one) => one.id)), [topic]));
 
   const move = (to: number | null, rewind = false) => {
     if (to === at) return;
