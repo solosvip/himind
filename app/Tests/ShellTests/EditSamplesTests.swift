@@ -54,6 +54,27 @@ extension WindowMessageSamplesTests {
         #expect(pointed == .init(text: "", place: .init(edit: 8), notes: [.init(row: 83, text: "放进折纸"), .init(row: 82, text: "叫船坞")]))
     }
 
+    @Test("每日检查的单子、选没选模型、这几处不改，后台写出来的和样例一样，没有的不写；外框转得过去、后台读得出来") func check() throws {
+        let began = Date(timeIntervalSince1970: 1_794_273_060)
+        let looked = Date(timeIntervalSince1970: 1_794_315_600)
+        #expect(try written(CheckAPI.Sheet(on: true, batch: 12, left: 2, checkedAt: looked)) == json(sample("assistantCheck")))
+        #expect(try written(CheckAPI.Sheet(on: false, left: 0)) == json(sample("assistantCheckOff")))
+        let paper = EditAPI.Place(id: 3, name: "折纸", up: "手工"), ship = EditAPI.Place(id: 9, name: "造船")
+        let batch = EditAPI.Batch(id: 12, kind: .check, title: "每日检查", state: .done, beganAt: began, looked: .init(items: 14, prompts: 3, claims: 9), rows: [
+            .init(id: 102, kind: .filed, state: .asked, item: 8, from: [ship], to: [paper], why: "讲的是怎么折"),
+            .init(id: 101, kind: .filed, state: .declined, item: 7, to: [ship]),
+            .init(id: 103, kind: .renamed, state: .asked, text: "纸船出港", was: "蓝色的船", prompt: .init(id: 3, title: "蓝色的船"), why: "主角是纸船"),
+        ])
+        #expect(try written(EditAPI.Done(batch: batch)) == json(sample("assistantCheckDone")))
+        let declining = #"{"batch":12,"rows":[101],"on":true}"#
+        for (name, id, method, path, body) in [("requestCheck", 1065, "GET", CheckAPI.sheet, nil), ("runCheck", 1066, "POST", CheckAPI.run, nil),
+                                               ("declineCheck", 1067, "POST", CheckAPI.decline, declining)] as [(String, Int, String, String, String?)] {
+            #expect(BridgeMessage.parse(try sample("webToShell", name)) == .request(id: id, method: method, path: path, body: body), "\(name)")
+        }
+        let asked = try WindowAPI.decoder.decode(CheckAPI.Declining.self, from: Data(declining.utf8))
+        #expect(asked == .init(batch: 12, rows: [101], on: true), "防：网页写的，后台读不出来")
+    }
+
     @Test("改了知识库、提示词的一批，后台写出来的和样例一样，没有的不写；点着主题页上的一句说话，外框转得过去、后台读得出来") func knownEdits() throws {
         typealias API = EditAPI
         let began = Date(timeIntervalSince1970: 1_794_273_060), page = "n0000000011"

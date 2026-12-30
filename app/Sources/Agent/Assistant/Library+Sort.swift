@@ -22,9 +22,13 @@ extension Library {
         open.unsorted = true
         let unsorted = one.filter.category == nil ? try picked(open) : [], had = Set(unsorted)
         let sorted = one.sorted ? try picked(one.filter).filter { !had.contains($0) } : [], ids = (one.unsorted ? unsorted : []) + sorted
+        return .init(title: Self.title(of: one), groups: try trays(ids), unsorted: one.unsorted ? unsorted.count : 0)
+    }
+
+    /// 用同一套分类的放一起
+    func trays(_ ids: [Int64]) throws -> [SortWork.Group] {
         let groups = try Dictionary(grouping: ids) { try database.categories.set(of: $0) }
-        let trays = ([nil] + CategoryAPI.own).compactMap { source in groups[source].map { SortWork.Group(source: source, ids: $0) } }
-        return .init(title: Self.title(of: one), groups: trays, unsorted: one.unsorted ? unsorted.count : 0)
+        return ([nil] + CategoryAPI.own).compactMap { source in groups[source].map { .init(source: source, ids: $0) } }
     }
 
     private static func title(of one: AssistantOrder.Sorting) -> String {

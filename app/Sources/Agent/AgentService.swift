@@ -244,9 +244,9 @@ struct AgentService: Sendable {
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
         AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, photoFiler: photoFiler, knowledgeFinder: knowledgeFinder, filer: filer,
                    categoryFinder: categoryFinder, introWriter: introWriter, shotFinder: shotFinder, extractor: extractor, settler: settler,
-                   promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator, videoFiller: links.videos).listen(to: library)
-        // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
-        // 原版齐了：列表封面用截图的，照它重拍（网页这条线第 10 张）
+                   promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator, videoFiller: links.videos)
+            .listen(to: library, assistant)
+        // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）；原版齐了，封面用截图的照它重拍（第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
         let livePages = liveTrial.map { LivePages(library: library, trial: $0) } ?? LivePages(library: library)
         let server: HTTPServer

@@ -55,8 +55,8 @@ extension Library {
         guard let batch = try batch(rows[0].batch), rows.allSatisfy({ $0.batch == batch.id }) else {
             throw Rejection.badRequest("标注的几处要在同一批改动里")
         }
-        guard batch.state != .running else { throw Rejection(status: 409, message: "这一批还在整理，请先停止") }
-        let nth = Self.nth(Self.counted(try database.edits.rows(of: batch.id)))
+        guard batch.state != .running || batch.kind == .check else { throw Rejection(status: 409, message: "这一批还在整理，请先停止") }
+        let nth = Self.nth(Self.counted(try listed(batch)))
         let items = Dictionary(uniqueKeysWithValues: try lookup(rows.compactMap(\.item)).map { ($0.id, $0) })
         return try zip(asked, rows).map { one, row in
             let text = one.text.trimmingCharacters(in: .whitespacesAndNewlines)

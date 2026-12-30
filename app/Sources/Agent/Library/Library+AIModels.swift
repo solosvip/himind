@@ -32,6 +32,8 @@ extension Library {
         var agreed: [String] = []
         /// 同意过把收藏原因的名称也发给谁（第 14 张，Library+Reasons）；以前同意的那句里没有这一样
         var agreedReasons: [String] = []
+        /// 同意过每日检查发给谁（助手第 09 张）：发的比自动归类多，另外问
+        var agreedChecks: [String] = []
         /// 用户关掉了「AI 填写收藏原因」
         var reasonsOff = false
 
@@ -54,7 +56,7 @@ extension Library {
     func updateAIModels(_ change: @Sendable (inout StoredAIModels) throws -> Void) throws -> StoredAIModels {
         var stored = try storedAIModels()
         let settler = stored.asked(for: .knowledgeSettle), writer = stored.asked(for: .projectIntro), gatherer = stored.asked(for: .promptGather)
-        let translator = stored.asked(for: .translate)
+        let translator = stored.asked(for: .translate), checker = stored.asked(for: .dailyCheck)
         try change(&stored)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -64,6 +66,7 @@ extension Library {
         if stored.asked(for: .projectIntro) != writer { try introModelChanged() }
         if stored.asked(for: .promptGather) != gatherer { try promptModelChanged() }
         if stored.asked(for: .translate) != translator { try translateModelChanged() }
+        if stored.asked(for: .dailyCheck) != checker { try checkModelChanged() }
         splitBell.ring()
         return stored
     }
@@ -89,6 +92,7 @@ extension Library.StoredAIModels {
         localModels = try values.decodeIfPresent([String: String].self, forKey: .localModels) ?? [:]
         agreed = try values.decodeIfPresent([String].self, forKey: .agreed) ?? []
         agreedReasons = try values.decodeIfPresent([String].self, forKey: .agreedReasons) ?? []
+        agreedChecks = try values.decodeIfPresent([String].self, forKey: .agreedChecks) ?? []
         reasonsOff = try values.decodeIfPresent(Bool.self, forKey: .reasonsOff) ?? false
     }
 }

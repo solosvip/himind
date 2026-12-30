@@ -16,8 +16,8 @@ public enum EditAPI {
     public static let paths: Set<String> = [list, one, undo, redo, pick]
     public static let mostListed = 50
 
-    /// sort 是把一片收藏归一遍类；change 是点名改的
-    public enum Kind: String, Codable, Sendable { case sort, change }
+    /// sort 是把一片收藏归一遍类；change 是点名改的；check 是每日检查列的（CheckAPI）
+    public enum Kind: String, Codable, Sendable { case sort, change, check }
 
     public struct Asked: Codable, Sendable, Equatable {
         public var batch: Int64
@@ -83,12 +83,23 @@ public enum EditAPI {
         /// 整理的：开始的时候里面有几条没分类；每一类直接放着几条（不连小类），一条都没有的不写
         public var unsorted: Int
         public var counts: [Count]
+        /// 每日检查的：这一回看了什么
+        public var looked: Looked?
         public var rows: [Row]
 
         public init(id: Int64, kind: Kind, title: String, state: State, problem: String? = nil, beganAt: Date, total: Int = 0, seen: Int = 0,
-                    unsorted: Int = 0, counts: [Count] = [], rows: [Row]) {
+                    unsorted: Int = 0, counts: [Count] = [], looked: Looked? = nil, rows: [Row]) {
             (self.id, self.kind, self.title, self.state, self.problem, self.beganAt) = (id, kind, title, state, problem, beganAt)
-            (self.total, self.seen, self.unsorted, self.counts, self.rows) = (total, seen, unsorted, counts, rows)
+            (self.total, self.seen, self.unsorted, self.counts, self.looked, self.rows) = (total, seen, unsorted, counts, looked, rows)
+        }
+    }
+
+    /// 看了几条新收藏、几条新提示词、知识库里新写的几句；more 是一回看不完，剩下的下回接着看
+    public struct Looked: Codable, Sendable, Equatable {
+        public var items: Int, prompts: Int, claims: Int
+        public var more: Bool
+        public init(items: Int = 0, prompts: Int = 0, claims: Int = 0, more: Bool = false) {
+            (self.items, self.prompts, self.claims, self.more) = (items, prompts, claims, more)
         }
     }
 
@@ -142,8 +153,9 @@ public enum EditAPI {
         public enum Kind: String, Codable, Sendable {
             case filed, starred, read, trashed, reason, made, renamed, noted, moved, merged, removed, worded, marked
         }
-        /// unsure 拿不准，没动：options 是像的那几类，等用户点
-        public enum State: String, Codable, Sendable { case done, undone, unsure }
+        /// unsure 拿不准，没动：options 是像的那几类，等用户点。
+        /// 每日检查列的：asked 等他点，还没改；declined 他点了不改
+        public enum State: String, Codable, Sendable { case done, undone, unsure, asked, declined }
 
         public var id: Int64
         public var kind: Kind

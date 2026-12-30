@@ -295,5 +295,11 @@ extension CoreDatabase {
         CREATE INDEX assistant_redos_by_noted ON assistant_redos(noted_id) WHERE noted_id IS NOT NULL;
         CREATE INDEX assistant_redos_by_line ON assistant_redos(line_id) WHERE line_id IS NOT NULL;
         """,
+        // 助手第 09 张：每日检查。列的单子也是一批改动（assistant_batches 的 kind 是 check，没有哪一句叫它做），等他点的一处 state 记 undone；
+        // declined_at 是他点了「不改」的时间：留着这一行，以后不再为它提
+        """
+        ALTER TABLE assistant_changes ADD COLUMN declined_at TEXT;
+        CREATE INDEX assistant_changes_declined ON assistant_changes(item_id) WHERE declined_at IS NOT NULL;
+        """,
     ]
 }

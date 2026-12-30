@@ -87,9 +87,7 @@ extension ItemCategories {
         var done = Refiled(by: model)
         // 先放的先说
         for (id, at) in homes.filter({ out.contains($0.key) }).sorted(by: { ($0.value, $0.key) < ($1.value, $1.key) }) {
-            let mark = try database.rows("SELECT model, filed_at FROM ai_filings WHERE category_id = ? AND item_id = ?", [.integer(id), this]).first
-            let by = mark.flatMap { row in row[0].text.flatMap { model in row[1].text.map { FilingRecords.Kept.Mark(model: model, at: $0) } } }
-            done.out.append(.init(place: try place(id), at: at, by: by))
+            done.out.append(try leaving(item, id, at))
             try database.execute("DELETE FROM item_categories WHERE category_id = ? AND item_id = ?", [.integer(id), this])
             try filing.refuse(item, in: id, at: time)
         }
@@ -105,6 +103,13 @@ extension ItemCategories {
             done.into.append(.init(place: try place(id), refused: refused?[0].text))
         }
         return done
+    }
+
+    /// 从一类里拿出来要记的：哪一类、什么时候放的、哪个模型放的
+    func leaving(_ item: Int64, _ id: Int64, _ at: String) throws -> Refiled.Out {
+        let mark = try database.rows("SELECT model, filed_at FROM ai_filings WHERE category_id = ? AND item_id = ?", [.integer(id), .integer(item)]).first
+        let by = mark.flatMap { row in row[0].text.flatMap { model in row[1].text.map { FilingRecords.Kept.Mark(model: model, at: $0) } } }
+        return .init(place: try place(id), at: at, by: by)
     }
 
     /// 退回去。现在不是改完那时候的样子（用户又动过、分类没了）回 false，什么都不动

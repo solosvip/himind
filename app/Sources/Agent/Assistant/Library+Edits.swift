@@ -93,10 +93,11 @@ extension Library {
     private func turn(_ asked: EditAPI.Asked, _ from: EditRow.State, _ to: EditRow.State, _ one: (EditRow, inout Touched) throws -> Edit?,
                       after: ([EditRow], inout Touched) throws -> [EditRow]) throws -> EditAPI.Done {
         guard let batch = try batch(asked.batch) else { throw Rejection(status: 404, message: "找不到这一批改动") }
-        guard batch.state != .running else { throw Rejection(status: 409, message: "这一批还在整理，请先停止") }
+        // 每日检查边看边列，列上来的就能点
+        guard batch.state != .running || batch.kind == .check else { throw Rejection(status: 409, message: "这一批还在整理，请先停止") }
         var touched = Touched(), kept: [Int64] = []
         try database.together {
-            let all = try database.edits.rows(of: batch.id), picked = all.filter { $0.state == from && asked.rows?.contains($0.id) != false }
+            let all = try database.edits.rows(of: batch.id), picked = all.filter { $0.state == from && asked.rows?.contains($0.id) ?? !$0.declined }
             for var row in to == .undone ? picked.reversed() : picked {
                 // 前面几处带着一起回来了的（新建的分类）
                 guard try database.edits.row(row.id)?.state == from else { continue }
@@ -221,7 +222,13 @@ extension Library {
                 touched.items.formUnion(try shelves.remove(id, children: children))
                 touched.categories = true
                 return .removed(place, new)
+            case .known(let known) where known.turn.isEmpty: return try afresh(known)
             case .known(let known): guard try turning(known, back: false) else { return nil }
+            // 放进废纸篓的日子照现在的：过了期会自己清掉
+            case .prompted(let one) where one.isTrashing:
+                let one = PromptEdit(id: one.id, title: one.title, did: .trashed(from: nil, to: CoreDatabase.timestamp(now())), mine: one.mine)
+                guard try turning(one, back: false, &touched) else { return nil }
+                return .prompted(one)
             case .prompted(let one): guard try turning(one, back: false, &touched) else { return nil }
             }
             return edit
@@ -305,7 +312,7 @@ extension Library {
     /// 记着「正在做」、其实没人在做的，是上回做到一半 himind 关了：算停下了，照样能撤
     private func settled(_ batch: EditRecords.Batch) -> EditRecords.Batch {
         var batch = batch
-        if batch.state == .running, sortingNow != batch.id { batch.state = .stopped }
+        if batch.state == .running, sortingNow != batch.id, checkingNow != batch.id { batch.state = .stopped }
         return batch
     }
 
@@ -327,11 +334,12 @@ extension Library {
             if spots[place] == nil { spots[place] = .some(try database.categories.now(place)) }
             return .init(id: spots[place] ?? nil, name: place.name, up: place.up)
         }
-        let notes = try notesShown(in: id)
+        let notes = try notesShown(in: id), isSheet = try id == database.edits.sheet()
         // 标了「不给其他 AI 看」是后来的事：改过的照样列着、照样撤
-        let rows = try database.edits.rows(of: id).compactMap { row -> EditAPI.Row? in
+        let rows = try listed(batch).compactMap { row -> EditAPI.Row? in
             var one = EditAPI.Row(id: row.id, kind: .filed, state: .init(rawValue: row.state.rawValue) ?? .done, item: row.item, why: row.why,
                                   note: notes[row.id])
+            if isSheet, row.state == .undone { one.state = row.declined ? .declined : .asked }
             one.options = try row.options.map(shown)
             one.place = try row.edit?.place.map(shown)
             switch row.edit {
@@ -357,7 +365,7 @@ extension Library {
             return one
         }
         return .init(id: batch.id, kind: batch.kind, title: batch.title, state: batch.state, problem: batch.problem, beganAt: batch.beganAt,
-                     total: batch.total, seen: batch.seen, unsorted: batch.was?.unsorted ?? 0, counts: counts, rows: rows)
+                     total: batch.total, seen: batch.seen, unsorted: batch.was?.unsorted ?? 0, counts: counts, looked: batch.was?.looked, rows: rows)
     }
 }
 

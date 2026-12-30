@@ -75,8 +75,8 @@ extension Assistant {
                             answers.append((item, .init(verdict: item.homes.isEmpty ? .unsure([]) : .right)))
                         } else { missed.append(item.id) }
                     }
-                case .failure(let failure) where failure.reach == .shorter && size > 1:
-                    size = max(size / 2, 1)
+                case .failure(let failure) where failure.reach == .shorter && ids.count > 1:
+                    size = ids.count / 2
                     continue
                 case .failure(let failure): return failure
                 }

@@ -27,6 +27,8 @@ actor Assistant {
         var pause: Duration = .seconds(5)
         /// 接着说的那一问多快就断了，算会话早就没了（不是这一句的事），另开一段再问一回
         var quick: Duration = .seconds(30)
+        /// 每日检查一回看多少
+        var daily = DailyCheck.Limits()
     }
 
     /// 正在答的那一句：写到哪了、在做哪一步。模型写一截加一截，窗口随时来看
@@ -51,6 +53,8 @@ actor Assistant {
     let limits: Limits
     private let models: AIModelBook
     let hands: AssistantHands
+    /// 每天把新存的看一遍，和说话各干各的
+    let daily: DailyCheck
     /// 有一句正要记、正在答：这时候再说一句回 409
     private var taken = false
     private var answering: Answering?
@@ -67,6 +71,7 @@ actor Assistant {
     init(library: Library, models: AIModelBook, tools: ReaderTools, limits: Limits = Limits()) {
         (self.library, self.models, self.limits) = (library, models, limits)
         hands = AssistantHands(library: library, tools: tools)
+        daily = DailyCheck(library: library, models: models, limits: limits.daily)
     }
 
     // MARK: - 给窗口的
@@ -125,6 +130,7 @@ actor Assistant {
 
     /// 后台要停了：答到一半的留着已经写出来的
     func stop() async {
+        await daily.stop()
         await quiet()
         folding?.cancel()
         _ = await folding?.value

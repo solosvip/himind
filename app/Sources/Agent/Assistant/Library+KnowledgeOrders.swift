@@ -38,9 +38,7 @@ extension Library {
                     // 页上写的是短句的，照那个改，整句由知识库那边跟着改成一样的意思
                     let was = claim.short ?? claim.text
                     guard was != text else { return nil }
-                    let change = claim.short == nil ? Knowledge.Change(op: .edit, id: id, field: "text", text: text)
-                        : Knowledge.Change(op: .edit, id: id, to: topic.id, field: "short", text: text)
-                    return try known(change, .init(did: .worded, topic: topic.id, name: topic.name, spot: id, from: was, to: text,
+                    return try known(claim.worded(text, on: topic.id), .init(did: .worded, topic: topic.id, name: topic.name, spot: id, from: was, to: text,
                                                    quote: proof(backing, of: text, was),
                                                    mine: claim.editedFields.contains("text") && !database.edits.hasWritten(id, was)))
                 }
@@ -87,7 +85,7 @@ extension Library {
     }
 
     /// 一句说法，和它在的那一页。on 是点名在哪一页上改的，or 是先看哪一页
-    private func claim(_ id: String, on: String?, or page: String?, _ gate: ReaderGate) throws -> (topic: Knowledge.Topic, claim: Knowledge.Claim) {
+    func claim(_ id: String, on: String?, or page: String?, _ gate: ReaderGate) throws -> (topic: Knowledge.Topic, claim: Knowledge.Claim) {
         let pages = try knowledge.pages(of: id).filter { !gate.hidden.contains($0) }, hidden = gate.claims.contains(id)
         guard !pages.isEmpty, !hidden || gate.open.contains(id) else {
             throw Rejection.badRequest("知识库里没有 \(id) 这一句。先 read 它在的那一页，照每句前面写着的编号写")
@@ -261,10 +259,10 @@ extension Library {
     // MARK: - 核对
 
     /// 凭的那句原话，和那条收藏的全文：多出来的数也在里面找
-    private typealias Backing = (quote: KnownEdit.Quote, full: String)
+    typealias Backing = (quote: KnownEdit.Quote, full: String)
 
     /// 凭的那句原话回原文里找
-    private func backed(_ quoted: AssistantOrder.Quoted) throws -> Backing {
+    func backed(_ quoted: AssistantOrder.Quoted) throws -> Backing {
         guard quoted.from.contains("/") else { throw Rejection.badRequest("quote 的 from 要写收藏的编号，像 x/123") }
         try checkReadable(quoted.from)
         let full = try knowledgeText(of: quoted.from).text
@@ -276,8 +274,8 @@ extension Library {
     }
 
     /// 多写出来的数，在凭的那条收藏、原来那句、他说过的话里都没有的不改：编的数写进知识库，以后谁都信它
-    private func checkNumbers(in text: String, was: String, _ full: String?, by: EditBy) throws {
-        let said = try database.assistant.line(by.line).map { line in
+    func checkNumbers(in text: String, was: String, _ full: String?, by: EditBy?) throws {
+        let said = try by.flatMap { try database.assistant.line($0.line) }.map { line in
             try database.assistant.lines(of: line.talk).flatMap { [$0.said] + $0.notes.map(\.text) }
         } ?? []
         let unknown = ReportCheck.Source(full: nil, given: ([was, full ?? ""] + said).joined(separator: "\n"), asked: "").unknown(in: text)
@@ -288,13 +286,13 @@ extension Library {
     }
 
     /// 记哪句原话当依据。改成的数原文里没有、是他自己说的（「改成十天，我试过」），原文就不是依据：写上反而说反了
-    private func proof(_ backing: Backing?, of text: String, _ was: String) -> KnownEdit.Quote? {
+    func proof(_ backing: Backing?, of text: String, _ was: String) -> KnownEdit.Quote? {
         backing.flatMap { ReportCheck.Source(full: nil, given: was + "\n" + $0.full, asked: "").unknown(in: text).isEmpty ? $0.quote : nil }
     }
 
     // MARK: - 改、记
 
-    private func known(_ change: Knowledge.Change, _ edit: KnownEdit) throws -> Edit {
+    func known(_ change: Knowledge.Change, _ edit: KnownEdit) throws -> Edit {
         var edit = edit
         edit.turn = try knowledge.change(change, at: now()).reply.turn
         return .known(edit)
@@ -355,6 +353,13 @@ extension Library {
 extension Edit {
     /// 在知识库的哪一页
     var page: String? { if case .known(let known) = self { known.topic } else { nil } }
+}
+
+extension Knowledge.Claim {
+    /// 改这一句的字
+    func worded(_ text: String, on topic: String) -> Knowledge.Change {
+        short == nil ? .init(op: .edit, id: id, field: "text", text: text) : .init(op: .edit, id: id, to: topic, field: "short", text: text)
+    }
 }
 
 extension KnowledgeStore {

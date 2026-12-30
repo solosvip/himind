@@ -15,7 +15,7 @@ struct EditRecords {
         var state: State
         /// 整理的：一共几条、看了几条
         var total = 0, seen = 0
-        /// 开始的时候还有几条没分类、每一类几条
+        /// 开始的时候还有几条没分类、每一类几条；每日检查的是看了什么
         var was: Was?
         var problem: String?
         let beganAt: Date
@@ -24,6 +24,7 @@ struct EditRecords {
     struct Was: Codable, Equatable, Sendable {
         var unsorted: Int
         var counts: [Int64: Int]
+        var looked: EditAPI.Looked?
     }
 
     /// 一处。edit 是空的：拿不准，没动，options 是像的那几类
@@ -37,6 +38,8 @@ struct EditRecords {
         var options: [ItemCategories.Place] = []
         var why: String?
         var state: State
+        /// 每日检查列的，他点了不改
+        var declined = false
     }
 
     private struct What: Codable {
@@ -68,12 +71,15 @@ struct EditRecords {
 
     // MARK: - 一批
 
-    /// 开始一批。还记着「正在做」的是上回做到一半 himind 关了的
-    func begin(_ kind: Kind, _ title: String, line: Int64, model: String, total: Int = 0, was: Was, at time: Date) throws -> Int64 {
-        try database.execute("UPDATE assistant_batches SET state = 'stopped', ended_at = ? WHERE state = 'running'", [Self.stamp(time)])
+    /// 开始一批；line 空着的是没有哪一句叫它做（每日检查）。还记着「正在做」的是上回做到一半 himind 关了的。
+    /// 每日检查和聊天里叫它归类会撞在一起，各清各的
+    func begin(_ kind: Kind, _ title: String, line: Int64?, model: String, total: Int = 0, was: Was, at time: Date) throws -> Int64 {
+        try database.execute("UPDATE assistant_batches SET state = 'stopped', ended_at = ? WHERE state = 'running' AND (kind = 'check') = ?",
+                             [Self.stamp(time), .integer(kind == .check ? 1 : 0)])
         try database.execute("""
             INSERT INTO assistant_batches (line_id, kind, title, model, state, total, was, began_at) VALUES (?, ?, ?, ?, 'running', ?, ?, ?)
-            """, [.integer(line), .text(kind.rawValue), .text(title), .text(model), .integer(Int64(total)), try KnowledgeStore.json(was), Self.stamp(time)])
+            """, [line.map { .integer($0) } ?? .null, .text(kind.rawValue), .text(title), .text(model), .integer(Int64(total)),
+                  try KnowledgeStore.json(was), Self.stamp(time)])
         return try last()
     }
 
@@ -99,7 +105,14 @@ struct EditRecords {
     func batch(_ id: Int64) throws -> Batch? { try batches("id = ?", [.integer(id)]).first }
     /// 聊天里这一句叫它改的，先改的在前
     func batches(by line: Int64) throws -> [Batch] { try batches("line_id = ? ORDER BY id", [.integer(line)]) }
-    func recent(_ most: Int) throws -> [Batch] { try batches("1 ORDER BY id DESC LIMIT ?", [.integer(Int64(most))]) }
+    /// 最近几批。每日检查的只列以前那几张里他点过「改」的：眼下这一张有自己的一页
+    func recent(_ most: Int) throws -> [Batch] {
+        try batches("""
+            kind != 'check' OR (id != (SELECT MAX(id) FROM assistant_batches WHERE kind = 'check')
+                                AND EXISTS (SELECT 1 FROM assistant_changes WHERE batch_id = assistant_batches.id AND state = 'done'))
+            ORDER BY id DESC LIMIT ?
+            """, [.integer(Int64(most))])
+    }
 
     private func batches(_ which: String, _ values: [SQLite.Value]) throws -> [Batch] {
         let columns = "id, line_id, kind, title, state, total, seen, was, problem, began_at"
@@ -115,7 +128,8 @@ struct EditRecords {
     func tallies(_ ids: [Int64]) throws -> [Int64: (done: Int, undone: Int, unsure: Int)] {
         guard !ids.isEmpty else { return [:] }
         return try database.rows("""
-            SELECT c.batch_id, SUM(\(Self.state) = 'done'), SUM(\(Self.state) = 'undone'), SUM(\(Self.state) = 'unsure') \(Self.changes)
+            SELECT c.batch_id, SUM(\(Self.state) = 'done'), SUM(\(Self.state) = 'undone' AND c.declined_at IS NULL), SUM(\(Self.state) = 'unsure')
+            \(Self.changes)
             WHERE c.batch_id IN (\(KnowledgeStore.marks(ids.count))) GROUP BY c.batch_id
             """, ids.map { .integer($0) }).reduce(into: [:]) { tallies, row in
             if let id = row[0].integer { tallies[id] = (Int(row[1].integer ?? 0), Int(row[2].integer ?? 0), Int(row[3].integer ?? 0)) }
@@ -124,32 +138,39 @@ struct EditRecords {
 
     // MARK: - 一处处
 
+    /// state 不写的是已经改了的；edit 空着的是拿不准
     @discardableResult
-    func add(_ edit: Edit?, item: Int64?, options: [ItemCategories.Place] = [], why: String?, to batch: Int64, at time: Date) throws -> Int64 {
+    func add(_ edit: Edit?, item: Int64?, options: [ItemCategories.Place] = [], why: String?, to batch: Int64, as state: Row.State = .done,
+             at time: Date) throws -> Int64 {
         try database.execute("INSERT INTO assistant_changes (batch_id, item_id, change, why, state, changed_at) VALUES (?, ?, ?, ?, ?, ?)",
                              [.integer(batch), item.map { .integer($0) } ?? .null, try Self.what(edit, options), .optional(why),
-                              .text((edit == nil ? Row.State.unsure : .done).rawValue), Self.stamp(time)])
+                              .text((edit == nil ? .unsure : state).rawValue), Self.stamp(time)])
         return try last()
     }
 
     func set(_ row: Row, at time: Date) throws {
-        try database.execute("UPDATE assistant_changes SET change = ?, why = ?, state = ?, changed_at = ? WHERE id = ?",
-                             [try Self.what(row.edit, row.options), .optional(row.why), .text(row.state.rawValue), Self.stamp(time), .integer(row.id)])
+        // 又改了的，就不是「不改」了
+        try database.execute("""
+            UPDATE assistant_changes SET change = ?1, why = ?2, state = ?3, changed_at = ?4,
+              declined_at = CASE ?3 WHEN 'done' THEN NULL ELSE declined_at END WHERE id = ?5
+            """, [try Self.what(row.edit, row.options), .optional(row.why), .text(row.state.rawValue), Self.stamp(time), .integer(row.id)])
     }
 
     /// 改知识库的一处算不算数，看知识库自己的那一回退没退（KnownEdit）：他在「最近更新」里退的、恢复的，这里都跟着变
-    private static let state = "CASE WHEN t.id IS NULL THEN c.state WHEN t.undone_at IS NULL THEN 'done' ELSE 'undone' END"
-    private static let changes = "FROM assistant_changes c LEFT JOIN kb_turns t ON t.id = json_extract(c.change, '$.edit.known._0.turn')"
+    static let state = "CASE WHEN t.id IS NULL THEN c.state WHEN t.undone_at IS NULL THEN 'done' ELSE 'undone' END"
+    static let changes = "FROM assistant_changes c LEFT JOIN kb_turns t ON t.id = json_extract(c.change, '$.edit.known._0.turn')"
 
     /// 一批的每一处，先改的在前
     func rows(of batch: Int64) throws -> [Row] { try rows("c.batch_id = ? ORDER BY c.id", [.integer(batch)]) }
     func row(_ id: Int64) throws -> Row? { try rows("c.id = ?", [.integer(id)]).first }
 
     private func rows(_ which: String, _ values: [SQLite.Value]) throws -> [Row] {
-        try database.rows("SELECT c.id, c.batch_id, c.item_id, c.change, c.why, \(Self.state) \(Self.changes) WHERE \(which)", values).compactMap { row in
+        let columns = "c.id, c.batch_id, c.item_id, c.change, c.why, \(Self.state), c.declined_at"
+        return try database.rows("SELECT \(columns) \(Self.changes) WHERE \(which)", values).compactMap { row in
             guard let id = row[0].integer, let batch = row[1].integer, let state = row[5].text.flatMap(Row.State.init),
                   let what = KnowledgeStore.read(What.self, row[3]) else { return nil }
-            return Row(id: id, batch: batch, item: row[2].integer, edit: what.edit, options: what.options ?? [], why: row[4].text, state: state)
+            return Row(id: id, batch: batch, item: row[2].integer, edit: what.edit, options: what.options ?? [], why: row[4].text, state: state,
+                       declined: row[6].text != nil)
         }
     }
 

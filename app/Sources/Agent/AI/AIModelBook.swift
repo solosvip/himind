@@ -11,6 +11,7 @@ import Shared
 // 用订阅账号登录的（ChatGPT，第 05 张，docs/adr/0017）按编号从 accounts 认：不是本机 AI 工具，找不到了那一行不补它；分配、测试、取用和本机工具一样。
 // 决策模型（快速决策和技能第 10 张）和接口模型记在同一份名单里，多记一样「照哪家的写法问」（format）；只能分给快速决策，测试时问两道是非题（DecisionClient）。
 // 快速决策会自己把新收藏的文字发出去，所以选给它以前要用户同意发给这一家：没同意过的回 409，同意过的记住、换回来不再问；内容不出这台电脑的不用同意。
+// 每日检查也会自己把内容发出去，一样要同意，另外记（助手第 09 张）。
 // 画图的模型（GitHub这条线第 09 张）也在这份名单里，多记一样 image；试的时候真画一张（AIModelBook+Drawing）。三种模型问法不一样，加好以后不能互相变。
 // 写错了回 Rejection（400），原话说清哪里不对；钥匙串存不进去回 500，原话里带钥匙串说的。
 actor AIModelBook {
@@ -77,6 +78,8 @@ actor AIModelBook {
             // 改成了另一家、还没同意发给它：快速决策先空出来，网页接着问一句再选上
             let decide = AIModelAPI.Feature.quickDecide.rawValue
             if stored.uses[decide] == id, stored.needsAgreement(for: id, in: stored.agreed) { stored.uses[decide] = nil }
+            let check = AIModelAPI.Feature.dailyCheck.rawValue
+            if stored.uses[check] == id, stored.needsAgreement(for: id, in: stored.agreedChecks) { stored.uses[check] = nil }
         }
         if let key = fields.key {
             try keychain { key.isEmpty ? try secrets.removeKey(for: id) : try secrets.setKey(key, for: id) }
@@ -135,6 +138,12 @@ actor AIModelBook {
                 }
             } else if online?.format != nil {
                 throw Rejection.badRequest("决策模型只能用于自动归类")
+            }
+            if use.feature == AIModelAPI.Feature.dailyCheck.rawValue {
+                if use.agree, let recipient = stored.recipient(model), !stored.agreedChecks.contains(recipient) { stored.agreedChecks.append(recipient) }
+                guard !stored.needsAgreement(for: model, in: stored.agreedChecks) else {
+                    throw Rejection(status: 409, message: "每日检查会把新存的收藏、新整理的提示词和知识库里新写的句子发给它，需要你先同意")
+                }
             }
             stored.uses[use.feature] = model
             stored.toolModels[use.feature] = online == nil ? toolModel : nil
@@ -268,6 +277,7 @@ actor AIModelBook {
         let account = accounts(ChatGPTAPI.id, .init()) == nil ? [] : [ChatGPTAPI.id]
         let asked = models.models.filter { $0.image == nil }.map(\.id) + models.local.map(\.id) + account
         models.toAgree = asked.filter { stored.needsAgreement(for: $0, in: stored.agreed) }
+        models.toAgreeChecks = asked.filter { stored.needsAgreement(for: $0, in: stored.agreedChecks) }
         return models
     }
 

@@ -88,6 +88,8 @@ actor Library {
     var undoLog = UndoLog()
     /// 助手正在归类的那一批（Library+Sort）
     var sortingNow: Int64?
+    /// 每日检查正在往哪张单子上列（Library+Check）
+    var checkingNow: Int64?
     /// 彻底删除拖进来的文件时在后台算校验值、真删的那件活（Library+DiscardLocal.swift）
     var discarding: Task<Void, Never>?
     let timeZone: TimeZone
