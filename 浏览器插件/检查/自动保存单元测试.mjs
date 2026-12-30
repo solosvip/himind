@@ -150,6 +150,26 @@ test("自动保存：这一回存进来的（新存下、从废纸篓放回）�
   assert.deepEqual(toasts.at(-1), ["无法连接 himind，未能撤销", "failure"]);
 });
 
+test("自动保存：「这条存过没有」问在撤销以前、回在撤销以后，按钮不再变回蓝勾", async () => {
+  // 第 268 张：himind 忙的时候那一句回得慢，提示说移到废纸篓了，按钮却又画成蓝勾
+  let answer;
+  const late = new Promise((resolve) => { answer = resolve; });
+  const reply = replies({ collect: () => ({ kind: "ok", data: { status: "accepted", item_id: 7, undo: "token-1" } }) });
+  const { flowApi, actions, sent } = flowHarness({ reply: (message) => (message.type === "himind:collected" ? late : reply(message)) });
+  const flow = flowApi.create({ source: "douyin", keyOf: String, prepare: prepareOk });
+  const button = flow.makeButton("100"), other = flow.makeButton("200");
+  await wait(250);
+  assert.ok(sent.some((message) => message.type === "himind:collected"), "这时已经问出去了，还没回");
+  await flow.autoSave(button);
+  pick(actions.at(-1), "撤销").run();
+  await wait(0);
+  assert.equal(button.dataset.state, "default");
+  answer({ kind: "ok", data: { status: "ok", collected_ids: ["100", "200"] } });
+  await wait(0);
+  assert.equal(button.dataset.state, "default", "防止撤销了的又画成蓝勾，以为还存着");
+  assert.equal(other.dataset.state, "saved", "防止把同一回问的别的几条也丢了");
+});
+
 test("自动保存：别的标签页撤销了，这个标签页同一篇也变回没存的", async () => {
   const { flowApi, channels } = flowHarness({ reply: replies({ collected: ["100"] }) });
   const flow = flowApi.create({ source: "wechat", keyOf: String, prepare: prepareOk });
