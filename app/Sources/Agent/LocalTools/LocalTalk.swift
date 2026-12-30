@@ -81,7 +81,7 @@ final class LocalTalk: AITalk {
                     (state.answer, state.moved, state.began) = (answer, .now, false)
                     return true
                 }
-                guard taken else { return answer.resume(returning: .failure(.init(message: "\(name) 的对话已结束", reach: .unsure))) }
+                guard taken else { return answer.resume(returning: .failure(.init(message: "\(name) 的会话已结束", reach: .unsure))) }
                 // 说之前就取消了的，取消那头先跑了一趟、没找着这一句
                 guard !Task.isCancelled else { return finish(.failure(Self.cancelled), open: false) }
                 wire.ask(text, heard: heard)

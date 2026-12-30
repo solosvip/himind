@@ -3,7 +3,7 @@ import Foundation
 // 助手（助手第 02 张起，docs/adr/0028、0029）：用户说一句，后台接着前面说过的问他给「助手」选的模型（AIModelAPI.Feature.assistant），
 // 说的、答的都记在资料库里。答到哪了照 line 问；说完、停下、点了新对话，推送里说一声（WindowAPI.Events.assistant）。
 public enum AssistantAPI {
-    /// GET 现在这段对话，回 Talk；还没说过话的 lines 是空的
+    /// GET 现在这段聊天，回 Talk；还没说过话的 lines 是空的
     public static let talk = "/v1/assistant"
     /// GET ?id= 一句的编号，回 Line：正在答的那句写到哪了
     public static let line = "/v1/assistant/line"

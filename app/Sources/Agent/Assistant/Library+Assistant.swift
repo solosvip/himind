@@ -2,7 +2,7 @@ import Foundation
 
 // 助手和用户说过的话（AssistantRecords）。写了要让窗口知道的，推送里说一声（ChangeFeed.recordAssistant）。
 extension Library {
-    /// 现在这段对话：要点、要点以后的原话都在里面
+    /// 现在这段聊天：要点、要点以后的原话都在里面
     func assistantTalk() throws -> AssistantRecords.Talk? { try database.assistant.current() }
 
     /// all 是连要点管着的那些原话也要（给窗口看的）；不写只要要点以后的

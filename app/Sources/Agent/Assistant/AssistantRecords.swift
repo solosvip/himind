@@ -1,8 +1,8 @@
 import Foundation
 import Shared
 
-/// 和助手说过的话（核心库的 assistant_talks、assistant_lines、assistant_rounds，docs/adr/0029）：一段对话、里面一句句、每句问了 AI 几回。
-/// AI 那边的会话随时会没，接着说全照这里。原话一句不删；更早的压成要点以后，要点管到哪一句记在那段对话上（through）。
+/// 和助手说过的话（核心库的 assistant_talks、assistant_lines、assistant_rounds，docs/adr/0029）：一段聊天、里面一句句、每句问了 AI 几回。
+/// AI 那边的会话随时会没，接着说全照这里。原话一句不删；更早的压成要点以后，要点管到哪一句记在那段聊天上（through）。
 struct AssistantRecords {
     typealias State = AssistantAPI.Line.State
 
@@ -51,7 +51,7 @@ struct AssistantRecords {
 
     func begin(at time: Date) throws -> Talk {
         try database.execute("INSERT INTO assistant_talks (began_at) VALUES (?)", [Self.stamp(time)])
-        guard let talk = try current() else { throw SQLite.Failure(description: "新开的对话没有存上") }
+        guard let talk = try current() else { throw SQLite.Failure(description: "新开的聊天没有存上") }
         return talk
     }
 
@@ -64,7 +64,7 @@ struct AssistantRecords {
                              [.text(gist), .integer(line), .integer(talk), .integer(line)])
     }
 
-    /// 一段对话里的几句，从早到晚；after 是只要那一句以后的
+    /// 一段聊天里的几句，从早到晚；after 是只要那一句以后的
     func lines(of talk: Int64, after: Int64 = 0) throws -> [Line] {
         try lines("talk_id = ? AND id > ? ORDER BY id", [.integer(talk), .integer(after)])
     }

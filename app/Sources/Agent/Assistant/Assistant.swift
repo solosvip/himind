@@ -4,7 +4,7 @@ import Synchronization
 
 /// 助手（docs/adr/0028、0029）：用户说一句，接着前面的问他给「助手」选的模型，边写边留着给窗口看。
 /// - 说的、答的先记进资料库再交出去；AI 那边的会话（AITalk）只为快，最多开一段。
-/// - 会话和记着的对得上才接着说：同一段对话、模型没换、要点没重压过、上一句就是它答的。对不上就照记着的另开。
+/// - 会话和记着的对得上才接着说：同一段聊天、模型没换、要点没重压过、上一句就是它答的。对不上就照记着的另开。
 /// - 原话攒多了，答完以后把更早的压成要点，不挡着下一句。模型说太长，当场压掉一半再问一回。
 actor Assistant {
     /// 都是多少个字。各家一次能收多长不知道，定一个都收得下的
@@ -21,7 +21,7 @@ actor Assistant {
 
     private struct Session {
         let talk: any AITalk
-        /// 哪一段对话、选的哪个模型、开的时候要点管到哪一句
+        /// 哪一段聊天、选的哪个模型、开的时候要点管到哪一句
         let id: Int64, chosen: [String?], gist: Int64
         /// 最近一句是它答的哪一句
         var last: Int64
@@ -144,7 +144,7 @@ actor Assistant {
             let began = ContinuousClock.now, resumed: Bool, result: Result<String, AIClient.Failure>
             do { (result, resumed) = try await put(line, asker, chosen, draft) } catch {
                 AgentLog.write("助手：读不出前面说过的：\(error)")
-                return .failure(.init(message: "无法读取之前的对话，详细信息已记录在后台日志中"))
+                return .failure(.init(message: "无法读取之前的聊天，详细信息已记录在后台日志中"))
             }
             guard case .failure(let failure) = result, draft.text.isEmpty, !Task.isCancelled else { return result }
             if failure.reach == .shorter, !again.shorter {
@@ -161,7 +161,7 @@ actor Assistant {
     /// 交一回：接得上就接着说，接不上另开；没有会话这回事的，把要带的一起发
     private func put(_ line: AssistantRecords.Line, _ asker: any AIAsker, _ chosen: [String?],
                      _ draft: Draft) async throws -> (Result<String, AIClient.Failure>, resumed: Bool) {
-        guard let talk = try await library.assistantTalk() else { throw Rejection(status: 404, message: "这段对话已经收起") }
+        guard let talk = try await library.assistantTalk() else { throw Rejection(status: 404, message: "这段聊天已经收起") }
         let past = try await library.assistantLines(of: talk.id).filter { $0.id < line.id }
         let script = AssistantScript(gist: talk.gist, past: past, line: line, timeZone: library.timeZone)
         let before = past.last?.id ?? talk.through

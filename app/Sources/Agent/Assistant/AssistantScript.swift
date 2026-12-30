@@ -14,7 +14,7 @@ struct AssistantScript: Sendable {
     static let rules = """
         你帮用户用好他自己存下的收藏、知识库和提示词。
         - 用中文答，说大白话。先说结论，几句话说完；他要细的再细说。
-        - 只说你看到的：这段对话里说过的、交给你的材料里写着的。不知道就说不知道，不猜，不编。
+        - 只说你看到的：这段聊天里说过的、交给你的材料里写着的。不知道就说不知道，不猜，不编。
         - 前面说过的都算数：他定过的照着做，后说的改掉先说的。他说「第二处」「那条」「昨天那个」，先在前面说过的里找是哪一个，找得到就直接照那个说，拿不准才反问。
         - 不写标题、粗体、表格；要分点就一行一个「- 」。
         """
@@ -30,7 +30,7 @@ struct AssistantScript: Sendable {
     /// 开了一段会话，头一句：前面说过的写清哪句是谁说的
     var opening: String {
         guard gist != nil || !past.isEmpty else { return said }
-        var parts = ["下面是这段对话前面说过的，接着往下说，不用重复。"]
+        var parts = ["下面是这段聊天前面说过的，接着往下说，不用重复。"]
         if let gist { parts.append("【更早说过的，记成了要点】\n" + gist) }
         if !past.isEmpty { parts.append(Self.transcript(past, timeZone)) }
         return (parts + ["【前面说过的到这里为止，下面是用户刚说的】\n" + said]).joined(separator: "\n\n")
@@ -71,7 +71,7 @@ struct AssistantScript: Sendable {
         return 0
     }
 
-    /// 把一段对话压成要点的那一问：接着原来的要点，加上这几句
+    /// 把一段聊天压成要点的那一问：接着原来的要点，加上这几句
     static func condensing(_ lines: String, gist: String?) -> [AIClient.Message] {
         let rules = """
             下面是用户和他的助手说过的话。把它记成要点，以后助手只看这份要点接着说，看不到原话。

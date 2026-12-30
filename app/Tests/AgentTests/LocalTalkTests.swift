@@ -57,7 +57,7 @@ import Testing
         #expect(fake.read("mode").trimmingCharacters(in: .newlines) == "700" && FileManager.default.fileExists(atPath: work))
         await talk.close()
         #expect(!talk.isOpen && !FileManager.default.fileExists(atPath: work), "防：关了以后，说过的话留在临时文件夹")
-        #expect(await talk.say("还在吗", heard: { _ in }).failureMessage == "Claude Code 的对话已结束")
+        #expect(await talk.say("还在吗", heard: { _ in }).failureMessage == "Claude Code 的会话已结束")
     }
 
     @Test("Antigravity：在同一个会话里一句句问，换好模型才问头一句；它一动用工具就整段停掉") func antigravity() async throws {

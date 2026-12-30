@@ -107,7 +107,7 @@ extension CoreDatabase {
         INSERT INTO settings (key, value) SELECT 'knowledge.tables', 'waiting'
           WHERE EXISTS (SELECT 1 FROM kb_changes WHERE tab IN ('kb_claims', 'kb_supports'));
         """,
-        // 助手第 02 张（docs/adr/0029）：和助手说过的话。一段对话（closed_at 空着的是现在这段，最多一段）、里面用户说的一句和它的答、每句问了 AI 几回。
+        // 助手第 02 张（docs/adr/0029）：和助手说过的话。一段聊天（closed_at 空着的是现在这段，最多一段）、里面用户说的一句和它的答、每句问了 AI 几回。
         // gist 是更早那些话压成的要点，管到 gist_through 那一句；原话一直留着。place 是说的时候正看着哪一页、哪一条、选中了什么（JSON）。
         // 一回里 line_id 空着的是压要点；said 是它回的原话，did 是程序照着做了什么（JSON）；cost 是接口报的钱，一美元的百万分之几，没报的空着
         """
