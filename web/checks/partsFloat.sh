@@ -224,7 +224,7 @@ mouse_away
 no_page_errors "零件：悬停说明"
 fi
 
-if section 5 小面板和搜索面板; then
+if section 5 小面板和面板; then
 # —— 小面板（第 13 张工单）：贴着按钮展开，一打开焦点就在输入框里；点外面、Esc 关掉，焦点回到按钮；再点一下按钮收起
 panelBtn="$P.part('panel-button')"
 ab eval "$panelBtn.scrollIntoView({ block: 'center', behavior: 'instant' }); $panelBtn.click()" >/dev/null
@@ -243,11 +243,11 @@ mouse_to "$P.part('context-area')"; ab mouse down >/dev/null; ab mouse up >/dev/
 expect "点面板外面：关掉" "!document.querySelector('.panel')"
 mouse_away
 
-# —— 搜索面板、⌘K 的框（第 18 张工单）：弹在窗口上方正中、浮起来的玻璃，背后不压暗；点外面关掉，淡出画完才拿掉
+# —— ⌘K 的框（第 19 张工单）：弹在窗口上方正中、浮起来的玻璃，背后不压暗；点外面关掉，淡出画完才拿掉
 paletteBtn="$P.part('palette-button')"
 ab eval "$paletteBtn.scrollIntoView({ block: 'center', behavior: 'instant' }); $paletteBtn.click()" >/dev/null
 expect "点「打开面板」：弹在窗口上方正中，宽是 palette-w，离顶 palette-drop，浮起来的玻璃" "(() => { const p = document.querySelector('.palette'); if (!p) return false; const b = p.getBoundingClientRect(), s = getComputedStyle(p); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 1 && Math.abs(b.width - $P.px('--palette-w')) < 1 && Math.abs(b.top - innerHeight * 0.14) < 1 && s.backdropFilter !== 'none'; })()"
-check "背后不压暗（和确认框不一样：面板只是写个条件，背后的页面还看得清）" "getComputedStyle(document.querySelector('.palette-wrap')).backgroundColor === 'rgba(0, 0, 0, 0)'"
+check "背后不压暗（和确认框不一样：背后的页面还看得清）" "getComputedStyle(document.querySelector('.palette-wrap')).backgroundColor === 'rgba(0, 0, 0, 0)'"
 check "读屏软件知道它是一个对话框，有名字；下面一列挑着第一个" "document.querySelector('.palette').getAttribute('role') === 'dialog' && document.querySelector('.palette').getAttribute('aria-label') === '面板的样子' && document.querySelector('.palette-row[aria-selected=true]')?.textContent.startsWith('生图提示词')"
 ab eval "document.querySelectorAll('.palette-row')[2].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))" >/dev/null
 expect "鼠标移到第三行：挑着它，垫灰" "document.querySelectorAll('.palette-row')[2].dataset.hi !== undefined && getComputedStyle(document.querySelectorAll('.palette-row')[2]).backgroundColor !== 'rgba(0, 0, 0, 0)'"
@@ -256,5 +256,5 @@ check "组名是一行灰色小字；⌘K 那种一行：名字下面一行灰�
 ab eval "(() => { const wrap = document.querySelector('.palette-wrap'); window.__leaving = false; const watch = new MutationObserver(() => { if (wrap.dataset.leaving === undefined) return; window.__leaving = getComputedStyle(wrap).pointerEvents === 'none'; watch.disconnect(); }); watch.observe(wrap, { attributes: true, attributeFilter: ['data-leaving'] }); wrap.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()" >/dev/null
 expect "点面板外面：开始淡出，不再接点击（防：关了还挡着背后的页面）" "window.__leaving === true"
 expect "淡出画完拿掉" "!document.querySelector('.palette-wrap')"
-no_page_errors "零件：小面板和搜索面板"
+no_page_errors "零件：小面板和面板"
 fi

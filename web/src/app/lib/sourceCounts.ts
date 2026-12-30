@@ -1,7 +1,7 @@
 // 眼前的列表是哪个来源的、侧栏和 ⌘K 要的各来源几条（从 App.tsx 拆出来，第 1 段第 31 张工单）。
 // 接上数据的（来源名单里 live 的：X、公众号）照常列；别的来源（Reddit、网页……）的页面写好了但藏着，
 // 外框说能看（检查里的假外框，Shell.preview）才露出来（docs/adr/0007）。
-// 藏着的来源后台就算给了条数也不算收过，侧栏、⌘K、搜索面板都不列它；网址、⌘K 也去不了（回到第一个来源）。
+// 藏着的来源后台就算给了条数也不算收过，侧栏、⌘K、底下的框都不列它；网址、⌘K 也去不了（回到第一个来源）。
 import type { Tallies } from '../../bridge';
 import type { Page } from '../../nav';
 import { ALL_SOURCES, shownSource, SOURCES, sourceById, type Source } from '../../sources';

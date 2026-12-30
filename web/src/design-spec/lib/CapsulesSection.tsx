@@ -9,7 +9,7 @@ const scopes = [
   { value: 'star', label: '星标' },
 ] as const;
 type Scope = (typeof scopes)[number]['value'];
-/** 只有一格用不上（搜索面板的「图片」「视频」还没做时那样） */
+/** 只有一格用不上 */
 const partly = scopes.map((one) => ({ ...one, disabled: one.value === 'unread' }));
 
 export function CapsulesSection() {

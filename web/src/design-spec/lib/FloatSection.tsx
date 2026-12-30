@@ -1,7 +1,7 @@
 // 菜单、下拉选择、悬停说明：「更多」菜单（图标、快捷键、打勾、下一级、灰掉的、危险的、小标题）、右键菜单、下拉选择；
 // 只有图标的按钮停一会儿出悬停说明。选了哪一项写在旁边，检查靠它看菜单真的执行了。
 // 小面板（第 13 张工单）：贴着按钮展开的一块浅玻璃，拿「放进分类」和起名、改名的做样子（勾了、改了只在这一页，不碰数据）
-// 搜索面板、⌘K 的框（第 18、19 张工单）：弹在窗口上方正中，顶上一行大字、下面一列（组名，↑↓ 挑着的垫灰；右边写是哪一种，或者下面一行灰字、右边一颗键帽）、底下按键说明
+// ⌘K 的框（第 19 张工单）：弹在窗口上方正中，顶上一行大字、下面一列（组名，↑↓ 挑着的垫灰；右边写是哪一种、下面一行灰字、右边一颗键帽）、底下按键说明
 import { useState, type MouseEvent } from 'react';
 import { openCategoryPicker } from '../../categories';
 import { Icon } from '../../icons';
@@ -77,7 +77,7 @@ export function FloatSection() {
             <CapButton icon="pencil" label="重命名" onClick={(event) => openNamePanel(event.currentTarget, SAMPLE_NAME)} />
           </Capsule>
         </Row>
-        <Row name="搜索面板、⌘K 的框">
+        <Row name="⌘K 的框">
           <Capsule>
             <CapButton icon="search" label="打开面板" onClick={() => setPalette(true)} data-part="palette-button" />
           </Capsule>
@@ -86,14 +86,14 @@ export function FloatSection() {
       <Palette open={palette} onClose={() => setPalette(false)} label="面板的样子">
         <PaletteTop>
           <Icon name="search" size="lg" />
-          <BigInput placeholder="在 X 中搜索" aria-label="面板里的字" autoFocus onKeyDown={(event) => event.key === 'Escape' && setPalette(false)} />
+          <BigInput placeholder="搜索、跳到某处、执行命令" aria-label="面板里的字" autoFocus onKeyDown={(event) => event.key === 'Escape' && setPalette(false)} />
         </PaletteTop>
         <PaletteList>
-          <PaletteHeading>搜索面板：右边写是哪一种</PaletteHeading>
+          <PaletteHeading>右边写是哪一种</PaletteHeading>
           {['生图提示词', '上个月', '今年'].map((name, n) => (
             <PaletteRow key={name} lead={<Icon name={n ? 'clock' : 'tag'} size="md" />} title={name} sub={n ? '收藏时间' : '分类'} hi={n === hi} onPick={() => setPalette(false)} onHover={() => setHi(n)} />
           ))}
-          <PaletteHeading>⌘K：下面一行灰字、右边平时按什么</PaletteHeading>
+          <PaletteHeading>下面一行灰字、右边平时按什么</PaletteHeading>
           <PaletteRow lead={<Icon name="star" size="md" />} title="标星" shortcut="S" hi={hi === 3} onPick={() => setPalette(false)} onHover={() => setHi(3)} />
           <PaletteRow lead={<Icon name="tag" size="md" />} title="生图提示词" note="分类 · 132 条推文" hi={hi === 4} onPick={() => setPalette(false)} onHover={() => setHi(4)} />
         </PaletteList>

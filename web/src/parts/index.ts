@@ -63,7 +63,7 @@ export { closeFloat, openMenu, openPanel } from './lib/float/floatStore';
 export type { MenuAnchor, MenuOptions } from './lib/float/floatStore';
 export type { MenuEntry } from './lib/float/menuModel';
 export { openNamePanel, type NamePanelOptions } from './lib/NamePanel';
-export { showToast } from './lib/toast/toastStore';
+export { liftToasts, showToast } from './lib/toast/toastStore';
 export { createStore } from './lib/store';
 export { useNow, useSeconds } from './lib/useNow';
 export { useSortable, type SortableOptions } from './lib/sortable';

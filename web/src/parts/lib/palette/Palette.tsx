@@ -1,9 +1,9 @@
-// 弹在窗口上方正中的面板（DESIGN.md「零件」：搜索面板、⌘K 共用这一个框，第 18 张工单起；新原型 样式-列表.css 的 palette）：
+// 弹在窗口上方正中的面板（DESIGN.md「零件」，⌘K 用它；新原型 样式-列表.css 的 palette）：
 // 浮起来的玻璃，背后不压暗；点面板外面关掉。出来时从上面一点落下来、从小一点放大到原样，关的时候淡出画完才拿掉。
-// 开着时窗口那一级的手势、列表的按键不接（layerOpen）；一次只开一个，开新的时开着的那个关上（paletteOpen）。
+// 开着时窗口那一级的手势、列表的按键不接（layerOpen）。
 // 里面放什么由用的地方拼：顶上一行（PaletteTop）、下面一列（PaletteList、PaletteHeading 组名、PaletteRow）、底下一行按键说明（PaletteFoot、Keycap）。
 // 按键（↑↓、↩、Esc）由用的地方在输入框上接。
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../cx';
 import { useGoneFallback } from '../useGoneFallback';
@@ -26,12 +26,7 @@ export function Palette({ open, onClose, label, className, children }: PalettePr
   if (open && !present) setPresent(true);
   const leaving = present && !open;
   useGoneFallback(leaving, () => setPresent(false));
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    if (!open) return;
-    return paletteOpened(() => close.current());
-  }, [open]);
+  useEffect(() => (open ? paletteOpened() : undefined), [open]);
   if (!present) return null;
   return createPortal(
     <div

@@ -26,6 +26,11 @@ const clocks = new Map<number, Clock>();
 
 export const toastStore = { subscribe: store.subscribe, snapshot: store.get };
 
+/** 右下角站着别的东西时，提示条离窗口底至少抬多高 */
+export const toastLift = createStore(0);
+/** 写在提示条自己那一层上：写在整页的根上，全页的样式都要重算一遍 */
+export const liftToasts = (px: number) => px !== toastLift.get() && toastLift.set(px);
+
 /** 出一条提示条；返回 close（提前让它走） */
 export function showToast(message: string, { icon = 'check', actions = [] }: ToastOptions = {}) {
   const id = nextId++;

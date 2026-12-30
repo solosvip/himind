@@ -88,13 +88,13 @@ done
 }
 print -r -- "✓ 复制路径给 AI：剪贴板里是这一篇 内容.md 的完整路径"
 ev "($press)('KeyF', 'f'); true" >/dev/null
-expect "按 ⌘F：在公众号里搜的面板开了" "!!document.querySelector('.search-panel input')"
-ev "($type_into)('.search-panel input', '第 30 段'); true" >/dev/null
+expect "按 ⌘F：底下的框开了，在公众号里搜" "!!document.querySelector('.askbar[data-on] input')"
+ev "($type_into)('.askbar[data-on] input', '第 30 段'); true" >/dev/null
 sleep 0.5
 enter="new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })"
-ev "document.querySelector('.search-panel input').dispatchEvent($enter); true" >/dev/null
+ev "document.querySelector('.askbar[data-on] input').dispatchEvent($enter); true" >/dev/null
 expect "搜正文最后一段的字：搜到这一篇（防：公众号只搜得到标题，正文没进搜索）" \
-  "!document.querySelector('.search-panel') && !!document.querySelector('.list-pane .tb [aria-label^=\"返回\"]') \
+  "!document.querySelector('.askbar[data-on]') && !!document.querySelector('.list-pane .tb [aria-label^=\"返回\"]') \
 && document.querySelectorAll('[data-row=article]').length === 1"
 to_x
 # 后面几段照旧：星标、分类都拿掉（经资料库的接口：窗口自己删分类那条路网页检查看过）

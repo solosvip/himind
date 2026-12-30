@@ -16,7 +16,7 @@ export interface Thread {
   height: number;
 }
 
-/** 依据离窗口顶、窗口底（提问框在那儿）至少多远 */
+/** 依据离窗口顶、窗口底（框在那儿）至少多远 */
 const TOP = 16;
 const BOTTOM = 96;
 /** 右边那一栏顶上那一行的中线 */

@@ -13,7 +13,7 @@ crowded="(() => {
 # 出了树那一块的
 outside="(() => {
   const field = document.querySelector('.kt-field').getBoundingClientRect();
-  return [...document.querySelectorAll('.kt-name, .kt-trunk, .kt-date, .kt-ask')].filter((el) => el.textContent || el.matches('.kt-ask')).filter((el) => {
+  return [...document.querySelectorAll('.kt-name, .kt-trunk, .kt-date, .askbar')].filter((el) => el.textContent || el.matches('.askbar')).filter((el) => {
     const box = el.getBoundingClientRect();
     return box.left < field.left - 1 || box.right > field.right + 1 || box.top < field.top - 1 || box.bottom > field.bottom + 1;
   }).map((el) => el.textContent);
@@ -26,7 +26,7 @@ painted="(() => { const c = document.querySelector('.kt-canvas'), d = c.getConte
 arrived() { ab wait --fn "!document.querySelector('.kb-walk')" >/dev/null 2>&1 || true; }
 # 四周的字不压树上的名字
 covered="(() => {
-  const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li, .kt-ask')].map((el) => el.getBoundingClientRect());
+  const around = [...document.querySelectorAll('.kt-intro p, .kt-intro h2, .kt-intro button, .kt-legend li, .askbar')].map((el) => el.getBoundingClientRect());
   return [...document.querySelectorAll('.kt-name, .kt-trunk')].filter((el) => el.textContent).filter((el) => {
     const p = el.getBoundingClientRect();
     return around.some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1);
@@ -41,7 +41,7 @@ limb_crowded="(() => {
 })()"
 limb_out="(() => {
   const page = document.querySelector('.kt-limb').getBoundingClientRect();
-  return [...document.querySelectorAll('.kt-limb .kt-group, .kt-limb .kt-row, .kt-limb .kt-ask, .kt-limb-name')]
+  return [...document.querySelectorAll('.kt-limb .kt-group, .kt-limb .kt-row, .kt-limb-name, .askbar')]
     .filter((el) => { const box = el.getBoundingClientRect(); return box.left < page.left - 1 || box.right > page.right + 1; })
     .map((el) => el.textContent.slice(0, 8));
 })()"
@@ -51,7 +51,7 @@ leaf="(() => { const r = [...document.querySelectorAll('.kt-name')].find((el) =>
   return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.bottom + 18); })()"
 # 小卡整张在树那一块里，不压着提问的框
 card_fits="(() => { const c = document.querySelector('.kt-peek').getBoundingClientRect(), f = document.querySelector('.kt-field').getBoundingClientRect(),
-  a = document.querySelector('.kt-ask').getBoundingClientRect();
+  a = document.querySelector('.askbar').getBoundingClientRect();
   return c.left >= f.left && c.right <= f.right && c.top >= f.top && c.bottom <= a.top; })()"
 
 if section 1 整棵树; then
@@ -83,16 +83,17 @@ check "组名右边的三角平时不露；主干前面的三角和上面三个�
   "(() => { const mid = (el) => { const b = el.getBoundingClientRect(); return b.left + b.width / 2; };
      return getComputedStyle(document.querySelector('.sb-pack > .icon')).opacity === '0'
        && Math.abs(mid(document.querySelector('.sb-fold > .icon')) - mid(document.querySelector('.sb-fix .nav-row .icon'))) < 1; })()"
-asked="getComputedStyle(document.querySelector('.kt-ask button')).backgroundColor"
+asked="getComputedStyle(document.querySelector('.askbar-go')).backgroundColor"
 quiet=$(ab eval "$asked" 2>/dev/null)
 ab eval "document.querySelector('.list-pane .tb button[aria-label=在知识库中搜索]').click()" >/dev/null
-check "右上角的放大镜：光标进底下的框（防：点了没反应）" "document.activeElement === document.querySelector('.kt-ask input')"
-check "框里没字：右边那颗按不动（防：空着也能搜）" "document.querySelector('.kt-ask button').disabled"
+expect "右上角的放大镜：光标进底下的框，放着「知识库」（防：点了没反应，搜的不是知识库）" \
+  "document.activeElement === document.querySelector('.askbar input') && document.querySelector('.askbar-chip')?.textContent === '知识库'"
+check "框里没字：右边那颗按不动（防：空着也能搜）" "document.querySelector('.askbar-go').disabled"
 ab keyboard type "水温" >/dev/null
-expect "框里有字了，右边那颗才亮成主色（防：空着就比框里的字还抢眼）" "$asked !== $quiet && !document.querySelector('.kt-ask button').disabled"
+expect "框里有字了，右边那颗才亮成主色（防：空着就比框里的字还抢眼）" "$asked !== $quiet && !document.querySelector('.askbar-go').disabled"
 ab eval "document.activeElement.select()" >/dev/null
 ab press Backspace >/dev/null
-check "删空了：右边那颗又灰回去（防：空着还能按）" "document.querySelector('.kt-ask button').disabled"
+check "删空了：右边那颗又灰回去（防：空着还能按）" "document.querySelector('.askbar-go').disabled"
 ab eval "document.activeElement.blur()" >/dev/null
 ab screenshot "$shots/知识树-1440.png" >/dev/null 2>&1
 
@@ -129,6 +130,8 @@ for kind in big huge; do
   for size in 1440x900 1100x700 520x400; do
     ab set viewport ${size%x*} ${size#*x} >/dev/null
     sleep 0.6
+    # 窗口比树矮时框钉在窗口里，滚到底树根才淌到它两边
+    ab eval "(() => { const s = document.querySelector('.kt-scroll'); s.scrollTop = s.scrollHeight; })()" >/dev/null
     # 图先存下，没过也看得到是什么样
     ab screenshot "$shots/知识树-$kind-$size.png" >/dev/null 2>&1
     echo "  压着的、出界的、钻到说明底下的：$(ab eval "JSON.stringify([$crowded, $outside, $covered])" 2>/dev/null)"
@@ -190,7 +193,7 @@ expect "按「返回」回到主干那一页，还停在刚才滚到的地方（
 ab eval "document.querySelector('.list-pane .tb-crumb button').click()" >/dev/null
 expect "点标题里的「知识树」回到整棵树（防：走进去出不来）" "document.querySelectorAll('.kt-trunk').length > 0 && !document.querySelector('.kt-limb')"
 
-# 最里面那一层名单很长：只画看得见的那一截，滚到底最后一行露在提问框上头
+# 最里面那一层名单很长：只画看得见的那一截，滚到底最后一行露在底下的框上头
 ab set viewport 1100 700 >/dev/null
 open_shell "?sources=all&kbtree=huge"
 ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
@@ -203,8 +206,8 @@ ab wait --fn "[...document.querySelectorAll('.kt-group span')].some((el) => el.t
 ab eval "[...document.querySelectorAll('.kt-group span')].find((el) => el.textContent === '冲煮入门').click()" >/dev/null
 ab wait --fn "document.querySelector('.list-pane .tb-crumb')?.textContent.endsWith('冲煮入门')" >/dev/null 2>&1 || true
 ab eval "(() => { const s = document.querySelector('.kt-limb .kt-scroll'); s.scrollTop = s.scrollHeight; })()" >/dev/null
-expect "长名单滚到底：最后一行整个露在提问框上头（防：最后几个主题被挡住、点不到）" \
-  "(() => { const rows = [...document.querySelectorAll('.kt-limb .kt-row')], ask = document.querySelector('.kt-limb .kt-ask').getBoundingClientRect();
+expect "长名单滚到底：最后一行整个露在底下的框上头（防：最后几个主题被挡住、点不到）" \
+  "(() => { const rows = [...document.querySelectorAll('.kt-limb .kt-row')], ask = document.querySelector('.askbar').getBoundingClientRect();
      return rows.length > 0 && Math.max(...rows.map((el) => el.getBoundingClientRect().bottom)) < ask.top; })()"
 check "长名单只画看得见的那一截（防：几百个主题时页面卡）" \
   "document.querySelectorAll('.kt-limb .kt-row').length < 30 && document.querySelectorAll('.kt-limb .kt-tile').length <= 4"

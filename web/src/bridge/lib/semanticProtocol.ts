@@ -40,7 +40,7 @@ export interface SemanticMedia {
   thumb: string | null;
 }
 
-/** 搜索面板要的：范围里有几条收藏的图片、视频画面算好了能搜；waiting 是还排着没算完的几条 */
+/** 「搜什么」菜单要的：范围里有几条收藏的图片、视频画面算好了能搜；waiting 是还排着没算完的几条 */
 export interface MediaCounts {
   images: number;
   videos: number;

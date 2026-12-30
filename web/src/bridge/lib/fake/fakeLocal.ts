@@ -47,7 +47,7 @@ export interface FakeLocalControls {
   refuseStart: boolean;
   /** 假装内存不够：按意思搜要把模型装进内存时（回「正在准备」那一回）谁停下让路（「转写」），null 不用谁让 */
   searchPauses: string | null;
-  /** 搜索面板「图片」「视频」后面的数换成这几样（搜索第 07 张）；null 照收藏数，'failed' 是数不出来 */
+  /** 「搜什么」菜单里「图片」「视频」后面的数换成这几样（搜索第 07 张）；null 照收藏数，'failed' 是数不出来 */
   mediaCounts: FakeCounts;
   /** 按意思搜图片、视频时某几条命中的是哪个文件（评论、引用里的，行里没有的）；没写的照那一行最后一张 */
   mediaHits: FakeHits;

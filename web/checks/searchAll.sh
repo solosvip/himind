@@ -9,14 +9,17 @@ open_shell "?sources=all"
 ab eval "$(cat <<'JS'
 window.__sa = (() => {
   const S = window.__shell, F = () => window.__fakeShell;
-  const panel = () => S.$('.search-panel');
-  const input = () => S.$('.search-panel .search-input');
+  const panel = () => S.$('.askbar[data-on]');
+  const input = () => S.$('.askbar[data-on] input');
   const type = (text) => { const el = input(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, text); el.dispatchEvent(new Event('input', { bubbles: true })); return true; };
   const key = (name) => (input() ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
-  const find = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', metaKey: true, bubbles: true, cancelable: true }));
-  const chips = () => S.$$('.search-panel .search-chip .tag-label').map((one) => one.textContent);
-  const add = (name) => S.$$('.search-panel .search-adds .tag').find((one) => one.textContent.includes(name))?.click();
-  const choose = (name) => S.$$('.search-panel .palette-row').find((one) => one.querySelector('.palette-t')?.textContent === name)?.click();
+  // ⌘F 在这一页里搜，⇧⌘F 搜全部
+  const find = () => S.ask(), findAll = () => S.ask(true);
+  const chips = () => S.$$('.askbar[data-on] .askbar-chip .tag-label').map((one) => one.textContent);
+  const add = (name) => S.$$('.askbar[data-on] .askbar-adds > .tag').find((one) => one.textContent.includes(name))?.click();
+  // 能挑的一行行
+  const picks = () => S.$$('.askbar[data-on] .askbar-list:not([aria-label="搜索结果"]) .askbar-row');
+  const choose = (name) => picks().find((one) => one.querySelector('b').textContent === name)?.click();
   const rows = () => S.$$('.list-pane .item-row');
   const item = (row) => F().items.find((one) => String(one.id) === row.dataset.itemId);
   const ids = () => rows().map((row) => Number(row.dataset.itemId));
@@ -38,7 +41,8 @@ window.__sa = (() => {
   const pictured = (row) => (item(row)?.media ?? []).some((m) => m.thumb && !m.gone);
   const open = (want) => { const row = rows().find((one) => want(sourceOf(one))); row?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return row ? Number(row.dataset.itemId) : null; };
   const lit = () => S.$$('.sb-nav [data-source][aria-current]').map((one) => one.dataset.source);
-  return { panel, type, key, find, chips, add, choose, rows, item, ids, sourceOf, asked, expected, at, pick, pictured, open, lit, word: null };
+  return { panel, input, type, key, find, findAll, chips, add, picks, choose, rows, item, ids, sourceOf,
+    asked, expected, at, pick, pictured, open, lit, word: null };
 })();
 true
 JS
@@ -49,8 +53,8 @@ ab eval "$A.word = $A.pick(); true" >/dev/null
 check "挑到一个三种以上来源都搜得到的词（检查自己的准备）" "!!$A.word"
 
 # —— 框里没有来源胶囊：全部来源一起搜
-ab eval "$S.\$('.sb-search .search-entry').click()" >/dev/null
-expect "点侧栏「搜索全部内容」：面板打开，框里没有来源胶囊" "!!$A.panel() && $A.chips().length === 0"
+ab eval "$A.findAll()" >/dev/null
+expect "⇧⌘F：底下的框打开，里面没有来源胶囊" "!!$A.panel() && $A.chips().length === 0"
 ab eval "$A.type($A.word); $A.key('Enter'); true" >/dev/null
 expect "回车：标题写「搜索「…」 · 全部来源」，侧栏哪个来源都不亮（防：看着像只搜了 X）" "$S.title() === '搜索「' + $A.word + '」 · 全部来源' && $A.lit().length === 0"
 ab wait 600 >/dev/null
@@ -103,9 +107,9 @@ expect "⌘[ 退回全部来源的结果" "$S.title() === '搜索「' + $A.word 
 
 # —— 从结果页再搜、挑一个来源
 ab eval "$A.find()" >/dev/null
-expect "⌘F：框里还是那个词，没有来源胶囊（防：胶囊上写「全部来源」，像是有个叫这个的来源）" "!!$A.panel() && $A.chips().length === 0 && document.querySelector('.search-panel .search-input').value === $A.word"
+expect "⌘F：框里还是那个词，没有来源胶囊（防：胶囊上写「全部来源」，像是有个叫这个的来源）" "!!$A.panel() && $A.chips().length === 0 && $A.input().value === $A.word"
 ab eval "$A.add('来源')" >/dev/null
-expect "「＋来源」列出能挑的来源" "document.querySelectorAll('.search-panel .palette-row').length >= 3"
+expect "「＋来源」列出能挑的来源" "$A.picks().length >= 3"
 ab eval "$A.choose('X')" >/dev/null
 expect "挑了 X：框里一个 X 胶囊" "JSON.stringify($A.chips()) === JSON.stringify(['X'])"
 ab eval "$A.key('Enter')" >/dev/null
@@ -113,30 +117,31 @@ expect "回车：去 X 自己的结果页——推文的样子，侧栏 X 亮着
   && !$S.\$('.list-pane .item-row-after') && JSON.stringify($A.lit()) === JSON.stringify(['x'])"
 check "问后台时带着 X" "$A.asked().includes('source=x')"
 
-# —— 全部来源时的作者：搜索面板的「＋作者」、结果最上面那排，都列各来源的；挑了谁照他那个来源
+# —— 全部来源时的作者：框里的「＋作者」、结果最上面那排，都列各来源的；挑了谁照他那个来源
 names='{ x: "X", reddit: "Reddit", ins: "Instagram", youtube: "YouTube", wechat: "公众号", xhs: "小红书", douyin: "抖音", bili: "哔哩哔哩", video: "视频", web: "网页", file: "文件" }'
-ab eval "$S.\$('.sb-search .search-entry').click()" >/dev/null
-expect "（从侧栏打开搜索面板）" "!!$A.panel() && $A.chips().length === 0"
+ab eval "$A.findAll()" >/dev/null
+expect "（⇧⌘F 搜全部）" "!!$A.panel() && $A.chips().length === 0"
 ab eval "$A.type($A.word); $A.key('Enter'); true" >/dev/null
 expect "（回到全部来源的结果）" "$S.title() === '搜索「' + $A.word + '」 · 全部来源'"
 ab eval "$A.find()" >/dev/null
 expect "（⌘F：没有来源胶囊）" "!!$A.panel() && $A.chips().length === 0"
 ab eval "$A.add('作者')" >/dev/null
-expect "「＋作者」列出几个来源的作者（防：全部来源时一个作者都没有，或者只有 X 的）" "new Set(document.querySelectorAll('.search-panel .palette-row .palette-sub').length ? [...document.querySelectorAll('.search-panel .palette-row .palette-sub')].map((one) => one.textContent) : []).size >= 2"
-ab eval "(() => { const row = [...document.querySelectorAll('.search-panel .palette-row')].find((one) => one.querySelector('.palette-sub')?.textContent !== '作者 · X'); const names = $names; window.__saWho = { name: row.querySelector('.palette-t').textContent, source: Object.keys(names).find((id) => row.querySelector('.palette-sub').textContent === '作者 · ' + names[id]) }; row.click(); })()" >/dev/null
+expect "「＋作者」列出几个来源的作者（防：全部来源时一个作者都没有，或者只有 X 的）" "new Set($A.picks().map((one) => one.querySelector('.askbar-where').textContent)).size >= 2"
+ab eval "(() => { const from = (one) => one.querySelector('.askbar-where').textContent, row = $A.picks().find((one) => from(one) !== 'X'), names = $names;
+  window.__saWho = { name: row.querySelector('b').textContent, source: Object.keys(names).find((id) => from(row) === names[id]) }; row.click(); })()" >/dev/null
 expect "挑了一个别的来源的作者：胶囊是他那个来源和他（防：挑了作者还是全部来源，作者对不上来源）" "!!window.__saWho?.source && $A.chips().includes(window.__saWho.name) && $A.chips().includes(${names}[window.__saWho.source])"
 ab eval "$A.key('Escape')" >/dev/null
 expect "（Esc 关掉）" "!$A.panel()"
-ab eval "$S.\$('.sb-search .search-entry').click()" >/dev/null
-expect "（从侧栏打开搜索面板）" "!!$A.panel() && $A.chips().length === 0"
+ab eval "$A.findAll()" >/dev/null
+expect "（⇧⌘F 搜全部）" "!!$A.panel() && $A.chips().length === 0"
 ab eval "$A.type(window.__saWho.name); $A.key('Enter'); true" >/dev/null
 expect "全部来源搜他的名字：结果最上面那排列着他（防：全部来源时那排作者一直不出）" "$S.title() === '搜索「' + window.__saWho.name + '」 · 全部来源' && $S.\$\$('.search-authors .author-chip b').some((b) => b.textContent === window.__saWho.name)"
 ab eval "$S.\$\$('.search-authors .author-chip').find((b) => b.querySelector('b').textContent === window.__saWho.name).click()" >/dev/null
 expect "点他：去他那个来源的作者页，侧栏那个来源亮着（防：去了「全部来源」下面一个打不开的作者页）" "$S.\$('.profile-name')?.textContent === window.__saWho.name && JSON.stringify($A.lit()) === JSON.stringify([window.__saWho.source])"
 
 # —— 在全部来源的结果页按 ⌘K：搜内容照全部来源，打开一条去它自己的来源，「在全部内容中搜索」还是全部来源
-ab eval "$S.\$('.sb-search .search-entry').click()" >/dev/null
-expect "（从侧栏打开搜索面板）" "!!$A.panel() && $A.chips().length === 0"
+ab eval "$A.findAll()" >/dev/null
+expect "（⇧⌘F 搜全部）" "!!$A.panel() && $A.chips().length === 0"
 ab eval "$A.type($A.word); $A.key('Enter'); true" >/dev/null
 expect "（回到全部来源的结果）" "$S.title() === '搜索「' + $A.word + '」 · 全部来源'"
 ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
@@ -155,8 +160,8 @@ expect "「在全部内容中搜索」：还是全部来源（防：在全部来
 
 # —— 一起搜的一行上看不到搜到的词：摘要下面露出搜到的那句（待定第 44 张；推文那一行的在 searchPanel.sh）。假外框的 search_text 是行上看不到的字
 ab eval "window.__saSnip = window.__fakeShell.add({ authorHandle: 'snippet_mixed', lead: '一条推文串的第一条', wire: { author_name: '通用列表片段', search_text: '推文串后面那条写着 Okapi 的事' } }); true" >/dev/null
-ab eval "$S.\$('.sb-search .search-entry').click()" >/dev/null
-expect "（再开搜全部的面板）" "!!$A.panel() && $A.chips().length === 0"
+ab eval "$A.findAll()" >/dev/null
+expect "（再按 ⇧⌘F）" "!!$A.panel() && $A.chips().length === 0"
 ab eval "$A.type('okapi'); $A.key('Enter'); true" >/dev/null
 expect "全部来源里搜「okapi」：搜到那一条，通用列表那一行的摘要下面露出搜到的那句、词标黄（防：几个来源一起搜时看不出为什么搜到）" \
   "(() => { const row = $A.rows().find((one) => Number(one.dataset.itemId) === window.__saSnip); \
@@ -167,9 +172,10 @@ ab eval "(() => { window.__fakeShell.items = window.__fakeShell.items.filter((on
 
 # —— 打开了语义搜索：按意思搜也是几个来源一起、用通用列表
 ab eval "Object.assign(window.__fakeShell.local.models.semantic, { state: 'ready', on: true, running: true, progress: 100 }); window.__fakeShell.setActive(true)" >/dev/null
-ab eval "$S.\$('.sb-search .search-entry').click()" >/dev/null
-expect "（打开了语义搜索：面板多一排「文字 / 图片 / 视频 / 全部」）" "!!document.querySelector('.search-panel .search-meaning')"
+ab eval "$A.findAll()" >/dev/null
+expect "（⇧⌘F）" "!!$A.panel() && $A.chips().length === 0"
 ab eval "$A.type($A.word); $A.key('Enter'); true" >/dev/null
+expect "（打开了语义搜索：工具栏上多一颗「搜什么」）" "!!$S.\$('.list-pane .search-what')"
 expect "按意思搜：问的是按意思搜、不带来源，几个来源混在一起、名字后面写着是哪个（防：按意思搜在全部来源时只搜 X，或者看不出是哪个来源）" \
   "(() => { const last = window.__fakeShell.sent.filter((m) => m.type === 'request' && m.path.startsWith('/v1/items/semantic?')).at(-1)?.path ?? ''; \
   return !!last && !last.includes('source=') && $A.rows().length > 0 && $A.rows().every((one) => !!one.querySelector('.item-row-after')) \

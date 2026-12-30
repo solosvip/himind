@@ -147,6 +147,12 @@ describe('底下那个框', () => {
     expect(stone.top).toBeGreaterThan(200);
     expect(stone.top + stone.height).toBeLessThan(400);
   });
+
+  it('小树苗那页站的是写着下一步的框，空当大一点，两个底边差不多齐', () => {
+    const [bar, next] = [stoneOf(DESK).stone, stoneOf(DESK, undefined, true).stone];
+    expect(next.half).toBeGreaterThan(bar.half);
+    expect(Math.abs(next.top + next.height - (bar.top + bar.height))).toBeLessThanOrEqual(4);
+  });
 });
 
 describe('两回排出来一样', () => {

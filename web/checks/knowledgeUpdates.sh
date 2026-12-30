@@ -13,6 +13,8 @@ open_updates() {
   ab wait --fn "!!document.querySelector('[data-kb-row=$1]')" >/dev/null 2>&1 || true
   ab eval "document.querySelector('[data-kb-row=$1]').click()" >/dev/null
 }
+# 底下的框里打字的地方
+ask="document.querySelector('.askbar[data-on] input')"
 # 开着的那个小面板（关掉的那个淡出时还在页面上，不能算进来）
 open_panel='.panel:not([data-leaving])'
 # 点中一回那一幕（线落进土里、长到叶子）放完了
@@ -168,15 +170,14 @@ for size in 1440x900 1100x700 520x400; do
   fi
   ab screenshot "$shots/知识库-最近更新-$size.png" >/dev/null 2>&1
 done
-ask="document.querySelector('.kt-ask input')"
 ab eval "document.querySelector('.list-pane .tb button[aria-label=在知识库中搜索]').click()" >/dev/null
 expect "窄窗口点放大镜：光标进底下的框，框整个看得见（防：框跟着树一起让开了，点了没反应）" "document.activeElement === $ask && (() => {
-  const b = document.querySelector('.kt-ask').getBoundingClientRect();
+  const b = document.querySelector('.askbar').getBoundingClientRect();
   return b.width > 200 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; })()"
 ab keyboard type "水温" >/dev/null
 expect "能打字" "$ask.value === '水温'"
 ab press Escape >/dev/null
-expect "Esc：离开框，还在最近更新（防：连着退了一页）" "document.activeElement !== $ask && document.querySelector('.list-pane .tb').textContent.includes('最近更新')"
+expect "Esc：收起框，还在最近更新（防：连着退了一页）" "!$ask && document.querySelector('.list-pane .tb').textContent.includes('最近更新')"
 
 ab set viewport 1440 900 >/dev/null
 open_updates recent
@@ -256,8 +257,8 @@ ab set viewport 1440 900 >/dev/null
 open_updates recent '&kbrecent=0'
 expect "一回都没有：说清什么会记在这里（防：空白一片）" "document.querySelector('.list-pane').textContent.includes('还没有更新记录')"
 ab eval "document.querySelector('.list-pane .tb button[aria-label=在知识库中搜索]').click()" >/dev/null
-expect "这一页空着、没有框，点放大镜到整棵树那儿的框里（防：点了没反应）" \
-  "document.activeElement?.matches('.kt-ask input') && document.querySelector('.list-pane .tb').textContent.includes('知识树')"
+expect "这一页空着，点放大镜照样打开底下的框（防：点了没反应）" \
+  "!!$ask && document.activeElement === $ask && document.querySelector('.list-pane .tb').textContent.includes('最近更新')"
 
 open_updates recent '&kbrecent=500'
 expect "很长的一列：打开就有（防：等几百回一起要完）" "document.querySelectorAll('.kb-feed > li').length >= 100"

@@ -124,9 +124,9 @@ expect "不带 ⌘ ⌃：不给用（防：在搜索框里打字就又开一回�
 ab eval "$K.press('ctrl+KeyG')" >/dev/null
 expect "⌃G：换上" "$K.keys('搜索全部内容') === '⌃ G' && $K.menuKey('findAll') === 'ctrl+KeyG'"
 ab eval "$K.press('ctrl+KeyG')" >/dev/null
-expect "按 ⌃G：打开搜索面板" "!!$K.\$('.search-panel')"
+expect "按 ⌃G：打开底下的框" "!!$K.\$('.askbar[data-on]')"
 ab eval "$K.press('Escape')" >/dev/null
-expect "关上搜索面板" "!$K.\$('.search-panel')"
+expect "（收起来）" "!$K.\$('.askbar[data-on]')"
 
 no_page_errors "快捷键：撞键、误触"
 fi

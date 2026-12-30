@@ -131,8 +131,9 @@ ab screenshot "$shots/知识库-选题-小面板-520.png" >/dev/null 2>&1
 check "窄窗口：小面板整个在窗口里" "(() => { const box = $D.panel().closest('.panel').getBoundingClientRect(); \
   return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight; })()"
 ab eval "$D.choose('已过时')" >/dev/null
-expect "窄窗口：提示条在底下那个搜索框上面，不压着它（防：两条叠在一起，都点不准）" \
-  "(() => { const bar = $D.toast()?.getBoundingClientRect(), ask = $D.q('.kt-ask').getBoundingClientRect(); return !!bar && bar.bottom < ask.top; })()"
+expect "窄窗口：提示条在底下的框上面，不压着它（防：两条叠在一起，都点不准）" \
+  "(() => { const bar = $D.toast()?.getBoundingClientRect(), ask = document.querySelector('.askbar').getBoundingClientRect();
+    return !!bar && bar.bottom < ask.top; })()"
 ab eval "$D.q('.kb-only-narrow button').click()" >/dev/null
 expect "点开是一张菜单" "$D.all('.menu:not([data-leaving]) [role^=menuitem]').length === 3"
 ab eval "$D.all('.menu:not([data-leaving]) [role^=menuitem]').find((one) => one.textContent.includes('已过时')).click()" >/dev/null

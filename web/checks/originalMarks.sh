@@ -31,7 +31,7 @@ window.__om = (() => {
   const seen = () => { const at = spot(), end = body()?.querySelector('.info-bar')?.getBoundingClientRect().top;
     return !!at && (at.top >= S.px('--pane-top') && at.bottom <= end || JSON.stringify([at.top, at.bottom, end])); };
   const find = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', metaKey: true, bubbles: true, cancelable: true }));
-  const input = () => S.$('.search-panel .search-input');
+  const input = () => S.$('.askbar[data-on] input');
   const type = (text) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input(), text);
     input().dispatchEvent(new Event('input', { bubbles: true })); };
   const go = () => input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));

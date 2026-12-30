@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import type { KnowledgeTree } from '../../bridge';
 import { StatusDot } from '../../parts';
 import { fitCanvas, LeafMark } from '../../strands';
+import { useBarSeat } from '../../assistant';
 import { dateLabels } from './dates';
 import type { FirstGo, FirstNext, FirstWords } from './firstSteps';
 import { stoneOf, type Stone } from './grow';
@@ -16,6 +17,10 @@ import './firstTree.css';
 
 /** 框底下写着发给谁：日期离框的边太近就不写，不然像接着念的一句 */
 const BESIDE = 36;
+
+/** 右边那颗圆：圆心离框的边多远，圆多高 */
+const BESIDE_NEXT = 34;
+const BAR = 44;
 
 /** 这一回开窗口，树苗长过一遍了没有：再走进来直接是长好的 */
 let grownAt = 0;
@@ -44,7 +49,9 @@ export function FirstTree({ tree, words, onGo }: FirstTreeProps) {
   }, [grown]);
 
   // 框钉在窗口里（和长大以后一样），窗口矮了也看得见；别的都跟着树一起滚，字就压不到叶子上
-  const { cx, stone } = stoneOf(size ?? { width: 0, height: 0 }, SAPLING_LOWEST);
+  const { cx, stone } = stoneOf(size ?? { width: 0, height: 0 }, SAPLING_LOWEST, true);
+  // 搜索的框让开它，收成右边一颗圆
+  useBarSeat(size && { x: cx + stone.half + BESIDE_NEXT, bottom: size.height - stone.top - (stone.height + BAR) / 2, round: cx });
   return (
     <div className="kt kt-first">
       <div className="kt-scroll" ref={ref}>
@@ -120,7 +127,7 @@ function Steps({ words, onGo }: { words: FirstWords; onGo(where: FirstGo): void 
 
 function Next({ next, style, onGo }: { next: FirstNext; style: CSSProperties; onGo(where: FirstGo): void }) {
   return (
-    <div className="kt-ask kt-next" style={style} aria-live="polite">
+    <div className="kt-next" style={style} aria-live="polite">
       {next.state && <StatusDot state={next.state} />}
       <span>{next.text}</span>
       <button type="button" className="part-focus" onClick={() => onGo(next.go)}>

@@ -1,6 +1,6 @@
 /* 知识库的几种列表和条目页：和知识树是同一张纸。读的字用宋体，按钮、标注、数字用系统字。 */
 .kb-lib { position: relative; width: 100%; height: 100%; container: kblib / inline-size; }
-/* 和主题页一样：滚动区铺到顶，从工具栏下面钻过去；底下淡出，提问框在那儿；顶上后台没开时才淡（--kb-lid） */
+/* 和主题页一样：滚动区铺到顶，从工具栏下面钻过去；底下淡出，框在那儿；顶上后台没开时才淡（--kb-lid） */
 .kb-lib-scroll {
   position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
   padding: calc(var(--kb-page-top) - var(--pane-top)) 0 var(--kb-page-foot);

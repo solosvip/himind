@@ -62,13 +62,15 @@ const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0
 /** 树离两边至少多远 */
 const PAD = 34;
 
-/** 窗口多大，地面、字号、石头就照它定 */
-export function frameOf({ width, height }: Size) {
+/** 窗口多大，地面、字号、石头就照它定。石头是底下那个框站的地方，根从它两边淌下去；next：小树苗那页站的是写着下一步的框，大一点 */
+export function frameOf({ width, height }: Size, next = false) {
   const scale = clamp(height / 900, 0.92, 1.5);
   const ground = height - 176 * Math.min(1.3, scale);
   const nameSize = Math.min(14, Math.max(12.5, 9.6 * scale));
   const trunkSize = Math.min(30, 20.5 * scale);
-  const stone = { half: Math.min(218 * Math.min(1.1, scale), width * 0.3), top: ground + 22, height: 52 };
+  const stone = next
+    ? { half: Math.min(218 * Math.min(1.1, scale), width * 0.3), top: ground + 22, height: 52 }
+    : { half: Math.min(170, width * 0.3), top: ground + 26, height: 44 };
   return { scale, ground, nameSize, trunkSize, stone };
 }
 
@@ -246,7 +248,7 @@ function clearLine(strands: readonly GrownStrand[], names: readonly TrunkName[],
 
 /** 树干以下：土里的点，和每一根线的根。lines 照从左到右排好；per 是一根线代表几条收藏，heaps 是土里那几组，bare 是小树苗 */
 export function rooted(lines: readonly PlanLine[], per: number, heaps: River['heaps'], box: Size, bare = false) {
-  const { scale, ground, stone } = frameOf(box);
+  const { scale, ground, stone } = frameOf(box, bare);
   const cx = box.width / 2;
   const trunkWidth = Math.min(box.width * 0.24, (56 + 4.5 * Math.sqrt(lines.length)) * Math.min(1.25, scale));
   const frame: Frame = { cx, width: box.width, ground, scale, trunkHeight: 122 * scale, step: trunkWidth / Math.max(1, lines.length) };
@@ -326,10 +328,10 @@ const NARROW = 760;
 /** 窗口这么大时画布多大 */
 export const boxOf = (shown: Size, lowest = LOWEST): Size => ({ width: shown.width, height: Math.max(shown.height, lowest) });
 
-/** 窗口这么大时底下那个框在窗口的哪儿：离底边和树上留的那个空当一样高（窗口比画布矮时框一直看得见，不跟着滚） */
-export function stoneOf(shown: Size, lowest = LOWEST): { cx: number; stone: Stone } {
+/** 窗口这么大时石头在窗口的哪儿：离底边和树上留的那个空当一样高（窗口比画布矮时框一直看得见，不跟着滚） */
+export function stoneOf(shown: Size, lowest = LOWEST, next = false): { cx: number; stone: Stone } {
   const box = boxOf(shown, lowest);
-  const { stone } = frameOf(box);
+  const { stone } = frameOf(box, next);
   return { cx: shown.width / 2, stone: { ...stone, top: stone.top - (box.height - shown.height) } };
 }
 

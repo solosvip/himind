@@ -118,6 +118,9 @@ window.__shell = (() => {
   };
   // 按 ⌥⌘S（和外框以后的菜单栏快捷键一样，键盘事件交给网页）
   const toggleKey = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ß', code: 'KeyS', altKey: true, metaKey: true, bubbles: true, cancelable: true }));
+  // ⌘F 打开底下的框，在这一页里搜；ask(true) 是 ⇧⌘F，搜全部
+  const ask = (shiftKey = false) => window.dispatchEvent(new KeyboardEvent('keydown',
+    { key: shiftKey ? 'F' : 'f', code: 'KeyF', metaKey: true, shiftKey, bubbles: true, cancelable: true }));
   const press = (key) => window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   // 列表的按键认的是键的位置（code）：按 J 是 hit('KeyJ', 'j')；一下接一下地按，中间要等画面换好（React 在下一拍才换）
   const hit = (code, key = code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true }));
@@ -304,7 +307,7 @@ window.__shell = (() => {
   for (const type of ['blur', 'resize']) window.addEventListener(type, () => note(`${type} ${size()}`, 'window'));
   // 不放进下面那一串（那两行已经很长）：检查里用 window.__menuLog()
   window.__menuLog = () => menuEvents.slice();
-  return { $, $$, win, px, color, shadow, box, inside, shown, sources, scopeRow, title, detail, rows, sentLast, reported, bring, animating,
+  return { $, $$, win, px, color, shadow, box, inside, shown, ask, sources, scopeRow, title, detail, rows, sentLast, reported, bring, animating,
     sampleClip, holdToasts, letToastsGo, holdMotion, letMotionGo, moving,
     listScroller, eye, sameEye, gaps, requests, pages, countRequests, detailRequests, marks, tallies, idOf, watchEye, eyeFrames, steadyEye, toggleKey, press, hit, hits, selected, at, fullKey, slotKey, navKey, swipe, swiped, center, record, frames, jumped, watchAnimations, animations, moves, watchPeek, peeks, steady, alpha };
 })();

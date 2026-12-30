@@ -10,16 +10,17 @@ open_tree() {
   open_shell "?sources=all${1:-}"
   ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
   ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
-  ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0 && !!document.querySelector('.kt-ask input')" >/dev/null 2>&1 || true
+  ab wait --fn "document.querySelectorAll('.kt-trunk').length > 0" >/dev/null 2>&1 || true
 }
-# 在底下那个框里打 $1、按回车；框里原来有字的整个换掉
+# 按 ⌘F 打开底下的框（知识库里哪一页都只在知识库里找），打 $1、按回车；框里原来有字的整个换掉
 ask() {
-  ab eval "(() => { const box = document.querySelector('.kt-ask input'); box.focus(); box.select(); })()" >/dev/null
+  ab eval "$S.ask()" >/dev/null
+  ab wait --fn "document.activeElement === document.querySelector('.askbar[data-on] input')" >/dev/null 2>&1 || true
   ab keyboard type "$1" >/dev/null
   ab press Enter >/dev/null
 }
 back="$S.navKey('back')"
-box="document.querySelector('.kt-ask input')"
+box="document.querySelector('.askbar[data-on] input')"
 # 找到的那一页：几个主题名、几行能点的、顶上那句「正在…」、线长完了没有
 groups="[...document.querySelectorAll('.kb-fd-name')].map((el) => el.textContent)"
 rows="[...document.querySelectorAll('.kb-fd-side [data-row]')]"
@@ -51,12 +52,16 @@ ab set viewport 1440 900 >/dev/null
 open_tree
 ask 手冲发酸
 expect "知识树：打字、回车，到找到的那一页，工具栏写着找的是哪一句（防：按了回车没反应）" "$S.title() === '搜索「手冲发酸」' && ${groups}[0] === '手冲发酸怎么调'"
-check "框里留着搜的字，光标还在框里（防：想改两个字得整句重打）" "document.activeElement === $box && $box.value === '手冲发酸'"
+ab eval "$S.ask()" >/dev/null
+expect "再按 ⌘F：框里是刚搜的字、全选着，放着「知识库」（防：想改两个字得整句重打）" \
+  "document.activeElement === $box && $box?.value === '手冲发酸' && $box.selectionEnd === 4 && document.querySelector('.askbar-chip')?.textContent === '知识库'"
+ab press Escape >/dev/null
+expect "（收起来，还在这一页）" "!$box && $S.title() === '搜索「手冲发酸」'"
 ab eval "$back" >/dev/null
 expect "⌘[ 退回整棵树（防：找了一回就退不出去）" "$S.title().startsWith('知识树') && document.querySelectorAll('.kt-trunk').length > 0"
 for way in "waiting 待归类" "recent 最近更新" "d0000000003 写作方法"; do
   ab eval "document.querySelector('[data-kb-row=${way% *}]').click()" >/dev/null
-  expect "（到${way#* }）" "$S.title().startsWith('${way#* }') && !!$box && $box.placeholder === '在知识库中搜索'"
+  expect "（到${way#* }）" "$S.title().startsWith('${way#* }')"
   ask 豆子
   expect "${way#* }：从这里找，到的是同一页" "$S.title() === '搜索「豆子」' && ${groups}[0] === '豆子放多久还能喝'"
   ab eval "$back" >/dev/null
@@ -72,11 +77,10 @@ ab eval "$back" >/dev/null
 expect "（退回那根主干）" "$S.title().startsWith('知识树咖啡') && document.querySelectorAll('.kt-limb .kt-row').length > 3"
 ab eval "document.querySelector('.kt-limb .kt-row:not([data-soft]):not(.kt-more)').click()" >/dev/null
 expect "（点进一个主题）" "!!document.querySelector('.tp-art h1') && !document.querySelector('.kb-walk')"
-# 好几条收藏讲的主题，搜索框收成一颗放大镜
-ab eval "document.querySelector('.tp-dock-find').click()" >/dev/null
-expect "（点开放大镜）" "!!$box && document.activeElement === $box"
+ab eval "$S.ask()" >/dev/null
+expect "（主题页上按 ⌘F）" "!!$box && document.activeElement === $box"
 ab keyboard type "豆子" >/dev/null
-ab eval "document.querySelector('.kt-ask button').click()" >/dev/null
+ab eval "document.querySelector('.askbar-go').click()" >/dev/null
 expect "主题页：点圆按钮和按回车一样，也到同一页（防：按钮只是个摆设）" "$S.title() === '搜索「豆子」' && ${groups}[0] === '豆子放多久还能喝'"
 ab eval "document.querySelector('.kb-fd-entry').click()" >/dev/null
 expect "（点进一个条目）" "!!document.querySelector('.kb-en h1') && !document.querySelector('.kb-walk')"
@@ -164,12 +168,9 @@ expect "（又换了一句）" "$S.title() === '搜索「水温」'"
 ab eval "$pace.release('knowledgeFind')" >/dev/null
 expect "连着换两句：摆的是最后那一句的（防：前一句的回话后到，盖住了新的）" "${groups}[0] === '水温多少合适' && $note === undefined"
 ab eval "$back" >/dev/null
-expect "每搜一句记一步：⌘[ 退回前一句" "$S.title() === '搜索「豆子」' && ${groups}[0] === '豆子放多久还能喝' && $box.value === '豆子'"
+expect "每搜一句记一步：⌘[ 退回前一句" "$S.title() === '搜索「豆子」' && ${groups}[0] === '豆子放多久还能喝'"
 ab eval "$back" >/dev/null
-expect "再退回头一句" "$S.title() === '搜索「手冲发酸」' && ${groups}[0] === '手冲发酸怎么调' && $box.value === '手冲发酸'"
-ab eval "window.__asked = $finds.length" >/dev/null
-ask 手冲发酸
-expect "字没改又按回车：真的再找一回，不多记一步（防：按了没反应）" "$finds.length === window.__asked + 1 && $S.title() === '搜索「手冲发酸」'"
+expect "再退回头一句" "$S.title() === '搜索「手冲发酸」' && ${groups}[0] === '手冲发酸怎么调'"
 ab eval "$back" >/dev/null
 expect "（退一步就是整棵树）" "$S.title().startsWith('知识树')"
 
@@ -188,10 +189,13 @@ magnifier="document.querySelector('.list-pane .tb button[aria-label=在知识库
 open_shell "?sources=all&kbtree=none"
 ab wait --fn "!!document.querySelector('.sb-nav [data-kb]')" >/dev/null 2>&1 || true
 ab eval "$S.\$('.sb-nav [data-kb]').click()" >/dev/null
-expect "一个主题都没有：树那一页没有框，放大镜也不出（防：点了没反应）" "!!document.querySelector('.kt-first .kt-next') && !$box && !$magnifier"
+expect "一个主题都没有：底下的框收成按钮旁边的一颗圆，不压着它，放大镜不出" "!$magnifier && !!document.querySelector('.askbar[data-round]') && (() => {
+  const [one, ask] = ['.kt-first .kt-next', '.askbar'].map((css) => document.querySelector(css)?.getBoundingClientRect());
+  return !!one && ask.left >= one.right && Math.abs((ask.top + ask.bottom - one.top - one.bottom) / 2) < 1; })()"
 ab eval "document.querySelector('[data-kb-row=d0000000003]').click()" >/dev/null
-expect "（到写作方法那一页）" "$S.title().startsWith('写作方法') && !!$box && !!$magnifier"
+expect "（到写作方法那一页）" "$S.title().startsWith('写作方法') && !!$magnifier"
 ab eval "$magnifier.click()" >/dev/null
+expect "（框打开了）" "document.activeElement === $box"
 ab keyboard type "手冲发酸" >/dev/null
 ab press Enter >/dev/null
 expect "条目照样找得到，没有树就这一栏占满（防：没有主题就什么都搜不了）" "$S.title() === '搜索「手冲发酸」' && $groups.length === 0 &&
@@ -260,9 +264,9 @@ ab press Enter >/dev/null
 expect "放大镜上按回车：光标进框里" "document.activeElement === $box"
 ab keyboard type "手冲发酸" >/dev/null
 ab press Enter >/dev/null
-expect "（找到了）" "$groups.length === 6 && document.activeElement === $box"
-ab press Tab >/dev/null
-expect "Tab：从框里直接到头一行结果（防：先在圆按钮、树上停一圈）" "$stopped === ${rows}[0].dataset.row"
+expect "（找到了，框收起来了）" "$groups.length === 6 && !$box"
+ab press ArrowDown >/dev/null
+expect "搜完按 ↓：直接到头一行结果（防：先在树上停一圈）" "$stopped === ${rows}[0].dataset.row"
 ab press Enter >/dev/null
 expect "回车：进那个主题" "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调'"
 ab eval "$back" >/dev/null
@@ -271,12 +275,9 @@ ab press ArrowDown >/dev/null
 expect "↓：到下一行（窗口里按 Tab 不停在按钮上，靠它）" "$stopped === ${rows}[1].dataset.row"
 ab press ArrowUp >/dev/null
 ab press ArrowUp >/dev/null
-expect "↑ 到头再按：回到框里，接着改字" "document.activeElement === $box"
-ab press ArrowDown >/dev/null
-expect "框里按 ↓：到头一行" "$stopped === ${rows}[0].dataset.row"
-ab press ArrowUp >/dev/null
+expect "↑ 到头再按：打开底下的框，带着这句话，接着改字" "document.activeElement === $box && $box?.value === '手冲发酸'"
 ab press Escape >/dev/null
-expect "框里按 Esc：只离开框，还在这一页（防：退过了头）" "document.activeElement !== $box && $S.title() === '搜索「手冲发酸」'"
+expect "框里按 Esc：只收起框，还在这一页（防：退过了头）" "!$box && $S.title() === '搜索「手冲发酸」'"
 
 ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', metaKey: true, bubbles: true, cancelable: true }))" >/dev/null
 expect "（打开 ⌘K）" "document.activeElement?.matches('.command-palette input')"
@@ -343,14 +344,14 @@ for size in 1440x900 1100x700 520x400; do
   expect "找到的（$size）：摆出来了、线长完了" "$groups.length === 6 && $played && !document.querySelector('.kb-walk')"
   check "找到的（$size）：右边那一栏不出页面（防：宽度写死，窄窗口被裁掉）" "(() => { const s = document.querySelector('.kb-fd-side');
     return s.getBoundingClientRect().right <= innerWidth + 1 && s.scrollWidth <= s.clientWidth + 1; })()"
-  check "找到的（$size）：底下那个框整个在窗口里（防：窄了被挤出去）" "(() => { const b = document.querySelector('.kt-ask').getBoundingClientRect();
+  check "找到的（$size）：底下那个框整个在窗口里（防：窄了被挤出去）" "(() => { const b = document.querySelector('.askbar').getBoundingClientRect();
     return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.width > 200; })()"
   if [[ $size == 520x400 ]]; then
     check "窄窗口：树让开，只剩右边一栏（防：两边都挤成一条）" "document.querySelector('.kb-fd-tree').getBoundingClientRect().width === 0"
     ab screenshot "$shots/知识库-找到的-$size.png" >/dev/null 2>&1
     ab eval "(() => { const s = document.querySelector('.kb-fd-side'); s.scrollTop = s.scrollHeight; })()" >/dev/null
     check "滚到底，最后一行不压在框底下（防：最后一条点不着）" \
-      "$rows.at(-1).getBoundingClientRect().bottom <= document.querySelector('.kt-ask').getBoundingClientRect().top"
+      "$rows.at(-1).getBoundingClientRect().bottom <= document.querySelector('.askbar').getBoundingClientRect().top"
   else
     echo "  压着的、伸出去的、线压过去的：$(ab eval "JSON.stringify([$crowded, $outside, $crossed])" 2>/dev/null)"
     check "找到的（$size）：树上的字谁也不压谁，不钻到右栏底下（防：名字叠成一团）" "$crowded.length === 0 && $outside.length === 0"

@@ -4,7 +4,7 @@
   position: fixed;
   z-index: var(--z-toast);
   right: var(--sp-24);
-  bottom: var(--sp-24);
+  bottom: max(var(--sp-24), var(--toast-lift, 0px)); /* 底下的框伸到这儿时，它说要让多高 */
   display: flex;
   flex-direction: column;
   align-items: flex-end;

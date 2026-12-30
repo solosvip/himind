@@ -123,7 +123,7 @@ function leave(from: Page, to: Page) {
   going = { from: before, to: idOf(to), ms, canvas, corner, timer: window.setTimeout(stop, WAIT_MS), frame: 0 };
 }
 
-/** 新页好了：画布挪进它那一栏，垫在字和提问框下面 */
+/** 新页好了：画布挪进它那一栏，垫在字下面 */
 function tuckUnder({ canvas, corner }: Walk, host: Element) {
   const at = host.getBoundingClientRect();
   host.append(canvas);

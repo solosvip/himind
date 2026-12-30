@@ -1,6 +1,7 @@
 // 一条收藏的原文，哪句能信：查过的话在字上画着线、长着叶子，旁边挨着它写站不站得住、差在哪、查过哪。
 // 左边照旧是这个主题的来源，正看着的那条亮着。点中一处，字、叶子、理由、牵着的线和它查过的几处一起亮；指着时先淡淡亮一下。
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useBarSeat } from '../../../assistant';
 import type { Original, SourceItem, Topic } from '../../../bridge';
 import { Icon } from '../../../icons';
 import { navBeforeChange } from '../../../nav';
@@ -8,7 +9,6 @@ import { Words } from '../../../parts';
 import { aimDone, noteAimed, restAt } from '../aim';
 import { STANDINGS } from '../ClaimMark';
 import { growVine, paintVine, type Drawn } from '../drawPage';
-import { PageAsk } from '../PageAsk';
 import { withDates } from '../prose';
 import { sitesOf } from '../sites';
 import { slideTo } from '../slide';
@@ -88,6 +88,7 @@ export function OriginalView(props: OriginalViewProps) {
   const settled = useRef(false);
   const [wires, setWires] = useState<readonly Wire[] | null>(null);
   const [askAt, setAskAt] = useState<number | null>(null);
+  useBarSeat(askAt === null ? null : { x: askAt });
 
   /** 第几处批注在纸上的头一截 */
   const spotOf = (note: number) => page.current!.querySelector(`.or-line [data-note~="${note}"]`);
@@ -238,7 +239,6 @@ export function OriginalView(props: OriginalViewProps) {
           </div>
         )}
       </div>
-      <PageAsk size={size} at={askAt} />
     </div>
   );
 }

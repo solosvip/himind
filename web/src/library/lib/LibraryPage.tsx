@@ -60,7 +60,7 @@ function Body({ shell, direction, listing, pages, state }: { shell: WindowShell;
   const all = useMemo(() => listing.sections.flatMap((section) => section.rows), [listing]);
   const rows = useMemo(() => sift(all, direction.use, filter), [all, direction.use, filter]);
   return (
-    <Sheet hint="在知识库中搜索">
+    <Sheet>
       {!listing.total ? (
         <EmptyState icon={directionIcon(direction.icon)} {...NO_IDEAS[state]} />
       ) : looking && !rows.length ? (

@@ -1,0 +1,4 @@
+/* 搜到的那一页工具栏上的「搜什么」：字和小箭头，换过的（不是只搜文字）用强调色 */
+.search-what .cap-button > .icon { margin-right: calc(-1 * var(--sp-2)); color: var(--c-icon); }
+.search-what .cap-button[data-on] { color: var(--c-accent); }
+.search-what .cap-button[data-on] > .icon { color: inherit; }

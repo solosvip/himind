@@ -147,6 +147,8 @@
   z-index: var(--z-sticky);
   height: 0;
 }
+/* 详情占满窗口时底下的框也在正中：浮在它上面 */
+.win:is([data-detail='full'], [data-detail='overlay']) .vt-back { bottom: calc(var(--ask-room) - var(--sp-12)); }
 
 .vt-back > .capsule {
   position: absolute;

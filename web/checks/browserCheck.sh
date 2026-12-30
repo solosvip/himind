@@ -55,11 +55,12 @@
 #   viewerFiles.sh 接着：一张图、一个视频的单独下载和删除（图上右键照下没下写、看大图右上角下载和导出两颗、勾点了删、撤销、翻图不闪、没下成重试、视频的删除已下载的视频）（下载与导出第 03 张）
 #   transcribe.sh 接着：详情里视频的「转写」（没设好去设置、排着在转几成、转好的原文收起展开、几个视频各一份、没转成重试）（视频转文字第 01 张）；
 #                 列表多选「更多 → 转写」（几条一起排上、说跳过几个转过的、没设好去设置、没视频的没有这一项）（第 04 张）
-#   searchPanel.sh 再打开一遍：关键词搜索（放大镜和 ⌘F 在这一页里搜、⇧⌘F 和侧栏搜全部、条件胶囊、挑作者分类时间、结果页标题和条数、标黄、「‹」一步步退）（第 1 段第 18 张工单）
-#   semanticSearch.sh 再接着：按意思搜（打开了语义搜索时面板多一排「文字 / 图片 / 视频 / 全部」「含评论」，正在准备、排好的一串、没有时间轴，关掉又是关键词搜索）（搜索第 05 张）
-#   semanticMedia.sh 接着：按意思搜图片、视频（面板的数和灰着、为什么灰着去哪设，行里框出命中的那张、视频写第几秒、命中评论里的图写一句，点开滚到那张、展开评论、从那一秒放）（搜索第 07 张）
+#   searchPanel.sh 再打开一遍：关键词搜索（放大镜和 ⌘F 在这一页里搜、⇧⌘F 搜全部、条件胶囊、挑作者分类时间、结果页标题和条数、标黄、「‹」一步步退）（第 1 段第 18 张工单）
+#   askBar.sh   底下的框：停在哪、边打边列、↑↓ 和回车、拖走再拖回来、提示条碰到和图片铺开时怎么让（助手第 04 张）
+#   semanticSearch.sh 再接着：按意思搜（打开了语义搜索时搜到的那一页多一颗「搜什么」：文字、图片、视频、全部，含评论，正在准备、排好的一串、没有时间轴，关掉又是关键词搜索）（搜索第 05 张）
+#   semanticMedia.sh 接着：按意思搜图片、视频（「搜什么」里的数和灰着、为什么灰着去哪设，行里框出命中的那张、视频写第几秒、命中评论里的图写一句，点开滚到那张、展开评论、从那一秒放）（搜索第 07 张）
 #   searchAll.sh 接着：全部来源一起搜（?sources=all：没有来源胶囊时回车是全部来源、同一副骨架、名字后面写来源、点开去自己来源的详情、名字去自己那个来源的作者页、挑了来源照它自己的列表）（搜索第 08 张）
-#   commandPalette.sh 再打开一遍：⌘K（打地方的名字、拼音回车去那里，对开着的这条做事，作者、分类拼音首字母，搜到的内容打开、列表滚到它，在全部内容里搜，和搜索面板一次只开一个）（第 1 段第 19 张工单）
+#   commandPalette.sh 再打开一遍：⌘K（打地方的名字、拼音回车去那里，对开着的这条做事，作者、分类拼音首字母，搜到的内容打开、列表滚到它，在全部内容里搜，和底下的框一次只开一个）（第 1 段第 19 张工单）
 #   articles.sh 再打开几遍：文章页（公众号、Reddit、网页：文章一行、阅读页、重新生成、网页没有作者、铺满时按 J 翻）（第 1 段第 31 张工单）
 #   webOriginal.sh 再打开一遍：普通网页的原版（钉住的顶栏底栏、盖满屏的弹窗、比详情宽的整个缩小、「原版 | 正文」切换、没存成的说为什么、打不开的图、视频、按键）（网页这条线第 03 张）
 #   webShared.sh 再打开一遍：网页的翻译（只在「正文」里）和原版里只在备份里的图（占位、「从备份恢复」、缩小着时位置对不对）（网页这条线第 06 张）
@@ -109,7 +110,7 @@
 #   tidy.sh     再打开一遍：设置「备份」里的整理备份（备份页那一行、四类、筛选、全选、原网站没了的不跟着删、确认、进度、撤销、立即删除、5000 处不卡）（备份整理第 04～07 张）
 #   twoMacs.sh  再打开一遍：两台 Mac 往同一份备份里写（备份页问另一台还用不用、已不用先问一句、没成说为什么；还原时有两台的多一行挑哪台，逐像素量）（备份整理第 02 张）
 #               已不用时那台多存了的先列出来、确认就并入这台，读不到说为什么（备份整理第 11 张）
-#   imeKeys.sh  再打开一遍：拼音打到一半按的 ↩、Esc（WebKit 拼完那一下按键编号 229）：改分类名、搜索面板、⌘K、窗口、设置的搜索框和弹出窗口都当没按（待定第 142 张）
+#   imeKeys.sh  再打开一遍：拼音打到一半按的 ↩、Esc（WebKit 拼完那一下按键编号 229）：改分类名、底下的框、⌘K、窗口、设置的搜索框和弹出窗口都当没按（待定第 142 张）
 #   restoreDetail.sh 再打开一遍：详情里「从备份恢复」（替换图上那一行居中、点了几处一起在恢复、取回来当场换图、硬盘没连上写等哪个、没成能重试）（备份整理第 10 张）
 #   restoreArticle.sh 再打开一遍：公众号原版里「从备份恢复」（只在备份里的图照原图大小占位、替换图一像素不差盖在上面、占位的不进看大图、取回来不跳、硬盘没连上写等哪个）（待定第 154 张）
 #   wordingPage.sh 两页上的写法：中英文之间空一格、快捷键的写法、日期（同一张工单；知识库那几页是第 34 张加的）
@@ -295,8 +296,7 @@ S=window.__shell
 source $here/lib/designPage.zsh
 source $here/lib/viewerPage.zsh
 source $here/lib/settingsPage.zsh; source $here/lib/tidyPage.zsh
-source $here/lib/shares.zsh
-source $here/lib/sections.zsh
+source $here/lib/shares.zsh; source $here/lib/sections.zsh
 source $here/lib/checks.zsh
 
 # —— 分串、几个浏览器同时跑（2026-12-01 起分三路；2026-12-02 用户要求极致优化 CI，从写死的三路改成分串排队；2026-12-23 起还能分给几台机器）。
@@ -326,7 +326,7 @@ chains=(
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
-  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate"
+  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate" "askBar"
   "knowledgeOriginal" "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown"
 )
 browsers=${HIMIND_WEB_LANES:-3}

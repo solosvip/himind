@@ -26,7 +26,7 @@ export const categorySet = (source: string): string | null => (OWN_CATEGORIES.in
 export interface Category {
   id: number;
   name: string;
-  /** 名字每个字（词）拼音的头一个字母，小写：搜索面板、⌘K 里打首字母能找到（第 19 张工单，后台算，和作者的一个算法） */
+  /** 名字每个字（词）拼音的头一个字母，小写：底下的框、⌘K 里打首字母能找到（第 19 张工单，后台算，和作者的一个算法） */
   initials: string;
   /** 用户自己挑的图标（工具/分类图标名单.tsv 里的名字）；null 是照名字自动配 */
   icon: string | null;

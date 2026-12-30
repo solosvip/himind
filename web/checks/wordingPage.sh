@@ -60,38 +60,43 @@ check "窗口里的界面：界面自己的字，中文和英文字母之间都�
 check "窗口里的界面：快捷键的修饰键按 ⌃⌥⇧⌘ 的顺序（⇧⌘↩、⌥⌘S），键帽里只有键" "$W.keys.has('⇧⌘↩') && $W.keys.has('⌥⌘S') && $W.badKeys()"
 ab set viewport 1440 900 >/dev/null
 
-# —— 搜索面板（第 18 张工单）：在 X、分类页、作者页、搜全部、挑条件时框里的占位字，下面的提示、按键说明，侧栏的「搜索全部内容 ⇧⌘F」
+# —— 底下的框（助手第 04 张）：在 X、分类页、作者页、搜全部、挑条件时框里的占位字，上面列的条件，回车会做什么，收着时的「搜索全部内容 ⇧⌘F」
 open_shell ""
-ab eval "$wording_js" >/dev/null
+ab eval "$wording_js; $W.collect()" >/dev/null
 search_key() { ab eval "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', metaKey: true, shiftKey: $1, bubbles: true, cancelable: true }))" >/dev/null; }
-search_close() { ab eval "document.querySelector('.search-panel .search-input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))" >/dev/null; }
+find_input="document.querySelector('.askbar[data-on] input')"
+search_close() { ab eval "$find_input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))" >/dev/null; }
 search_key false
-expect "写法：在 X 里按 ⌘F，搜索面板打开" "!!$S.\$('.search-panel .search-input')"
-ab eval "$W.collect(); [...document.querySelectorAll('.search-adds .tag')].find((b) => b.textContent === '作者').click()" >/dev/null
-expect "写法：点「＋作者」，下面列出作者" "$S.\$\$('.search-panel .palette-row').length > 0"
+expect "写法：在 X 里按 ⌘F，底下的框打开" "!!$S.\$('.askbar[data-on] input')"
+ab eval "$W.collect(); [...document.querySelectorAll('.askbar-adds .tag')].find((b) => b.textContent === '作者').click()" >/dev/null
+expect "写法：点「＋作者」，上面列出作者" "$S.\$\$('.askbar[data-on] .askbar-row').length > 0"
 ab eval "$W.collect()" >/dev/null
 search_close; search_close
 ab eval "$S.\$('.sb [data-scope^=\"分类/\"]').click()" >/dev/null
-expect "写法：到一个分类" "$S.title() !== '全部推文' && !$S.\$('.search-panel')"
+expect "写法：到一个分类" "$S.title() !== '全部推文' && !$S.\$('.askbar[data-on]')"
 search_key false
-expect "写法：分类页上按 ⌘F" "$S.\$('.search-panel .search-input')?.placeholder.startsWith('在「')"
+expect "写法：分类页上按 ⌘F" "$S.\$('.askbar[data-on] input')?.placeholder.startsWith('在「')"
 ab eval "$W.collect()" >/dev/null
 search_close
 ab eval "$S.\$('.sb [data-scope^=\"作者/\"]').click()" >/dev/null
-expect "写法：到一个作者页" "!!$S.\$('.profile-name') && !$S.\$('.search-panel')"
+expect "写法：到一个作者页" "!!$S.\$('.profile-name') && !$S.\$('.askbar[data-on]')"
 search_key false
-expect "写法：作者页上按 ⌘F" "$S.\$('.search-panel .search-input')?.placeholder.endsWith('的内容中搜索')"
+expect "写法：作者页上按 ⌘F" "$S.\$('.askbar[data-on] input')?.placeholder.endsWith('的内容中搜索')"
 ab eval "$W.collect()" >/dev/null
 search_close
 search_key true
-expect "写法：⇧⌘F 搜全部" "$S.\$('.search-panel .search-input')?.placeholder === '搜索全部内容'"
-ab eval "(() => { const el = document.querySelector('.search-panel .search-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'sgy'); el.dispatchEvent(new Event('input', { bubbles: true })); })()" >/dev/null
-expect "写法：打「sgy」提示收藏时间" "$S.\$\$('.search-panel .palette-row').length > 0"
+expect "写法：⇧⌘F 搜全部" "$S.\$('.askbar[data-on] input')?.placeholder === '搜索全部内容'"
+ab eval "(() => { const el = $find_input; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'sgy');
+  el.dispatchEvent(new Event('input', { bubbles: true })); })()" >/dev/null
+expect "写法：打「sgy」，上面有收藏时间" "$S.\$\$('.askbar[data-on] .askbar-hint').length > 0"
 ab eval "$W.collect()" >/dev/null
 search_close
-check "搜索面板收集到了要看的字（防检查空转）：各处的占位字、挑条件时的占位字、提示的种类、底下的按键说明" "['在 X 中搜索', '选择作者，可输入文字筛选', '搜索全部内容', '作者 · X', '收藏时间', '@ 查找作者 · # 查找分类', '在此页中搜索', '在「生图提示词」中搜索', '在「工具箱阿木」的内容中搜索'].every((s) => $W.texts.has(s)) || JSON.stringify([...$W.texts].filter((s) => /搜|作者|收藏时间/.test(s)))"
-check "搜索面板：界面自己的字，中文和英文字母之间都空了一格（「在 X 中搜索」「作者 · X」）" "$W.unspaced()"
-check "搜索面板：快捷键的修饰键照 ⌃⌥⇧⌘ 的顺序（侧栏「搜索全部内容」旁的 ⇧⌘F）" "$W.keys.has('⇧⌘F') && $W.badKeys()"
+check "底下的框收集到了要看的字（防检查空转）：各处的占位字、挑条件时的占位字、回车会做什么、能挑的时间" \
+  "['在 X 中搜索', '选择作者，可输入文字筛选', '搜索全部内容', '选中', '收藏时间', '上个月', '在此页中搜索',
+    '在「生图提示词」中搜索', '在「工具箱阿木」的内容中搜索'].every((s) => $W.texts.has(s))
+    || JSON.stringify([...$W.texts].filter((s) => /搜|作者|收藏时间/.test(s)))"
+check "底下的框：界面自己的字，中文和英文字母之间都空了一格（「在 X 中搜索」）" "$W.unspaced()"
+check "底下的框：快捷键的修饰键照 ⌃⌥⇧⌘ 的顺序（「搜索全部内容」旁的 ⇧⌘F）" "$W.keys.has('⇧⌘F') && $W.badKeys()"
 
 # —— ⌘K（第 19 张工单）：框里的占位字、对开着的这条做的事和键帽、「操作」、打了字以后的「前往」「作者」「分类」、最后一行、底下的说明
 ab eval "$wording_js" >/dev/null

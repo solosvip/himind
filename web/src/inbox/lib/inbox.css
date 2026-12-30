@@ -30,7 +30,7 @@
 .inbox-empty {
   max-width: var(--inbox-w);
   margin: 0 auto;
-  padding: var(--list-top) 0 var(--sp-24);
+  padding: var(--list-top) 0 var(--ask-room);
 }
 
 .inbox-row {

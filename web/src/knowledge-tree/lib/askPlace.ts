@@ -1,12 +1,18 @@
-// 左边树、右边一栏的那两页（最近更新、找到的）：框由页面自己放，树里那一个不出。树在时站在树底下，根从它两边淌下去；
-// 窗口窄、树让开了，留在底下正中。一直是同一个框，窗口拖窄拖宽，打着的字和焦点都在。
-import { lowStone } from './AskBox';
+// 底下的框在知识树底下站哪儿：根从它两边淌下去的那块石头上。
+// 左边树、右边一栏的那两页（最近更新、找到的）：树在时站在树底下；窗口窄、树让开了，照平常停在底下正中。
+import { useBarSeat } from '../../assistant';
+import type { Size } from './grow';
 import { stoneOf } from './grow';
 import { useSize } from './view';
 
+export function useAskUnder(tree: Size | null): void {
+  const under = tree?.width ? stoneOf(tree) : null;
+  useBarSeat(under && { x: under.cx, bottom: tree!.height - under.stone.top - under.stone.height, width: under.stone.half * 2 });
+}
+
+/** 回的挂在树那一块上 */
 export function useAskPlace() {
-  const [page, whole] = useSize();
   const [tree, beside] = useSize();
-  const place = beside?.width ? stoneOf(beside) : whole && { cx: whole.width / 2, stone: lowStone(whole) };
-  return { page, tree, place };
+  useAskUnder(beside);
+  return tree;
 }

@@ -77,7 +77,8 @@ for source in wechat xhs douyin web file; do
   && $B.oneLine() === true && Math.abs($B.box($B.bar()).bottom - innerHeight) <= 0.5"
 done
 ab press Escape >/dev/null
-expect "关掉详情：提示条的位置回到右下角（防：底下空着一截，提示条悬在半空）" "!$S.\$('.detail-pane .info-bar') && getComputedStyle($S.\$('.toasts')).bottom === '24px'"
+expect "关掉详情：提示条不再让着这一条，只让开底下的框（防：底下空着一截，提示条悬在半空）" "(() => { const at = getComputedStyle($S.\$('.toasts')).bottom;
+  return !$S.\$('.detail-pane .info-bar') && at === innerHeight - $B.box($S.\$('.askbar')).top + $S.px('--sp-12') + 'px' || at; })()"
 no_page_errors "详情最底下那一条"
 
 # —— 查证过的（知识库第 13 张）：右边多一句总评，点了看它的原文哪句能信。地方够就写出来，不够只留一片叶子

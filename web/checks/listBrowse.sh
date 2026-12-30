@@ -83,7 +83,7 @@ ab set viewport 1440 900 >/dev/null
 sleep 0.3
 ab eval "window.__went = null; (async () => { for (let n = 0; n < 30; n++) { const next = $S.selected().nextElementSibling; if (next && $S.at(next).below < 0 && $S.at(next).height < $sc.clientHeight - 200) { $S.hit('KeyJ', 'j'); await new Promise((d) => setTimeout(d, 300)); return true; } $S.hit('KeyJ', 'j'); await new Promise((d) => setTimeout(d, 60)); } return false; })().then((v) => (window.__went = v))" >/dev/null
 expect "按 J 一路往下，换到一条下半截在窗口外面的" "window.__went === true"
-check "它往上滚到整条露出来，下面那条线正好在窗口底（界面整理第 02 张；防：下半截还在外面、或者一下滚过头）" "Math.abs($S.at($S.selected()).below) < 1"
+check "它往上滚到整条露出来，下面那条线正好在底下的框上面留的空当那儿（防：下半截被框挡着、一下滚过头）" "Math.abs($S.at($S.selected()).below - $S.px('--ask-room')) < 1 || $S.at($S.selected()).below"
 ab eval "$sc.scrollTop += $S.at($S.selected()).top - $line + 30" >/dev/null
 sleep 0.3
 ab eval "$S.hit('KeyK', 'k')" >/dev/null

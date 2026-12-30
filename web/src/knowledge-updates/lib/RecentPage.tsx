@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KnowledgeChange, KnowledgeTree, Recent, Update, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { changeKnowledge } from '../../knowledge';
-import { AskBox, KnowledgeTreeView, useAskPlace, type RecentFocus, type Target } from '../../knowledge-tree';
+import { KnowledgeTreeView, useAskPlace, type RecentFocus, type Target } from '../../knowledge-tree';
 import { Button, EmptyState, showToast } from '../../parts';
 import { dateText } from '../../shared';
 import { sourceById } from '../../sources';
@@ -57,7 +57,7 @@ function Feed({ shell, recent, tree, now, onMore, onOpen, onOpenTopic, topicPeek
   const [picked, setPicked] = useState<string | null>(null);
   const current = recent.rows.find((row) => row.id === picked) ?? recent.rows[0]!;
   const focus = useMemo(() => focusOf(tree, recent.rows, current), [tree, recent.rows, current]);
-  const ask = useAskPlace();
+  const beside = useAskPlace();
   const tail = useRef<HTMLDivElement>(null);
   const short = recent.rows.length < recent.total;
   useEffect(() => {
@@ -79,11 +79,10 @@ function Feed({ shell, recent, tree, now, onMore, onOpen, onOpenTopic, topicPeek
   };
 
   return (
-    <div className="kb-rc" ref={ask.page}>
-      <div className="kb-rc-tree" ref={ask.tree}>
+    <div className="kb-rc">
+      <div className="kb-rc-tree" ref={beside}>
         <KnowledgeTreeView tree={tree} now={now} onOpen={onOpen} topicPeek={topicPeek} recent={focus} />
       </div>
-      {ask.place && <AskBox {...ask.place} />}
       <aside className="kb-rc-side" aria-label="最近更新">
         <ol className="kb-feed">
           {recent.rows.map((update) => {

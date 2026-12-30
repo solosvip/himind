@@ -1,15 +1,16 @@
 // 知识库那几页：照现在在哪一页画哪一页，数据没到、没要到、还没有内容时各写一句。
 import { useLayoutEffect, useMemo, type MouseEvent, type ReactNode } from 'react';
+import { openBar } from '../../assistant';
 import type { FoundEntry, Ref, SourceItem, WindowShell } from '../../bridge';
 import { homeOf, useBranch, useDirections, useEntry, useFind, useOriginal, useRecent, useTopic, useTopicIf, useTree, useWaiting } from '../../knowledge';
 import { FindPage } from '../../knowledge-find';
-import { focusAsk, KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
+import { KnowledgeTreeView, LimbView, type Target } from '../../knowledge-tree';
 import { EntrySheet, EntryTools, Failed, firstQuote, LibraryPage, ListTools, markSource, reachable } from '../../library';
 import { RecentPage, WaitingPage } from '../../knowledge-updates';
-import { kbPage, navGo, navReplace, navReturn, ORIGINAL, pageKey, searchPage, type Page } from '../../nav';
+import { KB, kbPage, navGo, navReplace, navReturn, ORIGINAL, pageKey, searchPage, type Page } from '../../nav';
 import { CapButton, Capsule, EmptyState } from '../../parts';
 import { openSaveToLibrary } from '../../save-to-library';
-import { NO_QUERY, writeQuery } from '../../search';
+import { BLANK, NO_QUERY, writeQuery } from '../../search';
 import { ALL_SOURCES } from '../../sources';
 import { openNodeMenu, readOriginal, openRename, openTopic, OriginalView, TopicPeek, TopicTools, TopicView } from '../../topic-page';
 import { dropWalk } from '../../walk';
@@ -34,7 +35,7 @@ const resplit = (item: SourceItem, direction: string) =>
 const open = (target: Target) => navGo(kbPage([target.kind, target.id]));
 const openEntry = (id: string) => navGo(kbPage(['entry', id]));
 /** 找到的一份：没有自己一页的，去它长进的主题、点中它那一句 */
-const openFound = (entry: FoundEntry) => {
+export const openFound = (entry: FoundEntry) => {
   const home = homeOf(entry);
   if (home) openTopic(home.id, entry.id);
   else openEntry(entry.id);
@@ -174,7 +175,6 @@ function Found({ shell, q }: { shell: WindowShell; q: string }) {
       found={found}
       tree={tree.phase === 'loading' ? undefined : grown}
       now={now}
-      again={again}
       failed={found.phase === 'failed' && <Failed offline={found.offline} message={found.message} again={again} />}
       onOpen={open}
       onOpenEntry={openFound}
@@ -226,6 +226,8 @@ export function KnowledgePages({ shell, path, reach, items }: {
   return kind === 'node' && id ? <LevelPage shell={shell} id={id} /> : <TreePage shell={shell} items={items} />;
 }
 
+const askHere = () => openBar({ ...BLANK, source: KB });
+
 /** 主干、分支那一页工具栏右边：改名、放大镜 */
 function LevelTools({ shell, id }: { shell: WindowShell; id: string }) {
   const { branch } = useBranch(shell, id);
@@ -234,12 +236,12 @@ function LevelTools({ shell, id }: { shell: WindowShell; id: string }) {
   return (
     <Capsule>
       <CapButton icon="pencil" label="改名" aria-haspopup="dialog" onClick={(event) => openRename(shell, event.currentTarget, node, { align: 'end' })} />
-      <CapButton icon="search" label="在知识库中搜索" onClick={focusAsk} />
+      <CapButton icon="search" label="在知识库中搜索" onClick={askHere} />
     </Capsule>
   );
 }
 
-/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条，主干、分支是改名和放大镜；别的页是放大镜（把光标放进底下的框），列表页前面还有挑和找。树那一页自己空着、没要到时没有框，放大镜也不出 */
+/** 工具栏右边那一组：主题页是星标和更多，条目页前面还有上一条下一条，主干、分支是改名和放大镜；别的页是放大镜（打开底下的框），列表页前面还有挑和找。树那一页自己空着、没要到时放大镜不出 */
 export function KbTools({ shell, path }: { shell: WindowShell; path: readonly string[] }) {
   const { tree } = useTree(shell);
   const blank = !path[0] && (tree.phase === 'failed' || (tree.phase === 'ready' && !tree.value.totals.topics));
@@ -251,7 +253,7 @@ export function KbTools({ shell, path }: { shell: WindowShell; path: readonly st
       {path[0] === 'list' && path[1] && <ListTools shell={shell} id={path[1]} />}
       {!blank && (
         <Capsule>
-          <CapButton icon="search" label="在知识库中搜索" onClick={focusAsk} />
+          <CapButton icon="search" label="在知识库中搜索" onClick={askHere} />
         </Capsule>
       )}
     </>

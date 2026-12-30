@@ -1,12 +1,12 @@
 // 主干、分支、下级分支那一页：下面每一层一组。线和叶子画在画布上；组名、每一行是按钮，叠在上面。
 // 名单多长都行：只画看得见的那一截，滚到哪画到哪。
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useBarSeat } from '../../assistant';
 import type { KnowledgeBranch, Ref } from '../../bridge';
 import { Icon } from '../../icons';
 import { navBeforeChange } from '../../nav';
 import { fitCanvas, paint, type Scene } from '../../strands';
 import { showWalkPage } from '../../walk';
-import { AskBox, lowStone } from './AskBox';
 import { layLimb, type LimbName, type LimbRow } from './limb';
 import { limbPicture } from './picture';
 import type { Target } from './plan';
@@ -95,6 +95,8 @@ export function LimbView({ page, now, onOpen, onMenu }: LimbViewProps) {
   const since = sinceOf(now);
   const limbed = useMemo(() => (size && size.width > 0 ? layLimb(page, size, measure, since) : null), [page, size, measure, since]);
   const scene = useMemo(() => limbed && limbPicture(limbed, inks(), now), [limbed, now]);
+  // 底下的框偏左一点：右边是一行行的字
+  useBarSeat(limbed && { x: limbed.faceX + 70 });
   const id = page.node.id;
   const [top, setTop] = useState(0);
   const ready = limbed !== null;
@@ -174,13 +176,6 @@ export function LimbView({ page, now, onOpen, onMenu }: LimbViewProps) {
         )}
       </div>
       {limbed && limbed.per > 1 && <p className="kt-say">{`一根线 = ${limbed.per} 条收藏`}</p>}
-      {limbed && size && (
-        // 在页面底下偏左：右边是一行行的字
-        <AskBox
-          cx={Math.min(limbed.faceX + 70, size.width - lowStone(size).half - 24)}
-          stone={lowStone(size)}
-        />
-      )}
     </div>
   );
 }

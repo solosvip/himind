@@ -1,15 +1,18 @@
-// 搜索面板能挑的（第 18 张工单）：收过东西的来源（照侧栏的顺序）、分类、作者，和它们的名字。从外壳已经要到的那几份里拿，不另外问后台；
+// 底下那个框能挑的（第 18 张工单）：收过东西的来源（照侧栏的顺序）、分类、作者，和它们的名字。从外壳已经要到的那几份里拿，不另外问后台；
 // 打开了语义搜索没有（搜索第 05 张）另外问（useSemanticOn）。
 // 作者带着是哪个来源的：平常是这个来源的；全部来源一起搜的结果页（搜索第 08 张）是各个有作者的来源的，另外要（useEveryAuthor）。
 import { useMemo } from 'react';
 import { useEveryAuthor, type Authors } from '../../authors';
 import type { WindowShell } from '../../bridge';
 import { categoryPath, type Categories } from '../../categories';
-import type { PanelData, PanelNames } from '../../search';
+import { KB } from '../../nav';
+import type { PickData, PickNames } from '../../search';
 import { ALL_SOURCES, SOURCES, sourceById } from '../../sources';
 import { useSemanticOn } from './useSemanticOn';
 
-export function useSearchData(shell: WindowShell, collected: ReadonlySet<string>, categories: Categories, authors: Authors, source: string): { data: PanelData; names: PanelNames } {
+export function useSearchData(
+  shell: WindowShell, collected: ReadonlySet<string>, categories: Categories, authors: Authors, source: string,
+): { data: PickData; names: PickNames } {
   const semantic = useSemanticOn(shell);
   const all = source === ALL_SOURCES.id;
   const every = useEveryAuthor(shell, all ? SOURCES.filter((one) => collected.has(one.id) && one.authorTitle !== undefined).map((one) => one.id) : null);
@@ -24,7 +27,7 @@ export function useSearchData(shell: WindowShell, collected: ReadonlySet<string>
   );
   const names = useMemo(
     () => ({
-      source: (id: string) => sourceById(id)?.name,
+      source: (id: string) => (id === KB ? KB : sourceById(id)?.name),
       category: (id: number) => {
         const one = categories.byId.get(id);
         return one && categoryPath(one, categories.all ?? []);

@@ -1,13 +1,16 @@
-// 搜索面板里写条件：从哪里打开先放好哪里的条件，能加哪几种，提示什么、挑了怎样，删除键去掉最后一个胶囊，占位字（新原型 检查/搜索面板.js、中英文空格.js）
+// 底下的框里放条件：从哪里打开先放好哪里的条件，能加哪几种，提示什么、挑了怎样，删除键去掉最后一个胶囊，占位字（新原型 检查/搜索面板.js、中英文空格.js）
 import { describe, expect, test } from 'vitest';
 import type { Author } from '../../bridge';
-import { addable, BLANK, choose, dropLast, options, placeholder, queryHere, remove, resultSource, suggest, suggestionName, type PanelData, type PanelQuery } from './panel';
+import { KB, kbPage } from '../../nav';
+import {
+  addable, BLANK, choose, dropLast, options, placeholder, queryHere, remove, resultSource, suggest, suggestionName, type PickData, type Conditions,
+} from './conditions';
 
 const author = (id: string, name: string, initials: string, fields: Partial<Author> = {}): Author => ({
   id, name, handle: id, avatar: null, initials, letter: 'A', count: 1, lastSaved: new Date(2026, 9, 1), pinned: false, ...fields,
 });
 const amu = author('amu_tools', '工具箱阿木', 'gjxam', { count: 30 });
-const data: PanelData = {
+const data: PickData = {
   sources: [{ id: 'x', name: 'X', hasAuthors: true }],
   categories: [{ id: 1, name: '生图提示词', initials: 'sttsc', icon: null, parent: null }, { id: 2, name: '工具', initials: 'gj', icon: null, parent: null }],
   authors: [
@@ -17,19 +20,19 @@ const data: PanelData = {
   ],
   semantic: false,
 };
-const two: PanelData = { ...data, sources: [...data.sources, { id: 'video', name: '视频', hasAuthors: false }] };
-const inX: PanelQuery = { ...BLANK, source: 'x' };
+const two: PickData = { ...data, sources: [...data.sources, { id: 'video', name: '视频', hasAuthors: false }] };
+const inX: Conditions = { ...BLANK, source: 'x' };
 const names = { source: (id: string) => (id === 'x' ? 'X' : id === 'reddit' ? 'Reddit' : undefined), category: () => '工具', author: () => '工具箱阿木' };
 
 // 图片、GitHub 各有自己的一套分类（图片页第 02 张）
 describe('图片自己的那一套分类', () => {
   const cat = (id: number, name: string, source?: string) => ({ id, name, initials: '', icon: null, parent: null, ...(source ? { source } : {}) });
-  const photos: PanelData = {
+  const photos: PickData = {
     ...data,
     sources: [...data.sources, { id: 'wechat', name: '公众号', hasAuthors: true }, { id: 'image', name: '图片', hasAuthors: false }],
     categories: [cat(1, '海报'), cat(2, '工具'), cat(3, '海报', 'image'), cat(4, '仓库', 'github')],
   };
-  const paths = (query: PanelQuery) => options('category', '', query, photos).map(suggestionName);
+  const paths = (query: Conditions) => options('category', '', query, photos).map(suggestionName);
 
   test('没挑来源：同名的分得清是哪一套的，没收过东西的来源（GitHub）自己的不给；挑了来源只给它用的那一套', () => {
     expect(paths(BLANK)).toEqual(['海报', '工具', '图片 › 海报']);
@@ -59,6 +62,15 @@ describe('从哪里打开，框里先放好哪里的条件', () => {
     expect(queryHere({ source: 'x', path: ['搜索', 'q=%E8%AF%8D&%E6%97%B6%E9%97%B4=%E6%9C%AC%E5%91%A8'] })).toEqual({ ...inX, q: '词', time: '本周' });
     for (const path of [['废纸篓'], ['作者']]) expect(queryHere({ source: 'x', path })).toBeNull();
     expect(queryHere({ source: '设置', path: ['通用'] })).toBeNull();
+  });
+
+  test('知识库的哪一页都是「知识库」，找到的那一页带着那句话；它里面不分来源、分类、作者、时间', () => {
+    const inKb = { ...BLANK, source: KB };
+    for (const path of [[], ['topic', 'n1'], ['recent']]) expect(queryHere(kbPage(path))).toEqual(inKb);
+    expect(queryHere(kbPage(['find', '水温']))).toEqual({ ...inKb, q: '水温' });
+    expect(addable(inKb, two)).toEqual([]);
+    expect(suggest('阿木', null, inKb, data)).toEqual([]);
+    expect(placeholder(inKb, null, names)).toBe('在知识库中搜索');
   });
 
   test('全部来源一起搜的结果页（搜索第 08 张）：带着词和条件，框里没有来源胶囊（防：胶囊上写「全部来源」，像是有个叫这个的来源）', () => {
@@ -139,7 +151,7 @@ describe('挑了、去掉', () => {
   });
 
   test('光标在最前面按删除键：从后往前一个个去掉（时间、作者、分类、来源）', () => {
-    let query: PanelQuery | null = { ...BLANK, source: 'x', category: 1, author: 'amu_tools', time: '今天' };
+    let query: Conditions | null = { ...BLANK, source: 'x', category: 1, author: 'amu_tools', time: '今天' };
     const left: string[][] = [];
     while ((query = dropLast(query))) left.push(Object.entries(query).filter(([key, value]) => key !== 'q' && value !== null && value !== false).map(([key]) => key).sort());
     expect(left).toEqual([['author', 'category', 'source'], ['category', 'source'], ['source'], []]);
