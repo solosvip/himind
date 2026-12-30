@@ -82,7 +82,10 @@ final class KnowledgeStore {
     /// 原文哪天发的。原文没写日子的，收藏里记的是收到它、或者后来重新抓取它的那一刻：和存下差不到几秒，或者比存下还晚、带着零头，都当没写。
     /// 只写了日子、没写钟点的算成那天零点，也会比存下晚几个钟头，但是整秒，照旧算写了
     static func published(_ value: SQLite.Value, saved: Date) -> Date? {
-        guard let time = value.text.flatMap(CoreDatabase.date(from:)) else { return nil }
+        value.text.flatMap(CoreDatabase.date(from:)).flatMap { published($0, saved: saved) }
+    }
+
+    static func published(_ time: Date, saved: Date) -> Date? {
         let later = time.timeIntervalSince(saved), seconds = time.timeIntervalSince1970, odd = abs(seconds - seconds.rounded()) > 0.0005
         return abs(later) <= 10 || (later > 0 && odd) ? nil : time
     }

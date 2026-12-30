@@ -91,6 +91,20 @@ import Testing
         #expect(try await library.storedSharing(.models).programs.isEmpty, "不记到本地模型那一份里")
     }
 
+    @Test("名单里每条写着哪天发的；原文没写的写「没写日子」（防：写成存下的那天，旧文章看着像新的）") func days() async throws {
+        let open = try await Open.start()
+        defer { open.agent.stop() }
+        for (id, without) in [("blog.example.com/dated", []), ("blog.example.com/plain", ["published"])] {
+            let page = FakeWeb.page(url: "https://" + id, title: "旧城墙的修法 " + id.suffix(5), without: without)
+            #expect(try await open.agent.post("/v1/collect", FakeWeb.collect(id: id, raw: page)).status == 200)
+        }
+        let found = try await open.use("search", ["query": .string("旧城墙的修法")]).text.components(separatedBy: "\n")
+        func line(after title: String) -> String? { found.firstIndex { $0.hasPrefix("### ") && $0.hasSuffix(title) }.map { found[$0 + 1] } }
+        let day = LocalTime.day(Date(timeIntervalSince1970: TimeInterval(FakeWeb.published)), await open.agent.agent.library.timeZone)
+        #expect(line(after: "dated")?.contains(" · 发布 \(day) · 存于 2026-11-10") == true, "\(found)")
+        #expect(line(after: "plain")?.contains(" · 没写日子 · 存于 2026-11-10") == true, "\(found)")
+    }
+
     @Test("问一句话，主题、说法、收藏都找得到；照列出来的编号读得到主题、条目、收藏，说法带标记、原话和网址；知识树列得全")
     func findsAndReads() async throws {
         let open = try await Open.start()

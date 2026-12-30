@@ -107,8 +107,9 @@ enum ReaderPages {
         let item = kept.item
         let title = item.lead.split(separator: "\n").first.map { String($0.prefix(80)) } ?? "没有标题"
         let passage = kept.passage.map { flat($0, found) } ?? flat(item.summary ?? item.lead)
-        var lines = ["### \(title)", facts([source(item.source), item.authorName, "发布 " + LocalTime.day(item.publishedAt, timeZone),
-                                             "存于 " + LocalTime.day(item.savedAt, timeZone)])]
+        // 没写哪天发的，收藏里记的是存下、重新抓取的那一刻：不拿它冒充，旧文章会看着像新的
+        let sent = KnowledgeStore.published(item.publishedAt, saved: item.savedAt).map { "发布 " + LocalTime.day($0, timeZone) } ?? "没写日子"
+        var lines = ["### \(title)", facts([source(item.source), item.authorName, sent, "存于 " + LocalTime.day(item.savedAt, timeZone)])]
         if !passage.isEmpty, passage != title { lines.append(passage) }
         if let review = kept.review, let text = review.verdict { lines.append("能信多少：" + verdict(text, review.why)) }
         lines.append(item.url)
