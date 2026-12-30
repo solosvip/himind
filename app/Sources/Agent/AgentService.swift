@@ -56,6 +56,7 @@ struct AgentService: Sendable {
     let promptGatherer: PromptGatherer
     let promptMatcher: PromptMatcher
     let autoTranslator: AutoTranslator
+    let assistant: Assistant
     /// 把已有的 GitHub 项目重新整理一遍（GitHub这条线第 16 张）
     let reworker: Reworker
     let coverPainter: CoverPainter
@@ -144,7 +145,8 @@ struct AgentService: Sendable {
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
                       insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace, translatePace: AutoTranslator.Pace = .init(),
-                      promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil) throws -> AgentService {
+                      promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil,
+                      assistantLimits: Assistant.Limits = .init()) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
         let library = try Library(root: root, now: now, timeZone: timeZone, sources: sources)
@@ -224,6 +226,7 @@ struct AgentService: Sendable {
         let promptMatcher = PromptMatcher(library: library, eyes: promptEyes ?? SemanticEyes(setup: semantic))
         let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, matcher: promptMatcher, pace: promptPace)
         let autoTranslator = AutoTranslator(library: library, models: ai, translator: translator, pace: translatePace)
+        let assistant = Assistant(library: library, models: ai, limits: assistantLimits)
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
         let coverPainter = CoverPainter(library: library, models: ai, fetcher: downloads.fetcher, desk: coverDesk, pace: coverPace)
@@ -304,13 +307,8 @@ struct AgentService: Sendable {
             // 设置「给其他 AI 用」那一页
             let sharingRoutes = SharingRoutes(library: library, sharing: sharing, readers: readers, port: sharingServer?.port ?? sharingPort,
                                               models: shared, error: sharingError)
-            // 列表的图给 images，公众号、网页原版的框要的给 pages，插件交来的网页原版给 packs；
-            // 插件的两条路给插件，窗口的给窗口（标记另给 marks、分类另给 categories、作者另给 authors、废纸篓和撤销另给 trash、删评论另给 comments），
-            // 设置页的给设置（AI 模型另给 models、ChatGPT 登录另给 chatgptRoutes、手机收集（收件箱、Telegram 机器人）另给 phone、GitHub 星标另给 starRoutes、备份另给 backup、
-            // 从备份还原另给 restore、导入旧推文另给 imports、从 HiGitHub 导入另给 higithubRoutes、GitHub 项目介绍另给 introRoutes、换封面另给 coverRoutes；
-            // 各自再查是谁来的），翻译给 translate，视频另下一档给 videos，导出给 exports，
-            // 转文字给 transcribe，本地模型给 local，「开始使用」清单给 startList，设置的「统计」给 stats，
-            // 窗口里放 YouTube 嵌的中转页给 youtube，别的都没有
+            let assistantRoutes = AssistantRoutes(assistant: assistant)
+            // 照地址分给各自的那一份（各自再查是谁来的），都不是的给插件
             server = try HTTPServer(port: port, maxBodyBytes: PluginProtocol.maxPageBytes) { request in
                 if request.path == AgentStatus.path || request.path == AgentStatus.stallPath { return await status.handle(request) }
                 if request.path.hasPrefix(ListImage.prefix + "/") { return await images.handle(request) }
@@ -346,6 +344,7 @@ struct AgentService: Sendable {
                 if ProjectTagsAPI.paths.contains(request.path) { return await tagRoutes.handle(request) }
                 if ProjectCoverAPI.paths.contains(request.path) { return await coverRoutes.handle(request) }
                 if PromptAPI.paths.contains(request.path) { return await promptRoutes.handle(request) }
+                if AssistantAPI.paths.contains(request.path) { return await assistantRoutes.handle(request) }
                 if BackfillAPI.paths.contains(request.path) { return await backfill.handle(request) }
                 if VideoAPI.paths.contains(request.path) { return await videos.handle(request) }
                 if WechatVideoAPI.paths.contains(request.path) { return await wechatVideoRoutes.handle(request) }
@@ -443,7 +442,7 @@ struct AgentService: Sendable {
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter, promptGatherer: promptGatherer,
-                            promptMatcher: promptMatcher, autoTranslator: autoTranslator, reworker: reworker, coverPainter: coverPainter,
+                            promptMatcher: promptMatcher, autoTranslator: autoTranslator, assistant: assistant, reworker: reworker, coverPainter: coverPainter,
                             shotFinder: shotFinder, localQueue: localQueue, port: server.port,
                             pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
@@ -459,7 +458,7 @@ struct AgentService: Sendable {
         oldCovers.cancel()
         return Task { [links, inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
                 transcriber, semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
-                introWriter, promptGatherer, promptMatcher, autoTranslator, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
+                introWriter, promptGatherer, promptMatcher, autoTranslator, assistant, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await links.videos.stop()
             await covers.stop()
@@ -488,6 +487,7 @@ struct AgentService: Sendable {
             await promptGatherer.stop()
             await promptMatcher.stop()
             await autoTranslator.stop()
+            await assistant.stop()
             await reworker.stop()
             await coverPainter.stop()
             await shotFinder.stop()

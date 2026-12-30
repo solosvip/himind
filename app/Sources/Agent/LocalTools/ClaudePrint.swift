@@ -75,6 +75,8 @@ enum ClaudePrint {
         var tooLong = false
         /// 用它自带的工具搜过、打开过的
         var looked = AIClient.Reply.Looked()
+        /// 这一句答完了（result 那一行来了）
+        var ended = false
     }
 
     /// 边出边听；出的字超过 maxText 个就说够了
@@ -123,6 +125,7 @@ enum ClaudePrint {
                 return .nothing
             case "result":
                 let text = object["result"] as? String
+                heard.ended = true
                 if object["is_error"] as? Bool == true {
                     heard.failed = true
                     heard.said = heard.said ?? text

@@ -29,6 +29,7 @@ enum AgyAcp {
     /// 问的那段字只有这一行，要处理的内容作为附带的文本跟在后面
     static let lead = "照要求处理附带的这段内容。"
 
+    /// 问一句就停的；开着说的是 Wire（AgyTalk）
     final class Exchange: LocalExchange, @unchecked Sendable {
         let arguments = AgyAcp.arguments
         let environment: [String: String] = [:]
@@ -52,8 +53,6 @@ enum AgyAcp {
         private enum Outcome {
             case answered
             case failed(AIClient.Failure)
-
-            static func failed(_ message: String, _ reach: AIClient.Failure.Reach = .everything) -> Outcome { .failed(.init(message: message, reach: reach)) }
         }
 
         /// 这边发出的几句各用一个编号，它回话时照编号认（换模型是后加的，排在最后，发的时候在问之前）
@@ -69,8 +68,7 @@ enum AgyAcp {
             (name, signIn, self.system, self.question, self.work, self.maxText) = (spec.name, spec.signIn, system, question, work, maxText)
             self.model = model
             self.heard = heard
-            let noFiles = ["readTextFile": false, "writeTextFile": false]
-            send(.initialize, "initialize", ["protocolVersion": 1, "clientCapabilities": ["fs": noFiles, "terminal": false]])
+            send(.initialize, "initialize", AgyAcp.hello)
         }
 
         var started: Bool { lock.withLock { characters > 0 } }
@@ -81,7 +79,7 @@ enum AgyAcp {
                 guard outcome == nil else { return .enough }
                 guard let method = message["method"] as? String else { return response(message) }
                 if let id = message["id"] {
-                    answer(id, method, message["params"] as? [String: Any])
+                    write(AgyAcp.refusal(id, method, message["params"] as? [String: Any]))
                     return .nothing
                 }
                 return method == "session/update" ? update((message["params"] as? [String: Any])?["update"] as? [String: Any]) : .nothing
@@ -98,27 +96,9 @@ enum AgyAcp {
                 case nil:
                     // 一行长得不换行，ProgramRun 停掉的
                     if output.stopped == .enough { return .failure(LocalExchangeWords.tooLong(name)) }
-                    return .failure(recognized(output.err, code: nil) ?? LocalExchangeWords.exited(name, output))
+                    return .failure(AgyAcp.recognized(output.err, code: nil, name, signIn) ?? LocalExchangeWords.exited(name, output))
                 }
             }
-        }
-
-        /// 它来的请求：要权限一律拒绝，别的（读写文件、开终端……握手时说了不能）回「不支持」
-        private func answer(_ id: Any, _ method: String, _ params: [String: Any]?) {
-            guard method == "session/request_permission" else {
-                return write(["jsonrpc": "2.0", "id": id, "error": ["code": -32601, "message": "Method not found"]])
-            }
-            let outcome: [String: Any] = Self.rejection(params).map { ["outcome": "selected", "optionId": $0] } ?? ["outcome": "cancelled"]
-            write(["jsonrpc": "2.0", "id": id, "result": ["outcome": outcome]])
-        }
-
-        /// 它给的「拒绝」那一项：只这一回拒绝的优先，没有的话一律拒绝的
-        private static func rejection(_ params: [String: Any]?) -> String? {
-            let options = params?["options"] as? [[String: Any]] ?? []
-            for kind in ["reject_once", "reject_always"] {
-                if let id = options.first(where: { $0["kind"] as? String == kind })?["optionId"] as? String { return id }
-            }
-            return nil
         }
 
         /// 它推过来的进展：回的字收下，动用工具就停；想的过程不算出字
@@ -132,7 +112,7 @@ enum AgyAcp {
                 heard(piece)
                 return characters > maxText ? end(.failed(LocalExchangeWords.tooLong(name))) : .progress
             case "tool_call":
-                return end(.failed("\(name) 想动用工具，himind 不允许，已停止", .unsure))
+                return end(.failed(AgyAcp.reached(name)))
             default:
                 return .nothing
             }
@@ -143,23 +123,17 @@ enum AgyAcp {
             let id = (message["id"] as? NSNumber)?.intValue
             if let error = message["error"] as? [String: Any] {
                 guard id == nil || id == waiting.rawValue else { return .nothing }
-                let said = error["message"] as? String ?? ""
-                let code = (error["code"] as? NSNumber)?.intValue
-                if waiting == .setModel, said.localizedCaseInsensitiveContains("unknown model") { return end(.failed(LocalExchangeWords.noModel(name))) }
-                if waiting == .setModel, code == -32601 { return end(.failed("这个版本的 \(name) 不能选模型，请在设置的功能分配里改用默认模型")) }
-                let words = "\(name) 报错：\(LocalExchangeWords.firstSentence(said) ?? "没有说原因")"
-                return end(.failed(recognized(said, code: code) ?? .init(message: words, reach: .unsure)))
+                return end(.failed(AgyAcp.failure(error, choosing: waiting == .setModel, name, signIn)))
             }
             guard id == waiting.rawValue else { return .nothing }
             let result = message["result"] as? [String: Any] ?? [:]
             switch waiting {
             case .initialize:
-                guard Self.fits(result) else { return end(.failed("这个版本的 \(name) 接不上 himind 的要求，没有发送")) }
-                let meta = ["antigravity": ["systemPrompt": ["append": system]]]
-                send(.newSession, "session/new", ["cwd": work.path, "mcpServers": [Any](), "_meta": meta])
+                guard AgyAcp.fits(result) else { return end(.failed(AgyAcp.unfit(name))) }
+                send(.newSession, "session/new", AgyAcp.opening(system, work))
                 return .nothing
             case .newSession:
-                guard let opened = result["sessionId"] as? String else { return end(.failed("\(name) 没有开出会话")) }
+                guard let opened = result["sessionId"] as? String else { return end(.failed(AgyAcp.noSession(name))) }
                 session = opened
                 if let model {
                     send(.setModel, "session/set_model", ["sessionId": session, "modelId": model])
@@ -171,55 +145,13 @@ enum AgyAcp {
                 ask()
                 return .nothing
             case .prompt:
-                return end(Self.stopped(result["stopReason"] as? String, name))
+                return end(AgyAcp.stopped(result["stopReason"] as? String, name).map(Outcome.failed) ?? .answered)
             }
         }
 
         /// 问：一行固定的话，要处理的内容是附带的文本
         private func ask() {
-            let uri = work.appending(path: "himind-content.txt").absoluteString
-            let content: [String: Any] = ["uri": uri, "mimeType": "text/plain", "text": question]
-            let prompt: [[String: Any]] = [["type": "text", "text": AgyAcp.lead], ["type": "resource", "resource": content]]
-            send(.prompt, "session/prompt", ["sessionId": session, "prompt": prompt])
-        }
-
-        /// 握手时说了接得了系统提示、收得了附带的文本
-        private static func fits(_ result: [String: Any]) -> Bool {
-            let capabilities = result["agentCapabilities"] as? [String: Any]
-            let embedded = (capabilities?["promptCapabilities"] as? [String: Any])?["embeddedContext"] as? Bool == true
-            let meta = capabilities?["_meta"] as? [String: Any]
-            let prompt = (meta?["antigravity"] as? [String: Any])?["systemPrompt"] as? [String: Any]
-            return embedded && prompt?["append"] as? Bool == true
-        }
-
-        /// 这一轮为什么停：end_turn 是答完了，别的照 ACP 的几种说
-        private static func stopped(_ reason: String?, _ name: String) -> Outcome {
-            switch reason {
-            case "end_turn": .answered
-            case "max_tokens": .failed(LocalExchangeWords.tooLong(name))
-            case "refusal": .failed("\(name) 拒绝回答这一段", .thisOne)
-            case "cancelled": .failed("已取消")
-            case "max_turn_requests": .failed("\(name) 这一回走的步数到了上限，已停止", .unsure)
-            default: .failed("\(name) 没答完就停了（\(reason ?? "没说原因")）", .unsure)
-            }
-        }
-
-        /// 认得出的几种错，说法照 Claude Code 的（ClaudePrint.failure）。
-        /// 没登录照 ACP 规定的 -32000（要先登录）和它的原话「Authentication required」；
-        /// 用量到上限、内容太长、连不上网的原话没录到，照 Google 接口常见的写法认。认不出的回 nil
-        private func recognized(_ said: String, code: Int?) -> AIClient.Failure? {
-            let lower = said.lowercased()
-            if code == -32000 || ["authentication required", "please sign in", "not logged in"].contains(where: lower.contains) {
-                return .init(message: "\(name) 未登录或登录已过期，请在终端中运行 \(signIn) 登录")
-            }
-            if ["resource_exhausted", "quota", "rate limit"].contains(where: lower.contains) { return LocalExchangeWords.usedUp("\(name) 的用量已达上限") }
-            if ["exceeds the maximum number of tokens", "input is too long", "prompt is too long"].contains(where: lower.contains) {
-                return .init(message: "内容过长，超出了 \(name) 单次能处理的长度", reach: .shorter)
-            }
-            if ["dial tcp", "no such host", "network is unreachable", "connection refused"].contains(where: lower.contains) {
-                return LocalExchangeWords.offline(name)
-            }
-            return nil
+            send(.prompt, "session/prompt", ["sessionId": session, "prompt": AgyAcp.prompt(AgyAcp.lead, question, work)])
         }
 
         /// 收完了（答完或者出错）：不再给它写，停掉它
@@ -236,8 +168,7 @@ enum AgyAcp {
 
         /// 一行一个 JSON
         private func write(_ message: [String: Any]) {
-            guard let data = try? JSONSerialization.data(withJSONObject: message, options: [.withoutEscapingSlashes]) else { return }
-            feed.send(data + Data("\n".utf8))
+            AgyAcp.line(message).map(feed.send)
         }
     }
 }

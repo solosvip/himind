@@ -82,6 +82,8 @@ final class CoreDatabase {
     var promptJobs: PromptJobs { PromptJobs(database: database) }
     /// 等着后台自己翻的收藏和提示词（待定第 274 张）
     var translateJobs: TranslateJobs { TranslateJobs(database: database) }
+    /// 和助手说过的话（docs/adr/0029）
+    var assistant: AssistantRecords { AssistantRecords(database: database) }
     /// 用途标签表和待确认的建议
     var tags: TagRecords { TagRecords(database: database) }
     var projectHome: ProjectHomeRecords { ProjectHomeRecords(database: database) }

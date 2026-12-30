@@ -28,6 +28,8 @@ final class ChangeFeed: Sendable {
         var knowledge: [String]?
         /// 提示词变了的几条；这一笔是提示词的才有
         var prompts: [Int64]?
+        /// 和助手说的话变了（说了一句、答完了、停下、新对话）
+        var assistant = false
     }
 
     /// 收件取回话前记下位置，写回时复用同一份变化记录核对，不另建一套版本表。
@@ -61,6 +63,9 @@ final class ChangeFeed: Sendable {
 
     /// 提示词变了（新的、改了的、没有了的）。空的是只有在来的那几条走到别处了
     func recordPrompts(_ ids: [Int64]) { add([Change(id: nil, content: false, prompts: ids)]) }
+
+    /// 和助手说的话变了。正在写的字不走这里：窗口自己隔一会儿问一次（AssistantAPI.line）
+    func recordAssistant() { add([Change(id: nil, content: false, assistant: true)]) }
 
     private func add(_ changes: [Change]) {
         guard !changes.isEmpty else { return }
@@ -124,8 +129,9 @@ final class ChangeFeed: Sendable {
             var prompts: [Int64] = []
             for id in said.joined() where !prompts.contains(id) { prompts.append(id) }
             return WindowAPI.Events(instance: instance, seq: state.seq, changed: ids,
-                                    categories: fresh.contains { $0.id == nil && $0.knowledge == nil && $0.prompts == nil } ? true : nil,
-                                    knowledge: pages.isEmpty ? nil : pages, prompts: said.isEmpty ? nil : prompts)
+                                    categories: fresh.contains { $0.id == nil && $0.knowledge == nil && $0.prompts == nil && !$0.assistant } ? true : nil,
+                                    knowledge: pages.isEmpty ? nil : pages, prompts: said.isEmpty ? nil : prompts,
+                                    assistant: fresh.contains(where: \.assistant) ? true : nil)
         }
     }
 }
