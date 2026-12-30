@@ -93,6 +93,14 @@ extension Library {
 
     // MARK: 向量
 
+    /// 这几页各讲的是什么（算好了的才有）
+    func knowledgeGists(of topics: [String], dimensions: Int) throws -> [[Float]] {
+        try topics.compactMap { id in
+            let facets = try knowledge.shape[id] == nil ? [] : knowledge.facetNames(of: id)
+            return try knowledgeIndex.gist(of: id, facets: facets, dimensions: dimensions)
+        }
+    }
+
     func knowledgeWaiting(_ limit: Int) throws -> [KnowledgeIndex.Waiting] {
         try knowledgeIndex.waiting(limit)
     }

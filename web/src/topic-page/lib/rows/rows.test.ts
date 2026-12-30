@@ -5,7 +5,7 @@ import { citedIn } from '../prose';
 import { endText, happenedOn, onText, rowsOf, whenText } from './rows';
 
 const NOW = new Date(2026, 11, 30, 12);
-const plain = { holds: null, since: null, until: null, short: null, text: '磨到第 14 格' };
+const plain = { holds: null, since: null, until: null, short: null, text: '磨到第 14 格', was: [] };
 const when = (more: Partial<Claim>, happened = false) => whenText({ ...plain, ...more }, happened, NOW);
 
 test('日子知道多少写多少，不是今年的带上年份（防：只知道是八月，写成 8 月 1 日）', () => {
@@ -18,8 +18,11 @@ test('条件读成一句：是时候、地方的写「只在」，是哪一种�
 });
 
 test('哪天起、到哪天为止；是那天发生的事不写「起」；话里已经写着这一天的不再写一遍', () => {
-  expect(when({ holds: '浅烘的豆子', since: '2026-11-05', until: '2027-03-01' })).toBe('仅限浅烘的豆子，11月5日起，到 2027 年 3 月 1 日为止');
+  expect(when({ holds: '浅烘的豆子', since: '2026-11-05', until: '2027-03-01' })).toBe('仅限浅烘的豆子，11月5日起，到 2027年3月1日为止');
   expect(when({ since: '2026-11' }, true)).toBe('11月');
+  // 防：「仅限浅烘的豆子，11月5日」读着像只在那一天算数
+  expect([{ holds: '浅烘的豆子' }, { until: '2027-03-01' }, { was: ['s0'] }].map((more) => when({ since: '2026-11-05', ...more }, true)))
+    .toEqual(['仅限浅烘的豆子，11月5日起', '11月5日起，到 2027年3月1日为止', '11月5日起']);
   expect(when({ since: '2026-11-05', short: '11 月 5 日换的' })).toBe('');
   expect(when({ since: '2026-11-05', text: '2026-11-05 换的磨豆机' })).toBe('');
 });
@@ -27,7 +30,7 @@ test('哪天起、到哪天为止；是那天发生的事不写「起」；话�
 test('旧的那句：到哪天为止、为什么；当时就说错了的写「说错了」', () => {
   const end = (more: Partial<Past>) => endText({ state: 'changed', until: null, why: '', ...more }, NOW);
   expect([end({ until: '2026-11-05', why: '92 度还是酸' }), end({ state: 'wrong', until: '2026-11-05', why: '他记错了' }), end({ state: 'ended' })])
-    .toEqual(['到 11 月 5 日为止，92 度还是酸', '说错了，他记错了', '不再算数']);
+    .toEqual(['到 11月5日为止，92 度还是酸', '说错了，他记错了', '不再算数']);
 });
 
 test('时间线上写着的那天就是这一句自己的日子；写的是发布的日子的不算（防：一条推文是 10 月 1 日发的，写成那天起才这样）', () => {

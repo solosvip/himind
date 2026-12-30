@@ -13,7 +13,7 @@ export type { ExtractDropped, ExtractGrew, ExtractJob, ExtractMade, ExtractMisse
 export type { ExtractPlan, ExtractState, ExtractTrial, ExtractTried, ExtractTryEntry, Grown, GrownSay } from './lib/knowledge/extract';
 export type { ClaimKind, ClaimMark, ClaimMarks, Nearby, Place, Quote, Ref, SourceItem } from './lib/knowledge/parts';
 export type { Original, OriginalNote, OriginalPlace, Standing } from './lib/knowledge/original';
-export type { Recent, Update, UpdateStep, Waiting, WaitingCell, WaitingTrunk } from './lib/knowledge/records';
+export type { LoosePage, Recent, Update, UpdateStep, Waiting, WaitingCell, WaitingStack, WaitingTrunk, WaitingTwin } from './lib/knowledge/records';
 export type { KnowledgeBranch, KnowledgeNode, KnowledgeTree, River, TopicBrief, TopicPage, TopicRow, TreeNode, TreeTopic } from './lib/knowledge/tree';
 export type { Check, Claim, Facet, Moment, Paragraph, Past, Support, Topic, Uses } from './lib/knowledge/topic';
 export type { Changed, DirectionChange, KnowledgeChange } from './lib/knowledge/change';

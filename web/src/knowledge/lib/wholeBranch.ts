@@ -1,4 +1,4 @@
-// 一层的那一页要齐：最里面那一层主题多过一回给的数，接着往下要，拼成一份。
+// 一层的那一页要齐：最里面那一层主题多过一回给的数，接着往下要，拼成一份。归在别的主题下面的跟着它那一行，不单要。
 import type { KnowledgeApi, KnowledgeBranch, Result } from '../../bridge';
 
 export async function wholeBranch(api: Pick<KnowledgeApi, 'branch' | 'topics'>, id: string): Promise<Result<KnowledgeBranch>> {
@@ -9,7 +9,7 @@ export async function wholeBranch(api: Pick<KnowledgeApi, 'branch' | 'topics'>, 
   if (!only || others.length || only.node.id !== id) return page;
   const rows = [...only.rows];
   while (rows.length < only.topics) {
-    const more = await api.topics(id, rows.length);
+    const more = await api.topics(id, rows.length, true);
     if (!more.ok) return more;
     if (!more.value.rows.length) break;
     rows.push(...more.value.rows);

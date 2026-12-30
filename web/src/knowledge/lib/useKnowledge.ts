@@ -7,7 +7,7 @@ import { pangu } from '../../shared';
 import { createAsk, type Ask, type Asked } from './asked';
 import { atOnce } from './atOnce';
 import { createPages, type Listing, type Pages } from './entryPages';
-import { refreshRecords, useWaiting } from './useRecords';
+import { refreshRecords, useWaiting, waitingCount } from './useRecords';
 import { wholeBranch } from './wholeBranch';
 
 interface Held {
@@ -113,7 +113,7 @@ export function useKbCount(shell: WindowShell, active: boolean, path: readonly s
   const topics = useTopicTotal(shell, active && !path.length);
   const { directions } = useDirections(shell, active && kind === 'list');
   const { held: waiting } = useWaiting(shell, active && kind === 'waiting');
-  if (kind === 'waiting') return waiting?.phase === 'ready' ? waiting.value.total : undefined;
+  if (kind === 'waiting') return waiting?.phase === 'ready' ? waitingCount(waiting.value) : undefined;
   if (kind !== 'list') return topics;
   const one = directions?.phase === 'ready' ? directions.value.directions.find((it) => it.id === id) : undefined;
   return one?.ideas ? one.ideas[state] : one?.entries;

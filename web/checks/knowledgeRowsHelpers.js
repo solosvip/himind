@@ -62,6 +62,15 @@ window.__rows = (() => {
     const on = all('.tp-rows [data-on][data-claim]');
     return (inView(on[0]) && all('.tp-rows > li').filter((li) => q('[data-on][data-claim]', li)).map(line).join('；')) || '那一行不在眼前';
   };
+  /** 垫着底色的几句，头一截的左边、末一截的右边都是圆角 */
+  const round = () => {
+    const lit = all('.tp-rows .tp-say:is([data-on], [data-fresh=new])').filter((one) => box(one).width), at = Map.groupBy(lit, (one) => one.dataset.spot);
+    const wrong = [...at.values()].filter((parts) => {
+      const [head, tail] = [parts[0], parts.at(-1)].map((one) => getComputedStyle(one));
+      return !parseFloat(head.borderTopLeftRadius) || !parseFloat(tail.borderTopRightRadius);
+    });
+    return (at.size > 0 && wrong.length === 0) || `角是直的：${wrong.map((parts) => parts.map(text).join('')).join('、')}`;
+  };
   const box1 = () => q('.tp-proof .tp-editor textarea');
   /** 窄到一栏：依据就在点中的那一行里面，占满整行 */
   const tucked = async (words) => {
@@ -77,5 +86,5 @@ window.__rows = (() => {
   };
   /** 正文各段写着的字 */
   const body = () => all('.tp-part').map((one) => one.textContent).join('⏎');
-  return { q, all, text, body, under, rows, lined, dots, time, toggle, red, proof, pick, toTime, event, box1, tucked, out, act };
+  return { q, all, text, body, under, rows, lined, dots, time, toggle, red, proof, pick, toTime, event, box1, tucked, out, act, round };
 })();

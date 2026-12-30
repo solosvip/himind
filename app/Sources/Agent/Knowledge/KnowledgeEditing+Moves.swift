@@ -8,6 +8,7 @@ extension KnowledgeEditing {
     func move(_ change: Change) throws {
         let ids = change.ids ?? change.id.map { [$0] } ?? [], to = try needed(change.to, "挪到哪")
         guard !ids.isEmpty else { throw Rejection(status: 400, message: "没说挪哪一个") }
+        let loose = try ids.filter { try turn.home(of: $0).map { $0.kind == .topic && $0.row["parent"] ?? .null == .null } ?? false }
         for id in ids {
             switch KnowledgeID.kind(of: id) {
             case .claim?: try move(claim: id, on: change.page, to: to)
@@ -15,6 +16,20 @@ extension KnowledgeEditing {
             case .node?: try move(node: id, to: to)
             default: throw Rejection(status: 400, message: "这一项不能移动：\(id)")
             }
+        }
+        try lead(loose)
+    }
+
+    /// 没上树的几页放好了，想放在同一处的一页都没剩：记下来，以后想放在那儿的也跟着放这儿。还剩着的，是他单独挪走了几页，不算
+    private func lead(_ pages: [String]) throws {
+        guard !pages.isEmpty else { return }
+        let loose = KnowledgeLoose(database)
+        func words(_ aim: KnowledgeLoose.Aim?) -> String? { if case .words(let words)? = aim { PageNames.key(words) } else { nil } }
+        let left = Set(try loose.heaps().compactMap { words($0.aim) })
+        for page in pages {
+            guard let there = try turn.home(of: page), let wants = words(try loose.aim(there.row["wants"]?.text)), !left.contains(wants) else { continue }
+            let mine = KnowledgeTable.mine(there.row["mine"]?.text).merging([KnowledgeTurn.leads: "1"]) { $1 }
+            try turn.update(.nodes, there.id, ["mine": KnowledgeTable.json(mine).map(SQLite.Value.text) ?? .null])
         }
     }
 
@@ -101,11 +116,17 @@ extension KnowledgeEditing {
     }
 
     private func move(node id: String, to: String) throws {
-        let node = try turn.node(id, [.trunk, .branch, .twig, .topic], "要移动的"), above = try turn.node(to, [.trunk, .branch, .twig], "要放的地方")
+        let node = try turn.node(id, [.trunk, .branch, .twig, .topic], "要移动的"), above = try turn.node(to, [.trunk, .branch, .twig, .topic], "要放的地方")
         let name = KnowledgeTurn.name(node.row), there = KnowledgeTurn.name(above.row)
         guard node.kind != .trunk else { throw Rejection(status: 400, message: "主干不能移动") }
         guard node.id != above.id else { throw Rejection(status: 400, message: "不能移动到自己下面") }
         guard node.row["parent"]?.text != above.id else { return }
+        if above.kind == .topic {
+            // 主题下面只能归主题，那个主题自己要在树上
+            guard node.kind == .topic else { throw Rejection(status: 400, message: "主题「\(there)」下面只能放主题") }
+            guard try !turn.isInside(above.id, of: node.id) else { throw Rejection(status: 409, message: "「\(there)」在「\(name)」下面，不能反过来放") }
+            guard above.row["parent"] ?? .null != .null else { throw Rejection(status: 409, message: "「\(there)」还没有放到知识树上") }
+        }
         var kind = node.kind
         if kind != .topic {
             guard above.kind != .twig else { throw Rejection(status: 400, message: "下级分支「\(there)」下面只能放主题") }
@@ -142,11 +163,24 @@ extension KnowledgeEditing {
                 try turn.update(.paragraphs, id, ["topic": .text(into), "position": last])
             }
             try turn.follow(topic: from, into: into)
+            try turn.call(into, name)
             try turn.update(.nodes, from, ["gone_at": .text(turn.stamp), "gone_to": .text(into)])
             try turn.did(into, .merge, "合并「\(name)」")
         }
         try turn.recheck(page: into)
         try turn.bump(topic: into)
+    }
+
+    /// 用户说这几页不是同一样：以后不再提
+    func apart(_ change: Change) throws {
+        let ids = try (change.ids ?? []).map { try turn.node($0, [.topic], "主题").id }
+        guard Set(ids).count > 1 else { throw Rejection(status: 400, message: "没说哪两页不是同一样") }
+        for id in ids {
+            guard let row = try turn.row(.nodes, id) else { continue }
+            let known = KnowledgeTurn.apart(row), others = ids.filter { $0 != id && !known.contains($0) }
+            let mine = KnowledgeTable.mine(row["mine"]?.text).merging([KnowledgeTurn.apart: (known + others).joined(separator: " ")]) { $1 }
+            try turn.update(.nodes, id, ["mine": KnowledgeTable.json(mine).map(SQLite.Value.text) ?? .null])
+        }
     }
 
     /// 几面分出去成一个新主题；没说放哪就放在原来那个旁边

@@ -21,6 +21,33 @@ enum KnowledgeWording {
         ended(parts.map(bare).filter { !$0.isEmpty }.joined(separator: "；"))
     }
 
+    /// 待归类里的一摞为什么放在这儿：树上没有 AI 想放的那一处；没说想放哪的，也说一声
+    static func homeless(_ wants: String?) -> String {
+        wants.map { "现有的主干、分支里没有「\($0)」" } ?? "还没有合适的主干或分支"
+    }
+
+    /// 归在一页下面的几页，写在那一页里时叫什么：和它的名字、别的叫法重的开头不写，末尾括号里的不写。
+    /// 「陆小满的过敏和忌口」在「陆小满」下面写「过敏和忌口」。剩下的认不出是什么、和旁边的一样的，照写全名（不在里面）
+    static func shorts(_ pages: [(id: String, name: String)], under names: [String]) -> [String: String] {
+        let shorts = pages.map { (id: $0.id, name: $0.name, short: short($0.name, under: names)) }
+        let times = Dictionary(shorts.map { ($0.short, 1) }, uniquingKeysWith: +)
+        return shorts.reduce(into: [:]) { found, one in if one.short != one.name, times[one.short] == 1 { found[one.id] = one.short } }
+    }
+
+    private static func short(_ name: String, under names: [String]) -> String {
+        var short = name
+        for above in names where !above.isEmpty && name.hasPrefix(above) {
+            var rest = name.dropFirst(above.count).drop { "的：: ".contains($0) }
+            if rest.first == "（", rest.last == "）", rest.count(where: { $0 == "（" }) == 1 { rest = rest.dropFirst().dropLast() }
+            // 剩一个字、剩个英文词或者版本号的，单看认不出是什么
+            guard rest.count > 1, rest.first.map({ $0.unicodeScalars.contains { $0.properties.isIdeographic } }) == true else { continue }
+            short = String(rest)
+            break
+        }
+        let bare = String(short.replacing(/（[^（）]*）$/, with: ""))
+        return bare.count > 1 && !names.contains(bare) ? bare : short
+    }
+
     /// 提到一句话只写开头：不超过 24 个汉字宽，英文、数字窄，两个抵一个。断在停顿的地方；停顿太靠前的不算，剩那几个字认不出是哪一句。
     /// 没有停顿的照宽度断，断在英文词、型号中间的退到它前面
     static func head(of text: String) -> String {

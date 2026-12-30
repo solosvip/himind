@@ -79,24 +79,22 @@ extension KnowledgeStore {
                      topics: topics.count, items: items.count, updatedAt: topics.map(\.updatedAt).max())
     }
 
-    /// 一个分支的页：下一层一处一组，各给前几个主题；直接挂着的主题自成一组
+    /// 一个分支的页：下一层一处一组，各给前几个主题；直接挂着的主题自成一组。归在别的主题下面的，写在那一行里
     func branch(_ asked: String, rows: Int) throws -> Knowledge.Branch {
-        let spot = try standing(asked), below = try shape.children(of: spot.id), here = try hanging(below)
-        var groups: [Knowledge.Branch.Group] = []
-        if !here.isEmpty {
-            groups.append(.init(node: Self.node(spot, here), topics: here.count, rows: try topicRows(Array(here.sorted(by: Self.newest).prefix(rows)))))
+        let spot = try standing(asked), below = try shape.children(of: spot.id), here = below.filter { $0.kind == .topic }
+        func group(_ node: Knowledge.Node, _ heads: [KnowledgeShape.Spot]) throws -> Knowledge.Branch.Group {
+            .init(node: node, topics: heads.count, rows: try topicRows(Array(heads.sorted(by: Self.newest).prefix(rows))))
         }
-        for child in below where child.kind != .topic {
-            let inside = try node(child)
-            groups.append(.init(node: inside.node, topics: inside.topics.count, rows: try topicRows(Array(inside.topics.sorted(by: Self.newest).prefix(rows)))))
-        }
+        var groups = try here.isEmpty ? [] : [group(Self.node(spot, hanging(below)), here)]
+        for child in below where child.kind != .topic { groups.append(try group(node(child).node, shape.heads(under: child.id))) }
         return .init(node: try node(spot).node, path: try shape.path(to: spot.id).map { .init(id: $0.id, name: $0.name) }, groups: groups)
     }
 
-    func topics(under asked: String, offset: Int, limit: Int) throws -> Knowledge.Topics {
-        let spot = try standing(asked), whole = try node(spot)
-        return .init(node: whole.node, path: try shape.path(to: spot.id).map { .init(id: $0.id, name: $0.name) }, total: whole.topics.count, offset: offset,
-                     rows: try topicRows(Array(whole.topics.sorted(by: Self.newest).dropFirst(offset).prefix(limit))))
+    /// 底下全部主题。heads：归在别的主题下面的不单列
+    func topics(under asked: String, heads: Bool = false, offset: Int, limit: Int) throws -> Knowledge.Topics {
+        let spot = try standing(asked), whole = try node(spot), listed = try heads ? shape.heads(under: spot.id) : whole.topics
+        return .init(node: whole.node, path: try shape.path(to: spot.id).map { .init(id: $0.id, name: $0.name) }, total: listed.count, offset: offset,
+                     rows: try topicRows(Array(listed.sorted(by: Self.newest).dropFirst(offset).prefix(limit))))
     }
 
     private func standing(_ asked: String) throws -> KnowledgeShape.Spot {

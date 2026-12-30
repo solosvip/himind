@@ -1,6 +1,6 @@
 // 树：全景、左栏、一层的页、一段一段的主题（后台那边是 KnowledgeTreeMessages.swift）。
-import { level, marks, ref } from './parts';
-import { count, flag, lazy, list, maybe, oneOf, record, text, time, type Read, type Reader } from './reader';
+import { level, marks, ref, shortRef } from './parts';
+import { count, flag, lazy, list, maybe, oneOf, record, text, time, withDefault, type Read, type Reader } from './reader';
 
 /** 主干、分支、下级分支里的一处。topics、items、updatedAt 是它底下全部加起来的 */
 export const node = record({
@@ -66,10 +66,14 @@ export const topicRow = record({
   id: text,
   name: text,
   line: maybe(text),
+  /** 归在它下面的几页，在一层的页上不另占一行 */
+  below: withDefault(list(shortRef), []),
   items: count,
   written: flag,
   starred: flag,
   marks,
+  /** 说不准的几句 */
+  doubts: withDefault(count, 0),
   facets: list(record({ name: text, updatedAt: time })),
   updatedAt: time,
 });

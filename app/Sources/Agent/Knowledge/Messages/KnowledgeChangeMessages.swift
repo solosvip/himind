@@ -12,10 +12,13 @@ extension Knowledge {
             case star
             /// 选题写没写过：id、state；写了的可以带发出去的网址 url，不带就是没有
             case status
-            /// 挪：ids 是几个主题、分支、下级分支、几句说法、几面；to 是挪到哪。说法放在几页上的，page 写从哪一页（主题）挪走
+            /// 挪：ids 是几个主题、分支、下级分支、几句说法、几面；to 是挪到哪，主题也能放到树上另一个主题下面。
+            /// 说法放在几页上的，page 写从哪一页（主题）挪走
             case move
             /// 几个主题并成一个：ids 并进 into
             case merge
+            /// 几个主题（ids）不是同一样，以后不再提
+            case apart
             /// 把几面（ids）分出去成一个新主题：name、to
             case divide
             /// 新建：kind 是 trunk、branch、topic、paragraph、direction

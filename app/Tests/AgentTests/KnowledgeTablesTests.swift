@@ -69,7 +69,11 @@ import Testing
         func json(_ value: some Encodable) throws -> String { String(decoding: try encoder.encode(value), as: UTF8.self) }
         func ids(_ sql: String) throws -> [String] { try store.database.rows(sql).compactMap { $0[0].text } }
         let zone = try #require(TimeZone(identifier: "Asia/Shanghai"))
-        var pages = ["树": try json(store.tree(zone, now: TestAgent.now)), "待归类": try json(store.waiting(offset: 0, limit: 200)),
+        // 录的时候还没有「没上树的一摞」「可能是同一样」：空着才去掉
+        func waiting() throws -> String {
+            try json(store.waiting(offset: 0, limit: 200)).replacing(",\"stacks\":[]", with: "").replacing(",\"twins\":[]", with: "")
+        }
+        var pages = ["树": try json(store.tree(zone, now: TestAgent.now)), "待归类": try waiting(),
                      "最近更新": try json(store.recent(offset: 0, limit: 500)), "等着写": try store.unwritten(limit: 200).joined(separator: " ")]
         for id in try ids("SELECT id FROM kb_nodes WHERE kind = 'topic' AND gone_at IS NULL ORDER BY id") {
             pages["主题 " + id] = try json(store.topic(id))

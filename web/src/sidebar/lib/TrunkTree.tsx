@@ -1,4 +1,5 @@
 // 侧栏「主干」那一组：一层层展开。点三角展开、收起，点名字走进那一层，右键能改名；键盘上下挪，右展开、左收起。
+// 待归类里的一页能拖到每一行上（放到它下面）；停在收着的一行上，过一会儿它自己展开。
 import { useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { TreeNode } from '../../bridge';
 import { kbPage, navGo } from '../../nav';
@@ -19,12 +20,20 @@ interface TrunkTreeProps {
   onMenu(node: TreeNode, event: MouseEvent<HTMLElement>): void;
 }
 
+/** 拖着一页在收着的一行上停多久它才展开 */
+const STAY_MS = 260;
+const dragging = () => document.documentElement.dataset.dragging !== undefined;
+
 /** 看得见的行，从上到下 */
 const shownRows = (tree: HTMLElement) =>
   [...tree.querySelectorAll<HTMLButtonElement>('[role=treeitem]')].filter((row) => !row.closest('[inert]'));
 
 export function TrunkTree({ trunks, here, folds, onMenu }: TrunkTreeProps) {
   const tree = useRef<HTMLDivElement>(null);
+  const stay = useRef(0);
+  const linger = (id: string) => {
+    if (dragging()) stay.current = window.setTimeout(() => dragging() && folds.toggle(id, true), STAY_MS);
+  };
   const go = (id: string) => navGo(kbPage(['node', id]), { root: true });
   const move = (event: KeyboardEvent, node: TreeNode) => {
     const rows = shownRows(tree.current!);
@@ -50,7 +59,15 @@ export function TrunkTree({ trunks, here, folds, onMenu }: TrunkTreeProps) {
       const open = more && folds.has(node.id);
       return (
         <div key={node.id}>
-          <div className="sb-cat sb-lv" style={{ '--lv': level - 1 } as CSSProperties} onContextMenu={(event) => onMenu(node, event)}>
+          <div
+            className="sb-cat sb-lv"
+            style={{ '--lv': level - 1 } as CSSProperties}
+            data-drop={`node:${node.id}`}
+            data-drop-name={node.name}
+            onPointerEnter={() => more && !open && linger(node.id)}
+            onPointerLeave={() => clearTimeout(stay.current)}
+            onContextMenu={(event) => onMenu(node, event)}
+          >
             <NavRow
               lead={null}
               label={node.name}

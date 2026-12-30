@@ -15,6 +15,8 @@ const TOP = 112;
 const FOOT = 116;
 const GAP = 26;
 const ROW = { low: 58, high: 76 };
+/** 下面还归着别的主题的那一行，多一行小名字，高一截 */
+const BELOW = 20;
 const MOST_LEAVES = 7;
 /** 左边竖写的名字占到哪（宽窗口、窄窗口）；下面那束线和组名都从它右边起 */
 const NAME_CLEAR = { wide: 100, narrow: 48 };
@@ -49,7 +51,7 @@ export type LimbRow = Says & {
 
 export interface LimbName {
   node: KnowledgeNode;
-  /** 底下几个主题 */
+  /** 底下几个主题，归在别的主题下面的也算（和左栏那个数一样） */
   count: number;
   left: number;
   /** 坐在自己那股线上面 */
@@ -90,12 +92,14 @@ function groupsOf(page: KnowledgeBranch) {
       const rows: Draft[] = shown.map((topic) => ({ topic, more: null, items: topic.items, updatedAt: topic.updatedAt, group: group.node }));
       const rest = group.topics - shown.length;
       if (!own && rest > 0) {
-        const listed = shown.reduce((sum, topic) => sum + topic.items, 0);
+        const listed = shown.reduce((sum, topic) => sum + topic.items, 0), beneath = shown.reduce((sum, topic) => sum + topic.below.length, 0);
+        // 归在列出来的几个下面的，收藏也在这一处的总数里：照个数分，不全算到没列出来的头上
+        const items = Math.max(rest, Math.round(((group.node.items - listed) * rest) / (rest + beneath)));
         // 没列出来的都不比列出来的最后一个新
         const updatedAt = shown[shown.length - 1]?.updatedAt ?? '';
-        rows.push({ topic: null, more: { node: group.node, count: rest }, items: Math.max(rest, group.node.items - listed), updatedAt, group: group.node });
+        rows.push({ topic: null, more: { node: group.node, count: rest }, items, updatedAt, group: group.node });
       }
-      return { node: own ? null : group.node, count: group.topics, rows };
+      return { node: own ? null : group.node, count: group.node.topics, rows };
     })
     .filter((group) => group.rows.length);
 }
@@ -142,10 +146,12 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
 
   const groups = groupsOf(page);
   const count = groups.reduce((sum, group) => sum + group.rows.length, 0);
-  const gaps = GAP * Math.max(0, groups.length - 1);
-  const rowHeight = clamp((h - TOP - FOOT - gaps) / Math.max(1, count), ROW.low, ROW.high);
-  const height = Math.max(h, TOP + rowHeight * count + gaps + FOOT);
-  let y = TOP + rowHeight / 2 + Math.max(0, h - FOOT - TOP - rowHeight * count - gaps) * 0.18;
+  // 题目、一句话、小名字三样都有的才加高；窄了一行只留题目
+  const more = ({ topic }: Draft) => (width > NARROW && topic?.line && topic.below.length ? BELOW : 0);
+  const room = GAP * Math.max(0, groups.length - 1) + groups.reduce((sum, group) => sum + group.rows.reduce((some, row) => some + more(row), 0), 0);
+  const rowHeight = clamp((h - TOP - FOOT - room) / Math.max(1, count), ROW.low, ROW.high);
+  const height = Math.max(h, TOP + rowHeight * count + room + FOOT);
+  let y = TOP + rowHeight / 2 + Math.max(0, h - FOOT - TOP - rowHeight * count - room) * 0.18;
 
   const up = [...page.path].reverse().map((ref) => ref.id);
   const total = groups.reduce((sum, group) => sum + group.rows.reduce((some, row) => some + row.items, 0), 0);
@@ -154,8 +160,8 @@ export function layLimb(page: KnowledgeBranch, box: Size, measure: Measure, sinc
 
   const placed = groups.map((group) => {
     const rows = group.rows.map((draft) => {
-      const at = y;
-      y += rowHeight;
+      const at = y + more(draft) / 2;
+      y += rowHeight + more(draft);
       const key = draft.topic ? draft.topic.id : `more:${draft.group.id}`;
       const here = draft.group.id === page.node.id ? [page.node.id, ...up] : [draft.group.id, page.node.id, ...up];
       const kin = draft.topic ? [draft.topic.id, ...here] : here;

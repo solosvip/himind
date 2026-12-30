@@ -1,6 +1,6 @@
 // 一个主题的一页（后台那边是 KnowledgeTopicMessages.swift）。
 import { directionRef, use } from './entry';
-import { hand, item, kind, mark, marks, origin, quote, ref } from './parts';
+import { hand, item, kind, mark, marks, origin, quote, ref, shortRef } from './parts';
 import { count, flag, list, maybe, oneOf, record, text, texts, time, withDefault, type Read } from './reader';
 
 /** line 是收着时写的那一句：这一节讲了什么 */
@@ -157,7 +157,7 @@ export const topic = record({
   path: list(ref),
   /** 归在哪几页下面，从上往下；自己下面又有哪几页 */
   above: withDefault(list(ref), []),
-  below: withDefault(list(ref), []),
+  below: withDefault(list(shortRef), []),
   /** 别的叫法 */
   aliases: withDefault(list(text), []),
   facets: list(facet),

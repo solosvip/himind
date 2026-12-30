@@ -128,6 +128,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 /* 末尾那个词连着标点和记号；一个数连着它的单位 */
 .tp-nb, .tp-amount { white-space: nowrap; }
 .tp-nb .tp-say[data-on] { border-radius: 0 var(--kb-s5) var(--kb-s5) 0; }
+.tp-nb[data-whole] .tp-say[data-on] { border-radius: var(--kb-s5); }
 .tp-mkb { position: relative; display: inline-block; vertical-align: -1px; margin: 0 var(--sp-6) 0 var(--kb-leaf-gap); border-radius: var(--r-xs); }
 .tp-nb[data-seat] .tp-mkb, .tp-mkb + .tp-mkb { margin-left: calc(-1 * var(--kb-s5)); }
 .tp-mkb::after { content: ""; position: absolute; inset: calc(-1 * var(--kb-s7)) calc(-1 * var(--kb-s5)); }

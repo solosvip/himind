@@ -2,12 +2,6 @@ import Foundation
 
 /// 一页挂在哪：主干、分支下面，也能挂在别的页下面（一个人、一样东西归在它那一类下）。没有上一层的，是还没上树。
 extension KnowledgeTurn {
-    /// 一页上有几条还算数的，才上树
-    static let grown = 3
-
-    /// 还没上树、想归在这一页下面的
-    static let wanting = "SELECT id FROM kb_nodes WHERE wants = ? AND kind = 'topic' AND parent IS NULL AND gone_at IS NULL ORDER BY position, id"
-
     /// 换个上一层，排在最后
     func hang(_ page: String, under above: String?) throws {
         guard try row(.nodes, page)?["parent"]?.text != above else { return }
@@ -31,53 +25,83 @@ extension KnowledgeTurn {
         return false
     }
 
+    // MARK: - 同一样东西的两页
+
+    /// 并进来的那一页原来叫什么，也记成一个叫法：照旧名字搜得到
+    func call(_ page: String, _ name: String) throws {
+        let key = PageNames.key(name)
+        guard try !key.isEmpty && key != PageNames.key(self.name(of: page)),
+              try database.rows("SELECT 1 FROM kb_aliases WHERE topic = ? AND key = ?", [.text(page), .text(key)]).isEmpty else { return }
+        try insert(.aliases, ["id": .text(KnowledgeID.new(.alias)), "topic": .text(page), "name": .text(name), "key": .text(key), "item": .null,
+                              "said": .integer(1)])
+    }
+
+    /// mine 里的一样：用户说过和哪几页不是同一样（几个号，空格隔开）
+    static let apart = "apart"
+
+    func areApart(_ a: String, _ b: String) throws -> Bool {
+        func said(_ one: String, _ other: String) throws -> Bool {
+            try Self.apart(row(.nodes, one)).contains { try home(of: $0)?.id == other }
+        }
+        return try said(a, b) || said(b, a)
+    }
+
+    static func apart(_ row: Row?) -> [String] { KnowledgeTable.mine(row?["mine"]?.text)[apart]?.split(separator: " ").map(String.init) ?? [] }
+
     // MARK: - 上树
 
-    /// 这几页，和想归在它们下面的几页，够得上的都上树。只有一两条的先不上：名字、说法照样搜得到，树上不多一片叶子
-    func climb(_ pages: [String]) throws {
-        var names: [String: String]?
-        for page in pages {
-            _ = try rise(page, &names)
-            for found in try database.rows(Self.wanting, [.text(page)]) {
-                if let below = found[0].text { _ = try rise(below, &names) }
+    /// 没上树、够得上的几页都上树；上去了一页，等着它的也跟上来。只有一两条的先不上：名字、说法照样搜得到，树上不多一片叶子
+    func climb() throws {
+        var rose = true
+        while rose {
+            rose = false
+            let heaps = try KnowledgeLoose(database).heaps(), names = try limbs(for: heaps)
+            for heap in heaps {
+                let above: String? = switch heap.aim {
+                case .tree(let id)?: id
+                case .words(let words)?: names[PageNames.key(words)]
+                case .page?, nil: nil
+                }
+                guard let above, above != heap.top, try !isInside(above, of: heap.top) else { continue }
+                // 用户放过的，AI 不挪
+                guard try hand == .user || KnowledgeTable.mine(row(.nodes, heap.top)?["mine"]?.text)[Self.place] == nil else { continue }
+                try hang(heap.top, under: above)
+                if hand == .user { try did(heap.top, .move, "移动到「\(place(of: heap.top).joined(separator: " › "))」") }
+                rose = true
             }
         }
     }
 
-    /// 回在不在树上了。asked：有够得上的一页要归在它下面，它自己没几条也上；came 是从哪几页找过来的
-    private func rise(_ asked: String, _ names: inout [String: String]?, needed: Bool = false, came: Set<String> = []) throws -> Bool {
-        guard let page = try home(of: asked), !came.contains(page.id), came.count < 6 else { return false }
-        guard page.kind == .topic else { return true }
-        let came = came.union([page.id])
-        if let above = page.row["parent"]?.text { return try rise(above, &names, needed: true, came: came) }
-        guard let wants = page.row["wants"]?.text, try needed || count(on: page.id) >= Self.grown else { return false }
-        let above: String?
-        if try row(.nodes, wants) != nil { above = try home(of: wants)?.id } else {
-            if names == nil { names = try limbs() }
-            above = names?[PageNames.key(wants)]
+    /// 想放的地方只有几个字的，树上哪一处叫这个名字；重名的取上面那一层的。
+    /// 名字对不上的，看以前想放在那儿的几页去了哪：主干改过名、用户把整摞放到了别处，以后的也跟过去
+    private func limbs(for heaps: [KnowledgeLoose.Heap]) throws -> [String: String] {
+        let wanted = Set(heaps.compactMap { heap in if case .words(let words)? = heap.aim { PageNames.key(words) } else { nil } })
+        guard !wanted.isEmpty else { return [:] }
+        // 几万个名字一个个换写法太慢：长短都不一样的不用比
+        let lengths = Set(wanted.map(\.count))
+        var found: [String: String] = [:]
+        for row in try database.rows(Self.named) + database.rows(Self.followed) {
+            guard let name = row[1].text, lengths.contains(name.count(where: { !$0.isWhitespace })) else { continue }
+            let key = PageNames.key(name)
+            if wanted.contains(key), found[key] == nil { found[key] = row[0].text }
         }
-        guard let above, above != page.id, try rise(above, &names, needed: true, came: came) else { return false }
-        try hang(page.id, under: above)
-        return true
+        return found
     }
 
-    /// 这一页上还算数的几条
-    private func count(on page: String) throws -> Int {
-        Int(try database.rows("""
-            SELECT COUNT(*) FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim
-            WHERE f.parent = ? AND f.gone_at IS NULL AND \(KnowledgeStore.live)
-            """, [.text(page)])[0][0].integer ?? 0)
-    }
+    static let named = """
+        SELECT id, COALESCE(json_extract(mine, '$.name'), name) FROM kb_nodes
+        WHERE gone_at IS NULL AND (kind IN ('trunk', 'branch', 'twig') OR (kind = 'topic' AND parent IS NOT NULL))
+        ORDER BY CASE kind WHEN 'trunk' THEN 0 WHEN 'branch' THEN 1 WHEN 'twig' THEN 2 ELSE 3 END, position, id
+        """
 
-    /// 树上的主干、分支、下级分支，和已经上了树的主题，各叫什么；重名的取上面那一层的
-    private func limbs() throws -> [String: String] {
-        try database.rows("""
-            SELECT id, COALESCE(json_extract(mine, '$.name'), name) FROM kb_nodes
-            WHERE gone_at IS NULL AND (kind IN ('trunk', 'branch', 'twig') OR (kind = 'topic' AND parent IS NOT NULL))
-            ORDER BY CASE kind WHEN 'trunk' THEN 0 WHEN 'branch' THEN 1 WHEN 'twig' THEN 2 ELSE 3 END, position, id
-            """).reduce(into: [:]) { found, row in
-            let key = PageNames.key(row[1].text ?? "")
-            if found[key] == nil { found[key] = row[0].text }
-        }
-    }
+    /// 自己上了树的，和用户整摞放过去的（leads）；他单独挪走的一页不算
+    static let followed = """
+        SELECT n.parent, n.wants FROM kb_nodes n JOIN kb_nodes u ON u.id = n.parent AND u.gone_at IS NULL
+        WHERE n.wants IS NOT NULL AND n.kind = 'topic' AND n.gone_at IS NULL
+          AND (json_extract(n.mine, '$.leads') IS NOT NULL OR (json_extract(n.mine, '$.place') IS NULL AND u.kind != 'topic'))
+        ORDER BY json_extract(n.mine, '$.leads') IS NULL, n.created_at DESC, n.id
+        """
+
+    /// mine 里的一样：和它想放在一处的几页都放在这儿了，以后的也跟过来
+    static let leads = "leads"
 }

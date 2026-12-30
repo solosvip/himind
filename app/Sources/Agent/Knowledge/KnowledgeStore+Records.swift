@@ -15,10 +15,11 @@ extension KnowledgeStore {
         let files = try directions.list(), ids = cells.compactMap { $0["id"] }
         let said = Dictionary(grouping: try said(cells: ids, files)) { $0.said.waiting ?? "" }
         let entries = try titles(said.values.flatMap { $0.map(\.entry) }), items = try items(entries.values.map(\.item))
+        let first = offset == 0
         return .init(total: Int(total), offset: offset, trunks: trunks.map { row in
             .init(id: row["id"] ?? "", name: row["name"] ?? "", takes: row["takes"] ?? "", excludes: row["excludes"] ?? "", why: row["why"] ?? "",
                   rows: counts[row["id"] ?? ""] ?? 0, addedAt: row.date("added_at"))
-        }, rows: try cells.map { row in
+        }, stacks: try first ? stacks() : [], twins: try first ? twins() : [], rows: try cells.map { row in
             let claims = (said[row["id"] ?? ""] ?? []).compactMap { one -> Knowledge.Waiting.Sentence? in
                 guard let entry = entries[one.entry], let item = items[entry.item] else { return nil }
                 return .init(one.said, .init(entry: .init(id: one.entry, title: entry.title), item: item.key))
@@ -43,7 +44,7 @@ extension KnowledgeStore {
     }
 
     /// 树上的一处和上面几层的名字；并进别处的跟过去
-    private func place(_ asked: String) throws -> Knowledge.Place? {
+    func place(_ asked: String) throws -> Knowledge.Place? {
         guard let id = try home(asked), let spot = try shape[id] else { return nil }
         return .init(id: spot.id, name: spot.name, path: try shape.path(to: spot.id).map(\.name))
     }

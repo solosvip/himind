@@ -53,11 +53,48 @@ extension Knowledge {
             var addedAt: Date
         }
 
+        /// 等着放的一页
+        struct Page: Codable, Sendable, Equatable {
+            var id: String
+            var name: String
+            /// 一句话说完；没有的不写
+            var line: String?
+            /// 来自几条收藏
+            var items: Int
+            /// 要跟着它走的几页（归在它下面的）
+            var below: Int
+            /// 在树上的，上面几层的名字
+            var path: [String]?
+        }
+
+        /// 树上没地方放的几页，AI 想放在同一处的收成一摞：点一次，整摞放好
+        struct Stack: Codable, Sendable, Equatable {
+            /// 头一页的号
+            var id: String
+            /// AI 想放在哪：几个字。没说的没有
+            var name: String?
+            var why: String
+            /// 树上和这一摞最近的一根主干或分支；看不出来的没有
+            var near: Place?
+            var pages: [Page]
+        }
+
+        /// 可能是同一样东西的两页，等用户说是不是
+        struct Twin: Codable, Sendable, Equatable {
+            /// 两页；合的时候前一页并进后一页
+            var pages: [Page]
+            /// 凭什么这么觉得；没说的没有
+            var why: String?
+        }
+
         /// 一共几格
         var total: Int
         var offset: Int
         /// 想添的主干，全给
         var trunks: [Proposal]
+        /// 没地方放的几摞、可能是同一样的几对，全给，只在头一截里
+        var stacks: [Stack] = []
+        var twins: [Twin] = []
         var rows: [Row]
     }
 

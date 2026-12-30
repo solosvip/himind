@@ -211,5 +211,9 @@ extension CoreDatabase {
         );
         CREATE INDEX assistant_reports_by_line ON assistant_reports(line_id) WHERE line_id IS NOT NULL;
         """,
+        // 知识库第 38 张：待归类里「可能是同一样」的两页，写明凭什么（kb_nodes.maybe 那一页的理由，AI 写的一句）
+        """
+        ALTER TABLE kb_nodes ADD COLUMN maybe_why TEXT;
+        """,
     ]
 }

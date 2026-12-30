@@ -424,7 +424,7 @@ export function App({ shell }: { shell: WindowShell }) {
           left={<ListLeft nav={nav} settings={settings !== null} titleOf={titleOf} onSidebar={toggleSidebar} />}
         >
           <PaneBody {...{ shell, nav, at, settings, online, inbox, authors, source, openTab, resizing }} reach={browse.reach} width={laneWidth}
-            items={SOURCES.find((one) => collected.has(one.id))?.id ?? sourceId}>
+            onPeek={peek.hold} items={SOURCES.find((one) => collected.has(one.id))?.id ?? sourceId}>
             <ListBody
               {...{ shell, items, source, categories, browse, picking, showMenu, authors, findNote, profile, onViewing, openTab, list, inbox }}
               feed={shown.feed}

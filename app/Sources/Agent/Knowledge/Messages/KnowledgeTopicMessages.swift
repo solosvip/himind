@@ -22,7 +22,7 @@ extension Knowledge {
         var path: [Ref]
         /// 归在哪几页下面，从上往下；自己下面又有哪几页
         var above: [Ref]?
-        var below: [Ref]?
+        var below: [Below]?
         /// 别的叫法
         var aliases: [String]?
         var facets: [Facet]

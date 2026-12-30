@@ -154,6 +154,9 @@ knowledgeText.7 8.8
 knowledgeText.8 13.8
 knowledgeText.9 11.0
 knowledgeTopic 14.9
+knowledgeUnder.1 12.0
+knowledgeUnder.2 9.0
+knowledgeUnder.3 11.0
 knowledgeUpdates.1 10.1
 knowledgeUpdates.2 12.6
 knowledgeUpdates.3 9.1

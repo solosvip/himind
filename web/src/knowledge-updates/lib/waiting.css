@@ -7,7 +7,7 @@
 .kb-wt:last-child { margin-bottom: 0; }
 .kb-wt-src { display: grid; gap: var(--sp-16); margin: 0; padding: 0; list-style: none; }
 .kb-wt-src li { height: var(--kb-wt-row); overflow: hidden; }
-.kb-wt-src button {
+.kb-wt-src button:not(.row-button) {
   display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; appearance: none; font: inherit; color: var(--c-text);
   text-align: left; cursor: pointer; border-radius: var(--r-xs);
 }
@@ -17,6 +17,19 @@
   margin-left: calc(var(--sp-16) + var(--kb-s7)); font: var(--type-kb-raw); font-style: normal;
 }
 .kb-wt-src button:enabled:hover em { color: var(--c-kb-green-text); }
+
+/* 等着放的一页：名字、小字、下面一句话。整行是一颗按钮，按住能拖；指上去右边露出「放到别处」 */
+.kb-wt-loose .kb-wt-src li { position: relative; padding-right: var(--sp-16); }
+.kb-wt-page { display: flex; gap: var(--sp-8); align-items: baseline; height: var(--sp-20); }
+.kb-wt-page b { overflow: hidden; font: var(--type-kb-side); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.kb-wt-page small {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; font: var(--type-caption); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap;
+}
+.kb-wt-loose .kb-wt-src em { margin: var(--sp-4) 0 0; }
+.kb-wt-src button:enabled:hover b { color: var(--c-kb-green-text); }
+.kb-wt-loose .kb-wt-src .row-button { position: absolute; top: calc((var(--sp-20) - var(--h-tag)) / 2); right: var(--sp-12); opacity: 0; }
+.kb-wt-loose .kb-wt-src li:is(:hover, :focus-within) .row-button { opacity: 1; }
+.kb-wt-loose .kb-wt-src li:has(.row-button):is(:hover, :focus-within) .kb-wt-page { padding-right: var(--h-tag); }
 
 .kb-wt-mid { align-self: stretch; min-width: 0; }
 .kb-wt-mid > svg { display: block; overflow: visible; }
@@ -59,5 +72,10 @@
   .kb-wt { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-16); }
   .kb-wt-mid { display: none; }
   .kb-wt-to { margin-top: 0; }
-  .kb-wt .kb-wt-acts .button { opacity: 1; }
+  .kb-wt .kb-wt-acts .button, .kb-wt-loose .kb-wt-src .row-button { opacity: 1; }
+  .kb-wt-src li { height: auto; }
+  /* 小文件夹的右边和下面几行的日期对齐：小号的文件夹画出来 15 宽，按钮往外让出两边多的 */
+  .kb-wt-loose .kb-wt-src li { padding-right: 0; overflow: visible; }
+  .kb-wt-loose .kb-wt-src .row-button { right: calc((var(--icon-lg) - var(--h-tag)) / 2); }
+  .kb-wt-loose .kb-wt-src li:has(.row-button) .kb-wt-page { padding-right: var(--h-tag); }
 }

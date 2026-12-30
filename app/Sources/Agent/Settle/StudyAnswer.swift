@@ -10,8 +10,9 @@ struct StudyAnswer: Sendable, Equatable {
         var what = ""
         /// 归在哪下面：库里或这次的编号，或者几个字
         var under = ""
-        /// 可能就是哪一样
+        /// 可能就是哪一样、凭什么这么觉得
         var maybe = ""
+        var why = ""
     }
 
     struct More: Sendable, Equatable {
@@ -91,7 +92,7 @@ struct StudyAnswer: Sendable, Equatable {
         }
         things = rows("东西").map {
             .init(id: text($0["id"]), name: text($0["名"]), aliases: texts($0["别名"]), what: text($0["是什么"]), under: text($0["归在哪下面"]),
-                  maybe: text($0["可能就是"]))
+                  maybe: text($0["可能就是"]), why: text($0["凭什么"]))
         }
         aliases = rows("补别名").map { .init(id: text($0["id"]), aliases: texts($0["别名"])) }.filter { !$0.id.isEmpty && !$0.aliases.isEmpty }
         joins = rows("合并").map { .init(keep: text($0["留"]), gone: text($0["并进来"]), why: text($0["凭什么"])) }.filter { !$0.keep.isEmpty && !$0.gone.isEmpty }

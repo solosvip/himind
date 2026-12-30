@@ -37,6 +37,15 @@ final class KnowledgeEditing {
 
     /// 回新建的那个的号
     func run(_ change: Change) throws -> String? {
+        let made = try act(change)
+        // 树上多了一处、改了名、挪了地方：没地方放的几页，这下放得下的自己上去
+        if Self.reshaping.contains(change.op) || (change.op == .edit && change.field == "name") { try turn.climb() }
+        return made
+    }
+
+    private static let reshaping: Set<Change.Action> = [.create, .accept, .move, .merge, .divide, .remove]
+
+    private func act(_ change: Change) throws -> String? {
         switch change.op {
         case .edit: try edit(change)
         case .reset: try reset(change)
@@ -44,6 +53,7 @@ final class KnowledgeEditing {
         case .status: try status(change)
         case .move: try move(change)
         case .merge: try merge(change)
+        case .apart: try apart(change)
         case .divide: return try divide(change)
         case .create: return try create(change)
         case .order: try order(change)

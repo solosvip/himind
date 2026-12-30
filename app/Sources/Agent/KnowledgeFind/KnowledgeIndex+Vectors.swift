@@ -64,18 +64,7 @@ extension KnowledgeIndex {
     /// 主题那一句空着时，第二段是头一个方面，不算；刚改过、只算好一段的先拿那一段比
     func likeness(of topic: String, facets: [String], to entries: [String], dimensions: Int) throws -> [String: Float] {
         try healing([:]) {
-            guard !entries.isEmpty, let thing = try number(of: Key(kind: .topic, id: topic)) else { return [:] }
-            var gist = [Float](repeating: 0, count: dimensions)
-            for row in try database.rows("SELECT seq, text, vector FROM pieces WHERE thing = ? AND seq < 2 AND paragraph = 0 AND vector IS NOT NULL",
-                                         [.integer(thing)]) {
-                guard let text = row[1].text, let data = row[2].blob, row[0].integer == 0 || !facets.contains(text) else { continue }
-                let vector = SemanticIndex.decode(data)
-                guard vector.count == dimensions else { continue }
-                for index in gist.indices { gist[index] += vector[index] }
-            }
-            let length = gist.reduce(0) { $0 + $1 * $1 }.squareRoot()
-            guard length > 0 else { return [:] }
-            for index in gist.indices { gist[index] /= length }
+            guard !entries.isEmpty, let gist = try gist(of: topic, facets: facets, dimensions: dimensions) else { return [:] }
             var found: [String: Float] = [:]
             for chunk in KnowledgeStore.chunks(entries) {
                 try database.each(Self.entryHeads(chunk.count), chunk.map(SQLite.Value.text)) { row in
@@ -86,6 +75,25 @@ extension KnowledgeIndex {
                 }
             }
             return found
+        }
+    }
+
+    /// 一个主题讲的是什么，合成一段：名称和那一句话。facets 是它的几个方面叫什么（那一句空着时，第二段是头一个方面，不算）
+    func gist(of topic: String, facets: [String], dimensions: Int) throws -> [Float]? {
+        try healing(nil) {
+            guard let thing = try number(of: Key(kind: .topic, id: topic)) else { return nil }
+            var gist = [Float](repeating: 0, count: dimensions)
+            for row in try database.rows("SELECT seq, text, vector FROM pieces WHERE thing = ? AND seq < 2 AND paragraph = 0 AND vector IS NOT NULL",
+                                         [.integer(thing)]) {
+                guard let text = row[1].text, let data = row[2].blob, row[0].integer == 0 || !facets.contains(text) else { continue }
+                let vector = SemanticIndex.decode(data)
+                guard vector.count == dimensions else { continue }
+                for index in gist.indices { gist[index] += vector[index] }
+            }
+            let length = gist.reduce(0) { $0 + $1 * $1 }.squareRoot()
+            guard length > 0 else { return nil }
+            for index in gist.indices { gist[index] /= length }
+            return gist
         }
     }
 

@@ -45,13 +45,13 @@ extension KnowledgeStore {
             (a.element.facet.flatMap { order[$0] } ?? .max, a.offset) < (b.element.facet.flatMap { order[$0] } ?? .max, b.offset)
         }.map(\.element)
         let claims = try claims(rows, on: id, told(paragraphs, besides: sections(of: id))), past = try past(rows)
+        let aliases = try self.rows(.aliases, "WHERE topic = ? AND gone_at IS NULL ORDER BY rowid", [.text(id)]).compactMap { $0["name"] }
         let items = try items(spot.items), above = try shape.path(to: id).map { (kind: $0.kind, ref: Knowledge.Ref(id: $0.id, name: $0.name)) }
         func some<One>(_ all: [One]) -> [One]? { all.isEmpty ? nil : all }
         return .init(.init(id: id, name: line.name, line: line.line, items: line.items, written: line.written, starred: line.starred, marks: line.marks,
             updatedAt: line.updatedAt),
                      .init(path: above.filter { $0.kind != .topic }.map(\.ref), above: some(above.filter { $0.kind == .topic }.map(\.ref)),
-                           below: some(try shape.children(of: id).filter { $0.kind == .topic }.map { .init(id: $0.id, name: $0.name) }),
-                           aliases: some(try self.rows(.aliases, "WHERE topic = ? AND gone_at IS NULL ORDER BY rowid", [.text(id)]).compactMap { $0["name"] }),
+                           below: some(try below(spot, aliases)), aliases: some(aliases),
                            facets: facets,
                            sources: items.values.sorted { ($0.savedAt, $0.key) < ($1.savedAt, $1.key) }, voices: Self.voices(claims, items),
                            verdicts: try verdicts(claims), claims: claims, past: some(past), timeline: some(KnowledgeTimeline(rows).moments),
@@ -150,9 +150,17 @@ extension KnowledgeStore {
 
     // MARK: - 列表里的一行
 
+    /// 直接归在一页下面的几页
+    private func below(_ spot: KnowledgeShape.Spot, _ aliases: [String]) throws -> [Knowledge.Below] {
+        let pages = try shape.children(of: spot.id).filter { $0.kind == .topic }
+        let shorts = KnowledgeWording.shorts(pages.map { ($0.id, $0.name) }, under: [spot.name] + aliases)
+        return pages.map { .init(id: $0.id, name: $0.name, short: shorts[$0.id]) }
+    }
+
     func topicRows(_ spots: [KnowledgeShape.Spot]) throws -> [Knowledge.TopicRow] {
         let ids = spots.map(\.id), facets = try facets(of: ids, sections: false)
         var marks: [String: Knowledge.TopicRow.Marks] = [:], lines: [String: (line: String?, starred: Bool)] = [:]
+        var doubts: [String: Int] = [:], aliases: [String: [String]] = [:]
         for chunk in Self.chunks(ids) {
             let asked = chunk.map(SQLite.Value.text), many = Self.marks(chunk.count)
             // 自动读新开的页，开头那句写在 what 里
@@ -160,13 +168,17 @@ extension KnowledgeStore {
                 let line = KnowledgeTable.mine(row[2].text)["line"] ?? row[1].text
                 if let id = row[0].text { lines[id] = (line?.isEmpty == true ? nil : line, row[3].integer == 1) }
             }
+            for row in try database.rows("SELECT topic, name FROM kb_aliases WHERE gone_at IS NULL AND topic IN (\(many)) ORDER BY rowid", asked) {
+                if let id = row[0].text, let name = row[1].text { aliases[id, default: []].append(name) }
+            }
             for row in try database.rows("""
-                SELECT f.parent, COALESCE(json_extract(c.mine, '$.mark'), c.mark), COUNT(*)
+                SELECT f.parent, COALESCE(json_extract(c.mine, '$.mark'), c.mark), COUNT(*), SUM(c.state = 'unsure')
                 FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
                 WHERE f.parent IN (\(many)) AND f.gone_at IS NULL AND c.state IN ('current', 'unsure') GROUP BY 1, 2
                 """, asked) {
                 guard let id = row[0].text, let mark = row[1].text.flatMap(Knowledge.Mark.init(rawValue:)) else { continue }
                 let count = Int(row[2].integer ?? 0)
+                doubts[id, default: 0] += Int(row[3].integer ?? 0)
                 switch mark {
                 case .confirmed: marks[id, default: .init()].confirmed = count
                 case .single: marks[id, default: .init()].single = count
@@ -176,9 +188,10 @@ extension KnowledgeStore {
                 }
             }
         }
-        return spots.map { spot in
-            .init(id: spot.id, name: spot.name, line: lines[spot.id]?.line, items: spot.items.count, written: spot.written,
-                  starred: lines[spot.id]?.starred ?? false, marks: marks[spot.id] ?? .init(),
+        return try spots.map { spot in
+            let below = try below(spot, aliases[spot.id] ?? []), unsure = doubts[spot.id] ?? 0
+            return .init(id: spot.id, name: spot.name, line: lines[spot.id]?.line, below: below.isEmpty ? nil : below, items: spot.items.count,
+                  written: spot.written, starred: lines[spot.id]?.starred ?? false, marks: marks[spot.id] ?? .init(), doubts: unsure > 0 ? unsure : nil,
                   facets: (facets[spot.id] ?? []).map { .init(name: $0.name, updatedAt: $0.updatedAt) }, updatedAt: spot.updatedAt)
         }
     }

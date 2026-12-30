@@ -56,6 +56,13 @@
   display: block; overflow: hidden; font: var(--type-ui); font-style: normal; color: var(--c-text-2);
   white-space: nowrap; text-overflow: ellipsis;
 }
+/* 归在它下面的几页：一排小名字，放不下的整个不写 */
+.kt-row-below {
+  display: flex; flex-wrap: wrap; column-gap: var(--sp-12); height: 1lh; margin-top: var(--sp-4); overflow: hidden;
+  font: var(--type-caption); color: var(--c-text-2); white-space: nowrap;
+}
+.kt-row-below > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.kt-row-below span:hover { color: var(--c-kb-green-text); }
 .kt-row[data-soft] b { font-weight: 400; }
 .kt-row-count { display: flex; gap: var(--sp-12); font: var(--type-caption); color: var(--c-text-2); white-space: nowrap; }
 .kt-row-count [data-wrong] { color: var(--c-kb-red); }
@@ -65,5 +72,5 @@
 /* 窗口窄了：名字小一号，一行只留题目 */
 @container (max-width: 760px) {
   .kt-limb-name { left: var(--sp-8); font: var(--type-kb-h2); }
-  .kt-row-count, .kt-row i { display: none; }
+  .kt-row-count, .kt-row i, .kt-row-below { display: none; }
 }

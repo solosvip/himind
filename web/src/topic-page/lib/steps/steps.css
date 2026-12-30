@@ -68,6 +68,7 @@
   background: var(--fresh); padding-block: 4px; border-radius: var(--kb-s5) 0 0 var(--kb-s5); text-decoration-color: transparent; /* 样式例外：和点中的那一句一样高 */
 }
 .tp-nb .tp-say:is([data-fresh='new'], [data-fresh='clash']) { border-radius: 0 var(--kb-s5) var(--kb-s5) 0; }
+.tp-nb[data-whole] .tp-say:is([data-fresh='new'], [data-fresh='clash']) { border-radius: var(--kb-s5); }
 [data-fresh='new'] { --fresh: var(--c-kb-mark); }
 [data-fresh='clash'] { --fresh: color-mix(in srgb, var(--c-kb-red) 9%, transparent); }
 .tp-held:is([data-fresh='new'], [data-fresh='clash']), .tp-mkb[data-claim]:is([data-fresh='new'], [data-fresh='clash']) {

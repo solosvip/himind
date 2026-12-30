@@ -7,6 +7,10 @@ import { count, list, maybe, number, oneOf, record, text, time, type Read } from
 export const ref = record({ id: text, name: text });
 export type Ref = Read<typeof ref>;
 
+/** 挨着另一页列的一处：short 是去掉了和那一页重的字以后的名字，没有重的没有 */
+export const shortRef = record({ id: text, name: text, short: maybe(text) });
+export type ShortRef = Read<typeof shortRef>;
+
 /** 一处和它在树上的位置（上面几层的名字） */
 const placed = { id: text, name: text, path: list(text) };
 export const place = record(placed);

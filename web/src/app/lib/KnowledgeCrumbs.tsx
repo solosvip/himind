@@ -1,35 +1,14 @@
-// 知识库往下走了几层时，工具栏的标题写成一条路：知识树 › 主干 › 分支，前面几段点一下回到那一层。
-import { Fragment } from 'react';
+// 知识库往下走了几层时，工具栏的标题写成一条路：知识树 › 主干 › 分支，前面几段点一下回到那一层（样子和放不下怎么收在 CrumbPath.tsx）。
 import type { Ref, WindowShell } from '../../bridge';
-import { Icon } from '../../icons';
 import { useBranch, useEntry, useTopicIf } from '../../knowledge';
 import { kbPage, navGo, ORIGINAL, topicAt } from '../../nav';
-import './knowledgeCrumbs.css';
+import { CrumbPath } from './CrumbPath';
 
 /** 上面几层点得回去：above 是主干、分支，pages 是它归在下面的那几页；here 是现在这一页的名字，数据没到时不写 */
 function Trail({ above, pages = [], here }: { above: readonly Ref[]; pages?: readonly Ref[]; here: string | undefined }) {
-  const steps = [...above.map((one) => ({ ...one, kind: 'node' })), ...pages.map((one) => ({ ...one, kind: 'topic' }))];
-  return (
-    <span className="tb-crumb">
-      <button type="button" className="part-focus" onClick={() => navGo(kbPage(), { root: true })}>
-        知识树
-      </button>
-      {steps.map((step) => (
-        <Fragment key={step.id}>
-          <Icon name="chevronR" size="sm" />
-          <button type="button" className="part-focus" onClick={() => navGo(kbPage([step.kind, step.id]))}>
-            {step.name}
-          </button>
-        </Fragment>
-      ))}
-      {here !== undefined && (
-        <>
-          <Icon name="chevronR" size="sm" />
-          <span aria-current="page">{here}</span>
-        </>
-      )}
-    </span>
-  );
+  const go = (kind: string) => ({ id, name }: Ref) => ({ id, name, onGo: () => navGo(kbPage([kind, id])) });
+  const tree = { id: 'tree', name: '知识树', onGo: () => navGo(kbPage(), { root: true }) };
+  return <CrumbPath steps={[tree, ...above.map(go('node')), ...pages.map(go('topic')), ...(here === undefined ? [] : [{ id: 'here', name: here }])]} />;
 }
 
 function BranchCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
@@ -50,19 +29,9 @@ function EntryCrumbs({ shell, id }: { shell: WindowShell; id: string }) {
   const { entry } = useEntry(shell, id);
   const page = entry?.phase === 'ready' ? entry.value : null;
   if (page?.direction.onTree) return <Trail above={[]} here={page.title} />;
-  return (
-    <span className="tb-crumb">
-      {page && (
-        <>
-          <button type="button" className="part-focus" onClick={() => navGo(kbPage(['list', page.direction.id]), { root: true })}>
-            {page.direction.name}
-          </button>
-          <Icon name="chevronR" size="sm" />
-          <span aria-current="page">{page.title}</span>
-        </>
-      )}
-    </span>
-  );
+  if (!page) return null;
+  const { id: list, name } = page.direction;
+  return <CrumbPath steps={[{ id: list, name, onGo: () => navGo(kbPage(['list', list]), { root: true }) }, { id: 'here', name: page.title }]} />;
 }
 
 /** 走进去的那几页才写成一条路：主干、分支、主题、一条收藏的原文、条目 */

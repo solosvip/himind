@@ -7,10 +7,10 @@ import './timeLine.css';
 
 export const Aka = ({ aliases }: Pick<Topic, 'aliases'>) => (aliases.length ? <p className="tp-aka">{`又叫 ${aliases.join('、')}`}</p> : null);
 
-/** 几页的名字挨着列，点了去那一页 */
-export const PageLinks = ({ pages, onOpen }: { pages: readonly Ref[]; onOpen(id: string): void }) => pages.map((one) => (
+/** 几页的名字挨着列，点了去那一页；归在这一页下面的写去掉重字的短名 */
+export const PageLinks = ({ pages, onOpen }: { pages: readonly (Ref & { short?: string | null })[]; onOpen(id: string): void }) => pages.map((one) => (
   <button key={one.id} type="button" className="part-focus" onClick={() => onOpen(one.id)}>
-    {one.name}
+    {one.short ?? one.name}
   </button>
 ));
 
