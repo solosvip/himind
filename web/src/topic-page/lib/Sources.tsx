@@ -7,6 +7,7 @@ import { keepFoot } from './fold/folding';
 import { Grow } from './fold/Grow';
 import { useOpened } from './fold/useOpened';
 import { From } from './From';
+import { sourceNames } from './sourceNames';
 import { ROLE_WORDS, type Checked, type Site, type Sites } from './sites';
 
 /** 查证翻过的几处分两组；以前查的没记是哪种，另放一组 */
@@ -48,6 +49,7 @@ function Group({ id, name, rows, lit, pageOf, onOpenUrl }: GroupProps) {
             <button type="button" className="tp-from part-focus" title={pageOf(site)} onClick={() => onOpenUrl(pageOf(site))}>
               <Icon name="globe" size="sm" />
               <span>{site.name}</span>
+              <Icon name="external" size="sm" />
             </button>
           </Grow>
         ))}
@@ -94,13 +96,14 @@ interface SourcesProps {
 
 export function Sources({ of, items, sites, lit, claim, now, onOpenOriginal, onOpenUrl }: SourcesProps) {
   const pageOf = (site: Site) => claim?.checked.find((one) => site.urls.includes(one.url))?.url ?? site.urls[0]!;
+  const names = sourceNames(items);
   return (
     <>
       <h4 data-group="items">{`来自 ${items.length} 条收藏`}</h4>
       <ol data-group="items">
         {items.map((item) => (
           <li key={item.key} data-src={item.key} data-on={lit.has(item.key) || undefined}>
-            <From item={item} now={now} onOpen={() => onOpenOriginal(item.key)} always />
+            <From item={item} now={now} onOpen={() => onOpenOriginal(item.key)} called={names.get(item.key)} always />
           </li>
         ))}
       </ol>

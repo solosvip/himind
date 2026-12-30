@@ -1,5 +1,6 @@
 // 时间线：事情是怎么走到今天的，最近的在最上面。左边哪天，中间一根细线一天一个点，右边发生了什么、谁说的，下面是那天起不算数了的旧句。
 // 点那一句，去正文里它在的那一行。和「按存入顺序看」是两件事：那个看这一页怎么攒出来的。
+import type { KeyboardEvent, ReactNode } from 'react';
 import type { Moment } from '../../../bridge';
 import { withDates } from '../prose';
 import { Spelled } from '../Spelled';
@@ -17,6 +18,16 @@ interface TimeLineProps {
   has(claim: string): boolean;
 }
 
+/** 一整句点得着的字。不用 button：它自成一块，句子折了行，后面的「谁说的」就跟不上最后一个字 */
+function Go({ onGo, children }: { onGo(): void; children: ReactNode }) {
+  const press = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onGo();
+  };
+  return <span role="button" tabIndex={0} className="tp-event part-focus" onClick={onGo} onKeyDown={press}>{children}</span>;
+}
+
 export function TimeLine({ moments, ages, picked, has }: TimeLineProps) {
   return (
     <ol className="tp-time">
@@ -31,7 +42,7 @@ export function TimeLine({ moments, ages, picked, has }: TimeLineProps) {
             <div>
               <p>
                 {claim ? (
-                  <button type="button" className="tp-event part-focus" onClick={() => ages.onGo(claim)}>{words}</button>
+                  <Go onGo={() => ages.onGo(claim)}>{words}</Go>
                 ) : (
                   <span className="tp-event">{words}</span>
                 )}

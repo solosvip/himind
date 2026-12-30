@@ -39,6 +39,16 @@ window.__rows = (() => {
     const off = under.filter(([say, who]) => !near(say.left, who.left));
     return off.length === 0 || off.map(([say, who, name]) => `${name} 差 ${who.left - say.left}`).join('、');
   };
+  /** 时间线上折成几行的一句，「谁说的」跟在最后一行后面；那一行真放不下的才另起一行 */
+  const trails = () => {
+    const many = all('.tp-time li').map((one) => [q('.tp-event', one), q('.tp-by', one)]).filter(([say, who]) => who && say.getClientRects().length > 1);
+    if (!many.length) return '没有折行的一句';
+    const off = many.filter(([say, who]) => {
+      const last = [...say.getClientRects()].at(-1), by = who.getClientRects()[0], room = box(say.closest('p')).right - last.right;
+      return Math.abs(last.bottom - by.bottom) > 8 && box(who).width + 12 < room;
+    });
+    return off.length === 0 || `另起了一行：${off.map(([, who]) => text(who)).join('、')}`;
+  };
   const time = () => all('.tp-time > li').map((one) => [text(q('.tp-event', one)), ...all('s', one).map(text)].join(' ← ')).join('；');
   const act = (word, root = document) => all('.tp-row-act', root).find((one) => text(one).startsWith(word));
   /** 点「改过」「已划掉几句」：开着的时候列着哪几句，收着是空的 */
@@ -94,5 +104,5 @@ window.__rows = (() => {
   };
   /** 正文各段写着的字 */
   const body = () => all('.tp-part').map((one) => one.textContent).join('⏎');
-  return { q, all, text, body, under, rows, lined, dots, time, toggle, red, proof, pick, toTime, event, box1, tucked, out, act, round, hung };
+  return { q, all, text, body, under, rows, lined, dots, time, toggle, red, proof, pick, toTime, event, box1, tucked, out, act, round, hung, trails };
 })();

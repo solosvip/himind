@@ -38,6 +38,21 @@ function manualsOf(said: Said): NonNullable<Said['checked']> {
   return Array.from({ length: many }, (_, i) => [`https://example.org/manual/${i + 1}`, '两分半到三分钟滴完', 'origin', `第 ${i + 1} 份说明书`]);
 }
 
+/** 页面地址带 ?kbwrong=4：另外还有这么多句查下来有误的 */
+const wrongAsked = () => Number(new URLSearchParams(globalThis.location?.search ?? '').get('kbwrong') ?? 0);
+const RUMORS = ['水越硬冲出来越香', '豆子放冰箱才新鲜', '倒水要一直画圈才均匀', '泡沫越多说明豆子越好', '滤杯越贵越不会酸', '深烘的豆子咖啡因更多'];
+const wrongs = (): Said[] => RUMORS.slice(0, wrongAsked()).map((text, i) => ({
+  id: `sk3m7qz010${i + 1}`, facet: 3, kind: '事实', text, mark: 'wrong', why: '自己对着喝过，喝不出差别', by: [[i % 4, `${text}，信我`]],
+}));
+
+/** 页面地址带 ?kbsame=1：头一条、第三条是同一个人写的，标题开头也一样；第二条是自己拖进来的文件，没写作者 */
+const sameAsked = () => new URLSearchParams(globalThis.location?.search ?? '').has('kbsame');
+const SAME = [
+  { author: '工具箱阿木', title: '手冲笔记第一部分：发酸怎么办' },
+  { source: 'file', author: '', title: '我的烘豆记录' },
+  { author: '工具箱阿木', title: '手冲笔记第一部分：滴得太快怎么办' },
+];
+
 /** 左边列谁：假外框里每个来源头一条收藏；没有的那样当作原文已删 */
 function sourcesOf(items: readonly WireItem[]) {
   const real = ['x', 'youtube', 'wechat', 'xiaohongshu'].map((source, i) => {
@@ -54,6 +69,7 @@ function sourcesOf(items: readonly WireItem[]) {
       ...(PUBLISHED[i] ? { published_at: PUBLISHED[i] } : {}),
       url: `https://example.org/sample/${i + 1}`,
       state: gone ? 'deleted' : 'here',
+      ...(sameAsked() ? SAME[i] : {}),
     };
   });
   const more = Array.from({ length: Math.max(0, itemsAsked() - real.length) }, (_, i): (typeof real)[number] => ({
@@ -194,7 +210,7 @@ const SCRIPTS: Record<string, PageScript> = { whole: WHOLE, judged: JUDGED, rows
 const scriptAsked = () => SCRIPTS[pageAsked() ?? ''] ?? SOUR;
 
 export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
-  const script = scriptAsked(), all = sourcesOf(items);
+  const asks = scriptAsked(), script = { ...asks, said: [...asks.said, ...wrongs()] }, all = sourcesOf(items);
   const alone = asked.items === 1 || itemsAsked() === 1, sources = alone ? all.slice(0, 1) : all;
   const facet = (i: number) => `f${String(i + 1).padStart(10, '0')}`;
   const common = script.said.find((said) => said.by.length > 1);

@@ -47,7 +47,9 @@ export const sourceRows = (page: HTMLElement): SourceRow[] => {
   const origin = page.getBoundingClientRect();
   const rows = [...page.querySelectorAll<HTMLElement>('.tp-src [data-src]')].map((element) => {
     const rect = element.getBoundingClientRect(), key = element.dataset.src!, site = element.dataset.site !== undefined;
-    return { key, holds: site ? key.split(' ') : [key], site, x: rect.right - origin.left, y: rect.top + rect.height / 2 - origin.top };
+    // 名字下面还有一行标题的，对着名字那一行
+    const name = (element.querySelector('.tp-from > span:not(.icon)') ?? element).getBoundingClientRect();
+    return { key, holds: site ? key.split(' ') : [key], site, x: rect.right - origin.left, y: name.top + name.height / 2 - origin.top };
   });
   // 正往回收的几行还在页上，已经算在「还有几处」里了
   const folded = new Set(rows.filter((row) => row.holds.length > 1).flatMap((row) => row.holds));

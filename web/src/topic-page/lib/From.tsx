@@ -3,6 +3,7 @@ import type { SourceItem } from '../../bridge';
 import { Icon } from '../../icons';
 import { dateText } from '../../shared';
 import { sourceById } from '../../sources';
+import type { SourceName } from './sourceNames';
 
 export const GONE = { here: null, trashed: '在废纸篓', archived: '已归档', deleted: '原文已删' } as const;
 
@@ -18,22 +19,26 @@ interface FromProps {
   always?: boolean;
   /** 日子写在别处了 */
   dated?: boolean;
+  /** 几条列在一起时怎么写才分得开（sourceNames.ts）；不给就写作者 */
+  called?: SourceName | undefined;
 }
 
-export function From({ item, now, onOpen, always = false, dated = true }: FromProps) {
+export function From({ item, now, onOpen, always = false, dated = true, called }: FromProps) {
+  const { name, title } = called ?? { name: nameOf(item) }, whole = called && item.author && item.title ? `${item.author}：${item.title}` : item.title;
   const inside = (
     <>
       <Icon name={sourceById(item.source)?.icon ?? 'doc'} size="sm" />
-      <span>{nameOf(item)}</span>
+      <span>{name}</span>
       <time>{GONE[item.state] ?? (dated && dateText(new Date(item.savedAt), now))}</time>
+      {title && <small>{title}</small>}
     </>
   );
   return onOpen && (always || reachable(item)) ? (
-    <button type="button" className="tp-from part-focus" title={item.title} data-gone={item.state !== 'here' || undefined} onClick={() => onOpen(item)}>
+    <button type="button" className="tp-from part-focus" title={whole} data-gone={item.state !== 'here' || undefined} onClick={() => onOpen(item)}>
       {inside}
     </button>
   ) : (
-    <div className="tp-from" title={item.title} data-gone={item.state !== 'here' || undefined}>
+    <div className="tp-from" title={whole} data-gone={item.state !== 'here' || undefined}>
       {inside}
     </div>
   );

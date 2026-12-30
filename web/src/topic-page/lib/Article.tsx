@@ -5,10 +5,11 @@ import type { Claim, Topic } from '../../bridge';
 import { Words } from '../../parts';
 import { dateText } from '../../shared';
 import { Chunk } from './Chunk';
-import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
+import { ClaimMarkIcon } from './ClaimMark';
 import { EditablePart } from './EditablePart';
 import { stopEditing, startEditing, useEditing } from './editing';
 import { Folded, type Folds } from './fold/Folded';
+import type { Wrongs } from './fold/useFolds';
 import { From } from './From';
 import { History } from './History';
 import { HEADS } from './outline';
@@ -24,6 +25,7 @@ import { TitleInput } from './TitleInput';
 import { Twig } from './Twig';
 import type { Run as Change } from './useChange';
 import { Uses } from './uses/Uses';
+import { Wrong } from './Wrong';
 import './verdict/verdict.css';
 
 interface ArticleProps {
@@ -45,6 +47,8 @@ interface ArticleProps {
   onTimeLine(): void;
   /** 各节收着，哪几节展开了；不收的是 null */
   folds: (Folds & { all: boolean; onAll(): void }) | null;
+  /** 有误的几句太多时收着，展开了没有 */
+  wrongs: Wrongs;
   /** 窗口窄、依据没地方放旁边时，放在点中的那一块（那一段、那张表）下面 */
   inline: ((claim: Claim) => ReactNode) | null;
   /** 左边那一栏放不下时，来源列在题目下面 */
@@ -157,30 +161,7 @@ export function Article(props: ArticleProps) {
   };
   const judged = folds ? plan.sections.filter((one) => one.use === 'verdict' || one.use === 'myths') : [];
   const twig = <Twig {...{ topic, plan, fresh, onGo }} picked={picking.picked} />;
-  const wrong = plan.wrong.length > 0 && (
-    <>
-      <ul className="tp-wrong">
-        {plan.wrong.map((claim, i) => (
-          <li key={claim.id}>
-            <button
-              type="button"
-              className="part-focus"
-              aria-pressed={picking.picked === claim.id}
-              aria-label={`${MARK_WORDS.wrong}：${claim.text}，${claim.why}`}
-              onClick={() => onPick({ claim: claim.id, spot: `wrong.${i}` })}
-            >
-              {/* 绿底和牵线只跟着字 */}
-              <s data-claim={claim.id} data-spot={`wrong.${i}`} data-fresh={lookOf([claim.id], fresh)}>
-                <Spelled text={claim.text} />
-              </s>
-              <span><Spelled text={claim.why} /></span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {panel('wrong')}
-    </>
-  );
+  const wrong = <Wrong claims={plan.wrong} {...props.wrongs} {...{ picked, fresh, onPick }} under={panel('wrong')} />;
   const gaps = (
     <ul className="tp-gaps">
       {topic.gaps.map((gap) => (

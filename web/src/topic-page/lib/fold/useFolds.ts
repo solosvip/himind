@@ -2,7 +2,18 @@
 import { useMemo, useState } from 'react';
 import { saidIn, type Section, type TopicPlan } from '../plan';
 import type { Head } from '../outline';
+import { tuckedIn } from '../Wrong';
 import type { Folds } from './Folded';
+
+/** 开头收着的那几句有误的，在展开着的名单里写这个 */
+const WRONG = 'wrong';
+
+/** 有误的几句太多时收着：展开了没有 */
+export interface Wrongs {
+  open: boolean;
+  still: boolean;
+  onToggle(): void;
+}
 
 /** 每个主题展开着哪几节 */
 const kept = new Map<string, ReadonlySet<string>>();
@@ -17,8 +28,9 @@ interface Options {
 /** 排在开头、不收的两节 */
 const onTop = ({ use }: Section) => use === 'verdict' || use === 'myths';
 
-/** 这一句写在下面哪一节里：展开了才看得到；写在开头那几条里的、不在页上的是 null */
+/** 这一句写在下面哪一节里、收着的那几句有误的里：展开了才看得到；写在开头那几条里的、不在页上的是 null */
 function homeOf(plan: TopicPlan, claim: string): string | null {
+  if (tuckedIn(plan.wrong).some((one) => one.id === claim)) return WRONG;
   const section = plan.sections.find((one) => !onTop(one) && one.parts.some((part) => saidIn(part).includes(claim)));
   if (section) return section.facet;
   if (plan.unused.some((one) => one.id === claim)) return 'unused';
@@ -34,6 +46,8 @@ export function useFolds(topic: string, plan: TopicPlan, heads: readonly Head[],
     kept.set(topic, next);
     set({ opened: next, still });
   };
+  const toggle = (id: string) => open(opened.has(id) ? new Set([...opened].filter((one) => one !== id)) : new Set([...opened, id]));
+  const wrongs: Wrongs = { open: opened.has(WRONG), still, onToggle: () => toggle(WRONG) };
   const on = plan.folded && !off;
   const folds = useMemo(() => {
     if (!on) return null;
@@ -44,8 +58,8 @@ export function useFolds(topic: string, plan: TopicPlan, heads: readonly Head[],
       opened,
       still,
       all,
-      onToggle: (id: string) => open(opened.has(id) ? new Set([...opened].filter((one) => one !== id)) : new Set([...opened, id])),
-      onAll: () => open(all ? new Set() : new Set(rows)),
+      onToggle: toggle,
+      onAll: () => open(new Set([...(all ? [] : rows), ...(opened.has(WRONG) ? [WRONG] : [])])),
     };
   }, [on, plan, heads, opened, still]);
   /** 展开一节，马上要滑过去看它 */
@@ -56,5 +70,5 @@ export function useFolds(topic: string, plan: TopicPlan, heads: readonly Head[],
     const home = homeOf(plan, claim);
     if (home) unfold(home);
   };
-  return { folds, reveal, unfold };
+  return { folds, wrongs, reveal, unfold };
 }

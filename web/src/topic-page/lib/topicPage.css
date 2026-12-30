@@ -68,6 +68,18 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-from > span:not(.icon) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tp-from time { font: var(--type-micro); font-variant-numeric: tabular-nums; color: var(--c-text-2); white-space: nowrap; }
 .tp-from[data-gone] { color: var(--c-text-2); }
+/* 同一个作者的几条，名字下面再写一行标题 */
+.tp-from:has(> small) { grid-template-rows: var(--kb-src-row) auto; row-gap: 0; height: auto; }
+.tp-from > small {
+  grid-column: 2 / -1; margin: calc(-1 * var(--sp-4)) 0 var(--sp-4); overflow: hidden; font: var(--type-micro); color: var(--c-text-2);
+  white-space: nowrap; text-overflow: ellipsis;
+}
+/* 点了去浏览器的：指着、键盘走到时，末尾现出一个朝外的箭头 */
+.tp-from > .icon:last-child:not(:first-child) { opacity: 0; transition: opacity var(--dur-fast); }
+.tp-from:is(:hover, :focus-visible) > .icon:last-child { opacity: 1; }
+/* 横着排时，箭头现在两个之间的空里 */
+.tp-src-below li[data-site] .tp-from { position: relative; }
+.tp-src-below .tp-from > .icon:last-child:not(:first-child) { position: absolute; left: calc(100% + var(--sp-4)); }
 
 /* ————— 中间：正文 ————— */
 .tp-art {
@@ -156,6 +168,7 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-wrong:has(+ .tp-sec[data-use='points'] .tp-cells) li:last-child { box-shadow: inset 0 .5px 0 var(--c-kb-line); }
 .tp-wrong + .tp-sec[data-use='points']:has(.tp-cells) { margin-top: 0; }
 .tp-wrong button { display: block; width: 100%; }
+.tp-wrong ~ .tp-gone { margin: var(--sp-12) 0 0; }
 .tp-wrong s {
   font: var(--type-kb-wrong); color: var(--c-text);
   text-decoration: line-through color-mix(in srgb, var(--c-kb-red) 82%, transparent) 1px;
