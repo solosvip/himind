@@ -34,7 +34,7 @@ import Testing
         ])
         let host = String(images.url("").dropFirst("http://".count))
         // 下完第 1 个隔一下（1～3 秒里取的），第 2 个是第 restEvery 个、歇一次（500～800 秒里取的），第 3 个是最后一个、下完不再白等
-        #expect(waits.sleeps == [Waits.Sleep(host: host, seconds: 1.5), Waits.Sleep(host: host, seconds: 500.5)])
+        #expect(waits.sleeps == [Waits.Sleep(host: host, seconds: 3600), Waits.Sleep(host: host, seconds: 1_800_000)])
         #expect(waits.ranges == [1...3, 500...800, 1...3])
         let text = try agent.contents(try #require(try agent.items().first?["folder"]?.text))
         #expect(text.contains("](图片/1.webp)") && text.contains("](图片/3.webp)") && !text.contains("127.0.0.1"), "补完 内容.md 指回本地")
@@ -120,7 +120,7 @@ import Testing
             [.text("1.webp"), .text("failed"), .text("下载时原网站出错（500）")], [.text("2.webp"), .text("done"), .null],
         ])
         // 歇 1 分钟、2 分钟，第 3 回记成没下成；下一件下好了，没有再歇
-        #expect(waits.sleeps.map(\.seconds) == [60, 120, 1.5])
+        #expect(waits.sleeps.map(\.seconds) == [60, 120, 3600])
     }
 
     @Test("每下几个歇一次接着数：暂停再接着不从 0 数起（防：一停一开就能连着下几千个不歇）")
@@ -131,7 +131,7 @@ import Testing
         // 两件之间隔的那一下一直等着（像是正隔着时点了暂停），歇的马上过去
         let pace = BackfillPace(restEvery: 2, random: { waits.pick($0) }, sleep: { host, seconds in
             waits.slept(host, seconds)
-            if seconds < 3 { try await Task.sleep(for: .seconds(3600)) }
+            if seconds == 3600 { try await Task.sleep(for: .seconds(3600)) }
         })
         let agent = try await TestAgent.start(downloadMedia: false, backfillPace: pace)
         defer { agent.stop() }
@@ -146,7 +146,7 @@ import Testing
         _ = try await state(agent, BackfillAPI.pause, #"{"paused": false}"#)
         await agent.backfilled()
         // 第 1 个下完隔一下（被暂停打断）；接着以后第 2 个是第 restEvery 个：歇一次，再下第 3 个（最后一个，下完不等）
-        #expect(waits.sleeps.map(\.seconds) == [1.5, 500.5])
+        #expect(waits.sleeps.map(\.seconds) == [3600, 1_800_000])
         #expect(try agent.rows("SELECT DISTINCT state FROM files") == [[.text("done")]])
     }
 
@@ -156,7 +156,7 @@ import Testing
         defer { images.stop() }
         let paths = ["/photo/100x100.jpg", "/photo/101x100.jpg"]
         // 第一回：下完第一个就一直隔着，像是补到一半被关掉
-        let stuck = BackfillPace(sleep: { _, _ in try await Task.sleep(for: .seconds(3600)) })
+        let stuck = BackfillPace(random: BackfillPace.hours, sleep: { _, _ in try await Task.sleep(for: .seconds(3600)) })
         let agent = try await TestAgent.start(downloadMedia: false, backfillPace: stuck)
         let tweet = ListFixtures.tweet("100", media: paths.map { ListFixtures.photo(images.url($0), width: 100, height: 100) })
         _ = try await agent.post("/v1/collect", FakeTweets.collect(root: "100", [tweet]))
@@ -212,7 +212,7 @@ import Testing
     func newSavesStayFast() async throws {
         let images = try FakeImageServer.start()
         defer { images.stop() }
-        let stuck = BackfillPace(sleep: { _, _ in try await Task.sleep(for: .seconds(3600)) })
+        let stuck = BackfillPace(random: BackfillPace.hours, sleep: { _, _ in try await Task.sleep(for: .seconds(3600)) })
         let agent = try await TestAgent.start(downloadMedia: false, backfillPace: stuck)
         defer { agent.stop() }
         let old = ListFixtures.tweet("100", media: [ListFixtures.photo(images.url("/photo/100x100.jpg"), width: 100, height: 100),
@@ -281,7 +281,7 @@ import Testing
 
     // MARK: - 小工具
 
-    /// 记下慢慢下的队伍要随机取的范围、要等的秒数（取范围下限加 0.5，好对得上）
+    /// 记下慢慢下的队伍要随机取的范围、要等的秒数（取多少照 BackfillPace.hours）
     final class Waits: @unchecked Sendable {
         struct Sleep: Equatable { let host: String; let seconds: Double }
         private let lock = NSLock()
@@ -289,7 +289,7 @@ import Testing
         private var waited: [Sleep] = []
         var ranges: [ClosedRange<Double>] { lock.withLock { asked } }
         var sleeps: [Sleep] { lock.withLock { waited } }
-        func pick(_ range: ClosedRange<Double>) -> Double { lock.withLock { asked.append(range) }; return range.lowerBound + 0.5 }
+        func pick(_ range: ClosedRange<Double>) -> Double { lock.withLock { asked.append(range) }; return BackfillPace.hours(range) }
         func slept(_ host: String, _ seconds: Double) { lock.withLock { waited.append(Sleep(host: host, seconds: seconds)) } }
     }
 

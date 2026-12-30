@@ -203,7 +203,7 @@ import Testing
     @Test("几条一起导：同一网站第一个不等、之后每个隔 1～3 秒；只导一条不等")
     func paced() async throws {
         let sleeps = Sleeps()
-        let pace = BackfillPace(random: { $0.lowerBound }, sleep: { host, seconds in sleeps.add(host, seconds) })
+        let pace = BackfillPace(random: BackfillPace.hours, sleep: { host, seconds in sleeps.add(host, seconds) })
         let fixture = try await Self.fixture(pace: pace, extra: 2)
         defer { fixture.stop() }
         let remote = Array(fixture.ids.dropFirst())
@@ -214,7 +214,7 @@ import Testing
         let state = try await fixture.export(remote, .media)
         #expect(state.phase == .done && state.done == 3 && state.missing == 0)
         let host = String(fixture.images.url("").dropFirst("http://".count))
-        #expect(sleeps.all.map(\.seconds) == [1, 1] && sleeps.all.allSatisfy { $0.host == host }, "照补下载那样按「主机名带端口」分网站")
+        #expect(sleeps.all.map(\.seconds) == [3600, 3600] && sleeps.all.allSatisfy { $0.host == host }, "照补下载那样按「主机名带端口」分网站")
     }
 
     @Test("几条一起导和补下载排同一个队：补下载正下着这个网站的一个，导出等它下完再下（防：两边同时敲同一个网站）")

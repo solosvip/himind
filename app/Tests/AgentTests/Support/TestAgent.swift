@@ -356,6 +356,10 @@ extension BackfillPace {
     static let instant = BackfillPace(sleep: { _, seconds in
         if seconds > 3 { try await Task.sleep(for: .seconds(seconds)) }
     })
+
+    /// 检查用：替随机数，回的是下限那么多个小时（隔的 1～3 秒回 3600，歇的 500～800 秒回 1800000），sleep 换成假的、不真等。
+    /// 不照真的回一两秒：网站闲够了要隔的就不再隔，机器卡一下就少隔一回，数对不上（待定第 47 张、第 298 张）
+    static let hours: @Sendable (ClosedRange<Double>) -> Double = { $0.lowerBound * 3600 }
 }
 
 extension ChatGPTEndpoints {
