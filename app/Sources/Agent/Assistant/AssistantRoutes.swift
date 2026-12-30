@@ -15,10 +15,14 @@ struct AssistantRoutes: Sendable {
                 guard let line = try await assistant.line(id) else { throw Rejection(status: 404, message: "没有这一句") }
                 return .encoded(line)
             case ("POST", AssistantAPI.say):
-                let text = try RequestBody.text(RequestBody.fields(request.body, known: ["text"]), "text").trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { throw Rejection.badRequest("text 不能是空的") }
-                guard text.count <= AssistantAPI.longest else { throw Rejection.badRequest("一次最多 \(AssistantAPI.longest) 字，请分几次说") }
-                return .encoded(try await assistant.say(text))
+                _ = try RequestBody.fields(request.body, known: ["text", "place"])
+                guard var saying = try? WindowAPI.decoder.decode(AssistantAPI.Saying.self, from: request.body) else {
+                    throw Rejection.badRequest("text 要写说的话，place 要写正看着什么")
+                }
+                saying.text = saying.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !saying.text.isEmpty else { throw Rejection.badRequest("text 不能是空的") }
+                guard saying.text.count <= AssistantAPI.longest else { throw Rejection.badRequest("一次最多 \(AssistantAPI.longest) 字，请分几次说") }
+                return .encoded(try await assistant.say(saying))
             case ("POST", AssistantAPI.stop): return .encoded(try await assistant.halt())
             case ("POST", AssistantAPI.fresh): return .encoded(try await assistant.fresh())
             default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)

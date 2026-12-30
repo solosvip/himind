@@ -1,5 +1,6 @@
 import Foundation
 import Shared
+import Synchronization
 @testable import Agent
 
 /// 和助手说话的检查用的一张桌子（助手第 02 张）：一个后台，加几个假的模型。说的话全是编的。
@@ -11,7 +12,7 @@ struct AssistantDesk {
         let name: String, talks: Bool
         private let lock = NSLock()
         private var questions: [[AIClient.Message]] = [], sessions: [Talk] = [], held = false
-        private var replying: @Sendable (String) -> Result<String, AIClient.Failure> = { .success("答：" + $0) }
+        private var replying: @Sendable (String) -> Result<String, AIClient.Failure> = { .success("答：" + AssistantDesk.said(in: $0)) }
 
         init(_ name: String, talks: Bool = false) { (self.name, self.talks) = (name, talks) }
 
@@ -24,6 +25,12 @@ struct AssistantDesk {
             get { lock.withLock { replying } }
             set { lock.withLock { replying = newValue } }
         }
+        /// 照着一句一句回，说完了停在最后一句
+        func plays(_ lines: String...) {
+            let left = Mutex(lines[...])
+            answer = { _ in .success(left.withLock { $0.count > 1 ? $0.removeFirst() : $0.first ?? "" }) }
+        }
+
         /// 写了头两个字就停住，等检查放开
         var holding: Bool {
             get { lock.withLock { held } }
@@ -92,12 +99,21 @@ struct AssistantDesk {
 
     func post(_ path: String, _ body: [String: JSONValue] = [:]) async throws -> TestAgent.Reply { try await agent.post(path, .object(body), origin: nil) }
 
+    /// 交过去的那段话里，用户最后说的是哪一句：himind 附上的材料、他正看着什么都不算
+    static func said(in given: String) -> String {
+        guard let last = given.components(separatedBy: "【用户】（").last, last != given, let start = last.firstIndex(of: "\n") else { return "" }
+        let ends = ["\n\n<资料 ", "\n〔himind 附注", "\n\n【你】"].compactMap { last.range(of: $0)?.lowerBound }
+        return String(last[last.index(after: start)..<(ends.min() ?? last.endIndex)])
+    }
+
     /// 说一句，不等它答
-    func begin(_ text: String) async throws -> API.Line { try Self.read(try await post(API.say, ["text": .string(text)])) }
+    func begin(_ text: String, _ place: [String: JSONValue]? = nil) async throws -> API.Line {
+        try Self.read(try await post(API.say, ["text": .string(text)].merging(place.map { ["place": .object($0)] } ?? [:]) { a, _ in a }))
+    }
 
     /// 说一句，等它答完、该压的也压完
-    @discardableResult func say(_ text: String) async throws -> API.Line {
-        let line = try await begin(text)
+    @discardableResult func say(_ text: String, _ place: [String: JSONValue]? = nil) async throws -> API.Line {
+        let line = try await begin(text, place)
         await agent.agent.assistant.idle()
         return try await self.line(line.id)
     }
@@ -108,10 +124,13 @@ struct AssistantDesk {
     static func read<T: Decodable>(_ reply: TestAgent.Reply, _ type: T.Type = T.self) throws -> T { try WindowAPI.decoder.decode(T.self, from: reply.data) }
 
     /// 等到正在答的那句写出字来
-    func written(_ id: Int64) async throws -> API.Line {
+    func written(_ id: Int64) async throws -> API.Line { try await until(id) { !$0.answer.isEmpty } }
+
+    /// 等到正在答的那句成了这样
+    func until(_ id: Int64, _ good: (API.Line) -> Bool) async throws -> API.Line {
         for _ in Patience() {
             let line = try await line(id)
-            if !line.answer.isEmpty { return line }
+            if good(line) { return line }
             try await Task.sleep(for: .milliseconds(10))
         }
         return try await line(id)

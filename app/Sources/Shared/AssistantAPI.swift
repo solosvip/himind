@@ -22,7 +22,26 @@ public enum AssistantAPI {
 
     public struct Saying: Codable, Sendable, Equatable {
         public var text: String
-        public init(text: String) { self.text = text }
+        public var place: Place?
+        public init(text: String, place: Place? = nil) { (self.text, self.place) = (text, place) }
+    }
+
+    /// 说的时候窗口里开着什么：他说的「这条」「这几条」「这句」照它认。没有的不写
+    public struct Place: Codable, Sendable, Equatable {
+        /// 哪一页，窗口上写的名字：「X」「提示词」「知识库」
+        public var page: String?
+        /// 打开着的收藏、知识库的主题或条目（n、e 开头）、提示词
+        public var item: Int64?
+        public var topic: String?
+        public var prompt: Int64?
+        /// 列表里选中的几条收藏
+        public var picked: [Int64]?
+        /// 选中的一段字
+        public var quote: String?
+
+        public init(page: String? = nil, item: Int64? = nil, topic: String? = nil, prompt: Int64? = nil, picked: [Int64]? = nil, quote: String? = nil) {
+            (self.page, self.item, self.topic, self.prompt, self.picked, self.quote) = (page, item, topic, prompt, picked, quote)
+        }
     }
 
     public struct Talk: Codable, Sendable, Equatable {
@@ -40,12 +59,40 @@ public enum AssistantAPI {
         public var said: String
         public var askedAt: Date
         public var state: State
-        /// 写到哪了；停下的、没答成的留着已经写出来的
+        /// 写到哪了；停下的、没答成的留着已经写出来的。说到哪一条写着 [[编号]] 或 [[编号|原话]]，编号在 refs 里查
         public var answer: String
         public var problem: String?
+        /// 正在做哪一步；正在写、答完了不写
+        public var doing: Doing?
+        public var refs: [Ref]
 
-        public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil) {
-            (self.id, self.said, self.askedAt, self.state, self.answer, self.problem) = (id, said, askedAt, state, answer, problem)
+        public init(id: Int64, said: String, askedAt: Date, state: State, answer: String, problem: String? = nil, doing: Doing? = nil, refs: [Ref] = []) {
+            (self.id, self.said, self.askedAt, self.state) = (id, said, askedAt, state)
+            (self.answer, self.problem, self.doing, self.refs) = (answer, problem, doing, refs)
+        }
+    }
+
+    public struct Doing: Codable, Sendable, Equatable {
+        /// think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树
+        public enum Kind: String, Codable, Sendable { case think, search, read, tree }
+        public var kind: Kind
+        public var what: String?
+        public init(kind: Kind, what: String? = nil) { (self.kind, self.what) = (kind, what) }
+    }
+
+    /// 答里指着的一样东西。后来删了的、标了不给 AI 看的，refs 里没有
+    public struct Ref: Codable, Sendable, Equatable {
+        public enum Kind: String, Codable, Sendable { case item, topic, entry, prompt }
+        public var key: String
+        public var kind: Kind
+        public var title: String
+        /// 收藏的编号、作者、哪个平台；提示词的编号也写在 id
+        public var id: Int64?
+        public var author: String?
+        public var source: String?
+
+        public init(key: String, kind: Kind, title: String, id: Int64? = nil, author: String? = nil, source: String? = nil) {
+            (self.key, self.kind, self.title, self.id, self.author, self.source) = (key, kind, title, id, author, source)
         }
     }
 }

@@ -17,6 +17,8 @@ struct AssistantRecords {
     struct Line: Sendable, Equatable {
         let id: Int64, talk: Int64
         let said: String
+        /// 说的时候正看着什么，写成一句话
+        let place: String?
         let askedAt: Date
         var state: State
         var answer: String
@@ -34,6 +36,10 @@ struct AssistantRecords {
         /// 接口报的钱，一美元的百万分之几；没报的 nil
         var cost: Int64?
         var problem: String?
+        /// 它回的是单子（不是答用户的话）：原样留着
+        var said: String?
+        /// 交过去的材料怎么来的
+        var did: [AssistantHands.Did] = []
     }
 
     let database: SQLite
@@ -72,19 +78,19 @@ struct AssistantRecords {
     func line(_ id: Int64) throws -> Line? { try lines("id = ?", [.integer(id)]).first }
 
     private func lines(_ which: String, _ values: [SQLite.Value]) throws -> [Line] {
-        let columns = "id, talk_id, said, asked_at, state, answer, problem"
+        let columns = "id, talk_id, said, asked_at, state, answer, problem, place"
         return try database.rows("SELECT \(columns) FROM assistant_lines WHERE \(which)", values).compactMap { row in
             guard let id = row[0].integer, let talk = row[1].integer, let state = row[4].text.flatMap(State.init) else { return nil }
-            return Line(id: id, talk: talk, said: row[2].text ?? "", askedAt: row[3].text.flatMap(CoreDatabase.date) ?? .distantPast,
+            return Line(id: id, talk: talk, said: row[2].text ?? "", place: row[7].text, askedAt: row[3].text.flatMap(CoreDatabase.date) ?? .distantPast,
                         state: state, answer: row[5].text ?? "", problem: row[6].text)
         }
     }
 
     /// 用户说了一句。还记着「正在答」的是上回答到一半 himind 关了的：改成停下
-    func add(_ said: String, to talk: Int64, at time: Date) throws -> Line {
+    func add(_ said: String, place: String?, to talk: Int64, at time: Date) throws -> Line {
         try database.execute("UPDATE assistant_lines SET state = 'stopped', ended_at = ? WHERE state = 'running'", [Self.stamp(time)])
-        try database.execute("INSERT INTO assistant_lines (talk_id, said, asked_at, state) VALUES (?, ?, ?, 'running')",
-                             [.integer(talk), .text(said), Self.stamp(time)])
+        try database.execute("INSERT INTO assistant_lines (talk_id, said, place, asked_at, state) VALUES (?, ?, ?, ?, 'running')",
+                             [.integer(talk), .text(said), .optional(place), Self.stamp(time)])
         guard let line = try lines("talk_id = ? ORDER BY id DESC LIMIT 1", [.integer(talk)]).first else {
             throw SQLite.Failure(description: "说的话没有存上")
         }
@@ -97,10 +103,31 @@ struct AssistantRecords {
     }
 
     func note(_ round: Round, in talk: Int64, at time: Date) throws {
+        let did = round.did.isEmpty ? nil : String(decoding: try JSONEncoder().encode(round.did), as: UTF8.self)
         try database.execute("""
-            INSERT INTO assistant_rounds (talk_id, line_id, model, asked_at, sent, got, milliseconds, cost, problem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO assistant_rounds (talk_id, line_id, model, asked_at, sent, got, milliseconds, cost, problem, said, did)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [.integer(talk), round.line.map(SQLite.Value.integer) ?? .null, .text(round.model), Self.stamp(time), .integer(Int64(round.sent)),
-                  .integer(Int64(round.got)), .integer(Int64(round.milliseconds)), round.cost.map(SQLite.Value.integer) ?? .null, .optional(round.problem)])
+                  .integer(Int64(round.got)), .integer(Int64(round.milliseconds)), round.cost.map(SQLite.Value.integer) ?? .null, .optional(round.problem),
+                  .optional(round.said), .optional(did)])
+    }
+
+    /// 答这几句的时候读过、列出来过哪几样：读过的在前
+    func seen(for lines: [Int64]) throws -> [Int64: [AssistantHands.Seen]] {
+        guard !lines.isEmpty else { return [:] }
+        let marks = Array(repeating: "?", count: lines.count).joined(separator: ", ")
+        var read: [Int64: [AssistantHands.Seen]] = [:], listed = read
+        for row in try database.rows("SELECT line_id, did FROM assistant_rounds WHERE did IS NOT NULL AND line_id IN (\(marks)) ORDER BY id",
+                                     lines.map { .integer($0) }) {
+            guard let line = row[0].integer, let did = row[1].text else { continue }
+            for one in (try? JSONDecoder().decode([AssistantHands.Did].self, from: Data(did.utf8))) ?? [] {
+                if one.kind == .read { read[line, default: []] += one.seen } else { listed[line, default: []] += one.seen }
+            }
+        }
+        return Dictionary(uniqueKeysWithValues: lines.map { line in
+            var had: Set<String> = []
+            return (line, ((read[line] ?? []) + (listed[line] ?? [])).filter { had.insert($0.key).inserted })
+        })
     }
 
     private static func stamp(_ time: Date) -> SQLite.Value { .text(CoreDatabase.timestamp(time)) }

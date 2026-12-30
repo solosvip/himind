@@ -28,8 +28,9 @@ import Testing
         let sent = try #require(model.asked.last)
         #expect(sent.map(\.role) == ["system", "user", "assistant", "user"])
         #expect(sent[0].content == AssistantScript.rules)
-        #expect(sent[1].content == "（2026-11-10 09:00）\n" + Self.two && sent[2].content == first.answer, "防：前面说过的没带上，它不知道第二处是哪一处")
-        #expect(sent[3].content == "（2026-11-11 10:00）\n" + Self.back, "防：没写哪天说的，「昨天那个」对不上")
+        #expect(sent[1].content == "【用户】（2026-11-10 09:00）\n" + Self.two && sent[2].content == first.answer,
+                "防：前面说过的没带上，它不知道第二处是哪一处；找到的材料只在当时那一句里带")
+        #expect(sent[3].content.hasPrefix("【用户】（2026-11-11 10:00）\n" + Self.back + "\n\n<资料 "), "防：没写哪天说的，「昨天那个」对不上")
         #expect(try await desk.lines().map(\.said) == [Self.two, Self.back])
 
         #expect(try await desk.post(API.fresh).status == 200)
@@ -48,13 +49,14 @@ import Testing
         try await desk.say(Self.two)
         try await desk.say(Self.back)
         #expect(one.opened.count == 1 && one.opened[0].rules == AssistantScript.rules)
-        #expect(one.opened[0].said == ["（2026-11-10 09:00）\n" + Self.two, "（2026-11-10 09:00）\n" + Self.back], "防：会话开着，又把前面的带了一遍")
+        #expect(one.opened[0].said.map(Desk.said) == [Self.two, Self.back] && one.opened[0].said.allSatisfy { $0.hasPrefix("【用户】（2026-11-10 09:00）\n") },
+                "防：会话开着，又把前面的带了一遍")
 
         /// 另开的那段，头一句里前面说过的都在、分得清是谁说的，这一句在最后
         func carries(_ talk: Desk.Talk?, _ now: String) {
             let text = talk?.said.first ?? ""
             #expect(text.contains("【用户】（2026-11-10 09:00）\n" + Self.two) && text.contains("【用户】（2026-11-10 09:00）\n" + Self.back), "\(text)")
-            #expect(text.contains("【你】\n答：") && text.hasSuffix("\n" + now), "\(text)")
+            #expect(text.contains("【你】\n答：") && Desk.said(in: text) == now, "\(text)")
         }
         one.opened[0].cut()
         try await desk.say("第一处呢")
@@ -107,7 +109,7 @@ import Testing
         #expect(folding.contains("【接着说的】") && folding.contains(long) && !folding.contains("短的一句"), "只压更早的，刚说的那句留着：\(folding)")
 
         try await desk.say("接着")
-        let sent = try #require(model.asked.last { $0.last?.content.hasSuffix("接着") == true })
+        let sent = try #require(model.asked.last { Desk.said(in: $0.last?.content ?? "") == "接着" })
         #expect(sent[0].content.hasSuffix("记成了要点：\n相机那几条不要动") && sent.map(\.role) == ["system", "user", "assistant", "user"], "\(sent)")
         #expect(sent[1].content.contains("短的一句") && !sent.contains { $0.content.contains(long) })
         #expect(try await desk.lines().first?.said == long, "防：压过的在窗口里看不到了")
@@ -147,7 +149,7 @@ import Testing
         // 头一问嫌长，压过以后的不嫌
         let once = Once()
         let folds = model.answer
-        model.answer = { said in said.hasSuffix("最后一句") && once.first() ? .failure(.init(message: "内容过长", reach: .shorter)) : folds(said) }
+        model.answer = { said in Desk.said(in: said) == "最后一句" && once.first() ? .failure(.init(message: "内容过长", reach: .shorter)) : folds(said) }
         let line = try await desk.say("最后一句")
         #expect(line.state == .done && line.answer == "好")
         let sent = try #require(model.asked.last)
@@ -193,7 +195,9 @@ import Testing
         #expect(unset.status == API.noModelStatus && unset.body["error"] == .string(API.noModel))
         #expect(try await desk.lines().isEmpty)
         let long = String(repeating: "长", count: API.longest + 1)
-        for body: [String: JSONValue] in [["text": .string(" \n")], ["text": .string(long)], ["words": .string("在吗")], [:]] {
+        let odd: JSONValue = .object(["item": .string("不是编号")])
+        for body: [String: JSONValue] in [["text": .string(" \n")], ["text": .string(long)], ["words": .string("在吗")], [:],
+                                          ["text": .string("在吗"), "place": odd]] {
             #expect(try await desk.post(API.say, body).status == 400)
         }
         #expect(try await desk.agent.get(API.talk, origin: TestAgent.pluginOrigin).status == 403)
