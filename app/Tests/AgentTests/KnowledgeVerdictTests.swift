@@ -112,6 +112,7 @@ import Testing
                 try store.database.execute("UPDATE kb_claims SET checked = '[]' WHERE id = ?", [claims[name].map(SQLite.Value.text) ?? .null])
             }
             try store.database.execute("UPDATE kb_sayings SET origin = 'relayed', who = '老周' WHERE id = ?", [.text(both)])
+            try store.database.execute("UPDATE kb_sources SET origin = 'relayed', who = '老周' WHERE saying = ?", [.text(both)])
         }
         return (library, claims, topic)
     }

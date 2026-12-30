@@ -10,7 +10,7 @@ extension KnowledgeEditing {
         guard !ids.isEmpty else { throw Rejection(status: 400, message: "没说挪哪一个") }
         for id in ids {
             switch KnowledgeID.kind(of: id) {
-            case .claim?: try move(claim: id, to: to)
+            case .claim?: try move(claim: id, on: change.page, to: to)
             case .facet?: try move(facet: id, to: try turn.node(to, [.topic], "要放进去的主题").id)
             case .node?: try move(node: id, to: to)
             default: throw Rejection(status: 400, message: "这一项不能移动：\(id)")
@@ -18,17 +18,22 @@ extension KnowledgeEditing {
         }
     }
 
-    /// 一句说法挪到一面里；给的是主题，就放进同名的那一面，没有就开一面
-    private func move(claim id: String, to: String) throws {
-        let claim = try turn.claim(id), target = try turn.node(to, [.topic, .facet], "要放进去的主题")
-        let facet = try target.kind == .facet ? target.id : self.facet(in: target.id, named: turn.name(of: claim.facet))
-        guard facet != claim.facet, let from = try turn.topic(ofFacet: claim.facet), let there = try turn.topic(ofFacet: facet) else { return }
-        let last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_claims WHERE facet = ?", [.text(facet)])[0][0]
-        try turn.stale(citing: id, onPageOf: claim.facet)
-        try turn.update(.claims, id, ["facet": .text(facet), "position": last, "mine": placed(claim.row), "updated_at": .text(turn.stamp)])
-        try turn.reconsider(moved: id, to: facet)
+    /// 一句说法从 page 那一页挪到一面里；给的是主题，就放进同名的那一面，没有就开一面。别的页上的照旧在
+    private func move(claim id: String, on page: String?, to: String) throws {
+        let claim = try turn.claim(id), target = try turn.node(to, [.topic, .facet], "要放进去的主题"), place = try place(of: id, on: page)
+        let facet = try target.kind == .facet ? target.id : self.facet(in: target.id, named: turn.name(of: place.facet))
+        guard facet != place.facet, let from = try turn.topic(ofFacet: place.facet), let there = try turn.topic(ofFacet: facet) else { return }
+        try turn.stale(citing: id, onPageOf: place.facet)
+        if try from != there && turn.place(of: id, on: there) != nil {
+            // 那一页上本来就有它：这一处拿掉就行
+            try turn.lift(place)
+        } else {
+            try turn.update(.places, place.id, ["facet": .text(facet), "position": turn.last(in: facet), "mine": turn.placed])
+            try turn.reconsider(moved: place, to: facet)
+        }
+        try turn.update(.claims, id, ["updated_at": .text(turn.stamp)])
         try turn.stale(facet: facet)
-        try turn.sweep(facet: claim.facet, into: facet)
+        try turn.sweep(facet: place.facet, into: facet)
         let text = KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row))
         if from == there { try turn.did(from, .move, "\(text)移动到「\(turn.name(of: facet))」") } else {
             try turn.did(from, .move, "\(text)移动到「\(turn.name(of: there))」")
@@ -36,6 +41,14 @@ extension KnowledgeEditing {
             try turn.sweep(topic: from, into: there)
         }
         for topic in Set([from, there]) { try turn.bump(topic: topic) }
+    }
+
+    /// 在哪一页上动的：一条说法放在几页上时照它认；没说的是头一处
+    private func place(of claim: String, on page: String?) throws -> KnowledgeTurn.Place {
+        guard let place = try turn.place(of: claim, on: page.map { try turn.node($0, [.topic], "主题").id }) else {
+            throw Rejection(status: 404, message: "这一页上找不到这条说法，可能已被删除")
+        }
+        return place
     }
 
     private func facet(in topic: String, named name: String) throws -> String {
@@ -60,9 +73,13 @@ extension KnowledgeEditing {
         for topic in [from, topic] { try turn.bump(topic: topic) }
     }
 
-    /// 一面连同它的说法、段落搬到另一个主题；那边有同名的就并进去
+    /// 一面连同它的说法、段落搬到另一个主题；那边有同名的就并进去，那边已经有的说法不放两回
     private func carry(_ id: String, _ row: KnowledgeTable.Row, to topic: String) throws {
         let there = try turn.child(of: topic, .facet, named: KnowledgeTurn.name(row))
+        for found in try database.rows("SELECT claim FROM kb_places WHERE facet = ? AND gone_at IS NULL ORDER BY position, id", [.text(id)]) {
+            guard let claim = found[0].text, try turn.place(of: claim, on: topic) != nil else { continue }
+            for place in try turn.places(of: claim) where place.facet == id { try turn.lift(place) }
+        }
         for found in try database.rows("SELECT id FROM kb_paragraphs WHERE facet = ? ORDER BY position, id", [.text(id)]) {
             guard let paragraph = found[0].text else { continue }
             let last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_paragraphs WHERE topic = ?", [.text(topic)])[0][0]
@@ -73,10 +90,10 @@ extension KnowledgeEditing {
             try turn.update(.nodes, id, ["parent": .text(topic), "position": last, "mine": placed(row)])
             return
         }
-        var last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_claims WHERE facet = ?", [.text(there)])[0][0].integer ?? 0
-        for found in try database.rows("SELECT id FROM kb_claims WHERE facet = ? ORDER BY position, id", [.text(id)]) {
-            guard let claim = found[0].text else { continue }
-            try turn.update(.claims, claim, ["facet": .text(there), "position": .integer(last)])
+        var last = try turn.last(in: there).integer ?? 0
+        for found in try database.rows("SELECT id FROM kb_places WHERE facet = ? ORDER BY position, id", [.text(id)]) {
+            guard let place = found[0].text else { continue }
+            try turn.update(.places, place, ["facet": .text(there), "position": .integer(last)])
             last += 1
         }
         try turn.stale(facet: there)
@@ -161,11 +178,11 @@ extension KnowledgeEditing {
             try turn.update(.paragraphs, id, ["gone_at": .text(turn.stamp), "mine": placed(row)])
             try touched(paragraph: row, .remove, "删除")
         case .claim?:
-            let claim = try turn.claim(id), topic = try turn.topic(ofFacet: claim.facet)
-            try turn.stale(citing: id, onPageOf: claim.facet)
-            try drop(claim: id, claim.row)
-            try turn.bump(facet: claim.facet)
-            try turn.sweep(facet: claim.facet)
+            let claim = try turn.claim(id), place = try place(of: id, on: change.page), topic = try turn.topic(ofFacet: place.facet)
+            try turn.stale(citing: id, onPageOf: place.facet)
+            try drop(place)
+            try turn.bump(facet: place.facet)
+            try turn.sweep(facet: place.facet)
             if let topic { try turn.did(topic, .remove, "删除\(KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row)))") }
         case .facet?:
             let facet = try turn.node(id, [.facet], "这一面")
@@ -200,17 +217,23 @@ extension KnowledgeEditing {
         try turn.did(topic, .remove, "从「相关资源」移除\(KnowledgeTurn.brief(KnowledgeTurn.shown(row, "title")))")
     }
 
-    /// 一句说法不要了：撑着它的几句也不再归
-    private func drop(claim id: String, _ row: KnowledgeTable.Row) throws {
-        try turn.update(.claims, id, ["gone_at": .text(turn.stamp), "mine": placed(row)])
-        for found in try database.rows("SELECT saying FROM kb_supports WHERE claim = ?", [.text(id)]) {
+    /// 一句说法从一页上拿掉。别的页上还有的，只拿掉这一处；没有了的，这条说法不要了，撑着它的几句也不再归
+    private func drop(_ place: KnowledgeTurn.Place) throws {
+        guard try turn.places(of: place.claim).count == 1 else { return try turn.lift(place) }
+        guard let row = try turn.row(.claims, place.claim) else { return }
+        try turn.update(.claims, place.claim, ["gone_at": .text(turn.stamp), "mine": placed(row)])
+        for found in try database.rows("SELECT saying FROM kb_sources WHERE claim = ? AND saying IS NOT NULL ORDER BY position, id", [.text(place.claim)]) {
             if let saying = found[0].text { try turn.move(saying, to: "skipped") }
         }
     }
 
     private func drop(facet id: String) throws {
-        for found in try database.rows("SELECT id FROM kb_claims WHERE facet = ? AND gone_at IS NULL", [.text(id)]) {
-            if let claim = found[0].text, let row = try turn.row(.claims, claim) { try drop(claim: claim, row) }
+        for found in try database.rows("""
+            SELECT c.id FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+            WHERE p.facet = ? AND p.gone_at IS NULL ORDER BY p.position, p.id
+            """, [.text(id)]) {
+            guard let claim = found[0].text else { continue }
+            for place in try turn.places(of: claim) where place.facet == id { try drop(place) }
         }
         for found in try database.rows("SELECT id FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL", [.text(id)]) {
             if let paragraph = found[0].text { try turn.update(.paragraphs, paragraph, ["gone_at": .text(turn.stamp)]) }
@@ -242,8 +265,8 @@ extension KnowledgeEditing {
         }
         try turn.regroup(id)
         for found in try database.rows("""
-            SELECT DISTINCT f.parent FROM kb_sayings s JOIN kb_supports u ON u.saying = s.id JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL
-              JOIN kb_nodes f ON f.id = c.facet WHERE s.entry = ? AND s.state = 'settled'
+            SELECT DISTINCT f.parent FROM kb_sayings s JOIN kb_sources o ON o.saying = s.id JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL
+              JOIN kb_places p ON p.claim = c.id AND p.gone_at IS NULL JOIN kb_nodes f ON f.id = p.facet WHERE s.entry = ? AND s.state = 'settled'
             """, [.text(id)]) {
             if let topic = found[0].text { try turn.did(topic, .remove, "\(KnowledgeTurn.brief(KnowledgeTurn.shown(row, "title")))移出知识库") }
         }
@@ -255,8 +278,8 @@ extension KnowledgeEditing {
         let live = "e.direction = ? AND e.removed_at IS NULL"
         let waiting = try database.rows("SELECT e.id, s.id \(from) WHERE \(live) AND s.state = 'waiting' ORDER BY s.position", one)
         let settled = try database.rows("""
-            SELECT DISTINCT e.id, f.parent \(from) JOIN kb_supports u ON u.saying = s.id
-              JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL JOIN kb_nodes f ON f.id = c.facet WHERE \(live) AND s.state = 'settled'
+            SELECT DISTINCT e.id, f.parent \(from) JOIN kb_sources o ON o.saying = s.id JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL
+              JOIN kb_places p ON p.claim = c.id AND p.gone_at IS NULL JOIN kb_nodes f ON f.id = p.facet WHERE \(live) AND s.state = 'settled'
             """, one)
         let cells = Dictionary(grouping: waiting) { $0[0].text ?? "" }, topics = Dictionary(grouping: settled) { $0[0].text ?? "" }
         for row in try turn.remove(entriesOf: direction) {

@@ -82,8 +82,9 @@ extension KnowledgeStore {
         guard !entries.isEmpty else { return [:] }
         var found: [String: [Knowledge.Ref]] = [:]
         for row in try database.rows("""
-            SELECT s.entry, f.parent FROM kb_sayings s JOIN kb_supports u ON u.saying = s.id JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL
-              JOIN kb_nodes f ON f.id = c.facet WHERE s.state = 'settled' AND s.entry IN (\(Self.marks(entries.count))) ORDER BY s.entry, s.position
+            SELECT s.entry, f.parent FROM kb_sayings s JOIN kb_sources o ON o.saying = s.id JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL
+              JOIN kb_places p ON p.claim = c.id AND p.gone_at IS NULL JOIN kb_nodes f ON f.id = p.facet
+            WHERE s.state = 'settled' AND s.entry IN (\(Self.marks(entries.count))) ORDER BY s.entry, s.position, p.rowid
             """, entries.map(SQLite.Value.text)) {
             guard let entry = row[0].text, let topic = try row[1].text.flatMap({ try shape[$0] }),
                 found[entry]?.contains(where: { $0.id == topic.id }) != true else {
@@ -94,15 +95,18 @@ extension KnowledgeStore {
         return found
     }
 
+    /// 一条说法（SQL 里叫 c）放着的头一处：一条说法能放好几页，只说得下一页的地方写这一处的
+    static let firstPlace = "(SELECT id FROM kb_places WHERE claim = c.id AND gone_at IS NULL ORDER BY rowid LIMIT 1)"
+
     /// 条目附带的说法，照写下的先后。收起来的不给；方向不沉淀的，等着的那几句算不上树
     func said(entries: [String] = [], cells: [String] = [], _ files: [DirectionFile]) throws -> [(entry: String, said: Knowledge.Said)] {
         let ids = entries + cells
         guard !ids.isEmpty else { return [] }
         let settling = Set(files.filter(\.settles).compactMap(\.id))
         return try database.rows("""
-            SELECT s.entry, s.id, s.text, s.kind, s.origin, s.who, s.quotes, s.state, s.waiting, s.why, u.claim, u.relation, f.parent, e.direction
-            FROM kb_sayings s JOIN kb_entries e ON e.id = s.entry LEFT JOIN kb_supports u ON u.saying = s.id AND s.state = 'settled'
-              LEFT JOIN kb_claims c ON c.id = u.claim LEFT JOIN kb_nodes f ON f.id = c.facet
+            SELECT s.entry, s.id, s.text, s.kind, s.origin, s.who, s.quotes, s.state, s.waiting, s.why, o.claim, o.relation, f.parent, e.direction
+            FROM kb_sayings s JOIN kb_entries e ON e.id = s.entry LEFT JOIN kb_sources o ON o.saying = s.id AND s.state = 'settled'
+              LEFT JOIN kb_claims c ON c.id = o.claim LEFT JOIN kb_places p ON p.id = \(Self.firstPlace) LEFT JOIN kb_nodes f ON f.id = p.facet
             WHERE s.\(cells.isEmpty ? "entry" : "waiting") IN (\(Self.marks(ids.count))) AND s.state != 'aside' ORDER BY e.made_at, e.id, s.position, s.id
             """, ids.map(SQLite.Value.text)).compactMap { row in
             guard let entry = row[0].text, let id = row[1].text, let text = row[2].text, let kind = row[3].text.flatMap(Knowledge.Kind.init(rawValue:)),
@@ -149,10 +153,11 @@ extension KnowledgeStore {
     /// 别的收藏里相近的：撑着同一句说法的最近，再是同一面、同一个主题的
     private func near(_ id: String, _ item: Int64, _ files: [DirectionFile]) throws -> [Knowledge.Near] {
         let found = try database.rows("""
-            SELECT s2.entry, SUM(CASE WHEN c2.id = c.id THEN 100 WHEN c2.facet = c.facet THEN 10 ELSE 1 END) AS score
-            FROM kb_sayings s JOIN kb_supports u ON u.saying = s.id JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL JOIN kb_nodes f ON f.id = c.facet
-              JOIN kb_nodes f2 ON f2.parent = f.parent JOIN kb_claims c2 ON c2.facet = f2.id AND c2.gone_at IS NULL JOIN kb_supports u2 ON u2.claim = c2.id
-              JOIN kb_sayings s2 ON s2.id = u2.saying JOIN kb_entries e2 ON e2.id = s2.entry
+            SELECT s2.entry, SUM(CASE WHEN c2.id = c.id THEN 100 WHEN p2.facet = p.facet THEN 10 ELSE 1 END) AS score
+            FROM kb_sayings s JOIN kb_sources o ON o.saying = s.id JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL
+              JOIN kb_places p ON p.claim = c.id AND p.gone_at IS NULL JOIN kb_nodes f ON f.id = p.facet JOIN kb_nodes f2 ON f2.parent = f.parent
+              JOIN kb_places p2 ON p2.facet = f2.id AND p2.gone_at IS NULL JOIN kb_claims c2 ON c2.id = p2.claim AND c2.gone_at IS NULL
+              JOIN kb_sources o2 ON o2.claim = c2.id JOIN kb_sayings s2 ON s2.id = o2.saying JOIN kb_entries e2 ON e2.id = s2.entry
             WHERE s.entry = ? AND e2.item != ? AND e2.aside_at IS NULL AND e2.removed_at IS NULL GROUP BY s2.entry ORDER BY score DESC, s2.entry LIMIT 5
             """, [.text(id), .integer(item)]).compactMap { $0[0].text }
         guard !found.isEmpty else { return [] }
@@ -207,9 +212,9 @@ extension KnowledgeStore {
 
     /// 一条收藏拆出的每一句，和它长成的那一句
     static let saidOfItem = """
-        SELECT s.id, s.text, s.state, s.waiting, s.why, u.relation, u.fault, COALESCE(json_extract(c.mine, '$.mark'), c.mark), f.parent, e.direction
-        FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id AND s.state != 'aside' LEFT JOIN kb_supports u ON u.saying = s.id AND s.state = 'settled'
-          LEFT JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL LEFT JOIN kb_nodes f ON f.id = c.facet
+        SELECT s.id, s.text, s.state, s.waiting, s.why, o.relation, o.fault, COALESCE(json_extract(c.mine, '$.mark'), c.mark), f.parent, e.direction
+        FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id AND s.state != 'aside' LEFT JOIN kb_sources o ON o.saying = s.id AND s.state = 'settled'
+          LEFT JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL LEFT JOIN kb_places p ON p.id = \(firstPlace) LEFT JOIN kb_nodes f ON f.id = p.facet
         WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL ORDER BY e.made_at, e.position, e.id, s.position, s.id
         """
 

@@ -23,8 +23,16 @@ import Testing
         KnowledgeRiver.lastSaved,
         // 照主题、面、说法找，再看状态
         "SELECT id FROM kb_nodes WHERE parent = ? AND gone_at IS NULL ORDER BY position",
-        "SELECT id FROM kb_claims WHERE facet = ? AND gone_at IS NULL",
-        "SELECT saying FROM kb_supports WHERE claim = ?",
+        """
+        SELECT c.id FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+        WHERE p.facet = ? AND p.gone_at IS NULL ORDER BY p.position, c.id
+        """,
+        "SELECT id FROM kb_places WHERE claim = ? AND gone_at IS NULL ORDER BY rowid",
+        "SELECT saying FROM kb_sources WHERE claim = ? ORDER BY position, id",
+        "SELECT id FROM kb_sources WHERE saying = ?",
+        "SELECT claim FROM kb_sources WHERE item = ?",
+        "SELECT id FROM kb_aliases WHERE topic = ? ORDER BY rowid",
+        "SELECT topic FROM kb_aliases WHERE key = ? AND gone_at IS NULL",
         "SELECT id FROM kb_paragraphs WHERE topic = ? AND gone_at IS NULL ORDER BY position, id",
         "SELECT id FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL",
         "SELECT id FROM kb_gaps WHERE topic = ? ORDER BY position, id",
@@ -46,8 +54,11 @@ import Testing
         KnowledgeStore.unwrittenFacets,
         KnowledgeStore.laterTurns,
         "SELECT id FROM kb_turns WHERE id = ? OR undone_by = ?",
-        "SELECT c.facet, u.relation FROM kb_supports u JOIN kb_claims c ON c.id = u.claim WHERE u.saying = ?",
-        "SELECT 1 FROM kb_nodes f JOIN kb_claims c ON c.facet = f.id AND c.gone_at IS NULL WHERE f.parent = ? AND f.gone_at IS NULL LIMIT 1",
+        "SELECT p.facet FROM kb_sources o JOIN kb_places p ON p.claim = o.claim AND p.gone_at IS NULL WHERE o.id = ? AND o.relation != 'same'",
+        """
+        SELECT 1 FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+        WHERE f.parent = ? AND f.gone_at IS NULL LIMIT 1
+        """,
         "SELECT id, gone_at FROM kb_nodes WHERE parent = ? AND kind = 'facet' AND name = ? ORDER BY gone_at IS NOT NULL LIMIT 1",
         // 沉淀的队伍：接着写哪一页；一条收藏的几份、归进去的几个主题；进度窗口要的那几样
         KnowledgeStore.nextTopics,

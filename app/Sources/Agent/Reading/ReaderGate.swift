@@ -139,8 +139,8 @@ extension KnowledgeStore {
             if let entry = row[0].text { gate.entries.insert(entry) }
         }
         for row in try database.rows("""
-            SELECT DISTINCT c.id, f.parent FROM kb_items k JOIN kb_entries e ON e.item = k.id JOIN kb_sayings s ON s.entry = e.id
-              JOIN kb_supports u ON u.saying = s.id JOIN kb_claims c ON c.id = u.claim JOIN kb_nodes f ON f.id = c.facet
+            SELECT DISTINCT o.claim, f.parent FROM kb_items k JOIN kb_sources o ON o.item = k.id
+              JOIN kb_places p ON p.claim = o.claim JOIN kb_nodes f ON f.id = p.facet
             WHERE k.withheld = 1
             """) {
             if let claim = row[0].text { gate.claims.insert(claim) }
@@ -148,14 +148,14 @@ extension KnowledgeStore {
         }
         for chunk in Self.chunks(gate.claims.sorted()) {
             for row in try database.rows("""
-                SELECT DISTINCT s.entry FROM kb_supports u JOIN kb_sayings s ON s.id = u.saying WHERE u.claim IN (\(Self.marks(chunk.count)))
+                SELECT DISTINCT s.entry FROM kb_sources o JOIN kb_sayings s ON s.id = o.saying WHERE o.claim IN (\(Self.marks(chunk.count)))
                 """, chunk.map(SQLite.Value.text)) { if let entry = row[0].text, !gate.entries.contains(entry) { gate.beside.insert(entry) } }
         }
         var left: Set<String> = []
         for chunk in Self.chunks(gate.topics.sorted()) {
             for row in try database.rows("""
-                SELECT DISTINCT c.id, f.parent FROM kb_nodes f JOIN kb_claims c ON c.facet = f.id AND c.gone_at IS NULL
-                  JOIN kb_supports u ON u.claim = c.id JOIN kb_sayings s ON s.id = u.saying JOIN kb_entries e ON e.id = s.entry JOIN kb_items k ON k.id = e.item
+                SELECT DISTINCT c.id, f.parent FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL
+                  JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL JOIN kb_sources o ON o.claim = c.id JOIN kb_items k ON k.id = o.item
                 WHERE f.parent IN (\(Self.marks(chunk.count))) AND f.gone_at IS NULL AND k.withheld = 0
                 """, chunk.map(SQLite.Value.text)) {
                 if let claim = row[0].text { gate.open.insert(claim) }

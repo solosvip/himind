@@ -73,7 +73,7 @@ AgentTests.KnowledgeIndexTests	1	1.94	4/7
 AgentTests.KnowledgeLibraryTests	14	3.36	7/7
 AgentTests.KnowledgeRestoreTests	1	3.27	6/7
 AgentTests.KnowledgeSamplesTests	4	0.13	5/7
-AgentTests.KnowledgeScaleTests	1	0.00	2/7
+AgentTests.KnowledgeScaleTests	2	0.00	2/7
 AgentTests.KnowledgeTreeTests	7	2.63	7/7
 AgentTests.KnowledgeTurnTests	1	0.53	2/7
 AgentTests.KnowledgeUpgradeTests	1	0.15	4/7
@@ -296,3 +296,4 @@ AgentTests.LostVideoTests	4	-	7/7
 AgentTests.SettleCompareTests	12	-	4/7
 AgentTests.AutoTranslateTests	13	-	7/7
 AgentTests.AskedWordsTests	5	-	4/7
+AgentTests.KnowledgeTablesTests	5	-	4/7

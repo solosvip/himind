@@ -10,8 +10,8 @@ extension KnowledgeStore {
     func unproveOwnWord(at: Date) throws {
         guard try !database.rows("SELECT 1 FROM settings WHERE key = ?", [.text(Self.ownWord)]).isEmpty else { return }
         let proved = try database.rows("""
-            SELECT c.id, f.parent FROM kb_claims c JOIN kb_nodes f ON f.id = c.facet
-            WHERE c.gone_at IS NULL AND c.mark = 'confirmed' AND c.checked = '[]' AND json_extract(c.mine, '$.mark') IS NULL ORDER BY f.parent, c.position, c.id
+            SELECT c.id, f.parent FROM kb_claims c JOIN kb_places p ON p.id = \(Self.firstPlace) JOIN kb_nodes f ON f.id = p.facet
+            WHERE c.gone_at IS NULL AND c.mark = 'confirmed' AND c.checked = '[]' AND json_extract(c.mine, '$.mark') IS NULL ORDER BY f.parent, p.position, c.id
             """)
         var alone: [(claim: Knowledge.Claim, topic: String)] = [], pages: [String: Knowledge.Topic] = [:]
         for row in proved {

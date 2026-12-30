@@ -30,7 +30,7 @@ import Testing
                 try #require(store.database.rows(sql, values.map(SQLite.Value.text)).first?[0].text)
             }
             let topic = try one("SELECT id FROM kb_nodes WHERE name = '主题0'"), facet = "SELECT id FROM kb_nodes WHERE parent = ? AND name = ?"
-            let taste = try one(facet, topic, "味道"), craft = try one(facet, topic, "手法"), claim = "SELECT id FROM kb_claims WHERE facet = ?"
+            let taste = try one(facet, topic, "味道"), craft = try one(facet, topic, "手法"), claim = "SELECT claim FROM kb_places WHERE facet = ?"
             return Spot(topic: topic, taste: taste, craft: craft, sour: try one(claim, taste), warm: try one(claim, craft))
         }
         return (library, spot)
@@ -39,7 +39,7 @@ import Testing
     static func now(_ library: Library, _ spot: Spot) async throws -> Now {
         try await library.withKnowledge { store in
             func unused(_ claim: String) throws -> String? {
-                try store.database.rows("SELECT unused FROM kb_claims WHERE id = ?", [.text(claim)]).first?[0].text
+                try store.database.rows("SELECT unused FROM kb_places WHERE claim = ?", [.text(claim)]).first?[0].text
             }
             return Now(waits: try store.unwritten(in: spot.topic), sour: try unused(spot.sour), warm: try unused(spot.warm))
         }

@@ -67,8 +67,7 @@ extension Library {
     static let entrySources = "JOIN kb_entries e ON e.item = k.id WHERE e.id = ?"
     static let itemSources = "WHERE k.id = ?"
     static let topicSources = """
-        JOIN kb_entries e ON e.item = k.id JOIN kb_sayings s ON s.entry = e.id JOIN kb_supports u ON u.saying = s.id
-        JOIN kb_claims c ON c.id = u.claim JOIN kb_nodes f ON f.id = c.facet WHERE f.parent = ?
+        JOIN kb_sources o ON o.item = k.id JOIN kb_places p ON p.claim = o.claim JOIN kb_nodes f ON f.id = p.facet WHERE f.parent = ?
         """
 
     /// 全部拆解方向（带正文和版本）、词表

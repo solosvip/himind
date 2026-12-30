@@ -80,7 +80,11 @@ extension KnowledgeStore {
             guard let id = row[0].text, let topic = row[1].text else { return }
             facets[topic, default: []].append(.init(id: id, name: KnowledgeTable.mine(row[3].text)["name"] ?? row[2].text ?? ""))
         }
-        try database.each("SELECT id, text, kind, facet, mark, mine FROM kb_claims WHERE gone_at IS NULL ORDER BY position, id") { row in
+        // 放在好几页上的只列头一处：又有一条这么说，认的是这一句，不分哪一页
+        try database.each("""
+            SELECT c.id, c.text, c.kind, p.facet, c.mark, c.mine FROM kb_claims c JOIN kb_places p ON p.id = \(Self.firstPlace)
+            WHERE c.gone_at IS NULL ORDER BY p.position, c.id
+            """) { row in
             let mine = KnowledgeTable.mine(row[5].text)
             guard let id = row[0].text, let facet = row[3].text, let kind = (mine["kind"] ?? row[2].text).flatMap(Knowledge.Kind.init(rawValue:)),
                   let mark = (mine["mark"] ?? row[4].text).flatMap(Knowledge.Mark.init(rawValue:)) else { return }

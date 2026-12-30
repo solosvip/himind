@@ -1,10 +1,10 @@
 import Foundation
 
 // 核心库的结构，一步一步加（CoreDatabase 的 migrate 照顺序走没走过的）：只在末尾加，已经发出去的不改、不删（CoreDatabaseTests 记着每一步的指纹）。
-// 步骤按段放：这个文件是第 1～40 步，CoreDatabase+Migrations41.swift 是第 41～65 步（都已发出去，不再动），第 66 步起在 CoreDatabase+Migrations66.swift，
-// 新步骤加在那里的末尾；结构只会越加越多，分开放免得一个文件撞上行数线（待定第 160 张）。
+// 步骤按段放：这个文件是第 1～40 步，CoreDatabase+Migrations41.swift 是第 41～65 步、CoreDatabase+Migrations66.swift 是第 66～77 步
+// （都已发出去，不再动），第 78 步起在 CoreDatabase+Migrations78.swift，新步骤加在那里的末尾；结构只会越加越多，分开放免得一个文件撞上行数线（待定第 160 张）。
 extension CoreDatabase {
-    static let migrations: [String] = steps01 + steps41 + steps66
+    static let migrations: [String] = steps01 + steps41 + steps66 + steps78
 
     /// 第 1～40 步
     static let steps01 = [
@@ -462,5 +462,5 @@ extension CoreDatabase {
 
     /// 要先关外键才能跑的几步（照 migrations 的下标）：重建一张别的表连着的表，外键开着时删旧表会连带删掉连着它的行。
     /// 跑完核对一遍外键（foreign_key_check），对不上就整步撤回
-    static let rebuildSteps: Set<Int> = [40, 74]
+    static let rebuildSteps: Set<Int> = [40, 74, 77]
 }

@@ -133,8 +133,8 @@ final class KnowledgeShape {
     private func items(_ filter: String, _ ids: [String] = []) throws -> [String: [Int64]] {
         var found: [String: [Int64]] = [:]
         try database.each("""
-            SELECT DISTINCT f.parent, e.item FROM kb_nodes f JOIN kb_claims c ON c.facet = f.id AND c.gone_at IS NULL
-              JOIN kb_supports u ON u.claim = c.id JOIN kb_sayings s ON s.id = u.saying JOIN kb_entries e ON e.id = s.entry
+            SELECT DISTINCT f.parent, o.item FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL
+              JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL JOIN kb_sources o ON o.claim = c.id
               \(filter.isEmpty ? "WHERE" : filter + " AND") f.kind = 'facet' AND f.gone_at IS NULL
             """, ids.map(SQLite.Value.text)) { row in
             if let topic = row[0].text, let item = row[1].integer { found[topic, default: []].append(item) }

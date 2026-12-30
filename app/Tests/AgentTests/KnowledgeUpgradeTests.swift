@@ -81,9 +81,10 @@ import Testing
             try store.database.execute("UPDATE kb_sayings SET kind = 'opinion', origin = 'relayed', who = '老周' WHERE id = ?", [.text(split.claims[0].id)])
             return try store.turn(.user, at: TestAgent.now) { turn in
                 for (at, why) in old.enumerated() {
-                    try turn.insert(.claims, ["id": .text("s000000000\(at)"), "facet": .text(facet), "position": .integer(Int64(90 + at)),
+                    try turn.insert(.claims, ["id": .text("s000000000\(at)"),
                                               "text": .text("第 \(at) 句"), "kind": .text("opinion"), "mark": .text("opinion"), "why": .text(why),
                                               "checked": .text("[]"), "updated_at": .text(turn.stamp)])
+                    try turn.put("s000000000\(at)", in: facet)
                     try turn.hold("s000000000\(at)", by: split.claims[at].id, .same)
                 }
             }.id

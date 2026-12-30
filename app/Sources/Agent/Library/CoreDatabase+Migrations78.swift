@@ -1,0 +1,111 @@
+import Foundation
+
+// 核心库的结构第 78 步起（CoreDatabase+Migrations.swift 把几段接起来）：新步骤只加在这一段的末尾，已经发出去的不改、不删。
+// 这个文件快到 300 行时另开一段（CoreDatabase+Migrations<下一步的号>.swift），接在 CoreDatabase+Migrations.swift 里 migrations 的最后。
+extension CoreDatabase {
+    static let steps78 = [
+        // 知识库第 33 张（docs/adr/0030）：知识树记成三张表。东西照旧是 kb_nodes，添「是什么」（what：只写认它用的、不会变的）和别的叫法（kb_aliases）；
+        // 说法 kb_claims 一行一件事；放在哪一页的哪一面挪到 kb_places，一条说法能放好几页；谁说的、哪句原话记在 kb_sources，直接连到收藏。
+        // - kb_claims：holds 什么情况下算数；since、until 从哪天到哪天，dated 是哪种日子（happened 发生、published 发布）；
+        //   state 还算不算数（current 算、unsure 说不准、ended 不算了、changed 改成别的、wrong 说错了），became 换成了哪一条，because 为什么；
+        //   whole 是不是整份留着的（一首诗、一张表）。个人看法照旧是 kind 写 opinion
+        // - kb_places：说法本身是单独拿出来也看得懂的整句；short 是在这一页上写的短句，label 是行首的小名字，event 是时间线上写的那一句（回头不想知道
+        //   是哪天的空着），一条放两页各有各的；unused 是那一页的正文写没写进它（原来在说法上）；mine 里的 place 是用户放在这儿的
+        // - kb_sources：saying 是从条目里来的那一句，直接从收藏读出来的没有；text 是他当时怎么说的，who 是谁说的，speaker 是那个人的一页，
+        //   day 是哪天说的；relation、fault、note 照旧
+        // - kb_aliases：key 是比名字用的那份（去掉空格、大小写）；said 是有没有哪份材料这么叫过它，没有的是 AI 自己知道的
+        // 旧的两张原样另存一份（_before），不连着别的表，谁也不再读写。外键先关着跑（rebuildSteps）。
+        // 最后一行：以前那些「一回」里记着的是旧表的样子，开资料库时换成新的（KnowledgeStore.retable），换完划掉
+        """
+        ALTER TABLE kb_nodes ADD COLUMN what TEXT;
+        CREATE TABLE kb_aliases (
+          id TEXT PRIMARY KEY,
+          topic TEXT NOT NULL REFERENCES kb_nodes(id),
+          name TEXT NOT NULL,
+          key TEXT NOT NULL,
+          item INTEGER REFERENCES kb_items(id),
+          said INTEGER NOT NULL,
+          gone_at TEXT
+        );
+        CREATE INDEX kb_aliases_by_topic ON kb_aliases(topic);
+        CREATE INDEX kb_aliases_by_key ON kb_aliases(key) WHERE gone_at IS NULL;
+
+        CREATE TABLE kb_claims_before AS SELECT * FROM kb_claims ORDER BY rowid;
+        CREATE TABLE kb_supports_before AS SELECT * FROM kb_supports ORDER BY rowid;
+
+        CREATE TABLE kb_places (
+          id TEXT PRIMARY KEY,
+          claim TEXT NOT NULL REFERENCES kb_claims(id),
+          facet TEXT NOT NULL REFERENCES kb_nodes(id),
+          position INTEGER NOT NULL,
+          label TEXT,
+          short TEXT,
+          event TEXT,
+          unused TEXT,
+          mine TEXT,
+          gone_at TEXT
+        );
+        INSERT INTO kb_places (id, claim, facet, position, unused, mine)
+          SELECT 'k' || substr(id, 2), id, facet, position, unused,
+            CASE WHEN json_extract(mine, '$.place') IS NOT NULL THEN json_object('place', json_extract(mine, '$.place')) END
+          FROM kb_claims ORDER BY rowid;
+        CREATE INDEX kb_places_by_facet ON kb_places(facet, position);
+        CREATE INDEX kb_places_by_claim ON kb_places(claim);
+        CREATE INDEX kb_places_unwritten ON kb_places(facet) WHERE unused IS NULL AND gone_at IS NULL;
+
+        CREATE TABLE kb_sources (
+          id TEXT PRIMARY KEY,
+          claim TEXT NOT NULL REFERENCES kb_claims(id),
+          item INTEGER NOT NULL REFERENCES kb_items(id),
+          saying TEXT UNIQUE REFERENCES kb_sayings(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          text TEXT NOT NULL,
+          quotes TEXT NOT NULL,
+          origin TEXT,
+          who TEXT,
+          speaker TEXT REFERENCES kb_nodes(id),
+          day TEXT,
+          relation TEXT NOT NULL,
+          fault TEXT,
+          note TEXT,
+          at TEXT NOT NULL
+        );
+        INSERT INTO kb_sources (id, claim, item, saying, position, text, quotes, origin, who, relation, fault, note, at)
+          SELECT 'q' || substr(s.id, 2), u.claim, e.item, s.id,
+            ROW_NUMBER() OVER (PARTITION BY u.claim ORDER BY u.at, e.made_at, s.position, s.id) - 1,
+            s.text, s.quotes, s.origin, s.who, u.relation, u.fault, u.note, u.at
+          FROM kb_supports u JOIN kb_sayings s ON s.id = u.saying JOIN kb_entries e ON e.id = s.entry ORDER BY u.rowid;
+        CREATE INDEX kb_sources_by_claim ON kb_sources(claim, position);
+        CREATE INDEX kb_sources_by_item ON kb_sources(item);
+        CREATE INDEX kb_sources_by_speaker ON kb_sources(speaker) WHERE speaker IS NOT NULL;
+
+        CREATE TABLE kb_claims_rebuilt (
+          id TEXT PRIMARY KEY,
+          text TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          mark TEXT NOT NULL,
+          why TEXT NOT NULL,
+          checked TEXT NOT NULL,
+          holds TEXT,
+          since TEXT,
+          until TEXT,
+          dated TEXT,
+          state TEXT NOT NULL DEFAULT 'current' CHECK (state IN ('current', 'unsure', 'ended', 'changed', 'wrong')),
+          became TEXT REFERENCES kb_claims(id),
+          because TEXT,
+          whole INTEGER NOT NULL DEFAULT 0 CHECK (whole IN (0, 1)),
+          mine TEXT,
+          updated_at TEXT NOT NULL,
+          gone_at TEXT
+        );
+        INSERT INTO kb_claims_rebuilt (id, text, kind, mark, why, checked, mine, updated_at, gone_at)
+          SELECT id, text, kind, mark, why, checked, mine, updated_at, gone_at FROM kb_claims ORDER BY rowid;
+        DROP TABLE kb_supports;
+        DROP TABLE kb_claims;
+        ALTER TABLE kb_claims_rebuilt RENAME TO kb_claims;
+        CREATE INDEX kb_claims_became ON kb_claims(became) WHERE became IS NOT NULL;
+        INSERT INTO settings (key, value) SELECT 'knowledge.tables', 'waiting'
+          WHERE EXISTS (SELECT 1 FROM kb_changes WHERE tab IN ('kb_claims', 'kb_supports'));
+        """,
+    ]
+}

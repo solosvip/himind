@@ -165,9 +165,9 @@ final class KnowledgeSettling {
         case .remark:
             let said = try turn.saying(step.said).id
             // 要放上树的那一步没做成（用户刚把那一句删了）：这一笔也不记
-            guard try turn.row(.supports, said) != nil else { throw KnowledgeTurn.Declined(why: "这句说法没有归入知识树") }
-            try turn.update(.supports, said, ["fault": step.fault.map { .text($0.rawValue) } ?? .null,
-                                              "note": step.fault == nil ? .null : .text(step.why ?? "")])
+            guard let source = try turn.source(of: said)?["id"]?.text else { throw KnowledgeTurn.Declined(why: "这句说法没有归入知识树") }
+            try turn.update(.sources, source, ["fault": step.fault.map { .text($0.rawValue) } ?? .null,
+                                                "note": step.fault == nil ? .null : .text(step.why ?? "")])
             return said
         case .review:
             guard let entry else { throw Rejection(status: 400, message: "没说是哪个条目的总评") }
@@ -176,11 +176,11 @@ final class KnowledgeSettling {
         case .write: return try write(step)
         case .clear: return try clear(step)
         case .unused:
-            let claim = try turn.claim(try real(step.claim))
+            let place = try place(of: turn.claim(try real(step.claim)).id, on: real(step.topic))
             guard let why = step.why, !why.isEmpty else { throw Rejection(status: 400, message: "没说为什么没写进正文") }
             // 页上还引着的（用户自己写的段里有），就是写进去了
-            try turn.update(.claims, claim.id, ["unused": .text(turn.isCited(claim.id, onPageOf: claim.facet) ? "" : why)])
-            return claim.id
+            try turn.update(.places, place.id, ["unused": .text(turn.isCited(place.claim, onPageOf: place.facet) ? "" : why)])
+            return place.claim
         case .line:
             let topic = try turn.node(try real(step.topic), [.topic], "主题").id
             try turn.update(.nodes, topic, ["line": .text(Self.unmarked(try text(step.text))), "updated_at": .text(turn.stamp)])
@@ -207,14 +207,23 @@ final class KnowledgeSettling {
             return nil
         case .move:
             let claim = try turn.claim(try real(step.claim)), facet = try turn.node(try real(step.facet), [.facet], "这一面").id
-            guard try turn.topic(ofFacet: claim.facet) == turn.topic(ofFacet: facet) else { throw Rejection(status: 400, message: "只能在同一个主题里挪") }
-            guard claim.facet != facet else { return claim.id }
-            let last = try turn.database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_claims WHERE facet = ?", [.text(facet)])[0][0]
-            try turn.update(.claims, claim.id, ["facet": .text(facet), "position": last, "updated_at": .text(turn.stamp)])
-            try touched(claim.facet)
+            guard let place = try turn.topic(ofFacet: facet).flatMap({ try turn.place(of: claim.id, on: $0) }) else {
+                throw Rejection(status: 400, message: "只能在同一个主题里挪")
+            }
+            guard place.facet != facet else { return claim.id }
+            try turn.update(.places, place.id, ["facet": .text(facet), "position": turn.last(in: facet)])
+            try turn.update(.claims, claim.id, ["updated_at": .text(turn.stamp)])
+            try touched(place.facet)
             try touched(facet)
-            try turn.sweep(facet: claim.facet, into: facet)
+            try turn.sweep(facet: place.facet, into: facet)
             return claim.id
+        case .place:
+            let claim = try turn.claim(try real(step.claim)).id, facet = try turn.node(try real(step.facet), [.facet], "这一面").id
+            guard let topic = try turn.topic(ofFacet: facet), try turn.place(of: claim, on: topic) == nil else { return claim }
+            try turn.put(claim, in: facet)
+            try touched(facet)
+            if !fresh.contains(topic) { try turn.did(topic, .add, "补充「\(turn.name(of: facet))」") }
+            return claim
         case .order: return try order(step)
         case .wait: return try wait(step)
         case .skip:
@@ -238,19 +247,27 @@ final class KnowledgeSettling {
     private func support(_ step: Step) throws -> String {
         let claim = try turn.claim(try real(step.claim)), said = try saying(step.said), relation = step.relation ?? .same
         try turn.hold(claim.id, by: said, relation)
-        // 又有一条这么说，话没变，不用重写；补了东西的、说得相反的要
-        if relation == .same { try turn.bump(facet: claim.facet) } else {
-            try turn.reconsider(claim.id)
-            try touched(claim.facet)
-        }
+        // 又有一条这么说，话没变，不用重写；补了东西的、说得相反的要。放在几页上的，几页都要
+        if relation != .same { try turn.reconsider(claim.id) }
         let text = KnowledgeTurn.brief(KnowledgeTurn.shown(claim.row))
-        guard let topic = try turn.topic(ofFacet: claim.facet), !fresh.contains(topic) else { return claim.id }
-        switch relation {
-        case .same: try turn.did(topic, .support, text + "新增一条来源")
-        case .adds: try turn.did(topic, .support, text + "新增一条补充")
-        case .against: try turn.did(topic, .dispute, text + "出现不同说法")
+        for place in try turn.places(of: claim.id) {
+            try relation == .same ? turn.bump(facet: place.facet) : touched(place.facet)
+            guard let topic = try turn.topic(ofFacet: place.facet), !fresh.contains(topic) else { continue }
+            switch relation {
+            case .same: try turn.did(topic, .support, text + "新增一条来源")
+            case .adds: try turn.did(topic, .support, text + "新增一条补充")
+            case .against: try turn.did(topic, .dispute, text + "出现不同说法")
+            }
         }
         return claim.id
+    }
+
+    /// 在哪一页上的那一处；没说哪一页的是头一处
+    private func place(of claim: String, on topic: String?) throws -> KnowledgeTurn.Place {
+        guard let place = try turn.place(of: claim, on: topic.map { try turn.node($0, [.topic], "主题").id }) else {
+            throw Rejection(status: 400, message: "这一页上没有这条说法")
+        }
+        return place
     }
 
     private func check(_ step: Step) throws -> String {
@@ -264,21 +281,23 @@ final class KnowledgeSettling {
         let corrected = values["text"].map { $0 != claim.row["text"] } ?? false
         try turn.update(.claims, claim.id, values)
         guard old != mark.rawValue || corrected else { return claim.id }
-        try turn.stale(citing: claim.id, onPageOf: claim.facet)
+        try turn.stale(citing: claim.id)
         try turn.reconsider(claim.id)
-        try touched(claim.facet)
         let text = KnowledgeTurn.brief(corrected ? words ?? "" : KnowledgeTurn.shown(claim.row))
-        guard let topic = try turn.topic(ofFacet: claim.facet), !fresh.contains(topic) else { return claim.id }
-        if corrected {
-            try turn.did(topic, .correct, "更正：" + text)
-            return claim.id
-        }
-        switch mark {
-        case .confirmed: try turn.did(topic, .support, text + "已证实")
-        case .wrong: try turn.did(topic, .correct, "更正：" + text + "有误")
-        case .disputed: try turn.did(topic, .dispute, text + "出现不同说法")
-        case .single: try turn.did(topic, .correct, text + "改为单一来源")
-        case .opinion: try turn.did(topic, .correct, text + "改为观点")
+        for place in try turn.places(of: claim.id) {
+            try touched(place.facet)
+            guard let topic = try turn.topic(ofFacet: place.facet), !fresh.contains(topic) else { continue }
+            if corrected {
+                try turn.did(topic, .correct, "更正：" + text)
+                continue
+            }
+            switch mark {
+            case .confirmed: try turn.did(topic, .support, text + "已证实")
+            case .wrong: try turn.did(topic, .correct, "更正：" + text + "有误")
+            case .disputed: try turn.did(topic, .dispute, text + "出现不同说法")
+            case .single: try turn.did(topic, .correct, text + "改为单一来源")
+            case .opinion: try turn.did(topic, .correct, text + "改为观点")
+            }
         }
         return claim.id
     }
@@ -290,7 +309,7 @@ final class KnowledgeSettling {
         guard let topic = try turn.topic(ofFacet: facet) else { throw Rejection(status: 404, message: "这一面没有主题") }
         let cited = KnowledgePage.cited(text)
         for cite in cited {
-            guard try turn.claim(cite).facet == facet || turn.topic(ofFacet: turn.claim(cite).facet) == topic else {
+            guard try turn.place(of: turn.claim(cite).id, on: topic) != nil else {
                 throw Rejection(status: 400, message: "引了一句不在这个主题里的说法：\(cite)")
             }
         }
@@ -315,7 +334,7 @@ final class KnowledgeSettling {
             try turn.update(.paragraphs, id, same ? ["stale": .integer(0)] : ["text": .text(text), "stale": .integer(0), "updated_at": .text(turn.stamp)])
             for other in free.dropFirst() { try turn.update(.paragraphs, other, ["gone_at": .text(turn.stamp)]) }
         }
-        for cite in cited { try turn.update(.claims, cite, ["unused": .text("")]) }
+        for cite in cited { if let place = try turn.place(of: cite, on: topic) { try turn.update(.places, place.id, ["unused": .text("")]) } }
         for old in own { left.formUnion(KnowledgePage.cited(old[3].text ?? "")) }
         if !same { try turn.bump(facet: facet) }
         written.insert(facet)
@@ -325,7 +344,7 @@ final class KnowledgeSettling {
     /// 不装说法的一面没有要写的了：AI 写的那段收掉。面留着：收了面，就和用户删掉的分不开，以后再有也写不进来
     private func clear(_ step: Step) throws -> String {
         let facet = try turn.node(try real(step.facet), [.facet], "这一面").id
-        guard try turn.database.rows("SELECT 1 FROM kb_claims WHERE facet = ? AND gone_at IS NULL LIMIT 1", [.text(facet)]).isEmpty else {
+        guard try turn.isEmpty(facet) else {
             throw KnowledgeTurn.Declined(why: "这一面里还有说法")
         }
         written.insert(facet)
@@ -449,7 +468,7 @@ final class KnowledgeSettling {
         switch (owned.table, owned.column) {
         case (.nodes, "line"): return "这一句话是用户自己写的，不动"
         case (.paragraphs, _): return "这一段是用户自己写的，不动"
-        case (.claims, "facet"): return "这一句是用户放在这儿的，不动"
+        case (.places, "facet"): return "这一句是用户放在这儿的，不动"
         case (.claims, "mark"), (.claims, "why"): return "这个标记是用户自己定的，不动"
         default: return "这一栏是用户自己定的，不动"
         }

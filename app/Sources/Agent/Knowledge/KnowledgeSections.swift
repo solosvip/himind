@@ -13,7 +13,7 @@ extension KnowledgeStore {
     /// 一面（SQL 里叫 f）是不是这样的一节：树上数几面、挑哪几面放说法，都不算它
     static let isSection = """
         (f.name IN (\((KnowledgePage.sections + [KnowledgePage.old]).map { "'\($0)'" }.joined(separator: ", ")))
-          AND NOT EXISTS (SELECT 1 FROM kb_claims WHERE facet = f.id AND gone_at IS NULL))
+          AND NOT EXISTS (SELECT 1 FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL WHERE p.facet = f.id AND p.gone_at IS NULL))
         """
 
     /// 一页上是这样的一节的几面：号 → 叫什么

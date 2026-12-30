@@ -71,13 +71,13 @@ final class KnowledgeUndo {
         }
     }
 
-    private let turn: KnowledgeTurn
-    private let database: SQLite
-    private let changes: [Change]
+    let turn: KnowledgeTurn
+    let database: SQLite
+    let changes: [Change]
     /// 要退的那一回是什么时候、谁做的
-    private let since: String
+    let since: String
     private let hand: Knowledge.Hand
-    private var kept: [String] = []
+    private(set) var kept: [String] = []
     /// 这一回新添、现在还在的几行，照添的先后
     private var added: [Spot] = []
     /// 其中要留着的
@@ -95,17 +95,17 @@ final class KnowledgeUndo {
         added = try changes.filter { try $0.before == nil && turn.row($0.spot.table, key: $0.spot.key) != nil }.map(\.spot)
         try own()
         // 改了的退回去：先树上面几层，再里面的。条目里的几句放最后，照树上剩下什么定
-        let late: Set<KnowledgeTable> = [.supports, .sayings]
+        let late: Set<KnowledgeTable> = [.sources, .sayings]
         for change in try Self.sorted(changes.filter { !late.contains($0.spot.table) }, by: level) {
             if let before = change.before, let after = change.after { try revert(change.spot, before, after) }
         }
         for change in Self.sorted(changes, by: { change in Self.order(change.spot.table, change.before ?? [:]) }) {
             if let before = change.before, change.after == nil { try bringBack(change.spot, before) }
         }
-        for change in changes where change.spot.table == .supports {
+        for change in changes where change.spot.table == .sources {
             // 用户改过的那一句还靠它撑着，不退
             guard let before = change.before, let after = change.after,
-                  try turn.row(.supports, key: change.spot.key)?["claim"]?.text.map({ !stays.contains(Spot(table: .claims, key: [$0])) }) == true else {
+                  try turn.row(.sources, key: change.spot.key)?["claim"]?.text.map({ !stays.contains(Spot(table: .claims, key: [$0])) }) == true else {
                       continue
                   }
             try revert(change.spot, before, after)
@@ -120,7 +120,12 @@ final class KnowledgeUndo {
         return kept
     }
 
-    private func keep(_ spot: Spot) { if !kept.contains(spot.key[0]) { kept.append(spot.key[0]) } }
+    /// 报的是用户认得的那一样：放它的一处、撑着它的一处，都算那句说法
+    func keep(_ spot: Spot) {
+        var id = spot.key[0]
+        if spot.table == .places || spot.table == .sources { id = (try? turn.row(spot.table, key: spot.key)?["claim"]?.text) ?? id }
+        if !kept.contains(id) { kept.append(id) }
+    }
 
     // MARK: - 先后
 
@@ -145,16 +150,16 @@ final class KnowledgeUndo {
         case .sayings: 3
         case .nodes: 4 + level(row)
         case .claims: 20
-        case .paragraphs, .gaps: 21
-        case .supports, .related, .dropped: 22
+        case .places, .paragraphs, .gaps, .aliases: 21
+        case .sources, .related, .dropped: 22
         }
     }
 
     /// 拿掉：挂在下面的先拿
     private static func depth(_ table: KnowledgeTable) -> Int {
         switch table {
-        case .supports, .related, .dropped: 0
-        case .paragraphs, .gaps: 1
+        case .sources, .related, .dropped: 0
+        case .places, .paragraphs, .gaps, .aliases: 1
         case .claims: 2
         case .nodes: 3
         case .waiting, .sayings: 4
@@ -177,11 +182,22 @@ final class KnowledgeUndo {
             stays.insert(spot)
             keep(spot)
         }
-        let whole = stays
-        guard !whole.isEmpty else { return }
-        for spot in added where !stays.contains(spot) {
-            // 添的先后总是外面的在前，走一遍就够
-            if let row = try turn.row(spot.table, key: spot.key), let inside = Self.container(spot.table, row), stays.contains(inside) { stays.insert(spot) }
+        try fill()
+    }
+
+    /// 装在留着的一样里面的，都留。说法和放它的地方不分开：那一面留着，里面的说法、撑着它们的也留
+    private func fill() throws {
+        var found = !stays.isEmpty
+        while found {
+            found = false
+            for spot in added where !stays.contains(spot) {
+                guard let row = try turn.row(spot.table, key: spot.key) else { continue }
+                var around = Self.containers(spot.table, row)
+                if spot.table == .claims { around += try turn.places(of: spot.key[0]).map { Spot(table: .places, key: [$0.id]) } }
+                guard around.contains(where: stays.contains) else { continue }
+                stays.insert(spot)
+                found = true
+            }
         }
     }
 
@@ -190,13 +206,12 @@ final class KnowledgeUndo {
         [table == .gaps ? "filled_at" : "gone_at", "removed_at", "aside_at"].contains { row[$0] ?? .null != .null }
     }
 
-    /// 它装在哪一行里：段装在它那一面里，不归哪一面的装在主题里
-    private static func container(_ table: KnowledgeTable, _ row: Row) -> Spot? {
-        if table == .paragraphs, let facet = row["facet"]?.text { return Spot(table: .nodes, key: [facet]) }
+    /// 它装在哪几行里：段装在它那一面里，不归哪一面的装在主题里
+    private static func containers(_ table: KnowledgeTable, _ row: Row) -> [Spot] {
+        if table == .paragraphs, let facet = row["facet"]?.text { return [Spot(table: .nodes, key: [facet])] }
         // 分支留着，不等于里面这一回新开的主题也要留
-        if table == .nodes, row["kind"]?.text != Level.facet.rawValue { return nil }
-        guard let container = table.container, let key = row[container.column]?.text else { return nil }
-        return Spot(table: container.table, key: [key])
+        if table == .nodes, row["kind"]?.text != Level.facet.rawValue { return [] }
+        return table.containers.compactMap { container in row[container.column]?.text.map { Spot(table: container.table, key: [$0]) } }
     }
 
     /// 留着的一样，装着它的也得留；别的回往里放了东西的也留
@@ -210,6 +225,8 @@ final class KnowledgeUndo {
                 guard inside.contains(where: { !mine.contains($0) || stays.contains($0) }) else { continue }
                 stays.insert(spot)
                 if inside.contains(where: { !mine.contains($0) }) { keep(spot) }
+                // 说法留着，放它的那一处也得留
+                if spot.table == .claims { for place in try turn.places(of: spot.key[0]) { stays.insert(Spot(table: .places, key: [place.id])) } }
                 changed = true
             }
         }
@@ -219,18 +236,23 @@ final class KnowledgeUndo {
     private func references(to spot: Spot, live: Bool) throws -> [Spot] {
         let asked: [(table: KnowledgeTable, column: String, open: String?)] = switch spot.table {
         case .nodes:
-            [(.nodes, "parent", "gone_at"), (.claims, "facet", "gone_at"), (.paragraphs, "topic", "gone_at"), (.paragraphs, "facet", "gone_at"),
-                (.gaps, "topic", "filled_at")]
-                + (live ? [] : [(.nodes, "gone_to", nil)])
-        case .claims: [(.supports, "claim", nil)]
+            [(.nodes, "parent", "gone_at"), (.paragraphs, "topic", "gone_at"), (.paragraphs, "facet", "gone_at"), (.gaps, "topic", "filled_at"),
+                (.aliases, "topic", "gone_at")]
+                + (live ? [] : [(.places, "facet", nil), (.nodes, "gone_to", nil), (.sources, "speaker", nil)])
+        case .claims: [(.sources, "claim", nil), (.places, "claim", "gone_at"), (.claims, "became", nil)]
         case .directions: live ? [(.entries, "direction", "removed_at")] : []
         default: []
         }
-        return try asked.flatMap { table, column, open in
+        let found = try asked.flatMap { table, column, open in
             let filter = live ? open.map { " AND \($0) IS NULL" } ?? "" : ""
             return try database.rows("SELECT \(table.keys[0]) FROM \(table.rawValue) WHERE \(column) = ?\(filter)", [.text(spot.key[0])])
                 .compactMap { $0[0].text.map { Spot(table: table, key: [$0]) } }
         }
+        // 放在这一面里的几处：说法已经没了的，不算还在页面上
+        guard live, spot.table == .nodes else { return found }
+        return try found + database.rows("""
+            SELECT p.id FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL WHERE p.facet = ? AND p.gone_at IS NULL
+            """, [.text(spot.key[0])]).compactMap { $0[0].text.map { Spot(table: .places, key: [$0]) } }
     }
 
     // MARK: - 改了的退回去
@@ -275,6 +297,7 @@ final class KnowledgeUndo {
         // AI 归的，用户撤回了：不放回去等着归，不然转眼又归到老地方。要归，用户自己放
         if hand == .ai, back["state"]?.text == "pending" { (back["state"], back["why"]) = (.text("skipped"), .text("已撤回")) }
         try turn.update(.sayings, key: spot.key, back)
+        try turn.follow(sayings: spot.key)
     }
 
     /// 用户只撤回写好的正文：那几句先不再写，不然转眼又写回来一样的；以后这一面来了新的，再一起重写。
@@ -283,23 +306,29 @@ final class KnowledgeUndo {
         for change in changes {
             guard let row = try turn.row(change.spot.table, key: change.spot.key), !Self.gone(change.spot.table, row) else { continue }
             switch change.spot.table {
-            case .claims where row["unused"] ?? .null == .null:
-                let there = try turn.isCited(change.spot.key[0], onPageOf: row["facet"]?.text)
-                try turn.update(.claims, key: change.spot.key, ["unused": .text(there ? "" : "正文已撤回")])
+            // 那一回里改过的一句，和它放在哪一页，都算
+            case .claims: for place in try turn.places(of: change.spot.key[0]) { try rest(place.id, place.row) }
+            case .places: try rest(change.spot.key[0], row)
             case .paragraphs where !kept.contains(change.spot.key[0]): try turn.update(.paragraphs, key: change.spot.key, ["stale": .integer(0)])
             default: break
             }
         }
     }
 
+    private func rest(_ place: String, _ row: Row) throws {
+        guard row["unused"] ?? .null == .null else { return }
+        let there = try turn.isCited(row["claim"]?.text ?? "", onPageOf: row["facet"]?.text)
+        try turn.update(.places, place, ["unused": .text(there ? "" : "正文已撤回")])
+    }
+
     private func grown(_ saying: String) throws -> Bool {
-        try !database.rows("SELECT 1 FROM kb_supports u JOIN kb_claims c ON c.id = u.claim WHERE u.saying = ? AND c.gone_at IS NULL", [.text(saying)]).isEmpty
+        try !database.rows("SELECT 1 FROM kb_sources o JOIN kb_claims c ON c.id = o.claim WHERE o.saying = ? AND c.gone_at IS NULL", [.text(saying)]).isEmpty
     }
 
     // MARK: - 回到树上，得有地方
 
     /// 在树上的一行，它指着的几处都得还在：并进别处的跟过去，主题的上一层拿掉了就往上找一层。没地方放是 nil
-    private func housed(_ spot: Spot, _ row: Row) throws -> Row? {
+    func housed(_ spot: Spot, _ row: Row) throws -> Row? {
         guard !Self.gone(spot.table, row) else { return row }
         var row = row
         switch spot.table {
@@ -309,17 +338,29 @@ final class KnowledgeUndo {
             row["parent"] = .text(above)
             guard try fits(spot.key[0], row) else { return nil }
         case .claims:
-            guard let facet = try row["facet"]?.text.flatMap(home(of:)) else { return nil }
+            guard try placed(spot.key[0]) else { return nil }
+        case .places:
+            guard let facet = try row["facet"]?.text.flatMap(home(of:)), let claim = row["claim"]?.text, let topic = try turn.topic(ofFacet: facet) else {
+                return nil
+            }
+            // 那一页上已经有它了，不放两回
+            if let there = try turn.place(of: claim, on: topic), there.id != spot.key[0] { return nil }
             row["facet"] = .text(facet)
         case .paragraphs where row["facet"]?.text != nil:
             guard let facet = try row["facet"]?.text.flatMap(home(of:)), let topic = try turn.row(.nodes, facet)?["parent"] else { return nil }
             (row["facet"], row["topic"]) = (.text(facet), topic)
-        case .paragraphs, .gaps:
+        case .paragraphs, .gaps, .aliases:
             guard let topic = try row["topic"]?.text.flatMap(home(of:)) else { return nil }
             row["topic"] = .text(topic)
         default: break
         }
         return row
+    }
+
+    /// 说法回到树上，放它的几处至少有一处还在：现在就在的，和这一回里等着放回来的（它们比说法后放）
+    private func placed(_ claim: String) throws -> Bool {
+        let back = changes.filter { $0.spot.table == .places && $0.after == nil && $0.before?["claim"]?.text == claim }
+        return try (turn.places(of: claim).map(\.facet) + back.compactMap { $0.before?["facet"]?.text }).contains { try home(of: $0) != nil }
     }
 
     /// 层数对得上：在上一层里放得下，自己下面的也放得下
@@ -359,8 +400,16 @@ final class KnowledgeUndo {
             guard let housed = try housed(spot, row) else { return keep(spot) }
             row = housed
         }
-        // 指着的一行已经真没了的，放不回来
-        if spot.table == .supports, try turn.row(.claims, row["claim"]?.text ?? "") == nil || turn.row(.sayings, spot.key[0]) == nil { return keep(spot) }
+        // 指着的一行已经真没了的，放不回来。从条目来的那句，字和原话照条目现在的写
+        if spot.table == .places, try turn.row(.claims, row["claim"]?.text ?? "") == nil { return keep(spot) }
+        if spot.table == .sources {
+            guard let claim = row["claim"]?.text, try turn.row(.claims, claim) != nil else { return keep(spot) }
+            if let saying = row["saying"]?.text {
+                guard let words = try turn.words(of: saying), try turn.source(of: saying) == nil else { return keep(spot) }
+                row.merge(words) { $1 }
+            }
+            if row["position"] == nil { row["position"] = try turn.next(.sources, "claim", claim) }
+        }
         for column in spot.table.places where spot.table != .related {
             if let place = row[column]?.text, try turn.row(.nodes, place) == nil { return keep(spot) }
         }
@@ -370,7 +419,7 @@ final class KnowledgeUndo {
     private func takeAway(_ spot: Spot) throws {
         // 用户已经拿掉了的，就那样
         guard let row = try turn.row(spot.table, key: spot.key), !Self.gone(spot.table, row) else { return }
-        if spot.table == .claims, let facet = row["facet"]?.text { try turn.stale(citing: spot.key[0], onPageOf: facet) }
+        if spot.table == .places, let facet = row["facet"]?.text, let claim = row["claim"]?.text { try turn.stale(citing: claim, onPageOf: facet) }
         // 拿掉了的东西还指着它：行留着，记成拿掉
         guard try references(to: spot, live: false).isEmpty else {
             try turn.update(spot.table, key: spot.key, ["gone_at": .text(turn.stamp)])
@@ -400,83 +449,6 @@ final class KnowledgeUndo {
         if try !database.rows("SELECT 1 FROM kb_sayings WHERE waiting = ? LIMIT 1", [id]).isEmpty { return keep(spot) }
         guard try database.rows("SELECT 1 FROM kb_waiting WHERE trunk = ? LIMIT 1", [id]).isEmpty, row["declined"]?.integer != 1 else { return }
         try turn.delete(.waiting, key: spot.key)
-    }
-
-    // MARK: - 收拾
-
-    /// 退完以后对一遍：段落跟着它那一面走，没依据的说法收掉，待归类里空了的收掉、又有了东西的打开，条目重新归组
-    private func mend() throws {
-        for change in changes where change.spot.table == .nodes && change.before?["parent"] != nil {
-            for row in try database.rows("""
-                SELECT p.id, n.parent FROM kb_paragraphs p JOIN kb_nodes n ON n.id = p.facet WHERE p.facet = ? AND p.topic != n.parent
-                """, [.text(change.spot.key[0])]) {
-                if let id = row[0].text { try turn.update(.paragraphs, id, ["topic": row[1]]) }
-            }
-        }
-        for row in try database.rows("""
-            SELECT id, facet FROM kb_claims c WHERE gone_at IS NULL AND checked = '[]' AND NOT EXISTS (SELECT 1 FROM kb_supports WHERE claim = c.id)
-            """) {
-            guard let id = row[0].text, let facet = row[1].text else { continue }
-            keep(Spot(table: .claims, key: [id]))
-            try turn.stale(citing: id, onPageOf: facet)
-            try turn.update(.claims, id, ["gone_at": .text(turn.stamp)])
-            let topic = try turn.topic(ofFacet: facet)
-            try turn.sweep(facet: facet)
-            if let topic { try turn.sweep(topic: topic) }
-        }
-        for row in try database.rows("""
-            SELECT u.saying FROM kb_supports u JOIN kb_claims c ON c.id = u.claim JOIN kb_sayings s ON s.id = u.saying
-            WHERE c.gone_at IS NULL AND s.state != 'settled'
-            """) {
-            if let saying = row[0].text { try turn.update(.sayings, saying, ["state": .text("settled"), "waiting": .null, "why": .null]) }
-        }
-        try stale()
-        // 有几处没退成：放回来的说法写着写进正文了，可引它的那一段后来又换过
-        if !kept.isEmpty { for change in changes where change.spot.table == .claims { try turn.reconsider(ifUncited: change.spot.key[0]) } }
-        try cells()
-        for change in changes {
-            if change.spot.table == .entries { try turn.regroup(change.spot.key[0]) }
-            if change.spot.table == .directions { try turn.regroup(direction: change.spot.key[0]) }
-        }
-    }
-
-    /// 回来了、挪回来了的说法：那一段后来重写过、没引它的，记成要重写；引着别处的说法的几段也是
-    private func stale() throws {
-        var pages: Set<String> = []
-        // 只记了写没写进正文的不算：说法一个字没动
-        for change in changes where change.spot.table == .claims && change.before.map({ Array($0.keys) }) != ["unused"] {
-            guard let row = try turn.row(.claims, key: change.spot.key), row["gone_at"] ?? .null == .null, let facet = row["facet"]?.text else { continue }
-            if let topic = try turn.topic(ofFacet: facet) { pages.insert(topic) }
-            for found in try database.rows("SELECT id, text, mine FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL AND updated_at > ?",
-                [.text(facet), .text(since)]) {
-                guard let id = found[0].text, KnowledgeTable.mine(found[2].text)["text"] == nil,
-                    !KnowledgePage.cited(found[1].text ?? "").contains(change.spot.key[0]) else {
-                    continue
-                }
-                try turn.update(.paragraphs, id, ["stale": .integer(1)])
-            }
-        }
-        for topic in pages.sorted() { try turn.recheck(page: topic) }
-    }
-
-    private func cells() throws {
-        func each(_ sql: String, _ body: (String) throws -> Void) throws { for row in try database.rows(sql) { if let id = row[0].text { try body(id) } } }
-        try each("SELECT DISTINCT w.id FROM kb_sayings s JOIN kb_waiting w ON w.id = s.waiting WHERE s.waiting IS NOT NULL AND w.done_at IS NOT NULL") {
-            try turn.update(.waiting, $0, ["done_at": .null])
-        }
-        try each("SELECT w.id FROM kb_waiting w WHERE w.kind = 'claims' AND w.done_at IS NULL AND NOT EXISTS (SELECT 1 FROM kb_sayings WHERE waiting = w.id)") {
-            try turn.update(.waiting, $0, ["done_at": .text(turn.stamp)])
-        }
-        // 等的那根主干已经点过头、说过不要了：不用等了
-        try each("SELECT w.id FROM kb_waiting w JOIN kb_waiting t ON t.id = w.trunk WHERE w.done_at IS NULL AND t.done_at IS NOT NULL") {
-            try turn.update(.waiting, $0, ["trunk": .null])
-        }
-        try each("""
-            SELECT t.id FROM kb_waiting t WHERE t.kind = 'trunk' AND t.done_at IS NULL
-              AND NOT EXISTS (SELECT 1 FROM kb_waiting WHERE trunk = t.id AND done_at IS NULL)
-            """) {
-            try turn.update(.waiting, $0, ["done_at": .text(turn.stamp)])
-        }
     }
 }
 

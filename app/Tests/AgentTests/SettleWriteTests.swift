@@ -193,8 +193,8 @@ import Testing
         #expect(Self.read("一句话：提到 95.5 度\n没写：S1｜用不上").must.keys.sorted() == ["F1", WriteReader.line])
         #expect(Self.read("一句话：先提水温\n没写：S1、S2｜用不上").must.isEmpty)
         #expect(Self.steps("一句话：先提水温\n没写：S1、S2｜和 S3 说的是一件事").prefix(2) == [
-            Step(op: .unused, claim: "sA", why: "和「两分钟就滴完的，磨细一格」说的是一件事"),
-            Step(op: .unused, claim: "sB", why: "和「两分钟就滴完的，磨细一格」说的是一件事"),
+            Step(op: .unused, topic: "nT", claim: "sA", why: "和「两分钟就滴完的，磨细一格」说的是一件事"),
+            Step(op: .unused, topic: "nT", claim: "sB", why: "和「两分钟就滴完的，磨细一格」说的是一件事"),
         ])
     }
 
@@ -252,11 +252,11 @@ import Testing
         #expect(read.must.isEmpty && read.better.isEmpty, "\(read.must) \(read.better)")
         #expect(Self.steps(good + "\n一句话：换一句", Self.again) == [
             Step(op: .write, facet: "fA", text: "**先提水温**\n- **水温**：提到 92 度就不酸了[^sA]\n- **粗细**：还酸就磨细，两分钟就滴完的小林这么试过[^sC]"),
-            Step(op: .unused, claim: "sB", why: "未说明原因"),
+            Step(op: .unused, topic: "nT", claim: "sB", why: "未说明原因"),
             Step(op: .filled, gap: "gA"),
         ], "用户那一段里引着的 S2 也交给「存」，它自己认得出是写进去了")
         let changed = Self.steps(good + "\n没写：S3｜还是用不上", Self.again)
-        #expect(changed.contains(Step(op: .unused, claim: "sD", why: "还是用不上")))
+        #expect(changed.contains(Step(op: .unused, topic: "nT", claim: "sD", why: "还是用不上")))
     }
 
     @Test("「从哪开始」：开在最前头；页上已经有这一面的，写成 F0 也认成它") func start() {
@@ -304,7 +304,7 @@ import Testing
         }
         let changed = Self.steps(finer + "\n\nF1\n**水温、粗细一样样调。** 先提到 92 度[^S1]，还酸再磨细[^S3]，小林这么试过。\n没写：S2｜和「粗细」没关系", page)
         #expect(changed.contains(Step(op: .write, facet: "fA", text: "**水温、粗细一样样调。** 先提到 92 度[^sA]，还酸再磨细[^sC]，小林这么试过。")))
-        #expect(changed.contains(Step(op: .unused, claim: "sB", why: "和「粗细」没关系")))
+        #expect(changed.contains(Step(op: .unused, topic: "nT", claim: "sB", why: "和「粗细」没关系")))
         let wrong = finer + "\n\nF1\n**先提到 93.5 度。** 就不酸了[^S1]。", read = Self.read(wrong, page)
         #expect(Array(read.must.keys) == ["F1"] && read.kept == ["F2"] && !Self.steps(wrong, page).contains { $0.facet == "fA" || $0.op == .unused })
     }

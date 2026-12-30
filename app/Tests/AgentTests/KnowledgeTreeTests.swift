@@ -164,7 +164,9 @@ import Testing
     static func mine(_ library: Library) async throws -> [String: String] {
         try await library.withKnowledge { store in
             var kept: [String: String] = [:]
-            for (table, place) in [("kb_nodes", "parent"), ("kb_claims", "facet"), ("kb_paragraphs", "topic"), ("kb_entries", "item")] {
+            for (table, place) in [
+                ("kb_nodes", "parent"), ("kb_claims", "gone_at"), ("kb_places", "facet"), ("kb_paragraphs", "topic"), ("kb_entries", "item"),
+            ] {
                 for row in try store.database.rows("SELECT id, mine, \(place) FROM \(table) WHERE mine IS NOT NULL") {
                     let fields = KnowledgeTable.mine(row[1].text)
                     let moved = fields[KnowledgeTurn.place] == nil ? "" : "挪到 \(row[2])"

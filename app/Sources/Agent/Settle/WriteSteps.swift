@@ -88,14 +88,14 @@ struct WriteSteps {
                 guard let code = question.code(claim.id), !written.contains(code), !failed.contains(moves[code] ?? "") else { continue }
                 let why = answer.unused[code].map(said) ?? ""
                 if why.isEmpty, claim.unused != nil { continue }
-                steps.append(Step(op: .unused, claim: claim.id, why: why.isEmpty ? "未说明原因" : why))
+                steps.append(Step(op: .unused, topic: question.page.id, claim: claim.id, why: why.isEmpty ? "未说明原因" : why))
             }
         }
         // 没换的那几面里的，从「有争议」里拿掉时说了为什么的：不记的话又轮到写，多问一回
         let asked = Set((question.wanted + changed).flatMap { question.facet($0)?.claims ?? [] }.map(\.id))
         for (code, why) in answer.unused.sorted(by: { WriteAnswer.before($0.key, $1.key) }) where !written.contains(code) && !why.isEmpty {
             guard let claim = question.claim(code), !asked.contains(claim.id) else { continue }
-            steps.append(Step(op: .unused, claim: claim.id, why: said(why)))
+            steps.append(Step(op: .unused, topic: question.page.id, claim: claim.id, why: said(why)))
         }
     }
 

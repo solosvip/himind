@@ -5,7 +5,8 @@ extension KnowledgeStore {
     /// 一面（f）等不等着写：AI 那一段记着要重写，或者有说法还没轮到写。用户把 AI 那一段删了的不再写（KnowledgeSettling.write 也不收）
     private static let waits = """
         (EXISTS (SELECT 1 FROM kb_paragraphs WHERE facet = f.id AND +stale = 1 AND gone_at IS NULL AND json_extract(mine, '$.text') IS NULL)
-          OR (EXISTS (SELECT 1 FROM kb_claims WHERE facet = f.id AND unused IS NULL AND gone_at IS NULL)
+          OR (EXISTS (SELECT 1 FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+                WHERE p.facet = f.id AND p.unused IS NULL AND p.gone_at IS NULL)
             AND (NOT EXISTS (SELECT 1 FROM kb_paragraphs WHERE facet = f.id AND text != '' AND json_extract(mine, '$.place') IS NOT NULL)
               OR EXISTS (SELECT 1 FROM kb_paragraphs WHERE facet = f.id AND text != '' AND gone_at IS NULL AND json_extract(mine, '$.text') IS NULL))))
         """
@@ -14,7 +15,8 @@ extension KnowledgeStore {
     static let unwritten = """
         t.gone_at IS NULL AND t.id IN (
             SELECT topic FROM kb_paragraphs WHERE stale = 1
-            UNION SELECT n.parent FROM kb_claims c JOIN kb_nodes n ON n.id = c.facet WHERE c.unused IS NULL AND c.gone_at IS NULL)
+            UNION SELECT n.parent FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL JOIN kb_nodes n ON n.id = p.facet
+              WHERE p.unused IS NULL AND p.gone_at IS NULL)
           AND EXISTS (SELECT 1 FROM kb_nodes f WHERE f.parent = t.id AND f.gone_at IS NULL AND \(waits))
         """
     /// 等着写的主题，先动的在前
@@ -66,16 +68,21 @@ extension KnowledgeStore {
 
     /// 一回动了哪几个主题的说法：正文是照说法写的。只多了一处来源、只换了先后、只写了原来那句差在哪的不算
     private func pages(of changes: [KnowledgeUndo.Change]) throws -> Set<String> {
-        let quiet: Set<String> = ["position", "updated_at", "unused", "checked", "why"]
+        let quiet: Set<String> = ["updated_at", "checked", "why"]
         var facets: Set<String> = [], topics: Set<String> = []
+        func add(_ asked: String, _ id: String) throws { for row in try database.rows(asked, [.text(id)]) { row[0].text.map { _ = facets.insert($0) } } }
         for change in changes {
             let id = change.spot.key[0], whole = change.before == nil || change.after == nil, columns = Set(change.before?.keys.map { $0 } ?? [])
             switch change.spot.table {
             case .claims where whole || !columns.isSubset(of: quiet):
-                facets.formUnion(try [change.before?["facet"]?.text, rows(.claims, "WHERE id = ?", [.text(id)]).first?["facet"]].compactMap { $0 })
-            case .supports where whole || !columns.isSubset(of: KnowledgeTable.remarks):
-                for row in try database.rows("SELECT c.facet, u.relation FROM kb_supports u JOIN kb_claims c ON c.id = u.claim WHERE u.saying = ?", [.text(id)])
-                where row[1].text != Knowledge.Relation.same.rawValue { row[0].text.map { _ = facets.insert($0) } }
+                try add("SELECT facet FROM kb_places WHERE claim = ? AND gone_at IS NULL", id)
+            case .places where whole || !columns.isSubset(of: KnowledgeTable.places.quiet):
+                change.before?["facet"]?.text.map { _ = facets.insert($0) }
+                try add("SELECT facet FROM kb_places WHERE id = ?", id)
+            case .sources where whole || !columns.isSubset(of: KnowledgeTable.sources.quiet):
+                try add("""
+                    SELECT p.facet FROM kb_sources o JOIN kb_places p ON p.claim = o.claim AND p.gone_at IS NULL WHERE o.id = ? AND o.relation != 'same'
+                    """, id)
             case .nodes where KnowledgeID.kind(of: id) == .facet && (whole || !columns.isDisjoint(with: ["parent", "gone_at"])):
                 facets.insert(id)
                 change.before?["parent"]?.text.map { _ = topics.insert($0) }

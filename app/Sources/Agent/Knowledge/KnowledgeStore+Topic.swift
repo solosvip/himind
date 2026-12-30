@@ -120,7 +120,12 @@ extension KnowledgeStore {
     private func claims(in facets: [String]) throws -> [Knowledge.Claim] {
         guard !facets.isEmpty else { return [] }
         let order = Dictionary(facets.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-        let rows = try rows(.claims, "WHERE facet IN (\(Self.marks(facets.count))) AND gone_at IS NULL ORDER BY position, id", facets.map(SQLite.Value.text))
+        let columns = KnowledgeTable.claims.columns
+        let rows = try database.rows("""
+            SELECT \(columns.map { "c." + $0 }.joined(separator: ", ")), p.facet, p.unused
+            FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+            WHERE p.facet IN (\(Self.marks(facets.count))) AND p.gone_at IS NULL ORDER BY p.position, c.id
+            """, facets.map(SQLite.Value.text)).map { OwnedRow(Dictionary(uniqueKeysWithValues: zip(columns + ["facet", "unused"], $0))) }
         let supports = try supports(of: rows.compactMap { $0["id"] })
         return rows.enumerated().sorted { a, b in (order[a.element["facet"] ?? ""] ?? 0, a.offset) < (order[b.element["facet"] ?? ""] ?? 0, b.offset) }
             .compactMap { _, row in
@@ -139,10 +144,10 @@ extension KnowledgeStore {
         let onTree = try directions.onTree()
         for chunk in Self.chunks(claims) {
             for row in try database.rows("""
-                SELECT u.claim, s.id, s.entry, s.text, s.origin, s.who, s.quotes, u.relation, e.title, e.stake, e.mine, e.item, e.removed_at, u.fault, u.note,
+                SELECT o.claim, s.id, s.entry, o.text, o.origin, o.who, o.quotes, o.relation, e.title, e.stake, e.mine, o.item, e.removed_at, o.fault, o.note,
                   e.direction
-                FROM kb_supports u JOIN kb_sayings s ON s.id = u.saying JOIN kb_entries e ON e.id = s.entry
-                WHERE u.claim IN (\(Self.marks(chunk.count))) ORDER BY u.at, e.made_at, s.position, s.id
+                FROM kb_sources o JOIN kb_sayings s ON s.id = o.saying JOIN kb_entries e ON e.id = s.entry
+                WHERE o.claim IN (\(Self.marks(chunk.count))) ORDER BY o.position, o.id
                 """, chunk.map(SQLite.Value.text)) {
                 guard let claim = row[0].text, let saying = row[1].text, let entry = row[2].text, let item = row[11].integer else { continue }
                 let mine = KnowledgeTable.mine(row[10].text), stake = mine["stake"] ?? row[9].text
@@ -208,7 +213,7 @@ extension KnowledgeStore {
             }
             for row in try database.rows("""
                 SELECT f.parent, COALESCE(json_extract(c.mine, '$.mark'), c.mark), COUNT(*)
-                FROM kb_nodes f JOIN kb_claims c ON c.facet = f.id AND c.gone_at IS NULL
+                FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
                 WHERE f.parent IN (\(many)) AND f.gone_at IS NULL GROUP BY 1, 2
                 """, asked) {
                 guard let id = row[0].text, let mark = row[1].text.flatMap(Knowledge.Mark.init(rawValue:)) else { continue }

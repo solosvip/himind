@@ -105,7 +105,7 @@ extension Knowledge {
                 case write
                 /// 不装说法的一面（「有争议」）没有要写的了：facet，收掉 AI 写的那段，面留着
                 case clear
-                /// 一句没写进正文：claim、why
+                /// 一句没写进正文：claim、why，topic 是哪一页的正文（不写的是它头一处那一页）
                 case unused
                 /// 写主题的一句话：topic、text
                 case line
@@ -117,6 +117,8 @@ extension Knowledge {
                 case relate
                 /// 一句挪到同一个主题的另一面：claim、facet
                 case move
+                /// 一句也放到另一页上：claim、facet（那一页的一面）。改这一句，几页都变；那一页上已经有它的不动
+                case place
                 /// 一个主题里几面换先后：topic、facets。没写到的几面留在原来的位置
                 case order
                 /// 放不准的进待归类：claims、name、why、near。放进已有的一格写 to（name 写了就是改名）；哪根主干都不收的写 trunk

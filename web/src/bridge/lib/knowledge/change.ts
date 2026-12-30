@@ -16,8 +16,8 @@ export type KnowledgeChange =
   | { op: 'star'; id: string; on: boolean }
   /** 选题写没写过；写了的可以带发出去的网址，不带就是没有 */
   | { op: 'status'; id: string; state: IdeaState; url?: string }
-  /** 主题移到别的分支；说法、一个方面移到别的主题 */
-  | { op: 'move'; ids: readonly string[]; to: string }
+  /** 主题移到别的分支；说法、一个方面移到别的主题。说法能放在好几页上，page 写从哪一页（主题）移走，别的页上的还在 */
+  | { op: 'move'; ids: readonly string[]; to: string; page?: string }
   | { op: 'merge'; ids: readonly string[]; into: string }
   /** 在一个主题里添一段自己写的 */
   | { op: 'create'; kind: 'paragraph'; to: string; text: string }

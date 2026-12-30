@@ -40,7 +40,11 @@ extension KnowledgeStore {
                     (quote.state, quote.now) = (found.state == .found ? nil : found.state, found.now)
                     return quote
                 }
-                if new != old { try database.execute("UPDATE \(table) SET quotes = ? WHERE id = ?", [try Self.json(new), row[0]]) }
+                guard new != old else { continue }
+                let quotes = try Self.json(new)
+                try database.execute("UPDATE \(table) SET quotes = ? WHERE id = ?", [quotes, row[0]])
+                // 撑着树上的那几句，出处里抄的那份一起换
+                if table == "kb_sayings" { try database.execute("UPDATE kb_sources SET quotes = ? WHERE saying = ?", [quotes, row[0]]) }
             }
         }
         try database.execute("UPDATE kb_items SET checked = ? WHERE id = ?", [.text(text.version), .integer(item)])
@@ -188,6 +192,7 @@ private final class KnowledgeSplitting {
             }
         }
         for was in old where !["settled", "waiting", "aside"].contains(was.state) { try turn.move(was.id, to: "aside") }
+        try turn.follow(sayings: claims.suffix(entry.claims.count))
     }
 
     /// 上回有、这回没有的一份：用户动过的、撑着树上的话的留着，别的收起来
