@@ -99,7 +99,8 @@ final class KnowledgeUndo {
         for change in try Self.sorted(changes.filter { !late.contains($0.spot.table) }, by: level) {
             if let before = change.before, let after = change.after { try revert(change.spot, before, after) }
         }
-        for change in Self.sorted(changes, by: { change in Self.order(change.spot.table, change.before ?? [:]) }) {
+        let nested = nesting(changes.compactMap { $0.after == nil && $0.spot.table == .nodes ? $0.before : nil })
+        for change in Self.sorted(changes, by: { Self.order($0.spot.table, $0.before ?? [:]) * 100 + (nested[$0.spot.key[0]] ?? 0) }) {
             if let before = change.before, change.after == nil { try bringBack(change.spot, before) }
         }
         for change in changes where change.spot.table == .sources {
@@ -111,7 +112,11 @@ final class KnowledgeUndo {
             try revert(change.spot, before, after)
         }
         try hold()
-        for spot in Self.sorted(added.reversed(), by: { Self.depth($0.table) }) where !stays.contains(spot) && spot.table != .waiting { try takeAway(spot) }
+        let deep = nesting(try added.filter { $0.table == .nodes }.compactMap { try turn.row(.nodes, key: $0.key) })
+        let last = Self.sorted(added.reversed()) { Self.depth($0.table) * 100 - (deep[$0.key[0]] ?? 0) }
+        for spot in last where !stays.contains(spot) && spot.table != .waiting {
+            try takeAway(spot)
+        }
         for change in changes where change.spot.table == .sayings {
             if let before = change.before, let after = change.after { try revert(saying: change.spot, before, after) }
         }
@@ -136,8 +141,20 @@ final class KnowledgeUndo {
 
     /// 退回去：主干、分支……一层层往下，然后是说法、段
     private func level(_ change: Change) throws -> Int {
-        guard change.spot.table == .nodes else { return change.spot.table == .claims ? 10 : 11 }
-        return Self.level(try turn.row(.nodes, key: change.spot.key) ?? [:])
+        guard change.spot.table == .nodes else { return change.spot.table == .claims ? 100 : 110 }
+        // 主题挂在主题下：这一回里收掉的那几个先放回来，挂在它们下面的才回得去
+        let back = change.before?["gone_at"] == .null
+        return Self.level(try turn.row(.nodes, key: change.spot.key) ?? [:]) * 10 + (back ? 0 : 1)
+    }
+
+    /// 这几处里，各挂在几层别的几处下面（主题能挂在主题下，光看是哪一种分不出先后）
+    private func nesting(_ rows: [Row]) -> [String: Int] {
+        let above = rows.reduce(into: [String: String]()) { if let id = $1["id"]?.text { $0[id] = $1["parent"]?.text ?? "" } }
+        return above.keys.reduce(into: [:]) { found, id in
+            var at = above[id] ?? "", far = 0
+            while let next = above[at], far < 50 { (at, far) = (next, far + 1) }
+            found[id] = far
+        }
     }
 
     private static func level(_ row: Row) -> Int { row["kind"]?.text.flatMap(Level.init(rawValue:)).flatMap(Level.allCases.firstIndex) ?? 9 }
@@ -453,13 +470,13 @@ final class KnowledgeUndo {
 }
 
 extension Knowledge.Level {
-    /// 能不能直接放在 above 底下：主题可以挂在上面任何一层
+    /// 能不能直接放在 above 底下：主题可以挂在上面任何一层，也可以挂在别的主题下面
     func sits(in above: Self) -> Bool {
         switch self {
         case .trunk: false
         case .branch: above == .trunk
         case .twig: above == .branch
-        case .topic: above == .trunk || above == .branch || above == .twig
+        case .topic: above != .facet
         case .facet: above == .topic
         }
     }

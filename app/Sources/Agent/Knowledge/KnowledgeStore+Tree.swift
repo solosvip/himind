@@ -3,7 +3,8 @@ import Foundation
 // 读：整棵树（左栏和全景都照它）、一个分支的页、一段一段的主题。数都照 KnowledgeShape 记着的算，不现查库。
 extension KnowledgeStore {
     func tree(_ timeZone: TimeZone, now: Date) throws -> Knowledge.Tree {
-        let topics = try shape.all(.topic), saved = try shape.savedDates()
+        // 还没上树的主题不算
+        let topics = try shape.trunks().flatMap { try shape.topics(under: $0.id) }, saved = try shape.savedDates()
         let river = KnowledgeRiver(saved, timeZone), listed = topics.count < Knowledge.Tree.listLimit
         var flows: [Knowledge.River.Flow] = [], grown = ItemBits(), facets: [String: Int] = [:]
         if listed {
@@ -13,7 +14,7 @@ extension KnowledgeStore {
             }
         }
         func node(_ spot: KnowledgeShape.Spot) throws -> (node: Knowledge.Node, items: ItemBits) {
-            let below = try shape.children(of: spot.id), here = below.filter { $0.kind == .topic }
+            let below = try shape.children(of: spot.id), here = try hanging(below)
             var items = ItemBits(), direct = ItemBits(), children: [Knowledge.Node] = [], latest = here.map(\.updatedAt).max(), count = here.count
             for topic in here { direct.insert(topic.items) }
             items.formUnion(direct)
@@ -39,7 +40,7 @@ extension KnowledgeStore {
                 excludes: spot.excludes.flatMap { $0.isEmpty ? nil : $0 },
                           topics: count, items: items.count, updatedAt: latest, children: spot.kind == .twig ? nil : children, list: list), items)
         }
-        let trunks = try shape.children(of: nil).filter { $0.kind == .trunk }.map { trunk in
+        let trunks = try shape.trunks().map { trunk in
             let whole = try node(trunk)
             grown.formUnion(whole.items)
             return whole.node
@@ -59,6 +60,11 @@ extension KnowledgeStore {
     /// 最近更新的在前，一样新的照号
     private static func newest(_ a: KnowledgeShape.Spot, _ b: KnowledgeShape.Spot) -> Bool { (b.updatedAt, a.id) < (a.updatedAt, b.id) }
 
+    /// 直接挂着的主题，连挂在它们下面的
+    private func hanging(_ below: [KnowledgeShape.Spot]) throws -> [KnowledgeShape.Spot] {
+        try below.filter { $0.kind == .topic }.flatMap { try shape.topics(under: $0.id) }
+    }
+
     /// 主干、分支、下级分支里的一处和它的数，不带下一层
     private func node(_ spot: KnowledgeShape.Spot) throws -> (node: Knowledge.Node, topics: [KnowledgeShape.Spot]) {
         let topics = try shape.topics(under: spot.id)
@@ -75,7 +81,7 @@ extension KnowledgeStore {
 
     /// 一个分支的页：下一层一处一组，各给前几个主题；直接挂着的主题自成一组
     func branch(_ asked: String, rows: Int) throws -> Knowledge.Branch {
-        let spot = try standing(asked), below = try shape.children(of: spot.id), here = below.filter { $0.kind == .topic }
+        let spot = try standing(asked), below = try shape.children(of: spot.id), here = try hanging(below)
         var groups: [Knowledge.Branch.Group] = []
         if !here.isEmpty {
             groups.append(.init(node: Self.node(spot, here), topics: here.count, rows: try topicRows(Array(here.sorted(by: Self.newest).prefix(rows)))))

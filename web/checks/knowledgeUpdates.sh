@@ -266,5 +266,18 @@ for step in 1 2 3 4; do
   sleep 0.4
 done
 expect "滚到头接着要下一截（防：只看得到头两百回）" "document.querySelectorAll('.kb-feed > li').length > 200"
+
+# himind 自己读收藏写的两回：没经过条目；一回来自拖进来的文件，写的那一页还没上树
+open_updates recent '&kbstudy=1'
+feed="[...document.querySelectorAll('.kb-feed > li')]"
+expect "自己读的一条写了三页：写着是谁的哪条收藏，三页各写做了什么（防：没有条目就写成「AI 查证」、题目空着）" \
+  "(() => { const [one] = $feed; return one?.querySelector('.kb-feed-from span:nth-child(2)').textContent === '周末烘豆'
+    && one.querySelector('.kb-feed-tx').textContent === '我这一年冲咖啡的笔记' && one.querySelectorAll('ul button').length === 3
+    && one.querySelector('ul button span span').textContent === '改了「水温」：94 度才不酸'; })() && $played"
+ab eval "document.querySelectorAll('.kb-feed > li > .kb-feed-it')[1].click()" >/dev/null
+expect "来自拖进来的文件、页还没上树：写着「文件」，树照样摆着、不引线到不相干的叶子（防：找不到那一页就出错）" \
+  "(() => { const two = ${feed}[1]; return two.hasAttribute('data-on') && two.querySelector('.kb-feed-from span:nth-child(2)').textContent === '文件'
+    && two.querySelector('ul button b').textContent === '搬家' && $names.length === 0 && $stems > 8; })() && $played"
+ab screenshot "$shots/知识库-最近更新-自己读的.png" >/dev/null 2>&1
 no_page_errors "知识库：最近更新很多和没有"
 fi

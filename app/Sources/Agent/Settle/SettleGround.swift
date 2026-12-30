@@ -95,7 +95,7 @@ extension KnowledgeStore {
             .init(id: spot.id, name: spot.name, takes: spot.takes ?? "", excludes: spot.excludes ?? "",
                   below: try shape.children(of: spot.id).filter { $0.kind != .topic }.map(limb))
         }
-        let trunks = try shape.children(of: nil)
+        let trunks = try shape.trunks()
         ground.trunks = try trunks.map(limb)
         ground.topics = try trunks.flatMap { try shape.topics(under: $0.id) }
             .map { .init(id: $0.id, name: $0.name, under: $0.parent ?? "", facets: facets[$0.id] ?? []) }

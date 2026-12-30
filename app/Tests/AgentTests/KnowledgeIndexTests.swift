@@ -41,6 +41,14 @@ import Testing
         KnowledgeStore.homes(2),
         KnowledgeStore.onPage,
         KnowledgeStore.voices(2),
+        // 每存一条自己读一遍：接着读哪一条、别的活还排没排着它；一条说法是谁说的；想归在这一页下面的
+        Library.studyQueue,
+        Library.studyLocal,
+        Library.studyOthers,
+        KnowledgeStore.voicesOfClaim,
+        KnowledgeTurn.wanting,
+        "SELECT 1 FROM kb_sources WHERE claim = ? AND item = ?",
+        "SELECT id FROM kb_turns WHERE item = ?",
         // 选题只列未写的、各几个
         """
         SELECT id FROM kb_entries e WHERE direction = ? AND e.aside_at IS NULL AND e.removed_at IS NULL AND e.status IS NULL

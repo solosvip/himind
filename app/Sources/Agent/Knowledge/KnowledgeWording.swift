@@ -70,6 +70,11 @@ extension KnowledgeWording {
         return amid("仅", name, "一处来源")
     }
 
+    /// 几个不相干的人都这么说：写头两个
+    static func agreed(_ names: [String]) -> String {
+        names.count > 2 ? names.prefix(2).joined(separator: "、") + "等 \(names.count) 人都这么说" : amid("", names.joined(separator: "、"), "都这么说")
+    }
+
     /// 一句看法是谁的。转述别人的写那个人，发帖人只写成转述；那个人常记成「某某的推文」「某某专访」，所以是「出自」，不接「的」
     static func opinion(of author: String, relayed: Bool, who: String?) -> String {
         guard relayed else { return author.isEmpty ? "个人观点" : amid("", author, "的个人观点") }

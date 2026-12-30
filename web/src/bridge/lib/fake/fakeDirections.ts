@@ -1,5 +1,6 @@
 // 假外框的拆解方向（设置「知识库」那一页）：名单、改这个方向的几栏和词表、恢复自带的说明、新建、排序、删除，和试跑。
 // 改了就记着，「存到知识库」的小窗照它列；拆解方向以外的改动交给别处。字全是编的日常小事。
+// 页面地址写 ?kbstudy=1 看开着「每存一条，自己读一遍」的样子。
 import type { FakeReply } from './fakePages';
 import { countOf, ideaCounts } from './fakeLibrary';
 import { DIRECTIONS, GROUPS } from './fakeLibraryWords';
@@ -154,7 +155,8 @@ export function fakeDirections() {
           ...(d.builtin && d.body !== WROTE[d.id]!.body ? { edited: true } : {}),
           ...(d.use === 'pick' ? { ideas: d.builtin ? ideaCounts() : none } : {}),
         }));
-        return { status: 200, body: { directions: marked, words } };
+        const studies = new URLSearchParams(globalThis.location?.search ?? '').has('kbstudy') ? { studies: true } : {};
+        return { status: 200, body: { directions: marked, words, ...studies } };
       }
       if (path === KNOWLEDGE_CHANGE_PATH && method === 'POST') return apply(JSON.parse(raw || '{}') as Change);
       if (path !== EXTRACT_TRY_PATH) return null;

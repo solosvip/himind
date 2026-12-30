@@ -224,7 +224,7 @@ export function fakeTransport(): Transport {
     telegram: telegram.controls,
     stars: stars.controls, higithub: higithub.controls, intros: intros.controls, prompts: prompts.controls, ...shown,
     backup: backup.controls,
-    local: models.controls,
+    local: models.controls, kbChanged,
     extract: extract.controls,
     rewriteTopic: () => {
       const was = rewriteParagraphs();

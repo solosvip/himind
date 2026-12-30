@@ -60,6 +60,11 @@ extension Knowledge {
         var directions: [Direction]
         /// 词表：几个方向共用的几张单子，说明里写着「照词表里的「内容类型」挑一个」
         var words: [Words]
+        /// 开着「每存一条，自己读一遍」：长到知识树的那个方向存的时候不列了。没开不带
+        var studies: Bool?
+
+        /// 存的时候列出来的几个
+        var offered: [Direction] { directions.filter { $0.on && !(studies == true && $0.onTree == true) } }
     }
 
     struct Words: Codable, Sendable, Equatable {

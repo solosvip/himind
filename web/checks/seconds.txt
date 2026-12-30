@@ -112,7 +112,7 @@ knowledgePaper.4 14.5
 knowledgePaper.5 9.1
 knowledgeRename 7.2
 knowledgeSave.1 10.4
-knowledgeSave.2 4.7
+knowledgeSave.2 6.5
 knowledgeSave.3 6.7
 knowledgeSave.4 4.8
 knowledgeSave.5 5.6
@@ -146,7 +146,7 @@ knowledgeTopic 12.5
 knowledgeUpdates.1 6.2
 knowledgeUpdates.2 10.0
 knowledgeUpdates.3 9.1
-knowledgeUpdates.4 8.2
+knowledgeUpdates.4 10.0
 knowledgeUses.1 23.9
 knowledgeUses.2 10.2
 knowledgeUses.3 21.6
@@ -170,7 +170,7 @@ lostMedia 2.9
 media.1 9.4
 media.2 2.9
 media.3 4.9
-media.4 7.0
+media.4 8.5
 mediaDownload 2.6
 mediaFiles 5.2
 multiSelect 13.5

@@ -31,7 +31,9 @@ extension KnowledgeStore {
     func recheck(_ item: Int64, _ text: KnowledgeText) throws {
         guard try database.rows("SELECT checked FROM kb_items WHERE id = ?", [.integer(item)]).first?[0].text != text.version else { return }
         let finder = QuoteFinder(text.quotable)
-        for (table, filter) in [("kb_entries", "item = ?"), ("kb_sayings", "entry IN (SELECT id FROM kb_entries WHERE item = ?)")] {
+        // 最后一种：没经过条目，直接从收藏读出来的那几句（KnowledgeStore+Study）
+        for (table, filter) in [("kb_entries", "item = ?"), ("kb_sayings", "entry IN (SELECT id FROM kb_entries WHERE item = ?)"),
+                                ("kb_sources", "item = ? AND saying IS NULL")] {
             for row in try database.rows("SELECT id, quotes FROM \(table) WHERE \(filter)", [.integer(item)]) {
                 guard let old = Self.read([KeptQuote].self, row[1]), !old.isEmpty else { continue }
                 let new = old.map { quote in

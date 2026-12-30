@@ -10,9 +10,9 @@ snap() {
   ab wait --fn "!window.__shell.animating()" >/dev/null 2>&1 || true
   ab screenshot $shots/$1.png >/dev/null
 }
-# 露出知识库的那种页，停在 X，装上这里用的小工具（$K）
+# 露出知识库的那种页，停在 X，装上这里用的小工具（$K）；$1 是页面地址里多带的参数
 open_save() {
-open_shell "?sources=all"
+open_shell "?sources=all${1:-}"
 ab eval "$(cat <<'JS'
 window.__k = (() => {
   const S = window.__shell, $ = S.$, $$ = S.$$;
@@ -202,6 +202,21 @@ ab eval "$K.esc()" >/dev/null
 ab eval "window.__topic = $K.fake().jobs[0].grew[0].topic.name; $K.toastAct('已补充到', '查看')" >/dev/null
 expect "提示条的「查看」：到那个主题的页面" "document.querySelector('.tp-art h1')?.textContent === window.__topic"
 no_page_errors "存到知识库：进度和结果"
+
+# 开着「每存一条，自己读一遍」
+open_save '&kbstudy=1'
+ab eval "$S.hit('KeyL', 'l')" >/dev/null
+expect "开着自动读：小窗里不列「长到知识树」，别的几个照列（防：自己会读的还要用户挑，花两回钱）" \
+  "$K.title() === '存到知识库' && $K.checks().length === 4 && !$K.checks().some((one) => one.includes('长到知识树')) && $K.checked() === '提示词'"
+ab eval "$K.esc()" >/dev/null
+ab eval "window.__fakeShell.kbChanged(['n0000000301'])" >/dev/null
+ab eval "window.__fakeShell.kbChanged(['n0000000301', 'r8000000002'])" >/dev/null
+expect "读完一条写进了三页：右下角说一句写到了哪，什么都没点过（防：自己写了东西，用户不知道）" \
+  "$K.toasts().join() === '已补充到「手冲发酸怎么调」等 3 页'"
+snap save-studied-1440
+ab eval "$K.toastAct('已补充到', '查看')" >/dev/null
+expect "「查看」：打开头一页" "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调'"
+no_page_errors "存到知识库：himind 自己读的"
 fi
 
 if section 3 几条一起、拖、菜单、⌘K、没拆成; then

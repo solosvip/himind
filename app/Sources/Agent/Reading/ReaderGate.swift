@@ -120,7 +120,7 @@ struct ReaderGate: Sendable {
         }
         var tree = whole
         tree.trunks = whole.trunks.map(node)
-        tree.totals.topics -= hidden.count
+        tree.totals.topics -= whole.trunks.reduce(0) { $0 + (under[$1.id] ?? 0) }
         tree.totals.items -= min(items.count, whole.totals.items)
         return tree
     }
