@@ -110,7 +110,7 @@ private struct Check {
             let start = try spot(Self.words(one["start"]), from, .head), end = try spot(Self.words(one["end"]), to, .tail)
             guard start.before(end) else { throw Unfit(why: "第 \(from) 行到第 \(to) 行，结尾跑到开头前面去了") }
             guard text.line(start.row)?.origin == text.line(end.row)?.origin else { throw Unfit(why: "第 \(from) 行和第 \(to) 行，一个在正文里、一个在图里") }
-            parts.append(.init(start: start, end: end))
+            parts += text.apart(from: start, to: end).map { .init(start: $0.start, end: $0.end) }
         }
         return parts
     }

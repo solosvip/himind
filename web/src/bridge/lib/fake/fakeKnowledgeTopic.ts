@@ -1,7 +1,8 @@
 // 假外框的一个主题页：树上点哪个主题都照同一副内容编（冲咖啡的事，全是编的），换名字和它在树上的位置。
 // 来源指向假外框里真有的收藏，点得进去；只有一条收藏的主题只剩一个来源；没写成正文的只列说法。
-// 页面地址带 ?kbpage=whole 换成正文里几样东西齐全的那一副（fakeKnowledgeWhole.ts）。
+// 页面地址带 ?kbpage=whole 换成正文里几样东西齐全的那一副（fakeKnowledgeWhole.ts），judged 是开头写了结论的那一副（fakeKnowledgeJudged.ts）。
 import type { WireItem } from '../protocol';
+import { JUDGED } from './fakeKnowledgeJudged';
 import { WHOLE } from './fakeKnowledgeWhole';
 import { entryAt, lookEntry, quotesAsked } from './fakeLibrary';
 import { DIRECTIONS } from './fakeLibraryWords';
@@ -20,6 +21,8 @@ export interface AskedTopic {
 
 /** 这四条照先后哪天存的：按存入顺序看时，一条在一条后面 */
 const SAVED = ['2026-10-02T03:20:00Z', '2026-10-19T11:05:00Z', '2026-11-06T02:40:00Z', '2026-11-28T08:15:00Z'];
+/** 原文哪天发的：第二条没写日子，第四条原文已删 */
+const PUBLISHED = ['2026-10-01T02:00:00Z', null, '2026-11-05T06:30:00Z', null];
 
 /** 页面地址带 ?kbitems=14：一共 14 条收藏，多出来的都存得更晚，原文已删，说的都是同一句；?kbitems=1 只有头一条 */
 const itemsAsked = () => Number(new URLSearchParams(globalThis.location?.search ?? '').get('kbitems') ?? 0);
@@ -44,6 +47,7 @@ function sourcesOf(items: readonly WireItem[]) {
       author: one?.author_name ?? ['豆子记录员', '一间小咖啡', '冲煮笔记', '周末烘豆'][i]!,
       title: ['手冲总是酸，我只改了一样就好了', '一支视频讲清手冲水温', '一张表：多少豆子、多少水、滴多久', '浅烘豆子酸不是你的问题'][i]!,
       saved_at: SAVED[i]!,
+      ...(PUBLISHED[i] ? { published_at: PUBLISHED[i] } : {}),
       url: `https://example.org/sample/${i + 1}`,
       state: gone ? 'deleted' : 'here',
     };
@@ -151,9 +155,10 @@ const SOUR: PageScript = {
   gaps: [{ text: '磨豆机没有刻度怎么办', why: '现有收藏用的都是带刻度的磨豆机' }],
 };
 
+const pageAsked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbpage');
 /** 页面地址要的是几样东西齐全的那一副 */
-export const wholeAsked = () => new URLSearchParams(globalThis.location?.search ?? '').get('kbpage') === 'whole';
-const scriptAsked = () => (wholeAsked() ? WHOLE : SOUR);
+export const wholeAsked = () => pageAsked() === 'whole';
+const scriptAsked = () => (wholeAsked() ? WHOLE : pageAsked() === 'judged' ? JUDGED : SOUR);
 
 export function fakeTopicPage(asked: AskedTopic, items: readonly WireItem[]) {
   const script = scriptAsked(), all = sourcesOf(items);

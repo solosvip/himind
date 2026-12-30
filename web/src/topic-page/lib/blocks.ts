@@ -9,6 +9,7 @@ import { textWidth } from '../../tweet';
 import { marked, marker, markersAfterFence } from './marker';
 import { citedIn, join, pieces, runs, type Line, type Piece } from './prose';
 import { readTable, type Table } from './tables';
+import { LONGEST_MYTH, type Choices, type Myths } from './verdict/read';
 
 /** 普通的一块；note 是紧跟在表后面、给表做说明的那一段 */
 export interface Plain {
@@ -35,10 +36,10 @@ export interface Grid {
   cells: readonly Cell[];
 }
 
-/** 两栏清单：左边名字，右边说法 */
+/** 两栏清单：左边名字，右边说法。wrong 只有「常见误解」里有：左边那句话是哪几句有误的 */
 export interface Pairs {
   kind: 'pairs';
-  rows: readonly { name: string; line: Line }[];
+  rows: readonly { name: string; wrong: readonly string[]; line: Line }[];
 }
 
 /** 有争议的一件：几方各说什么，怎么看 */
@@ -51,11 +52,11 @@ export interface Clash {
   reads: readonly Line[];
 }
 
-export type Block = Plain | Grid | Pairs | Clash | Table;
+export type Block = Plain | Grid | Pairs | Clash | Table | Choices | Myths;
 
 const CELL = /^\*\*([^*]+)\*\*\s*[｜|]\s*(.+)$/;
-/** 冒号写在加黑里面、外面都算 */
-const PAIR = /^\*\*([^*]+?)(?:[：:]\*\*|\*\*\s*[：:])\s*(.+)$/;
+/** 冒号写在加黑里面、外面都算；中间是名字自己挂着的记号 */
+const PAIR = /^\*\*([^*]+?)(?:[：:]\*\*|\*\*((?:\[\^[^\]\s]+\])*)\s*[：:])\s*(.+)$/;
 const CLASH = /^\*\*([^*]+)\*\*\s*[（(]([^（）()]+)[）)]$/;
 /** 一格的大字、一栏的名字最多几个字（中文一个算一个，英文、数字算半个多一点）：再长就排不成格子，照普通的清单排 */
 const LONGEST_BIG = 10;
@@ -69,17 +70,21 @@ function cellOf(text: string): Cell | null {
 }
 
 type Items = Extract<MdBlock, { k: 'list' }>['items'];
+/** 清单怎么排：rows 是写了结论的一页，正文一行一件事，只有一条也排成两栏；myths 是「常见误解」，左边写的是一整句话，还能挂着记号 */
+export type Shape = 'rows' | 'myths' | null;
 
 function gridOf(items: Items): Grid | null {
   const cells = items.map((item) => (item.ordered ? null : cellOf(join(item.text))));
   return cells.every((one) => one !== null) ? { kind: 'grid', cells } : null;
 }
 
-function pairsOf(items: Items): Pairs | null {
-  if (items.length < 2) return null;
+function pairsOf(items: Items, shape: Shape): Pairs | null {
+  if (!shape && items.length < 2) return null;
+  const myths = shape === 'myths';
   const rows = items.map((item) => {
-    const match = item.ordered ? null : PAIR.exec(join(item.text));
-    return match && textWidth(match[1]!) <= LONGEST_NAME ? { name: match[1]!.trim(), line: runs(match[2]!) } : null;
+    const [, name, marks = '', says] = (item.ordered ? null : PAIR.exec(join(item.text))) ?? [];
+    if (!name || !says || textWidth(name) > (myths ? LONGEST_MYTH : LONGEST_NAME) || (marks && !myths)) return null;
+    return { name: name.trim(), wrong: marked(marks), line: runs(says) };
   });
   return rows.every((one) => one !== null) ? { kind: 'pairs', rows } : null;
 }
@@ -91,8 +96,8 @@ function paragraph(line: string): Plain {
 }
 
 /** 一串清单：带号的画成步骤，不带号的画成清单，挨着换了样就分开 */
-function lists(items: Items): Block[] {
-  const shaped = gridOf(items) ?? pairsOf(items);
+function lists(items: Items, shape: Shape): Block[] {
+  const shaped = gridOf(items) ?? pairsOf(items, shape);
   if (shaped) return [shaped];
   const out: (Plain & { lines: Line[] })[] = [];
   for (const item of items) {
@@ -103,11 +108,11 @@ function lists(items: Items): Block[] {
   return out;
 }
 
-function shown(one: MdBlock): Block[] {
+function shown(one: MdBlock, shape: Shape): Block[] {
   if (one.k === 'p') return [paragraph(join(one.lines))];
   if (one.k === 'h') return [{ kind: 'p', lead: runs(one.text), lines: [[]] }];
   if (one.k === 'quote') return [{ kind: 'quote', lead: [], lines: one.lines.map(runs) }];
-  if (one.k === 'list') return lists(one.items);
+  if (one.k === 'list') return lists(one.items, shape);
   if (one.k === 'table') return [readTable(one)];
   if (one.k === 'hr') return [];
   const marks = one.text.match(marker()) ?? [];
@@ -147,7 +152,7 @@ function noteOf(last: Block | undefined, one: MdBlock): Block[] | null {
 }
 
 /** 收尾的三个反引号后面紧跟着记号的，挪到下一行，不然认不出代码块到哪完 */
-export function readBlocks(text: string): Block[] {
+export function readBlocks(text: string, shape: Shape = null): Block[] {
   const all = parseBlocks(text.replace(/\r\n?/g, '\n').replace(markersAfterFence(), '$1\n$2\n').split('\n'));
   const out: Block[] = [];
   for (let i = 0; i < all.length; i++) {
@@ -155,7 +160,7 @@ export function readBlocks(text: string): Block[] {
     if (!clash) {
       const last = out.at(-1), marks = withMarks(last, all[i]!);
       if (marks) out.splice(-1, 1, marks);
-      else out.push(...(noteOf(last, all[i]!) ?? shown(all[i]!)));
+      else out.push(...(noteOf(last, all[i]!) ?? shown(all[i]!, shape)));
       continue;
     }
     // 几方后面的段落都是怎么看，到下一件、下一块别的为止
@@ -170,8 +175,14 @@ export function readBlocks(text: string): Block[] {
 /** 一块里引到的说法，按出现的先后，不重复 */
 export function cited(block: Block): string[] {
   if (block.kind === 'grid') return [...new Set(block.cells.flatMap((one) => one.claims))];
-  if (block.kind === 'pairs') return citedIn(block.rows.map((one) => one.line));
+  if (block.kind === 'choices') return [...new Set(block.rows.flatMap((one) => one.claims))];
+  if (block.kind === 'pairs' || block.kind === 'myths') return [...new Set(block.rows.flatMap((one) => [...one.wrong, ...citedIn([one.line])]))];
   if (block.kind === 'table') return [...new Set([...block.claims, ...block.rows.flatMap((one) => one.claims)])];
   if (block.kind === 'clash') return [...new Set([...block.claims, ...block.sides.flatMap((one) => one.claims), ...citedIn(block.reads)])];
   return citedIn([block.lead, ...block.lines]);
 }
+
+/** 整块只有加黑的一句、没挂出处：讲的是它下面那一整段 */
+export const isBrief = (block: Block | undefined): boolean =>
+  block?.kind === 'p' && block.lead.length > 0 && !cited(block).length
+  && !block.lines.some((line) => line.some((run) => [...run.body, ...run.tail].some((one) => one.text.trim())));

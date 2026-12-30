@@ -1,7 +1,10 @@
-// 主题页排哪些东西：正文照方面分成一节一节，节的名字就是方面的名字；「要点」提到最前、不写名字，「有争议」排在正文最后。
-// 正文里没提到的说法跟在它那一面最后一段后面；有误的单拎到开头。按存入顺序看时（steps/），还没来的字先由 trim 拿掉。
+// 主题页排哪些东西：正文照方面分成一节一节，节的名字就是方面的名字。开头是「结论」和「常见误解」（老的页是「要点」），「有争议」排在正文最后。
+// 开头写了结论的，下面各节先收着，只露名字和一句话。正文里没提到的说法跟在它那一面最后一段后面；有误的单拎到开头，「常见误解」里讲到的除外。
+// 按存入顺序看时（steps/），还没来的字先由 trim 拿掉。
 import type { Claim, Topic } from '../../bridge';
-import { cited, readBlocks, type Block } from './blocks';
+import { cited, isBrief, readBlocks, type Block } from './blocks';
+import type { Line } from './prose';
+import { asChoices, asMyths } from './verdict/read';
 
 export interface Part {
   id: string;
@@ -12,13 +15,16 @@ export interface Part {
   more: readonly Claim[];
 }
 
+/** 排法不一样的几节 */
+type Use = 'verdict' | 'myths' | 'points' | 'clashes';
+
 /** 一节：一个方面的几段 */
 export interface Section {
   /** 方面的号，左边的线接到这一节上；用户自己加的、不归哪一面的几段是 null */
   facet: string | null;
   /** 不写名字的是 null */
   name: string | null;
-  use: 'points' | 'clashes' | null;
+  use: Use | null;
   parts: readonly Part[];
 }
 
@@ -34,17 +40,28 @@ export interface TopicPlan {
   order: readonly string[];
   /** 一打开先选哪一句：有误的第一句，没有就是正文里第一句 */
   first: string | null;
+  /** 写了结论的一页：正文一行一件事，每行写着谁说的（一步步看时，结论还没出来也算） */
+  judged: boolean;
+  /** 开头写了结论的，头一条在哪：一打开先选它，下面各节先收着。没写的是 null */
+  verdict: Chosen | null;
 }
 
 /** 点中的是哪一句、页上哪一处（Say.tsx 的 data-spot，开头是那一段的号）；从别的页、从题目下面那排叶子来的不知道是哪一处，就算头一处 */
 export interface Chosen {
   claim: string;
   spot: string | null;
+  /** 点的是一整条结论：旁边列它由哪几句得来 */
+  whole?: boolean;
 }
 
-/** 这两节排法不一样，后台写的时候也认它们（app/Sources/Agent/Knowledge/KnowledgeSections.swift）。里头装着说法的，是碰巧叫这个名字的一面 */
-const USES: Record<string, Section['use']> = { 要点: 'points', 有争议: 'clashes' };
-const PLACE = { points: 0, clashes: 2 } as const;
+/** 这几节排法不一样，后台写的时候也认它们（app/Sources/Agent/Knowledge/KnowledgeSections.swift）。里头装着说法的，是碰巧叫这个名字的一面 */
+const USES: Record<string, Use> = { 结论: 'verdict', 常见误解: 'myths', 要点: 'points', 有争议: 'clashes' };
+/** 从上到下的先后，平常的几节是 3 */
+const PLACE = { verdict: 0, myths: 1, points: 2, clashes: 4 } as const;
+/** 开头这几节说的话下面都有：一句话在几处时，先认下面的正文 */
+export const BRIEF: ReadonlySet<Use | null> = new Set<Use | null>(['verdict', 'myths', 'points']);
+/** 页上照这几节找字（thread.ts） */
+export const BRIEF_SECTIONS = [...BRIEF].map((use) => `[data-use="${use}"]`).join(', ');
 
 /** 页头写不写「仅一处来源」：收藏里只有一个人说过，上网也没查到别处 */
 export const oneSource = ({ voices, claims }: Pick<Topic, 'voices' | 'claims'>) => voices === 1 && claims.every((claim) => !claim.checked.length);
@@ -59,12 +76,17 @@ export const saidIn = (part: Part): string[] => [...part.blocks.flatMap(cited), 
 export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>, trim?: (blocks: Block[], by: 'ai' | 'user') => Block[]): TopicPlan {
   const byId = new Map(topic.claims.map((claim) => [claim.id, claim]));
   const names = new Map(topic.facets.map((facet) => [facet.id, facet.name])), filled = new Set(topic.claims.map((claim) => claim.facet));
+  const useOf = (facet: string | null) => (facet && !filled.has(facet) ? (USES[names.get(facet) ?? ''] ?? null) : null);
+  const judged = topic.paragraphs.some((one) => useOf(one.facet) === 'verdict');
   const texts = topic.paragraphs.map((paragraph) => {
-    const blocks = readBlocks(paragraph.text);
-    return { paragraph, blocks: trim ? trim(blocks, paragraph.by) : blocks };
+    const use = useOf(paragraph.facet), read = readBlocks(paragraph.text, use === 'myths' ? 'myths' : judged ? 'rows' : null);
+    const blocks = trim ? trim(read, paragraph.by) : read;
+    return { paragraph, use, blocks: use === 'verdict' ? blocks.map(asChoices) : use === 'myths' ? blocks.map(asMyths) : blocks };
   });
   const inBody = new Set(texts.flatMap((one) => one.blocks.flatMap(cited)));
-  const wrong = topic.claims.filter((claim) => claim.mark === 'wrong');
+  // 「常见误解」里已经讲到的，不再单拎一遍
+  const told = new Set(texts.flatMap((one) => one.blocks).flatMap((block) => (block.kind === 'myths' ? block.rows.flatMap((row) => row.wrong) : [])));
+  const wrong = topic.claims.filter((claim) => claim.mark === 'wrong' && !told.has(claim.id));
   const unused = topic.claims.filter((claim) => claim.unused && claim.mark !== 'wrong' && !inBody.has(claim.id));
 
   // 每一面的最后一段：没提到的说法跟在它后面
@@ -78,7 +100,7 @@ export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>
   }
 
   const sections: (Section & { parts: Part[] })[] = [];
-  for (const [i, { paragraph, blocks }] of texts.entries()) {
+  for (const [i, { paragraph, use, blocks }] of texts.entries()) {
     const { id, by, facet } = paragraph;
     const part: Part = { id, blocks, by, stale: paragraph.stale ?? false, more: more[i]! };
     // 这一段的字都还没来：不留一截空的
@@ -88,24 +110,59 @@ export function planTopic(topic: Pick<Topic, 'claims' | 'paragraphs' | 'facets'>
       last.parts.push(part);
       continue;
     }
-    const name = facet ? (names.get(facet) ?? null) : null, use = facet && filled.has(facet) ? null : (USES[name ?? ''] ?? null);
-    sections.push({ facet, name: use === 'points' ? null : name, use, parts: [part] });
+    const name = facet ? (names.get(facet) ?? null) : null;
+    sections.push({ facet, name: use === 'points' || use === 'verdict' ? null : name, use, parts: [part] });
   }
-  const place = ({ use }: Section) => (use ? PLACE[use] : 1);
+  const place = ({ use }: Section) => (use ? PLACE[use] : 3);
   sections.sort((a, b) => place(a) - place(b));
 
   const body = sections.flatMap((one) => one.parts).flatMap(saidIn).filter((id) => byId.has(id));
   const order = [...new Set([...ids(wrong), ...body, ...ids(loose), ...ids(unused)])];
   // 要点只是几个数，一打开先选正文里头一句
   const reading = sections.filter((one) => one.use !== 'points').flatMap((one) => one.parts).flatMap(saidIn).find((id) => byId.has(id));
-  return { sections, wrong, loose, unused, byId, order, first: wrong[0]?.id ?? reading ?? body[0] ?? loose[0]?.id ?? null };
+  const first = wrong[0]?.id ?? reading ?? body[0] ?? loose[0]?.id ?? null;
+  return { sections, wrong, loose, unused, byId, order, first, judged, verdict: topOf(sections, byId) };
+}
+
+/** 头一条结论：没有一句说法撑着的不算 */
+function topOf(sections: readonly Section[], byId: TopicPlan['byId']): Chosen | null {
+  for (const part of sections.filter((one) => one.use === 'verdict').flatMap((one) => one.parts)) {
+    for (const [i, block] of part.blocks.entries()) {
+      if (block.kind !== 'choices') continue;
+      const row = block.rows.findIndex((one) => one.claims.some((id) => byId.has(id)));
+      if (row >= 0) return { claim: block.rows[row]!.claims.find((id) => byId.has(id))!, spot: `${part.id}.${i}.${row}`, whole: true };
+    }
+  }
+  return null;
+}
+
+const plainOf = (line: Line) => line.flatMap((run) => [...run.body, ...run.tail]).map((one) => one.text).join('');
+
+/** 一节收着时，名字后面那一句：段首加黑的半句，括号里的解释不写；几件争议写各自的题目 */
+export function briefOf({ parts }: Section): string {
+  const blocks = parts.flatMap((part) => part.blocks), clashes = blocks.flatMap((block) => (block.kind === 'clash' ? [block.title] : []));
+  if (clashes.length) return clashes.join('；');
+  const text = blocks.flatMap((block) => (block.kind === 'p' ? [plainOf(block.lead) || plainOf(block.lines[0]!)] : [])).find(Boolean) ?? '';
+  return text.replace(/（[^（）]*）/g, '').replace(/[。.]$/, '');
+}
+
+/** 收成一行时写在名字后面的那一句，正文里是头一段的第几块；展开以后不写第二遍 */
+export const toldIn = ({ parts }: Section): number => (isBrief(parts[0]?.blocks[0]) ? 0 : -1);
+
+/** 点着一整条结论时，它由哪几句得来；点的是一句话、那一条已经改没了的是 null */
+export function basisOf(plan: TopicPlan, { spot, whole }: Chosen): readonly Claim[] | null {
+  if (!whole || !spot) return null;
+  const [id, block, row] = spot.split('.');
+  const at = plan.sections.flatMap((one) => one.parts).find((part) => part.id === id)?.blocks[Number(block)];
+  const held = at?.kind === 'choices' ? at.rows[Number(row)]?.claims.flatMap((one) => plan.byId.get(one) ?? []) : undefined;
+  return held?.length ? held : null;
 }
 
 /** 点着的那一处在哪一块里：一段的号，或者 wrong、loose、unused 那几组。不知道是哪一处的先认正文里的，和 thread.ts 的 piecesOf 一样 */
 export function blockOf(plan: TopicPlan, { claim, spot }: Chosen): string | null {
   const blocks = [
     { id: 'wrong', says: ids(plan.wrong), brief: false },
-    ...plan.sections.flatMap(({ parts, use }) => parts.map((part) => ({ id: part.id, says: saidIn(part), brief: use === 'points' }))),
+    ...plan.sections.flatMap(({ parts, use }) => parts.map((part) => ({ id: part.id, says: saidIn(part), brief: BRIEF.has(use) }))),
     { id: 'loose', says: ids(plan.loose), brief: false },
     { id: 'unused', says: ids(plan.unused), brief: false },
   ].filter((one) => one.says.includes(claim));

@@ -8,12 +8,12 @@ import { errorText, ITEMS_PATH } from './protocol';
 import { REWORK_PATHS } from './reworkProtocol';
 import type { Result } from './shell';
 import { transcribeRefused } from './transcribeApi';
-import { NO_MODEL_STATUS, TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from './translateProtocol';
+import { AUTO_TRANSLATE_PATH, NO_MODEL_STATUS, TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from './translateProtocol';
 import { UNDO_PATH } from './trashProtocol';
 
 /** 后台说没选模型时，哪几条路各说哪一句（后台自己带了话的照它） */
 const UNSET: readonly [paths: readonly string[], message: string][] = [
-  [[TRANSLATE_PATH, TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PROMPT_PATH], '未选择翻译模型'],
+  [[TRANSLATE_PATH, TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PROMPT_PATH, AUTO_TRANSLATE_PATH], '未选择翻译模型'],
   [[...INTROS_PATHS, ...REWORK_PATHS], '未选择生成中文介绍的模型'],
   [COVERS_PATHS, '未选择图片生成模型'],
   [PROMPTS_PATHS, '未选择整理提示词的模型'],

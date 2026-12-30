@@ -1,27 +1,33 @@
 // 主题页中间那一栏：题目、一句总结、一句一片的叶子、查下来有误的、一节一节的正文、相关资源、待补充、相关主题、更新记录。
+// 开头写了结论的（verdict/）：先是什么情况选什么、常见误解、待补充，叶子排在它们下面，其余各节收成一行一节（fold/Folded.tsx）。
 import { Fragment, type ReactNode } from 'react';
 import type { Claim, Topic } from '../../bridge';
+import { Words } from '../../parts';
+import { dateText } from '../../shared';
 import { Chunk } from './Chunk';
 import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
 import { EditablePart } from './EditablePart';
 import { stopEditing, startEditing, useEditing } from './editing';
+import { Folded, type Folds } from './fold/Folded';
 import { From } from './From';
 import { History } from './History';
 import { HEADS } from './outline';
-import { blockOf, chunkOf, type Chosen, type Part, type TopicPlan } from './plan';
+import { blockOf, briefOf, chunkOf, toldIn, type Chosen, type Part, type Section, type TopicPlan } from './plan';
 import { withDates } from './prose';
 import type { Picking } from './Say';
 import { Spelled } from './Spelled';
 import { lookOf, type Fresh } from './steps/steps';
 import { TitleInput } from './TitleInput';
 import { Twig } from './Twig';
-import { Words } from './Words';
 import type { Run as Change } from './useChange';
 import { Uses } from './uses/Uses';
+import './verdict/verdict.css';
 
 interface ArticleProps {
   topic: Topic;
   plan: TopicPlan;
+  /** 正文哪几处后面写是谁说的；老的页是 null */
+  by: Picking['by'];
   now: Date;
   run: Change;
   chosen: Chosen | null;
@@ -30,6 +36,8 @@ interface ArticleProps {
   onPick(chosen: Chosen): void;
   /** 去页上那一句 */
   onGo(claim: string): void;
+  /** 各节收着，哪几节展开了；不收的是 null */
+  folds: (Folds & { all: boolean; onAll(): void }) | null;
   /** 窗口窄、依据没地方放旁边时，放在点中的那一块（那一段、那张表）下面 */
   inline: ((claim: Claim) => ReactNode) | null;
   /** 左边那一栏放不下时，来源列在题目下面 */
@@ -76,20 +84,19 @@ interface ParagraphProps extends Picking {
   part: Part;
   /** 依据摆在第几块下面；不摆在这一段里的是 null */
   proof: { after: number; panel: ReactNode } | null;
+  /** 第几块不用画：收成一行时，那一句已经写在名字后面 */
+  told: number;
   onCopy(text: string): void;
 }
 
-function Paragraph({ part, proof, onCopy, ...picking }: ParagraphProps) {
+function Paragraph({ part, proof, told, onCopy, ...picking }: ParagraphProps) {
   // stale 说的是它引的说法后来变了，不是原文改过
   const waiting = part.by === 'user' ? '引用的说法有变化' : '说法有变化，待更新';
   const tags = picking.fresh ? '' : [part.by === 'user' && '已编辑', part.stale && waiting].filter(Boolean).join(' · ');
   return (
     <div className="tp-part">
-      {part.blocks.map((block, i) => (
-        <Fragment key={i}>
-          <Chunk block={block} at={`${part.id}.${i}`} onCopy={onCopy} {...picking} />
-          {proof?.after === i && proof.panel}
-        </Fragment>
+      {part.blocks.map((block, i) => i !== told && (
+        <Chunk key={i} block={block} at={`${part.id}.${i}`} proof={proof?.after === i ? proof.panel : null} onCopy={onCopy} {...picking} />
       ))}
       {tags && <small className="tp-tag">{tags}</small>}
       {part.more.length > 0 && <Listed claims={part.more} at={`${part.id}.more`} {...picking} />}
@@ -98,8 +105,9 @@ function Paragraph({ part, proof, onCopy, ...picking }: ParagraphProps) {
   );
 }
 
+/** 页上从上到下的几样，先后照这一页有没有结论排 */
 export function Article(props: ArticleProps) {
-  const { topic, plan, now, run, chosen, fresh, onPick, onGo, onOpenUrl, inline, below } = props;
+  const { topic, plan, by, now, run, chosen, fresh, folds, onPick, onGo, onOpenUrl, inline, below } = props;
   const editing = useEditing();
   const rename = async (name: string) => {
     await run({ op: 'edit', id: topic.id, field: 'name', text: name }, { label: '接着改', run: () => startEditing({ kind: 'title', id: topic.id, draft: name }) });
@@ -109,9 +117,74 @@ export function Article(props: ArticleProps) {
   /** 点着的那一处在这一组里，就接着摆依据 */
   const panel = (id: string) => inline && current && home === id && inline(current);
   const proofIn = (part: Part) => (chosen && home === part.id ? { after: chunkOf(part, chosen), panel: panel(part.id) } : null);
-  const picking: Picking = { byId: plan.byId, picked: chosen?.claim ?? null, fresh, onPick, onOpenUrl };
+  // 点着的是一整条结论时，别处同一句话不跟着亮
+  const picked = chosen && !chosen.whole ? chosen.claim : null;
+  const picking: Picking = { byId: plan.byId, picked, pickedAt: chosen?.spot ?? null, fresh, by, onPick, onOpenUrl };
+
+  /** 有节题的一节；各节收着时连里面的收成一行，line 是收着时写的那一句 */
+  const headed = (id: string, name: string, line: string, children: ReactNode) =>
+    folds ? (
+      <Folded key={id} {...{ id, name, line, folds }}>
+        {children}
+      </Folded>
+    ) : (
+      <Fragment key={id}>
+        <h2 data-head={id}>{name}</h2>
+        {children}
+      </Fragment>
+    );
+  const written = (section: Section, i: number) => {
+    const { facet, name, use, parts } = section;
+    const body = parts.map((part) => {
+      const told = folds && part === parts[0] ? toldIn(section) : -1;
+      const paragraph = <Paragraph key={part.id} part={part} proof={proofIn(part)} told={told} onCopy={props.onCopy} {...picking} />;
+      return fresh ? paragraph : <EditablePart key={part.id} {...{ part, topic, run }}>{paragraph}</EditablePart>;
+    });
+    return (
+      <section key={facet ?? `own-${i}`} className="tp-sec" data-facet={facet ?? undefined} data-use={use ?? undefined}>
+        {use === 'myths' && <h3 className="tp-label" data-head={facet}>{name}</h3>}
+        {name && use !== 'myths' ? headed(facet!, name, briefOf(section), body) : body}
+      </section>
+    );
+  };
+  const judged = folds ? plan.sections.filter((one) => one.use === 'verdict' || one.use === 'myths') : [];
+  const twig = <Twig {...{ topic, plan, fresh, onGo }} picked={picking.picked} />;
+  const wrong = plan.wrong.length > 0 && (
+    <>
+      <ul className="tp-wrong">
+        {plan.wrong.map((claim, i) => (
+          <li key={claim.id}>
+            <button
+              type="button"
+              className="part-focus"
+              aria-pressed={picking.picked === claim.id}
+              aria-label={`${MARK_WORDS.wrong}：${claim.text}，${claim.why}`}
+              onClick={() => onPick({ claim: claim.id, spot: `wrong.${i}` })}
+            >
+              {/* 绿底和牵线只跟着字 */}
+              <s data-claim={claim.id} data-spot={`wrong.${i}`} data-fresh={lookOf([claim.id], fresh)}>
+                <Spelled text={claim.text} />
+              </s>
+              <span><Spelled text={claim.why} /></span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {panel('wrong')}
+    </>
+  );
+  const gaps = (
+    <ul className="tp-gaps">
+      {topic.gaps.map((gap) => (
+        <li key={gap.id}>
+          <b><Spelled text={gap.text} /></b>
+          <span><Spelled text={gap.why} /></span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <article className="tp-art">
+    <article className="tp-art" data-judged={plan.judged || undefined}>
       {editing?.kind === 'title' && editing.id === topic.id ? (
         <TitleInput value={topic.name} draft={editing.draft} onSave={(name) => void rename(name)} onCancel={() => stopEditing(topic.id)} />
       ) : (
@@ -120,102 +193,67 @@ export function Article(props: ArticleProps) {
         </h1>
       )}
       <p className="tp-gist">
-        <Spelled text={topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'} />
+        <Words text={topic.line ? withDates(topic.line, now) : topic.written ? '' : '这个主题还没有整理成正文，先列出相关的说法和收藏。'} />
       </p>
-      <Twig {...{ topic, plan, fresh, onGo }} picked={picking.picked} />
-      {below}
-      {plan.wrong.length > 0 && (
-        <>
-          <ul className="tp-wrong">
-            {plan.wrong.map((claim, i) => (
-              <li key={claim.id}>
-                <button
-                  type="button"
-                  className="part-focus"
-                  aria-pressed={picking.picked === claim.id}
-                  aria-label={`${MARK_WORDS.wrong}：${claim.text}，${claim.why}`}
-                  onClick={() => onPick({ claim: claim.id, spot: `wrong.${i}` })}
-                >
-                  {/* 绿底和牵线只跟着字 */}
-                  <s data-claim={claim.id} data-spot={`wrong.${i}`} data-fresh={lookOf([claim.id], fresh)}>
-                    <Spelled text={claim.text} />
-                  </s>
-                  <span><Spelled text={claim.why} /></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {panel('wrong')}
-        </>
-      )}
+      {!folds && <>{twig}{below}{wrong}</>}
       {props.trouble}
-      {plan.sections.map((section, i) => (
-        <section key={section.facet ?? `own-${i}`} className="tp-sec" data-facet={section.facet ?? undefined} data-use={section.use ?? undefined}>
-          {section.name && <h2 data-head={section.facet}>{section.name}</h2>}
-          {section.parts.map((part) => {
-            const body = <Paragraph key={part.id} part={part} proof={proofIn(part)} onCopy={props.onCopy} {...picking} />;
-            return fresh ? body : <EditablePart key={part.id} {...{ part, topic, run }}>{body}</EditablePart>;
-          })}
-        </section>
+      {folds && (
+        <>
+          {judged.map(written)}
+          {wrong}
+          {topic.gaps.length > 0 && (
+            <section className="tp-sec">
+              <h3 className="tp-label" data-head="gaps">{HEADS.gaps}</h3>
+              {gaps}
+            </section>
+          )}
+          {twig}
+          {below}
+          <header className="tp-rest">
+            <h3 className="tp-label">详细内容</h3>
+            <button type="button" className="part-focus" onClick={folds.onAll}>
+              {folds.all ? '全部收起' : '全部展开'}
+            </button>
+          </header>
+        </>
+      )}
+      {plan.sections.filter((one) => !judged.includes(one)).map(written)}
+      {plan.loose.length > 0 && headed('loose', HEADS.loose, `${plan.loose.length} 句`, <>
+        <Listed claims={plan.loose} at="loose" {...picking} />
+        {panel('loose')}
+      </>)}
+      {plan.unused.length > 0 && headed('unused', HEADS.unused, `${plan.unused.length} 句`, <>
+        <Listed claims={plan.unused} at="unused" {...picking} />
+        {panel('unused')}
+      </>)}
+      {!topic.written && topic.sources.length > 0 && headed('raw', HEADS.raw, `${topic.sources.length} 条`, (
+        <ul className="tp-raw">
+          {topic.sources.map((item) => (
+            <li key={item.key}>
+              <From item={item} now={now} onOpen={() => props.onOpenOriginal(item.key)} always />
+              <p>{item.title}</p>
+            </li>
+          ))}
+        </ul>
       ))}
-      {plan.loose.length > 0 && (
-        <>
-          <h2 data-head="loose">{HEADS.loose}</h2>
-          <Listed claims={plan.loose} at="loose" {...picking} />
-          {panel('loose')}
-        </>
-      )}
-      {plan.unused.length > 0 && (
-        <>
-          <h2 data-head="unused">{HEADS.unused}</h2>
-          <Listed claims={plan.unused} at="unused" {...picking} />
-          {panel('unused')}
-        </>
-      )}
-      {!topic.written && topic.sources.length > 0 && (
-        <>
-          <h2 data-head="raw">{HEADS.raw}</h2>
-          <ul className="tp-raw">
-            {topic.sources.map((item) => (
-              <li key={item.key}>
-                <From item={item} now={now} onOpen={() => props.onOpenOriginal(item.key)} always />
-                <p>{item.title}</p>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
       {/* 一步步看时，前几步没有，走到最后和别的几节一起出来 */}
       {(!fresh || topic.uses.length > 0) && <Uses topic={topic} run={run} onCopy={props.onCopy} onOpenEntry={props.onOpenEntry} onOpenUrl={onOpenUrl} />}
-      {topic.gaps.length > 0 && (
-        <>
-          <h2 data-head="gaps">{HEADS.gaps}</h2>
-          <ul className="tp-gaps">
-            {topic.gaps.map((gap) => (
-              <li key={gap.id}>
-                <b><Spelled text={gap.text} /></b>
-                <span><Spelled text={gap.why} /></span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {topic.related.length > 0 && (
-        <>
-          <h2 data-head="related">{HEADS.related}</h2>
-          <ul className="tp-related">
-            {topic.related.map((one) => (
-              <li key={one.topic.id}>
-                <button type="button" className="part-focus" onClick={() => props.onOpenTopic(one.topic.id)}>
-                  <b>{one.topic.name}</b>
-                  <span><Spelled text={one.why} /></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {topic.history.length > 0 && <History turns={topic.history} now={now} run={run} />}
+      {!folds && topic.gaps.length > 0 && headed('gaps', HEADS.gaps, '', gaps)}
+      {topic.related.length > 0 && headed('related', HEADS.related, topic.related.map((one) => one.topic.name).join('、'), (
+        <ul className="tp-related">
+          {topic.related.map((one) => (
+            <li key={one.topic.id}>
+              <button type="button" className="part-focus" onClick={() => props.onOpenTopic(one.topic.id)}>
+                <b>{one.topic.name}</b>
+                <span><Spelled text={one.why} /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ))}
+      {topic.history.length > 0 && headed('history', HEADS.history, `最近一次 ${dateText(new Date(topic.history[0]!.at), now)}`, (
+        <History turns={topic.history} now={now} run={run} />
+      ))}
     </article>
   );
 }

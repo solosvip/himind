@@ -5,13 +5,18 @@ import Foundation
 // 也写进 内容.md 的「译文」一节、要搜的字和列表里那一行；回的是重算好的详情（ItemDetail.Detail），网页照它换上中文。
 // 视频的文字稿也用同一个模型翻（待定第 29 张，详情里文字稿卡片右上角的「翻译」）：时间线、整理稿两页都翻，存进隐藏的 .视频文字译文.json，
 // 内容.md「视频文字」一节里多一段「译文」，要搜的字跟着变。
+// 新存进来的外文不用点，后台自己翻（待定第 274 张，提示词第 19 张）：开没开、翻到哪了、补翻以前的，走 auto。
 public enum TranslateAPI {
     /// POST Request，回 ItemDetail.Detail
     public static let path = "/v1/items/translate"
     /// POST TranscribeAPI.Request（哪条收藏的哪个视频），回这个视频的 ItemDetail.Transcript。还没转好、没听出话 409
     public static let transcript = "/v1/items/transcribe/translate"
-    public static let paths: Set<String> = [path, transcript]
-    /// 外框等这两个接口回话最多这么久（秒）：长文分几回问模型，回话要等全翻完，不能照平常的 30 秒
+    /// GET 自动翻译翻到哪了，回 Auto；POST 开、关、补翻以前的、停下、重试：正文 Act，回 Auto。没选模型就要补翻的回 428
+    public static let auto = "/v1/translating"
+    public static let paths: Set<String> = [path, transcript, auto]
+    /// 翻完才回话的
+    public static let slow: Set<String> = [path, transcript]
+    /// 外框等这几个接口回话最多这么久（秒）：长文分几回问模型，回话要等全翻完，不能照平常的 30 秒
     public static let patience: TimeInterval = 900
 
     /// 还没选外文翻译用的模型（或者选的那个删了）：网页见到它出「去设置」
@@ -42,6 +47,48 @@ public enum TranslateAPI {
         public init(id: Int64, part: String) {
             self.id = id
             self.part = part
+        }
+    }
+
+    public struct Act: Codable, Sendable, Equatable {
+        /// on、off 以后存进来的自己翻不翻；fill 以前存的也翻；stop 补翻停下，新存的照旧翻；retry 没翻成的、停住的再来
+        public enum Action: String, Codable, Sendable { case on, off, fill, stop, retry }
+
+        public var action: Action
+
+        public init(action: Action) { self.action = action }
+    }
+
+    /// 自动翻译翻到哪了
+    public struct Auto: Codable, Sendable, Equatable {
+        /// 以后存进来的自己翻
+        public var on: Bool
+        /// 还没翻、也没排上的（以前存的，关着时存的）：收藏几条、提示词几条，一共多少个字母
+        public var items: Int
+        public var prompts: Int
+        public var letters: Int
+        /// 排着的，其中补翻的几条；没翻成的几条
+        public var waiting: Int
+        public var filling: Int
+        public var failed: Int
+        /// 整队停住了，要用户去改（密钥不对、余额不足……）；没停不写
+        public var stopped: String?
+        /// 自己会好的（模型忙、连不上）：在等什么、等到几点；没在等不写
+        public var held: String?
+        public var until: Date?
+
+        public init(on: Bool = true, items: Int = 0, prompts: Int = 0, letters: Int = 0, waiting: Int = 0, filling: Int = 0, failed: Int = 0,
+                    stopped: String? = nil, held: String? = nil, until: Date? = nil) {
+            self.on = on
+            self.items = items
+            self.prompts = prompts
+            self.letters = letters
+            self.waiting = waiting
+            self.filling = filling
+            self.failed = failed
+            self.stopped = stopped
+            self.held = held
+            self.until = until
         }
     }
 }

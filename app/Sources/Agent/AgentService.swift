@@ -55,7 +55,7 @@ struct AgentService: Sendable {
     /// 把收藏里的提示词圈出来（提示词第 01 张）
     let promptGatherer: PromptGatherer
     let promptMatcher: PromptMatcher
-    let promptTranslator: PromptTranslator
+    let autoTranslator: AutoTranslator
     /// 把已有的 GitHub 项目重新整理一遍（GitHub这条线第 16 张）
     let reworker: Reworker
     let coverPainter: CoverPainter
@@ -143,7 +143,7 @@ struct AgentService: Sendable {
                       introPace: IntroWriter.Pace = .init(), coverPace: CoverPainter.Pace = .init(), shotPace: ShotFinder.Pace = .init(),
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
-                      insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace,
+                      insPages: PublicPages.Endpoints = .live, insPace: CollectQueue.Pace = InsCollector.pace, translatePace: AutoTranslator.Pace = .init(),
                       promptPace: PromptGatherer.Pace = .init(), promptEyes: (any PictureEyes)? = nil) throws -> AgentService {
         // 从备份还原拿回的数据库在等着换上：打开资料库之前换（第 30 张）
         RestoreRecord.swapIfPending(root)
@@ -223,7 +223,7 @@ struct AgentService: Sendable {
         let introWriter = IntroWriter(library: library, models: ai, pace: introPace), reworker = Reworker(library: library, models: ai, pace: introPace)
         let promptMatcher = PromptMatcher(library: library, eyes: promptEyes ?? SemanticEyes(setup: semantic))
         let promptGatherer = PromptGatherer(library: library, models: ai, downloads: downloads, matcher: promptMatcher, pace: promptPace)
-        let promptTranslator = PromptTranslator(library: library, models: ai)
+        let autoTranslator = AutoTranslator(library: library, models: ai, translator: translator, pace: translatePace)
         // 给 GitHub 项目换封面、重做封面（第 09 张）
         let coverDesk = CoverDesk(library: library, fetcher: downloads.fetcher)
         let coverPainter = CoverPainter(library: library, models: ai, fetcher: downloads.fetcher, desk: coverDesk, pace: coverPace)
@@ -240,7 +240,7 @@ struct AgentService: Sendable {
         // 资料库里来了活叫谁醒过来：开本地接口之前接上，收进来的第一条也不漏
         AgentBells(transcriber: transcriber, semanticWorker: semanticWorker, photoFiler: photoFiler, knowledgeFinder: knowledgeFinder, filer: filer,
                    categoryFinder: categoryFinder, introWriter: introWriter, shotFinder: shotFinder, extractor: extractor, settler: settler,
-                   promptGatherer: promptGatherer, promptMatcher: promptMatcher, videoFiller: links.videos).listen(to: library)
+                   promptGatherer: promptGatherer, promptMatcher: promptMatcher, autoTranslator: autoTranslator, videoFiller: links.videos).listen(to: library)
         // 普通网页的原版缺的字体、没载入的图，存下以后自己补（网页这条线第 03 张）
         // 原版齐了：列表封面用截图的，照它重拍（网页这条线第 10 张）
         let pageParts = PageParts(library: library, network: network) { [covers = downloads.fetcher.covers] in await covers.add($0) }
@@ -276,7 +276,7 @@ struct AgentService: Sendable {
             let reasons = ReasonRoutes(library: library)
             let models = AIModelRoutes(book: ai)
             let chatgptRoutes = ChatGPTRoutes(account: chatgpt)
-            let translate = TranslateRoutes(library: library, book: ai, translator: translator)
+            let translate = TranslateRoutes(library: library, book: ai, translator: translator, auto: autoTranslator)
             let phone = PhoneRoutes(inbox: inbox, bot: bot, waiting: waiting)
             let starRoutes = StarRoutes(follower: stars, library: library)
             let backup = BackupRoutes(backups: backups)
@@ -287,7 +287,7 @@ struct AgentService: Sendable {
             let homeDesk = ProjectHomeDesk(library: library)
             let homeRoutes = ProjectHomeRoutes(desk: homeDesk, library: library), tagRoutes = TagRoutes(desk: homeDesk, library: library)
             let coverRoutes = CoverRoutes(desk: coverDesk, painter: coverPainter, library: library)
-            let promptRoutes = PromptRoutes(gatherer: promptGatherer, translator: promptTranslator, trial: PromptTrial(library: library, models: ai),
+            let promptRoutes = PromptRoutes(gatherer: promptGatherer, translator: autoTranslator.prompts, trial: PromptTrial(library: library, models: ai),
                                             library: library)
             let backfill = BackfillRoutes(library: library, slow: slow, downloads: downloads, storage: storage)
             let videos = VideoRoutes(library: library, downloads: downloads)
@@ -425,10 +425,9 @@ struct AgentService: Sendable {
         Task { await extractor.resume() }
         Task { await settler.resume() }
         Task { await introWriter.wake() }
-        Task {
-            await promptGatherer.wake()
-            await promptMatcher.wake()
-        }
+        Task { await promptGatherer.wake() }
+        Task { await promptMatcher.wake() }
+        Task { await autoTranslator.wake() }
         Task { await reworker.wake() }
         Task { await coverPainter.wake() }
         Task { await shotFinder.resume() }
@@ -444,7 +443,7 @@ struct AgentService: Sendable {
                             semantic: semantic, speech: speech,
                             semanticWorker: semanticWorker, knowledgeFinder: knowledgeFinder, filer: filer, photoFiler: photoFiler,
                             categoryFinder: categoryFinder, extractor: extractor, settler: settler, introWriter: introWriter, promptGatherer: promptGatherer,
-                            promptMatcher: promptMatcher, promptTranslator: promptTranslator, reworker: reworker, coverPainter: coverPainter,
+                            promptMatcher: promptMatcher, autoTranslator: autoTranslator, reworker: reworker, coverPainter: coverPainter,
                             shotFinder: shotFinder, localQueue: localQueue, port: server.port,
                             pageParts: pageParts, livePages: livePages, sharing: sharing, sharingServer: sharingServer,
                             oldVideos: oldVideos, oldCovers: oldCovers, importResumed: importResumed, server: server)
@@ -460,7 +459,7 @@ struct AgentService: Sendable {
         oldCovers.cancel()
         return Task { [links, inbox, bot, gitHubCollector, biliCollector, insCollector, stars, backups, scheduler, restorer, importer, higithub, slow, exporter,
                 transcriber, semantic, speech, semanticWorker, knowledgeFinder, filer, photoFiler, categoryFinder, localQueue, pageParts, extractor, settler,
-                introWriter, promptGatherer, promptMatcher, promptTranslator, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
+                introWriter, promptGatherer, promptMatcher, autoTranslator, reworker, coverPainter, shotFinder, covers = downloads.fetcher.covers] in
             await pageParts.stop()
             await links.videos.stop()
             await covers.stop()
@@ -488,7 +487,7 @@ struct AgentService: Sendable {
             await introWriter.stop()
             await promptGatherer.stop()
             await promptMatcher.stop()
-            await promptTranslator.stop()
+            await autoTranslator.stop()
             await reworker.stop()
             await coverPainter.stop()
             await shotFinder.stop()

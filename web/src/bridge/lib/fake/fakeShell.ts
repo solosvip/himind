@@ -59,6 +59,7 @@ import { fakeDetailBackup } from './fakeDetailBackup';
 import { fakeTelegram } from './fakeTelegram';
 import { answerRelated, fakeHiGitHub, fakeIntroWriting, fakeProjectPages, fakeStars } from './fakeGitHub';
 import { fakePrompts } from './fakePrompts';
+import { fakeAutoTranslate } from './fakeAutoTranslate';
 import { fakeTranslate } from './fakeTranslate';
 import { TRANSCRIPT_TRANSLATE_PATH, TRANSLATE_PATH } from '../translateProtocol';
 import { fakeDirections } from './fakeDirections';
@@ -154,6 +155,7 @@ export function fakeTransport(): Transport {
   const filing = fakeFiling({ items: () => controls.items, changed, recordUndo: (custom) => undos.recordCustom(custom) });
   const comments = fakeComments();
   const translations = fakeTranslate({ items: () => controls.items, setItems, model: () => ai.translator(), changed });
+  const translating = fakeAutoTranslate(() => ai.translator());
   const saves = fakeSaves((folder) => settings.controls.exports.placed.includes(folder));
   // 一条的详情（删过的评论拿掉），和回给窗口的一样
   const detailOf = (id: number) => {
@@ -213,7 +215,7 @@ export function fakeTransport(): Transport {
     },
     settings: settings.controls,
     ai: ai.controls,
-    translate: translations.controls,
+    translate: translations.controls, autoTranslate: translating.controls,
     video: videos.controls,
     wechatVideo: wechatVideos.controls,
     mediaFiles: mediaFiles.controls,
@@ -414,7 +416,7 @@ export function fakeTransport(): Transport {
     const phoned = local && !setting ? (phone.answer(...asked) ?? filing.answer(...asked)) : null;
     if (phoned) return reply(phoned.status, phoned.body);
     // Telegram 机器人（第 26 张）、GitHub 星标、备份（第 27 张起）、AI 模型（第 22 张工单）
-    const services = [telegram, stars, higithub, intros, prompts, covers, home, tags, rework, backup, { paths: ai.paths, answer: ai.answer }];
+    const services = [telegram, stars, higithub, intros, prompts, covers, home, tags, rework, backup, translating, { paths: ai.paths, answer: ai.answer }];
     const service = !local || setting ? null : services.find((one) => one.paths.includes(url.pathname));
     if (service) {
       // 整理备份要看 ?kind=（列哪一类）、GitHub 首页要看 ?ids=、整理提示词要看 ?id=，别的不看

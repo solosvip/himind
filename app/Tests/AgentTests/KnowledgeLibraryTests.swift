@@ -41,6 +41,27 @@ import Testing
         #expect(try await library.knowledgeText(of: key).version != first.version)
     }
 
+    @Test("来源写原文哪天发的：原文没写日子的空着（防：拿存下的、重新抓取的日子冒充，旧文章看着像新的）") func published() async throws {
+        let library = try Self.library()
+        func day(_ source: String, _ id: String) async throws -> Date? { try await library.knowledgeOriginal(source: source, sourceId: id).item.publishedAt }
+        let key = try await Self.keep(library, "101", Self.text), written = CoreDatabase.date(from: "2026-10-22T08:00:00.000Z")
+        #expect(try await day("x", "101") == written)
+        _ = try await library.storeSplit(Self.split(library, key))
+        #expect(try await day("x", "101") == written, "拆过以后也一样")
+        for (id, without) in [("blog.example.com/dated", []), ("blog.example.com/plain", ["published"])] {
+            let page = FakeWeb.page(url: "https://" + id, without: without)
+            _ = try await library.collect(Source.web.adapter.capture(CollectRequest(body: FakeWeb.collect(id: id, raw: page))))
+        }
+        #expect(try await day("web", "blog.example.com/dated") == Date(timeIntervalSince1970: TimeInterval(FakeWeb.published)))
+        #expect(try await day("web", "blog.example.com/plain") == nil)
+
+        let saved = try #require(CoreDatabase.date(from: "2026-12-29T06:32:34.898Z"))
+        func said(_ time: String) -> Bool { KnowledgeStore.published(.text(time), saved: saved) != nil }
+        #expect(!said("2026-12-29T06:32:34.898Z") && !said("2026-12-29T06:32:33.701Z") && !said("2026-12-30T12:38:30.701Z"), "收到它、重新抓取它的那一刻")
+        #expect(said("2026-12-29T05:32:34.898Z") && said("2026-12-29T08:00:00.000Z"), "早就发了的；只写了日子、算成那天零点的")
+        #expect(KnowledgeStore.published(.null, saved: saved) == nil)
+    }
+
     @Test("原文里没有的原话不收，并说清楚为什么；一句说法的原话全没了，这句也不收") func checksQuotes() async throws {
         let library = try Self.library()
         let key = try await Self.keep(library, "101", Self.text)

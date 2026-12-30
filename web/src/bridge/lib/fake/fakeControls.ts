@@ -18,6 +18,7 @@ import type { FakeSettingsControls } from './fakeSettings';
 import type { FakeStatsAI, FakeStatsKnowledge, FakeStatsService } from './fakeStats';
 import type { FakeTelegramControls } from './fakeTelegram';
 import type { FakeHiGitHubControls } from './fakeHiGitHub';
+import type { FakeAutoTranslateControls } from './fakeAutoTranslate';
 import type { FakeIntrosControls } from './fakeIntroWriting';
 import type { FakeReworkControls } from './fakeRework';
 import type { FakeProjectHomeControls } from './fakeProjectHome';
@@ -88,6 +89,8 @@ export interface FakeShellControls {
   ai: FakeAIControls;
   /** 翻译：模型那边没成时说什么、问过模型几回（第 23 张工单；只有 setDetail 编的、写了 translatable 的能翻） */
   translate: FakeTranslateControls;
+  /** 设置里「保存后自动翻译」那几行：几条没翻、翻到哪了（待定第 274 张） */
+  autoTranslate: FakeAutoTranslateControls;
   /** 视频另下一档：下不成时说什么、叫过下哪几档（媒体下载第 03 张；只有 setDetail 编的、写了 video 的能下） */
   video: FakeVideoControls;
   /** 公众号原版里的视频（公众号这条线第 20 张）：取不取得到、播放器读哪个地址、问过哪几段 */

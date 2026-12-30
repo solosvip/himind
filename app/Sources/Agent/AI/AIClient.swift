@@ -52,7 +52,7 @@ struct AIClient: Sendable {
         var temporary: Temporary?
         /// 429 时接口说过几秒再试（RetryAfter）、订阅说几点恢复；没说是 nil
         var wait: Double?
-        /// 不是暂时不通的：换一件事问，还行不行
+        /// 换一件事问，还行不行。暂时不通的里只有等满了没回话的写它（说不准，AIClient+Stream）
         var reach = Reach.everything
 
         enum Reach: Sendable {

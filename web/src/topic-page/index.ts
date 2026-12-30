@@ -10,4 +10,3 @@ export { stepBack } from './lib/steps/useSteps';
 export { Editor } from './lib/Editor';
 export { TitleInput } from './lib/TitleInput';
 export { useChange } from './lib/useChange';
-export { Words } from './lib/Words';

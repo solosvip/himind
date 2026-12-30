@@ -1,7 +1,7 @@
 // 一步步看时，一段里还没来的字先拿掉：一句话等它挂着的几句说法都来了才出现，没挂说法的字等这一块挂着的都到齐。
-// 一处都没挂的一整块（「照着这个格式记：」）跟着后面那块来，后面没有就跟着前面那块。用户自己写的、没挂说法的一直在。
+// 一处都没挂的一整块（「照着这个格式记：」）跟着后面那块来，后面没有就跟着前面那块；只有加黑的一句的，讲的是整段，整段到齐才出来。用户自己写的、没挂说法的一直在。
 import { textWidth } from '../../../tweet';
-import { cited, type Block, type Cell, type Clash, type Plain } from '../blocks';
+import { cited, isBrief, type Block, type Cell, type Clash, type Plain } from '../blocks';
 import type { Line, Piece, Run } from '../prose';
 
 export interface Come {
@@ -71,7 +71,9 @@ export function pruner({ here, argued, later }: Come): (blocks: Block[], by: 'ai
         return cells.length ? { ...block, cells } : null;
       }
       case 'pairs': {
-        const rows = block.rows.map((row) => ({ ...row, line: itemOf(row.line, full) })).filter((row) => row.line.length > 0);
+        // 一条误解：说错的那句还没存进来，先不讲它错在哪
+        const rows = block.rows.filter((row) => all(row.wrong)).map((row) => ({ ...row, line: itemOf(row.line, come(row.wrong, full)) }))
+          .filter((row) => row.line.length > 0);
         return rows.length ? { ...block, rows } : null;
       }
       case 'table': {
@@ -98,11 +100,13 @@ export function pruner({ here, argued, later }: Come): (blocks: Block[], by: 'ai
     // undefined 是一处都没挂
     const left = blocks.map((block) => (held(cited(block)).length ? cut(block) : undefined));
     if (left.every((one) => one === undefined)) return by === 'user' ? blocks : [];
+    const whole = all(blocks.flatMap(cited));
     const after = (i: number) => left.slice(i + 1).find((one) => one !== undefined);
     const before = (i: number) => left.slice(0, i).findLast((one) => one !== undefined);
     return blocks.flatMap((block, i) => {
       const own = left[i];
       if (own !== undefined) return own ?? [];
+      if (isBrief(block)) return whole ? [block] : [];
       const beside = block.kind === 'note' ? before(i) : (after(i) === undefined ? before(i) : after(i));
       return beside ? [block] : [];
     });

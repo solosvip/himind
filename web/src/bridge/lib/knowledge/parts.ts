@@ -28,6 +28,8 @@ export const item = record({
   author: text,
   title: text,
   savedAt: time,
+  /** 原文哪天发的；原文没写日子的、彻底删掉的是 null */
+  publishedAt: maybe(time),
   url: text,
   state: oneOf('here', 'trashed', 'archived', 'deleted'),
   /** 多少人看过、多少人存了：拆的那一刻记下的；平台没给的那样是 null */

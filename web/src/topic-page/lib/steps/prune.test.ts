@@ -1,6 +1,6 @@
 // 按存入顺序看：一段里还没来的字先拿掉，剩下的照样读得通。
 import { describe, expect, test } from 'vitest';
-import { readBlocks, type Block } from '../blocks';
+import { readBlocks, type Block, type Shape } from '../blocks';
 import type { Piece, Run } from '../prose';
 import { pruner, type Come } from './prune';
 
@@ -12,7 +12,10 @@ function said(block: Block): string[] {
     case 'grid':
       return block.cells.map((cell) => cell.big);
     case 'pairs':
+    case 'myths':
       return block.rows.map((row) => `${row.name}：${words(row.line)}`);
+    case 'choices':
+      return block.rows.map((row) => [row.when.flat(), row.pick, row.cost].map(text).join(' '));
     case 'table':
       return block.rows.map((row) => row.cells.map(text).join(' '));
     case 'clash':
@@ -23,10 +26,10 @@ function said(block: Block): string[] {
 }
 
 /** gone 里的几句还没来；x 开头的页上已经没有这一句了 */
-function left(md: string, gone: readonly string[], more: Partial<Come> & { by?: 'ai' | 'user' } = {}) {
-  const { by = 'ai', argued = new Set<string>(), later = [] } = more;
+function left(md: string, gone: readonly string[], more: Partial<Come> & { by?: 'ai' | 'user'; shape?: Shape } = {}) {
+  const { by = 'ai', shape = null, argued = new Set<string>(), later = [] } = more;
   const here = (id: string) => (id.startsWith('x') ? undefined : !gone.includes(id));
-  return pruner({ here, argued, later })(readBlocks(md), by).map(said);
+  return pruner({ here, argued, later })(readBlocks(md, shape), by).map(said);
 }
 
 describe('一句话等它挂着的几句说法都来了才出现', () => {
@@ -85,6 +88,22 @@ describe('几格、两栏、表：来一样多一样', () => {
     expect(left(table('[^s1]'), ['s2'])).toEqual([['小号 15 克']]);
     expect(left(table('[^s1]'), ['s1'])).toEqual([['大号 30 克']]);
     expect(left(table(''), ['s2'])).toEqual([]);
+  });
+});
+
+describe('开头写了结论的一页', () => {
+  test('段首加黑的那句讲的是整段，整段到齐才出来（防：分步看到第一步，就先露出最后的结论）', () => {
+    const md = '**先磨细，再提水温**\n\n- **发酸**：磨细一点[^s1]\n- **还酸**：提到 92 度[^s2]';
+    expect(left(md, ['s2'], { shape: 'rows' })).toEqual([['发酸：磨细一点']]);
+    expect(left(md, [], { shape: 'rows' })).toEqual([['先磨细，再提水温'], ['发酸：磨细一点', '还酸：提到 92 度']]);
+  });
+
+  test('一条结论等撑着它的几句都来了；一条误解等说错的那句来了（防：还没人这么说过，就先写它错了）', () => {
+    const table = '| 情况 | 选择 | 代价 |\n| --- | --- | --- |\n| 一个人 | 小号[^s1][^s2] | 冲两回 |\n| 两个人 | 中号[^s1] | 偏大 |';
+    expect(left(table, ['s2'])).toEqual([['两个人 中号 偏大']]);
+    const myths = '- **不用冲滤纸**[^s1]：冲了才没有纸味\n- **越烫越香**：92 度就够[^s2]\n- **越细越好**[^s3]：太细会苦[^s2]';
+    expect(left(myths, ['s2', 's3'], { shape: 'myths' })).toEqual([['不用冲滤纸：冲了才没有纸味']]);
+    expect(left(myths, ['s1', 's3'], { shape: 'myths' })).toEqual([['越烫越香：92 度就够']]);
   });
 });
 

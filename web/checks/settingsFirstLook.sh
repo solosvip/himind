@@ -35,15 +35,19 @@ ab eval "window.__firstLook = (() => {
     },
     seen: () => frames.filter((one) => one.seen),
     steady: () => new Set(frames.filter((one) => one.seen).map((one) => one.look)).size === 1,
-    show: () => JSON.stringify(frames.map((one) => [one.at, one.seen, one.look])).slice(0, 1500),
+    // 只印变了样的那几帧：一帧帧全印，印满了还没印到变的那一下（待定第 276 张）
+    show: () => JSON.stringify(frames.filter((one, n) => !n || one.seen !== frames[n - 1].seen || one.look !== frames[n - 1].look)
+      .map((one) => [one.at, one.seen, one.look])).slice(0, 3000),
   };
 })(); window.__fakeShell.phone.on = true; (() => { const at = new Date(Date.now() - 600000).toISOString(); Object.assign(window.__fakeShell.backup, { password: true, schedule: { mode: 'hours', hours: 1, hour: 12, only_on_power: true }, destinations: [{ id: 'a1b2c3d4', kind: 'folder', name: 'T7', location: '/Volumes/T7/himind备份', reachable: true, last_at: at, last_ok_at: at, last_result: 'ok', last_files: 3 }] }); return true; })()" >/dev/null
 ab eval "$T.key('Comma', ',')" >/dev/null
 expect "打开设置" "!!$T.\$('.settings')"
 for tab in 收集 'AI 功能' 备份; do
+  # 一页最多等 150 毫秒就露。「AI 功能」每样 100 毫秒才回：有哪样等别的回来才去要的，加起来过了 150，露出来以后还要冒（待定第 276 张）
+  back=40; [ "$tab" = 'AI 功能' ] && back=100
   ab eval "$T.tab('关于').click()" >/dev/null
   expect "（先到「关于」）" "$T.title() === '关于'"
-  ab eval "$F.go('$tab', 40, 900)" >/dev/null
+  ab eval "$F.go('$tab', $back, 900)" >/dev/null
   check "头一次进「$tab」：数据回来再露出来，露出来就是最后的样子（防：开关先画成关着再滑开，几行先没有再冒出来）" "$F.seen().length > 5 && $F.steady() && !$F.seen().some((one) => one.reading) || $F.show()"
   check "「$tab」里开着的开关画成开着（防：一直照没数据的画，前后一样也算过）" "JSON.parse($F.seen()[0].look)[0].some((s) => s[1] === 'true') || $F.show()"
   check "「$tab」的数据回来马上就露，不等满时间" "$F.frames.filter((one) => !one.seen && one.look === $F.seen()[0].look).length <= 2 || $F.show()"

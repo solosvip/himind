@@ -57,11 +57,16 @@ extension AIClient {
             }
             return text.isEmpty ? .refused : .whole(text)
         } catch let error as URLError {
-            return .failed(Failure(message: Self.reason(error, host: host, waited: patience.plain),
-                                   temporary: Self.offline.contains(error.code) ? .offline : nil))
+            return .failed(Self.broken(error, host: host, waited: patience.plain))
         } catch {
             return .failed(Failure(message: error.localizedDescription))
         }
+    }
+
+    /// 没连上、断在半路的过一会儿就好。等满了一个字没来的，也可能是这一段它答不出来：写明说不准，排着队的活先换一件试（AutoTranslator）
+    static func broken(_ error: URLError, host: String, waited: String) -> Failure {
+        Failure(message: reason(error, host: host, waited: waited), temporary: offline.contains(error.code) ? .offline : nil,
+                reach: error.code == .timedOut ? .unsure : .everything)
     }
 
     /// 没有一行行来的：不是 200 的说原因；一次回完的照平常读

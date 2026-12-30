@@ -24,9 +24,13 @@ public enum ItemDetail {
         public var backup: Backup?
         /// 正文正在翻、或者翻到一半停下了：翻到几成；没有是 nil
         public var progress: TranslationProgress?
+        /// 排着等后台自己翻、正轮到它，或者后台没翻成；别的是 nil
+        public var auto: AutoTranslation?
+        /// 几条一起在翻的评论里，还没翻好的那几条的编号；没在翻不写
+        public var translating: [String]?
 
         public init(id: Int64, source: String, url: String, savedAt: Date, file: String, root: Post, thread: [Post], comments: [Comment],
-                    backup: Backup? = nil, progress: TranslationProgress? = nil) {
+                    backup: Backup? = nil, progress: TranslationProgress? = nil, auto: AutoTranslation? = nil, translating: [String]? = nil) {
             self.id = id
             self.source = source
             self.url = url
@@ -37,6 +41,23 @@ public enum ItemDetail {
             self.comments = comments
             self.backup = backup
             self.progress = progress
+            self.auto = auto
+            self.translating = translating
+        }
+    }
+
+    /// 后台自己翻这一条（TranslateAPI.auto）
+    public struct AutoTranslation: Codable, Sendable, Equatable {
+        /// running 从正文翻到最后一组评论都是，两组之间也是
+        public enum Phase: String, Codable, Sendable { case waiting, running, failed }
+
+        public var phase: Phase
+        /// 没翻成是为什么
+        public var problem: String?
+
+        public init(phase: Phase, problem: String? = nil) {
+            self.phase = phase
+            self.problem = problem
         }
     }
 

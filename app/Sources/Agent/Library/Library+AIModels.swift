@@ -54,6 +54,7 @@ extension Library {
     func updateAIModels(_ change: @Sendable (inout StoredAIModels) throws -> Void) throws -> StoredAIModels {
         var stored = try storedAIModels()
         let settler = stored.asked(for: .knowledgeSettle), writer = stored.asked(for: .projectIntro), gatherer = stored.asked(for: .promptGather)
+        let translator = stored.asked(for: .translate)
         try change(&stored)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -62,6 +63,7 @@ extension Library {
         if stored.asked(for: .knowledgeSettle) != settler { try forgetSettleTries() }
         if stored.asked(for: .projectIntro) != writer { try introModelChanged() }
         if stored.asked(for: .promptGather) != gatherer { try promptModelChanged() }
+        if stored.asked(for: .translate) != translator { try translateModelChanged() }
         splitBell.ring()
         return stored
     }

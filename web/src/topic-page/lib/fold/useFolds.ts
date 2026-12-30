@@ -1,0 +1,58 @@
+// 开头写了结论的一页，下面哪几节展开着：点进别的页再回来还是刚才那样；要去里面的一句时先把那一节打开。
+import { useMemo, useState } from 'react';
+import { saidIn, type Section, type TopicPlan } from '../plan';
+import type { Head } from '../outline';
+import type { Folds } from './Folded';
+
+/** 每个主题展开着哪几节 */
+const kept = new Map<string, ReadonlySet<string>>();
+
+interface Options {
+  /** 一步步看时各节全摊开 */
+  off: boolean;
+  /** 从哪一句走进来的：它那一节一打开就展开着 */
+  first: string | null;
+}
+
+/** 排在开头、不收的两节 */
+const onTop = ({ use }: Section) => use === 'verdict' || use === 'myths';
+
+/** 这一句写在下面哪一节里：展开了才看得到；写在开头那几条里的、不在页上的是 null */
+function homeOf(plan: TopicPlan, claim: string): string | null {
+  const section = plan.sections.find((one) => !onTop(one) && one.parts.some((part) => saidIn(part).includes(claim)));
+  if (section) return section.facet;
+  if (plan.unused.some((one) => one.id === claim)) return 'unused';
+  return plan.loose.some((one) => one.id === claim) ? 'loose' : null;
+}
+
+export function useFolds(topic: string, plan: TopicPlan, heads: readonly Head[], { off, first }: Options) {
+  const [{ opened, still }, set] = useState<Pick<Folds, 'opened' | 'still'>>(() => {
+    const was = kept.get(topic) ?? new Set<string>(), home = first && homeOf(plan, first);
+    return { opened: home ? new Set([...was, home]) : was, still: true };
+  });
+  const open = (next: ReadonlySet<string>, still = false) => {
+    kept.set(topic, next);
+    set({ opened: next, still });
+  };
+  const on = plan.verdict !== null && !off;
+  const folds = useMemo(() => {
+    if (!on) return null;
+    // 常见误解、待补充排在上面，不收
+    const myths = plan.sections.find((one) => one.use === 'myths')?.facet, rows = heads.map((one) => one.key).filter((key) => key !== 'gaps' && key !== myths);
+    const all = rows.every((key) => opened.has(key));
+    return {
+      opened,
+      still,
+      all,
+      onToggle: (id: string) => open(opened.has(id) ? new Set([...opened].filter((one) => one !== id)) : new Set([...opened, id])),
+      onAll: () => open(all ? new Set() : new Set(rows)),
+    };
+  }, [on, plan, heads, opened, still]);
+  /** 展开这一句在的那一节；点的就是开头那几条里的（spot），已经在眼前，下面的不动 */
+  const reveal = (claim: string, spot: string | null = null) => {
+    if (spot && plan.sections.some((one) => onTop(one) && one.parts.some((part) => spot.startsWith(`${part.id}.`)))) return;
+    const home = homeOf(plan, claim);
+    if (home && !opened.has(home)) open(new Set([...opened, home]), true);
+  };
+  return { folds, reveal };
+}

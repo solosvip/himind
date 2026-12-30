@@ -6,7 +6,7 @@
 #   tweetDetail.sh 再打开一遍：推文详情（推文串、引用、长文、配图、评论展开收起、链接交给浏览器打开）（第 1 段第 10 张工单）
 #   comments.sh   再打开一遍：删评论（悬停的垃圾桶、⌘ 点选和键盘选、只留作者本人、没删成放回来）（第 1 段第 11 张工单）
 #   translate.sh  再打开一遍：翻译（外文的出「翻译」、点一次翻一组、别人的评论各自点、「译」和显示原文、列表那一行、没选模型去设置、没翻成重试，翻好一段换一段、翻到几成、断了接着翻）（第 1 段第 23 张工单）
-#   translateAll.sh 再打开一遍：评论区的「全部翻译」（几条一组接着要、翻到几条、翻着时停下、全部显示原文和译文、没翻成重试）（Reddit这条线第 09 张）
+#   translateAll.sh 再打开一遍：评论区的「全部翻译」（几条一组接着要、翻到几条、翻着时停下、全部显示原文和译文、没翻成重试）（Reddit这条线第 09 张）；autoTranslate.sh 后台自己翻的（待定第 274 张）
 #   readState.sh  再打开一遍：已读和标星（侧栏和工具栏的数、行上的星星、右键和「更多」、U 和 S、换筛选、打开 0.7 秒算读过）（第 1 段第 12 张工单）
 #   categories.sh 再打开一遍：分类（侧栏的分类和条数、放进分类的小面板、详情里的分类、新建改名删除撤销、拖动排序、把推文拖进分类）（第 1 段第 13 张工单）
 #   categoryIcons.sh 再打开一遍：分类的图标（照名字自动配、右键「更换图标」的格子：搜、推荐、键盘挑、改名不动、恢复自动、详情和放进分类里跟着用）（待定第 32 张）
@@ -69,7 +69,7 @@
 #   notes.sh    再接着：图文页（小红书、Instagram：卡片墙、↑↓ 按眼睛看到的走、详情两种排法、轮播一次一张、看大图、评论）（第 1 段第 32 张工单）
 #   media.sh    再接着：视频和文件页（视频网格、播放区停在顶上跟着缩、文字稿、本机的在访达中显示、文件一行和排法、PDF、MD 写法和目录、拖文件进窗口）（第 1 段第 33 张工单）
 #   tasks.sh    设置里的本地处理和本地模型（第 1 段第 34 张工单）
-#   knowledge.sh 知识树、分支页、左栏（三种窗口大小，名字压不压、走进去走回来）；knowledgeFirst.sh 一个主题都没有时；knowledgeStates.sh 没开、在取、空着；knowledgeWhole.sh 样样齐全的主题页
+#   knowledge.sh 知识树、分支页、左栏（三种窗口大小，名字压不压、走进去走回来）；knowledgeFirst.sh 一个主题都没有时；knowledgeStates.sh 没开、在取、空着；knowledgeWhole.sh 样样齐全的主题页；knowledgeVerdict.sh 开头写了结论的
 #   knowledgeTopic.sh 主题页；knowledgeUses.sh 相关资源；knowledgeOriginal.sh 看原文哪句能信；knowledgeEdit.sh、knowledgeMove.sh 在页上改内容；knowledgeRename.sh 改名；knowledgeFind.sh 找
 #   knowledgeSave.sh 存到知识库；knowledgeSettings.sh 拆解方向；knowledgeKeys.sh 只用键盘；knowledgePaper.sh 每种纸上看不看得清；knowledgeText.sh 字压不压、线穿不穿；knowledgeSteps.sh 按存入顺序看
 #   knowledgeLibrary.sh 列表和条目页；knowledgeIdeas.sh 选题写没写过；knowledgeUpdates.sh 待归类和最近更新；knowledgeWalk.sh 走过去退回来；knowledgeGrown.sh 一条收藏长到哪；knowledgeSources.sh 左边的来源
@@ -326,8 +326,8 @@ chains=(
   "knowledgeKeys" "knowledgePaper" "knowledgeLibrary" "knowledgeUpdates" "knowledgeText" "knowledgeFind" "exportYouTube" "redditDetail" "projectRelated"
   "restoreArticle" "wechatVideoText" "translateAll" "noteRestore" "restoreDetail" "projectWall" "projectDetail" "biliEpisodes" "biliColumn" "biliForward"
   "livePhoto" "twoMacs" "infoBar" "imeKeys" "webOriginal" "originalMarks" "webDotSettings" "collectPage" "webShared" "webLive" "sourceGrid" "biliNote"
-  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese"
-  "knowledgeOriginal" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown"
+  "promptGather" "promptWall" "promptFilms" "promptTexts" "promptEdits" "promptSets" "promptChinese" "autoTranslate"
+  "knowledgeOriginal" "knowledgeVerdict" "knowledgeSteps" "knowledgeUses" "knowledgeSources" "knowledgeIdeas" "knowledgeGrown"
 )
 browsers=${HIMIND_WEB_LANES:-3}
 if [[ -z ${HIMIND_SCALE-} && -z ${HIMIND_WEB_QUEUE-} ]]; then

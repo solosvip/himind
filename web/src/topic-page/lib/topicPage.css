@@ -220,6 +220,8 @@ button.tp-from:hover > span:not(.icon) { color: var(--c-kb-green-text); }
 .tp-proof blockquote p.tp-fault { margin-top: calc(-1 * var(--sp-4)); font: var(--type-kb-side); color: var(--c-text); }
 .tp-fault b { margin-right: var(--sp-6); font-weight: 600; color: var(--c-kb-red); }
 .tp-why { margin: 0; }
+/* 先写着那句话的，为什么这么标退成说明的灰 */
+.tp-why + .tp-why { margin-top: var(--sp-6); color: var(--c-text-2); }
 .tp-proof ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--kb-s14); }
 .tp-proof ul p { margin: 0; }
 /* 依据里的来源那一行：图标、名字、日期挨着写 */

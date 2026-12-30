@@ -8,13 +8,15 @@ export const GROUP_COUNT = 5;
 export const GROUP_CHARS = 1500;
 export const IN_FLIGHT = 2;
 
-export type AllState = 'idle' | 'running' | 'failed' | 'translated' | 'original';
+/** auto：后台自己正翻着这一条，不是这颗按钮点的 */
+export type AllState = 'idle' | 'running' | 'auto' | 'failed' | 'translated' | 'original';
 
-/** 评论区那颗按钮：是什么、在翻时翻好了几条（done / total，total 是点下去那一刻要翻的条数） */
+/** 评论区那颗按钮：是什么、在翻时翻好了几条（done / total，total 是点下去那一刻要翻的条数）；problem 是后台没翻成的原因 */
 export interface AllLine {
   state: AllState;
   done: number;
   total: number;
+  problem?: string;
 }
 
 /** 评论区里的每一条（连回复），照评论区的先后 */

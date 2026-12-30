@@ -66,6 +66,10 @@ actor Library {
     nonisolated let photoBell = Bell()
     /// 有等着整理提示词的收藏了，提示词等着的图、视频下好了
     nonisolated let promptBell = Bell()
+    /// 有外文等着翻了（AutoTranslator）
+    nonisolated let translateBell = Bell()
+    /// 后台自己翻的，这会儿轮到哪一条收藏（AutoTranslator）
+    var autoTranslating: Int64?
     /// 存下的推文有视频缺地址（XVideoFiller）
     nonisolated let lostVideoBell = Bell()
     /// 模型设置改过了：「拆」和「沉淀」停住的队伍接上（Library+AIModels）
@@ -119,6 +123,7 @@ actor Library {
         try Self.redoLocalVideoCovers(database, root: root, timeZone: timeZone, sources: sources)
         try Self.queueWebCovers(database)
         try PromptSpotting.begin(database, at: startedAt)
+        try Self.beginTranslatingNew(database, at: startedAt)
         try database.backfill.queueOwnCovers(at: startedAt)
         try Self.backfillSearch(database, root: root, timeZone: timeZone, sources: sources)
         Self.moveWechatNotes(database, root: root, sources: sources)
@@ -222,6 +227,7 @@ actor Library {
         if !old {
             queueIntro(id, source: capture.source)
             queueFiling([id])
+            queueTranslation(id)
         }
         try queueCaptions(item: id)
         return .accepted

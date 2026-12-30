@@ -139,7 +139,8 @@
   function names(found) {
     const declared = ["og:site_name", "application-name", "apple-mobile-web-app-title"].map((name) => meta(name));
     const headings = [...document.querySelectorAll("h1")].map((one) => one.textContent);
-    return globalThis.HimindWebNames.names({ tab: document.title, given: meta("og:title", "twitter:title"), found, declared, headings });
+    const { hostname: host, pathname: path } = location;
+    return globalThis.HimindWebNames.names({ tab: document.title, given: meta("og:title", "twitter:title"), found, declared, headings, host, path });
   }
 
   /** 框在窗口里露出多少 */
@@ -204,9 +205,9 @@
 
   function read(link) {
     const { found, box } = parse();
-    const { title, site, generic } = names(found);
+    const { title, site, owner, generic } = names(found);
     const { content, recognized, length } = body(box, title);
-    const author = line(found?.author);
+    const author = line(found?.author) || owner || "";
     // 这一层没几个字、又有一个框占了画面大半的（claude.ai 的 Artifact 这类），内容多半在框里
     const frame = length < ENOUGH ? bigFrame() : null;
     return {

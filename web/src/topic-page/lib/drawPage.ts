@@ -30,6 +30,10 @@ export function middle(element: Element): number {
   return rect.top + Math.min(rect.height, line) / 2;
 }
 
+/** 一节里哪几个字对着左边那片叶子：收成一行的认节名，有节题的认节题，没有的认头一条结论、头一格的大字 */
+const headOf = (section: Element): Element =>
+  section.querySelector('h2 button > span') ?? section.querySelector('h2, .tp-label, .tp-cell > b, .tp-take > b') ?? section;
+
 /** 左边的一行：右边缘在哪、中线在哪，坐标以整页的左上角为 0, 0。平常一行一处，「还有几处」那一行替收着的几处 */
 interface SourceRow {
   key: string;
@@ -128,7 +132,7 @@ export function measureVine(page: HTMLElement, plan: TopicPlan, sites: Sites, li
   const held = new Map(plan.sections.flatMap((one) => (one.facet ? [[one.facet, heldIn(plan, one)] as const] : [])));
   const facets = [...art.querySelectorAll<HTMLElement>('[data-facet]')].map((element) => {
     const id = element.dataset.facet!;
-    return { id, y: middle(element.querySelector('h2, .tp-cell > b') ?? element) - origin.top, claims: held.get(id)?.length ?? 0 };
+    return { id, y: middle(headOf(element)) - origin.top, claims: held.get(id)?.length ?? 0 };
   });
   const listed = sourceRows(page), rows = listed.map((row): VineSource => {
     const talks = (claim: Claim) => (row.site ? sites.of(claim).some((key) => row.holds.includes(key)) : claim.supports.some((one) => one.item === row.key));

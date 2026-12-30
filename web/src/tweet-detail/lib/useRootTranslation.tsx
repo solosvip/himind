@@ -17,7 +17,8 @@ export interface RootTranslation {
   line: ReactElement | null;
 }
 
-export function useRootTranslation(shell: Shell, item: Item, onPickModel?: () => void): RootTranslation {
+/** brief：「翻译」那一行放在标题条里，没翻成的原因放进悬停说明 */
+export function useRootTranslation(shell: Shell, item: Item, onPickModel?: () => void, brief = false): RootTranslation {
   const [state, put] = useDetail(shell, item);
   const detail = state.phase === 'ready' && state.detail.id === item.id ? state.detail : null;
   const translating = useTranslate(shell, item.id, detail, put, onPickModel);
@@ -30,7 +31,7 @@ export function useRootTranslation(shell: Shell, item: Item, onPickModel?: () =>
     line:
       stored && translating?.line(stored) ? (
         <TranslatingContext.Provider value={translating}>
-          <TranslateLine post={stored} />
+          <TranslateLine post={stored} brief={brief} />
         </TranslatingContext.Provider>
       ) : null,
   };

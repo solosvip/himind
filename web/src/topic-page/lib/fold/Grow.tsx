@@ -14,9 +14,11 @@ const AboveContext = createContext<Above>({ settled: { current: false }, leaving
 interface GrowProps extends HTMLAttributes<HTMLElement> {
   as: 'section' | 'div' | 'li';
   show?: boolean;
+  /** 这一回直接摆好，不慢慢长：马上要量它里面的东西在哪 */
+  still?: boolean;
 }
 
-export function Grow({ as: Tag, show = true, ...rest }: GrowProps) {
+export function Grow({ as: Tag, show = true, still = false, ...rest }: GrowProps) {
   const above = useContext(AboveContext);
   const at = useRef<HTMLElement | null>(null);
   /** 画过一回了；这一块早就在页上了 */
@@ -28,7 +30,7 @@ export function Grow({ as: Tag, show = true, ...rest }: GrowProps) {
   const folds = !show && !above.leaving;
 
   useLayoutEffect(() => {
-    if (!gone && (born.current || above.settled.current)) unfold(at.current!);
+    if (!gone && !still && (born.current || above.settled.current)) unfold(at.current!);
   }, [gone]);
   useLayoutEffect(() => {
     // 减少动态效果时直接换：不然补上来的已经在了，走的还占着地方，底下的要跳两回
