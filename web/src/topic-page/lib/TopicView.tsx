@@ -116,7 +116,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   const current = chosen ? plan.byId.get(chosen.claim) : undefined;
   /** 点着一整条结论：它由哪几句得来 */
   const basis = useMemo(() => chosen && basisOf(plan, chosen), [plan, chosen]);
-  const { folds, reveal, unfold } = useFolds(topic.id, plan, heads, { off: view !== null, first: aim });
+  const { folds, wrongs, reveal, unfold } = useFolds(topic.id, plan, heads, { off: view !== null, first: aim });
   const sources = useMemo(() => new Map(topic.sources.map((item) => [item.key, item])), [topic]);
   const sites = useMemo(() => sitesOf(seen.claims), [seen]);
   const by = useMemo(() => bylinesOf(plan, sources, today), [plan, sources, today]);
@@ -299,6 +299,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
               onGo={go}
               onTimeLine={toTimeLine}
               folds={folds}
+              wrongs={wrongs}
               inline={columns === 1 ? (claim) => <aside className="tp-proof">{panel(claim)}</aside> : null}
               below={
                 columns < 3 && (

@@ -1,11 +1,12 @@
 # 网页检查：主题页左边列着的来源（browserCheck.sh 拼进来跑，自己开页）。?kbsites=12 是查得细的一页，原始出处多了十二处（fakeKnowledgeTopic.ts）。
-# 一组多过八处的先收着：点中的句子用到收着的，亮的是「还有几处」那一行，线也从它牵出去；展开、收起时正文不动。每个 ✓ 后面写着它防什么问题。
+# 一组多过八处的先收着：点中的句子用到收着的，亮的是「还有几处」那一行，线也从它牵出去；展开、收起时正文不动。
+# 后面一段（?kbsame=1&kbwrong=4）：同一个人的几条、没写作者的几条认得出是哪条；有误的几句太多时先收着。每个 ✓ 后面写着它防什么问题。
 U=window.__uses
 source $here/lib/knowledgePages.zsh
 
-# 走进一个查得细的主题；$1 是窗口多大
+# 走进一个查得细的主题；$1 是窗口多大，$2 是页面地址后面带什么
 to_sites() {
-  to_kb '&kbsites=12' knowledgeUsesHelpers.js
+  to_kb "${2:-&kbsites=12}" knowledgeUsesHelpers.js
   ab set viewport ${1%x*} ${1#*x} >/dev/null
   to_page .kt-trunk '.kt-limb .kt-row'
   to_page '.kt-limb .kt-row:not([data-soft]):not(.kt-more)' .tp-art
@@ -54,3 +55,38 @@ expect "收回去了" "$rows.join('、') === '$five、还有 8 处'"
 ab eval "$U.q('.tp-wrong button').click()" >/dev/null
 expect "依据那一栏窄了，网站的名字照样写全、不伸出去" "$fits"
 no_page_errors "知识库：主题页的来源"
+
+# 分得清是哪条、哪几处点了去浏览器；有误的几句太多
+to_sites 1440x900 '&kbsame=1&kbwrong=4'
+named="$U.all('[data-group=items] .tp-from').map((one) => [...one.children].slice(1).map((el) => el.textContent.replace(/\\d+日$/, '某日')).join('｜')).join('、')"
+names='工具箱阿木｜10月某日｜手冲…发酸怎么办、我的烘豆记录｜10月某日、工具箱阿木｜11月某日｜手冲…滴得太快怎么办、周末烘豆｜原文已删'
+check "同一个人写的几条，名字下面写着标题，一样的开头收掉；没写作者的写标题（防：几行一模一样，都是「文件 10月19日」）" "$named === '$names' || $named"
+out="$U.all('.tp-src li, .tp-src-below li').map((one) => [one, [...one.querySelectorAll('.icon')].slice(1).map((el) => getComputedStyle(el).opacity).join()])"
+check "点了去浏览器的几处，末尾有个朝外的箭头，指着才现；收藏没有（防：一排都长得一样，点了才知道哪几个会跳去浏览器）" \
+  "$out.every(([one, seen]) => seen === (one.dataset.site === undefined ? '' : '0'))"
+ab hover '.tp-src li[data-site] .tp-from' >/dev/null
+expect "指着一处，它的箭头现出来，别的没有" "$out.filter(([one]) => one.dataset.site !== undefined).map(([, seen]) => seen).join('') === '1000'"
+
+wrong="$U.all('.tp-wrong s').map((one) => one.textContent).join('、')"
+fold="$U.q('.tp-wrong ~ .tp-gone button')"
+check "有误的几句多过两句的，先露头一句，其余收成一行；第一屏看得到正文（防：一打开满眼都是划掉的字）" \
+  "$wrong === '闷蒸要够一分钟，香气才出得来' && $fold.textContent === '还有 4 句有误' && $U.q('.tp-part').getBoundingClientRect().top < innerHeight - 90"
+ab eval "$U.all('.tp-twig [data-mark=wrong] button').at(-1).click()" >/dev/null
+expect "点题目下面收着的那一句的叶子：露出来，点中它，旁边是它的依据（防：点了没反应，那一句还藏着）" \
+  "$U.q('.tp-wrong [aria-pressed=true] s')?.textContent === '泡沫越多说明豆子越好' && $fold.textContent === '收起' && $U.q('.tp-proof').textContent.includes('自己对着喝过')"
+expect "（滑到那一句，停稳了）" \
+  "(async () => { const view = $U.q('.tp-scroll'), at = view.scrollTop; await new Promise((done) => setTimeout(done, 200));
+    return at > 0 && view.scrollTop === at; })()"
+check "收起：按钮留在原处，下面正读着的字不动（防：上面一收，整页往上跳）" "$U.still(() => $fold.click(), () => $U.q('.tp-part'))"
+expect "点着的换回露着的头一句，旁边跟着换（防：那一句没了，依据还挂在旁边，线牵到半空）" \
+  "$wrong === '闷蒸要够一分钟，香气才出得来' && $U.q('.tp-wrong [aria-pressed=true] s') && $U.q('.tp-proof').textContent.includes('冲煮说明书')"
+
+to_sites 760x900 '&kbsame=1&kbwrong=4'
+flat="(() => { const top = (one) => one.getBoundingClientRect().top;
+  const rows = [...Map.groupBy($U.all('.tp-src-below .tp-from'), (one) => Math.round(top(one))).values()];
+  const mixed = rows.some((row) => row.length > 1 && new Set(row.map((one) => one.offsetHeight)).size > 1);
+  return mixed && rows.every((row) => new Set(row.map((one) => top($U.q('span:not(.icon)', one)))).size === 1); })()"
+check "名单横着排：带标题的和不带的，名字在一条线上（防：高低差一点，看着没对齐）" "$flat"
+check "依据紧跟着点中的那一句，「还有几句」在它下面（防：那一行夹在话和依据中间）" \
+  "$U.q('.tp-wrong').nextElementSibling.matches('.tp-proof') && $U.q('.tp-proof').getBoundingClientRect().bottom < $fold.getBoundingClientRect().top"
+no_page_errors "知识库：来源分得清、有误的几句太多"

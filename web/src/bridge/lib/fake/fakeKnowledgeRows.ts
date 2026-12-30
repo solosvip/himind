@@ -62,7 +62,7 @@ export const ROWS: PageScript = {
     { on: '2026-11-05', text: '浅烘改成先烧到 94 度', claims: ['sr6w3ka0001'], olds: ['sr6w3ka0101'], who: 2 },
     { on: '2026-10', text: '换了手摇磨，从第 14 格试起', claims: ['sr6w3ka0005'], olds: [], who: 0 },
     { on: '2026-09-19', published: true, text: '有人说浅烘 92 度就够', claims: ['sr6w3ka0001'], olds: ['sr6w3ka0102'], who: 1 },
-    { on: '2025-12-28', text: '第一回用普通水壶冲', claims: [], olds: [], who: 3 },
+    { on: '2025-12-28', text: '第一回在家自己冲，用的是平时烧水的那只普通水壶，倒得慢，喝着也不差', claims: [], olds: [], who: 3 },
   ],
 };
 
