@@ -8,7 +8,7 @@ import Testing
     @Test("同一网站：前一个没下完后一个排着；下完以后谁来都先隔一下（导出的第一个也隔），下够 restEvery 个歇一次，补下载和导出接着数")
     func sameHost() async throws {
         let sleeps = TurnSleeps()
-        let turns = HostTurns(pace: BackfillPace(restEvery: 3, random: { $0.lowerBound }, sleep: { host, seconds in sleeps.add(seconds) }))
+        let turns = HostTurns(pace: BackfillPace(restEvery: 3, random: BackfillPace.hours, sleep: { host, seconds in sleeps.add(seconds) }))
         let latch = TurnLatch()
         let order = TurnLog()
         let backfill = Task { try await turns.run("x.com") { await latch.wait(); order.add("补下载"); return ((), true) } }
@@ -21,17 +21,17 @@ import Testing
         try await backfill.value
         try await export.value
         #expect(order.all == ["补下载", "导出"])
-        #expect(sleeps.all == [1], "导出的第一个也先隔：要隔多久记在网站上")
+        #expect(sleeps.all == [3600], "导出的第一个也先隔：要隔多久记在网站上")
         _ = try await turns.run("x.com") { ((), true) }
         _ = try await turns.run("x.com") { ((), true) }
-        // 第 3 个下完歇一次（500～800 里取的最小）；三个是补下载、导出混着数的
-        #expect(sleeps.all == [1, 1, 500])
+        // 第 3 个下完歇一次（从 500～800 里取的）；三个是补下载、导出混着数的
+        #expect(sleeps.all == [3600, 3600, 1_800_000])
     }
 
     @Test("连不上、过一会儿再试同一件的不算数：不往下数，下一个不用隔")
     func uncounted() async throws {
         let sleeps = TurnSleeps()
-        let turns = HostTurns(pace: BackfillPace(random: { $0.lowerBound }, sleep: { _, seconds in sleeps.add(seconds) }))
+        let turns = HostTurns(pace: BackfillPace(random: BackfillPace.hours, sleep: { _, seconds in sleeps.add(seconds) }))
         _ = try await turns.run("x.com") { ((), false) }
         _ = try await turns.run("x.com") { ((), true) }
         #expect(sleeps.all.isEmpty)
@@ -53,7 +53,7 @@ import Testing
     func cancel() async throws {
         let sleeps = TurnSleeps()
         // 隔的那一下一直等着（像是隔着时点了暂停、取消导出）
-        let turns = HostTurns(pace: BackfillPace(random: { $0.lowerBound }, sleep: { _, seconds in
+        let turns = HostTurns(pace: BackfillPace(random: BackfillPace.hours, sleep: { _, seconds in
             sleeps.add(seconds)
             try await Task.sleep(for: .seconds(3600))
         }))

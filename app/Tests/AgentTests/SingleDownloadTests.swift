@@ -100,7 +100,7 @@ import Testing
         defer { images.stop() }
         // 补下载下完第 1 个，停在两件之间隔的那一下（暂停一定落在这里），之后都不等
         let holding = OSAllocatedUnfairLock(initialState: true)
-        let agent = try await TestAgent.start(downloadMedia: false, backfillPace: BackfillPace(sleep: { _, _ in
+        let agent = try await TestAgent.start(downloadMedia: false, backfillPace: BackfillPace(random: BackfillPace.hours, sleep: { _, _ in
             if holding.withLock({ $0 }) { try await Task.sleep(for: .seconds(3600)) }
         }))
         defer { agent.stop() }
