@@ -215,9 +215,10 @@ import Testing
         // 防：数成文件里有几个字节（和访达「磁盘上」对不上），或漏了隐藏文件
         let items = try du(agent.library.appending(path: "收藏"))
         #expect(parts["items"] == items)
-        // 后台数完把这回的数记进核心库，数据库自己又长一点：和数之前、之后的哪一回一样都对
-        let database = [databaseBefore, try du(agent.library.appending(path: "数据库"))]
-        #expect(parts["database"].map { database.contains($0) } == true, "\(parts)，du：\(database)")
+        // 数据库在后台手上，数之前、数的那一刻、数之后各长一点（待定第 198 张）：落在前后两回 du 之间就对
+        let databaseAfter = try du(agent.library.appending(path: "数据库"))
+        let around = min(databaseBefore, databaseAfter)...max(databaseBefore, databaseAfter)
+        #expect(parts["database"].map { around.contains($0) } == true, "\(parts)，du：\(around)")
         let cache = try du(agent.library.appending(path: "缓存"))
         #expect(parts["cache"] == cache)
         let other = try du(agent.library.appending(path: "随手放的.bin"))
