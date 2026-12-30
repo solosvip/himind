@@ -45,7 +45,8 @@ test("GitHub 用小圆钮：怎么认项目主页那一份装在小圆钮前面�
 });
 
 const { names } = load(["平台/网页/名字.js"]).HimindWebNames;
-const named = (tab, { given, found = {}, declared = [], headings = [] } = {}) => plain(names({ tab, given, found, declared, headings }));
+const named = (tab, { given, found = {}, declared = [], headings = [], host, path } = {}) =>
+  plain(names({ tab, given, found, declared, headings, host, path }));
 
 test("标题：分享用的标题全站一个样的（claude.ai 的 Artifact），用标签页上的，应用名里写的这篇标题不当网站名", () => {
   const page = { given: "Made Artifact", found: { title: "Made Artifact", site: "编的示意图" }, declared: ["", "", "编的示意图"] };
@@ -86,6 +87,27 @@ test("标题：网站把正文接在标题后面的，只要网页上的大标�
   assert.equal(named("某某派年度征文开始了", { headings: ["某某派"] }).title, "某某派年度征文开始了", "大标题是网站名");
   assert.equal(named("Open Weights models are here", { headings: ["Open Weights"] }).title, "Open Weights models are here", "英文接着写的是一句话");
   assert.equal(named(`${head}背景介绍`, { headings: [head, "另一个大标题"] }).title, `${head}背景介绍`, "有几个大标题的不猜");
+});
+
+test("标题和网站名认反了的（认正文的那一份把前后两截认反）：和网址对得上的那一截才是网站名", () => {
+  // 第 263 张：存模型页，标题成了「Hugging Face」，网站名成了仓库名
+  const page = {
+    given: "someone/paper-boat · Hugging Face",
+    found: { title: "Hugging Face", site: "someone/paper-boat" },
+    headings: ["someone / paper-boat Like 3", "paper-boat"],
+    host: "huggingface.co",
+    path: "/someone/paper-boat",
+  };
+  const right = { title: "someone/paper-boat", site: "Hugging Face", owner: "someone" };
+  assert.deepEqual(named(page.given, page), right);
+  const set = "someone/paper-boat · Datasets at Hugging Face";
+  assert.deepEqual(named(set, { ...page, given: set, path: "/datasets/someone/paper-boat", found: {} }), right, "末一截多说了几个字的");
+  const front = named("Paper Hub - someone/paper-boat", { host: "www.paperhub.com", path: "/someone/paper-boat" });
+  assert.deepEqual(front, { title: "someone/paper-boat", site: "Paper Hub", owner: "someone" }, "网站名写在前面的");
+  const plainOne = named("折一只纸船 | Paper Hub", { found: { title: "折一只纸船" }, host: "paperhub.com" });
+  assert.deepEqual(plainOne, { title: "折一只纸船", site: "Paper Hub" }, "本来没认反的，网站名也认得出");
+  assert.deepEqual(named("折一只纸船 - 手工", { host: "paperhub.com" }), { title: "折一只纸船 - 手工", site: "" }, "两截都对不上网址的不猜");
+  assert.equal(named("someone/paper-boat", { host: "paperhub.com", path: "/blog/7" }).owner, undefined, "网址里没有的，不当是作者");
 });
 
 test("标题和网站名：原来认得对的照旧", () => {

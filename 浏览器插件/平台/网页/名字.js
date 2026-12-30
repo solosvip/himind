@@ -39,6 +39,27 @@
     return cut && cut !== rest ? cut : title;
   }
 
+  /**
+   * 标签页标题的头一截、末一截，哪一截和网址对得上（「Hugging Face」对 huggingface.co），那一截就是网站名，其余是标题。
+   * 末一截写成「Datasets at Hugging Face」的，网站名是 at 后面那几个字。都对不上的回 null
+   */
+  function byAddress(whole, host) {
+    const cuts = pieces(whole);
+    const labels = line(host).split(".").slice(0, -1).map(bare).filter(Boolean);
+    const isSite = (text) => labels.includes(bare(text));
+    if (cuts.length < 2) return null;
+    const [first, last] = [cuts[0], cuts.at(-1)];
+    const site = isSite(last) ? last : /\s(?:at|on)\s+(.+)$/i.exec(last)?.[1] || "";
+    if (isSite(site)) return { title: withoutSite(whole, last), site };
+    return isSite(first) ? { title: whole.slice(first.length).replace(SEPARATOR, ""), site: first } : null;
+  }
+
+  /** 「作者/仓库名」这样的标题，网址正好也是这么走的：作者是前半截 */
+  function ownerOf(title, path) {
+    const owner = /^([\w.-]+)\/[\w.-]+$/.exec(title)?.[1] || "";
+    return owner && `${path}/`.includes(`/${title}/`) ? owner : "";
+  }
+
   /** 网页大标题是标签页标题的开头：后面隔开的是网站名；没隔开的（中间连空格都没有）是网站把正文接上去了 */
   function opens(title, heading, only) {
     if (!heading || !title.startsWith(heading)) return false;
@@ -48,10 +69,10 @@
 
   /**
    * tab 标签页上的标题；given 网页写给分享用的标题；found 认正文的那一份给的 title、site、author；
-   * declared 网页自己写的网站名（先要紧的）；headings 网页里的大标题。
-   * 回 title、site；给分享用的标题是全站通用的，多回一个 generic（那网站的简介也是通用的，别用）
+   * declared 网页自己写的网站名（先要紧的）；headings 网页里的大标题；host、path 网址里的网站和路径。
+   * 回 title、site；标题里认得出作者的多回一个 owner；给分享用的标题是全站通用的，多回一个 generic（那网站的简介也是通用的，别用）
    */
-  function names({ tab, given, found, declared, headings }) {
+  function names({ tab, given, found, declared, headings, host = "", path = "" }) {
     const whole = line(tab);
     const heads = [...new Set(headings.map(line).filter(Boolean))];
     const generic = isShared(line(given), whole, heads);
@@ -59,11 +80,15 @@
     const cuts = pieces(whole);
     const tail = generic && cuts.length > 1 && holds(bare(given), bare(cuts.at(-1))) ? cuts.at(-1) : "";
     let title = generic ? withoutSite(whole, tail) : line(found?.title) || whole;
+    // 认正文的那一份会把两截认反：标题写成网站名。和网址对一对，照对得上的来
+    const own = generic ? null : byAddress(whole, host);
+    if (own && [own.site, whole].some((one) => bare(one) === bare(title))) title = own.title;
     // 网页把这一篇的标题写成「应用名」（装成应用时叫什么）的，那不是网站名
     const isTitle = (name) => generic && bare(name) === bare(title);
     // 有的网站把口号也写进名字里（「少数派 - 高品质数字消费指南」），取第一截
-    let site = declared.map((one) => pieces(one)[0] || "").find((one) => one && !PLACEHOLDER.test(one) && !isTitle(one)) || tail;
+    let site = declared.map((one) => pieces(one)[0] || "").find((one) => one && !PLACEHOLDER.test(one) && !isTitle(one)) || tail || own?.site || "";
     for (const head of heads) {
+      if (own && bare(head) === bare(own.site)) continue;
       // Defuddle 有时已经去掉了尾巴：尾巴照标签页上的标题认；「文章 - 栏目 - 网站」取最后一截
       const glued = [whole, title].find((one) => opens(one, head, heads.length === 1));
       if (!glued) continue;
@@ -76,7 +101,9 @@
     }
     const other = line(found?.site);
     site = site || (other !== line(found?.author) && !other.includes(".") && !PLACEHOLDER.test(other) && !isTitle(other) ? other : "");
-    return { title: withoutSite(title, site), site, ...(generic && { generic }) };
+    title = withoutSite(title, site);
+    const owner = ownerOf(title, path);
+    return { title, site, ...(owner && { owner }), ...(generic && { generic }) };
   }
 
   globalThis.HimindWebNames = Object.freeze({ names });
