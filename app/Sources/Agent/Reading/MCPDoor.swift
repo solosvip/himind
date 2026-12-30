@@ -53,8 +53,20 @@ struct MCPDoor: Sendable {
             "protocolVersion": .string(version),
             "capabilities": .object(["tools": .object([:])]),
             "serverInfo": .object(["name": .string("himind"), "version": .string(Self.appVersion)]),
-            "instructions": .string(ReaderTools.guide + (await saver.allowed ? "\n" + SaverTools.guide : "")),
+            "instructions": .string(await opening()),
         ])
+    }
+
+    /// 接上时交给它的说明：怎么用、能存时怎么存、库里有什么
+    private func opening() async -> String {
+        let guide = ReaderTools.guide + (await saver.allowed ? "\n" + SaverTools.guide : "")
+        do {
+            let pages = try await tools.library.withKnowledge { try $0.roster() }
+            return ReaderRoster.text(pages, room: ReaderRoster.most - guide.utf16.count - 2).map { guide + "\n\n" + $0 } ?? guide
+        } catch {
+            AgentLog.write("开场名单没排成，只给说明：\(error)")
+            return guide
+        }
     }
 
     private static var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
