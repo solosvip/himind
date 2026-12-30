@@ -26,10 +26,20 @@ describe('助手答的一段话怎么排', () => {
     expect(gone.cited).toEqual([]);
   });
 
+  test('去掉记号也读得通：冒号后面直接是记号的，露出那句原话、那个名字；前后都收了句的只留一个句号（防：「他说别天天浇水：。」）', () => {
+    const plain = (answer: string, refs: AssistantRef[] = []) => plainAnswer({ answer, refs });
+    expect(plain('他说：[[x/1|苗期别天天「泡」着]]。后来又试了一回。')).toBe('他说：「苗期别天天『泡』着」。后来又试了一回。');
+    expect(plain('原话是「先画影子。」[[x/1|先画影子]]。\n别的没有。')).toBe('原话是「先画影子。」 别的没有。');
+    expect(plain('归在两处：[[n1]]、[[n2]]。', [ref('n1', '浇水'), ref('n2', '土')])).toBe('归在两处：「浇水」、「土」。');
+    const { parts } = readAnswer({ answer: '甲说：[[x/1|能折]]；乙说不能[[x/2|不能折]]。', refs: [ref('x/1'), ref('x/2')] });
+    const bits = [text('甲说：「能折」'), { kind: 'cite', n: 1, quote: '能折' }, text('；乙说不能'), { kind: 'cite', n: 2, quote: '不能折' }, text('。')];
+    expect(parts[0]).toEqual({ kind: 'say', bits });
+  });
+
   test('原话里有竖线、单个括号也认；代码里的 [[ 不当记号', () => {
     const { cited } = readAnswer({ answer: '见[[x/1|a|b [c] d]]', refs: [ref('x/1')] });
     expect(cited[0]?.quote).toBe('a|b [c] d');
-    expect(plainAnswer('数组写成 [[1, 2],\n[3]]')).toContain('[[1, 2],');
+    expect(plainAnswer({ answer: '数组写成 [[1, 2],\n[3]]', refs: [] })).toContain('[[1, 2],');
   });
 
   test('一行一个的几点收成一组，空一行另起一组；3.5 开头的不是第 3 点；标题、粗体的记号不露', () => {
@@ -44,10 +54,10 @@ describe('助手答的一段话怎么排', () => {
 
   test('框收着时那一行：去掉记号，几行并成一行；停下、没答成说清楚；在做哪一步写得出在找什么', () => {
     const [done, failed, running] = samples.assistantTalk.lines;
-    expect(endText({ ...done!, state: 'done', problem: null })).toBe('是编的画师发的这条，知识库里也有。');
-    expect(endText({ ...failed!, state: 'failed', problem: failed!.problem! })).toBe('余额不足');
-    expect(endText({ state: 'stopped', answer: '写了一半', problem: null })).toBe('已停止');
-    expect(plainAnswer('先说结论：\n- 一\n- 二')).toBe('先说结论： 一 二');
+    expect(endText({ ...done!, state: 'done', problem: null, refs: [] })).toBe('是编的画师发的这条，知识库里也有。');
+    expect(endText({ ...failed!, state: 'failed', problem: failed!.problem!, refs: [] })).toBe('余额不足');
+    expect(endText({ state: 'stopped', answer: '写了一半', problem: null, refs: [] })).toBe('已停止');
+    expect(plainAnswer({ answer: '先说结论：\n- 一\n- 二', refs: [] })).toBe('先说结论： 一 二');
     expect(doingText({ doing: { kind: 'read', what: running!.doing!.what } })).toBe('正在阅读「纸船遇见纸鲸」');
     expect(doingText({ doing: null })).toBe('正在回答');
   });

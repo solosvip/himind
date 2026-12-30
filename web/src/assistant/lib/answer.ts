@@ -23,9 +23,25 @@ export interface Answer {
   numbered: boolean;
 }
 
-const CITE = /\[\[([^[\]|\n]+)(?:\|((?:(?!\]\])[^\n])+))?\]\]/g;
+const MARK = String.raw`\[\[([^[\]|\n]+)(?:\|((?:(?!\]\])[^\n])+))?\]\]`;
+const CITE = new RegExp(MARK, 'g');
 const POINT = /^\s*(?:([-•*])\s+|\d+(?:[.)]\s+|、))/;
 const STRONG = /\*\*([^*\n]+)\*\*/g;
+/** 冒号后面直接跟着的一个或几个记号 */
+const AFTER_COLON = new RegExp(`([:：][ \\t]*)((?:${MARK}[ \\t]*[、，,和]?[ \\t]*)+)`, 'g');
+/** 记号前后都收了句的 */
+const TWICE = new RegExp(`([。！？!?][」』”"]?(?:[ \\t]*${MARK})+)[ \\t]*[。；;]`, 'g');
+const inner = (words: string) => words.replace(/[「」]/g, (one) => (one === '「' ? '『' : '』'));
+
+/** 去掉记号也读得通：记号里的字用户看不到，模型常当他看得到，写成「他说：[[x/1|别天天浇水]]。」。冒号后面的露出那句原话，没抄原话的露名字 */
+function readable({ answer, refs }: Pick<AssistantLine, 'answer' | 'refs'>): string {
+  const names = new Map(refs.map((one) => [one.key, one.title]));
+  const spoken = (mark: string, key: string, quote: string | undefined) => {
+    const words = quote ?? names.get(key.trim());
+    return words ? `「${inner(words)}」${mark}` : mark;
+  };
+  return answer.replace(AFTER_COLON, (_, colon: string, marks: string) => colon + marks.replace(CITE, spoken)).replace(TWICE, '$1');
+}
 
 export function readAnswer({ answer, refs }: Pick<AssistantLine, 'answer' | 'refs'>): Answer {
   const known = new Map(refs.map((one) => [one.key, one])), cited: Cited[] = [], spots = new Set<string>();
@@ -53,7 +69,7 @@ export function readAnswer({ answer, refs }: Pick<AssistantLine, 'answer' | 'ref
 
   const parts: Part[] = [];
   let open = false;
-  for (const line of answer.split('\n')) {
+  for (const line of readable({ answer, refs }).split('\n')) {
     if (!line.trim()) {
       open = false;
       continue;
@@ -83,8 +99,9 @@ function wordsOf(text: string): Bit[] {
 }
 
 /** 一行写得下的样子：框收着时写它 */
-export const plainAnswer = (answer: string) =>
-  answer.replace(CITE, '').replace(STRONG, '$1').split('\n').map((line) => line.replace(POINT, '').replace(/^#{1,6}\s+/, '').trim()).filter(Boolean).join(' ');
+export const plainAnswer = (line: Pick<AssistantLine, 'answer' | 'refs'>) =>
+  readable(line).replace(CITE, '').replace(STRONG, '$1').split('\n')
+    .map((one) => one.replace(POINT, '').replace(/^#{1,6}\s+/, '').trim()).filter(Boolean).join(' ');
 
 /** 正在答的那一句在做哪一步 */
 export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
@@ -98,7 +115,7 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
 }
 
 /** 答完了、停下了、没答成，框收着时那一行写什么 */
-export function endText({ state, answer, problem }: Pick<AssistantLine, 'state' | 'answer' | 'problem'>): string {
-  if (state === 'failed') return problem ?? '未能回答';
-  return state === 'stopped' ? '已停止' : plainAnswer(answer);
+export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'>): string {
+  if (line.state === 'failed') return line.problem ?? '未能回答';
+  return line.state === 'stopped' ? '已停止' : plainAnswer(line);
 }

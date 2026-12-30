@@ -23,5 +23,5 @@ export interface AfterInput {
 export function afterwards(line: AssistantLine, { moved, typing, here }: AfterInput): After {
   if (moved || typing || line.state === 'stopped') return { open: null, show: false };
   const { cited } = readAnswer(line), only = line.state === 'done' && cited.length === 1 && !here(cited[0]!.ref) ? cited[0]! : null;
-  return { open: only, show: only === null || plainAnswer(line.answer).length > LONG };
+  return { open: only, show: only === null || plainAnswer(line).length > LONG };
 }
