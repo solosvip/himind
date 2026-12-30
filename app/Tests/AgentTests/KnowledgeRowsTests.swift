@@ -151,6 +151,37 @@ import Testing
         #expect(try await KnowledgeTreeTests.broken(run.library).isEmpty)
     }
 
+    @Test("改了一行，还没轮到改整句就把这一页并进了别的页：改的字还在，照样跟着改；两页都有这一句的，改的字跟到留下的那一处")
+    func movedRow() async throws {
+        let mine = "换成宽嘴壶了"
+        for (into, others) in [("水温", "P1「小林」［用什么壶］细嘴壶\n"), ("小林", "")] {
+            let kettle = Fact(says: "小林手冲用的是细嘴壶", on: ["手冲咖啡", "小林"], section: "器具", label: "用什么壶", short: "细嘴壶")
+            let degrees = Fact(says: "水温差两度，味道差很多", on: ["水温"], section: "说法")
+            let run = try await Self.start([S.warm, kettle, degrees], [S.warm, kettle, degrees], rest: 120)
+            defer { run.agent.stop() }
+            let page = try await Self.page(run), claim = try #require(page.claims.first { $0.label == "用什么壶" }).id
+            func row(_ name: String) async throws -> Knowledge.Claim? { try await Self.page(run, name).claims.first { $0.id == claim } }
+            try await Self.change(run, .init(op: .edit, id: claim, to: page.id, field: "short", text: mine))
+            let merged = try await Self.change(run, .init(op: .merge, ids: [page.id], into: Self.page(run, into).id))
+            #expect(try await row(into)?.short == mine, "并过去以后，他改的字还在")
+            run.clock.advance(hours: 1)
+            await S.settle(run)
+            #expect(run.model.asked(.reword).map { $0.components(separatedBy: "<材料>\n").last } == ["""
+                改的是「\(into)」这一页上的一行。
+                原来：［用什么壶］细嘴壶
+                现在：［用什么壶］\(mine)
+                整句：\(kettle.says)
+                \(others)</材料>
+                """])
+            let after = try await row(into)
+            #expect(after?.short == mine && after?.text == "手冲的时候，" + mine, "\(String(describing: after))")
+            if !others.isEmpty { #expect(try await row("小林")?.short == "别处也" + mine) }
+            try await Self.change(run, .init(op: .undo, turn: merged.turn))
+            #expect(try await row("手冲咖啡")?.short == mine)
+            #expect(try await KnowledgeTreeTests.broken(run.library).isEmpty)
+        }
+    }
+
     @Test("改整句的一问：他写的数一个不能少，材料里没有的不收；一页的短句不对不耽误整句；退回去说清哪里不对") func rewording() async throws {
         var row = Rewording.Row(claim: "sA", page: "手冲发酸", label: "提高水温", before: "提到 92 度，酸味会轻", after: "提到 94 度才不酸，92 度不够",
                                 whole: "手冲发酸时，水温从 88 度提到 92 度，酸味会轻", holds: "浅烘")

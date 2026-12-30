@@ -52,6 +52,25 @@ expect "按 Esc 收起来，那条收藏还开着（防：连收藏一起关了�
 open_grown
 ab eval "$G.book().click()" >/dev/null
 expect "再点一下那本书也收起来" "!$G.panel()"
+
+open_grown
+check "没归进去的几句前面有＋，在待归类里的那句没有：它去那一页定（防：看不出哪几句点得动）" \
+  "$G.all('.grown-left button').map((one) => !!$G.q('.icon', one)).join() === 'true,true,false,true'"
+ab eval "$G.all('.grown-left button').find((one) => one.textContent.endsWith('已手动移除')).click()" >/dev/null
+picks="$G.all('.panel:not([data-leaving]) .pick-row')"
+expect "点一句自己移除过的：挑归入哪个主题，这一条已经长进去的几个排在最前（防：移除了就没有放回去的地方）" \
+  "$picks.slice(0, 3).map((one) => $G.q('.pick-name', one).textContent).join() === '手冲发酸怎么调,水温多少合适,闷蒸要不要做' && $picks.length > 3"
+ab eval "${picks}[1].click()" >/dev/null
+expect "挑好：说归到了哪，能撤销、能去看，提示条没被压着（防：小面板又弹回来，盖住「撤销」）" \
+  "!$G.panel() && $G.q('.toast:last-child').textContent === '已归入「水温多少合适」撤销查看'"
+open_grown
+expect "再点开：那一句长在那个主题下面了；$tidy" \
+  "$G.heads() === '已归入知识树 10 句，未归入知识树 3 句，其他内容 3 条' && $G.topics()[1].said === '3 句' && $is_tidy"
+ab press Escape >/dev/null
+ab eval "$G.all('.toast .toast-action').find((one) => one.textContent === '撤销').click()" >/dev/null
+open_grown
+expect "点「撤销」：回到没归进去的几句里" "$G.heads() === '已归入知识树 9 句，未归入知识树 4 句，其他内容 3 条'"
+ab press Escape >/dev/null
 no_page_errors "知识库：一条收藏拆出了什么"
 fi
 

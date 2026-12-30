@@ -5,7 +5,8 @@
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
 import { everyTopic, fakeTree, grownBefore } from './fakeKnowledge';
-import { grownAsked, pendingSays, settledSays, straySays } from './fakeGrown';
+import { grownAsked, pendingSays, placeSay, settledSays, straySays, withPlaced } from './fakeGrown';
+import { KNOWLEDGE_CHANGE_PATH } from '../knowledge/api';
 import { isRemoved } from './fakeLibrary';
 import { directionRef, DIRECTIONS } from './fakeLibraryWords';
 import { retryWriting } from './fakeKnowledgeChange';
@@ -163,13 +164,14 @@ export function fakeExtract(hooks: FakeExtractHooks) {
     // 移出去的那一份，它的说法跟着走
     const all = [...(before?.entries ?? []), ...entries], kept = all.filter((one) => !isRemoved(one.id));
     const grows = kept.some((one) => 'on_tree' in one.direction);
+    const now = withPlaced([...(before?.says ?? []), ...says], [...(before?.topics ?? []), ...topics]);
     return {
       ...(before?.verdict && kept.length ? { verdict: before.verdict } : {}),
       entries: kept,
       none: [],
-      topics: grows ? [...(before?.topics ?? []), ...topics] : [],
+      topics: grows ? now.topics : [],
       waiting: 0,
-      ...(grows ? { says: [...(before?.says ?? []), ...says] } : {}),
+      ...(grows ? { says: now.says } : {}),
     };
   };
   const plan = (keys: string[], waited: boolean): FakeReply | Promise<FakeReply> => {
@@ -188,6 +190,9 @@ export function fakeExtract(hooks: FakeExtractHooks) {
   return {
     controls,
     answer(method: string, path: string, query: URLSearchParams, raw: string | undefined): FakeReply | Promise<FakeReply> | null {
+      const placed = method === 'POST' && path === KNOWLEDGE_CHANGE_PATH ? placeSay(raw, everyTopic()) : null;
+      if (placed) hooks.push(placed.body.topics.length ? placed.body.topics : ['r0000009999']);
+      if (placed) return placed;
       if (!path.startsWith('/v1/knowledge/extract') && path !== '/v1/knowledge/item') return null;
       const sent = JSON.parse(raw || '{}') as { keys?: string[]; directions?: string[]; wait?: boolean; id?: string };
       if (method === 'GET') {

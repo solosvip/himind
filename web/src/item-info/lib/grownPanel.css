@@ -15,6 +15,9 @@
 .grown-list :is(.grown-say, .grown-left > *) {
   padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--gutter); font: var(--type-kb-peek); color: var(--c-text); text-wrap: wrap;
 }
+/* 能归进去的一句，前面一个＋，和上面几片叶子对着 */
+.grown-left > button > .icon { position: absolute; left: var(--stem); top: calc(var(--sp-4) + .5lh); translate: -50% -50%; color: var(--c-icon); }
+.grown-left > button:is(:hover, :focus-visible) > .icon { color: var(--c-text); }
 .grown-left small { display: block; font: var(--type-caption); color: var(--c-text-2); }
 
 /* ————— 一个主题一枝 ————— */

@@ -27,20 +27,29 @@ extension KnowledgeTurn {
 
     /// 用户在一页上改过一行（kb_rewords）：整句，和别的页上的短句，跟着改成一样的意思，写在用户那一格里。他自己改的那一页不碰
     func reword(_ claim: String, on topic: String?, _ text: String) throws -> String {
-        guard let own = try database.rows("SELECT topic FROM kb_rewords WHERE claim = ?", [.text(claim)]).first?[0].text else {
-            throw Declined(why: "用户没有在改这一句")
-        }
+        guard try !database.rows("SELECT 1 FROM kb_rewords WHERE claim = ?", [.text(claim)]).isEmpty else { throw Declined(why: "用户没有在改这一句") }
         func write(_ table: KnowledgeTable, _ key: String, _ field: String) throws {
             var mine = KnowledgeTable.mine(try row(table, key)?["mine"]?.text)
             mine[field] = text
             try update(table, key: [key], ["mine": KnowledgeTable.json(mine).map(SQLite.Value.text) ?? .null], handed: true)
         }
         if let topic {
-            guard topic != own, let place = try place(of: claim, on: topic) else { throw Declined(why: "这一页上的不用改") }
+            guard let place = try place(of: claim, on: topic), KnowledgeTable.mine(place.row["mine"]?.text)["short"] == nil else {
+                throw Declined(why: "这一页上的不用改")
+            }
             try write(.places, place.id, "short")
         } else { try write(.claims, claim, "text") }
         for place in try places(of: claim) { if let topic = try self.topic(ofFacet: place.facet) { try did(topic, .edit, "照你改的，跟着改成一样的意思") } }
         return claim
+    }
+
+    /// 两页并成一页，两边都有的一句只留 there 那一处：他在拿掉的那一处改过这一行、那边没改过的，改的字跟过去
+    func lift(_ place: Place, for there: Place) throws {
+        let mine = KnowledgeTable.mine(place.row["mine"]?.text)
+        if hand == .user, let short = mine["short"], KnowledgeTable.mine(there.row["mine"]?.text)["short"] == nil {
+            try own(.places, there.id, "short", short, written: there.row["short"]?.text)
+        }
+        try lift(place)
     }
 
     /// 一页换成一行一件事：几节里 AI 写的一段段收掉，用户改过的留着；每句说法都算有着落，不再等着写成正文。回有没有真换掉什么。

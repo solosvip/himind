@@ -15,7 +15,7 @@ extension KnowledgeStore {
         let turn = try turn(.user, at: at, undoes: id) { turn in
             for one in after + [seq] {
                 let was = try database.rows("SELECT at, hand FROM kb_turns WHERE seq = ?", [.integer(one)])[0]
-                let undo = KnowledgeUndo(turn, one == seq ? own : try changes(of: one), since: was[0].text ?? "",
+                let undo = KnowledgeUndo(turn, one, one == seq ? own : try changes(of: one), since: was[0].text ?? "",
                                          by: was[1].text.flatMap(Knowledge.Hand.init(rawValue:)) ?? .user)
                 for spot in try undo.run() where !kept.contains(spot) { kept.append(spot) }
                 if writing { try undo.rest() }
@@ -74,7 +74,8 @@ final class KnowledgeUndo {
     let turn: KnowledgeTurn
     let database: SQLite
     let changes: [Change]
-    /// 要退的那一回是什么时候、谁做的
+    /// 要退的是第几回、什么时候、谁做的
+    let seq: Int64
     let since: String
     private let hand: Knowledge.Hand
     private(set) var kept: [String] = []
@@ -83,8 +84,9 @@ final class KnowledgeUndo {
     /// 其中要留着的
     private var stays: Set<Spot> = []
 
-    init(_ turn: KnowledgeTurn, _ changes: [Change], since: String, by hand: Knowledge.Hand) {
+    init(_ turn: KnowledgeTurn, _ seq: Int64, _ changes: [Change], since: String, by hand: Knowledge.Hand) {
         self.turn = turn
+        self.seq = seq
         self.changes = changes
         self.since = since
         self.hand = hand
@@ -93,12 +95,14 @@ final class KnowledgeUndo {
 
     func run() throws -> [String] {
         added = try changes.filter { try $0.before == nil && turn.row($0.spot.table, key: $0.spot.key) != nil }.map(\.spot)
+        let perches = try perches()
         try own()
         // 改了的退回去：先树上面几层，再里面的。条目里的几句放最后，照树上剩下什么定
         let late: Set<KnowledgeTable> = [.sources, .sayings]
         for change in try Self.sorted(changes.filter { !late.contains($0.spot.table) }, by: level) {
             if let before = change.before, let after = change.after { try revert(change.spot, before, after) }
         }
+        try stayUp(perches)
         let nested = nesting(changes.compactMap { $0.after == nil && $0.spot.table == .nodes ? $0.before : nil })
         for change in Self.sorted(changes, by: { Self.order($0.spot.table, $0.before ?? [:]) * 100 + (nested[$0.spot.key[0]] ?? 0) }) {
             if let before = change.before, change.after == nil { try bringBack(change.spot, before) }

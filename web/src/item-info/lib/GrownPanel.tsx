@@ -1,4 +1,4 @@
-// 详情最底下那本书点开的小面板：这一条拆出的每一句长到了知识树的哪儿，没长上去的为什么，另外还拆出了什么。
+// 详情最底下那本书点开的小面板：这一条拆出的每一句长到了知识树的哪儿，没长上去的为什么（前面有个＋，点了归入一个主题），另外还拆出了什么。
 // 一个主题一枝：茎从它那片叶子的柄上下来，一句一片叶子长在茎上，收在最后一片的柄上；底下还收着几句的，茎往下淡掉。
 // 只管画：点了去哪、移出怎么做由用的地方给。↑↓ 一行一行走（窗口里按 Tab 不停在按钮上）。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -16,6 +16,8 @@ export interface GrownPanelProps {
   /** 去一个主题；from 是点中哪一句 */
   onTopic(id: string, from?: string): void;
   onWaiting(): void;
+  /** 没归进去的一句，归入一个主题；树上一个主题都没有的时候不给 */
+  onPlace?(id: string): void;
   onEntry(id: string): void;
   /** 看它的原文哪句能信；topic 是它写进去最多的那个主题 */
   onOriginal(topic: string): void;
@@ -140,7 +142,7 @@ function Rows<T>({ title, word, all, open, onOpen, children }: {
   );
 }
 
-export function GrownPanel({ grown, onTopic, onWaiting, onEntry, onOriginal, onSave, onRemove }: GrownPanelProps) {
+export function GrownPanel({ grown, onTopic, onWaiting, onPlace, onEntry, onOriginal, onSave, onRemove }: GrownPanelProps) {
   const plan = useMemo(() => planGrown(grown), [grown]);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const turn = (id: string) => () =>
@@ -180,6 +182,12 @@ export function GrownPanel({ grown, onTopic, onWaiting, onEntry, onOriginal, onS
             <li key={one.id} className="grown-left">
               {one.waiting ? (
                 <button type="button" className="part-focus" data-row="" onClick={onWaiting}>
+                  {one.text}
+                  <small>{one.note}</small>
+                </button>
+              ) : onPlace ? (
+                <button type="button" className="part-focus" data-row="" data-tip="归入一个主题" onClick={() => onPlace(one.id)}>
+                  <Icon name="plus" size="sm" />
                   {one.text}
                   <small>{one.note}</small>
                 </button>

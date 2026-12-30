@@ -35,6 +35,32 @@ export const straySays = (): FakeSay[] => [
   { id: idOf(904), text: '一张表撑得起一篇，字越少转得越多', state: 'pending' },
 ];
 
+/** 归进主题里的几句（哪一句 → 哪个主题），和每一回归的是哪一句 */
+const placed = new Map<string, { id: string; name: string }>(), turns = new Map<string, string>();
+
+/** 没上树的一句归入一个主题，和撤销它；别的改动回 null */
+export function placeSay(raw: string | undefined, topics: readonly { id: string; name: string }[]) {
+  const sent = JSON.parse(raw || '{}') as { op?: string; id?: string; to?: string; turn?: string };
+  const back = sent.op === 'undo' ? turns.get(sent.turn ?? '') : undefined;
+  if (back) {
+    placed.delete(back);
+    return { status: 200, body: { turn: 'r0000009999', topics: [] } };
+  }
+  const to = topics.find((one) => one.id === sent.to);
+  if (sent.op !== 'place' || !sent.id?.startsWith('c9') || !to) return null;
+  const turn = `r${String(9000 + turns.size).padStart(10, '0')}`;
+  turns.set(turn, sent.id);
+  placed.set(sent.id, { id: to.id, name: to.name });
+  return { status: 200, body: { turn, topics: [to.id] } };
+}
+
+/** 归进去了的几句，写成长在树上的；主题名单里没有的补上 */
+export function withPlaced<T extends { id: string }>(says: readonly FakeSay[], topics: readonly T[]) {
+  const now = says.map((one) => (placed.has(one.id) ? sayIn(placed.get(one.id)!.id, one.id, one.text, 'single') : one));
+  const fresh = [...placed.values()].filter((to, i, all) => !topics.some((one) => one.id === to.id) && all.findIndex((one) => one.id === to.id) === i);
+  return { says: now, topics: [...topics, ...fresh.map((one) => ({ ...one, path: [], claims: 1 }))] };
+}
+
 /** 一句都还没归：没轮到、没归成 */
 export const pendingSays = (count: number): FakeSay[] => Array.from({ length: count }, (_, n) => ({ id: idOf(n), text: textOf(n), state: 'pending' }));
 

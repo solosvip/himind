@@ -76,6 +76,27 @@ import Testing
         #expect(try await Self.grown(library, pending.item.key).says == nil, "整份移出知识库了")
     }
 
+    @Test("没上树的一句放回去：放进一个主题，没起过名字的进「基本情况」；AI 说不要的、自己移除的都行，撤得回来；还在树上的不放两回") func putBack() async throws {
+        let (library, spot) = try await Write.tree(), pending = try await Write.another(library), said = pending.claims.map(\.id)
+        func says() async throws -> [Knowledge.ItemEntries.Say] { try #require(try await Self.grown(library, pending.item.key).says) }
+        try await Write.settle(library, [.init(op: .support, claim: spot.warm, said: said[0], relation: .same),
+                                         .init(op: .wait, claims: [said[1]], name: "滤纸要不要冲", why: "放不准"),
+                                         .init(op: .skip, claims: [said[2]], why: "谁都知道")], entry: pending.entry)
+        try await Write.change(library, .init(op: .remove, id: spot.warm))
+        try await Write.change(library, .init(op: .remove, id: said[1]))
+        let before = try await KnowledgeTreeTests.snapshot(library), old = Set(try await library.knowledgeTopic(spot.topic).claims.map(\.id))
+        var turns: [String] = []
+        for one in said { turns.append(try await KnowledgeTreeTests.change(library, .init(op: .place, id: one, to: spot.topic)).turn) }
+        let page = try await library.knowledgeTopic(spot.topic), back = page.claims.filter { !old.contains($0.id) }
+        #expect(try await says().allSatisfy { $0.state == .settled && $0.topic == spot.topic })
+        #expect(back.count == 3 && Set(back.map(\.facet)) == Set(page.facets.filter { $0.name == "基本情况" }.map(\.id)), "\(page.facets)")
+        await #expect(performing: { try await Write.change(library, .init(op: .place, id: said[0], to: spot.topic)) },
+                      throws: { ($0 as? Rejection)?.status == 409 })
+        for turn in turns.reversed() { try await Write.change(library, .init(op: .undo, turn: turn)) }
+        #expect(try await KnowledgeTreeTests.snapshot(library) == before)
+        #expect(try await KnowledgeTreeTests.broken(library).isEmpty)
+    }
+
     @Test("整棵小树：每条收藏那里数得到的句子，和存进去的一句不差；长在哪个主题、几句，和主题那头对得上") func nothingLost() async throws {
         let library = try await KnowledgeTreeTests.tree()
         for item in 1...3 {
