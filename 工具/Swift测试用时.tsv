@@ -54,7 +54,7 @@ AgentTests.ExportWechatTests	1	0.04	2/7
 AgentTests.ExtractFixesTests	10	4.44	1/7
 AgentTests.ExtractPartsTests	12	0.12	5/7
 AgentTests.ExtractPickerTests	2	0.48	1/7
-AgentTests.ExtractTests	10	4.09	3/7
+AgentTests.ExtractTests	11	4.60	3/7
 AgentTests.FindBatchTests	9	2.83	1/7
 AgentTests.FindTests	6	0.72	1/7
 AgentTests.FolderNameTests	9	0.00	4/7
@@ -304,7 +304,7 @@ AgentTests.AssistantFindTests	7	1.06	1/7
 AgentTests.AssistantOrderTests	2	0.01	1/7
 AgentTests.StudyTests	7	1.39	1/7
 AgentTests.StudyDeskTests	6	7.34	3/7
-AgentTests.StudyQueueTests	10	3.73	3/7
+AgentTests.StudyQueueTests	11	4.10	3/7
 AgentTests.StudyCheckTests	9	0.02	6/7
 AgentTests.StudyFollowTests	6	1.72	1/7
 AgentTests.StudyVoiceTests	5	1.20	3/7

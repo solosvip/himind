@@ -228,6 +228,13 @@ actor Extractor {
         }
         guard var one = try await running(id) else { return }
         try await readPictures(one)
+        if let why = try await library.wordless(one.item) {
+            try await library.changeExtract(id) { job in
+                guard job.state == .running else { return }
+                job.report.nothing += job.todo.map { .init(direction: $0, why: why) }
+                job.todo = []
+            }
+        }
         while let next = try await running(id) {
             one = next
             guard let direction = one.todo.first else { break }
