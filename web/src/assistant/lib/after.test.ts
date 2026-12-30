@@ -33,3 +33,14 @@ test('改了他正看着的那一份：框收着，不展开挡着它（防：�
   expect(afterwards(fixed, { ...still, here: () => true })).toEqual({ open: null, show: false });
   expect(afterwards(line('原文里就是这样写的：两回。[[x/1]]'), { ...still, here: () => true }).show, '没改的，为什么要看得到').toBe(true);
 });
+
+test('改了好几条收藏：换到那一批，框收着；只改一条、已经停在那一批、走开了的不换（防：标一颗星，整页跳走）', () => {
+  const batch = { id: 7, kind: 'change' as const, title: '标星', state: 'done' as const, beganAt: new Date(0), undone: 0 };
+  const edit = (done: number, unsure = 0) => ({ ...batch, done, unsure });
+  const changed = (count: number, over: Partial<AssistantLine> = {}) => line('标好了。[[x/1]]', { undo: 'can', edit: edit(count), ...over });
+  expect(afterwards(changed(4), still)).toEqual({ open: { ref: expect.objectContaining({ key: 'b7', kind: 'edit', id: 7 }), quote: undefined }, show: false });
+  expect(afterwards(changed(4), { ...still, here: ({ kind }) => kind === 'edit' })).toEqual({ open: null, show: false });
+  expect(afterwards(changed(4), { ...still, moved: true })).toEqual({ open: null, show: false });
+  expect(afterwards(changed(1), still).open?.ref.key, '只改了一条：去看那一条').toBe('x/1');
+  expect(afterwards(line('都拿不准。', { edit: edit(0, 6) }), still).open?.ref.key, '一条都没放进去，拿不准的等他点').toBe('b7');
+});

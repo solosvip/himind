@@ -71,7 +71,7 @@ public enum EditAPI {
         public var beganAt: Date
         /// 整理的：一共几条、看了几条
         public var total: Int, seen: Int
-        /// 开始的时候还有几条没分类；每一类直接放着几条（不连小类），一条都没有的不写
+        /// 整理的：开始的时候里面有几条没分类；每一类直接放着几条（不连小类），一条都没有的不写
         public var unsorted: Int
         public var counts: [Count]
         public var rows: [Row]

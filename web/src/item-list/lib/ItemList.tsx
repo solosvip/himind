@@ -72,6 +72,8 @@ export interface ItemListProps {
   header?: ReactNode;
   /** 搜索结果（第 18 张工单）：每一行里标黄的词 */
   marks?: readonly string[];
+  /** 一条一条排的：每条最底下另加一行（助手改了它什么、撤销） */
+  foot?(item: Item): ReactNode;
   /** 眼下看到哪一条（露在工具栏下面的第一条） */
   onViewing(id: number): void;
   /** 这一栏多宽（侧栏开合变完以后的）：图片墙照它排 */
@@ -92,7 +94,7 @@ const noneOf = () => [];
 
 export function ItemList({
   state, source, categoriesOf = noneOf, selectedId, picked, quiet = false, onOpen, actions, onMenu,
-  filter, empty, header, marks, onViewing, width, place, ref,
+  filter, empty, header, marks, foot, onViewing, width, place, ref,
 }: ItemListProps) {
   const mixed = source.look === 'mixed';
   const gallery = source.look === 'gallery';
@@ -222,11 +224,11 @@ export function ItemList({
       rows={state.items}
       rowKey={itemKey}
       estimate={(item, width) => {
-        const note = hitNote(state.hits?.get(item.id));
-        if (lookOf(item, source) === 'project') return estimateProject(item, width, rowMetrics(), note, snippetWanted(item, marks, articleVisible(item)));
-        return isTweet(item, source)
-          ? estimateTweet(item, width, rowMetrics(), note, snippetWanted(item, marks, tweetVisible(item)))
-          : estimateArticle(item, width, rowMetrics(), !noCovers, note, snippetWanted(item, marks, articleVisible(item)));
+        const note = hitNote(state.hits?.get(item.id)), m = rowMetrics(), more = foot ? m.foot : 0;
+        if (lookOf(item, source) === 'project') return more + estimateProject(item, width, m, note, snippetWanted(item, marks, articleVisible(item)));
+        return more + (isTweet(item, source)
+          ? estimateTweet(item, width, m, note, snippetWanted(item, marks, tweetVisible(item)))
+          : estimateArticle(item, width, m, !noCovers, note, snippetWanted(item, marks, articleVisible(item))));
       }}
       place={place}
       fromStart={state.start === 0}
@@ -246,6 +248,7 @@ export function ItemList({
             ) : (
               <TweetRow {...shared} from={mixed ? own : undefined} />
             )}
+            {foot && <div className="item-row-foot" onClick={(event) => event.stopPropagation()}>{foot(item)}</div>}
           </ListRow>
         );
       }}

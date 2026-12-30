@@ -165,6 +165,6 @@ test('占位字说清楚会在哪里搜；把来源名字拼进句子时中英�
   expect(placeholder({ ...inX, category: 2 }, null, names)).toBe('在「工具」中搜索');
   expect(placeholder({ ...inX, author: 'amu_tools' }, null, names)).toBe('在「工具箱阿木」的内容中搜索');
   expect(placeholder({ ...BLANK, time: '本周' }, null, names)).toBe('在本周收藏的内容中搜索');
-  expect(placeholder(BLANK, null, names)).toBe('搜索或提问');
+  expect(placeholder(BLANK, null, names)).toBe('搜索、提问，或者让它整理');
   expect(placeholder(inX, 'author', names)).toBe('选择作者，可输入文字筛选');
 });

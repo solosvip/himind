@@ -94,7 +94,8 @@ extension Library {
         }
         if let page = place.page { parts.append("在「\(page.prefix(40))」这一页") }
         if let item = place.item { try named([item], "开着收藏 ") }
-        for (key, what) in [(place.topic, "开着知识库的 "), (place.prompt.map { "p\($0)" }, "开着提示词 "), (place.report.map { "r\($0)" }, "开着报告 ")] {
+        for (key, what) in [(place.topic, "开着知识库的 "), (place.prompt.map { "p\($0)" }, "开着提示词 "), (place.report.map { "r\($0)" }, "开着报告 "),
+                            (place.edit.map { "b\($0)" }, "开着你改过的一批 ")] {
             if let ref = try key.flatMap({ try assistantRefs([$0]).first }) { parts.append("\(what)\(ref.key)《\(ref.title)》") }
         }
         if let picked = place.picked, !picked.isEmpty { try named(Array(picked.prefix(50)), "选中了 \(picked.count) 条收藏：") }

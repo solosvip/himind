@@ -1,0 +1,56 @@
+// 助手改过的（助手第 07 张）：后台回的读得懂、网页发的和样例一样（app/Tests/Samples/WindowMessages.json，Swift 那边 EditSamplesTests 照同一份核对）。
+import { describe, expect, test } from 'vitest';
+import samples from '../../../../app/Tests/Samples/WindowMessages.json';
+import { parseLine } from './assistantProtocol';
+import { EDIT_PATHS, parseBatch, parseDone, parseEdits } from './editProtocol';
+import { createShell } from './shell';
+
+describe('助手改过的', () => {
+  test('改过的几批：改了几处、撤了几处、拿不准的几处', () => {
+    expect(parseEdits(samples.assistantEdits)).toEqual([
+      { id: 9, kind: 'change', title: '标星', state: 'done', beganAt: new Date('2026-11-10T01:09:00Z'), done: 2, undone: 0, unsure: 0 },
+      { id: 8, kind: 'sort', title: '整理尚未归类的', state: 'stopped', beganAt: new Date('2026-11-10T01:08:00Z'), done: 20, undone: 1, unsure: 4 },
+    ]);
+  });
+
+  test('一批的每一处：放进哪、从哪拿出来、像哪几类、改成什么；没有了的分类没有编号', () => {
+    const { batch, kept } = parseDone(samples.assistantEditDone)!, [filed, made, moved, unsure, star, reason, renamed] = batch.rows;
+    expect([batch.total, batch.seen, batch.unsorted, batch.problem, batch.counts.get(3), kept]).toEqual([30, 24, 26, '余额不足', 12, [83]]);
+    expect(filed).toMatchObject({ state: 'undone', item: 7, to: [{ id: 3, name: '折纸', up: '手工' }], mine: false, why: '讲的是怎么折' });
+    expect(made).toMatchObject({ kind: 'made', item: null, place: { id: 9, name: '造船', up: null } });
+    expect(moved).toMatchObject({ from: [{ id: null, name: '旧名字', up: null }], mine: true, why: null });
+    expect(unsure).toMatchObject({ state: 'unsure', options: [{ id: 3 }] });
+    expect([star!.on, reason!.on, reason!.text, renamed!.text]).toEqual([true, false, '想试试', '折纸']);
+  });
+
+  test('聊天里那一句：在归类的写着看到第几条、是哪一批，改完的带着改了几处；没改过东西的没有', () => {
+    expect(parseLine(samples.assistantSorting)).toMatchObject({
+      doing: { kind: 'sort', report: null, sort: { edit: 8, seen: 24, total: 30 } }, edit: { id: 8, state: 'running', done: 20 },
+    });
+    expect(parseLine(samples.assistantChanged)).toMatchObject({ undo: 'can', edit: { id: 9, kind: 'change', done: 2 } });
+    expect(parseLine(samples.assistantReporting)!.edit).toBeUndefined();
+  });
+
+  test('有一处读不懂就整批不认（防：少列了一处，用户以为没动过）', () => {
+    const { batch } = samples.assistantEditDone, [row] = batch.rows;
+    expect(parseBatch({ ...batch, rows: [row, { ...row, kind: 'song' }] })).toBeNull();
+    expect(parseBatch({ ...batch, rows: [{ ...row, to: [{ id: 3 }] }] })).toBeNull();
+    expect(parseEdits({ batches: [{ id: 1, title: '缺日子', kind: 'sort', state: 'done' }] })).toBeNull();
+  });
+
+  test('网页发的和样例一样：要名单、要一批、撤整批、撤一处、再改一次、点放哪、又不放了', () => {
+    const sent: object[] = [];
+    const { edits } = createShell({ post: (message) => sent.push(message), listen: () => {} });
+    void edits.list();
+    void edits.one(8);
+    void edits.undo(8);
+    void edits.undo(8, [81]);
+    void edits.redo(8, [81]);
+    void edits.pick(84, 3);
+    void edits.pick(84, null);
+    const web = samples.webToShell, mine = sent.slice(-7);
+    (['requestEdits', 'requestEdit', 'undoEdits', 'undoEdit', 'redoEdit', 'pickEdit', 'unpickEdit'] as const)
+      .forEach((name, at) => expect({ ...mine[at], id: web[name].id }, name).toEqual(web[name]));
+    expect(EDIT_PATHS).toHaveLength(5);
+  });
+});

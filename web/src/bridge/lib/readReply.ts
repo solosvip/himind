@@ -6,6 +6,7 @@ import { DETAIL_PATH } from './detailProtocol';
 import { INTROS_PATHS } from './introsProtocol';
 import { PROMPTS_PATHS, TRANSLATE_PROMPT_PATH } from './promptsProtocol';
 import { errorText, ITEMS_PATH } from './protocol';
+import { EDIT_PATHS } from './editProtocol';
 import { REPORT_PATHS } from './reportProtocol';
 import { REWORK_PATHS } from './reworkProtocol';
 import type { Result } from './shell';
@@ -22,7 +23,7 @@ const UNSET: readonly [paths: readonly string[], message: string][] = [
   [ASSISTANT_PATHS, '未选择助手使用的模型'],
 ];
 /** 404 是「这一样没有了」，不是出错 */
-const GONE: readonly string[] = [ITEMS_PATH, DETAIL_PATH, ...PROMPTS_PATHS, ...REPORT_PATHS];
+const GONE: readonly string[] = [ITEMS_PATH, DETAIL_PATH, ...PROMPTS_PATHS, ...REPORT_PATHS, ...EDIT_PATHS];
 
 export function readReply<T>(path: string, reply: { status: number; body: unknown }, parse: (body: unknown) => T | null, what: string): Result<T> {
   const { status, body } = reply, said = errorText(body);

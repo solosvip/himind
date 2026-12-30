@@ -98,19 +98,23 @@ export const PROMPTS = '提示词';
 export const inPrompts = (page: Page) => page.source === PROMPTS;
 export const promptsPage = (): Page => ({ source: PROMPTS, path: [] });
 
-/** 助手也自己算一页：{ source: ASSISTANT, path: [] } 是写过的报告，[REPORT, 编号] 是其中一份 */
+/** 助手也自己算一页：{ source: ASSISTANT, path: [] } 是写过的报告，[REPORT, 编号] 是其中一份，[EDIT, 编号] 是改过的一批 */
 export const ASSISTANT = '助手';
-const REPORT = '报告';
+const REPORT = '报告', EDIT = '改动';
 
 export const inAssistant = (page: Page) => page.source === ASSISTANT;
 export const assistantPage = (): Page => ({ source: ASSISTANT, path: [] });
 export const reportPage = (id: number): Page => ({ source: ASSISTANT, path: [REPORT, String(id)] });
-/** 这一页是哪一份报告；不是报告的是 null */
-export function reportOf(page: Page): number | null {
-  if (!inAssistant(page) || page.path[0] !== REPORT) return null;
+export const editPage = (id: number): Page => ({ source: ASSISTANT, path: [EDIT, String(id)] });
+
+const partOf = (page: Page, kind: string): number | null => {
+  if (!inAssistant(page) || page.path[0] !== kind) return null;
   const id = Number(page.path[1]);
   return Number.isInteger(id) && id > 0 ? id : null;
-}
+};
+/** 这一页是哪一份报告、哪一批改动；不是的是 null */
+export const reportOf = (page: Page) => partOf(page, REPORT);
+export const editOf = (page: Page) => partOf(page, EDIT);
 
 /** 从开着的一条点到了别的一条（GitHub 的相近的项目）：从哪条、到哪条。name 写在「返回 …」里 */
 export interface Trail {

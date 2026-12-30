@@ -5,7 +5,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AskBar, foldOpen, type BarGo } from '../../assistant';
 import type { AssistantPlace, AssistantRef, WindowShell } from '../../bridge';
 import { goFind } from '../../knowledge-find';
-import { inPrompts, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
+import { editOf, inPrompts, inUnsorted, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
 import { tokenPx } from '../../parts';
 import { promptView } from '../../prompts';
 import { resultSource, writeQuery, type Conditions, type PickData, type PickNames } from '../../search';
@@ -45,13 +45,15 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
   };
   const view = promptView(shell), openPrompt = useSyncExternalStore(view.subscribe, () => view.get().open);
   const prompt = inPrompts(page) ? openPrompt : null, [kind, id] = page.path, spot = `${pageKey(page)}|${detail ?? ''}|${prompt ?? ''}`;
-  const topic = topicAt(page.path) ?? (kind === 'entry' ? id : undefined), several = picked.length > 1, report = reportOf(page);
+  const topic = topicAt(page.path) ?? (kind === 'entry' ? id : undefined), several = picked.length > 1;
+  const report = reportOf(page), edit = editOf(page);
   const showing: AssistantPlace = {
     page: title,
     ...(detail !== null && !several && { item: detail }),
     ...(topic !== undefined && { topic }),
     ...(prompt !== null && { prompt }),
     ...(report !== null && { report }),
+    ...(edit !== null && { edit }),
     ...(several && { picked: [...picked] }),
   };
   /** 正开着的就是助手指着的这一样；停在哪没变，就一直是同一个函数（说过的话不跟着重画） */
@@ -59,7 +61,8 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
     () => (ref: AssistantRef) =>
       ref.kind === 'item' ? ref.id === detail
         : ref.kind === 'prompt' ? ref.id === prompt
-          : ref.kind === 'report' ? ref.id === report : ref.key === topic && page.path.length <= 2,
+          : ref.kind === 'report' ? ref.id === report
+            : ref.kind === 'edit' ? ref.id === edit : ref.key === topic && page.path.length <= 2,
     [spot],
   );
 
@@ -87,6 +90,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
   return (
     <AskBar
       {...{ shell, data, names, fallbackSource, showing, spot, here }}
+      unsorted={inUnsorted(page)}
       lane={{ left: width - stage, width: whole ? width : (layout.list ?? stage) }}
       window={{ width, height: window.innerHeight }}
       lift={whole ? tokenPx('--h-foot') : 0}

@@ -87,8 +87,6 @@ const Said = memo(function Said({ line, onAgain, onUndo, ...answer }: SaidProps)
       <div className="ask-ai" data-content="">
         <AnswerText line={line} {...answer} />
         {running && (doing || !line.answer) && <p className="ask-doing"><StatusDot state="running" /><span>{doingText(line)}</span></p>}
-        {undo === 'can' && <Button className="ask-undo" variant="secondary" size="sm" onClick={() => onUndo(line)}>撤销</Button>}
-        {undo === 'done' && <p className="ask-doing">已撤销修改</p>}
         {state === 'stopped' && <p className="ask-doing">已停止</p>}
         {state === 'failed' && (
           <p className="ask-doing" data-bad="">
@@ -96,6 +94,8 @@ const Said = memo(function Said({ line, onAgain, onUndo, ...answer }: SaidProps)
             {onAgain && <Button variant="secondary" size="sm" onClick={() => onAgain(line)}>重试</Button>}
           </p>
         )}
+        {undo === 'can' && <Button className="ask-undo" variant="secondary" size="sm" onClick={() => onUndo(line)}>撤销</Button>}
+        {undo === 'done' && <p className="ask-doing">已撤销修改</p>}
       </div>
     </section>
   );

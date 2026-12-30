@@ -238,7 +238,7 @@ extension Library {
     func edit(_ one: AssistantOrder.Undo) throws -> String {
         let name = "b\(one.batch)"
         guard try database.edits.batch(one.batch) != nil else { throw Rejection.badRequest("没有 \(name) 这一批改动") }
-        let rows = try database.edits.rows(of: one.batch)
+        let rows = Self.counted(try database.edits.rows(of: one.batch))
         var picked: [Int64]?
         if !one.only.isEmpty {
             let ids = try one.only.flatMap { key -> [Int64] in

@@ -1,6 +1,8 @@
 // 打的是一句话，还是几个词（规格「只留一个框」）：一句话回车交给助手，几个词照旧搜。认错了按 ⌘↩ 是另一种。
 // 和 search 的 isSentence 不是一回事：那个管的是照意思搜还是照字搜，拆得更碎。
 
+/** 叫它动收藏、动分类的。标星的、防撤回这样的词不算 */
+const DOES = /标星(?!的)|(?:放|挪|移|归|加)(?:进|到|出|好)|拿出来|(?<!防)撤回(?!消息)|[撤删去]掉[这那刚]|并[进到]|合并.+[和跟成]|改名.*[叫成为]|改叫|新建.*[一两几个]/;
 /** 句子里才有的标点；光有标点不算 */
 const MARKS = /[？?，。！]/;
 /** 问话、叫它做事才说的字。哪吒、把手这样的词不算 */
@@ -14,5 +16,5 @@ export function isAsk(q: string): boolean {
   if (!words) return false;
   if (han >= LONG || words >= WORDS || MARKS.test(said) || ENGLISH.test(said)) return true;
   // 光是「整理」「多少」两个字，是在搜这个词
-  return han > 2 && SAYS.test(said);
+  return han > 2 && (SAYS.test(said) || DOES.test(said));
 }

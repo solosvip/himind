@@ -67,8 +67,8 @@
   .kb-pane:has(.app-offline) .kb-feed > li:first-child:not(:last-child) { box-shadow: none; }
 }
 
-/* ===== 助手写的报告 ===== 这一栏比收藏的列表宽一点：和题目、正文对齐 */
-.scroller:has(.rp, .rp-list-page) .app-offline { box-sizing: border-box; max-width: var(--col-w); padding-inline: var(--col-pad); }
+/* ===== 助手写的报告、归过类的一批 ===== 这一栏比收藏的列表宽一点：和题目、正文对齐 */
+.scroller:has(.rp, .rp-list-page, .ed) .app-offline { box-sizing: border-box; max-width: var(--col-w); padding-inline: var(--col-pad); }
 
 /* ===== 提示词那一页 =====
    写在墙上面，和那一页自己的提示（pageNotice.css）一个位置、一个样子 */

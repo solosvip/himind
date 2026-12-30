@@ -53,6 +53,8 @@ export interface AskBarProps extends TalkAround {
   away: boolean;
   /** 窗口里正开着什么：说一句的时候一起交给助手 */
   showing: AssistantPlace;
+  /** 停在「尚未归类」那一页：能叫它整批归 */
+  unsorted: boolean;
   onGo(go: BarGo): void;
   /** 没选模型：当场问用哪个，选好了再说一回 */
   onChoose(at: HTMLElement, again: () => void): void;
@@ -77,7 +79,7 @@ const sizesNow = (): Sizes => ({
   margin: tokenPx('--sp-24'), edge: tokenPx('--sp-12'), top: tokenPx('--tb-band'), snap: SNAP,
 });
 
-export function AskBar({ shell, data, names, fallbackSource, showing, spot, here: open, onOpen, onGo, onChoose, ...around }: AskBarProps) {
+export function AskBar({ shell, data, names, fallbackSource, showing, unsorted, spot, here: open, onOpen, onGo, onChoose, ...around }: AskBarProps) {
   const { lane, window: win, lift, away: hidden } = around;
   const { on, text, query, picking, talk, quote, turn } = useBar(), { lines, past, fresh, sending, talks } = useTalk(shell, { spot, here: open, onOpen });
   const big = on || talk, talking = talk || quote !== null, line = running({ lines }), busy = sending || line !== null;
@@ -93,7 +95,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, spot, here
   const { shown, found, latest } = useFound({ shell, query, q, data, fallbackSource, on: on && !only && !saying });
   const hints = only || saying ? [] : hintsOf(list), rows = only || saying ? [] : rowsOf(shown, query, words);
   const idle = big && !busy && !q && !only && !narrowedTo(query) && (quote !== null || !talk || !lines.length);
-  const says = idle ? hintsFor({ ...showing, ...placed(quote) }) : [];
+  const says = idle ? hintsFor({ ...showing, ...placed(quote) }, unsorted) : [];
 
   // 停在哪一样上：挑条件时是第几个（一直停着一个），平时记着是哪一样，后到的排到它前面也不把它挤走
   const typed = JSON.stringify([text, picking, query]);

@@ -1,7 +1,7 @@
 // 助手答的一段话怎么排（纯函数）：一段段的话、一行一个的几点；里面指着哪一条的记号 [[编号|原话]] 换成小数字，
 // 指着的几样照头一回出现的先后另列在下面，点小数字、点那一样都是去看它。后来删了的（refs 里没有）那个记号不露。
 // 规矩里叫它别写标题、粗体，写了的也认，不把星号、井号露给用户看。
-import type { AssistantLine, AssistantRef } from '../../bridge';
+import type { AssistantLine, AssistantRef, EditSummary } from '../../bridge';
 import { bareText, CITE, citedBits, replaceCites, type Bit } from '../../shared';
 
 export type Part = { kind: 'say'; bits: Bit[] } | { kind: 'points'; ordered: boolean; points: Bit[][] };
@@ -74,6 +74,10 @@ export const plainAnswer = (line: Pick<AssistantLine, 'answer' | 'refs'>) =>
   bareText(readable(line)).split('\n')
     .map((one) => one.replace(POINT, '').replace(/^#{1,6}\s+/, '').trim()).filter(Boolean).join(' ');
 
+/** 改过的一批，当成一样指着的东西 */
+export const batchRef = ({ id, title }: Pick<EditSummary, 'id' | 'title'>): AssistantRef =>
+  ({ key: `b${id}`, kind: 'edit', id, title, author: null, source: null });
+
 /** 正在答的那一句在做哪一步 */
 export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
   switch (doing?.kind) {
@@ -84,13 +88,22 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
     case 'write': return '正在撰写报告';
     case 'check': return '正在核对报告';
     case 'revise': return '正在修改报告';
+    case 'change': return '正在修改';
+    case 'sort': return doing.sort ? `正在整理，看了 ${doing.sort.seen} / ${doing.sort.total} 条` : '正在整理';
     default: return '正在回答';
   }
 }
 
+/** 改了东西的，框收着时后面还有一颗「撤销」：答的话长过这么多字，只写改好了几处 */
+const BRIEF = 14;
+
 /** 答完了、停下了、没答成，框收着时那一行写什么 */
-export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo'>>): string {
+export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo' | 'edit'>>): string {
   if (line.undo === 'done') return '已撤销修改';
-  if (line.state === 'failed') return line.problem ?? '未能回答';
-  return line.state === 'stopped' ? '已停止' : plainAnswer(line);
+  // 做到一半的：改好的还在，撤不撤他自己定
+  const half = line.edit?.done ? `，已改好 ${line.edit.done} 处` : '', problem = line.problem ?? '未能回答';
+  if (line.state === 'failed') return half ? problem.replace(/。$/, '') + half : problem;
+  if (line.state === 'stopped') return `已停止${half}`;
+  const said = plainAnswer(line);
+  return line.edit?.done && said.length > BRIEF ? `改好了 ${line.edit.done} 处` : said;
 }

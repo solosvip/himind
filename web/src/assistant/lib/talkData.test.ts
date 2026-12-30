@@ -70,6 +70,18 @@ describe('和助手说过的话', () => {
     expect(wrote).toEqual(['4@X|']);
   });
 
+  test('开始归一遍类也说一声，看到第几条往下走时不再说', async () => {
+    const { store, data } = desk(), began: string[] = [];
+    const doing = (seen: number) => ({ kind: 'sort' as const, what: '整理尚未归类的', report: null, sort: { edit: 7, seen, total: 40 } });
+    data.onWrite((one, spot) => began.push(`${one.doing!.sort!.edit}@${spot}`));
+    await data.say('把没分类的归一下', {}, 'X|');
+    for (const seen of [0, 24, 40]) {
+      store.lines[0] = { ...line(1, 'running'), doing: doing(seen) };
+      await vi.advanceTimersByTimeAsync(600);
+    }
+    expect(began).toEqual(['7@X|']);
+  });
+
   test('撤掉一句改的：那一句记着撤过了，不算又答完一句（防：撤一下，页面又被拽到报告那儿）', async () => {
     const { store, data, push } = desk(), ended: number[] = [];
     store.lines = [{ ...line(1, 'done', '改好了这一段。'), undo: 'can' }, line(2, 'done')];

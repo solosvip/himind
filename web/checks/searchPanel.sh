@@ -91,7 +91,7 @@ expect "再点「‹」退回全部推文，没有「‹」了" "$S.title() === 
 
 # —— ⇧⌘F 搜全部；@ 开头只给作者；Esc 关掉
 ab eval "$P.find(true)" >/dev/null
-expect "⇧⌘F 打开底下的框，搜全部：没有胶囊，占位字「搜索或提问」" "!!$P.panel() && $P.chips().length === 0 && $P.input().placeholder === '搜索或提问'"
+expect "⇧⌘F 打开底下的框，搜全部：没有胶囊，占位字「搜索、提问，或者让它整理」" "!!$P.panel() && $P.chips().length === 0 && $P.input().placeholder === '搜索、提问，或者让它整理'"
 ab eval "$P.type('@阿木')" >/dev/null
 expect "@ 开头只给作者（防：一堆分类、时间混在里面）" \
   "$P.sugg().length > 0 && $P.sugg().every((s) => s.includes('阿木')) && $S.\$\$('.askbar[data-on] .askbar-where').every((one) => one.textContent === 'X')"
@@ -103,7 +103,7 @@ ab eval "$P.key('Escape')" >/dev/null
 expect "Esc 收起来，光标不留在框里（防：背后的列表、详情也跟着关了）" "!$P.panel() && !document.activeElement.closest('.askbar') && $S.detail() === 'split'"
 
 # —— 直接点进框里；只按收藏时间搜；光标在最前面按删除键
-check "收着时写着「搜索或提问」和 ⌘J" "$S.\$('.askbar input').placeholder === '搜索或提问' && $S.\$('.askbar-line .keycap')?.textContent === '⌘J'"
+check "收着时写着能做什么和 ⌘J" "$S.\$('.askbar input').placeholder === '搜索、提问，或者让它整理' && $S.\$('.askbar-line .keycap')?.textContent === '⌘J'"
 ab eval "$S.\$('.askbar input').focus()" >/dev/null
 expect "点进去：搜全部" "!!$P.panel() && $P.chips().length === 0 && document.activeElement === $P.input()"
 ab eval "$P.type('sgy')" >/dev/null
