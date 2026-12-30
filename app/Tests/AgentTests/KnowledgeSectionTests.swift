@@ -2,18 +2,20 @@ import Foundation
 import Testing
 @testable import Agent
 
-// 「要点」「有争议」两节在库里怎么样（知识库第 12 张）：不算一个方面，AI 写的换得了、收得掉，用户改过、删过的不再写。内容全是编的。
+// 「结论」「常见误解」「有争议」三节在库里怎么样（知识库第 12、32 张）：不算一个方面，AI 写的换得了、收得掉，用户改过、删过的不再写。内容全是编的。
 @Suite struct KnowledgeSectionTests {
     typealias Step = Knowledge.Settle.Step
     typealias Write = KnowledgeWriteTests
 
-    /// 小树里的头一个主题，写上两节：「要点」引着「手法」那一句，「有争议」引着「味道」那一句
-    static func tree() async throws -> (library: Library, spot: Write.Spot, points: String, clashes: String) {
+    static let head = "| 情况 | 选择 | 代价 |\n| --- | --- | --- |\n"
+
+    /// 小树里的头一个主题，写上两节：「结论」引着「手法」那一句，「有争议」引着「味道」那一句
+    static func tree() async throws -> (library: Library, spot: Write.Spot, verdict: String, clashes: String) {
         let (library, spot) = try await Write.tree()
         let made = try await Write.settle(library, [
-            .init(op: .facet, topic: spot.topic, name: "要点", ref: "$1", first: true), .init(op: .facet, topic: spot.topic, name: "有争议", ref: "$2"),
+            .init(op: .facet, topic: spot.topic, name: "结论", ref: "$1", first: true), .init(op: .facet, topic: spot.topic, name: "有争议", ref: "$2"),
             .init(op: .write, facet: spot.taste, text: "**先磨细。** 酸味就少了[^\(spot.sour)]。"),
-            .init(op: .write, facet: "$1", text: "- **两三度**｜水温提这么多[^\(spot.warm)]\n- **先磨细**｜酸的时候[^\(spot.warm)]"),
+            .init(op: .write, facet: "$1", text: head + "| 冲出来是酸的 | 水温提两三度[^\(spot.warm)] | 要一杯杯试 |"),
             .init(op: .write, facet: "$2", text: "**先调哪样**（没有定论）[^\(spot.sour)]\n- **磨细**｜甲\n- **水温**｜乙\n\n先磨细。"),
         ]).made
         return (library, spot, try #require(made["$1"]), try #require(made["$2"]))
@@ -30,26 +32,26 @@ import Testing
     }
 
     @Test("两节在页上，可是不算一个方面：树上数几面、列表里列几面、挑哪一面放说法，都不算它们") func apart() async throws {
-        let (library, spot, points, clashes) = try await Self.tree()
-        #expect(try await Self.names(library, spot) == ["要点", "味道", "手法", "有争议"])
+        let (library, spot, verdict, clashes) = try await Self.tree()
+        #expect(try await Self.names(library, spot) == ["结论", "味道", "手法", "有争议"])
         let (ground, tree, sections) = try await library.withKnowledge { store in
             (try store.ground(), try store.tree(.gmt, now: TestAgent.now), try store.sections(of: spot.topic))
         }
-        #expect(ground.topics.first { $0.id == spot.topic }?.facets.map(\.name) == ["味道", "手法"] && sections == [points: "要点", clashes: "有争议"])
+        #expect(ground.topics.first { $0.id == spot.topic }?.facets.map(\.name) == ["味道", "手法"] && sections == [verdict: "结论", clashes: "有争议"])
         #expect(tree.trunks.flatMap(Self.leaves).first { $0.id == spot.topic }?.facets == 2)
         try await Self.grow(library, spot)
         let page = try #require(try await library.pageToWrite(spot.topic))
-        #expect(page.facets.map(\.name) == ["味道", "手法"] && page.points?.id == points && page.clashes?.id == clashes)
-        #expect(page.points?.state == .may && page.points?.text.hasPrefix("- **两三度**") == true && page.own.isEmpty && !page.isPrivate)
+        #expect(page.facets.map(\.name) == ["味道", "手法"] && page.verdict?.id == verdict && page.clashes?.id == clashes && page.myths == .init())
+        #expect(page.verdict?.state == .may && page.verdict?.text.hasPrefix(Self.head) == true && page.own.isEmpty && !page.isPrivate)
     }
 
     @Test("引着的一句改了字，那一节跟着等着写、让它重写；别的节，还有头一个方面，只是可以改；头一个方面里有用户自己写的，不让改") func waits() async throws {
-        let (library, spot, points, _) = try await Self.tree()
+        let (library, spot, verdict, _) = try await Self.tree()
         #expect(try await library.pageToWrite(spot.topic) == nil)
         try await Write.change(library, .init(op: .edit, id: spot.warm, field: "text", text: "水温提高两三度"))
         let page = try #require(try await library.pageToWrite(spot.topic)), question = WriteQuestion(page, online: true, today: SettleWriteTests.today)
-        #expect(try await Write.now(library, spot).waits == [points, spot.craft])
-        #expect(question.wanted == ["F2"] && question.open == ["F1", "F2"] && page.points?.state == .must && page.clashes?.state == .may)
+        #expect(try await Write.now(library, spot).waits == [verdict, spot.craft])
+        #expect(question.wanted == ["F2"] && question.open == ["F1", "F2"] && page.verdict?.state == .must && page.clashes?.state == .may)
         #expect(page.facets[0].claims.first?.sources.isEmpty == false, "能改的一节，是谁说的也给它看")
         try await Write.change(library, .init(op: .create, to: spot.taste, text: "我一般冲 15 克。", kind: .paragraph))
         #expect(try await library.pageToWrite(spot.topic)?.facets.map(\.isOpen) == [false, true])
@@ -83,36 +85,36 @@ import Testing
     }
 
     @Test("用户删掉的一节不再写；用户改过的也不动，改过的「有争议」里引着的几句不用再讲") func owned() async throws {
-        let (library, spot, points, clashes) = try await Self.tree()
-        try await Write.change(library, .init(op: .remove, id: points))
+        let (library, spot, verdict, clashes) = try await Self.tree()
+        try await Write.change(library, .init(op: .remove, id: verdict))
         let paragraph = try #require(try await library.knowledgeTopic(spot.topic).paragraphs.first { $0.facet == clashes }?.id), mine = "我看先磨细[^\(spot.sour)]。"
         try await Write.change(library, .init(op: .edit, id: paragraph, field: "text", text: mine))
         try await Self.grow(library, spot)
         let page = try #require(try await library.pageToWrite(spot.topic))
-        #expect(page.points == nil && page.clashes == nil && page.own == [mine] && page.facets.map(\.name) == ["味道", "手法"] && page.isPrivate)
+        #expect(page.verdict == nil && page.clashes == nil && page.own == [mine] && page.facets.map(\.name) == ["味道", "手法"] && page.isPrivate)
         #expect(WriteQuestion(page, online: true, today: SettleWriteTests.today).asked("F1") == ["S2"], "用户那一段里引着的不用再讲")
-        let refused = try await Write.settle(library, [.init(op: .facet, topic: spot.topic, name: "要点", ref: "$1", first: true)]).refused
-        #expect(refused.first?.why == "「要点」用户已经删除")
+        let refused = try await Write.settle(library, [.init(op: .facet, topic: spot.topic, name: "结论", ref: "$1", first: true)]).refused
+        #expect(refused.first?.why == "「结论」用户已经删除")
     }
 
     @Test("用户把一节改了名，还是那一节；用户自己把一面叫成这个名字、里头装着说法的，就是普通的一面") func renamed() async throws {
-        let (library, spot, points, _) = try await Self.tree()
-        try await Write.change(library, .init(op: .edit, id: points, field: "name", text: "先看这几个数"))
+        let (library, spot, verdict, _) = try await Self.tree()
+        try await Write.change(library, .init(op: .edit, id: verdict, field: "name", text: "先看这几条"))
         try await Self.grow(library, spot)
-        #expect(try await library.pageToWrite(spot.topic)?.points?.id == points)
+        #expect(try await library.pageToWrite(spot.topic)?.verdict?.id == verdict)
 
         let (other, there) = try await Write.tree()
-        try await Write.change(other, .init(op: .edit, id: there.craft, field: "name", text: "要点"))
+        try await Write.change(other, .init(op: .edit, id: there.craft, field: "name", text: "结论"))
         let page = try #require(try await other.pageToWrite(there.topic))
-        #expect(page.facets.map(\.name) == ["味道", "要点"] && page.points == nil && page.clashes == .init())
-        try await Write.change(library, .init(op: .move, ids: [spot.warm], to: points))
+        #expect(page.facets.map(\.name) == ["味道", "结论"] && page.verdict == nil && page.clashes == .init())
+        try await Write.change(library, .init(op: .move, ids: [spot.warm], to: verdict))
         #expect(try await library.withKnowledge { try $0.sections(of: spot.topic) }.values.sorted() == ["有争议"])
     }
 
     @Test("几面换先后：写到的在它们原来占的位置上换着坐，两节留在头尾；退得回来；不是这个主题里的不收") func order() async throws {
         let (library, spot, _, _) = try await Self.tree(), before = try await KnowledgeTreeTests.snapshot(library)
         let turn = try await Write.settle(library, [.init(op: .order, topic: spot.topic, facets: [spot.craft, spot.taste])], after: 1).turn
-        #expect(try await Self.names(library, spot) == ["要点", "手法", "味道", "有争议"])
+        #expect(try await Self.names(library, spot) == ["结论", "手法", "味道", "有争议"])
         try await Write.change(library, .init(op: .undo, turn: turn), after: 2)
         #expect(try await KnowledgeTreeTests.snapshot(library) == before)
         await #expect(throws: Rejection.self) {
@@ -120,12 +122,52 @@ import Testing
         }
     }
 
-    @Test("更新记录：「要点」跟着别的面一起换的不另说，单独换的说一句") func records() async throws {
-        let (library, spot, points, _) = try await Self.tree()
+    @Test("更新记录：「结论」跟着别的面一起换的不另说，单独换的、头一回写出来的说一句") func records() async throws {
+        let (library, spot, verdict, _) = try await Self.tree()
         func write(_ facet: String, _ text: String) -> Step { .init(op: .write, facet: facet, text: text) }
-        let cell = "- **三度**｜水温提这么多[^\(spot.warm)]\n- **磨细**｜酸的时候[^\(spot.warm)]"
-        try await Write.settle(library, [write(spot.taste, "先磨细一格[^\(spot.sour)]。"), write(points, cell)], after: 1)
-        try await Write.settle(library, [write(points, cell.swapping("三度", "两度"))], after: 2)
-        #expect(try await library.knowledgeTopic(spot.topic).history.prefix(2).map(\.text) == ["重写「要点」", "重写「味道」"])
+        let row = Self.head + "| 冲出来是酸的 | 水温提三度[^\(spot.warm)] | 要一杯杯试 |"
+        try await Write.settle(library, [write(spot.taste, "先磨细一格[^\(spot.sour)]。"), write(verdict, row)], after: 1)
+        try await Write.settle(library, [write(verdict, row.swapping("三度", "两度"))], after: 2)
+        #expect(try await library.knowledgeTopic(spot.topic).history.prefix(2).map(\.text) == ["重写「结论」", "重写「味道」"])
+
+        let (other, there) = try await Write.tree()
+        try await Write.settle(other, [write(there.taste, "先磨细一格[^\(there.sour)]。"), .init(op: .facet, topic: there.topic, name: "结论", ref: "$1", first: true),
+                                       write("$1", Self.head + "| 酸 | 磨细[^\(there.sour)] | 要试 |")], after: 1)
+        #expect(try await other.knowledgeTopic(there.topic).history.first?.text == "写成「结论」的正文；重写「味道」")
+    }
+
+    // MARK: - 换成新写法
+
+    @Test("从没定过结论的一页，写过的几面一起重写，早先的「要点」收掉；没什么可选的也开一面空的，下回只写动过的那一面") func whole() async throws {
+        let (library, spot) = try await Write.tree()
+        let old = try #require(try await Write.settle(library, [
+            .init(op: .facet, topic: spot.topic, name: "要点", ref: "$1", first: true),
+            .init(op: .write, facet: "$1", text: "- **两三度**｜水温提这么多[^\(spot.warm)]\n- **先磨细**｜酸的时候[^\(spot.warm)]"),
+        ]).made["$1"])
+        let page = try #require(try await library.pageToWrite(spot.topic)), question = WriteQuestion(page, online: false, today: SettleWriteTests.today)
+        #expect(page.facets.map(\.name) == ["味道", "手法"] && question.wanted == ["F1", "F2"] && page.verdict == .init(state: .must) && page.old == old)
+        #expect(!question.material.contains("要点"))
+
+        let answer = "一句话：先磨细\n\nJ0\n没有\n\nF1\n**先磨细**\n- **磨细**：酸味就少了[^S1]\n\nF2\n**再提水温**\n- **水温**：提两三度[^S2]"
+        let read = WriteReader(.read(answer, names: question.names), for: question, found: [:])
+        #expect(read.must.isEmpty && read.better.isEmpty, "\(read.must) \(read.better)")
+        let steps = WriteSteps(read, for: question, today: SettleWriteTests.today).steps
+        let reply = try #require(try await library.storeWritten(steps, asked: page, model: "编的模型"))
+        #expect(reply.refused.isEmpty, "\(reply.refused)")
+        let after = try await library.knowledgeTopic(spot.topic), verdict = try #require(after.facets.first { $0.name == "结论" }?.id)
+        #expect(!after.paragraphs.contains { [old, verdict].contains($0.facet) } && after.paragraphs.count == 2)
+        #expect(try await KnowledgeTreeTests.broken(library) == [])
+
+        try await Self.grow(library, spot)
+        let next = try #require(try await library.pageToWrite(spot.topic))
+        #expect(next.facets.map(\.writes) == [true, false] && next.verdict == .init(id: verdict) && next.old == nil)
+    }
+
+    @Test("整页重写时，用户删掉的那一段不叫它再写") func dropped() async throws {
+        let (library, spot) = try await Write.tree()
+        let paragraph = try #require(try await library.knowledgeTopic(spot.topic).paragraphs.first { $0.facet == spot.craft }?.id)
+        try await Write.change(library, .init(op: .remove, id: paragraph))
+        let page = try #require(try await library.pageToWrite(spot.topic))
+        #expect(page.facets.map(\.writes) == [true, false] && page.verdict?.state == .must)
     }
 }

@@ -25,6 +25,14 @@ describe('一个方面里的几块（后台只存成一段字）', () => {
     expect(cited(after)).toEqual(['s1', 's2']);
   });
 
+  it('写了结论的一页，步骤后面紧跟着的几行一件事照样排成两栏；老的页还是一串清单（防：一节里别的行都分左右，就这两行前面是个黑点）', () => {
+    const text = '1. 先冲湿\n2. 再放粉[^s1]\n\n- **水温**：九十二度[^s2]\n- **时间**：两分半[^s3]';
+    const [steps, rows] = readBlocks(text, 'rows');
+    expect(plain(steps)).toMatchObject({ kind: 'steps', start: 1 });
+    expect(rows).toMatchObject({ kind: 'pairs', rows: [{ name: '水温' }, { name: '时间' }] });
+    expect(readBlocks(text).map((one) => one.kind)).toEqual(['steps', 'list']);
+  });
+
   it('清单里缩进换的行接在上一条', () => {
     const [list] = readBlocks('- 先磨细\n  再提水温');
     expect(plain(list).lines.map(words)).toEqual(['先磨细再提水温']);

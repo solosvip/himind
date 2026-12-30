@@ -273,17 +273,19 @@ import Testing
 
     // MARK: - 从库里搭一问，写好的存回去
 
-    /// 照一问写出来的一份：要写的每一面都写一句，把让它讲的都引上；「要点」「有争议」让写就写，「有争议」写过的隔一回收掉
+    /// 照一问写出来的一份：要写的每一面都写一句，把让它讲的都引上；「结论」「常见误解」「有争议」让写就写，后两节写过的隔一回收掉
     static func steps(_ page: WriteQuestion.Page) throws -> [Step] {
         let question = WriteQuestion(page, online: true, today: SettleWriteTests.today), all = page.facets.flatMap(\.claims).compactMap { question.code($0.id) }
-        var bodies = question.wanted.map { code in "\(code)\n**先这样。** tester 说的" + question.asked(code).map { "[^\($0)]" }.joined() + "。" }
+        var bodies = question.wanted.map { code in "\(code)\n**先这样**\n- **做法**：照着做" + question.asked(code).map { "[^\($0)]" }.joined() }
+        let sound = page.facets.flatMap(\.claims).filter { $0.mark != .wrong }.compactMap { question.code($0.id) }
         for (code, _, now) in page.sections {
-            let points = code == WriteQuestion.points.code, keeps = points || now.text.isEmpty || !all.count.isMultiple(of: 2)
-            guard keeps, let first = all.first, let last = all.last else {
+            let isVerdict = code == WriteQuestion.verdict.code, keeps = isVerdict || now.text.isEmpty || !all.count.isMultiple(of: 2)
+            guard keeps, let first = (isVerdict ? sound : all).first, let last = (isVerdict ? sound : all).last else {
                 bodies.append("\(code)\n没有")
                 continue
             }
-            bodies.append("\(code)\n" + (points ? "- **头一样**｜tester 说的[^\(first)]\n- **第二样**｜也是 tester 说的[^\(last)]"
+            bodies.append("\(code)\n" + (isVerdict ? "| 情况 | 选择 | 代价 |\n| --- | --- | --- |\n| 头一样 | 先这样[^\(first)] | 要试 |\n| 第二样 | 再那样[^\(last)] | 要试 |"
+                : code == WriteQuestion.myths.code ? "- **怎么做都行**[^\(first)]：要一样样试[^\(last)]"
                 : "**怎么做才对**（没有定论）[^\(first)][^\(last)]\n- **这样**｜tester\n- **那样**｜另一个人\n\n先照 tester 的来。"))
         }
         let answer = WriteAnswer.read((["一句话：先磨细"] + bodies).joined(separator: "\n"), names: question.names)
@@ -302,7 +304,7 @@ import Testing
 
             主题：主题0（冲煮 › 分支0）
             几处来源：1
-            整页最多 1100 个字，现在 11 个
+            整页最多 700 个字，现在 11 个
             一句话：酸了先磨细
             G1 还缺水温
 
@@ -315,17 +317,22 @@ import Testing
             S1 磨细一点酸味就少了［做法，单一来源］仅 tester 一处来源
             　tester，2026-10-22，作者说：「\(title.prefix(3))：磨细一点酸味就少了」
 
-            # F2 手法［不动］
+            # F2 手法［要写］
+            现在的正文：
             水温提两三度[^S2]。
+            S2 水温提两三度味道更厚［数据，单一来源］仅 tester 一处来源
+            　tester，2026-10-22，作者说：「\(title.prefix(3))：水温提两三度味道更厚」
 
-            # K0 要点［可以写］
+            # J0 结论［要写］
+
+            # M0 常见误解［可以写］
 
             # V0 有争议［可以写］
             """)
         let reply = try #require(try await library.storeWritten(try Self.steps(page), asked: page, model: "编的模型"))
         #expect(reply.refused.isEmpty && reply.turn.hasPrefix("r"))
         #expect(try await library.pageToWrite(spot.topic) == nil)
-        #expect(try await Self.texts(library, spot, spot.taste) == ["**先这样。** tester 说的[^\(spot.sour)]。"])
+        #expect(try await Self.texts(library, spot, spot.taste) == ["**先这样**\n- **做法**：照着做[^\(spot.sour)]"])
 
         try await Self.change(library, .init(op: .edit, id: spot.sour, field: "text", text: "我改的：磨细一格"))
         let own = try #require(try await library.pageToWrite(spot.topic)), before = try await KnowledgeTreeTests.snapshot(library)

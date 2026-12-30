@@ -79,7 +79,7 @@ final class SettleModel: AIAsker, @unchecked Sendable {
     private static func kind(_ question: String) -> Kind {
         if question.hasPrefix(SettleGuides.place) { return .place }
         if [true, false].contains(where: { question.hasPrefix(SettleGuides.verify(online: $0)) }) { return .verify }
-        return question.hasPrefix(SettleGuides.write) ? .write : .split
+        return [true, false].contains(where: { question.hasPrefix(SettleGuides.write(online: $0)) }) ? .write : .split
     }
 
     /// 照常怎么答
@@ -163,19 +163,26 @@ final class SettleModel: AIAsker, @unchecked Sendable {
     // MARK: - 写正文
 
     private func write(_ material: [String]) -> String {
-        var bodies: [String] = [], line: String?
+        var bodies: [String] = [], line: String?, picks: [String] = []
         for index in material.indices where material[index].hasPrefix("# F") && material[index].hasSuffix("［要写］") {
             let block = Array(material[(index + 1)...].prefix { !$0.hasPrefix("# ") && !$0.hasPrefix("上面引着的") })
             var said: [String] = [], bold = ""
             for at in block.indices where block[at].hasPrefix("S") {
                 let text = String(block[at].drop { $0 != " " }.dropFirst().prefix { $0 != "［" })
-                let below = block[(at + 1)...].prefix { $0.hasPrefix("　") }.filter { !$0.hasPrefix("　查过：") }
-                let people = below.map { String($0.dropFirst().prefix { !"，（：".contains($0) }) }
                 if bold.isEmpty { bold = text }
-                said.append("\(people.joined(separator: "、"))说，\(text)[^\(block[at].prefix { $0 != " " })]。")
+                said.append("- **做法**：\(text)[^\(block[at].prefix { $0 != " " })]")
             }
             line = line ?? bold
-            bodies.append("\(material[index].dropFirst(2).prefix { $0 != " " })\n**\(bold)。** " + said.joined())
+            picks += said.prefix(1).compactMap { $0.split(separator: "[").last }.map { "[" + $0 }
+            bodies.append("\(material[index].dropFirst(2).prefix { $0 != " " })\n**\(bold.prefix(28))**\n\n" + said.joined(separator: "\n"))
+        }
+        // 一面一条结论：选那一面的头一句。标着有误的，每一句写成一条误解
+        if !picks.isEmpty, material.contains(where: { $0.hasPrefix("# J0 ") }) {
+            bodies.append("J0\n| 情况 | 选择 | 代价 |\n| --- | --- | --- |\n" + picks.prefix(6).map { "| 碰上了 | 先这样\($0) | 要自己试 |" }.joined(separator: "\n"))
+        }
+        let untrue = "标着有误的："
+        if let codes = material.first(where: { $0.hasPrefix(untrue) })?.dropFirst(untrue.count).components(separatedBy: "、") {
+            bodies.append("M0\n" + codes.map { "- **有人这么说**[^\($0)]：其实不是" }.joined(separator: "\n"))
         }
         // 标着有争议的，每一句在「有争议」里写成一件
         let open = "标着有争议的："

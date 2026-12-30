@@ -116,6 +116,22 @@ import Testing
         #expect(tree.text.contains("3 个主题") && ids.allSatisfy { tree.text.contains("编号 \($0)") }, "\(tree.text)")
     }
 
+    @Test("一个主题给它看的先后：一句话、结论、常见误解、还缺的，再是一节节正文，凭据在最后（防：一回读不完全文的，头几行全是背景，看不到该选什么）")
+    func decidesFirst() async throws {
+        typealias Section = KnowledgeSectionTests
+        let (library, spot, _, _) = try await Section.tree()
+        try await Section.Write.settle(library, [
+            .init(op: .facet, topic: spot.topic, name: "常见误解", ref: "$1"), .init(op: .write, facet: "$1", text: "- **加盐能去酸**[^\(spot.warm)]：其实只会咸"),
+            .init(op: .gap, topic: spot.topic, text: "浅烘的豆子要不要再高几度", why: "几条都没讲"),
+        ], after: 1)
+        let topic = try await library.knowledgeTopic(spot.topic), text = ReaderPages.topic(topic, timeZone: .gmt)
+        let heads = text.split(separator: "\n").filter { $0.hasPrefix("## ") }.map { String($0.dropFirst(3)) }
+        let written = topic.facets.map(\.name).filter { name in !["结论", "常见误解"].contains(name) && heads.contains(name) }
+        #expect(Array(heads.prefix(3 + written.count)) == ["结论", "常见误解", "还缺的"] + written && written.contains("味道") && written.last == "有争议", "\(heads)")
+        #expect(heads.count == Set(heads).count && heads.contains("每句说法凭什么"), "一节只写一回：\(heads)")
+        #expect(text.contains("| 冲出来是酸的 | 水温提两三度") && !text.contains("[^"), "\(text)")
+    }
+
     @Test("看不成的说清楚：没写找什么、日子不对、没有的平台、不认识的编号、废纸篓里的收藏")
     func refusals() async throws {
         let open = try await Open.start()

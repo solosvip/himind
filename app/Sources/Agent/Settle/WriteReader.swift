@@ -1,12 +1,12 @@
 import Foundation
 
-/// 把「写成一页」的回话照材料认一遍：要写的写了没有，标的、添的、数和命令有没有来处，每一句说法有没有着落，看不看得出是谁说的。
+/// 把「写成一页」的回话照材料认一遍：要写的写了没有，标的、添的、数和命令有没有来处，每一句说法有没有着落，样子对不对（WriteForms）。
 /// 「添」的那几句网页上找不找得到，外面打开看过了才认（Writer）。
 struct WriteReader {
     /// 一段（表、两栏清单不算）、一句话最多几个字；还缺的最多几条
     static let longest = 320
-    static let longestLine = 100
-    static let mostGaps = 3
+    static let longestLine = 70
+    static let mostGaps = 4
     /// 「一句话」「还缺」和 F1、F2 一样，各算一段
     static let line = "一句话"
     static let gaps = "还缺"
@@ -49,7 +49,7 @@ struct WriteReader {
     /// 收得下的几面，照页上的先后，「从哪开始」在最前
     var kept: [String] { ([WriteQuestion.start.code] + question.open).filter { answer.bodies[$0] != nil && must[$0] == nil } }
 
-    /// 「要点」「有争议」这一回换成什么；空的是收掉。页上没有正文的，也就没得摘、没得比，跟着收
+    /// 「结论」「常见误解」「有争议」这一回换成什么；空的是收掉。页上没有正文的，也就没得挑、没得比，跟着收
     var sections: [(code: String, name: String, id: String?, text: String)] {
         let page = question.page, blank = kept.isEmpty && page.own.isEmpty && page.facets.allSatisfy { $0.text.isEmpty && $0.own.isEmpty }
         return page.sections.compactMap { code, name, now in
@@ -58,6 +58,12 @@ struct WriteReader {
             guard let text, !text.isEmpty || !now.text.isEmpty else { return nil }
             return (code, name, now.id, text)
         }
+    }
+
+    /// 页上还没有「结论」，这回也没写成（没什么可选的，或者写坏了）：照样开一面空的，正文已经是一行一件事了，页上照它在不在认；
+    /// 下回也不再整页重写
+    var opensVerdict: Bool {
+        !kept.isEmpty && question.page.verdict.map { $0.id == nil } == true && !sections.contains { $0.code == WriteQuestion.verdict.code }
     }
 
     /// 有毛病的几段；only 是只要不改收不了的
@@ -79,10 +85,11 @@ struct WriteReader {
         Set(KnowledgePage.cited(answer.bodies[code] ?? "").filter { $0.first == "N" && !unproven(added: $0).isEmpty })
     }
 
-    /// 标在哪一面都算有着落：这一回写的、不用它写的、说了为什么不写的，上一版就没写进去、这回没再提的。写在「有争议」里的也算，
-    /// 「要点」只是摘几个数，不算。光说挪去哪、那一面又没写到的不算
+    /// 标在哪一面都算有着落：这一回写的、不用它写的、说了为什么不写的，上一版就没写进去、这回没再提的。写在「常见误解」「有争议」里的也算，
+    /// 「结论」只说选哪个，凭什么下面还得讲，不算。光说挪去哪、那一面又没写到的不算
     private var placed: Set<String> {
-        let written = (Array(answer.bodies.filter { names.contains($0.key) }.values) + [clashes]).flatMap(KnowledgePage.cited)
+        let written = (Array(answer.bodies.filter { names.contains($0.key) }.values) + [WriteQuestion.myths, WriteQuestion.clashes].map { after($0.code) })
+            .flatMap(KnowledgePage.cited)
         let standing = question.standing(besides: Set(answer.bodies.keys)).compactMap(question.code)
         return Set(written).union(standing).union(answer.unused.keys).union(question.left)
     }
@@ -101,10 +108,9 @@ struct WriteReader {
 
     private var names: Set<String> { Set(question.open + [WriteQuestion.start.code]) }
 
-    /// 「有争议」那一节写完以后的字：没重交的，照现在的
-    private var clashes: String {
-        let code = WriteQuestion.clashes.code
-        return answer.emptied.contains(code) ? "" : answer.bodies[code] ?? question.coded(question.page.clashes?.text ?? "")
+    /// 三节里的一节写完以后的字：没重交的，照现在的
+    private func after(_ code: String) -> String {
+        answer.emptied.contains(code) ? "" : answer.bodies[code] ?? question.coded(question.section(code)?.text ?? "")
     }
 
     /// 从没写过、说法又一句都用不上的一面，可以空着
@@ -119,8 +125,7 @@ struct WriteReader {
         if let one = lost.first {
             nicer.append("\(lost.joined(separator: "、")) 没着落：写进正文、标上 [^\(one)] 这样的记号；用不上的写一行「没写：\(one)｜为什么」")
         }
-        nicer += unnamed(text)
-        if text.prefixMatch(of: /(?:[-*]\s+|[0-9]+[.、]\s*)?\*\*[^*\n]+\*\*/) == nil { nicer.append("开头少一句加粗的结论") }
+        nicer += WriteForms.rows(text)
         if cited.isEmpty { nicer.append("一处出处都没标：有出处的话，后面标上 [^S12] 这样的记号") }
         let size = PageForm.size(text, prose: true), most = max(Self.longest, PageForm.size(question.facet(code)?.text ?? "", prose: true))
         if Self.isLong(size, most) { nicer.append("写了 \(size) 个字，太长：\(most) 个字以内") }
@@ -129,19 +134,26 @@ struct WriteReader {
         if !nicer.isEmpty { better[code] = nicer }
     }
 
-    /// 「要点」「有争议」：没交的照旧，记着要重写的得有个交代。样子写坏了页上就散了，不收
+    /// 「结论」「常见误解」「有争议」：没交的照旧，记着要写的得有个交代。样子写坏了页上就散了，不收
     private mutating func read(_ code: String, _ now: WriteQuestion.Section) {
-        let isClashes = code == WriteQuestion.clashes.code, text = answer.bodies[code]
+        let isClashes = code == WriteQuestion.clashes.code, isVerdict = code == WriteQuestion.verdict.code, text = answer.bodies[code]
         var wrong: [String] = [], nicer: [String] = []
         if let text {
-            wrong = groundless(text) + (isClashes ? WriteForms.clashes(text) : WriteForms.points(text))
+            let form = isClashes ? (must: WriteForms.clashes(text), better: unnamed(text)) : isVerdict ? WriteForms.verdict(text) : WriteForms.myths(text)
+            wrong = groundless(text) + form.must
+            let untrue = isVerdict ? KnowledgePage.cited(text).filter { question.claim($0)?.mark == .wrong } : []
+            if !untrue.isEmpty { wrong.append("\(untrue.joined(separator: "、")) 标着有误，不能拿来定选哪个") }
             if kept.isEmpty, KnowledgePage.cited(text).contains(where: { $0.first == "N" }) { wrong.append("「添」的一句没处放：别的几段都没写，这儿就别用它") }
-            nicer = (isClashes ? unnamed(text) : []) + wording(Self.plain(text))
+            nicer = form.better + wording(Self.plain(text))
         } else if now.state == .must, !answer.emptied.contains(code) {
-            wrong = ["没写：它讲的那几句变了，照现在的重写；用不着了，底下写「没有」"]
+            wrong = [now.text.isEmpty ? "没写：什么情况选什么、要付出什么，写成三栏的表；没什么可选可做的，底下写「没有」"
+                : "没写：它讲的那几句变了，照现在的重写；用不着了，底下写「没有」"]
         }
-        let told = Set(KnowledgePage.cited(clashes)).union(answer.unused.keys), silent = isClashes ? question.disputed.filter { !told.contains($0) } : []
-        if !silent.isEmpty { nicer.append("\(silent.joined(separator: "、")) 标着有争议，这一节里没有：写成一件，几方各说什么、怎么看") }
+        let told = Set(KnowledgePage.cited(after(code))).union(answer.unused.keys), silent = question.due(code).filter { !told.contains($0) }
+        if !silent.isEmpty {
+            nicer.append(silent.joined(separator: "、") + (isClashes ? " 标着有争议，这一节里没有：写成一件，几方各说什么、怎么看"
+                : " 标着有误，这一节里没有：信的人多的写成一行，不多的写一行「没写：\(silent[0])｜为什么」"))
+        }
         if !wrong.isEmpty { must[code] = wrong }
         if !nicer.isEmpty { better[code] = nicer }
     }
@@ -173,7 +185,7 @@ struct WriteReader {
         return missing.isEmpty ? [] : ["「添 \(code)」里的 \(missing.joined(separator: "、"))，「查过」抄的那句原话里没有：抄带着它的那一行"]
     }
 
-    /// 一个人说的几句，看不看得出是谁。表里的不查：名字写在表后面那句说明里，或者一格都放不下
+    /// 「有争议」里一个人说的几句，看不看得出是谁。正文不查：每一行后面页上自己会写是谁说的
     private func unnamed(_ text: String) -> [String] {
         let talk = PageForm.talk(text), plain = Self.plain(talk), codes = KnowledgePage.cited(talk).filter { isUnnamed($0, plain) }
         return codes.isEmpty ? [] : ["\(codes.joined(separator: "、")) 是一个人说的，这一段看不出是谁说的"]
@@ -215,17 +227,24 @@ struct WriteReader {
 
     // MARK: - 整页
 
+    /// 整页太长的，叫最长的几节各去掉三分之一，去到够为止。各节一起重写的一回，写了的都算；平常只算这一回写长了的，没动过的叫它收也收不着。
+    /// 「结论」那三节有几行、一行多长另外管着，不在这儿收
     private mutating func readPage() {
         let page = question.page, count = { (text: String) in PageForm.size(text) }
-        var sizes = zip(1..., page.facets).map { number, facet in
+        let sizes = zip(1..., page.facets).map { number, facet in
             let code = "F\(number)", text = facet.isOpen ? answer.bodies[code] ?? facet.text : facet.text
             return (code: code, old: count(facet.text), new: count(text))
         }
-        sizes += page.sections.map { ($0.code, count($0.now.text), count(answer.emptied.contains($0.code) ? "" : answer.bodies[$0.code] ?? $0.now.text)) }
-        let own = (page.own + page.facets.flatMap(\.own) + [answer.bodies[WriteQuestion.start.code] ?? ""]).map(count).reduce(0, +)
-        let total = sizes.map(\.new).reduce(own, +)
-        guard Self.isLong(total, page.longest), let most = sizes.filter({ $0.new > $0.old }).max(by: { $0.new < $1.new }) else { return }
-        better[most.code, default: []].append("整页 \(total) 个字，太长：把这一段收短，整页 \(page.longest) 个字以内")
+        let others = page.own + page.facets.flatMap(\.own) + page.sections.map { after($0.code) } + [answer.bodies[WriteQuestion.start.code] ?? ""]
+        let total = sizes.map(\.new).reduce(0, +) + others.map(count).reduce(0, +)
+        guard Self.isLong(total, page.most) else { return }
+        let written = sizes.filter { answer.bodies[$0.code] != nil && (page.isWhole || $0.new > $0.old) }
+        var extra = total - page.most
+        for one in written.sorted(by: { $0.new > $1.new }).prefix(3) where extra > 0 {
+            better[one.code, default: []].append("整页 \(total) 个字，太长，最多 \(page.most) 个：这一节写了 \(one.new) 个字，去掉三分之一。"
+                + "留下会让人改主意的、照着做要用的，别的写进「没写」")
+            extra -= one.new / 3
+        }
     }
 
     private mutating func readLine() {
@@ -240,7 +259,7 @@ struct WriteReader {
         }
         let missing = proof.missing(in: line), size = PageForm.size(line)
         if !missing.isEmpty { must[Self.line] = [Self.unknown(missing)] }
-        if size > Self.longestLine { better[Self.line] = ["写了 \(size) 个字，太长：一百个字以内"] }
+        if size > Self.longestLine { better[Self.line] = ["写了 \(size) 个字，太长：五十个字以内"] }
     }
 
     private static func unknown(_ missing: [String]) -> String { "材料里找不到这几样：" + missing.joined(separator: "、") }

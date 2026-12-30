@@ -17,6 +17,11 @@ in_sheet=".sheet-wrap:not([data-leaving]) .sheet"
 # 主题页的正文里有这几个字的一句。句末几个字和叶子排在一起，一句分成两截：同一处的接起来再找
 wrote="((said) => [...document.querySelectorAll('.tp-art .tp-say[data-claim]')].some((one) =>
   [...document.querySelectorAll('.tp-art .tp-say[data-spot=\"' + one.dataset.spot + '\"]')].map((half) => half.textContent).join('').includes(said)))"
+# 主题页里收着的一节：点开它，正文才在页上。同一瞬间连点几节只算最后一节，所以一节一节点
+unfold() {
+  ev "[...document.querySelectorAll('.tp-fold > h2 button[aria-expanded=false]')].find((one) => one.textContent.startsWith('$1')).click(); true" >/dev/null
+  expect "点开「$1」这一节" "[...document.querySelectorAll('.tp-fold[data-open] > h2')].some((one) => one.textContent.startsWith('$1'))"
+}
 # 打开这个人存的那一条
 open_saved() {
   expect "列表里有 @$1 那一条" "$rows.some((row) => ($author)(row) === '@$1')"
@@ -86,8 +91,12 @@ expect "后台接着自己归：树上长出「咖啡」，底下一个主题（
 
 # —— 从主题的一句，到它的原文，到收藏里那句原话
 ev "document.querySelector('.kt-name').click(); true" >/dev/null
-expect "点树上那一处：进「手冲发酸怎么调」，正文写好了，字里没有记号（防：点了头还要干等两分钟；真的号认不出来，原样印在正文里）" \
-  "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调' && $wrote('水温先提到 93') && !document.querySelector('.tp-art').textContent.includes('[^')"
+expect "点树上那一处：进「手冲发酸怎么调」，开头写着什么情况选什么，「水温」收成一行（防：点了头还要干等两分钟；写的是旧样子，一打开全是字）" \
+  "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调' && document.querySelector('.tp-choices .tp-when')?.textContent === '冲出来是酸的'
+    && document.querySelector('.tp-fold > h2')?.textContent.startsWith('水温') === true && !$wrote('水温先提到 93')"
+unfold 水温
+expect "正文在下面，字里没有记号（防：真的号认不出来，原样印在正文里）" \
+  "$wrote('水温先提到 93') && !document.querySelector('.tp-art').textContent.includes('[^')"
 tap ".tp-say[data-claim]" 水温先提到
 expect "点这句：旁边列出它的依据，标题点得进；为什么只写是谁那一处（防：已经不上网了，每句后面还跟着「未上网查证」）" \
   "!!document.querySelector('.tp-proof .tp-entry button') && /^仅.+一处来源$/.test([...document.querySelectorAll('.tp-proof .tp-why')].at(-1)?.textContent ?? '')"
@@ -107,11 +116,17 @@ expect "第二条自己归进同一个主题：「最近更新」头一回说的
     && document.querySelector('.kb-feed > li .kb-feed-from')?.textContent.includes('e2e_grind') === true"
 expect "两回，都是同一个主题" "[...document.querySelectorAll('.kb-feed > li:not([data-undone])')].length >= 2"
 tap ".kb-feed > li[data-on] ul button" 手冲发酸怎么调
-expect "点它：第二条写进了同一篇，头一条那句还在（防：归进去了，正文还是旧的）" "$wrote('水温先提到 93') && $wrote('豆子再磨细')"
-expect "讲到两句了，开头多出「要点」两格，排在正文前头、字里没有记号（防：后台写的样子和网页认的对不上，散成一行行）" \
-  "((cells) => cells.map((one) => one.querySelector('.tp-held').textContent).join() === '93 度,细一格'
-    && cells[0].closest('.tp-sec') === document.querySelector('.tp-art .tp-sec') && !cells[0].closest('.tp-cells').textContent.includes('[^')
-  )([...document.querySelectorAll('.tp-art .tp-cells .tp-cell')])"
+expect "点它：到了那一页，多了「研磨」一节，刚才点开的「水温」还开着（防：回来又都收上了，得再点一遍）" \
+  "[...document.querySelectorAll('.tp-fold > h2')].map((one) => one.textContent.slice(0, 2)).join().startsWith('水温,研磨')
+    && document.querySelector('.tp-fold[data-open] > h2')?.textContent.startsWith('水温') === true"
+unfold 研磨
+expect "都点开：第二条写进了同一篇，头一条那句还在（防：归进去了，正文还是旧的）" "$wrote('水温先提到 93') && $wrote('豆子再磨细')"
+expect "开头的「结论」跟着多了一条：两种情况各选什么、要付出什么，排在正文前头，字里没有记号（防：后台写的样子和网页认的对不上，散成一张表；补进新的一句，结论还是旧的）" \
+  "((rows) => rows.map((one) => ['.tp-when', '.tp-held', '.tp-take > span']
+        .map((part) => one.querySelector(part).textContent.replace(/[\\s\\u2060]/g, '')).join('｜')).join()
+      === '冲出来是酸的｜水温先提到93度｜要等水再烧热一点,水温够了还是酸｜豆子再磨细一格｜要多冲几杯试'
+    && rows[0].closest('.tp-sec') === document.querySelector('.tp-art .tp-sec')
+  )([...document.querySelectorAll('.tp-art .tp-choices > li[data-row]')])"
 
 # —— 按存入顺序看：先存的那条在前
 ev "document.querySelector('.tp-dock-row button').click(); true" >/dev/null

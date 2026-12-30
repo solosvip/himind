@@ -17,9 +17,9 @@ struct WriteAnswer: Sendable, Equatable {
 
     /// 一句话；结论没变的写「不变」
     var line: String?
-    /// F1 → 正文，出处还是这一问里的号（[^S12]）；「要点」「有争议」是 K0、V0
+    /// F1 → 正文，出处还是这一问里的号（[^S12]）；「结论」「常见误解」「有争议」是 J0、M0、V0
     var bodies: [String: String] = [:]
-    /// 两节里写了「没有」的：页上有就收掉
+    /// 那三节里写了「没有」的：页上有就收掉
     var emptied: Set<String> = []
     /// N1 → 那一句
     var added: [String: Added] = [:]
@@ -100,10 +100,14 @@ struct WriteAnswer: Sendable, Equatable {
     /// 核不到的那几句「添」去掉：只靠它撑着的句子整句不要。加粗被拆成半对的、去完就空了的，这一面不动
     func dropping(_ codes: Set<String>, from facet: String) -> WriteAnswer {
         guard let text = bodies[facet] else { return self }
-        let kept = SettleText.sentences(text).filter { sentence in
-            let cited = KnowledgePage.cited(sentence)
-            return cited.isEmpty || !codes.isSuperset(of: cited)
-        }.joined()
+        let kept = text.split(separator: "\n", omittingEmptySubsequences: false).compactMap { line -> String? in
+            let said = SettleText.sentences(String(line)).filter { sentence in
+                let cited = KnowledgePage.cited(sentence)
+                return cited.isEmpty || !codes.isSuperset(of: cited)
+            }.joined()
+            // 整行去掉了的不留空行：清单会断成两截
+            return said.isEmpty && !line.isEmpty ? nil : said
+        }.joined(separator: "\n")
         let left = codes.reduce(kept) { $0.replacingOccurrences(of: "[^\($1)]", with: "") }
         guard left.split(separator: "\n").allSatisfy({ $0.ranges(of: "**").count.isMultiple(of: 2) }) else { return self }
         var answer = self, tidied = WriteTidy.tidy(left)
@@ -166,12 +170,12 @@ private struct WriteReading {
 
     /// 「F1」「# F1 水温」「**V0 有争议**」：单独一行，后面空着或者跟着这一面的名字
     private func title(_ line: Substring) -> String? {
-        guard let match = line.prefixMatch(of: /[#*\s]*([FKV][0-9]+)(?![0-9A-Za-z.])/) else { return nil }
+        guard let match = line.prefixMatch(of: /[#*\s]*([FJMV][0-9]+)(?![0-9A-Za-z.])/) else { return nil }
         let code = String(match.output.1), rest = line[match.range.upperBound...]
         guard let name = names[code] else { return nil }
         let said = SettleText.letters(String(rest.prefix { !"［[（(".contains($0) }))
         if said.isEmpty || said == SettleText.letters(name) { return code }
-        // 名字抄得不大一样的：短短一行、这一面还没写过。V0 也是个产品的名字，不这么松
+        // 名字抄得不大一样的：短短一行、这一面还没写过。M0、V0 也是产品的名字，不这么松
         return code.first == "F" && !fence && parts[code] == nil && said.count <= 20 && !rest.contains(where: { "。，；！？".contains($0) }) ? code : nil
     }
 
@@ -222,12 +226,17 @@ private struct WriteReading {
         var answer = answer
         // 写「不变」的等于没交
         answer.bodies = parts.mapValues { WriteTidy.tidy($0.joined(separator: "\n")) }.filter { !$0.value.isEmpty && SettleText.letters($0.value) != "不变" }
-        for code in [WriteQuestion.points.code, WriteQuestion.clashes.code] {
-            let said = SettleText.letters(answer.bodies[code] ?? "")
-            guard said.count <= 8, said.starts(with: /没有|暂?无/) else { continue }
+        for code in [WriteQuestion.verdict, WriteQuestion.myths, WriteQuestion.clashes].map(\.code) {
+            // 「没有」后面常跟半句为什么；写成一件件的，头一行有加粗、有竖线
+            guard let text = answer.bodies[code], !text.contains(where: { "*|\n".contains($0) }) else { continue }
+            let said = SettleText.letters(text)
+            guard said.count <= 20, said.starts(with: /没有|暂?无/) else { continue }
             answer.bodies[code] = nil
             answer.emptied.insert(code)
         }
+        // 「结论」那张表里加粗的不要：情况要照逗号一行行拆开，夹着加粗就拆不了
+        let verdict = WriteQuestion.verdict.code
+        if let text = answer.bodies[verdict] { answer.bodies[verdict] = text.replacingOccurrences(of: "**", with: "") }
         // 页上已经有「从哪开始」了，又写成 F0 的，就是那一面
         let start = WriteQuestion.start
         if let there = names.first(where: { $0.key != start.code && $0.value == start.name })?.key, let text = answer.bodies.removeValue(forKey: start.code) {

@@ -95,10 +95,23 @@ function paragraph(line: string): Plain {
   return { kind: 'p', lead: lead ? runs(lead[1]! + (lead[2] ?? '')) : [], lines: [runs(lead ? line.slice(lead[0].length) : line)] };
 }
 
-/** 一串清单：带号的画成步骤，不带号的画成清单，挨着换了样就分开 */
+/** 带号的和不带号的挨着写，分块时算一串：在换样的地方断开 */
+function stretches(items: Items): Items[] {
+  const out: Items[] = [];
+  for (const item of items) {
+    const last = out.at(-1);
+    if (last && last[0]!.ordered === item.ordered) last.push(item);
+    else out.push([item]);
+  }
+  return out;
+}
+
+/** 一串清单：带号的画成步骤，不带号的画成清单，挨着换了样就分开。写了结论的一页，步骤后面紧跟着的几行一件事，照样排成两栏 */
 function lists(items: Items, shape: Shape): Block[] {
   const shaped = gridOf(items) ?? pairsOf(items, shape);
   if (shaped) return [shaped];
+  const parts = shape === 'rows' ? stretches(items) : [];
+  if (parts.length > 1) return parts.flatMap((part) => lists(part, shape));
   const out: (Plain & { lines: Line[] })[] = [];
   for (const item of items) {
     const kind = item.ordered ? 'steps' : 'list';

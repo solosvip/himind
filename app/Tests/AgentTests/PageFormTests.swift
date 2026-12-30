@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Agent
 
-// 主题页上有自己排法的几样字（知识库第 12 张）：几格、两栏、表、有争议的一件。后台认的和页上认的是同一套；写坏了的说得清差在哪；
+// 主题页上有自己排法的几样字（知识库第 12、32 张）：结论、误解、几格、两栏、表、有争议的一件，和正文的一行一件事。后台认的和页上认的是同一套；写坏了的说得清差在哪；
 // 少了空行、页上会并成一块的，存之前补上。内容全是编的。
 @Suite struct PageFormTests {
     private struct Sample: Decodable {
@@ -36,13 +36,43 @@ import Testing
             var clashes: [Clash]
         }
 
+        /// 「结论」「常见误解」两节；rows 是 null 的认不出来
+        struct Section<Row: Decodable>: Decodable {
+            var name: String
+            var text: [String]
+            var rows: [Row]?
+        }
+
+        struct Choice: Decodable, Equatable {
+            var when: [String]
+            var pick: String
+            var cost: String
+            var cited: [String]
+        }
+
+        struct Myth: Decodable, Equatable {
+            var said: String
+            var cited: [String]
+        }
+
         var cases: [Case]
+        var verdicts: [Section<Choice>]
+        var myths: [Section<Myth>]
     }
 
-    @Test("后台认出来的几格、两栏、表、争议，和两边对着的样例一样（防：后台说写对了，页上散成一堆字）") func sample() throws {
+    @Test("后台认出来的结论、误解、几格、两栏、表、争议，和两边对着的样例一样（防：后台说写对了，页上散成一堆字）") func sample() throws {
         let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Samples/knowledge/page-forms.json")
-        let cases = try JSONDecoder().decode(Sample.self, from: Data(contentsOf: file)).cases
-        #expect(cases.count > 6)
+        let sample = try JSONDecoder().decode(Sample.self, from: Data(contentsOf: file)), cases = sample.cases
+        #expect(cases.count > 6 && sample.verdicts.count > 2 && sample.myths.count > 3)
+        for one in sample.verdicts {
+            let found = PageForm.choices(in: one.text.joined(separator: "\n"))
+            #expect(found?.map { Sample.Choice(when: $0.when, pick: $0.pick, cost: $0.cost, cited: $0.cited) } == one.rows, "\(one.name)")
+        }
+        for one in sample.myths {
+            let found = one.text.map { PageForm.myth($0) }
+            #expect(found.contains { $0 == nil } == (one.rows == nil), "\(one.name)")
+            if let rows = one.rows { #expect(found.compactMap { $0.map { Sample.Myth(said: $0.said, cited: $0.cited) } } == rows, "\(one.name)") }
+        }
         for one in cases {
             let text = one.text.joined(separator: "\n"), lines = PageForm.lines(text).filter { $0.kind == .item }.map(\.line)
             #expect(lines.compactMap { PageForm.cell($0) }.map { Sample.Cell(big: $0.big, says: $0.says.count, cited: $0.cited) } == one.cells, "\(one.name)")
@@ -59,16 +89,53 @@ import Testing
         }
     }
 
-    private static let points = "- **350 亿**｜参数，每次用 30 亿[^S1]\n- **64 GB**｜内存至少这么多[^S2]"
+    private static let verdict = "| 情况 | 选择 | 代价 |\n| --- | --- | --- |\n| 一个人喝，桌子小 | 小号滤杯[^S1] | 来了客人要冲两回 |\n| 三个人喝 | 大号滤杯[^S2] | 只有一个人量过 |"
+    private static let myths = "- **滤纸不用先冲水**[^S3]：不冲喝得出纸味[^S4]\n- **水越烫越香**：92 度就够[^S5]"
+    private static let rows = "**一个人喝，买小号**\n\n- **杯底**：平底的更匀，要多等半分钟[^S1]\n- **滤纸**：小号配 01 号[^S2]"
     private static let clash = "**最少要多大内存**（算的不是同一样）[^S3]\n- **3.5 GB**｜小林｜2026-12-11\n- **8 GB**｜阿木｜2026-12-27\n\n三个数都对。"
 
-    @Test("要点写坏了的说清差在哪：夹着别的话、太多、只有一条、没标出处、说明太长", arguments: [
-        (points, nil), (points + "\n还有别的。", "「还有别的。」没照样子写"), (points + "\n" + points + "\n- **五**｜条[^S1]", "写了 5 条，最多 4 条"),
-        ("- **350 亿**｜参数[^S1]", "只有一条"), (points.swapping("[^S2]", ""), "「64 GB」没标出处"),
-        (points.swapping("内存至少这么多", "内存至少要有这么多才跑得起来，再小就得挪到硬盘上"), "「64 GB」后面那句太长"),
-        (points.swapping("**350 亿**｜参数", "**一共有三百五十亿个参数**｜参数"), "没照样子写"),
-    ] as [(String, String?)]) func badPoints(text: String, said: String?) {
-        let wrong = WriteForms.points(text)
+    /// 哪一档里写着差什么；said 是 nil 的，两档都该是空的
+    private static func says(_ wrong: (must: [String], better: [String]), _ said: String?, must: Bool) -> Bool {
+        guard let said else { return wrong.must.isEmpty && wrong.better.isEmpty }
+        return (must ? wrong.must : wrong.better).contains { $0.contains(said) } && (must || wrong.must.isEmpty)
+    }
+
+    @Test("结论写坏了的说清差在哪：页上排不出来的不收（不是那张表、空着一格、没标出处），太多、太长的只提一句", arguments: [
+        (verdict, nil, true), ("**一个人喝，买小号。**[^S1]", "只有一张三栏的表", true), (verdict + "\n\n先看几个人喝。", "只有一张三栏的表", true),
+        (verdict.swapping("来了客人要冲两回", ""), "1 行有空着的格", true), (verdict.swapping("[^S2]", ""), "「大号滤杯」没标出处", true),
+        (verdict + String(repeating: "\n| 五个人喝 | 两个大号[^S2] | 要花两份钱 |", count: 5), "写了 7 行，最多 6 行", false),
+        (verdict.swapping("一个人喝，桌子小", "一个人喝，桌子小，赶时间，不想洗"), "这几格情况太长", false),
+        (verdict.swapping("三个人喝", "家里常来客人每次都有三四个人一起喝"), "「家里常来客人每次都有三四个人一起喝」这几格情况太长", false),
+        (verdict.swapping("大号滤杯", "说明书上写着能出七百二十毫升的那个大号滤杯"), "太长：选什么，十六个字以内", false),
+        (verdict.swapping("只有一个人量过", String(repeating: "只有一个人量过，", count: 6)), "「大号滤杯」后面的代价太长", false),
+    ] as [(String, String?, Bool)]) func badVerdict(text: String, said: String?, must: Bool) {
+        let wrong = WriteForms.verdict(text)
+        #expect(Self.says(wrong, said, must: must), "\(wrong)")
+    }
+
+    @Test("常见误解写坏了的说清差在哪", arguments: [
+        (myths, nil, true), (myths + "\n还有别的。", "「还有别的。」没照样子写", true), (myths.swapping("[^S5]", ""), "「水越烫越香」没标出处", true),
+        (myths.swapping("水越烫越香", "只要买最贵的那一种滤杯冲出来的咖啡就一定比便宜的好喝得多"), "没照样子写", true),
+        (myths + "\n" + myths + "\n- **越细越好**：太细会苦[^S6]", "写了 5 行，最多 4 行", false),
+        (myths.swapping("92 度就够", String(repeating: "九十二度就够了，", count: 9)), "「水越烫越香」后面那句太长", false),
+    ] as [(String, String?, Bool)]) func badMyths(text: String, said: String?, must: Bool) {
+        let wrong = WriteForms.myths(text)
+        #expect(Self.says(wrong, said, must: must), "\(wrong)")
+    }
+
+    @Test("正文一行一件事：写成一段话的、没标出处的、太长的退回去；表和它的说明、步骤、照抄的命令和提示词整份放着", arguments: [
+        (rows, nil), (rows + "\n\n" + table + "\n\n数是官网标的，别的没写。\n\n- **杯壁**：越深水走得越快[^S3]", nil),
+        (rows + "\n\n1. 先冲湿滤纸\n2. 再放粉[^S3]\n\n照着敲：\n```\nbrew install kettle\n```\n[^S4]\n\n> 你是一个咖啡师[^S5]", nil),
+        (rows + "\n- **省纸**：冲之前先敲：\n```\nkettle --rinse\n```\n[^S4]", nil),
+        (rows + "\n- **省纸**：冲之前先敲：\n```\nkettle --rinse\n```", "「省纸」这几行没标出处"),
+        (rows.swapping("**一个人喝，买小号**", "**一个人喝，买小号。** 三个尺寸只差一次能出多少[^S1]。"), "头一行只写一句加粗的结论"),
+        (rows.swapping("一个人喝，买小号", String(repeating: "一个人喝就买小号，", count: 4)), "头一句太长"),
+        (rows + "\n\n三个尺寸只差一次能出多少[^S1]。", "「三个尺寸只差一次能出多少[^S1]。」没照样子写"), (rows + "\n- 杯壁越深越快[^S3]", "「- 杯壁越深越快[^S3]」没照样子写"),
+        (rows.swapping("- **滤纸**", "- **小号和中号各自配的滤纸**"), "没照样子写"), (rows.swapping("[^S2]", ""), "「滤纸」这几行没标出处"),
+        (rows.swapping("小号配 01 号", String(repeating: "小号配零一号的，", count: 8)), "「滤纸」这几行太长"),
+        (rows.swapping("小号配 01 号", "[官网的说明](https://example.org/" + String(repeating: "a", count: 200) + ")"), nil),
+    ] as [(String, String?)]) func badRows(text: String, said: String?) {
+        let wrong = WriteForms.rows(text)
         #expect(said.map { said in wrong.contains { $0.contains(said) } } ?? wrong.isEmpty, "\(wrong)")
     }
 
@@ -114,18 +181,29 @@ import Testing
         #expect(WriteTidy.tidy(tidied) == tidied, "理过一遍的再理还是它")
     }
 
-    @Test("说明书里给的几份样子，自己过得了自己的查（防：照着例子写也被退回来）") func guide() throws {
-        let names = ["F1": "怎么选", "F2": "怎么用", "F0": "从哪开始", "K0": "要点", "V0": "有争议"], guide = SettleGuides.write
-        let last = try #require(guide.components(separatedBy: "## 好的一份：讲一样东西").last?.components(separatedBy: "交回：").last)
-        let answer = WriteAnswer.read(last, names: names)
-        #expect(answer.bodies.keys.sorted() == ["F1", "F2", "K0", "V0"] && answer.unused == ["S9": "和水温没关系，说的是杯子颜色"])
-        #expect(WriteForms.points(answer.bodies["K0"] ?? "") == [] && WriteForms.clashes(answer.bodies["V0"] ?? "") == [])
-        #expect(PageForm.tables(in: answer.bodies["F1"] ?? "").count == 1 && WriteForms.tables(answer.bodies["F1"] ?? "") == [])
-        #expect((answer.bodies["F2"] ?? "").split(separator: "\n").compactMap { PageForm.pair($0)?.name } == ["浅烘", "深烘"])
-        #expect(PageForm.size(answer.line ?? "") <= 80)
-        // 讲这两节怎么写的那一段里也各有一份
-        let part = guide.components(separatedBy: "## 要点、有争议").last?.components(separatedBy: "\n## ").first
-        let rules = try #require(part).split(separator: "\n").map(String.init)
-        #expect(rules.compactMap { PageForm.cell($0)?.big } == ["350 亿", "3.5 GB", "8 GB"] && rules.contains { PageForm.isTitle($0) })
+    @Test("说明书里给的几份样子，自己过得了自己的查（防：照着例子写也被退回来）", arguments: [true, false]) func guide(online: Bool) throws {
+        let names = ["F1": "怎么选", "F2": "怎么用", "F0": "从哪开始", "J0": "结论", "M0": "常见误解", "V0": "有争议"], guide = SettleGuides.write(online: online)
+        #expect(guide.contains("添 N1") == online && guide.contains("## 从哪开始") == online && !guide.contains("\n\n\n\n"))
+        let good = guide.components(separatedBy: "## 好的一份：").dropFirst().compactMap { $0.components(separatedBy: "交回：").last }
+            .map { WriteAnswer.read($0.components(separatedBy: "\n## ")[0], names: names) }
+        #expect(good.map { $0.bodies.keys.sorted() } == [["F1", "F2", "J0"], ["F1", "F2", "J0", "M0", "V0"]])
+        #expect(good.map { $0.unused.keys.sorted() } == [["S4"], ["S10", "S11"]] && good.allSatisfy { $0.gaps.count == 1 && $0.gaps[0].why.isEmpty == false })
+        for one in good {
+            let verdict = WriteForms.verdict(one.bodies["J0"] ?? ""), myths = one.bodies["M0"].map(WriteForms.myths)
+            #expect(verdict.must + verdict.better + (myths.map { $0.must + $0.better } ?? []) == [])
+            #expect(one.bodies["V0"].map(WriteForms.clashes) ?? [] == [])
+            for body in [one.bodies["F1"], one.bodies["F2"]].compactMap({ $0 }) { #expect(WriteForms.rows(body) + WriteForms.tables(body) == [], "\(body)") }
+            #expect(PageForm.size(one.line ?? "") <= 50, "\(PageForm.size(one.line ?? ""))")
+        }
+        #expect(PageForm.tables(in: good[1].bodies["F1"] ?? "").count == 1)
+        // 讲这几节怎么写的那几段里也各有一份
+        func part(_ title: String) throws -> String {
+            try #require(guide.components(separatedBy: "\n## \(title)\n").last?.components(separatedBy: "\n## ").first)
+        }
+        let table = try part("J0 结论").split(separator: "\n").filter { $0.hasPrefix("|") }.joined(separator: "\n")
+        #expect(WriteForms.verdict(table).must.isEmpty && WriteForms.verdict(table).better.isEmpty)
+        #expect(try part("M0 常见误解").split(separator: "\n").compactMap { PageForm.myth($0)?.said } == ["滤纸不用先冲水"])
+        let clash = try part("V0 有争议").split(separator: "\n")
+        #expect(clash.compactMap { PageForm.cell($0)?.big } == ["3.5 GB", "8 GB"] && clash.contains { PageForm.isTitle($0) })
     }
 }

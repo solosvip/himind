@@ -23,13 +23,14 @@ struct Writer: Sendable {
     let today: String
 
     func write(_ question: WriteQuestion) async throws -> Result {
-        let first = try await ask(SettleText.question(SettleGuides.write, question.material), question.online)
+        let guide = SettleGuides.write(online: question.online)
+        let first = try await ask(SettleText.question(guide, question.material), question.online)
         var asked = [first], read = await check(.read(first.text, names: question.names), question, asked)
         for round in 0..<Self.rounds {
             let parts = read.troubled(only: round > 0)
             guard !parts.isEmpty else { break }
             let again = SettleText.Again(answer: read.answer.written, ask: Self.again(read, parts))
-            asked.append(try await ask(SettleText.question(SettleGuides.write, question.material, again: again), question.online))
+            asked.append(try await ask(SettleText.question(guide, question.material, again: again), question.online))
             let other = WriteAnswer.read(asked.last!.text, names: question.names)
             var better = await check(read.answer.replacing(parts, with: other), question, asked)
             // 重交反而写坏了的那几段，照原来的

@@ -117,8 +117,8 @@ final class KnowledgeSettling {
         var topics: [String] = [], first: [String: String] = [:], again: [String: String] = [:]
         for facet in reworded where writes || !moved.contains(facet) {
             guard let topic = try turn.topic(ofFacet: facet), !fresh.contains(topic) else { continue }
-            // 「要点」是照别的面摘的：跟着它们一起换的，不另说
-            if try reworded.count > 1 && turn.row(.nodes, facet)?["name"] == .text(KnowledgePage.points) { continue }
+            // 「结论」是照别的面定的：跟着它们一起换的，不另说；头一回写出来的要说
+            if try reworded.count > 1 && !opened.contains(facet) && turn.row(.nodes, facet)?["name"] == .text(KnowledgePage.verdict) { continue }
             if !topics.contains(topic) { topics.append(topic) }
             let name = "「\(try turn.name(of: facet))」"
             if opened.contains(facet) { first[topic, default: ""] += name } else { again[topic, default: ""] += name }

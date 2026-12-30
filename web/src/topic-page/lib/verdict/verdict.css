@@ -75,6 +75,8 @@
 /* 几乎每句都只有一处来源：底下的点线去掉，看叶子和后面写的是谁 */
 .tp-art[data-judged] .tp-say[data-mark='single'] { text-decoration: none; }
 .tp-art[data-judged] .tp-note { text-wrap: wrap; }
+/* 步骤下面写着谁说的，离自己那一步近，离下一步远 */
+.tp-art[data-judged] .tp-part > ol > li:not(:last-child):has(> .tp-by) { margin-bottom: var(--sp-8); }
 /* 一行后面：谁说的、哪天 */
 .tp-by { display: inline-block; max-width: 100%; font: var(--type-caption); color: var(--c-text-2); }
 .tp-who { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: bottom; text-overflow: ellipsis; white-space: nowrap; }

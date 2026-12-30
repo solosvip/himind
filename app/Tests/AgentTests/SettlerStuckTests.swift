@@ -137,7 +137,7 @@ import Testing
         try await Walk.press(run, KnowledgeAPI.extractRetry, topic.id)
         await Walk.settle(run)
         let again = try await Walk.topic(run)
-        #expect(again.trouble == nil && again.paragraphs.count == 1 && model.asked == "拆归查写写写写")
+        #expect(again.trouble == nil && again.paragraphs.count == 2 && model.asked == "拆归查写写写写")
         let gone = try await run.agent.post(KnowledgeAPI.extractRetry, .object(["id": .string("n00000000")]), origin: nil)
         #expect(gone.status == 404 && gone.body["error"].string == "找不到这个主题，可能已被删除", "\(gone.body)")
     }

@@ -103,25 +103,32 @@ extension Library {
         var asked = WriteQuestion.Page(id: page.id, name: page.name, place: page.path.map(\.name).joined(separator: " › "), line: page.line ?? "",
                                        lineOwned: page.editedFields.contains("line"), voices: page.voices)
         asked.gaps = page.gaps.map { .init(id: $0.id, text: $0.text) }
-        // 用户自己写了「有争议」的，里头那几句不用再讲；「要点」只是摘几个数，正文里照讲
+        // 用户自己写了「常见误解」「有争议」的，里头那几句不用再讲；「结论」只说选哪个，凭什么正文里照讲
         let sections = try knowledge.sections(of: page.id)
-        asked.own = page.paragraphs.filter { $0.by == .user && ($0.facet.map { sections[$0] == KnowledgePage.clashes } ?? true) }.map(\.text)
-        asked.points = try knowledge.section(KnowledgePage.points, in: page, bodies)
+        asked.own = page.paragraphs.filter { $0.by == .user && ($0.facet.map { ![nil, KnowledgePage.verdict].contains(sections[$0]) } ?? true) }.map(\.text)
+        asked.verdict = try knowledge.section(KnowledgePage.verdict, in: page, bodies)
+        asked.myths = try knowledge.section(KnowledgePage.myths, in: page, bodies)
         asked.clashes = try knowledge.section(KnowledgePage.clashes, in: page, bodies)
+        asked.old = try knowledge.section(KnowledgePage.old, in: page, bodies).flatMap { $0.text.isEmpty ? nil : $0.id }
+        // 从没定过「结论」的一页，写过的几面一起重写：定结论要看全部的说法，各节也一起换成一行一件事的写法
+        let whole = asked.verdict.map { $0.id == nil } ?? false
+        if whole { asked.verdict?.state = .must }
 
         var days: [String: String] = [:], supports: [Knowledge.Support] = []
         asked.facets = page.facets.filter { sections[$0.id] == nil }.map { facet in
             let here = page.paragraphs.filter { $0.facet == facet.id }
             let written = here.compactMap { $0.by == .ai ? bodies[$0.id] : nil }.joined(separator: "\n\n")
-            return .init(id: facet.id, name: facet.name, writes: waits.contains(facet.id), text: written, own: here.filter { $0.by == .user }.map(\.text))
+            return .init(id: facet.id, name: facet.name, writes: waits.contains(facet.id) || (whole && !written.isEmpty), text: written,
+                         own: here.filter { $0.by == .user }.map(\.text))
         }
         // 头一节讲的是整页是什么：别的节变了，它也能跟着改
         if let first = asked.facets.firstIndex(where: { $0.name != WriteQuestion.start.name }), case let one = asked.facets[first] {
             asked.facets[first].mayWrite = !one.writes && !one.text.isEmpty && one.own.isEmpty
         }
-        // 只有要写的几处、它们引着的、标着有争议的几句要说得出是谁说的：哪天发的得读原件，不用的不读
+        // 只有要写的几处、它们引着的、标着有误和有争议的几句要说得出是谁说的：哪天发的得读原件，不用的不读
         let writing = asked.facets.filter(\.isOpen).map(\.text) + asked.sections.map(\.now).filter { $0.state == .must }.map(\.text)
-        let told = Set(writing.flatMap(KnowledgePage.cited)).union(asked.clashes == nil ? [] : page.claims.filter { $0.mark == .disputed }.map(\.id))
+        let told = Set(writing.flatMap(KnowledgePage.cited))
+            .union(page.claims.filter { ($0.mark == .disputed && asked.clashes != nil) || ($0.mark == .wrong && asked.myths != nil) }.map(\.id))
         for (index, facet) in asked.facets.enumerated() {
             asked.facets[index].claims = page.claims.filter { $0.facet == facet.id }.map { claim in
                 let used = facet.isOpen || told.contains(claim.id) ? Self.picked(claim.supports) : []
