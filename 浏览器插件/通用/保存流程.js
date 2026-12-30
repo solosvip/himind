@@ -30,6 +30,8 @@
   // 点「打开 himind」以后等它起来：隔多久问一回、最多等多久（应用冷启动加后台起来，平常几秒）。
   // 按时间算不按回数：后台卡住时一回要等满插件后台的 10 秒才算没连上，按回数会等好几分钟
   const RECONNECT = Object.freeze({ every: 1000, within: 30000 });
+  // 问「存过没有」没连上（himind 正在换新版、没开）：隔这么久再问，一共这几回；himind 一直没开时不会一直问（待定 221）
+  const RECHECK = Object.freeze([2000, 5000, 15000, 30000, 60000]);
   const OPEN_URL = "himind://open";
   const AUTO_SAVED = "himind-auto-saved:"; // sessionStorage 里的记号：后面接来源和收藏编号
   const TEXT = Object.freeze({
@@ -74,7 +76,7 @@
     });
   }
 
-  function create({ source, keyOf, prepare, pageUrl = null, view: showsView = false, root = null, reconnect = RECONNECT }) {
+  function create({ source, keyOf, prepare, pageUrl = null, view: showsView = false, root = null, reconnect = RECONNECT, recheck = RECHECK }) {
     const toast = (message, kind, action) => globalThis.HimindToast.toast(message, kind, action, root);
     const saved = new Set(); // 已存的收藏编号，以及 himind 说存过的内容编号。
     const failed = new Set(); // 收藏编号。
@@ -83,6 +85,7 @@
     const undone = new Map(); // 编号 → 撤销过几回。
     const pendingChecks = new Set();
     let checkTimer = 0;
+    let misses = 0; // 接连几回没连上
     let channel = null;
     try {
       channel = new BroadcastChannel(`himind-save:${source}`);
@@ -159,6 +162,7 @@
       if (auto) toast(TEXT.saving, "waiting");
       const result = await send({ type: "himind:collect", payload: prepared.payload });
       const status = result.kind === "ok" ? result.data?.status : null;
+      if (result.kind === "ok") askNow();
       const lacking = [protocol.COLLECT_STATUS.accepted, protocol.COLLECT_STATUS.updated].includes(status)
         ? await follow(prepared, result.data?.item_id) : null;
       inflight.delete(key);
@@ -273,6 +277,14 @@
         type: "himind:collected",
         payload: protocol.makeCollectedQuery({ source, ids, pageUrl: pageUrl?.() }),
       });
+      if (result.kind === "connection") {
+        // 没问到：放回去，过一会儿连同这当中新来的一起问
+        ids.forEach((id) => saved.has(id) || pendingChecks.add(id));
+        if (!checkTimer && misses < recheck.length) checkTimer = window.setTimeout(flushChecks, recheck[misses]);
+        misses += 1;
+        return;
+      }
+      misses = 0;
       if (result.kind === "ok") {
         // 问的时候还存着、回话之前撤销了的：这一句说的是撤销以前，不算
         const found = (result.data?.collected_ids || []).map(String).filter((id) => undone.get(id) === before.get(id));
@@ -283,6 +295,15 @@
 
     function scheduleChecks() {
       if (!checkTimer) checkTimer = window.setTimeout(flushChecks, CHECK_DELAY_MS);
+    }
+
+    // 又连得上了、用户回到这个标签页：没问到的不等了，马上问
+    function askNow() {
+      if (!misses) return;
+      misses = 0;
+      window.clearTimeout(checkTimer);
+      checkTimer = 0;
+      if (pendingChecks.size) scheduleChecks();
     }
 
     // 内容本身和它所属的收藏都问一下：收藏存过，对话里后来才加载的评论也算存过。
@@ -305,6 +326,7 @@
         asked.delete(keyOf(id));
         check(id);
       });
+      askNow();
     });
 
     function autoSavedHere(key) {
