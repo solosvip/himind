@@ -51,6 +51,7 @@ public enum WindowAPI {
         .union(LocalModelAPI.paths).union(ModelSharingAPI.paths).union(ReadingAPI.paths)
         .union(StartAPI.paths).union(SemanticAPI.paths).union(TypesetStyleAPI.paths)
         .union(StatsAPI.paths).union(YouTubeToolsAPI.paths).union(LocalFilesAPI.forwarded).union(PromptAPI.forwarded)
+        .union(AssistantAPI.paths)
 
     /// 列表、时间轴只要哪一类（MarkAPI）
     public enum Filter: String, Sendable, CaseIterable {
@@ -286,17 +287,20 @@ public enum WindowAPI {
         public var knowledge: [String]?
         /// 提示词变了的几条（新的、改了的、没有了的）；空的是只有在来的那几条走到别处了。都没变不写
         public var prompts: [Int64]?
+        /// 和助手说的话变了：说了一句、答完了、停下、新对话（AssistantAPI）；没变不写
+        public var assistant: Bool?
         /// 后台的进程号：窗口一连上就知道，后台卡住时信号发给谁（旧后台不说）。只给外框用，不转给网页
         public var pid: Int32?
 
         public init(instance: String, seq: Int, changed: [Int64]?, categories: Bool? = nil, knowledge: [String]? = nil, prompts: [Int64]? = nil,
-                    pid: Int32? = nil) {
+                    assistant: Bool? = nil, pid: Int32? = nil) {
             self.instance = instance
             self.seq = seq
             self.changed = changed
             self.categories = categories
             self.knowledge = knowledge
             self.prompts = prompts
+            self.assistant = assistant
             self.pid = pid
         }
     }

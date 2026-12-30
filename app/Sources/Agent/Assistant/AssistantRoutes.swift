@@ -1,0 +1,33 @@
+import Foundation
+import Shared
+
+// 助手的接口（Shared 的 AssistantAPI）：网页经外框转过来，外框是本机程序、不带 Origin。带 Origin 的一律不收。
+struct AssistantRoutes: Sendable {
+    let assistant: Assistant
+
+    func handle(_ request: Request) async -> Response {
+        guard request.origin == nil else { return .rejected("这个接口只给 himind 窗口用", status: 403) }
+        do {
+            switch (request.method, request.path) {
+            case ("GET", AssistantAPI.talk): return .encoded(try await assistant.talk())
+            case ("GET", AssistantAPI.line):
+                guard let id = request.query["id"].flatMap(Int64.init) else { throw Rejection.badRequest("id 要写那一句的编号") }
+                guard let line = try await assistant.line(id) else { throw Rejection(status: 404, message: "没有这一句") }
+                return .encoded(line)
+            case ("POST", AssistantAPI.say):
+                let text = try RequestBody.text(RequestBody.fields(request.body, known: ["text"]), "text").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { throw Rejection.badRequest("text 不能是空的") }
+                guard text.count <= AssistantAPI.longest else { throw Rejection.badRequest("一次最多 \(AssistantAPI.longest) 字，请分几次说") }
+                return .encoded(try await assistant.say(text))
+            case ("POST", AssistantAPI.stop): return .encoded(try await assistant.halt())
+            case ("POST", AssistantAPI.fresh): return .encoded(try await assistant.fresh())
+            default: return .rejected("\(request.path) 不收 \(request.method)", status: 405)
+            }
+        } catch let rejection as Rejection {
+            return .rejected(rejection.message, status: rejection.status)
+        } catch {
+            AgentLog.write("\(request.method) \(request.path) 出错：\(error)")
+            return .rejected("助手出错，详细信息已记录在后台日志中", status: 500)
+        }
+    }
+}

@@ -15,6 +15,8 @@ protocol AIAsker: Sendable {
     /// 问一件长活（拆一条收藏要好几分钟）：等得久些，报了花多少钱的一起回。
     /// web：这一问可以上网查（知识树沉淀里查证用）；只有能上网的那一种问法真去查，别的照不能上网答
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure>
+    /// 开一段接着说的对话（AITalk，助手用）：rules 是从头到尾都算数的规矩。没有会话这回事的回 nil，每句把要带的话一起发
+    func talk(_ rules: String) async -> Result<any AITalk, AIClient.Failure>?
 }
 
 extension AIAsker {

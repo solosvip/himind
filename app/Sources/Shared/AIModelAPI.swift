@@ -56,6 +56,8 @@ public enum AIModelAPI {
         case projectCover
         /// 整理提示词：把收藏里能直接复制的提示词圈出来（提示词第 01 张）
         case promptGather
+        /// 助手：用户和它说话，它替他找、读、写、改（助手第 02 张）
+        case assistant
     }
 
     /// 思考深度：答以前想多少（本机 AI 工具第 12 张，2026-12-25 用户要的）。越深答得越仔细，也越慢、越费额度。

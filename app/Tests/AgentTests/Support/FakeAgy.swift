@@ -75,8 +75,8 @@ struct FakeAgy {
                                  + #""status":"in_progress","kind":"edit","title":"File"}"#)
 
     /// 这一轮的回话
-    static func done(_ reason: String = "end_turn") -> String {
-        #"{"jsonrpc":"2.0","result":{"stopReason":"\#(reason)","usage":{"inputTokens":8586,"outputTokens":135,"totalTokens":8721}},"id":3}"#
+    static func done(_ reason: String = "end_turn", id: Int = 3) -> String {
+        #"{"jsonrpc":"2.0","result":{"stopReason":"\#(reason)","usage":{"inputTokens":8586,"outputTokens":135,"totalTokens":8721}},"id":\#(id)}"#
     }
 
     static func error(_ id: Int, _ code: Int, _ message: String) -> String {

@@ -9,6 +9,22 @@ struct FakeClaude {
     let file: URL
 
     init(in folder: URL, reply: String) throws {
+        let log = folder.appending(path: "claude").path
+        try self.init(in: folder, script: "cat > '\(log).stdin'\necho start >> '\(log).turns'\n" + reply)
+    }
+
+    /// 开着说的（助手第 02 张）：读到第 n 句回 turns 里的第 n 组，读不到了就退出。每起一回在「名字.turns」里记一行 start
+    init(in folder: URL, talking turns: [[String]]) throws {
+        try self.init(in: folder, script: Self.talking(turns, log: folder.appending(path: "claude").path))
+    }
+
+    static func talking(_ turns: [[String]], log: String) -> String {
+        "echo start >> '\(log).turns'\n" + turns.map { lines in
+            "IFS= read -r line || exit 0\nprintf '%s\\n' \"$line\" >> '\(log).stdin'\ncat <<'JSON'\n\(lines.joined(separator: "\n"))\nJSON\n"
+        }.joined() + "cat > /dev/null"
+    }
+
+    init(in folder: URL, script rest: String) throws {
         file = folder.appending(path: "claude")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let log = file.path
@@ -19,9 +35,7 @@ struct FakeClaude {
         pwd -P > '\(log).pwd'
         { stat -c %a . 2>/dev/null || stat -f %Lp .; } > '\(log).mode'
         prev=; for a in "$@"; do [ "$prev" = --append-system-prompt-file ] && cat "$a" > '\(log).system'; prev=$a; done
-        cat > '\(log).stdin'
-        echo start >> '\(log).turns'
-        \(reply)
+        \(rest)
         """
         try Data(script.utf8).write(to: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)

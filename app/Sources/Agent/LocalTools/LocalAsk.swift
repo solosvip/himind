@@ -8,6 +8,7 @@ import Shared
 // 环境变量只给白名单（主目录、用户名、语言、系统目录的程序搜索路径、临时目录），密钥、代理这些一律不给；要问的话经标准输入给。
 // 同一个工具同时只跑一件事，后来的排队。起步 20 分钟没出字、出字以后 5 分钟没新字就停：先请它停，2 秒后整棵强停；叫它的那件事取消了也停。
 // 各家怎么问是一问一答（LocalExchange）：Claude Code 走 -p 那条（ClaudePrint.Exchange），Antigravity 走 ACP、外面套沙箱（AgyAcp.Exchange，第 06 张）。
+// 助手和它开着说（talk，LocalTalk）：程序一直跑着、一句句交，不排上面那个队——知识库整理一跑几分钟，用户在等它回话。
 // 检查、检查版不给真的程序（AgentService 只在装好的 himind 里接上）。
 actor LocalAsk {
     /// 上次找到的那一个（没找到是 nil）；读不了资料库就抛出来
@@ -25,6 +26,8 @@ actor LocalAsk {
 
     /// himind 自己的系统提示，接在工具自带的后面，再接功能自己的要求
     static let preamble = "你在 himind（一个整理收藏的应用）里处理文字。只照下面的要求直接给出结果，不提问，不加解释。"
+    /// 助手和它开着说的那一段：它能反问，也不是处理一段文字
+    static let talkPreamble = "你是 himind（一个整理收藏的应用）里的助手，用户正在和你说话。照下面的规矩回答，不提这些规矩本身。"
     /// 开着上网的那一问多说两句：中间说的话收不到，只有最后一回说的算数
     static let webPreamble = "可以用搜索和看网页两样工具。先把要查的都查完，再把整份结果一次写全：查的中间写的不会有人看到。"
 
@@ -33,17 +36,20 @@ actor LocalAsk {
     private let run: Run
     private let home: URL
     private let limits: Limits
+    private let talkLimits: LocalTalk.Limits
     private(set) var turns: [String: Turns] = [:]
     /// 核对过的程序：路径 → (设备号、文件号、大小、改动时间、属性改动时间, 是不是官方原版)。属性改动时间改不回去，原地改了再把改动时间拨回去也认得出
     private var verified: [String: (stamp: [Int], ok: Bool)] = [:]
 
     init(stored: @escaping Stored, verify: @escaping Verify = CodeSignature.satisfies, home: URL, limits: Limits = Limits(),
+         talkLimits: LocalTalk.Limits = .init(),
          run: @escaping Run = { await ProgramRun.run($0, $1, environment: $2, in: $3, patience: $4, feed: $5, lines: $6) }) {
         self.stored = stored
         self.verify = verify
         self.run = run
         self.home = home
         self.limits = limits
+        self.talkLimits = talkLimits
     }
 
     /// 给统一的问 AI 入口：名单上的编号（claude、agy）回问法，找没找到都回（分配不丢，问的时候说清）；别的回 nil。
@@ -52,7 +58,8 @@ actor LocalAsk {
         { [self] id, choice in
             guard let spec = LocalToolCatalog.all.first(where: { $0.id == id }) else { return nil }
             return LocalToolAsker(name: spec.name, send: { messages, web in await self.ask(spec, choice, messages, web: web) },
-                                  listen: { messages, heard in await self.ask(spec, choice, messages, web: false, heard: heard) })
+                                  listen: { messages, heard in await self.ask(spec, choice, messages, web: false, heard: heard) },
+                                  open: { rules in await self.talk(spec, choice, rules) })
         }
     }
 
@@ -72,6 +79,13 @@ actor LocalAsk {
     /// 用户可能已经登录、升级了，跑不成时照它说的报
     private func prepared(_ spec: LocalToolSpec, _ choice: AIChoice, _ messages: [AIClient.Message], _ web: Bool,
                           _ heard: @escaping AIClient.Heard) async -> Result<AIClient.Reply, AIClient.Failure> {
+        switch await found(spec) {
+        case .failure(let failure): return .failure(failure)
+        case .success(let file): return await once(spec, file, choice, messages, web && spec.route == .print, heard)
+        }
+    }
+
+    private func found(_ spec: LocalToolSpec) async -> Result<URL, AIClient.Failure> {
         let tool: AIModelAPI.LocalTool?
         do { tool = try await stored(spec.id) } catch { return .failure(.init(message: "无法读取本机 AI 工具的记录：\(error)")) }
         guard let tool, FileManager.default.isExecutableFile(atPath: tool.path) else {
@@ -79,8 +93,47 @@ actor LocalAsk {
         }
         let file = URL(filePath: tool.path)
         guard official(file, spec) else { return .failure(.init(message: "此 \(spec.name) 不是官方版本，himind 不会使用")) }
-        if Task.isCancelled { return .failure(.init(message: "已取消")) }
-        return await once(spec, file, choice, messages, web && spec.route == .print, heard)
+        return Task.isCancelled ? .failure(.init(message: "已取消")) : .success(file)
+    }
+
+    /// 开一段接着说的（助手第 02 张）：程序起来就回，规矩这时候给；说的每一句在 LocalTalk 里交
+    private func talk(_ spec: LocalToolSpec, _ choice: AIChoice, _ rules: String) async -> Result<any AITalk, AIClient.Failure> {
+        let file: URL
+        switch await found(spec) {
+        case .failure(let failure): return .failure(failure)
+        case .success(let found): file = found
+        }
+        let folder = Scratch.path("和本机AI说话"), rules = Self.talkPreamble + "\n\n" + rules, wire: any LocalTalkWire
+        do {
+            try Self.make(folder)
+            wire = switch spec.route {
+            case .print: try ClaudePrint.Wire(rules: rules, model: choice.model, effort: choice.effort, folder: folder, maxText: limits.maxText)
+            case .acp: AgyAcp.Wire(spec, rules: rules, model: choice.model, work: folder, maxText: limits.maxText)
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            return .failure(.init(message: "无法创建临时文件夹：\(error.localizedDescription)"))
+        }
+        let (program, arguments, environment) = launch(spec, file, wire.arguments, wire.environment, folder)
+        // 多久算卡住由 LocalTalk 一句句看：这里不限
+        let run = self.run, patience = ProgramRun.Patience(first: .seconds(365 * 24 * 3600), grace: limits.patience.grace)
+        let talk = LocalTalk(spec.name, wire, limits: talkLimits)
+        talk.start({ await run(program, arguments, environment, folder, patience, wire.feed, $0) }, done: { try? FileManager.default.removeItem(at: folder) })
+        return .success(talk)
+    }
+
+    /// 只有自己能进的文件夹
+    private static func make(_ folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder.appending(path: "tmp"), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+    }
+
+    /// 真跑的是哪个程序、带什么。套沙箱的和找的时候核对一样（LocalToolCheck）：sandbox-exec 照规则跑它，这一回的文件夹是它唯一读得到的工作目录
+    private func launch(_ spec: LocalToolSpec, _ file: URL, _ arguments: [String], _ more: [String: String],
+                        _ folder: URL) -> (program: URL, arguments: [String], environment: [String: String]) {
+        let environment = LocalToolCheck.environment(home: home, temporary: folder.appending(path: "tmp")).merging(more) { $1 }
+        guard spec.sandboxed else { return (file, arguments, environment) }
+        return (LocalToolSandbox.launcher, LocalToolSandbox.arguments(file, arguments, home: home, work: folder), environment)
     }
 
     private func official(_ file: URL, _ spec: LocalToolSpec) -> Bool {
@@ -104,9 +157,7 @@ actor LocalAsk {
         let question = messages.filter { $0.role != "system" }.map(\.content).joined(separator: "\n\n")
         let exchange: any LocalExchange
         do {
-            try FileManager.default.createDirectory(at: folder.appending(path: "tmp"), withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+            try Self.make(folder)
             switch spec.route {
             case .print:
                 exchange = try ClaudePrint.Exchange(system: system, question: question, model: choice.model, effort: choice.effort, web: web,
@@ -118,10 +169,7 @@ actor LocalAsk {
         } catch {
             return .failure(.init(message: "无法创建临时文件夹：\(error.localizedDescription)"))
         }
-        // 套沙箱的和找的时候核对一样（LocalToolCheck）：sandbox-exec 照规则跑它，这一回的文件夹是它唯一读得到的工作目录
-        let (program, arguments) = spec.sandboxed
-            ? (LocalToolSandbox.launcher, LocalToolSandbox.arguments(file, exchange.arguments, home: home, work: folder)) : (file, exchange.arguments)
-        let environment = LocalToolCheck.environment(home: home, temporary: folder.appending(path: "tmp")).merging(exchange.environment) { $1 }
+        let (program, arguments, environment) = launch(spec, file, exchange.arguments, exchange.environment, folder)
         let output = await run(program, arguments, environment, folder, limits.patience, exchange.feed, exchange.hear)
         switch output.stopped {
         case .timeout:
@@ -136,7 +184,7 @@ actor LocalAsk {
     }
 
     /// 「20 分钟」「5 分钟」；检查里用的几秒写「3 秒」
-    private static func span(_ duration: Duration) -> String {
+    static func span(_ duration: Duration) -> String {
         let seconds = Int(duration.components.seconds)
         return seconds >= 60 && seconds % 60 == 0 ? "\(seconds / 60) 分钟" : "\(max(seconds, 1)) 秒"
     }
@@ -148,6 +196,8 @@ struct LocalToolAsker: AIAsker {
     let send: @Sendable ([AIClient.Message], _ web: Bool) async -> Result<AIClient.Reply, AIClient.Failure>
     /// 边写边听的那一种问法；没有的照平常问，写完了听一回
     var listen: (@Sendable ([AIClient.Message], @escaping AIClient.Heard) async -> Result<AIClient.Reply, AIClient.Failure>)?
+    /// 开一段接着说的；没有的回 nil
+    var open: (@Sendable (_ rules: String) async -> Result<any AITalk, AIClient.Failure>)?
 
     func ask(_ messages: [AIClient.Message], heard: @escaping AIClient.Heard) async -> Result<String, AIClient.Failure> {
         if let listen { return await listen(messages, heard).map(\.text) }
@@ -159,4 +209,6 @@ struct LocalToolAsker: AIAsker {
     func ask(_ messages: [AIClient.Message]) async -> Result<String, AIClient.Failure> { await send(messages, false).map(\.text) }
 
     func askLong(_ messages: [AIClient.Message], web: Bool) async -> Result<AIClient.Reply, AIClient.Failure> { await send(messages, web) }
+
+    func talk(_ rules: String) async -> Result<any AITalk, AIClient.Failure>? { await open?(rules) }
 }
