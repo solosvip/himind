@@ -12,7 +12,7 @@ import WebKit
         let web = WKWebView(frame: .zero)
         let request = SchemeTask()
         scheme.webView(web, start: request)
-        for _ in Patience() { guard ListImageProtocol.peak(port: 18097) == 0 else { break }; await Task.yield() }
+        for _ in Patience() { guard ListImageProtocol.peak(port: 18097) == 0 else { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(ListImageProtocol.peak(port: 18097) == 1)
         scheme.webView(web, stop: request)
         try await Task.sleep(for: .milliseconds(150))

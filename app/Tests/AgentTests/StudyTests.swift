@@ -65,9 +65,13 @@ import Testing
 
     /// 存一条，等它读完
     static func keep(_ run: Run, _ id: String, _ says: [String], by: (handle: String, name: String) = Walk.lin) async throws {
+        try await save(run, id, says, by: by)
+        await settle(run)
+    }
+
+    static func save(_ run: Run, _ id: String, _ says: [String], by: (handle: String, name: String) = Walk.lin) async throws {
         let tweet = FakeTweets.tweet(id, handle: by.handle, name: by.name, text: says.joined(separator: "。") + "。")
         _ = try await run.library.collect(try FakeTweets.capture(FakeTweets.collect(root: id, [tweet])))
-        await settle(run)
     }
 
     static func settle(_ run: Run) async {
@@ -284,10 +288,11 @@ import Testing
         // 建库时自己归：先不给沉淀选模型，不然它也抢着归一遍
         let ids = try await KnowledgeFindFixtures.build(run.library, [KnowledgeFindFixtures.subjects[14]])
         run.clock.advance(seconds: 5)
+        // 先存、再开、最后选模型：它一能动手，就有这一条等着读。中间空出一下，它会抢先去写那一页、换那一页的排法
+        try await Self.save(run, "101", [moved.says])
         try await Self.turn(run, true)
-        // 开了自动读再选模型：先选的话，开之前那一下它会照老办法去写那一页
         try await Self.use(run, "knowledgeSettle", "fake0")
-        try await Self.keep(run, "101", [moved.says])
+        await Self.settle(run)
         #expect(run.model.asked == "读看跟" && run.model.asked(.read).first?.contains(moved.old) == false, "\(run.model.asked)")
         #expect(try await run.library.knowledgeTopic(ids[0]).claims.contains { $0.text == moved.old } == false, "划掉了，页上不列")
         #expect(try run.agent.rows("SELECT state, because FROM kb_claims WHERE text = '\(moved.old)'") == [[.text("ended"), .text("新的这份说了")]])

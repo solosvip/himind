@@ -50,7 +50,7 @@ import Testing
 
         // 半天不收的：过了 idle 再去收，只剩系统早先替它存着的那一点。电脑挤的时候请求没赶在 0.5 秒里收全，一个字都不回，那一回不算，再来
         var cut = false
-        for _ in Patience() {
+        for _ in Patience() {  // 空等例外：每一圈都连一回，中间停一秒半才收
             let got = try await Self.take(port: strict.port, size: size, firstWait: .milliseconds(1500))
             if got > 0, got < size {
                 cut = true

@@ -241,7 +241,7 @@ import Testing
         let item = try await Self.save(agent, [tweet]), feed = agent.agent.library.changes
         var heard = await feed.next(after: 0, instance: nil, hold: .zero)
         #expect(try await Self.ask(agent, item).status == 200)
-        for _ in Patience() {
+        for _ in Patience() {  // 空等例外：每一圈最多等后台 5 秒
             heard = await feed.next(after: heard.seq, instance: heard.instance, hold: .seconds(5))
             guard heard.prompts?.isEmpty ?? true else { break }
         }
