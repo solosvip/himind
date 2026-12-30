@@ -152,10 +152,10 @@ extension Library {
         changes.record(moved, content: false)
     }
 
-    /// 到时候了的下一个；关着、没选模型、停住了是 nil。补翻以前的不看开关
-    func nextTranslation() throws -> TranslateJobs.Job? {
+    /// 到时候了的下一个；关着、没选模型、停住了是 nil。补翻以前的不看开关。skipped 是先跳过的那几行
+    func nextTranslation(besides skipped: [Int64]) throws -> TranslateJobs.Job? {
         guard try hasTranslateModel(), try translatingStopped() == nil else { return nil }
-        return try database.translateJobs.next(at: now())
+        return try database.translateJobs.next(at: now(), besides: skipped)
     }
 
     /// 这一条还排着
