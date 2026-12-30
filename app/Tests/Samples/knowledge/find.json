@@ -1,5 +1,5 @@
 {
-  "_说明": "在知识库里找：GET /v1/knowledge/find?q=&wait=。三串各自最像的在最前。early 是向量模型还没起来时先回的按字那一份：带 thinking，带 wait=1 再问一次。near 是最像的也说不准是不是。内容全是编的",
+  "_说明": "在知识库里找：GET /v1/knowledge/find?q=&wait=。三串各自最像的在最前。early 是向量模型还没起来时先回的按字那一份：带 thinking，带 wait=1 再问一次。near 是最像的也说不准是不是。claims 里带 struck 的是不算数了的，now 是现在看哪一句。内容全是编的",
   "found": {
     "topics": [
       {
@@ -36,6 +36,39 @@
         "topic": {
           "id": "n0000000301",
           "name": "手冲发酸怎么调"
+        }
+      },
+      {
+        "id": "sr6w3ka0101",
+        "text": "浅烘的豆子手冲，水温 92 度就够",
+        "mark": "single",
+        "topic": {
+          "id": "n0000000301",
+          "name": "手冲发酸怎么调"
+        },
+        "struck": {
+          "state": "changed",
+          "until": "2026-11-05",
+          "why": "92 度有几回还是酸",
+          "now": {
+            "id": "sr6w3ka0001",
+            "text": "浅烘的豆子手冲，水温先烧到 94 度，92 度偶尔还是酸",
+            "mark": "single"
+          },
+          "over": "x/1789012345678901234"
+        }
+      },
+      {
+        "id": "sr6w3ka0103",
+        "text": "冲手冲非得有电子秤",
+        "mark": "single",
+        "topic": {
+          "id": "n0000000301",
+          "name": "手冲发酸怎么调"
+        },
+        "struck": {
+          "state": "ended",
+          "why": "一条新的说量杯也行"
         }
       }
     ],

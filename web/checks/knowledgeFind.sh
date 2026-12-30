@@ -217,6 +217,22 @@ ask 手冲发酸
 expect "最像的也说不准是不是：照列，顶上说一声（防：树上没有的事也列一排，以为整理过）" "$note === '没有完全符合的结果，以下内容比较接近' && $groups.length === 6"
 check "这一句在第一行上面，不压着它" "document.querySelector('.kb-fd-note').getBoundingClientRect().bottom <= ${rows}[0].getBoundingClientRect().top + 0.5"
 
+open_tree '&kbfind=struck&kbpage=rows'
+ask 水温
+expect "找到一句不算数了的：划掉、不带标记，排在还算数的后面，下面写着现在是哪一句（防：把旧的当成现在的看）" "(() => {
+  const topic = [...document.querySelectorAll('.kb-fd-topic')].find((one) => one.querySelector('h2').textContent === '水温多少合适');
+  const says = [...(topic?.querySelectorAll('li') ?? [])];
+  const old = says.at(-1)?.querySelector('.kb-fd-old');
+  return says.length === 3 && says.filter((one) => one.querySelector('s')).length === 1 && !old?.querySelector('.tp-mark')
+    && old?.querySelector('s').textContent === '浅烘的豆子手冲，水温 92 度就够'
+    && old.querySelector('small').textContent.startsWith('现在：浅烘的豆子手冲，水温先烧到 94 度'); })()"
+expect "（线长完了）" "$played"
+ab screenshot "$shots/知识库-找-不算数了的.png" >/dev/null 2>&1
+ab eval "document.querySelector('.kb-fd-old').closest('button').click()" >/dev/null
+expect "点它：到那一页，点中换成了的那一句（防：点了落在开头，不知道去哪找）" \
+  "document.querySelector('.tp-art h1')?.textContent === '水温多少合适'
+    && !!document.querySelector('.tp-art :is([data-on], [aria-pressed=true])[data-claim=sr6w3ka0001]')"
+
 open_tree '&kbfind=failed'
 ask 手冲发酸
 expect "没要到：说为什么，给「重试」（防：写成「没有找到」，以为真没有）" \
@@ -413,7 +429,7 @@ point() {
   ab mouse move ${=at//\"/} >/dev/null
 }
 away() { ab mouse move 600 20 >/dev/null; }
-check "平时几根线一样实" "$whole"
+expect "平时几根线一样实" "$whole"
 point 1
 expect "鼠标停在第二组上：它的点还是实的，别的退淡（防：并成一股以后看不出这个主题是哪片叶子）" "$(only 1 "$dots")"
 expect "树上也一样：别处那几片叶子退淡，它那片照旧（防：线淡了、叶子还全亮着）" "$(only 1 "$leaves")"

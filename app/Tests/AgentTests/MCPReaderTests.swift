@@ -124,7 +124,7 @@ import Testing
             .init(op: .facet, topic: spot.topic, name: "常见误解", ref: "$1"), .init(op: .write, facet: "$1", text: "- **加盐能去酸**[^\(spot.warm)]：其实只会咸"),
             .init(op: .gap, topic: spot.topic, text: "浅烘的豆子要不要再高几度", why: "几条都没讲"),
         ], after: 1)
-        let topic = try await library.knowledgeTopic(spot.topic), text = ReaderPages.topic(topic, timeZone: .gmt)
+        let topic = try await library.knowledgeTopic(spot.topic), text = ReaderPages.topic(topic, timeZone: .gmt).text
         let heads = text.split(separator: "\n").filter { $0.hasPrefix("## ") }.map { String($0.dropFirst(3)) }
         let written = topic.facets.map(\.name).filter { name in !["结论", "常见误解"].contains(name) && heads.contains(name) }
         #expect(Array(heads.prefix(3 + written.count)) == ["结论", "常见误解", "还缺的"] + written && written.contains("味道") && written.last == "有争议", "\(heads)")

@@ -84,6 +84,8 @@ actor KnowledgeFinder {
             Self.merged(words[kind] ?? Words(), meaning?[kind] ?? [], limit: Self.limit(kind))
         }
         var found = try await library.knowledgeHits(topics: order(.topic), claims: order(.claim), entries: order(.entry))
+        // 一边打字一边列的几行只有一句话的地方，写不下它为什么不算数了
+        if plain { found.claims.removeAll { $0.struck != nil } }
         found.thinking = thinking ? true : nil
         found.wordsOnly = meaning == nil && !thinking ? true : nil
         found.near = likeness == .near && !written ? true : nil

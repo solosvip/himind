@@ -1,7 +1,7 @@
 // 在知识库里找（后台那边是 KnowledgeFindMessages.swift，样例 app/Tests/Samples/knowledge/find.json）：主题、树上的说法、条目三串，各自最像的在最前。
 import { directionRef } from './entry';
 import { mark, ref } from './parts';
-import { flag, list, maybe, record, text, withDefault, type Read } from './reader';
+import { flag, list, maybe, oneOf, record, text, withDefault, type Read } from './reader';
 
 const topic = record({
   id: text,
@@ -13,8 +13,17 @@ const topic = record({
 });
 export type FoundTopic = Read<typeof topic>;
 
+/** 不算数了的一句：不再是这样、换成了新的、当时就说错了；now 是现在看哪一句 */
+const struck = record({
+  state: oneOf('ended', 'changed', 'wrong'),
+  until: maybe(text),
+  why: text,
+  now: maybe(record({ id: text, text, mark })),
+  over: maybe(text),
+});
+
 /** 树上一句说法；它的主题不一定也在主题那一串里 */
-const claim = record({ id: text, text, mark, topic: ref });
+const claim = record({ id: text, text, mark, topic: ref, struck: maybe(struck) });
 export type FoundClaim = Read<typeof claim>;
 
 const entry = record({ id: text, title: text, summary: text, direction: directionRef, topics: list(ref) });

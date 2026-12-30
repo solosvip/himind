@@ -48,7 +48,7 @@ export function ReadersGroup({ shell, online }: { shell: WindowShell; online: bo
       {reading?.on && (
         <Row
           label="允许其他 AI 存入"
-          desc={reading.saving ? '可以存入网址和文档，也可以拆进知识库；新开对话后生效' : '关闭时，其他 AI 只能查阅，不能存入内容'}
+          desc={reading.saving ? '可以存入网址和文档、拆进知识库、向主题页补充说法；新开对话后生效' : '关闭时，其他 AI 只能查阅，不能存入内容'}
           data-row="存入"
         >
           <Switch checked={reading.saving} label="允许其他 AI 存入" disabled={off} onChange={(saving) => void change({ saving })} />

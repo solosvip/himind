@@ -97,6 +97,8 @@ describe('知识库的消息：后台给的样例都读得懂', () => {
     const read = found(findSample.found)!;
     expect(read.topics.map((one) => [one.name, one.line])).toEqual([['手冲发酸怎么调', '先磨细，再提水温，一次只动一样'], ['闷蒸要不要做', null]]);
     expect(read.claims[0]).toMatchObject({ mark: 'confirmed', topic: { name: '手冲发酸怎么调' } });
+    expect(read.claims.map(({ struck }) => [struck?.state, struck?.now?.id]))
+      .toEqual([[undefined, undefined], ['changed', 'sr6w3ka0001'], ['ended', undefined]]);
     expect(read.entries[0]!.direction.name).toBe('知识点');
     expect(read).toMatchObject({ thinking: false, wordsOnly: false, near: false, paused: null });
     expect(found(findSample.early)).toMatchObject({ thinking: true, paused: '转写', topics: [] });

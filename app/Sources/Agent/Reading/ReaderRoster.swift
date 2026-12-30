@@ -12,7 +12,7 @@ enum ReaderRoster {
         var count: Int
     }
 
-    static let head = "用户的库里有下面这些，一行一块。问到其中任何一样，先 search 再答，不凭自己知道的答："
+    static let head = "用户的库里有下面这些，一行一块。问到其中任何一样，先用 read 写它的名字打开那一页再答，不凭自己知道的答："
 
     /// Claude Code 一份说明最多收这么多个字符（按 UTF-16 数），多的截掉；留一点余量
     static let most = 4096 - 60

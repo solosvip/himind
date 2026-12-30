@@ -59,11 +59,12 @@ import Testing
         #expect(moments.first { $0.text == "改用 92 度" }?.claims == [now.id] && moments.first { $0.olds == [warm.id] }?.who == ["阿木"], "点了去现在那一句：\(moments)")
         #expect(run.model.asked(.top).isEmpty, "不够八条，不写「结论」：\(run.model.asked)")
 
-        let text = ReaderPages.topic(page, timeZone: .gmt), parts = text.components(separatedBy: "\n## 以前的说法，现在不算数了\n")
+        let text = ReaderPages.topic(page, timeZone: .gmt).text, parts = text.components(separatedBy: "\n## 以前的说法，现在不算数了\n")
         #expect(text.contains("## 水温\n\n- 〔单一来源，说法 1〕\(S.hotter.text)（2026-11-09 起）\n"), "给它的是整句：\(text)")
         let gone = "- 〔已改变〕\(S.warm.says)（到 2026-11-09 为止；新的这份说了；现在看说法 1）　小林 · 编号 x/101"
         #expect(parts.count == 2 && !parts[0].contains("- 〔已") && parts[1].contains(gone), "\(text)")
-        #expect(!parts[0].contains(S.warm.says), "原来那句的原话不当成现在这句的凭据：\(parts[0])")
+        let proof = try #require(text.components(separatedBy: "## 每句说法凭什么").last?.components(separatedBy: "\n## ").first)
+        #expect(proof.contains(S.hotter.says) && !proof.contains(S.warm.says), "原来那句的原话不当成现在这句的凭据：\(proof)")
         #expect(parts.last?.contains("- 〔已过时〕\(S.paper.says)（到 2026-11-09 为止；新的这份说了") == true, "\(text)")
     }
 
@@ -230,7 +231,7 @@ import Testing
         let id = try #require(try await run.library.extractItem("x/102")), topic = try await Self.page(run).id
         func seen() async throws -> String {
             let page = try await run.library.knowledgeTopic(topic), gate = try await run.library.withKnowledge { try $0.readerGate() }
-            return ReaderPages.topic(try gate.topic(page), timeZone: .gmt)
+            return ReaderPages.topic(try gate.topic(page), timeZone: .gmt).text
         }
         #expect(try await seen().contains(S.hotter.text))
         _ = try await run.library.mark(.init(ids: [id], withheld: true))
