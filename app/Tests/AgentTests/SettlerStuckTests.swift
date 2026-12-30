@@ -109,7 +109,8 @@ import Testing
         let run = try await Walk.start(model)
         defer { run.stop() }
         let ids = try await Walk.begin(run, [("101", Walk.lin, [Walk.warm])])
-        try await ExtractTests.until("正在归") { model.asked == "拆归" }
+        // 拆好的一存进去归类就醒了，这件活过一会儿才记成拆完：归那一问可能先到，等状态翻过来
+        try await ExtractTests.until("正在归") { model.asked == "拆归" ? try await Walk.job(run, "101").state == .settling : false }
         let now = try await Walk.job(run, "101")
         #expect(now.state == .settling && now.waits == nil && now.why == nil, "\(now)")
         try await Walk.press(run, KnowledgeAPI.extractCancel, ids[0])
