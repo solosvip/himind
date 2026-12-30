@@ -7,7 +7,7 @@ import { doesText, justAsks, waysOf, type WaysInput } from './ways';
 
 const found = (over: Partial<Found> = {}): Found => ({ items: [], total: 0, topics: [], claims: [], entries: [], prompts: [], failed: false, ...over });
 const some = found({ items: [{ id: 1 } as Item], total: 1 }), inX = { ...BLANK, source: 'x' };
-const words: WaysInput = { query: BLANK, q: '水温', picking: false, on: null, found: some, semantic: false, talking: false };
+const words: WaysInput = { query: BLANK, q: '水温', picking: false, on: null, found: some, semantic: false, talking: false, noted: false };
 const ways = (over: Partial<WaysInput>) => { const { enter, other } = waysOf({ ...words, ...over }); return [enter, other]; };
 
 describe('回车做什么、⌘↩ 做什么', () => {
@@ -33,6 +33,10 @@ describe('回车做什么、⌘↩ 做什么', () => {
     expect(ways({ talking: true })).toEqual(['ask', 'list']);
     expect(ways({ talking: true, q: '' })).toEqual(['none', null]);
     expect(ways({ q: '' })).toEqual(['none', null]);
+  });
+
+  test('带着写好的标注：不用写字就能交给助手，写了的也不拿去搜（防：标注了三处，回车却去搜了那几个字）', () => {
+    expect([ways({ noted: true, talking: true, q: '' }), ways({ noted: true, talking: true })]).toEqual([['ask', null], ['ask', null]]);
   });
 
   test('停在一行上打开它，挑条件时是选中', () => {

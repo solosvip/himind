@@ -9,11 +9,13 @@ vi.mock('../../parts', async (load) => ({
 const { createEditFeed } = await import('./editFeed');
 const { shelvesOf } = await import('./shelves');
 const { stepIn } = await import('./stepIn');
+const { draftsIn, keepNote, notes, typeNote, writeNote } = await import('./notes');
 
 const cook: EditPlace = { id: 1, name: '做菜', up: null }, photo: EditPlace = { id: 2, name: '影像', up: null };
 const shelf = (id: number, name: string, parent: number | null = null) => ({ id, name, parent, icon: null, source: null }) as unknown as Category;
-const row = (id: number, item: number, change: Partial<EditRow> = {}): EditRow =>
-  ({ id, kind: 'filed', state: 'done', item, place: null, from: [], to: [cook], options: [], on: false, text: null, mine: false, why: null, ...change });
+const row = (id: number, item: number, change: Partial<EditRow> = {}): EditRow => ({
+  id, kind: 'filed', state: 'done', item, place: null, from: [], to: [cook], options: [], on: false, text: null, mine: false, why: null, note: null, ...change,
+});
 const batch = (rows: EditRow[], change: Partial<EditBatch> = {}): EditBatch => ({
   id: 3, kind: 'sort', title: '整理尚未归类的', state: 'done', problem: null, beganAt: new Date(0), total: 9, seen: 9, unsorted: 9, counts: new Map(), rows, ...change,
 });
@@ -89,6 +91,25 @@ test('撤一处、整批撤、再改一次；后来又改过的不动，说一�
   store.offline = true;
   await feed.redo();
   expect(toasts.at(-1)).toBe('未能再改一次：无法连接后台');
+});
+
+test('照标注改好的几处：标注拿掉，记下是哪几处叫页面亮一下；字对不上的、没改到的还留着等再说', async () => {
+  const { store, feed, push, settle } = desk(batch([row(1, 11), row(2, 12), row(3, 13)]));
+  feed.start();
+  await settle();
+  for (const [id, text] of [[1, '放影像'], [2, '拿出来'], [3, '看不懂的话']] as const) {
+    writeNote({ batch: 3, row: id, title: `第 ${id} 条`, was: null });
+    typeNote(text);
+  }
+  keepNote();
+  const redone = [row(1, 11, { to: [photo], note: '放影像' }), row(2, 12, { state: 'undone', note: '早先写的' }), row(3, 13)];
+  store.now = batch(redone);
+  await push({ type: 'assistant' } as ShellEvent);
+  expect(draftsIn(3).map((one) => one.row), '防：没照着改的那几句跟着没了').toEqual([2, 3]);
+  expect(feed.met.get()).toEqual([1]);
+  feed.stop();
+  expect([feed.met.get(), notes.get().writing]).toEqual([[], null]);
+  notes.set({ drafts: [], writing: null });
 });
 
 test('换着看下一条：归过类的照这一格里露着的先后，点名改的照整张单子；到头了没有', async () => {

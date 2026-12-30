@@ -15,7 +15,7 @@ extension Assistant {
     private typealias Wanted = [String: [(item: SortScript.Item, why: String?)]]
 
     func sort(_ one: AssistantOrder.Sorting, for line: AssistantRecords.Line, _ asker: any AIAsker, _ draft: Draft) async -> Sorted {
-        let work: Library.SortWork, batch: Int64, by = Library.EditBy(line: line.id, model: asker.name)
+        let work: Library.SortWork, batch: Int64, by = Library.EditBy(line, asker.name)
         do {
             work = try await library.sortWork(one)
             guard work.total > 0 else { return .unfit("照这个条件，没有要整理的收藏") }

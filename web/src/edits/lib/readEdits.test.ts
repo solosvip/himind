@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import type { EditBatch, EditPlace, EditRow } from '../../bridge';
-import { changesOf, chartOf, countsOf, didText, leadText, shownIn, sortedOf, tabsOf } from './readEdits';
+import { changesOf, chartOf, countsOf, didText, leadText, shownIn, sortedOf, spotOf, tabsOf } from './readEdits';
 
 let next = 1;
 const place = (id: number | null, name: string, up: string | null = null): EditPlace => ({ id, name, up });
-const row = (item: number | null, change: Partial<EditRow> = {}): EditRow =>
-  ({ id: next++, kind: 'filed', state: 'done', item, place: null, from: [], to: [], options: [], on: false, text: null, mine: false, why: null, ...change });
+const row = (item: number | null, change: Partial<EditRow> = {}): EditRow => ({
+  ...{ id: next++, kind: 'filed', state: 'done', item, place: null, from: [], to: [], options: [] },
+  ...{ on: false, text: null, mine: false, why: null, note: null, ...change },
+});
 const [cook, photo, camp] = [place(1, '做菜'), place(2, '影像'), place(9, '露营')];
 const made = (change: Partial<EditRow> = {}) => row(null, { kind: 'made', place: camp, ...change });
 const batch = (rows: EditRow[], change: Partial<EditBatch> = {}): EditBatch => ({
@@ -34,6 +36,23 @@ describe('归过一遍类的，分四格', () => {
     const undone = [made({ place: gone, state: 'undone' }), row(14, { to: [gone], state: 'undone' }), row(17, { to: [cook], options: [cook] })];
     const sorted = sortedOf(batch(undone), order);
     expect([sorted.fit.length, sorted.made[0]?.rows.length, sorted.ask.length]).toEqual([0, 1, 1]);
+  });
+
+  test('照标注给新建的那一类改了名：先放的几条、改名以后放进去的，还是同一类，右边也是一行（防：改个名，裂成两类）', () => {
+    const later = place(9, '出门露营'), renamed = [made(), row(14, { to: [camp] }), row(15, { to: [later] })];
+    const { fit, made: own } = sortedOf(batch(renamed), order);
+    expect([fit.length, own.map((one) => one.rows.length)]).toEqual([0, [2]]);
+    expect(chartOf(batch(renamed), order).bars.map((one) => one.now)).toEqual([2]);
+  });
+
+  test('照标注改好的一处现在在哪一格，在不在收着的那几条里（防：换到别的格子去了，用户以为没改）', () => {
+    const [shelf, wrong] = [made(), row(31, { from: [cook], to: [photo] })], many = [21, 22, 23, 24].map((id) => row(id, { to: [cook] }));
+    const sorted = sortedOf(batch([...many, shelf, row(30, { to: [camp] }), wrong]), order), shut = sorted.fit[0]!.key, none = new Set<string>();
+    expect([many[0]!, many[3]!, shelf, wrong].map((one) => spotOf(sorted, one.id, none))).toEqual([
+      { tab: 'fit', shut: null }, { tab: 'fit', shut }, { tab: 'made', shut: null }, { tab: 'wrong', shut: null },
+    ]);
+    expect(spotOf(sorted, many[3]!.id, new Set([shut]))).toEqual({ tab: 'fit', shut: null });
+    expect(spotOf(sorted, 9999, none)).toBeNull();
   });
 
   test('没查放错的不列那一格，只查了放错的就那一格', () => {

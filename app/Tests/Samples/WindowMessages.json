@@ -1609,6 +1609,13 @@
       "path": "/v1/assistant/say",
       "body": "{\"text\":\"第二条撤回来\",\"place\":{\"page\":\"整理尚未归类的\",\"edit\":8}}"
     },
+    "sayWithNotes": {
+      "type": "request",
+      "id": 1063,
+      "method": "POST",
+      "path": "/v1/assistant/say",
+      "body": "{\"text\":\"\",\"place\":{\"edit\":8},\"notes\":[{\"row\":83,\"text\":\"放进折纸\"},{\"row\":82,\"text\":\"叫船坞\"}]}"
+    },
     "requestIntros": {
       "type": "request",
       "id": 975,
@@ -3886,6 +3893,19 @@
       "unsure": 0
     }
   },
+  "assistantNoted": {
+    "id": 17,
+    "said": "",
+    "asked_at": "2026-11-10T01:10:00Z",
+    "state": "running",
+    "answer": "",
+    "notes": [
+      { "row": 83, "title": "纸船遇见纸鲸", "text": "放进折纸" },
+      { "row": 82, "title": "造船", "text": "叫船坞" }
+    ],
+    "doing": { "kind": "change" },
+    "refs": []
+  },
   "assistantEdits": {
     "batches": [
       { "id": 9, "kind": "change", "title": "标星", "state": "done", "began_at": "2026-11-10T01:09:00Z", "done": 2, "undone": 0, "unsure": 0 },
@@ -3924,7 +3944,8 @@
           "from": [{ "name": "旧名字" }],
           "to": [{ "id": 9, "name": "造船" }],
           "options": [],
-          "mine": true
+          "mine": true,
+          "note": "讲的是船"
         },
         { "id": 84, "kind": "filed", "state": "unsure", "item": 9, "from": [], "to": [], "options": [{ "id": 3, "name": "折纸", "up": "手工" }] },
         { "id": 85, "kind": "starred", "state": "done", "item": 7, "from": [], "to": [], "options": [], "on": true },

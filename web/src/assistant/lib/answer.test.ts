@@ -72,6 +72,9 @@ describe('助手答的一段话怎么排', () => {
     expect(endText(line)).toBe('标好了。');
     expect(endText({ ...line, answer: '没分类的 27 条，放好了 23 条；4 条拿不准，没有动。' })).toBe('改好了 23 处');
     expect(endText({ ...line, state: 'stopped' })).toBe('已停止，已改好 23 处');
+    const notes = [1, 2].map((row) => ({ row, title: '纸船', text: '放影像' }));
+    expect(endText({ ...line, notes, edit: { ...edit, done: 3 } }), '新建的那一类空了跟着撤，不算他标注的').toBe('照标注改好了 2 处');
+    expect(endText({ ...line, notes, answer: '没有看懂。', undo: null, edit: { ...edit, done: 0 } })).toBe('没有看懂。');
     expect(endText({ ...line, state: 'failed', problem: '余额不足。' })).toBe('余额不足，已改好 23 处');
     expect(endText({ ...line, state: 'stopped', edit: { ...edit, done: 0 } }), '一处都没改成').toBe('已停止');
     expect(batchRef(edit)).toMatchObject({ key: 'b7', kind: 'edit', id: 7, title: '整理尚未归类的' });

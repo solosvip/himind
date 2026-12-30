@@ -23,6 +23,8 @@ struct AssistantRecords {
         var state: State
         var answer: String
         var problem: String?
+        /// 指着一批改动里的几处各写的一句
+        var notes: [EditNote] = []
     }
 
     /// 问了 AI 一回
@@ -68,7 +70,8 @@ struct AssistantRecords {
     /// 收起来的，最近说过的在前
     func closed(most: Int, opener: Int) throws -> [AssistantAPI.Closed] {
         try database.rows("""
-            SELECT talk.id, substr((SELECT said FROM assistant_lines WHERE talk_id = talk.id ORDER BY id LIMIT 1), 1, ?) AS said,
+            SELECT talk.id, substr((SELECT COALESCE(NULLIF(said, ''), json_extract(notes, '$[0].text')) FROM assistant_lines
+                WHERE talk_id = talk.id ORDER BY id LIMIT 1), 1, ?) AS said,
               (SELECT asked_at FROM assistant_lines WHERE talk_id = talk.id ORDER BY id DESC LIMIT 1) AS last
             FROM assistant_talks AS talk WHERE talk.closed_at IS NOT NULL AND said IS NOT NULL ORDER BY last DESC, talk.id DESC LIMIT ?
             """, [.integer(Int64(opener)), .integer(Int64(most))]).compactMap { row in
@@ -96,19 +99,19 @@ struct AssistantRecords {
     func line(_ id: Int64) throws -> Line? { try lines("id = ?", [.integer(id)]).first }
 
     private func lines(_ which: String, _ values: [SQLite.Value]) throws -> [Line] {
-        let columns = "id, talk_id, said, asked_at, state, answer, problem, place"
+        let columns = "id, talk_id, said, asked_at, state, answer, problem, place, notes"
         return try database.rows("SELECT \(columns) FROM assistant_lines WHERE \(which)", values).compactMap { row in
             guard let id = row[0].integer, let talk = row[1].integer, let state = row[4].text.flatMap(State.init) else { return nil }
             return Line(id: id, talk: talk, said: row[2].text ?? "", place: row[7].text, askedAt: row[3].text.flatMap(CoreDatabase.date) ?? .distantPast,
-                        state: state, answer: row[5].text ?? "", problem: row[6].text)
+                        state: state, answer: row[5].text ?? "", problem: row[6].text, notes: KnowledgeStore.read([EditNote].self, row[8]) ?? [])
         }
     }
 
     /// 用户说了一句。还记着「正在答」的是上回答到一半 himind 关了的：改成停下
-    func add(_ said: String, place: String?, to talk: Int64, at time: Date) throws -> Line {
+    func add(_ said: String, place: String?, notes: [EditNote] = [], to talk: Int64, at time: Date) throws -> Line {
         try database.execute("UPDATE assistant_lines SET state = 'stopped', ended_at = ? WHERE state = 'running'", [Self.stamp(time)])
-        try database.execute("INSERT INTO assistant_lines (talk_id, said, place, asked_at, state) VALUES (?, ?, ?, ?, 'running')",
-                             [.integer(talk), .text(said), .optional(place), Self.stamp(time)])
+        try database.execute("INSERT INTO assistant_lines (talk_id, said, place, notes, asked_at, state) VALUES (?, ?, ?, ?, ?, 'running')",
+                             [.integer(talk), .text(said), .optional(place), notes.isEmpty ? .null : try KnowledgeStore.json(notes), Self.stamp(time)])
         guard let line = try lines("talk_id = ? ORDER BY id DESC LIMIT 1", [.integer(talk)]).first else {
             throw SQLite.Failure(description: "说的话没有存上")
         }

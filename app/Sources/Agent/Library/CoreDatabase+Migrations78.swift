@@ -274,5 +274,26 @@ extension CoreDatabase {
         CREATE INDEX assistant_changes_by_batch ON assistant_changes(batch_id, id);
         CREATE INDEX assistant_changes_by_item ON assistant_changes(item_id) WHERE item_id IS NOT NULL;
         """,
+        // 助手第 07 张：用户指着改过的几处各写一句，一起交回去重做（EditRecords.Redo）。改在原来那一处上，不另开一批。
+        // - assistant_lines.notes：这一句带着哪几处标注（JSON，EditNote）
+        // - assistant_redos：change_id 是改的哪一处，noted_id 是他指着的那一处（跟着新建的分类没有）；was 是改以前什么样（JSON，空的是这回新加的一处），
+        //   became 是改完以后那一处的 state；撤了、后来他自己又换过的写上 undone_at
+        """
+        ALTER TABLE assistant_lines ADD COLUMN notes TEXT;
+        CREATE TABLE assistant_redos (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          change_id INTEGER NOT NULL REFERENCES assistant_changes(id) ON DELETE CASCADE,
+          noted_id INTEGER REFERENCES assistant_changes(id) ON DELETE CASCADE,
+          line_id INTEGER REFERENCES assistant_lines(id) ON DELETE SET NULL,
+          note TEXT,
+          was TEXT,
+          became TEXT NOT NULL CHECK (became IN ('done', 'undone', 'unsure')),
+          at TEXT NOT NULL,
+          undone_at TEXT
+        );
+        CREATE INDEX assistant_redos_by_change ON assistant_redos(change_id);
+        CREATE INDEX assistant_redos_by_noted ON assistant_redos(noted_id) WHERE noted_id IS NOT NULL;
+        CREATE INDEX assistant_redos_by_line ON assistant_redos(line_id) WHERE line_id IS NOT NULL;
+        """,
     ]
 }

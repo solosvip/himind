@@ -34,6 +34,15 @@ test('改了他正看着的那一份：框收着，不展开挡着它（防：�
   expect(afterwards(line('原文里就是这样写的：两回。[[x/1]]'), { ...still, here: () => true }).show, '没改的，为什么要看得到').toBe(true);
 });
 
+test('照标注改的：人就在那一批上，都改好了框收着、哪儿都不去；有没改成的展开，看它怎么说', () => {
+  const edit = { id: 7, kind: 'sort' as const, title: '整理尚未归类的', state: 'done' as const, beganAt: new Date(0), undone: 0, unsure: 0 };
+  const notes = [1, 2].map((row) => ({ row, title: '纸船', text: '放影像' }));
+  const redone = (done: number) => line('已照标注改好。[[x/1]]', { undo: 'can', notes, edit: { ...edit, done } });
+  expect([redone(2), redone(1), line('没有看懂。', { notes })].map((one) => afterwards(one, still))).toEqual([
+    { open: null, show: false }, { open: null, show: true }, { open: null, show: true },
+  ]);
+});
+
 test('改了好几条收藏：换到那一批，框收着；只改一条、已经停在那一批、走开了的不换（防：标一颗星，整页跳走）', () => {
   const batch = { id: 7, kind: 'change' as const, title: '标星', state: 'done' as const, beganAt: new Date(0), undone: 0 };
   const edit = (done: number, unsure = 0) => ({ ...batch, done, unsure });

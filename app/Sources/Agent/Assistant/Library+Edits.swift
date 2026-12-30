@@ -63,8 +63,10 @@ extension Library {
     /// 聊天里这一句改过的都撤掉；没改过收藏、分类的回 false
     func undoEdits(by line: Int64) throws -> Bool {
         let batches = try database.edits.batches(by: line), left = try database.edits.tallies(batches.map(\.id)).filter { $0.value.done > 0 }
-        guard !batches.isEmpty else { return false }
-        var undone = left.isEmpty
+        let redos = try database.edits.redos(by: line), standing = try redos.contains(where: stands)
+        guard !batches.isEmpty || !redos.isEmpty else { return false }
+        var undone = left.isEmpty && !standing
+        if standing, try undoRedos(redos) { undone = true }
         for batch in batches.reversed() where left[batch.id] != nil {
             if try undoEdits(.init(batch: batch.id)).kept.count < left[batch.id]?.done ?? 0 { undone = true }
         }
@@ -75,10 +77,13 @@ extension Library {
     /// 聊天里这一句改过几处；有好几批的合着数，说的是最后那一批
     func edits(by line: Int64) throws -> EditAPI.Summary? {
         let batches = try database.edits.batches(by: line).map(settled), tallies = try database.edits.tallies(batches.map(\.id))
-        guard let last = batches.last(where: { tallies[$0.id] != nil || $0.state == .running }) else { return nil }
-        let all = tallies.values
-        return .init(id: last.id, kind: last.kind, title: last.title, state: last.state, beganAt: last.beganAt, done: all.reduce(0) { $0 + $1.done },
-                     undone: all.reduce(0) { $0 + $1.undone }, unsure: all.reduce(0) { $0 + $1.unsure })
+        // 照标注改的在他指着的那一批里：说的是那一批，只数这一句改的几处
+        let redos = try database.edits.redos(by: line), spots = Dictionary(grouping: redos, by: \.change)
+        let noted = try redos.first.flatMap { try batch(ofRow: $0.change) }
+        guard let last = noted ?? batches.last(where: { tallies[$0.id] != nil || $0.state == .running }) else { return nil }
+        let all = tallies.values, kept = try spots.values.filter { try $0.contains(where: stands) }.count
+        return .init(id: last.id, kind: last.kind, title: last.title, state: last.state, beganAt: last.beganAt, done: all.reduce(kept) { $0 + $1.done },
+                     undone: all.reduce(spots.count - kept) { $0 + $1.undone }, unsure: all.reduce(0) { $0 + $1.unsure })
     }
 
     private func turn(_ asked: EditAPI.Asked, _ from: EditRow.State, _ to: EditRow.State, _ one: (EditRow, inout Touched) throws -> Edit?,
@@ -110,7 +115,7 @@ extension Library {
     }
 
     /// 退回改以前的；现在已经不是改完那时候的样子了回 nil，什么都不动。回来的照着能再改一次
-    private func undoing(_ edit: Edit, _ item: Int64?, _ touched: inout Touched) throws -> Edit? {
+    func undoing(_ edit: Edit, _ item: Int64?, _ touched: inout Touched) throws -> Edit? {
         try trying(&touched) { touched in
             let shelves = database.categories
             switch edit {
@@ -158,7 +163,7 @@ extension Library {
     }
 
     /// 撤了的再改一次；现在已经不是撤完那时候的样子了回 nil
-    private func redoing(_ edit: Edit, _ item: Int64?, _ touched: inout Touched) throws -> Edit? {
+    func redoing(_ edit: Edit, _ item: Int64?, _ touched: inout Touched) throws -> Edit? {
         try trying(&touched) { touched in
             let shelves = database.categories
             switch edit {
@@ -277,6 +282,7 @@ extension Library {
                 (row.edit, row.state) = (.filed(done), .done)
             }
             try database.edits.set(row, at: now())
+            try database.edits.endRedos(of: row.id, at: now())
             return false
         }
         tell(touched)
@@ -285,7 +291,8 @@ extension Library {
 
     // MARK: - 给窗口的
 
-    private func batch(_ id: Int64) throws -> EditRecords.Batch? { try database.edits.batch(id).map(settled) }
+    func batch(_ id: Int64) throws -> EditRecords.Batch? { try database.edits.batch(id).map(settled) }
+    func batch(ofRow id: Int64) throws -> EditRecords.Batch? { try database.edits.row(id).flatMap { try batch($0.batch) } }
 
     /// 记着「正在做」、其实没人在做的，是上回做到一半 himind 关了：算停下了，照样能撤
     private func settled(_ batch: EditRecords.Batch) -> EditRecords.Batch {
@@ -312,9 +319,11 @@ extension Library {
             if spots[place] == nil { spots[place] = .some(try database.categories.now(place)) }
             return .init(id: spots[place] ?? nil, name: place.name, up: place.up)
         }
+        let notes = try notesShown(in: id)
         // 标了「不给其他 AI 看」是后来的事：改过的照样列着、照样撤
         let rows = try database.edits.rows(of: id).compactMap { row -> EditAPI.Row? in
-            var one = EditAPI.Row(id: row.id, kind: .filed, state: .init(rawValue: row.state.rawValue) ?? .done, item: row.item, why: row.why)
+            var one = EditAPI.Row(id: row.id, kind: .filed, state: .init(rawValue: row.state.rawValue) ?? .done, item: row.item, why: row.why,
+                                  note: notes[row.id])
             one.options = try row.options.map(shown)
             one.place = try row.edit?.place.map(shown)
             switch row.edit {

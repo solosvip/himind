@@ -1,6 +1,7 @@
 # 网页检查：助手改过的收藏和分类（助手第 07 张；browserCheck.sh 拼进来跑，自己开页，用 open_shell 和 $S）。
 # 归过一遍类的那一批：分四格、右边每类几条、撤一处和整批撤、拿不准的点一下放进去、换着看几条（1）；
-# 说一句就当场归：换到那一页、一条条长出来不挪、停下、走开了不拽（2）；点名改的一批、只改一条、说过的话里点得过去（3）；窄的、没开的、空着的（4）。
+# 说一句就当场归：换到那一页、一条条长出来不挪、停下、走开了不拽（2）；点名改的一批、只改一条、说过的话里点得过去（3）；窄的、没开的、空着的（4）；
+# 指着几处各写一句，一起交回去重做（5），没改成、没看懂、换到别的格子去、点名改的那种和窄窗口里（6）。
 # 每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 edit_tools=$(cat <<'JS'
@@ -11,6 +12,7 @@ window.__ed = (() => {
   const open = (id) => { S.$('.sb-nav [data-assistant]').click(); setTimeout(() => S.$('[data-edit-row="' + id + '"]').click(), 60); };
   const lead = () => S.$('.ed-lead > span')?.textContent ?? null, all = () => S.$('.ed-all')?.textContent ?? null;
   const tabs = () => S.$$('.ed-tabs .segmented-option'), tab = (name) => tabs().find((one) => one.textContent === name).click();
+  const here = () => tabs().find((one) => one.getAttribute('aria-checked') === 'true')?.textContent;
   const counts = () => tabs().map((one) => one.textContent + one.dataset.count).join();
   const groups = () => S.$$('.ed-group'), items = () => S.$$('.ed-tab .ed-item'), turn = (row) => row.querySelector('.ed-turn');
   const bars = () => S.$$('.ed-chart li').map((one) => squash(one.querySelector('.ed-bar-name')) + ' ' + squash(one.querySelector('.ed-bar-n')));
@@ -30,8 +32,19 @@ window.__ed = (() => {
   const send = () => S.$('.askbar input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
   const grey = () => S.$('.askbar input').placeholder, does = () => S.$('.askbar-does')?.textContent ?? '';
   const go = (source) => S.$('.sb-nav [data-source="' + source + '"]').click();
-  return { S, F, squash, box, batches, open, lead, all, tabs, tab, counts, groups, items, turn, bars, left, picks, on, item, feet,
-    toast, say, send, grey, does, go };
+  // 标注：点那一处的「标注」，写一句
+  const note = (row) => row.querySelector('[aria-label=标注]').click(), field = () => S.$('.ed-note input');
+  const write = (text, key = 'Enter') => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field(), text);
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+    if (key) field().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); };
+  const noted = () => S.$$('.ed-note:not([data-done])').map(squash).join(), redone = () => S.$$('.ed-note[data-done]').map(squash).join();
+  const chip = () => S.$('.askbar-line .askbar-noted')?.textContent ?? null, fire = () => S.$('.askbar-go').click();
+  // 聊天里我那句列着的几处
+  const told = () => S.$$('.ask-notes li').map((one) => squash(one.querySelector('b')) + squash(one.querySelector('span').lastChild)).join();
+  const lit = () => S.$$('[data-edit-lit]').map((one) => Number(one.dataset.editItem)).join();
+  return { S, F, squash, box, batches, open, lead, all, tabs, tab, here, counts, groups, items, turn, bars, left, picks, on, item, feet,
+    toast, say, send, grey, does, go, note, field, write, noted, redone, chip, fire, told, lit };
 })();
 true
 JS
@@ -215,4 +228,107 @@ open_shell "?empty"
 ab eval "$edit_tools; $S.\$('.sb-nav [data-assistant]').click()" >/dev/null
 expect "什么都没改过：侧栏不列「改动」（防：多一个空的标题）" "$S.title() === '写过的报告' && !$E.batches().length && !$S.\$('.sb-sec')"
 no_page_errors "助手改过的：空着的"
+fi
+
+if section 5 指着几处写一句; then
+open_edits "?sources=all&projects=12&prompts=12&films=6"
+ab eval "$E.open(3); document.documentElement.style.setProperty('--dur-lit', '20000ms')" >/dev/null
+expect "（打开归过类的）" "$E.groups().length === 3 && !$S.animating()"
+ab eval "window.__two = [$E.items()[0], $E.items()[2]].map((one) => Number(one.dataset.editItem)); $E.note($E.items()[0])" >/dev/null
+expect "点「标注」：那一处下面开一格，光标在里面，和题目左右对齐（防：点了还要再点一下才能打字）" "document.activeElement === $E.field() && $E.field().placeholder === '说明哪里不对'
+  && Math.abs($E.box($S.\$('.ed-note')).x - $E.box($E.items()[0].querySelector('b')).x) < 1
+  && Math.abs($E.box($S.\$('.ed-note')).right - $E.box($S.\$('.ed-lead')).right) <= 1 || JSON.stringify([$E.box($S.\$('.ed-note')), $E.box($S.\$('.ed-lead'))])"
+ab eval "$E.write('放进 Skill')" >/dev/null
+expect "写好的是蓝底一行，底下的框写着有几处、不用再写字就能发" "$E.noted() === '1放进Skill' && $E.chip() === '1 处标注' && $E.grey() === '可以直接发送' \
+  && !$S.\$('.askbar-go').disabled && !$S.\$('.askbar[data-on]') && !$S.\$('.askbar-line .keycap') || JSON.stringify([$E.noted(), $E.chip(), $E.grey()])"
+ab eval "$E.note($E.items()[2])" >/dev/null
+expect "（第二处开着）" "!!$E.field() && $S.\$('.ed-note[data-writing] b').textContent === '2'"
+ab eval "$E.write('拿出来', null); $E.note($E.items()[1])" >/dev/null
+expect "没按回车就去写另一处：手上那句收好了（防：刚打的字没了）" "$S.\$\$('.ed-note').length === 3 \
+  && $E.noted().includes('2拿出来') && $S.\$('.ed-note[data-writing] b').textContent === '3' || $E.noted()"
+ab eval "$E.write('  ')" >/dev/null
+expect "什么都没写的不留" "$E.noted() === '1放进Skill,2拿出来'"
+ab eval "$S.\$('button.ed-note-text').click()" >/dev/null
+expect "点写好的再改：原来的字还在" "$E.field()?.value === '放进 Skill'"
+ab eval "$E.write('讲的是怎么做一个 Skill')" >/dev/null
+expect "改完还是第 1 处" "$E.noted() === '1讲的是怎么做一个Skill,2拿出来'"
+ab eval "$S.ask()" >/dev/null
+expect "⌘F 是来搜的：标注先不带，能挑来源（防：想搜几个字，回车把标注发了出去）" "!!$S.\$('.askbar[data-on]') && $E.chip() === null && $S.\$\$('.askbar-adds .tag').length > 0"
+ab eval "$S.\$('.askbar input').blur()" >/dev/null
+expect "点到别处，标注又在框里等着" "!$S.\$('.askbar[data-on]') && $E.chip() === '2 处标注'"
+ab eval "$pace.hold('assistant'); $E.fire()" >/dev/null
+expect "发出去：框里写在做哪一步，标注还留在原处（防：发完就没了，不知道改没改）" "$E.grey().startsWith('正在') \
+  && $E.chip() === null && $E.noted().startsWith('1讲的是') && !$S.\$('.askbar[data-open]') || $E.grey()"
+ab eval "$pace.release('assistant')" >/dev/null
+expect "照着改好：一条挪到那一类、一条拿出来，写着照哪句改的，几处都亮一下，框里能一次撤（防：不知道改没改、改了哪）" "(() => {
+  const [moved, out] = window.__two, skill = $E.groups().find((one) => one.querySelector('h2').textContent === 'Skill');
+  return !!skill.querySelector('[data-edit-item=\"' + moved + '\"]') && $E.item(moved).categories.length === 1 && !$E.item(out).categories.length
+    && 'off' in $S.\$('[data-edit-item=\"' + out + '\"]').dataset && $E.noted() === '' && $E.redone() === '拿出来,讲的是怎么做一个Skill'
+    && $E.lit().split(',').sort().join() === window.__two.map(String).sort().join() && $E.grey() === '照标注改好了 2 处'
+    && $E.chip() === null && !!$S.\$('.askbar-undo') && !$S.\$('.askbar[data-open]') && $S.title() === '整理尚未归类的和放错的'
+    || JSON.stringify([$E.redone(), $E.lit(), $E.grey()]); })()"
+ab eval "$S.\$('.askbar-more').click()" >/dev/null
+expect "展开说过的话：标注的几处一条条列着，号和页面上的一样" "$E.told() === '1讲的是怎么做一个Skill,2拿出来'
+  && $S.\$\$('.ask-notes small').every((one) => one.textContent.length > 2) && !$S.\$('.ask-me > p') && !$S.animating() || $S.\$('.ask-me')?.textContent"
+ab eval "$S.\$('.ask-undo').click()" >/dev/null
+expect "撤这一句：只退回这两处，别的没动，照哪句改的那行也没了（防：撤一句，整批都撤了）" "$E.redone() === '' && $E.left() === '尚未归类347' && $E.all() === '全部撤销'
+  && $E.lead() === '51 条都看过了，这 18 条放进了现有的分类。' && $E.groups()[0].querySelector('[data-edit-item=\"' + window.__two[0] + '\"]') !== null
+  || JSON.stringify([$E.redone(), $E.left(), $E.lead()])"
+no_page_errors "助手改过的：指着几处写一句"
+fi
+
+if section 6 标注没改成的和别处的; then
+open_edits "?sources=all&projects=12&prompts=12&films=6"
+ab eval "$E.open(3); document.documentElement.style.setProperty('--dur-lit', '20000ms')" >/dev/null
+expect "（打开归过类的）" "$E.groups().length === 3 && !$S.animating()"
+ab eval "window.__one = Number($E.items()[0].dataset.editItem); $E.note($E.items()[0])" >/dev/null
+expect "（开着一格）" "!!$E.field()"
+ab eval "$E.write('放进写作方法'); $E.F.assistant.outcome = { answer: '', state: 'failed', problem: '余额不足' }" >/dev/null
+expect "（写好了）" "$E.chip() === '1 处标注'"
+ab eval "$E.fire()" >/dev/null
+expect "没答成：说为什么，标注还在，能重试（防：没改成，写的几句也没了）" "!!$S.\$('.askbar[data-open] .ask-doing[data-bad]') && $E.noted() === '1放进写作方法' && $E.chip() === '1 处标注'"
+ab eval "[...$S.\$\$('.ask-doing button')].at(-1).click()" >/dev/null
+expect "重试也带着标注：改好了，那一条换到「新建的」那一格，页面跟过去、亮着（防：挪走了，人还停在原来那一格，以为没改）" "$E.here() === '新建的'
+  && $E.lit() === String(window.__one) && $E.redone() === '放进写作方法' && $E.chip() === null || JSON.stringify([$E.lit(), $E.redone(), $E.counts()])"
+ab eval "$S.\$('.ask-bar [aria-label=收起]').click(); $E.tab('放错的')" >/dev/null
+expect "（换到放错的）" "$E.items().length === 5 && !$S.\$('.askbar[data-open]')"
+ab eval "$E.note($E.items()[0])" >/dev/null
+expect "（开着一格）" "!!$E.field()"
+ab eval "$E.write('不太对')" >/dev/null
+expect "（写好了）" "$E.noted() === '1不太对'"
+ab eval "$E.fire()" >/dev/null
+expect "没看懂的：聊天展开，看得到它怎么说，标注留着再改（防：一声不响，以为改了）" "!!$S.\$('.askbar[data-open]') \
+  && $S.\$\$('.ask-ai').at(-1).textContent.startsWith('没有看懂') && $E.noted() === '1不太对'"
+ab eval "$S.\$('.ed-note [aria-label=删除标注]').click()" >/dev/null
+expect "删掉这句标注，框里也没有了" "$E.noted() === '' && $E.chip() === null"
+ab eval "$S.\$('.ask-bar [aria-label=收起]').click(); $E.tab('新建的')" >/dev/null
+expect "（换到新建的）" "$S.\$\$('.ed-card').length === 10 && !$S.animating()"
+ab eval "$E.note($S.\$('.ed-made > header'))" >/dev/null
+expect "新建的那一类自己也能标注（防：名字起得不对，没处说）" "!!$E.field() && $S.\$('.ed-note').previousElementSibling === $S.\$('.ed-made > header')"
+ab eval "$E.write('名字改短一点'); $E.note($S.\$\$('.ed-card')[1])" >/dev/null
+expect "（格子里也开着一格）" "!!$E.field() && !!$S.\$('.ed-card .ed-note')"
+ab eval "$E.write('这一条讲的是怎么把录好的声音整理成一篇能发的稿子，放进 AI 工具那一类')" >/dev/null
+for width in 1140 760 520; do
+  ab set viewport $width 800 >/dev/null
+  expect "$width 宽：长的标注折行，不出那一格；框里还写着有几处（防：窄窗口里字被切掉）" "(() => {
+    const scroller = $S.\$('.list-pane .scroller'), notes = $S.\$\$('.ed-note:not([data-done])'), chip = $S.\$('.askbar-line .askbar-noted');
+    return scroller.scrollWidth <= scroller.clientWidth && notes.length === 2 && notes.every((one) => one.scrollWidth <= one.clientWidth + 1)
+      && $E.box(notes[1]).h > 40 && chip.scrollWidth <= chip.clientWidth + 1 && $E.chip() === '2 处标注'
+      && !$S.animating() || JSON.stringify([scroller.scrollWidth, scroller.clientWidth, notes.length]); })()"
+done
+ab eval "$S.\$('.askbar input').focus()" >/dev/null
+expect "520 宽点进框里：写不下的挪到上面那一排，还是能直接发" "$S.\$('.askbar-adds .askbar-noted')?.textContent === '2 处标注' && !$S.\$('.askbar-go').disabled"
+ab eval "$S.\$('.askbar input').blur()" >/dev/null
+ab set viewport 1440 900 >/dev/null
+ab eval "$E.open(1)" >/dev/null
+expect "换到另一批：框里不带这一批的标注（防：在这一批里说话，把别的批的几处也交过去）" "$S.title() === '放进「AI 工具」' && $E.chip() === null && $E.feet().length === 3"
+ab eval "$E.note($S.\$('.item-row .ed-foot'))" >/dev/null
+expect "（那一条底下开着一格）" "!!$E.field() && !!$S.\$('.item-row .ed-note')"
+ab eval "$E.write('拿出来')" >/dev/null
+expect "（写好了）" "$E.chip() === '1 处标注'"
+ab eval "$E.fire()" >/dev/null
+expect "点名改的也照着改：这一处撤了，写着照哪句" "$E.lead() === '改了 2 处，撤销了 1 处。' && $E.redone() === '拿出来' && $E.grey() === '照标注改好了 1 处' || JSON.stringify([$E.lead(), $E.grey()])"
+ab eval "$E.open(3)" >/dev/null
+expect "回到那一批：写好没发的还在" "$S.title() === '整理尚未归类的和放错的' && $E.chip() === '2 处标注'"
+no_page_errors "助手改过的：标注没改成的和别处的"
 fi

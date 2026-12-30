@@ -77,12 +77,17 @@ interface SaidProps extends AnswerTextProps {
 }
 
 const Said = memo(function Said({ line, onAgain, onUndo, ...answer }: SaidProps) {
-  const { said, quote, state, problem, doing, undo } = line, running = state === 'running';
+  const { said, quote, notes, state, problem, doing, undo } = line, running = state === 'running';
   return (
     <section className="ask-said">
       <div className="ask-me" data-content="">
         {quote && <q>{quote}</q>}
-        <p>{said}</p>
+        {said && <p>{said}</p>}
+        {notes && (
+          <ol className="ask-notes">
+            {notes.map(({ row, title, text }, at) => <li key={row}><b>{at + 1}</b><span><small>{title}</small>{text}</span></li>)}
+          </ol>
+        )}
       </div>
       <div className="ask-ai" data-content="">
         <AnswerText line={line} {...answer} />

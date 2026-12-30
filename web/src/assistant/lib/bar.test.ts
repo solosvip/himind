@@ -26,6 +26,17 @@ test('点到别处：打了一半的字和条件留着，点回来接着打；�
   expect(bar.get()).toMatchObject({ on: false, query: BLANK });
 });
 
+test('⌘F 叫开的记着是来搜的，点到别处、⌘J 就不算了（防：写着标注时按 ⌘F，回车把标注发了出去；或者搜过一回，标注再也发不出去）', () => {
+  openBar();
+  expect(bar.get().seek).toBe(true);
+  leaveBar();
+  enterBar();
+  expect(bar.get().seek).toBe(false);
+  openBar();
+  askBar(null);
+  expect(bar.get().seek).toBe(false);
+});
+
 test('打着字去挑条件：原来的字先收着，挑好了放回来；打着字直接挑的，那几个字变成了胶囊，不留', () => {
   openBar();
   typeInBar('录音');

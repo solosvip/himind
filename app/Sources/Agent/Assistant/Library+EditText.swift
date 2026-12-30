@@ -8,11 +8,10 @@ extension Library {
 
     /// 刚改完的
     func told(_ rows: [EditRow], _ batch: Int64) throws -> String {
-        let nth = Dictionary(uniqueKeysWithValues: try database.edits.rows(of: batch).enumerated().map { ($1.id, $0 + 1) })
-        return "改好了 \(rows.count) 处，记作 b\(batch)：\n" + (try told(rows, nth))
+        return "改好了 \(rows.count) 处，记作 b\(batch)：\n" + (try told(rows, Self.nth(Self.counted(try database.edits.rows(of: batch)))))
     }
 
-    func told(_ rows: [EditRow], _ nth: [Int64: Int] = [:]) throws -> String {
+    func told(_ rows: [EditRow], _ nth: [Int64: Int] = [:], notes: [Int64: String] = [:]) throws -> String {
         let some = rows.prefix(Self.mostTold), items = Dictionary(uniqueKeysWithValues: try lookup(some.compactMap(\.item)).map { ($0.id, $0) })
         let lines = some.map { row in
             let what = row.item.map { items[$0].map(Self.named) ?? "已经删掉的一条收藏" }
@@ -21,8 +20,8 @@ extension Library {
             case .undone: "已撤回"
             case .unsure: "拿不准，没动" + (row.options.isEmpty ? "" : "，像是 \(row.options.map(\.path).joined(separator: "、"))")
             }
-            let said = [what, row.edit?.said].compactMap(\.self).joined(separator: "：")
-            return (nth[row.id].map { "\($0). " } ?? "- ") + said + [row.why, state].compactMap(\.self).map { "（\($0)）" }.joined()
+            let said = [what, row.edit?.said].compactMap(\.self).joined(separator: "："), note = notes[row.id].map { "照他标注的「\($0)」改的" }
+            return (nth[row.id].map { "\($0). " } ?? "- ") + said + [row.why, state, note].compactMap(\.self).map { "（\($0)）" }.joined()
         }
         return lines.joined(separator: "\n") + (rows.count > some.count ? "\n……还有 \(rows.count - some.count) 处" : "")
     }
@@ -32,12 +31,14 @@ extension Library {
         guard let batch = try database.edits.batch(id) else { throw Rejection(status: 404, message: "没有 b\(id) 这一批改动") }
         let rows = Self.counted(try database.edits.rows(of: id))
         // 多的一段段写全：读的那头照字数切开，接着要就给下一截
-        let nth = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($1.id, $0 + 1) })
-        return try header(batch, rows) + KnowledgeStore.chunks(rows, of: Self.mostTold).map { try told(Array($0), nth) }.joined(separator: "\n")
+        let nth = Self.nth(rows), notes = try notesShown(in: id)
+        return try header(batch, rows) + KnowledgeStore.chunks(rows, of: Self.mostTold).map { try told(Array($0), nth, notes: notes) }.joined(separator: "\n")
     }
 
     /// 第几处照这个数：收藏在前、分类自己的在后。窗口里分类的几处另写在最上面，他说「第三条」是数下面那几条收藏
     static func counted(_ rows: [EditRow]) -> [EditRow] { rows.filter { $0.item != nil } + rows.filter { $0.item == nil } }
+
+    static func nth(_ counted: [EditRow]) -> [Int64: Int] { Dictionary(uniqueKeysWithValues: counted.enumerated().map { ($1.id, $0 + 1) }) }
 
     private func header(_ batch: EditRecords.Batch, _ rows: [EditRow]) throws -> String {
         "# \(batch.title)\n\(LocalTime.minute(batch.beganAt, timeZone))，一共 \(rows.count) 处，算数的 \(rows.filter { $0.state == .done }.count) 处\n\n"

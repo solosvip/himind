@@ -8,13 +8,13 @@ const line = (id: number, state: AssistantLine['state'], answer = ''): Assistant
 const ok = <T,>(value: T) => ({ ok: true as const, value });
 
 function desk() {
-  const store = { lines: [] as AssistantLine[], peeks: 0 }, listeners: ((event: ShellEvent) => void)[] = [];
+  const store = { lines: [] as AssistantLine[], peeks: 0, said: [] as unknown[][] }, listeners: ((event: ShellEvent) => void)[] = [];
   const data = createTalkData({
     subscribe: (listener: (event: ShellEvent) => void) => { listeners.push(listener); return () => {}; },
     assistant: {
       lines: async () => ok([...store.lines]),
       line: async (id: number) => { store.peeks++; return ok(store.lines.find((one) => one.id === id)!); },
-      say: async () => { store.lines.push(line(store.lines.length + 1, 'running')); return ok(store.lines.at(-1)!); },
+      say: async (...said: unknown[]) => { store.said.push(said); store.lines.push(line(store.lines.length + 1, 'running')); return ok(store.lines.at(-1)!); },
       stop: async () => {
         store.lines = store.lines.map((one) => (one.state === 'running' ? { ...one, state: 'stopped' as const } : one));
         return ok([...store.lines]);
@@ -51,6 +51,12 @@ describe('和助手说过的话', () => {
     const { peeks } = store;
     await vi.advanceTimersByTimeAsync(5000);
     expect(store.peeks, '防：答完了还一直问').toBe(peeks);
+  });
+
+  test('带着标注说的，原样交过去', async () => {
+    const { store, data } = desk(), notes = [{ row: 81, title: '纸船', text: '放进折纸' }];
+    await data.say('', { edit: 8 }, 'b8|', notes);
+    expect(store.said).toEqual([['', { edit: 8 }, notes]]);
   });
 
   test('开始写报告时说一声是哪一份、在哪儿说的，只说一回；窗口一开就在写的不算（防：退到别处又被拽回去）', async () => {

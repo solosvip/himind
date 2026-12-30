@@ -118,11 +118,13 @@ public enum EditAPI {
         /// 原来是用户自己放的
         public var mine: Bool?
         public var why: String?
+        /// 照他在这一处写的哪句标注改过，现在还是那样的
+        public var note: String?
 
         public init(id: Int64, kind: Kind, state: State, item: Int64? = nil, place: Place? = nil, from: [Place] = [], to: [Place] = [],
-                    options: [Place] = [], on: Bool? = nil, text: String? = nil, mine: Bool? = nil, why: String? = nil) {
+                    options: [Place] = [], on: Bool? = nil, text: String? = nil, mine: Bool? = nil, why: String? = nil, note: String? = nil) {
             (self.id, self.kind, self.state, self.item, self.place) = (id, kind, state, item, place)
-            (self.from, self.to, self.options, self.on, self.text, self.mine, self.why) = (from, to, options, on, text, mine, why)
+            (self.from, self.to, self.options, self.on, self.text, self.mine, self.why, self.note) = (from, to, options, on, text, mine, why, note)
         }
     }
 }

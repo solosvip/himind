@@ -51,6 +51,13 @@ export interface AssistantRef {
   source: string | null;
 }
 
+/** 指着一批改动里的一处写的一句：row 是哪一处（EditRow），title 是那条收藏、那一类叫什么 */
+export interface AssistantNote {
+  row: number;
+  title: string;
+  text: string;
+}
+
 /** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它、revise 在改它的一段，what 是题目；
  *  change 在改收藏、分类；sort 在归一遍类 */
 const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check', 'revise', 'change', 'sort'] as const;
@@ -77,6 +84,8 @@ export interface AssistantLine {
   problem: string | null;
   /** 说的时候选中的那段字 */
   quote: string | null;
+  /** 带着的几处标注；没带的不写 */
+  notes?: AssistantNote[];
   /** 正在做哪一步；已经在写、答完了是 null */
   doing: AssistantDoing | null;
   refs: AssistantRef[];
@@ -97,8 +106,8 @@ export interface AssistantApi {
   /** 现在这段，从早到晚；还没说过的是空的 */
   lines(): Promise<Result<AssistantLine[]>>;
   line(id: number): Promise<Result<AssistantLine>>;
-  /** 没选模型 reason 是 unset */
-  say(text: string, place: AssistantPlace): Promise<Result<AssistantLine>>;
+  /** 没选模型 reason 是 unset。notes 是指着同一批改动里的几处，照着重做；带着它的，text 可以是空的 */
+  say(text: string, place: AssistantPlace, notes?: readonly AssistantNote[]): Promise<Result<AssistantLine>>;
   /** 停下正在答的，已经写出来的留着 */
   stop(): Promise<Result<AssistantLine[]>>;
   /** 新对话：现在这段收起来 */
@@ -116,7 +125,10 @@ export function assistantApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): A
   return {
     lines: () => get(ASSISTANT_PATH, [], parseTalk, '聊天'),
     line: (id) => get(ASSISTANT_LINE_PATH, [`id=${id}`], parseLine, '回答'),
-    say: (text, place) => send('POST', ASSISTANT_SAY_PATH, { text, place }, parseLine, '回答'),
+    say(text, place, notes = []) {
+      const pointed = notes.map((one) => ({ row: one.row, text: one.text }));
+      return send('POST', ASSISTANT_SAY_PATH, { text, place, ...(pointed.length && { notes: pointed }) }, parseLine, '回答');
+    },
     stop: () => talk(ASSISTANT_STOP_PATH),
     fresh: () => talk(ASSISTANT_NEW_PATH),
     past: () => get(ASSISTANT_PAST_PATH, [], parsePast, '收起的聊天'),
@@ -131,12 +143,15 @@ export function parseLine(raw: unknown): AssistantLine | null {
   if (!isFields(raw) || !isInteger(raw.id) || typeof raw.said !== 'string' || typeof raw.answer !== 'string') return null;
   const askedAt = parseTime(raw.asked_at), state = known(STATES, raw.state), refs = every(raw.refs, parseRef);
   if (!askedAt || !state || !refs) return null;
-  const edit = parseEditSummary(raw.edit);
+  const edit = parseEditSummary(raw.edit), notes = every(raw.notes, parseNote);
   return {
     id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote), doing: parseDoing(raw.doing), refs,
-    undo: known(UNDOS, raw.undo), ...(edit && { edit }),
+    undo: known(UNDOS, raw.undo), ...(edit && { edit }), ...(notes?.length && { notes }),
   };
 }
+
+const parseNote = (raw: unknown): AssistantNote | null =>
+  isFields(raw) && isInteger(raw.row) && typeof raw.text === 'string' ? { row: raw.row, title: words(raw.title) ?? '', text: raw.text } : null;
 
 function parseDoing(raw: unknown): AssistantDoing | null {
   if (!isFields(raw)) return null;
