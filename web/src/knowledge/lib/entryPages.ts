@@ -1,6 +1,7 @@
 // 一个方向下的条目：后台一回给一截（最多 200 条），分组的方向一组一组接着要；看到快到头了再要下一截。
-// 知识库变了，把要过的那些重要一遍，要齐了一起换上，画面上不先空一下。
+// 知识库变了、过了零点，把要过的那些重要一遍，要齐了一起换上，画面上不先空一下。
 import type { DirectionRef, EntryGroup, EntryList, EntryRow, Result, Shell } from '../../bridge';
+import { onNewDay } from '../../shared';
 import type { Ask, Asked } from './asked';
 
 export interface Section {
@@ -144,6 +145,7 @@ export function createPages(shell: Pick<Shell, 'subscribe'>, fetch: FetchEntries
       online = event.online;
     }
   });
+  onNewDay(changed);
   again();
   return {
     get: () => state,

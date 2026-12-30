@@ -64,4 +64,15 @@ describe('一个方向的条目一截截要', () => {
     await new Promise((done) => setTimeout(done, 0));
     expect(ids(pages)).toEqual([['全部', 'zabc']]);
   });
+
+  it('过了零点：有人在看就重要一遍', async () => {
+    vi.resetModules();
+    vi.useFakeTimers({ now: new Date(2026, 10, 10, 23, 59, 30) });
+    const { createPages: create } = await import('./entryPages');
+    const fetch = vi.fn<FetchEntries>(async () => ok({ total: 1, rows: [row('a')] }));
+    create(shell(), fetch, false).subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
 });

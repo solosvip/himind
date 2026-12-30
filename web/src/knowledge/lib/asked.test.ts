@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Result, Shell } from '../../bridge';
 import { createAsk } from './asked';
 
@@ -98,5 +98,19 @@ describe('要一份知识库数据', () => {
     expect(asked.get()).toEqual({ phase: 'failed', offline: true, message: '无法连接后台' });
     asked.again();
     expect(asked.get()).toEqual({ phase: 'loading' });
+  });
+
+  it('窗口一直开着，过了零点：在看的重新要一回，没在看的有人看了才要（防：昨天就该写「可能已过时」的选题，今天看还没写）', async () => {
+    vi.resetModules();
+    vi.useFakeTimers({ now: new Date(2026, 10, 10, 23, 59, 30) });
+    const { createAsk: create } = await import('./asked');
+    const seen = backend(), closed = backend();
+    create(seen.shell, seen.ask).subscribe(() => {});
+    const later = create(closed.shell, closed.ask);
+    vi.advanceTimersByTime(60_000);
+    expect([seen.asks(), closed.asks()]).toEqual([2, 1]);
+    later.subscribe(() => {});
+    expect(closed.asks()).toBe(2);
+    vi.useRealTimers();
   });
 });
