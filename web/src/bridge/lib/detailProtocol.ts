@@ -28,6 +28,17 @@ export interface Detail {
   backup: DetailBackup | null;
   /** 正文正在翻、或者翻到一半停下了：翻到几成；没有就没有这一项 */
   progress?: TranslationProgress;
+  /** 排着等后台自己翻、正轮到它，或者后台没翻成；别的没有这一项 */
+  auto?: AutoTranslation;
+  /** 几条一起在翻的评论里，还没翻好的那几条的编号；没在翻没有这一项 */
+  translating?: string[];
+}
+
+/** 后台自己翻这一条（待定第 274 张）：running 从正文翻到最后一组评论都是 */
+export interface AutoTranslation {
+  phase: 'waiting' | 'running' | 'failed';
+  /** 没翻成是为什么 */
+  problem: string | null;
 }
 
 export interface Post {
@@ -155,7 +166,20 @@ export function parseDetail(body: unknown): Detail | null {
   if (!savedAt || !root || !thread || !comments || !text(body.file)) return null;
   const backup = body.backup === undefined ? null : parseDetailBackup(body.backup);
   const progress = parseTranslationProgress(body.progress);
-  return { id: body.id, source: body.source, url: body.url, savedAt, file: body.file, root, thread, comments, backup, ...(progress && { progress }) };
+  const auto = parseAutoTranslation(body.auto);
+  const translating = list(body.translating, (raw) => (text(raw) ? raw : null));
+  return {
+    id: body.id, source: body.source, url: body.url, savedAt, file: body.file, root, thread, comments, backup,
+    ...(progress && { progress }), ...(auto && { auto }), ...(translating?.length && { translating }),
+  };
+}
+
+const PHASES = ['waiting', 'running', 'failed'] as const;
+
+/** 没有、读不懂都是 null（只少一句「等待翻译」，不让整条详情读不出来） */
+function parseAutoTranslation(raw: unknown): AutoTranslation | null {
+  const phase = isFields(raw) && PHASES.find((one) => one === raw.phase);
+  return phase ? { phase, problem: isFields(raw) && text(raw.problem) && raw.problem ? raw.problem : null } : null;
 }
 
 function list<T>(value: unknown, parse: (raw: unknown) => T | null): T[] | null {

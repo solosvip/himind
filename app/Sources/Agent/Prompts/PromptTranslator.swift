@@ -1,7 +1,8 @@
 import Foundation
 import Shared
 
-/// 把一条外文提示词翻成中文存下（提示词第 08 张）：用户点「中文」才翻，用「外文翻译」选的模型；翻好的下回直接有。怎么问模型在 PromptTranslation。
+/// 把一条外文提示词翻成中文存下（提示词第 08 张），用「外文翻译」选的模型：新存的自己翻（AutoTranslator），还没翻到的用户点「中文」当场翻。
+/// 怎么问模型在 PromptTranslation。
 /// - 同一条正翻着又点的，等同一回；窗口关了也接着翻完。
 /// - 没翻完就停下的，翻好的几截留在手上，再点只翻剩下的；后台重开就没有了。
 actor PromptTranslator {
@@ -25,11 +26,20 @@ actor PromptTranslator {
         self.models = models
     }
 
-    /// 翻好、存下了才回；已经有中文的直接回
+    /// 用户点的：翻好、存下了才回；已经有中文的直接回
     func translate(_ id: Int64) async throws -> MarkAPI.Marked {
-        let asker = try await models.asker(for: .translate), source = try await library.promptToTranslate(id)
-        guard source.chinese == nil else { return .init(changed: []) }
+        let asker = try await models.asker(for: .translate)
+        guard try await library.promptToTranslate(id).chinese == nil else { return .init(changed: []) }
         guard let asker else { throw Rejection(status: TranslateAPI.noModelStatus, message: TranslateAPI.noModel) }
+        do { try await run(id, with: asker) } catch let failure as AIClient.Failure { throw Rejection(status: 502, message: failure.message) }
+        await library.translatedByHand(.prompt(id))
+        return .init(changed: [id])
+    }
+
+    /// 翻好、存下；没问通的抛 AIClient.Failure
+    func run(_ id: Int64, with asker: any AIAsker) async throws {
+        let source = try await library.promptToTranslate(id)
+        guard source.chinese == nil else { return }
         if running[id] == nil {
             let work = works[id].flatMap { Self.same($0.source, source) ? $0 : nil } ?? Work(source)
             works[id] = work
@@ -42,8 +52,10 @@ actor PromptTranslator {
             }
         }
         try await running[id]?.value
-        return .init(changed: [id])
     }
+
+    /// 这条不翻了
+    func drop(_ id: Int64) { running[id]?.cancel() }
 
     /// 翻到几成；没在翻的是 nil
     func progress(of id: Int64) -> PromptAPI.Translating? { running[id] == nil ? nil : works[id].map { .init(percent: $0.translation.percent) } }

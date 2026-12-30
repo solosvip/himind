@@ -27,7 +27,7 @@ import { parseWechatVideo, WECHAT_VIDEO_PATH, wechatVideoAddress, wechatVideoBod
 import { DELETE_COMMENTS_PATH, deleteBody, parseDeleted, type CommentPick } from './commentProtocol';
 import { localFilesApi, type LocalFilesApi } from './localFilesProtocol';
 import { DETAIL_PATH, parseDetail, parseVideo, VIDEO_PATH, videoBody, type Detail, type DetailVideo } from './detailProtocol';
-import { TRANSLATE_PATH, translateBody } from './translateProtocol';
+import { autoTranslateApi, TRANSLATE_PATH, translateBody, type AutoTranslateApi } from './translateProtocol';
 import { MEDIA_PATH, parseMedia, type MediaDetail } from './mediaProtocol';
 import { firstAsk } from './firstAsk';
 import type { Transport } from './transport';
@@ -240,6 +240,8 @@ export interface WindowShell extends Shell, KnowledgeShell {
   higithub: HiGitHubApi;
   /** AI 写 GitHub 项目的中文介绍（GitHub这条线第 08 张） */
   intros: ProjectIntrosApi;
+  /** 新存进来的外文后台自己翻（待定第 274 张） */
+  autoTranslate: AutoTranslateApi;
   /** 把已有的 GitHub 项目重新整理一遍（GitHub这条线第 16 张） */
   rework: ProjectReworkApi;
   /** 给 GitHub 项目换封面（GitHub这条线第 09 张） */
@@ -467,7 +469,7 @@ export function createShell(transport: Transport): WindowShell {
     },
     revealSaved: async (path) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'saved', path })), parseSaved, '文件位置'),
     settings, ai, chatgpt, phone, stars, higithub, intros, rework, projectHome, projectTags, covers, prompts, backup, oldTweets, backfill, mediaFiles,
-    exports, setup, start, stats,
+    exports, setup, start, stats, autoTranslate: autoTranslateApi({ get, send }),
     ...knowledge,
   };
 }

@@ -186,6 +186,7 @@
   "/v1/stats",
   "/v1/transcribe/settings",
   "/v1/transcribe/test",
+  "/v1/translating",
   "/v1/typeset/styles",
   "/v1/typeset/styles/default",
   "/v1/typeset/styles/delete",

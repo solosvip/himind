@@ -7,6 +7,7 @@
 // （要看「正在翻译」：pace.ts 的 translate 停住，看完放开）。
 // 翻好一段换一段：停住的时候 translate.advance(哪一条, 翻好几段) 当后台又翻好了几段——详情里翻好的段换上中文、带着翻到几成（progress），
 // 说一声这一条变了；停住时写上 fail 再放开就是断在半路，翻好的留着，再翻只剩后面的。
+// 后台自己翻（待定第 274 张）：translate.auto(哪一条, { phase, problem, translating }) 摆出排着等、正轮到它、没翻成的样子；手动翻好正文就不再写。
 import { commentIdsOf, NO_MODEL_STATUS, TRANSLATE_MAIN, TRANSLATE_PATH } from '../translateProtocol';
 import type { WireItem } from '../protocol';
 import type { FakeReply } from './fakePages';
@@ -21,6 +22,8 @@ export interface FakeTranslateControls {
   parts: string[];
   /** 正文翻好了前几段（长文的标题也算一段；连推文串、作者补充一起从上往下数） */
   advance(item: number, pieces: number): void;
+  /** 后台自己翻到这一条的样子：排着、正轮到它（translating 是在翻的评论）、没翻成；null 是没有这回事 */
+  auto(item: number, state: { phase: 'waiting' | 'running' | 'failed'; problem?: string; translating?: string[] } | null): void;
   /** 译文写成什么（平常是前面加「译文：」）；中文比外文短，看换字以后正在读的那行挪没挪时换成短的 */
   say: ((text: string) => string) | null;
 }
@@ -54,6 +57,7 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
   const key = (item: number, post: string) => `${item}/${post}`;
   /** 正文翻到一半的：翻好了几段、还在不在翻 */
   const halves = new Map<number, { pieces: number; running: boolean }>();
+  const autos = new Map<number, { phase: string; problem?: string; translating?: string[] }>();
   const controls: FakeTranslateControls = {
     fail: null,
     asked: 0,
@@ -61,6 +65,11 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
     say: null,
     advance(item, pieces) {
       halves.set(item, { pieces, running: true });
+      state.changed([item]);
+    },
+    auto(item, now) {
+      if (now) autos.set(item, now);
+      else autos.delete(item);
       state.changed([item]);
     },
   };
@@ -117,7 +126,7 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
 
   /** 回给窗口的详情里补上翻过的 */
   function apply(item: number, detail: unknown): unknown {
-    if (!detail || typeof detail !== 'object' || (done.size === 0 && !halves.has(item))) return detail;
+    if (!detail || typeof detail !== 'object' || (done.size === 0 && !halves.has(item) && !autos.has(item))) return detail;
     const wire = detail as WireDetail;
     const now = half(item, wire);
     const post = (one: WirePost): WirePost => {
@@ -125,7 +134,11 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
       return { ...one, ...(one.quote ? { quote: one.quote.map(post) } : {}), ...(translation ? { translation } : {}) };
     };
     const comment = (one: WireComment): WireComment => ({ ...one, post: post(one.post), replies: one.replies.map(comment) });
-    return { ...wire, root: post(wire.root), thread: wire.thread.map(post), comments: wire.comments.map(comment), ...(now ? { progress: now.progress } : {}) };
+    const { translating, ...auto } = autos.get(item) ?? {};
+    return {
+      ...wire, root: post(wire.root), thread: wire.thread.map(post), comments: wire.comments.map(comment),
+      ...(now ? { progress: now.progress } : {}), ...(autos.has(item) ? { auto } : {}), ...(translating ? { translating } : {}),
+    };
   }
 
   /** 翻译那条路：回话（等一会儿），和这一条变了；不是这条路是 null */
@@ -160,6 +173,7 @@ export function fakeTranslate(state: { items(): WireItem[]; setItems(items: Wire
         return { status: 502, body: { error: why }, ...(stopped ? { changed: [id] } : {}) };
       }
       halves.delete(id);
+      if (ask.part === TRANSLATE_MAIN) autos.delete(id);
       missing.forEach((one) => done.set(key(id, one.id), translationOf(one)));
       const root = done.get(key(id, detail.root.id)) as { text: string; article?: { title: string; blocks: (string | null)[] } } | undefined;
       // 列表那一行换成译文：标题（推文是那一条），文章类的简介也换成翻过的几段（待定第 184 张，后台 RedditTranslation.summary）

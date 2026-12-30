@@ -14,6 +14,7 @@ struct AgentBells {
     let settler: Settler
     let promptGatherer: PromptGatherer
     let promptMatcher: PromptMatcher
+    let autoTranslator: AutoTranslator
     let videoFiller: XVideoFiller
 
     func listen(to library: Library) {
@@ -37,12 +38,14 @@ struct AgentBells {
             }
         }
         library.shotBell.listen { [weak shotFinder] in Task { await shotFinder?.wake() } }
-        library.splitBell.listen { [weak extractor, weak settler, weak introWriter, weak promptGatherer] in
+        library.translateBell.listen { [weak autoTranslator] in Task { await autoTranslator?.wake() } }
+        library.splitBell.listen { [weak extractor, weak settler, weak introWriter, weak promptGatherer, weak autoTranslator] in
             Task {
                 await extractor?.carryOn()
                 await settler?.carryOn()
                 await introWriter?.carryOn()
                 await promptGatherer?.carryOn()
+                await autoTranslator?.carryOn()
             }
         }
         library.lostVideoBell.listen { [weak videoFiller] in Task { await videoFiller?.wake() } }

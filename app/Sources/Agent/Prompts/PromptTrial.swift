@@ -127,7 +127,7 @@ struct PromptTrial: Sendable {
             let chinese = try await PromptTranslation(foreign.text, slots: foreign.slots ?? [], segments: foreign.segments ?? []).run(with: counting)
             let units = Array(chinese.text.utf16)
             (out.chinese, out.slots) = (chinese, chinese.slots.map { Self.words(units, $0.at, $0.length) })
-        } catch let rejection as Rejection { out.problem = rejection.message }
+        } catch let rejection as Rejection { out.problem = rejection.message } catch let failure as AIClient.Failure { out.problem = failure.message }
         out.turns = counting.log.0
         return out
     }

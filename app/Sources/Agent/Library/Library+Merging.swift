@@ -66,6 +66,7 @@ extension Library {
         if !later { queueIntro(item.id, source: capture.source) }
         if capture.source == .github { shotBell.ring() }
         queueFiling([item.id], changed: true)
+        if !later { queueTranslation(item.id) }
         try queueCaptions(item: item.id)
         return .updated
     }

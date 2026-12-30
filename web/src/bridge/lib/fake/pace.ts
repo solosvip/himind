@@ -20,6 +20,7 @@ const JOBS = {
   youtubeTools: [300, '下视频下载工具：0 → 35% → 70% → 下好'],
   mediaFiles: [600, '单独下载图片、视频：排着 → 下好'],
   translate: [300, '翻译推文、评论：问模型 → 翻好'],
+  autoTranslate: [900, '补翻以前的外文：一步一批'],
   export: [300, '导出：一步一条'],
   backfill: [400, '补下以前的图片、视频：一步几个'],
   importTweets: [400, '导入旧推文：一步一批对话'],

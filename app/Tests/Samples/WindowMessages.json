@@ -1554,6 +1554,19 @@
       "path": "/v1/github/projects/shelve",
       "body": "{}"
     },
+    "requestAutoTranslate": {
+      "type": "request",
+      "id": 1038,
+      "method": "GET",
+      "path": "/v1/translating"
+    },
+    "fillTranslations": {
+      "type": "request",
+      "id": 1039,
+      "method": "POST",
+      "path": "/v1/translating",
+      "body": "{\"action\":\"fill\"}"
+    },
     "requestIntros": {
       "type": "request",
       "id": 975,
@@ -3523,6 +3536,8 @@
     }
   },
   "translated": {
+    "auto": { "phase": "running" },
+    "translating": ["4"],
     "comments": [
       {
         "by_author": false,
@@ -3714,6 +3729,17 @@
     "projects": 1,
     "full": 2,
     "undo": 9
+  },
+  "autoTranslate": {
+    "on": true,
+    "items": 58,
+    "prompts": 17,
+    "letters": 280000,
+    "waiting": 12,
+    "filling": 11,
+    "failed": 3,
+    "held": "模型繁忙，稍后自动继续",
+    "until": "2026-11-19T03:20:00Z"
   },
   "projectIntros": {
     "missing": 40,
