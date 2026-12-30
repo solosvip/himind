@@ -1,5 +1,6 @@
 import Foundation
 import Shared
+import Synchronization
 import Testing
 @testable import Agent
 
@@ -160,6 +161,72 @@ import Testing
         let (result, asked) = await run(["so this is it", Self.long, Self.long + " Then stop."]) { $0 }
         #expect((try? result.get()) == nil)
         #expect(asked == [["p0", "p1", "p2"], ["p2"]])
+    }
+
+    /// 敲命令的一段：普通单词够多，看着像一段长话，模型照原样留着是对的
+    private static let command = "tar czf monday photos notes letters\ntar czf friday photos notes letters\ntar czf sunday photos notes letters"
+
+    @Test("别的都翻好了，只剩一段敲命令的问两回都原样：照原样收下（防：一小段让整篇翻不成，一遍遍再问）；留着的比翻好的还多，照旧算没翻成")
+    func commandDoesNotSinkTheRest() async throws {
+        #expect(Untranslated.weight(Self.command) >= Untranslated.paragraph)
+        let chinese = String(repeating: "先把每个功能各开一个文件夹。", count: 12)
+        let (result, asked) = await run([Self.command, Self.long]) { $0 == Self.command ? $0 : chinese }
+        #expect(try result.get() == ["p0": Self.command, "p1": chinese])
+        #expect(asked == [["p0", "p1"], ["p0"]])
+        let (short, _) = await run([Self.command, Self.long]) { $0 == Self.command ? $0 : "先通读全文。" }
+        #expect((try? short.get()) == nil)
+    }
+
+    @Test("上一回只剩敲命令的那一段没翻成：再来一回照原样收下，整篇存下、不再写着没翻完")
+    func onlyTheCommandIsLeft() async throws {
+        let ai = try FakeAIServer.start()
+        defer { ai.stop() }
+        ai.reply = Self.replying { $0 }
+        let agent = try await start(ai)
+        defer { agent.stop() }
+        let blocks: [JSONValue] = [Self.long, Self.command].map { .object(["type": .string("unstyled"), "text": .string($0), "entityRanges": .array([])]) }
+        let content: JSONValue = .object(["blocks": .array(blocks), "entityMap": .array([])])
+        let article: JSONValue = .object(["title": .string("How I back up my notes"), "content_state": content])
+        let post = T.tweet("200", handle: "bob", text: "https://t.co/abc", lang: "zxx").setting(["article", "article_results", "result"], article)
+        _ = try await agent.post("/v1/collect", T.collect(root: "200", [post]))
+        let folder = agent.library.appending(path: try #require(try agent.rows("SELECT folder FROM items WHERE id = 2").first?.first?.text))
+        let done = [Self.long: String(repeating: "先通读全文，再说哪里不确定。", count: 12), "How I back up my notes": "我怎么备份笔记"]
+        try TranslationDrafts(texts: Dictionary(uniqueKeysWithValues: done.map { (TranslationDrafts.key($0), $1) })).write(to: folder)
+
+        let reply = try await agent.send("POST", TranslateAPI.path, body: Data(#"{"id": 2, "part": "main"}"#.utf8), origin: nil)
+        #expect(reply.status == 200, "\(reply.body)")
+        let detail = try WindowAPI.decoder.decode(ItemDetail.Detail.self, from: try await agent.get("/v1/items/detail?id=2").data)
+        let kept = try #require(detail.root.translation)
+        #expect(kept.article?.blocks.last == Self.command && kept.partial == nil && detail.progress == nil, "\(detail.root)")
+    }
+
+    @Test("一整段太长：切成几截去问，每回都不超过上限；几截都翻好了才说这一段翻好了，接回去中间的空行还在")
+    func longPieceIsCut() async throws {
+        let paragraph = String(repeating: "Read the whole note before you answer. ", count: 40).trimmingCharacters(in: .whitespaces)
+        let text = (1...9).map { "Part \($0). " + paragraph }.joined(separator: "\n\n")
+        #expect(text.count > Translator.batchChars * 2)
+        let asker = Scripted { "译" + $0 }, told = Mutex<[String]>([])
+        let pieces = [Translator.Piece(id: "a", text: Self.long), .init(id: "b", text: text)]
+        let out = try await Translator().translate(pieces, with: asker) { piece, _ in told.withLock { $0.append(piece.id) } }.get()
+        #expect(asker.asked == [["a", "b/1"], ["b/2"], ["b/3"]], "\(asker.asked)")
+        #expect(told.withLock { $0 } == ["a", "b"] && Set(out.keys) == ["a", "b"])
+        #expect(out["b"]?.replacingOccurrences(of: "译", with: "") == text, "字丢了，或者空行没了")
+    }
+
+    @Test("切在哪：先空行，再换行、句子结尾、空格，都没有才硬切；「3.5」中间不断；长短差不多，每截都不超过上限")
+    func splitting() {
+        func check(_ text: String, _ most: Int, _ why: String) -> [String] {
+            let parts = LongPieces.split(text, most: most)
+            #expect(parts.map { $0.text + $0.after }.joined() == text && parts.allSatisfy { $0.text.count <= most && !$0.text.isEmpty }, "\(why)：\(parts)")
+            return parts.map(\.text)
+        }
+        #expect(check("一二三四五六\n\n七八\n九十甲乙丙丁戊己庚辛壬", 14, "空行") == ["一二三四五六", "七八\n九十甲乙丙丁戊己庚辛壬"])
+        #expect(check("one two three\nfour five six", 16, "换行") == ["one two three", "four five six"])
+        #expect(check("Use v3.5 now. Then go on to rest", 20, "句子") == ["Use v3.5 now.", "Then go on to rest"])
+        #expect(check("alpha beta gamma delta", 12, "空格") == ["alpha beta", "gamma delta"])
+        let solid = check(String(repeating: "字", count: 25), 10, "硬切")
+        #expect(solid.count == 3 && solid.allSatisfy { $0.count >= 7 }, "\(solid)")
+        #expect(check("短的", 10, "不用切") == ["短的"])
     }
 
     @Test("日文原样回来（里面本来就有汉字）也算没翻")

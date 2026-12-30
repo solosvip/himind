@@ -57,8 +57,8 @@ extension Translator {
                    with asker: any AIAsker) async -> Result<[String: String], AIClient.Failure> {
         do { try await library.beginTranslating(item, part: part) } catch { return .failure(.init(message: "无法准备要翻译的内容", reach: .thisOne)) }
         let desk = library.desk
-        let resumed = desk.drafts(item)?.texts.isEmpty == false
-        return await translate(pieces, with: asker, resumed: resumed) { piece, text in
+        let already = desk.drafts(item)?.texts.values.reduce(0) { $0 + ChineseText.tally($1.unicodeScalars).han } ?? 0
+        return await translate(pieces, with: asker, already: already) { piece, text in
             guard let wait = desk.keep(item, original: piece.text, text) else { return }
             Task {
                 try? await Task.sleep(for: wait)
