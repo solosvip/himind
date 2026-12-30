@@ -62,16 +62,17 @@ test('搜过了、按 Esc：清干净，下回从头来', () => {
 });
 
 test('⌘J：放好选中的那段字，条件不带；没打字就走开的，那段字也不留', () => {
+  const quote = { text: '漂出港口', passage: '纸船漂出港口，两天才回来' };
   openBar(inX);
-  askBar('漂出港口');
-  expect(bar.get()).toMatchObject({ on: true, quote: '漂出港口', query: BLANK });
+  askBar(quote);
+  expect(bar.get()).toMatchObject({ on: true, quote, query: BLANK });
   leaveBar();
   expect(bar.get()).toMatchObject({ on: false, quote: null });
-  askBar('漂出港口');
+  askBar(quote);
   typeInBar('什么意思');
   leaveBar();
   askBar(null);
-  expect(bar.get(), '防：打了一半走开，回来那段字没了').toMatchObject({ on: true, quote: '漂出港口', text: '什么意思' });
+  expect(bar.get(), '防：打了一半走开，回来那段字没了').toMatchObject({ on: true, quote, text: '什么意思' });
 });
 
 test('展开说过的话：点到别处还开着；话交出去框里空出来，接着能说；⌘F 是来搜的，收起来', () => {

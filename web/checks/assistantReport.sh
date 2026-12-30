@@ -1,6 +1,6 @@
 # 网页检查：助手写的报告（助手第 06 张；browserCheck.sh 拼进来跑，自己开页，用 open_shell 和 $S）。
 # 名单、一份报告、右边那一列来源、点小数字打开那句、换上一处下一处、删掉和撤销（1）；正在写的一步步出来、走开了不拽、停下（2）；
-# 窗口窄时来源在最后、图和视频、空着的、后台没开（3）。每个 ✓ 后面写着它防什么问题。
+# 窗口窄时来源在最后、图和视频、空着的、后台没开（3）；让助手改一段：只动选中的那一步、一处处撤（4）。每个 ✓ 后面写着它防什么问题。
 ab set viewport 1440 900 >/dev/null
 report_tools=$(cat <<'JS'
 window.__rp = (() => {
@@ -9,7 +9,7 @@ window.__rp = (() => {
   const side = () => S.$('.sb-nav [data-assistant]').click();
   const rows = () => S.$$('.rp-list-page .rp-row'), recent = () => S.$$('.sb-scope [data-report-row]');
   const page = () => S.$('.rp'), head = () => S.$('.rp > h1')?.textContent ?? null, meta = () => S.$('.rp-meta')?.textContent ?? '';
-  const blocks = () => [...(S.$('.rp-body')?.children ?? [])].map((one) => one.tagName.toLowerCase());
+  const blocks = () => S.$$('.rp-block').map((one) => one.firstElementChild.tagName.toLowerCase());
   const cites = () => S.$$('.rp-body .rp-cite'), lit = () => S.$('.rp-cite[aria-pressed="true"]')?.dataset.cite ?? null;
   const beside = () => S.$$('.detail-rest:not([inert]) .rp-source'), below = () => S.$$('.rp .rp-source');
   const marked = () => [...(CSS.highlights.get('search-hit') ?? [])].map(String).join('');
@@ -28,7 +28,13 @@ window.__rp = (() => {
   const send = () => S.$('.askbar input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
   const grey = () => S.$('.askbar input').placeholder, last = () => F.assistant.talk.at(-1);
   const go = (source) => S.$('.sb-nav [data-source="' + source + '"]').click();
-  return { F, box, side, rows, recent, page, head, meta, blocks, cites, lit, beside, below, marked, seat, tool, menu, toast, press, say, send, grey, last, go };
+  // 改一段：一步步的字、选中一块开头的几个字、变淡的那几处、这份报告现在的字
+  const steps = () => S.$$('.rp-body ol > li').map((one) => one.textContent), faded = () => S.$$('.rp-body [data-changing]');
+  const select = (el) => { const range = document.createRange(), node = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+    range.setStart(node, 0); range.setEnd(node, 6); getSelection().removeAllRanges(); getSelection().addRange(range); };
+  const pill = () => S.$('.rp-pick'), words = () => S.$('.rp-body').textContent;
+  return { F, box, side, rows, recent, page, head, meta, blocks, cites, lit, beside, below, marked, seat, tool, menu, toast, press, say, send, grey, last, go,
+    steps, faded, select, pill, words };
 })();
 true
 JS
@@ -94,8 +100,8 @@ ab eval "$R.tool('复制全文').click()" >/dev/null
 expect "复制全文：出处写成 [2]，最后列着是哪几条（防：粘出去是一堆 [[…]]）" "(() => { const text = $S.sentLast('copy')?.text ?? '';
   return text.startsWith('# 把录音交给 AI 整理') && text.includes('[2]') && text.includes('## 来源') && !text.includes('[[') || text.slice(0, 80); })()"
 ab eval "$S.holdToasts(); $R.tool('更多').click()" >/dev/null
-expect "（更多里有「删除报告」）" "$R.menu().map((one) => one.textContent).join() === '删除报告'"
-ab eval "$R.menu()[0].click()" >/dev/null
+expect "（更多里有「删除报告」；没改过的不列撤销）" "$R.menu().map((one) => one.textContent).join() === '在访达中显示,删除报告'"
+ab eval "$R.menu()[1].click()" >/dev/null
 expect "删掉：回到名单，少了这一份，能撤销（防：停在一页打不开的报告上）" "$S.title() === '写过的报告' && $R.rows().length === 2 && $R.recent().length === 2
   && $R.toast()?.textContent.includes('已删除报告「把录音交给 AI 整理，有哪几种做法」') === true || $S.title()"
 ab eval "[...$S.\$\$('.toast:not([data-leaving]) button')].find((one) => one.textContent === '撤销').click()" >/dev/null
@@ -204,4 +210,72 @@ expect "一份都没写过：说怎么让它写，给一颗按钮（防：一页
 ab eval "$S.\$('.list-pane .empty-state button').click()" >/dev/null
 expect "点「提问」：光标到底下的框里" "!!$S.\$('.askbar[data-on]') && document.activeElement === $S.\$('.askbar input')"
 no_page_errors "助手的报告：空着的"
+fi
+
+if section 4 改一段; then
+open_reports "?sources=all&projects=12&prompts=12&films=6"
+ab eval "$R.F.ai.uses.assistant = 'm00000002'; $R.rows()[0].click()" >/dev/null
+expect "（打开一份）" "$R.steps().length === 3 && !$S.animating()"
+ab eval "window.__was = $R.steps(); window.__all = $R.words(); $R.select($S.\$\$('.rp-body ol > li')[1])" >/dev/null
+expect "选中几个字：旁边浮出「修改这一段」，不压着选中的字，也不出窗口（防：不知道能改、挡住正在看的字）" "(() => {
+  const pill = $R.pill() && $R.box($R.pill()), at = getSelection().getRangeAt(0).getBoundingClientRect();
+  return !!pill && $R.pill().textContent.startsWith('修改这一段') && (pill.bottom <= at.top || pill.y >= at.bottom)
+    && pill.x >= 0 && pill.right <= innerWidth || JSON.stringify(pill); })()"
+ab eval "$pace.hold('assistant'); $R.pill().click()" >/dev/null
+expect "点了：光标到底下的框里，选中的字成了一颗胶囊，列着几句能说的（防：点了不知道该写什么）" "document.activeElement === $S.\$('.askbar input') \
+  && window.__was[1].startsWith($S.\$('.askbar-chip')?.textContent ?? '没有') \
+  && $S.\$\$('.askbar-row').map((one) => one.textContent).join() === '这里再细一点,请核对这一段的原文,改得简短一些'"
+ab eval "$S.\$\$('.askbar-row')[0].click()" >/dev/null
+expect "（在想，正文还没动）" "$R.grey() === '正在思考' && !$R.faded().length"
+ab eval "$pace.step('assistant')" >/dev/null
+expect "在改：只有选中的那一步变淡，别的几步照看，框里写着在做什么（防：改一步，整串都变淡看不了）" "$R.faded().length === 1 && $R.faded()[0].textContent === window.__was[1] \
+  && $R.faded()[0].tagName === 'LI' && $R.grey() === '正在修改报告' || JSON.stringify([$R.faded().length, $R.grey()])"
+check "交过去的带着是哪一份、选中的字和那一段（防：别处也有这几个字，改到别处去）" "(() => { const place = $R.F.assistant.places.at(-1);
+  return place.report === 3 && window.__was[1].startsWith(place.quote) && window.__was[1].startsWith(place.passage.slice(0, 20)) || JSON.stringify(place); })()"
+ab eval "$R.tool('更多').click()" >/dev/null
+expect "正在改的时候「更多」里没有撤销" "$R.menu().map((one) => one.textContent).join() === '在访达中显示,删除报告'"
+ab eval "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))" >/dev/null
+expect "（菜单关了）" "!$R.menu().length"
+ab eval "$pace.step('assistant')" >/dev/null
+expect "改好：只有那一步换了字，框里说改好了、能撤销（防：别的句子也被改了一遍）" "(() => { const now = $R.steps(), was = window.__was;
+  return now.length === 3 && now[0] === was[0] && now[2] === was[2] && now[1] !== was[1] && now[1].startsWith(was[1].slice(0, 12)) && !$R.faded().length
+    && $R.grey() === '改好了这一段。' && !!$S.\$('.askbar-undo') || JSON.stringify([now, $R.grey()]); })()"
+ab eval "$S.\$('.askbar-undo').click()" >/dev/null
+expect "撤销：一个字不差地回来，框里写明撤了（防：撤了还少一句，或者不知道撤没撤）" "$R.words() === window.__all && $R.grey() === '已撤销修改' && !$S.\$('.askbar-undo')"
+
+# 右边开着一条收藏时改，接着改第二处，一处处撤
+ab eval "$R.cites()[0].click()" >/dev/null
+expect "（右边开着一条收藏）" "$S.detail() === 'split' && $R.lit() === '0' && !$S.animating()"
+ab eval "$pace.release('assistant'); $R.select($S.\$('.rp-lead')); $R.say('再细一点')" >/dev/null
+expect "（打好了）" "$S.\$('.askbar-does')?.textContent === '交给助手'"
+ab eval "$R.send()" >/dev/null
+expect "右边开着收藏时改：改好了，那条收藏还开着、报告还在左边（防：改一句，正对着看的原文没了）" "$R.grey() === '改好了这一段。' && $S.\$('.rp-lead').textContent.includes('改的只有这一段') \
+  && $S.detail() === 'split' && $R.seat() !== null && $R.lit() === '0' || JSON.stringify([$R.grey(), $S.detail(), $R.seat(), $R.lit()])"
+ab eval "window.__one = $R.words(); $R.go('reddit')" >/dev/null
+expect "（到 Reddit）" "$S.title().startsWith('全部帖子') && !$S.animating()"
+ab eval "$R.say('开头再细一点')" >/dev/null
+expect "（打好了）" "$S.\$('.askbar-does')?.textContent === '交给助手'"
+ab eval "$R.send()" >/dev/null
+expect "在别的页说：换到那份报告，看着它改（防：说改好了，不知道改在哪）" "$R.head() !== null \
+  && $R.words() !== window.__one && $R.grey() === '改好了这一段。' || JSON.stringify([$S.title(), $R.grey()])"
+ab eval "$S.holdToasts(); $R.tool('更多').click()" >/dev/null
+expect "「更多」里多了「撤销上一次修改」" "$R.menu().map((one) => one.textContent).join() === '撤销上一次修改,在访达中显示,删除报告'"
+ab eval "$R.menu()[0].click()" >/dev/null
+expect "撤一次：只退后改的那一处" "$R.words() === window.__one && $R.toast()?.textContent.includes('已撤销上一次修改') === true"
+ab eval "$R.tool('更多').click()" >/dev/null
+expect "（还有一处能撤）" "$R.menu()[0]?.textContent === '撤销上一次修改'"
+ab eval "$R.menu()[0].click()" >/dev/null
+expect "再撤一次：和改以前一样（防：只能撤一步）" "$R.words() === window.__all"
+ab eval "$R.tool('更多').click()" >/dev/null
+expect "（没有可撤的了）" "$R.menu().map((one) => one.textContent).join() === '在访达中显示,删除报告'"
+ab eval "$R.menu()[0].click()" >/dev/null
+expect "在访达中显示：外框收到是哪一份" "$S.sentLast('reveal')?.what === 'report' && $S.sentLast('reveal').item === 3"
+
+# 窄窗口：框、浮出来的那颗都放得下
+ab set viewport 520 700 >/dev/null
+ab eval "$S.\$\$('.rp-body ol > li')[1].scrollIntoView({ block: 'center' }); $R.select($S.\$\$('.rp-body ol > li')[1])" >/dev/null
+expect "窗口很窄：那颗还在窗口里（防：贴着边被切掉）" "(() => { const pill = $R.pill() && $R.box($R.pill());
+  return !!pill && pill.x >= 0 && pill.right <= innerWidth && pill.y >= 0 && pill.bottom <= innerHeight || JSON.stringify(pill); })()"
+ab set viewport 1440 900 >/dev/null
+no_page_errors "助手的报告：改一段"
 fi

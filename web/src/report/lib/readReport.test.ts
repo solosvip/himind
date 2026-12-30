@@ -7,7 +7,7 @@ const figure = (text: string): ReportFigure =>
   ({ key: 'x/101', text, film: false, src: 'himind://files/item/7/1.webp', poster: null, width: 1200, height: 800 });
 const source = (key: string, title: string): ReportSource => ({ key, group: 'item', kind: 'item', title, note: null, id: null, item: null, gone: false });
 const report: Report = {
-  id: 4, title: '纸船怎么折', asked: '', state: 'done', checking: false, problem: null, beganAt: new Date('2026-11-10T01:03:00Z'),
+  id: 4, title: '纸船怎么折', asked: '', state: 'done', checking: false, problem: null, beganAt: new Date('2026-11-10T01:03:00Z'), edits: 0,
   blocks: [
     { kind: 'text', text: '两种折法[[x/101|纸船漂出港口]]，差在底。' },
     { kind: 'heading', text: '怎么折' },

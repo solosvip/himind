@@ -1,7 +1,9 @@
 // 还没打字时列几句能说的（纯函数）：照他正看着什么给，点一下就交给助手。没开着什么的不列，框里那句灰字已经说了能做什么。
 import type { AssistantPlace } from '../../bridge';
 
-export function hintsFor({ quote, picked, item, topic, prompt, report }: AssistantPlace): string[] {
+export function hintsFor({ quote, passage, picked, item, topic, prompt, report }: AssistantPlace): string[] {
+  // 选中的是报告里的一段：能照着改
+  if (passage) return ['这里再细一点', '请核对这一段的原文', '改得简短一些'];
   if (quote) return ['这段话是什么意思', '还有哪几条讲到这个'];
   if (picked && picked.length > 1) return ['这几条各讲了什么', '这几条的说法有什么不同'];
   if (item !== undefined) return ['这条讲了什么', '还有哪几条讲同一件事'];

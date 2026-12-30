@@ -83,12 +83,14 @@ export function doingText({ doing }: Pick<AssistantLine, 'doing'>): string {
     case 'tree': return '正在查看知识树';
     case 'write': return '正在撰写报告';
     case 'check': return '正在核对报告';
+    case 'revise': return '正在修改报告';
     default: return '正在回答';
   }
 }
 
 /** 答完了、停下了、没答成，框收着时那一行写什么 */
-export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'>): string {
+export function endText(line: Pick<AssistantLine, 'state' | 'answer' | 'problem' | 'refs'> & Partial<Pick<AssistantLine, 'undo'>>): string {
+  if (line.undo === 'done') return '已撤销修改';
   if (line.state === 'failed') return line.problem ?? '未能回答';
   return line.state === 'stopped' ? '已停止' : plainAnswer(line);
 }

@@ -4,7 +4,7 @@ import { afterwards, type AfterInput } from './after';
 
 const ref = (key: string): AssistantRef => ({ key, kind: 'item', title: key, id: 1, author: null, source: 'x' });
 const line = (answer: string, over: Partial<AssistantLine> = {}): AssistantLine => ({
-  id: 1, said: '是哪条', askedAt: new Date(0), state: 'done', answer, problem: null, quote: null, doing: null, refs: [ref('x/1'), ref('x/2')], ...over,
+  id: 1, said: '是哪条', askedAt: new Date(0), state: 'done', answer, problem: null, quote: null, doing: null, refs: [ref('x/1'), ref('x/2')], undo: null, ...over,
 });
 const still: AfterInput = { moved: false, typing: false, here: () => false };
 const one = line('就是这条[[x/1|漂出港口]]。');
@@ -26,4 +26,10 @@ test('走开了、正打着字、自己按了停下：什么都不动（防：�
   for (const after of [gone, typing, afterwards({ ...one, state: 'stopped' }, still)]) {
     expect(after).toEqual({ open: null, show: false });
   }
+});
+
+test('改了他正看着的那一份：框收着，不展开挡着它（防：改一段，说过的话整块弹上来盖住刚改的那段）', () => {
+  const fixed = line('改好了这一段。[[x/1]]', { undo: 'can' });
+  expect(afterwards(fixed, { ...still, here: () => true })).toEqual({ open: null, show: false });
+  expect(afterwards(line('原文里就是这样写的：两回。[[x/1]]'), { ...still, here: () => true }).show, '没改的，为什么要看得到').toBe(true);
 });

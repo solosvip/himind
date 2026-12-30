@@ -227,5 +227,19 @@ extension CoreDatabase {
         CREATE INDEX kb_studied_unheard ON kb_studied(item) WHERE unheard > 0;
         CREATE INDEX kb_studied_by_time ON kb_studied(at);
         """,
+        // 助手第 06 张：用户叫它改了报告的一段（ReportRecords.revise）。body、sources 是改以前的整份，撤的时候换回去；撤了的那一行只留着是哪一句改的
+        """
+        CREATE TABLE assistant_report_edits (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          report_id INTEGER NOT NULL REFERENCES assistant_reports(id) ON DELETE CASCADE,
+          line_id INTEGER REFERENCES assistant_lines(id) ON DELETE SET NULL,
+          body TEXT NOT NULL,
+          sources TEXT NOT NULL,
+          at TEXT NOT NULL,
+          undone_at TEXT
+        );
+        CREATE INDEX assistant_report_edits_by_report ON assistant_report_edits(report_id);
+        CREATE INDEX assistant_report_edits_by_line ON assistant_report_edits(line_id) WHERE line_id IS NOT NULL;
+        """,
     ]
 }

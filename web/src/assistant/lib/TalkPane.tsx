@@ -15,6 +15,7 @@ export interface TalkPaneProps extends Omit<AnswerTextProps, 'line'> {
   older: boolean;
   grip: ReturnType<typeof useGrip>;
   onAgain(line: AssistantLine): void;
+  onUndo(line: AssistantLine): void;
   onOlder(at: HTMLElement): void;
   onRenew(): void;
   onFold(): void;
@@ -24,7 +25,7 @@ export interface TalkPaneProps extends Omit<AnswerTextProps, 'line'> {
 const GAP = 3_600_000;
 const whenText = (at: Date, now: Date) => (daysFrom(at, now) ? `${dateText(at, now)} ${hourText(at)}` : hourText(at));
 
-export function TalkPane({ lines, older, grip, onAgain, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
+export function TalkPane({ lines, older, grip, onAgain, onUndo, onOlder, onRenew, onFold, ...answer }: TalkPaneProps) {
   const log = useRef<HTMLDivElement>(null), follow = useRef(true), put = useRef(0), key = useKeyText(), now = new Date(), last = lines.at(-1);
   useLayoutEffect(() => void (follow.current = true), [last?.id]);
   useLayoutEffect(() => {
@@ -59,7 +60,7 @@ export function TalkPane({ lines, older, grip, onAgain, onOlder, onRenew, onFold
             return (
               <Fragment key={line.id}>
                 {Math.abs(since) > GAP && <time className="ask-when">{whenText(line.askedAt, now)}</time>}
-                <Said line={line} {...answer} onAgain={line === last ? onAgain : undefined} />
+                <Said line={line} {...answer} onUndo={onUndo} onAgain={line === last ? onAgain : undefined} />
               </Fragment>
             );
           })}
@@ -70,12 +71,13 @@ export function TalkPane({ lines, older, grip, onAgain, onOlder, onRenew, onFold
 }
 
 interface SaidProps extends AnswerTextProps {
+  onUndo(line: AssistantLine): void;
   /** 最后一句没答成的，能再来一回 */
   onAgain?(line: AssistantLine): void;
 }
 
-const Said = memo(function Said({ line, onAgain, ...answer }: SaidProps) {
-  const { said, quote, state, problem, doing } = line, running = state === 'running';
+const Said = memo(function Said({ line, onAgain, onUndo, ...answer }: SaidProps) {
+  const { said, quote, state, problem, doing, undo } = line, running = state === 'running';
   return (
     <section className="ask-said">
       <div className="ask-me" data-content="">
@@ -85,6 +87,8 @@ const Said = memo(function Said({ line, onAgain, ...answer }: SaidProps) {
       <div className="ask-ai" data-content="">
         <AnswerText line={line} {...answer} />
         {running && (doing || !line.answer) && <p className="ask-doing"><StatusDot state="running" /><span>{doingText(line)}</span></p>}
+        {undo === 'can' && <Button className="ask-undo" variant="secondary" size="sm" onClick={() => onUndo(line)}>撤销</Button>}
+        {undo === 'done' && <p className="ask-doing">已撤销修改</p>}
         {state === 'stopped' && <p className="ask-doing">已停止</p>}
         {state === 'failed' && (
           <p className="ask-doing" data-bad="">

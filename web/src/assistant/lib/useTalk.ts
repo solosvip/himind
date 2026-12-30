@@ -1,4 +1,4 @@
-// 框和说过的话：头一回画就开始要、跟着变。答完一句，照 after.ts 说的打开那一条、展开；开始写一份报告，人还在原处就收起聊天、换到那一页看着它写。
+// 框和说过的话：头一回画就开始要、跟着变。答完一句，照 after.ts 说的打开那一条、展开；开始写一份报告、改写好的一份，人还在原处就收起聊天、换到那一页看着它写；正看着那一份的不动。
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { AssistantRef, WindowShell } from '../../bridge';
 import { narrowedTo } from './ways';
@@ -23,10 +23,11 @@ export function useTalk(shell: Pick<WindowShell, 'assistant' | 'subscribe'>, aro
       return on && (text !== '' || narrowedTo(query));
     };
     const offWrite = talks.onWrite(({ doing }, from) => {
-      const { spot, onOpen } = latest.current, id = doing!.report!;
-      if (from !== spot || typing()) return;
+      const { spot, here, onOpen } = latest.current, id = doing!.report!;
+      const ref: AssistantRef = { kind: 'report', key: `r${id}`, id, title: doing!.what ?? '', author: null, source: null };
+      if (from !== spot || typing() || here(ref)) return;
       foldBar();
-      onOpen({ kind: 'report', key: `r${id}`, id, title: doing!.what ?? '', author: null, source: null }, undefined);
+      onOpen(ref, undefined);
     });
     const offEnd = talks.onEnd((line, from) => {
       const { spot, here, onOpen } = latest.current;

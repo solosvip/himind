@@ -5,7 +5,7 @@ import Synchronization
 /// 助手（docs/adr/0028、0029）：用户说一句，接着前面的问他给「助手」选的模型。它要找、要读的由 himind 替它做（AssistantHands），做完再问，直到它答话。
 /// - 说的、答的先记进资料库再交出去；AI 那边的会话（AITalk）只为快，最多开一段（Assistant+Talk）。
 /// - 原话攒多了，答完以后把更早的压成要点，不挡着下一句（Assistant+Fold）。
-/// - 要分几段才答得清的，写成一份报告（Assistant+Report）。
+/// - 要分几段才答得清的，写成一份报告（Assistant+Report）；写好的能只改一段（Assistant+Revise）。
 actor Assistant {
     /// 除了 first、rounds、quick，都是多少个字。各家一次能收多长不知道，定一个都收得下的
     struct Limits: Sendable {
@@ -55,6 +55,8 @@ actor Assistant {
     /// 正在写的报告；摆进报告里的图各多大（Assistant+Report）
     var writing: Sheet?
     var sizes: [String: [Int]] = [:]
+    /// 正在改写好的哪一份、哪几块（Assistant+Revise）
+    var revising: Revising?
     /// 没压成的那回原话有多长：再攒四分之一才又试，不每句都白问一回
     var unfolded = 0
 
@@ -148,6 +150,9 @@ actor Assistant {
                 shown.state = .stopped
             }
         }
+        if line.state == .done, let edit = try await library.reportEdit(by: line.id), edit.undo == .done || revising?.report != edit.report {
+            shown.undo = edit.undo
+        }
         let cited = AssistantCites.all(in: shown.answer).map(\.key)
         if !cited.isEmpty { shown.refs = try await library.assistantRefs(cited) }
         return shown
@@ -191,6 +196,11 @@ actor Assistant {
             case .report(let title, let use):
                 if let written = await write(title, use, for: line, asker, draft) { return written }
                 turn.next(said, "这几条都读不到了：\(use.joined(separator: "、"))。再找一遍，或者直接答用户。" + Self.left(left))
+            case .revise(let one):
+                switch await revise(one, for: line, asker, draft) {
+                case .said(let result): return result
+                case .unfit(let why): turn.next(said, why + "。" + Self.left(left))
+                }
             case .order where left == 0: break
             case .order(let steps):
                 let done = await hands.run(steps) { draft.begin($0) }

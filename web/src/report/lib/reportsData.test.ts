@@ -23,6 +23,8 @@ function desk() {
       list: async () => { store.asked++; return reply(); },
       one: async () => { throw new Error('用不着'); },
       remove: async (id: number) => { if (!store.broken) store.list = store.list.filter((had) => had.id !== id); return reply(); },
+      undo: async (id: number) => (id === 1 ? { ok: false as const, reason: 'gone' as const, message: '没有可以撤销的修改' } : reply()),
+      reveal: async () => ({ ok: false as const, reason: 'failed' as const, message: '未能获取这份报告的文件位置' }),
       restore: async (id: number) => { store.list = [one(id), ...store.list].sort((a, b) => b.id - a.id); return reply(); },
     },
   });
@@ -65,5 +67,13 @@ describe('写过的报告', () => {
     store.broken = true;
     expect(await data.remove(one(1))).toBe(false);
     expect([data.get().reports.length, toasts[1]!.text]).toEqual([2, '未能删除报告：无法连接后台']);
+  });
+
+  test('撤掉最近改的一处、在访达中显示：没成的说清为什么（防：点了没有动静）', async () => {
+    const { data } = desk();
+    await data.undo(2);
+    await data.undo(1);
+    await data.reveal(2);
+    expect(toasts.map((one) => one.text)).toEqual(['已撤销上一次修改', '未能撤销修改：没有可以撤销的修改', '无法在访达中显示：未能获取这份报告的文件位置']);
   });
 });

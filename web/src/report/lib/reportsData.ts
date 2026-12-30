@@ -18,6 +18,10 @@ export interface ReportsData {
   again(): void;
   /** 删掉一份，提示条上能撤销；没删成回 false */
   remove(one: Pick<ReportSummary, 'id' | 'title'>): Promise<boolean>;
+  /** 撤掉最近让助手改的一处 */
+  undo(id: number): Promise<void>;
+  /** 在访达中显示它那份 MD */
+  reveal(id: number): Promise<void>;
 }
 
 type DataShell = Pick<WindowShell, 'reports' | 'subscribe'>;
@@ -68,6 +72,15 @@ export function createReportsData({ reports, subscribe }: DataShell): ReportsDat
       if (reply.ok) showToast(`已删除报告「${title}」`, { icon: 'trash', actions: [{ label: '撤销', onClick: () => void restore(id) }] });
       else showToast(`未能删除报告：${why(reply)}`, { icon: 'alert' });
       return reply.ok;
+    },
+    async undo(id) {
+      const reply = await take(reports.undo(id));
+      if (reply.ok) showToast('已撤销上一次修改', { icon: 'undo' });
+      else showToast(`未能撤销修改：${why(reply)}`, { icon: 'alert' });
+    },
+    async reveal(id) {
+      const reply = await reports.reveal(id);
+      if (!reply.ok) showToast(`无法在访达中显示：${why(reply)}`, { icon: 'alert' });
     },
   };
 }

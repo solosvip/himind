@@ -92,11 +92,13 @@ extension Assistant {
         let used = Set(text.keys), listed = row.state == .writing ? row.sources : row.sources.filter { used.contains($0.key) }
         let sources = try await library.reportSources(listed), pictures = try await measured(try await library.reportPictures(text.figures, row.sources))
         return .init(id: row.id, title: row.title, asked: row.asked, state: row.state, checking: checking ? true : nil, problem: row.problem,
-                     beganAt: row.beganAt, blocks: text.shown(pictures), sources: sources)
+                     beganAt: row.beganAt, edits: try await library.reportEdits(id),
+                     blocks: text.shown(pictures, changing: revising.flatMap { $0.report == id ? $0.part : nil }), sources: sources)
     }
 
     func removeReport(_ id: Int64) async throws {
         guard writing?.id != id else { throw Rejection(status: 409, message: "这份报告正在写，请先停止") }
+        guard revising?.report != id else { throw Rejection(status: 409, message: "这份报告正在修改，请先停止") }
         guard try await library.removeReport(id) else { throw Rejection(status: 404, message: "找不到这份报告，可能已被删除") }
     }
 
@@ -125,8 +127,8 @@ extension Assistant {
 }
 
 extension ReportText {
-    /// 给窗口的一块块。读不出来的图不给：字里说的还在
-    func shown(_ pictures: [String: Library.ReportPicture]) -> [ReportAPI.Block] {
+    /// 给窗口的一块块。读不出来的图不给：字里说的还在。changing 是正在改的那一段
+    func shown(_ pictures: [String: Library.ReportPicture], changing: Part? = nil) -> [ReportAPI.Block] {
         func shown(_ figures: [Figure]) -> [ReportAPI.Figure]? {
             let some = figures.compactMap { one in
                 pictures[one.spot].map { picture in
@@ -136,7 +138,7 @@ extension ReportText {
             }
             return some.isEmpty ? nil : some
         }
-        return blocks.compactMap { block in
+        func shown(_ block: Block) -> ReportAPI.Block? {
             switch block {
             case .heading(let text): .init(kind: .heading, text: text)
             case .text(let text): .init(kind: .text, text: text)
@@ -144,6 +146,12 @@ extension ReportText {
             case .table(let head, let rows): .init(kind: .table, head: head, rows: rows)
             case .figures(let figures): shown(figures).map { .init(kind: .figures, figures: $0) }
             }
+        }
+        return blocks.enumerated().compactMap { index, block in
+            var one = shown(block)
+            guard let changing, changing.blocks.contains(index) else { return one }
+            if let items = changing.items { items.forEach { one?.items?[$0].changing = true } } else { one?.changing = true }
+            return one
         }
     }
 }

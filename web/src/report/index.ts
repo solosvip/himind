@@ -6,4 +6,5 @@ export { SourceList } from './lib/SourceList';
 export { reportFeed, type ReportFeed } from './lib/reportFeed';
 export { useReport } from './lib/useReport';
 export { useReports } from './lib/reportsData';
+export { reportMenu } from './lib/reportMenu';
 export { useSpot } from './lib/spot';

@@ -12,8 +12,10 @@ export const ASSISTANT_STOP_PATH = '/v1/assistant/stop';
 export const ASSISTANT_NEW_PATH = '/v1/assistant/new';
 export const ASSISTANT_PAST_PATH = '/v1/assistant/past';
 export const ASSISTANT_REOPEN_PATH = '/v1/assistant/reopen';
+export const ASSISTANT_UNDO_PATH = '/v1/assistant/undo';
 export const ASSISTANT_PATHS = [
   ASSISTANT_PATH, ASSISTANT_LINE_PATH, ASSISTANT_SAY_PATH, ASSISTANT_STOP_PATH, ASSISTANT_NEW_PATH, ASSISTANT_PAST_PATH, ASSISTANT_REOPEN_PATH,
+  ASSISTANT_UNDO_PATH,
 ];
 
 /** 说的时候窗口里开着什么：「这条」「这几条」「这句」照它认。没有的不写 */
@@ -30,6 +32,8 @@ export interface AssistantPlace {
   picked?: number[];
   /** 选中的一段字 */
   quote?: string;
+  /** 选中的字在报告里的：那一段开头的几十个字。改的是哪一段照它认 */
+  passage?: string;
 }
 
 const KINDS = ['item', 'topic', 'entry', 'prompt', 'report'] as const;
@@ -44,17 +48,19 @@ export interface AssistantRef {
   source: string | null;
 }
 
-/** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它，what 是题目 */
-const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check'] as const;
+/** think 等模型想；search 在找，what 是找什么；read 在读，what 是标题；tree 在看知识树；write 在写报告、check 在核对它、revise 在改它的一段，what 是题目 */
+const DOINGS = ['think', 'search', 'read', 'tree', 'write', 'check', 'revise'] as const;
 export interface AssistantDoing {
   kind: (typeof DOINGS)[number];
   what: string | null;
-  /** 正在写、正在核对的是哪一份报告 */
+  /** 正在写、核对、修改的是哪一份报告 */
   report: number | null;
 }
 
 /** running 正在答；stopped 用户停下的，或者答到一半 himind 关了；failed 没答成，problem 写着为什么 */
 const STATES = ['running', 'done', 'stopped', 'failed'] as const;
+/** can 这一句改过东西，撤得回去；done 已经撤了 */
+const UNDOS = ['can', 'done'] as const;
 export interface AssistantLine {
   id: number;
   said: string;
@@ -68,6 +74,8 @@ export interface AssistantLine {
   /** 正在做哪一步；已经在写、答完了是 null */
   doing: AssistantDoing | null;
   refs: AssistantRef[];
+  /** 没改过东西、撤不了的是 null */
+  undo: (typeof UNDOS)[number] | null;
 }
 
 /** 收起来的一段聊天：头一句、最后一句是什么时候说的 */
@@ -91,6 +99,8 @@ export interface AssistantApi {
   past(): Promise<Result<AssistantClosed[]>>;
   /** 接着收起来的那一段说，现在这段收起来 */
   reopen(id: number): Promise<Result<AssistantLine[]>>;
+  /** 撤掉这一句改的；后来又改过的不撤，照后台的话 */
+  undo(id: number): Promise<Result<AssistantLine[]>>;
 }
 
 export function assistantApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): AssistantApi {
@@ -103,6 +113,7 @@ export function assistantApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): A
     fresh: () => talk(ASSISTANT_NEW_PATH),
     past: () => get(ASSISTANT_PAST_PATH, [], parsePast, '收起的聊天'),
     reopen: (id) => talk(ASSISTANT_REOPEN_PATH, { id }),
+    undo: (id) => talk(ASSISTANT_UNDO_PATH, { id }),
   };
 }
 
@@ -116,6 +127,7 @@ export function parseLine(raw: unknown): AssistantLine | null {
   return {
     id: raw.id, said: raw.said, askedAt, state, answer: raw.answer, problem: words(raw.problem), quote: words(raw.quote),
     doing: kind && { kind, what: words(step.what), report: isInteger(step.report) ? step.report : null }, refs,
+    undo: known(UNDOS, raw.undo),
   };
 }
 

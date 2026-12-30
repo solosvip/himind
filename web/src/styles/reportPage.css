@@ -24,5 +24,6 @@
   --report-thumb-h: 44px;
   --report-thumb-r: 7px;
   --report-rise: 8px; /* 新写好的一块从下面这么远升上来 */
+  --t-report-lit: 2200; /* 一段改好了，底下那层浅蓝亮多久 */
   --report-foot: 168px; /* 正文滚到底，最后一行离窗口底边至少这么多：底下的框展开两三行也盖不着 */
 }

@@ -36,6 +36,8 @@ struct ReportCheck: Sendable {
     }
 
     let sources: [String: Source]
+    /// 改一段的时候：他自己补充的话不用写出处，写明是他说的
+    var told = false
 
     /// 核对一遍：回换好原话的正文，和对不上的几句
     func run(_ report: ReportText) -> (report: ReportText, faults: [Fault]) {
@@ -43,7 +45,7 @@ struct ReportCheck: Sendable {
         let cited = report.blocks.map { block in ReportText.texts(in: block).flatMap { AssistantCites.all(in: $0).map(\.key) } }
         report.rewrite { text, place in
             let units = Self.sentences(text)
-            let bare = AssistantCites.all(in: text).isEmpty && Self.needsSource(text, place)
+            let bare = AssistantCites.all(in: text).isEmpty && Self.needsSource(text, place) && !(told && text.contains(Self.told))
             return units.enumerated().map { index, unit in
                 defer { at += 1 }
                 var (unit, why) = quoted(unit)
@@ -119,6 +121,8 @@ struct ReportCheck: Sendable {
 
     /// 自己算出来的数，它要写上这几个字
     static let reckoned = "算下来"
+    /// 用户自己补充的，写上这几个字
+    static let told = "你说的"
 
     /// 这一段要不要写出处：说没弄清的、引出下面几点的、表格里的、图下面的不用
     private static func needsSource(_ text: String, _ place: ReportText.Place) -> Bool {

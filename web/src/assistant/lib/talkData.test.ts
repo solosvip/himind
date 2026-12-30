@@ -3,7 +3,7 @@ import type { AssistantLine, ShellEvent } from '../../bridge';
 import { createTalkData, running } from './talkData';
 
 const line = (id: number, state: AssistantLine['state'], answer = ''): AssistantLine => ({
-  id, said: `第 ${id} 句`, askedAt: new Date(0), state, answer, problem: null, quote: null, doing: null, refs: [],
+  id, said: `第 ${id} 句`, askedAt: new Date(0), state, answer, problem: null, quote: null, doing: null, refs: [], undo: null,
 });
 const ok = <T,>(value: T) => ({ ok: true as const, value });
 
@@ -21,6 +21,10 @@ function desk() {
       },
       fresh: async () => { store.lines = []; return ok([]); },
       past: async () => ok([{ id: 3, said: '旧的', at: new Date(0) }]),
+      undo: async (id: number) => {
+        store.lines = store.lines.map((one) => (one.id === id ? { ...one, undo: 'done' as const } : one));
+        return ok([...store.lines]);
+      },
       reopen: async () => { store.lines = [line(30, 'done', '旧的答')]; return ok([...store.lines]); },
     },
   });
@@ -64,6 +68,16 @@ describe('和助手说过的话', () => {
     store.lines[0] = { ...line(1, 'running'), doing: { ...doing, kind: 'check' } };
     await vi.advanceTimersByTimeAsync(1200);
     expect(wrote).toEqual(['4@X|']);
+  });
+
+  test('撤掉一句改的：那一句记着撤过了，不算又答完一句（防：撤一下，页面又被拽到报告那儿）', async () => {
+    const { store, data, push } = desk(), ended: number[] = [];
+    store.lines = [{ ...line(1, 'done', '改好了这一段。'), undo: 'can' }, line(2, 'done')];
+    data.start();
+    data.onEnd((one) => ended.push(one.id));
+    await push({ type: 'assistant' });
+    expect((await data.undo(1)).ok).toBe(true);
+    expect([data.get().lines.map((one) => one.undo), ended, data.get().fresh]).toEqual([['done', null], [], null]);
   });
 
   test('推送和看一眼都看到答完了：只说一回（防：打开那条以后又被拽回去一次）', async () => {

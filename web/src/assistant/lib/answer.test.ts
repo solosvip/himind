@@ -60,5 +60,8 @@ describe('助手答的一段话怎么排', () => {
     expect(plainAnswer({ answer: '先说结论：\n- 一\n- 二', refs: [] })).toBe('先说结论： 一 二');
     expect(doingText({ doing: { kind: 'read', what: running!.doing!.what, report: null } })).toBe('正在阅读「纸船遇见纸鲸」');
     expect(doingText({ doing: null })).toBe('正在回答');
+    expect(doingText({ doing: { kind: 'revise', what: '纸船怎么折', report: 4 } })).toBe('正在修改报告');
+    expect(endText({ state: 'done', answer: '改好了这一段。', problem: null, refs: [], undo: 'can' })).toBe('改好了这一段。');
+    expect(endText({ state: 'done', answer: '改好了这一段。', problem: null, refs: [], undo: 'done' })).toBe('已撤销修改');
   });
 });

@@ -65,9 +65,9 @@ struct ReportText: Equatable, Sendable {
 
     // MARK: - 认
 
-    private enum Part { case line(String), row([String]), blank }
+    private enum Line { case line(String), row([String]), blank }
 
-    private static func parts(of text: String) -> [Part] {
+    private static func parts(of text: String) -> [Line] {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/^```[a-z]*\n|\n```$/, with: "")
         return text.components(separatedBy: .newlines).map { line in
             let line = line.trimmingCharacters(in: .whitespaces)
@@ -93,7 +93,7 @@ struct ReportText: Equatable, Sendable {
         return cells.map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
-    private static func add(_ part: Part, to blocks: inout [Block]) {
+    private static func add(_ part: Line, to blocks: inout [Block]) {
         switch part {
         case .blank: return
         case .row(let cells):

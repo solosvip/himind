@@ -7,8 +7,22 @@ enum AssistantOrder: Equatable {
     case order([Step])
     /// 写一份报告：题目，照哪几条写。写了它，单子里别的就不做了
     case report(String, use: [String])
+    /// 改写好的一份里的一段。同样，单子里别的就不做了
+    case revise(Revision)
     /// 看得出是单子，可是读不出来：为什么
     case broken(String)
+
+    struct Revision: Equatable, Sendable {
+        let report: Int64
+        /// 那一段开头的几个字，照抄的；他自己选中了字的不写
+        var part: String?
+        /// 他要怎么改
+        let ask: String
+        /// 不要那一段了：himind 自己拿掉，不用再问
+        var drop = false
+        /// 写它时没用过、这回要照着写的
+        var use: [String] = []
+    }
 
     enum Step: Equatable, Sendable {
         case search(String, source: String?, from: String?, to: String?)
@@ -34,6 +48,14 @@ enum AssistantOrder: Equatable {
         他要写成报告的，回：{"do":[{"report":"阳台种番茄怎么种","use":["x/123","n0000000045"]}]}
         - 题目写他问的是哪件事，不超过 20 个字。use 写照哪几条写：编号，要紧的在前，最多 \(mostUsed) 条，说法相反的都放进来，不相干的不放。
         - 原文由 himind 交给写的人，你只管挑，不用一条条先读。写好了 himind 会告诉他，这一回别的都不用写。
+
+        他要改一份写好的报告里的一段（「这里再细一点」「这句不对」「换成表格」「这段不要了」），回：
+        {"do":[{"revise":"r12","ask":"第二步写清每次浇多少水"}]}
+        - revise 写报告的编号。ask 把他要怎么改说全：哪句不对、该是什么样、想看到什么。一回改一段，改好了 himind 会告诉他。
+        - 他不要那一段了，写 "drop":true，不用写 ask：{"do":[{"revise":"r12","drop":true}]}
+        - 他选中了字，改的就是选中的那一段。没选的加上 "part"，照抄那一段开头的十来个字；没看过那份报告的，先 read 它。
+        - 写那份报告时用过的原文 himind 会带上。还要照别的几条写，加 "use" 写编号。
+        - 整份都要重来的，用 report 另写一份。
         """
 
     init(_ reply: String) {
@@ -51,6 +73,10 @@ enum AssistantOrder: Equatable {
             guard (1...Self.most).contains(list.count) else { throw Unfit(why: "do 里要写 1～\(Self.most) 样") }
             if let one = list.first(where: { $0["report"] != .null }) {
                 self = try Self.report(one)
+                return
+            }
+            if let one = list.first(where: { $0["revise"] != .null }) {
+                self = .revise(try Self.revision(one))
                 return
             }
             var steps: [Step] = []
@@ -72,7 +98,7 @@ enum AssistantOrder: Equatable {
     /// 单子从哪儿起：写着 {"do" 的，或者一上来就是 {"search" 这几样的。提示词里也有 JSON，别的都算是答用户的话
     private static func start(of text: String) -> String.Index? {
         if let found = text.firstRange(of: /\{\s*"do"\s*:/) { return found.lowerBound }
-        return text.prefixMatch(of: /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report)"\s*:)/)?.range.upperBound
+        return text.prefixMatch(of: /(?:```[a-z]*\s*)?(?=\{\s*"(?:search|read|tree|report|revise)"\s*:)/)?.range.upperBound
     }
 
     /// 从这里起的那个对象：后面又带了话的，从最后一个括号往前试
@@ -87,12 +113,24 @@ enum AssistantOrder: Equatable {
     }
 
     private static func report(_ one: JSONValue) throws(Unfit) -> AssistantOrder {
-        let title = one["report"].string?.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces) ?? ""
-        var had: Set<String> = []
-        let use = (one["use"].array ?? []).compactMap { $0.string?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && had.insert($0).inserted }
+        let title = one["report"].string?.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces) ?? "", use = used(one)
         guard !title.isEmpty else { throw Unfit(why: "report 要写报告的题目") }
         guard !use.isEmpty else { throw Unfit(why: "use 要写照哪几条写：一串编号") }
         return .report(String(title.prefix(60)), use: Array(use.prefix(mostUsed)))
+    }
+
+    private static func revision(_ one: JSONValue) throws(Unfit) -> Revision {
+        let id = one["revise"].string.flatMap { $0.wholeMatch(of: /\s*r([0-9]+)\s*/) }.flatMap { Int64($0.output.1) }
+        guard let id else { throw Unfit(why: "revise 要写报告的编号，像 r12") }
+        let ask = one["ask"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "", drop = one["drop"] == .bool(true)
+        guard drop || !ask.isEmpty else { throw Unfit(why: "ask 要写他要怎么改") }
+        let part = one["part"].string?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return .init(report: id, part: part?.isEmpty == false ? part : nil, ask: ask, drop: drop, use: Array(used(one).prefix(mostUsed)))
+    }
+
+    private static func used(_ one: JSONValue) -> [String] {
+        var had: Set<String> = []
+        return (one["use"].array ?? []).compactMap { $0.string?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && had.insert($0).inserted }
     }
 
     private static func step(_ one: JSONValue) throws(Unfit) -> Step {

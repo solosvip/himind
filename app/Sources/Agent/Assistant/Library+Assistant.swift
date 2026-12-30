@@ -97,6 +97,7 @@ extension Library {
         if let picked = place.picked, !picked.isEmpty { try named(Array(picked.prefix(50)), "选中了 \(picked.count) 条收藏：") }
         // 选中的字可能就在不给看的那条里：跟着不说
         if !hidden, let quote = place.quote?.trimmingCharacters(in: .whitespacesAndNewlines), !quote.isEmpty {
+            if place.report != nil, let passage = place.passage, !passage.isEmpty { parts.append(PickedWords.from(passage)) }
             parts.append(PickedWords.note(quote))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "；")
@@ -123,7 +124,19 @@ extension Library {
 /// 附注最后写着的、他选中的那段字：怎么写进去，怎么认回来给窗口看
 enum PickedWords {
     static let lead = "选中了这段字：「", longest = 500
-    static func note(_ quote: String) -> String { "\(lead)\(quote.prefix(longest))」" }
+    /// 太长的掐中间：头尾都在，选到哪为止看得出来
+    static func note(_ quote: String) -> String {
+        "\(lead)\(quote.count > longest ? "\(quote.prefix(longest - 60))……\(quote.suffix(58))" : quote)」"
+    }
+
+    private static let start = "在报告的这一段里：「", end = "……」；"
+    /// 选中的字在报告的哪一段：写在选中的字前面
+    static func from(_ passage: String) -> String { "\(start)\(oneLine(passage).prefix(60))……」" }
+    static func passage(in place: String?) -> String? {
+        guard let place, let start = place.range(of: start), let end = place.range(of: end, range: start.upperBound..<place.endIndex) else { return nil }
+        return String(place[start.upperBound..<end.lowerBound])
+    }
+    private static func oneLine(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 
     static func read(in place: String?) -> String? {
         guard let place, place.hasSuffix("」"), let lead = place.range(of: lead) else { return nil }

@@ -31,39 +31,72 @@ struct ReportPen: Sendable {
     /// 离题目最近的几段：收藏编号 → 像的在前
     typealias Near = @Sendable ([Int64], String) async -> [Int64: [String]]
 
-    /// 写。一个字没写就说太长了的，材料减半再来一回
+    /// 写。写到哪了记在 sheet 上
     mutating func write(_ title: String, _ materials: [ReportMaterial], near: Near,
                         on sheet: Assistant.Sheet) async -> Result<String, AIClient.Failure> {
-        let topic = title + "\n" + line.said, seen = materials.map { AssistantHands.Seen(key: $0.source.key, title: $0.source.title) }
+        let said = line.said
+        return await put(materials, about: title + "\n" + said, near, .write, title, blank: { sheet.text.isEmpty }, heard: { sheet.add($0) }) {
+            ReportScript.ask(said, title: title, $0)
+        }
+    }
+
+    /// 只改一段，改好的核对过才回：对不上的去掉，都对不上是空的
+    mutating func revise(_ row: ReportRecords.Row, _ report: ReportText, _ place: ReportText.Part, how: String, _ materials: [ReportMaterial],
+                         near: Near) async -> Result<ReportScript.Revised, AIClient.Failure> {
+        let part = report.taking(place), asked = line.said, heading = report.heading(before: place.blocks.lowerBound)
+        let picked = PickedWords.read(in: line.place), about = [row.title, how, AssistantCites.bare(part.markdown)].joined(separator: "\n")
+        let result = await put(materials, about: about, near, .revise, row.title, blank: { true }, heard: { _ in }) {
+            ReportScript.revise(row, report, part, said: asked, picked: picked, how: how, $0)
+        }
+        guard case .success(let reply) = result else { return result.map { _ in .dropped } }
+        let said = ReportScript.revised(reply, under: heading)
+        guard case .text(let whole) = said else { return .success(said) }
+        var new = whole.without(report, except: part)
+        // 核对的时候带着它上面的小标题：开头那一段、「没弄清的」那一节，没有出处也留着，别处不行
+        let above = ReportText.Block.heading(heading ?? row.title), alone = place.blocks.lowerBound > 0
+        if alone { new.blocks.insert(above, at: 0) }
+        new = await checked(new, materials, again: true, was: part, asked: row.asked + "\n" + asked)
+        if alone, new.blocks.first == above { new.blocks.removeFirst() }
+        return .success(.text(new))
+    }
+
+    /// 带着原文问一回。一个字没写就说太长了的，原文减半再来一回
+    private mutating func put(_ materials: [ReportMaterial], about topic: String, _ near: Near, _ kind: AssistantAPI.Doing.Kind, _ title: String,
+                              blank: () -> Bool, heard: @escaping AIClient.Heard, _ words: ([String]) -> String) async -> Result<String, AIClient.Failure> {
+        let seen = materials.map { AssistantHands.Seen(key: $0.source.key, title: $0.source.title) }
         var room = room
         while true {
             given = await Self.fitted(materials, in: room, topic, near)
             let texts = zip(materials, given).map { "# 编号 \($0.source.key)\n\($1)" }
             if let failure = await open() { return .failure(failure) }
-            let result = await ask(ReportScript.ask(line.said, title: title, texts), did: .init(kind: .write, what: title, seen: seen)) { sheet.add($0) }
-            guard case .failure(let failure) = result, failure.reach == .shorter, sheet.text.isEmpty, room == self.room, !Task.isCancelled else {
-                return result
-            }
+            let result = await ask(words(texts), did: .init(kind: kind, what: title, seen: seen), heard)
+            guard case .failure(let failure) = result, failure.reach == .shorter, blank(), room == self.room, !Task.isCancelled else { return result }
             room /= 2
             await close()
         }
     }
 
-    /// 逐句核对：对不上的去掉。again 是写完了的：去掉以前让它重写一回
-    mutating func checked(_ report: ReportText, _ materials: [ReportMaterial], again: Bool) async -> ReportText {
+    /// 逐句核对：对不上的去掉。again 是写完了的：去掉以前让它重写一回。was 是改一段时原来的那一段：没动过的几句以前核对过，凭的那条后来删了也留着
+    mutating func checked(_ report: ReportText, _ materials: [ReportMaterial], again: Bool, was: ReportText? = nil, asked: String? = nil) async -> ReportText {
         let check = ReportCheck(sources: Dictionary(zip(materials, given).map { one, given in
-            (one.source.key, .init(full: one.full, given: given, asked: line.said))
-        }, uniquingKeysWith: { a, _ in a }))
+            (one.source.key, .init(full: one.full, given: given, asked: asked ?? line.said))
+        }, uniquingKeysWith: { a, _ in a }), told: was != nil)
+        let kept = was?.sentences ?? [], shots = was?.figures.map(\.spot) ?? []
+        func run(_ report: ReportText) -> (report: ReportText, faults: [ReportCheck.Fault]) {
+            let (report, faults) = check.run(report)
+            return (report, faults.filter { !kept.contains($0.sentence) })
+        }
         let placed = report.keeping { figure in
+            if shots.contains(figure.spot) { return true }
             guard let source = materials.first(where: { $0.source.key == figure.key })?.source else { return false }
             return figure.kind == .made ? source.kind == .prompt : source.media?.contains(where: figure.shows) == true
         }
-        let (first, faults) = check.run(placed)
+        let (first, faults) = run(placed)
         guard !faults.isEmpty, again, !Task.isCancelled,
               case .success(let reply) = await ask(ReportScript.redo(faults), did: .init(kind: .check), { _ in }) else {
             return ReportCheck.settled(first, without: faults)
         }
-        let (second, left) = check.run(ReportCheck.redone(first, ReportScript.redone(reply, faults)))
+        let (second, left) = run(ReportCheck.redone(first, ReportScript.redone(reply, faults)))
         return ReportCheck.settled(second, without: left)
     }
 

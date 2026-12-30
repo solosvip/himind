@@ -238,7 +238,8 @@ import Testing
         }
         #expect(try await desk.agent.get(API.talk, origin: TestAgent.pluginOrigin).status == 403)
         #expect(try await desk.agent.get("\(API.line)?id=9").status == 404)
-        for path in API.paths { #expect(WindowAPI.forwarded.contains(path), "防：后台加了路，外框没放行") }
+        // 报告的文件在哪只告诉外框，不给网页
+        for path in API.paths { #expect(WindowAPI.forwarded.contains(path) == (path != ReportAPI.place), "防：后台加了路，外框没放行：\(path)") }
     }
 }
 

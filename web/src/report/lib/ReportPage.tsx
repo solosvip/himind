@@ -1,16 +1,18 @@
 // 一份报告：题目、哪天写的用了几条，下面先答、再分开说。正在写的写好一块出一块，那时候的出处还没核对，只是一个小圆点，核对完才是能点的小数字。
-// 右边放得下时，凭哪几条写的列在右边（外壳摆）；放不下时列在最后面。
-import { useMemo, useSyncExternalStore } from 'react';
+// 右边放得下时，凭哪几条写的列在右边（外壳摆）；放不下时列在最后面。写好的能选中一段叫助手改：正在改的那几块变淡，改好换上（swap.ts）。
+import { useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Report, ReportSource } from '../../bridge';
 import { Failed } from '../../library';
 import { Count, StatusDot, useStable } from '../../parts';
 import { dateText } from '../../shared';
 import { BlockView } from './BlockView';
+import { PickAsk } from './PickAsk';
 import { QuotePeek, usePeek } from './QuotePeek';
 import { numbersOf, spotsOf } from './readReport';
 import type { ReportFeed } from './reportFeed';
 import { SourceList } from './SourceList';
 import { held, hold } from './spot';
+import { useSwap } from './swap';
 import { useReport } from './useReport';
 import '../../styles/reportPage.css';
 import './report.css';
@@ -22,16 +24,18 @@ export interface ReportPageProps {
   /** 右边开着哪条收藏 */
   opened: number | null;
   onOpen(source: ReportSource, quote?: string): void;
+  /** 叫开底下的框，带上选中的字 */
+  onAsk(): void;
 }
 
-export function ReportPage({ feed, beside, opened, onOpen }: ReportPageProps) {
+export function ReportPage({ feed, onAsk, ...rest }: ReportPageProps) {
   const { report, state } = useReport(feed);
-  if (report) return <Written {...{ report, beside, opened, onOpen }} />;
+  if (report) return <Written {...{ report, onAsk, ...rest }} />;
   if (state.status === 'loading') return null;
   return <Failed title="无法打开这份报告" offline={state.status === 'offline'} message={state.message ?? ''} again={feed.again} />;
 }
 
-function Written({ report, beside, opened, onOpen }: { report: Report } & Pick<ReportPageProps, 'beside' | 'opened' | 'onOpen'>) {
+function Written({ report, beside, opened, onOpen, onAsk }: { report: Report } & Omit<ReportPageProps, 'feed'>) {
   const { blocks, sources, state } = report, writing = state === 'writing', now = useMemo(() => new Date(), [report]);
   const numberOf = useMemo(() => numbersOf(sources), [sources]), spots = useMemo(() => spotsOf(report), [report]);
   /** 每一块以前有几处 */
@@ -43,7 +47,10 @@ function Written({ report, beside, opened, onOpen }: { report: Report } & Pick<R
       return from;
     });
   }, [blocks, sources]);
-  const spot = useSyncExternalStore(held.subscribe, held.get), on = spot?.report === report.id && spot.item === opened ? spot.at : null;
+  const spot = useSyncExternalStore(held.subscribe, held.get), body = useRef<HTMLDivElement>(null), lit = useRef<HTMLElement>(null);
+  // 改过一段，后面的都挪了一位：不再是那一条的就不亮
+  const on = spot?.report === report.id && spot.item === opened && spots[spot.at]?.source.item?.id === opened ? spot.at : null;
+  useSwap(report, body, lit);
   const peek = usePeek(spots);
   const open = useStable((at: number) => {
     const { source, quote } = spots[at]!;
@@ -60,17 +67,18 @@ function Written({ report, beside, opened, onOpen }: { report: Report } & Pick<R
     <article className="rp" data-writing={writing || undefined} {...peek.over}>
       <h1 data-report-head="" data-content="">{report.title}</h1>
       <Meta report={report} now={now} />
-      <div className="rp-body" data-content="">
+      <div className="rp-body" data-content="" ref={body}>
         {blocks.map((block, at) => (
-          <BlockView
-            key={at}
-            {...{ block, sources, numberOf, writing }}
-            lead={at === 0}
-            from={before[at]!}
-            on={on !== null && on >= before[at]! && on < (before[at + 1] ?? spots.length) ? on : null}
-            onCite={open}
-            onOpen={openPicture}
-          />
+          <div key={at} className="rp-block" data-passage={writing ? undefined : ''} data-changing={block.changing} aria-busy={block.changing}>
+            <BlockView
+              {...{ block, sources, numberOf, writing }}
+              lead={at === 0}
+              from={before[at]!}
+              on={on !== null && on >= before[at]! && on < (before[at + 1] ?? spots.length) ? on : null}
+              onCite={open}
+              onOpen={openPicture}
+            />
+          </div>
         ))}
         {writing && !blocks.length && <div className="rp-wait" aria-hidden="true"><i /><i /><i /></div>}
       </div>
@@ -80,6 +88,8 @@ function Written({ report, beside, opened, onOpen }: { report: Report } & Pick<R
           <SourceList {...{ report, now, onOpen }} />
         </section>
       )}
+      <i className="rp-lit" ref={lit} aria-hidden="true" />
+      {!writing && <PickAsk {...{ body, onAsk }} />}
       <QuotePeek {...peek} now={now} />
     </article>
   );

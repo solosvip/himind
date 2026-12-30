@@ -1,15 +1,17 @@
 // 助手写的报告用的路和回话的格式（助手第 06 张），照后台的 app/Sources/Shared/ReportAPI.swift 写；样例在 app/Tests/Samples/WindowMessages.json。
-// 在聊天里说一句就开始写，写到哪了隔一会儿问一次（one）；写好、停下、删了、放回来，外框推一声「assistant」。
+// 在聊天里说一句就开始写，写到哪了隔一会儿问一次（one）；写好、停下、改了一段、撤了、删了、放回来，外框推一声「assistant」。
 import { every, known, words } from './assistantRead';
 import { isFields, isInteger, parseItems, parseTime, type Item } from './protocol';
-import type { ImportWire } from './importProtocol';
+import type { ExportWire } from './exportProtocol';
+import { parseSaved } from './saveProtocol';
 import type { Result } from './shell';
 
 export const REPORTS_PATH = '/v1/assistant/reports';
 export const REPORT_PATH = '/v1/assistant/report';
 export const REPORT_REMOVE_PATH = '/v1/assistant/report/remove';
 export const REPORT_RESTORE_PATH = '/v1/assistant/report/restore';
-export const REPORT_PATHS = [REPORTS_PATH, REPORT_PATH, REPORT_REMOVE_PATH, REPORT_RESTORE_PATH];
+export const REPORT_UNDO_PATH = '/v1/assistant/report/undo';
+export const REPORT_PATHS = [REPORTS_PATH, REPORT_PATH, REPORT_REMOVE_PATH, REPORT_RESTORE_PATH, REPORT_UNDO_PATH];
 
 /** writing 正在写；stopped 用户停下的，或者写到一半 himind 关了；failed 没写成。后两样留着已经写出来的 */
 const STATES = ['writing', 'done', 'stopped', 'failed'] as const;
@@ -44,14 +46,16 @@ export interface ReportPoint {
   text: string;
   /** 紧跟着这一步、这一点的图 */
   figures: ReportFigure[];
+  changing?: true;
 }
 
-/** 一块正文。字里指着哪一条写成 [[编号]]、[[编号|原话]]，加粗写成 **字** */
-export type ReportBlock =
+/** 一块正文。字里指着哪一条写成 [[编号]]、[[编号|原话]]，加粗写成 **字**。changing 是助手正在改它；只改一步步里的一步的，写在那一步上 */
+export type ReportBlock = (
   | { kind: 'heading' | 'text'; text: string }
   | { kind: 'list'; ordered: boolean; items: ReportPoint[] }
   | { kind: 'table'; head: string[]; rows: string[][] }
-  | { kind: 'figures'; figures: ReportFigure[] };
+  | { kind: 'figures'; figures: ReportFigure[] }
+) & { changing?: true };
 
 const GROUPS = ['knowledge', 'item', 'github', 'prompt'] as const;
 const KINDS = ['item', 'topic', 'entry', 'prompt', 'report'] as const;
@@ -82,6 +86,8 @@ export interface Report {
   checking: boolean;
   problem: string | null;
   beganAt: Date;
+  /** 让助手改过几处，都撤得回去 */
+  edits: number;
   blocks: ReportBlock[];
   /** 第几条就是正文里的几号；正在写的是交给模型的全部 */
   sources: ReportSource[];
@@ -94,14 +100,20 @@ export interface ReportsApi {
   one(id: number): Promise<Result<Report>>;
   remove(id: number): Promise<Result<ReportSummary[]>>;
   restore(id: number): Promise<Result<ReportSummary[]>>;
+  /** 撤掉最近改的一处。没有可撤的 reason 是 gone，正在改的照后台的话 */
+  undo(id: number): Promise<Result<ReportSummary[]>>;
+  /** 在访达中显示另存的那份 MD */
+  reveal(id: number): Promise<Result<{ path: string }>>;
 }
 
-export function reportsApi({ get, send }: Pick<ImportWire, 'get' | 'send'>): ReportsApi {
+export function reportsApi({ get, send, ask, read }: ExportWire): ReportsApi {
   return {
     list: () => get(REPORTS_PATH, [], parseReports, '报告'),
     one: (id) => get(REPORT_PATH, [`id=${id}`], parseReport, '报告'),
     remove: (id) => send('POST', REPORT_REMOVE_PATH, { id }, parseReports, '报告'),
     restore: (id) => send('POST', REPORT_RESTORE_PATH, { id }, parseReports, '报告'),
+    undo: (id) => send('POST', REPORT_UNDO_PATH, { id }, parseReports, '报告'),
+    reveal: async (item) => read('reveal', await ask((id) => ({ type: 'reveal', id, what: 'report', item })), parseSaved, '文件位置'),
   };
 }
 
@@ -117,13 +129,19 @@ export function parseReport(raw: unknown): Report | null {
   if (!isFields(raw) || !isInteger(raw.id) || typeof raw.title !== 'string' || typeof raw.asked !== 'string') return null;
   const state = known(STATES, raw.state), beganAt = parseTime(raw.began_at), blocks = every(raw.blocks, parseBlock), sources = every(raw.sources, parseSource);
   if (!state || !beganAt || !blocks || !sources) return null;
-  return { id: raw.id, title: raw.title, asked: raw.asked, state, checking: raw.checking === true, problem: words(raw.problem), beganAt, blocks, sources };
+  const { id, title, asked } = raw, edits = isInteger(raw.edits) ? raw.edits : 0;
+  return { id, title, asked, state, checking: raw.checking === true, problem: words(raw.problem), beganAt, edits, blocks, sources };
 }
 
 const text = (raw: unknown) => (typeof raw === 'string' ? raw : null);
 
 function parseBlock(raw: unknown): ReportBlock | null {
   if (!isFields(raw)) return null;
+  const block = parseShape(raw);
+  return block && raw.changing === true ? { ...block, changing: true } : block;
+}
+
+function parseShape(raw: Record<string, unknown>): ReportBlock | null {
   switch (raw.kind) {
     case 'heading':
     case 'text': return typeof raw.text === 'string' ? { kind: raw.kind, text: raw.text } : null;
@@ -146,7 +164,7 @@ function parseBlock(raw: unknown): ReportBlock | null {
 function parsePoint(raw: unknown): ReportPoint | null {
   if (!isFields(raw) || typeof raw.text !== 'string') return null;
   const figures = raw.figures === undefined ? [] : every(raw.figures, parseFigure);
-  return figures && { text: raw.text, figures };
+  return figures && { text: raw.text, figures, ...(raw.changing === true && { changing: true }) };
 }
 
 function parseFigure(raw: unknown): ReportFigure | null {

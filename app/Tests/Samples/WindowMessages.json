@@ -1585,6 +1585,16 @@
     "requestReport": { "type": "request", "id": 1048, "method": "GET", "path": "/v1/assistant/report?id=4" },
     "removeReport": { "type": "request", "id": 1049, "method": "POST", "path": "/v1/assistant/report/remove", "body": "{\"id\":4}" },
     "restoreReport": { "type": "request", "id": 1050, "method": "POST", "path": "/v1/assistant/report/restore", "body": "{\"id\":4}" },
+    "undoReport": { "type": "request", "id": 1051, "method": "POST", "path": "/v1/assistant/report/undo", "body": "{\"id\":4}" },
+    "undoAssistantLine": { "type": "request", "id": 1052, "method": "POST", "path": "/v1/assistant/undo", "body": "{\"id\":14}" },
+    "sayAboutReport": {
+      "type": "request",
+      "id": 1053,
+      "method": "POST",
+      "path": "/v1/assistant/say",
+      "body": "{\"text\":\"这里再细一点\",\"place\":{\"page\":\"纸船怎么折\",\"report\":4,\"quote\":\"差在底\",\"passage\":\"两种折法1，差在底。\"}}"
+    },
+    "revealReport": { "type": "reveal", "id": 1054, "what": "report", "item": 4 },
     "requestIntros": {
       "type": "request",
       "id": 975,
@@ -3804,6 +3814,26 @@
     "doing": { "kind": "write", "what": "纸船怎么折", "report": 4 },
     "refs": [{ "key": "r4", "kind": "report", "title": "纸船怎么折", "id": 4 }]
   },
+  "assistantRevising": {
+    "id": 14,
+    "said": "这里再细一点",
+    "asked_at": "2026-11-10T01:06:00Z",
+    "state": "running",
+    "answer": "",
+    "quote": "差在底",
+    "doing": { "kind": "revise", "what": "纸船怎么折", "report": 4 },
+    "refs": []
+  },
+  "assistantRevised": {
+    "id": 14,
+    "said": "这里再细一点",
+    "asked_at": "2026-11-10T01:06:00Z",
+    "state": "done",
+    "answer": "改好了这一段。[[r4]]",
+    "quote": "差在底",
+    "refs": [{ "key": "r4", "kind": "report", "title": "纸船怎么折", "id": 4 }],
+    "undo": "can"
+  },
   "assistantReports": {
     "reports": [
       { "id": 5, "title": "纸鲸有几种", "state": "writing", "began_at": "2026-11-10T01:05:00Z", "used": 0 },
@@ -3816,8 +3846,9 @@
     "asked": "纸船怎么折，我存过的都怎么说",
     "state": "done",
     "began_at": "2026-11-10T01:03:00Z",
+    "edits": 1,
     "blocks": [
-      { "kind": "text", "text": "两种折法[[x/101|纸船漂出港口]]，差在底。" },
+      { "kind": "text", "text": "两种折法[[x/101|纸船漂出港口]]，差在底。", "changing": true },
       { "kind": "heading", "text": "怎么折" },
       {
         "kind": "list",
@@ -3829,7 +3860,7 @@
               { "key": "x/101", "n": 1, "text": "折到一半", "film": false, "src": "himind://files/item/7/1.webp?v=0123abcd", "width": 1200, "height": 800 }
             ]
           },
-          { "text": "把底撑开" }
+          { "text": "把底撑开", "changing": true }
         ]
       },
       { "kind": "table", "head": ["", "薄纸", "厚纸"], "rows": [["漂多久", "一刻钟", "没写到"]] },
@@ -3859,6 +3890,7 @@
     "state": "writing",
     "checking": true,
     "began_at": "2026-11-10T01:05:00Z",
+    "edits": 0,
     "blocks": [],
     "sources": []
   },
