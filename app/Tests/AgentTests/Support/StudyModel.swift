@@ -230,6 +230,6 @@ final class StudyModel: AIAsker, @unchecked Sendable {
 
     static func turned(_ code: String, _ fact: Fact, by: String = "", quote: String = "", spots: [JSONValue] = []) -> JSONValue {
         .object(["id": .string(code), "怎样": .string(fact.how.rawValue), "内容": .string(fact.how == .changed ? fact.text : ""), "从": .string("2026-11-09"),
-                 "凭": .string(by), "原话": .string(quote), "放在": .array(spots), "为什么": .string("新的这份说了")])
+                 "凭": .string(by), "谁说的": .string(fact.who), "原话": .string(quote), "放在": .array(spots), "为什么": .string("新的这份说了")])
     }
 }

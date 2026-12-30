@@ -53,7 +53,7 @@ struct StudyAnswer: Sendable, Equatable {
         var id: String
         /// 「怎样」写的不是那几种的是 nil
         var how: How?
-        var text = "", holds = "", from = "", by = "", quote = "", why = ""
+        var text = "", holds = "", from = "", by = "", who = "", quote = "", why = ""
         var spots: [Spot] = []
     }
 
@@ -102,7 +102,7 @@ struct StudyAnswer: Sendable, Equatable {
         }
         turned = rows("动旧的").map {
             .init(id: text($0["id"]), how: How(rawValue: text($0["怎样"])), text: text($0["内容"]), holds: text($0["条件"]), from: text($0["从"]),
-                  by: text($0["凭"]), quote: text($0["原话"]), why: text($0["为什么"]), spots: spots($0["放在"]))
+                  by: text($0["凭"]), who: text($0["谁说的"]), quote: text($0["原话"]), why: text($0["为什么"]), spots: spots($0["放在"]))
         }
         heads = rows("页头").map { .init(id: text($0["id"]), what: text($0["是什么"])) }.filter { !$0.id.isEmpty && !$0.what.isEmpty }
     }

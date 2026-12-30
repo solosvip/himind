@@ -38,6 +38,8 @@ struct StudyDraft: Sendable {
         /// 这一份也说了它，原话是哪一句（整份留着的可以没有）
         var cited = false
         var quote: KeptQuote?
+        /// 旧的那条，这一份里是谁说的；空的是写这份的人自己
+        var heard = ""
         /// 这次怎么动它的、为什么、从哪天起、换成了哪一条（编的号）
         var how: StudyAnswer.How?
         var why = ""
@@ -260,6 +262,7 @@ struct StudyDraft: Sendable {
         case .same:
             claims[at].cited = true
             claims[at].quote = claims[at].quote ?? quote
+            if claims[at].heard.isEmpty { claims[at].heard = one.who }
         case .unsure:
             (claims[at].how, claims[at].why, claims[at].said.unsure) = (.unsure, one.why, true)
         case .ended, .wrong:
@@ -273,8 +276,9 @@ struct StudyDraft: Sendable {
                 return new
             }
             spots += wanted.filter { one in !spots.contains { $0.page == one.page } }
-            // 旧的那句是谁说的，和改过以后的不相干：凭这次哪一条改的，就是那一条的人；没写的就是这一份的作者
-            var said = Past(id: "", text: one.text, holds: one.holds.orNil, since: one.from.orNil, who: by.map { claims[$0].said.who } ?? [], saved: saved)
+            // 旧的那句是谁说的，和改过以后的不相干：凭这次哪一条改的，就是那一条的人；它自己写了的照它；都没写的就是这一份的作者
+            let who = by.map { claims[$0].said.who } ?? [one.who].filter { !$0.isEmpty }
+            var said = Past(id: "", text: one.text, holds: one.holds.orNil, since: one.from.orNil, who: who, saved: saved)
             guard !claims[at].isNew else {
                 if said.since == nil { said.since = claims[at].said.since }
                 if said.who.isEmpty { said.who = claims[at].said.who }

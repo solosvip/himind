@@ -40,7 +40,7 @@ extension SaverTools.Tool {
             "quote": ToolCard.text("这条收藏里撑着它的那句原话，一个字不差地抄"),
             "by": ToolCard.text("你是哪个工具，比如 Claude Code、Codex。用户看得到是谁补的"),
             "section": ToolCard.text("放在那一页的哪一节，照页上的写。拿不准就不写"),
-            "who": ToolCard.text("这句话是作者转述别人的，写那个人的名字；作者自己说的不写"),
+            "who": ToolCard.text("这句话是作者转述别人的，写那个人的名字，原文没写是谁就写「没写是谁」；作者自己说的不写"),
             "opinion": ToolCard.yes("是谁的看法、评价、推荐，不是事实的，写 true"),
         ], required: ["page", "item", "text", "quote", "by"])
 }

@@ -91,10 +91,10 @@ enum KnowledgeWording {
 
 /// 树上一句凭什么站得住，没有 AI 写的理由时 himind 自己写的那几种
 extension KnowledgeWording {
-    /// 只有一处来源的：是谁说的；不知道是谁的只说一处
-    static func alone(_ name: String?) -> String {
-        guard let name, !name.isEmpty else { return "仅一处来源" }
-        return amid("仅", name, "一处来源")
+    /// 只有一处来源的：是谁说的；不知道是谁的只说一处。hazy：还有几处也这么说，可没写是谁，算不出是不是另一个人
+    static func alone(_ name: String?, hazy: Bool = false) -> String {
+        guard let name, !name.isEmpty else { return hazy ? "几处都没写是谁说的" : "仅一处来源" }
+        return amid("仅", name, hazy ? "一处写明是谁说的" : "一处来源")
     }
 
     /// 没有一处直接这么说，是照别的一条推出来的：why 是推的理由

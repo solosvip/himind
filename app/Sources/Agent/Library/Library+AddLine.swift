@@ -32,7 +32,8 @@ extension Library {
         guard QuoteFinder(text).kept(line.quote) != nil else { throw refuse("这条收藏里找不到这句原话。quote 要从它的原文里一个字不差地抄") }
         let unknown = SettleNumerals(text + "\n" + topic.name).unknown(in: line.text)
         guard unknown.isEmpty else { throw refuse("这条收藏里没有这几个数：\(unknown.joined(separator: "、"))") }
-        guard Speaker.isAuthor(line.who, "", byline: source.head.author) || !PageNames([("", Speaker.name(line.who))]).counts(in: text).isEmpty else {
+        let named = !Speaker.isAuthor(line.who, "", byline: source.head.author) && !Speaker.isUnknown(line.who)
+        guard !named || !PageNames([("", Speaker.name(line.who))]).counts(in: text).isEmpty else {
             throw refuse("这条收藏里没有提到「\(line.who)」。作者自己说的，who 不用写")
         }
 

@@ -364,9 +364,9 @@ private final class KnowledgeStudying {
 
     /// 这一份也这么说：谁说的、原话、哪天
     private func cite(_ claim: String, _ one: StudyDraft.Claim, relation: Knowledge.Relation) throws {
-        // 旧的那条，谁说的写的是以前那几个人；这一份只知道是作者
-        let who = one.isNew ? one.said.who.first ?? "" : "", relayed = !Speaker.isAuthor(who, source.author, byline: source.byline)
-        let speaker = relayed ? people[PageNames.key(who)] ?? people[PageNames.key(Speaker.name(who))] : people[PageNames.key(source.author)]
+        // 旧的那条，「谁说的」写的是以前那几个人；这一份是谁说的另记着
+        let who = one.isNew ? one.said.who.first ?? "" : one.heard, relayed = !Speaker.isAuthor(who, source.author, byline: source.byline)
+        let speaker = relayed ? people[PageNames.key(who)] ?? people[Speaker.key(who)] : people[PageNames.key(source.author)]
         try turn.insert(.sources, [
             "id": .text(KnowledgeID.new(.source)), "claim": .text(claim), "item": .integer(kept), "position": try turn.next(.sources, "claim", claim),
             "text": .text(one.isNew && !one.follows ? one.said.text : one.quote?.text ?? one.said.text),
@@ -377,11 +377,28 @@ private final class KnowledgeStudying {
         ])
     }
 
-    /// 直接说了这一句的几个人，不重复
-    private func voices(_ claim: String) throws -> [(key: String, name: String)] {
+    /// 直接说了这一句的一个人
+    private struct Voice {
+        /// 凭什么认他：他那一页的号、名字、账号，有一样对得上就是同一个人。没写是谁的，空着
+        var keys: Set<String>
+        var name: String
+
+        var isKnown: Bool { !keys.isEmpty }
+    }
+
+    /// 直接说了这一句的几个人，不重复。照源头算：几份转述的是同一个人，还是一个
+    private func voices(_ claim: String) throws -> [Voice] {
         try database.rows(KnowledgeStore.voicesOfClaim, [.text(claim)]).reduce(into: []) { found, row in
-            let name = Speaker.name(row[1].text ?? ""), key = row[0].text ?? PageNames.key(name)
-            if !key.isEmpty, !found.contains(where: { $0.key == key }) { found.append((key, name)) }
+            let name = Speaker.name(row[1].text ?? "")
+            guard !Speaker.isUnknown(name) else { return found.append(.init(keys: [], name: name)) }
+            // 一格里写了几个人的，拆开认
+            let calls = ([name, row[2].text ?? ""] + name.split(separator: "、").map(String.init)).map(Speaker.key).filter { !$0.isEmpty }
+            var one = Voice(keys: Set(calls + calls.compactMap { people[$0] } + [row[0].text].compactMap { $0 }), name: name)
+            let same = found.indices.filter { !found[$0].keys.isDisjoint(with: one.keys) }
+            guard let first = same.first else { return found.append(one) }
+            for index in same { one.keys.formUnion(found[index].keys) }
+            found[first].keys = one.keys
+            for index in same.dropFirst().reversed() { found.remove(at: index) }
         }
     }
 
@@ -391,17 +408,21 @@ private final class KnowledgeStudying {
         let row = try turn.claim(claim).row
         guard KnowledgeTable.mine(row["mine"]?.text)["mark"] == nil, let old = row["mark"]?.text.flatMap(Knowledge.Mark.init(rawValue:)),
               old == .single || old == .opinion else { return }
-        let voices = try voices(claim), first = voices.first?.name ?? "", unsaid = row["why"]?.text?.isEmpty != false || again
+        let voices = try voices(claim), known = voices.filter(\.isKnown), unsaid = row["why"]?.text?.isEmpty != false || again
         if voices.isEmpty {
             if unsaid { try turn.update(.claims, claim, ["why": .text(KnowledgeWording.derived(because))]) }
         } else if old == .opinion {
-            guard unsaid else { return }
-            let relayed = first != source.author && !first.isEmpty
-            try turn.update(.claims, claim, ["why": .text(KnowledgeWording.opinion(of: source.author, relayed: relayed, who: relayed ? first : nil))])
-        } else if voices.count > 1 {
-            try turn.update(.claims, claim, ["mark": .text(Knowledge.Mark.confirmed.rawValue), "why": .text(KnowledgeWording.agreed(voices.map(\.name)))])
-        } else if unsaid {
-            try turn.update(.claims, claim, ["why": .text(KnowledgeWording.alone(first))])
+            guard unsaid, let first = voices.first else { return }
+            let relayed = first.name != source.author && !first.name.isEmpty
+            let why = KnowledgeWording.opinion(of: source.author, relayed: relayed, who: relayed && first.isKnown ? first.name : nil)
+            try turn.update(.claims, claim, ["why": .text(why)])
+        } else if known.count > 1 {
+            try turn.update(.claims, claim, ["mark": .text(Knowledge.Mark.confirmed.rawValue), "why": .text(KnowledgeWording.agreed(known.map(\.name)))])
+        } else {
+            let name = known.first?.name, why = KnowledgeWording.alone(name, hazy: voices.count > max(known.count, 1))
+            // 写着的是上面这几种的，跟着换；AI 写的理由不动
+            let own = [nil, name].flatMap { one in [true, false].map { KnowledgeWording.alone(one, hazy: $0) } }
+            if unsaid || own.contains(row["why"]?.text ?? "") { try turn.update(.claims, claim, ["why": .text(why)]) }
         }
     }
 
@@ -429,9 +450,10 @@ private final class KnowledgeStudying {
 }
 
 extension KnowledgeStore {
-    /// 一条说法是谁直接说的（补充的、相反的不算）：认到了页的给页的号，转述的给他转的那一位，别的给作者
+    /// 一条说法是谁直接说的（补充的、相反的不算）：认到了页的给页的号，转述的给他转的那一位，别的给作者和他的账号
     static let voicesOfClaim = """
-        SELECT o.speaker, CASE WHEN o.origin = 'relayed' THEN COALESCE(o.who, k.author) ELSE COALESCE(NULLIF(p.author_name, ''), i.author_handle, k.author) END
+        SELECT o.speaker, CASE WHEN o.origin = 'relayed' THEN COALESCE(o.who, k.author) ELSE COALESCE(NULLIF(p.author_name, ''), i.author_handle, k.author) END,
+          CASE WHEN o.origin = 'relayed' THEN NULL ELSE i.author_handle END
         FROM kb_sources o JOIN kb_items k ON k.id = o.item LEFT JOIN items i ON i.id = k.item_id LEFT JOIN item_previews p ON p.item_id = i.id
         WHERE o.claim = ? AND o.relation = 'same' ORDER BY o.position, o.id
         """

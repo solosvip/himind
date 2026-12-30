@@ -74,7 +74,7 @@ struct VerifyReader {
         var nicer = question.online ? [] : loose
         if line.why.count > Self.longest { nicer.append("「为什么」\(line.why.count) 个字，太长：一句话说清，四十来个字") }
         if ([line.why, line.text ?? ""] + line.remarks.map(\.note)).contains(where: { $0.contains { "他她".contains($0) } }) {
-            nicer.append("写了「他」「她」：换成名字，或者「作者」")
+            nicer.append("写了「他」「她」：换成名字；原文没写是谁的，写「没写是谁」")
         }
         nicer += kept.filter { $0.says.isEmpty && !Self.chinese($0.quote) }.map { "「\($0.quote.prefix(20))」是外文，后面写一句它说的是什么" }
         nicer += kept.filter { $0.role == nil }.map { "\($0.url) 前面写清是「出处」还是「第三方」、叫什么" }
@@ -121,7 +121,8 @@ struct VerifyReader {
         case .confirmed:
             let others = question.elsewhere.filter { other in kept.contains { SettleSource.same(other.url, $0.url) } }
             guard claim.mark != .confirmed else { return true }
-            return Set(claim.supports.map(\.voice) + others.map(\.voice)).count > 1 && (claim.supports.contains(where: \.fair) || !others.isEmpty)
+            let voices = Set(claim.supports.filter { !$0.isHearsay }.map(\.voice) + others.map(\.voice))
+            return voices.count > 1 && (claim.supports.contains(where: \.fair) || !others.isEmpty)
         case .wrong: return !kept.isEmpty
         case .disputed: return !kept.isEmpty || !(claim.against.isEmpty || claim.supports.isEmpty)
         case .single, .unchecked: return false
@@ -187,7 +188,8 @@ struct VerifyReader {
     private func evidence(_ mark: VerifyAnswer.Mark, _ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim, _ pages: [VerifyAnswer.Page]) -> String? {
         switch mark {
         case .confirmed:
-            guard Set(claim.supports.filter(\.fair).map(\.voice)).count < 2, !pages.contains(where: { !Self.isOwnWord($0, claim) }) else { return nil }
+            let voices = Set(claim.supports.filter { $0.fair && !$0.isHearsay }.map(\.voice))
+            guard voices.count < 2, !pages.contains(where: { !Self.isOwnWord($0, claim) }) else { return nil }
             return pages.isEmpty ? "标了已证实，可没有核得到的网页，收藏里也没有两个互不相干的人这么说"
                 : "标了已证实，可查过的只有这么说的人自己发的那条：找别处的出处、别人试过的写进「查过」，没有就记「单一来源」"
         case .wrong:

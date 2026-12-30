@@ -294,7 +294,7 @@ AgentTests.PromptSwapTests	9	15.53	2/7
 AgentTests.PromptStepsTests	4	0.42	6/7
 AgentTests.PromptWebTests	2	0.49	6/7
 AgentTests.LostVideoTests	3	0.74	2/7
-AgentTests.SettleCompareTests	12	1.69	5/7
+AgentTests.SettleCompareTests	13	1.80	5/7
 AgentTests.AutoTranslateTests	13	6.14	3/7
 AgentTests.AskedWordsTests	5	0.63	4/7
 AgentTests.KnowledgeTablesTests	5	23.96	7/7
@@ -307,6 +307,7 @@ AgentTests.StudyDeskTests	6	7.34	3/7
 AgentTests.StudyQueueTests	10	3.73	3/7
 AgentTests.StudyCheckTests	9	0.02	6/7
 AgentTests.StudyFollowTests	6	1.72	1/7
+AgentTests.StudyVoiceTests	5	1.20	3/7
 AgentTests.ReaderRosterTests	4	0.24	1/7
 AgentTests.KnowledgeRowsTests	8	0.96	3/7
 AgentTests.TopTests	7	1.45	3/7
