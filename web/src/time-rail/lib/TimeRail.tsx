@@ -3,6 +3,7 @@
 // 一共几条变了（新收进来、删掉了）、过了零点，重新数；上回没数成（后台没开、出错），后台又在了也再数。列表告诉这里眼前那条（ref 上的 viewing）；跳到一段交给外面（onJump）。
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
 import type { Binned, Filter, SearchFilter, Shell } from '../../bridge';
+import { onNewDay } from '../../shared';
 import { DateChip } from './DateChip';
 import { loadSegments } from './loadSegments';
 import { Rail, type Viewing } from './Rail';
@@ -95,10 +96,6 @@ export function TimeRail({ shell, source, filter, category, author, trash, searc
 /** 今天：过了零点换一个（「今天」「昨天」、每天一段跟着挪） */
 function useToday(): Date {
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-    const timer = setTimeout(() => setNow(new Date()), midnight - Date.now() + 1000);
-    return () => clearTimeout(timer);
-  }, [now]);
+  useEffect(() => onNewDay(() => setNow(new Date())), []);
   return now;
 }

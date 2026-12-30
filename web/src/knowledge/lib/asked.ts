@@ -1,5 +1,6 @@
-// 问后台要来的一份知识库数据：存着，回到那一页马上有；知识库变了、后台重新连上时再要一次。要不到时留着上次的。
+// 问后台要来的一份知识库数据：存着，回到那一页马上有；知识库变了、后台重新连上、过了零点时再要一次。要不到时留着上次的。
 import type { Result, Shell } from '../../bridge';
+import { onNewDay } from '../../shared';
 
 export type Asked<T> =
   | { phase: 'loading' }
@@ -50,6 +51,7 @@ export function createAsk<T>(shell: Pick<Shell, 'subscribe'>, ask: () => Promise
       online = event.online;
     }
   });
+  onNewDay(changed);
   again();
   return {
     get: () => state,
