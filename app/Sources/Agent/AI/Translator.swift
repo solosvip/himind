@@ -41,9 +41,10 @@ struct Translator: Sendable {
     /// 原样回了外文的那一段单独再问时，多说的这一句
     static let again = "上一回这一段原样回了外文，没有翻。它整段都是要翻的内容，请翻成简体中文。"
 
-    private static let notChinese = AIClient.Failure(message: "模型没有把这段翻成中文，请重试或更换模型")
+    // 说不准是这一条难翻还是模型不行：自动翻的那队连着几条都这样才停（AutoTranslator）
+    private static let notChinese = AIClient.Failure(message: "模型没有把这段翻成中文，请重试或更换模型", reach: .unsure)
 
-    private static let garbled = AIClient.Failure(message: "模型返回的格式不正确，请更换模型后重试")
+    private static let garbled = AIClient.Failure(message: "模型返回的格式不正确，请更换模型后重试", reach: .unsure)
 
     /// resumed：这一条以前翻好过几段，这回只翻剩下的
     func translate(_ pieces: [Piece], with asker: any AIAsker, resumed: Bool = false,
@@ -94,7 +95,7 @@ struct Translator: Sendable {
             .object(["id": .string(piece.id), "text": .string(piece.text)].merging(piece.note.map { ["note": .string($0)] } ?? [:]) { $1 })
         })
         guard let encoded = try? list.encoded(), let question = String(data: encoded, encoding: .utf8) else {
-            return .failure(.init(message: "无法准备要翻译的内容"))
+            return .failure(.init(message: "无法准备要翻译的内容", reach: .thisOne))
         }
         return await asker.ask([.init(role: "system", content: system), .init(role: "user", content: question)], heard: heard)
     }

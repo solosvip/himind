@@ -167,6 +167,7 @@ actor AutoTranslator {
             busy += 1
             pause = (Date().addingTimeInterval(failure.wait ?? pace.delays[min(busy, pace.delays.count) - 1]), temporary.waits)
         } else if failure.reach == .everything {
+            AgentLog.write("自动翻译停住了：\(failure.message)")
             try await library.setTranslatingStopped(failure.plain)
         } else {
             AgentLog.write("自动翻译：\(job.target) 没翻成：\(failure.message)")

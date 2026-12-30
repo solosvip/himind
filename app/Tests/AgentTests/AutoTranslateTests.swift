@@ -102,7 +102,7 @@ import Testing
 
     /// 等模型被问到第几回
     static func asked(_ speaker: Speaker, _ count: Int) async throws {
-        for _ in Patience() where speaker.asked.count < count { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { if speaker.asked.count >= count { break }; try await Task.sleep(for: .milliseconds(10)) }
         try #require(speaker.asked.count >= count)
     }
 
@@ -148,7 +148,7 @@ import Testing
 
         speaker.holding = true
         try await Self.refresh(agent, [("104", "The wind did"), ("105", "Then the tide")])
-        for _ in Patience() where try await Self.detail(agent).translating == nil { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in Patience() { if try await Self.detail(agent).translating != nil { break }; try await Task.sleep(for: .milliseconds(10)) }
         #expect(try await Self.detail(agent).translating?.contains("105") == true)
         speaker.holding = false
     }
@@ -170,13 +170,15 @@ import Testing
 
         typealias H = FakeGitHub
         func project(_ n: Int, _ readme: String) async throws -> ItemDetail.Detail {
-            let raw = H.project(name: "lamp-\(n)", id: "\(5000 + n)", readme: H.readme("<p>\(readme)</p>"), without: ["cover", "avatar"])
+            let raw = H.project(name: "lamp-\(n)", id: "\(5000 + n)", readme: H.readme("<p>\(readme)</p>"),
+                                extra: ["description": .string("A made-up lamp for your terminal")], without: ["cover", "avatar"])
             #expect(try await agent.post("/v1/collect", H.collect(id: "\(5000 + n)", raw: raw)).status == 200)
             await Self.settle(agent)
             return try await Self.detail(agent, try #require(try agent.rows("SELECT id FROM items WHERE source_id = '\(5000 + n)'").first?[0].integer))
         }
         #expect(try await project(1, "A small lamp that knows when you sleep").root.translation != nil)
-        #expect(try await project(2, String(repeating: long, count: 5)).root.translation == nil)
+        let big = try await project(2, String(repeating: long, count: 5)).root
+        #expect(big.translatable == true && big.translation == nil)
     }
 
     // MARK: - 开关和以前的
@@ -215,7 +217,8 @@ import Testing
         let speaker = Speaker(), clock = TestClock(), old = try await Self.start(speaker, choose: false, clock: clock)
         try await Self.save(old, Self.thread())
         try await Self.save(old, [T.tweet("200", text: "整条都是中文写的", lang: "zh")], root: "200")
-        let raw = FakeGitHub.project(name: "lamp", id: "5001", readme: FakeGitHub.readme("<p>A small lamp</p>"), without: ["cover", "avatar"])
+        let raw = FakeGitHub.project(name: "lamp", id: "5001", readme: FakeGitHub.readme("<p>A small lamp that knows when you sleep</p>"),
+                                     extra: ["description": .string("A made-up lamp for your terminal")], without: ["cover", "avatar"])
         _ = try await old.post("/v1/collect", FakeGitHub.collect(id: "5001", raw: raw))
         // 装回还没有这一样的那个版本
         try old.sql("DELETE FROM translate_jobs")
@@ -313,8 +316,8 @@ import Testing
         speaker.babbles = true
         for n in 1...5 { try await Self.save(agent, [T.tweet("\(n)00", text: "\(Self.root) \(n)", lang: "en")], root: "\(n)00") }
         await Self.settle(agent)
-        #expect(Set(speaker.asked).count == 3)
-        #expect(try await Self.state(agent).stopped?.hasPrefix("连续 3 条未能翻译") == true)
+        let stopped = try await Self.state(agent).stopped
+        #expect(Set(speaker.asked).count == 3 && stopped?.hasPrefix("连续 3 条未能翻译") == true, "\(stopped ?? "没停") \(speaker.asked.count)")
     }
 
     @Test("后台重开：排着的接着翻，关着的照旧关着；接口只认窗口，写错的说清楚") func reopens() async throws {

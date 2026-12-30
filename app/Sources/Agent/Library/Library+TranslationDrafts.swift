@@ -55,7 +55,7 @@ extension Translator {
     /// 翻一条收藏的几段：翻好一段记一段，详情当场看得到。之后不管成没成都要叫资料库收尾（saveTranslation、leaveTranslation 那几个）
     func translate(_ pieces: [Piece], of item: Int64, part: String, in library: Library,
                    with asker: any AIAsker) async -> Result<[String: String], AIClient.Failure> {
-        do { try await library.beginTranslating(item, part: part) } catch { return .failure(.init(message: "无法准备要翻译的内容")) }
+        do { try await library.beginTranslating(item, part: part) } catch { return .failure(.init(message: "无法准备要翻译的内容", reach: .thisOne)) }
         let desk = library.desk
         let resumed = desk.drafts(item)?.texts.isEmpty == false
         return await translate(pieces, with: asker, resumed: resumed) { piece, text in
