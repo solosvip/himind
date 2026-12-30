@@ -30,6 +30,10 @@ source_section() {
   section_wanted="" section_ran=""
   [[ $1 != *.<-> ]] || section_wanted=${1##*.}
   source $here/${1%.<->}.sh
+  # 分了段的脚本里，函数少给一个参数时 zsh 丢下后半段、带着不是 0 的数回到这里，却不停：
+  # 「底下的框」有两段从 v0.4.895 到 v0.4.921 只查了开头几条，一直算过
+  local code=$?
+  (( code == 0 )) || { print -r -- "✗ $1 停在半路，后面的都没查（为什么见上一行）"; return 1; }
   # 一段都没轮上就是一条没查，不能当成过了
   [[ $section_wanted == $section_ran ]] || { print -r -- "✗ ${1%.<->}.sh 里没有第 $section_wanted 段"; return 1; }
 }

@@ -1,4 +1,5 @@
-"""网页检查等一样东西、等满时限也没等到：算没过；一串太长：检查页上报一句（web/checks/browserCheck.sh 的 ab、lap）。
+"""网页检查等一样东西、等满时限也没等到：算没过；一串太长：检查页上报一句（web/checks/browserCheck.sh 的 ab、lap）；
+一段停在半路：算没过（web/checks/lib/sections.zsh）。
 
 2026-12-23：两处等的东西页面上根本不会出现，每回白等 25 秒；那几句都带着「>/dev/null || true」，检查照样过，
 整份慢了一倍也没人看见。这里把入口里的那几个函数原样拿出来，配一个假的浏览器命令跑。
@@ -7,6 +8,7 @@
 import os
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -48,6 +50,24 @@ print 往下走
 
     def test_领活跑的那一圈_开了那条口子(self):
         self.assertRegex(入口, r'(?m)^ +exec \{aloud\}>&1$', '不开它，白等的那行印不出来，等于没拦')
+
+
+class 停在半路(unittest.TestCase):
+    def 跑一段(self, 正文):
+        with tempfile.TemporaryDirectory() as 夹:
+            (Path(夹) / 'some.sh').write_text('if section 1 头一段; then\n%s\nfi\n' % 正文, encoding='utf-8')
+            分段 = 仓库 / 'web' / 'checks' / 'lib' / 'sections.zsh'
+            return 跑(f'''set -euo pipefail; here={夹}; source {分段}
+( source_section some.1; print 跑完了 ) 2>&1 & wait $! && print 算过 || print 没过''')[0]
+
+    def test_函数少给一个参数_后面的没查_算没过(self):
+        """防：zsh 丢下后半段、照样往下走，十几条没查却一直是绿的"""
+        出 = self.跑一段('say() { [[ $2 != held ]] || print 停住; }\nprint 头一条\nsay 一句\nprint 后面的')
+        self.assertIn('✗ some.1 停在半路，后面的都没查', 出)
+        self.assertTrue(出.endswith('没过\n'), 出)
+
+    def test_好好跑完的照过(self):
+        self.assertEqual(self.跑一段('print 头一条\n[[ a == b ]] || print 后面的'), '—— 第 1 段：头一段\n头一条\n后面的\n跑完了\n算过\n')
 
 
 class 一串太长(unittest.TestCase):

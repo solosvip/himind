@@ -204,7 +204,7 @@ fi
 
 # 打 $1，回车交给助手；$2 写 held 的停在头一步（正在思考）
 say() {
-  [[ $2 != held ]] || ab eval "$pace.hold('assistant')" >/dev/null
+  [[ ${2-} != held ]] || ab eval "$pace.hold('assistant')" >/dev/null
   ab eval "$B.type('$1')" >/dev/null
   expect "（打着「$1」，回车是交给助手）" "$B.does() === '交给助手' || $B.does()"
   ab eval "$B.press('Enter')" >/dev/null
@@ -258,7 +258,8 @@ say 为什么会这样
 expect "没答成：框自己展开，写着为什么，能重试（防：一直转，或者悄悄没了）" \
   "!!$B.talk() && $S.\$('.askbar .ask-doing[data-bad]')?.textContent === '模型没有回应重试' || $S.\$('.askbar .ask-doing[data-bad]')?.textContent"
 ab eval "$S.\$('.askbar .ask-doing[data-bad] button').click()" >/dev/null
-expect "重试：同一句再说一回（防：要自己重打）" "$B.lines().length === 5 && $B.last().said === '为什么会这样' && $B.last().state === 'done' && !$S.\$('.askbar .ask-doing')"
+expect "重试：同一句再说一回（防：要自己重打）" "$B.lines().length === 5 && $B.last().said === '为什么会这样' && $B.last().state === 'done'
+  && !$S.\$\$('.askbar .ask-said').at(-1).querySelector('.ask-doing') && !$S.\$('.askbar .ask-doing button')"
 ab eval "$B.tool('收起').click()" >/dev/null
 expect "（收起来）" "!$B.talk() && !$B.on()"
 ask_all zqxj
@@ -353,8 +354,8 @@ log="$S.\$('.askbar .ask-log')"
 expect "写到一半：停在你那句顶着最上面，答的从头读起（防：字往外冒，一直滚到最后，得自己翻回去）" \
   "(() => { const mine = $S.\$\$('.askbar .ask-me').at(-1), top = $B.box(mine).y - $B.box($log).y;
     return $S.\$('.askbar .ask-said:last-child .ask-ai').textContent.includes('第 9 段') && top >= 0 && top <= 48 || top; })()"
-ab eval "$log.scrollTop = 0; true" >/dev/null
-ab wait 200 >/dev/null
+# 人滚的时候，位置和「滚了」是一起到的；只写 scrollTop，「滚了」要等下一帧，赶上它隔半秒看一眼后台、重画一次，就又回去了（本机拨 200 次有 21 次）
+ab eval "$log.scrollTop = 0; $log.dispatchEvent(new Event('scroll')); true" >/dev/null
 ab eval "$pace.release('assistant')" >/dev/null
 expect "自己往上翻了：接着写的不把他拽回来" "$B.last().state === 'done' && $S.\$('.askbar .ask-log').textContent.includes('第 40 段') && $log.scrollTop === 0 || $log.scrollTop"
 
