@@ -93,6 +93,8 @@ import Testing
     static func until(_ what: String, _ done: () async throws -> Bool) async throws {
         for _ in Patience() {
             if try await done() { return }
+            // 中间要歇一下：几条检查一起空转，会把机器的几个核占满，后台那些不着急的活两分钟都轮不上
+            try await Task.sleep(for: .milliseconds(10))
         }
         Issue.record("\(Patience.ranOut)：\(what)")
     }

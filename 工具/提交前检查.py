@@ -33,6 +33,9 @@
       注释行不查；确实要用的，在那一行写「作废例外：原因」。
   十五、脚本里的 $名字[0]：.sh、.zsh 里不写。zsh 的数组从 1 数起，$名字[0] 永远取不到东西，set -u 下整段脚本当场断掉、连收尾都不做；
       多半是想在引号里写「变量后面跟着 [0]」（页面里的式子），要写成 ${名字}[0]。注释行不查。
+  十六、测试里空等：app/Tests/ 里「for _ in Patience()」等一件事时，每一圈都要歇一下（Task.sleep），也不写成「in Patience() where 还没好」。
+      不歇的几条一起等，机器的几个核全被占满，后台不着急的活两分钟都轮不上，等的那件事就一直不来（待定第 273 张）。
+      每一圈本来就在等一件真的事（等后台回话）的，在那一行写「空等例外：原因」。
 
 用法（在仓库根目录运行）：
   python3 工具/提交前检查.py          查这次要提交的文件（git add 过的），内容也按要提交的版本查
@@ -295,6 +298,40 @@ def 核对从零数(path, text):
     return 问题
 
 
+# ———— 十六、测试里空等 ————
+
+_等着 = re.compile(r'^[^\n]*\bin Patience\(\)( where\b)?[^\n{]*\{', re.M)
+
+
+def 查空等(全量, 改动):
+    候选 = _受管文件() if 全量 else [p for s, p, _o in 改动 if s != 'D']
+    读 = _读硬盘 if 全量 else _读暂存区
+    问题 = []
+    for path in 候选:
+        if path.startswith('app/Tests/') and path.endswith('.swift'):
+            问题 += 核对空等(path, 读(path) or '')
+    return 问题
+
+
+def 核对空等(path, text):
+    """一个 Swift 测试里等着却不歇的地方；不读文件，小测试在 工具/提交前检查的测试.py。"""
+    问题 = []
+    for 找 in _等着.finditer(text):
+        行 = text[找.start():].split('\n', 1)[0]
+        if 行.lstrip().startswith('//') or '空等例外：' in 行:
+            continue
+        到, 深 = 找.end(), 1
+        while 到 < len(text) and 深:
+            深 += {'{': 1, '}': -1}.get(text[到], 0)
+            到 += 1
+        if 找[1] or 'sleep(' not in text[找.end():到]:
+            问题.append('%s 第 %d 行：等的时候一圈圈空转，%s。几条一起这么等，机器的核全占满，别的活都轮不上。\n'
+                      '    怎么改：写成 for _ in Patience() { guard 还没好 else { break }; try await Task.sleep(for: .milliseconds(10)) }；'
+                      '每一圈本来就在等后台回话的，在那一行写「空等例外：原因」。'
+                      % (path, text.count('\n', 0, 找.start()) + 1, '好了以后也不停下' if 找[1] else '中间不歇'))
+    return 问题
+
+
 # ———— 九、界面文字不带省略号 ————
 
 省略号查的地方 = ('web/src/', 'app/Sources/', '浏览器插件/')
@@ -422,6 +459,7 @@ def main(argv):
             ('测试里读地址', 查共用会话(全量, 改动)),
             ('作废网络会话', 查作废会话(全量, 改动)),
             ('脚本里的 $名字[0]', 查从零数(全量, 改动)),
+            ('测试里空等', 查空等(全量, 改动)),
             ('界面文字不带省略号', 查省略号(全量, 改动)),
             ('合并冲突没合完', 查冲突标记(全量, 改动)),
             ('版本管理的旧条目', 查版本条目(全量, 改动)),

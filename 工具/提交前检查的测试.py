@@ -163,6 +163,24 @@ class 脚本里从零数(unittest.TestCase):
         self.assertEqual(提交前检查.核对从零数('web/checks/a.sh', '# 别写 $rows[0]\nx="${rows}[0].y"\nprint $rows[1] $rows[-1]\ny="\\$rows[0]"\n'), [])
 
 
+class 测试里空等(unittest.TestCase):
+    def test_不歇的和好了不停的拦住(self):
+        # 防：几条检查一起空转，占满机器的核，后台的活两分钟轮不上，等的那件事一直不来（2026-12-31 连跑十二遍撞到两回）
+        不歇 = 'ok\n    for _ in Patience() {\n        if try await done() { return }\n    }\n    try await Task.sleep(for: .seconds(1))\n'
+        不停 = 'for _ in Patience() where !好了() { try await Task.sleep(for: .milliseconds(10)) }\n'
+        问题 = 提交前检查.核对空等('app/Tests/AgentTests/a.swift', 不歇)
+        self.assertEqual(len(问题), 1)
+        self.assertIn('第 2 行', 问题[0])
+        self.assertIn('中间不歇', 问题[0])
+        self.assertIn('好了以后也不停下', 提交前检查.核对空等('app/Tests/AgentTests/a.swift', 不停)[0])
+
+    def test_歇着等的和写了例外的不拦(self):
+        self.assertEqual(提交前检查.核对空等('app/Tests/AgentTests/a.swift',
+                                       'for _ in Patience() { guard 还没好 { x() } else { break }; try await Task.sleep(for: .milliseconds(10)) }\n'
+                                       '/// 别写成 for _ in Patience() where 还没好 {\n'
+                                       'for _ in Patience() {  // 空等例外：每一圈都在等后台回话\n    x = await feed.next(hold: .seconds(5))\n}\n'), [])
+
+
 class 界面文字不带省略号(unittest.TestCase):
     def test_文字后面带的拦住并说出哪行(self):
         # 防：照苹果的老规矩又给按钮、菜单、状态加上省略号（2026-12-01 用户定一律不带）

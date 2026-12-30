@@ -138,7 +138,7 @@ import Testing
         let (importer, _, heard, folder) = try Self.start()
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = try Self.write(folder, "a.mp4")
-        for _ in Patience() {
+        for _ in Patience() {  // 空等例外：每一圈都等一个文件拷完
             importer.add([file])
             await importer.running?.value
             if heard.messages.contains(where: { 0.01..<1 ~= $0["progress"] as? Double ?? 0 }) { return }
