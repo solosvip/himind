@@ -123,6 +123,27 @@ import Testing
         #expect(written.contains("编号 x/300") && !written.contains("比较接近"), "\(written)")
     }
 
+    @Test("向量模型还没起来，其他 AI 来搜不干等：先给按字找到的、说一声过十来秒再问；按字没有的不说「库里没有」；起来以后照常")
+    func early() async throws {
+        let ready = try await Ready.start(concepts: SemanticSearchTests.concepts, embeddingIdle: .seconds(1))
+        defer { ready.stop() }
+        let agent = ready.agent, all = agent.agent
+        try await keepFour(agent)
+        let search = SemanticSearch(library: all.library, setup: all.semantic, hold: .zero)
+        let tools = ReaderTools(library: all.library, search: search, finder: all.knowledgeFinder)
+        func ask(_ q: String) async -> String { await tools.run(.search, .object(["query": .string(q)])).text }
+        // 模型闲着就放掉：每回都等它放掉了再问，问一回它又起来了
+        _ = try await agent.semanticUntil { !$0.running }
+        let words = await ask("五公里")
+        #expect(words.hasPrefix(ReaderPages.early) && words.contains("编号 x/300"), "\(words)")
+        _ = try await agent.semanticUntil { !$0.running }
+        let nothing = await ask("回想")
+        #expect(nothing.contains("还没准备好") && nothing.contains("过十来秒再问一次") && !nothing.hasPrefix("没有找到"), "\(nothing)")
+        _ = try await agent.semanticUntil { $0.running }
+        let later = await ask("回想")
+        #expect(later.contains("编号 x/100") && !later.contains("还没准备好"), "\(later)")
+    }
+
     @Test("收藏里一条都没有，知识库里又只是比较接近的：算没找到；知识库里对得上的照列；比较接近的和收藏分开说")
     func besideKnowledge() {
         let zone = TimeZone(identifier: "Asia/Shanghai")!

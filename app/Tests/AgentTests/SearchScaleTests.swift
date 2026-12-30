@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Shared
 import Testing
 @testable import Agent
 
@@ -27,6 +28,9 @@ struct SearchScaleTests {
     static let maxFirstScreen = 250.0
     /// 「共几条」另外数，最慢不能超过（本机实测最慢是一两个字母的英文，约 0.4 秒：只能一条条比）
     static let maxCount = 1500.0
+    /// 一句话的（搜索第 10 张），没开语义搜索时走的那条路；一句里全是哪条都有的词、夹着少见的、英文的各一句。规模和词表都比真数据难，宽一些
+    static let sentences = ["今天我们的模型训练需要多少成本", "鲸鹦研究用了什么开源数据库", "how to design a better prompt for coding agents"]
+    static let maxSentence = 600.0
     /// matches 造好的资料库留在这里给 firstScreen 用（工具/跑检查.py 给的；条数写进名字，五十万和一百万的不混）
     static let kept = ProcessInfo.processInfo.environment["HIMIND_SCALE_KEEP"].map {
         URL(filePath: $0, directoryHint: .isDirectory).appending(path: "搜索-\(count)", directoryHint: .isDirectory)
@@ -127,6 +131,12 @@ struct SearchScaleTests {
             print("SEARCH_SCALE \(String(decoding: try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys]), as: UTF8.self))")
             #expect(screen <= Self.maxFirstScreen, "\(query)：第一屏 \(screen) ms，最慢不能超过 \(Self.maxFirstScreen) ms")
             #expect(counting <= Self.maxCount, "\(query)：数一共几条 \(counting) ms，最慢不能超过 \(Self.maxCount) ms")
+        }
+        for query in Self.sentences {
+            let asked = try Self.url(agent, "\(SemanticAPI.path)?q=\(SearchRoutesTests.encoded(query))")
+            let took = try await Self.settled(session, asked, runs: 3, within: Self.maxSentence)
+            print("SEARCH_SCALE_SENTENCE \(query) \(took)")
+            #expect(took <= Self.maxSentence, "\(query)：一句话 \(took) ms，最慢不能超过 \(Self.maxSentence) ms")
         }
         let usual = Double(firstScreens.filter { $0 <= Self.usualFirstScreen }.count) / Double(firstScreens.count)
         #expect(usual >= Self.usualShare, "第一屏在 \(Self.usualFirstScreen) ms 以内的只有 \(Int(usual * 100))%（\(firstScreens)）")

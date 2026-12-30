@@ -11,7 +11,7 @@ enum FindWords {
     /// 单个汉字那一路的分量（两个字一段的是 1）
     static let singleWeight = 0.6
     /// 问话里哪儿都有的字，单独拿来当线索只添乱
-    private static let filler = Set("的了么怎吗呢吧啊是在有和与把要能不会个这那一什就也都很太被让给到得着过从对为以及或还再更最才只又先后上下里中多少几可用")
+    static let filler = Set("的了么怎吗呢吧啊是在有和与把要能不会个这那一什就也都很太被让给到得着过从对为以及或还再更最才只又先后上下里中多少几可用")
 
     /// 比名字、存名字时的写法：全角换半角、不分大小写、去掉头尾空白
     static func plain(_ text: String) -> String {

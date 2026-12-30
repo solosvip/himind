@@ -97,6 +97,26 @@ ab eval "$P.type('提示词'); window.__ssBefore = $Q.semantic().length; $P.key(
 expect "回车是关键词搜索：问的是列表那条路，标题不写含评论，有时间轴（防：关掉了还去问按意思搜）" "$S.title() === '搜索「提示词」' && $Q.semantic().length === window.__ssBefore && $Q.asked().at(-1).startsWith('/v1/items?') && $Q.rail()"
 expect "结果和关键词搜到的一样（从新到旧）" "$Q.same($Q.ids(), $P.expected('提示词').slice(0, $Q.ids().length)) && $Q.ids().length > 0"
 
+# 打的是一句话（搜索第 10 张）：没开语义搜索也走排好先后的那条路，行下面露出对上的那句
+ab eval "window.__ssLong = window.__fakeShell.add({ authorHandle: 'long_list', lead: '本周读到的十件事',
+  wire: { author_name: '一句话检查', search_text: '第三件是阳台种薄荷\n第七件：旧雨伞换伞骨一共花了十二块' } }); true" >/dev/null
+ab eval "$P.mag().click()" >/dev/null
+expect "（再打开面板）" "!!$P.panel()"
+ab eval "$P.type('旧雨伞换伞骨要花多少钱'); window.__ssBefore = $Q.semantic().length; $P.key('Enter')" >/dev/null
+expect "没开语义搜索，打一整句话也找得到：那条排在最前，行下面写着答案那句（防：长文里的细节一条都搜不到）" \
+  "$Q.semantic().length === window.__ssBefore + 1 && $Q.ids()[0] === window.__ssLong
+    && $S.\$('.item-row-snippet')?.textContent.includes('一共花了十二块')" \
+  || "$Q.ids().slice(0, 3) + ' ' + $S.\$('.item-row-snippet')?.textContent"
+# 短的、整条都看得见的：七十来个字，照字估会估成看不全，画出来以后量得准
+ab eval "window.__ssShort = window.__fakeShell.add({ authorHandle: 'short_one',
+  lead: '搪瓷杯磕掉了一块瓷，拿食品级的补瓷膏薄薄抹两层，晾够一天再用，补一只杯子花不了十块钱，比扔掉强得多，颜色也看不出来。', wire: { author_name: '短的一条' } }); true" >/dev/null
+ab eval "$P.mag().click()" >/dev/null
+expect "（再开一回面板）" "!!$P.panel()"
+ab eval "$P.type('搪瓷杯磕掉瓷怎么补花多少钱'); $P.key('Enter')" >/dev/null
+expect "整条都看得见的短推文：下面不再写一遍一样的（防：每一行都重复一句）" \
+  "$Q.ids()[0] === window.__ssShort && !$S.\$('.item-row-snippet')" \
+  || "$Q.ids().slice(0, 3) + ' ' + $S.\$('.item-row-snippet')?.textContent"
+
 ab eval "Object.assign($L.models.semantic, { state: 'none', on: false, running: false, progress: 0 }); $S.\$('[data-source=x]').click()" >/dev/null
 expect "回到全部推文" "$S.title() === '全部推文'"
 no_page_errors "按意思搜"

@@ -16,13 +16,17 @@ export function SearchSnippet({ text, marks }: { text: string; marks?: readonly 
 
 /** 这一行要露的那句；guess 是照字估的，body 是行里放字的那一块，layout 变了（展开、收起）要重量 */
 export function useSnippet(item: Item, marks: readonly string[] | undefined, body: RefObject<HTMLElement | null>, guess: boolean, layout: unknown = null): string | undefined {
-  /** 量出来的：行上看不到搜到的词；还没量过是 null */
+  /** 量出来的：行上看不到搜到的词；还没量过、行上没有标黄的是 null */
   const [unseen, setUnseen] = useState<boolean | null>(null);
   useLayoutEffect(() => {
     const el = body.current;
     if (!marks?.length || !item.snippet || !el) return setUnseen(null);
     // 宽度变了要重量：搜索结果先占满一栏、接着打开详情变窄，原来收着的 8 行里放得下的词就挤到收起来的那部分去了
-    const measure = () => setUnseen(!hitSeen(el));
+    const said = item.snippet;
+    const measure = () => {
+      const seen = hitSeen(el, said);
+      setUnseen(seen === null ? null : !seen);
+    };
     measure();
     const resized = new ResizeObserver(measure);
     resized.observe(el);

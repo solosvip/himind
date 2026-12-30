@@ -119,7 +119,7 @@ extension Library {
                 let cut = try source.adapter.contents(raw, saved: item.savedAt, timeZone: timeZone, annotations: Annotations.read(in: folder)).passages
                 var known: [String: Data] = [:]
                 for stored in try semanticIndex.passages(of: job.item) { if let vector = stored.vector { known[stored.text] = vector } }
-                return SemanticWork(job: job, passages: Self.downloaded(cut, in: folder), known: known, folder: folder)
+                return SemanticWork(job: job, passages: Self.downloaded(Passages.shortened(cut), in: folder), known: known, folder: folder)
             } catch {
                 AgentLog.write("语义搜索：第 \(job.item) 条没切成几段，放到夜里那一遍：\(error)")
                 try semanticIndex.postpone(job)
@@ -196,6 +196,32 @@ extension Library {
     /// 搜到的那一段：字、是不是评论
     func semanticPassage(item: Int64, seq: Int64) throws -> Contents.Passage? {
         try semanticIndex.passage(item: item, seq: seq)
+    }
+
+    /// 这一小段连同挨着它的几小段，一共最多 Passages.maxCharacters 个字：查证要看前后文，单看一小段会断章取义
+    func semanticAround(item: Int64, seq: Int64) throws -> String? {
+        guard let own = try semanticIndex.passage(item: item, seq: seq) else { return nil }
+        var parts = [own.text], count = own.text.count, sides = [(seq, Int64(1)), (seq, Int64(-1))]
+        while !sides.isEmpty {
+            var (at, step) = sides.removeFirst()
+            at += step
+            guard let next = try semanticIndex.passage(item: item, seq: at), next.media == nil, next.comment == own.comment, next.page == own.page,
+                  next.text.count <= Passages.short, count + next.text.count < Passages.maxCharacters else { continue }
+            if step > 0 { parts.append(next.text) } else { parts.insert(next.text, at: 0) }
+            count += next.text.count + 1
+            sides.append((at, step))
+        }
+        return parts.joined(separator: "\n")
+    }
+
+    /// 照一句话拆开的几截找到的，最对得上的在前（搜索第 10 张）
+    func asked(_ asked: AskedWords, in scope: ItemPages.Scope) throws -> [ItemPages.Asked] {
+        try database.pages.asked(asked, in: scope)
+    }
+
+    /// 这几条收藏要搜的全部字
+    func searchBodies(_ ids: [Int64]) throws -> [Int64: String] {
+        try database.search.bodies(ids)
     }
 
     /// 有没有算好的（一段就算）
