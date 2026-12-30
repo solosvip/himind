@@ -1,6 +1,7 @@
 // 主题页中间那一栏：题目、一句总结、一句一片的叶子、查下来有误的、一节一节的正文、相关资源、待补充、相关主题、更新记录。
 import { Fragment, type ReactNode } from 'react';
 import type { Claim, Topic } from '../../bridge';
+import { Words } from '../../parts';
 import { Chunk } from './Chunk';
 import { ClaimMarkIcon, MARK_WORDS } from './ClaimMark';
 import { EditablePart } from './EditablePart';
@@ -15,7 +16,6 @@ import { Spelled } from './Spelled';
 import { lookOf, type Fresh } from './steps/steps';
 import { TitleInput } from './TitleInput';
 import { Twig } from './Twig';
-import { Words } from './Words';
 import type { Run as Change } from './useChange';
 import { Uses } from './uses/Uses';
 

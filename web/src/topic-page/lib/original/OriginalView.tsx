@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { Original, SourceItem, Topic } from '../../../bridge';
 import { Icon } from '../../../icons';
 import { navBeforeChange } from '../../../nav';
+import { Words } from '../../../parts';
 import { aimDone, noteAimed, restAt } from '../aim';
 import { STANDINGS } from '../ClaimMark';
 import { growVine, paintVine, type Drawn } from '../drawPage';
@@ -15,7 +16,6 @@ import { Sources } from '../Sources';
 import { Spelled } from '../Spelled';
 import { Sprigs } from '../Twig';
 import { useColumns } from '../useColumns';
-import { Words } from '../Words';
 import { placeReasons, settleIn, showInTables, vineOf, type Wire } from './drawOriginal';
 import { checkedWords, rankEntries } from './heading';
 import { Reason } from './Reason';
