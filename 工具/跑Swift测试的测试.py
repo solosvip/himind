@@ -70,6 +70,18 @@ class 跑Swift测试(unittest.TestCase):
         self.assertGreater(len(跑.分法.读分台(跑.表文件.read_text(encoding='utf-8'), 几台)), 200, f'先跑：跑Swift测试.py 重分 {几台}')
         self.assertFalse(跑.分得不匀(跑.分好的份(几台)[2]), f'先跑：跑Swift测试.py 重分 {几台}')
 
+    def test_没分到共用那几组的机器_不编它们(self):
+        """防：每台都把「共用」那几份编一遍，跑不到 0.1 秒的检查让七台各多等四五秒；或者反过来，分到的那台也没编，一条没跑。"""
+        几份 = 跑.分好的份(7)[1]
+        for i, 组们 in enumerate(几份, 1):
+            self.assertEqual(跑.有共用的(['后台', f'{i}/7']), any(组.startswith('SharedTests.') for 组 in 组们))
+        self.assertEqual(sum(跑.有共用的(['后台', f'{i}/7']) for i in range(1, 8)), 1, '「共用」那几组要在同一台上，先跑：跑Swift测试.py 重分 7')
+        self.assertFalse(跑.有共用的(('后台规模', '1/3')))
+        with mock.patch.object(跑, '编', lambda *参数: 参数):
+            self.assertEqual(跑.主(['编', '测试', '后台', '3/7']), ('测试', '后台', '3/7'))
+        动作 = (跑.工具.parent / '.github/actions/备后台机器/action.yml').read_text(encoding='utf-8')
+        self.assertIn('跑Swift测试.py 编 ${SHARE:+测试 $SHARE} $WHAT', 动作)
+
     def test_一条都没挑到_不算过(self):
         with mock.patch.object(跑, '名单', lambda 开头: {}), contextlib.redirect_stdout(io.StringIO()) as 印的:
             self.assertEqual(跑.跑外框的('AgentTests.没有这组'), 1)

@@ -29,7 +29,7 @@ window.__in = (() => {
   const said = () => note()?.querySelector('span:not(.status-dot)').textContent ?? null;
   const act = () => note()?.querySelector('button') ?? null;
   const top = () => d('.project-detail-acts').getBoundingClientRect().top;
-  const toast = () => S.$('.toast:not([data-leaving]) .toast-message')?.textContent ?? null;
+  const toast = () => S.$$('.toast:not([data-leaving]) .toast-message').at(-1)?.textContent ?? null;
   return { d, go, open, put, note, said, act, top, toast, id: () => id };
 })(); true
 JS

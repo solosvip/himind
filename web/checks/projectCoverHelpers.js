@@ -16,7 +16,7 @@ window.__cv = (() => {
   const still = () => boxes().every((box) => box.querySelectorAll('img').length === 1 && ['shown', 'fading'].includes(box.dataset.phase));
   /** 两处里有几处画着星图 */
   const charts = () => boxes().filter((box) => 'starChart' in box.dataset).length;
-  const toast = () => S.$('.toast:not([data-leaving]) .toast-message')?.textContent ?? null;
+  const toast = () => S.$$('.toast:not([data-leaving]) .toast-message').at(-1)?.textContent ?? null;
   const rect = (el) => el.getBoundingClientRect();
   /** 最右边那颗（「重做封面」，在画的时候是写着进度的那颗）离封面右边、下边多远 */
   const corner = () => {

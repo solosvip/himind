@@ -17,8 +17,8 @@ window.__cs = (() => {
   const names = () => [...(S.$$(`.menu${live}`).at(-1)?.querySelectorAll('.menu-item .menu-name') ?? [])].map(text);
   const heading = () => text(S.$$(`.menu${live}`).at(-1)?.querySelector('.menu-head'));
   const choose = (name) => S.$$(`.menu${live} .menu-item`).findLast((one) => text(one.querySelector('.menu-name')) === name).click();
-  const toast = () => text(S.$(`.toast${live} .toast-message`));
-  const undo = () => S.$(`.toast${live} .toast-action`).click();
+  const toast = () => text(S.$$(`.toast${live} .toast-message`).at(-1));
+  const undo = () => S.$$(`.toast${live} .toast-action`).at(-1).click();
   const sent = (path) => F.sent.filter((one) => one.method === 'POST' && one.path === path).map((one) => JSON.parse(one.body));
   const group = (name) => S.$(`.set-group[data-group=${name}]`);
   const line = (one) => `${text(one.querySelector('.set-label'))}｜${text(one.querySelector('.set-desc'))}`;

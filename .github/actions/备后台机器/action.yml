@@ -78,8 +78,13 @@ runs:
           [[ -z $SHARE ]] || python3 工具/跑Swift测试.py 只留 $SHARE
           python3 工具/跑Swift测试.py 还原时间
           python3 工具/跑Swift测试.py 备料
-          python3 工具/跑Swift测试.py 编 ${SHARE:+测试} $WHAT >"$RUNNER_TEMP/编.log" 2>&1 || { grep -E 'error:' "$RUNNER_TEMP/编.log" | sort -u | head -40; tail -20 "$RUNNER_TEMP/编.log"; exit 1; }
-          grep '⏱' "$RUNNER_TEMP/编.log"
+          log=$RUNNER_TEMP/编.log
+          python3 工具/跑Swift测试.py 编 ${SHARE:+测试 $SHARE} $WHAT >"$log" 2>&1 || {
+            grep -E 'error:' "$log" | sort -u | head -40
+            tail -20 "$log"
+            exit 1
+          }
+          grep '⏱' "$log"
           cat "$RUNNER_TEMP/先读.log"
         fi
         [[ -n $SHARE ]] || ls "$bin/Agent" >/dev/null

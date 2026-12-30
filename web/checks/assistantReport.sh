@@ -15,7 +15,7 @@ window.__rp = (() => {
   const marked = () => [...(CSS.highlights.get('search-hit') ?? [])].map(String).join('');
   const seat = () => S.$('.detail-pane')?.innerText.match(/\d+ \/ \d+/)?.[0] ?? null;
   const tool = (label) => S.$('.list-pane .tb [aria-label="' + label + '"]');
-  const menu = () => S.$$('.menu:not([data-leaving]) .menu-item'), toast = () => S.$('.toast:not([data-leaving])');
+  const menu = () => S.$$('.menu:not([data-leaving]) .menu-item'), toast = () => S.$$('.toast:not([data-leaving])').at(-1);
   const press = (code, key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true }));
   // 在底下的框里说一句
   const say = (text) => {
