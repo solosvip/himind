@@ -2,7 +2,6 @@
 import type { Topic } from '../../bridge';
 import { showToast } from '../../parts';
 import { dateText, fullTimeText } from '../../shared';
-import { HEADS } from './outline';
 import type { Run } from './useChange';
 
 export function History({ turns, now, run }: { turns: Topic['history']; now: Date; run: Run }) {
@@ -12,19 +11,16 @@ export function History({ turns, now, run }: { turns: Topic['history']; now: Dat
     showToast(done.value.kept?.length ? '已撤回，之后改过的内容保持不变' : '已撤回', { icon: null });
   };
   return (
-    <>
-      <h2 data-head="history">{HEADS.history}</h2>
-      <ol className="tp-history">
-        {turns.map((turn) => (
-          <li key={turn.turn}>
-            <time title={fullTimeText(new Date(turn.at))}>{dateText(new Date(turn.at), now)}</time>
-            <div>{turn.text}</div>
-            <button type="button" className="tp-undo part-focus" onClick={() => void undo(turn.turn)}>
-              撤回
-            </button>
-          </li>
-        ))}
-      </ol>
-    </>
+    <ol className="tp-history">
+      {turns.map((turn) => (
+        <li key={turn.turn}>
+          <time title={fullTimeText(new Date(turn.at))}>{dateText(new Date(turn.at), now)}</time>
+          <div>{turn.text}</div>
+          <button type="button" className="tp-undo part-focus" onClick={() => void undo(turn.turn)}>
+            撤回
+          </button>
+        </li>
+      ))}
+    </ol>
   );
 }

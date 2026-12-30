@@ -14,7 +14,7 @@ import { growVine, measureVine, paintVine, placeProof, type Drawn, type Lit, typ
 import { nearbyOf } from './nearby';
 import { outlineOf } from './outline';
 import { PageAsk } from './PageAsk';
-import { heldIn, planTopic, sectionOf, type Chosen } from './plan';
+import { basisOf, heldIn, planTopic, sectionOf, type Chosen } from './plan';
 import { Proof } from './Proof';
 import { withDates } from './prose';
 import { sitesOf } from './sites';
@@ -29,6 +29,9 @@ import { Toc } from './Toc';
 import { Trouble } from './Trouble';
 import { useChange } from './useChange';
 import { useColumns } from './useColumns';
+import { useFolds } from './fold/useFolds';
+import { Basis, ToBasis } from './verdict/Basis';
+import { bylinesOf } from './verdict/bylines';
 import './topicPage.css';
 import './topicBlocks.css';
 import './topicEdit.css';
@@ -99,20 +102,27 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
   const chosen = useMemo((): Chosen | null => {
     if (view) return null;
     if (asked && plan.byId.has(asked.claim)) return asked;
+    // 依据要摊在正文里的窄窗口，几条结论先完整露着，点了哪条再摊开
+    if (plan.verdict) return columns === 1 ? null : plan.verdict;
     return plan.first ? { claim: plan.first, spot: null } : null;
-  }, [asked, plan, view]);
+  }, [asked, plan, view, columns]);
   const current = chosen ? plan.byId.get(chosen.claim) : undefined;
+  /** 点着一整条结论：它由哪几句得来 */
+  const basis = useMemo(() => chosen && basisOf(plan, chosen), [plan, chosen]);
+  const { folds, reveal } = useFolds(topic.id, plan, heads, { off: view !== null, first: aim });
   const sources = useMemo(() => new Map(topic.sources.map((item) => [item.key, item])), [topic]);
   const sites = useMemo(() => sitesOf(seen.claims), [seen]);
+  const by = useMemo(() => (plan.judged ? bylinesOf(plan, sources, today) : null), [plan, sources, today]);
   /** 亮着的：点中那句的来源到它那一节；一步步看时是这一步的收藏（查证那步是翻过的网页）到它动到的几节 */
   const lit = useMemo((): Lit => {
     if (at === null || !view) {
-      const facet = chosen && sectionOf(plan, chosen);
-      return { sources: new Set([...(current?.supports.map((one) => one.item) ?? []), ...sites.of(current)]), facets: new Set(facet ? [facet] : []) };
+      const facet = chosen && sectionOf(plan, chosen), held = basis ?? (current ? [current] : []);
+      const from = held.flatMap((one) => [...one.supports.map((support) => support.item), ...sites.of(one)]);
+      return { sources: new Set(from), facets: new Set(facet ? [facet] : []) };
     }
     const step = stepping.steps[at - 1], touched = plan.sections.filter((one) => heldIn(plan, one).some((claim) => view.fresh.has(claim.id)));
     return { sources: new Set(step ? [step.key] : sites.all.map((one) => one.key)), facets: new Set(touched.flatMap((one) => one.facet ?? [])) };
-  }, [at, view, stepping.steps, plan, chosen, current, sites]);
+  }, [at, view, stepping.steps, plan, chosen, current, basis, sites]);
 
   /** 换好点着的那一句以后，要滑到它眼前 */
   const seek = useRef<string | null>(null);
@@ -145,7 +155,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
       landing.current = null;
       if (!back) holdStill(scroller.current!, root, was.places);
       const spot = back && landOn(scroller.current!, back);
-      if (spot) return pick({ claim: back.claim, spot });
+      if (spot) return pick({ claim: back.claim, spot, ...(back.whole && { whole: true }) });
     }
     const rest = seek.current ? restFor(scroller.current!, seek.current) : null;
     seek.current = null;
@@ -193,16 +203,25 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
       halt?.();
       gone();
     };
-  }, [topic, plan, sites, lit, chosen, columns, size]);
+  }, [topic, plan, sites, lit, chosen, columns, size, folds]);
 
   const list = <Sources of={topic.id} items={seen.sources} {...{ sites, onOpenOriginal, onOpenUrl }} lit={lit.sources} claim={current} now={today} />;
   const panel = (claim: Claim) => {
-    const head = <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />;
-    return <Proof {...{ claim, sources, head, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }} now={today} />;
+    if (basis) return <Basis claims={basis} sources={sources} now={today} onOpen={(one) => pick({ claim: one, spot: chosen!.spot })} />;
+    // 从一整条结论里点开的一句：上面留着回去的路
+    const within = chosen !== null && basisOf(plan, { ...chosen, whole: true }) !== null;
+    const head = (
+      <>
+        {within && <ToBasis onOpen={() => pick({ ...chosen, whole: true })} />}
+        <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />
+      </>
+    );
+    return <Proof {...{ claim, sources, head, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }} spelled={within} now={today} />;
   };
   /** 去页上那一句；一步步看时只滑过去、亮一下，还停在这一步 */
   const go = (claim: string) => {
     if (!view) {
+      reveal(claim);
       seek.current = claim;
       return pick({ claim, spot: null });
     }
@@ -215,6 +234,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     if (view) {
       landing.current = landingOf(scroller.current!.querySelector('.tp-art')!, next);
       stepping.go(null);
+      reveal(next.claim, next.spot);
     }
     pick(view ? { claim: next.claim, spot: null } : next);
   };
@@ -233,7 +253,8 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
             {columns === 3 && (
               <div className="tp-left">
                 <aside className="tp-src">{list}</aside>
-                {heads.length >= HEADS && <Toc heads={heads} lit={view && lit.facets} scroller={scroller} />}
+                {/* 各节收成一行一节时，页上那几行就是目录 */}
+                {!folds && heads.length >= HEADS && <Toc heads={heads} lit={view && lit.facets} scroller={scroller} />}
               </div>
             )}
             {/* 写在正文前面：段落右边那颗「更多」盖在线上 */}
@@ -247,12 +268,14 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
               topic={seen}
               run={run}
               plan={plan}
+              by={by}
               trouble={<Trouble shell={shell} topic={seen} />}
               now={today}
               chosen={chosen}
               fresh={view?.fresh ?? null}
               onPick={choose}
               onGo={go}
+              folds={folds}
               inline={columns === 1 ? (claim) => <aside className="tp-proof">{panel(claim)}</aside> : null}
               below={
                 columns < 3 && (
@@ -269,7 +292,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
               onOpenUrl={onOpenUrl}
             />
             {columns > 1 && current && (
-              <aside className="tp-proof" ref={proof} key={current.id}>
+              <aside className="tp-proof" ref={proof} key={basis ? chosen!.spot : current.id}>
                 {panel(current)}
               </aside>
             )}

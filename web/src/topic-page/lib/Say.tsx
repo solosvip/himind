@@ -11,10 +11,25 @@ import { lookOf, type Fresh } from './steps/steps';
 export interface Picking {
   byId: ReadonlyMap<string, Claim>;
   picked: string | null;
+  /** 点中的是页上哪一处 */
+  pickedAt: string | null;
   /** 一步步看时，这一步动到了哪几句；看着整页是 null */
   fresh: ReadonlyMap<string, Fresh> | null;
+  /** 哪几处后面写是谁说的（verdict/bylines.ts）；不写的页是 null */
+  by: ReadonlyMap<string, readonly string[]> | null;
   onPick(chosen: Chosen): void;
   onOpenUrl(url: string): void;
+}
+
+/** 几个人各在哪天说的：一个人的名字和日子不拆到两行 */
+export const People = ({ said }: { said: readonly string[] }) => said.map((one, i) => (
+  <span key={i} className="tp-who">{one}{i < said.length - 1 && '，'}</span>
+));
+
+/** 一行后面的小灰字：谁说的、哪天 */
+export function By({ at, by }: Pick<Picking, 'by'> & { at: string }) {
+  const said = by?.get(at);
+  return said ? <> <small className="tp-by"><People said={said} /></small></> : null;
 }
 
 /** 行内代码不长的不折行；一整条命令那么长的照常折 */
@@ -85,14 +100,15 @@ export function Leaves({ claims, spot, bare = false, picked, fresh, onPick }: Le
   });
 }
 
-/** 整块点得着的（一格、表里一行、一件争议），点了选它挂着的头一句：box 放在那一块上，text 放在写着名字的那几个字上 */
-export function holding(ids: readonly string[], spot: string, { byId, picked, fresh, onPick }: Picking) {
+/** 整块点得着的（一格、表里一行、一件争议、一条结论），点了选它挂着的头一句：box 放在那一块上，text 放在写着名字的那几个字上。
+ *  whole 是一条结论：选的是整条，别处点中了它挂着的哪一句，它不跟着亮 */
+export function holding(ids: readonly string[], spot: string, { byId, picked, pickedAt, fresh, onPick }: Picking, whole = false) {
   const claims = claimsOf(ids, byId), first = claims[0];
-  const on = claims.some((claim) => claim.id === picked) || undefined;
+  const on = (whole ? pickedAt === spot : claims.some((claim) => claim.id === picked)) || undefined;
   const look = lookOf(claims.map((claim) => claim.id), fresh);
   const pick = (event: MouseEvent) => {
     event.stopPropagation();
-    onPick({ claim: first!.id, spot });
+    onPick({ claim: first!.id, spot, ...(whole && { whole }) });
   };
   return {
     claims,

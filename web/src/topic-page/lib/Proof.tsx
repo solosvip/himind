@@ -73,14 +73,16 @@ interface ProofProps {
   onOpenUrl(url: string): void;
   /** 最上面那一行：标记和能改的几样 */
   head: ReactNode;
+  /** 从一条结论里点开的，页上没写着这句话：先把它写出来 */
+  spelled: boolean;
 }
 
-export function Proof({ claim, sources, now, head, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }: ProofProps) {
+export function Proof({ claim, sources, now, head, spelled, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }: ProofProps) {
   const from = new Set(claim.supports.map((support) => support.item)).size;
   return (
     <>
       {head}
-      {claim.editedFields.includes('text') && <p className="tp-why"><Spelled text={claim.text} /></p>}
+      {(spelled || claim.editedFields.includes('text')) && <p className="tp-why"><Spelled text={claim.text} /></p>}
       <p className="tp-why"><Spelled text={withDates(claim.why, now)} /></p>
       {claim.checked.length > 0 && <Checked checked={claim.checked} now={now} onOpenUrl={onOpenUrl} />}
       {from > 0 && <h4>{`来自 ${from} 条收藏`}</h4>}
