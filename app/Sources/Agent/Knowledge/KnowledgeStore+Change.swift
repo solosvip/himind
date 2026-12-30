@@ -111,10 +111,12 @@ final class KnowledgeEditing {
         }
         try turn.own(.claims, id, field, text, written: there.row[field]?.text)
         try turn.update(.claims, id, ["updated_at": .text(turn.stamp)])
-        try turn.stale(citing: id, onPageOf: there.facet)
+        try turn.stale(citing: id)
         if field != "kind" { try turn.reconsider(id) }
-        try turn.bump(facet: there.facet)
-        if let topic = try turn.topic(ofFacet: there.facet) { try turn.did(topic, .edit, said) }
+        for place in try turn.places(of: id) {
+            try turn.bump(facet: place.facet)
+            if let topic = try turn.topic(ofFacet: place.facet) { try turn.did(topic, .edit, said) }
+        }
     }
 
     private func editParagraph(_ id: String, _ field: String, _ text: String) throws {
@@ -221,14 +223,17 @@ final class KnowledgeEditing {
             try turn.update(.entries, id, ["updated_at": .text(turn.stamp)])
             try turn.regroup(id)
         case .claims:
-            guard let facet = row["facet"]?.text, let topic = try turn.topic(ofFacet: facet) else { return }
-            try turn.stale(citing: id, onPageOf: facet)
+            try turn.stale(citing: id)
             if field != "kind" { try turn.reconsider(id) }
-            try turn.did(topic, .edit, "\(KnowledgeTurn.brief(written))恢复为 AI 写的内容")
+            for place in try turn.places(of: id) {
+                if let topic = try turn.topic(ofFacet: place.facet) { try turn.did(topic, .edit, "\(KnowledgeTurn.brief(written))恢复为 AI 写的内容") }
+            }
         case .paragraphs:
             // 用户改着的时候说法可能又变过：那一段记成要重写
-            let later = try database.rows("SELECT 1 FROM kb_claims WHERE facet IS ? AND gone_at IS NULL AND updated_at > ? LIMIT 1",
-                [row["facet"] ?? .null, row["updated_at"] ?? .null])
+            let later = try database.rows("""
+                SELECT 1 FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+                WHERE p.facet = ? AND p.gone_at IS NULL AND c.updated_at > ? LIMIT 1
+                """, [row["facet"] ?? .null, row["updated_at"] ?? .null])
             if !later.isEmpty { try turn.update(.paragraphs, id, ["stale": .integer(1)]) }
             if let topic = row["topic"]?.text {
                 let of = try row["facet"]?.text.map { "「\(try turn.name(of: $0))」的" } ?? "一段"

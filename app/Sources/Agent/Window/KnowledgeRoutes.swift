@@ -11,7 +11,7 @@ struct KnowledgeRoutes: Sendable {
     private static let page = 50, most = 200
     /// 主干、分支那一页，下一层每一处先给几个主题
     private static let rows = 6
-    private static let changeFields: Set<String> = ["op", "id", "ids", "to", "into", "field", "text", "on", "kind", "name", "takes",
+    private static let changeFields: Set<String> = ["op", "id", "ids", "to", "page", "into", "field", "text", "on", "kind", "name", "takes",
                                                     "excludes", "when", "use", "state", "url", "turn"]
 
     func handle(_ request: Request) async -> Response {

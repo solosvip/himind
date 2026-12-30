@@ -24,8 +24,11 @@ extension KnowledgeStore {
     private func claimHits(_ ids: [String]) throws -> [Knowledge.Found.ClaimHit] {
         let found = try byId(.claims, ids, "gone_at IS NULL")
         return try ids.compactMap { id in
-            guard let row = found[id], let mark = row["mark"].flatMap(Knowledge.Mark.init(rawValue:)), let facet = row["facet"],
-                  let parent = try database.rows("SELECT parent FROM kb_nodes WHERE id = ?", [.text(facet)]).first?[0].text,
+            // 放在好几页上的，写头一处那一页
+            guard let row = found[id], let mark = row["mark"].flatMap(Knowledge.Mark.init(rawValue:)),
+                  let parent = try database.rows("""
+                      SELECT f.parent FROM kb_claims c JOIN kb_places p ON p.id = \(Self.firstPlace) JOIN kb_nodes f ON f.id = p.facet WHERE c.id = ?
+                      """, [.text(id)]).first?[0].text,
                   let topic = try shape[parent] else { return nil }
             return .init(id: id, text: row["text"] ?? "", mark: mark, topic: .init(id: topic.id, name: topic.name))
         }

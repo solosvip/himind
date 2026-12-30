@@ -51,26 +51,28 @@ extension KnowledgeStore {
                 if node?[0].text == "facet", let topic = node?[1].text {
                     keys.insert(FindKey(kind: .topic, id: topic))
                     // 方面挪到别的主题：上面的说法跟着换主题
-                    for claim in try database.rows("SELECT id FROM kb_claims WHERE facet = ?", [.text(id)]) {
+                    for claim in try database.rows("SELECT claim FROM kb_places WHERE facet = ?", [.text(id)]) {
                         if let claim = claim[0].text { keys.insert(FindKey(kind: .claim, id: claim)) }
                     }
                 } else {
                     keys.insert(FindKey(kind: .topic, id: id))  // 不是主题的照样记：重做时看它是什么，不是主题的当没有
                     // 整个主题移掉、挪回来：它底下的说法跟着
-                    for claim in try database.rows("SELECT c.id FROM kb_claims c JOIN kb_nodes f ON f.id = c.facet WHERE f.parent = ?", [.text(id)]) {
+                    for claim in try database.rows("SELECT p.claim FROM kb_places p JOIN kb_nodes f ON f.id = p.facet WHERE f.parent = ?", [.text(id)]) {
                         if let claim = claim[0].text { keys.insert(FindKey(kind: .claim, id: claim)) }
                     }
                 }
-            case .claims:
-                children.append(id)
-                keys.insert(FindKey(kind: .claim, id: id))
-                if let topic = try one("SELECT f.parent FROM kb_claims c JOIN kb_nodes f ON f.id = c.facet WHERE c.id = ?", id) {
-                    keys.insert(FindKey(kind: .topic, id: topic))
+            case .claims, .places:
+                // 放到别的页、从一页上拿掉：那一句和那几页都要重做
+                guard let claim = try table == .claims ? id : one("SELECT claim FROM kb_places WHERE id = ?", id) else { break }
+                children.append(claim)
+                keys.insert(FindKey(kind: .claim, id: claim))
+                for page in try database.rows("SELECT DISTINCT f.parent FROM kb_places p JOIN kb_nodes f ON f.id = p.facet WHERE p.claim = ?", [.text(claim)]) {
+                    if let topic = page[0].text { keys.insert(FindKey(kind: .topic, id: topic)) }
                 }
             case .paragraphs:
                 children.append(id)
                 if let topic = try one("SELECT topic FROM kb_paragraphs WHERE id = ?", id) { keys.insert(FindKey(kind: .topic, id: topic)) }
-            case .supports, .gaps, .related, .waiting, .dropped, .directions: break
+            case .sources, .aliases, .gaps, .related, .waiting, .dropped, .directions: break
             }
         }
         keys.formUnion(try owners(children))
@@ -97,8 +99,11 @@ extension KnowledgeStore {
         let facets = try rows(.nodes, "WHERE parent = ? AND kind = 'facet' AND gone_at IS NULL ORDER BY position, id", [.text(key.id)])
         var claims: [OwnedRow] = []
         for chunk in Self.chunks(facets.compactMap { $0["id"] }) {
-            claims += try rows(.claims, "WHERE facet IN (\(Self.marks(chunk.count))) AND gone_at IS NULL ORDER BY facet, position, id",
-                               chunk.map(SQLite.Value.text))
+            let columns = KnowledgeTable.claims.columns
+            claims += try database.rows("""
+                SELECT \(columns.map { "c." + $0 }.joined(separator: ", ")) FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+                WHERE p.facet IN (\(Self.marks(chunk.count))) AND p.gone_at IS NULL ORDER BY p.facet, p.position, c.id
+                """, chunk.map(SQLite.Value.text)).map { OwnedRow(Dictionary(uniqueKeysWithValues: zip(columns, $0))) }
         }
         let paragraphs = try rows(.paragraphs, "WHERE topic = ? AND gone_at IS NULL ORDER BY position, id", [.text(key.id)])
         let heads: [String] = [name, line] + facets.map { Self.joined($0["name"] ?? "", $0["line"] ?? "") }
@@ -111,10 +116,12 @@ extension KnowledgeStore {
     }
 
     private func findClaim(_ key: FindKey) throws -> KnowledgeIndex.Doc? {
-        guard let claim = try rows(.claims, "WHERE id = ? AND gone_at IS NULL", [.text(key.id)]).first, let facet = claim["facet"],
+        // 放在好几页上的，算在头一处那一页名下
+        guard let claim = try rows(.claims, "WHERE id = ? AND gone_at IS NULL", [.text(key.id)]).first,
               let topic = try database.rows("""
-                  SELECT t.id FROM kb_nodes f JOIN kb_nodes t ON t.id = f.parent AND t.gone_at IS NULL WHERE f.id = ? AND f.gone_at IS NULL
-                  """, [.text(facet)]).first?[0].text else { return nil }
+                  SELECT t.id FROM kb_places p JOIN kb_nodes f ON f.id = p.facet AND f.gone_at IS NULL JOIN kb_nodes t ON t.id = f.parent AND t.gone_at IS NULL
+                  WHERE p.claim = ? AND p.gone_at IS NULL ORDER BY p.rowid LIMIT 1
+                  """, [.text(key.id)]).first?[0].text else { return nil }
         let text = claim["text"] ?? ""
         return .init(key: key, topic: topic, words: [text], pieces: [.init(text: text)])
     }

@@ -126,6 +126,7 @@ final class CoreDatabase {
         waiting = WaitingRecords(database)
         keptLinks = KeptLinkRecords(database)
         try migrate()
+        try KnowledgeStore.retable(database)
         try previews.backfillVersions()
         try KnowledgeStore.dropStrayMarks(database)
         if try setting(Self.speakersKey) == nil {

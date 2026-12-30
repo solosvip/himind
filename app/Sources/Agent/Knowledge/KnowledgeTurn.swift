@@ -138,8 +138,8 @@ final class KnowledgeTurn {
             .map { Dictionary(uniqueKeysWithValues: zip(table.columns, $0)) }
         // 主题页上写着撑着它的条目叫什么、移出去没有
         let pages = try database.rows("""
-            SELECT DISTINCT e.id, n.parent FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id JOIN kb_supports u ON u.saying = s.id
-              JOIN kb_claims c ON c.id = u.claim JOIN kb_nodes n ON n.id = c.facet WHERE e.direction = ? AND e.removed_at IS NULL
+            SELECT DISTINCT e.id, n.parent FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id JOIN kb_sources o ON o.saying = s.id
+              JOIN kb_places p ON p.claim = o.claim JOIN kb_nodes n ON n.id = p.facet WHERE e.direction = ? AND e.removed_at IS NULL
             """, one)
         let topics = Dictionary(grouping: pages) { $0[0].text ?? "" }
         for row in rows {
@@ -169,20 +169,7 @@ final class KnowledgeTurn {
         for item in items { try database.execute("UPDATE kb_items SET filed = NULL WHERE id = ?", [.integer(item)]) }
         var n: Int64 = 0
         for spot in order {
-            let old = original[spot] ?? nil, new = try row(spot.table, key: spot.key)
-            let before: String?, after: String?
-            switch (old, new) {
-            case (nil, nil): continue
-            case (nil, let new?): (before, after) = (nil, try KnowledgeTable.encode(["*": .text(spot.table.print(of: new))]))
-            case (let old?, nil): (before, after) = (try KnowledgeTable.encode(old), nil)
-            case (let old?, let new?):
-                // 用户那一格摊开，一样一样记
-                let old = KnowledgeTable.flat(old), new = KnowledgeTable.flat(new)
-                let moved = Set(old.keys).union(new.keys).filter { $0 != DirectionFiles.whole && old[$0] ?? .null != new[$0] ?? .null }
-                guard !moved.isEmpty else { continue }
-                before = try KnowledgeTable.encode(moved.reduce(into: [:]) { $0[$1] = old[$1] ?? .null })
-                after = try KnowledgeTable.encode(moved.reduce(into: [:]) { $0[$1] = .text(KnowledgeTable.print(new[$1])) })
-            }
+            guard let (before, after) = try spot.table.change(original[spot] ?? nil, row(spot.table, key: spot.key)) else { continue }
             try database.execute("INSERT INTO kb_changes (turn, n, tab, key, before, after) VALUES (?, ?, ?, ?, ?, ?)",
                                  [.integer(seq), .integer(n), .text(spot.table.rawValue), .text(spot.key.joined(separator: "/")),
                                   before.map(SQLite.Value.text) ?? .null, after.map(SQLite.Value.text) ?? .null])
@@ -262,11 +249,12 @@ final class KnowledgeTurn {
         case .nodes:
             guard let id = row["id"]?.text else { return }
             if row["kind"]?.text == Knowledge.Level.facet.rawValue { row["parent"]?.text.map(touch) } else { touch(id) }
-        case .claims: try topic(ofFacet: row["facet"]?.text).map(touch)
-        case .supports:
-            for found in try database.rows("SELECT facet FROM kb_claims WHERE id = ?", [row["claim"] ?? .null]) { try topic(ofFacet: found[0].text).map(touch) }
+        case .claims: try touch(pagesOf: row["id"])
+        case .places: try topic(ofFacet: row["facet"]?.text).map(touch)
+        case .sources:
+            try touch(pagesOf: row["claim"])
             for found in try database.rows("SELECT entry FROM kb_sayings WHERE id = ?", [row["saying"] ?? .null]) { found[0].text.map(touch) }
-        case .paragraphs, .gaps, .dropped: row["topic"]?.text.map(touch)
+        case .paragraphs, .gaps, .dropped, .aliases: row["topic"]?.text.map(touch)
         case .related:
             row["a"]?.text.map(touch)
             row["b"]?.text.map(touch)
@@ -277,8 +265,8 @@ final class KnowledgeTurn {
             // 主题页上写着撑着它的条目叫什么、移出去没有
             guard looked.insert(id).inserted else { return }
             for found in try database.rows("""
-                SELECT DISTINCT n.parent FROM kb_sayings s JOIN kb_supports u ON u.saying = s.id JOIN kb_claims c ON c.id = u.claim
-                  JOIN kb_nodes n ON n.id = c.facet WHERE s.entry = ?
+                SELECT DISTINCT n.parent FROM kb_sayings s JOIN kb_sources o ON o.saying = s.id JOIN kb_places p ON p.claim = o.claim
+                  JOIN kb_nodes n ON n.id = p.facet WHERE s.entry = ?
                 """, [.text(id)]) { found[0].text.map(touch) }
         case .sayings:
             row["entry"]?.text.map(touch)
@@ -286,6 +274,13 @@ final class KnowledgeTurn {
                 if let item = found[0].integer { items.insert(item) }
             }
         case .waiting, .directions: row["id"]?.text.map(touch)
+        }
+    }
+
+    /// 一条说法放在哪几页，那几页都算动过
+    private func touch(pagesOf claim: SQLite.Value?) throws {
+        for found in try database.rows("SELECT DISTINCT n.parent FROM kb_places p JOIN kb_nodes n ON n.id = p.facet WHERE p.claim = ?", [claim ?? .null]) {
+            found[0].text.map(touch)
         }
     }
 

@@ -131,7 +131,7 @@ import Testing
         let gone = Write.answer + "\n\nV0\n没有。\n\n没写：S4｜说明书已经写清了"
         let read = Write.read(gone, page), steps = Write.steps(gone, page)
         #expect(read.must.isEmpty && read.better.isEmpty, "\(read.must) \(read.better)")
-        #expect(steps.contains(Step(op: .clear, facet: "fV")) && steps.contains(Step(op: .unused, claim: "sE", why: "说明书已经写清了")))
+        #expect(steps.contains(Step(op: .clear, facet: "fV")) && steps.contains(Step(op: .unused, topic: "nT", claim: "sE", why: "说明书已经写清了")))
         #expect(!steps.contains { ["fJ", "fM"].contains($0.facet) }, "可以改的没交，就照旧")
         #expect(Write.steps(Write.answer + "\n\nJ0\n不变", page).allSatisfy { $0.facet != "fJ" })
         #expect(!Write.steps(Write.answer + "\n\nM0\n没有", Self.page).contains { $0.op == .clear }, "本来就没有的，没得收")

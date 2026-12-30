@@ -213,7 +213,7 @@ export function TopicView({ shell, topic, now, onOpenTopic, onOpenItem, onOpenOr
     const head = (
       <>
         {within && <ToBasis onOpen={() => pick({ ...chosen, whole: true })} />}
-        <ClaimTools claim={claim} run={run} nearby={() => nearbyOf(shell, topic)} />
+        <ClaimTools claim={claim} page={topic.id} run={run} nearby={() => nearbyOf(shell, topic)} />
       </>
     );
     return <Proof {...{ claim, sources, head, onOpenItem, onOpenEntry, onOpenOriginal, onOpenUrl }} spelled={within} now={today} />;

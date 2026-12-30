@@ -8,7 +8,8 @@ import { startEditing, stopEditing, useEditing } from './editing';
 import { Editor } from './Editor';
 import type { Run } from './useChange';
 
-export function ClaimTools({ claim, run, nearby }: { claim: Claim; run: Run; nearby(): Promise<Ref[]> }) {
+/** page 是正看着的这一页（主题） */
+export function ClaimTools({ claim, page, run, nearby }: { claim: Claim; page: string; run: Run; nearby(): Promise<Ref[]> }) {
   const editing = useEditing();
   const open = editing?.kind === 'claim' && editing.id === claim.id ? editing : null;
   // 类别和标记是同一个词（观点）时只写一遍
@@ -30,7 +31,7 @@ export function ClaimTools({ claim, run, nearby }: { claim: Claim; run: Run; nea
       others.map((other) => ({
         label: other.name,
         onSelect: async () => {
-          const moved = await run({ op: 'move', ids: [claim.id], to: other.id });
+          const moved = await run({ op: 'move', ids: [claim.id], to: other.id, page });
           if (!moved.ok) return;
           showToast(`已移到「${other.name}」`, { actions: [{ label: '撤回', onClick: () => void run({ op: 'undo', turn: moved.value.turn }) }] });
         },

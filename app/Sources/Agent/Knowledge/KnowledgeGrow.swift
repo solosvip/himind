@@ -1,7 +1,7 @@
 import Foundation
 
 /// 树上的几样小动作。AI 沉淀（KnowledgeStore+Settle）和用户改（+Change）都用这几个，守的规矩一样：
-/// 新添的排在同一层最后；用户起的名字放在用户自己那一格；一句说法只长在一处；空了的面、空了的待归类自己收掉。
+/// 新添的排在同一层最后；用户起的名字放在用户自己那一格；一句说法能放好几页，一页上只放一处；空了的面、空了的待归类自己收掉。
 extension KnowledgeTurn {
     typealias Level = Knowledge.Level
 
@@ -38,13 +38,13 @@ extension KnowledgeTurn {
         return found
     }
 
-    func claim(_ id: String?) throws -> (id: String, facet: String, row: Row) {
-        guard let id, let row = try row(.claims, id), let facet = row["facet"]?.text else { throw Rejection(status: 404, message: "找不到这条说法，可能已被删除") }
+    func claim(_ id: String?) throws -> (id: String, row: Row) {
+        guard let id, let row = try row(.claims, id) else { throw Rejection(status: 404, message: "找不到这条说法，可能已被删除") }
         guard row["gone_at"] ?? .null == .null else {
             if hand == .ai { throw Declined(why: "\(Self.brief(Self.shown(row)))用户已经删除") }
             throw Rejection(status: 404, message: "找不到这条说法，可能已被删除")
         }
-        return (id, facet, row)
+        return (id, row)
     }
 
     func saying(_ id: String?) throws -> (id: String, row: Row) {
@@ -75,7 +75,7 @@ extension KnowledgeTurn {
         return try children(of: id, kind).first { Self.name($0.row) == name }?.id
     }
 
-    private func next(_ table: KnowledgeTable, _ column: String, _ value: String?) throws -> SQLite.Value {
+    func next(_ table: KnowledgeTable, _ column: String, _ value: String?) throws -> SQLite.Value {
         try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM \(table.rawValue) WHERE \(column) IS ?", [value.map(SQLite.Value.text) ?? .null])[0][0]
     }
 
@@ -109,7 +109,7 @@ extension KnowledgeTurn {
         return id
     }
 
-    /// 树上添一句，由条目里的那一句撑着（没有的，靠查到的那几处）。mark、why 没给的照类别写
+    /// 树上添一句，由条目里的那一句撑着（没有的，靠查到的那几处），放在一面里。mark、why 没给的照类别写
     func plant(_ saying: String?, in facet: String, text: String? = nil, kind: Knowledge.Kind? = nil, mark: Knowledge.Mark? = nil, why: String? = nil,
                checked: [Knowledge.Check] = []) throws -> String {
         let said = try saying.map { try self.saying($0).row } ?? [:]
@@ -117,12 +117,10 @@ extension KnowledgeTurn {
         let mark = mark ?? (kind == .opinion ? .opinion : saying == nil ? .confirmed : .single)
         let id = KnowledgeID.new(.claim)
         try insert(.claims, [
-            "id": .text(id), "facet": .text(facet), "position": try next(.claims, "facet", facet), "text": .text(text ?? said["text"]?.text ?? ""),
-            "kind": .text(kind.rawValue), "mark": .text(mark.rawValue), "why": .text(try why ?? reason(for: mark, said)),
-            "checked": try KnowledgeStore.json(checked), "updated_at": .text(stamp),
-            // 用户放的，AI 不许再挪
-            "mine": hand == .user ? .text(KnowledgeTable.json([Self.place: "1"])!) : .null,
+            "id": .text(id), "text": .text(text ?? said["text"]?.text ?? ""), "kind": .text(kind.rawValue), "mark": .text(mark.rawValue),
+            "why": .text(try why ?? reason(for: mark, said)), "checked": try KnowledgeStore.json(checked), "updated_at": .text(stamp), "mine": placed,
         ])
+        try put(id, in: facet)
         if let saying { try hold(id, by: saying, .same) }
         return id
     }
@@ -143,14 +141,15 @@ extension KnowledgeTurn {
     /// 条目里的一句撑着树上的一句：离开待归类，记成长到树上了。以前长在别处、那一处已经拿掉的，挪过来
     func hold(_ claim: String, by saying: String, _ relation: Knowledge.Relation) throws {
         let said = try self.saying(saying).row
-        let now: Row = ["claim": .text(claim), "relation": .text(relation.rawValue), "at": .text(stamp)]
-        if let old = try row(.supports, saying) {
+        let now: Row = ["claim": .text(claim), "relation": .text(relation.rawValue), "at": .text(stamp), "position": try next(.sources, "claim", claim)]
+        if let old = try source(of: saying), let id = old["id"]?.text {
             if let there = old["claim"]?.text, let other = try row(.claims, there), other["gone_at"] ?? .null == .null {
                 throw Rejection(status: 409, message: "\(Self.brief(Self.shown(said)))已经归入知识树")
             }
-            try update(.supports, saying, now)
+            try update(.sources, id, now)
         } else {
-            try insert(.supports, now.merging(["saying": .text(saying)]) { $1 })
+            guard let words = try words(of: saying) else { throw Misuse(what: "\(saying) 没有条目") }
+            try insert(.sources, now.merging(words) { $1 }.merging(["id": .text(KnowledgeID.new(.source)), "saying": .text(saying)]) { $1 })
         }
         try move(saying, to: "settled")
     }
@@ -166,7 +165,10 @@ extension KnowledgeTurn {
 
     // MARK: - 要重写
 
-    /// 这一句挪走了、拿掉了、改了字：那一页里引它的几段记成要重写
+    /// 这一句拿掉了、改了字：它在的每一页，引它的几段记成要重写
+    func stale(citing claim: String) throws { for place in try places(of: claim) { try stale(citing: claim, onPageOf: place.facet) } }
+
+    /// 这一句从那一页挪走了、拿掉了：那一页里引它的几段记成要重写
     func stale(citing claim: String, onPageOf facet: String) throws {
         guard let topic = try topic(ofFacet: facet) else { return }
         try stale(page: topic) { $0.contains(claim) }
@@ -182,7 +184,8 @@ extension KnowledgeTurn {
     /// 一页的面搬过以后：引着别的主题里的说法的几段，记成要重写
     func recheck(page topic: String) throws {
         let here = Set(try database.rows("""
-            SELECT c.id FROM kb_claims c JOIN kb_nodes f ON f.id = c.facet WHERE f.parent = ? AND c.gone_at IS NULL AND f.gone_at IS NULL
+            SELECT c.id FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim
+            WHERE f.parent = ? AND c.gone_at IS NULL AND f.gone_at IS NULL
             """, [.text(topic)]).compactMap { $0[0].text })
         try stale(page: topic) { !here.isSuperset(of: $0) }
     }
@@ -194,7 +197,7 @@ extension KnowledgeTurn {
         }
     }
 
-    // MARK: - 写没写进正文（kb_claims.unused）
+    // MARK: - 写没写进正文（kb_places.unused，一页记一页的）
 
     /// 那一页现在的字里有没有引着它；own 是只看用户自己写的几段
     func isCited(_ claim: String, onPageOf facet: String?, own: Bool = false) throws -> Bool {
@@ -207,25 +210,30 @@ extension KnowledgeTurn {
 
     /// 没写进正文的一句变了样，原来的理由不算数了，重新轮到写
     func reconsider(_ claim: String) throws {
-        if let unused = try row(.claims, claim)?["unused"]?.text, !unused.isEmpty { try update(.claims, claim, ["unused": .null]) }
+        for place in try places(of: claim) {
+            if let unused = place.row["unused"]?.text, !unused.isEmpty { try update(.places, place.id, ["unused": .null]) }
+        }
     }
 
     /// 写着写进正文了，可那一页哪一段都没引它的，重新轮到写
     func reconsider(ifUncited claim: String) throws {
-        guard let row = try row(.claims, claim), row["gone_at"] ?? .null == .null, row["unused"] == .text("") else { return }
-        if try !isCited(claim, onPageOf: row["facet"]?.text) { try update(.claims, claim, ["unused": .null]) }
+        guard let row = try row(.claims, claim), row["gone_at"] ?? .null == .null else { return }
+        for place in try places(of: claim) where place.row["unused"] == .text("") {
+            if try !isCited(claim, onPageOf: place.facet) { try update(.places, place.id, ["unused": .null]) }
+        }
     }
 
     /// 用户挪过来的一句：这一面还没写过它，重新轮到写。用户自己写的段里已经引着的不用
-    func reconsider(moved claim: String, to facet: String) throws {
-        try update(.claims, claim, ["unused": isCited(claim, onPageOf: facet, own: true) ? .text("") : .null])
+    func reconsider(moved place: Place, to facet: String) throws {
+        try update(.places, place.id, ["unused": isCited(place.claim, onPageOf: facet, own: true) ? .text("") : .null])
     }
 
     /// 用户自己写的一段里引着的几句：就算写进去了
     func used(_ text: String, on topic: String?) throws {
+        guard let topic else { return }
         for claim in KnowledgePage.cited(text) {
-            guard let row = try row(.claims, claim), row["gone_at"] ?? .null == .null, try self.topic(ofFacet: row["facet"]?.text) == topic else { continue }
-            try update(.claims, claim, ["unused": .text("")])
+            guard let row = try row(.claims, claim), row["gone_at"] ?? .null == .null, let place = try place(of: claim, on: topic) else { continue }
+            try update(.places, place.id, ["unused": .text("")])
         }
     }
 
@@ -260,7 +268,7 @@ extension KnowledgeTurn {
     /// 说法都走了的一面收掉：AI 写的那段跟着走；用户自己写的段留在页上，不再归哪一面。用户起过名字的，AI 不收
     func sweep(facet: String, into: String? = nil) throws {
         guard let row = try row(.nodes, facet), row["gone_at"] ?? .null == .null else { return }
-        guard try database.rows("SELECT 1 FROM kb_claims WHERE facet = ? AND gone_at IS NULL LIMIT 1", [.text(facet)]).isEmpty else { return }
+        guard try isEmpty(facet) else { return }
         if hand == .ai, row["mine"] ?? .null != .null { return }
         for found in try database.rows("SELECT id, mine FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL", [.text(facet)]) {
             guard let id = found[0].text else { continue }
@@ -273,7 +281,8 @@ extension KnowledgeTurn {
         try update(.nodes, facet, ["gone_at": .text(stamp), "gone_to": into.map(SQLite.Value.text) ?? .null])
         // 整页一句说法都没有了：本来就不装说法的几面（「从哪开始」）跟着收掉，它讲的都没了
         guard let topic = row["parent"]?.text, try database.rows("""
-            SELECT 1 FROM kb_nodes f JOIN kb_claims c ON c.facet = f.id AND c.gone_at IS NULL WHERE f.parent = ? AND f.gone_at IS NULL LIMIT 1
+            SELECT 1 FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
+            WHERE f.parent = ? AND f.gone_at IS NULL LIMIT 1
             """, [.text(topic)]).isEmpty else { return }
         for other in try children(of: topic, .facet) { try sweep(facet: other.id) }
     }
@@ -287,8 +296,11 @@ extension KnowledgeTurn {
         if let into { try follow(topic: topic, into: into) }
     }
 
-    /// 一个主题整个去了另一个（并进去、分出去、挪空了）：它还缺的、和别处连着的跟过去，不留在一个不在的主题上
+    /// 一个主题整个去了另一个（并进去、分出去、挪空了）：它还缺的、别的叫法、和别处连着的跟过去，不留在一个不在的主题上
     func follow(topic from: String, into: String) throws {
+        for found in try database.rows("SELECT id FROM kb_aliases WHERE topic = ? ORDER BY rowid", [.text(from)]) {
+            if let id = found[0].text { try update(.aliases, id, ["topic": .text(into)]) }
+        }
         for found in try database.rows("SELECT id FROM kb_gaps WHERE topic = ? ORDER BY position, id", [.text(from)]) {
             guard let id = found[0].text else { continue }
             let last = try database.rows("SELECT COALESCE(MAX(position), -1) + 1 FROM kb_gaps WHERE topic = ?", [.text(into)])[0][0]

@@ -12,7 +12,7 @@ extension Knowledge {
             case star
             /// 选题写没写过：id、state；写了的可以带发出去的网址 url，不带就是没有
             case status
-            /// 挪：ids 是几个主题、分支、下级分支、几句说法、几面；to 是挪到哪
+            /// 挪：ids 是几个主题、分支、下级分支、几句说法、几面；to 是挪到哪。说法放在几页上的，page 写从哪一页（主题）挪走
             case move
             /// 几个主题并成一个：ids 并进 into
             case merge
@@ -22,7 +22,8 @@ extension Knowledge {
             case create
             /// 排先后：ids 照新的顺序，要在同一层
             case order
-            /// 拿掉：一段、一句说法、一个主题、空的分支、一个条目、待归类里的一格或一句、一根想添的主干、一个方向
+            /// 拿掉：一段、一句说法、一个主题、空的分支、一个条目、待归类里的一格或一句、一根想添的主干、一个方向。
+            /// 说法放在几页上的，page 写从哪一页（主题）拿掉，别的页上的还在
             case remove
             /// 从一个主题的「相关资源」里移除一个条目：id 是条目，to 是主题。条目还在知识库里
             case hide
@@ -42,6 +43,7 @@ extension Knowledge {
         var id: String?
         var ids: [String]?
         var to: String?
+        var page: String?
         var into: String?
         var field: String?
         var text: String?

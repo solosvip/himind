@@ -1,7 +1,6 @@
 import Foundation
 
-// 核心库的结构第 66 步起（CoreDatabase+Migrations.swift 把几段接起来）：新步骤只加在这一段的末尾，已经发出去的不改、不删。
-// 这个文件快到 300 行时另开一段（CoreDatabase+Migrations<下一步的号>.swift），接在 CoreDatabase+Migrations.swift 里 migrations 的最后。
+// 核心库的结构第 66～77 步（CoreDatabase+Migrations.swift 把几段接起来）：都已经发出去了，不改、不删。新步骤加在 CoreDatabase+Migrations78.swift。
 extension CoreDatabase {
     static let steps66 = [
         // 提示词第 01 张（docs/adr/0027）：从收藏里圈出来的提示词，一条自己存全，收藏彻底删掉时只断开连线。

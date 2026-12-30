@@ -25,12 +25,12 @@ extension KnowledgeStore {
     /// 只认 himind 自己写的那几种，照着撑它的那一句重写一遍。一个资料库做一回，谁来记着由 CoreDatabase 管
     static func nameSpeakers(_ database: SQLite) throws {
         let said = try database.rows("""
-            SELECT c.id, c.why, COALESCE(s.origin, '') = 'relayed' AS relayed, s.who,
+            SELECT c.id, c.why, COALESCE(o.origin, '') = 'relayed' AS relayed, o.who,
                 CASE WHEN i.id IS NULL THEN k.author ELSE COALESCE(NULLIF(p.author_name, ''), i.author_handle) END
-            FROM kb_claims c JOIN kb_supports u ON u.claim = c.id JOIN kb_sayings s ON s.id = u.saying JOIN kb_entries e ON e.id = s.entry
-                JOIN kb_items k ON k.id = e.item LEFT JOIN items i ON i.id = k.item_id LEFT JOIN item_previews p ON p.item_id = i.id
+            FROM kb_claims c JOIN kb_sources o ON o.claim = c.id JOIN kb_items k ON k.id = o.item
+              LEFT JOIN items i ON i.id = k.item_id LEFT JOIN item_previews p ON p.item_id = i.id
             WHERE c.why LIKE '%个人观点' OR c.why LIKE '仅%一处来源%'
-            ORDER BY c.id, relayed, u.at, s.position
+            ORDER BY c.id, relayed, o.position
             """)
         // 几句撑着同一句的：对得上原来那几个字的头一句；本人说的排在转述的前面，免得把本来写对的改掉
         var fixed: [String: String] = [:], seen: Set<String> = []

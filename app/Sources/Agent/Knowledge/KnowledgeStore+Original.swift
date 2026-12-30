@@ -4,16 +4,16 @@ import Foundation
 extension KnowledgeStore {
     /// 一条收藏里长到树上的几句，和它们长成的那一句：移出去的、收起来的条目不算
     static let grownSayings = """
-        SELECT s.entry, s.text, s.quotes, u.relation, u.fault, u.note, c.id, c.mark, c.mine, c.why, c.checked, c.unused, f.name, f.mine, f.parent
-        FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id AND s.state = 'settled' JOIN kb_supports u ON u.saying = s.id
-          JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL JOIN kb_nodes f ON f.id = c.facet
+        SELECT s.entry, s.text, s.quotes, o.relation, o.fault, o.note, c.id, c.mark, c.mine, c.why, c.checked, p.unused, f.name, f.mine, f.parent
+        FROM kb_entries e JOIN kb_sayings s ON s.entry = e.id AND s.state = 'settled' JOIN kb_sources o ON o.saying = s.id
+          JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL JOIN kb_places p ON p.id = \(firstPlace) JOIN kb_nodes f ON f.id = p.facet
         WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL ORDER BY e.made_at, e.position, e.id, s.position, s.id
         """
     /// 一条收藏拆出来的几份，先看哪一份：查证过的在前，再看哪份长到树上的句子多
     static let rankedEntries = """
         SELECT e.id, e.title, e.summary, e.mine, e.verdict, e.verdict_why, e.direction
         FROM kb_entries e LEFT JOIN kb_sayings s ON s.entry = e.id AND s.state = 'settled'
-          LEFT JOIN kb_supports u ON u.saying = s.id LEFT JOIN kb_claims c ON c.id = u.claim AND c.gone_at IS NULL
+          LEFT JOIN kb_sources o ON o.saying = s.id LEFT JOIN kb_claims c ON c.id = o.claim AND c.gone_at IS NULL
         WHERE e.item = ? AND e.aside_at IS NULL AND e.removed_at IS NULL GROUP BY e.id
         ORDER BY COALESCE(e.verdict, '') = '', COUNT(c.id) DESC, e.made_at, e.position, e.id
         """

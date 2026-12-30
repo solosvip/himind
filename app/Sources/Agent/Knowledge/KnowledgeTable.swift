@@ -9,7 +9,12 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
     case sayings = "kb_sayings"
     case nodes = "kb_nodes"
     case claims = "kb_claims"
-    case supports = "kb_supports"
+    /// 哪条说法放在哪一页的哪一面：一条能放好几页，一页上只放一处
+    case places = "kb_places"
+    /// 哪条收藏的哪句原话撑着哪条说法
+    case sources = "kb_sources"
+    /// 一样东西别的叫法
+    case aliases = "kb_aliases"
     case paragraphs = "kb_paragraphs"
     case gaps = "kb_gaps"
     case related = "kb_related"
@@ -20,7 +25,6 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
 
     var keys: [String] {
         switch self {
-        case .supports: ["saying"]
         case .related: ["a", "b"]
         case .dropped: ["topic", "entry"]
         default: ["id"]
@@ -34,9 +38,15 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
              "made_at", "updated_at", "starred", "mine", "aside_at", "removed_at", "verdict", "verdict_why", "status", "status_at", "status_url"]
         case .sayings: ["id", "entry", "position", "text", "kind", "origin", "who", "quotes", "state", "waiting", "why"]
         case .nodes:
-            ["id", "kind", "parent", "position", "name", "line", "takes", "excludes", "starred", "mine", "created_at", "updated_at", "gone_at", "gone_to"]
-        case .claims: ["id", "facet", "position", "text", "kind", "mark", "why", "checked", "mine", "updated_at", "gone_at", "unused"]
-        case .supports: ["saying", "claim", "relation", "at", "fault", "note"]
+            ["id", "kind", "parent", "position", "name", "line", "takes", "excludes", "starred", "mine", "created_at", "updated_at", "gone_at", "gone_to",
+             "what"]
+        case .claims:
+            ["id", "text", "kind", "mark", "why", "checked", "holds", "since", "until", "dated", "state", "became", "because", "whole", "mine",
+             "updated_at", "gone_at"]
+        case .places: ["id", "claim", "facet", "position", "label", "short", "event", "unused", "mine", "gone_at"]
+        case .sources:
+            ["id", "claim", "item", "saying", "position", "text", "quotes", "origin", "who", "speaker", "day", "relation", "fault", "note", "at"]
+        case .aliases: ["id", "topic", "name", "key", "item", "said", "gone_at"]
         case .paragraphs: ["id", "topic", "facet", "position", "text", "mine", "stale", "updated_at", "gone_at"]
         case .gaps: ["id", "topic", "position", "text", "why", "filled_at"]
         case .related: ["a", "b", "why", "hand"]
@@ -52,31 +62,33 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
         case .entries: ["item", "position", "quotes", "updated_at", "verdict", "verdict_why"]
         case .sayings: ["position", "quotes"]
         case .nodes: ["position", "updated_at"]
-        case .claims: ["position", "updated_at", "unused"]
+        case .claims: ["updated_at"]
+        case .places: ["position", "unused"]
+        // 从条目来的那句，字和原话跟着条目走
+        case .sources: Self.remarks.union(["position", "item", "text", "quotes", "origin", "who"])
         case .paragraphs: ["position", "stale", "updated_at"]
         case .gaps: ["position"]
         case .directions: ["position"]
         case .waiting: ["added_at"]
-        case .supports: Self.remarks
-        case .related, .dropped: []
+        case .related, .dropped, .aliases: []
         }
     }
 
-    /// kb_supports 里原来那句差在哪：别的收藏来了、又查一回，会跟着变
+    /// kb_sources 里原来那句差在哪：别的收藏来了、又查一回，会跟着变
     static let remarks: Set<String> = ["fault", "note"]
 
     /// 有 mine 一栏：用户改的单独放
     var ownable: Bool { columns.contains("mine") }
 
-    /// 它装在哪一行里（栏名、那张表）：那一行退不掉、留着，它也留着
-    var container: (column: String, table: KnowledgeTable)? {
+    /// 它装在哪几行里（栏名、那张表）：有一行退不掉、留着，它也留着
+    var containers: [(column: String, table: KnowledgeTable)] {
         switch self {
-        case .sayings: ("entry", .entries)
-        case .nodes: ("parent", .nodes)
-        case .claims: ("facet", .nodes)
-        case .supports: ("claim", .claims)
-        case .paragraphs, .gaps: ("topic", .nodes)
-        case .entries, .related, .waiting, .dropped, .directions: nil
+        case .sayings: [("entry", .entries)]
+        case .nodes: [("parent", .nodes)]
+        case .places: [("claim", .claims), ("facet", .nodes)]
+        case .sources: [("claim", .claims)]
+        case .paragraphs, .gaps, .aliases: [("topic", .nodes)]
+        case .claims, .entries, .related, .waiting, .dropped, .directions: []
         }
     }
 
@@ -84,9 +96,9 @@ enum KnowledgeTable: String, CaseIterable, Sendable {
     var places: [String] {
         switch self {
         case .nodes: ["parent"]
-        case .claims: ["facet"]
+        case .places: ["facet"]
         case .paragraphs: ["topic", "facet"]
-        case .gaps, .dropped: ["topic"]
+        case .gaps, .dropped, .aliases: ["topic"]
         case .related: ["a", "b"]
         default: []
         }
@@ -137,7 +149,9 @@ extension KnowledgeTable {
     }
 
     /// 整行的指纹（quiet 的不算）
-    func print(of row: Row) -> String {
+    func print(of row: Row) -> String { Self.print(of: row, quiet: quiet) }
+
+    static func print(of row: Row, quiet: Set<String>) -> String {
         let flat = Self.flat(row)
         return Self.digest(flat.keys.filter { !quiet.contains($0) && flat[$0] != .null }.sorted()
             .map { $0 + "=" + Self.print(flat[$0]) }.joined(separator: "\n"))
@@ -145,6 +159,22 @@ extension KnowledgeTable {
 
     static func digest(_ text: String) -> String {
         SHA256.hash(data: Data(text.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// 一行从 old 变成 new（没有的是 nil），记进 kb_changes 的那两格：新添的 before 是空，拿掉的 after 是空，改了的只记改了的几栏。没变是 nil
+    func change(_ old: Row?, _ new: Row?) throws -> (before: String?, after: String?)? {
+        switch (old, new) {
+        case (nil, nil): return nil
+        case (nil, let new?): return (nil, try Self.encode(["*": .text(print(of: new))]))
+        case (let old?, nil): return (try Self.encode(old), nil)
+        case (let old?, let new?):
+            // 用户那一格摊开，一样一样记
+            let old = Self.flat(old), new = Self.flat(new)
+            let moved = Set(old.keys).union(new.keys).filter { $0 != DirectionFiles.whole && old[$0] ?? .null != new[$0] ?? .null }
+            guard !moved.isEmpty else { return nil }
+            return (try Self.encode(moved.reduce(into: [:]) { $0[$1] = old[$1] ?? .null }),
+                    try Self.encode(moved.reduce(into: [:]) { $0[$1] = .text(Self.print(new[$1])) }))
+        }
     }
 
     /// 记进 kb_changes 的一行
@@ -175,7 +205,8 @@ extension KnowledgeTable {
 /// 真撞上时写不进去（钥匙不许重），整回撤回、再来一次就好
 enum KnowledgeID {
     enum Kind: String {
-        case direction = "d", entry = "e", saying = "c", node = "n", facet = "f", claim = "s", paragraph = "p", gap = "g", waiting = "w", turn = "r"
+        case direction = "d", entry = "e", saying = "c", node = "n", facet = "f", claim = "s", paragraph = "p", gap = "g", waiting = "w", turn = "r",
+             place = "k", source = "q", alias = "a"
     }
 
     private static let letters = Array("0123456789abcdefghjkmnpqrstvwxyz")
