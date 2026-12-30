@@ -364,7 +364,7 @@ AgentTests.KnowledgeSpendingTests	5	0.91	7/7
 AgentTests.KnowledgeVerdictTests	6	0.84	6/7
 AgentTests.KnowledgeWaitingTests	2	0.67	4/7
 AgentTests.KnowledgeWordingTests	7	0.01	3/7
-AgentTests.MCPReaderTests	6	0.38	3/7
+AgentTests.MCPReaderTests	7	0.50	3/7
 AgentTests.ModelSetupTests	1	0.60	1/7
 AgentTests.PageFormTests	9	0.16	4/7
 AgentTests.PhotoFilingTests	5	1.62	4/7
