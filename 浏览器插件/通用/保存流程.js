@@ -80,6 +80,7 @@
     const failed = new Set(); // 收藏编号。
     const inflight = new Set(); // 收藏编号。
     const asked = new Set(); // 这次打开页面后已经问过 himind 的编号。
+    const undone = new Map(); // 编号 → 撤销过几回。
     const pendingChecks = new Set();
     let checkTimer = 0;
     let channel = null;
@@ -121,7 +122,10 @@
 
     // 撤销了：别的标签页同一篇也变回没存的样子
     function markUnsaved(ids, broadcast) {
-      ids.forEach((id) => saved.delete(id));
+      ids.forEach((id) => {
+        saved.delete(id);
+        undone.set(id, (undone.get(id) || 0) + 1);
+      });
       paintAll();
       if (broadcast) channel?.postMessage({ type: "unsaved", ids });
     }
@@ -264,12 +268,14 @@
       const ids = [...pendingChecks].slice(0, CHECK_BATCH_SIZE);
       ids.forEach((id) => pendingChecks.delete(id));
       if (!ids.length) return;
+      const before = new Map(ids.map((id) => [id, undone.get(id)]));
       const result = await send({
         type: "himind:collected",
         payload: protocol.makeCollectedQuery({ source, ids, pageUrl: pageUrl?.() }),
       });
       if (result.kind === "ok") {
-        const found = (result.data?.collected_ids || []).map(String);
+        // 问的时候还存着、回话之前撤销了的：这一句说的是撤销以前，不算
+        const found = (result.data?.collected_ids || []).map(String).filter((id) => undone.get(id) === before.get(id));
         if (found.length) markSaved(found, false);
       }
       if (pendingChecks.size) scheduleChecks();
