@@ -23,7 +23,7 @@ export function EditablePart({ part, topic, run, children }: { part: Part; topic
   };
   const add = async (typed: string) => {
     const made = await run({ op: 'create', kind: 'paragraph', to: stored.facet ?? topic.id, text: typed }, again('add', typed));
-    if (made.ok && made.value.id) await run({ op: 'order', ids: placedAfter(topic.paragraphs, part.id, made.value.id) });
+    if (made.ok && made.value.id) await run({ op: 'order', ids: placedAfter(topic.paragraphs, part.id, made.value.id) }, undefined, made.value.turn);
     stopEditing(part.id);
   };
   const remove = async () => {

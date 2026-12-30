@@ -2,7 +2,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Result, Shell, Undone } from '../../bridge';
 import { nameOf } from './nameOf';
-import { forgetUndo, MAX_UNDO, recordUndo, subscribeUndone, undoCount, undoEntry, undoLatest } from './undoStack';
+import { dropUndo, forgetUndo, MAX_UNDO, recordUndo, subscribeUndone, undoCount, undoEntry, undoLatest } from './undoStack';
 
 afterEach(forgetUndo);
 
@@ -91,4 +91,17 @@ test('提示条里怎么叫：一条写正文第一句的前 12 个字，几条�
   expect(nameOf([{ lead: '这是一条很长很长很长的推文正文\n第二行' }])).toBe('「这是一条很长很长很长的推…」');
   expect(nameOf([{ lead: '短的' }])).toBe('「短的」');
   expect(nameOf([{ lead: 'a' }, { lead: 'b' }])).toBe(' 2 条');
+});
+
+test('自己会撤的（知识库的改动）没有编号也记；别处撤了的拿掉，不再撤它', async () => {
+  const { shell, asked } = shellWith();
+  const back = vi.fn(async (): Promise<Result<string>> => ({ ok: true, value: '之后改过的内容保持不变' }));
+  const older = recordUndo({ label: '标星「a」', items: [1], steps: [1] })!;
+  const own = recordUndo({ label: '改名为「手冲」', items: [], steps: [], back })!;
+  expect(await undoLatest(shell)).toMatchObject({ ok: true, entry: own, note: '之后改过的内容保持不变' });
+  const other = recordUndo({ label: '改名为「冲煮」', items: [], steps: [], back })!;
+  dropUndo(other);
+  expect((await undoLatest(shell))?.entry).toBe(older);
+  expect(back).toHaveBeenCalledOnce();
+  expect(asked).toEqual([1]);
 });

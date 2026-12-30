@@ -13,7 +13,7 @@ export async function removeEntries(shell: WindowShell, ids: readonly string[]):
     }
   };
   for (const id of ids) {
-    const done = await changeKnowledge(shell, { op: 'remove', id });
+    const done = await changeKnowledge(shell, { op: 'remove', id }, { with: turns.at(-1) });
     if (done.ok) {
       turns.push(done.value.turn);
       continue;
