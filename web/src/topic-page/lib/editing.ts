@@ -30,8 +30,8 @@ export function startEditing(next: Editing): void {
 export function stopEditing(kind: Kind, id: string): void {
   if (editingAt(kind, id)) store.set(others(kind, id));
 }
-/** 记下打到哪了：只记着，不叫页面重画 */
-export function keepTyped(one: Editing, text: string): void {
+/** 记下打到哪了：只记着，不叫页面重画。撤到一个字没动时不带字 */
+export function keepTyped(one: Editing, text: string | undefined): void {
   one.draft = text;
 }
 /** 露过面了；回的是不是头一回 */

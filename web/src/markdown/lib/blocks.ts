@@ -30,12 +30,14 @@ const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
 const DELIM = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
 
-const isTable = (L: string[], i: number) => L[i]!.includes('|') && i + 1 < L.length && L[i + 1]!.includes('|') && DELIM.test(L[i + 1]!);
+/** 第 i 行起是不是一张表：这一行和下一行都有竖线，下一行全是横线 */
+export const isTable = (L: readonly string[], i: number) => L[i]!.includes('|') && i + 1 < L.length && L[i + 1]!.includes('|') && DELIM.test(L[i + 1]!);
 const isItem = (l: string) => ITEM.test(l) && !HR.test(l);
 const starts = (L: string[], i: number) => FENCE.test(L[i]!) || HEAD.test(L[i]!) || HR.test(L[i]!) || QUOTE.test(L[i]!) || isItem(L[i]!) || isTable(L, i);
 const width = (ws: string) => ws.replace(/\t/g, '    ').length;
 
-function cells(row: string): string[] {
+/** 表里的一行拆成一格一格；写成 \| 的是字里的竖线 */
+export function cells(row: string): string[] {
   let s = row.trim();
   if (s.startsWith('|')) s = s.slice(1);
   if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
