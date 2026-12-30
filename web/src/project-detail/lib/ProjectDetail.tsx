@@ -67,7 +67,7 @@ export function ProjectDetail({
   const answer = useSavedArticle(shell, item);
   const saved = answer?.ok ? answer.value : null;
   const project = saved?.project ?? null;
-  const translation = useRootTranslation(shell, item, onPickModel);
+  const translation = useRootTranslation(shell, item, onPickModel, true);
   const related = useRelated(shell, item);
   const chinese = translation.translated?.article ?? null;
   // 说明书里只在备份里的图：「从备份恢复」照这份定（和网页一样交给 media-files）
