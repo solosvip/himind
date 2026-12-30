@@ -2,8 +2,8 @@ import Foundation
 
 // 「找」的索引要从知识库抄什么（工单 知识库 06）。给用户看的那一份（用户改过的用用户的）。
 // 进向量的几样（和定下做法时量的那次一样，实测的百分数才对得上）：
-// - 主题：名称、一句话、各个方面的名称和那一句话、正文一段一段。树上的说法另算一样，比主题时取它的说法里最像的那句。
-// - 树上的说法：那一句。
+// - 主题：名称、一句话、「是什么」、各个方面的名称和那一句话、别的叫法、正文一段一段。树上的说法另算一样，比主题时取它的说法里最像的那句。
+// - 树上的说法：那一句，连它什么情况下算数。
 // - 条目：标题加一句摘要、附带的每一句说法、正文一段一段。
 // 按字找比的是一样东西的全部字（主题的连它的说法）。
 extension KnowledgeStore {
@@ -72,7 +72,9 @@ extension KnowledgeStore {
             case .paragraphs:
                 children.append(id)
                 if let topic = try one("SELECT topic FROM kb_paragraphs WHERE id = ?", id) { keys.insert(FindKey(kind: .topic, id: topic)) }
-            case .sources, .aliases, .gaps, .related, .waiting, .dropped, .directions: break
+            case .aliases:
+                if let topic = try one("SELECT topic FROM kb_aliases WHERE id = ?", id) { keys.insert(FindKey(kind: .topic, id: topic)) }
+            case .sources, .gaps, .related, .waiting, .dropped, .directions: break
             }
         }
         keys.formUnion(try owners(children))
@@ -106,7 +108,10 @@ extension KnowledgeStore {
                 """, chunk.map(SQLite.Value.text)).map { OwnedRow(Dictionary(uniqueKeysWithValues: zip(columns, $0))) }
         }
         let paragraphs = try rows(.paragraphs, "WHERE topic = ? AND gone_at IS NULL ORDER BY position, id", [.text(key.id)])
-        let heads: [String] = [name, line] + facets.map { Self.joined($0["name"] ?? "", $0["line"] ?? "") }
+        let aliases = try rows(.aliases, "WHERE topic = ? AND gone_at IS NULL ORDER BY rowid", [.text(key.id)]).compactMap { $0["name"] }
+        // 头两段要是名称和说它是什么的那一句（KnowledgeIndex.likeness 照这个取）
+        var heads: [String] = [name, line] + (topic["what"].map { [$0] } ?? [])
+        heads += facets.map { Self.joined($0["name"] ?? "", $0["line"] ?? "") } + (aliases.isEmpty ? [] : [aliases.joined(separator: "、")])
         let body: [String] = paragraphs.map { Self.plainText($0["text"] ?? "") }
         let words: [String] = heads + claims.map { $0["text"] ?? "" } + body
         var pieces: [KnowledgeIndex.Piece] = heads.filter { !$0.isEmpty }.map { .init(text: $0) }
@@ -122,7 +127,7 @@ extension KnowledgeStore {
                   SELECT t.id FROM kb_places p JOIN kb_nodes f ON f.id = p.facet AND f.gone_at IS NULL JOIN kb_nodes t ON t.id = f.parent AND t.gone_at IS NULL
                   WHERE p.claim = ? AND p.gone_at IS NULL ORDER BY p.rowid LIMIT 1
                   """, [.text(key.id)]).first?[0].text else { return nil }
-        let text = claim["text"] ?? ""
+        let text = Self.joined(claim["text"] ?? "", claim["holds"] ?? "")
         return .init(key: key, topic: topic, words: [text], pieces: [.init(text: text)])
     }
 

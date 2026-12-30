@@ -33,6 +33,43 @@ extension Library {
         try knowledgeIndex.writing(q, kind: kind, limit: limit)
     }
 
+    // MARK: 找旧页（KnowledgeFinder+Past.swift）
+
+    /// 拿一整份字按字找（KnowledgeIndex+Telling.swift）
+    func knowledgeTelling(_ text: String, kind: KnowledgeIndex.Kind, limit: Int) throws -> [String] {
+        let numbers = try knowledgeIndex.telling(text, kind: kind, limit: limit), things = try knowledgeIndex.things(numbers)
+        return numbers.compactMap { things[$0]?.key.id }
+    }
+
+    /// 这条收藏的正文存进来时算好的向量；还没算、正文又变过等着重算的是空的
+    func semanticVectors(of item: Int64) throws -> [[Float]] {
+        guard try !semanticIndex.queuedItems().contains(item), let first = try semanticIndex.passages(of: item).first(where: { $0.vector != nil })?.vector
+        else { return [] }
+        let all = try semanticIndex.matrix(of: [item], dimensions: first.count / MemoryLayout<Float16>.size)
+        return (0..<all.count).filter { all.kinds[$0] == 0 && !all.comments[$0] }.map { index in
+            all.vectors[(index * all.dimensions)..<((index + 1) * all.dimensions)].map(Float.init)
+        }
+    }
+
+    /// 这几句说法在哪几页
+    func knowledgeHomes(_ claims: [String]) throws -> [String: [String]] { try knowledge.homes(of: claims) }
+
+    /// 名字、别的叫法写在这份里的几页，最认得出的在前：写得多的、写在标题里的在前，库里到处都有的名字（「AI」）往后
+    func knowledgeNamed(title: String, _ text: String) throws -> [String] {
+        let names = PageNames(try knowledge.names()), topped = Set(names.counts(in: title).map(\.name.text))
+        var scores: [String: Double] = [:]
+        for (name, times) in names.counts(in: title + "\n" + text) {
+            let seen = try knowledgeIndex.written(name.text)
+            let weight = (1 + log(Double(times))) * (topped.contains(name.text) ? 2 : 1) * seen
+            for page in name.pages { scores[page, default: 0] += weight }
+        }
+        return scores.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.map(\.key)
+    }
+
+    /// 找到的几页旧的、几条旧的，写成给 AI 看的
+    func knowledgePast(pages: [String], best: [String]) throws -> [KnowledgeStore.PastPage] { try knowledge.past(pages: pages, best: best, timeZone) }
+    func knowledgePast(claims: [String]) throws -> [KnowledgeStore.PastClaim] { try knowledge.past(claims, timeZone) }
+
     func knowledgeThings(_ numbers: [Int64]) throws -> [Int64: (key: KnowledgeIndex.Key, topic: String?)] {
         try knowledgeIndex.things(numbers)
     }

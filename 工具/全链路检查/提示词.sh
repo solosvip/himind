@@ -103,6 +103,8 @@ expect "点「保存」：墙上换成新名字" "!document.querySelector('.name
 prompt_filed 雨后巷口 "改名只改了窗口里的，或者文件夹跟着改了名，交给过 AI 的路径找不到了"
 prompt_pick 移到废纸篓
 expect "移到废纸篓：墙上没有了，侧栏废纸篓写着 1" "$prompt_cells.length === 0 && $prompt_binned === '1' || $prompt_binned"
+# 墙上和侧栏当场就变，撤销要等后台答完才记上：提示条出来了才是记上了，机器慢时按早了等于没按
+expect "说了一声「移到废纸篓」" "[...document.querySelectorAll('.toast-message')].some((one) => one.textContent === '已将「雨后巷口」移到废纸篓')"
 ev "($press)('KeyZ', 'z'); true" >/dev/null
 expect "按 ⌘Z：它回到墙上，还是新名字（防：撤销只在网页里变，后台还当它在废纸篓里）" "$prompt_name === '展开「雨后巷口」' && $prompt_binned === '' || JSON.stringify([$prompt_name, $prompt_binned])"
 ev "($press)('KeyZ', 'z'); true" >/dev/null

@@ -37,6 +37,10 @@ import Testing
         "SELECT id FROM kb_paragraphs WHERE facet = ? AND gone_at IS NULL",
         "SELECT id FROM kb_gaps WHERE topic = ? ORDER BY position, id",
         "SELECT a, b FROM kb_related WHERE a = ?1 OR b = ?1",
+        // 找旧页：说法在哪几页、一页上有哪几条、各有哪几处出处
+        KnowledgeStore.homes(2),
+        KnowledgeStore.onPage,
+        KnowledgeStore.voices(2),
         // 选题只列未写的、各几个
         """
         SELECT id FROM kb_entries e WHERE direction = ? AND e.aside_at IS NULL AND e.removed_at IS NULL AND e.status IS NULL
