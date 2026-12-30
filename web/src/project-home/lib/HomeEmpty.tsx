@@ -65,7 +65,7 @@ export function HomeEmpty(props: HomeEmptyProps) {
   }
   if (total === 0 && filter === undefined) {
     return (
-      <EmptyState icon="github" title="尚无 GitHub 项目" note="在 GitHub 上标星的项目，十几分钟内自动收藏；也可以将项目网址粘贴到上方的输入框。">
+      <EmptyState icon="github" title="尚无 GitHub 项目" note="在 GitHub 上标星的项目，几分钟内自动收藏；也可以将项目网址粘贴到上方的输入框。">
         <Button onClick={onStars}>查看星标设置</Button>
       </EmptyState>
     );

@@ -1,6 +1,6 @@
 // 跟着 GitHub 星标用的路和回话的格式（GitHub这条线第 07 张，docs/adr/0023），照后台的 app/Sources/Shared/GitHubStarsAPI.swift 写；
 // 样例在 app/Tests/Samples/WindowMessages.json。设置「收集」里填一次 GitHub 用户名，himind 先数一遍点过多少个星、已经收了多少，
-// 用户选剩下的收不收；之后每十五分钟看一眼星标列表，新点的自己收进来。只读密钥只往后台送，后台从不回给网页。
+// 用户选剩下的收不收；之后每五分钟看一眼星标列表，新点的自己收进来。只读密钥只往后台送，后台从不回给网页。
 import { isCount, isFields, parseTime } from './protocol';
 import type { Result } from './shell';
 

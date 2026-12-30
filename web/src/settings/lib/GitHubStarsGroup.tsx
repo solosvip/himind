@@ -56,7 +56,7 @@ export function GitHubStarsGroup({ shell, online }: { shell: WindowShell; online
     <>
       <Group
         title="GitHub 星标"
-        note="在 GitHub 上点了星标的项目，himind 会在十几分钟内自动保存；Mac 睡眠期间点的，唤醒后补上。只读取公开的星标列表，不需要登录。"
+        note="在 GitHub 上点了星标的项目，himind 会在几分钟内自动保存；Mac 睡眠期间点的，唤醒后补上。只读取公开的星标列表，不需要登录。"
         data-group="GitHub 星标"
       >
         {!user ? (
@@ -83,7 +83,7 @@ export function GitHubStarsGroup({ shell, online }: { shell: WindowShell; online
         )}
         {stars && <Choice stars={stars} off={off} busy={busy} onChoose={(name, all) => void press(name, () => shell.stars.start(all))} />}
         {following && (
-          <Row label="自动保存新点的星标" desc="每 15 分钟查看一次。在 GitHub 上取消星标的项目会移到「归档」，内容保留，重新标星后恢复" data-row="开关">
+          <Row label="自动保存新点的星标" desc="每 5 分钟查看一次。在 GitHub 上取消星标的项目会移到「归档」，内容保留，重新标星后恢复" data-row="开关">
             <Switch checked={stars.on} label="自动保存新点的星标" disabled={off} onChange={(on) => void press('开关', () => shell.stars.turn(on))} />
           </Row>
         )}

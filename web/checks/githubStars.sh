@@ -22,7 +22,7 @@ expect "点进去：只有一个框要填，不出别的（防：一进来一堆
   "$T.title() === 'GitHub 星标' && $T.\$\$('.settings [data-row]').map((r) => r.dataset.row).join() === '用户名' && !$T.group('只读密钥') \
   && $(button 用户名 开始统计).disabled"
 check "说明写清楚多久收进来、要不要登录（防：以为要把 GitHub 账号交给 himind）" \
-  "/十几分钟内自动保存/.test($T.group('GitHub 星标').querySelector('.set-info').getAttribute('aria-label')) \
+  "/会在几分钟内自动保存/.test($T.group('GitHub 星标').querySelector('.set-info').getAttribute('aria-label')) \
   && /不需要登录/.test($T.group('GitHub 星标').querySelector('.set-info').getAttribute('aria-label'))"
 check "框和旁边的按钮一样高、一条中线（防：高低差几像素）" "(() => {
   const a = $T.box($T.row('用户名').querySelector('input')), b = $T.box($(button 用户名 开始统计));

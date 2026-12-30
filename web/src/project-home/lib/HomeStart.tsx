@@ -140,7 +140,7 @@ function Words({ shell, start, handle, stars, busy, now, onStars }: WordsProps) 
       const old = got === 0 && stars.skipped > 0;
       return (
         <Said title={got ? '星标项目已全部收藏' : '以后标星的项目自动收藏'} count={got || null} unit="个"
-          note={old ? `以前标过星的 ${countText(stars.skipped, ' ')} 个未收藏，可以在设置的「GitHub 星标」中全部保存。` : '以后在 GitHub 上标星的项目，十几分钟内自动收藏。'}
+          note={old ? `以前标过星的 ${countText(stars.skipped, ' ')} 个未收藏，可以在设置的「GitHub 星标」中全部保存。` : '以后在 GitHub 上标星的项目，几分钟内自动收藏。'}
           acts={<Button onClick={handle.finish}>完成</Button>} />
       );
     }
