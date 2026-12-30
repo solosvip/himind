@@ -36,6 +36,8 @@ py = [sys.executable, '-B']
 偶发 = re.compile(r'^⚠ 偶发：(.+)$', re.M)
 # 过是过了，可挂了提醒（重跑才过、量不准、测试程序崩过）：这一回不能当「上回过了」用，见 工具/CI/没变.py
 不作数 = re.compile(r'^⚠ 偶发：|::warning', re.M)
+# 少给了一个参数、用了没定过的名字：zsh 有时丢下脚本后半段、照样回 0，后面的一条没查
+停在半路 = re.compile(r'^.+: parameter not set$', re.M)
 
 
 def 规则(份):
@@ -154,7 +156,12 @@ def 跑一样(名字, 命令, 环境, 边跑边印):
         行们.append(行.decode('utf-8', 'replace'))
         if 边跑边印:
             print(行们[-1], end='', flush=True)
-    return 名字, 进程.wait(), time.monotonic() - 起, ''.join(行们)
+    码, 停在 = 进程.wait(), 停在半路.search(''.join(行们))
+    if not 码 and 停在:
+        码 = 1
+        行们.append('✗ %s 的脚本停在半路，后面的都没查：%s\n' % (名字, 停在[0]))
+        print(行们[-1], end='', flush=True)
+    return 名字, 码, time.monotonic() - 起, ''.join(行们)
 
 
 def 跑一份(要跑的, 环境):
