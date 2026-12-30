@@ -102,7 +102,7 @@ struct SaverTools: Sendable {
         }
         // 不给其他 AI 看的，也不替它拆
         for key in keys { try await library.checkReadable(key) }
-        let wanted = try await directions(asked, keys)
+        let known = try await library.knowledgeDirections(), wanted = try await directions(asked, keys, known)
         var started: [String] = [], had: [String] = []
         for key in keys {
             let old = Set(try await library.extractHad(key).map(\.direction))
@@ -116,21 +116,24 @@ struct SaverTools: Sendable {
         }
         let names = Self.names(wanted)
         var said: [String] = []
-        if !started.isEmpty { said.append("开始拆解 \(started.count) 条，方向：\(names)。拆完自动归进知识树，进度在 himind 的窗口里") }
+        let after = known.studies == true ? "拆出来的条目在知识库里" : "拆完自动归进知识树"
+        if !started.isEmpty { said.append("开始拆解 \(started.count) 条，方向：\(names)。\(after)，进度在 himind 的窗口里") }
         if !had.isEmpty { said.append("这几条以前照同样的方向拆过，没有重拆：\(had.joined(separator: "、"))") }
         return said.joined(separator: "\n")
     }
 
     /// 照哪几个方向拆：写了的照写的（名字，窗口里换了叫法的两个都认），没写的照小窗里替用户勾的
-    private func directions(_ asked: JSONValue, _ keys: [String]) async throws -> [Knowledge.Direction] {
-        let all = try await library.knowledgeDirections().directions.filter(\.on)
+    private func directions(_ asked: JSONValue, _ keys: [String], _ known: Knowledge.Directions) async throws -> [Knowledge.Direction] {
+        let all = known.offered
         let names = asked["directions"].array?.compactMap(\.string) ?? []
         guard names.isEmpty else {
             return try names.map { name in
-                guard let one = all.first(where: { $0.name == name || $0.label == name }) else {
-                    throw Rejection.badRequest("没有「\(name)」这个拆解方向，只能写：\(Self.names(all))")
+                func named(_ one: Knowledge.Direction) -> Bool { one.name == name || one.label == name }
+                if let one = all.first(where: named) { return one }
+                if known.studies == true, known.directions.contains(where: { $0.onTree == true && named($0) }) {
+                    throw Rejection.badRequest("新存的收藏，himind 会自己读进知识树，不用拆。别的方向只能写：\(Self.names(all))")
                 }
-                return one
+                throw Rejection.badRequest("没有「\(name)」这个拆解方向，只能写：\(Self.names(all))")
             }
         }
         let plan = try await desk.plan(keys, wait: true)
@@ -168,10 +171,10 @@ extension SaverTools.Tool {
             ], required: ["title", "text", "by"])
         case .addToKnowledge:
             .init(name: rawValue, title: "拆进知识库", about: """
-                把已经存下的收藏拆成条目，归进用户的知识树。会用掉用户的模型额度，只在用户说要存到知识库时用。做完要几分钟，不用等。
+                把已经存下的收藏照拆解方向拆成条目，收进用户的知识库。会用掉用户的模型额度，只在用户说要存到知识库时用。做完要几分钟，不用等。
                 """, fields: [
                 "ids": ToolCard.list("收藏的编号，照 search 或存下时回的写，一次最多 \(SaverTools.most) 条", most: SaverTools.most),
-                "directions": ToolCard.list("照哪几个方向拆，写名字，比如 长到知识树、写作方法。用户没指定就不写，由 himind 判断"),
+                "directions": ToolCard.list("照哪几个方向拆，写名字，比如 写作方法、选题。用户没指定就不写，由 himind 判断"),
             ], required: ["ids"])
         }
     }

@@ -127,6 +127,8 @@ export interface FakeShellControls {
   rewriteTopic(): Record<string, string>;
   /** 沉淀更新最后打开的那个主题，没做成 */
   failTopic(why: string): void;
+  /** 知识库变了，带着动过的号（r 开头是读完一条收藏写进去的那一回） */
+  kbChanged(ids?: string[]): void;
   /** 公众号的一篇存下了什么（第 18 张）：没写的都有原版、不是试读 */
   articles: FakeArticles;
   /** 统计页「AI 处理」回什么（统计页第 03 张，fakeStats.ts） */

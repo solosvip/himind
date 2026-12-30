@@ -58,6 +58,9 @@ struct PageNames: Sendable {
         return (characters, breaks)
     }
 
+    /// 两个名字是不是同一个，照这个比；kb_aliases 的 key 存的也是它
+    static func key(_ name: String) -> String { String(flat(name).characters) }
+
     /// 繁体换成简体；换不了的照原样
     static func simplified(_ text: String) -> String { text.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? text }
 }

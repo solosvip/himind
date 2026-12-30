@@ -23,6 +23,9 @@ extension Library {
     /// 选没选沉淀用的模型
     func settles() throws -> Bool { try storedAIModels().uses[AIModelAPI.Feature.knowledgeSettle.rawValue] != nil }
 
+    /// 拆出来的还往不往树上归：开着「每存一条，自己读一遍」就不归了
+    func settlesEntries() throws -> Bool { try settles() && studySince() == nil }
+
     func nextToPlace() throws -> ToPlace? {
         guard let entry = try knowledgePending(limit: 1, ready: now()).first, let seen = try settleSeen(entry.entry) else { return nil }
         return .init(entry: entry, seen: seen)
@@ -49,8 +52,12 @@ extension Library {
     /// 没成的里头最早什么时候又该来一回
     func settleNextAt() throws -> Date? { try stuck.nextAt(after: now()) }
 
-    /// 条目、主题是什么时候改的；没了是 nil
+    /// 是哪条收藏；条目、主题是 nil
+    private func studied(_ what: String) -> Int64? { what.hasPrefix(SettleStuck.item) ? Int64(what.dropFirst()) : nil }
+
+    /// 条目、主题、收藏是什么时候改的；没了是 nil
     private func settleSeen(_ what: String) throws -> String? {
+        if let item = studied(what) { return try knowledge.database.rows("SELECT updated_at FROM items WHERE id = ?", [.integer(item)]).first?[0].text }
         let table = KnowledgeID.kind(of: what) == .entry ? "kb_entries" : "kb_nodes"
         return try knowledge.database.rows("SELECT updated_at FROM \(table) WHERE id = ?", [.text(what)]).first?[0].text
     }
@@ -96,6 +103,7 @@ extension Library {
     /// 那一件已经没了的，账照记
     func settleSpent(_ what: String, _ spent: ExtractSpent, model: String) throws {
         guard spent.asks > 0 else { return }
+        if let item = studied(what) { return try studySpent(item, spent, model: model) }
         try database.together {
             try knowledgeSpent(spent, .settle, model: model)
             guard var job = try settleJob(what) else { return }
@@ -104,7 +112,10 @@ extension Library {
         }
     }
 
-    private func settleJob(_ what: String) throws -> ExtractRecords.Job? { try settleItem(what).flatMap { try database.extracts.job(item: $0) } }
+    private func settleJob(_ what: String) throws -> ExtractRecords.Job? {
+        guard studied(what) == nil else { return nil }
+        return try settleItem(what).flatMap { try database.extracts.job(item: $0) }
+    }
 
     /// 算在哪条收藏上：条目是它自己那条，主题是最后归进它的那条
     private func settleItem(_ what: String) throws -> Int64? {
@@ -155,7 +166,7 @@ extension Library {
     }
 
     /// 用户点了重试、又点了开始：这条收藏里没成的、停下的马上再来
-    func releaseSettle(_ item: Int64) throws { for what in try settleThings(item) { try settleDone(what) } }
+    func releaseSettle(_ item: Int64) throws { for what in try settleThings(item) + [SettleStuck.item + String(item)] { try settleDone(what) } }
 
     /// 主题那一页上点了重试：并进别处的跟过去。没有这个主题是 nil
     func releaseSettle(topic asked: String) throws -> String? {

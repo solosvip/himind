@@ -124,7 +124,7 @@ extension KnowledgeStore {
         let rows = try database.rows("""
             SELECT \(columns.map { "c." + $0 }.joined(separator: ", ")), p.facet, p.unused
             FROM kb_places p JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
-            WHERE p.facet IN (\(Self.marks(facets.count))) AND p.gone_at IS NULL ORDER BY p.position, c.id
+            WHERE p.facet IN (\(Self.marks(facets.count))) AND p.gone_at IS NULL AND c.state IN ('current', 'unsure') ORDER BY p.position, c.id
             """, facets.map(SQLite.Value.text)).map { OwnedRow(Dictionary(uniqueKeysWithValues: zip(columns + ["facet", "unused"], $0))) }
         let supports = try supports(of: rows.compactMap { $0["id"] })
         return rows.enumerated().sorted { a, b in (order[a.element["facet"] ?? ""] ?? 0, a.offset) < (order[b.element["facet"] ?? ""] ?? 0, b.offset) }
@@ -139,17 +139,19 @@ extension KnowledgeStore {
         }
     }
 
+    /// 没经过条目、直接从收藏读出来的（KnowledgeStore+Study），条目那几样照收藏写：号是它的出处的，标题是收藏的
     private func supports(of claims: [String]) throws -> [String: [Knowledge.Support]] {
         var found: [String: [(item: Int64, support: Knowledge.Support)]] = [:], seen: Set<Int64> = []
         let onTree = try directions.onTree()
         for chunk in Self.chunks(claims) {
             for row in try database.rows("""
                 SELECT o.claim, s.id, s.entry, o.text, o.origin, o.who, o.quotes, o.relation, e.title, e.stake, e.mine, o.item, e.removed_at, o.fault, o.note,
-                  e.direction
-                FROM kb_sources o JOIN kb_sayings s ON s.id = o.saying JOIN kb_entries e ON e.id = s.entry
+                  e.direction, o.id
+                FROM kb_sources o LEFT JOIN kb_sayings s ON s.id = o.saying LEFT JOIN kb_entries e ON e.id = s.entry
                 WHERE o.claim IN (\(Self.marks(chunk.count))) ORDER BY o.position, o.id
                 """, chunk.map(SQLite.Value.text)) {
-                guard let claim = row[0].text, let saying = row[1].text, let entry = row[2].text, let item = row[11].integer else { continue }
+                guard let claim = row[0].text, let source = row[16].text, let item = row[11].integer else { continue }
+                let saying = row[1].text ?? source, entry = row[2].text ?? source
                 let mine = KnowledgeTable.mine(row[10].text), stake = mine["stake"] ?? row[9].text
                 seen.insert(item)
                 found[claim, default: []].append((item, .init(
@@ -158,7 +160,7 @@ extension KnowledgeStore {
                     text: row[3].text ?? "", from: row[4].text.flatMap(Knowledge.Origin.init(rawValue:)), who: row[5].text,
                         stake: stake?.isEmpty == true ? nil : stake,
                     quotes: (Self.read([KeptQuote].self, row[6]) ?? []).map(\.shown), fault: row[13].text.flatMap(Knowledge.Fault.init(rawValue:)),
-                        note: row[14].text, removed: row[12] == .null ? nil : true, onTree: row[15].text == onTree ? true : nil)))
+                        note: row[14].text, removed: row[12] == .null ? nil : true, onTree: row[1] == .null || row[15].text == onTree ? true : nil)))
             }
         }
         let items = try items(seen)
@@ -167,6 +169,7 @@ extension KnowledgeStore {
                 items[one.item].map { item in
                     var support = one.support
                     support.item = item.key
+                    if support.title.isEmpty { support.title = item.title }
                     return support
                 }
             }
@@ -214,7 +217,7 @@ extension KnowledgeStore {
             for row in try database.rows("""
                 SELECT f.parent, COALESCE(json_extract(c.mine, '$.mark'), c.mark), COUNT(*)
                 FROM kb_nodes f JOIN kb_places p ON p.facet = f.id AND p.gone_at IS NULL JOIN kb_claims c ON c.id = p.claim AND c.gone_at IS NULL
-                WHERE f.parent IN (\(many)) AND f.gone_at IS NULL GROUP BY 1, 2
+                WHERE f.parent IN (\(many)) AND f.gone_at IS NULL AND c.state IN ('current', 'unsure') GROUP BY 1, 2
                 """, asked) {
                 guard let id = row[0].text, let mark = row[1].text.flatMap(Knowledge.Mark.init(rawValue:)) else { continue }
                 let count = Int(row[2].integer ?? 0)

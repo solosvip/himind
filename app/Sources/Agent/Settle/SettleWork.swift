@@ -120,7 +120,3 @@ private extension Knowledge.Pending {
     }
 }
 
-private extension AIClient.Failure {
-    /// 只是这一问不行，别的照问
-    var spares: Bool { temporary == nil && reach != .everything }
-}

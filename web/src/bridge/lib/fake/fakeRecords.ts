@@ -1,5 +1,6 @@
 // 假外框的待归类和最近更新：放一项、不归类、新增主干、撤回，都记着，两页照记下的回。字全是编的日常小事。
-// 页面地址写 ?kbwaiting=0 看待归类空着的样子，?kbrecent=0 看还没有更新的样子，?kbrecent=500 看很长的一列。
+// 页面地址写 ?kbwaiting=0 看待归类空着的样子，?kbrecent=0 看还没有更新的样子，?kbrecent=500 看很长的一列；
+// ?kbstudy=1 时最上面两回是 himind 自己读收藏写的：一回写了三页，一回来自拖进来的文件、写的那一页还没上树。
 import type { WireItem } from '../protocol';
 import { KNOWLEDGE_CHANGE_PATH, KNOWLEDGE_RECENT_PATH, KNOWLEDGE_WAITING_PATH } from '../knowledge/api';
 import { topicNamed } from './fakeKnowledgeNames';
@@ -68,6 +69,8 @@ const TRUNK = {
   why: '讲的是怎么写一篇教程，现有主干里没有收它的地方', added_at: ago(50),
 };
 
+type Place = { id: string; name: string; path: string[]; kind: string };
+
 interface Row {
   id: string;
   at: string;
@@ -76,7 +79,7 @@ interface Row {
   entry?: { id: string; title: string };
   can_undo: boolean;
   undone_at?: string;
-  did: { what: string; topic: { id: string; name: string; path: string[] }; text: string }[];
+  did: { what: string; topic: Place; text: string }[];
 }
 
 const TOPICS = [
@@ -119,6 +122,21 @@ function history(items: readonly WireItem[], count: number): Row[] {
   });
 }
 
+/** himind 自己读一条收藏写的两回：没经过条目，归进哪几页都记在这一回里 */
+function studied(items: readonly WireItem[]): Row[] {
+  const [sour, water, heat] = TOPICS as [Place, Place, Place];
+  const file = { key: 'file/notes', source: 'file', source_id: 'notes', author: '', title: '搬家清单', saved_at: ago(1), url: 'himind-local:notes', state: 'here' };
+  const row = (id: string, item: Row['item'], did: Row['did']): Row => ({ id, at: ago(1), by: 'ai', item: item!, can_undo: true, did });
+  return [
+    row('r8000000002', source(3, '我这一年冲咖啡的笔记', '周末烘豆', items), [
+      { what: 'add', topic: sour, text: '改了「水温」：94 度才不酸' },
+      { what: 'add', topic: heat, text: '新增 2 句' },
+      { what: 'add', topic: water, text: '「两天浇一次」又有一处这么说' },
+    ]),
+    row('r8000000001', file, [{ what: 'new_topic', topic: { id: 'n0000000990', name: '搬家', path: [], kind: 'topic' }, text: '新建这一页，2 句' }]),
+  ];
+}
+
 interface Change {
   op?: string;
   id?: string;
@@ -136,7 +154,8 @@ export function fakeRecords() {
   const fresh = (name: string, ...path: string[]) => ({ id: `n${String(901 + made).padStart(10, '0')}`, name, path, kind: 'topic' });
   /** 这一回之前是什么样，撤回时换回去 */
   const before = new Map<string, { cells: Told[]; trunk: typeof trunk }>();
-  const all = (items: readonly WireItem[]) => (rows ??= history(items, Number(asked('kbrecent') ?? 9)));
+  const all = (items: readonly WireItem[]) =>
+    (rows ??= [...(asked('kbstudy') ? studied(items) : []), ...history(items, Number(asked('kbrecent') ?? 9))]);
 
   const sentence = (cell: Told, one: Told['from'][number]) => ({
     id: `c${String(one.n).padStart(10, '0')}`, text: one.claim, kind: '做法', state: 'waiting', from: 'self',

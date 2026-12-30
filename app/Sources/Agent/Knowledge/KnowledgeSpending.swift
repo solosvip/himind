@@ -8,6 +8,8 @@ struct KnowledgeSpending {
         case split
         /// 归进知识树、查证、写正文
         case settle
+        /// 存进来的一条，自己读一遍
+        case study
     }
 
     /// 一共问了几回、其中最近几天几回，发出去和收回来各多少字，接口报了多少钱（一美元的百万分之几；一回都没报过是 nil）

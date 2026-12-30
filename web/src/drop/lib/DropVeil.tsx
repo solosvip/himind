@@ -3,7 +3,7 @@
 // 正式版松手由外框在系统那层接走（app/Sources/Shell/DropWebView.swift），网页里收不到松手；检查里的假外框照网页收到的收。
 // 收的进度和结果（adding、added）也在这里听（adding.ts）。
 import { useEffect, useRef, useState } from 'react';
-import type { LocalKind, Shell } from '../../bridge';
+import type { LocalKind, Shell, WindowShell } from '../../bridge';
 import { Icon } from '../../icons';
 import { mdSummary } from '../../markdown';
 import { reachItem } from '../../nav';
@@ -13,7 +13,7 @@ import { veilNote } from './dropText';
 import './dropVeil.css';
 
 export interface DropVeilProps {
-  shell: Shell;
+  shell: WindowShell;
   /** 先说好「到了那一页、数据到了就开这一条」（useBrowse 的 reach） */
   reach(page: string, id: number): void;
 }
@@ -61,7 +61,10 @@ export function DropVeil({ shell, reach }: DropVeilProps) {
         }
         if (event.type === 'added') {
           setOn(false);
-          heardAdded(event, (source, id) => reachItem(go.current, source, id));
+          const said = (studies: boolean) => heardAdded(event, (source, id) => reachItem(go.current, source, id), shell, studies);
+          // 有新收的才问一句会不会自己读进知识树；问不到就照不读的说
+          if (!event.added.length) said(false);
+          else void shell.knowledge.directions().then((result) => said(result.ok && result.value.studies));
         }
       }),
     [shell],

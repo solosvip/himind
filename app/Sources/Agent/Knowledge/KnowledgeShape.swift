@@ -66,14 +66,16 @@ final class KnowledgeShape {
         return path
     }
 
-    /// 底下全部主题：一层层往下，照先后
+    /// 底下全部主题：一层层往下，照先后；挂在主题下面的主题跟在它后面。给的是主题，头一个就是它自己
     func topics(under id: String) throws -> [Spot] {
         guard let spot = try self[id] else { return [] }
-        if spot.kind == .topic { return [spot] }
         // 直接挂着的主题在前，再是下面几层的，和窗口里画的先后一样
-        let children = try children(of: id)
-        return try children.filter { $0.kind == .topic } + children.filter { $0.kind != .topic }.flatMap { try topics(under: $0.id) }
+        let children = try children(of: id).filter { $0.kind == .topic } + children(of: id).filter { $0.kind != .topic }
+        return try (spot.kind == .topic ? [spot] : []) + children.flatMap { try topics(under: $0.id) }
     }
+
+    /// 几根主干（没上树的主题也没有上一层，不算）
+    func trunks() throws -> [Spot] { try children(of: nil).filter { $0.kind == .trunk } }
 
     func all(_ kind: Knowledge.Level) throws -> [Spot] { try fresh().values.filter { $0.kind == kind } }
 

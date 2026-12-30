@@ -26,9 +26,9 @@ extension KnowledgeTurn {
         return try all.first { try self.topic(ofFacet: $0.facet) == topic }
     }
 
-    /// 放在一面里，排在最后。那一页上已经有它的，还在原来那一处；用户从那一页拿掉过的，AI 不再放
+    /// 放在一面里，排在最后。more 是那一处别的几样：短句、时间线那一句、写没写进正文。那一页上已经有它的，还在原来那一处；用户从那一页拿掉过的，AI 不再放
     @discardableResult
-    func put(_ claim: String, in facet: String, label: String? = nil) throws -> String {
+    func put(_ claim: String, in facet: String, label: String? = nil, more: Row = [:]) throws -> String {
         let topic = try topic(ofFacet: facet)
         if let topic, let there = try place(of: claim, on: topic) { return there.id }
         if hand == .ai {
@@ -39,7 +39,7 @@ extension KnowledgeTurn {
         }
         let id = KnowledgeID.new(.place)
         try insert(.places, ["id": .text(id), "claim": .text(claim), "facet": .text(facet), "position": try last(in: facet),
-                             "label": label.map(SQLite.Value.text) ?? .null, "mine": placed])
+                             "label": label.map(SQLite.Value.text) ?? .null, "mine": placed].merging(more) { $1 })
         return id
     }
 

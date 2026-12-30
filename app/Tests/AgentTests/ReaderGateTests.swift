@@ -92,6 +92,26 @@ import Testing
         #expect(subject.claims.allSatisfy(back.contains), "前一条的话照旧：\(back)")
     }
 
+    @Test("没经过条目、直接从收藏读出来写进树的几句：别的 AI 照样搜得到、读得到；收藏后来标了，连那一页带那几句一处都漏不出来")
+    func straightFromItem() async throws {
+        let open = try await Open.start()
+        defer { open.agent.stop() }
+        let library = open.agent.agent.library
+        let mine = try await StudyTests.write(library, "9700", [StudyTests.warm, StudyTests.finer]), other = StudyTests.paper
+        _ = try await StudyTests.write(library, "9701", [other])
+        let asks = [StudyTests.warm.says, StudyTests.finer.says, "手冲"]
+        let before = try await Self.everything(open, topics: [mine], item: "x/9700", asks: asks)
+        #expect([StudyTests.warm.says, StudyTests.finer.says, other.says].allSatisfy(before.contains), "\(before)")
+
+        try await Self.withhold(library, "x/9700")
+        let after = try await Self.everything(open, topics: [mine], item: "x/9700", asks: asks)
+        #expect(!after.contains("92 度") && !after.contains("磨细一格") && !after.contains("x/9700"), "\(after)")
+        #expect(after.contains(other.says), "别的收藏写进同一页的那句还在")
+        try await Self.withhold(library, "x/9701")
+        let none = try await Self.everything(open, topics: [mine], item: "x/9701", asks: asks + [other.says])
+        #expect(!none.contains(other.says) && !none.contains("慢慢冲的一种咖啡"), "\(none)")
+    }
+
     @Test("标了能撤销；读不读得到马上跟着变；这条标记随列表给窗口，没标的不写")
     func undo() async throws {
         let open = try await Open.start()

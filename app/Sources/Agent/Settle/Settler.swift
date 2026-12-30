@@ -38,12 +38,13 @@ actor Settler {
     }
 
     private enum Work: Sendable {
-        case place(Library.ToPlace), write(String)
+        case place(Library.ToPlace), write(String), study(Library.ToStudy)
 
         var what: String {
             switch self {
             case .place(let one): one.entry.entry
             case .write(let topic): topic
+            case .study(let one): one.what
             }
         }
     }
@@ -60,6 +61,8 @@ actor Settler {
     private let models: AIModelBook
     private let web: WebQuotes
     private let near: @Sendable (String) async -> [SemanticSearch.Near]
+    private let finder: KnowledgeFinder
+    private let pictures: any PictureReading
     private let online: Bool
     private let pace: Pace
     private lazy var loop = StepLoop { [weak self] in await self?.step() ?? .rest(nil) }
@@ -79,12 +82,13 @@ actor Settler {
     /// 归着的时候知识树动过，各重来了几回
     private var moved: [String: Int] = [:]
 
-    init(library: Library, models: AIModelBook, web: WebQuotes, near: @escaping @Sendable (String) async -> [SemanticSearch.Near], online: Bool,
-         pace: Pace = Pace()) {
+    init(library: Library, models: AIModelBook, web: WebQuotes, near: @escaping @Sendable (String) async -> [SemanticSearch.Near],
+         finder: KnowledgeFinder, pictures: any PictureReading = PictureReader(), online: Bool, pace: Pace = Pace()) {
         self.library = library
         self.models = models
         self.web = web
         self.near = near
+        (self.finder, self.pictures) = (finder, pictures)
         self.online = online
         self.pace = pace
     }
@@ -97,8 +101,12 @@ actor Settler {
         await loop.wake()
     }
 
-    /// 有新拆出来的、知识树动过了
-    func wake() async { await loop.wake() }
+    /// 有新拆出来的、新存进来的，知识树动过了，「存进来就读」开了关了
+    func wake() async {
+        // 关了：手上正读着的那一条不算数，马上停
+        if let hand, hand.what.hasPrefix(SettleStuck.item), (try? await library.studySince()) == .some(nil) { hand.task.cancel() }
+        await loop.wake()
+    }
 
     /// 用户改了模型设置、点了重试、又点了开始：停住的整队接上
     func carryOn() async {
@@ -171,6 +179,8 @@ actor Settler {
     private func pick() async throws -> Pick {
         if let topic = wanted.first { return .work(.write(topic)) }
         shelved = shelved.filter { $0.value > Date() }
+        // 开着「存进来就读」：说法直接从收藏读出来写进树，拆出来的不再往上归、正文不再写
+        if try await library.studySince() != nil { return try await pickStudy() }
         let now = library.now(), due = try await library.topicsToWrite().first { shelved[$0.topic] == nil }
         let waited = due.map { now.timeIntervalSince($0.since) } ?? 0
         if let due, waited >= pace.overdue { return .work(.write(due.topic)) }
@@ -186,14 +196,25 @@ actor Settler {
         return .work(.write(due.topic))
     }
 
+    private func pickStudy() async throws -> Pick {
+        switch try await library.nextToStudy() {
+        case .ready(let one): return .work(.study(one))
+        case .none(let again):
+            let later = [again, try await library.settleNextAt()].compactMap { $0?.timeIntervalSince(library.now()) }.min()
+            return .rest(later.map { max($0, 1) })
+        }
+    }
+
     private func carry(_ work: Work, _ asker: any AIAsker, _ chosen: [String?]) async throws {
-        let what = work.what, library = library, job = SettleWork(library: library, ask: asking(asker), web: web, online: online, near: near)
+        let what = work.what, library = library, finder = finder, pictures = pictures
+        let job = SettleWork(library: library, ask: asking(asker), web: web, online: online, near: near)
         let task = Task(priority: .utility) {
             // 挑中以后、开工以前点了停下的
             guard try await !library.settleHeld(what) else { throw Held() }
             switch work {
             case .place(let one): try await job.place(one)
             case .write(let topic): try await job.write(topic)
+            case .study(let one): try await job.study(one, finder, pictures)
             }
         }
         hand = (what, task)
@@ -257,10 +278,11 @@ actor Settler {
         wanted.removeAll { $0 == work.what }
         var seen: String?
         if case .place(let one) = work { seen = one.seen }
+        if case .study(let one) = work { seen = one.seen }
         try await library.settleMissed(work.what, seen: seen, why, retries: pace.retries)
         guard isUnsure else { return }
         unsure += 1
-        if unsure >= pace.most { try await library.setSettleStopped("连续 \(pace.most) 次沉淀失败：\(why)") }
+        if unsure >= pace.most { try await library.setSettleStopped("连续 \(pace.most) 次\(work.what.hasPrefix(SettleStuck.item) ? "读取" : "沉淀")失败：\(why)") }
     }
 
     /// 跟窗口说一声做到哪了；没说成不耽误干活

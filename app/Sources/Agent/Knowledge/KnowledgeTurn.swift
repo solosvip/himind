@@ -88,6 +88,9 @@ final class KnowledgeTurn {
         try touch(table, row)
     }
 
+    /// 中间退回过一步（SAVEPOINT）：读过的几行、各方向照哪一栏分组，重新读
+    func forget() { (known, groups) = ([:], [:]) }
+
     /// 改几栏；一样的不算。回有没有真改。under：AI 重拆条目时，用户改过的那一栏底下那份照新的换（用户的那格不碰）
     @discardableResult
     func update(_ table: KnowledgeTable, key: [String], _ values: Row, under: Bool = false) throws -> Bool {

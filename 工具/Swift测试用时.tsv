@@ -302,3 +302,6 @@ AgentTests.AssistantTests	8	-	4/7
 AgentTests.LocalTalkTests	6	-	5/7
 AgentTests.AssistantFindTests	7	-	4/7
 AgentTests.AssistantOrderTests	2	-	4/7
+AgentTests.StudyTests	7	-	4/7
+AgentTests.StudyQueueTests	10	-	4/7
+AgentTests.StudyCheckTests	8	-	4/7

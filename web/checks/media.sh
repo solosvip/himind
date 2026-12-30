@@ -444,6 +444,23 @@ live_clip clip-tall.webm 竖拍.webm
 expect "竖拍的封面整幅露出（防：16:9 一裁只剩中间一小截）" "$(cover_of 竖拍) === '180 contain'"
 no_page_errors "视频和文件页"
 
+# —— 开着「每存一条，自己读一遍」：拖进来的文件十分钟后才读，这之前来得及说不给看
+open_shell "?sources=all&live&kbstudy=1"
+ab eval "window.__live = new DataTransfer(); \
+  window.__live.items.add(new File(['%PDF-1.4'], '朝北那套两室一厅的租房合同补充说明和物品清单.pdf', { type: 'application/pdf' }))" >/dev/null
+live_fire dragenter
+live_fire drop
+live_acts="[...([...document.querySelectorAll('.toast')].at(-1)?.querySelectorAll('.toast-action') ?? [])]"
+expect "开着自动读：说「10 分钟后读进知识树」，旁边一颗「不给其他 AI 看」（防：私人的文件悄悄读了）" \
+  "$live_toast.includes('已添加，10 分钟后读进知识树') && $live_acts.map((one) => one.textContent).join() === '不给其他 AI 看'"
+check "这一句写得全（防：文件名一长，什么时候读那半句被省略号吃掉）" \
+  "(() => { const said = [...document.querySelectorAll('.toast-message')].at(-1); return said.scrollWidth <= said.clientWidth; })()"
+ab screenshot "$HIMIND_WEB_SHOTS/拖进文件-自动读.png" >/dev/null 2>&1
+ab eval "${live_acts}[0].click()" >/dev/null
+expect "点了：这份标成不给看，说一声也不读进知识树（防：以为只挡别的 AI）" \
+  "$live_toast.includes('其他 AI 将无法查阅此内容，也不会读进知识树') && window.__fakeShell.items.some((one) => one.withheld && one.source === 'file')"
+no_page_errors "拖进来的文件：开着自动读"
+
 # —— 窗口比后台早起来一步（装好新版后头一回打开、开机）：一打开就问的「现在能收哪几种」没连上，后台起来了也没再问，拖什么都没反应（2026-12-22 用户遇到）
 open_shell "?sources=all&agent=late"
 ab eval "window.__live = new DataTransfer(); window.__live.items.add(new File(['%PDF'], '合同.pdf', { type: 'application/pdf' })); true" >/dev/null
