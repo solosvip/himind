@@ -2,7 +2,8 @@
 // 照「打的字里有几个字在这一条里」排——中文一个字一个字算、英文一个词一个词算，对上的多的在前，一样多的新的在前，一个都对不上的不出；
 // 来源、分类、作者、收藏时间照列表的规矩过一遍（借 fakePages 的），废纸篓里的不出。正文里一字不差有整句的是 exact。
 // 够不够像（真后台照分数划线）：没有整句对上的、最多的也对不上一半的字，照列、写 near；一个字都对不上，写 looked（范围里有字的几条、没字的几条）。
-// 没打开语义搜索（本地模型那一行没下好、没开）：只回关键词搜到的（同 fakePages，从新到旧），和后台一样。
+// 没打开语义搜索（本地模型那一行没下好、没开）：只回关键词搜到的（同 fakePages，从新到旧），和后台一样；打的是一句话时（搜索第 10 张）
+// 再拆成两个字一截去找，对上两截以上的照对上几截排，带着对上的那句（fakeSnippet）；不到一半的写 near。
 // 模型不在内存里（running 是 false）、没带 wait：回 preparing，并把它「加载」起来（running 变 true）；带 wait 的照常搜。
 // 检查经 fakeLocal 的 searchPauses 假装内存不够：回 preparing 的那一回带 paused（谁停下让路，本地模型统一管理第 04 张）。
 // 开没开、模型在不在内存里照 fakeLocal.ts 记的（本地模型那一页摆布的也是它）；检查经它的 holdPrepare 让带 wait 的那一回先停住（gate）。
@@ -15,6 +16,7 @@ import { ITEMS_PATH, type WireItem } from '../protocol';
 import { SEMANTIC_MEDIA_PATH, SEMANTIC_PATH } from '../semanticProtocol';
 import type { LocalModel } from '../localProtocol';
 import { answerList, type FakeReply } from './fakePages';
+import { fakeSnippet } from './fakeSnippet';
 
 const MAX = 200;
 /** 假的视频都命中第 64 秒（1:04） */
@@ -89,7 +91,12 @@ export function answerSemantic(items: readonly WireItem[], params: URLSearchPara
   const scoped = (more: Record<string, string>) => inScope(items, params, more);
   const exact = pictures ? [] : scoped({ q, limit: String(MAX) });
   const usable = model.state === 'ready' && model.on;
-  if (!usable) return { status: 200, body: results(exact.map((item) => ({ item, hit: { id: item.id, exact: true } }))) };
+  if (!usable) {
+    const asked = pictures || exact.length > 0 ? [] : byPieces(q, scoped({ limit: '3000' }));
+    const near = asked.length > 0 && asked[0]!.share < 0.5;
+    const found = asked.map(({ item }) => ({ item, hit: { id: item.id, part: 'body', text: item.snippet, exact: false } }));
+    return { status: 200, body: { ...(near ? { near } : {}), ...results([...exact.map((item) => ({ item, hit: { id: item.id, exact: true } })), ...found]) } };
+  }
   if (!model.running && params.get('wait') !== '1') {
     model.running = true;
     return { status: 200, body: { preparing: true, ...(paused ? { paused } : {}), items: [], hits: [] } };
@@ -126,6 +133,18 @@ export function answerSemantic(items: readonly WireItem[], params: URLSearchPara
       ),
     },
   };
+}
+
+/** 一句话拆成两个字一截去找：对上几成，从多到少；不到五截的不是一句话，不找 */
+function byPieces(q: string, items: readonly (WireItem & { search_text?: string })[]) {
+  const pieces = [...new Set((q.toLowerCase().match(/\p{Script=Han}+|[a-z0-9]+/gu) ?? []).flatMap((run) =>
+    /^[a-z0-9]/.test(run) || run.length === 1 ? [run] : Array.from({ length: run.length - 1 }, (_, at) => run.slice(at, at + 2))))];
+  if (pieces.length < 5) return [];
+  return items.flatMap((item) => {
+    const text = `${item.lead}\n${item.search_text ?? ''}`, hits = pieces.filter((piece) => text.toLowerCase().includes(piece));
+    if (hits.length < 2) return [];
+    return [{ item: { ...item, snippet: fakeSnippet(text, hits, new Set([item.lead])) ?? item.lead }, share: hits.length / pieces.length }];
+  }).sort((a, b) => b.share - a.share).slice(0, MAX);
 }
 
 function results(rows: { item: WireItem; hit: Record<string, unknown> }[]) {

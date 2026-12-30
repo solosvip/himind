@@ -86,6 +86,16 @@ export function searchFilter(query: SearchQuery, now: Date): SearchFilter {
   return { ...(query.q ? { q: query.q } : {}), ...(query.time ? timeRange(query.time, now) : {}) };
 }
 
+/** 拆成这么多截才算一句话，和后台的 AskedWords.enough 一个数 */
+const SENTENCE = 5;
+
+/** 打的是一句话，不是一两个词、人名：汉字两个字一截，英文、数字一个词一截。一句话照后台排好的先后列，没开语义搜索也是（搜索第 10 张） */
+export function isSentence(q: string): boolean {
+  let pieces = 0;
+  for (const [run, han] of q.matchAll(/(\p{Script=Han}+)|(?:(?!\p{Script=Han})[\p{L}\p{N}])+/gu)) pieces += han ? Math.max(1, run.length - 1) : 1;
+  return pieces >= SENTENCE;
+}
+
 /** 打的字拆成词（标黄用）：空格隔开 */
 export const searchWords = (q: string) => q.split(/\s+/).filter(Boolean);
 

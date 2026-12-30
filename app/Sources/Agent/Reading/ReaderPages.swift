@@ -20,10 +20,12 @@ enum ReaderPages {
         /// 一条够得上的都没有：查过几条、其中最新一条是哪天存的
         var looked: SemanticAPI.Looked?
         var newest: Date?
+        /// 按意思找的还没好，这一回只有按字找到的
+        var early = false
     }
 
-    /// 搜到的那一段、没有那一段时的正文开头，最多几个字
-    private static let brief = 300
+    /// 没有搜到的那一段时，正文开头最多几个字；搜到的那一段最多几个字
+    private static let brief = 300, found = 450
 
     static func name(_ mark: Knowledge.Mark) -> String { KnowledgeEditing.marks[mark] ?? "" }
 
@@ -39,12 +41,16 @@ enum ReaderPages {
         if !kept.items.isEmpty {
             parts.append((["## 收藏"] + (kept.near ? [close] : []) + kept.items.map { line($0, timeZone, source) }).joined(separator: "\n\n"))
         }
-        return parts.isEmpty ? nothing(kept, timeZone) : parts.joined(separator: "\n\n")
+        guard !parts.isEmpty else { return nothing(kept, timeZone) }
+        return ((kept.early ? [early] : []) + parts).joined(separator: "\n\n")
     }
 
     static let close = "没有直接对得上的，下面几条比较接近。先看是不是在讲用户问的事，不是就说库里没有。"
 
+    static let early = "按意思找的还没准备好，先列出按字找到的。要找用词不同的，过十来秒再问一次。"
+
     private static func nothing(_ kept: Search, _ timeZone: TimeZone) -> String {
+        if kept.early { return "按字没有找到，按意思找的还没准备好。过十来秒再问一次；还是没有，就告诉用户库里没有。" }
         let again = "换一种说法再找一次；还是没有，就告诉用户库里没有。"
         guard let looked = kept.looked else { return "没有找到。" + again }
         guard looked.items + looked.left > 0 else { return "没有找到，这个范围里一条收藏都没有。" }
@@ -69,7 +75,7 @@ enum ReaderPages {
     private static func line(_ kept: Kept, _ timeZone: TimeZone, _ source: (String) -> String) -> String {
         let item = kept.item
         let title = item.lead.split(separator: "\n").first.map { String($0.prefix(80)) } ?? "没有标题"
-        let passage = flat(kept.passage ?? item.summary ?? item.lead)
+        let passage = kept.passage.map { flat($0, found) } ?? flat(item.summary ?? item.lead)
         var lines = ["### \(title)", facts([source(item.source), item.authorName, "发布 " + LocalTime.day(item.publishedAt, timeZone),
                                              "存于 " + LocalTime.day(item.savedAt, timeZone)])]
         if !passage.isEmpty, passage != title { lines.append(passage) }

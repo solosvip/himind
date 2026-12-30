@@ -129,7 +129,7 @@ final class ItemPages {
     let database: SQLite
     private let previews: ItemPreviews
     private let categories: ItemCategories
-    private let search: ItemSearch
+    let search: ItemSearch
     private let slots: ItemSlots
 
     init(_ database: SQLite, previews: ItemPreviews, categories: ItemCategories, search: ItemSearch, slots: ItemSlots) {
