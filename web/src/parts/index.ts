@@ -75,4 +75,5 @@ export { animate, celebrate, flyTo, reducedMotion } from './lib/motion';
 export { scrollParent } from './lib/scrollParent';
 export { useStable } from './lib/useStable';
 export { useStuck } from './lib/useStuck';
+export { UNDO_TYPING, undoTyping } from './lib/undoTyping';
 export { watchSeen } from './lib/watchSeen';

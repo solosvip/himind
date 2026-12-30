@@ -4,9 +4,9 @@ import type { Topic } from '../../bridge';
 import { Icon } from '../../icons';
 import { openMenu, showToast } from '../../parts';
 import { startEditing, stopEditing, useEditing } from './editing';
-import { Editor } from './Editor';
 import { fromDraft, placedAfter, toDraft } from './edits';
 import type { Part } from './plan';
+import { SheetEditor } from './sheet/SheetEditor';
 import type { Run } from './useChange';
 
 export function EditablePart({ part, topic, run, children }: { part: Part; topic: Topic; run: Run; children: ReactNode }) {
@@ -41,12 +41,12 @@ export function EditablePart({ part, topic, run, children }: { part: Part; topic
       ],
       { align: 'end' },
     );
-  const adder = adding && <Editor at={adding} value="" label="新的一段" onSave={(typed) => void add(typed)} onCancel={() => stopEditing('add', part.id)} />;
+  const adder = adding && <SheetEditor at={adding} value="" label="新的一段" onSave={(typed) => void add(typed)} onCancel={() => stopEditing('add', part.id)} />;
   if (writing) {
     return (
       <>
         <div className="tp-part">
-          <Editor
+          <SheetEditor
             at={writing}
             value={draft.text}
             label="这一段的内容"

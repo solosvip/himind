@@ -30,7 +30,8 @@ expect "更新记录里撤回这一回：题目换回原来的（防：改错了
 ab eval "window.__said = $part.querySelectorAll('.tp-mkb').length; $part.parentElement.querySelector('.tp-more').click()" >/dev/null
 pick 编辑
 expect "编辑一段：原地变成框，出处记号写成〔1〕（防：把 [^s…] 这种东西露给人看）" \
-  "(() => { const f = document.querySelector('.tp-editor textarea'); return !!f && f.value.includes('〔1〕') && !f.value.includes('[^'); })()"
+  "(() => { const said = [...document.querySelectorAll('.tp-editor textarea')].map((f) => f.value).join();
+    return said.includes('〔1〕') && !said.includes('[^'); })()"
 ab keyboard type "这是我补的一句。" >/dev/null
 ab press Meta+Enter >/dev/null
 expect "编辑一段：⌘回车存，新字在、写着「已编辑」、原来几处标记一个不少（防：改一个字，出处全丢了）" \
@@ -41,7 +42,7 @@ pick 恢复
 expect "恢复为 AI 写的内容：补的那句没了、「已编辑」没了" "!$part.textContent.includes('这是我补的一句') && !$part.querySelector('.tp-tag')"
 
 # 框开了就一直开着，直到存或取消
-typed="[...document.querySelectorAll('.tp-editor textarea')].map((f) => f.value.slice(-6)).join()"
+typed="[...document.querySelectorAll('.tp-editor')].map((one) => [...one.querySelectorAll('textarea')].at(-1).value.slice(-6)).join()"
 edit_nth() {
   ab eval "document.querySelectorAll('.tp-part')[$1].parentElement.querySelector('.tp-more').click()" >/dev/null
   pick 编辑
@@ -144,7 +145,7 @@ ab eval "window.__top = $part.querySelector('p').getBoundingClientRect().top" >/
 pick 编辑
 ab wait --fn "!!document.querySelector('.tp-editor textarea')" >/dev/null 2>&1 || true
 expect "改一段时字不挪地方：框里第一行和原来那一行同高（防：一点编辑整段往下跳、叶子对不齐）" \
-  "Math.abs($part.querySelector('textarea').getBoundingClientRect().top + 8 - window.__top) <= 1"
+  "Math.abs($part.querySelector('textarea').getBoundingClientRect().top - window.__top) <= 1"
 sleep 0.4
 ab screenshot "$shots/知识库-主题页-改一段.png" >/dev/null 2>&1
 ab press Escape >/dev/null

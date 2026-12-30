@@ -1,0 +1,67 @@
+/* 主题页改一段的框（SheetEditor.tsx）：一整块白底一圈细边，里面一行一格；格子没有边，光标在的那格垫一层浅灰。 */
+.tp-sh {
+  display: grid; gap: var(--sp-8); padding: var(--sp-4) var(--sp-6); border-radius: var(--r-row); background: var(--c-block); box-shadow: var(--sh-field);
+  text-wrap: wrap;
+}
+/* 一格上下留多少：清单、步骤一条挨一条，近一点 */
+.tp-sh-run { --pad: var(--sp-4); }
+.tp-sh-run:is([data-look="list"], [data-look="steps"]) .tp-sh-row:is([data-form="plain"], [data-form="lead"]) { --pad: var(--sp-2); }
+/* 最上面一行不管是哪种，都和改以前同一个高度 */
+.tp-sh-run:is([data-look="list"], [data-look="steps"]):first-child > .tp-sh-row:first-child:is([data-form="plain"], [data-form="lead"]) {
+  margin-top: var(--sp-2);
+}
+.tp-sh-run { display: grid; grid-template-columns: var(--cols) var(--h-tag); }
+/* 只有一行时没什么好删的，不留删除那一栏 */
+.tp-sh-run:not([data-folded], :has(.tp-sh-drop)) { grid-template-columns: var(--cols) 0; }
+.tp-sh-row { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: start; }
+
+/* 一格：底下垫着一份一样的字撑出高来，输入框铺在上面 */
+.tp-sh-cell { display: grid; min-width: 0; padding: var(--pad) var(--sp-6); border-radius: var(--r-xs); transition: background-color var(--dur-fast); }
+.tp-sh-cell::after { content: attr(data-text) "\200b"; visibility: hidden; }
+.tp-sh-cell::after, .tp-sh-cell > textarea {
+  grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border: 0; font: inherit; letter-spacing: inherit; text-align: left; text-wrap: inherit;
+  white-space: pre-wrap; word-break: normal; overflow-wrap: anywhere; line-break: strict;
+}
+/* 输入框自己那二十个字的宽不算数，宽窄都照底下那份字 */
+.tp-sh-cell > textarea { width: 0; min-width: 100%; height: 100%; outline: none; overflow: hidden; resize: none; background: none; color: inherit; }
+.tp-sh-cell > textarea::placeholder { font-weight: 400; color: var(--c-text-3); }
+.tp-sh-cell:hover { background: color-mix(in srgb, var(--c-fill) 50%, transparent); }
+.tp-sh-cell:focus-within { background: var(--c-fill); }
+
+/* 加黑的半句单独一格，后面的话在它底下 */
+.tp-sh-stack { display: grid; min-width: 0; }
+.tp-sh-row:is([data-form="lead"], [data-form="title"]) .tp-sh-cell:is(:first-child, .tp-sh-mark + *) { font-weight: 900; }
+
+/* 步骤的号、清单前面的点 */
+.tp-sh-mark { min-width: 1.2em; padding: var(--pad) 0 var(--pad) var(--sp-6); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+
+/* 分了栏的：左边名字，右边说明；表 */
+.tp-sh-row:is([data-form="pair"], [data-form="cells"]), .tp-sh-run[data-look="table"] { font: var(--type-kb-more); }
+.tp-sh-row:is([data-form="pair"], [data-form="cells"]) > .tp-sh-cell:is(:first-child, .tp-sh-mark + *) { font-weight: 600; }
+.tp-sh-row[data-best] > .tp-sh-cell:first-child, .tp-sh-row[data-best] .tp-sh-named:first-child > :last-child { font-weight: 600; }
+.tp-sh-row[data-head] { font: var(--type-caption); color: var(--c-text-2); }
+
+/* 栏多的表：一行的几格两个两个折着排，前面写着是哪一栏；栏名也能改，改一处每行都跟着 */
+.tp-sh-run[data-folded] { grid-template-columns: minmax(0, 1fr) var(--h-tag); }
+[data-folded] > .tp-sh-row:not(:first-child) { box-shadow: inset 0 .5px 0 var(--c-kb-line); }
+[data-folded] > .tp-sh-row { padding: var(--sp-4) 0; }
+[data-folded] .tp-sh-stack { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); }
+.tp-sh-named { display: grid; grid-column: span 2; grid-template-columns: subgrid; align-items: baseline; }
+.tp-sh-named > :first-child { font: var(--type-caption); color: var(--c-text-2); }
+
+/* 能照着用的一段、引用：垫着底，和页上一样 */
+.tp-sh-run:is([data-look="code"], [data-look="quote"]) .tp-sh-cell { background: var(--c-kb-tpl); }
+.tp-sh-run[data-look="code"] { font: var(--type-kb-pre); }
+.tp-sh-run[data-look="quote"] { font: var(--type-kb-tpl); }
+
+/* 每行右边的删除：指着这一行、键盘走到时才露出来，和头一行字的正中齐 */
+.tp-sh-drop { grid-column: -2; grid-row: 1; margin-top: calc(var(--pad) + (1lh - var(--h-tag)) / 2); font: inherit; opacity: 0; }
+.tp-sh-row:hover > .tp-sh-drop, .tp-sh-drop:focus-visible { opacity: 1; }
+.tp-sh-run > .button.tp-sh-add {
+  grid-column: 1 / -1; justify-self: start; margin: var(--sp-2) var(--sp-6) var(--sp-4); font: var(--type-ui); color: var(--c-text-2);
+}
+.tp-sh-run > .button.tp-sh-add:hover { color: var(--c-text); text-decoration: none; }
+
+@container tp-art (width < 460px) { /* 样式例外：两格并排放不下的宽 */
+  [data-folded] .tp-sh-stack { grid-template-columns: max-content minmax(0, 1fr); }
+}

@@ -4,7 +4,7 @@ import { Button, isComposing, TextArea } from '../../parts';
 import { firstSeen, keepTyped, type Editing } from './editing';
 import './topicEdit.css';
 
-interface EditorProps {
+export interface EditorProps {
   /** 开着的是哪一处 */
   at: Editing;
   /** 原来的字 */
@@ -20,6 +20,21 @@ interface EditorProps {
 export function fitHeight(field: HTMLTextAreaElement) {
   field.style.height = 'auto';
   field.style.height = `${field.scrollHeight}px`;
+}
+
+/** 框底下那一排：一句说明，「取消」「保存」 */
+export function EditorFoot({ note, onSave, onCancel }: { note?: string; onSave(): void; onCancel(): void }) {
+  return (
+    <div className="tp-editor-foot">
+      {note && <small>{note}</small>}
+      <Button size="sm" onClick={onCancel}>
+        取消
+      </Button>
+      <Button size="sm" variant="primary" onClick={onSave}>
+        保存
+      </Button>
+    </div>
+  );
 }
 
 export function Editor({ at, value, label, note, onSave, onCancel }: EditorProps) {
@@ -53,15 +68,7 @@ export function Editor({ at, value, label, note, onSave, onCancel }: EditorProps
   return (
     <div className="tp-editor" ref={box}>
       <TextArea aria-label={label} rows={1} value={text} onChange={(event) => type(event.target.value)} onKeyDown={key} />
-      <div className="tp-editor-foot">
-        {note && <small>{note}</small>}
-        <Button size="sm" onClick={onCancel}>
-          取消
-        </Button>
-        <Button size="sm" variant="primary" onClick={save}>
-          保存
-        </Button>
-      </div>
+      <EditorFoot {...{ note, onCancel }} onSave={save} />
     </div>
   );
 }

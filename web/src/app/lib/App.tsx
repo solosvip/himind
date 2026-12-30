@@ -62,7 +62,7 @@ import { usePaperLook } from '../../paper';
 import { focusPromptFind, promptBack, promptKey } from '../../prompt-page';
 import { queryHere, searchWords } from '../../search';
 import { useKeyText } from '../../shortcuts';
-import { layerOpen, PartsLayer } from '../../parts';
+import { layerOpen, PartsLayer, undoTyping } from '../../parts';
 import { noteSettingsTab, openAdvanced, openShortcuts, settingsHome, settingsTab, tabByName, useAdvanced } from '../../settings';
 import { Sidebar } from '../../sidebar';
 import { PhotoStage, type PhotoStageHandle } from '../../photo-detail';
@@ -292,7 +292,7 @@ export function App({ shell }: { shell: WindowShell }) {
   };
   // ⌘Z、菜单栏「撤销」：焦点在输入框里是输入框自己的撤销（外框菜单栏的「撤销」点了也走这里）
   const key = useKeyText();
-  const undo = () => (focusOf(document.activeElement) === 'typing' ? void document.execCommand('undo') : void bin.undo());
+  const undo = () => (focusOf(document.activeElement) === 'typing' ? undoTyping() : void bin.undo());
   // ⌘A、菜单栏「全选」：焦点在输入框里是全选打的字，不然选上列表里装着的全部
   const selectAll = () => {
     if (focusOf(document.activeElement) === 'typing') return void document.execCommand('selectAll');
