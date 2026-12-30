@@ -42,6 +42,11 @@ describe('贴着按钮展开', () => {
     expect(p).toEqual({ left: 100, top: 520 - 6 - 150, origin: 'bottom left' });
     expect(inside(p)).toBe(true);
   });
+  it('已经在上面的，里面变矮了再摆：还在上面；变得太高、上面放不下了才换（防：打字筛掉几行，面板从按钮上面翻到下面，正要点的那行跑了）', () => {
+    const low = { left: 100, top: 400, width: 38, height: 38 }, options = { gap: 6, margin, up: true };
+    expect(placeBelow(low, { width: 200, height: 60 }, view, options)).toEqual({ left: 100, top: 400 - 6 - 60, origin: 'bottom left' });
+    expect(placeBelow({ ...low, top: 200 }, { width: 200, height: 240 }, view, options)).toMatchObject({ top: 244, origin: 'top left' });
+  });
   it('按钮靠窗口右边：往里挪，不出窗口', () => {
     const p = placeBelow({ left: 760, top: 100, width: 38, height: 38 }, size, view, { gap: 6, margin });
     expect(p.left).toBe(800 - 8 - 200);
