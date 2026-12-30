@@ -1,7 +1,7 @@
 // 底下那个框里放着的条件（第 18 张工单）：这些都是纯函数，框（assistant 模块）照它们画、照它们改。
 // 从哪里打开，框里就先放好哪里的条件（queryHere）：X 的全部是「X」，分类页再加分类，作者页再加作者，结果页上是现在搜的这些；
 // 知识库的哪一页都是「知识库」，它里面不分来源、分类、作者、时间，别的条件放不上。
-// 废纸篓、作者目录、设置没有（工具栏上不出放大镜，⌘F 在那里搜全部）。
+// 废纸篓、作者目录、设置、提示词、助手没有（工具栏上不出放大镜，⌘F 在那里搜全部）。
 // 条件是框里的胶囊；框下面一排「＋来源 ＋分类 ＋作者 ＋收藏时间」（addable），点了在下面列出能挑的、打字能筛（options）；
 // 直接打字时也提示对得上的作者、分类、来源、时间（suggest；@ 开头只给作者，# 开头只给分类）。
 // 图片、GitHub 的分类是自己的一套（图片页第 02 张）：挑了来源只给它用的那一套；没挑时都给，它们的写成「图片 › 海报」，挑了连来源一起放上。
@@ -10,7 +10,7 @@
 import { authorMatches } from '../../authors';
 import { categorySet, type Author, type Category } from '../../bridge';
 import { categoryPath } from '../../categories';
-import { authorOf, categoryOf, inArchive, inDirectory, inInbox, inKb, inPrompts, inSettings, inTrash, KB, searchText, type Page } from '../../nav';
+import { authorOf, categoryOf, inArchive, inAssistant, inDirectory, inInbox, inKb, inPrompts, inSettings, inTrash, KB, searchText, type Page } from '../../nav';
 import { pangu } from '../../shared';
 import { ALL_SOURCES } from '../../sources';
 import { NO_QUERY, readQuery, TIMES, type SearchQuery, type TimeName } from './query';
@@ -23,7 +23,7 @@ export interface Conditions extends SearchQuery {
 export const BLANK: Conditions = { ...NO_QUERY, source: null };
 
 export function queryHere(page: Page): Conditions | null {
-  if (inSettings(page) || inTrash(page) || inArchive(page) || inDirectory(page) || inPrompts(page) || inInbox(page)) return null;
+  if (inSettings(page) || inTrash(page) || inArchive(page) || inDirectory(page) || inPrompts(page) || inAssistant(page) || inInbox(page)) return null;
   if (inKb(page)) return { ...BLANK, source: KB, q: page.path[0] === 'find' ? (page.path[1] ?? '') : '' };
   const text = searchText(page);
   if (text !== null) return { ...readQuery(text), source: page.source === ALL_SOURCES.id ? null : page.source };

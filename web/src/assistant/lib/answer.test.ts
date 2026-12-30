@@ -58,7 +58,7 @@ describe('助手答的一段话怎么排', () => {
     expect(endText({ ...failed!, state: 'failed', problem: failed!.problem!, refs: [] })).toBe('余额不足');
     expect(endText({ state: 'stopped', answer: '写了一半', problem: null, refs: [] })).toBe('已停止');
     expect(plainAnswer({ answer: '先说结论：\n- 一\n- 二', refs: [] })).toBe('先说结论： 一 二');
-    expect(doingText({ doing: { kind: 'read', what: running!.doing!.what } })).toBe('正在阅读「纸船遇见纸鲸」');
+    expect(doingText({ doing: { kind: 'read', what: running!.doing!.what, report: null } })).toBe('正在阅读「纸船遇见纸鲸」');
     expect(doingText({ doing: null })).toBe('正在回答');
   });
 });

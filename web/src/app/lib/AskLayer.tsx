@@ -1,19 +1,19 @@
 // 底下的框接到窗口上（助手第 04、05 张）：停在哪一栏底下（右边开着详情时是左边那一栏，详情盖上来、铺满时是整个窗口），
 // 挑了一行、去看全部交给谁做。收藏到搜到的那一页里打开（记一步，「‹」退回来），主题、条目、提示词到它自己那一页。
-// 跟助手说话时带上窗口里正开着什么；它指着的收藏到那个来源的列表里打开，标出它抄的那句原话。
+// 跟助手说话时带上窗口里正开着什么；它指着的点了去哪看在 openRef.ts。
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AskBar, foldOpen, type BarGo } from '../../assistant';
 import type { AssistantPlace, AssistantRef, WindowShell } from '../../bridge';
 import { goFind } from '../../knowledge-find';
-import { markSource } from '../../library';
-import { inPrompts, kbPage, navGo, pageKey, promptsPage, searchPage, topicAt, type NavState } from '../../nav';
-import { showToast, tokenPx } from '../../parts';
-import { promptData, promptView } from '../../prompts';
+import { inPrompts, navGo, pageKey, promptsPage, reportOf, searchPage, topicAt, type NavState } from '../../nav';
+import { tokenPx } from '../../parts';
+import { promptView } from '../../prompts';
 import { resultSource, writeQuery, type Conditions, type PickData, type PickNames } from '../../search';
 import { pickFeatureModel } from '../../settings';
 import { openTopic } from '../../topic-page';
 import { openFound } from './KnowledgePages';
 import { stageWidth, type Layout } from './layout';
+import { openRef } from './openRef';
 import { layoutSizes } from './useWindow';
 
 export interface AskLayerProps {
@@ -45,37 +45,23 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
   };
   const view = promptView(shell), openPrompt = useSyncExternalStore(view.subscribe, () => view.get().open);
   const prompt = inPrompts(page) ? openPrompt : null, [kind, id] = page.path, spot = `${pageKey(page)}|${detail ?? ''}|${prompt ?? ''}`;
-  const topic = topicAt(page.path) ?? (kind === 'entry' ? id : undefined), several = picked.length > 1;
+  const topic = topicAt(page.path) ?? (kind === 'entry' ? id : undefined), several = picked.length > 1, report = reportOf(page);
   const showing: AssistantPlace = {
     page: title,
     ...(detail !== null && !several && { item: detail }),
     ...(topic !== undefined && { topic }),
     ...(prompt !== null && { prompt }),
+    ...(report !== null && { report }),
     ...(several && { picked: [...picked] }),
   };
   /** 正开着的就是助手指着的这一样；停在哪没变，就一直是同一个函数（说过的话不跟着重画） */
   const here = useMemo(
     () => (ref: AssistantRef) =>
-      ref.kind === 'item' ? ref.id === detail : ref.kind === 'prompt' ? ref.id === prompt : ref.key === topic && page.path.length <= 2,
+      ref.kind === 'item' ? ref.id === detail
+        : ref.kind === 'prompt' ? ref.id === prompt
+          : ref.kind === 'report' ? ref.id === report : ref.key === topic && page.path.length <= 2,
     [spot],
   );
-  const openRef = (ref: AssistantRef, quote: string | undefined) => {
-    if (ref.kind === 'topic') return openTopic(ref.key);
-    if (ref.kind === 'entry') return navGo(kbPage(['entry', ref.key]));
-    if (ref.kind === 'item') {
-      const to = { source: ref.source!, path: [] };
-      markSource(ref.id!, quote);
-      reach(pageKey(to), ref.id!);
-      return navGo(to);
-    }
-    // 归在哪一类，名单里才有
-    void promptData(shell).from([]).then(() => {
-      const one = promptData(shell).get().prompts.find((had) => had.id === ref.id);
-      if (!one) return void showToast('这条提示词已删除', { icon: 'info' });
-      view.show(one.kind, one.id);
-      navGo(promptsPage());
-    });
-  };
 
   const go = (to: BarGo) => {
     if (to.to !== 'row') {
@@ -106,7 +92,7 @@ export function AskLayer({ shell, search: { data, names }, fallbackSource, layou
       lift={whole ? tokenPx('--h-foot') : 0}
       away={layout.mode === 'photo'}
       onGo={go}
-      onOpen={openRef}
+      onOpen={(ref, quote) => openRef(shell, reach, ref, quote)}
       onChoose={(at, again) => void pickFeatureModel({ shell, feature: 'assistant', at, openTab, title: '选择助手使用的模型', onPicked: again })}
     />
   );

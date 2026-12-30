@@ -1,6 +1,6 @@
 // 和助手说的话：现在这段聊天的每一句，一扇窗口一份。himind 自己记着（docs/adr/0029），窗口只是照着画：头一回画框时要一遍，
 // 说完、停下、换了一段后台会推一声，再要一遍；正在答的那句写到哪了不推，隔一会儿问一次。
-// 一句答完了告诉听着的（onEnd）：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。没展开看过的那一句记在 fresh 里，框收着时写它。
+// 开始写报告了（onWrite）、一句答完了（onEnd）告诉听着的：是在哪儿说的、那时候开着什么，由外壳决定换不换页面。没展开看过的那一句记在 fresh 里，框收着时写它。
 import type { AssistantClosed, AssistantLine, AssistantPlace, Result, WindowShell } from '../../bridge';
 import { createStore } from '../../parts';
 
@@ -32,6 +32,8 @@ export interface TalkData {
   look(): Promise<void>;
   seen(): void;
   onEnd(listener: Ended): () => void;
+  /** 刚开始写一份报告：正在答的那句 doing 里带着是哪一份 */
+  onWrite(listener: Ended): () => void;
 }
 
 /** 正在答的，隔多久看一眼写到哪了 */
@@ -52,7 +54,7 @@ export function talkData(shell: TalkShell): TalkData {
 export const running = ({ lines }: Pick<TalkState, 'lines'>) => lines.find((one) => one.state === 'running') ?? null;
 
 export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
-  const store = createStore(START), listeners = new Set<Ended>();
+  const store = createStore(START), listeners = new Set<Ended>(), writers = new Set<Ended>();
   /** 这扇窗口里说的几句，各是在哪儿说的 */
   const spots = new Map<number, string>();
   let started = false, peeking: ReturnType<typeof setInterval> | undefined, turn = 0;
@@ -64,7 +66,9 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
     const last = ended.at(-1), kept = store.get().fresh;
     set({ lines: same(was, lines) ? was : lines, fresh: last ? last.id : lines.some((one) => one.id === kept) ? kept : null });
     watch();
-    for (const line of ended) for (const listener of listeners) listener(line, spots.get(line.id) ?? '');
+    const tell = (all: ReadonlySet<Ended>, line: AssistantLine) => all.forEach((listener) => listener(line, spots.get(line.id) ?? ''));
+    for (const line of lines) if (line.doing?.report && was.some((old) => old.id === line.id && !old.doing?.report)) tell(writers, line);
+    for (const line of ended) tell(listeners, line);
   }
 
   function watch() {
@@ -136,6 +140,10 @@ export function createTalkData({ assistant, subscribe }: TalkShell): TalkData {
     onEnd(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    onWrite(listener) {
+      writers.add(listener);
+      return () => void writers.delete(listener);
     },
   };
 }

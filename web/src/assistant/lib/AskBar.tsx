@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import type { AssistantPlace, WindowShell } from '../../bridge';
 import { closeCommandPalette } from '../../command-palette';
 import { Icon } from '../../icons';
-import { isComposing, liftToasts, openMenu, showToast, tokenPx } from '../../parts';
+import { isComposing, liftToasts, openMenu, showToast, tokenPx, useStable } from '../../parts';
 import {
   addable, choose, dropLast, placeholder, prefixKind, searchWords, suggest, type Conditions, type PickData, type PickNames, type Suggestion,
 } from '../../search';
@@ -30,7 +30,6 @@ import { TalkPane } from './TalkPane';
 import { running } from './talkData';
 import { useFound, type Found } from './useFound';
 import { useGrip } from './useGrip';
-import { useStable } from './useStable';
 import { useTalk, type TalkAround } from './useTalk';
 import { doesText, justAsks, narrowedTo, waysOf, type Does } from './ways';
 import './askBar.css';
@@ -228,7 +227,7 @@ export function AskBar({ shell, data, names, fallbackSource, showing, spot, here
   const grey = picking || narrowedTo(query) ? plain
     : quote !== null ? '就选中的内容提问'
     : talk ? (lines.length ? '继续提问' : '输入问题')
-    : busy ? doingText(line ?? { doing: { kind: 'think', what: null } })
+    : busy ? doingText(line ?? { doing: { kind: 'think', what: null, report: null } })
     : !on && ended ? endText(ended).slice(0, SEEN)
     : plain;
 

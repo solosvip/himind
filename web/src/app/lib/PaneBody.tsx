@@ -1,11 +1,13 @@
-// 列表那一栏里画哪一页（从 App.tsx 拆出来）：设置、收件箱、知识库、提示词、作者目录各画各的，别的是收藏的列表（children）；
+// 列表那一栏里画哪一页（从 App.tsx 拆出来）：设置、收件箱、知识库、提示词、报告、作者目录各画各的，别的是收藏的列表（children）；
 // 后台没开时上面多一行说明，设置里不写，提示词那一页自己摆。
 import type { ReactNode } from 'react';
+import { toggleAsk } from '../../assistant';
 import { AuthorDirectory, type Authors } from '../../authors';
 import type { WindowShell } from '../../bridge';
 import { InboxPage, type InboxHandle } from '../../inbox';
 import { authorPage, navGo, type NavState } from '../../nav';
 import { PromptsPage } from '../../prompt-page';
+import { ReportList, ReportPage, type ReportPageProps } from '../../report';
 import { SettingsPage } from '../../settings';
 import type { Source } from '../../sources';
 import { KnowledgePages } from './KnowledgePages';
@@ -30,6 +32,8 @@ interface PaneBodyProps {
   /** 拖着待归类里的一页时，收着的侧栏浮出来 */
   onPeek(on: boolean): void;
   openTab(tab: string): void;
+  /** 正看着的那份报告；不是是 null */
+  report: ReportPageProps | null;
   /** 这一栏多宽，是不是正拖着窗口 */
   width: number;
   resizing: boolean;
@@ -37,7 +41,7 @@ interface PaneBodyProps {
 }
 
 export function PaneBody(props: PaneBodyProps) {
-  const { shell, nav, at, settings, online, inbox, authors, source, items, reach, onPeek, openTab, width, resizing, children } = props;
+  const { shell, nav, at, settings, online, inbox, authors, source, items, reach, onPeek, openTab, report, width, resizing, children } = props;
   const { page } = nav, offline = online === false && !settings;
   return (
     <>
@@ -51,6 +55,10 @@ export function PaneBody(props: PaneBodyProps) {
       ) : at.prompts ? (
         <PromptsPage {...{ shell, width, resizing, openTab }} offline={offline && <OfflineNote shell={shell} icon />}
           onItem={(prompt) => void openPromptItem(shell, reach, prompt)} />
+      ) : report ? (
+        <ReportPage key={report.feed.id} {...report} />
+      ) : at.assistant ? (
+        <ReportList shell={shell} onAsk={toggleAsk} />
       ) : at.directory ? (
         <AuthorDirectory authors={authors} word={source.authorWord ?? '作者'} onOpen={(one) => navGo(authorPage(source.id, one.id))} />
       ) : (

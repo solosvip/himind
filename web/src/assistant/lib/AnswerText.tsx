@@ -1,8 +1,9 @@
 // 助手答的一段：话、一行一个的几点，指着哪一条的小数字；下面一样一样列出来，点了去看，正开着的写「正在看」。
 import type { AssistantLine, AssistantRef } from '../../bridge';
 import { Icon, type IconName } from '../../icons';
+import type { Bit } from '../../shared';
 import { sourceById } from '../../sources';
-import { readAnswer, type Bit, type Cited } from './answer';
+import { readAnswer, type Cited } from './answer';
 
 export interface AnswerTextProps {
   line: AssistantLine;
@@ -11,7 +12,7 @@ export interface AnswerTextProps {
 }
 
 const iconOf = ({ kind, source }: AssistantRef): IconName =>
-  kind === 'topic' ? 'ginkgo' : kind === 'entry' ? 'library' : kind === 'prompt' ? 'prompt' : (sourceById(source ?? '')?.icon ?? 'page');
+  kind === 'item' ? (sourceById(source ?? '')?.icon ?? 'page') : ({ topic: 'ginkgo', entry: 'library', prompt: 'prompt', report: 'doc' } as const)[kind];
 
 export function AnswerText({ line, here, onOpen }: AnswerTextProps) {
   const { parts, cited, numbered } = readAnswer(line);

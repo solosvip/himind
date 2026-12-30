@@ -24,16 +24,16 @@ export interface DividerProps {
 }
 
 /** 拖分隔线拖出来的宽度：推文这些来源记列表多宽（listWanted），公众号原版（pageWanted）、GitHub（projectWanted）各自单独记列表多宽和当时详情多宽；
- *  null 是没拖过、双击回到默认。want(谁, total)：交给 Divider 的 onWant，分隔线报的是列表多宽，后两样连着记下详情多宽（total 是列表加详情一共多宽） */
-export function useDividerWant() {
-  const [listWanted, setListWanted] = useState<number | null>(null);
+ *  报告的正文多宽也另记（beside）。null 是没拖过、双击回到默认。want(谁, total)：交给 Divider 的 onWant，分隔线报的是列表多宽，后两样连着记下详情多宽（total 是列表加详情一共多宽） */
+export function useDividerWant(beside: boolean) {
+  const [lists, setLists] = useState<{ list: number | null; report: number | null }>({ list: null, report: null }), which = beside ? 'report' : 'list';
   const [pageWanted, setPageWanted] = useState<PageWanted | null>(null);
   const [projectWanted, setProjectWanted] = useState<PageWanted | null>(null);
   const want = (who: 'list' | 'page' | 'project', total: number) => (list: number | null) => {
-    if (who === 'list') return setListWanted(list);
+    if (who === 'list') return setLists((was) => ({ ...was, [which]: list }));
     (who === 'page' ? setPageWanted : setProjectWanted)(list === null ? null : { list, detail: total - list });
   };
-  return { wanted: { listWanted, pageWanted, projectWanted }, want };
+  return { wanted: { listWanted: lists[which], pageWanted, projectWanted }, want };
 }
 
 export function Divider({ list, detail, original, sidebar, onWant, onDragging }: DividerProps) {

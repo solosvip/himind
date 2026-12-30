@@ -63,7 +63,7 @@ export const searchPage = (source: string, text: string): Page => ({ source, pat
  *  两个来源用的不是同一套分类（图片、GitHub 各有自己的，图片页第 02 张）时没有同一个分类，到新来源的全部；
  *  别的（作者页这种只属于一个来源的）到新来源的全部。点的就是正在看的来源：回到它的全部 */
 export function sourcePage(current: Page, source: string): Page {
-  const elsewhere = current.source !== source && ![SETTINGS, KB, PROMPTS].includes(current.source);
+  const elsewhere = current.source !== source && ![SETTINGS, KB, PROMPTS, ASSISTANT].includes(current.source);
   const sameCategory = categoryOf(current) !== null && categorySet(current.source) === categorySet(source);
   const keep = elsewhere && (sameCategory || inUnsorted(current) || (inTrash(current) && current.path.length === 1));
   return { source, path: keep ? current.path : [] };
@@ -97,6 +97,20 @@ export const PROMPTS = '提示词';
 
 export const inPrompts = (page: Page) => page.source === PROMPTS;
 export const promptsPage = (): Page => ({ source: PROMPTS, path: [] });
+
+/** 助手也自己算一页：{ source: ASSISTANT, path: [] } 是写过的报告，[REPORT, 编号] 是其中一份 */
+export const ASSISTANT = '助手';
+const REPORT = '报告';
+
+export const inAssistant = (page: Page) => page.source === ASSISTANT;
+export const assistantPage = (): Page => ({ source: ASSISTANT, path: [] });
+export const reportPage = (id: number): Page => ({ source: ASSISTANT, path: [REPORT, String(id)] });
+/** 这一页是哪一份报告；不是报告的是 null */
+export function reportOf(page: Page): number | null {
+  if (!inAssistant(page) || page.path[0] !== REPORT) return null;
+  const id = Number(page.path[1]);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 /** 从开着的一条点到了别的一条（GitHub 的相近的项目）：从哪条、到哪条。name 写在「返回 …」里 */
 export interface Trail {

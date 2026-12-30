@@ -34,7 +34,13 @@ public enum ReportAPI {
         public var title: String
         public var state: State
         public var beganAt: Date
-        public init(id: Int64, title: String, state: State, beganAt: Date) { (self.id, self.title, self.state, self.beganAt) = (id, title, state, beganAt) }
+        /// 开头那段答，去掉了记号；还没写出来的不写
+        public var lead: String?
+        /// 用了几条
+        public var used: Int
+        public init(id: Int64, title: String, state: State, beganAt: Date, lead: String? = nil, used: Int = 0) {
+            (self.id, self.title, self.state, self.beganAt, self.lead, self.used) = (id, title, state, beganAt, lead, used)
+        }
     }
 
     public struct Report: Codable, Sendable, Equatable {

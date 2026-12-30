@@ -1,0 +1,9 @@
+/* 没开着哪一条时放在这一栏里的（报告凭哪几条写的）：打开一条时淡出去，关上再淡回来 */
+.detail-rest {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--dur-swap), visibility 0s;
+}
+.detail-rest[inert] { opacity: 0; visibility: hidden; transition: opacity var(--dur-swap), visibility 0s var(--dur-swap); }
+.detail-rest .scroller { scroll-padding-bottom: var(--ask-room); padding-bottom: var(--sp-48); }
+.detail-inner:empty { pointer-events: none; }

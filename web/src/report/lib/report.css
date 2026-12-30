@@ -1,0 +1,115 @@
+/* 一份报告：题目、一行说明、正文；指着小数字出来的小卡。只引用令牌（styles/reportPage.css 和 tokens.css） */
+.rp {
+  box-sizing: border-box; max-width: var(--col-w); margin: 0 auto; padding: var(--sp-8) var(--col-pad) var(--report-foot);
+  font: var(--type-body); color: var(--c-text); overflow-wrap: anywhere; text-autospace: normal;
+}
+.rp > h1 { margin: 0; font: var(--type-title); }
+.rp b { font-weight: 600; }
+.rp-meta { display: flex; align-items: center; gap: var(--sp-6); margin: var(--sp-4) 0 0; font: var(--type-caption); color: var(--c-text-2); }
+.rp-meta[data-bad] { color: var(--c-danger-text); }
+
+.rp-body > h2, .rp-from > h2 { margin: var(--report-part) 0 0; font: var(--type-title-sm); }
+.rp-body > p { margin: var(--sp-12) 0 0; }
+.rp-body > .rp-lead { margin-top: var(--sp-20); font: var(--type-report-lead); }
+/* 正在写的：写好一块淡进来一块 */
+.rp[data-writing] .rp-body > * { animation: rp-rise var(--dur-layout) var(--ease-out) backwards; }
+@keyframes rp-rise { from { opacity: 0; transform: translateY(var(--report-rise)); } }
+
+/* 出处：一颗小数字，和前面两个字、后面的标点连着，不单独落到下一行 */
+.rp-glue { white-space: nowrap; }
+.rp-cite {
+  display: inline-grid; place-items: center; min-width: var(--ask-cite); height: var(--ask-cite); margin: 0 var(--sp-2) 0 var(--sp-4); padding: 0 var(--sp-4);
+  box-sizing: border-box; border: 0; border-radius: var(--r-xs); background: var(--c-fill); font: var(--type-micro-strong);
+  font-variant-numeric: tabular-nums; color: var(--c-text-2); vertical-align: text-bottom; user-select: none;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.rp-cite + .rp-cite { margin-left: 0; }
+.rp-cite:hover { background: var(--c-fill-press); color: var(--c-text); }
+.rp-cite[aria-pressed='true'] { background: var(--c-accent); color: var(--c-on-accent); }
+.rp-cite[aria-disabled] { background: none; box-shadow: var(--sh-image-edge); }
+.rp-dot {
+  display: inline-block; width: var(--report-dot); height: var(--report-dot); margin: 0 var(--sp-2) 0 var(--sp-4); border-radius: var(--r-full);
+  background: var(--c-fill-press); vertical-align: middle;
+}
+
+/* 一步步的、一样样的 */
+.rp-list { margin: var(--sp-12) 0 0; padding: 0; list-style: none; counter-reset: step; }
+.rp-list > li { position: relative; padding-left: var(--report-step); counter-increment: step; }
+.rp-list > li + li { margin-top: var(--sp-12); }
+.rp-list > li::before { position: absolute; top: 0; left: 0; font: var(--type-report-step); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+ol.rp-list > li::before { content: counter(step); }
+ul.rp-list > li::before { content: '•'; }
+
+/* 表格：横线，不画竖线；列太多就左右滚 */
+.rp-wide { margin-top: var(--sp-12); overflow-x: auto; overscroll-behavior-x: contain; }
+.rp-table {
+  --label: var(--report-label);
+  width: 100%; min-width: calc(var(--label) + (var(--rp-cols) - 1) * var(--report-cell)); border-collapse: collapse; table-layout: fixed;
+  font: var(--type-report-cell);
+}
+.rp-table[data-long] { --label: var(--report-label-long); }
+.rp-table :is(th, td) { padding: var(--sp-8) 0 var(--sp-8) var(--sp-16); text-align: left; vertical-align: top; }
+.rp-table tr > :first-child { width: var(--label); padding-left: 0; }
+.rp-table tr { box-shadow: var(--sh-line-bottom); }
+.rp-table tbody tr:last-child { box-shadow: none; }
+.rp-table thead th { padding-top: 0; font: var(--type-ui-strong); }
+.rp-table tbody th { font: var(--type-report-cell); color: var(--c-text-2); }
+.rp-table td[data-none] { color: var(--c-text-2); }
+
+/* 图和视频：并排的一样高、不裁，宽窄照图自己的 */
+.rp-pics {
+  display: flex; align-items: flex-start; gap: var(--sp-12); margin: var(--sp-16) 0 0;
+  max-width: calc(var(--rp-sum) * var(--report-pic-h) + (var(--rp-n) - 1) * var(--sp-12));
+}
+.rp-pics + .rp-pics { margin-top: var(--sp-12); }
+.rp-list .rp-pics { margin: var(--sp-12) 0 var(--sp-6); }
+.rp-pics > figure { min-width: 0; margin: 0; }
+.rp-shot {
+  position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: var(--r-float); background: var(--c-fill);
+}
+.rp-shot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--sh-image-edge); pointer-events: none; }
+.rp-shot > .picture { width: 100%; height: 100%; background: none; }
+.rp-shot > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rp-shot > .rp-live { opacity: 0; transition: opacity var(--dur-swap); }
+.rp-shot > .rp-live[data-on] { opacity: 1; }
+.rp-play {
+  position: absolute; right: var(--sp-8); bottom: var(--sp-8); display: grid; place-items: center; width: var(--report-play); height: var(--report-play);
+  border-radius: var(--r-full); background: var(--c-scrim); color: var(--c-on-accent); transition: opacity var(--dur-swap);
+}
+.rp-play[data-off] { opacity: 0; }
+.rp-pics figcaption { margin-top: var(--sp-6); font: var(--type-caption); color: var(--c-text-2); }
+
+/* 还没写出字 */
+.rp-wait { display: grid; gap: var(--sp-16); margin-top: var(--sp-24); }
+.rp-wait > i {
+  height: var(--report-bone); border-radius: var(--r-full); background: var(--c-fill);
+  animation: rp-breathe var(--dur-breathe) ease-in-out infinite;
+}
+.rp-wait > i:first-child { width: 94%; }
+.rp-wait > i:last-child { width: 58%; }
+@keyframes rp-breathe { 50% { opacity: .45; } }
+
+.rp-from > h2 { display: flex; align-items: center; gap: var(--sp-8); }
+.rp-from > .rp-sources { margin-top: var(--sp-12); }
+
+/* 指着小数字：谁说的、哪天，下面是那句原话 */
+.rp-peek {
+  position: fixed; z-index: var(--z-tip); box-sizing: border-box; width: var(--report-peek-w); max-width: calc(100vw - var(--sp-24));
+  padding: var(--sp-12) var(--sp-16);
+  border-radius: var(--r-float); background: var(--glass-float); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-float); color: var(--c-text); pointer-events: none; animation: rp-peek var(--dur-fast) var(--ease-out);
+}
+@keyframes rp-peek { from { opacity: 0; transform: translateY(var(--sp-4)); } }
+.rp-peek-who { display: flex; align-items: center; gap: var(--sp-8); font: var(--type-caption); color: var(--c-text-2); white-space: nowrap; }
+.rp-peek-who > b { overflow: hidden; min-width: 0; font: var(--type-caption-strong); color: var(--c-text); text-overflow: ellipsis; }
+.rp-peek-who > span:last-child:not(.avatar) { flex: none; }
+.rp-peek > p {
+  display: -webkit-box; overflow: hidden; margin: var(--sp-8) 0 0; -webkit-box-orient: vertical; -webkit-line-clamp: 6;
+  font: var(--type-report-cell); overflow-wrap: anywhere;
+}
+
+/* 减少动态效果：只淡，不挪 */
+@media (prefers-reduced-motion: reduce) {
+  .rp { --report-rise: 0px; }
+  @keyframes rp-peek { from { opacity: 0; } }
+}

@@ -43,10 +43,13 @@ import { openOriginal, revealInFinder } from './openOriginal';
 import { Pane } from './Pane';
 import { dismissCover, drawCover } from './redrawCover';
 import { askIntro } from './writeIntro';
+import './detailRest.css';
 import './seat.css';
 
 export interface DetailPaneProps {
   shell: WindowShell;
+  /** 没开着哪一条时这一栏放什么（报告凭哪几条写的）；打开一条时它淡出去 */
+  rest?: ReactNode;
   /** 要画的那一条（关上时滑出去的那几帧还是它）；没有是 null */
   shown: Item | null;
   /** 滑动的那一层（useDetailMotion） */
@@ -131,8 +134,9 @@ export function DetailPane(props: DetailPaneProps) {
       ref={props.pane}
       className="pane detail-pane"
       data-kind={photo ? 'photo' : note || project || source?.look === 'video' ? 'media' : source?.original ? 'page' : source?.id === 'web' ? 'web' : undefined}
-      aria-hidden={props.open ? undefined : true}
+      aria-hidden={props.open || props.rest ? undefined : true}
     >
+      {props.rest && <div className="detail-rest" inert={props.open}>{props.rest}</div>}
       <div ref={props.inner} className="detail-inner">
         {shown && props.picked && (
           <Pane

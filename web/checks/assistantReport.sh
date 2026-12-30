@@ -1,0 +1,207 @@
+# 网页检查：助手写的报告（助手第 06 张；browserCheck.sh 拼进来跑，自己开页，用 open_shell 和 $S）。
+# 名单、一份报告、右边那一列来源、点小数字打开那句、换上一处下一处、删掉和撤销（1）；正在写的一步步出来、走开了不拽、停下（2）；
+# 窗口窄时来源在最后、图和视频、空着的、后台没开（3）。每个 ✓ 后面写着它防什么问题。
+ab set viewport 1440 900 >/dev/null
+report_tools=$(cat <<'JS'
+window.__rp = (() => {
+  const S = window.__shell, F = window.__fakeShell;
+  const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
+  const side = () => S.$('.sb-nav [data-assistant]').click();
+  const rows = () => S.$$('.rp-list-page .rp-row'), recent = () => S.$$('.sb-scope [data-report-row]');
+  const page = () => S.$('.rp'), head = () => S.$('.rp > h1')?.textContent ?? null, meta = () => S.$('.rp-meta')?.textContent ?? '';
+  const blocks = () => [...(S.$('.rp-body')?.children ?? [])].map((one) => one.tagName.toLowerCase());
+  const cites = () => S.$$('.rp-body .rp-cite'), lit = () => S.$('.rp-cite[aria-pressed="true"]')?.dataset.cite ?? null;
+  const beside = () => S.$$('.detail-rest:not([inert]) .rp-source'), below = () => S.$$('.rp .rp-source');
+  const marked = () => [...(CSS.highlights.get('search-hit') ?? [])].map(String).join('');
+  const seat = () => S.$('.detail-pane')?.innerText.match(/\d+ \/ \d+/)?.[0] ?? null;
+  const tool = (label) => S.$('.list-pane .tb [aria-label="' + label + '"]');
+  const menu = () => S.$$('.menu:not([data-leaving]) .menu-item'), toast = () => S.$('.toast:not([data-leaving])');
+  const press = (code, key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true }));
+  // 在底下的框里说一句
+  const say = (text) => {
+    const input = S.$('.askbar input');
+    // 展开着时 ⌘J 是收起来
+    if (S.$('.askbar[data-open]')) input.focus();
+    else window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', metaKey: true, bubbles: true, cancelable: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true })); };
+  const send = () => S.$('.askbar input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+  const grey = () => S.$('.askbar input').placeholder, last = () => F.assistant.talk.at(-1);
+  const go = (source) => S.$('.sb-nav [data-source="' + source + '"]').click();
+  return { F, box, side, rows, recent, page, head, meta, blocks, cites, lit, beside, below, marked, seat, tool, menu, toast, press, say, send, grey, last, go };
+})();
+true
+JS
+)
+R=window.__rp
+# 打开一页，装上小工具，进助手那一页
+open_reports() {
+  open_shell "$1"
+  ab eval "$report_tools; $R.side()" >/dev/null
+  expect "（到助手那一页）" "$S.title() === '写过的报告' && !$S.animating() || $S.title()"
+}
+
+if section 1 名单、一份报告; then
+open_reports "?sources=all&projects=12&prompts=12&films=6"
+check "写过的几份，新的在前：题目、开头那段答、哪天用了几条，停下的写明（防：名单里只有题目，认不出是哪份）" "(() => {
+  const rows = $R.rows(), words = rows.map((one) => one.textContent);
+  return rows.length === 3 && words[0].includes('把录音交给 AI 整理') && words[0].includes('先看录音拿来做什么') && /用了 9 条/.test(words[0])
+    && words[2].includes('写到一半停下了') && !words.join().includes('[[') || JSON.stringify(words); })()"
+check "侧栏「助手」亮着，下面写着一共几份、列着这几份（防：找不到以前写的）" "$S.\$('.sb-nav [data-assistant]').hasAttribute('aria-current') \
+  && $S.\$('.sb-scope [data-scope=\"\"]').textContent === '写过的报告3' && $R.recent().length === 3"
+ab eval "$S.slotKey(4)" >/dev/null
+expect "（⌘4 到 GitHub）" "$S.title() === '全部项目'"
+ab eval "$S.slotKey(3)" >/dev/null
+expect "⌘3 回到助手" "$S.title() === '写过的报告' && !$S.animating()"
+ab eval "$R.rows()[0].click()" >/dev/null
+expect "点一份：题目、先答、比一比的表、一步步、图、没弄清的，照这个先后" "$R.head() === '把录音交给 AI 整理，有哪几种做法'
+  && $R.blocks().join().startsWith('p,h2') && $R.blocks().includes('ol') && !!$S.\$('.rp-body table') && $R.meta().includes('用了 9 条') || $R.blocks().join()"
+expect "右边一列是凭哪几条写的，号和正文里的一样，照知识库、收藏、GitHub、提示词分开（防：正文写 2，右边第二条是别的）" "(() => {
+  const list = $R.F.reports.list[0].sources, rows = $R.beside();
+  return $S.detail() === 'split' && rows.length === 9 && rows.every((row, at) => row.querySelector('.rp-source-n').textContent === String(at + 1))
+    && $S.\$\$('.detail-rest h3').map((one) => one.textContent).join() === '知识库,收藏,GitHub,提示词' && $S.\$('.detail-rest .tb').textContent === '来源9'
+    && rows[1].textContent.includes(list[1].item.author_name) || rows.length; })()"
+check "工具栏上先不写题目（题目就在下面），侧栏里这一份亮着（防：同一个题目上下写两遍）" "$S.\$('.list-pane .tb').dataset.title === 'later' \
+  && $R.recent()[0].hasAttribute('aria-current')"
+check "小数字和前面的字、后面的标点连着（防：句号、小数字单独落到下一行）" "$S.\$\$('.rp-glue').length > 5 \
+  && $S.\$\$('.rp-glue').every((one) => getComputedStyle(one).whiteSpace === 'nowrap' && one.textContent.length > 1)"
+
+# 点小数字
+ab eval "$R.cites()[0].click()" >/dev/null
+expect "点一颗小数字：右边打开那条收藏、标黄那句原话，这一颗亮着，写着是第几处（防：只打开那条，还要自己找是哪一句）" "(() => {
+  const [, key, quote] = $R.F.reports.list[0].blocks[0].text.match(/\[\[([^|]+)\|([^\]]+)\]\]/);
+  const source = $R.F.reports.list[0].sources.find((one) => one.key === key);
+  return $S.detail() === 'split' && $R.lit() === '0' && $R.marked() === quote && $R.seat() === '1 / 5'
+    && $S.\$('.detail-pane').textContent.includes(source.item.author_name) || JSON.stringify([$R.lit(), $R.marked(), quote, $R.seat()]); })()"
+check "报告还在左边，读到哪没动" "$R.head() !== null && $S.\$('.list-pane .scroller').scrollTop === 0"
+ab eval "$R.press('KeyJ', 'j')" >/dev/null
+expect "J：到这一条被引的下一处，亮的那颗跟着换（防：一条被引了五回，只看得到头一回）" "$R.lit() === '2' && $R.seat() === '2 / 5' || JSON.stringify([$R.lit(), $R.seat()])"
+ab eval "$R.press('KeyK', 'k')" >/dev/null
+expect "K：退回上一处" "$R.lit() === '0' && $R.seat() === '1 / 5'"
+ab eval "$S.press('Escape')" >/dev/null
+expect "Esc：关掉那条，右边又是来源那一列，报告还在（防：把整份报告关了）" "$R.beside().length === 9 && $R.lit() === null && $R.head() !== null && $S.detail() === 'split'"
+ab eval "$R.beside()[1].click()" >/dev/null
+expect "从右边那一列点同一条：打开它，没有「第几处」（防：上回点的那颗小数字还亮着，那句话却没标出来）" "!$R.beside().length && $R.seat() === null && $R.lit() === null && !$S.animating()"
+ab eval "$S.press('Escape')" >/dev/null
+expect "（关掉）" "$R.beside().length === 9 && !$S.animating()"
+ab eval "$R.beside()[0].click()" >/dev/null
+expect "来源里点知识库的一个主题：到它那一页（防：点了没反应）" "!!$S.\$('.tp-art h1')"
+ab eval "$S.navKey('back')" >/dev/null
+expect "「‹」退回报告" "$R.head() !== null && $R.beside().length === 9"
+
+# 复制、删掉
+ab eval "$R.tool('复制全文').click()" >/dev/null
+expect "复制全文：出处写成 [2]，最后列着是哪几条（防：粘出去是一堆 [[…]]）" "(() => { const text = $S.sentLast('copy')?.text ?? '';
+  return text.startsWith('# 把录音交给 AI 整理') && text.includes('[2]') && text.includes('## 来源') && !text.includes('[[') || text.slice(0, 80); })()"
+ab eval "$S.holdToasts(); $R.tool('更多').click()" >/dev/null
+expect "（更多里有「删除报告」）" "$R.menu().map((one) => one.textContent).join() === '删除报告'"
+ab eval "$R.menu()[0].click()" >/dev/null
+expect "删掉：回到名单，少了这一份，能撤销（防：停在一页打不开的报告上）" "$S.title() === '写过的报告' && $R.rows().length === 2 && $R.recent().length === 2
+  && $R.toast()?.textContent.includes('已删除报告「把录音交给 AI 整理，有哪几种做法」') === true || $S.title()"
+ab eval "[...$S.\$\$('.toast:not([data-leaving]) button')].find((one) => one.textContent === '撤销').click()" >/dev/null
+expect "撤销：又回来了，还在最上面" "$R.rows().length === 3 && $R.rows()[0].textContent.includes('把录音交给 AI 整理')"
+ab eval "$S.ask()" >/dev/null
+expect "在这一页按 ⌘F：搜全部，不放一颗空的来源（防：框里多一颗「助手」，什么都搜不到）" "!!$S.\$('.askbar[data-on]') && !$S.\$('.askbar-chip')"
+ab eval "$S.\$('.askbar input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))" >/dev/null
+no_page_errors "助手的报告：名单、一份"
+fi
+
+if section 2 正在写的; then
+open_shell "?sources=all&projects=12&prompts=12&films=6"
+ab eval "$report_tools; $R.F.ai.uses.assistant = 'm00000002'; $pace.hold('assistant'); $R.say('把录音怎么整理写成报告')" >/dev/null
+expect "（打好了，回车是交给助手）" "$S.\$('.askbar-does')?.textContent === '交给助手'"
+ab eval "$R.send()" >/dev/null
+expect "（在想，还在原来那一页）" "$R.grey() === '正在思考' && $S.title() === '全部推文'"
+ab eval "$pace.step('assistant')" >/dev/null
+expect "开始写了：自己换到报告那一页看着它写，框里写着在做什么（防：等上半分钟，不知道写到哪、写完去哪找）" "$R.head() !== null && $R.meta() === '正在撰写'
+  && $R.grey() === '正在撰写报告' && !!$S.\$('.rp-wait') && !$S.\$('.askbar[data-open]') || JSON.stringify([$R.meta(), $R.grey()])"
+check "正在写的：复制、更多先不出；右边列着找到的全部，不写号（防：号先写了，写完又全变）" "!$R.tool('复制全文') && !$R.tool('更多') && $R.beside().length > 9 \
+  && !$S.\$('.detail-rest:not([inert]) .rp-source-n')"
+ab eval "$pace.step('assistant'); $pace.step('assistant'); $pace.step('assistant')" >/dev/null
+expect "写好一块出一块；出处还没核对，只是一个点，点不了（防：编的话也有个能点的数字）" "$R.blocks().length === 3 && $S.\$\$('.rp-dot').length > 3 && !$R.cites().length || $R.blocks().join()"
+check "侧栏最上面多了这一份，前面有颗小点" "$R.recent().length === 4 && !!$R.recent()[0].querySelector('.status-dot') && $R.recent()[0].hasAttribute('aria-current')"
+ab eval "$pace.release('assistant')" >/dev/null
+expect "写完：小数字能点，右边只留用到的几条，框里说写好了（防：写完了还转着）" "$R.cites().length > 10 && $R.beside().length === 9 && !!$R.tool('复制全文') \
+  && $R.meta().includes('用了 9 条') && $R.grey().startsWith('写好了，用了 9 条') || JSON.stringify([$R.meta(), $R.grey()])"
+
+# 走开了不拽
+ab eval "$R.go('reddit')" >/dev/null
+expect "（到 Reddit）" "$S.title().startsWith('全部帖子') && !$S.animating()"
+ab eval "$pace.hold('assistant'); $R.say('写成报告')" >/dev/null
+expect "（打好了）" "$S.\$('.askbar-does')?.textContent === '交给助手'"
+ab eval "$R.send()" >/dev/null
+expect "（在想）" "$R.grey() === '正在思考'"
+ab eval "$R.go('wechat')" >/dev/null
+expect "（换到公众号）" "$S.title().startsWith('全部文章') && !$S.animating()"
+ab eval "$pace.release('assistant')" >/dev/null
+expect "写的时候人已经走开：写完也不拽回来，框里说写好了（防：正看着别的，页面自己跳走）" "$R.last().state === 'done' && $S.title().startsWith('全部文章') \
+  && $R.grey().startsWith('写好了') || JSON.stringify([$S.title(), $R.grey()])"
+ab eval "$S.\$('.askbar-more').click()" >/dev/null
+expect "展开看：写好的那份列在下面" "$S.\$\$('.askbar[data-open] .ask-ref').at(-1)?.textContent.includes('把录音交给 AI 整理') === true && !$S.animating()"
+ab eval "$S.\$\$('.askbar[data-open] .ask-ref').at(-1).click()" >/dev/null
+expect "点它就到那份报告" "$R.head() !== null && $R.recent()[0].hasAttribute('aria-current')"
+
+# 停下
+ab eval "$pace.hold('assistant'); $R.say('第三回写成报告')" >/dev/null
+expect "（打好了）" "$S.\$('.askbar-does')?.textContent === '交给助手'"
+ab eval "$R.send()" >/dev/null
+expect "（在想）" "$R.last().said === '第三回写成报告'"
+ab eval "$pace.step('assistant'); $pace.step('assistant'); $pace.step('assistant')" >/dev/null
+expect "（写了两块）" "$R.blocks().length === 2 && $R.meta() === '正在撰写'"
+ab eval "$S.\$('.askbar-stop').click()" >/dev/null
+expect "停下：写好的留着，写明写到一半停下了、写好的那些用了几条，能删（防：停一下，写好的也没了）" "$R.meta().includes('用了 2 条 · 写到一半停下了') \
+  && $R.blocks().length === 2 && !!$R.tool('更多') || $R.meta()"
+ab eval "$pace.release('assistant')" >/dev/null
+no_page_errors "助手的报告：正在写的"
+fi
+
+if section 3 窄的、空着的、没开的; then
+ab set viewport 1000 800 >/dev/null
+open_reports "?sources=all&projects=12&prompts=12&films=6"
+ab eval "$R.rows()[0].click()" >/dev/null
+expect "窗口窄、放不下两栏：来源列在正文最后，正文不挤成一条（防：来源没处看）" "$S.detail() === 'none' && $R.below().length === 9 && $R.box($R.page()).w >= 560 || $R.box($R.page()).w"
+ab eval "$R.cites()[0].click()" >/dev/null
+expect "点小数字：那条盖上来看" "$S.detail() !== 'none' && $R.seat() === '1 / 5' && $R.marked() !== '' && !$S.animating()"
+ab eval "$S.press('Escape')" >/dev/null
+expect "Esc 回到报告" "$S.detail() === 'none' && $R.head() !== null"
+for width in 1000 760 560; do
+  ab set viewport $width 800 >/dev/null
+  expect "$width 宽：字、图、表都不出这一栏，表格自己横着滚（防：右边被切掉）" "(() => { const scroller = $S.\$('.list-pane .scroller'), page = $R.box($R.page());
+    const out = [...$R.page().querySelectorAll('p, h1, h2, li, figure, .rp-source')].filter((one) => $R.box(one).right > page.right + 0.5);
+    return scroller.scrollWidth <= scroller.clientWidth && !out.length || JSON.stringify([scroller.scrollWidth, scroller.clientWidth, out.length]); })()"
+done
+ab set viewport 1440 900 >/dev/null
+expect "（放宽了，右边那一列回来）" "$R.beside().length === 9 && !$R.below().length && !$S.animating()"
+ab eval "$S.\$('.rp-play').closest('button').scrollIntoView({ block: 'center' }); true" >/dev/null
+expect "（那段视频露出来了，几张图一样高）" "(() => {
+  const row = $S.\$('.rp-play').closest('.rp-shots, .rp-figures, figure').parentElement;
+  const all = [...row.querySelectorAll('.rp-shot')].map((one) => Math.round($R.box(one).h));
+  return all.length === 3 && Math.max(...all) - Math.min(...all) <= 1 || all.join(); })()"
+ab eval "$S.\$('.rp-play').closest('button').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))" >/dev/null
+expect "指着视频就放（防：要点开原文才看得到在讲什么）" "!!$S.\$('.rp-live')"
+ab eval "$S.\$('.rp-play').closest('button').dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))" >/dev/null
+expect "挪开就停" "!$S.\$('.rp-live')"
+check "点图是去看它那条，不是放大（念出来写着「打开出处」）" "$S.\$('.rp-play').closest('button').getAttribute('aria-label').endsWith('，打开出处')"
+
+# 短的那份：带一条已经删了的
+ab eval "$R.recent()[1].click()" >/dev/null
+expect "收藏后来删了：报告还在，那一条写着原内容已删除，点不开（防：点了跳去一页空的）" "$R.head() === '手冲发酸，先改哪一样' && $R.beside().length === 3 \
+  && $R.beside()[2].textContent.includes('原内容已删除') && $R.beside()[2].getAttribute('aria-disabled') === 'true' \
+  && $R.cites().at(-1).getAttribute('aria-disabled') === 'true'"
+ab eval "$R.cites().at(-1).click(); $R.beside()[2].click()" >/dev/null
+check "点它没有动静" "$S.detail() === 'split' && $R.beside().length === 3 && $R.lit() === null"
+
+# 后台没开
+ab eval "window.__fakeShell.setOnline(false); $R.recent()[2].click()" >/dev/null
+expect "后台没开时点一份没看过的：说连不上，只说一遍（防：一页空白）" "$S.\$('.list-pane .scroller').innerText.split('无法连接后台').length === 2 && $R.head() === null && $S.detail() === 'none'"
+ab eval "window.__fakeShell.setOnline(true)" >/dev/null
+expect "又连上了：自己打开" "$R.head() === '出门几天，盆里的花谁来浇' && $R.meta().includes('写到一半停下了')"
+no_page_errors "助手的报告：窄的、没开的"
+
+open_shell "?empty"
+ab eval "$report_tools; $R.side()" >/dev/null
+expect "一份都没写过：说怎么让它写，给一颗按钮（防：一页空白，不知道这一页干什么用）" "$S.\$('.list-pane .empty-state')?.textContent.includes('还没有报告') === true && !$R.rows().length"
+ab eval "$S.\$('.list-pane .empty-state button').click()" >/dev/null
+expect "点「提问」：光标到底下的框里" "!!$S.\$('.askbar[data-on]') && document.activeElement === $S.\$('.askbar input')"
+no_page_errors "助手的报告：空着的"
+fi

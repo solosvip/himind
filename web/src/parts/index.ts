@@ -73,5 +73,6 @@ export type { ConfirmOptions } from './lib/confirm/confirmStore';
 export { tokenMs, tokenPx, tokenText } from './lib/cssToken';
 export { animate, celebrate, flyTo, reducedMotion } from './lib/motion';
 export { scrollParent } from './lib/scrollParent';
+export { useStable } from './lib/useStable';
 export { useStuck } from './lib/useStuck';
 export { watchSeen } from './lib/watchSeen';

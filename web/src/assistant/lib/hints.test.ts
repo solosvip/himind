@@ -1,0 +1,10 @@
+import { expect, test } from 'vitest';
+import { hintsFor } from './hints';
+
+test('照他正看着什么给两句；几样都有时，选中的字、挑着的几条最先；没开着什么的不列', () => {
+  expect(hintsFor({ page: 'X' })).toEqual([]);
+  expect(hintsFor({ report: 4 })).toEqual(['用三句话概括这份报告', '还有哪几条讲到这件事']);
+  expect(hintsFor({ report: 4, item: 7 })[0], '看着报告、右边又开着一条：说的是那一条').toBe('这条讲了什么');
+  expect(hintsFor({ report: 4, item: 7, quote: '纸船' })[0]).toBe('这段话是什么意思');
+  expect(hintsFor({ picked: [1] })).toEqual([]);
+});

@@ -68,6 +68,8 @@ export interface LayoutInput {
   project: boolean;
   /** 在设置里：那一栏最窄照 settings-min-w，不照列表的 */
   settings: boolean;
+  /** 看着报告：没开详情，放得下两栏时右边也占着，列凭哪几条写的 */
+  beside: boolean;
 }
 
 /** 公众号原版、GitHub 时拖出来的：列表多宽，拖完那一下详情多宽 */
@@ -86,19 +88,20 @@ type Split = { list: number; detail: number } | null;
 type Fit = (w: number, bare: boolean) => Split;
 
 export function computeLayout(input: LayoutInput): Layout {
-  const { width, sizes: s, sidebarWanted, detailOpen, full, photo, settings } = input;
+  const { width, sizes: s, sidebarWanted, detailOpen, full, photo, settings, beside } = input;
   const stage = (open: boolean) => stageWidth(width, s, open);
   const least = settings ? s.settingsMinW : s.listMinW;
   const roomy = sidebarWanted && stage(true) >= least;
-  if (!detailOpen) return { sidebar: roomy ? 'open' : 'closed', mode: 'none', list: null, detail: 0 };
+  const none: Layout = { sidebar: roomy ? 'open' : 'closed', mode: 'none', list: null, detail: 0 };
+  if (!detailOpen && !beside) return none;
   if (photo) return { sidebar: roomy && !full ? 'open' : 'closed', mode: 'photo', list: null, detail: wallWidth(width, s, roomy && !full) };
-  if (full) return { sidebar: 'closed', mode: 'full', list: 0, detail: width };
+  if (full && detailOpen) return { sidebar: 'closed', mode: 'full', list: 0, detail: width };
   const fit = input.project ? fitProject(s, input.projectWanted) : input.original ? fitPage(s, input.pageWanted) : fitList(s, input.listWanted);
   const withSidebar = sidebarWanted ? fit(stage(true), false) : null;
   if (withSidebar) return { sidebar: 'open', mode: 'split', ...withSidebar };
   const without = fit(stage(false), true);
   if (without) return { sidebar: 'closed', mode: 'split', ...without };
-  return { sidebar: 'closed', mode: 'overlay', list: null, detail: width };
+  return detailOpen ? { sidebar: 'closed', mode: 'overlay', list: null, detail: width } : none;
 }
 
 /** 列表最窄；bare：侧栏收着——左边还要放红绿灯和「显示侧栏」，再宽出那一截；original：公众号原版时照 list-page-min-w（拖分隔线、分宽度都照它） */

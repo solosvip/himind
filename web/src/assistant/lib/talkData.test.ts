@@ -49,6 +49,23 @@ describe('和助手说过的话', () => {
     expect(store.peeks, '防：答完了还一直问').toBe(peeks);
   });
 
+  test('开始写报告时说一声是哪一份、在哪儿说的，只说一回；窗口一开就在写的不算（防：退到别处又被拽回去）', async () => {
+    const { store, data, push } = desk(), wrote: string[] = [], doing = { kind: 'write' as const, what: '纸船怎么折', report: 4 };
+    data.start();
+    data.onWrite((one, spot) => wrote.push(`${one.doing!.report}@${spot}`));
+    store.lines = [{ ...line(1, 'running'), doing }];
+    await push({ type: 'agent', online: true } as ShellEvent);
+    expect(wrote).toEqual([]);
+    store.lines = [];
+    await data.renew();
+    await data.say('写一份', {}, 'X|');
+    store.lines[0] = { ...line(1, 'running'), doing };
+    await vi.advanceTimersByTimeAsync(600);
+    store.lines[0] = { ...line(1, 'running'), doing: { ...doing, kind: 'check' } };
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(wrote).toEqual(['4@X|']);
+  });
+
   test('推送和看一眼都看到答完了：只说一回（防：打开那条以后又被拽回去一次）', async () => {
     const { store, data, push } = desk(), ended: number[] = [];
     data.start();

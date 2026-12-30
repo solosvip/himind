@@ -1,5 +1,5 @@
 // 假外框里和助手说话那几条路（助手第 05 张，照后台 app/Sources/Agent/Assistant/ 的样子回）：说过的记在内存里，刷新复原。
-// 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；别的只回一句话。
+// 答什么照说的话里有没有这几个字：「是哪条」指着一条、带一句原话；「哪几条」指着两条收藏和知识库里的一样；「写成报告」写一份（fakeReports.ts）；别的只回一句话。
 // 一步步走：在想 → 在找 → 在读 → 写一半 → 答完（pace 的「assistant」管一步）。没给「助手」选模型照后台回 428。
 // 检查经 window.__fakeShell.assistant 摆布：talk 是现在这段，past 是收起来的；outcome 写了就照它收尾（没答成、换一段答话）。
 import {
@@ -8,11 +8,12 @@ import {
 } from '../assistantProtocol';
 import type { WireItem } from '../protocol';
 import { topicNamed } from './fakeKnowledgeNames';
+import { fakeReports, type FakeReportsAround } from './fakeReports';
 import { later } from './pace';
 
 interface WireRef {
   key: string;
-  kind: 'item' | 'topic' | 'entry' | 'prompt';
+  kind: 'item' | 'topic' | 'entry' | 'prompt' | 'report';
   title: string;
   id?: number;
   author?: string;
@@ -27,7 +28,7 @@ interface WireLine {
   answer: string;
   problem?: string;
   quote?: string;
-  doing?: { kind: 'think' | 'search' | 'read' | 'tree'; what?: string };
+  doing?: { kind: 'think' | 'search' | 'read' | 'tree' | 'write' | 'check'; what?: string; report?: number };
   refs: WireRef[];
 }
 
@@ -41,16 +42,15 @@ export interface FakeAssistantControls {
   places: AssistantPlace[];
 }
 
-export interface FakeAssistantAround {
-  items(): readonly WireItem[];
+export interface FakeAssistantAround extends FakeReportsAround {
   /** 给「助手」选了模型没有 */
   ready(): boolean;
-  moved(): void;
 }
 
 const CLIP = 24;
 
-export function fakeAssistant({ items, ready, moved }: FakeAssistantAround) {
+export function fakeAssistant({ ready, ...around }: FakeAssistantAround) {
+  const { items, moved } = around, reports = fakeReports(around);
   let nextLine = 1, nextTalk = 1;
   const controls: FakeAssistantControls = { talk: [], past: [], outcome: null, places: [] };
   const no = (status: number, error: string) => ({ status, body: { error } });
@@ -78,8 +78,36 @@ export function fakeAssistant({ items, ready, moved }: FakeAssistantAround) {
     return { answer: '收藏里没有讲过这个。', refs: [] };
   }
 
+  /** 正在写的那份怎么停：和后台一样，点了马上停，不等写完手上那一块 */
+  let stopWriting: (() => void) | null = null;
+
+  /** 写一份报告：在写 → 一步写出一块 → 核对 → 写好 */
+  function write(line: WireLine) {
+    const { id, title, blocks, check, done, stop, answer } = reports.begin(line.said), doing = { what: title, report: id };
+    stopWriting = stop;
+    const steps: (() => void)[] = [
+      () => { line.doing = { kind: 'write', ...doing }; },
+      ...blocks,
+      () => { check(); line.doing = { kind: 'check', ...doing }; },
+      () => {
+        stopWriting = null;
+        done();
+        Object.assign(line, { state: 'done', doing: undefined, answer, refs: [{ key: `r${id}`, kind: 'report', title, id }] });
+      },
+    ];
+    const step = () =>
+      later('assistant', () => {
+        if (line.state !== 'running') return;
+        steps.shift()!();
+        if (steps.length) step();
+        else moved();
+      });
+    step();
+  }
+
   /** 一步步往下走；停下了、换了一段就不走了 */
   function run(line: WireLine) {
+    if (!controls.outcome && line.said.includes('写成报告')) return write(line);
     const { answer, refs, state = 'done', problem } = { refs: [], ...(controls.outcome ?? reply(line.said)) } as WireLine;
     controls.outcome = null;
     const half = answer.slice(0, Math.floor(answer.length / 2)).replace(/\[\[[^\]]*$/, '');
@@ -102,6 +130,8 @@ export function fakeAssistant({ items, ready, moved }: FakeAssistantAround) {
   const halt = () => {
     const line = running();
     if (line) Object.assign(line, { state: 'stopped', doing: undefined });
+    stopWriting?.();
+    stopWriting = null;
   };
   const close = () => {
     halt();
@@ -146,5 +176,5 @@ export function fakeAssistant({ items, ready, moved }: FakeAssistantAround) {
     return talk();
   }
 
-  return { controls, paths: ASSISTANT_PATHS as readonly string[], answer };
+  return { assistant: { controls, paths: ASSISTANT_PATHS as readonly string[], answer }, reports };
 }

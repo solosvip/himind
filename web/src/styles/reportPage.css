@@ -1,0 +1,28 @@
+/* 这个文件由 工具/生成令牌.py 从 DESIGN.md 的令牌区生成，别手改：改 DESIGN.md，再运行 python3 工具/生成令牌.py */
+
+:root {
+  /* 报告页：助手写的报告（report 模块）：正文、凭哪几条写的那一栏、写过的都列在一起的那一页；2026-12-30 用户点头的样子 */
+  --type-report-lead: 400 17px/29px var(--font-sans); /* 开头先答的那一段 */
+  --type-report-cell: 400 13px/20px var(--font-sans); /* 表格里的字、小卡里的原话 */
+  --type-report-step: 500 13px/24px var(--font-sans); /* 一步步前面的灰数字 */
+  --type-report-n: 500 12px/16px var(--font-sans); /* 右边那一栏每条前面的号 */
+  --type-report-repo: 600 13px/18px var(--font-mono); /* 右边那一栏里 GitHub 项目的名字 */
+  --report-part: 40px; /* 小标题上面空多少 */
+  --report-step: 26px; /* 一步步的字往里缩多少 */
+  --report-label: 72px; /* 表格最左边那一列 */
+  --report-label-long: 112px; /* 那一列里有长名字时 */
+  --report-cell: 116px; /* 表格别的列最窄；列太多放不下就左右滚 */
+  --report-pic-h: 420px; /* 图最高 */
+  --report-play: 26px; /* 视频右下角那颗播放 */
+  --report-dot: 6px; /* 正在写的时候，还没核对的出处 */
+  --report-bone: 14px; /* 还没写出字时那几条灰的多高 */
+  --report-peek-w: 320px; /* 指着小数字出来的小卡 */
+  --report-n-w: 16px; /* 右边那一栏每条前面的号占多宽 */
+  --report-face: 28px; /* 右边那一栏每条的头像 */
+  --report-row: 60px; /* 右边那一栏一条最矮 */
+  --report-thumb-w: 72px; /* 右边那一栏每条的小图 */
+  --report-thumb-h: 44px;
+  --report-thumb-r: 7px;
+  --report-rise: 8px; /* 新写好的一块从下面这么远升上来 */
+  --report-foot: 168px; /* 正文滚到底，最后一行离窗口底边至少这么多：底下的框展开两三行也盖不着 */
+}

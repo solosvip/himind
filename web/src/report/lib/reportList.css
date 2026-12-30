@@ -1,0 +1,15 @@
+/* 写过的报告：一份一行，题目、开头那段答、一行小字。只引用令牌 */
+.rp-list-page { box-sizing: border-box; max-width: var(--col-w); margin: 0 auto; padding: var(--list-top) var(--col-pad) var(--ask-room); list-style: none; }
+.rp-list-page > li + li { box-shadow: var(--sh-line-top); }
+.rp-row {
+  display: grid; gap: var(--sp-4); box-sizing: border-box; width: calc(100% + 2 * var(--sp-12)); margin: 0 calc(-1 * var(--sp-12));
+  padding: var(--sp-16) var(--sp-12); border: 0; border-radius: var(--r-side); background: none; color: var(--c-text); text-align: left;
+  user-select: none; transition: background-color var(--dur-fast);
+}
+.rp-row:hover { background: var(--c-hover); }
+.rp-row > b { font: var(--type-body-strong); overflow-wrap: anywhere; }
+.rp-row > span {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font: var(--type-body-tight); color: var(--c-text-2); overflow-wrap: anywhere;
+}
+.rp-row > small { display: flex; align-items: center; gap: var(--sp-6); margin-top: var(--sp-2); font: var(--type-caption); color: var(--c-text-2); }

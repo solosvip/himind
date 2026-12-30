@@ -87,7 +87,9 @@ import Testing
         model.holding = true
         model.plays(#"{"do":[{"read":"x/9501"}]}"#, "一千五")
         let line = try await desk.begin("多少钱")
-        let thinking = try await desk.until(line.id) { _ in model.opened.first?.said.count == 1 }
+        // 先读一眼、再看模型开没开口，读到的会是开口以前的：等它开了口再读一遍
+        _ = try await desk.until(line.id) { _ in model.opened.first?.said.count == 1 }
+        let thinking = try await desk.line(line.id)
         #expect(thinking.state == .running && thinking.answer.isEmpty && thinking.doing?.kind == .think, "防：把单子写给用户看了：\(thinking)")
         _ = try await desk.post(API.stop)
         #expect(try await desk.line(line.id).state == .stopped && model.opened[0].said.count == 1)
