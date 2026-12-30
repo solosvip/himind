@@ -112,6 +112,21 @@ import Testing
         #expect(asked.contains("\(S.warm.says)。\(Library.promptNote)") && !asked.contains("胶片质感"), "\(asked.suffix(300))")
     }
 
+    @Test("自己拖进来的图片，里面有字：读的是图里的字，写进去的那句出处是这张图") func ownPicture() async throws {
+        let run = try await S.start(on: false)
+        defer { run.agent.stop() }
+        let picture = try await ExtractTests.picture(run.agent, "便签.jpg")
+        for file in try await run.library.extractPictures(picture.id).todo {
+            try await run.library.keepPictureText(file.url, "\(S.warm.says)。", in: LocalFilesTests.folder(run.agent, of: picture.id))
+        }
+        try await S.turn(run, true)
+        run.clock.advance(seconds: 700)
+        await S.settle(run)
+        #expect(run.model.asked == "读" && run.model.asked(.read).first?.contains("便签.jpg\n\n〔图 1〕\n\(S.warm.says)。") == true, "\(run.model.asked)")
+        let claim = try #require(try await S.page(run, "手冲咖啡")?.claims.first)
+        #expect(claim.text == S.warm.says && claim.supports.map(\.item) == [picture.key], "\(claim)")
+    }
+
     @Test("读了没有要记的：不算一回更新，也不再读第二遍；内容没变、只动了分类和标记的也不再读") func nothingToSay() async throws {
         let run = try await S.start(), before = try await S.recent(run).count
         defer { run.agent.stop() }

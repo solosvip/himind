@@ -309,4 +309,27 @@ import Testing
         #expect(eye.read == 1)
         #expect(try await run.library.extractSource(item).body.contains("图上写着：磨细一点"))
     }
+
+    @Test("自己拖进来的图片也认里面的字，一样只认一回；没有字的写明「图里没有字」，不去问") func ownPictures() async throws {
+        let run = try await Self.start(items: [])
+        defer { run.agent.stop() }
+        let note = try await Self.picture(run.agent, "便签.jpg"), plain = try await Self.picture(run.agent, "色块.jpg", width: 80), eye = Eye()
+        let pictures = ExtractPictures(library: run.library, reader: eye)
+        for _ in 0..<2 { #expect(try await pictures.read(note.id, going: { true }) == 0) }
+        #expect(eye.read == 1)
+        #expect(try await run.library.extractSource(note.id).body == "便签.jpg\n\n〔图 1〕\n图上写着：磨细一点")
+        let plainID = try await Self.begin(run, [plain.key], 2)
+        try await Self.until("色块做完") { try await Self.job(run, plain.key).state == .done }
+        let done = try await Self.job(run, plain.key)
+        #expect(plainID.count == 1 && done.nothing?.map(\.why) == ["图里没有字", "图里没有字"] && run.model.asked.isEmpty, "\(done)")
+        _ = try await Self.begin(run, [note.key])
+        try await Self.until("便签做完") { try await Self.job(run, note.key).state == .done }
+        #expect(run.model.asked.count == 1 && run.model.asked.first?.contains("〔图 1〕\n图上写着：磨细一点") == true, "\(run.model.asked)")
+    }
+
+    /// 拖进来一张图：收藏号、「来源/编号」。几张要写不一样的宽，一模一样的认成同一条
+    static func picture(_ agent: TestAgent, _ name: String, width: Int = 64) async throws -> (id: Int64, key: String) {
+        let id = try await LocalFilesTests.added(agent, name, try #require(FakeImageServer.image(width, 48, .jpeg))).id
+        return (id, try #require(try await agent.agent.library.extractName(id)?.key))
+    }
 }

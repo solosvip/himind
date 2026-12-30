@@ -30,7 +30,7 @@ struct KnowledgeText {
     private(set) var title = ""
     private(set) var body = ""
     private(set) var media: [Medium] = []
-    /// 正文里摆着的图（认图里的字认它们；视频封面不算）
+    /// 正文里摆着的图，或者这一条自己就是一张图（认图里的字认它们；视频封面不算）
     private(set) var pictures: [Picture] = []
 
     /// 原话在这里面找：标题也算原文
@@ -38,8 +38,8 @@ struct KnowledgeText {
     /// 原文的指纹：重新抓取改了字、转出了视频文字、认出了图里的字都会变；浏览数、译文变了不变
     var version: String { String(KnowledgeTable.digest(quotable).prefix(12)) }
 
-    /// contents 要拿没有译文、没有视频文字的算；videos 照 内容.md 里的先后；seen 是图里认出来的字
-    init(_ contents: Contents, videos: [String], transcripts: Transcripts, seen: [String: String]) {
+    /// contents 要拿没有译文、没有视频文字的算；videos 照 内容.md 里的先后；seen 是图里认出来的字；own 是自己拖进来的那张图，正文里没有写着它
+    init(_ contents: Contents, videos: [String], transcripts: Transcripts, seen: [String: String], own: Picture? = nil) {
         let addresses = Dictionary(contents.files.map { ($0.kind.folder + "/" + $0.name, $0.url) }, uniquingKeysWith: { a, _ in a })
         var lines: [String] = [], code = false, cover: String?, images = 0, films = 0
         for raw in FrontMatter.split(contents.text).body.components(separatedBy: "\n") {
@@ -86,6 +86,10 @@ struct KnowledgeText {
         for index in films..<max(films, videos.count) {
             let said = Self.said(videos[index], transcripts)
             if !said.isEmpty { lines += ["", "〔视频 \(index + 1)〕"] + said }
+        }
+        if let own {
+            pictures.append(own)
+            if let words = seen[own.url], !words.isEmpty { lines += ["", "〔图 1〕", words] }
         }
         body = Self.tidy(lines)
     }

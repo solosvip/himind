@@ -151,9 +151,24 @@ extension Library {
         // YouTube、电脑上的文件，视频不算要下载的文件，照适配器列的认（同 Library+Transcribe 的 videoFiles）
         let videos = source.playsOnline || source.local ? source.adapter.speechVideos(in: kept.raw).map(\.url)
             : contents.files.filter { $0.kind == .video && !$0.live }.map(\.url)
-        let text = KnowledgeText(contents, videos: videos, transcripts: .read(in: folder), seen: KnowledgeText.seen(in: folder))
+        let own = Self.ownPicture(kept)
+        let text = KnowledgeText(contents, videos: videos, transcripts: .read(in: folder), seen: KnowledgeText.seen(in: folder), own: own)
         let views = contents.preview?.stats?.views.map(Int.init), saves = source.adapter.saves(in: kept.raw)
         return KnowledgeMaterial(item: id, source: source.id, head: KnowledgeHead(contents, title: text.title, saves: saves), text: text,
                                  stats: views == nil && saves == nil ? nil : .init(views: views, saves: saves))
+    }
+
+    /// 自己拖进来的一张图；别的是 nil
+    private static func ownPicture(_ kept: Original) -> KnowledgeText.Picture? {
+        guard kept.source == .image, let record = try? LocalFileRecord(kept.raw) else { return nil }
+        return .init(path: record.file, url: record.address)
+    }
+
+    /// 自己拖进来的图片，里面没有字、读不开：拿去问 AI 也只有一个文件名。回为什么没有可拆的；别的是 nil
+    func wordless(_ id: Int64) throws -> String? {
+        let kept = try original(id)
+        guard let own = Self.ownPicture(kept) else { return nil }
+        guard let words = KnowledgeText.seen(in: kept.folder)[own.url] else { return "图片无法读取" }
+        return words.contains { $0.isLetter || $0.isNumber } ? nil : "图里没有字"
     }
 }
