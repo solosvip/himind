@@ -105,7 +105,8 @@ struct AgentService: Sendable {
     /// liveTrial 是会动的网页怎么试放（不写就在看不见的窗口里真放，LiveTrial；检查换成假的，不开窗口）
     /// chatgptSecrets 是 ChatGPT 登录的那一组钥匙串（检查换成记在内存里的），chatgpt 是 OpenAI 的几个地址（检查换成本机的假 OpenAI）
     /// sharingPort 是共享给本机其他程序的那个服务听哪个端口（正式的 17862，检查写 0 由系统挑；docs/adr/0018），programSecrets 是各个程序钥匙的那一组钥匙串（检查换成记在内存里的）
-    /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的、shotPace 是去仓库里找封面的（同上）
+    /// settleWeb 是查证时打开网页核原话用的（检查换到本机的假网站），settleOnline 是查证、写正文上不上网（上网那条路的检查里开着），
+    /// settlePace 是归进知识树那件活隔多久再来（检查调短），introPace 是写项目介绍的（同上），coverPace 是重做封面的、shotPace 是去仓库里找封面的（同上）
     /// biliPlays 是记哔哩哔哩播放地址的（检查换成也认本机假服务器的），biliAPI 是问哔哩哔哩一条视频还在不在的接口（检查换到本机）；
     /// biliPages、biliPace 是手机发来的哔哩哔哩链接去哪问、歇多久，insPages、insPace 是 Instagram 的
     /// promptPace 是整理提示词那件活隔多久再来；promptEyes 是配图用的看图模型，不写就是语义搜索那个
@@ -137,8 +138,8 @@ struct AgentService: Sendable {
                       chatgptSecrets: any AISecrets = KeychainSecrets.chatgpt, chatgpt endpoints: ChatGPTEndpoints = .live,
                       sharingPort: UInt16 = 0, programSecrets: any AISecrets = KeychainSecrets.programs,
                       bundledPlugin: String? = PluginHome.bundledVersion(), youtubeReleases: YouTubeToolReleases? = nil,
-                      liveTrial: LivePages.Trial? = nil, coverShot: CoverShot.Take? = nil,
-                      videoConverter: VideoConverter = .live, settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(),
+                      liveTrial: LivePages.Trial? = nil, coverShot: CoverShot.Take? = nil, videoConverter: VideoConverter = .live,
+                      settleWeb: WebQuotes? = nil, settleOnline: Bool = Settler.online, settlePace: Settler.Pace = .init(),
                       introPace: IntroWriter.Pace = .init(), coverPace: CoverPainter.Pace = .init(), shotPace: ShotFinder.Pace = .init(),
                       biliPlays: BiliPlays? = nil, biliAPI: URL = BiliVideoFile.live,
                       biliPages: PublicPages.Endpoints = .live, biliPace: CollectQueue.Pace = BiliCollector.pace,
@@ -217,7 +218,7 @@ struct AgentService: Sendable {
         // 拆出来的归进知识树、写成正文；查证时顺带看看用户别的收藏里有没有说同一件事的
         let search = SemanticSearch(library: library, setup: semantic, hold: eventsHold)
         let settler = Settler(library: library, models: ai, web: settleWeb ?? WebQuotes(network: network),
-                              near: { (try? await search.near($0, limit: 12)) ?? [] }, pace: settlePace)
+                              near: { (try? await search.near($0, limit: 12)) ?? [] }, online: settleOnline, pace: settlePace)
         // AI 给 GitHub 项目写中文介绍（GitHub这条线第 08 张）；换了模型、标签表以后全部重新整理（第 16 张）
         let introWriter = IntroWriter(library: library, models: ai, pace: introPace), reworker = Reworker(library: library, models: ai, pace: introPace)
         let promptMatcher = PromptMatcher(library: library, eyes: promptEyes ?? SemanticEyes(setup: semantic))

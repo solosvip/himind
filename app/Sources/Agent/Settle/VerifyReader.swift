@@ -49,22 +49,29 @@ struct VerifyReader {
     }
 
     private mutating func read(_ code: String, _ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim, _ pages: [(page: VerifyAnswer.Page, found: Found)]) {
-        let kept = pages.filter { $0.found == .there }.map(\.page), places = question.places(code)
-        // 有一处核到了就够，没核到的那处不要；一处都没有的才退回去
-        var gone = line.garbled.map { "「查过」写的是「\($0)」，要照「出处｜叫什么｜网址｜「照抄的一句原话」｜它说的是什么」写" }
-            + pages.map { Self.lost($0.page, $0.found) }
-        if !kept.isEmpty { gone = [] }
+        if !question.online, let mark = line.mark, isAlone(mark, line, claim) {
+            verdicts[code] = alone(mark, line, claim)
+            return
+        }
+        // 不上网时，撑着它的那几处自己的网址不算「查过」：来源里已经列着了
+        let kept = pages.filter { $0.found == .there && (question.online || !Self.isHeld($0.page, by: claim)) }.map(\.page), places = question.places(code)
+        // 有一处核到了就够，没核到的那处不要；一处都没有的才退回去。不上网的，剩下的凭据够就不为它退
+        let form = question.online ? "出处｜叫什么｜网址｜「照抄的一句原话」｜它说的是什么" : "第三方｜D1｜「照抄的一句原话」"
+        let loose = kept.isEmpty ? line.garbled.map { "「查过」写的是「\($0)」，要照「\(form)」写" }
+            + pages.map { Self.lost($0.page, $0.found, online: question.online) } : []
+        var gone = question.online ? loose : []
         gone += line.blurred.map { "「原来那句」写的是「\($0)」，要照「C1 有遗漏｜差在哪」写" }
         for one in Set(line.remarks.flatMap(\.places)).subtracting(places.map(\.code)).sorted() { gone.append("「原来那句」写的 \(one) 不在这一句下面") }
         if !gone.isEmpty { lost[code] = gone }
         guard let mark = line.mark else {
-            must[code] = [line.said.isEmpty ? "没写「记号」" : "「记号」写的是「\(line.said)」，不是那六种里的一种"]
+            must[code] = [line.said.isEmpty ? "没写「记号」" : "「记号」写的是「\(line.said)」，不是那\(question.online ? "六" : "五")种里的一种"]
             return
         }
-        let wrong = [line.why.isEmpty ? "没写「为什么」" : nil, evidence(mark, line, claim, kept)].compactMap { $0 }
+        let short = question.online ? evidence(mark, line, claim, kept) : lacking(mark, line, claim, kept)
+        let wrong = [line.why.isEmpty ? "没写「为什么」" : nil, short].compactMap { $0 }
         if !wrong.isEmpty { must[code] = wrong }
 
-        var nicer: [String] = []
+        var nicer = question.online ? [] : loose
         if line.why.count > Self.longest { nicer.append("「为什么」\(line.why.count) 个字，太长：一句话说清，四十来个字") }
         if ([line.why, line.text ?? ""] + line.remarks.map(\.note)).contains(where: { $0.contains { "他她".contains($0) } }) {
             nicer.append("写了「他」「她」：换成名字，或者「作者」")
@@ -79,13 +86,70 @@ struct VerifyReader {
             unchecked.insert(code)
             return
         }
-        let text = line.text.map(shown)
-        verdicts[code] = .init(mark: mark, why: shown(line.why),
-                               text: text.flatMap { SettleText.letters($0) == SettleText.letters(claim.text) ? nil : $0 },
+        verdicts[code] = .init(mark: mark, why: shown(line.why), text: rewritten(line, claim),
                                checked: kept.map { page in
                                    .init(url: page.url, says: page.says.isEmpty ? page.quote : page.says, quote: page.quote, on: today, role: page.role,
                                          name: page.name.isEmpty ? nil : page.name)
-                               }, remarks: remarks(mark, line, places))
+                               }, earlier: earlier(claim, kept), remarks: remarks(mark, line, places))
+    }
+
+    // MARK: - 不上网时
+
+    /// 只算一处来源的：它自己这么标，写成「没查」也是这一种；标了别的、材料里没有反着说的、它又说不出是哪一处的，是凭记忆说的，不为它再问一回
+    private func isAlone(_ mark: VerifyAnswer.Mark, _ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim) -> Bool {
+        if mark == .single || mark == .unchecked { return true }
+        return line.pages.isEmpty && line.garbled.isEmpty && claim.against.isEmpty && !isBacked(mark, claim, [])
+    }
+
+    /// 新来的依据由程序写：是谁那一处。树上的老句子不动：早就证实了的，不因为这一回没比出来就降下去；
+    /// 本来就是单一来源的，它说得出两处为什么只算一个来源才换依据
+    private func alone(_ mark: VerifyAnswer.Mark, _ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim) -> SettlePlan.Verdict? {
+        let text = mark == .single ? rewritten(line, claim) : nil
+        switch claim.key {
+        case .fresh: return .init(mark: .single, why: KnowledgeWording.alone(claim.supports.first?.name), text: text)
+        case .old:
+            guard mark == .single, claim.mark == .single, claim.supports.count > 1, !line.why.isEmpty else { return nil }
+            return .init(mark: .single, why: shown(line.why), text: text, earlier: earlier(claim, []))
+        }
+    }
+
+    /// 记号在材料里有没有凭据。两个不相干的人都这么说才算已证实，光有它自己那一处的（哪怕收藏的就是官网）不算；
+    /// 早就证实了的老句子有人说得相反，它掂量过还算数的，照旧。
+    /// 有利害关系的人，是在夸自己卖的，还是说一件和它不相干的事，程序看不出，听 AI 的；只要这么说的里头有一个不沾利害关系
+    private func isBacked(_ mark: VerifyAnswer.Mark, _ claim: VerifyQuestion.Claim, _ kept: [VerifyAnswer.Page]) -> Bool {
+        switch mark {
+        case .confirmed:
+            let others = question.elsewhere.filter { other in kept.contains { SettleSource.same(other.url, $0.url) } }
+            guard claim.mark != .confirmed else { return true }
+            return Set(claim.supports.map(\.voice) + others.map(\.voice)).count > 1 && (claim.supports.contains(where: \.fair) || !others.isEmpty)
+        case .wrong: return !kept.isEmpty
+        case .disputed: return !kept.isEmpty || !(claim.against.isEmpty || claim.supports.isEmpty)
+        case .single, .unchecked: return false
+        case .opinion: return true
+        }
+    }
+
+    /// 记号要的凭据它没写对，说清差哪一处
+    private func lacking(_ mark: VerifyAnswer.Mark, _ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim, _ kept: [VerifyAnswer.Page]) -> String? {
+        guard isBacked(mark, claim, kept) else {
+            let one = mark == .confirmed ? "另一个不相干的人说的" : "说得不一样的"
+            return "标了\(mark.rawValue)，「查过」里没有\(one)那一处：写上它的号和照抄的原话；没有就记「单一来源」"
+        }
+        return mark == .wrong && line.text == nil ? Self.unfixed : nil
+    }
+
+    private static func isHeld(_ page: VerifyAnswer.Page, by claim: VerifyQuestion.Claim) -> Bool {
+        claim.supports.contains { SettleSource.same($0.url, page.url) }
+    }
+
+    /// 「改成」的那句；和原来一样的不算改
+    private func rewritten(_ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim) -> String? {
+        line.text.map(shown).flatMap { SettleText.letters($0) == SettleText.letters(claim.text) ? nil : $0 }
+    }
+
+    /// 老句子以前打开网页核过的几处，不上网再比一回也留着
+    private func earlier(_ claim: VerifyQuestion.Claim, _ kept: [VerifyAnswer.Page]) -> [Knowledge.Check] {
+        question.online ? [] : claim.checked.filter { old in !kept.contains { SettleSource.same($0.url, old.url) && $0.quote == old.quote } }
     }
 
     /// 号换成那一句、那条收藏，末尾的标点收拾好
@@ -100,11 +164,15 @@ struct VerifyReader {
             }
             // 标了有误、又没说原来那句怎么样：只有一处这么说的，错的就是它
             if mark == .wrong, line.remarks.isEmpty, sides == [place] { return .init(said: place.source.said, fault: .wrong, note: shown(line.why)) }
-            return place.source.fault == nil ? nil : .init(said: place.source.said)
+            // 不上网的看不出它对上了，上回记着的不动
+            return place.source.fault == nil || !question.online ? nil : .init(said: place.source.said)
         }
     }
 
-    private static func lost(_ page: VerifyAnswer.Page, _ found: Found) -> String { trouble(page, found) + "；没有就别写这一页，记号照剩下的凭据给" }
+    private static func lost(_ page: VerifyAnswer.Page, _ found: Found, online: Bool) -> String {
+        guard online else { return "材料里\(page.name.isEmpty ? page.url : page.name)那一处没有「\(page.quote)」这句话：原话一字不差地抄；没有就别写" }
+        return trouble(page, found) + "；没有就别写这一页，记号照剩下的凭据给"
+    }
 
     /// 一处「查过」差在哪。「写成一页」里添的那几句也照它说
     static func trouble(_ page: VerifyAnswer.Page, _ found: Found) -> String {
@@ -113,7 +181,9 @@ struct VerifyReader {
             : "\(page.url) 打不开，没核到「\(page.quote)」：换一页打得开的"
     }
 
-    /// 记号和凭据配不上的，说清差什么
+    private static let unfixed = "标了有误，要写「改成」：对的是怎么回事"
+
+    /// 上网的那一问，记号和凭据配不上的，说清差什么
     private func evidence(_ mark: VerifyAnswer.Mark, _ line: VerifyAnswer.Line, _ claim: VerifyQuestion.Claim, _ pages: [VerifyAnswer.Page]) -> String? {
         switch mark {
         case .confirmed:
@@ -122,7 +192,7 @@ struct VerifyReader {
                 : "标了已证实，可查过的只有这么说的人自己发的那条：找别处的出处、别人试过的写进「查过」，没有就记「单一来源」"
         case .wrong:
             if pages.isEmpty { return "标了有误，要有一个写得不一样的原始出处，写进「查过」" }
-            return line.text == nil ? "标了有误，要写「改成」：对的是怎么回事" : nil
+            return line.text == nil ? Self.unfixed : nil
         case .disputed:
             guard pages.isEmpty, claim.against.isEmpty || claim.supports.isEmpty else { return nil }
             return "标了有争议，另一边是谁说的没写：写进「查过」，没有就不是有争议"

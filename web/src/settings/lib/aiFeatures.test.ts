@@ -7,7 +7,7 @@ describe('功能分配里列哪几样', () => {
     expect(FEATURES.map((feature) => feature.key)).toEqual([...AI_FEATURES]);
   });
 
-  it('选的这个有做不到的，那一行说清楚：沉淀只有 Claude Code 能上网查证，归类用决策模型才最准', () => {
+  it('选的这个有做不到的，那一行说清楚：归类用决策模型才最准；沉淀选哪个都一样，写的是真做的几步（防：已经不上网了，还写着会上网查证）', () => {
     const model = { name: '编的模型', url: 'https://openrouter.ai/api/v1', model: '', hasKey: true };
     const ai: AIModels = {
       models: [{ ...model, id: 'm1' }, { ...model, id: 'm2', format: 'google' }],
@@ -15,8 +15,7 @@ describe('功能分配里列哪几样', () => {
     };
     const desc = (key: string, id: string, more: AIModels['uses'] = {}) =>
       chosenDesc(FEATURES.find((one) => one.key === key)!, { ...ai, uses: { ...more, [key]: id } });
-    expect(desc('knowledgeSettle', 'claude')).toBe('将提取的内容归入知识树，并上网查证');
-    expect(desc('knowledgeSettle', 'm1')).toBe('将提取的内容归入知识树，仅 Claude Code 能上网查证');
+    for (const id of ['claude', 'm1']) expect(desc('knowledgeSettle', id)).toBe('将提取的内容归入知识树，核对后写成正文');
     expect(desc('knowledgeSplit', 'm1')).toBe('按拆解方向，从收藏中提取内容');
     expect(desc('quickDecide', 'm1')).toContain('准确度不如专门的决策模型');
     expect(desc('quickDecide', 'm2')).toBe('新收藏自动归类，有把握的才放进分类');

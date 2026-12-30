@@ -89,7 +89,8 @@ ev "document.querySelector('.kt-name').click(); true" >/dev/null
 expect "点树上那一处：进「手冲发酸怎么调」，正文写好了，字里没有记号（防：点了头还要干等两分钟；真的号认不出来，原样印在正文里）" \
   "document.querySelector('.tp-art h1')?.textContent === '手冲发酸怎么调' && $wrote('水温先提到 93') && !document.querySelector('.tp-art').textContent.includes('[^')"
 tap ".tp-say[data-claim]" 水温先提到
-expect "点这句：旁边列出它的依据，标题点得进" "!!document.querySelector('.tp-proof .tp-entry button')"
+expect "点这句：旁边列出它的依据，标题点得进；为什么只写是谁那一处（防：已经不上网了，每句后面还跟着「未上网查证」）" \
+  "!!document.querySelector('.tp-proof .tp-entry button') && /^仅.+一处来源$/.test([...document.querySelectorAll('.tp-proof .tp-why')].at(-1)?.textContent ?? '')"
 ev "document.querySelector('.tp-proof .tp-entry button').click(); true" >/dev/null
 expect "点依据的标题：看那条收藏的原文，点中的就是这一句（防：没有自己一页的，点了去到空处）" \
   "[...document.querySelectorAll('.or-sheet .or-bit[data-on]')].map((one) => one.textContent).join('') === '水温先提到 93 度'"

@@ -23,13 +23,20 @@ import Testing
         #expect(SettleReview(said).verdict() == .init(text: text, why: why))
     }
 
-    @Test("一句都没归进树上的、要查的一句都没查成的：没有总评，AI 写了也不算数；查成了一句、只有看法的，用 AI 写的") func blind() {
+    @Test("一句都没归进树上的、要查的一句都没查成的、不上网时一句都没和别处对上的：没有总评，AI 写了也不算数；有一句成了的、只有看法的，用 AI 写的")
+    func blind() {
         let written = VerifyAnswer.Review(text: "大体可信", why: "几句都照着做过")
         for said in [[], [Said(text: "一"), Said(text: "二"), Said(text: "三", mark: .opinion)]] {
             #expect(SettleReview(said).verdict() == nil && SettleReview(said).verdict(written) == nil, "\(said.count) 句")
         }
         #expect(SettleReview([Said(text: "一"), Said(text: "二", mark: .single)]).verdict(written) == written)
         #expect(SettleReview([Said(text: "二", mark: .opinion)]).verdict(written) == written, "只有看法的，没有要查的")
+
+        // 不上网时，单一来源就是没和别处对上过
+        let alone = [Said(text: "一", mark: .single), Said(text: "二", mark: .single), Said(text: "三", mark: .opinion)]
+        #expect(SettleReview(alone, online: false).verdict() == nil && SettleReview(alone, online: false).verdict(written) == nil)
+        #expect(SettleReview(alone + [Said(text: "四", mark: .confirmed)], online: false).verdict(written) == written)
+        #expect(SettleReview([Said(text: "一", mark: .disputed)], online: false).verdict()?.text == "1 处有争议")
     }
 
     @Test("给最后一问看的：一句一行，写着记号、差在哪、和树上哪句相反；从待归类里带上来的别人那句、正要问的不写") func lines() {
@@ -41,7 +48,7 @@ import Testing
         plan.fresh[1].said.kind = .opinion
         plan.holds = [.init(claim: ground.claims[0], said: said[2], relation: .against)]
         let fresh = [0: SettlePlan.Verdict(mark: .confirmed, why: "两个人都试过", remarks: [.init(said: "c1", fault: .missing, note: "没说用热水")])]
-        let review = SettleReview(plan, of: "eNew", fresh: fresh, old: [:], asking: [.fresh(2)])
+        let review = SettleReview(plan, of: "eNew", online: true, fresh: fresh, old: [:], asking: [.fresh(2)])
         #expect(review.lines == ["先冲湿滤纸［已证实］有遗漏：没说用热水", "这只壶最好看［观点］", "水温 88 度最好［和树上一句说得相反，那一句单一来源］"], "\(review.lines)")
     }
 
@@ -54,7 +61,7 @@ import Testing
             guard kind == .verify, let said = review(nth) else { return .usual }
             return .says(said)
         }
-        let run = try await SettlerTests.start(model)
+        let run = try await SettlerTests.start(model, online: true)
         defer { run.stop() }
         try await SettlerTests.keep(run, "101", says)
         return (try await SettlerTests.topic(run).verdicts?.first, model.asked(.verify))

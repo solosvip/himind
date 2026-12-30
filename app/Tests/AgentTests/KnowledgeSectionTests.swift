@@ -47,7 +47,7 @@ import Testing
         let (library, spot, points, _) = try await Self.tree()
         #expect(try await library.pageToWrite(spot.topic) == nil)
         try await Write.change(library, .init(op: .edit, id: spot.warm, field: "text", text: "水温提高两三度"))
-        let page = try #require(try await library.pageToWrite(spot.topic)), question = WriteQuestion(page, today: SettleWriteTests.today)
+        let page = try #require(try await library.pageToWrite(spot.topic)), question = WriteQuestion(page, online: true, today: SettleWriteTests.today)
         #expect(try await Write.now(library, spot).waits == [points, spot.craft])
         #expect(question.wanted == ["F2"] && question.open == ["F1", "F2"] && page.points?.state == .must && page.clashes?.state == .may)
         #expect(page.facets[0].claims.first?.sources.isEmpty == false, "能改的一节，是谁说的也给它看")
@@ -90,7 +90,7 @@ import Testing
         try await Self.grow(library, spot)
         let page = try #require(try await library.pageToWrite(spot.topic))
         #expect(page.points == nil && page.clashes == nil && page.own == [mine] && page.facets.map(\.name) == ["味道", "手法"] && page.isPrivate)
-        #expect(WriteQuestion(page, today: SettleWriteTests.today).asked("F1") == ["S2"], "用户那一段里引着的不用再讲")
+        #expect(WriteQuestion(page, online: true, today: SettleWriteTests.today).asked("F1") == ["S2"], "用户那一段里引着的不用再讲")
         let refused = try await Write.settle(library, [.init(op: .facet, topic: spot.topic, name: "要点", ref: "$1", first: true)]).refused
         #expect(refused.first?.why == "「要点」用户已经删除")
     }

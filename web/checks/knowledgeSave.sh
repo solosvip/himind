@@ -75,7 +75,7 @@ check "标题、要存的那条、勾选框、底下那句左边对齐；几个�
   names.every((v) => Math.abs(v - names[0]) < 0.5); })()"
 check "「长到知识树」后面写着勾上会怎样，写得全；别的几个名字说得清，不写（防：没有「知识点」了，看不出这一样是做什么的）" "(() => {
   const notes = $S.\$\$('.sheet .save-row').map((row) => row.querySelector('.save-note'));
-  return notes[0]?.textContent === '拆成一句句说法，查证后写进知识树' && notes[0].scrollWidth <= notes[0].clientWidth && notes.slice(1).every((one) => !one);
+  return notes[0]?.textContent === '拆成一句句说法，核对后写进知识树' && notes[0].scrollWidth <= notes[0].clientWidth && notes.slice(1).every((one) => !one);
 })()"
 snap save-sheet-1440
 ab eval "$K.esc()" >/dev/null

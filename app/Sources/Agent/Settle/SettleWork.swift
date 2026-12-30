@@ -20,6 +20,8 @@ struct SettleWork: Sendable {
     let library: Library
     let ask: SettleAsk
     let web: WebQuotes
+    /// 上不上网（Settler.online）
+    let online: Bool
     /// 用户别的收藏里像是在说这句话的几段
     let near: @Sendable (String) async -> [SemanticSearch.Near]
 
@@ -49,7 +51,7 @@ struct SettleWork: Sendable {
     /// 新放上树的几句标什么、树上的老句子要不要改，和这条收藏的总评
     private func verified(_ plan: SettlePlan, _ entry: Knowledge.Pending, _ ground: SettleGround) async throws
         -> (fresh: [Int: SettlePlan.Verdict], old: [String: SettlePlan.Verdict], review: VerifyAnswer.Review?) {
-        var claims = try await library.claimsToVerify(plan, from: entry, on: ground)
+        var claims = try await library.claimsToVerify(plan, from: entry, on: ground, online: online)
         for index in claims.indices {
             let found = await near(claims[index].text)
             guard !found.isEmpty else { continue }
@@ -57,10 +59,10 @@ struct SettleWork: Sendable {
         }
         let verifier = Verifier(ask: ask, web: web, today: today)
         var fresh: [Int: SettlePlan.Verdict] = [:], old: [String: SettlePlan.Verdict] = [:], review: VerifyAnswer.Review?
-        let questions = VerifyQuestion.split(claims, today: today)
+        let questions = VerifyQuestion.split(claims, online: online, today: today)
         for (index, var question) in questions.enumerated() {
             if index == questions.count - 1 {
-                let settled = SettleReview(plan, of: entry.entry, fresh: fresh, old: old, asking: Set(question.claims.map(\.key)))
+                let settled = SettleReview(plan, of: entry.entry, online: online, fresh: fresh, old: old, asking: Set(question.claims.map(\.key)))
                 question.review = .init(head: entry.head, settled: settled.lines)
             }
             let result = try await answer(question, verifier, entry.entry)
@@ -72,7 +74,7 @@ struct SettleWork: Sendable {
             }
             review = result.review
         }
-        return (fresh, old, SettleReview(plan, of: entry.entry, fresh: fresh, old: old).verdict(review))
+        return (fresh, old, SettleReview(plan, of: entry.entry, online: online, fresh: fresh, old: old).verdict(review))
     }
 
     /// 查证一问。这一问不肯答、答不了的，不耽误归类：照没查的放
@@ -87,7 +89,7 @@ struct SettleWork: Sendable {
 
     func write(_ topic: String) async throws {
         guard let page = try await page(topic) else { throw Later() }
-        let question = WriteQuestion(page, today: today)
+        let question = WriteQuestion(page, online: online, today: today)
         let written = try await Writer(ask: ask, web: web, today: today).write(question)
         if !written.troubles.isEmpty { AgentLog.write("沉淀：\(topic) 没写成的几面：\(written.troubles.joined(separator: "；"))") }
         guard !written.isBlank else { throw Missed(why: "正文未通过核对", unsure: true) }

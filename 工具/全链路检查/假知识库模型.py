@@ -55,8 +55,8 @@ def place(material):
 
 
 def verify(material):
-    """接口模型上不了网，每一句都是「没查」"""
-    return "\n".join(f"{line.split(' ')[0]}\n记号：没查\n为什么：没有上网的工具" for line in material if re.match(r"S\d+ ", line))
+    """只拿收藏里的几处互相比：两条各讲各的，每一句都只有一处"""
+    return "\n".join(f"{line.split(' ')[0]}\n记号：单一来源" for line in material if re.match(r"S\d+ ", line))
 
 
 def write(material):

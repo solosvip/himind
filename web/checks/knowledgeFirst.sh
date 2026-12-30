@@ -59,8 +59,8 @@ ab set viewport 1440 900 >/dev/null
 open_first
 expect "什么都没弄：先选模型（防：不知道从哪开始）" \
   "$grown && $says === '选择拆解和沉淀使用的模型' && $steps === '›选择模型｜拆解收藏在收藏下方点「存到知识库」｜确认主干AI 提出，由你确认'"
-check "没选以前就说清楚会发什么、哪个能上网查证（防：选完了才发现写出来的都没查证）" "document.querySelector('.kt-sends').textContent.includes('发送给所选模型') &&
-  document.querySelector('.kt-sends').textContent.includes('仅 Claude Code 能上网查证')"
+check "没选以前就说清楚会发什么（防：选完了才发现，别的收藏里的话也会发出去）" "document.querySelector('.kt-sends').textContent.includes('发送给所选模型') &&
+  document.querySelector('.kt-sends').textContent.includes('和其他收藏中相近的段落')"
 ab screenshot "$shots/知识库-还没有主题.png" >/dev/null 2>&1
 ab eval "$press_next" >/dev/null
 expect "点「前往设置」：到「AI 功能」，知识库的两样都在（防：到了设置还要自己找）" "$S.title() === 'AI 功能' &&
@@ -69,7 +69,7 @@ ab eval "$chosen; $S.navKey('back')" >/dev/null
 expect "选好回来：第一步打了勾，写着选了谁；框里换成下一件（防：选好了还叫人去选）" "$says === '在任意一条收藏下方点「存到知识库」' &&
   $steps === '✓选择模型OpenRouter、Claude Code｜›拆解收藏｜确认主干AI 提出，由你确认'"
 check "发给谁写的是真选的那两个" "[...document.querySelectorAll('.kt-sends p')].map((p) => p.textContent).join('｜') ===
-  '拆解时将标题、正文、文字稿、图片中的文字发送给 OpenRouter｜沉淀时将拆出的内容发送给 Claude Code，并上网查证'"
+  '拆解时将标题、正文、文字稿、图片中的文字发送给 OpenRouter｜沉淀时将拆出的内容和其他收藏中相近的段落发送给 Claude Code'"
 ab eval "$press_next" >/dev/null
 expect "点「前往收藏」：到收藏的列表" "document.querySelectorAll('.list-pane .item-row').length > 0 && !document.querySelector('.kt-first')"
 # 真存一条：停在「正在拆」那一步回来看

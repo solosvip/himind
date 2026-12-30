@@ -7,7 +7,7 @@ type Named = Pick<Direction, 'name' | 'label'>;
 export const SAYING = '说法';
 
 /** 勾上它会怎样 */
-export const GROWS = '拆成一句句说法，查证后写进知识树';
+export const GROWS = '拆成一句句说法，核对后写进知识树';
 
 /** 一句都没长上去的那一份，写在本来写方向的地方 */
 export const OFF_TREE = '未归入知识树';

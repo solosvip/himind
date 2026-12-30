@@ -49,7 +49,7 @@ import Testing
 
     @Test("一次都没拆过没有这一组。拆一条、长到树上：几个主题、条目都数得对，问了几回、多少字、多少钱和那一件记的一样；重拆、彻底删掉收藏，花了的不变少")
     func wholeWay() async throws {
-        let run = try await SettlerTests.start(SettleModel(SettlerTests.rules, online: true, cost: 1200))
+        let run = try await SettlerTests.start(SettleModel(SettlerTests.rules, online: true, cost: 1200), online: true)
         defer { run.stop() }
         #expect(try await Self.knowledge(run) == nil, "只加了一根主干，还没拆过")
         let job = try await SettlerTests.keep(run, "101", [SettlerTests.warm, SettlerTests.finer])

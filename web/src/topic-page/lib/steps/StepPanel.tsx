@@ -24,11 +24,16 @@ interface StepPanelProps {
   onGo(claim: string): void;
 }
 
-/** 一共查了几处，分两种写；以前查的没记是哪种 */
-function lookedAt({ all }: Sites): string {
+/** 一共查了几处，分两种写；以前查的没记是哪种。「原始出处 2 处」不从中间折行 */
+function lookedAt({ all }: Sites) {
   const many = (role: Site['role']) => all.filter((one) => one.role === role).length;
   const kinds = ([['origin', '原始出处'], ['third', '第三方'], [null, '其他来源']] as const).filter(([role]) => many(role) > 0);
-  return kinds.map(([role, name]) => `${name} ${many(role)} 处`).join('、');
+  return kinds.map(([role, name], i) => (
+    <Fragment key={name}>
+      {i > 0 && '、'}
+      <span className="tp-amount">{`${name} ${many(role)} 处`}</span>
+    </Fragment>
+  ));
 }
 
 function ItemHead({ item, nth, now, onOpen }: { item: SourceItem; nth: number; now: Date; onOpen(): void }) {
@@ -68,7 +73,7 @@ export function StepPanel({ step, at, view, plan, sites, now, onOpenOriginal, on
             <b>查证</b>
             {day && <span>{dateText(dayDate(day), now)}</span>}
           </header>
-          <p className="tp-why">{`逐句查找原始出处，重要的几句另查第三方是否验证过。共查阅${lookedAt(sites)}。`}</p>
+          <p className="tp-why">已逐句核对，共查阅{lookedAt(sites)}。</p>
         </>
       )}
       {GROUPS[step ? 'item' : 'check'].map(([kind, name]) => {

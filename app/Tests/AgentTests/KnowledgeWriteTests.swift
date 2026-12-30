@@ -275,7 +275,7 @@ import Testing
 
     /// 照一问写出来的一份：要写的每一面都写一句，把让它讲的都引上；「要点」「有争议」让写就写，「有争议」写过的隔一回收掉
     static func steps(_ page: WriteQuestion.Page) throws -> [Step] {
-        let question = WriteQuestion(page, today: SettleWriteTests.today), all = page.facets.flatMap(\.claims).compactMap { question.code($0.id) }
+        let question = WriteQuestion(page, online: true, today: SettleWriteTests.today), all = page.facets.flatMap(\.claims).compactMap { question.code($0.id) }
         var bodies = question.wanted.map { code in "\(code)\n**先这样。** tester 说的" + question.asked(code).map { "[^\($0)]" }.joined() + "。" }
         for (code, _, now) in page.sections {
             let points = code == WriteQuestion.points.code, keeps = points || now.text.isEmpty || !all.count.isMultiple(of: 2)
@@ -297,7 +297,7 @@ import Testing
         let (library, spot) = try await Self.tree()
         let page = try #require(try await library.pageToWrite(spot.topic)), title = try #require(page.entries.first?.title)
         #expect(!page.isPrivate)
-        #expect(WriteQuestion(page, today: SettleWriteTests.today).material == """
+        #expect(WriteQuestion(page, online: true, today: SettleWriteTests.today).material == """
             今天是 2026-12-23。
 
             主题：主题0（冲煮 › 分支0）

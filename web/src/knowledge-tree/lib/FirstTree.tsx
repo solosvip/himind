@@ -99,7 +99,7 @@ const Thread = ({ fresh }: { fresh?: boolean }) => (
 function Steps({ words, onGo }: { words: FirstWords; onGo(where: FirstGo): void }) {
   return (
     <div className="kt-intro">
-      <p>从收藏中提取有用的内容，讲同一件事的归入同一个主题，上网查证后写成正文。</p>
+      <p>从收藏中提取有用的内容，讲同一件事的归入同一个主题，互相核对后写成正文。</p>
       <h2>如何开始</h2>
       <ol>
         {words.steps.map((step, i) => (

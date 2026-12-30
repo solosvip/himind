@@ -64,7 +64,7 @@ struct TestAgent {
                       bundledPlugin: String? = nil, youtubeTools: FakeYouTubeTools? = nil,
                       liveTrial: @escaping LivePages.Trial = { _, _ in nil },
                       coverShot: @escaping CoverShot.Take = { _ in .blank },
-                      settleWeb: WebQuotes? = nil, settlePace: Settler.Pace = .init(rest: 0),
+                      settleWeb: WebQuotes? = nil, settleOnline: Bool = Settler.online, settlePace: Settler.Pace = .init(rest: 0),
                       introPace: IntroWriter.Pace = .init(), coverPace: CoverPainter.Pace = .init(pause: .milliseconds(5)),
                       shotPace: ShotFinder.Pace = .init(),
                       bili: FakeBiliServer? = nil, biliPages: PublicPages.Endpoints = .nobody,
@@ -101,7 +101,8 @@ struct TestAgent {
                                            liveTrial: liveTrial, coverShot: coverShot,
                                            // 转格式的 ffmpeg：不给假的就哪都找不到（绝不跑真的）
                                            videoConverter: youtubeTools?.converter ?? VideoConverter(candidates: []),
-                                           settleWeb: settleWeb, settlePace: settlePace, introPace: introPace, coverPace: coverPace, shotPace: shotPace,
+                                           settleWeb: settleWeb, settleOnline: settleOnline, settlePace: settlePace,
+                                           introPace: introPace, coverPace: coverPace, shotPace: shotPace,
                                            // 哔哩哔哩：不给假的就指着连不上的地址（绝不连真的哔哩哔哩）
                                            biliPlays: bili?.plays(now: { clock.date }), biliAPI: bili?.api ?? URL(string: "http://127.0.0.1:9")!,
                                            biliPages: biliPages, biliPace: biliPace, insPages: insPages, insPace: insPace,

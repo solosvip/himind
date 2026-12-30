@@ -8,8 +8,6 @@ export interface FirstFacts {
   /** 拆解、沉淀各发给谁（服务商，或者本机 AI 工具的名字）；没选是 null，没问到是 undefined */
   split: string | null | undefined;
   settle: string | null | undefined;
-  /** 沉淀用的那个能上网查证 */
-  looksUp: boolean;
   /** 哪个拆解方向的内容会归入知识树（开着的头一个）；一个都没开是 null */
   direction: string | null;
   /** 拆出来几条内容，里头几条是会归入知识树的方向拆的；待归类几项 */
@@ -72,13 +70,10 @@ function nextOf({ saved, split, settle, direction, entries, fitting, waiting, sp
   return { text: saved ? '在任意一条收藏下方点「存到知识库」' : '保存收藏后，在它下方点「存到知识库」', ...ITEMS };
 }
 
-/** 能上网的只有它：没选、选了别的都说清楚，不然选完了才发现写出来的都标着「未上网查证」 */
-const ONLY = '，仅 Claude Code 能上网查证';
-
-function sendsOf({ split, settle, looksUp }: FirstFacts): [string, string] {
+function sendsOf({ split, settle }: FirstFacts): [string, string] {
   return [
     `拆解时将标题、正文、文字稿、图片中的文字发送给${spaced(split ?? '所选模型')}`,
-    `沉淀时将拆出的内容发送给${spaced(settle ?? '所选模型')}${looksUp ? '，并上网查证' : ONLY}`,
+    `沉淀时将拆出的内容和其他收藏中相近的段落发送给${spaced(settle ?? '所选模型')}`,
   ];
 }
 

@@ -118,13 +118,13 @@ actor SemanticSearch {
         var text: String
     }
 
-    /// 沉淀查证时，找用户别的收藏里像是在说同一件事的几段，每条收藏最多一段。后台慢慢做的：不叫别的本地模型让路，要等它们的这一回就不找；
-    /// 没开语义搜索、一段都没算好、算不成的，回空的
+    /// 沉淀查证时，找用户别的收藏里像是在说同一件事的几段，像的在前，每条收藏最多一段；和它不像的不给（Likeness.least），凑数的只会占地方。
+    /// 后台慢慢做的：不叫别的本地模型让路，要等它们的这一回就不找；没开语义搜索、一段都没算好、算不成的，回空的
     func near(_ text: String, limit: Int) async throws -> [Near] {
         guard await setup.usable(), try await library.semanticReady(), !(await setup.needsUpdate()), await setup.wouldWait() == nil else { return [] }
         let matches = await closest(text, kinds: [.text], scope: .init(source: nil), comments: false, urgent: false).first?.matches ?? []
         var found: [Near] = []
-        for match in matches.prefix(limit) {
+        for match in matches.prefix(limit).prefix(while: { $0.score >= Likeness.least }) {
             if let passage = try await library.semanticPassage(item: match.item, seq: match.seq) { found.append(.init(item: match.item, text: passage.text)) }
         }
         return found

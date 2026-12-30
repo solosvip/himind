@@ -5,7 +5,7 @@ import { FirstTree, firstWords, type FirstGo } from '../../knowledge-tree';
 import { labelOf, useDirections } from '../../knowledge';
 import { kbPage, navGo } from '../../nav';
 import { openProgress, useSplitSummary } from '../../save-to-library';
-import { looksUp, recipientOf, settingsTab } from '../../settings';
+import { recipientOf, settingsTab } from '../../settings';
 
 /** 上回问到的：走回来先照它画，不空一下 */
 let asked: AIModels | null | undefined;
@@ -53,7 +53,6 @@ export function BlankTree({ shell, tree, items }: {
         saved: tree.river.heaps.reduce((sum, heap) => sum + heap.items, 0),
         split: chosen(ai, 'knowledgeSplit'),
         settle: chosen(ai, 'knowledgeSettle'),
-        looksUp: looksUp(ai?.uses.knowledgeSettle),
         direction,
         entries: tree.totals.entries,
         fitting,

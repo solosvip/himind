@@ -3,7 +3,7 @@ import { firstWords, type FirstFacts } from './firstSteps';
 
 /** 模型都选好了、收过东西、还没拆过 */
 const READY: FirstFacts = {
-  saved: 230, split: 'OpenRouter', settle: 'Claude Code', looksUp: true, direction: '长到知识树',
+  saved: 230, split: 'OpenRouter', settle: 'Claude Code', direction: '长到知识树',
   entries: 0, fitting: 0, waiting: 0, trunks: [], splitting: 0, settling: 0, paused: null, failed: 0,
 };
 const nextOf = (facts: Partial<FirstFacts>) => {
@@ -47,19 +47,19 @@ describe('知识树还空着时那一页写什么', () => {
     expect(notes({ split: 'Claude Code', entries: 4, trunks: ['阳台种花'], settling: 1 })).toEqual(['✓Claude Code', '✓已拆出 4 条内容', '✓阳台种花']);
   });
 
-  it('会把什么发给谁：拆解一行、沉淀一行，写真的那一个；能上网查证的只有 Claude Code，别的说清楚', () => {
+  it('会把什么发给谁：拆解一行、沉淀一行，写真的那一个（防：别的收藏里的话也发了，却没说）', () => {
     expect(firstWords(READY).sends).toEqual([
       '拆解时将标题、正文、文字稿、图片中的文字发送给 OpenRouter',
-      '沉淀时将拆出的内容发送给 Claude Code，并上网查证',
+      '沉淀时将拆出的内容和其他收藏中相近的段落发送给 Claude Code',
     ]);
-    expect(firstWords({ ...READY, split: null, settle: '阿里云百炼', looksUp: false }).sends).toEqual([
+    expect(firstWords({ ...READY, split: null, settle: '阿里云百炼' }).sends).toEqual([
       '拆解时将标题、正文、文字稿、图片中的文字发送给所选模型',
-      '沉淀时将拆出的内容发送给阿里云百炼，仅 Claude Code 能上网查证',
+      '沉淀时将拆出的内容和其他收藏中相近的段落发送给阿里云百炼',
     ]);
   });
 
   it('没问到选了哪个（后台断着）：不当成没选，也不写错名字', () => {
-    const words = firstWords({ ...READY, split: undefined, settle: undefined, looksUp: false });
+    const words = firstWords({ ...READY, split: undefined, settle: undefined });
     expect(words.next.go).toBe('items');
     expect(words.steps[0]).toMatchObject({ done: false, note: '拆解和沉淀各选一个' });
     expect(words.sends[0]).toContain('发送给所选模型');

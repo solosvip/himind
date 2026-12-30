@@ -1,11 +1,14 @@
 import Foundation
 
-/// 「查证」的一问：几句话，各写着撑着它的、反着说的、别处提到的。S1、C1 是这一问里临时编的号：S 是一句话，C 是收藏里说到它的一处。
+/// 「查证」的一问：几句话，各写着撑着它的、反着说的、别处提到的。S1、C1、D1 是这一问里临时编的号：S 是一句话，C 是收藏里说到它的一处，
+/// D 是别处提到的一段（不上网的才编：几句常提到同几段，只在末尾列一次）。
 struct VerifyQuestion: Sendable {
     /// 一问最多几句：试的时候最多就是六句
     static let most = 6
-    /// 「别处提到的」一段多长
+    /// 上网的，「别处提到的」一段多长：不够的它自己打开那一页看
     static let longest = 200
+    /// 不上网的给整段，几段一共最多多少字：截掉的它看不到，就等于没有
+    static let room = 10_000
 
     /// 查的是哪一句：新放上去的第几句（SettlePlan.fresh），或者树上的老句子
     enum Key: Sendable, Hashable {
@@ -23,13 +26,16 @@ struct VerifyQuestion: Sendable {
         var text: String
         var local = false
 
-        var line: String {
+        /// 上网的截短，不上网的整段
+        func line(longest: Int = 2000) -> String {
             let head = ["《\(SettleText.line(title, limit: 80))》", author, day, local ? "" : url].filter { !$0.isEmpty }.joined(separator: "，")
-            return SettleText.line(head) + "：「" + SettleText.line(text, limit: VerifyQuestion.longest) + "」"
+            return SettleText.line(head) + "：「" + SettleText.line(text, limit: longest) + "」"
         }
 
         /// 算谁说的
         var voice: String { KnowledgeStore.voice(nil, nil, author: author, item: item) }
+        /// 写给用户看时叫什么
+        var name: String { author.isEmpty ? title : author }
     }
 
     struct Claim: Sendable, Equatable {
@@ -39,6 +45,9 @@ struct VerifyQuestion: Sendable {
         var supports: [SettleSource] = []
         var against: [SettleSource] = []
         var elsewhere: [Elsewhere] = []
+        /// 树上的老句子现在标着什么、以前打开网页核过哪几处：不上网再比一回，它们还作数
+        var mark: Knowledge.Mark?
+        var checked: [Knowledge.Check] = []
 
         /// 有用户自己的文件撑着、反着：不上网查，搜一句就等于发出去一句
         var own: Bool { (supports + against).contains(where: \.local) }
@@ -59,20 +68,22 @@ struct VerifyQuestion: Sendable {
         var settled: [String] = []
     }
 
-    /// 能不能上网
+    /// 能不能上网。不能的，只拿材料里的几处互相比（SettleGuides.verify）
     let online: Bool
     /// 照先后；第一句是 S1
     let claims: [Claim]
     /// 每一句下面的几处，和 claims 一样的先后
     let places: [[Place]]
+    /// 材料里列着的「别处提到的」几段；不上网的，第一段是 D1
+    let elsewhere: [Elsewhere]
     let numbers: SettleNumbers
     /// 一份条目分几问查的，只有最后一问写总评
     var review: Review?
     private let lines: [String]
 
-    /// 几句分成几问：用户自己的文件撑着的单独问，不开上网。放在最后：总评由最后一问写，能上网的那几问里看不到他文件里的话
-    static func split(_ claims: [Claim], today: String) -> [VerifyQuestion] {
-        [(claims.filter { !$0.own }, true), (claims.filter(\.own), false)].flatMap { claims, online in
+    /// 几句分成几问：用户自己的文件撑着的单独问，从来不开上网，别的照 online。放在最后：总评由最后一问写，别的几问里看不到他文件里的话
+    static func split(_ claims: [Claim], online: Bool, today: String) -> [VerifyQuestion] {
+        [(claims.filter { !$0.own }, online), (claims.filter(\.own), false)].flatMap { claims, online in
             stride(from: 0, to: claims.count, by: most).map { start in
                 VerifyQuestion(Array(claims[start..<min(start + most, claims.count)]), online: online, today: today)
             }
@@ -82,6 +93,9 @@ struct VerifyQuestion: Sendable {
     init(_ claims: [Claim], online: Bool, today: String) {
         self.online = online
         self.claims = claims
+        // 用户没存进知识库的文件，里头的话只跟着他自己的文件撑着的那几句
+        let heard = claims.map { claim in claim.elsewhere.filter { !$0.local || (!online && claim.own) } }
+        let listed = online ? heard.flatMap(\.self) : Self.fitting(heard)
         var lines = ["今天是 \(today)。", ""], numbers = SettleNumbers(), places: [[Place]] = [], count = 0
         for (index, claim) in claims.enumerated() {
             let code = "S\(index + 1)"
@@ -94,11 +108,35 @@ struct VerifyQuestion: Sendable {
                 numbers.add("C\(count)", call: source.name.map { $0 + "那条" } ?? "这条收藏")
             }
             lines += here.map(\.line)
-            // 开着上网的那一问，用户自己文件里的话一句不带
-            lines += claim.elsewhere.filter { !(online && $0.local) }.map { "　别处提到的：" + $0.line }
+            if online {
+                lines += heard[index].map { "　别处提到的：" + $0.line(longest: Self.longest) }
+            } else {
+                lines += claim.checked.map { "　以前查过的：" + $0.line(longest: Self.longest) + "（\($0.on)）" }
+                let codes = heard[index].compactMap { listed.firstIndex(of: $0) }.map { "D\($0 + 1)" }
+                if !codes.isEmpty { lines.append("　别处提到的：" + codes.joined(separator: "、")) }
+            }
             places.append(here)
         }
-        (self.lines, self.numbers, self.places) = (lines, numbers, places)
+        if !online, !listed.isEmpty {
+            lines += ["", "# 别处提到的"]
+            for (index, one) in listed.enumerated() {
+                numbers.add("D\(index + 1)", call: one.name + "那条")
+                lines.append("D\(index + 1) " + one.line())
+            }
+        }
+        (self.lines, self.numbers, self.places, elsewhere) = (lines, numbers, places, listed)
+    }
+
+    /// 列哪几段：几句轮着来，每句先给最像的，装满为止；几句都提到的只列一次
+    private static func fitting(_ heard: [[Elsewhere]]) -> [Elsewhere] {
+        var listed: [Elsewhere] = [], left = room
+        for rank in 0..<(heard.map(\.count).max() ?? 0) {
+            for some in heard where rank < some.count && !listed.contains(some[rank]) && some[rank].text.count <= left {
+                listed.append(some[rank])
+                left -= some[rank].text.count
+            }
+        }
+        return listed
     }
 
     var material: String { (lines + (review?.lines ?? [])).joined(separator: "\n") }
@@ -115,7 +153,19 @@ struct VerifyQuestion: Sendable {
     var source: String {
         var texts = claims.map(\.text)
         for place in places.joined() { texts += [place.source.text] + place.source.quotes }
+        if !online { texts += elsewhere.map(\.text) }
         return texts.joined(separator: "\n")
+    }
+
+    /// 不上网的，「查过」里写的是号（第三方｜D2｜「……」）：换成那一处叫什么、网址。一长串网址让它照抄，抄错一位就对不上了
+    func addressed(_ answer: String) -> String {
+        guard !online else { return answer }
+        var known = Dictionary(places.joined().map { ($0.code, ($0.source.name ?? $0.source.title, $0.source.url)) }, uniquingKeysWith: { a, _ in a })
+        for (index, one) in elsewhere.enumerated() { known["D\(index + 1)"] = (one.name, one.url) }
+        return answer.replacing(/(?m)^([\s\-*〔]*(?:查过|原始出处|出处|第三方)[^「“"『\n]*?)([CD]\d+)(?![\w.])/) { match in
+            guard let (name, url) = known[String(match.output.2)], !url.isEmpty else { return String(match.output.0) }
+            return match.output.1 + name + "｜" + url
+        }
     }
 
     /// 材料里就有的网址：那条收藏里给它看过的几段话
@@ -124,8 +174,8 @@ struct VerifyQuestion: Sendable {
         var said: [String] = []
         for claim in claims {
             for one in claim.supports + claim.against where SettleSource.same(one.url, url) { said += one.quotes + [one.text] }
-            for one in claim.elsewhere where SettleSource.same(one.url, url) { said.append(one.text) }
         }
+        for one in elsewhere where SettleSource.same(one.url, url) { said.append(one.text) }
         return said
     }
 }
